@@ -182,18 +182,51 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     expect(src).toContain("hubSend('/api/hub/jobs', 'POST'");
   });
 
-  it("admin 档入口的请求体必带 confirm:true（与后端 jobEnqueueScope 同名单）", () => {
-    // 后端 admin 档名单（jobs.ts jobEnqueueScope）：backup_restore（走恢复
-    // 向导重定向）、purge_trash、scheduled_backup、plugin_seed_sync、
-    // plugin_tap_sync（无入口）、tap_sync；data_retention 仅 apply:true 时
-    // admin 档（applyRetention 单独带 confirm）。页面 needsConfirm 必须
-    // 精确覆盖 KIND_CONFIG 内的 admin 档入口，漏一个点下去必 400。
+  it("admin 档入口的请求体必带 confirm:true（期望名单从后端 jobEnqueueScope 派生）", () => {
+    // 第 36 轮 F-N3-1：旧断言把期望名单硬编码在测试里，后端新增 admin
+    // 档 kind 时不会红。期望名单改为从后端 jobEnqueueScope 源码派生：
+    // admin 档 kind ∩ 页面 KIND_CONFIG 入口 − 走重定向不 POST 的入口
+    // （backup_restore 跳冷备恢复向导）。data_retention 仅 apply:true 时
+    // admin 档（applyRetention 单独带 confirm，下方单独断言）。
     const src = code();
+    const backend = readFileSync(
+      resolve(ROOT, "..", "api", "src", "jobs.ts"),
+      "utf8",
+    );
+    const scopeAt = backend.indexOf("export function jobEnqueueScope");
+    expect(scopeAt).toBeGreaterThan(-1);
+    const scopeBody = backend.slice(scopeAt, scopeAt + 1600);
+    // 只取无条件 admin 行（首个 return "admin" 之前的 kind 判定）；
+    // data_retention 是 payload 条件提级（apply:true），其入口单独带
+    // confirm（applyRetention），不进 needsConfirm 名单。
+    const unconditional = scopeBody.slice(0, scopeBody.indexOf('return "admin"'));
+    const adminKinds = new Set(
+      [...unconditional.matchAll(/kind === "([a-z_]+)"/g)].map((m) => m[1]),
+    );
+    expect(adminKinds.size).toBeGreaterThan(0);
+    // KIND_CONFIG 入口 kind：取配置对象内的顶层键
+    const cfgAt = src.indexOf("KIND_CONFIG");
+    expect(cfgAt).toBeGreaterThan(-1);
+    const cfgBody = src.slice(cfgAt, src.indexOf("\n};", cfgAt));
+    const entryKinds = new Set(
+      [...cfgBody.matchAll(/^\s{2}([a-z_]+):\s*\{/gm)].map((m) => m[1]),
+    );
+    expect(entryKinds.size).toBeGreaterThan(0);
+    // 重定向入口：enqueue 内 kind === 'x' 后跳路由而非 POST 的 kind
+    const redirectKinds = new Set<string>();
+    for (const m of src.matchAll(/kind === '([a-z_]+)'/g)) {
+      const around = src.slice(m.index, (m.index ?? 0) + 400);
+      if (/router\.push|window\.location|redirect/.test(around)) redirectKinds.add(m[1]);
+    }
+    const expected = [...adminKinds]
+      .filter((k) => entryKinds.has(k) && !redirectKinds.has(k))
+      .sort();
+    expect(expected.length).toBeGreaterThan(0);
     const start = src.indexOf("const needsConfirm");
     expect(start).toBeGreaterThan(-1);
     const line = src.slice(start, src.indexOf("\n", start));
     const confirmed = [...line.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
-    expect(confirmed).toEqual(["plugin_seed_sync", "purge_trash", "scheduled_backup", "tap_sync"]);
+    expect(confirmed).toEqual(expected);
     const applyAt = src.indexOf("const applyRetention");
     expect(src.slice(applyAt, applyAt + 1200)).toContain("confirm: true");
   });

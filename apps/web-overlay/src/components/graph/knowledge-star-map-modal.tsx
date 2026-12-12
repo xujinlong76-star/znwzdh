@@ -12,6 +12,9 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { safeWindowOpen } from '@/lib/safe-url'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import {
   Compass,
   Search,
@@ -668,7 +671,15 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
                     {selectedNode.url ? (
                       <Button
                         size="sm"
-                        onClick={() => safeWindowOpen(selectedNode.url)}
+                        onClick={() => {
+                          // 服务端节点 id=site_<siteId>（graph 路由构造）；样本节点无收录 id 不上报（F-N5-2）
+                          if (selectedNode.id.startsWith('site_')) {
+                            const siteId = selectedNode.id.slice(5)
+                            recordOfflineVisit({ id: siteId, title: selectedNode.label ?? '', href: selectedNode.url ?? '' })
+                            reportClick(siteId, getIdentity())
+                          }
+                          safeWindowOpen(selectedNode.url)
+                        }}
                         className="w-full h-8 text-xs bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg gap-1.5"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />

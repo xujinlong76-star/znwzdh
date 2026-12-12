@@ -3,10 +3,11 @@
  *
  * 负责后台任务的入队、明细查询、状态取消、重试、历史修剪以及 SSE 实时事件推流。
  */
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { JobPayloadSchemas, JobPruneInput, RunJobInput, validateJobPayload } from "@navhub/core";
-import { encodeKeysetCursor, jobKeysetValues } from "@navhub/store";
+import { encodeKeysetCursor, InvalidKeysetCursorError, jobKeysetValues } from "@navhub/store";
 
 import type { AppContext } from "../context.ts";
 import { scopeSatisfies } from "../auth.ts";
@@ -39,6 +40,51 @@ import { isPluginVisibleToCaller } from "./plugin-presentation.ts";
  * 毫无门禁，绕过了 url-health 专用面的逐包可见性。口径与专用面
  * 一致：所属包缺失或对调用方不可见 → 按「任务不存在」处理。
  */
+/**
+ * jobs 列表游标不透明化（第 36 轮 F-N2-1）：通用 keyset 游标是
+ * base64url(JSON [created_at, id]) 明文，而本列表按原始行编码游标——
+ * 页尾是不可见 plugin_audit 任务时，陌生人解码游标即可拿到其 id
+ * （存在性泄漏）。本路由改发 AES-256-GCM 加密游标（j1. 前缀），
+ * 入站只认加密形态，明文旧游标一律 INVALID_CURSOR。密钥取服务端
+ * 已有密钥材料；全缺时用进程随机密钥（重启后旧游标失效、客户端
+ * 从第一页重翻，与无效游标同口径，不泄漏任何 id）。
+ */
+const JOBS_CURSOR_PREFIX = "j1.";
+const jobsCursorFallbackKey = randomBytes(32);
+
+function jobsCursorKey(ctx: AppContext): Buffer {
+  const material =
+    ctx.config.identitySecret || ctx.config.bootstrapToken || ctx.config.adminToken || "";
+  return material ? createHash("sha256").update(material).digest() : jobsCursorFallbackKey;
+}
+
+function encodeJobsCursor(ctx: AppContext, values: ReadonlyArray<string | number | null>): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", jobsCursorKey(ctx), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify(values), "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return JOBS_CURSOR_PREFIX + Buffer.concat([iv, tag, body]).toString("base64url");
+}
+
+/** 入站游标 → 通用 keyset 游标；非加密形态或解密失败抛 InvalidKeysetCursorError（400）。 */
+function decodeJobsCursor(ctx: AppContext, cursor: string): string {
+  if (!cursor.startsWith(JOBS_CURSOR_PREFIX)) throw new InvalidKeysetCursorError();
+  try {
+    const raw = Buffer.from(cursor.slice(JOBS_CURSOR_PREFIX.length), "base64url");
+    if (raw.length < 12 + 16 + 1) throw new Error("short");
+    const decipher = createDecipheriv("aes-256-gcm", jobsCursorKey(ctx), raw.subarray(0, 12));
+    decipher.setAuthTag(raw.subarray(12, 28));
+    const plain = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+    const values = JSON.parse(plain) as unknown;
+    if (!Array.isArray(values) || values.some((v) => typeof v !== "string" && typeof v !== "number")) {
+      throw new Error("shape");
+    }
+    return encodeKeysetCursor(values as Array<string | number>);
+  } catch {
+    throw new InvalidKeysetCursorError();
+  }
+}
+
 function safeParseJson(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
@@ -209,7 +255,9 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
     const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
     if (cursor) markCursorPaginationDeprecated(reply);
-    const rows = await ctx.repo.listJobs(q.status, limit + 1, offset, { cursor });
+    // 入站游标先过不透明化解密（F-N2-1）：明文游标在此被拒，不进仓储层。
+    const keysetCursor = cursor ? decodeJobsCursor(ctx, cursor) : undefined;
+    const rows = await ctx.repo.listJobs(q.status, limit + 1, offset, { cursor: keysetCursor });
     // 先按原始行截断到 limit 再做可见性过滤（第 35 轮 N2）：探行
     // （第 limit+1 行）只判 hasMore，绝不进本页——旧写法把探行纳入
     // 过滤结果，首页有不可见行时探行会在本页与下一页重复出现。
@@ -252,7 +300,7 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       items,
       nextOffset: offset + Math.min(limit, rows.length),
       hasMore,
-      nextCursor: last ? encodeKeysetCursor(jobKeysetValues(last)) : null,
+      nextCursor: last ? encodeJobsCursor(ctx, jobKeysetValues(last)) : null,
     };
   });
 
@@ -453,19 +501,21 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     // plugin_audit 事件按逐包可见性过滤（第 35 轮 N4）：不可见包的
     // 体检任务存在与状态变化不下发给当前调用方，与详情面掩码同口径。
-    // 可见性按 jobId 缓存（包状态在流生命周期内极少变化，事件量大时
-    // 避免逐事件查库）。
-    const auditVisibility = new Map<string, Promise<boolean>>();
+    // 可见性按 jobId 缓存避免逐事件查库，但带短 TTL（第 36 轮 F-N4-1）：
+    // 包在流生命周期内下架后，永久缓存会让同一连接继续收到其事件
+    // （存在性/状态泄漏）；45s 后重判，下架最多延迟一个 TTL 生效。
+    const AUDIT_VISIBILITY_TTL_MS = 45_000;
+    const auditVisibility = new Map<string, { promise: Promise<boolean>; expiresAt: number }>();
     const auditEventVisible = (jobId: string): Promise<boolean> => {
-      let cached = auditVisibility.get(jobId);
-      if (!cached) {
-        cached = (async () => {
-          const job = await ctx.repo.getJob(jobId);
-          return job ? pluginAuditJobVisible(ctx, req, job) : false;
-        })();
-        auditVisibility.set(jobId, cached);
-      }
-      return cached;
+      const now = Date.now();
+      const cached = auditVisibility.get(jobId);
+      if (cached && cached.expiresAt > now) return cached.promise;
+      const promise = (async () => {
+        const job = await ctx.repo.getJob(jobId);
+        return job ? pluginAuditJobVisible(ctx, req, job) : false;
+      })();
+      auditVisibility.set(jobId, { promise, expiresAt: now + AUDIT_VISIBILITY_TTL_MS });
+      return promise;
     };
 
     // 任务事件下发：写 SSE 事件帧，写失败时清理流

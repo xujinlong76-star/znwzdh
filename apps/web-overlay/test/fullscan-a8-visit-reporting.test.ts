@@ -10,6 +10,14 @@
  * 口径：出站到收录站点的用户点击必须经 SiteOutboundLink（或同等
  * reportClick+recordOfflineVisit 调用）上报；服务端组件用该客户端
  * 组件承载。管理台面不在此列（管理员点击不进用户历史/CTR）。
+ *
+ * 第 36 轮复核升级（F-N5 守卫系统性漏检）：旧扫描只看含字面 safeHref(
+ * 且含 target= 的 <a> 标签，合规判定是 file 级（文件任意处有上报即过），
+ * 且标签正则会被 onClick 箭头 `=>` 的 `>` 截断——window.open / 变量
+ * 间接 href / 无 target 锚点 / Button onClick 出站全部在视野外，
+ * 速览弹窗整文件零上报却守卫全绿。本版改花括号感知标签提取 +
+ * handler 级合规判定 + window.open/safeWindowOpen/location 出站扫描 +
+ * snippet 级白名单。
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -41,6 +49,10 @@ describe("A8 访问历史：出站点击上报组件", () => {
     expect(comp).toContain("getIdentity()");
     // 无 siteId 时不编造上报（外部替代链接等无收录 id 的出站不进历史）
     expect(comp).toContain("if (!siteId) return");
+    // 第 36 轮 F-N5-5：中键打开同样是真实访问，必须 auxclick 上报；
+    // target 须尊重用户「外部链接打开方式」偏好而非恒 _blank。
+    expect(comp).toContain("onAuxClick");
+    expect(comp).toContain("target");
   });
 });
 
@@ -71,45 +83,81 @@ describe("A8 访问历史：六个出站面接线", () => {
   });
 });
 
-describe("A8 访问历史：全仓出站锚点扫描（第 35 轮 N5 升级）", () => {
-  // 白名单：无收录 siteId 的出站面（热榜/视频/考试官方入口/作者链接等）与
-  // 非用户访问面（管理台、体检工具、预览）。snippet 限定到具体锚点形态，
-  // 同文件其余锚点仍须接线。新增白名单必须写明理由。
-  const WHITELIST: Array<{ file: string; snippet?: string; reason: string }> = [
-    { file: "src/app/admin/", reason: "管理台面：管理员点击不进用户访问历史" },
-    { file: "src/app/brief/brief-timeline.tsx", reason: "简报热榜外链无收录 siteId" },
-    { file: "src/app/brief/brief-watch.tsx", reason: "短剧播放链接，追剧面有自身记录" },
-    { file: "src/app/brief/page.tsx", reason: "简报热榜与来源主页链接无收录 siteId" },
-    { file: "src/components/home-brief-strip.tsx", reason: "简报精选外链无收录 siteId" },
-    { file: "src/app/me/watchlist/page.tsx", reason: "短剧播放链接，追剧面有自身记录" },
-    { file: "src/app/exam/guokao-checklist/page.tsx", reason: "国考官方入口固定 URL，无收录 siteId" },
-    { file: "src/app/exam/my-exam-tracker.tsx", reason: "考试日历节点官方入口，无收录 siteId" },
-    { file: "src/components/guangdong-zikao-signup-card.tsx", reason: "自考官方入口固定 URL" },
-    { file: "src/components/guokao-admission-reminder.tsx", reason: "国考官方入口固定 URL" },
-    { file: "src/components/home-today-zone.tsx", reason: "考试日历节点与短剧播放链接，无收录 siteId" },
-    { file: "src/app/marketplace/[slug]/detail-tab-panels.tsx", reason: "插件截图与插件声明站点预览，无收录 siteId" },
-    { file: "src/app/marketplace/[slug]/plugin-detail-view.tsx", reason: "作者捐赠链接" },
-    { file: "src/app/marketplace/author/[key]/author-plugins-view.tsx", reason: "作者主页与社交链接" },
+describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () => {
+  // 白名单：无收录 siteId 的出站面与非用户访问面。snippet 限定到具体
+  // 出站形态（同一文件其余出站仍须接线）；整文件条目只允许管理台目录
+  // 与纯工具面。新增白名单必须写明理由。
+  const WHITELIST: Array<{ file: string; snippet: string; reason: string }> = [
+    { file: "src/app/admin/", snippet: "", reason: "管理台面：管理员点击不进用户访问历史" },
+    { file: "src/app/brief/brief-timeline.tsx", snippet: "item.url", reason: "简报热榜外链无收录 siteId" },
+    { file: "src/app/brief/brief-watch.tsx", snippet: "playUrl", reason: "短剧播放链接，追剧面有自身记录" },
+    { file: "src/app/brief/page.tsx", snippet: "item.url", reason: "简报热榜与来源主页链接无收录 siteId" },
+    { file: "src/components/home-brief-strip.tsx", snippet: "item.url", reason: "简报精选外链无收录 siteId" },
+    { file: "src/app/me/watchlist/page.tsx", snippet: "playUrl", reason: "短剧播放链接，追剧面有自身记录" },
+    { file: "src/app/exam/guokao-checklist/page.tsx", snippet: "safeHref", reason: "国考官方入口固定 URL，无收录 siteId" },
+    { file: "src/app/exam/my-exam-tracker.tsx", snippet: "safeHref", reason: "考试日历节点官方入口，无收录 siteId" },
+    { file: "src/components/guangdong-zikao-signup-card.tsx", snippet: "safeHref", reason: "自考官方入口固定 URL" },
+    { file: "src/components/guokao-admission-reminder.tsx", snippet: "safeHref", reason: "国考官方入口固定 URL" },
+    { file: "src/components/home-today-zone.tsx", snippet: "safeHref", reason: "考试日历节点与短剧播放链接，无收录 siteId" },
+    { file: "src/app/marketplace/[slug]/detail-tab-panels.tsx", snippet: "safeHref", reason: "插件截图与插件声明站点预览，无收录 siteId" },
+    { file: "src/app/marketplace/[slug]/plugin-detail-view.tsx", snippet: "safeHref", reason: "作者捐赠链接" },
+    { file: "src/app/marketplace/author/[key]/author-plugins-view.tsx", snippet: "safeHref", reason: "作者主页与社交链接" },
     { file: "src/app/search/search-results.tsx", snippet: "engine.url", reason: "搜索引擎直达链接非收录站点" },
-    { file: "src/app/videos/v/[id]/page.tsx", reason: "视频来源链接，视频面有自身播放记录" },
-    { file: "src/components/architecture-recipe-card.tsx", reason: "AI 配方工具无收录 siteId" },
-    { file: "src/components/ai/site-health-audit-modal.tsx", reason: "AI 建议 URL 无收录 siteId" },
+    { file: "src/app/videos/v/[id]/page.tsx", snippet: "safeHref", reason: "视频来源链接，视频面有自身播放记录" },
+    { file: "src/components/architecture-recipe-card.tsx", snippet: "safeHref", reason: "AI 配方工具无收录 siteId" },
+    { file: "src/components/ai/site-health-audit-modal.tsx", snippet: "safeHref", reason: "AI 建议 URL 无收录 siteId" },
     { file: "src/components/drama-content.tsx", snippet: "drama.externalUrl", reason: "短剧播放链接" },
     { file: "src/components/drama-content.tsx", snippet: "entry.playUrl", reason: "短剧播放链接" },
-    { file: "src/components/drama-rankings-section.tsx", reason: "短剧播放链接" },
+    { file: "src/components/drama-rankings-section.tsx", snippet: "playUrl", reason: "短剧播放链接" },
     { file: "src/components/home-drama-cinema.tsx", snippet: "e.playUrl", reason: "短剧播放链接" },
-    { file: "src/components/modular/modules/iframe-widget.tsx", reason: "用户自定义 iframe URL" },
-    { file: "src/components/modular/modules/rss-feed-widget.tsx", reason: "RSS 文章链接无收录 siteId" },
-    { file: "src/components/plugins/plugin-url-health-panel.tsx", reason: "体检工具面：wayback 与插件声明 URL 核查，非用户访问" },
-    { file: "src/components/plugins/studio-sandbox-panel.tsx", reason: "插件工作室预览面" },
-    { file: "src/components/reader/site-archive-reader-modal.tsx", reason: "存档快照链接" },
-    { file: "src/components/site-card.tsx", reason: "overlay onClick 由调用方经 overlayProps 传入，调用方逐个接线（下方另有断言）" },
+    { file: "src/components/modular/modules/iframe-widget.tsx", snippet: "safeHref", reason: "用户自定义 iframe URL" },
+    { file: "src/components/modular/modules/rss-feed-widget.tsx", snippet: "safeHref", reason: "RSS 文章链接无收录 siteId" },
+    { file: "src/components/plugins/plugin-url-health-panel.tsx", snippet: "", reason: "体检工具面：wayback 与插件声明 URL 核查，非用户访问" },
+    { file: "src/components/plugins/studio-sandbox-panel.tsx", snippet: "", reason: "插件工作室预览面" },
+    { file: "src/components/reader/site-archive-reader-modal.tsx", snippet: "safeWindowOpen", reason: "存档快照/归档打开，非站点访问" },
+    { file: "src/components/site-peek-dialog.tsx", snippet: "rel.targetUrl", reason: "关系目标无 targetSiteId（types/navigation.ts Relation 无该字段）" },
+    { file: "src/components/site-peek-dialog.tsx", snippet: "safeWindowOpen(snap)", reason: "历史快照打开，非站点访问" },
+    { file: "src/components/site-peek-dialog.tsx", snippet: "safeWindowOpen(pl.url)", reason: "平替预览截图链接，无收录 siteId" },
+    { file: "src/components/site-peek-dialog.tsx", snippet: "safeWindowOpen(visualUrl)", reason: "站点截图大图预览" },
+    { file: "src/components/site-peek-dialog.tsx", snippet: "safeWindowOpen(previewSrc)", reason: "iframe 预览源在新窗口打开，速览面自身预览" },
+    { file: "src/components/site-card.tsx", snippet: "", reason: "overlay onClick 由调用方经 overlayProps 传入，调用方逐个接线（下方另有断言）" },
     { file: "src/components/site-detail-view.tsx", snippet: "video.href", reason: "视频链接，视频面有自身播放记录" },
-    { file: "src/components/submission-form.tsx", reason: "GitHub issue 链接" },
-    { file: "src/components/user-center/submission-feedback-view.tsx", reason: "用户投稿 URL，尚未收录" },
-    { file: "src/components/video-mini-player.tsx", reason: "视频播放源链接" },
-    { file: "src/components/video-player-page.tsx", reason: "视频播放源链接" },
+    { file: "src/components/submission-form.tsx", snippet: "safeHref", reason: "GitHub issue 链接" },
+    { file: "src/components/video-mini-player.tsx", snippet: "safeHref", reason: "视频播放源链接" },
+    { file: "src/components/video-player-page.tsx", snippet: "safeHref", reason: "视频播放源链接" },
+    { file: "src/components/ecosystem-graph.tsx", snippet: "db_", reason: "图谱样本节点无收录 id；动态 db_ 节点剥前缀上报（handler 内判定）" },
+    { file: "src/components/graph/knowledge-star-map-modal.tsx", snippet: "site_", reason: "图谱样本节点无收录 id；site_ 节点剥前缀上报（handler 内判定）" },
+    { file: "src/app/brief/brief-timeline.tsx", snippet: "pick.url", reason: "简报精选外链无收录 siteId" },
+    { file: "src/app/brief/page.tsx", snippet: "homeUrl", reason: "简报来源主页链接无收录 siteId" },
+    { file: "src/components/home-brief-strip.tsx", snippet: "pick.url", reason: "简报精选外链无收录 siteId" },
+    { file: "src/components/announcement-bar.tsx", snippet: "href={href}", reason: "公告链接（站内/外部运营链接）无收录 siteId" },
+    { file: "src/components/drama-rankings-section.tsx", snippet: "drama.externalUrl", reason: "短剧播放链接" },
+    { file: "src/components/growth/GrowthHeroBar.tsx", snippet: "quickLevelUpTask.href", reason: "成长任务站内链接" },
+    { file: "src/components/growth/TodayAndTasksView.tsx", snippet: "task.href", reason: "成长任务站内链接" },
+    { file: "src/components/growth/TodayAndTasksView.tsx", snippet: "activeOnboarding.href", reason: "新手引导站内链接" },
+    { file: "src/components/navigation-card.tsx", snippet: "buildDeadLinkWaybackUrl", reason: "死链历史快照打开，非站点访问" },
+    { file: "src/components/overview/OverviewPage.tsx", snippet: "href={safeHref(href)}", reason: "概览卡片站内链接渲染器" },
+    { file: "src/components/search-palette.tsx", snippet: "google.com/search", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/search-palette.tsx", snippet: "github.com/search", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/search-palette.tsx", snippet: "baidu.com/s", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/search-palette.tsx", snippet: "bing.com/search", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/search-palette.tsx", snippet: "omniCommand.url", reason: "命令面板外部命令链接无收录 siteId" },
+    { file: "src/components/search-palette.tsx", snippet: "action.href", reason: "命令面板动作链接无收录 siteId" },
+    { file: "src/components/search/spotlight-modal.tsx", snippet: "google.com/search", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/search/spotlight-modal.tsx", snippet: "github.com/search", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/search/spotlight-modal.tsx", snippet: "baidu.com/s", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/search/spotlight-modal.tsx", snippet: "bing.com/search", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/search/spotlight-modal.tsx", snippet: "externalSearchHref", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/site-decision-kit.tsx", snippet: "a.href", reason: "替代链接为站内 /site 详情（调用方构造），非出站" },
+    { file: "src/components/user-center/custom-sites-view.tsx", snippet: "href={href}", reason: "用户自加站点无收录 id" },
+    { file: "src/components/user-center/data-safety-card.tsx", snippet: "next.href", reason: "数据安全下一步站内链接" },
+    { file: "src/components/user-center/user-center-shell.tsx", snippet: "href={safeHref(href)}", reason: "用户中心站内导航渲染器" },
+    { file: "src/components/search/spotlight-modal.tsx", snippet: "video.href", reason: "视频播放链接，视频面有自身播放记录" },
+    { file: "src/components/search/search-engine-switch.tsx", snippet: "externalSearchUrl", reason: "搜索引擎直达链接非收录站点" },
+    { file: "src/components/video-card.tsx", snippet: "item.href", reason: "视频播放链接，视频面有自身播放记录" },
   ];
+
+  const REPORT_TOKENS = /reportClick|recordOfflineVisit|reportVisit|reportOutboundVisit|handleLinkClick|handleSiteClick/;
 
   function listTsx(dir: string, acc: string[] = []): string[] {
     for (const name of readdirSync(dir)) {
@@ -120,23 +168,118 @@ describe("A8 访问历史：全仓出站锚点扫描（第 35 轮 N5 升级）",
     return acc;
   }
 
-  it("每个带 safeHref 出站锚点要么上报、要么在白名单内", () => {
+  /** 花括号/引号感知的 JSX 标签提取：`=>` 的 `>` 不截断标签。 */
+  function extractTags(text: string, tagName: string): Array<{ tag: string; index: number }> {
+    const out: Array<{ tag: string; index: number }> = [];
+    const re = new RegExp(`<${tagName}(?=[\\s/>])`, "g");
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      let i = m.index + tagName.length + 1;
+      let depth = 0;
+      let quote: string | null = null;
+      while (i < text.length) {
+        const ch = text[i];
+        if (quote) {
+          if (ch === "\\") i++;
+          else if (ch === quote) quote = null;
+        } else if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+        else if (ch === "{") depth++;
+        else if (ch === "}") depth--;
+        else if (ch === ">" && depth === 0) break;
+        i++;
+      }
+      out.push({ tag: text.slice(m.index, i + 1), index: m.index });
+      re.lastIndex = i + 1;
+    }
+    return out;
+  }
+
+  /** handler 级合规：onClick 处理器文本（或其引用的一层本地函数）含上报调用。 */
+  function handlerReports(text: string, handlerExpr: string): boolean {
+    if (REPORT_TOKENS.test(handlerExpr)) return true;
+    const ids = [...handlerExpr.matchAll(/[A-Za-z_$][\w$]*/g)].map((x) => x[0]);
+    for (const id of ids) {
+      const defRe = new RegExp(`(?:const|let|function)\\s+${id}\\b`);
+      const dm = defRe.exec(text);
+      if (!dm) continue;
+      const body = text.slice(dm.index, dm.index + 1600);
+      if (REPORT_TOKENS.test(body)) return true;
+    }
+    return false;
+  }
+
+  function extractHandler(tag: string): string | null {
+    const m = /onClick=\{/.exec(tag);
+    if (!m) return null;
+    let i = m.index + m[0].length;
+    let depth = 1;
+    const start = i;
+    while (i < tag.length && depth > 0) {
+      if (tag[i] === "{") depth++;
+      else if (tag[i] === "}") depth--;
+      i++;
+    }
+    return tag.slice(start, i - 1);
+  }
+
+  /** 出站调用所在的最小包围块（向后找未闭合的 `{`，向前找其闭合）。 */
+  function enclosingBlock(text: string, idx: number): string {
+    let depth = 0;
+    let start = 0;
+    for (let i = idx - 1; i >= 0; i--) {
+      if (text[i] === "}") depth++;
+      else if (text[i] === "{") {
+        if (depth === 0) { start = i; break; }
+        depth--;
+      }
+    }
+    depth = 0;
+    let end = text.length;
+    for (let i = start; i < text.length; i++) {
+      if (text[i] === "{") depth++;
+      else if (text[i] === "}") {
+        depth--;
+        if (depth === 0) { end = i + 1; break; }
+      }
+    }
+    return text.slice(start, end);
+  }
+
+  function whitelisted(rel: string, around: string): boolean {
+    return WHITELIST.some(
+      (w) => rel.startsWith(w.file) && (w.snippet === "" || around.includes(w.snippet)),
+    );
+  }
+
+  it("每个出站锚点与程序化出站要么 handler 级上报、要么在 snippet 白名单内", () => {
     const violations: string[] = [];
     for (const abs of listTsx(join(ROOT, "src"))) {
       const rel = abs.slice(ROOT.length + 1).replace(/\\/g, "/");
       const text = readFileSync(abs, "utf8");
-      const fileReports = /reportClick|recordOfflineVisit|reportVisit/.test(text);
-      for (const m of text.matchAll(/<a\s[^>]*?>/gs)) {
-        const tag = m[0];
-        if (!tag.includes("safeHref(") || !/target=/.test(tag)) continue;
-        const whitelisted = WHITELIST.some(
-          (w) => rel.startsWith(w.file) && (!w.snippet || tag.includes(w.snippet)),
-        );
-        if (whitelisted) continue;
-        const compliant = /onClick=/.test(tag) && fileReports;
-        if (!compliant) {
-          const line = text.slice(0, m.index).split("\n").length;
-          violations.push(`${rel}:${line}`);
+      const lineOf = (idx: number) => text.slice(0, idx).split("\n").length;
+
+      // ① <a> 锚点：href 表达式指向外部地址（safeHref / .url / .href / 变量 href）
+      for (const { tag, index } of extractTags(text, "a")) {
+        const hrefM = /href=\{([^}]*)\}|href="(https?:[^"]*)"/.exec(tag);
+        if (!hrefM) continue;
+        const expr = hrefM[1] ?? hrefM[2] ?? "";
+        if (/^['"`]\//.test(expr.trim()) || expr.includes("/site/") || expr.includes("`/")) continue;
+        if (!/safeHref\(|\.url\b|\.href\b|\bhref\b|\burl\b/.test(expr)) continue;
+        if (whitelisted(rel, tag)) continue;
+        const handler = extractHandler(tag);
+        const compliant = handler !== null && handlerReports(text, handler);
+        if (!compliant) violations.push(`${rel}:${lineOf(index)} <a href={${expr.slice(0, 60)}}>`);
+      }
+
+      // ② 程序化出站：window.open / safeWindowOpen / location.assign
+      for (const m of text.matchAll(/(window\.open|safeWindowOpen|window\.location\.assign|location\.assign)\s*\(/g)) {
+        const idx = m.index ?? 0;
+        const callText = text.slice(idx, idx + 160);
+        if (!/\.url\b|\.href\b|\bhref\b|\burl\b|targetUrl|selectedNode|previewSrc|snap|visualUrl|pl\.url/.test(callText)) continue;
+        const block = enclosingBlock(text, idx);
+        if (whitelisted(rel, block.slice(0, 400) + callText)) continue;
+        if (!REPORT_TOKENS.test(block) && !handlerReports(text, block.slice(0, 200))) {
+          violations.push(`${rel}:${lineOf(idx)} ${m[1]}(${callText.slice(m[1].length + 1, m[1].length + 50)}…)`);
         }
       }
     }
@@ -154,5 +297,31 @@ describe("A8 访问历史：全仓出站锚点扫描（第 35 轮 N5 升级）",
   it("公开分享页出站走 SiteOutboundLink", () => {
     expect(src("src/app/pub/[slug]/page.tsx")).toContain("SiteOutboundLink");
     expect(src("src/app/pub/compare/[slug]/page.tsx")).toContain("SiteOutboundLink");
+  });
+
+  it("第 36 轮 F-N5 点名面逐个接线", () => {
+    // 速览弹窗：访问主站/双曲平替/快捷操作深链三处上报
+    const peek = src("src/components/site-peek-dialog.tsx");
+    expect(peek).toContain("reportClick");
+    expect(peek).toContain("recordOfflineVisit");
+    expect(peek).toContain("alt.site.id");
+    // 图谱面：动态节点剥前缀上报
+    expect(src("src/components/ecosystem-graph.tsx")).toContain("db_");
+    expect(src("src/components/ecosystem-graph.tsx")).toContain("reportClick");
+    expect(src("src/components/graph/knowledge-star-map-modal.tsx")).toContain("reportClick");
+    // 视频页搜索栏选中上报
+    expect(src("src/components/search-bar.tsx")).toContain("itemWithHref.id");
+    // 存档阅读器源页面上报
+    expect(src("src/components/reader/site-archive-reader-modal.tsx")).toContain("reportClick");
+    // 投稿反馈 approved 上报
+    expect(src("src/components/user-center/submission-feedback-view.tsx")).toContain("reportClick");
+    // 全部打开逐条上报
+    expect(src("src/app/pack/page.tsx")).toContain("reportClick");
+    // AI 引用写离线最近访问
+    expect(src("src/components/ai/ai-copilot-drawer.tsx")).toContain("recordOfflineVisit");
+    // hot 写离线最近访问
+    expect(src("src/app/hot/hot-view.tsx")).toContain("recordOfflineVisit");
+    // favorites-dock 尊重 linkTarget 偏好
+    expect(src("src/components/modular/modules/favorites-dock-widget.tsx")).toContain("target={linkTarget}");
   });
 });

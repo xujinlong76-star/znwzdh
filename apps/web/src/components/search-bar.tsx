@@ -173,6 +173,11 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
     // 与 navigation-card 的处理保持一致（那里早就用了 safeHref）。
     const href = safeHref(itemWithHref.href, '')
     if (href && isSafeHttpUrl(href)) {
+      // 出站上报（F-N5-3）：与同文件 quicklink 路径一致，选中即记访问
+      if (itemWithHref.id) {
+        recordOfflineVisit({ id: itemWithHref.id, title: itemWithHref.title ?? '', href })
+        reportClick(itemWithHref.id, identity)
+      }
       if (linkTarget === '_self') {
         // 用 assign 而非给 location.href 赋值：渲染期对宿主对象赋值会被
         // react-hooks/immutability 判为修改外部值，语义等价但更明确。

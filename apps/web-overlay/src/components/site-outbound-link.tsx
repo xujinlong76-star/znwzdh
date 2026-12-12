@@ -26,6 +26,7 @@ export function SiteOutboundLink({
   ariaLabel,
   linkTitle,
   rel = 'noopener noreferrer',
+  target = '_blank',
   children,
 }: {
   siteId?: string | null
@@ -37,6 +38,8 @@ export function SiteOutboundLink({
   ariaLabel?: string
   linkTitle?: string
   rel?: string
+  /** 外部链接打开方式偏好（useExternalLinkTarget）；缺省新窗口 */
+  target?: string
   children: ReactNode
 }) {
   const handleClick = () => {
@@ -47,12 +50,17 @@ export function SiteOutboundLink({
   return (
     <a
       href={href}
-      target="_blank"
+      target={target}
       rel={rel}
       className={className}
       aria-label={ariaLabel}
       title={linkTitle}
       onClick={handleClick}
+      // 中键打开同样是真实访问（第 36 轮 F-N5-5）：auxclick 只认中键，
+      // 右键菜单「在新标签页打开」浏览器不给事件，如实漏记不编造。
+      onAuxClick={(e) => {
+        if (e.button === 1) handleClick()
+      }}
     >
       {children}
     </a>

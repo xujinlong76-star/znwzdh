@@ -3,6 +3,9 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { safeWindowOpen } from '@/lib/safe-url'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ExternalLink, Sparkles, Zap, ArrowLeft, Search, ZoomIn, ZoomOut, RefreshCw } from 'lucide-react'
@@ -1429,7 +1432,15 @@ export function EcosystemGraph() {
 
             <Button
               className="w-full text-xs h-9 gap-1.5 shadow-xs font-medium"
-              onClick={() => safeWindowOpen(selectedNode.url)}
+              onClick={() => {
+                // 动态节点 id=db_<siteId>（见 dynamicNodes 构造）；样本节点无收录 id 不上报（F-N5-2）
+                if (selectedNode.id.startsWith('db_')) {
+                  const siteId = selectedNode.id.slice(3)
+                  recordOfflineVisit({ id: siteId, title: selectedNode.title, href: selectedNode.url })
+                  reportClick(siteId, getIdentity())
+                }
+                safeWindowOpen(selectedNode.url)
+              }}
             >
               <span>立即直达官方主站</span>
               <ExternalLink className="w-3.5 h-3.5" />

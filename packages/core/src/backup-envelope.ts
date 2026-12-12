@@ -295,14 +295,15 @@ type BackupDomains = Pick<
 
 /** 从载荷/包体提取扩展域；任一域非数组返回错误文案 */
 function extractDomains(source: Record<string, unknown>): { domains: BackupDomains } | { error: string } {
-  const domains: Record<string, unknown> = {};
+  const entries: Array<[string, unknown]> = [];
   for (const key of BACKUP_DOMAIN_KEYS) {
     const value = source[key];
     if (value === undefined) continue;
     if (!Array.isArray(value)) return { error: `备份域 ${key} 不是数组` };
-    domains[key] = value;
+    entries.push([key, value]);
   }
-  return { domains: domains as BackupDomains };
+  // fromEntries 以 CreateDataProperty 建键：闭合枚举键不经原型链写
+  return { domains: Object.fromEntries(entries) as BackupDomains };
 }
 
 /** v1 旧包路径（1.0 与线B 1.1）：结构校验 + stats 一致性（有 stats 才比），申报 unverified-legacy */

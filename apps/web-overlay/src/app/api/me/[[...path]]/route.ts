@@ -224,7 +224,7 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
     }
   }
 
-  const headers: Record<string, string> = {
+  let headers: Record<string, string> = {
     accept: 'application/json',
     'x-navhub-user-id': identity,
   }
@@ -235,7 +235,7 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
 
   const secret = hubIdentitySecret()
   if (secret) {
-    Object.assign(headers, await identitySignatureHeaders(secret, identity))
+    headers = { ...headers, ...(await identitySignatureHeaders(secret, identity)) }
     if (path[0] === 'merge' && rawBody) {
       try {
         const parsed = JSON.parse(rawBody) as { anonId?: unknown }
@@ -265,7 +265,7 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
           if (mergeAnonId !== parsed.anonId) {
             rawBody = JSON.stringify({ ...parsed, anonId: mergeAnonId })
           }
-          Object.assign(headers, await identitySignatureHeaders(secret, mergeAnonId, 'x-navhub-anon'))
+          headers = { ...headers, ...(await identitySignatureHeaders(secret, mergeAnonId, 'x-navhub-anon')) }
         }
       } catch {
         // body 不是 JSON 时交给中枢返回 400
@@ -359,7 +359,7 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
 
   // v2 签名带重放守卫：同一签名在 sessions/check 验过一次后不可再用于正向转发，核对后换一套新签名。
     if (secret) {
-      Object.assign(headers, await identitySignatureHeaders(secret, identity))
+      headers = { ...headers, ...(await identitySignatureHeaders(secret, identity)) }
     }
 
   // CSRF 第二道防线（R06 收尾，W3b）：敏感写操作叠加一次性 token。

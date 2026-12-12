@@ -21,6 +21,9 @@ import { FavoriteButton } from '@/components/favorite-button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { isSafeHttpUrl, safeHref, safeSrc, safeWindowOpen } from '@/lib/safe-url'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { buildWaybackSnapshotUrl } from '@/lib/wayback-resolver'
 import { healthDotClass, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
@@ -406,6 +409,14 @@ export function SitePeekDialog({
     }
   }
 
+  // 出站访问上报（A8，第 36 轮 F-N5-1）：速览弹窗是首页卡片主旅程，
+  // 此前整文件零上报——「访问主站」/平替/快捷深链点完访问历史恒空。
+  const reportOutboundVisit = (siteId: string, title: string, href: string) => {
+    if (!siteId) return
+    recordOfflineVisit({ id: siteId, title, href })
+    reportClick(siteId, getIdentity())
+  }
+
   // 提交站点快捷操作：按模板拼目标地址，仅允许 http/https 深链
   const handleActionSubmit = (action: SiteAction, e?: React.FormEvent) => {
     e?.preventDefault()
@@ -415,6 +426,7 @@ export function SitePeekDialog({
       : action.urlTemplate
     // 安全：仅允许 http/https 深链，非法模板直接拒绝打开（防 javascript: XSS）
     if (!isSafeHttpUrl(targetUrl)) return
+    reportOutboundVisit(item.id, item.title, item.href)
     window.open(targetUrl, '_blank', 'noopener,noreferrer')
   }
 
@@ -551,6 +563,7 @@ export function SitePeekDialog({
                 onClick={() => {
                   const u = safeHref(item.href, '')
                   if (!u || !isSafeHttpUrl(u)) return
+                  reportOutboundVisit(item.id, item.title, u)
                   window.open(u, '_blank', 'noopener,noreferrer')
                 }}
               >
@@ -937,6 +950,7 @@ export function SitePeekDialog({
                     className="h-11 w-11 rounded-lg shrink-0"
                     onClick={() => {
                       if (!isSafeHttpUrl(alt.site.url)) return
+                      reportOutboundVisit(alt.site.id, alt.site.title, alt.site.url)
                       window.open(alt.site.url, '_blank', 'noopener,noreferrer')
                     }}
                     title="访问双曲平替站点"

@@ -637,12 +637,15 @@ export default function SiteListPage() {
           updatedNavigationData[targetLocation.categoryIndex].items.push(updatedItem)
         }
       } else {
-        // Update in place (same location)
-        if (currentLocation.subCategoryIndex !== undefined) {
-          updatedNavigationData[currentLocation.categoryIndex].subCategories![currentLocation.subCategoryIndex].items[currentLocation.itemIndex] = updatedItem
-        } else {
-          updatedNavigationData[currentLocation.categoryIndex].items![currentLocation.itemIndex] = updatedItem
+        // Update in place (same location)：splice 替换并显式验界，
+        // 下标来自 findIndex，越界时如实报错而不是写出稀疏数组
+        const itemsRef = currentLocation.subCategoryIndex !== undefined
+          ? updatedNavigationData[currentLocation.categoryIndex].subCategories![currentLocation.subCategoryIndex].items
+          : updatedNavigationData[currentLocation.categoryIndex].items!
+        if (currentLocation.itemIndex < 0 || currentLocation.itemIndex >= itemsRef.length) {
+          throw new Error('Could not find current or target location')
         }
+        itemsRef.splice(currentLocation.itemIndex, 1, updatedItem)
       }
 
       // Save to API

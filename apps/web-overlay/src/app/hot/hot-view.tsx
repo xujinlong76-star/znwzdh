@@ -21,6 +21,7 @@ import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog';
 import { reportClick } from '@/lib/navhub-api/search';
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { type HubSite } from '@/lib/navhub-api/types';
 import { rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
@@ -395,6 +396,7 @@ export default function HotView({
    * 这里是 /hot → 详情的唯一一次上报，不会重复计数。
    */
   const handleSiteClick = (site: HubSite, position: number) => {
+    recordOfflineVisit({ id: site.id, title: site.title, href: site.url })
     reportClick(site.id, getIdentity(), { position })
   }
 

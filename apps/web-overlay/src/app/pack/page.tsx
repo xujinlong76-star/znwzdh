@@ -23,6 +23,9 @@ import { cn } from '@/lib/utils'
 import { useFavorites } from '@/hooks/useFavorites'
 import { fetchSite } from '@/lib/navhub-api/catalog';
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import {
   LINK_PACK_HASH_PREFIX,
   decodeLinkPackPayload,
@@ -136,7 +139,20 @@ export default function LinkPackPage() {
 
   const handleOpenAll = useCallback(() => {
     if (!parsed) return
-    const result = openAllPackItems(parsed.items, (href) => safeWindowOpen(href))
+    // 全部打开逐条上报（F-N5-5）：只报真正打开成功的带 siteId 条目，
+    // 被浏览器拦截的没发生访问，不编造历史。
+    const openedHrefs = new Set<string>()
+    const result = openAllPackItems(parsed.items, (href) => {
+      const out = safeWindowOpen(href)
+      if (out !== null && out !== undefined) openedHrefs.add(href)
+      return out
+    })
+    for (const item of parsed.items) {
+      if (item.siteId && item.href && openedHrefs.has(item.href)) {
+        recordOfflineVisit({ id: item.siteId, title: item.title ?? '', href: item.href })
+        reportClick(item.siteId, getIdentity())
+      }
+    }
     setOpenNote(
       result.attempted === 0
         ? '这个包里没有能打开的链接'

@@ -14,6 +14,8 @@ import { Button } from '@/registry/new-york/ui/button'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format-relative-time'
 import { safeHref } from '@/lib/safe-url'
 import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { anonHeaders } from '@/lib/navhub-api/core';
 import { cn } from '@/lib/utils'
 
@@ -171,6 +173,14 @@ export function SubmissionFeedbackView() {
                         href={safeHref(item.url)}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => {
+                          // approved 即已上架收录（审核通过返回 siteId），出站上报；
+                          // pending/rejected 尚无收录 id，不编造（F-N5-4）
+                          if (item.status === 'approved' && item.siteId) {
+                            recordOfflineVisit({ id: item.siteId, title: item.title || item.url, href: item.url })
+                            reportClick(item.siteId, getIdentity())
+                          }
+                        }}
                         className="text-muted-foreground hover:text-primary shrink-0"
                         aria-label={`访问 ${item.title || item.url}`}
                       >

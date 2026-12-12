@@ -138,7 +138,7 @@ export function FavoritesDockWidget() {
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <SiteOutboundLink siteId={site.siteId} title={site.title} href={safeHref(site.href)} className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-0" rel="noopener noreferrer nofollow" linkTitle={site.title}>
+                  <SiteOutboundLink target={linkTarget} siteId={site.siteId} title={site.title} href={safeHref(site.href)} className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-0" rel="noopener noreferrer nofollow" linkTitle={site.title}>
                     {site.title}
                   </SiteOutboundLink>
                   <button
@@ -175,7 +175,7 @@ export function FavoritesDockWidget() {
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <SiteOutboundLink siteId={visit.id} title={visit.title} href={safeHref(visit.href)} className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-0" rel="noopener noreferrer nofollow" linkTitle={visit.title}>
+                  <SiteOutboundLink target={linkTarget} siteId={visit.id} title={visit.title} href={safeHref(visit.href)} className="min-w-0 flex-1 truncate text-xs font-medium text-foreground group-hover:text-primary transition-colors after:absolute after:inset-0 after:z-0" rel="noopener noreferrer nofollow" linkTitle={visit.title}>
                     {visit.title}
                   </SiteOutboundLink>
                   <button

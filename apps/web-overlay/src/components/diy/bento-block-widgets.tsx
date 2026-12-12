@@ -292,6 +292,11 @@ export const BentoHotlistBlock = memo(function BentoHotlistBlock({
                   e.preventDefault()
                   return
                 }
+                // href 不安全时锚点落到 '#'，没有发生出站访问——不编造历史（F-N5-5）
+                if (!safeHref(site.href, '')) {
+                  e.preventDefault()
+                  return
+                }
                 recordOfflineVisit({ id: site.id, title: site.title, href: site.href, icon: site.icon ?? undefined })
                 reportClick(site.id, getIdentity())
               }}

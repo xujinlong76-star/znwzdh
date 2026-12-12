@@ -74,6 +74,13 @@ export function AccountCard({
   } | null>(null)
   const [e2eeOpen, setE2eeOpen] = useState(false)
   const { toast } = useToast()
+  // 匿名 ID 来自 localStorage：服务端渲染时没有，首帧只能占位「…」。
+  // 挂载后才显示真值，否则服务端占位与客户端真值水合不一致（/me 匿名态
+  // 经 initialAnonymous 注入首帧后暴露，响应式验收控制台报错）。
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -226,7 +233,7 @@ export function AccountCard({
                     title="匿名设备标识，用于排查问题或合并"
                     className="inline-flex min-h-6 items-center gap-1 rounded-md px-2 py-1 font-mono text-[10px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    ID: {anonId ? `${anonId.slice(0, 9)}…` : '…'}
+                    ID: {mounted && anonId ? `${anonId.slice(0, 9)}…` : '…'}
                     {copied ? (
                       <Check className="h-3 w-3 text-emerald-700 dark:text-emerald-400" aria-hidden />
                     ) : (

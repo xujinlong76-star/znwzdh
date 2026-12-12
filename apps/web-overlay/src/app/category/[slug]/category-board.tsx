@@ -96,9 +96,17 @@ function categorySortRank(c: HubCategory): number {
   return c.sort && c.sort > 0 ? c.sort : Number.MAX_SAFE_INTEGER
 }
 
-/** ref 既可能是 slug，也可能是还没被 301 干净的 uuid（历史行甚至没有 slug） */
+/** ref 既可能是 slug，也可能是还没被 301 干净的 uuid（历史行甚至没有 slug）。
+ * 别名表：历史/外部链接里的旧 slug 原地渲染真实分类（canonical 指向真实
+ * slug），而不是 404。ai-chat 是策展数据里链出的旧名，权威注册表里对话
+ * 助手的 slug 是 chat-assistants（2026-12-12 手机端实测 /category/ai-chat
+ * 返回 404）。 */
+const CATEGORY_ALIAS_REFS: Record<string, string> = {
+  duanju: 'short-drama',
+  'ai-chat': 'chat-assistants',
+}
 function resolveCategoryAliasRef(ref: string): string {
-  return ref === 'duanju' ? 'short-drama' : ref
+  return CATEGORY_ALIAS_REFS[ref] ?? ref
 }
 
 function matchCategory<T extends { id: string; slug?: string | null; enabled?: boolean }>(

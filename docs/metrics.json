@@ -1,14 +1,14 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-12T15:27:16.000Z",
+  "generatedAt": "2026-12-12T16:16:24.590Z",
   "source": {
     "apps/api/src": {
       "files": 227,
       "lines": 66200
     },
     "apps/web-overlay/src": {
-      "files": 1318,
-      "lines": 333084
+      "files": 1319,
+      "lines": 333106
     },
     "packages/core/src": {
       "files": 119,

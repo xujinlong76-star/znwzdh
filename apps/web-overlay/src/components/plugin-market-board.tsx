@@ -358,7 +358,7 @@ export function PluginMarketBoard({
       if (!silent) {
         if (append) setLoadingMore(true)
         else setLoading(true)
-        if (!append) setNotice(null)
+        if (!append) { setNotice(null); setVisibleCount(24) }
       }
       let failed = false
       // 取数降级时记失败并提示；静默同步不弹提示
@@ -1111,7 +1111,7 @@ export function PluginMarketBoard({
               onClick={() => {
                 // 先展开本地已加载的，本地耗尽再走服务端追加取数
                 if (visibleCount < list.items.length) setVisibleCount((v) => v + 24)
-                else void load(list.items.length, true)
+                else { setVisibleCount((v) => v + 24); void load(list.items.length, true) }
               }}
               className="gap-1.5"
             >

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-12T15:27:16.000Z（--check 比对时忽略本行）
+> 生成时间：2026-12-12T16:16:24.590Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 605 | 602 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9691 | 3130 | 6561 |
+| `apps/web-overlay` | 9693 | 3132 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11916** | **5244** | **6671** |
+| **合计** | **11918** | **5246** | **6671** |
 
 ## `根级文件`
 
@@ -57,6 +57,8 @@
 | `README.md` | 260 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
+| `apps/web-overlay/src/lib/similar-distribution.ts` | 43 |
+| `apps/web-overlay/test/similar-distribution.test.ts` | 33 |
 | `coverage-thresholds.json` | 978 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
@@ -2385,7 +2387,7 @@
 | `apps/web-overlay/src/components/sidebar.tsx` | 877 |
 | `apps/web-overlay/src/components/similar-compare-dialog.tsx` | 315 |
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1010 |
-| `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 2017 |
+| `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 1996 |
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 412 |
 | `apps/web-overlay/src/components/site-decision-kit.tsx` | 231 |
@@ -3284,7 +3286,7 @@
 | `apps/web-overlay/test/favorites-sync.test.ts` | 1042 |
 | `apps/web-overlay/test/favorites-trash-page.test.ts` | 111 |
 | `apps/web-overlay/test/favorites-trash.test.ts` | 339 |
-| `apps/web-overlay/test/favorites-triage.test.ts` | 408 |
+| `apps/web-overlay/test/favorites-triage.test.ts` | 410 |
 | `apps/web-overlay/test/favorites-undo.test.ts` | 411 |
 | `apps/web-overlay/test/favorites-url.test.ts` | 66 |
 | `apps/web-overlay/test/favorites-vault.test.ts` | 316 |
@@ -3514,7 +3516,7 @@
 | `apps/web-overlay/test/plugin-card-author-row-hydration-u408.test.ts` | 82 |
 | `apps/web-overlay/test/plugin-card-p3-4-6.test.ts` | 99 |
 | `apps/web-overlay/test/plugin-catalog-count-badge.test.ts` | 126 |
-| `apps/web-overlay/test/plugin-detail-batch2-p2-5-6-11.test.ts` | 151 |
+| `apps/web-overlay/test/plugin-detail-batch2-p2-5-6-11.test.ts` | 152 |
 | `apps/web-overlay/test/plugin-detail-lazy-guard.test.ts` | 79 |
 | `apps/web-overlay/test/plugin-detail-soft-404.test.ts` | 111 |
 | `apps/web-overlay/test/plugin-detail-star-stale-refresh.test.ts` | 209 |

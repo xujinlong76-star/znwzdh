@@ -53,6 +53,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { fetchSiteSimilarInsights, type HubSimilarScopeFilter, type HubSimilarSiteMatch, type HubSimilarSitesReport, type HubSimilarSortBy } from '@/lib/navhub-api/similar'
+import { computeCategoryDistribution } from '@/lib/similar-distribution'
 import { SiteFavicon } from '@/components/site-favicon'
 import { FavoriteButton } from '@/components/favorite-button'
 import { Button } from '@/components/ui/button'
@@ -533,36 +534,14 @@ export function SimilarSitesExplorer({
     return vsIds.map((id) => byId.get(id)).filter((x): x is HubSimilarSiteMatch => Boolean(x))
   }, [report, ecosystemItems, vsIds])
 
-  // 生态分类分布分段（Top 5 分类 + 其余汇总）
-  const categoryDistribution = useMemo(() => {
-    if (!report || report.summary.categories.length <= 1 || report.summary.totalFound <= 0) return []
-    const total = report.summary.totalFound
-    const top = report.summary.categories.slice(0, 5)
-    const covered = top.reduce((sum, c) => sum + c.count, 0)
-    const raw = top.map((c, idx) => ({
-      id: c.id,
-      name: c.name,
-      count: c.count,
-      color: DIST_COLORS[idx % DIST_COLORS.length]!,
-    }))
-    if (total - covered > 0) {
-      raw.push({ id: '__other__', name: '其他领域', count: total - covered, color: 'bg-muted-foreground' })
-    }
-    // 最大余数法归一到 100：独立舍入 + 4% 下限曾合计 101%（2026-12-12 实测）。
-    // 4% 只作色条 min-width（渲染处），不进图例百分比数字。
-    const exact = raw.map((s) => (s.count / total) * 100)
-    const pcts = exact.map((v) => Math.floor(v))
-    let rest = 100 - pcts.reduce((sum, v) => sum + v, 0)
-    const order = exact
-      .map((v, idx) => ({ idx, frac: v - Math.floor(v) }))
-      .sort((a, b) => b.frac - a.frac)
-    for (const { idx } of order) {
-      if (rest <= 0) break
-      pcts[idx] = (pcts[idx] ?? 0) + 1
-      rest -= 1
-    }
-    return raw.map((s, idx) => ({ ...s, pct: pcts[idx] ?? 0 }))
-  }, [report])
+  // 生态分类分布分段（Top 5 分类 + 其余汇总，占比归一见 lib/similar-distribution）
+  const categoryDistribution = useMemo(
+    () =>
+      report
+        ? computeCategoryDistribution(report.summary.categories, report.summary.totalFound, DIST_COLORS)
+        : [],
+    [report],
+  )
 
   const visibleItems = filteredItems.slice(0, visibleCount)
   const hasActiveFilters =

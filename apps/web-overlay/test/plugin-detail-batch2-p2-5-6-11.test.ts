@@ -48,15 +48,16 @@ describe('P2-5 详情页 tab 面板与弹窗懒加载', () => {
     expect(shell.match(/ssr: false/g)?.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('加载占位有固定高度与读屏播报，避免 CLS 与静默', () => {
+  it('内容区占位定高+读屏播报；弹窗 fallback 为 null 不残留空盒', () => {
     const loadings = [...shell.matchAll(/loading: \(\) =>/g)]
     expect(loadings.length).toBeGreaterThanOrEqual(2)
-    for (const m of loadings) {
-      const block = shell.slice(m.index!, m.index! + 400)
-      expect(block).toContain('aria-busy="true"')
-      expect(block).toContain('sr-only')
-      expect(block).toMatch(/h-64/)
-    }
+    // DetailTabPanels 是内容区：定高 + aria-busy + sr-only 防 CLS 与静默
+    const panelsBlock = shell.slice(loadings[0]!.index!, loadings[0]!.index! + 400)
+    expect(panelsBlock).toContain('aria-busy="true"')
+    expect(panelsBlock).toContain('sr-only')
+    expect(panelsBlock).toMatch(/h-64/)
+    // DetailModals 初始关闭：fallback 必须 null，可见占位会在 chunk 慢时残留页底
+    expect(shell).toContain('loading: () => null')
   })
 
   it('壳仍在瘦身下限内（< 1150 行）', () => {

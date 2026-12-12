@@ -113,7 +113,7 @@ export function UserCenterShell({
           <nav
             ref={navRef}
             aria-label="用户中心一级导航"
-            className="flex flex-1 items-center gap-1 overflow-x-auto no-scrollbar sm:justify-center"
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar min-[760px]:justify-center"
           >
             {USER_CENTER_NAV_ITEMS.map((item) => {
               const active = item.key === activeKey

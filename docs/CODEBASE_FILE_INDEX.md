@@ -17,7 +17,7 @@
 | `apps/api` | 602 | 599 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9679 | 3118 | 6561 |
+| `apps/web-overlay` | 9689 | 3128 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 253 | 253 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11896** | **5224** | **6671** |
+| **合计** | **11906** | **5234** | **6671** |
 
 ## `根级文件`
 
@@ -1734,6 +1734,9 @@
 | `apps/web-overlay/scripts/plugins-runtime.test.ts` | 158 |
 | `apps/web-overlay/scripts/scene-usage.test.ts` | 106 |
 | `apps/web-overlay/scripts/url-audit-badge.test.ts` | 47 |
+| `apps/web-overlay/src/app/about/error.tsx` | 14 |
+| `apps/web-overlay/src/app/about/loading.tsx` | 6 |
+| `apps/web-overlay/src/app/about/page.tsx` | 47 |
 | `apps/web-overlay/src/app/admin/AdminDashboardClient.tsx` | 1473 |
 | `apps/web-overlay/src/app/admin/AdminLayoutClient.tsx` | 564 |
 | `apps/web-overlay/src/app/admin/ai/page.tsx` | 606 |
@@ -2025,6 +2028,9 @@
 | `apps/web-overlay/src/app/preferences/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/preferences/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/preferences/page.tsx` | 443 |
+| `apps/web-overlay/src/app/privacy/error.tsx` | 14 |
+| `apps/web-overlay/src/app/privacy/loading.tsx` | 6 |
+| `apps/web-overlay/src/app/privacy/page.tsx` | 73 |
 | `apps/web-overlay/src/app/providers.tsx` | 61 |
 | `apps/web-overlay/src/app/pub/[slug]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/pub/[slug]/page.tsx` | 212 |
@@ -2064,6 +2070,9 @@
 | `apps/web-overlay/src/app/tags/error.tsx` | 18 |
 | `apps/web-overlay/src/app/tags/layout.tsx` | 18 |
 | `apps/web-overlay/src/app/tags/page.tsx` | 84 |
+| `apps/web-overlay/src/app/terms/error.tsx` | 14 |
+| `apps/web-overlay/src/app/terms/loading.tsx` | 6 |
+| `apps/web-overlay/src/app/terms/page.tsx` | 62 |
 | `apps/web-overlay/src/app/videos/error.tsx` | 17 |
 | `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 62 |
 | `apps/web-overlay/src/app/videos/loading.tsx` | 9 |
@@ -2180,7 +2189,7 @@
 | `apps/web-overlay/src/components/favorites/favorites-sync-badge.tsx` | 108 |
 | `apps/web-overlay/src/components/filter-bar.tsx` | 101 |
 | `apps/web-overlay/src/components/font-size-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/footer.tsx` | 114 |
+| `apps/web-overlay/src/components/footer.tsx` | 119 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
 | `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 984 |
@@ -2862,7 +2871,7 @@
 | `apps/web-overlay/src/lib/seo/origin.ts` | 89 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
 | `apps/web-overlay/src/lib/seo/site-description.ts` | 149 |
-| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 259 |
+| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 262 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |
@@ -3072,6 +3081,7 @@
 | `apps/web-overlay/tailwind.config.js` | 12 |
 | `apps/web-overlay/test/a11y-contrast.test.ts` | 600 |
 | `apps/web-overlay/test/a11y-token-contrast.test.ts` | 875 |
+| `apps/web-overlay/test/about-privacy-terms.test.ts` | 42 |
 | `apps/web-overlay/test/accessible-dialog.test.ts` | 149 |
 | `apps/web-overlay/test/adaptive-ranking-coldstart.test.ts` | 203 |
 | `apps/web-overlay/test/admin-auth-source-guard.test.ts` | 127 |

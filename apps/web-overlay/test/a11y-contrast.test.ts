@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -353,7 +354,7 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
   const healthPanel = overlayFile('src/components/plugins/plugin-url-health-panel.tsx')
   const studioHealth = overlayFile('src/components/plugins/studio-health-panel.tsx')
   const studioJson = overlayFile('src/components/plugins/studio-json-panel.tsx')
-  const spotlight = overlayFile('src/components/search/spotlight-modal.tsx')
+  const spotlight = (overlayFile('src/components/search/spotlight-modal.tsx') + overlayFile('src/hooks/use-spotlight-controller.ts') + overlayFile('src/components/search/spotlight-presentation.tsx')) + overlayFile('src/components/search/spotlight-results.tsx')
   const detailPanels = overlayFile('src/app/marketplace/[slug]/detail-tab-panels.tsx')
   const publishSteps = overlayFile('src/app/marketplace/publish/publish-intro-steps.tsx')
   const offlinePage = overlayFile('src/app/offline/page.tsx')
@@ -507,7 +508,7 @@ describe('rose/sky 第二档 21 处：管理后台/纯图标/大字 -600→-700 
   const deliveryPanel = overlayFile('src/components/admin/notification-delivery-panel.tsx')
   const navCard = overlayFile('src/components/navigation-card.tsx')
   const watchlistPage2 = overlayFile('src/app/me/watchlist/page.tsx')
-  const spotlight2 = overlayFile('src/components/search/spotlight-modal.tsx')
+  const spotlight2 = (overlayFile('src/components/search/spotlight-modal.tsx') + overlayFile('src/hooks/use-spotlight-controller.ts') + overlayFile('src/components/search/spotlight-presentation.tsx')) + overlayFile('src/components/search/spotlight-results.tsx')
   const healthPanel2 = overlayFile('src/components/plugins/plugin-url-health-panel.tsx')
 
   it('管理后台小字 11 处：R5/R6/R8/R9/R10/R11/R15/R16/R17/S2/S3，浅色 -700 配 dark:-400', () => {

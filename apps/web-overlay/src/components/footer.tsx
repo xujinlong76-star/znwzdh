@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useCurrentYear } from '@/lib/use-current-year'
 import { useSiteViewModel } from '@/components/site-view-context'
-import { HOMEPAGE_CLAIM_XP } from '@/lib/growth-constants'
 import type { SiteConfig } from '@/types/site'
 
 interface FooterProps {
@@ -47,30 +46,39 @@ export function Footer({ siteInfo }: FooterProps) {
               第二行「探索与工具」：图谱 / 算法实验室 / 短剧 / 标签 / 站点目录 /
                                     合集 / 模块化 / 插件市场 / 视频 / 投稿 / 导入
             每组内部用 gap 而非分隔符排布，左对齐、统一基线。 */}
-        <nav aria-label="页脚导航" className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground md:items-start">
-          <ul className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:justify-start">
-            <li><Link href="/" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">主页</Link></li>
-            <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">用户中心</Link></li>
-            <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">设为首页领 +{HOMEPAGE_CLAIM_XP} 经验</Link></li>
-            <li><Link href="/favorites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">我的收藏 (E2EE)</Link></li>
-            <li><Link href="/hot" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">热榜</Link></li>
-            <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
-          </ul>
-          <ul className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:justify-start">
-            <li><Link href="/similar" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">相似网站发现</Link></li>
-            <li><Link href="/graph" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">技术生态图谱</Link></li>
-            <li><Link href="/algorithms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">前沿算法实验室<span className="ml-1 rounded-full border border-primary/20 bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary">Lab</span></Link></li>
-            <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
-            <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
-            <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
-            <li><Link href="/collections" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">精选合集</Link></li>
-            <li><Link href="/custom" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">模块化工作台<span className="ml-1 rounded-full border border-success/20 bg-success/10 px-1.5 py-px text-[10px] font-semibold text-success-foreground">DIY</span></Link></li>
-            <li><Link href="/marketplace" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 font-medium text-primary transition-colors hover:text-foreground">插件市场</Link></li>
-            <li><Link href="/videos" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">视频资源墙</Link></li>
-            <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
-            <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
-          </ul>
-          <ul className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 md:justify-start">
+        {/* 方案 C（2026-12-12）：页脚 18 链接精简为 3 列核心入口，其余入口收进顶栏「更多」与探索/实验室。
+            合并 main（#621）后法务三页（关于/隐私/条款）须在页脚可达，作导航底部一行并入，不回退精简结构。 */}
+        <nav aria-label="页脚导航" className="flex flex-col gap-2 text-xs text-muted-foreground">
+         <div className="grid grid-cols-3 gap-x-6 gap-y-2">
+          <div>
+            <p className="px-2.5 pb-1 font-semibold text-foreground">核心入口</p>
+            <ul className="flex flex-col">
+              <li><Link href="/" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">主页</Link></li>
+              <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">用户中心</Link></li>
+              <li><Link href="/favorites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">我的收藏</Link></li>
+              <li><Link href="/hot" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">热榜</Link></li>
+            </ul>
+          </div>
+          <div>
+            <p className="px-2.5 pb-1 font-semibold text-foreground">探索</p>
+            <ul className="flex flex-col">
+              <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
+              <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
+              <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
+              <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
+            </ul>
+          </div>
+          <div>
+            <p className="px-2.5 pb-1 font-semibold text-foreground">工具</p>
+            <ul className="flex flex-col">
+              <li><Link href="/marketplace" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">插件市场</Link></li>
+              <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
+              <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
+              <li><Link href="/custom" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">模块化工作台</Link></li>
+            </ul>
+          </div>
+         </div>
+          <ul className="flex flex-wrap items-center gap-x-1">
             <li><Link href="/about" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">关于</Link></li>
             <li><Link href="/privacy" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">隐私政策</Link></li>
             <li><Link href="/terms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">服务条款</Link></li>

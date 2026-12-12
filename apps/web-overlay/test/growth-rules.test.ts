@@ -97,13 +97,14 @@ describe("成长规则区（升级第 12 条）", () => {
   });
 
   // 引导条（homepage-banner）已于 2026-12-01 删除，其文案断言并入引导卡与页脚。
-  it("引导卡/页脚不再承诺设首页给加速", () => {
+  it("引导卡不再承诺设首页给加速，页脚已移除设首页领经验入口（方案 C）", () => {
     const guide = readOverlay("src/components/growth/homepage-guide.tsx");
     expect(guide).not.toContain("并开启 ×1.5 加速");
     expect(guide).not.toContain("设置好可领 +{HOMEPAGE_CLAIM_XP} 经验并开启");
     expect(guide).toContain("不带倍率");
     const footer = readOverlay("src/components/footer.tsx");
     expect(footer).not.toContain("领经验加速");
-    expect(footer).toContain("设为首页领 +{HOMEPAGE_CLAIM_XP} 经验");
+    expect(footer).not.toContain("设为首页领");
+    expect(footer).not.toContain("HOMEPAGE_CLAIM_XP");
   });
 });

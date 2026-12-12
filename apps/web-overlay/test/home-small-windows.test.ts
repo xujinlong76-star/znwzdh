@@ -103,10 +103,13 @@ describe('首页极简结构与小窗懒加载边界', () => {
     expect(src).not.toContain('todaySlots={{')
     expect(src).toContain('todayBadge={todayBadge}')
     expect(src).not.toContain('<HomeTodayMore>')
-    expect(src).toContain('<HomePluginSpotlight')
-    // 顺序契约：精选区在导航内容之后（首屏优先给站卡）
-    expect(src.indexOf('<HomePluginSpotlight')).toBeGreaterThan(src.indexOf('<NavigationContent'))
+    // 方案 C（2026-12-12）：插件精选移出首屏，page 不再注入 spotlight 节点；
+    // 仅 DIY 编辑态由导航中心懒加载挂载（见下），pluginItems 数据仍透传
+    expect(src).not.toContain('<HomePluginSpotlight')
+    expect(src).not.toContain('pluginSpotlight={')
+    expect(src).toContain('pluginItems={featuredRes ? featuredRes.items : null}')
     const nav = readOverlay('src/components/navigation-content.tsx')
+    expect(nav).toContain('isEditingLayout ? <PluginSpotlightContent items={pluginItems} /> : null')
     expect(nav).toContain('todayContent={<TodayZoneContent />}')
     expect(nav).toContain('briefContent={<BriefStripContent />}')
     expect(nav).toContain('examContent={<ExamStripContent />}')

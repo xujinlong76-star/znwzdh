@@ -20,7 +20,7 @@
 //    对应的「门面静态 import」断言随之移除；仍持有这些名字的 live 组件见
 //    appearance-guide-dialog / growth-panel，各自有守卫。
 //  - 门面本身零值 import @/lib/growth（只 import type），动态 import 只出现在 withGrowth / kickFullLoad。
-//  - footer 不动：只 import HOMEPAGE_CLAIM_XP 常量，不 import growth 函数。
+//  - footer 方案 C 精简后零 growth import（设首页领经验入口已移除），更不 import growth 函数。
 //  - growth.ts 本身：记账函数仍 export function；常量改为从 ./growth-lazy re-export。
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -90,9 +90,10 @@ describe('成长模块按需加载（Bundle 瘦身 Step 3：growth-lazy 门面�
     expect(src).toContain('export function recordGrowthEvent(')
   })
 
-  it('footer 不动：只 import HOMEPAGE_CLAIM_XP 常量，不 import growth 函数', () => {
+  it('footer 方案 C 精简后零 growth import，不 import growth 函数', () => {
     const src = read(FOOTER)
-    expect(src).toContain("import { HOMEPAGE_CLAIM_XP } from '@/lib/growth-constants'")
+    expect(src).not.toContain('HOMEPAGE_CLAIM_XP')
+    expect(src).not.toContain('growth-constants')
     expect(src).not.toContain('loadGrowthProfile')
     expect(src).not.toContain('recordGrowthEvent')
   })

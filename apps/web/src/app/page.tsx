@@ -1,6 +1,5 @@
 import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
-import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
 import { cacheLife, cacheTag } from "next/cache";
@@ -468,7 +467,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         initialCardDisplayMode={initialCardDisplayMode}
         cinemaInitial={cinemaInitial}
         pluginItems={featuredRes ? featuredRes.items : null}
-        pluginSpotlight={<HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />}
         todayBadge={todayBadge}
         degradedCatalog={degraded}
       />

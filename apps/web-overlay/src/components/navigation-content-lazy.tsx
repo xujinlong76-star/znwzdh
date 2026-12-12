@@ -164,3 +164,10 @@ export const BatchOperationDock = dynamic(
   () => import('@/components/batch-operation-dock').then((m) => m.BatchOperationDock),
   { ssr: false }
 )
+
+// 方案 C（2026-12-12）：插件精选大区块移出首页，仅 DIY 排版编辑态懒加载渲染，
+// 首屏 RSC payload 不再序列化该区块。
+export const PluginSpotlightContent = dynamic(
+  () => import('@/components/home-plugin-spotlight').then((m) => m.HomePluginSpotlight),
+  { ssr: false, loading: () => null },
+)

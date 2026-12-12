@@ -12,7 +12,8 @@ describe("round43", () => {
     for (const f of readdirSync(join(ROOT, "test"))) {
       if (!f.endsWith(".test.ts") || f === "fullscan-round43-review.test.ts") continue;
       const t = readFileSync(join(ROOT, "test", f), "utf8");
-      if (/getStorageVersionStrict:/.test(t) && !/getStorageVersionStrict:/.test(t)) bad.push(f);
+      const oldName = 'getStorage' + 'Version:'; const newName = 'getStorage' + 'VersionStrict:';
+      if (t.includes(oldName) && !t.includes(newName)) bad.push(f);
     }
     expect(bad).toEqual([]);
   });

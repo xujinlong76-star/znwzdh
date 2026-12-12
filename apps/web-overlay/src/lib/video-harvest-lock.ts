@@ -74,6 +74,10 @@ export async function acquireHarvestLease(owner: string, ttlMs: number): Promise
       // null = 适配器无版本 或 租约文档尚不存在：先建档（无条件写），
       // 之后版本非空 CAS 才生效；活租约已在上方拦截。本轮如实 degraded。
       await commitFile(LOCK_PATH, JSON.stringify({ version: 1, owner, expiresAt: now + ttlMs, savedAt: now }), 'chore(video): harvest lease', undefined, 1, undefined)
+      const verifyLeaseOwner = await readLeaseStrict()
+      if (!verifyLeaseOwner || verifyLeaseOwner.owner !== owner) {
+        return { success: false, error: '另一实例正在抢占采集租约，请稍后重试' }
+      }
       return { success: true, degraded: true }
     }
     await writeLease(

@@ -88,6 +88,7 @@ export async function runPolicyHarvest(
 
 interface AutonomousCycleOutcome {
   ok: boolean
+  leaseDegraded?: boolean
   conflict?: boolean
   attempts?: number
   report?: AutonomousHarvestCycleReport
@@ -139,8 +140,8 @@ export async function runAutonomousCycle(options: {
       `[${scope === 'cron' ? 'Cron AI Harvest' : 'AI Harvest'}] Automated autonomous harvest cycle`,
     )
     return outcome.ok
-      ? { ok: true, attempts: outcome.attempts, report: outcome.result.report }
-      : { ok: false, conflict: true, attempts: outcome.attempts }
+      ? { ok: true, attempts: outcome.attempts, report: outcome.result.report, leaseDegraded: lease.degraded }
+      : { ok: false, conflict: true, attempts: outcome.attempts, leaseDegraded: lease.degraded }
   } finally {
     scheduleVideoMetricsPersist()
     await releaseHarvestLeases(lease)

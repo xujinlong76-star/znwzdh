@@ -283,6 +283,9 @@ describe('C2：acquireHarvestLease 的 CAS 能力探测与降级', () => {
   it('适配器不支持版本号（version=null）→ 降级为仅进程内锁，如实标注 degraded', async () => {
     const github = await import('@/lib/github')
     ;(github.getStorageVersionStrict as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+    ;(github.readStorageFresh as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ version: 1, owner: 'owner_a', expiresAt: Date.now() + 60_000, savedAt: Date.now() })
     const lock = await import('../src/lib/video-harvest-lock')
     const outcome = await lock.acquireHarvestLease('owner_a', 60_000)
     expect(outcome.success).toBe(true)

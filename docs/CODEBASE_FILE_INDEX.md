@@ -17,7 +17,7 @@
 | `apps/api` | 605 | 602 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9691 | 3130 | 6561 |
+| `apps/web-overlay` | 9693 | 3132 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11916** | **5244** | **6671** |
+| **合计** | **11918** | **5246** | **6671** |
 
 ## `根级文件`
 
@@ -727,7 +727,7 @@
 | `apps/web/package.json` | 82 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 96 |
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
-| `apps/web/src/app/api/search/route.ts` | 69 |
+| `apps/web/src/app/api/search/route.ts` | 86 |
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
 | `apps/web/src/app/page.tsx` | 488 |
 | `apps/web/src/app/videos/page.tsx` | 114 |
@@ -1844,7 +1844,7 @@
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
 | `apps/web-overlay/src/app/api/revalidate/route.ts` | 79 |
 | `apps/web-overlay/src/app/api/rss/route.ts` | 202 |
-| `apps/web-overlay/src/app/api/search/route.ts` | 69 |
+| `apps/web-overlay/src/app/api/search/route.ts` | 86 |
 | `apps/web-overlay/src/app/api/similar/route.ts` | 71 |
 | `apps/web-overlay/src/app/api/site-config/route.ts` | 53 |
 | `apps/web-overlay/src/app/api/site/asset/[name]/route.ts` | 55 |
@@ -2859,6 +2859,7 @@
 | `apps/web-overlay/src/lib/search-page.ts` | 308 |
 | `apps/web-overlay/src/lib/search-panel.ts` | 141 |
 | `apps/web-overlay/src/lib/search-rerank.ts` | 130 |
+| `apps/web-overlay/src/lib/search-response-cache.ts` | 56 |
 | `apps/web-overlay/src/lib/search-suggestions.ts` | 233 |
 | `apps/web-overlay/src/lib/search/omni-command-router.ts` | 162 |
 | `apps/web-overlay/src/lib/secure-random.ts` | 60 |
@@ -3609,6 +3610,7 @@
 | `apps/web-overlay/test/search-plugin-results.test.ts` | 422 |
 | `apps/web-overlay/test/search-recent-search-chips.test.ts` | 194 |
 | `apps/web-overlay/test/search-rerank.test.ts` | 171 |
+| `apps/web-overlay/test/search-route-cache.test.ts` | 188 |
 | `apps/web-overlay/test/search-suggestions.test.ts` | 214 |
 | `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 295 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |

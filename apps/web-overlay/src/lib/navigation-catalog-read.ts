@@ -393,6 +393,13 @@ export async function repairCatalogWithDoc(
   load: NavigationCatalogLoad,
 ): Promise<NavigationCatalogLoad> {
   if (load.mode !== "shard" || load.degraded) return load;
+  // E2E 播种是“有意单分类”：测试把首页播成只含短剧一根，缺根不是滞后；
+  // 若照常整包补回，播种断言（首页只含短剧）永远过不了（2026-12-09
+  // 实证：单分类种子下首页仍含全部 14 个基线根，皆由此补回）。
+  // 与中枢侧同款 E2E 开关（NAVHUB_E2E_DISABLE_NAV_DERIVE，见
+  // playwright.config.ts e2eServerEnv）：E2E 下跳过补根；生产从不设
+  // 该变量，行为不变。修复本身仍由本文件的单测覆盖。
+  if (process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE === "1") return load;
   const present = new Set(load.data.navigationItems.map((c) => c.id));
   const missingRoots = CATEGORY_REGISTRY_ROOT_SLUGS.filter((slug) => !present.has(registryId(slug)));
   if (missingRoots.length === 0) return load;

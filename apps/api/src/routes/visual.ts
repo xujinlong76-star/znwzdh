@@ -7,11 +7,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { identityAllowed, requestIdentityOf } from "./shared.ts";
 import {
   WebMcpBridge,
-  type CandidateItem,
   type JsonRpcRequest,
-  type RestEndpointSpec,
-  type SiteActionSpec,
-  type SpeculationCandidate,
 } from "@navhub/core";
 import {
   analyzeStackCompatibility,
@@ -29,76 +25,6 @@ import { sendError } from "../error-envelope.ts";
  * 拆分后提升为模块级导出。
  */
 export const webMcp = new WebMcpBridge();
-
-/** WebMCP 工具入参是外部 JSON：逐字段收窄成领域类型，不用 as any 绕过校验。 */
-function asRecord(v: unknown): Record<string, unknown> | null {
-  return v !== null && typeof v === "object" && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : null;
-}
-
-function toCandidateItems(v: unknown): CandidateItem[] {
-  if (!Array.isArray(v)) return [];
-  const out: CandidateItem[] = [];
-  for (const item of v) {
-    const rec = asRecord(item);
-    if (!rec) continue;
-    out.push({
-      id: typeof rec.id === "string" ? rec.id : String(rec.id ?? ""),
-      name: typeof rec.name === "string" ? rec.name : String(rec.name ?? ""),
-      featureVector: Array.isArray(rec.featureVector) ? rec.featureVector.map(Number) : [],
-    });
-  }
-  return out;
-}
-
-function toSpeculationCandidates(v: unknown): SpeculationCandidate[] {
-  if (!Array.isArray(v)) return [];
-  const out: SpeculationCandidate[] = [];
-  for (const item of v) {
-    const rec = asRecord(item);
-    if (!rec || typeof rec.url !== "string") continue;
-    out.push({
-      url: rec.url,
-      confidence: typeof rec.confidence === "number" ? rec.confidence : 0,
-      predictedArrivalMs: typeof rec.predictedArrivalMs === "number" ? rec.predictedArrivalMs : 0,
-    });
-  }
-  return out;
-}
-
-function toRestEndpointSpec(v: unknown): RestEndpointSpec | null {
-  const rec = asRecord(v);
-  if (!rec || typeof rec.name !== "string" || typeof rec.url !== "string") return null;
-  const method = typeof rec.method === "string" ? rec.method.toUpperCase() : "GET";
-  return {
-    name: rec.name,
-    description: typeof rec.description === "string" ? rec.description : "",
-    url: rec.url,
-    method: (["GET", "POST", "PUT", "DELETE", "PATCH"].includes(method)
-      ? method
-      : "GET") as RestEndpointSpec["method"],
-    ...(Array.isArray(rec.parameters)
-      ? { parameters: rec.parameters as RestEndpointSpec["parameters"] }
-      : {}),
-    ...(asRecord(rec.headers) ? { headers: rec.headers as Record<string, string> } : {}),
-    ...(rec.bodyType === "json" || rec.bodyType === "form" ? { bodyType: rec.bodyType } : {}),
-  };
-}
-
-function toSiteActionSpec(v: unknown): SiteActionSpec | null {
-  const rec = asRecord(v);
-  if (!rec || typeof rec.siteId !== "string" || typeof rec.siteName !== "string") return null;
-  return {
-    siteId: rec.siteId,
-    siteName: rec.siteName,
-    ...(typeof rec.searchUrlTemplate === "string"
-      ? { searchUrlTemplate: rec.searchUrlTemplate }
-      : {}),
-    ...(typeof rec.apiEndpoint === "string" ? { apiEndpoint: rec.apiEndpoint } : {}),
-    ...(typeof rec.category === "string" ? { category: rec.category } : {}),
-  };
-}
 
 webMcp.registerTool({
   name: "get_architecture_recipe",

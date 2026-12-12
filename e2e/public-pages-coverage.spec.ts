@@ -123,7 +123,8 @@ test.describe('深扫轮二：核心公共页覆盖补齐', () => {
       if (res.status() === 404) return true;
       if (res.status() !== 200) return false;
       const csp = res.headers()['content-security-policy'] ?? '';
-      const nonceMode = /'nonce-[^']+'/.test(csp) && !csp.includes("'unsafe-inline'");
+      const scriptSrc = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src')) ?? '';
+      const nonceMode = /'nonce-[^']+'/.test(scriptSrc) && !scriptSrc.includes("'unsafe-inline'");
       soft404Mode = nonceMode && (await res.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
       return soft404Mode;
     };

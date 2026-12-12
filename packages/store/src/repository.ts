@@ -1193,7 +1193,7 @@ async savedPluginEmbeddings(filter?: {
     return favoritesRepo.listFavoritesPage(this, userId, query);
   }
 
-  async addFavorite(input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
+  async addFavorite(input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined; quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
     return favoritesRepo.addFavorite(this, input);
   }
 
@@ -1220,7 +1220,7 @@ async savedPluginEmbeddings(filter?: {
   async updateFavorite(
     userId: string,
     siteId: string,
-    patch: { folderId?: string | null | undefined; note?: string | null | undefined},
+    patch: { folderId?: string | null | undefined; note?: string | null | undefined; tags?: string[] | null | undefined; quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined},
   ): Promise<favoritesRepo.FavoriteUpdateResult> {
     return favoritesRepo.updateFavorite(this, userId, siteId, patch);
   }

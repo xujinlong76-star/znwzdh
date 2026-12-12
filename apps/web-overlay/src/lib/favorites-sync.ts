@@ -36,6 +36,8 @@ export type ConflictFieldKey =
   | 'folderId'
   | 'note'
   | 'tags'
+  | 'quickPrefix'
+  | 'templateUrl'
   | 'deleted';
 
 /** 本地持久化 Outbox 变更记录（写入 IndexedDB 即视为本机已存） */
@@ -350,6 +352,8 @@ export const MERGE_FIELDS: readonly ConflictFieldKey[] = [
   'folderId',
   'note',
   'tags',
+  'quickPrefix',
+  'templateUrl',
   'deleted',
 ]
 

@@ -12,7 +12,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { existsSync, mkdirSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 // ssrf 能力从主入口导出（packages/ai/src/index.ts 有 export * from "./ssrf.ts"）
 import { isBlockedIp, safeFetch, SsrfBlockedError } from "@navhub/ai";
@@ -43,11 +43,38 @@ const CACHE_DIR =
  * ——常驻字节数按「访问过的主机数」增长，上限形同虚设。
  */
 function rememberIcon(hostHash: string, entry: CachedIcon): void {
+  // 已有条目先删再写：刷新 LRU 位置，且不因「更新已有键」误 evict 最旧条目
+  MEMORY_CACHE.delete(hostHash);
   if (MEMORY_CACHE.size >= MAX_MEMORY_ITEMS) {
     const oldest = MEMORY_CACHE.keys().next().value;
     if (oldest) MEMORY_CACHE.delete(oldest);
   }
   MEMORY_CACHE.set(hostHash, entry);
+}
+
+/**
+ * 缓存新鲜期（2026-12-12 深审）：此前 updatedAt 只写不读，内存/磁盘缓存
+ * 永不过期——一次探测失败生成的字母 SVG 兜底会永久驻留（站点后来补上
+ * favicon 也永远显示字母），真实图标换了也永远是旧图。真实图标与
+ * Cache-Control 的 7 天同口径；兜底 SVG 只给 1 小时，过期后重新探测。
+ */
+export const ICON_CACHE_TTL_MS = 7 * 24 * 3600 * 1000;
+export const ICON_FALLBACK_TTL_MS = 3600 * 1000;
+
+export function iconCacheTtlMs(contentType: string): number {
+  return contentType === "image/svg+xml" ? ICON_FALLBACK_TTL_MS : ICON_CACHE_TTL_MS;
+}
+
+/** 条目是否仍新鲜；updatedAt 缺失/非法（历史磁盘 meta）一律按过期处理。 */
+export function isFreshIconCache(
+  entry: { contentType: string; updatedAt?: unknown },
+  now: number = Date.now(),
+): boolean {
+  return (
+    typeof entry.updatedAt === "number" &&
+    Number.isFinite(entry.updatedAt) &&
+    now - entry.updatedAt < iconCacheTtlMs(entry.contentType)
+  );
 }
 
 // 确保本地磁盘缓存目录存在
@@ -196,7 +223,13 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
 
       // 1. 检查客户端 If-None-Match 协商缓存
       const clientEtag = req.headers["if-none-match"];
-      const memoryCached = MEMORY_CACHE.get(hostHash);
+      let memoryCached = MEMORY_CACHE.get(hostHash);
+      if (memoryCached && !isFreshIconCache(memoryCached)) {
+        // 过期条目（尤其字母 SVG 兜底）不得继续命中/304：删掉后重新探测，
+        // 站点后来补上的真实 favicon 才能被发现。
+        MEMORY_CACHE.delete(hostHash);
+        memoryCached = undefined;
+      }
       if (memoryCached && clientEtag && clientEtag === memoryCached.etag) {
         return reply.code(304).send();
       }
@@ -221,7 +254,10 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
           readFile(diskMetaPath, "utf-8"),
           readFile(diskDataPath),
         ]);
-        const meta = JSON.parse(metaRaw) as { contentType: string; etag: string };
+        const meta = JSON.parse(metaRaw) as { contentType: string; etag: string; updatedAt?: number };
+        if (!isFreshIconCache({ contentType: meta.contentType ?? "", updatedAt: meta.updatedAt })) {
+          throw new Error("Cached icon expired");
+        }
         // 校验磁盘缓存 MIME 白名单，防止历史遗留的外部 image/svg+xml 缓存被同源回显
         const normalizedMetaType = ((meta.contentType || "").split(";")[0] ?? "").trim().toLowerCase();
         if (!SAFE_ICON_TYPES.test(normalizedMetaType)) {
@@ -236,7 +272,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
           buffer: buf,
           contentType: normalizedMetaType,
           etag: meta.etag,
-          updatedAt: Date.now(),
+          // 保留磁盘条目的原始时刻：回升进内存不能把新鲜期重新续满 7 天
+          updatedAt: meta.updatedAt as number,
         });
         if (clientEtag && clientEtag === meta.etag) {
           return reply.code(304).send();
@@ -369,10 +406,17 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
         rememberIcon(hostHash, { buffer: iconBuffer, contentType, etag, updatedAt: Date.now() });
 
         try {
-          await Promise.all([
-            writeFile(diskDataPath, iconBuffer),
-            writeFile(diskMetaPath, JSON.stringify({ contentType, etag })),
-          ]);
+          // 原子落盘：先写临时文件再 rename，meta 最后落（提交点）。
+          // 此前 data/meta 并行直写，崩溃/并发下会留下「新 meta + 截断 data」
+          // 的不一致缓存被长期回显。
+          const tmpSuffix = `.tmp-${process.pid}-${Date.now()}`;
+          await writeFile(diskDataPath + tmpSuffix, iconBuffer);
+          await rename(diskDataPath + tmpSuffix, diskDataPath);
+          await writeFile(
+            diskMetaPath + tmpSuffix,
+            JSON.stringify({ contentType, etag, updatedAt: Date.now() }),
+          );
+          await rename(diskMetaPath + tmpSuffix, diskMetaPath);
         } catch {
           // 显式降级（非静默）：缓存落盘失败可忽略：图标可重新抓取，不该因此让请求失败
         }
@@ -394,7 +438,9 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
 
       return reply
         .header("Content-Type", "image/svg+xml")
-        .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+        // 兜底只缓存 1 小时（与内存新鲜期一致）：7 天强缓存会让浏览器
+        // 在站点补上真实 favicon 后仍长期显示字母图。
+        .header("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
         .header("Content-Security-Policy", ICON_CSP_HEADER)
         .header("X-Content-Type-Options", "nosniff")
         .header("ETag", etag)

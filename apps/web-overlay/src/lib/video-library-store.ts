@@ -94,6 +94,9 @@ export async function mutateVideoLibrary<T>(
     // 先取版本再读内容：stale 内容 + fresh 版本会击败 CAS 静默覆盖并发写
     const version = await getStorageVersionStrict(VIDEOS_FILE_PATH)
     const data = await readVideoLibrary({ fresh: true, strictFresh: true })
+    if (version !== null && countVideoLibraryItems(data) === 0 && (data.navigationItems?.length ?? 0) === 0) {
+      throw new Error('视频库文件损坏或不可读（版本存在但内容为空），已拒绝整包覆盖')
+    }
     const plan = await mutate(data)
     if (plan.skip) return { ok: true, result: plan.result, attempts: attempt }
 
@@ -156,6 +159,7 @@ export async function appendReplacementHistory(
       | { records?: unknown[] }
       | unknown[]
       | null
+    if (version !== null && current === null) throw new Error('替换历史文件损坏或不可读，已拒绝覆盖')
     const existing = Array.isArray(current) ? current : Array.isArray(current?.records) ? current.records : []
     const merged = { version: 1, records: [...records, ...existing].slice(0, 1000) }
     try {

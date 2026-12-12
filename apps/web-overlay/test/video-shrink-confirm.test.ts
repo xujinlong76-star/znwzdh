@@ -15,11 +15,11 @@ import { readFileSync } from 'node:fs'
 vi.mock('@/lib/github', () => ({
   commitFile: vi.fn(),
   getFileContent: vi.fn(),
-  getStorageVersion: vi.fn(),
+  getStorageVersionStrict: vi.fn(),
   readStorageFresh: vi.fn(),
 }))
 
-import { commitFile, getFileContent, getStorageVersion, readStorageFresh } from '@/lib/github'
+import { commitFile, getFileContent, getStorageVersionStrict, readStorageFresh } from '@/lib/github'
 import { countVideoLibraryItems, mutateVideoLibrary, VIDEOS_FILE_PATH } from '@/lib/video-library-store'
 import { isVersionConflict, isVideoShrinkBlock } from '@/lib/video-write-guard'
 import { createHttpAdapter, StorageError } from '@/lib/storage-adapter'
@@ -55,9 +55,9 @@ function shrinkError(code: string): StorageError {
 beforeEach(() => {
   vi.mocked(commitFile).mockReset()
   vi.mocked(getFileContent).mockReset()
-  vi.mocked(getStorageVersion).mockReset()
+  vi.mocked(getStorageVersionStrict).mockReset()
   vi.mocked(readStorageFresh).mockReset()
-  vi.mocked(getStorageVersion).mockResolvedValue(7)
+  vi.mocked(getStorageVersionStrict).mockResolvedValue(7)
   vi.mocked(getFileContent).mockResolvedValue(null)
 })
 

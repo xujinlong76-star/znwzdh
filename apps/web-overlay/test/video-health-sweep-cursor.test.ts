@@ -8,7 +8,7 @@ vi.mock('@/lib/github', () => ({
   getFileContent: vi.fn(),
   commitFile: vi.fn(),
   readStorageFresh: vi.fn().mockResolvedValue(null),
-  getStorageVersion: vi.fn().mockResolvedValue(null),
+  getStorageVersionStrict: vi.fn().mockResolvedValue(null),
 }))
 
 // mock-hygiene：本文件对 `@/lib/github` 做了跨模块 mock，每个用例后重置模块

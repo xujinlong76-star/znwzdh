@@ -76,6 +76,9 @@ export async function runPolicyHarvest(
   const lease = await acquireHarvestLeases(scope, HARVEST_LEASE_TTL_MS)
   try {
     const report = await runVideoHarvestAndRotation(harvestOptions)
+    if (lease.degraded) {
+      report.degradedKeywords = [...(report.degradedKeywords ?? []), { keyword: 'leaseDegraded', reason: '跨实例租约降级为进程内锁，本轮无跨实例互斥' }]
+    }
     return report
   } finally {
     scheduleVideoMetricsPersist()

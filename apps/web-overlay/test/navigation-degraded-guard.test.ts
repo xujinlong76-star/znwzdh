@@ -30,7 +30,7 @@ vi.mock('@/lib/github', () => ({
     data: { navigationItems: [{ id: 'a', title: 'A', items: [] }] },
     degraded: mocks.degraded,
   })),
-  getStorageVersion: vi.fn(async () => mocks.version),
+  getStorageVersionStrict: vi.fn(async () => mocks.version),
   commitFile: vi.fn(async () => {
     if (mocks.commitError) throw mocks.commitError
     return { ok: true, version: 8 }

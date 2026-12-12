@@ -26,6 +26,8 @@ interface HubPolicyDecision {
 
 interface CompiledRoute extends HubRouteEntry {
   re: RegExp
+  /** 逐段特异性：字面段 2、参数段 1、通配段 0（与上游静态段优先同口径） */
+  specificity: readonly number[]
 }
 
 // 路径模板编译成正则：:param 段匹配任意非斜杠段，其余段按字面转义
@@ -40,7 +42,29 @@ function compilePath(path: string): RegExp {
   return new RegExp('^' + segments.join('/') + '$')
 }
 
-const COMPILED: readonly CompiledRoute[] = HUB_ROUTES.map((r) => ({ ...r, re: compilePath(r.path) }))
+const COMPILED: readonly CompiledRoute[] = HUB_ROUTES.map((r) => ({
+  ...r,
+  re: compilePath(r.path),
+  specificity: r.path.split('/').map((seg) => (seg === '*' ? 0 : seg.startsWith(':') ? 1 : 2)),
+}))
+
+/**
+ * 两条都命中的路由谁更具体：逐段比较，第一个不同段上字面段压过参数段、
+ * 参数段压过通配段——与中枢 Fastify（find-my-way）的静态段优先一致。
+ * 此前按生成表顺序取第一条，参数路由互相重叠时与上游实际命中的 handler
+ * 脱节：DELETE /api/plugins/taps/install 上游是 admin 的 taps/:id，
+ * 网关却先命中 public 的 :slug/install 匿名放行（2026-12-12 深审实测）。
+ * 特异性完全相同（同形不同参数名）时取 scope 更严的一条，默认不放宽。
+ */
+function moreSpecific(a: CompiledRoute, b: CompiledRoute): CompiledRoute {
+  const len = Math.max(a.specificity.length, b.specificity.length)
+  for (let i = 0; i < len; i++) {
+    const sa = a.specificity[i] ?? 0
+    const sb = b.specificity[i] ?? 0
+    if (sa !== sb) return sa > sb ? a : b
+  }
+  return rank(a.scope) >= rank(b.scope) ? a : b
+}
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
@@ -56,9 +80,13 @@ export function decideHubRequest(path: readonly string[], method: string): HubPo
   const literal = COMPILED.find((r) => r.method === upper && r.path === full)
   if (literal) return fromRoute(literal)
 
-  // 同路径不同方法可能有不同 scope：再找方法精确命中（参数化路径）
-  const exact = COMPILED.find((r) => r.method === upper && r.re.test(full))
-  if (exact) return fromRoute(exact)
+  // 同路径不同方法可能有不同 scope：再找方法精确命中（参数化路径）。
+  // 多条参数路由同时命中时按特异性取与上游 handler 一致的那条，
+  // 不能按生成表顺序取第一条（见 moreSpecific）。
+  const exactMatches = COMPILED.filter((r) => r.method === upper && r.re.test(full))
+  if (exactMatches.length > 0) {
+    return fromRoute(exactMatches.reduce(moreSpecific))
+  }
 
   // 方法不命中但路径存在：按该路径上最严格的声明处理（默认拒绝，避免方法穿越）
   const samePath = COMPILED.filter((r) => r.re.test(full))

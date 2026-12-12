@@ -40,6 +40,13 @@ function jsonError(error: string, status: number, extra?: Record<string, unknown
   return NextResponse.json({ success: false, error, ...extra }, { status })
 }
 
+// SweepReport.updatedData 是整库文档，只供服务层内部算补丁；回给浏览器会让
+// 每页巡检响应膨胀到 MB 级，逐页驱动时反复解析整库。接口只回摘要字段。
+function publicSweepReport<T extends { updatedData?: unknown }>(report: T): Omit<T, 'updatedData'> {
+  const { updatedData: _updatedData, ...rest } = report
+  return rest
+}
+
 /**
  * GET /api/videos/health-sweep：返回健康巡检调度器状态、断点与指标。
  * 须管理员身份。
@@ -113,7 +120,7 @@ export async function POST(request: Request) {
       }
       return NextResponse.json({
         success: true,
-        report: result.report,
+        report: publicSweepReport(result.report),
         coverage: result.coverage,
         nextCursor: result.nextCursor,
         done: result.done,
@@ -139,7 +146,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({
       success: true,
-      report: result.report,
+      report: publicSweepReport(result.report),
       coverage: result.coverage,
       nextCursor: result.nextCursor,
       done: result.done,

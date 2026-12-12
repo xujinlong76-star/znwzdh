@@ -179,3 +179,18 @@ describe("⑧ 平台通道与 SEO 状态如实展示", () => {
     expect(dash).toContain("queueDepth");
   });
 });
+
+describe("⑨ 本地生产栈复测新发现", () => {
+  it("调度器与巡检单飞状态跨 Next bundle 共享（globalThis 单例）", () => {
+    const scheduler = src("src/lib/video-health-scheduler.ts");
+    expect(scheduler).toContain("__navhubVideoHealthSchedulerState");
+    const service = src("src/lib/video-health-sweep-service.ts");
+    expect(service).toContain("__navhubVideoHealthSweepRunState");
+  });
+
+  it("巡检接口不把整库 updatedData 回给浏览器", () => {
+    const route = src("src/app/api/videos/health-sweep/route.ts");
+    expect(route).toContain("publicSweepReport");
+    expect(route).not.toContain("report: result.report");
+  });
+});

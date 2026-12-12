@@ -666,10 +666,8 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
    * 若版本号来自实时查询、而数据来自 60s 前的缓存，两者会错配：
    * 写回时把这一分钟内的他人变更整包覆盖掉，且版本校验还会通过（版本号是新的）。
    */
-  const [freshData, version] = await Promise.all([
-    readStorageFresh<NavigationData>(VIDEOS_FILE_PATH),
-    getStorageVersion(VIDEOS_FILE_PATH),
-  ])
+  const version = await getStorageVersion(VIDEOS_FILE_PATH)
+  const freshData = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH)
   const data = (freshData ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
   const categories = data.navigationItems || []
   const replacementHistory: VideoReplacementRecord[] = data.replacementHistory || []
@@ -1034,10 +1032,8 @@ export async function rollbackReplacement(
 ): Promise<{ success: boolean; message: string }> {
   // 回滚同样是整包覆盖写：基准必须实时读，并带版本号，否则会把
   // 「打开历史弹窗之后」发生的采集结果整批抹掉。
-  const [freshRollback, rollbackVersion] = await Promise.all([
-    readStorageFresh<NavigationData>(VIDEOS_FILE_PATH),
-    getStorageVersion(VIDEOS_FILE_PATH),
-  ])
+  const rollbackVersion = await getStorageVersion(VIDEOS_FILE_PATH)
+  const freshRollback = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH)
   const data = (freshRollback ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
   const mergedHistory = (await readReplacementHistory().catch(() => data.replacementHistory || [])) as VideoReplacementRecord[]
   const record = mergedHistory.find(r => r.id === recordId)
@@ -1072,7 +1068,10 @@ export async function rollbackReplacement(
 
   const restoredKey = restoredItem.videoConfig?.bvid || restoredItem.id
   const alreadyRestored = (cat.items || []).some(it => (it.videoConfig?.bvid || it.id) === restoredKey)
-  if (idx !== -1 && cat.items) {
+  if (alreadyRestored && idx !== -1 && cat.items) {
+    // 恢复项已存在（部分回滚/既有重复）：只移除新项，不再复制一份
+    cat.items.splice(idx, 1)
+  } else if (idx !== -1 && cat.items) {
     cat.items[idx] = restoredItem
   } else if (!alreadyRestored) {
     cat.items = [...(cat.items || []), restoredItem]

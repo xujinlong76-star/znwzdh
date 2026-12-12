@@ -122,20 +122,22 @@ export async function persistSweepReport(report: {
 }
 
 const hydrateGlobal = globalThis as typeof globalThis & { __navhubVideoMetricsHydratedAt?: number }
-let persistTimer: ReturnType<typeof setTimeout> | null = null
-let persisting = false
+const persistGlobal = globalThis as typeof globalThis & {
+  __navhubVideoMetricsPersistState?: { timer: ReturnType<typeof setTimeout> | null; persisting: boolean }
+}
+const persistState = (persistGlobal.__navhubVideoMetricsPersistState ??= { timer: null, persisting: false })
 
 /** 把落盘累计值接回来；30s TTL 内不重复读，过期后可再 hydrate 追平跨 bundle 写入 */
 export async function hydrateVideoMetrics(): Promise<void> {
   const now = Date.now()
   if (hydrateGlobal.__navhubVideoMetricsHydratedAt && now - hydrateGlobal.__navhubVideoMetricsHydratedAt < 30_000) return
-  hydrateGlobal.__navhubVideoMetricsHydratedAt = now
   try {
     const persisted = await readStorageFresh<VideoHarvestRuntimeMetrics>(METRICS_PATH)
     if (persisted) {
       const { mergeVideoMetrics } = await import('@/lib/video-harvest-metrics')
       mergeVideoMetrics(persisted)
     }
+    hydrateGlobal.__navhubVideoMetricsHydratedAt = Date.now()
   } catch {
     // 落盘不可用（首次运行 / 中枢不可达）：静默保持纯内存态
   }
@@ -143,9 +145,9 @@ export async function hydrateVideoMetrics(): Promise<void> {
 
 /** 防抖写快照：高频计数变化不能每次都打中枢 */
 export function scheduleVideoMetricsPersist(): void {
-  if (persistTimer) return
-  persistTimer = setTimeout(() => {
-    persistTimer = null
+  if (persistState.timer) return
+  persistState.timer = setTimeout(() => {
+    persistState.timer = null
     void persistVideoMetricsNow()
   }, 800)
 }
@@ -155,8 +157,8 @@ export function scheduleVideoMetricsPersist(): void {
  * @returns 无返回值
  */
 export async function persistVideoMetricsNow(): Promise<void> {
-  if (persisting) return
-  persisting = true
+  if (persistState.persisting) return
+  persistState.persisting = true
   try {
     // last-writer-wins，不带 ifVersion：观测数据不需要 CAS，写失败也不影响主流程
     await commitFile(
@@ -167,15 +169,15 @@ export async function persistVideoMetricsNow(): Promise<void> {
   } catch {
     // 只服务于「重启后还能看到历史」，写失败可容忍
   } finally {
-    persisting = false
+    persistState.persisting = false
   }
 }
 
 /** 仅供测试重置 hydrate 状态 */
 export function resetVideoMetricsStoreForTest(): void {
   hydrateGlobal.__navhubVideoMetricsHydratedAt = undefined
-  if (persistTimer) {
-    clearTimeout(persistTimer)
-    persistTimer = null
+  if (persistState.timer) {
+    clearTimeout(persistState.timer)
+    persistState.timer = null
   }
 }

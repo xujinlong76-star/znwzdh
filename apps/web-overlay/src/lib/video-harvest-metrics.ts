@@ -38,6 +38,8 @@ export interface VideoHarvestRuntimeMetrics {
   lastError: string | null
   harvestLastError: string | null
   sweepLastError: string | null
+  harvestErrorClearedAt?: number
+  sweepErrorClearedAt?: number
 }
 
 // 状态挂 globalThis：instrumentation 与 route handler 可能持有不同 bundle
@@ -76,6 +78,7 @@ export function recordHarvestRun(result: {
     return
   }
   metrics.harvestLastError = null
+  metrics.harvestErrorClearedAt = Date.now()
   metrics.harvest.added += result.added ?? 0
   metrics.harvest.replaced += result.replaced ?? 0
   metrics.harvest.degradedKeywords += result.degradedKeywords ?? 0
@@ -103,6 +106,7 @@ export function recordSweepRun(result: {
     return
   }
   metrics.sweepLastError = null
+  metrics.sweepErrorClearedAt = Date.now()
   metrics.sweep.healthy += result.healthy ?? 0
   metrics.sweep.dead += result.dead ?? 0
   metrics.sweep.unverified += result.unverified ?? 0
@@ -134,10 +138,13 @@ export function mergeVideoMetrics(persisted: Partial<VideoHarvestRuntimeMetrics>
   metrics.sweep.pruned = take(metrics.sweep.pruned, persisted.sweep?.pruned)
   metrics.lastHarvestAt = Math.max(metrics.lastHarvestAt ?? 0, persisted.lastHarvestAt ?? 0) || null
   metrics.lastSweepAt = Math.max(metrics.lastSweepAt ?? 0, persisted.lastSweepAt ?? 0) || null
-  if (!metrics.harvestLastError && typeof persisted.harvestLastError === 'string') {
+  // 已清除的错误不被 stale 落盘快照复活：清除时间晚于落盘的 last*At 时跳过
+  const harvestClearedAt = metrics.harvestErrorClearedAt ?? 0
+  const sweepClearedAt = metrics.sweepErrorClearedAt ?? 0
+  if (!metrics.harvestLastError && typeof persisted.harvestLastError === 'string' && harvestClearedAt <= (persisted.lastHarvestAt ?? 0)) {
     metrics.harvestLastError = persisted.harvestLastError
   }
-  if (!metrics.sweepLastError && typeof persisted.sweepLastError === 'string') {
+  if (!metrics.sweepLastError && typeof persisted.sweepLastError === 'string' && sweepClearedAt <= (persisted.lastSweepAt ?? 0)) {
     metrics.sweepLastError = persisted.sweepLastError
   }
   if (!metrics.lastError && typeof persisted.lastError === 'string') {
@@ -155,6 +162,8 @@ export function videoMetricsSnapshot(): VideoHarvestRuntimeMetrics {
     lastError: metrics.lastError,
     harvestLastError: metrics.harvestLastError,
     sweepLastError: metrics.sweepLastError,
+    harvestErrorClearedAt: metrics.harvestErrorClearedAt,
+    sweepErrorClearedAt: metrics.sweepErrorClearedAt,
   }
 }
 

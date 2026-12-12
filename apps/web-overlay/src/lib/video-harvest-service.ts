@@ -76,9 +76,9 @@ export async function runPolicyHarvest(
   const lease = await acquireHarvestLeases(scope, HARVEST_LEASE_TTL_MS)
   try {
     const report = await runVideoHarvestAndRotation(harvestOptions)
-    scheduleVideoMetricsPersist()
     return report
   } finally {
+    scheduleVideoMetricsPersist()
     await releaseHarvestLeases(lease)
   }
 }
@@ -135,11 +135,11 @@ export async function runAutonomousCycle(options: {
       },
       `[${scope === 'cron' ? 'Cron AI Harvest' : 'AI Harvest'}] Automated autonomous harvest cycle`,
     )
-    if (outcome.ok) scheduleVideoMetricsPersist()
     return outcome.ok
       ? { ok: true, attempts: outcome.attempts, report: outcome.result.report }
       : { ok: false, conflict: true, attempts: outcome.attempts }
   } finally {
+    scheduleVideoMetricsPersist()
     await releaseHarvestLeases(lease)
   }
 }

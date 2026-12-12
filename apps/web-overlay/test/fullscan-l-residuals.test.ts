@@ -916,7 +916,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       let tagClosing = false
       let tagFrom: St = 'code'
       let tagPrevChar = ''
-      const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof'])
+      const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'case', 'in', 'of', 'new', 'delete', 'void', 'do', 'else', 'yield', 'await', 'instanceof', 'throw'])
       const regexAllowed = (): boolean =>
         prevSig === '' || prevSig === '=>' || '(,=:!&|?{};+-*%^~<>['.includes(prevSig) || REGEX_AFTER_WORD.has(prevWord)
       const tagAllowed = (): boolean =>
@@ -1344,6 +1344,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
           const tplBraceDepths: number[] = []
           let braceDepth = 0
           let sig = '['
+          let prevSig = ''
           let sigWord = ''
           for (let bi = startIdx + 1; bi < text.length; bi++) {
             const bc = text[bi]!
@@ -1376,8 +1377,10 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
             const exprPos = '(,=:!&|?{};+-*%^~<>['.includes(sig) || REGEX_WORDS_LOCAL.has(sigWord)
             if (bc === "'" && exprPos) { state = 'sq'; continue }
             if (bc === '"' && exprPos) { state = 'dq'; continue }
-            if (bc === '`' && exprPos) { state = 'tpl'; continue }
-            if (bc === '/' && exprPos) { state = 'regex'; continue }
+            if (bc === '`' && (exprPos || sigWord !== '')) { state = 'tpl'; continue }
+            const jsxClose = sig === '<' && /[A-Za-z]/.test(text[bi + 1] ?? '')
+            const postIncDec = (sig === '+' && prevSig === '+') || (sig === '-' && prevSig === '-')
+            if (bc === '/' && (exprPos || sig === '.') && !jsxClose && !postIncDec) { state = 'regex'; continue }
             if (bc === '{') braceDepth++
             else if (bc === '}') {
               if (tplBraceDepths[tplBraceDepths.length - 1] === braceDepth) {
@@ -1392,7 +1395,7 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
               bracketMatchCache.set(open, bi)
               if (stack.length === 0) return bi
             }
-            if (!isWsFast(bc)) { sig = bc; sigWord = isWordFast(bc) ? sigWord + bc : '' }
+            if (!isWsFast(bc)) { prevSig = sig; sig = bc; sigWord = isWordFast(bc) ? sigWord + bc : '' }
           }
           // 不平衡括号失败缓存：栈上全部 [ 记 -1，避免逐个重扫到 EOF 的二次方
           for (const open of stack) bracketMatchCache.set(open, -1)

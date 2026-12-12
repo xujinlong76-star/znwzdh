@@ -90,8 +90,9 @@ export async function mutateVideoLibrary<T>(
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     // 写前必须读最新（fresh: true）：冲突意味着别人改过，复用旧快照只会再次冲突
-    const data = await readVideoLibrary({ fresh: true })
+    // 先取版本再读内容：stale 内容 + fresh 版本会击败 CAS 静默覆盖并发写
     const version = await getStorageVersion(VIDEOS_FILE_PATH)
+    const data = await readVideoLibrary({ fresh: true })
     const plan = await mutate(data)
     if (plan.skip) return { ok: true, result: plan.result, attempts: attempt }
 
@@ -147,6 +148,7 @@ export async function appendReplacementHistory(
 ): Promise<void> {
   if (records.length === 0) return
   for (let attempt = 1; attempt <= 3; attempt++) {
+    const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
     // 独立历史文件可能还不存在（首次采集 / 刚升级）：读失败一律按「没有记录」处理，
     // 后面会以空数组为基底新建文件。吞掉异常是安全的，因为「读不到」与「空」在这里等价。
     const current = (await getFileContent(REPLACEMENTS_FILE_PATH).catch(() => { /* 见上：缺失即空 */ return null })) as
@@ -154,7 +156,6 @@ export async function appendReplacementHistory(
       | unknown[]
       | null
     const existing = Array.isArray(current) ? current : Array.isArray(current?.records) ? current.records : []
-    const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
     const merged = { version: 1, records: [...records, ...existing].slice(0, 1000) }
     try {
       await commitFile(
@@ -188,11 +189,12 @@ export async function readReplacementHistory(): Promise<unknown[]> {
   const data = await readVideoLibrary().catch(() => ({ navigationItems: [] }) as NavigationData)
   const inlineRaw = (data as { replacementHistory?: unknown[] }).replacementHistory
   const inline = Array.isArray(inlineRaw) ? inlineRaw : []
-  if (fromFile.length === 0) return [...inline].sort((a, b) => Number((b as {timestamp?:number}).timestamp ?? 0) - Number((a as {timestamp?:number}).timestamp ?? 0))
+  if (fromFile.length === 0) return inline.filter((rec) => rec && typeof rec === 'object').sort((a, b) => Number((b as {timestamp?:number}).timestamp ?? 0) - Number((a as {timestamp?:number}).timestamp ?? 0))
   // 两处合并按 id 去重（文件优先）：独立文件 append 失败时内联仍有记录，
   // 只取一处会让徽标数与可回滚记录对不上（2026-12-12 实测 17 vs 52）
   const byKey = new Map<string, Record<string, unknown>>()
   for (const rec of [...fromFile, ...inline]) {
+    if (!rec || typeof rec !== 'object') continue
     const r = rec as Record<string, unknown>
     const key = typeof r?.id === 'string' ? r.id : JSON.stringify(rec)
     const prev = byKey.get(key)

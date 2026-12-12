@@ -16,8 +16,8 @@
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 605 | 602 | 3 |
 | `apps/mcp` | 5 | 5 | 0 |
-| `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9693 | 3132 | 6561 |
+| `apps/web` | 26 | 26 | 0 |
+| `apps/web-overlay` | 9694 | 3133 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 255 | 255 | 0 |
 | `scripts` | 366 | 365 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11918** | **5246** | **6671** |
+| **合计** | **11920** | **5248** | **6671** |
 
 ## `根级文件`
 
@@ -725,7 +725,7 @@
 | `apps/web/UPSTREAM.md` | 15 |
 | `apps/web/next.config.js` | 380 |
 | `apps/web/package.json` | 82 |
-| `apps/web/src/app/api/home/navigation/route.ts` | 96 |
+| `apps/web/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web/src/app/api/home/site/route.ts` | 25 |
 | `apps/web/src/app/api/search/route.ts` | 86 |
 | `apps/web/src/app/exam/my-exam-tracker.tsx` | 229 |
@@ -746,6 +746,7 @@
 | `apps/web/test/me-data-prune-events-profile-copy.test.ts` | 78 |
 | `apps/web/test/my-exams.test.ts` | 1069 |
 | `apps/web/test/navhub-api-barrel-zero.test.ts` | 39 |
+| `apps/web/test/navigation-home-api.test.ts` | 243 |
 | `apps/web/test/starter-preset-packs.test.ts` | 489 |
 
 ## `apps/web-overlay`
@@ -1822,7 +1823,7 @@
 | `apps/web-overlay/src/app/api/favicon-im/route.ts` | 40 |
 | `apps/web-overlay/src/app/api/favicon/route.ts` | 38 |
 | `apps/web-overlay/src/app/api/health/route.ts` | 172 |
-| `apps/web-overlay/src/app/api/home/navigation/route.ts` | 96 |
+| `apps/web-overlay/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web-overlay/src/app/api/home/site/route.ts` | 25 |
 | `apps/web-overlay/src/app/api/hotlist/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/hub/[...path]/route.ts` | 519 |
@@ -3469,6 +3470,7 @@
 | `apps/web-overlay/test/navigation-content-parity.test.ts` | 37 |
 | `apps/web-overlay/test/navigation-efficiency-enhancements.test.ts` | 356 |
 | `apps/web-overlay/test/navigation-endpoints.test.ts` | 45 |
+| `apps/web-overlay/test/navigation-home-api.test.ts` | 243 |
 | `apps/web-overlay/test/navigation-restore-csrf.test.ts` | 121 |
 | `apps/web-overlay/test/navigation-save-log.test.ts` | 233 |
 | `apps/web-overlay/test/nested-interactive.test.ts` | 307 |

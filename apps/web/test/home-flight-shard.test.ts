@@ -184,8 +184,8 @@ describe("服务端分片接线（page.tsx + 路由）", () => {
     expect(src).toContain("searchParams.get('category')");
     expect(src).toContain("loadNavigationCategoryById");
     expect(src).toContain("status: 404");
-    // 无参仍走整包读（生态图谱 / 影院兜底 / 收藏页依赖它）
-    expect(src).toContain("getFileContent(NAVIGATION_PATH)");
+    // 无参仍走整包读（getFileContentWithStatus 含降级标记；生态图谱 / 影院兜底 / 收藏页依赖它）
+    expect(src).toContain("getFileContentWithStatus(NAVIGATION_PATH)");
   });
 
   it("客户端在滚动到视口 / 切工作区 / 应用场景时取数，不在首屏全量取", () => {

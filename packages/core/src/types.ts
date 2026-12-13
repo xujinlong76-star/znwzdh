@@ -284,6 +284,12 @@ export interface SearchCandidate {
    * rawScore 保留各存储后端的原始 distance 供可解释性；相似度闸门只认这个统一口径。
    */
   similarity?: number;
+  /**
+   * 标题与查询全等（exact 通道第 0 档）。融合时钉首位（A-07）只认这个
+   * 标记——exact 通道第 1 名也可能只是标题包含档的同分决胜结果，
+   * 那种「第一」不该压过个性化/先验信号。
+   */
+  exactTitle?: boolean;
 }
 
 export interface SearchHit {
@@ -681,7 +687,7 @@ export interface AiHourlyTrendPoint {
   time: string;
   calls: number;
   tokens: number;
-  latencyMs: number;
+  latencyMs: number | null; // 空小时无样本记 null
 }
 
 export interface AiInvocationLog {
@@ -703,14 +709,14 @@ export interface AiObservabilityMetrics {
   totalCalls: number;
   successCalls: number;
   errorCalls: number;
-  successRate: number; // 0 - 100
-  avgLatencyMs: number;
-  p95LatencyMs: number;
+  successRate: number | null; // 0 - 100；零调用记 null
+  avgLatencyMs: number | null;
+  p95LatencyMs: number | null;
   totalTokens: number;
   promptTokens: number;
   completionTokens: number;
-  estimatedCostRmb: number; // based on configured model pricing
-  activeModel: string;
+  estimatedCostRmb: number | null; // based on configured model pricing；无定价/无数据记 null
+  activeModel: string | null;
   byScenario: AiScenarioStat[];
   hourlyTrend: AiHourlyTrendPoint[];
   recentLogs: AiInvocationLog[];
@@ -737,6 +743,9 @@ export interface SiteHealthAuditIssue {
     url: string;
     reason: string;
     matchScore: number;
+    /** 探活档位（verified/dead/suspicious 等）；缺省=未探活 */
+    grade?: string;
+    probeReason?: string;
   }>;
   recommendedAction: "wayback_fallback" | "redirect_to_alternative" | "archive_and_notify";
   autoResolvable: boolean;
@@ -759,7 +768,7 @@ export interface SiteHealthAuditSummary {
   totalSites: number;
   activeCount: number;
   brokenCount: number;
-  healthScore: number; // 0 - 100
+  healthScore: number | null; // 0 - 100；空站无基数记 null
   issues: SiteHealthAuditIssue[];
   /**
    * 待处理问题总数（提案 + 无提案 broken 占位）。issues 本身有返回上限，

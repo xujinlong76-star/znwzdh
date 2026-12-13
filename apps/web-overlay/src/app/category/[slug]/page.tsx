@@ -1,10 +1,16 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
-import { categoryHref, categoryUrlKey, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
+import { categoryAliasRedirect, categoryHref, categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { loadActiveCategoryCounts, loadCategories } from '@/lib/server/categories'
 import { categoryMetaDescription, categoryMetaTitle } from '@/lib/seo/site-description'
@@ -73,6 +79,7 @@ export async function generateStaticParams() {
  * 分类详情页元数据：标题含真实站点数与年份，描述由分类字段合成。
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+
   const { slug } = await params
   const safeRef = safeDecodeParam(slug)
   if (!safeRef) notFound()
@@ -126,6 +133,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * uuid 入参永久跳 slug 形态。
  */
 export default async function CategoryDetailPage({ params }: PageProps) {
+
   const { slug } = await params
   const safeRef = safeDecodeParam(slug)
   if (!safeRef) notFound()
@@ -135,8 +143,10 @@ export default async function CategoryDetailPage({ params }: PageProps) {
   if (data.category && isHiddenCategory(data.category)) notFound()
 
   const urlKey = categoryPageUrlKey(data, safeRef)
-  // `/category/{uuid}` 是已发出的外链：永久跳到 slug 形态，把权重一次性交出去
-  if (isCategoryUuidRef(safeRef) && urlKey !== safeRef) permanentRedirect(categoryHref(urlKey, 1))
+  // 别名入参（uuid 形、reg-* id 形）都是已发出的外链：永久跳到 slug
+  // 规范形态，把权重一次性交出去，不留双 200 重复页（2026-12-12 深测）。
+  const aliasTarget = categoryAliasRedirect(safeRef, data.category, 1)
+  if (aliasTarget) permanentRedirect(aliasTarget)
 
   return <CategoryBoard requested={1} urlKey={urlKey} name={categoryPageName(data)} data={data} />
 }

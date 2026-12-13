@@ -97,7 +97,7 @@ export interface LlmUsageAggregate {
   }>;
   bySource: Array<{ source: string; count: number; tokens: number }>;
   /** 最近 24 小时（本地时区）真实分桶；没有调用的小时为 0 */
-  hourly: Array<{ hour: number; calls: number; tokens: number; avgLatencyMs: number }>;
+  hourly: Array<{ hour: number; calls: number; tokens: number; avgLatencyMs: number | null }>;
   /**
    * 按本地自然日 × 模型分桶（日堆叠柱 + 累计花费线的数据源）。
    * 与 hourly 同一批明细行、同一套本地时区分桶语义；`costRmb` 为 null 表示
@@ -365,7 +365,7 @@ export async function aggregateLlmUsage(
 
   const hourly = Array.from({ length: 24 }, (_, hour) => {
     const b = buckets.get(hour);
-    if (!b || b.calls === 0) return { hour, calls: 0, tokens: 0, avgLatencyMs: 0 };
+    if (!b || b.calls === 0) return { hour, calls: 0, tokens: 0, avgLatencyMs: null };
     return {
       hour,
       calls: b.calls,

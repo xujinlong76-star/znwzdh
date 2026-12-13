@@ -102,7 +102,7 @@ export const LinkHealthOverviewResponse = z.looseObject({
     totalSites: z.number(),
     checkedSites: z.number(),
     uncheckedSites: z.number(),
-    coveragePct: z.number(),
+    coveragePct: z.number().nullable(),
     brokenCount: z.number(),
     failingCount: z.number(),
     failThreshold: z.number(),
@@ -176,7 +176,7 @@ export const SiteAuditScanResponse = z.looseObject({
     totalSites: z.number().int(),
     activeCount: z.number().int(),
     brokenCount: z.number().int(),
-    healthScore: z.number(),
+    healthScore: z.number().nullable(),
     issues: z.array(z.looseObject({ siteId: z.string(), url: z.string(), title: z.string() })),
   }),
 });

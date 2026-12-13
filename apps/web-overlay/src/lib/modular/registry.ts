@@ -528,10 +528,19 @@ export const PRESET_TEMPLATES: ModularPresetTemplate[] = [
 
 
 /**
+ * 是否为注册表内的小组件类型。必须用 hasOwn：Boolean(WIDGET_REGISTRY[type])
+ * 对 'constructor'/'toString'/'__proto__' 等原型链键恒真，导入的布局 JSON
+ * 可借此绕过「剔除未知类型」的净化（M3）。
+ */
+export function isKnownWidgetType(type: string): boolean {
+  return Object.hasOwn(WIDGET_REGISTRY, type)
+}
+
+/**
  * 根据类型创建一个新的模块实例
  */
 export function createWidgetInstance(type: string): WidgetInstance {
-  const def = WIDGET_REGISTRY[type]
+  const def = isKnownWidgetType(type) ? WIDGET_REGISTRY[type] : undefined
   if (!def) {
     throw new Error(`未知模块类型: ${type}`)
   }

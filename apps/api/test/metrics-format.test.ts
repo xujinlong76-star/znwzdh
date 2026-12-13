@@ -50,7 +50,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
   // 版本号健康度（P1-1）：三态固定，缺序列等于状态未知
   state: new Set(["ok", "triggers_missing", "unreadable"]),
   // 任务队列（P1-4）：kind 必须与生产枚举 JOB_KINDS（jobs/schedules.ts 单一事实源）逐字一致
-  //（29 个固定值，含 crawl_fetch、tap_sync、crawl_moderate、favorite_ask_backfill、search_ctr_aggregate 与 plugin_audit），任何新增
+  //（30 个固定值，含 crawl_fetch、tap_sync、crawl_moderate、favorite_ask_backfill、search_ctr_aggregate、plugin_audit 与 drama_unified_refresh），任何新增
   // kind 都必须先在 JOB_KINDS 登记、再同步到这里——下方的双向相等断言保证两处口径不漂移。
   kind: new Set([
     "health_check",
@@ -70,6 +70,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
     "drama_update_check",
     "drama_calendar_refresh",
     "drama_rankings_refresh",
+    "drama_unified_refresh",
     "plugin_url_health",
     "plugin_seed_sync",
     "plugin_tap_sync",

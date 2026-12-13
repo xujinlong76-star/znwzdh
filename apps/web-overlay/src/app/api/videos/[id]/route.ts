@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContent } from '@/lib/github'
@@ -90,13 +91,7 @@ export async function PUT(
         return NextResponse.json({ success: true })
     } catch (error) {
         console.error('Failed to update videos data:', error)
-        return NextResponse.json(
-            {
-                error: 'Failed to update videos data',
-                details: (error as Error).message
-            },
-            { status: 500 }
-        )
+        return apiInternalError('videos/[id]/route.ts', error, 'Failed to update videos data')
     }
 }
 
@@ -145,12 +140,6 @@ export async function DELETE(
         return NextResponse.json({ success: true })
     } catch (error) {
         console.error('Failed to delete videos data:', error)
-        return NextResponse.json(
-            {
-                error: 'Failed to delete videos data',
-                details: (error as Error).message
-            },
-            { status: 500 }
-        )
+        return apiInternalError('videos/[id]/route.ts', error, 'Failed to delete videos data')
     }
 }

@@ -11,6 +11,8 @@ import {
 } from '@/lib/video-qoe-telemetry'
 import { GET as getOgVideo } from '@/app/api/og/video/route'
 import { NextRequest } from 'next/server'
+import type { VideoChapter } from '@/types/navigation'
+
 
 describe('2. Realtime Bilingual Subtitles & Technical Glossary Alignment', () => {
   it('correctly looks up technical vocabulary and tokenizes subtitles', () => {
@@ -49,6 +51,7 @@ describe('2. Realtime Bilingual Subtitles & Technical Glossary Alignment', () =>
     expect(activeToken?.token.word).toBeDefined()
   })
 })
+
 
 describe('5. Video QoE Telemetry & Network Sentinel', () => {
   it('tracks quality metrics and calculates health score', () => {

@@ -58,6 +58,8 @@ export interface ExtendedUserPreferences {
   weatherCity: WeatherCityPreference | null;
   /** 账号级温度单位偏好（跨设备；缺省 °C，与 /weather 页和天气挂件同源） */
   tempUnit: TemperatureUnit;
+  /** 账号级当前插件主题 slug（跨设备；null = 未启用插件主题，M2 对账据此在新设备自动应用） */
+  activePluginThemeSlug: string | null;
 }
 
 export interface UserSettingsRecord extends ExtendedUserPreferences {
@@ -84,6 +86,7 @@ export const DEFAULT_EXTENDED_PREFERENCES: ExtendedUserPreferences = {
   hiddenHomeModules: [],
   weatherCity: null,
   tempUnit: "celsius",
+  activePluginThemeSlug: null,
 };
 
 const VALID_ENGINES = new Set<SearchEngineId>(["internal", "google", "baidu", "bing", "sogou", "duckduckgo", "github", "perplexity"]);
@@ -154,6 +157,13 @@ export function parseExtendedPreferences(raw: unknown): ExtendedUserPreferences 
       : [],
     weatherCity: parseWeatherCityPreference(parsed.weatherCity),
     tempUnit: parsed.tempUnit === "fahrenheit" ? "fahrenheit" : "celsius",
+    // slug 形状收口：非空字符串且限长，否则归 null（未启用）
+    activePluginThemeSlug:
+      typeof parsed.activePluginThemeSlug === "string" &&
+      parsed.activePluginThemeSlug.trim().length > 0 &&
+      parsed.activePluginThemeSlug.trim().length <= 128
+        ? parsed.activePluginThemeSlug.trim()
+        : null,
   };
 }
 

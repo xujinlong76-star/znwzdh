@@ -200,6 +200,18 @@ const HOT_PICKS_PER_SOURCE = 5;
 const NEW_SITES_LIMIT = 8;
 
 /**
+ * 简报精选的源新鲜度门（A11）：源缓存超过 48 小时未成功刷新时整源排除。
+ * 知乎源密钥缺失时缓存停在数周前，旧实现把同一批条目（搜房网、乐居）
+ * 连日当「今日精选」重复下发——过期徽章只能提示、不能替代排除。
+ * 48 小时内的源仍入选（前端另有 stale 徽章提示轻微过期）。
+ */
+export const BRIEF_SOURCE_FRESH_MS = 48 * 60 * 60 * 1000;
+
+export function isBriefSourceFresh(fetchedAt: number, nowMs: number): boolean {
+  return Number.isFinite(fetchedAt) && fetchedAt > 0 && nowMs - fetchedAt <= BRIEF_SOURCE_FRESH_MS;
+}
+
+/**
  * 组装公共简报：每源取前 5 条热榜，附今日或最近的新收录站点（最多 8 条）。
  * @param ctx 应用上下文
  * @param now 当前时间（简报日期口径）
@@ -221,7 +233,12 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
   const hotPicks: BriefHotPick[] = [];
   for (const def of HOTLIST_SOURCES) {
     if (!def.covered) continue;
-    const items = (bySource.get(def.id) ?? []).slice(0, HOT_PICKS_PER_SOURCE);
+    const sourceItems = bySource.get(def.id) ?? [];
+    // 整源以其最新一条的 fetchedAt 判新鲜度：源级刷新是整表替换，
+    // 同源条目 fetchedAt 一致；取 max 兼容个别条目时间戳缺失。
+    const sourceFetchedAt = sourceItems.reduce((max, e) => Math.max(max, e.fetchedAt || 0), 0);
+    if (!isBriefSourceFresh(sourceFetchedAt, now.getTime())) continue;
+    const items = sourceItems.slice(0, HOT_PICKS_PER_SOURCE);
     for (const item of items) {
       hotPicks.push({
         source: def.id,

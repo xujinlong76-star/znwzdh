@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { hubGet } from '@/lib/navhub-api/core';
+import { formatZhDate } from '@/lib/date-format'
 
 type AuditJobState = 'pending' | 'running' | 'done' | 'failed' | 'canceled'
 
@@ -189,10 +190,10 @@ export default function AdminUrlHealthJobsPage() {
                         </td>
                         <td className="px-3 py-2">{job.slug}</td>
                         <td className="px-3 py-2">
-                          <Badge variant={stateVariant(job.state)}>{STATE_LABEL[job.state]}</Badge>
+                          <Badge variant={stateVariant(job.state)}>{(Object.hasOwn(STATE_LABEL, job.state) ? STATE_LABEL[job.state] : undefined) ?? job.state}</Badge>
                           {job.nextRunAt && job.state !== 'done' ? (
                             <span className="ml-2 text-xs text-muted-foreground">
-                              将于 {new Date(job.nextRunAt).toLocaleString('zh-CN')} 重试
+                              将于 {formatZhDate(job.nextRunAt)} 重试
                             </span>
                           ) : null}
                         </td>
@@ -205,7 +206,7 @@ export default function AdminUrlHealthJobsPage() {
                           ) : null}
                         </td>
                         <td className="px-3 py-2 text-xs text-muted-foreground">
-                          {new Date(job.createdAt).toLocaleString('zh-CN')}
+                          {formatZhDate(job.createdAt)}
                         </td>
                         <td className="px-3 py-2">
                           <Button variant="link" size="sm" asChild className="h-auto p-0 text-xs">

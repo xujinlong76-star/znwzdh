@@ -79,7 +79,7 @@ COPY scripts/backup.mjs scripts/db-backup-verify.mjs scripts/backup-loop.sh ./sc
 # 与视频库（6007 条）整包导入，而这两份内容文件的本体在前端内容目录里。
 # 构建期把它们拷进 apps/api/seed-content/ 随镜像分发（baseline.ts 的候选
 # 目录之一）；事实源仍只有 web-overlay 里那一份，仓库里不留第二份副本。
-COPY apps/web-overlay/src/navsphere/content/navigation.json apps/web-overlay/src/navsphere/content/videos.json ./apps/api/seed-content/
+COPY apps/web-overlay/src/navsphere/content/navigation.json apps/web-overlay/src/navsphere/content/videos.json apps/web-overlay/src/navsphere/content/drama-featured.json ./apps/api/seed-content/
 
 # ============================ 阶段 2：运行 ============================
 # 只保留运行时需要的 ca-certificates + curl（HEALTHCHECK 用），不带编译链。

@@ -1,6 +1,11 @@
-import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { AUTHOR_KEY_RE, loadPluginAuthor } from '@/lib/server/plugin-author'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -22,6 +27,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ key: string }>
 }): Promise<Metadata> {
+
   const { key } = await params
   const safeKey = safeDecodeParam(key)
   if (!safeKey || !AUTHOR_KEY_RE.test(safeKey)) notFound()
@@ -60,16 +66,13 @@ export async function generateMetadata({
  *
  * 数据来源：loadPluginAuthor（按 key 取作者数据）。
  */
-export default function PluginAuthorPage({
+export default async function PluginAuthorPage({
   params,
 }: {
   params: Promise<{ key: string }>
 }) {
-  return (
-    <Suspense fallback={null}>
-      <PluginAuthorBody params={params} />
-    </Suspense>
-  )
+
+  return <PluginAuthorBody params={params} />
 }
 
 async function PluginAuthorBody({ params }: { params: Promise<{ key: string }> }) {

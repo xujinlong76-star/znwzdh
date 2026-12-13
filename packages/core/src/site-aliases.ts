@@ -36,7 +36,7 @@ export const SITE_ALIASES: Readonly<Record<string, string>> = {
 export function resolveSiteAlias(query: string): string | null {
   const norm = (query ?? "").trim().toLowerCase();
   if (norm.length < 2) return null;
-  return SITE_ALIASES[norm] ?? null;
+  return (Object.hasOwn(SITE_ALIASES, norm) ? SITE_ALIASES[norm] : undefined) ?? null;
 }
 
 /**
@@ -49,7 +49,8 @@ export function resolveSiteAliasesPerToken(query: string): string | null {
   if (tokens.length < 2) return null;
   let replaced = false;
   const out = tokens.map((token) => {
-    const target = token.length >= 2 ? SITE_ALIASES[token.toLowerCase()] : undefined;
+    const tokenKey = token.toLowerCase();
+    const target = token.length >= 2 && Object.hasOwn(SITE_ALIASES, tokenKey) ? SITE_ALIASES[tokenKey] : undefined;
     if (target) {
       replaced = true;
       return target;

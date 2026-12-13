@@ -68,14 +68,14 @@ describe('pricingDisplay：有档位显示档位，无数据明说', () => {
 describe('rankDisplay：名次真实，分位只在样本够大时报', () => {
   it('大分类：名次 + 总数 + 分位', () => {
     const d = rankDisplay(fullDecision.categoryRank)
-    expect(d?.text).toContain('第 3 名')
+    expect(d?.text).toContain('排序第 3 位') // A-11：编辑排序口径
     expect(d?.text).toContain('120')
     expect(d?.text).toContain('97.5%')
   })
 
   it('小分类（total<10）：只报名次与总数，不报分位', () => {
     const d = rankDisplay({ rank: 2, total: 3, percentile: null })
-    expect(d?.text).toContain('第 2 名')
+    expect(d?.text).toContain('排序第 2 位')
     expect(d?.text).not.toContain('%')
   })
 
@@ -158,7 +158,11 @@ describe('buildDecisionFaq：答案指回真实字段，缺失就明说', () => 
 
   it('最新失败 + 历史稳定：不报「稳定可达」', () => {
     const health = { ok: false, httpStatus: 503, latencyMs: null, lastCheckedAt: 1, checks: 20, okRate: 0.95, trend: 'stable' as const }
-    expect(trendDisplay(health)).toContain('此前稳定可达')
+    // merge 并集措辞「此前稳定，最近一次异常」：保留历史稳定语义，
+    // 且不含裸「稳定可达」子串（A-11 守卫防误读为当前稳定）
+    expect(trendDisplay(health)).toContain('此前稳定')
+    expect(trendDisplay(health)).toContain('最近一次异常')
+    expect(trendDisplay(health)).not.toContain('稳定可达')
     expect(trendDisplay({ ...health, trend: 'down' as const, okRate: 0.1 })).toContain('持续不可达')
   })
 

@@ -34,6 +34,8 @@ export interface DialSite {
   href: string
   icon?: string | null
   useDefaultIcon?: boolean
+  /** 所属一级类目 id（速览坞兜底补位按类目轮转用，A16） */
+  groupKey?: string
 }
 
 const DIGIT_CODE_MAP: Readonly<Record<string, QuickDialDigit>> = {

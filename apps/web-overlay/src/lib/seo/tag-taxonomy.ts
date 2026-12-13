@@ -53,9 +53,9 @@ export function canonicalizeTagName(raw: string | null | undefined): string {
   const clean = String(raw ?? '').trim().replace(/^#+/, '').trim()
   if (!clean) return ''
   const key = normalizeTagKey(clean)
-  const special = SPECIAL_ALIASES[key]
+  const special = Object.hasOwn(SPECIAL_ALIASES, key) ? SPECIAL_ALIASES[key] : undefined
   if (special) return special
-  return applyTagStyle(TAG_SYNONYM_MAP[key] ?? clean)
+  return applyTagStyle((Object.hasOwn(TAG_SYNONYM_MAP, key) ? TAG_SYNONYM_MAP[key] : undefined) ?? clean)
 }
 
 /**

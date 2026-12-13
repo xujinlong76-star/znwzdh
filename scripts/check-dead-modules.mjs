@@ -70,7 +70,6 @@ let BASELINE = [
   // 它们不是"可随手删的死代码"，而是"等待决策的遗留实现"：
   // 要么把测试迁移到 HomeCapsuleRow 后删除，要么把组件重新接回。
   "apps/web-overlay/src/components/home-hero-deck.tsx",
-  "apps/web-overlay/src/components/home-micro-strip.tsx",
   "apps/web-overlay/src/components/home-today-more.tsx",
   "apps/web-overlay/src/components/speed-dial-dock.tsx",
   // --- 2026-11-24 仓库合并（2aa451fe）后的登记（远程 favorites 架构接管渲染位置）---
@@ -86,20 +85,8 @@ let BASELINE = [
   "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
   "apps/web-overlay/src/app/components/theme-provider.tsx",
   "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
-  "apps/web-overlay/src/lib/import-pipeline-state.ts",
-  "apps/web-overlay/src/components/news/news-stream.tsx",
-  "apps/web-overlay/src/components/news/news-tab-strip.tsx",
   // --- 2026-12-12 合并登记（#598 子模块拆分后 barrel 仅测试面引用，结论见 BASELINE_NOTES）---
-  "apps/web-overlay/src/lib/navhub-api.ts",  // --- 2026-11-26 回归登记（理由见 BASELINE_NOTES）---
-  // --- 2026-12-11 无用功能删除批后登记（理由见 BASELINE_NOTES）---
-  // 删除批清掉若干引用方后，以下 6 项变为 0 引用候选；逐项核对均为
-  // 盲区 C/D（上游影子 / 骨架守卫 / registry 契约），保留并登记。
-  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts",
-  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
-  "apps/web-overlay/src/app/components/theme-provider.tsx",
-  "apps/web-overlay/src/components/news/news-stream.tsx",
-  "apps/web-overlay/src/components/news/news-tab-strip.tsx",
-  "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
+  "apps/web-overlay/src/lib/navhub-api.ts",
 ];
 
 /**
@@ -131,6 +118,8 @@ let BASELINE = [
  *     （最后一个注意与**活跃**的 lib/notification-badge.ts 区分：前者是组件、后者是工具）
  */
 let BASELINE_NOTES = {
+  "apps/web-overlay/src/lib/video-opaque-sandbox.ts":
+    "keep（C 守卫测试面）：fullscan 删除生产消费方后仅 opaque-code-sandbox-guard/video-evolution 等测试 import 与读源码断言；沙盒实现保留待视频代码学习入口恢复，删了守卫先红（2026-12-12 fullscan 登记）",
   "apps/web-overlay/src/lib/navhub-api.ts":
     "keep（C 测试面 barrel）：#598 把 src 引用迁到 navhub-api/* 子模块后，本文件只剩转出口；测试套件仍以 '@/lib/navhub-api' 为导入面（algo-numbers-verify/audit-regressions/enrich-review/export-plugin-modal-validation/home-diy-vault-* 等直接 import 或动态 import），删了测试先红；待测试导入面迁完子模块后可删（2026-12-12 合并登记）",
   "apps/web-overlay/src/lib/lazy-dnd.tsx":
@@ -164,14 +153,8 @@ let BASELINE_NOTES = {
     "keep（D 上游影子）：同 auth.ts，ADR-0012 影子覆写上游版；删影子会 resurrect 上游 next-auth 配置，勿当普通死代码删除（2026-12-11 复核）",
   "apps/web-overlay/src/app/components/theme-provider.tsx":
     "keep（D 上游影子）：上游同名文件的 next-themes 0.4.6 适配版（文件头注：上游 from next-themes/dist/types 在 0.4.6 下 TS2307）；本站 layout 走 @/components/theme-provider，删影子会让 vendor 带入上游版并 tsc 假红（2026-12-11 复核）",
-  "apps/web-overlay/src/components/news/news-stream.tsx":
-    "keep（C 守卫测试 + 半成品待决策）：快讯栏目骨架（盘点 #37），test/news-column-skeleton.test.ts 按源码路径读取断言；后端 /api/news 已备、前端未挂载，补齐接线或整删待 William 决策，本批删除范围未含此项（2026-12-11 复核）",
-  "apps/web-overlay/src/components/news/news-tab-strip.tsx":
-    "keep（C 守卫测试 + 半成品待决策）：同 news-stream，快讯骨架标签条，骨架测试锁定其未挂载状态；去留随 #37 决策（2026-12-11 复核）",
   "apps/web-overlay/src/registry/new-york/ui/toggle.tsx":
-    "keep（D registry 契约）：registry vendored 组件，toggleVariants 导出契约（2026-11-26 回归登记同口径）；registry 树按上游同步，单删会与上游 registry 清单漂移（2026-12-11 复核）",  "apps/web-overlay/src/lib/import-pipeline-state.ts":
-    "keep（C 守卫测试 + 待接线分期件）：/import 四步向导状态机的 commit 1（文件头已注明组件尚未改从这里 import、接线是后续 commit）；test/import-pipeline-state.test.ts 以源码级守卫钉住与 bookmark-importer 步骤机的一致性。接线或删除须连同向导重构一并决策，勿当普通死代码删（2026-12-10 深扫轮二复核）",
-};
+    "keep（D registry 契约）：registry vendored 组件，toggleVariants 导出契约（2026-11-26 回归登记同口径）；registry 树按上游同步，单删会与上游 registry 清单漂移（2026-12-11 复核）",};
 
 // ---------- 形状校验（退出码 2） ----------
 function shapeError(msg) {

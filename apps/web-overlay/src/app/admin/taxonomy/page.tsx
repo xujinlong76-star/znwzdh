@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeLoadFailure } from '@/lib/admin-load-failure'
+import { formatZhDateOnly } from '@/lib/date-format'
 
 interface TaxonomyProposal {
   id: string
@@ -623,7 +624,7 @@ export default function AdminTaxonomyPage() {
 
           <div className="grid grid-cols-1 gap-3">
             {filteredProposals.map((proposal) => {
-              const meta = KIND_META[proposal.kind] || {
+              const meta = (Object.hasOwn(KIND_META, proposal.kind) ? KIND_META[proposal.kind] : undefined) || {
                 label: proposal.kind,
                 icon: AlertCircle,
                 color: 'text-muted-foreground',
@@ -770,7 +771,7 @@ export default function AdminTaxonomyPage() {
                   ) : (
                     <div className="text-xs text-muted-foreground flex items-center gap-1 self-end md:self-center">
                       <Clock className="w-3.5 h-3.5" />
-                      <span>{new Date(proposal.appliedAt || proposal.createdAt).toLocaleDateString()}</span>
+                      <span>{formatZhDateOnly(proposal.appliedAt || proposal.createdAt)}</span>
                     </div>
                   )}
                 </div>

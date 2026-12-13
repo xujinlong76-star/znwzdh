@@ -223,6 +223,13 @@ export const STARTER_PRESETS: readonly StarterPresetPack[] = [
   presetOfficeProJson as unknown as StarterPresetPack,
 ]
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function getStarterPresetById(id: string): StarterPresetPack | null {
   return STARTER_PRESETS.find((p) => p.id === id) ?? null
 }
@@ -259,7 +266,7 @@ export function presetSearchPluginSlug(preset: StarterPresetPack): string {
 }
 
 export function resolvePresetSiteMeta(siteId: string): PresetSiteMeta | null {
-  return PRESET_SITE_META[siteId] ?? LOCAL_PORT_META[siteId] ?? null
+  return (Object.hasOwn(PRESET_SITE_META, siteId) ? PRESET_SITE_META[siteId] : undefined) ?? (Object.hasOwn(LOCAL_PORT_META, siteId) ? LOCAL_PORT_META[siteId] : undefined) ?? null
 }
 
 /* ------------------------------------------------------------------ *
@@ -512,7 +519,7 @@ export function convertStarterPresetToLayout(
         flatSiteIds.push(siteId)
         categoryItems.push({ id: siteId, title: meta.title, href: meta.href, ...(meta.icon ? { icon: meta.icon } : {}) })
         if (LOCAL_PORT_IDS.has(siteId)) {
-          inlineCustomSites[siteId] = { title: meta.title, url: meta.href }
+          setOwnRecordValue(inlineCustomSites, siteId, { title: meta.title, url: meta.href })
         }
       }
     }
@@ -529,7 +536,7 @@ export function convertStarterPresetToLayout(
       items: categoryItems,
       createdAt,
     })
-    blockOverrides[blockId] = { itemOrder, siteOrder: flatSiteIds }
+    setOwnRecordValue(blockOverrides, blockId, { itemOrder, siteOrder: flatSiteIds })
     blocks.push({
       id: blockId,
       type: 'custom_group',
@@ -630,7 +637,7 @@ export function buildNextHomeDiyConfig(
   const converted = convertStarterPresetToLayout(preset, options)
   const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
   for (const [blockId, ov] of Object.entries(converted.blockOverrides)) {
-    if (ov.siteOrder) nextOrderMap[blockId] = ov.siteOrder
+    if (ov.siteOrder) setOwnRecordValue(nextOrderMap, blockId, ov.siteOrder)
   }
   // 覆盖语义：清掉旧预设包留下的自定义分类（preset-*），用户自建的分类原样保留。
   const keptCustomCategories = (prev.customCategories || []).filter((c) => !c.id.startsWith('preset-'))

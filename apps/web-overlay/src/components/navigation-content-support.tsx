@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
@@ -54,8 +53,7 @@ export interface NavigationContentProps {
   cinemaInitial?: CinemaInitialData
   /** 插件精选微胶囊与小窗数据 */
   pluginItems?: HubPluginItem[] | null
-  /** 服务端渲染的「插件精选」区块槽位（挂载于主栏内、页脚之上，与主区左缘对齐） */
-  pluginSpotlight?: ReactNode
+  /* todayBadge（考试数据源）随 #619 删除；pluginSpotlight 槽位与方案 C「去插件精选」冲突不引入，DIY 内 PluginSpotlightContent 保留。 */
   /**
    * 新增，可选：服务端导航目录处于降级态（loadNavigationCatalog().degraded）。
    * 缺省 false = 不渲染降级条。SPEC §3.1 / AC-3.1a、AC-3.1b。

@@ -96,4 +96,20 @@ describe("html-budget --file CLI", () => {
   it("文件不存在 ⇒ exit 1 不静默放行", () => {
     expect(run(join(dir, "nope.html")).status).toBe(1);
   });
+
+  // 2026-12-12 首页截断事故：响应 200 但恰好截在 1,572,864 B、无 </html>，
+  // 只看状态码/体积的巡检全绿。完整性必须独立判红（R7：截断形态回放）。
+  it("截断 HTML（无 </html>）⇒ exit 1 且点名不完整，哪怕体积在预算内", () => {
+    const f = join(dir, "truncated.html");
+    writeFileSync(f, `<html><body>${"x".repeat(100_000)}`);
+    const r = run(f);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("</html>");
+  });
+
+  it("完整 HTML（</html> 结尾，允许尾随空白）⇒ exit 0", () => {
+    const f = join(dir, "complete.html");
+    writeFileSync(f, `<html><body>ok</body></html>\n`);
+    expect(run(f).status).toBe(0);
+  });
 });

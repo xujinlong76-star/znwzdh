@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContent } from '@/lib/github'
@@ -132,7 +133,7 @@ export async function POST(
 
         return NextResponse.json({ success: true })
     } catch (error) {
-        return NextResponse.json({ error: 'Failed to add item', details: (error as Error).message }, { status: 500 })
+        return apiInternalError('videos/[id]/items/route.ts', error, 'Failed to add item')
     }
 }
 
@@ -211,7 +212,7 @@ export async function PUT(
 
         return NextResponse.json({ success: true })
     } catch (error) {
-        return NextResponse.json({ error: 'Failed to update item', details: (error as Error).message }, { status: 500 })
+        return apiInternalError('videos/[id]/items/route.ts', error, 'Failed to update item')
     }
 }
 
@@ -289,6 +290,6 @@ export async function DELETE(
 
         return NextResponse.json({ success: true })
     } catch (error) {
-        return NextResponse.json({ error: 'Failed to delete item', details: (error as Error).message }, { status: 500 })
+        return apiInternalError('videos/[id]/items/route.ts', error, 'Failed to delete item')
     }
 }

@@ -21,7 +21,8 @@ import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { Button } from '@/components/ui/button'
 import { Tag, Hash, LayoutGrid, MonitorPlay, ArrowRight, Search, X } from 'lucide-react'
-import { searchSites } from '@/lib/navhub-api/search';
+import { reportClick, searchSites } from '@/lib/navhub-api/search';
+import { recordOfflineVisit } from '@/lib/offline-recent';
 import { type HubSite } from '@/lib/navhub-api/types';
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { getIdentity } from '@/lib/identity'
@@ -318,6 +319,12 @@ export function TagResultsBoard({
               overlayTarget={linkTarget}
               overlayRel="noopener noreferrer nofollow"
               overlayLabel={`访问 ${site.title} 官网`}
+              overlayProps={{
+                onClick: () => {
+                  recordOfflineVisit({ id: site.id, title: site.title, href: site.url, icon: site.iconKey ?? undefined })
+                  reportClick(site.id, identity)
+                },
+              }}
               href={`/site/${encodeURIComponent(site.id)}`}
               title={site.title}
               description={site.description}
@@ -350,7 +357,7 @@ export function TagResultsBoard({
       {truncated && !degraded && (
         // 取数上限截断时必须说出来：否则用户翻到底以为「这个标签就这些站点」，
         // 而后面还有 —— 页面上没有任何一条通道能到达它们。
-        // /search?tag= 真能走到底（20 条一页，offset 上限 1000），是 SSR 100 条
+        // /search?tag= 真能走到底（20 条一页，offset 上限 5000），是 SSR 100 条
         // 之外唯一的分页出口；回 /sites 目录再按标签找回来是死路。
         <p className="text-xs text-muted-foreground leading-relaxed">
           本页最多列出 100 个站点，「{slug}」还有更多收录没有显示在这里。可以

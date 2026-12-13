@@ -13,6 +13,7 @@ import {
   DeepDiagnoseResult,
   AiHealResult,
   appliedUrlsOf,
+  ownGet,
 } from './types'
 import { hubGet, hubSend } from '@/lib/navhub-api/core'
 import type { UrlHealthData } from './use-url-health-data'
@@ -134,25 +135,26 @@ export function useUrlHealthActions(data: UrlHealthData) {
       setAiLoadingPacks((prev) => ({ ...prev, [slug]: true }))
       setError(null)
       try {
-        let activeRes = results[slug]
+        let activeRes = ownGet(results, slug)
         if (!activeRes) {
-          activeRes = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(slug)}/audit`, 'POST', {
+          const fetched = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(slug)}/audit`, 'POST', {
             limit: sampleLimit,
             timeoutMs: 4000,
           }, signal)
+          activeRes = fetched
           startTransition(() => {
-            setResults((prev) => ({ ...prev, [slug]: activeRes }))
+            setResults((prev) => ({ ...prev, [slug]: fetched }))
             setHistory((prev) => ({
               ...prev,
               [slug]: {
                 auditedAt: Date.now(),
-                declared: activeRes.declared,
-                sampled: activeRes.sampled,
-                okCount: activeRes.okCount,
-                blockedCount: activeRes.blockedCount,
-                suspiciousCount: activeRes.suspiciousCount ?? 0,
-                brokenCount: activeRes.brokenCount,
-                reachability: activeRes.reachability,
+                declared: fetched.declared,
+                sampled: fetched.sampled,
+                okCount: fetched.okCount,
+                blockedCount: fetched.blockedCount,
+                suspiciousCount: fetched.suspiciousCount ?? 0,
+                brokenCount: fetched.brokenCount,
+                reachability: fetched.reachability,
               },
             }))
             setExpandedPacks((prev) => new Set(prev).add(slug))
@@ -206,7 +208,7 @@ export function useUrlHealthActions(data: UrlHealthData) {
       })
       setError(null)
       try {
-        const existingHeal = aiHealResults[slug]
+        const existingHeal = ownGet(aiHealResults, slug)
         if (existingHeal && existingHeal.diagnoses && existingHeal.diagnoses.length > 0) {
           const usedUrls = new Set<string>()
           const replacements: Array<{ oldUrl: string; newUrl: string; newTitle: string }> = []
@@ -249,25 +251,26 @@ export function useUrlHealthActions(data: UrlHealthData) {
           }
         }
 
-        let activeRes = results[slug]
+        let activeRes = ownGet(results, slug)
         if (!activeRes) {
-          activeRes = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(slug)}/audit`, 'POST', {
+          const fetched = await hubSend<AuditResult>(`/plugins/${encodeURIComponent(slug)}/audit`, 'POST', {
             limit: sampleLimit,
             timeoutMs: 4000,
           }, signal)
+          activeRes = fetched
           startTransition(() => {
-            setResults((prev) => ({ ...prev, [slug]: activeRes! }))
+            setResults((prev) => ({ ...prev, [slug]: fetched }))
             setHistory((prev) => ({
               ...prev,
               [slug]: {
                 auditedAt: Date.now(),
-                declared: activeRes!.declared,
-                sampled: activeRes!.sampled,
-                okCount: activeRes!.okCount,
-                blockedCount: activeRes!.blockedCount,
-                suspiciousCount: activeRes!.suspiciousCount ?? 0,
-                brokenCount: activeRes!.brokenCount,
-                reachability: activeRes!.reachability,
+                declared: fetched.declared,
+                sampled: fetched.sampled,
+                okCount: fetched.okCount,
+                blockedCount: fetched.blockedCount,
+                suspiciousCount: fetched.suspiciousCount ?? 0,
+                brokenCount: fetched.brokenCount,
+                reachability: fetched.reachability,
               },
             }))
           })

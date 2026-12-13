@@ -14,6 +14,7 @@ import {
   type SceneUsage,
 } from '@/lib/scene-usage'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 
 /**
  * AI 智能找站（首页首屏入口）。
@@ -102,12 +103,7 @@ function SiteCard({
 }) {
   if (!onFindSimilar) {
     return (
-      <a
-        href={safeHref(site.url)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-start gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/50 hover:bg-accent/40"
-      >
+      <SiteOutboundLink siteId={site.siteId} title={site.title} href={safeHref(site.url)} className="flex items-start gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/50 hover:bg-accent/40" rel="noopener noreferrer">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-base font-semibold text-foreground">
             <span className="truncate">{site.title}</span>
@@ -115,7 +111,7 @@ function SiteCard({
           </p>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{site.reason}</p>
         </div>
-      </a>
+      </SiteOutboundLink>
     )
   }
 
@@ -123,15 +119,10 @@ function SiteCard({
   return (
     <div className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/50">
       <div className="min-w-0">
-        <a
-          href={safeHref(site.url)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex max-w-full items-center gap-1.5 text-base font-semibold text-foreground hover:text-primary"
-        >
+        <SiteOutboundLink siteId={site.siteId} title={site.title} href={safeHref(site.url)} className="inline-flex max-w-full items-center gap-1.5 text-base font-semibold text-foreground hover:text-primary" rel="noopener noreferrer">
           <span className="truncate">{site.title}</span>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-        </a>
+        </SiteOutboundLink>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{site.reason}</p>
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-xs">

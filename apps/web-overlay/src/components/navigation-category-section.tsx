@@ -46,6 +46,7 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import type { CategoryRankingMode } from '@/lib/modular/home-diy-storage'
 import {
   collectTrashedFolderSiteIds,
+  expandInlineSiteIds,
   resolveBlockItemNodes,
   type BlockItemNode,
   type FolderItemNode,
@@ -162,6 +163,13 @@ export interface NavigationCategorySectionProps {
  * （与 data-grid-folded 互斥）；不要为凑整倍数向下切卡片，那会藏掉真实站点。
  */
 const MANY_SUBCATEGORIES_THRESHOLD = 8
+
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
   const subs = category.subCategories
@@ -406,7 +414,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         : bentoBlock?.style?.cardVariant === 'icon-only'
           ? 'icon-wall'
           : undefined
-  const rawCategoryCardMode = bentoVariantMode || categoryDensityOverrides?.[category.id] || cardDisplayMode
+  const rawCategoryCardMode = bentoVariantMode || (categoryDensityOverrides && Object.hasOwn(categoryDensityOverrides, category.id) ? categoryDensityOverrides[category.id] : undefined) || cardDisplayMode
   const normalizedCardMode = mounted
     ? resolveEffectiveViewMode(rawCategoryCardMode, isMobileViewport)
     : normalizeCardDisplayMode(rawCategoryCardMode)
@@ -545,13 +553,13 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    */
   const categoryContentId = `${category.id}-content`
   const canVisitCategoryPage = !isCustom && totalCount >= MIN_SITES_FOR_CATEGORY_INDEX
-  const categoryPinnedItemIds = pinnedSiteIdsByCategory[category.id] || []
+  const categoryPinnedItemIds = Array.isArray(pinnedSiteIdsByCategory[category.id]) ? pinnedSiteIdsByCategory[category.id] : []
   /**
    * 排序结果必须缓存：拖拽过程中落点高亮（isCategoryDropTarget）每次
    * 悬停变化都会让本区块重渲染，这里若每帧重排整个分类（几十~上百条），
    * 主线程会被排序吃满，拖拽明显掉帧。
    */
-  const directCustomOrder = siteOrderByCategory?.[category.id]
+  const directCustomOrder = Array.isArray(siteOrderByCategory?.[category.id]) ? siteOrderByCategory[category.id] : undefined
   const sortedDirectItems = useMemo(() => {
     const base = sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs)
     return directCustomOrder && directCustomOrder.length > 0
@@ -569,8 +577,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   const sortedSubCategories = useMemo(
     () =>
       subCats.map((subCategory) => {
-        const subPinnedItemIds = pinnedSiteIdsByCategory[subCategory.id] || []
-        const subCustomOrder = siteOrderByCategory?.[subCategory.id]
+        const subPinnedItemIds = Array.isArray(pinnedSiteIdsByCategory[subCategory.id]) ? pinnedSiteIdsByCategory[subCategory.id] : []
+        const subCustomOrder = Array.isArray(siteOrderByCategory?.[subCategory.id]) ? siteOrderByCategory[subCategory.id] : undefined
         const subItems = ((subCategory.items || []) as NavigationSubItem[]).filter(
           (item) => bypassMaskTemporarily || !isSiteHidden(item.id)
         )
@@ -624,7 +632,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       if (!Number.isFinite(limit) || total <= limit) return total
       if (!active) return limit
       if (reducedMotion) return total
-      return Math.min(total, revealCounts[key] ?? initialRevealCount(total, limit, gridCols))
+      return Math.min(total, typeof revealCounts[key] === 'number' ? revealCounts[key] : initialRevealCount(total, limit, gridCols))
     },
     [limit, reducedMotion, revealCounts, gridCols],
   )
@@ -784,7 +792,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
          * 「展开全部 N 个」。只有「全部」视图仍保留逐组截断。
          * 2026-12-04 起全量经渐进分帧到达（终点不变，见 revealCountFor）。
          */
-        const expanded = forceFull || isFilterActive || selectedSubCatId !== null || Boolean(expandedGroups[entry.subCategory.id])
+        const expanded = forceFull || isFilterActive || selectedSubCatId !== null || (Object.hasOwn(expandedGroups, entry.subCategory.id) && expandedGroups[entry.subCategory.id])
         const revealCount = revealCountFor(entry.subCategory.id, all.length, expanded)
         const items = revealCount >= all.length ? all : all.slice(0, revealCount)
         /** 该子分类组当前显示的卡片 id（⋯ 菜单移动的基准列表） */
@@ -864,10 +872,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
           let changed = false
           const next = { ...prev }
           for (const [key, total] of targets) {
-            const current = next[key] ?? initialRevealCount(total, limit, gridCols)
+            const current = typeof next[key] === 'number' ? next[key] : initialRevealCount(total, limit, gridCols)
             const nextCount = nextRevealCount(current, total, gridCols)
             if (nextCount !== current) {
-              next[key] = nextCount
+              setOwnRecordValue(next, key, nextCount)
               changed = true
             }
           }
@@ -889,9 +897,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
   /** 展开开关：收起时删掉该组露出计数，下次展开从首帧量重新渐进 */
   const toggleGroupExpanded = useCallback((key: string) => {
-    setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))
+    setExpandedGroups((prev) => ({ ...prev, [key]: !(Object.hasOwn(prev, key) && prev[key]) }))
     setRevealCounts((prev) => {
-      if (!(key in prev)) return prev
+      if (!Object.hasOwn(prev, key)) return prev
       const next = { ...prev }
       delete next[key]
       return next
@@ -916,7 +924,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    */
   const renderGroupToggle = (key: string, total: number, reveal?: { count: number; revealing: boolean }) => {
     if (forceFull || isFilterActive || selectedSubCatId !== null || !Number.isFinite(limit) || total <= limit) return null
-    const expanded = Boolean(expandedGroups[key])
+    const expanded = Object.hasOwn(expandedGroups, key) && expandedGroups[key]
     const hasSubCatRail = !isEditingLayout && subCats.length > 1
     return (
       <button
@@ -992,27 +1000,14 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     displayedIds: string[],
     sourceCategoryId: string,
   ): string[] => {
-    const allIds = [...displayedIds]
-    const inlineMap = workspaceLayoutV2?.inlineCustomSites
-    const override = workspaceLayoutV2?.blockOverrides?.[sourceCategoryId]
-    if (inlineMap && override?.itemOrder) {
-      for (const n of override.itemOrder) {
-        const ids = n.kind === 'site' ? [n.siteId] : n.siteIds
-        for (const sid of ids) {
-          if (!siteById.has(sid) && inlineMap[sid]) {
-            const meta = inlineMap[sid]
-            siteById.set(sid, {
-              id: sid,
-              title: meta.title,
-              href: meta.url,
-              icon: meta.icon,
-              description: meta.desc,
-              enabled: true,
-            })
-            if (!allIds.includes(sid)) allIds.push(sid)
-          }
-        }
-      }
+    const { allIds, synthesized } = expandInlineSiteIds(
+      new Set(siteById.keys()),
+      displayedIds,
+      workspaceLayoutV2?.blockOverrides && Object.hasOwn(workspaceLayoutV2.blockOverrides, sourceCategoryId) ? workspaceLayoutV2.blockOverrides[sourceCategoryId] : undefined,
+      workspaceLayoutV2?.inlineCustomSites,
+    )
+    for (const site of synthesized) {
+      siteById.set(site.id, { ...site, enabled: true })
     }
     return allIds
   }
@@ -1078,7 +1073,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     const siteById = new Map<string, NavigationSubItem>()
     for (const s of rawItems) siteById.set(s.id, s)
 
-    const override = workspaceLayoutV2?.blockOverrides?.[opts.sourceCategoryId]
+    const override = workspaceLayoutV2?.blockOverrides && Object.hasOwn(workspaceLayoutV2.blockOverrides, opts.sourceCategoryId) ? workspaceLayoutV2.blockOverrides[opts.sourceCategoryId] : undefined
     const allIds = expandInlineIds(siteById, opts.displayedIds, opts.sourceCategoryId)
 
     const nodes: BlockItemNode[] = resolveBlockItemNodes(override, allIds, trashedFolderSiteIds)
@@ -1951,7 +1946,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                             {subGroups.length > 0 &&
                               subGroups.map(({ subCategory, subPinnedItemIds, sortedSubItems, items, revealCount, revealTotal, revealing, displayedIds, onTogglePin, onPeek, onMoveCard }) => {
                                 const hasSubCatRail = !isEditingLayout && subCats.length > 1
-                                const isSubExpanded = Boolean(expandedGroups[subCategory.id])
+                                const isSubExpanded = Object.hasOwn(expandedGroups, subCategory.id) && expandedGroups[subCategory.id]
                                 const canExpandSub =
                                   !forceFull &&
                                   !isFilterActive &&

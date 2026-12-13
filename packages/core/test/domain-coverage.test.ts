@@ -115,7 +115,8 @@ describe("semantic-clustering：相似度/聚类", () => {
     expect(r.centroids.length).toBeLessThanOrEqual(3);
   });
   it("autoClusterSites：空输入与合成名", () => {
-    expect(autoClusterSites([])).toEqual({ totalItems: 0, clusterCount: 0, clusters: [], averageCohesion: 100 });
+    // 空集平均凝聚度无意义记 null（此前编造满分 100，N6 修复后改钉）
+    expect(autoClusterSites([])).toEqual({ totalItems: 0, clusterCount: 0, clusters: [], averageCohesion: null });
     const items = [
       { id: "a", title: "AI 搜索工具", url: "https://a.example.com", tags: ["AI"] },
       { id: "b", title: "AI 绘画工具", url: "https://b.example.com", tags: ["AI"] },

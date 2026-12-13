@@ -114,12 +114,20 @@ beforeAll(async () => {
     publishedJobIds.push(enqueued.json().id as string);
   }
   // 幽灵任务：所属插件根本不存在，供详情掩码分支用（列表里会被过滤掉）。
-  const ghost = await rwPost("/api/plugins/url-health/jobs", {
+  // 第 33 轮 F5：enqueue API 已验插件存在且可见，幽灵 slug 经 API 入队
+  // 按「插件不存在」404（下方断言）；幽灵任务仍可由「入队后插件被删」或
+  // 历史数据产生，故夹具改走队列层直建，详情掩码断言语义不变。
+  const ghostViaApi = await rwPost("/api/plugins/url-health/jobs", {
     slug: GHOST_SLUG,
     urls: ["https://b8-ghost.example.com/x"],
   });
-  expect(ghost.statusCode).toBe(202);
-  ghostJobId = ghost.json().id as string;
+  expect(ghostViaApi.statusCode).toBe(404);
+  const { getAuditQueue } = await import("../src/audit-queue-service.ts");
+  const ghost = await getAuditQueue(ctx.repo).enqueue({
+    slug: GHOST_SLUG,
+    urls: ["https://b8-ghost.example.com/x"],
+  });
+  ghostJobId = ghost.id;
 
   // 把 5 个已上架任务跑完（探活 example.com 即败，但整条 URL 探完即 finish → done），
   // 供「已完成取消 / 不可重试」的 409 分码用。P14-B 后体检任务落在 jobs 表，

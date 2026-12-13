@@ -47,6 +47,13 @@ interface SocialPlatformMeta {
   acceptHint: string
 }
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const SOCIAL_PLATFORMS: SocialPlatformMeta[] = [
   {
     id: 'x',
@@ -206,7 +213,7 @@ export function parseCsvRows(content: string): Array<Record<string, string>> {
   const headers = nonEmpty[0]!.map((h) => h.trim().toLowerCase())
   return nonEmpty.slice(1).map((r) => {
     const obj: Record<string, string> = {}
-    headers.forEach((h, i) => { obj[h] = (r[i] ?? '').trim() })
+    headers.forEach((h, i) => { setOwnRecordValue(obj, h, (r[i] ?? '').trim()) })
     return obj
   })
 }

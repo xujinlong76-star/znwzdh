@@ -5,7 +5,7 @@ vi.mock('@/lib/github', () => ({
   getFileContent: vi.fn().mockResolvedValue(videosJson),
   commitFile: vi.fn().mockResolvedValue({ success: true }),
   readStorageFresh: vi.fn().mockResolvedValue(videosJson),
-  getStorageVersion: vi.fn().mockResolvedValue('v1'),
+  getStorageVersionStrict: vi.fn().mockResolvedValue('v1'),
 }))
 
 import {

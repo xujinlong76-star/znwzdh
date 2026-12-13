@@ -1,3 +1,8 @@
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 interface WorkspaceFile {
   path: string
   content: string
@@ -15,6 +20,8 @@ interface BundledProjectWorkspace {
 /**
  * Creates a complete multi-file project workspace from study notes, milestones, and video context.
  */
+
+
 export function buildWorkspaceFromCourse(params: {
   courseTitle: string
   videoId: string
@@ -102,11 +109,11 @@ export function buildWorkspaceFromCourse(params: {
     milestoneCodeSnippets.forEach((m, idx) => {
       const ext = m.language === 'python' ? 'py' : m.language === 'yaml' ? 'yaml' : m.language === 'typescript' ? 'ts' : 'js'
       const filename = `src/milestone_${idx + 1}.${ext}`
-      files[filename] = {
+      setOwnRecordValue(files, filename, {
         path: filename,
         content: m.code,
         language: m.language || 'javascript',
-      }
+      })
     })
   } else {
     files['src/index.js'] = {
@@ -142,7 +149,7 @@ export function exportToGistPayload(workspace: BundledProjectWorkspace): {
   for (const [name, file] of Object.entries(workspace.files)) {
     // Gist filenames cannot contain nested slashes, flatten paths
     const flatName = name.replace(/\//g, '_')
-    gistFiles[flatName] = { content: file.content }
+    setOwnRecordValue(gistFiles, flatName, { content: file.content })
   }
 
   return {

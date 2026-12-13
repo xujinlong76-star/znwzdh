@@ -13,9 +13,11 @@
  */
 import { useEffect } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, RotateCcw, Home } from 'lucide-react'
+import { AlertTriangle, RotateCcw, Home, Copy, Check } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
-import { describeCrash } from '@/lib/error-report'
+import { crashReportText, describeCrash } from '@/lib/error-report'
+import { copyText } from '@/lib/clipboard'
+import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { reportClientError } from '@/lib/client-error-report'
 
 /**
@@ -36,6 +38,7 @@ export function RouteError({
   scope?: string
 }) {
   const crash = describeCrash(error, error?.digest)
+  const { copyFeedback, reportCopy } = useCopyFeedback()
 
   useEffect(() => {
     // 保留控制台现场：生产环境没有 source map 时，digest 是唯一能对上服务端日志的线索
@@ -62,9 +65,18 @@ export function RouteError({
           <p className="text-sm font-medium">{crash.title}</p>
           <p className="text-sm text-muted-foreground">{crash.hint}</p>
         </div>
-        {error?.digest && (
-          <p className="text-[11px] font-mono text-muted-foreground">诊断编号：{error.digest}</p>
-        )}
+        <p className="text-[11px] font-mono text-muted-foreground">
+          {crash.digest ? <>诊断编号：{crash.digest} · </> : null}
+          诊断指纹：<span className="select-all">{crash.fingerprint}</span>
+        </p>
+        <details className="text-left rounded-xl border border-border/50 bg-background/60 overflow-hidden">
+          <summary className="cursor-pointer select-none px-3 py-2 text-xs text-muted-foreground hover:text-foreground transition-colors">
+            错误详情（反馈时复制给站长）
+          </summary>
+          <pre className="px-3 pb-3 text-[11px] leading-relaxed font-mono text-muted-foreground whitespace-pre-wrap break-all max-h-32 overflow-y-auto">
+            {crashReportText(crash)}
+          </pre>
+        </details>
         <div className="flex items-center justify-center gap-2 pt-1">
           {crash.retryable && (
             <Button size="sm" onClick={reset} className="gap-1.5">
@@ -77,6 +89,17 @@ export function RouteError({
               <Home className="w-3.5 h-3.5" />
               返回首页
             </Link>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="gap-1.5"
+            title={copyFeedback.state === 'failed' ? `复制失败：${copyFeedback.reason}` : '复制诊断信息'}
+            onClick={() => void copyText(crashReportText(crash)).then(reportCopy)}
+          >
+            {copyFeedback.state === 'copied' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            {copyFeedback.state === 'copied' ? '已复制' : copyFeedback.state === 'failed' ? '复制失败' : '复制诊断信息'}
+            <span role="status" className="sr-only">{copyFeedback.reason ?? ''}</span>
           </Button>
         </div>
       </div>

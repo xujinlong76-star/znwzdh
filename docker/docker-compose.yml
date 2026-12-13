@@ -219,10 +219,25 @@ services:
         condition: service_healthy
     ports:
       - "${NAVHUB_WEB_PORT:-3000}:3000"
+    # 内存（2026-12-12 截断事故）：next-server RSS 实测 761MB 撞 768m cgroup
+    # 上限 OOM 重启循环（heap 仅约 384MB，余为 native/Buffer/flight 外部内存，
+    # 故只调 heap 救不了 RSS）。限额与服务器紧急值对齐 1024M，heap 显式封顶
+    # 512MB 给外部内存留约 512MB；再涨先查 RSS 构成，不要无依据继续抬限额
+    # 挤占同机 api/MySQL。mem_limit 与 deploy.resources 同写：前者是
+    # compose v2 非 swarm 下真正生效的 cgroup 上限，后者供 swarm/文档口径。
+    mem_limit: 1024m
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+        reservations:
+          memory: 512M
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/"]
+      # 200 不等于完整：首页 resume 曾截在 1.5MiB 且状态码 200。断言尾部
+      # </html>（tail 限流避免整页进 grep 内存），截断即 unhealthy。
+      test: ["CMD-SHELL", "curl -fsS --max-time 10 http://127.0.0.1:3000/ | tail -c 4096 | grep -q '</html>'"]
       interval: 30s
-      timeout: 5s
+      timeout: 15s
       retries: 3
       start_period: 60s
     # 与 api 共享 session secret：api 入口把它生成到密钥文件，web 只读复用，
@@ -300,6 +315,9 @@ services:
       # 默认 0；仅非生产生效，生产环境即使置 1 也被忽略。不要在共享/演示部署里设 1。
       NAVHUB_ALLOW_DEV_ADMIN: ${NAVHUB_ALLOW_DEV_ADMIN:-0}
       GA_ID: ${GA_ID:-}
+      # heap 封顶与上方 mem_limit 1024m 配套（见 healthcheck 前注释）；
+      # 部署可覆盖，但覆盖时须同步评估 cgroup 限额，勿只抬一头。
+      NODE_OPTIONS: ${NAVHUB_WEB_NODE_OPTIONS:---max-old-space-size=512}
 
   mcp:
     build:

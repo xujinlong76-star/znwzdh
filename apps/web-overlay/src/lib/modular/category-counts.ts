@@ -7,9 +7,10 @@
  * 不含坏链）。两个平面各自都对，但并排显示就是「AI 工具 215」与「AI 工具 332」
  * 同时出现在一屏，用户只能理解成数字不可信。
  *
- * 规则：首屏只有一个平面——卡片来自树，数字也来自树，做到「数出来等于划得到」。
- * 中枢计数继续只管它真正负责的那件事：收录页的 404 门槛（目录带用它的 ≥ 阈值筛链接，
- * 避免链到一个已经不存在的分类页）。
+ * 规则（A-10 修订）：区块头/快捷轨报本页渲染数（树口径，数出来等于划得到）；
+ * 目录带胶囊与分类页并排可比，走中枢 active 口径（buildPillCounts），树口径
+ * 只作中枢计数缺失时的回退——旧口径胶囊用树数覆盖，同名分类首页 182 vs
+ * 分类页 177 系统性漂移。中枢计数另管收录页 404 门槛（目录带 ≥ 阈值筛链接）。
  */
 export interface CountableCategory {
   items?: unknown[] | null;
@@ -88,4 +89,19 @@ export function estimateTruncatedSectionHeight(
   const rows = Math.max(1, Math.ceil(truncatedCards / 3));
   const height = 48 + rows * 120 + groups.length * 36;
   return Math.min(3200, Math.max(140, height));
+}
+
+/**
+ * 目录带胶囊计数（A-10）：中枢 active 口径优先（与分类页同源），
+ * 中枢计数缺失（0）时回退本页树口径。纯函数，可单测。
+ */
+export function buildPillCounts(
+  links: ReadonlyArray<{ id: string; count: number }>,
+  treeSiteCounts: ReadonlyMap<string, number>,
+): Map<string, number> {
+  const map = new Map<string, number>()
+  for (const link of links) {
+    map.set(link.id, link.count > 0 ? link.count : (treeSiteCounts.get(link.id) ?? 0))
+  }
+  return map
 }

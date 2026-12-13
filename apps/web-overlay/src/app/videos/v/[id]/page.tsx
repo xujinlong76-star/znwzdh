@@ -1,6 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { loadVideoCatalog, loadVideoCategoryByIdentifier } from '@/lib/video-catalog-read'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { safeHref, safeSrc } from '@/lib/safe-url'
@@ -14,7 +20,7 @@ import {
   generateVideoBreadcrumbSchema,
   generateVideoObjectSchema,
 } from '@/lib/video-seo'
-import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-multi-platform-harvester'
+import { lookupVideoPlatform } from '@/lib/video-platform-registry'
 import { getRelatedVideos } from '@/lib/video-recommendation'
 import { VideoEmbedFacade } from '@/components/video-embed-facade'
 import { VideoAiSummary } from '@/components/video-ai-summary'
@@ -235,13 +241,14 @@ export default async function VideoSeoDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
+
   const { id } = await params
   const ctx = await loadVideoContext(id)
   if (!ctx) notFound()
 
   const { item, categoryId, categoryTitle, subCategoryTitle, relatedItems } = ctx
   const vc = item.videoConfig!
-  const platformMeta = VIDEO_PLATFORM_REGISTRY[vc.type] || VIDEO_PLATFORM_REGISTRY.custom
+  const platformMeta = lookupVideoPlatform(vc.type)
   const siteUrl = configuredSiteOrigin() || 'https://nav.example.com'
   const rawEmbedUrl = buildVideoEmbedUrlForSeo(vc)
   const embedUrl = safeSrc(rawEmbedUrl)
@@ -327,9 +334,11 @@ export default async function VideoSeoDetailPage({
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-1 text-sm text-slate-300">
               <div className="flex items-center gap-3">
-                <span>
-                  创作者：<strong className="text-white">{vc.author || platformMeta.shortName}</strong>
-                </span>
+                {vc.author && (
+                  <span>
+                    创作者：<strong className="text-white">{vc.author}</strong>
+                  </span>
+                )}
                 {vc.stats?.views ? (
                   <span className="text-slate-400">
                     · {vc.stats.views.toLocaleString()} 次观看
@@ -502,9 +511,10 @@ export default async function VideoSeoDetailPage({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {relatedItems.map((rel) => {
-                const relPlatform =
-                  VIDEO_PLATFORM_REGISTRY[rel.videoConfig?.type || 'bilibili'] ||
-                  VIDEO_PLATFORM_REGISTRY.bilibili
+                // 无 videoConfig.type 不标平台（此前默认 Bilibili 会误标）
+                const relPlatform = rel.videoConfig?.type
+                  ? lookupVideoPlatform(rel.videoConfig.type)
+                  : null
                 return (
                   <Link
                     key={rel.id}
@@ -512,7 +522,7 @@ export default async function VideoSeoDetailPage({
                     className="group p-4 rounded-xl border border-slate-800 bg-slate-900/60 hover:border-amber-500/50 transition-all space-y-2"
                   >
                     <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span className="font-medium text-slate-300">{relPlatform.shortName}</span>
+                      <span className="font-medium text-slate-300">{relPlatform?.shortName ?? ''}</span>
                       <span>{formatDurationHuman(rel.videoConfig?.durationSec)}</span>
                     </div>
                     <h3 className="text-sm font-semibold text-slate-100 group-hover:text-amber-300 line-clamp-2">

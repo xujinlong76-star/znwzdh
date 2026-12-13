@@ -136,6 +136,13 @@ export function useBatchKeyboard(args: UseBatchKeyboardArgs): void {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // 已被上层浮层认领的按键不再二次消费（2026-12-13 CI 实证）：
+      // 「更多」菜单开着时按 Esc，Radix 在捕获相关菜单并 preventDefault，
+      // React 同步卸载菜单后事件冒泡到 window 时 isAnyMenuOpen() 已为
+      // false，守卫放行、批量层把同一次 Esc 又当「退出多选」——用户只
+      // 想关菜单，多选态被连带退出，点卡不再选中（toolbar-360 多选例
+      // 批量坞恒不升起）。一次按键只做一件事：defaultPrevented 即放行。
+      if (e.defaultPrevented) return
       const current = argsRef.current
       if (current.enabled === false) return
       const guards: BatchKeyboardGuards = {

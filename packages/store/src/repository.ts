@@ -475,6 +475,10 @@ export class Repository extends JobsDelegations {
     return sitesRepo.fillSiteFacetIfAbsent(this, siteId, facetKey, facetValue);
   }
 
+  async fillSiteFacetsIfAbsent(siteId: string, facetKey: string, facetValues: string[]): Promise<number> {
+    return sitesRepo.fillSiteFacetsIfAbsent(this, siteId, facetKey, facetValues);
+  }
+
 /** 取某站点的全部分面属性。 */
   async getSiteFacets(siteId: string): Promise<Record<string, string[]>> {
     return sitesRepo.getSiteFacets(this, siteId);
@@ -1705,6 +1709,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.updateUserPassword(this, userId, newPassword);
   }
 
+  /** 登录态改密：验当前密码后更新并递增版本（C2-F9，勿走 better-auth 原生端点）。 */
+  async changeUserPassword(userId: string, currentPassword: string, newPassword: string) {
+    return usersRepo.changeUserPassword(this, userId, currentPassword, newPassword);
+  }
+
 /** 标用户邮箱已验证，返回是否改到行。 */
   async setUserEmailVerified(userId: string): Promise<boolean> {
     return usersRepo.setUserEmailVerified(this, userId);
@@ -1724,6 +1733,21 @@ async revokeAllSessions(userId: string): Promise<number> {
 /** 判断某用户某用途是否有未过期的认证 token。 */
   async hasActiveAuthToken(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<boolean> {
     return authTokensRepo.hasActiveAuthToken(this, userId, purpose, now);
+  }
+
+  /** 最近一条活跃认证 token 的创建时间（重发冷却判断），无则 null */
+  async latestActiveAuthTokenCreatedAt(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<number | null> {
+    return authTokensRepo.latestActiveAuthTokenCreatedAt(this, userId, purpose, now);
+  }
+
+  /** 作废某用户某用途下全部未消费认证 token（轮换重发），返回作废条数 */
+  async invalidateAuthTokens(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<number> {
+    return authTokensRepo.invalidateAuthTokens(this, userId, purpose, now);
+  }
+
+  /** 原子轮换重发令牌：冷却检查+作废旧令牌+插入新令牌同事务，防并发双发 */
+  async rotateAuthToken(input: authTokensRepo.RotateAuthTokenInput): Promise<{ rotated: boolean }> {
+    return authTokensRepo.rotateAuthToken(this, input);
   }
 
 /** 删除指定时间前过期的认证 token，返回删除行数。 */

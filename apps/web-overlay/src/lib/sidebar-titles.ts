@@ -30,5 +30,5 @@ export const SIDEBAR_SHORT_TITLES: Record<string, string> = {
  * @returns 侧栏显示的短标题
  */
 export function sidebarShortTitle(title: string): string {
-  return SIDEBAR_SHORT_TITLES[title] ?? title
+  return (Object.hasOwn(SIDEBAR_SHORT_TITLES, title) ? SIDEBAR_SHORT_TITLES[title] : undefined) ?? title
 }

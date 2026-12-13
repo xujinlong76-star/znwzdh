@@ -72,6 +72,12 @@ import {
 } from '@/lib/xiaomaomao-pref'
 import { getBrowserStorage, onStorageChange, writeRaw } from '@/lib/browser-storage'
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 
 const FONT_SIZE_LEVELS: FontSizeLevel[] = ['standard', 'large', 'xlarge']
 
@@ -81,6 +87,8 @@ const FONT_SIZE_LEVELS: FontSizeLevel[] = ['standard', 'large', 'xlarge']
  * A13：此前字号入口只有工具栏且 hidden lg:，手机上无处可改；
  * 设置页给一个带文字标签的入口，年长用户找得到、点得到。
  */
+
+
 function FontSizeField({ idPrefix }: { idPrefix: string }) {
   const [level, setLevel] = useState<FontSizeLevel>('standard')
   useEffect(() => {
@@ -684,9 +692,9 @@ function QuickDialSettingsSection({
       const titles: Record<string, string | null> = {}
       const down = new Set<string>()
       for (const { id, site, degraded } of results) {
-        if (site?.title) titles[id] = site.title
+        if (site?.title) setOwnRecordValue(titles, id, site.title)
         else if (degraded) down.add(id)
-        else titles[id] = null
+        else setOwnRecordValue(titles, id, null)
       }
       setRemoteTitles((prev) => ({ ...prev, ...titles }))
       if (down.size) setUnreachable((prev) => new Set([...prev, ...down]))
@@ -725,7 +733,7 @@ function QuickDialSettingsSection({
           const boundId = quickDialSlots?.[digit]
           const title = boundId
             ? (localTitles.get(boundId) ??
-              (boundId in remoteTitles ? remoteTitles[boundId] : undefined))
+              (Object.hasOwn(remoteTitles, boundId) ? remoteTitles[boundId] : undefined))
             : undefined
           return (
             <li
@@ -740,7 +748,7 @@ function QuickDialSettingsSection({
                   <span className="text-muted-foreground">未绑定</span>
                 ) : title ? (
                   <span className="truncate text-foreground">{title}</span>
-                ) : boundId in remoteTitles ? (
+                ) : Object.hasOwn(remoteTitles, boundId) ? (
                   <span className="truncate text-destructive-text">站点已失效</span>
                 ) : unreachable.has(boundId) ? (
                   <span className="truncate text-muted-foreground" title={boundId}>

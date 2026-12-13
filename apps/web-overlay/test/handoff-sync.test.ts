@@ -90,13 +90,15 @@ describe('buildVideoProgressPayload：与本机写入同一百分比口径', () 
         timestampSec: -5, durationSec: 600, updatedAt: NOW,
       }).timestampSec,
     ).toBe(0)
+    // 时长未知不再编造成 1s/100%（S1：云端会把断点误判为已看完）：
+    // durationSec 存 0、时间戳原样保留、进度记 0。
     const zero = buildVideoProgressPayload({
       videoId: 'v1', title: 't', platform: 'other',
-      timestampSec: 3, durationSec: 0, updatedAt: NOW,
+      timestampSec: 300, durationSec: 0, updatedAt: NOW,
     })
-    expect(zero.durationSec).toBe(1)
-    expect(zero.timestampSec).toBe(1)
-    expect(zero.progressPercent).toBe(100)
+    expect(zero.durationSec).toBe(0)
+    expect(zero.timestampSec).toBe(300)
+    expect(zero.progressPercent).toBe(0)
   })
 
   it('空 author / cover 不进 payload；不带 deviceId（规约层回落到 op.clientId）', () => {
@@ -188,8 +190,16 @@ describe('selectRemoteProgressToMerge：启动合并取舍', () => {
     const future = remoteProgress({ videoId: 'vf', updatedAt: NOW + 6 * MIN })
     const noTitle = remoteProgress({ videoId: 'vt', title: '   ' })
     const badSec = remoteProgress({ videoId: 'vs', timestampSec: -1 })
-    const badDur = remoteProgress({ videoId: 'vd', durationSec: 0 })
+    const badDur = remoteProgress({ videoId: 'vd', durationSec: -5 })
     expect(selectRemoteProgressToMerge(local, [future, noTitle, badSec, badDur], NOW)).toEqual([])
+  })
+
+  it('时长未知（0）的云端断点照常合入（N1：与生产侧口径一致）', () => {
+    const unknownDur = remoteProgress({ videoId: 'vu', durationSec: 0, timestampSec: 300, progressPercent: 0 })
+    const out = selectRemoteProgressToMerge([], [unknownDur], NOW)
+    expect(out).toHaveLength(1)
+    expect(out[0]?.timestampSec).toBe(300)
+    expect(out[0]?.durationSec).toBe(0)
   })
 
   it('云端没有 author / cover 时沿用本机已有的，不降级为缺省', () => {

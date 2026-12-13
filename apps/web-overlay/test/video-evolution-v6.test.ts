@@ -13,6 +13,8 @@ import {
   createDocumentPipController,
 } from '@/lib/video-document-pip'
 
+
+
 describe('Proposal [3]: Course Project Workspace Bundler & Git Gist Exporter', () => {
   it('bundles multi-file workspace with README, package.json, Dockerfile and source code', () => {
     const workspace = buildWorkspaceFromCourse({

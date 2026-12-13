@@ -151,6 +151,136 @@ export function classifyCorporateTerminalRedirect(
   };
 }
 
+/**
+ * 停服公告终点（A-15）：产品已死但域名还在，旧入口 301/302 到停服公告页，
+ * 终点 200 只是一纸讣告——openai.com/sora 重定向到 Sora 停服公告即是此例。
+ * 只看状态码会判「存活」，条目长期挂着死产品。终点页出现强停服信号时记
+ * unverified（未证实可用），进连续失败链与治愈提案，由人工确认下架/更新。
+ *
+ * 误杀防线（三条同时收紧）：
+ *   1. 必须真的重定向了（终点 host 或 path 与原站不同；同页新闻提及停服不算）；
+ *   2. 强信号 = 标题/h1 命中停服词，或正文命中 ≥2 个不同停服词；
+ *   3. 单处弱信号（如更新日志里「旧版 API 已下线」）不触发。
+ */
+const SHUTDOWN_PHRASES: readonly string[] = [
+  "shutting down",
+  "shut down",
+  "has been discontinued",
+  "is being discontinued",
+  "discontinuing",
+  "discontinue",
+  "service has ended",
+  "has ended",
+  "no longer available",
+  "end of life",
+  "sunsetting",
+  "停服",
+  "停止服务",
+  "已停止运营",
+  "停止运营",
+  "服务已终止",
+  "已终止服务",
+  "关停",
+  "服务下线",
+];
+
+/**
+ * 线性扫描剥 HTML（CodeQL js/polynomial-redos + js/bad-tag-filter 根治）：
+ * 旧实现用 `<script[\s\S]*?<\/script>` 一类正则剥标签，攻击者页面塞满
+ * 未闭合的 `<script`/`<title` 即可让回溯平方级膨胀，且 `</script >`
+ * （结束标签带空格）匹配不到、脚本正文会漏进停服信号判定。
+ * 这里逐字符扫描：标签一律跳到下一个 `>`，script/style 整段跳到对应
+ * 结束标签（含带空格/属性的写法），全程 O(n)、无回溯。
+ */
+function stripHtmlText(html: string): string {
+  const lower = html.toLowerCase();
+  const out: string[] = [];
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf("<", i);
+    if (lt === -1) {
+      out.push(html.slice(i));
+      break;
+    }
+    out.push(html.slice(i, lt), " ");
+    const gt = html.indexOf(">", lt + 1);
+    if (gt === -1) break; // 未闭合的 `<...` 到文末：整段丢弃
+    const tagHead = lower.slice(lt + 1, gt).trimStart();
+    const rawTextTag = tagHead.startsWith("script") ? "script" : tagHead.startsWith("style") ? "style" : null;
+    // 标签名后须是空白、/ 或直接结束，避免把 <scriptx> 当 script
+    const afterName = rawTextTag ? tagHead.charAt(rawTextTag.length) : "";
+    if (rawTextTag && (afterName === "" || afterName === "/" || /\s/.test(afterName))) {
+      const close = lower.indexOf(`</${rawTextTag}`, gt + 1);
+      if (close === -1) break; // script/style 未闭合：其后全是脚本/样式正文，丢弃
+      const closeGt = html.indexOf(">", close + 2);
+      if (closeGt === -1) break;
+      i = closeGt + 1;
+    } else {
+      i = gt + 1;
+    }
+  }
+  return out.join("").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/** 取首个 <tag>...</tag> 的内文（线性扫描，结束标签允许带空格）。 */
+function firstTagInner(html: string, tag: string): string {
+  const lower = html.toLowerCase();
+  let from = 0;
+  for (;;) {
+    const open = lower.indexOf(`<${tag}`, from);
+    if (open === -1) return "";
+    const afterName = lower.charAt(open + 1 + tag.length);
+    const gt = html.indexOf(">", open + 1);
+    if (gt === -1) return "";
+    if (afterName === "" || afterName === "/" || /\s/.test(afterName)) {
+      const close = lower.indexOf(`</${tag}`, gt + 1);
+      if (close === -1) return "";
+      return html.slice(gt + 1, close);
+    }
+    from = gt + 1; // <titlex> 之类同前缀异名标签，继续找
+  }
+}
+
+function shutdownTextOf(html: string): { title: string; text: string } {
+  return {
+    title: stripHtmlText(`${firstTagInner(html, "title")} ${firstTagInner(html, "h1")}`),
+    text: stripHtmlText(html),
+  };
+}
+
+export function classifyShutdownRedirect(
+  originalUrl: string,
+  finalUrl: string,
+  htmlBody: string | null | undefined,
+  status?: number,
+): ProbeOutcome | null {
+  if (!htmlBody) return null;
+  let redirected = false;
+  try {
+    const from = new URL(originalUrl);
+    const to = new URL(finalUrl);
+    const normPath = (p: string) => p.replace(/\/+$/, "") || "/";
+    redirected =
+      to.hostname.toLowerCase() !== from.hostname.toLowerCase() ||
+      normPath(to.pathname) !== normPath(from.pathname);
+  } catch {
+    return null;
+  }
+  if (!redirected) return null;
+
+  const { title, text } = shutdownTextOf(htmlBody);
+  const titleHits = SHUTDOWN_PHRASES.filter((p) => title.includes(p));
+  const bodyHits = SHUTDOWN_PHRASES.filter((p) => text.includes(p));
+  if (titleHits.length === 0 && bodyHits.length < 2) return null;
+
+  const evidence = [...new Set([...titleHits, ...bodyHits])].slice(0, 3).join("、");
+  return {
+    kind: "unverified",
+    status,
+    reason: `重定向终点疑似停服公告页（命中：${evidence}）：产品可能已停止服务，未证实原站可用，需人工复核下架或更新条目`,
+  };
+}
+
 export interface ProbeErrorContext {
   /** 本次探测实际耗时（毫秒） */
   elapsedMs: number;

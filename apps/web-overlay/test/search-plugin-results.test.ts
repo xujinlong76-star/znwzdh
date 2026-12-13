@@ -342,10 +342,12 @@ describe('loadSearchPage：插件请求与站点查询并行、只第 1 页、�
       return main.promise
     })
     const pending = loadSearchPage('ai', 1)
-    // 两路都还是 pending：已同时发出，不是串行 await
-    // 注意主查询只传 1 个参数（hubGet 默认超时/不挂缓存），断言只匹配这 1 个；
-    // 插件路显式传 (path, 0, 5000)，三个参数全匹配。
-    expect(mockHubGet).toHaveBeenCalledWith(expect.stringContaining('/api/search?q=ai'))
+    // A8 后主查询前先读会话身份（await），等微任务排空后两路应同时发出；
+    // 两路都还是 pending：已同时发出，不是串行 await。
+    // 主查询显式传 (path, 0, 10_000, identityHeaders)，匿名时身份头为 undefined；
+    // 插件路显式传 (path, 0, 5000)。
+    await vi.waitFor(() => expect(mockHubGet).toHaveBeenCalledTimes(2))
+    expect(mockHubGet).toHaveBeenCalledWith(expect.stringContaining('/api/search?q=ai'), 0, 10_000, undefined)
     expect(mockHubGet).toHaveBeenCalledWith('/api/plugins/search?q=ai&limit=5', 0, 5000)
     main.resolve({ hits: [] })
     plugin.resolve(pluginResponse([pluginItem({ slug: 'a', name: 'A' })]))

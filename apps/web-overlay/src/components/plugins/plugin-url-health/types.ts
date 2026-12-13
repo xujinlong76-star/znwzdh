@@ -1,3 +1,8 @@
+/** Record 安全读：hasOwn 防 slug='constructor' 等原型键返回函数冒充审计结果（fullscan-1211） */
+export function ownGet<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined
+}
+
 /**
  * 网址包体检面板的共享类型、标签表与纯辅助函数。
  * 由 plugin-url-health-panel.tsx 拆分（Wave 3 §6.3 巨型面板拆分），行为不变。
@@ -255,7 +260,7 @@ export function reasonSummary(byReason?: Record<string, number>): string {
   if (!byReason) return ''
   return Object.entries(byReason)
     .filter(([, n]) => n > 0)
-    .map(([kind, n]) => `${REASON_LABELS[kind] ?? kind} ${n}`)
+    .map(([kind, n]) => `${(Object.hasOwn(REASON_LABELS, kind) ? REASON_LABELS[kind] : undefined) ?? kind} ${n}`)
     .join(' / ')
 }
 

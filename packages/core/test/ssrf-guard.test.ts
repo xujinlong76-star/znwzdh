@@ -47,7 +47,7 @@ describe('createGuardedApiExecutor：重定向必须逐跳校验', () => {
       })
     }) as unknown as typeof fetch
 
-    const exec = createGuardedApiExecutor({ fetchFn })
+    const exec = createGuardedApiExecutor({ fetchFn, allowedHosts: ['example'] })
     await expect(exec('https://evil.example/redirect')).rejects.toThrow(/SSRF Guard Violation/)
     expect(calls).toEqual(['https://evil.example/redirect'])
   })
@@ -65,7 +65,7 @@ describe('createGuardedApiExecutor：重定向必须逐跳校验', () => {
       })
     }) as unknown as typeof fetch
 
-    const exec = createGuardedApiExecutor({ fetchFn })
+    const exec = createGuardedApiExecutor({ fetchFn, allowedHosts: ['example'] })
     const out = await exec('https://public.example/a')
     expect(out.status).toBe(200)
     expect(out.data).toEqual({ ok: true })
@@ -76,7 +76,7 @@ describe('createGuardedApiExecutor：重定向必须逐跳校验', () => {
     const fetchFn = (async (url: unknown) =>
       new Response(null, { status: 302, headers: { location: String(url) } })) as unknown as typeof fetch
 
-    const exec = createGuardedApiExecutor({ fetchFn })
+    const exec = createGuardedApiExecutor({ fetchFn, allowedHosts: ['example'] })
     await expect(exec('https://public.example/loop')).rejects.toThrow(/Too many redirects/)
   })
 
@@ -93,7 +93,7 @@ describe('createGuardedApiExecutor：重定向必须逐跳校验', () => {
       })
     }) as unknown as typeof fetch
 
-    const exec = createGuardedApiExecutor({ fetchFn })
+    const exec = createGuardedApiExecutor({ fetchFn, allowedHosts: ['example'] })
     await exec('https://public.example/start', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -116,7 +116,7 @@ describe('createGuardedApiExecutor：重定向必须逐跳校验', () => {
       return new Response('ok', { status: 200 })
     }) as unknown as typeof fetch
 
-    const exec = createGuardedApiExecutor({ fetchFn })
+    const exec = createGuardedApiExecutor({ fetchFn, allowedHosts: ['example'] })
     await exec('https://public.example/start', { method: 'PUT', body: 'payload' })
     expect(calls[1]?.init.method).toBe('PUT')
     expect(calls[1]?.init.body).toBe('payload')
@@ -132,7 +132,7 @@ describe('createGuardedApiExecutor：重定向必须逐跳校验', () => {
       return new Response('ok', { status: 200 })
     }) as unknown as typeof fetch
 
-    const exec = createGuardedApiExecutor({ fetchFn })
+    const exec = createGuardedApiExecutor({ fetchFn, allowedHosts: ['example'] })
     await exec('https://public.example/start', {
       headers: { authorization: 'Bearer secret', cookie: 'sid=1' },
     })
@@ -145,6 +145,7 @@ describe('createGuardedApiExecutor：重定向必须逐跳校验', () => {
     const fetchFn = (async () => new Response('ok', { status: 200 })) as unknown as typeof fetch
     const exec = createGuardedApiExecutor({
       fetchFn,
+      allowedHosts: ['example'],
       validateUrl: async (url) => {
         if (url.includes('rebinding.example')) {
           return { safe: false, reason: 'DNS resolved to private IP' }

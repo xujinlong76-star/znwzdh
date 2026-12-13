@@ -11,6 +11,7 @@ import {
   type OfflineSnapshot,
 } from '@/lib/offline-shell'
 import { SiteFavicon } from '@/components/site-favicon'
+import { formatDuration } from '@/lib/video-format'
 
 /**
  * /offline 页的本机快照分区（Batch 3 第 8 项 P0 · B2）。
@@ -78,7 +79,15 @@ export function OfflineSnapshotSections({ query = '' }: { query?: string }) {
   const offlineVideos = snapshot?.offlineVideos ?? []
   // 续播在前（有明确断点）、稍后再看元数据在后，共取前 10 条
   const watchLaterRows: Array<
-    | { kind: 'resume'; key: string; title: string; videoId: string; progressPercent: number }
+    | {
+        kind: 'resume'
+        key: string
+        title: string
+        videoId: string
+        progressPercent: number
+        durationSec: number
+        timestampSec: number
+      }
     | { kind: 'saved'; key: string; title: string; href: string }
   > = [
     ...resume.map((r) => ({
@@ -87,6 +96,8 @@ export function OfflineSnapshotSections({ query = '' }: { query?: string }) {
       title: r.title,
       videoId: r.videoId,
       progressPercent: r.progressPercent,
+      durationSec: r.durationSec,
+      timestampSec: r.timestampSec,
     })),
     ...offlineVideos
       .filter((v) => !resume.some((r) => r.videoId === v.id))
@@ -214,7 +225,9 @@ export function OfflineSnapshotSections({ query = '' }: { query?: string }) {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{row.title}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      续播 · 已看 {row.progressPercent}%
+                      {row.durationSec > 0
+                        ? `续播 · 已看 ${row.progressPercent}%`
+                        : `续播 · 看到 ${formatDuration(row.timestampSec) || '开头'}`}
                     </span>
                   </span>
                   <Link

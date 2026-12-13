@@ -78,12 +78,15 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         diagnosedAt: proposal.updatedAt,
         // 只有真快照提案才给 waybackRecoveryUrl；通配拼接 URL 永不出现
         waybackRecoveryUrl: proposal.kind === "wayback" ? (proposal.targetUrl ?? undefined) : undefined,
+        // 探活档位结构化透传：压进 reason 文案会让前端把 dead 候选当「未实测」可采纳
         suggestedReplacements: (evidence.alternatives ?? []).map((alt) => ({
           id: alt.id,
           title: alt.title,
           url: alt.url,
-          reason: alt.grade === "verified" ? alt.reason : `${alt.reason}（实测档位 ${alt.grade}，未验证）`,
+          reason: alt.reason,
           matchScore: alt.matchScore,
+          grade: alt.grade,
+          probeReason: alt.probeReason,
         })),
         recommendedAction:
           proposal.kind === "wayback"
@@ -135,8 +138,9 @@ export const healthAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
     }
 
     const issuesTotal = proposalTotal + missing.length;
+    // 空站健康度无意义记 null，不报满分 100
     const healthScore =
-      totals.totalLive === 0 ? 100 : Math.round((totals.activeCount / totals.totalLive) * 100);
+      totals.totalLive === 0 ? null : Math.round((totals.activeCount / totals.totalLive) * 100);
     return {
       scannedAt: Date.now(),
       totalSites: totals.totalLive,

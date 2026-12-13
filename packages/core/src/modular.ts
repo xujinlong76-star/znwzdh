@@ -4,6 +4,11 @@
 
 import { z } from 'zod'
 import { validateAndCleanPluginManifest, type PluginManifestValidation } from './plugin-manifest.ts'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export type WidgetCategory = 'tools' | 'efficiency' | 'analytics' | 'content' | 'ai'
 
@@ -54,6 +59,8 @@ export interface ModularPresetTemplateData {
  * 内置模块的元数据清单：前端卡片注册表（apps/web-overlay/src/lib/modular/registry.ts）
  * 的键必须与这里一一对应，API 侧的合法类型、AI 规划提示词都由这里派生。
  */
+
+
 export const BUILTIN_WIDGET_CATALOG: Record<string, ModularWidgetMeta> = {
   'clock-pomodoro': {
     type: 'clock-pomodoro',
@@ -480,7 +487,8 @@ export function findUnknownWorkspaceWidgetTypes(input: unknown): string[] {
       const type = typeof (widget as { type?: unknown } | undefined)?.type === 'string'
         ? String((widget as { type: string }).type).trim()
         : ''
-      if (!type || BUILTIN_WIDGET_CATALOG[type]) continue
+      // hasOwn 防原型链键（constructor/toString/__proto__）穿透目录校验
+      if (!type || Object.hasOwn(BUILTIN_WIDGET_CATALOG, type)) continue
       if (!unknown.includes(type)) unknown.push(type)
     }
   }
@@ -610,7 +618,7 @@ export function clampWidgetSpan(span: number, min: number, max: number): number 
  * 创建新实例数据
  */
 export function createWidgetInstanceData(type: string): WidgetInstanceData {
-  const meta = BUILTIN_WIDGET_CATALOG[type]
+  const meta = Object.hasOwn(BUILTIN_WIDGET_CATALOG, type) ? BUILTIN_WIDGET_CATALOG[type] : undefined
   if (!meta) {
     throw new Error(`未知模块类型: ${type}`)
   }
@@ -807,15 +815,15 @@ function normalizeCanvasConfig(
 
   const config: Record<string, unknown> = {}
   for (const item of schema) {
-    if (!(item.key in raw)) {
+    if (!Object.hasOwn(raw, item.key)) {
       // 缺字段是提示词允许的正常情形（「需要外部输入时留空」），静默回默认值
-      config[item.key] = item.defaultValue
+      setOwnRecordValue(config, item.key, item.defaultValue)
       continue
     }
     const candidate = coerceFieldValue(item, raw[item.key])
     const parsed = canvasFieldSchema(item).safeParse(candidate)
     if (!parsed.success) {
-      config[item.key] = item.defaultValue
+      setOwnRecordValue(config, item.key, item.defaultValue)
       addIssue({
         key: item.key,
         action: 'defaulted',
@@ -826,7 +834,7 @@ function normalizeCanvasConfig(
     let value: unknown = parsed.data
     const urlKey = URL_LIKE_CONFIG_KEYS.has(item.key.toLowerCase())
     if (urlKey && typeof value === 'string' && value !== '' && !isSafeConfigUrl(value)) {
-      config[item.key] = item.defaultValue
+      setOwnRecordValue(config, item.key, item.defaultValue)
       addIssue({
         key: item.key,
         action: 'dropped',
@@ -834,7 +842,7 @@ function normalizeCanvasConfig(
       })
       continue
     }
-    config[item.key] = value
+    setOwnRecordValue(config, item.key, value)
   }
   return config
 }
@@ -902,7 +910,7 @@ export function validateCanvasWidgets(input: unknown, opts: { idPrefix: string }
       return
     }
     const type = String(candidate.type ?? '').trim()
-    const meta = BUILTIN_WIDGET_CATALOG[type]
+    const meta = Object.hasOwn(BUILTIN_WIDGET_CATALOG, type) ? BUILTIN_WIDGET_CATALOG[type] : undefined
     if (!meta) {
       const label = type || '(空类型)'
       if (!droppedTypes.includes(label)) droppedTypes.push(label)

@@ -326,20 +326,46 @@ const nextConfig = {
         permanent: true,
       },
       {
-        // 旧复数路径 `/categories` → `/category`（永久）。站内链接早已改指
-        // 单数（mobile-nav 守卫断言不许出现 /categories），但存量外链/书签/
-        // 搜索引擎收录的复数形态直达仍 404（2026-12-12 多平台实测），
-        // 配置层兜底。`:slug` 单段不吃 `/marketplace/categories`。
-        source: "/categories",
-        destination: "/category",
+        // /plugins 是用户与外部链接最自然的叫法，实际市场在 /marketplace。
+        // 此前直达 /plugins 回 404（fullscan-1211 现网实测）；永久跳转把
+        // 权重与书签一并交给正址。子路径（/plugins/{slug} 等）同样映射。
+        source: "/plugins",
+        destination: "/marketplace",
         permanent: true,
       },
       {
-        source: "/categories/:slug",
-        destination: "/category/:slug",
+        source: "/plugins/:path*",
+        destination: "/marketplace/:path*",
         permanent: true,
       },
       {
+        // /auth/register 是注册页最自然的叫法，实际注册页在 /auth/signup
+        // （2026-12-12 全站实测直达 404）；永久跳转把书签与外链交给正址。
+        source: "/auth/register",
+        destination: "/auth/signup",
+        permanent: true,
+      },
+      // 直觉别名（2026-12-12 58q8 深测实测均 404）：访客按站内文案拼 URL
+      // 必然撞墙。配置层永久跳到真实路由，不留 404；真实路由改名时同步
+      // 改这里，守卫 test/public-alias-redirects.test.ts 盯着不丢。
+      { source: "/login", destination: "/auth/signin", permanent: true },
+      { source: "/diy", destination: "/custom", permanent: true },
+      { source: "/categories", destination: "/category", permanent: true },
+      // 旧复数子路径同理（2026-12-12 多平台实测 #641）：`:slug` 单段
+      // 不吃 `/marketplace/categories`。
+      { source: "/categories/:slug", destination: "/category/:slug", permanent: true },
+      // 直觉别名（与 fix/public-deep-1212 四条同型，合并时去重）：
+      // 访客按 /register、/signup、/forgot-password 直觉拼 URL，
+      // 配置层 308 到真实 auth 路由，不留 404。
+      { source: "/register", destination: "/auth/signup", permanent: true },
+      { source: "/signup", destination: "/auth/signup", permanent: true },
+      { source: "/forgot-password", destination: "/auth/forgot-password", permanent: true },
+      {
+        // 用户中心旧路径别名：收藏/偏好的权威路由是 /favorites、/preferences
+        // （src/config/userCenterNav.ts 单一数据源），/me/favorites、
+        // /me/preferences 从未建页，直达在旧部署上回纯文本 500
+        // （2026-12-12 手机端复测）。配置层永久跳转到权威路由，
+        // 与底栏/用户中心导航口径一致；渲染前执行，不受流式竞态影响。
         // 双设置面合并（2026-12-11）：/preferences 的画像与 AI 配置已迁入
         // /me/settings，旧书签/外链永久重定向过去（308），不留双入口。
         // 放配置层：路由段已删除，页面级 redirect 无从挂起；且渲染前

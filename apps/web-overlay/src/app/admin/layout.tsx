@@ -6,6 +6,8 @@ import { redirect } from 'next/navigation'
 export const instant = false
 import { isAdminAccessAllowed } from '@/lib/auth.config'
 import { readServerSession } from '@/lib/auth-server-session'
+import { canonicalUserId } from '@/lib/me-identity'
+import { hubSessionRevoked } from '@/lib/server/hub-session-check'
 import { AdminLayoutClient } from './AdminLayoutClient'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { Metadata } from 'next'
@@ -65,6 +67,23 @@ export default async function AdminLayout({
   }
   // 页面层守卫：与 proxy.ts / verifyAdminSession 共用同一份白名单口径
   if (!isAdminAccessAllowed({ id: session.user.id, email: session.user.email, name: session.user.name })) {
+    redirect('/auth/signin?error=AccessDenied')
+  }
+  // 会话吊销核对（fullscan-1211 C2-F8）：此前布局只验会话存在 + 白名单，
+  // 被踢出/改密吊销的管理员会话仍可渲染后台页面壳（数据面虽被 hub 拒，
+  // 页面壳与侧栏信息仍暴露）。与 verifyAdminSession 同口径 fail-closed：
+  // 无 sid 或核对不为明确未吊销，一律回登录页。
+  const identity = canonicalUserId({ id: session.user.id, provider: session.user.provider })
+  if (!identity || !session.sid) {
+    redirect('/auth/signin?error=AccessDenied')
+  }
+  const revoked = await hubSessionRevoked(
+    session.sid,
+    identity,
+    session.issuedAt ?? undefined,
+    session.passwordVersion ?? undefined,
+  ).catch(() => { /* 吊销查询失败按未确认处理：revoked=null 触发下方 fail-closed 跳登录 */ return null })
+  if (revoked !== false) {
     redirect('/auth/signin?error=AccessDenied')
   }
 

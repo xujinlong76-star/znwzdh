@@ -1,12 +1,19 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { ArrowRight, ExternalLink, Lightbulb, PlayCircle, Sparkles, Star } from 'lucide-react'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
@@ -52,6 +59,7 @@ function sceneCanonical(id: string): string {
  * 数据来源：loadSceneDetail；用户生成清单不进搜索索引。
  */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+
   const { id } = await params
   const safeId = safeDecodeParam(id)
   if (!safeId) notFound()
@@ -92,6 +100,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
  * 数据来源：loadSceneDetail（场景详情）+ loadScenes（同类场景）。
  */
 export default async function SceneDetailPage({ params }: { params: Promise<{ id: string }> }) {
+
   const { id } = await params
   const safeId = safeDecodeParam(id)
   if (!safeId) notFound()
@@ -237,15 +246,15 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                         {/* 卡片只渲染 reason 其一：reason 已含简介（有本步用途时为「用途——简介」），
                             不再另渲 description，否则同一段简介在卡片里出现两次。 */}
                         <p className="mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">{site.reason}</p>
-                        <a
+                        <SiteOutboundLink
+                          siteId={site.siteId}
                           href={safeHref(site.url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          title={site.title}
                           className="mt-3 inline-flex min-h-10 w-fit items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-foreground"
                         >
                           打开网站
                           <ExternalLink className="h-4 w-4" />
-                        </a>
+                        </SiteOutboundLink>
                       </article>
                     ))}
                   </div>

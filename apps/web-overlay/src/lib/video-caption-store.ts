@@ -4,7 +4,8 @@
  * 只处理「有字幕」的视频，字幕只有两个真实来源：
  * 1. 视频自带 `videoConfig.transcript`（站内仅少数视频有）；
  * 2. 用户粘贴 / 上传的 SRT / WebVTT 文本，存在浏览器 localStorage。
- * 无字幕的视频不做 ASR、不调转写服务、不编造字幕，只标注「无字幕，不可搜」。
+ * 无字幕文本的视频不做 ASR、不调转写服务、不编造字幕，只标注「无可搜逐字稿」
+ * （平台播放器自带 CC 不在本站数据内，UI 须说明这一区别）。
  */
 
 import type { NavigationSubItem, VideoTranscriptItem } from '@/types/navigation'

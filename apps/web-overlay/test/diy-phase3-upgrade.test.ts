@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   extractSiteFromFolderInLayout,
   isSafeHttpUrl,
+  expandInlineSiteIds,
   mergeSiteIntoTargetInLayout,
   mergeSiteOrderWithStored,
   migrateLayoutToV2,
@@ -222,6 +223,75 @@ describe('DIY Phase 3: Bento 异形卡、微型文件夹、批量移动与声明
     const originalMaxBottom = overwritten.layout.breakpoints.lg.reduce((m, b) => Math.max(m, b.y + b.h), 0)
     const appendedBlocks = appended.layout.breakpoints.lg.filter((b) => b.id.startsWith('custom_pack_'))
     expect(appendedBlocks.every((b) => b.y >= originalMaxBottom)).toBe(true)
+  })
+
+  it('原型键站点 id 不产生幻影条目（带/不带 knownSiteIds 两路，F1 行为守卫）', () => {
+    const current = baseLayout()
+    const pack = buildDeclarativeLayoutPackV2({
+      layout: {
+        ...current,
+        blockOverrides: {
+          ...current.blockOverrides,
+          'ai-tools': {
+            itemOrder: [
+              { kind: 'site', id: 's1', siteId: 's1', span: '1x1' },
+              { kind: 'site', id: 'constructor', siteId: 'constructor', span: '1x1' },
+              { kind: 'site', id: 'toString', siteId: 'toString', span: '1x1' },
+              { kind: 'site', id: 'custom_1', siteId: 'custom_1', span: '1x1' },
+            ],
+          },
+        },
+      },
+      name: '原型键探针',
+      inlineCustomSites: {
+        custom_1: { title: 'MDN', url: 'https://developer.mozilla.org/' },
+      },
+    })
+
+    // 带 knownSiteIds：原型键按缺失站点过滤并计数
+    const withKnown = applyLayoutPackOverwrite(current, pack, new Set(['s1', 's2', 's3', 's4']))
+    expect(withKnown.ignoredMissingSiteCount).toBe(2)
+    const keptIds = (withKnown.layout.blockOverrides['ai-tools']?.itemOrder ?? []).flatMap((n) =>
+      n.kind === 'site' ? [n.siteId] : n.siteIds,
+    )
+    expect(keptIds).not.toContain('constructor')
+    expect(keptIds).not.toContain('toString')
+    expect(keptIds).toContain('custom_1')
+
+    // 不带 knownSiteIds 追加合并：重映射自建分类条目不得含原型键幻影
+    const appended = applyLayoutPackAppendMerge(current, pack, [
+      { id: 'ai-tools', type: 'category' },
+      { id: 'frontend', type: 'category' },
+    ])
+    for (const cat of appended.addedCustomCategories) {
+      for (const item of cat.items) {
+        expect(['constructor', 'toString']).not.toContain(item.id)
+        expect(typeof item.title).toBe('string')
+        expect(typeof item.href).toBe('string')
+      }
+    }
+  })
+
+  it('渲染层 expandInlineSiteIds 不合成原型键幻影（F1 守卫，旧谓词 inlineMap[sid] 会红）', () => {
+    const { allIds, synthesized } = expandInlineSiteIds(
+      new Set(['s1']),
+      ['s1'],
+      {
+        itemOrder: [
+          { kind: 'site', id: 's1', siteId: 's1', span: '1x1' },
+          { kind: 'site', id: 'constructor', siteId: 'constructor', span: '1x1' },
+          { kind: 'site', id: 'toString', siteId: 'toString', span: '1x1' },
+          { kind: 'site', id: 'custom_1', siteId: 'custom_1', span: '1x1' },
+        ],
+      },
+      { custom_1: { title: 'MDN', url: 'https://developer.mozilla.org/' } },
+    )
+    expect(synthesized.map((s) => s.id)).toEqual(['custom_1'])
+    expect(allIds).toEqual(['s1', 'custom_1'])
+    for (const site of synthesized) {
+      expect(typeof site.title).toBe('string')
+      expect(typeof site.href).toBe('string')
+    }
   })
 })
 

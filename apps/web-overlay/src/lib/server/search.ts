@@ -2,6 +2,9 @@ import { hubGet } from './hub'
 import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins';
 import type { HubSearchHit, HubSearchResult } from '@/lib/navhub-api/types';
 import { searchApiPath } from '@/lib/search-page'
+import { readServerSession } from '@/lib/auth-server-session'
+import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
+import { canonicalUserId } from '@/lib/me-identity'
 
 /**
  * /search 的服务端取数。
@@ -60,9 +63,32 @@ export async function loadSearchPage(
   // 无 q（纯标签/分类浏览）不取；取数失败（hubGet 返回 null）只隐藏分区。
   // 超时 5s（hubGet 默认 10s 太长，插件慢查询不得拖住整页首屏）；
   // revalidate=0 不挂 Data Cache（中枢自有 20s 缓存，search.ts 头部口径）。
+  // A8：SSR 检索此前不带身份，中枢 recordSearch 因 identity 为空从不落库，
+  // 登录用户的 /me/history 搜索记录恒为 0。主查询转发会话身份（签名头与
+  // BFF 代理同口径）；身份读失败按匿名检索降级，不阻断结果页。
+  // 带身份的响应不进 Data Cache（本调用 revalidate=0），不会跨用户串缓存。
+  let identityHeaders: Record<string, string> | undefined
+  try {
+    const session = await readServerSession()
+    // 身份口径与 BFF 代理一致（canonicalUserId 加 provider 前缀）：写裸 id
+    // 会落在另一身份名下，/me/history 按 canonical 身份读不到（A7/A8 同根）。
+    const userId = canonicalUserId(session?.user)
+    if (userId) {
+      const secret = hubIdentitySecret()
+      identityHeaders = {
+        'x-navhub-user-id': userId,
+        ...(secret ? await identitySignatureHeaders(secret, userId) : {}),
+      }
+    }
+  } catch {
+    identityHeaders = undefined
+  }
   const [result, plugins] = await Promise.all([
     hubGet<HubSearchResult>(
       searchApiPath(q, page, tag, { category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect }),
+      0,
+      10_000,
+      identityHeaders,
     ),
     q && page === 1
       ? hubGet<HubPluginSearchResponse>(`/api/plugins/search?q=${encodeURIComponent(q)}&limit=5`, 0, 5000)

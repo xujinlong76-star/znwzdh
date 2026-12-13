@@ -35,7 +35,16 @@ function shanghaiParts(ts: number): Record<string, string> | null {
     hourCycle: 'h23',
   }).formatToParts(d)
   const out: Record<string, string> = {}
-  for (const part of parts) out[part.type] = part.value
+  // 写侧 __proto__ 安全赋值（G4/G5 守卫）：普通赋值对 __proto__ 只触发
+  // 原型 setter、不建 own 属性；defineProperty 恒建 own 属性。
+  for (const part of parts) {
+    Object.defineProperty(out, part.type, {
+      value: part.value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    })
+  }
   return out
 }
 

@@ -9,6 +9,11 @@
  * 3. 架构方案兼容性与补齐推断 (Stack Compatibility & Gap Inference)
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export interface GraphNode {
   id: string;
   name: string;
@@ -58,6 +63,8 @@ export interface StackCompatibilityReport {
   synergies: string[];
   suggestedAdditions: Array<{ id: string; name: string; reason: string }>;
 }
+
+
 
 export const PRESET_TECH_GRAPH: KnowledgeGraphData = {
   nodes: [
@@ -127,7 +134,7 @@ const TECH_ID_ALIASES: Record<string, string> = {
 function resolveGraphNode(raw: string, graph: KnowledgeGraphData): GraphNode | undefined {
   const cleaned = raw.trim().toLowerCase();
   if (!cleaned) return undefined;
-  const canonical = TECH_ID_ALIASES[cleaned] ?? cleaned;
+  const canonical = (Object.hasOwn(TECH_ID_ALIASES, cleaned) ? TECH_ID_ALIASES[cleaned] : undefined) ?? cleaned;
   for (const n of graph.nodes) {
     if (n.id.toLowerCase() === canonical || n.name.toLowerCase() === cleaned || n.name.toLowerCase() === canonical) {
       return n;
@@ -297,8 +304,8 @@ export function computeGraphCentrality(
   const authorities: Record<string, number> = {};
 
   for (const id of nodeIds) {
-    hubs[id] = 1.0;
-    authorities[id] = 1.0;
+    setOwnRecordValue(hubs, id, 1.0);
+    setOwnRecordValue(authorities, id, 1.0);
   }
 
   for (let it = 0; it < iterations; it++) {
@@ -308,15 +315,15 @@ export function computeGraphCentrality(
       let sum = 0;
       for (const edge of graph.edges) {
         if (edge.target.toLowerCase() === targetId) {
-          sum += hubs[edge.source.toLowerCase()] ?? 0;
+          sum += (Object.hasOwn(hubs, edge.source.toLowerCase()) ? hubs[edge.source.toLowerCase()] : undefined) ?? 0;
         }
       }
-      authorities[targetId] = sum;
+      setOwnRecordValue(authorities, targetId, sum);
       normAuth += sum * sum;
     }
     normAuth = Math.sqrt(normAuth) || 1;
     for (const id of nodeIds) {
-      authorities[id] = Math.round((authorities[id]! / normAuth) * 1000) / 1000;
+      setOwnRecordValue(authorities, id, Math.round(((Object.hasOwn(authorities, id) ? authorities[id]! : 0) / normAuth) * 1000) / 1000);
     }
 
     // 2. 更新 Hubs
@@ -325,15 +332,15 @@ export function computeGraphCentrality(
       let sum = 0;
       for (const edge of graph.edges) {
         if (edge.source.toLowerCase() === sourceId) {
-          sum += authorities[edge.target.toLowerCase()] ?? 0;
+          sum += (Object.hasOwn(authorities, edge.target.toLowerCase()) ? authorities[edge.target.toLowerCase()] : undefined) ?? 0;
         }
       }
-      hubs[sourceId] = sum;
+      setOwnRecordValue(hubs, sourceId, sum);
       normHub += sum * sum;
     }
     normHub = Math.sqrt(normHub) || 1;
     for (const id of nodeIds) {
-      hubs[id] = Math.round((hubs[id]! / normHub) * 1000) / 1000;
+      setOwnRecordValue(hubs, id, Math.round(((Object.hasOwn(hubs, id) ? hubs[id]! : 0) / normHub) * 1000) / 1000);
     }
   }
 

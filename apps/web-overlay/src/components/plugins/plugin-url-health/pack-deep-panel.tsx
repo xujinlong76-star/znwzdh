@@ -35,7 +35,7 @@ export function PackDeepPanel({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5 font-semibold text-primary">
                   <Microscope className="h-4 w-4" />
-                  深度取证：{DEEP_VERDICT_LABELS[deepResult.diagnosis.verdict] ?? deepResult.diagnosis.verdict}
+                  深度取证：{(Object.hasOwn(DEEP_VERDICT_LABELS, deepResult.diagnosis.verdict) ? DEEP_VERDICT_LABELS[deepResult.diagnosis.verdict] : undefined) ?? deepResult.diagnosis.verdict}
                   <Badge variant="outline" className="text-[10px] font-normal">
                     置信度 {Math.round(deepResult.diagnosis.confidence * 100)}%
                   </Badge>
@@ -59,10 +59,10 @@ export function PackDeepPanel({
                 <li key={`${ev.layer}-${index}`} className="flex items-start gap-2 text-[11px]">
                   <span
                     className={`mt-0.5 inline-flex h-4 shrink-0 items-center rounded px-1 font-mono text-[10px] ${
-                      DEEP_STATUS_CLASS[ev.status] ?? 'bg-muted text-muted-foreground'
+                      (Object.hasOwn(DEEP_STATUS_CLASS, ev.status) ? DEEP_STATUS_CLASS[ev.status] : undefined) ?? 'bg-muted text-muted-foreground'
                     }`}
                   >
-                    {DEEP_LAYER_LABELS[ev.layer] ?? ev.layer}
+                    {(Object.hasOwn(DEEP_LAYER_LABELS, ev.layer) ? DEEP_LAYER_LABELS[ev.layer] : undefined) ?? ev.layer}
                   </span>
                   <span className={ev.status === 'skip' ? 'text-muted-foreground' : ''}>{ev.detail}</span>
                 </li>

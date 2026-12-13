@@ -204,14 +204,15 @@ test.describe('Quicklinks 跨设备同步', () => {
         await route.fulfill({ status: 200, contentType: 'text/html', body: '<title>gh</title>' })
       })
       await pageB.goto('/', { waitUntil: 'domcontentloaded' })
-      // 顶栏搜索是懒挂载：点占位按钮挂载真实搜索框。移动端（<640）搜索
-      // 收为图标钮「打开搜索」，先点它展开搜索行，placeholder 触发钮才进
-      // 无障碍树（与 search.spec.ts 的 openSearch 同口径）；桌面端图标钮
-      // sm:hidden 不在树里。两入口互斥，等任一可见再分流，水合未完成时
-      // 首点会被吞，用 clickUntilVisible 轮询点按直到输入框出现。
+      // 顶栏搜索是懒挂载：未挂载态是真实 GET 表单的 searchbox（A-05），
+      // 聚焦即挂载真实搜索框。移动端（<640）搜索收为图标钮「打开搜索」，
+      // 先点它展开搜索行，searchbox 才进无障碍树（与 search.spec.ts 的
+      // openSearch 同口径）；桌面端图标钮 sm:hidden 不在树里。两入口互斥，
+      // 等任一可见再分流，水合未完成时首点会被吞，用 clickUntilVisible
+      // 轮询点按直到输入框出现。
       const paletteInput = pageB.locator('[data-search-input]').first()
       const mobileEntry = pageB.getByRole('button', { name: '打开搜索' })
-      const trigger = pageB.getByRole('button', { name: /搜索站点、标签或拼音/ })
+      const trigger = pageB.getByRole('searchbox', { name: /搜索站点、标签或拼音/ })
       const entry = await Promise.race([
         mobileEntry.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'mobile' as const),
         trigger.waitFor({ state: 'visible', timeout: 60_000 }).then(() => 'desktop' as const),

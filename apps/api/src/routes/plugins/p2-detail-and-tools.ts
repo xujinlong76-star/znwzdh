@@ -78,6 +78,10 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 禁用开关（D 批）：禁用不删数据、不降版本，只停运行效果
         disabled: r.disabled_at != null,
         disabledAt: r.disabled_at == null ? null : Number(r.disabled_at),
+        // L5：上架状态透出——下架插件仍列在已安装清单（用户要能卸载），
+        // 但 available=false 时客户端不得恢复其运行效果（对账据此注销）。
+        status: String(r.status),
+        available: String(r.status) === "published",
       }));
 
       return { items, total: items.length };

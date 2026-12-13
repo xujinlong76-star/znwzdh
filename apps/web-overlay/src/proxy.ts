@@ -1,6 +1,8 @@
 import { isAdminAccessAllowed, type AdminUserLike } from '@/lib/auth.config'
 import { NextResponse, type NextRequest } from 'next/server'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
+import { gateDetailRequest } from '@/lib/detail-gate'
+import { notFoundHtml } from '@/lib/not-found-html'
 import {
   buildCspHeaderValue,
   buildReportingEndpointsValue,
@@ -20,6 +22,8 @@ import {
  * 首页 `/` 仍然只读 `nav_view_mode` Cookie 决定是否重写到 `/vm/[mode]`，
  * **完全不进认证路径**——不需要 cookie 解析、不需要网络查询。
  * 只有 `/admin/*` 才付出会话查询的成本。这条是既有性能决策，改动不碰。
+ * A-03 v2 的存在性闸同理只对公开详情路径付出一次 hub 判定查询，
+ * 首页与非详情路径零网络成本（planDetailGate 直接放行）。
  *
  * ## 为什么这里不用 `cookies()` / `readServerSession()`
  * 中间件没有 `next/headers` 的服务端上下文，且必须在请求进入前返回。
@@ -170,8 +174,8 @@ function applyCspNonce(
 }
 
 /**
- * Edge 中间件：首页视图模式重写与 /admin 守卫，其余请求放行；
- * nonce 档下为每个文档请求下发按请求 nonce 的 CSP。
+ * Edge 中间件：首页视图模式重写、/admin 守卫、公开详情页存在性闸，
+ * 其余请求放行；nonce 档下为每个文档请求下发按请求 nonce 的 CSP。
  * @param req 请求
  * @returns 重写/守卫响应或放行
  */
@@ -195,13 +199,33 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     }
     return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
   }
+  // A-03 v2 存在性闸：Cache Components 下页面级 notFound() 只能产出
+  // 软 404（静态壳先刷 200，2026-12-11 生产栈实测），真状态码必须在
+  // 渲染前判定。闸只拦 hub 确认不存在的详情路径，故障 fail-open 放行
+  // 给页面降级渲染（判定口径见 lib/detail-gate.ts）。命中时直接回
+  // 404 响应体（不 rewrite 到路由：PPR 壳/路由缓存会把状态码冲回
+  // 200，build11/build12 冷矩阵实测，见 lib/not-found-html.ts）。
+  const verdict = await gateDetailRequest(req.nextUrl.pathname)
+  if (verdict === 'notfound') {
+    const headers: Record<string, string> = {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'private, no-cache, no-store, max-age=0, must-revalidate',
+      'x-robots-tag': 'noindex, follow',
+    }
+    if (csp) {
+      headers[csp.headerName] = csp.headerValue
+      headers['Reporting-Endpoints'] = csp.reportingEndpoints
+    }
+    return new NextResponse(notFoundHtml(req.nextUrl.pathname), { status: 404, headers })
+  }
   return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
 }
 
 export const config = {
-  // nonce 档需要覆盖全部文档路由；API、构建产物与 public 静态文件不进 proxy
-  // （静态文件带 CSP 头无意义，sw.js 更不能被文档策略误伤）。
-  // 非 nonce 档下宽 matcher 只是多一次本地 env 判断，不进认证路径（P0-6 不回退）。
+  // nonce 档需要覆盖全部文档路由（含存在性闸的公开详情路径）；API、构建
+  // 产物与 public 静态文件不进 proxy（静态文件带 CSP 头无意义，sw.js
+  // 更不能被文档策略误伤）。非 nonce 档下宽 matcher 只是多一次本地 env
+  // 判断 + 详情路径一次 hub 判定，不进认证路径（P0-6 不回退）。
   matcher: [
     '/((?!api|_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|robots.txt|sitemap.xml|brand-icons|assets|xiaomaomao|icons).*)',
   ],

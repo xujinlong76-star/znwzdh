@@ -34,7 +34,8 @@ export function AddVideoItemForm({
   const [description, setDescription] = useState(defaultValues?.description || '')
   const [icon, setIcon] = useState(defaultValues?.icon || '')
   const [videoType, setVideoType] = useState<string>(
-    defaultValues?.videoConfig?.type || 'bilibili'
+    // 编辑无 type 条目不默认 B 站（保存会误标落库）；custom 表示平台未知
+    defaultValues?.videoConfig?.type || 'custom'
   )
   const [videoId, setVideoId] = useState(
     defaultValues?.videoConfig?.videoId || defaultValues?.videoConfig?.bvid || ''
@@ -79,7 +80,7 @@ export function AddVideoItemForm({
         setHref(item.href || targetUrl)
         setDescription(item.description || '')
         setIcon(item.icon || '')
-        setVideoType(item.videoConfig?.type || 'bilibili')
+        setVideoType(item.videoConfig?.type || 'custom')
         setVideoId(item.videoConfig?.bvid || item.videoConfig?.videoId || '')
         setAid(item.videoConfig?.aid || '')
         setCid(item.videoConfig?.cid || '')
@@ -113,9 +114,9 @@ export function AddVideoItemForm({
     setSubmitting(true)
     try {
       const normalizedPlatform: VideoPlatformType =
-        videoType in VIDEO_PLATFORM_REGISTRY
+        Object.hasOwn(VIDEO_PLATFORM_REGISTRY, videoType)
           ? (videoType as VideoPlatformType)
-          : 'bilibili'
+          : 'custom'
 
       const videoConfig: VideoConfig = {
         type: normalizedPlatform,

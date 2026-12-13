@@ -388,7 +388,7 @@ export function PluginCard({
         'system-blue': '活力系统天蓝',
         latte: '拿铁暖棕',
       }
-      const displayAccent = summary.accent ? (ACCENT_LABELS[summary.accent] || summary.accent) : '调色板主题'
+      const displayAccent = summary.accent ? ((Object.hasOwn(ACCENT_LABELS, summary.accent) ? ACCENT_LABELS[summary.accent] : undefined) || summary.accent) : '调色板主题'
       return (
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
@@ -455,7 +455,7 @@ export function PluginCard({
             {kinds.length > 0 && (
               <>
                 <span>·</span>
-                <span>{kinds.map((k) => kindLabels[k] ?? k).join(' + ')}</span>
+                <span>{kinds.map((k) => (Object.hasOwn(kindLabels, k) ? kindLabels[k] : undefined) ?? k).join(' + ')}</span>
               </>
             )}
           </span>
@@ -466,7 +466,7 @@ export function PluginCard({
                   key={k}
                   className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
                 >
-                  {kindLabels[k] ?? k}
+                  {(Object.hasOwn(kindLabels, k) ? kindLabels[k] : undefined) ?? k}
                 </span>
               ))}
             </div>

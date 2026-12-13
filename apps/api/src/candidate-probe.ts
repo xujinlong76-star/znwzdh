@@ -16,6 +16,7 @@ import { guardedFetch, outboundProfile, withTimeout, type GuardedFetchResult } f
 import {
   auditPageHealth,
   classifyCorporateTerminalRedirect,
+  classifyShutdownRedirect,
   classifyProbeError as classifyErrorOutcome,
   classifyProbeStatus as classifyStatusOutcome,
   conditionalHeaders,
@@ -109,6 +110,9 @@ function candidateOutcomeOf(res: GuardedFetchResult, url: string): ProbeOutcome 
   // 无停放词，正文检测会把它放过。
   const corporate = classifyCorporateTerminalRedirect(url, res.finalUrl, res.status)
   if (corporate) return corporate
+  // A-15：停服公告终点同理——终点 200 是讣告不是产品页，候选不得判存活。
+  const shutdown = classifyShutdownRedirect(url, res.finalUrl, res.body, res.status)
+  if (shutdown) return shutdown
   // 非文本响应（PDF/图片/压缩包）不做正文判定：二进制乱码的低熵会被读成停放页
   if (res.body && isTextualContentType(res.contentType)) {
     const health = auditPageHealth(url, res.body, undefined, undefined, { truncated: res.truncated })

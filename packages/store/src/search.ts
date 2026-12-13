@@ -28,6 +28,9 @@ import {
   resolveSiteAliasesPerToken,
   findDidYouMeanSuggestion,
   parseFacetedQuery,
+  FACET_MISSING_VALUE,
+  FACET_UNKNOWN_VALUE,
+  isFacetMissingBucketValue,
 } from "@navhub/core";
 import type { Db, Dialect } from "./driver.ts";
 import type { FullTextStore } from "./fts.ts";
@@ -1332,7 +1335,13 @@ export class SearchEngine {
       ],
     );
     const filtered = await this.postFilter(rows, opt, cache);
-    return filtered.map((r, i) => ({ siteId: r.id, channel: "exact" as const, rank: i + 1 }));
+    return filtered.map((r, i) => ({
+      siteId: r.id,
+      channel: "exact" as const,
+      rank: i + 1,
+      // 第 0 档（标题全等）才钉首位，见 core fusion A-07
+      ...(typeof r.title === "string" && r.title.toLowerCase() === lowered ? { exactTitle: true } : {}),
+    }));
   }
 
   /** 构造前过滤 SQL 谓词下推（Pre-filtering Pushdown），从根源杜绝后过滤截断与漏召回 */
@@ -1920,7 +1929,10 @@ export class SearchEngine {
     const perCondition = await Promise.all(
       conditions.map(async ({ key, vals }) => {
         const sites = new Set<string>();
-        for (const part of chunkList(vals)) {
+        const explicitVals = vals.filter((v) => !isFacetMissingBucketValue(v));
+        const wantsMissing = vals.some((v) => isFacetMissingBucketValue(v));
+
+        for (const part of chunkList(explicitVals)) {
           const placeholders = part.map(() => "?").join(", ");
           const rows = await this.rawRows(
             `SELECT DISTINCT site_id AS id FROM site_facets WHERE facet_key = ? AND facet_value IN (${placeholders})`,
@@ -1928,6 +1940,29 @@ export class SearchEngine {
           );
           for (const r of rows) sites.add(r.id);
         }
+
+        if (wantsMissing) {
+          // A-13：未标注桶与仓储层同口径——显式 unknown/__missing 行
+          // ∪ 该分面下无任何行的站点；同键内与显式值取并集。
+          const markedRows = await this.rawRows(
+            `SELECT DISTINCT site_id AS id FROM site_facets
+              WHERE facet_key = ? AND LOWER(facet_value) IN (?, ?)`,
+            [key, FACET_UNKNOWN_VALUE, FACET_MISSING_VALUE],
+          );
+          for (const r of markedRows) sites.add(r.id);
+
+          const missingRows = await this.rawRows(
+            `SELECT s.id AS id FROM sites s
+              WHERE s.deleted_at IS NULL AND s.enabled = ${this.enabled}
+                AND NOT EXISTS (
+                  SELECT 1 FROM site_facets sf
+                   WHERE sf.site_id = s.id AND sf.facet_key = ?
+                )`,
+            [key],
+          );
+          for (const r of missingRows) sites.add(r.id);
+        }
+
         return sites;
       }),
     );

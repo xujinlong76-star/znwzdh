@@ -50,15 +50,13 @@ describe('浅色模式对比度', () => {
     const footer = overlayFile('src/components/footer.tsx')
     const custom = footer.split('\n').find((l) => l.includes('href="/custom"'))
     const market = footer.split('\n').find((l) => l.includes('href="/marketplace"'))
-    // P2-2（2026-11-21）：DIY 徽章由 emerald-700 改为语义 token text-success-foreground。
-    // success-foreground 与 emerald-700（浅 #047857 白底 5.48:1）/ emerald-400
-    // （深 #34d399 深底 10.35:1）同值，对比度等效；emerald-600（3.62:1 不达标）仍禁。
-    expect(custom).toContain('text-success-foreground')
+    // 方案 C（2026-12-12）页脚精简：DIY 徽章与插件市场强调色一并移除，
+    // 全部链接统一 muted-foreground（nav 级）+ hover 前景色，不再有单独强调色。
+    // 旧教训仍适用：emerald-600（3.62:1）/ rose-600（4.48:1）等低于 AA 4.5:1 的强调色禁回。
+    const unified = 'inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground'
+    expect(custom).toContain(unified)
     expect(custom).not.toContain('text-emerald-600')
-    // P1-15（2026-11-21）：插件市场链由 rose-700 改为 text-primary（页脚链接统一样式）。
-    // text-primary 浅色为近黑（hsl 240 5.9% 10%），白底对比度远超 AA 4.5:1；
-    // 旧 rose-600 实测 4.48:1（差 0.02 不达标）的教训仍适用——任何强调色不得低于 4.5:1。
-    expect(market).toContain('text-primary')
+    expect(market).toContain(unified)
     expect(market).not.toContain('text-rose-600')
     // 版权行再叠 /80 透明度只有 3.63:1
     expect(footer).not.toContain('text-muted-foreground/80')

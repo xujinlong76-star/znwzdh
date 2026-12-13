@@ -26,6 +26,7 @@ import {
 import { Container } from '@/components/ui/container'
 import { Button } from '@/registry/new-york/ui/button'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import {
   askHistoryForRequest,
   clearAskHistory,
@@ -95,14 +96,9 @@ function CitationCard({
         >
           {card.title}
         </Link>
-        <a
-          href={safeHref(card.url)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex min-h-[44px] items-center gap-1 text-xs text-muted-foreground hover:text-primary"
-        >
+        <SiteOutboundLink siteId={card.siteId} title={card.title} href={safeHref(card.url)} className="inline-flex min-h-[44px] items-center gap-1 text-xs text-muted-foreground hover:text-primary" rel="noopener noreferrer">
           打开原站 <ExternalLink className="h-3 w-3" aria-hidden />
-        </a>
+        </SiteOutboundLink>
       </div>
       {card.description ? (
         <p className="mt-1 text-sm text-muted-foreground">{card.description}</p>

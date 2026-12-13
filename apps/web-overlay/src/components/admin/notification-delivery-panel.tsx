@@ -363,7 +363,7 @@ export function NotificationDeliveryPanel() {
             <>
               <ul className="divide-y divide-border overflow-hidden rounded-md border">
                 {deliveries.map((d) => {
-                  const meta = DELIVERY_META[d.status] ?? { label: d.status, className: '' }
+                  const meta = (Object.hasOwn(DELIVERY_META, d.status) ? DELIVERY_META[d.status] : undefined) ?? { label: d.status, className: '' }
                   return (
                     <li key={d.id} className="px-3 py-2.5 text-xs space-y-1">
                       <div className="flex flex-wrap items-center gap-2">

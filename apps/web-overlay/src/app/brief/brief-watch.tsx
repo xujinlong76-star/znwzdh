@@ -26,16 +26,25 @@ import type { HubBrief } from '@/lib/server/brief'
 export default function BriefWatch() {
   const [brief, setBrief] = useState<HubBrief | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
     let cancelled = false
+    setLoaded(false)
     hubGet<HubBrief>('/api/brief/today')
       .then((data) => {
-        if (!cancelled) setBrief(data)
+        if (!cancelled) {
+          setBrief(data)
+          setLoadError(null)
+        }
       })
-      .catch(() => {
-        /* 取不到简报（含未登录被拒）时岛保持安静：页面主体是 SSR 的通用版，
-           提醒区缺席比报错更合适，登录引导行也不依赖这次请求成功 */
+      .catch((err: unknown) => {
+        // 请求失败与未登录是两回事：失败如实报错并给重试，
+        // 不能把中枢故障渲染成「登录后才会提醒」的未登录引导。
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : '请求失败')
+        }
       })
       .finally(() => {
         if (!cancelled) setLoaded(true)
@@ -43,9 +52,27 @@ export default function BriefWatch() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [retryKey])
 
   if (!loaded) return null
+
+  if (loadError) {
+    return (
+      <section aria-label="在追的剧" className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <Clapperboard className="h-4 w-4" aria-hidden />
+          在追提醒没能加载（{loadError}），这不代表你没登录或没有到期剧集。
+          <button
+            type="button"
+            onClick={() => setRetryKey((k) => k + 1)}
+            className="inline-flex min-h-6 items-center py-1 text-primary hover:underline"
+          >
+            重试
+          </button>
+        </span>
+      </section>
+    )
+  }
 
   const watch = brief?.watch ?? null
   if (!watch) {

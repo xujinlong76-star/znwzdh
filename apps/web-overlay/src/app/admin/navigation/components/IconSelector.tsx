@@ -21,7 +21,7 @@ export function IconSelector({ value, onChange }: IconSelectorProps) {
   const [searchQuery, setSearchQuery] = React.useState("")
 
   // 获取当前选中的图标组件
-  const SelectedIcon = value && navigationIcons[value as IconType] 
+  const SelectedIcon = value && Object.hasOwn(navigationIcons, value) 
     ? navigationIcons[value as IconType] 
     : null
 

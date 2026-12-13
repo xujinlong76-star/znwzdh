@@ -141,7 +141,7 @@ describe("describeCrash：每类都要给出「该做什么」", () => {
     expect(describeCrash(new Error("boom"), " abc123 ").digest).toBe("abc123");
     expect(describeCrash(new Error("boom"), "   ").digest).toBeUndefined();
     expect(describeCrash(new Error("boom")).digest).toBeUndefined();
-    expect(describeCrash(new Error("boom"), "abc123").hint).toContain("下面的编号与详情");
+    expect(describeCrash(new Error("boom"), "abc123").hint).toContain("下面的编号与诊断信息"); // 2026-12-12 诊断块恒渲染，文案随实际改名
   });
 });
 
@@ -160,6 +160,25 @@ describe("crashReportText：可复制的诊断文本", () => {
     expect(text).not.toContain("编号：");
     expect(text).not.toContain("详情：");
     expect(text).not.toContain("页面：");
+  });
+
+  // 2026-12-12 首页截断事故：无 digest、detail 又被过滤时错误卡什么诊断都不露，
+  // 用户只能说「坏了」。指纹/错误名必须恒存在且稳定（同错同指纹、异错异指纹）。
+  it("无 digest/detail 时仍有可复制诊断：错误名 + 稳定指纹 + 时间", () => {
+    const a = describeCrash(new Error("Minified React error #418"));
+    const b = describeCrash(new Error("Minified React error #418"));
+    const c = describeCrash(new Error("Minified React error #419"));
+    expect(a.errorName).toBe("Error");
+    expect(a.fingerprint).toMatch(/^[0-9a-f]{8}$/);
+    expect(a.fingerprint).toBe(b.fingerprint);
+    expect(a.fingerprint).not.toBe(c.fingerprint);
+    const text = crashReportText(a);
+    expect(text).toContain("指纹：" + a.fingerprint);
+    expect(text).toContain("错误名：Error");
+    expect(text).toContain("时间：");
+    // 空错误也不能没有指纹
+    expect(describeCrash(null).fingerprint).toMatch(/^[0-9a-f]{8}$/);
+    expect(describeCrash(undefined).errorName.length).toBeGreaterThan(0);
   });
 });
 
@@ -192,6 +211,19 @@ describe("源码守卫：两个崩溃页面共享同一套口径", () => {
     // 根布局已出错，客户端路由不可信：必须整页跳转（也避免 lint 要求改用 Link）
     expect(src).toContain("window.location.assign('/')");
     expect(src).not.toContain("next/link");
+  });
+
+  // 2026-12-12：诊断块/复制按钮曾被 (detail||digest) 条件挡住，无编号时整卡无诊断；
+  // route-error 从不渲染 detail。两处都必须恒渲染诊断（指纹恒存在，见上）。
+  it("error/global/route 三卡恒渲染诊断，不被 detail/digest 条件挡住", () => {
+    for (const rel of ["src/app/error.tsx", "src/app/global-error.tsx", "src/components/route-error.tsx"]) {
+      const src = overlaySource(rel);
+      expect(src, rel).toContain("crashReportText(crash)");
+      expect(src, rel).not.toContain("(crash.detail || crash.digest) &&");
+      expect(src, rel).toContain("crash.fingerprint");
+    }
+    const route = overlaySource("src/components/route-error.tsx");
+    expect(route).toContain("复制诊断信息");
   });
 
   it("error.tsx 在 chunk 资源过期时通过 window.location.reload() 刷新拉取新 bundle", () => {

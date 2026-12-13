@@ -16,6 +16,7 @@ import { PanelToolbar } from './plugin-url-health/panel-toolbar'
 import { useUrlHealthData } from './plugin-url-health/use-url-health-data'
 import { useUrlHealthActions } from './plugin-url-health/use-url-health-actions'
 import { useUrlHealthBatch } from './plugin-url-health/use-url-health-batch'
+import { ownGet } from './plugin-url-health/types'
 
 export type {
   SitePackListItem,
@@ -111,16 +112,16 @@ export function PluginUrlHealthPanel() {
                 <PackRowItem
                   key={pack.slug}
                   pack={pack}
-                  snap={results[pack.slug] || history[pack.slug]}
-                  auditResult={results[pack.slug]}
+                  snap={ownGet(results, pack.slug) || ownGet(history, pack.slug)}
+                  auditResult={ownGet(results, pack.slug)}
                   isRunning={runningSingle === pack.slug || (batchState.isRunning && batchState.currentSlug === pack.slug)}
                   isExpanded={expandedPacks.has(pack.slug)}
                   isSelected={selectedPacks.has(pack.slug)}
-                  aiHeal={aiHealResults[pack.slug]}
-                  isAiLoading={Boolean(aiLoadingPacks[pack.slug])}
-                  isFixing={Boolean(fixingPacks[pack.slug])}
-                  fixSuccess={fixSuccessPacks[pack.slug]}
-                  activeTab={packTabs[pack.slug] || 'issues'}
+                  aiHeal={ownGet(aiHealResults, pack.slug)}
+                  isAiLoading={Boolean(ownGet(aiLoadingPacks, pack.slug))}
+                  isFixing={Boolean(ownGet(fixingPacks, pack.slug))}
+                  fixSuccess={ownGet(fixSuccessPacks, pack.slug)}
+                  activeTab={ownGet(packTabs, pack.slug) || 'issues'}
                   isBatchRunning={batchState.isRunning}
                   onToggleSelect={toggleSelect}
                   onToggleExpand={toggleExpand}
@@ -133,11 +134,11 @@ export function PluginUrlHealthPanel() {
                   onExecuteBatchReplacement={executeBatchReplacement}
                   onDismissFixSuccess={handleDismissFixSuccess}
                   onDeepDiagnose={runDeepDiagnose}
-                  deepResult={deepResults[pack.slug] ?? null}
+                  deepResult={ownGet(deepResults, pack.slug) ?? null}
                   deepLoadingUrl={deepLoading?.slug === pack.slug ? deepLoading.url : null}
                   onCloseDeep={handleCloseDeep}
                   onLoadTrend={loadTrend}
-                  trend={trendResults[pack.slug] ?? null}
+                  trend={ownGet(trendResults, pack.slug) ?? null}
                   isTrendLoading={trendLoading === pack.slug}
                 />
               ))}

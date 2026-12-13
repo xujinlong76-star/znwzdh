@@ -89,9 +89,19 @@ export function AdaptiveContainer({
       </Tooltip>
 
       <PopoverContent
-        align="end"
+        side="left"
+        align="start"
         sideOffset={8}
         collisionPadding={8}
+        // side=left + align=start + sticky=always（2026-12-13 探针实证）：
+        // 触发器在「更多」菜单底部（1440×900 时 y≈473），540×640 面板
+        // 默认向下放不下、翻到触发器上方后顶边 y=-175，骨架首项
+        // layout-opt-card（y=-104）整项沉到视口外不可点（display-mode
+        // 偏好无损 / view-modes-matrix 1024/1280/1440 同红，sticky 单独
+        // 改 always 不挪位实测）。改从菜单左侧级联展开：纵轴 align=start
+        // + sticky=always 把面板 shift 回视口内（同探针 y=252..892、
+        // card y=323 可点）；窄桌面左侧放不下时 Radix 自动翻右侧。
+        sticky="always"
         data-testid="display-panel"
         onCloseAutoFocus={onCloseAutoFocus}
         className="w-[min(540px,calc(100vw-1.5rem))] max-h-[min(82vh,640px)] overflow-y-auto rounded-2xl border border-border bg-popover p-3.5 text-popover-foreground shadow-2xl ring-1 ring-black/5 dark:ring-white/10"

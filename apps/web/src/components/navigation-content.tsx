@@ -45,7 +45,7 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import {
   BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,
   HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
-  DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent,
+  DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
   HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
@@ -85,10 +85,7 @@ import {
   syncWorkspaceToUrl,
   writeStoredWorkspace,
 } from '@/lib/workspace-persist'
-import {
-  countCategorySites,
-  estimateTruncatedSectionHeight,
-} from '@/lib/modular/category-counts'
+import { buildPillCounts, countCategorySites, estimateTruncatedSectionHeight } from '@/lib/modular/category-counts'
 import {
   categoryIndexToStub,
   isCategoryIndexStub,
@@ -137,7 +134,6 @@ import type { LocalFavorite } from '@/hooks/useFavorites'
  * @param initialCardDisplayMode 初始卡片展示模式
  * @param cinemaInitial 影院初始数据
  * @param pluginItems 插件入口
- * @param pluginSpotlight 插件精选
  * @param degradedCatalog 目录是否降级
  * @param onRetryCatalog 重试目录回调
  * @returns 首页导航内容
@@ -152,7 +148,6 @@ export function NavigationContent({
   initialCardDisplayMode,
   cinemaInitial,
   pluginItems = null,
-  pluginSpotlight,
   degradedCatalog = false,
   onRetryCatalog,
 }: NavigationContentProps) {
@@ -961,18 +956,14 @@ export function NavigationContent({
     loadAllCategories()
   }, [mounted, siteCategoryOverrides, loadAllCategories])
 
-  /**
-   * 分类 id → 本页真正渲染出来的站点数（算式见 lib/modular/category-counts.ts）。
-   *
-   * 站内目录带的链接由服务端按中枢权威类目树生成，它自带的数字是中枢的 active 计数，
-   * 与本页区块头的「树口径」差着坏链与快照新鲜度两件事——同屏并排就是数字打架。
-   * 目录带的数字改用这份映射；`link.count` 只留给树里找不到对应分类时的回退
-   * （自定义分类、被隐藏的分类）。
-   */
+  // 分类 id → 本页渲染站点数（区块头口径）；胶囊计数见 buildPillCounts。
   const treeSiteCounts = useMemo(
     () => new Map(sortedCategories.map((cat) => [cat.id, countCategorySites(cat)] as const)),
     [sortedCategories],
   )
+
+  // A-10：目录带胶囊走中枢 active 口径，树口径回退（算式见 category-counts）。
+  const pillCounts = useMemo(() => buildPillCounts(directoryLinks, treeSiteCounts), [directoryLinks, treeSiteCounts])
 
   /* ------------------------- 多选批量操作 -------------------------
    *
@@ -1450,7 +1441,7 @@ export function NavigationContent({
         availableWorkspaceBlocks,
       )
       if (ok) {
-        const label = categoryTitleMap[blockId] || blockId
+        const label = (Object.hasOwn(categoryTitleMap, blockId) ? categoryTitleMap[blockId] : undefined) || blockId
         toast({
           title: nextW < 12 ? `📐 「${label}」已设为半宽并排 (${nextW}/12列)` : `📐 「${label}」已恢复全宽通栏`,
           description: nextW < 12 ? '相邻半宽区块会自动左右并排吸附（按 Ctrl+Z 可撤销）' : '按 Ctrl+Z 可撤销',
@@ -2122,6 +2113,7 @@ export function NavigationContent({
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
           ) : null}
+          {/* 方案 C 黄金三角：搜索 → 最近访问/快拨坞 → 精选分类卡片。William 22:26 令快讯不在首页出现：正文不挂胶囊，完整版在 /brief（顶栏更多/页脚入口），胶囊仅在今日中心小窗简报页签。 */}
 
           {/* F3（SPEC §3.1 裁决 A）：降级条挂在内容区顶层——分类流上方、Bento 网格之外，
               两种模式（workbench / 常规）都能看到。不承诺「立即恢复」，只给重试入口。 */}
@@ -2271,7 +2263,7 @@ export function NavigationContent({
                               ? '高频速览坞'
                               : selectedBentoBlock.type === 'hotlist'
                                 ? '全站热榜精选'
-                                : categoryTitleMap[selectedBentoBlock.id] || selectedBentoBlock.id
+                                : (Object.hasOwn(categoryTitleMap, selectedBentoBlock.id) ? categoryTitleMap[selectedBentoBlock.id] : undefined) || selectedBentoBlock.id
                         }
                         breakpoint={activeBentoBreakpoint}
                         canDelete={selectedBentoBlock.type !== 'search'}
@@ -2285,7 +2277,7 @@ export function NavigationContent({
                         }}
                         onTrash={() => {
                           const label =
-                            categoryTitleMap[selectedBentoBlock.id] || selectedBentoBlock.id
+                            (Object.hasOwn(categoryTitleMap, selectedBentoBlock.id) ? categoryTitleMap[selectedBentoBlock.id] : undefined) || selectedBentoBlock.id
                           trashWorkspaceBlock(selectedBentoBlock.id, label, availableWorkspaceBlocks)
                           if (
                             selectedBentoBlock.type === 'category' ||
@@ -2361,7 +2353,7 @@ export function NavigationContent({
                 按标签浏览
               </Link>
               {directoryLinks.length > 0 && (
-                <DirectoryPillToolbar links={directoryLinks} counts={treeSiteCounts} />
+                <DirectoryPillToolbar links={directoryLinks} counts={pillCounts} />
               )}
             </div>
           </nav>
@@ -2451,7 +2443,7 @@ export function NavigationContent({
               })
               if (ok) {
                 toast({
-                  title: `🔄 已将 ${siteIds.length} 张卡片移至「${categoryTitleMap[targetCategoryId] || targetCategoryId}」`,
+                  title: `🔄 已将 ${siteIds.length} 张卡片移至「${(Object.hasOwn(categoryTitleMap, targetCategoryId) ? categoryTitleMap[targetCategoryId] : undefined) || targetCategoryId}」`,
                   description: '按 Ctrl+Z 可一次性全部撤回',
                 })
               }
@@ -2460,7 +2452,7 @@ export function NavigationContent({
               const curSelected = getHomeDiySelectionSnapshot().selectedItems
               const count = curSelected.length
               for (const sel of curSelected) {
-                const catLabel = categoryTitleMap[sel.blockId] || sel.blockId
+                const catLabel = (Object.hasOwn(categoryTitleMap, sel.blockId) ? categoryTitleMap[sel.blockId] : undefined) || sel.blockId
                 removeFeature({
                   id: `site:${sel.itemId}`,
                   level: 'L3_SITE',
@@ -2488,7 +2480,8 @@ export function NavigationContent({
         )}
 
         {/* 服务端渲染的「插件精选」区：位于主内容区底部、页脚之上，与主区左缘像素级对齐 */}
-        {!isEditingLayout && pluginSpotlight ? pluginSpotlight : null}
+        {/* 方案 C：首页去掉插件精选大区块，入口保留在 DIY 排版模式内 */}
+        {isEditingLayout ? <PluginSpotlightContent items={pluginItems} /> : null}
 
         {/* 页脚 */}
         {!isModuleHidden('mod:footer') && (
@@ -2530,7 +2523,7 @@ export function NavigationContent({
             categoryId={peek.categoryId}
             isPinnedInCategory={
               peek.categoryId
-                ? (pinnedSiteIdsByCategory[peek.categoryId] ?? []).includes(peek.item.id)
+                ? (Array.isArray(pinnedSiteIdsByCategory[peek.categoryId]) ? pinnedSiteIdsByCategory[peek.categoryId] : []).includes(peek.item.id)
                 : false
             }
             onTogglePinInCategory={

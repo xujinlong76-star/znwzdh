@@ -141,13 +141,25 @@ describe("ctrCandidates 融合接入", () => {
   });
 
   it("相关性相邻时先验可换位（先验的意义：用户实际更常点 b）", () => {
+    // A-07：exact 通道第 1 名钉首位，先验换位只发生在非 exact 首位之间，
+    // 故本用例用 fts 通道相邻名次验证换位。
     const relevance = [
-      { siteId: "a", channel: "exact" as const, rank: 1 },
-      { siteId: "b", channel: "exact" as const, rank: 2 },
+      { siteId: "a", channel: "fts" as const, rank: 1 },
+      { siteId: "b", channel: "fts" as const, rank: 2 },
     ];
     const ctr = ctrCandidates([{ siteId: "b", score: 0.31 }], recalled);
     const hits = fuse([...relevance, ...ctr], DEFAULT_WEIGHTS, 10);
     expect(hits.map((h) => h.siteId)).toEqual(["b", "a"]);
+  });
+
+  it("A-07：标题全等钉首位，点击先验也顶不掉精确名", () => {
+    const relevance = [
+      { siteId: "a", channel: "exact" as const, rank: 1, exactTitle: true },
+      { siteId: "b", channel: "exact" as const, rank: 2 },
+    ];
+    const ctr = ctrCandidates([{ siteId: "b", score: 0.31 }], recalled);
+    const hits = fuse([...relevance, ...ctr], DEFAULT_WEIGHTS, 10);
+    expect(hits.map((h) => h.siteId)).toEqual(["a", "b"]);
   });
 
   it("无先验时融合结果与无 ctr 通道逐字一致（冷启动=现状）", () => {

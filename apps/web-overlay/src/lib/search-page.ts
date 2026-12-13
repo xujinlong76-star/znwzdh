@@ -7,11 +7,20 @@
  */
 
 /** 每页 20 条：列表可扫读的密度，也让 offset 上限内的页数足够多 */
+
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 export const SEARCH_PAGE_SIZE = 20
 
 /**
- * 中枢 /api/search 的 offset 上限是 5000（zod 硬限制，2026-12-12 由 1000 放宽）。页码必须夹在这里，
- * 否则第 251 页起会变成 400——页面会把「参数越界」误渲染成「检索服务挂了」。
+ * 中枢 /api/search 非浏览（关键词/无作用域）offset 上限是 5000（superRefine
+ * 硬限制，2026-12-12 由 1000 放宽；浏览模式上限 10000 见 category-pagination）。
+ * 页码必须夹在这里，否则第 251 页起会变成 400——页面会把「参数越界」
+ * 误渲染成「检索服务挂了」。
  */
 export const SEARCH_MAX_OFFSET = 5000
 
@@ -76,8 +85,8 @@ export function normalizeSearchPage(raw: string | string[] | undefined): number 
  * 超限页码 → 应 redirect 的规范页码；未超限返回 null。
  * 只认「解析为有限整数且 > searchMaxPage()」：非数字/0/负数已归一为 1，
  * 不在此处理（见 U-189 深研：扩大范围收益低且多一次 307）。
- * 返回值恒为 searchMaxPage()，而 searchHref 会把它写成 page=51——
- * 该 URL 自身的归一化结果仍是 51，是 redirect 条件的不动点，故最多一跳。
+ * 返回值恒为 searchMaxPage()，而 searchHref 会把它写成 page=251——
+ * 该 URL 自身的归一化结果仍是 251，是 redirect 条件的不动点，故最多一跳。
  */
 export function overLimitSearchPage(raw: string | string[] | undefined): number | null {
   const n = Number.parseInt(first(raw), 10)
@@ -120,7 +129,7 @@ export function normalizeSearchFacets(
       .map((v) => v.trim().toLowerCase())
       .filter((v) => /^[a-z0-9_-]{1,32}$/.test(v))
     const unique = [...new Set(values)].slice(0, 8)
-    if (unique.length > 0) out[key] = unique
+    if (unique.length > 0) setOwnRecordValue(out, key, unique)
   }
   return out
 }
@@ -223,6 +232,7 @@ const PRICING_VALUE_LABELS: Record<string, string> = {
   paid: '商业付费',
   open_source: '开源免费',
   unknown: '未标注',
+  __missing: '未标注',
 }
 
 /**
@@ -285,9 +295,13 @@ interface SelectedFacetChip {
 export function describeSelectedFacets(facets: Record<string, string[]>): SelectedFacetChip[] {
   const out: SelectedFacetChip[] = []
   for (const [key, values] of Object.entries(facets)) {
-    const keyLabel = FACET_KEY_LABELS[key] ?? key
+    const keyLabel = (Object.hasOwn(FACET_KEY_LABELS, key) ? FACET_KEY_LABELS[key] : undefined) ?? key
     for (const value of values ?? []) {
-      const valueLabel = FACET_VALUE_LABELS[key]?.[value] ?? value
+      const axisLabels = Object.hasOwn(FACET_VALUE_LABELS, key) ? FACET_VALUE_LABELS[key] : undefined
+      const valueLabel =
+        value === '__missing' || value === 'unknown'
+          ? '未标注'
+          : ((axisLabels && Object.hasOwn(axisLabels, value) ? axisLabels[value] : undefined) ?? value)
       out.push({ key, keyLabel, value, valueLabel })
     }
   }
@@ -306,7 +320,7 @@ export function describeSelectedFacets(facets: Record<string, string[]>): Select
 export function relaxedPricingNotice(relaxedFacets?: Record<string, string[]>): string | null {
   const values = relaxedFacets?.pricing ?? []
   if (values.length === 0) return null
-  const labels = values.map((v) => PRICING_VALUE_LABELS[v] ?? v)
+  const labels = values.map((v) => (Object.hasOwn(PRICING_VALUE_LABELS, v) ? PRICING_VALUE_LABELS[v] : undefined) ?? v)
   return `暂无已标注为「${labels.join('、')}」的站点，已放宽付费条件显示更宽的结果；下面的站点可能包含收费站，请留意各站的付费标注。`
 }
 
@@ -324,7 +338,10 @@ export function inferredConditionLabels(input: {
   if (input.inferredTag) out.push(`标签「${input.inferredTag}」`)
   if (input.inferredCategory) out.push(`分类「${input.inferredCategory}」`)
   for (const [key, values] of Object.entries(input.inferredFacets ?? {})) {
-    if (values.length > 0) out.push(`${FACET_KEY_LABELS[key] ?? key}「${values.join(' / ')}」`)
+    if (values.length > 0) {
+      const labels = values.map((v) => (v === '__missing' || v === 'unknown' ? '未标注' : v))
+      out.push(`${(Object.hasOwn(FACET_KEY_LABELS, key) ? FACET_KEY_LABELS[key] : undefined) ?? key}「${labels.join(' / ')}」`)
+    }
   }
   return out
 }

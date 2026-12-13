@@ -37,6 +37,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
+import { formatZhDate, formatZhDateOnly } from '@/lib/date-format'
 
 type MaxScope = 'read' | 'write' | 'admin'
 
@@ -65,7 +66,7 @@ function maxScopeOf(scopes: string[]): MaxScope {
   let best: MaxScope = 'read'
   for (const s of scopes) {
     const k = s.toLowerCase() as MaxScope
-    if (k in SCOPE_RANK && SCOPE_RANK[k] > SCOPE_RANK[best]) best = k
+    if (Object.hasOwn(SCOPE_RANK, k) && SCOPE_RANK[k] > SCOPE_RANK[best]) best = k
   }
   return best
 }
@@ -416,7 +417,7 @@ export default function AdminTokensPage() {
                         )}
                       </div>
                       <div className="text-[11px] font-mono text-muted-foreground mt-0.5 space-x-2">
-                        <span>创建于 {new Date(t.createdAt).toLocaleDateString('zh-CN')}</span>
+                        <span>创建于 {formatZhDateOnly(t.createdAt)}</span>
                         {t.tokenPrefix && <span>· {t.tokenPrefix}…</span>}
                       </div>
                     </td>
@@ -432,14 +433,14 @@ export default function AdminTokensPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
-                      {t.lastUsedAt ? new Date(t.lastUsedAt).toLocaleString('zh-CN') : '从未调用'}
+                      {t.lastUsedAt ? formatZhDate(t.lastUsedAt) : '从未调用'}
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground font-mono">
                       {t.expiresAt === null ? (
                         <span className="text-amber-700 dark:text-amber-400">长期有效</span>
                       ) : (
                         <span className={state === 'expired' || state === 'expiring' ? 'text-amber-700 dark:text-amber-400 font-semibold' : ''}>
-                          {new Date(t.expiresAt).toLocaleDateString('zh-CN')}
+                          {formatZhDateOnly(t.expiresAt)}
                           {state !== 'expired' && d !== null && <span className="ml-1 opacity-70">（{d} 天）</span>}
                         </span>
                       )}

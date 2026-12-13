@@ -26,8 +26,8 @@ export function PinnedCornerWidgets() {
       className="fixed left-3 right-auto bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:left-auto sm:right-[146px] sm:bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 z-30 flex w-[min(248px,calc(100vw-8.5rem))] sm:w-[min(300px,calc(100vw-11rem))] flex-col gap-2 pointer-events-none"
     >
       {pinned.map((entry) => {
-        const def = WIDGET_REGISTRY[entry.type]
-        const LazyWidget = WIDGET_COMPONENTS[entry.type]
+        const def = Object.hasOwn(WIDGET_REGISTRY, entry.type) ? WIDGET_REGISTRY[entry.type] : undefined
+        const LazyWidget = Object.hasOwn(WIDGET_COMPONENTS, entry.type) ? WIDGET_COMPONENTS[entry.type] : undefined
         if (!def || !LazyWidget) return null
 
         return (

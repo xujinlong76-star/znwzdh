@@ -12,6 +12,9 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { safeHref } from '@/lib/safe-url'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { buildExportableArchiveHtml } from '@/lib/sanitize'
 import {
   BookOpen,
@@ -398,6 +401,13 @@ export function SiteArchiveReaderModal({
                     href={safeHref(archive.url)}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      // 访问源页面是真实出站（F-N5-4）：site.id 在作用域内，上报
+                      if (safeHref(archive.url, '')) {
+                        recordOfflineVisit({ id: site.id, title: site.title, href: archive.url })
+                        reportClick(site.id, getIdentity())
+                      }
+                    }}
                     className="flex items-center gap-1 hover:underline text-indigo-500"
                   >
                     访问源页面

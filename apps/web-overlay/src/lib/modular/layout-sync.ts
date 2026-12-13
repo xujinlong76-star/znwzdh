@@ -15,8 +15,15 @@ import { onStorageChange, readRaw, readSessionRaw, writeRaw, writeSessionRaw } f
  *   3. 收到远端后按插槽逐项 LWW 合并，而不是整表覆盖
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+/** 插槽 -> 逻辑时钟 */
 export type LayoutSlotClocks = Record<string, number>
 
+/** 元素级插槽的分隔符（避免与字段名的其它字符冲突） */
 export const LAYOUT_SLOT_SEP = '::'
 
 const ELEMENT_CONTAINER_FIELDS = new Set([
@@ -49,7 +56,7 @@ export function bumpClocks(clocks: LayoutSlotClocks, slots: string[], lamport?: 
   const next: LayoutSlotClocks = { ...clocks }
   if (slots.length === 0) return next
   const v = lamport ?? nextLamport(clocks)
-  for (const s of slots) next[s] = Math.max(next[s] ?? 0, v)
+  for (const s of slots) setOwnRecordValue(next, s, Math.max((Object.hasOwn(next, s) ? next[s] : undefined) ?? 0, v))
   return next
 }
 
@@ -142,10 +149,11 @@ export interface LayoutMergeResult<T> {
 /** 读一个插槽的值：字段级取 config[field]；元素级取容器里对应 id 的元素/条目 */
 export function slotValue(config: Record<string, unknown>, slot: string): unknown {
   const [field, id] = slot.split(LAYOUT_SLOT_SEP)
-  const v = (config ?? {})[field as string]
+  const cfg = config ?? {}
+  const v = Object.hasOwn(cfg, field as string) ? cfg[field as string] : undefined
   if (id === undefined) return v
   if (Array.isArray(v)) return v.find((e) => idOfElement(e) === id)
-  if (v && typeof v === 'object') return (v as Record<string, unknown>)[id]
+  if (v && typeof v === 'object') return Object.hasOwn(v, id) ? (v as Record<string, unknown>)[id] : undefined
   return undefined
 }
 
@@ -179,7 +187,7 @@ const LAYOUT_SLOT_LABELS: Record<string, string> = {
 /** 插槽键 → 用户能看懂的中文名（元素级插槽只取字段部分，如 customCategories::x → 专属分类） */
 export function describeLayoutSlot(slot: string): string {
   const field = slot.split(LAYOUT_SLOT_SEP)[0] as string
-  return LAYOUT_SLOT_LABELS[field] ?? field
+  return (Object.hasOwn(LAYOUT_SLOT_LABELS, field) ? LAYOUT_SLOT_LABELS[field] : undefined) ?? field
 }
 
 export function mergeLayoutSlots<T extends Record<string, any>>(
@@ -199,8 +207,8 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
 
     if (ELEMENT_CONTAINER_FIELDS.has(k)) {
       const merged = mergeElementContainer(k, lc[k], rc[k], local.clocks, remote.clocks)
-      out[k] = merged.value
-      for (const [slot, v] of Object.entries(merged.clocks)) clocks[slot] = v
+      setOwnRecordValue(out, k, merged.value)
+      for (const [slot, v] of Object.entries(merged.clocks)) setOwnRecordValue(clocks, slot, v)
       if (stableStringify(merged.value) !== stableStringify(lc[k])) changed = true
       if (merged.remoteWon.length > 0) {
         // 字段级插槽与元素级插槽都记：diffChangedSlots 也是这个口径，
@@ -211,11 +219,11 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
       continue
     }
 
-    const lv = local.clocks[k] ?? 0
-    const rv = remote.clocks[k] ?? 0
+    const lv = (Object.hasOwn(local.clocks, k) ? local.clocks[k] : undefined) ?? 0
+    const rv = (Object.hasOwn(remote.clocks, k) ? remote.clocks[k] : undefined) ?? 0
     if (rv > lv) {
-      out[k] = rc[k]
-      clocks[k] = rv
+      setOwnRecordValue(out, k, rc[k])
+      setOwnRecordValue(clocks, k, rv)
       if (stableStringify(out[k]) !== stableStringify(lc[k])) {
         changed = true
         remoteWon.push(k)
@@ -223,8 +231,8 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
         if (lv > 0) discardedLocal.push(k)
       }
     } else {
-      out[k] = lc[k]
-      clocks[k] = lv
+      setOwnRecordValue(out, k, lc[k])
+      setOwnRecordValue(clocks, k, lv)
     }
   }
 
@@ -270,10 +278,10 @@ function mergeElementContainer(
     const result: any[] = []
     for (const id of orderedIds) {
       const slot = slotKey(field, id)
-      const lv = localClocks[slot] ?? 0
-      const rv = remoteClocks[slot] ?? 0
+      const lv = (Object.hasOwn(localClocks, slot) ? localClocks[slot] : undefined) ?? 0
+      const rv = (Object.hasOwn(remoteClocks, slot) ? remoteClocks[slot] : undefined) ?? 0
       if (rv > lv) {
-        clocks[slot] = rv
+        setOwnRecordValue(clocks, slot, rv)
         // 远端赢：值不同（改了内容）或存在性不同（远端删了本地元素 / 加了新元素）
         if (stableStringify(rMap.get(id)) !== stableStringify(lMap.get(id))) {
           remoteWon.push(slot)
@@ -281,7 +289,7 @@ function mergeElementContainer(
         }
         if (rMap.has(id)) result.push(rMap.get(id))
       } else {
-        clocks[slot] = lv
+        setOwnRecordValue(clocks, slot, lv)
         if (lMap.has(id)) result.push(lMap.get(id))
       }
     }
@@ -293,18 +301,18 @@ function mergeElementContainer(
   const result: Record<string, unknown> = {}
   for (const id of new Set([...lMap.keys(), ...rMap.keys()])) {
     const slot = slotKey(field, id)
-    const lv = localClocks[slot] ?? 0
-    const rv = remoteClocks[slot] ?? 0
+    const lv = (Object.hasOwn(localClocks, slot) ? localClocks[slot] : undefined) ?? 0
+    const rv = (Object.hasOwn(remoteClocks, slot) ? remoteClocks[slot] : undefined) ?? 0
     if (rv > lv) {
-      clocks[slot] = rv
+      setOwnRecordValue(clocks, slot, rv)
       if (stableStringify(rMap.get(id)) !== stableStringify(lMap.get(id))) {
         remoteWon.push(slot)
         if (lv > 0) discardedLocal.push(slot)
       }
-      if (rMap.has(id)) result[id] = rMap.get(id)
+      if (rMap.has(id)) setOwnRecordValue(result, id, rMap.get(id))
     } else {
-      clocks[slot] = lv
-      if (lMap.has(id)) result[id] = lMap.get(id)
+      setOwnRecordValue(clocks, slot, lv)
+      if (lMap.has(id)) setOwnRecordValue(result, id, lMap.get(id))
     }
   }
   return { value: result, clocks, remoteWon, discardedLocal }
@@ -313,7 +321,6 @@ function mergeElementContainer(
 /* ------------------------------------------------------------------ *
  * 本地时钟持久化
  * ------------------------------------------------------------------ */
-
 export function readSlotClocks(storageKey: string): LayoutSlotClocks {
   if (typeof window === 'undefined') return {}
   try {
@@ -323,7 +330,7 @@ export function readSlotClocks(storageKey: string): LayoutSlotClocks {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const out: LayoutSlotClocks = {}
     for (const [k, v] of Object.entries(parsed)) {
-      if (typeof v === 'number' && Number.isFinite(v)) out[k] = v
+      if (typeof v === 'number' && Number.isFinite(v)) setOwnRecordValue(out, k, v)
     }
     return out
   } catch {
@@ -344,7 +351,6 @@ export function writeSlotClocks(storageKey: string, clocks: LayoutSlotClocks): v
 /* ------------------------------------------------------------------ *
  * 跨标签页传输
  * ------------------------------------------------------------------ */
-
 interface LayoutSyncEnvelope<T> {
   clientId: string
   config: T

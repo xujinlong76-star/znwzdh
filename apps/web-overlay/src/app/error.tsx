@@ -89,19 +89,17 @@ export default function Error({
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{crash.title}</h1>
           <p className="text-xs text-muted-foreground leading-relaxed">{crash.hint}</p>
-          {crash.digest && (
-            <p className="text-xs text-muted-foreground">
-              错误编号{' '}
-              <code className="px-1.5 py-0.5 rounded-md bg-background/60 border border-border/60 font-mono select-all">
-                {crash.digest}
-              </code>
-              （反馈时请一并提供）
-            </p>
-          )}
+          <p className="text-xs text-muted-foreground">
+            {crash.digest ? <>错误编号{' '}<code className="px-1.5 py-0.5 rounded-md bg-background/60 border border-border/60 font-mono select-all">{crash.digest}</code>{' · '}</> : null}
+            诊断指纹{' '}
+            <code className="px-1.5 py-0.5 rounded-md bg-background/60 border border-border/60 font-mono select-all">
+              {crash.fingerprint}
+            </code>
+            （反馈时请一并提供）
+          </p>
         </div>
 
-        {(crash.detail || crash.digest) && (
-          <details className="text-left rounded-xl border border-border/50 bg-background/60 overflow-hidden">
+        <details className="text-left rounded-xl border border-border/50 bg-background/60 overflow-hidden">
             <summary className="cursor-pointer select-none px-3 py-2 text-xs text-muted-foreground hover:text-foreground transition-colors">
               错误详情（反馈时复制给站长）
             </summary>
@@ -109,7 +107,6 @@ export default function Error({
               {crashReportText(crash)}
             </pre>
           </details>
-        )}
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           {crash.retryable && (
@@ -134,8 +131,7 @@ export default function Error({
               <span>返回主页</span>
             </Link>
           </Button>
-          {(crash.detail || crash.digest) && (
-            <Button
+          <Button
               onClick={() => void copyDiagnostics()}
               variant="ghost"
               size="sm"
@@ -158,7 +154,6 @@ export default function Error({
                 {copyFeedback.reason ?? ''}
               </span>
             </Button>
-          )}
         </div>
       </div>
     </main>

@@ -30,9 +30,12 @@ import { useActionAbortSignal } from '@/lib/use-abort-signal'
 import Link from 'next/link'
 import { getApiToken, hubUrl } from '@/lib/navhub-api/core'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
+
+
   COMPARE_SCENARIOS,
   PRICE_CURRENCIES,
   PRICE_PERIODS,
@@ -63,6 +66,18 @@ import {
   type SavedCompareNote,
   type VerifyStatusResult,
 } from '@/lib/compare'
+
+/** Record 安全读：hasOwn 防 siteId='constructor' 等原型键返回函数冒充状态 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
+function ownGet<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined
+}
 
 class CompareFetchError extends Error {
   status: number
@@ -259,7 +274,7 @@ export function CompareView({
 
   const siteTitles = useMemo(() => {
     const map: Record<string, string> = {}
-    for (const item of items ?? []) map[item.siteId] = item.title
+    for (const item of items ?? []) setOwnRecordValue(map, item.siteId, item.title)
     return map
   }, [items])
 
@@ -329,7 +344,7 @@ export function CompareView({
    */
   const handleVerify = async (item: ComparisonItem) => {
     const siteId = item.siteId
-    if (verifyingIds[siteId] || isRobotsDisallowedSite(siteId, null) || robotsBlockedIds.includes(siteId)) {
+    if (ownGet(verifyingIds, siteId) || isRobotsDisallowedSite(siteId, null) || robotsBlockedIds.includes(siteId)) {
       return
     }
     setVerifyingIds((prev) => ({ ...prev, [siteId]: true }))
@@ -440,7 +455,7 @@ export function CompareView({
   // 保存某站点的价格：货币必填、金额须大于 0，成功后重拉对照表并核销一次性凭证
   const handleSavePrice = async (item: ComparisonItem) => {
     const siteId = item.siteId
-    if (savingPriceIds[siteId]) return
+    if (ownGet(savingPriceIds, siteId)) return
     // 货币必填（P2-2 NIT 3）：裸 ¥ 候选 currency 为空时表单 currency 留空，
     // 绝不默认回旧值或 CNY；未选货币不许提交——后端 currency 必填，也不猜。
     if (!PRICE_CURRENCIES.some((c) => c.value === priceForm.currency)) {
@@ -509,7 +524,7 @@ export function CompareView({
   // 删除某站点的价格记录，成功后重拉对照表
   const handleDeletePrice = async (item: ComparisonItem) => {
     const siteId = item.siteId
-    if (savingPriceIds[siteId]) return
+    if (ownGet(savingPriceIds, siteId)) return
     setSavingPriceIds((prev) => ({ ...prev, [siteId]: true }))
     const signal = actionSignal()
     try {
@@ -547,7 +562,7 @@ export function CompareView({
    */
   const handleScrapePrice = async (item: ComparisonItem) => {
     const siteId = item.siteId
-    if (scrapingPriceIds[siteId] || !item.price.sourceUrl || priceRobotsBlockedIds.includes(siteId)) {
+    if (ownGet(scrapingPriceIds, siteId) || !item.price.sourceUrl || priceRobotsBlockedIds.includes(siteId)) {
       return
     }
     setScrapingPriceIds((prev) => ({ ...prev, [siteId]: true }))
@@ -688,14 +703,9 @@ export function CompareView({
             <header className="min-w-0 border-b border-border/60 pb-2">
               <h2 className="text-sm font-semibold truncate" title={item.title}>
                 {item.url ? (
-                  <a
-                    href={safeHref(item.url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-primary hover:underline"
-                  >
+                  <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.url)} className="hover:text-primary hover:underline" rel="noreferrer">
                     {item.title}
-                  </a>
+                  </SiteOutboundLink>
                 ) : (
                   item.title
                 )}
@@ -752,7 +762,7 @@ export function CompareView({
                                   size="sm"
                                   variant="ghost"
                                   className="min-h-11 px-2 text-xs text-muted-foreground"
-                                  disabled={Boolean(savingPriceIds[item.siteId])}
+                                  disabled={Boolean(ownGet(savingPriceIds, item.siteId))}
                                   onClick={() => void handleDeletePrice(item)}
                                   aria-label={`删除「${item.title}」的价格`}
                                 >
@@ -765,7 +775,7 @@ export function CompareView({
                               variant="outline"
                               className="min-h-11 px-2 text-xs"
                               disabled={
-                                Boolean(scrapingPriceIds[item.siteId]) ||
+                                Boolean(ownGet(scrapingPriceIds, item.siteId)) ||
                                 !cell.sourceUrl ||
                                 priceRobotsBlockedIds.includes(item.siteId)
                               }
@@ -779,7 +789,7 @@ export function CompareView({
                               }
                               aria-label={`从官方定价页抓取「${item.title}」的价格`}
                             >
-                              {scrapingPriceIds[item.siteId] ? '抓取中…' : '从官方定价页抓取'}
+                              {ownGet(scrapingPriceIds, item.siteId) ? '抓取中…' : '从官方定价页抓取'}
                             </Button>
                           </div>
                           {priceRobotsBlockedIds.includes(item.siteId) && (
@@ -787,9 +797,9 @@ export function CompareView({
                               该站点的 robots.txt 禁止抓取，抓取已置灰。
                             </p>
                           )}
-                          {priceCandidates[item.siteId] && priceCandidates[item.siteId]!.length > 0 && (
+                          {ownGet(priceCandidates, item.siteId) && ownGet(priceCandidates, item.siteId)!.length > 0 && (
                             <ul className="space-y-1">
-                              {priceCandidates[item.siteId]!.map((candidate, index) => (
+                              {ownGet(priceCandidates, item.siteId)!.map((candidate, index) => (
                                 <li key={`${candidate.text}-${index}`}>
                                   <button
                                     type="button"
@@ -882,11 +892,11 @@ export function CompareView({
                                 <Button
                                   size="sm"
                                   className="min-h-11 px-2 text-xs"
-                                  disabled={Boolean(savingPriceIds[item.siteId]) || !priceForm.currency}
+                                  disabled={Boolean(ownGet(savingPriceIds, item.siteId)) || !priceForm.currency}
                                   title={!priceForm.currency ? '请先选择货币' : undefined}
                                   onClick={() => void handleSavePrice(item)}
                                 >
-                                  {savingPriceIds[item.siteId] ? '保存中…' : '保存价格'}
+                                  {ownGet(savingPriceIds, item.siteId) ? '保存中…' : '保存价格'}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -902,9 +912,9 @@ export function CompareView({
                               </div>
                             </div>
                           )}
-                          {priceMessages[item.siteId] && (
+                          {ownGet(priceMessages, item.siteId) && (
                             <p role="status" className="text-[11px] leading-relaxed text-muted-foreground">
-                              {priceMessages[item.siteId]}
+                              {ownGet(priceMessages, item.siteId)}
                             </p>
                           )}
                         </div>
@@ -916,7 +926,7 @@ export function CompareView({
                               size="sm"
                               variant="outline"
                               className="min-h-11 px-2 text-xs"
-                              disabled={Boolean(verifyingIds[item.siteId]) || robotsBlockedIds.includes(item.siteId)}
+                              disabled={Boolean(ownGet(verifyingIds, item.siteId)) || robotsBlockedIds.includes(item.siteId)}
                               onClick={() => void handleVerify(item)}
                               title={
                                 robotsBlockedIds.includes(item.siteId)
@@ -925,7 +935,7 @@ export function CompareView({
                               }
                               aria-label={`刷新验证「${item.title}」`}
                             >
-                              {verifyingIds[item.siteId] ? '验证中…' : '刷新验证'}
+                              {ownGet(verifyingIds, item.siteId) ? '验证中…' : '刷新验证'}
                             </Button>
                             <span className="text-[11px] text-muted-foreground">
                               {cell.lastCheckedAt ?? cell.verifiedAt
@@ -938,9 +948,9 @@ export function CompareView({
                               该站点的 robots.txt 禁止抓取，刷新验证已置灰。
                             </p>
                           )}
-                          {verifyMessages[item.siteId] && (
+                          {ownGet(verifyMessages, item.siteId) && (
                             <p role="status" className="text-[11px] leading-relaxed text-muted-foreground">
-                              {verifyMessages[item.siteId]}
+                              {ownGet(verifyMessages, item.siteId)}
                             </p>
                           )}
                         </div>
@@ -1074,7 +1084,7 @@ export function CompareView({
                   </Button>
                 </div>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  对照站点：{note.siteIds.map((id) => note.siteTitles[id] ?? id).join('、')}
+                  对照站点：{note.siteIds.map((id) => (Object.hasOwn(note.siteTitles, id) ? note.siteTitles[id] : undefined) ?? id).join('、')}
                   {note.createdAt ? ` · ${formatVerifiedDate(note.createdAt) ?? ''}` : ''}
                 </p>
               </li>

@@ -30,14 +30,15 @@ export function VideoSharePosterDialog({
   open,
   onOpenChange,
   videoTitle,
-  videoAuthor = '技术专家',
+  videoAuthor = '',
   currentSec,
   videoId,
 }: VideoSharePosterDialogProps) {
   const [copiedLink, setCopiedLink] = useState(false)
   const formattedTime = formatDuration(currentSec)
 
-  const ogUrl = `/api/og/video?title=${encodeURIComponent(videoTitle)}&author=${encodeURIComponent(videoAuthor)}&time=${encodeURIComponent(formattedTime)}`
+  // 无作者时不带 author 参数，海报不印编造作者名
+  const ogUrl = `/api/og/video?title=${encodeURIComponent(videoTitle)}${videoAuthor ? `&author=${encodeURIComponent(videoAuthor)}` : ''}&time=${encodeURIComponent(formattedTime)}`
   const shareLink = typeof window !== 'undefined'
     ? `${window.location.origin}/videos/player?id=${encodeURIComponent(videoId)}&t=${currentSec}`
     : `/videos/player?id=${videoId}&t=${currentSec}`

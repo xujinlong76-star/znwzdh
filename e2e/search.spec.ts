@@ -6,7 +6,7 @@ async function openSearch(page: Page) {
   // placeholder 触发钮才进无障碍树；桌面端图标钮 sm:hidden 不在树里。
   // 两入口互斥，等任一可见再分流（isVisible 即时查会撞水合竞态）。
   const mobileEntry = page.getByRole('button', { name: '打开搜索' });
-  const trigger = page.getByRole('button', { name: /搜索站点、标签或拼音/ });
+  const trigger = page.getByRole('searchbox', { name: /搜索站点、标签或拼音/ });
   const entry = await Promise.race([
     mobileEntry.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'mobile' as const),
     trigger.waitFor({ state: 'visible', timeout: 15_000 }).then(() => 'desktop' as const),
@@ -85,9 +85,9 @@ test.describe('冷启动搜索快捷键：首访第一次 ⌘K 不应静默失�
     // 仍不点击搜索框，[data-search-input] 保持未挂载——测的正是兜底路径。
     // 入口形态随视口：桌面是 placeholder 触发钮，移动端是「打开搜索」图标钮，
     // 两者互斥（另一方 display:none 不进无障碍树），等任一可见 + 水合即可。
-    await expect(page.getByRole('button', { name: /打开搜索|搜索站点、标签或拼音/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: '打开搜索' }).or(page.getByRole('searchbox', { name: /搜索站点、标签或拼音/ })).first()).toBeVisible();
     await page.waitForFunction(() => {
-      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"], button[aria-label="打开搜索"]');
+      const trigger = document.querySelector('input[aria-label^="搜索站点、标签或拼音"], button[aria-label="打开搜索"]');
       return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
     });
     const input = page.locator('[data-search-input]');

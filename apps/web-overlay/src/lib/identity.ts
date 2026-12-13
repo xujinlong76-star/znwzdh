@@ -11,6 +11,7 @@
 
 import { ANON_ID_STORAGE_KEY, USER_ID_STORAGE_KEY } from './identity-keys'
 import { readRaw, removeRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+import { generateIdWithFallback } from './secure-random'
 
 
 const ANON_KEY = ANON_ID_STORAGE_KEY
@@ -21,13 +22,13 @@ export function getAnonId(): string {
   try {
     let id = readRaw(ANON_KEY)
     if (!id) {
-      id = 'anon-' + randomId()
+      id = generateAnonId()
       writeRawOrThrow(ANON_KEY, id)
     }
     return id
   } catch {
     // 隐私模式 / 存储被禁：退化为进程内 id（刷新丢失，但功能可用）
-    return 'anon-' + randomId()
+    return generateAnonId()
   }
 }
 
@@ -78,9 +79,13 @@ export function clearIdentity(): void {
   }
 }
 
-// 生成随机 id：优先 crypto.randomUUID，不支持时用随机串 + 时间戳拼
+// 生成随机 id：走安全随机（randomUUID / getRandomValues），永不回退
+// Math.random；Web Crypto 整体缺失时降级 id 带会话熵，防跨用户碰撞串号。
 function randomId(): string {
-  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  if (c?.randomUUID) return c.randomUUID()
-  return Math.random().toString(36).slice(2) + Date.now().toString(36)
+  return generateIdWithFallback()
+}
+
+/** 生成一个新的匿名身份 id（anon- 前缀）；getAnonId 与测试共用同一生成口径。 */
+export function generateAnonId(): string {
+  return 'anon-' + randomId()
 }

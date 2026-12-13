@@ -228,7 +228,7 @@ describe('resolveNumberDialAction（守卫与修饰键分流）', () => {
 describe('openDialTarget（安全闸 + 副作用）', () => {
   function stubWindow(openImpl: () => Window | null = () => ({}) as unknown as Window) {
     const open = vi.fn(openImpl)
-    const location = { href: '' }
+    const location = { href: 'https://navhub.example/' } // safeWindowOpen 以 location.href 为基解析
     vi.stubGlobal('window', { open, location })
     return { open, location }
   }
@@ -241,7 +241,7 @@ describe('openDialTarget（安全闸 + 副作用）', () => {
     )
     expect(ok).toBe(false)
     expect(open).not.toHaveBeenCalled()
-    expect(location.href).toBe('')
+    expect(location.href).toBe('https://navhub.example/')
     expect(reportClickMock).not.toHaveBeenCalled()
     expect(recordOfflineVisitMock).not.toHaveBeenCalled()
   })

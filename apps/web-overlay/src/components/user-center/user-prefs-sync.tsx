@@ -57,7 +57,11 @@ export function UserPrefsSync() {
         const res = await fetch('/api/me', { cache: 'no-store' })
         if (!res.ok || cancelled) return
         const data = (await res.json()) as {
-          settings?: { themePreference?: string | null; hiddenHomeModules?: unknown }
+          settings?: {
+            themePreference?: string | null
+            hiddenHomeModules?: unknown
+            activePluginThemeSlug?: string | null
+          }
         }
         const settings = data.settings
         if (!settings) return
@@ -71,6 +75,28 @@ export function UserPrefsSync() {
         }
         // 模块掩码每次进站都以云端为准（它没有本机会话级的手动覆盖入口）
         writeLocalHiddenHomeModules(parseHiddenHomeModules(settings.hiddenHomeModules))
+        // M2：插件运行时对账每会话一次——新设备补注册搜索包、自动应用
+        // 账号插件主题；失败静默（对账内部整轮放弃，不清本机运行时）。
+        const reconcileKey = `navhub_plugin_reconcile:${probe.session.user.id}`
+        let reconciled = false
+        try {
+          reconciled = readSessionRaw(reconcileKey) === '1'
+        } catch {
+          reconciled = false
+        }
+        if (!reconciled) {
+          try {
+            writeSessionRaw(reconcileKey, '1')
+          } catch {
+            /* sessionStorage 不可用时退化为每次应用，不阻断 */
+          }
+          const { runPluginRuntimeReconcile } = await import(
+            '@/lib/plugins/plugin-runtime-reconcile'
+          )
+          await runPluginRuntimeReconcile({
+            accountThemeSlug: settings.activePluginThemeSlug ?? null,
+          })
+        }
       } catch {
         // 同步失败不阻断页面：本机设置仍在
       }

@@ -179,7 +179,7 @@ describe('源码守卫（接线与诚实文案）', () => {
 
   it('网格把 searchableSites 交给过滤函数，而不是 initialSites', () => {
     expect(gridSrc).not.toBeNull()
-    expect(gridSrc).toContain('filterSitesByQuery(searchableSites, filterQuery)')
+    expect(gridSrc).toContain('filterSitesByQuery(searchableSites, filterQuery, activePinyinKeys)')
     expect(gridSrc).not.toContain('filterSitesByQuery(initialSites')
   })
 

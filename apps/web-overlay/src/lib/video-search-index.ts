@@ -90,8 +90,8 @@ export function tokenizeText(text: string): string[] {
     if (w.length >= 2) {
       tokens.add(w)
       // 同义词注入
-      const synonyms = SYNONYM_MAP[w]
-      if (synonyms) {
+      const synonyms = Object.hasOwn(SYNONYM_MAP, w) ? SYNONYM_MAP[w] : undefined
+      if (Array.isArray(synonyms)) {
         synonyms.forEach(syn => tokens.add(syn))
       }
     }
@@ -130,8 +130,9 @@ export function buildVideoSearchIndex(navigationData: NavigationData): VideoSear
     const author = item.videoConfig?.author || ''
     const platform = item.videoConfig?.type || 'unknown'
     const durationSec = item.videoConfig?.durationSec || 0
-    const qualityScore = item.videoConfig?.qualityScore ?? 75
-    const freshnessScore = item.videoConfig?.freshnessScore ?? 75
+    // 无分按 0 计（与采集口径一致）：给无分视频兜底良好分会压过真实 60 分
+    const qualityScore = item.videoConfig?.qualityScore ?? 0
+    const freshnessScore = item.videoConfig?.freshnessScore ?? 0
     const pinned = Boolean(item.videoConfig?.pinned)
 
     // 分词及各字段词频加权统计

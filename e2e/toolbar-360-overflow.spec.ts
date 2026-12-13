@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clickUntilVisible } from './helpers';
+import { clickUntilVisible, openToolbarMore } from './helpers';
 
 /**
  * 360px 工具栏横向溢出回归（2026-11-19 02:22 轮）。
@@ -75,7 +75,7 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     test(`${width}px：工具栏行不溢出、全部可见按钮在视口内`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
-      const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+      const todayBtn = page.getByRole('button', { name: '更多', exact: true });
       await expect(todayBtn).toBeVisible({ timeout: 60_000 });
       const m = await measureToolbarRow(page);
       expect(m.found).toBe(true);
@@ -122,13 +122,11 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
   // 本用例随新行为改写（旧断言「1280px 标签仍可见」与该修复直接冲突；单元侧
   // header-layout-guard / touch-keyboard-hints 守卫已在同一提交改写）；断言未删，
   // 只改断言方向，并补 1600px（2xl）档的标签可见用例。
-  test('1280px：「今日」标签按 2xl 断点隐藏、按钮仍可见', async ({ page }) => {
+  test('1280px：顶栏无今日直达按钮，更多按钮可见', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
-    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
-    await expect(todayBtn).toBeVisible({ timeout: 60_000 });
-    const label = todayBtn.locator('span:not([aria-hidden])');
-    await expect(label).toBeHidden();
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toHaveCount(0);
   });
 
   // U-382（2026-11-21）：d28b4b84 只收窄屏档的入口，行容器 gap-1.5 全宽度保留；
@@ -143,15 +141,12 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     expect(gap, '桌面端行 gap 应仍为 6px（gap-1.5），窄屏修复不得收窄桌面').toBe('6px');
   });
 
-  test('1600px（2xl）：「今日」标签仍可见', async ({ page }) => {
+  test('1600px（2xl）：今日入口在更多菜单内含计数标签', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 800 });
     await page.goto('/');
-    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
-    await expect(todayBtn).toBeVisible({ timeout: 60_000 });
-    const label = todayBtn.locator('span:not([aria-hidden])');
-    await expect(label).toBeVisible();
-    // 标签口径（navigation-toolbar）：有今日节点「今日 N 项」，无节点「今日效率」
-    await expect(label).toHaveText(/^今日(效率| \d+ 项)?$/);
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({ timeout: 60_000 });
+    await openToolbarMore(page);
+    await expect(page.getByRole('menuitem', { name: /^今日与效率/ })).toBeVisible({ timeout: 10_000 });
   });
 
   test('360px：工具栏外观按钮可见，点开同一小窗「外观与排版」tab 可切', async ({ page }) => {
@@ -163,11 +158,12 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     // 微胶囊行「向导与设首页」仍作为第二入口保留覆盖。
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
-    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+    const todayBtn = page.getByRole('button', { name: '更多', exact: true });
     await expect(todayBtn).toBeVisible({ timeout: 60_000 });
     // 2026-11-27 入口现状：顶栏外观按钮是可访问名「打开外观与阅读设置」的**浮层**触发器，
     // 浮层里再点 CTA「皮肤、壁纸、新手向导与 DIY 排版」才打开外观向导小窗（两段式）。
     // 旧的一步式外观向导小窗入口已彻底不存在，本用例同步为两段式。
+    await openToolbarMore(page);
     const toolbarAppearance = page.getByRole('button', {
       name: '打开外观与阅读设置',
       exact: true,
@@ -217,7 +213,7 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/');
-      const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+      const todayBtn = page.getByRole('button', { name: '更多', exact: true });
       await expect(todayBtn).toBeVisible({ timeout: 60_000 });
       const m = await page.evaluate(() => {
         const menuBtn = document.querySelector('button[aria-label="打开菜单"]');
@@ -244,32 +240,87 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
   test('360px：多选按钮收进探索菜单，菜单内可点开多选态（C-W7-5，待雷达落号）', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
-    const todayBtn = page.getByRole('button', { name: '打开今日中心小窗', exact: true });
+    const todayBtn = page.getByRole('button', { name: '更多', exact: true });
     await expect(todayBtn).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('button[aria-label="多选模式"]')).toBeHidden();
+    // 首页收缩方案 C：顶栏常驻多选钮已删，多选只剩「更多」菜单入口。
+    // 探针口径（2026-12-13 CI 三分片同红 + 本地 error-context 实证）：
+    // 底部批量操作坞只在已选数 > 0 时挂载（batch-operation-dock.tsx
+    // count===0 返回 null），刚进多选态（已选 0）坞恒不出现——拿坞当
+    // 「已进多选」探针会误判未进入、反复点菜单项把开关翻来翻去，最终
+    // 菜单里只剩「退出多选（已选 0）」而探针找「多选模式」恒 not found。
+    // 真实旅程：菜单点开多选 → 菜单文案翻转为「退出多选」证明进入 →
+    // 点一张卡选中 → 批量坞升起。
+    await expect(page.locator('button[aria-label="多选模式"]')).toHaveCount(0);
     const menuItem = page.getByRole('menuitem', { name: /多选模式/ });
-    await clickUntilVisible(
-      page.getByRole('button', { name: '探索矩阵与导航工具箱', exact: true }),
-      menuItem,
-    );
-    await expect(menuItem).toBeVisible();
-    // 多选钮本体在 360px 是 hidden sm:inline-flex（本用例首断言即其隐藏），
-    // 可见性探针永假：改以 aria-pressed 翻转作探针，菜单点击后菜单关闭，
-    // 未翻转则重开菜单再点（首点容错，终局断言不变）
-    const pressedBtn = page.locator('button[aria-label="多选模式"][aria-pressed="true"]');
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const exitItem = page.getByRole('menuitem', { name: /退出多选/ });
+    let entered = false;
+    for (let attempt = 0; attempt < 3 && !entered; attempt++) {
+      await openToolbarMore(page);
+      if (await exitItem.isVisible().catch(() => false)) {
+        entered = true;
+        break;
+      }
+      await expect(menuItem).toBeVisible({ timeout: 15_000 });
       await menuItem.click();
-      const pressed = await expect
-        .poll(() => pressedBtn.count(), { timeout: 3_000 })
-        .toBe(1)
+      // 菜单随点击关闭，但关闭动画/卸载在负载下可拖 ~1.4s（2026-12-13
+      // 探针实证：item click 后 1.4s 才 MENU-CLOSE）：不等真关闭就重开，
+      // openToolbarMore 会把「正在关闭的旧菜单」误判为已打开直接返回，
+      // 随后 Esc 落在菜单已关、多选态裸 Esc 上把多选退出，点卡不再选中、
+      // 批量坞恒不升起（CI 分片 2/4 本例双 attempt 同红根因；F 线
+      // defaultPrevented 守卫只覆盖菜单开着时 Esc 的二次消费）。
+      // 先等菜单真卸载，再重开核对文案翻转（首点丢在未水合节点上时
+      // 文案不翻转，下一轮再点，断言面不变）。
+      await expect(page.getByRole('menu', { name: '更多', exact: true })).toHaveCount(0, {
+        timeout: 15_000,
+      });
+      await openToolbarMore(page);
+      entered = await exitItem.isVisible().catch(() => false);
+    }
+    expect(entered, '菜单内点开多选后入口应翻转为「退出多选」').toBe(true);
+    await expect(exitItem).toBeVisible();
+    // 关菜单后点一张卡选中（多选态点卡 = 切换选中，不导航），
+    // 已选数 > 0 后批量操作坞才挂载升起。
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu', { name: '更多', exact: true })).toHaveCount(0);
+    // Esc 只关菜单、多选态必须保留：以卡片 overlay 的「选择站点」
+    // aria-label 为探针钉死（Esc 二次消费退出多选时此处先红，指因明确）。
+    const selectableLink = page.locator('a[aria-label^="选择站点"]:visible').first();
+    await expect(selectableLink).toBeVisible({ timeout: 15_000 });
+    // 点 overlay 链接本体而非卡片中心：中心点随展示模式/数据顺序
+    // 可能落在收藏/速览等操作按钮上（CI 负载下双 attempt 同红、
+    // 本地探针中心恰为 overlay 时恒过），点卡不选中且无报错。
+    // 2026-12-13 33a069c47 CI 再红（本地 repeat 探针 6/6 + 高压 4/4
+    // 恒过，首卡命中 overlay、点后已选 1、坞升起）：单点在 CI 高负载
+    // 下可被懒挂载分区/图片加载的布局漂移吞掉，或选中后被分类数据
+    // 到齐触发的剪枝清掉，单次点击无自愈。改带选中态核对的点选
+    // 重试：每轮先查 data-navhub-selected，未选中才点（已选中绝不
+    // 再点，避免 toggle 关掉），点后轮询坞升起；断言面不变——最终
+    // 仍须批量坞可见，4 轮都选不上照样红，并带诊断数指因。
+    const batchDock = page.getByRole('complementary', { name: '批量操作微浮坞' });
+    const selectedCards = page.locator('[data-navhub-selected="true"]');
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (await batchDock.isVisible().catch(() => false)) break;
+      if ((await selectedCards.count()) === 0) {
+        await selectableLink.scrollIntoViewIfNeeded().catch(() => {});
+        await selectableLink.click({ timeout: 10_000 }).catch(() => {});
+      }
+      const dockUp = await expect(batchDock)
+        .toBeVisible({ timeout: 3_000 })
         .then(() => true)
         .catch(() => false);
-      if (pressed) break;
-      await clickUntilVisible(
-        page.getByRole('button', { name: '探索矩阵与导航工具箱', exact: true }),
-        menuItem,
-      );
+      if (dockUp) break;
     }
-    await expect(pressedBtn).toHaveCount(1);
+    const diag = await page.evaluate(() => ({
+      selected: document.querySelectorAll('[data-navhub-selected="true"]').length,
+      dockDom: document.querySelectorAll('aside[aria-label="批量操作微浮坞"]').length,
+      selectable: document.querySelectorAll('a[aria-label^="选择站点"]').length,
+      firstLabel: document
+        .querySelector('a[aria-label^="选择站点"]')
+        ?.getAttribute('aria-label'),
+    }));
+    await expect(
+      batchDock,
+      `点卡后批量坞应升起（诊断 selected=${diag.selected} dockDom=${diag.dockDom} selectable=${diag.selectable} first=${diag.firstLabel}）`,
+    ).toBeVisible({ timeout: 15_000 });
   });
 });

@@ -34,6 +34,15 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const { id } = req.params as { id: string };
     const col = await ctx.repo.getCollectionById(id);
     if (!col) return notFound(reply, "专题不存在");
+    // 已下架专题按 id 直读此前无 enabled 检查（C2-F2 附带项）：与 by-slug
+    // 公开口径对齐——未启用专题仅 write/admin 凭据可读（管理台编辑用），
+    // 其余按不存在处理，不泄漏草稿专题内容。
+    if (!col.enabled) {
+      const scopes = (req as { auth?: { scopes?: string[] } }).auth?.scopes ?? [];
+      if (!scopes.includes("write") && !scopes.includes("admin")) {
+        return notFound(reply, "专题不存在或已下架");
+      }
+    }
     const items = await ctx.repo.listCollectionItemsDetail(id);
     return { collection: col, items };
   });

@@ -131,7 +131,7 @@ describe("点击即操作的元素必须是真按钮", () => {
     expect(text).toContain("safeWindowOpen(item.href)");
     expect(text).not.toContain("window.open(");
     const guard = overlaySource("src/lib/safe-url.ts");
-    expect(guard).toContain("window.open(target, '_blank', 'noopener,noreferrer')");
+    expect(guard).toContain("window.open(parsed.href, '_blank', 'noopener,noreferrer')");
     // 保护必须是结构性的：helper 不接 features 参数，调用方传不进「少写一个 noopener」的串，
     // 三十个调用点也就不需要逐个复查。
     expect(guard).toMatch(/export function safeWindowOpen\(\s*value\?: string \| null\s*\)/);

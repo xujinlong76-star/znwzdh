@@ -93,6 +93,23 @@ export interface DnsResolverLike {
 
 /** 巡检专用 DNS：已验证的外部解析器（2026-11-26 实测 python.org / hub.docker.com / api.open-meteo.com 均返回真实地址）。 */
 export const PATROL_DNS_SERVERS: readonly string[] = ["8.8.8.8"];
+
+/**
+ * 系统解析器（getaddrinfo）包装：巡检专用 8.8.8.8 在部分服务器网络
+ * 被 UDP 拦截时金丝雀恒失败、health_check 天天整轮失败（2026-12-12
+ * 实测 12/7–12/9 连续失败）。回退口径：专用解析器金丝雀失败 →
+ * 系统解析器再过一次金丝雀（同样查受保护网段，fake-IP 环境照样
+ * 被拦）→ 通过才用系统解析器巡检；两路都不可信才整轮失败。
+ */
+export function createSystemDnsResolver(): DnsResolverLike {
+  return {
+    async lookup(host: string): Promise<Array<{ address: string }>> {
+      const { lookup } = await import("node:dns/promises");
+      const addrs = await lookup(host, { all: true });
+      return addrs.map((a) => ({ address: a.address }));
+    },
+  };
+}
 /** 巡检 DNS 单次解析超时（毫秒）。 */
 export const PATROL_DNS_TIMEOUT_MS = 5_000;
 /** 金丝雀域名：IANA 保留的 example.com，恒解析到公网 IP，永不落在受保护网段。 */

@@ -209,7 +209,7 @@ describe('裸 ¥ 候选：currency 为空时强制选货币，不默认回旧值
     expect(code).toContain('请选择货币')
     expect(code).toContain('货币未定')
     expect(code).toContain('请先选择货币')
-    expect(code).toContain('disabled={Boolean(savingPriceIds[item.siteId]) || !priceForm.currency}')
+    expect(code).toContain('disabled={Boolean(ownGet(savingPriceIds, item.siteId)) || !priceForm.currency}')
     expect(code).toContain('PRICE_CURRENCIES.some((c) => c.value === priceForm.currency)')
   })
 

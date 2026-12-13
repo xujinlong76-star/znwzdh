@@ -7,7 +7,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { FavoriteFolderNotOwnedError } from "@navhub/store";
 import { validateQuicklinkPair } from "@navhub/core";
-import {identityTrusted, markCursorPaginationDeprecated, parseIntParam, resolveCanonicalIdentity, requestIdentityOf, userDomainWriteAllowed } from "./shared.ts";
+import {identityTrusted, markCursorPaginationDeprecated, parseIntParam, resolveCanonicalIdentity, requestIdentityOf, siteVisibleToCaller, userDomainWriteAllowed } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 
 import type { AppContext } from "../context.ts";
@@ -132,7 +132,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const pairCheck = validateQuicklinkPair({ quickPrefix: body.data.quickPrefix, templateUrl: body.data.templateUrl });
     if (!pairCheck.ok) { return sendError(reply, 400, undefined, pairCheck.reason); }
     const site = await ctx.repo.getSite(body.data.siteId);
-    if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
+    // 可见性闸（C2-F4）：未发布站点不得被收藏（否则投稿者可提前探知
+    // 审核中站点并在收藏列表读回其标题/URL）。
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) { return sendError(reply, 404, undefined, "站点不存在"); }
     const added = await ctx.repo.addFavorite({
       userId: canonical,
       siteId: body.data.siteId,
@@ -231,7 +233,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
-    const body = z.object({ name: z.string().min(1).max(30) }).safeParse(req.body ?? {});
+    // 与改名口径一致先 trim：旧实现不 trim，纯空格名可建、带空格名落库后
+    // 与同名去重口径不一致（2026-12-12 账号旅程深测）
+    const body = z.object({ name: z.string().trim().min(1).max(30) }).safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     // 同名去重（T16）：库里没有 (user_id,name) 唯一约束，直接建会产生重名夹；
     // 备份导入按名称复用既有夹，这里与导入语义对齐——同名返回既有夹并标记 existed。
@@ -276,6 +280,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }).safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const result = await ctx.repo.updateFavoriteFolder(canonical, id, body.data);
+    if (!result.ok && result.reason === "name_taken") { return sendError(reply, 409, undefined, "已存在同名收藏夹"); }
     if (!result.ok) { return sendError(reply, 404, undefined, "收藏夹不存在"); }
     return { ok: true, folder: result.folder };
   });

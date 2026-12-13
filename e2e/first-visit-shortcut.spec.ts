@@ -40,11 +40,11 @@ async function seedShortcutMode(page: Page, mode: 'slash' | 'both' | 'mod+k'): P
  */
 async function awaitSpotlightGatewayHydrated(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /搜索站点、标签或拼音/ })).toBeVisible({
+  await expect(page.getByRole('searchbox', { name: /搜索站点、标签或拼音/ })).toBeVisible({
     timeout: 60_000,
   });
   await page.waitForFunction(() => {
-    const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"]');
+    const trigger = document.querySelector('input[aria-label^="搜索站点、标签或拼音"]');
     return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
   });
 }

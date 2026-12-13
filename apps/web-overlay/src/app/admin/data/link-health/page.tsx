@@ -16,12 +16,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Eye, EyeOff, HeartPulse, RefreshCw } from 'lucide-react'
+import { formatZhDate } from '@/lib/date-format'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { safeHref } from '@/lib/safe-url'
+import { runVisibilityBatches } from '@/lib/admin-visibility-batch'
 
 interface LinkHealthItem {
   siteId: string
@@ -43,13 +45,14 @@ interface LinkHealthOverview {
     totalSites: number
     checkedSites: number
     uncheckedSites: number
-    coveragePct: number
+    coveragePct: number | null
     brokenCount: number
     failingCount: number
     failThreshold: number
     lastPatrolAt: number | null
   }
   items: LinkHealthItem[]
+  total?: number
 }
 
 const ERROR_KIND_LABEL: Record<string, string> = {
@@ -64,7 +67,7 @@ const ERROR_KIND_LABEL: Record<string, string> = {
 // 时间戳转中文日期时间，空值显示破折号
 function formatTime(ts: number | null): string {
   if (!ts) return '—'
-  return new Date(ts).toLocaleString('zh-CN', { hour12: false })
+  return formatZhDate(ts)
 }
 
 /**
@@ -124,15 +127,21 @@ export default function LinkHealthPage() {
     setBusy(true)
     setNotice(null)
     try {
-      const res = await hubSend<{ ok: boolean; updated: number }>(
-        '/api/hub/admin/link-health/visibility',
-        'POST',
-        { siteIds, visible },
+      // 分片提交（接口单批上限 200、清单可达 1000）：逐片顺序执行，
+      // 中途失败时已成功的片如实计入提示，不谎报全成。
+      const result = await runVisibilityBatches(siteIds, visible, (chunk, v) =>
+        hubSend<{ ok: boolean; updated: number }>('/api/hub/admin/link-health/visibility', 'POST', {
+          siteIds: chunk,
+          visible: v,
+        }),
       )
-      setNotice(`已${visible ? '恢复展示' : '从前台隐藏'} ${res.updated} 个站点`)
-      await load()
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : '操作失败')
+      if (result.ok) {
+        setNotice(`已${visible ? '恢复展示' : '从前台隐藏'} ${result.updated} 个站点`)
+        await load()
+      } else {
+        setNotice(result.updated > 0 ? `已处理 ${result.updated} 个后失败：${result.error}` : result.error)
+        if (result.updated > 0) await load()
+      }
     } finally {
       setBusy(false)
     }
@@ -179,7 +188,7 @@ export default function LinkHealthPage() {
           <Card>
             <CardHeader className="pb-2">
               <CardDescription>巡检覆盖</CardDescription>
-              <CardTitle className="text-2xl">{summary.coveragePct}%</CardTitle>
+              <CardTitle className="text-2xl">{summary.coveragePct === null ? '—' : `${summary.coveragePct}%`}</CardTitle>
             </CardHeader>
             <CardContent className="text-xs text-muted-foreground">
               已查 {summary.checkedSites} / 未查 {summary.uncheckedSites}
@@ -240,6 +249,11 @@ export default function LinkHealthPage() {
             </div>
           </div>
           {notice && <p className="pt-2 text-sm text-muted-foreground">{notice}</p>}
+          {data && typeof data.total === 'number' && data.total > data.items.length && (
+            <p className="pt-2 text-sm text-muted-foreground">
+              清单共 {data.total} 个坏站，当前展示前 {data.items.length} 个；处置后刷新即可看到下一批。
+            </p>
+          )}
         </CardHeader>
         <CardContent>
           {loading && !data ? (
@@ -311,7 +325,7 @@ export default function LinkHealthPage() {
                       </td>
                       <td className="py-2.5 pr-3 tabular-nums">{item.httpStatus ?? '—'}</td>
                       <td className="max-w-[220px] py-2.5 pr-3">
-                        <div className="text-xs">{ERROR_KIND_LABEL[item.errorKind] ?? item.errorKind}</div>
+                        <div className="text-xs">{(Object.hasOwn(ERROR_KIND_LABEL, item.errorKind) ? ERROR_KIND_LABEL[item.errorKind] : undefined) ?? item.errorKind}</div>
                         {item.error && (
                           <div className="truncate text-xs text-muted-foreground" title={item.error}>
                             {item.error}

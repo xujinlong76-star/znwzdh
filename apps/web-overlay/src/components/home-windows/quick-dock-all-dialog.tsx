@@ -176,6 +176,28 @@ export function QuickDockAllDialog({
               </div>
             </section>
           ) : null}
+
+          {/* 空区如实占位（fullscan-1211 ⑥）：文案承诺三源汇总，某源为空时
+              整区消失会让弹窗下半部空白、看起来像没加载完。 */}
+          {frequentVisits.length === 0 ? (
+            <section>
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Star className="h-3.5 w-3.5 text-primary" />
+                <span>我的常用 (0)</span>
+              </h3>
+              <p className="text-xs text-muted-foreground">暂无高频访问记录，多打开几次常用站就会出现在这里。</p>
+            </section>
+          ) : null}
+
+          {recentVisits.length === 0 ? (
+            <section>
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <History className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>最近访问 (0)</span>
+              </h3>
+              <p className="text-xs text-muted-foreground">暂无最近访问足迹，从站内打开的站点会记在这里。</p>
+            </section>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

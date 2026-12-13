@@ -7,6 +7,7 @@
  */
 
 import { toDate } from '@/lib/seo/sitemap-entries'
+import { AUTHOR_KEY_RE } from '@/lib/plugins/author-key'
 
 export interface SitemapPluginRef {
   slug: string
@@ -64,9 +65,6 @@ export function pluginSitemapEntries(
 
   return entries
 }
-
-/** 作者 key 与 API 校验同构（sha256 前 24 位十六进制） */
-const AUTHOR_KEY_RE = /^[a-f0-9]{8,64}$/i
 
 /**
  * 公开作者页条目：从已上架插件反推作者，而不是要求中枢另开作者清单接口。

@@ -20,7 +20,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { createHash } from "node:crypto";
-import { evaluateInstanceWrite, type AuthzRequirement } from "@navhub/core";
+import { evaluateInstanceRead, evaluateInstanceWrite, type AuthzRequirement } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import { assertIdentitySecurity } from "./security-readiness.ts";
 import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts";
@@ -692,7 +692,15 @@ export async function buildServer(ctx: AppContext) {
     const policy = (req.routeOptions?.config as { cache?: CachePolicy } | undefined)?.cache;
     const isGetLike = req.method === "GET" || req.method === "HEAD";
     if (!isGetLike || !policy || reply.statusCode !== 200) {
-      reply.header("cache-control", "no-store");
+      // 安全默认仍是 no-store，但 handler 已显式声明的 Cache-Control 不再
+      // 无条件覆盖（2026-12-12 深审）：图标/截图资产按分支写了不同 TTL
+      // （真实图 7 天、字母兜底 1 小时），单值 route config 表达不了，
+      // 此前全被改写成 no-store，浏览器每次都回源、强缓存形同虚设。
+      // 显式声明是代码级决策（全仓手写 public 的只有资产两处，均无身份
+      // 数据）；未声明的路由照旧 no-store，防启发式缓存的安全默认不变。
+      if (!reply.getHeader("cache-control")) {
+        reply.header("cache-control", "no-store");
+      }
       return payload;
     }
     // private：避免共享代理（CDN/nginx）把不同用户/不同 token 的响应串在一起。
@@ -834,6 +842,7 @@ export async function buildServer(ctx: AppContext) {
             ownerScoped: Boolean(auth.ownerIdentity),
             required: required as AuthzRequirement,
             path: req.url,
+            method: req.method,
           });
           if (!openDecision.allowed) {
             void ctx.repo
@@ -849,6 +858,30 @@ export async function buildServer(ctx: AppContext) {
                 // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
               });
             reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
+            return;
+          }
+          // 开放模式同等适用实例读面守卫（C2-F2 残余：此前开放模式个人
+          // 令牌分支只拦写、不拦读，read 档可读全部运维面）。
+          const openReadDecision = evaluateInstanceRead({
+            ownerScoped: Boolean(auth.ownerIdentity),
+            required: required as AuthzRequirement,
+            path: req.url,
+            method: req.method,
+          });
+          if (!openReadDecision.allowed) {
+            void ctx.repo
+              .audit({
+                ip: req.ip,
+                actor: auth.actor,
+                actorKind: "user",
+                action: "auth.personal_token_instance_read",
+                target: openRecord.id,
+                diff: { path: req.url, required },
+              })
+              .catch(() => {
+                // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+              });
+            reply.send(sendError(reply, 403, undefined, "个人令牌只能读取公开目录数据，管理台与运维数据需要管理员凭据"));
             return;
           }
           void ctx.repo.touchApiToken(openRecord.id).catch(() => {
@@ -902,6 +935,26 @@ export async function buildServer(ctx: AppContext) {
     if (!token) {
       // public 路由匿名放行（开放模式行为不变；鉴权模式下持票挂载见下）
       if (required === "public") return;
+      // Web 层服务端取数（fullscan-1211 A-01）：/sites、sitemap、站点详情
+      // 相关推荐都由 Web 服务端 hubGet 直连中枢读 scope=read 的 /api/sites，
+      // 该路径不带 Bearer、只带内部流量头。此前内部头仅豁免限流，鉴权模式下
+      // 这批公开面取数恒 401 → hubGet 返回 null → /sites 整页 0 条。
+      // 有效内部 token 的 GET/HEAD 视同 read scope：只读、不放大到 write/admin；
+      // 浏览器侧 /api/hub 代理不得带该头（hub-internal-token.test.ts 钉住），
+      // 外部匿名请求仍走下面的 401。
+      if (
+        required === "read" &&
+        (req.method === "GET" || req.method === "HEAD") &&
+        isInternalTraffic(
+          req.headers[INTERNAL_TOKEN_HEADER] as string | string[] | undefined,
+          ctx.config.internalToken,
+        )
+      ) {
+        auth.actor = "internal-web";
+        auth.kind = "static";
+        auth.scopes = ["read"];
+        return;
+      }
       void auditAuthFailure("auth.missing_token", "缺少 Bearer token，要求 " + required);
       return reply.send(sendError(reply, 401, undefined, "缺少 Bearer token（该路由要求 " + required + " 权限）"));
     }
@@ -959,6 +1012,7 @@ export async function buildServer(ctx: AppContext) {
       ownerScoped: Boolean(auth.ownerIdentity),
       required: required as AuthzRequirement,
       path: req.url,
+      method: req.method,
     });
     if (!instanceWrite.allowed) {
       void auditAuthFailure(
@@ -967,6 +1021,24 @@ export async function buildServer(ctx: AppContext) {
         record.id,
       );
       return reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
+    }
+
+    // 个人令牌的 read 同理只覆盖公开目录读面（fullscan-1211 F2）：管理台
+    // 仪表盘/审计摘要/任务/指标/待审队列是实例运维数据，scope=read 的
+    // 声明不能让任意注册用户自建的只读令牌读走。
+    const instanceRead = evaluateInstanceRead({
+      ownerScoped: Boolean(auth.ownerIdentity),
+      required: required as AuthzRequirement,
+      path: req.url,
+      method: req.method,
+    });
+    if (!instanceRead.allowed) {
+      void auditAuthFailure(
+        "auth.personal_token_instance_read",
+        "个人令牌不得触达实例级运维读面：" + req.url,
+        record.id,
+      );
+      return reply.send(sendError(reply, 403, undefined, "个人令牌只能读取公开目录数据，管理台与运维数据需要管理员凭据"));
     }
 
     void ctx.repo.touchApiToken(record.id).catch(() => {

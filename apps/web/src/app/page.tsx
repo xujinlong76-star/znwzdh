@@ -1,6 +1,5 @@
 import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
-import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
@@ -186,11 +185,15 @@ function homeCardsPerGroup(): number {
 }
 
 /**
- * 首页首屏服务端渲染的分类数上限（默认 4 个主分类，其余水合后即时呈现）。
- * 超出的分类在客户端水合后即时挂载，控制 SSR HTML 体积在 4MB 预算哨兵以内。
+ * 首页首屏服务端渲染的分类数上限（默认 3 个主分类，其余滚动按需取数/水合后呈现）。
+ * A-12（2026-12-11 量测）：6,603 站种子库下 flight 978KB 占 HTML 75%，
+ * 首屏实际只露出 3 组卡片（2026-11-21 露出量测），第 4 组在折叠线以下，
+ * 其全量记录进 flight 纯属预载——改走与第 5 组相同的 LazyMount 按需取数，
+ * flight 约省 25%。2026-12-12 首页 resume 响应截断在 1.5MiB、完整 1.72MB，
+ * 4→3 瘦身亦为把完整响应压回截断点之下留余量（守卫 test/resume-shell-guard）。
  * 环境变量 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 可调；传 0 即全量 SSR。
  */
-const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 4;
+const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 3;
 
 // 读环境变量定首页首屏 SSR 分类数，非法值回默认。
 function homeInitialSsrCategories(): number {
@@ -224,7 +227,7 @@ async function loadDirectoryLinks() {
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const [categories, rawCounts] = await Promise.all([
-    loadCategories(3600),
+    loadCategories(300),
     // 与类目页的 404 判定同频：页面按 60s 的 active 搜索结果判「是否达标」，
     // 目录带若用 3600s 的计数，健康巡检一次抖动就会出现最长 1 小时的死链。
     loadActiveCategoryCounts(60),
@@ -317,7 +320,7 @@ async function loadHomeSeo() {
   let description = rawDesc;
   if (rawDesc.length < 60) {
     const [categories, rawCounts] = await Promise.all([
-      loadCategories(3600),
+      loadCategories(300),
       loadActiveCategoryCounts(60),
     ]);
     if (categories && rawCounts) {
@@ -428,9 +431,14 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const cinemaInitial: CinemaInitialData = {
     poster: cinemaPoster,
     dramaSites: Array.isArray(navigationItems) ? collectDramaSites(navigationItems) : [],
-    aiToolsCount: Array.isArray(navigationItems)
-      ? countCategorySites(navigationItems, "reg-ai-tools", "AI 工具")
-      : null,
+    // 横幅链向 /category/ai-tools，数字必须与分类页同源（中枢 active 口径，
+    // directoryLinks.count）；导航树口径含巡检失效站，会比分类页多出一截。
+    // 目录带取不到时才回退导航树计数，不编数字。
+    aiToolsCount:
+      directoryLinks.find((l) => l.slug === "ai-tools" || l.title === "AI 工具")?.count ??
+      (Array.isArray(navigationItems)
+        ? countCategorySites(navigationItems, "reg-ai-tools", "AI 工具")
+        : null),
     navStatus: Array.isArray(navigationItems) ? "done" : "failed",
   };
 
@@ -464,7 +472,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         initialCardDisplayMode={initialCardDisplayMode}
         cinemaInitial={cinemaInitial}
         pluginItems={featuredRes ? featuredRes.items : null}
-        pluginSpotlight={<HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />}
         degradedCatalog={degraded}
       />
       {origin ? (

@@ -852,7 +852,7 @@ export interface PluginListResponse {
     homepage: string | null;
     version: string;
     status: string;
-    reviewNote: string | null;
+    reviewNote?: string | null;
     reviewedAt: number | null;
     source: string;
     installCount: number;
@@ -3523,7 +3523,7 @@ export interface LinkHealthOverviewResponse {
     totalSites: number;
     checkedSites: number;
     uncheckedSites: number;
-    coveragePct: number;
+    coveragePct: number | null;
     brokenCount: number;
     failingCount: number;
     failThreshold: number;
@@ -3654,7 +3654,7 @@ export interface SiteAuditScanResponse {
     totalSites: number;
     activeCount: number;
     brokenCount: number;
-    healthScore: number;
+    healthScore: number | null;
     issues: {
       siteId: string;
       url: string;

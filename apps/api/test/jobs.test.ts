@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { JobRunner, backoffMs, jobEventBus, previewDataRetention, type JobEventPayload } from "../src/jobs.ts";
+import { JobRunner, DEFAULT_CRON_SCHEDULES, backoffMs, jobEventBus, previewDataRetention, type JobEventPayload } from "../src/jobs.ts";
 import { refreshUserProfile } from "../src/profile-service.ts";
 
 let dir: string;
@@ -623,22 +623,60 @@ describe("个性化画像服务", () => {
     expect(checkRow).toBeUndefined();
   });
 
-  // 这条用例要真的跑一遍内置周期任务（含外链探活），实测 18.5s —— 默认 5s 必然超时。
-  // 不要为了「跑得快」把它裁掉：它守的是「cron 水位已更新就不重复入队」，
-  // 而重复入队会在生产上表现为任务风暴，是安静但致命的一类问题。
+  // 它守的是「cron 水位已更新就不重复入队」，而重复入队会在生产上
+  // 表现为任务风暴，是安静但致命的一类问题。
+  // 密封口径（2026-12-13 CI 双红根因）：旧写法让首轮 tick 把排期表
+  // 全部 kind 真跑一遍，其中 plugin_url_health（169 条外链探活，CI
+  // 实测单项 ~36s）+ hotlist/drama×4/crawl_*/tap_sync 等出网 kind
+  // 串行叠加必然冲破 60s；超时后残留后台 tick 还占单实例锁，连累
+  // 下一条 jobEventBus 用例的 tick 被跳过（同根因双红，2026-11-17
+  // 已出现过一次）。出网 handler 各有专属用例，这里只验排期语义：
+  // 把出网 kind 的水位预置为「刚跑过」，只留纯本地 kind 到期真跑，
+  // 并断言入队集合恰为到期集（未到期 kind 一条都不许入队，守卫
+  // 比旧写法更严），排空后再 tick 必须零处理。
   it("enableCron 模式在 tick 时自动调度内置周期任务", async () => {
+    const localKinds = new Set([
+      "recompute_rank",
+      "search_ctr_aggregate",
+      "purge_trash",
+      "token_audit",
+      "taxonomy_audit",
+      "plugin_governance",
+      // data_retention 不入到期集：前序用例可能留有同 kind 活任务，
+      // enqueueJobIfAbsent 按 kind 去重会合法地不新入队，集合断言失真。
+      "user_data_audit",
+    ]);
+    const dueKinds = DEFAULT_CRON_SCHEDULES.map((s) => s.kind).filter((k) =>
+      localKinds.has(k),
+    );
+    expect(dueKinds.length).toBe(localKinds.size);
+    const now = Date.now();
+    for (const schedule of DEFAULT_CRON_SCHEDULES) {
+      if (!localKinds.has(schedule.kind)) {
+        await ctx.repo.setSystemState(`cron:last_run:${schedule.kind}`, now);
+      }
+    }
+    const beforeIds = new Set(
+      (await ctx.repo.listJobs(undefined, 500)).map((j) => j.id),
+    );
+
     const runner = new JobRunner(ctx, { enableCron: true });
     const tickRes = await runner.tick();
     expect(tickRes.processed).toBeGreaterThan(0);
 
-    // 排期表已超过单轮 maxPerTick（10 条）：首轮未必能跑完所有到期任务，
-    // 先排空残留，再断言水位已更新不会重复入队。
+    // 排空残留，再断言水位已更新不会重复入队。
     for (let i = 0; i < 3; i++) {
       const res = await runner.tick();
       if (res.processed === 0) break;
     }
 
-    // 再次 tick 时，由于 cron 水位已更新且未到间隔，不会重复入队大量任务
+    const enqueuedKinds = (await ctx.repo.listJobs(undefined, 500))
+      .filter((j) => !beforeIds.has(j.id))
+      .map((j) => j.kind)
+      .sort();
+    expect(enqueuedKinds).toEqual([...dueKinds].sort());
+
+    // 再次 tick 时，由于 cron 水位已更新且未到间隔，不会重复入队
     const secondTick = await runner.tick();
     expect(secondTick.processed).toBe(0);
   }, 60_000);

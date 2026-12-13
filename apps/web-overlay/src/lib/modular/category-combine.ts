@@ -60,6 +60,13 @@ export interface CategoryNode {
 }
 
 /** 用户自建分类 → 导航分类形状 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function customCategoriesToNavigation(custom: CustomCategoryLike[]): CategoryNode[] {
   return custom.map((c) => ({
     id: c.id,
@@ -123,7 +130,7 @@ export function combineAndSortCategories(args: CombineArgs): CategoryView {
   const categoryTitleMap: Record<string, string> = {}
   const allCategoryIds: string[] = []
   for (const cat of combined) {
-    categoryTitleMap[cat.id] = cat.title
+    setOwnRecordValue(categoryTitleMap, cat.id, cat.title)
     allCategoryIds.push(cat.id)
   }
 
@@ -133,9 +140,9 @@ export function combineAndSortCategories(args: CombineArgs): CategoryView {
     const movedMap: Record<string, CategoryItemNode[]> = {}
     const extractMoved = (items: CategoryItemNode[], currentContainerId: string): CategoryItemNode[] =>
       items.filter((item) => {
-        const targetId = siteCategoryOverrides[item.id]
+        const targetId = Object.hasOwn(siteCategoryOverrides, item.id) ? siteCategoryOverrides[item.id] : undefined
         if (targetId && targetId !== currentContainerId) {
-          if (!movedMap[targetId]) movedMap[targetId] = []
+          if (!Array.isArray(movedMap[targetId])) setOwnRecordValue(movedMap, targetId, [])
           movedMap[targetId]!.push(item)
           return false
         }
@@ -155,12 +162,12 @@ export function combineAndSortCategories(args: CombineArgs): CategoryView {
         return { ...cat, items: remainingDirect, subCategories: nextSubs }
       })
       .map((cat) => {
-        const incomingDirect = movedMap[cat.id] || []
+        const incomingDirect = Array.isArray(movedMap[cat.id]) ? movedMap[cat.id] : []
         const currentItems = Array.isArray(cat.items) ? cat.items : []
         const rawSubs = Array.isArray(cat.subCategories) ? cat.subCategories : []
         let subsChanged = false
         const nextSubs = rawSubs.map((sub) => {
-          const incomingSub = movedMap[sub.id] || []
+          const incomingSub = Array.isArray(movedMap[sub.id]) ? movedMap[sub.id] : []
           if (incomingSub.length === 0) return sub
           subsChanged = true
           const curSubItems = Array.isArray(sub.items) ? sub.items : []

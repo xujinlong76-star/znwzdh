@@ -28,7 +28,7 @@ export interface ClusteringResult {
   totalItems: number;
   clusterCount: number;
   clusters: GeneratedCluster[];
-  averageCohesion: number;
+  averageCohesion: number | null;
 }
 
 /**
@@ -255,7 +255,7 @@ export function autoClusterSites(
   targetK = 3
 ): ClusteringResult {
   if (items.length === 0) {
-    return { totalItems: 0, clusterCount: 0, clusters: [], averageCohesion: 100 };
+    return { totalItems: 0, clusterCount: 0, clusters: [], averageCohesion: null };
   }
 
   const k = Math.max(1, Math.min(targetK, items.length));
@@ -315,9 +315,10 @@ export function autoClusterSites(
     });
   }
 
+  // 无簇时平均凝聚度无意义：记 null，不报满分 100
   const avgCohesion = generatedClusters.length > 0
     ? Math.round(totalCohesion / generatedClusters.length)
-    : 100;
+    : null;
 
   return {
     totalItems: items.length,

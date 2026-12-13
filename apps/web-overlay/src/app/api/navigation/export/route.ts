@@ -1,3 +1,4 @@
+import { apiInternalError } from '@/lib/api-error'
 import { NextResponse } from 'next/server'
 import { verifyAdminSession } from '@/lib/auth'
 import { getFileContent } from '@/lib/github'
@@ -29,6 +30,6 @@ export async function GET() {
     })
   } catch (error) {
     console.error('导出导航备份失败:', error)
-    return NextResponse.json({ error: '导出导航备份失败', details: (error as Error).message }, { status: 500 })
+    return apiInternalError('navigation/export/route.ts', error, '导出导航备份失败')
   }
 }

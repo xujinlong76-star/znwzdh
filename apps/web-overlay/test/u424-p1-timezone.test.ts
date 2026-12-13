@@ -80,7 +80,7 @@ const P1_OVERLAY: Array<[string, number]> = [
   ['src/components/plugins/plugin-version-timeline.tsx', 1],
   ['src/components/video-player-page.tsx', 1],
   ['src/components/video-player-side-panel.tsx', 1],
-  ['src/components/video-offline-manager.tsx', 1],
+  // video-offline-manager 已无日期渲染（M3 离线清单统一后移除），不再登记
   ['src/components/video-slide-deck-viewer.tsx', 1],
   ['src/lib/video-frame-clipper.ts', 1],
   ['src/lib/video-transcript-sync.ts', 1],
@@ -114,10 +114,10 @@ describe('U-424 P1：源码锁死 timeZone（与 U-285 / U-419 / P0 口径一致
     ).toBe(2)
   })
 
-  it('55 处总数对得上清单（overlay 47 + core 6 + api 2）', () => {
+  it('54 处总数对得上清单（overlay 46 + core 6 + api 2；video-offline-manager 日期渲染已移除，#619 删除批再减 1 处）', () => {
     const overlayTotal = P1_OVERLAY.reduce((sum, [, count]) => sum + count, 0)
-    expect(overlayTotal).toBe(47)
-    expect(overlayTotal + 6 + 2).toBe(55)
+    expect(overlayTotal).toBe(46)
+    expect(overlayTotal + 6 + 2).toBe(54)
   })
 
   it('P1 文件里不再有无时区的 zh-CN 日期型 toLocale 调用', () => {

@@ -855,7 +855,8 @@ ${candidateContext}
     }
 
     if (sitesToCluster.length === 0) {
-      return { totalItems: 0, clusterCount: 0, clusters: [], averageCohesion: 100 };
+      // 与成功分支同信封；空集凝聚度记 null，不报满分
+      return { ok: true, result: { totalItems: 0, clusterCount: 0, clusters: [], averageCohesion: null } };
     }
 
     const result = autoClusterSites(sitesToCluster, body.data.targetK);

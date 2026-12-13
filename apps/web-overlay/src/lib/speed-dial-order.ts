@@ -84,7 +84,7 @@ export function computeSpeedDialSites(args: ComputeSpeedDialSitesArgs): SpeedDia
   }
 
   // 3. 与工作区联动匹配 Top 9 核心工具
-  const keywords = WORKSPACE_KEYWORDS[activeWorkspace] || WORKSPACE_KEYWORDS.all
+  const keywords = (Object.hasOwn(WORKSPACE_KEYWORDS, activeWorkspace) ? WORKSPACE_KEYWORDS[activeWorkspace] : undefined) || WORKSPACE_KEYWORDS.all
   for (const kw of keywords) {
     if (pinned.length >= SPEED_DIAL_LIMIT) break
     const match = allSites.find((s) => s?.title?.toLowerCase().includes(kw))
@@ -94,12 +94,28 @@ export function computeSpeedDialSites(args: ComputeSpeedDialSitesArgs): SpeedDia
     }
   }
 
-  // 4. 若数量仍未凑齐 9 个，以高质量兜底站点补足
+  // 4. 兜底补位（A16）：按一级类目轮转取站，而不是顺着 allSites 的类目
+  // 分组顺序连取——旧实现给新访客的坞塞满第一个类目的前 9 站，与正下方
+  // 类目区逐卡重复。轮转后坞是跨类目的速览带；无 groupKey 时退回顺序补位。
+  const groups = new Map<string, DialSite[]>()
   for (const s of allSites) {
-    if (pinned.length >= SPEED_DIAL_LIMIT) break
-    if (!seenIds.has(s.id)) {
-      pinned.push(s)
-      seenIds.add(s.id)
+    const key = s.groupKey ?? ''
+    const list = groups.get(key) ?? []
+    list.push(s)
+    groups.set(key, list)
+  }
+  const groupLists = [...groups.values()]
+  let progressed = true
+  while (pinned.length < SPEED_DIAL_LIMIT && progressed) {
+    progressed = false
+    for (const list of groupLists) {
+      if (pinned.length >= SPEED_DIAL_LIMIT) break
+      const next = list.find((s) => !seenIds.has(s.id))
+      if (next) {
+        pinned.push(next)
+        seenIds.add(next.id)
+        progressed = true
+      }
     }
   }
 

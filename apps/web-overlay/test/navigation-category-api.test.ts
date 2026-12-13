@@ -29,6 +29,12 @@ const seenPaths: string[] = [];
 
 const server: Server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
+  // 老路由走 loadNavigationForWrite，先读乐观并发版本号（真中枢有此端点）
+  if (url.pathname === "/api/storage/version") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ version: VERSION }));
+    return;
+  }
   if (url.pathname !== "/api/storage") {
     res.writeHead(404).end();
     return;

@@ -9,12 +9,12 @@
  *
  * 这里的语义：
  *   1. 每轮重试都**重新读**最新数据（不是复用第一次的快照）；
- *   2. 用 `getStorageVersion` 拿到当前版本，写入时带 `ifVersion`；
+ *   2. 用 `getStorageVersionStrict` 拿到当前版本，写入时带 `ifVersion`；
  *   3. 版本冲突（409）不是错误，而是「有人比我快」——重放一次即可；
  *   4. 适配器不支持版本（github / sqlite 返回 null）时自动降级为无版本写入，
  *      与改造前行为一致，不会因为拿不到版本就写不进去。
  */
-import { commitFile, getFileContent, getStorageVersion, readStorageFresh } from './github'
+import { commitFile, getFileContent, getStorageVersionStrict, readStorageFresh } from './github'
 import { evaluateVideoShrink, isVersionConflict, isVideoShrinkBlock, VIDEO_SHRINK_KEEP_RATIO } from './video-write-guard'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
@@ -47,13 +47,17 @@ export function countVideoLibraryItems(data: NavigationData): number {
 }
 
 /** 读取视频库，并把结构收敛成「一定存在 navigationItems 数组」 */
-export async function readVideoLibrary(options: { fresh?: boolean } = {}): Promise<NavigationData> {
+export async function readVideoLibrary(options: { fresh?: boolean; strictFresh?: boolean } = {}): Promise<NavigationData> {
   let raw: NavigationData | null = null
   if (options.fresh) {
-    raw = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH).catch(() => {
-      /* 实时读取失败时回退到默认缓存读取，避免整站崩溃 */
+    raw = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH).catch((err) => {
+      // 写路径 strictFresh：新鲜读失败绝不回退缓存基线配 fresh 版本覆盖并发写
+      if (options.strictFresh) throw err
       return null
     })
+  }
+  if (options.strictFresh && raw === null) {
+    throw new Error('视频库新鲜读为空（缺失或损坏），写路径拒绝回退基线覆盖')
   }
   if (!raw) {
     raw = ((await getFileContent(VIDEOS_FILE_PATH)) as NavigationData | null | undefined) ?? null
@@ -90,8 +94,9 @@ export async function mutateVideoLibrary<T>(
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     // 写前必须读最新（fresh: true）：冲突意味着别人改过，复用旧快照只会再次冲突
-    const data = await readVideoLibrary({ fresh: true })
-    const version = await getStorageVersion(VIDEOS_FILE_PATH)
+    // 先取版本再读内容：stale 内容 + fresh 版本会击败 CAS 静默覆盖并发写
+    const version = await getStorageVersionStrict(VIDEOS_FILE_PATH)
+    const data = await readVideoLibrary({ fresh: true, strictFresh: true })
     const plan = await mutate(data)
     if (plan.skip) return { ok: true, result: plan.result, attempts: attempt }
 
@@ -147,15 +152,18 @@ export async function appendReplacementHistory(
 ): Promise<void> {
   if (records.length === 0) return
   for (let attempt = 1; attempt <= 3; attempt++) {
+    const version = await getStorageVersionStrict(REPLACEMENTS_FILE_PATH)
     // 独立历史文件可能还不存在（首次采集 / 刚升级）：读失败一律按「没有记录」处理，
     // 后面会以空数组为基底新建文件。吞掉异常是安全的，因为「读不到」与「空」在这里等价。
-    const current = (await getFileContent(REPLACEMENTS_FILE_PATH).catch(() => { /* 见上：缺失即空 */ return null })) as
+    const current = (await readStorageFresh(REPLACEMENTS_FILE_PATH)) as
       | { records?: unknown[] }
       | unknown[]
       | null
+    if (version !== null && (current === null || !(Array.isArray(current) || Array.isArray(current.records)))) {
+      throw new Error('替换历史文件损坏或不可读，已拒绝覆盖')
+    }
     const existing = Array.isArray(current) ? current : Array.isArray(current?.records) ? current.records : []
-    const version = await getStorageVersion(REPLACEMENTS_FILE_PATH)
-    const merged = { version: 1, records: [...records, ...existing] }
+    const merged = { version: 1, records: [...records, ...existing].slice(0, 1000) }
     try {
       await commitFile(
         REPLACEMENTS_FILE_PATH,
@@ -184,11 +192,64 @@ export async function readReplacementHistory(): Promise<unknown[]> {
     | unknown[]
     | null
   const fromFile = Array.isArray(external) ? external : Array.isArray(external?.records) ? external.records : []
-  if (fromFile.length > 0) return fromFile
 
   const data = await readVideoLibrary().catch(() => ({ navigationItems: [] }) as NavigationData)
-  const inline = (data as { replacementHistory?: unknown[] }).replacementHistory
-  return Array.isArray(inline) ? inline : []
+  const inlineRaw = (data as { replacementHistory?: unknown[] }).replacementHistory
+  const inline = Array.isArray(inlineRaw) ? inlineRaw : []
+  if (fromFile.length === 0) return inline.filter((rec) => rec && typeof rec === 'object').sort((a, b) => Number((b as {timestamp?:number}).timestamp ?? 0) - Number((a as {timestamp?:number}).timestamp ?? 0))
+  // 两处合并按 id 去重（文件优先）：独立文件 append 失败时内联仍有记录，
+  // 只取一处会让徽标数与可回滚记录对不上（2026-12-12 实测 17 vs 52）
+  const byKey = new Map<string, Record<string, unknown>>()
+  for (const rec of [...fromFile, ...inline]) {
+    if (!rec || typeof rec !== 'object') continue
+    const r = rec as Record<string, unknown>
+    const key = typeof r?.id === 'string' ? r.id : JSON.stringify(rec)
+    const prev = byKey.get(key)
+    if (!prev) { byKey.set(key, r); continue }
+    // rolledBack 取或：任一副本已标记即视为已回滚，文件副本的 false
+    // 不能掩盖内联副本的 true（否则二次回滚重复复制，第 39 轮 P1）
+    byKey.set(key, { ...prev, rolledBack: Boolean(prev.rolledBack || r.rolledBack) })
+  }
+  // 按时间倒序：防循环窗口 slice 先见最新记录，弹窗亦最新在前
+  return [...byKey.values()].sort((a, b) => Number(b.timestamp ?? 0) - Number(a.timestamp ?? 0))
+}
+
+/** 把独立历史文件中的记录标记为已回滚（与内联记录同源同步）。 */
+export async function markReplacementRolledBack(
+  recordId: string,
+  options: { token?: string } = {},
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    // 先取版本再读内容：stale 内容 + fresh 版本会击败 CAS 静默覆盖并发 append
+    const version = await getStorageVersionStrict(REPLACEMENTS_FILE_PATH)
+    const current = (await readStorageFresh(REPLACEMENTS_FILE_PATH)) as
+      | { records?: unknown[] }
+      | unknown[]
+      | null
+    const existing = Array.isArray(current) ? current : Array.isArray(current?.records) ? current.records : []
+    let found = false
+    const records = existing.map((rec) => {
+      if ((rec as { id?: unknown })?.id !== recordId) return rec
+      found = true
+      return { ...(rec as Record<string, unknown>), rolledBack: true }
+    })
+    if (!found) return false
+    try {
+      await commitFile(
+        REPLACEMENTS_FILE_PATH,
+        JSON.stringify({ version: 1, records }, null, 2),
+        `[Video] Mark replacement ${recordId} rolled back`,
+        options.token,
+        1,
+        version ?? undefined,
+      )
+      return true
+    } catch (error) {
+      if (isVersionConflict(error) && attempt < 3) continue
+      throw error
+    }
+  }
+  return false
 }
 
 /** 从视频库里按 externalId（bvid / videoId）找条目，供采集去重 */

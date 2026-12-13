@@ -15,6 +15,8 @@ import {
   ERGONOMIC_BREAK_TIPS,
 } from '@/lib/video-pomodoro-engine'
 
+
+
 describe('Proposal [4]: Client-side Local RAG Search & Vector Index', () => {
   it('computes sparse embeddings and cosine similarity', () => {
     const vecA = generateSparseEmbedding('WebGPU 性能优化与着色器架构', 32)

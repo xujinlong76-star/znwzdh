@@ -48,7 +48,8 @@ describe('NumberDialBadge 本体', () => {
 
 describe('卡片三形态 + 坞芯片渲染点', () => {
   const card = overlaySource('src/components/navigation-card.tsx')
-  const dock = overlaySource('src/components/speed-dial-dock.tsx')
+  // D-07：speed-dial-dock 已删，坞芯片由 HomeQuickDock 承接（角标 inline 流内模式）
+  const dock = overlaySource('src/components/home-quick-dock.tsx')
 
   it('三形态各有一处 NumberDialBadge（紧凑图标角、标准与丰富卡片右上角）', () => {
     // 订正（2026-11-20 首屏瘦身）：标准卡与富卡的角标由图标/缩略图角标移至
@@ -61,9 +62,11 @@ describe('卡片三形态 + 坞芯片渲染点', () => {
 
   it('坞芯片有一处 NumberDialBadge，数字只取透传映射（无映射不渲染，不回退本列表下标）', () => {
     expect(dock).toContain('import { NumberDialBadge }')
-    expect(dock).toContain('dialDigitById?.get(site.id)')
+    // D-07 改靶：HomeQuickDock 映射形态为 dialDigitById?.get(s.id)，角标走 inline 流内模式
+    expect(dock).toContain('dialDigitById?.get(s.id)')
+    expect(dock).toContain('<NumberDialBadge digit={item.digit} inline />')
     expect(dock).not.toContain('?? index + 1')
-    expect(dock).not.toContain('dialDigitById?.get(site.id) ??')
+    expect(dock).not.toContain('dialDigitById?.get(s.id) ??')
   })
 
   it('角标定位：紧凑行在图标右下角，标准与富卡在卡片右上角星标左侧（top-2 right-11）', () => {
@@ -74,7 +77,9 @@ describe('卡片三形态 + 坞芯片渲染点', () => {
     expect(card).toContain('className="-bottom-1 -right-1"')
     expect(card).toContain('className="top-2 right-11')
     expect(card).not.toContain('className="bottom-1 right-1"')
-    expect(dock).toContain('className="-bottom-1 -right-1"')
+    // D-07 改靶：坞芯片角标为 inline 流内模式，不再绝对定位在图标右下
+    expect(dock).toContain('<NumberDialBadge digit={item.digit} inline />')
+    expect(dock).not.toContain('-bottom-1 -right-1')
   })
 
   it('角标父级是 relative 的图标盒，不碰右上操作药丸（z-20）与左上置顶徽标', () => {
@@ -94,7 +99,8 @@ describe('卡片三形态 + 坞芯片渲染点', () => {
     expect(card).toMatch(/-bottom-1 -right-1/)
     expect(card).toMatch(/top-2 right-11/)
     expect(card).not.toMatch(/NumberDialBadge[^>]*(?:left-\d|-left-\d)/) // 角标不落在左侧徽标区
-    expect(dock).toMatch(/\brelative z-20\b/) // 操作药丸层级在上，角标默认层不抢
+    // D-07 改靶：坞芯片是 relative 的 inline-flex 胶囊，角标 inline 流内、不抢层级
+    expect(dock).toMatch(/group relative inline-flex min-h-11/)
   })
 
   it('主锚点 aria-keyshortcuts 按有无快拨位动态拼接', () => {
@@ -119,14 +125,17 @@ describe('卡片三形态 + 坞芯片渲染点', () => {
 describe('映射唯一口径：navigation-content 算一次，处处透传', () => {
   const content = overlaySource('src/components/navigation-content.tsx')
   const section = overlaySource('src/components/navigation-category-section.tsx')
-  const dock = overlaySource('src/components/speed-dial-dock.tsx')
+  // D-07：speed-dial-dock 已删，坞由 HomeQuickDock 承接（只收 speedSites 透传，不再自算）
+  const dock = overlaySource('src/components/home-quick-dock.tsx')
   const order = overlaySource('src/lib/speed-dial-order.ts')
 
-  it('上限是 9（SPEED_DIAL_LIMIT），坞与映射共用 computeSpeedDialSites', () => {
+  it('上限是 9（SPEED_DIAL_LIMIT），映射共用 computeSpeedDialSites（坞不再重算）', () => {
     expect(order).toContain('export const SPEED_DIAL_LIMIT = 9')
     expect(order).toContain('export function computeSpeedDialSites')
     expect(content).toContain('computeSpeedDialSites({')
-    expect(dock).toContain('computeSpeedDialSites({')
+    // D-07 改靶：旧坞自调 computeSpeedDialSites 重算；HomeQuickDock 只收透传 speedSites
+    expect(dock).not.toContain('computeSpeedDialSites({')
+    expect(dock).toContain('speedSites')
     expect(dock).not.toContain('WORKSPACE_KEYWORDS[activeWorkspace]')
   })
 

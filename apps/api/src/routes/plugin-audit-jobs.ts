@@ -65,6 +65,13 @@ export function registerPluginAuditJobRoutes(app: FastifyInstance, ctx: AppConte
       if (urls.length > maxSample) {
         return reply.code(400).send({ ok: false, error: "too_many_urls", message: `一次最多 ${maxSample} 条` })
       }
+      // 可见性门禁（第 33 轮 F5，与 GET 详情同口径）：插件不存在或对调用方
+      // 不可见（未上架且非作者/管理员）一律按「插件不存在」404，不泄漏存在性；
+      // 不给不存在的 slug 排任务，免得任务行变成孤儿且列表侧恒不可见。
+      const plugin = await ctx.repo.getPluginBySlug(slug)
+      if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
+        return reply.code(404).send({ ok: false, error: "plugin_not_found", message: "插件不存在" })
+      }
       const queue = getAuditQueue(ctx.repo)
       const job = await queue.enqueue({ slug, urls })
       // 不 await：任务由 JobRunner 在后台跑，客户端靠 GET /jobs/:id 轮询进度；
@@ -115,6 +122,12 @@ export function registerPluginAuditJobRoutes(app: FastifyInstance, ctx: AppConte
       if (!id) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
       const existing = await queue.get(id)
       if (!existing) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
+      // 可见性门禁（第 33 轮 F5，与 GET 详情同口径）：所属包对调用方不可见时
+      // 按「任务不存在」404，持 write 凭据者也不能取消他人包的任务。
+      const plugin = await ctx.repo.getPluginBySlug(existing.slug)
+      if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
+        return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
+      }
       if (existing.state === "done") {
         return sendError(reply, 409, JOB_NOT_CANCELLABLE, "任务已完成，不可取消")
       }
@@ -138,6 +151,12 @@ export function registerPluginAuditJobRoutes(app: FastifyInstance, ctx: AppConte
       if (!id) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
       const existing = await queue.get(id)
       if (!existing) return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
+      // 可见性门禁（第 33 轮 F5，与 GET 详情同口径）：所属包对调用方不可见时
+      // 按「任务不存在」404，持 write 凭据者也不能重试他人包的任务。
+      const plugin = await ctx.repo.getPluginBySlug(existing.slug)
+      if (!plugin || !isPluginVisibleToCaller(ctx, request, plugin)) {
+        return sendError(reply, 404, URL_HEALTH_JOB_NOT_FOUND, "任务不存在")
+      }
       const job = await queue.retry(id)
       if (!job) return sendError(reply, 409, JOB_NOT_RETRYABLE, "任务不可重试（已完成或超过轮次上限）")
       // 重试后立刻拉起消费（退避到期后认领），避免等下一次 tick

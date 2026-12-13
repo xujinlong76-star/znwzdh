@@ -56,6 +56,12 @@ import { safeDecodeParam, badRequest, notFound, identityTrusted, requestIdentity
 import { scanManifestStaticUrls } from "../ai-plugin-auditor.ts";
 import { denyNonPublishedPlugin, isPluginVisibleToCaller } from "./plugin-presentation.ts";
 import { sendError } from "../error-envelope.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。
+ * （第 33 轮 F1：合并 e838fc7a4 时 main 的此硬化被分支旧版覆盖丢失，恢复。） */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /** 单次体检抽样上限（防滥用：一次打几百条外部请求会伤人也伤己） */
 const MAX_SAMPLE = 100
@@ -805,13 +811,13 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
 
       for (const row of rows) {
         const slug = String(row.target || "")
-        if (!slug || summaries[slug]) continue
+        if (!slug || (Object.hasOwn(summaries, slug) && summaries[slug])) continue
         try {
           const diff = typeof row.diff === "string" ? JSON.parse(row.diff) : row.diff
           if (diff && typeof diff === "object" && !Array.isArray(diff)) {
             if (diff.stale === true) {
               // 治愈后写入的「待复检」：只带清单规模，健康计数一律为 null
-              summaries[slug] = {
+              setOwnRecordValue(summaries, slug, {
                 auditedAt: null,
                 stale: true,
                 healedAt: num(diff.healedAt),
@@ -822,10 +828,10 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
                 suspiciousCount: null,
                 brokenCount: null,
                 reachability: null,
-              }
+              })
               continue
             }
-            summaries[slug] = {
+            setOwnRecordValue(summaries, slug, {
               auditedAt: Number(row.created_at ?? 0),
               stale: false,
               healedAt: null,
@@ -836,7 +842,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
               suspiciousCount: num(diff.suspicious) ?? 0,
               brokenCount: num(diff.broken),
               reachability: num(diff.reachability),
-            }
+            })
           }
         } catch {
           // ignore parse errors
@@ -1905,6 +1911,15 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const packUrls = new Set((plugin.manifest.payload as SitePackPayload).sites.map((s) => s.url))
       if (!packUrls.has(targetUrl) && body.allowExternal !== true) {
         return badRequest(reply, "该 URL 不属于此插件包；如确需诊断外部地址，请显式传 allowExternal=true")
+      }
+      // 包外任意 URL 深度诊断是探活预言机 + 审计写入面（C2-F2 残余）：
+      // allowExternal 只对 write/admin 凭据开放，read 档（含个人只读令牌）
+      // 只能诊断包内站点。（第 33 轮 F2：此门禁在合并 e838fc7a4 中丢失，恢复。）
+      if (!packUrls.has(targetUrl)) {
+        const scopes = req.auth?.scopes ?? []
+        if (!scopes.includes("write") && !scopes.includes("admin")) {
+          return badRequest(reply, "诊断包外地址需要 write 或 admin 凭据")
+        }
       }
 
       // 写深度诊断审计记录：slug、URL 与差异详情一并入 audit 表

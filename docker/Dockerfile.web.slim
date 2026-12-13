@@ -66,9 +66,12 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 # standalone 自带最小 node_modules 与 server.js，不含 pnpm / 源码 / 构建缓存 / 上游 tarball 工具
-# 未设 outputFileTracingRoot 时，Next 把 standalone 目录按 workspace 根布局生成：
-# /app/server.js + /app/apps/web/.next/... + /app/node_modules（最小闭包）。
-COPY --from=builder /app/.next/standalone ./
+# 未设 outputFileTracingRoot 时，Next 按 workspace 根（pnpm-lock.yaml 所在 /app）布局生成：
+# 产物在 /app/apps/web/.next/standalone，内含 apps/web/server.js + apps/web/.next/... + node_modules（最小闭包）。
+# standalone 不含 public/ 与 .next/static，须另行拷入，否则 favicon/logo/sw.js/PWA 图标与静态 chunk 整组 404。
+COPY --from=builder /app/apps/web/.next/standalone ./
+COPY --from=builder /app/apps/web/public ./apps/web/public
+COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
 # session secret 共享卷自举（与默认镜像同口径，但不依赖 pnpm）
 COPY docker/entrypoint-web-standalone.sh /usr/local/bin/navhub-web-entrypoint
 RUN chmod +x /usr/local/bin/navhub-web-entrypoint \

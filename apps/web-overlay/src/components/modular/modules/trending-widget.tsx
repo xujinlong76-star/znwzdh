@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { fetchTrending } from '@/lib/navhub-api/catalog';
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 
 /**
  * 热度榜小卡。
@@ -187,13 +188,7 @@ export function TrendingWidget() {
           rows.map((site, index) => {
             const metric = rowMetric(site.heat, site.visits)
             return (
-              <a
-                key={site.id}
-                href={safeHref(site.url)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between gap-2 p-1.5 rounded-lg hover:bg-muted/50 transition-colors group"
-              >
+              <SiteOutboundLink key={site.id} siteId={site.id} title={site.title} href={safeHref(site.url)} className="flex items-center justify-between gap-2 p-1.5 rounded-lg hover:bg-muted/50 transition-colors group" rel="noopener noreferrer">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
                     className={`w-4 h-4 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
@@ -231,7 +226,7 @@ export function TrendingWidget() {
                   {metric.kind === 'heat' && <TrendingUp className="w-3 h-3 text-amber-500" />}
                   <span>{metric.text}</span>
                 </div>
-              </a>
+              </SiteOutboundLink>
             )
           })
         )}

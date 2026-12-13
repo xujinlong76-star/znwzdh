@@ -113,4 +113,25 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
     expect(decideHubRequest(['plugins', 'url-health', 'jobs'], 'POST').access).toBe('admin')
     expect(decideHubRequest(['plugins', 'url-health', 'metrics'], 'GET').access).toBe('admin')
   })
+
+  // 2026-12-12 深审：参数路由互相重叠时，网关此前按生成表顺序取第一条，
+  // 与中枢 Fastify 的「静态段优先于参数段」不一致——
+  // DELETE /api/plugins/taps/install 上游命中 admin 的 taps/:id（id=install），
+  // 网关却先命中 public 的 :slug/install 匿名放行；反向地
+  // GET /api/plugins/author/health 上游命中 public 的 author/:key，
+  // 网关却先命中 read 的 :slug/health 把匿名作者页误拦成管理员。
+  it('参数路由重叠按静态段特异性判决（与上游路由一致）', () => {
+    const delInstall = decideHubRequest(['plugins', 'taps', 'install'], 'DELETE')
+    expect(delInstall.access).toBe('admin')
+    expect(delInstall.route?.path).toBe('/api/plugins/taps/:id')
+    const delStar = decideHubRequest(['plugins', 'taps', 'star'], 'DELETE')
+    expect(delStar.access).toBe('admin')
+    expect(delStar.route?.path).toBe('/api/plugins/taps/:id')
+    const authorHealth = decideHubRequest(['plugins', 'author', 'health'], 'GET')
+    expect(authorHealth.access).toBe('public')
+    expect(authorHealth.route?.path).toBe('/api/plugins/author/:key')
+    // 非重叠的同族路径不受影响
+    expect(decideHubRequest(['plugins', 'demo', 'install'], 'DELETE').access).toBe('public')
+    expect(decideHubRequest(['plugins', 'demo', 'health'], 'GET').access).toBe('admin')
+  })
 })

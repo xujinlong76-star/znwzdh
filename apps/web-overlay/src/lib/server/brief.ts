@@ -234,7 +234,9 @@ export async function loadBriefHistoryCached(
   }
 }
 
-/** 毫秒戳 → 上海时间 HH:mm（展示「更新于 / 生成于」；显式时区，不随服务器 TZ 漂移） */
+/** 毫秒戳 → 上海时间 HH:mm（展示「更新于 / 生成于」；固定 Asia/Shanghai
+ * 并由调用方标注时区，不随服务器 TZ 漂移——fullscan-1211 ⑨：UTC 服务器上
+ * 曾显示错位 8 小时的裸时钟；实现收口到 relative-time.formatShanghaiClock） */
 export function formatClock(ts: number | null): string | null {
   return formatShanghaiClock(ts)
 }

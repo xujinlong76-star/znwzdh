@@ -26,6 +26,7 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   drama_update_check: {},
   drama_calendar_refresh: {},
   drama_rankings_refresh: {},
+  drama_unified_refresh: {},
   plugin_url_health: {},
   plugin_seed_sync: {},
   plugin_tap_sync: { tapId: "tap-1" },

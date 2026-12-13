@@ -1,5 +1,6 @@
 import type { SiteConfig, SiteInfo } from '@/types/site'
-import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationItemRaw, NavigationSubItem, NavigationSubItemRaw, VideoConfig } from '@/types/navigation'
+import type { NavigationData, NavigationDataRaw, NavigationItem, NavigationItemRaw, NavigationSubItem, NavigationSubItemRaw, VideoConfig, VideoPlatformType } from '@/types/navigation'
+import { VIDEO_PLATFORM_REGISTRY } from '@/lib/video-platform-registry'
 
 /**
  * 已知死路径的品牌资产（58q8 巡检 ④）：上游默认图从未进过仓库，
@@ -63,7 +64,8 @@ export function processSiteData(siteDataRaw: SiteInfo): SiteConfig {
 }
 
 /**
- * 处理单个导航子项：视频类型只认 bilibili/youtube（非法回退 bilibili），缺省字段直接省略不写 undefined，避免首屏 payload 膨胀。
+ * 处理单个导航子项：视频类型按平台注册表校验（vimeo/ted 等如实保留，
+ * 未知/原型名回退 custom，绝不冒充 bilibili），缺省字段直接省略不写 undefined，避免首屏 payload 膨胀。
  * @param item 导航子项原始数据
  * @returns 规范化后的导航子项
  */
@@ -71,9 +73,11 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
     let videoConfig: VideoConfig | undefined = undefined
 
     if (item.videoConfig) {
-        const validType = (item.videoConfig.type === 'bilibili' || item.videoConfig.type === 'youtube')
-            ? item.videoConfig.type as 'bilibili' | 'youtube'
-            : 'bilibili' // default fallback
+        const rawType = item.videoConfig.type
+        const validType: VideoPlatformType =
+            typeof rawType === 'string' && Object.hasOwn(VIDEO_PLATFORM_REGISTRY, rawType)
+                ? (rawType as VideoPlatformType)
+                : 'custom'
 
         videoConfig = {
             type: validType,
@@ -131,8 +135,25 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
      * 首屏瘦身（2026-11-25 实测）：4823 条站点记录里每条都带一个全空的
      * health 对象，合计 527KB。siteHealthState() 对 lastCheckedAt 为空的
      * 输入直接返回 null，所以「未巡检」等价于「不存在」。
+     *
+     * 公开载荷收紧（2026-12-12 深测登记）：生产首页 RSC 含 2473 个
+     * health 对象，原样透传把内部巡检细节下发给访客——error 长文
+     * （BOT_BLOCKED 等判定说明）与 redirectTo（巡检跟随到的最终地址）。
+     * 卡片/徽标/速览的全部消费方只读 ok / httpStatus / latencyMs /
+     * lastCheckedAt 四字段，故这里按白名单重建，只留公开四字段；
+     * error / redirectTo 是巡检内部事实，留在中枢与原始文档里，
+     * 不进任何公开载荷（守卫：test/data-loader-health.test.ts）。
+     * 缺省字段不写 undefined（同首屏瘦身口径，免 Flight 序列化噪音）。
      */
-    if (item.health?.lastCheckedAt) processed.health = item.health
+    if (item.health?.lastCheckedAt) {
+        const { ok, httpStatus, latencyMs, lastCheckedAt } = item.health
+        processed.health = {
+            ...(ok !== undefined ? { ok } : {}),
+            ...(httpStatus !== undefined ? { httpStatus } : {}),
+            ...(latencyMs !== undefined ? { latencyMs } : {}),
+            lastCheckedAt,
+        }
+    }
     // 透传中枢站点 id：hubId = id（情况一，W1 实测）时不再重复写一份 36 位
     // UUID，消费方按 `hubId ?? id` 取；只有真出现「不同 id」时才带上。
     if (item.hubId && item.hubId !== item.id) processed.hubId = item.hubId

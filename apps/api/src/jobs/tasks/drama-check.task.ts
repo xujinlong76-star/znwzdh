@@ -33,6 +33,11 @@ import { dramaKeyFor, loadDramaFeaturedForCheck, type DramaFeatured} from "../..
 import { parseRankingEpisode} from "../../drama/ranking.ts";
 import { parseZongyimiSubject} from "../../drama/zongyimi.ts";
 import { parseSoduanjuSubject} from "../../drama/soduanju.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export interface DramaCheckDeps {
  fetchImpl?: HotlistFetch;
@@ -72,6 +77,8 @@ export interface DramaCheckSummary {
 }
 
 /** 单日跳涨超过该集数只记基线、不通知（疑似资料站口径变化）。 */
+
+
 export const DRAMA_EPISODE_JUMP_GUARD = 20;
 
 /** 单部失败：给每个关注者记 last_error、保留旧集数，不通知。 */
@@ -138,7 +145,7 @@ export async function handleDramaUpdateCheck(ctx: AppContext, deps: DramaCheckDe
  if (drama.check.kind === "zongyimi-subject") {
  const parsed = parseZongyimiSubject(body, drama.check.titleMatch?? drama.title);
  latest = parsed.episode;
- if (parsed.sourceUpdatedAt) summary.sourceUpdatedAt[dramaKey] = parsed.sourceUpdatedAt;
+ if (parsed.sourceUpdatedAt) setOwnRecordValue(summary.sourceUpdatedAt, dramaKey, parsed.sourceUpdatedAt);
 } else if (drama.check.kind === "soduanju-subject") {
  // 搜短剧详情页的日期是上映日、不是资料更新日，不进 sourceUpdatedAt。
  latest = parseSoduanjuSubject(body)?.episodes?? null;

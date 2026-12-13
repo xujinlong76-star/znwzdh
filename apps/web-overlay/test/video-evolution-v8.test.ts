@@ -4,6 +4,7 @@ import {
   hammingDistance,
   detectSlideTransitions,
 } from '@/lib/video-slide-detector'
+import type { OpaqueSession } from '@/lib/video-opaque-sandbox'
 import {
   CURATED_TRENDING_TOPICS,
 } from '@/lib/video-trending-harvester'
@@ -47,6 +48,8 @@ describe('Proposal [1]: Presentation Slide Deck & Chapter Boundary Detector', ()
     expect(slides[1]!.title).toContain('核心原理')
   })
 })
+
+
 
 describe('Trending Video Automated Harvester & Content Enrichment', () => {
   it('contains high-caliber curated trending topics', () => {

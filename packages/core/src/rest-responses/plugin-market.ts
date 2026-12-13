@@ -54,7 +54,8 @@ export const PluginPayload = z.looseObject({
   homepage: z.string().nullable(),
   version: z.string(),
   status: z.string(),
-  reviewNote: z.string().nullable(),
+  // 内部审核备注：仅作者/管理员视图（ownerView）返回，匿名列表/详情剥离字段本身
+  reviewNote: z.string().nullable().optional(),
   reviewedAt: z.number().nullable(),
   source: z.string(),
   installCount: z.number().int(),

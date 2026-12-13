@@ -960,7 +960,10 @@ describe("F0 / E1 / E5 / E6 / E4 / E3 / F2 API", () => {
     const addRes = await app.inject({
       method: "POST",
       url: "/api/plugins/taps",
-      payload: { name: "官方精选源", url: "https://plugins.navhub.org/taps.json", description: "社区官方验证源" },
+      // 夹具域名须解析到公网：plugins.navhub.org 在 fake-ip DNS 环境解析到
+      // 198.18.x 受保护段会被 SEC-10 创建时 DNS 复检正确拦截（本地实测 400），
+      // 用 example.com 保证各环境口径一致；内网拦截仍由上一步 192.168 覆盖。
+      payload: { name: "官方精选源", url: "https://example.com/taps.json", description: "社区官方验证源" },
     });
     expect(addRes.statusCode).toBe(200);
     expect(addRes.json().ok).toBe(true);
@@ -972,7 +975,7 @@ describe("F0 / E1 / E5 / E6 / E4 / E3 / F2 API", () => {
     const dup = await app.inject({
       method: "POST",
       url: "/api/plugins/taps",
-      payload: { name: "重复源", url: "https://plugins.navhub.org/taps.json" },
+      payload: { name: "重复源", url: "https://example.com/taps.json" },
     });
     expect(dup.statusCode).toBe(409);
 

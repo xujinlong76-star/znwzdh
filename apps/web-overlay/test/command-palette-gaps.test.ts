@@ -43,7 +43,8 @@ const EXPLICIT_PLACEHOLDER_PAGES = [
   'src/app/category/[slug]/category-board.tsx',
   'src/app/collections/[slug]/collection-detail-view.tsx',
   'src/components/tag-results-board.tsx',
-  'src/app/not-found.tsx',
+  // 404 视图拆分后 placeholder 在视图组件上
+  'src/components/not-found-view.tsx',
 ]
 
 describe('命令面板缺口 ①：placeholder 与 `/` 快捷键提示完整可达', () => {

@@ -27,6 +27,7 @@ import {
   type ShelvedFavoriteItem,
 } from '@/lib/favorites-shelved'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { Inbox, Trash2, Undo2 } from 'lucide-react'
 
 /**
@@ -142,14 +143,9 @@ export default function ShelvedFavoritesPage() {
                 {shelved.map((item) => (
                   <li key={item.siteId} className="flex items-start gap-3 rounded-xl border bg-card p-3">
                     <div className="min-w-0 flex-1">
-                      <a
-                        href={safeHref(item.href)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block truncate text-sm font-semibold hover:text-primary"
-                      >
+                      <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.href)} className="block truncate text-sm font-semibold hover:text-primary" rel="noopener noreferrer">
                         {item.title}
-                      </a>
+                      </SiteOutboundLink>
                       {item.description ? (
                         <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.description}</p>
                       ) : null}

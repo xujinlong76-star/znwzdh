@@ -82,7 +82,7 @@ export function HarvestPolicyDialog({
         enabled,
         keywords: parsedKeywords,
         platforms: selectedPlatforms.length > 0 ? selectedPlatforms : ['bilibili'],
-        maxItems: clampInt(maxItems, 3, 50, 12),
+        maxItems: clampInt(maxItems, 3, 2000, 600),
         minDurationSec: clampInt(minDurationSec, 30, 3600, 180),
         autoReplaceOutdated,
       }
@@ -169,7 +169,7 @@ export function HarvestPolicyDialog({
                 id="policy-max-items"
                 type="number"
                 min={3}
-                max={50}
+                max={2000}
                 value={maxItems}
                 onChange={(e) => setMaxItems(Number(e.target.value))}
               />

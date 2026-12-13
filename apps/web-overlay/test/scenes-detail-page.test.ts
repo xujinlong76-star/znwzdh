@@ -31,6 +31,38 @@ vi.mock('next/navigation', () => ({
   },
 }))
 
+// A-03 后页面在判定前 await connection()（请求级动态 opt-in）。单测直渲
+// 没有 Next 请求上下文，且真实 next/server 会把 react-server 图带进
+// node 测试环境（lucide createContext 崩）；connection 在此只作无副作用桩，
+// 404/渲染断言不变（状态码由 dynamic-404-status 守卫 + 生产栈矩阵守）。
+vi.mock('next/server', () => ({
+  connection: async () => {},
+}))
+
+// 图标库桩：页面直引 lucide-react，其 context 在 node 测试环境的
+// react-server 解析下 createContext 不可用（与页面分支逻辑无关）。
+// 本测试只断言标题/步骤/卡片/计数与 notFound，图标渲染成空 svg 即可。
+vi.mock('lucide-react', async () => {
+  const React = await import('react')
+  const stub = () => React.createElement('svg')
+  return {
+    ArrowRight: stub,
+    Briefcase: stub,
+    Clapperboard: stub,
+    Compass: stub,
+    ExternalLink: stub,
+    GraduationCap: stub,
+    Heart: stub,
+    Lightbulb: stub,
+    Loader2: stub,
+    PlayCircle: stub,
+    Send: stub,
+    Sparkles: stub,
+    Star: stub,
+    X: stub,
+  }
+})
+
 /** 断言某次页面调用以 notFound() 结束：捕获哨兵即为命中，其它异常照常抛。 */
 async function expectNotFound(fn: () => Promise<unknown>) {
   let caught: unknown = null

@@ -12,6 +12,7 @@
 import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
+import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
@@ -225,7 +226,7 @@ export function SiteDecisionKit({
             type="application/ld+json"
             nonce={cspNonce}
             dangerouslySetInnerHTML={{
-              __html: JSON.stringify({
+              __html: jsonLdScript({
                 '@context': 'https://schema.org',
                 '@type': 'FAQPage',
                 mainEntity: faq.map((item) => ({

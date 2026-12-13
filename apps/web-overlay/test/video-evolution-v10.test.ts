@@ -13,6 +13,7 @@ import {
   buildConceptGraphFromVideos,
   findShortestLearningPath,
 } from '../src/lib/video-concept-graph-navigator'
+import type { OpaqueSession } from '../src/lib/video-opaque-sandbox'
 import type { NavigationData } from '../src/types/navigation'
 
 describe('Video Autonomous Evolution V10 Full Suite (Proposals 1-6)', () => {
@@ -206,5 +207,7 @@ describe('Video Autonomous Evolution V10 Full Suite (Proposals 1-6)', () => {
       expect(pathRes.path[pathRes.path.length - 1]).toBe('concept_docker')
     })
   })
+
+  // D-07（2026-12-11）：Proposal [5] 沙盒运行时库（video-code-sandbox-runtime）生产零引用已删，其用例随之移除；沙盒隔离契约仍由 opaque-code-sandbox-guard 守卫。
 
 })

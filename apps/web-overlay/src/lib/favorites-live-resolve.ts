@@ -65,7 +65,7 @@ export const MOVED_SITE_ID_ALIASES: Readonly<Record<string, string>> = {
  * 与 resolveMovedSiteId（href 指纹版）互补：一个管 id、一个管 href。
  */
 export function resolveMovedSiteIdById(siteId: string): string {
-  return MOVED_SITE_ID_ALIASES[siteId] ?? siteId
+  return (Object.hasOwn(MOVED_SITE_ID_ALIASES, siteId) ? MOVED_SITE_ID_ALIASES[siteId] : undefined) ?? siteId
 }
 
 /**

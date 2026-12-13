@@ -38,11 +38,13 @@ export function formatRelativeTime(ts: number | null | undefined, now = Date.now
   return new Date(ts).toLocaleString("zh-CN", { hour12: false, timeZone: ABSOLUTE_TIME_ZONE });
 }
 
-/** 绝对时间副显（与通知页一致的格式；固定 Asia/Shanghai，不跟服务器时区）。 */
+/** 绝对时间副显（与通知页一致的格式；固定 Asia/Shanghai，不跟服务器时区）。
+ * 带「北京时间」后缀（fullscan-1211 ⑧⑨）：裸时钟读数（如 23:15）会被
+ * 误读成本地时间，时区必须写在明面上。 */
 export function formatAbsoluteTime(ts: number | null | undefined): string {
   if (ts == null || typeof ts !== "number" || !Number.isFinite(ts)) return "—";
   try {
-    return new Date(ts).toLocaleString("zh-CN", { hour12: false, timeZone: ABSOLUTE_TIME_ZONE });
+    return `${new Date(ts).toLocaleString("zh-CN", { hour12: false, timeZone: ABSOLUTE_TIME_ZONE })}（北京时间）`;
   } catch {
     return "—";
   }

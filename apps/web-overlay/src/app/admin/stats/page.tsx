@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { hubGet } from '@/lib/navhub-api/core';
 import { newRequestGate, settleLatest, type RequestGate } from '@/lib/latest-request'
 import { describeDegrade } from '@/lib/degrade'
+import { formatZhDateOnly } from '@/lib/date-format'
 
 interface Trends {
   days: number
@@ -141,8 +142,10 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   // 成功率对应的纵坐标
   const yOfRate = (rate: number) => h - padY - (rate / 100) * (h - padY * 2)
 
-  // 计算延迟的最大上限，用于自适应归一化延迟坐标
-  const maxLat = Math.max(100, ...points.map((p) => p.avgLatencyMs ?? 0))
+  // 计算延迟的最大上限，用于自适应归一化延迟坐标（100 只是轴下限，不作实测峰值展示）
+  const measuredLats = points.map((p) => p.avgLatencyMs).filter((v): v is number => typeof v === 'number')
+  const peakLat = measuredLats.length > 0 ? Math.max(...measuredLats) : null
+  const maxLat = Math.max(100, peakLat ?? 0)
   // 延迟对应的纵坐标（按最大延迟归一化）
   const yOfLat = (lat: number) => h - padY - (Math.min(maxLat, lat) / maxLat) * (h - padY * 2)
 
@@ -175,7 +178,7 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
   const totalChecked = points.reduce((s, p) => s + p.checked, 0)
   const totalFailed = points.reduce((s, p) => s + p.failed, 0)
   const avgOverallRate =
-    totalChecked > 0 ? Math.round(((totalChecked - totalFailed) / totalChecked) * 100) : 100
+    totalChecked > 0 ? Math.round(((totalChecked - totalFailed) / totalChecked) * 100) : null
 
   return (
     <div className="space-y-3">
@@ -183,11 +186,11 @@ function HealthTrendChart({ points }: { points: HealthTrendPoint[] }) {
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1.5">
             <span className="w-3 h-0.5 bg-primary inline-block rounded" />
-            成功率曲线 (可用率: <strong className="text-foreground">{avgOverallRate}%</strong>)
+            成功率曲线 (可用率: <strong className="text-foreground">{avgOverallRate === null ? '—' : `${avgOverallRate}%`}</strong>)
           </span>
           <span className="flex items-center gap-1.5">
             <span className="w-3 h-0.5 bg-amber-500 inline-block rounded stroke-dash" />
-            平均响应延迟 (峰值: <strong className="text-foreground">{maxLat}ms</strong>)
+            平均响应延迟 (峰值: <strong className="text-foreground">{peakLat === null ? '—' : `${Math.round(peakLat)}ms`}</strong>)
           </span>
         </div>
         <div>
@@ -488,7 +491,7 @@ export default function AdminStatsPage() {
                       <div className="font-medium truncate">{q.query}</div>
                       <div className="text-[11px] text-muted-foreground">
                         {q.count} 次无结果 · 最近于{' '}
-                        {new Date(q.lastAt).toLocaleDateString('zh-CN')}
+                        {formatZhDateOnly(q.lastAt)}
                       </div>
                     </div>
                     <Button asChild variant="ghost" size="sm" className="h-8 text-xs text-primary">

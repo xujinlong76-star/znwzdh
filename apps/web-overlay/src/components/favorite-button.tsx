@@ -39,6 +39,7 @@ export const FavoriteButton = memo(function FavoriteButton({
       tabIndex={tabIndex}
       data-card-action={cardAction ? '' : undefined}
       title={faved ? `取消收藏${site.title ? '：' + site.title : ''}` : `收藏${site.title ? '：' + site.title : ''}`}
+      aria-pressed={faved}
       aria-label={faved ? `取消收藏${site.title ? '：' + site.title : ''}` : `收藏${site.title ? '：' + site.title : ''}`}
       className={
         (cardAction

@@ -90,20 +90,44 @@ const HEAVY_ITEM_FIELDS = [
 
 type UnknownRecord = Record<string, unknown>;
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue(obj: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 // 类型守卫：非数组的普通对象
 function isRecord(v: unknown): v is UnknownRecord {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+/** health 公开四字段（与 web 侧 data-loader 投影逐字一致） */
+const PUBLIC_HEALTH_FIELDS = ["ok", "httpStatus", "latencyMs", "lastCheckedAt"] as const;
+
 /**
  * 瘦身单站：只留渲染字段。重字段（actions/relations/liveMetrics/workspaces
  * 等）不在分片里——渲染层今天就不消费它们（见文件头），速览弹窗改走单站接口。
+ *
+ * health 再收一层（2026-12-12 深测登记）：原始文档的 health 带内部巡检
+ * 细节 error（BOT_BLOCKED 等判定长文）与 redirectTo（跟随到的最终地址），
+ * 卡片只消费 ok/httpStatus/latencyMs/lastCheckedAt。分片是公开载荷的
+ * 上游，在这里就剥掉内部字段，web 侧 data-loader 投影再剥一次兜底——
+ * 两层任一层漏了，另一层仍拦得住。
  */
 export function slimNavigationItem(item: unknown): UnknownRecord {
   const out: UnknownRecord = {};
   if (!isRecord(item)) return out;
   for (const f of RENDER_ITEM_FIELDS) {
-    if (item[f] !== undefined) out[f] = item[f];
+    if (item[f] === undefined) continue;
+    if (f === "health" && isRecord(item[f])) {
+      const health: UnknownRecord = {};
+      for (const hf of PUBLIC_HEALTH_FIELDS) {
+        if (item[f][hf] !== undefined) setOwnRecordValue(health, hf, item[f][hf]);
+      }
+      out[f] = health;
+    } else {
+      out[f] = item[f];
+    }
   }
   return out;
 }

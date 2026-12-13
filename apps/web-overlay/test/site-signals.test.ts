@@ -65,7 +65,7 @@ describe('signalHealthDisplay', () => {
   it('最新结果为准：最新成功不报持续不可达，最新失败不报稳定可达', () => {
     expect(
       signalHealthDisplay({ ok: true, lastCheckedAt: 1, checks: 13, okRate: 0.15, trend: 'down' }),
-    ).toEqual({ label: '历史可达率低', tone: 'warn' })
+    ).toEqual({ label: '历史可达率低 · 最近已恢复', tone: 'warn' })
     expect(
       signalHealthDisplay({ ok: false, lastCheckedAt: 1, checks: 20, okRate: 0.95, trend: 'stable' }),
     ).toEqual({ label: '最近一次异常', tone: 'warn' })
@@ -87,10 +87,10 @@ describe('rankSignalText', () => {
   })
 
   it('小样本只报本分类第 X 名，不拼分位', () => {
-    expect(rankSignalText({ rank: 2, total: 3, percentile: null })).toBe('本分类第 2 名')
+    expect(rankSignalText({ rank: 2, total: 3, percentile: null })).toBe('本分类排序第 2 位') // A-11
   })
 
-  it('有分位时拼超过百分比', () => {
-    expect(rankSignalText({ rank: 1, total: 12, percentile: 91.7 })).toBe('本分类第 1 名 · 超 91.7%')
+  it('有分位时拼排位百分比（A-11 编辑排序口径）', () => {
+    expect(rankSignalText({ rank: 1, total: 12, percentile: 91.7 })).toBe('本分类排序第 1 位 · 排在 91.7% 之前')
   })
 })

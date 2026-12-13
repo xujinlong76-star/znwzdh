@@ -13,7 +13,7 @@ import { formatAbsoluteTime, formatRelativeTime } from '../src/lib/format-relati
  */
 describe('formatAbsoluteTime', () => {
   it('固定渲染北京时间：2026-11-21 13:40:51 UTC 即 21:40:51 CST', () => {
-    expect(formatAbsoluteTime(Date.UTC(2026, 10, 21, 13, 40, 51))).toBe('2026/11/21 21:40:51')
+    expect(formatAbsoluteTime(Date.UTC(2026, 10, 21, 13, 40, 51))).toBe('2026/11/21 21:40:51（北京时间）')
   })
 
   it('非法值返回 —', () => {

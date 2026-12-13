@@ -502,7 +502,7 @@ export function assertSecurityConstraints(
       "bge-large-zh-v1.5": 1024,
       "bge-m3": 1024,
     };
-    const expectedDim = KNOWN_EMBEDDING_DIMS[modelKey];
+    const expectedDim = Object.hasOwn(KNOWN_EMBEDDING_DIMS, modelKey) ? KNOWN_EMBEDDING_DIMS[modelKey] : undefined;
     if (expectedDim !== undefined && config.embedding.dim !== expectedDim) {
       throw new Error(
         `向量维度与模型不匹配：${config.embedding.model} 的维度是 ${expectedDim}，` +
@@ -916,6 +916,18 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
       "[navhub] 警告：开放模式（NAVHUB_AUTH_REQUIRED=false）——匿名请求等同管理员权限，" +
         "且未配置 NAVHUB_IDENTITY_SECRET 时任何请求可自称任意身份；仅限本机开发使用，请勿把 8787 暴露到局域网或公网；" +
         "生产部署请设 NAVHUB_AUTH_REQUIRED=1 并配置 ≥32 字符的 NAVHUB_IDENTITY_SECRET。"
+    );
+  }
+
+  // 限流共享桶告警（fullscan-1211 C2-F3）：配了公网地址（反代部署）却
+  // trustProxy=false 时，API 忽略 X-Forwarded-For，全部访客共用 BFF 出口
+  // IP 一个限流桶——按 IP 的限流（投稿/注册/找回等）一人打满即全站锁死。
+  // 账号与投稿两类已改复合分桶，其余按 IP 限流仍共享；正确配法是填
+  // 可信代理网段串（如 "loopback, 172.16.0.0/12"），不要裸填 1。
+  if (!isTest && finalConfig.trustProxy === false && finalConfig.publicUrl) {
+    console.warn(
+      "[navhub] 警告：已配置公网地址但 NAVHUB_TRUST_PROXY=false——反代后的全部访客将共用一个 IP 限流桶，" +
+        "按 IP 的限流可能被单人打满锁死全站。请按部署拓扑设置 NAVHUB_TRUST_PROXY 为可信代理网段串（如 \"loopback, 172.16.0.0/12\"）。",
     );
   }
 

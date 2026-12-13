@@ -239,6 +239,12 @@ function startWeb() {
         NEXT_DIST_DIR: distDir,
         NAVHUB_E2E_PROD: '1',
         NAVHUB_ADMIN_IDS: process.env.NAVHUB_ADMIN_IDS ?? 'e2e-admin',
+        // 与下方直拉分支同口径：监督进程 env 缺这两项时 Web 回落默认
+        // localhost:8787 中枢——CI 默认端口恰好对上才没暴露，换端口
+        // （e2e-local 3200/8900 + CI=1）首页恒降级兜底、种子不收敛
+        // （2026-12-13 本地实证 display-mode 种子 150s 未生效）。
+        NAVHUB_STORAGE_BASE_URL: process.env.NAVHUB_STORAGE_BASE_URL ?? hubUrl,
+        NAVHUB_SITE_URL: process.env.NAVHUB_SITE_URL ?? webUrl,
       },
     })
     webProc.unref()

@@ -154,7 +154,9 @@ export function parseDomain(raw: string | undefined | null): RankDomain {
 /**
  * 按领域过滤站点。
  *
- * 匹配面 = 一级分类名 + 全部标签，全部转小写后做关键词包含判断。
+ * 匹配面 = 分类 id + 标题 + 描述 + 全部标签，全部转小写后做关键词包含判断。
+ * 此前只匹配标签（fullscan-1211 ⑧：无标签站点在领域榜里永远消失、领域
+ * 筛选看起来「不生效」）；分类 id 是最稳定的归位信号，必须进匹配面。
  * 'all' 直接返回原数组（不复制）。
  */
 export function filterByDomain<T extends HubSite>(sites: readonly T[], domain: RankDomain): T[] {
@@ -162,7 +164,31 @@ export function filterByDomain<T extends HubSite>(sites: readonly T[], domain: R
   const def = RANK_DOMAINS.find((d) => d.id === domain)
   if (!def || def.keywords.length === 0) return sites as T[]
   return sites.filter((s) => {
-    const hay = (s.tags ?? []).map((t) => String(t)).join(' ').toLowerCase()
+    const hay = [
+      s.categoryId ?? '',
+      s.title ?? '',
+      s.description ?? '',
+      ...(s.tags ?? []).map((t) => String(t)),
+    ]
+      .join(' ')
+      .toLowerCase()
+    return def.keywords.some((k) => hay.includes(k))
+  })
+}
+
+/**
+ * 按领域过滤插件（/hot 插件排行与站点榜共用同一组领域胶囊）。
+ * 匹配面 = 名称 + 描述 + 标签 + 类型；'all' 原样返回。
+ */
+export function filterPluginsByDomain<T extends { name: string; description?: string | null; tags?: string[] | null; kind?: string }>(
+  plugins: readonly T[],
+  domain: RankDomain,
+): T[] {
+  if (domain === 'all') return plugins as T[]
+  const def = RANK_DOMAINS.find((d) => d.id === domain)
+  if (!def || def.keywords.length === 0) return plugins as T[]
+  return plugins.filter((p) => {
+    const hay = [p.name, p.description ?? '', p.kind ?? '', ...(p.tags ?? [])].join(' ').toLowerCase()
     return def.keywords.some((k) => hay.includes(k))
   })
 }

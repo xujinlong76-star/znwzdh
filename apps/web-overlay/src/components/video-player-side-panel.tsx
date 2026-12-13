@@ -100,10 +100,10 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
   return (
                 <div className="hidden md:block w-80 lg:w-96 border-l bg-muted/30">
                     <div className="sticky top-0 p-3 border-b bg-background/95 backdrop-blur flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1 bg-muted p-0.5 rounded-lg text-[11px] w-full overflow-x-auto">
+                        <div className="flex flex-wrap items-center gap-1 bg-muted p-0.5 rounded-lg text-[11px] w-full">
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'playlist' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('playlist')}
@@ -112,7 +112,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'chapters' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('chapters')}
@@ -121,7 +121,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'slides' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('slides')}
@@ -131,7 +131,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             {hasMindmap && (
                                 <button
                                     className={cn(
-                                        "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                        "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                         activeTab === 'mindmap' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                     )}
                                     onClick={() => setActiveTab('mindmap')}
@@ -141,7 +141,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             )}
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'diff' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('diff')}
@@ -150,7 +150,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'radar' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('radar')}
@@ -159,7 +159,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'transcript' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('transcript')}
@@ -168,7 +168,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'notes' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('notes')}
@@ -177,7 +177,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                             </button>
                             <button
                                 className={cn(
-                                    "flex-1 py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
                                     activeTab === 'history' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('history')}
@@ -209,12 +209,10 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                     <div className="p-2.5 rounded-lg bg-primary/5 border border-primary/20 text-xs text-muted-foreground leading-relaxed">
                                         <p className="font-medium text-foreground mb-1 flex items-center gap-1.5">
                                             <Sparkles className="w-3.5 h-3.5 text-primary" />
-                                            <span>{aiSummary.source === 'ai-gemini' ? 'AI 核心摘要' : '本地启发式摘要'}</span>
-                                            {aiSummary.source !== 'ai-gemini' && (
-                                                <span className="rounded-full border border-amber-500/40 px-1.5 py-px text-[10px] font-medium text-amber-700 dark:text-amber-400">
-                                                    非 AI 生成 · 按标题与简介推测，非原片内容
-                                                </span>
-                                            )}
+                                            <span>本地启发式摘要</span>
+                                            <span className="rounded-full border border-amber-500/40 px-1.5 py-px text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                                                非 AI 生成 · 按标题与简介推测，非原片内容
+                                            </span>
                                         </p>
                                         <p>{aiSummary.overview}</p>
                                     </div>
@@ -346,7 +344,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                                 : captionSource === 'builtin'
                                                     ? `自带字幕 · ${transcriptList.length} 条可搜`
                                                     : `字幕 · ${transcriptList.length} 条可搜`
-                                            : '无字幕，不可搜'}
+                                            : '无可搜逐字稿'}
                                     </span>
                                     <Button size="sm" variant="outline" className="min-h-11 text-xs px-2 gap-1" onClick={onOpenCaptionImport}>
                                         <Upload className="w-3 h-3" /> 导入字幕
@@ -367,9 +365,10 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                 <div className="space-y-1.5">
                                     {transcriptList.length === 0 ? (
                                         <div className="text-center py-10 px-2 space-y-2">
-                                            <p className="text-xs font-medium">无字幕，不可搜</p>
+                                            <p className="text-xs font-medium">无可搜逐字稿</p>
                                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                                这条视频没有自带字幕，也没有导入过字幕，所以搜不到里面说过的话。
+                                                本站没有这条视频的可搜逐字稿（视频数据未带字幕文本，也没有导入过字幕），所以在这里搜不到里面说过的话。
+                                                播放器内可能有平台自带的字幕开关，那是平台的字幕，本站读不到、也搜不了。
                                                 不会为它自动生成字幕或做语音转写。
                                             </p>
                                             <Button size="sm" variant="outline" className="min-h-11 text-xs" onClick={onOpenCaptionImport}>

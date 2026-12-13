@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { clickUntilVisible, pressUntilVisible } from './helpers';
+import { clickUntilVisible, openToolbarMore, pressUntilVisible } from './helpers';
 
 // project 去重：认证流与设备无关，保留桌面+移动两档
 test.beforeEach(async ({}, testInfo) => {
@@ -42,7 +42,7 @@ const HOMEPAGE_BANNER_KEY = 'navhub.growth.homepageBannerDismissed.v1';
 /** 首页可交互判据：今日中心按钮是 SSR 常驻、水合后可点，用作「壳已就绪」锚点 */
 async function gotoHomeReady(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({
     timeout: 60_000,
   });
 }
@@ -59,6 +59,7 @@ async function openAppearanceDialog(page: Page) {
   const dialog = page.getByRole('dialog', { name: '外观排版与新手向导' });
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
+      await openToolbarMore(page).catch(() => {});
       await clickUntilVisible(page.getByRole('button', { name: '打开外观与阅读设置' }).first(), cta, {
         timeout: 20_000,
       });
@@ -340,11 +341,11 @@ test.describe('AC-2.3 · 聚焦后 input 内容全选（断言 selectionStart/En
     await gotoHomeReady(page);
 
     // 等网守监听挂上（与 first-visit-shortcut.spec.ts:41-50 同一判据）
-    await expect(page.getByRole('button', { name: /搜索站点、标签或拼音/ })).toBeVisible({
+    await expect(page.getByRole('searchbox', { name: /搜索站点、标签或拼音/ })).toBeVisible({
       timeout: 60_000,
     });
     await page.waitForFunction(() => {
-      const trigger = document.querySelector('button[aria-label^="搜索站点、标签或拼音"]');
+      const trigger = document.querySelector('input[aria-label^="搜索站点、标签或拼音"]');
       return !!trigger && Object.keys(trigger).some((key) => key.startsWith('__reactFiber$'));
     });
 

@@ -40,6 +40,7 @@ import {
   RefreshCw,
   Rocket,
 } from 'lucide-react'
+import { formatZhDate } from '@/lib/date-format'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -153,7 +154,11 @@ const BASELINE_STATUS_META: Record<BaselineStatus, { label: string; className: s
 
 // 基线标记状态徽章
 function BaselineBadge({ status }: { status: BaselineStatus }) {
-  const meta = BASELINE_STATUS_META[status]
+  // 未知状态原样展示，不冒充首键「已自动导入」
+  const meta = (Object.hasOwn(BASELINE_STATUS_META, status) ? BASELINE_STATUS_META[status] : undefined) ?? {
+    label: status,
+    className: 'bg-muted text-muted-foreground',
+  }
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${meta.className}`}
@@ -166,7 +171,7 @@ function BaselineBadge({ status }: { status: BaselineStatus }) {
 // 基线时间字符串转中文日期时间，解析失败原样返回
 function formatBaselineTime(at: string): string {
   const d = new Date(at)
-  return Number.isNaN(d.getTime()) ? at : d.toLocaleString('zh-CN')
+  return Number.isNaN(d.getTime()) ? at : formatZhDate(at)
 }
 
 // 统计小卡片：标签 + 数值

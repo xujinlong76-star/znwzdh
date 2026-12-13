@@ -160,7 +160,7 @@ test.describe('AC-3.1b · 降级横幅与整包数据一致性（#603 之后）'
   test('横幅当现则现、当隐则隐：整包空时降级条在分类流上方、Bento 之外；整包实时时横幅不出现', async ({ page }) => {
     test.setTimeout(300_000); // 下方轮询上限 120s，单用例预算须覆盖之
     await page.goto('/');
-    await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({
       timeout: 60_000,
     });
 

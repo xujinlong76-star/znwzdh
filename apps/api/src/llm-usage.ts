@@ -373,7 +373,7 @@ export async function callLlm(
    * 命中仍记一行用量（source=cache、token 0）：大盘要能看见「这次没花钱
    * 是因为缓存」，而不是把命中伪装成一次真实模型调用。
    */
-  const cachePolicy = LLM_RESPONSE_CACHE_POLICIES[opts.scenario];
+  const cachePolicy = Object.hasOwn(LLM_RESPONSE_CACHE_POLICIES, opts.scenario) ? LLM_RESPONSE_CACHE_POLICIES[opts.scenario] : undefined;
   const cache =
     opts.responseCache !== undefined
       ? opts.responseCache

@@ -218,15 +218,16 @@ describe("主卡片徽标收敛（2026-11-30 P1 数据卫生）", () => {
     expect(showHealthBadgeOnCard(solidjs)).toBe(false);
   });
 
-  it("硬事实档与快速可访问仍上主卡片：已失效、疑似反爬、疑似停放/软 404/内容过薄、可访问", () => {
+  it("硬事实档与快速可访问仍上主卡片：已失效、疑似停放/软 404/内容过薄、可访问；403 反爬不上主卡片", () => {
     const fast = stateOf({ ok: true, httpStatus: 200, latencyMs: 87, lastCheckedAt: CHECKED });
     expect(fast?.label).toBe("可访问");
     expect(showHealthBadgeOnCard(fast)).toBe(true);
     const dead = stateOf({ ok: false, httpStatus: 404, latencyMs: null, lastCheckedAt: CHECKED, consecutiveFailures: 2 });
     expect(showHealthBadgeOnCard(dead)).toBe(true);
+    // 2026-12-13 UX 卫生：403 仅代表探针被 WAF 反爬，不向 C 端主卡片暴露「疑似反爬 · HTTP 403」
     const bot = stateOf({ ok: false, httpStatus: 403, latencyMs: null, lastCheckedAt: CHECKED });
     expect(bot?.state).toBe("suspect-bot");
-    expect(showHealthBadgeOnCard(bot)).toBe(true);
+    expect(showHealthBadgeOnCard(bot)).toBe(false);
     const parked = stateOf({ ok: true, httpStatus: 200, latencyMs: null, lastCheckedAt: CHECKED, auditStatus: "SUSPICIOUS_PARKED", auditConfidence: 0.95 });
     expect(showHealthBadgeOnCard(parked)).toBe(true);
     const soft404 = stateOf({ ok: true, httpStatus: 200, latencyMs: null, lastCheckedAt: CHECKED, auditStatus: "SOFT_404", auditConfidence: 0.95 });

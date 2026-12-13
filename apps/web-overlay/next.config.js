@@ -351,6 +351,9 @@ const nextConfig = {
       { source: "/login", destination: "/auth/signin", permanent: true },
       { source: "/diy", destination: "/custom", permanent: true },
       { source: "/categories", destination: "/category", permanent: true },
+      // 旧复数子路径同理（2026-12-12 多平台实测 #641）：`:slug` 单段
+      // 不吃 `/marketplace/categories`。
+      { source: "/categories/:slug", destination: "/category/:slug", permanent: true },
       // 直觉别名（与 fix/public-deep-1212 四条同型，合并时去重）：
       // 访客按 /register、/signup、/forgot-password 直觉拼 URL，
       // 配置层 308 到真实 auth 路由，不留 404。

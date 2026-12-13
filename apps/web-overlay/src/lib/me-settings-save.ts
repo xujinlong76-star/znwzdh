@@ -52,6 +52,23 @@ export function shouldUploadLocalSettingsFirst(
   return cloud.updatedAt === 0 && local.updatedAt > 0
 }
 
+/**
+ * 会话探活失败时设置页的降级提示（桌面深测 2026-12-12）。
+ *
+ * 探活失败 ≠ 设置不可用：本机设置始终可读可写，钩子降级为本机匿名态并
+ * 常驻这条提示，而不是整页 error 把设置锁死。网络类失败点名「网络不可用」，
+ * 其余（HTTP / 解析）只说登录状态暂时无法确认；两条都必须说清「改动先保
+ * 存在本机、登录恢复后自动同步」，否则用户不敢改。文案只留这一份，钩子
+ * 只负责把探活结果翻译成 networkFailure 布尔。
+ * @param networkFailure 探活是否因网络不通失败（isNetworkSessionFailure）
+ * @returns 降级态常驻提示文案
+ */
+export function settingsProbeFailureNotice(networkFailure: boolean): string {
+  return networkFailure
+    ? '网络不可用，登录状态暂时无法确认：当前改动先保存在本机，恢复后登录会自动同步到云端。'
+    : '登录状态暂时无法确认：当前改动先保存在本机，确认登录后会自动同步到云端。'
+}
+
 export const SETTINGS_HANDOFF_NOTICE = '已把你在本机保存的偏好同步到云端，换设备登录后会跟随。'
 export const SETTINGS_HANDOFF_ERROR = '云端还没有你的设置，本机这一份没能同步上去，暂时只在这台设备生效。'
 

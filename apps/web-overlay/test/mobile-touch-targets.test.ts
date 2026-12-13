@@ -170,12 +170,14 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
-  it('navigation-toolbar：方案 C 收缩后 44×44 直接按钮 6 处，零 h-9 w-9 回退', () => {
+  it('navigation-toolbar：方案 C 收缩后 44×44 直接按钮 5 处 + DIY 钮加宽 h-11 w-12，零 h-9 w-9 回退', () => {
     const src = read('src/components/navigation-toolbar.tsx')
     // 方案 C（2026-12-12）：顶栏只留用户中心 + DIY 排版 + 更多（⋯），
     // 今日/热榜/多选/主题/字号/展示模式全部收进「更多」下拉；
-    // h-11 w-11 由 9 处收至 6 处（与 touch-target-baseline 同值），仍全部 44px。
-    expect(count(src, 'h-11 w-11')).toBe(6)
+    // #641 多平台实测把 DIY 钮加宽为 h-11 w-12（48px 宽、仍 44px 高），
+    // 故 h-11 w-11 由 6 处变 5 处（与 touch-target-baseline 同值）。
+    expect(count(src, 'h-11 w-11')).toBe(5)
+    expect(src).toContain('h-11 w-12')
     expect(src).not.toContain('h-9 w-9')
     // 全选入口随多选收进下拉菜单项，不再是行内 h-9 文本按钮
     expect(src).toContain('onClick={() => onSelectAllVisible()}')
@@ -210,13 +212,13 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
     expect(src).toContain('min-h-11 min-w-11')
   })
 
-  it('favorite-button：卡片内星标视觉 26px，::after 扩到 44×44 点击区（卡片悬浮修复 2026-11-20 释放布局决策）', () => {
+  it('favorite-button：卡片内星标视觉 32px，::after 扩到 44×44 点击区（#641 星标放大）', () => {
     const src = read('src/components/favorite-button.tsx')
     // 旧跟进项「卡片内星标 26px 有意不动，等布局决策」已释放：卡片悬浮修复把
     // 星标移出 26px 密集按钮簇、独立居卡片右上角，::after 扩区不再盖邻钮；
-    // 视觉仍是 26px（h-6.5 w-6.5），点击区 26 + 9×2 = 44px。
-    expect(src).toContain('h-6.5 w-6.5')
-    expect(src).toContain("after:absolute after:-inset-[9px] after:content-['']")
+    // #641 星标视觉 26px→32px（h-8 w-8），点击区 32 + 6×2 = 44px 不变。
+    expect(src).toContain('h-8 w-8')
+    expect(src).toContain("after:absolute after:-inset-[6px] after:content-['']")
   })
 
   it('search-palette：结果行收藏星标按钮自身 44×44（W202 修复防回退）', () => {

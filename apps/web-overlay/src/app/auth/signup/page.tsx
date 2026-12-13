@@ -20,6 +20,7 @@ import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react
 import { Icons } from '@/components/icons'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
 import { describeSignupFailure } from '@/lib/auth-error-message'
+import { timeoutAwareErrorMessage } from '@/lib/fetch-timeout'
 import { validateSignUpForm } from '@/lib/auth-form-validation'
 
 /**
@@ -70,6 +71,8 @@ function SignUpInner() {
     try {
       const res = await fetch('/api/hub/account/register', {
         method: 'POST',
+        // 超时兜底：接口挂住时不能无限「注册中」（桌面深测空提交 >20s 超时）
+        signal: AbortSignal.timeout(15_000),
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           username: username.trim(),
@@ -90,9 +93,11 @@ function SignUpInner() {
       setIsLoading(false)
       // 中枢包络的 error/code 是机器码（如 BAD_REQUEST），必须翻译成人话再展示
       setErrorMessage(describeSignupFailure(data, res.status))
-    } catch {
+    } catch (err) {
       setIsLoading(false)
-      setErrorMessage('网络连接不稳定，请稍后重试。')
+      setErrorMessage(
+        timeoutAwareErrorMessage(err, '注册请求超时，请检查网络后重试', '网络连接不稳定，请稍后重试。'),
+      )
     }
   }
 

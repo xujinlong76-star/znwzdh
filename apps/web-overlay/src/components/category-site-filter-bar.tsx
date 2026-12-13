@@ -58,6 +58,8 @@ export function CategorySiteFilterBar({
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string | null>(null)
   const [matchedCount, setMatchedCount] = useState(totalCount)
+  // 本页排序（服务端分页 60/页，前端只能排当前页，口径在控件旁明示）
+  const [sortMode, setSortMode] = useState<'default' | 'trend' | 'visits'>('default')
   // 移动端（<640）筛选默认折叠为单行横滑 pill 条（同行设计 P0-2）：
   // 此前搜索框+全局检索出口+分区行+标签行在 390 纵向堆约 200px，分类页首屏 0 卡。
   // 折叠态保留全部快选 pill（横滑可达）与计数，展开钮展开全量筛选；桌面端恒展开。
@@ -115,6 +117,13 @@ export function CategorySiteFilterBar({
       })
 
       setMatchedCount(count)
+      // 筛选是本页 DOM 过滤，分页 nav 的 hasMore 是未筛选口径：筛选态
+      // 仍显示「下一页」会把用户带到未筛选的第 2 页，语义断裂，隐藏之；
+      // 重置筛选（q/tag/sub 全空）时恢复。
+      const paginationEl = document.getElementById('category-pagination')
+      if (paginationEl) {
+        paginationEl.style.display = q || tag || subId ? 'none' : ''
+      }
       const emptyEl = document.getElementById('category-filter-empty')
       if (emptyEl) {
         emptyEl.style.display = count === 0 ? 'block' : 'none'
@@ -151,6 +160,31 @@ export function CategorySiteFilterBar({
   }
 
   const isFiltering = Boolean(query || selectedTag || selectedSubcategoryId)
+
+  // 本页排序：按 li 上的 data-trend-score / data-visit-count / data-index
+  // 做 DOM 重排（与筛选同机制）。全量排序需中枢 /api/search 加 sort 参数
+  // 并走路径段（该路由不能读 searchParams），属跨层改动另单跟踪；此处
+  // 先补本页排序并在控件 title 明示口径，不假装全量。
+  const handleSortChange = (mode: 'default' | 'trend' | 'visits') => {
+    setSortMode(mode)
+    const list = document.getElementById('category-sites-list')
+    if (!list) return
+    const items = Array.from(list.querySelectorAll<HTMLElement>(':scope > li[data-site-item]'))
+    const num = (el: HTMLElement, key: string) => {
+      const v = Number(el.getAttribute(key))
+      return Number.isFinite(v) ? v : 0
+    }
+    items.sort((a, b) => {
+      if (mode === 'trend') {
+        return num(b, 'data-trend-score') - num(a, 'data-trend-score') || num(a, 'data-index') - num(b, 'data-index')
+      }
+      if (mode === 'visits') {
+        return num(b, 'data-visit-count') - num(a, 'data-visit-count') || num(a, 'data-index') - num(b, 'data-index')
+      }
+      return num(a, 'data-index') - num(b, 'data-index')
+    })
+    items.forEach((item) => list.appendChild(item))
+  }
 
   // 分区/标签快选按钮抽成渲染函数：折叠条与展开态两行共用同一份按钮定义与选中态，
   // 不复制两套 JSX（复制会让两处选中样式迟早漂移）；F3 后两者条件渲染、同一时刻只挂一份。
@@ -273,6 +307,20 @@ export function CategorySiteFilterBar({
           <span className="text-muted-foreground text-xs">
             本页显示 <span className="font-mono font-semibold text-foreground">{matchedCount}</span> / {totalCount} 个站点
           </span>
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">
+            <span className="sr-only">本页排序</span>
+            <select
+              value={sortMode}
+              onChange={(e) => handleSortChange(e.target.value as 'default' | 'trend' | 'visits')}
+              title="仅排当前这一页（服务端分页，全量排序另单跟踪）"
+              aria-label="本页排序"
+              className="h-8 rounded-lg border border-border/70 bg-background/80 px-1.5 text-xs text-foreground cursor-pointer"
+            >
+              <option value="default">站内综合</option>
+              <option value="trend">趋势热度</option>
+              <option value="visits">访问量</option>
+            </select>
+          </label>
           {isFiltering && (
             <button
               type="button"

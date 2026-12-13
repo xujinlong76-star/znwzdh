@@ -171,6 +171,8 @@ describe('buildDecisionFaq：答案指回真实字段，缺失就明说', () => 
     const byQ = new Map(faq.map((f) => [f.q, f.a]))
     expect(byQ.get('示例站收费吗？')).toContain('暂无价格信息')
     expect(byQ.get('示例站现在能打开吗？')).toContain('尚未巡检')
-    expect(byQ.get('示例站有多少人用？')).toContain('暂无收藏记录')
+    // 收藏文案区分全站与本人状态（桌面深测 G 线）：明说还没有用户收藏，不再用含糊的「暂无收藏记录」
+    expect(byQ.get('示例站有多少人用？')).toContain('还没有用户收藏这个站')
+    expect(byQ.get('示例站有多少人用？')).not.toContain('暂无收藏记录')
   })
 })

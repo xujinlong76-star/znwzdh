@@ -6,6 +6,7 @@ import {
   readTextLimited,
 } from '@/lib/ssrf-guard'
 import { looksLikeFeed, parseFeed, type ParsedFeedItem } from '@/lib/modular/feed-parse'
+import { envPositiveInt } from '@/lib/stream-budget'
 
 /**
  * 订阅源代取（RSS / Atom / RDF）。
@@ -42,6 +43,16 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
+/**
+ * 进程级总闸门（次/分钟）。
+ *
+ * 按调用方分桶的键来自 `x-forwarded-for` 首个条目，反代只是追加而不覆盖时
+ * 它由客户端自报——换一个假 IP 就换一个桶，30 次/分钟的额度形同虚设，这条
+ * 匿名出站通道就成了可被无限刷的抓取代理（口径与 stream-budget 的
+ * resolveRateLimitKey、/api/weather 的全局兜底一致）。分桶保留为体验层
+ * （正常用户互不牵连），滥用防护由这份伪造不掉的总闸门负责。
+ */
+const globalBucket = { windowStart: 0, used: 0 }
 
 // 读 RSS 缓存，命中返回缓存条目
 function cacheGet(key: string): CacheEntry | undefined {
@@ -60,16 +71,24 @@ function cachePut(key: string, entry: CacheEntry): void {
   cache.set(key, entry)
 }
 
-// 取客户端 IP（优先 x-forwarded-for 首个），用于限流
+// 取客户端 IP（优先 x-forwarded-for 首个），用于限流；截断防超长伪造值撑大桶表
 function clientKey(request: Request): string {
   const forwarded = request.headers.get('x-forwarded-for')
   const first = forwarded?.split(',')[0]?.trim()
-  return first || request.headers.get('x-real-ip') || 'unknown'
+  return (first || request.headers.get('x-real-ip') || 'unknown').slice(0, 64)
 }
 
 // 固定窗口限流：超量返回 true，桶表满时先清过期桶
 function rateLimited(key: string): boolean {
   const now = Date.now()
+  // 全局兜底先判：伪造分桶键换桶也绕不过这一份总量
+  if (now - globalBucket.windowStart >= RATE_WINDOW_MS) {
+    globalBucket.windowStart = now
+    globalBucket.used = 0
+  }
+  globalBucket.used++
+  if (globalBucket.used > envPositiveInt('NAVHUB_RSS_GLOBAL_MAX_PER_MIN', 300)) return true
+
   const bucket = rateBuckets.get(key)
   if (!bucket || now - bucket.windowStart >= RATE_WINDOW_MS) {
     // 桶表同样有上限，避免被伪造 IP 撑出无界内存

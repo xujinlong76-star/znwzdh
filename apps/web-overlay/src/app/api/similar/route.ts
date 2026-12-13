@@ -4,7 +4,15 @@ import {
   getSiteSimilarInsightsServer,
   lookupSimilarSitesServer,
 } from '@/lib/server/similar-fallback'
+import { createRequestRateLimiter } from '@/lib/stream-budget'
 import type { HubSimilarQueryParams, HubSimilarScopeFilter, HubSimilarSortBy } from '@/lib/navhub-api'
+
+/** 公共只读入口的请求闸门（按调用方 + 进程总量双闸）。 */
+const allowSimilar = createRequestRateLimiter({
+  perMinute: 120,
+  globalPerMinute: 1200,
+  envPrefix: 'NAVHUB_API_SIMILAR',
+})
 
 // 解析相似站点查询参数：越界值夹取、非法枚举丢弃
 function parseParams(sp: URLSearchParams): HubSimilarQueryParams {
@@ -32,6 +40,12 @@ function parseParams(sp: URLSearchParams): HubSimilarQueryParams {
  * 结果带短缓存。
  */
 export async function GET(req: NextRequest) {
+  if (!allowSimilar(req)) {
+    return NextResponse.json(
+      { error: '相似站点查询过于频繁，请稍后再试' },
+      { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } },
+    )
+  }
   const sp = req.nextUrl.searchParams
   const mode = sp.get('mode') ?? 'lookup'
   const params = parseParams(sp)

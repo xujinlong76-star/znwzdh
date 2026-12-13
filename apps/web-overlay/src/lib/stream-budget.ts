@@ -43,23 +43,29 @@ export class StreamBudget {
   /**
    * 申请一个流槽位。
    *
+   * 判定顺序：先判调用方额度（rate_limited 优先，语义与状态码不变），再判并发
+   * （saturated），**占槽成功才计一次窗口额度**。旧实现先记账再判并发，被全局
+   * 饱和拒绝的请求会白吃掉调用方的窗口额度——bili-parse 每调用方只有 12 次/分钟，
+   * 别人占满并发时正常用户重试几次就被 429，闸门保护的对象反而是守规矩的人。
+   *
    * @returns null 表示已占用（调用方必须在流结束/失败时 `release()`）；
    *          否则返回拒绝原因。
    */
   tryAcquire(key: string): StreamBudgetDenial | null {
     const now = Date.now();
     const window = this.windows.get(key);
-    if (!window || now - window.start >= this.windowMs) {
+    if (window !== undefined && now - window.start < this.windowMs && window.count >= this.maxPerWindow) {
+      return "rate_limited";
+    }
+    if (this.active >= this.maxConcurrent) return "saturated";
+
+    if (window === undefined || now - window.start >= this.windowMs) {
       // 窗口表本身要有界：匿名端点不能靠伪造海量 IP 把 Map 撑大
       if (this.windows.size >= this.maxKeys) this.windows.clear();
       this.windows.set(key, { start: now, count: 1 });
-    } else if (window.count >= this.maxPerWindow) {
-      return "rate_limited";
     } else {
       window.count += 1;
     }
-
-    if (this.active >= this.maxConcurrent) return "saturated";
     this.active += 1;
     return null;
   }
@@ -163,4 +169,57 @@ export function resolveRateLimitKey(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");
   const first = forwarded?.split(",")[0]?.trim();
   return first || headers.get("x-real-ip") || "unknown";
+}
+
+/**
+ * 请求级有界限流：按调用方分桶 + 进程总量双闸，供公共只读路由挡请求洪峰。
+ *
+ * 与 `StreamBudget` 的区别：后者管「占着的并发槽」，必须配对 `release()`；
+ * 这里只判额度、不占槽，纯限流场景直接用。
+ *
+ * 两条闸门的分工与 `resolveRateLimitKey` 注释同口径：分桶键可被伪造，只是体验层；
+ * 真正拦滥用的是伪造不掉的进程总量。**拿不到客户端 IP 时不按分桶拦**——没有反代头
+ * 的部署里所有访客会落进同一个桶，按分桶限流等于把全站压成一个额度，那不是防护
+ * 是误伤，此时只由总量把关。
+ *
+ * 预算按进程计（多副本部署每副本各持一份），与本文件其余部分一致。
+ */
+export function createRequestRateLimiter(options: {
+  /** 单调用方每分钟上限 */
+  perMinute: number;
+  /** 进程总量每分钟上限（伪造分桶键绕不过） */
+  globalPerMinute: number;
+  /** 环境变量前缀：`<PREFIX>_MAX_PER_MIN` / `<PREFIX>_GLOBAL_MAX_PER_MIN` */
+  envPrefix: string;
+}): (request: Request) => boolean {
+  const buckets = new Map<string, { start: number; count: number }>();
+  const global = { start: 0, count: 0 };
+  const windowMs = 60_000;
+  const maxKeys = 10_000;
+
+  return (request: Request): boolean => {
+    const now = Date.now();
+    const perMax = envPositiveInt(`${options.envPrefix}_MAX_PER_MIN`, options.perMinute);
+    const globalMax = envPositiveInt(`${options.envPrefix}_GLOBAL_MAX_PER_MIN`, options.globalPerMinute);
+
+    if (now - global.start >= windowMs) {
+      global.start = now;
+      global.count = 0;
+    }
+    global.count += 1;
+    if (global.count > globalMax) return false;
+
+    const key = resolveRateLimitKey(request.headers);
+    if (key === "unknown") return true;
+
+    const bucket = buckets.get(key);
+    if (!bucket || now - bucket.start >= windowMs) {
+      // 桶表同样有界：匿名端点不能靠伪造海量 IP 把 Map 撑大
+      if (buckets.size >= maxKeys) buckets.clear();
+      buckets.set(key, { start: now, count: 1 });
+      return true;
+    }
+    bucket.count += 1;
+    return bucket.count <= perMax;
+  };
 }

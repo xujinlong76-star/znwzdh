@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getFileContent } from '@/lib/github'
 import { loadNavigationCatalog, loadNavigationCategoryById } from '@/lib/navigation-catalog-read'
 import { filterNavigationData, processNavigationData } from '@/lib/data-loader'
+import { createRequestRateLimiter } from '@/lib/stream-budget'
 import type { NavigationItemRaw } from '@/types/navigation'
 
 // 2026-11-07 九维评审环境修复：本路由经 @/lib/github → @/lib/auth 引入 node:crypto，
@@ -13,10 +14,27 @@ const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 const JSON_HEADERS = { 'Content-Type': 'application/json' } as const
 
 /**
+ * 公共只读入口的请求闸门（按调用方 + 进程总量双闸）。
+ * 额度比其它只读口宽：首页多个组件（生态图谱 / 影院 / 收藏）都会打这条，
+ * 整包读还带目录解析开销，洪峰要挡但不能挡掉正常浏览。
+ */
+const allowNavigation = createRequestRateLimiter({
+  perMinute: 300,
+  globalPerMinute: 3000,
+  envPrefix: 'NAVHUB_API_HOME_NAV',
+})
+
+/**
  * GET /api/home/navigation：返回首页导航数据（仓库 navigation.json）。
  * 无参 = 整包（5 分钟 CDN 缓存）；?category=<id> = 单分类分片按需取数。
  */
 export async function GET(request: Request) {
+  if (!allowNavigation(request)) {
+    return NextResponse.json(
+      { error: '导航数据请求过于频繁，请稍后再试' },
+      { status: 429, headers: { ...JSON_HEADERS, 'retry-after': '60', 'cache-control': 'no-store' } },
+    )
+  }
   const { searchParams } = new URL(request.url)
   const categoryId = searchParams.get('category')
 

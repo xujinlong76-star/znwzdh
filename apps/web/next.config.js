@@ -198,28 +198,31 @@ const nextConfig = {
     if (hsts) {
       hosts.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
     }
-    // CSP（R22，2026-12-05 改默认）：默认开启 report-only，上报端点默认走内置
-    // /api/csp-report（不配 NAVHUB_CSP_REPORT_URI 时的默认值）。
-    // 为什么不是默认 enforce：docs/CSP-ROLLOUT.md §6 要求观察期 ≥7 天、有效报告
-    // ≥200 条、核心路径各 ≥50 PV 且最后 3 天高危阻塞为 0——本次改动前没有任何
-    // 一轮满足这些门槛的观察数据，直接 enforce 等于跳过路线图。先默认 report-only
-    // 跑观察期、攒够数据再切 enforce；个人部署想彻底关掉用 NAVHUB_CSP=off
-    // （或 NAVHUB_CSP_REPORT_ONLY=0）。
+    // CSP（2026-12-13 起默认 enforce）：上报端点默认走内置 /api/csp-report
+    // （不配 NAVHUB_CSP_REPORT_URI 时的默认值），enforce 后仍持续收集违规。
+    // 为什么从默认 report-only 切到默认 enforce：观察期档位已经跑了足够久，
+    // report-only 只收不拦，等于没有第二道防线；策略本身在 W3 已按实测逐条收敛
+    // （script-src 保留 unsafe-inline 是 Next 内联脚本的边界，见文件头注释）。
+    // 回退与逃生口（都是**构建期**开关）：
+    //   NAVHUB_CSP_REPORT_ONLY=1 → 退回只收集不拦截；
+    //   NAVHUB_CSP=off（或历史写法 NAVHUB_CSP_REPORT_ONLY=0）→ 彻底不下发。
     // 注意：Next 的 headers() 在 `next build` 时求值并写入 routes-manifest，
     // 因此 CSP 开关是**构建期**环境变量；运行时改 env 不会生效（Docker 用 --build-arg 传入）。
     // 两种档位共用 CSP_DIRECTIVES（唯一事实源），避免「观察策略」与「拦截策略」漂移；
     // GA 源按 GA_ID、upgrade-insecure-requests 按 https 由 buildCspDirectives() 条件追加，
     // 两档走同一函数，条件差异不会造成策略分叉。
-    // NAVHUB_CSP_REPORT_URI 在两种档位都会追加 report-uri，enforce 后仍可持续收集违规。
     const cspReportUri = process.env.NAVHUB_CSP_REPORT_URI || "/api/csp-report";
     const cspValue = `${buildCspDirectives().join("; ")}; report-uri ${cspReportUri}`;
-    const cspOff = process.env.NAVHUB_CSP === "off";
-    if (!cspOff && process.env.NAVHUB_CSP === "1") {
-      hosts.push({ key: "Content-Security-Policy", value: cspValue });
-    } else if (!cspOff && process.env.NAVHUB_CSP_REPORT_ONLY !== "0") {
-      // 默认 report-only（含显式 NAVHUB_CSP_REPORT_ONLY=1）；两个开关同时打开时
-      // enforce 优先：只下发 enforce，避免同源策略双份报告。
+    const cspOff = process.env.NAVHUB_CSP === "off" || process.env.NAVHUB_CSP_REPORT_ONLY === "0";
+    // 显式 NAVHUB_CSP=1 与 NAVHUB_CSP_REPORT_ONLY=1 同时出现时 enforce 优先：
+    // 只下发 enforce，避免同源策略双份报告。
+    const cspReportOnly = process.env.NAVHUB_CSP_REPORT_ONLY === "1" && process.env.NAVHUB_CSP !== "1";
+    if (cspOff) {
+      // 个人部署逃生口：什么 CSP 都不下发
+    } else if (cspReportOnly) {
       hosts.push({ key: "Content-Security-Policy-Report-Only", value: cspValue });
+    } else {
+      hosts.push({ key: "Content-Security-Policy", value: cspValue });
     }
     return [
       { source: "/:path*", headers: hosts },

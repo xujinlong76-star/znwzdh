@@ -1,12 +1,30 @@
 import { NextResponse } from 'next/server';
 import { sanitizeForwardedFor } from '@/lib/hub-proxy';
 import { buildPinnedHubUrl, guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard';
+import { createRequestRateLimiter } from '@/lib/stream-budget';
+
+/**
+ * 公共只读入口的请求闸门（按调用方 + 进程总量双闸）。
+ * 中枢侧虽有按 IP 的 300/分钟额度，但本路由自己也在消耗 Node 进程与出站连接，
+ * 洪峰要先在最近的一跳挡掉。
+ */
+const allowSearch = createRequestRateLimiter({
+  perMinute: 120,
+  globalPerMinute: 1200,
+  envPrefix: 'NAVHUB_API_SEARCH',
+});
 
 /**
  * GET /api/search：转发站内搜索到中枢。
  * host 钉死 + guardedFetch 防 SSRF。
  */
 export async function GET(request: Request) {
+  if (!allowSearch(request)) {
+    return NextResponse.json(
+      { error: '搜索请求过于频繁，请稍后再试' },
+      { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } },
+    );
+  }
   const { searchParams } = new URL(request.url);
 
   const baseUrl =

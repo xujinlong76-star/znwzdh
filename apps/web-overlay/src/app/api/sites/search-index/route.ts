@@ -1,8 +1,20 @@
 import { NextResponse } from 'next/server'
 import { hubGet } from '@/lib/server/hub'
 import { fetchPagedCatalog } from '@/lib/server/sites-catalog'
+import { createRequestRateLimiter } from '@/lib/stream-budget'
 import type { HubSite } from '@/lib/navhub-api'
 import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
+
+/**
+ * 公共只读入口的请求闸门（按调用方 + 进程总量双闸）。
+ * 额度刻意最紧：这条响应体是 7000 条量级（实测约 1.3MB），冷缓存时还要把整份
+ * 目录从中枢分页拉一遍，洪峰下它是最贵的一条只读口。
+ */
+const allowIndex = createRequestRateLimiter({
+  perMinute: 30,
+  globalPerMinute: 300,
+  envPrefix: 'NAVHUB_API_SITES_INDEX',
+})
 
 /**
  * GET /api/sites/search-index：目录页「在全部站点中筛选」的按需索引。
@@ -17,7 +29,13 @@ import type { SearchableSite } from '@/components/sites-directory-filterable-gri
  * 契约：`{ ok: true, sites: SearchableSite[], truncated: boolean }`；
  * 站点量大到取数上限时 truncated=true，前端据此不谎称「全部 N 个」。
  */
-export async function GET() {
+export async function GET(request: Request) {
+  if (!allowIndex(request)) {
+    return NextResponse.json(
+      { ok: false, sites: [], truncated: false, error: '目录索引请求过于频繁，请稍后再试' },
+      { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } },
+    )
+  }
   const catalog = await fetchPagedCatalog<HubSite>((offset, limit) =>
     hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60),
   )

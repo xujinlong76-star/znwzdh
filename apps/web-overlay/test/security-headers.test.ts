@@ -65,30 +65,36 @@ describe("安全响应头：默认档", () => {
     expect(find(headers, "X-Permitted-Cross-Domain-Policies")?.value).toBe("none");
   });
 
-  it("默认下发 Report-Only（不下发 enforce）：2026-12-05 安全审计 R22 行为变更", async () => {
+  it("默认下发 enforce（不下发 Report-Only）：2026-12-13 默认档切到拦截", async () => {
     // 行为变更原因（不是「改断言凑绿」）：
-    // 旧默认是「什么 CSP 都不下发」，理由是个人部署怕被内联脚本打挂；代价是一旦出现
-    // 任何 HTML 注入，没有第二道防线。R22 按 docs/CSP-ROLLOUT.md 路线要求「至少
-    // 先默认开启 report-only + 上报端点」。
-    // 为什么不是默认 enforce：路线图 §6 要求观察期 ≥7 天、有效报告 ≥200 条、
-    // 核心路径各 ≥50 PV 且最后 3 天高危阻塞为 0——本次改动前没有任何一轮满足
-    // 这些门槛的观察数据，直接 enforce 等于跳过路线图。先默认 report-only 跑
-    // 观察期（上报端点默认走内置 /api/csp-report），攒够数据再切 enforce；
-    // 想彻底关掉用 NAVHUB_CSP=off。
+    // 旧默认是 report-only——只收不拦，等于没有第二道防线。策略已在 W3 按实测逐条
+    // 收敛（script-src 的 unsafe-inline 是 Next 内联脚本的边界，见 next.config.js 注释），
+    // 观察期也跑过了，因此把默认档切到 enforce。
+    // 回退观察档：NAVHUB_CSP_REPORT_ONLY=1；彻底关闭：NAVHUB_CSP=off
+    // （历史写法 NAVHUB_CSP_REPORT_ONLY=0 仍等于关闭，见下一条）。
     delete process.env.NAVHUB_CSP;
     delete process.env.NAVHUB_CSP_REPORT_ONLY;
     delete process.env.NAVHUB_CSP_REPORT_URI;
     const headers = await loadHeaders();
-    expect(find(headers, "Content-Security-Policy")).toBeUndefined();
-    const ro = find(headers, "Content-Security-Policy-Report-Only");
-    expect(ro).toBeDefined();
-    expect(ro!.value).toContain("default-src 'self'");
-    expect(ro!.value).toContain("report-uri /api/csp-report");
+    const csp = find(headers, "Content-Security-Policy");
+    expect(csp).toBeDefined();
+    expect(csp!.value).toContain("default-src 'self'");
+    expect(csp!.value).toContain("report-uri /api/csp-report");
+    // 只下发一个变体：浏览器对 enforce + report-only 同时存在会各算一份
+    expect(find(headers, "Content-Security-Policy-Report-Only")).toBeUndefined();
   });
 
   it("NAVHUB_CSP=off → 彻底不下发 CSP（个人部署逃生口）", async () => {
     process.env.NAVHUB_CSP = "off";
     delete process.env.NAVHUB_CSP_REPORT_ONLY;
+    const headers = await loadHeaders();
+    expect(find(headers, "Content-Security-Policy")).toBeUndefined();
+    expect(find(headers, "Content-Security-Policy-Report-Only")).toBeUndefined();
+  });
+
+  it("历史写法 NAVHUB_CSP_REPORT_ONLY=0 仍等于关闭（不回退成 enforce）", async () => {
+    delete process.env.NAVHUB_CSP;
+    process.env.NAVHUB_CSP_REPORT_ONLY = "0";
     const headers = await loadHeaders();
     expect(find(headers, "Content-Security-Policy")).toBeUndefined();
     expect(find(headers, "Content-Security-Policy-Report-Only")).toBeUndefined();

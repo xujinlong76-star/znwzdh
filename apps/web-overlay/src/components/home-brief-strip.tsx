@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowRight, Flame, X } from 'lucide-react'
 import { hubGet } from '@/lib/navhub-api/core'
 import { isBriefFresh, sanitizeUserCopy } from '@/lib/homepage-slim'
+import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
 import type { HubBrief } from '@/lib/server/brief'
 
@@ -41,7 +42,7 @@ export function HomeBriefStrip() {
   }, [])
 
   if (!brief || dismissed) return null
-  const headline = sanitizeUserCopy(brief.opening || brief.hotPicks[0]?.title || '')
+  const headline = sanitizeUserCopy(humanizeBriefOpening(brief.opening || brief.hotPicks[0]?.title || ''))
   if (!headline && brief.newSites.length === 0) return null
 
   const dismiss = () => {

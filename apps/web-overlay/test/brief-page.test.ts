@@ -133,7 +133,8 @@ describe('首页简报条守卫', () => {
 
   it('只露出一条经术语清洗的标题并链到 /brief，不渲染外链条目', () => {
     expect(strip).toContain('href="/brief"')
-    expect(strip).toContain('sanitizeUserCopy(brief.opening || brief.hotPicks[0]?.title')
+    // #639 合入：开场白先 humanizeBriefOpening 清字段名泄漏，再 sanitizeUserCopy 清术语
+    expect(strip).toContain('sanitizeUserCopy(humanizeBriefOpening(brief.opening || brief.hotPicks[0]?.title')
     expect(strip).not.toContain('safeHref(pick.url)')
     expect(strip).not.toContain('pick.url')
   })

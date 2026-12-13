@@ -12,7 +12,8 @@ import {
  * 超出中枢浏览 offset 上限的深页码会被 400；hubGet 把 4xx 归为 null 后，
  * 页面按「中枢抖动」降级渲染，返回 200 空页且可被索引。这里锁住「按聚合计数
  * 判断该页是否还可能存在站点」，让超出末页的页码回到真 404。
- * A-09（2026-12-11）：浏览 offset 上限由 1000 提到 10000，大分类尾部可达。
+ * A-09（2026-12-11）浏览上限 10000 与 #631（2026-12-12）非浏览上限 5000
+ * 合并：分类浏览走 10000，1284 站聚合尾部（第 22 页）与更深页均可达。
  */
 describe('categoryPageHasSites', () => {
   it('按总数判断页码：最后一页有站点，下一页没有', () => {
@@ -22,12 +23,14 @@ describe('categoryPageHasSites', () => {
   })
 
   it('超过 API offset 上限的深页码一律判空（不渲染可索引的降级页）', () => {
-    // A-09 后浏览上限 10000：第 167 页 offset=9960 合法，第 168 页 offset=10020 越界。
+    // 浏览上限 10000：第 167 页 offset=9960 合法，第 168 页 offset=10020 越界。
     // 即使总数足够（20000），第 168 页也不该按「降级」渲染成 200。
     expect(categoryPageHasSites(167, 20000, 60)).toBe(true)
     expect(categoryPageHasSites(168, 20000, 60)).toBe(false)
-    // 旧 1000 上限下的第 18 页现在可达（AI 工具 1285 站尾部翻页修复点）
+    // 旧 1000 上限下的第 18 页与 1284 站聚合末页（第 22 页）现在可达
     expect(categoryPageHasSites(18, 2000, 60)).toBe(true)
+    expect(categoryPageHasSites(22, 1284, 60)).toBe(true)
+    expect(categoryPageHasSites(84, 6000, 60)).toBe(true)
     expect(categoryPageHasSites(9999, 66, 60)).toBe(false)
   })
 
@@ -51,6 +54,7 @@ describe('categoryPageHasSites', () => {
 describe('categoryPageOffsetIsReachable', () => {
   it('offset 落在上限内可达，越界不可达（与计数无关）', () => {
     expect(categoryPageOffsetIsReachable(1, 60)).toBe(true)
+    expect(categoryPageOffsetIsReachable(84, 60)).toBe(true) // offset 4980，#631 修复点内
     expect(categoryPageOffsetIsReachable(167, 60)).toBe(true) // offset 9960 <= 10000
     expect(categoryPageOffsetIsReachable(168, 60)).toBe(false) // offset 10020 > 10000
     expect(categoryPageOffsetIsReachable(9999, 60)).toBe(false)
@@ -72,6 +76,7 @@ describe('maxReachableCategoryPage', () => {
     expect(maxReachableCategoryPage(60)).toBe(Math.floor(10000 / 60) + 1)
     expect(maxReachableCategoryPage(60)).toBe(167)
     expect(maxReachableCategoryPage(100)).toBe(101)
+    expect(maxReachableCategoryPage(1001)).toBe(10)
     expect(maxReachableCategoryPage(10001)).toBe(1)
   })
 

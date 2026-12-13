@@ -17,10 +17,12 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 export const SEARCH_PAGE_SIZE = 20
 
 /**
- * 中枢 /api/search 的 offset 上限是 1000（zod 硬限制）。页码必须夹在这里，
- * 否则第 51 页起会变成 400——页面会把「参数越界」误渲染成「检索服务挂了」。
+ * 中枢 /api/search 非浏览（关键词/无作用域）offset 上限是 5000（superRefine
+ * 硬限制，2026-12-12 由 1000 放宽；浏览模式上限 10000 见 category-pagination）。
+ * 页码必须夹在这里，否则第 251 页起会变成 400——页面会把「参数越界」
+ * 误渲染成「检索服务挂了」。
  */
-export const SEARCH_MAX_OFFSET = 1000
+export const SEARCH_MAX_OFFSET = 5000
 
 /**
  * 与 packages/core/search-limits.ts 的 MAX_SEARCH_QUERY_LENGTH 同值。
@@ -83,8 +85,8 @@ export function normalizeSearchPage(raw: string | string[] | undefined): number 
  * 超限页码 → 应 redirect 的规范页码；未超限返回 null。
  * 只认「解析为有限整数且 > searchMaxPage()」：非数字/0/负数已归一为 1，
  * 不在此处理（见 U-189 深研：扩大范围收益低且多一次 307）。
- * 返回值恒为 searchMaxPage()，而 searchHref 会把它写成 page=51——
- * 该 URL 自身的归一化结果仍是 51，是 redirect 条件的不动点，故最多一跳。
+ * 返回值恒为 searchMaxPage()，而 searchHref 会把它写成 page=251——
+ * 该 URL 自身的归一化结果仍是 251，是 redirect 条件的不动点，故最多一跳。
  */
 export function overLimitSearchPage(raw: string | string[] | undefined): number | null {
   const n = Number.parseInt(first(raw), 10)

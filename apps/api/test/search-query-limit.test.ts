@@ -99,6 +99,15 @@ describe("查询词长度：/api/search 与 /api/me/import 同一口径", () => 
     expect((await ctx.repo.listSearchHistory(SECOND, 10)).map((i) => i.query)).toContain(max);
   });
 
+  it("offset 上限 5000：1020/5000 放行，5001 拒绝（分类深翻页）", async () => {
+    for (const offset of [1020, 5000]) {
+      const res = await app.inject({ method: "GET", url: `/api/search?q=&offset=${offset}`, headers: signed(USER) });
+      expect(res.statusCode).toBe(200);
+    }
+    const over = await app.inject({ method: "GET", url: "/api/search?q=&offset=5001", headers: signed(USER) });
+    expect(over.statusCode).toBe(400);
+  });
+
   it("导入 257 字：整份 400，且同批收藏夹不产生半份副作用", async () => {
     const before = (await ctx.repo.listSearchHistory(USER, 10)).length;
     const res = await importBackup({

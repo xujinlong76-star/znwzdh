@@ -197,10 +197,10 @@ describe("me：邮箱改绑下发验证邮件", () => {
 });
 
 describe("search：A-09 深 offset 与 A-08 语义-only 零结果", () => {
-  it("关键词检索 offset>1000 被拒，浏览模式深 offset 放行", async () => {
+  it("关键词检索 offset>5000 被拒，浏览模式深 offset 放行", async () => {
     const kw = await app.inject({
       method: "GET",
-      url: "/api/search?q=" + encodeURIComponent("覆盖") + "&offset=5000",
+      url: "/api/search?q=" + encodeURIComponent("覆盖") + "&offset=5001",
     });
     expect(kw.statusCode).toBe(400);
 

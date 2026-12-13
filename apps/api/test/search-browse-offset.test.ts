@@ -3,7 +3,8 @@
  *
  * 缺陷：/api/search 的 offset 硬上限 1000 让大分类（AI 工具 1285 站）
  * 第 18 页起不可达，尾部站点无浏览路径。浏览模式（空 q + categoryId/tag）
- * 不是相关性检索，应允许深 offset；关键词检索仍守 1000 上限防扫描放大。
+ * 不是相关性检索，应允许深 offset 到 10000；关键词检索与无作用域空 q
+ * 守 #631 的 5000 上限（recall 有封顶、深翻页成本有界）。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -44,9 +45,16 @@ describe("A-09 浏览深 offset", () => {
     expect(res.statusCode).toBe(200);
   });
 
-  it("关键词检索 offset>1000 仍被拒绝", async () => {
-    const res = await app.inject({ method: "GET", url: "/api/search?q=chatgpt&limit=20&offset=1020" });
+  it("关键词检索 offset>5000 仍被拒绝，5000 内放行（#631 口径）", async () => {
+    const ok = await app.inject({ method: "GET", url: "/api/search?q=chatgpt&limit=20&offset=5000" });
+    expect(ok.statusCode).toBe(200);
+    const res = await app.inject({ method: "GET", url: "/api/search?q=chatgpt&limit=20&offset=5020" });
     expect(res.statusCode).toBe(400);
+  });
+
+  it("浏览模式 offset>5000 仍放行（A-09 深翻页不被 #631 上限截断）", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/search?q=&categoryId=ai-tools&limit=60&offset=9960" });
+    expect(res.statusCode).toBe(200);
   });
 
   it("浏览 offset 超过新上限 10000 被拒绝", async () => {

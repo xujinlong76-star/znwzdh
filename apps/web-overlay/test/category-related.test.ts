@@ -15,6 +15,8 @@ import { describe, expect, it } from 'vitest'
 import {
   RELATED_CATEGORY_LINKS,
   categoryAltLabels,
+  dedupeCategorySites,
+  mergeRelatedCandidates,
   resolveRelatedCategories,
   type HubCategory,
 } from '../src/lib/server/categories'
@@ -139,5 +141,37 @@ describe('接线守卫：分类页主体视图渲染「相关类目」区与别�
 
   it('相关类目为空时整段不渲染，不留空标题', () => {
     expect(board).toContain('curatedRelated.length > 0')
+  })
+})
+
+describe('dedupeCategorySites：同站双行只展示一遍（2026-12-12 手机端复测）', () => {
+  it('同 URL 不同 id（协议/www/尾斜杠差异）去重保留首条', () => {
+    const out = dedupeCategorySites([
+      { id: 'a', url: 'https://ai.360.com/' },
+      { id: 'b', url: 'http://www.ai.360.com' },
+      { id: 'c', url: 'https://chat.example.com/' },
+    ])
+    expect(out.map((s) => s.id)).toEqual(['a', 'c'])
+  })
+  it('同 host 不同 path 不误杀；无 URL 时按 id 去重', () => {
+    const out = dedupeCategorySites([
+      { id: 'a', url: 'https://example.com/chat' },
+      { id: 'b', url: 'https://example.com/video' },
+      { id: 'x', url: null },
+      { id: 'x', url: null },
+    ])
+    expect(out.map((s) => s.id)).toEqual(['a', 'b', 'x'])
+  })
+})
+
+describe('mergeRelatedCandidates：同分类优先，标签相似只补位', () => {
+  const site = (id: string) => ({ id })
+  it('同分类排满时不混入宽标签异类站', () => {
+    const out = mergeRelatedCandidates('me', [site('c1'), site('c2')], [site('runway'), site('pika')], 2)
+    expect(out.map((s) => s.id)).toEqual(['c1', 'c2'])
+  })
+  it('同分类不足时标签相似补位，去重并排除自身', () => {
+    const out = mergeRelatedCandidates('me', [site('c1')], [site('me'), site('c1'), site('t1'), site('t2')], 3)
+    expect(out.map((s) => s.id)).toEqual(['c1', 't1', 't2'])
   })
 })

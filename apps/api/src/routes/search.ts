@@ -42,9 +42,13 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       .transform((v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20) : v)),
     status: z.enum(["active", "pending", "broken", "archived"]).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
-    // A-09：浏览模式（空 q + categoryId/tag）允许深 offset 到 10000——大分类
-    // 翻页不是相关性检索，1000 上限会让尾部站点无浏览路径；关键词检索仍守
-    // 1000（见下方 superRefine），防相关性扫描放大。
+    // offset 两层上限（A-09 + #631 合并口径）：zod 硬上限 10000 只给浏览
+    // 模式（空 q + categoryId/tag/tags，大分类深翻页不是相关性检索）；
+    // 关键词检索与无作用域空 q 守 5000（见下方 superRefine）——2026-12-12
+    // 手机端复测 AI 工具聚合 1284 站在旧 1000 上限下 264 站翻页不可达，
+    // browse 是 SQL LIMIT/OFFSET 下推、关键词通道 recall 有 500 封顶，
+    // 深翻页成本有界。前端常量 SEARCH_MAX_OFFSET=5000（搜索页）与
+    // CATEGORY_PAGE_SEARCH_MAX_OFFSET=10000（分类浏览）须与此同步。
     offset: z.coerce.number().int().min(0).max(10000).optional(),
     mode: z.enum(["hybrid", "keyword", "semantic"]).optional(),
     // 对象形态（POST body / qs）与整段 JSON 字符串（GET query；Fastify 默认
@@ -79,13 +83,13 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       favoriteSiteIds: z.array(z.string()).max(200).optional(),
     }).optional(),
   }).superRefine((v, ctx) => {
-    // A-09：深 offset 只给浏览模式（空 q 且带 categoryId/tag/tags）；关键词
-    // 检索 offset>1000 拒绝，与此前 1000 硬上限同口径。
+    // A-09 + #631：offset>5000 只给浏览模式（空 q 且带 categoryId/tag/tags，
+    // 上限 10000）；关键词检索与无作用域空 q offset>5000 拒绝。
     const offset = v.offset ?? 0;
-    if (offset <= 1000) return;
+    if (offset <= 5000) return;
     const browse = !v.q.trim() && Boolean(v.categoryId || v.tag || (v.tags && v.tags.length > 0));
     if (!browse) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["offset"], message: "关键词检索 offset 上限 1000" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["offset"], message: "关键词检索 offset 上限 5000" });
     }
   });
 

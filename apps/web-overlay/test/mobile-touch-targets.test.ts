@@ -167,7 +167,7 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
-  it('navigation-toolbar：融合瘦身后 44×44 直接按钮 9 处，零 h-9 w-9 回退', () => {
+  it('navigation-toolbar：融合瘦身后 44×44 直接按钮 8 处（DIY 钮 #641 加宽为 h-11 w-12），零 h-9 w-9 回退', () => {
     const src = read('src/components/navigation-toolbar.tsx')
     // 2026-11-24 首页融合瘦身：AI 找站并入三合一搜索框，桌面微件与极客工具并入
     // 「今日与效率中心」6 标签弹窗，字号/高对比/深浅/长辈/密度收口进 AppearanceQuickPopover，
@@ -175,7 +175,7 @@ describe('P1 #10 触控目标：顶部工具栏与开关', () => {
     // + 外观浮层与移动端 AA 字号各 44×44，全宽零溢出且全部维持 44px 触控目标。
     // 2026-11-25 M-02：顶栏加第 7 处 h-11 w-11 直达按钮「热榜」（探索下拉旁），
     // 首屏/导航须有可见热榜入口；宽度账 7×44 + 6×2 = 320px ≤ 336px（360px 档）仍在预算内。
-    expect(count(src, 'h-11 w-11')).toBe(9)
+    expect(count(src, 'h-11 w-11')).toBe(8)
     expect(src).not.toContain('h-9 w-9')
     // 收口后单行菜单项改走 min-h-11 px-2.5 text-xs rounded-lg
     // 收口后菜单触发器走 h-9 w-auto rounded-lg px-2（视觉紧凑），
@@ -210,13 +210,13 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
     expect(src).toContain('min-h-11 min-w-11')
   })
 
-  it('favorite-button：卡片内星标视觉 26px，::after 扩到 44×44 点击区（卡片悬浮修复 2026-11-20 释放布局决策）', () => {
+  it('favorite-button：卡片内星标视觉 32px，::after 扩到 44×44 点击区（#641 星标放大）', () => {
     const src = read('src/components/favorite-button.tsx')
     // 旧跟进项「卡片内星标 26px 有意不动，等布局决策」已释放：卡片悬浮修复把
     // 星标移出 26px 密集按钮簇、独立居卡片右上角，::after 扩区不再盖邻钮；
-    // 视觉仍是 26px（h-6.5 w-6.5），点击区 26 + 9×2 = 44px。
-    expect(src).toContain('h-6.5 w-6.5')
-    expect(src).toContain("after:absolute after:-inset-[9px] after:content-['']")
+    // #641 星标视觉 26px→32px（h-8 w-8），点击区 32 + 6×2 = 44px 不变。
+    expect(src).toContain('h-8 w-8')
+    expect(src).toContain("after:absolute after:-inset-[6px] after:content-['']")
   })
 
   it('search-palette：结果行收藏星标按钮自身 44×44（W202 修复防回退）', () => {

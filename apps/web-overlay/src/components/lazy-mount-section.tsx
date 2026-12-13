@@ -122,8 +122,18 @@ export function LazyMountSection({
     }
     const io = new IntersectionObserver(
       (entries) => {
-        // 程序化高速跳转进行时，忽略中途掠过的区块，避免大量 DOM 突发膨胀导致的锚点漂移与剧烈抖动
+        // 程序化高速跳转进行时，忽略中途掠过的区块，避免大量 DOM 突发膨胀导致的锚点漂移与剧烈抖动；
+        // 但若滚动恰停在本区内、intersection 状态不再变化，IO 不再回调会永不挂载——
+        // 350ms 后按实时矩形复查一次，仍在预取距内就挂载。
         if (typeof window !== 'undefined' && (window as unknown as { __navhub_programmatic_scroll?: boolean }).__navhub_programmatic_scroll) {
+          window.setTimeout(() => {
+            const rect = el.getBoundingClientRect()
+            if (rect.top < window.innerHeight + 1200 && rect.bottom > -1200) {
+              notifyVisible()
+              io.disconnect()
+              startTransition(() => setMounted(true))
+            }
+          }, 350)
           return
         }
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -203,6 +213,11 @@ export function LazySectionPlaceholder({
           <ChevronDown className="w-3.5 h-3.5" />
           <span>滚动加载该分类</span>
         </button>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="h-24 animate-pulse rounded-xl bg-muted/50" />
+        ))}
       </div>
     </section>
   )

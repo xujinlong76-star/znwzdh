@@ -326,6 +326,20 @@ const nextConfig = {
         permanent: true,
       },
       {
+        // 旧复数路径 `/categories` → `/category`（永久）。站内链接早已改指
+        // 单数（mobile-nav 守卫断言不许出现 /categories），但存量外链/书签/
+        // 搜索引擎收录的复数形态直达仍 404（2026-12-12 多平台实测），
+        // 配置层兜底。`:slug` 单段不吃 `/marketplace/categories`。
+        source: "/categories",
+        destination: "/category",
+        permanent: true,
+      },
+      {
+        source: "/categories/:slug",
+        destination: "/category/:slug",
+        permanent: true,
+      },
+      {
         // 双设置面合并（2026-12-11）：/preferences 的画像与 AI 配置已迁入
         // /me/settings，旧书签/外链永久重定向过去（308），不留双入口。
         // 放配置层：路由段已删除，页面级 redirect 无从挂起；且渲染前

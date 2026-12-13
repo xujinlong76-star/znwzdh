@@ -6,10 +6,11 @@ import { expect, test } from '@playwright/test';
  *
  * 口径：只覆盖渲染 + 客户端校验 + 错误分支，不创建真实账号、不发邮件。
  * 文案锚点均取自页面源码（2026-12-08，main be564fec）：
- * - signin：h1「登录管理后台」，Tabs「管理员密码 / GitHub 账号」，
- *   字段「管理身份 / 密码或 Token」，提交「登 录」；错凭证文案来自
- *   lib/signin-failure.ts 的 PASSWORD_MISMATCH：
- *   「管理员账号密码或 Token 不匹配。请重新输入。」
+ * - signin：h1「登录山羊胡」，Tabs「账号密码」（GitHub 账号 tab 仅在 providers
+ *   探针确认已配置时出现，CI 未配置故不断言），字段「邮箱 / 密码」，
+ *   提交「登 录」；错凭证文案来自 lib/signin-failure.ts 的
+ *   PASSWORD_MISMATCH：「邮箱或密码不匹配。请重新输入。」
+ *   （2026-12-13 按 main f80211b7 登录页改版更新锚点）
  * - signup：h1「创建账号」，描述「填写信息即可完成注册，我们会发送验证邮件」。
  * - forgot：h1「重置密码」，描述「输入注册邮箱，我们会发送重置链接」。
  * - reset：h1「设置新密码」；无 token 时警告「缺少重置令牌，请通过邮件中的
@@ -21,13 +22,12 @@ import { expect, test } from '@playwright/test';
  */
 
 test.describe('认证全流程', () => {
-  test('登录页渲染：管理员密码 / GitHub 双通道与表单字段', async ({ page }) => {
+  test('登录页渲染：账号密码通道与表单字段', async ({ page }) => {
     await page.goto('/auth/signin');
-    await expect(page.getByRole('heading', { name: '登录管理后台' }).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('tab', { name: '管理员密码' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'GitHub 账号' })).toBeVisible();
-    await expect(page.getByLabel('管理身份')).toBeVisible();
-    await expect(page.getByLabel('密码或 Token')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '登录山羊胡' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('tab', { name: '账号密码' })).toBeVisible();
+    await expect(page.getByLabel('邮箱')).toBeVisible();
+    await expect(page.getByLabel('密码', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();
     await expect(page.getByRole('link', { name: '注册新账号' })).toBeVisible();
     await expect(page.getByRole('link', { name: '忘记密码' })).toBeVisible();
@@ -35,10 +35,10 @@ test.describe('认证全流程', () => {
 
   test('登录页：错误凭证不跳转，显示凭证不匹配', async ({ page }) => {
     await page.goto('/auth/signin');
-    await page.getByLabel('管理身份').fill('admin');
-    await page.getByLabel('密码或 Token').fill('e2e-wrong-password');
+    await page.getByLabel('邮箱').fill('e2e-no-such-user@example.com');
+    await page.getByLabel('密码', { exact: true }).fill('e2e-wrong-password');
     await page.getByRole('button', { name: /登\s*录/ }).click();
-    await expect(page.getByText('管理员账号密码或 Token 不匹配。请重新输入。')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('邮箱或密码不匹配。请重新输入。')).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(/\/auth\/signin/);
   });
 
@@ -116,7 +116,7 @@ test.describe('认证全流程', () => {
     await expect(page.getByRole('heading', { name: '创建账号' }).first()).toBeVisible();
     await page.getByRole('link', { name: /已有账号？返回登录/ }).click();
     await expect(page).toHaveURL(/\/auth\/signin/);
-    await expect(page.getByRole('heading', { name: '登录管理后台' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: '登录山羊胡' }).first()).toBeVisible();
     await page.getByRole('link', { name: '忘记密码' }).click();
     await expect(page).toHaveURL(/\/auth\/forgot-password/);
     await expect(page.getByRole('heading', { name: '重置密码' }).first()).toBeVisible();

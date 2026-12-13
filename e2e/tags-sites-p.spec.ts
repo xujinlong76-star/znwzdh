@@ -1,4 +1,73 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
+
+// 自播种（2026-12-13 补）：CI 全新库无现成标签，/tags 默认档只展示
+// count>=2 的核心标签且 1 站标签渲染为不可点 span——不播种则标签链接
+// 断言必然落空（#556 变基后 CI 实测）。照 public-pages-coverage 口径
+// 幂等播种：自有分类 + 同标签 2 站。
+const SEED_CATEGORY = 'E2E标签云分类';
+const SEED_TAG = 'E2E标签云标签';
+
+function apiBase(): string {
+  return `http://127.0.0.1:${Number(process.env.NAVHUB_API_PORT || 8787)}`;
+}
+
+async function postWithRateLimitRetry(
+  req: APIRequestContext,
+  url: string,
+  data: Record<string, unknown>,
+): Promise<{ status: number; json: () => Promise<unknown>; text: () => Promise<string> }> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const r = await req.post(url, { data });
+    if (r.status() !== 429) {
+      return { status: r.status(), json: () => r.json(), text: () => r.text() };
+    }
+    const body = (await r.json().catch(() => null)) as {
+      quota?: { retryAfterSeconds?: number; resetAfterSeconds?: number };
+    } | null;
+    const waitSec = Math.min(
+      70,
+      Math.max(5, body?.quota?.retryAfterSeconds ?? body?.quota?.resetAfterSeconds ?? 30),
+    );
+    await new Promise((resolve) => setTimeout(resolve, waitSec * 1000 + 1000));
+  }
+  const last = await req.post(url, { data });
+  return { status: last.status(), json: () => last.json(), text: () => last.text() };
+}
+
+test.beforeAll(async ({ playwright }) => {
+  test.setTimeout(300_000);
+  const req = await playwright.request.newContext();
+  try {
+    const base = apiBase();
+    const catsRes = await req.get(`${base}/api/categories`);
+    expect(catsRes.status(), `列类目失败: ${await catsRes.text()}`).toBe(200);
+    const cats = (await catsRes.json()) as Array<{ id: string; title: string; parentId?: string | null }>;
+    let parent = cats.find((c) => c.title === 'E2E标签云根' && !c.parentId);
+    if (!parent) {
+      const r = await req.post(`${base}/api/categories`, { data: { title: 'E2E标签云根' } });
+      expect(r.status(), `建根类目失败: ${await r.text()}`).toBe(201);
+      parent = await r.json();
+    }
+    let leaf = cats.find((c) => c.title === SEED_CATEGORY && c.parentId === parent!.id);
+    if (!leaf) {
+      const r = await req.post(`${base}/api/categories`, { data: { title: SEED_CATEGORY, parentId: parent!.id } });
+      expect(r.status(), `建叶类目失败: ${await r.text()}`).toBe(201);
+      leaf = await r.json();
+    }
+    for (let i = 0; i < 2; i++) {
+      const r = await postWithRateLimitRetry(req, `${base}/api/sites`, {
+        url: `https://e2e-tagcloud-${i}.example.com/`,
+        title: `E2E标签云站点${i}`,
+        description: '标签云 E2E 种子站点',
+        categoryId: leaf!.id,
+        tags: [SEED_TAG],
+      });
+      expect([201, 409], `建站点失败: ${await r.text()}`).toContain(r.status);
+    }
+  } finally {
+    await req.dispose();
+  }
+});
 
 /**
  * 标签与站点目录分页旅程（R3-70/N6）：/tags、/tags/[slug]、/sites/p/[n]

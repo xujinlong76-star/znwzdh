@@ -24,7 +24,7 @@
  * 隔离：向量表独立（parity_vec_test），用例前后 clear / drop，不碰 public 里的
  * sites_vec，因此可以与 rollup / llm-quota 套件共存。
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { PgVectorStore, SqliteVecStore } from "../src/vector/index.ts";
 import { hashSiteId, type VectorRecord, type VectorStore } from "../src/vector/types.ts";
@@ -115,6 +115,10 @@ describe.skipIf(!DATABASE_URL)(`平替召回：sqlite-vec 与 pgvector Top-K 一
     pgDb = await openDb({ dialect: "pg", databaseUrl: DATABASE_URL });
     pgVec = new PgVectorStore({ db: pgDb.pg as never, dim: DIM, table: TABLE });
 
+    });
+
+  // 每个用例独立一张空表：用例 1 的「距离 0 目标站」若残留，会直接抢走用例 2 的 Top1
+  beforeEach(async () => {
     await sqliteVec.clear();
     await pgVec.clear();
   });
@@ -214,7 +218,12 @@ describe.skipIf(!DATABASE_URL)(`平替召回：sqlite-vec 与 pgvector Top-K 一
   });
 
   it("无向量站点：不在任何一侧凭空出现，两库计数一致", async () => {
-    // 没有 upsert 过的站点：向量层没有它的坐标，KNN 不可能召回它
+    // 没有 upsert 过的站点：向量层没有它的坐标，KNN 不可能召回它。
+    // 先播两条真向量——否则清表后 count() 是 0 == 0，这条断言等于没测
+    await seedBoth([
+      { id: "parity-vec-1", vector: clusterVector(0.9, 1) },
+      { id: "parity-vec-2", vector: clusterVector(0.6, 2) },
+    ]);
     const ghostId = "parity-ghost-no-vector";
     const query = clusterVector(1, 0);
 
@@ -225,8 +234,9 @@ describe.skipIf(!DATABASE_URL)(`平替召回：sqlite-vec 与 pgvector Top-K 一
     expect(sqliteHits.some((h) => h.siteId === ghostId)).toBe(false);
     expect(pgHits.some((h) => h.siteId === ghostId)).toBe(false);
 
-    // 计数：两库索引到的行数必须相同，否则说明有一侧写丢了
+    // 计数：两库索引到的行数必须相同（= 2），否则说明有一侧写丢了
     const [sqliteCount, pgCount] = await Promise.all([sqliteVec.count(), pgVec.count()]);
+    expect(sqliteCount).toBe(2);
     expect(pgCount).toBe(sqliteCount);
   });
 });

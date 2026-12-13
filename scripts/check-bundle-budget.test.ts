@@ -528,7 +528,7 @@ describe("check-bundle-budget：--raise 写预算的三条硬前置", () => {
       write(root, "scripts/scratch.mjs", "console.log(1)\n");
       write(root, "apps/api/src/server.ts", "export const a = 1\n");
       write(root, "packages/store/test/foreign.test.ts", "export {}\n");
-      const { code, out } = runBudget(root, ["--raise", "--reason=抽屉改懒加载后确实变大"]);
+      const { code, out } = runBudget(root, ["--raise", "--reason=抽屉改懒加载后确实变大", "--chunks=/:static/chunks/r-_.js=8500"]);
       // 这条是「判据收窄」的正证：旧口径按全仓计数会在这里拒绝，而多会话工作区里
       // 全仓计数永远非零，于是这条前置从「不方便」变成「无法达成」，最终被整体绕过。
       expect(code, out).toBe(0);
@@ -585,7 +585,7 @@ describe("check-bundle-budget：--raise 写预算的三条硬前置", () => {
     try {
       const far = new Date(Date.now() + 7_200_000);
       utimesSync(join(root, "scripts/bundle-budget.json"), far, far);
-      const { code, out } = runBudget(root, ["--raise", "--reason=确实变大"]);
+      const { code, out } = runBudget(root, ["--raise", "--reason=确实变大", "--chunks=/:static/chunks/r-_.js=8500"]);
       expect(code, out).toBe(0);
       expect(out).toContain("已写入 scripts/bundle-budget.json");
     } finally {
@@ -609,7 +609,7 @@ describe("check-bundle-budget：--raise 写预算的三条硬前置", () => {
   it("三条都满足才写：只动 routes、注释键保留、可下调不写、审计行带 sha 与原因，写完门禁转绿", () => {
     const { root } = makeRepoRoot(RAISE_SPEC, RAISE_BUDGETS);
     try {
-      const { code, out } = runBudget(root, ["--raise", "--reason=AI 抽屉改成常驻，实测 +4.7 KB"]);
+      const { code, out } = runBudget(root, ["--raise", "--reason=AI 抽屉改成常驻，实测 +4.7 KB", "--chunks=/:static/chunks/r-_.js=8500"]);
       expect(code, out).toBe(0);
       expect(out).toContain("已写入 scripts/bundle-budget.json（上调 1 条 · 补条目 1 条）");
       const next = JSON.parse(readFileSync(join(root, "scripts/bundle-budget.json"), "utf8"));
@@ -619,6 +619,8 @@ describe("check-bundle-budget：--raise 写预算的三条硬前置", () => {
       expect(next.routes["/new"]).toBe(5_120); // 漏配的补上专属（更紧的）条目
       expect(next.routes["/hot"]).toBe(20_000); // 可下调的只报不写
       expect(next._raise_log[0].reason).toBe("AI 抽屉改成常驻，实测 +4.7 KB");
+      // chunk 归因钉进审计行：后人不用重跑 build 也能看到是哪块顶穿了预算
+      expect(next._raise_log[0].chunks).toEqual({ "/": [{ name: "static/chunks/r-_.js", bytes: 8500 }] });
       expect(next._raise_log[0].sha).toMatch(/^[0-9a-f]{7,}$/);
       expect(next._raise_log[0].changes).toEqual([
         { route: "/", from: 9_000, to: 10_240, measured: 9_500 },
@@ -639,6 +641,118 @@ describe("check-bundle-budget：--raise 写预算的三条硬前置", () => {
       expect(code, out).toBe(0);
       expect(out).toContain("没有需要上调或补条目的路由，预算文件未改动");
       expect(readFileSync(join(root, "scripts/bundle-budget.json"), "utf8")).toBe(before);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+/**
+ * DP-14 收尾：--reason 是自由文本，写什么都放行，等于没有根因。
+ * 上调必须附 chunk 级归因（--chunks），归因钉进 _raise_log 才能审计。
+ */
+describe("check-bundle-budget：--raise 必须附 chunk 级归因", () => {
+  it("有超限路由却不带 --chunks 就拒绝：--reason 自由文本不算根因", () => {
+    const { root } = makeRepoRoot(RAISE_SPEC, RAISE_BUDGETS);
+    try {
+      const { code, out } = runBudget(root, ["--raise", "--reason=确实变大"]);
+      expect(code, out).toBe(2);
+      expect(out).toContain("--chunks");
+      expect(readFileSync(join(root, "scripts/bundle-budget.json"), "utf8")).not.toContain("_raise_log");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("--chunks 漏了超限路由就拒绝：归因必须覆盖每一条上调", () => {
+    const { root } = makeRepoRoot(RAISE_SPEC, RAISE_BUDGETS);
+    try {
+      // /new 只是补条目（不是超限），只给它归因等于没给 / 归因
+      const { code, out } = runBudget(root, [
+        "--raise",
+        "--reason=确实变大",
+        "--chunks=/new:static/chunks/r-_new.js=3000",
+      ]);
+      expect(code, out).toBe(2);
+      expect(out).toContain("超限路由 / 没有 chunk 归因");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("--chunks 写了不存在的超限路由就拒绝：归因路由写错比没写更误导", () => {
+    const { root } = makeRepoRoot(RAISE_SPEC, RAISE_BUDGETS);
+    try {
+      const { code, out } = runBudget(root, [
+        "--raise",
+        "--reason=确实变大",
+        "--chunks=/:static/chunks/r-_.js=8500;/hot:static/chunks/r-_hot.js=4000",
+      ]);
+      expect(code, out).toBe(2);
+      expect(out).toContain("/hot 不是本次超限路由");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("--chunks 合计超过路由实测就拒绝：归因字节与实测对不上", () => {
+    const { root } = makeRepoRoot(RAISE_SPEC, RAISE_BUDGETS);
+    try {
+      // / 实测 9500 B（framework 1000 + 专属 chunk 8500），归因写 99999 B 是假账
+      const { code, out } = runBudget(root, [
+        "--raise",
+        "--reason=确实变大",
+        "--chunks=/:static/chunks/r-_.js=99999",
+      ]);
+      expect(code, out).toBe(2);
+      expect(out).toContain("超过该路由实测");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("--chunks 格式不对就拒绝（缺 = / 字节不是正整数 / chunk 不是路径）", () => {
+    const { root } = makeRepoRoot(RAISE_SPEC, RAISE_BUDGETS);
+    try {
+      for (const bad of [
+        "/:static/chunks/r-_.js",
+        "/:static/chunks/r-_.js=abc",
+        "/:r-_.js=8500",
+        "static/chunks/r-_.js=8500",
+      ]) {
+        const { code, out } = runBudget(root, ["--raise", "--reason=确实变大", `--chunks=${bad}`]);
+        expect(code, `${bad}\n${out}`).toBe(2);
+        expect(out).toContain("--chunks");
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("只有补条目、没有超限路由时不强制 --chunks：补更紧的阈值不是上调", () => {
+    const { root } = makeRepoRoot(
+      { "/": 8_000, "/new": 3_000 },
+      { default: 10_000, routes: { "/": 9_000 } },
+    );
+    try {
+      const { code, out } = runBudget(root, ["--raise", "--reason=给漏配路由补专属阈值"]);
+      expect(code, out).toBe(0);
+      expect(out).toContain("已写入 scripts/bundle-budget.json（上调 0 条 · 补条目 1 条）");
+      const next = JSON.parse(readFileSync(join(root, "scripts/bundle-budget.json"), "utf8"));
+      expect(next.routes["/new"]).toBe(5_120);
+      expect(next._raise_log[0].chunks).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("--report 的下一步提示带 --chunks 格式，不让人到 --raise 才发现缺参数", () => {
+    const { root } = makeRepoRoot(RAISE_SPEC, RAISE_BUDGETS);
+    try {
+      const { code, out } = runBudget(root, ["--report"]);
+      expect(code, out).toBe(0);
+      expect(out).toContain("--chunks=");
+      expect(out).toContain("dump-bundle-chunks.mjs");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -731,7 +845,7 @@ describe("check-bundle-budget：apps/web 生成镜像不挡定基线", () => {
       const out = runBudget(fx.root, ["--report"]);
       expect(out.code, out.out).toBe(0);
       expect(out.out).toContain("vendor-web 从已提交事实源重写的 apps/web 镜像");
-      const raised = runBudget(fx.root, ["--raise", "--reason=镜像来自已提交事实源"]);
+      const raised = runBudget(fx.root, ["--raise", "--reason=镜像来自已提交事实源", "--chunks=/:static/chunks/r-_.js=8500"]);
       expect(raised.code, raised.out).toBe(0);
       expect(raised.out).toContain("已写入");
     } finally {
@@ -821,6 +935,7 @@ describe("check-bundle-budget：--raise --from 吃 CI 的账", () => {
         "--from",
         "ci-report.json",
         "--reason=CI 干净树实测，本地无干净树",
+        "--chunks=/:static/chunks/r-_.js=8500",
       ]);
       expect(code, out).toBe(0);
       expect(out).toContain("数字来自 --from 的报告");
@@ -937,7 +1052,7 @@ describe("check-bundle-budget：--raise --from 吃 CI 的账", () => {
       git(root, ["add", "apps/web/src/app/page.tsx"]);
       git(root, ["commit", "-q", "-m", "C"]);
 
-      const { code, out } = runBudget(root, ["--raise", "--from", "ci-report.json", "--reason=镜像同步不算漂移"]);
+      const { code, out } = runBudget(root, ["--raise", "--from", "ci-report.json", "--reason=镜像同步不算漂移", "--chunks=/:static/chunks/r-_.js=8500"]);
       expect(code, out).toBe(0);
       expect(out).toContain("已写入");
     } finally {
@@ -950,7 +1065,7 @@ describe("check-bundle-budget：--raise --from 吃 CI 的账", () => {
     try {
       const res = spawnSync(
         process.execPath,
-        [SCRIPT, "--raise", "--from", "ci-report.json", "--reason=无本地 build"],
+        [SCRIPT, "--raise", "--from", "ci-report.json", "--reason=无本地 build", "--chunks=/:static/chunks/r-_.js=8500"],
         { cwd: root, encoding: "utf8", env: { ...process.env, NEXT_DIST_DIR: "no-such-dist" } },
       );
       expect(res.status, res.stderr).toBe(0);

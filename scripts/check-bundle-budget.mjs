@@ -77,12 +77,12 @@ function flagValue(name) {
   const next = i >= 0 ? argv[i + 1] : undefined;
   return next !== undefined && !next.startsWith("--") ? next : "";
 }
-const KNOWN_FLAGS = ["--json", "--report", "--raise", "--reason", "--from"];
+const KNOWN_FLAGS = ["--json", "--report", "--raise", "--reason", "--from", "--chunks"];
 const fromGiven = hasFlag("--from") || argv.some((a) => a.startsWith("--from="));
 /** 拼错的旗标不能静默当成门禁跑：那会让人以为 `--rai` 生效了，其实写进去的是老口径 */
 for (const a of argv) {
   if (a.startsWith("--") && !KNOWN_FLAGS.some((f) => a === f || a.startsWith(f + "="))) {
-    console.error(`[bundle] 不认识的参数：${a}（可用：--json / --report / --raise / --reason= / --from=）`);
+    console.error(`[bundle] 不认识的参数：${a}（可用：--json / --report / --raise / --reason= / --from= / --chunks=）`);
     process.exit(2);
   }
 }
@@ -613,7 +613,7 @@ function runReport(meta) {
   );
   console.log(
     d.raise.length > 0
-      ? `\n下一步：提交当前改动 → 重新 build → node scripts/check-bundle-budget.mjs --raise --reason="为什么必须上调"`
+      ? `\n下一步：提交当前改动 → 重新 build → node scripts/check-bundle-budget.mjs --raise --reason="为什么必须上调" --chunks="/:最大chunk路径=字节"（chunk 明细用 node scripts/dump-bundle-chunks.mjs <路由> 查）`
       : `\n下一步：没有需要上调的路由；补条目与收紧请按上面的数字手改 bundle-budget.json（一次一批，别和代码改动混在一个提交里）`,
   );
 }
@@ -682,8 +682,41 @@ function reportSource(fromPath, refuse) {
 }
 
 /**
+ * 解析 --chunks 的 chunk 级归因：`路由:chunk路径=字节,chunk路径=字节;路由2:...`。
+ * 每条超限路由至少 1 个 chunk；chunk 名须是路径形态（含 `/`），字节须为正整数。
+ * 返回 Map<路由, Array<{ name, bytes }>>；格式不对抛 Error（调用方转 refuse）。
+ */
+function parseChunksFlag(raw) {
+  const byRoute = new Map();
+  for (const group of raw.split(";")) {
+    const g = group.trim();
+    if (g === "") throw new Error("--chunks 里有空分组（多余的 ;）");
+    const colon = g.indexOf(":");
+    if (colon <= 0) throw new Error(`--chunks 分组格式不对：${JSON.stringify(g)}（应为 路由:chunk路径=字节,...）`);
+    const route = g.slice(0, colon);
+    if (!route.startsWith("/")) throw new Error(`--chunks 里的路由须以 / 开头：${JSON.stringify(route)}`);
+    if (byRoute.has(route)) throw new Error(`--chunks 里路由 ${route} 出现了两次`);
+    const items = [];
+    for (const item of g.slice(colon + 1).split(",")) {
+      const t = item.trim();
+      const eq = t.lastIndexOf("=");
+      if (eq <= 0) throw new Error(`--chunks 里的 chunk 格式不对：${JSON.stringify(t)}（应为 chunk路径=字节）`);
+      const name = t.slice(0, eq);
+      const bytes = t.slice(eq + 1);
+      if (!name.includes("/")) throw new Error(`--chunks 里的 chunk 须是路径形态（含 /）：${JSON.stringify(name)}`);
+      if (!/^\d+$/.test(bytes) || Number(bytes) <= 0) throw new Error(`--chunks 里的 chunk 字节须为正整数：${JSON.stringify(t)}`);
+      items.push({ name, bytes: Number(bytes) });
+    }
+    if (items.length === 0) throw new Error(`--chunks 里路由 ${route} 没有列出任何 chunk`);
+    byRoute.set(route, items);
+  }
+  return byRoute;
+}
+
+/**
  * 入口 --raise：把当前实测包体积写成新的预算基线（写预算文件，危险操作）。
- * 前置校验：必须带 --reason；来源报告或干净源码 + 新鲜产物，任一不满足拒绝写入退出 2。
+ * 前置校验：必须带 --reason；有超限路由时还必须带 --chunks（chunk 级归因）；
+ * 来源报告或干净源码 + 新鲜产物，任一不满足拒绝写入退出 2。
  */
 function runRaise(meta) {
   // 拒绝 --raise 写入：打印原因并以退出码 2 退出
@@ -729,6 +762,39 @@ function runRaise(meta) {
     console.log("[bundle] 没有需要上调或补条目的路由，预算文件未改动");
     return;
   }
+  // DP-14 收尾：上调（raise）必须附 chunk 级归因。--reason 是自由文本，
+  // 写什么都放行，等于没有根因；--chunks 把归因钉进 _raise_log，
+  // 后人不用重跑 build 也能看到「哪几个 chunk 把预算顶穿了」。
+  // 只对 raise 强制：补条目（addMissing）是给漏配路由补更紧的阈值，不是上调。
+  let chunksByRoute = null;
+  if (d.raise.length > 0) {
+    const raw = flagValue("--chunks");
+    if (raw === "") {
+      refuse(
+        '上调必须附 chunk 级归因：--chunks="路由:chunk路径=字节,..."（每条超限路由至少列 1 个最大 chunk 及字节，多路由用 ; 分隔；chunk 明细用 node scripts/dump-bundle-chunks.mjs <路由> 查）。例如 --chunks="/:static/chunks/abc.js=123456"',
+      );
+    }
+    let parsed;
+    try {
+      parsed = parseChunksFlag(raw);
+    } catch (err) {
+      refuse(`--chunks 解析失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+    for (const c of d.raise) {
+      const items = parsed.get(c.route);
+      if (!items) refuse(`超限路由 ${c.route} 没有 chunk 归因：--chunks 里必须列出它的最大 chunk 及字节`);
+      const sum = items.reduce((acc, x) => acc + x.bytes, 0);
+      if (sum > c.bytes) {
+        refuse(`${c.route} 列出的 chunk 合计 ${sum} B，超过该路由实测 ${c.bytes} B：归因字节与实测对不上`);
+      }
+    }
+    for (const route of parsed.keys()) {
+      if (!d.raise.some((c) => c.route === route)) {
+        refuse(`--chunks 里的 ${route} 不是本次超限路由（本次超限：${d.raise.map((c) => c.route).join("、")}）：归因路由写错了`);
+      }
+    }
+    chunksByRoute = Object.fromEntries([...parsed.entries()].filter(([r]) => d.raise.some((c) => c.route === r)));
+  }
   const changes = [...d.raise, ...d.addMissing];
   const next = { ...budgets, routes: { ...(budgets.routes ?? {}) } };
   for (const c of changes) next.routes[c.route] = c.proposed;
@@ -743,6 +809,7 @@ function runRaise(meta) {
       // 审计记录存 UTC：展示用本地时间（和 ls 对得上），落档要无歧义
       builtAt: src.builtAt === null ? null : new Date(src.builtAt).toISOString(),
       reason,
+      chunks: chunksByRoute,
       changes: changes.map((c) => ({ route: c.route, from: c.limit, to: c.proposed, measured: c.bytes })),
     },
     ...(Array.isArray(budgets._raise_log) ? budgets._raise_log : []),
@@ -760,6 +827,11 @@ function runRaise(meta) {
   }
   console.log(`[bundle] 已写入 scripts/bundle-budget.json（上调 ${d.raise.length} 条 · 补条目 ${d.addMissing.length} 条）`);
   for (const c of changes) console.log(`  - ${c.route}: ${kb(c.limit)} → ${kb(c.proposed)}（实测 ${kb(c.bytes)}）`);
+  if (chunksByRoute) {
+    for (const [route, items] of Object.entries(chunksByRoute)) {
+      console.log(`  chunk 归因 ${route}：${items.map((x) => `${x.name}=${kb(x.bytes)}`).join("、")}`);
+    }
+  }
   console.log(`  审计行 _raise_log[0]：@${src.sha}（${src.kind === "report" ? "--from 报告" : "本地产物"}）· reason="${reason}" · 构建时间 ${iso(src.builtAt)}`);
   console.log("[bundle] 这条改动要单独提交（不与代码改动混提），CI 会用同一份文件复测");
 }
@@ -818,7 +890,7 @@ if (violations.length > 0 && !reportMode && !raiseMode) {
     console.error(`[bundle] ⚠ 首屏源码脏 ${dirtyProv.bundleDirty} 个文件，产物包含未提交改动——跳过硬门禁（改为警告）。`);
     console.error("[bundle] 干净树上重跑即可获得真实预算判定：git stash && pnpm --filter navsphere build && node scripts/check-bundle-budget.mjs");
   } else {
-    console.error("[bundle] 先看只读建议：node scripts/check-bundle-budget.mjs --report（超了先优化，确需上调再 --raise --reason=）");
+    console.error("[bundle] 先看只读建议：node scripts/check-bundle-budget.mjs --report（超了先优化，确需上调再 --raise --reason=... --chunks=\"路由:chunk路径=字节\"）");
     process.exit(1);
   }
 }

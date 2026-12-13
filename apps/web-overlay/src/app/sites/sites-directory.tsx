@@ -33,10 +33,12 @@ import type { SiteCardSignal } from '@/lib/site-signals'
  */
 
 /**
- * searchableSites 只需要六字段：filterSitesByQuery 读 title/url/description/tags，
- * 卡片渲染读 id/title/description/url/iconKey。整份 HubSite（relations/actions/
- * liveMetrics/health/facets…）序列化进 RSC flight 是 sites.html 4.6MB 的主因。
- * 本地投影，不改契约、不改 HubSite 定义，条数不变（totalSites 仍用 all.length）。
+ * 首屏只下发当前页 60 条的六字段投影。
+ *
+ * 2026-12-13：全量投影（6,963 条 × 约 190 字节 ≈ 1.3MB）不再进 RSC flight ——
+ * 那是 /sites HTML 到 2.36MB（gzip 746KB）的唯一大头。全量索引改由客户端在
+ * 用户第一次输入关键词时按需拉 `/api/sites/search-index`；索引到货前，
+ * 组件按这一页如实报「只在本页筛选」，不会把 60 条说成全站。
  */
 function projectSearchableSites(all: HubSite[]): SearchableSite[] {
   return all.map((site) => ({
@@ -242,8 +244,8 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
           />
 
           <SitesDirectoryFilterableGrid
-            initialSites={items}
-            searchableSites={projectSearchableSites(all)}
+            initialSites={projectSearchableSites(items)}
+            searchableSites={projectSearchableSites(items)}
             signalsById={directorySignals(items, all)}
             totalPages={totalPages}
             totalSites={all.length}

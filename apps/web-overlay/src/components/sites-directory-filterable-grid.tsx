@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { SiteFavicon } from '@/components/site-favicon'
 import { Search, ExternalLink, ArrowRight } from 'lucide-react'
@@ -38,9 +38,18 @@ export function filterSitesByQuery(sites: SearchableSite[], query: string): Sear
 }
 
 interface SitesDirectoryFilterableGridProps {
-  /** 当前页 60 条：无查询时照常渲染分页 */
-  initialSites: HubSite[]
-  /** 已取回的全部站点（父级 loadSitesPage 的 all）：有查询时只筛它，不只筛当前页 */
+  /**
+   * 当前页 60 条（六字段投影）。**不要**传整份 HubSite：单个 HubSite 带上
+   * relations/actions/liveMetrics/health/facets 后约 27KB，60 条就是 1.6MB ——
+   * 实测这是 /sites HTML 里最大的一块。卡片真正读的只有
+   * id/title/description/url/iconKey，信号走 signalsById。
+   */
+  initialSites: SearchableSite[]
+  /**
+   * 首屏兜底的搜索集（当前页 60 条）。全量索引不再随 HTML 下发——
+   * 用户第一次输入关键词时由本组件拉 `/api/sites/search-index`。
+   * 索引到货前先按这一页如实报「只在本页筛选」，不许把 60 条说成全站。
+   */
   searchableSites: SearchableSite[]
   /**
    * 当前页站点的决策信号种子（服务端算好下发，首帧即有信号行）。
@@ -73,14 +82,56 @@ export function SitesDirectoryFilterableGrid({
   failed,
 }: SitesDirectoryFilterableGridProps) {
   const [filterQuery, setFilterQuery] = useState('')
+  /**
+   * 全量检索索引：首次输入关键词时才拉（见 app/api/sites/search-index）。
+   * 首屏不再内联 7000 条 × 约 190 字节——那是 /sites HTML 到 2.36MB 的唯一大头。
+   */
+  const [fullIndex, setFullIndex] = useState<SearchableSite[] | null>(null)
+  const [indexState, setIndexState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  /**
+   * 用 ref 而不是 effect 的 cleanup 做并发守卫：indexState 进依赖后，
+   * setIndexState('loading') 会立刻重跑 effect 并触发上一次的 cleanup，
+   * 把正在飞的请求标成 cancelled —— 那样索引永远到不了，界面永远停在
+   * 「正在加载全站索引」。所以请求去重和 max-2 次重试都放在 ref 里。
+   */
+  const indexLoadingRef = useRef(false)
+  const indexLoadedRef = useRef(false)
+  const indexAttemptsRef = useRef(0)
 
   const isFiltering = filterQuery.trim() !== ''
   /** 取数不完整时筛的只是「已取回的部分」，文案里必须如实说，不许谎称全量 */
   const fetchedOnly = truncated || failed
 
+  useEffect(() => {
+    if (!isFiltering || indexLoadedRef.current || indexLoadingRef.current) return
+    // 失败后允许自动重试一次，第二次失败就停在 error 让用户改走全站搜索
+    if (indexAttemptsRef.current >= 2) return
+    indexAttemptsRef.current += 1
+    indexLoadingRef.current = true
+    setIndexState('loading')
+    fetch('/api/sites/search-index', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const data = (await res.json()) as { sites?: SearchableSite[] }
+        if (!Array.isArray(data.sites)) throw new Error('索引载荷格式不对')
+        indexLoadedRef.current = true
+        setFullIndex(data.sites)
+        setIndexState('ready')
+      })
+      .catch(() => setIndexState('error'))
+      .finally(() => {
+        indexLoadingRef.current = false
+      })
+  }, [isFiltering, indexState])
+
+  /** 索引到货前只筛当前页；到货后筛全量。两条路径对同一关键词的匹配规则完全一致。 */
+  const searchPool = fullIndex ?? searchableSites
+  const indexPending = isFiltering && indexState !== 'ready'
+  const indexFailed = indexState === 'error'
+
   const matches = useMemo(
-    () => (isFiltering ? filterSitesByQuery(searchableSites, filterQuery) : null),
-    [searchableSites, filterQuery, isFiltering],
+    () => (isFiltering ? filterSitesByQuery(searchPool, filterQuery) : null),
+    [searchPool, filterQuery, isFiltering],
   )
   const capped = (matches?.length ?? 0) > SEARCH_RESULT_LIMIT
   // isFiltering 时 matches 一定非空（useMemo 里已算出），但 TS 从 isFiltering
@@ -109,7 +160,11 @@ export function SitesDirectoryFilterableGrid({
         aria-label="在全部站点中筛选"
         meta={
           <span className="font-mono">
-            显示 {visibleSites.length} / {scopeWord} {totalSites} 个站点
+            {indexPending
+              ? `正在加载全站索引 · 本页 ${searchableSites.length} 个`
+              : indexFailed
+                ? `索引不可用 · 本页 ${searchableSites.length} 个`
+                : `显示 ${visibleSites.length} / ${scopeWord} ${totalSites} 个站点`}
           </span>
         }
         actions={
@@ -131,9 +186,13 @@ export function SitesDirectoryFilterableGrid({
           这里说「在多大范围里找到几条」，不许把「只筛了已取回的部分」说成全量。 */}
       {isFiltering && matches ? (
         <p role="status" className="text-xs text-muted-foreground">
-          {fetchedOnly
-            ? `只在已取回站点里筛选，找到 ${matches.length} 个`
-            : `在全部 ${totalSites} 个站点中找到 ${matches.length} 个`}
+          {indexPending
+            ? `正在加载全站检索索引，先在本页 ${searchableSites.length} 个站点里筛到 ${matches.length} 个…`
+            : indexFailed
+              ? `全站索引没能加载，只在当前页 ${searchableSites.length} 个站点里筛选，找到 ${matches.length} 个；可以重试或直接去全站搜索。`
+              : fetchedOnly
+                ? `只在已取回站点里筛选，找到 ${matches.length} 个`
+                : `在全部 ${totalSites} 个站点中找到 ${matches.length} 个`}
           {capped ? '，显示前 60 个。输入更多关键字缩小范围' : ''}
         </p>
       ) : null}
@@ -144,19 +203,19 @@ export function SitesDirectoryFilterableGrid({
           说成「关键词没匹配上」；两种情况都由父级「暂无可展示的站点。」（或失败横幅）
           单独兜底，不在这里叠加第二个空态。注意被筛的集合现在是已取回的全部
           （searchableSites），不再是当前页（initialSites）。 */}
-      {visibleSites.length === 0 && isFiltering && searchableSites.length > 0 ? (
+      {visibleSites.length === 0 && isFiltering && searchPool.length > 0 ? (
         <div className="py-12 px-4 rounded-xl border border-dashed border-border/80 bg-muted/20">
           <EmptyState
             icon={Search}
             iconTone="muted"
             title={
-              fetchedOnly
-                ? `在已取回的 ${searchableSites.length} 个站点中未匹配到「${filterQuery}」`
+              fetchedOnly || indexFailed || indexPending
+                ? `在当前页 ${searchPool.length} 个站点中未匹配到「${filterQuery}」`
                 : `在全部 ${totalSites} 个站点中未匹配到「${filterQuery}」`
             }
             description={
-              fetchedOnly
-                ? `已取回的 ${searchableSites.length} 个站点中暂未包含该关键词；本次目录数据没有取全，该站可能在未取到的部分里。您可以直接前往全站搜索引擎进行多路召回（拼音 / 语义 / 全文）。`
+              fetchedOnly || indexFailed || indexPending
+                ? `当前页的 ${searchPool.length} 个站点中暂未包含该关键词；全站索引${indexPending ? '还在加载' : '没有加载成功'}，该站可能在别的页里。您可以直接前往全站搜索引擎进行多路召回（拼音 / 语义 / 全文）。`
                 : `本站收录的 ${totalSites} 个站点中暂未包含该关键词。您可以直接前往全站搜索引擎进行多路召回（拼音 / 语义 / 全文）。`
             }
             action={

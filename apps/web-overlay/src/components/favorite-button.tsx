@@ -42,7 +42,7 @@ export const FavoriteButton = memo(function FavoriteButton({
       aria-label={faved ? `取消收藏${site.title ? '：' + site.title : ''}` : `收藏${site.title ? '：' + site.title : ''}`}
       className={
         (cardAction
-          ? "relative inline-flex items-center justify-center h-6.5 w-6.5 rounded-full transition-colors hover:bg-accent after:absolute after:-inset-[9px] after:content-[''] "
+          ? "relative inline-flex items-center justify-center h-8 w-8 rounded-full transition-colors hover:bg-accent after:absolute after:-inset-[6px] after:content-[''] "
           : 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-1.5 transition-colors hover:bg-muted ') +
         (className ?? '')
       }

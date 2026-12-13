@@ -74,6 +74,41 @@ const MAX_BODY_BYTES = 1024 * 1024
  */
 const RESTORE_MAX_BODY_BYTES = 16 * 1024 * 1024
 
+/**
+ * GET /api/hub/search 进程内短时缓存（20s，与 #613 的 /api/search 缓存同口径）。
+ * 为什么加在代理层：搜索面板实际请求 /api/hub/search（hubUrl 剥 /api 前缀
+ * 再拼 /api/hub），#613 只缓存了 /api/search，面板根本不经过那条路由——
+ * 线上实测面板首查 2–7s（hub tookMs 多数 <800ms，差值在 web→hub 链路
+ * 每请求 DNS+新建 TCP）。缓存只救 20s 内重复/热门词，首查仍吃链路抖动，
+ * 根治（keep-alive 分池）涉及 SSRF 钉扎语义另单评审。
+ * 键含裁决后身份 + 完整查询串：代理转发身份头，个性化结果不能跨身份串话。
+ * 只缓存上游 200 文本体；命中经 finish() 返回保留 anon cookie 下发。
+ */
+const SEARCH_CACHE_TTL_MS = 20_000
+const SEARCH_CACHE_MAX = 200
+const searchResponseCache = new Map<
+  string,
+  { expiresAt: number; text: string; headers: Record<string, string> }
+>()
+
+function searchCacheGet(key: string) {
+  const hit = searchResponseCache.get(key)
+  if (!hit) return null
+  if (hit.expiresAt <= Date.now()) {
+    searchResponseCache.delete(key)
+    return null
+  }
+  return hit
+}
+
+function searchCacheSet(key: string, text: string, headers: Record<string, string>) {
+  if (searchResponseCache.size >= SEARCH_CACHE_MAX) {
+    const oldest = searchResponseCache.keys().next().value
+    if (oldest !== undefined) searchResponseCache.delete(oldest)
+  }
+  searchResponseCache.set(key, { expiresAt: Date.now() + SEARCH_CACHE_TTL_MS, text, headers })
+}
+
 // 按路径取请求体上限：冷备恢复用大上限，其余用默认上限
 function bodyLimitFor(cleanPath: string[]): number {
   return cleanPath[0] === 'backup' && cleanPath[1] === 'restore' ? RESTORE_MAX_BODY_BYTES : MAX_BODY_BYTES
@@ -343,6 +378,23 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     return new Response(res.body, { status: res.status, headers: h })
   }
 
+  // 面板搜索短时缓存：身份裁决之后、上游 fetch 之前查（见文件头注释）。
+  const searchCacheKey =
+    method === 'GET' && cleanPath.length === 1 && cleanPath[0] === 'search'
+      ? `${resolvedIdentity ?? 'anon-none'}\n${url.search}`
+      : null
+  if (searchCacheKey) {
+    const cached = searchCacheGet(searchCacheKey)
+    if (cached) {
+      return finish(
+        new NextResponse(cached.text, {
+          status: 200,
+          headers: { ...cached.headers, 'x-search-cache': 'HIT' },
+        }),
+      )
+    }
+  }
+
   // 体积上限只在上文按 bodyLimitFor(cleanPath) 判定一次：恢复路径放宽到 16MB，
   // 其余接口 1MB。这里曾再按 1MB 硬判一次，把刚放行的恢复大包又拒掉——
   // 维护体积护栏时务必保持「上限只有一处判定」。
@@ -431,6 +483,10 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
 
     const bytes = await readBodyLimited(upstream.body, MAX_UPSTREAM_RESPONSE_BYTES, upstream.headers)
     const text = decodeBody(bytes)
+    if (searchCacheKey && upstream.status === 200 && text) {
+      searchCacheSet(searchCacheKey, text, { ...responseHeaders })
+      responseHeaders['x-search-cache'] = 'MISS'
+    }
     // 中枢返回空体时给 {}，避免前端 JSON.parse 炸裂
     return finish(new NextResponse(text || '{}', { status: upstream.status, headers: responseHeaders }))
   } catch (error) {

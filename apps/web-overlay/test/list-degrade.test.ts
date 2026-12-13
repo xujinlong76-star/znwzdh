@@ -22,6 +22,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { TagCloud } from "../src/components/tag-cloud";
+import { LazySectionPlaceholder } from "../src/components/lazy-mount-section";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -146,5 +150,38 @@ describe("/tags/[slug]：降级横幅统一成可重试的提示条", () => {
   it("请求回调带取消守卫，重试不会写入已卸载的组件", () => {
     expect(tagDetail).toContain("if (cancelled) return");
     expect(tagDetail).toContain("cancelled = true");
+  });
+});
+
+describe("/tags 标签云 SSR 真渲染（#641 移动端防挤压类名在首帧 HTML 里）", () => {
+  it("有服务端标签时 hero 统计徽章与 chip 直接进 SSR HTML，徽章不换行、chip 触高 ≥40px", () => {
+    const html = renderToString(
+      createElement(TagCloud, {
+        initialTags: [
+          { id: "react", name: "React", slug: "react", count: 12 },
+          { id: "docker", name: "Docker", slug: "docker", count: 3 },
+        ],
+      }),
+    );
+    // #641：统计行允许换行（sm:flex-wrap）且徽章 shrink-0 whitespace-nowrap，
+    // 窄屏不再把「共 N 个标签」挤成竖排；chip min-h-10 保证触高。
+    expect(html).toContain("sm:flex-wrap");
+    expect(html).toContain("shrink-0 whitespace-nowrap");
+    expect(html).toContain("min-h-10");
+    expect(html).toContain('href="/tags/react"');
+    expect(html).toContain("共");
+  });
+
+  it("懒挂载分区未挂载时占位带 8 格骨架屏（#641 懒加载骨架），真实内容不进首帧", () => {
+    const html = renderToString(
+      createElement(LazySectionPlaceholder, {
+        sectionId: "cat-test",
+        title: "测试分类",
+        count: 20,
+      }),
+    );
+    expect(html).toContain("测试分类");
+    expect(html).toContain("滚动加载该分类");
+    expect(html.split("animate-pulse").length - 1).toBe(8);
   });
 });

@@ -35,12 +35,12 @@ function injectXiaomaomaoScript() {
 export function XiaomaomaoLoader() {
   useEffect(() => {
     let timer: number | null = null
-    // 安排注入小猫猫脚本：空闲时注入，超时 2.5 秒兜底 800 毫秒定时器
+    // 安排注入小猫猫脚本：空闲时注入，超时 1.2 秒兜底 800 毫秒定时器（旧 2.5 秒首屏缺席过久）
     const scheduleInject = () => {
       if (!loadXiaomaomaoEnabled(getBrowserStorage())) return
       const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback
       if (typeof ric === 'function') {
-        timer = ric(injectXiaomaomaoScript, { timeout: 2500 })
+        timer = ric(injectXiaomaomaoScript, { timeout: 1200 })
       } else {
         timer = window.setTimeout(injectXiaomaomaoScript, 800)
       }

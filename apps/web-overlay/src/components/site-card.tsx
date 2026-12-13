@@ -90,7 +90,7 @@ const DESC: Record<SiteCardVariant, string> = {
   // 同行 2 行描述为 14/20；取 13 为密度与可读折中，卡高约 +1px。颜色不变（muted-foreground 实测 4.8:1）。
   // P0-4 卡高吸收（2026-12-02）：13px 描述使临界描述折 2 行（+20px），
   // 描述上边距 4→0、标题 leading-tight、标签区收紧，2 行卡压回 ≤108px。
-  grid: 'nav-site-desc text-[13px] leading-[20px] text-muted-foreground line-clamp-2 mt-0',
+  grid: 'nav-site-desc text-[13px] leading-[20px] min-h-[2.5rem] text-muted-foreground line-clamp-2 mt-0',
   row: 'nav-site-desc block text-xs text-muted-foreground truncate',
   compact: 'nav-site-desc block text-xs text-muted-foreground truncate',
 }

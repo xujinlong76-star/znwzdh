@@ -907,10 +907,22 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     })
   }, [isPartialCategory, onRequestFullCategory])
 
-  // 二级分片自动升级：在类目内开启筛选、进入多选/完整聚焦或切换非默认排序时，自动补全该分类全量站点
+  // 二级分片自动升级：在类目内开启筛选、进入多选/完整聚焦或**用户切换**排序时，自动补全该分类全量站点。
+  // 2026-12-13：原条件含 `rankingMode !== 'default'`，而首页默认排序就是「自适应热度」（非 default），
+  // 于是每次进首页两个分类都会在水合后自动补全——实测把 #reg-ai-tools 从 575px 撑到 6182px，
+  // 整页 CLS 0.21（阻断这两个请求后降到 0.065），并多拉 ~200KB 分类 JSON。
+  // 自适应热度对首屏这 12 条同样可排序（服务端下发的就是热度序），没必要为它拉全量；
+  // 只有用户真的切换了排序（与首帧值不同）才升级。
+  const initialRankingRef = useRef(rankingMode)
   useEffect(() => {
     if (!isPartialCategory || !onRequestFullCategory) return
-    if (isFilterOpen || isFilterActive || forceFull || isEditingLayout || rankingMode !== 'default') {
+    if (
+      isFilterOpen ||
+      isFilterActive ||
+      forceFull ||
+      isEditingLayout ||
+      rankingMode !== initialRankingRef.current
+    ) {
       onRequestFullCategory()
     }
   }, [isPartialCategory, onRequestFullCategory, isFilterOpen, isFilterActive, forceFull, isEditingLayout, rankingMode])
@@ -1341,7 +1353,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   }
 
   const sectionClassName = cn(
-    "cv-auto-section group relative scroll-m-16",
+    // 2026-12-13：首屏前两个分区（EAGER_CATEGORY_COUNT=2，SSR 直挂）不挂 content-visibility: auto。
+    // 实测那一层 cv-auto 让首屏卡片的首次绘制从 0.96s 拖到 3.9s（Playwright 注入 CSS 对照），
+    // LCP 直接被顶到 4s+；视口外的后续分区继续享受 cv-auto 的跳过绘制收益。
+    index < 2 ? null : "cv-auto-section",
+    "group relative scroll-m-16",
     isResizingSelf ? "transition-none! select-none!" : "transition-[border-color,box-shadow] duration-200",
     !embeddedInBento && sectionColSpanClass,
     embeddedInBento && bentoBlock?.heightMode === 'fixed-scroll' && "h-full",
@@ -2005,8 +2021,15 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 // space-y-3 -> space-y-2。默认 6 张/组 = 满一行，32px 组
                                 // 间距过大；8px + 组头 28px + 8px 仍可清晰分区。行距
                                 // 实测 222 -> 198px，1920x911 下第 4 行开始露头。
+                                // 2026-12-13 UX 方案一：当上方子分类胶囊轨已激活单个子分类且非编辑态时，
+                                // 裁撤第 6 层重复的可见子分类标题栏（保留 sr-only h3 供读屏与大纲），
+                                // 立即释放 ~38px 首屏高度；「展开全部」收拢至卡片网格底部。
+                                const suppressDuplicateSubHeader = hasSubCatRail && subGroups.length === 1 && !isEditingLayout
                                 return (
-                                  <div key={subCategory.id} id={subCategory.id} className="mt-1.5 space-y-2 sm:mt-2">
+                                  <div key={subCategory.id} id={subCategory.id} className={suppressDuplicateSubHeader ? "mt-1 space-y-2" : "mt-1.5 space-y-2 sm:mt-2"}>
+                                    {suppressDuplicateSubHeader ? (
+                                      <h3 className="sr-only">{subCategory.title}（{subRealTotal}）</h3>
+                                    ) : (
                                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-0.5 pt-0.5 sm:gap-y-1.5 sm:pt-1">
                                       <div className="flex items-center gap-2 min-w-0">
                                         <span className="w-[3px] h-3.5 shrink-0 rounded-full bg-gradient-to-b from-primary to-primary/50 shadow-2xs" />
@@ -2054,6 +2077,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                         )}
                                       </div>
                                     </div>
+                                    )}
                                     <div
                                       ref={gridColumnRef}
                                       data-nav-grid=""
@@ -2076,6 +2100,25 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                         displayedIds,
                                         onMoveCard,
                                       })}
+                                      {suppressDuplicateSubHeader && canExpandSub && (
+                                        <button
+                                          type="button"
+                                          tabIndex={hasSubCatRail ? -1 : 0}
+                                          onClick={() => toggleGroupExpanded(subCategory.id)}
+                                          aria-expanded={hasUnloadedPartialSub ? false : isSubExpanded}
+                                          data-group-toggle={subCategory.id}
+                                          className="col-span-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 hover:bg-primary/5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
+                                        >
+                                          <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', !hasUnloadedPartialSub && isSubExpanded && 'rotate-180')} />
+                                          <span>
+                                            {hasUnloadedPartialSub
+                                              ? (isLoadingFullCategory ? `加载全部 ${subRealTotal} 个中…` : `展开全部 ${subRealTotal} 个`)
+                                              : isSubExpanded
+                                                ? (revealing ? `收起（已显示 ${revealCount}/${revealTotal}）` : '收起')
+                                                : `展开全部 ${subRealTotal} 个`}
+                                          </span>
+                                        </button>
+                                      )}
                                     </div>
                                   </div>
                                 )

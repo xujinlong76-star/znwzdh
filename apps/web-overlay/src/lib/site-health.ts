@@ -221,7 +221,10 @@ export function isFailingHealthState(state: SiteHealthState | null | undefined):
  */
 export function showHealthBadgeOnCard(state: SiteHealthState | null | undefined): boolean {
   if (!state) return false
-  if (state.state === 'anomaly') return false
+  // 2026-12-13 UX 卫生：401/403/429（suspect-bot，如 Namecheap / Cloudflare WAF 拦截服务器探针）
+  // 仅代表自动巡检被反爬，真实用户浏览器可正常打开；不在首页/分类主卡片暴露「疑似反爬 · HTTP 403」
+  // 工程日志，避免误导访客以为链接失效。详情页、速览弹窗与「只看失效」筛选项仍完整保留该诊断。
+  if (state.state === 'anomaly' || state.state === 'suspect-bot') return false
   if (state.state === 'accessible' && state.latencyMs != null && state.latencyMs > LATENCY_SLOW_MS) return false
   return true
 }

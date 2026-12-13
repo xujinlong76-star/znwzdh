@@ -25,7 +25,7 @@
  */
 import { isIconUrl } from './nav-icons'
 import { isSafeHttpUrl } from './safe-url'
-import { isRemoteRawFavicon, resolveSiteIcon } from '@/components/site-favicon'
+import { isGenericGitHubFavicon, isGitHubRepoUrl, isRemoteRawFavicon, resolveSiteIcon } from '@/components/site-favicon'
 
 /** 解析只需要站点记录的这几个字段；与 NavigationSubItem 结构兼容 */
 interface ThumbnailSiteInput {
@@ -96,19 +96,20 @@ export function resolveSiteThumbnail(site: ThumbnailSiteInput): SiteThumbnail | 
     }
   }
 
-  // 2. icon 字段本身是自定义图片地址（远端裸 /favicon.ico 盲猜地址除外：
-  // 它们常触发 CORP / ORB / TLS / 404 报错，必须交由第 3 步本地品牌标或第 4 步同源代理处理）
-  if (typeof site.icon === 'string') {
+  // 2. icon 字段本身是自定义图片地址（远端裸 /favicon.ico 盲猜地址与通用 GitHub 黑猫克隆除外：
+  // 前者触发 CORP/404 报错，后者导致 AI 开源项目一排黑猫撞脸，放行到第 3 步走 GitHub 组织专属头像或彩色首字母回落）
+  const isGenericGh = isGenericGitHubFavicon(site.icon, href)
+  if (typeof site.icon === 'string' && !isGenericGh) {
     const icon = site.icon.trim()
     if (icon && isIconUrl(icon) && isSafeThumbnailSrc(icon) && !isRemoteRawFavicon(icon)) {
       return { src: icon, kind: 'custom-icon' }
     }
   }
 
-  // 3. 既有 favicon 管线：本地品牌图标 / GitHub 头像等。
+  // 3. 既有 favicon 管线：本地品牌图标 / GitHub 组织专属头像等。
   // resolveSiteIcon 会把 lucide 名字（如 'star'）原样返回，必须再筛一次；
   // http 直链在这里同样被 https-only 口径拦下，自动落到第 4 步的代理。
-  const pipelineIcon = resolveSiteIcon(href, site.title, site.icon)
+  const pipelineIcon = resolveSiteIcon(href, site.title, isGenericGh ? undefined : site.icon)
   if (pipelineIcon && isIconUrl(pipelineIcon) && isSafeThumbnailSrc(pipelineIcon)) {
     return { src: pipelineIcon, kind: 'favicon' }
   }

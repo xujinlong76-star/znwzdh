@@ -42,6 +42,7 @@ import { safeHref } from '@/lib/safe-url'
 import { SiteCard } from '@/components/site-card'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
+import { cleanCardDescription } from '@/lib/card-description'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
 import type { SiteCardSignal } from '@/lib/site-signals' 
 import { tagSlug } from '@/lib/seo/tag-slug'
@@ -1146,7 +1147,11 @@ export const NavigationCard = function NavigationCard({
             <CardHealthBadge href={item.href} health={item.health} state={healthState} />
           ) : undefined
         }
-        description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
+        description={
+          effectiveCardElements.showDescription
+            ? cleanCardDescription(item.title, item.description) || '\u00A0'
+            : undefined
+        }
         // 展示分层 Phase 2：editorial 简介 clamp 2→3 行（resolver 返回 descLines 3；
         // SiteCard 的 tailwind-merge 以 descriptionClassName 为准覆盖默认 line-clamp-2）。
         descriptionClassName="line-clamp-3"
@@ -1167,10 +1172,11 @@ export const NavigationCard = function NavigationCard({
                 <span>已置顶</span>
               </div>
             )}
+            {/* 2026-12-13 UX 降噪：列表卡片闲置态隐藏速览坞跳号数字（避免 6/7/8/9 引发排名误解），键盘聚焦时才显现 */}
             {!isEditingLayout && (
               <NumberDialBadge
                 digit={dialDigit}
-                className="top-2 right-11 z-20 transition-opacity duration-[--duration-fast] pointer-fine:group-hover/card:opacity-0 pointer-fine:group-focus-within/card:opacity-0"
+                className="top-2 right-11 z-20 opacity-0 transition-opacity duration-[--duration-fast] group-focus-within/card:opacity-100"
               />
             )}
           </>
@@ -1442,7 +1448,11 @@ export const NavigationCard = function NavigationCard({
                 <CardHealthBadge href={item.href} health={item.health} state={healthState} />
               ) : undefined
             }
-            description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
+            description={
+              effectiveCardElements.showDescription
+                ? cleanCardDescription(item.title, item.description) || '\u00A0'
+                : undefined
+            }
             decorations={
               <>
                 {isEditingLayout && (engaged || isMergeTarget) && controller.renderEditCapsule()}
@@ -1473,11 +1483,11 @@ export const NavigationCard = function NavigationCard({
                     的聚焦提示重复）；聚焦时的快捷键提示只保留 shell 的
                     Tooltip 一处（site-item-shell.tsx 的 `{hostname} · 按 Space 速览`）。 */}
 
-                {/* 数字快捷键角标：DIY 编辑态自动隐藏（编辑态下数字直达不激活，且避免与健康徽标/编辑胶囊视觉冲突）。 */}
+                {/* 数字快捷键角标：2026-12-13 列表卡片闲置态隐藏跳号数字（6/7/8/9），键盘聚焦时显现；速览坞内仍常驻 1–9。 */}
                 {!isEditingLayout && (
                   <NumberDialBadge
                     digit={dialDigit}
-                    className="top-2 right-11 transition-opacity duration-[--duration-fast] pointer-fine:group-hover/card:opacity-0 pointer-fine:group-focus-within/card:opacity-0"
+                    className="top-2 right-11 opacity-0 transition-opacity duration-[--duration-fast] group-focus-within/card:opacity-100"
                   />
                 )}
               </>
@@ -1644,6 +1654,20 @@ export const NavigationCard = function NavigationCard({
                 >
                   <Copy className="w-4 h-4" />
                 </Button>
+                <a
+                  href={safeHref(item.href)}
+                  target={linkTarget}
+                  rel={externalRel}
+                  tabIndex={-1}
+                  data-card-action=""
+                  onClick={controller.handleLinkClick}
+                  title={`新标签直达 ${item.title}`}
+                  aria-label={`直达官网：${item.title}`}
+                  className="hidden sm:inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2 text-[11px] font-medium text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
+                >
+                  <span>直达</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </a>
                 </span>
               </div>
               )

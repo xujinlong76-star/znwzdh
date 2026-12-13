@@ -12,8 +12,9 @@
  * 极速置顶 / 常用 / 最近；数字直达角标只在「极速置顶」渲染，不要“统一”到三 tab。
  */
 import { useEffect, useMemo, useRef, useState, memo } from 'react'
+import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { ChevronDown, ChevronRight, History, Star, Zap, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronRight, History, Plus, Star, Zap, type LucideIcon } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -182,7 +183,7 @@ export const HomeQuickDock = memo(function HomeQuickDock({
       }))
     }
     if (activeTab === 'recent') {
-      return recentVisits.slice(0, maxInlineItems).map((v) => ({
+      const recentItems = recentVisits.slice(0, maxInlineItems).map((v) => ({
         id: v.id,
         title: v.title,
         href: v.href,
@@ -191,6 +192,27 @@ export const HomeQuickDock = memo(function HomeQuickDock({
         digit: undefined as number | string | undefined,
         meta: recentVisitMeta(v),
       }))
+      // 2026-12-13 UX 方案一：当最近访问仅有 1–2 条时，用不重复的常用极速直达站点平滑补齐空位，
+      // 彻底消除单行直达坞留出 70% 空白黑洞的视觉断层。
+      if (recentItems.length < 3 && speedSites.length > 0) {
+        const seen = new Set(recentItems.map((r) => r.id))
+        const noDigit = undefined
+        for (const s of speedSites) {
+          if (recentItems.length >= maxInlineItems) break
+          if (seen.has(s.id)) continue
+          seen.add(s.id)
+          recentItems.push({
+            id: s.id,
+            title: s.title,
+            href: s.href,
+            icon: s.icon ?? null,
+            useDefaultIcon: s.useDefaultIcon,
+            digit: noDigit,
+            meta: undefined,
+          })
+        }
+      }
+      return recentItems
     }
     return speedSites.slice(0, maxInlineItems).map((s) => ({
       id: s.id,
@@ -314,6 +336,16 @@ export const HomeQuickDock = memo(function HomeQuickDock({
             </a>
           ))}
         </HorizontalScrollFade>
+
+        <Link
+          href="/marketplace?kind=site-pack"
+          prefetch={false}
+          title="一键安装社区精选行业网址包（如 AI 智能体全家桶）"
+          className="hidden lg:inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-primary/25 bg-primary/8 px-2 text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
+        >
+          <Plus className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>网址包</span>
+        </Link>
 
         <button
           type="button"

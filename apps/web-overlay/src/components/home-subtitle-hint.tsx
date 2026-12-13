@@ -101,7 +101,13 @@ export function HomeSubtitleHint({ tagline }: { tagline?: string }) {
   }
 
   if (!mounted || dismissed) return null
-  if (!isFirstVisit && !searchFocused) return null
+  // 2026-12-13 性能实测（Playwright + 生产环境）：
+  // 这条「首访提示」本身要到水合后才绘制，出现时又把首屏内容整体下推一档，
+  // 结果是卡片首绘从 1.6s 拖到 4.5s，且提示文本（982px 单行）面积刚好压过卡片，
+  // 自己抢成 LCP —— 首访 LCP 8.9s、CLS 0.088；把它关掉后首访 LCP 回到 1.6s。
+  // 一次性的欢迎文案不值 3 秒 LCP，改为**仅在搜索框聚焦时**出现（上下文提示仍保留）。
+  // isFirstVisit 仍参与「已访问」落盘（见上面的 effect），不再参与渲染判定。
+  if (!searchFocused) return null
   // 自动收起只压首次访问展示；搜索聚焦时照常出现（不受 autoHidden 影响）
   const collapsed = autoHidden && !searchFocused
 

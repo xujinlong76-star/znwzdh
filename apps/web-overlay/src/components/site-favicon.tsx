@@ -57,6 +57,38 @@ export function fnv1aHash(str: string): number {
   return hash >>> 0
 }
 
+const GITHUB_RESERVED_PATHS = new Set([
+  'features', 'topics', 'trending', 'collections', 'pricing', 'about',
+  'security', 'login', 'signup', 'orgs', 'sponsors', 'marketplace',
+  'explore', 'settings', 'enterprise', 'team', 'solutions', 'customer-stories',
+])
+
+/** 判断 URL 是否为具体的 GitHub 开源仓库页（github.com/<owner>/<repo>），排除主站与保留页 */
+export function isGitHubRepoUrl(url?: string | null): boolean {
+  if (!url || !isAbsoluteHttpUrl(url)) return false
+  const parsed = parseSiteUrl(url)
+  if (!parsed) return false
+  const hostname = parsed.hostname.replace(/^www\./, '').toLowerCase()
+  if (hostname !== 'github.com') return false
+  const parts = parsed.pathname.split('/').filter(Boolean)
+  if (parts.length < 2) return false
+  return !GITHUB_RESERVED_PATHS.has(parts[0]!.toLowerCase())
+}
+
+/**
+ * 识别被旧脚本批量落盘的通用 GitHub 黑猫 Octocat 克隆图标（如 /brand-icons/github-com-14d085.png
+ * 或 github.githubassets.com/favicons/*）。GitHub 开源项目卡片跳过这些同质化黑猫，
+ * 改走高辨识度彩色首字母微标 + 右下角微型源码角标，彻底消灭「一排黑猫」视觉黑洞。
+ */
+export function isGenericGitHubFavicon(icon?: string | null, url?: string | null): boolean {
+  if (!icon || !isGitHubRepoUrl(url)) return false
+  const clean = icon.trim().toLowerCase()
+  if (/^\/brand-icons\/github-com-[0-9a-f]+\.(png|svg|ico|webp|jpg)$/.test(clean)) return true
+  if (clean === '/brand-icons/github.svg') return true
+  if (clean.includes('github.githubassets.com/favicons/')) return true
+  return false
+}
+
 // 按种子算确定性渐变：同一站点永远同一套配色
 export function getDeterministicGradient(seed: string): {
   from: string
@@ -1865,8 +1897,13 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   const imgRef = React.useRef<HTMLImageElement | null>(null)
 
   // 1. 综合计算有效图标地址
-  let effectiveIcon = resolveSiteIcon(url, title, icon)
-  if (!effectiveIcon && url && (url.startsWith('http://') || url.startsWith('https://'))) {
+  const isGhRepo = isGitHubRepoUrl(url)
+  const sanitizedIcon = isGenericGitHubFavicon(icon, url) ? undefined : icon
+  let effectiveIcon = resolveSiteIcon(url, title, sanitizedIcon)
+  if (effectiveIcon && isGenericGitHubFavicon(effectiveIcon, url)) {
+    effectiveIcon = ''
+  }
+  if (!effectiveIcon && !isGhRepo && url && (url.startsWith('http://') || url.startsWith('https://'))) {
     // 图标代理端点由中枢提供（apps/api/src/routes/assets.ts）
     // 通过 /api/hub 隧道代理，已在网关清单中登记为 public
     effectiveIcon = `/api/hub/assets/icon?url=${encodeURIComponent(url)}${title ? `&title=${encodeURIComponent(title)}` : ''}`
@@ -1939,6 +1976,17 @@ export const SiteFavicon = React.memo(function SiteFavicon({
           }}
         >
           <span className="leading-none font-semibold tracking-wider drop-shadow-xs select-none">{monogram}</span>
+          {isGhRepo && (
+            <span
+              aria-hidden="true"
+              data-github-repo-badge="true"
+              className="absolute bottom-0 right-0 flex h-3.5 w-3.5 items-center justify-center rounded-tl-[4px] bg-background/90 text-foreground shadow-2xs ring-1 ring-border/50"
+            >
+              <svg viewBox="0 0 16 16" fill="currentColor" className="h-2.5 w-2.5">
+                <path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z" />
+              </svg>
+            </span>
+          )}
         </div>
       )}
       {/* 顶层（Layer 2）：真实站点图标，解码完成后平滑显现 */}

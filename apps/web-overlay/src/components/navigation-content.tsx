@@ -2198,8 +2198,12 @@ export function NavigationContent({
             <div className="mb-0 sm:mb-2">
               {/* 快讯栏目（SPEC-NEWS-PILOT §7）：加在卡片流上方，主结构不动；
                   聚焦单分类/工作台态不显示，避免与分类流抢上下文。
-                  首页采用紧凑 3 列单行折叠态（可一键展开全部 20 条），并透传服务端快照时刻防首帧 CLS。 */}
-              {news ? (
+                  首页采用紧凑 3 列单行折叠态（可一键展开全部 20 条），并透传服务端快照时刻防首帧 CLS。
+                  2026-12-13：中枢已不再提供 GET /api/news（现仅 /api/brief/today），
+                  该栏目恒为 degraded。整块「中枢未响应」提示既占掉 LCP 又在流式到达时
+                  把下方网格顶掉（实测 CLS 0.14、LCP 3.7s），故 degraded 时整块不渲染；
+                  数据源恢复后把条件改回 `news ?` 即可原样复现。 */}
+              {news && !news.degraded ? (
                 <NewsPanel
                   rawItems={news.rawItems}
                   degraded={news.degraded}

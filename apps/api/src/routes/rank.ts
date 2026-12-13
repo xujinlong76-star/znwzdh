@@ -18,6 +18,18 @@ import { parsePagination } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 
+/**
+ * 「可推荐」口径：只有正常上架、且没有被手动下架的站点才允许出现在平替里。
+ *
+ * 旧实现只挡 `status === "broken"`，于是 `pending`（编辑中/待审核）、`archived`（归档）
+ * 和 `enabled = false`（手动下架）的站点都会被正常推荐——它们连列表页都进不去，
+ * 却能被塞进别站的「同类产品」。生产库当前这类行是 2 条 pending + 40 条 broken，
+ * 量小但性质是「推荐了不该出现的东西」。
+ */
+function isRecommendableSite(site: { status?: string; enabled?: boolean }): boolean {
+  return site.status === "active" && site.enabled !== false;
+}
+
 // 注册榜单路由：趋势 / 新站 / 相似 / 替代 / 联邦榜（公开）
 export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -155,7 +167,7 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
           for (let i = 0; i < candidates.length; i++) {
             const candId = candidates[i]!.siteId;
             const candSite = candSiteMap.get(candId);
-            if (!candSite || candSite.status === "broken") continue;
+            if (!candSite || !isRecommendableSite(candSite)) continue;
             // 缺向量的候选以前用「目标坐标 × 系数」造一个假近邻：它和自身的距离恒为 0，
             // 索引与 embeddings 表一旦漂移，那个站点就会出现在所有站点的「同类产品」首位。
             // 现在跳过——没有向量就没有语义证据，宁可少给几条也不编。
@@ -181,10 +193,19 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
       }
 
       // 启发式双曲特征投影兜底（无本地向量时按同分类 + 标签 Jaccard 构造双曲坐标）
-      const allSites = await ctx.repo.listSites({ limit: 200 });
+      // 先取同类目一页，再补一页全站：只取全站前 200 时，排序按知名度走，
+      // 垂直类目深处的站点整批排不进去，「同分类热门」实际给不出同分类的。
+      const [sameCategorySites, globalSites] = await Promise.all([
+        ctx.repo.listSites({ categoryId: targetSite.categoryId, limit: 200 }),
+        ctx.repo.listSites({ limit: 200 }),
+      ]);
+      const allSitesById = new Map<string, (typeof globalSites)[number]>();
+      for (const s of sameCategorySites) allSitesById.set(s.id, s);
+      for (const s of globalSites) allSitesById.set(s.id, s);
+      const allSites = [...allSitesById.values()];
       const targetTags = new Set(targetSite.tags ?? []);
       const fallbackHits = allSites
-        .filter((s) => s.id !== siteId && s.status !== "broken")
+        .filter((s) => s.id !== siteId && isRecommendableSite(s))
         .map((cand) => {
           const candTags = new Set(cand.tags ?? []);
           let overlap = 0;

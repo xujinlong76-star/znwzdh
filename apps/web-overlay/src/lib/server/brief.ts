@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet, hubGetWithRetry } from './hub'
 import { HUB_CACHE_TAG } from './hub-cache'
+import { formatShanghaiClock } from '../relative-time'
 
 /**
  * 每日简报 + 全网热榜的服务端取数（GET /api/brief/today、GET /api/hotlist）。
@@ -233,17 +234,9 @@ export async function loadBriefHistoryCached(
   }
 }
 
-/** 毫秒戳 → HH:mm（展示「更新于」；固定 Asia/Shanghai 并由调用方标注时区，
- * 不跟服务器本地时区——fullscan-1211 ⑨：UTC 服务器上曾显示「21:02」，
- * 北京时间用户读到的是错位 8 小时的裸时钟）。 */
+/** 毫秒戳 → 上海时间 HH:mm（展示「更新于 / 生成于」；固定 Asia/Shanghai
+ * 并由调用方标注时区，不随服务器 TZ 漂移——fullscan-1211 ⑨：UTC 服务器上
+ * 曾显示错位 8 小时的裸时钟；实现收口到 relative-time.formatShanghaiClock） */
 export function formatClock(ts: number | null): string | null {
-  if (!ts) return null
-  const d = new Date(ts)
-  if (Number.isNaN(d.getTime())) return null
-  return d.toLocaleTimeString('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Shanghai',
-  })
+  return formatShanghaiClock(ts)
 }

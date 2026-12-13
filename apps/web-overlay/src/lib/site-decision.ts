@@ -95,22 +95,26 @@ export function rankDisplay(
   return { text: `${base} · ${pct}`, percentileText: pct }
 }
 
-/** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理 */
+/** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理。
+ * 趋势词必须看最新一次结果：最新成功却报「持续不可达」、最新失败却报
+ * 「稳定可达」，都会与同屏的当前状态自相矛盾。最新结果为准，历史只作背景。 */
 export function trendDisplay(health: SiteDecision['health']): string | null {
   if (health.trend === null || health.okRate === null) return null
   const rate = Math.round(health.okRate * 100)
-  // A-11：趋势词必须与最近一次巡检结果一致——ok=true 时报「持续不可达」
-  // 会与同页「最近一次可正常打开」自相矛盾；反之亦然。
+  // 并集口径（A-11 × 健康口径统一）：趋势词必须与最近一次巡检结果一致——
+  // ok=true 时报「持续不可达」、ok=false 时报「稳定可达」都会与同屏当前状态
+  // 自相矛盾；历史背景与最近结果都说清（历史可达率低+最近已恢复 /
+  // 此前稳定+最近一次异常），不露裸「稳定可达」误导当前状态。
   const word =
-    health.trend === 'stable'
-      ? health.ok === false
-        ? '近期稳定，最近一次异常'
-        : '稳定可达'
-      : health.trend === 'flaky'
-        ? '时好时坏'
-        : health.ok === true
-          ? '近期多不可达，最近已恢复'
+    health.trend === 'flaky'
+      ? '时好时坏'
+      : health.trend === 'down'
+        ? health.ok === true
+          ? '历史可达率低，最近已恢复'
           : '持续不可达'
+        : health.ok === false
+          ? '此前稳定，最近一次异常'
+          : '稳定可达'
   return `近 ${health.checks} 次巡检 ${rate}% 可达 · ${word}`
 }
 

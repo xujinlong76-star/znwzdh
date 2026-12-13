@@ -474,24 +474,39 @@ export async function signInAsAdmin(page: Page): Promise<void> {
       'NAVHUB_E2E_ADMIN_PASSWORD 未提供：E2E 管理员播种与表单登录共用此口令（见 playwright.config.ts）',
     );
   }
-  await page.locator('#username').fill('admin@navhub.local');
-  await page.locator('#password').fill(password);
-  // 冷编译/水合竞态下提交点击可能被吞（按钮仍显示「登 录」），此时再点一次；
-  // 已在验证中（按钮变「验证凭证中...」）则只等 URL，避免重复提交。
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const submit = page.getByRole('button', { name: '登 录' });
-    if (await submit.isEnabled({ timeout: 5_000 }).catch(() => false)) {
-      await submit.click({ timeout: 10_000 }).catch(() => {});
+  // 水合竞态根因（2026-12-13 CI admin-jobs flaky）：登录表单是受控
+  // 输入，水合前 fill 只写 DOM、React state 仍为空，水合重渲染把值
+  // 清掉，提交被 required 校验静默拦下；旧写法只 fill 一次、再
+  // waitForURL 60s（等于整条用例超时），重试循环根本轮不到。
+  // 改为状态轮询：每轮先核对输入值（被清掉就重填）再点提交；
+  // 按钮「验证凭证中...」表示请求在途，只等不重复提交；空闲且仍
+  // 在登录页（点击被吞/校验拦截）则下一轮重填重点。总预算 50s，
+  // 留在用例 60s 超时内且失败信息可达。
+  const deadline = Date.now() + 50_000;
+  while (Date.now() < deadline) {
+    const path = new URL(page.url()).pathname;
+    if (!path.startsWith('/auth/signin') && !path.startsWith('/login')) return;
+    const loading = page.getByRole('button', { name: /验证凭证中/ });
+    if (await loading.isVisible().catch(() => false)) {
+      await page.waitForTimeout(500);
+      continue;
     }
-    const left = await page
-      .waitForURL(
-        (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
-        { timeout: 60_000 },
-      )
-      .then(() => true)
-      .catch(() => false);
-    if (left) return;
+    const username = page.locator('#username');
+    const passwordInput = page.locator('#password');
+    if ((await username.inputValue().catch(() => '')) !== 'admin@navhub.local') {
+      await username.fill('admin@navhub.local').catch(() => {});
+    }
+    if ((await passwordInput.inputValue().catch(() => '')) !== password) {
+      await passwordInput.fill(password).catch(() => {});
+    }
+    const submit = page.getByRole('button', { name: '登 录' });
+    if (await submit.isEnabled({ timeout: 2_000 }).catch(() => false)) {
+      await submit.click({ timeout: 5_000 }).catch(() => {});
+    }
+    await page.waitForTimeout(1_000);
   }
+  const finalPath = new URL(page.url()).pathname;
+  if (!finalPath.startsWith('/auth/signin') && !finalPath.startsWith('/login')) return;
   throw new Error('管理员表单登录提交后仍未离开登录页（口令错或服务端未播种，见 admin-seed.ts）');
 }
 

@@ -426,7 +426,9 @@ describe("第十一轮复扫新发现（F1-F10）", () => {
     expect(src("src/app/admin/audit/page.tsx")).toContain("Object.hasOwn(KIND_LABELS, it.actorKind)");
     expect(src("src/app/admin/collections/page.tsx")).toContain("Object.hasOwn(KIND_LABELS, c.kind)");
     expect(src("src/app/me/workspaces/page.tsx")).toContain("Object.hasOwn(ROLE_META, role)");
-    expect(src("src/components/site-detail-view.tsx")).toContain("Object.hasOwn(FACET_LABELS, fKey)");
+    // #639 facetChips 抽到 lib/site-facets.ts 的 buildFacetChips 后，
+    // hasOwn 钉死点随实现 retarget（断言强度不变，仍逐处钉死）。
+    expect(src("src/lib/site-facets.ts")).toContain("Object.hasOwn(FACET_LABELS, fKey)");
     expect(src("src/app/search/search-results.tsx")).toContain("Object.hasOwn(CHANNEL_LABELS, channel)");
     expect(src("src/components/home-plugin-spotlight.tsx")).toContain("Object.hasOwn(MARKETPLACE_KIND_LABELS, plugin.kind)");
     expect(src("src/components/plugins/plugin-url-health/pack-ai-heal.tsx")).toContain("Object.hasOwn(CANDIDATE_GRADE_META, rep.grade)");

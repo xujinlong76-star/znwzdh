@@ -56,10 +56,17 @@ export function buildFacetChips(
   facets: Record<string, string[]> | null | undefined,
 ): FacetChip[] {
   return Object.entries(facets ?? {}).flatMap(([fKey, vals]) => {
-    const label = FACET_LABELS[fKey]
+    // hasOwn 钉死：fKey 是库内自由键，裸索引对 constructor/toString 等
+    // 原型名会读到继承值（truthy 函数）误判为受控词表内键。
+    const label = Object.hasOwn(FACET_LABELS, fKey) ? FACET_LABELS[fKey] : undefined
     if (!label) return []
+    const valueLabels = Object.hasOwn(FACET_VALUE_LABELS, fKey)
+      ? FACET_VALUE_LABELS[fKey]
+      : undefined
     return vals.flatMap((v) => {
-      const valueLabel = FACET_VALUE_LABELS[fKey]?.[v.trim().toLowerCase()]
+      const vKey = v.trim().toLowerCase()
+      const valueLabel =
+        valueLabels && Object.hasOwn(valueLabels, vKey) ? valueLabels[vKey] : undefined
       return valueLabel ? [{ key: `${fKey}_${v}`, facetKey: fKey, label, valueLabel }] : []
     })
   })

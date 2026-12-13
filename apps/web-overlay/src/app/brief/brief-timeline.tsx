@@ -62,7 +62,7 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
         {/* 计数由数组长度实算；为 0 时整段不渲染（AC-M2） */}
         {newCount > 0 || pickCount > 0 ? (
           <p className="text-[11px] text-muted-foreground">
-            {newCount > 0 ? `新收录 ${newCount} 个` : null}
+            {newCount > 0 ? `${day.newSitesScope === 'today' ? '新收录' : '最近收录'} ${newCount} 个` : null}
             {newCount > 0 && pickCount > 0 ? ' · ' : null}
             {pickCount > 0 ? `热榜精选 ${pickCount} 条` : null}
           </p>

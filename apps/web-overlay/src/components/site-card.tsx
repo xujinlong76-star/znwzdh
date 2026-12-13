@@ -275,7 +275,9 @@ export function SiteCard({
     const contentInner = (
       <div className="flex items-start gap-2.5">
         {iconNode}
-        <div className="min-w-0 flex-1">
+        {/* 操作簇 absolute 浮右上角：有 actions 时文本列预留右内边距，
+            标题/描述不钻到外链/星标图标底下（2026-12-12 手机端 /hot 实测遮挡） */}
+        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24' : undefined)}>
           {titleRow}
           {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
           {meta ? (

@@ -177,3 +177,13 @@ describe('R1 红线：文案不得出现暗示高频更新的词', () => {
     expect(src).toContain('实时') // 注释里确实有，剥后才没有
   })
 })
+
+describe('历史简报计数口径：recent 不冒充「新收录」', () => {
+  it('scope=recent 时日期头写「最近收录 N 个」，today 才写「新收录 N 个」', async () => {
+    const recentHtml = await render({ ok: true, days: [day({ newSitesScope: 'recent' })], hasMore: false })
+    expect(recentHtml).toContain('最近收录 1 个')
+    expect(recentHtml).not.toContain('新收录 1 个')
+    const todayHtml = await render({ ok: true, days: [day({ newSitesScope: 'today' })], hasMore: false })
+    expect(todayHtml).toContain('新收录 1 个')
+  })
+})

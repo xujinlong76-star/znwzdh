@@ -523,7 +523,9 @@ export function SiteDetailView({
     ? compareSelection.length
     : compareSelection.length + 1
   /** 相关区候选：服务端相关区 ∪ 共享标签 /similar，按序去重、排除本站 */
-  const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags)
+  // 客户端标签相似只补位到服务端同口径上限（6），不整表追加：
+  // 否则同分类排满后还会跟上一串宽标签命中的异类站（2026-12-12 手机端复测）
+  const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags).slice(0, 6)
 
   // 勾选 / 取消对比候选：超上限时提示原因
   /** 候选 id → 选择态条目（相关区/平替区/死链兜底平替区三路同源） */

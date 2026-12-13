@@ -15,6 +15,7 @@ import { dedupeRankedSites } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm } from "../llm-usage.ts";
+import { parseModelJson } from "../model-json.ts";
 import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
 import { isReservedWatchKey, normalizeDramaTitle } from "../drama/featured.ts";
 import {
@@ -384,7 +385,7 @@ export function makeLlmOpeningCaller(ctx: AppContext, signal?: AbortSignal, dead
         // 停机信号透传：任务停机时开场白调用立即中止，走模板开场白收尾
         signal,
       });
-      const parsed = JSON.parse(res.content || "{}") as { opening?: unknown };
+      const parsed = parseModelJson(res.content || "{}") as { opening?: unknown };
       if (typeof parsed.opening !== "string") return null;
       return anchoredOpening(parsed.opening, payload);
     } catch {

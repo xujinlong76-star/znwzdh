@@ -381,7 +381,9 @@ const selector = [
   // 从文件名与父目录名提词根：按 - _ . 切分，只留 ≥4 字符的非通用词（供收窄匹配）。
   'function stemsOf(file) {',
   '  const parts = file.split("/");',
-  '  const base = (parts[parts.length - 1] || "").replace(/\.(tsx?|mts|cts)$/, "");',
+  '  // 扩展名一律剥掉（不只 ts 系）：.json 当词根会命中 model-json.test.ts，',
+  '  // 把「无线索回退整棵」误收窄成 1 个文件（PR #666 实测）。',
+  '  const base = (parts[parts.length - 1] || "").replace(/\.[^.]+$/, "");',
   '  const parent = parts.length > 1 ? parts[parts.length - 2] : "";',
   '  const out = [];',
   '  for (const raw of [base, parent]) {',

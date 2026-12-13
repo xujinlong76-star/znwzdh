@@ -37,6 +37,7 @@ import { identityTrusted, requestIdentityOf, unauthorized, resolveCanonicalIdent
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
+import { parseModelJson } from "../model-json.ts";
 
 // 注册 AI 配置路由：系统 / 用户 LLM 配置、价格、画布生成等（admin 与用户域）
 export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -555,16 +556,46 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     });
   }
 
-// 从模型输出里抠 JSON：优先取代码块，其次取首尾大括号
-  function extractJson(text: string): string {
-    const codeBlock = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    if (codeBlock && codeBlock[1]) return codeBlock[1].trim();
-    const firstBrace = text.indexOf("{");
-    const lastBrace = text.lastIndexOf("}");
-    if (firstBrace !== -1 && lastBrace > firstBrace) {
-      return text.slice(firstBrace, lastBrace + 1);
+/**
+   * 调模型并解析 JSON 对象：先走容错解析（围栏/思考混入/尾随逗号/截断补齐，
+   * 见 model-json.ts）；仍失败则把原文回喂模型做一次修复重试（温度 0、配额放大），
+   * 两次都失败才抛 invalid_response。旧实现只取首尾大括号且零重试，
+   * Agnes 等推理模型输出带思考或被 max_tokens 截断时必报「JSON 解析失败」。
+   */
+  async function callLlmJson(
+    resolved: Awaited<ReturnType<typeof resolveLlm>>,
+    opts: Parameters<typeof callLlm>[2],
+  ): Promise<{ parsed: Record<string, any>; result: Awaited<ReturnType<typeof callLlm>> }> {
+    const result = await callLlm(ctx, resolved, opts);
+    try {
+      return { parsed: parseModelJson(result.content), result };
+    } catch {
+      const retry = await callLlm(ctx, resolved, {
+        ...opts,
+        temperature: 0,
+        thinking: false,
+        maxTokens: Math.max(opts.maxTokens ?? 0, 4096),
+        messages: [
+          ...opts.messages,
+          { role: "assistant" as const, content: result.content.slice(0, 6000) },
+          {
+            role: "user" as const,
+            content:
+              "你上一条回复不是合法的 JSON（可能被截断或混入了说明文字）。请重新输出完整的合法 JSON 对象：只输出 JSON 本身，不要代码围栏、不要思考过程、不要任何说明文字，并确保所有字符串与括号闭合。",
+          },
+        ],
+      });
+      try {
+        return { parsed: parseModelJson(retry.content), result: retry };
+      } catch {
+        throw new LlmError(
+          "invalid_response",
+          "模型两次返回的内容都不是合法 JSON，请换个说法重试，或在 AI 配置中换一个模型",
+          200,
+          retry.content.slice(0, 500),
+        );
+      }
     }
-    return text.trim();
   }
 
   app.post(
@@ -649,23 +680,15 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       ];
 
       try {
-        const result = await callLlm(ctx, resolved, {
+        const { parsed, result } = await callLlmJson(resolved, {
           scenario: "canvas",
           identity,
           messages,
-          maxTokens: 1024,
+          maxTokens: 2048,
           temperature: 0.3,
           json: true,
           timeoutMs: 45_000,
         });
-
-        const rawJson = extractJson(result.content);
-        let parsed: any;
-        try {
-          parsed = JSON.parse(rawJson);
-        } catch {
-          throw new LlmError("invalid_response", "模型返回的 JSON 解析失败", 200, rawJson);
-        }
 
         const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : "AI 规划工作台";
         const description = typeof parsed.description === "string" ? parsed.description.trim() : "";
@@ -838,24 +861,17 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       ];
 
       try {
-        const result = await callLlm(ctx, resolved, {
+        const { parsed, result } = await callLlmJson(resolved, {
           scenario: "plugin_generate",
           identity,
           messages,
-          maxTokens: 1800,
+          // site-pack 5~8 站中文清单常超 1800 token，截断即 JSON 解析失败；放大到 3200。
+          maxTokens: 3200,
           temperature: 0.3,
           json: true,
           thinking: body.data.thinking,
           timeoutMs: body.data.thinking ? 90_000 : 45_000,
         });
-
-        const rawJson = extractJson(result.content);
-        let parsed: any;
-        try {
-          parsed = JSON.parse(rawJson);
-        } catch (jsonErr) {
-          throw new LlmError("invalid_response", "模型返回的 JSON 解析失败", 200, rawJson);
-        }
 
         const rawManifest =
           parsed.manifest && typeof parsed.manifest === "object" ? parsed.manifest : parsed;

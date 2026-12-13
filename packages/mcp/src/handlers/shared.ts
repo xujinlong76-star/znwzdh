@@ -131,6 +131,13 @@ export function makeWithIdempotency(ctx: McpHostContext): HandlerDeps["withIdemp
      * SQLite 的 BEGIN IMMEDIATE 已串行化所有写者；PG 额外用事务级 advisory lock
      * 串行化同一个 key（跨进程也有效）。compute 抛错时整个事务回滚，因此不会
      * 留下“站点已建但幂等响应缺失”的半状态，重试可以重新完整执行。
+     *
+     * 契约（DS-13）：compute 必须是纯 DB 写——网络、LLM 富化、向量索引一律
+     * 走事务外的 prepare / 提交后的 afterCommit。类型系统拦不住“未来某个
+     * handler 把 fetch 写进 compute”，所以这条由
+     * packages/mcp/test/idempotency-compute-guard.test.ts 静态钉住：
+     * 所有 withIdempotency 回调体内不得出现 fetch / 向量 / embedding 调用。
+     * 新增 keyed handler 时先读本注释，再跑那条测试。
      */
     const outcome = await ctx.repo.withTransaction(async () => {
       await ctx.repo.acquireAdvisoryXactLock(key);

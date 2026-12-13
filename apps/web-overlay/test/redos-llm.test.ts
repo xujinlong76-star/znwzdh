@@ -54,14 +54,19 @@ describe('stripTrailingSlashes（ReDoS 回归）', () => {
     })
 
     it('输入翻倍时耗时不应翻四倍（量级检查）', () => {
-      const mk = (n: number) => '/'.repeat(n) + 'x'
+      // 输入须以斜杠结尾才真扫描全串；以 x 结尾时倒序扫描首字符即停（O(1)），
+      // 单次计时只剩噪声、分母被下限钳住，比值随抖动爆表（#643 覆盖率红实测 24.7）。
       const time = (n: number) => {
-        const t = performance.now()
-        stripTrailingSlashes(mk(n))
-        return performance.now() - t
+        const input = 'x' + '/'.repeat(n)
+        let best = Number.POSITIVE_INFINITY
+        for (let batch = 0; batch < 5; batch++) {
+          const t = performance.now()
+          for (let i = 0; i < 200; i++) stripTrailingSlashes(input)
+          best = Math.min(best, performance.now() - t)
+        }
+        return best
       }
-      // 预热，避免 JIT 首次编译污染
-      time(10_000)
+      time(10_000) // 预热，避免 JIT 首次编译污染
       const small = Math.max(time(20_000), 0.01)
       const big = time(40_000)
       // O(n) 下比值应≈2；O(n²) 下会是 4。给足余量只排除 quadratic 趋势。

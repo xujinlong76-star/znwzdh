@@ -171,7 +171,8 @@ test.describe('深扫轮二：核心公共页覆盖补齐', () => {
 
   test('合集页 (/collections)：渲染精选专题标题', async ({ page }) => {
     await page.goto('/collections');
-    await expect(page.getByRole('heading', { name: /精选专题/ })).toBeVisible({ timeout: 60_000 });
+    // exact：无精选专题时还有 h3「暂无精选专题，站长正在策划中」，非 exact 会撞 strict mode
+    await expect(page.getByRole('heading', { name: '精选专题', exact: true })).toBeVisible({ timeout: 60_000 });
   });
 
   test('简报页 (/brief)：渲染每日简报标题', async ({ page }) => {

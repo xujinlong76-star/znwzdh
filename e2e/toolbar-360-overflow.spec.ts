@@ -242,31 +242,41 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     await page.goto('/');
     const todayBtn = page.getByRole('button', { name: '更多', exact: true });
     await expect(todayBtn).toBeVisible({ timeout: 60_000 });
-    // 首页收缩方案 C：顶栏常驻多选钮已删，多选只剩「更多」菜单入口；
-    // 多选态的真实 UI 是底部批量操作坞（selectionMode 时挂载）。
+    // 首页收缩方案 C：顶栏常驻多选钮已删，多选只剩「更多」菜单入口。
+    // 探针口径（2026-12-13 CI 三分片同红 + 本地 error-context 实证）：
+    // 底部批量操作坞只在已选数 > 0 时挂载（batch-operation-dock.tsx
+    // count===0 返回 null），刚进多选态（已选 0）坞恒不出现——拿坞当
+    // 「已进多选」探针会误判未进入、反复点菜单项把开关翻来翻去，最终
+    // 菜单里只剩「退出多选（已选 0）」而探针找「多选模式」恒 not found。
+    // 真实旅程：菜单点开多选 → 菜单文案翻转为「退出多选」证明进入 →
+    // 点一张卡选中 → 批量坞升起。
     await expect(page.locator('button[aria-label="多选模式"]')).toHaveCount(0);
     const menuItem = page.getByRole('menuitem', { name: /多选模式/ });
-    await clickUntilVisible(
-      page.getByRole('button', { name: '更多', exact: true }),
-      menuItem,
-    );
-    await expect(menuItem).toBeVisible();
-    const batchDock = page.getByRole('complementary', { name: '批量操作微浮坞' });
-    for (let attempt = 0; attempt < 3; attempt++) {
+    const exitItem = page.getByRole('menuitem', { name: /退出多选/ });
+    let entered = false;
+    for (let attempt = 0; attempt < 3 && !entered; attempt++) {
+      await openToolbarMore(page);
+      if (await exitItem.isVisible().catch(() => false)) {
+        entered = true;
+        break;
+      }
+      await expect(menuItem).toBeVisible({ timeout: 15_000 });
       await menuItem.click();
-      const entered = await expect(batchDock)
-        .toBeVisible({ timeout: 3_000 })
-        .then(() => true)
-        .catch(() => false);
-      if (entered) break;
-      await clickUntilVisible(
-        page.getByRole('button', { name: '更多', exact: true }),
-        menuItem,
-      );
+      // 菜单随点击关闭；重开核对文案翻转（首点丢在未水合节点上时
+      // 文案不翻转，下一轮再点，断言面不变）。
+      await openToolbarMore(page);
+      entered = await exitItem.isVisible().catch(() => false);
     }
-    await expect(batchDock).toBeVisible();
-    // 菜单内入口随多选态翻转为「退出多选」，证明开关状态真的翻转
-    await openToolbarMore(page);
-    await expect(page.getByRole('menuitem', { name: /退出多选/ })).toBeVisible();
+    expect(entered, '菜单内点开多选后入口应翻转为「退出多选」').toBe(true);
+    await expect(exitItem).toBeVisible();
+    // 关菜单后点一张卡选中（多选态点卡 = 切换选中，不导航），
+    // 已选数 > 0 后批量操作坞才挂载升起。
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu', { name: '更多', exact: true })).toHaveCount(0);
+    const firstCard = page.locator('[data-site-id]:visible').first();
+    await firstCard.scrollIntoViewIfNeeded();
+    await firstCard.click();
+    const batchDock = page.getByRole('complementary', { name: '批量操作微浮坞' });
+    await expect(batchDock).toBeVisible({ timeout: 15_000 });
   });
 });

@@ -77,6 +77,7 @@ export default defineConfig({
     include: [
       "packages/**/test/**/*.test.ts",
       "apps/api/test/**/*.test.ts",
+      "apps/mcp/test/**/*.test.ts",
       "apps/web/test/**/*.test.ts",
       "apps/web-overlay/scripts/**/*.test.ts",
       // 不收集 apps/web-overlay/test/**：overlay 目录没有自己的 node_modules

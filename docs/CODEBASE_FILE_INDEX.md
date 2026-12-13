@@ -15,7 +15,7 @@
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 618 | 615 | 3 |
-| `apps/mcp` | 5 | 5 | 0 |
+| `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9615 | 3054 | 6561 |
 | `data` | 3 | 3 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11829** | **5161** | **6667** |
+| **合计** | **11831** | **5163** | **6667** |
 
 ## `根级文件`
 
@@ -68,7 +68,7 @@
 | `tsconfig.base.json` | 64 |
 | `turbo.json` | 1 |
 | `vendored.manifest.json` | 31 |
-| `vitest.config.ts` | 173 |
+| `vitest.config.ts` | 174 |
 | `wiki.md` | 184 |
 
 ## `.devcontainer`
@@ -730,6 +730,8 @@
 | `apps/mcp/src/http-server.ts` | 586 |
 | `apps/mcp/src/http.ts` | 82 |
 | `apps/mcp/src/stdio.ts` | 74 |
+| `apps/mcp/test/egress-gates.test.ts` | 58 |
+| `apps/mcp/tsconfig.json` | 9 |
 
 ## `apps/web`
 

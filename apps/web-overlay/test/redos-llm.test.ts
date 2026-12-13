@@ -55,17 +55,38 @@ describe('stripTrailingSlashes（ReDoS 回归）', () => {
 
     it('输入翻倍时耗时不应翻四倍（量级检查）', () => {
       const mk = (n: number) => '/'.repeat(n) + 'x'
-      const time = (n: number) => {
-        const t = performance.now()
-        stripTrailingSlashes(mk(n))
-        return performance.now() - t
+      // 新实现倒序扫描在末尾非斜杠处立即停，单次调用是亚毫秒甚至
+      // 亚微秒级：单次计时测到的全是 performance.now() 分辨率与调度
+      // 抖动（CI 实测 20k:0.01ms 40k:0.26ms，比值 24.7 假红）。
+      // 改为整批多次调用取每批最小值：批耗时抬到毫秒量级后抖动占比
+      // 可忽略；基线再设下限兜底。守卫意图不变——旧 O(n²) 实现单次
+      // 40k 就要 ~1.8s，整批耗时会爆到秒级，比值与绝对量级都过不了；
+      // 上面两条 100ms 绝对上界仍是 ReDoS 的主守卫。
+      const REPS = 2_000
+      const BATCHES = 5
+      const timePerCall = (n: number) => {
+        const input = mk(n)
+        let best = Number.POSITIVE_INFINITY
+        for (let b = 0; b < BATCHES; b++) {
+          const t = performance.now()
+          let sink = 0
+          for (let i = 0; i < REPS; i++) sink += stripTrailingSlashes(input).length
+          const perCall = (performance.now() - t) / REPS
+          if (sink !== input.length * REPS) throw new Error('strip 结果长度异常')
+          if (perCall < best) best = perCall
+        }
+        return best
       }
       // 预热，避免 JIT 首次编译污染
-      time(10_000)
-      const small = Math.max(time(20_000), 0.01)
-      const big = time(40_000)
-      // O(n) 下比值应≈2；O(n²) 下会是 4。给足余量只排除 quadratic 趋势。
-      expect(big / small, `20k:${small.toFixed(2)}ms 40k:${big.toFixed(2)}ms`).toBeLessThan(8)
+      timePerCall(10_000)
+      const small = Math.max(timePerCall(20_000), 0.001)
+      const big = timePerCall(40_000)
+      // O(n) 下比值应≈2（本输入新实现实为 O(1)，≈1）；O(n²) 下会是 4
+      // 且绝对耗时爆表。给足余量只排除 quadratic 趋势。
+      expect(
+        big / small,
+        `20k:${small.toFixed(4)}ms/次 40k:${big.toFixed(4)}ms/次`,
+      ).toBeLessThan(8)
     })
   })
 

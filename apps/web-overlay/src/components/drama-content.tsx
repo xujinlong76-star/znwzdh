@@ -504,6 +504,11 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
 
       <section aria-label="短剧平台" className="mt-10">
         <h2 className="text-xl font-semibold">平台入口</h2>
+        {audienceSites.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
+            平台入口这次没取回来（数据为空），稍后再来；上面的真榜单与下面的热门剧不受影响。
+          </p>
+        ) : null}
         <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {audienceSites.map((site) => (
             <li

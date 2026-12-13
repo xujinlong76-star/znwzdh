@@ -285,9 +285,12 @@ async function BriefBody() {
 
       {brief.hotPicks.length > 0 ? (
         <section aria-label="今日热榜精选">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
             <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 今日热榜精选
           </h2>
+          <p className="mb-3 text-xs text-muted-foreground">
+            简报生成时（{brief.date} {formatClock(brief.generatedAt) ?? ''}）的热榜快照；下方「全网热榜」每小时更新，两处热度数字口径不同、不必对齐。
+          </p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[...new Set(brief.hotPicks.map((p) => p.source))].map((sourceId) => {
               const picks = brief.hotPicks.filter((p) => p.source === sourceId)

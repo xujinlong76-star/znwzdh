@@ -21,6 +21,7 @@ import {
   loadActiveCategoryCounts,
   loadCategories,
   loadCategorySites,
+  mergeRelatedCandidates,
   type HubCategory,
 } from '@/lib/server/categories'
 
@@ -192,20 +193,18 @@ async function loadSiteContext(site: HubSite) {
   let relatedScope: RelatedScope = 'category'
   let relatedLabel: string | null = defaultCategoryLabel
 
-  // 1. 优先使用基于共享标签的相似推荐（精准度与探索价值最高）
-  if (similarSites.length > 0) {
-    finalRelated = similarSites.slice(0, RELATED_LIMIT)
-    relatedScope = 'similar'
-    relatedLabel = '基于主题标签'
-  } else {
-    // 2. 无重合标签时降级到同分类站点
-    const fromCat = (res?.hits ?? [])
-      .map((h) => h.site)
-      .filter((s): s is HubSite => s !== null && s.id !== site.id && s.status === 'active')
-      .slice(0, RELATED_LIMIT)
-    finalRelated = fromCat
+  // 同分类优先排满，共享标签相似只补位（2026-12-12 手机端复测：标签多为
+  // 「AI」宽标签，整表优先会把视频工具混进对话助手的同类推荐）。
+  const fromCat = (res?.hits ?? [])
+    .map((h) => h.site)
+    .filter((s): s is HubSite => s !== null && s.id !== site.id && s.status === 'active')
+  finalRelated = mergeRelatedCandidates(site.id, fromCat, similarSites, RELATED_LIMIT)
+  if (fromCat.length > 0) {
     relatedScope = 'category'
     relatedLabel = defaultCategoryLabel
+  } else if (finalRelated.length > 0) {
+    relatedScope = 'similar'
+    relatedLabel = '基于主题标签'
   }
 
   if (finalRelated.length === 0 && category?.parentId && categories) {

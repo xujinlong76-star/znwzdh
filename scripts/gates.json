@@ -430,7 +430,9 @@
   },
   {
    "name": "warm-pnpm-store",
+   "when": "ci",
    "job": "warm-pnpm-store",
+   "blocks": true,
    "test": "scripts/ci-pnpm-cache.test.ts",
    "why": "统一 CI 依赖缓存预热：hosted 官方源先取得锁定包，单写者发布 store；非 docs-only 任务红或跳过必须由 ci-passed 阻断，所有安装作业依然执行完整 frozen install"
   },

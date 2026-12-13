@@ -196,6 +196,7 @@ const res = spawnSync(
     "packages/store/test/pg-null-site-idempotency.e2e.test.ts",
     "packages/store/test/pg-vector-rehydrate.e2e.test.ts",
     "packages/store/test/lang-to-language-pg.e2e.test.ts",
+    "packages/store/test/alternatives-dual-db.e2e.test.ts",
   ],
   { stdio: "inherit", env: process.env },
 );

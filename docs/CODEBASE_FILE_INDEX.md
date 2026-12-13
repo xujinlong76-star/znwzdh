@@ -4633,7 +4633,7 @@
 | `packages/mcp/src/handlers/sites.ts` | 371 |
 | `packages/mcp/src/handlers/state-sync.ts` | 106 |
 | `packages/mcp/src/handlers/user-center.ts` | 212 |
-| `packages/mcp/src/host-context.ts` | 42 |
+| `packages/mcp/src/host-context.ts` | 44 |
 | `packages/mcp/src/mcp-server.ts` | 58 |
 | `packages/mcp/src/tools.ts` | 164 |
 | `packages/mcp/test/compare-sites.test.ts` | 352 |

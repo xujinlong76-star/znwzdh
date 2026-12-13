@@ -9,8 +9,8 @@ import {
 /**
  * 分类分页深度边界（2026-10-23 实测回归锁）。
  *
- * `/category/{slug}/p/18` 与 `/p/9999` 会命中 `/api/search?offset=` 的
- * 1000 上限被 400；hubGet 把 4xx 归为 null 后，页面按「中枢抖动」降级渲染，
+ * `/category/{slug}/p/85` 与 `/p/9999` 会命中 `/api/search?offset=` 的
+ * 5000 上限被 400；hubGet 把 4xx 归为 null 后，页面按「中枢抖动」降级渲染，
  * 返回 200 空页且可被索引。这里锁住「按聚合计数判断该页是否还可能存在站点」，
  * 让超出末页的页码回到真 404。
  */
@@ -22,10 +22,12 @@ describe('categoryPageHasSites', () => {
   })
 
   it('超过 API offset 上限的深页码一律判空（不渲染可索引的降级页）', () => {
-    // 中枢 offset 上限 1000：第 17 页 offset=960 合法，第 18 页 offset=1020 越界。
-    // 即使总数足够（2000），第 18 页也不该按「降级」渲染成 200。
-    expect(categoryPageHasSites(17, 2000, 60)).toBe(true)
-    expect(categoryPageHasSites(18, 2000, 60)).toBe(false)
+    // 中枢 offset 上限 5000（2026-12-12 由 1000 放宽，1284 站聚合页
+    // 264 站曾翻页不可达）：第 84 页 offset=4980 合法，第 85 页 offset=5040 越界。
+    // 即使总数足够（6000），第 85 页也不该按「降级」渲染成 200。
+    expect(categoryPageHasSites(22, 1284, 60)).toBe(true)
+    expect(categoryPageHasSites(84, 6000, 60)).toBe(true)
+    expect(categoryPageHasSites(85, 6000, 60)).toBe(false)
     expect(categoryPageHasSites(9999, 66, 60)).toBe(false)
   })
 
@@ -49,8 +51,8 @@ describe('categoryPageHasSites', () => {
 describe('categoryPageOffsetIsReachable', () => {
   it('offset 落在上限内可达，越界不可达（与计数无关）', () => {
     expect(categoryPageOffsetIsReachable(1, 60)).toBe(true)
-    expect(categoryPageOffsetIsReachable(17, 60)).toBe(true) // offset 960 <= 1000
-    expect(categoryPageOffsetIsReachable(18, 60)).toBe(false) // offset 1020 > 1000
+    expect(categoryPageOffsetIsReachable(84, 60)).toBe(true) // offset 4980 <= 5000
+    expect(categoryPageOffsetIsReachable(85, 60)).toBe(false) // offset 5040 > 5000
     expect(categoryPageOffsetIsReachable(9999, 60)).toBe(false)
   })
 
@@ -67,10 +69,10 @@ describe('categoryPageOffsetIsReachable', () => {
 /** 最深可达页：分页器与「下一页」链接都靠它收敛，不能链向必然 404 的页 */
 describe('maxReachableCategoryPage', () => {
   it('给出最后一个 offset 仍在上限内的页码', () => {
-    expect(maxReachableCategoryPage(60)).toBe(Math.floor(1000 / 60) + 1)
-    expect(maxReachableCategoryPage(60)).toBe(17)
-    expect(maxReachableCategoryPage(100)).toBe(11)
-    expect(maxReachableCategoryPage(1001)).toBe(1)
+    expect(maxReachableCategoryPage(60)).toBe(Math.floor(5000 / 60) + 1)
+    expect(maxReachableCategoryPage(60)).toBe(84)
+    expect(maxReachableCategoryPage(100)).toBe(51)
+    expect(maxReachableCategoryPage(1001)).toBe(5)
   })
 
   it('容量非法时返回 0（调用方据此不渲染任何分页链接）', () => {
@@ -85,6 +87,6 @@ describe('maxReachableCategoryPage', () => {
       expect(categoryPageOffsetIsReachable(deepest, pageSize)).toBe(true)
       expect(categoryPageOffsetIsReachable(deepest + 1, pageSize)).toBe(false)
     }
-    expect(CATEGORY_PAGE_SEARCH_MAX_OFFSET).toBe(1000)
+    expect(CATEGORY_PAGE_SEARCH_MAX_OFFSET).toBe(5000)
   })
 })

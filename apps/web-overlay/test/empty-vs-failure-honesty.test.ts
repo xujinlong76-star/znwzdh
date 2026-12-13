@@ -236,8 +236,8 @@ describe('分页深度与可达性同口径', () => {
     expect(src.slice(reachableAt, loadAt)).toContain('notFound()')
   })
 
-  it('最深可达页与可达性判定一致（上限 1000）', () => {
-    expect(CATEGORY_PAGE_SEARCH_MAX_OFFSET).toBe(1000)
+  it('最深可达页与可达性判定一致（上限 5000）', () => {
+    expect(CATEGORY_PAGE_SEARCH_MAX_OFFSET).toBe(5000)
     for (const pageSize of [12, 24, 60, 100]) {
       const deepest = maxReachableCategoryPage(pageSize)
       expect(categoryPageOffsetIsReachable(deepest, pageSize)).toBe(true)

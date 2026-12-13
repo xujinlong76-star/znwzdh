@@ -42,7 +42,11 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       .transform((v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 20) : v)),
     status: z.enum(["active", "pending", "broken", "archived"]).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
-    offset: z.coerce.number().int().min(0).max(1000).optional(),
+    // offset 上限 5000（2026-12-12 手机端复测：AI 工具聚合 1284 站，
+    // 旧上限 1000 使第 18 页起 264 站翻页不可达）。browse 是 SQL
+    // LIMIT/OFFSET 下推、关键词通道 recall 有 500 封顶，深翻页成本有界；
+    // 前端口径常量 CATEGORY_PAGE_SEARCH_MAX_OFFSET 须与此同步。
+    offset: z.coerce.number().int().min(0).max(5000).optional(),
     mode: z.enum(["hybrid", "keyword", "semantic"]).optional(),
     // 对象形态（POST body / qs）与整段 JSON 字符串（GET query；Fastify 默认
     // query parser 不解析 facets[pricing] 的方括号嵌套）都收，预算由 clampFacets 统一。

@@ -49,14 +49,14 @@ type RankGroups = {
 /** `/api/plugins` 单页上限 100（服务端硬限制），SSR 种子必须按 offset 取全。 */
 const MARKET_LIST_PAGE_SIZE = 100
 /**
- * 首屏 SSR 最多种多少个详情链接（2026-12-01 从 300 降到 120）。
+ * 首屏 SSR 最多种多少个详情链接（2026-12-01 从 300 降到 120，2026-12-13 降到 48）。
  *
- * 300 张插件卡在实测里是 6,186 个 DOM 节点（P1-2，Lighthouse 阈值 3,000 的
- * 两倍多）。市场本身有「加载更多（N/total）」分页，首屏种 120 张足以覆盖
- * 内链与首屏价值，其余由客户端分页与 sitemap 兜底；顺带把首屏取数从
- * 「最多 3 次补块」降到 2 块以内。
+ * 300 张卡是 6,186 个 DOM 节点；120 张时整页仍有 1.39MB —— 每张卡要内联约 7 个
+ * lucide 图标 SVG（实测 569 个 <svg> 共 271KB），再经 SSR HTML + RSC 载荷各存一份。
+ * 市场只有 80 余个插件，「加载更多（N/total）」分页足以覆盖剩余浏览，插件详情页
+ * 也各有 sitemap 条目，故首屏收敛到 48 张（整页约省 40%），其余交给客户端分页。
  */
-const MARKET_SSR_LIMIT = 120
+const MARKET_SSR_LIMIT = 48
 
 /**
  * 取全市场列表（受 MARKET_SSR_LIMIT 约束）。
@@ -90,6 +90,9 @@ async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsR
     items.push(...block.items)
     if (items.length >= MARKET_SSR_LIMIT) break
   }
+  // 单页装满 100 条且全量不足 100 时不会进上面的补块分支，这里统一收口：
+  // SSR 种子超过 MARKET_SSR_LIMIT 的部分交给客户端「加载更多」按 offset 取。
+  if (items.length > MARKET_SSR_LIMIT) items.length = MARKET_SSR_LIMIT
   return { items, total }
 }
 

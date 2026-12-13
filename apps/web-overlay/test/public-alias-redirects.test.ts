@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { resolvePublicAliasRedirect } from '../src/lib/public-alias-redirects'
 
 /**
  * 公开面别名重定向守卫（2026-12-12 58q8 深测）。
@@ -35,6 +36,55 @@ describe('公开别名重定向', () => {
       `source:\\s*"${escapeRegExp(source)}"[\\s\\S]{0,200}?destination:\\s*"${escapeRegExp(destination)}"[\\s\\S]{0,120}?permanent:\\s*true`,
     )
     expect(nextConfig).toMatch(pattern)
+  })
+})
+
+/**
+ * 运行时层守卫（2026-12-13 PR #643 部署后公网实测）：next.config redirects
+ * 已在 main 里，但 standalone 部署后 /plugins、/login、/diy、/categories
+ * 公网与源站仍 404、/category/reg-ai-tools 仍 200——配置层跳转依赖构建
+ * 产物 routes-manifest，产物/同步任一环陈旧就静默失效，且现有守卫只查
+ * 配置文本、查不出运行时不生效。别名判定必须同时在 proxy 运行时层
+ * （渲染前、随 server bundle 走）成立，纯函数口径由本组钉住。
+ */
+describe('公开别名运行时判定（proxy 层）', () => {
+  it.each([
+    ['/plugins', '/marketplace'],
+    ['/plugins/some-slug', '/marketplace/some-slug'],
+    ['/login', '/auth/signin'],
+    ['/diy', '/custom'],
+    ['/categories', '/category'],
+    ['/categories/ai-tools', '/category/ai-tools'],
+    ['/register', '/auth/signup'],
+    ['/signup', '/auth/signup'],
+    ['/forgot-password', '/auth/forgot-password'],
+    ['/auth/register', '/auth/signup'],
+    ['/preferences', '/me/settings'],
+    ['/me/favorites', '/favorites'],
+    ['/me/preferences', '/me/settings'],
+    // 分类 id 形（reg-{slug}）与旧 slug 形归一到规范 slug，不留双 200
+    ['/category/reg-ai-tools', '/category/ai-tools'],
+    ['/category/reg-ai-tools/p/2', '/category/ai-tools/p/2'],
+    ['/category/reg-design-creative', '/category/design-and-creative'],
+    ['/category/design-creative', '/category/design-and-creative'],
+  ])('%s → %s', (source, destination) => {
+    expect(resolvePublicAliasRedirect(source)).toBe(destination)
+  })
+
+  it.each([
+    '/',
+    '/marketplace',
+    '/auth/signin',
+    '/custom',
+    '/category',
+    '/category/ai-tools',
+    '/category/ai-tools/p/2',
+    '/sites',
+    '/admin',
+    '/pluginsx',
+    '/login-help',
+  ])('%s 不是别名，不跳转', (pathname) => {
+    expect(resolvePublicAliasRedirect(pathname)).toBeNull()
   })
 })
 

@@ -11,7 +11,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { SiteFavicon } from '@/components/site-favicon'
-import { ExternalLink, Star, Sparkles, Zap, ArrowRight, Eye, EyeOff, Search, AlertTriangle, Orbit, History, Pin, Copy, FileText, Activity, Check, Loader2 } from 'lucide-react'
+import { ExternalLink, Star, Sparkles, Zap, ArrowRight, Eye, EyeOff, Search, AlertTriangle, History, Pin, Copy, FileText, Activity, Check, Loader2, ArrowLeft, RefreshCw, Layers } from 'lucide-react'
 import { useToast } from '@/components/ui/use-toast'
 import { copyText } from '@/lib/clipboard'
 import { pinSiteToWorkbench } from '@/lib/modular/workbench-bridge'
@@ -25,6 +25,12 @@ import { buildWaybackSnapshotUrl } from '@/lib/wayback-resolver'
 import { healthDotClass, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
 import {
+  prefetchSiteAlternatives,
+  useSiteAlternatives,
+  type AlternativeSite,
+  type AlternativesStrategy,
+} from '@/hooks/use-site-alternatives'
+import {
   reportSiteIssue,
   SITE_REPORT_DETAIL_MAX,
   SITE_REPORT_DETAIL_MIN,
@@ -32,6 +38,67 @@ import {
   SITE_REPORT_KINDS,
   type SiteReportKind,
 } from '@/lib/site-report'
+
+/** 平替列表骨架屏：3 行，结构与真实卡片一一对应（40×40 图标 / 标题+徽标 / 两行描述 / 32×32 外链位） */
+function AlternativesSkeleton() {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" aria-busy="true" aria-label="正在加载同类平替推荐">
+      {[0, 1, 2].map((idx) => (
+        <div
+          key={idx}
+          className="flex items-center gap-3 p-3 rounded-xl border border-border/60 bg-card animate-pulse"
+        >
+          <div className="w-10 h-10 shrink-0 rounded-xl bg-muted" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="h-3.5 w-24 rounded bg-muted" />
+              <div className="h-4 w-12 rounded-full bg-muted/70" />
+            </div>
+            <div className="h-3 w-full rounded bg-muted/60" />
+            <div className="h-3 w-3/4 rounded bg-muted/60" />
+          </div>
+          <div className="w-8 h-8 shrink-0 rounded-lg bg-muted/70" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * 分级相似度徽标。
+ * 阈值按中枢 alternativeScore 的真实分布标定（抽样 8 个站点 top5 落在 0.588–0.674）：
+ * ≥65% 高置信、60–64% 相关、<60% 弱相关；语义不可用时只写「同分类热门」，不伪造百分比。
+ */
+function SimilarityBadge({
+  alt,
+  strategy,
+}: {
+  alt: AlternativeSite
+  strategy: AlternativesStrategy | null
+}) {
+  if (strategy === 'category_fallback') {
+    return (
+      <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+        同分类热门
+      </span>
+    )
+  }
+  const percent = Math.min(99, Math.max(1, Math.round(alt.score * 100)))
+  const toneClass =
+    percent >= 65
+      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+      : percent >= 60
+        ? 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20'
+        : 'bg-muted text-muted-foreground border-transparent'
+  return (
+    <span
+      title={`语义相似度 ${percent}%${alt.sameCategory ? ' · 同分类' : ''}`}
+      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums border ${toneClass}`}
+    >
+      {percent}% 相似
+    </span>
+  )
+}
 
 interface SitePeekDialogProps {
   item: NavigationSubItem | null
@@ -71,7 +138,7 @@ interface SitePeekDialogProps {
  * @returns 站点速览弹窗
  */
 export function SitePeekDialog({
-  item,
+  item: itemProp,
   open,
   onOpenChange,
   categoryId,
@@ -83,6 +150,20 @@ export function SitePeekDialog({
 }: SitePeekDialogProps) {
   const { toast } = useToast()
   const { removeFeature } = useFeatureMask()
+  /**
+   * 平替连跳（2026-12-13）：抽屉里点一个平替 → 原地换成那个站的速览，
+   * 并把上一站压栈，顶部给出「返回上一站」。overrideItem 为 null 时
+   * 一律以外部传入的 item 为准（开关/换站由父级驱动）。
+   */
+  const [overrideItem, setOverrideItem] = useState<NavigationSubItem | null>(null)
+  const [alternativesTrail, setAlternativesTrail] = useState<NavigationSubItem[]>([])
+  const item = overrideItem ?? itemProp
+
+  // 外部换站或关窗：连跳栈与覆盖项一并作废，避免下次打开还是上一轮的站
+  useEffect(() => {
+    setOverrideItem(null)
+    setAlternativesTrail([])
+  }, [itemProp?.id, open])
   const [actionInputs, setActionInputs] = useState<Record<string, string>>({})
   const [showIframe, setShowIframe] = useState(false)
 
@@ -142,11 +223,18 @@ export function SitePeekDialog({
   }
   /** 速览 iframe 状态：loading 中显示加载态，超时未 load 判定为被对方禁嵌并给兜底（A6） */
   const [previewState, setPreviewState] = useState<'idle' | 'loading' | 'loaded' | 'blocked'>('idle')
-  const [hyperbolicAlts, setHyperbolicAlts] = useState<Array<{
-    site: { id: string; title: string; url: string; description?: string }
-    geodesicDistance: number
-    alternativeScore: number
-  }>>([])
+  /**
+   * 同类平替：异步拉取 + 内存缓存 + 失败重试（见 hooks/use-site-alternatives.ts）。
+   * 仅在弹窗打开且已知站点时才启用 siteId——关窗退场期间不发无意义请求。
+   * hubId 缺省即等于 id（首屏瘦身约定），这里必须 `hubId ?? id`。
+   */
+  const {
+    alternatives,
+    strategy: alternativesStrategy,
+    loading: alternativesLoading,
+    error: alternativesError,
+    retry: retryAlternatives,
+  } = useSiteAlternatives(open && item ? item.hubId ?? item.id : null, { limit: 4 })
   const [livePing, setLivePing] = useState<PingResult | null>(null)
   const [isPinging, setIsPinging] = useState(false)
   /**
@@ -234,7 +322,6 @@ export function SitePeekDialog({
 
   useEffect(() => {
     if (!open || !item?.id) {
-      setHyperbolicAlts([])
       setLivePing(null)
       setIsPinging(false)
       setHasReportedBroken(false)
@@ -274,16 +361,6 @@ export function SitePeekDialog({
       })
       .catch(() => {
         // 取不到就按 item 自带值渲染（与改造前一致），不报错
-      })
-    fetch(`/api/hub/rank/alternatives/${encodeURIComponent(item.id)}?limit=4`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data && Array.isArray(data.hits)) {
-          setHyperbolicAlts(data.hits)
-        }
-      })
-      .catch(() => {
-        // 「相似站点推荐」是 peek 弹窗里的加料：拉不到就只显示站点本身，不报错也不留空提示
       })
     return () => {
       cancelled = true
@@ -413,6 +490,34 @@ export function SitePeekDialog({
     window.open(targetUrl, '_blank', 'noopener,noreferrer')
   }
 
+  /**
+   * 点平替卡片：不跳页，原地把弹窗内容换成该站速览，并把当前站压入回退栈。
+   * 换站后 useSiteAlternatives 会以新站 id 继续拉下一级平替，形成「平替的平替」链路。
+   */
+  const handleInspectAlternative = (alt: AlternativeSite) => {
+    if (!item) return
+    setAlternativesTrail((prev) => [...prev, item])
+    setOverrideItem({
+      id: alt.id,
+      title: alt.title,
+      href: alt.url,
+      description: alt.description,
+      icon: alt.icon ?? undefined,
+      tags: alt.tags,
+    })
+    setShowIframe(false)
+  }
+
+  /** 顶部「返回上一站」：出栈即回，平替结果命中 Hook 的内存缓存，不会重新闪骨架屏 */
+  const handleBackAlternative = () => {
+    setAlternativesTrail((prev) => {
+      if (prev.length === 0) return prev
+      setOverrideItem(prev[prev.length - 1])
+      return prev.slice(0, -1)
+    })
+    setShowIframe(false)
+  }
+
   // iframe 预览源：非法 URL 直接不渲染（safeSrc 返回 undefined）
   const previewSrc = safeSrc(item.href)
   const healthState = siteHealthState(item.health)
@@ -429,6 +534,18 @@ export function SitePeekDialog({
         onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2.5rem)] overflow-y-auto p-4 sm:p-7 glass-surface subtle-mesh border-border/80 shadow-2xl rounded-2xl">
         <DialogHeader className="space-y-3 pb-3 border-b border-border/50 pr-8 sm:pr-10">
+          {alternativesTrail.length > 0 && (
+            <button
+              type="button"
+              onClick={handleBackAlternative}
+              className="inline-flex w-fit items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="max-w-[220px] truncate">
+                返回 {alternativesTrail[alternativesTrail.length - 1].title}
+              </span>
+            </button>
+          )}
           <div className="flex flex-col gap-3 min-w-0">
             <div className="flex items-start gap-3.5 min-w-0">
               <div className="w-11 h-11 p-2 rounded-xl bg-muted/60 border border-border/60 shadow-xs flex-shrink-0 flex items-center justify-center">
@@ -897,53 +1014,109 @@ export function SitePeekDialog({
           )}
         </div>
 
-        {/* 洛伦兹双曲空间实时平替推荐 (Lorentz Hyperbolic Alternatives) */}
-        {hyperbolicAlts.length > 0 && (
-          <div className="mt-4 space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Orbit className="w-4 h-4 text-cyan-500" />
-                <span>洛伦兹双曲流形实时平替推导 (Lorentz Hyperboloid)</span>
+        {/* 同类平替推荐：骨架屏 → 失败重试 → 列表（分级相似度徽标）→ 空态 */}
+        <div className="mt-4 pt-3.5 border-t border-border/50">
+          <div className="flex items-center justify-between mb-2.5 gap-2">
+            <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5 min-w-0">
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">同类平替推荐</span>
+            </span>
+            {!alternativesLoading && !alternativesError && alternatives.length > 0 && (
+              <span className="text-[11px] text-muted-foreground/80 shrink-0">
+                {alternativesStrategy === 'category_fallback'
+                  ? `同分类热门 · ${alternatives.length} 个`
+                  : `语义匹配 · ${alternatives.length} 个`}
               </span>
-              <span className="text-[11px] font-mono text-cyan-600 dark:text-cyan-400">测地线度量</span>
+            )}
+          </div>
+
+          {alternativesLoading ? (
+            <AlternativesSkeleton />
+          ) : alternativesError ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" />
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-foreground">平替推荐加载失败</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    连接异常（{alternativesError}），可点击右侧重试
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0 min-h-9 gap-1 text-xs border-border/70 hover:bg-muted"
+                onClick={retryAlternatives}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                重试
+              </Button>
             </div>
+          ) : alternatives.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {hyperbolicAlts.map((alt) => (
+              {alternatives.map((alt) => (
                 <div
-                  key={alt.site.id}
-                  className="flex items-start justify-between p-3 rounded-xl border border-border/60 bg-card hover:border-cyan-500/40 transition-all shadow-2xs group"
+                  key={alt.id}
+                  className="flex items-center justify-between gap-2 p-3 rounded-xl border border-border/60 bg-card hover:border-cyan-500/40 transition-all shadow-2xs group"
                 >
-                  <div className="space-y-1 min-w-0 pr-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold truncate group-hover:text-cyan-500 transition-colors">
-                        {alt.site.title}
+                  <button
+                    type="button"
+                    onClick={() => handleInspectAlternative(alt)}
+                    onMouseEnter={() => prefetchSiteAlternatives(alt.id)}
+                    onFocus={() => prefetchSiteAlternatives(alt.id)}
+                    className="flex items-start gap-2.5 min-w-0 flex-1 text-left"
+                    title={`查看 ${alt.title} 的速览与平替`}
+                  >
+                    <span className="w-10 h-10 shrink-0 rounded-xl bg-muted/60 border border-border/50 flex items-center justify-center p-1.5">
+                      <SiteFavicon
+                        title={alt.title}
+                        url={alt.url}
+                        icon={alt.icon ?? undefined}
+                        className="w-full h-full object-contain"
+                      />
+                    </span>
+                    <span className="min-w-0 flex-1 space-y-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-semibold truncate group-hover:text-cyan-600 transition-colors">
+                          {alt.title}
+                        </span>
+                        <SimilarityBadge alt={alt} strategy={alternativesStrategy} />
+                        {alt.pricing && (
+                          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            {alt.pricing}
+                          </span>
+                        )}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 font-mono shrink-0">
-                        d_L={alt.geodesicDistance}
-                      </span>
-                    </div>
-                    {alt.site.description && (
-                      <p className="text-xs text-muted-foreground line-clamp-1">{alt.site.description}</p>
-                    )}
-                  </div>
+                      {alt.description && (
+                        <span className="block text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                          {alt.description}
+                        </span>
+                      )}
+                    </span>
+                  </button>
                   <Button
                     size="icon"
                     variant="ghost"
                     className="h-11 w-11 rounded-lg shrink-0"
                     onClick={() => {
-                      if (!isSafeHttpUrl(alt.site.url)) return
-                      window.open(alt.site.url, '_blank', 'noopener,noreferrer')
+                      if (!isSafeHttpUrl(alt.url)) return
+                      window.open(alt.url, '_blank', 'noopener,noreferrer')
                     }}
-                    title="访问双曲平替站点"
-                    aria-label={alt.site.title ? `访问 ${alt.site.title}` : '访问双曲平替站点'}
+                    title={`直达 ${alt.title}`}
+                    aria-label={`访问 ${alt.title}`}
                   >
                     <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-foreground" aria-hidden />
                   </Button>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="p-4 rounded-xl border border-dashed border-border/60 text-center text-xs text-muted-foreground bg-muted/10">
+              暂无同类平替收录，欢迎投稿补充优质替代工具
+            </div>
+          )}
+        </div>
 
         {/* 实时沙箱速览切换 */}
         <div className="mt-4 pt-3.5 border-t border-border/50">

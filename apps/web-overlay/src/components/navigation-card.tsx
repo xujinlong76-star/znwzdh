@@ -14,6 +14,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { Eye, EyeOff, Star, Zap, Pin, Info, Copy, ArrowUpToLine, GripVertical, Check, ExternalLink } from 'lucide-react'
+import { prefetchSiteAlternatives } from '@/hooks/use-site-alternatives'
 import { Button } from '@/registry/new-york/ui/button'
 const DiyCardMenu = dynamic(
   () => import('@/components/diy/diy-card-menu').then((m) => m.DiyCardMenu),
@@ -1003,6 +1004,8 @@ export const NavigationCard = function NavigationCard({
                     className="h-6 w-6 rounded-lg text-muted-foreground hover:text-foreground"
                     title="速览与行动"
                     aria-label={`速览与行动：${item.title}`}
+                    onMouseEnter={() => prefetchSiteAlternatives(item.hubId ?? item.id)}
+                    onFocus={() => prefetchSiteAlternatives(item.hubId ?? item.id)}
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
@@ -1283,6 +1286,8 @@ export const NavigationCard = function NavigationCard({
                   className="h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
                   title="速览与行动"
                   aria-label={`速览与行动：${item.title}`}
+                  onMouseEnter={() => prefetchSiteAlternatives(item.hubId ?? item.id)}
+                  onFocus={() => prefetchSiteAlternatives(item.hubId ?? item.id)}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()

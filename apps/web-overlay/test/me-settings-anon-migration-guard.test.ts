@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'
+import { settingsProbeFailureNotice, shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'
 
 /**
  * 「本机偏好 → 云端」交接守卫（用户中心批次 run43）。
@@ -115,5 +115,29 @@ describe('降级与失败不再静默', () => {
     expect(view).toContain('controller.retrySave()')
     expect(view).toContain('saveError ??')
     expect(view).not.toContain('中枢暂不可用')
+  })
+})
+
+describe('探活失败降级提示（桌面深测 G 线）', () => {
+  it('网络类失败点名网络不可用，且说清改动先存本机、登录后同步', () => {
+    const notice = settingsProbeFailureNotice(true)
+    expect(notice).toContain('网络不可用')
+    expect(notice).toContain('当前改动先保存在本机')
+    expect(notice).toContain('自动同步到云端')
+  })
+
+  it('非网络类失败只说登录状态暂时无法确认，不误报断网', () => {
+    const notice = settingsProbeFailureNotice(false)
+    expect(notice).toContain('登录状态暂时无法确认')
+    expect(notice).not.toContain('网络不可用')
+    expect(notice).toContain('当前改动先保存在本机')
+  })
+
+  it('钩子探活失败走降级提示 + anonymous，不整页 error', () => {
+    expect(hook).toContain('setNotice(settingsProbeFailureNotice(isNetworkSessionFailure(probe)))')
+    const probeAt = hook.indexOf("if (probe.kind !== 'ok')")
+    const block = hook.slice(probeAt, hook.indexOf('return', probeAt))
+    expect(block).toContain("setState('anonymous')")
+    expect(block).not.toContain("setState('error')")
   })
 })

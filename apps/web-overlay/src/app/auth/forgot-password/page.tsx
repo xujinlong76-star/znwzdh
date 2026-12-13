@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, CheckCircle2, Mail, KeyRound } from 'lucide-react'
 import { Icons } from '@/components/icons'
+import { describeAuthFailure } from '@/lib/auth-error-message'
 
 /**
  * 忘记密码页。
@@ -47,10 +48,10 @@ export default function ForgotPasswordPage() {
         return
       }
       setIsLoading(false)
-      setErrorMessage(data?.error ?? '请求失败，请稍后重试')
+      setErrorMessage(describeAuthFailure(data, res.status, '请求失败，请稍后重试'))
     } catch {
       setIsLoading(false)
-      setErrorMessage('网络异常，请检查服务是否可用')
+      setErrorMessage('网络连接不稳定，请稍后重试。')
     }
   }
 

@@ -31,6 +31,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
+import { humanizeCollectionDescription } from '@/lib/public-copy'
 
 
 /**
@@ -471,9 +472,9 @@ ${items}
                   </Badge>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{collection.title}</h1>
-                {collection.description && (
+                {humanizeCollectionDescription(collection.description) && (
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
-                    {collection.description}
+                    {humanizeCollectionDescription(collection.description)}
                   </p>
                 )}
                 <div className="mt-4 pt-3.5 border-t border-border/50 flex flex-wrap items-center gap-2">

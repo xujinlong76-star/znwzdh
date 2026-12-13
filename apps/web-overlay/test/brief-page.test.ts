@@ -33,8 +33,12 @@ describe('formatHotValue', () => {
 })
 
 describe('formatClock', () => {
-  it('输出 HH:mm', () => {
-    expect(formatClock(Date.UTC(2026, 10, 11, 1, 5))).toMatch(/^\d{2}:\d{2}$/)
+  it('输出上海时间 HH:mm，与服务器时区无关', () => {
+    // 01:05 UTC = 09:05 上海；旧实现用运行时本地时区，UTC 服务器上显示 01:05
+    expect(formatClock(Date.UTC(2026, 10, 11, 1, 5))).toBe('09:05')
+    // 简报凌晨生成：21:09 UTC 前一晚 = 上海次日 05:09，不能显示成未来
+    expect(formatClock(Date.UTC(2026, 11, 11, 21, 9))).toBe('05:09')
+    expect(formatClock(null)).toBeNull()
   })
 })
 

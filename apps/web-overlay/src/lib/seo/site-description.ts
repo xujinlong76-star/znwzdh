@@ -111,8 +111,8 @@ export function homeMetaDescription(input: {
   if (totalCollected <= 0 || curatedNavigable <= 0) return rawDescription
   const roots = rootCount > 0 ? `按 ${rootCount} 个大类` : '按使用场景'
   return (
-    `${brand}收录 ${totalCollected} 个网站（sites 表在架活跃口径），` +
-    `精选 ${curatedNavigable} 个可导航（目录导航口径），${roots}与场景包整理；` +
+    `${brand}收录 ${totalCollected} 个网站（当前在架），` +
+    `精选 ${curatedNavigable} 个常用入口（首页目录），${roots}与场景包整理；` +
     `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作，输入一句需求即可找到顺手的网站。`
   )
 }

@@ -7,7 +7,7 @@
  *    badgeKey: 'watchlist', defaultBadge: '进度账本' }；
  *  - 徽章按 WATCHLIST_STORAGE_KEY 条数显示「N 部在追」；空清单/损坏存储
  *    显示默认徽章「进度账本」且链接仍在；
- *  - 头部文案「4 组 12 个功能域」→「4 组 13 个功能域」，并同步 V5 注释；
+ *  - 头部计数按 GROUPS 实算（内容 5 + 其余三组各 3 = 14），不写死；
  *  - 走常量、禁裸键名；me-view.tsx、quick-actions.tsx 不动；不要两处
  *    同时加入口（本文件只锁 entry-groups.tsx）。
  *
@@ -96,10 +96,10 @@ describe('U-62a 追剧清单入口', () => {
     expect(resolveWatchlistBadge(2)).toBe('2 部在追')
   })
 
-  it('头部计数已同步为 13（4 组 13 个功能域）', () => {
+  it('头部计数按 GROUPS 实算（4 组 14 个功能域）', () => {
     const html = renderToString(createElement(EntryGroups, {}))
-    expect(html).toContain('4 组 13 个功能域')
-    expect(html).not.toContain('4 组 12 个功能域')
+    expect(html).toContain('4 组 14 个功能域')
+    expect(html).not.toContain('4 组 13 个功能域')
   })
 
   it('源码守卫：走 WATCHLIST_STORAGE_KEY 常量、禁裸键名、V5 注释已同步', () => {
@@ -108,8 +108,7 @@ describe('U-62a 追剧清单入口', () => {
     expect(src).not.toContain('navhub.watchlist.v1')
     expect(src).toContain('Clapperboard')
     expect(src).toContain("href: '/me/watchlist'")
-    expect(src).toContain('4 组 13 个功能域')
-    expect(src).not.toContain('4 组 × 3 项 = 12')
-    expect(src).not.toContain('4 组 12 个功能域')
+    expect(src).toContain('GROUPS.reduce')
+    expect(src).not.toContain('13 个功能域')
   })
 })

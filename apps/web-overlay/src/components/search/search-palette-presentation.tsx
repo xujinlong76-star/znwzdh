@@ -36,6 +36,7 @@ import { OmnibarIntentCardView, WaybackHealAction } from '@/components/search/om
 import { SearchCommandPanel, SearchPanelBottomBar } from '@/components/search/SearchCommandPanel'
 import { AlgorithmHudBadge } from '../algorithm-hud-badge'
 import type { SearchPaletteController } from '@/hooks/use-search-palette-controller'
+import { humanizeCollectionDescription } from '@/lib/public-copy'
 
 /** 添加自定义站点弹窗（P1 #8）：与 navigation-content 同款懒加载，Radix Dialog 不进首屏 */
 const AddSiteDialog = dynamic(
@@ -346,7 +347,7 @@ export function SearchPaletteDialogs({ c }: { c: SearchPaletteController }) {
 }
 
 export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
-  const { isFocused, setIsFocused, preferences, omni, query, setQuery, loading, degraded, activeIndex, aiMode, setAiMode, similarMode, setSimilarMode, effectivePlaceholder, setPreviewOpen, modKey, inputRef, matchedPaletteActions, matchedPaletteTools, matchedPaletteFavorites, cancelPendingSuggestionNav, handleInputFocus, showResults, pluginItems, displayHits, navItems, onSearchKeyDown, panel } = c
+  const { isFocused, setIsFocused, preferences, omni, query, setQuery, loading, degraded, activeIndex, aiMode, setAiMode, similarMode, setSimilarMode, effectivePlaceholder, setPreviewOpen, modKey, inputRef, cancelPendingSuggestionNav, handleInputFocus, showResults, displayHits, navItems, matchedCollections, onSearchKeyDown, panel } = c
   return (
     <>
       {/* 搜索框 Flex 内布局：外层做输入框边框样式，左侧图标 + 中间 input（flex-1 min-w-0）
@@ -506,13 +507,19 @@ export function SearchPaletteInputBar({ c }: { c: SearchPaletteController }) {
             ? degraded && displayHits.length === 0
               ? // 读屏同样不能把「没问成功」说成「没有找到」
                 '检索服务暂时不可用，本次没有取回站点结果'
-              : displayHits.length > 0
-                ? // 只报站点数，与 /search 结果页同一口径；工具/操作/插件是
-                  // 独立通道，混进总数会让「下拉 13 条、结果页 8 条」对不上。
-                  `找到 ${displayHits.length} 个站点`
-                : pluginItems.length > 0 || matchedPaletteFavorites.length > 0 || matchedPaletteActions.length > 0 || matchedPaletteTools.length > 0
-                  ? '没有找到站点，有工具或操作可用'
-                  : '没有找到匹配结果'
+              : (() => {
+                  // 计数必须与面板实际列出的行数对账：站点行在 navItems 里，
+                  // 专题行不在键盘导航里但同样列出；旧公式漏了专题/快捷/
+                  // 建议/DIY/场景行，出现「找到 24 条、列出 26 条」。
+                  const otherCount =
+                    navItems.filter((item) => item.kind !== 'site').length +
+                    matchedCollections.length
+                  if (displayHits.length === 0 && otherCount === 0) return '没有找到匹配结果'
+                  if (otherCount === 0) return `找到 ${displayHits.length} 个站点`
+                  if (displayHits.length === 0)
+                    return `没有找到站点，另有 ${otherCount} 项专题、快捷入口、工具或插件`
+                  return `找到 ${displayHits.length} 个站点，另有 ${otherCount} 项专题、快捷入口、工具或插件`
+                })()
             : ''}
       </p>
     </>
@@ -1537,8 +1544,8 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                         <Layers className="h-4 w-4 text-violet-500 shrink-0" />
                         <div className="min-w-0 flex-1">
                           <div className="text-xs font-semibold text-foreground truncate">{col.title}</div>
-                          {col.description && (
-                            <div className="text-[10px] text-muted-foreground truncate">{col.description}</div>
+                          {humanizeCollectionDescription(col.description) && (
+                            <div className="text-[10px] text-muted-foreground truncate">{humanizeCollectionDescription(col.description)}</div>
                           )}
                         </div>
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-700 dark:text-violet-400 shrink-0 font-medium">

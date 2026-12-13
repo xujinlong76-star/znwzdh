@@ -140,9 +140,13 @@ export function signalHealthDisplay(
   health: SiteCardSignal['health'],
 ): SignalHealthDisplay | null {
   if (health.ok === null) return null
-  if (health.trend === 'stable') return { label: '稳定可达', tone: 'ok' }
+  // 最新一次结果为准：最新成功 + 历史差 = 历史可达率低（不是持续不可达）；
+  // 最新失败 + 历史稳 = 最近一次异常（不是稳定可达）。
+  if (health.trend === 'stable')
+    return health.ok ? { label: '稳定可达', tone: 'ok' } : { label: '最近一次异常', tone: 'warn' }
   if (health.trend === 'flaky') return { label: '时好时坏', tone: 'warn' }
-  if (health.trend === 'down') return { label: '持续不可达', tone: 'error' }
+  if (health.trend === 'down')
+    return health.ok ? { label: '历史可达率低', tone: 'warn' } : { label: '持续不可达', tone: 'error' }
   return health.ok ? { label: '可访问', tone: 'ok' } : { label: '检测异常', tone: 'error' }
 }
 

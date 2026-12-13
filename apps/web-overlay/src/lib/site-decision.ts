@@ -93,11 +93,16 @@ export function rankDisplay(
   return { text: `${base} · ${pct}`, percentileText: pct }
 }
 
-/** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理 */
+/** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理。
+ * 趋势词必须看最新一次结果：最新成功却报「持续不可达」、最新失败却报
+ * 「稳定可达」，都会与同屏的当前状态自相矛盾。最新结果为准，历史只作背景。 */
 export function trendDisplay(health: SiteDecision['health']): string | null {
   if (health.trend === null || health.okRate === null) return null
   const rate = Math.round(health.okRate * 100)
-  const word = health.trend === 'stable' ? '稳定可达' : health.trend === 'flaky' ? '时好时坏' : '持续不可达'
+  let word: string
+  if (health.trend === 'flaky') word = '时好时坏'
+  else if (health.trend === 'down') word = health.ok ? '历史可达率低' : '持续不可达'
+  else word = health.ok === false ? '此前稳定可达' : '稳定可达'
   return `近 ${health.checks} 次巡检 ${rate}% 可达 · ${word}`
 }
 

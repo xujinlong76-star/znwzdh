@@ -18,7 +18,9 @@ import { afterEach, describe, expect, it, afterAll, vi } from 'vitest'
 import {
   STALE_ESCALATION_MS,
   formatFreshness,
+  formatFullTimestamp,
   formatHotlistSubline,
+  formatShanghaiClock,
 } from '../src/lib/relative-time'
 import HotlistFreshness from '../src/app/brief/hotlist-freshness'
 
@@ -56,7 +58,7 @@ describe('formatFreshness 档位边界（固定 now）', () => {
     expect(formatFreshness(NOW - 60 * MIN, NOW)).toBe('1 小时前')
     expect(formatFreshness(NOW - (23 * HOUR + 59 * MIN), NOW)).toBe('23 小时前')
   })
-  it('24 小时→M月D日（UTC 日期，不带空格）', () => {
+  it('24 小时→M月D日（上海日期，不带空格）', () => {
     expect(formatFreshness(NOW - 24 * HOUR, NOW)).toBe('11月14日')
   })
   it('null/0/NaN/负数/undefined→null（不编造时间）', () => {
@@ -73,15 +75,18 @@ describe('formatFreshness 档位边界（固定 now）', () => {
 
 describe('formatFreshness 时区无关性', () => {
   it('同一 now/fetchedAt 在 UTC 与 Asia/Shanghai 下同一文案', () => {
-    // 午夜边界：fetchedAt = 2026-11-14 16:00 UTC = 上海 11月15日 00:00；
-    // 若用本地月/日，UTC 下是 11月14日、上海下是 11月15日，会分叉。
+    // 午夜边界：fetchedAt = 2026-11-14 16:00 UTC = 上海 11月15日 00:00。
+    // 日期档按上海口径：任何运行时 TZ 下都报 11月15日（旧 UTC 口径报 14 日）。
     const at = Date.UTC(2026, 10, 14, 16, 0, 0)
     const now2 = Date.UTC(2026, 10, 15, 17, 0, 0) // 25 小时后→日期档
     const hourAt = Date.UTC(2026, 10, 14, 16, 0, 0) // now 之前 20 小时→小时档
     for (const tz of ['UTC', 'Asia/Shanghai']) {
       process.env.TZ = tz
       expect(formatFreshness(hourAt, NOW)).toBe('20 小时前')
-      expect(formatFreshness(at, now2)).toBe('11月14日')
+      expect(formatFreshness(at, now2)).toBe('11月15日')
+      // 绝对时钟同口径：16:26 上海 = 08:26 UTC，服务器跑 UTC 也不能显示 08:26
+      expect(formatShanghaiClock(Date.UTC(2026, 11, 12, 8, 26))).toBe('16:26')
+      expect(formatFullTimestamp(Date.UTC(2026, 11, 11, 21, 9))).toBe('2026-12-12 05:09')
     }
   })
 })

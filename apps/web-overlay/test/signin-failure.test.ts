@@ -43,9 +43,10 @@ function pageSource(): string {
 }
 
 describe("服务端的问题绝不写成「密码不对」", () => {
-  it("HTTP 500：明确说不是密码问题，并指出该找管理员", () => {
+  it("HTTP 500：明确说不是密码问题，不露状态码与后台配置", () => {
     const notice = describeSignInFailure({ status: 500, error: "Callback" });
-    expect(notice.message).toContain("HTTP 500");
+    expect(notice.message).not.toContain("HTTP 500");
+    expect(notice.message).not.toContain("配置");
     expect(notice.message).toContain("这不是你的密码问题");
     expect(notice.message).not.toContain("不匹配");
     expect(notice.userInput).toBe(false);
@@ -54,7 +55,8 @@ describe("服务端的问题绝不写成「密码不对」", () => {
   it("next-auth 的 Configuration：服务端配置错误，同样不是密码问题", () => {
     const notice = describeSignInFailure({ error: "Configuration" });
     expect(notice.userInput).toBe(false);
-    expect(notice.message).toContain("AUTH_SECRET");
+    expect(notice.message).not.toContain("AUTH_SECRET");
+    expect(notice.message).toContain("暂时不可用");
     expect(notice.message).not.toContain("不匹配");
   });
 
@@ -96,7 +98,7 @@ describe("凭证问题才指向输入", () => {
     for (const code of ["OAuthSignin", "OAuthCallback", "OAuthCallbackError"]) {
       const notice = describeSignInFailure({ error: code });
       expect(notice.message).toBe(OAUTH_BROKEN);
-      expect(notice.message).toContain("管理密码登录");
+      expect(notice.message).toContain("邮箱和密码登录");
     }
   });
 });
@@ -136,9 +138,18 @@ describe("失败必须有话说（不许静默）", () => {
     expect(notice.message).not.toContain("不匹配");
   });
 
-  it("未知错误码要如实带出来，不伪装成已知原因", () => {
+  it("未知错误码不露原始码，也不伪装成已知原因", () => {
     const notice = describeSignInFailure({ error: "SomeWeirdCode" });
-    expect(notice.message).toContain("SomeWeirdCode");
+    expect(notice.message).not.toContain("SomeWeirdCode");
+    expect(notice.message).not.toContain("配置");
+    expect(notice.message.length).toBeGreaterThan(8);
+  });
+
+  it("空提交/邮箱不合法（INVALID_EMAIL）指向输入，不露错误码", () => {
+    const notice = describeSignInFailure({ error: "INVALID_EMAIL" });
+    expect(notice.userInput).toBe(true);
+    expect(notice.message).not.toContain("INVALID_EMAIL");
+    expect(notice.message).toContain("检查");
   });
 
   it("不变量：任何输入都有一句非空、可读的话，且不会既怪密码又怪服务端", () => {
@@ -165,7 +176,7 @@ describe("失败必须有话说（不许静默）", () => {
       const label = JSON.stringify(input);
       expect(notice.message.trim().length, `${label} 的说明太短：${notice.message}`).toBeGreaterThan(8);
       const blamesPassword = notice.message.includes("不匹配");
-      const blamesServer = notice.message.includes("未正确配置") || notice.message.includes("无法连接");
+      const blamesServer = notice.message.includes("暂时不可用") || notice.message.includes("无法连接");
       expect(blamesPassword && blamesServer, `${label} 同时怪了密码和服务端：${notice.message}`).toBe(false);
     }
   });

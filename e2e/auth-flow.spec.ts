@@ -1,0 +1,126 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * 认证全流程旅程（R3-70/N6）：signin / signup / forgot-password /
+ * reset-password / verify-email 五个页面此前无专属 E2E spec。
+ *
+ * 口径：只覆盖渲染 + 客户端校验 + 错误分支，不创建真实账号、不发邮件。
+ * 文案锚点均取自页面源码（2026-12-08，main be564fec）：
+ * - signin：h1「登录管理后台」，Tabs「管理员密码 / GitHub 账号」，
+ *   字段「管理身份 / 密码或 Token」，提交「登 录」；错凭证文案来自
+ *   lib/signin-failure.ts 的 PASSWORD_MISMATCH：
+ *   「管理员账号密码或 Token 不匹配。请重新输入。」
+ * - signup：h1「创建账号」，描述「填写信息即可完成注册，我们会发送验证邮件」。
+ * - forgot：h1「重置密码」，描述「输入注册邮箱，我们会发送重置链接」。
+ * - reset：h1「设置新密码」；无 token 时警告「缺少重置令牌，请通过邮件中的
+ *   链接进入本页面」且提交按钮 disabled；客户端校验「密码至少 8 个字符」/
+ *   「两次输入的密码不一致」。
+ * - verify-email：h1「邮箱验证」；无 token 时「缺少验证令牌，请通过邮件中的
+ *   链接进入本页面」。
+ * 注意：各页 sr-only h1 与 CardTitle 标题文本重复，heading 断言一律取 .first()。
+ */
+
+test.describe('认证全流程', () => {
+  test('登录页渲染：管理员密码 / GitHub 双通道与表单字段', async ({ page }) => {
+    await page.goto('/auth/signin');
+    await expect(page.getByRole('heading', { name: '登录管理后台' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('tab', { name: '管理员密码' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'GitHub 账号' })).toBeVisible();
+    await expect(page.getByLabel('管理身份')).toBeVisible();
+    await expect(page.getByLabel('密码或 Token')).toBeVisible();
+    await expect(page.getByRole('button', { name: /登\s*录/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: '注册新账号' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '忘记密码' })).toBeVisible();
+  });
+
+  test('登录页：错误凭证不跳转，显示凭证不匹配', async ({ page }) => {
+    await page.goto('/auth/signin');
+    await page.getByLabel('管理身份').fill('admin');
+    await page.getByLabel('密码或 Token').fill('e2e-wrong-password');
+    await page.getByRole('button', { name: /登\s*录/ }).click();
+    await expect(page.getByText('管理员账号密码或 Token 不匹配。请重新输入。')).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/auth\/signin/);
+  });
+
+  test('注册页渲染：三字段与返回登录入口', async ({ page }) => {
+    await page.goto('/auth/signup');
+    await expect(page.getByRole('heading', { name: '创建账号' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('填写信息即可完成注册，我们会发送验证邮件')).toBeVisible();
+    await expect(page.getByLabel('用户名')).toBeVisible();
+    await expect(page.getByLabel('邮箱')).toBeVisible();
+    await expect(page.getByLabel('密码')).toBeVisible();
+    await expect(page.getByRole('button', { name: '注册', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /已有账号？返回登录/ })).toBeVisible();
+  });
+
+  test('注册页：非法邮箱格式不提交（浏览器原生校验拦截）', async ({ page }) => {
+    await page.goto('/auth/signup');
+    await page.getByLabel('用户名').fill('e2e-user');
+    await page.getByLabel('邮箱').fill('not-an-email');
+    await page.getByLabel('密码').fill('12345678');
+    await page.getByRole('button', { name: '注册', exact: true }).click();
+    // type=email 的原生校验拦截提交：仍在注册页，未跳走
+    await expect(page).toHaveURL(/\/auth\/signup/);
+    await expect(page.getByRole('heading', { name: '创建账号' }).first()).toBeVisible();
+  });
+
+  test('忘记密码页渲染：字段与提交按钮', async ({ page }) => {
+    await page.goto('/auth/forgot-password');
+    await expect(page.getByRole('heading', { name: '重置密码' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('输入注册邮箱，我们会发送重置链接')).toBeVisible();
+    await expect(page.getByLabel('注册邮箱')).toBeVisible();
+    await expect(page.getByRole('button', { name: '发送重置链接' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '返回登录' })).toBeVisible();
+  });
+
+  test('重置密码页：无 token 显示警告且提交按钮禁用', async ({ page }) => {
+    await page.goto('/auth/reset-password');
+    await expect(page.getByRole('heading', { name: '设置新密码' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('缺少重置令牌，请通过邮件中的链接进入本页面')).toBeVisible();
+    await expect(page.getByRole('button', { name: '重置密码' })).toBeDisabled();
+  });
+
+  test('重置密码页：客户端校验（过短 / 两次不一致）', async ({ page }) => {
+    await page.goto('/auth/reset-password?token=e2e-dummy-token');
+    await expect(page.getByRole('heading', { name: '设置新密码' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: '重置密码' })).toBeEnabled();
+    await page.getByLabel('新密码').fill('short');
+    await page.getByLabel('确认新密码').fill('short');
+    await page.getByRole('button', { name: '重置密码' }).click();
+    await expect(page.getByText('密码至少 8 个字符')).toBeVisible();
+    await page.getByLabel('新密码').fill('12345678');
+    await page.getByLabel('确认新密码').fill('87654321');
+    await page.getByRole('button', { name: '重置密码' }).click();
+    await expect(page.getByText('两次输入的密码不一致')).toBeVisible();
+  });
+
+  test('邮箱验证页：无 token 显示缺失令牌错误与返回登录', async ({ page }) => {
+    await page.goto('/auth/verify-email');
+    await expect(page.getByRole('heading', { name: '邮箱验证' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('缺少验证令牌，请通过邮件中的链接进入本页面')).toBeVisible();
+    await expect(page.getByRole('link', { name: '返回登录' })).toBeVisible();
+  });
+
+  test('邮箱验证页：无效 token 走失败态，不显示成功引导', async ({ page }) => {
+    await page.goto('/auth/verify-email?token=e2e-bogus-token');
+    await expect(page.getByRole('heading', { name: '邮箱验证' }).first()).toBeVisible({ timeout: 30_000 });
+    // 失败态：返回登录入口出现，成功态的「现在可以使用邮箱和密码登录」不出现
+    await expect(page.getByRole('link', { name: '返回登录' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('现在可以使用邮箱和密码登录')).toHaveCount(0);
+  });
+
+  test('认证页互链成环：登录 → 注册 → 登录 → 忘记密码 → 登录', async ({ page }) => {
+    await page.goto('/auth/signin');
+    await page.getByRole('link', { name: '注册新账号' }).click();
+    await expect(page).toHaveURL(/\/auth\/signup/);
+    await expect(page.getByRole('heading', { name: '创建账号' }).first()).toBeVisible();
+    await page.getByRole('link', { name: /已有账号？返回登录/ }).click();
+    await expect(page).toHaveURL(/\/auth\/signin/);
+    await expect(page.getByRole('heading', { name: '登录管理后台' }).first()).toBeVisible();
+    await page.getByRole('link', { name: '忘记密码' }).click();
+    await expect(page).toHaveURL(/\/auth\/forgot-password/);
+    await expect(page.getByRole('heading', { name: '重置密码' }).first()).toBeVisible();
+    await page.getByRole('link', { name: '返回登录' }).click();
+    await expect(page).toHaveURL(/\/auth\/signin/);
+  });
+});

@@ -282,9 +282,15 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     // 已选数 > 0 后批量操作坞才挂载升起。
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu', { name: '更多', exact: true })).toHaveCount(0);
-    const firstCard = page.locator('[data-site-id]:visible').first();
-    await firstCard.scrollIntoViewIfNeeded();
-    await firstCard.click();
+    // Esc 只关菜单、多选态必须保留：以卡片 overlay 的「选择站点」
+    // aria-label 为探针钉死（Esc 二次消费退出多选时此处先红，指因明确）。
+    const selectableLink = page.locator('a[aria-label^="选择站点"]:visible').first();
+    await expect(selectableLink).toBeVisible({ timeout: 15_000 });
+    // 点 overlay 链接本体而非卡片中心：中心点随展示模式/数据顺序
+    // 可能落在收藏/速览等操作按钮上（CI 负载下双 attempt 同红、
+    // 本地探针中心恰为 overlay 时恒过），点卡不选中且无报错。
+    await selectableLink.scrollIntoViewIfNeeded();
+    await selectableLink.click();
     const batchDock = page.getByRole('complementary', { name: '批量操作微浮坞' });
     await expect(batchDock).toBeVisible({ timeout: 15_000 });
   });

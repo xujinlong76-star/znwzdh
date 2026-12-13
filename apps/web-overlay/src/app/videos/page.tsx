@@ -10,6 +10,9 @@ import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { applyVideoTotalCounts } from '@/lib/video-count'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { breadcrumbLd, collectionPageLd } from '@/lib/seo/json-ld'
+import { JsonLd } from '@/components/json-ld'
 import type { NavigationData } from '@/types/navigation'
 
 /**
@@ -51,17 +54,23 @@ async function loadVideosPageData() {
   ])
   const videosRaw = catalog.data
   const processed = getProcessedData(videosRaw as never, siteRaw as never)
-  // 性能优化（2026-12-13）：先算精准 totalCount 并切片每组前 10 部，再只对首屏约 200 条做 HMAC 图标签名，
-  // 避免对全库 5,578 条视频逐条跑加密签名后丢弃 90%；同时经 'use cache' 60s 跨请求缓存。
+  // 性能优化（2026-12-13）：
+  //   1. 先算精准 totalCount 并切片每组前 6 部，再只对首屏几百条做 HMAC 图标签名，
+  //      避免对全库 5,578 条视频逐条跑加密签名后丢弃 90%；同时经 'use cache' 60s 跨请求缓存。
+  //   2. 切片长度与客户端 INITIAL_VISIBLE_PER_SUBCAT（=6）对齐：此前 SSR 发 10 条
+  //      而首屏只渲染 6 条，多出的 4 条 × 每个分组既进 SSR HTML 又进 RSC 载荷，
+  //      属于纯浪费（2026-12-13 实测 /videos 812KB，其中卡片 HTML 370KB + RSC 353KB）。
+  //      用户点「展开全部」时才走 loadCategory 按 categoryId 拉整类，功能不受影响。
+  const INITIAL_ITEMS_PER_GROUP = 6
   const counted = applyVideoTotalCounts(processed.navigationData)
   const sliced: NavigationData = {
     ...counted,
     navigationItems: counted.navigationItems.map(category => ({
       ...category,
-      items: (category.items || []).slice(0, 10),
+      items: (category.items || []).slice(0, INITIAL_ITEMS_PER_GROUP),
       subCategories: (category.subCategories || []).map(sub => ({
         ...sub,
-        items: (sub.items || []).slice(0, 10),
+        items: (sub.items || []).slice(0, INITIAL_ITEMS_PER_GROUP),
       })),
     })),
   }
@@ -95,7 +104,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: '视频教程中心',
       description: '按分类浏览收录的视频教程与精品课程，支持站内播放页播放或直达原站观看',
     })),
-    keywords: 'Bilibili, YouTube, Videos',
+    keywords: 'AI视频教程,编程教程,技术课程,B站教程,开发者视频,山羊胡导航',
     icons: {
       icon: siteData.appearance.favicon,
     },
@@ -109,9 +118,25 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function VideosPage() {
   const { initialNavigationData, siteData } = await getData()
+  const origin = configuredSiteOrigin()
 
   return (
     <>
+      {origin ? (
+        <JsonLd
+          data={[
+            breadcrumbLd(origin, [
+              { label: '首页', path: '/' },
+              { label: '视频教程中心', path: '/videos' },
+            ]),
+            collectionPageLd(origin, {
+              name: '视频教程中心',
+              path: '/videos',
+              description: '按分类浏览收录的视频教程与精品课程，支持站内播放页播放或直达原站观看',
+            }),
+          ]}
+        />
+      ) : null}
       <VideoContentLazy navigationData={initialNavigationData} siteData={siteData} />
       <ScrollToTop />
     </>

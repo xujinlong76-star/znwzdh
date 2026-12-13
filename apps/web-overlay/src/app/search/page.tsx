@@ -153,7 +153,7 @@ async function SearchBody({ searchParams }: SearchPageProps) {
     // 取了也是浪费一次中枢往返；取数失败（null）时热词区整块不渲染。
     hasFilter
       ? Promise.resolve(null)
-      : hubGet<{ hotwords?: string[] }>('/api/search/hotwords', 60),
+      : hubGet<{ hotwords?: string[] }>('/api/search/hotwords', 60, 3000),
   ])
   const categoryName = category ? resolveCategoryName(category, categories) : null
   const recommended = (trending?.hits ?? [])

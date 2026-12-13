@@ -136,7 +136,16 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
 
   // 会话信任委托：客户端未显式携带 Authorization 时，复用或校验是否存在合法管理员会话。
   // 同一请求内只调用一次 verifyAdminSession，避免重复扇出到中枢 sessions/check。
-  if (!headers['authorization'] && policy.access !== 'public') {
+  //
+  // 公开路由也要委托：中枢的公开接口里存在「管理员参数」——
+  // `GET /api/collections?all=1` 在 scope:public 上另判 isAdminScope，
+  // 只按 policy.access 决定是否注入时，后台专题页拿到的永远是
+  // 「查看全部含草稿专题需要管理员权限」。为免给匿名访客白付一次
+  // 会话校验，这里只在请求确实带了会话 cookie 时才尝试委托。
+  const carriesSessionCookie = /(?:^|;\s*)(?:__Secure-)?better-auth\.session_token[=.]/.test(
+    request.headers.get('cookie') ?? '',
+  )
+  if (!headers['authorization'] && (policy.access !== 'public' || carriesSessionCookie)) {
     try {
       if (adminGate === null) {
         adminGate = await verifyAdminSession()

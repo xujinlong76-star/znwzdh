@@ -54,8 +54,17 @@ export async function GET() {
         }
 
         const data = await getFileContent('src/navsphere/content/resource-metadata.json') as ResourceMetadata
-        if (!data?.metadata || !Array.isArray(data.metadata)) {
-            throw new Error('Invalid data structure');
+        // 空资源库是合法状态：中枢上的 resource-metadata.json 若还没有任何登记，
+        // 拿到的是 `{}`（实测 200/2 字节）。此前把「没有 metadata 数组」当成数据
+        // 结构损坏抛 500，后台资源管理页因此永远报错，而它真正该显示的是「还没有资源」。
+        if (!data || !Array.isArray(data?.metadata)) {
+            console.warn('[resource] resource-metadata.json 为空或缺少 metadata 数组，按空资源库返回')
+            const empty: ResourceMetadata = {
+                commit: typeof data?.commit === 'string' ? data.commit : '',
+                generated: typeof data?.generated === 'string' ? data.generated : '',
+                metadata: [],
+            }
+            return NextResponse.json(empty)
         }
         return NextResponse.json(data)
     } catch (error) {

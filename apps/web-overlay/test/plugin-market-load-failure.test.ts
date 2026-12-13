@@ -571,7 +571,10 @@ describe('接线顺序守卫（补充：行为由上层覆盖，这里只钉顺�
   it('board：失败分支在空态分支之前，且 load() 走 applyMarketplaceListLoad', () => {
     const src = overlayFile('src/components/plugin-market-board.tsx')
     const failureAt = src.indexOf('list.loadFailed ? (')
-    const emptyAt = src.indexOf('list.items.length === 0 ? (')
+    // 骨架分支（loading 且无旧列表）在失败分支之前；空态分支是失败分支
+    // 之后那个同串空判，故从 failureAt 起找，避免取到骨架分支的空判。
+    expect(src).toContain('{loading && list.items.length === 0 ? (')
+    const emptyAt = src.indexOf('list.items.length === 0 ? (', failureAt)
     expect(failureAt).toBeGreaterThan(-1)
     expect(emptyAt).toBeGreaterThan(-1)
     expect(failureAt).toBeLessThan(emptyAt)
@@ -588,9 +591,11 @@ describe('接线顺序守卫（补充：行为由上层覆盖，这里只钉顺�
     expect(src).toContain('<MarketplaceLoadError title="插件市场加载失败"')
     // 失败时横幅不与失败态叠加：横幅只在非失败态渲染
     expect(src).toContain('{notice && !list.loadFailed && <HubDegradedNotice')
+    // 搜索中计数位显示「搜索中…」（有旧列表时保留列表，不再隐藏计数行）
+    expect(src).toContain('搜索中…')
     // 失败时不渲染“共 N 个”与加载更多
-    expect(src).toContain('{list.total > 0 && !loading && !list.loadFailed && (')
-    expect(src).toContain('{!list.loadFailed && list.items.length < list.total && (')
+    expect(src).toContain('{list.total > 0 && !list.loadFailed && (')
+    expect(src).toContain('{!loading && !list.loadFailed && (visibleCount < list.items.length || list.items.length < list.total) && (')
   })
 
   it('mine：失败分支在空态分支之前；失败时头部徽章与“共 N 个”整行隐藏', () => {

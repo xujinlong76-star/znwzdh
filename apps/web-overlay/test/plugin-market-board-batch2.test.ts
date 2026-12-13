@@ -170,13 +170,13 @@ describe('P2-8 hero 6 按钮：Tab 聚焦时有 solid 2px 焦点框', () => {
 })
 
 /* ------------------------------------------------------------------ *
- * P2-13 — 空 kind（site-pack）不进类型筛选器
+ * P2-13 — site-pack 筛选项（曾因种子为 0 隐藏，线上已有数据后加回）
  * ------------------------------------------------------------------ */
-describe('P2-13 类型筛选器：没有点进去永远是空的 kind', () => {
-  it('渲染出的筛选器没有 site-pack，仍保留其余 4 个有内容的 kind', () => {
+describe('P2-13 类型筛选器：网站包与其它 kind 都在', () => {
+  it('渲染出的筛选器含 site-pack 与其余 4 个 kind', () => {
     const html = renderBoardHtml()
-    expect(html).not.toContain('site-pack')
-    expect(html).not.toContain('网站包')
+    expect(html).toContain('value="site-pack"')
+    expect(html).toContain('网站包')
     expect(html).toContain('value="workspace-preset"')
     expect(html).toContain('value="theme"')
     expect(html).toContain('value="search-pack"')

@@ -13,8 +13,17 @@
  * @param password 密码输入
  * @returns 错误提示；通过返回 null
  */
+/** 邮箱格式（宽松口径：只拦明显不是邮箱的输入，真实性由验证邮件判定） */
+export function validateEmail(email: string): string | null {
+  const value = email.trim()
+  if (!value) return '请输入邮箱'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return '邮箱格式不正确'
+  return null
+}
+
 export function validateSignInForm(username: string, password: string): string | null {
-  if (!username.trim()) return '请输入邮箱'
+  const emailError = validateEmail(username)
+  if (emailError) return emailError
   if (!password) return '请输入密码'
   return null
 }
@@ -32,7 +41,8 @@ export function validateSignUpForm(
   password: string,
 ): string | null {
   if (!username.trim()) return '请输入用户名'
-  if (!email.trim()) return '请输入邮箱'
+  const emailError = validateEmail(email)
+  if (emailError) return emailError
   if (password.length < 8) return '密码至少 8 个字符'
   return null
 }

@@ -962,7 +962,7 @@ export function EcosystemGraph() {
         </div>
 
         {/* 第 2 行：图例过滤器 + 本次生态簇 + 换一批 + 搜索 + 缩放 */}
-        <div className="flex items-center gap-2 px-3 sm:px-6 pb-2 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2 px-3 sm:px-6 pb-2 pt-0.5">
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
             {/* 图例升级为可点击过滤器：再点一次取消 */}
             <div className="flex items-center gap-1 shrink-0" role="group" aria-label="图例过滤">
@@ -1022,7 +1022,7 @@ export function EcosystemGraph() {
           </Button>
 
           {/* 全站检索：搜全部收录站点，选中后进入平替雷达 */}
-          <div className="relative w-28 sm:w-40 md:w-48 shrink-0">
+          <div className="relative order-last w-full min-w-0 sm:order-none sm:w-40 md:w-48 sm:shrink-0">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-muted-foreground" />
             <Input aria-label="搜索图谱节点"
               placeholder="搜索图谱节点..."
@@ -1040,7 +1040,7 @@ export function EcosystemGraph() {
               className="h-8 pl-8 text-xs border-border/60 bg-background/80"
             />
             {searchOpen && searchQuery.trim() !== '' && (
-              <div id="graph-search-listbox" role="listbox" aria-label="全站检索结果" className="absolute left-0 top-full mt-1 w-72 max-w-[80vw] rounded-xl border border-border/70 bg-background shadow-2xl z-50 overflow-hidden">
+              <div id="graph-search-listbox" role="listbox" aria-label="全站检索结果" className="absolute left-0 top-full mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border/70 bg-background shadow-2xl z-50 overflow-hidden">
                 {searchResults.length === 0 ? (
                   <p className="px-3 py-2.5 text-xs text-muted-foreground">
                     在 {allSites.length} 个收录站点中没有找到「{searchQuery.trim()}」

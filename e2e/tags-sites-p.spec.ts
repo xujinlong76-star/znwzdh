@@ -85,15 +85,32 @@ test.beforeAll(async ({ playwright }) => {
  * 标签 slug 不写死：先从 /tags 点第一个标签链接取得真实 slug，再直访验证。
  */
 
+
+// /tags 服务端取数走 60s Data Cache：播种后首访可能仍是旧缓存（无种子
+// 标签链接），轮询重载到链接出现为止，断言强度不变、只去缓存时序抖动。
+async function gotoTagsUntilSeedLink(page: import('@playwright/test').Page) {
+  await page.goto('/tags');
+  await expect
+    .poll(
+      async () => {
+        const count = await page.locator('a[href^="/tags/"]').count();
+        if (count === 0) await page.reload();
+        return count;
+      },
+      { timeout: 120_000, intervals: [2_000, 5_000, 10_000] },
+    )
+    .toBeGreaterThan(0);
+}
+
 test.describe('标签与站点目录分页', () => {
   test('/tags 渲染：标签云标题与至少一个标签入口', async ({ page }) => {
-    await page.goto('/tags');
+    await gotoTagsUntilSeedLink(page);
     await expect(page.getByRole('heading', { name: '全景技术标签索引云' })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('a[href^="/tags/"]').first()).toBeVisible({ timeout: 30_000 });
   });
 
   test('/tags/[slug]：从标签云点入，详情页标题与面包屑正确', async ({ page }) => {
-    await page.goto('/tags');
+    await gotoTagsUntilSeedLink(page);
     const firstTag = page.locator('a[href^="/tags/"]').first();
     await expect(firstTag).toBeVisible({ timeout: 30_000 });
     const href = await firstTag.getAttribute('href');
@@ -105,7 +122,7 @@ test.describe('标签与站点目录分页', () => {
   });
 
   test('/tags/[slug]：直访同一标签，服务端直出详情页', async ({ page }) => {
-    await page.goto('/tags');
+    await gotoTagsUntilSeedLink(page);
     const href = await page.locator('a[href^="/tags/"]').first().getAttribute('href');
     expect(href).toMatch(/^\/tags\/.+/);
     await page.goto(href!);

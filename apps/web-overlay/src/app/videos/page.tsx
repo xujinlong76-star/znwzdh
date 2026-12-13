@@ -96,7 +96,7 @@ export default async function VideosPage() {
   const { navigationData, siteData } = await getData()
 
   // 首屏极致性能优化：保留全量分类树结构与精准 totalCount，
-  // 仅在首屏下发各子方向前 10 部精选视频，将 Next.js 服务端 RSC 序列化流
+  // 仅在首屏下发各子方向前 6 部精选视频（与客户端 INITIAL_VISIBLE_PER_SUBCAT=6 对齐，9923a1e6），将 Next.js 服务端 RSC 序列化流
   // 从 7.1MB 压缩到 ~220KB，将流式传输从 7 秒压降到毫秒级，实现秒开。
   // totalCount 走 lib/video-count 的可见口径（58q8 ③）：与 /api/videos
   // 响应头、客户端概览计数同源，先补计数再切片，切片不影响总数。
@@ -105,17 +105,17 @@ export default async function VideosPage() {
     ...counted,
     navigationItems: counted.navigationItems.map(category => ({
       ...category,
-      items: (category.items || []).slice(0, 10),
+      items: (category.items || []).slice(0, 6),
       subCategories: (category.subCategories || []).map(sub => ({
         ...sub,
-        items: (sub.items || []).slice(0, 10),
+        items: (sub.items || []).slice(0, 6),
       })),
     })),
   }
 
   // ItemList JSON-LD（2026-12-18，#844 SEO 切片）：索引页此前无任何
   // 结构化数据，视频详情的发现链在总览层断一截。只列首屏可见集
-  // （initialNavigationData，每组前 10）展平去重后的条目，helper 内
+  // （initialNavigationData，每组前 6）展平去重后的条目，helper 内
   // 再按详情页 robots 口径过滤 indexable=false/broken/disabled 并截 50。
   // origin 只认 configuredSiteOrigin()（NAVHUB_SITE_URL 口径），禁用
   // 读 headers 的 siteOrigin 防静态路由变动态；origin 缺失或可见集

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { getFileContent } from '@/lib/github'
+import { getFileContent, getFileContentWithStatus } from '@/lib/github'
 import { loadNavigationCatalog, loadNavigationCategoryById } from '@/lib/navigation-catalog-read'
+import { NAVIGATION_INDEX_PATH } from '@/lib/navigation-catalog-paths'
 import { filterNavigationData, processNavigationData } from '@/lib/data-loader'
 import type { NavigationItemRaw } from '@/types/navigation'
 
@@ -12,9 +13,77 @@ import type { NavigationItemRaw } from '@/types/navigation'
 const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
 const JSON_HEADERS = { 'Content-Type': 'application/json' } as const
 
+/** 分页上限：全站一级分类 15 个，上限 1000 只防脏参数，不作语义限制 */
+const MAX_LIMIT = 1000
+
+/**
+ * 解析 ?limit / ?offset：只认纯数字；任一非法即返回 null（调用方按无参全量走，
+ * 绝不因分页参数打错字就 400——读端点不因查询参数拒绝服务）。
+ */
+function parsePagination(searchParams: URLSearchParams): { limit: number; offset: number } | null {
+  const rawLimit = searchParams.get('limit')
+  if (rawLimit === null) return null
+  if (!/^\d+$/.test(rawLimit)) return null
+  const limit = Number(rawLimit)
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_LIMIT) return null
+  const rawOffset = searchParams.get('offset')
+  let offset = 0
+  if (rawOffset !== null) {
+    if (!/^\d+$/.test(rawOffset)) return null
+    offset = Number(rawOffset)
+    if (!Number.isSafeInteger(offset)) return null
+  }
+  return { limit, offset }
+}
+
+/** 数一级分类下的站点总数：直属条目加全部子分类条目（与分片读侧同口径） */
+function countCategoryItems(cat: {
+  items?: unknown[]
+  subCategories?: Array<{ items?: unknown[] }>
+}): number {
+  let n = Array.isArray(cat?.items) ? cat.items.length : 0
+  if (Array.isArray(cat?.subCategories)) {
+    for (const sub of cat.subCategories) n += Array.isArray(sub?.items) ? sub.items.length : 0
+  }
+  return n
+}
+
+/** 分片索引的形态校验：kind 与必填字段不符时返回 null，调用方回落整包派生 */
+function parseNavigationIndex(raw: unknown): {
+  sourceVersion: number
+  totalItems: number
+  categories: Array<{ id: string; title: string; itemCount: number }>
+} | null {
+  const idx = raw as {
+    kind?: unknown
+    sourceVersion?: unknown
+    totalItems?: unknown
+    categories?: unknown
+  } | null
+  if (!idx || idx.kind !== 'navhub-navigation-index') return null
+  if (typeof idx.sourceVersion !== 'number' || typeof idx.totalItems !== 'number') return null
+  if (!Array.isArray(idx.categories)) return null
+  const categories: Array<{ id: string; title: string; itemCount: number }> = []
+  for (const c of idx.categories as Array<Record<string, unknown>>) {
+    if (typeof c?.id !== 'string' || typeof c?.itemCount !== 'number') return null
+    categories.push({ id: c.id, title: typeof c.title === 'string' ? c.title : '', itemCount: c.itemCount })
+  }
+  return { sourceVersion: idx.sourceVersion, totalItems: idx.totalItems, categories }
+}
+
 /**
  * GET /api/home/navigation：返回首页导航数据（仓库 navigation.json）。
  * 无参 = 整包（5 分钟 CDN 缓存）；?category=<id> = 单分类分片按需取数。
+ *
+ * 性能（2026-12-11）：整包 3.7MB、线上实测 ?limit=1 也要 76.9 秒（TTFB 2.7 秒、
+ * 其余全是 832KB gzip 传输；Server-Timing 证实服务端取数仅约 0.9 秒），
+ * 因此新增两档轻量形态，默认行为一字不改：
+ * - ?limit=<n>&offset=<m>：只返回第 offset 起的 n 个一级分类（?limit=1
+ *   此前被忽略、仍返回全量）；响应附加 total/limit/offset。
+ * - ?summary=1：只返回分类结构（id/title/itemCount + totalItems），直接读
+ *   几 KB 的分片索引、不碰 3.7MB 整包；索引缺失时回落整包派生。
+ * 降级数据（中枢不可达回退构建期基线）一律 no-store：此前与整包同享
+ * s-maxage=300，会把兜底基线缓存 5 分钟。
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -69,13 +138,104 @@ export async function GET(request: Request) {
     }
   }
 
+  // 轻量结构档：?summary=1 只返回分类结构，不读 3.7MB 整包。
+  // 首选分片索引（几 KB）；索引缺失/形状不对时回落整包派生，端点永不因此 500。
+  if (searchParams.get('summary') === '1') {
+    const summaryStartedAt = performance.now()
+    try {
+      const index = parseNavigationIndex(await getFileContent(NAVIGATION_INDEX_PATH))
+      if (index) {
+        const page = parsePagination(searchParams)
+        const categories = page
+          ? index.categories.slice(page.offset, page.offset + page.limit)
+          : index.categories
+        return NextResponse.json(
+          {
+            totalItems: index.totalItems,
+            sourceVersion: index.sourceVersion,
+            categories,
+            ...(page ? { total: index.categories.length, limit: page.limit, offset: page.offset } : {}),
+          },
+          {
+            headers: {
+              'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+              'Server-Timing': `nav;dur=${Math.round((performance.now() - summaryStartedAt) * 10) / 10}`,
+              ...JSON_HEADERS,
+            },
+          },
+        )
+      }
+    } catch (error) {
+      console.error('Error in navigation summary API (index read), falling back to whole doc:', error)
+    }
+    // 回落：整包派生结构档（与下文整包读同一份数据，不再读第二次）。
+  }
+
   const startedAt = performance.now()
   try {
-    const data = await getFileContent(NAVIGATION_PATH)
+    const { data, degraded } = await getFileContentWithStatus(NAVIGATION_PATH)
     const dur = Math.round((performance.now() - startedAt) * 10) / 10
+    // 降级数据一律 no-store：兜底基线不能进 5 分钟 CDN 缓存。
+    const cacheControl = degraded ? 'no-store' : 'public, s-maxage=300, stale-while-revalidate=3600'
+    if (searchParams.get('summary') === '1') {
+      const items = Array.isArray((data as { navigationItems?: unknown })?.navigationItems)
+        ? (data as {
+            navigationItems: Array<{
+              id?: string
+              title?: string
+              items?: unknown[]
+              subCategories?: Array<{ items?: unknown[] }>
+            }>
+          }).navigationItems
+        : []
+      const categories = items.map((c) => ({
+        id: typeof c?.id === 'string' ? c.id : '',
+        title: typeof c?.title === 'string' ? c.title : '',
+        itemCount: countCategoryItems(c),
+      }))
+      const totalItems = categories.reduce((acc, c) => acc + c.itemCount, 0)
+      const page = parsePagination(searchParams)
+      const sliced = page ? categories.slice(page.offset, page.offset + page.limit) : categories
+      return NextResponse.json(
+        {
+          totalItems,
+          sourceVersion: null,
+          categories: sliced,
+          ...(page ? { total: categories.length, limit: page.limit, offset: page.offset } : {}),
+        },
+        {
+          headers: {
+            'Cache-Control': cacheControl,
+            'Content-Type': 'application/json',
+            'Server-Timing': `nav;dur=${dur}`,
+          },
+        },
+      )
+    }
+    const page = parsePagination(searchParams)
+    if (page && Array.isArray((data as { navigationItems?: unknown })?.navigationItems)) {
+      const items = (data as { navigationItems: unknown[] }).navigationItems
+      const sliced = items.slice(page.offset, page.offset + page.limit)
+      return NextResponse.json(
+        {
+          ...(data as Record<string, unknown>),
+          navigationItems: sliced,
+          total: items.length,
+          limit: page.limit,
+          offset: page.offset,
+        },
+        {
+          headers: {
+            'Cache-Control': cacheControl,
+            'Content-Type': 'application/json',
+            'Server-Timing': `nav;dur=${dur}`,
+          },
+        },
+      )
+    }
     return NextResponse.json(data, {
       headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+        'Cache-Control': cacheControl,
         'Content-Type': 'application/json',
         'Server-Timing': `nav;dur=${dur}`,
       },

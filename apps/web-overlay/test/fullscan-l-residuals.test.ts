@@ -511,7 +511,8 @@ describe('fullscan 第 13 轮 M1–M6 残留清零', () => {
     const nav = src('src/components/navigation-content.tsx')
     expect(nav).not.toMatch(/categoryTitleMap\[[^\]]+\] \|\|/)
     expect(nav).toContain('Object.hasOwn(categoryTitleMap,')
-    const prefs = src('src/app/preferences/page.tsx')
+    // 2026-12-11 双设置面合并：preferences/page.tsx 已删，siteTitles/catTitles 的 hasOwn 守卫随画像分区迁入 preference-profile-section（M1 意图不变）
+    const prefs = src('src/components/user-center/preference-profile-section.tsx')
     expect(prefs).toContain('Object.hasOwn(siteTitles, id)')
     expect(prefs).toContain('Object.hasOwn(catTitles, c)')
     const settings = src('src/components/user-center/settings-panel.tsx')

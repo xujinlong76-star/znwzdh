@@ -534,4 +534,15 @@ describe('11b 回归守卫（§6.6）：分发零改动 + 单提交 + 首页 Del
     const pinBuilderCalls = nav.match(/buildHomeBatchPinUndoEntry\(/g) ?? []
     expect(pinBuilderCalls.length).toBe(1)
   })
+
+  it('已被上层浮层认领（defaultPrevented）的按键不二次消费', () => {
+    // 2026-12-13 CI 实证：菜单开着按 Esc，Radix 关菜单并 preventDefault，
+    // 菜单同步卸载后 window 冒泡时 menuOpen 守卫已失效，同一次 Esc 被
+    // 批量层再当退出多选。hook 入口必须先放行 defaultPrevented。
+    const hook = overlaySource('src/hooks/use-batch-keyboard.ts')
+    expect(hook).toContain('if (e.defaultPrevented) return')
+    expect(hook.indexOf('if (e.defaultPrevented) return')).toBeLessThan(
+      hook.indexOf('resolveBatchKeyboardAction(e, guards, ctx)'),
+    )
+  })
 })

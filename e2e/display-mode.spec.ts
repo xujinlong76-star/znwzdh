@@ -700,8 +700,11 @@ test.describe('display-mode: field retreat (launchpad / directory)', () => {
 
     await openPanel(page)
     await selectLayout(page, 'launchpad')
-    expect(await fieldCount(page, '.nav-site-desc')).toBe(0)
-    expect(await fieldCount(page, '.nav-site-tags')).toBe(0)
+    // 字段节点随卡片形态重渲染异步退场（grid data-layout 先翻、卡片
+    // 后跟，冷编译/并行负载下实测抢读到旧 6 个）：轮询到退场完成，
+    // 断言口径不变（简介与标签 DOM 节点为 0）。
+    await expect.poll(() => fieldCount(page, '.nav-site-desc'), { timeout: 15_000 }).toBe(0)
+    await expect.poll(() => fieldCount(page, '.nav-site-tags'), { timeout: 15_000 }).toBe(0)
 
     // 骨架能力缺失导致置灰（与用户是否关掉字段无关——关掉≠置灰）；
     // 健康在所有骨架上都有渲染形态，永不因骨架置灰。
@@ -716,8 +719,12 @@ test.describe('display-mode: field retreat (launchpad / directory)', () => {
 
     await openPanel(page)
     await selectLayout(page, 'card')
-    expect(await fieldCount(page, '.nav-site-desc')).toBe(descBefore)
-    expect(await fieldCount(page, '.nav-site-tags')).toBe(tagsBefore)
+    await expect
+      .poll(() => fieldCount(page, '.nav-site-desc'), { timeout: 15_000 })
+      .toBe(descBefore)
+    await expect
+      .poll(() => fieldCount(page, '.nav-site-tags'), { timeout: 15_000 })
+      .toBe(tagsBefore)
     await openPanel(page)
     await expect(page.getByTestId('field-toggle-desc')).toBeEnabled()
     await expect(page.getByTestId('field-toggle-tags')).toBeEnabled()

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T01:08:05.201Z（--check 比对时忽略本行）
+> 生成时间：2026-12-13T02:12:47.005Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2129,7 +2129,7 @@
 | `apps/web-overlay/src/components/density-provider.tsx` | 200 |
 | `apps/web-overlay/src/components/density-toggle.tsx` | 98 |
 | `apps/web-overlay/src/components/directory-pill-toolbar.tsx` | 144 |
-| `apps/web-overlay/src/components/display-mode/AdaptiveContainer.tsx` | 103 |
+| `apps/web-overlay/src/components/display-mode/AdaptiveContainer.tsx` | 113 |
 | `apps/web-overlay/src/components/display-mode/DisplayModeController.tsx` | 513 |
 | `apps/web-overlay/src/components/display-mode/DisplayPanelContent.tsx` | 365 |
 | `apps/web-overlay/src/components/display-mode/LayoutOptionCard.tsx` | 102 |
@@ -2466,7 +2466,7 @@
 | `apps/web-overlay/src/config/levelConfigs.json` | 194 |
 | `apps/web-overlay/src/config/userCenterNav.ts` | 70 |
 | `apps/web-overlay/src/contexts/VideoPlayerContext.tsx` | 327 |
-| `apps/web-overlay/src/hooks/use-batch-keyboard.ts` | 172 |
+| `apps/web-overlay/src/hooks/use-batch-keyboard.ts` | 179 |
 | `apps/web-overlay/src/hooks/use-copy-feedback.ts` | 50 |
 | `apps/web-overlay/src/hooks/use-crdt-roaming.ts` | 321 |
 | `apps/web-overlay/src/hooks/use-favorites-folder-manager.ts` | 374 |
@@ -3043,7 +3043,7 @@
 | `apps/web-overlay/test/auth-nh-subject-header.test.ts` | 123 |
 | `apps/web-overlay/test/auth-route-forward.test.ts` | 253 |
 | `apps/web-overlay/test/auth-session-endpoint.test.ts` | 84 |
-| `apps/web-overlay/test/batch-keyboard.test.ts` | 537 |
+| `apps/web-overlay/test/batch-keyboard.test.ts` | 548 |
 | `apps/web-overlay/test/batch-pin-toast-count.test.ts` | 87 |
 | `apps/web-overlay/test/batch-selection.test.ts` | 307 |
 | `apps/web-overlay/test/batch1-l6-bangs-pinyin-ime.test.ts` | 226 |
@@ -3226,7 +3226,7 @@
 | `apps/web-overlay/test/format-hot-value.test.ts` | 46 |
 | `apps/web-overlay/test/format-relative-time.test.ts` | 41 |
 | `apps/web-overlay/test/fullscan-a8-visit-reporting.test.ts` | 395 |
-| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2333 |
+| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2290 |
 | `apps/web-overlay/test/fullscan-round36-collection.test.ts` | 98 |
 | `apps/web-overlay/test/fullscan-round37-collection.test.ts` | 196 |
 | `apps/web-overlay/test/fullscan-round38-review.test.ts` | 122 |
@@ -4093,7 +4093,7 @@
 | `docs/CI-DOCKER-SMOKE-RUNBOOK.md` | 58 |
 | `docs/CODE-EXECUTION-ISOLATION-2026-11-01.md` | 173 |
 | `docs/CODE-REVIEW.md` | 300 |
-| `docs/CODEBASE_OVERVIEW.md` | 579 |
+| `docs/CODEBASE_OVERVIEW.md` | 572 |
 | `docs/COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md` | 130 |
 | `docs/CSP-ROLLOUT.md` | 240 |
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |
@@ -4283,7 +4283,7 @@
 | `e2e/dark-mode-smoke.spec.ts` | 60 |
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
-| `e2e/display-mode.spec.ts` | 1125 |
+| `e2e/display-mode.spec.ts` | 1132 |
 | `e2e/diy-layout.spec.ts` | 1472 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 593 |
 | `e2e/diy-phase2-bento.spec.ts` | 586 |
@@ -4959,7 +4959,7 @@
 | `scripts/check-csp-headers.mjs` | 189 |
 | `scripts/check-csp-headers.test.ts` | 136 |
 | `scripts/check-db-integrity.mjs` | 212 |
-| `scripts/check-dead-modules.mjs` | 358 |
+| `scripts/check-dead-modules.mjs` | 348 |
 | `scripts/check-dead-modules.test.ts` | 44 |
 | `scripts/check-defused-thickness.mjs` | 159 |
 | `scripts/check-defused-thickness.test.ts` | 195 |
@@ -5180,7 +5180,7 @@
 | `scripts/lychee-weekly-report.mjs` | 590 |
 | `scripts/lychee-weekly-report.test.ts` | 343 |
 | `scripts/no-explicit-any-baseline.json` | 117 |
-| `scripts/no-raw-palette-baseline.json` | 288 |
+| `scripts/no-raw-palette-baseline.json` | 286 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/perf/api-bench.mjs` | 205 |
 | `scripts/perf/api-bench.test.mjs` | 49 |

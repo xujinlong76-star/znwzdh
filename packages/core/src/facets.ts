@@ -120,6 +120,7 @@ export const CONTROLLED_FACETS: FacetDefinition[] = [
       { value: "content", label: "内容创作", labelEn: "Content", description: "写作、自媒体、笔记与排版" },
       { value: "productivity", label: "效率办公", labelEn: "Productivity", description: "协作、日程、文档与自动化" },
       { value: "ops", label: "运维与云原生", labelEn: "DevOps & Cloud", description: "容器、监控、网络与安全" },
+      { value: "watch-drama", label: "追短剧", labelEn: "Short Drama", description: "热门短剧、免费看剧与追剧平台" },
     ],
   },
 ];

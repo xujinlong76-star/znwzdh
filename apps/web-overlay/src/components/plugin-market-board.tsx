@@ -478,28 +478,32 @@ export function PluginMarketBoard({
     return null
   }, [sort, list.items, list.total, hasFilter])
 
-  // 精选与三榜只在“无筛选”时加载：避免与主列表抢请求，也避免筛选后仍显示无关推荐
-  // 首帧同样要静默同步一次（SSR 数据没有身份，精选卡片的已装态同理会丢）；
-  // 等地址栏筛选解析完（filtersReady）再取，避免带错筛选条件白跑一趟。
+  // 精选与三榜只在“无筛选”时加载：避免与主列表抢请求，也避免筛选后仍显示无关推荐。
+  // 性能优化（2026-12-13）：三榜（popular/rating/fresh）是纯公共数据不含用户态，
+  // 首次加载若 SSR 已下发 initialRankings 则直接复用、不再重打这 3 个接口，只静默同步精选的已装态；
+  // 仅当 SSR 未给 initialRankings 或用户点击重试（reloadToken > 0）时才并发补拉三榜。
   useEffect(() => {
     if (!filtersReady || hasFilter) return
     let cancelled = false
     const patchSeqAtIssue = patchSeqRef.current
+    const needRankings = reloadToken > 0 || initialRankings === null
     void Promise.all([
       fetchPlugins({ featured: true, sort: 'featured', limit: 6 }),
-      fetchPlugins({ sort: 'popular', limit: 5 }),
-      fetchPlugins({ sort: 'rating', limit: 5 }),
-      fetchPlugins({ sort: 'new', limit: 5 }),
+      needRankings ? fetchPlugins({ sort: 'popular', limit: 5 }) : Promise.resolve(null),
+      needRankings ? fetchPlugins({ sort: 'rating', limit: 5 }) : Promise.resolve(null),
+      needRankings ? fetchPlugins({ sort: 'new', limit: 5 }) : Promise.resolve(null),
     ]).then(([f, popular, rating, fresh]) => {
       if (cancelled) return
       // 精选卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
       setFeatured(overlayPatched(f.items, patchSeqAtIssue))
-      setRankings({ popular: popular.items, rating: rating.items, fresh: fresh.items })
+      if (popular && rating && fresh) {
+        setRankings({ popular: popular.items, rating: rating.items, fresh: fresh.items })
+      }
     })
     return () => {
       cancelled = true
     }
-  }, [filtersReady, hasFilter, reloadToken, overlayPatched])
+  }, [filtersReady, hasFilter, reloadToken, overlayPatched, initialRankings])
 
   // K18：0 结果空态的相关插件。只在「有筛选、已取完、0 命中、非星标视图」时取，
   // 星标空态（「你还没有星标任何插件」）不需要「相关插件」这条路。

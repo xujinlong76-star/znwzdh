@@ -468,6 +468,7 @@ export default function HotView({
                     <li key={`${group.key}-${p.id}`}>
                       <Link
                         href={`/marketplace/${encodeURIComponent(p.slug)}`}
+                        prefetch={false}
                         title={p.name}
                         className="flex items-center gap-2 rounded-md px-1.5 py-1 -mx-1.5 hover:bg-muted/60 transition-colors"
                       >
@@ -574,7 +575,7 @@ export default function HotView({
                 target="_blank"
                 rel={externalRel}
                 onClick={() => handleSiteClick(site, i + 1)}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                className="inline-flex h-8 w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center justify-center p-1.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                 title="新窗口直达"
                 aria-label={`访问 ${site.title}`}
               >

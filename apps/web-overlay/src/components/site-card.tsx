@@ -251,6 +251,7 @@ export function SiteCard({
       href ? (
         <Link
           href={safeHref(href)}
+          prefetch={false}
           onClick={onTitleClick}
           {...titleLinkRest}
           className={cn(TITLE_INNER_LINK, titleClassName, titleLinkClassName)}
@@ -293,7 +294,7 @@ export function SiteCard({
         {hasOverlay ? (
           <div className="relative z-10 pointer-events-none">{contentInner}</div>
         ) : href ? (
-          <Link href={safeHref(href)} onClick={onTitleClick} className={LINK.grid}>
+          <Link href={safeHref(href)} prefetch={false} onClick={onTitleClick} className={LINK.grid}>
             {contentInner}
           </Link>
         ) : (
@@ -310,7 +311,7 @@ export function SiteCard({
         {actions ? (
           <div
             className={cn(
-              'absolute top-2 right-2 flex items-center gap-1 transition-opacity',
+              'absolute top-2 right-2 flex items-center gap-1 rounded-lg bg-card/90 backdrop-blur-xs transition-opacity',
               actionsAlwaysVisible
                 ? 'opacity-100'
                 : // 触屏（pointer: coarse）没有 hover：只靠 sm:group-hover 会让收藏/置顶
@@ -332,7 +333,7 @@ export function SiteCard({
     return (
       <div {...rest} {...rootRest} className={cn(SHELL.row, rootClassName, className)}>
         {href ? (
-          <Link href={safeHref(href)} onClick={onTitleClick} className={LINK.row}>
+          <Link href={safeHref(href)} prefetch={false} onClick={onTitleClick} className={LINK.row}>
             {iconNode}
             <span className="min-w-0 flex-1">
               <span className={cn(TITLE.row, titleClassName)}>{title}</span>

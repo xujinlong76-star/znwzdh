@@ -265,6 +265,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             {current > 1 ? (
               <Link
                 href={sitesPageHref(1)}
+                prefetch={false}
                 className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
               >
                 首页
@@ -273,6 +274,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             {current > 1 ? (
               <Link
                 href={sitesPageHref(current - 1)}
+                prefetch={false}
                 className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
               >
                 上一页
@@ -282,6 +284,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
               <Link
                 key={n}
                 href={sitesPageHref(n)}
+                prefetch={false}
                 aria-current={n === current ? 'page' : undefined}
                 className={
                   n === current
@@ -295,6 +298,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             {current < totalPages ? (
               <Link
                 href={sitesPageHref(current + 1)}
+                prefetch={false}
                 className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
               >
                 下一页
@@ -303,6 +307,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             {current < totalPages ? (
               <Link
                 href={sitesPageHref(totalPages)}
+                prefetch={false}
                 className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
               >
                 末页

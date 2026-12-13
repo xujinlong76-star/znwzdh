@@ -133,7 +133,7 @@ export function UserCenterShell({
         </div>
       </header>
 
-      <main data-testid="uc-main-container" className="mx-auto max-w-6xl space-y-4 px-4 py-4 lg:px-6">
+      <main id="main-content" data-testid="uc-main-container" className="mx-auto max-w-6xl space-y-4 px-4 py-4 lg:px-6">
         {hero ? <div data-testid="uc-hero-slot">{hero}</div> : null}
         {subTabs && subTabs.length > 0 ? (
           <nav

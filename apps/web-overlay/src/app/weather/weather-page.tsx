@@ -903,7 +903,11 @@ export function WeatherPage() {
       <footer className="text-[11px] text-muted-foreground space-y-1 pb-4">
         <p>
           数据源 Open-Meteo ·{' '}
-          {state.kind === 'ready' && payload ? `${ageLabel(payload.fetchedAt)}更新` : '尚未取到数据'}
+          {state.kind === 'ready' && payload
+            ? `${ageLabel(payload.fetchedAt)}更新`
+            : state.kind === 'loading'
+              ? '正在获取实时天气…'
+              : '尚未取到数据'}
           {payload?.stale ? `（历史观测，${ageLabel(payload.staleAt ?? payload.fetchedAt)}）` : ''}
         </p>
         <p>

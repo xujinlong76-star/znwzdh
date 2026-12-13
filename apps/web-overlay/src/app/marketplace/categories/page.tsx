@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { cacheLife, cacheTag } from 'next/cache'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGet } from '@/lib/server/hub'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { MARKETPLACE_KINDS, type MarketplaceKind } from '@/lib/plugins/marketplace-filters'
 import {
@@ -37,16 +39,19 @@ import { safeHref } from '@/lib/safe-url'
 
 type HubPluginsResponse = { items: unknown[]; total: number }
 
-/** 每种 kind 的实时总数；任一 kind 取不到即返回 null（数量未知，不拼半张表）。 */
-async function loadKindTotals(): Promise<Map<MarketplaceKind, number> | null> {
+/** 每种 kind 的实时总数（use cache 60s）；任一 kind 取不到即返回 null（数量未知，不拼半张表）。 */
+async function loadKindTotals(): Promise<Array<[MarketplaceKind, number]> | null> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const entries = await Promise.all(
     MARKETPLACE_KINDS.map(async (kind) => {
-      const res = await hubGet<HubPluginsResponse>(`/api/plugins?kind=${kind}&limit=1`, 60)
+      const res = await hubGet<HubPluginsResponse>(`/api/plugins?kind=${kind}&limit=1`, 0)
       return [kind, res === null ? null : res.total] as const
     }),
   )
   if (entries.some(([, total]) => total === null)) return null
-  return new Map(entries.map(([kind, total]) => [kind, total as number]))
+  return entries.map(([kind, total]) => [kind, total as number])
 }
 
 // 插件分类浏览页元信息。
@@ -68,7 +73,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * 数据来源：loadKindTotals（各类型插件数量）。
  */
 export default async function MarketplaceCategoriesPage() {
-  const totals = await loadKindTotals()
+  const rawTotals = await loadKindTotals()
+  const totals = rawTotals ? new Map<MarketplaceKind, number>(rawTotals) : null
 
   return (
     <Container as="main" id="main-content">
@@ -129,6 +135,7 @@ export default async function MarketplaceCategoriesPage() {
                     ) : (
                       <Link
                         href={href}
+                        prefetch={false}
                         className="text-base font-semibold text-foreground hover:text-primary transition-colors"
                       >
                         {group.title}
@@ -146,10 +153,10 @@ export default async function MarketplaceCategoriesPage() {
                       <span className="text-muted-foreground">该类型暂无已发布插件</span>
                     ) : (
                       <>
-                        <Link href={href} className="text-primary hover:underline">
+                        <Link href={href} prefetch={false} className="text-primary hover:underline">
                           浏览全部 →
                         </Link>
-                        <Link href={group.rankingHref} className="text-primary hover:underline">
+                        <Link href={group.rankingHref} prefetch={false} className="text-primary hover:underline">
                           看热门榜 →
                         </Link>
                       </>

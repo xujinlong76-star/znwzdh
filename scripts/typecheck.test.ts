@@ -25,7 +25,7 @@ describe("TS 7 类型检查门禁（scripts/typecheck.mjs）", () => {
       .split(/\r?\n/)
       .filter(Boolean)
       .map((line) => line.split(/\s+/)[0]);
-    expect(names).toEqual(["@navhub/ai", "@navhub/api", "@navhub/core", "@navhub/mcp", "@navhub/store"]);
+    expect(names).toEqual(["@navhub/ai", "@navhub/api", "@navhub/core", "@navhub/mcp", "@navhub/mcp-app", "@navhub/store"]);
     expect(names).not.toContain("navsphere");
   });
 

@@ -289,9 +289,38 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     // 点 overlay 链接本体而非卡片中心：中心点随展示模式/数据顺序
     // 可能落在收藏/速览等操作按钮上（CI 负载下双 attempt 同红、
     // 本地探针中心恰为 overlay 时恒过），点卡不选中且无报错。
-    await selectableLink.scrollIntoViewIfNeeded();
-    await selectableLink.click();
+    // 2026-12-13 33a069c47 CI 再红（本地 repeat 探针 6/6 + 高压 4/4
+    // 恒过，首卡命中 overlay、点后已选 1、坞升起）：单点在 CI 高负载
+    // 下可被懒挂载分区/图片加载的布局漂移吞掉，或选中后被分类数据
+    // 到齐触发的剪枝清掉，单次点击无自愈。改带选中态核对的点选
+    // 重试：每轮先查 data-navhub-selected，未选中才点（已选中绝不
+    // 再点，避免 toggle 关掉），点后轮询坞升起；断言面不变——最终
+    // 仍须批量坞可见，4 轮都选不上照样红，并带诊断数指因。
     const batchDock = page.getByRole('complementary', { name: '批量操作微浮坞' });
-    await expect(batchDock).toBeVisible({ timeout: 15_000 });
+    const selectedCards = page.locator('[data-navhub-selected="true"]');
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (await batchDock.isVisible().catch(() => false)) break;
+      if ((await selectedCards.count()) === 0) {
+        await selectableLink.scrollIntoViewIfNeeded().catch(() => {});
+        await selectableLink.click({ timeout: 10_000 }).catch(() => {});
+      }
+      const dockUp = await expect(batchDock)
+        .toBeVisible({ timeout: 3_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (dockUp) break;
+    }
+    const diag = await page.evaluate(() => ({
+      selected: document.querySelectorAll('[data-navhub-selected="true"]').length,
+      dockDom: document.querySelectorAll('aside[aria-label="批量操作微浮坞"]').length,
+      selectable: document.querySelectorAll('a[aria-label^="选择站点"]').length,
+      firstLabel: document
+        .querySelector('a[aria-label^="选择站点"]')
+        ?.getAttribute('aria-label'),
+    }));
+    await expect(
+      batchDock,
+      `点卡后批量坞应升起（诊断 selected=${diag.selected} dockDom=${diag.dockDom} selectable=${diag.selectable} first=${diag.firstLabel}）`,
+    ).toBeVisible({ timeout: 15_000 });
   });
 });

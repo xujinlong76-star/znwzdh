@@ -2721,7 +2721,7 @@
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
 | `apps/web-overlay/src/lib/navhub-api/workspaces.ts` | 183 |
 | `apps/web-overlay/src/lib/navigation-catalog-paths.ts` | 20 |
-| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 388 |
+| `apps/web-overlay/src/lib/navigation-catalog-read.ts` | 395 |
 | `apps/web-overlay/src/lib/navigation-client.ts` | 52 |
 | `apps/web-overlay/src/lib/navigation-tree.ts` | 132 |
 | `apps/web-overlay/src/lib/navigation-write.ts` | 55 |
@@ -3390,7 +3390,7 @@
 | `apps/web-overlay/test/navigation-bundle-guard.test.ts` | 47 |
 | `apps/web-overlay/test/navigation-card-health.test.ts` | 254 |
 | `apps/web-overlay/test/navigation-card-thumbnail.test.ts` | 299 |
-| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 469 |
+| `apps/web-overlay/test/navigation-catalog-read.test.ts` | 500 |
 | `apps/web-overlay/test/navigation-category-api.test.ts` | 209 |
 | `apps/web-overlay/test/navigation-content-parity.test.ts` | 37 |
 | `apps/web-overlay/test/navigation-degraded-guard.test.ts` | 126 |

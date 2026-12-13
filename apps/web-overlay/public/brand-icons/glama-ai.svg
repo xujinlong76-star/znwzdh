@@ -1,18 +1,1 @@
-<!--
-  Source of truth for every raster icon; run `pnpm run generate:favicons` after editing.
-
-  The 45-unit inset is a safe area, not styling. Google Search draws the favicon inset inside a
-  white circular chip, so any part of the white llama that reaches the canvas edge fuses with that
-  chip and the silhouette dissolves – which is exactly what the pre-2026-08 art did with only 15
-  units of vertical clearance. Keep at least ~14% clear on every side.
-
-  `shape-rendering="crispEdges"` is deliberately absent. It snaps edges to whole device pixels, and
-  at a 16px render each 10-unit block is 0.38px, so the ears collapse and the rounded corners
-  square off entirely.
--->
-<svg width="420" height="420" viewBox="0 0 420 420" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="420" height="420" rx="20" fill="black"/>
-<g transform="translate(45, 45)">
-<path d="M95 15H75V155H95V15ZM255 15H235V155H255V15ZM75 25H65V125H75V25ZM265 25H255V125H265V25ZM65 35H55V95H65V35ZM275 35H265V95H275V35ZM105 75H95V155H105V75ZM235 75H225V155H235V75ZM205 85H125V185H205V85ZM125 95H105V155H125V95ZM225 95H205V155H225V95ZM75 145H65V155H75V145ZM265 145H255V155H265V145ZM125 155H115V225H125V155ZM215 155H205V225H215V155ZM85 165H75V315H85V165ZM115 165H105V315H115V165ZM225 165H215V315H225V165ZM255 165H245V315H255V165ZM105 175H85V315H105V175ZM245 175H225V315H245V175ZM135 185H125V235H135V185ZM185 185H145V195H185V185ZM205 185H195V235H205V185ZM75 195H65V275H75V195ZM145 195H135V235H145V195ZM195 195H185V235H195V195ZM155 205H145V235H155V205ZM185 205H175V235H185V205ZM125 235H115V315H125V235ZM215 235H205V315H215V235ZM145 245H125V315H145V245ZM205 245H185V315H205V245ZM185 265H145V315H185V265Z" fill="white"/>
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420" fill="none" viewBox="0 0 420 420"><rect width="420" height="420" fill="#000" rx="20"/><path fill="#fff" d="M140 60h-20v140h20zm160 0h-20v140h20zM120 70h-10v100h10zm190 0h-10v100h10zM110 80h-10v60h10zm210 0h-10v60h10zm-170 40h-10v80h10zm130 0h-10v80h10zm-30 10h-80v100h80zm-80 10h-20v60h20zm100 0h-20v60h20zm-150 50h-10v10h10zm190 0h-10v10h10zm-140 10h-10v70h10zm90 0h-10v70h10zm-130 10h-10v150h10zm30 0h-10v150h10zm110 0h-10v150h10zm30 0h-10v150h10zm-150 10h-20v140h20zm140 0h-20v140h20zm-110 10h-10v50h10zm50 0h-40v10h40zm20 0h-10v50h10zm-130 10h-10v80h10zm70 0h-10v40h10zm50 0h-10v40h10zm-40 10h-10v30h10zm30 0h-10v30h10zm-60 30h-10v80h10zm90 0h-10v80h10zm-70 10h-20v70h20zm60 0h-20v70h20zm-20 20h-40v50h40z"/></svg>

@@ -1,10 +1,1 @@
-
-<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-<style>
-  @media (prefers-color-scheme: dark) {
-    .a { fill: #fff; }
-  }
-</style>
-<path d="M18.6251 7.00119C18.2806 6.97886 18 7.27506 18 7.63782V28C23.5228 28 28 23.2948 28 17.4905C28 11.9069 23.8568 7.3403 18.6251 7.00119Z" class="a" fill="#000"/>
-<path fill-rule="evenodd" class="a" clip-rule="evenodd" d="M16 11.2V14V28C10.4771 28 6 22.9856 6 16.8V14V0C11.5228 0 16 5.0144 16 11.2Z" fill="#000"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" viewBox="0 0 32 32"><style>@media (prefers-color-scheme:dark){.a{fill:#fff}}</style><path fill="#000" d="M18.625 7.001c-.344-.022-.625.274-.625.637V28c5.523 0 10-4.705 10-10.51 0-5.583-4.143-10.15-9.375-10.489" class="a"/><path fill="#000" fill-rule="evenodd" d="M16 11.2V28c-5.523 0-10-5.014-10-11.2V0c5.523 0 10 5.014 10 11.2" class="a" clip-rule="evenodd"/></svg>

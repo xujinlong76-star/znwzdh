@@ -1,8 +1,1 @@
-<svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <title>MDN Logo</title>
-  <rect width="56" height="56" fill="#15141A" />
-  <path d="M22.4203 12.5367L12.8529 43.4192H8.91937L18.4879 12.5322L22.4203 12.5367Z" fill="white" />
-  <path d="M25.9079 12.5369V43.4193H22.4282V12.5369H25.9079Z" fill="white" />
-  <path d="M39.4393 12.5367L29.8719 43.4192H25.9349L35.5024 12.5322L39.4393 12.5367Z" fill="white" />
-  <path d="M42.919 12.5369V43.4193H39.4393V12.5369H42.919Z" fill="white" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" fill="none" viewBox="0 0 56 56"><path fill="#15141A" d="M0 0h56v56H0z"/><path fill="#fff" d="m22.42 12.537-9.567 30.882H8.919l9.569-30.887zm3.488 0v30.882h-3.48V12.537zm13.532 0-9.568 30.882h-3.937l9.567-30.887z"/><path fill="#fff" d="M42.919 12.537v30.882h-3.48V12.537z"/></svg>

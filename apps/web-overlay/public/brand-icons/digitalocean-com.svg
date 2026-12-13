@@ -1,10 +1,1 @@
-<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <style>
-    .do-favicon { fill: #000; }
-    @media (prefers-color-scheme: dark) { .do-favicon { fill: #F4F5F5; } }
-  </style>
-  <path class="do-favicon" fill="#000" d="M16.0219 25.8036V32C26.4874 32 34.6316 21.8881 31.2065 10.902C29.6842 6.11214 25.8785 2.27268 21.0834 0.790112C10.1231 -2.63119 0 5.54192 0 15.9959H6.20324C6.20324 9.45741 12.7109 4.36347 19.6372 6.87243C22.187 7.78478 24.2421 9.83756 25.1555 12.3845C27.6672 19.3032 22.6057 25.8036 16.0219 25.8036Z"/>
-  <path class="do-favicon" fill="#000" d="M9.85547 25.8417H16.0206V19.6834H9.85547V25.8417Z"/>
-  <path class="do-favicon" fill="#000" d="M9.85474 30.5934H5.09766V25.8417L9.85547 25.8417L9.85474 30.5934Z"/>
-  <path class="do-favicon" fill="#000" d="M1.10938 25.8417H5.06727V21.8882H1.10938V25.8417Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="none" viewBox="0 0 32 32"><style>.do-favicon{fill:#000}@media (prefers-color-scheme:dark){.do-favicon{fill:#f4f5f5}}</style><path fill="#000" d="M16.022 25.804V32c10.465 0 18.61-10.112 15.185-21.098-1.523-4.79-5.329-8.63-10.124-10.112C10.123-2.63 0 5.542 0 15.996h6.203c0-6.539 6.508-11.633 13.434-9.124a9.2 9.2 0 0 1 5.518 5.512c2.512 6.92-2.55 13.42-9.133 13.42" class="do-favicon"/><path fill="#000" d="M9.855 25.842h6.166v-6.159H9.855zm0 4.751H5.098v-4.751h4.757zM1.11 25.842h3.957v-3.954H1.11z" class="do-favicon"/></svg>

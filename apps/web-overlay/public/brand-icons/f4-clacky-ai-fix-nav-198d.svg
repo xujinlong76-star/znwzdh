@@ -1,17 +1,1 @@
-<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M17.115 7.71172L13.9417 9.62505L12.355 8.68006L15.54 6.76672L13.9183 5.81006L9.15833 8.69172L13.9533 11.55L18.725 8.66839L17.115 7.71172Z" fill="#27272A"/>
-<path fillRule="evenodd" clipRule="evenodd" d="M12.8333 13.0083L12.8217 12.9966L3.5 7.29163L0 18.0716L12.8217 26.075L12.8333 26.0866V13.0083Z" fill="url(#paint0_linear_6554_2241)"/>
-<path fillRule="evenodd" clipRule="evenodd" d="M24.5 7.29167L14 0.875L3.5 7.29167L5.72833 8.65667L14 3.605L22.26 8.65667L15.1783 12.9967L15.1667 13.0083V26.0867L15.1783 26.075L28 18.0717L24.5 7.29167Z" fill="url(#paint1_linear_6554_2241)"/>
-<defs>
-<linearGradient id="paint0_linear_6554_2241" x1="1.02691e-07" y1="26.592" x2="18.3032" y2="16.6849" gradientUnits="userSpaceOnUse">
-<stop stop-color="#5236FF"/>
-<stop offset="0.0001" stop-color="#5236FF"/>
-<stop offset="1" stop-color="#D9EDFF"/>
-</linearGradient>
-<linearGradient id="paint1_linear_6554_2241" x1="15.75" y1="0.875" x2="15.75" y2="26.0867" gradientUnits="userSpaceOnUse">
-<stop stop-color="#8587FF"/>
-<stop offset="1" stop-color="#383BC3"/>
-</linearGradient>
-</defs>
-</svg>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="none" viewBox="0 0 28 28"><path fill="#27272A" d="m17.115 7.712-3.173 1.913-1.587-.945 3.185-1.913-1.622-.957-4.76 2.882 4.795 2.858 4.772-2.882z"/><path fill="url(#a)" d="m12.833 13.008-.011-.011L3.5 7.292 0 18.072l12.822 8.003.011.012z"/><path fill="url(#b)" d="M24.5 7.292 14 .875 3.5 7.292l2.228 1.365L14 3.605l8.26 5.052-7.082 4.34-.011.011v13.079l.011-.012L28 18.072z"/><defs><linearGradient id="a" x1="0" x2="18.303" y1="26.592" y2="16.685" gradientUnits="userSpaceOnUse"><stop stop-color="#5236FF"/><stop offset="0" stop-color="#5236FF"/><stop offset="1" stop-color="#D9EDFF"/></linearGradient><linearGradient id="b" x1="15.75" x2="15.75" y1=".875" y2="26.087" gradientUnits="userSpaceOnUse"><stop stop-color="#8587FF"/><stop offset="1" stop-color="#383BC3"/></linearGradient></defs></svg>

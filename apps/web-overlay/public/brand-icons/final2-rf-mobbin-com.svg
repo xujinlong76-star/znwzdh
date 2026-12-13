@@ -1,6 +1,1 @@
-<svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <title>Mobbin</title>
-  <rect width="80" height="80" fill="#000000"/>
-  <path fill="#FFFFFF" d="M46.3034 53.5H30.9461V46.461L24.3242 53.4995L10.5 53.4933V39.1358L22.5165 26.5H39.1273V33.2168L45.5978 26.5H59.9889V37.5478H69.5V53.5H52.5709V46.8378L46.3034 53.5Z"/>
-</svg>
-
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" fill="none" viewBox="0 0 80 80"><path fill="#000" d="M0 0h80v80H0z"/><path fill="#FFF" d="M46.303 53.5H30.946v-7.039l-6.622 7.038-13.824-.006V39.136L22.517 26.5h16.61v6.717l6.47-6.717H59.99v11.048h9.51V53.5H52.57v-6.662z"/></svg>

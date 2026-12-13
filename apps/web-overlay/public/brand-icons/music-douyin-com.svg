@@ -1,16 +1,1 @@
-<svg width="33" height="33" viewBox="0 0 33 33" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="33" height="33" rx="7" fill="black"/>
-<path d="M24.9979 19.2473H21.3522C21.3207 18.99 21.2723 18.7326 21.205 18.4732L19.3822 11.5681H23.8373L22.6326 7H13.3965L15.2382 13.9819C14.7568 13.9881 14.269 14.0504 13.7812 14.1749C11.6262 14.7291 10.0451 16.3562 9.46907 18.3238H13.1904L6 20.1709H9.23149C9.24621 20.613 9.30928 21.0592 9.42702 21.5055C10.2743 24.7162 13.5983 26.6422 16.8529 25.8038C19.2077 25.1977 20.8792 23.309 21.3018 21.0945H17.8117L25 19.2473H24.9979Z" fill="url(#paint0_linear_611_729)"/>
-<defs>
-<linearGradient id="paint0_linear_611_729" x1="21.8358" y1="6.65962" x2="11.4623" y2="28.5836" gradientUnits="userSpaceOnUse">
-<stop stop-color="#C5F400"/>
-<stop offset="0.14" stop-color="#84F000"/>
-<stop offset="0.32" stop-color="#3DEB00"/>
-<stop offset="0.44" stop-color="#10E900"/>
-<stop offset="0.5" stop-color="#00E800"/>
-<stop offset="0.58" stop-color="#05EB20"/>
-<stop offset="0.87" stop-color="#1BF79D"/>
-<stop offset="1" stop-color="#24FDCF"/>
-</linearGradient>
-</defs>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="33" height="33" fill="none" viewBox="0 0 33 33"><rect width="33" height="33" fill="#000" rx="7"/><path fill="url(#a)" d="M24.998 19.247h-3.646a6 6 0 0 0-.147-.774l-1.823-6.905h4.455L22.633 7h-9.236l1.841 6.982q-.723.007-1.457.193a6.04 6.04 0 0 0-4.312 4.149h3.721L6 20.17h3.231q.02.664.196 1.335c.847 3.21 4.171 5.136 7.426 4.298a6.05 6.05 0 0 0 4.449-4.71h-3.49L25 19.248z"/><defs><linearGradient id="a" x1="21.836" x2="11.462" y1="6.66" y2="28.584" gradientUnits="userSpaceOnUse"><stop stop-color="#C5F400"/><stop offset=".14" stop-color="#84F000"/><stop offset=".32" stop-color="#3DEB00"/><stop offset=".44" stop-color="#10E900"/><stop offset=".5" stop-color="#00E800"/><stop offset=".58" stop-color="#05EB20"/><stop offset=".87" stop-color="#1BF79D"/><stop offset="1" stop-color="#24FDCF"/></linearGradient></defs></svg>

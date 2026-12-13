@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-55.3 -31.7 210 210" role="img" aria-label="PubPeer">
-  <title>PubPeer</title>
-  <rect x="-55.3" y="-31.7" width="210" height="210" fill="#05514A"/>
-  <g fill="none" stroke="#65BCB5" stroke-width="10" stroke-linecap="round">
-    <line x1="13.04" y1="45" x2="13.04" y2="123.645"/>
-    <line x1="23.44" y1="32.04" x2="76.554" y2="15.626"/>
-    <line x1="86.303" y1="22.907" x2="86.303" y2="70.177"/>
-    <line x1="18.027" y1="124.955" x2="80.772" y2="21.267"/>
-    <line x1="76.136" y1="80.344" x2="45.023" y2="80.344"/>
-    <circle cx="13.667" cy="34.833" r="10.167"/>
-    <circle cx="86.302" cy="80.344" r="10.167"/>
-    <circle cx="86.302" cy="12.741" r="10.167"/>
-    <circle cx="13.04" cy="133.811" r="10.166"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" aria-label="PubPeer" viewBox="-55.3 -31.7 210 210"><path fill="#05514A" d="M-55.3-31.7h210v210h-210z"/><g fill="none" stroke="#65BCB5" stroke-linecap="round" stroke-width="10"><path d="M13.04 45v78.645m10.4-91.605 53.114-16.414m9.749 7.281v47.27m-68.276 54.778L80.772 21.267m-4.636 59.077H45.023"/><circle cx="13.667" cy="34.833" r="10.167"/><circle cx="86.302" cy="80.344" r="10.167"/><circle cx="86.302" cy="12.741" r="10.167"/><circle cx="13.04" cy="133.811" r="10.166"/></g></svg>

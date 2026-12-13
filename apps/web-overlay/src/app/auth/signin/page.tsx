@@ -341,7 +341,7 @@ function SignInContent() {
             <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50 text-center">
               <div className="flex items-center justify-center gap-3">
                 <Link
-                  href="/auth/signup"
+                  href={`/auth/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`}
                   className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
                 >
                   注册新账号

@@ -6,6 +6,7 @@ import { ArrowRight, Flame, Search } from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
 import { hubGet } from '@/lib/navhub-api/core';
 import { formatHotValue } from '@/lib/format-hot-value'
+import { humanizeBriefOpening } from '@/lib/brief-copy'
 import type { HubBrief } from '@/lib/server/brief'
 
 /**
@@ -66,7 +67,7 @@ export function HomeBriefStrip() {
               数据截至 {brief.date.slice(5)}，不是今日内容
             </span>
           )}
-          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{brief.opening}</p>
+          <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{humanizeBriefOpening(brief.opening)}</p>
           {isCurrent ? null : (
             <p className="w-full text-xs text-muted-foreground">今日简报尚未更新，下面是 {brief.date} 的内容。</p>
           )}

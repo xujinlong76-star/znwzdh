@@ -62,6 +62,15 @@ describe('signalHealthDisplay', () => {
     ).toEqual({ label: '持续不可达', tone: 'error' })
   })
 
+  it('最新结果为准：最新成功不报持续不可达，最新失败不报稳定可达', () => {
+    expect(
+      signalHealthDisplay({ ok: true, lastCheckedAt: 1, checks: 13, okRate: 0.15, trend: 'down' }),
+    ).toEqual({ label: '历史可达率低', tone: 'warn' })
+    expect(
+      signalHealthDisplay({ ok: false, lastCheckedAt: 1, checks: 20, okRate: 0.95, trend: 'stable' }),
+    ).toEqual({ label: '最近一次异常', tone: 'warn' })
+  })
+
   it('趋势不足只报当前状态，不造趋势', () => {
     expect(
       signalHealthDisplay({ ok: true, lastCheckedAt: 1, checks: 1, okRate: null, trend: null }),

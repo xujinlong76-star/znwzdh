@@ -99,9 +99,9 @@ describe('展示数字 == 实算（双口径显式化）', () => {
     expect(desc, '任一口径 <=0 必须退回原文案，绝不编数字').toMatch(/totalCollected <= 0 \|\| curatedNavigable <= 0\) return rawDescription/)
     // (c) 反向禁硬编码：合成模板的数字位置只能是插值，不得出现字面量数字
     expect(desc).toMatch(/收录 \$\{totalCollected\} 个网站/)
-    expect(desc).toMatch(/精选 \$\{curatedNavigable\} 个可导航/)
+    expect(desc).toMatch(/精选 \$\{curatedNavigable\} 个常用入口/)
     expect(desc, '双口径模板中不得写死站点数').not.toMatch(/收录 \d{2,} 个网站/)
-    expect(desc, '精选模板中不得写死站点数').not.toMatch(/精选 \d{2,} 个可导航/)
+    expect(desc, '精选模板中不得写死站点数').not.toMatch(/精选 \d{2,} 个常用入口/)
     expect(home, 'page.tsx 不得写死收录数进 description').not.toMatch(/收录 \d{3,} 个网站/)
 
     // (d) 既有语义保留：descendantSiteCounts 与 similar-hub 的运行时读取

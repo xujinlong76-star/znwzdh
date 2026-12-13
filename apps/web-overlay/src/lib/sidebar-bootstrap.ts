@@ -16,7 +16,7 @@ export const SIDEBAR_PREPAINT_SCRIPT = [
   'var saved=window.localStorage.getItem(k);',
   'var collapsed=false;',
   "if(saved==='1'){collapsed=true;}",
-  "else if(saved!=='0'&&window.matchMedia&&window.matchMedia('(min-width: 1024px) and (max-width: 1279px)').matches){collapsed=true;}",
+  "else if(saved!=='0'&&window.matchMedia&&window.matchMedia('(min-width: 1024px) and (max-width: 1439px)').matches){collapsed=true;}",
   "document.documentElement.setAttribute('data-sidebar-collapsed',collapsed?'true':'false');",
   '}catch(e){}',
   '})();',

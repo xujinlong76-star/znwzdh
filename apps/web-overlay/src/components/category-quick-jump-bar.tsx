@@ -40,7 +40,34 @@ export function CategoryQuickJumpBar({
   onToggleAllCollapsed,
 }: CategoryQuickJumpBarProps) {
   const [activeId, setActiveId] = useState<string>('')
+  const [headroomHidden, setHeadroomHidden] = useState(false)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+
+  // 2026-12-13 细则 #4（Headroom 模式）：平板/中屏下滑时自动隐藏横向分类条、微幅上滑立刻重现，把垂直视口全留给卡片
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    let lastY = window.scrollY
+    let ticking = false
+    const onScroll = () => {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(() => {
+        ticking = false
+        const y = window.scrollY
+        const delta = y - lastY
+        if (y <= 80) {
+          setHeadroomHidden(false)
+        } else if (delta > 10 && y > 120) {
+          setHeadroomHidden(true)
+        } else if (delta < -6) {
+          setHeadroomHidden(false)
+        }
+        lastY = y
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   // 监听可视区域内的分类区块 (Scroll Spy)
   useEffect(() => {
@@ -121,8 +148,10 @@ export function CategoryQuickJumpBar({
   return (
     <nav
       aria-label="分类快捷直达"
+      data-headroom-hidden={headroomHidden ? 'true' : 'false'}
       className={cn(
-        "static lg:sticky top-14 z-20 bg-background/90 dark:bg-background/85 backdrop-blur-md border-b border-border/40 py-1.5 px-3 sm:px-6 shadow-2xs transition-all",
+        "sticky top-14 z-20 bg-background/90 dark:bg-background/85 backdrop-blur-md border-b border-border/40 py-1.5 px-3 sm:px-6 shadow-2xs transition-transform duration-200 will-change-transform",
+        headroomHidden && "-translate-y-full opacity-0 pointer-events-none",
         className
       )}
     >

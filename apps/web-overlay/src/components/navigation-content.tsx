@@ -1913,6 +1913,7 @@ export function NavigationContent({
             isEditingLayout={isEditingLayout}
             onOpenAiFinder={handleOpenAiFinder}
             unreadNotifications={unreadNotifications}
+            focusedCategoryTitle={focusedSubCategoryTitle || focusedCategory?.title || null}
           />
         )}
 
@@ -2052,6 +2053,7 @@ export function NavigationContent({
                   isEditingLayout={isEditingLayout}
                   onOpenAiFinder={handleOpenAiFinder}
                   unreadNotifications={unreadNotifications}
+                  focusedCategoryTitle={focusedSubCategoryTitle || focusedCategory?.title || null}
                 />
                 <div className="px-3 py-2 sm:px-6 md:px-8">
                   {renderHomeQuickToolsRow()}

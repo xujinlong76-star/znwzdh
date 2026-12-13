@@ -286,6 +286,8 @@ interface NavigationToolbarProps {
   unreadNotifications?: number
   /** 嵌入分类聚焦下拉抽屉时去掉 sticky，由外层抽屉承接定位与底色 */
   embedded?: boolean
+  /** 当前聚焦的分类/子分类名称：动态融入全局搜索占位词，消除分类条第二个放大镜 */
+  focusedCategoryTitle?: string | null
 }
 
 /**
@@ -323,8 +325,12 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   isEditingLayout = false,
   onOpenAiFinder,
   embedded = false,
+  focusedCategoryTitle = null,
 }: NavigationToolbarProps) {
   "use memo"
+  const searchPlaceholder = focusedCategoryTitle
+    ? `在「${focusedCategoryTitle}」中搜索，或按 Tab 搜全站…`
+    : '搜索站点、标签或拼音…'
   const hasTodayAlert = Boolean(todayBadge && (todayBadge.urgentCount > 0 || todayBadge.todayCount > 0))
   const { resolvedTheme, setTheme } = useTheme()
   // 移动端顶栏（2026-12-04 修订 P0-6）：<640 时搜索收为 40×40 图标钮，点开后搜索框占满整行
@@ -401,10 +407,10 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             </button>
           ) : null}
           <div className={cn('min-w-0 flex-1', mobileSearchOpen ? 'block' : 'hidden sm:block')}>
-            {/* 山羊胡三合一融合检索引擎（全站检索 × AI 找站 × 找相似） */}
+            {/* 山羊胡三合一融合检索引擎（全站检索 × AI 找站 × 找相似；聚焦单分类时动态透出分类作用域） */}
             <LazySearchPalette
               siteConfig={siteConfig}
-              placeholder="搜索站点、标签或拼音…"
+              placeholder={searchPlaceholder}
               onOpenDiscoveryDialog={onOpenAiFinder}
             />
           </div>
@@ -646,10 +652,16 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       <span className="font-medium text-foreground truncate">个性化偏好</span>
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onToggleSelectMode()} aria-pressed={selectionMode} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent sm:hidden">
+                  <DropdownMenuItem onClick={() => onToggleSelectMode()} aria-pressed={selectionMode} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent min-[1440px]:hidden">
                     <CheckSquare className="h-3.5 w-3.5 text-primary shrink-0" />
                     <span className="font-medium text-foreground truncate">多选模式 (M)</span>
                   </DropdownMenuItem>
+                  {onToggleDiyLayout ? (
+                    <DropdownMenuItem onClick={() => onToggleDiyLayout()} className="hidden md:flex lg:hidden items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <span className="font-medium text-foreground truncate">DIY 排版（桌面端体验更佳）</span>
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent sm:hidden">
                     {resolvedTheme === 'dark' ? (
                       <Moon className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
@@ -680,13 +692,13 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             <Button
               asChild
               variant="ghost"
-              className="relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5"
+              className="relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors min-[1440px]:w-auto min-[1440px]:flex-row min-[1440px]:gap-1.5 min-[1440px]:px-2.5"
               title="热榜：全站高频与新品趋势"
               aria-label="热榜"
             >
               <Link href="/hot">
                 <Flame className="h-4 w-4 shrink-0 text-amber-500" aria-hidden />
-                <span className="text-center text-[10px] leading-none whitespace-nowrap tracking-tight sm:text-xs sm:tracking-normal">
+                <span className="text-center text-[10px] leading-none whitespace-nowrap tracking-tight sm:hidden min-[1440px]:inline min-[1440px]:text-xs min-[1440px]:tracking-normal">
                   热榜
                 </span>
               </Link>
@@ -696,20 +708,20 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               asChild
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 hidden lg:inline-flex"
+              className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 hidden md:inline-flex"
             >
               <Link href="/me" title="用户中心" aria-label="用户中心">
                 <User className="h-4 w-4" />
               </Link>
             </Button>
 
-            {/* 多选模式（桌面端常驻，移动端收进探索菜单） */}
+            {/* 多选模式（Priority+ P2：宽屏 >=1440px 常驻，13 寸本与平板端收纳进「更多工具」下拉菜单） */}
             <IconTip label={selectionMode ? '退出多选模式（M）' : '多选模式：批量导出 / 复制 / 置顶（M）'}>
               <Button
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  'relative h-11 w-11 rounded-lg transition-colors hidden sm:inline-flex',
+                  'relative h-11 w-11 rounded-lg transition-colors hidden min-[1440px]:inline-flex',
                   selectionMode
                     ? 'text-primary bg-primary/10'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
@@ -769,7 +781,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   }
                 }}
                 className={cn(
-                  'relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5',
+                  'relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5 md:hidden lg:inline-flex',
                   isEditingLayout
                     ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-semibold'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',

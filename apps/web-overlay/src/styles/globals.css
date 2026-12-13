@@ -1147,6 +1147,6 @@ html[data-diy-editing="true"] [data-testid="global-floating-dock"] {
    仅作用于桌面端常驻侧栏（不作用于移动抽屉），水合后由 Sidebar 同步维护。 */
 @media (min-width: 1024px) {
   html[data-sidebar-collapsed="true"] [data-sidebar-desktop] {
-    width: 64px;
+    width: 68px;
   }
 }

@@ -1736,12 +1736,13 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       className="inline-flex h-7 items-center justify-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                                       aria-label={`在「${category.title}」内快速筛选`}
                                     >
-                                      <Search className="w-3.5 h-3.5" />
-                                      <span className="hidden text-[11px] xl:inline">类目筛选</span>
+                                      {/* 2026-12-13 细则 #3：取消分类条右侧第二个放大镜，改为筛选漏斗/滑块图标，全站只保留顶栏唯一搜索放大镜 */}
+                                      <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                                      <span className="hidden text-[11px] xl:inline">筛选</span>
                                     </button>
                                   </TooltipTrigger>
                                   <TooltipContent side="bottom" sideOffset={6}>
-                                    在「{category.title}」内快速筛选（不离开本页）
+                                    在「{category.title}」内按标签或关键词筛选（全局搜索请用顶部搜索框）
                                   </TooltipContent>
                                 </Tooltip>
                               )}

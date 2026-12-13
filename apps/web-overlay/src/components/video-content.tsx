@@ -1278,7 +1278,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         <h2 className="text-base font-bold tracking-tight flex items-center gap-2 text-violet-700 dark:text-violet-400">
                                             <Sparkles className="w-4 h-4 text-violet-500" />
                                             <span>猜你想学 · 协同精选</span>
-                                            <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-500 font-normal">
+                                            <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-700 font-normal">
                                                 基于技术栈与历史偏好
                                             </span>
                                         </h2>

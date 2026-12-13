@@ -95,14 +95,14 @@ export function UserCenterShell({
     <>
       <header
         data-testid="uc-topbar"
-        className="sticky top-0 z-30 h-14 border-b bg-white/95 backdrop-blur-sm"
+        className="sticky top-0 z-30 h-14 border-b bg-background/95 backdrop-blur-sm"
       >
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 lg:px-6">
           {renderNavLink({
             href: homeHref,
             'data-testid': 'uc-back-home',
             className:
-              'flex shrink-0 items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900',
+              'flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground',
             children: (
               <>
                 <span aria-hidden>←</span>
@@ -123,8 +123,8 @@ export function UserCenterShell({
                 'data-testid': `uc-nav-${item.key}`,
                 'aria-current': active ? 'page' : undefined,
                 className: active
-                  ? 'shrink-0 whitespace-nowrap rounded-full bg-slate-900 px-3 py-1.5 text-sm font-medium text-white shadow-xs'
-                  : 'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100',
+                  ? 'shrink-0 whitespace-nowrap rounded-full bg-foreground px-3 py-1.5 text-sm font-medium text-background shadow-xs'
+                  : 'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted',
                 children: item.label,
               })
             })}
@@ -144,15 +144,15 @@ export function UserCenterShell({
             {subTabs.map((tab) => {
               const active = tab.key === activeSubTab
               const className = active
-                ? 'shrink-0 whitespace-nowrap border-b-2 border-slate-900 px-3 py-2 text-sm font-medium text-slate-900'
-                : 'shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-slate-500 hover:text-slate-900'
+                ? 'shrink-0 whitespace-nowrap border-b-2 border-foreground px-3 py-2 text-sm font-medium text-foreground'
+                : 'shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground'
               const badge =
                 tab.badge === undefined ? null : (
                   <span
                     className={
                       active
-                        ? 'ml-1.5 rounded-full bg-slate-900/10 px-1.5 py-0.5 text-xs'
-                        : 'ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs'
+                        ? 'ml-1.5 rounded-full bg-foreground/10 px-1.5 py-0.5 text-xs'
+                        : 'ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs'
                     }
                   >
                     {tab.badge}

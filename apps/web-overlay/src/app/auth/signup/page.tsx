@@ -74,6 +74,7 @@ function SignUpInner() {
         // 超时兜底：接口挂住时不能无限「注册中」（桌面深测空提交 >20s 超时）
         signal: AbortSignal.timeout(15_000),
         headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           username: username.trim(),
           email: email.trim(),
@@ -143,7 +144,7 @@ function SignUpInner() {
             <div className="relative w-10 h-10 overflow-hidden rounded-xl border border-border shadow-md">
               <img src="/icons/icon-192.png" alt="Logo" className="object-cover w-full h-full" />
             </div>
-            <span className="text-xl font-bold tracking-tight">注册山羊胡账号</span>
+            {/* 移动端品牌行只留 logo，标题单份走 CardTitle（曾与卡片标题同屏重复） */}
           </div>
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">

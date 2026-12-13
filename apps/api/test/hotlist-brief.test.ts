@@ -411,6 +411,13 @@ describe("开场白锚定校验", () => {
     expect(anchoredOpening("早上好喵，今天最火的是某明星宣布结婚的消息，快去看看吧", payload)).toBeNull();
   });
 
+  it("结构化字段名以标签形态混入的输出被丢弃", () => {
+    expect(
+      anchoredOpening("recentProgress: 商场看中羽绒服网上便宜一千，interpretation: 热度回升", payload),
+    ).toBeNull();
+    expect(anchoredOpening("hot：商场看中羽绒服网上便宜一千正在热议", payload)).toBeNull();
+  });
+
   it("带链接/过长的输出被丢弃", () => {
     expect(anchoredOpening("看这里 https://example.com 商场看中羽绒服网上便宜一千", payload)).toBeNull();
     expect(anchoredOpening("商场看中羽绒服网上便宜一千".repeat(10), payload)).toBeNull();

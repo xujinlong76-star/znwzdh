@@ -31,6 +31,11 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
           '/admin',
           '/api/',
           '/s/',
+          // 2026-12-13：/search 的组合筛选页（tag × category × f_* 参数）是
+          // 无限参数空间。实测 GPTBot/ClaudeBot 半天刷了 2.6 万次，每次都是
+          // 一次完整 SSR + 中枢查询，把 2 核机器 load 拉到 4。搜索结果页
+          // 本来就不该进索引，直接禁抓；nginx 侧另有同规则的 403/限流兜底。
+          '/search',
         ],
       },
     ],

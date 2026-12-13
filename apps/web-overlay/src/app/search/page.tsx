@@ -130,15 +130,17 @@ async function SearchBody({ searchParams }: SearchPageProps) {
       : Promise.resolve({ result: null, failed: false, unavailable: [], plugins: null }),
     // 分面分布按当前作用域统计：分类内只统计该分类，避免给出「点了一定空」的选项。
     // 取数失败返回 null → 整块不渲染，不阻塞结果。
+    // 2026-12-13：附加块加 3s 超时——中枢慢时不让分面拖住整页（主查询仍 10s）
     hubGet<{ facets?: FacetGroup[] }>(
       '/api/facets' + (category ? '?categoryId=' + encodeURIComponent(category) : ''),
       60,
+      3000,
     ),
     // 零结果救援的「今日热榜」：与 /hot 页同一榜单（/api/rank/trending，60s 缓存）。
     // 只在有筛选条件时取——空搜索页不渲染零结果区，取了也是浪费一次中枢往返；
     // 取数失败（null）时推荐区整块不渲染，零结果页退回原有出口。
     hasFilter
-      ? hubGet<{ hits: RankHit[] }>('/api/rank/trending?limit=6', 60)
+      ? hubGet<{ hits: RankHit[] }>('/api/rank/trending?limit=6', 60, 3000)
       : Promise.resolve(null),
     // U-183：分类中文名与上面三路并行取（仅 category 非空时调用，3600s 缓存）。
     category ? loadCategories(3600) : Promise.resolve(null),
@@ -147,7 +149,7 @@ async function SearchBody({ searchParams }: SearchPageProps) {
     // 取了也是浪费一次中枢往返；取数失败（null）时热词区整块不渲染。
     hasFilter
       ? Promise.resolve(null)
-      : hubGet<{ hotwords?: string[] }>('/api/search/hotwords', 60),
+      : hubGet<{ hotwords?: string[] }>('/api/search/hotwords', 60, 3000),
     // 外链权重策略与首页卡片同源（站点级设置，缺省 nofollow），并入同一批次消除尾随串行 await。
     readSiteSettings(),
   ])

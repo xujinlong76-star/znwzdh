@@ -77,6 +77,8 @@ async function fetchCompareItems(
   siteIds: string[],
 ): Promise<{ items: ComparisonItem[]; mode: CompareMode }> {
   const token = getApiToken()
+  // 2026-12-13：加 8s 超时——中枢慢时此前无界等待，/compare 实测拖到 13.7s。
+  // 超时按「诚实错误」呈现，不无限转圈。
   const res = await fetch(
     hubUrl('/api/compare?siteIds=' + siteIds.map(encodeURIComponent).join(',')),
     {
@@ -84,6 +86,7 @@ async function fetchCompareItems(
         Accept: 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
+      signal: AbortSignal.timeout(8000),
     },
   )
   if (!res.ok) {

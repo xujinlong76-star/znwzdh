@@ -405,15 +405,20 @@ export function describeLinkPackSnapshot(publishedAt: number | null): string {
   return `快照版 · 发布于 ${formatPackDate(publishedAt)} · 内容不再更新`
 }
 
-// 链接包发布日期格式化：按用户本地日期显示 YYYY-MM-DD（不用 UTC，避免北京时间凌晨被算成前一天）
+// 链接包发布日期格式化：固定按站点时区（Asia/Shanghai）输出 YYYY-MM-DD
 export function formatPackDate(publishedAt: number): string {
-  // 按用户本地日期显示：toISOString 是 UTC，北京时间凌晨 0–8 点发布的包
-  // 会被算成前一天（例如 11 月 13 日 01:00 CST → UTC 11 月 12 日）。
-  const d = new Date(publishedAt)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+  // 必须与服务端时区无关：SSR 容器跑在 UTC，客户端在 CST，用本地 getFullYear
+  // 会让同一时间戳渲染成两个日期（2026-11-23 / 2026-11-24），插件详情页据此
+  // 稳定触发 React 水合不匹配（#418）。这里显式锁站点时区，两端取值一致。
+  // 也不用 toISOString：那是 UTC，北京时间凌晨 0–8 点发布的包会被算成前一天。
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(publishedAt))
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${pick('year')}-${pick('month')}-${pick('day')}`
 }
 
 /* ------------------------------------------------------------------ *

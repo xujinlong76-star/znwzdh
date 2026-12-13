@@ -288,10 +288,11 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     // 6. Schema.org VideoObject JSON-LD
     const videoSchema = useMemo(() => {
         if (!selectedVideo) return null
-        return generateVideoObjectSchema(
-            selectedVideo,
-            typeof window !== 'undefined' ? window.location.origin : 'https://localhost:3000'
-        )
+        // 只在浏览器端生成：这里没有真实 origin 可用时，硬编码 localhost 会把
+        // @id 指向不存在的域名（2026-12-13 线上实测 SSR 里就是 localhost:3000）。
+        // 数据本身来自客户端取数，服务端也拿不到 selectedVideo，跳过不损失 SEO。
+        if (typeof window === 'undefined') return null
+        return generateVideoObjectSchema(selectedVideo, window.location.origin)
     }, [selectedVideo])
 
     // 代码演练沙箱与笔记剪藏

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import type { NavigationSubItem, SiteAction, SiteLiveMetrics, SiteRelation } from '@/types/navigation'
 import {
   Dialog,
@@ -25,7 +25,7 @@ import { buildWaybackSnapshotUrl } from '@/lib/wayback-resolver'
 import { healthDotClass, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
 import {
-  prefetchSiteAlternatives,
+  useAlternativesPrefetch,
   useSiteAlternatives,
   type AlternativeSite,
   type AlternativesStrategy,
@@ -100,6 +100,79 @@ function SimilarityBadge({
   )
 }
 
+/**
+ * 抽屉内单条平替卡片。
+ * 只给左侧「原地查看」主体绑定静默预取（hover/focus 150ms 后预取下一级），
+ * 右侧 ↗ 是外链直达，用户并不想在这里打开速览，不该浪费一次请求。
+ */
+function AlternativeRow({
+  alt,
+  strategy,
+  onInspect,
+}: {
+  alt: AlternativeSite
+  strategy: AlternativesStrategy | null
+  onInspect: (alt: AlternativeSite) => void
+}) {
+  const { prefetchProps, cancelPrefetch } = useAlternativesPrefetch(alt.id)
+
+  return (
+    <div className="flex items-center justify-between gap-2 p-3 rounded-xl border border-border/60 bg-card hover:border-cyan-500/40 transition-all shadow-2xs group">
+      <button
+        type="button"
+        {...prefetchProps}
+        onClick={() => {
+          // 已由抽屉接管，不必再等防抖计时器
+          cancelPrefetch()
+          onInspect(alt)
+        }}
+        className="flex items-start gap-2.5 min-w-0 flex-1 text-left"
+        title={`查看 ${alt.title} 的速览与平替`}
+      >
+        <span className="w-10 h-10 shrink-0 rounded-xl bg-muted/60 border border-border/50 flex items-center justify-center p-1.5">
+          <SiteFavicon
+            title={alt.title}
+            url={alt.url}
+            icon={alt.icon ?? undefined}
+            className="w-full h-full object-contain"
+          />
+        </span>
+        <span className="min-w-0 flex-1 space-y-1">
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold truncate group-hover:text-cyan-600 transition-colors">
+              {alt.title}
+            </span>
+            <SimilarityBadge alt={alt} strategy={strategy} />
+            {alt.pricing && (
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                {alt.pricing}
+              </span>
+            )}
+          </span>
+          {alt.description && (
+            <span className="block text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+              {alt.description}
+            </span>
+          )}
+        </span>
+      </button>
+      <Button
+        size="icon"
+        variant="ghost"
+        className="h-11 w-11 rounded-lg shrink-0"
+        onClick={() => {
+          if (!isSafeHttpUrl(alt.url)) return
+          window.open(alt.url, '_blank', 'noopener,noreferrer')
+        }}
+        title={`直达 ${alt.title}`}
+        aria-label={`访问 ${alt.title}`}
+      >
+        <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-foreground" aria-hidden />
+      </Button>
+    </div>
+  )
+}
+
 interface SitePeekDialogProps {
   item: NavigationSubItem | null
   open: boolean
@@ -157,6 +230,8 @@ export function SitePeekDialog({
    */
   const [overrideItem, setOverrideItem] = useState<NavigationSubItem | null>(null)
   const [alternativesTrail, setAlternativesTrail] = useState<NavigationSubItem[]>([])
+  /** 弹窗内容区（DialogContent 自身即滚动容器）：换站时回到顶部 */
+  const scrollRef = useRef<HTMLDivElement>(null)
   const item = overrideItem ?? itemProp
 
   // 外部换站或关窗：连跳栈与覆盖项一并作废，避免下次打开还是上一轮的站
@@ -506,6 +581,8 @@ export function SitePeekDialog({
       tags: alt.tags,
     })
     setShowIframe(false)
+    // 换站后内容整体变化，滚动条留在原位会让人看到「半个新站」
+    scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' })
   }
 
   /** 顶部「返回上一站」：出栈即回，平替结果命中 Hook 的内存缓存，不会重新闪骨架屏 */
@@ -516,6 +593,7 @@ export function SitePeekDialog({
       return prev.slice(0, -1)
     })
     setShowIframe(false)
+    scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' })
   }
 
   // iframe 预览源：非法 URL 直接不渲染（safeSrc 返回 undefined）
@@ -531,6 +609,7 @@ export function SitePeekDialog({
       }}
     >
       <DialogContent
+        ref={scrollRef}
         onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100%-2rem)] max-w-2xl max-h-[calc(100dvh-2.5rem)] overflow-y-auto p-4 sm:p-7 glass-surface subtle-mesh border-border/80 shadow-2xl rounded-2xl">
         <DialogHeader className="space-y-3 pb-3 border-b border-border/50 pr-8 sm:pr-10">
@@ -1056,59 +1135,12 @@ export function SitePeekDialog({
           ) : alternatives.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {alternatives.map((alt) => (
-                <div
+                <AlternativeRow
                   key={alt.id}
-                  className="flex items-center justify-between gap-2 p-3 rounded-xl border border-border/60 bg-card hover:border-cyan-500/40 transition-all shadow-2xs group"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleInspectAlternative(alt)}
-                    onMouseEnter={() => prefetchSiteAlternatives(alt.id)}
-                    onFocus={() => prefetchSiteAlternatives(alt.id)}
-                    className="flex items-start gap-2.5 min-w-0 flex-1 text-left"
-                    title={`查看 ${alt.title} 的速览与平替`}
-                  >
-                    <span className="w-10 h-10 shrink-0 rounded-xl bg-muted/60 border border-border/50 flex items-center justify-center p-1.5">
-                      <SiteFavicon
-                        title={alt.title}
-                        url={alt.url}
-                        icon={alt.icon ?? undefined}
-                        className="w-full h-full object-contain"
-                      />
-                    </span>
-                    <span className="min-w-0 flex-1 space-y-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-semibold truncate group-hover:text-cyan-600 transition-colors">
-                          {alt.title}
-                        </span>
-                        <SimilarityBadge alt={alt} strategy={alternativesStrategy} />
-                        {alt.pricing && (
-                          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                            {alt.pricing}
-                          </span>
-                        )}
-                      </span>
-                      {alt.description && (
-                        <span className="block text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                          {alt.description}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-11 w-11 rounded-lg shrink-0"
-                    onClick={() => {
-                      if (!isSafeHttpUrl(alt.url)) return
-                      window.open(alt.url, '_blank', 'noopener,noreferrer')
-                    }}
-                    title={`直达 ${alt.title}`}
-                    aria-label={`访问 ${alt.title}`}
-                  >
-                    <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-foreground" aria-hidden />
-                  </Button>
-                </div>
+                  alt={alt}
+                  strategy={alternativesStrategy}
+                  onInspect={handleInspectAlternative}
+                />
               ))}
             </div>
           ) : (

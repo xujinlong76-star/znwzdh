@@ -15,6 +15,7 @@ import {
 } from '@/components/site-item-shell'
 import { Eye, EyeOff, Star, Zap, Pin, Copy, ArrowUpToLine, Globe, ArrowUpRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAlternativesPrefetch } from '@/hooks/use-site-alternatives'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { healthDotClass, siteHealthTitle } from '@/lib/site-health'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
@@ -134,6 +135,10 @@ function CardHealthDot({ controller, narrowOnly = false }: { controller: SiteIte
 
 function IconWallItemView({ controller }: { controller: SiteItemController }) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替（与 NavigationCard 同一套 Hook，行为一致）
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    controller.item.hubId ?? controller.item.id,
+  )
   const {
     item,
     hostname,
@@ -203,9 +208,11 @@ function IconWallItemView({ controller }: { controller: SiteItemController }) {
             className="h-6 w-6 rounded-full border border-border/60 bg-background/90 text-muted-foreground shadow-2xs backdrop-blur-sm hover:text-foreground"
             title="速览与行动 (Space)"
             aria-label={`速览与行动：${item.title}`}
+            {...peekPrefetchProps}
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              cancelPeekPrefetch()
               onPeek?.(item)
             }}
           >
@@ -270,6 +277,10 @@ function IconWallItemView({ controller }: { controller: SiteItemController }) {
  */
 function ListRowItemView({ controller }: { controller: SiteItemController }) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替（与 NavigationCard 同一套 Hook，行为一致）
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    controller.item.hubId ?? controller.item.id,
+  )
   const {
     item,
     hostname,
@@ -460,9 +471,11 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
               className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
               title="速览与行动"
               aria-label={`速览与行动：${item.title}`}
+              {...peekPrefetchProps}
               onClick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
+                cancelPeekPrefetch()
                 onPeek?.(item)
               }}
             >
@@ -513,6 +526,10 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
  */
 function MinimalChipItemView({ controller }: { controller: SiteItemController }) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替（与 NavigationCard 同一套 Hook，行为一致）
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    controller.item.hubId ?? controller.item.id,
+  )
   const {
     item,
     isPinnedInCategory,
@@ -589,9 +606,11 @@ function MinimalChipItemView({ controller }: { controller: SiteItemController })
               className="pointer-events-none absolute right-7 top-1/2 z-30 hidden h-6 w-6 -translate-y-1/2 rounded-full border border-border/60 bg-card/95 text-muted-foreground opacity-0 shadow-xs backdrop-blur-md transition-opacity hover:bg-accent hover:text-foreground sm:inline-flex sm:group-hover/card:pointer-events-auto sm:group-hover/card:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100"
               title="速览与行动 (Space)"
               aria-label={`速览与行动：${item.title}`}
+              {...peekPrefetchProps}
               onClick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
+                cancelPeekPrefetch()
                 onPeek?.(item)
               }}
             >
@@ -614,6 +633,10 @@ function MinimalChipItemView({ controller }: { controller: SiteItemController })
  */
 function DirectoryRowItemView({ controller }: { controller: SiteItemController }) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替（与 NavigationCard 同一套 Hook，行为一致）
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    controller.item.hubId ?? controller.item.id,
+  )
   const {
     item,
     isPinnedInCategory,
@@ -700,9 +723,11 @@ function DirectoryRowItemView({ controller }: { controller: SiteItemController }
             className="h-6 w-6 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             title="速览与行动"
             aria-label={`速览与行动：${item.title}`}
+            {...peekPrefetchProps}
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              cancelPeekPrefetch()
               onPeek?.(item)
             }}
           >
@@ -737,6 +762,10 @@ function DirectoryRowItemView({ controller }: { controller: SiteItemController }
  */
 function BentoTileItemView({ controller }: { controller: SiteItemController }) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替（与 NavigationCard 同一套 Hook，行为一致）
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    controller.item.hubId ?? controller.item.id,
+  )
   const {
     item,
     hostname,
@@ -834,9 +863,11 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
                   className="h-6 w-6 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                   title="速览与行动 (Space)"
                   aria-label={`速览与行动：${item.title}`}
+                  {...peekPrefetchProps}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
+                    cancelPeekPrefetch()
                     onPeek?.(item)
                   }}
                 >
@@ -910,6 +941,10 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
  */
 function GlassDockItemView({ controller }: { controller: SiteItemController }) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替（与 NavigationCard 同一套 Hook，行为一致）
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    controller.item.hubId ?? controller.item.id,
+  )
   const {
     item,
     hostname,
@@ -968,9 +1003,11 @@ function GlassDockItemView({ controller }: { controller: SiteItemController }) {
             className="h-6 w-6 rounded-full border border-border/60 bg-background/95 text-muted-foreground shadow-2xs hover:text-foreground"
             title="速览与行动 (Space)"
             aria-label={`速览与行动：${item.title}`}
+            {...peekPrefetchProps}
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              cancelPeekPrefetch()
               onPeek?.(item)
             }}
           >
@@ -1041,6 +1078,10 @@ function GlassDockItemView({ controller }: { controller: SiteItemController }) {
  */
 function MagazineCardItemView({ controller }: { controller: SiteItemController }) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替（与 NavigationCard 同一套 Hook，行为一致）
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    controller.item.hubId ?? controller.item.id,
+  )
   const {
     item,
     hostname,
@@ -1198,9 +1239,11 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
                   className="h-6 w-6 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                   title="速览与行动 (Space)"
                   aria-label={`速览与行动：${item.title}`}
+                  {...peekPrefetchProps}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
+                    cancelPeekPrefetch()
                     onPeek?.(item)
                   }}
                 >
@@ -1238,6 +1281,10 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
  */
 function TerminalRowItemView({ controller }: { controller: SiteItemController }) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替（与 NavigationCard 同一套 Hook，行为一致）
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    controller.item.hubId ?? controller.item.id,
+  )
   const {
     item,
     hostname,
@@ -1344,9 +1391,11 @@ function TerminalRowItemView({ controller }: { controller: SiteItemController })
             className="h-6 w-6 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
             title="速览与行动"
             aria-label={`速览与行动：${item.title}`}
+            {...peekPrefetchProps}
             onClick={(e) => {
               e.preventDefault()
               e.stopPropagation()
+              cancelPeekPrefetch()
               onPeek?.(item)
             }}
           >

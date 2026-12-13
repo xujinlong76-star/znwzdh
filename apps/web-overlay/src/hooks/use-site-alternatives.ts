@@ -9,10 +9,13 @@
  * 收敛成 strategy 一并交给 UI——**不能把兜底结果伪装成语义相似度**。
  *
  * 设计要点：
- * - 内存缓存（5 分钟 TTL）：速览弹窗里连跳平替再「返回上一站」时零请求、零骨架屏。
- * - AbortController：快速连跳时后发的请求会取消前一个，避免慢请求覆盖新站点。
- * - error + retry()：失败不写缓存，点重试清缓存并重新发请求。
- * - initialData：父级已有预取结果时零延迟直出，不发请求。
+ * - 内存缓存（5 分钟 TTL，与后端 Cache-Control: max-age=300 对齐；上限 100 条 FIFO）：
+ *   连跳平替再「返回上一站」时零请求、零骨架屏。
+ * - 同 key 请求合并：预取与弹窗前后脚打同一接口时只发一次。
+ * - 首帧同步读缓存：命中预取时首帧就有数据，不会闪一帧骨架屏。
+ * - requestKey 判定：切到未缓存的站点时首帧直接进骨架屏，绝不残留上一站的旧列表。
+ * - error + retry()：失败不写缓存，点重试清缓存重发。
+ * - 省流量模式（saveData）下跳过静默预取。
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -40,16 +43,43 @@ export type AlternativesStrategy = 'semantic_manifold' | 'category_fallback'
 interface CacheEntry {
   items: AlternativeSite[]
   strategy: AlternativesStrategy
-  at: number
+  expiresAt: number
 }
 
 const CACHE_TTL = 5 * 60 * 1000
+/** 长会话挂着页面时，缓存不能只增不减 */
+const MAX_CACHE_ENTRIES = 100
+
 const cache = new Map<string, CacheEntry>()
 /**
  * 同一 key 的进行中请求：预取和弹窗 Hook 经常前后脚打同一接口（hover 后立刻点开），
  * 合并成一个 Promise，避免同一次交互发两三个重复请求。
  */
 const pending = new Map<string, Promise<CacheEntry>>()
+
+function buildCacheKey(siteId: string, limit: number): string {
+  return `${siteId}:${limit}`
+}
+
+/** 取未过期缓存；过期项顺手删除，避免 Map 里长期留死条目 */
+function getFreshCacheEntry(key: string): CacheEntry | null {
+  const entry = cache.get(key)
+  if (!entry) return null
+  if (Date.now() >= entry.expiresAt) {
+    cache.delete(key)
+    return null
+  }
+  return entry
+}
+
+/** 写入并做 FIFO 淘汰（Map 迭代顺序即插入顺序） */
+function setCacheEntry(key: string, entry: CacheEntry): void {
+  if (!cache.has(key) && cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value
+    if (oldest) cache.delete(oldest)
+  }
+  cache.set(key, entry)
+}
 
 /** 中枢 facets.pricing 数组 → 中文定价标签（取第一个可识别的） */
 function toPricing(facets: unknown): AlternativeSite['pricing'] {
@@ -66,7 +96,7 @@ function toPricing(facets: unknown): AlternativeSite['pricing'] {
 }
 
 /** 解析中枢响应；坏条目（缺 id/url）直接丢弃，不让脏数据进 UI */
-function parsePayload(payload: unknown): CacheEntry {
+function parsePayload(payload: unknown): Omit<CacheEntry, 'expiresAt'> {
   const data = payload as {
     hits?: unknown
     semanticAvailable?: unknown
@@ -105,44 +135,99 @@ function parsePayload(payload: unknown): CacheEntry {
       sameCategory: hit?.sameCategory === true,
     })
   }
-  return { items, strategy, at: Date.now() }
+  return { items, strategy }
 }
 
-/** 发起（或复用）一次平替请求；成功后写缓存 */
+/** 发起（或复用）一次平替请求；成功后写缓存。失败不写，交由调用方决定是否提示 */
 function loadAlternatives(siteId: string, limit: number): Promise<CacheEntry> {
-  const key = `${siteId}:${limit}`
+  const key = buildCacheKey(siteId, limit)
   const existing = pending.get(key)
   if (existing) return existing
-  const task = fetch(`/api/hub/rank/alternatives/${encodeURIComponent(siteId)}?limit=${limit}`)
+
+  const task = fetch(`/api/hub/rank/alternatives/${encodeURIComponent(siteId)}?limit=${limit}`, {
+    headers: { Accept: 'application/json' },
+  })
     .then(async (res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       return (await res.json()) as unknown
     })
     .then((payload) => {
-      const entry = parsePayload(payload)
-      cache.set(key, entry)
+      const entry: CacheEntry = { ...parsePayload(payload), expiresAt: Date.now() + CACHE_TTL }
+      setCacheEntry(key, entry)
       return entry
     })
     .finally(() => {
       pending.delete(key)
     })
+
   pending.set(key, task)
   return task
 }
 
+/** 浏览器省流量模式检测（非标准 API，缺失时按未开启处理） */
+function isSaveDataEnabled(): boolean {
+  if (typeof navigator === 'undefined') return false
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  return conn?.saveData === true
+}
+
 /**
- * 静默预取：卡片/列表行的 hover、focus 时先打一枪，把结果写进同一份内存缓存。
- * 用户真正点开时 Hook 直接命中缓存，连骨架屏都不闪。
- * 失败静默丢弃（预取不该产生任何可见错误），也不清缓存。
+ * 静默预取：命中缓存或已有在途请求时直接跳过；失败静默丢弃且不污染缓存。
+ * 调用方负责防抖（见 useAlternativesPrefetch），避免鼠标快速划过时连发请求。
  */
 export function prefetchSiteAlternatives(siteId: string, limit = 4): void {
-  if (!siteId || typeof window === 'undefined') return
-  const key = `${siteId}:${limit}`
-  const cached = cache.get(key)
-  if (cached && Date.now() - cached.at < CACHE_TTL) return
-  void loadAlternatives(siteId, limit).catch(() => {
+  const cleanId = siteId.trim()
+  if (!cleanId || typeof window === 'undefined') return
+  if (isSaveDataEnabled()) return
+
+  const key = buildCacheKey(cleanId, limit)
+  if (getFreshCacheEntry(key) || pending.has(key)) return
+
+  void loadAlternatives(cleanId, limit).catch(() => {
     /* 预取失败走正常打开流程，不打扰用户 */
   })
+}
+
+/**
+ * 通用 150ms 防抖静默预取 Hook（卡片按钮与抽屉平替行共用）。
+ * 鼠标移出、失焦、点击或组件卸载都会清掉定时器，所以「快速划过」不会发请求。
+ */
+export function useAlternativesPrefetch(
+  siteId: string,
+  options: { delayMs?: number; limit?: number } = {},
+) {
+  const { delayMs = 150, limit = 4 } = options
+  const timerRef = useRef<number | null>(null)
+
+  const cancelPrefetch = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
+
+  const schedulePrefetch = useCallback(() => {
+    cancelPrefetch()
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null
+      prefetchSiteAlternatives(siteId, limit)
+    }, delayMs)
+  }, [cancelPrefetch, delayMs, limit, siteId])
+
+  // 换站点或卸载（切分类、关弹窗）时不留残定时器
+  useEffect(() => {
+    return cancelPrefetch
+  }, [cancelPrefetch, siteId])
+
+  return {
+    prefetchProps: {
+      onMouseEnter: schedulePrefetch,
+      onMouseLeave: cancelPrefetch,
+      onFocus: schedulePrefetch,
+      onBlur: cancelPrefetch,
+    },
+    cancelPrefetch,
+  }
 }
 
 export interface UseSiteAlternativesOptions {
@@ -161,6 +246,15 @@ export interface UseSiteAlternativesResult {
   retry: () => void
 }
 
+interface FetchState {
+  key: string | null
+  items: AlternativeSite[]
+  strategy: AlternativesStrategy | null
+  error: string | null
+}
+
+const EMPTY_STATE: FetchState = { key: null, items: [], strategy: null, error: null }
+
 /**
  * @param siteId 当前查看的站点 id；弹窗关闭时传 null，不发请求
  */
@@ -170,82 +264,86 @@ export function useSiteAlternatives(
 ): UseSiteAlternativesResult {
   const { limit = 4, initialData, initialStrategy } = options
 
-  const [alternatives, setAlternatives] = useState<AlternativeSite[]>(initialData ?? [])
-  const [strategy, setStrategy] = useState<AlternativesStrategy | null>(initialStrategy ?? null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const [retryToken, setRetryToken] = useState(0)
-  /** 上一次请求过的站点：切站点时先清空旧列表，避免把上一个站的平替画在新站名下 */
-  const lastSiteRef = useRef<string | null>(null)
+  const [fetchState, setFetchState] = useState<FetchState>(EMPTY_STATE)
+
+  const cacheKey = siteId ? buildCacheKey(siteId, limit) : null
+  /** 重试要绕过缓存拿到新结果，所以请求键里带上重试次数 */
+  const requestKey = cacheKey ? `${cacheKey}#${retryToken}` : null
+  /** 渲染期同步读缓存：命中预取时首帧就有数据，不会闪一帧骨架屏 */
+  const syncHit = cacheKey ? getFreshCacheEntry(cacheKey) : null
+  const hasInitialData = Boolean(initialData && initialData.length > 0 && retryToken === 0)
 
   const retry = useCallback(() => {
     if (!siteId) return
-    cache.delete(`${siteId}:${limit}`)
+    cache.delete(buildCacheKey(siteId, limit))
     setRetryToken((prev) => prev + 1)
   }, [siteId, limit])
 
   useEffect(() => {
-    if (!siteId) {
-      setAlternatives([])
-      setStrategy(null)
-      setLoading(false)
-      setError(null)
-      lastSiteRef.current = null
-      return
-    }
-
-    if (lastSiteRef.current !== siteId) {
-      lastSiteRef.current = siteId
-      setAlternatives([])
-      setStrategy(null)
-    }
-
-    const cacheKey = `${siteId}:${limit}`
-
-    // 1. 命中缓存（含重试之后的成功结果）：直出，不再发请求
-    const cached = cache.get(cacheKey)
-    if (cached && Date.now() - cached.at < CACHE_TTL) {
-      setAlternatives(cached.items)
-      setStrategy(cached.strategy)
-      setLoading(false)
-      setError(null)
-      return
-    }
-
-    // 2. 父级预取数据：仅首次使用，重试后必须走网络拿最新结果
-    if (retryToken === 0 && initialData && initialData.length > 0) {
-      setAlternatives(initialData)
-      setStrategy(initialStrategy ?? 'semantic_manifold')
-      setLoading(false)
-      setError(null)
-      return
-    }
-
-    setLoading(true)
-    setError(null)
+    if (!siteId || !requestKey) return
+    // 缓存命中 / 外部预置数据：无需发请求
+    if (syncHit || hasInitialData) return
 
     let cancelled = false
     loadAlternatives(siteId, limit)
       .then((entry) => {
         if (cancelled) return
-        setAlternatives(entry.items)
-        setStrategy(entry.strategy)
-        setError(null)
-        setLoading(false)
+        setFetchState({ key: requestKey, items: entry.items, strategy: entry.strategy, error: null })
       })
       .catch((err: unknown) => {
         if (cancelled) return
-        setAlternatives([])
-        setStrategy(null)
-        setError(err instanceof Error ? err.message : '网络请求异常')
-        setLoading(false)
+        setFetchState({
+          key: requestKey,
+          items: [],
+          strategy: null,
+          error: err instanceof Error ? err.message : '网络请求异常',
+        })
       })
 
-    // 只丢弃本组件的状态写入，不中断共享请求：预取与另一个消费方可能还在等同一份数据
+    // 只丢弃本组件的状态写入，不中断共享请求：另一个消费方可能还在等同一份数据
     return () => {
       cancelled = true
     }
-  }, [siteId, limit, retryToken, initialData, initialStrategy])
+  }, [siteId, limit, requestKey, syncHit, hasInitialData])
 
-  return { alternatives, strategy, loading, error, retry }
+  // 1. 未指定站点（弹窗关闭）：空态、不 loading
+  if (!siteId || !requestKey) {
+    return { alternatives: [], strategy: null, loading: false, error: null, retry }
+  }
+
+  // 2. 命中缓存（含预取）：首帧直出
+  if (syncHit) {
+    return {
+      alternatives: syncHit.items,
+      strategy: syncHit.strategy,
+      loading: false,
+      error: null,
+      retry,
+    }
+  }
+
+  // 3. 外部预置数据
+  if (hasInitialData && initialData) {
+    return {
+      alternatives: initialData,
+      strategy: initialStrategy ?? 'semantic_manifold',
+      loading: false,
+      error: null,
+      retry,
+    }
+  }
+
+  // 4. 当前站点还没有结果：立即判定为 loading，列表为空 —— 不把上一站的旧列表带过来
+  if (fetchState.key !== requestKey) {
+    return { alternatives: [], strategy: null, loading: true, error: null, retry }
+  }
+
+  return {
+    alternatives: fetchState.items,
+    strategy: fetchState.strategy,
+    loading: false,
+    error: fetchState.error,
+    retry,
+  }
 }

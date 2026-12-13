@@ -14,7 +14,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { Eye, EyeOff, Star, Zap, Pin, Info, Copy, ArrowUpToLine, GripVertical, Check, ExternalLink } from 'lucide-react'
-import { prefetchSiteAlternatives } from '@/hooks/use-site-alternatives'
+import { useAlternativesPrefetch } from '@/hooks/use-site-alternatives'
 import { Button } from '@/registry/new-york/ui/button'
 const DiyCardMenu = dynamic(
   () => import('@/components/diy/diy-card-menu').then((m) => m.DiyCardMenu),
@@ -357,6 +357,10 @@ export const NavigationCard = function NavigationCard({
 }: NavigationCardProps) {
   "use memo"
   const effectiveEditing = propIsEditingLayout ?? isDraggable
+  // 速览按钮 hover/focus 150ms 后静默预取平替：快速划过不发请求，点击命中缓存不闪骨架屏
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    item.hubId ?? item.id,
+  )
   const storeDiySelected = useIsDiyItemSelected(effectiveEditing ? item.id : undefined)
   const isDiySelected = propIsDiySelected || storeDiySelected
   const isMergeTarget = useIsDiyMergeTarget(effectiveEditing ? item.id : undefined)
@@ -1004,11 +1008,11 @@ export const NavigationCard = function NavigationCard({
                     className="h-6 w-6 rounded-lg text-muted-foreground hover:text-foreground"
                     title="速览与行动"
                     aria-label={`速览与行动：${item.title}`}
-                    onMouseEnter={() => prefetchSiteAlternatives(item.hubId ?? item.id)}
-                    onFocus={() => prefetchSiteAlternatives(item.hubId ?? item.id)}
+                    {...peekPrefetchProps}
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
+                      cancelPeekPrefetch()
                       onPeek?.(item)
                     }}
                   >
@@ -1286,11 +1290,11 @@ export const NavigationCard = function NavigationCard({
                   className="h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
                   title="速览与行动"
                   aria-label={`速览与行动：${item.title}`}
-                  onMouseEnter={() => prefetchSiteAlternatives(item.hubId ?? item.id)}
-                  onFocus={() => prefetchSiteAlternatives(item.hubId ?? item.id)}
+                  {...peekPrefetchProps}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
+                    cancelPeekPrefetch()
                     onPeek?.(item)
                   }}
                 >
@@ -1627,9 +1631,11 @@ export const NavigationCard = function NavigationCard({
                   className="h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
                   title="按空格键或点击速览详情与行动"
                   aria-label={`速览与行动：${item.title}`}
+                  {...peekPrefetchProps}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
+                    cancelPeekPrefetch()
                     onPeek?.(item)
                   }}
                 >

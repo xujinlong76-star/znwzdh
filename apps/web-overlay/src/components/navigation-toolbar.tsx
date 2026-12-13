@@ -429,7 +429,16 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
 
             {/* 🧭 探索矩阵（2 列分组网格大菜单，与侧栏唯一收口，零超长滚动） */}
-            <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
+            {/* modal=false（2026-12-13 探针实证）：模态菜单的 scroll-lock
+                给 body 加 overflow:hidden，吸顶 header 的 sticky 随之失效
+                ——页面滚到 900px 点「更多」，header 从 y=0 跳到 y=-900，
+                菜单锚定触发器跟到 y=-846 沉到视口上方不可见不可点
+                （display-mode scroll-anchor CI 红根因，用户滚动后开菜单
+                同样中招）。非模态不锁滚动、sticky 不失效；嵌套层
+                （外观/字号/展示面板的 Popover portal）在菜单 DOM 之外，
+                交互会被判「菜单外」而关菜单、连带卸载面板触发器，故
+                onInteractOutside 对 popper 浮层内的交互放行不关。 */}
+            <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen} modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
                   ref={moreButtonRef}
@@ -442,9 +451,20 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
+              {/* 限高滚动：360px 单列时菜单全高超视口（发现/生态两列纵排 +
+                  快捷动作 + 外观行），不限高则底部「多选模式/外观与阅读」
+                  沉到视口外且无滚动可达（2026-12-13 CI E2E 三分片同红
+                  toolbar-360-overflow 多选例）。max-h 按 dvh 留顶栏余量，
+                  overflow-y-auto 覆盖 ui 默认 overflow-hidden。 */}
               <DropdownMenuContent
                 align="end"
-                className="w-[min(460px,calc(100vw-1.5rem))] p-2.5 bg-popover text-popover-foreground border border-border shadow-2xl ring-1 ring-black/5 dark:ring-white/10"
+                onInteractOutside={(event) => {
+                  const target = event.detail.originalEvent.target as HTMLElement | null
+                  if (target?.closest('[data-radix-popper-content-wrapper]')) {
+                    event.preventDefault()
+                  }
+                }}
+                className="w-[min(460px,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain p-2.5 bg-popover text-popover-foreground border border-border shadow-2xl ring-1 ring-black/5 dark:ring-white/10"
               >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {/* 左列：发现与认知 */}

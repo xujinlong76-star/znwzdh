@@ -269,6 +269,56 @@ describe("html-budget 完整性（2026-12-12 截断事故）", () => {
     expect(r.status).toBe(1);
     expect(JSON.parse(r.stdout).incomplete).toEqual(["index.html"]);
   });
+
+  // 2026-12-13 PR #643 CI：Cache Components + nonce 档全站 ƒ 动态渲染，
+  // 138 份产物 137 份 0 B .html + 同名 postponed .meta（PPR 壳占位），
+  // 旧口径全判截断。合法壳须放行，但判据不能降：无壳证据的 0 B 仍红、
+  // 壳载荷（.meta）超预算仍红。
+  it("0 B .html + postponed .meta = 合法 PPR 壳占位，退出 0 且计数报出", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "");
+    writeFileSync(join(dir, "index.meta"), '{"status":200,"postponed":"686:[0,{}]"}');
+    seedHtml(dir, { "_global-error.html": 512 });
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.ok).toBe(true);
+    expect(out.incomplete).toEqual([]);
+    expect(out.postponedShells).toBe(1);
+    expect(out.maxShellFile).toBe("index.meta");
+  });
+
+  it("0 B .html 无 .meta → 仍判截断退出 1", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "");
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout).incomplete).toEqual(["index.html"]);
+  });
+
+  it("0 B .html + 无 postponed 的 .meta → 仍判截断退出 1", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "");
+    writeFileSync(join(dir, "index.meta"), '{"status":200}');
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout).incomplete).toEqual(["index.html"]);
+  });
+
+  it("PPR 壳载荷（postponed .meta）超预算 → 退出 1，预算不因形态迁移落空", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "");
+    writeFileSync(
+      join(dir, "index.meta"),
+      `{"postponed":"${"x".repeat(3 * 1024)}"}`,
+    );
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=1", "--json"]);
+    expect(r.status).toBe(1);
+    const out = JSON.parse(r.stdout);
+    expect(out.ok).toBe(false);
+    expect(out.incomplete).toEqual([]);
+    expect(out.maxShellBytes).toBeGreaterThan(1024);
+  });
 });
 
 describe("html-budget --url 模式（回归：未被 --dist 改动）", () => {

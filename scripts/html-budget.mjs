@@ -42,6 +42,15 @@
  * 完整性（2026-12-12 首页截断事故）：200 不等于完整——resume 响应曾截在
  * 恰好 1,572,864 B 且 Content-Length 亦然。URL/文件/产物三模式一律断言
  * 文档以 </html> 结尾（允许尾随空白），截断即 exit 1。
+ *
+ * PPR 壳占位（2026-12-13 PR #643 CI 实证）：Cache Components + CSP nonce
+ * 档下根布局 await connection()，全站路由判 ƒ 动态渲染，next build 为
+ * 每条路由落一份 0 B 的 .html 占位 + 同名 .meta（内含 "postponed"
+ * resumable state，请求期 resume 补齐整页）。这不是截断——138 份产物里
+ * 137 份 0 B 且与含 postponed 的 .meta 一一对应。--dist 口径据此区分：
+ * 0 B 且同名 .meta 含 postponed = 合法 PPR 壳占位（壳载荷在 .meta 里，
+ * 同受 --max-kb 预算约束，预算意图不因形态变化落空）；0 B 无 postponed
+ * .meta、或非空不以 </html> 结尾，仍判截断 exit 1。
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -118,7 +127,28 @@ if (distFlag !== null) {
         if (normalized.includes('degradedCatalog":true')) degradedFlag = true;
         sites = Math.max(sites, countOccurrences(normalized, '"hubId":"'));
         videos = Math.max(videos, countOccurrences(normalized, '"videoConfig":'));
-        files.push({ rel: relative(distDir, full), bytes, complete: /<\/html>\s*$/i.test(content) });
+        // PPR 壳占位判别（见文件头）：0 B .html 须有同名 .meta 且含
+        // "postponed" resumable state 才算合法壳；壳载荷字节 = .meta
+        // 字节，同受预算约束。无此证据的 0 B 与非空截断同判 incomplete。
+        let shellBytes = 0;
+        let postponedShell = false;
+        if (bytes === 0) {
+          const metaPath = full.replace(/\.html$/, ".meta");
+          if (existsSync(metaPath)) {
+            const meta = readFileSync(metaPath, "utf8");
+            if (meta.includes('"postponed"')) {
+              postponedShell = true;
+              shellBytes = statSync(metaPath).size;
+            }
+          }
+        }
+        files.push({
+          rel: relative(distDir, full),
+          bytes,
+          shellBytes,
+          postponedShell,
+          complete: postponedShell || /<\/html>\s*$/i.test(content),
+        });
       }
     }
   };
@@ -142,7 +172,15 @@ if (distFlag !== null) {
   const maxKbActual = Number((max.bytes / 1024).toFixed(1));
   const budgetBytes = Math.round(maxKb * 1024);
   const incomplete = files.filter((f) => !f.complete);
-  const ok = max.bytes <= budgetBytes && incomplete.length === 0;
+  // PPR 壳载荷（.meta postponed）同受预算：形态从 .html 迁到 .meta
+  // 后预算判据不能落空，否则壳膨胀到任意大都判绿。
+  const postponedShells = files.filter((f) => f.postponedShell);
+  const maxShell = postponedShells.reduce(
+    (best, f) => (f.shellBytes > (best?.shellBytes ?? -1) ? f : best),
+    null,
+  );
+  const shellOk = !maxShell || maxShell.shellBytes <= budgetBytes;
+  const ok = max.bytes <= budgetBytes && shellOk && incomplete.length === 0;
   const exitCode = !ok || (requireLiveData && !liveOk) ? 1 : 0;
   const provenance = { verdict, sites, videos, degradedFlag, minSites, requireLiveData };
 
@@ -158,6 +196,9 @@ if (distFlag !== null) {
         budgetKb: maxKb,
         ok,
         incomplete: incomplete.map((f) => f.rel),
+        postponedShells: postponedShells.length,
+        maxShellFile: maxShell ? maxShell.rel.replace(/\.html$/, ".meta") : null,
+        maxShellBytes: maxShell ? maxShell.shellBytes : 0,
         provenance,
       }),
     );
@@ -168,8 +209,22 @@ if (distFlag !== null) {
     for (const f of top) {
       console.log(`    ${f.rel} → ${(f.bytes / 1024).toFixed(1)} KB`);
     }
+    if (postponedShells.length > 0) {
+      console.log(
+        `    其中 ${postponedShells.length} 份为 PPR 壳占位（0 B .html + postponed .meta），最大壳 ${maxShell.rel.replace(/\.html$/, ".meta")} → ${(maxShell.shellBytes / 1024).toFixed(1)} KB（预算 ${maxKb} KB）`,
+      );
+    }
+    if (!shellOk) {
+      console.log(
+        `✖ PPR 壳载荷超预算 ${maxShell.rel.replace(/\.html$/, ".meta")}：${maxShell.shellBytes} B > ${budgetBytes} B`,
+      );
+    }
     for (const f of incomplete) {
-      console.log(`✖ 截断产物 ${f.rel}：不以 </html> 结尾（${f.bytes} B）`);
+      console.log(
+        f.bytes === 0
+          ? `✖ 截断产物 ${f.rel}：0 B 且无 postponed .meta 壳证据`
+          : `✖ 截断产物 ${f.rel}：不以 </html> 结尾（${f.bytes} B）`,
+      );
     }
     if (!liveOk) {
       console.log(

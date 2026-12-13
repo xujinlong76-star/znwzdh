@@ -9,7 +9,7 @@
  * 托盘只在有已选站点时出现：已选 N/4、逐个可移除、满 2 个可去对比。
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Check, GitCompareArrows, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -122,12 +122,40 @@ export function CompareToggleButton({
  */
 export function CompareTray() {
   const { selection, toggle, clear, blockedMessage } = useCompareSelection()
+  /**
+   * 托盘是 fixed 贴底，不占文档流：页面最底部那一行按钮（收藏、直达等）
+   * 会被它盖住，实测点击报 `Blocked by element=<ul>`。这里量出托盘实际高度，
+   * 在文档流里补一块等高占位，让页面底部内容能滚到托盘上方。
+   */
+  const barRef = useRef<HTMLDivElement | null>(null)
+  const [barHeight, setBarHeight] = useState(0)
+
+  useEffect(() => {
+    const el = barRef.current
+    if (!el) {
+      setBarHeight(0)
+      return
+    }
+    const sync = () => setBarHeight(el.getBoundingClientRect().height)
+    sync()
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [selection.length, blockedMessage])
 
   if (selection.length === 0) return null
 
   const canCompare = selection.length >= MIN_COMPARE_SITES
   return (
+    <>
+    {/* 兜底 96px 与托盘单行高度一致：测量拿不到高度时也不能让托盘盖住页面底部 */}
     <div
+      aria-hidden="true"
+      className="h-24"
+      style={barHeight > 0 ? { height: barHeight } : undefined}
+    />
+    <div
+      ref={barRef}
       role="region"
       aria-label="对比托盘"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/95 backdrop-blur px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]"
@@ -195,5 +223,6 @@ export function CompareTray() {
         )}
       </div>
     </div>
+    </>
   )
 }

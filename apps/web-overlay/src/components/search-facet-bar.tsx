@@ -82,8 +82,20 @@ function clearHref(props: Omit<SearchFacetBarProps, 'groups'>): string {
  */
 export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFacetBarProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false)
-  // 只展示有数据的维度：空维度画出来只是一排点不动的按钮
-  const visible = groups.filter((g) => g.options.length > 0)
+  // 只展示有数据的维度：空维度画出来只是一排点不动的按钮。
+  // 零计数选项同样隐藏（桌面深测：筛选区多项 0 计数），已选中的除外——
+  // 已生效的筛选必须可见、可清，哪怕当前分布里计数为 0。
+  const visible = groups
+    .map((g) => ({
+      ...g,
+      options: g.options.filter(
+        (opt) => opt.count > 0 || (selected[g.key] ?? []).includes(opt.value),
+      ),
+    }))
+    .filter((g) => g.options.length > 0)
+  // /api/facets 给的是全站（或分类内）分布，不随查询词收窄；带 q/tag 时
+  // 计数不是「结果内计数」，必须标注口径，不能让用户误读（桌面深测）。
+  const countsAreSiteWide = Boolean(q || tag)
   if (visible.length === 0) return null
 
   const selectedCount = Object.values(selected).reduce((n, v) => n + v.length, 0)
@@ -98,6 +110,9 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
         <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <SlidersHorizontal className="h-3.5 w-3.5 text-indigo-500" aria-hidden />
           多维筛选
+          {countsAreSiteWide ? (
+            <span className="font-normal text-muted-foreground">（计数为全站分布）</span>
+          ) : null}
           {selectedCount > 0 ? (
             <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-mono text-primary">
               已选 {selectedCount}

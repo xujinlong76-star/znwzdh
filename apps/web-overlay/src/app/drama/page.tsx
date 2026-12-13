@@ -9,6 +9,9 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { DramaContentLazy } from "./drama-content-lazy";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { Container } from "@/components/ui/container";
+import { Footer } from "@/components/footer";
 import { collectDramaSites, type DramaSite } from "@/lib/drama-sites";
 import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
@@ -67,8 +70,21 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DramaPage() {
   const { sites } = await getDramaData();
   return (
-    <main id="main-content">
-      <DramaContentLazy sites={sites} />
-    </main>
+    <>
+      <Container className="pt-4 sm:pt-6">
+        <Breadcrumbs
+          items={[
+            { label: "首页", path: "/" },
+            { label: "短剧专区", path: "/drama" },
+          ]}
+        />
+      </Container>
+      <main id="main-content">
+        <DramaContentLazy sites={sites} />
+      </main>
+      <Container>
+        <Footer />
+      </Container>
+    </>
   );
 }

@@ -370,8 +370,12 @@ describe('U-210：已选分面 chips 不依赖 /api/facets 分布', () => {
       { key: 'pricing', keyLabel: '付费模式', value: 'free', valueLabel: '完全免费' },
     ])
     expect(describeSelectedFacets({ platform: ['web', 'linux'] })).toEqual([
-      { key: 'platform', keyLabel: '平台', value: 'web', valueLabel: 'web' },
-      { key: 'platform', keyLabel: '平台', value: 'linux', valueLabel: 'linux' },
+      { key: 'platform', keyLabel: '平台', value: 'web', valueLabel: 'Web 网页端' },
+      { key: 'platform', keyLabel: '平台', value: 'linux', valueLabel: 'Linux' },
+    ])
+    // 历史自由值 watch-drama 不露原始枚举（桌面深测泄漏）
+    expect(describeSelectedFacets({ scene: ['watch-drama'] })).toEqual([
+      { key: 'scene', keyLabel: '场景', value: 'watch-drama', valueLabel: '追剧' },
     ])
   })
 

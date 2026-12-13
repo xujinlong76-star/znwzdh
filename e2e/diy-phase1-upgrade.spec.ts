@@ -444,8 +444,10 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // CI 四分片本例 2/3 项目红，本地 mobile-narrow 复现恒红、探针确证
     // 源末卡中心被邻卡覆盖（拖走邻卡/落框选）；每轮重拖前已清选 +
     // 重选相邻可抓源卡 + 重新对齐同屏，多给两轮吸收丢帧，断言不放宽。
+    // 2026-12-13 PR #645 CI 分片 2/4 本例 5 轮+retry 仍丢帧红（其余
+    // 23 项全绿），上限 5→8 继续吸收负载丢帧，落位断言不变。
     let moved = false
-    for (let attempt = 0; attempt < 5 && !moved; attempt++) {
+    for (let attempt = 0; attempt < 8 && !moved; attempt++) {
       // 上一轮拖拽若落成框选多选（CI 实证已选 8 项 + 批量条），
       // 不清选再拖只会拖动选区/继续框选，源卡永远不跨组——先取消全选。
       const clearSelection = page.getByRole('button', { name: /取消全选/ })

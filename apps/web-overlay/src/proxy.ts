@@ -2,6 +2,7 @@ import { isAdminAccessAllowed, type AdminUserLike } from '@/lib/auth.config'
 import { NextResponse, type NextRequest } from 'next/server'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
 import { gateDetailRequest } from '@/lib/detail-gate'
+import { resolvePublicAliasRedirect } from '@/lib/public-alias-redirects'
 import { notFoundHtml } from '@/lib/not-found-html'
 import {
   buildCspHeaderValue,
@@ -181,6 +182,23 @@ function applyCspNonce(
  */
 export default async function proxy(req: NextRequest): Promise<NextResponse> {
   const csp = buildCspNonceContext()
+  // 公开别名真 308（2026-12-13 #643 部署后实测）：next.config redirects
+  // 在 standalone 部署后未生效（/plugins 等仍 404），页面级
+  // permanentRedirect 又会被流式壳冲成 200（/category/reg-*）。
+  // proxy 在渲染前运行、判定随 server bundle 部署，是唯一不依赖
+  // routes-manifest 的位置；口径见 lib/public-alias-redirects.ts，
+  // query 原样保留。别名判定是纯本地计算，不进网络路径。
+  const aliasTarget = resolvePublicAliasRedirect(req.nextUrl.pathname)
+  if (aliasTarget) {
+    const target = new URL(aliasTarget, req.nextUrl)
+    target.search = req.nextUrl.search
+    const response = NextResponse.redirect(target, 308)
+    if (csp) {
+      response.headers.set(csp.headerName, csp.headerValue)
+      response.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
+    }
+    return response
+  }
   if (req.nextUrl.pathname === '/') {
     const target = resolveHomeViewModeTarget(req)
     if (target) {

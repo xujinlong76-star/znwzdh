@@ -177,9 +177,11 @@ describe('源码守卫（接线与诚实文案）', () => {
   const gridSrc = readSrc('src/components/sites-directory-filterable-grid.tsx')
   const dirSrc = readSrc('src/app/sites/sites-directory.tsx')
 
-  it('网格把 searchableSites 交给过滤函数，而不是 initialSites', () => {
+  it('网格把检索池 searchPool 交给过滤函数，而不是 initialSites', () => {
     expect(gridSrc).not.toBeNull()
-    expect(gridSrc).toContain('filterSitesByQuery(searchableSites, filterQuery, activePinyinKeys)')
+    expect(gridSrc).toContain('filterSitesByQuery(searchPool, filterQuery, activePinyinKeys)')
+    expect(gridSrc).toContain('const searchPool = fullIndex ?? searchableSites')
+    expect(gridSrc).toContain("fetch('/api/sites/search-index', { cache: 'no-store' })")
     expect(gridSrc).not.toContain('filterSitesByQuery(initialSites')
   })
 
@@ -187,7 +189,7 @@ describe('源码守卫（接线与诚实文案）', () => {
     expect(gridSrc).toContain('slice(0, SEARCH_RESULT_LIMIT)')
     expect(gridSrc).toContain('只在已取回站点里筛选')
     expect(gridSrc).toContain('显示前 60 个。输入更多关键字缩小范围')
-    expect(gridSrc).toContain('在已取回的 ${searchableSites.length} 个站点中未匹配到')
+    expect(gridSrc).toContain('在当前页 ${searchPool.length} 个站点中未匹配到')
   })
 
   it('旧文案已清干净', () => {
@@ -196,10 +198,12 @@ describe('源码守卫（接线与诚实文案）', () => {
     expect(gridSrc).not.toContain('当前第 ${current} 页未匹配到')
   })
 
-  it('父级把全量 all 当 searchableSites 传下来，并传 truncated/failed', () => {
+  it('父级首屏只传当前页 items 的投影当 searchableSites，并传 truncated/failed', () => {
     expect(dirSrc).not.toBeNull()
-    // 契约变更：父级传的是六字段投影结果（具体新名字，不放宽成正则/not.toContain）。
-    expect(dirSrc).toContain('searchableSites={projectSearchableSites(all)}')
+    // 契约变更：父级传的是当前页六字段投影结果，全量索引由
+    // /api/sites/search-index 按需拉取（具体新名字，不放宽成正则/not.toContain）。
+    expect(dirSrc).toContain('initialSites={projectSearchableSites(items)}')
+    expect(dirSrc).toContain('searchableSites={projectSearchableSites(items)}')
     // 投影函数体必须真的取六字段；改成 return all as never（全量透传）必须变红。
     expect(dirSrc).toContain('id: site.id')
     expect(dirSrc).toContain('iconKey: site.iconKey')

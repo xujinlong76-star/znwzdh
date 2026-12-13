@@ -95,9 +95,10 @@ describe('/sites 站点目录：失败 ≠ 截断 ≠ 空', () => {
     // 「未匹配到「」」，且与父级「暂无可展示的站点。」叠成双重空态；0 站有词
     // 时「收录的 0 个站点中暂未包含该关键词」又把「本来就没站点」说成
     // 「关键词没匹配上」。两种情况都只剩父级空行 / 失败横幅。
-    // 改写原因（升级第 2 条）：被筛的集合从当前页（initialSites）换成已取回
-    // 的全部站点（searchableSites），空态标题也从「当前第 X 页」改为全站口
-    // 径；但上面两条守卫的意图不变——无词不渲染、取回 0 站不渲染。
+    // 改写原因（升级第 2 条 + 索引按需拉取）：被筛的集合是当前检索池
+    // searchPool（全量索引到货前是已取回的一页 searchableSites，到货后是
+    // fullIndex），空态标题也从「当前第 X 页」改为全站口径；但上面两条
+    // 守卫的意图不变——无词不渲染、取回 0 站不渲染。
     const grid = stripComments(read('src/components/sites-directory-filterable-grid.tsx'))
     const emptyAt = grid.indexOf('未匹配到')
     expect(emptyAt).toBeGreaterThan(-1)
@@ -108,7 +109,7 @@ describe('/sites 站点目录：失败 ≠ 截断 ≠ 空', () => {
     expect(branch).toContain('isFiltering')
     expect(grid).toContain("filterQuery.trim() !== ''")
     // 取回的集合真的有站才渲染空态（0 站时只剩父级空行 / 失败横幅）。
-    expect(branch).toContain('searchableSites.length > 0')
+    expect(branch).toContain('searchPool.length > 0')
     // 旧写法是裸条件，两个守卫缺一不可。
     expect(grid).not.toContain('{filteredSites.length === 0 ? (')
   })

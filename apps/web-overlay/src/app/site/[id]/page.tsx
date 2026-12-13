@@ -375,8 +375,8 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   }
 
   const site = probe.status === 'ok' ? probe.data : null
-  // 决策数据与站点上下文并发取：失败回 null，详情页照常渲染、格子明说取不到
-  const [context, decision] = await Promise.all([
+  // 决策数据、站点上下文与收录天数三路并发取：消除尾部串行 await loadArchivedForDays
+  const [context, decision, archivedForDays] = await Promise.all([
     site
       ? loadSiteContext(site)
       : Promise.resolve({
@@ -389,6 +389,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
           relatedCategory: null,
         }),
     site ? loadSiteDecision(site.id) : Promise.resolve(null),
+    loadArchivedForDays(site?.createdAt ?? null),
   ])
 
   const sitePath = `/site/${encodeURIComponent(safeId)}`
@@ -418,7 +419,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         relatedLabel={context.relatedLabel}
         relatedCategory={context.relatedCategory}
         breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
-        archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
+        archivedForDays={archivedForDays}
       />
     </>
   )

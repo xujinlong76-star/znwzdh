@@ -13,6 +13,15 @@ import { safeDecodeParam, badRequest, notFound } from "./shared.ts";
 export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
+  // 标签云聚合 30s 进程内缓存 + 并发去重（写路径立即失效，测试环境自动绕过）
+  const TAGS_CACHE_TTL_MS = 30_000;
+  const TAGS_CACHE_MAX = 32;
+  const tagsCache = new Map<string, { at: number; data: unknown }>();
+  const tagsInflight = new Map<string, Promise<unknown>>();
+  const clearTagsCache = () => {
+    tagsCache.clear();
+  };
+
   /* ------------------------------------------------------------------ *
    * 标签检索与热度云 (Tag Cloud Query)
    * ------------------------------------------------------------------ */
@@ -32,11 +41,30 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       // 现在把 limit 下沉进 SQL：标签云只要 top-N，没必要 materialize 全量再丢。
       const lim = Number(q.limit);
       const limit = Number.isFinite(lim) && lim > 0 ? Math.min(200, Math.trunc(lim)) : undefined;
-      return ctx.repo.listTagsWithCounts(
-        Number.isFinite(minCount) && minCount > 0 ? minCount : 1,
-        group,
-        limit,
-      );
+      const effMinCount = Number.isFinite(minCount) && minCount > 0 ? minCount : 1;
+      const cacheKey = `${effMinCount}|${group ?? ""}|${limit ?? ""}`;
+
+      if (process.env.NODE_ENV !== "test") {
+        const hit = tagsCache.get(cacheKey);
+        if (hit && Date.now() - hit.at < TAGS_CACHE_TTL_MS) return hit.data;
+        const pending = tagsInflight.get(cacheKey);
+        if (pending) return pending;
+      }
+
+      const promise = ctx.repo.listTagsWithCounts(effMinCount, group, limit).then((rows) => {
+        if (process.env.NODE_ENV !== "test") {
+          if (tagsCache.size >= TAGS_CACHE_MAX) {
+            const oldest = tagsCache.keys().next().value;
+            if (oldest !== undefined) tagsCache.delete(oldest);
+          }
+          tagsCache.set(cacheKey, { at: Date.now(), data: rows });
+        }
+        return rows;
+      }).finally(() => {
+        tagsInflight.delete(cacheKey);
+      });
+      if (process.env.NODE_ENV !== "test") tagsInflight.set(cacheKey, promise);
+      return promise;
     }
   );
 
@@ -94,6 +122,7 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     try {
       await ctx.repo.updateTag(id, body.data);
+      clearTagsCache();
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
@@ -115,6 +144,7 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     const { id } = req.params as { id: string };
     try {
       const result = await ctx.repo.deleteTag(id);
+      clearTagsCache();
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
@@ -145,6 +175,7 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     try {
       const result = await ctx.repo.mergeTags(body.data.sourceId, body.data.targetId);
+      clearTagsCache();
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
@@ -175,6 +206,7 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
 
     try {
       const result = await ctx.repo.addTagAlias(id, body.data.alias);
+      clearTagsCache();
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,
@@ -197,6 +229,7 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     try {
       const decodedAlias = safeDecodeParam(alias);
       await ctx.repo.removeTagAlias(decodedAlias, id);
+      clearTagsCache();
       await ctx.repo.audit({
         ip: req.ip,
         actor: req.auth.actor,

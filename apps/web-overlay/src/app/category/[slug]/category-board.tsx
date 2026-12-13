@@ -680,6 +680,7 @@ export async function CategoryBoard({
                 <div className="group relative flex items-center justify-between gap-2 rounded-xl border border-border/70 p-2.5 hover:bg-muted/40 transition-colors">
                   <Link
                     href={`/site/${encodeURIComponent(site.id)}`}
+                    prefetch={false}
                     className="flex items-center gap-3 min-w-0 flex-1 py-0.5"
                   >
                     {/* 行卡图标 24→32（同行设计 P0-5）：32×32 圆角 8 muted/40 底，favicon 24px 居中，
@@ -746,6 +747,7 @@ export async function CategoryBoard({
               {requested > 1 ? (
                 <Link
                   href={categoryHref(urlKey, requested - 1)}
+                  prefetch={false}
                   className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
                 >
                   上一页
@@ -755,6 +757,7 @@ export async function CategoryBoard({
                 <Link
                   key={n}
                   href={categoryHref(urlKey, n)}
+                  prefetch={false}
                   aria-current={n === requested ? 'page' : undefined}
                   className={
                     n === requested
@@ -768,6 +771,7 @@ export async function CategoryBoard({
               {res?.hasMore && requested < deepestPage ? (
                 <Link
                   href={categoryHref(urlKey, requested + 1)}
+                  prefetch={false}
                   className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
                 >
                   下一页
@@ -786,6 +790,7 @@ export async function CategoryBoard({
                   <Link
                     key={item.id}
                     href={categoryHref(item)}
+                    prefetch={false}
                     className="px-2.5 py-1 rounded-full border border-border/70 text-xs text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
                   >
                     {categoryDisplayName(item, categories ?? [])}
@@ -806,6 +811,7 @@ export async function CategoryBoard({
                   <Link
                     key={item.id}
                     href={categoryHref(item)}
+                    prefetch={false}
                     className="px-2.5 py-1 rounded-full border border-border/70 text-xs text-muted-foreground hover:text-primary hover:border-primary/40 transition-colors"
                   >
                     {categoryDisplayName(item, categories ?? [])}

@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
 import { BookmarkImporter } from '@/components/bookmark-importer'
 import { Footer } from '@/components/footer'
-import { getFileContentWithStatus } from '@/lib/github'
+import { loadNavigationCatalog } from '@/lib/navigation-catalog-read'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { loadCategories } from '@/lib/server/categories'
 import {
   buildPublicIndex,
@@ -16,33 +18,24 @@ export const metadata: Metadata = {
 }
 
 /**
- * 与首页同源的实时导航树（ISR 60s）。
+ * 与首页同源的实时导航树（use cache 60s + 分片读）。
  *
  * 公共库去重索引在服务端算好，只把「规范化指纹数组」传给浏览器：
- * 目录 JSON 约 2MB，指纹数组约 200KB；后者既省带宽，也避免把整站目录
- * 暴露给一个只用得上 URL 集合的页面。降级标记跟着数据一起下发，
- * 中枢不可读时页面会明说「去重未生效」，不会拿构建期基线冒充全量库。
+ * 目录 JSON 约 3.2MB，指纹数组约 200KB；改走 loadNavigationCatalog 分片读，
+ * 避免直读整包 navigation.json 触发 Next Data Cache 2MB 写失败。
  */
-// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
-
-const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
-
-/**
- * 书签导入页：本地解析书签文件，服务端只取导航与分类供归类建议。
- *
- * 数据来源：导航文件 + loadCategories；任一失败只降级为无数据，不整页 500。
- */
-export default async function ImportPage() {
+async function loadImportPageData() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const [navResult, categoryResult] = await Promise.all([
     // 两者任一失败都只降级为「无数据」：导入页的本职是本地解析书签文件，
     // 站点/分类数据缺失只会让「归类建议」少一档，不该整页 500。
-    // 两者任一失败都只降级为「无数据」：导入页的本职是本地解析书签文件，
-    // 站点/分类数据缺失只会让「归类建议」少一档，不该整页 500。
-    getFileContentWithStatus(NAVIGATION_PATH).catch(() => {
+    loadNavigationCatalog({ fresh: true }).catch(() => {
       /* 取数失败按无导航数据处理，见上 */
       return null
     }),
-    loadCategories().catch(() => {
+    loadCategories(3600).catch(() => {
       /* 取数失败按无分类数据处理，见上 */
       return null
     }),
@@ -60,15 +53,33 @@ export default async function ImportPage() {
       enabled: c.enabled ?? true,
     }))
 
+  return {
+    publicIndex: index.fingerprints,
+    publicSampleUrls: collectHrefs(navigation, 8),
+    publicSiteCount: index.siteCount,
+    categories,
+    indexReady: navResult !== null && !navResult.degraded,
+  }
+}
+
+/**
+ * 书签导入页：本地解析书签文件，服务端只取导航与分类供归类建议。
+ *
+ * 数据来源：导航分片 + loadCategories；任一失败只降级为无数据，不整页 500。
+ */
+export default async function ImportPage() {
+  const { publicIndex, publicSampleUrls, publicSiteCount, categories, indexReady } =
+    await loadImportPageData()
+
   return (
     <div className="flex flex-col min-h-screen">
       <main id="main-content" className="min-w-0 flex-1">
         <BookmarkImporter
-          publicIndex={index.fingerprints}
-          publicSampleUrls={collectHrefs(navigation, 8)}
-          publicSiteCount={index.siteCount}
+          publicIndex={publicIndex}
+          publicSampleUrls={publicSampleUrls}
+          publicSiteCount={publicSiteCount}
           categories={categories}
-          indexReady={navResult !== null && !navResult.degraded}
+          indexReady={indexReady}
         />
       </main>
       <Footer />

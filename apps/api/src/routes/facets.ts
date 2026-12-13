@@ -13,6 +13,13 @@ import { badRequest, notFound } from "./shared.ts";
 export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
+  // 进程内短 TTL 缓存 + 并发去重（30s）：/api/facets 每次 /search 都会调用，
+  // 写分面后立即失效，测试环境自动绕过。
+  const FACETS_CACHE_TTL_MS = 30_000;
+  const FACETS_CACHE_MAX = 64;
+  const facetsCache = new Map<string, { at: number; data: unknown }>();
+  const facetsInflight = new Map<string, Promise<unknown>>();
+
   /**
    * 获取分面体系定义及可选的类目/标签作用域下的取值分布频次
    */
@@ -23,13 +30,34 @@ export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const q = (req.query ?? {}) as Record<string, string>;
       const categoryId = q.categoryId?.trim() || undefined;
       const tag = q.tag?.trim() || undefined;
+      const cacheKey = `${categoryId ?? ""}|${tag ?? ""}`;
 
-      const summary = await ctx.repo.listFacetsSummary({ categoryId, tag });
-      return {
-        ok: true,
-        definitions: CONTROLLED_FACETS,
-        facets: summary,
-      };
+      if (process.env.NODE_ENV !== "test") {
+        const hit = facetsCache.get(cacheKey);
+        if (hit && Date.now() - hit.at < FACETS_CACHE_TTL_MS) return hit.data;
+        const pending = facetsInflight.get(cacheKey);
+        if (pending) return pending;
+      }
+
+      const promise = ctx.repo.listFacetsSummary({ categoryId, tag }).then((summary) => {
+        const payload = {
+          ok: true,
+          definitions: CONTROLLED_FACETS,
+          facets: summary,
+        };
+        if (process.env.NODE_ENV !== "test") {
+          if (facetsCache.size >= FACETS_CACHE_MAX) {
+            const oldest = facetsCache.keys().next().value;
+            if (oldest !== undefined) facetsCache.delete(oldest);
+          }
+          facetsCache.set(cacheKey, { at: Date.now(), data: payload });
+        }
+        return payload;
+      }).finally(() => {
+        facetsInflight.delete(cacheKey);
+      });
+      if (process.env.NODE_ENV !== "test") facetsInflight.set(cacheKey, promise);
+      return promise;
     }
   );
 
@@ -62,6 +90,7 @@ export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     }
 
     await ctx.repo.setSiteFacets(id, body.data.facets);
+    facetsCache.clear();
     await ctx.repo.audit({
       ip: req.ip,
       actor: req.auth.actor,

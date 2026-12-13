@@ -1,11 +1,12 @@
 import { Metadata } from 'next/types'
 import { Suspense } from 'react'
+import { cacheLife, cacheTag } from 'next/cache'
 import { Container } from '@/components/ui/container'
 import { SubmissionForm } from '@/components/submission-form'
-import { getFileContent } from '@/lib/github'
+import { loadNavigationCatalog } from '@/lib/navigation-catalog-read'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
-import type { NavigationData } from '@/types/navigation'
 import { projectSubmitCategories } from '@/lib/submit-category-options'
 import { Footer } from '@/components/footer'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -13,19 +14,19 @@ import { parseSubmitPrefill } from '@/lib/submit-prefill'
 
 /**
  * NavHub 改动：
- *  1. 数据改为从中枢异步读取（原为 import 构建期静态 JSON），
+ *  1. 数据改为从中枢分片异步读取 + 'use cache' 60s（不再直读 3.2MB 整包 navigation.json 触发 2MB 缓存失败），
  *     因此投稿表单里的类目下拉反映的是数据库中的真实类目。
  *  2. 页面标题只写页面名，站点名由根 layout 的 title.template 统一追加（单一来源）。
  */
-const NAVIGATION_PATH = 'src/navsphere/content/navigation.json'
-
-// Cache Components：段级 dynamic 已移除，未缓存数据本就于请求时运行。
 
 // 取投稿页数据：只取导航分类骨架传给客户端表单，不序列化整棵导航树。
 async function getData() {
+    'use cache'
+    cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+    cacheTag(HUB_CACHE_TAG)
     // 注意：这里只需要导航数据。站点名由根 layout 的 title.template 统一追加，
     // 所以子页面标题里**不要**再拼站点名，否则会出现"X - NavHub 导航 - NavHub 导航"。
-    const navigationData = await getFileContent<NavigationData>(NAVIGATION_PATH)
+    const { data: navigationData } = await loadNavigationCatalog({ fresh: true })
     // 只把分类骨架传给客户端表单：站点条目一次都不用，别让 RSC 把整棵导航树
     // 序列化进 HTML（/submit wire 从 ~572KB 的主要来源）。
     return { categoryOptions: projectSubmitCategories(navigationData) }

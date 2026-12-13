@@ -120,6 +120,26 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
 await app.listen({ port: config.port, host: config.host });
 
+// 高频只读链路启动预热：提前把热榜、新品、分面、标签云与类目树的 SQLite 页缓存加载进内存，
+// 降低生产冷启动首请求延迟（8.5s → 毫秒级）；完全异步非阻塞，NAVHUB_BOOT_WARMUP=0 可关闭。
+if (process.env.NAVHUB_BOOT_WARMUP !== "0") {
+  const readWarmAt = Date.now();
+  void Promise.allSettled([
+    ctx.repo.hotSites(90),
+    ctx.repo.newestSites(90),
+    ctx.repo.lastRecomputeRankAt(),
+    ctx.repo.listFacetsSummary(),
+    ctx.repo.listTagsWithCounts(2),
+    ctx.repo.listCategories(),
+  ])
+    .then(() => {
+      console.info(`[navhub] 高频读链预热完成：${Date.now() - readWarmAt}ms`);
+    })
+    .catch((err) => {
+      console.warn("[navhub] 高频读链预热失败（不影响启动）：", err);
+    });
+}
+
 // 场景包摘要启动预热：24 个场景 × 三步 × 检索词首次展开约 6–12s（SQLite 冷缓存），
 // 而 web 页面取数有 10s 超时。listen 后再异步预热，首个访问和预热共用同一个
 // in-flight Promise，不会重复展开；NAVHUB_SCENES_WARM_ON_BOOT=0 可关闭。

@@ -59,7 +59,9 @@ const DEFAULT_FORECAST_DAYS = 7
 const MAX_FORECAST_DAYS = 16
 
 const FETCH_TIMEOUT_MS = 8_000
-const IP_GEO_TIMEOUT_MS = 3_500
+// 空气质量为次要上游（失败仅将 AQI 置 null、不影响温度与 7 日预报），缩短超时避免拖垮主响应 8 秒
+const AIR_FETCH_TIMEOUT_MS = 2_500
+const IP_GEO_TIMEOUT_MS = 2_000
 const IP_GEO_MAX_BYTES = 32 * 1024
 const IP_GEO_TTL_MS = 6 * 60 * 60_000
 const IP_GEO_FAIL_TTL_MS = 5 * 60_000
@@ -83,6 +85,9 @@ type IpGeoCacheEntry =
 
 const cache = new Map<string, CacheEntry>()
 const ipGeoCache = new Map<string, IpGeoCacheEntry>()
+// 并发请求合并（singleflight）：同城市/同 IP 并发到来只打一次上游，避免冷缓存突发穿透 Open-Meteo
+const weatherInflight = new Map<string, Promise<WeatherPayload | { error: { reason: string; message: string; status: number } }>>()
+const ipGeoInflight = new Map<string, Promise<{ city: WeatherCity; id: string; searched: boolean } | null>>()
 const rateBuckets = new Map<string, { windowStart: number; used: number }>()
 const globalRateBucket = { windowStart: 0, used: 0 }
 
@@ -254,41 +259,50 @@ async function resolveCityByIp(request: Request): Promise<{ city: WeatherCity; i
     return { city: hit.city, id: hit.id, searched: hit.searched }
   }
 
-  // 主源：ipwho.is
-  const primaryUrl = `${IP_GEO_PRIMARY_ORIGIN}/${publicIp ? encodeURIComponent(publicIp) : ''}`
-  const primary = await fetchIpGeoJson(primaryUrl)
-  if (primary && primary.success !== false) {
-    const lat = numOrNull(primary.latitude)
-    const lon = numOrNull(primary.longitude)
-    const tzRaw = (primary.timezone && typeof primary.timezone === 'object')
-      ? (primary.timezone as Record<string, unknown>).id
-      : primary.timezone
-    const resolved = lat !== null && lon !== null
-      ? buildGeoResolvedCity(lat, lon, primary.city, primary.region || primary.country, tzRaw)
-      : null
-    if (resolved) {
-      ipGeoCachePut(cacheKey, { at: now, failed: false, ...resolved })
-      return resolved
-    }
-  }
+  const inflightGeo = ipGeoInflight.get(cacheKey)
+  if (inflightGeo) return inflightGeo
 
-  // 备源：get.geojs.io
-  const fallbackUrl = `${IP_GEO_FALLBACK_ORIGIN}/v1/ip/geo${publicIp ? `/${encodeURIComponent(publicIp)}` : ''}.json`
-  const fallback = await fetchIpGeoJson(fallbackUrl)
-  if (fallback) {
-    const lat = numOrNull(fallback.latitude)
-    const lon = numOrNull(fallback.longitude)
-    const resolved = lat !== null && lon !== null
-      ? buildGeoResolvedCity(lat, lon, fallback.city, fallback.region || fallback.country, fallback.timezone)
-      : null
-    if (resolved) {
-      ipGeoCachePut(cacheKey, { at: now, failed: false, ...resolved })
-      return resolved
+  const geoPromise = (async () => {
+    // 主源：ipwho.is
+    const primaryUrl = `${IP_GEO_PRIMARY_ORIGIN}/${publicIp ? encodeURIComponent(publicIp) : ''}`
+    const primary = await fetchIpGeoJson(primaryUrl)
+    if (primary && primary.success !== false) {
+      const lat = numOrNull(primary.latitude)
+      const lon = numOrNull(primary.longitude)
+      const tzRaw = (primary.timezone && typeof primary.timezone === 'object')
+        ? (primary.timezone as Record<string, unknown>).id
+        : primary.timezone
+      const resolved = lat !== null && lon !== null
+        ? buildGeoResolvedCity(lat, lon, primary.city, primary.region || primary.country, tzRaw)
+        : null
+      if (resolved) {
+        ipGeoCachePut(cacheKey, { at: now, failed: false, ...resolved })
+        return resolved
+      }
     }
-  }
 
-  ipGeoCachePut(cacheKey, { at: now, failed: true })
-  return null
+    // 备源：get.geojs.io
+    const fallbackUrl = `${IP_GEO_FALLBACK_ORIGIN}/v1/ip/geo${publicIp ? `/${encodeURIComponent(publicIp)}` : ''}.json`
+    const fallback = await fetchIpGeoJson(fallbackUrl)
+    if (fallback) {
+      const lat = numOrNull(fallback.latitude)
+      const lon = numOrNull(fallback.longitude)
+      const resolved = lat !== null && lon !== null
+        ? buildGeoResolvedCity(lat, lon, fallback.city, fallback.region || fallback.country, fallback.timezone)
+        : null
+      if (resolved) {
+        ipGeoCachePut(cacheKey, { at: now, failed: false, ...resolved })
+        return resolved
+      }
+    }
+
+    ipGeoCachePut(cacheKey, { at: now, failed: true })
+    return null
+  })().finally(() => {
+    ipGeoInflight.delete(cacheKey)
+  })
+  ipGeoInflight.set(cacheKey, geoPromise)
+  return geoPromise
 }
 
 // 写天气缓存，满了按 FIFO 丢最早的一条
@@ -383,11 +397,12 @@ function reasonFromError(err: unknown): string {
 // 经 guardedFetch 取气象 JSON，失败返回带中文原因的结果
 async function fetchJson(
   url: string,
+  timeoutMs = FETCH_TIMEOUT_MS,
 ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; reason: string; message: string }> {
   let response: Response
   try {
     const guarded = await guardedFetch(url, {
-      timeoutMs: FETCH_TIMEOUT_MS,
+      timeoutMs,
       maxBytes: MAX_BYTES,
       maxRedirects: 0,
       allowPrivateNetworks: false,
@@ -401,7 +416,7 @@ async function fetchJson(
     return {
       ok: false,
       reason,
-      message: reason === 'timeout' ? `气象服务在 ${FETCH_TIMEOUT_MS / 1000} 秒内没有响应` : '无法连接气象服务（DNS 失败、连接被拒或 TLS 异常）',
+      message: reason === 'timeout' ? `气象服务在 ${timeoutMs / 1000} 秒内没有响应` : '无法连接气象服务（DNS 失败、连接被拒或 TLS 异常）',
     }
   }
   if (!response.ok) {
@@ -426,13 +441,6 @@ async function fetchJson(
 function stalePayload(hit?: CacheEntry): (WeatherPayload & { cached: true }) | null {
   if (!hit || Date.now() - hit.at > STALE_MAX_MS) return null
   return { ...hit.payload, stale: true, staleAt: hit.at, cached: true }
-}
-
-// 有陈旧缓存时返回它（上游失败时的兜底），否则返回 null
-function staleResponse(hit?: CacheEntry): NextResponse | null {
-  const stale = stalePayload(hit)
-  if (!stale) return null
-  return NextResponse.json({ ok: true, ...stale }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 /**
@@ -559,12 +567,108 @@ export async function GET(request: Request) {
     )
   }
 
-  const [weatherResult, air] = await Promise.all([
-    fetchJson(`${WEATHER_ORIGIN}${forecastUrlPath(city, days)}`),
-    fetchJson(`${AIR_ORIGIN}${airQualityUrlPath(city)}`),
-  ])
-  if (!weatherResult.ok) {
-    // 旧观测仍比「查不到」有用，但必须挂着 stale 说明，不能冒充实时
+  const runFetch = async (): Promise<WeatherPayload | { error: { reason: string; message: string; status: number } }> => {
+    const [weatherResult, air] = await Promise.all([
+      fetchJson(`${WEATHER_ORIGIN}${forecastUrlPath(city, days)}`, FETCH_TIMEOUT_MS),
+      fetchJson(`${AIR_ORIGIN}${airQualityUrlPath(city)}`, AIR_FETCH_TIMEOUT_MS),
+    ])
+    if (!weatherResult.ok) {
+      return { error: { reason: weatherResult.reason, message: weatherResult.message, status: 502 } }
+    }
+
+    const data = weatherResult.data
+    const currentRaw = (data.current && typeof data.current === 'object' ? data.current : {}) as Record<string, unknown>
+    const daily = (data.daily && typeof data.daily === 'object' ? data.daily : {}) as Record<string, unknown>
+    const hourlyRaw = (data.hourly && typeof data.hourly === 'object' ? data.hourly : {}) as Record<string, unknown>
+    const times = arr(daily.time)
+    const codes = arr(daily.weather_code)
+    const highs = arr(daily.temperature_2m_max)
+    const lows = arr(daily.temperature_2m_min)
+    const precipProbs = arr(daily.precipitation_probability_max)
+    const precipSums = arr(daily.precipitation_sum)
+    const sunrises = arr(daily.sunrise)
+    const sunsets = arr(daily.sunset)
+    const uvMax = arr(daily.uv_index_max)
+
+    const observedAt = typeof currentRaw.time === 'string' ? currentRaw.time : null
+    const payload: WeatherPayload = {
+      cityKey: resolvedCityKey,
+      cityName: city.name,
+      cityRegion: city.region,
+      current: {
+        tempC: numOrNull(currentRaw.temperature_2m),
+        feelsLikeC: numOrNull(currentRaw.apparent_temperature),
+        humidity: numOrNull(currentRaw.relative_humidity_2m),
+        code: numOrNull(currentRaw.weather_code),
+        windSpeedKmh: numOrNull(currentRaw.wind_speed_10m),
+        windDirectionDeg: numOrNull(currentRaw.wind_direction_10m),
+        precipMm: numOrNull(currentRaw.precipitation),
+        observedAt,
+      },
+      days: times.slice(0, days).map((t, i) => ({
+        date: typeof t === 'string' ? t : '',
+        label: dayLabel(typeof t === 'string' ? t : '', i),
+        code: numOrNull(codes[i]),
+        highC: numOrNull(highs[i]),
+        lowC: numOrNull(lows[i]),
+        precipProbMax: numOrNull(precipProbs[i]),
+        precipSumMm: numOrNull(precipSums[i]),
+        sunrise: strOrNull(sunrises[i]),
+        sunset: strOrNull(sunsets[i]),
+        uvIndexMax: numOrNull(uvMax[i]),
+      })),
+      hourly: wantHourly ? sliceNext24Hours(hourlyRaw, observedAt) : [],
+      aqi: null,
+      aqiNote: null,
+      aqiPollutants: null,
+      source: 'open-meteo',
+      fetchedAt: Date.now(),
+      stale: false,
+      staleAt: null,
+      locationSource,
+      qweatherConfigured: qweatherConfigured(),
+    }
+
+    // 空气指数与气温并行拉取：它挂了只让 AQI 变未知，不该把整张天气卡判死
+    if (air.ok) {
+      const airCurrent = (air.data.current && typeof air.data.current === 'object' ? air.data.current : {}) as Record<string, unknown>
+      const aqi = numOrNull(airCurrent.us_aqi)
+      if (aqi === null) payload.aqiNote = '空气指数上游未返回该字段'
+      else payload.aqi = aqi
+      const pollutants: AqiPollutants = {
+        pm25: numOrNull(airCurrent.pm2_5),
+        pm10: numOrNull(airCurrent.pm10),
+        o3: numOrNull(airCurrent.ozone),
+        no2: numOrNull(airCurrent.nitrogen_dioxide),
+        so2: numOrNull(airCurrent.sulphur_dioxide),
+        co: numOrNull(airCurrent.carbon_monoxide),
+      }
+      payload.aqiPollutants = pollutants
+    } else {
+      payload.aqiNote = `空气指数未取到（${air.message}）`
+    }
+
+    if (payload.days.length === 0) {
+      return { error: { reason: 'bad_response', message: `气象服务没有返回任何预报（城市：${city.name}）`, status: 502 } }
+    }
+
+    // 缓存时刻必须等于 payload.fetchedAt：再调一次 Date.now() 会把「空气指数那一跳」的
+    // 耗时算进观测时间，于是 TTL/STALE 按一个比真实观测更晚的钟走，
+    // 而卡片上写的 staleAt 也是什么都没取过的时刻。
+    cachePut(key, { at: payload.fetchedAt, payload })
+    return payload
+  }
+
+  let fetchPromise = !wantFresh ? weatherInflight.get(key) : undefined
+  if (!fetchPromise) {
+    fetchPromise = runFetch().finally(() => {
+      if (weatherInflight.get(key) === fetchPromise) weatherInflight.delete(key)
+    })
+    if (!wantFresh) weatherInflight.set(key, fetchPromise)
+  }
+
+  const outcome = await fetchPromise
+  if ('error' in outcome) {
     const stale = stalePayload(hit)
     if (stale) {
       return NextResponse.json(
@@ -572,91 +676,11 @@ export async function GET(request: Request) {
         { headers: { 'Cache-Control': 'no-store' } },
       )
     }
-    return fail(weatherResult.reason, weatherResult.message, 502)
+    return fail(outcome.error.reason, outcome.error.message, outcome.error.status)
   }
 
-  const data = weatherResult.data
-  const currentRaw = (data.current && typeof data.current === 'object' ? data.current : {}) as Record<string, unknown>
-  const daily = (data.daily && typeof data.daily === 'object' ? data.daily : {}) as Record<string, unknown>
-  const hourlyRaw = (data.hourly && typeof data.hourly === 'object' ? data.hourly : {}) as Record<string, unknown>
-  const times = arr(daily.time)
-  const codes = arr(daily.weather_code)
-  const highs = arr(daily.temperature_2m_max)
-  const lows = arr(daily.temperature_2m_min)
-  const precipProbs = arr(daily.precipitation_probability_max)
-  const precipSums = arr(daily.precipitation_sum)
-  const sunrises = arr(daily.sunrise)
-  const sunsets = arr(daily.sunset)
-  const uvMax = arr(daily.uv_index_max)
-
-  const observedAt = typeof currentRaw.time === 'string' ? currentRaw.time : null
-  const payload: WeatherPayload = {
-    cityKey: resolvedCityKey,
-    cityName: city.name,
-    cityRegion: city.region,
-    current: {
-      tempC: numOrNull(currentRaw.temperature_2m),
-      feelsLikeC: numOrNull(currentRaw.apparent_temperature),
-      humidity: numOrNull(currentRaw.relative_humidity_2m),
-      code: numOrNull(currentRaw.weather_code),
-      windSpeedKmh: numOrNull(currentRaw.wind_speed_10m),
-      windDirectionDeg: numOrNull(currentRaw.wind_direction_10m),
-      precipMm: numOrNull(currentRaw.precipitation),
-      observedAt,
-    },
-    days: times.slice(0, days).map((t, i) => ({
-      date: typeof t === 'string' ? t : '',
-      label: dayLabel(typeof t === 'string' ? t : '', i),
-      code: numOrNull(codes[i]),
-      highC: numOrNull(highs[i]),
-      lowC: numOrNull(lows[i]),
-      precipProbMax: numOrNull(precipProbs[i]),
-      precipSumMm: numOrNull(precipSums[i]),
-      sunrise: strOrNull(sunrises[i]),
-      sunset: strOrNull(sunsets[i]),
-      uvIndexMax: numOrNull(uvMax[i]),
-    })),
-    hourly: wantHourly ? sliceNext24Hours(hourlyRaw, observedAt) : [],
-    aqi: null,
-    aqiNote: null,
-    aqiPollutants: null,
-    source: 'open-meteo',
-    fetchedAt: Date.now(),
-    stale: false,
-    staleAt: null,
-    locationSource,
-    qweatherConfigured: qweatherConfigured(),
-  }
-
-  // 空气指数与气温并行拉取：它挂了只让 AQI 变未知，不该把整张天气卡判死
-  if (air.ok) {
-    const airCurrent = (air.data.current && typeof air.data.current === 'object' ? air.data.current : {}) as Record<string, unknown>
-    const aqi = numOrNull(airCurrent.us_aqi)
-    if (aqi === null) payload.aqiNote = '空气指数上游未返回该字段'
-    else payload.aqi = aqi
-    const pollutants: AqiPollutants = {
-      pm25: numOrNull(airCurrent.pm2_5),
-      pm10: numOrNull(airCurrent.pm10),
-      o3: numOrNull(airCurrent.ozone),
-      no2: numOrNull(airCurrent.nitrogen_dioxide),
-      so2: numOrNull(airCurrent.sulphur_dioxide),
-      co: numOrNull(airCurrent.carbon_monoxide),
-    }
-    payload.aqiPollutants = pollutants
-  } else {
-    payload.aqiNote = `空气指数未取到（${air.message}）`
-  }
-
-  if (payload.days.length === 0) {
-    return staleResponse(hit) ?? fail('bad_response', `气象服务没有返回任何预报（城市：${city.name}）`, 502)
-  }
-
-  // 缓存时刻必须等于 payload.fetchedAt：再调一次 Date.now() 会把「空气指数那一跳」的
-  // 耗时（最坏 8 秒超时）算进观测时间，于是 TTL/STALE 按一个比真实观测更晚的钟走，
-  // 而卡片上写的 staleAt 也是什么都没取过的时刻。
-  cachePut(key, { at: payload.fetchedAt, payload })
   return NextResponse.json(
-    { ok: true, ...payload, cached: false },
+    { ok: true, ...outcome, cityKey: resolvedCityKey, locationSource, cached: false },
     { headers: { 'Cache-Control': 'no-store' } },
   )
 }

@@ -88,7 +88,8 @@ describe("/tags：标签云的「0 个标签」不能说成事实", () => {
 
   it("标题里的数量在降级时换成「取不回来」的说法", () => {
     expect(tags).toContain("标签统计暂时取不回来");
-    expect(tags).toContain("`共聚合 ${tags.length} 个技术与生态领域标签");
+    // 语义断言：正常态展示聚合总数（tags.length 或服务端精准全量统计 tagStats.totalTags），降级时切换为取不回来文案
+    expect(tags).toMatch(/`共聚合 \$\{(?:tags\.length|tagStats\.totalTags)\} 个技术与生态领域标签/);
   });
 
   it("空状态不再用「没匹配」掩盖取数失败（搜索框为空时尤其荒唐）", () => {

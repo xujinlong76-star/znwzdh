@@ -22,34 +22,72 @@ import { sendError } from "../error-envelope.ts";
 export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
+  // 进程内短 TTL 缓存 + 并发去重（30s）：吸收 /hot 与 /search 突发流量与冷启并发读，
+  // 避免同窗口内反复扫全表排序；测试环境自动绕过以保持断言确定性。
+  const RANK_CACHE_TTL_MS = 30_000;
+  const RANK_CACHE_MAX = 32;
+  const rankCache = new Map<string, { at: number; data: unknown }>();
+  const rankInflight = new Map<string, Promise<unknown>>();
+
+  async function cachedRank<T>(key: string, loader: () => Promise<T>): Promise<T> {
+    if (process.env.NODE_ENV === "test") return loader();
+    const now = Date.now();
+    const hit = rankCache.get(key);
+    if (hit && now - hit.at < RANK_CACHE_TTL_MS) return hit.data as T;
+    const pending = rankInflight.get(key);
+    if (pending) return pending as Promise<T>;
+    const promise = loader()
+      .then((data) => {
+        if (rankCache.size >= RANK_CACHE_MAX) {
+          const oldest = rankCache.keys().next().value;
+          if (oldest !== undefined) rankCache.delete(oldest);
+        }
+        rankCache.set(key, { at: Date.now(), data });
+        return data;
+      })
+      .finally(() => {
+        rankInflight.delete(key);
+      });
+    rankInflight.set(key, promise);
+    return promise;
+  }
+
   /* ------------------------ 推荐排序 ------------------------ */
 
   /** 热度榜（trend_score 由 recompute_rank 任务重算） */
   app.get("/api/rank/trending", { config: { cache: { maxAge: 60, etag: true } } }, async (req) => {
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 20, maxLimit: 100 });
-    // 组装去重（58q8 ③）：存量重复行（URL 变体/同名同主机）会让同一站点
-    // 在榜内出现两次。先多取 3 倍再去重截断——只取 limit 条再去重会缩水，
-    // 榜单条数必须凑满。SQL 已按热度降序，去重保留首次出现即最高热度行。
-    const sites = dedupeRankedSites(await ctx.repo.hotSites(limit * 3)).slice(0, limit);
-    return {
-      hits: sites.map((s) => ({
-        site: s,
-        // 可解释的热度分量：前端 tooltip 展示「为什么排在这儿」
-        trend: { visits: s.visitCount ?? 0, trendScore: s.trendScore ?? 0, lastVisitedAt: s.lastVisitedAt ?? null },
-      })),
-      // 上次热度重算时刻（epoch 毫秒）：无事件行时 null，不编造
-      recomputedAt: await ctx.repo.lastRecomputeRankAt(),
-    };
+    return cachedRank(`trending:${limit}`, async () => {
+      // 组装去重（58q8 ③）：存量重复行（URL 变体/同名同主机）会让同一站点
+      // 在榜内出现两次。先多取 3 倍再去重截断——只取 limit 条再去重会缩水，
+      // 榜单条数必须凑满。SQL 已按热度降序，去重保留首次出现即最高热度行。
+      const [rawSites, recomputedAt] = await Promise.all([
+        ctx.repo.hotSites(limit * 3),
+        ctx.repo.lastRecomputeRankAt(),
+      ]);
+      const sites = dedupeRankedSites(rawSites).slice(0, limit);
+      return {
+        hits: sites.map((s) => ({
+          site: s,
+          // 可解释的热度分量：前端 tooltip 展示「为什么排在这儿」
+          trend: { visits: s.visitCount ?? 0, trendScore: s.trendScore ?? 0, lastVisitedAt: s.lastVisitedAt ?? null },
+        })),
+        // 上次热度重算时刻（epoch 毫秒）：无事件行时 null，不编造
+        recomputedAt,
+      };
+    });
   });
 
   /** 新品榜 */
   app.get("/api/rank/new", { config: { cache: { maxAge: 60, etag: true } } }, async (req) => {
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 20, maxLimit: 100 });
-    // 与热度榜同口径组装去重（多取 3 倍再截断，保留最新一行）
-    const sites = dedupeRankedSites(await ctx.repo.newestSites(limit * 3)).slice(0, limit);
-    return { hits: sites.map((s) => ({ site: s })) };
+    return cachedRank(`new:${limit}`, async () => {
+      // 与热度榜同口径组装去重（多取 3 倍再截断，保留最新一行）
+      const sites = dedupeRankedSites(await ctx.repo.newestSites(limit * 3)).slice(0, limit);
+      return { hits: sites.map((s) => ({ site: s })) };
+    });
   });
 
   /**

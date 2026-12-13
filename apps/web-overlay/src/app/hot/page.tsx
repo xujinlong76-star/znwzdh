@@ -26,19 +26,13 @@ import HotView from './hot-view'
  * 缓存让重复抓取不再每次打穿中枢排序查询。
  */
 
-/** 榜单条目数实算（use cache 60s，与页面 loadHot 同源同缓存）：数字只来自真实返回长度 */
+/** 榜单条目数实算：直接复用 loadHotRanks 的 60s 'use cache' 结果，避免 metadata 与正文重复打中枢 */
 async function getHotCounts(): Promise<{ siteEntries: number; pluginEntries: number } | null> {
-  'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
-  cacheTag(HUB_CACHE_TAG)
-  const [trending, plugins] = await Promise.all([
-    hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 0),
-    hubGetWithRetry<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 0),
-  ])
-  if (!trending || !Array.isArray(trending.hits)) return null
+  const { trendingRes, pluginTrendingRes } = await loadHotRanks()
+  if (!trendingRes || !Array.isArray(trendingRes.hits)) return null
   return {
-    siteEntries: trending.hits.length,
-    pluginEntries: plugins && Array.isArray(plugins.items) ? plugins.items.length : 0,
+    siteEntries: trendingRes.hits.length,
+    pluginEntries: pluginTrendingRes && Array.isArray(pluginTrendingRes.items) ? pluginTrendingRes.items.length : 0,
   }
 }
 

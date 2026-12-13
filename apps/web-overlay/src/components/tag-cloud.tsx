@@ -51,16 +51,33 @@ const TAG_LINK_MIN = 2
  */
 const SINGLE_TIER_PAGE = 200
 
+export interface TagCloudInitialSummary {
+  totalTags: number
+  singleTags: number
+  coveredSites: number
+}
+
 /**
  * 标签云：按标签聚合站点，支持多站 / 全部 / 单站长尾三档过滤与搜索。
- * @param initialTags 服务端直出的初始标签（null 时客户端拉取）
+ * @param initialTags 服务端直出的初始标签（null 时客户端拉取；配 initialSummary 时仅含核心主题，长尾按需拉取）
+ * @param initialSummary 服务端按全量标签算出的精准统计
  * @returns 标签云
  */
-export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
+export function TagCloud({
+  initialTags,
+  initialSummary,
+}: {
+  initialTags: HubTag[] | null
+  initialSummary?: TagCloudInitialSummary
+}) {
   const [tags, setTags] = useState<HubTag[]>(initialTags ?? [])
+  const [fullLoaded, setFullLoaded] = useState(
+    initialTags !== null && (!initialSummary || initialSummary.singleTags === 0),
+  )
   const [loading, setLoading] = useState(initialTags === null)
+  const [loadingFull, setLoadingFull] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  /** 标签分层过滤：multi(≥2站核心标签，默认收敛长尾降噪) | all(包含689个单站长尾) | single(仅看长尾标签) */
+  /** 标签分层过滤：multi(≥2站核心标签，默认收敛长尾降噪) | all(包含单站长尾) | single(仅看长尾标签) */
   const [tierFilter, setTierFilter] = useState<'multi' | 'all' | 'single'>('multi')
   /** 中枢挂了时「共聚合 0 个标签」是假事实，要说清是取不到而不是没有 */
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
@@ -83,6 +100,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
     }).then((t) => {
       if (cancelled) return
       setTags(t)
+      setFullLoaded(true)
       setLoading(false)
     })
     return () => {
@@ -90,7 +108,29 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
     }
   }, [reloadToken, initialTags])
 
-    const filteredTags = useMemo(() => {
+  // 按需补齐长尾单站标签：仅在用户切换到「全部/长尾单站」或输入搜索词且尚未拉全量时请求一次
+  useEffect(() => {
+    if (fullLoaded || loading || loadingFull) return
+    const needsFull = tierFilter !== 'multi' || searchQuery.trim().length > 0
+    if (!needsFull) return
+    let cancelled = false
+    setLoadingFull(true)
+    void fetchTags((error) => {
+      if (!cancelled) setNotice(describeDegrade(error, '完整标签数据'))
+    }).then((t) => {
+      if (cancelled) return
+      if (t.length > 0) {
+        setTags(t)
+        setFullLoaded(true)
+      }
+      setLoadingFull(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [tierFilter, searchQuery, fullLoaded, loading, loadingFull])
+
+  const filteredTags = useMemo(() => {
     let list = tags
     if (tierFilter === 'multi') {
       list = list.filter((t) => (Number.isFinite(t.count) ? t.count : 0) >= TAG_LINK_MIN)
@@ -103,12 +143,21 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   }, [tags, searchQuery, tierFilter])
 
   const tagStats = useMemo(() => {
-    const coveredSites = tags.reduce((sum, t) => sum + (Number.isFinite(t.count) ? t.count : 0), 0)
     const heavyTags = tags.filter((t) => t.count >= 10).length
     const multiTags = tags.filter((t) => (Number.isFinite(t.count) ? t.count : 0) >= TAG_LINK_MIN).length
+    if (!fullLoaded && initialSummary) {
+      return {
+        totalTags: initialSummary.totalTags,
+        coveredSites: initialSummary.coveredSites,
+        heavyTags,
+        multiTags,
+        singleTags: initialSummary.singleTags,
+      }
+    }
+    const coveredSites = tags.reduce((sum, t) => sum + (Number.isFinite(t.count) ? t.count : 0), 0)
     const singleTags = tags.filter((t) => (Number.isFinite(t.count) ? t.count : 0) < TAG_LINK_MIN).length
-    return { coveredSites, heavyTags, multiTags, singleTags }
-  }, [tags])
+    return { totalTags: tags.length, coveredSites, heavyTags, multiTags, singleTags }
+  }, [tags, fullLoaded, initialSummary])
 
   return (
     <>
@@ -148,7 +197,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
               <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
                 {notice
                   ? '标签统计暂时取不回来，下方数量不代表真实收录情况。'
-                  : `共聚合 ${tags.length} 个技术与生态领域标签。点击任意标签下钻查看归类工具，或在右侧实时过滤搜索。`}
+                  : `共聚合 ${tagStats.totalTags} 个技术与生态领域标签。点击任意标签下钻查看归类工具，或在右侧实时过滤搜索。`}
               </p>
             </div>
 
@@ -186,7 +235,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                全部标签 ({tags.length})
+                全部标签 ({tagStats.totalTags})
               </button>
               <button
                 type="button"
@@ -203,7 +252,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
             <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-indigo-500/25 bg-indigo-500/5 text-xs text-indigo-700 dark:text-indigo-400">
               <Tags className="w-3 h-3" />
-              共 {tags.length} 个标签
+              共 {tagStats.totalTags} 个标签
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-primary/25 bg-primary/5 text-xs text-primary">
               <Flame className="w-3 h-3" />
@@ -348,6 +397,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
               <Link
                 key={t.id}
                 href={'/tags/' + encodeURIComponent(t.slug)}
+                prefetch={false}
                 data-tag-tier="multi"
                 className={chipClass}
                 title={`${count} 个站点收录`}

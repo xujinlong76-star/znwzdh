@@ -13,7 +13,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
-import { gunzipSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { registerCompression } from "../src/http-compression.ts";
 
 const BIG = { items: Array.from({ length: 200 }, (_, i) => ({ id: i, title: "站点标题-" + i, description: "描述".repeat(20) })) };
@@ -82,5 +82,24 @@ describe("http-compression", () => {
   it("显式拒绝 gzip 优先于通配符（gzip;q=0, * 不应压缩）", async () => {
     const res = await app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "gzip;q=0, *" } });
     expect(res.headers["content-encoding"]).toBeUndefined();
+  });
+
+  it("同时接受 br 与 gzip 时优先返回 Brotli，且体积更优、可无损解压", async () => {
+    const [brRes, gzRes] = await Promise.all([
+      app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "gzip, deflate, br" } }),
+      app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "gzip" } }),
+    ]);
+    expect(brRes.statusCode).toBe(200);
+    expect(brRes.headers["content-encoding"]).toBe("br");
+    expect(String(brRes.headers["vary"])).toContain("accept-encoding");
+    const decoded = JSON.parse(brotliDecompressSync(brRes.rawPayload).toString("utf8"));
+    expect(decoded).toEqual(BIG);
+    expect(brRes.rawPayload.length).toBeLessThanOrEqual(gzRes.rawPayload.length);
+  });
+
+  it("显式拒绝 br 时回落 gzip（br;q=0, gzip）", async () => {
+    const res = await app.inject({ method: "GET", url: "/big", headers: { "accept-encoding": "br;q=0, gzip" } });
+    expect(res.headers["content-encoding"]).toBe("gzip");
+    expect(JSON.parse(gunzipSync(res.rawPayload).toString("utf8"))).toEqual(BIG);
   });
 });

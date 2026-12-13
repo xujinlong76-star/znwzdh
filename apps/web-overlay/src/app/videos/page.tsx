@@ -1,9 +1,11 @@
 import { cache } from 'react'
+import { cacheLife, cacheTag } from 'next/cache'
 import { VideoContentLazy } from './video-content-lazy'
 import { Metadata } from 'next/types'
 import { ScrollToTop } from '@/components/ScrollToTop'
 import { getProcessedData } from '@/lib/data-loader'
 import { getFileContent } from '@/lib/github'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { applyVideoTotalCounts } from '@/lib/video-count'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
@@ -39,16 +41,37 @@ const SITE_PATH = 'src/navsphere/content/site.json'
  * 上限、只能 no-store 实时读，曾让本页 ISR 名存实亡；中枢写后派生的分类
  * 分片每片 ≤457KB 可正常进缓存，分片不可用时该模块自动回落整包读。
  */
-const getData = cache(async () => {
+async function loadVideosPageData() {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
   const [catalog, siteRaw] = await Promise.all([
     loadVideoCatalog(),
     getFileContent(SITE_PATH),
   ])
   const videosRaw = catalog.data
   const processed = getProcessedData(videosRaw as never, siteRaw as never)
-  // 图片代理签名在服务端算好下发：客户端自己签会把 node:crypto 垫片打进首屏包
-  return { ...processed, navigationData: withSignedVideoIcons(processed.navigationData) }
-})
+  // 性能优化（2026-12-13）：先算精准 totalCount 并切片每组前 10 部，再只对首屏约 200 条做 HMAC 图标签名，
+  // 避免对全库 5,578 条视频逐条跑加密签名后丢弃 90%；同时经 'use cache' 60s 跨请求缓存。
+  const counted = applyVideoTotalCounts(processed.navigationData)
+  const sliced: NavigationData = {
+    ...counted,
+    navigationItems: counted.navigationItems.map(category => ({
+      ...category,
+      items: (category.items || []).slice(0, 10),
+      subCategories: (category.subCategories || []).map(sub => ({
+        ...sub,
+        items: (sub.items || []).slice(0, 10),
+      })),
+    })),
+  }
+  return {
+    siteData: processed.siteData,
+    initialNavigationData: withSignedVideoIcons(sliced),
+  }
+}
+
+const getData = cache(async () => loadVideosPageData())
 
 // 视频教程中心页元信息：可索引（库里是真实内容，2026-10-31 改判）。
 export async function generateMetadata(): Promise<Metadata> {
@@ -85,25 +108,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * 数据来源：getData（视频导航树 + 站点配置）。
  */
 export default async function VideosPage() {
-  const { navigationData, siteData } = await getData()
-
-  // 首屏极致性能优化：保留全量分类树结构与精准 totalCount，
-  // 仅在首屏下发各子方向前 10 部精选视频，将 Next.js 服务端 RSC 序列化流
-  // 从 7.1MB 压缩到 ~220KB，将流式传输从 7 秒压降到毫秒级，实现秒开。
-  // totalCount 走 lib/video-count 的可见口径（58q8 ③）：与 /api/videos
-  // 响应头、客户端概览计数同源，先补计数再切片，切片不影响总数。
-  const counted = applyVideoTotalCounts(navigationData)
-  const initialNavigationData: NavigationData = {
-    ...counted,
-    navigationItems: counted.navigationItems.map(category => ({
-      ...category,
-      items: (category.items || []).slice(0, 10),
-      subCategories: (category.subCategories || []).map(sub => ({
-        ...sub,
-        items: (sub.items || []).slice(0, 10),
-      })),
-    })),
-  }
+  const { initialNavigationData, siteData } = await getData()
 
   return (
     <>

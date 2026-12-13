@@ -216,18 +216,22 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     if (timings) {
       try { recordSearchChannels(timings, result.planner === "early-exit" ? "early-exit" : "full"); } catch { recordSearchWriteFailure("channels"); }
     }
+    const q = input.q.trim();
+    const shouldLoadRelations = Boolean(q && (q.length >= 2 || (q.length === 1 && /[\u4e00-\u9fff]/.test(q))));
     const siteIds = [...new Set(result.hits.map((h) => h.siteId))];
-    const siteMap = await ctx.repo.getSitesByIds(siteIds);
+    // 站点详情回填与关系补救互不依赖：并发执行省去一次串行数据库往返
+    const [siteMap, relationHits] = await Promise.all([
+      ctx.repo.getSitesByIds(siteIds),
+      shouldLoadRelations ? ctx.repo.findRelationsByQuery(q, 3).catch(() => []) : Promise.resolve([]),
+    ]);
     const hits = result.hits.map((h) => ({
       ...h,
       site: siteMap.get(h.siteId) ?? null,
     }));
 
-    const q = input.q.trim();
     const isFirstPage = (input.offset ?? 0) === 0;
     let suggestions: string[] = [];
     let popular: string[] = [];
-    let relationHits: unknown[] = [];
     let relatedTags: Array<{ name: string; slug: string; count: number }> = [];
     /** 建议读侧失败：hits 已经算出，不能因为「附加信息」读不出来而整单 5xx */
     let suggestionsDegraded = false;
@@ -242,14 +246,6 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           .catch(() => recordSearchWriteFailure("event_search"));
         if (syncSearchWrites) bgWrites.push(p);
         else void p;
-      }
-      // U-85：单字查询的 relation 补救只对 CJK 单字放行，与
-      // packages/store/src/repository/sites.ts findRelationsByQuery 的同名护栏
-      // 成对出现，两处必须同改，单改一处对单字查询无效。单拉丁字母/数字/符号
-      // （如 q=e）对 target_url 做 LIKE '%e%' 会全表命中、返回无关 alternative，
-      // 比无结果更伤信任，故仍返回空。长度 ≥2 行为不变。
-      if (q.length >= 2 || (q.length === 1 && /[\u4e00-\u9fff]/.test(q))) {
-        relationHits = await ctx.repo.findRelationsByQuery(q, 3).catch(() => []);
       }
       // 聚合前序高频命中的标签，为用户提供跨主题快速筛选与相关标签探索
       if (hits.length > 0) {

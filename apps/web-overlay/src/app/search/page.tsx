@@ -124,7 +124,7 @@ async function SearchBody({ searchParams }: SearchPageProps) {
   }
   const hasFilter = q || tag || category || Object.keys(facets).length > 0
 
-  const [{ result, failed, unavailable, plugins }, facetGroups, trending, categories, hotwordsData] = await Promise.all([
+  const [{ result, failed, unavailable, plugins }, facetGroups, trending, categories, hotwordsData, siteSettings] = await Promise.all([
     hasFilter
       ? loadSearchPage(q, page, tag, { category, facets, nocorrect })
       : Promise.resolve({ result: null, failed: false, unavailable: [], plugins: null }),
@@ -148,13 +148,14 @@ async function SearchBody({ searchParams }: SearchPageProps) {
     hasFilter
       ? Promise.resolve(null)
       : hubGet<{ hotwords?: string[] }>('/api/search/hotwords', 60),
+    // 外链权重策略与首页卡片同源（站点级设置，缺省 nofollow），并入同一批次消除尾随串行 await。
+    readSiteSettings(),
   ])
   const categoryName = category ? resolveCategoryName(category, categories) : null
   const recommended = (trending?.hits ?? [])
     .map((h) => h.site)
     .filter((s): s is HubSite => Boolean(s))
-  // 外链权重策略与首页卡片同源（站点级设置，缺省 nofollow）；readSiteSettings 有进程内缓存。
-  const externalRel = externalLinkRelAttr((await readSiteSettings()).navigation.externalLinkRel)
+  const externalRel = externalLinkRelAttr(siteSettings.navigation.externalLinkRel)
 
   return (
     <SearchResults

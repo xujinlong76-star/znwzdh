@@ -7,28 +7,31 @@
  * 首屏“短剧影院”只是平台入口聚合 (海报是通用装饰图)，这里才是专区页。
  */
 import { cache } from "react";
+import { cacheLife, cacheTag } from "next/cache";
 import type { Metadata } from "next";
 import { DramaContentLazy } from "./drama-content-lazy";
 import { collectDramaSites, type DramaSite } from "@/lib/drama-sites";
-import { getFileContent } from "@/lib/github";
+import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-catalog-read";
+import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 
-// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
-
-const NAVIGATION_PATH = "src/navsphere/content/navigation.json";
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache 60s + 分片读）。
 
 export interface DramaPageData {
   sites: DramaSite[];
 }
 
-const getDramaData = cache(async (): Promise<DramaPageData> => {
+async function loadDramaDataCached(): Promise<DramaPageData> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 });
+  cacheTag(HUB_CACHE_TAG);
   let navigationItems: unknown = baselineNavigation.navigationItems;
   try {
-    const navRaw = (await getFileContent(NAVIGATION_PATH)) as unknown as {
-      navigationItems?: unknown;
-    };
-    if (Array.isArray(navRaw?.navigationItems)) {
-      navigationItems = navRaw.navigationItems;
+    // 性能优化（2026-12-13）：改走分片读 + 缺根补齐，避免直读 3.2MB 整包 navigation.json 撞碎 Next Data Cache 2MB 上限。
+    const loaded = await loadNavigationCatalog({ fresh: true });
+    const repaired = await repairCatalogWithDoc(loaded);
+    if (Array.isArray(repaired.data?.navigationItems)) {
+      navigationItems = repaired.data.navigationItems;
     }
   } catch {
     // Hub 读不到时回退到构建期基线（与 /videos 的口径一致），页面不挂。
@@ -36,7 +39,9 @@ const getDramaData = cache(async (): Promise<DramaPageData> => {
   return {
     sites: collectDramaSites(navigationItems),
   };
-});
+}
+
+const getDramaData = cache(async (): Promise<DramaPageData> => loadDramaDataCached());
 
 /**
  * 短剧专区元数据：平台数取自 getDramaData 实际条数。

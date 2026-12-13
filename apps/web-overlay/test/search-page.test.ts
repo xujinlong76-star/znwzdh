@@ -323,17 +323,17 @@ describe('正交分面与分类作用域（URL 即状态）', () => {
 describe('U-189：超限页码服务端 redirect 到归一化 URL', () => {
   const searchPage = overlaySource('src/app/search/page.tsx')
 
-  it('超限页码返回最后一页（51）', () => {
-    expect(overLimitSearchPage('99')).toBe(searchMaxPage())
+  it('超限页码返回最后一页（251）', () => {
+    expect(overLimitSearchPage('999')).toBe(searchMaxPage())
     expect(overLimitSearchPage('9999')).toBe(searchMaxPage())
   })
 
-  it('边界 51 不跳', () => {
-    expect(overLimitSearchPage('51')).toBeNull()
+  it('边界 251 不跳', () => {
+    expect(overLimitSearchPage('251')).toBeNull()
   })
 
-  it('52 刚超限即跳', () => {
-    expect(overLimitSearchPage('52')).toBe(searchMaxPage())
+  it('252 刚超限即跳', () => {
+    expect(overLimitSearchPage('252')).toBe(searchMaxPage())
   })
 
   it('非数字/0/负数/缺失不在超限分支处理', () => {
@@ -344,8 +344,8 @@ describe('U-189：超限页码服务端 redirect 到归一化 URL', () => {
   })
 
   it('数组形态取首个，与 normalizeSearchPage 同语义', () => {
-    expect(overLimitSearchPage(['99', '2'])).toBe(searchMaxPage())
-    expect(overLimitSearchPage(['2', '99'])).toBeNull()
+    expect(overLimitSearchPage(['999', '2'])).toBe(searchMaxPage())
+    expect(overLimitSearchPage(['2', '999'])).toBeNull()
   })
 
   it('page.tsx 接线：redirect 导入且判断调 overLimitSearchPage(sp.page)', () => {

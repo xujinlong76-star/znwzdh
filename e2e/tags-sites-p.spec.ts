@@ -118,7 +118,10 @@ test.describe('标签与站点目录分页', () => {
     await firstTag.click();
     await expect(page).toHaveURL(/\/tags\/.+/);
     await expect(page.getByRole('heading', { name: /相关站点/ })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/共 \d+ 个站点|本页列出 \d+ 个站点/)).toBeVisible();
+    // .first()：Next route announcer 会复述整页标题+计数，裸 getByText
+    // 命中 2 元素 strict mode 红（2026-12-13 PR #645 CI 分片 4/4 实证）；
+    // 首个命中即页面计数胶囊，断言不变。
+    await expect(page.getByText(/共 \d+ 个站点|本页列出 \d+ 个站点/).first()).toBeVisible();
   });
 
   test('/tags/[slug]：直访同一标签，服务端直出详情页', async ({ page }) => {

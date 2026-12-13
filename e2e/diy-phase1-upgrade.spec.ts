@@ -192,8 +192,14 @@ async function dragBetween(
     await page.mouse.move(sx + ((tx - sx) * i) / 36, sy + ((ty - sy) * i) / 36)
     await page.waitForTimeout(45)
   }
-  // 松手前驻留让碰撞检测在慢帧下注册落点（指针已到但帧未跟上时松手会回弹）
-  await page.waitForTimeout(400)
+  // 松手前驻留让碰撞检测在慢帧下注册落点（指针已到但帧未跟上时松手会回弹）；
+  // 驻留中再小幅抖动两下强制 pointermove/dragOver 在落点区再注册一轮，
+  // 避免负载丢帧时 drop target 停留在路径中途的源组卡、松手落回源组。
+  await page.waitForTimeout(250)
+  await page.mouse.move(tx - 2, ty)
+  await page.waitForTimeout(120)
+  await page.mouse.move(tx, ty)
+  await page.waitForTimeout(250)
   await page.mouse.up()
   await page.waitForTimeout(500)
   return true
@@ -292,17 +298,33 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // counts=[175,8,8,8]），拿它当源组拖到第二网格距离跨整屏、
     // 中心还被邻卡覆盖，恒落框选/抓错卡。选第一对卡数 3..40 的
     // 相邻网格（子分类组）作源/目标，跨组相邻拖原意不变。
-    const pair = await page.evaluate(() => {
-      const counts = Array.from(document.querySelectorAll('[data-nav-grid]')).map(
-        (g) => g.querySelectorAll('[data-diy-draggable]').length,
+    // 渐进渲染未补齐时子分类网格还没挂载/卡数未落进 3..40，单次采样会
+    // 误判无小网格对、回落 src=0 的 175 卡直属组，随后每轮重拖都找不到
+    // 可抓源卡（grabbed=false 五轮耗尽，2026-12-13 本地 repeat 实证
+    // 3/6 同此模式、CI 分片 2/4 本例 flaky 同面）。轮询等小网格对出现
+    // 再选；30s 仍无才回落旧口径，断言面不变。
+    let pair = { src: 0, tgt: 1 }
+    await expect
+      .poll(
+        async () => {
+          const found = await page.evaluate(() => {
+            const counts = Array.from(document.querySelectorAll('[data-nav-grid]')).map(
+              (g) => g.querySelectorAll('[data-diy-draggable]').length,
+            )
+            for (let i = 0; i + 1 < counts.length; i += 1) {
+              if (counts[i] >= 3 && counts[i] <= 40 && counts[i + 1] >= 3 && counts[i + 1] <= 40) {
+                return { src: i, tgt: i + 1 }
+              }
+            }
+            return null
+          })
+          if (found) pair = found
+          return found !== null
+        },
+        { timeout: 30_000 },
       )
-      for (let i = 0; i + 1 < counts.length; i += 1) {
-        if (counts[i] >= 3 && counts[i] <= 40 && counts[i + 1] >= 3 && counts[i + 1] <= 40) {
-          return { src: i, tgt: i + 1 }
-        }
-      }
-      return { src: 0, tgt: 1 }
-    })
+      .toBe(true)
+      .catch(() => {})
     const srcIdx = pair.src
     const tgtIdx = pair.tgt
     const sourceGrid = grids.nth(srcIdx)
@@ -388,8 +410,11 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     await expect
       .poll(
         async () => {
-          const fb = await sourceById.boundingBox()
-          const tb = await targetCard.boundingBox()
+          // boundingBox 等元素稳定，渐进渲染漂移时可超时抛错穿透 poll
+          // （2026-12-13 本地 repeat 实证）；吞错返 null 让 poll 重测，
+          // 不限时——限 2s 时漂移期恒返 null、poll 20s 不收敛（同日实证）。
+          const fb = await sourceById.boundingBox().catch(() => null)
+          const tb = await targetCard.boundingBox().catch(() => null)
           if (!fb || !tb) return false
           const vh = page.viewportSize()?.height ?? 900
           const inView = (b: { y: number; height: number }) => b.y >= 0 && b.y + b.height <= vh
@@ -467,8 +492,8 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       await expect
         .poll(
           async () => {
-            const fb2 = await sourceById.boundingBox()
-            const tb2 = await targetCard.boundingBox()
+            const fb2 = await sourceById.boundingBox().catch(() => null)
+            const tb2 = await targetCard.boundingBox().catch(() => null)
             if (!fb2 || !tb2) return false
             const vh = page.viewportSize()?.height ?? 900
             const inBand = (b: { y: number; height: number }) => b.y >= 64 && b.y + b.height <= vh - 64

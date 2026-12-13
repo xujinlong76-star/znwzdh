@@ -262,8 +262,17 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
       }
       await expect(menuItem).toBeVisible({ timeout: 15_000 });
       await menuItem.click();
-      // 菜单随点击关闭；重开核对文案翻转（首点丢在未水合节点上时
+      // 菜单随点击关闭，但关闭动画/卸载在负载下可拖 ~1.4s（2026-12-13
+      // 探针实证：item click 后 1.4s 才 MENU-CLOSE）：不等真关闭就重开，
+      // openToolbarMore 会把「正在关闭的旧菜单」误判为已打开直接返回，
+      // 随后 Esc 落在菜单已关、多选态裸 Esc 上把多选退出，点卡不再选中、
+      // 批量坞恒不升起（CI 分片 2/4 本例双 attempt 同红根因；F 线
+      // defaultPrevented 守卫只覆盖菜单开着时 Esc 的二次消费）。
+      // 先等菜单真卸载，再重开核对文案翻转（首点丢在未水合节点上时
       // 文案不翻转，下一轮再点，断言面不变）。
+      await expect(page.getByRole('menu', { name: '更多', exact: true })).toHaveCount(0, {
+        timeout: 15_000,
+      });
       await openToolbarMore(page);
       entered = await exitItem.isVisible().catch(() => false);
     }

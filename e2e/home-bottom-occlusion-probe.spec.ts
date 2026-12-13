@@ -55,8 +55,10 @@ test('页脚版权行滚到底后是否被小猫盖住', async ({ page }) => {
      */
     try { localStorage.setItem('navhub.drama-hotlist-optin.v1', '1') } catch {}
   })
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
+  // 确定性等待替代 networkidle：首页有长连接/轮询（热榜、猫挂件媒体），
+  // 负载下 networkidle 30s 不达（2026-12-13 CI 分片 2/4 本例 flaky 根因）；
+  // 几何量测只依赖挂件 attach + 包围盒稳定，下方条件等待即是判据。
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
   // 条件等待替代固定 5s：挂件 attach 且包围盒稳定（入场动画落定）才量几何。
   // 不用 getAnimations().every(finished)：猫有循环闲置动画，永不 finished。
   await expect(page.locator('#xiaomaomao')).toBeAttached({ timeout: 60_000 })
@@ -98,8 +100,10 @@ test('页脚版权行滚到底后是否被小猫盖住', async ({ page }) => {
 test('短剧小窗内「进入短剧专区」与小猫的重叠测量', async ({ page }) => {
   test.setTimeout(180_000)
   await page.addInitScript(() => { document.documentElement.style.scrollBehavior = 'auto' })
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
+  // 确定性等待替代 networkidle：首页有长连接/轮询（热榜、猫挂件媒体），
+  // 负载下 networkidle 30s 不达（2026-12-13 CI 分片 2/4 本例 flaky 根因）；
+  // 几何量测只依赖挂件 attach + 包围盒稳定，下方条件等待即是判据。
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
   // 条件等待替代固定 5s：挂件 attach 且包围盒稳定（入场动画落定）才量几何。
   // 不用 getAnimations().every(finished)：猫有循环闲置动画，永不 finished。
   await expect(page.locator('#xiaomaomao')).toBeAttached({ timeout: 60_000 })

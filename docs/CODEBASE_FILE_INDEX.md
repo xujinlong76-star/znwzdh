@@ -1866,7 +1866,7 @@
 | `apps/web-overlay/src/app/auth/signin/layout.tsx` | 20 |
 | `apps/web-overlay/src/app/auth/signin/page.tsx` | 390 |
 | `apps/web-overlay/src/app/auth/signup/layout.tsx` | 20 |
-| `apps/web-overlay/src/app/auth/signup/page.tsx` | 260 |
+| `apps/web-overlay/src/app/auth/signup/page.tsx` | 259 |
 | `apps/web-overlay/src/app/auth/verify-email/layout.tsx` | 15 |
 | `apps/web-overlay/src/app/auth/verify-email/page.tsx` | 131 |
 | `apps/web-overlay/src/app/brief/brief-empty-state.tsx` | 55 |

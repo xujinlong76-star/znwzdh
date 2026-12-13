@@ -74,7 +74,6 @@ function SignUpInner() {
         // 超时兜底：接口挂住时不能无限「注册中」（桌面深测空提交 >20s 超时）
         signal: AbortSignal.timeout(15_000),
         headers: { 'content-type': 'application/json' },
-        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           username: username.trim(),
           email: email.trim(),

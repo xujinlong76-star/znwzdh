@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T05:23:43.388Z（--check 比对时忽略本行）
+> 生成时间：2026-12-13T05:36:56.172Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 200 | 190 | 7 |
+| `docs` | 196 | 188 | 7 |
 | `e2e` | 69 | 60 | 9 |
 | `packages/ai` | 50 | 50 | 0 |
 | `packages/core` | 214 | 214 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11831** | **5161** | **6667** |
+| **合计** | **11827** | **5159** | **6667** |
 
 ## `根级文件`
 
@@ -4214,8 +4214,6 @@
 | `docs/docs-index.json` | 1392 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
-| `docs/metrics.json` | 62 |
-| `docs/metrics.json` | 62 |
 | `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |

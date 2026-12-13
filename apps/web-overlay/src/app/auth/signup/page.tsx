@@ -143,7 +143,7 @@ function SignUpInner() {
             <div className="relative w-10 h-10 overflow-hidden rounded-xl border border-border shadow-md">
               <img src="/icons/icon-192.png" alt="Logo" className="object-cover w-full h-full" />
             </div>
-            <span className="text-xl font-bold tracking-tight">注册山羊胡账号</span>
+            {/* 移动端品牌行只留 logo，标题单份走 CardTitle（曾与卡片标题同屏重复） */}
           </div>
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">

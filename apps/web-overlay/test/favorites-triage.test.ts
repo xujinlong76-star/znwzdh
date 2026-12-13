@@ -211,7 +211,8 @@ describe('selectInboxDueSoon：快到期的前几条', () => {
       fav('f', { triageStatus: 'inbox', triageAt: NOW - 20 * HOUR_MS }),
       fav('g', { triageStatus: 'inbox', triageAt: NOW - 10 * HOUR_MS }),
     ]
-    expect(selectInboxDueSoon(items, SETTINGS, NOW).map((i) => i.siteId)).toEqual(['a', 'f', 'g'])
+    // 默认 24h 窗口快到期阈值剩余≤6h：a(剩1h)/f(剩4h) 入选，g(剩14h) 不再刚收藏就标快到期
+    expect(selectInboxDueSoon(items, SETTINGS, NOW).map((i) => i.siteId)).toEqual(['a', 'f'])
     expect(selectInboxDueSoon(items, SETTINGS, NOW, 2).map((i) => i.siteId)).toEqual(['a', 'f'])
   })
 
@@ -392,7 +393,8 @@ describe('接线守卫：hook 与调用点按设计走', () => {
   it('收藏页有待读箱入口 + 角标 + 到期横幅 + 已移出入口，默认视图不变', () => {
     const page = read('src/app/favorites/page.tsx')
     expect(page).toContain('待读箱')
-    expect(page).toContain("条待读 · ")
+    expect(page).toContain("条待读")
+    expect(page).toContain("条快到期")
     expect(page).toContain('条待读过期，已移到「已移出」')
     expect(page).toContain('href="/favorites/shelved"')
     expect(page).toContain("filterByTriage(byFolder, triageFilter)")

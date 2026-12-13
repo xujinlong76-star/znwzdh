@@ -31,3 +31,11 @@ describe("validateSignUpForm", () => {
     expect(validateSignUpForm("zhangsan", "a@example.com", "12345678")).toBeNull();
   });
 });
+
+describe("邮箱格式校验（2026-12-12 填 abc 无行内提示）", () => {
+  it("明显不是邮箱的输入被拦下", () => {
+    expect(validateSignInForm("abc", "secret123")).toBe("邮箱格式不正确");
+    expect(validateSignUpForm("zhangsan", "abc", "secret123")).toBe("邮箱格式不正确");
+    expect(validateSignUpForm("zhangsan", "a@b", "secret123")).toBe("邮箱格式不正确");
+  });
+});

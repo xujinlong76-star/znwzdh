@@ -84,12 +84,12 @@ test.describe('认证全流程', () => {
     await page.goto('/auth/reset-password?token=e2e-dummy-token');
     await expect(page.getByRole('heading', { name: '设置新密码' }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: '重置密码' })).toBeEnabled();
-    await page.getByLabel('新密码').fill('short');
-    await page.getByLabel('确认新密码').fill('short');
+    await page.getByLabel('新密码', { exact: true }).fill('short');
+    await page.getByLabel('确认新密码', { exact: true }).fill('short');
     await page.getByRole('button', { name: '重置密码' }).click();
     await expect(page.getByText('密码至少 8 个字符')).toBeVisible();
-    await page.getByLabel('新密码').fill('12345678');
-    await page.getByLabel('确认新密码').fill('87654321');
+    await page.getByLabel('新密码', { exact: true }).fill('12345678');
+    await page.getByLabel('确认新密码', { exact: true }).fill('87654321');
     await page.getByRole('button', { name: '重置密码' }).click();
     await expect(page.getByText('两次输入的密码不一致')).toBeVisible();
   });

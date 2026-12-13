@@ -127,7 +127,7 @@ test.describe('标签与站点目录分页', () => {
     expect(href).toMatch(/^\/tags\/.+/);
     await page.goto(href!);
     await expect(page.getByRole('heading', { name: /相关站点/ })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('标签云')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: '面包屑' }).getByRole('link', { name: '标签云', exact: true })).toBeVisible();
   });
 
   test('/tags/[slug]：不存在的标签走真 404', async ({ page }) => {

@@ -4333,7 +4333,7 @@
 | `e2e/quicklinks-sync.spec.ts` | 274 |
 | `e2e/responsive-matrix.spec.ts` | 617 |
 | `e2e/search.spec.ts` | 269 |
-| `e2e/tags-sites-p.spec.ts` | 76 |
+| `e2e/tags-sites-p.spec.ts` | 162 |
 | `e2e/toolbar-360-overflow.spec.ts` | 326 |
 | `e2e/user-center-audit.spec.ts` | 240 |
 | `e2e/user-center-authed.spec.ts` | 82 |

@@ -118,7 +118,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
        *  - 卡片只用 `summary`（siteCount / categoryCount / hosts）；
        *  - 详情页与安装弹窗都走 `/api/plugins/:slug` 拿完整清单；
        *  - 安装动作由服务端按 slug 读库，不需要浏览器上传清单。
-       * 只有「复制 JSON 清单」这类工具场景需要（Raycast 扩展），
+       * 只有「复制 JSON 清单」这类外部工具场景需要，
        * 它们显式带 `?manifest=1` 即可拿回全量——默认精简、按需完整。
        */
       const includeManifest = q.manifest === "1" || q.manifest === "true";

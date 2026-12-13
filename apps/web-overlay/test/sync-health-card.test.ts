@@ -23,7 +23,8 @@ const ROUTES: Record<string, string> = {
   '/me/vault': 'me/vault/page.tsx',
   '/me/data': 'me/data/page.tsx',
   '/me/settings': 'me/settings/page.tsx',
-  '/preferences': 'preferences/page.tsx',
+  // 2026-12-11 双设置面合并：AI 配置引导改指设置页 #ai 分区（原 /preferences 已重定向）。
+  '/me/settings#ai': 'me/settings/page.tsx',
 }
 
 const LABELS = ['个性化画像', 'E2EE 金库', '个人 AI 配置', '已合并匿名身份', '偏好设置']

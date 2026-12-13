@@ -6,7 +6,7 @@
 #
 # DEPRECATED（已废弃）：根 Dockerfile / docker-compose.yml 为历史简版入口，
 # 新部署请使用 docker/Dockerfile.api + docker/Dockerfile.web 与
-# docker/docker-compose.yml（详见 docs/wiki/08-extensions-scripts-docker.md）。
+# docker/docker-compose.yml（详见 docs/wiki/08-scripts-docker.md）。
 # 本文件仅保留兼容，不再演进；CI 不再引用它。
 
 FROM node:24-bookworm-slim AS base

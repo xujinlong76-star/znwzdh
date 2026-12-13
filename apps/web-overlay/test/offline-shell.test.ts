@@ -60,9 +60,10 @@ const resumeItem = (videoId: string, lastWatchedAt: number, progressPercent = 42
 });
 
 describe("isShellRoute：离线壳白名单/黑名单", () => {
-  it("SHELL 的 9 条 HTML 路由都在白名单内", () => {
-    expect(OFFLINE_SHELL_ROUTES).toHaveLength(9);
-    for (const route of ["/", "/offline", "/favorites", "/me", "/algorithms", "/videos", "/scenes", "/hot", "/tags"]) {
+  it("SHELL 的 8 条 HTML 路由都在白名单内", () => {
+    // /algorithms 已随算法实验室删除（2026-12-11），9→8
+    expect(OFFLINE_SHELL_ROUTES).toHaveLength(8);
+    for (const route of ["/", "/offline", "/favorites", "/me", "/videos", "/scenes", "/hot", "/tags"]) {
       expect(isShellRoute(route)).toBe(true);
     }
   });

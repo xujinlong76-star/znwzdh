@@ -6,7 +6,7 @@
  *   search-packs   5 个搜索引擎包（!前缀全局唯一，可同时安装）
  *   themes         14 套完整主题（20 项色板变量 + 圆角）
  *   presets        8 个工作台预设
- *   bundles        15 个组合包（单层引用，成员均为已上架插件）
+ *   bundles        已删除（2026-12-11 整删 #43；退役处置见 seed-retirements.ts）
  *
  * 本文件只做聚合，不再承载内容——避免「改一条插件要读上千行」，也避免并发编辑冲突。
  *
@@ -30,7 +30,7 @@ export interface SeedPluginDef {
   featuredRank?: number;
 }
 
-/** 全部种子插件（排序见 seed-data/index.ts：搜索包 → 主题 → 预设 → 组合包）。 */
+/** 全部种子插件（排序见 seed-data/index.ts：搜索包 → 主题 → 预设）。 */
 export function seedPluginDefs(): SeedPluginDef[] {
   return allSeedPluginDefs;
 }

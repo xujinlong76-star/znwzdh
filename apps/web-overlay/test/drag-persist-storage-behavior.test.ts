@@ -673,49 +673,6 @@ describe('module-resize-store：尺寸落盘与重置删键', () => {
   })
 })
 
-describe('growth-analytics：未配置全关，配置后直发且匿名 id 稳定', () => {
-  it('无 PostHog key 时 enabled=false 且 track 不发请求', async () => {
-    const { growthAnalyticsEnabled, trackGrowthEvent } = await import('../src/lib/growth-analytics')
-    expect(growthAnalyticsEnabled()).toBe(false)
-    const fetchSpy = vi.fn(async () => new Response('{}'))
-    g.fetch = fetchSpy
-    trackGrowthEvent('growth_level_up', { level: 3 })
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('配置 key 后经 sendBeacon 发送，distinct_id 生成一次后复用', async () => {
-    vi.resetModules()
-    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test_key')
-    try {
-      const storage = memoryStorage()
-      installFakeWindow(storage)
-      const beacons: Array<{ url: string; body: string }> = []
-      vi.stubGlobal('navigator', {
-        sendBeacon: (url: string, blob: Blob) => {
-          void blob.text().then((body) => beacons.push({ url, body }))
-          return true
-        },
-      })
-      const mod = await import('../src/lib/growth-analytics')
-      expect(mod.growthAnalyticsEnabled()).toBe(true)
-      mod.trackGrowthEvent('growth_xp_credited', { xp: 10 })
-      await new Promise((r) => setTimeout(r, 20))
-      expect(beacons).toHaveLength(1)
-      expect(beacons[0]?.url).toContain('/capture/')
-      const first = JSON.parse(beacons[0]?.body as string)
-      expect(first.event).toBe('growth_xp_credited')
-      expect(first.properties.distinct_id).toMatch(/^anon-/)
-      mod.trackGrowthEvent('growth_task_completed')
-      await new Promise((r) => setTimeout(r, 20))
-      const second = JSON.parse(beacons[1]?.body as string)
-      expect(second.properties.distinct_id).toBe(first.properties.distinct_id)
-    } finally {
-      vi.unstubAllEnvs()
-      vi.resetModules()
-    }
-  })
-})
-
 describe('install-preset-direct：SSR 与浏览器直装', () => {
   it('无 window（SSR）不落盘，报告仍产出', async () => {
     const result = await installWidgetPresetDirect(null)

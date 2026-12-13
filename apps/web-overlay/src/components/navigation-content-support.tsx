@@ -1,7 +1,6 @@
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
-import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
 import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
 import type { HomeCategoryIndex } from '@/lib/modular/category-index'
@@ -54,8 +53,7 @@ export interface NavigationContentProps {
   cinemaInitial?: CinemaInitialData
   /** 插件精选微胶囊与小窗数据 */
   pluginItems?: HubPluginItem[] | null
-  /** 顶栏「📅 今日」角标摘要 */
-  todayBadge?: HomeTodayBadgeSummary
+  /* todayBadge（考试数据源）随 #619 删除；pluginSpotlight 槽位与方案 C「去插件精选」冲突不引入，DIY 内 PluginSpotlightContent 保留。 */
   /**
    * 新增，可选：服务端导航目录处于降级态（loadNavigationCatalog().degraded）。
    * 缺省 false = 不渲染降级条。SPEC §3.1 / AC-3.1a、AC-3.1b。

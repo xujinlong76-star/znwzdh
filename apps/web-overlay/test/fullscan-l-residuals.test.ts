@@ -860,10 +860,8 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(src('src/lib/crdt-sync.ts')).not.toMatch(/this\.clock\[(clientId|this\.clientId|op\.clientId)\] =/)
   })
 
-  it('F4 knowledge-graph hubs/authorities 写侧 setOwnRecordValue', () => {
-    expect(src('src/lib/knowledge-graph.ts')).not.toMatch(/(hubs|authorities)\[(id|targetId|sourceId)\] =/)
-  })
 
+  // F4 与 knowledge-graph/growth 行为用例随 #619 删除无用功能（模块已删）移除；同型 __proto__ 守卫由其余 F 组与行为用例继续覆盖。
   it('F5–F9 点名漏修点写侧 setOwnRecordValue', () => {
     expect(src('src/app/sites/sites-directory.tsx')).not.toMatch(/out\[site\.id\] = \{/)
     expect(src('src/components/video-content.tsx')).not.toMatch(/nextState\[s\.id\] =/)
@@ -2205,20 +2203,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(result.matchedKeywords).toEqual(['constructor'])
   })
 
-  it('行为：技术术语查词按 id 命中 constructor 节点（旧别名裸读误判未找到）', async () => {
-    const { findShortestTechPath } = await import('../src/lib/knowledge-graph')
-    // 节点 id=constructor、name=构造器：旧别名裸读把 canonical 变成 Object 函数，
-    // id 匹配落空误报未找到；新 hasOwn 后 canonical='constructor' 按 id 命中
-    const graph = {
-      nodes: [
-        { id: 'constructor', name: '构造器', category: 'x', layer: 'backend' },
-        { id: 'react', name: 'React', category: 'x', layer: 'frontend' },
-      ],
-      edges: [{ source: 'constructor', target: 'react', relation: 'integrates_with', weight: 0.5 }],
-    } as never
-    expect(findShortestTechPath('constructor', 'react', graph).found).toBe(true)
-    expect(findShortestTechPath('tostring', 'react', graph).found).toBe(false)
-  })
 
   it('行为：天气内置城市对 constructor 键如实不存在（页面层同口径）', async () => {
     const { resolveCityKey, builtinCityPreference } = await import('../src/lib/modular/weather')
@@ -2237,17 +2221,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(() => buildSuitabilityLine({ tags: [], categoryTitle: null, platformLabels: labels })).not.toThrow()
   })
 
-  it('行为：growth 畸形日期不落表', async () => {
-    const { parseGrowthProfile } = await import('../src/lib/growth')
-    const profile = parseGrowthProfile(JSON.stringify({ v: 2, dayStates: { '2026-13-99': 'lit', '2026-02-30': 'lit', '2026-12-11': 'lit' } }))
-    expect(Object.hasOwn(profile.dayStates, '2026-13-99')).toBe(false)
-    expect(Object.hasOwn(profile.dayStates, '2026-02-30')).toBe(false)
-    expect(profile.dayStates['2026-12-11']).toBe('lit')
-    const withDays = parseGrowthProfile(JSON.stringify({ v: 2, days: { '2026-02-30': { xp: 5 }, '1999-12-31': { xp: 5 }, '2026-12-11': { xp: 5 } } }))
-    expect(Object.hasOwn(withDays.days, '2026-02-30')).toBe(false)
-    expect(Object.hasOwn(withDays.days, '1999-12-31')).toBe(false)
-    expect(Object.hasOwn(withDays.days, '2026-12-11')).toBe(true)
-  })
 
   it('行为：SEO 关键词对 constructor 平台类型不崩', async () => {
     const { extractVideoSeoKeywords } = await import('../src/lib/video-seo')
@@ -2268,12 +2241,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(relaxedPricingNotice({ pricing: ['__proto__'] })).toContain('__proto__')
   })
 
-  it('行为：growth dayStates 原型名键不落表', async () => {
-    const { parseGrowthProfile } = await import('../src/lib/growth')
-    const profile = parseGrowthProfile(JSON.stringify({ v: 2, dayStates: { __proto__: 'lit', '2026-12-11': 'lit' } }))
-    expect(Object.hasOwn(profile.dayStates, '__proto__')).toBe(false)
-    expect(profile.dayStates['2026-12-11']).toBe('lit')
-  })
 
   it('行为：概念图对 __proto__/constructor 节点不崩、未知目标如实 not-found', async () => {
     const { buildConceptGraphFromVideos, findShortestLearningPath } = await import('../src/lib/video-concept-graph-navigator')
@@ -2307,17 +2274,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
     expect(Object.getPrototypeOf(result.byCategory)).toBe(Object.prototype)
   })
 
-  it('行为：computeGraphCentrality 对 __proto__ 节点不产 NaN', async () => {
-    const { computeGraphCentrality } = await import('../src/lib/knowledge-graph')
-    const graph = {
-      nodes: [{ id: '__proto__' }, { id: 'a' }],
-      edges: [{ source: '__proto__', target: 'a' }, { source: 'a', target: '__proto__' }],
-    } as never
-    const { hubs, authorities } = computeGraphCentrality(graph, 3)
-    expect(Object.hasOwn(hubs, '__proto__')).toBe(true)
-    expect(Number.isFinite(hubs['__proto__'])).toBe(true)
-    expect(Number.isFinite(authorities['__proto__'])).toBe(true)
-  })
 
   it('行为：recordSceneUse 对 __proto__ 场景计数为数字', async () => {
     const { recordSceneUse } = await import('../src/lib/scene-usage')

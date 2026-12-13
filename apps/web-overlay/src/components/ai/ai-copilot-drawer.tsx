@@ -37,7 +37,6 @@ import {
 } from 'lucide-react'
 import { hubSend } from '@/lib/navhub-api/core';
 import { recordOfflineVisit } from '@/lib/offline-recent'
-import { recordGrowthEvent } from '@/lib/growth-lazy'
 import { streamCopilotChat, type CopilotCitation, type CopilotReplyBody } from '@/lib/copilot-stream'
 import { describeDegrade } from '@/lib/degrade'
 import {
@@ -289,7 +288,6 @@ export function AiCopilotDrawer() {
   const handleSend = async (textToSend?: string) => {
     const content = (textToSend || input).trim()
     if (!content || loading) return
-    recordGrowthEvent('ai_chat')
 
     const userMsg: ChatMessage = {
       id: `user-${Date.now()}`,

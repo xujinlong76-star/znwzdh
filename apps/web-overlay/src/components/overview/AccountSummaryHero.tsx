@@ -4,14 +4,13 @@
  * 单行横向排布：头像 48px + 上下内边距 28px（py-3.5）+ 边框 2px ≈ 78px，
  * 稳控在 110px 预算内。由 UserCenterShell 以 hero 形式挂载。
  */
-import type { LevelConfigItem, OverviewPageData } from './overview.types'
+import type { OverviewPageData } from './overview.types'
 
 export interface AccountSummaryHeroProps {
   user: OverviewPageData['user']
-  currentLevel: LevelConfigItem
 }
 
-export function AccountSummaryHero({ user, currentLevel }: AccountSummaryHeroProps) {
+export function AccountSummaryHero({ user }: AccountSummaryHeroProps) {
   return (
     <section
       data-testid="overview-account-hero"
@@ -35,12 +34,6 @@ export function AccountSummaryHero({ user, currentLevel }: AccountSummaryHeroPro
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="truncate text-base font-bold">{user.nickname}</span>
-            <span
-              className="shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
-              style={{ backgroundColor: currentLevel.themeAccent }}
-            >
-              Lv.{currentLevel.level} {currentLevel.title}
-            </span>
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {user.joinedDate ? `${user.emailMasked} · 加入于 ${user.joinedDate}` : user.emailMasked}

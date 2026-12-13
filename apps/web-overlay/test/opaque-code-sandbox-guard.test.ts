@@ -7,7 +7,7 @@
  * 是 CSP 违规 —— 安全与能用两件事一起坏。现在代码只经「脚本元素 + textContent」进
  * 不透明源帧，全仓零求值点。
  *
- * 六组判据，各自都会静默失效，所以分开钉：
+ * 判据组各自都会静默失效，所以分开钉：
  *   A 全仓零求值：src 树里 `new Function` / `eval` 的代码点为 0（harness 也没有豁免口），
  *     沙盒里那条「把字符串交给浏览器编译」的路只有脚本元素这一处，且 CSP 前提没被放宽；
  *   B 容器隔离性：凡是「我们自己造文档内容」的 iframe（srcdoc / createObjectURL），
@@ -15,10 +15,10 @@
  *     容器全仓只许有一个，且必须是外部视频站内嵌（内容由对方源提供，不是我们造的）；
  *   C 回信验源：父侧每处 message 监听都必须先比 `event.source`，否则页面上其他 iframe
  *     （播放器内嵌）能伪造执行结果；
- *   D 不可用不降级：没有 DOM 的环境里跑一次，必须返回 blocked/unavailable **且日志为空**
- *     ——真降级回同源的话，那段代码会真的执行并打出日志，这条当场红；
- *   E 行为：stub 会话驱动两个消费者，覆盖成功 / 语法错 / 超时 / toThrow /
- *     「导出根本不存在不算 toThrow 通过」 / 返回值不可克隆 / 隔离不可用；
+ *   D/E（不可用不降级 + stub 会话行为）原判据随 2026-12-11 D3 删除
+ *     video-code-sandbox-runtime / video-live-test-runner 两个消费者库一并移除：
+ *     生产演练沙箱（video-code-sandbox.tsx）不经这两个库、直接用 harness，
+ *     A/B/C/F 仍覆盖其隔离面；
  *   F 扫描机没瞎：每种判据都喂一份应当被抓到的合成样本。
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'

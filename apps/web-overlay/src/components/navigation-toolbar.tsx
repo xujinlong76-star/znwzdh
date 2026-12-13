@@ -3,7 +3,7 @@
 /**
  * 首页顶部工具栏（融合升级 2026-11-24）：
  *   1. 三合一唯一融合搜索窗（全站检索 × AI 找站 × 找相似）；
- *   2. 效率三合一入口（📅 今日与效率：今日专注/简报/考试/接力 + 桌面微件 + 极客微工具）；
+ *   2. 效率三合一入口（📅 今日与效率：今日专注/简报/接力 + 桌面微件 + 极客微工具）；
  *   3. 探索矩阵升级为分组 2 列网格大菜单（零超长滚动，与侧栏唯一收口）；
  *   4. 外观与阅读聚合浮层（🎨 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度），移动端保留一键 AA 字号与 DIY 排版。
  */
@@ -29,7 +29,6 @@ import {
   X,
   Network,
   Upload,
-  Cpu,
   LayoutGrid,
   Layers,
   MoreHorizontal,
@@ -40,7 +39,6 @@ import {
   User,
   Clapperboard,
   Newspaper,
-  GraduationCap,
   Palette,
   CalendarDays,
   Puzzle,
@@ -264,11 +262,6 @@ interface NavigationToolbarProps {
   visibleSiteCount: number
   onToggleSelectMode: () => void
   onSelectAllVisible: () => void
-  todayBadge?: {
-    todayCount: number
-    urgentCount: number
-    countdownLabel: string | null
-  }
   pinnedWidgetCount?: number
   onOpenTodayCenter?: () => void
   onOpenWidgetBox?: () => void
@@ -294,7 +287,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   visibleSiteCount,
   onToggleSelectMode,
   onSelectAllVisible,
-  todayBadge,
   pinnedWidgetCount: _pinnedWidgetCount = 0,
   onOpenTodayCenter,
   onOpenWidgetBox,
@@ -500,15 +492,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/algorithms" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <Cpu className="h-4 w-4 text-cyan-500 shrink-0" />
-                        <div className="min-w-0 flex flex-col">
-                          <span className="font-medium text-foreground">前沿算法实验室</span>
-                          <span className="truncate text-[11px] text-muted-foreground">LinUCB / 双曲 / E2EE</span>
-                        </div>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
                       <Link href="/collections" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Layers className="h-4 w-4 text-violet-500 shrink-0" />
                         <span className="font-medium text-foreground">精选专题合集</span>
@@ -546,15 +529,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/exam" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <GraduationCap className="h-4 w-4 text-violet-500 shrink-0" />
-                        <div className="min-w-0 flex flex-col">
-                          <span className="font-medium text-foreground">考试日历</span>
-                          <span className="truncate text-[11px] text-muted-foreground">备考节点与倒计时</span>
-                        </div>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
                       <Link href="/marketplace" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Store className="h-4 w-4 text-rose-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
@@ -585,7 +559,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   {onOpenTodayCenter ? (
                     <DropdownMenuItem onClick={() => onOpenTodayCenter()} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <CalendarDays className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-                      <span className="font-medium text-foreground truncate">今日与效率{todayBadge && todayBadge.todayCount > 0 ? `（${todayBadge.todayCount} 项）` : ''}</span>
+                      <span className="font-medium text-foreground truncate">今日与效率</span>
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem onClick={() => onToggleSelectMode()} aria-pressed={selectionMode} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
@@ -625,7 +599,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/preferences" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/me/settings#profile" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Sparkles className="h-3.5 w-3.5 text-violet-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">个性化偏好</span>
                     </Link>

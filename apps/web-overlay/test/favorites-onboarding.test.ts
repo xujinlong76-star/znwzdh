@@ -109,16 +109,16 @@ describe("桌面左侧文件夹树 + 移动端下拉（整理效率）", () => {
   });
 });
 
-describe("成长系统微激励联动", () => {
+describe("里程碑微激励 Toast（成长记账已删）", () => {
   const page = overlaySource("src/app/favorites/page.tsx");
 
-  it("首次导入书签与首次加密备份触发成长记账 + 克制 Toast", () => {
+  it("首次导入书签与首次加密备份触发克制 Toast，不再做成长记账", () => {
     expect(page).toContain("celebrateFirstMilestone");
     expect(page).toContain("firstImportCelebrated");
     expect(page).toContain("firstVaultExportCelebrated");
-    // 成长事件走 growth-lazy（首屏预算约束）
-    expect(page).toContain("recordGrowthEvent('favorite_add'");
-    expect(page).toContain("recordCustomSiteAddedAction()");
+    // 成长系统已于 2026-12-11 删除：收藏页不得再调用成长记账
+    expect(page).not.toContain("recordGrowthEvent");
+    expect(page).not.toContain("recordCustomSiteAddedAction");
   });
 
   it("手动新建落库成功后给 Toast 正向反馈", () => {

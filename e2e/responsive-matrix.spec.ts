@@ -92,16 +92,14 @@ const ACTIVE_VIEWPORTS =
   : TIER === 'nightly' ? VIEWPORTS
   : VIEWPORTS
 
-/** 8 条核心路由（7 个核心页 + /me 概览） */
+/** 6 条核心路由（5 个核心页 + /me 概览；/algorithms 与 /me/growth 已于 2026-12-11 随无用功能删除） */
 const PAGES = [
   { name: 'home', path: '/' },
   { name: 'hot', path: '/hot' },
   { name: 'tags', path: '/tags' },
   { name: 'graph', path: '/graph' },
-  { name: 'algorithms', path: '/algorithms' },
   { name: 'favorites', path: '/favorites' },
   { name: 'me', path: '/me' },
-  { name: 'me-growth', path: '/me/growth' },
 ] as const
 
 /** 移动端档位（触控热区断言只在这些宽度下生效） */

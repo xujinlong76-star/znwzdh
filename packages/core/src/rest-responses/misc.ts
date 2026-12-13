@@ -15,42 +15,6 @@ export const AdminAiPricesResponse = z.looseObject({
   legacyUnitPriceRmb: z.number().nullable(),
 });
 
-/** 快讯单条结构（W355） */
-export const NewsItemSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  summary: z.string(),
-  sourceUrl: z.string().nullable(),
-  publishedAt: z.number(),
-  tags: z.array(z.string()),
-  status: z.enum(["pending", "approved", "rejected"]),
-  derivedFrom: z.string().nullable(),
-  siteIds: z.array(z.string()),
-});
-
-export const NewsListResponse = z.object({
-  ok: z.literal(true),
-  degraded: z.string().nullable(),
-  total: z.number().int().nonnegative(),
-  items: z.array(NewsItemSchema),
-});
-
-export const NewsDetailResponse = z.object({
-  ok: z.literal(true),
-  item: NewsItemSchema,
-});
-
-export const NewsCreateResponse = z.object({
-  ok: z.literal(true),
-  item: NewsItemSchema,
-});
-
-export const NewsReviewResponse = z.object({
-  ok: z.literal(true),
-  item: NewsItemSchema.nullable(),
-  note: z.string().optional(),
-});
-
 /**
  * better-auth 会话读取（GET /api/auth-nh/session，DS1204-B9 补绑）：
  * 已登录返回 {session, user}，未登录走 401 错误包络（不在本契约内）。

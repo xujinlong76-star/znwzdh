@@ -176,11 +176,6 @@ describe("导出完备性：声明可导出的域在导出包里真实出现", (
         },
       ]);
     },
-    examFollows: async () => {
-      await repo.applyExamFollowOps(USER, [
-        { op: "follow", examId: "exam-2026", checked: ["报名"], at: Date.now() },
-      ]);
-    },
     searchHistory: async () => {
       await repo.recordSearch(USER, "导出搜索词", 1);
     },

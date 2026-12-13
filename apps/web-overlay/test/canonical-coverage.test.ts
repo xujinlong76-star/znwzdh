@@ -48,11 +48,6 @@ const SELF_CANONICAL = [
     // F-2 星标是 per-identity 视图，不进 canonical（也不被索引），只保留通用筛选。
     snippet: "const canonical = `/marketplace${buildMarketplaceQuery({ ...state, starred: false })}`",
   },
-  { file: "src/app/exam/page.tsx", snippet: "canonical: '/exam'" },
-  {
-    file: "src/app/exam/guokao-checklist/page.tsx",
-    snippet: "canonical: '/exam/guokao-checklist'",
-  },
 ];
 
 describe("收录型页面的 canonical", () => {

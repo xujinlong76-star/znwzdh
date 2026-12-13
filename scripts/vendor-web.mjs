@@ -212,6 +212,8 @@ console.log("[vendor] applied overlay: " + overlayCounter.count + " files");
 // 已把 web 侧认证切到 better-auth（宿主 apps/api，[...nextauth]/route.ts 改为透明
 // 转发）并移除 next-auth 依赖；上游这三个文件仍 import next-auth，不修剪会让
 // vendored 树的 tsc/next build 以 TS2307 失败。overlay 无任何引用指向它们。
+// auth/config 由 overlay 影子覆写（见修剪清单内注）；user-nav 影子已于
+// 2026-12-11 删除（D6，零引用），改为在此修剪上游原文件。
 for (const rel of [
   "_worker.js",
   "wrangler.toml",
@@ -229,13 +231,25 @@ for (const rel of [
   ".eslintrc.json",
   // P2（ADR-0012）后 next-auth 已全清，上游 tarball 仍带三个 next-auth 时代孤儿
   // （auth.ts / config.ts 挂在 [...nextauth] 路由目录、user-nav.tsx 引 next-auth/react）。
-  // 处置已改为 overlay 同名影子覆写（be79b1bff：auth/config 置空、user-nav 改走
-  // signOutCurrent），影子在第 6 步随 overlay 落地，此处不得再修剪——修剪会把
-  // 影子删掉，check:generated 判 overlay 文件缺失（#335 首跑 CI 红根因）。
+  // auth/config 处置为 overlay 同名影子覆写（be79b1bff 置空），影子在第 6 步随
+  // overlay 落地，此处不得修剪——修剪会把影子删掉，check:generated 判 overlay
+  // 文件缺失（#335 首跑 CI 红根因）。user-nav 影子已于 2026-12-11 随 D6 删除
+  // （全仓零引用），改在此修剪上游原文件，否则 next-auth import 会复活。
+  "src/components/admin/user-nav.tsx",
+  // D4（2026-12-11）：/api/site-config 是上游写死默认配置的假路由（零消费者，
+  // 真实配置走 lib/site-config-source + /api/site）；overlay 影子已删，须修剪
+  // 上游原文件，否则 vendor 后假路由复活。
+  "src/app/api/site-config",
   // R58（2026-12-05 安全审计，Medium）：死代码 IconUploader——浏览器直传 GitHub，
   // token 取自 NEXT_PUBLIC_GITHUB_TOKEN 且无任何校验，全仓零引用。首选删除；
   // 该文件只存在于上游底座、overlay 无同名文件，须进修剪清单否则每次 vendor 都会复活。
   "src/app/admin/navigation/components/IconUploader.tsx",
+  // 扩展删除（2026-12-11）：api/extension/[id] 是上游 NavSphere 的导航项更新
+  // 路由（overlay 影子曾覆写为 verifyAdminSession 版），与 api/navigation/[id]
+  // 的 PUT 重复且全仓零调用方。overlay 影子已随 /extension 一并删除，上游原版
+  // 仍 import 已不存在的 `auth` 导出（next-auth 时代），不修剪会让 vendored 树
+  // tsc 以 TS2305 失败——须进修剪清单，否则每次 vendor 都会复活（同 R58 口径）。
+  "src/app/api/extension/[id]/route.ts",
   // 依赖清理（2026-12-03）：next-auth 类型残留与零引用 registry 组件/编辑器随
   // 未用依赖一并修剪；三个 next-auth 孤儿文件不在此列（影子覆写处置，见上）。
   "src/types/next-auth.d.ts",

@@ -13,7 +13,6 @@ import {
   scenePage,
   type SceneUsage,
 } from '@/lib/scene-usage'
-import { recordGrowthEvent } from '@/lib/growth-lazy'
 import { safeHref } from '@/lib/safe-url'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 
@@ -198,7 +197,6 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
     if (!q || loading) return
     setLoading(true)
     setError(null)
-    recordGrowthEvent('ai_find')
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       const token = getApiToken()
@@ -235,7 +233,6 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
       if (!target) return // 清单还没换成服务端的，等下一次渲染再判
       autoRanRef.current = true
       setUsage(recordSceneUse(target.id))
-      recordGrowthEvent('scene_open', { sceneId: target.id })
       setQuery(target.query)
       void run(target.query, target.id)
       document.getElementById('ai-finder')?.scrollIntoView({ block: 'start' })
@@ -301,7 +298,6 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
             disabled={loading}
             onClick={() => {
               setUsage(recordSceneUse(s.id))
-              recordGrowthEvent('scene_open', { sceneId: s.id })
               setQuery(s.query)
               void run(s.query, s.id)
             }}

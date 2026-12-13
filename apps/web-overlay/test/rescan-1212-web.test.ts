@@ -56,7 +56,7 @@ describe('authErrorMessage', () => {
 
 describe('identity / favorites-folders 安全随机', () => {
   it('两文件均无 Math.random 调用', () => {
-    for (const rel of ['src/lib/identity.ts', 'src/lib/favorites-folders.ts', 'src/lib/growth-analytics.ts']) {
+    for (const rel of ['src/lib/identity.ts', 'src/lib/favorites-folders.ts' /* growth-analytics 随 #619 删除，移出清单 */]) {
       const src = readFileSync(resolve(ROOT, rel), 'utf8')
       expect(src, rel).not.toMatch(/Math\.random\s*\(/)
     }

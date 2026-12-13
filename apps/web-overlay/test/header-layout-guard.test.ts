@@ -105,11 +105,14 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
 
   it('「今日中心」入口收进顶栏「更多」下拉（方案 C 2026-12-12 取代 U-155 行内形态）', () => {
     // 方案 C 改定版：顶栏只留用户中心 + DIY 排版 + 更多（⋯），今日/热榜/主题/日历
-    // 全部收入下拉。核心意图不变：入口存在、受 onOpenTodayCenter 守卫、带今日项数。
+    // 全部收入下拉。核心意图不变：入口存在、受 onOpenTodayCenter 守卫。
+    // 2026-12-13 合并 #619：todayBadge 数据源（考试节点）已随考试专区删除，
+    // 下拉项改静态「今日与效率」标签；断言按新行为改写（不得再引用 todayBadge）。
     expect(src).toContain('aria-label="更多"')
     expect(src).toContain('onOpenTodayCenter')
-    expect(src).toContain('todayBadge.todayCount')
+    expect(src).toContain('今日与效率')
     expect(src).not.toContain('aria-label="打开今日中心小窗"')
+    expect(src).not.toContain('todayBadge')
   })
 
   it('热榜入口收进「更多」下拉（方案 C 2026-12-12 取代 M-02 顶栏直达）', () => {

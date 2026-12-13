@@ -352,7 +352,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "GET", path: "/api/similar/lookup", scope: "public" },
   { method: "GET", path: "/api/similar/suggestions", scope: "public" },
   { method: "POST", path: "/api/site/asset", scope: "admin" },
-  { method: "GET", path: "/api/sites", scope: "read" },
+  { method: "GET", path: "/api/sites", scope: "public" },
   { method: "POST", path: "/api/sites", scope: "write" },
   { method: "DELETE", path: "/api/sites/:id", scope: "admin" },
   { method: "GET", path: "/api/sites/:id", scope: "public" },

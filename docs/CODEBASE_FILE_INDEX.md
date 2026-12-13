@@ -5010,7 +5010,7 @@
 | `scripts/check-large-files.mjs` | 199 |
 | `scripts/check-large-files.test.ts` | 190 |
 | `scripts/check-navigation-health.mjs` | 130 |
-| `scripts/check-no-explicit-any.mjs` | 283 |
+| `scripts/check-no-explicit-any.mjs` | 311 |
 | `scripts/check-no-explicit-any.test.ts` | 187 |
 | `scripts/check-no-raw-palette.mjs` | 339 |
 | `scripts/check-no-raw-palette.test.ts` | 182 |
@@ -5197,7 +5197,7 @@
 | `scripts/load-baseline.test.ts` | 177 |
 | `scripts/lychee-weekly-report.mjs` | 590 |
 | `scripts/lychee-weekly-report.test.ts` | 343 |
-| `scripts/no-explicit-any-baseline.json` | 117 |
+| `scripts/no-explicit-any-baseline.json` | 138 |
 | `scripts/no-raw-palette-baseline.json` | 286 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/perf/api-bench.mjs` | 205 |

@@ -9,6 +9,9 @@
  *   - 已有文件条数 > 基线 → 失败（回增）；
  *   - 基线里没有的文件出现 any → 失败（新增债务）；
  *   - 条数比基线少 → 通过，并提示跑 --update-baseline 把基线收紧（棘轮才不会松）。
+ *   - 基线文件带 generatedAt + changelog：--update-baseline 重写时保留旧
+ *     changelog、刷新 generatedAt；总数变动必须带 --reason 写一条 changelog，
+ *     否则拒绝写入（R3-107/N11：总数变动必须可审计）。
  *
  * 计数口径：用 TypeScript 语法树数 AnyKeyword 节点，与 eslint 的 no-explicit-any 命中集合一致
  * （`: any`、`as any`、`<any>`、`any[]`、`Record<string, any>` 都算；字符串里的 "any" 不算）。
@@ -50,20 +53,24 @@ const SOURCE_RE = /\.(ts|tsx)$/;
 const SKIP_DIRS = new Set(['node_modules', '.next']);
 
 const USAGE = `用法：node scripts/check-no-explicit-any.mjs [--staged] [--update-baseline]
-            [--root=<dir>] [--baseline=<file>]`;
+            [--root=<dir>] [--baseline=<file>] [--reason=<总数变动原因>]`;
 
 /**
- * 解析命令行参数：--staged/--update-baseline/--root/--baseline；未知参数退出 2。
+ * 解析命令行参数：--staged/--update-baseline/--root/--baseline/--reason；
+ * 未知参数退出 2。--reason 供 --update-baseline 在总数变动时记 changelog。
  * @param argv 参数列表
  * @returns 解析后的选项（基线默认取仓库内基线文件）
  */
 export function parseArgs(argv) {
-  const opts = { staged: false, update: false, root: REPO_ROOT, baseline: null };
-  for (const arg of argv) {
+  const opts = { staged: false, update: false, root: REPO_ROOT, baseline: null, reason: null };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
     if (arg === '--staged') opts.staged = true;
     else if (arg === '--update-baseline') opts.update = true;
     else if (arg.startsWith('--root=')) opts.root = resolve(arg.slice('--root='.length));
     else if (arg.startsWith('--baseline=')) opts.baseline = resolve(arg.slice('--baseline='.length));
+    else if (arg.startsWith('--reason=')) opts.reason = arg.slice('--reason='.length);
+    else if (arg === '--reason') opts.reason = argv[++i] ?? null;
     else if (arg === '--help' || arg === '-h') {
       console.log(USAGE);
       process.exit(0);
@@ -200,16 +207,33 @@ export function evaluate(counts, baselineFiles, { partial = false } = {}) {
   return { violations, additions, improvements, stale };
 }
 
-// 写显式 any 基线文件：按文件排序，只许减不许增的棘轮；返回总数与文件数
-function writeBaseline(path, counts) {
+// 写显式 any 基线文件：按文件排序，只许减不许增的棘轮；返回总数与文件数。
+// 版本注记（R3-107/N11）：保留旧 changelog，刷新 generatedAt；总数变动时
+// 必须带 --reason 写一条 changelog，否则拒绝写入（总数变动才可审计）。
+function writeBaseline(path, counts, { reason } = {}) {
   const files = {};
   for (const file of [...counts.keys()].sort()) files[file] = counts.get(file);
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  let changelog = [];
+  let oldTotal = null;
+  try {
+    const prev = JSON.parse(readFileSync(path, 'utf8'));
+    if (Array.isArray(prev?.changelog)) changelog = prev.changelog;
+    if (typeof prev?.total === 'number') oldTotal = prev.total;
+  } catch { /* 无旧基线或解析失败：当作首次生成，不强制 reason */ }
+  if (oldTotal !== null && oldTotal !== total && !reason?.trim()) {
+    return { error: `总数变动 ${oldTotal}→${total}，须带 --reason "..." 说明原因才可重写基线（总数变动必须可审计，见 R3-107）` };
+  }
+  if (oldTotal !== null && oldTotal !== total) {
+    changelog = [...changelog, { date: new Date().toISOString().slice(0, 10), total: `${oldTotal}→${total}`, reason: reason.trim() }];
+  }
   const body = {
     $comment: '按文件基线的显式 any 棘轮。只允许减少；新增文件/回增会被 node scripts/check-no-explicit-any.mjs 拦下。',
     scopes: SCAN_DIRS,
+    generatedAt: new Date().toISOString(),
     total,
     files,
+    changelog,
   };
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(body, null, 2)}\n`, 'utf8');
@@ -233,7 +257,11 @@ function main(argv) {
   }
 
   if (opts.update) {
-    const written = writeBaseline(opts.baseline, scanned.counts);
+    const written = writeBaseline(opts.baseline, scanned.counts, { reason: opts.reason });
+    if (written.error) {
+      console.error(`${P}${written.error}`);
+      return 2;
+    }
     const mode = opts.staged ? '仅本次暂存集' : '全量';
     console.log(`${P}✓ 基线已重写（${mode}）：${written.files} 个文件 / ${written.total} 处 any → ${opts.baseline}`);
     if (opts.staged) {

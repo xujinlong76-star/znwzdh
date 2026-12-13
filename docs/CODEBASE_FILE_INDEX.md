@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T12:35:58.116Z（--check 比对时忽略本行）
+> 生成时间：2026-12-13T12:50:58.237Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -15,21 +15,21 @@
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 618 | 615 | 3 |
-| `apps/mcp` | 5 | 5 | 0 |
+| `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9616 | 3055 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 196 | 188 | 7 |
-| `e2e` | 71 | 62 | 9 |
+| `docs` | 198 | 188 | 7 |
+| `e2e` | 73 | 64 | 9 |
 | `packages/ai` | 50 | 50 | 0 |
 | `packages/core` | 214 | 214 | 0 |
 | `packages/mcp` | 33 | 33 | 0 |
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11832** | **5164** | **6667** |
+| **合计** | **11838** | **5168** | **6667** |
 
 ## `根级文件`
 
@@ -68,7 +68,7 @@
 | `tsconfig.base.json` | 64 |
 | `turbo.json` | 1 |
 | `vendored.manifest.json` | 31 |
-| `vitest.config.ts` | 173 |
+| `vitest.config.ts` | 174 |
 | `wiki.md` | 184 |
 
 ## `.devcontainer`
@@ -730,6 +730,8 @@
 | `apps/mcp/src/http-server.ts` | 586 |
 | `apps/mcp/src/http.ts` | 82 |
 | `apps/mcp/src/stdio.ts` | 74 |
+| `apps/mcp/test/egress-gates.test.ts` | 58 |
+| `apps/mcp/tsconfig.json` | 9 |
 
 ## `apps/web`
 
@@ -4334,7 +4336,9 @@
 | `e2e/quicklinks-sync.spec.ts` | 274 |
 | `e2e/responsive-matrix.spec.ts` | 617 |
 | `e2e/search.spec.ts` | 269 |
-| `e2e/tags-sites-p.spec.ts` | 165 |
+| `e2e/tags-sites-p.spec.ts` | 166 |
+| `e2e/tags-sites-p.spec.ts` | 166 |
+| `e2e/tags-sites-p.spec.ts` | 166 |
 | `e2e/toolbar-360-overflow.spec.ts` | 326 |
 | `e2e/user-center-audit.spec.ts` | 240 |
 | `e2e/user-center-authed.spec.ts` | 82 |
@@ -4634,7 +4638,7 @@
 | `packages/mcp/src/handlers/sites.ts` | 371 |
 | `packages/mcp/src/handlers/state-sync.ts` | 106 |
 | `packages/mcp/src/handlers/user-center.ts` | 212 |
-| `packages/mcp/src/host-context.ts` | 42 |
+| `packages/mcp/src/host-context.ts` | 44 |
 | `packages/mcp/src/mcp-server.ts` | 58 |
 | `packages/mcp/src/tools.ts` | 164 |
 | `packages/mcp/test/compare-sites.test.ts` | 352 |

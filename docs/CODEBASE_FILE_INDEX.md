@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T12:51:43.705Z（--check 比对时忽略本行）
+> 生成时间：2026-12-13T13:21:18.842Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,15 +21,15 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 196 | 188 | 7 |
+| `docs` | 198 | 190 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 50 | 50 | 0 |
 | `packages/core` | 214 | 214 | 0 |
-| `packages/mcp` | 33 | 33 | 0 |
+| `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11834** | **5166** | **6667** |
+| **合计** | **11837** | **5169** | **6667** |
 
 ## `根级文件`
 
@@ -4220,6 +4220,8 @@
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
 | `docs/product/PRD-首访信任-2026-11-27.md` | 213 |
@@ -4632,7 +4634,7 @@
 | `packages/mcp/src/handlers/favorites-retrieval.ts` | 412 |
 | `packages/mcp/src/handlers/jobs.ts` | 87 |
 | `packages/mcp/src/handlers/plugins.ts` | 210 |
-| `packages/mcp/src/handlers/shared.ts` | 216 |
+| `packages/mcp/src/handlers/shared.ts` | 223 |
 | `packages/mcp/src/handlers/sites.ts` | 371 |
 | `packages/mcp/src/handlers/state-sync.ts` | 106 |
 | `packages/mcp/src/handlers/user-center.ts` | 212 |
@@ -4643,6 +4645,7 @@
 | `packages/mcp/test/favorites-search.test.ts` | 240 |
 | `packages/mcp/test/hotlist-brief-tools.test.ts` | 112 |
 | `packages/mcp/test/http-body-encoding.test.ts` | 88 |
+| `packages/mcp/test/idempotency-compute-guard.test.ts` | 105 |
 | `packages/mcp/test/idempotency-handler-phases.test.ts` | 213 |
 | `packages/mcp/test/list-facets-tool.test.ts` | 68 |
 | `packages/mcp/test/mcp-egress-gates.test.ts` | 244 |

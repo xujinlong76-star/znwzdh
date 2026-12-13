@@ -37,6 +37,7 @@ import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@
 import { AnnouncementBar } from '@/components/announcement-bar'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { DEFAULT_OG_IMAGE, loadCurrentYear, normalizeBrandName } from '@/lib/seo/metadata'
+import { homeKeywords } from '@/lib/seo/keywords'
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
 
@@ -112,7 +113,8 @@ export async function generateMetadata(): Promise<Metadata> {
       default: siteName,
       template: '%s - ' + siteName,
     },
-    description: 'AI 原生的网址导航',
+    description: `${siteName}：精选 AI 工具、效率办公、设计创作、编程开发、学习考试与热门短剧等实用网站，按大类与任务场景整理，快速直达顺手好站。`,
+    keywords: homeKeywords(siteName),
     openGraph: {
       type: 'website',
       siteName,

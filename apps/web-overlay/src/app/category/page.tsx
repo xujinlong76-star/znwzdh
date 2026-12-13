@@ -5,6 +5,7 @@ import { PageShell, PageHeader } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { categoryHref, isHiddenCategory } from '@/lib/seo/category-url'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
@@ -83,11 +84,12 @@ function buildGroups(categories: HubCategory[], counts: Map<string, number>): Ca
  * 分类总览元数据：仅列收录站点达标的分类。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const title = '分类总览'
-  const description = `按分类浏览全部站点：一级分类分组、子分类可展开。仅列出收录站点不少于 ${MIN_SITES_FOR_CATEGORY_INDEX} 个的分类，避免薄内容空页。`
+  const title = '网站分类大全 - AI工具、办公效率、设计与学习导航'
+  const description = '按大类与细分领域浏览全站优质网站：覆盖 AI 工具、开发编程、设计素材、效率办公、影音短剧、学习考试与出海创作，支持快速筛选并直达各分类网站大全。'
   return {
-    title,
-    description,
+    title: title,
+    description: description,
+    keywords: HUB_KEYWORDS.categoryIndex,
     alternates: { canonical: '/category' },
     ...(await pageShareMetadata({ url: '/category', title, description })),
   }

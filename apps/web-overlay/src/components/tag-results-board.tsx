@@ -120,15 +120,17 @@ export function TagResultsBoard({
         <div className="relative z-10 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="max-w-2xl">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex flex-wrap items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20 shadow-xs">
-                  <Tag className="w-5 h-5 sm:w-6 sm:h-6" />
-                </div>
-                <span>「{slug}」相关站点</span>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground flex flex-wrap items-center gap-2.5">
+                  <span className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20 shadow-xs">
+                    <Tag className="w-5 h-5 sm:w-6 sm:h-6" />
+                  </span>
+                  <span>「{slug}」相关站点</span>
+                </h1>
                 <span className="text-xs font-mono font-normal text-muted-foreground px-2.5 py-0.5 rounded-full bg-muted border border-border/60">
                   {truncated ? `本页列出 ${sites.length} 个站点（可能还有更多）` : `共 ${sites.length} 个站点`}
                 </span>
-              </h1>
+              </div>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
                 {tagDescription ??
                   `基于中枢多通道检索与向量图谱，为您汇总所有归属于「${slug}」分类的优质技术资产与工具。`}

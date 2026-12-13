@@ -5,6 +5,7 @@ import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
 import { categoryMetaDescription, categoryMetaTitle } from '@/lib/seo/site-description'
+import { categoryKeywords } from '@/lib/seo/keywords'
 import {
   CategoryBoard,
   categoryPageName,
@@ -95,6 +96,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
+    keywords: categoryKeywords({
+      name,
+      childNames,
+      topSiteTitles: data.sites.map((s) => s.title),
+    }),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,

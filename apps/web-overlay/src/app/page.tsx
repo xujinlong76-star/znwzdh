@@ -26,6 +26,7 @@ import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
+import { homeKeywords } from "@/lib/seo/keywords";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
 import { homeMetaDescription } from "@/lib/seo/site-description";
 import { descendantSiteCounts, sumCategoryCounts } from "@/lib/seo/category-totals";
@@ -405,7 +406,9 @@ export async function generateMetadata(): Promise<Metadata> {
       title: seo.title,
       description: seo.description,
     })),
-    keywords: siteData.basic.keywords,
+    keywords: (siteData.basic.keywords ?? "").trim().length >= 10
+      ? siteData.basic.keywords
+      : homeKeywords(seo.brand),
     icons: {
       icon: siteData.appearance.favicon,
     },

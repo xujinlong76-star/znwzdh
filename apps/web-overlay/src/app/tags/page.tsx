@@ -8,6 +8,7 @@ import type { HubTag } from '@/lib/navhub-api'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { TagCloud, type TagCloudInitialSummary } from '@/components/tag-cloud'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 
 /**
  * 标题与描述（2026-10-21 从 layout 迁来）。
@@ -21,14 +22,16 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  * 替换根层默认值，运行时审计实测丢了 og:image/type/site_name/locale。
  */
 export async function generateMetadata(): Promise<Metadata> {
+  const description = '按热门主题标签探索全站收录网站：覆盖开源自托管、免费好用、AI 写作绘画、效率办公、设计素材与开发者工具等数百个细分主题，快速发现同领域实用站点。'
   return {
     title: '标签总览',
-    description: '按标签浏览全部站点，找到同一主题下的其它资源',
+    description: description,
+    keywords: HUB_KEYWORDS.tagsIndex,
     alternates: { canonical: '/tags' },
     ...(await pageShareMetadata({
       url: '/tags',
       title: '标签总览',
-      description: '按标签浏览全部站点，找到同一主题下的其它资源',
+      description,
     })),
   }
 }

@@ -13,6 +13,11 @@ import { DramaContentLazy } from "./drama-content-lazy";
 import { collectDramaSites, type DramaSite } from "@/lib/drama-sites";
 import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-catalog-read";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
+import { pageShareMetadata } from "@/lib/seo/metadata";
+import { HUB_KEYWORDS } from "@/lib/seo/keywords";
+import { configuredSiteOrigin } from "@/lib/seo/origin";
+import { breadcrumbLd, collectionPageLd } from "@/lib/seo/json-ld";
+import { JsonLd } from "@/components/json-ld";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache 60s + 分片读）。
@@ -53,10 +58,16 @@ export async function generateMetadata(): Promise<Metadata> {
   // （2026-11-30 短剧重构 P1-1，与 DramaContent 页头计数同口径）。
   const { sites } = await getDramaData();
   const audienceCount = sites.filter((s) => s.group !== "creators").length;
+  const title = "热门短剧网站大全与追剧平台入口";
+  const description = audienceCount > 0
+    ? `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播。`
+    : "短剧平台入口与热门剧追剧清单：汇总红果、抖音、快手等主流短剧平台与每日更新榜单；部分平台的短剧只在 App 内播。";
   return {
-    title: "短剧专区",
-    description:
-      `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播。`,
+    title: title,
+    description: description,
+    keywords: HUB_KEYWORDS.drama,
+    alternates: { canonical: "/drama" },
+    ...(await pageShareMetadata({ url: "/drama", title, description })),
   };
 }
 
@@ -66,8 +77,24 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function DramaPage() {
   const { sites } = await getDramaData();
+  const origin = configuredSiteOrigin();
+  const audienceCount = sites.filter((s) => s.group !== "creators").length;
+  const desc = audienceCount > 0
+    ? `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台。`
+    : "短剧平台入口与热门剧追剧清单：汇总红果、抖音、快手等主流短剧平台与每日更新榜单。";
   return (
     <main id="main-content">
+      {origin ? (
+        <JsonLd
+          data={[
+            breadcrumbLd(origin, [
+              { label: "首页", path: "/" },
+              { label: "短剧专区", path: "/drama" },
+            ]),
+            collectionPageLd(origin, { name: "短剧专区", path: "/drama", description: desc }),
+          ]}
+        />
+      ) : null}
       <DramaContentLazy sites={sites} />
     </main>
   );

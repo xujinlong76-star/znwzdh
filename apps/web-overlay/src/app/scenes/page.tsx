@@ -9,6 +9,7 @@ import { loadScenes } from '@/lib/server/scenes'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { absUrl } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 import { scenesIndexDescription } from '@/lib/seo/scene-meta'
 
 /**
@@ -53,6 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: INDEX_TITLE,
     description,
+    keywords: HUB_KEYWORDS.scenesIndex,
     alternates: { canonical: CANONICAL },
     ...(await pageShareMetadata({ url: CANONICAL, title: INDEX_TITLE, description })),
   }

@@ -5,6 +5,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { Footer } from '@/components/footer'
 import { SimilarHubClient } from '@/components/similar-hub-client'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 
 // 相似网站发现页元信息：有 ?q= 时标题含查询词。
 export async function generateMetadata({
@@ -26,8 +27,9 @@ export async function generateMetadata({
   const canonical = isCleanDomain ? `/similar/${encodeURIComponent(q.toLowerCase())}` : '/similar'
 
   return {
-    title,
-    description,
+    title: title,
+    description: description,
+    keywords: HUB_KEYWORDS.similar,
     alternates: { canonical },
     ...(q ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({

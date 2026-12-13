@@ -17,6 +17,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { safeHref } from '@/lib/safe-url'
 import { sceneMetaDescription, sceneMetaTitle } from '@/lib/seo/scene-meta'
+import { sceneKeywords } from '@/lib/seo/keywords'
 
 /**
  * 场景落地页（/scenes/{id}，服务端渲染 + 按需 ISR）。
@@ -68,17 +69,20 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const scene = probe.data.scene
   const canonical = sceneCanonical(scene.id)
   const title = sceneMetaTitle(scene.title)
+  const topSiteTitles = scene.steps.flatMap((s) => s.sites.map((x) => x.title)).slice(0, 4)
+  const stepLabels = scene.steps.map((s) => s.label)
   const description = sceneMetaDescription({
     title: scene.title,
     description: scene.description,
     stepCount: scene.steps.length,
     siteCount: scene.siteCount,
-    stepLabels: scene.steps.map((s) => s.label),
-    topSiteTitles: scene.steps.flatMap((s) => s.sites.map((x) => x.title)).slice(0, 3),
+    stepLabels,
+    topSiteTitles: topSiteTitles.slice(0, 3),
   })
   return {
     title,
     description,
+    keywords: sceneKeywords({ title: scene.title, stepLabels, topSiteTitles }),
     alternates: { canonical },
     // 用户生成清单不进搜索索引：内容随原话变化、站点为实时召回，索引价值低且易变
     ...(scene.generated ? { robots: { index: false, follow: true } } : {}),

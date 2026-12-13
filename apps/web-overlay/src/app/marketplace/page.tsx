@@ -15,6 +15,10 @@ import {
 } from '@/lib/plugins/marketplace-filters'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { breadcrumbLd, pluginItemListLd } from '@/lib/seo/json-ld'
+import { JsonLd } from '@/components/json-ld'
 
 /**
  * 插件市场首页（服务端取数 + 客户端岛渲染）。
@@ -130,8 +134,9 @@ export async function generateMetadata({
     ? `在插件市场搜索「${state.q}」的结果，包含网址包、工作台预设与主题扩展。`
     : '声明式网址包、工作台预设与个性化配色主题扩展中心'
   return {
-    title,
-    description,
+    title: title,
+    description: description,
+    keywords: HUB_KEYWORDS.marketplace,
     alternates: { canonical },
     ...(await pageShareMetadata({ url: canonical, title, description })),
     ...(filtered ? { robots: { index: false, follow: true } } : {}),
@@ -199,8 +204,22 @@ async function MarketplaceBody({
       }
     : null
 
+  const origin = configuredSiteOrigin()
+  const marketItems = list?.items ?? []
+
   return (
     <Container as="main" id="main-content">
+      {!hasFilter && origin ? (
+        <JsonLd
+          data={[
+            breadcrumbLd(origin, [
+              { label: '首页', path: '/' },
+              { label: '插件市场', path: '/marketplace' },
+            ]),
+            ...(marketItems.length > 0 ? [pluginItemListLd(origin, marketItems, '插件市场')] : []),
+          ]}
+        />
+      ) : null}
       <div className="py-6 sm:py-10 space-y-6">
         {showShortlinkInvalid && (
           <div

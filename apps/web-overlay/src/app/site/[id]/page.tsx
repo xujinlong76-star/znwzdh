@@ -8,10 +8,13 @@ import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
 import { Breadcrumbs } from '@/components/breadcrumbs'
-import type { Crumb } from '@/lib/seo/json-ld'
+import { JsonLd } from '@/components/json-ld'
+import { siteEntityLd, type Crumb } from '@/lib/seo/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { siteMetaDescription } from '@/lib/seo/site-description'
+import { siteKeywords } from '@/lib/seo/keywords'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
@@ -337,6 +340,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return {
     title,
     description,
+    keywords: siteKeywords({ title: site.title, categoryName, tags: site.tags }),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,
@@ -403,9 +407,14 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     { label: site?.title ?? '站点详情', path: sitePath },
   ]
 
+  const origin = configuredSiteOrigin()
+
   {/* 首访埋点：打开站点详情=首次成功导航（AC-V3）；站点不存在时 success=false 只发基线 */}
   return (
     <>
+      {site && origin ? (
+        <JsonLd data={siteEntityLd(origin, site, context.category?.title ?? null)} />
+      ) : null}
       <FirstVisitTelemetry success={Boolean(site)} />
       <SiteDetailView
         id={safeId}

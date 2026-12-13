@@ -7,6 +7,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 import { MARKETPLACE_KINDS, type MarketplaceKind } from '@/lib/plugins/marketplace-filters'
 import {
   MARKETPLACE_CATEGORIES_PATH,
@@ -60,8 +61,9 @@ export async function generateMetadata(): Promise<Metadata> {
   const description =
     '按类型、主题与标签浏览插件市场：网站包、工作台预设、主题、搜索引擎包与组合包；全部链接复用市场现有的 kind / q 筛选，可分享、可收藏。'
   return {
-    title,
-    description,
+    title: title,
+    description: description,
+    keywords: HUB_KEYWORDS.marketplaceCategories,
     alternates: { canonical: MARKETPLACE_CATEGORIES_PATH },
     ...(await pageShareMetadata({ url: MARKETPLACE_CATEGORIES_PATH, title, description })),
   }

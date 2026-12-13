@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 import { sitesPageDescription, sitesPageHref, sitesPageTitle, SitesDirectory, loadSitesPage } from './sites-directory'
 
 /**
@@ -27,6 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: title,
     description: description,
+    keywords: HUB_KEYWORDS.sitesDirectory,
     alternates: { canonical },
     // og:url 与 canonical 同值
     ...(await pageShareMetadata({ url: canonical, title, description })),

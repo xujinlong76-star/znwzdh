@@ -1,19 +1,24 @@
 import type { Metadata } from 'next'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { loadBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * og:url 可安全写在这里：[slug] 与 author/[key] 都在自己的 generateMetadata
  * 里定义了 openGraph.url（会覆盖本层），其余子路由（mine/publish/installed/
  * import）都是 noindex 私密页。
  *
- * 走工厂而不是裸 openGraph：Next 对 openGraph 是整体替换，裸写 `{ url }`
- * 会让本层与未覆盖的子路由丢掉 type/siteName/locale/images。
+ * title 必须以 `{ default, template }` 形态声明：若写裸字符串 `title: '插件市场'`，
+ * Next.js 会截断根 layout 的 `title.template`，导致 `/marketplace/categories` 等子页
+ * 丢失 `- 品牌名` 后缀（2026-12-13 SEO 实测修复）。
  */
 export async function generateMetadata(): Promise<Metadata> {
+  const siteName = await loadBrandName()
   const title = '插件市场'
   const description = '声明式网址包、工作台预设与个性化配色主题扩展中心'
   return {
-    title,
+    title: {
+      default: title,
+      template: `%s - ${siteName}`,
+    },
     description,
     ...(await pageShareMetadata({ url: '/marketplace', title, description })),
   }

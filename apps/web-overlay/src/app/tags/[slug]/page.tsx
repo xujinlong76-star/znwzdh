@@ -15,6 +15,11 @@ import { MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { isTagSynonymAlias, resolveCanonicalTagSlug } from '@/lib/seo/tag-taxonomy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { itemListLd } from '@/lib/seo/json-ld'
+import { tagMetaDescription } from '@/lib/seo/site-description'
+import { tagKeywords } from '@/lib/seo/keywords'
+import { JsonLd } from '@/components/json-ld'
 
 /**
  * 标签结果页（服务端取数 + 客户端岛渲染）。
@@ -113,7 +118,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()
-  const { res, sites, tagRes } = await loadTagPage(safeSlug)
+  const { res, sites, tagRes, related } = await loadTagPage(safeSlug)
   const name = tagRes?.tag?.name ?? safeSlug
   // resolve 返回的是规范 slug：别名/原名 URL（如 /tags/AI 编程）与规范页
   // 内容完全相同，canonical 必须指向规范页，否则同一内容在两个 URL 上竞争。
@@ -124,11 +129,20 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const indexable = res === null || sites.length >= MIN_SITES_FOR_TAG_INDEX
   const canonical = `/tags/${encodeURIComponent(canonicalSlug)}`
   const title = `「${name}」相关站点`
-  const description =
-    tagRes?.tag?.description ?? `「${name}」标签下的站点列表，按收录顺序排列，可进入详情查看简介、分类与标签。`
+  const topSiteTitles = sites.map((s) => s.title)
+  const relatedNames = (related ?? []).map((r) => r.name || r.slug)
+  const description = tagMetaDescription({
+    name,
+    rawDescription: tagRes?.tag?.description,
+    siteCount: sites.length,
+    truncated: Boolean(res?.hasMore),
+    topSiteTitles,
+    relatedNames,
+  })
   return {
     title,
     description,
+    keywords: tagKeywords({ name, relatedNames, topSiteTitles }),
     alternates: { canonical },
     // og/twitter 走工厂：裸 openGraph 会整体替换根层默认值（丢 image/type/site_name/locale）
     ...(await pageShareMetadata({
@@ -165,8 +179,12 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
   if (res !== null && sites.length === 0) notFound()
   const indexable = res === null || sites.length >= MIN_SITES_FOR_TAG_INDEX
   const name = tagRes?.tag?.name ?? safeSlug
+  const origin = configuredSiteOrigin()
   return (
     <Container as="main" id="main-content">
+      {indexable && origin && sites.length > 0 ? (
+        <JsonLd data={itemListLd(origin, sites, `「${name}」相关站点`)} />
+      ) : null}
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
         <Breadcrumbs
           jsonLd={indexable}

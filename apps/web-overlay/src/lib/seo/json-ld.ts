@@ -247,3 +247,77 @@ export function profilePageLd(
     },
   }
 }
+
+/**
+ * 站点详情页主实体 WebApplication schema：只声明库内真实事实字段
+ * （名称、站内规范 URL、官网外链 sameAs、简介、所属分类），绝不编造评分与价格。
+ */
+export function siteEntityLd(
+  origin: string,
+  site: { id: string; title: string; url?: string | null; description?: string | null },
+  categoryName?: string | null,
+): Record<string, unknown> {
+  const id = (site?.id ?? '').trim()
+  const name = (site?.title ?? '').trim()
+  const desc = typeof site?.description === 'string' ? site.description.trim() : ''
+  const rawExternal = typeof site?.url === 'string' ? site.url.trim() : ''
+  const sameAs = /^https?:\/\//i.test(rawExternal) ? rawExternal : ''
+  const cat = (categoryName ?? '').trim()
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: name || '精选网站',
+    ...(id ? { url: absUrl(origin, `/site/${encodeURIComponent(id)}`) } : {}),
+    ...(sameAs ? { sameAs } : {}),
+    ...(desc ? { description: desc.slice(0, 300) } : {}),
+    applicationCategory: cat || 'WebApplication',
+    inLanguage: 'zh-CN',
+  }
+}
+
+/**
+ * 插件市场 ItemList schema：将插件卡片内链显式暴露给搜索引擎，
+ * URL 与 /marketplace/{slug} 详情页同源。
+ */
+export function pluginItemListLd(
+  origin: string,
+  plugins: Array<{ slug: string; name: string }>,
+  name = '插件市场',
+): Record<string, unknown> {
+  const items = (plugins ?? [])
+    .map((p) => ({ slug: (p?.slug ?? '').trim(), name: (p?.name ?? '').trim() }))
+    .filter((p) => p.slug && p.name)
+    .slice(0, MAX_ITEM_LIST)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name,
+    numberOfItems: items.length,
+    itemListElement: items.map((p, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: p.name,
+      url: absUrl(origin, `/marketplace/${encodeURIComponent(p.slug)}`),
+    })),
+  }
+}
+
+/**
+ * 集合/专区页 CollectionPage schema（供 /videos、/drama 等专区入口使用）。
+ */
+export function collectionPageLd(
+  origin: string,
+  input: { name: string; path: string; description?: string | null },
+): Record<string, unknown> {
+  const name = (input?.name ?? '').trim()
+  const path = (input?.path ?? '').trim()
+  const desc = typeof input?.description === 'string' ? input.description.trim() : ''
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: name || '专区',
+    url: absUrl(origin, path || '/'),
+    inLanguage: 'zh-CN',
+    ...(desc ? { description: desc.slice(0, 300) } : {}),
+  }
+}

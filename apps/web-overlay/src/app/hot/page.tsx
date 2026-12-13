@@ -13,6 +13,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { normalizeSearchQuery } from '@/lib/search-page'
 import { parseDomain } from '@/lib/rank-mode'
 import { hotMetaDescription } from '@/lib/seo/site-description'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 import HotView from './hot-view'
 
 /**
@@ -42,13 +43,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = counts
     ? hotMetaDescription(counts)
     : '按热度排序的热门站点与插件排行'
+  const title = '今日热门网站排行榜与飙升工具榜'
   return {
-    title: '今日热榜',
-    description,
+    title: title,
+    description: description,
+    keywords: HUB_KEYWORDS.hot,
     alternates: { canonical: '/hot' },
     ...(await pageShareMetadata({
       url: '/hot',
-      title: '今日热榜',
+      title,
       description,
     })),
   }

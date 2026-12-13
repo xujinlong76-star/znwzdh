@@ -18,7 +18,10 @@ const DramaContent = dynamic(
         aria-busy="true"
         aria-label="正在加载短剧专区内容"
       >
-        <div className="h-10 w-64 animate-pulse rounded-lg bg-muted" />
+        <h1 className="text-3xl font-bold">短剧专区</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          短剧平台入口、每日热播榜单与个人追剧清单正在加载…
+        </p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="h-48 animate-pulse rounded-xl bg-muted/60" />

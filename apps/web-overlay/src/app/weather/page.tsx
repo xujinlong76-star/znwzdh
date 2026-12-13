@@ -1,5 +1,10 @@
 import type { Metadata } from 'next'
 import { WeatherPage } from './weather-page'
+import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { breadcrumbLd } from '@/lib/seo/json-ld'
+import { JsonLd } from '@/components/json-ld'
 
 /**
  * 独立天气页（`/weather`）。
@@ -9,13 +14,31 @@ import { WeatherPage } from './weather-page'
  * 数据由客户端调服务端 /api/weather 取（服务端代理 Open-Meteo），首屏骨架先出。
  */
 export async function generateMetadata(): Promise<Metadata> {
+  const title = '实时天气与 7 日预报'
+  const description = '实时天气、24 小时逐小时预报、7 日预报与空气质量查询，数据来自 Open-Meteo。'
   return {
-    title: '天气',
-    description: '实时天气、24 小时逐小时预报、7 日预报与空气质量，数据来自 Open-Meteo。',
+    title: title,
+    description: description,
+    keywords: HUB_KEYWORDS.weather,
+    alternates: { canonical: '/weather' },
+    ...(await pageShareMetadata({ url: '/weather', title, description })),
   }
 }
 
-// 天气路由页：渲染天气视图。
+// 天气路由页：渲染天气视图与面包屑结构化数据。
 export default function WeatherRoutePage() {
-  return <WeatherPage />
+  const origin = configuredSiteOrigin()
+  return (
+    <>
+      {origin ? (
+        <JsonLd
+          data={breadcrumbLd(origin, [
+            { label: '首页', path: '/' },
+            { label: '天气', path: '/weather' },
+          ])}
+        />
+      ) : null}
+      <WeatherPage />
+    </>
+  )
 }

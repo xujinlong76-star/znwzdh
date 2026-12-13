@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { getFileContent } from '@/lib/github'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { normalizeBrandName, pageShareMetadata } from '@/lib/seo/metadata'
+import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 
 /**
  * 合集段的标题层：`page.tsx` 是客户端组件（'use client'），无法导出
@@ -25,15 +26,18 @@ const SITE_PATH = 'src/navsphere/content/site.json'
  */
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
-  const siteName = site?.basic?.title ?? '山羊胡'
+  const siteName = normalizeBrandName(site?.basic?.title)
+  const title = '精选网站专题合集'
+  const description = '人工精选的主题网站合集与场景工具清单：按使用场景与垂直领域打包优质网站，一键收藏并直达常用效率工具。'
   return {
-    title: { default: '合集', template: '%s - ' + siteName },
-    description: '按主题整理的站点合集',
+    title: { default: title, template: '%s - ' + siteName },
+    description: description,
+    keywords: HUB_KEYWORDS.collectionsIndex,
     alternates: { canonical: '/collections' },
     ...(await pageShareMetadata({
       url: '/collections',
-      title: '合集',
-      description: '按主题整理的站点合集',
+      title,
+      description,
     })),
   }
 }

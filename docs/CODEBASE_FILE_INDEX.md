@@ -22,14 +22,14 @@
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
 | `docs` | 196 | 188 | 7 |
-| `e2e` | 69 | 60 | 9 |
+| `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 50 | 50 | 0 |
 | `packages/core` | 214 | 214 | 0 |
 | `packages/mcp` | 33 | 33 | 0 |
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 363 | 362 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11829** | **5161** | **6667** |
+| **合计** | **11831** | **5163** | **6667** |
 
 ## `根级文件`
 
@@ -4288,6 +4288,7 @@
 | `e2e/admin-sitelist-write.spec.ts` | 159 |
 | `e2e/admin-sitelist.spec.ts` | 157 |
 | `e2e/admin-token.spec.ts` | 50 |
+| `e2e/auth-flow.spec.ts` | 126 |
 | `e2e/card-keyboard.spec.ts` | 203 |
 | `e2e/category-block-a11y.spec.ts` | 186 |
 | `e2e/copilot-stream.spec.ts` | 179 |
@@ -4332,6 +4333,7 @@
 | `e2e/quicklinks-sync.spec.ts` | 274 |
 | `e2e/responsive-matrix.spec.ts` | 617 |
 | `e2e/search.spec.ts` | 269 |
+| `e2e/tags-sites-p.spec.ts` | 162 |
 | `e2e/toolbar-360-overflow.spec.ts` | 326 |
 | `e2e/user-center-audit.spec.ts` | 240 |
 | `e2e/user-center-authed.spec.ts` | 82 |

@@ -1253,7 +1253,7 @@ export const NAV_VERSION_TRIGGER_EVENTS = ["insert", "update", "delete"] as cons
  * 避免一次点击或巡检击穿导航快照、分片、SimilarSites 索引、统计缓存与客户端 ETag。
  */
 export const NAV_VERSION_SITES_UPDATE_COLUMNS =
-  "title, url, description, category_id, sub_category_id, icon, enabled, status, sort, deleted_at, health_ok, featured, popularity_pin";
+  "title, url, description, category_id, sub_category_id, icon_key, enabled, status, sort, deleted_at, health_ok, featured, popularity_pin";
 
 /** 触发器命名约定：`nav_version_<表名>_<事件>`（探针与测试都按 `nav_version_%` 匹配） */
 export function navVersionTriggerName(table: string, event: string): string {

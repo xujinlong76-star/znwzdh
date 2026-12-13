@@ -3417,7 +3417,7 @@
 | `apps/web-overlay/test/quicklinks.test.ts` | 484 |
 | `apps/web-overlay/test/rank-freshness.test.ts` | 85 |
 | `apps/web-overlay/test/rank-mode.test.ts` | 133 |
-| `apps/web-overlay/test/redos-llm.test.ts` | 79 |
+| `apps/web-overlay/test/redos-llm.test.ts` | 84 |
 | `apps/web-overlay/test/relative-time.test.ts` | 168 |
 | `apps/web-overlay/test/resource-delete-guard.test.ts` | 118 |
 | `apps/web-overlay/test/restore-page-guard.test.ts` | 268 |

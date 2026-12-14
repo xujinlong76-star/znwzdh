@@ -401,7 +401,7 @@ export default function WatchlistPage() {
     try {
       const result: WatchlistCloudSyncResult = await syncWatchlistToCloud()
       if (result.ok && result.nextItems) {
-        watchlist.replaceAll(result.nextItems)
+        watchlist.replaceAll(result.nextItems, { preserveDirty: true })
       }
       setBanner(
         result.ok

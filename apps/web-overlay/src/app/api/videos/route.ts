@@ -117,20 +117,26 @@ function summarizeCategory(cat: NavigationItem): NavigationItem {
 }
 
 
-/** 播放列表索引：只保留树形结构与 videoConfig 存在性，不含重字段/封面（视图按需取详情）。 */
-type PlaylistIndexItem = Pick<NavigationSubItem, 'id' | 'title' | 'enabled'> & { hasVideoConfig: boolean }
+/** 播放列表索引：只保留树形结构、单集时长与 videoConfig 存在性，不含重字段/封面（视图按需取详情）。 */
+type PlaylistIndexItem = Pick<NavigationSubItem, 'id' | 'title' | 'enabled'> & {
+  hasVideoConfig: boolean
+  durationSec?: number
+}
 type PlaylistIndexCategory = Pick<NavigationItem, 'id' | 'title' | 'enabled'> & {
   items?: PlaylistIndexItem[]
   subCategories?: Array<Pick<NavigationCategory, 'id' | 'title' | 'enabled'> & { items?: PlaylistIndexItem[] }>
 }
 
-// 把分类转成播放列表索引（只留 id/标题/启用态/有无视频配置）
+// 把分类转成播放列表索引（只留 id/标题/启用态/时长/有无视频配置）
 function toPlaylistIndex(categories: NavigationItem[]): PlaylistIndexCategory[] {
   const project = (it: NavigationSubItem): PlaylistIndexItem => ({
     id: it.id,
     title: it.title,
     enabled: it.enabled,
     hasVideoConfig: !!it.videoConfig,
+    ...(typeof it.videoConfig?.durationSec === 'number' && it.videoConfig.durationSec > 0
+      ? { durationSec: it.videoConfig.durationSec }
+      : {}),
   })
   return categories.map((cat) => ({
     id: cat.id,

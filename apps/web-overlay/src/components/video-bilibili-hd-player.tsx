@@ -6,7 +6,6 @@ import {
   RefreshCw,
   Tv,
   KeyRound,
-  ShieldCheck,
   Check,
   X,
   Loader2,
@@ -477,12 +476,10 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
 
   const engineBadgeText =
     effectiveStage === 'iframe'
-      ? 'Bilibili Player'
+      ? '官方播放器'
       : effectiveStage === 'proxy'
-        ? `${currentEngineOption.shortLabel} · 代理加速`
-        : selectedEngine !== 'auto'
-          ? `手动 · ${currentEngineOption.shortLabel}`
-          : `${currentEngineOption.shortLabel} 直连`
+        ? '高清代理'
+        : '高清直连'
 
   return (
     <div
@@ -491,30 +488,23 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
         className
       )}
     >
-      {/* 顶部悬浮高清控制栏（鼠标悬停时平滑浮现） */}
+      {/* 顶部悬浮控制栏：收敛为 1 枚状态标签 + 1 个「画质与线路」统一面板，避免暴露底层解析商术语 */}
       {!compact && (
-        <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-2 px-3.5 py-2 bg-gradient-to-b from-black/80 via-black/40 to-transparent opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 pointer-events-none">
+        <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between gap-2 px-3.5 py-2 bg-gradient-to-b from-black/75 via-black/35 to-transparent opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 pointer-events-none">
           <div className="flex items-center gap-2 pointer-events-auto">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#D81B60] text-white shadow-sm backdrop-blur-md">
-              <Sparkles className="w-3 h-3" />
+            <span
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-950/75 text-zinc-100 border border-white/15 shadow-sm backdrop-blur-md"
+              title={`当前线路：${currentEngineOption.shortLabel} · ${qualityBadgeText}`}
+            >
+              <Sparkles className="w-3 h-3 text-[#FB7299]" />
               <span>{engineBadgeText}</span>
-              <span className="opacity-75">·</span>
+              <span className="opacity-60">·</span>
               <span>{qualityBadgeText}</span>
             </span>
-
-            {effectiveStage !== 'iframe' && parseResult?.ok && (
-              <span
-                className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 backdrop-blur-md"
-                title="已通过星之阁与备用引擎解除站外 360P 限制"
-              >
-                <ShieldCheck className="w-3 h-3" />
-                免登录高清
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-1.5 pointer-events-auto">
-            {/* 手动选择解析线路下拉菜单 */}
+            {/* 统一的「画质与线路」下拉面板（整合线路切换、一键换源、切官方、代理加速、1080P+ 密钥） */}
             <div className="relative">
               <button
                 type="button"
@@ -522,8 +512,8 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
                   setShowEnginePanel(v => !v)
                   setShowKeyPanel(false)
                 }}
-                title="手动选择 B 站解析线路 / 备用源"
-                aria-label="手动选择 B 站解析线路"
+                title="画质与播放线路设置"
+                aria-label="画质与播放线路设置"
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border backdrop-blur-md transition-all cursor-pointer shadow-sm",
                   showEnginePanel
@@ -532,7 +522,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
                 )}
               >
                 <Layers className="w-3.5 h-3.5 text-[#FB7299]" />
-                <span>{currentEngineOption.shortLabel}</span>
+                <span>画质与线路</span>
                 <ChevronDown className={cn("w-3 h-3 text-zinc-400 transition-transform duration-200", showEnginePanel && "rotate-180 text-white")} />
               </button>
 
@@ -545,7 +535,7 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
                   <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
                     <span className="font-semibold text-white flex items-center gap-1.5">
                       <Layers className="w-3.5 h-3.5 text-[#FB7299]" />
-                      手动切换解析线路
+                      画质与播放线路
                     </span>
                     <button
                       type="button"
@@ -558,10 +548,10 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
                   </div>
 
                   <p className="text-[11px] text-zinc-400 leading-tight">
-                    已就绪 6 个高可用备用接口，遇到卡顿或失效可随时手动切换：
+                    默认后台自动优选高清流畅线路，卡顿时可手动切换：
                   </p>
 
-                  <div className="space-y-1 pt-0.5 max-h-60 overflow-y-auto pr-0.5">
+                  <div className="space-y-1 pt-0.5 max-h-52 overflow-y-auto pr-0.5">
                     {BILI_ENGINE_OPTIONS.map(opt => {
                       const isSelected = selectedEngine === opt.id
                       const isCurrentActive =
@@ -601,79 +591,53 @@ export const VideoBilibiliHdPlayer = forwardRef<VideoBilibiliHdPlayerHandle, Vid
                     })}
                   </div>
 
-                  <div className="pt-1.5 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-400">
-                    <span>已持久化线路偏好</span>
+                  {/* 原先外露的一键换源 / 切官方 / 代理加速 / 1080P+ 密钥统一收敛于此 */}
+                  <div className="pt-1.5 border-t border-white/10 flex flex-wrap items-center gap-1.5 text-[11px]">
                     <button
                       type="button"
                       onClick={handleCycleNextEngine}
-                      className="inline-flex items-center gap-1 text-[#FB7299] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-[#FB7299] cursor-pointer"
                     >
                       <Shuffle className="w-3 h-3" />
                       <span>切下一源</span>
+                    </button>
+                    {parseResult?.ok && parseResult.streamUrl && (
+                      <button
+                        type="button"
+                        onClick={handleTogglePlayMode}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-zinc-200 cursor-pointer"
+                      >
+                        <Tv className="w-3 h-3" />
+                        <span>{effectiveStage === 'iframe' ? '切高清直连' : '切官方播放器'}</span>
+                      </button>
+                    )}
+                    {effectiveStage === 'direct' && parseResult?.proxyStreamUrl && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeliveryStage('proxy')
+                          setShowEnginePanel(false)
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-zinc-200 cursor-pointer"
+                      >
+                        <span>代理加速</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowEnginePanel(false)
+                        setShowKeyPanel(true)
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/10 hover:bg-white/15 text-zinc-200 cursor-pointer"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      <span>{!accessKey ? '1080P+ 密钥' : parseResult?.accessKeyIgnored ? '密钥未启用' : 'VIP 密钥'}</span>
                     </button>
                   </div>
                 </div>
               )}
             </div>
-
-            {/* 一键换源快捷按钮 */}
-            <button
-              type="button"
-              onClick={handleCycleNextEngine}
-              title="一键换源：快速轮换下一个备用解析线路"
-              aria-label="一键换源"
-              className="inline-flex min-h-9 items-center gap-1 px-3 py-1 rounded-md text-[11px] font-medium bg-zinc-900/85 hover:bg-zinc-800 text-zinc-100 border border-white/15 hover:border-white/30 backdrop-blur-md transition-colors cursor-pointer"
-            >
-              <Shuffle className="w-3 h-3 text-[#FB7299]" />
-              <span className="hidden sm:inline">一键换源</span>
-            </button>
-
-            {/* 切换原生高清 / 官方内嵌 */}
-            {parseResult?.ok && parseResult.streamUrl && (
-              <button
-                type="button"
-                onClick={handleTogglePlayMode}
-                title={effectiveStage === 'iframe' ? '切换至 HD 原生高清直连' : '切换至 B 站官方内嵌播放器'}
-                className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-zinc-900/85 hover:bg-zinc-800 text-zinc-100 border border-white/15 backdrop-blur-md transition-colors cursor-pointer"
-              >
-                <Tv className="w-3 h-3 text-[#FB7299]" />
-                <span>{effectiveStage === 'iframe' ? '切直连' : '切官方'}</span>
-              </button>
-            )}
-
-            {/* 切换代理节点按钮（当处于直连模式时允许手动切代理） */}
-            {effectiveStage === 'direct' && parseResult?.proxyStreamUrl && (
-              <button
-                type="button"
-                onClick={() => setDeliveryStage('proxy')}
-                title="若直连卡顿，可切换同源流代理加速"
-                className="hidden lg:inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-zinc-900/85 hover:bg-zinc-800 text-zinc-200 border border-white/15 backdrop-blur-md transition-colors cursor-pointer"
-              >
-                <span>代理加速</span>
-              </button>
-            )}
-
-            {/* Access Key 配置按钮（解锁 1080P+ 大会员画质） */}
-            <button
-              type="button"
-              onClick={() => {
-                setShowKeyPanel(v => !v)
-                setShowEnginePanel(false)
-              }}
-              title="配置 B 站 access_key 解锁更高画质 (1080P+)"
-              aria-label="配置 B 站 access_key"
-              className={cn(
-                'inline-flex min-h-9 items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium border backdrop-blur-md transition-colors cursor-pointer',
-                accessKey
-                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/40 hover:bg-amber-500/30'
-                  : 'bg-zinc-900/85 hover:bg-zinc-800 text-zinc-200 border-white/15'
-              )}
-            >
-              <KeyRound className="w-3 h-3" />
-              <span className="hidden sm:inline">
-                {!accessKey ? '1080P+ 密钥' : parseResult?.accessKeyIgnored ? '密钥未被使用' : 'VIP 密钥已启用'}
-              </span>
-            </button>
 
             {/* 重新解析刷新按钮 */}
             <button

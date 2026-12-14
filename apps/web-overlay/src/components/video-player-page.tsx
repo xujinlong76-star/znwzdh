@@ -302,6 +302,9 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     const [notesList, setNotesList] = useState<VideoStudyNote[]>([])
     const [showNoteDialog, setShowNoteDialog] = useState<boolean>(false)
     const [newNoteText, setNewNoteText] = useState<string>('')
+    // 实时播放本集时长（用于区分多 P 合集总时长与当前单集时长）及简介展开态
+    const [liveDurationSec, setLiveDurationSec] = useState<number | null>(null)
+    const [descExpanded, setDescExpanded] = useState<boolean>(false)
 
     // 弹幕与避坑路标
     const [danmakuList, setDanmakuList] = useState<VideoDanmakuItem[]>([])
@@ -542,6 +545,10 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         const duration = Number.isFinite(durationSec) && durationSec > 0
             ? Math.floor(durationSec)
             : (video.videoConfig?.durationSec || 600)
+        if (Number.isFinite(durationSec) && durationSec > 0) {
+            const actualDur = Math.floor(durationSec)
+            setLiveDurationSec(prev => (prev === actualDur ? prev : actualDur))
+        }
         snapshot.sec = sec
         snapshot.durationSec = duration
         snapshot.hasPlayhead = true
@@ -769,8 +776,21 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         }
     }, [initialCategoryId, initialSubCategoryId, selectedVideo, playlistItems, selectByIndexItem])
 
+    // 目录条目观看进度映射（0–100）：供 VideoPlaylistTree 渲染已看标记与进度条
+    const progressMap = useMemo<Record<string, number>>(() => {
+        const map: Record<string, number> = {}
+        for (const h of historyList) {
+            if (typeof h.progressPercent === 'number' && h.progressPercent > 0) {
+                map[h.videoId] = h.progressPercent
+            }
+        }
+        return map
+    }, [historyList])
+
     // 多源镜像切换与 AI 章节/摘要加载
     useEffect(() => {
+        setLiveDurationSec(null)
+        setDescExpanded(false)
         if (!selectedVideo || !selectedVideo.videoConfig) return
 
         setInWatchLater(isInWatchLater(selectedVideo.id))
@@ -1159,7 +1179,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                 <PlayCircle className="w-12 h-12 text-primary/70" />
                 <p className="text-sm font-medium text-foreground">{selectedVideo.title}</p>
                 <p className="text-xs text-muted-foreground">
-                    当前视频来自 {platformMeta.name}，支持跳转至独立 SEO 详情页或原站播放
+                    当前视频来自 {platformMeta.name}，暂不支持站内直连，可前往原站观看或查看文字简介
                 </p>
                 <div className="flex items-center gap-2 pt-1">
                     {selectedVideo.href && (
@@ -1176,7 +1196,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                         href={`/videos/v/${encodeURIComponent(selectedVideo.id)}`}
                         className="px-3.5 py-1.5 rounded-lg border border-border text-xs hover:bg-accent"
                     >
-                        打开 SEO 收录详情页
+                        查看课程文字简介
                     </Link>
                 </div>
             </div>
@@ -1283,7 +1303,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                     <ChevronRight className="w-3.5 h-3.5 opacity-40 shrink-0" />
                                     <Link
                                         href={`/videos?c=${encodeURIComponent(currentCategoryContext.category?.id || '')}&sub=${encodeURIComponent(currentCategoryContext.subCategory.id)}`}
-                                        className="inline-flex min-h-6 items-center hover:text-primary transition-colors px-2.5 py-1 rounded-full bg-primary/10 text-primary font-medium hover:bg-primary/20 border border-primary/20"
+                                        className="inline-flex min-h-6 items-center py-1 hover:text-primary transition-colors font-medium text-foreground/80 hover:underline"
                                         title={`查看 ${currentCategoryContext.subCategory.title} 下的所有实战课程`}
                                     >
                                         {currentCategoryContext.subCategory.title}
@@ -1343,20 +1363,18 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                         </div>
 
 
-                        {/* 双语卡拉OK逐字字幕与术语释义 */}
+                        {/* 伴学字幕卡片：浅色协调排版 + 一键摘录到时间戳笔记；无译文提示已内收至右侧逐字稿栏 */}
                         {transcriptList.length > 0 && (
-                            <>
-                                <VideoKaraokeSubtitles
-                                    transcript={transcriptList}
-                                    currentSec={chapterSeekSec || 0}
-                                    mode="bilingual"
-                                />
-                                {!transcriptList.some((line) => line.translation?.trim()) && (
-                                    <p className="text-[11px] text-muted-foreground">
-                                        该视频暂无译文字幕，双语模式仅显示原文；可在字幕栏导入双语 SRT / WebVTT 补译文。
-                                    </p>
-                                )}
-                            </>
+                            <VideoKaraokeSubtitles
+                                transcript={transcriptList}
+                                currentSec={currentTimeSec || chapterSeekSec || 0}
+                                mode="bilingual"
+                                onQuoteToNote={(text, sec) => {
+                                    setChapterSeekSec(sec)
+                                    setNewNoteText(prev => (prev ? `${prev}\n> ${text}` : `> ${text}`))
+                                    setShowNoteDialog(true)
+                                }}
+                            />
                         )}
 
                         {/* 播放控制条与学习工具入口 */}
@@ -1454,9 +1472,26 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                     {selectedVideo.title}
                                 </h1>
                                 {selectedVideo.description && (
-                                    <p className="text-muted-foreground text-sm">
-                                        {selectedVideo.description}
-                                    </p>
+                                    <div className="space-y-1">
+                                        <p
+                                            className={cn(
+                                                "text-muted-foreground text-sm leading-relaxed whitespace-pre-line",
+                                                !descExpanded && "line-clamp-3"
+                                            )}
+                                        >
+                                            {selectedVideo.description}
+                                        </p>
+                                        {selectedVideo.description.length > 110 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setDescExpanded(v => !v)}
+                                                className="text-xs text-primary hover:underline font-medium cursor-pointer"
+                                                data-testid="video-desc-toggle"
+                                            >
+                                                {descExpanded ? '收起简介' : '展开全文'}
+                                            </button>
+                                        )}
+                                    </div>
                                 )}
                                 {selectedVideo.videoConfig && (
                                     <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -1485,11 +1520,27 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                                 创作者: <strong className="font-medium text-foreground">{selectedVideo.videoConfig.author}</strong>
                                             </span>
                                         )}
-                                        {selectedVideo.videoConfig.durationSec ? (
-                                            <span className="text-muted-foreground font-mono">
-                                                时长: {formatDuration(selectedVideo.videoConfig.durationSec)}
-                                            </span>
-                                        ) : null}
+                                        {(() => {
+                                            const catalogDur = selectedVideo.videoConfig?.durationSec || 0
+                                            if (liveDurationSec && catalogDur && catalogDur > liveDurationSec * 1.8) {
+                                                return (
+                                                    <>
+                                                        <span className="text-muted-foreground font-mono" data-testid="video-episode-duration">
+                                                            本集时长: {formatDuration(liveDurationSec)}
+                                                        </span>
+                                                        <span className="text-muted-foreground font-mono" data-testid="video-series-duration">
+                                                            合集总时长: {formatDuration(catalogDur)}
+                                                        </span>
+                                                    </>
+                                                )
+                                            }
+                                            const shownDur = liveDurationSec || catalogDur
+                                            return shownDur ? (
+                                                <span className="text-muted-foreground font-mono">
+                                                    时长: {formatDuration(shownDur)}
+                                                </span>
+                                            ) : null
+                                        })()}
                                         {selectedVideo.videoConfig.publishedAt && (
                                             <span className="text-muted-foreground">
                                                 发布时间: {new Date(selectedVideo.videoConfig.publishedAt).toLocaleDateString(undefined, { timeZone: 'Asia/Shanghai' })}
@@ -1500,9 +1551,9 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                                 href={safeHref(selectedVideo.href)}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex min-h-6 items-center py-1 text-primary hover:underline ml-auto"
+                                                className="inline-flex min-h-6 items-center py-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline ml-auto transition-colors"
                                             >
-                                                在原站打开 →
+                                                来源：{selectedVideo.videoConfig.type === 'bilibili' ? 'Bilibili' : '原站'} ↗
                                             </a>
                                         )}
                                     </div>
@@ -1558,6 +1609,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                 onToggleCategory={toggleCategory}
                                 expandedSubCategories={expandedSubCategories}
                                 onToggleSubCategory={toggleSubCategory}
+                                progressMap={progressMap}
                             />
                     )}
                     allVideos={playlistItems}
@@ -1616,6 +1668,8 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                 onToggleCategory={toggleCategory}
                                 expandedSubCategories={expandedSubCategories}
                                 onToggleSubCategory={toggleSubCategory}
+                                progressMap={progressMap}
+                                searchable={false}
                             />
                         )}
                     </div>

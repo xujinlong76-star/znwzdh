@@ -63,7 +63,7 @@ export function VideoNetworkSentinel({
         >
           <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", currentStyle.dot)} />
           <Activity className="w-3 h-3" />
-          <span>{metrics.healthScore}分{metrics.sampled ? '' : '（估算）'}</span>
+          <span>{metrics.sampled ? `${currentStyle.text} · ${metrics.healthScore}` : '线路状态'}</span>
         </button>
       </PopoverTrigger>
 

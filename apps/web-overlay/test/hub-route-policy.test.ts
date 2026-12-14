@@ -75,12 +75,28 @@ describe('hub-route-policy：以枢纽 scope 声明为准', () => {
     }
   })
 
-  it('列表型读接口不向匿名开放（可能含待审/归档站点）', () => {
-    // /api/sites 是枢纽的 read 面（管理列表），公开面走 BFF 的 /api/home 与 /site/[id]
-    expect(decideHubRequest(['sites'], 'GET').access).toBe('admin')
+  it('列表型读接口按枢纽声明放行，但同路径写方法仍需管理员', () => {
+    // /api/sites 的 GET 在枢纽声明为 public（routes/sites.ts:61，60s 共享缓存），
+    // 生产实测只返回 status=active/enabled=1/未软删的行、单次上限 1000 条 ——
+    // 待审/归档/下架不会漏出。此处跟随「以枢纽 scope 声明为准」的口径，
+    // 真正要守的是同路径的写方法不能顺带被放行（下方 POST 断言）。
+    expect(decideHubRequest(['sites'], 'GET').access).toBe('public')
+    expect(decideHubRequest(['sites'], 'POST').access).toBe('admin')
     // 字面量管理路由必须压过同名参数路由
     expect(decideHubRequest(['plugins', 'taps'], 'GET').access).toBe('admin')
     expect(decideHubRequest(['plugins', 'taps', 'public'], 'GET').access).toBe('public')
+  })
+
+  // HEAD 语义等价 GET：不归一化时，同路径只要登记过 POST(write)，HEAD 会落到
+  // 「方法未注册 → 按最严格 scope」分支被套上 admin 会话。生产实测
+  // `curl -I https://58q8.com/api/hub/sites` 返回 401，而 GET 返回 200。
+  it('HEAD 与同路径 GET 同权，不因存在 POST(write) 被抬成管理员', () => {
+    expect(decideHubRequest(['sites'], 'HEAD').access).toBe('public')
+    expect(decideHubRequest(['categories'], 'HEAD').access).toBe('public')
+    expect(decideHubRequest(['sites', 'abc'], 'HEAD').access).toBe('public')
+    // 管理面读接口 HEAD 仍要管理员，不能借 HEAD 绕过
+    expect(decideHubRequest(['admin', 'audit'], 'HEAD').access).toBe('admin')
+    expect(decideHubRequest(['tokens'], 'HEAD').access).toBe('admin')
   })
 
   it('同路径按方法区分：GET /api/sites/:id 公开，DELETE 需管理员', () => {

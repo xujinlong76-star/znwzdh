@@ -61,7 +61,12 @@ function policyPath(path: readonly string[]): string {
  * @param path 代理已剥离 `/api/hub` 前缀后的路径段（如 ['admin','audit']）
  */
 export function decideHubRequest(path: readonly string[], method: string): HubPolicyDecision {
-  const upper = method.toUpperCase()
+  // HEAD 语义等价于 GET（同一路由、无响应体）。不归一化的话，同路径只要登记过
+  // POST(write)（如 /api/sites 同时有 GET public + POST write），HEAD 会落到下面
+  // 「方法未注册 → 按最严格 scope」分支被套上 admin 会话，公开接口 HEAD 请求一律
+  // 401（生产实测 /api/hub/sites、/api/hub/categories 均如此），监控探活与
+  // 只取头的客户端会被误判为未授权。归一化只放宽只读语义，不放宽任何写方法。
+  const upper = method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase()
   const full = policyPath(path)
 
   // 字面量路由优先于参数路由：`/api/plugins/taps`（admin）必须压过

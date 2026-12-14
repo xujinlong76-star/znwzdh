@@ -94,49 +94,18 @@ describe('AC-C1 页面数据接线', () => {
 })
 
 // ---- 2. 组件间接线（navigation-content.tsx） ----
-describe('AC-C1 组件间接线', () => {
-  it('NewsPanel import 存在', () => {
+describe('AC-C1 组件间接线（2026-12-14：首页已下线快讯栏展示，保留契约与组件本体）', () => {
+  it('首页 navigation-content.tsx 不再渲染 NewsPanel（避免首屏展示「最新收录/编辑精选/标签趋势」与「暂无快讯」）', () => {
     const src = readSource('src/components/navigation-content.tsx')
-    // 锚点：具名导入绑定 NewsPanel，模块路径以 news/news-panel 收尾
-    // 不钉 '@/' 或相对写法：源树与镜像树的别名形态不同
-    const hasImport = /import\s*\{[^}]*\bNewsPanel\b[^}]*\}\s*from\s*['"][^'"]*\/news\/news-panel['"]/.test(src)
-    expect(hasImport).toBe(true)
+    expect(src).not.toContain('<NewsPanel')
   })
 
-  it('NewsPanel 调用点存在且位于卡片流之前', () => {
+  it('卡片流渲染入口 renderHomeQuickToolsRow 与 HomeCapsuleRow 仍保持在位', () => {
     const src = readSource('src/components/navigation-content.tsx')
-    // 锚点：<NewsPanel .../>
-    const panelIdx = src.indexOf('<NewsPanel')
-    // 锚点：卡片流渲染入口的调用点（定义体在前，调用点在后，不能拿 <HomeCapsuleRow 的字面位置比）
-    const toolsCallIdx = src.indexOf('{renderHomeQuickToolsRow()}', Math.max(panelIdx, 0))
-    // 锚点：卡片流实现内确有此组件
     const cardDefIdx = src.indexOf('const renderHomeQuickToolsRow')
     const cardIdx = src.indexOf('<HomeCapsuleRow', Math.max(cardDefIdx, 0))
-    // 断锚点存在
-    expect(panelIdx).toBeGreaterThan(-1)
-    expect(toolsCallIdx).toBeGreaterThan(panelIdx)
     expect(cardDefIdx).toBeGreaterThan(-1)
     expect(cardIdx).toBeGreaterThan(cardDefIdx)
-    // 语义结构：面板在紧随其后的卡片流调用点之前
-    expect(panelIdx).toBeLessThan(toolsCallIdx)
-  })
-
-  it('news prop 条件渲染 NewsPanel', () => {
-    const src = readSource('src/components/navigation-content.tsx')
-    // 锚点：props 解构里有 news
-    expect(/^\s*news,\s*$/m.test(src)).toBe(true)
-    const renderIdx = src.indexOf('<NewsPanel')
-    expect(renderIdx).toBeGreaterThan(-1)
-    // 语义：`{news ? (` 为面板的就近守卫
-    const guardIdx = src.lastIndexOf('{news ?', renderIdx)
-    expect(guardIdx).toBeGreaterThan(-1)
-    // 语义：外层在「非单分类聚焦」且「非工作台态」时渲染
-    const focusIdx = src.lastIndexOf('!isCategoryFocused', renderIdx)
-    const workbenchIdx = src.lastIndexOf("viewMode !== 'workbench'", renderIdx)
-    expect(focusIdx).toBeGreaterThan(-1)
-    expect(workbenchIdx).toBeGreaterThan(-1)
-    expect(focusIdx).toBeLessThan(guardIdx)
-    expect(workbenchIdx).toBeLessThan(guardIdx)
   })
 })
 

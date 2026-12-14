@@ -10,7 +10,6 @@ import { NavigationCategorySection } from '@/components/navigation-category-sect
 import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
-import { NewsPanel } from '@/components/news/news-panel'
 import { HomeQuickDock } from '@/components/home-quick-dock'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
@@ -167,7 +166,7 @@ export function NavigationContent({
   todayBadge,
   degradedCatalog = false,
   onRetryCatalog,
-  news,
+  news: _news,
 }: NavigationContentProps) {
   const ssrCardDisplayMode = normalizeCardDisplayMode(initialCardDisplayMode)
   const isMobileViewport = useIsMobileViewport()
@@ -2210,26 +2209,11 @@ export function NavigationContent({
           )}
 
           {/* P1-3 首屏再瘦身（2026-11-24）：未聚焦单分类时正常展示工作区与高频直达坞；
-              点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。 */}
+              点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。
+              2026-12-14：按用户反馈彻底从首页移除快讯栏（最新收录/编辑精选/标签趋势 + 暂无快讯），
+              避免在首屏占用垂直高度；NewsPanel 组件本体保留在 src/components/news/news-panel.tsx。 */}
           {viewMode !== 'workbench' && !isCategoryFocused ? (
             <div className="mb-0 sm:mb-2">
-              {/* 快讯栏目（SPEC-NEWS-PILOT §7）：加在卡片流上方，主结构不动；
-                  聚焦单分类/工作台态不显示，避免与分类流抢上下文。
-                  首页采用紧凑 3 列单行折叠态（可一键展开全部 20 条），并透传服务端快照时刻防首帧 CLS。
-                  2026-12-13：中枢已不再提供 GET /api/news（现仅 /api/brief/today），
-                  该栏目恒为 degraded。整块「中枢未响应」提示既占掉 LCP 又在流式到达时
-                  把下方网格顶掉（实测 CLS 0.14、LCP 3.7s），故 degraded 时整块不渲染；
-                  数据源恢复后把条件改回 `news ?` 即可原样复现。 */}
-              {news && !news.degraded ? (
-                <NewsPanel
-                  rawItems={news.rawItems}
-                  degraded={news.degraded}
-                  now={news.fetchedAt}
-                  maxCollapsed={3}
-                  compact
-                  className="mb-2"
-                />
-              ) : null}
               {renderHomeQuickToolsRow()}
             </div>
           ) : null}

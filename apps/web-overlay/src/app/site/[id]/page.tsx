@@ -26,6 +26,7 @@ import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
 import type { HubSite } from '@/lib/navhub-api/types';
+import type { HealthCheckPoint } from '@/lib/navhub-api/collections'
 import {
   categoryDisplayName,
   loadActiveCategoryCounts,
@@ -125,6 +126,23 @@ export type RelatedScope = 'similar' | 'category' | 'parent' | 'more'
  * 自己）退回全站清单，保证任何详情页都有可爬的下一层。兜底只补内链，
  * 「浏览全部」入口仍按分类门槛门控——薄分类页是 404。
  */
+/**
+ * 健康历史（详情页 sparkline）：服务端取好随首屏下发。
+ *
+ * 为什么要挪到服务端：客户端异步补拉会让这条 120×32 的火花线在 ~1.9s 时插入，
+ * 移动端 390px 下徽标行因此折成两行，把截图区、按钮栏、标签整体顶下去 40px
+ * （实测 CLS 0.098，来源即此）。服务端直出后首帧布局就是终态。
+ *
+ * 取数失败一律回落空数组：sparkline 只是锦上添花，不能让它把详情页拖成错误页。
+ */
+async function loadHealthHistory(siteId: string): Promise<HealthCheckPoint[]> {
+  const data = await hubGet<{ checks?: HealthCheckPoint[] }>(
+    '/api/sites/' + encodeURIComponent(siteId) + '/health-history?limit=30',
+    300,
+  )
+  return Array.isArray(data?.checks) ? data.checks : []
+}
+
 /**
  * 基于共享标签发现相似站点（优选相关性最高的站点推荐）。
  */
@@ -408,8 +426,8 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   }
 
   const site = probe.status === 'ok' ? probe.data : null
-  // 决策数据与站点上下文并发取：失败回 null，详情页照常渲染、格子明说取不到
-  const [context, decision, relations] = await Promise.all([
+  // 决策数据、站点上下文、关系网络、健康历史并发取：失败回 null/[]，详情页照常渲染、格子明说取不到
+  const [context, decision, relations, healthHistory] = await Promise.all([
     site
       ? loadSiteContext(site)
       : Promise.resolve({
@@ -425,6 +443,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     // 关系网络（平替/生态）服务端预载：平替区进 SSR HTML，可被索引与引用；
     // 失败回 null，客户端回退原 useEffect 拉取，不把抖动说成无关系
     site ? loadSiteRelations(site.id) : Promise.resolve(null),
+    site ? loadHealthHistory(site.id) : Promise.resolve([] as HealthCheckPoint[]),
   ])
 
   const sitePath = `/site/${encodeURIComponent(safeId)}`
@@ -470,6 +489,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         initialDecision={decision}
         initialRelations={relations}
         initialRelated={context.related}
+        initialHealthHistory={healthHistory}
         category={context.category}
         canLinkCategory={context.canLinkCategory}
         categoryCount={context.categoryCount}

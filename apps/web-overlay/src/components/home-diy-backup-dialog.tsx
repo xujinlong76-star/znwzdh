@@ -9,7 +9,7 @@
  *
  * 三种能力一应俱全：
  *   1. 明文 JSON：复制 / 下载 / 选文件导入 / 粘贴导入，外加免登 URL-Hash 分享链接；
- *   2. 零知识 E2EE：PBKDF2(100k) 派生密钥的 AES-256-GSM 密文复制 / 下载 / 解密还原；
+ *   2. 零知识 E2EE：PBKDF2(600k) 包裹数据密钥的 AES-256-GCM v2 信封密文复制 / 下载 / 解密还原（导入兼容 v1 旧包）；
  *   3. 中枢云端金库：端侧加密后直传，新设备同主密码一键拉取。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -777,7 +777,7 @@ export function HomeDIYBackupDialog({
                 <span>端侧 AES-256-GCM 零知识安全加解密</span>
               </div>
               <p className="text-[11px] leading-relaxed">
-                通过 PBKDF2 (100,000 次哈希迭代) 派生主密钥，密文包含认证防篡改标签（Auth Tag）。即使通过未加密渠道分享密文文件，无主密码任何人均无法还原。
+                通过 PBKDF2 (600,000 次哈希迭代) 包裹随机数据密钥（v2 信封），密文包含认证防篡改标签（Auth Tag）。即使通过未加密渠道分享密文文件，无主密码任何人均无法还原。
               </p>
             </div>
 

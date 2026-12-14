@@ -47,8 +47,9 @@ const PAYLOAD = {
 
 const OLD_PASS = "old-backup-passphrase-1";
 const NEW_PASS = "new-backup-passphrase-2";
-// 测试用低迭代加速；生产默认 210k 由常量守卫另行钉住
-const FAST = { iterations: 1000 };
+// 测试用迭代数取恢复端兼容下限 100k 加速（F4 后低于下限的包会被恢复端
+// 拒绝，夹具不得再用 1000 这类弱参数）；生产默认 210k 由常量守卫另行钉住
+const FAST = { iterations: 100_000 };
 
 describe("明文信封", () => {
   it("创建→打开：verified，载荷逐域一致", async () => {
@@ -176,6 +177,20 @@ describe("加密信封", () => {
     expect(header?.encrypted).toBe(true);
     expect(header?.counts).toEqual({ categories: 2, sites: 2 });
     expect(header?.exportedAt).toBe(1700000003000);
+  });
+
+  it("KDF 下限/上限（F4）：iterations < 100,000 或 > 2,000,000 的包恢复端拒绝", async () => {
+    const pack = JSON.parse(await createBackupEnvelope(PAYLOAD, { passphrase: OLD_PASS, ...FAST }));
+    for (const iterations of [1, 99_999, 2_000_001, 10_000_000]) {
+      const tampered = { ...pack, encryption: { ...pack.encryption, iterations } };
+      const opened = await openBackupEnvelope(JSON.stringify(tampered), { passphrase: OLD_PASS });
+      expect(opened.valid).toBe(false);
+      expect(opened.code).toBe("invalid_structure");
+    }
+    // 生成端不许产出恢复端会拒绝的弱参数包
+    await expect(
+      createBackupEnvelope(PAYLOAD, { passphrase: OLD_PASS, iterations: 1000 }),
+    ).rejects.toThrow("备份信封 KDF 迭代数无效");
   });
 
   it("同一载荷两次加密密文不同（随机盐+IV）", async () => {

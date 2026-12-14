@@ -1936,7 +1936,7 @@
 | `apps/web-overlay/src/app/favorites/error.tsx` | 17 |
 | `apps/web-overlay/src/app/favorites/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/favorites/loading.tsx` | 39 |
-| `apps/web-overlay/src/app/favorites/page.tsx` | 3174 |
+| `apps/web-overlay/src/app/favorites/page.tsx` | 3199 |
 | `apps/web-overlay/src/app/favorites/shelved/layout.tsx` | 20 |
 | `apps/web-overlay/src/app/favorites/shelved/page.tsx` | 198 |
 | `apps/web-overlay/src/app/favorites/stale/layout.tsx` | 18 |
@@ -2664,7 +2664,7 @@
 | `apps/web-overlay/src/lib/modular/grid-layout.ts` | 388 |
 | `apps/web-overlay/src/lib/modular/home-category-loader.ts` | 38 |
 | `apps/web-overlay/src/lib/modular/home-diy-claim.ts` | 37 |
-| `apps/web-overlay/src/lib/modular/home-diy-io.ts` | 764 |
+| `apps/web-overlay/src/lib/modular/home-diy-io.ts` | 788 |
 | `apps/web-overlay/src/lib/modular/home-diy-storage.ts` | 1607 |
 | `apps/web-overlay/src/lib/modular/install-preset-direct.ts` | 126 |
 | `apps/web-overlay/src/lib/modular/layout-import-plan.ts` | 273 |
@@ -2887,7 +2887,7 @@
 | `apps/web-overlay/src/lib/user-preferences.ts` | 301 |
 | `apps/web-overlay/src/lib/user-settings.ts` | 825 |
 | `apps/web-overlay/src/lib/utils.ts` | 11 |
-| `apps/web-overlay/src/lib/vault.ts` | 909 |
+| `apps/web-overlay/src/lib/vault.ts` | 924 |
 | `apps/web-overlay/src/lib/video-ai-summary.ts` | 242 |
 | `apps/web-overlay/src/lib/video-api-response.ts` | 125 |
 | `apps/web-overlay/src/lib/video-autonomous-ai-harvester.ts` | 869 |
@@ -3164,7 +3164,7 @@
 | `apps/web-overlay/test/displayed-counts-truth.test.ts` | 137 |
 | `apps/web-overlay/test/diy-drag.test.ts` | 216 |
 | `apps/web-overlay/test/diy-grid-layout.test.ts` | 259 |
-| `apps/web-overlay/test/diy-import-honesty.test.ts` | 976 |
+| `apps/web-overlay/test/diy-import-honesty.test.ts` | 982 |
 | `apps/web-overlay/test/diy-palette-actions.test.ts` | 75 |
 | `apps/web-overlay/test/diy-phase1-upgrade.test.ts` | 144 |
 | `apps/web-overlay/test/diy-phase3-upgrade.test.ts` | 352 |
@@ -3285,7 +3285,7 @@
 | `apps/web-overlay/test/home-discovery-window.test.ts` | 115 |
 | `apps/web-overlay/test/home-diy-split.test.ts` | 79 |
 | `apps/web-overlay/test/home-diy-store.test.ts` | 1742 |
-| `apps/web-overlay/test/home-diy-vault-conflict-guard.test.ts` | 197 |
+| `apps/web-overlay/test/home-diy-vault-conflict-guard.test.ts` | 205 |
 | `apps/web-overlay/test/home-diy-vault-delete-guard.test.ts` | 140 |
 | `apps/web-overlay/test/home-diy-vault-telemetry-guard.test.ts` | 536 |
 | `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 220 |
@@ -3719,7 +3719,7 @@
 | `apps/web-overlay/test/user-preferences.test.ts` | 537 |
 | `apps/web-overlay/test/user-scenes.test.ts` | 349 |
 | `apps/web-overlay/test/userCenterNav.test.ts` | 97 |
-| `apps/web-overlay/test/vault-pull-feedback-guard.test.ts` | 293 |
+| `apps/web-overlay/test/vault-pull-feedback-guard.test.ts` | 301 |
 | `apps/web-overlay/test/vault-security-popover.test.ts` | 157 |
 | `apps/web-overlay/test/verify-refresh.test.ts` | 140 |
 | `apps/web-overlay/test/vertical-abort-race.test.ts` | 194 |
@@ -4419,7 +4419,7 @@
 | `packages/core/src/audit-queue.ts` | 374 |
 | `packages/core/src/authz.ts` | 116 |
 | `packages/core/src/autonomous-healing.ts` | 191 |
-| `packages/core/src/backup-envelope.ts` | 566 |
+| `packages/core/src/backup-envelope.ts` | 580 |
 | `packages/core/src/batch-operations.ts` | 185 |
 | `packages/core/src/bookmark-exporter.ts` | 413 |
 | `packages/core/src/bookmark-parser.ts` | 661 |
@@ -4531,13 +4531,13 @@
 | `packages/core/src/types.ts` | 855 |
 | `packages/core/src/url-deep-diagnose.ts` | 596 |
 | `packages/core/src/url-host.ts` | 124 |
-| `packages/core/src/vault.ts` | 903 |
+| `packages/core/src/vault.ts` | 918 |
 | `packages/core/src/visual-fingerprint.ts` | 237 |
 | `packages/core/src/wayback-resolver.ts` | 144 |
 | `packages/core/src/webmcp-bridge.ts` | 275 |
 | `packages/core/test/audit-queue.test.ts` | 329 |
 | `packages/core/test/authz.test.ts` | 131 |
-| `packages/core/test/backup-envelope.test.ts` | 268 |
+| `packages/core/test/backup-envelope.test.ts` | 283 |
 | `packages/core/test/batch-and-favicon.test.ts` | 207 |
 | `packages/core/test/bookmark-exporter.test.ts` | 196 |
 | `packages/core/test/bookmark-parser.test.ts` | 279 |
@@ -4623,7 +4623,7 @@
 | `packages/core/test/url-deep-diagnose.test.ts` | 393 |
 | `packages/core/test/url-host.test.ts` | 114 |
 | `packages/core/test/vault-and-prefetch.test.ts` | 161 |
-| `packages/core/test/vault-envelope-v2.test.ts` | 308 |
+| `packages/core/test/vault-envelope-v2.test.ts` | 402 |
 | `packages/core/test/visual-fingerprint.test.ts` | 134 |
 | `packages/core/test/webmcp-bridge-cap.test.ts` | 40 |
 | `packages/core/test/webmcp-owner-isolation.test.ts` | 71 |

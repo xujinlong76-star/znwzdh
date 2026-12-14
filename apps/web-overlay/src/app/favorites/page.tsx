@@ -113,7 +113,14 @@ import {
 } from '@/lib/favorites-semantic-search'
 import { useMergedVisits } from '@/lib/resurface-visits'
 import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorites, staleBadgeLabel } from '@/lib/resurface'
-import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
+import {
+  decryptVault,
+  decryptVaultV2,
+  encryptVaultV2,
+  type EncryptedVaultEnvelope,
+  type EncryptedVaultPayload,
+  type VaultItem,
+} from '@/lib/vault'
 import { StarredPluginsSection } from './starred-plugins-section'
 import { clearCloudFavorites, updateFavoriteMeta, type HubFavoriteFolder } from '@/lib/navhub-api/favorites'
 import { reportClick, searchSites } from '@/lib/navhub-api/search'
@@ -1331,7 +1338,12 @@ export default function FavoritesPage() {
     setVaultLoading(true)
     try {
       const vaultItems = favoritesToVaultItems(resolvedForExport(favorites.items))
-      const payload = await encryptVault(vaultItems, vaultPassword)
+      // 安全审计 F3：导出切 v2 信封（随机 DEK + PBKDF2 600k + AAD 域隔离），
+      // 不再产出 v1（PBKDF2 100k、无 AAD）。导入端同时认 v2 与 v1（见
+      // handleImportVault），旧导出文件仍可导入。恢复密钥在此不展示：
+      // 本入口只有口令一条开锁路径的 UI，恢复包裹为不可达的惰性包裹
+      // （120 比特随机、从未离开本机），不构成额外开锁面。
+      const { envelope: payload } = await encryptVaultV2(vaultItems, vaultPassword)
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
         type: 'application/octet-stream',
       })
@@ -1388,12 +1400,25 @@ export default function FavoritesPage() {
 
     setVaultLoading(true)
     try {
-      const parsedPayload = JSON.parse(importVaultPayload) as EncryptedVaultPayload
-      if (!parsedPayload.cipherTextBase64 || !parsedPayload.saltHex || !parsedPayload.ivHex) {
-        throw new Error('不是合法的山羊胡 E2EE 加密金库文件')
+      const parsedPayload = JSON.parse(importVaultPayload) as
+        | EncryptedVaultPayload
+        | EncryptedVaultEnvelope
+      // v2 信封（当前导出格式）与 v1 旧文件双认：按信封 version 分流，
+      // v1 兼容只为导入历史导出文件，导出端已不再产出 v1（安全审计 F3）。
+      let decryptedItems: VaultItem[]
+      if (parsedPayload.version === 2) {
+        const envelope = parsedPayload as EncryptedVaultEnvelope
+        if (!envelope.cipherTextBase64 || !envelope.ivHex || !envelope.wrappedDek?.password) {
+          throw new Error('不是合法的山羊胡 E2EE 加密金库文件')
+        }
+        decryptedItems = await decryptVaultV2(envelope, importPassphrase)
+      } else {
+        const legacy = parsedPayload as EncryptedVaultPayload
+        if (!legacy.cipherTextBase64 || !legacy.saltHex || !legacy.ivHex) {
+          throw new Error('不是合法的山羊胡 E2EE 加密金库文件')
+        }
+        decryptedItems = await decryptVault(legacy, importPassphrase)
       }
-
-      const decryptedItems = await decryptVault(parsedPayload, importPassphrase)
 
       // 还原为 LocalFavorite 格式（纯转换在 lib/favorites-vault，缺 id/url 的条目会被丢弃）
       const localItems = vaultItemsToFavorites(decryptedItems, Date.now())

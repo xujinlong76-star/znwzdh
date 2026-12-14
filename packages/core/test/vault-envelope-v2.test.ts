@@ -296,6 +296,100 @@ describe('v2 金库信封：DEK + 双路径包裹 + 恢复密钥 + 600k KDF', ()
     await expect(rotateVaultKey(envelope, 'Passw0rd!', '')).rejects.toThrow('密码不能为空');
   });
 
+  it('KDF 下限（F4）：iterations < 100,000 或 > 2,000,000 的信封在解包前被拒', async () => {
+    const { envelope } = await encryptVaultV2(sampleItems, 'Passw0rd!');
+    for (const iterations of [1, 99_999, 2_000_001]) {
+      const weak: EncryptedVaultEnvelope = {
+        ...envelope,
+        kdf: { ...envelope.kdf, iterations },
+      };
+      await expect(decryptVaultV2(weak, 'Passw0rd!')).rejects.toThrow('金库信封 KDF 参数非法');
+      await expect(rotateVaultKey(weak, 'Passw0rd!', 'NewPassw0rd!')).rejects.toThrow(
+        '金库信封 KDF 参数非法',
+      );
+    }
+  });
+
+  it('轮换升级 KDF（F4）：100k 兼容下限的旧信封轮换后升到 600k 且 envelope.kdf 同步回写', async () => {
+    // 手工封一个 kdf.iterations=100,000 的合法旧信封（生成端已恒为 600k，
+    // 只能按 v2 格式用 WebCrypto 原语复刻：DEK 加密数据 + 双路径包裹）。
+    const subtle = globalThis.crypto.subtle;
+    const enc = new TextEncoder();
+    const toHex = (b: Uint8Array) => Buffer.from(b).toString('hex');
+    const toB64 = (b: Uint8Array) => Buffer.from(b).toString('base64');
+    const wrapLegacy = async (
+      dek: Parameters<typeof subtle.wrapKey>[1],
+      password: string,
+      purpose: 'dek-wrap-password' | 'dek-wrap-recovery',
+    ) => {
+      const salt = new Uint8Array(16);
+      globalThis.crypto.getRandomValues(salt);
+      const iv = new Uint8Array(12);
+      globalThis.crypto.getRandomValues(iv);
+      const material = await subtle.importKey('raw', enc.encode(password), { name: 'PBKDF2' }, false, [
+        'deriveKey',
+      ]);
+      const kek = await subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 100_000, hash: 'SHA-256' },
+        material,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['wrapKey', 'unwrapKey'],
+      );
+      const wrapped = await subtle.wrapKey('raw', dek, kek, {
+        name: 'AES-GCM',
+        iv,
+        additionalData: enc.encode(`navhub:e2ee:v2:${purpose}`),
+      });
+      return {
+        saltHex: toHex(salt),
+        ivHex: toHex(iv),
+        cipherTextBase64: toB64(new Uint8Array(wrapped)),
+      };
+    };
+    const dek = (await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+      'encrypt',
+      'decrypt',
+    ])) as Parameters<typeof subtle.wrapKey>[1];
+    const dataIv = new Uint8Array(12);
+    globalThis.crypto.getRandomValues(dataIv);
+    const cipher = await subtle.encrypt(
+      { name: 'AES-GCM', iv: dataIv, additionalData: enc.encode('navhub:e2ee:v2:data') },
+      dek,
+      enc.encode(JSON.stringify(sampleItems)),
+    );
+    const oldRecovery = generateRecoveryKey();
+    const legacy: EncryptedVaultEnvelope = {
+      version: 2,
+      cipherTextBase64: toB64(new Uint8Array(cipher)),
+      ivHex: toHex(dataIv),
+      itemCount: sampleItems.length,
+      updatedAt: Date.now(),
+      dekAlg: 'AES-256-GCM',
+      kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: 100_000 },
+      wrappedDek: {
+        password: await wrapLegacy(dek, 'OldPassword123', 'dek-wrap-password'),
+        recovery: await wrapLegacy(dek, normalizeRecoveryKey(oldRecovery), 'dek-wrap-recovery'),
+      },
+    };
+    // 兼容下限本身合法：旧信封可正常开锁
+    expect((await decryptVaultV2(legacy, 'OldPassword123')).length).toBe(2);
+
+    const { envelope: rotated, recoveryKey: newRecovery } = await rotateVaultKey(
+      legacy,
+      'OldPassword123',
+      'NewPassword456',
+    );
+    expect(rotated.kdf).toEqual({ name: 'PBKDF2', hash: 'SHA-256', iterations: 600_000 });
+    expect(rotated.cipherTextBase64).toBe(legacy.cipherTextBase64); // 数据未重加密
+    expect((await decryptVaultV2(rotated, 'NewPassword456')).length).toBe(2);
+    expect((await decryptVaultV2WithRecoveryKey(rotated, newRecovery)).length).toBe(2);
+    await expect(decryptVaultV2(rotated, 'OldPassword123')).rejects.toThrow('金库解密失败');
+    await expect(decryptVaultV2WithRecoveryKey(rotated, oldRecovery)).rejects.toThrow(
+      '金库解密失败',
+    );
+  });
+
   it('600k KDF 派生耗时可度量（打印实测值，不设硬性耗时断言）', async () => {
     const ms100k = await measureVaultDeriveMs('PerfProbePassword!');
     const ms600k = await measureVaultDeriveMs('PerfProbePassword!', VAULT_V2_KDF_ITERATIONS);

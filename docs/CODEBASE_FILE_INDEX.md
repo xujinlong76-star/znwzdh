@@ -10,9 +10,9 @@
 
 | 区域 | 已跟踪文件 | 逐条列出 | 二进制资源（仅计数） |
 | :--- | ---: | ---: | ---: |
-| `根级文件` | 36 | 35 | 1 |
+| `根级文件` | 40 | 39 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
-| `.github` | 13 | 13 | 0 |
+| `.github` | 16 | 16 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 622 | 619 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
@@ -29,20 +29,24 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 368 | 367 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11855** | **5187** | **6667** |
+| **合计** | **11862** | **5194** | **6667** |
 
 ## `根级文件`
 
 | 文件 | 行数 |
 | :--- | ---: |
 | `.dockerignore` | 44 |
-| `.env.example` | 398 |
+| `.editorconfig` | 19 |
+| `.env.example` | 415 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
+| `.nvmrc` | 1 |
 | `ADMIN_CONTROL_AUDIT.md` | 161 |
 | `AGENTS.md` | 22 |
 | `CHANGELOG.md` | 91 |
+| `CODE_OF_CONDUCT.md` | 98 |
+| `CONTRIBUTING.md` | 113 |
 | `Dockerfile` | 53 |
 | `EVIDENCE-adobe.md` | 147 |
 | `EVIDENCE-w10.md` | 99 |
@@ -53,7 +57,7 @@
 | `EVIDENCE-w8.md` | 61 |
 | `EVIDENCE-w9.md` | 50 |
 | `LICENSE` | 21 |
-| `README.md` | 257 |
+| `README.md` | 262 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
 | `coverage-thresholds.json` | 1021 |
@@ -82,6 +86,9 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `.github/CODEOWNERS` | 61 |
+| `.github/ISSUE_TEMPLATE/bug_report.yml` | 53 |
+| `.github/ISSUE_TEMPLATE/config.yml` | 8 |
+| `.github/ISSUE_TEMPLATE/feature_request.yml` | 37 |
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |

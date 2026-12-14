@@ -1275,12 +1275,12 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         </h2>
                                     </div>
                                     <div
-                                        className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
+                                        className="flex snap-x snap-mandatory overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
                                         style={{ gap: 'var(--density-grid-gap, 1rem)' }}
                                     >
                                         {recReady ? (
-                                            recommendedVideos.map((item) => (
-                                                <VideoCompactCard key={`rec-${item.id}`} item={item} />
+                                            recommendedVideos.map((item, idx) => (
+                                                <VideoCompactCard key={`rec-${item.id}`} item={item} priority={idx === 0} />
                                             ))
                                         ) : (
                                             Array.from({ length: recSkeletonCount }).map((_, idx) => (
@@ -1711,7 +1711,7 @@ function compactCoverUrl(item: NavigationSubItem): string {
  * 与标题长度、作者、标签、简介是否存在都无关 —— 这是骨架能与真卡片严格等高、从而零 CLS 的前提。
  * 不要改成通用 VideoCard：它的高度随标签/简介行数浮动。
  */
-function VideoCompactCard({ item }: { item: NavigationSubItem }) {
+function VideoCompactCard({ item, priority = false }: { item: NavigationSubItem; priority?: boolean }) {
     const cover = compactCoverUrl(item)
     const author = item.videoConfig?.author || ''
     // 封面可能因为防盗链/代理失效而拿不到：兜到占位图，别把浏览器默认的破图图标露出来。
@@ -1720,14 +1720,16 @@ function VideoCompactCard({ item }: { item: NavigationSubItem }) {
     return (
         <Link
             href={`/videos/player?id=${encodeURIComponent(item.id)}`}
-            className="group flex flex-col overflow-hidden rounded-xl border border-border/50 bg-card transition-colors hover:border-primary/30"
+            className="group flex w-[248px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-border/50 bg-card transition-colors hover:border-primary/30 sm:w-auto"
         >
             <div className="relative aspect-video w-full overflow-hidden bg-muted">
                 {cover && !coverBroken ? (
                     <img
                         src={cover}
                         alt=""
-                        loading="lazy"
+                        /** 首张在首屏内、是移动端 LCP 候选：eager + high 抢在懒加载之前发出去 */
+                        loading={priority ? 'eager' : 'lazy'}
+                        fetchPriority={priority ? 'high' : undefined}
                         decoding="async"
                         referrerPolicy="no-referrer"
                         onError={() => setCoverBroken(true)}
@@ -1750,7 +1752,7 @@ function VideoCompactCard({ item }: { item: NavigationSubItem }) {
 /** 与 VideoCompactCard 逐层同高：外框、aspect-video、2.6rem 标题行、1rem 副标题行 */
 function VideoCompactCardSkeleton() {
     return (
-        <div className="flex flex-col overflow-hidden rounded-xl border border-border/50 bg-card">
+        <div className="flex w-[248px] shrink-0 snap-start flex-col overflow-hidden rounded-xl border border-border/50 bg-card sm:w-auto">
             <div className="aspect-video w-full bg-muted/70 animate-pulse" />
             <div className="p-2.5">
                 <div className="h-[2.6rem] w-full rounded bg-muted animate-pulse" />

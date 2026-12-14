@@ -21,6 +21,7 @@ import {
   getFacetOptionLabel,
   isComparisonMatrixFullyAnnotated,
   parseTechComparisonQuery,
+  splitLooseComparisonQuery,
   PRESET_RECIPES,
   PRESET_TECH_GRAPH,
   diagnoseBrokenCause,
@@ -224,7 +225,7 @@ export const recipeRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     },
     async (req, reply) => {
     const queryObj = (req.query ?? {}) as Record<string, string>;
-    const q = String(queryObj.q ?? "").trim();
+    const q = String(queryObj.q ?? queryObj.query ?? "").trim();
     if (!q) {
       return { items: PRESET_RECIPES };
     }
@@ -370,7 +371,8 @@ ${candidateContext}
       },
     },
     async (req, reply) => {
-    const q = String((req.query as Record<string, string>)?.q ?? "").trim();
+    const query = (req.query ?? {}) as Record<string, string>;
+    const q = String(query.q ?? query.query ?? "").trim();
     if (!q) {
       return { ok: false, matrix: null };
     }
@@ -380,13 +382,13 @@ ${candidateContext}
     }
 
     // 识别任意 "A vs B" / "A 对比 B" / "A pk B" / "A 和 B 哪个好" 语法
-    const vsMatch = q.match(/^(.+?)\s*(?:\bvs\.?\b|\bVS\.?\b|\bpk\b|\bPK\b|对比|对决|与|和)\s*(.+?)(?:对比|哪个好|区别|选型|怎么选)?$/i);
+    const vsMatch = splitLooseComparisonQuery(q);
     if (!vsMatch) {
       return { ok: false, matrix: null };
     }
 
-    const rawA = vsMatch[1]!.trim();
-    const rawB = vsMatch[2]!.trim();
+    const rawA = vsMatch[0].trim();
+    const rawB = vsMatch[1].trim();
     if (!rawA || !rawB || rawA.toLowerCase() === rawB.toLowerCase()) {
       return { ok: false, matrix: null };
     }
@@ -529,8 +531,8 @@ ${candidateContext}
    * 结构化技术知识图谱：技术栈兼容性诊断与补齐建议
    */
   app.get("/api/graph/compatibility", { config: { scope: "public", cache: { maxAge: 60 } } }, async (req) => {
-    const q = (req.query ?? {}) as Record<string, string>;
-    const rawTechs = String(q.techs ?? "").trim();
+    const q = (req.query ?? {}) as Record<string, string | string[]>;
+    const rawTechs = (Array.isArray(q.techs) ? q.techs.join(",") : String(q.techs ?? "")).trim();
     const techList = rawTechs ? rawTechs.split(",").map((s) => s.trim()).filter(Boolean) : [];
     const report = analyzeStackCompatibility(techList, PRESET_TECH_GRAPH);
     return { ok: true, report };
@@ -1026,7 +1028,7 @@ ${toolSummary}
     },
     async (req, reply) => {
       const queryObj = (req.query ?? {}) as Record<string, string>;
-      const q = String(queryObj.q ?? "").trim();
+      const q = String(queryObj.q ?? queryObj.query ?? "").trim();
       if (!q || q.length < 3) {
         return { ok: false, isActionable: false, reason: "查询词过短" };
       }

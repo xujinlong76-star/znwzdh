@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { buildOpenApiDoc, type RouteEntry } from "../src/openapi.ts";
 import {
   CreateSiteInput,
@@ -106,15 +108,50 @@ describe("REST 绑定：请求体走 $ref，query 走参数列表", () => {
   });
 
   it("绑定表里每个 key 都能在真实路由上找到（防止写错方法或路径）", () => {
-    const routeKeys = new Set(
-      ROUTES.map((r) => r.method.toUpperCase() + " " + r.url.replace(/:([A-Za-z0-9_]+)/g, "{$1}")),
-    );
+    // 真实路由全集从源码注册点扫描（app.<method>("...", 含跨行注册）：
+    // 此前这里只断言 key 格式合法，于是 POST 绑定挂在 GET 路由上、
+    // 以及绑定指向根本不存在的端点，都静默漂移了很久没人发现。
+    const srcDir = join(process.cwd(), "apps/api/src");
+    const realKeys = new Set<string>();
+    const walk = (dir: string): void => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (name.endsWith(".ts") && !name.endsWith(".test.ts")) {
+          const text = readFileSync(full, "utf8");
+          for (const m of text.matchAll(/\.(get|post|put|patch|delete)\(\s*["'`](\/[^"'`]+)["'`]/g)) {
+            realKeys.add(m[1]!.toUpperCase() + " " + m[2]!.replace(/:([A-Za-z0-9_]+)/g, "{$1}"));
+          }
+        }
+      }
+    };
+    walk(srcDir);
+    expect(realKeys.size).toBeGreaterThan(300);
     for (const key of Object.keys(REST_SCHEMA_BINDINGS)) {
-      // 只断言"格式合法"，路由全集的完整性由 buildOpenApiDoc 的调用方保证
       expect(key).toMatch(/^(GET|POST|PUT|PATCH|DELETE) \//);
       expect(key).not.toContain(":");
+      expect(realKeys.has(key), "绑定指向不存在的路由：" + key).toBe(true);
     }
-    expect(routeKeys.has("POST /api/sites")).toBe(true);
+  });
+
+  it("recipes/comparisons/graph 四端点是 GET query 契约（不是 POST body）", () => {
+    const queryDoc = buildOpenApiDoc([
+      { method: "GET", url: "/api/recipes", scope: "public", scopeExplicit: true },
+      { method: "GET", url: "/api/comparisons", scope: "public", scopeExplicit: true },
+      { method: "GET", url: "/api/graph/path", scope: "public", scopeExplicit: true },
+      { method: "GET", url: "/api/graph/compatibility", scope: "public", scopeExplicit: true },
+    ]) as { paths: Record<string, Record<string, any>> };
+    const names = (path: string) =>
+      (queryDoc.paths[path]!.get.parameters as Array<{ name: string; in: string }>)
+        .filter((p) => p.in === "query")
+        .map((p) => p.name);
+    expect(names("/api/recipes")).toEqual(["query"]);
+    expect(names("/api/comparisons")).toEqual(["query"]);
+    expect(names("/api/graph/path").sort()).toEqual(["from", "to"]);
+    expect(names("/api/graph/compatibility")).toEqual(["techs"]);
+    for (const path of Object.keys(queryDoc.paths)) {
+      expect(queryDoc.paths[path]!.get.requestBody).toBeUndefined();
+    }
   });
 });
 

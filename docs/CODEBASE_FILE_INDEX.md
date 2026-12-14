@@ -24,12 +24,12 @@
 | `docs` | 198 | 190 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 52 | 52 | 0 |
-| `packages/core` | 214 | 214 | 0 |
+| `packages/core` | 215 | 215 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 368 | 367 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11850** | **5182** | **6667** |
+| **合计** | **11851** | **5183** | **6667** |
 
 ## `根级文件`
 
@@ -199,7 +199,7 @@
 | `apps/api/src/model-json.ts` | 161 |
 | `apps/api/src/navigation-shards.ts` | 343 |
 | `apps/api/src/notifications.ts` | 2 |
-| `apps/api/src/openapi.ts` | 382 |
+| `apps/api/src/openapi.ts` | 379 |
 | `apps/api/src/outbound-budget.ts` | 104 |
 | `apps/api/src/plugin-audit.ts` | 427 |
 | `apps/api/src/plugin-seed-sync.ts` | 195 |
@@ -265,7 +265,7 @@
 | `apps/api/src/routes/profile.ts` | 120 |
 | `apps/api/src/routes/public-pages.ts` | 245 |
 | `apps/api/src/routes/rank.ts` | 185 |
-| `apps/api/src/routes/recipes.ts` | 1198 |
+| `apps/api/src/routes/recipes.ts` | 1200 |
 | `apps/api/src/routes/relations.ts` | 94 |
 | `apps/api/src/routes/scene-reviews.ts` | 49 |
 | `apps/api/src/routes/scenes.ts` | 232 |
@@ -620,7 +620,7 @@
 | `apps/api/test/scenes.test.ts` | 144 |
 | `apps/api/test/scheduled-backup-dual.test.ts` | 443 |
 | `apps/api/test/scheduled-backup.test.ts` | 230 |
-| `apps/api/test/schema-parity.test.ts` | 224 |
+| `apps/api/test/schema-parity.test.ts` | 261 |
 | `apps/api/test/screenshots.test.ts` | 248 |
 | `apps/api/test/search-browse-offset.test.ts` | 64 |
 | `apps/api/test/search-cache-vary.test.ts` | 97 |
@@ -2537,7 +2537,7 @@
 | `apps/web-overlay/src/lib/clipboard.ts` | 113 |
 | `apps/web-overlay/src/lib/compare-share.ts` | 190 |
 | `apps/web-overlay/src/lib/compare.ts` | 812 |
-| `apps/web-overlay/src/lib/comparison.ts` | 750 |
+| `apps/web-overlay/src/lib/comparison.ts` | 873 |
 | `apps/web-overlay/src/lib/content-density.ts` | 51 |
 | `apps/web-overlay/src/lib/copilot-frame.ts` | 131 |
 | `apps/web-overlay/src/lib/copilot-stream.ts` | 214 |
@@ -4428,7 +4428,7 @@
 | `packages/core/src/channels.ts` | 71 |
 | `packages/core/src/cjk.ts` | 211 |
 | `packages/core/src/client-vector-search.ts` | 218 |
-| `packages/core/src/comparison.ts` | 744 |
+| `packages/core/src/comparison.ts` | 867 |
 | `packages/core/src/contracts/telemetry.ts` | 131 |
 | `packages/core/src/copilot-frame.ts` | 125 |
 | `packages/core/src/crdt-sync.ts` | 812 |
@@ -4465,7 +4465,7 @@
 | `packages/core/src/linucb.ts` | 568 |
 | `packages/core/src/llm-utils.ts` | 69 |
 | `packages/core/src/mcp-host.ts` | 28 |
-| `packages/core/src/mcp-schemas.ts` | 959 |
+| `packages/core/src/mcp-schemas.ts` | 956 |
 | `packages/core/src/modular.ts` | 962 |
 | `packages/core/src/p2p-mesh-sync.ts` | 353 |
 | `packages/core/src/password.ts` | 213 |
@@ -4546,6 +4546,7 @@
 | `packages/core/test/category-registry.test.ts` | 259 |
 | `packages/core/test/cjk-pg-query.test.ts` | 52 |
 | `packages/core/test/comparison-provenance.test.ts` | 385 |
+| `packages/core/test/comparison-redos.test.ts` | 57 |
 | `packages/core/test/copilot-frame.test.ts` | 109 |
 | `packages/core/test/core.test.ts` | 310 |
 | `packages/core/test/cosine-similarity-parity.test.ts` | 40 |

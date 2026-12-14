@@ -177,7 +177,7 @@ export function StudioHealthPanel(props: StudioHealthPanelProps) {
                           size="sm"
                           variant="outline"
                           onClick={onPruneFailedUrls}
-                          className="h-6 px-2 text-[11px] text-rose-700 dark:text-rose-300 border-rose-500/30 bg-rose-500/5 hover:bg-rose-500/15"
+                          className="h-6 px-2 text-[11px] text-destructive-text border-destructive/30 bg-destructive/5 hover:bg-destructive/15"
                         >
                           一键剔除 {urlCheckResults.failedCount} 个失效链接
                         </Button>

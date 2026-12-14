@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { resolvePublicAliasRedirect } from '../src/lib/public-alias-redirects'
+import { NextRequest } from 'next/server'
+import proxy from '../src/proxy'
 
 /**
  * 公开面别名重定向守卫（2026-12-12 58q8 深测）。
@@ -91,5 +93,19 @@ describe('公开别名运行时判定（proxy 层）', () => {
 describe('投稿页文案真实性', () => {
   it('不得宣称不存在的 GitHub Issues 同步跟踪', () => {
     expect(submitPage).not.toContain('GitHub Issues 同步跟踪')
+  })
+})
+
+/** 真正执行 Next proxy：验证 HTTP 状态码与完整 Location，而不只测纯路径解析器。 */
+describe('公开别名真实 proxy 响应', () => {
+  it.each([
+    ['/plugins?category=ai', 'https://example.test/marketplace?category=ai'],
+    ['/category/reg-ai-tools/p/2?sort=popular', 'https://example.test/category/ai-tools/p/2?sort=popular'],
+  ])('%s 返回 308 且保留查询参数', async (path, expectedLocation) => {
+    const request = new NextRequest(new URL(path, 'https://example.test'))
+    const response = await proxy(request)
+
+    expect(response.status).toBe(308)
+    expect(response.headers.get('location')).toBe(expectedLocation)
   })
 })

@@ -73,7 +73,9 @@ function redact(text) {
   return key ? String(text).split(key).join("<key>") : String(text);
 }
 
-// 有界读响应文本：上限 maxBytes，超限截断（SSRF-27）。
+// 有界读响应文本：上限 maxBytes，超限显式抛错，绝不静默截断——
+// 此前 sitemap 也套 64KB 上限，超限部分被 cancel 丢弃且无告警，
+// 大站 sitemap（MB 级）只解析到前一小段 URL，其余永不推送。
 async function readLimitedText(res, maxBytes) {
   const reader = res.body?.getReader();
   if (!reader) return '';
@@ -85,7 +87,10 @@ async function readLimitedText(res, maxBytes) {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > maxBytes) { await reader.cancel(); break; }
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new Error(`响应超过 ${maxBytes} 字节上限，已中止读取（拒绝静默截断）`);
+      }
       out += decoder.decode(value, { stream: true });
     }
     out += decoder.decode();
@@ -94,7 +99,7 @@ async function readLimitedText(res, maxBytes) {
 }
 
 // 抓 URL 文本：带超时，超时或连接失败抛错并说明原因；非 2xx 抛错
-async function fetchText(url, init) {
+async function fetchText(url, init, maxBytes = 64 * 1024) {
   let res;
   try {
     // 默认不跟随重定向：key 在 URL 路径里（{base}/{key}.txt），跟随会把凭据原文
@@ -109,7 +114,7 @@ async function fetchText(url, init) {
     throw error;
   }
   if (!res.ok) throw new Error(`${redact(url)} → HTTP ${res.status}`);
-  return readLimitedText(res, 64 * 1024);
+  return readLimitedText(res, maxBytes);
 }
 
 console.log(`IndexNow · host=${host} · endpoint=${endpoint}${dryRun ? " · DRY RUN" : ""}`);
@@ -132,7 +137,8 @@ if (!dryRun && !skipKeyCheck) {
 
 let urls;
 try {
-  const sitemap = await fetchText(sitemapUrl, { redirect: 'follow' });
+  // sitemap 可达 MB 级：给 32MB 上限（仍防无限响应），超限显式失败而非截断解析
+  const sitemap = await fetchText(sitemapUrl, { redirect: 'follow' }, 32 * 1024 * 1024);
   urls = [...sitemap.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)]
     .map((m) => decodeXml(m[1]).trim())
     .filter((raw) => {

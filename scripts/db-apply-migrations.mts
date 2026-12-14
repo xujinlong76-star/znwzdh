@@ -8,6 +8,13 @@
  */
 import { openDb } from "../packages/store/src/driver.ts";
 
+// 本脚本只处理 SQLite 库：PG 部署（DATABASE_URL 已配）误跑会打开/新建本地
+// data/navhub.db 并打印它的台账，看起来成功而 PG 库纹丝不动。直接拒绝。
+if (process.env.DATABASE_URL) {
+  console.error("[migrate] 检测到 DATABASE_URL（PG 部署）：本脚本只处理 SQLite，拒绝执行以免迁错库。PG 迁移随 API 启动自动执行。");
+  process.exit(1);
+}
+
 const dbPath = process.argv[2] || process.env.NAVHUB_SQLITE_PATH || "data/navhub.db";
 
 const db = await openDb({ dialect: "sqlite", sqlitePath: dbPath });

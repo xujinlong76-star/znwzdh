@@ -471,12 +471,22 @@ export async function getOrGenerateTodayBrief(
     if (existing.generatedAt < cutoff && now.getTime() >= cutoff) {
       return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
     }
+    let payload: BriefPayload;
+    try {
+      payload = JSON.parse(existing.payload) as BriefPayload;
+      if (!payload || !Array.isArray(payload.hotPicks)) throw new Error("payload 形状损坏");
+    } catch {
+      // 存量 payload 损坏（半写/手工改库）时裸 JSON.parse 会让今日简报永久 500；
+      // 自愈重组一版覆盖坏行，页面永不开天窗。
+      console.warn("[brief] 当日简报 payload 损坏，触发重组自愈", { date });
+      return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
+    }
     return {
       date: existing.date,
       generatedAt: existing.generatedAt,
       opening: existing.opening,
       openingMode: existing.openingMode,
-      payload: JSON.parse(existing.payload) as BriefPayload,
+      payload,
     };
   }
   return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });

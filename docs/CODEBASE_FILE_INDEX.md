@@ -107,7 +107,7 @@
 | :--- | ---: |
 | `apps/api/.seed-stats.mts` | 40 |
 | `apps/api/.validate-seed-plugins.mts` | 35 |
-| `apps/api/apply-pending-migrations.mts` | 19 |
+| `apps/api/apply-pending-migrations.mts` | 26 |
 | `apps/api/eslint.config.mjs` | 39 |
 | `apps/api/package.json` | 42 |
 | `apps/api/src/admin-seed.ts` | 88 |
@@ -122,7 +122,7 @@
 | `apps/api/src/auth-better.ts` | 570 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 649 |
-| `apps/api/src/brief/brief.ts` | 483 |
+| `apps/api/src/brief/brief.ts` | 493 |
 | `apps/api/src/candidate-probe.ts` | 442 |
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
@@ -2914,7 +2914,7 @@
 | `apps/web-overlay/src/lib/video-harvest-lock.ts` | 115 |
 | `apps/web-overlay/src/lib/video-harvest-metrics.ts` | 183 |
 | `apps/web-overlay/src/lib/video-harvest-service.ts` | 221 |
-| `apps/web-overlay/src/lib/video-harvester.ts` | 1097 |
+| `apps/web-overlay/src/lib/video-harvester.ts` | 1107 |
 | `apps/web-overlay/src/lib/video-health-cursor.ts` | 161 |
 | `apps/web-overlay/src/lib/video-health-scheduler.ts` | 265 |
 | `apps/web-overlay/src/lib/video-health-sweep-service.ts` | 517 |
@@ -2940,7 +2940,7 @@
 | `apps/web-overlay/src/lib/video-recommendation.ts` | 255 |
 | `apps/web-overlay/src/lib/video-scoring.ts` | 140 |
 | `apps/web-overlay/src/lib/video-search-index.ts` | 337 |
-| `apps/web-overlay/src/lib/video-seo.ts` | 752 |
+| `apps/web-overlay/src/lib/video-seo.ts` | 764 |
 | `apps/web-overlay/src/lib/video-slide-detector.ts` | 178 |
 | `apps/web-overlay/src/lib/video-spaced-repetition.ts` | 125 |
 | `apps/web-overlay/src/lib/video-subcategory-router.ts` | 439 |
@@ -3762,7 +3762,7 @@
 | `apps/web-overlay/test/video-live-harvest-check.test.ts` | 112 |
 | `apps/web-overlay/test/video-mega-suite.test.ts` | 149 |
 | `apps/web-overlay/test/video-metadata-policy.test.ts` | 60 |
-| `apps/web-overlay/test/video-multi-platform-seo.test.ts` | 321 |
+| `apps/web-overlay/test/video-multi-platform-seo.test.ts` | 358 |
 | `apps/web-overlay/test/video-page-caching.test.ts` | 82 |
 | `apps/web-overlay/test/video-pip-html-sink.test.ts` | 301 |
 | `apps/web-overlay/test/video-playback-throttle.test.ts` | 219 |
@@ -5087,7 +5087,7 @@
 | `scripts/curated-leaves-part5.mjs` | 548 |
 | `scripts/d1-regression.mjs` | 119 |
 | `scripts/data-retention.mjs` | 460 |
-| `scripts/db-apply-migrations.mts` | 21 |
+| `scripts/db-apply-migrations.mts` | 28 |
 | `scripts/db-backup-verify.mjs` | 265 |
 | `scripts/db-backup-verify.test.ts` | 211 |
 | `scripts/db-embedding-coverage.mjs` | 13 |
@@ -5162,7 +5162,7 @@
 | `scripts/icon-coverage-baseline.json` | 1085 |
 | `scripts/import-privacy-parity.test.ts` | 105 |
 | `scripts/indexnow-submit.mjs` | 67 |
-| `scripts/indexnow.mjs` | 188 |
+| `scripts/indexnow.mjs` | 194 |
 | `scripts/install-git-hooks.mjs` | 834 |
 | `scripts/junit-summary.mjs` | 230 |
 | `scripts/junit-summary.test.ts` | 200 |

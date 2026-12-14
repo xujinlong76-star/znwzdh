@@ -15,6 +15,7 @@ import {
   generateVideoObjectSchema,
   generateVideoRssFeed,
   generateVideoSitemapXml,
+  submitUrlsToIndexNow,
 } from '../src/lib/video-seo'
 import type { NavigationSubItem } from '../src/types/navigation'
 
@@ -316,6 +317,42 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(feedXml).toContain('视频教程订阅源')
       expect(feedXml).toContain('<media:thumbnail')
       expect(feedXml).toContain('<link>https://nav.example.com/videos/v/vid_seo_01</link>')
+    })
+  })
+
+  describe('IndexNow 分批提交（submitUrlsToIndexNow）', () => {
+    it('超过 500 条时分批循环提交全部 URL，不丢弃尾部', async () => {
+      const urls = Array.from({ length: 1200 }, (_, i) => `https://nav.example.com/videos/v/v${i}`)
+      const batchSizes: number[] = []
+      const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as { urlList: string[] }
+        batchSizes.push(body.urlList.length)
+        return new Response(null, { status: 202 })
+      })
+      const result = await submitUrlsToIndexNow(urls, {
+        key: 'test-key-12345678',
+        siteOrigin: 'https://nav.example.com',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+      expect(batchSizes).toEqual([500, 500, 200])
+      expect(result).toMatchObject({ submitted: 1200, ok: true, truncated: false, totalUrls: 1200 })
+    })
+
+    it('某批失败时如实上报已提交数与失败批次，其余批次继续', async () => {
+      const urls = Array.from({ length: 700 }, (_, i) => `https://nav.example.com/videos/v/v${i}`)
+      let call = 0
+      const fetchImpl = vi.fn(async () => {
+        call += 1
+        return new Response(null, { status: call === 1 ? 500 : 202 })
+      })
+      const result = await submitUrlsToIndexNow(urls, {
+        key: 'test-key-12345678',
+        siteOrigin: 'https://nav.example.com',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+      expect(result.submitted).toBe(200)
+      expect(result.ok).toBe(false)
+      expect(result.error).toContain('第 1 批')
     })
   })
 })

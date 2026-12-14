@@ -220,6 +220,130 @@ export const COMPARISON_KNOWLEDGE_BASE: TechComparisonMatrix[] = [
 ];
 
 /**
+ * 对比查询切分（线性扫描，CodeQL js/polynomial-redos 根治，PR #650 注解
+ * comparison.ts:233 / recipes.ts:384）：旧实现用
+ * `/^(.*?)\s+(?:vs|对比|pk|对决|\/)\s+(.*?)$/i` 与
+ * `/^(.+?)\s*(?:\bvs\.?\b|\bpk\b|对比|对决|与|和)\s*(.+?)(?:对比|哪个好|区别|选型|怎么选)?$/i`
+ * 对用户输入匹配，懒惰量词与 `\s*` 叠加在「a + 大量 \t」类输入上多项式回溯。
+ * 下面两个函数单趟扫描找最早可行的分隔词，O(n)，与旧正则逐例等价
+ * （含 `vs.` 后接空白时点号归入右段、尾缀只剥一层、行终止符不可跨段
+ * 等边界；等价用例见 comparison-redos.test.ts）。
+ */
+const LINE_TERMINATORS: ReadonlySet<string> = new Set(["\n", "\r", "\u2028", "\u2029"]);
+const WHITESPACE: ReadonlySet<string> = new Set([
+  "\t", "\n", "\v", "\f", "\r", " ", "\u00a0", "\u1680",
+  "\u2000", "\u2001", "\u2002", "\u2003", "\u2004", "\u2005", "\u2006",
+  "\u2007", "\u2008", "\u2009", "\u200a", "\u2028", "\u2029", "\u202f",
+  "\u205f", "\u3000", "\ufeff",
+]);
+
+/** 首/末行终止符下标（无则 -1）：段内是否含终止符用下标 O(1) 判定，避免逐候选重扫。 */
+function lineTerminatorBounds(q: string): [number, number] {
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < q.length; i++) {
+    if (LINE_TERMINATORS.has(q[i]!)) {
+      if (first === -1) first = i;
+      last = i;
+    }
+  }
+  return [first, last];
+}
+
+function skipWhitespace(q: string, from: number): number {
+  let i = from;
+  while (i < q.length && WHITESPACE.has(q[i]!)) i++;
+  return i;
+}
+
+const STRICT_SEPARATORS = ["vs", "对比", "pk", "对决", "/"] as const;
+
+/**
+ * 严格切分：等价于 `/^(.*?)\s+(?:vs|对比|pk|对决|\/)\s+(.*?)$/i`
+ * （调用方已 trim + toLowerCase）。分隔词两侧必须有空白；
+ * 左段可为空（调用方再判空），与旧正则一致。
+ */
+export function splitStrictComparisonQuery(q: string): [string, string] | null {
+  const [firstTerm, lastTerm] = lineTerminatorBounds(q);
+  for (let i = 0; i < q.length; i++) {
+    if (!WHITESPACE.has(q[i]!)) continue;
+    const leftEnd = i;
+    const sepStart = skipWhitespace(q, i);
+    i = sepStart - 1; // 同一空白段只试一次（段首左段最短，懒惰量词优先）
+    for (const sep of STRICT_SEPARATORS) {
+      if (!q.startsWith(sep, sepStart)) continue;
+      const afterSep = sepStart + sep.length;
+      if (afterSep >= q.length || !WHITESPACE.has(q[afterSep]!)) continue;
+      const rightStart = skipWhitespace(q, afterSep);
+      if (firstTerm !== -1 && firstTerm < leftEnd) continue;
+      if (lastTerm >= rightStart) continue;
+      return [q.slice(0, leftEnd), q.slice(rightStart)];
+    }
+  }
+  return null;
+}
+
+function isWordChar(ch: string | undefined): boolean {
+  if (ch === undefined) return false;
+  const code = ch.charCodeAt(0);
+  return (
+    (code >= 48 && code <= 57) ||
+    (code >= 65 && code <= 90) ||
+    (code >= 97 && code <= 122) ||
+    ch === "_"
+  );
+}
+
+const LOOSE_SUFFIXES = ["对比", "哪个好", "区别", "选型", "怎么选"] as const;
+const LOOSE_CJK_SEPARATORS = ["对比", "对决", "与", "和"] as const;
+
+/** 在 pos 处尝试宽松分隔词，命中返回分隔词结束下标，否则 -1。 */
+function matchLooseSeparator(q: string, pos: number): number {
+  const lower = q.slice(pos, pos + 2).toLowerCase();
+  if ((lower === "vs" || lower === "pk") && !isWordChar(q[pos - 1])) {
+    const after = pos + 2;
+    if (lower === "vs" && q[after] === "." && isWordChar(q[after + 1])) return after + 1;
+    if (!isWordChar(q[after])) return after;
+    return -1;
+  }
+  for (const sep of LOOSE_CJK_SEPARATORS) {
+    if (q.startsWith(sep, pos)) return pos + sep.length;
+  }
+  return -1;
+}
+
+/**
+ * 宽松切分：等价于
+ * `/^(.+?)\s*(?:\bvs\.?\b|\bpk\b|对比|对决|与|和)\s*(.+?)(?:对比|哪个好|区别|选型|怎么选)?$/i`
+ * （调用方已 trim）。左段至少 1 字符，分隔词两侧空白可有可无，
+ * 右段尾缀（对比/哪个好/区别/选型/怎么选）至多剥一层且剥后非空。
+ */
+export function splitLooseComparisonQuery(q: string): [string, string] | null {
+  const [firstTerm, lastTerm] = lineTerminatorBounds(q);
+  for (let scan = 1; scan < q.length; scan++) {
+    const leftEnd = scan;
+    const sepStart = skipWhitespace(q, scan);
+    if (sepStart >= q.length) break;
+    if (sepStart > scan) scan = sepStart - 1; // 空白段内各左段终点同分隔词，只试段首
+    const sepEnd = matchLooseSeparator(q, sepStart);
+    if (sepEnd === -1) continue;
+    const rightStart = skipWhitespace(q, sepEnd);
+    if (rightStart >= q.length) continue;
+    let rightEnd = q.length;
+    for (const suffix of LOOSE_SUFFIXES) {
+      if (q.length - rightStart > suffix.length && q.endsWith(suffix)) {
+        rightEnd = q.length - suffix.length;
+        break;
+      }
+    }
+    if (firstTerm !== -1 && firstTerm < leftEnd) continue;
+    if (lastTerm >= rightStart && lastTerm < rightEnd) continue;
+    return [q.slice(0, leftEnd), q.slice(rightStart, rightEnd)];
+  }
+  return null;
+}
+
+/**
  * 识别并解析用户对比查询
  * 命中语法示例：
  *   "react vs vue", "react 对比 vue", "cursor vs vscode", "pnpm pk bun"
@@ -228,13 +352,12 @@ export function parseTechComparisonQuery(query: string): TechComparisonMatrix | 
   const q = query.trim().toLowerCase();
   if (q.length < 3) return null;
 
-  // 提取两方名称
-  const vsPattern = /^(.*?)\s+(?:vs|对比|pk|对决|\/)\s+(.*?)$/i;
-  const match = q.match(vsPattern);
+  // 提取两方名称（线性切分，见 splitStrictComparisonQuery）
+  const match = splitStrictComparisonQuery(q);
 
-  if (match && match[1] && match[2]) {
-    const rawA = match[1].trim();
-    const rawB = match[2].trim();
+  if (match && match[0] && match[1]) {
+    const rawA = match[0].trim();
+    const rawB = match[1].trim();
 
     for (const matrix of COMPARISON_KNOWLEDGE_BASE) {
       const idParts = matrix.id.split('-vs-');

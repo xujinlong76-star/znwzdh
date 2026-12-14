@@ -33,7 +33,7 @@ import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
 import { EXPORT_DOMAIN_LIMITS, EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION, HISTORY_IMPORT_CAP, InvalidKeysetCursorError, mapSyncErrorCode, type SyncPageRequest, type UserDataImportPayload } from "@navhub/store";
 
 import type { AppContext } from "../context.ts";
-import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl } from "./shared.ts";
+import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl, isPersonalTokenIdentity, resolveTokenExpiry } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 import { verifyIdentityHeaders } from "../identity-signature.ts";
 import { invalidateProfileThrottle, refreshUserProfile } from "../profile-service.ts";
@@ -119,6 +119,18 @@ const settingsPatchSchema = z
     },
   );
 
+/**
+ * 账号安全类路由（security-audit-a-1213 P1-1）：令牌签发/吊销、改密、
+ * 注销、踢会话。个人令牌身份调用一律 403（插件级 onRequest 拦截）；
+ * PATCH /api/me/profile 的邮箱字段在 handler 内单独拦截。
+ */
+function isAccountSecurityRoute(method: string, path: string): boolean {
+  if (method === "POST" && (path === "/api/me/tokens" || path === "/api/me/password")) return true;
+  if (method === "DELETE" && path === "/api/me") return true;
+  if (method === "DELETE" && /^\/api\/me\/(tokens|sessions)\/[^/]+$/.test(path)) return true;
+  return false;
+}
+
 // 注册我的路由：设置、画像、令牌、通知、会话与书签导出（登录用户域）
 export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -140,7 +152,19 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return;
     const path = (req.url ?? "").split("?")[0];
     const domain = path === "/api/me/favorites/sync" ? "favorites" : "write";
-    if (userDomainWriteAllowed(req as never, domain)) return;
+    if (userDomainWriteAllowed(req as never, domain)) {
+      // 账号安全面第二轴（security-audit-a-1213 P1-1）：write 个人令牌此前
+      // 只被只读门禁放行后即可再签发令牌续命、改密、踢全部会话、注销
+      // 账号——令牌泄露即账号接管。账号安全类路由只认会话/BFF 签名身份，
+      // 个人令牌身份（ownerIdentity 非空）一律 403；改绑邮箱在 profile
+      // handler 内按字段拦截（onRequest 读不到 body）。
+      if (isPersonalTokenIdentity(req as never) && isAccountSecurityRoute(req.method, path ?? "")) {
+        return reply.send(
+          sendError(reply, 403, undefined, "账号安全操作需要登录会话，个人令牌不可执行"),
+        );
+      }
+      return;
+    }
     const scopes = (req as { auth?: { scopes?: string[] } }).auth?.scopes ?? [];
     const favoritesOnly =
       scopes.includes("favorites") && !scopes.includes("write") && !scopes.includes("admin");
@@ -295,6 +319,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
     if (!parsed.success) {
       return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
+    }
+
+    // 改绑/解绑邮箱是账号接管面（security-audit-a-1213 P1-1）：个人令牌
+    // 身份不可执行，须登录会话；昵称/头像仍可由 write 令牌修改。
+    if (parsed.data.email !== undefined && isPersonalTokenIdentity(req as never)) {
+      return sendError(reply, 403, undefined, "账号安全操作需要登录会话，个人令牌不可执行");
     }
 
     const rawAvatar = parsed.data.avatar;
@@ -1372,6 +1402,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
          */
         /** 兼容旧客户端：write:true 等价 permission=write（permission 显式给定时优先） */
         write: z.boolean().optional(),
+        /**
+         * 有效期天数（security-audit-a-1213 P1-2，与管理员令牌同一策略
+         * resolveTokenExpiry）：省略落策略上限（默认 365 天）；可传更短；
+         * 显式 null = 请求永久，默认拒绝（NAVHUB_TOKEN_ALLOW_PERMANENT 放行）。
+         */
+        expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
       })
       .safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
@@ -1379,6 +1415,18 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     const count = (await ctx.repo.listApiTokensByOwner(canonical)).length;
     if (count >= 10) { return sendError(reply, 409, undefined, "个人令牌数量已达上限（10 条），请先吊销不用的令牌"); }
     const permission = body.data.permission ?? (body.data.write ? "write" : "read");
+    // 有效期与管理员令牌同一口径：省略落上限（默认 365 天）、禁止默认永久。
+    // 此前不传 expiresAt 落 NULL，个人令牌永久有效（P1-2）。
+    const expiry = resolveTokenExpiry(
+      ctx.config.tokenPolicy,
+      body.data.expiresInDays === undefined
+        ? undefined
+        : body.data.expiresInDays === null
+          ? null
+          : Date.now() + body.data.expiresInDays * 86_400_000,
+      "expiresInDays",
+    );
+    if (expiry.error) { return sendError(reply, 400, undefined, expiry.error); }
     const raw = generateToken();
     const record = await ctx.repo.createApiToken({
       name: body.data.name,
@@ -1386,6 +1434,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 三档：read / read+favorites（只写收藏域）/ read+write（全部用户域写）。
       // 存量令牌不受影响；write 令牌不再被描述为「只能收藏」。
       scopes: permission === "write" ? "read,write" : permission === "favorites" ? "read,favorites" : "read",
+      expiresAt: expiry.expiresAt,
       tokenPrefix: tokenPrefixOf(raw),
       ownerIdentity: canonical,
     });
@@ -1395,7 +1444,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       actorKind: "user",
       action: "user.token_create",
       target: record.id,
-      diff: { name: record.name, scopes: record.scopes },
+      diff: { name: record.name, scopes: record.scopes, expiresAt: record.expiresAt },
     }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });

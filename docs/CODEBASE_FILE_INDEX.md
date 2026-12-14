@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 621 | 618 | 3 |
+| `apps/api` | 622 | 619 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9618 | 3057 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 368 | 367 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11849** | **5181** | **6667** |
+| **合计** | **11850** | **5182** | **6667** |
 
 ## `根级文件`
 
@@ -210,7 +210,7 @@
 | `apps/api/src/probe-metrics-buffer.ts` | 81 |
 | `apps/api/src/profile-service.ts` | 136 |
 | `apps/api/src/restore-staging.ts` | 37 |
-| `apps/api/src/routes/account.ts` | 522 |
+| `apps/api/src/routes/account.ts` | 593 |
 | `apps/api/src/routes/ai-chat.ts` | 163 |
 | `apps/api/src/routes/ai-config.ts` | 960 |
 | `apps/api/src/routes/ai-find.ts` | 227 |
@@ -248,7 +248,7 @@
 | `apps/api/src/routes/jobs.ts` | 628 |
 | `apps/api/src/routes/link-health.ts` | 131 |
 | `apps/api/src/routes/me-scenes.ts` | 83 |
-| `apps/api/src/routes/me.ts` | 2050 |
+| `apps/api/src/routes/me.ts` | 2099 |
 | `apps/api/src/routes/navsphere.ts` | 304 |
 | `apps/api/src/routes/plugin-audit-jobs.ts` | 215 |
 | `apps/api/src/routes/plugin-audit.ts` | 2048 |
@@ -271,7 +271,7 @@
 | `apps/api/src/routes/scenes.ts` | 232 |
 | `apps/api/src/routes/screenshots.ts` | 144 |
 | `apps/api/src/routes/search.ts` | 338 |
-| `apps/api/src/routes/shared.ts` | 692 |
+| `apps/api/src/routes/shared.ts` | 737 |
 | `apps/api/src/routes/similar.ts` | 592 |
 | `apps/api/src/routes/site-prices.ts` | 622 |
 | `apps/api/src/routes/site-reports.ts` | 249 |
@@ -281,7 +281,7 @@
 | `apps/api/src/routes/tags.ts` | 213 |
 | `apps/api/src/routes/taxonomy.ts` | 140 |
 | `apps/api/src/routes/telemetry.ts` | 137 |
-| `apps/api/src/routes/tokens.ts` | 244 |
+| `apps/api/src/routes/tokens.ts` | 225 |
 | `apps/api/src/routes/trash.ts` | 90 |
 | `apps/api/src/routes/vault.ts` | 279 |
 | `apps/api/src/routes/verify.ts` | 372 |
@@ -638,6 +638,7 @@
 | `apps/api/test/search-telemetry-identity.test.ts` | 177 |
 | `apps/api/test/search-tiebreak-determinism.test.ts` | 71 |
 | `apps/api/test/search-write-failure-metrics.test.ts` | 198 |
+| `apps/api/test/security-audit-a-1213-auth.test.ts` | 325 |
 | `apps/api/test/security-audit-w2.test.ts` | 295 |
 | `apps/api/test/security-audit-w2b.test.ts` | 217 |
 | `apps/api/test/security-readiness.test.ts` | 522 |
@@ -695,7 +696,7 @@
 | `apps/api/test/taxonomy-api.test.ts` | 167 |
 | `apps/api/test/telemetry-first-visit.test.ts` | 158 |
 | `apps/api/test/token-favorite-write.test.ts` | 124 |
-| `apps/api/test/token-identity-isolation.test.ts` | 115 |
+| `apps/api/test/token-identity-isolation.test.ts` | 118 |
 | `apps/api/test/token-scope-tiers.test.ts` | 390 |
 | `apps/api/test/trust-proxy-mode.test.ts` | 139 |
 | `apps/api/test/upgrade-batch1.test.ts` | 240 |

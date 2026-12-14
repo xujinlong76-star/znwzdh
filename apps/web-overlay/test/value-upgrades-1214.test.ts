@@ -81,10 +81,13 @@ describe("P0-B：4 维避坑决策推导与首页快筛", () => {
     ).toBe(false);
   });
 
-  it("首页与卡片已接线避坑快筛条与决策微标", () => {
+  it("首页避坑快筛已收敛为极简下拉（零独立横条占屏），卡片已接线决策微标", () => {
     const home = overlaySource("src/components/navigation-content.tsx");
-    expect(home).toContain('data-testid="home-decision-filter-bar"');
+    expect(home).not.toContain('data-testid="home-decision-filter-bar"');
+    expect(home).toContain("useHomeDecisionFilters");
     expect(home).toContain("decisionFilters={decisionFilters}");
+    const dropdown = overlaySource("src/components/home-filter-dropdown.tsx");
+    expect(dropdown).toContain('data-testid="home-filter-dropdown-trigger"');
     const card = overlaySource("src/components/navigation-card.tsx");
     expect(card).toContain('data-testid="card-decision-badge"');
     const sec = overlaySource("src/components/navigation-category-section.tsx");

@@ -178,7 +178,7 @@ export function compactDecisionBadge(item: SiteDecisionInput): {
     return { label: '需海外·付费', title: '需海外网络访问，付费产品', tone: 'muted' }
   }
   if (!d.cnDirect) {
-    return { label: '需海外', title: '需海外网络访问，可在顶栏切换「仅国内直连」自动隐藏', tone: 'muted' }
+    return { label: '需海外', title: '需海外网络访问，可在顶栏「筛选」切换仅国内直连自动隐藏', tone: 'muted' }
   }
   return null
 }

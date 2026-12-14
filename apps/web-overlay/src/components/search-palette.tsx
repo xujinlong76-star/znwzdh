@@ -396,6 +396,7 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
   const [activeIndex, setActiveIndex] = useState(-1)
   const { isCnDirectOnly, userBlockedIds, setMode: setNetworkMode } = useNetworkMode()
   const [paletteDecisionFilters, setPaletteDecisionFilters] = useState<DecisionFilterState>(EMPTY_DECISION_FILTERS)
+  const [paletteFilterExpanded, setPaletteFilterExpanded] = useState(false)
   const togglePaletteDecisionFilter = useCallback((key: DecisionFilterKey) => {
     setPaletteDecisionFilters((prev) => ({ ...prev, [key]: !prev[key] }))
   }, [])
@@ -3093,42 +3094,65 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                   </span>
                 </div>
               )}
-              {/* 下拉内 0 延迟决策快筛胶囊（开源/免费、免登录、原生中文） */}
-              {showResults && rankedHits.ordered.length > 0 && (
-                <div
-                  data-testid="palette-quick-filter-bar"
-                  className="px-3 py-1.5 border-b border-border/50 bg-muted/20 flex flex-wrap items-center gap-1.5 text-[11px]"
-                >
-                  <span className="text-muted-foreground mr-0.5">筛选:</span>
-                  {DECISION_FILTER_OPTIONS.map((opt) => {
-                    const active = paletteDecisionFilters[opt.key]
-                    return (
+              {/* 下拉内极简可折叠筛选条：默认仅 1 枚轻胶囊，点击展开 3 维快筛，避免常驻多占一行搜索结果 */}
+              {showResults && rankedHits.ordered.length > 0 && (() => {
+                const activeFilterCount =
+                  (paletteDecisionFilters.freeOrOpen ? 1 : 0) +
+                  (paletteDecisionFilters.noLogin ? 1 : 0) +
+                  (paletteDecisionFilters.zhNative ? 1 : 0)
+                const expanded = paletteFilterExpanded || activeFilterCount > 0
+                return (
+                  <div
+                    data-testid="palette-quick-filter-bar"
+                    className="px-3 py-1 border-b border-border/40 flex flex-wrap items-center justify-between gap-1.5 text-[11px]"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
-                        key={opt.key}
                         type="button"
-                        aria-pressed={active}
-                        onClick={() => togglePaletteDecisionFilter(opt.key)}
+                        aria-expanded={expanded}
+                        onClick={() => setPaletteFilterExpanded((v) => !v)}
                         className={
-                          active
-                            ? 'rounded-full border border-primary/40 bg-primary text-primary-foreground px-2 py-0.5 font-medium transition-colors cursor-pointer'
-                            : 'rounded-full border border-border/70 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 px-2 py-0.5 transition-colors cursor-pointer'
+                          activeFilterCount > 0
+                            ? 'inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-medium text-primary transition-colors cursor-pointer'
+                            : 'inline-flex items-center gap-1 rounded-full border border-border/60 bg-background px-2 py-0.5 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors cursor-pointer'
                         }
                       >
-                        {opt.shortLabel}
+                        <span>{activeFilterCount > 0 ? `筛选 · ${activeFilterCount}` : '筛选 ▾'}</span>
                       </button>
-                    )
-                  })}
-                  {hasActiveDecisionFilter(paletteDecisionFilters) && (
-                    <button
-                      type="button"
-                      onClick={() => setPaletteDecisionFilters(EMPTY_DECISION_FILTERS)}
-                      className="text-muted-foreground hover:text-foreground underline underline-offset-2 ml-1 cursor-pointer"
-                    >
-                      重置
-                    </button>
-                  )}
-                </div>
-              )}
+                      {expanded && DECISION_FILTER_OPTIONS.map((opt) => {
+                        const active = paletteDecisionFilters[opt.key]
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => togglePaletteDecisionFilter(opt.key)}
+                            className={
+                              active
+                                ? 'rounded-full border border-primary/40 bg-primary text-primary-foreground px-2 py-0.5 font-medium transition-colors cursor-pointer'
+                                : 'rounded-full border border-border/70 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 px-2 py-0.5 transition-colors cursor-pointer'
+                            }
+                          >
+                            {opt.shortLabel}
+                          </button>
+                        )
+                      })}
+                      {activeFilterCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaletteDecisionFilters(EMPTY_DECISION_FILTERS)
+                            setPaletteFilterExpanded(false)
+                          }}
+                          className="text-muted-foreground hover:text-foreground underline underline-offset-2 ml-0.5 cursor-pointer"
+                        >
+                          重置
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })()}
               {/* 分组建议（research #2）：打字时即时给出的快捷入口，排在结果分组之前。
                   历史 / 专题 / 相关搜索三组，匹配词加粗（Highlighted），↑↓/Enter 可达：
                   建议行与 DIY/插件/站点行共用同一条 navItems 扁平列表，DOM 顺序

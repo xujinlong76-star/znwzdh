@@ -41,6 +41,7 @@ import { useUserPreference } from '@/lib/user-preferences'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HubPluginItem } from '@/lib/navhub-api'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
+import { HomeFilterDropdown } from '@/components/home-filter-dropdown'
 import { cn } from '@/lib/utils'
 
 const DramaMiniDialog = dynamic(
@@ -252,6 +253,8 @@ export function HomeCapsuleRow({
         {/* P0-2 / Step 2：<md 坞整行隐藏后，顶行保留「快捷坞」入口——与桌面同语法
             （L2 虚线边界＝可点开的模式），点开即全部快捷站点弹窗（受控，统一在
             navigation-content 管开关；与带尾「展开全部」是同一个弹窗）。 */}
+        {/* 移动端极简筛选下拉（网络直连 + 属性快筛合一，紧邻快捷坞，零多余横条占屏） */}
+        <HomeFilterDropdown compact />
         {onOpenQuickDock ? (
           <button
             type="button"

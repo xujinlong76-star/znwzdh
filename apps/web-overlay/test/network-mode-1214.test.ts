@@ -59,13 +59,15 @@ describe("三层防误杀判定引擎 isProxyRequiredSite", () => {
 });
 
 describe("全局网络模式开关与全站联动守卫", () => {
-  it("顶栏与移动端内容区合理放置且不重复，DECISION_FILTER_OPTIONS 不再重复国内直连", () => {
+  it("顶栏与移动端胶囊行统一使用极简「筛选 ▾」下拉（不占独立横条，DECISION_FILTER_OPTIONS 不重复国内直连）", () => {
     expect(DECISION_FILTER_OPTIONS.some((o) => o.key === "cnDirect")).toBe(false);
     const toolbar = overlaySource("src/components/navigation-toolbar.tsx");
-    expect(toolbar).toContain("<NetworkModeToggle");
+    expect(toolbar).toContain("<HomeFilterDropdown");
     expect(toolbar).toContain("hidden md:inline-flex");
-    const home = overlaySource("src/components/navigation-content.tsx");
-    expect(home).toContain("<NetworkModeToggle");
+    const capsule = overlaySource("src/components/home-capsule-row.tsx");
+    expect(capsule).toContain("<HomeFilterDropdown");
+    const dropdown = overlaySource("src/components/home-filter-dropdown.tsx");
+    expect(dropdown).toContain('data-testid="network-mode-toggle"');
   });
 
   it("分类区块、Spotlight 搜索与速览弹窗均已接入直连过滤与平替自救", () => {

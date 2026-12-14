@@ -274,7 +274,7 @@ export interface FavoritesApi {
   /** 删除收藏夹后批量置空 folderId（一次持久化 + 一次脏标记，T16） */
   clearFolderForItems: (siteIds: string[]) => boolean
   /** 登录同步成功后用云端列表整体替换本地（云端是事实源，避免删除被本地缓存复活） */
-  replaceAll: (items: LocalFavorite[]) => boolean
+  replaceAll: (items: LocalFavorite[], opts?: { preserveDirty?: boolean }) => boolean
   /**
    * 清空全部收藏：进撤销条 + 回收站（D7：清空保留两步按钮确认，但确认后
    * 同样进撤销条 + 回收站）。账号删除时传 { pushUndo: false }（云端已
@@ -562,6 +562,28 @@ function persistLocalFavorites(next: LocalFavorite[]): boolean {
   if (sharedBlocked) return false
   applyLocalFavorites({ items: next, blocked: sharedBlocked })
   return saveLocal(next)
+}
+
+/**
+ * 同步结果落地：把 syncFavoritesToCloud 算好的 nextItems 写回本地。
+ *
+ * 绝不能顺手 clearDirty()：同步内已按 appliedIds 精确清掉已确认的脏键，
+ * 剩下的脏键是被 LWW 跳过待重推的、或同步在途用户新改的——全清会让
+ * 这些改动永久丢失重试。落地时把当前脏行合并进快照（同 id 以本地脏行
+ * 为准、快照外脏行补回），在途新增/改备注不被同步开始时的快照抹掉。
+ */
+export function applySyncNextItems(nextItems: LocalFavorite[]): boolean {
+  ensureFavoritesInitialized()
+  const dirty = readDirty()
+  if (dirty.size === 0) return persistLocalFavorites(nextItems)
+  const dirtyLocal = sharedFavorites.filter((i) => dirty.has(i.siteId))
+  const dirtyById = new Map(dirtyLocal.map((i) => [i.siteId, i]))
+  const merged = nextItems.map((i) => dirtyById.get(i.siteId) ?? i)
+  const present = new Set(merged.map((i) => i.siteId))
+  for (const item of dirtyLocal) {
+    if (!present.has(item.siteId)) merged.push(item)
+  }
+  return persistLocalFavorites(merged)
 }
 
 /**
@@ -1353,10 +1375,11 @@ export function useFavorites(): FavoritesApi {
     return ok
   }, [persist])
 
-  const replaceAll = useCallback((next: LocalFavorite[]) => {
-    // replaceAll 的入参来自云端同步结果（或用户显式整体替换）：本地整体已被
-    // 「云端版本」取代，不存在待云端确认的变更——清空全部脏标记，
-    // 否则下次同步会把刚确认的内容原样推回去（LWW 虽会跳过，但 ops 白跑）
+  const replaceAll = useCallback((next: LocalFavorite[], opts?: { preserveDirty?: boolean }) => {
+    // 同步落地必须 preserveDirty：已确认的脏键同步内已精确清除，剩余脏键
+    // 是 skipped 待重推或在途新改动，全清会永久丢失（见 applySyncNextItems）。
+    // 用户显式整体替换（非同步路径）才清全部脏标记。
+    if (opts?.preserveDirty) return applySyncNextItems(next)
     const ok = persist(next)
     if (ok) clearDirty()
     return ok

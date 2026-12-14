@@ -811,7 +811,7 @@ describe("源码守卫：这套契约不许被改回去", () => {
 
   it("页面用 nextItems 落库，不自己再跑全量合并", () => {
     const src = overlaySource("src/app/favorites/page.tsx");
-    expect(src).toContain("favorites.replaceAll(result.nextItems)");
+    expect(src).toContain("favorites.replaceAll(result.nextItems, { preserveDirty: true })");
     expect(src).not.toContain("mergeCloudFavorites(favorites.items, result.cloud)");
     expect(src).not.toContain("importJson(JSON.stringify({ version: 1, items: incoming }))");
   });

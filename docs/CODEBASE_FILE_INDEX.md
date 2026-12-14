@@ -2405,7 +2405,7 @@
 | `apps/web-overlay/src/components/user-center/dashboard/stats-grid.tsx` | 97 |
 | `apps/web-overlay/src/components/user-center/dashboard/sync-health-card.tsx` | 170 |
 | `apps/web-overlay/src/components/user-center/dashboard/theme-quick-toggle.tsx` | 66 |
-| `apps/web-overlay/src/components/user-center/data-safety-card.tsx` | 479 |
+| `apps/web-overlay/src/components/user-center/data-safety-card.tsx` | 482 |
 | `apps/web-overlay/src/components/user-center/favorites-quickstart.tsx` | 374 |
 | `apps/web-overlay/src/components/user-center/favorites-vault-panels.tsx` | 265 |
 | `apps/web-overlay/src/components/user-center/import-resume-banner.tsx` | 35 |
@@ -2490,7 +2490,7 @@
 | `apps/web-overlay/src/hooks/useDramaCheckStates.ts` | 71 |
 | `apps/web-overlay/src/hooks/useDramaData.ts` | 119 |
 | `apps/web-overlay/src/hooks/useDramaHotlistOptIn.ts` | 42 |
-| `apps/web-overlay/src/hooks/useFavorites.ts` | 2432 |
+| `apps/web-overlay/src/hooks/useFavorites.ts` | 2455 |
 | `apps/web-overlay/src/hooks/useFavoritesSyncBridge.ts` | 131 |
 | `apps/web-overlay/src/hooks/useHibernationSettings.ts` | 81 |
 | `apps/web-overlay/src/hooks/useIdentityReady.ts` | 107 |
@@ -2500,7 +2500,7 @@
 | `apps/web-overlay/src/hooks/useTriageSettings.ts` | 81 |
 | `apps/web-overlay/src/hooks/useUnreadNotifications.ts` | 143 |
 | `apps/web-overlay/src/hooks/useVideoPlayerState.ts` | 177 |
-| `apps/web-overlay/src/hooks/useWatchlist.ts` | 882 |
+| `apps/web-overlay/src/hooks/useWatchlist.ts` | 899 |
 | `apps/web-overlay/src/instrumentation.ts` | 79 |
 | `apps/web-overlay/src/lib/admin-category-impact.ts` | 97 |
 | `apps/web-overlay/src/lib/admin-guard.ts` | 47 |

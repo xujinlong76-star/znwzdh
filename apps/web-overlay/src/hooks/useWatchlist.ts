@@ -83,7 +83,7 @@ export interface WatchlistApi {
   dismissToday: (key: string) => boolean
   remove: (key: string) => void
   /** 登录同步成功后用云端合并结果整体替换本地（云端是事实源，避免删除被本地缓存复活） */
-  replaceAll: (items: WatchEntry[]) => boolean
+  replaceAll: (items: WatchEntry[], opts?: { preserveDirty?: boolean }) => boolean
   resetLocal: () => { backedUp: boolean }
 }
 
@@ -488,8 +488,25 @@ export function useWatchlist(): WatchlistApi {
   )
 
   const replaceAll = useCallback(
-    (next: WatchEntry[]) => {
-      // 入参来自云端同步结果：本地整体已被云端版本取代，没有待确认的变更——
+    (next: WatchEntry[], opts?: { preserveDirty?: boolean }) => {
+      if (opts?.preserveDirty) {
+        // 同步落地必须 preserveDirty：已确认的脏键同步内已精确清除，剩余脏键
+        // 是被 LWW 跳过待重推的、或同步在途用户新改的，全清会永久丢失重试。
+        // 把当前脏行合并进快照（同 key 以本地脏行为准、快照外脏行补回）；
+        // 已删条目的脏 key 不在本地列表，不会被复活，remove op 仍靠脏标记
+        // 在下次同步发出（与收藏 applySyncNextItems 同口径）。
+        const dirty = readDirty()
+        if (dirty.size === 0) return persist(next)
+        const dirtyLocal = sharedEntries.filter((e) => dirty.has(e.key))
+        const dirtyByKey = new Map(dirtyLocal.map((e) => [e.key, e]))
+        const merged = next.map((e) => dirtyByKey.get(e.key) ?? e)
+        const present = new Set(merged.map((e) => e.key))
+        for (const entry of dirtyLocal) {
+          if (!present.has(entry.key)) merged.push(entry)
+        }
+        return persist(merged)
+      }
+      // 用户显式整体替换（非同步路径）：本地整体已被取代，没有待确认的变更——
       // 清空脏标记，否则下次同步会把刚确认的内容原样推回去
       const ok = persist(next)
       if (ok) clearDirty()

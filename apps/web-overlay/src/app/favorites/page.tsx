@@ -620,7 +620,7 @@ export default function FavoritesPage() {
       // 页面层不再自己跑 mergeCloudFavorites——增量结果做全量合并会删掉本地未推送的条目。
       if (!result.ok || !result.cloud || !result.cloudFolders || !result.nextItems) return false
       setFolders(result.cloudFolders)
-      favorites.replaceAll(result.nextItems)
+      favorites.replaceAll(result.nextItems, { preserveDirty: true })
       // 墓碑来自另一台设备的删除：必须说出来，否则用户会以为本地数据「自己消失」
       if (result.remoteRemoved > 0) {
         setSyncNote(`另一台设备删除了 ${result.remoteRemoved} 条收藏，已与云端保持一致`)

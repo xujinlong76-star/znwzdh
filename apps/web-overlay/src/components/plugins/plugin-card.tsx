@@ -51,6 +51,25 @@ import { failureDescription, failureToastOptions } from '@/lib/failure-guidance'
 import { pushPluginUndo } from '@/lib/plugin-undo'
 import { cn } from '@/lib/utils'
 
+const WIDGET_TYPE_LABELS: Record<string, string> = {
+  'quick-search': '快捷搜索',
+  'clock-pomodoro': '时钟番茄钟',
+  'weather-clock': '天气时钟',
+  'trending-radar': '热点雷达',
+  'system-metrics': '系统指标',
+  'rss-feed': 'RSS 订阅',
+  'favorites-dock': '收藏速览坞',
+  'custom-category': '自定义分类',
+  'markdown-notes': 'Markdown 笔记',
+  'quick-tools': '效率小工具',
+  'declarative-widget': '声明式组件',
+  'live-api': '实时接口',
+  'iframe-embed': '网页嵌入',
+  'github-heatmap': 'GitHub 热力图',
+  'speculative-terminal': '快捷终端',
+  'hyperbolic-radar': '关联雷达',
+}
+
 interface PluginCardProps {
   plugin: HubPluginItem
   identity?: string
@@ -403,25 +422,26 @@ export function PluginCard({
     }
     if (plugin.kind === 'workspace-preset') {
       return (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <LayoutGrid className="w-3 h-3 text-emerald-500/70" />
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <span className="text-[11px] text-muted-foreground flex items-center gap-1.5 tabular-nums">
+            <LayoutGrid className="w-3 h-3 text-emerald-500/70 shrink-0" />
             <span>{summary.boardCount ?? 0} 个看板</span>
             <span>·</span>
             <span>{summary.widgetCount ?? 0} 个组件</span>
           </span>
           {Array.isArray(summary.widgetTypes) && summary.widgetTypes.length > 0 && (
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex items-center gap-1 flex-nowrap overflow-hidden">
               {summary.widgetTypes.slice(0, 3).map((wType: string) => (
                 <span
                   key={wType}
-                  className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-mono"
+                  title={wType}
+                  className="shrink-0 px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
                 >
-                  {wType}
+                  {WIDGET_TYPE_LABELS[wType] ?? wType}
                 </span>
               ))}
               {summary.widgetTypes.length > 3 && (
-                <span className="text-[10px] text-muted-foreground">+{summary.widgetTypes.length - 3}</span>
+                <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">+{summary.widgetTypes.length - 3}</span>
               )}
             </div>
           )}
@@ -467,24 +487,24 @@ export function PluginCard({
     }
     if (plugin.kind === 'search-pack') {
       return (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <Search className="w-3 h-3 text-sky-500/70" />
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <span className="text-[11px] text-muted-foreground flex items-center gap-1.5 tabular-nums">
+            <Search className="w-3 h-3 text-sky-500/70 shrink-0" />
             <span>{summary.engineCount ?? 0} 个搜索引擎</span>
           </span>
           {Array.isArray(summary.enginePrefixes) && summary.enginePrefixes.length > 0 && (
-            <div className="flex items-center gap-1 flex-wrap">
-              <span className="text-[10px] text-muted-foreground">快捷指令:</span>
-              {summary.enginePrefixes.slice(0, 4).map((prefix: string) => (
+            <div className="flex items-center gap-1 flex-nowrap overflow-hidden">
+              <span className="text-[10px] text-muted-foreground shrink-0">指令:</span>
+              {summary.enginePrefixes.slice(0, 3).map((prefix: string) => (
                 <kbd
                   key={prefix}
-                  className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-muted/80 text-foreground border border-border/80 shadow-2xs"
+                  className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-mono bg-muted/80 text-foreground border border-border/80 shadow-2xs"
                 >
                   {prefix.startsWith('!') ? prefix : `!${prefix}`}
                 </kbd>
               ))}
-              {summary.enginePrefixes.length > 4 && (
-                <span className="text-[10px] text-muted-foreground">+{summary.enginePrefixes.length - 4}</span>
+              {summary.enginePrefixes.length > 3 && (
+                <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">+{summary.enginePrefixes.length - 3}</span>
               )}
             </div>
           )}
@@ -597,16 +617,15 @@ export function PluginCard({
           <span className="text-[11px] font-mono text-muted-foreground">v{plugin.version}</span>
         </div>
 
-        {/* 插件标题与描述 */}
-        <div className="space-y-1.5">
+        {/* 插件标题与描述（单行截断保证同排严格等高，完整全称见 title / aria-label） */}
+        <div className="space-y-1.5 min-w-0">
           <Link
             href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
-            // 标题在卡片里可能被裁行，全称放 title + aria-label，不因展示收敛而丢信息
             title={plugin.name}
             aria-label={plugin.name}
-            className="group/title inline-flex min-w-0 items-center gap-1.5 font-semibold text-foreground hover:text-primary active:opacity-70 transition-colors text-base"
+            className="group/title flex max-w-full min-w-0 items-center gap-1.5 font-semibold text-foreground hover:text-primary active:opacity-70 transition-colors text-[15px]"
           >
-            <span className="min-w-0 break-words">{cardTitle(plugin.name)}</span>
+            <span className="min-w-0 truncate">{cardTitle(plugin.name)}</span>
             <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-40 sm:opacity-0 -translate-x-1 transition-all group-hover/title:opacity-100 group-hover/title:translate-x-0" />
           </Link>
           <p className="text-[13px] text-muted-foreground line-clamp-2 leading-relaxed min-h-[38px] break-words">
@@ -737,7 +756,7 @@ export function PluginCard({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="ml-auto flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={handleShare}

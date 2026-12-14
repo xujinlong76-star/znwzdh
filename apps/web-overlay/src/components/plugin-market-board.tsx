@@ -150,6 +150,8 @@ interface PluginMarketBoardProps {
   /** 服务端取的默认视图主列表；null = 服务端没取到，挂载后由既有 effect 客户端取数 */
   initialItems: HubPluginItem[] | null
   initialTotal: number
+  /** 服务端在截断 SSR 48 项前算出的全量垂类计数（避免首屏 Tab 合计 48 与总数 77 打架） */
+  initialDomainCounts?: Record<'all' | PluginDomain, number> | null
   /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框 */
   initialQ?: string
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
@@ -172,6 +174,7 @@ function areStringArraysEqual(a: string[], b: string[]): boolean {
 export function PluginMarketBoard({
   initialItems,
   initialTotal,
+  initialDomainCounts = null,
   initialFeatured,
   initialRankings,
   initialQ = '',
@@ -463,6 +466,16 @@ export function PluginMarketBoard({
     void load(0, false)
   }, [load, filtersReady, reloadToken])
 
+  // 当用户切换垂类 Tab 或选择热门标签时，若本地尚未拉满全量目录（例如首屏仅 SSR 了 48/77），
+  // 自动在后台补拉剩余页，确保垂类视图与计数 100% 完整无遗漏。
+  useEffect(() => {
+    if (!filtersReady || !needsClientFacetFilter) return
+    if (loading || loadingMore || list.loadFailed) return
+    if (list.items.length > 0 && list.items.length < list.total) {
+      void load(list.items.length, true)
+    }
+  }, [filtersReady, needsClientFacetFilter, loading, loadingMore, list.loadFailed, list.items.length, list.total, load])
+
   const reload = useCallback(() => setReloadToken((n) => n + 1), [])
 
   const pushKind = useCallback((nextKind: string) => {
@@ -549,8 +562,16 @@ export function PluginMarketBoard({
 
   const hasFilter = Boolean(q || kind || starredOnly || domainTab !== 'all' || selectedTags.length > 0)
 
-  // 计算各垂类 Tab 的数量（基于已加载目录）
+  // 计算各垂类 Tab 的数量：无筛选且尚未拉满全量时优先用服务端全量口径（77 项），拉满或筛选后实时计算
   const domainCounts = useMemo(() => {
+    const serverFilterActive = Boolean(q || kind || starredOnly)
+    if (
+      !serverFilterActive &&
+      initialDomainCounts &&
+      list.items.length < list.total
+    ) {
+      return initialDomainCounts
+    }
     const counts: Record<'all' | PluginDomain, number> = {
       all: list.total > 0 ? list.total : list.items.length,
       ai: 0,
@@ -563,7 +584,7 @@ export function PluginMarketBoard({
       counts[inferPluginDomain(item)] += 1
     }
     return counts
-  }, [list.items, list.total])
+  }, [list.items, list.total, q, kind, starredOnly, initialDomainCounts])
 
   // 聚合真实热门标签（合并种子高频标签与目录真实计数）
   const hotTagEntries = useMemo(() => {
@@ -815,18 +836,18 @@ export function PluginMarketBoard({
               </div>
             </div>
 
-            {/* 动作区：严格收敛为 1 主 + 1 次 + 1 折叠管家菜单 */}
+            {/* 动作区：严格收敛为 1 主 + 1 次 + 1 折叠管家菜单，390px 窄屏单行齐平不孤行 */}
             <div
               role="group"
               aria-label="市场操作"
-              className="flex flex-wrap items-center gap-2 shrink-0"
+              className="flex flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0"
             >
               <Button
                 size="sm"
                 onClick={() => setStudioOpen(true)}
-                className={`h-9 gap-1.5 px-4 text-xs font-semibold rounded-xl bg-gradient-to-b from-slate-900 to-slate-800 dark:from-primary dark:to-primary/90 text-white dark:text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_16px_-4px_rgba(15,23,42,0.32)] hover:-translate-y-0.5 transition-all cursor-pointer ${HERO_BUTTON_FOCUS_VISIBLE}`}
+                className={`h-9 gap-1 sm:gap-1.5 px-2.5 sm:px-4 text-xs font-semibold rounded-xl whitespace-nowrap bg-gradient-to-b from-slate-900 to-slate-800 dark:from-primary dark:to-primary/90 text-white dark:text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_16px_-4px_rgba(15,23,42,0.32)] hover:-translate-y-0.5 transition-all cursor-pointer ${HERO_BUTTON_FOCUS_VISIBLE}`}
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 <span>AI 生成插件</span>
               </Button>
 
@@ -834,16 +855,16 @@ export function PluginMarketBoard({
                 asChild
                 size="sm"
                 variant="outline"
-                className={`h-9 gap-1.5 px-3.5 text-xs font-medium rounded-xl border-border-strong bg-background/85 hover:bg-background text-foreground ${HERO_BUTTON_FOCUS_VISIBLE}`}
+                className={`h-9 gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 text-xs font-medium rounded-xl whitespace-nowrap border-border-strong bg-background/85 hover:bg-background text-foreground ${HERO_BUTTON_FOCUS_VISIBLE}`}
               >
                 <Link href="/marketplace/publish">
-                  <Plus className="w-3.5 h-3.5 text-muted-foreground" />
+                  <Plus className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                   <span>发布插件</span>
                 </Link>
               </Button>
 
               {/* 折叠管理入口：我的管家 ▾ */}
-              <div className="relative" ref={managerMenuRef}>
+              <div className="relative shrink-0" ref={managerMenuRef}>
                 <Button
                   type="button"
                   size="sm"
@@ -852,12 +873,12 @@ export function PluginMarketBoard({
                   aria-haspopup="menu"
                   data-testid="marketplace-manager-trigger"
                   onClick={() => setManagerMenuOpen((v) => !v)}
-                  className={`h-9 gap-1.5 px-3.5 text-xs font-medium rounded-xl border-border bg-muted/60 hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer ${HERO_BUTTON_FOCUS_VISIBLE}`}
+                  className={`h-9 gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 text-xs font-medium rounded-xl whitespace-nowrap border-border bg-muted/60 hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer ${HERO_BUTTON_FOCUS_VISIBLE}`}
                 >
                   <span>我的管家</span>
                   <ChevronDown
                     className={cn(
-                      'w-3.5 h-3.5 transition-transform duration-200',
+                      'w-3.5 h-3.5 shrink-0 transition-transform duration-200',
                       managerMenuOpen && 'rotate-180',
                     )}
                   />
@@ -946,7 +967,7 @@ export function PluginMarketBoard({
           <div
             role="tablist"
             aria-label="插件垂类导航"
-            className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent_100%)] pr-6 sm:pr-0"
           >
             {DOMAIN_TABS.map((tab) => {
               const isActive = domainTab === tab.id
@@ -1291,7 +1312,7 @@ export function PluginMarketBoard({
       {/* 本地 DIY 布局包 */}
       {!hasFilter && <MarketplaceLocalPacksSection />}
 
-      {/* 精选推荐区（无筛选时展示，与普通列表区形成主次视觉节奏） */}
+      {/* 精选推荐区（收敛为 1 排 3 张旗舰精选，避免把主网格推离首屏） */}
       {!hasFilter && featured.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
@@ -1302,7 +1323,7 @@ export function PluginMarketBoard({
             <span className="text-[11px] text-muted-foreground">人工挑选的社区代表作</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {featured.slice(0, 6).map((p) => (
+            {featured.slice(0, 3).map((p) => (
               <PluginCard
                 key={`featured-${p.id}`}
                 plugin={p}
@@ -1325,7 +1346,7 @@ export function PluginMarketBoard({
             return (
               <div
                 key={group.key}
-                className="rounded-2xl border border-border/70 bg-card/70 p-4 space-y-2.5 transition-colors hover:border-border hover:bg-card"
+                className="min-w-0 rounded-2xl border border-border/70 bg-card/70 p-4 space-y-2.5 transition-colors hover:border-border hover:bg-card"
               >
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <Icon className="w-3.5 h-3.5 text-primary" />
@@ -1336,15 +1357,15 @@ export function PluginMarketBoard({
                 ) : (
                   <ol className="space-y-1.5">
                     {rows.map((p, index) => (
-                      <li key={`${group.key}-${p.id}`}>
+                      <li key={`${group.key}-${p.id}`} className="min-w-0">
                         <Link
                           href={`/marketplace/${encodeURIComponent(p.slug)}`}
                           title={p.name}
-                          className="flex items-center gap-2 rounded-md px-1.5 py-1 -mx-1.5 hover:bg-muted/60 transition-colors"
+                          className="flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 -mx-1.5 hover:bg-muted/60 transition-colors"
                         >
                           <span
                             className={cn(
-                              'w-4 text-[11px] tabular-nums font-bold',
+                              'w-4 shrink-0 text-[11px] tabular-nums font-bold',
                               index === 0
                                 ? 'text-pinned'
                                 : index === 1
@@ -1356,7 +1377,7 @@ export function PluginMarketBoard({
                           >
                             {index + 1}
                           </span>
-                          <span className="text-xs font-medium truncate flex-1">{cleanLeaderboardTitle(p.name)}</span>
+                          <span className="min-w-0 text-xs font-medium truncate flex-1">{cleanLeaderboardTitle(p.name)}</span>
                           <span className="text-[10px] text-muted-foreground shrink-0 tabular-nums">{group.metric(p)}</span>
                         </Link>
                       </li>
@@ -1485,7 +1506,7 @@ export function PluginMarketBoard({
           {(() => {
             const featuredIds =
               !hasFilter && featured.length > 0
-                ? new Set(featured.slice(0, 6).map((f) => f.id))
+                ? new Set(featured.slice(0, 3).map((f) => f.id))
                 : null
             const gridItems = featuredIds
               ? visibleItems.filter((p) => !featuredIds.has(p.id))

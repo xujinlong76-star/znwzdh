@@ -14,6 +14,7 @@ import {
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
 import type { HubPluginItem } from '@/lib/navhub-api'
+import { inferPluginDomain, type PluginDomain } from '@/lib/plugins/plugin-domain-theme'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
@@ -39,6 +40,9 @@ import { JsonLd } from '@/components/json-ld'
  */
 
 type HubPluginsResponse = { items: HubPluginItem[]; total: number }
+type MarketPluginSeedResult = HubPluginsResponse & {
+  domainCounts: Record<'all' | PluginDomain, number>
+}
 
 type RankGroups = {
   popular: HubPluginItem[]
@@ -64,11 +68,24 @@ const MARKET_SSR_LIMIT = 48
  * 之前直接写 `limit=1000` 会被 API 静默截到 100：市场超过 100 个插件后，
  * 第 101 个之后的详情页又变成没有首页内链的孤岛（正是服务端化要修的问题）。
  */
-async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsResponse | null> {
+async function loadMarketPluginList(query: URLSearchParams): Promise<MarketPluginSeedResult | null> {
   const first = await hubGet<HubPluginsResponse>('/api/plugins?' + query.toString(), 60)
   if (!first) return null
   const items = [...first.items]
   const total = first.total
+  // 在按 MARKET_SSR_LIMIT 截断前，先基于完整页数据算出全量垂类计数（40 字节轻量对象），
+  // 消除首屏 Tab 计数合计 48 与「全部精选 77」不一致的问题。
+  const domainCounts: Record<'all' | PluginDomain, number> = {
+    all: total > 0 ? total : items.length,
+    ai: 0,
+    dev: 0,
+    saas: 0,
+    lifestyle: 0,
+    public: 0,
+  }
+  for (const item of items) {
+    domainCounts[inferPluginDomain(item)] += 1
+  }
   // 还缺几块一次并发发起（120 条封顶 = 最多再补一块）：offset 只由固定页大小决定，
   // 不依赖上一块的返回内容，串行 await 等于给市场页首屏白加两个中枢往返。
   // 第一块就没装满页 = 中枢已经没有更多了，不再按 total 补发（补发会按错位 offset 取回重复项）。
@@ -93,7 +110,7 @@ async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsR
   // 单页装满 100 条且全量不足 100 时不会进上面的补块分支，这里统一收口：
   // SSR 种子超过 MARKET_SSR_LIMIT 的部分交给客户端「加载更多」按 offset 取。
   if (items.length > MARKET_SSR_LIMIT) items.length = MARKET_SSR_LIMIT
-  return { items, total }
+  return { items, total, domainCounts }
 }
 
 // 把 searchParams 对象拼回查询字符串（无参数返回空串）。
@@ -241,6 +258,7 @@ async function MarketplaceBody({
         <PluginMarketBoard
           initialItems={list ? list.items : null}
           initialTotal={list?.total ?? 0}
+          initialDomainCounts={list?.domainCounts ?? null}
           initialFeatured={featuredRes ? featuredRes.items : null}
           initialRankings={rankings}
           initialQ={q}

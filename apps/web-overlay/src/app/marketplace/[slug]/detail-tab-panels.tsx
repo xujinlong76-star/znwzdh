@@ -6,10 +6,11 @@
  */
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
-import { AlertTriangle, Boxes, Copy, ExternalLink, Globe, LayoutGrid, Palette, Search } from 'lucide-react'
+import { AlertTriangle, Boxes, ChevronDown, Copy, ExternalLink, Globe, LayoutGrid, Palette, Search, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { SiteFavicon } from '@/components/site-favicon'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { safeHref, safeWindowOpen } from '@/lib/safe-url'
@@ -101,8 +102,56 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
     onChanged,
   } = props
   const [testSearchQuery, setTestSearchQuery] = useState('山羊胡')
+  const [siteCategoryFilter, setSiteCategoryFilter] = useState<string>('all')
+  const [siteSearchQuery, setSiteSearchQuery] = useState('')
+  const [showAllSites, setShowAllSites] = useState(false)
+
   // P2-6：只渲染白名单通过的公网 https 截图（其余静默丢弃，不占位、不报错）
   const screenshots = (plugin.manifest?.screenshots ?? []).filter(isSafeScreenshotUrl)
+
+  type SitePreviewRecord = {
+    title?: string
+    url: string
+    category?: string
+    description?: string
+    tags?: string[]
+  }
+  const sitePackSites: SitePreviewRecord[] = useMemo(
+    () => (plugin.kind === 'site-pack' && Array.isArray(payload?.sites) ? payload.sites : []),
+    [plugin.kind, payload?.sites],
+  )
+  const siteCategoryGroups = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const s of sitePackSites) {
+      const cat = (s.category || '未分类').trim()
+      counts.set(cat, (counts.get(cat) ?? 0) + 1)
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }))
+  }, [sitePackSites])
+
+  const filteredPackSites = useMemo(() => {
+    const needle = siteSearchQuery.trim().toLowerCase()
+    return sitePackSites.filter((s) => {
+      if (siteCategoryFilter !== 'all' && (s.category || '未分类').trim() !== siteCategoryFilter) {
+        return false
+      }
+      if (!needle) return true
+      return (
+        (s.title || '').toLowerCase().includes(needle) ||
+        (s.url || '').toLowerCase().includes(needle) ||
+        (s.description || '').toLowerCase().includes(needle) ||
+        (s.category || '').toLowerCase().includes(needle)
+      )
+    })
+  }, [sitePackSites, siteCategoryFilter, siteSearchQuery])
+
+  const INITIAL_SITE_PREVIEW_COUNT = 24
+  const isSiteFilterActive = siteCategoryFilter !== 'all' || siteSearchQuery.trim().length > 0
+  const displayedPackSites =
+    showAllSites || isSiteFilterActive
+      ? filteredPackSites
+      : filteredPackSites.slice(0, INITIAL_SITE_PREVIEW_COUNT)
+  const hiddenSiteCount = Math.max(0, filteredPackSites.length - displayedPackSites.length)
   return (
     <>
           {activeTab === 'preview' && (
@@ -149,63 +198,166 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                     </p>
                   </div>
                 )}
-              {/* site-pack 网址包明细展示 */}
-              {plugin.kind === 'site-pack' && payload?.sites && (
+              {/* site-pack 网址包明细展示（支持类目快筛 + 包内搜索 + 24 站折叠，避免 200+ 站点把相似插件推至万像素外） */}
+              {plugin.kind === 'site-pack' && sitePackSites.length > 0 && (
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
                     <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                      <Globe className="w-4 h-4 text-sky-500" />
-                      <span>包含站点列表 ({payload.sites.length})</span>
+                      <Globe className="w-4 h-4 text-sky-info-foreground" />
+                      <span className="tabular-nums">包含站点列表 ({sitePackSites.length})</span>
+                      <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                        · {siteCategoryGroups.length} 个类目
+                      </span>
                     </h3>
-                    <span className="text-xs text-muted-foreground">
-                      包含 {payload.categories?.length ?? 0} 个类目
-                    </span>
+                    <div className="relative w-full sm:w-64">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+                      <input
+                        type="text"
+                        aria-label="在包内搜索站点"
+                        value={siteSearchQuery}
+                        onChange={(e) => setSiteSearchQuery(e.target.value)}
+                        placeholder="搜索包内站点名称、域名或简介…"
+                        className="h-8 w-full rounded-xl border border-border-strong bg-background pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                      />
+                      {siteSearchQuery && (
+                        <button
+                          type="button"
+                          aria-label="清空包内搜索"
+                          onClick={() => setSiteSearchQuery('')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {payload.sites.map((site: any, idx: number) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-border/70 bg-card/60 p-3.5 space-y-2 hover:border-border transition-colors"
+                  {/* 类目快筛胶囊 */}
+                  {siteCategoryGroups.length > 1 && (
+                    <div
+                      role="tablist"
+                      aria-label="按包内类目筛选站点"
+                      className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={siteCategoryFilter === 'all'}
+                        onClick={() => setSiteCategoryFilter('all')}
+                        className={cn(
+                          'shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums',
+                          siteCategoryFilter === 'all'
+                            ? 'bg-primary text-primary-foreground shadow-2xs'
+                            : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
+                        )}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-xs text-foreground truncate">
-                            {site.title}
-                          </span>
-                          {site.category && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground shrink-0">
-                              {site.category}
-                            </span>
+                        全部 ({sitePackSites.length})
+                      </button>
+                      {siteCategoryGroups.map((cat) => (
+                        <button
+                          key={cat.name}
+                          type="button"
+                          role="tab"
+                          aria-selected={siteCategoryFilter === cat.name}
+                          onClick={() => setSiteCategoryFilter(cat.name)}
+                          className={cn(
+                            'shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer tabular-nums',
+                            siteCategoryFilter === cat.name
+                              ? 'bg-primary text-primary-foreground shadow-2xs'
+                              : 'bg-muted/70 text-muted-foreground hover:bg-muted hover:text-foreground',
                           )}
-                        </div>
-                        <a
-                          href={safeHref(site.url)}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="text-[11px] text-sky-700 dark:text-sky-400 hover:underline truncate block"
                         >
-                          {site.url}
-                        </a>
-                        {site.description && (
-                          <p className="text-[11px] text-muted-foreground line-clamp-2">
-                            {site.description}
-                          </p>
-                        )}
-                        {site.tags && site.tags.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            {site.tags.map((t: string) => (
-                              <span
-                                key={t}
-                                className="text-[9px] px-1 py-0.5 rounded bg-muted/40 text-muted-foreground"
-                              >
-                                #{t}
-                              </span>
-                            ))}
+                          {cat.name} ({cat.count})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {displayedPackSites.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border py-10 text-center space-y-2">
+                      <p className="text-xs text-muted-foreground">当前筛选条件下没有匹配站点</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSiteCategoryFilter('all')
+                          setSiteSearchQuery('')
+                        }}
+                        className="rounded-lg border border-border bg-background px-3 py-1 text-xs font-medium text-foreground hover:bg-muted"
+                      >
+                        重置类目与搜索
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {displayedPackSites.map((site, idx) => (
+                          <div
+                            key={`${site.url}-${idx}`}
+                            className="rounded-xl border border-border/70 bg-card/60 p-3.5 space-y-2 hover:border-primary/35 transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-2 min-w-0">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/60 bg-background p-0.5">
+                                  <SiteFavicon
+                                    title={site.title || site.url}
+                                    url={site.url}
+                                    className="h-4 w-4 rounded-xs object-contain"
+                                  />
+                                </span>
+                                <span className="font-medium text-xs text-foreground truncate">
+                                  {site.title}
+                                </span>
+                              </div>
+                              {site.category && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground shrink-0">
+                                  {site.category}
+                                </span>
+                              )}
+                            </div>
+                            <a
+                              href={safeHref(site.url)}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="text-[11px] text-sky-info-foreground hover:underline truncate block"
+                            >
+                              {site.url}
+                            </a>
+                            {site.description && (
+                              <p className="text-[11px] text-muted-foreground line-clamp-2">
+                                {site.description}
+                              </p>
+                            )}
+                            {site.tags && site.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 pt-0.5">
+                                {site.tags.slice(0, 3).map((t: string) => (
+                                  <span
+                                    key={t}
+                                    className="text-[9px] px-1.5 py-0.5 rounded bg-muted/50 text-muted-foreground"
+                                  >
+                                    #{t}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </div>
-                        )}
+                        ))}
                       </div>
-                    ))}
-                  </div>
+
+                      {hiddenSiteCount > 0 && (
+                        <div className="pt-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => setShowAllSites(true)}
+                            data-testid="detail-expand-all-sites"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-background px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer tabular-nums"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                            <span>展开剩余 {hiddenSiteCount} 个站点（共 {filteredPackSites.length} 个）</span>
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               )}
 
@@ -554,38 +706,40 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                   </p>
                 </>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
-                <div className="p-4 rounded-xl bg-muted/40 border border-border/40">
-                  <span className="text-xl font-bold text-foreground block font-mono">
-                    {summary?.siteCount ?? 0}
-                  </span>
-                  <span className="text-xs text-muted-foreground">新增站点</span>
-                </div>
-                <div className="p-4 rounded-xl bg-muted/40 border border-border/40">
-                  <span className="text-xl font-bold text-foreground block font-mono">
-                    {summary?.categoryCount ?? 0}
-                  </span>
-                  <span className="text-xs text-muted-foreground">新增分类</span>
-                </div>
-                <div className="p-4 rounded-xl bg-muted/40 border border-border/40">
-                  <span className="text-xl font-bold text-foreground block font-mono">
-                    {summary?.boardCount ?? (plugin.kind === 'workspace-preset' ? (Array.isArray(payload?.boards) ? payload.boards.length : 0) : 0)}
-                  </span>
-                  <span className="text-xs text-muted-foreground">看板数量</span>
-                </div>
-                <div className="p-4 rounded-xl bg-muted/40 border border-border/40">
-                  <span className="text-xl font-bold text-foreground block font-mono">
-                    {summary?.themeTokenCount ?? (plugin.kind === 'theme' ? Object.keys(payload?.tokens || {}).length : 0)}
-                  </span>
-                  <span className="text-xs text-muted-foreground">色彩变量</span>
-                </div>
-                <div className="p-4 rounded-xl bg-muted/40 border border-border/40">
-                  <span className="text-xl font-bold text-foreground block font-mono">
-                    {summary?.engineCount ?? (plugin.kind === 'search-pack' ? (payload?.engines?.length || 0) : 0)}
-                  </span>
-                  <span className="text-xs text-muted-foreground">直达引擎</span>
-                </div>
-              </div>
+                (() => {
+                  const boardCountVal =
+                    summary?.boardCount ?? (plugin.kind === 'workspace-preset' ? (Array.isArray(payload?.boards) ? payload.boards.length : 0) : 0)
+                  const tokenCountVal =
+                    summary?.themeTokenCount ?? (plugin.kind === 'theme' ? Object.keys(payload?.tokens || {}).length : 0)
+                  const engineCountVal =
+                    summary?.engineCount ?? (plugin.kind === 'search-pack' ? (payload?.engines?.length || 0) : 0)
+                  const allKpis = [
+                    { key: 'sites', label: '新增站点', value: summary?.siteCount ?? 0, relevant: plugin.kind === 'site-pack' },
+                    { key: 'categories', label: '新增分类', value: summary?.categoryCount ?? 0, relevant: plugin.kind === 'site-pack' },
+                    { key: 'boards', label: '看板数量', value: boardCountVal, relevant: plugin.kind === 'workspace-preset' },
+                    { key: 'tokens', label: '色彩变量', value: tokenCountVal, relevant: plugin.kind === 'theme' },
+                    { key: 'engines', label: '直达引擎', value: engineCountVal, relevant: plugin.kind === 'search-pack' },
+                  ]
+                  // 仅展示与当前插件形态相关或非 0 的指标，避免在网址包下堆出 3 个空白「0」卡
+                  const visibleKpis = allKpis.filter((k) => k.relevant || k.value > 0)
+                  return (
+                    <div
+                      className={cn(
+                        'grid gap-3 text-center',
+                        visibleKpis.length <= 2 ? 'grid-cols-2 max-w-md' : 'grid-cols-2 sm:grid-cols-4',
+                      )}
+                    >
+                      {visibleKpis.map((kpi) => (
+                        <div key={kpi.key} className="p-4 rounded-xl bg-muted/40 border border-border/40">
+                          <span className="text-xl font-bold text-foreground block font-mono tabular-nums">
+                            {kpi.value}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{kpi.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })()
               )}
 
               {summary?.enginePrefixes && summary.enginePrefixes.length > 0 && (

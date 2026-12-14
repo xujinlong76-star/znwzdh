@@ -896,11 +896,11 @@ export default function PluginDetailView({
               {compatMin && (
                 <span
                   className="flex items-center gap-1.5"
-                  title={compatIssue ?? `兼容 NavHub ${compatMin} 及以上版本`}
+                  title={compatIssue ?? `兼容 山羊胡 ${compatMin} 及以上版本`}
                 >
                   <Info className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>
-                    需要 NavHub ≥ {compatMin}（当前 {NAVHUB_APP_VERSION}）
+                    需要 山羊胡 ≥ {compatMin}（当前 {NAVHUB_APP_VERSION}）
                   </span>
                 </span>
               )}

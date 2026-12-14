@@ -131,6 +131,9 @@ describe("词根收窄（与 pre-commit 选测器同款）", () => {
     expect(stemsOf("apps/web-overlay/src/app/exam/page.tsx")).toEqual(["exam"]);
     // "routes" 也是通用词，只剩 backup
     expect(stemsOf("apps/api/src/routes/backup.ts")).toEqual(["backup"]);
+    // 扩展名不是词根：.json 若当词根会命中 model-json.test.ts，把「无线索回退整棵」
+    // 误收窄成 1 个文件（PR #666 实测红）。config 是通用词，只剩 xqzv。
+    expect(stemsOf("apps/api/src/xqzv-config.json")).toEqual(["xqzv"]);
   });
 
   it("stemHit：复数归一（plugins→plugin，3 字符起）", () => {

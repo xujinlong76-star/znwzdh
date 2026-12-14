@@ -18,6 +18,7 @@ import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import { LlmError } from "@navhub/ai";
 import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
+import { parseModelJson } from "../model-json.ts";
 import { retrieveCopilotCandidates, retrievalQueryOf } from "./copilot.ts";
 import { resolveSceneGroups } from "../scene-resolve.ts";
 import { identityTrusted, requestIdentityOf } from "./shared.ts";
@@ -151,7 +152,7 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
             });
             let rawPicks: unknown = null;
             try {
-              rawPicks = JSON.parse((res.content || "").replace(/```json/gi, "").replace(/```/g, "").trim());
+              rawPicks = parseModelJson(res.content || "");
             } catch { rawPicks = null; }
             if (rawPicks) {
               const { picks } = validateModelPicks(rawPicks, allSites.map((s) => ({

@@ -28,6 +28,7 @@ import {
   type PluginManifest,
 } from "@navhub/core";
 import type { AppContext } from "./context.ts";
+import { parseModelJson } from "./model-json.ts";
 import { llmProviderReady, resolveLlm } from "./llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "./llm-quota.ts";
 import { callLlm } from "./llm-usage.ts";
@@ -621,7 +622,7 @@ export async function evaluatePluginAudit(
       // 管理端只填了名字没填 model 时，报告会自称跑过一个并不存在的模型。
       auditModel = chatRes.model || resolved.provider.model || "unknown-model";
 
-      const parsed = JSON.parse(chatRes.content.match(/\{[\s\S]*\}/)?.[0] || chatRes.content);
+      const parsed = parseModelJson(chatRes.content) as Record<string, any>;
       if (parsed && typeof parsed === "object" && parsed.decision === "reject") {
         llmRejected = true;
       }

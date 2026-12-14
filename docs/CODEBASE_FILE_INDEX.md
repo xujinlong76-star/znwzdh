@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 618 | 615 | 3 |
+| `apps/api` | 620 | 617 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9617 | 3056 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 364 | 363 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11837** | **5169** | **6667** |
+| **合计** | **11839** | **5171** | **6667** |
 
 ## `根级文件`
 
@@ -113,7 +113,7 @@
 | `apps/api/src/admin-seed.ts` | 88 |
 | `apps/api/src/ai-chat.ts` | 126 |
 | `apps/api/src/ai-finder.ts` | 661 |
-| `apps/api/src/ai-plugin-auditor.ts` | 1028 |
+| `apps/api/src/ai-plugin-auditor.ts` | 1029 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
 | `apps/api/src/alerts.ts` | 211 |
 | `apps/api/src/ask-retrieval.ts` | 477 |
@@ -122,7 +122,7 @@
 | `apps/api/src/auth-better.ts` | 570 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 649 |
-| `apps/api/src/brief/brief.ts` | 482 |
+| `apps/api/src/brief/brief.ts` | 483 |
 | `apps/api/src/candidate-probe.ts` | 442 |
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
@@ -196,6 +196,7 @@
 | `apps/api/src/main.ts` | 156 |
 | `apps/api/src/metrics.ts` | 1096 |
 | `apps/api/src/migrate.ts` | 33 |
+| `apps/api/src/model-json.ts` | 161 |
 | `apps/api/src/navigation-shards.ts` | 343 |
 | `apps/api/src/notifications.ts` | 2 |
 | `apps/api/src/openapi.ts` | 382 |
@@ -211,8 +212,8 @@
 | `apps/api/src/restore-staging.ts` | 37 |
 | `apps/api/src/routes/account.ts` | 522 |
 | `apps/api/src/routes/ai-chat.ts` | 163 |
-| `apps/api/src/routes/ai-config.ts` | 944 |
-| `apps/api/src/routes/ai-find.ts` | 226 |
+| `apps/api/src/routes/ai-config.ts` | 960 |
+| `apps/api/src/routes/ai-find.ts` | 227 |
 | `apps/api/src/routes/archive.ts` | 329 |
 | `apps/api/src/routes/ask.ts` | 501 |
 | `apps/api/src/routes/assets.ts` | 465 |
@@ -290,7 +291,7 @@
 | `apps/api/src/routes/wanted-searches.ts` | 68 |
 | `apps/api/src/routes/workspaces.ts` | 688 |
 | `apps/api/src/scene-favorites.ts` | 103 |
-| `apps/api/src/scene-generate.ts` | 220 |
+| `apps/api/src/scene-generate.ts` | 221 |
 | `apps/api/src/scene-generated.ts` | 131 |
 | `apps/api/src/scene-resolve.ts` | 501 |
 | `apps/api/src/scene-submissions.ts` | 259 |
@@ -346,7 +347,7 @@
 | `apps/api/test/ai-find-term-affinity.test.ts` | 95 |
 | `apps/api/test/ai-find.test.ts` | 285 |
 | `apps/api/test/ai-plugin-auditor.test.ts` | 834 |
-| `apps/api/test/ai-plugin-generate.test.ts` | 331 |
+| `apps/api/test/ai-plugin-generate.test.ts` | 407 |
 | `apps/api/test/ai-plugin-probe-classify.test.ts` | 40 |
 | `apps/api/test/alerts-dedupe.test.ts` | 167 |
 | `apps/api/test/api-version-alias.test.ts` | 77 |
@@ -546,6 +547,7 @@
 | `apps/api/test/metadata-refetch-task.test.ts` | 158 |
 | `apps/api/test/metrics-format.test.ts` | 864 |
 | `apps/api/test/metrics-hourly.test.ts` | 101 |
+| `apps/api/test/model-json.test.ts` | 50 |
 | `apps/api/test/navigation-manual-order.test.ts` | 124 |
 | `apps/api/test/navigation-shards.test.ts` | 424 |
 | `apps/api/test/navigation-shrink-guard.test.ts` | 338 |
@@ -5152,7 +5154,7 @@
 | `scripts/import-privacy-parity.test.ts` | 105 |
 | `scripts/indexnow-submit.mjs` | 67 |
 | `scripts/indexnow.mjs` | 188 |
-| `scripts/install-git-hooks.mjs` | 832 |
+| `scripts/install-git-hooks.mjs` | 834 |
 | `scripts/junit-summary.mjs` | 230 |
 | `scripts/junit-summary.test.ts` | 200 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
@@ -5215,8 +5217,8 @@
 | `scripts/poc-measure/p-e-pinyin-accuracy.mjs` | 264 |
 | `scripts/poc-measure/ref-mru.mjs` | 75 |
 | `scripts/poc-measure/ref-pinyin.mjs` | 92 |
-| `scripts/pre-push-check.mjs` | 1247 |
-| `scripts/pre-push-check.test.ts` | 430 |
+| `scripts/pre-push-check.mjs` | 1249 |
+| `scripts/pre-push-check.test.ts` | 433 |
 | `scripts/precommit-select.test.ts` | 310 |
 | `scripts/prepush-frontend-tsc.test.ts` | 67 |
 | `scripts/prepush-gates.mjs` | 638 |

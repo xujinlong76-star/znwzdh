@@ -20,6 +20,7 @@ import type { ScenePack, SceneStepDef } from "./ai-finder.ts";
 import { llmProviderReadyAny, resolveLlm } from "./llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "./llm-quota.ts";
 import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "./llm-usage.ts";
+import { parseModelJson } from "./model-json.ts";
 
 export const GENERATED_MAX_STEPS = 4;
 const CACHE_TTL_MS = 10 * 60_000;
@@ -182,7 +183,7 @@ export async function generateScene(
         });
         let raw: unknown = null;
         try {
-          raw = JSON.parse((res.content || "").replace(/```json/gi, "").replace(/```/g, "").trim());
+          raw = parseModelJson(res.content || "");
         } catch {
           raw = null;
         }

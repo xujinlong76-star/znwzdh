@@ -302,6 +302,82 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
     }
   });
 
+  it("模型首返思考混入+尾随逗号的坏 JSON 时容错解析成功（2026-12-14 线上故障）", async () => {
+    const originalFetch = ctx.config.llm.fetchImpl;
+    ctx.config.llm.fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({
+          model: "agnes-test",
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content:
+                  '<think>先规划 {manifest:{}} 结构</think>好的：\n```json\n{"rationale":"精选","manifest":{"manifestVersion":1,"kind":"site-pack","name":"容错包","description":"d","version":"1.0.0","payload":{"sites":[{"title":"GitHub","url":"https://github.com","description":"代码托管",},]},},}\n```',
+              },
+            },
+          ],
+          usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )) as typeof fetch;
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: URL_ENDPOINT,
+        headers: H_USER,
+        payload: { prompt: "生成一个容错测试网址包", kind: "site-pack" },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().manifest.name).toBe("容错包");
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
+
+  it("模型首返完全非法 JSON 时自动修复重试一次并成功", async () => {
+    const originalFetch = ctx.config.llm.fetchImpl;
+    let calls = 0;
+    ctx.config.llm.fetchImpl = (async () => {
+      calls++;
+      const content =
+        calls === 1
+          ? "抱歉，我先想想……（没有输出 JSON）"
+          : JSON.stringify({
+              rationale: "重试成功",
+              manifest: {
+                manifestVersion: 1,
+                kind: "site-pack",
+                name: "重试包",
+                description: "d",
+                version: "1.0.0",
+                payload: { sites: [{ title: "GitHub", url: "https://github.com", description: "代码托管" }] },
+              },
+            });
+      return new Response(
+        JSON.stringify({
+          model: "agnes-test",
+          choices: [{ message: { role: "assistant", content } }],
+          usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: URL_ENDPOINT,
+        headers: H_USER,
+        payload: { prompt: "生成一个重试测试网址包", kind: "site-pack" },
+      });
+      expect(calls).toBe(2);
+      expect(res.statusCode).toBe(200);
+      expect(res.json().manifest.name).toBe("重试包");
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
+
   it("上游模型调用失败时返回 502 及结构化错误细节", async () => {
     const originalFetch = ctx.config.llm.fetchImpl;
     ctx.config.llm.fetchImpl = (async () => {

@@ -328,9 +328,18 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
   {
     file: "src/components/site-peek-dialog.tsx",
     kind: "window.open",
-    expr: "alt.site.url",
-    why: "双曲平替同一道闸",
-    evidence: ["if (!isSafeHttpUrl(alt.site.url)) return"],
+    expr: "alt.url",
+    why: "双曲平替同一道闸（字段从 alt.site.url 简化为 alt.url，闸没动）",
+    evidence: ["if (!isSafeHttpUrl(alt.url)) return"],
+  },
+  {
+    file: "src/components/site-prompt-templates.tsx",
+    kind: "window.open",
+    expr: "target",
+    why:
+      "「复制并打开」先 `const target = safeHref(siteUrl)`，safeHref 把非 http(s) 落成空串；" +
+      "`if (target)` 为假就直接不打开，所以 window.open 拿到的一定是过闸值。",
+    evidence: ["const target = safeHref(siteUrl)", "if (target) {"],
   },
   // ---- 站内路径：值只由一个构造点生成，生成时就完成编码 ----
   {

@@ -256,6 +256,30 @@ const MOUSE_ONLY_ALLOWLIST: MouseOnlyAllowlistEntry[] = [
   // Spotlight 的三种结果行以前靠白名单说明「键盘走 ↑/↓ + Enter」。
   // 现在它们是真列表语义（role=option + aria-selected + 搜索框的 aria-activedescendant），
   // 不再是「只有鼠标」的写法，改由文末的 describe 直接断言这套接线。
+  {
+    file: "src/components/plugin-market-board.tsx",
+    marker: /searchInputRef\.current\?\.focus\(\)/,
+    evidence: ["onFocus={() => setTagPopoverOpen(true)}", "if (e.key === 'Escape')"],
+    why:
+      "点整条搜索容器只是为了把焦点送进 input 并展开标签弹层；键盘用户 Tab 进 input 时，" +
+      "input 自己的 onFocus 就展开同一弹层，Esc 收起并失焦——鼠标那条路没有任何独占能力。",
+  },
+  {
+    file: "src/components/plugins/plugin-quick-view-drawer.tsx",
+    marker: /onClick=\{onClose\}[\s\S]{0,120}bg-background\/60/,
+    evidence: ["if (e.key === 'Escape') onClose()", 'role="dialog"'],
+    why:
+      "遮罩「点空白处关闭」只服务鼠标；本组件在 window 上挂 keydown，Esc 直接调 onClose，" +
+      "外层是 role=dialog + aria-modal，读屏与键盘用户走 Esc 关闭。",
+  },
+  {
+    file: "src/components/plugins/plugin-quick-view-drawer.tsx",
+    marker: /handleToggleSite\(site\.id\)/,
+    evidence: ["ariaLabel={`选择站点 ${site.name}`}", "const isSelected = selectedSiteIds.has(site.id)"],
+    why:
+      "整行点击只是「怎么点这一行都能勾」的鼠标便利；行首是 TriStateCheckbox，自带 ariaLabel，" +
+      "键盘可 Tab 到它并空格切换，调用的是同一个 handleToggleSite。",
+  },
 ];
 
 describe("全仓扫描：能点的地方键盘也要能到", () => {

@@ -310,8 +310,10 @@ describe("F-15/F-16：文案两行（第 84 轮 D 线）", () => {
     const src = overlaySource(VIDEOS_PAGE);
     expect(src).not.toContain("弹窗播放");
     expect(src).toContain("支持站内播放页播放或直达原站观看");
-    // 两处 description（generateMetadata 与 pageShareMetadata）都改了
-    expect(src.match(/支持站内播放页播放或直达原站观看/g)?.length).toBe(2);
+    // 三处 description 同口径：generateMetadata / pageShareMetadata / JsonLd 的
+    // collectionPageLd。结构化数据那条是后加的 SEO 收口，口径必须跟着一起改，
+    // 所以这里钉 3 而不是 2 —— 少一处就说明有一条链接描述退回旧文案了。
+    expect(src.match(/支持站内播放页播放或直达原站观看/g)?.length).toBe(3);
   });
 
   it("F-16：播放器模式链接的 aria-label 改成中文，与 title 一致", () => {

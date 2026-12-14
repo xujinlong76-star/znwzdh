@@ -1172,7 +1172,7 @@ export function SitePeekDialog({
               <span className="truncate">同类平替推荐</span>
             </span>
             {!alternativesLoading && !alternativesError && alternatives.length > 0 && (
-              <span className="text-[11px] text-muted-foreground/80 shrink-0">
+              <span className="text-[11px] text-muted-foreground shrink-0">
                 {alternativesStrategy === 'category_fallback'
                   ? `同分类热门 · ${alternatives.length} 个`
                   : `语义匹配 · ${alternatives.length} 个`}

@@ -492,6 +492,7 @@ export function PluginQuickViewDrawer({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   disabled={viewMode === 'json'}
+                  aria-label="在包内搜索站点"
                   placeholder="在包内搜索站点名称、域名或关键词..."
                   className="h-9 w-full rounded-xl border border-border-strong bg-background pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground transition-colors focus:border-primary focus:outline-none disabled:opacity-50"
                 />

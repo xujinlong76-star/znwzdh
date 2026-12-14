@@ -494,11 +494,15 @@ export interface AiPluginGenerateResponse {
  */
 export async function generateAiPlugin(params: AiPluginGenerateParams): Promise<AiPluginGenerateResponse> {
   const effectiveIdentity = typeof window !== 'undefined' ? getIdentity() : undefined
-  return sendJson<AiPluginGenerateResponse>(
+  const res = await sendJson<AiPluginGenerateResponse & { ok?: boolean }>(
     `/api/user/ai/plugin/generate`,
     'POST',
     params,
     undefined,
     effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined,
   )
+  return {
+    ...res,
+    success: Boolean(res.success ?? res.ok),
+  }
 }

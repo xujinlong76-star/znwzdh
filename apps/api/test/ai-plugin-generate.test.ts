@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseLlmJsonObject } from "@navhub/ai";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -324,6 +325,180 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
       expect(data.message).toContain("AI 生成插件失败：");
       expect(data.code).toBe("network");
       expect(data.details).toContain("ECONNREFUSED");
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
+
+  it("容错解析器兼容 <think> 含大括号、未闭合代码块、注释、尾随逗号与字符串换行", () => {
+    const raw = `<think>先分析 {示例: 1} 结构，然后再输出</think>
+说明：以下是生成结果，参考了 {占位符}：
+\`\`\`json
+{
+  // 这是注释
+  "rationale": "第一行
+第二行",
+  "manifest": {
+    "manifestVersion": 1,
+    "kind": "theme",
+    "name": "极光紫\\\'主题",
+    "description": "柔和深色渐变",
+    "tags": ["theme", "dark",],
+    "payload": {
+      "accent": "violet",
+    },
+  },
+}
+// 忘记闭合代码块也没有尾三反引号`;
+
+    const parsed = parseLlmJsonObject(raw);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.rationale).toBe("第一行\n第二行");
+    expect((parsed?.manifest as Record<string, unknown>)?.name).toBe("极光紫'主题");
+    expect(parseLlmJsonObject("[1, 2, 3]")).toBeNull();
+    expect(parseLlmJsonObject("纯文本无 JSON")).toBeNull();
+  });
+
+  it("容错解析器在允许截断修复时能挽救因 maxTokens 截断的 JSON 对象", () => {
+    const truncated = `\`\`\`json
+{
+  "rationale": "精选开发站点",
+  "manifest": {
+    "manifestVersion": 1,
+    "kind": "site-pack",
+    "name": "Dev Pack",
+    "description": "开发工具集",
+    "payload": {
+      "sites": [
+        { "title": "GitHub", "url": "https://github.com", "description": "代码托管" },
+        { "title": "MDN", "url": "https://developer.mozilla.org", "description": "Web 文档`;
+
+    expect(parseLlmJsonObject(truncated, { allowTruncatedRepair: false })).toBeNull();
+    const repaired = parseLlmJsonObject(truncated, { allowTruncatedRepair: true });
+    expect(repaired).not.toBeNull();
+    const sites = ((repaired?.manifest as Record<string, any>)?.payload?.sites ?? []) as Array<Record<string, any>>;
+    expect(sites.length).toBeGreaterThanOrEqual(1);
+    expect(sites[0]?.url).toBe("https://github.com");
+  });
+
+  it("模型输出夹杂思考标签、未闭合代码块和尾随逗号时仍一次成功并扩大 max_tokens", async () => {
+    const originalFetch = ctx.config.llm.fetchImpl;
+    let capturedMaxTokens = 0;
+    let callCount = 0;
+
+    ctx.config.llm.fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+      callCount += 1;
+      const body = JSON.parse(String(init?.body ?? "{}")) as { max_tokens?: number };
+      capturedMaxTokens = body.max_tokens ?? 0;
+      const dirtyContent = `<think>分析 {noise}</think>\n\`\`\`json\n{\n  "rationale": "包含\n换行与尾随逗号",\n  "manifest": {\n    "manifestVersion": 1,\n    "kind": "theme",\n    "name": "容错主题",\n    "description": "测试容错解析",\n    "payload": { "accent": "emerald", },\n  },\n}\n`;
+      return new Response(
+        JSON.stringify({
+          model: "test-model",
+          choices: [{ message: { role: "assistant", content: dirtyContent } }],
+          usage: { prompt_tokens: 80, completion_tokens: 120, total_tokens: 200 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: URL_ENDPOINT,
+        headers: H_USER,
+        payload: { prompt: "生成一个翡翠绿主题", kind: "theme" },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const data = res.json();
+      expect(data.ok).toBe(true);
+      expect(data.success).toBe(true);
+      expect(data.manifest.name).toBe("容错主题");
+      expect(callCount).toBe(1);
+      expect(capturedMaxTokens).toBeGreaterThanOrEqual(4096);
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
+
+  it("首次返回非 JSON 文本时自动以温度 0 关闭思考重试并成功；两次均无效时返回可读 502 错误", async () => {
+    const originalFetch = ctx.config.llm.fetchImpl;
+    let callCount = 0;
+    let secondReqBody: Record<string, unknown> = {};
+
+    ctx.config.llm.fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+      callCount += 1;
+      const parsedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      if (callCount === 1) {
+        return new Response(
+          JSON.stringify({
+            model: "test-model",
+            choices: [{ message: { role: "assistant", content: "好的，我现在开始思考但没有输出 JSON。" } }],
+            usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: 70 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      secondReqBody = parsedBody;
+      return new Response(
+        JSON.stringify({
+          model: "test-model",
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: JSON.stringify({
+                  rationale: "重试后直接输出严格 JSON",
+                  manifest: {
+                    manifestVersion: 1,
+                    kind: "theme",
+                    name: "重试成功主题",
+                    description: "自动纠偏后生成",
+                    payload: { accent: "violet" },
+                  },
+                }),
+              },
+            },
+          ],
+          usage: { prompt_tokens: 90, completion_tokens: 80, total_tokens: 170 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const okRes = await app.inject({
+        method: "POST",
+        url: URL_ENDPOINT,
+        headers: H_USER,
+        payload: { prompt: "生成一个紫色极简主题", kind: "theme", thinking: true },
+      });
+      expect(okRes.statusCode).toBe(200);
+      expect(callCount).toBe(2);
+      expect(secondReqBody.temperature).toBe(0);
+      expect(secondReqBody.thinking).toBeUndefined();
+      expect(okRes.json().manifest.name).toBe("重试成功主题");
+
+      // 两次都返回无法解析的纯文本时返回 502 并带上精确错误信息
+      ctx.config.llm.fetchImpl = (async () =>
+        new Response(
+          JSON.stringify({
+            model: "test-model",
+            choices: [{ message: { role: "assistant", content: "抱歉，无法完成请求" } }],
+            usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        )) as typeof fetch;
+
+      const failRes = await app.inject({
+        method: "POST",
+        url: URL_ENDPOINT,
+        headers: H_USER,
+        payload: { prompt: "测试彻底无法解析" },
+      });
+      expect(failRes.statusCode).toBe(502);
+      const failBody = failRes.json();
+      expect(failBody.message).toContain("AI 生成插件失败：模型返回的 JSON 解析失败");
     } finally {
       ctx.config.llm.fetchImpl = originalFetch;
     }

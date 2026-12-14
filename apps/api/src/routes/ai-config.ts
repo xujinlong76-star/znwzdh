@@ -7,7 +7,7 @@
  * 密钥任何情况下都不回显明文；写操作失败时只透出可读原因，不抛出内部堆栈。
  */
 import type { FastifyPluginAsync, FastifyReply } from "fastify";
-import { LlmError } from "@navhub/ai";
+import { LlmError, parseLlmJsonObject, type ChatMessage } from "@navhub/ai";
 import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { z } from "zod";
 import {
@@ -557,16 +557,76 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     });
   }
 
-// 从模型输出里抠 JSON：优先取代码块，其次取首尾大括号
-  function extractJson(text: string): string {
-    const codeBlock = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    if (codeBlock && codeBlock[1]) return codeBlock[1].trim();
-    const firstBrace = text.indexOf("{");
-    const lastBrace = text.lastIndexOf("}");
-    if (firstBrace !== -1 && lastBrace > firstBrace) {
-      return text.slice(firstBrace, lastBrace + 1);
+  /**
+   * 调用大模型并解析 JSON 对象：
+   * 1. 先用容错解析器提取并修复常见格式瑕疵（`<think>` 块、未闭合代码块、注释、尾随逗号、字符串内换行等）；
+   * 2. 若仍失败（如完整 prose 或严重截断），自动以 `temperature: 0`、`thinking: false` 重试一次，
+   *    并在兜底阶段尝试截断补全，最大限度避免「模型返回的 JSON 解析失败」。
+   */
+  async function callLlmAndParseJson(
+    resolved: Awaited<ReturnType<typeof resolveLlm>>,
+    opts: {
+      scenario: "canvas" | "plugin_generate";
+      identity: string;
+      messages: ChatMessage[];
+      maxTokens: number;
+      temperature: number;
+      thinking?: boolean;
+      timeoutMs: number;
+    },
+  ): Promise<{ parsed: Record<string, any>; result: Awaited<ReturnType<typeof callLlm>> }> {
+    const firstResult = await callLlm(ctx, resolved, {
+      scenario: opts.scenario,
+      identity: opts.identity,
+      messages: opts.messages,
+      maxTokens: opts.maxTokens,
+      temperature: opts.temperature,
+      json: true,
+      thinking: opts.thinking,
+      timeoutMs: opts.timeoutMs,
+    });
+
+    const firstParsed = parseLlmJsonObject(firstResult.content, { allowTruncatedRepair: false });
+    if (firstParsed) {
+      return { parsed: firstParsed, result: firstResult };
     }
-    return text.trim();
+
+    // 二次纠偏重试：关闭 thinking 防止推理段耗尽 token 或混入标签，温度归零并强调纯 JSON 输出
+    let retryResult: Awaited<ReturnType<typeof callLlm>> | null = null;
+    try {
+      retryResult = await callLlm(ctx, resolved, {
+        scenario: opts.scenario,
+        identity: opts.identity,
+        messages: [
+          ...opts.messages,
+          {
+            role: "user",
+            content:
+              "你上一次返回的内容未能解析为合法 JSON 对象。请不要输出任何思考过程、解释文字或注释，仅输出单个严格合法的 JSON 对象（直接以 { 开头，以 } 结尾），并保持描述精炼以避免输出截断。",
+          },
+        ],
+        maxTokens: Math.max(opts.maxTokens, 4096),
+        temperature: 0,
+        json: true,
+        thinking: false,
+        timeoutMs: 45_000,
+      });
+
+      const retryParsed = parseLlmJsonObject(retryResult.content, { allowTruncatedRepair: true });
+      if (retryParsed) {
+        return { parsed: retryParsed, result: retryResult };
+      }
+    } catch {
+      // 重试网络/超时异常时，尝试用截断修复兜底首次输出，若仍不行再报错
+    }
+
+    const rescuedFirst = parseLlmJsonObject(firstResult.content, { allowTruncatedRepair: true });
+    if (rescuedFirst) {
+      return { parsed: rescuedFirst, result: firstResult };
+    }
+
+    const preview = (retryResult?.content || firstResult.content || "").trim().slice(0, 400);
+    throw new LlmError("invalid_response", "模型返回的 JSON 解析失败", 200, preview);
   }
 
   app.post(
@@ -652,23 +712,14 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       ];
 
       try {
-        const result = await callLlm(ctx, resolved, {
+        const { parsed, result } = await callLlmAndParseJson(resolved, {
           scenario: "canvas",
           identity,
           messages,
-          maxTokens: 1024,
+          maxTokens: 2048,
           temperature: 0.3,
-          json: true,
           timeoutMs: 45_000,
         });
-
-        const rawJson = extractJson(result.content);
-        let parsed: any;
-        try {
-          parsed = JSON.parse(rawJson);
-        } catch {
-          throw new LlmError("invalid_response", "模型返回的 JSON 解析失败", 200, rawJson);
-        }
 
         const title = typeof parsed.title === "string" && parsed.title.trim() ? parsed.title.trim() : "AI 规划工作台";
         const description = typeof parsed.description === "string" ? parsed.description.trim() : "";
@@ -827,7 +878,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         knownCategories.length > 0 ? `全站已有分类参考：${knownCategories.join("、")}` : "",
         sampleSites.length > 0 ? `优质站点参考：${sampleSites.join("，")}` : "",
         "",
-        "思考规划要求：在思考中快速提炼核心决策与分类，确保站点真实有效，随后直接输出完整的 JSON 清单（不要包含任何多余文字或额外说明）。",
+        "输出格式要求：精炼各站点描述与设计理由，直接输出单个严格合法的 JSON 对象（不要包含 <think>、注释、尾随逗号或任何多余文字）。",
       ]
         .filter(Boolean)
         .join("\n");
@@ -842,24 +893,15 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       ];
 
       try {
-        const result = await callLlm(ctx, resolved, {
+        const { parsed, result } = await callLlmAndParseJson(resolved, {
           scenario: "plugin_generate",
           identity,
           messages,
-          maxTokens: 1800,
+          maxTokens: 4096,
           temperature: 0.3,
-          json: true,
           thinking: body.data.thinking,
           timeoutMs: body.data.thinking ? 90_000 : 45_000,
         });
-
-        const rawJson = extractJson(result.content);
-        let parsed: any;
-        try {
-          parsed = JSON.parse(rawJson);
-        } catch (jsonErr) {
-          throw new LlmError("invalid_response", "模型返回的 JSON 解析失败", 200, rawJson);
-        }
 
         const rawManifest =
           parsed.manifest && typeof parsed.manifest === "object" ? parsed.manifest : parsed;
@@ -928,6 +970,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         const summary = summarizePluginManifest(validated.manifest);
         return {
           ok: true,
+          success: true,
           manifest: validated.manifest,
           summary,
           rationale: parsed.rationale || "根据您的提示词规划生成",

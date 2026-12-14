@@ -839,8 +839,8 @@ export function SitePeekDialog({
           </div>
         )}
 
-        {/* 用户反馈或本地探测异常提示 */}
-        {item.health?.ok !== false && (hasReportedBroken || (livePing && !livePing.reachable)) && (
+        {/* 用户反馈或本地探测异常提示（跨域策略限制测速不算异常，不误报红框） */}
+        {item.health?.ok !== false && (hasReportedBroken || (livePing && livePing.quality === 'unreachable')) && (
           <div className="mt-3 p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
             <div className="flex-1 space-y-1">
@@ -1454,7 +1454,9 @@ export function SitePeekDialog({
                   className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full border ${
                     livePing.reachable
                       ? 'bg-success/10 text-success-foreground border-success/20'
-                      : 'bg-destructive/15 text-destructive-text border-destructive/20'
+                      : livePing.quality === 'restricted'
+                        ? 'bg-muted text-muted-foreground border-border/70'
+                        : 'bg-destructive/15 text-destructive-text border-destructive/20'
                   }`}
                 title={`本机浏览器探测：${livePing.error || livePing.label}`}
               >

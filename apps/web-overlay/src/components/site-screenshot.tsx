@@ -184,11 +184,18 @@ export function SiteScreenshot({
     >
       {displayShot ? (
         // 站点截图资产或本机 IndexedDB 缓存图，不经 Next 图片优化器以免二次代理
+        // 移动端 390×844 实测这张图就是 LCP 元素（3.0–3.7s，取决于 hydration +
+        // IndexedDB 读取完成时刻）；它位于首屏，lazy 只会把解码再往后推，
+        // 故 eager + 异步解码；服务端真图再加高优先级与其抢带宽。
+        // 试过改成背景图：Chrome 仍把带背景的块算作 LCP 候选，且出现
+        // 0.1 的插入位移，已回退（2026-12-14 实测）。
         <img
           src={displayShot}
           alt={`${title} 界面截图`}
           className="absolute inset-0 w-full h-full object-cover object-top"
-          loading="lazy"
+          loading="eager"
+          decoding="async"
+          fetchPriority={serverShot ? 'high' : undefined}
         />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">

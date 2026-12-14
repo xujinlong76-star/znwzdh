@@ -222,6 +222,7 @@ export function SiteDetailView({
   initialSite = null,
   initialDecision = null,
   initialRelated = [],
+  initialHealthHistory = [],
   category = null,
   canLinkCategory = false,
   categoryCount = 0,
@@ -251,6 +252,13 @@ export function SiteDetailView({
   breadcrumb?: ReactNode
   /** 收录天数：服务端 'use cache'（1 小时一档）算好下发，客户端渲染期不读时钟 */
   archivedForDays?: number | null
+  /**
+   * 健康历史（sparkline）：服务端直出。
+   * 此前由客户端异步拉取，在移动端 390px 下这条 120×32 的火花线插入时会把
+   * 徽标行挤成两行，把截图区与按钮栏整体顶下去 40px（实测 CLS 0.098，
+   * 来源就是这个插入动作）。改由服务端随首屏下发后，首帧布局即终态。
+   */
+  initialHealthHistory?: HealthCheckPoint[]
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   const router = useRouter()
@@ -270,8 +278,8 @@ export function SiteDetailView({
   const [collections, setCollections] = useState<Array<HubCollection & { collectionNote: string | null }>>([])
   /** 关系网络降级：中枢不可用时 relations 静默为空，需与「确实没有关系」区分 */
   const [relationsDegraded, setRelationsDegraded] = useState(false)
-  /** 健康历史（详情页健康趋势 sparkline 用） */
-  const [healthHistory, setHealthHistory] = useState<HealthCheckPoint[]>([])
+  /** 健康历史（详情页健康趋势 sparkline 用）：服务端直出，首帧即终态 */
+  const [healthHistory, setHealthHistory] = useState<HealthCheckPoint[]>(initialHealthHistory)
   /** 死链时的替代推荐回退（relations 无 alternative 时启用） */
   const [alternativesFallback, setAlternativesFallback] = useState<HubSite[]>([])
   const [loading, setLoading] = useState(!initialSite)
@@ -417,8 +425,11 @@ export function SiteDetailView({
   }, [id, site, reloadToken])
 
   // 加载站点健康历史（详情页健康趋势 sparkline）
+  // 服务端已下发时不再补拉：这条异步补拉正是移动端 CLS 0.098 的来源
+  // （火花线晚到 1.9s 插入，把徽标行挤成两行）。仅在服务端没给数据时兜底。
   useEffect(() => {
     if (!id || !site) return
+    if (initialHealthHistory.length > 0) return
     let cancelled = false
     void fetchSiteHealthHistory(id, 30).then((checks) => {
       if (!cancelled) setHealthHistory(checks)
@@ -426,7 +437,7 @@ export function SiteDetailView({
     return () => {
       cancelled = true
     }
-  }, [id, site, reloadToken])
+  }, [id, site, reloadToken, initialHealthHistory.length])
 
   // 死链时的替代推荐回退：站点非 active 时，用 /api/rank/alternatives 补替代
   // （relations 只覆盖人工/AI 标注过的站点，死链站点常常没有关系，此前是死链孤页）

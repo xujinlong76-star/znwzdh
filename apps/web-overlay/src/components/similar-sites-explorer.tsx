@@ -1641,27 +1641,17 @@ export function SimilarSitesExplorer({
                 key={item.site.id}
                 data-similar-site-card={item.site.id}
                 className={cn(
-                  'group rounded-xl border bg-background/85 p-3.5 sm:p-4 transition-all hover:shadow-sm',
+                  'group flex flex-col justify-between gap-3 rounded-xl border bg-background/85 p-3.5 sm:p-4 transition-all hover:shadow-sm',
                   isVsPicked
                     ? 'border-primary ring-1 ring-primary/35 bg-primary/[0.03]'
                     : 'border-border/75 hover:border-primary/45',
                   fbVote === 'down' && 'opacity-60',
                 )}
               >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                  {/* 左侧：排名序标 + 图标 + 核心信息 */}
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <div className="flex flex-col items-center gap-1.5 shrink-0">
-                      <span
-                        className={cn(
-                          'inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1 font-mono text-[11px] font-bold',
-                          idx < 3
-                            ? 'bg-primary text-primary-foreground'
-                            : 'bg-muted text-muted-foreground',
-                        )}
-                      >
-                        {idx + 1}
-                      </span>
+                {/* 第 1 层：头部身份（左：排名 + 图标 + 标题 + 域名/名次；右：相关性分档 + Top #N，永不互挤） */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
+                    <div className="relative shrink-0 pt-0.5">
                       <div className="h-10 w-10 rounded-xl border border-border/60 bg-muted/50 p-1.5 flex items-center justify-center overflow-hidden">
                         <SiteFavicon
                           title={item.site.title}
@@ -1670,280 +1660,289 @@ export function SimilarSitesExplorer({
                           className="h-full w-full object-contain rounded"
                         />
                       </div>
+                      <span
+                        className={cn(
+                          'absolute -top-1.5 -left-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1 font-mono text-[10px] font-bold shadow-2xs ring-2 ring-background',
+                          idx < 3
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-muted text-muted-foreground',
+                        )}
+                      >
+                        {idx + 1}
+                      </span>
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2 min-w-0">
                         <Link
                           href={`/site/${encodeURIComponent(item.site.id)}`}
-                          className="text-sm sm:text-[15px] font-bold text-foreground hover:text-primary hover:underline truncate max-w-full"
+                          title={item.site.title}
+                          className="text-sm sm:text-[15px] font-bold text-foreground hover:text-primary hover:underline truncate"
                         >
                           {item.site.title}
                         </Link>
                         {item.relationType === 'alternative' && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                            <GitFork className="h-2.5 w-2.5" />
+                          <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-pinned/40 bg-pinned/15 px-2 py-0.5 text-[10px] font-semibold text-pinned-foreground">
+                            <GitFork className="h-2.5 w-2.5 shrink-0" />
                             <span>认证平替</span>
-                          </span>
-                        )}
-                        {item.isSameBrand && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                            <Building2 className="h-2.5 w-2.5" />
-                            <span>同品牌矩阵</span>
-                          </span>
-                        )}
-                        {item.isOpenSource && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                            <ShieldCheck className="h-2.5 w-2.5" />
-                            <span>开源</span>
-                          </span>
-                        )}
-                        {decision.isTrending && (
-                          <Link
-                            href="/hot"
-                            title="近期趋势榜单热度飙升"
-                            className="inline-flex items-center gap-0.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/15"
-                          >
-                            <Flame className="h-2.5 w-2.5" aria-hidden />
-                            <span>近期上升最快</span>
-                          </Link>
-                        )}
-                        {decision.cnDirect && (
-                          <span className="rounded-full bg-success/15 px-1.5 py-0.5 text-[10px] font-medium text-success-foreground">
-                            国内直连
-                          </span>
-                        )}
-                        {!item.isOpenSource && priceText && (
-                          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">
-                            {priceText}
-                          </span>
-                        )}
-                        {decision.noLogin && (
-                          <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                            免登录
-                          </span>
-                        )}
-                        {item.categoryName && (
-                          <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                            {item.categoryName}
                           </span>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground font-mono">
-                        <span className="inline-flex items-center gap-1 truncate max-w-[220px]">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground font-mono">
+                        <span className="inline-flex items-center gap-1 min-w-0 max-w-[200px]">
                           <Globe className="h-3 w-3 shrink-0" aria-hidden />
                           <span className="truncate">{host}</span>
                         </span>
-                        {item.alternateUrls && item.alternateUrls.length > 0 && (
-                          <span className="rounded bg-muted px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground">
-                            另有 {item.alternateUrls[0]}
-                          </span>
-                        )}
-                        <span>全库 #{item.siteRank}</span>
-                        <span>类目 #{item.categoryRank}</span>
+                        <span className="whitespace-nowrap">全库 #{item.siteRank}</span>
+                        <span className="whitespace-nowrap">类目 #{item.categoryRank}</span>
                         {latencyMs !== null && (
-                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-                            <Activity className="h-3 w-3" aria-hidden />
+                          <span className="inline-flex whitespace-nowrap items-center gap-0.5 text-success-foreground">
+                            <Activity className="h-3 w-3 shrink-0" aria-hidden />
                             <span>{latencyMs}ms</span>
                           </span>
                         )}
                       </div>
-
-                      {item.site.description && (
-                        <p className="text-xs leading-relaxed text-muted-foreground line-clamp-2">
-                          {item.site.description}
-                        </p>
-                      )}
-
-                      {/* 常驻人话匹配摘要 + 有效维度得分微缩条（自动隐藏恒为 0 的空维度） */}
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted/35 px-2.5 py-1.5 text-[11px]">
-                        <span className="font-medium text-foreground">
-                          {item.matchSummary || (item.reasons ?? [])[0] || '多维综合匹配推荐'}
-                        </span>
-                        <div className="flex items-center gap-1.5 ml-auto" title="当前有效维度得分（点右侧「拆解」查看完整百分比）">
-                          {activeBreakdownDims.map((dim) => (
-                            <span key={dim.key} className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
-                              <span>{dim.label.slice(0, 2)}</span>
-                              <span className="font-mono font-semibold text-foreground">{item.breakdown[dim.key]}</span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* 共同标签 + 差异亮点 + 微反馈（👍 很像 / 👎 不相关） */}
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        {(item.sharedTags ?? []).slice(0, 3).map((t) => (
-                          <Link
-                            key={t}
-                            href={`/tags/${encodeURIComponent(tagSlug(t))}`}
-                            className="rounded-full border border-primary/25 bg-primary/8 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
-                          >
-                            #{t}
-                          </Link>
-                        ))}
-                        {uniqueTags.slice(0, 2).map((t) => (
-                          <span
-                            key={`u-${t}`}
-                            title="该替代站独有的特色标签"
-                            className="rounded-full border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground"
-                          >
-                            +{t}
-                          </span>
-                        ))}
-                        <div className="ml-auto inline-flex items-center gap-1 text-[10px]">
-                          <button
-                            type="button"
-                            aria-pressed={fbVote === 'up'}
-                            onClick={() => handleFeedback(item.site.id, 'up', item.site.title)}
-                            className={cn(
-                              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 transition-colors cursor-pointer',
-                              fbVote === 'up'
-                                ? 'border-primary bg-primary/15 text-primary font-semibold'
-                                : 'border-border/60 bg-background text-muted-foreground hover:text-foreground',
-                            )}
-                          >
-                            <ThumbsUp className="h-2.5 w-2.5" aria-hidden />
-                            <span>很像</span>
-                          </button>
-                          <button
-                            type="button"
-                            aria-pressed={fbVote === 'down'}
-                            onClick={() => handleFeedback(item.site.id, 'down', item.site.title)}
-                            className={cn(
-                              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 transition-colors cursor-pointer',
-                              fbVote === 'down'
-                                ? 'border-destructive/40 bg-destructive/15 text-destructive-text font-semibold'
-                                : 'border-border/60 bg-background text-muted-foreground hover:text-foreground',
-                            )}
-                          >
-                            <ThumbsDown className="h-2.5 w-2.5" aria-hidden />
-                            <span>不相关</span>
-                          </button>
-                        </div>
-                      </div>
                     </div>
                   </div>
 
-                  {/* 右侧：环形相似度仪表 + 完整操作条（加宽至 sm:w-60 防止拆解按钮孤行折行） */}
+                  {/* 右上角匹配分档与排位（固定右上，不挤压正文） */}
                   <div
-                    className={cn(
-                      'flex shrink-0 gap-2.5 border-t border-border/50 pt-2.5 sm:border-t-0 sm:pt-0',
-                      layout === 'ranked'
-                        ? 'flex-row items-center justify-between sm:w-60 sm:flex-col sm:items-end'
-                        : 'flex-row items-center justify-between sm:flex-col sm:items-end',
-                    )}
+                    className="flex shrink-0 items-center gap-1.5"
+                    title={`综合匹配指数 ${item.similarityPercent}%（点「拆解」查看各维度明细）`}
                   >
-                    {/* 分档 + 排位展示（消除大面积同分感；精确百分比在「拆解」中透明可见） */}
-                    <div
-                      className="flex items-center gap-2 sm:w-full sm:justify-end"
-                      title={`综合匹配指数 ${item.similarityPercent}%（点「拆解」查看各维度明细）`}
-                    >
-                      <span className={cn('inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold', tone.badge)}>
-                        {similarityTierLabel(item.similarityPercent)}
+                    <span className={cn('inline-flex whitespace-nowrap items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold', tone.badge)}>
+                      {similarityTierLabel(item.similarityPercent)}
+                    </span>
+                    <span className="hidden sm:inline-flex whitespace-nowrap items-center rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                      Top #{idx + 1}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 第 2 层：全宽内容区（属性徽章强制不拆字 + 简介 + 匹配摘要） */}
+                <div className="space-y-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {item.isSameBrand && (
+                      <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        <Building2 className="h-2.5 w-2.5 shrink-0" />
+                        <span>同品牌矩阵</span>
                       </span>
-                      <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
-                        Top #{idx + 1}
+                    )}
+                    {item.isOpenSource && (
+                      <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border border-success/35 bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success-foreground">
+                        <ShieldCheck className="h-2.5 w-2.5 shrink-0" />
+                        <span>开源</span>
                       </span>
+                    )}
+                    {decision.isTrending && (
+                      <Link
+                        href="/hot"
+                        title="近期趋势榜单热度飙升"
+                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-0.5 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/15"
+                      >
+                        <Flame className="h-2.5 w-2.5 shrink-0" aria-hidden />
+                        <span>近期上升最快</span>
+                      </Link>
+                    )}
+                    {decision.cnDirect && (
+                      <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-medium text-success-foreground">
+                        国内直连
+                      </span>
+                    )}
+                    {!item.isOpenSource && priceText && (
+                      <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-foreground">
+                        {priceText}
+                      </span>
+                    )}
+                    {decision.noLogin && (
+                      <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        免登录
+                      </span>
+                    )}
+                    {item.categoryName && (
+                      <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded-md bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        {item.categoryName}
+                      </span>
+                    )}
+                    {item.alternateUrls && item.alternateUrls.length > 0 && (
+                      <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded bg-muted/70 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                        另有 {item.alternateUrls[0]}
+                      </span>
+                    )}
+                  </div>
+
+                  {item.site.description && (
+                    <p className="text-xs leading-relaxed text-muted-foreground line-clamp-2">
+                      {item.site.description}
+                    </p>
+                  )}
+
+                  {/* 常驻人话匹配摘要 + 有效维度得分微缩条 */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-muted/35 px-2.5 py-1.5 text-[11px]">
+                    <span className="font-medium text-foreground">
+                      {item.matchSummary || (item.reasons ?? [])[0] || '多维综合匹配推荐'}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2" title="当前有效维度得分（点下方「拆解」查看完整百分比）">
+                      {activeBreakdownDims.map((dim) => (
+                        <span key={dim.key} className="inline-flex whitespace-nowrap items-center gap-0.5 text-[10px] text-muted-foreground">
+                          <span>{dim.label.slice(0, 2)}</span>
+                          <span className="font-mono font-semibold text-foreground tabular-nums">{item.breakdown[dim.key]}</span>
+                        </span>
+                      ))}
                     </div>
+                  </div>
+                </div>
 
-                    <div className="flex flex-wrap items-center justify-end gap-1">
-                      <Button asChild size="sm" variant="default" className="h-7 px-2 text-[11px] gap-1">
-                        <a
-                          href={safeHref(item.site.url)}
-                          target="_blank"
-                          rel={externalRel}
-                          aria-label={`访问 ${item.site.title} 官网`}
-                        >
-                          <span>访问</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </Button>
-
+                {/* 第 3 层：统一底栏（左：标签与微反馈；右：主动作按钮组，彻底杜绝遮挡与错位） */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    {(item.sharedTags ?? []).slice(0, 3).map((t) => (
+                      <Link
+                        key={t}
+                        href={`/tags/${encodeURIComponent(tagSlug(t))}`}
+                        className="whitespace-nowrap rounded-full border border-primary/25 bg-primary/8 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
+                      >
+                        #{t}
+                      </Link>
+                    ))}
+                    {uniqueTags.slice(0, 2).map((t) => (
+                      <span
+                        key={`u-${t}`}
+                        title="该替代站独有的特色标签"
+                        className="whitespace-nowrap rounded-full border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] text-muted-foreground"
+                      >
+                        +{t}
+                      </span>
+                    ))}
+                    <div className="inline-flex items-center gap-1 text-[10px]">
                       <button
                         type="button"
-                        onClick={() => toggleVsPick(item.site.id)}
-                        aria-pressed={isVsPicked}
-                        title={isVsPicked ? '已加入横评，点击移出' : `将「${item.site.title}」加入即时横评对比`}
+                        aria-pressed={fbVote === 'up'}
+                        onClick={() => handleFeedback(item.site.id, 'up', item.site.title)}
                         className={cn(
-                          'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-semibold transition-colors cursor-pointer',
-                          isVsPicked
-                            ? 'border-primary bg-primary/15 text-primary'
-                            : 'border-border/70 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
+                          'inline-flex whitespace-nowrap items-center gap-0.5 rounded-full border px-2 py-0.5 transition-colors cursor-pointer',
+                          fbVote === 'up'
+                            ? 'border-primary bg-primary/15 text-primary font-semibold'
+                            : 'border-border/60 bg-background text-muted-foreground hover:text-foreground',
                         )}
                       >
-                        <Scale className="h-3 w-3" />
-                        <span>{isVsPicked ? '已选' : 'VS'}</span>
+                        <ThumbsUp className="h-2.5 w-2.5 shrink-0" aria-hidden />
+                        <span>很像</span>
                       </button>
+                      <button
+                        type="button"
+                        aria-pressed={fbVote === 'down'}
+                        onClick={() => handleFeedback(item.site.id, 'down', item.site.title)}
+                        className={cn(
+                          'inline-flex whitespace-nowrap items-center gap-0.5 rounded-full border px-2 py-0.5 transition-colors cursor-pointer',
+                          fbVote === 'down'
+                            ? 'border-destructive/40 bg-destructive/15 text-destructive-text font-semibold'
+                            : 'border-border/60 bg-background text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <ThumbsDown className="h-2.5 w-2.5 shrink-0" aria-hidden />
+                        <span>不相关</span>
+                      </button>
+                    </div>
+                  </div>
 
-                      {onExploreSite ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => onExploreSite(host || item.site.title)}
-                          className="h-7 px-2 text-[11px] gap-1 cursor-pointer"
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                    <Button asChild size="sm" variant="default" className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap">
+                      <a
+                        href={safeHref(item.site.url)}
+                        target="_blank"
+                        rel={externalRel}
+                        aria-label={`访问 ${item.site.title} 官网`}
+                      >
+                        <span>访问</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    </Button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleVsPick(item.site.id)}
+                      aria-pressed={isVsPicked}
+                      title={isVsPicked ? '已加入横评，点击移出' : `将「${item.site.title}」加入即时横评对比`}
+                      className={cn(
+                        'inline-flex h-7 whitespace-nowrap items-center gap-1 rounded-md border px-2 text-[11px] font-semibold transition-colors cursor-pointer',
+                        isVsPicked
+                          ? 'border-primary bg-primary/15 text-primary'
+                          : 'border-border/70 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
+                      )}
+                    >
+                      <Scale className="h-3 w-3 shrink-0" />
+                      <span>{isVsPicked ? '已选' : 'VS'}</span>
+                    </button>
+
+                    {onExploreSite ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onExploreSite(host || item.site.title)}
+                        className="h-7 px-2 text-[11px] gap-1 whitespace-nowrap cursor-pointer"
+                        title={`以「${item.site.title}」为起点继续查相似站`}
+                      >
+                        <Radar className="h-3 w-3 text-primary shrink-0" />
+                        <span>找相似</span>
+                      </Button>
+                    ) : (
+                      <Button asChild size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1 whitespace-nowrap">
+                        <Link
+                          href={`/similar?q=${encodeURIComponent(host || item.site.title)}`}
                           title={`以「${item.site.title}」为起点继续查相似站`}
                         >
-                          <Radar className="h-3 w-3 text-primary" />
+                          <Radar className="h-3 w-3 text-primary shrink-0" />
                           <span>找相似</span>
-                        </Button>
-                      ) : (
-                        <Button asChild size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1">
-                          <Link
-                            href={`/similar?q=${encodeURIComponent(host || item.site.title)}`}
-                            title={`以「${item.site.title}」为起点继续查相似站`}
-                          >
-                            <Radar className="h-3 w-3 text-primary" />
-                            <span>找相似</span>
-                          </Link>
-                        </Button>
-                      )}
+                        </Link>
+                      </Button>
+                    )}
 
-                      <FavoriteButton
-                        site={{
-                          siteId: item.site.id,
+                    <FavoriteButton
+                      site={{
+                        siteId: item.site.id,
+                        title: item.site.title,
+                        href: item.site.url,
+                        icon: item.site.iconKey ?? undefined,
+                        description: item.site.description ?? undefined,
+                      }}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handlePinToCustom({
+                          id: item.site.id,
                           title: item.site.title,
-                          href: item.site.url,
-                          icon: item.site.iconKey ?? undefined,
-                          description: item.site.description ?? undefined,
-                        }}
-                      />
+                          url: item.site.url,
+                          iconKey: item.site.iconKey,
+                        })
+                      }
+                      aria-pressed={isPinned}
+                      title={isPinned ? '已固定到工作台收藏池，点击取消' : '固定到模块化工作台 DIY (/custom)'}
+                      className={cn(
+                        'inline-flex h-7 whitespace-nowrap items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors cursor-pointer',
+                        isPinned
+                          ? 'border-primary bg-primary/15 text-primary'
+                          : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      <Pin className="h-3 w-3 shrink-0" />
+                      <span className="hidden sm:inline">{isPinned ? '已固定' : '工作台'}</span>
+                    </button>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePinToCustom({
-                            id: item.site.id,
-                            title: item.site.title,
-                            url: item.site.url,
-                            iconKey: item.site.iconKey,
-                          })
-                        }
-                        aria-pressed={isPinned}
-                        title={isPinned ? '已固定到工作台收藏池，点击取消' : '固定到模块化工作台 DIY (/custom)'}
-                        className={cn(
-                          'inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors cursor-pointer',
-                          isPinned
-                            ? 'border-primary bg-primary/15 text-primary'
-                            : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        <Pin className="h-3 w-3" />
-                        <span className="hidden xl:inline">{isPinned ? '已固定' : '工作台'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleBreakdown(item.site.id)}
-                        aria-expanded={isExpanded}
-                        aria-label={isExpanded ? `收起 ${item.site.title} 相似度拆解` : `查看 ${item.site.title} 相似度拆解`}
-                        className="inline-flex h-7 items-center gap-0.5 rounded-md border border-border/70 bg-muted/40 px-1.5 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
-                      >
-                        <span>拆解</span>
-                        {isExpanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleBreakdown(item.site.id)}
+                      aria-expanded={isExpanded}
+                      aria-label={isExpanded ? `收起 ${item.site.title} 相似度拆解` : `查看 ${item.site.title} 相似度拆解`}
+                      className="inline-flex h-7 whitespace-nowrap items-center gap-0.5 rounded-md border border-border/70 bg-muted/40 px-2 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <span>拆解</span>
+                      {isExpanded ? <ChevronUp className="h-3 w-3 shrink-0" /> : <ChevronDown className="h-3 w-3 shrink-0" />}
+                    </button>
                   </div>
                 </div>
 

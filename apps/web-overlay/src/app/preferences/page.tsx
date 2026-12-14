@@ -179,7 +179,7 @@ export default function PreferencesPage() {
   const degrade = loadError === null ? null : profileDegradeNotice(loadError)
 
   return (
-    <Container className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
+    <Container as="main" id="main-content" className="space-y-5 pb-8 pt-3 sm:space-y-6 sm:pb-10 sm:pt-4">
       <CenterPageHeader
         title="我的偏好"
         icon={Sparkles}

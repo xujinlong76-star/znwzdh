@@ -209,6 +209,12 @@ function baselineFor(name: string): unknown | undefined {
 
 const contentCache = new Map<string, { data: unknown; expiresAt: number; degraded: boolean }>();
 const inflightReads = new Map<string, Promise<{ data: unknown; degraded: boolean }>>();
+// 缓存代次（F2-04）：invalidate 时递增，在途旧读完成时发现代次已变
+// 就不得回填缓存——此前写后失效被在途旧读覆盖，旧值再活一个 TTL。
+const cacheGenerations = new Map<string, number>();
+function cacheGeneration(path: string): number {
+  return cacheGenerations.get(path) ?? 0;
+}
 const CACHE_TTL_MS = 2500; // 2.5 秒极速微缓存
 const FAILURE_TTL_MS = 1_000;
 
@@ -225,9 +231,13 @@ export function invalidateContentCache(path?: string) {
   if (path) {
     contentCache.delete(path);
     inflightReads.delete(path);
+    cacheGenerations.set(path, cacheGeneration(path) + 1);
   } else {
     contentCache.clear();
     inflightReads.clear();
+    for (const key of cacheGenerations.keys()) {
+      cacheGenerations.set(key, cacheGeneration(key) + 1);
+    }
   }
 }
 
@@ -254,9 +264,16 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
     return (await existingInflight) as { data: T; degraded: boolean };
   }
 
+  const generationAtStart = cacheGeneration(path);
   const doRead = async (): Promise<{ data: T; degraded: boolean }> => {
     const name = basename(path);
     const baseline = baselineFor(name);
+    // 代次未变才允许回填（F2-04 在途旧读覆盖新写）
+    const fillCache = (data: unknown, ttlMs: number, degraded: boolean) => {
+      if (cacheGeneration(path) === generationAtStart) {
+        contentCache.set(path, { data, expiresAt: performance.now() + ttlMs, degraded });
+      }
+    };
 
     try {
       const data = await getAdapter().read(path);
@@ -264,7 +281,9 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
       if (data === null || data === undefined) {
         const res = (baseline ?? {}) as T;
-        contentCache.set(path, { data: res, expiresAt: performance.now() + ttl, degraded: true });
+        // 降级基线只缓存失败 TTL（F2-04）：此前 videos.json 基线
+        // 缓存满 60s，中枢恢复后仍长时间读基线。
+        fillCache(res, FAILURE_TTL_MS, true);
         return { data: res, degraded: true };
       }
 
@@ -277,10 +296,10 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
 
       if (baseline !== undefined && looksEmpty) {
         console.warn("[storage] 中枢返回了数据但内容为空，回退到构建期基线:", path);
-        contentCache.set(path, { data: baseline, expiresAt: performance.now() + ttl, degraded: true });
+        fillCache(baseline, FAILURE_TTL_MS, true);
         return { data: baseline as T, degraded: true };
       }
-      contentCache.set(path, { data, expiresAt: performance.now() + ttl, degraded: false });
+      fillCache(data, ttl, false);
       return { data: data as T, degraded: false };
     } catch (error) {
       const hubUnreachable = error instanceof StorageError && error.unreachable;
@@ -288,14 +307,15 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
         console.error("[storage] 读取失败，回退到构建期基线:", path, error);
       }
       const res = (baseline ?? {}) as T;
-      contentCache.set(path, { data: res, expiresAt: performance.now() + FAILURE_TTL_MS, degraded: true });
+      fillCache(res, FAILURE_TTL_MS, true);
       return { data: res, degraded: true };
     } finally {
-      inflightReads.delete(path);
+      // 只删自己的在途登记，别删失效后新发起的读
+      if (inflightReads.get(path) === inflightPromise) inflightReads.delete(path);
     }
   };
 
-  const inflightPromise = doRead();
+  const inflightPromise: Promise<{ data: T; degraded: boolean }> = doRead();
   inflightReads.set(path, inflightPromise as Promise<{ data: unknown; degraded: boolean }>);
   return await inflightPromise;
 }
@@ -501,8 +521,19 @@ export async function commitFile(
       if (error instanceof StorageError && error.status === 409) {
         throw error;
       }
+      // 确定性错误不重试（F2-13）：400/401/403/404/422 重放同一
+      // 请求结果不变，只会放大中枢压力并拖慢失败反馈。
+      if (
+        error instanceof StorageError
+        && error.status !== undefined
+        && [400, 401, 403, 404, 422].includes(error.status)
+      ) {
+        throw error;
+      }
       if (attempt < retryCount) {
-        await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+        // 指数退避（400ms→800ms→1.6s）：此前线性 400*attempt 短于
+        // 中枢熔断冷静期，重试大概率撞同一熔断窗口。
+        await new Promise((resolve) => setTimeout(resolve, 400 * 2 ** (attempt - 1)));
         continue;
       }
     }

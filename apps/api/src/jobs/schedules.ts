@@ -98,7 +98,14 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   favorite_ask_backfill: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   // 采集候选 AI shadow 审核：每小时标注未审核候选，只写决策与证据、不自动放行
   crawl_moderate: { cron: "HOURLY", timeoutMs: 300_000, maxConcurrency: 1 },
-  crawl_sources: { cron: "HOURLY", timeoutMs: 300_000, maxConcurrency: 1 },
+  /**
+   * 旧采集管线（F2-01 收敛第 3 步）：停排期，单一管线收敛到
+   * crawl_fetch。handler 保留供手动触发排空存量 url-queue 任务
+   * （source=`crawl:<id>`），新发现全部由 crawl_fetch 生产。
+   * 存量排空且连续两轮 overview 无 queued 的 crawl: 任务后，
+   * 再删 handler 与 kind（另开 PR，需确认无存量）。
+   */
+  crawl_sources: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   /**
    * 插件包 URL 体检（P14-B 自文件队列迁入）：手动入队、绝不自动调度。
    * 预算按 200 条 × 探活超时上限给到 30 分钟；预算到点收 failed 后

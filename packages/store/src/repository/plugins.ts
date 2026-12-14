@@ -2839,7 +2839,10 @@ export async function reportPluginReview(
 /** 市场漏斗：按日聚合客户端埋点 + 服务端安装结果；缺失日期补 0 */
 export async function getPluginFunnel(repo: Repository, days = 30): Promise<PluginFunnelMetrics> {
   const span = Math.min(90, Math.max(1, Math.trunc(days)));
-  const since = Date.now() - span * 24 * 60 * 60 * 1000;
+  // since 对齐 series 首日 UTC 零点：按 now-span 天取数会多算第 span+1 天，
+  // 那些事件计入 totals 却不进 series，sum(series) < totals 自相矛盾。
+  const nowDate = new Date();
+  const since = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate() - (span - 1));
   const dayExpr =
     repo.db.dialect === "pg"
       ? "to_char(to_timestamp(created_at / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')"
@@ -2914,7 +2917,9 @@ export async function getPluginInstallTrend(
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
   const span = Math.min(90, Math.max(1, Math.trunc(days)));
-  const since = Date.now() - span * 24 * 60 * 60 * 1000;
+  // 同 getPluginFunnel：since 对齐 series 首日 UTC 零点，total 与 series 同窗。
+  const nowDate = new Date();
+  const since = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate() - (span - 1));
   const dayExpr =
     repo.db.dialect === "pg"
       ? "to_char(to_timestamp(created_at / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')"

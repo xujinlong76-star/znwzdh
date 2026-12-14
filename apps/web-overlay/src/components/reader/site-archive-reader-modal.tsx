@@ -12,7 +12,8 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { safeHref } from '@/lib/safe-url'
-import { buildExportableArchiveHtml } from '@/lib/sanitize'
+// 注意：净化模块必须动态 import（见 @/lib/sanitize-client 头注释），
+// 这里不静态引入任何 sanitize 入口，否则 jsdom 会回到详情页首屏。
 import {
   BookOpen,
   Download,
@@ -145,10 +146,15 @@ export function SiteArchiveReaderModal({
   })
 
   // SingleFile 离线文件下载 (.html)
-  const handleDownloadSingleFile = () => {
+  const handleDownloadSingleFile = async () => {
     if (!archive) return
     // R12：导出前经唯一净化入口 lib/sanitize.ts（DOMPurify + CSP meta），
     // 不再直接 Blob 导出原始 htmlContent（快照正则清洗可被 mXSS 绕过）。
+    // 必须动态 import：isomorphic-dompurify 在模块加载时就 new JSDOM()，
+    // 静态引入会让「净化器 + Node 垫片」整块进入详情页首屏 chunk（线上实测该路径
+    // 会带出 400KB 级打包体积，且垫片里的 eval 会被本站 CSP 拦截并持续上报）。
+    // 改成按需加载后，只有真的点「下载离线文档」才下载这块。
+    const { buildExportableArchiveHtml } = await import('@/lib/sanitize')
     const blob = new Blob([buildExportableArchiveHtml(archive.htmlContent || '')], { type: 'text/html;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')

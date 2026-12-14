@@ -64,6 +64,13 @@ export default function NotFound() {
   useEffect(() => {
     setMounted(true)
   }, [])
+  /*
+    404 的标签页标题：Next 16 的 not-found.tsx 不接受 metadata 导出（试过拆服务端壳
+    导出 metadata，线上 <title> 仍是站点默认值）。这里改用组件内 <title>：React 19 会
+    把它提升进 <head>，且排在根布局默认 title 之前 —— 浏览器按「第一个 title」定文档标题，
+    所以标签页会显示下面的文案；SSR 阶段就生效，不依赖 JS 与 hydration 时序。
+    404 是 noindex，重复 title 只影响本页，不影响收录。
+  */
   // 静态预渲染 _not-found.html 时 usePathname() 会返回 '/_not-found'，
   // 真实 404 路径在客户端水合时与静态 HTML 不一致会触发 React #418 水合报错；
   // 仅在客户端挂载后展示真实路径，且屏蔽内部占位 '/_not-found'。
@@ -73,6 +80,7 @@ export default function NotFound() {
 
   return (
     <main id="main-content" className="flex flex-col items-center justify-center min-h-[80vh] p-4 text-center">
+      <title>页面不存在（404）· 山羊胡导航</title>
       <div className="max-w-2xl w-full p-6 sm:p-8 rounded-3xl border border-border/80 glass-surface shadow-xl space-y-6 animate-in fade-in zoom-in-95 duration-200">
         <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mx-auto shadow-xs">
           <Compass className="w-8 h-8 animate-pulse" />

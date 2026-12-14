@@ -82,7 +82,10 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
 import { SitePromptTemplates } from '@/components/site-prompt-templates'
-import { getFacetOptionLabel } from '@navhub/core'
+// 深引用而不是包根：@navhub/core 的 index 桶会导出 password.ts（import node:crypto），
+// 客户端组件从包根取任何一个函数，都会把整桶连同 crypto-browserify 垫片（约 403KB）打进首屏 chunk。
+// 这里只需要 facets 里的 getFacetOptionLabel，走 ./facets 子路径导出（packages/core 已声明）。
+import { getFacetOptionLabel } from '@navhub/core/facets'
 import type { SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'

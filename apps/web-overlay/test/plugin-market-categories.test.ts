@@ -170,8 +170,10 @@ describe('接线：分类着陆页（P2-2）', () => {
   it('空 kind 不给死链：总数为 0 时只出「暂无插件」纯文本', () => {
     expect(page).toContain('暂无插件')
     expect(page).toContain('该类型暂无已发布插件')
-    // 总数走 /api/plugins?kind=…&limit=1 的 total，不是写死数字
-    expect(page).toContain("hubGet<HubPluginsResponse>(`/api/plugins?kind=${kind}&limit=1`, 60)")
+    // 总数走 /api/plugins?kind=…&limit=1 的 total，不是写死数字。
+    // 2026-12-15 收口：缓存 TTL 已由 Cache Components 改造挪到数据层（此处传 0），
+    // 断言只锁 URL 与 limit=1 口径，不再绑死第二个参数。
+    expect(page).toContain("hubGet<HubPluginsResponse>(`/api/plugins?kind=${kind}&limit=1`")
     expect(page).toContain('loadKindTotals')
   })
 

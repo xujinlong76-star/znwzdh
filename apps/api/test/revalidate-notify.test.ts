@@ -8,7 +8,7 @@
  *  ③ web 侧非 2xx 只返回 false，不抛错；
  *  ④ 网络异常/超时同样只返回 false —— 通知失败不能影响写入。
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   notifyWebRevalidate,
   resolveRevalidateUrl,
@@ -33,6 +33,10 @@ describe('revalidate-notify', () => {
   afterEach(() => {
     process.env = { ...ORIGINAL_ENV }
     vi.restoreAllMocks()
+  })
+
+  afterAll(() => {
+    vi.resetModules()
   })
 
   it('未配置密钥时静默跳过，不发起任何请求', async () => {

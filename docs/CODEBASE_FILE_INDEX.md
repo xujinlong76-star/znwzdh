@@ -83,15 +83,15 @@
 | :--- | ---: |
 | `.github/CODEOWNERS` | 61 |
 | `.github/codeql/codeql-config.yml` | 44 |
-| `.github/dependabot.yml` | 55 |
+| `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1293 |
-| `.github/workflows/diy-layout-e2e.yml` | 134 |
-| `.github/workflows/indexnow.yml` | 136 |
-| `.github/workflows/links-pr.yml` | 76 |
-| `.github/workflows/links-weekly.yml` | 114 |
-| `.github/workflows/responsive-nightly.yml` | 56 |
-| `.github/workflows/seo-audit-weekly.yml` | 66 |
+| `.github/workflows/ci.yml` | 1317 |
+| `.github/workflows/diy-layout-e2e.yml` | 136 |
+| `.github/workflows/indexnow.yml` | 138 |
+| `.github/workflows/links-pr.yml` | 78 |
+| `.github/workflows/links-weekly.yml` | 116 |
+| `.github/workflows/responsive-nightly.yml` | 58 |
+| `.github/workflows/seo-audit-weekly.yml` | 68 |
 | `.github/workflows/video-harvest.yml` | 111 |
 | `.github/workflows/video-health-sweep.yml` | 198 |
 
@@ -4086,7 +4086,7 @@
 | `docker/Dockerfile.web` | 109 |
 | `docker/Dockerfile.web.slim` | 83 |
 | `docker/docker-compose.standard.yml` | 138 |
-| `docker/docker-compose.yml` | 406 |
+| `docker/docker-compose.yml` | 408 |
 | `docker/entrypoint-web-standalone.sh` | 15 |
 | `docker/entrypoint-web.sh` | 29 |
 | `docker/entrypoint.sh` | 57 |

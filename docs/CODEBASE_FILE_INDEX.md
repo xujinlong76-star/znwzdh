@@ -248,7 +248,7 @@
 | `apps/api/src/routes/jobs.ts` | 628 |
 | `apps/api/src/routes/link-health.ts` | 131 |
 | `apps/api/src/routes/me-scenes.ts` | 83 |
-| `apps/api/src/routes/me.ts` | 2099 |
+| `apps/api/src/routes/me.ts` | 2103 |
 | `apps/api/src/routes/navsphere.ts` | 304 |
 | `apps/api/src/routes/plugin-audit-jobs.ts` | 215 |
 | `apps/api/src/routes/plugin-audit.ts` | 2048 |

@@ -1287,10 +1287,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       const identity = requestIdentityOf(req as never);
       if (!identity) return sendError(reply, 401, "UNAUTHORIZED", "缺少登录身份");
       const canonical = await ctx.repo.resolveIdentity(identity);
+      // 逐字段 catch + limit 钳制：任一字段非法只丢该字段，不要整份
+      // safeParse 失败后静默回落第一页（翻页拿到重复页且无信号）。
       const query = z
         .object({
-          limit: z.coerce.number().int().min(1).max(50).optional(),
-          offset: z.coerce.number().int().min(0).optional(),
+          limit: z.coerce.number().int().min(1).transform((v) => Math.min(v, 50)).optional().catch(undefined),
+          offset: z.coerce.number().int().min(0).optional().catch(undefined),
           // Keyset 游标（M12）：传了就走 WHERE id > (?) 谓词，不再 OFFSET。
           // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
           cursor: z.string().max(4096).optional(),
@@ -1510,11 +1512,13 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     const identity = requestIdentityOf(req as never);
     if (!identity) return sendError(reply, 401, "UNAUTHORIZED", "缺少登录身份");
     const canonical = await ctx.repo.resolveIdentity(identity);
+    // unread 不能用 z.coerce.boolean()：字符串 "false"/"0" 会被转成 true，
+    // ?unread=false 反而只看未读。逐字段 catch 同 visits：非法字段只丢自己。
     const query = z
       .object({
-        limit: z.coerce.number().int().min(1).max(50).optional(),
-        offset: z.coerce.number().int().min(0).optional(),
-        unread: z.coerce.boolean().optional(),
+        limit: z.coerce.number().int().min(1).transform((v) => Math.min(v, 50)).optional().catch(undefined),
+        offset: z.coerce.number().int().min(0).optional().catch(undefined),
+        unread: z.enum(["1", "true", "0", "false"]).transform((v) => v === "1" || v === "true").optional().catch(undefined),
         // Keyset 游标（M12）：传了就走 WHERE (created_at,id) 谓词，不再 OFFSET。
         // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
         cursor: z.string().max(4096).optional(),

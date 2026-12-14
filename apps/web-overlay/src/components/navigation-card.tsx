@@ -43,6 +43,7 @@ import { safeHref } from '@/lib/safe-url'
 import { SiteCard } from '@/components/site-card'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
+import { compactDecisionBadge } from '@/lib/site-decision-badges'
 import { cleanCardDescription } from '@/lib/card-description'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
 import type { SiteCardSignal } from '@/lib/site-signals' 
@@ -413,6 +414,21 @@ export const NavigationCard = function NavigationCard({
    * 时不渲染任何徽标位、不占位、不写“检测中”——与移除前的无徽标视觉一致。
    */
   const healthState = siteHealthState(item.health)
+  const decisionBadge = compactDecisionBadge(item)
+  const decisionBadgeNode = decisionBadge ? (
+    <span
+      title={decisionBadge.title}
+      data-testid="card-decision-badge"
+      className={cn(
+        'inline-flex items-center shrink-0 rounded-full border px-1.5 py-px text-[10px] font-medium leading-tight',
+        decisionBadge.tone === 'success' && 'bg-success/10 text-success-foreground border-success/20',
+        decisionBadge.tone === 'info' && 'bg-primary/10 text-primary border-primary/20',
+        decisionBadge.tone === 'muted' && 'bg-muted text-muted-foreground border-border/60',
+      )}
+    >
+      {decisionBadge.label}
+    </span>
+  ) : null
   const hasSignalMeta = Boolean(signal && (signal.pricing || signal.categoryRank))
   const signalMetaNode = hasSignalMeta ? (
     <SiteSignalMeta signal={signal!} includeHealth={false} />
@@ -1152,7 +1168,7 @@ export const NavigationCard = function NavigationCard({
         titleExtra={
           healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
             <CardHealthBadge href={item.href} health={item.health} state={healthState} />
-          ) : undefined
+          ) : decisionBadgeNode ?? undefined
         }
         description={
           effectiveCardElements.showDescription
@@ -1455,7 +1471,7 @@ export const NavigationCard = function NavigationCard({
             titleExtra={
               healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
                 <CardHealthBadge href={item.href} health={item.health} state={healthState} />
-              ) : undefined
+              ) : decisionBadgeNode ?? undefined
             }
             description={
               effectiveCardElements.showDescription

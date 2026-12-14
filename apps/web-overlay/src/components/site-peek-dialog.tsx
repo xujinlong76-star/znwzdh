@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import type { NavigationSubItem, SiteAction, SiteLiveMetrics, SiteRelation } from '@/types/navigation'
 import {
   Dialog,
@@ -11,7 +12,15 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { SiteFavicon } from '@/components/site-favicon'
-import { ExternalLink, Star, Sparkles, Zap, ArrowRight, Eye, EyeOff, Search, AlertTriangle, History, Pin, Copy, FileText, Activity, Check, Loader2, ArrowLeft, RefreshCw, Layers } from 'lucide-react'
+import { ExternalLink, Star, Sparkles, Zap, ArrowRight, Eye, EyeOff, Search, AlertTriangle, History, Pin, Copy, FileText, Activity, Check, Loader2, ArrowLeft, RefreshCw, Layers, PlayCircle } from 'lucide-react'
+import { formatDuration } from '@/lib/video-format'
+import { matchVideosForTool, type LinkableVideoEntry } from '@/lib/tool-video-linker'
+import {
+  isProxyRequiredSite,
+  markSiteUserBlocked,
+  unmarkSiteUserBlocked,
+  useNetworkMode,
+} from '@/lib/network-mode'
 import { useToast } from '@/components/ui/use-toast'
 import { copyText } from '@/lib/clipboard'
 import { pinSiteToWorkbench } from '@/lib/modular/workbench-bridge'
@@ -38,6 +47,37 @@ import {
   SITE_REPORT_KINDS,
   type SiteReportKind,
 } from '@/lib/site-report'
+
+let cachedVideoIndexPromise: Promise<LinkableVideoEntry[]> | null = null
+function loadVideoIndexOnce(): Promise<LinkableVideoEntry[]> {
+  if (!cachedVideoIndexPromise) {
+    cachedVideoIndexPromise = fetch('/api/videos?view=index')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const list: LinkableVideoEntry[] = []
+        const cats = Array.isArray(data?.navigationItems) ? data.navigationItems : []
+        for (const c of cats) {
+          if (c?.enabled === false) continue
+          for (const it of c?.items || []) {
+            if (it && it.enabled !== false && it.hasVideoConfig && it.id && it.title) {
+              list.push({ id: it.id, title: it.title, durationSec: it.durationSec })
+            }
+          }
+          for (const sub of c?.subCategories || []) {
+            if (sub?.enabled === false) continue
+            for (const it of sub?.items || []) {
+              if (it && it.enabled !== false && it.hasVideoConfig && it.id && it.title) {
+                list.push({ id: it.id, title: it.title, durationSec: it.durationSec })
+              }
+            }
+          }
+        }
+        return list
+      })
+      .catch(() => [])
+  }
+  return cachedVideoIndexPromise
+}
 
 /** 平替列表骨架屏：3 行，结构与真实卡片一一对应（40×40 图标 / 标题+徽标 / 两行描述 / 32×32 外链位） */
 function AlternativesSkeleton() {
@@ -86,9 +126,9 @@ function SimilarityBadge({
   const percent = Math.min(99, Math.max(1, Math.round(alt.score * 100)))
   const toneClass =
     percent >= 65
-      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+      ? 'bg-success/10 text-success-foreground border-success/20'
       : percent >= 60
-        ? 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20'
+        ? 'bg-primary/10 text-primary border-primary/20'
         : 'bg-muted text-muted-foreground border-transparent'
   return (
     <span
@@ -107,10 +147,12 @@ function SimilarityBadge({
  */
 function AlternativeRow({
   alt,
+  currentSiteId,
   strategy,
   onInspect,
 }: {
   alt: AlternativeSite
+  currentSiteId: string
   strategy: AlternativesStrategy | null
   onInspect: (alt: AlternativeSite) => void
 }) {
@@ -156,19 +198,29 @@ function AlternativeRow({
           )}
         </span>
       </button>
-      <Button
-        size="icon"
-        variant="ghost"
-        className="h-11 w-11 rounded-lg shrink-0"
-        onClick={() => {
-          if (!isSafeHttpUrl(alt.url)) return
-          window.open(alt.url, '_blank', 'noopener,noreferrer')
-        }}
-        title={`直达 ${alt.title}`}
-        aria-label={`访问 ${alt.title}`}
-      >
-        <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-foreground" aria-hidden />
-      </Button>
+      <div className="flex items-center gap-1 shrink-0">
+        <Link
+          href={`/compare?ids=${encodeURIComponent(currentSiteId)},${encodeURIComponent(alt.id)}`}
+          className="inline-flex h-8 items-center justify-center rounded-lg border border-border/70 bg-muted/40 px-2 text-[10px] font-semibold text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary transition-colors"
+          title={`将当前站点与 ${alt.title} 横向对比`}
+          data-testid="alt-vs-compare-link"
+        >
+          VS
+        </Link>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-11 w-11 rounded-lg shrink-0"
+          onClick={() => {
+            if (!isSafeHttpUrl(alt.url)) return
+            window.open(alt.url, '_blank', 'noopener,noreferrer')
+          }}
+          title={`直达 ${alt.title}`}
+          aria-label={`访问 ${alt.title}`}
+        >
+          <ExternalLink className="w-3 h-3 text-muted-foreground group-hover:text-foreground" aria-hidden />
+        </Button>
+      </div>
     </div>
   )
 }
@@ -223,6 +275,7 @@ export function SitePeekDialog({
 }: SitePeekDialogProps) {
   const { toast } = useToast()
   const { removeFeature } = useFeatureMask()
+  const { isCnDirectOnly, userBlockedIds, setMode: setNetworkMode } = useNetworkMode()
   /**
    * 平替连跳（2026-12-13）：抽屉里点一个平替 → 原地换成那个站的速览，
    * 并把上一站压栈，顶部给出「返回上一站」。overrideItem 为 null 时
@@ -328,6 +381,11 @@ export function SitePeekDialog({
   const [reportContact, setReportContact] = useState('')
   const [reportSubmitting, setReportSubmitting] = useState(false)
   const [reportError, setReportError] = useState<string | null>(null)
+  // P0-C：轻量真相反馈（真免费 / 实际已收费 / 国内打不开），本机去重记录并支持一键填报异常
+  type TruthVoteKey = 'free_ok' | 'actually_paid' | 'cn_blocked'
+  const [truthVote, setTruthVote] = useState<TruthVoteKey | null>(null)
+  // P1-A：站内高相关上手教程视频（懒拉一次索引缓存，客户端精准匹配）
+  const [linkedVideos, setLinkedVideos] = useState<LinkableVideoEntry[]>([])
   const [radar, setRadar] = useState<{
     summary: string
     pricingType: string
@@ -413,12 +471,19 @@ export function SitePeekDialog({
       setVisualUrl(null)
       setVisualLoading(false)
       setSiteDetail(null)
+      setLinkedVideos([])
       return
     }
     // 打开某个站时读回它在本机的标记（上面刚清成 false；不读回等于本机标记形同虚设）
     try {
       const marked = window.localStorage.getItem(`navhub:reported-broken:${item.id}`)
       if (marked) setHasReportedBroken(true)
+      const savedVote = window.localStorage.getItem(`navhub:truth-vote:${item.id}`)
+      if (savedVote === 'free_ok' || savedVote === 'actually_paid' || savedVote === 'cn_blocked') {
+        setTruthVote(savedVote)
+      } else {
+        setTruthVote(null)
+      }
     } catch { /* 读不到本机存储就当没标记 */ }
     let cancelled = false
     // U-36：按站懒取重字段（actions/relations/liveMetrics/workspaces）
@@ -437,6 +502,12 @@ export function SitePeekDialog({
       .catch(() => {
         // 取不到就按 item 自带值渲染（与改造前一致），不报错
       })
+    // P1-A：精准匹配站内上手教程视频（仅命中高置信结果时展示）
+    void loadVideoIndexOnce().then((allVids) => {
+      if (!cancelled) {
+        setLinkedVideos(matchVideosForTool({ title: item.title, href: item.href }, allVids, 3))
+      }
+    })
     return () => {
       cancelled = true
     }
@@ -1132,23 +1203,135 @@ export function SitePeekDialog({
                 重试
               </Button>
             </div>
-          ) : alternatives.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {alternatives.map((alt) => (
-                <AlternativeRow
-                  key={alt.id}
-                  alt={alt}
-                  strategy={alternativesStrategy}
-                  onInspect={handleInspectAlternative}
-                />
-              ))}
-            </div>
-          ) : (
+          ) : alternatives.length > 0 ? (() => {
+            const visibleAlts = isCnDirectOnly
+              ? alternatives.filter(
+                  (alt) =>
+                    !isProxyRequiredSite(
+                      { id: alt.id, title: alt.title, href: alt.url, description: alt.description, tags: alt.tags },
+                      userBlockedIds,
+                    ),
+                )
+              : alternatives
+            const hiddenAltCount = alternatives.length - visibleAlts.length
+            return (
+              <div className="space-y-2">
+                {visibleAlts.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {visibleAlts.map((alt) => (
+                      <AlternativeRow
+                        key={alt.id}
+                        alt={alt}
+                        currentSiteId={item.hubId ?? item.id}
+                        strategy={alternativesStrategy}
+                        onInspect={handleInspectAlternative}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                {hiddenAltCount > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground">
+                    <span>已按「仅国内直连」隐藏 {hiddenAltCount} 个需海外网络平替</span>
+                    <button
+                      type="button"
+                      onClick={() => setNetworkMode('all')}
+                      className="font-medium text-primary hover:underline cursor-pointer"
+                    >
+                      切换为全部站点
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })() : (
             <div className="p-4 rounded-xl border border-dashed border-border/60 text-center text-xs text-muted-foreground bg-muted/10">
               暂无同类平替收录，欢迎投稿补充优质替代工具
             </div>
           )}
         </div>
+
+        {/* P0-C：实测真相轻投票（直击假免费/需魔法痛点，点异常项可顺手展开上报） */}
+        <div
+          data-testid="site-truth-votes"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-2 text-xs"
+        >
+          <span className="text-[11px] text-muted-foreground">实测体验如何？帮后来者避坑：</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([
+              { key: 'free_ok', label: '✅ 实测免费/可用' },
+              { key: 'actually_paid', label: '💸 实际已收费' },
+              { key: 'cn_blocked', label: '🚧 国内打不开' },
+            ] as const).map((opt) => {
+              const active = truthVote === opt.key
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setTruthVote(opt.key)
+                    try {
+                      window.localStorage.setItem(`navhub:truth-vote:${item.id}`, opt.key)
+                    } catch { /* ignore */ }
+                    if (opt.key === 'cn_blocked') {
+                      markSiteUserBlocked(item.id)
+                    } else if (opt.key === 'free_ok') {
+                      unmarkSiteUserBlocked(item.id)
+                    }
+                    toast({
+                      title: `已记录实测反馈：${opt.label}`,
+                      description:
+                        opt.key === 'cn_blocked'
+                          ? '已加入本机不可直连清单，开启「仅国内直连」时将自动隐藏。'
+                          : opt.key === 'free_ok'
+                            ? '感谢实测核验，帮助更多用户放心使用。'
+                            : '如需同步给平台复核修正，可点击下方「反馈失效」补充详情。',
+                    })
+                  }}
+                  className={
+                    active
+                      ? 'rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors cursor-pointer'
+                      : 'rounded-full border border-border/70 bg-background px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors cursor-pointer'
+                  }
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* P1-A：站内精选上手教程（工具库 ↔ 视频库双向联动，仅在精准命中时展示） */}
+        {linkedVideos.length > 0 && (
+          <div data-testid="peek-linked-videos" className="mt-4 space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <PlayCircle className="w-3.5 h-3.5 text-primary" />
+                <span>站内实战上手教程</span>
+              </span>
+              <span className="text-[11px] text-muted-foreground">{linkedVideos.length} 节精选视频</span>
+            </div>
+            <div className="space-y-1.5">
+              {linkedVideos.map((vid) => (
+                <Link
+                  key={vid.id}
+                  href={`/videos/player?id=${encodeURIComponent(vid.id)}`}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-card px-3 py-2 text-xs hover:border-primary/40 hover:bg-accent/40 transition-colors"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <PlayCircle className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span className="truncate font-medium text-foreground">{vid.title}</span>
+                  </span>
+                  {vid.durationSec ? (
+                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {formatDuration(vid.durationSec)}
+                    </span>
+                  ) : null}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* 实时沙箱速览切换 */}
         <div className="mt-4 pt-3.5 border-t border-border/50">

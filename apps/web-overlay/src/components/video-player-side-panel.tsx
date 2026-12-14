@@ -73,6 +73,7 @@ interface VideoPlayerSidePanelProps {
   onOpenCaptionImport: () => void
   notesList: VideoStudyNote[]
   handleExportNotes: () => void
+  onCopyObsidianNotes?: () => void
   setShowNoteDialog: (open: boolean) => void
   historyList: ReturnType<typeof useVideoPlayerState>['historyList']
 }
@@ -90,7 +91,7 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
     codeMilestones, danmakuList, transcriptList, filteredTranscript,
     transcriptSearchQuery, setTranscriptSearchQuery, handleExportTranscript, captionSource,
     importedCaptionCount, onOpenCaptionImport, notesList,
-    handleExportNotes, setShowNoteDialog, historyList,
+    handleExportNotes, onCopyObsidianNotes, setShowNoteDialog, historyList,
   } = props
 
   // 脑图只在有真实章节派生的数据时才有内容（父组件对无真实章节的视频回空根）：
@@ -487,9 +488,23 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                         共 {notesList.length} 条笔记
                                     </span>
                                     {notesList.length > 0 && (
-                                        <Button size="sm" variant="outline" className="h-7 text-xs px-2 gap-1" onClick={handleExportNotes}>
-                                            <Download className="w-3 h-3" /> 导出 Markdown
-                                        </Button>
+                                        <div className="flex items-center gap-1.5">
+                                            {onCopyObsidianNotes && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-7 text-xs px-2 gap-1"
+                                                    onClick={onCopyObsidianNotes}
+                                                    title="复制带时间戳回链的 Obsidian / Notion Markdown"
+                                                    data-testid="copy-obsidian-notes-btn"
+                                                >
+                                                    <Copy className="w-3 h-3" /> 复制 Obsidian
+                                                </Button>
+                                            )}
+                                            <Button size="sm" variant="outline" className="h-7 text-xs px-2 gap-1" onClick={handleExportNotes}>
+                                                <Download className="w-3 h-3" /> 导出 MD
+                                            </Button>
+                                        </div>
                                     )}
                                 </div>
                                 {notesList.length === 0 ? (

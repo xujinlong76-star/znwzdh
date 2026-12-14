@@ -20,7 +20,18 @@ import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
-import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Radar, Maximize2 } from 'lucide-react'
+import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Radar, Maximize2, Copy } from 'lucide-react'
+import { SearchClientCache, sharedSearchCache } from '@/lib/search-client-cache'
+import { isProxyRequiredSite, useNetworkMode } from '@/lib/network-mode'
+import {
+  compactDecisionBadge,
+  DECISION_FILTER_OPTIONS,
+  EMPTY_DECISION_FILTERS,
+  hasActiveDecisionFilter,
+  matchesDecisionFilters,
+  type DecisionFilterKey,
+  type DecisionFilterState,
+} from '@/lib/site-decision-badges'
 import { Button } from '@/registry/new-york/ui/button'
 import { recordLocalSearchHistory } from '@/lib/search-history-record'
 import {
@@ -383,6 +394,11 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    * 并用 aria-activedescendant 把高亮项告知读屏。
    */
   const [activeIndex, setActiveIndex] = useState(-1)
+  const { isCnDirectOnly, userBlockedIds, setMode: setNetworkMode } = useNetworkMode()
+  const [paletteDecisionFilters, setPaletteDecisionFilters] = useState<DecisionFilterState>(EMPTY_DECISION_FILTERS)
+  const togglePaletteDecisionFilter = useCallback((key: DecisionFilterKey) => {
+    setPaletteDecisionFilters((prev) => ({ ...prev, [key]: !prev[key] }))
+  }, [])
   const [hits, setHits] = useState<HubSearchHit[]>([])
   /** 统一搜索：同一关键词同时召回插件市场条目 */
   const [pluginHits, setPluginHits] = useState<HubPluginSearchResponse | null>(null)
@@ -841,11 +857,36 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
     setLoadingMore(false)
     if (!q) {
       setLoading(false)
+      setPaletteDecisionFilters(EMPTY_DECISION_FILTERS)
       offsetRef.current = 0
       return
     }
     // 新查询 = 回到第一页（offsetRef 不进依赖，否则追加页会触发重查）
     offsetRef.current = 0
+    const cacheKey = SearchClientCache.buildKey(q, categoryId)
+    const canUseCache = retryToken === 0 && (nocorrectQuery === null || nocorrectQuery !== q)
+    const cachedRes = canUseCache ? sharedSearchCache.get(cacheKey) : null
+    if (cachedRes) {
+      setHits(cachedRes.hits)
+      setDegraded(Boolean(cachedRes.degraded))
+      setSemanticAvailable(cachedRes.semanticAvailable)
+      setHasMore(Boolean(cachedRes.hasMore))
+      setSuggestions(cachedRes.suggestions ?? [])
+      setPopular(cachedRes.popular ?? [])
+      setRelationHits(cachedRes.relationHits ?? [])
+      setInferredFacets(cachedRes.inferredFacets ?? {})
+      setInferredTag(cachedRes.inferredTag)
+      setInferredCategory(cachedRes.inferredCategory)
+      setExcludedTerms(cachedRes.excludedTerms ?? [])
+      setDidYouMean(cachedRes.didYouMean)
+      setCorrection(cachedRes.correction)
+      setQueryExpansion(cachedRes.queryExpansion ?? [])
+      setFallbackHint(cachedRes.fallback)
+      setRelaxedFacets(cachedRes.relaxedFacets)
+      offsetRef.current = cachedRes.hits.length
+      setLoading(false)
+      return
+    }
     setLoading(true)
     // 组词完成后的那一次查询不等待 200ms 防抖、立即检索（§5.2-2：用户已
     // 明确完成输入，等 200ms 是可感知的卡顿）；其余查询仍走 200ms 防抖。
@@ -886,6 +927,9 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
       void searchSites({ q, limit: 12, categoryId, identity, nocorrect: nocorrectQuery !== null && nocorrectQuery === q }, controller.signal)
         .then((res) => {
           if (controller.signal.aborted || activeQueryRef.current !== q) return
+          if (!res.degraded && (nocorrectQuery === null || nocorrectQuery !== q)) {
+            sharedSearchCache.set(cacheKey, res)
+          }
           setHits(res.hits)
           setDegraded(Boolean(res.degraded))
           setSemanticAvailable(res.semanticAvailable)
@@ -1594,9 +1638,49 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
    * 原始 hits 只留给分页（offset / loadMore）与 pruned 回忆，不参与渲染与键盘导航。
    */
   const rankedHits = useMemo(() => rankSearchHits(hits, query), [hits, query])
-  const displayHits = rankedHits.ordered
+  const { displayHits, hiddenProxyHits } = useMemo(() => {
+    const afterNetwork: HubSearchHit[] = []
+    const hiddenProxy: HubSearchHit[] = []
+    for (const h of rankedHits.ordered) {
+      if (
+        isCnDirectOnly &&
+        h.site &&
+        isProxyRequiredSite(
+          {
+            id: h.site.id,
+            title: h.site.title,
+            href: h.site.url,
+            description: h.site.description ?? undefined,
+            tags: h.site.tags,
+          },
+          userBlockedIds,
+        )
+      ) {
+        hiddenProxy.push(h)
+      } else {
+        afterNetwork.push(h)
+      }
+    }
+    if (!hasActiveDecisionFilter(paletteDecisionFilters)) {
+      return { displayHits: afterNetwork, hiddenProxyHits: hiddenProxy }
+    }
+    const filtered = afterNetwork.filter((h) => {
+      if (!h.site) return false
+      return matchesDecisionFilters(
+        {
+          title: h.site.title,
+          href: h.site.url,
+          description: h.site.description ?? undefined,
+          tags: h.site.tags,
+          health: h.site.health,
+        },
+        paletteDecisionFilters,
+      )
+    })
+    return { displayHits: filtered, hiddenProxyHits: hiddenProxy }
+  }, [rankedHits.ordered, isCnDirectOnly, userBlockedIds, paletteDecisionFilters])
   const relatedStartIndex = rankedHits.exact.length + rankedHits.keyword.length
-  const exactSiteFirst = rankedHits.exact.length > 0
+  const exactSiteFirst = rankedHits.exact.length > 0 && displayHits.length > 0
 
   const navItems = useMemo(() => {
     if (!showResults) return [] as Array<{ id: string; kind: 'plugin' | 'site' | 'diy' | 'suggestion' | 'favorite' | 'action' | 'tool' | 'quicklink' }>
@@ -2980,6 +3064,71 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                     : '没有精确匹配，以下是放宽匹配后的结果。'}
                 </div>
               )}
+              {/* 全局「仅国内直连」模式防死胡同自救：在顶栏搜索框搜到被隐藏的海外名站时，一键切入国内直连平替 */}
+              {isCnDirectOnly && hiddenProxyHits.length > 0 && (
+                <div
+                  data-testid="palette-proxy-hidden-rescue"
+                  className="px-3 py-2 text-xs border-b border-success/30 bg-success/10 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span className="text-foreground min-w-0">
+                    「<strong>{hiddenProxyHits[0]?.site?.title || query.trim()}</strong>」
+                    {hiddenProxyHits.length > 1 ? `等 ${hiddenProxyHits.length} 个站点` : ''}
+                    需海外网络，当前已隐藏
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => switchToSimilarWithQuery(hiddenProxyHits[0]?.site?.title || query.trim())}
+                      className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:opacity-90 cursor-pointer"
+                    >
+                      找国内平替
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNetworkMode('all')}
+                      className="rounded-md border border-border/70 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:border-primary/40 cursor-pointer"
+                    >
+                      显示全部
+                    </button>
+                  </span>
+                </div>
+              )}
+              {/* 下拉内 0 延迟决策快筛胶囊（开源/免费、免登录、原生中文） */}
+              {showResults && rankedHits.ordered.length > 0 && (
+                <div
+                  data-testid="palette-quick-filter-bar"
+                  className="px-3 py-1.5 border-b border-border/50 bg-muted/20 flex flex-wrap items-center gap-1.5 text-[11px]"
+                >
+                  <span className="text-muted-foreground mr-0.5">筛选:</span>
+                  {DECISION_FILTER_OPTIONS.map((opt) => {
+                    const active = paletteDecisionFilters[opt.key]
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => togglePaletteDecisionFilter(opt.key)}
+                        className={
+                          active
+                            ? 'rounded-full border border-primary/40 bg-primary text-primary-foreground px-2 py-0.5 font-medium transition-colors cursor-pointer'
+                            : 'rounded-full border border-border/70 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 px-2 py-0.5 transition-colors cursor-pointer'
+                        }
+                      >
+                        {opt.shortLabel}
+                      </button>
+                    )
+                  })}
+                  {hasActiveDecisionFilter(paletteDecisionFilters) && (
+                    <button
+                      type="button"
+                      onClick={() => setPaletteDecisionFilters(EMPTY_DECISION_FILTERS)}
+                      className="text-muted-foreground hover:text-foreground underline underline-offset-2 ml-1 cursor-pointer"
+                    >
+                      重置
+                    </button>
+                  )}
+                </div>
+              )}
               {/* 分组建议（research #2）：打字时即时给出的快捷入口，排在结果分组之前。
                   历史 / 专题 / 相关搜索三组，匹配词加粗（Highlighted），↑↓/Enter 可达：
                   建议行与 DIY/插件/站点行共用同一条 navItems 扁平列表，DOM 顺序
@@ -3689,8 +3838,32 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         />
                       </div>
                       <div className="flex flex-col flex-1 gap-1 min-w-0">
-                        <span className="text-sm font-medium truncate">
-                          <Highlighted text={site.title} query={query} />
+                        <span className="text-sm font-medium truncate flex items-center gap-1.5">
+                          <span className="truncate"><Highlighted text={site.title} query={query} /></span>
+                          {(() => {
+                            const badge = compactDecisionBadge({
+                              title: site.title,
+                              href: site.url,
+                              description: site.description ?? undefined,
+                              tags: site.tags,
+                              health: site.health,
+                            })
+                            if (!badge) return null
+                            return (
+                              <span
+                                title={badge.title}
+                                className={
+                                  badge.tone === 'success'
+                                    ? 'shrink-0 rounded-full border border-success/20 bg-success/10 px-1.5 py-px text-[10px] font-medium text-success-foreground'
+                                    : badge.tone === 'info'
+                                      ? 'shrink-0 rounded-full border border-primary/20 bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary'
+                                      : 'shrink-0 rounded-full border border-border/60 bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground'
+                                }
+                              >
+                                {badge.label}
+                              </span>
+                            )
+                          })()}
                         </span>
                         {site.description && (
                           <span className="text-xs text-muted-foreground truncate">
@@ -3723,6 +3896,23 @@ export function SearchPalette({ siteConfig, categoryId, placeholder = '搜索导
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+                          title={`复制 ${site.title} 网址`}
+                          aria-label={`复制 ${site.title} 网址`}
+                          onClick={async (e) => {
+                            e.stopPropagation()
+                            const res = await copyText(site.url)
+                            if (res.ok) {
+                              toast({ title: '已复制网址', description: site.url })
+                            } else {
+                              toast(copyFailureToast(res))
+                            }
+                          }}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"

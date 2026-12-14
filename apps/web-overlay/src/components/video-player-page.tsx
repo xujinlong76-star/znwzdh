@@ -62,6 +62,11 @@ import { resolveAvailableMirrors, selectBestMirror, recordMirrorFailover } from 
 import { getVideoAISummary, type VideoAISummary } from '@/lib/video-ai-summary'
 import { isInWatchLater, toggleWatchLater, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { computeJaccardSimilarity, extractTechKeywords } from '@/lib/video-recommendation'
+import {
+  extractVideoToolQuery,
+  formatNotesForObsidianMarkdown,
+  type LinkableToolEntry,
+} from '@/lib/tool-video-linker'
 import { useVideoPlayer } from '@/contexts/VideoPlayerContext'
 import { searchTranscript, exportTranscriptAsMarkdown } from '@/lib/video-transcript-sync'
 import {
@@ -71,7 +76,8 @@ import {
   saveCaptionEntry,
   type CaptionSource,
 } from '@/lib/video-caption-store'
-import { saveStudyNote, listStudyNotes, exportNotesAsMarkdown, type VideoStudyNote } from '@/lib/video-frame-clipper'
+import { saveStudyNote, listStudyNotes, type VideoStudyNote } from '@/lib/video-frame-clipper'
+import { toast } from '@/components/ui/use-toast'
 import { getStoredDanmaku, saveDanmakuItem } from '@/lib/video-danmaku-engine'
 // 语音指示器是辅助可视化：动态导入，不占播放器首屏包体积（预算紧）。
 const VideoVoiceIndicator = dynamic(() => import('@/components/video-voice-indicator').then(m => m.VideoVoiceIndicator), { ssr: false })
@@ -305,6 +311,8 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     // 实时播放本集时长（用于区分多 P 合集总时长与当前单集时长）及简介展开态
     const [liveDurationSec, setLiveDurationSec] = useState<number | null>(null)
     const [descExpanded, setDescExpanded] = useState<boolean>(false)
+    // P1-A：本课涉及的站内工具清单（视频库 ↔ 工具库反向联动）
+    const [linkedTools, setLinkedTools] = useState<LinkableToolEntry[]>([])
 
     // 弹幕与避坑路标
     const [danmakuList, setDanmakuList] = useState<VideoDanmakuItem[]>([])
@@ -843,6 +851,37 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         setImportedCaptionCount(
             resolved.source === 'imported' ? resolved.cues.length : (getCaptionEntry(selectedVideo.id)?.cues.length ?? 0),
         )
+
+        // P1-A：按视频标题与标签提取核心技术词，向站内混合搜索匹配 1–4 个相关工具
+        const toolQuery = extractVideoToolQuery({
+            title: selectedVideo.title,
+            tags: selectedVideo.videoConfig?.tags,
+        })
+        if (!toolQuery) {
+            setLinkedTools([])
+            return
+        }
+        let cancelledTools = false
+        fetch(`/api/hub/search?q=${encodeURIComponent(toolQuery)}&limit=4`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                if (cancelledTools) return
+                const hits = Array.isArray(data?.hits) ? data.hits : []
+                const matched: LinkableToolEntry[] = []
+                for (const h of hits) {
+                    const s = h?.site
+                    if (s && typeof s.id === 'string' && typeof s.title === 'string' && typeof s.url === 'string') {
+                        matched.push({ id: s.id, title: s.title, url: s.url, description: s.description })
+                    }
+                }
+                setLinkedTools(matched.slice(0, 4))
+            })
+            .catch(() => {
+                if (!cancelledTools) setLinkedTools([])
+            })
+        return () => {
+            cancelledTools = true
+        }
     }, [selectedVideo])
 
     // F-01 补全：mp4 直链 <video> 没有 chapterSeekSec 消费方（B站走 seekSec、
@@ -996,10 +1035,16 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         setNewDanmakuText('')
     }
 
-    // 导出学习笔记为 Markdown 文件
+    // 导出学习笔记为 Markdown 文件（含时间戳深链）
     const handleExportNotes = () => {
         if (!selectedVideo) return
-        const md = exportNotesAsMarkdown(notesList, selectedVideo.title)
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://58q8.com'
+        const md = formatNotesForObsidianMarkdown({
+            videoId: selectedVideo.id,
+            videoTitle: selectedVideo.title,
+            origin,
+            notes: notesList,
+        })
         const blob = new Blob([md], { type: 'text/markdown' })
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
@@ -1007,6 +1052,24 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         a.download = `${selectedVideo.title}-学习笔记.md`
         a.click()
         URL.revokeObjectURL(url)
+    }
+
+    // P1-A：一键复制 Obsidian / Notion 格式笔记（每条自带 [mm:ss] 播放器回链）
+    const handleCopyObsidianNotes = async () => {
+        if (!selectedVideo || notesList.length === 0) return
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://58q8.com'
+        const md = formatNotesForObsidianMarkdown({
+            videoId: selectedVideo.id,
+            videoTitle: selectedVideo.title,
+            origin,
+            notes: notesList,
+        })
+        const res = await copyText(md)
+        if (res.ok) {
+            toast({ title: '已复制 Obsidian / Notion 笔记', description: '每条笔记已附带可点击时间戳回链。' })
+        } else {
+            toast({ title: '复制失败', description: res.reason, variant: 'destructive' })
+        }
     }
 
     // 导出文字稿为 Markdown 文件
@@ -1559,6 +1622,36 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                     </div>
                                 )}
 
+                                {/* P1-A：本课涉及工具清单（视频库 ↔ 工具库反向联动） */}
+                                {linkedTools.length > 0 && (
+                                    <div data-testid="video-linked-tools" className="pt-4 border-t border-border/40 space-y-2.5">
+                                        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                                            <span className="flex items-center gap-1.5">
+                                                <Sparkles className="w-3.5 h-3.5 text-primary" />
+                                                <span>本课相关工具与资源</span>
+                                            </span>
+                                            <span className="text-[11px] font-normal">点击查看详情与平替</span>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            {linkedTools.map((tool) => (
+                                                <Link
+                                                    key={tool.id}
+                                                    href={`/site/${encodeURIComponent(tool.id)}`}
+                                                    className="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-border/60 bg-card hover:border-primary/40 hover:bg-accent/40 transition-colors"
+                                                >
+                                                    <div className="min-w-0 space-y-0.5">
+                                                        <p className="text-xs font-semibold text-foreground truncate">{tool.title}</p>
+                                                        {tool.description && (
+                                                            <p className="text-[11px] text-muted-foreground line-clamp-1">{tool.description}</p>
+                                                        )}
+                                                    </div>
+                                                    <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
                                 {/* 相关视频协同推荐 */}
                                 {relatedVideos.length > 0 && (
                                     <div className="pt-4 border-t border-border/40 space-y-3">
@@ -1639,6 +1732,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                     onOpenCaptionImport={() => setShowCaptionImport(true)}
                     notesList={notesList}
                     handleExportNotes={handleExportNotes}
+                    onCopyObsidianNotes={handleCopyObsidianNotes}
                     setShowNoteDialog={setShowNoteDialog}
                     historyList={historyList}
                 />

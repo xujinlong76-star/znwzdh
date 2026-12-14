@@ -29,13 +29,38 @@ test("manifest：chrome_url_overrides 接管新标签页到 newtab.html", () => 
   assert.equal(manifest.chrome_url_overrides.newtab, "newtab.html");
 });
 
-test("manifest：host_permissions 指向真实生产域，不含示例域", () => {
+test("manifest：host_permissions 指向真实生产域（含 58q8.com），不含示例域", () => {
   const manifest = JSON.parse(read("manifest.json"));
+  assert.ok(manifest.host_permissions.includes("https://58q8.com/*"));
+  assert.ok(manifest.host_permissions.includes("https://www.58q8.com/*"));
   assert.ok(manifest.host_permissions.includes("https://www.shanyanghu.com/*"));
   assert.ok(manifest.host_permissions.includes("http://127.0.0.1/*"));
   assert.ok(manifest.host_permissions.includes("http://localhost/*"));
   assert.equal(JSON.stringify(manifest).includes("example.com"), false);
-  assert.equal(manifest.version, "1.2.0");
+  assert.equal(manifest.version, "1.3.0");
+});
+
+test("buildEngineSearchUrl：多搜索引擎切换与平替/域名意图直达", () => {
+  assert.equal(
+    newtab.buildEngineSearchUrl("google", "https://58q8.com", "react"),
+    "https://www.google.com/search?q=react",
+  );
+  assert.equal(
+    newtab.buildEngineSearchUrl("github", "https://58q8.com", "agent"),
+    "https://github.com/search?q=agent&type=repositories",
+  );
+  assert.equal(
+    newtab.buildEngineSearchUrl("navhub", "https://58q8.com", "Cursor 平替"),
+    "https://58q8.com/similar?q=Cursor%20%E5%B9%B3%E6%9B%BF",
+  );
+  assert.equal(
+    newtab.buildEngineSearchUrl("navhub", "https://58q8.com", "perplexity.ai"),
+    "https://58q8.com/similar?q=perplexity.ai",
+  );
+  assert.equal(
+    newtab.buildEngineSearchUrl("navhub", "https://58q8.com", "写代码"),
+    "https://58q8.com/search?q=%E5%86%99%E4%BB%A3%E7%A0%81",
+  );
 });
 
 test("manifest 引用的 newtab.html / newtab.js 均存在", () => {
@@ -149,23 +174,24 @@ test("safeHttpUrl：只放行 http/https", () => {
 
 test("buildSearchUrl：有词进 /search?q=，空词回首页", () => {
   assert.equal(
-    newtab.buildSearchUrl("https://www.shanyanghu.com", "写代码 AI"),
-    "https://www.shanyanghu.com/search?q=%E5%86%99%E4%BB%A3%E7%A0%81%20AI",
+    newtab.buildSearchUrl("https://58q8.com", "写代码 AI"),
+    "https://58q8.com/search?q=%E5%86%99%E4%BB%A3%E7%A0%81%20AI",
   );
-  assert.equal(newtab.buildSearchUrl("https://www.shanyanghu.com/", "  "), "https://www.shanyanghu.com");
-  assert.equal(newtab.buildSearchUrl(undefined, "x"), "https://www.shanyanghu.com/search?q=x");
+  assert.equal(newtab.buildSearchUrl("https://58q8.com/", "  "), "https://58q8.com");
+  assert.equal(newtab.buildSearchUrl(undefined, "x"), "https://58q8.com/search?q=x");
 });
 
 // --- 共享白名单：background / popup 已接生产域 -------------------------------
 test("background.js / popup.js：白名单含生产域，不含示例域", () => {
   for (const name of ["background.js", "popup.js"]) {
     const src = read(name);
-    assert.ok(src.includes('"www.shanyanghu.com"'), `${name} 白名单缺生产域`);
+    assert.ok(src.includes('"58q8.com"'), `${name} 白名单缺 58q8.com`);
+    assert.ok(src.includes('"www.shanyanghu.com"'), `${name} 白名单缺旧域兼容`);
     assert.equal(src.includes("navhub.example.com"), false, `${name} 仍含示例域`);
   }
 });
 
 test("popup.js / background.js：默认站点地址为生产域（已存配置优先，不影响本地开发）", () => {
-  assert.ok(read("popup.js").includes('DEFAULT_WEB_BASE = "https://www.shanyanghu.com"'));
-  assert.ok(read("background.js").includes('DEFAULT_WEB_URL = "https://www.shanyanghu.com"'));
+  assert.ok(read("popup.js").includes('DEFAULT_WEB_BASE = "https://58q8.com"'));
+  assert.ok(read("background.js").includes('DEFAULT_WEB_URL = "https://58q8.com"'));
 });

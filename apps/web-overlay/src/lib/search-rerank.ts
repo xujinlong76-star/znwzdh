@@ -51,9 +51,10 @@ export function searchQueryTokens(query: string): string[] {
 }
 
 /**
- * 精确名称匹配：标题本身就是查询词，或标题按词包含查询词。
- * 拉丁词按整词命中（"Gemini" 命中 "Google Gemini"，不命中 "GeminiX"）；
- * 中文按子串命中（"考研" 命中 "考研帮"）。
+ * 精确名称或域名主干匹配：
+ *  - 标题本身就是查询词，或标题按词包含查询词（"Gemini" 命中 "Google Gemini"，不命中 "GeminiX"）；
+ *  - 中文按子串命中（"考研" 命中 "考研帮"）；
+ *  - 域名/主干精确命中（"deepseek.com" 或 "deepseek" 命中 https://www.deepseek.com，即使中文标题为「深度求索」）。
  */
 export function isExactNameMatch(hit: HubSearchHit, query: string): boolean {
   const site = hit.site
@@ -65,12 +66,26 @@ export function isExactNameMatch(hit: HubSearchHit, query: string): boolean {
   const words = title.split(/[^a-z0-9\u4e00-\u9fff]+/g).filter(Boolean)
   if (words.includes(q)) return true
   if (/[\u4e00-\u9fff]/.test(q) && title.includes(q)) return true
+  // 域名与主干精确匹配（仅限 ≥3 字符的纯域名/拉丁词，防短词误触）
+  if (site.url && q.length >= 3 && /^[a-z0-9.-]+$/.test(q)) {
+    try {
+      const host = new URL(site.url).hostname.replace(/^www\./i, '').toLowerCase()
+      const parts = host.split('.')
+      const stem = parts.length >= 2 ? parts[parts.length - 2] : host
+      if (host === q || (stem === q && stem !== 'example' && stem !== 'github' && stem !== 'google')) {
+        return true
+      }
+    } catch {
+      // ignore invalid url
+    }
+  }
   return false
 }
 
 /**
  * 强匹配：值得当作"有结果"的命中。
- * exact / pinyin / personal 通道直接算；fts 必须标题真含查询词（≥2 字 token）；
+ * exact / pinyin / personal 通道直接算；
+ * fts 通道：标题真含查询词（≥2 字 token），或全部查询词均真实命中描述/标签（挽救英文站名 + 中文用途查询如「图片压缩 → TinyPNG」）；
  * 纯语义（semantic-only）不算。
  */
 export function isStrongSearchHit(hit: HubSearchHit, query: string): boolean {
@@ -86,6 +101,12 @@ export function isStrongSearchHit(hit: HubSearchHit, query: string): boolean {
     if (title && q && title === q) return true
     const tokens = searchQueryTokens(query)
     if (tokens.some((t) => title.includes(t))) return true
+    if (tokens.length > 0) {
+      const descAndTags = normalizeSearchText(`${site.description ?? ''} ${(site.tags ?? []).join(' ')}`)
+      if (descAndTags && tokens.every((t) => descAndTags.includes(t))) {
+        return true
+      }
+    }
   }
   return false
 }

@@ -1150,3 +1150,9 @@ html[data-diy-editing="true"] [data-testid="global-floating-dock"] {
     width: 68px;
   }
 }
+
+/* /search 纯 RSC 列表的「仅国内直连」零重排客户端过滤：保留完整 SSR HTML 供 SEO 收录，
+   开启直连模式时仅经由属性选择器隐藏需海外网络行。 */
+[data-cn-direct-only="true"] [data-proxy-required="true"] {
+  display: none;
+}

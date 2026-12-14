@@ -336,7 +336,7 @@ async function loadHomeSeo() {
   // 拼接基底用收敛后的品牌名而不是原文案：配置里若还是上游旧名
   // （NavSphere 系），normalizeBrandName 会给出站内统一品牌，原文案直接拼
   // 会把旧名带进全站最重要的 title（2026-11-11 沙盒构建实测）。
-  const title = titleLooksComplete ? rawTitle : `${brand} - 网址导航 | AI工具、短剧与在线工具大全`;
+  const title = titleLooksComplete ? rawTitle : `${brand} - AI工具与效率网址导航 | 平替选型与实战视频工作台`;
 
   const rawDesc = (siteData.basic.description ?? "").trim();
   let description = rawDesc;

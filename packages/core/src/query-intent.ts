@@ -41,6 +41,11 @@ const STRUCTURED_FACET_KEYS: Record<string, string> = {
   language: "language",
   lang: "language",
   语言: "language",
+  access: "access",
+  直连: "access",
+  网络: "access",
+  feature: "feature",
+  特性: "feature",
 };
 
 /**
@@ -73,6 +78,10 @@ export const FACET_INTENT_RULES: FacetIntentRule[] = [
   // 语言支持分面 (Language)
   { pattern: /(?:中文界面|中文版|汉化|支持中文)/i, facetKey: "language", facetValue: "zh", label: "中文" },
   { pattern: /(?:英文版|英文界面|\benglish\b)/i, facetKey: "language", facetValue: "en", label: "英文" },
+
+  // 网络可达性与免登录特性分面 (Access & Feature)
+  { pattern: /(?:国内直连|直连可用|免魔法|无需代理)/i, facetKey: "access", facetValue: "cn_direct", label: "国内直连" },
+  { pattern: /(?:免登录|无需登录|免注册|无需注册|即开即用)/i, facetKey: "feature", facetValue: "no_login", label: "免登录即用" },
 ];
 
 /**
@@ -119,9 +128,9 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
     return " ";
   });
 
-  // 4. 显式键值分面语法: pricing:open_source, platform:macos, form:cli 等
+  // 4. 显式键值分面语法: pricing:open_source, platform:macos, form:cli, access:cn_direct, feature:no_login 等
   working = working.replace(
-    /(?:^|\s)(pricing|platform|form|language|lang|计费|平台|形态|语言):([a-zA-Z0-9_\u4e00-\u9fa5\-]+)(?=\s|$)/gi,
+    /(?:^|\s)(pricing|platform|form|language|lang|access|feature|计费|平台|形态|语言|直连|网络|特性):([a-zA-Z0-9_\u4e00-\u9fa5\-]+)(?=\s|$)/gi,
     (_, rawKey, rawVal) => {
       const k = STRUCTURED_FACET_KEYS[rawKey.toLowerCase()] || rawKey.toLowerCase();
       const v = rawVal.trim().toLowerCase();

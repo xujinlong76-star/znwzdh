@@ -4,7 +4,7 @@
  */
 
 const DEFAULT_API_URL = "http://127.0.0.1:8787";
-const DEFAULT_WEB_URL = "https://www.shanyanghu.com";
+const DEFAULT_WEB_URL = "https://58q8.com";
 
 /**
  * 只允许把 Bearer token 发往可信目标（2026-11-06 深扫 S-5）。
@@ -18,7 +18,7 @@ const DEFAULT_WEB_URL = "https://www.shanyanghu.com";
  *   - 带 userinfo 的可疑形态一律拒绝；
  *   - 不合规时回退 DEFAULT_API_URL 并打印警告，绝不静默使用用户填的地址。
  */
-const ALLOWED_API_HOSTS = ["127.0.0.1", "localhost", "::1", "www.shanyanghu.com"];
+const ALLOWED_API_HOSTS = ["127.0.0.1", "localhost", "::1", "58q8.com", "www.58q8.com", "www.shanyanghu.com"];
 // 校验 API 地址是否可信：仅 http(s)、无账号口令、http 仅限回环、非回环须在白名单
 function isTrustedApiUrl(raw) {
   try {
@@ -133,10 +133,27 @@ chrome.runtime.onInstalled.addListener(() => {
     title: "★ 收藏到 山羊胡",
     contexts: ["page"],
   });
+  chrome.contextMenus.create({
+    id: "navhub-find-alternatives",
+    title: "🔍 查找当前网站的平替（山羊胡）",
+    contexts: ["page"],
+  });
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId !== "navhub-favorite" || !tab || !tab.url) return;
+  if (!tab || !tab.url) return;
+  if (info.menuItemId === "navhub-find-alternatives") {
+    try {
+      const u = new URL(tab.url);
+      if (u.protocol === "http:" || u.protocol === "https:") {
+        const host = u.hostname.replace(/^www\./i, "");
+        const webUrl = await getWebUrl();
+        chrome.tabs.create({ url: `${webUrl}/similar/${encodeURIComponent(host)}`, active: true });
+      }
+    } catch { /* ignore non-http tabs */ }
+    return;
+  }
+  if (info.menuItemId !== "navhub-favorite") return;
   const token = await getToken();
   const apiBase = await getApiUrl();
   // 在扩展图标上显示角标文字，2.5 秒后自动清除

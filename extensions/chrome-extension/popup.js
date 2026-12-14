@@ -11,14 +11,14 @@
  */
 
 const DEFAULT_API_BASE = "http://127.0.0.1:8787";
-const DEFAULT_WEB_BASE = "https://www.shanyanghu.com";
+const DEFAULT_WEB_BASE = "https://58q8.com";
 
 /**
  * 与 background.js 同源的 API 目标校验（2026-11-06 深扫 S-5）。
  * Bearer token 绝不能被发往用户在设置里随手填的任意地址：http 只允许 loopback，
  * https 只允许白名单主机。不合规时回退默认地址并警告。
  */
-const ALLOWED_API_HOSTS = ["127.0.0.1", "localhost", "::1", "www.shanyanghu.com"];
+const ALLOWED_API_HOSTS = ["127.0.0.1", "localhost", "::1", "58q8.com", "www.58q8.com", "www.shanyanghu.com"];
 // 校验 API 地址是否可信：仅 http(s)、无账号口令、http 仅限回环、非回环须在白名单
 function isTrustedApiUrl(raw) {
   try {
@@ -211,11 +211,80 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   if (tabs && tabs[0]) {
     currentTab = tabs[0];
     currentTabInfo.textContent = `${currentTab.title} (${currentTab.url})`;
+    loadCurrentTabAlternatives(currentTab.url);
   } else {
     currentTabInfo.textContent = "无法获取当前标签页";
     saveBtn.disabled = true;
   }
 });
+
+// 2.5 当前网页 1 秒找平替（调用 /api/similar/lookup）
+async function loadCurrentTabAlternatives(tabUrl) {
+  const box = document.getElementById("alt-radar");
+  const listEl = document.getElementById("alt-radar-list");
+  const titleEl = document.getElementById("alt-radar-title");
+  const moreEl = document.getElementById("alt-radar-more");
+  if (!box || !listEl || !tabUrl) return;
+  let host = "";
+  try {
+    const u = new URL(tabUrl);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return;
+    host = u.hostname.replace(/^www\./i, "").toLowerCase();
+    if (!host || host === "127.0.0.1" || host === "localhost" || host === "58q8.com") return;
+  } catch {
+    return;
+  }
+  const webBase = await getWebBase();
+  if (titleEl) titleEl.textContent = `🔍 ${host} 的平替推荐`;
+  if (moreEl) moreEl.href = `${webBase}/similar/${encodeURIComponent(host)}`;
+  try {
+    const apiBase = await getApiBase();
+    const res = await fetch(`${apiBase}/api/similar/lookup?q=${encodeURIComponent(host)}&limit=4`, {
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const items = Array.isArray(data.items) ? data.items.slice(0, 4) : [];
+    if (items.length === 0) return;
+    listEl.replaceChildren();
+    for (const entry of items) {
+      const site = entry.site || {};
+      const href = safeHttpUrl(site.url);
+      const row = href ? document.createElement("a") : document.createElement("div");
+      row.className = "result-item";
+      if (href) {
+        row.href = href;
+        row.target = "_blank";
+        row.rel = "noopener noreferrer";
+      }
+      const tDiv = document.createElement("div");
+      tDiv.className = "result-title";
+      const tSpan = document.createElement("span");
+      tSpan.textContent = String(site.title || site.url || "未命名");
+      tDiv.appendChild(tSpan);
+      const dec = entry.decision || {};
+      const badges = [];
+      if (dec.cnDirect) badges.push("直连");
+      if (dec.pricing === "open-source") badges.push("开源");
+      else if (dec.pricing === "free") badges.push("免费");
+      if (badges.length > 0) {
+        const b = document.createElement("span");
+        b.className = "channel-tag";
+        b.textContent = badges.join("·");
+        tDiv.appendChild(b);
+      }
+      const dDiv = document.createElement("div");
+      dDiv.className = "result-desc";
+      dDiv.textContent = String(site.description || site.url || "");
+      row.appendChild(tDiv);
+      row.appendChild(dDiv);
+      listEl.appendChild(row);
+    }
+    box.style.display = "block";
+  } catch {
+    // 无中枢连接时静默跳过，不打扰主功能
+  }
+}
 
 // 3. 搜索防抖与渲染
 let debounceTimer = null;

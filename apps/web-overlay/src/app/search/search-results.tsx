@@ -29,6 +29,9 @@ import { WantedActions } from '@/components/search/wanted-actions'
 // （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
 import { FavoriteButton } from '@/components/favorite-button'
 import { FirstVisitTelemetry } from "@/components/first-visit-telemetry"
+import { SearchResultsNetworkScope } from '@/components/search/search-results-network-scope'
+import { compactDecisionBadge } from '@/lib/site-decision-badges'
+import { isProxyRequiredSite } from '@/lib/proxy-site-rules'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -208,9 +211,26 @@ export function ResultRow({
   const host = siteHost(site.url)
   const linkable = isSafeHttpUrl(site.url)
   const channels = Object.keys(hit.contributions ?? {}).filter((channel) => CHANNEL_LABELS[channel])
+  const proxyRequired = isProxyRequiredSite({
+    id: site.id,
+    title: site.title,
+    href: site.url,
+    description: site.description ?? undefined,
+    tags: site.tags,
+  })
+  const decisionBadge = compactDecisionBadge({
+    title: site.title,
+    href: site.url,
+    description: site.description ?? undefined,
+    tags: site.tags,
+    health: site.health,
+  })
 
   return (
-    <li className="rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:border-border hover:bg-muted/30">
+    <li
+      data-proxy-required={proxyRequired ? 'true' : undefined}
+      className="rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:border-border hover:bg-muted/30"
+    >
       <div className="flex items-start gap-3">
         <SiteFavicon
           title={site.title}
@@ -234,6 +254,21 @@ export function ResultRow({
               <Highlight text={site.title} query={q} />
             </Link>
             {host ? <span className="text-[11px] text-muted-foreground">{host}</span> : null}
+            {decisionBadge ? (
+              <span
+                title={decisionBadge.title}
+                data-testid="search-result-decision-badge"
+                className={
+                  decisionBadge.tone === 'success'
+                    ? 'rounded-full border border-success/20 bg-success/10 px-1.5 py-px text-[10px] font-medium text-success-foreground'
+                    : decisionBadge.tone === 'info'
+                      ? 'rounded-full border border-primary/20 bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary'
+                      : 'rounded-full border border-border/60 bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground'
+                }
+              >
+                {decisionBadge.label}
+              </span>
+            ) : null}
             {site.status === 'broken' ? (
               <span
                 title="最近一次健康巡检被对方站点拒绝（常见 401/403 反爬），不代表站点已下线"
@@ -277,6 +312,14 @@ export function ResultRow({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <Link
+            href={`/similar?q=${encodeURIComponent(host || site.title)}`}
+            className="hidden sm:inline-flex shrink-0 items-center rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary"
+            title={`查找与「${site.title}」同类的国内直连或开源平替`}
+            data-testid="search-result-similar-link"
+          >
+            找平替
+          </Link>
           <FavoriteButton
             site={{
               siteId: site.id,
@@ -947,11 +990,11 @@ export function SearchResults({
                 示例必须真实可点回结果（#开源 react / @开发工具 编辑器都实测有命中）。 */}
             <p className="text-[11px] text-muted-foreground">
               支持 <code className="rounded bg-muted px-1 py-0.5">#标签</code>、
-              <code className="rounded bg-muted px-1 py-0.5">@分类</code> 限定范围，
-              <code className="rounded bg-muted px-1 py-0.5">-词</code> 排除关键词；例如{' '}
-              <code className="rounded bg-muted px-1 py-0.5">#开源 react</code>、
-              <code className="rounded bg-muted px-1 py-0.5">@开发工具 编辑器</code>、
-              <code className="rounded bg-muted px-1 py-0.5">笔记 -广告</code>。
+              <code className="rounded bg-muted px-1 py-0.5">@分类</code>、
+              <code className="rounded bg-muted px-1 py-0.5">-词</code> 排除与自然语言筛选；例如{' '}
+              <code className="rounded bg-muted px-1 py-0.5">国内直连 开源 AI</code>、
+              <code className="rounded bg-muted px-1 py-0.5">免登录 PDF</code>、
+              <code className="rounded bg-muted px-1 py-0.5">Cursor 平替</code>。
             </p>
           </header>
 
@@ -1171,11 +1214,28 @@ export function SearchResults({
 
               {!failed && relations.length > 0 ? <RelationBand relations={relations} externalRel={externalRel} /> : null}
 
-              {!failed && hits.length > 0 ? (
-                <ul className="space-y-2">
-                  {hits.map((hit) => (hit.site ? <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} /> : null))}
-                </ul>
-              ) : null}
+              {!failed && hits.length > 0 ? (() => {
+                const proxyTitles = hits
+                  .filter(
+                    (h) =>
+                      h.site &&
+                      isProxyRequiredSite({
+                        id: h.site.id,
+                        title: h.site.title,
+                        href: h.site.url,
+                        description: h.site.description ?? undefined,
+                        tags: h.site.tags,
+                      }),
+                  )
+                  .map((h) => h.site!.title)
+                return (
+                  <SearchResultsNetworkScope query={q} proxyTitles={proxyTitles}>
+                    <ul className="space-y-2">
+                      {hits.map((hit) => (hit.site ? <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} /> : null))}
+                    </ul>
+                  </SearchResultsNetworkScope>
+                )
+              })() : null}
 
               {/* P1-3：插件分区与站点结果并列——插件取数失败（plugins=null）
                   或零命中时不渲染；放在 EmptyResults 之前，站点零命中但插件

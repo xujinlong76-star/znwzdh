@@ -44,6 +44,14 @@ import {
 // F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import {
+  DECISION_FILTER_OPTIONS,
+  EMPTY_DECISION_FILTERS,
+  hasActiveDecisionFilter,
+  type DecisionFilterKey,
+  type DecisionFilterState,
+} from '@/lib/site-decision-badges'
+import { NetworkModeToggle } from '@/components/network-mode-toggle'
+import {
   BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,
   HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
   DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent,
@@ -326,6 +334,12 @@ export function NavigationContent({
   const [customSiteTitle, setCustomSiteTitle] = useState('')
   const [customSiteHref, setCustomSiteHref] = useState('')
   const [customSiteDesc, setCustomSiteDesc] = useState('')
+  // P0-B：首页 4 维避坑快筛（国内直连 / 开源免费 / 免登录即用 / 原生中文）
+  const [decisionFilters, setDecisionFilters] = useState<DecisionFilterState>(EMPTY_DECISION_FILTERS)
+  const toggleDecisionFilter = useCallback((key: DecisionFilterKey) => {
+    setDecisionFilters((prev) => ({ ...prev, [key]: !prev[key] }))
+  }, [])
+  const decisionFilterActive = hasActiveDecisionFilter(decisionFilters)
 
   const {
     mounted,
@@ -1668,6 +1682,7 @@ export function NavigationContent({
           keyboardHintId="navhub-card-keyboard-hint"
           toggleSelectOne={toggleSelectOne}
           cardsPerGroup={cardsPerGroup}
+          decisionFilters={decisionFilters}
           dialDigitById={mounted ? dialMap.digitById : undefined}
           siteTitleById={siteTitleById}
           embeddedInBento
@@ -2222,6 +2237,47 @@ export function NavigationContent({
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
           ) : null}
 
+          {/* P0-B：首页极简避坑快筛（移动端内置全局网络模式开关，桌面端与顶栏「仅国内直连」开关互补不重复） */}
+          {viewMode !== 'workbench' && !isEditingLayout ? (
+            <div
+              data-testid="home-decision-filter-bar"
+              role="toolbar"
+              aria-label="避坑快筛"
+              className="mb-2.5 flex flex-wrap items-center gap-1.5 text-xs"
+            >
+              <NetworkModeToggle className="md:hidden h-7 px-2 text-[11px]" />
+              <span className="text-[11px] font-medium text-muted-foreground mr-0.5 shrink-0">避坑快筛:</span>
+              {DECISION_FILTER_OPTIONS.map((opt) => {
+                const active = decisionFilters[opt.key]
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    aria-pressed={active}
+                    title={opt.hint}
+                    onClick={() => toggleDecisionFilter(opt.key)}
+                    className={
+                      active
+                        ? 'inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary text-primary-foreground px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer'
+                        : 'inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/80 text-muted-foreground hover:text-foreground hover:border-primary/40 px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer'
+                    }
+                  >
+                    <span>{opt.label}</span>
+                  </button>
+                )
+              })}
+              {decisionFilterActive ? (
+                <button
+                  type="button"
+                  onClick={() => setDecisionFilters(EMPTY_DECISION_FILTERS)}
+                  className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:underline cursor-pointer"
+                >
+                  清空筛选
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           {/* F3（SPEC §3.1 裁决 A）：降级条挂在内容区顶层——分类流上方、Bento 网格之外，
               两种模式（workbench / 常规）都能看到。不承诺「立即恢复」，只给重试入口。 */}
           {degradedCatalog && (
@@ -2290,6 +2346,7 @@ export function NavigationContent({
                         toggleSelectOne={toggleSelectOne}
                         cardsPerGroup={0}
                         showCompleteContent
+                        decisionFilters={decisionFilters}
                         initialSelectedSubCatId={focusedSubCategoryId}
                         onSubCategoryChange={handleFocusedSubCategoryChange}
                         dialDigitById={mounted ? dialMap.digitById : undefined}

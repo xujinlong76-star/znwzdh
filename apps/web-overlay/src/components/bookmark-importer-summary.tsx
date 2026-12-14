@@ -191,6 +191,9 @@ export function BookmarkImportSummary({
           <Button asChild size="sm" className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto">
             <Link href="/favorites">查看导入结果</Link>
           </Button>
+          <Button asChild size="sm" variant="outline" className="h-9 text-xs gap-1.5 rounded-lg w-full sm:w-auto" data-testid="import-summary-extension-cta">
+            <Link href="/extension">安装新标签页扩展 →</Link>
+          </Button>
           {importUndo && !undoDone && (
             <Button type="button" size="sm" variant="outline" onClick={undoImportFromSummary} className="h-9 text-xs rounded-lg w-full sm:w-auto">
               撤销本次导入

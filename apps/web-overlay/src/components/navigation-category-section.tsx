@@ -89,6 +89,12 @@ import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { initialRevealCount, nextRevealCount } from '@/lib/progressive-reveal'
 import { prefersReducedMotion } from '@/lib/motion'
+import {
+  hasActiveDecisionFilter,
+  matchesDecisionFilters,
+  type DecisionFilterState,
+} from '@/lib/site-decision-badges'
+import { isProxyRequiredSite, useNetworkMode } from '@/lib/network-mode'
 
 export interface NavigationCategorySectionProps {
   category: CategoryNode | (NavigationItem & { isCustom?: boolean })
@@ -146,6 +152,8 @@ export interface NavigationCategorySectionProps {
   onRequestFullCategory?: () => void
   /** 二级分片：该分类正在后台补全全量站点 */
   isLoadingFullCategory?: boolean
+  /** P0-B：首页全局 4 维避坑决策快筛（国内直连 / 开源免费 / 免登录 / 原生中文） */
+  decisionFilters?: DecisionFilterState
 }
 
 /**
@@ -280,6 +288,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   isCompactOutline = false,
   onRequestFullCategory,
   isLoadingFullCategory = false,
+  decisionFilters,
 }: NavigationCategorySectionProps) {
   "use memo"
   const {
@@ -717,7 +726,16 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       .map(([tag]) => tag)
   }, [category.items, category.subCategories, categoryNameIndex])
 
+  const { isCnDirectOnly, userBlockedIds, setMode: setNetworkMode } = useNetworkMode()
+  const hasDecisionFilter = Boolean(decisionFilters && hasActiveDecisionFilter(decisionFilters))
+
   const matchesFilter = useCallback((item: any) => {
+    if (isCnDirectOnly && isProxyRequiredSite(item, userBlockedIds)) {
+      return false
+    }
+    if (decisionFilters && !matchesDecisionFilters(item, decisionFilters)) {
+      return false
+    }
     if (selectedTag) {
       if (!Array.isArray(item.tags) || !item.tags.includes(selectedTag)) {
         return false
@@ -730,9 +748,23 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     const hrefMatch = typeof item.href === 'string' && item.href.toLowerCase().includes(kw)
     const tagMatch = Array.isArray(item.tags) && item.tags.some((t: string) => typeof t === 'string' && t.toLowerCase().includes(kw))
     return titleMatch || descMatch || hrefMatch || tagMatch
-  }, [filterKeyword, selectedTag])
+  }, [filterKeyword, selectedTag, decisionFilters, isCnDirectOnly, userBlockedIds])
 
-  const isFilterActive = Boolean(filterKeyword.trim() || selectedTag)
+  const isFilterActive = Boolean(filterKeyword.trim() || selectedTag || hasDecisionFilter || isCnDirectOnly)
+
+  const hiddenProxyCount = useMemo(() => {
+    if (!isCnDirectOnly) return 0
+    let count = 0
+    for (const item of sortedDirectItems) {
+      if (isProxyRequiredSite(item, userBlockedIds)) count++
+    }
+    for (const entry of sortedSubCategories) {
+      for (const item of entry.sortedSubItems) {
+        if (isProxyRequiredSite(item, userBlockedIds)) count++
+      }
+    }
+    return count
+  }, [isCnDirectOnly, sortedDirectItems, sortedSubCategories, userBlockedIds])
 
   const filteredDirectItems = useMemo(() => {
     if (!isFilterActive) return sortedDirectItems
@@ -2124,6 +2156,38 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   </div>
                                 )
                               })}
+
+                            {/* 全局「仅国内直连」模式透明告知条（不让用户误以为站点凭空丢失，支持一键切回全部或查平替） */}
+                            {isCnDirectOnly && hiddenProxyCount > 0 && (
+                              <div
+                                data-testid="category-proxy-hidden-notice"
+                                className={cn(
+                                  'flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground',
+                                  filteredDirectItems.length === 0 && filteredSubCategories.length === 0 && 'py-5 justify-center text-center',
+                                )}
+                              >
+                                <span>
+                                  {filteredDirectItems.length === 0 && filteredSubCategories.length === 0
+                                    ? `当前分类下 ${hiddenProxyCount} 个站点均需海外网络，已在「仅国内直连」模式下隐藏`
+                                    : `已隐藏本分类 ${hiddenProxyCount} 个需海外网络站点`}
+                                </span>
+                                <span className="flex items-center gap-2 shrink-0">
+                                  <Link
+                                    href={`/similar?q=${encodeURIComponent(category.title)}`}
+                                    className="font-medium text-primary hover:underline"
+                                  >
+                                    查看国内直连平替
+                                  </Link>
+                                  <button
+                                    type="button"
+                                    onClick={() => setNetworkMode('all')}
+                                    className="rounded-md border border-border/70 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:border-primary/40 hover:text-primary transition-colors cursor-pointer"
+                                  >
+                                    切换为全部站点
+                                  </button>
+                                </span>
+                              </div>
+                            )}
 
                             {/* 空分类提示 */}
                             {totalCount === 0 && !isCustom && (

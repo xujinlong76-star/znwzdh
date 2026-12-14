@@ -10,6 +10,7 @@
 import { memo, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Button } from '@/registry/new-york/ui/button'
+import { NetworkModeToggle } from '@/components/network-mode-toggle'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -429,6 +430,8 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           <span className={cn(mobileSearchOpen && 'max-sm:hidden')}>
             <LazySiteDisplayModeSwitcher />
           </span>
+          {/* 全局网络模式开关（🌐 全部站点 ⇄ 🟢 仅国内直连）：md+ 顶栏常驻，移动端放内容区首行避免 360px 顶栏溢出 */}
+          <NetworkModeToggle className="hidden md:inline-flex" />
         </div>
 
         {/* 右侧工具组（2026-11-24 融合瘦身）：

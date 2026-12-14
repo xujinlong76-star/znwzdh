@@ -2157,7 +2157,24 @@ export function BookmarkImporter({
                             const meta = IMPORT_HEALTH_BUCKET_META[bucket]
                             const detail = h.reason ? `：${h.reason}` : ''
                             const latency = bucket === 'slow' && h.latencyMs != null ? ` ${h.latencyMs}ms` : ''
-                            return <span title={`${meta.label}${detail}`} className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${meta.className}`}>{meta.label}{latency}</span>
+                            const needsRescue = bucket === 'dead' || bucket === 'suspect' || bucket === 'bot'
+                            return (
+                              <>
+                                <span title={`${meta.label}${detail}`} className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${meta.className}`}>{meta.label}{latency}</span>
+                                {needsRescue && (
+                                  <Link
+                                    href={`/similar?q=${encodeURIComponent(b.title || b.url)}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    data-testid="import-dead-alt-rescue"
+                                    className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded border border-primary/30 bg-primary/10 text-primary font-medium hover:bg-primary/15 transition-colors"
+                                    title={`为疑似失效书签「${b.title}」查找国内直连或开源平替`}
+                                  >
+                                    找可用平替 →
+                                  </Link>
+                                )}
+                              </>
+                            )
                           })()}
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted/80 text-muted-foreground border border-border/50">{CONFIDENCE_META[b.confidence]}</span>
                           {b.folder && <span className="text-[10px] text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded truncate max-w-[8rem]">{b.folder}</span>}

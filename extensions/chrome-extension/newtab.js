@@ -14,7 +14,16 @@
  * 浏览器侧初始化在文件下半部分，由 `typeof document` 守卫。
  */
 
-const DEFAULT_WEB_BASE = "https://www.shanyanghu.com";
+const DEFAULT_WEB_BASE = "https://58q8.com";
+/** 多搜索引擎配置（支持新标签页按 Tab 毫秒切换，对标虫部落/iTab） */
+const SEARCH_ENGINES = [
+  { id: "navhub", label: "山羊胡", placeholder: "输入站点名、用途或「Cursor 平替」，按 Tab 切换引擎" },
+  { id: "google", label: "Google", placeholder: "在 Google 中搜索..." },
+  { id: "bing", label: "必应", placeholder: "在 必应 中搜索..." },
+  { id: "github", label: "GitHub", placeholder: "搜索 GitHub 开源项目..." },
+  { id: "bilibili", label: "B站", placeholder: "搜索 B 站实战教程..." },
+  { id: "zhihu", label: "知乎", placeholder: "在 知乎 中搜索问答..." },
+];
 /** 常用站缓存键：{ savedAt: number, sites: Array<{title, url, category}> } */
 const CACHE_KEY = "navhub.newtab.cache.v1";
 /** 今日一件事存储键：{ date, text, done, updatedAt }，语义与站内 daily-focus.ts 一致 */
@@ -64,6 +73,28 @@ function buildSearchUrl(webBase, q) {
   const query = String(q || "").trim();
   if (!query) return base;
   return `${base}/search?q=${encodeURIComponent(query)}`;
+}
+
+/** 按选定搜索引擎拼装目标地址；山羊胡引擎自动识别平替意图与域名粘贴 */
+function buildEngineSearchUrl(engineId, webBase, q) {
+  const query = String(q || "").trim();
+  const base = String(webBase || DEFAULT_WEB_BASE).replace(/\/$/, "");
+  if (!query) return base;
+  const enc = encodeURIComponent(query);
+  switch (engineId) {
+    case "google": return `https://www.google.com/search?q=${enc}`;
+    case "bing": return `https://www.bing.com/search?q=${enc}`;
+    case "github": return `https://github.com/search?q=${enc}&type=repositories`;
+    case "bilibili": return `https://search.bilibili.com/all?keyword=${enc}`;
+    case "zhihu": return `https://www.zhihu.com/search?type=content&q=${enc}`;
+    case "navhub":
+    default: {
+      if (/(平替|替代|类似|alternative)/i.test(query) || /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(query)) {
+        return `${base}/similar?q=${enc}`;
+      }
+      return buildSearchUrl(base, query);
+    }
+  }
 }
 
 /** 清洗一条专注：去首尾空白、连续空白折成一个空格、超长截断。空串 = 没内容 */
@@ -284,16 +315,51 @@ if (typeof document !== "undefined" && typeof chrome !== "undefined" && chrome.s
     $("today-date").textContent = formatTodayLine();
 
     // 链接统一走配置的站点地址（默认生产域，popup 里可改回本地开发地址）
-    const linkMap = { "link-home": "", "link-market": "/marketplace", "link-guide": "/extension" };
+    const linkMap = { "link-home": "", "link-similar": "/similar", "link-market": "/marketplace", "link-guide": "/extension" };
     for (const [id, path] of Object.entries(linkMap)) {
       const el = $(id);
       if (el) el.href = `${webBase}${path}`;
     }
 
-    // 搜索：回车直达站内 /search
+    // 多搜索引擎切换（点击胶囊或在输入框按 Tab 轮换）
+    let activeEngine = "navhub";
+    const engineBar = $("engine-bar");
+    const searchInput = $("search-input");
+    function setActiveEngine(id) {
+      const matched = SEARCH_ENGINES.find((e) => e.id === id) || SEARCH_ENGINES[0];
+      activeEngine = matched.id;
+      if (searchInput) searchInput.placeholder = matched.placeholder;
+      if (engineBar) {
+        for (const btn of engineBar.querySelectorAll(".engine-pill")) {
+          const isCur = btn.getAttribute("data-engine") === activeEngine;
+          btn.classList.toggle("active", isCur);
+          btn.setAttribute("aria-selected", isCur ? "true" : "false");
+        }
+      }
+    }
+    if (engineBar) {
+      engineBar.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest(".engine-pill") : null;
+        if (!btn) return;
+        setActiveEngine(btn.getAttribute("data-engine"));
+        if (searchInput) searchInput.focus();
+      });
+    }
+    if (searchInput) {
+      searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          const idx = SEARCH_ENGINES.findIndex((item) => item.id === activeEngine);
+          const next = SEARCH_ENGINES[(idx + 1) % SEARCH_ENGINES.length];
+          setActiveEngine(next.id);
+        }
+      });
+    }
+
+    // 搜索：按当前引擎跳转（默认山羊胡语义搜/平替识别）
     $("search-form").addEventListener("submit", (e) => {
       e.preventDefault();
-      location.href = buildSearchUrl(webBase, $("search-input").value);
+      location.href = buildEngineSearchUrl(activeEngine, webBase, searchInput.value);
     });
 
     // 今日一件事：读当天有效的，跨天失效
@@ -373,7 +439,9 @@ if (typeof module !== "undefined" && module.exports) {
     formatTodayLine,
     formatCacheAge,
     safeHttpUrl,
+    SEARCH_ENGINES,
     buildSearchUrl,
+    buildEngineSearchUrl,
     cleanFocusText,
     createDailyFocus,
     parseDailyFocus,

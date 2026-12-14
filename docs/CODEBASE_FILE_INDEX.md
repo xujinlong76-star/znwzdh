@@ -17,7 +17,7 @@
 | `apps/api` | 622 | 619 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
-| `apps/web-overlay` | 9619 | 3058 | 6561 |
+| `apps/web-overlay` | 9622 | 3061 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 368 | 367 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11852** | **5184** | **6667** |
+| **合计** | **11855** | **5187** | **6667** |
 
 ## `根级文件`
 
@@ -1982,7 +1982,7 @@
 | `apps/web-overlay/src/app/marketplace/marketplace-loading.tsx` | 36 |
 | `apps/web-overlay/src/app/marketplace/mine/layout.tsx` | 19 |
 | `apps/web-overlay/src/app/marketplace/mine/page.tsx` | 376 |
-| `apps/web-overlay/src/app/marketplace/page.tsx` | 231 |
+| `apps/web-overlay/src/app/marketplace/page.tsx` | 226 |
 | `apps/web-overlay/src/app/marketplace/publish/layout.tsx` | 19 |
 | `apps/web-overlay/src/app/marketplace/publish/page.tsx` | 587 |
 | `apps/web-overlay/src/app/marketplace/publish/publish-intro-steps.tsx` | 445 |
@@ -2252,7 +2252,7 @@
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 165 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 164 |
-| `apps/web-overlay/src/components/navigation-content.tsx` | 2638 |
+| `apps/web-overlay/src/components/navigation-content.tsx` | 2643 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 704 |
 | `apps/web-overlay/src/components/not-found-view.tsx` | 144 |
 | `apps/web-overlay/src/components/number-dial-badge.tsx` | 49 |
@@ -2423,7 +2423,7 @@
 | `apps/web-overlay/src/components/user-center/universal-bookmark-modal.tsx` | 355 |
 | `apps/web-overlay/src/components/user-center/user-center-nav.tsx` | 233 |
 | `apps/web-overlay/src/components/user-center/user-center-shell.tsx` | 215 |
-| `apps/web-overlay/src/components/user-center/user-prefs-sync.tsx` | 112 |
+| `apps/web-overlay/src/components/user-center/user-prefs-sync.tsx` | 108 |
 | `apps/web-overlay/src/components/user-center/wanted-searches-view.tsx` | 155 |
 | `apps/web-overlay/src/components/vault-security-popover.tsx` | 79 |
 | `apps/web-overlay/src/components/video-ai-learning-dialog.tsx` | 139 |
@@ -2641,6 +2641,7 @@
 | `apps/web-overlay/src/lib/link-pack.ts` | 507 |
 | `apps/web-overlay/src/lib/local-search-record.ts` | 50 |
 | `apps/web-overlay/src/lib/lunar-date.ts` | 164 |
+| `apps/web-overlay/src/lib/market-seed-plan.ts` | 39 |
 | `apps/web-overlay/src/lib/me-identity.ts` | 32 |
 | `apps/web-overlay/src/lib/me-settings-save.ts` | 213 |
 | `apps/web-overlay/src/lib/me-types.ts` | 37 |
@@ -2742,7 +2743,7 @@
 | `apps/web-overlay/src/lib/p2p/airdrop-transfer.ts` | 560 |
 | `apps/web-overlay/src/lib/palette-actions.ts` | 661 |
 | `apps/web-overlay/src/lib/palette-pinyin.ts` | 206 |
-| `apps/web-overlay/src/lib/personal-home-modules.ts` | 50 |
+| `apps/web-overlay/src/lib/personal-home-modules.ts` | 64 |
 | `apps/web-overlay/src/lib/platform.ts` | 80 |
 | `apps/web-overlay/src/lib/plugin-import-errors.ts` | 71 |
 | `apps/web-overlay/src/lib/plugin-shield-script.ts` | 45 |
@@ -2847,6 +2848,7 @@
 | `apps/web-overlay/src/lib/server/site-decision.ts` | 17 |
 | `apps/web-overlay/src/lib/server/sites-catalog.ts` | 84 |
 | `apps/web-overlay/src/lib/session-governance.ts` | 90 |
+| `apps/web-overlay/src/lib/session-once.ts` | 21 |
 | `apps/web-overlay/src/lib/session.ts` | 11 |
 | `apps/web-overlay/src/lib/shortlink-notice.ts` | 27 |
 | `apps/web-overlay/src/lib/shortlink-target.ts` | 30 |
@@ -3356,6 +3358,7 @@
 | `apps/web-overlay/test/local-search-record.test.ts` | 87 |
 | `apps/web-overlay/test/lunar-date.test.ts` | 117 |
 | `apps/web-overlay/test/main-landmark.test.ts` | 201 |
+| `apps/web-overlay/test/market-seed-plan.test.ts` | 106 |
 | `apps/web-overlay/test/marketplace-filters.test.ts` | 76 |
 | `apps/web-overlay/test/marketplace-visual.test.ts` | 117 |
 | `apps/web-overlay/test/me-account.test.ts` | 136 |

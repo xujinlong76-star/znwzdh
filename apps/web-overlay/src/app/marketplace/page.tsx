@@ -16,6 +16,7 @@ import {
 } from '@/lib/plugins/marketplace-filters'
 import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
 
 /**
  * 插件市场首页（服务端取数 + 客户端岛渲染）。
@@ -43,8 +44,6 @@ type RankGroups = {
   fresh: HubPluginItem[]
 }
 
-/** `/api/plugins` 单页上限 100（服务端硬限制），SSR 种子必须按 offset 取全。 */
-const MARKET_LIST_PAGE_SIZE = 100
 /**
  * 首屏 SSR 最多种多少个详情链接（2026-12-01 从 300 降到 120）。
  *
@@ -69,15 +68,11 @@ async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsR
   // 还缺几块一次并发发起（120 条封顶 = 最多再补一块）：offset 只由固定页大小决定，
   // 不依赖上一块的返回内容，串行 await 等于给市场页首屏白加两个中枢往返。
   // 第一块就没装满页 = 中枢已经没有更多了，不再按 total 补发（补发会按错位 offset 取回重复项）。
-  const wanted = Math.min(total, MARKET_SSR_LIMIT)
-  const offsets: number[] = []
-  if (items.length >= MARKET_LIST_PAGE_SIZE) {
-    for (let offset = items.length; offset < wanted; offset += MARKET_LIST_PAGE_SIZE) offsets.push(offset)
-  }
   const blocks = await Promise.all(
-    offsets.map((offset) => {
+    planMarketSeedBlocks(items.length, total).map(({ offset, limit }) => {
       const nextQuery = new URLSearchParams(query)
       nextQuery.set('offset', String(offset))
+      nextQuery.set('limit', String(limit))
       return hubGet<HubPluginsResponse>('/api/plugins?' + nextQuery.toString(), 60)
     }),
   )
@@ -87,7 +82,7 @@ async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsR
     items.push(...block.items)
     if (items.length >= MARKET_SSR_LIMIT) break
   }
-  return { items, total }
+  return { items: capMarketSeedItems(items), total }
 }
 
 // 把 searchParams 对象拼回查询字符串（无参数返回空串）。

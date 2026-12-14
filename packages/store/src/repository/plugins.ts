@@ -520,14 +520,16 @@ export async function listPlugins(
     params.push(filter.ownerIdentity);
   }
   if (filter.tag) {
-    wheres.push("p.tags LIKE ? ESCAPE '!'");
-    params.push(containsLike(`"${filter.tag}"`));
+    // lower() 双方言对齐（同上方 q 搜索）：裸 LIKE 在 PG 下大小写敏感，
+    // #Dark 命中不了存 dark 的插件，SQLite 却能——双模式分叉。
+    wheres.push("lower(p.tags) LIKE ? ESCAPE '!'");
+    params.push(containsLike(`"${filter.tag.toLowerCase()}"`));
   }
   // R2A-1：q 里的 #tag 与 ?tag= 汇总到这里，多标签 AND（每个都必须命中）
   for (const t of filter.tags ?? []) {
     if (!t) continue;
-    wheres.push("p.tags LIKE ? ESCAPE '!'");
-    params.push(containsLike(`"${t}"`));
+    wheres.push("lower(p.tags) LIKE ? ESCAPE '!'");
+    params.push(containsLike(`"${t.toLowerCase()}"`));
   }
   if (filter.hasPendingVersion) {
     wheres.push("p.pending_version IS NOT NULL");
@@ -1689,7 +1691,10 @@ export async function installPlugin(
   const meta = JSON.stringify({ ...applied, manifest: targetManifest });
   if (existingInstall) {
     await repo.run(
-      "UPDATE plugin_installs SET version = ?, meta = ?, installed_at = ?, removed_at = NULL WHERE plugin_id = ? AND identity = ?",
+      // 升级（removed_at 为 NULL 的活跃安装）不刷新 installed_at：它是
+      // trending 7 天窗口的计数依据，刷新等于把升级算成新安装刷榜；
+      // 卸载后重装（removed_at 非 NULL）才记新安装时间。
+      "UPDATE plugin_installs SET version = ?, meta = ?, installed_at = CASE WHEN removed_at IS NULL THEN installed_at ELSE ? END, removed_at = NULL WHERE plugin_id = ? AND identity = ?",
       [targetVersion, meta, now, plugin.id, who],
     );
   } else {

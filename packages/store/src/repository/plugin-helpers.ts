@@ -20,7 +20,7 @@ export function trendingWindowJoin(sort: string | undefined, now: number): strin
              SUM(CASE WHEN src = 'star' THEN 1 ELSE 0 END) AS stars_7d,
              SUM(CASE WHEN src = 'report' THEN 1 ELSE 0 END) AS reports_7d
            FROM (
-             SELECT plugin_id, 'install' AS src FROM plugin_installs WHERE installed_at >= ${since}
+             SELECT plugin_id, 'install' AS src FROM plugin_installs WHERE installed_at >= ${since} AND removed_at IS NULL
              UNION ALL
              SELECT plugin_id, 'star' AS src FROM plugin_stars WHERE created_at >= ${since}
              UNION ALL
@@ -53,22 +53,22 @@ export function computeManifestChecksum(manifest: PluginManifest): string {
 export function pluginListOrder(sort: string | undefined, now: number): string {
   switch (sort) {
     case "popular":
-      return "p.install_count DESC, p.star_count DESC, p.created_at DESC";
+      return "p.install_count DESC, p.star_count DESC, p.created_at DESC, p.id DESC";
     case "stars":
-      return "p.star_count DESC, p.created_at DESC";
+      return "p.star_count DESC, p.created_at DESC, p.id DESC";
     case "rating":
       return (
         "CASE WHEN COALESCE(r.review_count, 0) > 0 THEN " +
         "(COALESCE(r.avg_rating, 0) * r.review_count + 10.5) / (r.review_count + 3.0) ELSE 0 END DESC, " +
-        "p.install_count DESC, p.created_at DESC"
+        "p.install_count DESC, p.created_at DESC, p.id DESC"
       );
     case "featured":
-      return "p.featured_rank DESC, COALESCE(p.published_at, p.created_at) DESC";
+      return "p.featured_rank DESC, COALESCE(p.published_at, p.created_at) DESC, p.id DESC";
     case "updated":
-      return "p.updated_at DESC, p.created_at DESC";
+      return "p.updated_at DESC, p.created_at DESC, p.id DESC";
     case "trending":
-      return `(COALESCE(t.installs_7d, 0) * 3 + COALESCE(t.stars_7d, 0) * 5 - COALESCE(t.reports_7d, 0) * 10) DESC, ((p.install_count * 3 + p.star_count * 5 - p.report_count * 10 + 1.0) / ((${now} - COALESCE(p.published_at, p.created_at)) / 86400000.0 + 2.0)) DESC, COALESCE(p.published_at, p.created_at) DESC`;
+      return `(COALESCE(t.installs_7d, 0) * 3 + COALESCE(t.stars_7d, 0) * 5 - COALESCE(t.reports_7d, 0) * 10) DESC, ((p.install_count * 3 + p.star_count * 5 - p.report_count * 10 + 1.0) / ((${now} - COALESCE(p.published_at, p.created_at)) / 86400000.0 + 2.0)) DESC, COALESCE(p.published_at, p.created_at) DESC, p.id DESC`;
     default:
-      return "COALESCE(p.published_at, p.created_at) DESC, p.created_at DESC";
+      return "COALESCE(p.published_at, p.created_at) DESC, p.created_at DESC, p.id DESC";
   }
 }

@@ -351,10 +351,13 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
 
     // 猜你想学与协同精选：客户端挂载后基于浏览器播放历史与播单动态计算，规避 SSR 与客户端 localStorage 差异导致的 Hydration Mismatch
     const [recommendedVideos, setRecommendedVideos] = useState<NavigationSubItem[]>([])
+    /** 首帧之后才有值：用于让骨架 → 真卡片的替换只发生一次（配合等高骨架做到零 CLS） */
+    const [recReady, setRecReady] = useState(false)
     useEffect(() => {
         // 刷新个性化推荐：按视频池取 5 条
         const updateRecommendations = () => {
-            setRecommendedVideos(getPersonalizedRecommendations({ pool: allVideoPool, limit: 5 }))
+            setRecommendedVideos(getPersonalizedRecommendations({ pool: allVideoPool, limit: RECOMMEND_LIMIT }))
+            setRecReady(true)
         }
         updateRecommendations()
         if (typeof window !== 'undefined') {
@@ -362,6 +365,9 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
             return () => window.removeEventListener(PLAYLIST_UPDATE_EVENT, updateRecommendations)
         }
     }, [allVideoPool])
+
+    /** 骨架卡片数量与可能的真实数量对齐，避免「骨架 5 张 → 实取 3 张」时行数变化又抖一次 */
+    const recSkeletonCount = Math.min(RECOMMEND_LIMIT, allVideoPool.length)
 
     /** 首屏前 4 张封面：预加载以压低 LCP，其余保持懒加载 */
     const eagerItemIds = useMemo(() => {
@@ -1245,33 +1251,18 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                             </section>
                         )}
 
-                        {/* 稍后再看学习队列 */}
-                        {watchLaterList.length > 0 && (
-                            <section className="scroll-m-16 rounded-xl border border-border/60 bg-card/60 p-4 backdrop-blur-xs">
-                                <div className="space-y-3">
-                                    <div className="flex items-center justify-between">
-                                        <h2 className="text-base font-bold tracking-tight flex items-center gap-2">
-                                            <Clock className="w-4 h-4 text-primary" />
-                                            <span>稍后再看</span>
-                                            <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
-                                                {watchLaterList.length}
-                                            </span>
-                                        </h2>
-                                    </div>
-                                    <div
-                                        className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
-                                        style={{ gap: 'var(--density-grid-gap, 1rem)' }}
-                                    >
-                                        {watchLaterList.map((item) => (
-                                            <VideoCard key={`wl-${item.id}`} item={item} siteConfig={siteData} />
-                                        ))}
-                                    </div>
-                                </div>
-                            </section>
-                        )}
-
-                        {/* 猜你想学 / 协同推荐专区 */}
-                        {recommendedVideos.length > 0 && (
+                        {/*
+                          猜你想学 / 协同推荐专区。
+                          这块数据只存在于浏览器（播放历史 + 播单），SSR 算不出来，必须客户端后填。
+                          此前是「数据到了才整块插入」，在移动端把下方分类列表整体推下约 1900px，
+                          CLS 0.274（唯一一条位移条目）就来自这里。
+                          现在改成：SSR 先渲染等高骨架，数据到位后用同尺寸紧凑卡替换。
+                          紧凑卡高度只由 aspect-video 与两行固定高的文字区决定，与内容无关，
+                          因此替换前后盒子高度一致，位移为 0。
+                          用紧凑卡而不是通用 VideoCard 的原因：VideoCard 的高度会随标签/简介行数浮动，
+                          骨架无法与之等高，替换时仍会抖。
+                        */}
+                        {allVideoPool.length > 0 && (
                             <section className="scroll-m-16 rounded-xl border border-violet-500/20 bg-gradient-to-r from-violet-500/5 via-transparent to-sky-500/5 p-4 backdrop-blur-xs">
                                 <div className="space-y-3">
                                     <div className="flex items-center justify-between">
@@ -1287,9 +1278,15 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
                                         style={{ gap: 'var(--density-grid-gap, 1rem)' }}
                                     >
-                                        {recommendedVideos.map((item) => (
-                                            <VideoCard key={`rec-${item.id}`} item={item} siteConfig={siteData} />
-                                        ))}
+                                        {recReady ? (
+                                            recommendedVideos.map((item) => (
+                                                <VideoCompactCard key={`rec-${item.id}`} item={item} />
+                                            ))
+                                        ) : (
+                                            Array.from({ length: recSkeletonCount }).map((_, idx) => (
+                                                <VideoCompactCardSkeleton key={`rec-skel-${idx}`} />
+                                            ))
+                                        )}
                                     </div>
                                 </div>
                             </section>
@@ -1658,9 +1655,107 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                 />
             )}
 
+                {/* 稍后再看学习队列
+                    这块只在客户端知道有没有内容（localStorage）。原先放在分类列表**上方**，
+                    有队列的用户一进页面它才插入，会把整张列表推下去，同样计入 CLS。
+                    队列是个人数据、不是首屏主内容，因此下沉到列表末尾：插入发生在折叠线以下，位移不可见。 */}
+                {watchLaterList.length > 0 && (
+                    <div className="px-3 sm:px-6 pb-6">
+                        <section className="scroll-m-16 rounded-xl border border-border/60 bg-card/60 p-4 backdrop-blur-xs">
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <h2 className="text-base font-bold tracking-tight flex items-center gap-2">
+                                        <Clock className="w-4 h-4 text-primary" />
+                                        <span>稍后再看</span>
+                                        <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                                            {watchLaterList.length}
+                                        </span>
+                                    </h2>
+                                </div>
+                                <div
+                                    className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
+                                    style={{ gap: 'var(--density-grid-gap, 1rem)' }}
+                                >
+                                    {watchLaterList.map((item) => (
+                                        <VideoCard key={`wl-${item.id}`} item={item} siteConfig={siteData} />
+                                    ))}
+                                </div>
+                            </div>
+                        </section>
+                    </div>
+                )}
+
                 {/* 页脚 */}
                 <Footer siteInfo={siteData} />
             </main>
+        </div>
+    )
+}
+
+/**
+ * 「猜你想学」一次取几条。骨架与真实卡片都按这个上限渲染，保证行数一致。
+ */
+const RECOMMEND_LIMIT = 5
+
+/** 封面地址规整：协议相对补 https、裸路径补前导斜杠，避免 http 混合内容 */
+function compactCoverUrl(item: NavigationSubItem): string {
+    const raw = (item.mediaProxyIconUrl || item.icon || '').trim()
+    if (!raw) return ''
+    if (raw.startsWith('//')) return `https:${raw}`
+    if (raw.startsWith('http://')) return `https://${raw.slice('http://'.length)}`
+    return raw.startsWith('/') ? raw : `/${raw}`
+}
+
+/**
+ * 「猜你想学」专用紧凑卡：高度只取决于容器宽度（aspect-video）与两行固定高度的文字区，
+ * 与标题长度、作者、标签、简介是否存在都无关 —— 这是骨架能与真卡片严格等高、从而零 CLS 的前提。
+ * 不要改成通用 VideoCard：它的高度随标签/简介行数浮动。
+ */
+function VideoCompactCard({ item }: { item: NavigationSubItem }) {
+    const cover = compactCoverUrl(item)
+    const author = item.videoConfig?.author || ''
+    // 封面可能因为防盗链/代理失效而拿不到：兜到占位图，别把浏览器默认的破图图标露出来。
+    // 占位块与封面同高（都在 aspect-video 容器里），失败时也不会改变卡片高度。
+    const [coverBroken, setCoverBroken] = useState(false)
+    return (
+        <Link
+            href={`/videos/player?id=${encodeURIComponent(item.id)}`}
+            className="group flex flex-col overflow-hidden rounded-xl border border-border/50 bg-card transition-colors hover:border-primary/30"
+        >
+            <div className="relative aspect-video w-full overflow-hidden bg-muted">
+                {cover && !coverBroken ? (
+                    <img
+                        src={cover}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={() => setCoverBroken(true)}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-muted to-muted-foreground/20">
+                        <MonitorPlay className="h-10 w-10 text-muted-foreground" />
+                    </div>
+                )}
+            </div>
+            <div className="p-2.5">
+                <p className="line-clamp-2 h-[2.6rem] text-sm font-semibold leading-[1.3]" title={item.title}>{item.title}</p>
+                <p className="mt-1 h-4 truncate text-[11px] text-muted-foreground">{author || '技术视频'}</p>
+            </div>
+        </Link>
+    )
+}
+
+/** 与 VideoCompactCard 逐层同高：外框、aspect-video、2.6rem 标题行、1rem 副标题行 */
+function VideoCompactCardSkeleton() {
+    return (
+        <div className="flex flex-col overflow-hidden rounded-xl border border-border/50 bg-card">
+            <div className="aspect-video w-full bg-muted/70 animate-pulse" />
+            <div className="p-2.5">
+                <div className="h-[2.6rem] w-full rounded bg-muted animate-pulse" />
+                <div className="mt-1 h-4 w-2/3 rounded bg-muted/70 animate-pulse" />
+            </div>
         </div>
     )
 }

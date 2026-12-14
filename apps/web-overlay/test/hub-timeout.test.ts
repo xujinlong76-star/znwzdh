@@ -66,6 +66,26 @@ describe("hubGet 的超时", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
+  it("缓存读（revalidate>0）挂死时同样有界降级，且不挂 signal（保住 Data Cache）", async () => {
+    // 2026-12-14：/search 的附加块曾传 (60, 3000)，但旧实现只在 revalidate<=0 时挂
+    // signal → 3000ms 是死参数，缓存读会无界等待。改为 race 后的期望：
+    // ① init 里不得出现 signal（否则 Data Cache 失效）② 调用方仍在超时内拿到 null。
+    const inits: RequestInit[] = [];
+    vi.stubGlobal("fetch", (_input: unknown, init?: RequestInit) => {
+      inits.push(init ?? {});
+      // 永远不回包：模拟上游挂死
+      return new Promise<Response>(() => {});
+    });
+
+    const { hubGet } = await loadHub();
+    const started = Date.now();
+    await expect(hubGet("/api/sites", 60, 30)).resolves.toBeNull();
+    expect(Date.now() - started).toBeLessThan(2_000);
+    // 缓存语义必须保住：声明了 next.revalidate，且不带 signal
+    expect((inits[0] as { next?: { revalidate: number } }).next?.revalidate).toBe(60);
+    expect(inits[0]?.signal).toBeUndefined();
+  });
+
   it("timeoutMs <= 0 显式关闭超时（与 hubGetProbe 的口径一致）", async () => {
     const inits: RequestInit[] = [];
     vi.stubGlobal("fetch", async (_input: unknown, init?: RequestInit) => {

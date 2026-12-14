@@ -60,6 +60,26 @@ const DEFAULT_READ_TIMEOUT_MS = 10_000
  * 时代的坑，两个 loading 已随 Batch B 删除，缓存与 SSR 直出不再冲突。
  * admin 系列继续用默认 0（后台要实时）。
  */
+/**
+ * 在不把 AbortSignal 绑到 fetch 上（否则 Next Data Cache 退化为动态读取）的前提下，
+ * 限制调用方的最长等待时间：超时则走 null/failed 降级，原 fetch 静默收敛以防 UnhandledRejection。
+ */
+async function raceWithDeadline<T>(pending: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  if (timeoutMs <= 0) return pending
+  // 防止超时弃权后原 Promise reject 触发 Node UnhandledPromiseRejection
+  void pending.catch(() => {})
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label)), timeoutMs)
+    timer.unref?.()
+  })
+  try {
+    return await Promise.race([pending, deadline])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 export async function hubGet<T>(
   path: string,
   revalidate = 0,
@@ -86,7 +106,11 @@ export async function hubGet<T>(
     // 拼之前先校验并钉死 host。故意不用 guardedFetch：这里依赖 Next Data Cache
     //（next.revalidate/tags），守卫的 redirect 循环不透传 next 选项，改走它会改 ISR 语义；
     // host 已由 buildHubUrl 钉死，path 只能改同 host 下的路径与查询串。
-    const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+    const pending = fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+    const res =
+      revalidate > 0 && timeoutMs > 0
+        ? await raceWithDeadline(pending, timeoutMs, 'hubGet cache-read deadline')
+        : await pending
     if (!res.ok) return null
     // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
     // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
@@ -151,7 +175,11 @@ export async function hubGetProbe<T>(
     if (revalidate > 0) init.next = { revalidate, tags: [HUB_CACHE_TAG] }
     if (timeoutMs > 0 && revalidate <= 0) init.signal = AbortSignal.timeout(timeoutMs)
     // SSRF 2026-11-25：同 hubGet，path 校验 + host 钉死（见上）；失败收敛为 failed。
-    const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+    const pendingProbe = fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+    const res =
+      revalidate > 0 && timeoutMs > 0
+        ? await raceWithDeadline(pendingProbe, timeoutMs, 'hubGetProbe cache-read deadline')
+        : await pendingProbe
     if (res.status === 404) return { status: 'miss' }
     if (!res.ok) return { status: 'failed' }
     // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛

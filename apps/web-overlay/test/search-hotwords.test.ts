@@ -80,7 +80,7 @@ describe('HotwordChips：热词点选直达', () => {
 describe('热词接线：page.tsx 取数、SearchResults 空态挂载', () => {
   it('page.tsx 只在无筛选时取一次 /api/search/hotwords，并传给 SearchResults', () => {
     const src = overlaySource(PAGE)
-    expect(src).toContain("hubGet<{ hotwords?: string[] }>('/api/search/hotwords', 60)")
+    expect(src).toMatch(/hubGet<\{ hotwords\?: string\[\] \}>\(\s*'\/api\/search\/hotwords',\s*60,/)
     expect(src).toContain('hotwords={hotwordsData?.hotwords ?? []}')
   })
 

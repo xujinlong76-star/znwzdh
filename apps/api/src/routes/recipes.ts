@@ -1001,7 +1001,10 @@ ${toolSummary}
         if (!quota.ok && err instanceof LlmError && err.code === "quota") {
           return replyQuotaBlocked(reply, quota.error);
         }
-        return sendError(reply, 500, undefined, "生成实战脚手架失败: " + (err?.message || String(err)));
+        // 公开路由不回传内部错误细节（上游/LLM 错误串可能带内部信息）：
+        // err 只进日志，对外固定文案 + sendError 包络自带的 requestId 供报障对号。
+        req.log.error({ err }, "生成实战脚手架失败");
+        return sendError(reply, 500, undefined, "生成实战脚手架失败，请稍后重试");
       } finally {
         await settleLlmQuota(ctx, quota.ok ? quota.hold : null);
       }
@@ -1183,7 +1186,9 @@ ${candidateContext}
         actionIntentCache.set(cacheKey, cacheVersion, result);
         return { ok: true, cached: false, ...result };
       } catch (err: any) {
-        return sendError(reply, 500, undefined, "意图解析失败: " + (err?.message || String(err)));
+        // 同上：内部错误只进日志，对外固定文案 + requestId（sendError 包络）。
+        req.log.error({ err }, "意图解析失败");
+        return sendError(reply, 500, undefined, "意图解析失败，请稍后重试");
       } finally {
         await settleLlmQuota(ctx, quota.hold);
       }

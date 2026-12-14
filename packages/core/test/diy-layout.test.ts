@@ -374,6 +374,56 @@ describe('首页次世代 DIY 排版与核心算法引擎全景测试 (DIY Core 
     expect(hostile.dropped).toBe(2)
   })
 
+  it('href 清洗与前端 safeHref 同口径（parity）：反斜杠/协议相对/控制字符/userinfo 一律丢弃', () => {
+    // 用例表与 apps/web-overlay/test/safe-url.test.ts 的 safeHref 用例对齐：
+    // core 的 isSafeHref 是导入期第一道防线，前端 safeHref 是渲染期第二道，
+    // 两道口径不一致时，导入放行的链接会在渲染期被降级或反之绕过。
+    const safe = [
+      '/admin?x=1#top',
+      '#top',
+      './docs',
+      '../docs',
+      'https://navhub.example/a',
+      'http://navhub.example/a',
+      'https://navhub.example:8443/a?b=1#c',
+    ]
+    const unsafe = [
+      '//evil.example/path',
+      '/\\evil.example/path',
+      '\\\\evil.example/path',
+      '/\t/evil.example/path',
+      '/\n/evil.example/path',
+      'java\tscript:alert(1)',
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'https://navhub.example@evil.example',
+      'https://navhub.example:pw@evil.example/p',
+      '\u0001https://navhub.example/a',
+    ]
+    const all = [...safe, ...unsafe]
+    const res = validateAndCleanDIYConfig({
+      viewMode: 'classic',
+      customCategories: [
+        {
+          id: 'c1',
+          title: 't',
+          items: all.map((href, i) => ({ id: `i${i}`, title: `t${i}`, href })),
+        },
+      ],
+    })
+    expect(res.valid).toBe(true)
+    expect(res.config.customCategories[0].items.map((i: any) => i.href)).toEqual(safe)
+    expect(res.dropped).toBe(unsafe.length)
+
+    // 壁纸 URL 同一绕过面（进入 CSS backgroundImage）：同口径拒绝
+    for (const bad of ['//evil.example/bg.png', '/\\evil.example/bg.png', '/\t/evil.example/bg.png', 'https://navhub.example@evil.example/bg.png']) {
+      const r = validateAndCleanDIYConfig({ viewMode: 'classic', customWallpaperUrl: bad })
+      expect(r.config.customWallpaperUrl).toBeUndefined()
+    }
+    const okWall = validateAndCleanDIYConfig({ viewMode: 'classic', customWallpaperUrl: '/bg.png' })
+    expect(okWall.config.customWallpaperUrl).toBe('/bg.png')
+  })
+
   it('时间旅行撤销/重做算法引擎 (Time-Travel Layout History Engine)', () => {
     const s0 = { categoryOrder: ['a', 'b', 'c'] }
     let history = createLayoutHistory(s0)

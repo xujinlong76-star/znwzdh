@@ -265,7 +265,7 @@
 | `apps/api/src/routes/profile.ts` | 120 |
 | `apps/api/src/routes/public-pages.ts` | 245 |
 | `apps/api/src/routes/rank.ts` | 185 |
-| `apps/api/src/routes/recipes.ts` | 1193 |
+| `apps/api/src/routes/recipes.ts` | 1198 |
 | `apps/api/src/routes/relations.ts` | 94 |
 | `apps/api/src/routes/scene-reviews.ts` | 49 |
 | `apps/api/src/routes/scenes.ts` | 232 |
@@ -4445,7 +4445,7 @@
 | `packages/core/src/diy-layout/ordering.ts` | 173 |
 | `packages/core/src/diy-layout/presets.ts` | 77 |
 | `packages/core/src/diy-layout/ranking.ts` | 70 |
-| `packages/core/src/diy-layout/sanitize.ts` | 220 |
+| `packages/core/src/diy-layout/sanitize.ts` | 231 |
 | `packages/core/src/diy-layout/suggestion.ts` | 84 |
 | `packages/core/src/dynamic-tool-synthesizer.ts` | 633 |
 | `packages/core/src/ecosystem.ts` | 288 |
@@ -4556,7 +4556,7 @@
 | `packages/core/test/ctr-prior.test.ts` | 189 |
 | `packages/core/test/display-mode.migrate.test.ts` | 293 |
 | `packages/core/test/display-mode.resolver.test.ts` | 267 |
-| `packages/core/test/diy-layout.test.ts` | 465 |
+| `packages/core/test/diy-layout.test.ts` | 515 |
 | `packages/core/test/domain-coverage.test.ts` | 193 |
 | `packages/core/test/facet-filter.test.ts` | 142 |
 | `packages/core/test/facets-extra.test.ts` | 131 |

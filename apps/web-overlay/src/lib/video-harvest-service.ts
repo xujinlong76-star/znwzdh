@@ -35,6 +35,39 @@ interface LeaseHandle {
   degraded: boolean
   /** true = 进程内租约由调用方持有（异步 worker），本层只负责跨实例租约 */
   localHeldByCaller: boolean
+  /** 停止续租心跳（release 时先停，避免释放后心跳把锁续回来） */
+  stopHeartbeat: () => void
+}
+
+/**
+ * 租约续租心跳（F2-03）：TTL 固定 10 分钟而长跑采集可超 TTL，
+ * 此前无续租——锁过期后第二执行体进入互撞整包 CAS。心跳每
+ * TTL/3 续一次双层租约；续租失败（租约已被他人接管）只告警
+ * 不中断本轮（中断也无法回滚已发出的上游请求），但绝不偷锁：
+ * acquireHarvestLease 对他人活租约恒返回失败。
+ */
+export function startLeaseHeartbeat(
+  renew: () => Promise<boolean>,
+  intervalMs: number,
+): () => void {
+  let stopped = false
+  let warned = false
+  const timer = setInterval(() => {
+    if (stopped) return
+    void renew()
+      .then((ok) => {
+        if (!ok && !warned) {
+          warned = true
+          console.warn('[video-harvest-service] 采集租约续租失败：租约可能已被另一实例接管，本轮互斥降级')
+        }
+      })
+      .catch(() => { /* 续租异常下个心跳再试，TTL 内有两次机会 */ })
+  }, Math.max(1_000, intervalMs))
+  timer.unref?.()
+  return () => {
+    stopped = true
+    clearInterval(timer)
+  }
 }
 
 // 生成新的锁持有者 id：作用域 + 时间戳 + 随机串
@@ -67,11 +100,17 @@ async function acquireHarvestLeases(
     if (!localOwner) videoTaskQueue.releaseLock(owner)
     throw new HarvestBusyError('lock_busy', remote.error ?? '另一实例正在执行采集，请稍后重试')
   }
-  return { owner, degraded: Boolean(remote.degraded), localHeldByCaller: Boolean(localOwner) }
+  const stopHeartbeat = startLeaseHeartbeat(async () => {
+    videoTaskQueue.renewLock(owner, ttlMs)
+    const renewed = await acquireHarvestLease(owner, ttlMs)
+    return renewed.success
+  }, Math.floor(ttlMs / 3))
+  return { owner, degraded: Boolean(remote.degraded), localHeldByCaller: Boolean(localOwner), stopHeartbeat }
 }
 
 /** 成对释放双层租约（进程内必须释放，跨实例尽力而为：TTL 兜底） */
 async function releaseHarvestLeases(handle: LeaseHandle): Promise<void> {
+  handle.stopHeartbeat()
   if (!handle.localHeldByCaller) videoTaskQueue.releaseLock(handle.owner)
   await releaseHarvestLease(handle.owner)
 }

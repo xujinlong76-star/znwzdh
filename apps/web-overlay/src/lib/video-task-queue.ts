@@ -111,6 +111,10 @@ class VideoTaskQueueStore {
   private persistTimer: ReturnType<typeof setTimeout> | null = null
   /** 排队等待前置任务完成的工作项（先进先出） */
   private waiters: Array<{ task: VideoHarvestTask; input: HarvestTaskInput; lockOwner: string }> = []
+  /** waiter 遇跨实例 busy 的重排计数与下次可 drain 时刻（F2-03） */
+  private busyRetries = new Map<string, number>()
+  private busyRetryAt = 0
+  private busyTimer: ReturnType<typeof setTimeout> | null = null
   /** drainQueue 重入保护：worker 的 finally 也会触发 drain，避免同一 waiter 被启动两次 */
   private draining = false
   /**
@@ -354,6 +358,40 @@ class VideoTaskQueueStore {
   }
 
   /**
+   * waiter 遇跨实例 busy 后延迟重排（F2-03）：此前 worker 把
+   * lock_busy 当普通失败 failTask，排队任务逐个启动、逐个撞
+   * busy、逐个 failed，队列被排空且无一真正执行。现改为回
+   * pending 队首 + 60s 后再 drain（远程持有者释放不会触发本地
+   * drain，必须自带定时器），最多重排 5 次仍 busy 才判失败。
+   *
+   * @returns 是否已重排（false = 重排耗尽，调用方按失败收尾）
+   */
+  public requeueAfterBusy(task: VideoHarvestTask, input: HarvestTaskInput): boolean {
+    const retries = (this.busyRetries.get(task.id) ?? 0) + 1
+    if (retries > 5) {
+      this.busyRetries.delete(task.id)
+      return false
+    }
+    this.busyRetries.set(task.id, retries)
+    task.status = 'pending'
+    task.progress = { ...task.progress, stage: `跨实例采集忙碌，60 秒后重试（第 ${retries}/5 次）` }
+    this.waiters.unshift({
+      task,
+      input,
+      lockOwner: `harvest_wait_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    })
+    this.busyRetryAt = Date.now() + 60_000
+    if (this.busyTimer) clearTimeout(this.busyTimer)
+    this.busyTimer = setTimeout(() => {
+      this.busyTimer = null
+      this.drainQueue()
+    }, 60_000)
+    this.busyTimer.unref?.()
+    this.schedulePersist()
+    return true
+  }
+
+  /**
    * 前置任务结束后逐个唤起排队任务。
    *
    * 只在 worker 的 finally 里调用；拿不到锁（理论上不该发生）就把等待者原样
@@ -366,6 +404,7 @@ class VideoTaskQueueStore {
    * 放回队首，不丢任务。串行唤醒，不并发拉起。
    */
   private drainQueue(): void {
+    if (Date.now() < this.busyRetryAt) return
     if (this.draining) return
     this.draining = true
     try {
@@ -541,6 +580,11 @@ async function runHarvestTaskWorker(
 
     videoTaskQueue.completeTask(task.id, report)
   } catch (err) {
+    // 跨实例 busy 不是任务失败：延迟重排等远程持有者释放（F2-03）
+    if (err instanceof HarvestBusyError && err.code === 'lock_busy'
+      && videoTaskQueue.requeueAfterBusy(task, input)) {
+      return
+    }
     const msg = err instanceof Error ? err.message : String(err)
     console.error(`[VideoHarvestQueue] Task ${task.id} failed:`, err)
     videoTaskQueue.failTask(task.id, msg)

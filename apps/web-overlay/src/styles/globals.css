@@ -616,11 +616,12 @@
 }
 
 /* 占位文字同口径：Firefox 默认 placeholder opacity 0.54 会把已达标的
-   token 再拉低，强制不透明。 */
+   token 再拉低，强制不透明；占位过长省略号收尾，不硬切（C 组待办）。 */
 [data-high-contrast="on"] ::placeholder {
   color: hsl(var(--muted-foreground));
   opacity: 1;
 }
+input::placeholder, textarea::placeholder { text-overflow: ellipsis; }
 
 /* 2) 半透明卡片 / 背景归一为不透明 + 去模糊。--card  token 本身已不透明
    （浅白 / 深 #09090B），半透明只来自三处：--card-alpha（行内注入，见上）、

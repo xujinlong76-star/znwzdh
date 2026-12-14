@@ -552,7 +552,7 @@ export function WeatherPage() {
             }}
             placeholder="搜索城市（中文或拼音，如 南京 / nanjing）"
             aria-label="搜索城市"
-            className="h-11 w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="h-11 w-full bg-transparent text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
           {searching && <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground shrink-0" />}
         </div>

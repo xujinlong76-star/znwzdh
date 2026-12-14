@@ -1619,7 +1619,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     }}
                                     placeholder={`筛选 ${category.title}...`}
                                     aria-label={`筛选${category.title}分类下的站点`}
-                                    className="w-24 sm:w-32 text-xs bg-transparent border-none outline-none text-foreground placeholder:text-muted-foreground"
+                                    className="w-28 sm:w-32 text-base sm:text-xs bg-transparent border-none outline-none text-foreground placeholder:text-muted-foreground"
                                     autoFocus
                                   />
                                   {/* 16px 的 × 视觉不变，::after 把点击区无形扩到 44px */}

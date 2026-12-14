@@ -713,40 +713,52 @@ export async function submitUrlsToIndexNow(
     return { submitted: 0, ok: false, error: '无效的主机名或 siteOrigin' }
   }
 
-  const batch = cleanUrls.slice(0, 500)
   const fetchFn = options.fetchImpl || fetch
+  // 单批上限 500 条，但必须分批循环提交完全部 URL：
+  // 此前只取 slice(0, 500)，超出的 URL 被丢弃且永不重试（采集量大了丢推送）。
+  const BATCH_SIZE = 500
+  let submitted = 0
+  let lastStatus: number | undefined
+  const errors: string[] = []
 
-  try {
-    const res = await fetchFn('https://api.indexnow.org/indexnow', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json; charset=utf-8',
-        'User-Agent': 'NavHub-IndexNow-Agent/1.0',
-      },
-      body: JSON.stringify({
-        host,
-        key,
-        keyLocation: options.keyLocation || `https://${host}/${key}.txt`,
-        urlList: batch,
-      }),
-      signal: AbortSignal.timeout(8000),
-    })
+  for (let offset = 0; offset < cleanUrls.length; offset += BATCH_SIZE) {
+    const batch = cleanUrls.slice(offset, offset + BATCH_SIZE)
+    try {
+      const res = await fetchFn('https://api.indexnow.org/indexnow', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'User-Agent': 'NavHub-IndexNow-Agent/1.0',
+        },
+        body: JSON.stringify({
+          host,
+          key,
+          keyLocation: options.keyLocation || `https://${host}/${key}.txt`,
+          urlList: batch,
+        }),
+        signal: AbortSignal.timeout(8000),
+      })
+      lastStatus = res.status
+      const isOk = res.ok || res.status === 200 || res.status === 202
+      if (isOk) {
+        submitted += batch.length
+      } else {
+        errors.push(`第 ${offset / BATCH_SIZE + 1} 批 HTTP ${res.status}`)
+      }
+    } catch (err) {
+      errors.push(
+        `第 ${offset / BATCH_SIZE + 1} 批 ${err instanceof Error ? err.message : 'IndexNow 请求异常'}`
+      )
+    }
+  }
 
-    const isOk = res.ok || res.status === 200 || res.status === 202
-    return {
-      submitted: isOk ? batch.length : 0,
-      ok: isOk,
-      status: res.status,
-      error: isOk ? undefined : `IndexNow 响应异常 HTTP ${res.status}`,
-      truncated: cleanUrls.length > batch.length,
-      totalUrls: cleanUrls.length,
-    }
-  } catch (err) {
-    return {
-      submitted: 0,
-      ok: false,
-      error: err instanceof Error ? err.message : 'IndexNow 请求异常',
-    }
+  return {
+    submitted,
+    ok: errors.length === 0,
+    status: lastStatus,
+    error: errors.length > 0 ? `IndexNow 部分批次失败：${errors.join('；')}` : undefined,
+    truncated: false,
+    totalUrls: cleanUrls.length,
   }
 }
 

@@ -322,7 +322,8 @@ export async function harvestVideosForTopic(
         failures?.push({ keyword: kw, reason: '多平台通道超出剩余时间预算，本词仅保留 B 站结果' })
       }
       for (const mItem of multiItems) {
-        const extId = mItem.videoConfig?.videoId || mItem.id
+        // 去重键带平台前缀，与全库去重同口径：裸 externalId 会让跨平台同名 ID 误杀
+        const extId = videoExternalKey(mItem.videoConfig) ?? `id:${mItem.id}`
         if (!seenIds.has(extId)) {
           seenIds.add(extId)
           results.push(mItem)
@@ -390,7 +391,7 @@ export async function harvestVideosForTopic(
         if (taken >= limitPerKeyword) break
 
         const bvid = item.bvid
-        if (!bvid || seenIds.has(bvid)) continue
+        if (!bvid || seenIds.has(`bilibili:${bvid}`)) continue
 
         // 过滤时长
         const durationSec = parseDurationToSeconds(item.duration)
@@ -429,7 +430,7 @@ export async function harvestVideosForTopic(
         if (cover.startsWith('//')) cover = `https:${cover}`
         if (cover.startsWith('http://')) cover = cover.replace('http://', 'https://')
 
-        seenIds.add(bvid)
+        seenIds.add(`bilibili:${bvid}`)
         taken++
         results.push(
           enrichVideoItemSeo({
@@ -668,7 +669,13 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
    */
   const version = await getStorageVersionStrict(VIDEOS_FILE_PATH)
   const freshData = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH)
-  const data = (freshData ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
+  if (!freshData) {
+    // fresh 读为空（中枢抖动/文档缺失）时绝不回落 getFileContent 的缓存或
+    // 构建期基线：那正是上文警告的「stale 数据 + fresh 版本号」形态，CAS
+    // 校验会通过并整包覆盖真实库。与 mutateVideoLibrary 的 strictFresh 同口径。
+    throw new Error('视频库新鲜读为空（缺失或损坏），采集拒绝回退缓存/基线覆盖')
+  }
+  const data = freshData
   const categories = data.navigationItems || []
   const replacementHistory: VideoReplacementRecord[] = data.replacementHistory || []
   // 防循环窗口与徽标/弹窗/回滚同源：合并独立文件历史（内联只保留最近 100 条）
@@ -1034,7 +1041,10 @@ export async function rollbackReplacement(
   // 「打开历史弹窗之后」发生的采集结果整批抹掉。
   const rollbackVersion = await getStorageVersionStrict(VIDEOS_FILE_PATH)
   const freshRollback = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH)
-  const data = (freshRollback ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
+  if (!freshRollback) {
+    throw new Error('视频库新鲜读为空（缺失或损坏），回滚拒绝回退缓存/基线覆盖')
+  }
+  const data = freshRollback
   const mergedHistory = (await readReplacementHistory().catch(() => data.replacementHistory || [])) as VideoReplacementRecord[]
   const record = mergedHistory.find(r => r.id === recordId)
 

@@ -122,6 +122,17 @@ describe("IPv6 网段与内嵌 IPv4", () => {
     "::ffff:7f00:1", // 同一地址的十六进制写法
     "0:0:0:0:0:ffff:127.0.0.1", // 又一种写法
     "::127.0.0.1", // 已废弃的 v4 兼容写法，Linux 上仍可路由
+    "::ffff:0:127.0.0.1", // IPv4 翻译 ::ffff:0:0/96 内嵌环回（A2-4）
+    "::ffff:0:7f00:1", // 同上的十六进制写法
+    "::ffff:0:169.254.169.254", // 翻译形态内嵌云元数据
+    "5f00::1", // SRv6 SIDs 5f00::/16（A2-4）
+    "5f00:ffff::1", // 同上，/16 内另一地址
+    "3fff::1", // 文档 3fff::/20（RFC 9637，A2-4）
+    "3fff:0fff::1", // 同上，/20 上边界内
+    "2001:1::3", // 2001::/23 协议分配（非 anycast 例外，A2-4）
+    "2001:5::1", // 2001::/23 内未分配/特殊段
+    "2001:100::1", // 2001::/23 内（第二组 0x0100）
+    "2001:1ff::1", // 2001::/23 上边界内
   ];
 
   it.each(blocked)("%s 必须被拦", (ip) => {
@@ -135,6 +146,15 @@ describe("IPv6 网段与内嵌 IPv4", () => {
     // R76 边界外：2001:3::/48 与 2001:30::/28 之外均不拦
     expect(isBlockedIpv6("2001:3::1")).toBe(false);
     expect(isBlockedIpv6("2001:30::1")).toBe(false);
+    // A2-4 例外与边界外不误伤：AMT/AS112/anycast 全局可达，/23 与 /20 之外放行
+    expect(isBlockedIpv6("2001:4:112::1")).toBe(false); // AS112 2001:4:112::/48
+    expect(isBlockedIpv6("2001:1::1")).toBe(false); // PCP anycast
+    expect(isBlockedIpv6("2001:1::2")).toBe(false); // TURN anycast
+    expect(isBlockedIpv6("2001:200::1")).toBe(false); // 2001::/23 之外（正常分配段）
+    expect(isBlockedIpv6("3fff:1000::1")).toBe(false); // 3fff::/20 之外
+    expect(isBlockedIpv6("5f01::1")).toBe(false); // 5f00::/16 之外
+    expect(isBlockedIpv6("::ffff:0:8.8.8.8")).toBe(false); // 翻译形态内嵌公网 v4
+    expect(isBlockedIpv6("::ffff:8.8.8.8")).toBe(false); // 映射形态内嵌公网 v4
   });
 
   it("解析不了的串按 fail-closed 处理", () => {
@@ -201,6 +221,13 @@ describe("allowPrivateNetworks 仍校验并钉扎 DNS 结果", () => {
     ["64:ff9b::8.8.8.8", false],
     ["2002:7f00:1::1", true],
     ["2001:0:7f00:1::1", true],
+    ["::ffff:0:169.254.169.254", true], // 翻译形态内嵌元数据（A2-4）
+    ["::ffff:0:8.8.8.8", false],
+    ["5f00::1", true], // 特殊用途段 allowPrivate 也不放行（A2-4）
+    ["3fff::1", true],
+    ["2001:5::1", true],
+    ["2001:3::1", false], // AMT 例外
+    ["2001:30::1", false], // R76 口径
     ["::ffff:8.8.8.8", false],
     ["fd12:3456::1", false],
     ["not-an-ip", true],
@@ -593,5 +620,65 @@ describe("流式与缓冲出口的方法校验（2026-12-05 R72）", () => {
       name: "SsrfBlockedError",
       reason: "method",
     });
+  });
+});
+
+describe("safeFetch 请求头克隆与跨源剥离（A2-5）", () => {
+  it("含换行符的请求头按 header-injection 拦截（cloneHeaders，DNS 之前）", async () => {
+    await expect(
+      safeFetch("https://example.com/", { headers: { "x-test": "a\r\nInjected: 1" } }),
+    ).rejects.toMatchObject({ name: "SsrfBlockedError", reason: "header-injection" });
+  });
+
+  it("跨源重定向剥离 x-api-key/api-key，且 A->B->B 第二跳不重新带上", async () => {
+    const seen: Array<Record<string, string | string[] | undefined>> = [];
+    const serverB = createServer((req, res) => {
+      seen.push({ ...req.headers });
+      if (req.url === "/first") {
+        res.writeHead(302, { location: "/second" });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end("landed");
+    });
+    await new Promise<void>((resolve) => serverB.listen(0, "127.0.0.1", resolve));
+    const addrB = serverB.address();
+    const portB = typeof addrB === "object" && addrB ? addrB.port : 0;
+    const serverA = createServer((req, res) => {
+      seen.push({ ...req.headers });
+      res.writeHead(302, { location: `http://127.0.0.1:${portB}/first` });
+      res.end();
+    });
+    await new Promise<void>((resolve) => serverA.listen(0, "127.0.0.1", resolve));
+    const addrA = serverA.address();
+    const portA = typeof addrA === "object" && addrA ? addrA.port : 0;
+    try {
+      const res = await safeFetch(`http://127.0.0.1:${portA}/start`, {
+        allowPrivateNetworks: true,
+        allowedPorts: null,
+        timeoutMs: 5000,
+        headers: {
+          Authorization: "Bearer secret",
+          "x-api-key": "key-1",
+          "api-key": "key-2",
+          "x-keep": "yes",
+        },
+      });
+      expect(res.status).toBe(200);
+      expect(seen).toHaveLength(3);
+      // 第一跳（原源）带全部凭据
+      expect(seen[0]?.["x-api-key"]).toBe("key-1");
+      // 跨源后的两跳都不带凭据类头，非敏感头保留
+      for (const hop of seen.slice(1)) {
+        expect(hop.authorization).toBeUndefined();
+        expect(hop["x-api-key"]).toBeUndefined();
+        expect(hop["api-key"]).toBeUndefined();
+        expect(hop["x-keep"]).toBe("yes");
+      }
+    } finally {
+      await new Promise<void>((resolve) => serverA.close(() => resolve()));
+      await new Promise<void>((resolve) => serverB.close(() => resolve()));
+    }
   });
 });

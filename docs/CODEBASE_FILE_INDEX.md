@@ -2870,7 +2870,7 @@
 | `apps/web-overlay/src/lib/social-saves-import.ts` | 586 |
 | `apps/web-overlay/src/lib/speculative.ts` | 1601 |
 | `apps/web-overlay/src/lib/speed-dial-order.ts` | 123 |
-| `apps/web-overlay/src/lib/ssrf-guard.ts` | 1180 |
+| `apps/web-overlay/src/lib/ssrf-guard.ts` | 1199 |
 | `apps/web-overlay/src/lib/storage-adapter.ts` | 669 |
 | `apps/web-overlay/src/lib/stream-budget.ts` | 166 |
 | `apps/web-overlay/src/lib/submit-category-options.ts` | 35 |
@@ -3675,7 +3675,7 @@
 | `apps/web-overlay/test/ssrf-guard.test.ts` | 59 |
 | `apps/web-overlay/test/ssrf-guarded-stream.test.ts` | 90 |
 | `apps/web-overlay/test/ssrf-hub-proxy-guard.test.ts` | 472 |
-| `apps/web-overlay/test/ssrf-parity.test.ts` | 119 |
+| `apps/web-overlay/test/ssrf-parity.test.ts` | 133 |
 | `apps/web-overlay/test/ssrf-ports-drift.test.ts` | 112 |
 | `apps/web-overlay/test/ssrf-redirect-headers.test.ts` | 56 |
 | `apps/web-overlay/test/ssrf-redirect-policy.test.ts` | 199 |
@@ -4375,7 +4375,7 @@
 | `packages/ai/src/moderation.ts` | 271 |
 | `packages/ai/src/outbound.ts` | 48 |
 | `packages/ai/src/ssrf-types.ts` | 45 |
-| `packages/ai/src/ssrf.ts` | 1906 |
+| `packages/ai/src/ssrf.ts` | 1938 |
 | `packages/ai/src/with-timeout.ts` | 29 |
 | `packages/ai/test/ai.test.ts` | 366 |
 | `packages/ai/test/deadline.test.ts` | 104 |
@@ -4403,9 +4403,9 @@
 | `packages/ai/test/safe-fetch.test.ts` | 116 |
 | `packages/ai/test/self-signed-cert.ts` | 162 |
 | `packages/ai/test/ssrf-connection-pinning.test.ts` | 668 |
-| `packages/ai/test/ssrf-decode-timeout.test.ts` | 125 |
+| `packages/ai/test/ssrf-decode-timeout.test.ts` | 168 |
 | `packages/ai/test/ssrf-dns-resolver.test.ts` | 128 |
-| `packages/ai/test/ssrf-policy.test.ts` | 597 |
+| `packages/ai/test/ssrf-policy.test.ts` | 684 |
 | `packages/ai/test/ssrf-tls-reset.test.ts` | 139 |
 | `packages/ai/test/with-timeout.test.ts` | 47 |
 | `packages/ai/tsconfig.json` | 10 |

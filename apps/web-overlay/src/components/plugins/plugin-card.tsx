@@ -19,6 +19,9 @@ import { isTouchDevice } from '@/lib/platform'
 import { formatPackDate } from '@/lib/link-pack'
 import { cardTitle } from '@/lib/plugins/display-title'
 import { Badge } from '@/components/ui/badge'
+import { SiteFavicon } from '@/components/site-favicon'
+import { getPluginDomainTheme } from '@/lib/plugins/plugin-domain-theme'
+import { usePluginManifestPrefetch } from '@/lib/plugins/use-plugin-manifest'
 import dynamic from 'next/dynamic'
 
 const PluginAuditModal = dynamic(
@@ -27,13 +30,13 @@ const PluginAuditModal = dynamic(
 )
 import { copyText } from '@/lib/clipboard'
 import {
-  Globe,
   LayoutGrid,
   Palette,
   Search,
   Boxes,
   Star,
   Download,
+  Eye,
   Check,
   ArrowUpCircle,
   ExternalLink,
@@ -53,6 +56,8 @@ interface PluginCardProps {
   identity?: string
   onStatusChange?: (updated: HubPluginItem) => void
   onOpenInstallModal?: (plugin: HubPluginItem, mode: 'install' | 'uninstall' | 'upgrade') => void
+  /** 点击「预览」打开右侧清单速览抽屉（传了该回调即启用 150ms 悬浮静默预取） */
+  onQuickPreview?: (plugin: HubPluginItem) => void
 }
 
 /**
@@ -99,8 +104,14 @@ export function PluginCard({
   identity,
   onStatusChange,
   onOpenInstallModal,
+  onQuickPreview,
 }: PluginCardProps) {
   const router = useRouter()
+  const domainTheme = getPluginDomainTheme(plugin)
+  const DomainIcon = domainTheme.icon
+  const { prefetchHandlers } = usePluginManifestPrefetch(plugin.slug, {
+    disabled: !onQuickPreview,
+  })
   const [starred, setStarred] = useState(Boolean(plugin.starred))
   const [starCount, setStarCount] = useState(plugin.starCount || 0)
   const [starLoading, setStarLoading] = useState(false)
@@ -307,11 +318,11 @@ export function PluginCard({
     setSharing(false)
   }
 
-  /** 与图标同色系：头部小瓷砖的渐变底座，让 5 类插件远看就能区分 */
+  /** 与图标同色系：头部小瓷砖的渐变底座，网址包按 5 大垂类上色破除千卡一面 */
   const kindTileClass = () => {
     switch (plugin.kind) {
       case 'site-pack':
-        return 'bg-sky-500/10 border-sky-500/30'
+        return domainTheme.iconBoxClass
       case 'workspace-preset':
         return 'bg-emerald-500/10 border-emerald-500/30'
       case 'theme':
@@ -325,11 +336,11 @@ export function PluginCard({
     }
   }
 
-  // 按插件类型渲染种类图标
+  // 按插件类型渲染种类图标（网址包采用垂类专属图标隐喻）
   const renderKindIcon = () => {
     switch (plugin.kind) {
       case 'site-pack':
-        return <Globe className="w-4 h-4 text-sky-500" />
+        return <DomainIcon className="w-4 h-4" />
       case 'workspace-preset':
         return <LayoutGrid className="w-4 h-4 text-emerald-500" />
       case 'theme':
@@ -344,17 +355,50 @@ export function PluginCard({
   }
 
   const summary = plugin.summary
-  // 渲染插件摘要指标（站点数 / 类目数等），无摘要返回 null
+  // 渲染插件摘要指标（网址包展示代表站点 Favicon 头像堆叠 + 规模统计，去除重复小地球图标）
   const renderSummaryMetrics = () => {
     if (!summary) return null
     if (plugin.kind === 'site-pack') {
+      const hosts: string[] = Array.isArray(summary.hosts)
+        ? summary.hosts.filter((h: unknown): h is string => typeof h === 'string' && h.length > 0).slice(0, 5)
+        : []
+      const siteCount = Number(summary.siteCount ?? 0)
+      const categoryCount = Number(summary.categoryCount ?? 0)
+      const remaining = Math.max(0, siteCount - hosts.length)
+
       return (
-        <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-          <Globe className="w-3 h-3 text-sky-500/70" />
-          <span>{summary.siteCount ?? 0} 个站点</span>
-          <span>·</span>
-          <span>{summary.categoryCount ?? 0} 个类目</span>
-        </span>
+        <div className="flex w-full items-center justify-between gap-2">
+          {hosts.length > 0 ? (
+            <div className="flex items-center min-w-0">
+              <div className="flex -space-x-1.5">
+                {hosts.map((host) => {
+                  const cleanHost = host.replace(/^www\./, '')
+                  return (
+                    <span
+                      key={host}
+                      title={cleanHost}
+                      className="relative flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-background ring-2 ring-card shadow-2xs"
+                    >
+                      <SiteFavicon
+                        title={cleanHost}
+                        url={`https://${host}`}
+                        className="h-4 w-4 rounded-sm object-contain"
+                      />
+                    </span>
+                  )
+                })}
+              </div>
+              {remaining > 0 && (
+                <span className="ml-2 inline-flex items-center rounded-full border border-border/70 bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground tabular-nums">
+                  +{remaining}
+                </span>
+              )}
+            </div>
+          ) : null}
+          <span className="shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">
+            {siteCount} 站点 · {categoryCount} 类目
+          </span>
+        </div>
       )
     }
     if (plugin.kind === 'workspace-preset') {
@@ -486,23 +530,25 @@ export function PluginCard({
 
   return (
     <div
+      {...prefetchHandlers}
       className={cn(
-        'nav-card-glow group relative flex flex-col justify-between rounded-2xl border border-border/70 bg-card/60 backdrop-blur-xs p-4 sm:p-5 transition-all duration-300 hover:border-primary/30 hover:bg-card hover:shadow-md hover:-translate-y-0.5',
-        plugin.featured && 'border-amber-500/30'
+        'nav-card-glow group relative flex h-full flex-col justify-between rounded-2xl border border-border/70 bg-card/85 backdrop-blur-xs p-4 sm:p-5 shadow-2xs transition-all duration-200 hover:bg-card hover:-translate-y-0.5',
+        domainTheme.cardHoverClass,
+        plugin.featured && 'border-pinned/45'
       )}
     >
       <div className="space-y-3">
-        {/* 头部：类型标签与版本 */}
+        {/* 头部：垂类图标瓷砖、类型标签与版本 */}
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className={cn('p-1.5 rounded-lg border flex items-center justify-center', kindTileClass())}>
+            <span className={cn('p-2 rounded-xl border flex items-center justify-center transition-transform duration-200 group-hover:scale-105', kindTileClass())}>
               {renderKindIcon()}
             </span>
             <Badge
               variant="outline"
               className={cn(
                 'text-[11px] font-medium px-2 py-0.5 border-border/60',
-                plugin.kind === 'site-pack' && 'text-sky-700 dark:text-sky-400 bg-sky-500/5',
+                plugin.kind === 'site-pack' && domainTheme.badgeClass,
                 plugin.kind === 'workspace-preset' && 'text-emerald-700 dark:text-emerald-400 bg-emerald-500/5',
                 plugin.kind === 'theme' && 'text-violet-600 dark:text-violet-400 bg-violet-500/5',
                 plugin.kind === 'search-pack' && 'text-sky-700 dark:text-sky-400 bg-sky-500/5',
@@ -512,8 +558,8 @@ export function PluginCard({
               {pluginKindLabel(plugin.kind)}
             </Badge>
             {plugin.featured && (
-              <Badge variant="outline" className="text-[10px] text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/30">
-                精选
+              <Badge variant="outline" className={cn('text-[10px] border', domainTheme.badgeClass)}>
+                官方严选
               </Badge>
             )}
             {plugin.source === 'import' && (
@@ -594,38 +640,43 @@ export function PluginCard({
           </div>
         )}
 
-        {/* 指标摘要 */}
-        <div className="pt-1">
+        {/* 指标摘要（网址包全宽承载 Favicon 堆叠条，保证精致节奏） */}
+        <div className="pt-0.5">
           {summary ? (
-            <div className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border/50 bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground">
+            <div
+              className={cn(
+                'rounded-xl border border-border/50 bg-muted/45 px-2.5 py-2 text-[11px] text-muted-foreground',
+                plugin.kind === 'site-pack' ? 'flex w-full items-center' : 'inline-flex max-w-full items-center gap-1.5',
+              )}
+            >
               {renderSummaryMetrics()}
             </div>
           ) : null}
         </div>
 
-        {/* 标签列表 */}
+        {/* 标签列表：最多展示 3 个，超出折叠为 +N，保障整排卡片严格等高 */}
         {plugin.tags && plugin.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1 pt-1">
-            {plugin.tags.slice(0, 4).map((tag) => (
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {plugin.tags.slice(0, 3).map((tag) => (
               <span
                 key={tag}
-                className="text-[10px] px-1.5 py-0.5 rounded-md bg-muted/50 text-muted-foreground border border-border/30"
+                className="text-[10px] px-1.5 py-0.5 rounded-md bg-muted/60 text-muted-foreground border border-border/40"
               >
                 #{tag}
               </span>
             ))}
-            {plugin.tags.length > 4 && (
-              <span className="text-[10px] text-muted-foreground self-center">
-                +{plugin.tags.length - 4}
+            {plugin.tags.length > 3 && (
+              <span className="text-[10px] text-muted-foreground self-center tabular-nums">
+                +{plugin.tags.length - 3}
               </span>
             )}
           </div>
         )}
       </div>
 
-      {/* 底部操作与统计栏 */}
-      <div className="mt-5 pt-3 border-t border-border/50 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* 底部操作与统计栏（冷启动 <5 隐藏刺眼的 0 星标 / 0 安装，保持清爽质感） */}
+      <div className="mt-4 pt-3 border-t border-border/50 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 text-xs">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={handleStarToggle}
@@ -633,9 +684,9 @@ export function PluginCard({
             aria-label={starred ? '取消星标' : '点亮星标'}
             aria-pressed={starred}
             className={cn(
-              'inline-flex items-center gap-1 px-2 py-1.5 min-h-[32px] rounded-md transition-colors border',
+              'inline-flex items-center gap-1 px-2 py-1 min-h-[30px] rounded-lg transition-colors border',
               starred
-                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
+                ? 'bg-pinned/10 text-pinned-foreground border-pinned/35'
                 : 'text-muted-foreground hover:text-foreground border-transparent hover:bg-muted/60'
             )}
             title={starred ? '取消星标' : '点亮星标'}
@@ -643,9 +694,11 @@ export function PluginCard({
             {starLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Star className={cn('w-3.5 h-3.5', starred && 'fill-current text-amber-500')} />
+              <Star className={cn('w-3.5 h-3.5', starred && 'fill-current text-pinned')} />
             )}
-            <span className="font-mono text-[11px]">{starCount}</span>
+            {(starred || starCount >= 5) && (
+              <span className="font-mono text-[11px] tabular-nums">{starCount}</span>
+            )}
           </button>
 
           {/* P1-6：星标 ≠ 收藏——已星标时在按钮旁写明找回入口，星标不在 /favorites */}
@@ -660,29 +713,31 @@ export function PluginCard({
             </Link>
           )}
 
-          <span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px]">
-            <Download className="w-3.5 h-3.5 text-muted-foreground" />
-            {plugin.installCount || 0}
-          </span>
+          {(plugin.installCount || 0) >= 5 && (
+            <span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px] tabular-nums">
+              <Download className="w-3.5 h-3.5 text-muted-foreground" />
+              {plugin.installCount}
+            </span>
+          )}
           {/* P3-4：卡片展示更新日期（运行时 updatedAt；无效时不渲染） */}
           {updatedAtLabel && (
             <span
               data-testid="plugin-updated-at"
               title={`更新于 ${updatedAtLabel}`}
-              className="text-muted-foreground font-mono text-[11px] whitespace-nowrap"
+              className="text-muted-foreground font-mono text-[11px] whitespace-nowrap tabular-nums"
             >
               更新于 {updatedAtLabel}
             </span>
           )}
           {(plugin.reviewCount ?? 0) > 0 && (
-            <span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px]" title={`${plugin.reviewCount} 条评价`}>
-              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+            <span className="text-muted-foreground flex items-center gap-1 font-mono text-[11px] tabular-nums" title={`${plugin.reviewCount} 条评价`}>
+              <Star className="w-3.5 h-3.5 fill-pinned text-pinned" />
               {(plugin.ratingAvg ?? 0).toFixed(1)}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={handleShare}
@@ -693,12 +748,28 @@ export function PluginCard({
           >
             {sharing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Share2 className="w-3.5 h-3.5" />}
           </button>
-          <Link
-            href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
-            className="h-8 px-2.5 inline-flex items-center text-xs whitespace-nowrap text-muted-foreground hover:text-foreground font-medium rounded-lg hover:bg-muted/60 transition-colors"
-          >
-            详情
-          </Link>
+          {onQuickPreview ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onQuickPreview(plugin)
+              }}
+              data-testid="plugin-quick-preview-btn"
+              className="h-8 px-2.5 inline-flex items-center gap-1 text-xs whitespace-nowrap rounded-lg border border-border/70 bg-background text-muted-foreground hover:text-foreground hover:bg-muted/60 font-medium transition-colors cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5 opacity-75" />
+              <span>预览</span>
+            </button>
+          ) : (
+            <Link
+              href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
+              className="h-8 px-2.5 inline-flex items-center text-xs whitespace-nowrap text-muted-foreground hover:text-foreground font-medium rounded-lg hover:bg-muted/60 transition-colors"
+            >
+              详情
+            </Link>
+          )}
           <button
             type="button"
             onClick={handleAction}
@@ -706,12 +777,15 @@ export function PluginCard({
             title={needsUpdate ? `更新到 v${plugin.version}` : installed ? '已安装（点击管理或卸载）' : '安装插件'}
             aria-label={needsUpdate ? `更新到 v${plugin.version}` : installed ? `已安装「${plugin.name}」，点击管理或卸载` : `安装「${plugin.name}」`}
             className={cn(
-              'inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg whitespace-nowrap transition-all shadow-2xs',
+              'inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg whitespace-nowrap transition-all duration-200 cursor-pointer',
               needsUpdate
-                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/40 hover:bg-amber-500/25'
+                ? 'bg-pinned/15 text-pinned-foreground border border-pinned/40 hover:bg-pinned/25'
                 : installed
-                  ? 'group/btn bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 hover:bg-destructive/15 hover:text-destructive-text hover:border-destructive/30'
-                  : 'bg-primary text-primary-foreground hover:opacity-90 active:scale-95'
+                  ? 'group/btn bg-success/10 text-success-foreground border border-success/30 hover:bg-destructive/15 hover:text-destructive-text hover:border-destructive/30'
+                  : cn(
+                      'border border-border/80 bg-muted/70 text-foreground active:scale-95',
+                      domainTheme.installHoverClass,
+                    )
             )}
           >
             {needsUpdate ? (

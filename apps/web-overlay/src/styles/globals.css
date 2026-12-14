@@ -988,14 +988,42 @@
   }
 }
 @layer utilities {
-  /* 插件市场展板：主色光斑 + 点阵（深色更浓） */
+  /* 插件市场展板：右上角极光弥散光晕 + 20px 极细点阵底纹（浅色通透 / 深色克制） */
   .market-hero {
-    background-image: radial-gradient(at 88% 0%, hsl(var(--primary) / 0.10) 0px, transparent 55%), radial-gradient(at 12% 100%, hsl(199 95% 55% / 0.07) 0px, transparent 50%), radial-gradient(hsl(var(--border) / 0.30) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 26px 26px;
+    background-image:
+      radial-gradient(at 92% 4%, hsl(var(--scene-ai) / 0.14) 0px, transparent 52%),
+      radial-gradient(at 74% 18%, hsl(var(--sky-info) / 0.11) 0px, transparent 48%),
+      radial-gradient(hsl(var(--border) / 0.42) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 20px 20px;
   }
   .dark .market-hero {
-    background-image: radial-gradient(at 88% 0%, hsl(var(--primary) / 0.16) 0px, transparent 55%), radial-gradient(at 12% 100%, hsl(199 95% 55% / 0.10) 0px, transparent 50%), radial-gradient(hsl(var(--border) / 0.26) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 26px 26px;
+    background-image:
+      radial-gradient(at 92% 4%, hsl(var(--scene-ai) / 0.22) 0px, transparent 55%),
+      radial-gradient(at 74% 18%, hsl(var(--sky-info) / 0.14) 0px, transparent 48%),
+      radial-gradient(hsl(var(--border) / 0.30) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 20px 20px;
+  }
+
+  /* 插件卡片垂类悬浮描边与柔和光晕（走语义色变量，亮暗双主题自动适配） */
+  .plugin-card-domain-ai:hover {
+    border-color: hsl(var(--scene-ai) / 0.45);
+    box-shadow: 0 12px 28px -10px hsl(var(--scene-ai) / 0.22);
+  }
+  .plugin-card-domain-dev:hover {
+    border-color: hsl(var(--sky-info) / 0.45);
+    box-shadow: 0 12px 28px -10px hsl(var(--sky-info) / 0.22);
+  }
+  .plugin-card-domain-saas:hover {
+    border-color: hsl(var(--success) / 0.45);
+    box-shadow: 0 12px 28px -10px hsl(var(--success) / 0.20);
+  }
+  .plugin-card-domain-lifestyle:hover {
+    border-color: hsl(var(--pinned) / 0.45);
+    box-shadow: 0 12px 28px -10px hsl(var(--pinned) / 0.20);
+  }
+  .plugin-card-domain-public:hover {
+    border-color: hsl(var(--info) / 0.45);
+    box-shadow: 0 12px 28px -10px hsl(var(--info) / 0.18);
   }
 }
 

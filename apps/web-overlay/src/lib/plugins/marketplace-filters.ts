@@ -100,42 +100,81 @@ export function isCountSortDegenerate(
   return countSortDegenerateKind(sort, items) !== null
 }
 
+import { isValidPluginDomain, type PluginDomain } from './plugin-domain-theme'
+
 export interface MarketplaceFilterState {
   kind: string
   sort: MarketplaceSort
   q: string
   /** 只看已星标（per-identity 视图；无身份时为空） */
   starred: boolean
+  /** 垂类视觉分组 Tab（ai / dev / saas / lifestyle / public；空串表示全部） */
+  domain?: PluginDomain | ''
+  /** 多选热门标签（URL 参数 ?tags=大模型,AI编程；空数组默认省略） */
+  tags?: string[]
 }
 
 function includes<T extends string>(values: readonly T[], value: string): value is T {
   return (values as readonly string[]).includes(value)
 }
 
-/** 解析 URL 查询串；非法类型/排序回退到安全默认值，未知 kind 视为不过滤。 */
+/** 解析 URL 查询串；非法类型/排序/垂类回退到安全默认值，未知 kind 视为不过滤。 */
 export function parseMarketplaceFilters(search: string): MarketplaceFilterState {
   const params = new URLSearchParams(search)
   const rawKind = params.get('kind')?.trim() ?? ''
   const rawSort = params.get('sort')?.trim() ?? ''
   const rawStarred = params.get('starred')?.trim() ?? ''
+  const rawDomain = params.get('tab')?.trim() ?? ''
+  const rawTags = params
+    .getAll('tags')
+    .flatMap((chunk) => chunk.split(','))
+    .map((t) => t.trim())
+    .filter(Boolean)
+  const tags = Array.from(new Set(rawTags))
+
   return {
     kind: includes(MARKETPLACE_KINDS, rawKind) ? rawKind : '',
     q: params.get('q')?.trim() ?? '',
     sort: includes(MARKETPLACE_SORTS, rawSort) ? rawSort : DEFAULT_MARKETPLACE_SORT,
     starred: rawStarred === '1' || rawStarred === 'true',
+    domain: isValidPluginDomain(rawDomain) ? rawDomain : '',
+    tags,
   }
 }
 
 /**
  * 生成需要写回地址栏的查询串。
  * 默认排序不写入，保持 `/marketplace` 干净；其余参数按稳定顺序输出。
+ * 传入 currentSearch 时会无损保留外部参数（如 utm_source、ref）。
  */
-export function buildMarketplaceQuery(state: MarketplaceFilterState): string {
-  const params = new URLSearchParams()
+export function buildMarketplaceQuery(
+  state: MarketplaceFilterState,
+  currentSearch = '',
+): string {
+  const params = new URLSearchParams(currentSearch)
+
   if (state.kind) params.set('kind', state.kind)
-  if (state.q) params.set('q', state.q)
+  else params.delete('kind')
+
+  if (state.domain) params.set('tab', state.domain)
+  else params.delete('tab')
+
+  const trimmedQ = state.q.trim()
+  if (trimmedQ) params.set('q', trimmedQ)
+  else params.delete('q')
+
+  const cleanTags = Array.from(
+    new Set((state.tags ?? []).map((t) => t.trim()).filter(Boolean)),
+  )
+  if (cleanTags.length > 0) params.set('tags', cleanTags.join(','))
+  else params.delete('tags')
+
   if (state.sort !== DEFAULT_MARKETPLACE_SORT) params.set('sort', state.sort)
+  else params.delete('sort')
+
   if (state.starred) params.set('starred', '1')
+  else params.delete('starred')
+
   const qs = params.toString()
   return qs ? `?${qs}` : ''
 }

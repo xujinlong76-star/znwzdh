@@ -138,36 +138,36 @@ function countOf(html: string, needle: string): number {
   return html.split(needle).length - 1
 }
 
-const HERO_LABELS = ['已安装管家', 'Taps 订阅源', '导入插件文件', '作者中心', 'AI 生成插件', '发布插件']
+const HERO_LABELS = ['AI 生成插件', '发布插件', '我的管家']
 
 /* ------------------------------------------------------------------ *
- * P2-8 — hero 6 按钮键盘焦点可见（WCAG 2.4.7）
+ * P2-8 — Hero 动作区按钮键盘焦点可见（WCAG 2.4.7）
+ * 2026-12-14 策展画廊升级：右上角 6 按钮收敛为「1 主 + 1 次 + 1 我的管家下拉」
  * ------------------------------------------------------------------ */
-describe('P2-8 hero 6 按钮：Tab 聚焦时有 solid 2px 焦点框', () => {
-  it('6 个 hero 按钮都带 focus-visible solid 2px outline class', () => {
+describe('P2-8 hero 动作按钮：Tab 聚焦时有 solid 2px 焦点框', () => {
+  it('3 个 hero 顶层按钮都带 focus-visible solid 2px outline class', () => {
     const html = renderBoardHtml()
     for (const label of HERO_LABELS) expect(html).toContain(label)
-    expect(countOf(html, 'focus-visible:outline-solid')).toBe(6)
-    expect(countOf(html, 'focus-visible:outline-2')).toBe(6)
-    expect(countOf(html, 'focus-visible:outline-ring')).toBe(6)
-    expect(countOf(html, 'focus-visible:outline-offset-2')).toBe(6)
+    expect(countOf(html, 'focus-visible:outline-solid')).toBe(3)
+    expect(countOf(html, 'focus-visible:outline-2')).toBe(3)
+    expect(countOf(html, 'focus-visible:outline-ring')).toBe(3)
+    expect(countOf(html, 'focus-visible:outline-offset-2')).toBe(3)
   })
 
   it('渲染出的 board 里没有残留 focus-visible:outline-none（基底被 twMerge 合并掉）', () => {
     const html = renderBoardHtml()
-    // 有数据态、总数已满：页面里唯一的 Button 实例就是 hero 6 个；
-    // 加载更多、空态按钮、卡片按钮均不渲染，outline-none 出现即回归。
     expect(html).not.toContain('focus-visible:outline-none')
   })
 })
 
 /* ------------------------------------------------------------------ *
- * P2-13 — 空 kind（site-pack）不进类型筛选器
+ * P2-13（2026-12-14 契约更新）— 35 个网址包回归，全局统一命名「网址包」
  * ------------------------------------------------------------------ */
-describe('P2-13 类型筛选器：没有点进去永远是空的 kind', () => {
-  it('渲染出的筛选器没有 site-pack，仍保留其余 4 个有内容的 kind', () => {
+describe('P2-13 类型筛选器：5 种有效类型完整呈现且全局统一称作「网址包」', () => {
+  it('渲染出的筛选器包含 site-pack（网址包）及全部 5 个有效类型，不再出现「网站包」混用', () => {
     const html = renderBoardHtml()
-    expect(html).not.toContain('site-pack')
+    expect(html).toContain('value="site-pack"')
+    expect(html).toContain('网址包')
     expect(html).not.toContain('网站包')
     expect(html).toContain('value="workspace-preset"')
     expect(html).toContain('value="theme"')
@@ -175,9 +175,9 @@ describe('P2-13 类型筛选器：没有点进去永远是空的 kind', () => {
     expect(html).toContain('value="bundle"')
   })
 
-  it('类型本身仍保留在契约与 KIND_LABELS 里（只做隐藏，不删类型）', () => {
+  it('类型契约与 KIND_LABELS 统一使用「网址包」', () => {
     const src = overlayFile('src/components/plugin-market-board.tsx')
-    expect(src).toContain("'site-pack': '网站包'")
+    expect(src).toContain("'site-pack': '网址包'")
     const filters = overlayFile('src/lib/plugins/marketplace-filters.ts')
     expect(filters).toContain("'site-pack'")
   })
@@ -204,24 +204,22 @@ describe('P2-14 「全部插件」回到默认视图', () => {
 })
 
 /* ------------------------------------------------------------------ *
- * P2-15 — 移动端 hero 精简，390px 首屏可见搜索框
+ * P2-15 — 首屏减负：Hero 动作收敛为 1 主 + 1 次 + 1 折叠菜单，导航压缩为两层
  * ------------------------------------------------------------------ */
-describe('P2-15 移动端 hero：6 按钮与胶囊横滑一行，不再占 610px', () => {
-  it('hero 按钮行是移动端横滑一行、≥sm 恢复 3 列网格', () => {
+describe('P2-15 首屏减负：策展画廊式 Hero 与无边框底线式垂类导航', () => {
+  it('hero 呈现信任背书条与「我的管家」折叠触发器，不再铺 6 按钮墙', () => {
     const html = renderBoardHtml()
-    expect(html).toContain('flex gap-2 overflow-x-auto pb-1 shrink-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0')
-    // 6 个 hero 按钮在横滑行里不被压扁
-    expect(countOf(html, 'shrink-0')).toBeGreaterThanOrEqual(6)
+    expect(html).toContain('纯声明式 JSON')
+    expect(html).toContain('无可执行代码')
+    expect(html).toContain('marketplace-manager-trigger')
+    expect(html).toContain('market-hero')
   })
 
-  it('胶囊行移动端横滑一行、≥sm 恢复换行', () => {
+  it('垂类 Tab 行可横向滚动且带 tablist 语义', () => {
     const html = renderBoardHtml()
-    expect(html).toContain('flex flex-nowrap overflow-x-auto items-center gap-1.5 sm:flex-wrap sm:gap-2 sm:overflow-visible')
-  })
-
-  it('hero 移动端内边距收紧（p-4 → p-3），桌面 p-7 不变', () => {
-    const html = renderBoardHtml()
-    expect(html).toContain('market-hero p-3 sm:p-7')
+    expect(html).toContain('role="tablist"')
+    expect(html).toContain('AI 与大模型')
+    expect(html).toContain('出海与 SaaS')
   })
 })
 

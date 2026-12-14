@@ -334,7 +334,9 @@ services:
     restart: unless-stopped
     command: ["node", "apps/mcp/src/http.ts"]
     ports:
-      - "${NAVHUB_MCP_PORT:-8790}:8790"
+      # 与 api:8787 同口径（R04）：MCP 写作用域 token 面默认只绑回环，
+      # 不发布到宿主机全部网卡；确需局域网暴露时显式改回并确认 token 强度。
+      - "127.0.0.1:${NAVHUB_MCP_PORT:-8790}:8790"
     healthcheck:
       # 镜像自带的 HEALTHCHECK 打的是中枢的 :8787/api/ready；本容器跑的是 MCP 传输，
       # 沿用会永远 unhealthy（compose 看起来"起来了但一直不健康"）。

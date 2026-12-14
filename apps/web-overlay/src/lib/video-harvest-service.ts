@@ -197,9 +197,24 @@ export async function runAutonomousCycle(options: {
       },
       `[${scope === 'cron' ? 'Cron AI Harvest' : 'AI Harvest'}] Automated autonomous harvest cycle`,
     )
-    return outcome.ok
-      ? { ok: true, attempts: outcome.attempts, report: outcome.result.report, leaseDegraded: lease.degraded }
-      : { ok: false, conflict: true, attempts: outcome.attempts, leaseDegraded: lease.degraded }
+    if (!outcome.ok) {
+      return { ok: false, conflict: true, attempts: outcome.attempts, leaseDegraded: lease.degraded }
+    }
+    const report = outcome.result.report
+    // IndexNow 在落盘成功后提交（F2-07）：此前在 mutate 回调内先于
+    // 落盘提交且重放重复提交。dryRun/无新增/未配置 origin 时跳过。
+    if (!dryRun && autoSubmitIndexNow && report.newCourses.length > 0) {
+      const { configuredSiteOrigin } = await import('@/lib/seo/origin')
+      const siteOrigin = configuredSiteOrigin()
+      if (siteOrigin) {
+        const ping = await submitHarvestIndexNow({ siteOrigin, autonomousReport: report })
+        report.indexNowSubmitted = ping.submitted
+        if (ping.error) {
+          console.warn('[video-harvest-service] 自主采集 IndexNow 提交失败:', ping.error)
+        }
+      }
+    }
+    return { ok: true, attempts: outcome.attempts, report, leaseDegraded: lease.degraded }
   } finally {
     scheduleVideoMetricsPersist()
     await releaseHarvestLeases(lease)

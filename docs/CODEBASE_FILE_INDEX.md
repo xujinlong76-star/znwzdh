@@ -1835,7 +1835,7 @@
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/route.ts` | 190 |
 | `apps/web-overlay/src/app/api/brief/history/route.ts` | 27 |
 | `apps/web-overlay/src/app/api/categories/route.ts` | 10 |
-| `apps/web-overlay/src/app/api/cron/video-harvest/route.ts` | 132 |
+| `apps/web-overlay/src/app/api/cron/video-harvest/route.ts` | 145 |
 | `apps/web-overlay/src/app/api/cron/video-health-sweep/route.ts` | 152 |
 | `apps/web-overlay/src/app/api/csp-report/route.ts` | 67 |
 | `apps/web-overlay/src/app/api/csrf-token/route.ts` | 56 |
@@ -2899,7 +2899,7 @@
 | `apps/web-overlay/src/lib/vault.ts` | 924 |
 | `apps/web-overlay/src/lib/video-ai-summary.ts` | 242 |
 | `apps/web-overlay/src/lib/video-api-response.ts` | 125 |
-| `apps/web-overlay/src/lib/video-autonomous-ai-harvester.ts` | 869 |
+| `apps/web-overlay/src/lib/video-autonomous-ai-harvester.ts` | 866 |
 | `apps/web-overlay/src/lib/video-bilibili-hd-parser.ts` | 988 |
 | `apps/web-overlay/src/lib/video-bilibili-hd-url.ts` | 185 |
 | `apps/web-overlay/src/lib/video-bilingual-trans-tts.ts` | 126 |
@@ -2922,7 +2922,7 @@
 | `apps/web-overlay/src/lib/video-harvest-guard.ts` | 163 |
 | `apps/web-overlay/src/lib/video-harvest-lock.ts` | 115 |
 | `apps/web-overlay/src/lib/video-harvest-metrics.ts` | 183 |
-| `apps/web-overlay/src/lib/video-harvest-service.ts` | 260 |
+| `apps/web-overlay/src/lib/video-harvest-service.ts` | 275 |
 | `apps/web-overlay/src/lib/video-harvester.ts` | 1107 |
 | `apps/web-overlay/src/lib/video-health-cursor.ts` | 161 |
 | `apps/web-overlay/src/lib/video-health-scheduler.ts` | 265 |
@@ -3765,7 +3765,7 @@
 | `apps/web-overlay/test/video-harvest-breakpoints.test.ts` | 502 |
 | `apps/web-overlay/test/video-harvest-guard.test.ts` | 471 |
 | `apps/web-overlay/test/video-harvest-single-entry.test.ts` | 74 |
-| `apps/web-overlay/test/video-harvest-upgrade.test.ts` | 582 |
+| `apps/web-overlay/test/video-harvest-upgrade.test.ts` | 641 |
 | `apps/web-overlay/test/video-harvester.test.ts` | 136 |
 | `apps/web-overlay/test/video-health-sweep-cursor.test.ts` | 473 |
 | `apps/web-overlay/test/video-health-tristate.test.ts` | 249 |

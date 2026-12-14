@@ -1297,7 +1297,7 @@ async savedPluginEmbeddings(filter?: {
     source: string,
     items: Array<Omit<import("./repository/records.ts").HotlistEntryRecord, "source" | "fetchedAt">>,
     fetchedAt: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return hotlistRepo.replaceHotlistSource(this, source, items, fetchedAt);
   }
 

@@ -209,7 +209,11 @@ const NEW_SITES_LIMIT = 8;
 export const BRIEF_SOURCE_FRESH_MS = 48 * 60 * 60 * 1000;
 
 export function isBriefSourceFresh(fetchedAt: number, nowMs: number): boolean {
-  return Number.isFinite(fetchedAt) && fetchedAt > 0 && nowMs - fetchedAt <= BRIEF_SOURCE_FRESH_MS;
+  // 未来 fetchedAt 不算新鲜（F2-09）：时钟漂移/脏数据写出的未来
+  // 时间戳此前恒新鲜，旧榜永远进简报。允许 5 分钟时钟偏差。
+  return Number.isFinite(fetchedAt) && fetchedAt > 0
+    && fetchedAt <= nowMs + 5 * 60_000
+    && nowMs - fetchedAt <= BRIEF_SOURCE_FRESH_MS;
 }
 
 /**
@@ -232,6 +236,9 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
     bySource.set(entry.source, list);
   }
   const hotPicks: BriefHotPick[] = [];
+  // 跨源去重（F2-09）：同一热点多源上榜时简报只留首现（源顺序即
+  // 优先级），按规范化标题+URL 判重。
+  const seenPickKeys = new Set<string>();
   for (const def of HOTLIST_SOURCES) {
     if (!def.covered) continue;
     const sourceItems = bySource.get(def.id) ?? [];
@@ -241,6 +248,9 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
     if (!isBriefSourceFresh(sourceFetchedAt, now.getTime())) continue;
     const items = sourceItems.slice(0, HOT_PICKS_PER_SOURCE);
     for (const item of items) {
+      const pickKey = `${item.title.trim().toLowerCase()}|${item.url.trim().toLowerCase()}`;
+      if (seenPickKeys.has(pickKey)) continue;
+      seenPickKeys.add(pickKey);
       hotPicks.push({
         source: def.id,
         sourceName: def.name,

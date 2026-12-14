@@ -613,7 +613,7 @@ export function PluginQuickViewDrawer({
             </div>
           ) : error ? (
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive-text">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/15 text-destructive-text">
                 <AlertCircle className="h-6 w-6" />
               </div>
               <p className="mt-3 text-sm font-semibold text-foreground">清单加载失败</p>

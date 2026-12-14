@@ -624,6 +624,21 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
     checksum: "v1_crawl_tasks_running_host_idx",
   },
+  {
+    // 2026-12-14：线上 news_items 物理表消失，但 20261204_news_items /
+    // 20261208_news_derived_unique 两条台账仍记 applied（现网可查），
+    // 所以老迁移不会重跑，而首页仍并行调用 GET /api/news，每次加载都
+    // 打一条 500（SqliteError: no such table: news_items）+ 一条错误日志。
+    // 以新版本号幂等补建：建表 DDL 与派生唯一索引都是 IF NOT EXISTS，
+    // 空表上跑派生去重 DELETE 不命中任何行，对既有数据零副作用。
+    version: "20261214_news_items_restore",
+    name: "恢复 news_items 表与派生唯一索引（幂等补建，修 /api/news 500）",
+    up: async (db: Db) => {
+      await migrateNewsItems(db, { dryRun: false });
+      await migrateNewsDerivedUnique(db);
+    },
+    checksum: "v1_news_items_restore",
+  },
 ];
 
 /**

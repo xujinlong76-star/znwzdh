@@ -136,7 +136,9 @@ test.describe('深扫轮二：核心公共页覆盖补齐', () => {
   });
 
   test('站点详情页 (/site/[id])：渲染站点标题与标签', async ({ page }) => {
-    test.skip(!seededSiteId, '种子站点 id 未取到');
+    // 种子 id 取不到 = 播种/搜索链路坏了，必须红；旧写法 skip 会把
+    // 种子失败伪装成绿（假绿），详情页覆盖静默消失。
+    expect(seededSiteId, '种子站点 id 应取到（播种或搜索回查失败）').not.toBe('');
     await page.goto(`/site/${seededSiteId}`);
     await expect(page.getByRole('heading', { name: seededSiteTitle })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByText(TAG).first()).toBeVisible();

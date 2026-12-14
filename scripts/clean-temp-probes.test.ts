@@ -108,7 +108,7 @@ describe("「有测试在跑」的保护", () => {
 });
 
 describe("符号链接：整目录跳过（宁可少清，不做赌博）", () => {
-  it("目录里含链接时既不删、也不跟随", () => {
+  it("目录里含链接时既不删、也不跟随", (ctx) => {
     const outer = makeDir("navhub-with-link", 120);
     // 链接指向一个「不该被删」的兄弟目录
     const precious = makeDir("other-precious", 120);
@@ -119,8 +119,8 @@ describe("符号链接：整目录跳过（宁可少清，不做赌博）", () =
       linked = false;
     }
     if (!linked) {
-      // 平台不支持创建链接：跳过断言（不留假绿）
-      expect(true).toBe(true);
+      // 平台不支持创建链接：真 skip（计入 skipped），不用恒真断言冒充通过
+      ctx.skip();
       return;
     }
 

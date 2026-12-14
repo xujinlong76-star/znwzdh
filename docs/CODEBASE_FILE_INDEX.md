@@ -56,7 +56,7 @@
 | `README.md` | 257 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
-| `coverage-thresholds.json` | 967 |
+| `coverage-thresholds.json` | 1021 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 118 |
@@ -4292,13 +4292,13 @@
 | :--- | ---: |
 | `e2e/QUARANTINE.md` | 41 |
 | `e2e/admin-dashboard.spec.ts` | 57 |
-| `e2e/admin-jobs.spec.ts` | 36 |
+| `e2e/admin-jobs.spec.ts` | 38 |
 | `e2e/admin-navigation.spec.ts` | 49 |
 | `e2e/admin-restore-async.spec.ts` | 377 |
 | `e2e/admin-restore.spec.ts` | 304 |
 | `e2e/admin-sitelist-write.spec.ts` | 159 |
 | `e2e/admin-sitelist.spec.ts` | 157 |
-| `e2e/admin-token.spec.ts` | 50 |
+| `e2e/admin-token.spec.ts` | 51 |
 | `e2e/auth-flow.spec.ts` | 126 |
 | `e2e/card-keyboard.spec.ts` | 203 |
 | `e2e/category-block-a11y.spec.ts` | 186 |
@@ -4340,7 +4340,7 @@
 | `e2e/plugin-market.spec.ts` | 689 |
 | `e2e/plugin-studio.spec.ts` | 122 |
 | `e2e/plugin-uninstall-rollback.spec.ts` | 370 |
-| `e2e/public-pages-coverage.spec.ts` | 213 |
+| `e2e/public-pages-coverage.spec.ts` | 215 |
 | `e2e/quicklinks-sync.spec.ts` | 274 |
 | `e2e/responsive-matrix.spec.ts` | 617 |
 | `e2e/search.spec.ts` | 269 |
@@ -4382,7 +4382,7 @@
 | `packages/ai/test/embedding-cache.test.ts` | 126 |
 | `packages/ai/test/embedding-extra.test.ts` | 198 |
 | `packages/ai/test/embedding-priority.test.ts` | 301 |
-| `packages/ai/test/embedding-worker-import.test.ts` | 14 |
+| `packages/ai/test/embedding-worker-import.test.ts` | 15 |
 | `packages/ai/test/embedding-worker.test.ts` | 74 |
 | `packages/ai/test/enrich-heuristics.test.ts` | 208 |
 | `packages/ai/test/enrich-prompt-injection.test.ts` | 59 |
@@ -4983,7 +4983,7 @@
 | `scripts/check-core-mirrors.mjs` | 457 |
 | `scripts/check-core-mirrors.test.ts` | 356 |
 | `scripts/check-coverage.mjs` | 539 |
-| `scripts/check-coverage.test.ts` | 285 |
+| `scripts/check-coverage.test.ts` | 302 |
 | `scripts/check-csp-headers.mjs` | 189 |
 | `scripts/check-csp-headers.test.ts` | 136 |
 | `scripts/check-db-integrity.mjs` | 212 |

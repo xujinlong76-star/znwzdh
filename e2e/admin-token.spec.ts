@@ -5,8 +5,9 @@ test.describe('核心旅程 3：管理端 API Token 签发与生命周期管理'
   test.beforeEach(async ({ page }) => {
     // 登录与标题等待收口到 helpers（D3）：注释与竞态规避见 gotoAdminPage
     await gotoAdminPage(page, '/admin/tokens', 'API Token 访问凭据管理');
-    // 等待 React 水合就绪且 Token 列表加载完成
-    await expect(page.locator('text=正在加载 Token 列表…')).not.toBeVisible({ timeout: 25_000 });
+    // 正向锚点：新建按钮随列表数据渲染；等「正在加载…」不可见在文案
+    // 尚未渲染时会假就绪，后续点击与水合/数据到达竞态。
+    await expect(page.getByRole('button', { name: /创建新 Token/ })).toBeVisible({ timeout: 30_000 });
   });
 
   test('管理端凭据页面正常加载并展示标题与新建按钮', async ({ page }) => {

@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import "../src/embedding-worker.ts";
 
 describe("embedding-worker 主线程导入", () => {
-  it("导入不抛错", () => {
-    expect(true).toBe(true);
+  it("导入不抛错", async () => {
+    const mod = await import("../src/embedding-worker.ts");
+    expect(mod).toBeTypeOf("object");
   });
 });

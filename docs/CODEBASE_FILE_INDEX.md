@@ -4357,7 +4357,7 @@
 | `packages/ai/src/deadline.ts` | 152 |
 | `packages/ai/src/embedding-worker.ts` | 101 |
 | `packages/ai/src/embedding.ts` | 512 |
-| `packages/ai/src/enrich.ts` | 744 |
+| `packages/ai/src/enrich.ts` | 772 |
 | `packages/ai/src/index.ts` | 11 |
 | `packages/ai/src/llm.ts` | 73 |
 | `packages/ai/src/llm/client.ts` | 650 |
@@ -4366,7 +4366,7 @@
 | `packages/ai/src/llm/stream.ts` | 299 |
 | `packages/ai/src/llm/types.ts` | 223 |
 | `packages/ai/src/mail.ts` | 231 |
-| `packages/ai/src/metadata.ts` | 129 |
+| `packages/ai/src/metadata.ts` | 147 |
 | `packages/ai/src/moderation-readiness.ts` | 133 |
 | `packages/ai/src/moderation.ts` | 271 |
 | `packages/ai/src/outbound.ts` | 48 |
@@ -4380,7 +4380,7 @@
 | `packages/ai/test/embedding-priority.test.ts` | 301 |
 | `packages/ai/test/embedding-worker-import.test.ts` | 14 |
 | `packages/ai/test/embedding-worker.test.ts` | 74 |
-| `packages/ai/test/enrich-heuristics.test.ts` | 187 |
+| `packages/ai/test/enrich-heuristics.test.ts` | 208 |
 | `packages/ai/test/enrich-prompt-injection.test.ts` | 59 |
 | `packages/ai/test/llm-keypool.test.ts` | 79 |
 | `packages/ai/test/llm-media-ssrf.test.ts` | 122 |
@@ -4391,7 +4391,7 @@
 | `packages/ai/test/llm-thinking.test.ts` | 256 |
 | `packages/ai/test/llm.test.ts` | 513 |
 | `packages/ai/test/mail.test.ts` | 340 |
-| `packages/ai/test/metadata-entities.test.ts` | 76 |
+| `packages/ai/test/metadata-entities.test.ts` | 148 |
 | `packages/ai/test/moderation-readiness.test.ts` | 53 |
 | `packages/ai/test/moderation.test.ts` | 260 |
 | `packages/ai/test/outbound-observer.test.ts` | 173 |

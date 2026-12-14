@@ -80,10 +80,25 @@ function firstMatch(html: string, re: RegExp): string | null {
   return m?.[1] !== undefined ? clean(m[1]) : null;
 }
 
-/** 相对路径 -> 绝对 URL；失败返回原值 */
+/** icon/image 候选 URL 的长度上限：超长一律丢弃，避免把整段 data: 载荷写进库 */
+const MAX_ASSET_URL_LENGTH = 4096;
+
+/**
+ * 相对路径 -> 绝对 URL；只放行 http/https，其余（data:/javascript:/blob:/file: 等）
+ * 与解析失败、超长候选一律返回 null（A2-6）。此前解析失败返回原值，等于把页面
+ * 声明的任意 scheme 原样存下，展示层再拼进 href/src 时就是注入面。
+ */
 export function absolutize(candidate: string | null, base: string): string | null {
-  if (!candidate) return null;
-  try { return new URL(candidate, base).toString(); } catch { return candidate; }
+  if (!candidate || candidate.length > MAX_ASSET_URL_LENGTH) return null;
+  let url: URL;
+  try {
+    url = new URL(candidate, base);
+  } catch {
+    try { url = new URL(candidate); } catch { return null; }
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  const out = url.toString();
+  return out.length <= MAX_ASSET_URL_LENGTH ? out : null;
 }
 
 /**
@@ -106,9 +121,12 @@ export function extractMetadata(html: string, pageUrl: string): ExtractedMetadat
     metaContent(head, "description");
 
   // favicon 优先级：显式 link rel=icon > apple-touch-icon > og:image > /favicon.ico
+  // rel 值两侧用 {0,64} 有界量词（A2-1）：旧写法是嵌套量词，无闭合引号的
+  // "icon" 重复输入（200KB head 内）会触发灾难性回溯，public prefill 入口可达；
+  // 有界后回溯上限恒定，真实 rel 值（icon/shortcut icon 等）远短于 64 字符。
   const iconCandidate =
-    firstMatch(head, /<link[^>]+rel=["\'][^"\']*icon[^"\']*["\'][^>]*?href=["\']([^"\']+)/i) ??
-    firstMatch(head, /<link[^>]+href=["\']([^"\']+)["\'][^>]*?rel=["\'][^"\']*icon[^"\']*["\']/i) ??
+    firstMatch(head, /<link[^>]+rel=["\'][^"\']{0,64}icon[^"\']{0,64}["\'][^>]*?href=["\']([^"\']+)/i) ??
+    firstMatch(head, /<link[^>]+href=["\']([^"\']+)["\'][^>]*?rel=["\'][^"\']{0,64}icon[^"\']{0,64}["\']/i) ??
     firstMatch(head, /<link[^>]+rel=["\'"]apple-touch-icon["\'"][^>]*?href=["\']([^"\']+)/i);
 
   const image = metaContent(head, "og:image") ?? metaContent(head, "twitter:image");

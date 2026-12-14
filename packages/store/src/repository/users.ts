@@ -1,6 +1,6 @@
 import type { Repository } from "../repository.ts";
 import { randomUUID } from "node:crypto";
-import { hashPassword, verifyPassword, validatePassword } from "@navhub/core";
+import { hashPassword, verifyPassword, validatePassword } from "@navhub/core/password";
 import type {
   UserRecord,
 } from "./records.ts";

@@ -1,5 +1,5 @@
 import { scrypt, type ScryptOptions } from "node:crypto";
-import { SCRYPT_DEFAULTS } from "@navhub/core";
+import { SCRYPT_DEFAULTS } from "@navhub/core/password";
 import type { Repository } from "../repository.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
 

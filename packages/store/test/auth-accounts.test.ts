@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
-import { generateToken, hashToken } from "@navhub/core";
+import { generateToken, hashToken } from "@navhub/core/password";
 import { isValidEmailShape } from "../src/repository/users.ts";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

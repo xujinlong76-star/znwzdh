@@ -6,7 +6,7 @@
  * 额外锁定：sameIdentity 复用 auth.ts secureEqual 的常量时间语义（防串号）。
  */
 import { describe, expect, it } from "vitest";
-import { hashPassword as legacyHash } from "@navhub/core";
+import { hashPassword as legacyHash } from "@navhub/core/password";
 import {
   LEGACY_GRACE_MS,
   LEGACY_PREFIX,

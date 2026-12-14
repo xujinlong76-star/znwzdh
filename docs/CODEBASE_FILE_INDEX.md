@@ -2922,7 +2922,7 @@
 | `apps/web-overlay/src/lib/video-harvest-guard.ts` | 163 |
 | `apps/web-overlay/src/lib/video-harvest-lock.ts` | 115 |
 | `apps/web-overlay/src/lib/video-harvest-metrics.ts` | 183 |
-| `apps/web-overlay/src/lib/video-harvest-service.ts` | 221 |
+| `apps/web-overlay/src/lib/video-harvest-service.ts` | 260 |
 | `apps/web-overlay/src/lib/video-harvester.ts` | 1107 |
 | `apps/web-overlay/src/lib/video-health-cursor.ts` | 161 |
 | `apps/web-overlay/src/lib/video-health-scheduler.ts` | 265 |
@@ -2953,7 +2953,7 @@
 | `apps/web-overlay/src/lib/video-slide-detector.ts` | 178 |
 | `apps/web-overlay/src/lib/video-spaced-repetition.ts` | 125 |
 | `apps/web-overlay/src/lib/video-subcategory-router.ts` | 439 |
-| `apps/web-overlay/src/lib/video-task-queue.ts` | 607 |
+| `apps/web-overlay/src/lib/video-task-queue.ts` | 651 |
 | `apps/web-overlay/src/lib/video-telestrator.ts` | 211 |
 | `apps/web-overlay/src/lib/video-transcript-sync.ts` | 384 |
 | `apps/web-overlay/src/lib/video-trending-harvester.ts` | 60 |

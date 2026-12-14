@@ -71,7 +71,7 @@ export async function handleCrawlSources(
   const now = deps.now ?? Date.now;
   const summary: CrawlSourceRunSummary = { sources: 0, succeeded: 0, failed: 0, discovered: 0, deduplicated: 0, skipped: 0, robotsDenied: 0 };
   const sources = await ctx.repo.raw(
-    "SELECT id,url,kind,interval_ms,priority FROM crawl_sources WHERE enabled = 1 AND next_run_at <= ? ORDER BY priority DESC, next_run_at ASC, id ASC LIMIT ?",
+    "SELECT id,url,kind,interval_ms,priority,next_run_at FROM crawl_sources WHERE enabled = 1 AND next_run_at <= ? ORDER BY priority DESC, next_run_at ASC, id ASC LIMIT ?",
     [now(), CRAWL_SOURCE_BATCH_SIZE],
   );
   summary.sources = sources.length;
@@ -80,6 +80,14 @@ export async function handleCrawlSources(
   for (const row of sources) {
     if (run.shouldStop()) { summary.skipped += sources.length - summary.succeeded - summary.failed; break; }
     const sourceId = String(row.id);
+    // 源级认领（F2-01）：以 next_run_at 为 CAS 键抢占，赢家把
+    // next_run_at 推到 30 分钟租约，输家跳过——与 crawl_fetch
+    // 管线/多副本同读到期源时不再双抓、互覆排期。
+    const claimedSource = await ctx.repo.runCount(
+      "UPDATE crawl_sources SET next_run_at = ?, updated_at = ? WHERE id = ? AND next_run_at = ? AND enabled = 1",
+      [now() + 30 * 60_000, now(), sourceId, Number(row.next_run_at ?? 0)],
+    );
+    if (!claimedSource) { summary.skipped++; continue; }
     const sourceUrl = cleanUrl(String(row.url));
     const intervalMs = Math.max(60_000, Math.min(7 * 24 * 60 * 60_000, Number(row.interval_ms) || 3_600_000));
     const startedAt = now();
@@ -104,6 +112,7 @@ export async function handleCrawlSources(
       if (response.status < 200 || response.status >= 300) throw new Error("HTTP " + response.status + "（采集来源重定向已拒绝；需先逐跳检查目标 robots.txt）");
       if (response.truncated) throw new Error("采集响应超过 1MB 上限，已拒绝截断内容");
       let items: CrawlDiscoveredItem[] = [];
+      let childFailures = 0;
       const kind = String(row.kind);
       if (kind === "sitemap") {
         const sitemapRefs = parseSitemapItems(response.body, response.finalUrl, CRAWL_SITEMAP_INDEX_CHILDREN);
@@ -123,6 +132,10 @@ export async function handleCrawlSources(
               items.push(...parseSitemapItems(nested.body, nested.finalUrl, CRAWL_ITEMS_PER_SOURCE - items.length));
             } else if (nested.status >= 300 && nested.status < 400) {
               throw new Error("Sitemap 子文件重定向已拒绝；需先逐跳检查目标 robots.txt");
+            } else {
+              // 子 sitemap 失败不再静默标 ok（F2-05）：计数后按
+              // partial 收尾并缩短下次排期，剩余子表下轮补抓。
+              childFailures++;
             }
             if (items.length >= CRAWL_ITEMS_PER_SOURCE) break;
           }
@@ -138,13 +151,16 @@ export async function handleCrawlSources(
       }
 
       const seen = new Set<string>();
+      let itemFailures = 0;
+      let stoppedMidSource = false;
       for (const item of items) {
-        if (run.shouldStop()) { summary.skipped++; break; }
+        if (run.shouldStop()) { summary.skipped++; stoppedMidSource = true; break; }
         const url = cleanUrl(item.url);
         if (!url) { summary.skipped++; continue; }
         const canonicalUrl = canonicalizeUrl(url);
         if (!canonicalUrl || seen.has(canonicalUrl)) { summary.deduplicated++; continue; }
         seen.add(canonicalUrl);
+        try {
         const id = randomUUID();
         const before = await ctx.repo.raw("SELECT id FROM site_discovery_candidates WHERE canonical_url = ? LIMIT 1", [canonicalUrl]);
         const candidate = await upsertSiteDiscoveryCandidate(ctx.repo, {
@@ -185,11 +201,23 @@ export async function handleCrawlSources(
           [queueId, url, canonicalUrl, host, "crawl:" + sourceId, queuePayload, Number(row.priority) || 0, startedAt, startedAt, startedAt],
         );
         if (before.length) summary.deduplicated++; else summary.discovered++;
+        } catch {
+          // 毒丸条目隔离（F2-05）：单条候选/入队失败只计数跳过，
+          // 不再拖垮整源（此前一条坏条目让整源 error 并堵死后续）。
+          itemFailures++;
+          summary.skipped++;
+        }
       }
+      // 部分完成不推进整周期（F2-05）：停机中途/子表失败/条目失败
+      // 时 interval 最长 7 天，推进整周期等于埋掉剩余发现；1 小时
+      // 后重扫，canonical 去重防重复。全部完成才推进整周期。
+      const partial = stoppedMidSource || childFailures > 0 || itemFailures > 0;
       summary.succeeded++;
       await ctx.repo.run(
-        "UPDATE crawl_sources SET last_run_at = ?, last_status = ?, last_error = NULL, next_run_at = ?, updated_at = ? WHERE id = ?",
-        [startedAt, "ok", startedAt + intervalMs, now(), sourceId],
+        "UPDATE crawl_sources SET last_run_at = ?, last_status = ?, last_error = ?, next_run_at = ?, updated_at = ? WHERE id = ?",
+        [startedAt, partial ? "partial" : "ok",
+         partial ? `部分完成：子表失败 ${childFailures}、条目失败 ${itemFailures}${stoppedMidSource ? "、停机中途" : ""}` : null,
+         startedAt + (partial ? Math.min(intervalMs, 3_600_000) : intervalMs), now(), sourceId],
       );
     } catch (error) {
       if (run.shouldStop()) { summary.skipped++; break; }
@@ -197,7 +225,10 @@ export async function handleCrawlSources(
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 500);
       await ctx.repo.run(
         "UPDATE crawl_sources SET last_run_at = ?, last_status = ?, last_error = ?, next_run_at = ?, updated_at = ? WHERE id = ?",
-        [startedAt, "error", message, startedAt + 60_000, now(), sourceId],
+        // 失败退避（F2-05）：此前固定 60s，坏源每小时霸占批次名额
+        // 饿死其余源；改为 interval 的 1/4 钳制在 [5min, 1h]。
+        // 无失败计数列做不了真指数退避，此口径先止饿死。
+        [startedAt, "error", message, startedAt + Math.min(3_600_000, Math.max(300_000, Math.floor(intervalMs / 4))), now(), sourceId],
       );
       await ctx.repo.recordEvent("crawl_source_error", { meta: { sourceId, kind: String(row.kind), error: message } }).catch(() => { /* 记录错误事件失败不能覆盖来源自身的失败状态；JobRunner 会按 next_run_at 退避重试。 */ });
     }

@@ -164,9 +164,9 @@
 | `apps/api/src/jobs/schedules.ts` | 131 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/audit-scrub.task.ts` | 40 |
-| `apps/api/src/jobs/tasks/crawl-fetch.task.ts` | 639 |
+| `apps/api/src/jobs/tasks/crawl-fetch.task.ts` | 652 |
 | `apps/api/src/jobs/tasks/crawl-moderate.task.ts` | 21 |
-| `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 214 |
+| `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 245 |
 | `apps/api/src/jobs/tasks/crawl-url-queue.task.ts` | 241 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/data-retention.task.ts` | 352 |
@@ -432,7 +432,7 @@
 | `apps/api/test/crawl-robots.test.ts` | 114 |
 | `apps/api/test/crawl-source-parser.test.ts` | 49 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
-| `apps/api/test/crawl-sources-worker.test.ts` | 158 |
+| `apps/api/test/crawl-sources-worker.test.ts` | 188 |
 | `apps/api/test/crawl-url-queue.test.ts` | 198 |
 | `apps/api/test/crdt-cas-409.test.ts` | 302 |
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
@@ -4721,7 +4721,7 @@
 | `packages/store/src/repository/compare-snapshot-shares.ts` | 186 |
 | `packages/store/src/repository/compare-snapshots.ts` | 82 |
 | `packages/store/src/repository/crawl-ai-moderation.ts` | 313 |
-| `packages/store/src/repository/crawl-sources.ts` | 80 |
+| `packages/store/src/repository/crawl-sources.ts` | 104 |
 | `packages/store/src/repository/crawl-tasks.ts` | 330 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
 | `packages/store/src/repository/dashboard.ts` | 358 |
@@ -4813,7 +4813,7 @@
 | `packages/store/test/click-reconcile.test.ts` | 97 |
 | `packages/store/test/crawl-ai-moderation.test.ts` | 117 |
 | `packages/store/test/crawl-gold-claim.test.ts` | 84 |
-| `packages/store/test/crawl-tasks.test.ts` | 198 |
+| `packages/store/test/crawl-tasks.test.ts` | 209 |
 | `packages/store/test/custom-sites.test.ts` | 73 |
 | `packages/store/test/dashboard-repo.test.ts` | 354 |
 | `packages/store/test/data-integrity-guard.test.ts` | 55 |

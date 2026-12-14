@@ -11,6 +11,7 @@ import {
   type CrawlTaskPayload,
 } from "../src/repository/crawl-tasks.ts";
 import {
+  claimCrawlSource,
   getCrawlSource,
   listDueCrawlSources,
   markCrawlSourceRun,
@@ -194,5 +195,15 @@ describe("采集源到期扫描 crawl_sources", () => {
     const s1 = await getCrawlSource(repo, "s1");
     expect(s1).toMatchObject({ lastRunAt: 5000, lastStatus: "ok", lastError: null, nextRunAt: 3605000 });
     expect((await listDueCrawlSources(repo, { now: 6000 })).map((s) => s.id)).toEqual(["s2"]);
+  });
+  it("claimCrawlSource CAS：只有一个赢家，租约到期后可再认领", async () => {
+    const s2 = (await listDueCrawlSources(repo, { now: 2000 })).find((x) => x.id === "s2")!;
+    expect(await claimCrawlSource(repo, "s2", s2.nextRunAt, 2000 + 1_800_000, 2000)).toBe(true);
+    // 输家拿旧 next_run_at 抢占失败
+    expect(await claimCrawlSource(repo, "s2", s2.nextRunAt, 2000 + 1_800_000, 2000)).toBe(false);
+    // 租约期内不再到期
+    expect((await listDueCrawlSources(repo, { now: 3000 })).map((x) => x.id)).not.toContain("s2");
+    // 租约到期后重新到期（崩溃自愈，不埋整周期）
+    expect((await listDueCrawlSources(repo, { now: 2000 + 1_800_000 })).map((x) => x.id)).toContain("s2");
   });
 });

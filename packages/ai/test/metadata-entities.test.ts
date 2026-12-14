@@ -74,3 +74,75 @@ describe("元数据：图标来源", () => {
     expect(meta.iconSource).toBe("declared");
   });
 });
+
+/**
+ * A2-1 / A2-6（2026-12-13 安全审计）：图标正则 ReDoS 与 absolutize 协议闸。
+ * extractMetadata 的输入是第三方页面 HTML，且 public prefill 入口可达——
+ * 恶意页面不能靠构造 head 把抽取拖进灾难性回溯，也不能把 data:/javascript:
+ * 之类 scheme 借 icon/image 字段存进库。
+ */
+describe("元数据：图标正则有界与协议闸（A2-1/A2-6）", () => {
+  it("无闭合引号的 icon 重复输入快速返回，不挂死", () => {
+    const html = `<html><head><link rel="${"icon".repeat(40_000)}`;
+    const started = performance.now();
+    const meta = extractMetadata(html, "https://example.com/page");
+    expect(performance.now() - started).toBeLessThan(2_000);
+    // 没抽到声明图标时回落到根路径猜测，而不是抛错或挂死
+    expect(meta.icon).toBe("https://example.com/favicon.ico");
+    expect(meta.iconSource).toBe("fallback");
+  });
+
+  it("href 在前、rel 无闭合引号的 icon 重复输入同样快速返回", () => {
+    const html = `<html><head><link href="/x.png" rel="${"shortcut icon ".repeat(12_000)}`;
+    const started = performance.now();
+    const meta = extractMetadata(html, "https://example.com/page");
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(meta.iconSource).toBe("fallback");
+  });
+
+  it("正常 rel 值（shortcut icon / mask-icon）仍能抽到", () => {
+    const html =
+      '<html><head><link rel="shortcut icon" href="/favicon-32.png"></head></html>';
+    const meta = extractMetadata(html, "https://example.com/page");
+    expect(meta.icon).toBe("https://example.com/favicon-32.png");
+    expect(meta.iconSource).toBe("declared");
+  });
+
+  it("声明图标是非 http(s) scheme 时丢弃并回落猜测，不原样存下", () => {
+    for (const bad of [
+      "javascript:alert(1)",
+      "data:image/png;base64,iVBORw0KGgo=",
+      "blob:https://example.com/1234",
+      "file:///etc/passwd",
+    ]) {
+      const html = `<html><head><link rel="icon" href="${bad}"></head></html>`;
+      const meta = extractMetadata(html, "https://example.com/page");
+      expect(meta.icon).toBe("https://example.com/favicon.ico");
+      expect(meta.iconSource).toBe("fallback");
+    }
+  });
+
+  it("og:image 是非 http(s) scheme 或超长时返回 null", () => {
+    const badScheme =
+      '<html><head><meta property="og:image" content="data:image/png;base64,AAAA"></head></html>';
+    expect(extractMetadata(badScheme, "https://example.com/").image).toBeNull();
+    const tooLong = `<html><head><meta property="og:image" content="https://example.com/${"a".repeat(5_000)}.png"></head></html>`;
+    expect(extractMetadata(tooLong, "https://example.com/").image).toBeNull();
+  });
+
+  it("absolutize：相对/协议相对/绝对 http(s) 放行，其余 null", async () => {
+    const { absolutize } = await import("../src/metadata.ts");
+    expect(absolutize("/a.png", "https://example.com/p")).toBe("https://example.com/a.png");
+    expect(absolutize("//cdn.example.com/a.png", "https://example.com/p")).toBe(
+      "https://cdn.example.com/a.png",
+    );
+    expect(absolutize("http://example.com/a.png", "https://example.com/p")).toBe(
+      "http://example.com/a.png",
+    );
+    expect(absolutize("javascript:alert(1)", "https://example.com/p")).toBeNull();
+    expect(absolutize("data:text/html,<script>1</script>", "https://example.com/p")).toBeNull();
+    expect(absolutize("not a url :::", "also not a url")).toBeNull();
+    expect(absolutize(null, "https://example.com/p")).toBeNull();
+    expect(absolutize(`https://example.com/${"a".repeat(5_000)}`, "https://example.com/")).toBeNull();
+  });
+});

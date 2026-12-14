@@ -185,3 +185,24 @@ describe("stripCodeFence", () => {
     expect(stripCodeFence('  {"a":1}  ')).toBe('{"a":1}');
   });
 });
+
+describe("stripCodeFence 大输入不回溯（A2-3）", () => {
+  it("大量空白后无闭合围栏：快速返回并按大括号提取", () => {
+    const s = "```json" + " ".repeat(200_000) + '{"a":1}';
+    const started = performance.now();
+    expect(stripCodeFence(s)).toBe('{"a":1}');
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
+  it("只有开围栏与大量空白、无 JSON：快速返回原文", () => {
+    const s = "```" + " \n".repeat(100_000);
+    const started = performance.now();
+    expect(stripCodeFence(s)).toBe("```");
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
+  it("非 json 语言标记的围栏不当开围栏，仍提取 JSON", () => {
+    expect(stripCodeFence('说明 ```javascript\n{"a":1}\n```')).toBe('{"a":1}');
+    expect(stripCodeFence('说明 ```\n{"a":1}\n``` 结尾')).toBe('{"a":1}');
+  });
+});

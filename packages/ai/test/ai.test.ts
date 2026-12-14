@@ -199,7 +199,7 @@ describe("HTML 元数据抽取", () => {
 
   it("absolutize 对非法输入不抛错", () => {
     expect(absolutize(null, "https://x.com")).toBeNull();
-    expect(absolutize("http://[bad", "https://x.com")).toBe("http://[bad");
+    expect(absolutize("http://[bad", "https://x.com")).toBeNull(); // A2-6：解析失败返回 null，不再原样存下
   });
 });
 

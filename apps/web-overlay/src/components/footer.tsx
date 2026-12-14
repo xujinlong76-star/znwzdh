@@ -69,6 +69,7 @@ export function Footer({ siteInfo }: FooterProps) {
             <li><Link href="/videos" prefetch={false} className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">视频资源墙</Link></li>
             <li><Link href="/submit" prefetch={false} className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
             <li><Link href="/import" prefetch={false} className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
+            <li><Link href="/changelog" prefetch={false} className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">更新日志</Link></li>
           </ul>
         </nav>
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：

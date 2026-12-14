@@ -153,9 +153,9 @@ function unconditionalNoindexLines(file: string): number[] {
 }
 
 describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
-  it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 15 条基线）', () => {
+  it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 16 条基线）', () => {
     const paths = parseStaticPaths()
-    expect(paths).toHaveLength(15)
+    expect(paths).toHaveLength(16)
     const missing = paths.filter((p) => !fs.existsSync(pageFileFor(p)))
     expect(missing).toEqual([])
   })

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "releases": [
+    {
+      "version": "0.1.0",
+      "startDate": "2026-10-12",
+      "endDate": "2026-12-14"
+    }
+  ],
+  "days": {}
+}

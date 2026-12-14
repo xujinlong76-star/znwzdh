@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-12T13:04:29.636Z",
+  "generatedAt": "2026-12-14T14:59:18.604Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 193,
+    "docsMdDisk": 196,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -746,6 +746,18 @@
       "status": "historical"
     },
     {
+      "path": "design/changelog-ui-spec-2026-12-14.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "design/changelog-version-visual-spec-2026-12-14.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "design/dark-mode-landing-order-2026-12-19.md",
       "tracked": false,
       "source": "disk-extra",
@@ -1077,6 +1089,12 @@
     },
     {
       "path": "specs/SPEC-收藏可达性-2026-11-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "specs/SPEC-更新日志-2026-12-14.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

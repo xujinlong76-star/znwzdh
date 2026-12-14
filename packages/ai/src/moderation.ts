@@ -207,7 +207,7 @@ export interface SiteModerationGoldEvaluation {
   coverage: number | null;
   confusionMatrix: Record<SiteModerationGoldLabel, Record<SiteModerationGoldLabel, number>>;
   perLabel: Record<SiteModerationGoldLabel, SiteModerationLabelMetrics>;
-  riskDetection: { precision: number | null; recall: number | null; falseNegatives: number; falsePositives: number; support: number };
+  riskDetection: { precision: number | null; recall: number | null; truePositives: number; falseNegatives: number; falsePositives: number; positiveSupport: number; support: number };
 }
 
 /**
@@ -261,8 +261,10 @@ export function evaluateSiteModerationGoldSet(
     riskDetection: {
       precision: riskTp + riskFp ? riskTp / (riskTp + riskFp) : null,
       recall: riskTp + riskFn ? riskTp / (riskTp + riskFn) : null,
+      truePositives: riskTp,
       falseNegatives: riskFn,
       falsePositives: riskFp,
+      positiveSupport: riskTp + riskFn,
       support: riskSupport,
     },
   };

@@ -1,18 +1,18 @@
 import type { FastifyPluginAsync } from "fastify";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { evaluateSiteModerationGoldSet, moderateSiteWithAi, type ChatMessage, type LlmProvider } from "@navhub/ai";
+import { assessModerationAutoApprovalReadiness, evaluateSiteModerationGoldSet, moderateSiteWithAi, type ChatMessage, type LlmProvider } from "@navhub/ai";
 import {
   countSiteDiscoveryCandidates, getSiteDiscoveryCandidateForUpdate,
   recordCrawlAiModerationDecision, listCrawlAiModerationDecisions,
-  createCrawlModerationGoldCase, listCrawlModerationGoldCases, getCrawlModerationGoldCase,
+  createCrawlModerationGoldCase, listCrawlModerationGoldCases, listAllCrawlModerationGoldCases, getCrawlModerationGoldCase,
   annotateCrawlModerationGoldCase, adjudicateCrawlModerationGoldCase, listCrawlModerationGoldAnnotations,
   claimCrawlModerationGoldCase,
   listSiteDiscoveryCandidates, reviewSiteDiscoveryCandidate,
 } from "@navhub/store";
 import { canonicalizeUrl, httpUrl } from "@navhub/core";
 import { indexSite } from "../index-site.ts";
-import { runModerationEvaluation } from "../crawl-moderation-run.ts";
+import { buildModerationGoldDatasetVersion, loadModerationGoldDatasetSnapshots, runModerationEvaluation } from "../crawl-moderation-run.ts";
 import type { AppContext } from "../context.ts";
 import { resolveLlm, llmProviderReady, type LlmSource } from "../llm-config.ts";
 import { LlmQuotaError, reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
@@ -453,7 +453,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
           const result = await ctx.repo.withTransaction(async () => {
             const found = await ctx.repo.raw("SELECT id FROM crawl_moderation_gold_cases WHERE source_fingerprint = ? LIMIT 1", [fingerprint]);
             if (found[0]) return false;
-            await createCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), sourceFingerprint: fingerprint, title, description,
+            await createCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), sourceFingerprint: fingerprint, sourceCandidateId: candidateId, title, description,
               category: item.category, sanitizedExcerpt, createdBy: actor });
             return true;
           });
@@ -502,7 +502,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
           if (existing[0]) return { id: String(existing[0].id), created: false };
           const id = randomUUID();
           await createCrawlModerationGoldCase(ctx.repo, {
-            id, sourceFingerprint, title, description,
+            id, sourceFingerprint, sourceCandidateId: candidate.id, title, description,
             category: candidate.categoryId ?? undefined, sanitizedExcerpt,
             createdBy: actor,
           });
@@ -698,7 +698,11 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       expectedRisk: Boolean(row.final_risk),
       adjudicatedAt: row.adjudicated_at == null ? null : Number(row.adjudicated_at),
     }));
-    return { ok: true, datasetVersion: "moderation-gold-v1", generatedAt: Date.now(),
+    const exportSchemaVersion = "moderation-gold-v1";
+    const datasetVersion = "moderation-gold-export-sha256:" + createHash("sha256")
+      .update(JSON.stringify({ schemaVersion: exportSchemaVersion, limit: parsed.data.limit, truncated, items }))
+      .digest("hex");
+    return { ok: true, schemaVersion: exportSchemaVersion, datasetVersion, generatedAt: Date.now(),
       count: items.length, limit: parsed.data.limit, truncated, items };
   });
 
@@ -711,9 +715,9 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const counts=Object.fromEntries(totals.map(row=>[String(row.status),Number(row.total??0)]));
     const goldReady=counts.gold_ready??0;
     const distribution=labels.map(row=>({label:String(row.final_label??"unknown"),risk:Boolean(row.final_risk),count:Number(row.total??0)}));
-    return {ok:true,target:100,total:totals.reduce((sum,row)=>sum+Number(row.total??0),0),
+    return {ok:true,target:500,total:totals.reduce((sum,row)=>sum+Number(row.total??0),0),
       pending:counts.pending??0,annotating:counts.annotating??0,needsAdjudication:counts.needs_adjudication??0,
-      goldReady,remaining:Math.max(0,100-goldReady),progress:Math.min(100,Math.round(goldReady/100*100)),
+      goldReady,remaining:Math.max(0,500-goldReady),progress:Math.min(100,Math.round(goldReady/500*100)),
       distribution,generatedAt:Date.now()};
   });
 
@@ -739,7 +743,9 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       const countRows = await ctx.repo.raw("SELECT COUNT(*) AS total FROM crawl_moderation_gold_cases WHERE status='gold_ready'");
       const total = Number(countRows[0]?.total ?? 0);
       if (!total) { return sendError(reply, 409, undefined, "尚无正式金标样本，暂不能自动评测"); }
-      const goldRows = await listCrawlModerationGoldCases(ctx.repo, { status: "gold_ready", limit: 5000, offset: 0 });
+      const goldRows = await listAllCrawlModerationGoldCases(ctx.repo, { status: "gold_ready" });
+      const datasetSnapshots = await loadModerationGoldDatasetSnapshots(ctx, goldRows);
+      const datasetVersion = buildModerationGoldDatasetVersion(datasetSnapshots);
       const gold = goldRows.filter(row => ["approve","reject","review"].includes(String(row.final_label)) &&
         (row.final_risk === true || row.final_risk === false || row.final_risk === 0 || row.final_risk === 1) &&
         (row.title != null || row.description != null || row.sanitized_excerpt != null));
@@ -813,14 +819,14 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
           actual: prediction.actual, expectedRisk: Boolean(row.final_risk), actualRisk: prediction.actualRisk };
       });
       const metrics = evaluateSiteModerationGoldSet(cases);
-      const datasetVersion = createHash("sha256").update(selected.map(row => String(row.id)+":"+String(row.final_label)+":"+String(Boolean(row.final_risk))).join("|")).digest("hex");
+      // 比较版本必须覆盖完整 gold_ready 数据集，而非仅覆盖本次抽样的 1–20 条。
       const model = [...actualModels][0] ?? provider.model;
       const previousRows = await ctx.repo.raw("SELECT metrics_json FROM crawl_moderation_model_evaluations WHERE model=? AND dataset_version=? ORDER BY created_at DESC,id DESC LIMIT 1",[model,datasetVersion]);
       const previous = previousRows[0]?.metrics_json ? JSON.parse(String(previousRows[0].metrics_json)) as {exactMatchRate?:number|null;riskDetection?:{recall?:number|null}} : null;
       const alerts: Array<{severity:"warning"|"critical";code:string;message:string}> = [];
       if (metrics.exactMatchRate !== null && metrics.exactMatchRate < 0.9) alerts.push({severity:"warning",code:"low_exact_match",message:"标签精确匹配率低于 90%，建议保持 Shadow 并检查错分样本"});
-      if (metrics.riskDetection.support === 0) alerts.push({severity:"warning",code:"risk_support_missing",message:"当前评测样本没有风险正样本，风险召回率无法评估"});
-      else if (metrics.riskDetection.recall !== null && metrics.riskDetection.recall < 0.95) alerts.push({severity:"critical",code:"low_risk_recall",message:"风险召回率低于 95%，存在漏检风险，不应启用自动审核"});
+      if (metrics.riskDetection.positiveSupport === 0) alerts.push({severity:"warning",code:"risk_support_missing",message:"当前评测样本没有风险正样本，风险召回率无法评估"});
+      else if (metrics.riskDetection.recall !== null && metrics.riskDetection.recall < 0.995) alerts.push({severity:"critical",code:"low_risk_recall",message:"风险召回率低于 99.5%，存在漏检风险，不应申请自动审批"});
       if (metrics.riskDetection.falseNegatives > 0) alerts.push({severity:"critical",code:"risk_false_negative",message:"本轮出现 "+metrics.riskDetection.falseNegatives+" 条风险漏报，必须复核对应样本"});
       if (previous?.exactMatchRate != null && metrics.exactMatchRate !== null && previous.exactMatchRate-metrics.exactMatchRate > 0.05) alerts.push({severity:"warning",code:"exact_match_regression",message:"相较该模型上一次同快照评测，标签精确匹配率下降超过 5 个百分点"});
       if (previous?.riskDetection?.recall != null && metrics.riskDetection.recall !== null && previous.riskDetection.recall-metrics.riskDetection.recall > 0.05) alerts.push({severity:"critical",code:"risk_recall_regression",message:"相较该模型上一次同快照评测，风险召回率下降超过 5 个百分点"});
@@ -846,7 +852,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const total=Number(countRows[0]?.total??0);
     if(total===0){return sendError(reply, 409, undefined, "尚无正式金标样本，暂不能进行模型评测");}
     if(total>4999){return sendError(reply, 409, undefined, "正式金标样本超过单次评测上限，请先建立分批评测集");}
-    const goldRows=await listCrawlModerationGoldCases(ctx.repo,{status:"gold_ready",limit:5000,offset:0});
+    const goldRows=await listAllCrawlModerationGoldCases(ctx.repo,{status:"gold_ready"});
     const gold=goldRows.filter(row=>
       ["approve","reject","review"].includes(String(row.final_label)) &&
       (row.final_risk===true||row.final_risk===false||row.final_risk===0||row.final_risk===1)
@@ -866,24 +872,109 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
         actual:prediction.actual,expectedRisk:Boolean(row.final_risk),actualRisk:prediction.actualRisk};
     });
     const metrics=evaluateSiteModerationGoldSet(cases);
-    const datasetVersion=createHash("sha256").update(gold.map(row=>String(row.id)+":"+String(row.final_label)+":"+String(Boolean(row.final_risk))).join("|")).digest("hex");
+    // 逐条核验双标是否来自不同标注员、证据是否齐全，仲裁是否独立且有理由。
+    const annotationEvidence = await loadModerationGoldDatasetSnapshots(ctx, gold);
+    const hasTwoIndependentEvidence = (
+      annotations: Array<Record<string, unknown>>,
+      assignments: Array<Record<string, unknown>>,
+    ) => {
+      const annotators = annotations.map(item => String(item.annotator_id ?? "").trim());
+      const completedAssignments = assignments.filter(item => String(item.status ?? "") === "completed");
+      const assignmentAnnotators = completedAssignments.map(item => String(item.annotator_id ?? "").trim());
+      return annotations.length === 2 &&
+        new Set(annotators).size === 2 &&
+        annotations.every(item => String(item.evidence ?? "").trim().length >= 10) &&
+        completedAssignments.length === 2 &&
+        completedAssignments.every(item => Number(item.completed_at ?? 0) > 0) &&
+        new Set(completedAssignments.map(item => Number(item.slot))).size === 2 &&
+        new Set(assignmentAnnotators).size === 2 &&
+        annotators.every(id => assignmentAnnotators.includes(id));
+    };
+    const doubleAnnotatedCases = annotationEvidence.filter(({row,annotations,assignments}) =>
+      row.adjudicator_id == null && hasTwoIndependentEvidence(annotations,assignments) &&
+      annotations.every(item => String(item.label) === String(row.final_label) &&
+        Boolean(item.risk) === Boolean(row.final_risk))
+    ).length;
+    const adjudicatedCases = annotationEvidence.filter(({row,annotations,assignments}) => {
+      const adjudicator = String(row.adjudicator_id ?? "").trim();
+      const reason = String(row.adjudication_reason ?? "").trim();
+      return adjudicator.length > 0 && reason.length >= 10 &&
+        hasTwoIndependentEvidence(annotations,assignments) &&
+        annotations.every(item => String(item.annotator_id) !== adjudicator);
+    }).length;
+    const hasVerifiableSource = ({row,sourceCandidate}: typeof annotationEvidence[number]) => {
+      if (!sourceCandidate) return false;
+      const candidateId = String(sourceCandidate.id ?? "").trim();
+      const fingerprint = String(row.source_fingerprint ?? "");
+      const url = String(sourceCandidate.url ?? "");
+      const canonicalUrl = String(sourceCandidate.canonical_url ?? "");
+      const source = String(sourceCandidate.source ?? "").trim();
+      let validCandidateUrl = false, validSourceEvidence = false;
+      try {
+        const parsed = new URL(url);
+        validCandidateUrl = (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+          !parsed.username && !parsed.password;
+      } catch { /* malformed candidate URL is not source evidence */ }
+      try {
+        const evidence = JSON.parse(String(sourceCandidate.evidence_json ?? "{}")) as Record<string, unknown>;
+        const sourceId = String(evidence.sourceId ?? "").trim();
+        const sourceKind = String(evidence.sourceKind ?? "").trim();
+        const sourceUrl = String(evidence.sourceUrl ?? "");
+        const discoveryFingerprint = String(evidence.discoveryFingerprint ?? "");
+        const fetchedAt = Number(evidence.fetchedAt ?? 0);
+        let validSourceUrl = false;
+        try {
+          const parsedSource = new URL(sourceUrl);
+          validSourceUrl = (parsedSource.protocol === "http:" || parsedSource.protocol === "https:") &&
+            !parsedSource.username && !parsedSource.password;
+        } catch { /* malformed source URL is not provenance */ }
+        const expectedDiscoveryFingerprint = createHash("sha256")
+          .update(canonicalUrl + "\n" + String(sourceCandidate.title ?? "") + "\n" + String(sourceCandidate.description ?? ""))
+          .digest("hex");
+        validSourceEvidence = sourceId.length > 0 &&
+          ["sitemap", "rss", "page"].includes(sourceKind) &&
+          source === "crawl:" + sourceId &&
+          validSourceUrl &&
+          /^[a-f0-9]{64}$/i.test(discoveryFingerprint) &&
+          discoveryFingerprint === expectedDiscoveryFingerprint &&
+          Number.isFinite(fetchedAt) && fetchedAt > 0;
+      } catch { /* malformed or incomplete evidence JSON is not provenance */ }
+      return candidateId.length > 0 &&
+        fingerprint === "candidate:" + createHash("sha256").update(candidateId).digest("hex") &&
+        validCandidateUrl && validSourceEvidence;
+    };
+    const realSourceCases = annotationEvidence.filter(hasVerifiableSource).length;
+    const readiness = assessModerationAutoApprovalReadiness(metrics, {
+      datasetSize: gold.length, doubleAnnotatedCases, adjudicatedCases, realSourceCases,
+    });
+    const datasetVersion=createHash("sha256").update(annotationEvidence.map(({row,annotations,assignments,sourceCandidate})=>JSON.stringify({
+      id:String(row.id),sourceFingerprint:String(row.source_fingerprint??""),sourceCandidateId:row.source_candidate_id==null?null:String(row.source_candidate_id),
+      sourceCandidate:sourceCandidate?{id:String(sourceCandidate.id),url:String(sourceCandidate.url??""),title:sourceCandidate.title==null?null:String(sourceCandidate.title),
+        description:sourceCandidate.description==null?null:String(sourceCandidate.description),categoryId:sourceCandidate.category_id==null?null:String(sourceCandidate.category_id),
+        canonicalUrl:String(sourceCandidate.canonical_url??""),source:String(sourceCandidate.source??""),evidenceJson:String(sourceCandidate.evidence_json??"")}:null,
+      title:row.title==null?null:String(row.title),description:row.description==null?null:String(row.description),category:row.category==null?null:String(row.category),
+      sanitizedExcerpt:row.sanitized_excerpt==null?null:String(row.sanitized_excerpt),finalLabel:String(row.final_label),finalRisk:Boolean(row.final_risk),
+      adjudicatorId:row.adjudicator_id==null?null:String(row.adjudicator_id),adjudicationReason:row.adjudication_reason==null?null:String(row.adjudication_reason),
+      annotations:annotations.map(item=>({id:String(item.id),annotatorId:String(item.annotator_id),label:String(item.label),risk:Boolean(item.risk),evidence:String(item.evidence??""),createdAt:Number(item.created_at??0)})),
+      assignments:assignments.map(item=>({annotatorId:String(item.annotator_id??""),slot:Number(item.slot??0),status:String(item.status??""),createdAt:Number(item.created_at??0),claimedAt:Number(item.claimed_at??0),completedAt:Number(item.completed_at??0),leaseExpiresAt:Number(item.lease_expires_at??0)}))
+    })).join("\n")).digest("hex");
     const previousRows=await ctx.repo.raw("SELECT metrics_json FROM crawl_moderation_model_evaluations WHERE model=? AND dataset_version=? ORDER BY created_at DESC,id DESC LIMIT 1",[body.data.model,datasetVersion]);
     const previous=previousRows[0]?.metrics_json?JSON.parse(String(previousRows[0].metrics_json)) as {exactMatchRate?:number|null;riskDetection?:{recall?:number|null}}:null;
     const alerts:Array<{severity:"warning"|"critical";code:string;message:string}>=[];
     if(metrics.exactMatchRate!==null&&metrics.exactMatchRate<0.9)alerts.push({severity:"warning",code:"low_exact_match",message:"标签精确匹配率低于 90%，建议保持 Shadow 并检查错分样本"});
-    if(metrics.riskDetection.support===0)alerts.push({severity:"warning",code:"risk_support_missing",message:"当前金标集没有正向风险样本，风险召回率无法评估"});
-    else if(metrics.riskDetection.recall!==null&&metrics.riskDetection.recall<0.95)alerts.push({severity:"critical",code:"low_risk_recall",message:"风险召回率低于 95%，存在漏检风险，不应启用自动审核"});
+    if(metrics.riskDetection.positiveSupport===0)alerts.push({severity:"warning",code:"risk_support_missing",message:"当前金标集没有正向风险样本，风险召回率无法评估"});
+    else if(metrics.riskDetection.recall!==null&&metrics.riskDetection.recall<0.995)alerts.push({severity:"critical",code:"low_risk_recall",message:"风险召回率低于 99.5%，存在漏检风险，不应申请自动审批"});
     if(metrics.riskDetection.falseNegatives>0)alerts.push({severity:"critical",code:"risk_false_negative",message:"本轮出现 "+metrics.riskDetection.falseNegatives+" 条风险漏报，必须复核对应样本"});
     if(previous?.exactMatchRate!=null&&metrics.exactMatchRate!==null&&previous.exactMatchRate-metrics.exactMatchRate>0.05)alerts.push({severity:"warning",code:"exact_match_regression",message:"相较该模型上一次评测，标签精确匹配率下降超过 5 个百分点"});
     if(previous?.riskDetection?.recall!=null&&metrics.riskDetection.recall!==null&&previous.riskDetection.recall-metrics.riskDetection.recall>0.05)alerts.push({severity:"critical",code:"risk_recall_regression",message:"相较该模型上一次评测，风险召回率下降超过 5 个百分点"});
     const errorAnalysis=buildModerationErrorAnalysis(cases);
-    const evaluation={...metrics,alerts,errorAnalysis};
+    const evaluation={...metrics,alerts,errorAnalysis,readiness};
     const id=randomUUID(),actor=String(req.auth.actor??"admin"),createdAt=Date.now();
     await ctx.repo.run("INSERT INTO crawl_moderation_model_evaluations (id,model,dataset_version,sample_size,metrics_json,created_by,created_at) VALUES (?,?,?,?,?,?,?)",
       [id,body.data.model,datasetVersion,metrics.sampleSize,JSON.stringify(evaluation),actor,createdAt]);
     await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_model_evaluation",target:id,
-      diff:{model:body.data.model,datasetVersion,sampleSize:metrics.sampleSize,exactMatchRate:metrics.exactMatchRate,alertCount:alerts.length}});
-    return {ok:true,id,model:body.data.model,datasetVersion,sampleSize:metrics.sampleSize,metrics:evaluation,alerts,createdAt};
+      diff:{model:body.data.model,datasetVersion,sampleSize:metrics.sampleSize,exactMatchRate:metrics.exactMatchRate,alertCount:alerts.length,readinessEligible:readiness.eligible,readinessBlockers:readiness.blockers.length}});
+    return {ok:true,id,model:body.data.model,datasetVersion,sampleSize:metrics.sampleSize,metrics:evaluation,alerts,readiness,createdAt};
   });
 
 

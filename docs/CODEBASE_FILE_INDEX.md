@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 13 | 13 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 620 | 617 | 3 |
+| `apps/api` | 621 | 618 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9617 | 3056 | 6561 |
@@ -23,13 +23,13 @@
 | `docker` | 8 | 8 | 0 |
 | `docs` | 196 | 188 | 7 |
 | `e2e` | 71 | 62 | 9 |
-| `packages/ai` | 50 | 50 | 0 |
+| `packages/ai` | 52 | 52 | 0 |
 | `packages/core` | 214 | 214 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 364 | 363 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11839** | **5171** | **6667** |
+| **合计** | **11842** | **5174** | **6667** |
 
 ## `根级文件`
 
@@ -130,7 +130,7 @@
 | `apps/api/src/context.ts` | 269 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
-| `apps/api/src/crawl-moderation-run.ts` | 274 |
+| `apps/api/src/crawl-moderation-run.ts` | 393 |
 | `apps/api/src/crawl-source-parser.ts` | 121 |
 | `apps/api/src/crawl/crawl-parse.ts` | 230 |
 | `apps/api/src/crawl/crawl-rate-limit.ts` | 65 |
@@ -226,7 +226,7 @@
 | `apps/api/src/routes/compare-snapshots.ts` | 278 |
 | `apps/api/src/routes/compare.ts` | 112 |
 | `apps/api/src/routes/copilot.ts` | 876 |
-| `apps/api/src/routes/crawl-operations.ts` | 934 |
+| `apps/api/src/routes/crawl-operations.ts` | 1025 |
 | `apps/api/src/routes/crawl-sources.ts` | 127 |
 | `apps/api/src/routes/crdt.ts` | 242 |
 | `apps/api/src/routes/custom-sites.ts` | 128 |
@@ -424,7 +424,8 @@
 | `apps/api/test/coverage-rank-vectors.test.ts` | 161 |
 | `apps/api/test/crawl-fetch-task.test.ts` | 275 |
 | `apps/api/test/crawl-moderation-policy.test.ts` | 91 |
-| `apps/api/test/crawl-operations-routes.test.ts` | 571 |
+| `apps/api/test/crawl-moderation-run.test.ts` | 111 |
+| `apps/api/test/crawl-operations-routes.test.ts` | 631 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |
 | `apps/api/test/crawl-p12b.test.ts` | 294 |
 | `apps/api/test/crawl-parse.test.ts` | 138 |
@@ -2787,7 +2788,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 120 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 105 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4471 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4473 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -4357,7 +4358,7 @@
 | `packages/ai/src/embedding-worker.ts` | 101 |
 | `packages/ai/src/embedding.ts` | 512 |
 | `packages/ai/src/enrich.ts` | 744 |
-| `packages/ai/src/index.ts` | 10 |
+| `packages/ai/src/index.ts` | 11 |
 | `packages/ai/src/llm.ts` | 73 |
 | `packages/ai/src/llm/client.ts` | 650 |
 | `packages/ai/src/llm/http.ts` | 379 |
@@ -4366,7 +4367,8 @@
 | `packages/ai/src/llm/types.ts` | 223 |
 | `packages/ai/src/mail.ts` | 231 |
 | `packages/ai/src/metadata.ts` | 129 |
-| `packages/ai/src/moderation.ts` | 269 |
+| `packages/ai/src/moderation-readiness.ts` | 133 |
+| `packages/ai/src/moderation.ts` | 271 |
 | `packages/ai/src/outbound.ts` | 48 |
 | `packages/ai/src/ssrf-types.ts` | 45 |
 | `packages/ai/src/ssrf.ts` | 1906 |
@@ -4390,7 +4392,8 @@
 | `packages/ai/test/llm.test.ts` | 513 |
 | `packages/ai/test/mail.test.ts` | 340 |
 | `packages/ai/test/metadata-entities.test.ts` | 76 |
-| `packages/ai/test/moderation.test.ts` | 258 |
+| `packages/ai/test/moderation-readiness.test.ts` | 53 |
+| `packages/ai/test/moderation.test.ts` | 260 |
 | `packages/ai/test/outbound-observer.test.ts` | 173 |
 | `packages/ai/test/outbound-profile.test.ts` | 42 |
 | `packages/ai/test/safe-fetch.test.ts` | 116 |
@@ -4497,7 +4500,7 @@
 | `packages/core/src/rest-responses/taxonomy-admin.ts` | 47 |
 | `packages/core/src/rest-responses/taxonomy.ts` | 91 |
 | `packages/core/src/rest-responses/videos.ts` | 54 |
-| `packages/core/src/rest-responses/write-receipts.ts` | 198 |
+| `packages/core/src/rest-responses/write-receipts.ts` | 200 |
 | `packages/core/src/route-policy.ts` | 208 |
 | `packages/core/src/search-eval.ts` | 141 |
 | `packages/core/src/search-limits.ts` | 9 |
@@ -4677,7 +4680,7 @@
 | `packages/store/src/index.ts` | 49 |
 | `packages/store/src/jobs-schema.ts` | 48 |
 | `packages/store/src/keyset.ts` | 156 |
-| `packages/store/src/migrate.ts` | 2248 |
+| `packages/store/src/migrate.ts` | 2262 |
 | `packages/store/src/migrations/category-audit-20261202-data.ts` | 552 |
 | `packages/store/src/migrations/category-audit-20261202.ts` | 151 |
 | `packages/store/src/migrations/category-tree-restructure-data.ts` | 331 |
@@ -4691,7 +4694,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 614 |
+| `packages/store/src/migrations/schema-migrations.ts` | 624 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4708,7 +4711,7 @@
 | `packages/store/src/repository/collections.ts` | 351 |
 | `packages/store/src/repository/compare-snapshot-shares.ts` | 186 |
 | `packages/store/src/repository/compare-snapshots.ts` | 82 |
-| `packages/store/src/repository/crawl-ai-moderation.ts` | 299 |
+| `packages/store/src/repository/crawl-ai-moderation.ts` | 313 |
 | `packages/store/src/repository/crawl-sources.ts` | 80 |
 | `packages/store/src/repository/crawl-tasks.ts` | 316 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
@@ -4799,7 +4802,7 @@
 | `packages/store/test/category-tree-cache.test.ts` | 71 |
 | `packages/store/test/change-password.test.ts` | 52 |
 | `packages/store/test/click-reconcile.test.ts` | 97 |
-| `packages/store/test/crawl-ai-moderation.test.ts` | 96 |
+| `packages/store/test/crawl-ai-moderation.test.ts` | 117 |
 | `packages/store/test/crawl-gold-claim.test.ts` | 84 |
 | `packages/store/test/crawl-tasks.test.ts` | 176 |
 | `packages/store/test/custom-sites.test.ts` | 73 |
@@ -4866,7 +4869,7 @@
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 496 |
+| `packages/store/test/schema-migrations.test.ts` | 524 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |

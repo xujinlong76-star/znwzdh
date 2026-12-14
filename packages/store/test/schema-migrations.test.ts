@@ -92,6 +92,34 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     }
   });
 
+  it("存量金标表由独立版本迁移补充候选关联列，且不伪造历史来源", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      fresh.sqlite!.exec("DROP TABLE crawl_moderation_gold_assignments; DROP TABLE crawl_moderation_gold_annotations; DROP TABLE crawl_moderation_gold_cases;");
+      fresh.sqlite!.exec("CREATE TABLE crawl_moderation_gold_cases (id TEXT PRIMARY KEY, source_fingerprint TEXT NOT NULL)");
+      fresh.sqlite!.prepare("INSERT INTO crawl_moderation_gold_cases (id,source_fingerprint) VALUES (?,?)")
+        .run("legacy-gold", "candidate:historical-fingerprint");
+      fresh.sqlite!.prepare("DELETE FROM _schema_migrations WHERE version = ?")
+        .run("20261213_crawl_gold_source_candidate");
+      const migration = BUILTIN_MIGRATIONS.find((m) => m.version === "20261213_crawl_gold_source_candidate");
+      expect(migration).toBeDefined();
+      const result = await runVersionedMigrations(fresh, { migrations: [migration!] });
+      expect(result.applied).toEqual(["20261213_crawl_gold_source_candidate"]);
+      const columns = fresh.sqlite!.prepare("PRAGMA table_info(crawl_moderation_gold_cases)").all() as Array<{name:string}>;
+      expect(columns.some((column) => column.name === "source_candidate_id")).toBe(true);
+      const legacy = fresh.sqlite!.prepare("SELECT source_candidate_id FROM crawl_moderation_gold_cases WHERE id=?").get("legacy-gold") as {source_candidate_id:string|null};
+      expect(legacy.source_candidate_id).toBeNull();
+      const index = fresh.sqlite!.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name=?")
+        .get("crawl_gold_source_candidate_idx");
+      expect(index).toBeDefined();
+      const second = await runVersionedMigrations(fresh, { migrations: [migration!] });
+      expect(second.applied).toEqual([]);
+      expect(second.skipped).toEqual(["20261213_crawl_gold_source_candidate"]);
+    } finally {
+      await fresh.close();
+    }
+  });
+
   it("台账记录包含 version, name, applied_at, checksum", async () => {
     const ledger = await getMigrationLedger(db);
     expect(ledger.length).toBeGreaterThanOrEqual(BUILTIN_MIGRATIONS.length);

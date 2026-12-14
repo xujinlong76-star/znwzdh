@@ -24,6 +24,7 @@ import {
   migrateUserImportVaultSync,
   migrateCrawlSources,
   migrateCrawlGovernanceTables,
+  migrateCrawlGoldSourceCandidate,
   cleanTaxonomyAndDuplicates,
   normalizeSiteCreatedAt,
   migrateSiteReportsAndReviews,
@@ -322,6 +323,15 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       await migrateCrawlGovernanceTables(db);
     },
     checksum: "v1_crawl_governance_tables",
+  },
+  {
+    // 2026-12-13：为金标样本持久化原始采集候选 ID；单独版本确保旧部署也会执行。
+    version: "20261213_crawl_gold_source_candidate",
+    name: "金标样本原始采集候选来源关联",
+    up: async (db: Db) => {
+      await migrateCrawlGoldSourceCandidate(db);
+    },
+    checksum: "v1_crawl_gold_source_candidate",
   },
   {
     // 2026-11-24：site_reports / submission_reviews 曾被追加进 20261015_site_indexes

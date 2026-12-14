@@ -855,7 +855,7 @@ export async function migrateCrawlGovernanceTables(db: MigrationDb): Promise<voi
     "CREATE INDEX IF NOT EXISTS crawl_ai_decisions_time_idx ON crawl_ai_moderation_decisions(created_at DESC)",
     "CREATE INDEX IF NOT EXISTS crawl_ai_decisions_source_idx ON crawl_ai_moderation_decisions(decision_source, created_at DESC)",
     `CREATE TABLE IF NOT EXISTS crawl_moderation_gold_cases (
-      id TEXT PRIMARY KEY, source_fingerprint TEXT NOT NULL,
+      id TEXT PRIMARY KEY, source_fingerprint TEXT NOT NULL, source_candidate_id TEXT,
       title TEXT, description TEXT, category TEXT, sanitized_excerpt TEXT,
       status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','annotating','needs_adjudication','gold_ready')),
       final_label TEXT CHECK (final_label IS NULL OR final_label IN ('approve','reject','review')),
@@ -892,6 +892,19 @@ export async function migrateCrawlGovernanceTables(db: MigrationDb): Promise<voi
     "CREATE INDEX IF NOT EXISTS crawl_moderation_model_eval_dataset_idx ON crawl_moderation_model_evaluations(dataset_version,created_at DESC)",
   ];
   for (const sql of stmts) await execSql(db, sql);
+}
+
+/**
+ * 为金标样本增加原始采集候选关联。独立版本迁移调用，覆盖已执行旧建表迁移的存量库。
+ * 历史数据不按 fingerprint 猜测回填，无法证明来源的记录继续保持 NULL。
+ */
+export async function migrateCrawlGoldSourceCandidate(db: MigrationDb): Promise<void> {
+  const columns = await tableColumns(db, "crawl_moderation_gold_cases");
+  if (!columns) throw new Error("crawl_moderation_gold_cases 表不存在，无法补充来源关联");
+  if (!columns.has("source_candidate_id")) {
+    await execSql(db, "ALTER TABLE crawl_moderation_gold_cases ADD COLUMN source_candidate_id TEXT");
+  }
+  await execSql(db, "CREATE INDEX IF NOT EXISTS crawl_gold_source_candidate_idx ON crawl_moderation_gold_cases(source_candidate_id)");
 }
 
 /**
@@ -1357,6 +1370,7 @@ export const MIGRATION_KNOWN_TABLES: ReadonlySet<string> = new Set([
   "users",
   "_better_auth_backfill_log",
   "data_version",
+  "crawl_moderation_gold_cases",
 ]);
 
 export function assertSafeSqlIdentifier(value: string, kind: "table" | "column" | "trigger"): void {

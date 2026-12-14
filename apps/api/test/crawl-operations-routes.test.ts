@@ -11,7 +11,7 @@
  * 注意：同一 DB 内测试按文件顺序执行，后面的断言只依赖前面已落定的状态；
  * 计数类断言能用“≥”的地方不用精确值，避免跨用例互相咬合。
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -95,6 +95,24 @@ beforeAll(async () => {
     id: ids.candEmpty, url: "https://cand-empty.example.com/", canonicalUrl: "https://cand-empty.example.com/",
     source: "sitemap", evidence: {},
   });
+  // 与生产采集任务同构的来源证据：源 ID、源类型、源 URL 和内容指纹。
+  await ctx.repo.run(
+    "UPDATE site_discovery_candidates SET source=?,evidence_json=? WHERE id=?",
+    [
+      "crawl:src-proof",
+      JSON.stringify({
+        sourceId: "src-proof",
+        sourceKind: "sitemap",
+        sourceUrl: "https://sources.example.com/sitemap.xml",
+        discoveryFingerprint: createHash("sha256")
+          .update("https://cand-a.example.com/page\nA 站导航\nA 描述")
+          .digest("hex"),
+        fetchedAt: now,
+        aiModeration: { status: "completed", verdict: "auto_approve", confidence: 0.9, qualityScore: 80, risks: [], reasons: ["ok"], mode: "shadow", model: "m1", policyVersion: "v1", reviewedAt: now },
+      }),
+      ids.candA,
+    ],
+  );
 
   // ---- AI 审核账本 ----
   await recordCrawlAiModerationDecision(ctx.repo, {
@@ -153,16 +171,43 @@ beforeAll(async () => {
   await gold(ids.goldClaim2, "seed-gold-claim-2", now - 7000);
   await gold(ids.goldAnnotate, "seed-gold-annotate", now - 6000);
   await gold(ids.goldReady1, "seed-gold-ready-1", now - 5000);
+  // 一个带真实候选关联、URL 和采集证据的样本用于验证来源准入计数。
+  await ctx.repo.run(
+    "UPDATE crawl_moderation_gold_cases SET source_candidate_id=?,source_fingerprint=? WHERE id=?",
+    ["cand-a", "candidate:" + createHash("sha256").update("cand-a").digest("hex"), ids.goldReady1],
+  );
   await gold(ids.goldReady2, "seed-gold-ready-2", now - 4000);
+  // 候选行存在但没有采集证据，不能仅凭 ID 和 candidate: 指纹通过来源校验。
+  await ctx.repo.run(
+    "UPDATE crawl_moderation_gold_cases SET source_candidate_id=?,source_fingerprint=? WHERE id=?",
+    [ids.candB, "candidate:" + createHash("sha256").update(ids.candB).digest("hex"), ids.goldReady2],
+  );
   await gold(ids.goldAdjudicate, "seed-gold-adjudicate", now - 3000);
   await gold(ids.goldAdjudicate2, "seed-gold-adjudicate-2", now - 2000);
+  // 即使伪造 candidate: 指纹并填写候选 ID，只要原始候选行不存在，也不能通过来源校验。
+  await ctx.repo.run(
+    "UPDATE crawl_moderation_gold_cases SET source_candidate_id=?,source_fingerprint=? WHERE id=?",
+    ["ghost-candidate", "candidate:" + createHash("sha256").update("ghost-candidate").digest("hex"), ids.goldAdjudicate2],
+  );
   await gold(ids.goldClosedFlow, "seed-gold-closed-flow", now - 1000);
   await gold(ids.goldAnnotate2, "seed-gold-annotate-2", now - 500);
   // 双标一致 → gold_ready；双标分歧 → needs_adjudication。
   await annotateCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), caseId: ids.goldReady1, annotatorId: "ann-1", label: "approve", risk: false, evidence: "标题描述一致，无风险内容。" });
-  await annotateCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), caseId: ids.goldReady1, annotatorId: "ann-2", label: "approve", risk: false, evidence: "同意通过，无风险。" });
+  await annotateCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), caseId: ids.goldReady1, annotatorId: "ann-2", label: "approve", risk: false, evidence: "同意通过，确认无风险内容。" });
   await annotateCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), caseId: ids.goldReady2, annotatorId: "ann-1", label: "reject", risk: true, evidence: "内容疑似仿冒站，存在风险。" });
   await annotateCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), caseId: ids.goldReady2, annotatorId: "ann-2", label: "reject", risk: true, evidence: "同意驳回，风险属实。" });
+  // 正式准入统计还必须有真实完成的双人任务分配记录，不能只靠直接插入两条 annotation。
+  for (const [caseId, annotators] of [
+    [ids.goldReady1, ["ann-1", "ann-2"]],
+    [ids.goldReady2, ["ann-1", "ann-2"]],
+  ] as const) {
+    for (const [index, annotatorId] of annotators.entries()) {
+      await ctx.repo.run(
+        "INSERT INTO crawl_moderation_gold_assignments (id,case_id,annotator_id,slot,status,lease_expires_at,created_at,claimed_at,completed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+        [randomUUID(), caseId, annotatorId, index + 1, "completed", now + 60_000, now - 2_000, now - 1_000, now - 500],
+      );
+    }
+  }
   // lite 下匿名调用方 actor 为 "api"（ANONYMOUS_IDENTITY，apps/api/src/auth.ts），
   // 不是 "admin"：goldAdjudicate 的首标必须记在 "api" 名下，仲裁 403 才可达。
   await annotateCrawlModerationGoldCase(ctx.repo, { id: randomUUID(), caseId: ids.goldAdjudicate, annotatorId: "api", label: "approve", risk: false, evidence: "api 认为可通过。" });
@@ -276,12 +321,12 @@ describe("GET /api/admin/crawl/moderation-decisions（审核账本）", () => {
 });
 
 describe("POST /api/admin/crawl/moderation-gold-cases/sample-from-candidates（分层抽样建金标）", () => {
-  it("首轮：扫 8 条、1 条坏证据、7 条合格、建 6 案（无文本 1 条失败）", async () => {
+  it("首轮：扫 8 条、1 条坏证据、2 条已建金标、5 条合格、建 4 案（无文本 1 条失败）", async () => {
     const res = await call("POST", "/api/admin/crawl/moderation-gold-cases/sample-from-candidates", { limit: 20 });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({
-      ok: true, requested: 20, scanned: 8, eligible: 7, selected: 7,
-      created: 6, existing: 0, failed: 1, malformed: 1,
+      ok: true, requested: 20, scanned: 8, eligible: 5, selected: 5,
+      created: 4, existing: 0, failed: 1, malformed: 1,
     });
   });
 
@@ -347,7 +392,7 @@ describe("GET /api/admin/crawl/moderation-gold-cases（金标列表）", () => {
   it("全量含种子与抽样新建；按 gold_ready 过滤；非法 status → 400", async () => {
     const all = await call("GET", "/api/admin/crawl/moderation-gold-cases");
     expect(all.statusCode).toBe(200);
-    expect((all.json().items as unknown[]).length).toBeGreaterThanOrEqual(17);
+    expect((all.json().items as unknown[]).length).toBeGreaterThanOrEqual(15);
     const ready = await call("GET", "/api/admin/crawl/moderation-gold-cases?status=gold_ready");
     const readyIds = (ready.json().items as Array<{ id: string }>).map((i) => i.id);
     expect(readyIds).toContain(ids.goldReady1);
@@ -365,11 +410,19 @@ describe("POST /api/admin/crawl/moderation-gold-cases/from-candidate/:id（单�
     expect(empty.statusCode).toBe(422);
     await upsertSiteDiscoveryCandidate(ctx.repo, {
       id: "cand-fresh", url: "https://cand-fresh.example.com/", canonicalUrl: "https://cand-fresh.example.com/",
-      title: "Fresh 站", description: "新鲜候选", source: "sitemap", evidence: {},
+      title: "Fresh 站", description: "新鲜候选", source: "sitemap", evidence: { discoveredFrom: "test-sitemap", sourceUrl: "https://cand-fresh.example.com/sitemap.xml" },
     });
     const created = await call("POST", "/api/admin/crawl/moderation-gold-cases/from-candidate/cand-fresh");
     expect(created.statusCode).toBe(201);
     expect(created.json()).toMatchObject({ ok: true, status: "pending", created: true });
+    const persistedSource = await ctx.repo.raw(
+      "SELECT source_candidate_id,source_fingerprint FROM crawl_moderation_gold_cases WHERE id=? LIMIT 1",
+      [String(created.json().id)],
+    );
+    expect(persistedSource[0]?.source_candidate_id).toBe("cand-fresh");
+    expect(String(persistedSource[0]?.source_fingerprint)).toBe(
+      "candidate:" + createHash("sha256").update("cand-fresh").digest("hex"),
+    );
     const again = await call("POST", "/api/admin/crawl/moderation-gold-cases/from-candidate/cand-fresh");
     expect(again.statusCode).toBe(200);
     expect(again.json()).toMatchObject({ status: "already_exists", created: false });
@@ -381,10 +434,10 @@ describe("POST /api/admin/crawl/moderation-gold-cases/from-candidate/:id（单�
 });
 
 describe("GET /api/admin/crawl/moderation-gold-assignments/metrics（领取计数）", () => {
-  it("领取前全部为 0", async () => {
+  it("领取前：种子 4 条已完成分配，其余为 0", async () => {
     const res = await call("GET", "/api/admin/crawl/moderation-gold-assignments/metrics");
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ ok: true, claimed: 0, completed: 0, expired: 0, myActive: 0 });
+    expect(res.json()).toMatchObject({ ok: true, claimed: 0, completed: 4, expired: 0, myActive: 0 });
   });
 });
 
@@ -497,7 +550,8 @@ describe("GET /api/admin/crawl/moderation-gold-export（金标导出）", () => 
     const res = await call("GET", "/api/admin/crawl/moderation-gold-export");
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.datasetVersion).toBe("moderation-gold-v1");
+    expect(body.schemaVersion).toBe("moderation-gold-v1");
+    expect(body.datasetVersion).toMatch(/^moderation-gold-export-sha256:[a-f0-9]{64}$/);
     expect(body.count).toBeGreaterThanOrEqual(2);
     const exportedIds = (body.items as Array<{ id: string }>).map((i) => i.id);
     expect(exportedIds).toContain(ids.goldReady1);
@@ -511,15 +565,15 @@ describe("GET /api/admin/crawl/moderation-gold-export（金标导出）", () => 
 });
 
 describe("GET /api/admin/crawl/moderation-gold-progress（金标进度）", () => {
-  it("目标 100：总数、待标、已完成与分布一次回齐", async () => {
+  it("目标 500：总数、待标、已完成与分布一次回齐", async () => {
     const res = await call("GET", "/api/admin/crawl/moderation-gold-progress");
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body).toMatchObject({ ok: true, target: 100 });
-    expect(body.total).toBeGreaterThanOrEqual(17);
+    expect(body).toMatchObject({ ok: true, target: 500 });
+    expect(body.total).toBeGreaterThanOrEqual(16);
     expect(body.goldReady).toBeGreaterThanOrEqual(2);
-    expect(body.remaining).toBe(Math.max(0, 100 - body.goldReady));
-    expect(body.progress).toBe(Math.min(100, Math.round(body.goldReady)));
+    expect(body.remaining).toBe(Math.max(0, 500 - body.goldReady));
+    expect(body.progress).toBe(Math.min(100, Math.round(body.goldReady / 500 * 100)));
   });
 });
 
@@ -566,6 +620,12 @@ describe("POST /api/admin/crawl/moderation-model-evaluations（提交模型评�
     expect(ok.json()).toMatchObject({ ok: true, model: "test-model", sampleSize: goldIds.length });
     expect(ok.json().metrics).toBeDefined();
     expect(Array.isArray(ok.json().alerts)).toBe(true);
+    expect(ok.json().readiness).toMatchObject({ eligible: false, status: "blocked" });
+    expect(ok.json().readiness.blockers).toContain("金标数据集未达到最低样本量");
+    expect(ok.json().readiness.blockers).toContain("存在缺少真实来源或证据追溯的金标样本，或来源计数不一致");
+    expect(ok.json().readiness.observed.doubleAnnotatedCases).toBe(2);
+    expect(ok.json().readiness.observed.realSourceCases).toBe(1);
+    expect(ok.json().readiness.observed.adjudicatedCases).toBe(0);
   });
 });
 

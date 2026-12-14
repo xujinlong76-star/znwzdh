@@ -9,20 +9,48 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { NavigationData, NavigationItem, NavigationSubItem } from '@/types/navigation'
 
+const DEV_FALLBACK_SECRET = 'navhub-media-proxy-dev-secret-stable'
+
 let _ephemeralSecret: string | null = null
+let _warnedDevDefault = false
+
+/** 把 MEDIA_PROXY_SECRET 解析成密钥列表：支持逗号分隔，首个用于签发、其余仅用于验签 */
+function parseMediaProxySecrets(raw: string | undefined): string[] {
+  if (!raw) return []
+  const list: string[] = []
+  for (const chunk of raw.split(',')) {
+    const value = chunk.trim()
+    if (value && !list.includes(value)) list.push(value)
+  }
+  return list
+}
+
 /**
- * 取媒体代理签名密钥：优先 MEDIA_PROXY_SECRET，其次 AUTH_SECRET；非生产回退开发密钥，生产未配置时用进程级随机密钥并打安全警告。
- * @returns 签名密钥
+ * 取媒体代理签名密钥列表：优先 MEDIA_PROXY_SECRET（可逗号分隔做轮换），其次 AUTH_SECRET；
+ * 非生产回退开发密钥，生产未配置时用进程级随机密钥并打安全警告。
+ *
+ * 之所以支持多密钥：ISR 预渲染会把签名烘进 HTML 缓存，轮换密钥时若只认新密钥，
+ * 旧页面里的签名会全部 403（2026-12-14 线上 `/videos` 封面即为此故）。
+ * 轮换姿势：`MEDIA_PROXY_SECRET=新密钥,旧密钥` 部署一次，等 ISR 全部重生成后再删旧密钥。
+ * @returns 密钥列表，首个为签发用密钥
  */
-function getMediaProxySecret(): string {
-  if (process.env.MEDIA_PROXY_SECRET) {
-    return process.env.MEDIA_PROXY_SECRET
+export function getMediaProxySecrets(): string[] {
+  const configured = parseMediaProxySecrets(process.env.MEDIA_PROXY_SECRET)
+  if (configured.length) {
+    if (!_warnedDevDefault && configured.includes(DEV_FALLBACK_SECRET)) {
+      _warnedDevDefault = true
+      console.warn(
+        '[navhub][安全警告] MEDIA_PROXY_SECRET 含仓库内置的开发默认值，' +
+        '任何读到仓库的人都能伪造代理签名；请按「新密钥,旧密钥」方式轮换后删除旧值。'
+      )
+    }
+    return configured
   }
   if (process.env.AUTH_SECRET) {
-    return process.env.AUTH_SECRET
+    return [process.env.AUTH_SECRET]
   }
   if (process.env.NODE_ENV !== 'production') {
-    return 'navhub-media-proxy-dev-secret-stable'
+    return [DEV_FALLBACK_SECRET]
   }
   if (!_ephemeralSecret) {
     // 动态生成进程级安全随机密钥，彻底杜绝仓库硬编码静态默认密钥被利用伪造 HMAC
@@ -34,7 +62,12 @@ function getMediaProxySecret(): string {
       )
     }
   }
-  return _ephemeralSecret
+  return [_ephemeralSecret]
+}
+
+/** 签发用密钥：始终取密钥列表首项 */
+function getMediaProxySecret(): string {
+  return getMediaProxySecrets()[0]
 }
 
 // 白名单允许代理的图床域名
@@ -99,11 +132,14 @@ function constantTimeEqual(a: string, b: string): boolean {
  */
 export function verifyMediaSignature(rawUrl: string, signature: string): boolean {
   if (!rawUrl || !signature) return false
-  const expected = generateMediaSignature(rawUrl)
-  // 新签名：全长 64 hex，常量时间比较
-  if (signature.length === 64 && constantTimeEqual(expected, signature)) return true
-  // 旧签名（16 hex）：仅作过渡兼容，同样走常量时间比较
-  if (signature.length === 16 && constantTimeEqual(expected.slice(0, 16), signature)) return true
+  if (signature.length !== 64 && signature.length !== 16) return false
+  for (const secret of getMediaProxySecrets()) {
+    const expected = createHmac('sha256', secret).update(rawUrl).digest('hex')
+    // 新签名：全长 64 hex，常量时间比较
+    if (signature.length === 64 && constantTimeEqual(expected, signature)) return true
+    // 旧签名（16 hex）：仅作过渡兼容，同样走常量时间比较
+    if (signature.length === 16 && constantTimeEqual(expected.slice(0, 16), signature)) return true
+  }
   return false
 }
 
@@ -131,9 +167,13 @@ export function verifyMediaSignatureV2(rawUrl: string, signature: string, nowMs 
   if (parts.length !== 3 || parts[0] !== 'v2') return false
   const exp = Number(parts[1])
   if (!Number.isFinite(exp) || exp < Math.floor(nowMs / 1000)) return false
+  if (parts[2].length !== 64) return false
   const payload = `${parts[1]}.${rawUrl}`
-  const expected = createHmac('sha256', getMediaProxySecret()).update(payload).digest('hex')
-  return parts[2].length === 64 && constantTimeEqual(expected, parts[2])
+  for (const secret of getMediaProxySecrets()) {
+    const expected = createHmac('sha256', secret).update(payload).digest('hex')
+    if (constantTimeEqual(expected, parts[2])) return true
+  }
+  return false
 }
 
 /**

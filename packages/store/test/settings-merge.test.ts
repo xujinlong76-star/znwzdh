@@ -81,6 +81,17 @@ describe("updateUserSettings：partial patch 逐字段合并", () => {
     expect(bad.tempUnit).toBe("celsius");
   });
 
+  it("插件主题 slug 随 patch 落库、改别的字段不丢、显式 null 可清除", async () => {
+    const after = await repo.updateUserSettings(user, { activePluginThemeSlug: "theme-violet" });
+    expect(after.activePluginThemeSlug).toBe("theme-violet");
+    // 改别的字段不丢主题（此前 nextExt 漏列该字段，任意保存都会清掉）
+    const again = await repo.updateUserSettings(user, { cardDensity: "comfortable" });
+    expect(again.activePluginThemeSlug).toBe("theme-violet");
+    // 显式 null 清除（卸载主题）
+    const cleared = await repo.updateUserSettings(user, { activePluginThemeSlug: null });
+    expect(cleared.activePluginThemeSlug).toBeNull();
+  });
+
   it("天气城市偏好坏结构归 null，不抛错、不写坏值", async () => {
     const bad = await repo.updateUserSettings(user, {
       weatherCity: { id: "geo-x", name: "南京", latitude: 999, longitude: 0 } as never,

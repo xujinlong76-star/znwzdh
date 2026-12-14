@@ -122,6 +122,28 @@ describe("采集任务队列 crawl_tasks", () => {
     expect(counts.dead_letter).toBe(1);
   });
 
+  it("分流认领：url-queue 管线任务（source=crawl:<id>）不被本消费者认领/计数/回收", async () => {
+    await enqueueCrawlTasks(repo, [task("https://a.example.com/1")]);
+    // 直接插一条 url-queue 管线任务（payload 无 taskKind）
+    await repo.run(
+      `INSERT INTO crawl_tasks (id,url,canonical_url,host,source,payload_json,status,priority,attempts,max_attempts,next_run_at,created_at,updated_at)
+       VALUES ('foreign-1','https://b.example.com/1','https://b.example.com/1','b.example.com','crawl:src-9','{"candidateId":"c1"}','queued',99,0,6,1000,1000,1000)`,
+    );
+    await repo.run(
+      `INSERT INTO crawl_tasks (id,url,canonical_url,host,source,payload_json,status,priority,attempts,max_attempts,next_run_at,lease_owner,lease_expires_at,created_at,updated_at)
+       VALUES ('foreign-2','https://c.example.com/1','https://c.example.com/1','c.example.com','crawl:src-9','{"candidateId":"c2"}','running',99,6,6,1000,'other',500,1000,1000)`,
+    );
+    const claimed = await claimCrawlTasks(repo, { owner: "run-1", limit: 10, leaseMs: 60_000, now: 1000 });
+    expect(claimed.map((t) => t.url)).toEqual(["https://a.example.com/1"]);
+    expect(claimed[0]!.payload?.pipeline).toBe("crawl_fetch");
+    expect(await countDueCrawlTasks(repo, 1000)).toBe(0);
+    // 过期租约回收不碰 foreign running 行（attempts 已耗尽也不 dead_letter）
+    expect(await reclaimExpiredCrawlLeases(repo, 2000)).toEqual({ requeued: 0, deadLettered: 0 });
+    const counts = await countCrawlTasksByStatus(repo);
+    expect(counts.queued).toBe(1);
+    expect(counts.running).toBe(2);
+  });
+
   it("CAS 回写：旧执行体（owner 不符）回写失败，不覆盖新状态", async () => {
     await enqueueCrawlTasks(repo, [task("https://a.example.com/1")]);
     const [t1] = await claimCrawlTasks(repo, { owner: "run-1", limit: 1, leaseMs: 1000, now: 1000 });

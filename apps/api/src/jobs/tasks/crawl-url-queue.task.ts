@@ -81,10 +81,13 @@ export async function handleCrawlUrlQueue(
   const now = deps.now ?? Date.now;
   const summary: CrawlUrlQueueSummary = { selected: 0, completed: 0, retried: 0, failed: 0, robotsDenied: 0, skipped: 0, pending: 0 };
   const timestamp = now();
+  // 分流认领（F2-01）：只认领本管线任务（source 恒为 `crawl:<id>`）。
+  // crawl_fetch 的任务 payload 无 candidateId，此前被本消费者抓完标
+  // completed 静默丢弃展开与候选产出。
   const rows = await ctx.repo.raw(
     "SELECT id,url,canonical_url,host,source,payload_json,attempts,max_attempts FROM crawl_tasks " +
-    "WHERE (status = 'queued' AND next_run_at <= ?) " +
-    "OR (status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?) " +
+    "WHERE source LIKE 'crawl:%' AND ((status = 'queued' AND next_run_at <= ?) " +
+    "OR (status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?)) " +
     "ORDER BY priority DESC, next_run_at ASC, created_at ASC LIMIT ?",
     [timestamp, timestamp, Math.max(1, Math.min(CRAWL_URL_BATCH_SIZE, Math.floor(deps.limit ?? CRAWL_URL_BATCH_SIZE)))],
   );
@@ -97,28 +100,48 @@ export async function handleCrawlUrlQueue(
     if (run.shouldStop()) { summary.skipped += rows.length - summary.completed - summary.retried - summary.failed; break; }
     const id = String(row.id);
     const url = cleanUrl(String(row.url));
-    const attempts = Math.max(0, Number(row.attempts) || 0) + 1;
     const maxAttempts = Math.max(1, Math.min(12, Number(row.max_attempts) || 6));
     const startedAt = now();
     // 通过条件更新竞争领取任务；只有成功持有本次租约的 Worker 才能发起网络请求。
+    // attempts 原子自增并 RETURNING 实值（F2-06）：此前用 SELECT 旧快照
+    // +1 回写，并发认领/回收交错时会把计数写回去、重试上限形同虚设。
+    // 认领冲突（host 部分唯一索引等）只跳过本条，不抛穿整轮。
     const leaseExpiresAt = startedAt + CRAWL_URL_LEASE_MS;
-    await ctx.repo.run(
-      "UPDATE crawl_tasks SET status = 'running', attempts = ?, lease_owner = ?, lease_expires_at = ?, updated_at = ? " +
-      "WHERE id = ? AND ((status = 'queued' AND next_run_at <= ?) OR " +
-      "(status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?))",
-      [attempts, run.runToken, leaseExpiresAt, startedAt, id, startedAt, startedAt],
-    );
-    const claimed = await ctx.repo.raw(
-      "SELECT id FROM crawl_tasks WHERE id = ? AND status = 'running' AND lease_owner = ? AND lease_expires_at = ? LIMIT 1",
-      [id, run.runToken, leaseExpiresAt],
-    );
-    if (!claimed.length) { summary.skipped++; continue; }
+    let claimed: Array<Record<string, unknown>>;
     try {
-      if (!url) throw new Error("队列 URL 非 HTTP(S) 或包含凭证");
+      claimed = await ctx.repo.raw(
+        "UPDATE crawl_tasks SET status = 'running', attempts = attempts + 1, lease_owner = ?, lease_expires_at = ?, updated_at = ? " +
+        "WHERE id = ? AND source LIKE 'crawl:%' AND ((status = 'queued' AND next_run_at <= ?) OR " +
+        "(status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?)) RETURNING attempts",
+        [run.runToken, leaseExpiresAt, startedAt, id, startedAt, startedAt],
+      );
+    } catch {
+      summary.skipped++;
+      continue;
+    }
+    if (!claimed.length) { summary.skipped++; continue; }
+    const attempts = Math.max(1, Number(claimed[0]?.attempts) || 1);
+    // 确定性失败直接终态（F2-06）：非法 URL、payload 缺 candidateId
+    // 重试多少次都不会变好，此前要烧满 6 次尝试；candidateId 缺失
+    // 更曾抓完标 completed 静默丢结果，现明确 dead_letter 并留痕。
+    const payload = readPayload(row.payload_json);
+    const candidateId = typeof payload.candidateId === "string" && payload.candidateId ? payload.candidateId : null;
+    if (!url || !candidateId) {
+      const deterministicError = !url
+        ? "队列 URL 非 HTTP(S) 或包含凭证"
+        : "任务 payload 缺 candidateId（非本管线生产或已损坏）";
+      await ctx.repo.run(
+        "UPDATE crawl_tasks SET status = 'dead_letter', last_error = ?, lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ? AND lease_owner = ? AND lease_expires_at > ?",
+        [deterministicError, now(), id, run.runToken, now()],
+      );
+      summary.failed++;
+      continue;
+    }
+    try {
       if (!await canFetchUrl(url, robotsCache, guardedFetch, ctx.config.fetch, run.signal)) {
         summary.robotsDenied++;
         await ctx.repo.run(
-          "UPDATE crawl_tasks SET status = 'failed', last_error = ?, lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ? AND lease_owner = ? AND lease_expires_at > ?",
+          "UPDATE crawl_tasks SET status = 'dead_letter', last_error = ?, lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ? AND lease_owner = ? AND lease_expires_at > ?",
           ["robots.txt 不允许抓取", now(), id, run.runToken, now()],
         );
         continue;
@@ -129,10 +152,20 @@ export async function handleCrawlUrlQueue(
         maxBytes: Math.min(ctx.config.fetch.maxBytes, CRAWL_URL_MAX_BYTES),
         maxRedirects: 0,
       }, { signal: run.signal, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1" });
-      if (response.status < 200 || response.status >= 300) throw new Error("HTTP " + response.status + "（重定向不会自动跟随，请更新候选 URL）");
-      if (response.truncated) throw new Error("落地页响应超过 512KB 上限");
-      const payload = readPayload(row.payload_json);
-      const candidateId = typeof payload.candidateId === "string" ? payload.candidateId : null;
+      // 确定性 HTTP 失败（3xx 重定向不跟随、4xx 非 429、超 512KB）
+      // 重试不会自愈，直接终态；429/5xx 才是可重试的瞬时失败。
+      if (response.status === 429 || response.status >= 500) {
+        throw new Error("HTTP " + response.status + "（瞬时失败，退避重试）");
+      }
+      if (response.status < 200 || response.status >= 300) {
+        throw Object.assign(
+          new Error("HTTP " + response.status + "（重定向不会自动跟随，请更新候选 URL）"),
+          { deterministic: true },
+        );
+      }
+      if (response.truncated) {
+        throw Object.assign(new Error("落地页响应超过 512KB 上限"), { deterministic: true });
+      }
       const finalUrl = cleanUrl(response.finalUrl) ?? url;
       const finalCanonicalUrl = canonicalizeUrl(finalUrl) ?? String(row.canonical_url);
       const title = /<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(response.body)?.[1]
@@ -140,7 +173,7 @@ export async function handleCrawlUrlQueue(
       const description = /<meta\b[^>]*(?:name|property)\s*=\s*["'](?:description|og:description)["'][^>]*content\s*=\s*["']([^"']*)["'][^>]*>/i.exec(response.body)?.[1]
         ?? /<meta\b[^>]*content\s*=\s*["']([^"']*)["'][^>]*(?:name|property)\s*=\s*["'](?:description|og:description)["'][^>]*>/i.exec(response.body)?.[1]
         ?? null;
-      if (candidateId) {
+      {
         // 保留来源扫描阶段已经记录的证据，再叠加落地页抓取证据。
         // 只读取 pending 候选；最终 UPDATE 仍带 status 条件，避免覆盖并发审核结果。
         const candidateRows = await ctx.repo.raw(
@@ -172,7 +205,7 @@ export async function handleCrawlUrlQueue(
       // 不能再用按 id 查询 status 的方式确认：另一个 Worker 可能已完成同一任务，
       // 从而让当前已过期的 Worker 把别人的完成结果计入自己的 summary。
       const completedRows = await ctx.repo.raw(
-        "UPDATE crawl_tasks SET status = 'completed', last_error = NULL, lease_owner = NULL, lease_expires_at = NULL, updated_at = ? " +
+        "UPDATE crawl_tasks SET status = 'done', last_error = NULL, lease_owner = NULL, lease_expires_at = NULL, updated_at = ? " +
         "WHERE id = ? AND lease_owner = ? AND lease_expires_at > ? RETURNING id",
         [now(), id, run.runToken, now()],
       );
@@ -187,18 +220,19 @@ export async function handleCrawlUrlQueue(
         break;
       }
       const message = (error instanceof Error ? error.message : String(error)).slice(0, 500);
-      const exhausted = attempts >= maxAttempts;
+      const deterministic = Boolean((error as { deterministic?: unknown })?.deterministic);
+      const exhausted = deterministic || attempts >= maxAttempts;
       const retryAt = now() + Math.min(60 * 60_000, 60_000 * (2 ** Math.min(6, attempts - 1)));
       await ctx.repo.run(
         "UPDATE crawl_tasks SET status = ?, next_run_at = ?, last_error = ?, lease_owner = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ? AND lease_owner = ? AND lease_expires_at > ?",
-        [exhausted ? "failed" : "queued", retryAt, message, now(), id, run.runToken, now()],
+        [exhausted ? "dead_letter" : "queued", retryAt, message, now(), id, run.runToken, now()],
       );
       if (exhausted) summary.failed++; else summary.retried++;
       await ctx.repo.recordEvent("crawl_url_task_error", { meta: { taskId: id, host: String(row.host), attempts, exhausted, error: message } }).catch(() => {});
     }
   }
   const pendingRows = await ctx.repo.raw(
-    "SELECT COUNT(*) AS total FROM crawl_tasks WHERE status = 'queued' AND next_run_at <= ?",
+    "SELECT COUNT(*) AS total FROM crawl_tasks WHERE status = 'queued' AND next_run_at <= ? AND source LIKE 'crawl:%'",
     [now()],
   );
   summary.pending = Number(pendingRows[0]?.total ?? 0);

@@ -25,6 +25,16 @@ export type CrawlTaskStatus = "queued" | "running" | "done" | "dead_letter" | "h
 
 /** 任务载荷：执行器按 taskKind 分派抓取与解析；其余字段是发现上下文。 */
 export interface CrawlTaskPayload {
+  /** 载荷版本（双管线收敛过渡：新入队恒为 1，存量无此字段按 v0 兼容读） */
+  v?: 1;
+  /**
+   * 生产管线标记。crawl_tasks 同表有两条生产管线（crawl_fetch 与
+   * crawl_sources/url-queue），认领必须按管线分流，否则消费者会把对方
+   * 的任务当坏 payload 终态掉（F2-01 互毒）。分流的存量判别键是
+   * source 列（url-queue 恒为 `crawl:<sourceId>`，本管线恒为裸
+   * sourceId）；payload.pipeline 是给未来单管线收敛的显式标记。
+   */
+  pipeline?: "crawl_fetch";
   /** page = 抓页面产候选；sitemap = 抓子 sitemap 展开 URL */
   taskKind: "page" | "sitemap";
   /** 发现来源的 crawl_sources.id */
@@ -126,7 +136,7 @@ export async function enqueueCrawlTasks(
        ON CONFLICT(canonical_url) DO NOTHING`,
       [
         randomUUID(), input.url, input.canonicalUrl, input.host, input.source,
-        JSON.stringify(input.payload), input.priority ?? 0,
+        JSON.stringify({ v: 1, pipeline: "crawl_fetch", ...input.payload }), input.priority ?? 0,
         input.maxAttempts ?? 6, now, now, now,
       ],
     );
@@ -150,14 +160,15 @@ export async function reclaimExpiredCrawlLeases(
         SET status = 'dead_letter', lease_owner = NULL, lease_expires_at = NULL,
             last_error = COALESCE(last_error, '执行租约过期且重试次数耗尽'), updated_at = ?
       WHERE status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?
-        AND attempts >= max_attempts`,
+        AND attempts >= max_attempts AND source NOT LIKE 'crawl:%'`,
     [now, now],
   );
   const requeued = await repo.runCount(
     `UPDATE crawl_tasks
         SET status = 'queued', lease_owner = NULL, lease_expires_at = NULL,
             next_run_at = ?, updated_at = ?
-      WHERE status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?`,
+      WHERE status = 'running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?
+        AND source NOT LIKE 'crawl:%'`,
     [now, now, now],
   );
   return { requeued, deadLettered };
@@ -185,9 +196,12 @@ export async function claimCrawlTasks(
   );
   const leasedHosts = new Set(leasedRows.map((r) => String(r.host)));
 
+  // 分流认领（F2-01）：只认领本管线任务。url-queue 管线的任务
+  // source 恒为 `crawl:<sourceId>` 且 payload 无 taskKind，此前被本
+  // 消费者认领后直接 dead_letter，候选落地页补全永远跑不到。
   const candidates = await repo.raw(
     `SELECT * FROM crawl_tasks
-      WHERE status = 'queued' AND next_run_at <= ?
+      WHERE status = 'queued' AND next_run_at <= ? AND source NOT LIKE 'crawl:%'
       ORDER BY priority DESC, next_run_at ASC, created_at ASC, canonical_url ASC
       LIMIT ?`,
     [now, Math.min(400, limit * 8)],
@@ -309,7 +323,7 @@ export async function countCrawlTasksByStatus(
 /** 到期可认领的任务数（queued 且 next_run_at 已到）。 */
 export async function countDueCrawlTasks(repo: Repository, now: number = Date.now()): Promise<number> {
   const rows = await repo.raw(
-    "SELECT COUNT(*) AS total FROM crawl_tasks WHERE status = 'queued' AND next_run_at <= ?",
+    "SELECT COUNT(*) AS total FROM crawl_tasks WHERE status = 'queued' AND next_run_at <= ? AND source NOT LIKE 'crawl:%'",
     [now],
   );
   return Number(rows[0]?.total ?? 0);

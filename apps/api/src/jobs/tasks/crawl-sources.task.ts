@@ -162,6 +162,7 @@ export async function handleCrawlSources(
         const host = new URL(url).hostname.toLowerCase();
         const queueId = randomUUID();
         const queuePayload = JSON.stringify({
+          v: 1, pipeline: "crawl_sources",
           candidateId: candidate.id, sourceId, sourceKind: kind, sourceUrl,
           discoveredTitle: item.title, discoveredDescription: item.description,
           discoveryFingerprint: createHash("sha256").update(canonicalUrl + "\n" + (item.title ?? "") + "\n" + (item.description ?? "")).digest("hex"),
@@ -169,11 +170,17 @@ export async function handleCrawlSources(
         await ctx.repo.run(
           "INSERT INTO crawl_tasks (id,url,canonical_url,host,source,payload_json,status,priority,attempts,max_attempts,next_run_at,created_at,updated_at) " +
           "VALUES (?,?,?,?,?,?,'queued',?,0,6,?,?,?) " +
+          // 终态词表统一（F2-01）：本管线终态与 crawl_fetch 同为
+          // done/dead_letter；存量 'failed'/'completed' 行按旧词表兼容
+          // 复活判定。复活时必须换新 payload——旧 candidateId 已失效，
+          // 不换会让 url-queue 把证据写到旧候选上。只复活本管线自己的
+          // 行（source 前缀判别），不碰 crawl_fetch 的 dead_letter。
           "ON CONFLICT(canonical_url) DO UPDATE SET " +
-          "status = CASE WHEN crawl_tasks.status = 'failed' THEN 'queued' ELSE crawl_tasks.status END, " +
-          "attempts = CASE WHEN crawl_tasks.status = 'failed' THEN 0 ELSE crawl_tasks.attempts END, " +
-          "next_run_at = CASE WHEN crawl_tasks.status = 'failed' THEN excluded.next_run_at ELSE crawl_tasks.next_run_at END, " +
-          "last_error = CASE WHEN crawl_tasks.status = 'failed' THEN NULL ELSE crawl_tasks.last_error END, " +
+          "status = CASE WHEN crawl_tasks.source LIKE 'crawl:%' AND crawl_tasks.status IN ('dead_letter', 'failed') THEN 'queued' ELSE crawl_tasks.status END, " +
+          "attempts = CASE WHEN crawl_tasks.source LIKE 'crawl:%' AND crawl_tasks.status IN ('dead_letter', 'failed') THEN 0 ELSE crawl_tasks.attempts END, " +
+          "next_run_at = CASE WHEN crawl_tasks.source LIKE 'crawl:%' AND crawl_tasks.status IN ('dead_letter', 'failed') THEN excluded.next_run_at ELSE crawl_tasks.next_run_at END, " +
+          "payload_json = CASE WHEN crawl_tasks.source LIKE 'crawl:%' AND crawl_tasks.status IN ('dead_letter', 'failed') THEN excluded.payload_json ELSE crawl_tasks.payload_json END, " +
+          "last_error = CASE WHEN crawl_tasks.source LIKE 'crawl:%' AND crawl_tasks.status IN ('dead_letter', 'failed') THEN NULL ELSE crawl_tasks.last_error END, " +
           "updated_at = excluded.updated_at",
           [queueId, url, canonicalUrl, host, "crawl:" + sourceId, queuePayload, Number(row.priority) || 0, startedAt, startedAt, startedAt],
         );

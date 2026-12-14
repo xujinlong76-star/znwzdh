@@ -1317,6 +1317,9 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'api:storage.ts :: Object.assign(new Error("存储路径不得含反斜杠"), { statusCode: 400 })',
       'api:storage.ts :: Object.assign(new Error("存储路径不得含 .. 或 . 段、不得含空段"), { statusCode: 400 })',
       'api:storage.ts :: Object.assign( new Error("品牌资产文档只允许经 POST /api/site/asset 上传写入，通用存储接口拒绝直接写入"), { statusCode: 403 }, )',
+      // #669 采集确定性终态：固定键 deterministic、目标新建 Error（同 storage.ts statusCode 先例）
+      'api:jobs/tasks/crawl-url-queue.task.ts :: Object.assign( new Error("HTTP " + response.status + "（重定向不会自动跟随，请更新候选 URL）"), { deterministic: true }, )',
+      'api:jobs/tasks/crawl-url-queue.task.ts :: Object.assign(new Error("落地页响应超过 512KB 上限"), { deterministic: true })',
       'api:video-catalog.ts :: Object.assign( new Error( `关系表条目数 ${total} 超过全量重建上限 ${VIDEO_REBUILD_MAX_ITEMS}；` + `请调大 NAVHUB_VIDEO_REBUILD_MAX，或改用分页接口读取`, ), { statusCode: 413 }, )',
       'ov:app/api/submissions/route.ts :: Object.assign(headers, await identitySignatureHeaders(secret, signedIdentity))',
       'ov:lib/server/hub-session-check.ts :: Object.assign(headers, await identitySignatureHeaders(secret, identity))',

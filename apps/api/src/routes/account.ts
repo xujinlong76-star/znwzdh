@@ -18,6 +18,7 @@ import { generateToken, hashPassword, hashToken, validatePassword } from "@navhu
 
 import type { AppContext } from "../context.ts";
 import { badRequest, conflict } from "./shared.ts";
+import { sendRateLimited } from "../error-envelope.ts";
 
 /** 令牌有效期：验证链接 24h，重置链接 1h（重置窗口越短越安全） */
 export const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
@@ -100,6 +101,76 @@ function accountRateLimit(max: number) {
   };
 }
 
+/**
+ * IP-only 第二桶（security-audit-a-1213 P2-1）：复合键 IP|email 防共享
+ * 出口互相锁死，但轮换邮箱即可绕过单桶上限刷注册/邮件。双桶并行：
+ * 复合桶（accountRateLimit）不变，另加进程内 IP 固定窗计数——阈值
+ * 放宽（注册 30/小时/IP、resend 与 forgot 各 20/小时/IP），兼顾
+ * trustProxy=false 下 BFF 共享出口的正常流量。Fastify rateLimit 单
+ * 路由单配置，第二桶用 preHandler 实现；计数在 handler 前完成，
+ * 与路由级限流同语义（成败都计数）。
+ *
+ * NAVHUB_ACCOUNT_IP_RATE_LIMIT_MAX 可整体覆盖三桶上限（共享出口部署
+ * 调高、或测试打满小桶）；未设时测试环境放开（与 accountRateLimit
+ * 同口径，避免既有套件同 IP 批量注册被误伤）。
+ */
+const IP_BUCKET_WINDOW_MS = 60 * 60 * 1000;
+const IP_BUCKET_MAX_ENTRIES = 10_000;
+const ipBuckets = new Map<string, { windowStart: number; count: number }>();
+
+function accountIpLimit(max: number): number {
+  const override = Number(process.env.NAVHUB_ACCOUNT_IP_RATE_LIMIT_MAX);
+  if (Number.isFinite(override) && override > 0) return Math.floor(override);
+  return isTest() ? 10_000 : max;
+}
+
+function accountIpRateLimit(bucket: string, max: number) {
+  return async (
+    req: { ip: string },
+    reply: Parameters<typeof sendRateLimited>[0],
+  ) => {
+    const limit = accountIpLimit(max);
+    const now = Date.now();
+    const key = bucket + "|" + req.ip;
+    let entry = ipBuckets.get(key);
+    if (!entry || now - entry.windowStart >= IP_BUCKET_WINDOW_MS) {
+      if (ipBuckets.size >= IP_BUCKET_MAX_ENTRIES) {
+        for (const [k, v] of ipBuckets) {
+          if (now - v.windowStart >= IP_BUCKET_WINDOW_MS) ipBuckets.delete(k);
+        }
+        let overflow = ipBuckets.size - IP_BUCKET_MAX_ENTRIES + 1;
+        for (const k of ipBuckets.keys()) {
+          if (overflow-- <= 0) break;
+          ipBuckets.delete(k);
+        }
+      }
+      entry = { windowStart: now, count: 0 };
+      ipBuckets.set(key, entry);
+    }
+    entry.count += 1;
+    if (entry.count > limit) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((entry.windowStart + IP_BUCKET_WINDOW_MS - now) / 1000),
+      );
+      return reply.send(
+        sendRateLimited(reply, {
+          message: "请求过于频繁，请稍后再试",
+          retryAfterSeconds,
+          quota: {
+            limit,
+            used: entry.count,
+            remaining: 0,
+            resetAfterSeconds: retryAfterSeconds,
+            retryAfterSeconds,
+            scope: "ip",
+          },
+        }),
+      );
+    }
+  };
+}
+
 export function buildVerifyUrl(ctx: AppContext, token: string): string {
   return `${ctx.config.publicUrl.replace(/\/$/, "")}/auth/verify-email?token=${encodeURIComponent(token)}`;
 }
@@ -172,7 +243,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
   app.post(
     "/api/account/register",
-    { config: { scope: "public", ...accountRateLimit(10) } },
+    { config: { scope: "public", ...accountRateLimit(10) }, preHandler: accountIpRateLimit("register", 30) },
     async (req, reply) => {
       const body = z
         .object({
@@ -306,7 +377,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
   app.post(
     "/api/account/resend-verification",
-    { config: { scope: "public", ...accountRateLimit(5) } },
+    { config: { scope: "public", ...accountRateLimit(5) }, preHandler: accountIpRateLimit("resend-verification", 20) },
     async (req, reply) => {
       const body = z
         .object({ email: z.string().min(1).max(200) })
@@ -357,7 +428,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
   app.post(
     "/api/account/forgot-password",
-    { config: { scope: "public", ...accountRateLimit(5) } },
+    { config: { scope: "public", ...accountRateLimit(5) }, preHandler: accountIpRateLimit("forgot-password", 20) },
     async (req, reply) => {
       const body = z
         .object({ email: z.string().min(1).max(200) })

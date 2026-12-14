@@ -89,7 +89,7 @@ describe("个人令牌不能被自称头改写成他人", () => {
     expect(ids).not.toContain("iso-site-victim");
   });
 
-  it("注销：Bearer + 伪造头只清 owner，受害者数据仍在", async () => {
+  it("注销：Bearer 令牌身份一律 403（#654 门禁），伪造头清不掉任何人数据", async () => {
     const res = await app.inject({
       method: "DELETE",
       url: "/api/me",
@@ -100,7 +100,7 @@ describe("个人令牌不能被自称头改写成他人", () => {
       },
       payload: { confirm: "DELETE" },
     });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(403);
 
     // 受害者用自己签名导出，收藏应原样保留
     const victimExport = await app.inject({
@@ -111,5 +111,8 @@ describe("个人令牌不能被自称头改写成他人", () => {
     expect(victimExport.statusCode).toBe(200);
     const ids = (victimExport.json().favorites as Array<{ siteId: string }>).map((f) => f.siteId);
     expect(ids).toContain("iso-site-victim");
+    const ownerExport = await app.inject({ method: "GET", url: "/api/me/export", headers: headersFor(OWNER) });
+    expect(ownerExport.statusCode).toBe(200);
+    expect((ownerExport.json().favorites as Array<{ siteId: string }>).map((x) => x.siteId)).toContain("iso-site-owner");
   });
 });

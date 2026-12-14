@@ -10,7 +10,7 @@
  * 夹具经 --coverage-dir / --patch-diff 注入，不碰真实 coverage/ 产物。
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -281,5 +281,22 @@ describe("check-coverage 坏夹具自测", () => {
     const t = { ...PATCH_THRESHOLDS, areas: { ...PATCH_THRESHOLDS.areas, "apps/api": { lines: 80 } } };
     const f = fixture("new-generated", { summary, final, thresholds: t, diff });
     expect(run(f.covDir, f.thresholds, f.diff).status).toBe(0);
+  });
+});
+
+describe("criticalFiles 登记完整性（真实仓库）", () => {
+  it("apps/api/src/routes 下每个路由文件都已登记 criticalFiles", () => {
+    // 2026-12-13 实测：9 个后增路由未登记，逐文件 floor 对它们完全
+    // 失效（scene-reviews 覆盖仅 30% 无人知）。新路由必须同 PR 登记
+    // paths + 实测 floor，否则本用例红。
+    const thresholds = JSON.parse(readFileSync(join(REPO_ROOT, "coverage-thresholds.json"), "utf8"));
+    const registered = new Set<string>(thresholds.criticalFiles.paths);
+    const routesDir = join(REPO_ROOT, "apps/api/src/routes");
+    const routeFiles = readdirSync(routesDir, { recursive: true })
+      .map(String)
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && !f.endsWith(".d.ts"))
+      .map((f) => `apps/api/src/routes/${f.split("\\").join("/")}`);
+    const missing = routeFiles.filter((f) => !registered.has(f));
+    expect(missing, `未登记 criticalFiles 的路由文件: ${missing.join(", ")}`).toEqual([]);
   });
 });

@@ -478,7 +478,7 @@
     }
   },
   "criticalFiles": {
-    "_note": "文档 §3.2 C 层：5 个具名安全/数据边界文件 + apps/api/src/routes/*.ts 全部 72 个路由文件。floor = 2026-12-03 逐文件实测截断 2dp（零容差、只升不降）；enforced 后低于 floor 或文件不在覆盖产物里都判红。删除/改名路由文件时须同 PR 删改本清单条目。",
+    "_note": "文档 §3.2 C 层：5 个具名安全/数据边界文件 + apps/api/src/routes/*.ts 全部 81 个路由文件（2026-12-13 补登记 9 个后增路由，floor 取 CI coverage-summary 实测截断 2dp；scene-reviews 仅 30% 为存量欠账，先锁防退化）。floor = 2026-12-03 逐文件实测截断 2dp（零容差、只升不降）；enforced 后低于 floor 或文件不在覆盖产物里都判红。删除/改名路由文件时须同 PR 删改本清单条目。",
     "paths": [
       "packages/store/src/repository.ts",
       "apps/api/src/server.ts",
@@ -555,7 +555,16 @@
       "apps/api/src/routes/videos.ts",
       "apps/api/src/routes/visual.ts",
       "apps/api/src/routes/wanted-searches.ts",
-      "apps/api/src/routes/workspaces.ts"
+      "apps/api/src/routes/workspaces.ts",
+      "apps/api/src/routes/drama-unified.ts",
+      "apps/api/src/routes/import-health.ts",
+      "apps/api/src/routes/import-privacy-gate.ts",
+      "apps/api/src/routes/me-scenes.ts",
+      "apps/api/src/routes/plugin-audit-jobs.ts",
+      "apps/api/src/routes/plugin-idempotency.ts",
+      "apps/api/src/routes/plugins/plugin-job-status.ts",
+      "apps/api/src/routes/scene-reviews.ts",
+      "apps/api/src/routes/screenshots.ts"
     ],
     "floors": {
       "packages/store/src/repository.ts": {
@@ -937,6 +946,51 @@
         "lines": 92.78,
         "functions": 96.15,
         "branches": 67.72
+      },
+      "apps/api/src/routes/drama-unified.ts": {
+        "lines": 80.95,
+        "functions": 83.33,
+        "branches": 63.15
+      },
+      "apps/api/src/routes/import-health.ts": {
+        "lines": 96.25,
+        "functions": 100.0,
+        "branches": 87.71
+      },
+      "apps/api/src/routes/import-privacy-gate.ts": {
+        "lines": 100.0,
+        "functions": 100.0,
+        "branches": 84.37
+      },
+      "apps/api/src/routes/me-scenes.ts": {
+        "lines": 56.75,
+        "functions": 100.0,
+        "branches": 50.0
+      },
+      "apps/api/src/routes/plugin-audit-jobs.ts": {
+        "lines": 96.38,
+        "functions": 100.0,
+        "branches": 75.7
+      },
+      "apps/api/src/routes/plugin-idempotency.ts": {
+        "lines": 80.31,
+        "functions": 88.88,
+        "branches": 71.73
+      },
+      "apps/api/src/routes/plugins/plugin-job-status.ts": {
+        "lines": 97.05,
+        "functions": 100.0,
+        "branches": 78.43
+      },
+      "apps/api/src/routes/scene-reviews.ts": {
+        "lines": 30.0,
+        "functions": 33.33,
+        "branches": 0.0
+      },
+      "apps/api/src/routes/screenshots.ts": {
+        "lines": 94.91,
+        "functions": 100.0,
+        "branches": 54.34
       }
     },
     "enforced": true

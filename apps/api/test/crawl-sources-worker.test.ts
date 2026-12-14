@@ -6,18 +6,22 @@ const { guardedFetch, upsertSiteDiscoveryCandidate } = mocks;
 vi.mock("@navhub/ai", () => ({ guardedFetch: mocks.guardedFetch }));
 vi.mock("@navhub/store", () => ({ upsertSiteDiscoveryCandidate: mocks.upsertSiteDiscoveryCandidate }));
 
-function makeContext(rows: Array<Record<string, unknown>>) {
+function makeContext(rows: Array<Record<string, unknown>>, claimSucceeds = true) {
   const statements: Array<{ sql: string; params: unknown[] }> = [];
   const ctx = {
     config: { fetch: { timeoutMs: 5000, maxBytes: 2_000_000, maxRedirects: 5, allowPrivateNetworks: false, userAgent: "NavHubTest" } },
     repo: {
       raw: vi.fn(async (sql: string, params: unknown[] = []) => {
         statements.push({ sql, params });
-        if (sql.startsWith("SELECT id,url,kind,interval_ms,priority FROM crawl_sources")) return rows;
+        if (sql.startsWith("SELECT id,url,kind,interval_ms,priority,next_run_at FROM crawl_sources")) return rows;
         if (sql.startsWith("SELECT id FROM site_discovery_candidates")) return [];
         return [];
       }),
       run: vi.fn(async (sql: string, params: unknown[] = []) => { statements.push({ sql, params }); }),
+      runCount: vi.fn(async (sql: string, params: unknown[] = []) => {
+        statements.push({ sql, params });
+        return claimSucceeds ? 1 : 0;
+      }),
       recordEvent: vi.fn(async () => {}),
     },
   };
@@ -155,4 +159,30 @@ describe("handleCrawlSources", () => {
     expect(upsertSiteDiscoveryCandidate).not.toHaveBeenCalled();
   });
 
+  it("源级认领失败（另一管线/副本已抢占）时跳过该源不抓取", async () => {
+    const { ctx } = makeContext(
+      [{ id: "src-1", url: "https://example.com/feed.xml", kind: "rss", interval_ms: 3_600_000, next_run_at: 500 }],
+      false,
+    );
+    const summary = await handleCrawlSources(ctx as never, run as never, { now: () => 1000 });
+    expect(summary).toMatchObject({ sources: 1, succeeded: 0, skipped: 1, discovered: 0 });
+    expect(guardedFetch).not.toHaveBeenCalled();
+  });
+
+  it("毒丸条目隔离：单条候选写入失败不拖垮整源，源按 partial 收尾", async () => {
+    const { ctx, statements } = makeContext([{ id: "src-1", url: "https://example.com/feed.xml", kind: "rss", interval_ms: 604_800_000, next_run_at: 500 }]);
+    guardedFetch.mockResolvedValueOnce(robots404("example.com")).mockResolvedValueOnce({
+      status: 200, finalUrl: "https://example.com/feed.xml", truncated: false,
+      body: '<rss><channel><item><title>坏条目</title><link>https://example.com/bad</link></item><item><title>好条目</title><link>https://example.com/good</link></item></channel></rss>',
+    });
+    upsertSiteDiscoveryCandidate
+      .mockRejectedValueOnce(new Error("poison"))
+      .mockResolvedValueOnce({ id: "candidate-good" });
+    const summary = await handleCrawlSources(ctx as never, run as never, { now: () => 1000 });
+    expect(summary).toMatchObject({ sources: 1, succeeded: 1, failed: 0, discovered: 1 });
+    const finalUpdate = statements.filter((entry) => entry.sql.includes("last_status = ?")).at(-1);
+    expect(finalUpdate?.params).toContain("partial");
+    // partial 不推进整周期（7 天）：next_run_at 只推 1 小时
+    expect(finalUpdate?.params).toContain(1000 + 3_600_000);
+  });
 });

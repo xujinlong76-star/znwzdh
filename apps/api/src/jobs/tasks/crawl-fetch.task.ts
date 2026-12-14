@@ -37,6 +37,7 @@ import { randomUUID } from "node:crypto";
 import { extractMetadata, guardedFetch, SsrfBlockedError } from "@navhub/ai";
 import { canonicalizeUrl, siteDedupeKey } from "@navhub/core";
 import {
+  claimCrawlSource,
   claimCrawlTasks,
   completeCrawlTask,
   countDueCrawlTasks,
@@ -348,17 +349,21 @@ export async function runCrawlFetch(
     }
     const truncated = inputs.length > cfg.maxUrlsPerSource;
     await enqueue(truncated ? inputs.slice(0, cfg.maxUrlsPerSource) : inputs);
-    if (truncated) stats.sourcesPartial += 1;
+    // 部分完成/解析为空不推进整周期（F2-05）：interval 最长 7 天，
+    // 截断或空解析推进整周期等于把剩余 URL 埋一周；1 小时后重扫，
+    // canonical 去重保证已入队的不重复生产。
+    const partial = truncated || discovered === 0;
+    if (partial) stats.sourcesPartial += 1;
     else stats.sourcesOk += 1;
     await markCrawlSourceRun(repo, source.id, {
       lastRunAt: now,
-      lastStatus: truncated ? "partial" : "ok",
+      lastStatus: partial ? "partial" : "ok",
       lastError: truncated
         ? `发现 ${discovered} 条 URL，超出单源单轮上限 ${cfg.maxUrlsPerSource}，本轮截断`
         : discovered === 0
           ? "源未发现任何 URL（解析为空）"
           : null,
-      nextRunAt: now + source.intervalMs,
+      nextRunAt: now + (partial ? Math.min(source.intervalMs, 3_600_000) : source.intervalMs),
     });
   };
 
@@ -369,6 +374,14 @@ export async function runCrawlFetch(
   for (const source of sources) {
     if (run.shouldStop() || ownershipLost) break;
     if (Date.now() >= softDeadline) break;
+    // 源级认领（F2-01）：与 crawl_sources 管线/多副本同读到期源时
+    // 只有 CAS 赢家生产，输家跳过——不再双抓同源、互相覆盖
+    // next_run_at。租约 30 分钟覆盖单源生产上限，崩溃后自动到期。
+    const claimNow = Date.now();
+    const claimed = await claimCrawlSource(
+      repo, source.id, source.nextRunAt, claimNow + 30 * 60_000, claimNow,
+    );
+    if (!claimed) continue;
     await produceFromSource(source);
   }
   await persistProgress();

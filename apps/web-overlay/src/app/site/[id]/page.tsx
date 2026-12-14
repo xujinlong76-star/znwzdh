@@ -409,8 +409,11 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     { label: site?.title ?? '站点详情', path: sitePath },
   ]
 
+  // key 按站点重置：同路由客户端切站时 React 保留组件 state，
+  // 无 key 会把上一站正文/收藏/健康串到下一站。
   return (
     <SiteDetailView
+      key={safeId}
       id={safeId}
       initialSite={site}
       initialDecision={decision}

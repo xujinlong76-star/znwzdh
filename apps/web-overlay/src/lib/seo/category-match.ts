@@ -7,7 +7,10 @@
 
 /** ref 既可能是 slug，也可能是还没被 301 干净的 uuid（历史行甚至没有 slug） */
 export function resolveCategoryAliasRef(ref: string): string {
-  return (Object.hasOwn(CATEGORY_SLUG_ALIASES, ref) ? CATEGORY_SLUG_ALIASES[ref] : undefined) ?? ref
+  // 与中枢同口径大小写不敏感：大写 slug 外链（/category/AI-CHAT）此前页面 404、
+  // 中枢却能解析。slug/id 均为小写形态，归一不影响 uuid。
+  const normalized = ref.trim().toLowerCase()
+  return (Object.hasOwn(CATEGORY_SLUG_ALIASES, normalized) ? CATEGORY_SLUG_ALIASES[normalized] : undefined) ?? normalized
 }
 
 /**
@@ -40,9 +43,10 @@ export function matchCategory<T extends { id: string; slug?: string | null; enab
 ): T | null {
   if (!categories) return null
   const resolved = resolveCategoryAliasRef(ref)
+  const normalizedRef = ref.trim().toLowerCase()
   return (
-    categories.find((c) => (c.slug === ref || c.slug === resolved) && c.enabled !== false) ??
-    categories.find((c) => (c.id === ref || c.id === resolved) && c.enabled !== false) ??
+    categories.find((c) => (c.slug === normalizedRef || c.slug === resolved) && c.enabled !== false) ??
+    categories.find((c) => (c.id === normalizedRef || c.id === resolved) && c.enabled !== false) ??
     null
   )
 }

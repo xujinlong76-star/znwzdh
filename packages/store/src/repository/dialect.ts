@@ -159,7 +159,8 @@ export function rowToSite(row: DbRow): Site {
     descriptionEn: strOrNull(row.description_en),
     iconKey: strOrNull(row.icon_key),
     screenshotKey: strOrNull(row.screenshot_key),
-    categoryId: String(row.category_id),
+    // 未归类站点 category_id 为 NULL：直转 String 会得到字面量 "null" 污染契约
+    categoryId: strOrNull(row.category_id) as Site["categoryId"],
     subCategoryId: strOrNull(row.sub_category_id),
     // 标签由 selectSitesSql 聚合而来（group_concat / string_agg），按 slug 存储
     tags: row.tag_slugs ? String(row.tag_slugs).split(",").filter(Boolean) : [],
@@ -183,6 +184,8 @@ export function rowToSite(row: DbRow): Site {
       redirectTo: strOrNull(row.redirect_to),
       error: strOrNull(row.health_error),
       lastCheckedAt: numOrNull(row.last_checked_at),
+      // 前端健康徽标 dead 档（连续失败>=2）依赖此字段，此前从未下发恒不可达
+      consecutiveFailures: Number(row.consecutive_failures ?? 0),
     },
     actions: Array.isArray(metaParsed.actions) ? (metaParsed.actions as Site["actions"]) : enhanced.actions,
     relations: Array.isArray(metaParsed.relations) ? (metaParsed.relations as Site["relations"]) : enhanced.relations,

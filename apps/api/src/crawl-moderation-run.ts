@@ -6,7 +6,7 @@
  * 统计，永不单独放行或拒绝入站（候选 status 不被本服务触碰）。enforce
  * （auto_approve 真自动入站）须金标评测达标 + 产品批准，本批不开。
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   LlmError,
   evaluateSiteModerationGoldSet,
@@ -15,7 +15,7 @@ import {
   type LlmProvider,
 } from "@navhub/ai";
 import {
-  listCrawlModerationGoldCases,
+  listAllCrawlModerationGoldCases,
   listSiteDiscoveryCandidates,
   recordCrawlAiModerationDecision,
   recordCrawlModerationModelEvaluation,
@@ -190,6 +190,122 @@ export interface ModerationEvaluationResult {
   metrics: Record<string, unknown>;
 }
 
+export interface ModerationGoldDatasetSnapshot {
+  row: Record<string, unknown>;
+  annotations: Array<Record<string, unknown>>;
+  assignments: Array<Record<string, unknown>>;
+  sourceCandidate: Record<string, unknown> | null;
+}
+
+/** 分块装载完整金标数据集的标注、任务与采集来源快照。 */
+export async function loadModerationGoldDatasetSnapshots(
+  ctx: AppContext,
+  rows: Array<Record<string, unknown>>,
+): Promise<ModerationGoldDatasetSnapshot[]> {
+  const snapshots: ModerationGoldDatasetSnapshot[] = [];
+  for (let offset = 0; offset < rows.length; offset += 50) {
+    const chunk = rows.slice(offset, offset + 50);
+    const caseIds = chunk.map(row => String(row.id));
+    const placeholders = caseIds.map(() => "?").join(",");
+    const candidateIds = [...new Set(chunk.map(row => row.source_candidate_id == null ? "" : String(row.source_candidate_id)).filter(Boolean))];
+    const [annotationRows, assignmentRows, candidateRows] = await Promise.all([
+      ctx.repo.raw(
+        `SELECT * FROM crawl_moderation_gold_annotations WHERE case_id IN (${placeholders}) ORDER BY case_id ASC,created_at ASC,id ASC`,
+        caseIds,
+      ),
+      ctx.repo.raw(
+        `SELECT case_id,annotator_id,slot,status,created_at,claimed_at,completed_at,lease_expires_at FROM crawl_moderation_gold_assignments WHERE case_id IN (${placeholders}) ORDER BY case_id ASC,slot ASC,created_at ASC`,
+        caseIds,
+      ),
+      candidateIds.length
+        ? ctx.repo.raw(
+            `SELECT id,url,canonical_url,title,description,category_id,source,evidence_json FROM site_discovery_candidates WHERE id IN (${candidateIds.map(() => "?").join(",")})`,
+            candidateIds,
+          )
+        : Promise.resolve([]),
+    ]);
+    const annotationsByCase = new Map<string, Array<Record<string, unknown>>>();
+    for (const item of annotationRows) {
+      const key = String(item.case_id);
+      const list = annotationsByCase.get(key) ?? [];
+      list.push(item);
+      annotationsByCase.set(key, list);
+    }
+    const assignmentsByCase = new Map<string, Array<Record<string, unknown>>>();
+    for (const item of assignmentRows) {
+      const key = String(item.case_id);
+      const list = assignmentsByCase.get(key) ?? [];
+      list.push(item);
+      assignmentsByCase.set(key, list);
+    }
+    const candidatesById = new Map(candidateRows.map(item => [String(item.id), item]));
+    snapshots.push(...chunk.map(row => {
+      const candidateId = row.source_candidate_id == null ? "" : String(row.source_candidate_id);
+      return {
+        row,
+        annotations: annotationsByCase.get(String(row.id)) ?? [],
+        assignments: assignmentsByCase.get(String(row.id)) ?? [],
+        sourceCandidate: candidateId ? candidatesById.get(candidateId) ?? null : null,
+      };
+    }));
+  }
+  return snapshots;
+}
+
+/** 对本轮可评测的完整 gold_ready 数据集做内容寻址；不能用固定版本号掩盖样本变更。 */
+export function buildModerationGoldDatasetVersion(snapshots: ModerationGoldDatasetSnapshot[]): string {
+  const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+  const canonical = [...snapshots]
+    .sort((a, b) => compare(String(a.row.id), String(b.row.id)))
+    .map(({ row, annotations, assignments, sourceCandidate }) => ({
+      id: String(row.id),
+      sourceFingerprint: String(row.source_fingerprint ?? ""),
+      sourceCandidateId: row.source_candidate_id == null ? null : String(row.source_candidate_id),
+      sourceCandidate: sourceCandidate ? {
+        id: String(sourceCandidate.id ?? ""),
+        url: String(sourceCandidate.url ?? ""),
+        canonicalUrl: String(sourceCandidate.canonical_url ?? ""),
+        title: sourceCandidate.title == null ? null : String(sourceCandidate.title),
+        description: sourceCandidate.description == null ? null : String(sourceCandidate.description),
+        categoryId: sourceCandidate.category_id == null ? null : String(sourceCandidate.category_id),
+        source: String(sourceCandidate.source ?? ""),
+        evidenceJson: String(sourceCandidate.evidence_json ?? ""),
+      } : null,
+      title: row.title == null ? null : String(row.title),
+      description: row.description == null ? null : String(row.description),
+      category: row.category == null ? null : String(row.category),
+      sanitizedExcerpt: row.sanitized_excerpt == null ? null : String(row.sanitized_excerpt),
+      finalLabel: String(row.final_label),
+      finalRisk: Boolean(row.final_risk),
+      adjudicatorId: row.adjudicator_id == null ? null : String(row.adjudicator_id),
+      adjudicationReason: row.adjudication_reason == null ? null : String(row.adjudication_reason),
+      annotations: [...annotations]
+        .sort((a, b) => compare(String(a.annotator_id), String(b.annotator_id)) || compare(String(a.id), String(b.id)))
+        .map(item => ({
+          id: String(item.id),
+          annotatorId: String(item.annotator_id),
+          label: String(item.label),
+          risk: Boolean(item.risk),
+          evidence: String(item.evidence ?? ""),
+          createdAt: Number(item.created_at ?? 0),
+        })),
+      assignments: [...assignments]
+        .sort((a, b) => Number(a.slot ?? 0) - Number(b.slot ?? 0) || Number(a.created_at ?? 0) - Number(b.created_at ?? 0) || compare(String(a.annotator_id), String(b.annotator_id)))
+        .map(item => ({
+          annotatorId: String(item.annotator_id ?? ""),
+          slot: Number(item.slot ?? 0),
+          status: String(item.status ?? ""),
+          createdAt: Number(item.created_at ?? 0),
+          claimedAt: Number(item.claimed_at ?? 0),
+          completedAt: Number(item.completed_at ?? 0),
+          leaseExpiresAt: Number(item.lease_expires_at ?? 0),
+        })),
+    }));
+  return "moderation-gold-sha256:" + createHash("sha256")
+    .update(canonical.map(item => JSON.stringify(item)).join("\n"))
+    .digest("hex");
+}
+
 /**
  * 金标离线评测：gold_ready 集稳定抽样 → 逐条跑审核引擎 → 指标+错分分析
  * 落 model_evaluations。金标样本无原始 URL（脱敏设计），审核输入用占位
@@ -199,11 +315,14 @@ export async function runModerationEvaluation(
   ctx: AppContext,
   options: { actor: string; complete?: ModerationComplete; limit?: number; signal?: AbortSignal },
 ): Promise<ModerationEvaluationResult | null> {
-  const goldRows = await listCrawlModerationGoldCases(ctx.repo, { status: "gold_ready", limit: 5000, offset: 0 });
+  const goldRows = await listAllCrawlModerationGoldCases(ctx.repo, { status: "gold_ready" });
   const usable = goldRows.filter((row) =>
     ["approve", "reject", "review"].includes(String(row.final_label)) &&
     (row.final_risk === true || row.final_risk === false || row.final_risk === 0 || row.final_risk === 1));
   if (usable.length === 0) return null;
+  // 版本覆盖完整 gold_ready 集，而不是只覆盖随机抽中的子集。
+  const snapshots = await loadModerationGoldDatasetSnapshots(ctx, goldRows);
+  const datasetVersion = buildModerationGoldDatasetVersion(snapshots);
   const policy = await loadCrawlAiModerationPolicy(ctx);
   const resolved = await resolveLlm(ctx, null);
   if (!llmProviderReadyAny(resolved) && !options.complete) return null;
@@ -267,7 +386,7 @@ export async function runModerationEvaluation(
   };
   const evaluationId = randomUUID();
   await recordCrawlModerationModelEvaluation(ctx.repo, {
-    id: evaluationId, model, datasetVersion: "moderation-gold-v1",
+    id: evaluationId, model, datasetVersion,
     sampleSize: cases.length, metrics, createdBy: options.actor,
   });
   return { evaluationId, model, sampleSize: cases.length, metrics };

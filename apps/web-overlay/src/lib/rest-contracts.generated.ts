@@ -3209,8 +3209,10 @@ export interface CrawlModerationEvaluateResponse {
   riskDetection: {
     precision: number | null;
     recall: number | null;
+    truePositives: number;
     falseNegatives: number;
     falsePositives: number;
+    positiveSupport: number;
     support: number;
   } | null;
 }

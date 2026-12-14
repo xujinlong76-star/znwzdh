@@ -61,7 +61,7 @@ const goldRiskParam = (repo: Repository, value: boolean): boolean | number =>
 
 export type CrawlModerationGoldLabel = "approve" | "reject" | "review";
 export interface CreateCrawlModerationGoldCaseInput {
-  id: string; sourceFingerprint: string; title?: string | null | undefined;
+  id: string; sourceFingerprint: string; sourceCandidateId?: string | null | undefined; title?: string | null | undefined;
   description?: string | null | undefined; category?: string | null | undefined; sanitizedExcerpt?: string | null | undefined;
   createdBy: string; createdAt?: number;
 }
@@ -76,9 +76,9 @@ export async function createCrawlModerationGoldCase(
 ): Promise<void> {
   await repo.run(
     `INSERT INTO crawl_moderation_gold_cases
-      (id,source_fingerprint,title,description,category,sanitized_excerpt,status,created_by,created_at,updated_at)
-     VALUES (?,?,?,?,?,?,'pending',?,?,?)`,
-    [input.id,input.sourceFingerprint,input.title ?? null,input.description ?? null,
+      (id,source_fingerprint,source_candidate_id,title,description,category,sanitized_excerpt,status,created_by,created_at,updated_at)
+     VALUES (?,?,?,?,?,?,?,'pending',?,?,?)`,
+    [input.id,input.sourceFingerprint,input.sourceCandidateId ?? null,input.title ?? null,input.description ?? null,
      input.category ?? null,input.sanitizedExcerpt ?? null,input.createdBy,
      input.createdAt ?? Date.now(),input.createdAt ?? Date.now()],
   );
@@ -97,6 +97,20 @@ export async function listCrawlModerationGoldCases(
      ORDER BY c.created_at ASC,c.id ASC LIMIT ? OFFSET ?`,
     [...(options.status ? [options.status] : []),limit,offset],
   );
+}
+
+/** 完整读取指定状态的金标样本；底层单页仍限制 5000，调用方不再静默截断完整数据集。 */
+export async function listAllCrawlModerationGoldCases(
+  repo: Repository,
+  options: { status?: "pending" | "annotating" | "needs_adjudication" | "gold_ready" } = {},
+): Promise<Array<Record<string, unknown>>> {
+  const pageSize = 5000;
+  const all: Array<Record<string, unknown>> = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await listCrawlModerationGoldCases(repo, { ...options, limit: pageSize, offset });
+    all.push(...page);
+    if (page.length < pageSize) return all;
+  }
 }
 
 // 按 id 取金标样本；找不到返回 null

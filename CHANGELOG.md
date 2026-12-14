@@ -8,6 +8,33 @@
 
 ### 新增
 
+### 变更
+
+### 修复
+
+### 移除
+
+### 安全
+
+## [0.1.0] - 待发布（Tag 待维护者拍板，见 `docs/releases/v0.1.0-draft.md`）
+
+### 新增 · 发布与可观测机制（2026-12-14，成熟度评估 E 线）
+
+- **版本与发布约定**：`docs/RELEASE.md`（SemVer、CHANGELOG 结转、发布检查、
+  回滚锚点）+ `scripts/release-check.mjs`（核对版本/CHANGELOG/发布说明/
+  迁移清单/生成物漂移，`--build` 额外构建）+ `docs/releases/v0.1.0-draft.md`
+  一键发布材料。打 Tag/Release 本身仍等维护者拍板。
+- **security.txt**：`apps/web-overlay/public/.well-known/security.txt`
+  （联系渠道站内 `/me/feedback`，RFC 9116 字段齐全；overlay 为源、构建时同步镜像）。
+- **监控告警最小实现**：`scripts/health-probe.mjs`（探活匿名面、重试、结构化
+  告警事件、退出码）+ `scripts/backup-freshness.mjs`（备份超龄/缺清单告警），
+  判定逻辑由 `scripts/ops-release-probe.test.ts` 钉住；定时 workflow 单独排队。
+- **备份恢复补齐**：`docs/BACKUP-RUNBOOK.md` 增恢复演练模板、验证点清单、
+  PostgreSQL 恢复步骤与新鲜度告警接线。
+
+
+### 新增
+
 - **立项规格落盘制度**：`docs/specs/` 成为大需求立项唯一落盘地，命名 `SPEC-<功能名>-<YYYY-MM-DD>.md`，六节必填（目标与范围 / 验收标准 AC / API 与 Schema 契约 / UI 状态规范 / 不做清单 / 影响面与回滚）。
   - 约定说明：[`docs/specs/README.md`](docs/specs/README.md)
   - 索引登记：[`docs/INDEX.md`](docs/INDEX.md) 「立项规格（现行）」节、`docs/docs-index.json`（`specs/README.md`、`specs/SPEC-首访信任-2026-11-27.md` 两条，`source=disk-extra`）

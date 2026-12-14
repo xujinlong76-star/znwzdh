@@ -25,6 +25,7 @@
 | 任务 | 文档 | 状态 |
 |---|---|---|
 | 备份、恢复、演练 | [`BACKUP-RUNBOOK.md`](BACKUP-RUNBOOK.md) | 现行 |
+| 发布、打 Tag、回滚锚点 | [`RELEASE.md`](RELEASE.md)、[`releases/v0.1.0-draft.md`](releases/v0.1.0-draft.md) | 现行 |
 | 视频库关系表的灰度、导入与回滚 | [`VIDEO-CATALOG-MIGRATION.md`](VIDEO-CATALOG-MIGRATION.md) | 现行 |
 | 恢复的异步化设计（为什么分批、为什么 staging 落文件） | [`ASYNC-RESTORE-DESIGN.md`](ASYNC-RESTORE-DESIGN.md) | 现行 |
 | 恢复方案的深度审阅与后续 11 项改进（A1–A11） | [`ASYNC-RESTORE-REVIEW-2026-10-25.md`](ASYNC-RESTORE-REVIEW-2026-10-25.md) | 现行 |
@@ -72,6 +73,8 @@
 | 文档 | 何时用 |
 |---|---|
 | [`BACKUP-RUNBOOK.md`](BACKUP-RUNBOOK.md) | 整库文件替换 vs 应用级恢复（两者不是一回事，别混） |
+| [`RELEASE.md`](RELEASE.md) | SemVer 约定、发布检查、Tag/Release 步骤与回滚锚点 |
+| [`releases/v0.1.0-draft.md`](releases/v0.1.0-draft.md) | 首个版本一键发布材料（草案，Tag 待维护者拍板） |
 | [`ASYNC-RESTORE-DESIGN.md`](ASYNC-RESTORE-DESIGN.md) | 恢复为什么分片、为什么进度存 `jobs` 两列、失败为什么不清 staging |
 | [`CSP-ROLLOUT.md`](CSP-ROLLOUT.md) | report-only → enforce 的两段式上线 |
 | [`OBSERVABILITY.md`](OBSERVABILITY.md) | `/metrics` 暴露了什么、哪些告警值得配 |

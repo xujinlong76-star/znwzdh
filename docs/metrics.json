@@ -27,19 +27,19 @@
       "lines": 2447
     },
     "scripts": {
-      "files": 324,
-      "lines": 76224
+      "files": 328,
+      "lines": 76563
     }
   },
   "scriptsIndex": {
-    "files": 324,
-    "topLevelMjs": 179,
+    "files": 328,
+    "topLevelMjs": 182,
     "topLevelCheckMjs": 64
   },
   "restRoutes": 414,
   "bffRoutes": 64,
   "pages": 101,
-  "testFiles": 1644,
+  "testFiles": 1645,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -57,6 +57,6 @@
     "steps": 139,
     "lines": 1294
   },
-  "docsMd": 178,
+  "docsMd": 180,
   "node": "v24.22.1"
 }

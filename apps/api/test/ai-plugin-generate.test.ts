@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseLlmJsonObject } from "@navhub/ai";
+import { chatCompletion, LlmError, parseLlmJsonObject } from "@navhub/ai";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -501,6 +502,102 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
       expect(failBody.message).toContain("AI 生成插件失败：模型返回的 JSON 解析失败");
     } finally {
       ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
+
+  it("深度思考首轮超时时自动降级为极速模式重试并成功生成", async () => {
+    const originalFetch = ctx.config.llm.fetchImpl;
+    let calls = 0;
+
+    ctx.config.llm.fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+      calls += 1;
+      const body = JSON.parse(String(init?.body ?? "{}")) as { thinking?: unknown };
+      if (calls === 1) {
+        expect(body.thinking).toBeDefined();
+        throw new LlmError("timeout", "请求超时（60000ms）");
+      }
+      expect(body.thinking).toBeUndefined();
+      return new Response(
+        JSON.stringify({
+          model: "test-model",
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: JSON.stringify({
+                  rationale: "思维链超时后自动切换极速模式生成成功",
+                  manifest: {
+                    manifestVersion: 1,
+                    kind: "theme",
+                    name: "超时降级主题",
+                    description: "自动降级重试完成",
+                    payload: { accent: "violet" },
+                  },
+                }),
+              },
+            },
+          ],
+          usage: { prompt_tokens: 40, completion_tokens: 60, total_tokens: 100 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: URL_ENDPOINT,
+        headers: H_USER,
+        payload: { prompt: "生成一个紫色护眼主题", kind: "theme", thinking: true },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(calls).toBe(2);
+      expect(res.json().manifest.name).toBe("超时降级主题");
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
+
+  it("真实请求出口将 timeoutMs 透传给 safeFetch 而非硬编码 10000ms", async () => {
+    const srv = createServer((_req, res) => {
+      // 故意挂起超过 250ms，验证 safeFetch 严格按调用方 timeoutMs 超时而非 10000ms
+      setTimeout(() => {
+        if (!res.writableEnded) {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end("{}");
+        }
+      }, 1_000);
+    });
+    await new Promise<void>((resolve) => srv.listen(0, "127.0.0.1", () => resolve()));
+    const addr = srv.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+
+    try {
+      const started = Date.now();
+      let caught: unknown;
+      try {
+        await chatCompletion(
+          {
+            name: "hang-test",
+            baseUrl: `http://127.0.0.1:${port}/v1`,
+            apiKey: "sk-test",
+            model: "test-model",
+            timeoutMs: 250,
+            timeoutMsExplicit: true,
+            allowPrivateNetwork: true,
+          },
+          { messages: [{ role: "user", content: "hi" }], thinking: false },
+        );
+      } catch (err) {
+        caught = err;
+      }
+      const elapsed = Date.now() - started;
+      expect(caught).toBeInstanceOf(LlmError);
+      expect((caught as LlmError).code).toBe("timeout");
+      expect((caught as LlmError).message).not.toContain("10000ms");
+      expect(elapsed).toBeLessThan(900);
+    } finally {
+      await new Promise<void>((resolve) => srv.close(() => resolve()));
     }
   });
 });

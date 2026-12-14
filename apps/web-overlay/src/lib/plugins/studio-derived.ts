@@ -139,6 +139,7 @@ interface ManifestMetaEdits {
   description: string
   author: string
   version: string
+  icon?: string
   /** 表单原始串：按中英文逗号与空白切分，空片段丢弃 */
   tags: string
 }
@@ -151,15 +152,62 @@ export function applyMetaEdits(
   manifest: PluginManifest,
   edits: ManifestMetaEdits,
 ): PluginManifest {
+  const nextIcon = edits.icon !== undefined ? edits.icon.trim() : undefined
   return {
     ...manifest,
     name: edits.name.trim() || manifest.name,
     description: edits.description.trim(),
     author: edits.author.trim() || manifest.author,
     version: edits.version.trim() || manifest.version,
+    ...(nextIcon ? { icon: nextIcon } : {}),
     tags: edits.tags
       .split(/[,，\s]+/)
       .map((t) => t.trim())
       .filter(Boolean),
   }
+}
+
+/**
+ * 按探活失败 URL 列表从 site-pack / search-pack 中剔除异常条目，返回更新后清单与剔除数量。
+ */
+export function pruneFailedUrlsFromManifest(
+  manifest: PluginManifest,
+  failedUrls: string[],
+): { manifest: PluginManifest; removedCount: number } {
+  const badSet = new Set(failedUrls.map((u) => u.trim().toLowerCase()).filter(Boolean))
+  if (badSet.size === 0) return { manifest, removedCount: 0 }
+
+  if (manifest.kind === 'site-pack') {
+    const payload = manifest.payload as SitePackPayload
+    const sites = Array.isArray(payload.sites) ? payload.sites : []
+    const kept = sites.filter((s) => !badSet.has(siteKey(s.url)))
+    const removedCount = sites.length - kept.length
+    if (removedCount === 0) return { manifest, removedCount: 0 }
+    return {
+      removedCount,
+      manifest: {
+        ...manifest,
+        payload: { ...payload, sites: kept },
+      },
+    }
+  }
+
+  if (manifest.kind === 'search-pack') {
+    const payload = manifest.payload as SearchPackPayload
+    const engines = Array.isArray(payload.engines) ? payload.engines : []
+    const kept = engines.filter(
+      (e) => !badSet.has(siteKey(e.searchUrl.replace(/\{q\}/g, 'navhub'))),
+    )
+    const removedCount = engines.length - kept.length
+    if (removedCount === 0) return { manifest, removedCount: 0 }
+    return {
+      removedCount,
+      manifest: {
+        ...manifest,
+        payload: { ...payload, engines: kept },
+      },
+    }
+  }
+
+  return { manifest, removedCount: 0 }
 }

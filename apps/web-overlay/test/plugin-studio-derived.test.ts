@@ -3,6 +3,7 @@ import {
   applyMetaEdits,
   computeManifestDiff,
   extractManifestUrls,
+  pruneFailedUrlsFromManifest,
 } from '../src/lib/plugins/studio-derived'
 import type { PluginManifest } from '../src/lib/plugins/plugin-manifest'
 
@@ -128,8 +129,31 @@ describe('applyMetaEdits', () => {
     expect(out.tags).toEqual([])
   })
 
-  it('不改动 payload（站点清单保持原样）', () => {
-    const out = applyMetaEdits(base, { name: '新', description: 'd', author: 'a', version: '2.0.0', tags: '' })
+  it('不改动 payload（站点清单保持原样）且支持更新图标', () => {
+    const out = applyMetaEdits(base, { name: '新', description: 'd', author: 'a', version: '2.0.0', icon: '🚀', tags: '' })
     expect(out.payload).toEqual(base.payload)
+    expect(out.icon).toBe('🚀')
+  })
+})
+
+describe('pruneFailedUrlsFromManifest', () => {
+  it('能从 site-pack 与 search-pack 精准剔除失效链接且不破坏其余项', () => {
+    const sitesPack = sitePack([
+      { title: 'Good', url: 'https://good.example.com' },
+      { title: 'Dead', url: 'https://dead.example.com' },
+    ])
+    const prunedSites = pruneFailedUrlsFromManifest(sitesPack, ['HTTPS://DEAD.EXAMPLE.COM'])
+    expect(prunedSites.removedCount).toBe(1)
+    expect((prunedSites.manifest.payload as { sites: Array<{ url: string }> }).sites).toEqual([
+      { title: 'Good', url: 'https://good.example.com' },
+    ])
+
+    const sp = searchPack([
+      { prefix: '!ok', searchUrl: 'https://ok.example.com/s?q={q}' },
+      { prefix: '!bad', searchUrl: 'https://bad.example.com/s?q={q}' },
+    ])
+    const prunedSearch = pruneFailedUrlsFromManifest(sp, ['https://bad.example.com/s?q=navhub'])
+    expect(prunedSearch.removedCount).toBe(1)
+    expect((prunedSearch.manifest.payload as { engines: Array<{ prefix: string }> }).engines).toHaveLength(1)
   })
 })

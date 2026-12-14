@@ -22,7 +22,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { hashPassword as modernHashPassword, verifyPassword as modernVerifyPassword } from "better-auth/crypto";
-import { verifyPassword as legacyVerifyPassword } from "@navhub/core";
+import { verifyPassword as legacyVerifyPassword } from "@navhub/core/password";
 import { betterAuthSchema, type Repository } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { secureEqual } from "./auth.ts";

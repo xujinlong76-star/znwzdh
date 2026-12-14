@@ -1,5 +1,9 @@
 export * from "./types.ts";
-export * from "./password.ts";
+// 注意：password.ts **刻意不在桶里导出**。
+// 它 import 了 `node:crypto`，一旦被客户端模块从包根引用，Turbopack 会给
+// `crypto` 打浏览器垫片（crypto-browserify + stream-browserify + Buffer，
+// 单 chunk 403KB），并连带触发 CSP `blockedUri:"eval"` 上报。
+// 需要密码/令牌工具的**服务端**文件请走深引用：`@navhub/core/password`。
 export * from "./mcp-schemas.ts";
 export * from "./mcp-host.ts";
 export * from "./ssrf-ports.ts";

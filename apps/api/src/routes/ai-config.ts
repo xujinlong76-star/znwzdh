@@ -575,16 +575,39 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       timeoutMs: number;
     },
   ): Promise<{ parsed: Record<string, any>; result: Awaited<ReturnType<typeof callLlm>> }> {
-    const firstResult = await callLlm(ctx, resolved, {
-      scenario: opts.scenario,
-      identity: opts.identity,
-      messages: opts.messages,
-      maxTokens: opts.maxTokens,
-      temperature: opts.temperature,
-      json: true,
-      thinking: opts.thinking,
-      timeoutMs: opts.timeoutMs,
-    });
+    let firstResult: Awaited<ReturnType<typeof callLlm>>;
+    try {
+      firstResult = await callLlm(ctx, resolved, {
+        scenario: opts.scenario,
+        identity: opts.identity,
+        messages: opts.messages,
+        maxTokens: opts.maxTokens,
+        temperature: opts.temperature,
+        json: true,
+        thinking: opts.thinking,
+        timeoutMs: opts.timeoutMs,
+      });
+    } catch (err) {
+      // 深度思考开启但首轮超时时，自动降级为关闭思考的极速重试一次，避免长推理卡死整次生成
+      if (opts.thinking === true && err instanceof LlmError && err.code === "timeout") {
+        const fastResult = await callLlm(ctx, resolved, {
+          scenario: opts.scenario,
+          identity: opts.identity,
+          messages: opts.messages,
+          maxTokens: Math.max(opts.maxTokens, 4096),
+          temperature: 0,
+          json: true,
+          thinking: false,
+          timeoutMs: 45_000,
+        });
+        const fastParsed = parseLlmJsonObject(fastResult.content, { allowTruncatedRepair: true });
+        if (fastParsed) {
+          return { parsed: fastParsed, result: fastResult };
+        }
+        throw new LlmError("invalid_response", "模型返回的 JSON 解析失败", 200, fastResult.content.trim().slice(0, 400));
+      }
+      throw err;
+    }
 
     const firstParsed = parseLlmJsonObject(firstResult.content, { allowTruncatedRepair: false });
     if (firstParsed) {

@@ -60,20 +60,51 @@ export function SessionSync() {
         if (!expected) return
 
         // 已经同步过的普通页面访问不再打一次 /api/me/sync（省掉每页一个写请求）；
-        // 首次登录或 userId 被清理时仍走服务端 upsert。
+        // 对邮箱等 provider 缺省场景记住「原始 session.user.id → 权威 identity」映射，
+        // 避免 canonicalUserId 缺省成 github: 后每次刷新都重复打 /api/me/sync。
+        const syncMapKey = 'navhub.syncedSession'
         let identity = expected
         let storedUserId: string | null = null
+        let syncedPair: string | null = null
         try {
           storedUserId = window.localStorage.getItem(USER_ID_STORAGE_KEY)
+          syncedPair = window.localStorage.getItem(syncMapKey)
         } catch {
           storedUserId = null
+          syncedPair = null
         }
-        if (storedUserId !== expected) {
+        const prefix = `${session.user.id}::`
+        const cachedIdentity =
+          syncedPair && syncedPair.startsWith(prefix) ? syncedPair.slice(prefix.length) : null
+        const alreadySynced =
+          Boolean(storedUserId) && (storedUserId === expected || storedUserId === cachedIdentity)
+
+        if (alreadySynced && storedUserId) {
+          identity = storedUserId
+        } else {
           const sync = await fetch('/api/me/sync', { method: 'POST', cache: 'no-store' })
-          if (!sync.ok) return
+          if (!sync.ok) {
+            if (sync.status === 401) {
+              clearIdentity()
+              try {
+                window.localStorage.removeItem(syncMapKey)
+              } catch {
+                // 忽略
+              }
+              if (!cancelled) {
+                window.dispatchEvent(new CustomEvent('navhub_identity_changed', { detail: { identity: null } }))
+              }
+            }
+            return
+          }
           const data = (await sync.json()) as { identity?: string }
           if (cancelled || !data.identity) return
           identity = data.identity
+          try {
+            window.localStorage.setItem(syncMapKey, `${session.user.id}::${identity}`)
+          } catch {
+            // 忽略
+          }
         }
 
         setIdentity(identity)

@@ -13,6 +13,10 @@
     "./facets": {
       "types": "./src/facets.ts",
       "default": "./src/facets.ts"
+    },
+    "./password": {
+      "types": "./src/password.ts",
+      "default": "./src/password.ts"
     }
   },
   "scripts": {

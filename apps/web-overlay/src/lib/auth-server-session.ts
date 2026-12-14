@@ -1,4 +1,4 @@
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 
 /**
  * 服务端组件读会话（ADR-0012 §4 · P2）。
@@ -39,11 +39,21 @@ function apiBase(): string {
  */
 export async function readServerSession(): Promise<ServerSession | null> {
   try {
-    const jar = await cookies()
-    const cookieHeader = jar
-      .getAll()
-      .map((c) => c.name + '=' + c.value)
-      .join('; ')
+    // 优先转发原始 cookie 头（保留 signed token 里的 %3D/%2B/%2F 编码，避免 Next.js cookies().getAll() 解码后破坏 better-auth HMAC 签名）；
+    // 仅当调用环境无 headers()（如部分单测桩）时退回重新编码拼接。
+    let cookieHeader = ''
+    try {
+      cookieHeader = (await headers()).get('cookie') ?? ''
+    } catch {
+      cookieHeader = ''
+    }
+    if (!cookieHeader) {
+      const jar = await cookies()
+      cookieHeader = jar
+        .getAll()
+        .map((c) => c.name + '=' + encodeURIComponent(c.value))
+        .join('; ')
+    }
     if (!cookieHeader) return null
 
     // auth-nh/session 要求 X-Navhub-Subject 与会话 user.id 一致（防串号）：

@@ -14,7 +14,7 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { generateToken, hashPassword, hashToken, validatePassword } from "@navhub/core";
+import { generateToken, hashPassword, hashToken, validatePassword } from "@navhub/core/password";
 
 import type { AppContext } from "../context.ts";
 import { badRequest, conflict } from "./shared.ts";

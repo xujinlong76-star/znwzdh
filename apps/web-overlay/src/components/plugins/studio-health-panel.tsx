@@ -27,6 +27,7 @@ interface StudioHealthPanelProps {
   preAuditReport: HubPluginAuditReport | null
   autoFixing: boolean
   handleAutoFix: () => void
+  onPruneFailedUrls?: () => void
 }
 
 /**
@@ -43,6 +44,7 @@ export function StudioHealthPanel(props: StudioHealthPanelProps) {
     preAuditReport,
     autoFixing,
     handleAutoFix,
+    onPruneFailedUrls,
   } = props
   return (
     <>
@@ -167,7 +169,20 @@ export function StudioHealthPanel(props: StudioHealthPanelProps) {
 
                 {urlCheckResults && (
                   <div className="space-y-1.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">详细探活日志：</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-muted-foreground">详细探活日志：</span>
+                      {urlCheckResults.failedCount > 0 && onPruneFailedUrls && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={onPruneFailedUrls}
+                          className="h-6 px-2 text-[11px] text-rose-700 dark:text-rose-300 border-rose-500/30 bg-rose-500/5 hover:bg-rose-500/15"
+                        >
+                          一键剔除 {urlCheckResults.failedCount} 个失效链接
+                        </Button>
+                      )}
+                    </div>
                     <div className="space-y-1 max-h-64 overflow-y-auto">
                       {urlCheckResults.results.map((r, i) => (
                         <div

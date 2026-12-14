@@ -1,5 +1,5 @@
 import { scrypt } from "node:crypto";
-import { SCRYPT_DEFAULTS } from "@navhub/core";
+import { SCRYPT_DEFAULTS } from "@navhub/core/password";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { migrateSiteIndexes } from "../src/migrate.ts";

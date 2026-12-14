@@ -11,7 +11,7 @@
  * 5. 一键直通插件市场：调用 /api/plugins 自动建立作者归属并提交上架审核。
  */
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef, type ChangeEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Dialog } from '@/components/ui/dialog'
 import { AccessibleDialogContent } from '@/components/ui/accessible-dialog'
@@ -45,11 +45,15 @@ import {
   Eye,
   ArrowRight,
   ShieldCheck,
-  Check
+  Check,
+  Undo2,
+  RotateCcw,
+  Upload,
+  Square
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { applyMetaEdits, computeManifestDiff, extractManifestUrls } from '@/lib/plugins/studio-derived'
+import { applyMetaEdits, computeManifestDiff, extractManifestUrls, pruneFailedUrlsFromManifest } from '@/lib/plugins/studio-derived'
 import { StudioSandboxPanel } from './studio-sandbox-panel'
 import { StudioJsonPanel } from './studio-json-panel'
 import { StudioHealthPanel } from './studio-health-panel'
@@ -83,6 +87,16 @@ const PRESET_IDEAS = [
   { icon: '⚡', label: '前端全栈生产力看板', kind: 'workspace-preset' as const, prompt: '规划一个前端全栈工程师专属的工作台预设，包含聚合多引擎搜索框、常用工具底座和 GitHub 贡献热力图。' },
   { icon: '🛠️', label: '离线极客微工具集合', kind: 'site-pack' as const, prompt: '收录支持断网离线运行的开发者轻量微工具（Base64 编解码、JSON 格式化、JWT 验签与色彩取色器）。' },
 ]
+
+const REFINEMENT_CHIPS: Record<PluginKind, string[]> = {
+  'site-pack': ['再补充 3 个精选站点', '把简介精简到 20 字以内', '按使用场景细化分类'],
+  theme: ['换成护眼低饱和深色风格', '将主强调色改为 emerald 翡翠绿', '加大圆角并提升层次对比度'],
+  'search-pack': ['再补充 3 个开发常用引擎', '统一改成 2-3 字母短前缀', '完善各引擎搜索场景说明'],
+  'workspace-preset': ['重排为均衡 12 列栅格', '增加效率类常用微组件', '精简为高密度单屏布局'],
+  bundle: ['补充组合包标签与亮点描述', '将版本号升级到 1.1.0'],
+}
+
+const QUICK_ICONS = ['📦', '🌐', '⚡', '🎨', '🚀', '🛠️', '📚', '🤖', '🔍', '✨']
 
 /**
  * AI 插件工作室弹窗：用自然语言描述生成插件清单，可编辑后发布；也支持按已有清单继续编辑。
@@ -131,8 +145,11 @@ export function AiPluginStudioModal({
   const [editDescription, setEditDescription] = useState('')
   const [editAuthor, setEditAuthor] = useState('')
   const [editVersion, setEditVersion] = useState('1.0.0')
+  const [editIcon, setEditIcon] = useState('📦')
   const [editTags, setEditTags] = useState('')
   const [showMetaEditor, setShowMetaEditor] = useState(false)
+  const abortControllerRef = useRef<AbortController | null>(null)
+  const importFileRef = useRef<HTMLInputElement | null>(null)
 
   // 模拟搜索栏交互测试
   const [searchTestQuery, setSearchTestQuery] = useState('react')
@@ -186,6 +203,7 @@ export function AiPluginStudioModal({
       setEditDescription(manifest.description || '')
       setEditAuthor(manifest.author || '山羊胡创作者')
       setEditVersion(manifest.version || '1.0.0')
+      setEditIcon(manifest.icon || '📦')
       setEditTags((manifest.tags || []).join(', '))
     }
   }, [manifest])
@@ -236,13 +254,19 @@ export function AiPluginStudioModal({
     const newHistoryTurn = { role: 'user' as const, content: text, timestamp: Date.now() }
     setHistory((prev) => [...prev, newHistoryTurn])
 
+    const controller = new AbortController()
+    abortControllerRef.current = controller
+
     try {
-      const res = await generateAiPlugin({
-        prompt: text,
-        kind: targetKind || kind,
-        thinking: enableThinking,
-        existingManifest: isIncremental ? manifest : undefined,
-      })
+      const res = await generateAiPlugin(
+        {
+          prompt: text,
+          kind: targetKind || kind,
+          thinking: enableThinking,
+          existingManifest: isIncremental ? manifest : undefined,
+        },
+        controller.signal,
+      )
 
       if (res.success && res.manifest) {
         setManifest(res.manifest)
@@ -267,18 +291,102 @@ export function AiPluginStudioModal({
         toast.error(`生成失败: ${errMsg}`)
       }
     } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        toast.info('已停止当前 AI 生成')
+        return
+      }
       console.error('[AI Studio] generate error:', err)
       const msg = err instanceof Error ? err.message : String(err)
       if (msg.includes('超时') || msg.includes('timeout') || msg.includes('504')) {
-        setGenerationError('模型规划响应超时。已自动放宽时限，建议重试；亦可关闭“深度思考”以获得秒级极速响应！')
-        toast.error('模型规划响应超时。已自动放宽时限，建议重试；亦可关闭“深度思考”以获得秒级极速响应！')
+        setGenerationError('模型规划响应超时。建议重试或关闭「深度思考」以获得秒级响应！')
+        toast.error('模型规划响应超时。建议重试或关闭「深度思考」以获得秒级响应！')
       } else {
         setGenerationError(msg || '请检查模型配置或重试')
         toast.error(`请求失败：${msg || '请检查模型配置或重试'}`)
       }
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null
+      }
       setGenerating(false)
     }
+  }
+
+  const handleStopGenerate = () => {
+    abortControllerRef.current?.abort()
+  }
+
+  const handleUndoManifest = () => {
+    if (!previousManifest || generating) return
+    setManifest(previousManifest)
+    setUrlCheckResults(null)
+    setPreAuditReport(null)
+    toast.success('已回退到上一版本清单')
+  }
+
+  const handleResetStudio = () => {
+    if (generating) abortControllerRef.current?.abort()
+    setManifest(null)
+    setPreviousManifest(null)
+    setHistory([])
+    setGenerationError(null)
+    setLastAttemptedPrompt(null)
+    setReasoningContent(undefined)
+    setGenerationModel(null)
+    setLatencyMs(null)
+    setUrlCheckResults(null)
+    setPreAuditReport(null)
+    setPublishedPlugin(null)
+    setPrompt('')
+    toast.info('已清空当前草稿，可重新开始规划')
+  }
+
+  const handleImportManifestFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const raw = await file.text()
+      const parsed = JSON.parse(raw) as PluginManifest
+      if (!parsed || typeof parsed !== 'object' || !parsed.kind || !parsed.payload) {
+        toast.error('导入失败：JSON 缺少必要字段（kind / payload）')
+        return
+      }
+      setPreviousManifest(manifest)
+      setManifest({ ...parsed, manifestVersion: 1 })
+      setKind(parsed.kind)
+      setGenerationError(null)
+      setUrlCheckResults(null)
+      setPreAuditReport(null)
+      setPublishedPlugin(null)
+      setActiveTab('sandbox')
+      toast.success(`已导入本地清单「${parsed.name || file.name}」，可预览或用 AI 继续微调`)
+    } catch {
+      toast.error('导入失败：请确保选择的是合法的插件 .json 文件')
+    }
+  }
+
+  const handlePruneFailedUrls = () => {
+    if (!manifest || !urlCheckResults) return
+    const failedUrls = urlCheckResults.results.filter((r) => !r.ok).map((r) => r.url)
+    const { manifest: nextManifest, removedCount } = pruneFailedUrlsFromManifest(manifest, failedUrls)
+    if (removedCount === 0) {
+      toast.info('当前插件类型无可自动剔除的异常链接')
+      return
+    }
+    setPreviousManifest(manifest)
+    setManifest(nextManifest)
+    setUrlCheckResults((prev) =>
+      prev
+        ? {
+            ...prev,
+            total: prev.okCount,
+            failedCount: 0,
+            results: prev.results.filter((r) => r.ok),
+          }
+        : null,
+    )
+    toast.success(`已剔除 ${removedCount} 个异常链接，清单已实时更新`)
   }
 
   // 同步元数据编辑回 manifest
@@ -291,6 +399,7 @@ export function AiPluginStudioModal({
         description: editDescription,
         author: editAuthor,
         version: editVersion,
+        icon: editIcon,
         tags: editTags,
       }),
     )
@@ -471,10 +580,28 @@ export function AiPluginStudioModal({
             {/* 灵感快捷预设 */}
             {!manifest && (
               <div className="space-y-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
-                  <Wand2 className="h-3 w-3 text-primary" />
-                  <span>快捷灵感预设：</span>
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1">
+                    <Wand2 className="h-3 w-3 text-primary" />
+                    <span>快捷灵感预设：</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => importFileRef.current?.click()}
+                    disabled={generating}
+                    className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md border border-border/70 bg-card hover:bg-accent/40 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    <Upload className="h-3 w-3" />
+                    <span>导入 JSON</span>
+                  </button>
+                  <input
+                    ref={importFileRef}
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={handleImportManifestFile}
+                    className="hidden"
+                  />
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {PRESET_IDEAS.map((idea, idx) => (
                     <button
@@ -496,12 +623,35 @@ export function AiPluginStudioModal({
 
             {/* 输入指令卡片 */}
             <div className="space-y-2 p-3 rounded-xl border border-border bg-card/80 shadow-sm">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex items-center justify-between text-xs gap-2">
                 <label htmlFor="ai-plugin-prompt-textarea" className="font-medium flex items-center gap-1 text-foreground">
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
                   <span>{manifest ? '多轮增量微调指令' : '插件需求描述'}</span>
                 </label>
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {manifest && previousManifest && previousManifest !== manifest && (
+                    <button
+                      type="button"
+                      onClick={handleUndoManifest}
+                      disabled={generating}
+                      title="回退到上一版本清单"
+                      className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md border border-border bg-background hover:bg-accent/50 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      <Undo2 className="h-3 w-3" />
+                      <span>撤销</span>
+                    </button>
+                  )}
+                  {manifest && (
+                    <button
+                      type="button"
+                      onClick={handleResetStudio}
+                      title="清空当前草稿重新开始"
+                      className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md border border-border bg-background hover:bg-accent/50 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>重开</span>
+                    </button>
+                  )}
                   <select
                     id="ai-plugin-kind-select"
                     aria-label="选择插件类型"
@@ -519,11 +669,33 @@ export function AiPluginStudioModal({
                 </div>
               </div>
 
+              {manifest && REFINEMENT_CHIPS[manifest.kind] && (
+                <div className="flex flex-wrap gap-1">
+                  {REFINEMENT_CHIPS[manifest.kind].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      disabled={generating}
+                      onClick={() => setPrompt(chip)}
+                      className="text-[10px] px-2 py-0.5 rounded-full border border-primary/20 bg-primary/5 hover:bg-primary/15 text-primary transition-colors cursor-pointer"
+                    >
+                      + {chip}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <Textarea
                 id="ai-plugin-prompt-textarea"
                 aria-label="插件需求或增量微调描述"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && prompt.trim() && !generating) {
+                    e.preventDefault()
+                    void handleGenerate()
+                  }
+                }}
                 placeholder={
                   manifest
                     ? '输入增量调整指令（例如：再加上3个Solidity工具、把强调色改成 emerald、版本设为 1.1.0）...'
@@ -561,24 +733,39 @@ export function AiPluginStudioModal({
                   </button>
                 </div>
 
-                <Button
-                  size="sm"
-                  disabled={!prompt.trim() || generating}
-                  onClick={() => handleGenerate()}
-                  className="h-7 px-3 text-xs gap-1 shadow-sm font-medium"
-                >
-                  {generating ? (
-                    <>
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      <span>{enableThinking ? '深度推理中...' : '极速生成中...'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-3 w-3" />
-                      <span>{manifest ? '发送增量指令' : 'AI 开始规划'}</span>
-                    </>
+                <div className="flex items-center gap-1.5">
+                  {generating && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleStopGenerate}
+                      className="h-7 px-2.5 text-xs gap-1"
+                    >
+                      <Square className="h-3 w-3 fill-current" />
+                      <span>停止</span>
+                    </Button>
                   )}
-                </Button>
+                  <Button
+                    size="sm"
+                    disabled={!prompt.trim() || generating}
+                    onClick={() => handleGenerate()}
+                    title="发送指令 (Ctrl/Cmd + Enter)"
+                    className="h-7 px-3 text-xs gap-1 shadow-sm font-medium"
+                  >
+                    {generating ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        <span>{enableThinking ? '深度推理中...' : '极速生成中...'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-3 w-3" />
+                        <span>{manifest ? '发送增量指令' : 'AI 开始规划'}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
 
               {/* U-61：生成失败的持久错误行（toast 约 4 秒就消失，弹窗内必须留痕）；
@@ -689,6 +876,27 @@ export function AiPluginStudioModal({
                           onChange={(e) => setEditVersion(e.target.value)}
                           className="h-7 text-xs mt-0.5"
                         />
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] text-muted-foreground">快捷图标</span>
+                      <div className="flex flex-wrap gap-1 mt-0.5">
+                        {QUICK_ICONS.map((icon) => (
+                          <button
+                            key={icon}
+                            type="button"
+                            onClick={() => setEditIcon(icon)}
+                            className={cn(
+                              'h-6 w-6 rounded border text-xs flex items-center justify-center transition-colors cursor-pointer',
+                              editIcon === icon
+                                ? 'border-primary bg-primary/15'
+                                : 'border-border bg-background hover:bg-accent/50',
+                            )}
+                          >
+                            {icon}
+                          </button>
+                        ))}
                       </div>
                     </div>
 
@@ -846,6 +1054,7 @@ export function AiPluginStudioModal({
                   preAuditReport={preAuditReport}
                   autoFixing={autoFixing}
                   handleAutoFix={handleAutoFix}
+                  onPruneFailedUrls={handlePruneFailedUrls}
                 />
               )}
             </div>

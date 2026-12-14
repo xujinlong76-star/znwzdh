@@ -580,3 +580,62 @@ describe('F：假数据治理与路由状态码语义（源码守卫）', () => 
     expect(harvest).not.toMatch(/details:\s*\(error as Error\)\.message/)
   })
 })
+
+describe('cron video-harvest 路由 F2-07 状态码语义（行为测试）', () => {
+  const SECRET = 'test-cron-secret-694'
+
+  async function loadRoute(runAutonomousCycleImpl: () => Promise<unknown>) {
+    vi.resetModules()
+    vi.doMock('@/lib/video-harvest-service', () => ({
+      runPolicyHarvest: vi.fn(async () => ({ ok: true, report: null })),
+      runAutonomousCycle: vi.fn(runAutonomousCycleImpl),
+      submitHarvestIndexNow: vi.fn(async () => ({ submitted: 0 })),
+    }))
+    vi.doMock('@/lib/webhook-notifier', () => ({
+      sendHarvestWebhookNotification: vi.fn(async () => undefined),
+    }))
+    vi.doMock('@/lib/video-metrics-store', () => ({
+      hydrateVideoMetrics: vi.fn(async () => undefined),
+    }))
+    vi.doMock('@/lib/seo/origin', () => ({
+      configuredSiteOrigin: () => 'https://example.com',
+    }))
+    return import('../src/app/api/cron/video-harvest/route.ts')
+  }
+
+  function cronRequest(query: string): Request {
+    return new Request(`https://example.com/api/cron/video-harvest?${query}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${SECRET}` },
+    })
+  }
+
+  afterEach(() => {
+    vi.doUnmock('@/lib/video-harvest-service')
+    vi.doUnmock('@/lib/webhook-notifier')
+    vi.doUnmock('@/lib/video-metrics-store')
+    vi.doUnmock('@/lib/seo/origin')
+    vi.resetModules()
+    delete process.env.CRON_SECRET
+  })
+
+  it('非法 mode 回 400 invalid_mode，不再静默 success', async () => {
+    process.env.CRON_SECRET = SECRET
+    const route = await loadRoute(async () => ({ ok: true, attempts: 1, report: null }))
+    const res = await route.POST(cronRequest('mode=bogus'))
+    expect(res.status).toBe(400)
+    const body = await res.json()
+    expect(body.error).toBe('invalid_mode')
+  })
+
+  it('自主采集 CAS 冲突未落盘回 409 harvest_conflict 可重试', async () => {
+    process.env.CRON_SECRET = SECRET
+    const route = await loadRoute(async () => ({ ok: false, conflict: true, attempts: 3 }))
+    const res = await route.POST(cronRequest('mode=autonomous'))
+    expect(res.status).toBe(409)
+    const body = await res.json()
+    expect(body.error).toBe('harvest_conflict')
+    expect(body.retryable).toBe(true)
+    expect(body.attempts).toBe(3)
+  })
+})

@@ -20,6 +20,7 @@ import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfi
 import { indexSitesBatch } from "./index-site.ts";
 import { loadVideoCatalogFromDb, resolveVideoStoreMode, syncReplacementHistorySafely, syncVideoCatalogSafely, VIDEO_REPLACEMENTS_PATH } from "./video-catalog.ts";
 import { deriveVideoShards } from "./video-shards.ts";
+import { notifyWebRevalidateDetached } from "./revalidate-notify.ts";
 import { deriveNavigationShards } from "./navigation-shards.ts";
 
 /** 外置替换审计文档的 basename（路径事实源在 video-catalog.ts，避免两处硬编码漂移） */
@@ -1349,6 +1350,10 @@ export async function writeVideosData(
   } catch (err) {
     console.error("[videos] 分片派生失败（读路径将回落整包读）:", err);
   }
+  // 写后主动让 web 刷新 /videos：抓取任务、CLI 导入等绕过 web 的写入路径不会
+  // 触发 web 自己的 revalidatePath，只能等 ISR 窗口，实测出现「库里有 6063 条、
+  // 页面还写着 2265」的长期错位。通知是 best-effort，失败不影响本次写入。
+  notifyWebRevalidateDetached({ paths: ["/videos"], tags: ["navhub-hub"], reason: "videos 写入" });
   // 确认放行只在写入真的落库之后记账：半途失败留一条「已放行」的审计，
   // 比不留更糟——它会让排查者以为数据已经按新内容覆盖了。
   if (shrink) await guard.onLargeDeletionConfirmed?.(shrink);

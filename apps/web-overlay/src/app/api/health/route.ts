@@ -118,6 +118,25 @@ function viewFromProbe(probe: HubProbe<HubHealthBody>, latencyMs: number, base: 
   }
 }
 
+/**
+ * 生产实际运行的 commit：部署可验证性的唯一机器可读证据。
+ * 取值顺序 GIT_SHA → NAVHUB_BUILD_SHA → VERCEL_GIT_COMMIT_SHA，皆无则 unknown（不抛错）。
+ * 公开面与既有字段同口径：新值不是秘密，匿名调用即可拿到，否则「部署是否生效」无法一条命令判定；
+ * detail=false 给前 8 位（够人工对账），detail=true 给全长（够和 git rev-parse 比对）。
+ */
+function buildCommit(): string {
+  for (const key of ['GIT_SHA', 'NAVHUB_BUILD_SHA', 'VERCEL_GIT_COMMIT_SHA'] as const) {
+    const value = (process.env[key] ?? '').trim()
+    if (value) return value
+  }
+  return 'unknown'
+}
+
+// 短 sha：unknown 原样返回，避免回成没意义的缩写
+function shortCommit(commit: string): string {
+  return commit === 'unknown' ? commit : commit.slice(0, 8)
+}
+
 /** 未配置 token = 零豁免：明细对所有人（含本机 curl）都关闭 */
 function allowsDetail(request: Request): boolean {
   const expected = (process.env.NAVHUB_INTERNAL_TOKEN ?? '').trim()
@@ -149,6 +168,7 @@ export async function GET(request: Request) {
   }
 
   const detail = allowsDetail(request)
+  const commit = buildCommit()
   const degraded = !hub.ok
 
   return NextResponse.json(
@@ -159,6 +179,7 @@ export async function GET(request: Request) {
       status: degraded ? 'degraded' : 'ok',
       timestamp: new Date().toISOString(),
       uptimeSeconds: uptimeSeconds(),
+      commit: detail ? commit : shortCommit(commit),
       hub: detail
         ? hub
         : { ok: hub.ok, probe: hub.probe, latencyMs: hub.latencyMs, reason: hub.reason, probedAt: hub.probedAt, fromCache: hub.fromCache },

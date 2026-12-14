@@ -84,6 +84,8 @@ export interface SiteHealth {
   redirectTo?: string | null;
   error?: string | null;
   lastCheckedAt?: number | null;
+  /** 连续巡检失败次数：前端 dead 档判定（>=2）依赖，rowToSite 透传。 */
+  consecutiveFailures?: number;
 }
 
 export interface SiteAction {

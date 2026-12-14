@@ -283,6 +283,9 @@ export class SearchEngine {
       } else {
         this.invalidateAliasGraph();
         this.invalidateCorrectionDictionary();
+        // categories 写必须失效分类树缓存：此前无生产调用方接线，类目增删改移后
+        // 60s TTL 内搜索分类过滤仍用旧树（新类目搜不到、移走的子树按旧展开）。
+        this.invalidateCategoryTree();
       }
     });
   }

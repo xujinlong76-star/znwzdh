@@ -436,23 +436,29 @@ export function verifySettingsConsistency(
   repairedSettings: UserSettingsModel
 } {
   const normalizedExpected = normalizeUserSettings({ ...localWritten, ...cloudOrExpected })
+  // 自检必须拿 patch 意图与云端回包比：localWritten 本就是由云端回包写的，
+  // 拿它与云端比两边同源恒等，服务端丢字段（如主题 slug 被清成 null）
+  // 也会误报 verified。patch 先过同一套 normalize，避免服务端合法归一化
+  // （trim/钳制）被误判成偏差。
+  const normalizedPatch = normalizeUserSettings({ ...localWritten, ...patch })
   const mismatchedKeys: string[] = []
 
   const patchKeys = Object.keys(patch) as Array<keyof UserSettingsModel>
   for (const k of patchKeys) {
     if (k === 'updatedAt') continue
     const expectedVal = normalizedExpected[k]
-    const localVal = localWritten[k]
+    const localVal = normalizedPatch[k]
     // 数组与普通对象字段按值比较：引用比较永远不等，
     // 会把每次保存都误报成「修复了 1 项偏差」。
     // weatherCity 是模型里唯一的普通对象型字段，normalizeUserSettings
     // 每次都生成新对象，=== 恒为 false。
     const isValueObject = (v: unknown): boolean =>
       Array.isArray(v) || (typeof v === 'object' && v !== null)
-    const same =
-      isValueObject(expectedVal) || isValueObject(localVal)
-        ? JSON.stringify(expectedVal) === JSON.stringify(localVal)
-        : expectedVal === localVal
+    const eq = (a: unknown, b: unknown): boolean =>
+      isValueObject(a) || isValueObject(b)
+        ? JSON.stringify(a) === JSON.stringify(b)
+        : a === b
+    const same = eq(expectedVal, localVal) && eq(expectedVal, localWritten[k])
     if (!same) {
       mismatchedKeys.push(k)
     }

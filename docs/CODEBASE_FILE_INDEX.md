@@ -2885,7 +2885,7 @@
 | `apps/web-overlay/src/lib/use-current-year.ts` | 16 |
 | `apps/web-overlay/src/lib/user-playlists.ts` | 278 |
 | `apps/web-overlay/src/lib/user-preferences.ts` | 301 |
-| `apps/web-overlay/src/lib/user-settings.ts` | 825 |
+| `apps/web-overlay/src/lib/user-settings.ts` | 831 |
 | `apps/web-overlay/src/lib/utils.ts` | 11 |
 | `apps/web-overlay/src/lib/vault.ts` | 924 |
 | `apps/web-overlay/src/lib/video-ai-summary.ts` | 242 |
@@ -4754,7 +4754,7 @@
 | `packages/store/src/repository/screenshots.ts` | 207 |
 | `packages/store/src/repository/search-ctr.ts` | 230 |
 | `packages/store/src/repository/sessions.ts` | 161 |
-| `packages/store/src/repository/settings.ts` | 331 |
+| `packages/store/src/repository/settings.ts` | 335 |
 | `packages/store/src/repository/site-prices.ts` | 191 |
 | `packages/store/src/repository/site-relations.ts` | 276 |
 | `packages/store/src/repository/site-tags-facets.ts` | 154 |
@@ -4893,7 +4893,7 @@
 | `packages/store/test/semantic-taxonomy.test.ts` | 242 |
 | `packages/store/test/sessions-behavior.test.ts` | 134 |
 | `packages/store/test/sessions-revoke.test.ts` | 175 |
-| `packages/store/test/settings-merge.test.ts` | 90 |
+| `packages/store/test/settings-merge.test.ts` | 101 |
 | `packages/store/test/site-created-at-write-guard.test.ts` | 40 |
 | `packages/store/test/site-dedupe-executor.test.ts` | 151 |
 | `packages/store/test/site-dedupe-guard.test.ts` | 87 |

@@ -274,6 +274,10 @@ export async function updateUserSettings(
     // weatherCity 同理允许显式写 null（清除后回默认上海）
     weatherCity: patch.weatherCity !== undefined ? patch.weatherCity : current.weatherCity,
     tempUnit: patch.tempUnit ?? current.tempUnit,
+    // activePluginThemeSlug 同理允许显式写 null（卸载主题）；此前漏列此字段，
+    // PATCH 回包恒 null，且任意无关设置保存都会把已有主题清掉。
+    activePluginThemeSlug:
+      patch.activePluginThemeSlug !== undefined ? patch.activePluginThemeSlug : current.activePluginThemeSlug,
   });
 
   const next: UserSettingsRecord = {

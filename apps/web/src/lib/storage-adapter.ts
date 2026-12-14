@@ -364,6 +364,23 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
     return h;
   };
 
+  /**
+   * 2026-12-14：缓存读（Data Cache）不能挂 AbortSignal（Next 会判为运行时数据、缓存失效），
+   * 但完全不设上限时，一次中枢挂死会把整页 SSR 拖满 20s+（首页 fresh 读就是这条）。
+   * 只约束调用方等待：超时按 StorageError 降级，原 fetch 继续收敛。
+   */
+  function raceWithDeadline<T>(pending: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+    if (timeoutMs <= 0) return pending
+    void pending.catch(() => {})
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new StorageError(label)), timeoutMs)
+    })
+    return Promise.race([pending, deadline]).finally(() => {
+      if (timer !== undefined) clearTimeout(timer)
+    })
+  }
+
   // HTTP 适配器的核心请求：读进 Data Cache（可按标签失效），连接级故障跳闸熔断，非 2xx 与非法 JSON 抛 StorageError
   async function call(
     url: string,
@@ -408,7 +425,11 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
 
     let res: Response;
     try {
-      res = await fetchOnce(useDataCache ? effectiveRevalidateS : null);
+      res = await raceWithDeadline(
+        fetchOnce(useDataCache ? effectiveRevalidateS : null),
+        effectiveTimeout,
+        "读取中枢响应头超时",
+      );
     } catch (err) {
       if (isDynamicServerUsageError(err)) {
         // Next 在静态/ISR 上下文里拒绝 no-store fetch：请求没有发出去，
@@ -422,7 +443,11 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
           );
         }
         try {
-          res = await fetchOnce(REALTIME_FLOOR_REVALIDATE_S);
+          res = await raceWithDeadline(
+            fetchOnce(REALTIME_FLOOR_REVALIDATE_S),
+            effectiveTimeout,
+            "读取中枢响应头超时",
+          );
         } catch (retryErr) {
           if (isDynamicServerUsageError(retryErr)) {
             throw new StorageError(
@@ -442,12 +467,18 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
     noteSuccess();
 
     // ---- 以下均为「中枢可达但出了问题」：不触发熔断 ----
+    // 2026-12-14：body 读取也要有界。fetchOnce 的 controller.signal 只在
+    // no-store 读时挂，缓存读的 fetch 不带信号、timer 也随 fetchOnce 返回清掉，
+    // res.text() 因此无界（首页 fresh 读正走这条）。这里统一给 body 读套 deadline；
+    // 超时抛 StorageError（与「读取响应体失败」同分类，不跳闸熔断）。
     let text: string;
     try {
-      text = await res.text();
+      text = await raceWithDeadline(res.text(), effectiveTimeout, "读取中枢响应体超时");
     } catch (err) {
       throw new StorageError(
-        "读取中枢响应体失败：" + (err instanceof Error ? err.message : String(err)),
+        err instanceof StorageError
+          ? err.message
+          : "读取中枢响应体失败：" + (err instanceof Error ? err.message : String(err)),
       );
     }
     if (!res.ok) {

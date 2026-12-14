@@ -86,6 +86,29 @@ describe("hubGet 的超时", () => {
     expect(inits[0]?.signal).toBeUndefined();
   });
 
+  it("响应头已到但 body 挂死时同样有界降级（body 读取纳入同一 deadline）", async () => {
+    // 2026-12-14 运维实测：只在 fetch() 外套 race 只能约束到响应头，
+    // 3MB 级大包的 body 读取仍可无界挂死。这条钉死「res.ok 后读 body 也在 deadline 内」。
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      body: {
+        getReader: () => ({
+          // read() 永不 resolve —— 模拟 body 流挂死
+          read: () => new Promise<{ done: boolean; value?: Uint8Array }>(() => {}),
+          cancel: async () => {},
+          releaseLock: () => {},
+        }),
+      },
+    }) as unknown as Response);
+
+    const { hubGet } = await loadHub();
+    const started = Date.now();
+    await expect(hubGet("/api/sites", 60, 40)).resolves.toBeNull();
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
   it("timeoutMs <= 0 显式关闭超时（与 hubGetProbe 的口径一致）", async () => {
     const inits: RequestInit[] = [];
     vi.stubGlobal("fetch", async (_input: unknown, init?: RequestInit) => {

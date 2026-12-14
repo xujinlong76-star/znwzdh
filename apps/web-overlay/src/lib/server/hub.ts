@@ -71,7 +71,8 @@ async function raceWithDeadline<T>(pending: Promise<T>, timeoutMs: number, label
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(label)), timeoutMs)
-    timer.unref?.()
+    // 不 unref：unref 的定时器不阻止事件循环退出，短生命周期进程里 deadline 不会触发，
+    // 「有界」就成了假承诺（运维实测 exit 13 + Detected unsettled top-level await）。
   })
   try {
     return await Promise.race([pending, deadline])
@@ -106,16 +107,21 @@ export async function hubGet<T>(
     // 拼之前先校验并钉死 host。故意不用 guardedFetch：这里依赖 Next Data Cache
     //（next.revalidate/tags），守卫的 redirect 循环不透传 next 选项，改走它会改 ISR 语义；
     // host 已由 buildHubUrl 钉死，path 只能改同 host 下的路径与查询串。
-    const pending = fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-    const res =
+    const pending = (async () => {
+      const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+      if (!res.ok) return null
+      // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
+      // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
+      // 2026-12-14：body 读取必须与响应头一起纳入同一 deadline——只在 fetch() 外套
+      // race 只能约束到响应头，3MB 级大包的流式 body 仍可无界挂死（运维实测）。
+      const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
+      return JSON.parse(decodeBody(bytes)) as T
+    })()
+    const result =
       revalidate > 0 && timeoutMs > 0
         ? await raceWithDeadline(pending, timeoutMs, 'hubGet cache-read deadline')
         : await pending
-    if (!res.ok) return null
-    // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
-    // UpstreamBodyTooLargeError，被外层 catch 收敛为 null 降级；非法 JSON 同理。
-    const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
-    return JSON.parse(decodeBody(bytes)) as T
+    return result
   } catch {
     return null
   }
@@ -175,17 +181,20 @@ export async function hubGetProbe<T>(
     if (revalidate > 0) init.next = { revalidate, tags: [HUB_CACHE_TAG] }
     if (timeoutMs > 0 && revalidate <= 0) init.signal = AbortSignal.timeout(timeoutMs)
     // SSRF 2026-11-25：同 hubGet，path 校验 + host 钉死（见上）；失败收敛为 failed。
-    const pendingProbe = fetch(buildHubUrl(HUB_BASE, path).toString(), init)
-    const res =
-      revalidate > 0 && timeoutMs > 0
-        ? await raceWithDeadline(pendingProbe, timeoutMs, 'hubGetProbe cache-read deadline')
-        : await pendingProbe
-    if (res.status === 404) return { status: 'miss' }
-    if (!res.ok) return { status: 'failed' }
-    // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
-    // UpstreamBodyTooLargeError，被外层 catch 收敛为 failed；非法 JSON 同理。
-    const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
-    return { status: 'ok', data: JSON.parse(decodeBody(bytes)) as T }
+    // 2026-12-14：与 hubGet 同口径——响应头与 body 读取一起纳入同一 deadline，
+    // 不能只在 fetch() 外套 race（那样 3MB 级 body 仍可无界挂死）。
+    const pendingProbe = (async (): Promise<HubProbe<T>> => {
+      const res = await fetch(buildHubUrl(HUB_BASE, path).toString(), init)
+      if (res.status === 404) return { status: 'miss' }
+      if (!res.ok) return { status: 'failed' }
+      // 有界读 body（32MB 上限，与 /api/hub 代理同口径，SSRF-26）：超限抛
+      // UpstreamBodyTooLargeError，被外层 catch 收敛为 failed；非法 JSON 同理。
+      const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
+      return { status: 'ok', data: JSON.parse(decodeBody(bytes)) as T }
+    })()
+    return revalidate > 0 && timeoutMs > 0
+      ? await raceWithDeadline(pendingProbe, timeoutMs, 'hubGetProbe cache-read deadline')
+      : await pendingProbe
   } catch {
     return { status: 'failed' }
   }

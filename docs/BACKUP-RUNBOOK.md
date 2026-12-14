@@ -280,3 +280,39 @@ GET  /api/backup/restore/status/:id   → { status, progress:{done,total}, error
 | :--- | :--- | :--- |
 | 0 | 备份 + 完整性校验成功 | 正常 |
 | 1 | 源库不存在 / 无法加载 better-sqlite3 / 备份失败 / 校验失败 | 看日志；不要删除旧备份 |
+
+## 5. 恢复演练：周期、验证点与记录模板（2026-12-14 补齐）
+
+已有实证：2026-10-20 临时库热备演练、2026-11-11 全量真实数据备份→恢复打通
+（见 §3），且 `scripts/backup-drill.test.ts` 在 CI 重复执行热备完整性守卫。
+缺的是**周期化**与**生产侧留痕**，按下面执行：
+
+- **周期**：每月至少一次隔离环境恢复演练（用最新一份生产备份的副本，不碰
+  生产库）；每次大版本发布前加演一次。备份新鲜度由
+  `node scripts/backup-freshness.mjs --dir <备份目录> --max-age-hours 48 --require-manifest`
+  每日检查，失败即告警（cron/workflow 接线见 `docs/OBSERVABILITY.md` §6）。
+- **验证点（逐项打勾，缺一不算演练通过）**：
+  1. `db-backup-verify --require-manifest` 通过（清单哈希 + integrity_check +
+     必需表 + 自包含无 -wal/-shm）；
+  2. 恢复出的库能启动中枢，`/api/health` 匿名面 `ok/status` 正常；
+  3. 核心计数与备份时点对账：sites / categories / videos 行数记录在案；
+  4. 抽查一条已知运营数据（如近期改名的站点标题）原样存在；
+  5. 演练耗时与备份体积记录在案，估算生产恢复窗口。
+- **PostgreSQL（standard 模式）恢复**：备份为 `scripts/backup-pg.mjs` 产出的
+  `navhub-pg-<时间戳>.dump`（pg_dump -Fc）。恢复：
+  `pg_restore --clean --if-exists -d <目标库> <dump 文件>`，先在隔离库演练，
+  验证点同上（计数对账 + health）；生产恢复前先停 api 并保留现场库改名留存，
+  口径与 §2 SQLite 一致。
+- **记录模板**（每次演练复制一份填进 §3 演练记录，倒序）：
+
+  ```markdown
+  ### YYYY-MM-DD（环境：隔离/预发，备份时点：____）
+  - 备份文件：____（体积 ____，清单校验：通过/失败）
+  - 恢复命令与耗时：____
+  - 验证点：verify ☐ / 启动+health ☐ / 计数对账（sites=__ categories=__ videos=__）☐ / 抽查数据 ☐
+  - 结论：通过 / 不通过（卡点：____）
+  - 操作人：____
+  ```
+
+- **仍待生产侧完成**（代码侧无法代做）：异地副本传输后可恢复性、备份旁路
+  容器级实跑、失败告警通知到人——完成一项在 §3 待演练清单勾一项并留记录。

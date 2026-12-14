@@ -17,19 +17,19 @@
 | `apps/api` | 621 | 618 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
-| `apps/web-overlay` | 9617 | 3056 | 6561 |
+| `apps/web-overlay` | 9618 | 3057 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 196 | 188 | 7 |
+| `docs` | 198 | 190 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 52 | 52 | 0 |
 | `packages/core` | 214 | 214 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
-| `scripts` | 364 | 363 | 1 |
+| `scripts` | 368 | 367 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11842** | **5174** | **6667** |
+| **合计** | **11849** | **5181** | **6667** |
 
 ## `根级文件`
 
@@ -42,7 +42,7 @@
 | `.npmrc` | 17 |
 | `ADMIN_CONTROL_AUDIT.md` | 161 |
 | `AGENTS.md` | 22 |
-| `CHANGELOG.md` | 64 |
+| `CHANGELOG.md` | 91 |
 | `Dockerfile` | 53 |
 | `EVIDENCE-adobe.md` | 147 |
 | `EVIDENCE-w10.md` | 99 |
@@ -771,6 +771,7 @@
 | `apps/web-overlay/next.config.js` | 445 |
 | `apps/web-overlay/package.json` | 82 |
 | `apps/web-overlay/postcss.config.js` | 6 |
+| `apps/web-overlay/public/.well-known/security.txt` | 4 |
 | `apps/web-overlay/public/brand-icons/1f4fe6e7.svg` | 25 |
 | `apps/web-overlay/public/brand-icons/1password-com.svg` | 1 |
 | `apps/web-overlay/public/brand-icons/2doapp-com.svg` | 12 |
@@ -4103,7 +4104,7 @@
 | `docs/AUDIT-2026-10-20.md` | 81 |
 | `docs/AUDIT_VERIFICATION_2026-10-16.md` | 136 |
 | `docs/BACKEND-OPTIMIZATION-PLAN-2026-10-30.md` | 517 |
-| `docs/BACKUP-RUNBOOK.md` | 282 |
+| `docs/BACKUP-RUNBOOK.md` | 318 |
 | `docs/BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md` | 181 |
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |
@@ -4123,10 +4124,10 @@
 | `docs/ICON-DEEPDIVE-2026-12-02.md` | 75 |
 | `docs/ICON-DEEPDIVE3-2026-12-03.md` | 112 |
 | `docs/ICON-REPO-SYNC-2026-12-03.md` | 92 |
-| `docs/INDEX.md` | 144 |
+| `docs/INDEX.md` | 147 |
 | `docs/INDEXNOW-OPS.md` | 61 |
 | `docs/NEXT-STEPS-PLAN-2026-10-24.md` | 241 |
-| `docs/OBSERVABILITY.md` | 181 |
+| `docs/OBSERVABILITY.md` | 204 |
 | `docs/P3-COMPLETION-REPORT-2026-10-16.md` | 73 |
 | `docs/PLUGIN-MARKET-DESIGN-2026-10-19.md` | 323 |
 | `docs/PLUGIN-MARKET-ENHANCEMENTS-2026-10-19.md` | 176 |
@@ -4134,6 +4135,7 @@
 | `docs/PROJECT-PROGRESS-SCAN-2026-10-28.md` | 337 |
 | `docs/QA-收藏可达性测试计划-W147.md` | 82 |
 | `docs/REACT-COMPILER-ROLLOUT-2026-12-04.md` | 59 |
+| `docs/RELEASE.md` | 64 |
 | `docs/ROUTE-STATE-CONVENTIONS.md` | 108 |
 | `docs/SCREENSHOT-PIPELINE-2026-12-03.md` | 62 |
 | `docs/SECURITY-MIGRATION-2026-11-09.md` | 97 |
@@ -4220,7 +4222,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1392 |
+| `docs/docs-index.json` | 1404 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
@@ -4229,6 +4231,7 @@
 | `docs/product/PRD-首访信任-2026-11-27.md` | 213 |
 | `docs/product/feature-optimization-2026-11-28.md` | 385 |
 | `docs/product/news-pilot-content-plan-2026-12-05.md` | 217 |
+| `docs/releases/v0.1.0-draft.md` | 48 |
 | `docs/research-notes.md` | 165 |
 | `docs/research-taxonomy-upgrade.md` | 218 |
 | `docs/security-notes.md` | 122 |
@@ -4942,6 +4945,7 @@
 | `scripts/backfill-hub-id.mjs` | 150 |
 | `scripts/backfill-hub-id.test.mjs` | 156 |
 | `scripts/backup-drill.test.ts` | 107 |
+| `scripts/backup-freshness.mjs` | 73 |
 | `scripts/backup-loop.sh` | 37 |
 | `scripts/backup-pg.mjs` | 121 |
 | `scripts/backup.mjs` | 147 |
@@ -5151,6 +5155,7 @@
 | `scripts/guard-patches/duration-includes-queue.json` | 17 |
 | `scripts/guard-recipes.json` | 66 |
 | `scripts/guard-recipes.test.ts` | 132 |
+| `scripts/health-probe.mjs` | 93 |
 | `scripts/html-budget.mjs` | 318 |
 | `scripts/html-budget.test.ts` | 115 |
 | `scripts/icon-coverage-baseline.json` | 1085 |
@@ -5206,6 +5211,7 @@
 | `scripts/no-explicit-any-baseline.json` | 138 |
 | `scripts/no-raw-palette-baseline.json` | 286 |
 | `scripts/normalize-tags.mjs` | 583 |
+| `scripts/ops-release-probe.test.ts` | 70 |
 | `scripts/perf/api-bench.mjs` | 205 |
 | `scripts/perf/api-bench.test.mjs` | 49 |
 | `scripts/perf/first-screen-baseline.json` | 64 |
@@ -5232,6 +5238,7 @@
 | `scripts/push-to-github.bat` | 80 |
 | `scripts/push-to-github.sh` | 70 |
 | `scripts/qualityGuard.ts` | 428 |
+| `scripts/release-check.mjs` | 103 |
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |
 | `scripts/run-e2e-batches.mjs` | 76 |

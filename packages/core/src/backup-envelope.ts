@@ -44,8 +44,14 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 export const BACKUP_ENVELOPE_SCHEMA_VERSION = 2;
 /** 服务端 PBKDF2 迭代数（OWASP 对 PBKDF2-HMAC-SHA256 的推荐量级）；写入信封头自描述 */
 export const BACKUP_PBKDF2_ITERATIONS = 210_000;
-/** 恢复端接受的迭代数上限：防恶意包用天文数字迭代数拖死恢复请求 */
-const MAX_PBKDF2_ITERATIONS = 10_000_000;
+/** 恢复端接受的迭代数上限：防恶意包用天文数字迭代数拖死恢复请求（安全审计 F4 收紧至 2M，与 vault 信封同口径） */
+export const BACKUP_PBKDF2_MAX_ITERATIONS = 2_000_000;
+/**
+ * 恢复端接受的迭代数下限（安全审计 F4）：低于此值的加密包一律拒绝恢复，
+ * 防止被降级的信封头把口令派生强度压到可暴力破解的量级。生成端恒为
+ * BACKUP_PBKDF2_ITERATIONS（210,000），下限只作兼容线。
+ */
+export const BACKUP_PBKDF2_MIN_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12; // AES-GCM 标准 IV 长度
 const GENERATOR = "山羊胡 2026 Sovereign Backup Engine";
@@ -199,7 +205,7 @@ export interface CreateBackupEnvelopeOptions {
   /** 非空即加密；口令只在内存使用，不进信封头 */
   passphrase?: string;
   exportedAt?: number;
-  /** 仅测试可调低；生产走 BACKUP_PBKDF2_ITERATIONS */
+  /** 仅测试可调（仍须在恢复端接受的 [100,000, 2,000,000] 内）；生产走 BACKUP_PBKDF2_ITERATIONS */
   iterations?: number;
 }
 
@@ -222,6 +228,14 @@ export async function createBackupEnvelope(
   let payloadField: BackupPayload | string = payload;
   if (passphrase) {
     const iterations = opts.iterations ?? BACKUP_PBKDF2_ITERATIONS;
+    if (
+      !Number.isInteger(iterations) ||
+      iterations < BACKUP_PBKDF2_MIN_ITERATIONS ||
+      iterations > BACKUP_PBKDF2_MAX_ITERATIONS
+    ) {
+      // 生成端不许产出恢复端会拒绝的包（弱参数信封在源头拦下）
+      throw new Error("备份信封 KDF 迭代数无效");
+    }
     const salt = getCrypto().getRandomValues(new Uint8Array(SALT_BYTES));
     const iv = getCrypto().getRandomValues(new Uint8Array(IV_BYTES));
     const key = await deriveKey(passphrase, salt, iterations);
@@ -397,8 +411,8 @@ async function openV2(
     if (
       typeof iterations !== "number" ||
       !Number.isInteger(iterations) ||
-      iterations < 1 ||
-      iterations > MAX_PBKDF2_ITERATIONS
+      iterations < BACKUP_PBKDF2_MIN_ITERATIONS ||
+      iterations > BACKUP_PBKDF2_MAX_ITERATIONS
     ) {
       return fail("invalid_structure", "备份信封 KDF 迭代数无效");
     }

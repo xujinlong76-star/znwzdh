@@ -55,6 +55,12 @@ vi.mock('@/lib/navhub-api/vault', () => ({
 vi.mock('@/lib/vault', () => ({
   encryptGenericPayload: vi.fn(async () => ({ cipherTextBase64: 'x', ivHex: 'y', saltHex: 'z' })),
   decryptGenericPayload: vi.fn(async () => ({ viewMode: 'hybrid' })),
+  // F3 后导出走 v2、导入双认 v2/v1；本文件用例仍以 v1 包形驱动导入分支
+  encryptGenericPayloadV2: vi.fn(async () => ({
+    envelope: { version: 2, cipherTextBase64: 'x', ivHex: 'y', wrappedDek: { password: {}, recovery: {} } },
+    recoveryKey: 'MOCKRECOVERYKEYMOCKRECOV',
+  })),
+  decryptGenericPayloadV2: vi.fn(async () => ({ viewMode: 'hybrid' })),
 }))
 
 const HERE = dirname(fileURLToPath(import.meta.url))

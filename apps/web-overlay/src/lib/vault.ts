@@ -368,6 +368,16 @@ export const VAULT_V2_KDF: VaultKdfParams = {
   iterations: VAULT_V2_KDF_ITERATIONS,
 };
 
+/**
+ * v2 信封 KDF 兼容下限（安全审计 F4）：解包时 iterations 低于此值一律拒绝，
+ * 防止被篡改/降级的信封把口令派生强度压到可暴力破解的量级。下限取 v1 的
+ * 100,000 作为兼容线（不低于旧格式强度）；生成端恒为 VAULT_V2_KDF 的
+ * 600,000，轮换时旧信封会被升级到生成端参数（见 rotateVaultKey）。
+ */
+export const VAULT_V2_KDF_MIN_ITERATIONS = 100_000;
+/** v2 信封 KDF 上限：防恶意信封用天文数字迭代数拖死解包（DoS）。 */
+export const VAULT_V2_KDF_MAX_ITERATIONS = 2_000_000;
+
 /** 一条 DEK 包裹记录：KEK（口令或恢复密钥派生）包裹后的 DEK 密文 + 专属盐与 IV。 */
 export interface WrappedDekEnvelope {
   saltHex: string;
@@ -416,8 +426,8 @@ function assertVaultKdfParams(kdf: VaultKdfParams): void {
     kdf.name !== 'PBKDF2' ||
     kdf.hash !== 'SHA-256' ||
     !Number.isInteger(kdf.iterations) ||
-    kdf.iterations < 1 ||
-    kdf.iterations > 2_000_000
+    kdf.iterations < VAULT_V2_KDF_MIN_ITERATIONS ||
+    kdf.iterations > VAULT_V2_KDF_MAX_ITERATIONS
   ) {
     throw new Error('金库信封 KDF 参数非法');
   }
@@ -831,11 +841,16 @@ export async function rotateVaultKey(
     throw new Error('恢复密钥格式无效：须为 24 位 Crockford Base32 字符');
   }
   const normalizedRecovery = normalizeRecoveryKey(recovery);
-  const wrappedPassword = await wrapDek(dek, newPassphrase, 'dek-wrap-password', envelope.kdf);
-  const wrappedRecovery = await wrapDek(dek, normalizedRecovery, 'dek-wrap-recovery', envelope.kdf);
+  // 轮换即升级（安全审计 F4）：重包一律用当前生成端 KDF 参数，不沿用旧信封
+  // 自带的 kdf——旧信封若是兼容下限量级（如 100k），轮换后升到 600k，
+  // 且 envelope.kdf 必须同步回写，否则解包会按旧参数派生 KEK 而开不了锁。
+  const kdf: VaultKdfParams = { ...VAULT_V2_KDF };
+  const wrappedPassword = await wrapDek(dek, newPassphrase, 'dek-wrap-password', kdf);
+  const wrappedRecovery = await wrapDek(dek, normalizedRecovery, 'dek-wrap-recovery', kdf);
   return {
     envelope: {
       ...envelope,
+      kdf,
       wrappedDek: { password: wrappedPassword, recovery: wrappedRecovery },
       updatedAt: Date.now(),
     },

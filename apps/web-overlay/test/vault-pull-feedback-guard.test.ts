@@ -30,6 +30,14 @@ vi.mock('../src/lib/vault', () => ({
   decryptGenericPayload: async () => {
     throw new Error('主密码不匹配或密文已被篡改')
   },
+  // F3 后导出走 v2、导入双认 v2/v1
+  encryptGenericPayloadV2: async () => ({
+    envelope: { version: 2, cipherTextBase64: 'Z3VhcmQ=', ivHex: 'aa', wrappedDek: { password: {}, recovery: {} } },
+    recoveryKey: 'MOCKRECOVERYKEYMOCKRECOV',
+  }),
+  decryptGenericPayloadV2: async () => {
+    throw new Error('主密码不匹配或密文已被篡改')
+  },
 }))
 
 const { syncFromCloudVault } = await import('../src/lib/modular/home-diy-io')

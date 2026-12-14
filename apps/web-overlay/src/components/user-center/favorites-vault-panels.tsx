@@ -73,7 +73,7 @@ export function FavoritesVaultPanels(props: FavoritesVaultPanelsProps) {
               <Shield className="w-4 h-4" /> 导出零知识加密金库 (.navhub.vault)
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              基于 PBKDF2 (100,000 次哈希迭代) 派生 256 位密钥 + AES-256-GCM 认证加密。密码不上云，不可逆，防篡改。
+              基于 PBKDF2 (600,000 次哈希迭代) 包裹随机 256 位数据密钥 + AES-256-GCM 认证加密（v2 信封）。密码不上云，不可逆，防篡改。
             </p>
           </div>
           <Button size="sm" variant="ghost" onClick={onClose}>

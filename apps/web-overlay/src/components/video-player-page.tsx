@@ -1348,8 +1348,8 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                                     <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={dismissResumePrompt}>
                                         我知道了
                                     </Button>
-                                    <button onClick={dismissResumePrompt} className="text-muted-foreground hover:text-foreground">
-                                        <X className="w-3.5 h-3.5" />
+                                    <button type="button" onClick={dismissResumePrompt} aria-label="关闭续播提示" className="relative text-muted-foreground hover:text-foreground after:absolute after:-inset-3.5 after:content-['']">
+                                        <X className="w-3.5 h-3.5" aria-hidden />
                                     </button>
                                 </div>
                             </div>

@@ -170,7 +170,7 @@ export function WorkspaceSwitcherMenu({
                 onClick={(e) => e.stopPropagation()}
                 placeholder="筛选空间..."
                 aria-label="筛选工作空间"
-                className="w-full h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full h-7 rounded-md border border-border bg-background px-2 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
           )}

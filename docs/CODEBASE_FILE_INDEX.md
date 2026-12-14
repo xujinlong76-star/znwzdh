@@ -17,7 +17,7 @@
 | `apps/api` | 622 | 619 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
-| `apps/web-overlay` | 9618 | 3057 | 6561 |
+| `apps/web-overlay` | 9619 | 3058 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 368 | 367 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11851** | **5183** | **6667** |
+| **合计** | **11852** | **5184** | **6667** |
 
 ## `根级文件`
 
@@ -2338,7 +2338,7 @@
 | `apps/web-overlay/src/components/search/searchPanel.types.ts` | 99 |
 | `apps/web-overlay/src/components/search/spotlight-modal.tsx` | 57 |
 | `apps/web-overlay/src/components/search/spotlight-presentation.tsx` | 1043 |
-| `apps/web-overlay/src/components/search/spotlight-results.tsx` | 373 |
+| `apps/web-overlay/src/components/search/spotlight-results.tsx` | 375 |
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
 | `apps/web-overlay/src/components/shell-background.tsx` | 80 |
@@ -2359,7 +2359,7 @@
 | `apps/web-overlay/src/components/site-signal-meta.tsx` | 51 |
 | `apps/web-overlay/src/components/site-view-context.ts` | 39 |
 | `apps/web-overlay/src/components/sites-directory-filterable-grid.tsx` | 267 |
-| `apps/web-overlay/src/components/skin-picker.tsx` | 328 |
+| `apps/web-overlay/src/components/skin-picker.tsx` | 330 |
 | `apps/web-overlay/src/components/smart-collections-panel.tsx` | 340 |
 | `apps/web-overlay/src/components/snapshot-panel.tsx` | 563 |
 | `apps/web-overlay/src/components/speculative-intent-card.tsx` | 123 |
@@ -3007,7 +3007,7 @@
 | `apps/web-overlay/src/registry/new-york/ui/tooltip.tsx` | 32 |
 | `apps/web-overlay/src/services/siteConfigService.ts` | 163 |
 | `apps/web-overlay/src/styles/display-mode.css` | 161 |
-| `apps/web-overlay/src/styles/globals.css` | 1134 |
+| `apps/web-overlay/src/styles/globals.css` | 1135 |
 | `apps/web-overlay/src/styles/reduced-motion.css` | 36 |
 | `apps/web-overlay/src/styles/skip-link.css` | 45 |
 | `apps/web-overlay/src/types/lunar-javascript.d.ts` | 31 |
@@ -3083,6 +3083,7 @@
 | `apps/web-overlay/test/brief-page.test.ts` | 191 |
 | `apps/web-overlay/test/brief-timeline.test.ts` | 189 |
 | `apps/web-overlay/test/browser-storage-layer.test.ts` | 492 |
+| `apps/web-overlay/test/bug-hunt-g-render.test.ts` | 84 |
 | `apps/web-overlay/test/canonical-coverage.test.ts` | 99 |
 | `apps/web-overlay/test/card-keyboard-access-guard.test.ts` | 77 |
 | `apps/web-overlay/test/card-single-tab-stop.test.ts` | 119 |

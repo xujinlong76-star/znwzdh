@@ -19,6 +19,7 @@ import { probeClientSession } from '@/lib/client-session'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { parseHiddenHomeModules, writeLocalHiddenHomeModules } from '@/lib/personal-home-modules'
 import { readSessionRaw, writeSessionRaw } from '@/lib/browser-storage'
+import { runOnceThenMark } from '@/lib/session-once'
 
 
 /**
@@ -84,19 +85,14 @@ export function UserPrefsSync() {
         } catch {
           reconciled = false
         }
-        if (!reconciled) {
-          try {
-            writeSessionRaw(reconcileKey, '1')
-          } catch {
-            /* sessionStorage 不可用时退化为每次应用，不阻断 */
-          }
+        await runOnceThenMark(reconciled, async () => {
           const { runPluginRuntimeReconcile } = await import(
             '@/lib/plugins/plugin-runtime-reconcile'
           )
           await runPluginRuntimeReconcile({
             accountThemeSlug: settings.activePluginThemeSlug ?? null,
           })
-        }
+        }, () => writeSessionRaw(reconcileKey, '1'))
       } catch {
         // 同步失败不阻断页面：本机设置仍在
       }

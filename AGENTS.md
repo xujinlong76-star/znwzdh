@@ -28,3 +28,35 @@
 - 临时起的服务/实验进程只终止自己 spawn 的 PID，禁按端口或进程名匹配去杀（有过自匹配误杀宿主的教训）；被 Windows 文件锁顶住的临时目录不强制清理，`git worktree prune` 摘掉注册即可。
 - Web 本地开发若 `next dev` 编译卡死：先清 Turbopack 缓存（Windows 下旧 `.sst` 缓存损坏会永久卡在 Compiling），或用独立 `NEXT_DIST_DIR` 与备用端口启动；权限不足进程不强杀，避免误伤共享树。
 - 访问远端仓库要强制 TLSv1.2（`git -c http.version=TLSv1.2 fetch/push`），否则卡在 TLS handshake；根因是握手协议协商，不是凭据。
+
+## 生产上传与部署规范（58q8.com，防覆盖与防垃圾铁律）
+
+任何会话、开发者或自动化脚本向生产服务器（`8.140.52.52` / `/www/wwwroot/www.58q8.com`）构建、上传或重启服务前，**必须逐条执行本节规定，违者视为部署事故**：
+
+1. **上传前必须先对齐远端最新代码与镜像（严禁旧代码覆盖新功能）**
+   - 动手打包前必须先运行 `node scripts/deploy-preflight.mjs`（内部强制 `git -c http.sslVersion=tlsv1.2 fetch github live-sync-1204`，核查 `HEAD..github/live-sync-1204` 提交差必须为 `0`）；**若远端有未合并提交，严禁构建上传**，必须先按 `AGENTS.md` 合入最新代码后再构建。
+   - **禁止使用历史归档目录、旧分支快照或未同步的副本构建上传**；确认 `apps/web-overlay/` 与 `apps/web/` 0 漂移后再编译。
+   - 每次部署上线前或验收通过后，**必须立即 `git commit && git push` 到 `github/live-sync-1204`**，确保后续会话一 `fetch` 即拿到与线上一致的源码。
+
+2. **前端隔离构建 + 双端产物指纹校验（防缺模块、防旧路径污染）**
+   - 前端禁止直接写死或污染主工作区 `.next`：构建时使用独立临时 `NEXT_DIST_DIR`（如 `.next-deploy-<MMDD>`），构建成功（`BUILD_EXIT:0`、TS 0 错误）后：
+     - 立即清除 `apps/web/tsconfig.json` 中被 Next 自动插入的临时 `NEXT_DIST_DIR` 行；
+     - 将产物文本（跳过 `cache` / `types` / `dev`）中的临时 `NEXT_DIST_DIR` 全部替换为 `.next`；
+     - 打包排除 `--exclude=cache --exclude=types --exclude=dev --exclude=lock`；
+     - **上传前指纹自检**：校验 `static/chunks/` 确实包含本次修改及全站关键已有能力标志（如 `_nhp=` 测速探针、`marketplace-manager-trigger`、`site-hero-decision-card`、`similar-algo-lab-toggle` 等），防半成品或老分支错包。
+   - 后端 `apps/api` 打包 `main.mjs` 时，`--external` 仅保留服务器 `api/node_modules` 实存原生模块（`better-sqlite3`、`sqlite-vec`、`onnxruntime-node`、`@huggingface/transformers`），其余（`nodemailer`、`pg`、`@libsql/client`、`@navhub/core` 等）必须内联，且带 `--banner:js="import { createRequire as __navhubCreateRequire } from 'node:module'; const require = __navhubCreateRequire(import.meta.url);"`，上传前必过 `node --check`。
+
+3. **原子切换 + 零垃圾残留 + 容器防 coredump 铁律**
+   - 上传前端 `.next` 必须采用「上传 `.tar.gz` 到 `/tmp/` → 解压至 `.next-stage` → 原子 `mv` 替换 `.next` → 验证通过后**当场删除** `.next-bak*` 与 `/tmp/*.tar.gz`」。
+   - 同样，上传本地临时产物（`.tar.gz` / `dist/main-*.mjs`）与 `NEXT_DIST_DIR` 必须在部署后立即删除。
+   - **严禁**在服务器保留：多份 `.next.bak-*` / `.next.prev-*` / `web.failed-*`、`next-*.tgz`、超过 1 份历史 `main.mjs.bak-*`、`navhub.db.bak-*`、一次性迁移 `.mjs` / 导出凭据 `.json`、`prod.env.bak-*`、`docker-compose.yml.bak-*`、`/tmp/fetch-cache-bak-*` 等调试垃圾。
+   - 禁止删除 `/www/wwwroot/www.58q8.com/docker-compose.yml` 中 `api` 与 `web` 服务的 `ulimits: core: 0` 配置，防止异常崩溃写出数百 MB~GB 级 `core.*` 撑爆 40G 磁盘。
+   - 禁止未在数据库在线备份（`better-sqlite3` `.backup()`）前直接执行破坏性改库；`data/backups/` 仅保留最新 1–2 份每日全量自动备份。
+
+4. **清缓存 + 上传后 4 项强制验收（缺一不可）**
+   - 容器更新统一用 `cd /www/wwwroot/www.58q8.com && docker compose up -d --force-recreate --no-deps web`（或 `api`），随后立刻清理 Nginx 代理缓存 `rm -rf /www/server/nginx/proxy_cache/navhub/*`。
+   - 验收必须全部确认：
+     1. 核心路由与接口（`/`、`/marketplace`、`/site/nav-13c7322f7903`、`/api/health`、`/api/similar?q=cp.baidu.com`）全部返回 `HTTP 200`；
+     2. 首页/市场/详情页 HTML 引用的所有 `/_next/static/chunks/*.css` 全部返回 `HTTP 200`；
+     3. 真浏览器验证本次上线特性与既有关键功能均在线生效且 **0 控制台/水合报错**；
+     4. 复核 `df -h /`（盘容安全）及 `/www/wwwroot/www.58q8.com/` 无遗留临时包/垃圾文件。

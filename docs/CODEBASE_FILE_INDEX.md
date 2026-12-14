@@ -168,7 +168,7 @@
 | `apps/api/src/jobs.ts` | 2812 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
 | `apps/api/src/jobs/index.ts` | 26 |
-| `apps/api/src/jobs/schedules.ts` | 131 |
+| `apps/api/src/jobs/schedules.ts` | 138 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
 | `apps/api/src/jobs/tasks/audit-scrub.task.ts` | 40 |
 | `apps/api/src/jobs/tasks/crawl-fetch.task.ts` | 652 |
@@ -520,7 +520,7 @@
 | `apps/api/test/job-payload-schema.test.ts` | 89 |
 | `apps/api/test/job-runner-shutdown.test.ts` | 74 |
 | `apps/api/test/job-tiers.test.ts` | 364 |
-| `apps/api/test/jobs-cron-timer.test.ts` | 114 |
+| `apps/api/test/jobs-cron-timer.test.ts` | 120 |
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |
 | `apps/api/test/jobs-pagination.test.ts` | 176 |

@@ -674,8 +674,9 @@ export function isSameBrandSite(target: Site, candidate: Site): boolean {
   return false;
 }
 
-/** 热度排序分（仅使用真实馆藏指标：点击数 + 趋势分 + 权重 + 精选 + GitHub Star） */
+/** 热度排序分（融合真实站外权威分 popularityScore + 站内点击/趋势/权重/精选/GitHub Star，对齐 /decision 排名口径） */
 export function sitePopularityScore(site: Site): number {
+  const pop = Math.max(0, Number(site.popularityScore ?? 0));
   const visits = Math.max(0, Number(site.visitCount ?? 0));
   const trend = Math.max(0, Number(site.trendScore ?? 0));
   const weight = Math.max(0, Number(site.weight ?? 0));
@@ -683,6 +684,7 @@ export function sitePopularityScore(site: Site): number {
   const featuredBonus = site.featured ? 30 : 0;
   const sortBonus = site.sort > 0 && site.sort <= 50 ? (51 - site.sort) * 0.4 : 0;
   return (
+    pop * 2.4 +
     Math.log1p(visits) * 18 +
     trend * 12 +
     Math.log1p(weight) * 8 +
@@ -1024,6 +1026,26 @@ export function computeSimilarSitesForTarget(
   const hasAnyVector = Boolean(vectorMap && vectorMap.size > 0);
   const activeCount = activeSites.length;
 
+  // 同分类泛标签统计：若某标签在目标站所属分类内出现率 >35%（如写作分类里的 #ai-写作、#中文），
+  // 大幅降权，杜绝仅靠 2 个大类泛标签拿到 100 分 Jaccard 劫持 Top 1。
+  const targetCatTagDf = new Map<string, number>();
+  let targetCatSize = 0;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i]!;
+    if (e.site.categoryId !== target.categoryId) continue;
+    targetCatSize++;
+    for (const norm of e.tagNorms) {
+      targetCatTagDf.set(norm, (targetCatTagDf.get(norm) ?? 0) + 1);
+    }
+  }
+  const effectiveTagIdf = (norm: string): number => {
+    const base = tagIdf.get(norm) ?? 1;
+    if (targetCatSize >= 8 && (targetCatTagDf.get(norm) ?? 0) / targetCatSize > 0.35) {
+      return base * 0.32;
+    }
+    return base;
+  };
+
   const allScored: Array<SimilarSiteMatch & { _normTitle: string; _aliasGroup: string; _isAliasGrouped: boolean }> = [];
 
   for (let i = 0; i < entries.length; i++) {
@@ -1056,13 +1078,13 @@ export function computeSimilarSitesForTarget(
       (targetCatInfo.relatedCategoryIds.has(cand.categoryId) ||
         candCatInfo.relatedCategoryIds.has(target.categoryId));
 
-    // 1. 标签 IDF 加权 Jaccard
+    // 1. 标签 IDF 加权 Jaccard（叠加同分类泛标签降权，避免 #ai-写作/#中文 劫持榜单）
     const candTagNorms = candEntry.tagNorms;
     const sharedTagPairs: Array<{ label: string; idf: number }> = [];
     let interWeight = 0;
     let unionWeight = 0;
     for (const [norm, label] of targetTagNormMap.entries()) {
-      const w = tagIdf.get(norm) ?? 1;
+      const w = effectiveTagIdf(norm);
       unionWeight += w;
       if (candTagNorms.has(norm)) {
         interWeight += w;
@@ -1071,7 +1093,7 @@ export function computeSimilarSitesForTarget(
     }
     for (const norm of candTagNorms) {
       if (!targetTagNormMap.has(norm)) {
-        unionWeight += tagIdf.get(norm) ?? 1;
+        unionWeight += effectiveTagIdf(norm);
       }
     }
     sharedTagPairs.sort((a, b) => b.idf - a.idf);
@@ -1079,7 +1101,7 @@ export function computeSimilarSitesForTarget(
     const specificityScale = Math.min(1, interWeight / (activeCount >= 50 ? 5.2 : 1.4));
     const tagScore =
       unionWeight > 0 && sharedTags.length > 0
-        ? Math.min(1, (interWeight / unionWeight) * specificityScale * 1.35 + Math.min(0.22, sharedTags.length * 0.05))
+        ? Math.min(1, (interWeight / unionWeight) * specificityScale * 1.35 + Math.min(0.18, sharedTags.length * 0.04))
         : 0;
 
     // 2. 语义与文本亲和度（向量余弦 + 中英词元 Dice）
@@ -1166,11 +1188,24 @@ export function computeSimilarSitesForTarget(
         graphScore * 0.10 +
         facetScore * 0.08;
 
-    // 显式 alternative 认证平替强提升；同分类但零共享标签且语义弱的非平替站降权
+    // 显式 alternative 认证平替强提升；同分类但零共享标签且语义弱的非平替站降权；
+    // 严格按全库真实排位分位数（rankRatio）施加权威先验：前 30% 头部竞品优先领跑，后 35% 长尾小站抑制（除非强语义 >=0.78）
+    const rankRatio = activeCount > 1 ? 1 - (candEntry.siteRank - 1) / (activeCount - 1) : 0.5;
     if (rel?.relationType === "alternative") {
       rawScore = Math.min(1, rawScore + 0.15);
-    } else if (sameCategory && sharedTags.length === 0 && semanticScore < 0.25 && graphScore === 0) {
-      rawScore = Math.max(0, rawScore - 0.08);
+    } else {
+      if (sameCategory && sharedTags.length === 0 && semanticScore < 0.25 && graphScore === 0) {
+        rawScore = Math.max(0, rawScore - 0.08);
+      }
+      if (activeCount >= 20) {
+        if (rankRatio >= 0.7) {
+          rawScore = Math.min(1, rawScore + 0.05 + ((rankRatio - 0.7) / 0.3) * 0.12);
+        } else if (rankRatio < 0.35 && semanticScore < 0.78 && graphScore === 0) {
+          rawScore = Math.max(0, rawScore - 0.11);
+        }
+      } else if (Number(cand.popularityScore ?? 0) >= 20) {
+        rawScore = Math.min(1, rawScore + 0.08);
+      }
     }
 
     const hasStrongSignal =
@@ -1261,9 +1296,19 @@ export function computeSimilarSitesForTarget(
   const keptByTitle = new Map<string, SimilarSiteMatch>();
   const keptByAlias = new Map<string, SimilarSiteMatch>();
 
+  // 实体名归一：去掉括号出品后缀与斜杠别名（如「閃剪 / 度加剪辑 (百度出品)」→ ["閃剪", "度加剪辑"]）
+  const extractEntityKeys = (rawTitle: string): string[] => {
+    const stripped = (rawTitle || "").replace(/[（(][^）)]*[）)]/g, "").trim();
+    const parts = stripped.split(/[\/|｜·]/).map((p) => p.replace(/\s+/g, "").toLowerCase()).filter((p) => p.length >= 2);
+    const full = stripped.replace(/\s+/g, "").toLowerCase();
+    return Array.from(new Set(full.length >= 2 ? [full, ...parts] : parts));
+  };
+
   for (const row of allScored) {
+    const entityKeys = extractEntityKeys(row.site.title);
     const existing =
       (row._normTitle ? keptByTitle.get(row._normTitle) : undefined) ??
+      entityKeys.map((k) => keptByTitle.get(k)).find(Boolean) ??
       (row._isAliasGrouped ? keptByAlias.get(row._aliasGroup) : undefined);
     if (existing) {
       if (row.displayTarget && row.displayTarget !== existing.displayTarget) {
@@ -1277,6 +1322,7 @@ export function computeSimilarSitesForTarget(
     const { _normTitle, _aliasGroup, _isAliasGrouped, ...clean } = row;
     deduped.push(clean);
     if (_normTitle) keptByTitle.set(_normTitle, clean);
+    for (const k of entityKeys) keptByTitle.set(k, clean);
     if (_isAliasGrouped) keptByAlias.set(_aliasGroup, clean);
   }
 

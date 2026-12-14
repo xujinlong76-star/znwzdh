@@ -81,6 +81,8 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { SiteFavicon } from '@/components/site-favicon'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
+import { SitePromptTemplates } from '@/components/site-prompt-templates'
+import { getFacetOptionLabel } from '@navhub/core'
 import type { SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
@@ -145,10 +147,86 @@ const RELATION_TYPE_LABEL: Record<string, { label: string; color: string; bg: st
 }
 
 const FACET_LABELS: Record<string, { label: string; icon: LucideIcon }> = {
-  pricing: { label: '付费模式', icon: DollarSign },
-  platform: { label: '运行平台', icon: Laptop },
-  form: { label: '形态架构', icon: Box },
-  language: { label: '界面语言', icon: Globe },
+  access: { label: '访问', icon: Globe },
+  pricing: { label: '收费', icon: DollarSign },
+  platform: { label: '平台', icon: Laptop },
+  form: { label: '形态', icon: Box },
+  lang: { label: '语言', icon: Globe },
+  language: { label: '语言', icon: Globe },
+  scene: { label: '场景', icon: Tag },
+}
+
+const HUMAN_FACET_FALLBACK: Record<string, Record<string, string>> = {
+  access: {
+    cn_direct: '国内直连',
+    overseas: '需海外网络',
+    proxy_needed: '需海外网络',
+  },
+  lang: {
+    zh: '中文友好',
+    en: '英文界面',
+    multilingual: '多语言',
+  },
+  pricing: {
+    free: '基础免费',
+    freemium: '免费增值',
+    open_source: '开源免费',
+    paid: '商业付费',
+  },
+  scene: {
+    efficiency: '办公效率',
+    office: '办公效率',
+    dev: '开发编程',
+    ai: 'AI 智能',
+    design: '设计创意',
+    content: '内容创作',
+    writing: '写作创作',
+    research: '学术调研',
+    study: '学习科研',
+    media: '影音娱乐',
+    life: '生活实用',
+  },
+}
+
+/** 将数据库原始分面枚举译为人话标签，过滤未知项与非开发类目里误标的 scene:dev */
+function formatHumanFacets(
+  facets: Record<string, string[]> | undefined,
+  categorySlug?: string | null,
+): Array<{ key: string; icon: LucideIcon; text: string }> {
+  if (!facets) return []
+  const isDevCategory = /(dev|code|backend|frontend|cloud|infra|ops|algo|security|ai-coding|github)/i.test(
+    categorySlug ?? '',
+  )
+  const out: Array<{ key: string; icon: LucideIcon; text: string }> = []
+  const seenText = new Set<string>()
+
+  const priorityOrder = ['access', 'pricing', 'lang', 'language', 'platform', 'form', 'scene']
+  const keys = [
+    ...priorityOrder.filter((k) => k in facets),
+    ...Object.keys(facets).filter((k) => !priorityOrder.includes(k)),
+  ]
+
+  for (const fKey of keys) {
+    const vals = facets[fKey]
+    if (!Array.isArray(vals)) continue
+    const fMeta = FACET_LABELS[fKey] || { label: fKey, icon: Tag }
+    for (const raw of vals) {
+      const v = String(raw).trim()
+      if (!v || v === 'unknown') continue
+      if (fKey === 'scene' && v === 'dev' && !isDevCategory) continue
+      const normalizedKey = fKey === 'lang' ? 'language' : fKey
+      const human =
+        HUMAN_FACET_FALLBACK[fKey]?.[v] ??
+        getFacetOptionLabel(normalizedKey, v) ??
+        v
+      // 避免把未翻译的原始英文枚举（如 cn_direct）裸露给用户
+      if (/^[a-z]+_[a-z_]+$/.test(human)) continue
+      if (seenText.has(human)) continue
+      seenText.add(human)
+      out.push({ key: `${fKey}_${v}`, icon: fMeta.icon, text: human })
+    }
+  }
+  return out.slice(0, 6)
 }
 
 /** 域名：解析失败就原样返回，绝不因为脏 URL 把整页打挂 */
@@ -648,7 +726,7 @@ export function SiteDetailView({
     </div>
   )
 
-  const hasFacets = site.facets && Object.keys(site.facets).length > 0
+  const humanFacets = formatHumanFacets(site.facets, category?.slug)
   const healthState = siteHealthState(site.health)
   // 反爬状态（401/403/429）不等于站点下线：详情页只报 HTTP 码会被读成「打不开」，
   // 这一句把「我们被拒绝」和「站点不可用」分开（口径与 /search 的 broken 分区一致）。
@@ -660,17 +738,16 @@ export function SiteDetailView({
   const checkedDay = formatArchiveDay(site.health?.lastCheckedAt)
   const archivedForDays = serverArchivedForDays
   /**
-   * 条目来源：库里是 `seed` / `submit` / 其它自由值。
-   * 只翻译有确定含义的两个，其余原样显示——不猜、不美化。
+   * 条目来源：隐藏内部爬虫/导入标识（navsphere / plugin:*），只呈现面向用户的人话来源。
    */
   const sourceLabel =
-    site.source === 'seed'
-      ? '官方整理收录'
+    site.source === 'seed' || site.source === 'navsphere' || (site.source ?? '').startsWith('plugin:')
+      ? '山羊胡整理收录'
       : site.source === 'submit'
         ? '用户投稿'
-        : (site.source ?? '').trim() || null
+        : null
 
-  const isDeadLink = site.status === 'broken' || (livePing && !livePing.reachable)
+  const isDeadLink = site.status === 'broken' || (livePing && livePing.quality === 'unreachable')
   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
   // 用户看到的是收录时样子的页面，而不是站下线/改版后的最新快照。
   // 没有收录时间时回落到 `*`（最新快照）。
@@ -724,136 +801,89 @@ export function SiteDetailView({
         {/* 降级提示 */}
         {notice && <HubDegradedNotice notice={notice} onRetry={reload} />}
 
-        {/* 核心站点展板（对齐市场轮展板语言：market-hero + 光斑 + 水印图标） */}
-        <div className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-6 sm:p-8 shadow-xs space-y-6">
+        {/* 第 1 屏：15 秒左右双栏决策卡（左 65% 决策+主 CTA 首屏直达，右 35% 紧凑 16:10 预览+点击放大） */}
+        <div
+          data-testid="site-hero-decision-card"
+          className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-5 sm:p-7 shadow-xs"
+        >
           <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 bg-primary/10 rounded-full blur-3xl" />
-          <div aria-hidden className="mt-0! pointer-events-none absolute -left-20 bottom-0 w-48 h-48 bg-sky-400/10 rounded-full blur-3xl" />
-          <Globe
-            aria-hidden
-            strokeWidth={1}
-            className="mt-0! pointer-events-none absolute right-6 top-16 hidden sm:block w-14 h-14 text-border/70"
-          />
-          <div className="flex flex-col sm:flex-row items-start gap-5">
-            <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-muted/60 border border-border/60 p-2 flex items-center justify-center overflow-hidden shadow-2xs">
-              <SiteFavicon
-                title={site.title}
-                url={site.url}
-                icon={site.iconKey ?? undefined}
-                eager
-                className="w-full h-full object-contain rounded-xl"
-              />
-            </div>
-            <div className="flex-1 min-w-0 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
-                  {site.title}
-                </h1>
-                <div className="flex flex-wrap items-center gap-2">
-                  {healthState && (
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${healthPillClass(healthState)}`}
-                      title={siteHealthTitle(site.health) ?? '服务端最新巡检结果'}
-                    >
-                      <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} />
-                      <span>{healthState.label}</span>
-                    </span>
-                  )}
-                  {healthHistory.length >= 2 && (
-                    <HealthSparkline checks={healthHistory} />
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleLivePing}
-                    disabled={pinging}
-                    className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
-                    title={
-                      livePing?.error
-                        ? `${livePing.error}（点击重新测速）`
-                        : '点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟'
-                    }
-                  >
-                    {pinging ? (
-                      <>
-                        <Loader2 className="w-3 h-3 animate-spin text-primary" />
-                        <span>测速中…</span>
-                      </>
-                    ) : livePing ? (
-                      <>
-                        <span
-                          className={cn(
-                            'w-2 h-2 rounded-full',
-                            // 配色走 Token（同健康徽点一档：success/info/pinned/muted/destructive）
-                            livePing.quality === 'fast' && 'bg-success',
-                            livePing.quality === 'normal' && 'bg-info',
-                            livePing.quality === 'slow' && 'bg-pinned',
-                            livePing.quality === 'restricted' && 'bg-muted-foreground',
-                            livePing.quality === 'unreachable' && 'bg-destructive',
-                          )}
-                        />
-                        <span
-                          className={
-                            livePing.reachable
-                              ? 'text-foreground font-medium'
-                              : livePing.quality === 'restricted'
-                                ? 'text-muted-foreground font-medium'
-                                : 'text-destructive-text font-medium'
-                          }
-                        >
-                          本机实测: {livePing.label}
-                        </span>
-                        <RefreshCw className="w-2.5 h-2.5 ml-0.5 opacity-60 hover:opacity-100" />
-                      </>
-                    ) : (
-                      <>
-                        <Activity className="w-3 h-3 text-muted-foreground" />
-                        <span>本机测速</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
+          <div aria-hidden className="mt-0! pointer-events-none absolute -left-20 bottom-0 w-48 h-48 bg-sky-info/10 rounded-full blur-3xl" />
 
-              <div className="flex items-center gap-2">
-                <a
-                  href={safeHref(site.url)}
-                  target="_blank"
-                  rel={externalRel}
-                  className="inline-block min-h-6 py-1 text-xs sm:text-sm text-primary hover:underline break-all font-mono"
-                >
-                  {site.url}
-                </a>
-                <button
-                  onClick={handleCopyUrl}
-                  aria-label={
-                    copyFeedback.state === 'copied'
-                      ? '已复制链接'
-                      : copyFeedback.state === 'failed'
-                        ? '复制失败，请手动选中链接复制'
-                        : '复制链接'
-                  }
-                  title={
-                    copyFeedback.state === 'copied'
-                      ? '已复制'
-                      : copyFeedback.state === 'failed'
-                        ? `复制失败：${copyFeedback.reason}`
-                        : '复制链接'
-                  }
-                  className={cn(
-                    'text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
-                    copyFeedback.state === 'failed' && 'text-destructive-text hover:text-destructive-text',
-                  )}
-                >
-                  {copyFeedback.state === 'copied' ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
-                  ) : copyFeedback.state === 'failed' ? (
-                    <X className="w-3.5 h-3.5 text-destructive-text" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                  <span role="status" className="sr-only">
-                    {copyFeedback.reason ?? ''}
-                  </span>
-                </button>
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)] gap-6 items-start">
+            {/* 左侧决策区：标题、一句话定位、人话 4 维门槛徽章与首屏主 CTA */}
+            <div className="min-w-0 space-y-4">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-muted/60 border border-border/60 p-2 flex items-center justify-center overflow-hidden shadow-2xs">
+                  <SiteFavicon
+                    title={site.title}
+                    url={site.url}
+                    icon={site.iconKey ?? undefined}
+                    eager
+                    className="w-full h-full object-contain rounded-xl"
+                  />
+                </div>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+                      {site.title}
+                    </h1>
+                    {healthState && (
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-mono text-xs border ${healthPillClass(healthState)}`}
+                        title={siteHealthTitle(site.health) ?? '服务端最新巡检结果'}
+                      >
+                        <span className={cn('w-2 h-2 rounded-full', healthDotClass(healthState))} />
+                        <span>{healthState.label}</span>
+                      </span>
+                    )}
+                    {healthHistory.length >= 2 && (
+                      <HealthSparkline checks={healthHistory} />
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <a
+                      href={safeHref(site.url)}
+                      target="_blank"
+                      rel={externalRel}
+                      className="inline-block min-h-6 py-0.5 text-xs sm:text-sm text-primary hover:underline break-all font-mono"
+                    >
+                      {site.url}
+                    </a>
+                    <button
+                      onClick={handleCopyUrl}
+                      aria-label={
+                        copyFeedback.state === 'copied'
+                          ? '已复制链接'
+                          : copyFeedback.state === 'failed'
+                            ? '复制失败，请手动选中链接复制'
+                            : '复制链接'
+                      }
+                      title={
+                        copyFeedback.state === 'copied'
+                          ? '已复制'
+                          : copyFeedback.state === 'failed'
+                            ? `复制失败：${copyFeedback.reason}`
+                            : '复制链接'
+                      }
+                      className={cn(
+                        'text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer',
+                        copyFeedback.state === 'failed' && 'text-destructive-text hover:text-destructive-text',
+                      )}
+                    >
+                      {copyFeedback.state === 'copied' ? (
+                        <Check className="w-3.5 h-3.5 text-success-foreground" />
+                      ) : copyFeedback.state === 'failed' ? (
+                        <X className="w-3.5 h-3.5 text-destructive-text" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span role="status" className="sr-only">
+                        {copyFeedback.reason ?? ''}
+                      </span>
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {site.description && (
@@ -862,35 +892,122 @@ export function SiteDetailView({
                 </p>
               )}
 
-              {/* 正交分面属性胶囊 (Phase 2) */}
-              {hasFacets && (
-                <div className="pt-2 flex flex-wrap items-center gap-2 border-t border-border/40 mt-3">
-                  {Object.entries(site.facets!).map(([fKey, vals]) => {
-                    const fMeta = FACET_LABELS[fKey] || { label: fKey, icon: Tag }
-                    const FIcon = fMeta.icon
-                    return vals.map((v) => (
+              {/* 人话化门槛徽章 + 本机测速胶囊（严禁暴露数据库枚举 key 与未翻译英文值） */}
+              <div className="flex flex-wrap items-center gap-1.5" data-testid="site-human-facets">
+                {humanFacets.map((f) => {
+                  const FIcon = f.icon
+                  return (
+                    <span
+                      key={f.key}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-background/85 text-foreground border border-border/70 shadow-2xs"
+                    >
+                      <FIcon className="w-3 h-3 text-muted-foreground shrink-0" aria-hidden />
+                      <span>{f.text}</span>
+                    </span>
+                  )
+                })}
+                <button
+                  type="button"
+                  onClick={handleLivePing}
+                  disabled={pinging}
+                  className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono border border-border/70 bg-background/80 hover:bg-muted/70 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+                  title={
+                    livePing?.error
+                      ? `${livePing.error}（点击重新测速）`
+                      : '点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟'
+                  }
+                >
+                  {pinging ? (
+                    <>
+                      <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                      <span>测速中…</span>
+                    </>
+                  ) : livePing ? (
+                    <>
                       <span
-                        key={`${fKey}_${v}`}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-secondary/80 text-secondary-foreground border border-border/60 shadow-2xs"
+                        className={cn(
+                          'w-2 h-2 rounded-full',
+                          livePing.quality === 'fast' && 'bg-success',
+                          livePing.quality === 'normal' && 'bg-info',
+                          livePing.quality === 'slow' && 'bg-pinned',
+                          livePing.quality === 'restricted' && 'bg-muted-foreground',
+                          livePing.quality === 'unreachable' && 'bg-destructive',
+                        )}
+                      />
+                      <span
+                        className={
+                          livePing.reachable
+                            ? 'text-foreground font-medium'
+                            : livePing.quality === 'restricted'
+                              ? 'text-muted-foreground font-medium'
+                              : 'text-destructive-text font-medium'
+                        }
                       >
-                        <FIcon className="w-3 h-3 text-muted-foreground" />
-                        <span className="text-muted-foreground">{fMeta.label}:</span>
-                        <span className="font-semibold text-foreground">{v}</span>
+                        本机实测: {livePing.label}
                       </span>
-                    ))
-                  })}
-                </div>
-              )}
+                      <RefreshCw className="w-2.5 h-2.5 ml-0.5 opacity-60 hover:opacity-100" />
+                    </>
+                  ) : (
+                    <>
+                      <Activity className="w-3 h-3 text-muted-foreground" />
+                      <span>本机测速</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* 首屏核心动作栏：主 CTA 稳居首屏零滚动直达 */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold rounded-xl">
+                  <a href={safeHref(site.url)} target="_blank" rel={externalRel}>
+                    <span>立即直达官方主站</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </Button>
+                <FavoriteButton
+                  site={{
+                    siteId: site.id,
+                    title: site.title,
+                    href: site.url,
+                    icon: site.iconKey ?? undefined,
+                    description: site.description ?? undefined,
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCopyMarkdown}
+                  className="h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs rounded-xl cursor-pointer"
+                  title="复制为 Markdown 引用格式：[标题](网址) - 简介"
+                  aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
+                >
+                  {mdCopyFeedback.state === 'copied' ? (
+                    <Check className="w-3.5 h-3.5 text-success-foreground" />
+                  ) : (
+                    <FileText className="w-3.5 h-3.5 text-muted-foreground" />
+                  )}
+                  <span>{mdCopyFeedback.state === 'copied' ? '已复制引用' : '复制 Markdown'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={openReportDialog}
+                  className="h-9 text-xs px-2.5 gap-1.5 font-medium rounded-xl cursor-pointer text-muted-foreground hover:text-foreground"
+                  aria-label="报告本站信息有误"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>信息有误</span>
+                </Button>
+              </div>
 
               {/* 话题标签 */}
               {site.tags && site.tags.length > 0 && (
-                <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   {site.tags.map((t) => {
                     const chipClass =
-                      'inline-flex min-h-6 items-center text-xs px-2.5 py-0.5 rounded-full bg-muted/80 border border-border/50 transition-colors'
-                    // 非 active 站点（broken/pending/archived）的标签不会被计入标签页的存活站点数，
-                    // 因此 `/tags/<slug>` 会走 notFound() 变成真 404。详情页仍可访问这类站点，
-                    // 这里把标签降级为纯文本，避免把用户送进 404（实测 CodePen / Grok 两例）。
+                      'inline-flex min-h-6 items-center text-[11px] px-2.5 py-0.5 rounded-full bg-muted/75 border border-border/50 text-muted-foreground transition-colors'
                     if (site.status && site.status !== 'active') {
                       return (
                         <span key={t} className={cn(chipClass, 'cursor-default')}>
@@ -911,77 +1028,21 @@ export function SiteDetailView({
                 </div>
               )}
             </div>
-          </div>
 
-          {/* 站点截图槽（U-5）：有真图渲染真图，无图真实占位（图标+暂无截图） */}
-          <SiteScreenshot
-            title={site.title}
-            url={site.url}
-            iconKey={site.iconKey ?? null}
-            screenshotKey={site.screenshotKey ?? null}
-          />
-
-          {/* 操作按钮栏 */}
-          <div className="pt-4 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* 2026-12-01 移动端修复：这一组按钮原本 nowrap，390px 下第 4 个
-                  「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
-                  （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
-                  改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
-              <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
-                <a href={safeHref(site.url)} target="_blank" rel={externalRel}>
-                  <span>立即直达官方主站</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleCopyMarkdown}
-                className="h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
-                title="复制为 Markdown 引用格式：[标题](网址) - 简介"
-                aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
-              >
-                {mdCopyFeedback.state === 'copied' ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-500" />
-                ) : (
-                  <FileText className="w-3.5 h-3.5 text-muted-foreground" />
-                )}
-                <span>{mdCopyFeedback.state === 'copied' ? '已复制引用' : '复制 Markdown'}</span>
-              </Button>
-              <FavoriteButton
-                site={{
-                  siteId: site.id,
-                  title: site.title,
-                  href: site.url,
-                  icon: site.iconKey ?? undefined,
-                  description: site.description ?? undefined,
-                }}
+            {/* 右侧紧凑预览区：16:10 缩略图 + 悬停放大镜 Lightbox */}
+            <div className="w-full space-y-2">
+              <SiteScreenshot
+                title={site.title}
+                url={site.url}
+                iconKey={site.iconKey ?? null}
+                screenshotKey={site.screenshotKey ?? null}
               />
-              {/* 纠错上报（升级第 10 条）：站内按钮，不是外链；零门槛，匿名可报 */}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={openReportDialog}
-                className="h-9 text-xs px-3 gap-1.5 font-medium cursor-pointer"
-                aria-label="报告本站信息有误"
-              >
-                <Flag className="w-3.5 h-3.5 text-muted-foreground" />
-                <span>信息有误</span>
-              </Button>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
-              {(site.visitCount ?? 0) > 0 && (
-                <>
-                  <Activity className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>{site.visitCount} 次点击</span>
-                </>
-              )}
-              {site.health?.lastCheckedAt && (
-                <span>· 巡检时间: {new Date(site.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}</span>
-              )}
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono px-0.5">
+                <span>{(site.visitCount ?? 0) > 0 ? `${site.visitCount} 次访问` : safeHostname(site.url)}</span>
+                {site.health?.lastCheckedAt && (
+                  <span>巡检: {new Date(site.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}</span>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1083,7 +1144,16 @@ export function SiteDetailView({
           </DialogContent>
         </Dialog>
 
-        {/* 划线批注：只对本地已有的标题 / 简介划线，不抓站外正文。 */}
+        {/* 第 3 屏：开箱即用实战 Prompt + 我的个人使用备忘与划线批注 */}
+        <SitePromptTemplates
+          siteTitle={site.title}
+          siteUrl={site.url}
+          categoryTitle={category?.title ?? null}
+          tags={site.tags}
+          description={site.description ?? null}
+          externalRel={externalRel}
+        />
+
         <SaveAnnotationPanel
           siteId={site.id}
           siteTitle={site.title}
@@ -1128,109 +1198,12 @@ export function SiteDetailView({
           </div>
         )}
 
-        {/* 收录档案：详情页此前只有标题 + 一句话简介（生产集中位数 23 字），
-            正文几乎全是链接列表。这里用库里**已有的事实字段**补出可读正文
-            （域名 / 分类 / 标签 / 收录时间 / 巡检状态），既是用户判断"这站靠不靠谱"
-            的依据，也是页面唯一的原创文本来源。
-            严禁写「最好 / 必备 / 第一」这类无数据支撑的形容——红线与 V3 同源。 */}
-        <section
-          aria-labelledby="site-archive-heading"
-          className="rounded-xl border border-border/70 bg-card/60 px-3.5 py-3 space-y-2.5"
-        >
-          <h2 id="site-archive-heading" className="text-sm font-bold text-foreground">
-            收录档案
-          </h2>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-            <div className="flex gap-2 min-w-0">
-              <dt className="text-muted-foreground shrink-0">官网</dt>
-              <dd className="font-mono truncate" title={site.url}>{safeHostname(site.url)}</dd>
-            </div>
-            <div className="flex gap-2 min-w-0">
-              <dt className="text-muted-foreground shrink-0">所属分类</dt>
-              <dd className="truncate">
-                {category && canLinkCategory ? (
-                  <Link href={`/category/${encodeURIComponent(category.slug)}`} className="hover:text-primary hover:underline">
-                    {category.title}
-                  </Link>
-                ) : (
-                  category?.title ?? '未分类'
-                )}
-              </dd>
-            </div>
-            {createdDay && (
-              <div className="flex gap-2">
-                <dt className="text-muted-foreground shrink-0">收录时间</dt>
-                <dd>
-                  {createdDay}
-                  {archivedForDays !== null ? ` · 已收录 ${archivedForDays} 天` : ''}
-                </dd>
-              </div>
-            )}
-            {sourceLabel && (
-              <div className="flex gap-2">
-                <dt className="text-muted-foreground shrink-0">收录来源</dt>
-                <dd>{sourceLabel}</dd>
-              </div>
-            )}
-            {site.titleEn && (
-              <div className="flex gap-2 min-w-0">
-                <dt className="text-muted-foreground shrink-0">英文名</dt>
-                <dd className="truncate">{site.titleEn}</dd>
-              </div>
-            )}
-            {checkedDay && (
-              <div className="flex gap-2">
-                <dt className="text-muted-foreground shrink-0">最近巡检</dt>
-                <dd>
-                  {checkedDay}
-                  {site.health?.httpStatus ? ` · HTTP ${site.health.httpStatus}` : ''}
-                </dd>
-              </div>
-            )}
-          </dl>
-          {botBlocked && healthState ? (
-            <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">
-              最近一次巡检：{healthState.label}——对方站点拒绝了自动访问（反爬、登录墙或按 IP 限流），
-              不代表站点无法打开。点「立即直达」通常仍可正常访问，巡检恢复后本条会自动更新。
-            </p>
-          ) : null}
-          {/*
-            这一段**刻意不复述标题、简介与标签**——它们在首屏卡片与标签区已经出现，
-            重复一遍只是把字数刷上去，对读者和搜索引擎都没有增量。
-            这里只写页面上别处没有的事实：站内位置、收录时长、巡检状态、条目来源。
-          */}
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {site.title} 位于「{category?.title ?? '未分类'}」分类
-            {categoryCount > 1 ? (
-              <>，该分类下另有 {categoryCount - 1} 个同类条目</>
-            ) : hasRelatedSection ? (
-              <>，下方有同类站点</>
-            ) : (
-              ''
-            )}
-            {/*
-              N7：按钮只在相关区（滚动目标）实际存在时出现，条件与相关区渲染
-              条件同源（hasRelatedSection），不再只看 categoryCount > 1。
-              档案句只陈述「同类条目」的分类成员数，不再暗示这 N 个全部可比——
-              只有已收藏的候选才能勾选（见按钮 title 与各卡片的 pick-state）。
-            */}
-            {hasRelatedSection && (
-              <button
-                type="button"
-                onClick={scrollToRelated}
-                className="inline-block min-h-6 py-0.5 text-primary hover:underline"
-                title="去相关站点区勾选同类站点，横向对比（不用登录）"
-              >
-                可横向对比
-              </button>
-            )}
-            {archivedForDays !== null ? `；本条自 ${createdDay} 收录，已维护 ${archivedForDays} 天` : ''}
-            {checkedDay
-              ? `。最近一次可达性巡检于 ${checkedDay} 完成${site.health?.httpStatus ? `，返回 HTTP ${site.health.httpStatus}` : ''}`
-              : ''}
-            {sourceLabel ? `；条目来源为${sourceLabel}` : ''}。
-          </p>
-        </section>
+        {/* 反爬提示（仅在巡检命中 401/403/429 时轻量说明，避免用户误判站点失效） */}
+        {botBlocked && healthState ? (
+          <div className="rounded-xl border border-pinned/40 bg-pinned/10 px-4 py-2.5 text-xs leading-relaxed text-pinned-foreground">
+            最近一次巡检：{healthState.label}——对方站点拦截了自动巡检（反爬或登录墙），不代表站点无法打开，点「立即直达」通常仍可正常访问。
+          </div>
+        ) : null}
 
         {/* 关系网络降级提示：此前中枢不可用时 relations 静默为空，
             与「该站点确实没有平替/生态关系」无法区分 */}
@@ -1521,191 +1494,172 @@ export function SiteDetailView({
           siteUrl={site.url}
         />
 
-        {/* 相关站点：服务端下发的站内 /site 内链（爬虫可见），
-            与客户端 KNN 外链推荐分开——前者补内链图，后者做发现。
-            分类只有自己 1 条时退回父分类子树或全站清单，避免整块消失后
-            详情页一条可爬的 /site 内链都不剩。 */}
-        {(relatedCandidates.length > 0 || (category && canLinkCategory)) && (
-          <section aria-labelledby="related-sites-heading" className="space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2
-                id="related-sites-heading"
-                className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground"
-              >
-                <LayoutGrid className="w-4 h-4 text-sky-500" />
-                <span>{relatedScope === 'similar' ? '相似站点推荐' : relatedScope === 'parent' ? '同类目站点' : relatedScope === 'more' ? '更多站点' : '同分类站点'}</span>
-              </h2>
-              <div className="flex items-center gap-2">
-                {relatedCandidates.length > initialRelated.length && (
-                  <span className="text-xs text-muted-foreground shrink-0">含共享标签相似</span>
-                )}
-                {relatedLabel && (
-                  <span className="text-xs text-muted-foreground font-mono truncate">{relatedLabel}</span>
-                )}
-              </div>
-            </div>
-            {/* N5：pick 栏与平替区、兜底平替区共用 renderComparePickBar，同一份 */}
-            {relatedCandidates.length > 0 && renderComparePickBar()}
-            {relatedCandidates.length > 0 && (
-              <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-                {relatedCandidates.map((s) => (
-                  <li
-                    key={s.id}
-                    className={cn(
-                      'rounded-xl border border-border/70 bg-card p-3.5 hover:border-sky-500/40 transition-all shadow-2xs',
-                      comparePicked.includes(s.id) && 'border-primary ring-1 ring-primary/40 bg-primary/5',
+        {/* 次级目录与图谱索引折叠区：保持 SSR /site/ 内链与多选对比能力完好，同时避免与上方权威平替引擎视觉打架 */}
+        {(relatedCandidates.length > 0 || (category && canLinkCategory) || similar.length > 0) && (
+          <details className="group rounded-2xl border border-border/70 bg-card/60 px-4 py-3.5 space-y-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs sm:text-sm font-semibold text-foreground select-none">
+              <span className="inline-flex items-center gap-2">
+                <LayoutGrid className="w-4 h-4 text-sky-info-foreground" aria-hidden />
+                <span>展开更多同分类目录与向量图谱索引（{relatedCandidates.length + similar.length} 项 · 支持跨站勾选对比）</span>
+              </span>
+              <span className="text-[11px] font-normal text-muted-foreground group-open:hidden">点击展开</span>
+              <span className="text-[11px] font-normal text-muted-foreground hidden group-open:inline">点击收起</span>
+            </summary>
+
+            <div className="space-y-6 pt-2">
+              {(relatedCandidates.length > 0 || (category && canLinkCategory)) && (
+                <section aria-labelledby="related-sites-heading" className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2
+                      id="related-sites-heading"
+                      className="text-sm font-bold flex items-center gap-2 text-foreground"
+                    >
+                      <LayoutGrid className="w-4 h-4 text-sky-info-foreground" />
+                      <span>{relatedScope === 'similar' ? '同主题索引站点' : relatedScope === 'parent' ? '同类目站点' : relatedScope === 'more' ? '更多站点' : '同分类站点'}</span>
+                    </h2>
+                    {relatedLabel && (
+                      <span className="text-xs text-muted-foreground font-mono truncate">{relatedLabel}</span>
                     )}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Link
-                        href={`/site/${encodeURIComponent(s.id)}`}
-                        className="flex min-w-0 flex-1 items-center gap-3 group"
-                      >
-                        <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
-                          <SiteFavicon
-                            title={s.title}
-                            url={s.url}
-                            icon={s.iconKey ?? undefined}
-                            className="w-full h-full object-contain rounded"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-xs sm:text-sm font-semibold truncate group-hover:text-primary transition-colors">
-                            {s.title}
-                          </div>
-                          {s.description && (
-                            <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                              {s.description}
-                            </div>
+                  </div>
+                  {relatedCandidates.length > 0 && renderComparePickBar()}
+                  {relatedCandidates.length > 0 && (
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                      {relatedCandidates.map((s) => (
+                        <li
+                          key={s.id}
+                          className={cn(
+                            'rounded-xl border border-border/70 bg-card p-3 hover:border-primary/40 transition-all shadow-2xs',
+                            comparePicked.includes(s.id) && 'border-primary ring-1 ring-primary/40 bg-primary/5',
                           )}
-                        </div>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleToggleComparePick(s.id)
-                        }}
-                        aria-pressed={comparePicked.includes(s.id)}
-                        aria-label={`加入对比：${s.title}`}
-                        title={
-                          comparePicked.includes(s.id) ? '已加入对比，点击取消' : '加入对比（不用登录）'
-                        }
-                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
-                      >
-                        {comparePicked.includes(s.id) ? (
-                          <CheckSquare className="w-4 h-4 text-primary" />
-                        ) : (
-                          <Square className="w-4 h-4 text-muted-foreground" />
-                        )}
-                      </button>
-                      <a
-                        href={safeHref(s.url)}
-                        target="_blank"
-                        rel={externalRel}
-                        aria-label={`访问 ${s.title} 官网`}
-                        className="text-muted-foreground hover:text-primary p-1"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {relatedCategory && (
-              <Link
-                href={`/category/${encodeURIComponent(relatedCategory.slug)}`}
-                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-              >
-                浏览全部 {relatedCategory.count} 个「{relatedCategory.title}」站点
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            )}
-          </section>
-        )}
-
-        {/* 关联技术视频频道一键联动 */}
-        <section aria-label="相关精选技术视频" className="rounded-2xl border border-blue-500/25 bg-blue-500/5 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-700 dark:text-blue-400 flex items-center justify-center shrink-0">
-              <MonitorPlay className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-foreground truncate">
-                想深入学习「{site.title}」？
-              </div>
-              <div className="text-xs text-muted-foreground truncate mt-0.5">
-                在精选技术视频库中检索相关实战视频与核心原理解析课程
-              </div>
-            </div>
-          </div>
-          <Link
-            href={`/videos?q=${encodeURIComponent(site.title)}`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-all shadow-2xs self-start sm:self-auto"
-          >
-            <span>搜索相关教程</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </section>
-
-        {/* 向量图谱相似推荐 (KNN) */}
-        {similar.length > 0 && (
-          <div className="space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <span>向量图谱相似站点推荐 (KNN)</span>
-              </h2>
-              <span className="text-xs text-muted-foreground font-mono">{similar.length} 个推荐项</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-              {similar.map((s) => (
-                <div
-                  key={s.id}
-                  className="group relative rounded-xl border border-border/70 glass-surface subtle-mesh p-3.5 transition-all hover:shadow-md hover:border-primary/40 hover:-translate-y-0.5 flex flex-col justify-between"
-                >
-                  <div className="flex items-center gap-2">
-                    <Link
-                      href={`/site/${encodeURIComponent(s.id)}`}
-                      className="flex min-w-0 flex-1 items-center gap-3 group"
-                    >
-                      <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
-                        <SiteFavicon
-                          title={s.title}
-                          url={s.url}
-                          icon={s.iconKey ?? undefined}
-                          className="w-full h-full object-contain rounded"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs sm:text-sm font-semibold truncate group-hover:text-primary transition-colors">
-                          {s.title}
-                        </div>
-                        {s.description && (
-                          <div className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                            {s.description}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Link
+                              href={`/site/${encodeURIComponent(s.id)}`}
+                              className="flex min-w-0 flex-1 items-center gap-2.5 group"
+                            >
+                              <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
+                                <SiteFavicon
+                                  title={s.title}
+                                  url={s.url}
+                                  icon={s.iconKey ?? undefined}
+                                  className="w-full h-full object-contain rounded"
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-semibold truncate group-hover:text-primary transition-colors">
+                                  {s.title}
+                                </div>
+                                {s.description && (
+                                  <div className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
+                                    {s.description}
+                                  </div>
+                                )}
+                              </div>
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleToggleComparePick(s.id)
+                              }}
+                              aria-pressed={comparePicked.includes(s.id)}
+                              aria-label={`加入对比：${s.title}`}
+                              title={
+                                comparePicked.includes(s.id) ? '已加入对比，点击取消' : '加入对比（不用登录）'
+                              }
+                              className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
+                            >
+                              {comparePicked.includes(s.id) ? (
+                                <CheckSquare className="w-4 h-4 text-primary" />
+                              ) : (
+                                <Square className="w-4 h-4 text-muted-foreground" />
+                              )}
+                            </button>
+                            <a
+                              href={safeHref(s.url)}
+                              target="_blank"
+                              rel={externalRel}
+                              aria-label={`访问 ${s.title} 官网`}
+                              className="text-muted-foreground hover:text-primary p-1"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
                           </div>
-                        )}
-                      </div>
-                    </Link>
-                    <a
-                      href={safeHref(s.url)}
-                      target="_blank"
-                      rel={externalRel}
-                      aria-label={`访问 ${s.title} 官网`}
-                      className="text-muted-foreground hover:text-primary p-1 shrink-0"
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {relatedCategory && (
+                    <Link
+                      href={`/category/${encodeURIComponent(relatedCategory.slug)}`}
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                      浏览全部 {relatedCategory.count} 个「{relatedCategory.title}」站点
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
+                </section>
+              )}
+
+              {similar.length > 0 && (
+                <div className="space-y-3 pt-3 border-t border-border/50">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold flex items-center gap-2 text-foreground">
+                      <Sparkles className="w-4 h-4 text-primary" />
+                      <span>向量图谱延伸发现 (KNN)</span>
+                    </h2>
+                    <span className="text-xs text-muted-foreground font-mono">{similar.length} 项</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {similar.map((s) => (
+                      <div
+                        key={s.id}
+                        className="group relative rounded-xl border border-border/70 bg-card p-3 transition-all hover:border-primary/40 flex flex-col justify-between"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href={`/site/${encodeURIComponent(s.id)}`}
+                            className="flex min-w-0 flex-1 items-center gap-2.5 group"
+                          >
+                            <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
+                              <SiteFavicon
+                                title={s.title}
+                                url={s.url}
+                                icon={s.iconKey ?? undefined}
+                                className="w-full h-full object-contain rounded"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-xs font-semibold truncate group-hover:text-primary transition-colors">
+                                {s.title}
+                              </div>
+                              {s.description && (
+                                <div className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
+                                  {s.description}
+                                </div>
+                              )}
+                            </div>
+                          </Link>
+                          <a
+                            href={safeHref(s.url)}
+                            target="_blank"
+                            rel={externalRel}
+                            aria-label={`访问 ${s.title} 官网`}
+                            className="text-muted-foreground hover:text-primary p-1 shrink-0"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
+              )}
             </div>
-          </div>
+          </details>
         )}
 
-        {/* 跨生态精选视频推荐：连接工具与实战教程 */}
+        {/* 第 5 屏：按需渲染的实战教程（仅 1 条，消除此前两条重复的视频推广横幅） */}
         {relatedVideos.length > 0 ? (
           <section aria-labelledby="site-videos-heading" className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
@@ -1713,14 +1667,14 @@ export function SiteDetailView({
                 id="site-videos-heading"
                 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground"
               >
-                <MonitorPlay className="w-4 h-4 text-violet-500" />
-                <span>「{site.title}」相关实战视频与精品教程</span>
+                <MonitorPlay className="w-4 h-4 text-scene-ai-foreground" />
+                <span>站内已收录 {relatedVideos.length} 个「{site.title}」实战教程</span>
               </h2>
               <Link
                 href={`/videos?q=${encodeURIComponent(site.title)}`}
                 className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
               >
-                <span>在视频中心查看更多</span>
+                <span>查看更多教程</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -1732,12 +1686,10 @@ export function SiteDetailView({
                   href={safeHref(video.href) || `/videos?q=${encodeURIComponent(site.title)}`}
                   target="_blank"
                   rel={externalRel}
-                  className="group rounded-xl border border-border/70 bg-card overflow-hidden hover:border-violet-500/40 hover:shadow-md transition-all flex flex-col justify-between"
+                  className="group rounded-xl border border-border/70 bg-card overflow-hidden hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between"
                 >
                   <div className="relative aspect-video w-full bg-muted overflow-hidden">
                     {video.icon || video.mediaProxyIconUrl ? (
-                      // /api/videos?q=... 已下发预签名代理封面；B 站 hdslb 直链常被 ORB/403
-                      // 拦截成破图（与速览面板同口径），优先用代理、无代理再回落直链。
                       <img
                         src={video.mediaProxyIconUrl || (video.icon?.startsWith('//') ? `https:${video.icon}` : video.icon)}
                         alt={video.title}
@@ -1746,7 +1698,7 @@ export function SiteDetailView({
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-violet-500/5 text-violet-500/40">
+                      <div className="w-full h-full flex items-center justify-center bg-muted/60 text-muted-foreground">
                         <MonitorPlay className="w-10 h-10" />
                       </div>
                     )}
@@ -1774,28 +1726,88 @@ export function SiteDetailView({
               ))}
             </div>
           </section>
-        ) : (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">
-                <MonitorPlay className="w-4 h-4" />
-              </span>
-              <div className="min-w-0">
-                <span className="font-semibold text-foreground block text-sm">想看「{site.title}」的视频教程与实操演练？</span>
-                <span className="text-muted-foreground text-xs block truncate">
-                  本站技术视频库收录开发者视频、实操讲解与系统课程
+        ) : null}
+
+        {/* 底部极简单行档案元数据条（替代此前复读两遍的收录档案，隐藏 navsphere 内部来源） */}
+        <footer
+          aria-labelledby="site-archive-heading"
+          data-testid="site-minimal-archive-bar"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border/60 bg-muted/25 px-4 py-2.5 text-[11px] text-muted-foreground"
+        >
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+            <span id="site-archive-heading" className="font-semibold text-foreground">
+              收录档案
+            </span>
+            <span className="font-mono">{safeHostname(site.url)}</span>
+            {category && (
+              <>
+                <span className="text-border">·</span>
+                {canLinkCategory ? (
+                  <Link href={`/category/${encodeURIComponent(category.slug)}`} className="hover:text-primary hover:underline">
+                    {category.title}
+                  </Link>
+                ) : (
+                  <span>{category.title}</span>
+                )}
+              </>
+            )}
+            {createdDay && (
+              <>
+                <span className="text-border">·</span>
+                <span>
+                  收录于 {createdDay}
+                  {archivedForDays !== null ? `（已维护 ${archivedForDays} 天）` : ''}
                 </span>
-              </div>
-            </div>
+              </>
+            )}
+            {checkedDay && (
+              <>
+                <span className="text-border">·</span>
+                <span>
+                  最近巡检 {checkedDay}
+                  {site.health?.httpStatus ? ` · HTTP ${site.health.httpStatus}` : ''}
+                </span>
+              </>
+            )}
+            {sourceLabel && (
+              <>
+                <span className="text-border">·</span>
+                <span>{sourceLabel}</span>
+              </>
+            )}
+            {categoryCount > 1 && (
+              <>
+                <span className="text-border">·</span>
+                <span>该分类下另有 {categoryCount - 1} 个同类条目</span>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            {hasRelatedSection && (
+              <button
+                type="button"
+                onClick={scrollToRelated}
+                className="text-primary hover:underline cursor-pointer"
+                title="去相关站点区勾选同类站点，横向对比（不用登录）"
+              >
+                可横向对比
+              </button>
+            )}
             <Link
               href={`/videos?q=${encodeURIComponent(site.title)}`}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
+              className="hover:text-foreground hover:underline"
             >
-              <span>在视频中心检索相关资源</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              视频教程
             </Link>
+            <button
+              type="button"
+              onClick={openReportDialog}
+              className="hover:text-foreground hover:underline cursor-pointer"
+            >
+              反馈信息有误
+            </button>
           </div>
-        )}
+        </footer>
       </div>
       {/* U-7 对比托盘：跨页选择态在详情页也可见可达 */}
       <CompareTray />

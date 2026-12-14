@@ -1,22 +1,28 @@
 'use client'
 
 /**
- * 详情页首屏决策五件套（U-4/U-8）：价格 / 健康 / 名次 / 截图 / 适合谁
- * + 决策要点与 FAQ。全部信号来自中枢真实数据（/api/sites/:id/decision
- * 与站点自身字段），无数据格子明说「暂无…」，不拿占位冒充事实：
- * 截图无资产时是「图标 + 暂无截图」，不是假图。
- *
- * decision 为 null（中枢取数失败）时整块只渲染能从站点字段真实推出的
- * 部分（适合谁），其余格子明说「暂时取不到」，不把故障说成无数据。
+ * 站点真实能力体检与避坑档案（2026-12-14 深度升级）：
+ *   1. 移除与首屏截图自相矛盾的重复「暂无截图」占位槽；
+ *   2. 移除复读数据库字段的模板化「决策问答」视觉区块；
+ *   3. 升级为「核心指标条 + 真实能力与收费边界矩阵 + 一键避坑口碑票选」，
+ *      全部信号来自中枢真实数据与用户本机票选，不编造外部数据。
  */
-import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import {
+  CheckCircle2,
+  CircleDollarSign,
+  Globe,
+  Heart,
+  LineChart,
+  ShieldAlert,
+  Sparkles,
+  Trophy,
+  Users,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
-import { jsonLdScript } from '@/lib/seo/json-ld'
-import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
-  buildDecisionFaq,
   buildSuitabilityLine,
   platformLabelsOf,
   pricingDisplay,
@@ -25,6 +31,17 @@ import {
   type SiteDecision,
 } from '@/lib/site-decision'
 import type { HubSite } from '@/lib/navhub-api'
+
+const PITFALL_VOTE_OPTIONS = [
+  { key: 'cn_fast', label: '国内直连流畅', tone: 'positive' as const },
+  { key: 'free_enough', label: '免费额度够用', tone: 'positive' as const },
+  { key: 'core_strong', label: '核心能力靠谱', tone: 'positive' as const },
+  { key: 'login_wall', label: '需账号/手机登录', tone: 'warn' as const },
+  { key: 'member_upsell', label: '高级功能含会员', tone: 'warn' as const },
+  { key: 'slow_sometimes', label: '偶发响应偏慢', tone: 'warn' as const },
+] as const
+
+type PitfallVoteKey = (typeof PITFALL_VOTE_OPTIONS)[number]['key']
 
 function KitCell({
   icon,
@@ -40,14 +57,14 @@ function KitCell({
   muted?: boolean
 }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0">
+    <div className="rounded-xl border border-border/60 bg-background/70 px-3 py-2.5 min-w-0">
       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         {icon}
         <span>{label}</span>
       </div>
       <div
         className={cn(
-          'mt-1 text-sm font-semibold leading-snug break-words',
+          'mt-1 text-sm font-semibold leading-snug break-words tabular-nums',
           muted ? 'text-muted-foreground font-medium' : 'text-foreground',
         )}
       >
@@ -58,11 +75,37 @@ function KitCell({
   )
 }
 
-function screenshotSrc(key: string | null): string | null {
-  if (!key) return null
-  const v = key.trim()
-  if (/^https?:\/\//i.test(v) || v.startsWith('/')) return v
-  return null
+function buildPricingBoundaryDetail(rawPricing: string | null | undefined): {
+  headline: string
+  detail: string
+} {
+  switch (rawPricing) {
+    case 'open_source':
+      return {
+        headline: '开源免费',
+        detail: '遵循开源协议发布，核心能力可免费使用或自托管部署。',
+      }
+    case 'free':
+      return {
+        headline: '基础免费（以站方规则为准）',
+        detail: '基础核心能力可免费体验；部分商业平台的高级模型、高频额度或导出功能可能设会员档位。',
+      }
+    case 'freemium':
+      return {
+        headline: '免费增值（基础免费 · 高级含会员）',
+        detail: '日常基础使用免费，高阶配额、长文档深度导出或团队协作通常需开通会员/订阅。',
+      }
+    case 'paid':
+      return {
+        headline: '商业付费 / 订阅制',
+        detail: '完整功能需付费订阅或按量购买，建议先核实官网当前定价页。',
+      }
+    default:
+      return {
+        headline: '收费边界待核实',
+        detail: '站内尚未收录该站点的完整付费档位，请以官网最新说明为准。',
+      }
+  }
 }
 
 export function SiteDecisionKit({
@@ -78,16 +121,47 @@ export function SiteDecisionKit({
   alternatives: Array<{ title: string; href: string | null }>
 }) {
   const pricing = pricingDisplay(decision?.pricing ?? null)
+  const pricingCode = decision?.pricing?.value ?? site.facets?.pricing?.[0] ?? null
+  const pricingBoundary = buildPricingBoundaryDetail(pricingCode)
   const rank = rankDisplay(decision?.categoryRank ?? null)
   const healthState = siteHealthState(site.health)
   const trend = decision ? trendDisplay(decision.health) : null
+  const platformLabels = platformLabelsOf(site.facets)
   const suitability = buildSuitabilityLine({
     tags: site.tags ?? [],
     categoryTitle,
-    platformLabels: platformLabelsOf(site.facets),
+    platformLabels,
   })
-  const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
-  const faq = decision ? buildDecisionFaq(decision, { title: site.title }) : []
+
+  // 一键避坑票选（存本机浏览器，支持多选表态，零登录门槛）
+  const [selectedVotes, setSelectedVotes] = useState<PitfallVoteKey[]>([])
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(`navhub:pitfall-votes:${site.id}`)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed)) {
+          setSelectedVotes(parsed.filter((k): k is PitfallVoteKey => typeof k === 'string'))
+        }
+      } else {
+        setSelectedVotes([])
+      }
+    } catch {
+      setSelectedVotes([])
+    }
+  }, [site.id])
+
+  const toggleVote = (key: PitfallVoteKey) => {
+    setSelectedVotes((prev) => {
+      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+      try {
+        window.localStorage.setItem(`navhub:pitfall-votes:${site.id}`, JSON.stringify(next))
+      } catch {
+        // ignore storage quota
+      }
+      return next
+    })
+  }
 
   const healthValue = decision
     ? decision.health.ok === null
@@ -101,14 +175,47 @@ export function SiteDecisionKit({
         : '暂无巡检记录'))
     : '决策数据暂时取不到'
 
+  const accessVals = site.facets?.access ?? []
+  const accessSummary = accessVals.includes('cn_direct')
+    ? '国内网络可直连访问'
+    : accessVals.some((v) => v === 'overseas' || v === 'proxy_needed')
+      ? '通常需要海外网络环境'
+      : '建议点击右上角「本机测速」实测当前网络'
+
+  const langVals = site.facets?.lang ?? site.facets?.language ?? []
+  const langSummary = langVals.includes('zh')
+    ? '原生中文 / 中文友好'
+    : langVals.includes('multilingual')
+      ? '多语言支持'
+      : langVals.includes('en')
+        ? '英文界面为主'
+        : '以官网默认语言为准'
+
   return (
-    <section aria-label="决策摘要" className="space-y-4">
+    <section
+      aria-label="工具能力体检与避坑档案"
+      data-testid="site-decision-kit"
+      className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5 space-y-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Sparkles className="w-3.5 h-3.5" aria-hidden />
+          </span>
+          <h2 className="text-sm font-bold text-foreground">工具体检与避坑档案</h2>
+        </div>
+        <span className="text-[11px] text-muted-foreground">
+          帮你 10 秒看清收费边界、访问门槛与适用人群
+        </span>
+      </div>
+
+      {/* 4 项核心实测摘要 */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <KitCell
           icon={<CircleDollarSign className="w-3.5 h-3.5" aria-hidden />}
-          label="价格"
-          value={decision ? pricing.label : '暂时取不到'}
-          sub={decision && pricing.known ? '付费模式（站内标注）' : decision ? '付费模式尚未核实' : null}
+          label="收费模式"
+          value={decision ? (pricingCode === 'free' ? '基础免费' : pricing.label) : '暂时取不到'}
+          sub={decision && pricing.known ? '高阶额度/会员以站方为准' : decision ? '付费模式尚未核实' : null}
           muted={!decision || !pricing.known}
         />
         <KitCell
@@ -119,7 +226,7 @@ export function SiteDecisionKit({
               <LineChart className="w-3.5 h-3.5" aria-hidden />
             )
           }
-          label="健康"
+          label="连通健康"
           value={healthValue}
           sub={healthSub}
           muted={!decision || decision.health.ok === null}
@@ -133,12 +240,12 @@ export function SiteDecisionKit({
         />
         <KitCell
           icon={<Heart className="w-3.5 h-3.5" aria-hidden />}
-          label="收藏"
+          label="站内关注"
           value={
             decision
               ? decision.favoritesCount > 0
                 ? `${decision.favoritesCount} 人收藏`
-                : '暂无收藏记录'
+                : '新收录 · 待评价'
               : '暂时取不到'
           }
           sub={
@@ -148,21 +255,41 @@ export function SiteDecisionKit({
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <Users className="w-3.5 h-3.5" aria-hidden />
-            <span>适合谁</span>
+      {/* 结构化能力体检矩阵（2 列） */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="rounded-xl border border-border/60 bg-background/70 px-3.5 py-3 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+            <CircleDollarSign className="w-3.5 h-3.5 text-pinned-foreground" aria-hidden />
+            <span>真实收费边界 · {pricingBoundary.headline}</span>
           </div>
-          <p className="mt-1 text-sm leading-relaxed text-foreground">{suitability}</p>
+          <p className="text-xs leading-relaxed text-foreground">{pricingBoundary.detail}</p>
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-background/70 px-3.5 py-3 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+            <Globe className="w-3.5 h-3.5 text-sky-info-foreground" aria-hidden />
+            <span>网络、语言与端支持</span>
+          </div>
+          <p className="text-xs leading-relaxed text-foreground">
+            {accessSummary} · {langSummary}
+            {platformLabels.length > 0 ? ` · 支持 ${platformLabels.join(' / ')}` : ''}。
+          </p>
+        </div>
+
+        <div className="sm:col-span-2 rounded-xl border border-border/60 bg-background/70 px-3.5 py-3 space-y-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+            <Users className="w-3.5 h-3.5 text-primary" aria-hidden />
+            <span>适合谁与典型场景</span>
+          </div>
+          <p className="text-xs sm:text-sm leading-relaxed text-foreground">{suitability}</p>
           {alternatives.length > 0 && (
-            <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-              同类替代：
-              {alternatives.slice(0, 3).map((a, i) => (
+            <p className="pt-1 text-xs text-muted-foreground leading-relaxed">
+              已知对标平替：
+              {alternatives.slice(0, 4).map((a, i) => (
                 <span key={a.title}>
                   {i > 0 ? '、' : ''}
                   {a.href ? (
-                    <a href={safeHref(a.href)} className="text-primary hover:underline">
+                    <a href={safeHref(a.href)} className="text-primary hover:underline font-medium">
                       {a.title}
                     </a>
                   ) : (
@@ -173,57 +300,49 @@ export function SiteDecisionKit({
             </p>
           )}
         </div>
-
-        <div className="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col">
-          {shot ? (
-            // eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图
-            <img
-              src={shot}
-              alt={`${site.title} 界面截图`}
-              className="w-full h-full object-cover"
-              loading="lazy"
-            />
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
-              <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
-                <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px]">
-                <ImageOff className="w-3.5 h-3.5" aria-hidden />
-                暂无截图
-              </span>
-            </div>
-          )}
-        </div>
       </div>
 
-      {faq.length > 0 && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
-          <h2 className="text-sm font-semibold text-foreground">决策问答</h2>
-          <dl className="mt-2 space-y-2.5">
-            {faq.map((item) => (
-              <div key={item.q}>
-                <dt className="text-xs font-medium text-foreground">{item.q}</dt>
-                <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.a}</dd>
-              </div>
-            ))}
-          </dl>
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{
-              __html: jsonLdScript({
-                '@context': 'https://schema.org',
-                '@type': 'FAQPage',
-                mainEntity: faq.map((item) => ({
-                  '@type': 'Question',
-                  name: item.q,
-                  acceptedAnswer: { '@type': 'Answer', text: item.a },
-                })),
-              }),
-            }}
-          />
+      {/* 轻量 UGC：一键实测体验与避坑表态 */}
+      <div
+        data-testid="site-pitfall-votes"
+        className="rounded-xl border border-border/60 bg-muted/25 px-3.5 py-3 space-y-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+            <ShieldAlert className="w-3.5 h-3.5 text-pinned-foreground" aria-hidden />
+            <span>实测体验与避坑速投（点一下标记你的真实感受）</span>
+          </span>
+          {selectedVotes.length > 0 && (
+            <span className="text-[11px] text-success-foreground font-medium">
+              已记录 {selectedVotes.length} 项体验标记
+            </span>
+          )}
         </div>
-      )}
+        <div className="flex flex-wrap gap-1.5">
+          {PITFALL_VOTE_OPTIONS.map((opt) => {
+            const active = selectedVotes.includes(opt.key)
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleVote(opt.key)}
+                className={cn(
+                  'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer',
+                  active
+                    ? opt.tone === 'positive'
+                      ? 'border-success/40 bg-success/15 text-success-foreground'
+                      : 'border-pinned/45 bg-pinned/15 text-pinned-foreground'
+                    : 'border-border/70 bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground',
+                )}
+              >
+                {active && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden />}
+                <span>{opt.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
     </section>
   )
 }

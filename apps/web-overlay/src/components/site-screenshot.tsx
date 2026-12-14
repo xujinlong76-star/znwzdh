@@ -12,7 +12,7 @@
  *      并支持悬停手动刷新、清除本机缓存或 Ctrl+V 粘贴自定义截图（同样仅存本机）。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ImageOff, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { ImageOff, Loader2, RefreshCw, Trash2, X, ZoomIn } from 'lucide-react'
 import { SiteFavicon } from '@/components/site-favicon'
 import {
   buildClientScreenshotCandidates,
@@ -50,7 +50,17 @@ export function SiteScreenshot({
   const [localDataUrl, setLocalDataUrl] = useState<string | null>(null)
   const [candidateIdx, setCandidateIdx] = useState(0)
   const [captureNonce, setCaptureNonce] = useState(0)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
   const imgRef = useRef<HTMLImageElement | null>(null)
+
+  useEffect(() => {
+    if (!lightboxOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lightboxOpen])
 
   // 打开详情页且无服务端截图时：先查本机 IndexedDB，未命中再自动在客户端拉取预览图
   useEffect(() => {
@@ -174,30 +184,37 @@ export function SiteScreenshot({
   const isLocalOrigin = !serverShot && Boolean(displayShot)
 
   return (
-    <figure
-      tabIndex={serverShot ? undefined : 0}
-      onPaste={handlePaste}
-      aria-label={displayShot ? `${title} 界面截图` : `${title} 暂无截图`}
-      data-testid="site-screenshot-slot"
-      data-local-screenshot={isLocalOrigin ? 'true' : undefined}
-      className="group relative overflow-hidden rounded-xl border border-border/60 bg-background/60 aspect-[16/10] max-h-[320px] w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {displayShot ? (
-        // 站点截图资产或本机 IndexedDB 缓存图，不经 Next 图片优化器以免二次代理
-        // 移动端 390×844 实测这张图就是 LCP 元素（3.0–3.7s，取决于 hydration +
-        // IndexedDB 读取完成时刻）；它位于首屏，lazy 只会把解码再往后推，
-        // 故 eager + 异步解码；服务端真图再加高优先级与其抢带宽。
-        // 试过改成背景图：Chrome 仍把带背景的块算作 LCP 候选，且出现
-        // 0.1 的插入位移，已回退（2026-12-14 实测）。
-        <img
-          src={displayShot}
-          alt={`${title} 界面截图`}
-          className="absolute inset-0 w-full h-full object-cover object-top"
-          loading="eager"
-          decoding="async"
-          fetchPriority={serverShot ? 'high' : undefined}
-        />
-      ) : (
+    <>
+      <figure
+        tabIndex={serverShot ? undefined : 0}
+        onPaste={handlePaste}
+        aria-label={displayShot ? `${title} 界面截图` : `${title} 暂无截图`}
+        data-testid="site-screenshot-slot"
+        data-local-screenshot={isLocalOrigin ? 'true' : undefined}
+        className="group relative overflow-hidden rounded-xl border border-border/70 bg-background/70 aspect-[16/10] max-h-[240px] w-full shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {displayShot ? (
+          <>
+            <img
+              src={displayShot}
+              alt={`${title} 界面截图`}
+              onClick={() => setLightboxOpen(true)}
+              className="absolute inset-0 w-full h-full object-cover object-top cursor-zoom-in transition-transform duration-300 group-hover:scale-[1.02]"
+              loading="eager"
+              decoding="async"
+              fetchPriority={serverShot ? 'high' : undefined}
+            />
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(true)}
+              aria-label={`放大查看 ${title} 界面截图`}
+              className="absolute top-2 right-2 z-10 inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-background/90 px-2 text-[10px] font-medium text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 backdrop-blur-xs transition-opacity cursor-pointer"
+            >
+              <ZoomIn className="h-3 w-3" aria-hidden />
+              <span>查看大图</span>
+            </button>
+          </>
+        ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
           <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
             <SiteFavicon title={title} url={url} icon={iconKey ?? undefined} />
@@ -243,9 +260,9 @@ export function SiteScreenshot({
         />
       ) : null}
 
-      {/* 本机截图角标与管理操作（悬停显现，不干扰正常浏览） */}
+      {/* 本机截图角标与管理操作（常态隐藏，悬停时浮现，避免干扰首屏预览） */}
       {isLocalOrigin && (
-        <div className="absolute bottom-2 right-2 z-10 flex items-center gap-1 opacity-85 group-hover:opacity-100 transition-opacity">
+        <div className="absolute bottom-2 right-2 z-10 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <span
             data-testid="local-screenshot-badge"
             title="该截图由浏览器自动获取并仅缓存在你本机电脑（IndexedDB），不会上传至服务器"
@@ -273,6 +290,37 @@ export function SiteScreenshot({
           </button>
         </div>
       )}
-    </figure>
+      </figure>
+
+      {/* 点击全屏 Lightbox 预览大图 */}
+      {lightboxOpen && displayShot && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${title} 大图预览`}
+          onClick={() => setLightboxOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 sm:p-8 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[88vh] max-w-5xl overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              aria-label="关闭大图预览"
+              className="absolute top-3 right-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/90 text-foreground hover:bg-muted cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <img
+              src={displayShot}
+              alt={`${title} 界面大图`}
+              className="max-h-[86vh] w-auto object-contain"
+            />
+          </div>
+        </div>
+      )}
+    </>
   )
 }

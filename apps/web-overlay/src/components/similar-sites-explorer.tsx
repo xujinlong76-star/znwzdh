@@ -288,8 +288,11 @@ export function SimilarSitesExplorer({
   const [keywordFilter, setKeywordFilter] = useState('')
   const [sortBy, setSortBy] = useState<HubSimilarSortBy>('similarity')
   const [layout, setLayout] = useState<'ranked' | 'grid'>('ranked')
-  const [visibleCount, setVisibleCount] = useState(mode === 'embedded' ? 8 : 16)
+  const [visibleCount, setVisibleCount] = useState(mode === 'embedded' ? 6 : 16)
   const [expandedBreakdownIds, setExpandedBreakdownIds] = useState<Record<string, boolean>>({})
+  // 详情页嵌入模式默认收起后台调参面板（生态占比条 / 算法视角 / 5 维权重滑块 / 多排范围与标签筛），
+  // 只露出「2 视角 Tab + 3 个决策高频筛 + 算法实验室开关」，避免 35+ 按钮给普通用户带来压迫感。
+  const [algoLabOpen, setAlgoLabOpen] = useState(mode !== 'embedded')
 
   // 5 维算法权重预设与实时微调器（独家白盒差异化）
   const [weightPreset, setWeightPreset] = useState<'balanced' | 'exact-alt' | 'inspire' | 'custom'>('balanced')
@@ -345,7 +348,8 @@ export function SimilarSitesExplorer({
     setSortBy('similarity')
     setWeightPreset('balanced')
     setWeights(SIMILAR_WEIGHT_PRESETS[0]!.weights)
-    setVisibleCount(8)
+    setVisibleCount(6)
+    setAlgoLabOpen(false)
     setExpandedBreakdownIds({})
     setVsIds([])
     setVsOpen(false)
@@ -907,8 +911,8 @@ export function SimilarSitesExplorer({
         </div>
       </div>
 
-      {/* 目标站点站内指标条 */}
-      {target && (
+      {/* 目标站点站内指标条（仅独立全景页或展开算法实验室时显示，避免详情页与上方决策卡出现重复排名） */}
+      {target && (mode !== 'embedded' || algoLabOpen) && (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="rounded-xl border border-border/70 bg-background/70 px-3 py-2.5">
             <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -956,8 +960,8 @@ export function SimilarSitesExplorer({
         </div>
       )}
 
-      {/* 相似生态领域分布条（交互式色段，点任意领域即刻过滤） */}
-      {categoryDistribution.length > 0 && (
+      {/* 相似生态领域分布条（详情页默认收进算法实验室，独立页常驻展示） */}
+      {categoryDistribution.length > 0 && (mode !== 'embedded' || algoLabOpen) && (
         <div
           data-testid="similar-category-distribution"
           className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 space-y-2"
@@ -1060,53 +1064,141 @@ export function SimilarSitesExplorer({
             )}
           </div>
 
-          {/* 权重场景预设 + 自定义调参入口（按真实信号覆盖率自动显隐空维度） */}
+          {/* 详情页默认仅外露「算法实验室」极客开关；展开或独立页显示完整视角与权重调参 */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[11px] font-medium text-muted-foreground">算法视角：</span>
-            {visibleWeightPresets.map((preset) => {
-              const active = weightPreset === preset.id
-              return (
+            {(mode !== 'embedded' || algoLabOpen) && (
+              <>
+                <span className="text-[11px] font-medium text-muted-foreground">算法视角：</span>
+                {visibleWeightPresets.map((preset) => {
+                  const active = weightPreset === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      title={preset.hint}
+                      aria-pressed={active}
+                      onClick={() => applyWeightPreset(preset.id)}
+                      className={cn(
+                        'h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
+                        active
+                          ? 'border-primary bg-primary/15 text-primary font-semibold'
+                          : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  )
+                })}
                 <button
-                  key={preset.id}
                   type="button"
-                  title={preset.hint}
-                  aria-pressed={active}
-                  onClick={() => applyWeightPreset(preset.id)}
+                  onClick={() => setTunerOpen((v) => !v)}
+                  aria-expanded={tunerOpen}
+                  data-testid="similar-weight-tuner-toggle"
                   className={cn(
-                    'h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
-                    active
-                      ? 'border-primary bg-primary/15 text-primary font-semibold'
+                    'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
+                    tunerOpen || weightPreset === 'custom'
+                      ? 'border-primary bg-primary text-primary-foreground'
                       : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {preset.label}
+                  <SlidersHorizontal className="h-3 w-3" aria-hidden />
+                  <span>{hasGraphSignal ? '5 维调参' : '权重调参'}</span>
                 </button>
-              )
-            })}
-            <button
-              type="button"
-              onClick={() => setTunerOpen((v) => !v)}
-              aria-expanded={tunerOpen}
-              data-testid="similar-weight-tuner-toggle"
-              className={cn(
-                'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
-                tunerOpen || weightPreset === 'custom'
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <SlidersHorizontal className="h-3 w-3" aria-hidden />
-              <span>{hasGraphSignal ? '5 维调参' : '权重调参'}</span>
-            </button>
-            <Link
-              href="/graph"
-              className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-background px-2.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
-            >
-              <Network className="h-3 w-3" aria-hidden />
-              <span>生态图谱</span>
-            </Link>
+                <Link
+                  href="/graph"
+                  className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-background px-2.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+                >
+                  <Network className="h-3 w-3" aria-hidden />
+                  <span>生态图谱</span>
+                </Link>
+              </>
+            )}
+            {mode === 'embedded' && (
+              <button
+                type="button"
+                onClick={() => setAlgoLabOpen((v) => !v)}
+                aria-expanded={algoLabOpen}
+                data-testid="similar-algo-lab-toggle"
+                className={cn(
+                  'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
+                  algoLabOpen
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border/70 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground',
+                )}
+              >
+                <SlidersHorizontal className="h-3 w-3" aria-hidden />
+                <span>{algoLabOpen ? '收起算法实验室' : '算法实验室'}</span>
+              </button>
+            )}
           </div>
         </div>
+
+        {/* 详情页简洁 3 枚决策高频筛（国内直连 / 开源免费 / 排除同品牌）；展开算法实验室时切换为完整多维筛选 */}
+        {mode === 'embedded' && !algoLabOpen && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/40 text-xs">
+            {(cnDirectCount > 0 || cnDirectOnly) && (
+              <button
+                type="button"
+                aria-pressed={cnDirectOnly}
+                onClick={() => setCnDirectOnly((v) => !v)}
+                className={cn(
+                  'h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
+                  cnDirectOnly
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                )}
+              >
+                国内直连 ({cnDirectCount})
+              </button>
+            )}
+            {(freeCount > 0 || pricingFilter === 'free') && (
+              <button
+                type="button"
+                aria-pressed={pricingFilter === 'free'}
+                onClick={() => setPricingFilter((prev) => (prev === 'free' ? 'all' : 'free'))}
+                className={cn(
+                  'h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
+                  pricingFilter === 'free'
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                )}
+              >
+                开源/免费 ({freeCount})
+              </button>
+            )}
+            {sameBrandCount > 0 && (
+              <button
+                type="button"
+                aria-pressed={excludeSameBrand}
+                onClick={() => setExcludeSameBrand((v) => !v)}
+                className={cn(
+                  'h-7 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer',
+                  excludeSameBrand
+                    ? 'border-pinned/50 bg-pinned/15 text-pinned-foreground'
+                    : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                )}
+              >
+                排除同品牌 ({sameBrandCount})
+              </button>
+            )}
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-[11px] font-medium text-primary hover:underline cursor-pointer ml-1"
+              >
+                清空筛选
+              </button>
+            )}
+            <Link
+              href={`/submit?title=${encodeURIComponent(`推荐「${displayTargetName}」平替`)}`}
+              className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+            >
+              <PlusCircle className="h-3 w-3" aria-hidden />
+              <span>推荐平替</span>
+            </Link>
+          </div>
+        )}
 
         {/* 可展开：5 维算法权重微调面板（实时重排结果） */}
         {tunerOpen && (
@@ -1164,7 +1256,8 @@ export function SimilarSitesExplorer({
         )}
       </div>
 
-      {/* 多维筛选 + 中文硬核平替过滤器 + 结果内二次关键词搜索 + 排序栏 */}
+      {/* 多维筛选 + 中文硬核平替过滤器 + 结果内二次关键词搜索 + 排序栏（详情页收进算法实验室） */}
+      {(mode !== 'embedded' || algoLabOpen) && (
       <div className="space-y-2.5 rounded-xl border border-border/60 bg-muted/25 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1458,6 +1551,7 @@ export function SimilarSitesExplorer({
           </div>
         )}
       </div>
+      )}
 
       {/* 即时横评对比操作条（勾选任意站即可免登录一键开表对照） */}
       {vsItems.length > 0 && (

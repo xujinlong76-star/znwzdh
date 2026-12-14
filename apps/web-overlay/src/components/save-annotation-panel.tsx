@@ -82,6 +82,36 @@ export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }:
   const [editingNote, setEditingNote] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  // 个人工作流备忘（免划线直接记一句用法/私人标签，存本机浏览器并可随时导出）
+  const [quickMemo, setQuickMemo] = useState('')
+  const [memoSavedAt, setMemoSavedAt] = useState<string | null>(null)
+  const [highlightOpen, setHighlightOpen] = useState(false)
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(`navhub:site-memo:${siteId}`) ?? ''
+      setQuickMemo(saved)
+      setMemoSavedAt(saved ? '已缓存于本机' : null)
+    } catch {
+      setQuickMemo('')
+      setMemoSavedAt(null)
+    }
+  }, [siteId])
+
+  const handleSaveQuickMemo = () => {
+    const trimmed = quickMemo.trim()
+    try {
+      if (trimmed) {
+        window.localStorage.setItem(`navhub:site-memo:${siteId}`, trimmed)
+        setMemoSavedAt('已保存到本机（支持登录 E2EE 云同步）')
+      } else {
+        window.localStorage.removeItem(`navhub:site-memo:${siteId}`)
+        setMemoSavedAt('已清空备忘')
+      }
+    } catch {
+      setActionError('浏览器存储空间已满，无法保存备忘')
+    }
+  }
 
   const readingRef = useRef<HTMLDivElement>(null)
   const highlightButtonRef = useRef<HTMLButtonElement>(null)
@@ -271,15 +301,56 @@ export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }:
   return (
     <section
       aria-labelledby="save-annotations-heading"
-      className="rounded-xl border border-border/70 bg-card/60 px-3.5 py-3 space-y-3"
+      className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5 space-y-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="save-annotations-heading" className="text-sm font-bold text-foreground">
-          划线批注{annotations.length > 0 ? `（${annotations.length} 条）` : ''}
-        </h2>
-        <Link href="/me/annotations" className="text-xs text-primary hover:underline min-h-11 inline-flex items-center px-2">
-          查看全部批注
-        </Link>
+      {/* 1. 个人工作流备忘（不用先划 12 个字，直接记一句「怎么用 / 什么场景用」） */}
+      <div className="space-y-2.5" data-testid="site-personal-memo">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="save-annotations-heading" className="text-sm font-bold text-foreground">
+            我的使用备忘与划线批注{annotations.length > 0 ? `（${annotations.length} 条）` : ''}
+          </h2>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHighlightOpen((v) => !v)}
+              aria-expanded={highlightOpen || annotations.length > 0}
+              className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 cursor-pointer"
+            >
+              {highlightOpen || annotations.length > 0 ? '收起简介划线' : '展开简介划线批注'}
+            </button>
+            <Link href="/me/annotations" className="text-xs text-primary hover:underline min-h-11 inline-flex items-center px-2">
+              查看全部批注
+            </Link>
+          </div>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            aria-label="我的个人使用备忘"
+            value={quickMemo}
+            onChange={(e) => setQuickMemo(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                handleSaveQuickMemo()
+              }
+            }}
+            placeholder={`随手记一句用法，例如：用来总结 50 页行业 PDF 很快、写周报优先用「${siteTitle}」…`}
+            className="h-10 flex-1 rounded-xl border border-border-strong bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleSaveQuickMemo}
+            className="h-10 shrink-0 rounded-xl px-4 text-xs font-medium cursor-pointer"
+          >
+            保存备忘
+          </Button>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          {memoSavedAt ?? '本机即存 · 可随时在个人中心开启端到端加密（E2EE）云同步，不再担心清缓存丢失。'}
+        </p>
       </div>
 
       {loadError ? (
@@ -287,7 +358,7 @@ export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }:
           {loadError}
         </p>
       ) : (
-        <>
+        <div className={highlightOpen || annotations.length > 0 || editorOpen ? 'space-y-3 pt-3 border-t border-border/50' : 'hidden'}>
           {/* 阅读区：只含本地已有的标题 / 简介；无简介时明说只对标题划线。 */}
           <div ref={readingRef} className="rounded-lg border border-border/50 bg-background/60 px-3 py-3 space-y-2">
             <p className="text-sm font-semibold text-foreground leading-relaxed">{siteTitle}</p>
@@ -504,7 +575,7 @@ export function SaveAnnotationPanel({ siteId, siteTitle, siteUrl, description }:
               ))}
             </ul>
           )}
-        </>
+        </div>
       )}
     </section>
   )

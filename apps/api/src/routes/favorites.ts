@@ -137,7 +137,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     if (!site || !siteVisibleToCaller(ctx, req as never, site)) { return sendError(reply, 404, undefined, "站点不存在"); }
     const added = await ctx.repo.addFavorite({
       userId: canonical,
-      siteId: body.data.siteId,
+      // 落规范 id：入参可能是 URL/旧别名（getSite 支持解析），原样落库会成
+      // 列表查不到站点的幽灵行，并与规范 id 收藏重复计数。
+      siteId: site.id,
       folderId: body.data.folderId ?? null,
       note: body.data.note ?? null,
       tags: body.data.tags ?? null,
@@ -150,7 +152,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     });
     if (!added) { return sendError(reply, 400, undefined, "收藏夹不存在"); }
     const { favorite, existed } = added;
-    await ctx.repo.recordEvent("favorite", { siteId: body.data.siteId, meta: { identity: canonical } }).catch(() => {
+    await ctx.repo.recordEvent("favorite", { siteId: site.id, meta: { identity: canonical } }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
     reply.code(existed ? 200 : 201);

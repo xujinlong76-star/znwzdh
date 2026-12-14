@@ -174,9 +174,11 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         brief = await pending;
       }
 
-      // 在追提醒是唯一的用户维度内容：有可信身份才现算，无身份给通用版（watch=null）
+      // 在追提醒是唯一的用户维度内容：有可信身份才现算，无身份给通用版（watch=null）。
+      // 往期简报不附今日 watch：快照是那天的、提醒是今天现算的，混装会让
+      // 按日期回看的消费者把今日提醒记到往期头上。
       let watch = null;
-      if (identityTrusted(ctx, req as never)) {
+      if (brief.date === today && identityTrusted(ctx, req as never)) {
         const rawIdentity = requestIdentityOf(req as never);
         if (rawIdentity) {
           const identity = await resolveCanonicalIdentity(ctx, rawIdentity);

@@ -167,12 +167,20 @@ export interface UnifiedCalendar {
 }
 
 function addDaysISO(isoDate: string, days: number): string {
-  const d = new Date(`${isoDate}T00:00:00+08:00`);
-  d.setDate(d.getDate() + days);
-  const y = d.getFullYear();
-  const m = `${d.getMonth() + 1}`.padStart(2, "0");
-  const day = `${d.getDate()}`.padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  // 纯日历运算走 UTC：用 +08:00 构造再本地读回，非 +8 时区浏览器会错一天。
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  return date.toISOString().slice(0, 10);
+}
+
+/** Asia/Shanghai 日期键：UTC 日期在上海凌晨 0-8 点比本地晚一天，窗口会错位。 */
+function shanghaiTodayISO(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 }
 
 function monthLabel(month: string): string {
@@ -182,9 +190,9 @@ function monthLabel(month: string): string {
 }
 
 function dayLabel(date: string): string {
-  const d = new Date(`${date}T00:00:00+08:00`);
+  const [y, m, d] = date.split("-").map(Number);
   const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
-  return `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日 周${weekdays[d.getDay()]}`;
+  return `${m}月${d}日 周${weekdays[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`;
 }
 
 /**
@@ -197,7 +205,7 @@ function dayLabel(date: string): string {
 export function deriveUnifiedCalendar(
   items: readonly UnifiedDrama[],
   snapshotDate: string | null,
-  todayISO: string = new Date().toISOString().slice(0, 10),
+  todayISO: string = shanghaiTodayISO(),
 ): UnifiedCalendar {
   const reference = snapshotDate && snapshotDate > todayISO ? snapshotDate : todayISO;
   const windowEnd = addDaysISO(reference, 13);

@@ -166,8 +166,8 @@
 | `apps/api/src/jobs/tasks/audit-scrub.task.ts` | 40 |
 | `apps/api/src/jobs/tasks/crawl-fetch.task.ts` | 639 |
 | `apps/api/src/jobs/tasks/crawl-moderate.task.ts` | 21 |
-| `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 207 |
-| `apps/api/src/jobs/tasks/crawl-url-queue.task.ts` | 207 |
+| `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 214 |
+| `apps/api/src/jobs/tasks/crawl-url-queue.task.ts` | 241 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
 | `apps/api/src/jobs/tasks/data-retention.task.ts` | 352 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 121 |
@@ -433,7 +433,7 @@
 | `apps/api/test/crawl-source-parser.test.ts` | 49 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
 | `apps/api/test/crawl-sources-worker.test.ts` | 158 |
-| `apps/api/test/crawl-url-queue.test.ts` | 161 |
+| `apps/api/test/crawl-url-queue.test.ts` | 198 |
 | `apps/api/test/crdt-cas-409.test.ts` | 302 |
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
@@ -3246,7 +3246,7 @@
 | `apps/web-overlay/test/format-hot-value.test.ts` | 46 |
 | `apps/web-overlay/test/format-relative-time.test.ts` | 41 |
 | `apps/web-overlay/test/fullscan-a8-visit-reporting.test.ts` | 395 |
-| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2292 |
+| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2295 |
 | `apps/web-overlay/test/fullscan-round36-collection.test.ts` | 98 |
 | `apps/web-overlay/test/fullscan-round37-collection.test.ts` | 196 |
 | `apps/web-overlay/test/fullscan-round38-review.test.ts` | 122 |
@@ -4722,7 +4722,7 @@
 | `packages/store/src/repository/compare-snapshots.ts` | 82 |
 | `packages/store/src/repository/crawl-ai-moderation.ts` | 313 |
 | `packages/store/src/repository/crawl-sources.ts` | 80 |
-| `packages/store/src/repository/crawl-tasks.ts` | 316 |
+| `packages/store/src/repository/crawl-tasks.ts` | 330 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
 | `packages/store/src/repository/dashboard.ts` | 358 |
 | `packages/store/src/repository/dialect.ts` | 721 |
@@ -4813,7 +4813,7 @@
 | `packages/store/test/click-reconcile.test.ts` | 97 |
 | `packages/store/test/crawl-ai-moderation.test.ts` | 117 |
 | `packages/store/test/crawl-gold-claim.test.ts` | 84 |
-| `packages/store/test/crawl-tasks.test.ts` | 176 |
+| `packages/store/test/crawl-tasks.test.ts` | 198 |
 | `packages/store/test/custom-sites.test.ts` | 73 |
 | `packages/store/test/dashboard-repo.test.ts` | 354 |
 | `packages/store/test/data-integrity-guard.test.ts` | 55 |

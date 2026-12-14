@@ -3490,7 +3490,7 @@
 | `apps/web-overlay/test/profile-view.test.ts` | 137 |
 | `apps/web-overlay/test/progressive-reveal.test.ts` | 145 |
 | `apps/web-overlay/test/pub-list-page-guard.test.ts` | 54 |
-| `apps/web-overlay/test/public-alias-redirects.test.ts` | 95 |
+| `apps/web-overlay/test/public-alias-redirects.test.ts` | 111 |
 | `apps/web-overlay/test/public-copy.test.ts` | 61 |
 | `apps/web-overlay/test/public-pages.test.ts` | 108 |
 | `apps/web-overlay/test/pwa-offline.test.ts` | 133 |

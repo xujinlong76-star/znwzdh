@@ -6,12 +6,13 @@
  */
 'use client'
 
-import { ExternalLink, Globe, Palette, Search } from 'lucide-react'
+import { ExternalLink, Globe, Palette, Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/registry/new-york/ui/button'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
+import { deriveSitePackCategories } from '@/lib/plugins/studio-derived'
 import type { PluginManifest, SearchPackPayload, SitePackPayload, ThemePayload, WorkspacePresetPayload } from '@/lib/plugins/plugin-manifest'
 
 interface StudioSandboxPanelProps {
@@ -25,6 +26,9 @@ interface StudioSandboxPanelProps {
   setSelectedEngineIndex: (v: number) => void
   sitePackCategoryFilter: string
   setSitePackCategoryFilter: (v: string) => void
+  onRemoveSite?: (index: number) => void
+  onRemoveEngine?: (index: number) => void
+  urlStatusMap?: Record<string, boolean>
 }
 
 /**
@@ -44,6 +48,9 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
     setSelectedEngineIndex,
     sitePackCategoryFilter,
     setSitePackCategoryFilter,
+    onRemoveSite,
+    onRemoveEngine,
+    urlStatusMap,
   } = props
   void generating
   return (
@@ -92,11 +99,18 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                 {manifest.kind === 'site-pack' && (() => {
                   const payload = manifest.payload as SitePackPayload
                   const sites = payload.sites || []
-                  const categories = payload.categories || []
+                  const categories = deriveSitePackCategories(payload)
+                  // 防切换新插件后沿用旧分类名称导致卡片区误判为空
+                  const activeCategory =
+                    sitePackCategoryFilter === 'all' ||
+                    categories.some((c) => c.title === sitePackCategoryFilter)
+                      ? sitePackCategoryFilter
+                      : 'all'
+                  const indexedSites = sites.map((site, originalIndex) => ({ site, originalIndex }))
                   const displaySites =
-                    sitePackCategoryFilter === 'all'
-                      ? sites
-                      : sites.filter((s) => s.category === sitePackCategoryFilter)
+                    activeCategory === 'all'
+                      ? indexedSites
+                      : indexedSites.filter(({ site }) => (site.category?.trim() || '') === activeCategory)
 
                   return (
                     <div className="space-y-4">
@@ -113,7 +127,7 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                             onClick={() => setSitePackCategoryFilter('all')}
                             className={cn(
                               'text-[11px] px-2.5 py-0.5 rounded-full border transition-all cursor-pointer',
-                              sitePackCategoryFilter === 'all'
+                              activeCategory === 'all'
                                 ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
                                 : 'bg-muted/50 text-muted-foreground hover:text-foreground border-border/60'
                             )}
@@ -121,7 +135,7 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                             全部 ({sites.length})
                           </button>
                           {categories.map((c, ci) => {
-                            const count = sites.filter((s) => s.category === c.title).length
+                            const count = sites.filter((s) => (s.category?.trim() || '') === c.title).length
                             return (
                               <button
                                 key={ci}
@@ -129,7 +143,7 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                                 onClick={() => setSitePackCategoryFilter(c.title)}
                                 className={cn(
                                   'text-[11px] px-2.5 py-0.5 rounded-full border transition-all cursor-pointer',
-                                  sitePackCategoryFilter === c.title
+                                  activeCategory === c.title
                                     ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
                                     : 'bg-muted/50 text-muted-foreground hover:text-foreground border-border/60'
                                 )}
@@ -142,22 +156,38 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                       )}
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {displaySites.map((site, idx) => (
+                        {displaySites.map(({ site, originalIndex }) => {
+                          const urlKey = site.url.trim().toLowerCase()
+                          const urlHealth = urlStatusMap && urlKey in urlStatusMap ? urlStatusMap[urlKey] : undefined
+                          return (
                           <div
-                            key={idx}
-                            className="p-3 rounded-xl border border-border bg-card/60 hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between gap-2"
+                            key={`${originalIndex}-${site.url}`}
+                            className="group p-3 rounded-xl border border-border bg-card/60 hover:border-primary/40 hover:shadow-md transition-all flex flex-col justify-between gap-2"
                           >
                             <div>
-                              <div className="flex items-center justify-between">
-                                <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                                  <Globe className="h-3.5 w-3.5 text-primary" />
-                                  <span>{site.title}</span>
+                              <div className="flex items-center justify-between gap-1.5">
+                                <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5 min-w-0">
+                                  <Globe className="h-3.5 w-3.5 text-primary shrink-0" />
+                                  <span className="truncate">{site.title}</span>
                                 </h4>
-                                {site.category && (
-                                  <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4">
-                                    {site.category}
-                                  </Badge>
-                                )}
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {site.category && (
+                                    <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4">
+                                      {site.category}
+                                    </Badge>
+                                  )}
+                                  {onRemoveSite && sites.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onRemoveSite(originalIndex)}
+                                      title={`从清单移除「${site.title}」`}
+                                      aria-label={`移除站点 ${site.title}`}
+                                      className="opacity-70 group-hover:opacity-100 h-4 w-4 rounded flex items-center justify-center text-muted-foreground hover:text-destructive-text hover:bg-destructive/15 transition-colors cursor-pointer"
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                               <p className="text-[11px] text-muted-foreground mt-1 line-clamp-2">
                                 {site.description || '实用网络工具与服务'}
@@ -170,7 +200,16 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                                 rel="noreferrer"
                                 className="text-primary hover:underline flex items-center gap-1 font-mono truncate max-w-[200px]"
                               >
-                                <span>{site.url.replace(/^https?:\/\//, '')}</span>
+                                {urlHealth !== undefined && (
+                                  <span
+                                    title={urlHealth ? '探活正常' : '探活异常'}
+                                    className={cn(
+                                      'h-1.5 w-1.5 rounded-full shrink-0',
+                                      urlHealth ? 'bg-primary' : 'bg-destructive',
+                                    )}
+                                  />
+                                )}
+                                <span className="truncate">{site.url.replace(/^https?:\/\//, '')}</span>
                                 <ExternalLink className="h-2.5 w-2.5 flex-shrink-0" />
                               </a>
                               {site.tags && site.tags.length > 0 && (
@@ -184,7 +223,8 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                               )}
                             </div>
                           </div>
-                        ))}
+                          )
+                        })}
                       </div>
                     </div>
                   )
@@ -293,21 +333,34 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                         {/* 引擎切换 Chips */}
                         <div className="flex flex-wrap gap-1.5">
                           {engines.map((eng, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => setSelectedEngineIndex(idx)}
-                              className={cn(
-                                'text-xs px-2.5 py-1 rounded-lg border transition-all flex items-center gap-1.5',
-                                activeEngineIdx === idx
-                                  ? 'bg-primary text-primary-foreground border-primary shadow-sm font-medium'
-                                  : 'bg-background hover:bg-muted text-foreground border-border'
+                            <div key={idx} className="inline-flex items-center">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedEngineIndex(idx)}
+                                className={cn(
+                                  'text-xs px-2.5 py-1 border transition-all flex items-center gap-1.5',
+                                  onRemoveEngine && engines.length > 1 ? 'rounded-l-lg border-r-0' : 'rounded-lg',
+                                  activeEngineIdx === idx
+                                    ? 'bg-primary text-primary-foreground border-primary shadow-sm font-medium'
+                                    : 'bg-background hover:bg-muted text-foreground border-border'
+                                )}
+                              >
+                                <span>{eng.icon || '🔍'}</span>
+                                <span>{eng.name}</span>
+                                <span className="text-[10px] opacity-70 font-mono">{eng.prefix}</span>
+                              </button>
+                              {onRemoveEngine && engines.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => onRemoveEngine(idx)}
+                                  title={`移除引擎 ${eng.name}`}
+                                  aria-label={`移除引擎 ${eng.name}`}
+                                  className="px-1.5 py-1 rounded-r-lg border border-border bg-background hover:bg-destructive/15 text-muted-foreground hover:text-destructive-text transition-colors cursor-pointer self-stretch flex items-center"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
                               )}
-                            >
-                              <span>{eng.icon || '🔍'}</span>
-                              <span>{eng.name}</span>
-                              <span className="text-[10px] opacity-70 font-mono">{eng.prefix}</span>
-                            </button>
+                            </div>
                           ))}
                         </div>
 

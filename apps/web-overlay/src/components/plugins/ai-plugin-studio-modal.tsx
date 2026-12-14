@@ -53,7 +53,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { applyMetaEdits, computeManifestDiff, extractManifestUrls, pruneFailedUrlsFromManifest } from '@/lib/plugins/studio-derived'
+import { applyMetaEdits, computeManifestDiff, extractManifestUrls, pruneFailedUrlsFromManifest, removeEngineAtIndex, removeSiteAtIndex } from '@/lib/plugins/studio-derived'
 import { StudioSandboxPanel } from './studio-sandbox-panel'
 import { StudioJsonPanel } from './studio-json-panel'
 import { StudioHealthPanel } from './studio-health-panel'
@@ -66,6 +66,7 @@ interface AiPluginStudioModalProps {
   initialManifest?: PluginManifest
   initialSlug?: string
   onPublished?: (plugin: HubPluginItem) => void
+  onApplyToForm?: (manifest: PluginManifest) => void
 }
 
 // Phase 2 批 C：服务端 200 + ok:false 时附带的失败原因（若有）；无则给通用文案。
@@ -117,6 +118,7 @@ export function AiPluginStudioModal({
   initialManifest,
   initialSlug,
   onPublished,
+  onApplyToForm,
 }: AiPluginStudioModalProps) {
   const router = useRouter()
 
@@ -178,23 +180,31 @@ export function AiPluginStudioModal({
   const [liveThemeActive, setLiveThemeActive] = useState(false)
   const [sitePackCategoryFilter, setSitePackCategoryFilter] = useState('all')
 
-  // 打开时初始化
+  const lastSeedKeyRef = useRef<string | null>(null)
+
+  // 打开时初始化（仅当 seed 身份变化时载入新初始清单，避免切插件后旧草稿残留）
   useEffect(() => {
-    if (open) {
-      if (initialPrompt && !manifest) {
+    if (!open) return
+    const seedKey = `${initialSlug ?? ''}|${initialManifest?.name ?? ''}|${initialPrompt}|${initialKind}`
+    if (lastSeedKeyRef.current !== seedKey) {
+      lastSeedKeyRef.current = seedKey
+      if (initialManifest) {
+        setManifest(initialManifest)
+        setPreviousManifest(initialManifest)
+        setRationale(`已为您载入插件「${initialManifest.name}」，输入指令即可让 AI 进行增量修改并一键发布新版本。`)
+        setSitePackCategoryFilter('all')
+        setSelectedEngineIndex(0)
+        setLiveThemeActive(false)
+        setActiveTab('sandbox')
+      } else if (initialPrompt) {
         setPrompt(initialPrompt)
       }
       if (initialKind) {
         setKind(initialKind)
       }
-      if (initialManifest && !manifest) {
-        setManifest(initialManifest)
-        setPreviousManifest(initialManifest)
-        setRationale(`已为您载入插件「${initialManifest.name}」，输入指令即可让 AI 进行增量修改并一键发布新版本。`)
-      }
-      setPublishedPlugin(null)
     }
-  }, [open, initialPrompt, initialKind, initialManifest, manifest])
+    setPublishedPlugin(null)
+  }, [open, initialPrompt, initialKind, initialManifest, initialSlug])
 
   // 当 manifest 更新时同步表单编辑字段
   useEffect(() => {
@@ -271,6 +281,10 @@ export function AiPluginStudioModal({
       if (res.success && res.manifest) {
         setManifest(res.manifest)
         setGenerationError(null)
+        setSitePackCategoryFilter('all')
+        setSelectedEngineIndex(0)
+        setLiveThemeActive(false)
+        setActiveTab('sandbox')
         setRationale(res.rationale || '已根据您的需求规划完成')
         setReasoningContent(res.reasoningContent)
         setGenerationModel(res.model?.trim() || null)
@@ -337,6 +351,10 @@ export function AiPluginStudioModal({
     setUrlCheckResults(null)
     setPreAuditReport(null)
     setPublishedPlugin(null)
+    setSitePackCategoryFilter('all')
+    setSelectedEngineIndex(0)
+    setLiveThemeActive(false)
+    setActiveTab('sandbox')
     setPrompt('')
     toast.info('已清空当前草稿，可重新开始规划')
   }
@@ -359,6 +377,9 @@ export function AiPluginStudioModal({
       setUrlCheckResults(null)
       setPreAuditReport(null)
       setPublishedPlugin(null)
+      setSitePackCategoryFilter('all')
+      setSelectedEngineIndex(0)
+      setLiveThemeActive(false)
       setActiveTab('sandbox')
       toast.success(`已导入本地清单「${parsed.name || file.name}」，可预览或用 AI 继续微调`)
     } catch {
@@ -388,6 +409,48 @@ export function AiPluginStudioModal({
     )
     toast.success(`已剔除 ${removedCount} 个异常链接，清单已实时更新`)
   }
+
+  const handleRemoveSite = (index: number) => {
+    if (!manifest) return
+    const next = removeSiteAtIndex(manifest, index)
+    if (next === manifest) return
+    setPreviousManifest(manifest)
+    setManifest(next)
+    setUrlCheckResults(null)
+    setPreAuditReport(null)
+    toast.success('已从清单移除该站点')
+  }
+
+  const handleRemoveEngine = (index: number) => {
+    if (!manifest) return
+    const next = removeEngineAtIndex(manifest, index)
+    if (next === manifest) return
+    setPreviousManifest(manifest)
+    setManifest(next)
+    setSelectedEngineIndex(0)
+    setUrlCheckResults(null)
+    setPreAuditReport(null)
+    toast.success('已从清单移除该搜索引擎')
+  }
+
+  const handleApplyManualManifest = (next: PluginManifest) => {
+    setPreviousManifest(manifest)
+    setManifest(next)
+    setKind(next.kind)
+    setSitePackCategoryFilter('all')
+    setSelectedEngineIndex(0)
+    setUrlCheckResults(null)
+    setPreAuditReport(null)
+  }
+
+  const urlStatusMap = useMemo(() => {
+    if (!urlCheckResults) return undefined
+    const map: Record<string, boolean> = {}
+    for (const r of urlCheckResults.results) {
+      map[r.url.trim().toLowerCase()] = r.ok
+    }
+    return map
+  }, [urlCheckResults])
 
   // 同步元数据编辑回 manifest
   const handleApplyMetaEdits = () => {
@@ -598,6 +661,7 @@ export function AiPluginStudioModal({
                     ref={importFileRef}
                     type="file"
                     accept=".json,application/json"
+                    aria-label="导入插件清单 JSON 文件"
                     onChange={handleImportManifestFile}
                     className="hidden"
                   />
@@ -1033,6 +1097,9 @@ export function AiPluginStudioModal({
                   setSelectedEngineIndex={setSelectedEngineIndex}
                   sitePackCategoryFilter={sitePackCategoryFilter}
                   setSitePackCategoryFilter={setSitePackCategoryFilter}
+                  onRemoveSite={handleRemoveSite}
+                  onRemoveEngine={handleRemoveEngine}
+                  urlStatusMap={urlStatusMap}
                 />
               )}
               {!generating && manifest && activeTab === 'json' && (
@@ -1043,6 +1110,7 @@ export function AiPluginStudioModal({
                   activeJsonSubTab={activeJsonSubTab}
                   setActiveJsonSubTab={setActiveJsonSubTab}
                   generating={generating}
+                  onApplyManifest={handleApplyManualManifest}
                 />
               )}
               {!generating && manifest && activeTab === 'health' && (
@@ -1205,6 +1273,21 @@ export function AiPluginStudioModal({
                       <Download className="h-3.5 w-3.5" />
                       <span>下载清单 (.json)</span>
                     </Button>
+
+                    {onApplyToForm && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          onApplyToForm(manifest)
+                          onOpenChange(false)
+                        }}
+                        className="h-8 text-xs gap-1.5 border-primary/40 text-primary bg-primary/5 hover:bg-primary/15"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        <span>回填到发布表单</span>
+                      </Button>
+                    )}
 
                     <Button
                       size="sm"

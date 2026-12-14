@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   applyMetaEdits,
   computeManifestDiff,
+  deriveSitePackCategories,
   extractManifestUrls,
   pruneFailedUrlsFromManifest,
+  removeEngineAtIndex,
+  removeSiteAtIndex,
 } from '../src/lib/plugins/studio-derived'
 import type { PluginManifest } from '../src/lib/plugins/plugin-manifest'
 
@@ -155,5 +158,35 @@ describe('pruneFailedUrlsFromManifest', () => {
     const prunedSearch = pruneFailedUrlsFromManifest(sp, ['https://bad.example.com/s?q=navhub'])
     expect(prunedSearch.removedCount).toBe(1)
     expect((prunedSearch.manifest.payload as { engines: Array<{ prefix: string }> }).engines).toHaveLength(1)
+  })
+})
+
+describe('deriveSitePackCategories & 单项移除', () => {
+  it('合并显式分类与 sites 隐式分类并保持顺序去重', () => {
+    const cats = deriveSitePackCategories({
+      categories: [{ title: '前端' }],
+      sites: [
+        { title: 'A', url: 'https://a.example.com', category: '前端' },
+        { title: 'B', url: 'https://b.example.com', category: 'AI 工具' },
+      ],
+    })
+    expect(cats.map((c) => c.title)).toEqual(['前端', 'AI 工具'])
+  })
+
+  it('按索引安全移除单个站点或搜索引擎', () => {
+    const m1 = sitePack([
+      { title: 'A', url: 'https://a.example.com' },
+      { title: 'B', url: 'https://b.example.com' },
+    ])
+    const next1 = removeSiteAtIndex(m1, 0)
+    expect((next1.payload as { sites: Array<{ title: string }> }).sites.map((s) => s.title)).toEqual(['B'])
+    expect(removeSiteAtIndex(m1, 5)).toBe(m1)
+
+    const m2 = searchPack([
+      { prefix: '!a', searchUrl: 'https://a.example.com?q={q}' },
+      { prefix: '!b', searchUrl: 'https://b.example.com?q={q}' },
+    ])
+    const next2 = removeEngineAtIndex(m2, 1)
+    expect((next2.payload as { engines: Array<{ prefix: string }> }).engines.map((e) => e.prefix)).toEqual(['!a'])
   })
 })

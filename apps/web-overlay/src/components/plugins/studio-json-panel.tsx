@@ -4,9 +4,11 @@
  */
 'use client'
 
-import { Check, CheckCircle2, Code2, Copy, GitCompare, Minus, Plus, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, CheckCircle2, Code2, Copy, GitCompare, Minus, Pencil, Plus, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/registry/new-york/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import type { PluginManifest } from '@/lib/plugins/plugin-manifest'
 import { toast } from 'sonner'
@@ -22,6 +24,7 @@ interface StudioJsonPanelProps {
   activeJsonSubTab: 'source' | 'diff'
   setActiveJsonSubTab: (v: 'source' | 'diff') => void
   generating: boolean
+  onApplyManifest?: (next: PluginManifest) => void
 }
 
 /**
@@ -37,11 +40,37 @@ export function StudioJsonPanel(props: StudioJsonPanelProps) {
     activeJsonSubTab,
     setActiveJsonSubTab,
     generating,
+    onApplyManifest,
   } = props
   void generating
   // Phase 2 批 C：复制反馈复用 use-copy-feedback——按钮文案同步变（已复制/复制失败），
   // 失败原因回到按钮 title 与 sr-only，toast 只作第二通道（不能是唯一通道）。
   const jsonCopy = useCopyFeedback()
+  const [editingSource, setEditingSource] = useState(false)
+  const [draftJson, setDraftJson] = useState('')
+  const [jsonError, setJsonError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setDraftJson(JSON.stringify(manifest, null, 2))
+    setJsonError(null)
+  }, [manifest])
+
+  const handleSaveJson = () => {
+    if (!onApplyManifest) return
+    try {
+      const parsed = JSON.parse(draftJson) as PluginManifest
+      if (!parsed || typeof parsed !== 'object' || !parsed.kind || !parsed.payload) {
+        setJsonError('清单必须包含有效的 kind 与 payload 字段')
+        return
+      }
+      onApplyManifest({ ...parsed, manifestVersion: 1 })
+      setEditingSource(false)
+      setJsonError(null)
+      toast.success('已应用手动 JSON 修改')
+    } catch {
+      setJsonError('JSON 语法解析失败，请检查引号、逗号与括号匹配')
+    }
+  }
   return (
     <>
               <div className="space-y-4">
@@ -79,7 +108,28 @@ export function StudioJsonPanel(props: StudioJsonPanelProps) {
                   </div>
 
                   {activeJsonSubTab === 'source' ? (
-                    <Button
+                    <div className="flex items-center gap-1.5">
+                      {onApplyManifest && (
+                        <Button
+                          size="sm"
+                          variant={editingSource ? 'default' : 'outline'}
+                          onClick={() => {
+                            if (editingSource) {
+                              setEditingSource(false)
+                              setDraftJson(JSON.stringify(manifest, null, 2))
+                              setJsonError(null)
+                            } else {
+                              setDraftJson(JSON.stringify(manifest, null, 2))
+                              setEditingSource(true)
+                            }
+                          }}
+                          className="h-7 text-xs gap-1"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>{editingSource ? '取消编辑' : '编辑源码'}</span>
+                        </Button>
+                      )}
+                      <Button
                       size="sm"
                       variant="outline"
                       aria-label={
@@ -125,6 +175,7 @@ export function StudioJsonPanel(props: StudioJsonPanelProps) {
                         {jsonCopy.copyFeedback.reason ?? ''}
                       </span>
                     </Button>
+                    </div>
                   ) : (
                     <div className="text-[11px] text-muted-foreground font-mono">
                       {previousManifest ? `对比: v${previousManifest.version} ➔ v${manifest.version}` : '首次生成版本'}
@@ -134,12 +185,40 @@ export function StudioJsonPanel(props: StudioJsonPanelProps) {
 
                 {activeJsonSubTab === 'source' && (
                   <div className="space-y-2">
-                    <div className="text-xs text-muted-foreground">
-                      100% 声明式清单规范 (PluginManifest Schema v1.0)
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>100% 声明式清单规范 (PluginManifest Schema v1.0)</span>
+                      {editingSource && (
+                        <Button
+                          size="sm"
+                          onClick={handleSaveJson}
+                          className="h-6 px-2.5 text-[11px] gap-1"
+                        >
+                          <Check className="h-3 w-3" />
+                          <span>应用 JSON 修改</span>
+                        </Button>
+                      )}
                     </div>
-                    <pre className="p-4 rounded-xl border border-border bg-muted/40 font-mono text-[11px] leading-relaxed text-foreground overflow-x-auto max-h-[500px]">
-                      {JSON.stringify(manifest, null, 2)}
-                    </pre>
+                    {jsonError && (
+                      <div role="alert" className="text-xs text-destructive-text bg-destructive/5 border border-destructive/30 rounded-lg px-3 py-1.5">
+                        {jsonError}
+                      </div>
+                    )}
+                    {editingSource ? (
+                      <Textarea
+                        aria-label="编辑声明式插件 JSON"
+                        value={draftJson}
+                        onChange={(e) => {
+                          setDraftJson(e.target.value)
+                          setJsonError(null)
+                        }}
+                        rows={18}
+                        className="font-mono text-[11px] leading-relaxed bg-background"
+                      />
+                    ) : (
+                      <pre className="p-4 rounded-xl border border-border bg-muted/40 font-mono text-[11px] leading-relaxed text-foreground overflow-x-auto max-h-[500px]">
+                        {JSON.stringify(manifest, null, 2)}
+                      </pre>
+                    )}
                   </div>
                 )}
 
@@ -206,6 +285,30 @@ export function StudioJsonPanel(props: StudioJsonPanelProps) {
                               </span>
                             </div>
                           )}
+                          {manifestDiff!.removedEngines.length > 0 && (
+                            <div className="p-2.5 rounded-xl border border-destructive/30 bg-destructive/5 text-xs">
+                              <span className="text-[10px] text-muted-foreground block">移除引擎</span>
+                              <span className="font-mono font-bold text-destructive-text">
+                                -{manifestDiff!.removedEngines.length} 个
+                              </span>
+                            </div>
+                          )}
+                          {manifestDiff!.removedTags.length > 0 && (
+                            <div className="p-2.5 rounded-xl border border-destructive/30 bg-destructive/5 text-xs">
+                              <span className="text-[10px] text-muted-foreground block">移除标签</span>
+                              <span className="font-mono font-bold text-destructive-text">
+                                -{manifestDiff!.removedTags.length} 个
+                              </span>
+                            </div>
+                          )}
+                          {manifestDiff!.nameChange && (
+                            <div className="p-2.5 rounded-xl border border-primary/20 bg-primary/5 text-xs col-span-2">
+                              <span className="text-[10px] text-muted-foreground block">名称变更</span>
+                              <span className="font-medium text-primary truncate block">
+                                {manifestDiff!.nameChange.from} ➔ {manifestDiff!.nameChange.to}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         {/* 详细增删列表 */}
@@ -269,6 +372,26 @@ export function StudioJsonPanel(props: StudioJsonPanelProps) {
                                   <span className="text-[10px] font-mono text-muted-foreground">{eng.prefix}</span>
                                 </div>
                                 <div className="text-[11px] text-muted-foreground font-mono truncate max-w-[450px]">
+                                  {eng.searchUrl}
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+
+                          {manifestDiff!.removedEngines.map((eng, eIdx) => (
+                            <div
+                              key={`rem-eng-${eIdx}`}
+                              className="p-2.5 rounded-xl border border-destructive/30 bg-destructive/5 flex items-start justify-between text-xs opacity-80"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0 h-4">
+                                    - 引擎
+                                  </Badge>
+                                  <span className="line-through text-muted-foreground">{eng.name}</span>
+                                  <span className="text-[10px] font-mono text-muted-foreground">{eng.prefix}</span>
+                                </div>
+                                <div className="text-[11px] text-muted-foreground line-through font-mono truncate max-w-[450px]">
                                   {eng.searchUrl}
                                 </div>
                               </div>

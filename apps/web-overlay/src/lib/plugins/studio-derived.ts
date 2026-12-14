@@ -211,3 +211,62 @@ export function pruneFailedUrlsFromManifest(
 
   return { manifest, removedCount: 0 }
 }
+
+/**
+ * 合并 site-pack 声明分类与 sites 条目隐式携带的分类（保持首次出现顺序、去重）。
+ */
+export function deriveSitePackCategories(
+  payload: SitePackPayload,
+): Array<{ title: string; description?: string }> {
+  const seen = new Set<string>()
+  const result: Array<{ title: string; description?: string }> = []
+  const declared = Array.isArray(payload.categories) ? payload.categories : []
+  for (const c of declared) {
+    const title = typeof c?.title === 'string' ? c.title.trim() : ''
+    if (!title || seen.has(title)) continue
+    seen.add(title)
+    result.push({ ...c, title })
+  }
+  const sites = Array.isArray(payload.sites) ? payload.sites : []
+  for (const s of sites) {
+    const title = typeof s?.category === 'string' ? s.category.trim() : ''
+    if (!title || seen.has(title)) continue
+    seen.add(title)
+    result.push({ title })
+  }
+  return result
+}
+
+/**
+ * 按索引从 site-pack 移除单个站点，返回更新后的清单。
+ */
+export function removeSiteAtIndex(manifest: PluginManifest, index: number): PluginManifest {
+  if (manifest.kind !== 'site-pack') return manifest
+  const payload = manifest.payload as SitePackPayload
+  const sites = Array.isArray(payload.sites) ? payload.sites : []
+  if (index < 0 || index >= sites.length) return manifest
+  return {
+    ...manifest,
+    payload: {
+      ...payload,
+      sites: sites.filter((_, i) => i !== index),
+    },
+  }
+}
+
+/**
+ * 按索引从 search-pack 移除单个搜索引擎，返回更新后的清单。
+ */
+export function removeEngineAtIndex(manifest: PluginManifest, index: number): PluginManifest {
+  if (manifest.kind !== 'search-pack') return manifest
+  const payload = manifest.payload as SearchPackPayload
+  const engines = Array.isArray(payload.engines) ? payload.engines : []
+  if (index < 0 || index >= engines.length) return manifest
+  return {
+    ...manifest,
+    payload: {
+      ...payload,
+      engines: engines.filter((_, i) => i !== index),
+    },
+  }
+}

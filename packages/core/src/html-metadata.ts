@@ -263,7 +263,15 @@ function scanHtmlMetadataTags(source: string): {
           break;
         }
         if (!nested) {
-          if (/[A-Za-z]/.test(source[candidate + 1] ?? "") || source[candidate + 1] === "/") break;
+          if (/[A-Za-z]/.test(source[candidate + 1] ?? "") || source[candidate + 1] === "/") {
+            // A malformed, unterminated tag ends title text here. Keep the safe
+            // prefix, discard the malformed tail, and stop scanning the document.
+            titleParts.push(source.slice(segmentStart, candidate));
+            titleRaw = titleParts.join("");
+            cursor = source.length;
+            closed = true;
+            break;
+          }
           inner = candidate + 1;
         } else {
           inner = nested.end + 1;

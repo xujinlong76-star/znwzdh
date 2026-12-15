@@ -271,7 +271,7 @@ export function extractServerHtmlMetadata(html: string): {
   const stripTags = (s: string) => stripHtmlTags(s).replace(/\s+/g, ' ').trim()
   const slice = (html || '').slice(0, 65536)
   const tm = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
-  const title = tm?.[1] ? stripTags(decode(stripTags(tm[1]))).slice(0, 120) : null
+  const title = tm?.[1] ? stripTags(decode(tm[1])).slice(0, 120) : null
   const tags = slice.match(/<meta\b[^>]*>/gi) ?? []
   let description: string | null = null
   for (const tag of tags) {

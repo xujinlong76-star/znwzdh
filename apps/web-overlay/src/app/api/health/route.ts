@@ -42,6 +42,20 @@ const HUB_CACHE_TTL_MS = 15_000
 
 const INTERNAL_TOKEN_HEADER = 'x-navhub-internal-token'
 
+/**
+ * 构建标识（2026-12-14 部署断层拆雷）：部署时注入 NAVHUB_BUILD_SHA
+ * （或 GIT_SHA / SOURCE_COMMIT）与 NAVHUB_VERSION，匿名可见——
+ * 它只回答「线上跑的是哪一版」，结束靠行为指纹反推部署版本的排障方式。
+ * SHA 严格校验为 7–40 位十六进制，注入了杂值时如实给 null，不回传原文。
+ */
+function buildInfo(): { sha: string | null; version: string | null } {
+  const rawSha = (process.env.NAVHUB_BUILD_SHA ?? process.env.GIT_SHA ?? process.env.SOURCE_COMMIT ?? '').trim()
+  const sha = /^[0-9a-f]{7,40}$/i.test(rawSha) ? rawSha.toLowerCase() : null
+  const rawVersion = (process.env.NAVHUB_VERSION ?? '').trim()
+  const version = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/.test(rawVersion) ? rawVersion : null
+  return { sha, version }
+}
+
 interface HubHealthBody {
   mode?: unknown
   db?: { ok?: unknown } | null
@@ -159,6 +173,7 @@ export async function GET(request: Request) {
       status: degraded ? 'degraded' : 'ok',
       timestamp: new Date().toISOString(),
       uptimeSeconds: uptimeSeconds(),
+      build: buildInfo(),
       hub: detail
         ? hub
         : { ok: hub.ok, probe: hub.probe, latencyMs: hub.latencyMs, reason: hub.reason, probedAt: hub.probedAt, fromCache: hub.fromCache },

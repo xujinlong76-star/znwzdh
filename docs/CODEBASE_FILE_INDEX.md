@@ -37,7 +37,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 423 |
+| `.env.example` | 429 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
@@ -246,7 +246,7 @@
 | `apps/api/src/routes/favorites.ts` | 460 |
 | `apps/api/src/routes/graph.ts` | 343 |
 | `apps/api/src/routes/health-audit.ts` | 577 |
-| `apps/api/src/routes/health.ts` | 125 |
+| `apps/api/src/routes/health.ts` | 140 |
 | `apps/api/src/routes/history.ts` | 125 |
 | `apps/api/src/routes/hotlist.ts` | 206 |
 | `apps/api/src/routes/identity.ts` | 122 |
@@ -1841,7 +1841,7 @@
 | `apps/web-overlay/src/app/api/csrf-token/route.ts` | 56 |
 | `apps/web-overlay/src/app/api/favicon-im/route.ts` | 40 |
 | `apps/web-overlay/src/app/api/favicon/route.ts` | 38 |
-| `apps/web-overlay/src/app/api/health/route.ts` | 172 |
+| `apps/web-overlay/src/app/api/health/route.ts` | 187 |
 | `apps/web-overlay/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web-overlay/src/app/api/hotlist/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/hub/[...path]/route.ts` | 575 |
@@ -3279,7 +3279,7 @@
 | `apps/web-overlay/test/handoff-sync.test.ts` | 266 |
 | `apps/web-overlay/test/handoff.test.ts` | 278 |
 | `apps/web-overlay/test/header-layout-guard.test.ts` | 196 |
-| `apps/web-overlay/test/health-endpoint.test.ts` | 190 |
+| `apps/web-overlay/test/health-endpoint.test.ts` | 215 |
 | `apps/web-overlay/test/health-panel-state.test.ts` | 76 |
 | `apps/web-overlay/test/health-state-parity.test.ts` | 52 |
 | `apps/web-overlay/test/hero-deck-cls.test.ts` | 42 |

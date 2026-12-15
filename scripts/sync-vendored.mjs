@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = process.env.NAVHUB_VENDORED_ROOT
   ? resolve(process.env.NAVHUB_VENDORED_ROOT)
   : resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const MANIFEST = process.env.NAVHUB_VENDORED_MANIFEST || join(ROOT, "vendored.manifest.json");
+const MANIFEST = process.env.NAVHUB_VENDORED_MANIFEST || join(ROOT, "scripts", "core-mirrors.json");
 const WRITE = process.argv.includes("--write");
 const AS_JSON = process.argv.includes("--json");
 
@@ -73,9 +73,12 @@ function walk(dir, out = []) {
 const problems = [];
 const checked = [];
 const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
-const registered = new Set((manifest.entries ?? []).map((e) => e.copy));
+// 登记表自 R3-46 起住在 core-mirrors.json 的 vendored 一节（单一事实源登记处）；
+// 兼容旧形 { entries: [...] }，仅供 NAVHUB_VENDORED_MANIFEST 指向的外部清单过渡。
+const entries = manifest.vendored ?? manifest.entries ?? [];
+const registered = new Set(entries.map((e) => e.copy));
 
-for (const entry of manifest.entries ?? []) {
+for (const entry of entries) {
   const source = read(entry.source);
   const copy = read(entry.copy);
   if (source === null) {
@@ -147,7 +150,7 @@ if (existsSync(overlaySrc)) {
     if (registered.has(rel)) continue;
     const head = normalize(readFileSync(abs, "utf8")).split("\n").slice(0, 30).join("\n");
     if (MARKER_RE.test(head)) {
-      problems.push(`未登记的同构副本：${rel}（文件头自述与 core 重复，但 vendored.manifest.json 里没有它）`);
+      problems.push(`未登记的同构副本：${rel}（文件头自述与 core 重复，但 core-mirrors.json 的 vendored 一节里没有它）`);
     }
   }
 }
@@ -157,7 +160,7 @@ if (problems.length > 0) {
   else {
     console.error(`❌ 同构副本一致性：${problems.length} 个问题`);
     for (const p of problems) console.error("   - " + p);
-    console.error("\n   登记表：vendored.manifest.json（三种模式见脚本头部注释）。");
+    console.error("\n   登记表：scripts/core-mirrors.json 的 vendored 一节（三种模式见脚本头部注释）。");
   }
   process.exit(1);
 }

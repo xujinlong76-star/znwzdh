@@ -10,7 +10,7 @@
 
 | 区域 | 已跟踪文件 | 逐条列出 | 二进制资源（仅计数） |
 | :--- | ---: | ---: | ---: |
-| `根级文件` | 40 | 39 | 1 |
+| `根级文件` | 39 | 38 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 261 | 261 | 0 |
 | `scripts` | 376 | 375 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11905** | **5237** | **6667** |
+| **合计** | **11904** | **5236** | **6667** |
 
 ## `根级文件`
 
@@ -71,7 +71,6 @@
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
 | `turbo.json` | 1 |
-| `vendored.manifest.json` | 31 |
 | `vitest.config.ts` | 175 |
 | `wiki.md` | 184 |
 
@@ -5027,7 +5026,7 @@
 | `scripts/check-commit-closure.test.ts` | 183 |
 | `scripts/check-committed-refs.test.ts` | 118 |
 | `scripts/check-component-contracts.mjs` | 274 |
-| `scripts/check-core-mirrors.mjs` | 457 |
+| `scripts/check-core-mirrors.mjs` | 444 |
 | `scripts/check-core-mirrors.test.ts` | 356 |
 | `scripts/check-coverage.mjs` | 539 |
 | `scripts/check-coverage.test.ts` | 302 |
@@ -5126,7 +5125,7 @@
 | `scripts/codeql-triage.mjs` | 351 |
 | `scripts/commit-atomicity.test.ts` | 1064 |
 | `scripts/commit-safe.mjs` | 116 |
-| `scripts/core-mirrors.json` | 89 |
+| `scripts/core-mirrors.json` | 117 |
 | `scripts/count-precommit-bypasses.mjs` | 188 |
 | `scripts/count-precommit-bypasses.test.ts` | 244 |
 | `scripts/csp-report-aggregate.mjs` | 108 |
@@ -5229,8 +5228,8 @@
 | `scripts/lib/commit-atomicity.mjs` | 803 |
 | `scripts/lib/commit-scope.mjs` | 100 |
 | `scripts/lib/commit-scope.test.ts` | 128 |
-| `scripts/lib/core-mirror.mjs` | 237 |
-| `scripts/lib/core-mirror.test.ts` | 299 |
+| `scripts/lib/core-mirror.mjs` | 238 |
+| `scripts/lib/core-mirror.test.ts` | 302 |
 | `scripts/lib/failure-scope.mjs` | 195 |
 | `scripts/lib/failure-scope.test.ts` | 292 |
 | `scripts/lib/gates-registry.mjs` | 268 |
@@ -5320,8 +5319,8 @@
 | `scripts/sync-core-mirrors.mjs` | 108 |
 | `scripts/sync-manifest-parity.mjs` | 62 |
 | `scripts/sync-overlay-drift.mjs` | 41 |
-| `scripts/sync-vendored.mjs` | 169 |
-| `scripts/sync-vendored.test.ts` | 144 |
+| `scripts/sync-vendored.mjs` | 172 |
+| `scripts/sync-vendored.test.ts` | 145 |
 | `scripts/sync-web-overlay.mjs` | 194 |
 | `scripts/tag-descriptions.mjs` | 135 |
 | `scripts/tag-slug-parity.test.ts` | 62 |

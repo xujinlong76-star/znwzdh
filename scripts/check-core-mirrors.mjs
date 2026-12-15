@@ -48,7 +48,6 @@ import { gitBuf, listFiles, readBlobs, refExists } from "./lib/git-blobs.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MANIFEST = join(ROOT, "scripts", "core-mirrors.json");
-const VENDORED_MANIFEST_REL = "vendored.manifest.json";
 const SOURCE_FILE_RE = /\.ts$/;
 const isSourceFile = (p) => SOURCE_FILE_RE.test(p) && !p.endsWith(".test.ts");
 
@@ -93,7 +92,7 @@ export function unregisteredFailures({ coreFiles, overlayFiles, manifest, vendor
     kind: f.kind,
     reasons: [
       f.kind === "unregistered-copy"
-        ? `未登记副本：${f.core} 与 ${f.overlay} 正文逐字节一致但不在 core-mirrors.json / vendored.manifest.json 登记内；登记 verbatim（或 vendored）后跑 node scripts/sync-core-mirrors.mjs`
+        ? `未登记副本：${f.core} 与 ${f.overlay} 正文逐字节一致但不在 core-mirrors.json 登记内；登记 verbatim（或 vendored）后跑 node scripts/sync-core-mirrors.mjs`
         : `疑似已漂移副本：${f.core} 与 ${f.overlay} 同名且导出集全重合（${f.sharedExports.join(", ")}）但正文不同且未登记；登记 verbatim/adapter/external/vendored，或改名消歧`,
     ],
   }));
@@ -104,15 +103,6 @@ export function withUnregistered(result, extraFailures) {
   if (extraFailures.length === 0) return result;
   const failures = [...result.failures, ...extraFailures];
   return { ...result, ok: false, failures };
-}
-
-function parseVendoredEntries(text) {
-  if (!text) return [];
-  try {
-    return JSON.parse(text).entries ?? [];
-  } catch {
-    return [];
-  }
 }
 
 /** 漂移身份：条目名 + 全部根因。刻意不把行号/内容指纹剥掉——见 splitDrift 注释 */
@@ -262,7 +252,7 @@ export function run({ ref = "HEAD" } = {}) {
   }
   const corePaths = listFiles(ref, "packages/core/src", SOURCE_FILE_RE, { cwd: ROOT }).filter(isSourceFile);
   const overlayPaths = listFiles(ref, "apps/web-overlay/src/lib", SOURCE_FILE_RE, { cwd: ROOT }).filter(isSourceFile);
-  const scanBlobs = readBlobs(ref, [...corePaths, ...overlayPaths, VENDORED_MANIFEST_REL], { cwd: ROOT });
+  const scanBlobs = readBlobs(ref, [...corePaths, ...overlayPaths], { cwd: ROOT });
   const toFiles = (paths) => paths.filter((p) => scanBlobs.has(p)).map((p) => ({ path: p, text: scanBlobs.get(p) }));
   const result = withUnregistered(
     baseResult,
@@ -270,7 +260,7 @@ export function run({ ref = "HEAD" } = {}) {
       coreFiles: toFiles(corePaths),
       overlayFiles: toFiles(overlayPaths),
       manifest,
-      vendoredEntries: parseVendoredEntries(scanBlobs.get(VENDORED_MANIFEST_REL)),
+      vendoredEntries: manifest.vendored ?? [],
     }),
   );
   return { ref, entries, contents, result };
@@ -301,16 +291,13 @@ export function runWorkingTree() {
     throw new Error(`工作区里一个镜像文件都没读到，判定无意义（${ROOT} 不是仓库根？）`);
   }
   const toFiles = (paths) => paths.map((p) => ({ path: p, text: readFileSync(join(ROOT, p), "utf8") }));
-  const vendoredText = existsSync(join(ROOT, VENDORED_MANIFEST_REL))
-    ? readFileSync(join(ROOT, VENDORED_MANIFEST_REL), "utf8")
-    : null;
   const result = withUnregistered(
     assess(entries, contents),
     unregisteredFailures({
       coreFiles: toFiles(walkSourceFiles("packages/core/src")),
       overlayFiles: toFiles(walkSourceFiles("apps/web-overlay/src/lib")),
       manifest,
-      vendoredEntries: parseVendoredEntries(vendoredText),
+      vendoredEntries: manifest.vendored ?? [],
     }),
   );
   return { ref: "working-tree", entries, contents, result };

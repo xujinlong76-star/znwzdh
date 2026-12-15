@@ -214,10 +214,6 @@ const COLUMN_ALLOWLIST: Record<string, AllowEntry> = {
 
 /** 仅一侧有的索引（PG trigram 全文检索为方言特有能力）。 */
 const INDEX_ALLOWLIST: Record<string, AllowEntry & { presentIn: "sqlite" | "pg" }> = {
-  sites_title_trgm_idx: { presentIn: "pg", reason: "PG pg_trgm 三元组索引，SQLite 无对应扩展，搜索走 FTS5" },
-  sites_desc_trgm_idx: { presentIn: "pg", reason: "PG pg_trgm 三元组索引，SQLite 无对应扩展，搜索走 FTS5" },
-  sites_title_lower_trgm_idx: { presentIn: "pg", reason: "PG pg_trgm 三元组索引，SQLite 无对应扩展，搜索走 FTS5" },
-  sites_desc_lower_trgm_idx: { presentIn: "pg", reason: "PG pg_trgm 三元组索引，SQLite 无对应扩展，搜索走 FTS5" },
 };
 
 /**

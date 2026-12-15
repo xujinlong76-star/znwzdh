@@ -4690,13 +4690,13 @@
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 736 |
 | `packages/store/src/db-access.ts` | 248 |
-| `packages/store/src/driver.ts` | 2077 |
+| `packages/store/src/driver.ts` | 2082 |
 | `packages/store/src/fts-pg.ts` | 154 |
 | `packages/store/src/fts.ts` | 218 |
 | `packages/store/src/index.ts` | 49 |
 | `packages/store/src/jobs-schema.ts` | 48 |
 | `packages/store/src/keyset.ts` | 156 |
-| `packages/store/src/migrate.ts` | 2262 |
+| `packages/store/src/migrate.ts` | 2268 |
 | `packages/store/src/migrations/category-audit-20261202-data.ts` | 552 |
 | `packages/store/src/migrations/category-audit-20261202.ts` | 151 |
 | `packages/store/src/migrations/category-tree-restructure-data.ts` | 331 |
@@ -4710,7 +4710,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 624 |
+| `packages/store/src/migrations/schema-migrations.ts` | 743 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4828,7 +4828,7 @@
 | `packages/store/test/data-sovereignty-contract.test.ts` | 684 |
 | `packages/store/test/db-access-gate-wait.test.ts` | 53 |
 | `packages/store/test/db-access-gate.test.ts` | 85 |
-| `packages/store/test/ddl-alignment-guard.test.ts` | 404 |
+| `packages/store/test/ddl-alignment-guard.test.ts` | 400 |
 | `packages/store/test/dialect.test.ts` | 174 |
 | `packages/store/test/discovery-candidates.test.ts` | 105 |
 | `packages/store/test/driver-pragma.test.ts` | 72 |
@@ -4885,7 +4885,7 @@
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 524 |
+| `packages/store/test/schema-migrations.test.ts` | 595 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |

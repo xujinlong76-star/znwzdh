@@ -253,4 +253,62 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       expect(o.schemaVersion).toBe(1)
     })
   })
+
+  describe('中英文切换按钮（2026-12-15 用户需求）', () => {
+    const page = read(PAGE)
+    const code = stripComments(page)
+
+    it('页面提供 全部/中文/英文 三个筛选入口，并用 ?lang= 保留选择', () => {
+      expect(page).toContain("aria-label=\"按语言筛选更新日志\"")
+      expect(page).toContain('changelogHref(view.month, \'all\')')
+      expect(page).toContain('changelogHref(view.month, \'zh\')')
+      expect(page).toContain('changelogHref(view.month, \'en\')')
+      expect(page).toContain('全部')
+      expect(page).toContain('中文')
+      expect(page).toContain('英文')
+    })
+
+    it('默认不隐藏任何提交（lang 缺省归一化为 all）', () => {
+      expect(page).toContain('normalizeChangelogLang')
+      expect(page).toContain("lang === 'all' ? renderedDays")
+      expect(code).not.toMatch(/lang\s*===\s*'all'\s*\?\s*null/)
+    })
+
+    it('月视图与月份链接保留当前语言筛选（不丢参数）', () => {
+      expect(page).toContain('changelogHref(null, lang)')
+      expect(page).toContain('changelogHref(month, lang)')
+    })
+
+    it('纯函数 classifyCommitLang / filterDayByLang / normalizeChangelogLang 语义正确', async () => {
+      const mod = await import('@/lib/changelog')
+      expect(mod.classifyCommitLang('修正证据文件章节编号')).toBe('zh')
+      expect(mod.classifyCommitLang('perf(web)+fix(hub): 视频猜你想学等高骨架')).toBe('zh')
+      expect(mod.classifyCommitLang('Merge pull request #595 from x/js')).toBe('en')
+      expect(mod.normalizeChangelogLang(undefined)).toBe('all')
+      expect(mod.normalizeChangelogLang('zh')).toBe('zh')
+      expect(mod.normalizeChangelogLang('EN')).toBe('en')
+      expect(mod.normalizeChangelogLang('bogus')).toBe('all')
+      const day: import('@/lib/changelog').ChangelogDay = {
+        date: '2026-12-15',
+        version: '0.1.0',
+        summary: null,
+        count: 3,
+        counts: { feat: 1, fix: 1, perf: 0, security: 0, other: 1 },
+        commits: [
+          { s: 'aaa1111', t: '新增中文提交', g: 'feat' as const },
+          { s: 'bbb2222', t: 'fix English only title', g: 'fix' as const },
+          { s: 'ccc3333', t: '中文 fix 混合提交', g: 'other' as const },
+        ],
+      }
+      const zh = mod.filterDayByLang(day, 'zh')
+      expect(zh.count).toBe(2)
+      expect(zh.commits.map((c) => c.s)).toEqual(['aaa1111', 'ccc3333'])
+      expect(zh.counts).toEqual({ feat: 1, fix: 0, perf: 0, security: 0, other: 1 })
+      const en = mod.filterDayByLang(day, 'en')
+      expect(en.count).toBe(1)
+      expect(en.commits.map((c) => c.s)).toEqual(['bbb2222'])
+      expect(mod.filterDayByLang(day, 'all')).toBe(day)
+    })
+  })
+
 })

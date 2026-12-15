@@ -6,13 +6,17 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
+  changelogHref,
   changelogMonths,
+  filterDayByLang,
   groupDayCommits,
   GROUP_LABELS,
   GROUP_ORDER,
   loadChangelog,
+  normalizeChangelogLang,
   selectChangelogView,
   type ChangelogDay,
+  type ChangelogLang,
 } from '@/lib/changelog'
 
 /**
@@ -157,10 +161,15 @@ async function ChangelogBody({
   const view = selectChangelogView(file, requestedMonth)
   const months = changelogMonths(file)
   const { stats } = file
+  // 中英文切换按钮（2026-12-15）：默认 all 全部显示；zh 只留含汉字的提交；en 只留纯英文提交。
+  const rawLang = params.lang
+  const lang: ChangelogLang = normalizeChangelogLang(typeof rawLang === 'string' ? rawLang : undefined)
   // 体积控制（SPEC §3.9）：月视图 SSR 该月**全部**活跃日；默认视图只取最近 7 个。
   // 这里必须按 view.month 分支，不能无条件 slice——否则月视图会被截成 7 天，
   // 而标题仍写着「全部 N 个更新日」（2026-12 14 天 / 2026-11 28 天 / 2026-10 20 天）。
   const renderedDays = view.month ? view.days : view.days.slice(0, 7)
+  const daysToRender = lang === 'all' ? renderedDays : renderedDays.map((day) => filterDayByLang(day, lang)).filter((day) => day.count > 0)
+  const filteredTotal = lang === 'all' ? stats.totalCommits : file.days.reduce((n, day) => n + filterDayByLang(day, lang).count, 0)
 
   return (
     <Container as="main" id="main-content">
@@ -177,6 +186,48 @@ async function ChangelogBody({
             <span>v{file.currentVersion}</span>
           </span>
         </header>
+
+        <nav aria-label="按语言筛选更新日志" className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">语言：</span>
+          <Link
+            href={changelogHref(view.month, 'all')}
+            aria-current={lang === 'all' ? 'page' : undefined}
+            className={
+              lang === 'all'
+                ? 'inline-flex min-h-11 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary'
+                : 'inline-flex min-h-11 items-center justify-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline'
+            }
+          >
+            全部
+          </Link>
+          <Link
+            href={changelogHref(view.month, 'zh')}
+            aria-current={lang === 'zh' ? 'page' : undefined}
+            className={
+              lang === 'zh'
+                ? 'inline-flex min-h-11 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary'
+                : 'inline-flex min-h-11 items-center justify-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline'
+            }
+          >
+            中文
+          </Link>
+          <Link
+            href={changelogHref(view.month, 'en')}
+            aria-current={lang === 'en' ? 'page' : undefined}
+            className={
+              lang === 'en'
+                ? 'inline-flex min-h-11 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 text-xs font-semibold text-primary'
+                : 'inline-flex min-h-11 items-center justify-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline'
+            }
+          >
+            英文
+          </Link>
+          {lang !== 'all' ? (
+            <span role="status" aria-live="polite" className="text-xs text-muted-foreground">
+              当前只显示{lang === 'zh' ? '中文' : '英文'}提交，共 {filteredTotal} 条
+            </span>
+          ) : null}
+        </nav>
 
         <section aria-labelledby="changelog-stats-heading">
           <h2 id="changelog-stats-heading" className="sr-only">
@@ -207,7 +258,7 @@ async function ChangelogBody({
           <p className="text-sm text-muted-foreground">
             {view.month} 全部 {view.days.length} 个更新日 ·{' '}
             <Link
-              href="/changelog"
+              href={changelogHref(null, lang)}
               className="inline-flex min-h-11 items-center text-link underline-offset-4 hover:underline"
             >
               返回最近更新
@@ -234,10 +285,17 @@ async function ChangelogBody({
           <section aria-labelledby="changelog-timeline-heading" className="space-y-3">
             <h2 id="changelog-timeline-heading" className="text-lg font-semibold text-foreground">
               {view.month ? `${view.month} 更新记录` : '最近更新'}
+              {lang !== 'all' ? `（仅${lang === 'zh' ? '中文' : '英文'}）` : ''}
             </h2>
-            {renderedDays.map((day) => (
-              <DaySection key={day.date} day={day} />
-            ))}
+            {daysToRender.length === 0 ? (
+              <p role="status" className="rounded-xl border border-border/80 bg-card p-4 text-sm text-muted-foreground">
+                当前筛选下没有更新记录
+              </p>
+            ) : (
+              daysToRender.map((day) => (
+                <DaySection key={day.date} day={day} />
+              ))
+            )}
           </section>
         )}
 
@@ -248,7 +306,7 @@ async function ChangelogBody({
               {months.map((month) => (
                 <li key={month}>
                   <Link
-                    href={`/changelog?month=${month}`}
+                    href={changelogHref(month, lang)}
                     className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"
                   >
                     {month}

@@ -169,3 +169,54 @@ export function groupDayCommits(
     commits: day.commits.filter((commit) => commit.g === group),
   })).filter((entry) => entry.commits.length > 0)
 }
+/**
+ * 提交标题语言判定（中英文切换按钮，2026-12-15）。
+ *
+ * 为什么按「是否含汉字」而不是比对字面量：本仓提交标题是中英混排
+ * （「perf(web)+fix(hub): 视频…」这类中文为主但带英文前缀的标题必须算中文），
+ * 纯英文标题（含 Merge pull request 这类）才算英文。规则：
+ *   - 含任一 CJK 汉字 → 'zh'（中文为主）
+ *   - 否则 → 'en'（英文为主）
+ * 空串按英文处理（不隐藏任何人的提交，默认视图全部显示）。
+ */
+export type ChangelogLang = 'zh' | 'en' | 'all'
+
+/** 单个提交标题的语言归属 */
+export function classifyCommitLang(title: string): 'zh' | 'en' {
+  return /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(title) ? 'zh' : 'en'
+}
+
+/**
+ * 按语言过滤一天的提交，并保持分组顺序与结构（空组后续由 groupDayCommits 丢弃）。
+ * lang === 'all' 时原样返回（默认，不隐藏任何内容）。
+ * @param day 某一天的记录
+ * @param lang 语言筛选：'all' 全部 | 'zh' 只看中文 | 'en' 只看英文
+ * @returns 同结构的新 day（commits 已过滤，count 同步改写）
+ */
+export function filterDayByLang(day: ChangelogDay, lang: ChangelogLang): ChangelogDay {
+  if (lang === 'all') return day
+  const commits = day.commits.filter((c) => classifyCommitLang(c.t) === lang)
+  const counts = { ...day.counts }
+  for (const g of GROUP_ORDER) counts[g] = commits.filter((c) => c.g === g).length
+  return { ...day, commits, count: commits.length, counts }
+}
+
+/** 把原始 ?lang= 值归一化为合法筛选值（非法值一律回退 all） */
+export function normalizeChangelogLang(raw: string | undefined): ChangelogLang {
+  const v = (raw ?? '').trim().toLowerCase()
+  if (v === 'zh' || v === 'en') return v
+  return 'all'
+}
+
+/**
+ * 拼出保留 month 的切换链接（语言按钮与月份按钮共用同一份查询参数拼装）。
+ * @param month 当前生效月份（无则 null）
+ * @param lang 目标语言
+ * @returns /changelog?... 路径
+ */
+export function changelogHref(month: string | null, lang: ChangelogLang): string {
+  const params: string[] = []
+  if (month) params.push('month=' + encodeURIComponent(month))
+  if (lang !== 'all') params.push('lang=' + lang)
+  return params.length > 0 ? '/changelog?' + params.join('&') : '/changelog'
+}

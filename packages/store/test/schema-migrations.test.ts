@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "../src/driver.ts";
 import { migrateSiteIndexes } from "../src/migrate.ts";
+import { legacyTokenExpiryAt, resolveLegacyTokenGraceDays } from "../src/migrations/legacy-token-expiry.ts";
 import {
   getAppliedMigrations,
   getMigrationLedger,
@@ -591,6 +592,58 @@ describe("版本化数据库迁移台账（DB-01）", () => {
       "20261214_pg_epoch_ms_bigint",
     ]) {
       expect(BUILTIN_MIGRATIONS.find((m) => m.version === v)?.checksum).toMatch(/^v1_/);
+    }
+  });
+});
+
+describe("存量永久 API 令牌过期回填", () => {
+  const VERSION = "20261214_legacy_token_expiry_backfill";
+  const DAY = 86_400_000;
+
+  it("宽限期默认 90 天、支持环境覆盖并钳制范围", () => {
+    expect(resolveLegacyTokenGraceDays({})).toBe(90);
+    expect(resolveLegacyTokenGraceDays({ NAVHUB_LEGACY_TOKEN_GRACE_DAYS: "30" })).toBe(30);
+    expect(resolveLegacyTokenGraceDays({ NAVHUB_LEGACY_TOKEN_GRACE_DAYS: "1" })).toBe(7);
+    expect(resolveLegacyTokenGraceDays({ NAVHUB_LEGACY_TOKEN_GRACE_DAYS: "9999" })).toBe(365);
+    expect(resolveLegacyTokenGraceDays({ NAVHUB_LEGACY_TOKEN_GRACE_DAYS: "abc" })).toBe(90);
+    expect(legacyTokenExpiryAt(1_000, {})).toBe(1_000 + 90 * DAY);
+  });
+
+  it("只回填未吊销的 NULL 过期令牌，且重复执行保持幂等", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const migration = BUILTIN_MIGRATIONS.find((item) => item.version === VERSION);
+      expect(migration).toBeDefined();
+      const now = Date.now();
+      const insert = fresh.sqlite!.prepare(
+        "INSERT INTO api_tokens (id, name, token_hash, scopes, expires_at, created_at, revoked_at) VALUES (?, ?, ?, 'read', ?, ?, ?)",
+      );
+      insert.run("legacy-perm", "存量永久", "h1", null, now - 400 * DAY, null);
+      insert.run("legacy-revoked", "已吊销永久", "h2", null, now - 400 * DAY, now - DAY);
+      insert.run("has-expiry", "已有过期", "h3", now + 10 * DAY, now - DAY, null);
+      fresh.sqlite!.prepare("DELETE FROM _schema_migrations WHERE version = ?").run(VERSION);
+
+      const before = Date.now();
+      const first = await runVersionedMigrations(fresh, { migrations: [migration!] });
+      const after = Date.now();
+      expect(first.applied).toEqual([VERSION]);
+
+      const read = (id: string) => fresh.sqlite!.prepare(
+        "SELECT expires_at FROM api_tokens WHERE id = ?",
+      ).get(id) as { expires_at: number | null };
+      const permanent = read("legacy-perm").expires_at;
+      expect(permanent).not.toBeNull();
+      expect(permanent!).toBeGreaterThanOrEqual(before + 90 * DAY);
+      expect(permanent!).toBeLessThanOrEqual(after + 90 * DAY);
+      expect(read("legacy-revoked").expires_at).toBeNull();
+      expect(read("has-expiry").expires_at).toBe(now + 10 * DAY);
+
+      const second = await runVersionedMigrations(fresh, { migrations: [migration!] });
+      expect(second.applied).toEqual([]);
+      expect(second.skipped).toEqual([VERSION]);
+      expect(read("legacy-perm").expires_at).toBe(permanent);
+    } finally {
+      await fresh.close();
     }
   });
 });

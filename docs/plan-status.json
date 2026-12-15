@@ -189,9 +189,10 @@
           "title": "Node 24 erasableSyntaxOnly + vision.ts 参数属性修复",
           "status": "landed",
           "evidence": [
-            "tsconfig.base.json:erasableSyntaxOnly",
-            "apps/api/src/vision.ts:readonly reason"
-          ]
+            "tsconfig.base.json:erasableSyntaxOnly"
+          ],
+          "note": "vision.ts 参数属性文件已于 b99c036ae 随死代码清理整删（erasableSyntaxOnly 约束本身仍由 tsconfig.base.json 守住）"
+          
         },
         {
           "id": "T-1",

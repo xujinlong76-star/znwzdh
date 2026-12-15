@@ -27,9 +27,9 @@
 | `packages/core` | 218 | 218 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 261 | 261 | 0 |
-| `scripts` | 372 | 371 | 1 |
+| `scripts` | 375 | 374 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11899** | **5231** | **6667** |
+| **合计** | **11902** | **5234** | **6667** |
 
 ## `根级文件`
 
@@ -5071,6 +5071,8 @@
 | `scripts/check-no-raw-palette.mjs` | 339 |
 | `scripts/check-no-raw-palette.test.ts` | 182 |
 | `scripts/check-numeric-env.mjs` | 141 |
+| `scripts/check-page-payload-budget.mjs` | 111 |
+| `scripts/check-page-payload-budget.test.ts` | 76 |
 | `scripts/check-pg-suite.mjs` | 143 |
 | `scripts/check-pg-suite.test.ts` | 53 |
 | `scripts/check-plan-status.mjs` | 86 |
@@ -5262,6 +5264,7 @@
 | `scripts/no-raw-palette-baseline.json` | 286 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/ops-release-probe.test.ts` | 89 |
+| `scripts/page-payload-budget.json` | 10 |
 | `scripts/perf/api-bench.mjs` | 205 |
 | `scripts/perf/api-bench.test.mjs` | 49 |
 | `scripts/perf/first-screen-baseline.json` | 64 |

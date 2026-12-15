@@ -172,8 +172,8 @@ describe("B12 后半句：插件主题与深色模式冲突", () => {
   });
 
   it("挂件不改：仍只跟 html.dark，与页面模式同源", () => {
-    const widget = read("public/xiaomaomao/xiaomaomao.js");
-    expect(widget).toContain("document.documentElement.classList.contains('dark')");
+    const widget = read("public/xiaomaomao/xiaomaomao.min.js");
+    expect(widget).toContain("document.documentElement.classList.contains(\"dark\")");
     expect(widget).not.toContain("navhub_active_theme_v1");
     expect(widget).not.toContain("isThemeSuspended");
   });

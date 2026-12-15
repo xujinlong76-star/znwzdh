@@ -68,7 +68,7 @@
 
 ### 7. 小猫猫挂件
 
-右下角悬浮小猫（`apps/web-overlay/public/xiaomaomao/xiaomaomao.js`，约 0.24MB，`layout.tsx` 以 `afterInteractive` 引入，功能开关 `settings.features.xiaomaomao`）。当前为 v7，含 v6 的全部能力：
+右下角悬浮小猫（`apps/web-overlay/public/xiaomaomao/xiaomaomao.min.js`，约 0.14MB，`layout.tsx` 以 `afterInteractive` 引入，功能开关 `settings.features.xiaomaomao`）。当前为 v7，含 v6 的全部能力：
 
 - 头像真图多姿势（浅色 + 深色整套 6 图，深色自动切换）、聊天找站（`POST /api/ai/chat`，站内检索锚定）、摸猫、喂小鱼干（每日 5 条）、接星星游戏、语音输入、成长联动
 - 可拖动并持久化位置（补齐移动端触摸与真尺寸钳制），无人互动时自动缩到窗口边缘半藏，点/悬停弹回

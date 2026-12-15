@@ -28,6 +28,10 @@ describe("stripCommentsOnly（注释常量门禁的掩码器）", () => {
     expect(out).not.toContain("hi");
     expect(out).not.toContain("note");
   });
+  it("保留正则字面量里的转义斜杠（不误判为行注释）", () => {
+    const s = `if(!/^image\\//.test(file.type)){window.XIAOMAOMAO_PLAY=true}`;
+    expect(stripCommentsOnly(s)).toContain("window.XIAOMAOMAO_PLAY");
+  });
 });
 
 describe("isCollected", () => {

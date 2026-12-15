@@ -45,13 +45,14 @@ function overlayRoot(): string {
 }
 
 const ROOT = overlayRoot();
-const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 从源码抠出 autoGreetWouldCoverContent() 函数体。 */
 function gateSource(): string {
   const start = WIDGET.indexOf("function autoGreetWouldCoverContent()");
   expect(start, "找不到 autoGreetWouldCoverContent").toBeGreaterThan(-1);
-  const end = WIDGET.indexOf("/* ---------- 时间与作息 ---------- */", start);
+  // 判定函数结束标记：压缩版已 strip 段注释，用其后第一个函数 hourNow() 定位。
+  const end = WIDGET.indexOf("function hourNow(){", start);
   expect(end, "找不到判定函数结束标记").toBeGreaterThan(start);
   return WIDGET.slice(start, end);
 }
@@ -137,7 +138,7 @@ function cardTitleLink(): MockEl {
 
 describe("c3001 判定阈值：:123 390px 首页招呼", () => {
   it("阈值是单个元素重叠面积占气泡面积 >25%，不再是任一方向 >4px", () => {
-    expect(WIDGET).toContain("if (ix * iy > bubbleArea * 0.25) return true;");
+    expect(WIDGET).toContain("if(ix*iy>bubbleArea*.25)return true");
     expect(WIDGET).not.toContain("if (ix > 4 && iy > 4) return true;");
   });
 
@@ -179,7 +180,7 @@ describe("c3001 判定阈值：:123 390px 首页招呼", () => {
     // 留在看不见的气泡里（:123 旧断言 toHaveText('') 的失败模式）。
     // 改判 true：判定不了就跳过本次自动招呼。正常可见的猫气泡有
     // min-height:55px，走不到这支。
-    expect(WIDGET).toContain("if (!bw || !bh) return true;");
+    expect(WIDGET).toContain("if(!bw||!bh)return true");
     expect(runGate([], 0, 0)).toBe(true);
     expect(runGate([], 0, 56)).toBe(true);
     expect(runGate([], 248, 0)).toBe(true);

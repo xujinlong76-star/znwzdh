@@ -108,6 +108,8 @@ class VideoTaskQueueStore {
    */
   private hydrated = false
   private persisting = false
+  /** persist 在途期间又有新状态要写（F2-12）：完成后补写一轮，不丢弃 */
+  private persistDirty = false
   private persistTimer: ReturnType<typeof setTimeout> | null = null
   /** 排队等待前置任务完成的工作项（先进先出） */
   private waiters: Array<{ task: VideoHarvestTask; input: HarvestTaskInput; lockOwner: string }> = []
@@ -437,7 +439,11 @@ class VideoTaskQueueStore {
 
   // 立即持久化任务快照：只存前 20 个任务，写失败不影响采集
   private async persistNow(): Promise<void> {
-    if (this.persisting) return
+    if (this.persisting) {
+      // 在途丢弃无补写是 F2-12 原问题：终态快照可能永远不落盘。
+      this.persistDirty = true
+      return
+    }
     this.persisting = true
     try {
       const snapshot: TasksSnapshot = {
@@ -458,6 +464,10 @@ class VideoTaskQueueStore {
       // 快照写失败不影响采集本身：它只服务于「看历史」
     } finally {
       this.persisting = false
+      if (this.persistDirty) {
+        this.persistDirty = false
+        void this.persistNow()
+      }
     }
   }
 

@@ -216,7 +216,7 @@
 | `apps/api/src/plugins-search.ts` | 267 |
 | `apps/api/src/popularity-backfill-main.ts` | 135 |
 | `apps/api/src/popularity-data.json` | 46877 |
-| `apps/api/src/probe-cache.ts` | 64 |
+| `apps/api/src/probe-cache.ts` | 65 |
 | `apps/api/src/probe-metrics-buffer.ts` | 81 |
 | `apps/api/src/profile-service.ts` | 136 |
 | `apps/api/src/restore-staging.ts` | 37 |
@@ -339,7 +339,7 @@
 | `apps/api/src/server.ts` | 1274 |
 | `apps/api/src/site-decision.ts` | 165 |
 | `apps/api/src/site-probe.ts` | 271 |
-| `apps/api/src/stats-cache.ts` | 149 |
+| `apps/api/src/stats-cache.ts` | 190 |
 | `apps/api/src/storage.ts` | 1909 |
 | `apps/api/src/tap-sync-service.ts` | 331 |
 | `apps/api/src/trace-context.ts` | 61 |
@@ -2966,7 +2966,7 @@
 | `apps/web-overlay/src/lib/video-slide-detector.ts` | 178 |
 | `apps/web-overlay/src/lib/video-spaced-repetition.ts` | 125 |
 | `apps/web-overlay/src/lib/video-subcategory-router.ts` | 439 |
-| `apps/web-overlay/src/lib/video-task-queue.ts` | 651 |
+| `apps/web-overlay/src/lib/video-task-queue.ts` | 661 |
 | `apps/web-overlay/src/lib/video-telestrator.ts` | 211 |
 | `apps/web-overlay/src/lib/video-transcript-sync.ts` | 384 |
 | `apps/web-overlay/src/lib/video-trending-harvester.ts` | 60 |

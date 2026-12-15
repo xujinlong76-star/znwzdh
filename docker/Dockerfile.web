@@ -56,6 +56,11 @@ ARG NAVHUB_CSP_REPORT_URI=
 # nonce 档（§6.1）：默认开（构建期不下发静态 CSP、proxy 按请求下发）；
 # 关须构建期与容器 env 同设 NAVHUB_CSP_NONCE=0（compose environment 已透传）。
 ARG NAVHUB_CSP_NONCE=
+# HSTS/IndexNow 构建期参数（next.config.js 在 next build 时读）：compose build.args
+# 同名透传；默认空 = 不下发 HSTS、无 IndexNow key 路由，历史行为不变。
+ARG NAVHUB_HSTS=
+ARG NAVHUB_PUBLIC_URL=
+ARG NAVHUB_INDEXNOW_KEY=
 
 # 首页 HTML 预算（4096KB 哨兵）：全量 443 卡时实测 4617KB，超预算 521KB。
 # app/page.tsx 支持用 NAVHUB_HOME_CARDS_PER_GROUP 控制每组 SSR 卡片数；实测每组 4 张后
@@ -87,6 +92,9 @@ RUN NAVHUB_CSP="$NAVHUB_CSP" \
     NAVHUB_CSP_REPORT_ONLY="$NAVHUB_CSP_REPORT_ONLY" \
     NAVHUB_CSP_REPORT_URI="$NAVHUB_CSP_REPORT_URI" \
     NAVHUB_CSP_NONCE="$NAVHUB_CSP_NONCE" \
+    NAVHUB_HSTS="$NAVHUB_HSTS" \
+    NAVHUB_PUBLIC_URL="$NAVHUB_PUBLIC_URL" \
+    NAVHUB_INDEXNOW_KEY="$NAVHUB_INDEXNOW_KEY" \
     pnpm build
 
 EXPOSE 3000

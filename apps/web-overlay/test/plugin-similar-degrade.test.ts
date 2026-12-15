@@ -40,6 +40,18 @@ describe("服务端相似站点元数据：实体编码标签剥离", () => {
   })
 })
 
+  it('引号内 >、嵌套标签与普通小于号遵循单遍状态机语义', () => {
+    expect(extractServerHtmlMetadata('<title><a title="x>y">quoted</a></title>').title).toBe('quoted')
+    expect(extractServerHtmlMetadata('<title><b><i>nested</i></b></title>').title).toBe('nested')
+    expect(extractServerHtmlMetadata('<title>a < b and c</title>').title).toBe('a < b and c')
+  })
+
+  it('未闭合标签丢弃尾部，长输入仍限制在 64KB 页面窗口与 120 字标题', () => {
+    expect(extractServerHtmlMetadata('<title>before <b</title>').title).toBe('before')
+    const longTitle = 'x'.repeat(50_000)
+    expect(extractServerHtmlMetadata(`<title>${longTitle}</title>`).title).toBe('x'.repeat(120))
+  })
+
 describe("相似插件：失败 ≠ 空", () => {
   const src = overlaySource("src/components/plugins/plugin-similar.tsx")
 

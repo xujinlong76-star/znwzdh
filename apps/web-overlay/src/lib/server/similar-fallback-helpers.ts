@@ -257,19 +257,27 @@ export function extractServerHtmlMetadata(html: string): {
   description: string | null
 } {
   // 解码 HTML 实体并压空白：标题与描述抽取共用
+  // 单次扫描解码：&amp;lt; 只解成字面量 &lt;，不会被二次解成 <（防 double-escaping，CodeQL #190）
+  const entities: Record<string, string> = {
+    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'",
+  }
   const decode = (s: string) =>
     s
-      .replace(/&amp;/gi, '&')
-      .replace(/&lt;/gi, '<')
-      .replace(/&gt;/gi, '>')
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;|&apos;/gi, "'")
-      .replace(/&nbsp;/gi, ' ')
+      .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/gi, (m, name: string) => entities[name.toLowerCase()] ?? m)
       .replace(/\s+/g, ' ')
       .trim()
+  // 反复剥离标签直至稳定：单次多字符替换可能被嵌套拼回危险序列（CodeQL #192）
+  const stripTags = (s: string) => {
+    let prev: string
+    do {
+      prev = s
+      s = s.replace(/<[^>]+>/g, '')
+    } while (s !== prev)
+    return s
+  }
   const slice = (html || '').slice(0, 65536)
   const tm = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
-  const title = tm?.[1] ? decode(tm[1].replace(/<[^>]+>/g, '')).slice(0, 120) : null
+  const title = tm?.[1] ? decode(stripTags(tm[1])).slice(0, 120) : null
   const tags = slice.match(/<meta\b[^>]*>/gi) ?? []
   let description: string | null = null
   for (const tag of tags) {

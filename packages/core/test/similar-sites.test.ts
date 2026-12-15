@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeSimilarSitesForTarget,
   computeTopicSimilarSites,
+  extractHtmlPageMetadata,
   extractRegistrableDomain,
   normalizeSiteHost,
   resolveSiteByLookupQuery,
@@ -174,5 +175,31 @@ describe("similar-sites 多信号相似推荐引擎", () => {
     expect(report.matchType).toBe("topic-discovery");
     expect(report.items.length).toBeGreaterThanOrEqual(2);
     expect(report.items.map((i) => i.site.id)).toContain("douban");
+  });
+});
+
+describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193）", () => {
+  it("正常实体单次解码", () => {
+    const meta = extractHtmlPageMetadata(
+      '<html><head><title>Awesome AI &amp; Code &lt;3</title><meta name="description" content="a &quot;b&quot; &#39;c&#39;&nbsp;d"></head></html>',
+    );
+    expect(meta.title).toBe("Awesome AI & Code <3");
+    expect(meta.description).toBe('a "b" \'c\' d');
+  });
+
+  it("&amp;lt; 只解成字面量 &lt;，不二次解成 <（double-escaping）", () => {
+    const meta = extractHtmlPageMetadata(
+      '<html><head><title>x &amp;lt;script&amp;gt; y</title><meta name="description" content="&amp;amp;"></head></html>',
+    );
+    expect(meta.title).toBe("x &lt;script&gt; y");
+    expect(meta.description).toBe("&amp;");
+  });
+
+  it("标题内嵌标签被剥离且不拼回 <script", () => {
+    const meta = extractHtmlPageMetadata(
+      "<html><head><title>Hello <b>World</b><<script>script>alert(1)</title></head></html>",
+    );
+    expect(meta.title).not.toContain("<script");
+    expect(meta.title).toContain("Hello World");
   });
 });

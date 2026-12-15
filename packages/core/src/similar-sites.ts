@@ -451,16 +451,25 @@ export function looksLikeExternalDomainQuery(rawQuery: string): string | null {
 }
 
 // 解码基础 HTML 实体并压缩空白（标题/描述提取用）
+// 单次扫描解码：&amp;lt; 只解成字面量 &lt;，不会被二次解成 <（防 double-escaping，CodeQL #191）
+const BASIC_HTML_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'",
+};
 function decodeBasicHtmlEntities(str: string): string {
   return str
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&nbsp;/gi, " ")
+    .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/gi, (m, name: string) => BASIC_HTML_ENTITIES[name.toLowerCase()] ?? m)
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// 反复剥离标签直至稳定：单次多字符替换可能被嵌套拼回危险序列（CodeQL #193）
+function stripHtmlTags(str: string): string {
+  let prev: string;
+  do {
+    prev = str;
+    str = str.replace(/<[^>]+>/g, "");
+  } while (str !== prev);
+  return str;
 }
 
 /** 轻量无依赖 HTML 元数据提取（用于未收录外链的实时语义兜底） */
@@ -471,7 +480,7 @@ export function extractHtmlPageMetadata(html: string): {
 } {
   const slice = (html || "").slice(0, 65536);
   const titleMatch = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = titleMatch?.[1] ? decodeBasicHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, "")).slice(0, 120) : null;
+  const title = titleMatch?.[1] ? decodeBasicHtmlEntities(stripHtmlTags(titleMatch[1])).slice(0, 120) : null;
 
   const extractMeta = (attrPattern: RegExp): string | null => {
     const metaTags = slice.match(/<meta\b[^>]*>/gi) ?? [];

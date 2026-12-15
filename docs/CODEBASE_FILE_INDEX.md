@@ -229,7 +229,7 @@
 | `apps/api/src/routes/audit.ts` | 100 |
 | `apps/api/src/routes/auth-better.ts` | 391 |
 | `apps/api/src/routes/backup.ts` | 1172 |
-| `apps/api/src/routes/categories.ts` | 365 |
+| `apps/api/src/routes/categories.ts` | 366 |
 | `apps/api/src/routes/collections.ts` | 260 |
 | `apps/api/src/routes/compare-share.ts` | 358 |
 | `apps/api/src/routes/compare-snapshots.ts` | 278 |
@@ -280,12 +280,12 @@
 | `apps/api/src/routes/scene-reviews.ts` | 49 |
 | `apps/api/src/routes/scenes.ts` | 232 |
 | `apps/api/src/routes/screenshots.ts` | 144 |
-| `apps/api/src/routes/search.ts` | 338 |
+| `apps/api/src/routes/search.ts` | 354 |
 | `apps/api/src/routes/shared.ts` | 737 |
 | `apps/api/src/routes/similar.ts` | 592 |
 | `apps/api/src/routes/site-prices.ts` | 622 |
 | `apps/api/src/routes/site-reports.ts` | 249 |
-| `apps/api/src/routes/sites.ts` | 975 |
+| `apps/api/src/routes/sites.ts` | 978 |
 | `apps/api/src/routes/stats.ts` | 340 |
 | `apps/api/src/routes/submissions.ts` | 822 |
 | `apps/api/src/routes/tags.ts` | 213 |
@@ -2733,7 +2733,7 @@
 | `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 922 |
 | `apps/web-overlay/src/lib/navhub-api/search.ts` | 383 |
 | `apps/web-overlay/src/lib/navhub-api/similar.ts` | 242 |
-| `apps/web-overlay/src/lib/navhub-api/types.ts` | 285 |
+| `apps/web-overlay/src/lib/navhub-api/types.ts` | 287 |
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
 | `apps/web-overlay/src/lib/navhub-api/workspaces.ts` | 183 |
 | `apps/web-overlay/src/lib/navigation-catalog-paths.ts` | 20 |
@@ -2816,7 +2816,7 @@
 | `apps/web-overlay/src/lib/search-degrade.ts` | 56 |
 | `apps/web-overlay/src/lib/search-discovery-intent.ts` | 42 |
 | `apps/web-overlay/src/lib/search-history-record.ts` | 253 |
-| `apps/web-overlay/src/lib/search-page.ts` | 362 |
+| `apps/web-overlay/src/lib/search-page.ts` | 367 |
 | `apps/web-overlay/src/lib/search-panel.ts` | 141 |
 | `apps/web-overlay/src/lib/search-rerank.ts` | 130 |
 | `apps/web-overlay/src/lib/search-response-cache.ts` | 56 |
@@ -4545,7 +4545,7 @@
 | `packages/core/src/ssrf-ports.ts` | 76 |
 | `packages/core/src/taxonomy-governance.ts` | 529 |
 | `packages/core/src/taxonomy-rules.ts` | 174 |
-| `packages/core/src/types.ts` | 857 |
+| `packages/core/src/types.ts` | 862 |
 | `packages/core/src/url-deep-diagnose.ts` | 596 |
 | `packages/core/src/url-host.ts` | 124 |
 | `packages/core/src/vault.ts` | 918 |
@@ -4726,7 +4726,7 @@
 | `packages/store/src/repository/auth-tokens.ts` | 181 |
 | `packages/store/src/repository/backup-platform.ts` | 669 |
 | `packages/store/src/repository/behavior.ts` | 106 |
-| `packages/store/src/repository/categories.ts` | 530 |
+| `packages/store/src/repository/categories.ts` | 533 |
 | `packages/store/src/repository/category-align.ts` | 236 |
 | `packages/store/src/repository/category-registry.ts` | 204 |
 | `packages/store/src/repository/category-sort.ts` | 131 |
@@ -4794,7 +4794,7 @@
 | `packages/store/src/retention.ts` | 362 |
 | `packages/store/src/rollup.ts` | 350 |
 | `packages/store/src/schema.ts` | 1148 |
-| `packages/store/src/search.ts` | 2004 |
+| `packages/store/src/search.ts` | 2002 |
 | `packages/store/src/site-dedupe.ts` | 1171 |
 | `packages/store/src/sql-in.ts` | 69 |
 | `packages/store/src/sql-like.ts` | 23 |
@@ -4899,7 +4899,7 @@
 | `packages/store/test/search-expansion-correction-cache.test.ts` | 175 |
 | `packages/store/test/search-feedback-replay.test.ts` | 134 |
 | `packages/store/test/search-filter-cache.test.ts` | 129 |
-| `packages/store/test/search-intelligence.test.ts` | 221 |
+| `packages/store/test/search-intelligence.test.ts` | 229 |
 | `packages/store/test/search-personalization-rerank.test.ts` | 60 |
 | `packages/store/test/search-pinyin-initial-gate.test.ts` | 119 |
 | `packages/store/test/search-relaxed-facets.test.ts` | 71 |

@@ -51,7 +51,7 @@ export async function listCategoriesPage(
   filter: { limit?: number | undefined; offset?: number | undefined; parentId?: string | null | undefined; level?: number | undefined; cursor?: string | undefined} = {}
 ): Promise<{ items: Category[]; total: number; limit: number; offset: number; nextCursor: string | null }> {
   const limit = Math.min(Math.max(Math.trunc(filter.limit ?? 200), 1), 500);
-  const offset = Math.max(Math.trunc(filter.offset ?? 0), 0);
+  const offset = Math.min(Math.max(Math.trunc(Number.isFinite(filter.offset) ? (filter.offset ?? 0) : 0), 0), 10000);
   // 传了 cursor 就走 keyset 谓词（WHERE (sort,title,id) > (?,?,?)），不再 OFFSET；
   // 无效游标抛 InvalidKeysetCursorError，由路由层映射成 400。offset 此时被忽略。
   const keysetValues = parseKeysetCursor(filter.cursor, CATEGORY_KEYSET_KEYS.length);
@@ -480,7 +480,8 @@ export async function getCategoryWithSemantic(
   if (Array.isArray(cat.relatedCategories) && cat.relatedCategories.length > 0) {
     // 批量取关联类目与有效站点数：原先每个 relId 各发一轮 getCategory + COUNT，
     // 相关概念多时是典型 N+1。这里两条集合式查询搞定，再用 Map 按原顺序还原。
-    const relIds = cat.relatedCategories.filter((v): v is string => typeof v === "string");
+    // 去重并排除自身（D1#11）：重复/自引用不进 related 列表。
+    const relIds = [...new Set(cat.relatedCategories.filter((v): v is string => typeof v === "string" && v !== id))];
     const relCatById = new Map<string, Category>();
     const siteCountById = new Map<string, number>();
     for (const chunk of chunkList(relIds)) {
@@ -492,15 +493,17 @@ export async function getCategoryWithSemantic(
       }
       // categories 表无 deleted_at 列，站点数仍按存活口径统计（与原实现一致）。
       const byCat = inPredicate("category_id", chunk);
+      // 计数口径与 categorySiteCounts 对齐（D1#11）：只数 active+enabled
+      // 直挂站点，不把 pending/broken/archived/停用算进「有效站点数」。
       const counts = await repo.raw(
-        `SELECT category_id, COUNT(*) AS c FROM sites WHERE ${byCat.sql} AND deleted_at IS NULL GROUP BY category_id`,
-        byCat.params,
+        `SELECT category_id, COUNT(*) AS c FROM sites WHERE ${byCat.sql} AND deleted_at IS NULL AND status = 'active' AND enabled = ? GROUP BY category_id`,
+        [...byCat.params, true],
       );
       for (const r of counts) siteCountById.set(String(r.category_id), Number(r.c ?? 0));
     }
     for (const relId of relIds) {
       const relCat = relCatById.get(relId);
-      if (relCat) {
+      if (relCat && relCat.enabled !== false) {
         relatedList.push({
           id: relCat.id,
           title: relCat.title,

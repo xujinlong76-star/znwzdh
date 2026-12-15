@@ -17,7 +17,7 @@
 | `apps/api` | 626 | 623 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9630 | 3069 | 6561 |
+| `apps/web-overlay` | 9631 | 3070 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 260 | 260 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11890** | **5222** | **6667** |
+| **合计** | **11891** | **5223** | **6667** |
 
 ## `根级文件`
 
@@ -1752,7 +1752,7 @@
 | `apps/web-overlay/public/logo.svg` | 6 |
 | `apps/web-overlay/public/sw.js` | 152 |
 | `apps/web-overlay/public/xiaomaomao/media-manifest.json` | 1 |
-| `apps/web-overlay/public/xiaomaomao/xiaomaomao.js` | 3875 |
+| `apps/web-overlay/public/xiaomaomao/xiaomaomao.js` | 3884 |
 | `apps/web-overlay/public/xiaomaomao/xiaomaomao.min.js` | 3 |
 | `apps/web-overlay/scripts/ai-plugin-studio-features.test.ts` | 108 |
 | `apps/web-overlay/scripts/audit-navigation-content.mjs` | 129 |
@@ -2672,7 +2672,7 @@
 | `apps/web-overlay/src/lib/modular/diy-layout-schema-zod.ts` | 285 |
 | `apps/web-overlay/src/lib/modular/diy-layout-schema.ts` | 409 |
 | `apps/web-overlay/src/lib/modular/diy-palette-actions.ts` | 136 |
-| `apps/web-overlay/src/lib/modular/diy-presets.ts` | 1319 |
+| `apps/web-overlay/src/lib/modular/diy-presets.ts` | 1318 |
 | `apps/web-overlay/src/lib/modular/diy-snapshots.ts` | 248 |
 | `apps/web-overlay/src/lib/modular/feature-mask-store.ts` | 1030 |
 | `apps/web-overlay/src/lib/modular/feed-parse.ts` | 368 |
@@ -2813,7 +2813,7 @@
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
 | `apps/web-overlay/src/lib/safe-callback.ts` | 34 |
-| `apps/web-overlay/src/lib/safe-url.ts` | 227 |
+| `apps/web-overlay/src/lib/safe-url.ts` | 252 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
 | `apps/web-overlay/src/lib/save-annotations.ts` | 462 |
 | `apps/web-overlay/src/lib/scene-usage.ts` | 109 |
@@ -3333,6 +3333,7 @@
 | `apps/web-overlay/test/hot-retry-keeps-stale.test.ts` | 75 |
 | `apps/web-overlay/test/hot-tag-display.test.ts` | 53 |
 | `apps/web-overlay/test/hot-title-detail-link.test.ts` | 41 |
+| `apps/web-overlay/test/href-gates-1214.test.ts` | 64 |
 | `apps/web-overlay/test/html-metadata-context.test.ts` | 41 |
 | `apps/web-overlay/test/html-text.test.ts` | 42 |
 | `apps/web-overlay/test/hub-bounded-wait.test.ts` | 68 |

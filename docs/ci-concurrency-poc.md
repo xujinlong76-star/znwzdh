@@ -67,3 +67,28 @@ workflow job checks.
   unverified. A draft PR would be needed to trigger the `pull_request` event.
 - Do not adopt this design until runtime scenarios 1-9 pass and the actual
   branch-protection required-check source is readable and verified.
+
+## Runtime evidence contract (must be attached for each of scenarios 1-9)
+
+Record the following for both the superseded and replacement run where applicable:
+- commit SHA, workflow run ID, run attempt, workflow event, and check-suite ID;
+- every matrix/singleton/summary job ID, job name, status, conclusion, and runner ID;
+- every associated Check Run ID, status, conclusion, and App/source;
+- timestamps for enqueue, job start, cancellation, and completion.
+
+Acceptance is based on GitHub's final job/check-run state, not log text alone:
+
+| Scenario | Required observed result | Reject the design if |
+| --- | --- | --- |
+| 1. Baseline | Both matrix shards and singleton are `success`; aggregate and its Check Run are `success`. | Any dependency is absent or aggregate passes without all three successes. |
+| 2. Matrix isolation | Both shard jobs are independently created and complete; neither is cancelled by its sibling. | Either shard supersedes/cancels the other. |
+| 3. Matrix failure | Injected shard is `failure`; aggregate is `failure`. | Aggregate or required Check Run reports `success`. |
+| 4. Singleton skipped | Singleton is `skipped`; aggregate executes and is `failure`. | Aggregate is skipped or reports success. |
+| 5. Running supersession | Old matching work is `cancelled`; replacement work runs; old aggregate is `cancelled` or `failure`; replacement aggregate succeeds only after its own dependencies succeed. | Old incomplete run has a successful aggregate/check. |
+| 6. Queued supersession | Only the matching old job is superseded; replacement job is eventually assigned a runner; unrelated groups remain untouched. | A matrix sibling or unrelated job is cancelled, or the replacement remains indefinitely unassigned. |
+| 7. Dependency cancellation | Cancelled dependency yields a failed aggregate if it executes, or a cancelled aggregate if the whole run is cancelled. | Any incomplete run's aggregate/check is successful. |
+| 8. Matrix key uniqueness | Distinct shard identities map to distinct concurrency groups and both are observed in the same run. | Group keys omit a matrix dimension or collide. |
+| 9. Same-SHA rerun | Latest attempt's suite/checks remain blocking until the latest aggregate succeeds; final latest attempt is fully successful. | A prior successful attempt masks an incomplete or cancelled latest attempt. |
+
+Do not infer that a cancelled or skipped check is harmless from the aggregate job alone. Verify the exact required-check context/source after an administrator makes branch-protection data readable. Until all nine scenarios have attached evidence, the PoC remains non-production and must not be merged or substituted for main CI.
+

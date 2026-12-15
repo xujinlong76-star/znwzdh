@@ -171,9 +171,6 @@ async function postOnce(
       // 配置、允许内网机器人，但自动跟随会把机器人 token 送到重定向目标，
       // 且 302 到 169.254.169.254 即 SSRF。
       redirect: "manual",
-      // D-06：不跟随重定向——webhook 目标被重定向到内网/他处时跟随等于
-      // 把告警内容送到未校验地址；3xx 按投递失败处理（res.ok 为 false）。
-      redirect: "manual",
     });
     // 有界消费 body 再判断：不断开半开连接，且 2xx 才算送达；上限 64KB，
     // 超限取消流——响应体再大也不拖住 tick / 撑爆内存。

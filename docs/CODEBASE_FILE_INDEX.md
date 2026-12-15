@@ -126,7 +126,7 @@
 | `apps/api/src/ai-plugin-auditor-static.ts` | 169 |
 | `apps/api/src/ai-plugin-auditor.ts` | 869 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
-| `apps/api/src/alerts.ts` | 242 |
+| `apps/api/src/alerts.ts` | 239 |
 | `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 479 |
@@ -5172,7 +5172,7 @@
 | `scripts/export-news-items.test.mjs` | 109 |
 | `scripts/exportDramaSnapshots.ts` | 108 |
 | `scripts/file-freeze-guard.test.ts` | 41 |
-| `scripts/file-line-ratchet-baseline.json` | 297 |
+| `scripts/file-line-ratchet-baseline.json` | 285 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
 | `scripts/fix-mock-hygiene.mjs` | 218 |

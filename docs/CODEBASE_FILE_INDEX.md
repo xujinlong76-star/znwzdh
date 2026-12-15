@@ -27,7 +27,7 @@
 | `packages/core` | 215 | 215 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
-| `scripts` | 370 | 369 | 1 |
+| `scripts` | 371 | 370 | 1 |
 | `types` | 1 | 1 | 0 |
 | **合计** | **11866** | **5198** | **6667** |
 
@@ -5259,7 +5259,8 @@
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |
 | `scripts/run-e2e-batches.mjs` | 76 |
-| `scripts/run-pg-suite.mjs` | 201 |
+| `scripts/pg-cold-start-prebuild.test.ts` | 40 |
+| `scripts/run-pg-suite.mjs` | 195 |
 | `scripts/run-responsive.mjs` | 35 |
 | `scripts/run.mjs` | 52 |
 | `scripts/run.ps1` | 27 |

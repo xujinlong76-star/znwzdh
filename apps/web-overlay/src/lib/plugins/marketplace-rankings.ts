@@ -37,3 +37,26 @@ export function rankingMetric(key: RankingGroupKey, p: HubPluginItem): string {
   }
   return p.publishedAt ? new Date(p.publishedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) : '刚刚上架'
 }
+
+/**
+ * 四榜插件总数按 slug 去重（fullscan-1211 ⑧）：同一插件可同时进飙升/
+ * 下载/口碑/新品多榜，四榜长度相加会把「15/20」说成比真实插件数还多。
+ * 调用方传哪组榜就按哪组口径数——/hot 分母传资格过滤后的榜（D2#10），
+ * 0 安装/0 评价被资格过滤的插件不计入总数。
+ */
+export function countUniqueRankPlugins(groups: PluginRankGroups): number {
+  return new Set([
+    ...groups.trending,
+    ...groups.popular,
+    ...groups.rating,
+    ...groups.fresh,
+  ].map((p) => p.slug)).size
+}
+
+/**
+ * /hot 空态说明：有筛选词时说「未搜索到包含 X 的…」，无筛选词（只是当前
+ * 领域没数据）时说领域空态，不把「没数据」误报成「搜不到」。
+ */
+export function hotEmptyDescription(filterQuery: string, searchedText: string, emptyText: string): string {
+  return filterQuery.trim() ? searchedText : emptyText
+}

@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { failureDescription } from '@/lib/failure-guidance'
 import { pushPluginUndo } from '@/lib/plugin-undo'
+import { assertUpgradeLanded } from '@/lib/plugins/upgrade-verify'
 import { AccessibleConfirmDialog } from '@/components/ui/accessible-dialog'
 import { safeWindowOpen } from '@/lib/safe-url'
 import Link from 'next/link'
@@ -230,7 +231,10 @@ export default function InstalledPluginsPage() {
    */
   const upgradePluginOnce = async (item: HubPluginInstalledItem) => {
     const wasActiveTheme = item.kind === 'theme' && activeThemeState?.slug === item.slug
-    await installPlugin(item.slug)
+    const res = await installPlugin(item.slug)
+    // 升级验真（D3#11）：服务端落库版本与目标版本不一致不报成功——
+    // 此前忽略响应，装回旧版/幂等无操作也宣称「已升级至最新」。
+    assertUpgradeLanded(res?.install?.version, item.version)
 
     // 已停用的插件只升版本、不恢复运行效果：升级不能悄悄替用户重新启用。
     if (item.disabled) return

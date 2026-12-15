@@ -21,15 +21,15 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 199 | 191 | 7 |
+| `docs` | 201 | 193 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 218 | 218 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 261 | 261 | 0 |
-| `scripts` | 375 | 374 | 1 |
+| `scripts` | 376 | 375 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11902** | **5234** | **6667** |
+| **合计** | **11905** | **5237** | **6667** |
 
 ## `根级文件`
 
@@ -93,7 +93,7 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 54 |
-| `.github/workflows/ci.yml` | 1491 |
+| `.github/workflows/ci.yml` | 1498 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |
@@ -4154,14 +4154,16 @@
 | `docs/DEPLOYMENT-RUNBOOK.md` | 137 |
 | `docs/DESIGN-SYSTEM.md` | 252 |
 | `docs/DEV-PLAN-2026-10-19-NEXT.md` | 322 |
+| `docs/DOCUMENT-ANCHOR-MIGRATION.md` | 34 |
 | `docs/FAKE-FEATURES-SWEEP-2026-12-04.md` | 36 |
 | `docs/GATES-OPERATIONS.md` | 536 |
 | `docs/GUI-TEST-REPORT-2026-10-27.md` | 95 |
 | `docs/ICON-DEEPDIVE-2026-12-02.md` | 75 |
 | `docs/ICON-DEEPDIVE3-2026-12-03.md` | 112 |
 | `docs/ICON-REPO-SYNC-2026-12-03.md` | 92 |
-| `docs/INDEX.md` | 153 |
+| `docs/INDEX.md` | 155 |
 | `docs/INDEXNOW-OPS.md` | 61 |
+| `docs/MAINTENANCE-AGENT-SPEC.md` | 63 |
 | `docs/NEXT-STEPS-PLAN-2026-10-24.md` | 241 |
 | `docs/OBSERVABILITY.md` | 204 |
 | `docs/P3-COMPLETION-REPORT-2026-10-16.md` | 73 |
@@ -4258,7 +4260,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1410 |
+| `docs/docs-index.json` | 1426 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
@@ -5051,6 +5053,7 @@
 | `scripts/check-gates-registry.test.ts` | 204 |
 | `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
+| `scripts/check-generated-consistency.mjs` | 110 |
 | `scripts/check-governance.mjs` | 70 |
 | `scripts/check-health-coverage.mjs` | 344 |
 | `scripts/check-health-coverage.test.ts` | 268 |
@@ -5188,7 +5191,7 @@
 | `scripts/flaky-summary.mjs` | 111 |
 | `scripts/flaky-summary.test.ts` | 97 |
 | `scripts/gates.json` | 432 |
-| `scripts/gen-docs-index.mjs` | 502 |
+| `scripts/gen-docs-index.mjs` | 505 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 292 |
 | `scripts/gen-docs-metrics.test.ts` | 113 |
@@ -5346,7 +5349,7 @@
 | `scripts/verify-guard.mjs` | 410 |
 | `scripts/verify-guard.test.ts` | 197 |
 | `scripts/verify-ui-acceptance.cjs` | 448 |
-| `scripts/verify.mjs` | 427 |
+| `scripts/verify.mjs` | 435 |
 | `scripts/vitest-github-reporter.mjs` | 122 |
 | `scripts/warmup-routes.mjs` | 107 |
 | `scripts/warmup-routes.test.mjs` | 82 |

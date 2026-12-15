@@ -22,8 +22,10 @@ import {
   groupSequels,
   sequelLinksFor,
   sortUnifiedGrid,
+  sortUnifiedGridMixed,
   unifiedEpisodeText,
   unifiedGenreOptions,
+  unifiedGenreOptionsAllFormats,
   type UnifiedDrama,
 } from "../src/lib/drama-unified";
 import { isDramaIdKey } from "../src/lib/watchlist";
@@ -259,5 +261,42 @@ describe("平台区统一数据计数（展示层包含匹配）", () => {
     expect(countUnifiedDramasForSite("红果短剧", SNAPSHOT.items)).toBe(13);
     expect(countUnifiedDramasForSite("抖音短剧", SNAPSHOT.items)).toBe(1);
     expect(countUnifiedDramasForSite("微信短剧", SNAPSHOT.items)).toBe(0);
+  });
+});
+
+describe("unifiedGenreOptionsAllFormats 全形态题材计数（D2#12）", () => {
+  const mk = (id: string, format: UnifiedDrama["format"], genres: string[]): UnifiedDrama => ({
+    id, title: id, normalizedBaseTitle: id, season: 1, format, platforms: [], monetization: "unknown", genres,
+  });
+  it("计数含漫剧，题材集只含真人区题材", () => {
+    const items = [mk("a", "live_action", ["都市"]), mk("b", "comic_long", ["都市", "玄幻"]), mk("c", "live_action", ["都市"])];
+    expect(unifiedGenreOptionsAllFormats(items)).toEqual([{ name: "都市", count: 3 }]);
+  });
+  it("空输入返回空", () => {
+    expect(unifiedGenreOptionsAllFormats([])).toEqual([]);
+  });
+});
+
+describe("sortUnifiedGridMixed 混排分位归一（D2#12）", () => {
+  const mk = (id: string, chart?: UnifiedDrama["chart"]): UnifiedDrama => ({
+    id, title: id, normalizedBaseTitle: id, season: 1, format: "live_action", platforms: [], monetization: "unknown", genres: [], chart,
+  });
+  it("两榜 rank1 并列在前，无榜殿后按剧名", () => {
+    const items = [
+      mk("无榜乙"),
+      mk("热榜二", { rank: 2, metricType: "heat", metricValue: 9 }),
+      mk("搜榜一", { rank: 1, metricType: "search_index", metricValue: 1 }),
+      mk("热榜一", { rank: 1, metricType: "heat", metricValue: 10 }),
+      mk("无榜甲"),
+    ];
+    const sorted = sortUnifiedGridMixed(items).map((d) => d.id);
+    expect(sorted.slice(0, 2).sort()).toEqual(["热榜一", "搜榜一"].sort());
+    expect(sorted[2]).toBe("热榜二");
+    expect(sorted.slice(3)).toEqual(["无榜甲", "无榜乙"]);
+  });
+  it("不改原数组", () => {
+    const items = [mk("b"), mk("a")];
+    sortUnifiedGridMixed(items);
+    expect(items.map((d) => d.id)).toEqual(["b", "a"]);
   });
 });

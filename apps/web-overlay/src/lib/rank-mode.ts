@@ -172,8 +172,21 @@ export function filterByDomain<T extends HubSite>(sites: readonly T[], domain: R
     ]
       .join(' ')
       .toLowerCase()
-    return def.keywords.some((k) => hay.includes(k))
+    return def.keywords.some((k) => keywordMatches(hay, k))
   })
+}
+
+/**
+ * 关键词匹配（D2#10）：纯 ASCII 关键词按词边界匹配，ai 不再命中
+ * email/available、ui 不再命中 guide/build；中文关键词保留包含匹配。
+ */
+export function keywordMatches(hay: string, keyword: string): boolean {
+  const k = keyword.toLowerCase()
+  if (/^[a-z0-9][a-z0-9 ._-]*$/.test(k)) {
+    const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(?<![a-z0-9])${esc}(?![a-z0-9])`).test(hay)
+  }
+  return hay.includes(k)
 }
 
 /**
@@ -189,6 +202,6 @@ export function filterPluginsByDomain<T extends { name: string; description?: st
   if (!def || def.keywords.length === 0) return plugins as T[]
   return plugins.filter((p) => {
     const hay = [p.name, p.description ?? '', p.kind ?? '', ...(p.tags ?? [])].join(' ').toLowerCase()
-    return def.keywords.some((k) => hay.includes(k))
+    return def.keywords.some((k) => keywordMatches(hay, k))
   })
 }

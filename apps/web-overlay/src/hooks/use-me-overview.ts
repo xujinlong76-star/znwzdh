@@ -14,7 +14,7 @@
  * 先把本机偏好交上去」的口径也归本钩子：`/me`、`/me/account`、`/me/plugins`
  * 三个入口与 `/me/settings` 共用 lib/me-settings-save 那一份实现。
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MeOverview } from '@/lib/me-types'
 import { isNetworkSessionFailure, probeClientSession } from '@/lib/client-session'
 import { getAnonId } from '@/lib/identity'
@@ -77,7 +77,12 @@ export function useMeOverview(
     return hydrated
   }, [])
 
+  // 竞态守卫（D3#13）：并发 reload/身份切换时只认最后一次请求的结果，
+  // 慢的旧请求不得覆盖新身份的概览。
+  const loadSeq = useRef(0)
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current
+    const stale = () => seq !== loadSeq.current
     setState('loading')
     setError(null)
     setSettingsNotice(null)
@@ -89,6 +94,7 @@ export function useMeOverview(
       // 否则已登录用户会被明确告知「你是匿名，登录后可同步」——把故障说成事实。
       // （NextAuth 未登录返回字面量 null 属于「没有会话」的正常回答，由探测器归为 ok）
       const probe = await probeClientSession()
+      if (stale()) return
       if (probe.kind !== 'ok') {
         setError(
           isNetworkSessionFailure(probe)
@@ -116,11 +122,14 @@ export function useMeOverview(
         return
       }
       const data = (await res.json()) as MeOverview
+      if (stale()) return
       const hydrated = await hydrate(data.settings, localBefore)
+      if (stale()) return
       // 交接发生（成功或失败）时，展示用的设置必须是真正生效的那一份
       setOverview(hydrated.handoff === 'none' ? data : { ...data, settings: hydrated.settings })
       setState('ready')
     } catch {
+      if (stale()) return
       setError('网络不可用，未能加载用户中心')
       setState('error')
     }

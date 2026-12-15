@@ -55,3 +55,22 @@ export function visitedProgress(visitedCount: number, total: number): VisitProgr
 export function visitProgressLabel(progress: VisitProgress): string {
   return `已逛 ${progress.visited}/${progress.total} 站`;
 }
+
+/**
+ * 合集逛览进度（D2#8 口径）：分母恒为全合集条数（筛选不改变），分子只数
+ * 已逛记录与现成员的交集——筛到 1 站不再显示 1/1·100%，已移出合集的
+ * 旧记录也不虚高。无合集（成员为空）时进度为 0/0。
+ * @param visitedSiteIds 本机已逛站点 id 记录
+ * @param memberSiteIds 合集现成员站点 id（全量，未筛选）
+ * @returns 逛览进度
+ */
+export function collectionVisitProgress(
+  visitedSiteIds: readonly string[],
+  memberSiteIds: readonly string[],
+): VisitProgress {
+  const members = new Set(memberSiteIds);
+  return visitedProgress(
+    visitedSiteIds.filter((id) => members.has(id)).length,
+    memberSiteIds.length,
+  );
+}

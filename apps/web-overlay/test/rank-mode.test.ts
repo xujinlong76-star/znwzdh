@@ -5,6 +5,7 @@ import {
   HEAT_READY_MIN_TOTAL,
   curatedScore,
   filterByDomain,
+  keywordMatches,
   parseDomain,
   resolveHeatMode,
   siteHeat,
@@ -129,5 +130,15 @@ describe('领域分榜', () => {
     const life = mk({ tags: ['招聘', '政务'] })
     const tech = mk({ tags: ['Kubernetes', '云原生'] })
     expect(filterByDomain([life, tech], 'life')).toHaveLength(1)
+  })
+})
+
+describe('keywordMatches 词边界（D2#10）', () => {
+  it('短英文词不子串误判', () => {
+    expect(keywordMatches('email guide available build', 'ai')).toBe(false)
+    expect(keywordMatches('email guide available build', 'ui')).toBe(false)
+    expect(keywordMatches('ai 工具与 ui 设计', 'ai')).toBe(true)
+    expect(keywordMatches('ai 工具与 ui 设计', 'ui')).toBe(true)
+    expect(keywordMatches('大模型平台', '大模型')).toBe(true)
   })
 })

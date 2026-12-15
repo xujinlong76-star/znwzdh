@@ -19,6 +19,7 @@ import { fetchAuthorPlugins, saveAuthorProfile, type HubPluginAuthorResponse, ty
 import { getIdentity } from '@/lib/identity'
 import { PluginCard, AuthorVerifiedBadge } from '@/components/plugins/plugin-card'
 import { safeHref } from '@/lib/safe-url'
+import { mergeAuthorRefresh } from '@/lib/plugins/author-refresh'
 import { toast } from 'sonner'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import dynamic from 'next/dynamic'
@@ -117,15 +118,8 @@ export default function AuthorPluginsView({
     void fetchAuthorPlugins(ownerKey, { limit: 100, offset: 0 }).then((res) => {
       // 只补 profile/isOwner 这类服务端才知道的字段；已加载的更多页不回退
       if (res) {
-        setData((prev) =>
-          prev
-            ? {
-                ...res,
-                items: prev.items.length >= res.items.length ? prev.items : res.items,
-                total: Math.max(prev.total, res.total),
-              }
-            : res,
-        )
+        // 静默刷新合并口径见 lib/plugins/author-refresh（D3#12）
+        setData((prev) => mergeAuthorRefresh(prev, res))
       }
     })
   }, [initialData, ownerKey])

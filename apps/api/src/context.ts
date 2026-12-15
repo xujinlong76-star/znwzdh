@@ -195,6 +195,8 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       cacheDir: config.embedding.cacheDir,
       dim: config.embedding.dim,
       useWorker: config.embedding.useWorker,
+      allowRemote: config.embedding.allowRemote,
+      allowedRemoteHosts: config.embedding.allowedRemoteHosts,
     });
     notes.push("embedding 服务已装配（惰性加载：" + config.embedding.model + " via " + config.embedding.endpoint + "，health 在 ready() 前如实报 semantic=false）");
   } else {

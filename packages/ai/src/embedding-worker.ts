@@ -7,10 +7,12 @@
  * 3. 通过 ArrayBuffer 零拷贝（Transferable Objects）将 Float32Array 结果回传主线程。
  */
 import { parentPort } from "node:worker_threads";
-import type {
-  EmbeddingConfig,
-  EmbeddingWorkerRequest,
-  EmbeddingWorkerResponse,
+import {
+  assertEmbeddingRemoteAllowed,
+  createEmbeddingFetchGuard,
+  type EmbeddingConfig,
+  type EmbeddingWorkerRequest,
+  type EmbeddingWorkerResponse,
 } from "./embedding.ts";
 
 type Extractor = (
@@ -28,6 +30,7 @@ async function loadModel(cfg: {
   endpoint: string;
   cacheDir: string;
   allowRemote: boolean;
+  allowedRemoteHosts?: string[] | undefined;
   dtype: string;
 }): Promise<Extractor | null> {
   if (pipe) return pipe;
@@ -40,7 +43,10 @@ async function loadModel(cfg: {
         // 国内镜像与离线缓存适配
         env.remoteHost = cfg.endpoint.endsWith("/") ? cfg.endpoint : cfg.endpoint + "/";
         env.cacheDir = cfg.cacheDir;
+        // 远程下载门控与主线程同口径（A2-7）：白名单闸 + fetch 守卫
+        assertEmbeddingRemoteAllowed(cfg);
         env.allowRemoteModels = cfg.allowRemote;
+        env.fetch = createEmbeddingFetchGuard();
         env.allowLocalModels = true;
         env.useBrowserCache = false;
         env.useFSCache = true;

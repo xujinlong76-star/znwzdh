@@ -94,6 +94,10 @@ export interface AppConfig {
     dim: number;
     enabled: boolean;
     useWorker: boolean;
+    /** 是否允许从 endpoint 下载模型（默认关，只用本地缓存；A2-7） */
+    allowRemote: boolean;
+    /** allowRemote 时允许的下载主机名白名单（逗号分隔 env 解析） */
+    allowedRemoteHosts: string[];
   };
   llm: {
     /** 展示名（管理端/健康检查用） */
@@ -804,6 +808,11 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
       dim: num("NAVHUB_EMBEDDING_DIM", 512),
       enabled: bool("NAVHUB_EMBEDDING_ENABLED", true),
       useWorker: bool("NAVHUB_WORKER_EMBEDDING", true),
+      // 默认关：模型只从本地缓存加载。首次部署/换模型需下载时显式开，
+      // endpoint 主机仍须在白名单内（embedding.ts assertEmbeddingRemoteAllowed）。
+      allowRemote: bool("NAVHUB_EMBEDDING_ALLOW_REMOTE", false),
+      allowedRemoteHosts: env("NAVHUB_EMBEDDING_ALLOWED_HOSTS", "")
+        .split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     },
 
     llm: {

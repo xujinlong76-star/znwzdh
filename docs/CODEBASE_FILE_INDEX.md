@@ -26,10 +26,10 @@
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 218 | 218 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 260 | 260 | 0 |
+| `packages/store` | 261 | 261 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11893** | **5225** | **6667** |
+| **合计** | **11894** | **5226** | **6667** |
 
 ## `根级文件`
 
@@ -4814,7 +4814,8 @@
 | `packages/store/src/rollup.ts` | 350 |
 | `packages/store/src/schema.ts` | 1148 |
 | `packages/store/src/search.ts` | 2002 |
-| `packages/store/src/site-dedupe.ts` | 1171 |
+| `packages/store/src/site-dedupe-rules.ts` | 286 |
+| `packages/store/src/site-dedupe.ts` | 933 |
 | `packages/store/src/sql-in.ts` | 69 |
 | `packages/store/src/sql-like.ts` | 23 |
 | `packages/store/src/sql-statement.ts` | 24 |
@@ -5159,7 +5160,7 @@
 | `scripts/export-news-items.test.mjs` | 109 |
 | `scripts/exportDramaSnapshots.ts` | 108 |
 | `scripts/file-freeze-guard.test.ts` | 41 |
-| `scripts/file-line-ratchet-baseline.json` | 301 |
+| `scripts/file-line-ratchet-baseline.json` | 297 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
 | `scripts/fix-mock-hygiene.mjs` | 218 |

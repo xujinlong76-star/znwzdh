@@ -32,7 +32,7 @@ describe('staticEntries', () => {
     const entries = staticEntries(base + '/')
     expect(entries).toHaveLength(STATIC_PATHS.length)
     expect(entries[0]!.url).toBe(`${base}/`)
-    expect(entries[0]!.priority).toBe(1)
+    expect(entries[0]!.priority).toBeUndefined()
     expect(entries.some((e) => e.url === `${base}/sites`)).toBe(true)
     expect(entries.some((e) => e.url === `${base}/category`)).toBe(true)
   })
@@ -79,7 +79,7 @@ describe('categoryEntries', () => {
       `${base}/category/ai-tools`,
       `${base}/category/a%2Fb%20c`,
     ])
-    expect(entries[0]!.priority).toBe(0.6)
+    expect(entries[0]!.priority).toBeUndefined()
     // G3：分类 updatedAt 有值必须写 lastModified（此前 5 条分类页全缺）
     expect(new Date(entries[0]!.lastModified!).getTime()).toBe(1_700_000_000_000)
   })

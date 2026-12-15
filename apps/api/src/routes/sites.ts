@@ -104,6 +104,18 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const page = hasMore ? sites.slice(0, limit) : sites;
     const last = hasMore ? page[page.length - 1] : undefined;
     if (last) reply.header("x-next-cursor", encodeKeysetCursor(siteKeysetValues(last)));
+    // view=sitemap：sitemap 生成只需 id/updatedAt/categoryId/subCategoryId/
+    // enabled 五字段。全字段行实测约 1.1KB/条，6,000+ 站分 7 页拉取是
+    // sitemap 再生慢与中枢序列化的大头；瘦身视图约 1/8。默认视图不变。
+    if (q.view === "sitemap") {
+      return page.map((site) => ({
+        id: site.id,
+        updatedAt: site.updatedAt,
+        categoryId: site.categoryId,
+        subCategoryId: site.subCategoryId,
+        enabled: site.enabled,
+      }));
+    }
     return page;
   });
 

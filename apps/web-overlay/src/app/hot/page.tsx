@@ -31,7 +31,8 @@ import HotView from './hot-view'
 /** 榜单条目数实算：直接复用 loadHotRanks 的 60s 'use cache' 结果，避免 metadata 与正文重复打中枢 */
 async function getHotCounts(): Promise<{ siteEntries: number; pluginEntries: number } | null> {
   const { trendingRes, pluginTrendingRes } = await loadHotRanks()
-  if (!trendingRes || !Array.isArray(trendingRes.hits)) return null  return {
+  if (!trendingRes || !Array.isArray(trendingRes.hits)) return null
+  return {
     siteEntries: trendingRes.hits.length,
     pluginEntries: pluginTrendingRes && Array.isArray(pluginTrendingRes.items) ? pluginTrendingRes.items.length : 0,
   }

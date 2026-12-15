@@ -167,7 +167,7 @@ export function SitesDirectoryFilterableGrid({
   const matches = useMemo(
     () => (isFiltering ? filterSitesByQuery(searchPool, filterQuery, activePinyinKeys) : null),
     [searchPool, activePinyinKeys, filterQuery, isFiltering],
-  )  )
+  )
   const capped = (matches?.length ?? 0) > SEARCH_RESULT_LIMIT
   // isFiltering 时 matches 一定非空（useMemo 里已算出），但 TS 从 isFiltering
   // 这个布尔值推不出 matches 非空：用 ?? [] 兜底，让 visibleSites 恒为数组。

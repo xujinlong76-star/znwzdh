@@ -6,7 +6,8 @@ import { formatZhDate } from '@/lib/date-format'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { CrawlProbePanel, type CrawlHealthSummary } from '@/components/admin/crawl-probe-panel'
-import { hubGet, hubSend } from '@/lib/navhub-api'import { safeHref } from '@/lib/safe-url'
+import { hubGet, hubSend } from '@/lib/navhub-api'
+import { safeHref } from '@/lib/safe-url'
 
 type Overview = {
   ok:boolean; generatedAt:number;

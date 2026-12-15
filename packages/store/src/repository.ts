@@ -82,7 +82,6 @@ import * as notificationsRepo from "./repository/notifications.ts";
 import * as dramaCheckRepo from "./repository/drama-check.ts";
 import * as usersRepo from "./repository/users.ts";
 import * as authTokensRepo from "./repository/auth-tokens.ts";
-import * as searchCtrRepo from "./repository/search-ctr.ts";
 import * as tokensRepo from "./repository/tokens.ts";
 import * as collectionsRepo from "./repository/collections.ts";
 import * as backupPlatformRepo from "./repository/backup-platform.ts";

@@ -158,7 +158,8 @@ describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
     // 2026-12-11 删除批：/algorithms、/exam、/exam/guokao-checklist 随功能删除；
     // 2026-12-12 新增 /about、/privacy、/terms。基线 18 − 3 = 15；
     // sitemap 不得再收录已删页面。
-    expect(paths).toHaveLength(16)    const missing = paths.filter((p) => !fs.existsSync(pageFileFor(p)))
+    expect(paths).toHaveLength(16)
+    const missing = paths.filter((p) => !fs.existsSync(pageFileFor(p)))
     expect(missing).toEqual([])
   })
 

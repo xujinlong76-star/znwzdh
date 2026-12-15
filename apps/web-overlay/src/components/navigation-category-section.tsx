@@ -896,7 +896,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   /** 展开开关：收起时删掉该组露出计数，下次展开从首帧量重新渐进；局部预览分类同步按需拉全量 */
   const toggleGroupExpanded = useCallback((key: string) => {
     if (isPartialCategory) onRequestFullCategory?.()
-    setExpandedGroups((prev) => ({ ...prev, [key]: !(Object.hasOwn(prev, key) && prev[key]) }))    setRevealCounts((prev) => {
+    setExpandedGroups((prev) => ({ ...prev, [key]: !(Object.hasOwn(prev, key) && prev[key]) }))
+    setRevealCounts((prev) => {
       if (!Object.hasOwn(prev, key)) return prev
       const next = { ...prev }
       delete next[key]
@@ -2001,7 +2002,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 const hasSubCatRail = !isEditingLayout && subCats.length > 1
                                 const isSubExpanded = Object.hasOwn(expandedGroups, subCategory.id) && expandedGroups[subCategory.id]
                                 const subRealTotal = realSubCountOf(subCategory)
-                                const hasUnloadedPartialSub = isPartialCategory && items.length < subRealTotal                                const canExpandSub =
+                                const hasUnloadedPartialSub = isPartialCategory && items.length < subRealTotal
+                                const canExpandSub =
                                   hasUnloadedPartialSub ||
                                   (!forceFull &&
                                     !isFilterActive &&

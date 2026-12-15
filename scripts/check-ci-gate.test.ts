@@ -302,6 +302,9 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // W48：test-web +2（no-raw-palette / public-asset-size）、docker-smoke +1、check-web-overlay +1、
     // 独立 gate-core-mirrors -1（被 gate-generated 聚合覆盖）⇒ 35。
     // W199：test-web 再加 web-pseudo-guards、web-comment-only 两道（+2）⇒ 37。
+    // #487（R-06 门禁接线）：verify-gates 新增 4 道（boundaries、docs-metrics、
+    // file-index、docs-index）⇒ 41，接入作业 9 → 10。
+    //
     // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
     // file-index / docs-index）⇒ 41。
     // 2026-12-11 扩展删除：gate-extensions 步骤保留并改为 check-extensions

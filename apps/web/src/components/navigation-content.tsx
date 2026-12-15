@@ -1,6 +1,4 @@
-              点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。
-              2026-12-14：按用户反馈彻底从首页移除快讯栏（最新收录/编辑精选/标签趋势 + 暂无快讯），
-              避免在首屏占用垂直高度；NewsPanel 组件已于 2026-12-15 连同测试一并删除。 */}'use client'
+'use client'
 
 import { useState, useMemo, useCallback, useRef, useEffect, startTransition } from 'react'
 import Link from 'next/link'
@@ -2111,9 +2109,7 @@ export function NavigationContent({
           )}
 
           {/* P1-3 首屏再瘦身（2026-11-24）：未聚焦单分类时正常展示工作区与高频直达坞；
-              点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。
-              2026-12-14：按用户反馈彻底从首页移除快讯栏（最新收录/编辑精选/标签趋势 + 暂无快讯），
-              避免在首屏占用垂直高度；NewsPanel 组件已于 2026-12-15 连同测试一并删除。 */}
+              点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。 */}
           {viewMode !== 'workbench' && !isCategoryFocused ? (
             <div className="mb-0 sm:mb-2">
               {renderHomeQuickToolsRow()}

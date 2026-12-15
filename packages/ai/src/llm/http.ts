@@ -96,6 +96,21 @@ export const jsonModeUnsupported = new Set<string>();
 export const thinkingParamUnsupported = new Set<string>();
 
 /**
+ * 端点是否拒收了思维链字段：既要点名字段，也要有拒绝措辞（live-sync 原 llm.ts 语义）。
+ * 字段判定不能只认带引号的 "thinking"：错误体是 JSON 原文，引号写成 \"，
+ * 紧邻 thinking 的是反斜杠，因此按「非字母数字边界」取词。
+ * 同一句还要出现拒绝措辞，避免把正文里偶然提到 thinking 的其它 400 误判。
+ */
+const THINKING_PARAM_FIELD =
+  /chat[\s_-]?template[\s_-]?kwargs|enable[\s_-]?thinking|(?:^|[^a-z0-9])thinking(?:[^a-z0-9]|$)/i;
+const PARAM_REJECTION_CUE =
+  /unsupported|unrecognized|unexpected|unknown|extra|invalid|not\s+(?:allowed|permitted|supported|recognized|expected)|fields?\b|parameters?\b|props?\b|arguments?\b|keys?\b/i;
+
+export function looksLikeThinkingParamRejection(detail: string): boolean {
+  return THINKING_PARAM_FIELD.test(detail) && PARAM_REJECTION_CUE.test(detail);
+}
+
+/**
  * 端点不支持 `stream_options`（OpenAI 兼容的「流式返回 usage」开关）的进程级记忆。
  *
  * 流式请求开流后无法「先 400 再去参重试」，但**开流之前**的非 2xx 仍然可以：
@@ -186,6 +201,7 @@ export async function requestLlmEndpoint(
   allowPrivateNetwork: boolean,
   fetchImpl?: typeof fetch,
   stream = false,
+  timeoutMs?: number,
 ): Promise<Response> {
   if (fetchImpl) {
     await assertLlmEndpoint(url, allowPrivateNetwork);
@@ -205,6 +221,7 @@ export async function requestLlmEndpoint(
       allowedPorts: null,
       maxBytes: MAX_LLM_JSON_RESPONSE_BYTES,
       maxRedirects: 0,
+      ...(typeof timeoutMs === "number" && Number.isFinite(timeoutMs) && timeoutMs >= 0 ? { timeoutMs } : {}),
     };
     if (stream) return await safeFetchStream(url, common);
 
@@ -214,6 +231,9 @@ export async function requestLlmEndpoint(
       headers: result.headers,
     });
   } catch (err) {
+    // 外部 signal 主动取消（含调用方 deadline）必须原样上抛：
+    // 归一化成 network 会让上层把它当成可重试的网络抖动（live-sync 语义）。
+    if (err instanceof Error && err.name === "AbortError") throw err;
     throw llmTransportError(err);
   }
 }

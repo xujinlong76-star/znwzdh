@@ -37,11 +37,13 @@ const require = createRequire(import.meta.url);
 const ROOT = resolve(process.cwd());
 const CONFIG_PATH = resolve(ROOT, "apps/web/next.config.js");
 const COMPOSE_PATH = resolve(ROOT, "docker/docker-compose.yml");
+const DOCKERFILE_PATH = resolve(ROOT, "docker/Dockerfile.web");
 
 const CSP_KEYS = [
   "NAVHUB_CSP",
   "NAVHUB_CSP_REPORT_ONLY",
   "NAVHUB_CSP_REPORT_URI",
+  "GA_ID",
   "NAVHUB_CSP_NONCE",
   "NEXT_PUBLIC_POSTHOG_HOST",
   "NAVHUB_HSTS",
@@ -145,9 +147,15 @@ check("基础安全头在所有档位始终下发", () => {
 check("compose 暴露 NAVHUB_CSP* 构建参数", () => {
   assert.ok(existsSync(COMPOSE_PATH), "docker/docker-compose.yml 不存在");
   const src = readFileSync(COMPOSE_PATH, "utf8");
-  for (const key of ["NAVHUB_CSP", "NAVHUB_CSP_REPORT_ONLY", "NAVHUB_CSP_REPORT_URI", "NAVHUB_CSP_NONCE"]) {
+  for (const key of ["NAVHUB_CSP", "NAVHUB_CSP_REPORT_ONLY", "NAVHUB_CSP_REPORT_URI", "NAVHUB_CSP_NONCE", "GA_ID"]) {
     assert.ok(new RegExp(`^\\s+${key}:`, "m").test(src), `compose build.args 缺少 ${key}`);
   }
+});
+check("Dockerfile.web 声明并传入 GA_ID 构建参数", () => {
+  assert.ok(existsSync(DOCKERFILE_PATH), "docker/Dockerfile.web 不存在");
+  const src = readFileSync(DOCKERFILE_PATH, "utf8");
+  assert.ok(/^\s*ARG GA_ID=/m.test(src), "Dockerfile.web 缺少 ARG GA_ID");
+  assert.ok(/^\s*GA_ID="\$GA_ID"\s*\\$/m.test(src), "Dockerfile.web 未把 GA_ID 传入 pnpm build");
 });
 check("§6.1 补全指令在列（media/frame/worker/manifest/blob/GA/report-to）", () => {
   const csp = enforce["content-security-policy"] || "";

@@ -17,6 +17,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { Eye, EyeOff, Star, Zap, Pin, Info, Copy, ArrowUpToLine, GripVertical, Check, ExternalLink } from 'lucide-react'
+import { useAlternativesPrefetch } from '@/hooks/use-site-alternatives'
 import { Button } from '@/registry/new-york/ui/button'
 import type { CardMoveDirection } from '@/lib/modular/diy-drag'
 import { bentoSpanGridClass } from '@/lib/modular/diy-drag'
@@ -24,7 +25,11 @@ import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modu
 import { toast } from "@/components/ui/use-toast"
 import type { CardDisplayMode } from '@/lib/modular/use-home-diy'
 import { normalizeCardDisplayMode } from '@/lib/modular/card-display-modes'
-import { NavigationCardVariant } from '@/components/navigation-card-variants'
+// 性能优化（2026-12-12）：8 种扩展展示变体（1,401 行，约 52KB）仅在非 standard/compact/rich 模式渲染，
+// 改为按需 dynamic 加载（保留 SSR 默认值，不破坏 /vm/[mode] Zero-CLS），默认标准模式首屏不再预付该 chunk。
+const NavigationCardVariant = dynamic(
+  () => import('@/components/navigation-card-variants').then((m) => m.NavigationCardVariant),
+)
 import { useBrowseSiteItemController, type SiteItemController } from '@/components/site-item-shell'
 import { useCardFeatureMask } from '@/lib/modular/feature-mask-store'
 import { cn } from '@/lib/utils'
@@ -32,6 +37,8 @@ import { safeHref } from '@/lib/safe-url'
 import { SiteCard } from '@/components/site-card'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
+import { compactDecisionBadge } from '@/lib/site-decision-badges'
+import { cleanCardDescription } from '@/lib/card-description'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
 import type { SiteCardSignal } from '@/lib/site-signals' 
 import { tagSlug } from '@/lib/seo/tag-slug'
@@ -92,14 +99,15 @@ function CardThumbnailVisual({
   }
   const gradient = getDeterministicGradient(title || 'navhub')
   const monogram = extractFaviconMonogram(title || '')
-  const showBackdrop = !noBackdrop || imgFailed
+  const hasValidSrc = Boolean(thumbnail.src && thumbnail.src.trim().length > 0)
+  const showBackdrop = !noBackdrop || imgFailed || !hasValidSrc
   return (
     <div
       aria-hidden="true"
       className={cn('relative flex items-center justify-center overflow-hidden select-none', boxClassName)}
       style={showBackdrop ? { background: gradient.cssGradient } : undefined}
     >
-      {!imgFailed ? (
+      {hasValidSrc && !imgFailed ? (
         <img
           src={thumbnail.src}
           alt=""
@@ -352,6 +360,10 @@ export function SiteCardBody({
   renderDragControls,
 }: SiteCardBodyProps) {
   "use memo"
+  // 速览按钮 hover/focus 150ms 后静默预取平替：快速划过不发请求，点击命中缓存不闪骨架屏
+  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
+    item.hubId ?? item.id,
+  )
   const [engaged, setEngaged] = useState(false)
   // 触屏默认已接合（2026-12-01 进化轮）：标准卡操作栏只在 engaged 后才挂载，
   // 而触屏上首次点按既触发 pointerenter 接合、又命中整卡外链直接跳走，
@@ -372,6 +384,21 @@ export function SiteCardBody({
    * 时不渲染任何徽标位、不占位、不写“检测中”——与移除前的无徽标视觉一致。
    */
   const healthState = siteHealthState(item.health)
+  const decisionBadge = compactDecisionBadge(item)
+  const decisionBadgeNode = decisionBadge ? (
+    <span
+      title={decisionBadge.title}
+      data-testid="card-decision-badge"
+      className={cn(
+        'inline-flex items-center shrink-0 rounded-full border px-1.5 py-px text-[10px] font-medium leading-tight',
+        decisionBadge.tone === 'success' && 'bg-success/10 text-success-foreground border-success/20',
+        decisionBadge.tone === 'info' && 'bg-primary/10 text-primary border-primary/20',
+        decisionBadge.tone === 'muted' && 'bg-muted text-muted-foreground border-border/60',
+      )}
+    >
+      {decisionBadge.label}
+    </span>
+  ) : null
   const hasSignalMeta = Boolean(signal && (signal.pricing || signal.categoryRank))
   const signalMetaNode = hasSignalMeta ? (
     <SiteSignalMeta signal={signal!} includeHealth={false} />
@@ -901,9 +928,11 @@ export function SiteCardBody({
                     className="h-6 w-6 rounded-lg text-muted-foreground hover:text-foreground"
                     title="速览与行动"
                     aria-label={`速览与行动：${item.title}`}
+                    {...peekPrefetchProps}
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
+                      cancelPeekPrefetch()
                       onPeek?.(item)
                     }}
                   >
@@ -1043,9 +1072,13 @@ export function SiteCardBody({
         titleExtra={
           healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
             <CardHealthBadge href={item.href} health={item.health} state={healthState} />
-          ) : undefined
+          ) : decisionBadgeNode ?? undefined
         }
-        description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
+        description={
+          effectiveCardElements.showDescription
+            ? cleanCardDescription(item.title, item.description) || '\u00A0'
+            : undefined
+        }
         // 展示分层 Phase 2：editorial 简介 clamp 2→3 行（resolver 返回 descLines 3；
         // SiteCard 的 tailwind-merge 以 descriptionClassName 为准覆盖默认 line-clamp-2）。
         descriptionClassName="line-clamp-3"
@@ -1066,10 +1099,11 @@ export function SiteCardBody({
                 <span>已置顶</span>
               </div>
             )}
+            {/* 2026-12-13 UX 降噪：列表卡片闲置态隐藏速览坞跳号数字（避免 6/7/8/9 引发排名误解），键盘聚焦时才显现 */}
             {!isEditingLayout && (
               <NumberDialBadge
                 digit={dialDigit}
-                className="top-2 right-11 z-20 transition-opacity duration-[--duration-fast] pointer-fine:group-hover/card:opacity-0 pointer-fine:group-focus-within/card:opacity-0"
+                className="top-2 right-11 z-20 opacity-0 transition-opacity duration-[--duration-fast] group-focus-within/card:opacity-100"
               />
             )}
           </>
@@ -1176,9 +1210,11 @@ export function SiteCardBody({
                   className="h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
                   title="速览与行动"
                   aria-label={`速览与行动：${item.title}`}
+                  {...peekPrefetchProps}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
+                    cancelPeekPrefetch()
                     onPeek?.(item)
                   }}
                 >
@@ -1339,9 +1375,13 @@ export function SiteCardBody({
             titleExtra={
               healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
                 <CardHealthBadge href={item.href} health={item.health} state={healthState} />
-              ) : undefined
+              ) : decisionBadgeNode ?? undefined
             }
-            description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
+            description={
+              effectiveCardElements.showDescription
+                ? cleanCardDescription(item.title, item.description) || '\u00A0'
+                : undefined
+            }
             decorations={
               <>
                 {isEditingLayout && (engaged || isMergeTarget) && controller.renderEditCapsule()}
@@ -1372,11 +1412,11 @@ export function SiteCardBody({
                     的聚焦提示重复）；聚焦时的快捷键提示只保留 shell 的
                     Tooltip 一处（site-item-shell.tsx 的 `{hostname} · 按 Space 速览`）。 */}
 
-                {/* 数字快捷键角标：DIY 编辑态自动隐藏（编辑态下数字直达不激活，且避免与健康徽标/编辑胶囊视觉冲突）。 */}
+                {/* 数字快捷键角标：2026-12-13 列表卡片闲置态隐藏跳号数字（6/7/8/9），键盘聚焦时显现；速览坞内仍常驻 1–9。 */}
                 {!isEditingLayout && (
                   <NumberDialBadge
                     digit={dialDigit}
-                    className="top-2 right-11 transition-opacity duration-[--duration-fast] pointer-fine:group-hover/card:opacity-0 pointer-fine:group-focus-within/card:opacity-0"
+                    className="top-2 right-11 opacity-0 transition-opacity duration-[--duration-fast] group-focus-within/card:opacity-100"
                   />
                 )}
               </>
@@ -1511,9 +1551,11 @@ export function SiteCardBody({
                   className="h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
                   title="按空格键或点击速览详情与行动"
                   aria-label={`速览与行动：${item.title}`}
+                  {...peekPrefetchProps}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
+                    cancelPeekPrefetch()
                     onPeek?.(item)
                   }}
                 >
@@ -1543,6 +1585,20 @@ export function SiteCardBody({
                 >
                   <Copy className="w-4 h-4" />
                 </Button>
+                <a
+                  href={safeHref(item.href)}
+                  target={linkTarget}
+                  rel={externalRel}
+                  tabIndex={-1}
+                  data-card-action=""
+                  onClick={controller.handleLinkClick}
+                  title={`新标签直达 ${item.title}`}
+                  aria-label={`直达官网：${item.title}`}
+                  className="hidden sm:inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2 text-[11px] font-medium text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
+                >
+                  <span>直达</span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </a>
                 </span>
               </div>
               )

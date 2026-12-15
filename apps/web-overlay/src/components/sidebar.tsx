@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, memo, useId } from 'react'
+import { useState, useEffect, useCallback, useRef, memo, useId } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import dynamic from 'next/dynamic'
@@ -10,7 +10,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
-import { ChevronDown, ChevronLeft, ChevronRight, Compass, SlidersHorizontal, Star, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Compass, Layers, SlidersHorizontal, Star, X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { NavIcon } from '@/components/nav-icon'
 import { NAV_ICON_FALLBACK, isIconUrl, resolveNavIcon } from '@/lib/nav-icons'
@@ -69,9 +69,10 @@ function CrdtSyncStatusPillPlaceholder() {
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { sidebarShortTitle } from '@/lib/sidebar-titles'
+import { sidebarRailTitle } from '@/lib/sidebar-titles'
+import { SIDEBAR_COLLAPSED_KEY } from '@/lib/sidebar-bootstrap'
 import { partitionSidebarCategories } from '@/lib/homepage-slim'
 import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
-
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
   navigationData: NavigationData
@@ -288,7 +289,6 @@ export const Sidebar = memo(function Sidebar({
   const [sidebarWidth, setSidebarWidth] = useState<number | null>(null)
   const [isResizingSidebar, setIsResizingSidebar] = useState(false)
   // 2026-11-25 左侧栏自由折叠为「仅显示图标」模式（持久化本机，水合安全，仅桌面端生效）
-  const SIDEBAR_COLLAPSED_KEY = 'navhub_sidebar_collapsed_v1'
   const [isCollapsed, setIsCollapsed] = useState(false)
   const collapsed = !onClose && isCollapsed
 
@@ -297,9 +297,13 @@ export const Sidebar = memo(function Sidebar({
       const saved = readRaw(SIDEBAR_COLLAPSED_KEY)
       if (saved === '1') {
         setIsCollapsed(true)
+        document.documentElement.setAttribute('data-sidebar-collapsed', 'true')
         return
       }
-      if (saved === '0') return
+      if (saved === '0') {
+        document.documentElement.setAttribute('data-sidebar-collapsed', 'false')
+        return
+      }
       /**
        * 没有显式选择时按宽度给默认值（2026-12-01 UI 实测）：
        * 1440 下侧栏固定吃 256px、主区只剩 1184；1024–1279 更紧（侧栏被钳到
@@ -307,25 +311,93 @@ export const Sidebar = memo(function Sidebar({
        * ≥1280 保持展开（与改动前一致）。用户一旦点过开关就写 '0'/'1'，此后
        * 无论视口多宽都尊重用户的显式选择。
        */
-      if (window.matchMedia('(max-width: 1279px)').matches) {
+      /**
+       * Priority+ 三档断点收敛（2026-12-13）：
+       * - 1024–1439px（13 寸笔记本，含 1280/1366）：默认 68px 微缩导轨（图标 + 2 字短标），
+       *   释放 140px+ 横向空间保主内容区 3–4 列卡片；
+       * - >= 1440px（桌面宽屏）：默认完整展开，彻底消灭盲盒导航；
+       * - 用户手动切换写入 localStorage，视口 resize 回 >=1440px 时自动恢复用户偏好。
+       */
+      if (window.matchMedia('(min-width: 1024px) and (max-width: 1439px)').matches) {
         setIsCollapsed(true)
+        document.documentElement.setAttribute('data-sidebar-collapsed', 'true')
+      } else {
+        document.documentElement.setAttribute('data-sidebar-collapsed', 'false')
       }
     } catch {
       // 忽略本地存储读取失败
     }
   }, [])
 
+  // 1024–1439px 区间追踪 + 防误触 250ms 悬停悬浮展开（position: fixed Overlay，绝不挤压主区触发 CLS）
+  const [isLaptopRange, setIsLaptopRange] = useState(false)
+  const [overlayExpanded, setOverlayExpanded] = useState(false)
+  const [showMoreCategories, setShowMoreCategories] = useState(false)
+  const hoverTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(min-width: 1024px) and (max-width: 1439px)')
+    const sync = () => {
+      const inRange = mq.matches
+      setIsLaptopRange(inRange)
+      if (!inRange) setOverlayExpanded(false)
+      // 断点自动接管（细则 #2）：未手动锁定时，resize 进入 1024–1439px 收成 68px 导轨，回到 >=1440px 自动恢复展开
+      try {
+        const saved = window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY)
+        if (saved !== '1' && saved !== '0') {
+          setIsCollapsed(inRange)
+          document.documentElement.setAttribute('data-sidebar-collapsed', inRange ? 'true' : 'false')
+        }
+      } catch {
+        // 忽略
+      }
+    }
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
+
+  const clearHoverTimer = useCallback(() => {
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => clearHoverTimer, [clearHoverTimer])
+
+  const handleRailPointerEnter = useCallback(() => {
+    if (onClose || !isLaptopRange || !isCollapsed) return
+    clearHoverTimer()
+    hoverTimerRef.current = window.setTimeout(() => {
+      setOverlayExpanded(true)
+    }, 250)
+  }, [onClose, isLaptopRange, isCollapsed, clearHoverTimer])
+
+  const handleRailPointerLeave = useCallback(() => {
+    clearHoverTimer()
+    if (overlayExpanded) setOverlayExpanded(false)
+  }, [clearHoverTimer, overlayExpanded])
+
   const toggleCollapsed = useCallback(() => {
+    clearHoverTimer()
+    // 1024–1439px 区间展开走 position: fixed 浮层抽屉，不挤主区卡片列宽防 CLS
+    if (!onClose && isLaptopRange) {
+      setOverlayExpanded((prev) => !prev)
+      return
+    }
     setIsCollapsed((prev) => {
       const next = !prev
       try {
         writeRaw(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
+        document.documentElement.setAttribute('data-sidebar-collapsed', next ? 'true' : 'false')
       } catch {
         // 忽略写入失败
       }
       return next
     })
-  }, [])
+  }, [clearHoverTimer, onClose, isLaptopRange])
   // P1-1 残留（2026-11-21）：侧栏最大宽随视口钳制。工具栏最小需 ~704px
   //（搜索 min 260 + 右侧工具组 ~430 + gap）+ 头部 padding 48px，主区至少留
   // 780px；420px 侧栏在 1024px 档只剩 604px，工具栏溢出约 148px
@@ -481,10 +553,10 @@ export const Sidebar = memo(function Sidebar({
         ? viewportMaxWidth
         : null
 
-  // 方案 C 侧栏收缩（2026-12-12）：常驻 5-6 高频大类，其余归入「探索/实验室」
-  // 二级聚合（默认收起，聚焦类目在其中时自动展开）；文字标签保留。
-  const [exploreOpen, setExploreOpen] = useState(false)
-  const visibleSidebarCategories = navigationData.navigationItems.filter((category) => {
+  const isOverlayFloating = !onClose && isLaptopRange && overlayExpanded
+  const visualCollapsed = collapsed && !isOverlayFloating
+
+  const visibleCategories = navigationData.navigationItems.filter((category) => {
     if (!bypassMaskTemporarily && (hiddenCategoryIds.includes(category.id) || isCategoryHidden(category.id))) {
       return false
     }
@@ -493,32 +565,45 @@ export const Sidebar = memo(function Sidebar({
     if (category.title === '未分类' && directCount + subCount === 0) return false
     return true
   })
-  const { primary: primaryCategories, explore: exploreCategories } =
-    partitionSidebarCategories(visibleSidebarCategories)
-  const exploreHasFocus = exploreCategories.some((c) => c.id === focusedCategoryId)
-  const exploreExpanded = exploreOpen || exploreHasFocus
+
+  // 核心区常驻前 6 个高频垂直大类，其余泛目录折叠进「更多分类」；若当前激活项在折叠区则自动展开
+  const CORE_SIDEBAR_COUNT = 6
+  const coreCategories = visibleCategories.slice(0, CORE_SIDEBAR_COUNT)
+  const extraCategories = visibleCategories.slice(CORE_SIDEBAR_COUNT)
+  const activeIdResolved = focusedCategoryId ?? activeCategoryId
+  const activeInExtra = extraCategories.some((c) => c.id === activeIdResolved)
+  const extraVisible = showMoreCategories || activeInExtra || Boolean(onClose)
 
   return (
     <TooltipProvider>
+    {/* 1024–1439px 悬浮展开时保留 68px 静态流占位，杜绝主区网格横向重排 CLS */}
+    {isOverlayFloating && <div aria-hidden="true" className="hidden lg:block shrink-0" style={{ width: '68px' }} />}
     <div
-      data-sidebar-collapsed={collapsed ? 'true' : 'false'}
+      data-sidebar-desktop={!onClose ? '' : undefined}
+      data-sidebar-collapsed={visualCollapsed ? 'true' : 'false'}
+      data-sidebar-overlay={isOverlayFloating ? 'true' : undefined}
+      onPointerEnter={handleRailPointerEnter}
+      onPointerLeave={handleRailPointerLeave}
       style={
         !onClose
-          ? collapsed
-            ? { width: '64px' }
-            : effectiveSidebarWidth
-              ? { width: `${effectiveSidebarWidth}px` }
-              : undefined
+          ? isOverlayFloating
+            ? { width: '220px' }
+            : visualCollapsed
+              ? { width: '68px' }
+              : effectiveSidebarWidth
+                ? { width: `${effectiveSidebarWidth}px` }
+                : undefined
           : undefined
       }
       className={cn(
         "relative group/sidebar w-full md:w-64 h-full bg-background border-r border-border/40 flex flex-col",
-        !isResizingSidebar && "transition-[width] duration-200 ease-out",
+        isOverlayFloating && "fixed! left-0 top-0 bottom-0 z-40 shadow-2xl ring-1 ring-border/60",
+        !isResizingSidebar && "transition-[width,box-shadow] duration-200 ease-out",
         className
       )}
     >
       {/* 桌面端侧边栏右边缘左右拖拉调整宽度手柄（P1-18：可聚焦按钮 + role=slider，键盘可用；收起图标模式时隐藏） */}
-      {!onClose && !collapsed && (
+      {!onClose && !visualCollapsed && !isOverlayFloating && (
         <button
           type="button"
           role="slider"
@@ -557,11 +642,11 @@ export const Sidebar = memo(function Sidebar({
               data-testid="sidebar-collapse-toggle"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={toggleCollapsed}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? '展开完整侧边栏' : '收起侧边栏为仅显示图标'}
+              aria-expanded={!visualCollapsed}
+              aria-label={visualCollapsed ? '展开完整侧边栏' : '收起侧边栏为微缩导轨'}
               className="hidden md:flex absolute top-1/2 -right-3 -translate-y-1/2 z-40 h-11 w-6 items-center justify-center bg-transparent text-muted-foreground transition-colors duration-150 hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
             >
-              {collapsed ? (
+              {visualCollapsed ? (
                 <ChevronRight className="h-4 w-4 stroke-[2]" aria-hidden />
               ) : (
                 <ChevronLeft className="h-4 w-4 stroke-[2]" aria-hidden />
@@ -569,14 +654,14 @@ export const Sidebar = memo(function Sidebar({
             </button>
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={6}>
-            {collapsed ? '展开侧边栏' : '收起为仅显示图标'}
+            {visualCollapsed ? '展开侧边栏' : '收起为微缩导轨'}
           </TooltipContent>
         </Tooltip>
       )}
       <div
         className={cn(
           "flex min-h-[3.5rem] items-center pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40",
-          collapsed ? "justify-center px-2" : "justify-between px-3.5 gap-2"
+          visualCollapsed ? "justify-center px-2" : "justify-between px-3.5 gap-2"
         )}
       >
         {/* 2026-11-21 修品牌名截断（「山羊胡网址导航...」）：
@@ -598,7 +683,7 @@ export const Sidebar = memo(function Sidebar({
           }}
           className={cn(
             "flex min-w-0 items-center font-bold text-sm tracking-tight transition-opacity hover:opacity-90",
-            collapsed ? "justify-center" : "gap-1.5"
+            visualCollapsed ? "justify-center" : "gap-1.5"
           )}
         >
           <Image
@@ -609,7 +694,7 @@ export const Sidebar = memo(function Sidebar({
             className="h-6 w-6 rounded-md object-contain shrink-0"
             onError={() => setFailedLogoSrc(configuredLogo)}
           />
-          <div className={cn("min-w-0 flex-col", collapsed ? "sr-only" : "flex")}>
+          <div className={cn("min-w-0 flex-col", visualCollapsed ? "sr-only" : "flex")}>
             {/* 侧边栏品牌为页面唯一 h1（主内容区大号 H1 已移除；收起图标模式时保留 sr-only h1 维持单 h1 SEO 契约）。
                 移动抽屉传 brandAsHeading={false} 渲染为 span，保证 DOM 内恰好一个 h1。 */}
             {brandAsHeading ? (
@@ -639,33 +724,75 @@ export const Sidebar = memo(function Sidebar({
         )}
       </div>
 
-      {!collapsed && (
+      {!visualCollapsed && (
         <div className="px-3 py-2 border-b border-border/40">
           <WorkspaceSwitcher />
         </div>
       )}
 
+      {/*
+       * 场景包一级导航入口（W352，SPEC-SCENE-NAV-2026-12-04 §2 裁定 C）。
+       *
+       * 裁定要点：「一级导航的『场景』是一个固定入口，指向 /scenes」——
+       * 不是把 24 个场景包平铺进导航（§2 明写「那会把导航撑爆」）。
+       * 所以这里只有 1 个链接，不带任何场景清单数据：侧栏在首屏 chunk 链路
+       * 上，拉场景数据即等于把 /api/scenes 的 24 项塞进首屏，而 /vm/[mode]
+       * 预算刚按实测零余量收紧（1,487,455 B = 预算）。
+       *
+       * 放在分类树 ScrollArea 之上、独立成区（设计规范 §一「与分类树并列，
+       * 不混入分类列表」的层级主张），但形态按 SPEC 收成一个入口。
+       * 折叠态（64px 图标栏）保留一个图标按钮，否则该入口在窄桌面消失。
+       */}
+      <nav
+        aria-label="场景入口"
+        data-scene-nav-entry=""
+        className={cn(
+          'shrink-0 border-b border-border/40',
+          visualCollapsed ? 'flex justify-center px-1 py-1.5' : 'px-2.5 py-2',
+        )}
+      >
+        {visualCollapsed ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Link
+                href="/scenes"
+                aria-label="场景包 - 把一件事办完的网站流程"
+                className="flex min-h-11 w-14 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-muted-foreground transition-colors duration-150 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Layers className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="text-[10px] font-medium leading-none">场景</span>
+              </Link>
+            </TooltipTrigger>
+            <TooltipContent side="right" sideOffset={10}>
+              场景包
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <Link
+            href="/scenes"
+            className="group flex min-h-10 items-center gap-1.5 rounded-xl px-1.5 text-[12.5px] font-medium text-foreground/80 transition-colors hover:bg-muted/65 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span
+              aria-hidden
+              className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border border-border/50 bg-muted/45 text-muted-foreground transition-all group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary"
+            >
+              <Layers className="h-3.5 w-3.5" />
+            </span>
+            <span className="truncate">场景包</span>
+          </Link>
+        )}
+      </nav>
+
       <div className="relative flex-1 min-h-0 flex flex-col">
         <ScrollArea
           className={cn(
             "flex-1 py-2 [&_[data-radix-scroll-area-viewport]>div]:!block",
-            collapsed ? "px-2" : "px-2.5"
+            visualCollapsed ? "px-1" : "px-2.5"
           )}
         >
-          <div className={cn("pb-6", collapsed ? "flex flex-col items-center space-y-1" : "space-y-0.5")}>
-          {!collapsed && (
-            <Link
-              href="/favorites"
-              className="mb-1 flex h-8 items-center gap-1.5 rounded-xl px-1.5 text-[12.5px] font-medium text-foreground/80 transition-colors hover:bg-muted/65 hover:text-foreground"
-            >
-              <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border border-border/50 bg-muted/45 text-muted-foreground">
-                <Star className="h-3.5 w-3.5" aria-hidden />
-              </span>
-              <span className="truncate">常用</span>
-            </Link>
-          )}
+          <div className={cn("pb-6", visualCollapsed ? "flex flex-col items-center space-y-1" : "space-y-0.5")}>
           {(() => {
-            const renderSidebarCategory = (category: (typeof visibleSidebarCategories)[number]) => {
+            const renderCategoryItem = (category: NavigationData['navigationItems'][number]) => {
               const visibleSubCategories = (category.subCategories || []).filter(
                 (sub) =>
                   (!sub.items || sub.items.length > 0) &&
@@ -677,19 +804,18 @@ export const Sidebar = memo(function Sidebar({
               const isActive = (focusedCategoryId ?? activeCategoryId) === category.id;
               const isExpanded = Boolean(Object.hasOwn(expandedCategories, category.id) && expandedCategories[category.id]);
 
-              if (collapsed) {
+              if (visualCollapsed) {
                 return (
                   <Tooltip key={category.id}>
                     <TooltipTrigger asChild>
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
                         onClick={() => handleCategoryClick(category.id)}
                         aria-label={totalSiteCount > 0 ? `${category.title}（${totalSiteCount} 站）` : category.title}
                         aria-current={isActive ? 'location' : undefined}
                         className={cn(
-                          "relative h-10 w-10 rounded-xl transition-all duration-150 cursor-pointer",
+                          "relative flex h-auto min-h-11 w-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition-all duration-150 cursor-pointer",
                           isActive
                             ? "bg-primary/[0.10] text-primary ring-1 ring-inset ring-primary/25 shadow-2xs dark:bg-primary/[0.16]"
                             : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -702,6 +828,9 @@ export const Sidebar = memo(function Sidebar({
                           />
                         )}
                         {renderIcon(category.icon)}
+                        <span className="max-w-full truncate text-[10px] font-medium leading-none">
+                          {sidebarRailTitle(category.title)}
+                        </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="right" sideOffset={10} className="flex items-center gap-1.5">
@@ -849,39 +978,48 @@ export const Sidebar = memo(function Sidebar({
                 </div>
               )}
             </div>
-            )
+              )
             }
+
             return (
               <>
-                {primaryCategories.map(renderSidebarCategory)}
-                {exploreCategories.length > 0 && (
+                {coreCategories.map(renderCategoryItem)}
+                {extraCategories.length > 0 && (
                   <>
-                    <button
-                      type="button"
-                      onClick={() => setExploreOpen((open) => !open)}
-                      aria-expanded={exploreExpanded}
-                      aria-label="探索/实验室"
+                    <div
+                      role="separator"
                       className={cn(
-                        'mt-1 flex h-8 w-full items-center gap-1.5 rounded-xl px-1.5 text-[12.5px] font-medium text-foreground/80 transition-colors hover:bg-muted/65 hover:text-foreground cursor-pointer',
-                        collapsed && 'h-10 w-10 justify-center px-0',
+                        "my-1.5 border-t border-border/50",
+                        visualCollapsed ? "w-8" : "mx-1.5"
                       )}
-                    >
-                      <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border border-border/50 bg-muted/45 text-muted-foreground">
-                        <Compass className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                      {!collapsed && <span className="min-w-0 flex-1 truncate text-left">探索/实验室</span>}
-                      {!collapsed && (exploreExpanded
-                        ? <ChevronDown className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                        : <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />)}
-                    </button>
-                    {exploreExpanded && exploreCategories.map(renderSidebarCategory)}
-                    {exploreExpanded && !collapsed && (
-                      <div className="ml-4 space-y-0.5 border-l border-border/60 py-1 pl-2.5">
-                        <Link href="/videos" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">视频墙</Link>
-                        <Link href="/algorithms" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">算法 Lab</Link>
-                        <Link href="/graph" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">生态图谱</Link>
-                      </div>
+                    />
+                    {!onClose && (
+                      <button
+                        type="button"
+                        data-testid="sidebar-more-categories-toggle"
+                        aria-expanded={extraVisible}
+                        onClick={() => setShowMoreCategories((v) => !v)}
+                        className={cn(
+                          "flex items-center text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/65 hover:text-foreground cursor-pointer",
+                          visualCollapsed
+                            ? "min-h-10 w-14 flex-col justify-center gap-0.5 rounded-xl px-1 py-1"
+                            : "w-full justify-between rounded-lg px-2 py-1.5"
+                        )}
+                      >
+                        {visualCollapsed ? (
+                          <>
+                            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", extraVisible && "rotate-180")} aria-hidden />
+                            <span className="text-[10px] leading-none">{extraVisible ? '收起' : '更多'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>{extraVisible ? '收起泛目录分类' : `更多分类 (${extraCategories.length})`}</span>
+                            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", extraVisible && "rotate-180")} aria-hidden />
+                          </>
+                        )}
+                      </button>
                     )}
+                    {extraVisible && extraCategories.map(renderCategoryItem)}
                   </>
                 )}
               </>
@@ -898,10 +1036,10 @@ export const Sidebar = memo(function Sidebar({
       <div
         className={cn(
           "p-2.5 pb-[max(env(safe-area-inset-bottom,0px),0.625rem)] border-t border-border/40 flex items-center",
-          collapsed ? "justify-center" : "justify-between"
+          visualCollapsed ? "justify-center" : "justify-between"
         )}
       >
-        {!collapsed ? (
+        {!visualCollapsed ? (
           !isModuleHidden('mod:crdt-pill') ? (
             <div data-feature-id="mod:crdt-pill">
               <CrdtSyncStatusPill />
@@ -927,7 +1065,7 @@ export const Sidebar = memo(function Sidebar({
                 <SlidersHorizontal className="h-4 w-4" aria-hidden />
               </Link>
             </TooltipTrigger>
-            <TooltipContent side={collapsed ? 'right' : 'top'} sideOffset={collapsed ? 10 : 6}>
+            <TooltipContent side={visualCollapsed ? 'right' : 'top'} sideOffset={visualCollapsed ? 10 : 6}>
               个性化偏好设置
             </TooltipContent>
           </Tooltip>

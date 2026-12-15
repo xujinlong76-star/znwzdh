@@ -5,9 +5,11 @@
  * docker/docker-compose.yml），自测在临时目录铺最小契约夹具并以该目录
  * 为 cwd 运行。判红方向逐个证明：
  *   1. enforce 档不下发 CSP → 红；2. report-only 与 enforce 不同源 → 红；
- *   3. 基础安全头缺失 → 红；4. compose 缺 NAVHUB_CSP* 构建参数 → 红；
- *   5. nonce 默认关（旧口径，默认档构建期下发 CSP）→ 红；
- *   6. 完整契约夹具 → 绿。
+ *   3. 基础安全头缺失 → 红；4. media-src 缺失 → 红；
+ *   5. compose 缺 NAVHUB_CSP* / GA_ID 构建参数 → 红；
+ *   6. Dockerfile.web 缺 GA_ID → 红；
+ *   7. nonce 默认关（旧口径，默认档构建期下发 CSP）→ 红；
+ *   8. 完整契约夹具 → 绿。
  *
  * 夹具 configSource 实现与真实 next.config.js 同口径的档位语义（2026-12-07
  * 默认 enforce + nonce 默认开）：nonce 未关时构建期不下发；NONCE=0 时
@@ -46,12 +48,23 @@ const BASE = [
 ];
 
 /** 生成满足契约的 next.config.js；mutate 可注入破坏点 */
-function configSource(mutate: { enforce?: boolean; diverge?: boolean; dropBase?: string; nonceDefaultOff?: boolean } = {}) {
+function configSource(mutate: { enforce?: boolean; diverge?: boolean; dropBase?: string; nonceDefaultOff?: boolean; dropMedia?: boolean } = {}) {
   const base = BASE.filter(([k]) => k !== mutate.dropBase)
     .map(([k, v]) => `{ key: "${k}", value: "${v}" }`)
     .join(", ");
+  const cspParts = [
+    "default-src 'self'",
+    "script-src 'self' https://www.googletagmanager.com",
+    "style-src-attr 'unsafe-inline'",
+    "img-src 'self' blob:",
+    "connect-src 'self' https://region1.google-analytics.com https://us.i.posthog.com",
+    ...(mutate.dropMedia ? [] : ["media-src 'self' https: blob:"]),
+    "frame-src 'self' https:",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+  ];
   return `
-const CSP = "default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src-attr 'unsafe-inline'; img-src 'self' blob:; connect-src 'self' https://region1.google-analytics.com https://us.i.posthog.com; media-src 'self' https: blob:; frame-src 'self' https:; worker-src 'self'; manifest-src 'self'";
+const CSP = ${JSON.stringify(cspParts.join("; "))};
 module.exports = {
   async headers() {
     const headers = [${base}];
@@ -73,14 +86,31 @@ module.exports = {
 `;
 }
 
-const COMPOSE_OK = ["services:", "  web:", "    build:", "      args:", "        NAVHUB_CSP: ${NAVHUB_CSP:-}", "        NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}", "        NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}", "        NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}", ""].join("\n");
+const COMPOSE_OK = ["services:", "  web:", "    build:", "      args:", "        NAVHUB_CSP: ${NAVHUB_CSP:-}", "        NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}", "        NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}", "        NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}", "        GA_ID: ${GA_ID:-}", ""].join("\n");
 
-function fixture(name: string, opts: { config: string; compose: string }) {
+const DOCKERFILE_OK = [
+  "ARG NAVHUB_CSP=",
+  "ARG NAVHUB_CSP_REPORT_ONLY=",
+  "ARG NAVHUB_CSP_REPORT_URI=",
+  "ARG NAVHUB_CSP_NONCE=",
+  "ARG GA_ID=",
+  "",
+  "RUN NAVHUB_CSP=\"$NAVHUB_CSP\" \\",
+  "    NAVHUB_CSP_REPORT_ONLY=\"$NAVHUB_CSP_REPORT_ONLY\" \\",
+  "    NAVHUB_CSP_REPORT_URI=\"$NAVHUB_CSP_REPORT_URI\" \\",
+  "    NAVHUB_CSP_NONCE=\"$NAVHUB_CSP_NONCE\" \\",
+  "    GA_ID=\"$GA_ID\" \\",
+  "    pnpm build",
+  "",
+].join("\n");
+
+function fixture(name: string, opts: { config: string; compose: string; dockerfile?: string }) {
   const root = join(dir, name);
   mkdirSync(join(root, "apps/web"), { recursive: true });
   mkdirSync(join(root, "docker"), { recursive: true });
   writeFileSync(join(root, "apps/web/next.config.js"), opts.config, "utf8");
   writeFileSync(join(root, "docker/docker-compose.yml"), opts.compose, "utf8");
+  writeFileSync(join(root, "docker/Dockerfile.web"), opts.dockerfile ?? DOCKERFILE_OK, "utf8");
   return root;
 }
 
@@ -95,7 +125,7 @@ describe("check-csp-headers 坏夹具自测", () => {
   it("完整契约 → 绿", () => {
     const root = fixture("ok", { config: configSource(), compose: COMPOSE_OK });
     const r = run(root);
-    expect(r.out).toContain("12/12 通过");
+    expect(r.out).toContain("13/13 通过");
     expect(r.status).toBe(0);
   });
 
@@ -127,10 +157,28 @@ describe("check-csp-headers 坏夹具自测", () => {
     expect(r.out).toContain("基础安全头");
   });
 
+  it("media-src 缺失 → 红", () => {
+    const root = fixture("drop-media", { config: configSource({ dropMedia: true }), compose: COMPOSE_OK });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("media-src");
+  });
+
   it("compose 缺构建参数 → 红", () => {
     const root = fixture("compose-missing", { config: configSource(), compose: "services:\n  web:\n    build: .\n" });
     const r = run(root);
     expect(r.status).toBe(1);
     expect(r.out).toContain("compose");
+  });
+
+  it("Dockerfile.web 缺 GA_ID → 红", () => {
+    const root = fixture("dockerfile-no-ga", {
+      config: configSource(),
+      compose: COMPOSE_OK,
+      dockerfile: "ARG NAVHUB_CSP=\nARG GA_ID=\n\nRUN pnpm build\n",
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("GA_ID");
   });
 });

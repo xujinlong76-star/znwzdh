@@ -81,6 +81,7 @@ import { toast } from '@/components/ui/use-toast'
 import { getStoredDanmaku, saveDanmakuItem } from '@/lib/video-danmaku-engine'
 // 语音指示器是辅助可视化：动态导入，不占播放器首屏包体积（预算紧）。
 const VideoVoiceIndicator = dynamic(() => import('@/components/video-voice-indicator').then(m => m.VideoVoiceIndicator), { ssr: false })
+const YoutubeEmbedPlayer = dynamic(() => import('@/components/youtube-embed-player').then((m) => m.YoutubeEmbedPlayer), { ssr: false })
 import { VideoNetworkSentinel } from '@/components/video-network-sentinel'
 // 涂鸦层与 PiP 渲染层只在对应模式开启时才用到：动态导入，不占播放器首屏包体积。
 const VideoTelestratorCanvas = dynamic(() => import('@/components/video-telestrator-canvas').then(m => m.VideoTelestratorCanvas), { ssr: false })
@@ -1179,22 +1180,15 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
         }
 
         if (platform === 'youtube') {
-            let src = `https://www.youtube.com/embed/${sourceId}?autoplay=1`
-            if (chapterSeekSec !== null && chapterSeekSec > 0) {
-                src += `&start=${chapterSeekSec}`
-            }
+            // M7：IFrame API 播放器替代裸 iframe；禁嵌/不存在由 onError 如实兜底（与 main 同口径）。
             return (
-                <div className="w-full aspect-video bg-black rounded-xl overflow-hidden shadow-2xl relative">
-                    <iframe
-                        key={`${selectedVideo.id}-${activeMirror?.id || 'primary'}-${chapterSeekSec || 0}`}
-                        className="w-full h-full"
-                        src={src}
-                        title={selectedVideo.title}
-                        frameBorder="0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                    ></iframe>
-                </div>
+                <YoutubeEmbedPlayer
+                    key={`${selectedVideo.id}-${activeMirror?.id || 'primary'}-${chapterSeekSec || 0}`}
+                    videoId={sourceId}
+                    title={selectedVideo.title}
+                    startSec={chapterSeekSec}
+                    watchUrl={`https://www.youtube.com/watch?v=${encodeURIComponent(sourceId)}`}
+                />
             )
         }
 

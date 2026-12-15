@@ -8,42 +8,71 @@
  * 用法：
  *   node scripts/health-probe.mjs [--url https://58q8.com/api/health]
  *     [--retries 3] [--timeout-ms 10000] [--interval-ms 5000] [--allow-degraded]
- * 退出码：0 健康；1 不健康（HTTP 非 200 / ok!=true / status=degraded 且未放行）；2 参数错误。
+ *     [--expect-build-sha <7-40位提交 SHA>]
+ * 退出码：0 健康；1 不健康（HTTP 非 200 / ok!=true / status=degraded 且未放行 / build SHA 不匹配）；2 参数错误。
  */
 
 /** 判定一次探活响应是否健康（纯函数，供测试） */
-export function evaluateHealth({ httpStatus, body }, { allowDegraded = false } = {}) {
+export function evaluateHealth({ httpStatus, body }, { allowDegraded = false, expectedBuildSha = null } = {}) {
   if (httpStatus !== 200) return { ok: false, reason: `http_${httpStatus}` };
   if (!body || typeof body !== "object") return { ok: false, reason: "body_not_json_object" };
   if (body.ok !== true) return { ok: false, reason: "ok_not_true" };
   if (body.status === "degraded" && !allowDegraded) return { ok: false, reason: "status_degraded" };
   if (body.status !== "ok" && body.status !== "degraded") return { ok: false, reason: "status_unknown" };
+  if (expectedBuildSha) {
+    const actual = typeof body.build?.sha === "string" ? body.build.sha.trim().toLowerCase() : "";
+    if (!actual) return { ok: false, reason: "build_sha_missing" };
+    if (!actual.startsWith(expectedBuildSha.toLowerCase())) return { ok: false, reason: "build_sha_mismatch" };
+  }
   return { ok: true, reason: body.status };
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const args = {
     url: process.env.HEALTH_PROBE_URL ?? "https://58q8.com/api/health",
     retries: 3,
     timeoutMs: 10_000,
     intervalMs: 5_000,
     allowDegraded: false,
+    expectedBuildSha: null,
+  };
+  const valueFor = (flag, index) => {
+    const value = argv[index + 1];
+    if (value === undefined || value.startsWith("--")) throw new Error(`${flag} 缺少参数值`);
+    return value;
+  };
+  const integerFor = (flag, value, min, max) => {
+    if (!/^-?\d+$/.test(value)) throw new Error(`${flag} 必须是整数`);
+    const number = Number(value);
+    if (!Number.isSafeInteger(number) || number < min || number > max) {
+      throw new Error(`${flag} 必须在 ${min}–${max} 之间`);
+    }
+    return number;
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--url") args.url = argv[++i];
-    else if (a === "--retries") args.retries = Math.max(1, Number(argv[++i]) || 3);
-    else if (a === "--timeout-ms") args.timeoutMs = Math.max(100, Number(argv[++i]) || 10_000);
-    else if (a === "--interval-ms") args.intervalMs = Math.max(0, Number(argv[++i]) || 0);
+    if (a === "--url") {
+      args.url = valueFor(a, i++);
+      let parsed;
+      try { parsed = new URL(args.url); } catch { throw new Error("--url 必须是有效的 HTTP(S) URL"); }
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("--url 只允许 HTTP(S) 协议");
+    } else if (a === "--retries") args.retries = integerFor(a, valueFor(a, i++), 1, 20);
+    else if (a === "--timeout-ms") args.timeoutMs = integerFor(a, valueFor(a, i++), 100, 120_000);
+    else if (a === "--interval-ms") args.intervalMs = integerFor(a, valueFor(a, i++), 0, 60_000);
     else if (a === "--allow-degraded") args.allowDegraded = true;
-    else if (a === "--help" || a === "-h") {
-      console.log("用法: node scripts/health-probe.mjs [--url <url>] [--retries n] [--timeout-ms n] [--interval-ms n] [--allow-degraded]");
-      process.exit(0);
+    else if (a === "--expect-build-sha") {
+      const value = valueFor(a, i++);
+      if (!/^[0-9a-f]{7,40}$/i.test(value)) throw new Error("--expect-build-sha 必须是 7–40 位十六进制 commit SHA");
+      args.expectedBuildSha = value.toLowerCase();
+    } else if (a === "--help" || a === "-h") {
+      return { ...args, help: true };
     } else {
-      console.error(`未知参数: ${a}（--help 查看用法）`);
-      process.exit(2);
+      throw new Error(`未知参数: ${a}（--help 查看用法）`);
     }
   }
+  let defaultUrl;
+  try { defaultUrl = new URL(args.url); } catch { throw new Error("HEALTH_PROBE_URL 必须是有效的 HTTP(S) URL"); }
+  if (defaultUrl.protocol !== "http:" && defaultUrl.protocol !== "https:") throw new Error("HEALTH_PROBE_URL 只允许 HTTP(S) 协议");
   return args;
 }
 
@@ -67,7 +96,7 @@ export async function runProbe(args, probe = probeOnce, sleep = (ms) => new Prom
   let last = null;
   for (let attempt = 1; attempt <= args.retries; attempt++) {
     last = await probe(args.url, args.timeoutMs);
-    const verdict = evaluateHealth(last, { allowDegraded: args.allowDegraded });
+    const verdict = evaluateHealth(last, { allowDegraded: args.allowDegraded, expectedBuildSha: args.expectedBuildSha });
     if (verdict.ok) return { ok: true, attempt, ...last, reason: verdict.reason };
     if (attempt < args.retries && args.intervalMs > 0) await sleep(args.intervalMs);
     last = { ...last, reason: verdict.reason };
@@ -85,6 +114,8 @@ if (isMain) {
     attempts: result.attempt,
     httpStatus: result.httpStatus,
     reason: result.reason,
+    expectedBuildSha: args.expectedBuildSha,
+    actualBuildSha: typeof result.body?.build?.sha === "string" ? result.body.build.sha : null,
     latencyMs: result.latencyMs,
     at: new Date().toISOString(),
   };

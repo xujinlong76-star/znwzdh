@@ -5189,7 +5189,7 @@
 | `scripts/guard-patches/duration-includes-queue.json` | 17 |
 | `scripts/guard-recipes.json` | 66 |
 | `scripts/guard-recipes.test.ts` | 132 |
-| `scripts/health-probe.mjs` | 93 |
+| `scripts/health-probe.mjs` | 124 |
 | `scripts/html-budget.mjs` | 318 |
 | `scripts/html-budget.test.ts` | 115 |
 | `scripts/icon-coverage-baseline.json` | 1085 |
@@ -5245,7 +5245,7 @@
 | `scripts/no-explicit-any-baseline.json` | 138 |
 | `scripts/no-raw-palette-baseline.json` | 286 |
 | `scripts/normalize-tags.mjs` | 583 |
-| `scripts/ops-release-probe.test.ts` | 70 |
+| `scripts/ops-release-probe.test.ts` | 89 |
 | `scripts/perf/api-bench.mjs` | 205 |
 | `scripts/perf/api-bench.test.mjs` | 49 |
 | `scripts/perf/first-screen-baseline.json` | 64 |

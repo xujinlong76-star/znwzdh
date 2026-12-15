@@ -51,8 +51,8 @@ node scripts/release-check.mjs --build    # 额外跑 pnpm build（慢，发布�
 3. 部署前备份（见 `docs/BACKUP-RUNBOOK.md`），记录备份文件与校验结果；
 4. 打附注 Tag `v<version>`（注明基线 SHA 与 CHANGELOG 版本），建 GitHub Release，
    正文 = CHANGELOG 该节 + 部署清单 + 回滚锚点；
-5. 部署后验收：`node scripts/health-probe.mjs --url https://58q8.com/api/health`
-   通过 + 首页/搜索/详情抽查；把 Release URL、Tag SHA、部署时间回填进
+5. 部署后验收：`node scripts/health-probe.mjs --url https://58q8.com/api/health --expect-build-sha <本次部署的 main SHA>`
+   通过（同时确认线上实际构建 SHA 与发布基线一致）+ 首页/搜索/详情抽查；把 Release URL、Tag SHA、部署时间回填进
    `docs/releases/v<version>-draft.md` 的执行记录节；
 6. 验收失败：按回滚锚点回滚，先恢复服务再复盘，不在故障中改版本号。
 

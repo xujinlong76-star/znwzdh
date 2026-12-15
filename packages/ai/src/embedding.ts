@@ -11,7 +11,119 @@ export interface EmbeddingConfig {
   cacheDir: string;
   dim: number;
   allowRemote: boolean;
+  /** allowRemote=true 时允许的模型下载主机名（小写精确匹配）；缺省用内置白名单 */
+  allowedRemoteHosts?: string[] | undefined;
   useWorker: boolean;
+}
+
+/**
+ * embedding 远程下载门控（2026-12-14 安全残留 A2-7）：此前默认
+ * allowRemote=true 且 endpoint 默认第三方镜像 hf-mirror.com，
+ * @huggingface/transformers 内部 fetch 绕过 SSRF 守卫且无完整性校验。
+ * 现在：默认 allowRemote=false（只用本地缓存，语义通道在无缓存时如实
+ * 不可用）；显式开启时 endpoint 必须是 https + 主机在白名单内 +
+ * 模型名形状合法，且给 transformers 的 env.fetch 套一层守卫
+ * （拒非 https / localhost / 私网 IP 字面量，含重定向落点）。
+ * 残留：域名解析到私网的 DNS rebinding 无法在此层钉扎（transformers
+ * 内部 fetch 不暴露 lookup 注入，CDN 重定向也使 safeFetch 直连不可行）；
+ * endpoint 是运营配置而非用户输入，白名单 + 默认关是本层能做的收紧。
+ */
+export const DEFAULT_EMBEDDING_ALLOWED_REMOTE_HOSTS: readonly string[] = [
+  "hf-mirror.com",
+  "huggingface.co",
+];
+
+const EMBEDDING_MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*(\/[A-Za-z0-9][A-Za-z0-9._-]*)?$/;
+
+function isPrivateIpLiteral(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") || h === "::" || h === "::1" || h.startsWith("::ffff:")) return true;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (v4) {
+    const a = Number(v4[1]); const b = Number(v4[2]);
+    return a === 127 || a === 10 || a === 0 || (a === 192 && b === 168) ||
+      (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) ||
+      (a === 100 && b >= 64 && b <= 127);
+  }
+  if (/^f[cd][0-9a-f]{2}:/.test(h) || /^fe[89ab][0-9a-f]:/.test(h)) return true;
+  return false;
+}
+
+/** allowRemote 开启时的配置闸：不合规直接抛错，绝不带着坏配置去下载。 */
+export function assertEmbeddingRemoteAllowed(
+  cfg: Pick<EmbeddingConfig, "model" | "endpoint" | "allowRemote" | "allowedRemoteHosts">,
+): void {
+  if (!EMBEDDING_MODEL_RE.test(cfg.model) || cfg.model.includes("..")) {
+    throw new Error("非法 embedding 模型名: " + cfg.model);
+  }
+  if (!cfg.allowRemote) return;
+  let url: URL;
+  try {
+    url = new URL(cfg.endpoint);
+  } catch {
+    throw new Error("非法 embedding endpoint: " + cfg.endpoint);
+  }
+  if (url.protocol !== "https:") {
+    throw new Error("embedding 远程下载只允许 https endpoint: " + cfg.endpoint);
+  }
+  if (url.username || url.password) {
+    throw new Error("embedding endpoint 不得带 userinfo");
+  }
+  const allowed = (cfg.allowedRemoteHosts?.length
+    ? cfg.allowedRemoteHosts
+    : DEFAULT_EMBEDDING_ALLOWED_REMOTE_HOSTS
+  ).map((h) => h.trim().toLowerCase()).filter(Boolean);
+  if (!allowed.includes(url.hostname.toLowerCase())) {
+    throw new Error(
+      "embedding endpoint 主机不在白名单内: " + url.hostname +
+      "（确需自建镜像请设 NAVHUB_EMBEDDING_ALLOWED_HOSTS 显式放行）",
+    );
+  }
+}
+
+/**
+ * 给 transformers env.fetch 的守卫：逐跳手动跟随重定向，每个落点都必须是
+ * https 且主机不是 localhost/私网 IP 字面量。CDN 主机不固定，故不做白名单，
+ * 但绝不把自动重定向交给底层 fetch（否则私网落点会在检查前被请求）。
+ */
+export function createEmbeddingFetchGuard(
+  baseFetch: typeof fetch = fetch,
+): (input: string | URL, init?: RequestInit) => Promise<Response> {
+  return async (input, init) => {
+    const raw = typeof input === "string" ? input : input.toString();
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      throw new Error("embedding 下载 URL 非法: " + raw.slice(0, 120));
+    }
+    let method = init?.method ?? "GET";
+    let body = init?.body;
+    const headers = new Headers(init?.headers);
+    const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+    for (let hop = 0; ; hop++) {
+      if (url.protocol !== "https:" || url.username || url.password || isPrivateIpLiteral(url.hostname)) {
+        throw new Error("embedding 下载被守卫拦截: " + url.protocol + "//" + url.hostname);
+      }
+      const response = await baseFetch(url, { ...init, method, body, headers, redirect: "manual" });
+      if (!redirectStatuses.has(response.status)) return response;
+      const location = response.headers.get("location");
+      if (!location) return response;
+      if (hop >= 10) throw new Error("embedding 下载重定向次数过多");
+      const next = new URL(location, url);
+      if (next.origin !== url.origin) {
+        headers.delete("authorization");
+        headers.delete("cookie");
+      }
+      if ((response.status === 303 && method !== "GET" && method !== "HEAD") || ((response.status === 301 || response.status === 302) && method === "POST")) {
+        method = "GET";
+        body = undefined;
+        headers.delete("content-length");
+        headers.delete("content-type");
+      }
+      url = next;
+    }
+  };
 }
 
 const defaultUseWorker =
@@ -43,7 +155,9 @@ export const DEFAULT_EMBEDDING_CONFIG: EmbeddingConfig = {
   dtype: "q8",
   cacheDir: "./data/models",
   dim: 512,
-  allowRemote: true,
+  // 默认关远程下载（A2-7）：只用本地模型缓存；首次部署需下载时显式设
+  // NAVHUB_EMBEDDING_ALLOW_REMOTE=true（endpoint 仍须过白名单闸）。
+  allowRemote: false,
   useWorker: defaultUseWorker,
 };
 
@@ -256,7 +370,9 @@ export function createEmbeddingService(
             ? cfg.endpoint
             : cfg.endpoint + "/";
           env.cacheDir = cfg.cacheDir;
+          assertEmbeddingRemoteAllowed(cfg);
           env.allowRemoteModels = cfg.allowRemote;
+          env.fetch = createEmbeddingFetchGuard();
           env.allowLocalModels = true;
           env.useBrowserCache = false;
           env.useFSCache = true;

@@ -23,13 +23,13 @@
 | `docker` | 8 | 8 | 0 |
 | `docs` | 199 | 191 | 7 |
 | `e2e` | 71 | 62 | 9 |
-| `packages/ai` | 52 | 52 | 0 |
+| `packages/ai` | 53 | 53 | 0 |
 | `packages/core` | 217 | 217 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 260 | 260 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11888** | **5220** | **6667** |
+| **合计** | **11889** | **5221** | **6667** |
 
 ## `根级文件`
 
@@ -37,7 +37,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 675 |
+| `.env.example` | 680 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
@@ -136,8 +136,8 @@
 | `apps/api/src/candidate-probe.ts` | 442 |
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
-| `apps/api/src/config.ts` | 935 |
-| `apps/api/src/context.ts` | 269 |
+| `apps/api/src/config.ts` | 944 |
+| `apps/api/src/context.ts` | 271 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 393 |
@@ -4387,8 +4387,8 @@
 | :--- | ---: |
 | `packages/ai/package.json` | 26 |
 | `packages/ai/src/deadline.ts` | 152 |
-| `packages/ai/src/embedding-worker.ts` | 101 |
-| `packages/ai/src/embedding.ts` | 512 |
+| `packages/ai/src/embedding-worker.ts` | 107 |
+| `packages/ai/src/embedding.ts` | 628 |
 | `packages/ai/src/enrich.ts` | 772 |
 | `packages/ai/src/index.ts` | 11 |
 | `packages/ai/src/llm.ts` | 73 |
@@ -4410,6 +4410,7 @@
 | `packages/ai/test/embedding-cache.test.ts` | 126 |
 | `packages/ai/test/embedding-extra.test.ts` | 198 |
 | `packages/ai/test/embedding-priority.test.ts` | 301 |
+| `packages/ai/test/embedding-remote-gate.test.ts` | 111 |
 | `packages/ai/test/embedding-worker-import.test.ts` | 15 |
 | `packages/ai/test/embedding-worker.test.ts` | 74 |
 | `packages/ai/test/enrich-heuristics.test.ts` | 208 |

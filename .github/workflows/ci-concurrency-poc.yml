@@ -9,17 +9,17 @@ permissions:
   contents: read
 
 # Deliberately no workflow-level concurrency here.
-# Each matrix shard has its own group so siblings cannot cancel one another.
+# Every expensive job needs a stable, unique group; matrix jobs include matrix dimensions.
 jobs:
-  probe:
-    name: Probe shard ${{ matrix.shard }}
+  probe-matrix:
+    name: Probe matrix shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2]
     concurrency:
-      group: ci-concurrency-poc-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref }}-shard-${{ matrix.shard }}
+      group: ci-concurrency-poc-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref }}-matrix-${{ matrix.shard }}
       cancel-in-progress: true
     steps:
       - name: Identify run and shard
@@ -30,19 +30,31 @@ jobs:
       - name: Simulated bounded work
         run: sleep 10
 
+  probe-single:
+    name: Probe singleton
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ci-concurrency-poc-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref }}-singleton
+      cancel-in-progress: true
+    steps:
+      - name: Simulated bounded work
+        run: sleep 10
+
   required-summary:
     name: PoC strict aggregate gate
     runs-on: ubuntu-latest
-    needs: [probe]
+    needs: [probe-matrix, probe-single]
     if: always()
     steps:
       - name: Reject every non-success dependency result
         env:
-          PROBE_RESULT: ${{ needs.probe.result }}
+          MATRIX_RESULT: ${{ needs.probe-matrix.result }}
+          SINGLE_RESULT: ${{ needs.probe-single.result }}
         run: |
-          echo "probe result: $PROBE_RESULT"
-          if [ "$PROBE_RESULT" != "success" ]; then
-            echo "A cancelled, skipped, or failed shard must fail the aggregate gate."
+          echo "matrix result: $MATRIX_RESULT"
+          echo "singleton result: $SINGLE_RESULT"
+          if [ "$MATRIX_RESULT" != "success" ] || [ "$SINGLE_RESULT" != "success" ]; then
+            echo "A cancelled, skipped, or failed dependency must fail the aggregate gate."
             exit 1
           fi
-          echo "All PoC shards succeeded."
+          echo "All PoC dependencies succeeded."

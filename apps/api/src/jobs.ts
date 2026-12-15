@@ -2509,11 +2509,14 @@ export class JobRunner {
     await unlink(stagingFile).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。
     });
+    // DS-04：恢复只写库，不同步 navigation.json 文件——完成页与事件 meta
+    // 据此提示管理员重新保存一次导航，否则下一次保存会把旧文件状态推回库。
     await this.ctx.repo
       .recordEvent("backup_restore", {
         meta: {
           categories: categories.length,
           sites: sites.length,
+          navigationSyncRequired: true,
           mode: plan.mode ?? "merge",
           ...(preRestoreSnapshotPath ? { preRestoreSnapshotPath } : {}),
           ...(domainCounts ? { domains: domainCounts } : {}),

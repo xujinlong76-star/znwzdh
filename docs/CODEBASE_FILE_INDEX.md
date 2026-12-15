@@ -169,7 +169,7 @@
 | `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 47 |
-| `apps/api/src/jobs.ts` | 2841 |
+| `apps/api/src/jobs.ts` | 2844 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
 | `apps/api/src/jobs/index.ts` | 26 |
 | `apps/api/src/jobs/schedules.ts` | 138 |
@@ -232,7 +232,7 @@
 | `apps/api/src/routes/assets.ts` | 465 |
 | `apps/api/src/routes/audit.ts` | 100 |
 | `apps/api/src/routes/auth-better.ts` | 391 |
-| `apps/api/src/routes/backup.ts` | 1172 |
+| `apps/api/src/routes/backup.ts` | 1182 |
 | `apps/api/src/routes/categories.ts` | 366 |
 | `apps/api/src/routes/collections.ts` | 260 |
 | `apps/api/src/routes/compare-share.ts` | 358 |
@@ -1784,7 +1784,7 @@
 | `apps/web-overlay/src/app/admin/crawl-ops/page.tsx` | 302 |
 | `apps/web-overlay/src/app/admin/data/link-health/page.tsx` | 375 |
 | `apps/web-overlay/src/app/admin/data/page.tsx` | 607 |
-| `apps/web-overlay/src/app/admin/data/restore/page.impl.tsx` | 1126 |
+| `apps/web-overlay/src/app/admin/data/restore/page.impl.tsx` | 1138 |
 | `apps/web-overlay/src/app/admin/data/restore/page.tsx` | 29 |
 | `apps/web-overlay/src/app/admin/error.tsx` | 18 |
 | `apps/web-overlay/src/app/admin/facets/page.tsx` | 664 |
@@ -1869,7 +1869,7 @@
 | `apps/web-overlay/src/app/api/navigation/check-default/route.ts` | 47 |
 | `apps/web-overlay/src/app/api/navigation/export/route.ts` | 35 |
 | `apps/web-overlay/src/app/api/navigation/reorder/route.ts` | 78 |
-| `apps/web-overlay/src/app/api/navigation/restore/route.ts` | 104 |
+| `apps/web-overlay/src/app/api/navigation/restore/route.ts` | 109 |
 | `apps/web-overlay/src/app/api/navigation/route.ts` | 198 |
 | `apps/web-overlay/src/app/api/og/video/route.ts` | 118 |
 | `apps/web-overlay/src/app/api/resource/check-references/route.ts` | 51 |
@@ -4140,7 +4140,7 @@
 | `docs/AUDIT-2026-10-20.md` | 81 |
 | `docs/AUDIT_VERIFICATION_2026-10-16.md` | 136 |
 | `docs/BACKEND-OPTIMIZATION-PLAN-2026-10-30.md` | 517 |
-| `docs/BACKUP-RUNBOOK.md` | 318 |
+| `docs/BACKUP-RUNBOOK.md` | 321 |
 | `docs/BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md` | 181 |
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |

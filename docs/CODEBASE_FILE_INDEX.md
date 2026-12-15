@@ -17,7 +17,7 @@
 | `apps/api` | 624 | 621 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9628 | 3067 | 6561 |
+| `apps/web-overlay` | 9629 | 3068 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 259 | 259 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11881** | **5213** | **6667** |
+| **合计** | **11882** | **5214** | **6667** |
 
 ## `根级文件`
 
@@ -2928,6 +2928,7 @@
 | `apps/web-overlay/src/lib/video-format.ts` | 25 |
 | `apps/web-overlay/src/lib/video-frame-clipper.ts` | 168 |
 | `apps/web-overlay/src/lib/video-harvest-guard.ts` | 163 |
+| `apps/web-overlay/src/lib/video-harvest-helpers.ts` | 93 |
 | `apps/web-overlay/src/lib/video-harvest-lock.ts` | 115 |
 | `apps/web-overlay/src/lib/video-harvest-metrics.ts` | 183 |
 | `apps/web-overlay/src/lib/video-harvest-service.ts` | 275 |
@@ -2943,7 +2944,7 @@
 | `apps/web-overlay/src/lib/video-metadata-policy.ts` | 27 |
 | `apps/web-overlay/src/lib/video-metrics-store.ts` | 187 |
 | `apps/web-overlay/src/lib/video-mindmap-generator.ts` | 151 |
-| `apps/web-overlay/src/lib/video-multi-platform-harvester.ts` | 1412 |
+| `apps/web-overlay/src/lib/video-multi-platform-harvester.ts` | 1403 |
 | `apps/web-overlay/src/lib/video-multi-source-connector.ts` | 327 |
 | `apps/web-overlay/src/lib/video-multilingual-translator.ts` | 82 |
 | `apps/web-overlay/src/lib/video-opaque-sandbox.ts` | 481 |

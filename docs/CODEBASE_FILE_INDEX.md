@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 632 | 629 | 3 |
+| `apps/api` | 633 | 630 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9632 | 3071 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 262 | 262 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11909** | **5241** | **6667** |
+| **合计** | **11910** | **5242** | **6667** |
 
 ## `根级文件`
 
@@ -170,8 +170,8 @@
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 47 |
 | `apps/api/src/jobs.ts` | 2789 |
-| `apps/api/src/jobs/cron.ts` | 62 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
+| `apps/api/src/jobs/cron.ts` | 62 |
 | `apps/api/src/jobs/index.ts` | 26 |
 | `apps/api/src/jobs/schedules.ts` | 138 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |

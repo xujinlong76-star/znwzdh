@@ -4383,7 +4383,7 @@
 | `packages/ai/src/llm/types.ts` | 223 |
 | `packages/ai/src/mail.ts` | 231 |
 | `packages/ai/src/metadata.ts` | 147 |
-| `packages/ai/src/moderation-readiness.ts` | 133 |
+| `packages/ai/src/moderation-readiness.ts` | 147 |
 | `packages/ai/src/moderation.ts` | 271 |
 | `packages/ai/src/outbound.ts` | 48 |
 | `packages/ai/src/ssrf-types.ts` | 45 |
@@ -4408,7 +4408,7 @@
 | `packages/ai/test/llm.test.ts` | 513 |
 | `packages/ai/test/mail.test.ts` | 340 |
 | `packages/ai/test/metadata-entities.test.ts` | 148 |
-| `packages/ai/test/moderation-readiness.test.ts` | 53 |
+| `packages/ai/test/moderation-readiness.test.ts` | 71 |
 | `packages/ai/test/moderation.test.ts` | 260 |
 | `packages/ai/test/outbound-observer.test.ts` | 173 |
 | `packages/ai/test/outbound-profile.test.ts` | 42 |

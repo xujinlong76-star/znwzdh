@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-15T16:23:15.695Z（--check 比对时忽略本行）
+> 生成时间：2026-12-15T16:32:38.170Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -19,7 +19,7 @@
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9684 | 3123 | 6561 |
 | `data` | 3 | 3 | 0 |
-| `deliverables` | 514 | 396 | 118 |
+| `deliverables` | 515 | 397 | 118 |
 | `delivers` | 1 | 1 | 0 |
 | `deploy` | 5 | 5 | 0 |
 | `docker` | 8 | 8 | 0 |
@@ -28,10 +28,10 @@
 | `packages/ai` | 55 | 55 | 0 |
 | `packages/core` | 225 | 225 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 261 | 261 | 0 |
+| `packages/store` | 263 | 263 | 0 |
 | `scripts` | 386 | 385 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12203** | **5502** | **6700** |
+| **合计** | **12206** | **5505** | **6700** |
 
 ## `根级文件`
 
@@ -39,7 +39,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 445 |
+| `.env.example` | 448 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 167 |
 | `.npmrc` | 17 |
@@ -68,7 +68,7 @@
 | `package.json` | 118 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
-| `pnpm-lock.yaml` | 10899 |
+| `pnpm-lock.yaml` | 10997 |
 | `pnpm-workspace.yaml` | 150 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
@@ -203,7 +203,7 @@
 | `apps/api/src/jobs/tasks/screenshot-capture.task.ts` | 100 |
 | `apps/api/src/jobs/tasks/search-ctr-aggregate.task.ts` | 42 |
 | `apps/api/src/jobs/tasks/site-self-healing.task.ts` | 61 |
-| `apps/api/src/jobs/tasks/token-audit.task.ts` | 65 |
+| `apps/api/src/jobs/tasks/token-audit.task.ts` | 76 |
 | `apps/api/src/llm-breaker.ts` | 105 |
 | `apps/api/src/llm-config.ts` | 1193 |
 | `apps/api/src/llm-gateway.ts` | 176 |
@@ -2437,7 +2437,7 @@
 | `apps/web-overlay/src/components/ui/use-toast.ts` | 206 |
 | `apps/web-overlay/src/components/undo-bar.tsx` | 311 |
 | `apps/web-overlay/src/components/user-center/anonymous-hint.tsx` | 70 |
-| `apps/web-overlay/src/components/user-center/api-tokens-panel.tsx` | 277 |
+| `apps/web-overlay/src/components/user-center/api-tokens-panel.tsx` | 302 |
 | `apps/web-overlay/src/components/user-center/bookmark-import-button.tsx` | 103 |
 | `apps/web-overlay/src/components/user-center/center-page-header.tsx` | 123 |
 | `apps/web-overlay/src/components/user-center/custom-sites-view.tsx` | 272 |
@@ -4279,6 +4279,7 @@
 | `deliverables/security/安全复核-2026-12-07.md` | 210 |
 | `deliverables/security/性能安全成品化-2026-12-08.md` | 63 |
 | `deliverables/security/深度自查-2026-12-08.md` | 294 |
+| `deliverables/seo/上线-1215-分类正文.md` | 59 |
 | `deliverables/seo/同行SEO研究-1215.md` | 56 |
 | `deliverables/storage/raw/db-health-err.txt` | 0 |
 | `deliverables/storage/raw/db-health-navhub.json` | 4649 |
@@ -5005,11 +5006,12 @@
 | `packages/store/src/migrations/events-null-site-idempotency.ts` | 90 |
 | `packages/store/src/migrations/events-replay.ts` | 44 |
 | `packages/store/src/migrations/jobs-indexes.ts` | 34 |
+| `packages/store/src/migrations/legacy-token-expiry.ts` | 65 |
 | `packages/store/src/migrations/plugin-taps.ts` | 20 |
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 828 |
+| `packages/store/src/migrations/schema-migrations.ts` | 841 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -5152,6 +5154,7 @@
 | `packages/store/test/keyset-pagination.test.ts` | 429 |
 | `packages/store/test/kv-retention.test.ts` | 80 |
 | `packages/store/test/last-recompute-rank-at.test.ts` | 39 |
+| `packages/store/test/legacy-token-expiry.test.ts` | 73 |
 | `packages/store/test/llm-prices.test.ts` | 195 |
 | `packages/store/test/llm-quota-reservation-pg.e2e.test.ts` | 227 |
 | `packages/store/test/llm-quota-reservation-pg.test.ts` | 320 |

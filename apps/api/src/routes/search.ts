@@ -5,6 +5,7 @@
  */
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
+import { slugify } from "@navhub/store";
 import { recordSearchChannels, recordSearchSuggestionsDegraded, recordSearchWriteFailure } from "../metrics.ts";
 import { refreshUserProfile } from "../profile-service.ts";
 import { badRequest, clampFacets, FACET_MAX_JSON_LENGTH, identityTrusted, requestIdentityOf } from "./shared.ts";
@@ -74,6 +75,16 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       .union([z.boolean(), z.string()])
       .optional()
       .transform((v) => v === true || v === "1" || v === "true"),
+    /**
+     * 内部补查不记账（record=0，D1#7 推荐口径）：/search 页补取 broken
+     * 分区是同一次用户搜索的内部补查，不应再记 search/zero_result/历史
+     * （此前双记翻倍热词、active 零结果但 broken 有命中仍记零结果）。
+     * 显式 opt-out 只抑制记账，不改变结果；与 HEAD 探活同口径。
+     */
+    record: z
+      .union([z.boolean(), z.string()])
+      .optional()
+      .transform((v) => !(v === false || v === "0" || v === "false")),
     personalize: z.object({
       topCategories: z.array(z.string()).max(50).optional(),
       topTags: z.array(z.string()).max(100).optional(),
@@ -203,7 +214,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
      * 预取与探活灌进来的行会直接改变用户看到的「大家在搜什么」。
      * 归属、个性化、响应本身照旧算——只关掉「记账」这一段。
      */
-    const isProbe = req?.method === "HEAD";
+    const isProbe = req?.method === "HEAD" || input.record === false;
 
     let personalize = input.personalize;
     if (!personalize && identity && personalizationEnabled) {
@@ -220,7 +231,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       }
     }
 
-    const { status, nocorrect, ...searchInput } = input;
+    const { status, nocorrect, record: _record, ...searchInput } = input;
     const result = await ctx.search.search({
       ...searchInput,
       statuses: status ? [status] : undefined,
@@ -275,7 +286,10 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         relatedTags = Array.from(tagCountMap.entries())
           .sort((a, b) => b[1] - a[1])
           .slice(0, 8)
-          .map(([name, count]) => ({ name, slug: name.toLowerCase(), count }));
+          // slug 用真实 slugify（D1#12）：name.toLowerCase 不是 slug，
+          // 含空格/大写历史标签时与真实 slug 不等、当前标签芯片滤不掉。
+          // count 为本页前 20 条内出现次数（前端文案已标注「本页」）。
+          .map(([name, count]) => ({ name, slug: slugify(name), count }));
       }
       if (result.hits.length > 0 && isFirstPage && !isProbe) {
         // A-08：只有语义近邻、没有任何关键词通道（exact/fts/pinyin）命中的查询，
@@ -321,7 +335,9 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         popular = top.filter((t) => !zeroSet.has(t.query) && t.query !== q && !suggestionSet.has(t.query)).slice(0, 8).map((t) => t.query);
       }
       if (identity && isFirstPage && searchHistoryEnabled && !isProbe) {
-        await ctx.repo.recordSearch(identity, q, result.hits.length).catch(() => recordSearchWriteFailure("history"));
+        // 历史计数下限口径（D1#12）：hasMore 时本页条数不是命中总数，
+        // 记 offset+本页+1 表示「至少这么多」，不再恒 ≤limit 少记。
+        await ctx.repo.recordSearch(identity, q, result.hits.length + (result.hasMore ? 1 : 0)).catch(() => recordSearchWriteFailure("history"));
       }
     }
     return {

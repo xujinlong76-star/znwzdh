@@ -104,7 +104,7 @@ export async function loadSearchPage(
   // 避免同一站点在正常结果与巡检分区各出现一次（如 Cursor 的两条记录）。
   if (!failed && page === 1 && q) {
     const broken = await hubGet<HubSearchResult>(
-      searchApiPath(q, page, tag, { status: 'broken', category: opts.category, facets: opts.facets }),
+      searchApiPath(q, page, tag, { status: 'broken', category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect, record: false }),
     )
     const shownTitles = new Set(
       result.hits.map((hit) => hit.site?.title.trim().toLowerCase()).filter((title): title is string => !!title),

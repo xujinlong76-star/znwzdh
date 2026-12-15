@@ -67,8 +67,11 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         return site && (maySeeUnpublished || isPubliclyVisibleSite(site)) ? [site] : [];
       });
     }
-    const limit = Math.min(Math.max(Number(q.limit) || 100, 1), 1000);
-    const offset = Math.max(0, Number(q.offset) || 0);
+    // 有限/整数收敛（D1#10）：Infinity/小数不得直达 SQL；limit=0 不再被 || 吞成默认。
+    const rawLimit = Number(q.limit);
+    const limit = Math.min(Math.max(Number.isFinite(rawLimit) && q.limit !== undefined ? Math.trunc(rawLimit) : 100, 1), 1000);
+    const rawOffset = Number(q.offset);
+    const offset = Math.min(Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0), 10000);
     const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
     if (cursor) markCursorPaginationDeprecated(reply);
     const facetFilter = clampFacets(q.facets);

@@ -218,4 +218,12 @@ describe("Search Intelligence: 分面意图、标签检索与同义词扩展", (
     expect(catBrowse.fallback).toBeUndefined();
     expect(catBrowse.hits.map((h) => h.siteId)).toContain(penpot?.id);
   });
+
+  it("纯排除词 browse 真排除（D1#4）：-penpot 不返回 Penpot", async () => {
+    const res = await search.search({ q: "-penpot", disableSemantic: true });
+    const penpot = await repo.findSiteByUrl("https://penpot.app");
+    expect(res.excludedTerms).toContain("penpot");
+    expect(res.hits.map((h) => h.siteId)).not.toContain(penpot?.id);
+    expect(res.hits.length).toBeGreaterThan(0);
+  });
 });

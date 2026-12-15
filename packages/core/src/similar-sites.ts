@@ -469,7 +469,7 @@ function stripHtmlTags(str: string): string {
     prev = str;
     str = str.replace(/<[^>]+>/g, "");
   } while (str !== prev);
-  return str;
+  return str.replace(/\s+/g, " ").trim();
 }
 
 /** 轻量无依赖 HTML 元数据提取（用于未收录外链的实时语义兜底） */

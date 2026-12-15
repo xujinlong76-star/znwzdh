@@ -1595,8 +1595,8 @@ describe("OpenAPI 文档", () => {
     // public：检索/健康
     expect((doc.paths["/api/search"].get.security)).toEqual([]);
     expect((doc.paths["/api/health"].get.security)).toEqual([]);
-    // read：站点列表
-    expect((doc.paths["/api/sites"].get.security)).toEqual([{ bearerAuth: [] }]);
+    // read：站点列表已改 public（匿名目录页），改用真正的 read 路由 /api/videos 验证
+    expect((doc.paths["/api/videos"].get.security)).toEqual([{ bearerAuth: [] }]);
     // write：提交类站点
     expect((doc.paths["/api/sites"].post.security).length).toBe(1);
     // path 参数被提取（:id → {id}）

@@ -39,6 +39,10 @@ describe("Overlay HTML metadata 上下文隔离", () => {
     expect(extractServerHtmlMetadata(html).description).toBeNull();
   });
 
+  it("preserves safe title text before an unterminated tag and discards its tail", () => {
+    expect(extractServerHtmlMetadata("<title>before <b</title>")).toEqual({ title: "before", description: null });
+  });
+
   it("single-decodes entities and strips encoded markup from title and description", () => {
     expect(extractServerHtmlMetadata(
       '<title>Safe &lt;script&gt;alert(1)&lt;/script&gt; title</title><meta name="description" content="Safe &lt;img src=x onerror=alert(1)&gt; text">',

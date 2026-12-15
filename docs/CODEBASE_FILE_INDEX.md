@@ -4988,8 +4988,8 @@
 | `scripts/check-audit-exceptions.mjs` | 75 |
 | `scripts/check-bundle-budget.mjs` | 902 |
 | `scripts/check-bundle-budget.test.ts` | 1114 |
-| `scripts/check-ci-gate.mjs` | 236 |
-| `scripts/check-ci-gate.test.ts` | 416 |
+| `scripts/check-ci-gate.mjs` | 241 |
+| `scripts/check-ci-gate.test.ts` | 437 |
 | `scripts/check-cleanup-coverage.mjs` | 222 |
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
 | `scripts/check-client-node-imports.mjs` | 292 |
@@ -5190,13 +5190,13 @@
 | `scripts/indexnow.mjs` | 194 |
 | `scripts/install-git-hooks.mjs` | 834 |
 | `scripts/junit-summary.mjs` | 230 |
-| `scripts/junit-summary.test.ts` | 200 |
+| `scripts/junit-summary.test.ts` | 207 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
 | `scripts/lib/ci-defused.mjs` | 954 |
 | `scripts/lib/ci-red-ledger.mjs` | 292 |
-| `scripts/lib/ci-workflow.mjs` | 182 |
-| `scripts/lib/ci-workflow.test.ts` | 176 |
+| `scripts/lib/ci-workflow.mjs` | 193 |
+| `scripts/lib/ci-workflow.test.ts` | 195 |
 | `scripts/lib/commit-atomicity.mjs` | 803 |
 | `scripts/lib/commit-scope.mjs` | 100 |
 | `scripts/lib/commit-scope.test.ts` | 128 |

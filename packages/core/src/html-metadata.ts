@@ -261,11 +261,10 @@ function scanHtmlMetadataTags(source: string): {
       continue;
     }
 
-    if (context === "before-head" && !tag.closing &&
-      !HEAD_CONTENT_TAGS.has(tag.name) && BODY_START_TAGS.has(tag.name)) {
-      context = "in-body";
-    } else if (context === "fragment" && !tag.closing &&
-      !HEAD_CONTENT_TAGS.has(tag.name) && BODY_START_TAGS.has(tag.name)) {
+    // In HTML documents, any non-head element implicitly closes an open head.
+    // This also handles malformed <head><div>...<meta spoof=... sequences.
+    if (!tag.closing && isHeadContext(context) &&
+      !HEAD_CONTENT_TAGS.has(tag.name) && tag.name !== "html" && tag.name !== "head") {
       context = "in-body";
     }
 

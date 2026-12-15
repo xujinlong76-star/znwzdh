@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { extractServerHtmlMetadata } from "../src/lib/server/similar-fallback-helpers";
+
+describe("Overlay HTML metadata 上下文隔离", () => {
+  it("只从显式 head 采集 meta/title，忽略 body 与 head 结束后的伪标签", () => {
+    expect(extractServerHtmlMetadata('<html><head><title>real</title><meta name=description content=real></head><meta name=description content=after><body><title>fake</title><meta name=description content=body></body></html>')).toEqual({
+      title: "real",
+      description: "real",
+    });
+  });
+
+  it("忽略嵌套 template 与 head/body noscript 内容", () => {
+    const html = '<html><head><template><meta name=description content=template><template><title>nested</title></template></template><noscript><meta name=description content=head-noscript></noscript><meta name=description content=real></head><body><noscript><meta name=description content=body-noscript></noscript></body></html>';
+    expect(extractServerHtmlMetadata(html)).toEqual({ title: null, description: "real" });
+  });
+
+  it("跳过 DOCTYPE 内部子集、注释、处理指令和 script/style 原始文本", () => {
+    const html = '<!DOCTYPE html [ <!ENTITY fake "><meta name=description content=doctype>"> ]><!-- <meta name=description content=comment> --><?probe value="?><meta name=description content=pi>"?><html><head><script>const fake = "<meta name=description content=script>";</script><style>x{content:"<meta name=description content=style>"}</style><meta name=description content=real></head></html>';
+    expect(extractServerHtmlMetadata(html).description).toBe("real");
+  });
+
+  it("head 中出现 body 元素后不再接受 metadata", () => {
+    const html = '<html><head><div>body starts</div><meta name=description content=fake></head></html>';
+    expect(extractServerHtmlMetadata(html).description).toBeNull();
+  });
+});

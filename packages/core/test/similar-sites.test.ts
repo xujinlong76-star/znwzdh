@@ -312,4 +312,14 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     });
   });
 
+
+  it("head 中出现普通 body 元素后立即关闭 metadata 上下文", () => {
+    const html = '<html><head><title>real</title><div>unexpected body content</div><meta name="description" content="fake"></head></html>';
+    expect(extractHtmlPageMetadata(html)).toEqual({
+      title: "real",
+      description: null,
+      keywords: null,
+    });
+  });
+
 });

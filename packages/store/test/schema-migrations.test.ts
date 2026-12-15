@@ -278,6 +278,7 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     await expect(runVersionedMigrations(db, { migrations: [migration] })).resolves.toEqual({
       applied: [version],
       skipped: [],
+      deferred: [],
     });
     expect((await getAppliedMigrations(db)).has(version)).toBe(true);
   });
@@ -319,7 +320,7 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     };
 
     const result = await runVersionedMigrations({ dialect: "pg", pg } as never, { migrations: [migration] });
-    expect(result).toEqual({ applied: [], skipped: [version] });
+    expect(result).toEqual({ applied: [], skipped: [version], deferred: [] });
     expect(executed).toBe(false);
     expect(poolCalls.some((sql) => sql.includes("SELECT version, name, applied_at, checksum FROM _schema_migrations"))).toBe(true);
     expect(clientCalls[0]).toContain("pg_advisory_lock(hashtext(current_database()::text), hashtext($1))");

@@ -55,7 +55,11 @@ export interface MigrationRecord {
 export interface RegisteredMigration {
   version: string;
   name: string;
-  up: (db: Db) => Promise<void>;
+  /**
+   * 返回 { deferred: true } 表示本轮主动跳过（如删表守卫未放行）：
+   * 台账不记账，下次启动重试；其余迁移照常执行。无返回值 = 已应用。
+   */
+  up: (db: Db) => Promise<void | { deferred?: boolean }>;
   checksum?: string | undefined;
 }
 
@@ -602,11 +606,14 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     // 2026-12-11 无用功能整删（William 批准）：DROP news_items（快讯 #37）、
     // DROP exam_follows（考试关注 #34）、删除 exam-sprint 种子合集。
-    // 部署前须先导出 news_items 存档（见 drop-useless-20261211.ts 头注）。
+    // 2026-12-14 守卫：表里有行且无导出记录/显式开关时跳过删表并
+    // deferred（台账不记账），部署不再被删表决策阻塞、数据不无声消失
+    //（见 drop-useless-20261211.ts 头注与 docs/DEPLOYMENT-RUNBOOK.md）。
     version: "20261211_drop_useless_features",
     name: "无用功能整删：删 news_items / exam_follows 表与 exam-sprint 合集",
     up: async (db: Db) => {
-      await dropUseless20261211(db);
+      const result = await dropUseless20261211(db);
+      return { deferred: result.dropDeferred };
     },
     checksum: "v1_drop_useless_features",
   },
@@ -688,7 +695,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
 export async function runVersionedMigrations(
   db: Db,
   options?: { force?: boolean; migrations?: RegisteredMigration[] }
-): Promise<{ applied: string[]; skipped: string[] }> {
+): Promise<{ applied: string[]; skipped: string[]; deferred: string[] }> {
   assertDbHandle(db);
   await initSchemaMigrationsTable(db);
   const force = options?.force === true;
@@ -709,6 +716,7 @@ export async function runVersionedMigrations(
 
   const applied: string[] = [];
   const skipped: string[] = [];
+  const deferred: string[] = [];
   for (const m of migrationsToRun) {
     let currentMigration: RegisteredMigration | undefined;
     try {
@@ -716,10 +724,15 @@ export async function runVersionedMigrations(
         const tx = txDb as Db;
         if (!force) {
           const appliedSet = await getAppliedMigrations(tx);
-          if (appliedSet.has(m.version)) return false;
+          if (appliedSet.has(m.version)) return "skipped" as const;
         }
         currentMigration = m;
-        await m.up(tx);
+        const outcome = await m.up(tx);
+        if (outcome?.deferred) {
+          // 主动跳过（如删表守卫）：不记账，下次启动带放行条件重试。
+          currentMigration = undefined;
+          return "deferred" as const;
+        }
         // 台账与迁移同事务：up 抛错时 COMMIT 不会发生，INSERT 也不执行。
         await recordMigration(tx, {
           version: m.version,
@@ -727,9 +740,10 @@ export async function runVersionedMigrations(
           checksum: expectedMigrationChecksum(m),
         });
         currentMigration = undefined;
-        return true;
+        return "applied" as const;
       });
-      if (didApply) applied.push(m.version);
+      if (didApply === "applied") applied.push(m.version);
+      else if (didApply === "deferred") deferred.push(m.version);
       else skipped.push(m.version);
     } catch (err) {
       // 失败台账写在回滚后的连接上；只是诊断记录，绝不冒充 applied。
@@ -739,5 +753,5 @@ export async function runVersionedMigrations(
       throw err;
     }
   }
-  return { applied, skipped };
+  return { applied, skipped, deferred };
 }

@@ -68,12 +68,59 @@ concurrency:
 env:
   # 覆盖仓库本地 .npmrc 的国内镜像源，在 GitHub CI 环境直连官方源以保证网络高可靠
   NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
-  # 自托管 runner 经代理出网：Node 原生 https/fetch 默认不读代理 env，
-  # onnxruntime-node postinstall 直连 DNS 失败（EAI_AGAIN）；此开关让其走代理。
+  # Self-hosted main-push runner needs Node native fetch to honor proxy env.
   NODE_OPTIONS: --use-env-proxy
 
 jobs:
+  # 路径过滤（2026-12-14 成熟度线 6，high 待批量授权）：纯文档 PR 不跑
+  # 全套重作业。关键口径：不用 on.pull_request.paths-ignore——required
+  # check 不上报会让 PR 永久 pending。workflow 照常触发，本作业判定
+  # docs_only，重作业以 if 跳过，ci-passed 聚合闸照常上报且只在
+  # docs_only 时接受 skipped；verify-gates（生成物一致性）文档单也跑。
+  # push/workflow_dispatch 恒全量（main 信号不裁剪）。
+  changes:
+    name: 变更面判定（docs-only 路径过滤）
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: 判定是否纯文档变更
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "非 PR 事件：全量 CI"
+            exit 0
+          fi
+          # PR merge ref 的两个父提交均已由 checkout fetch-depth: 0 拉取；
+          # 用本地 git diff 读取文件清单，不额外申请 pull-requests: read 权限。
+          files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          echo "变更文件："
+          echo "$files"
+          docs_only=true
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              docs/*.md|*.md) ;;
+              *) docs_only=false ;;
+            esac
+          done <<EOF
+          $files
+          EOF
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only"
+
   test-sqlite:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 20
     # 分片：654 个测试文件单作业跑满 5~7 分钟，且一红就要等整轮才看到结果。
     # 三片并行后墙钟约 1/3；fail-fast: false 让三片都跑完，一次拿到全部失败。
@@ -192,6 +239,8 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job test-sqlite
 
   test-postgres:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 20
     name: 跨方言测试（PostgreSQL）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -250,6 +299,8 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job test-postgres
 
   test-web:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 25
     name: 前端门禁（Web typecheck / lint / build）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -388,6 +439,8 @@ jobs:
   # 这里在 CI 内自建一套（迁移 + 种子的中枢 + next start 产物），
   # 不依赖外部域名与仓库变量，所以每个 PR 都会跑。
   check-isr-live:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 30
     name: 线上 ISR 抽查（CI 内自建预览，PR 门禁）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -738,6 +791,8 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job check-isr-live
 
   check-web-overlay:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 15
     name: 覆盖层与扩展规范性检查
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -811,6 +866,8 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job check-web-overlay
 
   test-e2e:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 45
     # E2E 是 CI 的最长杆（CI-02）：run 47721552012 两分片各约 520 例，30 分钟上限到时
     # 仍在跑（分片 2/2 在 27.5 分钟内只完成 280 次尝试、其中失败类标记 96 个；
@@ -884,6 +941,11 @@ jobs:
       - name: 红灯光谱（Step Summary）
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: node scripts/junit-summary.mjs junit-e2e-${{ matrix.shard }}.xml
+      # flaky 汇总（2026-12-14）：retries 转绿用例名进 Step Summary +
+      # warning 注解，不判红但可数可认领；与红灯光谱同锚点条件。
+      - name: Flaky 汇总（retries 转绿清单）
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        run: node scripts/flaky-summary.mjs junit-e2e-${{ matrix.shard }}.xml
       # 同单元测试：与 docs/ci-red-ledger.json 对账，台账之外的红判失败。
       # E2E 的 flake 历史上很常见（见 2026-10-23 的徽章 toast 间歇红），
       # 台账正是为了让「每轮都红的已知项」不再淹没「本轮新引入的红」。
@@ -964,6 +1026,8 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job test-e2e
 
   docker-smoke:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 30
     name: 镜像构建与启动冒烟（api / web / migration）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -992,6 +1056,8 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job docker-smoke
 
   audit:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 10
     name: 依赖审计
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -1123,6 +1189,8 @@ jobs:
   #   全局 + 分区域 floor 都由它给；收紧只改那一份文件并走独立 PR（TESTING-STRATEGY §3.3）。
   #   --max-age 防 clean:false 的陈旧产物假绿（TESTING-STRATEGY §3.5）。
   coverage:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 30
     name: 覆盖率门禁（W1 ratchet · coverage-thresholds.json）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -1174,6 +1242,8 @@ jobs:
   #
   # 全量 6 档在 .github/workflows/responsive-nightly.yml（每天 04:17 UTC）。
   test-responsive-pr:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 20
     name: 响应式布局验收（PR 档：390 + 1366）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -1208,6 +1278,8 @@ jobs:
           path: test-results/
           retention-days: 7
   mcp-http-smoke:
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 10
     name: MCP HTTP 生产入口冒烟（真进程 + /health）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
@@ -1309,12 +1381,24 @@ jobs:
     timeout-minutes: 10
     name: CI 整体通过 (All Checks Passed)
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
-    needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
+    needs: [changes, test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
     if: always()
     steps:
       - name: 评估检查结果
         run: |
-          if [ "${{ needs.test-sqlite.result }}" != "success" ] || \
+          # docs-only PR：重作业 skipped 是路径过滤的预期结果，只认
+          # changes + verify-gates 成功；非 docs-only 仍要求全 success。
+          if [ "${{ needs.changes.outputs.docs_only }}" = "true" ]; then
+            if [ "${{ needs.changes.result }}" != "success" ] || \
+               [ "${{ needs.verify-gates.result }}" != "success" ]; then
+              echo "docs-only CI 未通过：changes=${{ needs.changes.result }} verify-gates=${{ needs.verify-gates.result }}"
+              exit 1
+            fi
+            echo "🎉 docs-only PR：路径过滤跳过重作业，门禁接线通过！"
+            exit 0
+          fi
+          if [ "${{ needs.changes.result }}" != "success" ] || \
+             [ "${{ needs.test-sqlite.result }}" != "success" ] || \
              [ "${{ needs.test-postgres.result }}" != "success" ] || \
              [ "${{ needs.test-web.result }}" != "success" ] || \
              [ "${{ needs.check-web-overlay.result }}" != "success" ] || \

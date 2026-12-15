@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
+> 生成时间：2026-12-15T13:41:44.175Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -27,9 +27,9 @@
 | `packages/core` | 215 | 215 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
-| `scripts` | 370 | 369 | 1 |
+| `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11870** | **5202** | **6667** |
+| **合计** | **11872** | **5204** | **6667** |
 
 ## `根级文件`
 
@@ -92,7 +92,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1344 |
+| `.github/workflows/ci.yml` | 1428 |
 | `.github/workflows/diy-layout-e2e.yml` | 136 |
 | `.github/workflows/health-probe.yml` | 85 |
 | `.github/workflows/indexnow.yml` | 138 |
@@ -3118,7 +3118,7 @@
 | `apps/web-overlay/test/category-totals.test.ts` | 98 |
 | `apps/web-overlay/test/category-url.test.ts` | 127 |
 | `apps/web-overlay/test/chapter-start-sec.test.ts` | 211 |
-| `apps/web-overlay/test/ci-gate.test.ts` | 171 |
+| `apps/web-overlay/test/ci-gate.test.ts` | 180 |
 | `apps/web-overlay/test/cinema-header-wrap-guard.test.ts` | 75 |
 | `apps/web-overlay/test/click-evidence.test.ts` | 464 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
@@ -4952,6 +4952,8 @@
 
 | 文件 | 行数 |
 | :--- | ---: |
+| `scripts/flaky-summary.mjs` | 111 |
+| `scripts/flaky-summary.test.ts` | 97 |
 | `scripts/INDEX.md` | 107 |
 | `scripts/a11y-exemptions.json` | 283 |
 | `scripts/a11y-sweep.mjs` | 268 |
@@ -5156,7 +5158,7 @@
 | `scripts/fixtures/pseudo-guard-ratchet.json` | 26 |
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
-| `scripts/gates.json` | 424 |
+| `scripts/gates.json` | 432 |
 | `scripts/gen-docs-index.mjs` | 502 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 285 |

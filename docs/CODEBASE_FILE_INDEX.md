@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
+> 生成时间：2026-12-15T13:26:20.359Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -26,10 +26,10 @@
 | `packages/ai` | 52 | 52 | 0 |
 | `packages/core` | 215 | 215 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 257 | 257 | 0 |
+| `packages/store` | 258 | 258 | 0 |
 | `scripts` | 370 | 369 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11870** | **5202** | **6667** |
+| **合计** | **11871** | **5203** | **6667** |
 
 ## `根级文件`
 
@@ -37,7 +37,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 429 |
+| `.env.example` | 432 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
@@ -196,7 +196,7 @@
 | `apps/api/src/jobs/tasks/screenshot-capture.task.ts` | 100 |
 | `apps/api/src/jobs/tasks/search-ctr-aggregate.task.ts` | 42 |
 | `apps/api/src/jobs/tasks/site-self-healing.task.ts` | 61 |
-| `apps/api/src/jobs/tasks/token-audit.task.ts` | 65 |
+| `apps/api/src/jobs/tasks/token-audit.task.ts` | 76 |
 | `apps/api/src/llm-config.ts` | 1193 |
 | `apps/api/src/llm-prices.ts` | 47 |
 | `apps/api/src/llm-quota.ts` | 232 |
@@ -527,7 +527,7 @@
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |
 | `apps/api/test/jobs-pagination.test.ts` | 176 |
-| `apps/api/test/jobs.test.ts` | 802 |
+| `apps/api/test/jobs.test.ts` | 810 |
 | `apps/api/test/keyset-pagination-api.test.ts` | 276 |
 | `apps/api/test/link-health.test.ts` | 438 |
 | `apps/api/test/llm-config-thinking.test.ts` | 77 |
@@ -2403,7 +2403,7 @@
 | `apps/web-overlay/src/components/ui/use-toast.ts` | 206 |
 | `apps/web-overlay/src/components/undo-bar.tsx` | 311 |
 | `apps/web-overlay/src/components/user-center/anonymous-hint.tsx` | 70 |
-| `apps/web-overlay/src/components/user-center/api-tokens-panel.tsx` | 277 |
+| `apps/web-overlay/src/components/user-center/api-tokens-panel.tsx` | 302 |
 | `apps/web-overlay/src/components/user-center/bookmark-import-button.tsx` | 103 |
 | `apps/web-overlay/src/components/user-center/center-page-header.tsx` | 123 |
 | `apps/web-overlay/src/components/user-center/custom-sites-view.tsx` | 272 |
@@ -4712,11 +4712,12 @@
 | `packages/store/src/migrations/events-null-site-idempotency.ts` | 90 |
 | `packages/store/src/migrations/events-replay.ts` | 44 |
 | `packages/store/src/migrations/jobs-indexes.ts` | 34 |
+| `packages/store/src/migrations/legacy-token-expiry.ts` | 65 |
 | `packages/store/src/migrations/plugin-taps.ts` | 20 |
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 757 |
+| `packages/store/src/migrations/schema-migrations.ts` | 770 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4891,7 +4892,7 @@
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 596 |
+| `packages/store/test/schema-migrations.test.ts` | 649 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |

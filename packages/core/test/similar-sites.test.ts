@@ -210,4 +210,14 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     expect(meta.title).toBe("Safe alert(1) title");
     expect(meta.description).toBe("Safe text");
   });
+
+  it("十进制、十六进制与嵌套数值实体保持为惰性文本", () => {
+    const meta = extractHtmlPageMetadata(
+      '<title>Decimal &#60;script&#62; Hex &#x3C;img&#x3E; Invalid &#xD800; &#x110000; &#0;</title><meta name="description" content="Nested &amp;#60;svg&amp;#62;">',
+    );
+    expect(meta.title).toBe("Decimal &#60;script&#62; Hex &#x3C;img&#x3E; Invalid &#xD800; &#x110000; &#0;");
+    expect(meta.title).not.toContain("<script");
+    expect(meta.description).toBe("Nested &#60;svg&#62;");
+    expect(meta.description).not.toContain("<svg");
+  });
 });

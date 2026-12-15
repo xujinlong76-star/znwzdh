@@ -24,12 +24,12 @@
 | `docs` | 198 | 190 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 52 | 52 | 0 |
-| `packages/core` | 216 | 216 | 0 |
+| `packages/core` | 217 | 217 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 370 | 369 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11868** | **5200** | **6667** |
+| **合计** | **11869** | **5201** | **6667** |
 
 ## `根级文件`
 
@@ -2629,7 +2629,7 @@
 | `apps/web-overlay/src/lib/highlight.ts` | 63 |
 | `apps/web-overlay/src/lib/home-batch-undo.ts` | 204 |
 | `apps/web-overlay/src/lib/homepage-slim.ts` | 78 |
-| `apps/web-overlay/src/lib/html-text.ts` | 57 |
+| `apps/web-overlay/src/lib/html-text.ts` | 2 |
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 502 |
@@ -4469,6 +4469,7 @@
 | `packages/core/src/fusion.ts` | 223 |
 | `packages/core/src/health-sentinel.ts` | 540 |
 | `packages/core/src/html-metadata.ts` | 169 |
+| `packages/core/src/html-text.ts` | 2 |
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
 | `packages/core/src/index.ts` | 78 |

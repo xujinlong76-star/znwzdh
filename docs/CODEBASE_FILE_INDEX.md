@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-15T13:23:47.400Z（--check 比对时忽略本行）n`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
+> 生成时间：2026-12-15T13:30:00.000Z（--check 比对时忽略本行）
 
 ## 总览
 

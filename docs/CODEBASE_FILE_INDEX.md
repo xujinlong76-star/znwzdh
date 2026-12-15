@@ -92,7 +92,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1321 |
+| `.github/workflows/ci.yml` | 1344 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 136 |
 | `.github/workflows/health-probe.yml` | 85 |

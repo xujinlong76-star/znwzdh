@@ -8,11 +8,11 @@
     },
     "apps/web-overlay/src": {
       "files": 1240,
-      "lines": 313055
+      "lines": 313048
     },
     "packages/core/src": {
       "files": 119,
-      "lines": 30685
+      "lines": 30680
     },
     "packages/store/src": {
       "files": 114,

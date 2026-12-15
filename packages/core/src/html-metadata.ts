@@ -13,15 +13,6 @@ const HEAD_CONTENT_TAGS = new Set([
   "base", "basefont", "bgsound", "link", "meta", "title", "noscript",
   "noframes", "style", "script", "template",
 ]);
-const BODY_START_TAGS = new Set([
-  "address", "article", "aside", "blockquote", "body", "br", "button",
-  "canvas", "dd", "details", "dialog", "div", "dl", "dt", "fieldset",
-  "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4",
-  "h5", "h6", "header", "hr", "iframe", "img", "input", "li", "main",
-  "menu", "nav", "ol", "p", "pre", "section", "select", "table", "textarea",
-  "ul", "video",
-]);
-
 /** Parse one tag without treating a quoted '>' as the tag terminator. */
 function readHtmlMetadataTag(source: string, start: number): HtmlMetadataTag | null {
   if (source[start] !== "<" || source[start + 1] === "!" || source[start + 1] === "?") return null;

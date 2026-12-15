@@ -2856,7 +2856,7 @@
 | `apps/web-overlay/src/lib/server/brief.ts` | 242 |
 | `apps/web-overlay/src/lib/server/categories.ts` | 223 |
 | `apps/web-overlay/src/lib/server/cinema-media.ts` | 71 |
-| `apps/web-overlay/src/lib/server/html-metadata.ts` | 319 |
+| `apps/web-overlay/src/lib/server/html-metadata.ts` | 327 |
 | `apps/web-overlay/src/lib/server/hub-cache.ts` | 29 |
 | `apps/web-overlay/src/lib/server/hub-session-check.ts` | 134 |
 | `apps/web-overlay/src/lib/server/hub.ts` | 216 |
@@ -3340,8 +3340,8 @@
 | `apps/web-overlay/test/hot-tag-display.test.ts` | 53 |
 | `apps/web-overlay/test/hot-title-detail-link.test.ts` | 41 |
 | `apps/web-overlay/test/href-gates-1214.test.ts` | 64 |
-| `apps/web-overlay/test/html-metadata-context.test.ts` | 41 |
-| `apps/web-overlay/test/html-text.test.ts` | 42 |
+| `apps/web-overlay/test/html-metadata-context.test.ts` | 65 |
+| `apps/web-overlay/test/html-text.test.ts` | 48 |
 | `apps/web-overlay/test/hub-bounded-wait.test.ts` | 68 |
 | `apps/web-overlay/test/hub-breadcrumbs.test.ts` | 148 |
 | `apps/web-overlay/test/hub-cache-revalidate.test.ts` | 132 |
@@ -4495,7 +4495,7 @@
 | `packages/core/src/fusion.ts` | 223 |
 | `packages/core/src/health-sentinel.ts` | 540 |
 | `packages/core/src/health-state.ts` | 79 |
-| `packages/core/src/html-metadata.ts` | 319 |
+| `packages/core/src/html-metadata.ts` | 327 |
 | `packages/core/src/html-text.ts` | 2 |
 | `packages/core/src/hyperbolic.ts` | 285 |
 | `packages/core/src/index.ts` | 78 |

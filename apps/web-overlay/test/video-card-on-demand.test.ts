@@ -57,6 +57,7 @@ function makeItem(id: string, withPub = true) {
       p: 1, // 脏字段：不在 VideoConfig 类型里，投影按白名单重建时必须丢弃
       qualityScore: 91,
       freshnessScore: 82,
+      pinned: true,
     },
   }
 }
@@ -180,20 +181,20 @@ describe('view=card 运行时契约', () => {
     expect(sub.status).toBeUndefined()
   })
 
-  it('videoConfig 只留 9 字段、stats 只留 views；p/chapters/transcript/质量分被丢弃', async () => {
+  it('videoConfig 只留 12 字段（含搜索排序质量/时效/置顶）、stats 只留 views；p/chapters/transcript 被丢弃', async () => {
     const { GET } = await import(ROUTE)
     const res = await GET(new Request('http://localhost/api/videos?view=card&categoryId=cat_ai_engineering'))
     const cat = (await res.json()).navigationItems[0]
     const vc = cat.items[0].videoConfig
     expect(Object.keys(vc).sort()).toEqual(
-      ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt'].sort(),
+      ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt', 'qualityScore', 'freshnessScore', 'pinned'].sort(),
     )
     expect(vc.stats).toEqual({ views: 12345 })
     expect(vc.p).toBeUndefined()
     expect(vc.chapters).toBeUndefined()
     expect(vc.transcript).toBeUndefined()
-    expect(vc.qualityScore).toBeUndefined()
-    expect(vc.freshnessScore).toBeUndefined()
+    expect(typeof vc.qualityScore).toBe('number')
+    expect(vc.freshnessScore).toBe(82)
   })
 
   it('publishedAt 原样透传：string 不变、缺失不给默认值', async () => {
@@ -243,7 +244,9 @@ describe('view=card 源码守卫（顺序 / 去预取 / 按需）', () => {
     expect(contentSource).toContain("if (!hasQuery) return")
     // Wave 3 §6.3（PR #610）：全量池拉取接 AbortSignal（catalogSignal），
     // 参数切换取消在途请求；断言按新调用形态改写（hasQuery 才拉的语义不变）。
-    expect(contentSource).toContain("fetch('/api/videos?compact=1', { signal: catalogSignal() })")
+    // 全量池改按分类分页并行拉 view=card，不再整包 compact=1（33s/9.7MB 根治）
+    expect(contentSource).not.toContain("fetch('/api/videos?compact=1'")
+    expect(contentSource).toContain('view=card&categoryId=${encodeURIComponent(cat.id)}')
   })
 
   it('浏览按需：view=card 按 categoryId 取、同 id 在途去重、带 loading/error', () => {

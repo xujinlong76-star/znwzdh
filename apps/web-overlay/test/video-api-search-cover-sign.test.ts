@@ -29,7 +29,7 @@ const NAV_DATA = {
           title: 'Python 从入门到精通',
           href: 'https://www.bilibili.com/video/BV1Test001',
           icon: 'https://i0.hdslb.com/bfs/archive/test001.jpg',
-          videoConfig: { type: 'bilibili', author: '测试UP主', durationSec: 3600 },
+          videoConfig: { type: 'bilibili', author: '测试UP主', durationSec: 3600, chapters: [{ title: '第一章', startSec: 0 }], transcript: '逐句字幕'.repeat(100) },
         },
         {
           id: 'vid_local_1',
@@ -97,5 +97,28 @@ describe('/api/videos 搜索结果封面签名', () => {
     const body = await res.json()
     const item = body.navigationItems[0].items[0]
     expect(item.mediaProxyIconUrl).toMatch(/^\/api\/media\/proxy\?url=/)
+  })
+
+  it('无参数默认瘦身分页：卡片投影剥重字段 + ETag/短缓存，full=1 双认整包', async () => {
+    const { GET } = await import(ROUTE)
+    const res = await GET(new Request('http://localhost/api/videos'))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).toContain('max-age=60')
+    const etag = res.headers.get('etag')
+    expect(etag).toBeTruthy()
+    const body = await res.json()
+    const item = body.navigationItems[0].items[0]
+    expect(item.videoConfig.chapters).toBeUndefined()
+    expect(item.videoConfig.transcript).toBeUndefined()
+    expect(res.headers.get('x-total-items')).toBe('2')
+    // ETag 命中 304 空体：目录未变不再传整包
+    const hit = await GET(new Request('http://localhost/api/videos', { headers: { 'if-none-match': etag! } }))
+    expect(hit.status).toBe(304)
+    expect(await hit.text()).toBe('')
+    // full=1 向后兼容旧整包语义（章节/字幕原样），且不进公开缓存
+    const full = await GET(new Request('http://localhost/api/videos?full=1'))
+    const fullBody = await full.json()
+    expect(fullBody.navigationItems[0].items[0].videoConfig.chapters).toHaveLength(1)
+    expect(full.headers.get('cache-control')).toBeNull()
   })
 })

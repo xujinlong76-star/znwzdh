@@ -112,6 +112,12 @@ function scanHtmlMetadataTags(source: string): {
       while (inner < source.length) {
         const candidate = source.indexOf("<", inner);
         if (candidate < 0) break;
+        if (source.startsWith("<!--", candidate)) {
+          const commentEnd = source.indexOf("-->", candidate + 4);
+          if (commentEnd < 0) break;
+          inner = commentEnd + 3;
+          continue;
+        }
         const nested = readHtmlMetadataTag(source, candidate);
         if (nested?.closing && nested.name === "title") {
           titleRaw = source.slice(contentStart, candidate);

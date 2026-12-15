@@ -93,6 +93,15 @@ export const visualRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
 
   /* --------------------- Next-Gen 7.0 视觉设计与 WebMCP --------------------- */
 
+  // GET 发现端点：此前只有 POST，GET 探活一律 404 与 MCP 面不一致。
+  app.get("/api/mcp", { config: { scope: "public" } }, async () => ({
+    ok: true,
+    transport: "http-json-rpc-2.0",
+    endpoint: "/api/mcp",
+    method: "POST",
+    note: "MCP 工具调用走 POST JSON-RPC；鉴权模式下需 Bearer 令牌",
+  }));
+
   app.post(
     "/api/mcp",
     {

@@ -4,7 +4,7 @@
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
 > 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
+> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 17 | 17 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 623 | 620 | 3 |
+| `apps/api` | 624 | 621 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9622 | 3061 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 370 | 369 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11866** | **5198** | **6667** |
+| **合计** | **11867** | **5199** | **6667** |
 
 ## `根级文件`
 
@@ -60,7 +60,7 @@
 | `README.md` | 262 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
-| `coverage-thresholds.json` | 1032 |
+| `coverage-thresholds.json` | 1035 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 118 |
@@ -222,6 +222,7 @@
 | `apps/api/src/routes/ai-chat.ts` | 163 |
 | `apps/api/src/routes/ai-config.ts` | 960 |
 | `apps/api/src/routes/ai-find.ts` | 227 |
+| `apps/api/src/routes/aliases.ts` | 33 |
 | `apps/api/src/routes/archive.ts` | 329 |
 | `apps/api/src/routes/ask.ts` | 501 |
 | `apps/api/src/routes/assets.ts` | 465 |
@@ -296,7 +297,7 @@
 | `apps/api/src/routes/verify.ts` | 372 |
 | `apps/api/src/routes/video-bili-summary.ts` | 225 |
 | `apps/api/src/routes/videos.ts` | 438 |
-| `apps/api/src/routes/visual.ts` | 134 |
+| `apps/api/src/routes/visual.ts` | 143 |
 | `apps/api/src/routes/wanted-searches.ts` | 68 |
 | `apps/api/src/routes/workspaces.ts` | 688 |
 | `apps/api/src/scene-favorites.ts` | 103 |
@@ -359,7 +360,7 @@
 | `apps/api/test/ai-plugin-generate.test.ts` | 407 |
 | `apps/api/test/ai-plugin-probe-classify.test.ts` | 40 |
 | `apps/api/test/alerts-dedupe.test.ts` | 167 |
-| `apps/api/test/api-version-alias.test.ts` | 77 |
+| `apps/api/test/api-version-alias.test.ts` | 99 |
 | `apps/api/test/api.test.ts` | 1926 |
 | `apps/api/test/array-caps.test.ts` | 144 |
 | `apps/api/test/ask-api.test.ts` | 440 |
@@ -480,7 +481,7 @@
 | `apps/api/test/fixtures/hotlist/toutiao.json` | 353 |
 | `apps/api/test/fixtures/hotlist/weibo.json` | 155 |
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
-| `apps/api/test/fixtures/unbound-read-routes.txt` | 336 |
+| `apps/api/test/fixtures/unbound-read-routes.txt` | 344 |
 | `apps/api/test/fixtures/unbound-write-routes.txt` | 120 |
 | `apps/api/test/fixtures/unverified-write-bindings.txt` | 130 |
 | `apps/api/test/fullscan-round33-merge-regressions.test.ts` | 93 |
@@ -2633,7 +2634,7 @@
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 502 |
 | `apps/web-overlay/src/lib/hub-read-proxy.ts` | 151 |
-| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 436 |
+| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 441 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 117 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
 | `apps/web-overlay/src/lib/identity-keys.ts` | 13 |
@@ -2852,7 +2853,7 @@
 | `apps/web-overlay/src/lib/server/route-params.ts` | 16 |
 | `apps/web-overlay/src/lib/server/scenes.ts` | 182 |
 | `apps/web-overlay/src/lib/server/search.ts` | 117 |
-| `apps/web-overlay/src/lib/server/similar-fallback-helpers.ts` | 294 |
+| `apps/web-overlay/src/lib/server/similar-fallback-helpers.ts` | 293 |
 | `apps/web-overlay/src/lib/server/similar-fallback.ts` | 988 |
 | `apps/web-overlay/src/lib/server/site-decision.ts` | 17 |
 | `apps/web-overlay/src/lib/server/sites-catalog.ts` | 84 |
@@ -3487,7 +3488,7 @@
 | `apps/web-overlay/test/plugin-review-prompt.test.ts` | 199 |
 | `apps/web-overlay/test/plugin-reviews-pagination.test.ts` | 121 |
 | `apps/web-overlay/test/plugin-runtime-reconcile.test.ts` | 145 |
-| `apps/web-overlay/test/plugin-similar-degrade.test.ts` | 71 |
+| `apps/web-overlay/test/plugin-similar-degrade.test.ts` | 70 |
 | `apps/web-overlay/test/plugin-ssot.test.ts` | 226 |
 | `apps/web-overlay/test/plugin-star-recovery-hint.test.ts` | 62 |
 | `apps/web-overlay/test/plugin-studio-derived.test.ts` | 135 |
@@ -4286,7 +4287,7 @@
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
 | `docs/upgrade-roadmap.html` | 183 |
 | `docs/wiki/01-architecture.md` | 249 |
-| `docs/wiki/02-api.md` | 560 |
+| `docs/wiki/02-api.md` | 563 |
 | `docs/wiki/03-web.md` | 263 |
 | `docs/wiki/04-core.md` | 368 |
 | `docs/wiki/05-store.md` | 422 |
@@ -4522,7 +4523,7 @@
 | `packages/core/src/search-eval.ts` | 141 |
 | `packages/core/src/search-limits.ts` | 9 |
 | `packages/core/src/semantic-clustering.ts` | 329 |
-| `packages/core/src/similar-sites.ts` | 1414 |
+| `packages/core/src/similar-sites.ts` | 1413 |
 | `packages/core/src/site-aliases.ts` | 61 |
 | `packages/core/src/site-comparison.ts` | 372 |
 | `packages/core/src/speculative-intent.ts` | 16 |
@@ -4618,7 +4619,7 @@
 | `packages/core/test/search-eval-golden.test.ts` | 181 |
 | `packages/core/test/search-eval.test.ts` | 109 |
 | `packages/core/test/shortlink-target.test.ts` | 77 |
-| `packages/core/test/similar-sites.test.ts` | 224 |
+| `packages/core/test/similar-sites.test.ts` | 223 |
 | `packages/core/test/site-comparison-price.test.ts` | 195 |
 | `packages/core/test/site-comparison-public.test.ts` | 124 |
 | `packages/core/test/site-dedupe-key.test.ts` | 60 |

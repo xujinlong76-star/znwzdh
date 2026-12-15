@@ -80,6 +80,7 @@
         "functions": 92.39,
         "branches": 84.47
       },
+      "apps/api/src/routes/aliases.ts": {"lines": 85, "functions": 100, "branches": 70},
       "apps/api/src/routes/account.ts": {
         "lines": 78.3,
         "functions": 88,
@@ -490,6 +491,7 @@
       "apps/api/src/auth.ts",
       "apps/api/src/config.ts",
       "packages/ai/src/ssrf.ts",
+      "apps/api/src/routes/aliases.ts",
       "apps/api/src/routes/account.ts",
       "apps/api/src/routes/ai-chat.ts",
       "apps/api/src/routes/ai-config.ts",
@@ -598,6 +600,7 @@
         "functions": 92.39,
         "branches": 84.47
       },
+      "apps/api/src/routes/aliases.ts": {"lines": 85, "functions": 100, "branches": 70},
       "apps/api/src/routes/account.ts": {
         "lines": 78.3,
         "functions": 88,

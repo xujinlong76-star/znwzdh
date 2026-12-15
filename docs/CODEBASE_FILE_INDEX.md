@@ -27,9 +27,9 @@
 | `packages/core` | 215 | 215 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
-| `scripts` | 368 | 367 | 1 |
+| `scripts` | 370 | 369 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11862** | **5194** | **6667** |
+| **合计** | **11864** | **5196** | **6667** |
 
 ## `根级文件`
 
@@ -37,7 +37,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 415 |
+| `.env.example` | 423 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
@@ -4702,7 +4702,7 @@
 | `packages/store/src/migrations/category-tree-restructure-data.ts` | 331 |
 | `packages/store/src/migrations/category-tree-restructure.ts` | 335 |
 | `packages/store/src/migrations/crawl-tasks-indexes.ts` | 35 |
-| `packages/store/src/migrations/drop-useless-20261211.ts` | 82 |
+| `packages/store/src/migrations/drop-useless-20261211.ts` | 211 |
 | `packages/store/src/migrations/events-null-site-idempotency.ts` | 90 |
 | `packages/store/src/migrations/events-replay.ts` | 44 |
 | `packages/store/src/migrations/jobs-indexes.ts` | 34 |
@@ -4710,7 +4710,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 743 |
+| `packages/store/src/migrations/schema-migrations.ts` | 757 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4832,7 +4832,7 @@
 | `packages/store/test/dialect.test.ts` | 174 |
 | `packages/store/test/discovery-candidates.test.ts` | 105 |
 | `packages/store/test/driver-pragma.test.ts` | 72 |
-| `packages/store/test/drop-useless-20261211.test.ts` | 105 |
+| `packages/store/test/drop-useless-20261211.test.ts` | 212 |
 | `packages/store/test/embeddings-batch.test.ts` | 83 |
 | `packages/store/test/event-idempotency.test.ts` | 204 |
 | `packages/store/test/event-null-site-idempotency.test.ts` | 122 |
@@ -4885,7 +4885,7 @@
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 595 |
+| `packages/store/test/schema-migrations.test.ts` | 596 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |
@@ -5128,6 +5128,8 @@
 | `scripts/explain.mjs` | 144 |
 | `scripts/export-audit-jobs-rollback.mjs` | 105 |
 | `scripts/export-hub-list.mts` | 56 |
+| `scripts/export-news-items.mjs` | 258 |
+| `scripts/export-news-items.test.mjs` | 109 |
 | `scripts/exportDramaSnapshots.ts` | 108 |
 | `scripts/file-freeze-guard.test.ts` | 41 |
 | `scripts/file-line-ratchet-baseline.json` | 273 |

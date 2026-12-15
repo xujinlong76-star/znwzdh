@@ -457,7 +457,7 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
    * 比全局限流（300/min）严格得多：5 次/小时/IP，防垃圾提交。
    * 重复 URL 返回 409（与 create_site 一致的去重语义）。
    */
-  app.post("/api/submissions", { config: { rateLimit: {
+  app.post("/api/submissions", { config: { scope: "public", rateLimit: {
     max: 5,
     timeWindow: "1 hour",
     // 分桶键 = 身份 + IP（C2-F3）：trustProxy=false 时全站共用出口 IP 桶，

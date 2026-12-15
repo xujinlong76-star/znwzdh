@@ -103,6 +103,7 @@ export const PUBLIC_INSTANCE_WRITE_ROUTES: readonly { route: string; why: string
   { route: "POST /api/sites/:id/archive", why: "按站点生成离线快照并落库；外部抓取走 guardedFetch（SSRF 守卫），20 次/分钟" },
   { route: "POST /api/sites/:id/reports", why: "站点纠错上报：访客无需登录即可举报信息错误/死链；只写 site_reports 复核队列、不改站点数据，限流 10 次/小时/IP，管理员复核后手动修正" },
   { route: "POST /api/mcp", why: "开放模式执行进程级工具表（含写工具）；鉴权模式由 identityAllowed 先行 401，256KB / 60 次每分钟" },
+  { route: "POST /api/submissions", why: "匿名投稿：访客无需登录即可提交站点进审核队列；只写 status=pending 的待审站点，不改既有数据，5 次/小时/(身份|IP)，重复 URL 409，管理员复核后才上线" },
 ];
 
 /** `METHOD /path` 形式的策略键（与 RESPONSE_SCHEMA_BINDINGS 同一套写法） */

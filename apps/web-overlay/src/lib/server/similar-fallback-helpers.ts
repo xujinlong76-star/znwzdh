@@ -277,13 +277,13 @@ export function extractServerHtmlMetadata(html: string): {
   }
   const slice = (html || '').slice(0, 65536)
   const tm = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
-  const title = tm?.[1] ? decode(stripTags(tm[1])).slice(0, 120) : null
+  const title = tm?.[1] ? stripTags(decode(stripTags(tm[1]))).slice(0, 120) : null
   const tags = slice.match(/<meta\b[^>]*>/gi) ?? []
   let description: string | null = null
   for (const tag of tags) {
     if (!/\b(?:name|property)\s*=\s*["']?(?:description|og:description|twitter:description)["']?/i.test(tag)) continue
     const cm = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
-    const val = decode(cm?.[1] ?? cm?.[2] ?? cm?.[3] ?? '').slice(0, 260)
+    const val = stripTags(decode(cm?.[1] ?? cm?.[2] ?? cm?.[3] ?? '')).slice(0, 260)
     if (val) {
       description = val
       break

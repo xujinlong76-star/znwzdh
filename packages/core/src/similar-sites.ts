@@ -490,12 +490,12 @@ function readHtmlMetadataTag(source: string, start: number): HtmlMetadataTag | n
   const name = source.slice(nameStart, cursor).toLowerCase();
   const attrs: Record<string, string> = {};
   if (closing) {
-    while (cursor < source.length && /\\s/.test(source[cursor]!)) cursor += 1;
+    while (cursor < source.length && /\s/.test(source[cursor]!)) cursor += 1;
     return source[cursor] === ">" ? { name, closing, end: cursor, attrs } : null;
   }
 
   while (cursor < source.length) {
-    while (cursor < source.length && /\\s/.test(source[cursor]!)) cursor += 1;
+    while (cursor < source.length && /\s/.test(source[cursor]!)) cursor += 1;
     if (source[cursor] === ">") return { name, closing, end: cursor, attrs };
     if (source[cursor] === "/" && source[cursor + 1] === ">") {
       return { name, closing, end: cursor + 1, attrs };
@@ -504,16 +504,16 @@ function readHtmlMetadataTag(source: string, start: number): HtmlMetadataTag | n
     const attrStart = cursor;
     while (
       cursor < source.length &&
-      !/[\\s=/>]/.test(source[cursor]!) &&
+      !/[\s=/>]/.test(source[cursor]!) &&
       source[cursor] !== "<"
     ) cursor += 1;
     if (cursor === attrStart) return null;
     const attrName = source.slice(attrStart, cursor).toLowerCase();
-    while (cursor < source.length && /\\s/.test(source[cursor]!)) cursor += 1;
+    while (cursor < source.length && /\s/.test(source[cursor]!)) cursor += 1;
     let value = "";
     if (source[cursor] === "=") {
       cursor += 1;
-      while (cursor < source.length && /\\s/.test(source[cursor]!)) cursor += 1;
+      while (cursor < source.length && /\s/.test(source[cursor]!)) cursor += 1;
       const quote = source[cursor];
       if (quote === '"' || quote === "'") {
         cursor += 1;
@@ -526,7 +526,7 @@ function readHtmlMetadataTag(source: string, start: number): HtmlMetadataTag | n
         const valueStart = cursor;
         while (
           cursor < source.length &&
-          !/[\\s>]/.test(source[cursor]!) &&
+          !/[\s>]/.test(source[cursor]!) &&
           !(source[cursor] === "/" && source[cursor + 1] === ">")
         ) {
           if (source[cursor] === "<") return null;

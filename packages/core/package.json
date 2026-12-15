@@ -9,6 +9,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./html-metadata": {
+      "types": "./src/html-metadata.ts",
+      "default": "./src/html-metadata.ts"
     }
   },
   "scripts": {

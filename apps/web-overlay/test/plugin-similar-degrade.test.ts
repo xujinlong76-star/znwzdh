@@ -90,6 +90,27 @@ it('缺失 script/style 结束标签时停止扫描，不接受其后的伪造 m
   ).description).toBeNull()
 })
 
+
+  it("只从显式文档 head 采集 metadata，忽略 body、head 后与嵌套 template", () => {
+    const html = '<html><head><template><meta name="description" content="template fake"><template><title>nested fake</title></template></template><title>real title</title><meta name="description" content="real"></head><meta name="description" content="after head"><body><meta name="description" content="body fake"></body></html>';
+    expect(extractServerHtmlMetadata(html)).toEqual({
+      title: "real title",
+      description: "real",
+    });
+  });
+
+  it("忽略 head/body noscript、DOCTYPE 内部子集、注释和处理指令中的伪造 meta", () => {
+    const html = '<!DOCTYPE html [ <!ENTITY fake "><meta name=description content=doctype>"> ]><!-- <meta name=description content=comment> --><?probe value="?><meta name=description content=pi>"?><html><head><noscript><meta name=description content=head-noscript></noscript><meta name=description content=real></head><body><noscript><meta name=description content=body-noscript></noscript></body></html>';
+    expect(extractServerHtmlMetadata(html).description).toBe("real");
+  });
+
+  it("body 内伪造 title 与嵌套 head 不会覆盖 head metadata", () => {
+    expect(extractServerHtmlMetadata('<html><head><title>real</title></head><body><head><title>fake</title><meta name=description content=fake></head><title>body fake</title></body></html>')).toEqual({
+      title: "real",
+      description: null,
+    });
+  });
+
 describe("相似插件：失败 ≠ 空", () => {
   const src = overlaySource("src/components/plugins/plugin-similar.tsx")
 

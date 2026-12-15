@@ -7,6 +7,21 @@ type HtmlMetadataTag = {
   attrs: Map<string, string>;
 };
 
+type HeadContext = "fragment" | "before-head" | "in-head" | "after-head" | "in-body";
+
+const HEAD_CONTENT_TAGS = new Set([
+  "base", "basefont", "bgsound", "link", "meta", "title", "noscript",
+  "noframes", "style", "script", "template",
+]);
+const BODY_START_TAGS = new Set([
+  "address", "article", "aside", "blockquote", "body", "br", "button",
+  "canvas", "dd", "details", "dialog", "div", "dl", "dt", "fieldset",
+  "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4",
+  "h5", "h6", "header", "hr", "iframe", "img", "input", "li", "main",
+  "menu", "nav", "ol", "p", "pre", "section", "select", "table", "textarea",
+  "ul", "video",
+]);
+
 /** Parse one tag without treating a quoted '>' as the tag terminator. */
 function readHtmlMetadataTag(source: string, start: number): HtmlMetadataTag | null {
   if (source[start] !== "<" || source[start + 1] === "!" || source[start + 1] === "?") return null;
@@ -61,7 +76,63 @@ function readHtmlMetadataTag(source: string, start: number): HtmlMetadataTag | n
   return null;
 }
 
-/** Single forward scan over a bounded document prefix. */
+/** Skip a declaration/DOCTYPE without interpreting quoted or internal-subset markup. */
+function skipHtmlDeclaration(source: string, start: number): number {
+  let cursor = start + 2;
+  let quote = "";
+  let subsetDepth = 0;
+  while (cursor < source.length) {
+    const char = source[cursor]!;
+    if (quote) {
+      if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "[") {
+      subsetDepth += 1;
+    } else if (char === "]" && subsetDepth > 0) {
+      subsetDepth -= 1;
+    } else if (char === ">" && subsetDepth === 0) {
+      return cursor + 1;
+    }
+    cursor += 1;
+  }
+  return source.length;
+}
+
+/** Skip a processing instruction, honoring quotes so embedded '?>' is inert. */
+function skipHtmlProcessingInstruction(source: string, start: number): number {
+  let cursor = start + 2;
+  let quote = "";
+  while (cursor < source.length) {
+    const char = source[cursor]!;
+    if (quote) {
+      if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "?" && source[cursor + 1] === ">") {
+      return cursor + 2;
+    }
+    cursor += 1;
+  }
+  return source.length;
+}
+
+/** Find a valid raw-text end tag; apparent markup inside the element is never scanned. */
+function findRawTextEnd(source: string, lowerSource: string, name: string, from: number): number {
+  let closeAt = lowerSource.indexOf(`</${name}`, from);
+  while (closeAt >= 0) {
+    const closingTag = readHtmlMetadataTag(source, closeAt);
+    if (closingTag?.closing && closingTag.name === name) return closingTag.end + 1;
+    closeAt = lowerSource.indexOf(`</${name}`, closeAt + 2);
+  }
+  return -1;
+}
+
+function isHeadContext(context: HeadContext): boolean {
+  return context === "fragment" || context === "before-head" || context === "in-head";
+}
+
+/** Single forward scan over a bounded document prefix; only head metadata is trusted. */
 function scanHtmlMetadataTags(source: string): {
   titleRaw: string | null;
   meta: Array<Map<string, string>>;
@@ -70,42 +141,96 @@ function scanHtmlMetadataTags(source: string): {
   let titleRaw: string | null = null;
   const meta: Array<Map<string, string>> = [];
   const lowerSource = source.toLowerCase();
+  let context: HeadContext = "fragment";
+  let templateDepth = 0;
+
   while (cursor < source.length) {
     const open = source.indexOf("<", cursor);
     if (open < 0) break;
+
     if (source.startsWith("<!--", open)) {
       const commentEnd = source.indexOf("-->", open + 4);
       if (commentEnd < 0) break;
       cursor = commentEnd + 3;
       continue;
     }
+    if (source.startsWith("<![CDATA[", open)) {
+      const cdataEnd = source.indexOf("]]>", open + 9);
+      if (cdataEnd < 0) break;
+      cursor = cdataEnd + 3;
+      continue;
+    }
+    if (source[open + 1] === "!") {
+      cursor = skipHtmlDeclaration(source, open);
+      continue;
+    }
+    if (source[open + 1] === "?") {
+      cursor = skipHtmlProcessingInstruction(source, open);
+      continue;
+    }
+
     const tag = readHtmlMetadataTag(source, open);
     if (!tag) {
       if (/[A-Za-z]/.test(source[open + 1] ?? "") || source[open + 1] === "/") break;
       cursor = open + 1;
       continue;
     }
-    if (!tag.closing && tag.name === "meta") meta.push(tag.attrs);
 
-    // HTML script/style are raw-text elements: apparent tags inside their bodies
-    // are text, not metadata. Find and validate the matching closing tag.
-    if (!tag.closing && (tag.name === "script" || tag.name === "style")) {
-      let closeAt = lowerSource.indexOf(`</${tag.name}`, tag.end + 1);
-      let foundClose = false;
-      while (closeAt >= 0) {
-        const closingTag = readHtmlMetadataTag(source, closeAt);
-        if (closingTag?.closing && closingTag.name === tag.name) {
-          cursor = closingTag.end + 1;
-          foundClose = true;
-          break;
-        }
-        closeAt = lowerSource.indexOf(`</${tag.name}`, closeAt + 2);
+    if (tag.name === "html" && !tag.closing && context === "fragment") {
+      context = "before-head";
+    } else if (tag.name === "head") {
+      if (tag.closing) {
+        if (context === "in-head" || context === "before-head") context = "after-head";
+      } else if (context === "fragment" || context === "before-head") {
+        context = "in-head";
       }
-      if (!foundClose) break;
+    } else if (tag.name === "body" && !tag.closing) {
+      context = "in-body";
+    } else if (tag.name === "body" && tag.closing) {
+      context = "in-body";
+    }
+
+    if (tag.name === "template") {
+      if (tag.closing) templateDepth = Math.max(0, templateDepth - 1);
+      else templateDepth += 1;
+      cursor = tag.end + 1;
       continue;
     }
 
-    if (!tag.closing && tag.name === "title" && titleRaw === null) {
+    // Template contents are inert for metadata purposes, including nested templates.
+    if (templateDepth > 0) {
+      if (!tag.closing && (tag.name === "script" || tag.name === "style" || tag.name === "noscript")) {
+        const end = findRawTextEnd(source, lowerSource, tag.name, tag.end + 1);
+        if (end < 0) break;
+        cursor = end;
+      } else {
+        cursor = tag.end + 1;
+      }
+      continue;
+    }
+
+    // noscript is deliberately treated as raw text in both head and body. This is
+    // conservative across scripting modes and prevents fallback markup spoofing.
+    if (!tag.closing && tag.name === "noscript") {
+      const end = findRawTextEnd(source, lowerSource, "noscript", tag.end + 1);
+      if (end < 0) break;
+      cursor = end;
+      continue;
+    }
+
+    if (!tag.closing && (tag.name === "script" || tag.name === "style")) {
+      const end = findRawTextEnd(source, lowerSource, tag.name, tag.end + 1);
+      if (end < 0) break;
+      cursor = end;
+      continue;
+    }
+
+    const inHead = isHeadContext(context);
+    if (!tag.closing && tag.name === "meta" && inHead) {
+      meta.push(tag.attrs);
+    }
+
+    if (!tag.closing && tag.name === "title" && titleRaw === null && inHead) {
       const contentStart = tag.end + 1;
       let inner = contentStart;
       let closed = false;
@@ -125,11 +250,25 @@ function scanHtmlMetadataTags(source: string): {
           closed = true;
           break;
         }
-        inner = nested ? nested.end + 1 : candidate + 1;
+        if (!nested) {
+          if (/[A-Za-z]/.test(source[candidate + 1] ?? "") || source[candidate + 1] === "/") break;
+          inner = candidate + 1;
+        } else {
+          inner = nested.end + 1;
+        }
       }
       if (!closed) break;
       continue;
     }
+
+    if (context === "before-head" && !tag.closing &&
+      !HEAD_CONTENT_TAGS.has(tag.name) && BODY_START_TAGS.has(tag.name)) {
+      context = "in-body";
+    } else if (context === "fragment" && !tag.closing &&
+      !HEAD_CONTENT_TAGS.has(tag.name) && BODY_START_TAGS.has(tag.name)) {
+      context = "in-body";
+    }
+
     cursor = tag.end + 1;
   }
   return { titleRaw, meta };

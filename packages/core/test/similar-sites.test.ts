@@ -274,4 +274,42 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     ).description).toBeNull();
   });
 
+
+  it("显式 HTML 文档只从 head 收集 metadata，忽略 body 与 head 结束后的伪标签", () => {
+    const html = '<!doctype html><html><head><title>Real title</title><meta name="description" content="real"></head><meta name="description" content="after head"><body><title>fake body title</title><meta name="description" content="body fake"></body></html>';
+    expect(extractHtmlPageMetadata(html)).toEqual({
+      title: "Real title",
+      description: "real",
+      keywords: null,
+    });
+  });
+
+  it("忽略 template 内外层与嵌套 template 的伪造 meta/title", () => {
+    const html = '<html><head><template><meta name="description" content="outer fake"><template><meta name="description" content="inner fake"></template><title>fake template title</title></template><meta name="description" content="real"><title>real title</title></head></html>';
+    expect(extractHtmlPageMetadata(html)).toEqual({
+      title: "real title",
+      description: "real",
+      keywords: null,
+    });
+  });
+
+  it("head 与 body 中的 noscript 内容均不作为 metadata 解析", () => {
+    const html = '<html><head><noscript><meta name="description" content="head noscript fake"></noscript><meta name="description" content="real"></head><body><noscript><meta name="description" content="body noscript fake"></noscript></body></html>';
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
+  it("完整跳过含引号尖括号与内部子集的 DOCTYPE、处理指令和声明", () => {
+    const html = '<!DOCTYPE html [ <!ENTITY fake "><meta name=description content=doctype>"> ]><?probe value="?><meta name=description content=pi>"?><!SOMETHING "<meta name=description content=declaration>"><html><head><meta name="description" content="real"></head></html>';
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
+  it("body 开始后不再接受 title、meta 或伪造的 head 元素", () => {
+    const html = '<html><head><title>head title</title></head><body><meta name="description" content="body fake"><head><meta name="description" content="nested fake"></head><title>body title</title></body></html>';
+    expect(extractHtmlPageMetadata(html)).toEqual({
+      title: "head title",
+      description: null,
+      keywords: null,
+    });
+  });
+
 });

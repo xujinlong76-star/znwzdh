@@ -199,23 +199,6 @@ describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () =>
     expect(s).toContain('focusMinutes')
   })
 
-  it('宝箱概率规则已折叠进「? 规则说明」Popover，不再是 details 大段铺开', () => {
-    const s = overlayFile('src/components/growth/growth-tasks.tsx')
-    expect(s).not.toContain('查看宝箱概率与规则')
-    expect(s).toContain('规则说明')
-    expect(s).toContain('Popover')
-    // 规则正文本身一字不动
-    expect(s).toContain('连开 3 个没出卡，第 4 个必出')
-  })
-
-  it('新手一周为横向 7 天圆点步骤条 + 未完成时动态置顶在今天的三件事正上方', () => {
-    const s = overlayFile('src/components/growth/growth-tasks.tsx')
-    expect(s).toContain('新手一周 7 天进度')
-    expect(s).toContain('data-rookie-section={isPinnedTop ? \'pinned-top\' : \'archived-bottom\'}')
-    expect(s).toContain('{pinRookieTop && renderRookieBanner(true)}')
-    expect(s).not.toContain('sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4')
-  })
-
   // 2026-11-30 组装线：旧档案大卡（data-growth-profile-card）与分段控制器
   // （data-growth-segmented-control）已按派单移除——顶部改为 GrowthHeroBar，
   // 二级 Tab 改为下划线式；里程碑预告大卡亦已删除。断言按新行为改写。
@@ -236,12 +219,5 @@ describe('展示层守卫（去抽卡感 + 2026-11-21 UX 全面重构）', () =>
     const tablistIdx = s.indexOf('role="tablist"')
     expect(heroIdx).toBeGreaterThan(-1)
     expect(tablistIdx).toBeGreaterThan(heroIdx)
-  })
-
-  it('每日三槽仅第一条未完成项使用 Primary CTA，且本周/回归任务行均接了直达按钮', () => {
-    const s = overlayFile('src/components/growth/growth-tasks.tsx')
-    expect(s).toContain('<TaskGoButton id={s.id} variant={isPrimaryAction ? \'primary\' : \'secondary\'} />')
-    expect(s).toContain('action={taskAction(t.id)}')
-    expect(s).toContain('完成同一动作将自动同步推进今日、本周与新手多条进度')
   })
 })

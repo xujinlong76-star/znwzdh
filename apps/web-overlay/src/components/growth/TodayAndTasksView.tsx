@@ -26,7 +26,7 @@
  * w5「满格一天」的 CTA 锚点：每日任务卡带 id="daily-tasks"，与
  * task-actions.ts 中 w5 的 href '#daily-tasks' 配对。
  *
- * 导入口径：用仓库惯例的 @/lib/...（与同目录 growth-tasks.tsx 一致）；
+ * 导入口径：用仓库惯例的 @/lib/...；
  * 骨架原文的 ../lib/... 在本文件深度下会解析到不存在的 src/components/lib/，
  * 故按实际落点纠正了一层（见报告）。
  */

@@ -15,7 +15,7 @@
  *
  * 本模块零值 import（只 import type + growth-season 配置常量），
  * 绝不静态 import growth.ts；类型全部 import type，不占字节。
- * /me 侧的重型面板（growth-panel / growth-tasks / growth-season-panel /
+ * /me 侧的重型面板（growth-panel / growth-season-panel /
  * homepage-guide / growth-heatmap）仍直接 import growth.ts——它们不在首屏
  * 同步集里，把它们也搬进门面等于把整座引擎再搬回来。
  */

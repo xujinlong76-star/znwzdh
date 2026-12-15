@@ -81,14 +81,13 @@ let BASELINE = [
   // --- 2026-12-15 死模块普查（本机实测）新增登记，逐项结论见 BASELINE_NOTES ---
   // 注：同批实测的 p2p-stream-loader.ts / video-p2p-chunk-swarm.ts /
   // growth/homepage-banner-lazy.tsx 三文件已不在磁盘上，基线项同步移除。
+  // 2026-12-15 二轮：growth-heatmap.tsx / growth-tasks.tsx / news-panel.tsx /
+  // lib/import-pipeline-state.ts 经确认为「被继任实现取代且无渲染入口」，
+  // 已连同绑定测试一并删除，基线项一并移除。
   "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts",
   "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
   "apps/web-overlay/src/app/components/theme-provider.tsx",
   "apps/web-overlay/src/components/admin/user-nav.tsx",
-  "apps/web-overlay/src/components/growth/growth-heatmap.tsx",
-  "apps/web-overlay/src/components/growth/growth-tasks.tsx",
-  "apps/web-overlay/src/components/news/news-panel.tsx",
-  "apps/web-overlay/src/lib/import-pipeline-state.ts",
   // home-announcement.ts 是 2026-11-21 我新增的通告条三态 store。
   // 它的消费者 home-micro-strip.tsx 已失去渲染入口，本 store 因此也 0 引用；
   // 若决定彻底移除旧胶囊行，这两项应一并删除（连同 drama-continue-watch-time-meta 测试）。
@@ -201,14 +200,6 @@ let BASELINE_NOTES = {
     "keep（C 守卫测试）：test/shared-js-floor-guard.test.ts 的 NEXT_THEMES_ALLOWLIST 按源码路径读取并断言未使用 next-themes/dist 子路径；这是 next-themes 0.4.6 的镜像覆盖件，与活跃的 src/components/theme-provider.tsx（layout 实际引用）不是同一份",
   "apps/web-overlay/src/components/admin/user-nav.tsx":
     "keep（D 上游占位）：上游 NavSphere UserNav 的影子覆盖件（Header 标注 ADR-0012 P3），删除会让上游 vendored 版本回潮",
-  "apps/web-overlay/src/components/growth/growth-heatmap.tsx":
-    "待决策（疑似丢接线，勿当死代码删）：src 内 0 引用，growth-panel 已改用 GrowthHeroBar + TodayAndTasksView，但 test/growth-ux-redesign.test.ts 与 test/me-redesign-guard.test.ts 仍在断言它的内容（近 4 周活跃日历 / 展开近 16 周 / 移动端横滚类名）——要么接回面板，要么连两处断言一并删，属产品决策（2026-12-15 实测）",
-  "apps/web-overlay/src/components/growth/growth-tasks.tsx":
-    "待决策（疑似丢接线，勿当死代码删）：src 内 0 引用（TodayAndTasksView 已接管任务视图），仅被注释与测试引用；同上需产品决策",
-  "apps/web-overlay/src/components/news/news-panel.tsx":
-    "待决策：navigation-content.tsx:2203 的注释明确写「NewsPanel 组件本体保留」，但全仓无渲染点；test/news-panel.test.ts 完整测试本组件。是刻意下线首屏位置还是该删，需产品判断",
-  "apps/web-overlay/src/lib/import-pipeline-state.ts":
-    "待决策：仅 test/import-pipeline-state.test.ts 引用，src 内无业务消费者；若导入流水线已下线应连测试一并删",
   // --- 2026-12-15 补：5 个历史基线项此前无结论，本机 grep + 测试核对后补齐 ---
   "apps/web-overlay/src/components/home-hero-deck.tsx":
     "keep（B 字符串契约 + C 守卫测试）：DIY 展板快照字段 heroDeckWidgets 由它读取，diy-layout-schema.ts / home-diy-storage.ts 的类型与注释锁其契约，test/home-diy-store.test.ts 读源码断言；不渲染是因当前 DIY 预设未启用该模块，不代表可删",

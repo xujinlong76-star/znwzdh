@@ -96,13 +96,6 @@ describe('用户中心（/me）重新设计守卫', () => {
     expect(panel).toContain("activeTab === 'guide'")
     expect(panel).toContain('grid-cols-2 gap-2.5 sm:grid-cols-3')
     expect(panel).toContain('筛选徽章状态')
-
-    const heatmap = read('src/components/growth/growth-heatmap.tsx')
-    // 2026-11-21 移动端横滚：16 周格子需保可点尺寸，窄屏不再 w-full 压缩
-    expect(heatmap).toContain('grid-flow-col grid-rows-7 gap-1')
-    expect(heatmap).toContain('max-sm:min-w-[340px]')
-    expect(heatmap).toContain('近 4 周活跃日历')
-    expect(heatmap).toContain('展开近 16 周')
   })
 
   it('U-372：/me 成长横幅 Lv/XP 旁挂「本机」角标，成长只存本机不冒充云端同步', () => {

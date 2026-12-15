@@ -27,7 +27,7 @@ import { safeHref } from '@/lib/safe-url'
 
 const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六']
 
-/** 未完成任务的一键直达按钮（与 growth-tasks.tsx 的 TaskGoButton 同款）。 */
+/** 未完成任务的一键直达按钮（TaskGoButton 同款交互）。 */
 function GoButton({ action }: { action: TaskAction | undefined }) {
   if (!action) return null
   return (

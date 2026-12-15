@@ -71,14 +71,6 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     const heroIdx = panel.indexOf('<GrowthHeroBar')
     const tablistIdx = panel.indexOf('role="tablist"')
     expect(tablistIdx).toBeGreaterThan(heroIdx)
-
-    const heatmap = read('src/components/growth/growth-heatmap.tsx')
-    expect(heatmap).toContain('const isNewUser = activeDays < 7')
-    expect(heatmap).toContain('近 4 周活跃日历')
-    expect(heatmap).toContain('展开近 16 周')
-    // 2026-11-21 移动端横滚：16 周格子需保可点尺寸，窄屏不再 w-full 压缩
-    expect(heatmap).toContain('grid-flow-col grid-rows-7 gap-1')
-    expect(heatmap).toContain('max-sm:min-w-[340px]')
   })
 
   // 2026-11-30 组装线：旧档案大卡的 4 胶囊 MetricHelpTip 已随重组移除；倍率 /
@@ -91,13 +83,6 @@ describe('/me/growth UX 全面重构守卫（任务一～任务五）', () => {
     expect(panel).toContain('freezeCardHint')
     expect(panel).toContain('focusRewardXp')
     expect(panel).toContain('倍率只放大使用类经验与专注浏览')
-
-    const tasks = read('src/components/growth/growth-tasks.tsx')
-    expect(tasks).toContain('满格一天 120 经验凑单路径说明')
-    expect(tasks).toContain('firstPendingDailyId')
-    expect(tasks).toContain('data-task-cta={variant}')
-    expect(tasks).toContain('data-chest-ready={daily.chestAvailable')
-    expect(tasks).toContain('const pinRookieTop = rookie.active && !rookieAllDone')
   })
 
   it('任务五：带语义上下文跨页跳转 + 首页微引导清理 URL + 跨页全清宝箱 Toast 原地开箱', () => {

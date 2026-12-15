@@ -7,6 +7,7 @@
  *     但 status 必须如实变 degraded，且绝不把测不到的字段写成 0/false；
  *  3. degraded 只有在 ?strict=1 时才答 503（存活面永不因上游抖动而变）；
  *  4. 中枢基址、模式、能力位、Node 版本只给内部 token 调用方；没配 token 时零豁免。
+ *  5. 构建 SHA/版本匿名可见（部署核对），杂值给 null 不回传原文。
  */
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -167,6 +168,30 @@ describe("/api/health：运行时与探针语义", () => {
     expect(first.body.hub.fromCache).toBe(false);
     expect(body.hub.fromCache).toBe(true);
     expect(upstreamCalls.length).toBe(before);
+  });
+
+  it("构建标识：注入的 SHA/版本匿名可见，杂值如实给 null 不回传原文", async () => {
+    stubHub(() => new Response(JSON.stringify(hubBody()), { status: 200 }));
+    process.env.NAVHUB_BUILD_SHA = "9FA584ED02FEEA816EFDE68C255402C4EFE20E0";
+    process.env.NAVHUB_VERSION = "v0.2.0";
+    try {
+      const { body } = await getHealth();
+      expect(body.build).toEqual({
+        sha: "9fa584ed02feea816efde68c255402c4efe20e0",
+        version: "v0.2.0",
+      });
+    } finally {
+      delete process.env.NAVHUB_BUILD_SHA;
+      delete process.env.NAVHUB_VERSION;
+    }
+
+    process.env.NAVHUB_BUILD_SHA = "not-a-sha; rm -rf";
+    try {
+      const { body } = await getHealth();
+      expect(body.build).toEqual({ sha: null, version: null });
+    } finally {
+      delete process.env.NAVHUB_BUILD_SHA;
+    }
   });
 
   it("探测带超时，中枢挂住不回包时探针不会跟着挂死", async () => {

@@ -5185,7 +5185,7 @@
 | `scripts/fixtures/isr-live-corpus/marketplace-detail.html` | 11 |
 | `scripts/fixtures/isr-live-corpus/site-detail.html` | 11 |
 | `scripts/fixtures/isr-live-corpus/tag.html` | 11 |
-| `scripts/fixtures/pseudo-guard-ratchet.json` | 26 |
+| `scripts/fixtures/pseudo-guard-ratchet.json` | 7 |
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/flaky-summary.mjs` | 111 |

@@ -73,7 +73,10 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       const code = stripComments(page)
       const hits = code.match(/id="main-content"/g) ?? []
       expect(hits).toHaveLength(1)
-      expect(/<main\b[^>]*id="main-content"/.test(code)).toBe(true)
+      // 本地渲染 main：<main id="main-content">，或 <Container as="main" id="main-content">（组件渲染成 main）
+      const inlineMain = /<main\b[^>]*id="main-content"/.test(code)
+      const containerMain = /<Container\b[^>]*as="main"[^>]*id="main-content"/.test(code)
+      expect(inlineMain || containerMain).toBe(true)
     })
 
     it('含 h1「更新日志」', () => {
@@ -85,18 +88,23 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       const code = stripComments(page)
       const levels = [...code.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]))
       expect(levels.length).toBeGreaterThan(0)
-      const first = levels[0]
-      expect(first).toBe(1)
+      expect(Math.min(...levels)).toBe(1)
       const distinct = [...new Set(levels)].sort((a, b) => a - b)
-      // 相邻层级差必须为 1（跳级 = 无障碍违规）
+      // 文档里实际出现的层级必须从 h1 起连续（跳级 = 无障碍违规）；
+      // 组件定义顺序不等于渲染顺序（DaySection/GroupBlock 可在主页面之前），故按集合判。
       for (let i = 1; i < distinct.length; i++) {
         expect(distinct[i] - distinct[i - 1]).toBeLessThanOrEqual(1)
       }
     })
 
     it('数据来自 changelog.json，不在页面里硬编码快照数字', () => {
-      const code = stripComments(page)
-      expect(code).toContain('changelog.json')
+      const raw = page
+      // 数据经 src/lib/changelog 读取（其内部 import changelog.json），页面不直接 import JSON：
+      // 断言「页面从 changelog 模块取数」这一结构，而非钉某个字面量。
+      const viaLib = /from\s+['"]@\/lib\/changelog['"]/.test(raw)
+      const directJson = /from\s+['"][^'"]*changelog\.json['"]/.test(raw)
+      expect(viaLib || directJson).toBe(true)
+      const code = stripComments(raw)
       for (const literal of ['4019', '62 天', '62天']) {
         expect(code).not.toContain(literal)
       }
@@ -187,7 +195,10 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
       const robots = 'apps/web-overlay/src/app/robots.ts'
       if (!exists(robots)) return
       const src = stripComments(read(robots))
-      const disallow = [...src.matchAll(/['"](\/[^'"]*)['"]/g)].map((m) => m[1])
+      // 只看 disallow 数组里的路径（allow: '/' 是放行根路径，不是禁止项）
+      const disallowBlock = /disallow\s*:\s*\[([\s\S]*?)\]/.exec(src)?.[1] ?? ''
+      expect(disallowBlock.length).toBeGreaterThan(0)
+      const disallow = [...disallowBlock.matchAll(/['"](\/[^'"]*)['"]/g)].map((m) => m[1])
       expect(disallow).not.toContain('/changelog')
       expect(disallow).not.toContain('/')
     })

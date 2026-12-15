@@ -45,6 +45,7 @@ export interface AuthHttpHandler {
   readSessionFromHeaders(headers: Headers, tokenSubject: string | null | undefined): Promise<SessionGovernance | null>;
   /** 登录锁定剩余秒数（派发层组装 429 包络 quota/Retry-After 用）；未锁定 0。 */
   loginLockRemainingSeconds(email: string, ip?: string | null): Promise<number>;
+  loginLockQuotaLimit(email: string, ip?: string | null): Promise<number>;
 }
 
 const SESSION_PATH = "/api/auth-nh/session";
@@ -211,6 +212,14 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     handleWeb,
     readSessionFromHeaders,
     loginLockRemainingSeconds: (email: string, ip?: string | null) => loginLockRemainingSecondsForEmail(ctx.repo, email, ip ?? null),
+    loginLockQuotaLimit: async (email: string, ip?: string | null) => {
+      const rows = await ctx.repo.raw(
+        "SELECT a.password AS password FROM account a JOIN \"user\" u ON u.id = a.user_id WHERE u.email = ? AND a.provider_id = 'credential' LIMIT 1",
+        [email],
+      );
+      const hash = rows[0]?.password as unknown;
+      return typeof hash === "string" && hash.length > 0 ? loginLockQuotaLimit(hash, ip ?? null) : 0;
+    },
   };
 }
 
@@ -290,6 +299,7 @@ async function fastifyDispatch(
         email = "";
       }
       const remaining = email ? await handler.loginLockRemainingSeconds(email, req.ip ?? null) : 0;
+      const quotaLimit = email ? await handler.loginLockQuotaLimit(email, req.ip ?? null) : 0;
       const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
       const envelope = buildErrorEnvelope({
         status: 429,
@@ -297,7 +307,7 @@ async function fastifyDispatch(
         message: typeof parsed.message === "string" ? parsed.message : "登录失败次数过多，请 15 分钟后再试",
         requestId,
         retryable: true,
-        quota: { limit: 5, remaining: 0, resetAfterSeconds: remaining, retryAfterSeconds: remaining },
+        quota: { limit: quotaLimit || 5, remaining: 0, resetAfterSeconds: remaining, retryAfterSeconds: remaining },
       });
       reply.raw.writeHead(429, {
         "Content-Type": "application/json; charset=utf-8",

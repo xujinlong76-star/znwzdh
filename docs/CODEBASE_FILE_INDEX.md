@@ -4985,8 +4985,8 @@
 | `scripts/check-audit-exceptions.mjs` | 75 |
 | `scripts/check-bundle-budget.mjs` | 902 |
 | `scripts/check-bundle-budget.test.ts` | 1114 |
-| `scripts/check-ci-gate.mjs` | 236 |
-| `scripts/check-ci-gate.test.ts` | 416 |
+| `scripts/check-ci-gate.mjs` | 241 |
+| `scripts/check-ci-gate.test.ts` | 428 |
 | `scripts/check-cleanup-coverage.mjs` | 222 |
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
 | `scripts/check-client-node-imports.mjs` | 292 |

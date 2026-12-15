@@ -160,3 +160,7 @@ gatus-config.yaml
 /pc-export-admin-*.mjs
 /apps/api/pc-export-admin-*.mjs
 *.bak-2026*
+
+# --- 并行流 worktree 容器（2026-12-15 收口时补）---
+/.worktrees/
+

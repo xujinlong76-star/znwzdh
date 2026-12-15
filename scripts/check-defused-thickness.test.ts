@@ -38,7 +38,7 @@ function snapshot(jobs: unknown[], headSha: string | null = SAME) {
 
 const GREEN = snapshot([
   row({ job: "test-sqlite", name: "测试（SQLite 默认方言，分片 1/3）" }),
-  row({ job: "test-web", name: "前端门禁", gateTotal: 10, ran: 6, defused: 4, conclusion: "failure" }),
+  row({ job: "test-web", name: "前端门禁", gateTotal: 12, ran: 6, defused: 6, conclusion: "failure" }),
   row({ job: "check-web-overlay", name: "覆盖层规范", gateTotal: 9, ran: 9 }),
 ]);
 
@@ -151,15 +151,16 @@ describe("check-defused-thickness CLI：三档退出码各有各的形状", () =
     // W199：test-web 再加 web-pseudo-guards / web-comment-only（+2）⇒ 37
     // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
     // file-index / docs-index）⇒ 41。
-    expect(j.registryGateTotal).toBe(42);
+    // 2026-12-16：42 → 45（补登记 web-sites-budget / web-html-budget / generated-consistency）
+    expect(j.registryGateTotal).toBe(45);
     expect(j.exitCode).toBe(0);
   });
 
   it("消融：判据改用 ran 与期望比 ⇒ web 真红那轮会被误报成薄账（基准必须是写侧报的总数）", async () => {
     const { rc } = await run(["--from", "-"], GREEN, LOCAL);
     expect(rc).toBe(0);
-    // 同一份数据，若拿 ran 当基准：test-web 期望 10、ran 6 ⇒ 假红一条
-    const naive = 10 - 6;
+    // 同一份数据，若拿 ran 当基准：test-web 期望 12、ran 6 ⇒ 假红一条
+    const naive = 12 - 6;
     expect(naive).toBeGreaterThan(0);
   });
 });

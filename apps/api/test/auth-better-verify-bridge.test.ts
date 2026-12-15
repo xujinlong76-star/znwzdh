@@ -121,6 +121,7 @@ describe("登录锁定 Retry-After 只计算触发锁定的桶", () => {
     for (let i = 0; i < 5; i++) recordLoginFailure(HASH, "203.0.113.9", T0 + i);
     recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000);
     expect(loginLockRemainingSeconds(HASH, "203.0.113.9", T0 + 610_000)).toBe(290);
+    expect(loginLockQuotaLimit(HASH, "203.0.113.9", T0 + 610_000)).toBe(5);
   });
 
   it("全局桶触发锁定时，不被较新的未锁定 IP 桶延长", () => {

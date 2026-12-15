@@ -44,6 +44,7 @@ import { migrateSceneGenerated } from "./scene-generated.ts";
 import { dedupeSitesV4 } from "../site-dedupe.ts";
 import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
 import { migrateCategoryTreeRestructure } from "./category-tree-restructure.ts";
+import { migrateLegacyTokenExpiry } from "./legacy-token-expiry.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -616,6 +617,18 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       return { deferred: result.dropDeferred };
     },
     checksum: "v1_drop_useless_features",
+  },
+  {
+    // 2026-12-14 安全残留（A 线 P1-2 尾巴）：存量 expires_at=NULL 的永久
+    // 令牌回填宽限期过期（默认迁移时点 +90 天，NAVHUB_LEGACY_TOKEN_GRACE_DAYS
+    // 可调 [7,365]）。#654 只堵新建；本迁移堵存量。只动未吊销 NULL 行，幂等。
+    // 回滚说明见 legacy-token-expiry.ts 头注（只写 expires_at 一列）。
+    version: "20261214_legacy_token_expiry_backfill",
+    name: "存量永久令牌回填宽限期过期（expires_at NULL → +90 天）",
+    up: async (db: Db) => {
+      await migrateLegacyTokenExpiry(db);
+    },
+    checksum: "v1_legacy_token_expiry_backfill",
   },
   {
     // F1-2 补登记（2026-12-14）：category-tree 第 3 步（47 叶搬移，

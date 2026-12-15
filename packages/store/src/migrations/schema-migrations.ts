@@ -6,6 +6,11 @@
  * 2. 避免冷启动及每次建立连接时重复跑几十个 DDL / PRAGMA / 字符串扫描；
  * 3. 双方言对齐（SQLite 与 PostgreSQL 同构）；
  * 4. 记录校验和（checksum）与执行时间戳（applied_at），支持诊断与健康巡检。
+ *    checksum 当前是注册回调源码指纹（DS-05）：内置迁移不写静态串，启动时
+ *    把台账与 up.toString() 重算比对；它能发现内联回调改动，但不包含被调用的
+ *    import helper / 外部 DDL 常量的传递闭包，因此不能称为完整迁移源文件哈希。
+ *    完整 source manifest 仍是验收缺口；2026-12-08 之前已记账的静态串由
+ *    LEGACY_MIGRATION_CHECKSUMS 祖父化，验证后只升级一次、不再新增。
  */
 
 import { createHash } from "node:crypto";
@@ -43,7 +48,7 @@ import { migrateSceneFavorites } from "./scene-favorites.ts";
 import { migrateSceneGenerated } from "./scene-generated.ts";
 import { dedupeSitesV4 } from "../site-dedupe.ts";
 import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
-import { migrateCategoryTreeRestructure } from "./category-tree-restructure.ts";
+import { migrateCategoryTreeRestructure, rollbackCategoryTreeRestructure } from "./category-tree-restructure.ts";
 import { migrateLegacyTokenExpiry } from "./legacy-token-expiry.ts";
 
 export interface MigrationRecord {
@@ -61,6 +66,11 @@ export interface RegisteredMigration {
    * 台账不记账，下次启动重试；其余迁移照常执行。无返回值 = 已应用。
    */
   up: (db: Db) => Promise<void | { deferred?: boolean }>;
+  /**
+   * 显式校验和：仅自定义 / 测试迁移用。内置迁移一律留空，走注册回调指纹
+   * （expectedMigrationChecksum）；当前指纹不覆盖 import helper 的传递闭包，
+   * 完整 source manifest 尚未实现。禁止再给内置迁移写静态 checksum（有测试钉住）。
+   */
   checksum?: string | undefined;
 }
 
@@ -70,25 +80,69 @@ export function computeMigrationChecksum(name: string, content: string): string 
 }
 
 /**
- * 期望校验和（F1-5）：显式静态串（存量内置迁移）优先；新迁移不写
- * 静态串，走注册回调源码指纹。指纹只覆盖内联回调，不含 import
- * helper 传递闭包——能发现「改已记账版本的注册处」，不能当完整
- * 源文件防篡改证明（完整 manifest 另行补齐）。
+ * 迁移的期望校验和：显式 checksum（自定义 / 测试迁移）优先；内置迁移取
+ * 注册回调指纹 `computeMigrationChecksum(name, up.toString())`。
+ * 注意 up 往往只是调用 import helper 的薄包装：helper / 外部 DDL 常量变更
+ * 不会反映到这个指纹；完整 source manifest 必须另行补齐，不能把本检查当作
+ * 对迁移实现传递闭包的完整防篡改证明。
  */
 export function expectedMigrationChecksum(m: RegisteredMigration): string {
   return m.checksum ?? computeMigrationChecksum(m.name, m.up.toString());
 }
 
+/**
+ * 2026-12-08 之前记账的静态 checksum（DS-05 祖父化）。
+ *
+ * 这些串在当时是手写装饰、从不校验内容；改为内容哈希后，存量库台账里的
+ * 旧值仍须被认作合法，否则所有已部署的库会在下次启动时被误判为“迁移被
+ * 改过”而拒绝启动。本表只读历史、永不新增：新版本一律走内容哈希。
+ */
+export const LEGACY_MIGRATION_CHECKSUMS: Record<string, string> = {
+  "20261001_column_alters": "v1_col_alters",
+  "20261010_dedupe_user_emails": "v1_dedupe_emails",
+  "20261015_site_indexes": "v1_site_indexes",
+  "20261020_event_identity": "v1_event_identity",
+  "20261025_category_slugs": "v1_cat_slugs",
+  "20261028_workspace_blobs": "v1_workspace_blobs",
+  "20261107_clean_taxonomy_and_duplicates": "v1_clean_taxonomy_and_duplicates",
+  "20261108_normalize_site_created_at": "v1_normalize_site_created_at",
+  "20261113_wanted_searches": "v1_wanted_searches",
+  "20261113_user_sync_state": "v1_user_sync_state",
+  "20261124_crawl_sources": "v1_crawl_sources",
+  "20261124_crawl_governance_tables": "v1_crawl_governance_tables",
+  "20261124_site_reports_and_reviews": "v1_site_reports_and_reviews",
+  "20261126_sites_patrol_idx": "v1_sites_patrol_idx",
+  "20261127_sites_sub_category_idx": "v1_sites_sub_category_idx",
+  "20261126_taxonomy_dedup_safety_v2": "v2_clean_taxonomy_and_duplicates",
+  "20261130_user_import_vault_sync": "v1_user_import_vault_sync",
+  "20261129_events_replay_index": "v1_events_replay_index",
+  "20261201_events_event_id_null_site_uniq": "v1_events_null_site_idempotency",
+  "20261202_site_dedupe_v4": "v1_site_dedupe_v4",
+  "20261203_better_auth_core_tables": "v1_better_auth_core_tables",
+  "20261203_better_auth_account_backfill": "v1_better_auth_account_backfill",
+  "20261204_scene_submissions": "v1_scene_submissions",
+  "20261204_scene_favorites": "v1_scene_favorites",
+  "20261204_scene_generated": "v1_scene_generated",
+  "20261204_news_items": "v1_news_items",
+  "20261202_category_audit_fixes": "v1_category_audit_fixes",
+  "20261202_category_tree_restructure": "v1_category_tree_restructure",
+  "20261205_better_auth_stranded_backfill": "v1_better_auth_stranded_backfill",
+};
+
+/** 台账与代码不一致的版本（已记账迁移被原地改过，DS-01 同根）。 */
 export interface MigrationChecksumMismatch {
   version: string;
   stored: string;
   expected: string;
+  legacy: string | null;
 }
 
 /**
- * 校验台账 vs 代码（F1-5）：已记账版本的 checksum 与代码期望值
- * 不符 = 已发布迁移被原地改过（F1-2 追加进已记账版本的根源）。
- * 只返回差异不抛错；拒绝启动由 runVersionedMigrations 决定。
+ * 校验台账 vs 代码：逐条比对已记账版本的 checksum。
+ *
+ * 通过条件：存值等于内容哈希期望值，或等于祖父化的旧静态串；其余一律
+ * 判为不一致。清单外的版本（自定义 / 已下线）不在内置清单里，不校验。
+ * 本函数只返回差异、不抛错；是否拒绝启动由 runVersionedMigrations 决定。
  */
 export async function verifyMigrationLedger(
   db: Db,
@@ -101,8 +155,9 @@ export async function verifyMigrationLedger(
     const m = byVersion.get(row.version);
     if (!m) continue;
     const expected = expectedMigrationChecksum(m);
-    if (row.checksum !== expected) {
-      mismatches.push({ version: row.version, stored: row.checksum, expected });
+    const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version] ?? null;
+    if (row.checksum !== expected && row.checksum !== legacy) {
+      mismatches.push({ version: row.version, stored: row.checksum, expected, legacy });
     }
   }
   return mismatches;
@@ -263,7 +318,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateColumns(db);
     },
-    checksum: "v1_col_alters",
   },
   {
     version: "20261010_dedupe_user_emails",
@@ -272,7 +326,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await dedupeUserEmails(db);
     },
-    checksum: "v1_dedupe_emails",
   },
   {
     version: "20261015_site_indexes",
@@ -281,7 +334,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateSiteIndexes(db);
     },
-    checksum: "v1_site_indexes",
   },
   {
     version: "20261020_event_identity",
@@ -290,7 +342,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateEventIdentity(db);
     },
-    checksum: "v1_event_identity",
   },
   {
     version: "20261025_category_slugs",
@@ -299,7 +350,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateCategorySlugs(db);
     },
-    checksum: "v1_cat_slugs",
   },
   {
     version: "20261028_workspace_blobs",
@@ -308,7 +358,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateWorkspaceBlobs(db);
     },
-    checksum: "v1_workspace_blobs",
   },
   {
     version: "20261107_clean_taxonomy_and_duplicates",
@@ -320,7 +369,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       // 首次执行必须真写；已记账的部署不会重跑本版本，v2 干跑报告另有 dry-run 入口。
       await cleanTaxonomyAndDuplicates(db, { dryRun: false });
     },
-    checksum: "v1_clean_taxonomy_and_duplicates",
   },
   {
     // 2026-11-08：修掉 3 行 TEXT 日期串的 sites.created_at。
@@ -332,7 +380,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await normalizeSiteCreatedAt(db);
     },
-    checksum: "v1_normalize_site_created_at",
   },
   {
     // 2026-11-13：待找（wanted_searches）建表 + (identity, query) 唯一索引。
@@ -342,7 +389,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateWantedSearches(db);
     },
-    checksum: "v1_wanted_searches",
   },
   {
     // 2026-11-13：数据安全可见补完（第 15 项）——同步成功/失败水位表 user_sync_state。
@@ -352,7 +398,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateUserSyncState(db);
     },
-    checksum: "v1_user_sync_state",
   },
   {
     // 2026-11-24：采集运营页来源管理接口的存储底座。
@@ -362,7 +407,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateCrawlSources(db);
     },
-    checksum: "v1_crawl_sources",
   },
   {
     // 2026-11-24：采集治理仓储模块回归，补回候选队列 / AI 账本 / 双人金标表。
@@ -372,7 +416,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateCrawlGovernanceTables(db);
     },
-    checksum: "v1_crawl_governance_tables",
   },
   {
     // 2026-12-13：为金标样本持久化原始采集候选 ID；单独版本确保旧部署也会执行。
@@ -393,7 +436,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateSiteReportsAndReviews(db);
     },
-    checksum: "v1_site_reports_and_reviews",
   },
   {
     // 2026-11-26：sites_patrol_idx 曾被追加进 20261015_site_indexes 的语句表
@@ -405,7 +447,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateSitesPatrolIndex(db);
     },
-    checksum: "v1_sites_patrol_idx",
   },
   {
     // 2026-11-27 性能审计 P0-3：sub_category_id 无索引致 OR 谓词全表扫。
@@ -416,7 +457,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateSitesSubCategoryIndex(db);
     },
-    checksum: "v1_sites_sub_category_idx",
   },
   {
     // 旧版本已记账的部署不会重跑 20261107；新的 v2 只做无损冲突报告。
@@ -427,7 +467,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await cleanTaxonomyAndDuplicates(db, { dryRun: true });
     },
-    checksum: "v2_clean_taxonomy_and_duplicates",
   },
   {
     // 2026-11-30：导入 E2EE 加密同步（commit 6 Step 4）——导入信封独立表
@@ -440,7 +479,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateUserImportVaultSync(db);
     },
-    checksum: "v1_user_import_vault_sync",
   },
   {
     // W106：LinUCB 冷启动回放索引。纯索引、无损、可回滚，
@@ -451,7 +489,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateEventsReplayIndex(db);
     },
-    checksum: "v1_events_replay_index",
   },
   {
     // W208：幂等缺口 A（选项 3）——site_id IS NULL 事件的部分唯一索引。
@@ -462,7 +499,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateEventsNullSiteIdempotency(db);
     },
-    checksum: "v1_events_null_site_idempotency",
   },
   {
     // 2026-12-02：全站网址去重 v4。v3 的 canonical key 刻意保留 www/scheme/query
@@ -476,7 +512,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await dedupeSitesV4(db, { dryRun: false });
     },
-    checksum: "v1_site_dedupe_v4",
   },
   {
     // ADR-0012 P2：better-auth 1.7.29 核心四表。新库由 driver DDL 建，存量库靠本版本补建。
@@ -488,12 +523,12 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateBetterAuthTables(db);
     },
-    checksum: "v1_better_auth_core_tables",
   },
   {
     // ADR-0012 P2 段二：存量账号保 id 搬迁（users 复数 → user 单数 + credential account）。
     // 必须排在 20261203_better_auth_core_tables 之后（依赖四表与三列已存在）。
-    // up 幂等（ON CONFLICT DO NOTHING + log 表），down 只删 log 记录的行、可回滚。
+    // up 幂等（ON CONFLICT DO NOTHING + log 表）。虽然有逆向 helper，但它会删除
+    // log 记录的 user/account 行；迁移后这些行可能已承载新会话与账号状态，因此不登记为安全回滚。
     // 搬迁时 password_hash 原样搬运（字节安全），旧 scrypt 格式由 apps 侧 verify 桥解析。
     // 这是本次唯一涉及存量数据写的操作，执行时点在部署窗口、须用户人工审批。
     version: "20261203_better_auth_account_backfill",
@@ -502,7 +537,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateBetterAuthAccountBackfill(db);
     },
-    checksum: "v1_better_auth_account_backfill",
   },
   {
     // 2026-12-04：场景包 UGC 投稿（P2 增长项）——用户投稿的标题/说明/步骤落库，
@@ -513,7 +547,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateSceneSubmissions(db);
     },
-    checksum: "v1_scene_submissions",
   },
   {
     // 2026-12-04：场景收藏账号域同步——本机 localStorage 之上补一张跨设备表。
@@ -524,7 +557,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateSceneFavorites(db);
     },
-    checksum: "v1_scene_favorites",
   },
   {
     // 2026-12-04：AI 生成场景包持久化——给临时清单一个稳定 id 供分享，
@@ -535,7 +567,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateSceneGenerated(db);
     },
-    checksum: "v1_scene_generated",
   },
   {
     // 2026-12-04：快讯栏目试点（SPEC-NEWS §2 / U2 冻结 Schema）。
@@ -546,7 +577,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     version: "20261204_news_items",
     name: "快讯条目 news_items 建表（含 status/published_at 索引）",
     up: async (_db: Db) => {},
-    checksum: "v1_news_items",
   },
   {
     // 2026-12-02 分类深审：547 站错归纠正（URL+原分类双守卫幂等）+ SEKO 标题/简介纠正。
@@ -556,7 +586,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateCategoryAudit20261202(db);
     },
-    checksum: "v1_category_audit_fixes",
   },
   {
     // 2026-12-02 分类树结构调整：建 4 新叶（MCP 生态/AI PPT/影音与自建服务/
@@ -567,7 +596,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateCategoryTreeRestructure(db);
     },
-    checksum: "v1_category_tree_restructure",
   },
   {
     // DS-01（R3-18）：20261202_category_tree_restructure 在 #480 里被原地追加了
@@ -595,7 +623,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateBetterAuthAccountBackfill(db);
     },
-    checksum: "v1_better_auth_stranded_backfill",
   },
   {
     // P1-2 线C（2026-12-06）：死链修复提案落表——提案从「每次现算」变成
@@ -606,7 +633,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateSiteHealingProposals(db);
     },
-    checksum: "v1_site_healing_proposals",
   },
   {
     // 2026-12-06（P1-2 线A）：采集执行器落地，crawl_tasks 首次有生产写入。
@@ -619,7 +645,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     up: async (db: Db) => {
       await migrateCrawlTasksRunningHostIndex(db);
     },
-    checksum: "v1_crawl_tasks_running_host_idx",
   },
   {
     // 2026-12-11 无用功能整删（William 批准）：DROP news_items（快讯 #37）、
@@ -633,7 +658,6 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       const result = await dropUseless20261211(db);
       return { deferred: result.dropDeferred };
     },
-    checksum: "v1_drop_useless_features",
   },
   {
     // 2026-12-14 安全残留（A 线 P1-2 尾巴）：存量 expires_at=NULL 的永久
@@ -742,6 +766,37 @@ export async function runVersionedMigrations(
           "请把改动拆成新版本迁移；人工修复窗口可用 force 跳过校验。",
       );
     }
+    // DS-05：精确匹配的旧静态 checksum 只豁免一次——锁内升级为内容哈希，
+    // 同一事务提交；后续启动只接受内容哈希，不永久白名单 legacy 串。
+    const preliminaryLedger = await getMigrationLedger(db);
+    const needsLegacyUpgrade = preliminaryLedger.some((row) => {
+      const migration = migrationsToRun.find((m) => m.version === row.version);
+      const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
+      return Boolean(migration && row.checksum === legacy && row.checksum !== expectedMigrationChecksum(migration));
+    });
+    if (needsLegacyUpgrade) {
+      await withMigrationTransaction(db, async (txDb) => {
+        const tx = txDb as Db;
+        const ledger = await getMigrationLedger(tx);
+        for (const row of ledger) {
+          const migration = migrationsToRun.find((m) => m.version === row.version);
+          const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
+          if (!migration || row.checksum !== legacy) continue;
+          const expected = expectedMigrationChecksum(migration);
+          if (expected === legacy) continue;
+          if (tx.dialect === "pg" && tx.pg) {
+            await tx.pg.query(
+              "UPDATE _schema_migrations SET checksum = $1 WHERE version = $2 AND checksum = $3",
+              [expected, row.version, row.checksum],
+            );
+          } else if (tx.sqlite) {
+            tx.sqlite.prepare(
+              "UPDATE _schema_migrations SET checksum = ? WHERE version = ? AND checksum = ?",
+            ).run(expected, row.version, row.checksum);
+          }
+        }
+      });
+    }
   }
 
   const applied: string[] = [];
@@ -784,4 +839,57 @@ export async function runVersionedMigrations(
     }
   }
   return { applied, skipped, deferred };
+}
+
+/**
+ * 可回滚的迁移登记（DS-06）。
+ *
+ * 之前两个回滚函数只有定义、没有任何 runner / CLI / 管理端入口调用——
+ * “可回滚”只是注释里的说法，真实回滚路径只有整库快照替换。这里登记后，
+ * `scripts/migrate-rollback.mts <version> --confirm` 即是可用入口。
+ * 只有已证明回滚后不会丢失迁移后新增数据的版本才能登记；纯建表类迁移不需要（DROP 表即可，
+ * 且不在此表里——不要为凑数登记半吊子回滚）。Better Auth 账号回填会在迁移后承载新会话/账号状态，
+ * 现有回滚函数会删除回填用户行，尚不具备无损逆迁移条件，因此不开放 CLI 回滚。
+ */
+export const MIGRATION_ROLLBACKS: Record<
+  string,
+  { rollback: (db: Db) => Promise<unknown>; note: string }
+> = {
+  "20261202_category_tree_restructure": {
+    rollback: rollbackCategoryTreeRestructure,
+    note: "反向迁移站点、47 叶搬回原根、删空新叶、补回 5 根行",
+  },
+};
+
+/**
+ * 执行一次回滚并注销该版本的台账行（DS-06）。
+ *
+ * 注销台账是回滚语义的一部分：下次 openDb 会重新执行该版本的前向迁移，
+ * 否则库会永久停在“迁移未记账、数据却是回滚后状态”的中间态。调用方须是
+ * 显式运维操作（CLI 要求 --confirm），绝不在启动路径里调用。
+ * @returns 回滚函数的原样返回值（各版本自行定义，如清掉的行数）
+ */
+export async function rollbackMigration(db: Db, version: string): Promise<unknown> {
+  const entry = MIGRATION_ROLLBACKS[version];
+  if (!entry) {
+    throw new Error(
+      `版本 ${version} 没有登记的回滚函数（可用：${Object.keys(MIGRATION_ROLLBACKS).join(", ") || "无"}）；不要手工改库或改台账`,
+    );
+  }
+  // 回滚与台账注销必须共用迁移锁和同一事务：否则进程崩溃会留下
+  // 「数据已回滚、台账仍 applied」的半状态，或与另一个实例的启动迁移并发。
+  return withMigrationTransaction(db, async (txDb) => {
+    const tx = txDb as Db;
+    const applied = await getAppliedMigrations(tx);
+    if (!applied.has(version)) {
+      throw new Error(`版本 ${version} 尚未应用，拒绝执行回滚`);
+    }
+    const result = await entry.rollback(tx);
+    if (tx.dialect === "pg" && tx.pg) {
+      await tx.pg.query("DELETE FROM _schema_migrations WHERE version = $1", [version]);
+    } else if (tx.sqlite) {
+      tx.sqlite.prepare("DELETE FROM _schema_migrations WHERE version = ?").run(version);
+    }
+    return result;
+  });
 }

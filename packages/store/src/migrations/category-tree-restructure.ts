@@ -13,7 +13,8 @@
  *    否则第 4 步的删根守卫会被子类挡住、恒不命中（DP-05）。
  *    只搬仍挂在被并根下的叶子；目标根不在库里、或叶子已被人改到别处的，
  *    跳过不强搬（删根守卫继续拦住旧根，留待播种收敛）。
- * 4. 删除 5 个空根（运维与安全/数据与分析/学术科研/公共服务/游戏电竞）：
+ * 4. 删除 5 个空根（运维与安全/数据与分析/学术科研/公共服务/游戏电竞）——
+ *    顺序与回滚相反：回滚先补根、再搬叶（见 rollbackCategoryTreeRestructure）：
  *    逐个复核 0 子类、0 站点引用、0 related_categories 引用、0 category_remaps
  *    引用，全部为 0 才删；任一不为 0 跳过该根（不强删、不搬站）。
  *
@@ -26,7 +27,8 @@
  * 本迁移的原分类守卫按深审落地后的类别写；无 #297 的库里少数站守卫不命中
  * 跳过，不会误迁（深审迁移合入后需人工复核未命中清单）。
  *
- * 回滚：rollbackCategoryTreeRestructure 反向迁移站点、删空新叶、补回 5 根行；
+ * 回滚：rollbackCategoryTreeRestructure 反向迁移站点、删空新叶、补回 5 根行、
+ * 再把 47 叶搬回原根（DS-06：旧回滚缺反向搬叶，回滚后叶子仍挂合并根）；
  * 实况回滚以整库快照为准（停服务后覆盖 data/navhub.db 再重启）。
  */
 import type { Db } from "../driver.ts";
@@ -291,7 +293,7 @@ export async function migrateCategoryTreeRestructure(db: Db): Promise<void> {
   for (const slug of CATEGORY_TREE_REMOVED_ROOT_SLUGS) await deleteEmptyRoot(db, slug);
 }
 
-/** 回滚：反向迁移站点（to→from 同守卫）、删空新叶、补回 5 根行。实况回滚以整库快照为准。 */
+/** 回滚：反向迁移站点（to→from 同守卫）、删空新叶、补回 5 根行、47 叶搬回原根（DS-06）。实况回滚以整库快照为准。 */
 export async function rollbackCategoryTreeRestructure(db: Db): Promise<void> {
   const now = Date.now();
   const { read, write } = helpers(db);
@@ -311,6 +313,9 @@ export async function rollbackCategoryTreeRestructure(db: Db): Promise<void> {
       [String(leaf.id)],
     );
   }
+  // DS-06：先补回 5 根行，再把 47 叶搬回原根——moveLeavesToMergedRoots 要求
+  // 目标根行存在，顺序反了会全部跳过。旧回滚缺这一步，回滚后叶子仍挂合并根、
+  // 被补回的 5 根是空壳，树处于“正向一半 + 回滚一半”的混合态。
   for (const root of REMOVED_ROOTS) {
     if (await categoryBySlug(read, root.slug)) continue;
     const id = `reg-${root.slug}`;
@@ -332,4 +337,6 @@ export async function rollbackCategoryTreeRestructure(db: Db): Promise<void> {
       ],
     );
   }
+  const reversedMoves = CATEGORY_TREE_LEAF_MOVES.map((m) => ({ leaf: m.leaf, from: m.to, to: m.from }));
+  await moveLeavesToMergedRoots(db, reversedMoves, now);
 }

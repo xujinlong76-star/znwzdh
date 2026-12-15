@@ -27,9 +27,9 @@
 | `packages/core` | 218 | 218 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 262 | 262 | 0 |
-| `scripts` | 376 | 375 | 1 |
+| `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11907** | **5239** | **6667** |
+| **合计** | **11909** | **5241** | **6667** |
 
 ## `根级文件`
 
@@ -4728,11 +4728,11 @@
 | `packages/store/src/index.ts` | 49 |
 | `packages/store/src/jobs-schema.ts` | 48 |
 | `packages/store/src/keyset.ts` | 156 |
-| `packages/store/src/migrate.ts` | 2262 |
+| `packages/store/src/migrate.ts` | 2265 |
 | `packages/store/src/migrations/category-audit-20261202-data.ts` | 552 |
 | `packages/store/src/migrations/category-audit-20261202.ts` | 151 |
 | `packages/store/src/migrations/category-tree-restructure-data.ts` | 331 |
-| `packages/store/src/migrations/category-tree-restructure.ts` | 335 |
+| `packages/store/src/migrations/category-tree-restructure.ts` | 342 |
 | `packages/store/src/migrations/crawl-tasks-indexes.ts` | 35 |
 | `packages/store/src/migrations/drop-useless-20261211.ts` | 211 |
 | `packages/store/src/migrations/events-null-site-idempotency.ts` | 90 |
@@ -4743,7 +4743,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 787 |
+| `packages/store/src/migrations/schema-migrations.ts` | 895 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4921,7 +4921,7 @@
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 704 |
+| `packages/store/test/schema-migrations.test.ts` | 844 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |
@@ -5265,6 +5265,7 @@
 | `scripts/load-baseline.test.ts` | 177 |
 | `scripts/lychee-weekly-report.mjs` | 590 |
 | `scripts/lychee-weekly-report.test.ts` | 343 |
+| `scripts/migrate-rollback.mts` | 51 |
 | `scripts/no-explicit-any-baseline.json` | 138 |
 | `scripts/no-raw-palette-baseline.json` | 286 |
 | `scripts/normalize-tags.mjs` | 583 |
@@ -5276,6 +5277,7 @@
 | `scripts/perf/first-screen.mjs` | 229 |
 | `scripts/perf/first-screen.test.mjs` | 59 |
 | `scripts/pg-check.mts` | 245 |
+| `scripts/pg-cold-start-prebuild.test.ts` | 23 |
 | `scripts/poc-measure/README.md` | 115 |
 | `scripts/poc-measure/fixtures/mru-20-records.json` | 1 |
 | `scripts/poc-measure/lib.mjs` | 110 |
@@ -5300,7 +5302,7 @@
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |
 | `scripts/run-e2e-batches.mjs` | 79 |
-| `scripts/run-pg-suite.mjs` | 201 |
+| `scripts/run-pg-suite.mjs` | 202 |
 | `scripts/run-responsive.mjs` | 40 |
 | `scripts/run.mjs` | 52 |
 | `scripts/run.ps1` | 27 |

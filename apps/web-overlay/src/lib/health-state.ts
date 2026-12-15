@@ -2,10 +2,12 @@
  * ⚠️ 同步副本：实现源头是 `packages/core/src/health-state.ts`，本文件与之逐字一致
  * （除本段说明）。一致性由 `apps/web/test/health-state-parity.test.ts` 锁定。
  *
- * 为什么要复制：Web 生产镜像（docker/Dockerfile.web）**只拷贝 apps/web-overlay/**，
- * 镜像里没有 packages/core。前端直接 import @navhub/core 会让镜像构建 TS2307；
- * 映射到 packages 源码又会在镜像里指向不存在的路径。仓库既有同类处理
- * （category-url.ts / shortlink-target.ts）也是「同构复制 + 用例对齐」。
+ * 为什么要复制（2026-12-07 订正，DEBT-21）：历史原因是 Web 生产镜像只含 overlay、
+ * 镜像里没有 packages/core，前端直接 import @navhub/core 会让镜像构建 TS2307。
+ * 现状：docker/Dockerfile.web 已把 packages/core/src 拷入镜像（供 @navhub/core 解析），
+ * 且 #478 后 overlay 已无 @navhub/core 直接引用——本文件仍保留为同构副本（改动须双侧
+ * 同步），彻底去副本需另立重构（改 import + 撤 parity 测试），不在本次清理内。
+ * 仓库既有同类处理（category-url.ts / shortlink-target.ts）也是「同构复制 + 用例对齐」。
  *
  * 修改顺序：先改 core，再同步到这里，跑 parity 用例。
  */

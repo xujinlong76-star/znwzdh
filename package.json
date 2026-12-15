@@ -106,10 +106,10 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "esbuild": ">=0.28.1",
-    "jsdom": "31.0.1",
+    "jsdom": "31.2.0",
     "turbo": "^2.11.14",
     "typescript": "5.9.3",
     "typescript7": "npm:typescript@7.0.2",

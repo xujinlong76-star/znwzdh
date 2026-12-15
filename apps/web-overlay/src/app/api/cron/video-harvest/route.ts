@@ -50,6 +50,13 @@ async function handleCronTrigger(request: Request) {
   const dryRun = searchParams.get('dryRun') === 'true'
   const categoryId = searchParams.get('categoryId') || undefined
   const mode = searchParams.get('mode') || 'hybrid' // 'hybrid' | 'policy' | 'autonomous'
+  if (mode !== 'hybrid' && mode !== 'policy' && mode !== 'autonomous') {
+    // 非法 mode 此前两条管线都不跑却回 success:true（F2-07 静默成功）
+    return NextResponse.json(
+      { error: 'invalid_mode', message: `mode 只接受 hybrid/policy/autonomous，收到: ${mode}` },
+      { status: 400 },
+    )
+  }
   const autoIndexNow = searchParams.get('autoIndexNow') !== 'false'
   const siteOrigin = configuredSiteOrigin()
 
@@ -86,6 +93,12 @@ async function handleCronTrigger(request: Request) {
       })
       if (outcome.ok && outcome.report) {
         autonomousReport = outcome.report
+      } else if (outcome.conflict) {
+        // CAS 冲突未落盘此前仍回 success:true（F2-07）：如实 409 可重试
+        return NextResponse.json(
+          { error: 'harvest_conflict', message: '自主采集写冲突未落盘，请重试', retryable: true, attempts: outcome.attempts },
+          { status: 409 },
+        )
       }
     }
 

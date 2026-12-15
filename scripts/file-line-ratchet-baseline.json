@@ -14,7 +14,7 @@
       "batch": "2026-12-14 重钉 2719→2812（+93）：功能增长叠加未接 CI 期间无拦截；重钉冻结现值，后续只降不升；原批次：批六（与 jobs/ 子目录职责切分） / 1215 merge"
     },
     "packages/store/src/repository.ts": {
-      "lines": 2942,
+      "lines": 2941,
       "batch": "2026-12-14 重钉 2795→2811（+16）：功能增长叠加未接 CI 期间无拦截；重钉冻结现值，后续只降不升；原批次：批三（Repository 接口抽取断环） / 1215 merge"
     },
     "apps/web-overlay/src/components/navigation-content.tsx": {
@@ -26,7 +26,7 @@
       "batch": "2026-12-14 重钉 2578→2601（+23）：生成快照随分类登记增长（非手写逻辑）；重钉并标注生成物，拆分无意义，待生成器拆分快照；原批次：批一基线刷新登记（2026-12-06 落地时按 main 实测） / 1215 merge"
     },
     "apps/web-overlay/src/hooks/useFavorites.ts": {
-      "lines": 2455,
+      "lines": 2452,
       "batch": "2026-12-15 重钉 2432→2455（+23）：棘轮进 CI 前队列合入增长（#670 变基轮实测）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：2026-12-14 重钉 2405→2432（+27）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：批六（hook 拆分）"
     },
     "packages/store/src/migrate.ts": {
@@ -70,7 +70,7 @@
       "batch": "2026-12-14 重钉 1985→2021（+36）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期 / 1215 merge"
     },
     "packages/store/src/search.ts": {
-      "lines": 2004,
+      "lines": 2002,
       "batch": "2026-12-15 重钉 2001→2004（+3）：棘轮进 CI 前队列合入增长（#670 变基轮实测）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：2026-12-14 重钉 1757→2001（+244）：接口/检索功能增长（新端点与校验）；重钉冻结，拆分排期见报告；原批次：未排期"
     },
     "apps/web-overlay/src/components/similar-sites-explorer.tsx": {
@@ -106,7 +106,7 @@
       "batch": "2026-12-14 新登记（棘轮进 CI 时实测超阈值未登记）：冻结现值只降不升，拆分排期见 maturity-fix-4 报告 / 1215 merge"
     },
     "apps/web-overlay/src/components/video-content.tsx": {
-      "lines": 1849,
+      "lines": 1848,
       "batch": "2026-12-14 重钉 1673→1756（+83）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期 / 1215 merge"
     },
     "apps/web-overlay/src/components/navigation-card.tsx": {
@@ -278,7 +278,7 @@
       "batch": "2026-12-14 新登记（棘轮进 CI 时实测超阈值未登记）：冻结现值只降不升，拆分排期见 maturity-fix-4 报告 / 1215 merge"
     },
     "apps/api/src/routes/crawl-operations.ts": {
-      "lines": 1200,
+      "lines": 1189,
       "batch": "2026-12-14 新登记（棘轮进 CI 时实测超阈值未登记）：冻结现值只降不升，拆分排期见 maturity-fix-4 报告 / 1215 merge"
     },
     "scripts/dedupe-sites.mjs": {
@@ -292,10 +292,6 @@
     "apps/web-overlay/src/app/admin/jobs/page.tsx": {
       "lines": 1008,
       "batch": "2026-12-14 新登记（棘轮进 CI 时实测超阈值未登记）：冻结现值只降不升，拆分排期见 maturity-fix-4 报告"
-    },
-    "apps/web-overlay/src/app/hot/hot-view.tsx": {
-      "lines": 1003,
-      "batch": "2026-12-14 新登记（棘轮进 CI 时实测超阈值未登记）：冻结现值只降不升，拆分排期见 maturity-fix-4 报告 / 1215 merge"
     },
     "apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx": {
       "lines": 1002,

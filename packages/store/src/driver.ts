@@ -241,7 +241,7 @@ CREATE TABLE IF NOT EXISTS comparison_snapshot_shares (
   slug TEXT NOT NULL UNIQUE,
   published_fields TEXT NOT NULL,
   published_json TEXT NOT NULL,
-  status TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'published',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -1097,15 +1097,8 @@ CREATE INDEX IF NOT EXISTS sites_source_status_idx ON sites(source, status);
 -- DDL 先于 migrateColumns 执行会 "no such column" 导致整个 exec 失败。
 -- 由 migrateSiteIndexes 在列迁移后创建（与 url 部分索引同理）。
 
--- pg_trgm 让 LIKE '%关键词%' 也能走索引（中文子串检索的关键）
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
--- 裸列索引服务 ILIKE 场景（fts-pg 标题加权、收藏/插件搜索）。
-CREATE INDEX IF NOT EXISTS sites_title_trgm_idx ON sites USING gin (title gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS sites_desc_trgm_idx ON sites USING gin (description gin_trgm_ops);
--- 检索 exact 通道谓词是 lower(title) / lower(coalesce(description,'')) LIKE，
--- 表达式必须逐字匹配才走索引；只建裸列索引时该通道会退化为全表扫描。
-CREATE INDEX IF NOT EXISTS sites_title_lower_trgm_idx ON sites USING gin (lower(title) gin_trgm_ops);
-CREATE INDEX IF NOT EXISTS sites_desc_lower_trgm_idx ON sites USING gin (lower(coalesce(description, '')) gin_trgm_ops);
+-- pg_trgm 扩展与 trgm 索引不在主批 DDL 内：托管 PG 无扩展权限时
+-- 整批回滚绑架启动（F1-11），改由 applyPgTrgmBestEffort 单独尽力而为。
 
 CREATE TABLE IF NOT EXISTS tags (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, slug TEXT NOT NULL,
@@ -1191,7 +1184,7 @@ CREATE TABLE IF NOT EXISTS comparison_snapshot_shares (
   slug TEXT NOT NULL UNIQUE,
   published_fields TEXT NOT NULL,
   published_json TEXT NOT NULL,
-  status TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'published',
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL
 );
@@ -2095,6 +2088,13 @@ export async function openDb(config: {
     await migrateColumns(db);
 
     await pool.query(DDL_PG);
+  }
+
+  // pg_trgm 尽力而为（F1-11）：失败只降级全表扫描，不绑架启动。
+  try {
+    await pool.query("CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE INDEX IF NOT EXISTS sites_title_trgm_idx ON sites USING gin (title gin_trgm_ops); CREATE INDEX IF NOT EXISTS sites_desc_trgm_idx ON sites USING gin (description gin_trgm_ops); CREATE INDEX IF NOT EXISTS sites_title_lower_trgm_idx ON sites USING gin (lower(title) gin_trgm_ops); CREATE INDEX IF NOT EXISTS sites_desc_lower_trgm_idx ON sites USING gin (lower(coalesce(description, '')) gin_trgm_ops)");
+  } catch (err) {
+    console.warn("[driver] pg_trgm 不可用，子串检索降级全表扫描:", err instanceof Error ? err.message : String(err));
   }
 
   // 同 sqlite 分支的结构修复：无条件跑幂等列迁移，兜住版本化迁移记账后新增的列。

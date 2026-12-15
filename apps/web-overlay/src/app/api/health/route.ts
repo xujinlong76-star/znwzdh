@@ -20,10 +20,11 @@
  *  - 中枢探测结果缓存 15s（与中枢自身 `cache: {maxAge: 15}` 同频），并如实标注
  *    `fromCache`：监控轮询打到这个端点时不该每次都放大成一次上游请求。
  *
- * 公开面收敛（docs/AUDIT-2026-10-20-PASS3 对「探针即门牌」的同类问题）：中枢基址、
- * 运行模式、能力位与 Node 版本只回带给携带 `x-navhub-internal-token` 的调用方；
- * 匿名调用只拿到 ok / degraded / 延迟 / 通用原因。未配置 `NAVHUB_INTERNAL_TOKEN`
- * 时**任何人**都拿不到明细（与限流豁免层同样的「零豁免默认」）。
+ * 公开面收敛（2026-12-14 成熟度评估 E 线收紧）：匿名调用只拿到 `ok` / `status`
+ * 与构建标识 `build`（#682 部署核对，匿名可见）——uptime、hub 延迟/原因/探测
+ * 时刻、app/tier/timestamp 一律不外泄。全部明细只回带给携带
+ * `x-navhub-internal-token` 的调用方；未配置 `NAVHUB_INTERNAL_TOKEN` 时
+ * **任何人**都拿不到明细（零豁免默认）。监控探活只依赖匿名面 ok/status。
  */
 import { NextResponse } from 'next/server'
 import { hubGetProbe, type HubProbe } from '@/lib/server/hub'
@@ -41,6 +42,20 @@ const HUB_PROBE_TIMEOUT_MS = 3_000
 const HUB_CACHE_TTL_MS = 15_000
 
 const INTERNAL_TOKEN_HEADER = 'x-navhub-internal-token'
+
+/**
+ * 构建标识（2026-12-14 部署断层拆雷）：部署时注入 NAVHUB_BUILD_SHA
+ * （或 GIT_SHA / SOURCE_COMMIT）与 NAVHUB_VERSION，匿名可见——
+ * 它只回答「线上跑的是哪一版」，结束靠行为指纹反推部署版本的排障方式。
+ * SHA 严格校验为 7–40 位十六进制，注入了杂值时如实给 null，不回传原文。
+ */
+function buildInfo(): { sha: string | null; version: string | null } {
+  const rawSha = (process.env.NAVHUB_BUILD_SHA ?? process.env.GIT_SHA ?? process.env.SOURCE_COMMIT ?? '').trim()
+  const sha = /^[0-9a-f]{7,40}$/i.test(rawSha) ? rawSha.toLowerCase() : null
+  const rawVersion = (process.env.NAVHUB_VERSION ?? '').trim()
+  const version = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/.test(rawVersion) ? rawVersion : null
+  return { sha, version }
+}
 
 interface HubHealthBody {
   mode?: unknown
@@ -118,25 +133,6 @@ function viewFromProbe(probe: HubProbe<HubHealthBody>, latencyMs: number, base: 
   }
 }
 
-/**
- * 生产实际运行的 commit：部署可验证性的唯一机器可读证据。
- * 取值顺序 GIT_SHA → NAVHUB_BUILD_SHA → VERCEL_GIT_COMMIT_SHA，皆无则 unknown（不抛错）。
- * 公开面与既有字段同口径：新值不是秘密，匿名调用即可拿到，否则「部署是否生效」无法一条命令判定；
- * detail=false 给前 8 位（够人工对账），detail=true 给全长（够和 git rev-parse 比对）。
- */
-function buildCommit(): string {
-  for (const key of ['GIT_SHA', 'NAVHUB_BUILD_SHA', 'VERCEL_GIT_COMMIT_SHA'] as const) {
-    const value = (process.env[key] ?? '').trim()
-    if (value) return value
-  }
-  return 'unknown'
-}
-
-// 短 sha：unknown 原样返回，避免回成没意义的缩写
-function shortCommit(commit: string): string {
-  return commit === 'unknown' ? commit : commit.slice(0, 8)
-}
-
 /** 未配置 token = 零豁免：明细对所有人（含本机 curl）都关闭 */
 function allowsDetail(request: Request): boolean {
   const expected = (process.env.NAVHUB_INTERNAL_TOKEN ?? '').trim()
@@ -168,23 +164,24 @@ export async function GET(request: Request) {
   }
 
   const detail = allowsDetail(request)
-  const commit = buildCommit()
   const degraded = !hub.ok
 
+  const status = degraded ? 'degraded' : 'ok'
   return NextResponse.json(
-    {
-      ok: true,
-      app: 'NavSphere',
-      tier: 'web',
-      status: degraded ? 'degraded' : 'ok',
-      timestamp: new Date().toISOString(),
-      uptimeSeconds: uptimeSeconds(),
-      commit: detail ? commit : shortCommit(commit),
-      hub: detail
-        ? hub
-        : { ok: hub.ok, probe: hub.probe, latencyMs: hub.latencyMs, reason: hub.reason, probedAt: hub.probedAt, fromCache: hub.fromCache },
-      ...(detail ? { node: process.version, detail: true } : {}),
-    },
+    detail
+      ? {
+          ok: true,
+          app: 'NavSphere',
+          tier: 'web',
+          status,
+          timestamp: new Date().toISOString(),
+          uptimeSeconds: uptimeSeconds(),
+          build: buildInfo(),
+          hub,
+          node: process.version,
+          detail: true,
+        }
+      : { ok: true, status, build: buildInfo() },
     {
       status: degraded && params.get('strict') === '1' ? 503 : 200,
       headers: { 'Cache-Control': 'no-store' },

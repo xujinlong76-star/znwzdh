@@ -27,7 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // 解析命令行：位置参数为样本 JSON（默认 scripts/fixtures/search-eval.sample.json），--k 取前 K 条，--json 输出 JSON。
 function parseArgs(argv: string[]) {
-  const args = { file: "scripts/fixtures/search-eval.sample.json", k: 10, json: false };
+  const args = { file: "scripts/fixtures/search-eval.sample.json", k: undefined as number | undefined, json: false };
   let explicitK = false;
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -103,7 +103,12 @@ try {
   process.exit(1);
 }
 
-const k = args.k ?? (!Array.isArray(container) ? container?.k : undefined) ?? 10;
+const fixtureK = !Array.isArray(container) ? container?.k : undefined;
+const k = args.k ?? fixtureK ?? 10;
+if (!Number.isSafeInteger(k) || k <= 0) {
+  console.error("评测 k 必须是正整数");
+  process.exit(1);
+}
 const aggregate = evaluateSearch(cases, k);
 
 if (args.json) {

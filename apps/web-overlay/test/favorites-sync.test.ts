@@ -25,6 +25,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { syncFavoritesToCloud, applyFavoriteDelta } from "../src/hooks/useFavorites";
 import { mergeCloudFavorites } from "../src/lib/favorites-merge";
+import { restoreFavoriteTrashBatch } from "../src/lib/navhub-api/favorites";
 import type { HubFavoriteSyncItem } from "../src/lib/navhub-api";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -330,6 +331,60 @@ describe("匿名用户：保持逐条通道（新端点只给登录态）", () =
     expect(r.nextItems).toBeNull();
     expect(calls.length).toBe(1);
   });
+
+  it("本地已删除的匿名脏条目先向云端 DELETE，成功后才清除脏标记", async () => {
+    installStorage({
+      "navhub.anonId": "anon-11111111-2222-3333-4444-555555555555",
+      "navhub.favorites.v1": localItems([]),
+      [DIRTY_KEY]: JSON.stringify(["gone"]),
+    })
+    const { syncFavoritesToCloud: sync } = await mountedModule()
+    const calls = stubFetch([200, 200], { 200: EMPTY_CLOUD })
+    const result = await sync()
+    expect(result.ok).toBe(true)
+    expect(calls.map((call) => call.method)).toEqual(["DELETE", "GET"])
+    expect(calls[0]?.url).toContain("/api/hub/favorites/gone")
+    expect(JSON.parse(lastStore[DIRTY_KEY] ?? "[]")).toEqual([])
+    expect(result.nextItems).toEqual([])
+  })
+
+  it("匿名 DELETE 失败时保留脏标记，不能把未确认删除当成已同步", async () => {
+    installStorage({
+      "navhub.anonId": "anon-11111111-2222-3333-4444-555555555555",
+      "navhub.favorites.v1": localItems([]),
+      [DIRTY_KEY]: JSON.stringify(["gone"]),
+    })
+    const { syncFavoritesToCloud: sync } = await mountedModule()
+    const calls = stubFetch([503])
+    const result = await sync()
+    expect(result.ok).toBe(false)
+    expect(result.nextItems).toBeNull()
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.method).toBe("DELETE")
+    expect(JSON.parse(lastStore[DIRTY_KEY] ?? "[]")).toEqual(["gone"])
+  })
+
+  it("旧站点 ID 的脏标记映射到仍存在的 canonical 收藏，不误删且保留备注", async () => {
+    const oldId = "nav-03b44480b539"
+    const canonicalId = "nav-6f5f8bed5bfb"
+    installStorage({
+      "navhub.anonId": "anon-11111111-2222-3333-4444-555555555555",
+      "navhub.favorites.v1": JSON.stringify([{ siteId: canonicalId, title: "Pixlr", href: "https://pixlr.com/remove-background/", createdAt: 1, folderId: "folder-1", note: "保留这条备注", tags: ["抠图"] }]),
+      [DIRTY_KEY]: JSON.stringify([oldId]),
+    })
+    const { syncFavoritesToCloud: sync } = await mountedModule()
+    const calls = stubFetch([200, 200, 200], { 200: EMPTY_CLOUD })
+    const result = await sync()
+    expect(result.ok).toBe(true)
+    expect(calls.map((call) => call.method)).toEqual(["POST", "PATCH", "GET"])
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false)
+    expect(calls[1]?.url).toContain(canonicalId)
+    expect(calls[1]?.body).toContain("保留这条备注")
+    expect(calls[1]?.body).toContain("folder-1")
+    expect(calls[1]?.body).toContain("抠图")
+    expect(JSON.parse(lastStore[DIRTY_KEY] ?? "[]")).toEqual([])
+  })
+
 
   it("推送成功但拉取失败：cloud 必须是 null（失败 ≠ 云端没有收藏）", async () => {
     anonUser(["a"]);
@@ -1038,5 +1093,20 @@ describe('下线迁移双行去重：增量同步（2026-11-30 19:22 轮）', ()
     )
     expect(tombstoned).toHaveLength(1)
     expect(tombstoned[0]?.siteId).toBe(NEW_ID)
+  })
+})
+
+
+describe("回收站批量恢复 API：跨 200 条分片失败可见", () => {
+  it("首批成功、下一批失败时返回已恢复项和全部未处理项", async () => {
+    const ids = Array.from({ length: 201 }, (_, i) => `site-${i}`)
+    const firstBatch = JSON.stringify({ restored: ids.slice(0, 200), failed: [] })
+    const calls = stubFetch([200, 503], { 200: firstBatch })
+    const result = await restoreFavoriteTrashBatch(ids)
+    expect(calls).toHaveLength(2)
+    expect(result?.restored).toHaveLength(200)
+    expect(result?.failed).toEqual([
+      { siteId: "site-200", error: "云端请求失败，本批次及后续条目尚未处理" },
+    ])
   })
 })

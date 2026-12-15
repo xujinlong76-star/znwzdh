@@ -1,0 +1,85 @@
+name: health-probe
+
+# 监控告警最小闭环（2026-12-14 成熟度评估 E 线）：此前采集因缺密钥停摆约
+# 6 天靠人工发现、首页崩溃靠用户手机端发现——没有外部探活就没有告警。
+# 本 workflow 每 30 分钟做两件事，任一失败自动开/更新 issue（去重靠标题）：
+#   1. 线上 /api/health 匿名面探活（scripts/health-probe.mjs，只认 ok/status）；
+#   2. 采集新鲜度：video-harvest 最近一次成功运行距今是否超过 48 小时。
+# 恢复后不自动关 issue：由维护者确认恢复再关，避免抖动反复开关。
+# 目标地址可用仓库变量 HEALTH_PROBE_URL 覆盖（默认生产站）。
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: read
+
+concurrency:
+  group: health-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+
+      - name: Probe production health
+        id: health
+        env:
+          HEALTH_PROBE_URL: ${{ vars.HEALTH_PROBE_URL }}
+        run: |
+          set +e
+          node scripts/health-probe.mjs --url "${HEALTH_PROBE_URL:-https://58q8.com/api/health}" --retries 3 | tee /tmp/health-probe.json
+          echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - name: Check harvest freshness
+        id: harvest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          last_success=$(gh run list --workflow video-harvest.yml --status success --limit 1 --json createdAt --jq '.[0].createdAt // empty')
+          if [ -z "$last_success" ]; then
+            echo "video-harvest 无成功运行记录" | tee /tmp/harvest-freshness.txt
+            echo "exit_code=1" >> "$GITHUB_OUTPUT"
+          else
+            age_hours=$(( ( $(date +%s) - $(date -d "$last_success" +%s) ) / 3600 ))
+            echo "video-harvest 最近成功: $last_success（约 ${age_hours} 小时前）" | tee /tmp/harvest-freshness.txt
+            if [ "$age_hours" -gt 48 ]; then
+              echo "exit_code=1" >> "$GITHUB_OUTPUT"
+            else
+              echo "exit_code=0" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+      - name: Open or update alert issue
+        if: steps.health.outputs.exit_code != '0' || steps.harvest.outputs.exit_code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEALTH_EXIT: ${{ steps.health.outputs.exit_code }}
+          HARVEST_EXIT: ${{ steps.harvest.outputs.exit_code }}
+        run: |
+          set -euo pipefail
+          title="[告警] 线上健康/采集异常（health-probe）"
+          body=$(printf '探活失败自动开单（%s UTC）。\n\n- health 探活退出码: %s\n- 采集新鲜度退出码: %s\n- 运行记录: %s/%s/actions/runs/%s\n\n```json\n%s\n```\n\n```\n%s\n```\n\n恢复后请确认线上 /api/health 正常、采集恢复，再手动关闭本单。\n' \
+            "$(date -u +%FT%TZ)" "$HEALTH_EXIT" "$HARVEST_EXIT" \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" \
+            "$(cat /tmp/health-probe.json 2>/dev/null || echo '{}')" \
+            "$(cat /tmp/harvest-freshness.txt 2>/dev/null || echo '')")
+          existing=$(gh issue list --state open --search "in:title health-probe" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+          exit 1

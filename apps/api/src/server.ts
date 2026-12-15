@@ -1,9 +1,7 @@
 /**
  * NavHub 中枢服务（Fastify）——装配与横切关注点。
  *
- * 业务路由已按域拆分至 ./routes/*.ts（升级改造方案 P1-3：原 2600+ 行单体按域拆为
- * 24 个路由插件 + shared/metrics，行为逐字节一致，OpenAPI 由 onRoute hook 同源收集，
- * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 71 个路由插件，截至 2026-12-07；2026-12-11 无用功能整删移除 news/agents 两个插件，现 69 个路由插件）。
+ * 业务路由已按域拆分至 ./routes/*.ts（P1-3 拆分，OpenAPI 由 onRoute hook 同源收集，register 顺序即原路由顺序；现 70 个路由插件）。
  * 本文件只保留：
  *   - Fastify 实例与横切插件装配（cors / rate-limit）
  *   - 指标采集 hook（数据与文本渲染在 ./metrics.ts）
@@ -61,6 +59,7 @@ import { taxonomyRoutes } from "./routes/taxonomy.ts";
 import { collectionRoutes } from "./routes/collections.ts";
 import { recipeRoutes } from "./routes/recipes.ts";
 import { visualRoutes } from "./routes/visual.ts";
+import { aliasRoutes } from "./routes/aliases.ts";
 import { favoriteRoutes } from "./routes/favorites.ts";
 import { publicPageRoutes } from "./routes/public-pages.ts";
 import { customSiteRoutes } from "./routes/custom-sites.ts";
@@ -1166,6 +1165,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(collectionRoutes, { ctx });
   await app.register(recipeRoutes, { ctx });
   await app.register(visualRoutes, { ctx });
+  await app.register(aliasRoutes, { ctx });
   await app.register(favoriteRoutes, { ctx });
   await app.register(publicPageRoutes, { ctx });
   await app.register(customSiteRoutes, { ctx });

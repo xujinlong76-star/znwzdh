@@ -16,10 +16,16 @@ export const BRIEF_FRESHNESS_MS = 48 * 3600 * 1000
  * 4 天前的简报（2026-12-12 实查快讯停更）熔断隐藏。非法日期一律不新鲜。
  */
 export function isBriefFresh(dateKey: string, now: number = Date.now()): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey)
+  if (!m) return false
   const generatedAt = Date.parse(`${dateKey}T00:00:00+08:00`)
   if (!Number.isFinite(generatedAt)) return false
-  return now - generatedAt <= BRIEF_FRESHNESS_MS
+  // 非法日历日（如 2026-02-31）Date.parse 会滚动到次月，往返校验拒绝；
+  // 未来日期的简报不算新鲜（时钟/数据错误时不冒充今日）。
+  const back = new Date(generatedAt + 8 * 3600 * 1000)
+  if (back.getUTCFullYear() !== Number(m[1]) || back.getUTCMonth() + 1 !== Number(m[2]) || back.getUTCDate() !== Number(m[3])) return false
+  const age = now - generatedAt
+  return age >= 0 && age <= BRIEF_FRESHNESS_MS
 }
 
 /**

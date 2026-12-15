@@ -32,14 +32,15 @@ import {
   latestEpisodeText,
 } from "@/lib/drama-watch-stats";
 import { buildDramaMigration } from "@/lib/drama-watch-migration";
+import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 import {
   countUnifiedDramasForSite,
   filterUnifiedDramas,
   groupSequels,
   sequelLinksFor,
-  sortUnifiedGrid,
   unifiedEpisodeText,
-  unifiedGenreOptions,
+  sortUnifiedGridMixed,
+  unifiedGenreOptionsAllFormats,
   type UnifiedDrama,
   type UnifiedFormatFilter,
 } from "@/lib/drama-unified";
@@ -244,8 +245,15 @@ export function progressTimeMeta(entry: WatchEntry, now: Date): string | null {
   return `上次进度 ${formatRelativeTime(ts, now.getTime())}`;
 }
 
-export function DramaContent({ sites }: { sites: DramaSite[] }) {
-  const unified = useDramaUnified();
+export function DramaContent({
+  sites,
+  initialUnified,
+}: {
+  sites: DramaSite[];
+  /** SSR 预取的统一快照：有则首屏真渲染，无则客户端取数/诚实空态 */
+  initialUnified?: DramaUnifiedResponse | null;
+}) {
+  const unified = useDramaUnified(initialUnified);
   const unifiedItems = unified.kind === "ready" ? unified.data.items : [];
   const snapshotDate = unified.kind === "ready" ? unified.data.snapshotDate : null;
 
@@ -349,7 +357,9 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
 
   // 题材 chips：只计主网格（热门剧真人区）的题材——点任意 chip，
   // 主网格结果数与 chip 数字一致（统一 JSON 版，见 lib/drama-unified）。
-  const genreOptions = useMemo(() => unifiedGenreOptions(unifiedItems), [unifiedItems]);
+  // 题材计数全形态（D2#12）：chip 数字须等于点开后真人+漫剧可见条数，
+  // unifiedGenreOptions 只计真人会少报；此处按全量重算计数，题材集不变。
+  const genreOptions = useMemo(() => unifiedGenreOptionsAllFormats(unifiedItems), [unifiedItems]);
   const sequelGroups = useMemo(() => groupSequels(unifiedItems), [unifiedItems]);
 
   const filtering = query.trim() !== "" || genre !== "" || format !== "all";
@@ -357,7 +367,9 @@ export function DramaContent({ sites }: { sites: DramaSite[] }) {
     () => filterUnifiedDramas(unifiedItems, query, genre, format),
     [unifiedItems, genre, query, format],
   );
-  const gridSorted = useMemo(() => sortUnifiedGrid(gridFiltered), [gridFiltered]);
+  // 混排口径（D2#12）：heat 与 search_index 量纲不同不直接比大小——
+  // 按各自榜内 rank 分位归一后混排，无榜单条目殿后按剧名。
+  const gridSorted = useMemo(() => sortUnifiedGridMixed(gridFiltered), [gridFiltered]);
   const liveFiltered = useMemo(
     () => gridSorted.filter((d) => d.format === "live_action"),
     [gridSorted],

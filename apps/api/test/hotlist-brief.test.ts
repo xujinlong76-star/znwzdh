@@ -334,6 +334,7 @@ describe("正点版任务语义", () => {
   it("daily_brief 任务强制重组：凌晨抢先生成的早期版会被覆盖，不冻结一整天", async () => {
     const today = briefDateKey(Date.now());
     // 模拟凌晨被请求抢先生成的早期版（哨兵开场白）
+    await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [today]);
     await ctx.repo.upsertDailyBrief({
       date: today,
       generatedAt: 1,
@@ -355,6 +356,7 @@ describe("凌晨抢跑版自愈", () => {
   it("05:00 前生成的早期版在 05:00 后首次被读到时重生成", async () => {
     const today = briefDateKey(Date.now());
     const cutoff = briefRegenerateCutoffMs(today);
+    await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [today]);
     await ctx.repo.upsertDailyBrief({
       date: today,
       generatedAt: cutoff - 3_600_000,
@@ -363,7 +365,7 @@ describe("凌晨抢跑版自愈", () => {
       payload: JSON.stringify({ date: today, hotPicks: [], newSitesScope: "recent", newSites: [] }),
     });
     const brief = await getOrGenerateTodayBrief(ctx, {
-      now: new Date(cutoff + 3_600_000),
+      now: new Date(Math.max(cutoff + 3_600_000, Date.now())),
       openingCaller: async () => null,
     });
     expect(brief.generatedAt).toBeGreaterThanOrEqual(cutoff);
@@ -374,6 +376,7 @@ describe("凌晨抢跑版自愈", () => {
   it("05:00 后生成的版在 05:00 后不再重生成", async () => {
     const today = briefDateKey(Date.now());
     const cutoff = briefRegenerateCutoffMs(today);
+    await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [today]);
     await ctx.repo.upsertDailyBrief({
       date: today,
       generatedAt: cutoff + 3_600_000,
@@ -392,6 +395,7 @@ describe("凌晨抢跑版自愈", () => {
   it("05:00 前读到早期版不提前重生成", async () => {
     const today = briefDateKey(Date.now());
     const cutoff = briefRegenerateCutoffMs(today);
+    await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [today]);
     await ctx.repo.upsertDailyBrief({
       date: today,
       generatedAt: cutoff - 3_600_000,
@@ -454,7 +458,7 @@ describe("开场白锚定校验", () => {
     });
     expect(brief.openingMode).toBe("template");
     const anchored = await generateDailyBrief(ctx, {
-      now: new Date(Date.now() - 3 * 86_400_000),
+      now: new Date(),
       openingCaller: async () => "早上好喵，商场看中羽绒服网上便宜一千正热着呢，今日简报来啦",
     });
     expect(anchored.openingMode).toBe("ai");

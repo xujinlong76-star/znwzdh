@@ -28,6 +28,7 @@ import {
   CrawlModerationPolicyInputSchema,
 } from "../crawl-moderation-policy.ts";
 import { sendError } from "../error-envelope.ts";
+import { buildCrawlObservability, loadCrawlObservabilityRows, summarizeAiModeration } from "./crawl-overview.ts";
 
 /** 对正式金标集做稳定抽样：相同数据集重复运行时选中相同样本。 */
 export function selectGoldEvaluationSample<T extends Record<string, unknown>>(rows: readonly T[], limit = 20): T[] {
@@ -185,7 +186,8 @@ function moderationEvidenceOf(evidence: Record<string, unknown>): Record<string,
 export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
   app.get("/api/admin/crawl/overview", { config: { scope: "admin", cache: { maxAge: 0 } } }, async () => {
-    const [tasks, sources, candidates, hosts, recent, moderationRows, ledgerCounts, overturnedRows] = await Promise.all([
+    const nowMs = Date.now();
+    const [tasks, sources, candidates, hosts, recent, moderationRows, ledgerCounts, overturnedRows, observabilityRows] = await Promise.all([
       ctx.repo.raw("SELECT status, COUNT(*) AS total FROM crawl_tasks GROUP BY status"),
       ctx.repo.raw("SELECT enabled, COUNT(*) AS total FROM crawl_sources GROUP BY enabled"),
       ctx.repo.raw("SELECT status, COUNT(*) AS total FROM site_discovery_candidates GROUP BY status"),
@@ -194,6 +196,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       ctx.repo.raw("SELECT evidence_json FROM site_discovery_candidates WHERE updated_at >= ? ORDER BY updated_at DESC LIMIT 1000", [Date.now()-24*60*60_000]),
       ctx.repo.raw("SELECT decision_source, COUNT(*) AS total FROM crawl_ai_moderation_decisions WHERE created_at >= ? GROUP BY decision_source", [Date.now()-24*60*60_000]),
       ctx.repo.raw("SELECT COUNT(DISTINCT ai.candidate_id) AS total FROM crawl_ai_moderation_decisions ai JOIN crawl_ai_moderation_decisions human ON human.candidate_id = ai.candidate_id AND human.decision_source = 'human' AND human.created_at > ai.created_at WHERE ai.decision_source = 'ai' AND ai.verdict IS NOT NULL AND ((ai.verdict = 'auto_approve' AND human.verdict <> 'approve') OR (ai.verdict = 'reject' AND human.verdict <> 'reject')) AND ai.created_at >= ?", [Date.now()-30*24*60*60_000]),
+      loadCrawlObservabilityRows((sql, params) => ctx.repo.raw(sql, params), nowMs),
     ]);
     const countMap = (rows: Array<Record<string, unknown>>, key: string) =>
       Object.fromEntries(rows.map(row => [String(row[key]), Number(row.total ?? 0)]));
@@ -201,24 +204,9 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const sourceCounts = countMap(sources, "enabled");
     const candidateCounts = countMap(candidates, "status");
     const recentCounts = countMap(recent, "status");
-    const aiModeration = { windowHours: 24, sampleSize: moderationRows.length, completed: 0, errors: 0, quotaBlocked: 0,
-      verdicts: { auto_approve: 0, reject: 0, manual_review: 0 } };
-    for (const row of moderationRows) {
-      try {
-        const evidence = JSON.parse(String(row.evidence_json ?? "{}")) as Record<string, unknown>;
-        const ai = evidence.aiModeration && typeof evidence.aiModeration === "object"
-          ? evidence.aiModeration as Record<string, unknown> : null;
-        if (!ai) continue;
-        if (ai.status === "completed") {
-          aiModeration.completed++;
-          if (ai.verdict === "auto_approve" || ai.verdict === "reject" || ai.verdict === "manual_review") {
-            aiModeration.verdicts[ai.verdict]++;
-          }
-        } else if (ai.status === "error") aiModeration.errors++;
-        else if (ai.status === "quota_blocked") aiModeration.quotaBlocked++;
-      } catch { /* 坏证据不影响运营总览 */ }
-    }
+    const aiModeration = summarizeAiModeration(moderationRows);
     const ledger = Object.fromEntries(ledgerCounts.map(row => [String(row.decision_source), Number(row.total ?? 0)]));
+    const observability = buildCrawlObservability(observabilityRows, sourceCounts, nowMs);
     const totalTasks = Object.values(taskCounts).reduce((a,b)=>a+b,0);
     const finished = (taskCounts.done ?? 0) + (taskCounts.dead_letter ?? 0) + (taskCounts.hold_for_review ?? 0);
     return {
@@ -232,6 +220,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       last24Hours: recentCounts,
       aiModeration: { ...aiModeration, ledger24h: ledger, humanOverturns30d: Number(overturnedRows[0]?.total ?? 0) },
       busiestHosts: hosts.map(row => ({ host: String(row.host), tasks: Number(row.total) })),
+      ...observability,
     };
   });
 

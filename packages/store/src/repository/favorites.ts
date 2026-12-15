@@ -622,12 +622,22 @@ export async function listTrashedFavorites(
   repo: Repository,
   userId: string,
   limit = 200,
+  offset = 0,
 ): Promise<FavoriteRecord[]> {
   const rows = await repo.raw(
-    "SELECT * FROM favorites WHERE user_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT ?",
-    [userId, Math.max(1, Math.min(500, Math.trunc(limit) || 200))],
+    "SELECT * FROM favorites WHERE user_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC, site_id ASC LIMIT ? OFFSET ?",
+    [userId, Math.max(1, Math.min(500, Math.trunc(limit) || 200)), Math.min(10000, Math.max(0, Math.trunc(offset) || 0))],
   );
   return rows.map(rowToFavorite);
+}
+
+/** 回收站真实总数（D2#5：total 不再拿页长冒充） */
+export async function countTrashedFavorites(repo: Repository, userId: string): Promise<number> {
+  const rows = await repo.raw(
+    "SELECT COUNT(*) AS c FROM favorites WHERE user_id = ? AND deleted_at IS NOT NULL",
+    [userId],
+  );
+  return Number(rows[0]?.c ?? 0);
 }
 
 /** 读单条墓碑（恢复/彻底删除先确认它确实在回收站里） */

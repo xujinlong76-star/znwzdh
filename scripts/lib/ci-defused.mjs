@@ -367,9 +367,10 @@ export const DEFUSED_GATES = [
   {
     job: "verify-gates",
     reporterStepId: "defused-gates",
-    // R-06：无 pnpm install（四步皆纯 node 脚本，零依赖）；行数棘轮暂不接线（见 ci.yml 注释）。
+    // R-06：无 pnpm install（五步皆纯 node 脚本，零依赖）；行数棘轮 2026-12-14 接线。
     env: [],
     gates: [
+      { id: "file-line-ratchet", label: "文件行数棘轮（check-file-line-ratchet）" },
       { id: "boundaries", label: "依赖边界（check-import-boundaries）" },
       { id: "docs-metrics", label: "文档数字一致性（gen-docs-metrics --check）" },
       { id: "file-index", label: "文档文件索引一致性（gen-file-index --check）" },

@@ -19,14 +19,38 @@ import { rowToDailyBrief, rowToHotlistEntry, rowToHotlistSource } from "./dialec
  *   不在请求路径上现算；个性化部分（在追提醒）不进这张表，按用户现算。
  */
 
-/** 一次成功抓取后整表替换该源的条目，并把源状态置 ok */
+/**
+ * 一次成功抓取后整表替换该源的条目，并把源状态置 ok。
+ *
+ * 缩水守卫（F2-10）：部分解析成功（条目骤减）此前整表替换标 ok，
+ * 好榜被半截榜覆盖。存量 ≥10 条且新榜 <50% 时抛错，调用方标
+ * failed 保留旧榜；空榜同理。单调守卫：fetchedAt 早于现 last_ok_at
+ * 的并发旧刷新直接跳过，不覆盖新榜。返回是否真正落盘。
+ */
 export async function replaceHotlistSource(
   repo: Repository,
   source: string,
   items: Array<Omit<HotlistEntryRecord, "source" | "fetchedAt">>,
   fetchedAt: number,
-): Promise<void> {
+): Promise<boolean> {
+  if (items.length === 0) {
+    throw new Error(`热榜源 ${source} 解析出 0 条，拒绝整表替换`);
+  }
+  let applied = false;
   await repo.withTransaction(async () => {
+    const existing = (await repo.raw(
+      "SELECT status, last_ok_at, item_count FROM hotlist_sources WHERE source = ? LIMIT 1",
+      [source],
+    ))[0];
+    const existingCount = Number(existing?.item_count ?? 0);
+    const lastOkAt = existing?.last_ok_at == null ? null : Number(existing.last_ok_at);
+    if (lastOkAt !== null && fetchedAt < lastOkAt) return;
+    if (existingCount >= 10 && items.length < existingCount * 0.5) {
+      throw new Error(
+        `热榜源 ${source} 条目缩水 ${existingCount}→${items.length}（<50%），疑似部分解析，保留旧榜`,
+      );
+    }
+    applied = true;
     await repo.run("DELETE FROM hotlist_entries WHERE source = ?", [source]);
     for (const item of items) {
       await repo.run(
@@ -45,6 +69,7 @@ export async function replaceHotlistSource(
       [source, fetchedAt, fetchedAt, items.length],
     );
   });
+  return applied;
 }
 
 /** 抓取失败：条目原样保留（降级读缓存），只更新源状态与失败原因 */
@@ -59,7 +84,8 @@ export async function markHotlistSourceFailed(
      VALUES (?, 'failed', NULL, ?, ?, 0)
      ON CONFLICT(source) DO UPDATE SET
        status = 'failed', last_attempt_at = excluded.last_attempt_at,
-       last_error = excluded.last_error`,
+       last_error = excluded.last_error
+     WHERE excluded.last_attempt_at >= hotlist_sources.last_attempt_at`,
     [source, attemptedAt, error.slice(0, 500)],
   );
 }
@@ -85,14 +111,17 @@ export async function listAllHotlistEntries(repo: Repository): Promise<HotlistEn
   return rows.map(rowToHotlistEntry);
 }
 
-// 保存 / 更新当日简报（按 date UPSERT）
+// 保存 / 更新当日简报（按 date UPSERT，单调守卫 F2-09）：并发组版
+// 时旧 generatedAt 不得覆盖新版（此前无守卫，先完成的新版会被后
+// 落盘的旧版倒退覆盖）。
 export async function upsertDailyBrief(repo: Repository, brief: DailyBriefRecord): Promise<void> {
   await repo.run(
     `INSERT INTO daily_briefs (date, generated_at, opening, opening_mode, payload)
      VALUES (?,?,?,?,?)
      ON CONFLICT(date) DO UPDATE SET
        generated_at = excluded.generated_at, opening = excluded.opening,
-       opening_mode = excluded.opening_mode, payload = excluded.payload`,
+       opening_mode = excluded.opening_mode, payload = excluded.payload
+     WHERE excluded.generated_at >= daily_briefs.generated_at`,
     [brief.date, brief.generatedAt, brief.opening, brief.openingMode, brief.payload],
   );
 }

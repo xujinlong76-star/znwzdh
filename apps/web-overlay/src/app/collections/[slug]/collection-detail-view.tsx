@@ -11,7 +11,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { safeHref } from '@/lib/safe-url'
 import { coverSiteUrls, getFeaturedEditorial, issueLabel, normalizeSiteUrl, orderUrlsByAct, relatedFeaturedEditorials } from '@/lib/featured-collections';
-import { FAVORITE_COLLECTIONS_KEY, SUBSCRIBED_COLLECTIONS_KEY, markVisited, parseSlugList, toggleSlug, visitProgressLabel, visitedCollectionKey, visitedProgress } from '@/lib/featured-collection-activity';
+import { FAVORITE_COLLECTIONS_KEY, SUBSCRIBED_COLLECTIONS_KEY, markVisited, parseSlugList, toggleSlug, visitProgressLabel, visitedCollectionKey, collectionVisitProgress } from '@/lib/featured-collection-activity';
 import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { fetchCollectionDetail, type HubCollection, type HubCollectionDetailSite } from '@/lib/navhub-api/collections'
@@ -132,7 +132,12 @@ const [visitedSiteIds, setVisitedSiteIds] = useState<string[]>(() => {
 });
 const isCollectionFavorite = editorial ? favoriteSlugs.includes(editorial.slug) : false;
 const isSubscribed = editorial ? subscribedSlugs.includes(editorial.slug) : false;
-const visitProgress = visitedProgress(visitedSiteIds.length, editorial ? orderedSites.length : 0);
+// 进度口径（D2#8）：分母恒为全合集条数（筛选不改变），分子只数现成员交集，
+// 筛到 1 站不再显示 1/1·100%，已移出合集的旧记录也不虚高。
+const visitProgress = collectionVisitProgress(
+  visitedSiteIds,
+  editorial ? sites.map((s) => s.id) : [],
+);
 
 // 收藏/取消收藏当前合集，写本地存储
 const toggleCollectionFavorite = () => {

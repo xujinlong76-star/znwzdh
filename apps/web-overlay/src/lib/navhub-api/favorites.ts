@@ -495,15 +495,17 @@ export interface HubFavoriteTrashItem {
 export interface HubFavoriteTrashList {
   items: HubFavoriteTrashItem[]
   total: number
+  hasMore?: boolean
 }
 
 /** 读云端回收站（墓碑列表，deleted_at 倒序，limit 默认 200） */
 export async function listFavoriteTrash(
   limit = 200,
   onDegraded?: DegradedHandler,
+  offset = 0,
 ): Promise<HubFavoriteTrashList | null> {
   return degrade<HubFavoriteTrashList | null>(null, async () => {
-    const res = await fetch('/api/me/favorites/trash?limit=' + limit, {
+    const res = await fetch('/api/me/favorites/trash?limit=' + limit + '&offset=' + offset, {
       signal: readSignal(undefined),
       headers: { Accept: 'application/json' },
     })
@@ -551,20 +553,34 @@ export async function restoreFavoriteTrashBatch(
   siteIds: string[],
   onDegraded?: DegradedHandler,
 ): Promise<RestoreFavoriteTrashBatchResult | null> {
-  return degrade<RestoreFavoriteTrashBatchResult | null>(null, async () => {
-    const res = await fetch('/api/me/favorites/trash/restore-batch', {
-      method: 'POST',
-      signal: readSignal(undefined),
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ siteIds }),
-    })
-    if (!res.ok) {
-      const detail = await hubServerMessage(res)
-      throw hubError(res.status, detail.message, detail.payload)
+  // 服务端单批上限 200：>200 分片逐批，汇总结果（D2#5 恢复全部不再 400）
+  const restored: string[] = []
+  const failed: Array<{ siteId: string; error: string }> = []
+  for (let i = 0; i < siteIds.length; i += 200) {
+    const chunk = siteIds.slice(i, i + 200)
+    const part = await degrade<RestoreFavoriteTrashBatchResult | null>(null, async () => {
+      const res = await fetch('/api/me/favorites/trash/restore-batch', {
+        method: 'POST',
+        signal: readSignal(undefined),
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ siteIds: chunk }),
+      })
+      if (!res.ok) {
+        const detail = await hubServerMessage(res)
+        throw hubError(res.status, detail.message, detail.payload)
+      }
+      const text = await res.text()
+      return (text ? JSON.parse(text) : { restored: [], failed: [] }) as RestoreFavoriteTrashBatchResult
+    }, onDegraded)
+    if (!part) {
+      if (restored.length === 0 && failed.length === 0) return null
+      failed.push(...siteIds.slice(i).map((siteId) => ({ siteId, error: '云端请求失败，本批次及后续条目尚未处理' })))
+      return { restored, failed }
     }
-    const text = await res.text()
-    return (text ? JSON.parse(text) : { restored: [], failed: [] }) as RestoreFavoriteTrashBatchResult
-  }, onDegraded)
+    restored.push(...part.restored)
+    failed.push(...part.failed)
+  }
+  return { restored, failed }
 }
 
 /** 物理删除单条墓碑（"彻底删除"，无快照可回，调用方必须二次确认） */

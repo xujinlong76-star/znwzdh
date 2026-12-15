@@ -15,6 +15,8 @@ import { Footer } from "@/components/footer";
 import { collectDramaSites, type DramaSite } from "@/lib/drama-sites";
 import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
+import { hubGet } from "@/lib/server/hub";
+import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
@@ -76,6 +78,13 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function DramaPage() {
   const { sites } = await getDramaData();
+  // SSR 预取统一快照（每日快照，缓存 300s）：首屏真渲染热门剧，
+  // 不再只出 39KB 空壳等客户端。取不到为 null，客户端再取/诚实空态，
+  // 不拿假骨架或旧基线冒充当日数据。
+  const initialUnified = await hubGet<DramaUnifiedResponse>(
+    "/api/drama/unified",
+    300,
+  ).catch(() => { /* 快照取不到可吞：客户端再取/诚实空态，不冒充当日数据 */ return null; });
   return (
     <>
       <Container className="pt-4 sm:pt-6">
@@ -87,7 +96,7 @@ export default async function DramaPage() {
         />
       </Container>
       <main id="main-content">
-        <DramaContentLazy sites={sites} />
+        <DramaContentLazy sites={sites} initialUnified={initialUnified} />
       </main>
       <Container>
         <Footer />

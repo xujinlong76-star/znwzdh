@@ -75,3 +75,25 @@ describe("/api/v1 版本前缀", () => {
     expect(bare.statusCode).toBe(404);
   });
 });
+describe("API 面别名与墓碑（线5-4）", () => {
+  it("brief/hot/drama 直觉别名 308 到真实端点并保留 query", async () => {
+    for (const [from, to] of [
+      ["/api/brief?date=2026-12-01", "/api/brief/today?date=2026-12-01"],
+      ["/api/hot", "/api/hotlist"],
+      ["/api/drama", "/api/drama/unified"],
+    ] as const) {
+      const res = await app.inject({ method: "GET", url: from });
+      expect(res.statusCode).toBe(308);
+      expect(res.headers.location).toBe(to);
+    }
+  });
+
+  it("快讯墓碑 410 如实退役，MCP GET 给发现信息不再 404", async () => {
+    const news = await app.inject({ method: "GET", url: "/api/news" });
+    expect(news.statusCode).toBe(410);
+    expect(news.json()).toMatchObject({ ok: false, code: "NEWS_RETIRED", successor: "/api/brief/today" });
+    const mcp = await app.inject({ method: "GET", url: "/api/mcp" });
+    expect(mcp.statusCode).toBe(200);
+    expect(mcp.json()).toMatchObject({ ok: true, method: "POST", endpoint: "/api/mcp" });
+  });
+});

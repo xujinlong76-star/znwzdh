@@ -89,7 +89,7 @@ describe("站内热度榜组装去重（③）", () => {
 describe("简报热度口径与全网热榜一致（②）", () => {
   it("hotPicks 透传 hotLabel（与 /api/hotlist 同一条目同展示）", async () => {
     const brief = await generateDailyBrief(ctx, {
-      now: new Date(Date.now() - 5 * 86_400_000),
+      now: new Date(),
       openingCaller: async () => null,
     });
     const pick = brief.payload.hotPicks.find((p) => p.source === "weibo");

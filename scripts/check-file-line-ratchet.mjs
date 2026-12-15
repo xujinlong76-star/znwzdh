@@ -88,7 +88,7 @@ export function inScope(relPath) {
   if (p.startsWith("apps/web/")) return false;
   if (/^apps\/(web-overlay|api|mcp)\/src\//.test(p)) return true;
   if (/^packages\/[^/]+\/src\//.test(p)) return true;
-  if (/^scripts\/[^/]+$/.test(p)) return true;
+  if (p.startsWith("scripts/")) return true; // 含 scripts/lib/ 等子目录：治理脚本同样不许长成巨石（2026-12-14 补，旧口径只数顶层）
   return false;
 }
 
@@ -114,13 +114,13 @@ export function evaluate(counts, baseline) {
       continue;
     }
     const count = counts.get(file);
-    if (count > base) violations.push({ file, kind: "grew", base, count });
-    else if (count <= threshold) cleared.push({ file, base, count });
-    else if (count < base) tighten.push({ file, base, count });
+    if (count > base) violations.push({ file, kind: "grew", base, count, delta: count - base });
+    else if (count <= threshold) cleared.push({ file, base, count, delta: count - base });
+    else if (count < base) tighten.push({ file, base, count, delta: count - base });
   }
   for (const [file, count] of counts.entries()) {
     if (file in files) continue;
-    if (count > threshold) violations.push({ file, kind: "new-oversized", count });
+    if (count > threshold) violations.push({ file, kind: "new-oversized", count, delta: count - threshold });
   }
   const byFile = (a, b) => a.file.localeCompare(b.file);
   violations.sort(byFile);
@@ -225,15 +225,18 @@ function main(argv) {
 
   const { violations, tighten, cleared } = evaluate(counts, baseline);
   if (opts.json) {
-    console.log(JSON.stringify({ threshold: baseline.threshold ?? DEFAULT_THRESHOLD, scanned: counts.size, violations, tighten, cleared }, null, 2));
+    // --json 必须是纯 JSON（旧版 JSON 后还跟人类可读行，机器解析直接炸）
+    const excess = violations.reduce((sum, v) => sum + (v.delta ?? 0), 0);
+    console.log(JSON.stringify({ threshold: baseline.threshold ?? DEFAULT_THRESHOLD, scanned: counts.size, registered: Object.keys(baseline.files).length, excessLines: excess, violations, tighten, cleared }, null, 2));
+    return violations.length > 0 ? 1 : 0;
   }
   for (const t of tighten) console.log(`${P}↓ 已变短：${t.file} 基线 ${t.base} → 实际 ${t.count}（建议跑 --update-baseline 收紧）`);
   for (const c of cleared) console.log(`${P}↓ 已降到阈值以下：${c.file} 实际 ${c.count}（可跑 --update-baseline 移出基线）`);
   if (violations.length > 0) {
-    console.error(`${P}❌ ${violations.length} 项违规：`);
+    console.error(`${P}❌ ${violations.length} 项违规，合计超 ${violations.reduce((sum, v) => sum + (v.delta ?? 0), 0)} 行：`);
     for (const v of violations) {
-      if (v.kind === "grew") console.error(`    ${v.file}：基线 ${v.base} 行 → 实际 ${v.count} 行（巨型文件只降不升，请拆分或把新增逻辑放进新模块）`);
-      else if (v.kind === "new-oversized") console.error(`    ${v.file}：${v.count} 行超过阈值 ${baseline.threshold ?? DEFAULT_THRESHOLD} 且未登记基线（请拆分；确属合理须在基线登记批次并在提交说明给理由）`);
+      if (v.kind === "grew") console.error(`    ${v.file}：基线 ${v.base} 行 → 实际 ${v.count} 行（+${v.delta}，巨型文件只降不升，请拆分或把新增逻辑放进新模块）`);
+      else if (v.kind === "new-oversized") console.error(`    ${v.file}：${v.count} 行超过阈值 ${baseline.threshold ?? DEFAULT_THRESHOLD}（+${v.delta}）且未登记基线（请拆分；确属合理须在基线登记批次并在提交说明给理由）`);
       else console.error(`    ${v.file}：基线登记的文件不存在（已删除/改名？请同批清理登记，改名则登记新路径）`);
     }
     return 1;

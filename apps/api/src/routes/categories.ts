@@ -62,14 +62,15 @@ export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     async (req, reply) => {
       const query = z
         .object({
-          limit: z.coerce.number().optional(),
-          offset: z.coerce.number().optional(),
+          // 有限/整数/上限收敛（D1#10）：Infinity/小数不得直达 SQL LIMIT/OFFSET。
+          limit: z.coerce.number().int().finite().min(1).max(500).optional(),
+          offset: z.coerce.number().int().finite().min(0).max(10000).optional(),
           // Keyset 游标（M12）：传了就走 WHERE (sort,title,id) 谓词，不再 OFFSET；
           // nextCursor 随页返回，无下一页时为 null。无效游标由全局错误处理器
           // 映射成 400 INVALID_CURSOR。
           // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
           cursor: z.string().max(4096).optional(),
-          level: z.coerce.number().optional(),
+          level: z.coerce.number().int().finite().min(1).max(2).optional(),
           parentId: z
             .string()
             .transform((v) => (v === "" || v === "null" ? null : v))

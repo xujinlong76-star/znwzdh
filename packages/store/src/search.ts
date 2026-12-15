@@ -39,20 +39,10 @@ import { containsLike, escapeLike, prefixLike } from "./sql-like.ts";
 import { chunkList } from "./sql-in.ts";
 import { readWithDbGate } from "./db-access.ts";
 import type { VectorStore } from "./vector/types.ts";
+const EXCLUDED_TERM_SQL = "NOT (lower(title) LIKE ? ESCAPE '!' OR lower(coalesce(description,'')) LIKE ? ESCAPE '!' OR lower(url) LIKE ? ESCAPE '!')";
+const hasSearchFilter = (opt: SearchQuery) => Boolean(opt.categoryId || opt.tag || opt.tags?.length || (opt.facets && Object.keys(opt.facets).length > 0) || opt.excludedTerms?.length || opt.statuses?.length);
 
-/**
- * 混合检索引擎：四路召回 + RRF 融合 + 个性化 rerank。
- *
- * 通道设计取舍：
- *  - exact   : LIKE 子串命中。中文语义下这是**必要**通道——用户搜"天气"时，
- *              "中国天气网"的精确子串命中比语义近似更可信。
- *  - fts     : BM25 全文。走 CJK 二元分词索引，提供真正的相关性排序与多词支持。
- *  - pinyin  : 拼音全拼/首字母。让"qidong"、"qdjb"命中"启动脚本"。
- *  - semantic: 本地向量 KNN。让"写代码的AI"命中 GitHub Copilot。
- *
- * 四路各自都可能"对但排错"，RRF 只看排名做融合，再用 coverage 乘子奖励多路共识 ——
- * 这是抗"语义答非所问"的关键（实测见仓库测试）。
- */
+/** 混合检索引擎：exact/fts/pinyin/semantic 四路召回 + RRF 融合 + 个性化 rerank；coverage 乘子奖励多路共识。 */
 
 export interface SearchEngineDeps {
   db: Db;
@@ -274,9 +264,7 @@ export class SearchEngine {
       ? Math.min(1, Math.max(0, strictGate))
       : 0.55;
     this.linucbModel = createLinUCBModel(0.15);
-    // 写失效订阅：sites/site_tags 写 → 纠错词典标脏；tags/tag_aliases/categories
-    // 写 → 别名图与纠错词典（标签名进拼写词典）双标脏。重建懒触发+单飞，
-    // 通知只翻代次与脏标志。无订阅能力时靠各自 TTL 兜底（旧调用方兼容）。
+    // 写失效订阅：sites/tags/categories 写 → 纠错词典/别名图标脏，懒重建+单飞；无订阅靠 TTL。
     this.deps.repo?.onSearchDataChanged?.((table) => {
       if (table === "sites" || table === "site_tags") {
         this.invalidateCorrectionDictionary();
@@ -339,9 +327,7 @@ export class SearchEngine {
     } catch {
       // 容错降级：快照不可用时保留零起点模型，不自动回放。
     }
-    // W106 修正：initLinUCB 只恢复持久化快照，绝不自动回放。
-    // 回放会按某身份的历史改写全局共享模型，必须由调用方显式 await
-    // replayFeedbackEvents(identity) 决定时机与对象；实例初始化阶段没有可信身份。
+    // W106：initLinUCB 只恢复快照不自动回放；回放须调用方显式 await replayFeedbackEvents(identity)。
   }
 
   /**
@@ -484,9 +470,7 @@ export class SearchEngine {
     if (!isValidLinUCBReward(reward)) return;
     updateDiscountedArmReward(this.linucbModel, channel, q, reward, 0.98);
     this.feedbackCount++;
-    // W106：逐事件落库，供冷启动回放。fire-and-forget，不阻断主检索链路；
-    // 与快照落库独立——快照是全局聚合态，逐事件是可回放的行为证据链。
-    // 身份只认调用方按当前请求显式传入的值；缺失就不落库，绝不用实例级常量兜底（会串号）。
+    // W106：逐事件落库供冷启动回放（fire-and-forget）；身份只认调用方显式传入，缺失不落库。
     const identity = rewardOrDwell?.identity;
     if (identity) {
       void this.persistFeedbackEvent(channel, q, reward, identity, rewardOrDwell?.siteId, rewardOrDwell?.interactionType)
@@ -901,11 +885,7 @@ export class SearchEngine {
             }),
           }
         : DEFAULT_WEIGHTS);
-    // 召回池必须覆盖「已取走的 + 本页要展示的」，否则翻到第 2 页就空了。
-    // 但只放大 fuse 的 pool 不够：每个通道自己的 LIMIT 仍是固定 perChannel(50)，
-    // 过滤（类目/标签/分面）又在通道 LIMIT 之后执行——第 10 页时前 500 条里
-    // 可能只剩几条符合过滤条件，页面直接空。因此按页码同步放大**通道召回数**，
-    // 封顶 500，避免深翻页把整库读进内存。
+    // 召回池须覆盖已取走+本页：按页码同步放大通道召回数，封顶 500。
     const recall = Math.max(this.perChannel, Math.min((offset + limit) * 5, 500));
     const pool = Math.max((offset + limit) * 3, 60);
 
@@ -1166,6 +1146,8 @@ export class SearchEngine {
     }
 
     const hits: SearchHit[] = fuse(candidates, weights, pool);
+    // D1#2 召回触顶且本页取满：hasMore 保持 true 并标 truncated，不谎报终页。
+    const truncated = recall >= 500 && offset < hits.length && offset + limit >= hits.length && hits.length >= limit;
 
     const used = new Set(candidates.map((c) => c.channel));
     // 兼容旧调用方（getLastTimings）；请求内请优先读 result.channelTimings ——
@@ -1177,7 +1159,8 @@ export class SearchEngine {
       semanticAvailable: this.semanticAvailable,
       tookMs: Date.now() - started,
       offset,
-      hasMore: offset + limit < hits.length,
+      hasMore: offset + limit < hits.length || truncated,
+      ...(truncated ? { truncated: true } : {}),
       ...(fallback ? { fallback } : {}),
       ...(relaxedFacets ? { relaxedFacets } : {}),
       ...(timings.skippedSemantic && !effectiveOpt.disableSemantic ? { planner: "early-exit" as const } : {}),
@@ -1404,6 +1387,14 @@ export class SearchEngine {
       }
     }
 
+    // D1#3 分面/排除词下推（与 postFilter 同口径），避免 LIMIT 先截断整页缺失。
+    if (opt.facets && Object.keys(opt.facets).length > 0) {
+      const ids = await (cache ? (cache.facets ??= this.siteIdsWithFacets(opt.facets)) : this.siteIdsWithFacets(opt.facets));
+      if (!ids.size) return { wheres: [], params: [], empty: true };
+      wheres.push("id IN (" + [...ids].map(() => "?").join(",") + ")"); params.push(...ids);
+    }
+    for (const term of opt.excludedTerms ?? []) { const like = containsLike(term.toLowerCase()); wheres.push(EXCLUDED_TERM_SQL); params.push(like, like, like); }
+
     return { wheres, params, empty: false };
   }
 
@@ -1485,19 +1476,21 @@ export class SearchEngine {
   private async channelFts(q: string, opt: SearchQuery, extraTerms: string[] = [], cache?: FilterCache, limit = this.perChannel): Promise<SearchCandidate[]> {
     if (!this.deps.fts) return [];
     try {
+      // D1#3 带筛选放大召回窗 4 倍（封顶 2000）再 postFilter 截回。
+      const window = hasSearchFilter(opt) ? Math.min(limit * 4, 2000) : limit;
       const searchQueries = [q, ...extraTerms.filter((t) => t !== q.toLowerCase())];
       const allHits: Array<{ siteId: string; rank: number }> = [];
       const seen = new Set<string>();
 
       for (const query of searchQueries) {
-        const hits = await this.deps.fts.search(query, limit);
+        const hits = await this.deps.fts.search(query, window);
         for (const h of hits) {
           if (!seen.has(h.siteId)) {
             seen.add(h.siteId);
             allHits.push(h);
           }
         }
-        if (allHits.length >= limit) break;
+        if (allHits.length >= window) break;
       }
 
       if (allHits.length === 0) return [];
@@ -1515,6 +1508,7 @@ export class SearchEngine {
       const allowedIds = new Set(allowed.map((r) => r.id));
       return allHits
         .filter((h) => allowedIds.has(h.siteId))
+        .slice(0, limit)
         .map((h, i) => ({ siteId: h.siteId, channel: "fts" as const, rank: i + 1 }));
     } catch {
       return [];
@@ -1586,7 +1580,7 @@ export class SearchEngine {
     if (!this.deps.vectors || !this.deps.embed) return [];
     try {
       const vec = await this.deps.embed(q);
-      let matches = await this.deps.vectors.search(vec, limit);
+      let matches = await this.deps.vectors.search(vec, hasSearchFilter(opt) ? Math.min(limit * 4, 2000) : limit);
       // 闸门只认 similarity（统一余弦口径）；过滤放在回表之前，省掉无谓的 SQL。
       // 阈值 0 表示关闭：旧行为连「近似正交」的命中也会进 RRF，靠覆盖率乘子兜底。
       if (this.semanticMinSimilarity > 0 && matches.length > 0) {
@@ -1608,6 +1602,7 @@ export class SearchEngine {
       const allowedIds = new Set(allowed.map((r) => r.id));
       return matches
         .filter((m) => allowedIds.has(m.siteId))
+        .slice(0, limit)
         .map((m, i) => ({
           siteId: m.siteId,
           channel: "semantic" as const,
@@ -1736,6 +1731,9 @@ export class SearchEngine {
         return { hits: [], hasMore: false };
       }
     }
+
+    // D1#4 纯排除词 browse 同样过滤（谓词与 postFilter 同口径）。
+    for (const term of q.excludedTerms ?? []) { const like = containsLike(term.toLowerCase()); wheres.push(EXCLUDED_TERM_SQL); params.push(like, like, like); }
 
     // 多取 1 条 = hasMore 探针；browse 是排行榜而非 RRF，offset 直接下推 SQL
     params.push(limit + 1, offset);

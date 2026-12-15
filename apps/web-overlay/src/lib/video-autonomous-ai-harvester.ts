@@ -20,7 +20,7 @@ import {
   checkHarvestEligibility,
   isHarvestEligibleForItem,
 } from '@/lib/video-harvest-guard'
-import { enrichVideoItemSeo, submitUrlsToIndexNow } from '@/lib/video-seo'
+import { enrichVideoItemSeo } from '@/lib/video-seo'
 import { harvestMultiPlatformVideosForKeyword } from '@/lib/video-multi-platform-harvester'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import {
@@ -83,6 +83,8 @@ interface AutonomousHarvestRunOptions {
   includeMultiPlatform?: boolean
   autoSubmitIndexNow?: boolean
   maxAdditionsPerCycle?: number
+  /** 单周期总时限（F2-07）：到点停扫新候选，已入库的照常落盘 */
+  deadlineMs?: number
   limitPerKeyword?: number
   fetchImpl?: typeof fetch
 }
@@ -96,6 +98,10 @@ export interface AutonomousHarvestCycleReport {
   aiRejectedCount: number
   categoriesEnriched: string[]
   indexNowSubmitted?: number
+  /** 多平台检索失败次数（F2-07：此前只进日志，报告看不见失败） */
+  failures?: number
+  /** 是否因总时限到点提前停扫 */
+  deadlineExceeded?: boolean
   logs: AutonomousHarvestLogEntry[]
   newCourses: Array<{
     title: string
@@ -395,7 +401,11 @@ export class AutonomousAIHarvesterController {
   ): Promise<{ updatedData: NavigationData; report: AutonomousHarvestCycleReport }> {
     const cycleId = `cycle-${Date.now()}`
     const startedAt = Date.now()
-    const maxAdditions = options.maxAdditionsPerCycle ?? 15
+    // 容量上限钳制（F2-07）：调用方传任意大值不能打穿单周期预算
+    const maxAdditions = Math.min(50, Math.max(1, Math.floor(options.maxAdditionsPerCycle ?? 15)))
+    const deadlineAt = startedAt + Math.min(20 * 60_000, Math.max(10_000, options.deadlineMs ?? 8 * 60_000))
+    let failures = 0
+    let deadlineExceeded = false
     const fetchFn = options.fetchImpl || fetch
     const siteOrigin = configuredSiteOrigin()
 
@@ -435,6 +445,7 @@ export class AutonomousAIHarvesterController {
     for (const topic of CURATED_TRENDING_TOPICS) {
       if (options.forceCategory && topic.domain !== options.forceCategory) continue
       if (newCourses.length >= maxAdditions) break
+      if (Date.now() >= deadlineAt) { deadlineExceeded = true; break }
       scanned++
 
       this.addLog('ai_thought', `AI 正在扫描候选视频: "${topic.recommendedTitle}" (来自领域: ${topic.domain})`)
@@ -625,6 +636,7 @@ export class AutonomousAIHarvesterController {
       for (const cat of updatedCategories) {
         if (options.forceCategory && cat.id !== options.forceCategory) continue
         if (newCourses.length >= maxAdditions) break
+        if (Date.now() >= deadlineAt) { deadlineExceeded = true; break }
 
         const policy = cat.harvestPolicy
         const kwList = policy?.keywords?.length
@@ -636,6 +648,7 @@ export class AutonomousAIHarvesterController {
 
         for (const kw of kwList) {
           if (newCourses.length >= maxAdditions) break
+          if (Date.now() >= deadlineAt) { deadlineExceeded = true; break }
           try {
             this.addLog(
               'ai_thought',
@@ -659,6 +672,9 @@ export class AutonomousAIHarvesterController {
                 scanned++
                 rejected++
                 this.addLog('rejected', `守卫拒绝入库: ${f.reason}`)
+              } else {
+                failures++
+                this.addLog('info', `多平台检索失败: ${f.reason}`)
               }
             }
 
@@ -799,31 +815,10 @@ export class AutonomousAIHarvesterController {
       }
     }
 
-    // 阶段 3：全自动 IndexNow 搜索引擎主动提交通道
-    let indexNowSubmitted = 0
-    if (!options.dryRun && options.autoSubmitIndexNow !== false && newCourses.length > 0 && siteOrigin) {
-      try {
-        const landingUrls: string[] = [`${siteOrigin}/videos/sitemap.xml`]
-        for (const course of newCourses) {
-          if (course.landingUrl) landingUrls.push(course.landingUrl)
-        }
-        const pingRes = await submitUrlsToIndexNow(landingUrls, {
-          siteOrigin,
-          fetchImpl: fetchFn,
-        })
-        indexNowSubmitted = pingRes.submitted
-        if (pingRes.ok) {
-          this.addLog(
-            'success',
-            `[SEO IndexNow] 成功向搜索引擎主动提交 ${indexNowSubmitted} 个新收录视频落地页 (Bing / Yandex)`
-          )
-        } else if (pingRes.error) {
-          this.addLog('info', `[SEO IndexNow] 提示: ${pingRes.error}`)
-        }
-      } catch (err) {
-        this.addLog('info', `[SEO IndexNow] 提交网络异常: ${err instanceof Error ? err.message : '失败'}`)
-      }
-    }
+    // IndexNow 不在本周期内提交（F2-07）：runCycle 在 mutate 回调内
+    // 执行，落盘前提交会推未入库的落地页，CAS 重放还会重复提交。
+    // 改由服务层在 mutate 落盘成功后集中提交并回填 indexNowSubmitted。
+    const indexNowSubmitted = 0
 
     const report: AutonomousHarvestCycleReport = {
       cycleId,
@@ -834,6 +829,8 @@ export class AutonomousAIHarvesterController {
       aiRejectedCount: rejected,
       categoriesEnriched: Array.from(categoriesEnriched),
       indexNowSubmitted,
+      failures,
+      deadlineExceeded,
       logs: this.getLogs(),
       newCourses,
     }

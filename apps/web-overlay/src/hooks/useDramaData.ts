@@ -75,8 +75,12 @@ type InternalState<T> =
   | { kind: "failed" }
   | { kind: "ready"; data: T };
 
-function useDramaData<T>(url: string): DramaDataState<T> {
-  const [state, setState] = useState<InternalState<T>>({ kind: "loading" });
+function useDramaData<T>(url: string, initial?: T | null): DramaDataState<T> {
+  // SSR 已带数据时直接 ready（/drama 首屏真内容，不再空壳等客户端取数）；
+  // reload 仍可强制重拉。initial 为 null/undefined 走原 loading 取数。
+  const [state, setState] = useState<InternalState<T>>(
+    initial ? { kind: "ready", data: initial } : { kind: "loading" },
+  );
   const [attempt, setAttempt] = useState(0);
   const reload = useCallback(() => {
     invalidateDramaDataCache(url);
@@ -84,6 +88,7 @@ function useDramaData<T>(url: string): DramaDataState<T> {
     setAttempt((a) => a + 1);
   }, [url]);
   useEffect(() => {
+    if (initial && attempt === 0) return;
     let alive = true;
     fetchDramaJsonOnce<T>(url)
       .then((data) => {
@@ -114,6 +119,8 @@ export function useDramaCalendar(): DramaDataState<DramaCalendarResponse> {
  * 构建时清洗产物 data/dist/dramas.unified.json 的每日快照（经 BFF 转发），
  * 与三路 live 同一套取数状态机；失败不挂页，各区只留一行说明。
  */
-export function useDramaUnified(): DramaDataState<DramaUnifiedResponse> {
-  return useDramaData<DramaUnifiedResponse>("/api/hub/drama/unified");
+export function useDramaUnified(
+  initial?: DramaUnifiedResponse | null,
+): DramaDataState<DramaUnifiedResponse> {
+  return useDramaData<DramaUnifiedResponse>("/api/hub/drama/unified", initial);
 }

@@ -80,6 +80,7 @@
         "functions": 92.39,
         "branches": 84.47
       },
+      "apps/api/src/routes/aliases.ts": {"lines": 85, "functions": 100, "branches": 70},
       "apps/api/src/routes/account.ts": {
         "lines": 78.3,
         "functions": 88,
@@ -164,6 +165,11 @@
         "lines": 50.6,
         "functions": 40.98,
         "branches": 29.15
+      },
+      "apps/api/src/routes/crawl-overview.ts": {
+        "lines": 89,
+        "functions": 87.5,
+        "branches": 74
       },
       "apps/api/src/routes/crawl-sources.ts": {
         "lines": 96.22,
@@ -485,6 +491,7 @@
       "apps/api/src/auth.ts",
       "apps/api/src/config.ts",
       "packages/ai/src/ssrf.ts",
+      "apps/api/src/routes/aliases.ts",
       "apps/api/src/routes/account.ts",
       "apps/api/src/routes/ai-chat.ts",
       "apps/api/src/routes/ai-config.ts",
@@ -502,6 +509,7 @@
       "apps/api/src/routes/compare.ts",
       "apps/api/src/routes/copilot.ts",
       "apps/api/src/routes/crawl-operations.ts",
+      "apps/api/src/routes/crawl-overview.ts",
       "apps/api/src/routes/crawl-sources.ts",
       "apps/api/src/routes/crdt.ts",
       "apps/api/src/routes/custom-sites.ts",
@@ -592,6 +600,7 @@
         "functions": 92.39,
         "branches": 84.47
       },
+      "apps/api/src/routes/aliases.ts": {"lines": 85, "functions": 100, "branches": 70},
       "apps/api/src/routes/account.ts": {
         "lines": 78.3,
         "functions": 88,
@@ -676,6 +685,11 @@
         "lines": 50.6,
         "functions": 40.98,
         "branches": 29.15
+      },
+      "apps/api/src/routes/crawl-overview.ts": {
+        "lines": 89,
+        "functions": 87.5,
+        "branches": 74
       },
       "apps/api/src/routes/crawl-sources.ts": {
         "lines": 96.22,

@@ -246,6 +246,14 @@ describe("GET /api/admin/crawl/overview（运营总览）", () => {
     expect(body.aiModeration.ledger24h).toMatchObject({ ai: 4, human: 1 });
     expect(body.aiModeration.humanOverturns30d).toBe(1);
     expect(body.busiestHosts[0]).toMatchObject({ host: "a.example.com", tasks: 2 });
+    // 采集可观测：双管线/源健康/巡检覆盖/cron 配置布尔/告警数组齐备
+    expect(body.pipelines.crawlFetch.tasksByStatus).toBeDefined();
+    expect(body.pipelines.crawlSourcesLegacy.tasksByStatus).toBeDefined();
+    expect(typeof body.pipelines.crawlFetch.dueQueued).toBe("number");
+    expect(body.sourceHealth).toMatchObject({ errorSources: expect.any(Number), dueSources: expect.any(Number) });
+    expect(body.healthPatrol).toMatchObject({ unchecked: expect.any(Number), checked: expect.any(Number) });
+    expect(typeof body.cron.cronSecretConfigured).toBe("boolean");
+    expect(Array.isArray(body.alerts)).toBe(true);
   });
 });
 

@@ -216,8 +216,8 @@ describe("migrateColumns：按方言分派", () => {
     expect(added).toContain("categories.source");
     expect(added).toContain("categories.alt_labels");
     expect(added).toContain("users.password_version");
-    expect(calls.some((s) => s.startsWith("ALTER TABLE categories ADD COLUMN alt_labels"))).toBe(true);
-    expect(calls.some((s) => s === "ALTER TABLE users ADD COLUMN password_version INTEGER NOT NULL DEFAULT 0")).toBe(true);
+    expect(calls.some((s) => s.startsWith('ALTER TABLE "categories" ADD COLUMN "alt_labels"'))).toBe(true);
+    expect(calls.some((s) => s === 'ALTER TABLE "users" ADD COLUMN "password_version" INTEGER NOT NULL DEFAULT 0')).toBe(true);
   });
 
   it("pg 不识别的方言不误伤：sqlite 走 exec", async () => {
@@ -237,7 +237,7 @@ describe("migrateColumns：按方言分派", () => {
     const added = await migrateColumns(db);
     expect(added.length).toBeGreaterThan(0);
     expect(added).toContain("users.password_version");
-    expect(executed).toContain("ALTER TABLE users ADD COLUMN password_version INTEGER NOT NULL DEFAULT 0");
+    expect(executed).toContain('ALTER TABLE "users" ADD COLUMN "password_version" INTEGER NOT NULL DEFAULT 0');
     expect(executed.every((s) => s.startsWith("ALTER TABLE"))).toBe(true);
   });
 });

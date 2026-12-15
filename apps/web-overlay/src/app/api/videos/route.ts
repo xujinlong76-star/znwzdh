@@ -56,7 +56,7 @@ function compactCategory(cat: NavigationItem): NavigationItem {
  * publishedAt 原样透传（string / undefined 混存），不 Date.parse、不给默认值。
  */
 const CARD_ITEM_TOP = ['id', 'title', 'href', 'description', 'icon', 'tags', 'enabled', 'mediaProxyIconUrl'] as const
-const CARD_VC_KEYS = ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt'] as const
+const CARD_VC_KEYS = ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt', 'qualityScore', 'freshnessScore', 'pinned'] as const
 const CARD_CAT_TOP = ['id', 'title', 'description', 'icon', 'enabled', 'totalCount'] as const
 const CARD_SUB_TOP = ['id', 'title', 'description', 'totalCount'] as const
 
@@ -177,12 +177,49 @@ function pageCategory(cat: NavigationItem, offset: number, limit: number): Navig
 }
 
 
+// 统计一组分类下的视频条目总数（模块级：card 分支在 GET 内局部定义之前就要用）
+function countCategoryItems(cats: NavigationItem[]): number {
+  return cats.reduce(
+    (n, c) => n + (c.items?.length ?? 0) + (c.subCategories ?? []).reduce((m, sub) => m + (sub.items?.length ?? 0), 0),
+    0,
+  )
+}
+
 // 解析非负整数 query 参数，非法返回 undefined
 function parseCount(raw: string | null): number | undefined {
   if (raw === null) return undefined
   const n = Number(raw)
   if (!Number.isFinite(n) || n < 0) return undefined
   return Math.floor(n)
+}
+
+/** 公开只读响应的缓存头：目录按分钟级变化，允许 CDN/浏览器短缓存 + 后台刷新。 */
+const PUBLIC_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300'
+
+/** 默认（无参数）每（子）分类下发条数：首屏够用，整包走 full=1 显式 opt-in。 */
+const DEFAULT_PAGE_LIMIT = 10
+/** 单分类分页上限：防 limit=100000 把响应重新撑成整包（full=1 除外）。 */
+const MAX_PAGE_LIMIT = 500
+
+// FNV-1a 内容哈希作 ETag：目录未变时 304 省下整包传输（9.7MB 级问题的另一半）。
+function etagOf(text: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return '"' + (h >>> 0).toString(16) + '-' + text.length.toString(16) + '"'
+}
+
+/** 带 ETag/Cache-Control 的 JSON 响应；If-None-Match 命中回 304 空体。 */
+function cachedJson(request: Request, body: unknown, headers: Record<string, string> = {}): Response {
+  const text = JSON.stringify(body)
+  const etag = etagOf(text)
+  const all = { ...headers, 'Cache-Control': PUBLIC_CACHE_CONTROL, ETag: etag }
+  if (request.headers.get('if-none-match') === etag) {
+    return new Response(null, { status: 304, headers: all })
+  }
+  return new Response(text, { headers: { ...all, 'Content-Type': 'application/json' } })
 }
 
 /**
@@ -192,7 +229,10 @@ function parseCount(raw: string | null): number | undefined {
  * 本就是 /videos 公开页的渲染源；写方法仍须 verifyAdminSession。
  * 后续加字段时先过这条规则：含密钥/内部信息的字段不得进 GET 响应。
  *
- * 查询参数（全部可选，不传时行为与历史逐字一致）：
+ * 查询参数（全部可选）：
+ *   - （无参数）     默认瘦身分页：卡片投影 + 每（子）分类前 10 条 + ETag/短缓存。
+ *                    历史默认整包（线上实测 33s/9.7MB）已下线，整包须显式 `full=1`。
+ *   - `full=1`       整包原样（管理/导出 opt-in，向后兼容旧默认语义）。
  *   - `compact=1`    剥离 `chapters` / `transcript`（单条最大字段）。列表页只需要标题/封面/作者。
  *   - `categoryId=`  只返回指定分类，便于管理端按分类加载。
  *   - `limit` / `offset`  对**每个分类内**的条目分页（结构与消费方解析方式保持一致，
@@ -224,7 +264,7 @@ export async function GET(request: Request) {
             return NextResponse.json({ item })
         }
         if (searchParams.get('view') === 'index') {
-            return NextResponse.json({ navigationItems: toPlaylistIndex(categories) })
+            return cachedJson(request, { navigationItems: toPlaylistIndex(categories) })
         }
 
         // 分类卡片按需视图：只下发一个分类的卡片渲染字段，wire 从 1.7MB 级压到 ~110KB。
@@ -249,8 +289,16 @@ export async function GET(request: Request) {
             // totalCount 走可见口径同源补齐（58q8 ③）：投影白名单带 totalCount，
             // 原始文档没有这个字段，不补的话客户端换上卡片数据后总数就漂移。
             const counted = applyVideoTotalCounts({ navigationItems: [signed] }).navigationItems[0] as NavigationItem
+            const cardLimit = parseCount(searchParams.get('limit'))
+            const cardOffset = parseCount(searchParams.get('offset')) ?? 0
             const projected = projectCardCategory(counted)
-            return NextResponse.json({ navigationItems: [projected] })
+            const paged = cardLimit === undefined
+                ? projected
+                : pageCategory(projected, cardOffset, Math.min(cardLimit, MAX_PAGE_LIMIT))
+            return cachedJson(request, { navigationItems: [paged] }, {
+                'X-Total-Items': String(countCategoryItems([projected])),
+                'X-Returned-Items': String(countCategoryItems([paged])),
+            })
         }
 
         const summary = searchParams.get('summary') === '1'
@@ -307,8 +355,9 @@ export async function GET(request: Request) {
             // 搜索结果要带预签代理封面：消费方（全局搜索 spotlight、站内详情页）
             // 直接用 icon 渲染缩略图；B 站直链会被 ORB/403 拦截致封面破损
             //（2026-11-20 实测：搜 Python 时 4 张 hdslb 封面 2×ORB + 2×403）。
-            const pagedMatches = matches.slice(offset, offset + (limit ?? 20)).map((it) => signIcon(stripHeavyFields(it)))
-            return NextResponse.json(
+            const pagedMatches = matches.slice(offset, offset + Math.min(limit ?? 20, MAX_PAGE_LIMIT)).map((it) => signIcon(stripHeavyFields(it)))
+            return cachedJson(
+                request,
                 {
                     // 不 spread 原始 data：replacementHistory 是运维侧替换
                     // 记录（fullscan-1211 M6），公开响应只给消费方要的字段。
@@ -317,19 +366,25 @@ export async function GET(request: Request) {
                     navigationItems: []
                 },
                 {
-                    headers: {
-                        'X-Total-Items': String(matches.length),
-                        'X-Returned-Items': String(pagedMatches.length)
-                    }
-                }
+                    'X-Total-Items': String(matches.length),
+                    'X-Returned-Items': String(pagedMatches.length),
+                    'X-Has-More': String(offset + pagedMatches.length < matches.length),
+                },
             )
         }
 
         const cursor = decodeVideoCursor(searchParams.get('cursor'))
-        const pageSize = limit ?? 20
+        const pageSize = Math.min(limit ?? 20, MAX_PAGE_LIMIT)
+        const full = searchParams.get('full') === '1'
+        // 无任何显式视图参数 = 默认瘦身分页（历史整包默认已下线，见上方注释）：
+        // 卡片投影 + 每（子）分类前 DEFAULT_PAGE_LIMIT 条，形状仍是 navigationItems。
+        const isDefaultView = !full && !summary && !compact && !categoryId && limit === undefined && !cursor
 
         let selected = categoryId ? categories.filter(c => c.id === categoryId) : categories
-        if (summary) selected = selected.map(summarizeCategory)
+        if (isDefaultView) {
+            selected = applyVideoTotalCounts({ navigationItems: selected }).navigationItems
+                .map(c => pageCategory(projectCardCategory(signCategory(c)), 0, DEFAULT_PAGE_LIMIT))
+        } else if (summary) selected = selected.map(summarizeCategory)
         else if (compact) {
             // compact 喂公开客户端全量池：先按可见口径补 totalCount 再压紧，
             // 客户端概览计数与 SSR 同源（58q8 ③）。summary 是管理端看板，
@@ -345,21 +400,22 @@ export async function GET(request: Request) {
                 if (paged.nextCursor) nextCursor = paged.nextCursor
                 return paged.category
             })
-        } else if (limit !== undefined) {
-            selected = selected.map(c => pageCategory(c, offset, limit))
+        } else if (limit !== undefined && !full) {
+            selected = selected.map(c => pageCategory(c, offset, Math.min(limit, MAX_PAGE_LIMIT)))
         }
 
-        return NextResponse.json(
-            // 同上：不带 replacementHistory 等运维字段进公开响应。
-            { navigationItems: selected },
-            {
-                headers: {
-                    'X-Total-Items': String(totalItems),
-                    'X-Returned-Items': String(countItems(selected)),
-                    ...(nextCursor ? { 'X-Next-Cursor': encodeVideoCursor(nextCursor) } : {}),
-                },
-            },
-        )
+        const returnedItems = countItems(selected)
+        const pageHeaders: Record<string, string> = {
+            'X-Total-Items': String(totalItems),
+            'X-Returned-Items': String(returnedItems),
+            'X-Has-More': String(returnedItems < totalItems),
+            ...(nextCursor ? { 'X-Next-Cursor': encodeVideoCursor(nextCursor) } : {}),
+        }
+        // summary/full 是管理/导出面，不进公开缓存；其余公开只读面带 ETag 短缓存。
+        if (summary || full) {
+            return NextResponse.json({ navigationItems: selected }, { headers: pageHeaders })
+        }
+        return cachedJson(request, { navigationItems: selected }, pageHeaders)
     } catch (error) {
         console.error('Failed to fetch videos data:', error)
         // 故障与空库必须可区分（fullscan-1211 M6）：此前 catch 返回 200 +

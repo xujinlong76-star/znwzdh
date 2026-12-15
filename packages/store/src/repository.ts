@@ -1200,9 +1200,8 @@ async savedPluginEmbeddings(filter?: {
   }
 
   /** 收藏回收站：读某用户的墓碑列表（deleted_at 倒序，limit 默认 200） */
-  async listTrashedFavorites(userId: string, limit = 200): Promise<FavoriteRecord[]> {
-    return favoritesRepo.listTrashedFavorites(this, userId, limit);
-  }
+  async listTrashedFavorites(userId: string, limit = 200, offset = 0): Promise<FavoriteRecord[]> { return favoritesRepo.listTrashedFavorites(this, userId, limit, offset); }
+  async countTrashedFavorites(userId: string): Promise<number> { return favoritesRepo.countTrashedFavorites(this, userId); }
 
   /** 收藏回收站：读单条墓碑（恢复/彻底删除先确认它确实在回收站里） */
   async getTrashedFavorite(userId: string, siteId: string): Promise<FavoriteRecord | null> {
@@ -1300,7 +1299,7 @@ async savedPluginEmbeddings(filter?: {
     source: string,
     items: Array<Omit<import("./repository/records.ts").HotlistEntryRecord, "source" | "fetchedAt">>,
     fetchedAt: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return hotlistRepo.replaceHotlistSource(this, source, items, fetchedAt);
   }
 

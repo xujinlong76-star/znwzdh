@@ -24,7 +24,7 @@ import { reportClick } from '@/lib/navhub-api/search';
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { type HubSite } from '@/lib/navhub-api/types';
-import { rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
+import { countUniqueRankPlugins, hotEmptyDescription, rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import {
   RANK_DOMAINS,
   curatedBadge,
@@ -250,24 +250,14 @@ export default function HotView({
   }, [domainPluginRankings, filterQuery])
   // 插件总数按 slug 去重（fullscan-1211 ⑧）：同一插件可同时进飙升/下载/
   // 口碑/新品多榜，四榜长度相加会把「15/20」说成比真实插件数还多。
+  // 分母走入榜资格口径（D2#10）：0 安装/0 评价被资格过滤的插件不计入总数，
+  // 无筛选时显示 X/X，不再误以为有条目被藏。
   const pluginTotal = useMemo(
-    () =>
-      new Set([
-        ...pluginRankings.trending,
-        ...pluginRankings.popular,
-        ...pluginRankings.rating,
-        ...pluginRankings.fresh,
-      ].map((p) => p.slug)).size,
-    [pluginRankings],
+    () => countUniqueRankPlugins(eligiblePluginRankings),
+    [eligiblePluginRankings],
   )
   const filteredPluginTotal = useMemo(
-    () =>
-      new Set([
-        ...filteredPluginRankings.trending,
-        ...filteredPluginRankings.popular,
-        ...filteredPluginRankings.rating,
-        ...filteredPluginRankings.fresh,
-      ].map((p) => p.slug)).size,
+    () => countUniqueRankPlugins(filteredPluginRankings),
     [filteredPluginRankings],
   )
   // 本机榜单筛选的查询也要进搜索历史（计数取当前 tab 的匹配数）
@@ -846,7 +836,7 @@ export default function HotView({
                   icon={Search}
                   iconTone="muted"
                   title="未找到匹配的榜单站点"
-                  description={`未搜索到包含 “${filterQuery}” 的热门站点`}
+                  description={hotEmptyDescription(filterQuery, `未搜索到包含 “${filterQuery}” 的热门站点`, '当前领域暂无热门站点，换个领域或看全部精选')}
                   action={
                     <Button
                       type="button"
@@ -881,7 +871,7 @@ export default function HotView({
                   icon={Search}
                   iconTone="muted"
                   title="未找到匹配的新入库站点"
-                  description={`未搜索到包含 “${filterQuery}” 的新入库站点`}
+                  description={hotEmptyDescription(filterQuery, `未搜索到包含 “${filterQuery}” 的新入库站点`, '当前领域暂无新入库站点，换个领域或看全部精选')}
                   action={
                     <Button
                       type="button"
@@ -926,7 +916,7 @@ export default function HotView({
                   icon={Search}
                   iconTone="muted"
                   title="未找到匹配的插件"
-                  description={`未搜索到包含 “${filterQuery}” 的插件`}
+                  description={hotEmptyDescription(filterQuery, `未搜索到包含 “${filterQuery}” 的插件`, '当前领域暂无可排行插件，换个领域或看全部精选')}
                   action={
                     <Button
                       type="button"

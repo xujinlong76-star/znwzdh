@@ -158,6 +158,8 @@ export function searchHref(
      * 只在纠正横幅的回退链接上带，平时不带（带上会关掉自动纠正）。
      */
     nocorrect?: boolean
+    /** 内部补查不记账（record=0）：同一次用户搜索的补取不双记 */
+    record?: boolean
   } = {},
 ): string {
   const q = normalizeSearchQuery(input.q)
@@ -192,6 +194,8 @@ export function searchApiPath(
     facets?: Record<string, string[] | undefined>
     /** 不自动纠正（nocorrect=1）：「搜原来的」回退透传给中枢 */
     nocorrect?: boolean
+    /** 内部补查不记账（record=0）：同一次用户搜索的补取不双记 */
+    record?: boolean
   } = {},
 ): string {
   const params = new URLSearchParams({
@@ -201,6 +205,7 @@ export function searchApiPath(
     offset: String((normalizeSearchPage(String(page)) - 1) * SEARCH_PAGE_SIZE),
   })
   if (opts.nocorrect) params.set('nocorrect', '1')
+  if (opts.record === false) params.set('record', '0')
   const normalizedTag = normalizeSearchTag(tag ?? undefined)
   if (normalizedTag) params.set('tag', normalizedTag)
   const category = normalizeSearchCategory(opts.category ?? undefined)

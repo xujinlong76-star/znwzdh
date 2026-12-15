@@ -97,11 +97,8 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         return () => window.removeEventListener(CAPTION_STORE_EVENT, handleCaptionStoreChange)
     }, [])
     const [showHarvestDialog, setShowHarvestDialog] = useState(false)
-    // F-09：采集是管理员功能，按钮只向管理员展示。默认 false（fail-closed，
-    // 访客从来看不到）；挂载后用服务端唯一口径探一次（GET /api/videos/harvest，
-    // 含 GitHub 白名单管理员——只读 session 的 ensureAdminSession 认不出他们）。
-    // 不走服务端传 prop：本页是 ISR（revalidate=60），page 里调 auth() 会把
-    // 整页逼成动态，毁掉首屏缓存；客户端探针只多一次请求，非管理员走 401 快路径。
+    // F-09：采集按钮只向管理员展示，默认 false（fail-closed）；挂载后探一次
+    // GET /api/videos/harvest（含白名单管理员）。不走服务端 prop：ISR 页调 auth() 会变动态。
     const [isAdmin, setIsAdmin] = useState(false)
     useEffect(() => {
         const ctrl = new AbortController()
@@ -111,25 +108,10 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         return () => ctrl.abort()
     }, [])
 
-    // 采集完成：重新拉取视频列表（目录请求统一挂 catalogSignal，卸载即掐断）
-    const handleHarvestCompleted = async () => {
-        const signal = catalogSignal()
-        try {
-            const res = await fetch('/api/videos?compact=1', { signal })
-            const data = res.ok ? await res.json() : null
-            if (!signal.aborted && data && Array.isArray(data.navigationItems) && data.navigationItems.length > 0) {
-                setNavigationData(data)
-                fullCatalogRef.current = data
-                fullCatalogLoadedRef.current = true
-            }
-        } catch (err) {
-            if (!signal.aborted) console.error('Failed to reload videos after harvest:', err)
-        }
-    }
     const [searchQuery, setSearchQuery] = useState('')
 
     // 全量视频库缓存池（Ref 存储避免触发 2.7 秒全局组件树重渲染与丢帧）
-    // 不再首屏预取：浏览走 view=card 按 categoryId 按需取；搜索首次有词才拉全量（compact=1）。
+    // 不再首屏预取：浏览走 view=card 按 categoryId 按需取；搜索首次有词才按分类分页拉全量池。
     const fullCatalogRef = useRef<NavigationData | null>(null)
     const fullCatalogLoadedRef = useRef(false)
     /** 同一 categoryId 只付一次请求：展开多个子分类命中同一份分类卡片缓存 */
@@ -144,32 +126,55 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     /** 分类卡片加载态：loading 出骨架、error 出重试，失败绝不清空已渲染内容 */
     const [categoryLoadState, setCategoryLoadState] = useState<Record<string, 'loading' | 'error' | undefined>>({})
 
-    // 搜索用的全量池：首次有词才拉；失败不缓存、下次可重试；URL 只带 compact=1 不带 categoryId。
-    const loadFullCatalog = useCallback(async (): Promise<NavigationData | null> => {
-        if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
+    // 搜索全量池：首次有词才按分类分页并行拉 view=card，不再整包 compact=1
+    //（线上整包 33s/9.7MB）；任一分类失败整池作废，下次有词重试。
+    const loadFullCatalog = useCallback(async (force = false): Promise<NavigationData | null> => {
+        if (!force && fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
         if (fullLoadPromiseRef.current) return fullLoadPromiseRef.current
-        const task = fetch('/api/videos?compact=1', { signal: catalogSignal() })
-            .then(async (res) => {
-                if (!res.ok) return null
-                const data = (await res.json()) as NavigationData
-                if (!data || !Array.isArray(data.navigationItems) || data.navigationItems.length === 0) return null
+        const signal = catalogSignal()
+        const task = (async (): Promise<NavigationData | null> => {
+            try {
+                const cats = await Promise.all(
+                    initialData.navigationItems.map(async (cat) => {
+                        const cached = !force ? categoryCacheRef.current.get(cat.id) : undefined
+                        if (cached) return cached
+                        const res = await fetch(`/api/videos?view=card&categoryId=${encodeURIComponent(cat.id)}`, { signal })
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+                        const data = (await res.json()) as NavigationData
+                        const full = data?.navigationItems?.[0]
+                        if (!full) throw new Error('empty category')
+                        categoryCacheRef.current.set(cat.id, full)
+                        return full
+                    }),
+                )
+                if (signal.aborted || cats.length === 0) return null
+                const data: NavigationData = { navigationItems: cats }
                 fullCatalogRef.current = data
                 fullCatalogLoadedRef.current = true
                 return data
-            })
-            .catch(() => {
-                // 搜索全量池只是补充检索数据：拉取失败就返回 null 继续用首屏数据浏览，
-                // 不缓存失败结果，下次有检索词会重新拉取；卸载取消同样落到这里，回 null 且不写缓存。
+            } catch {
+                // 拉取失败返回 null 继续用首屏数据；不缓存失败，下次有词重试。
                 return null
-            })
-            .finally(() => { fullLoadPromiseRef.current = null })
+            } finally {
+                fullLoadPromiseRef.current = null
+            }
+        })()
         fullLoadPromiseRef.current = task
         return task
-    }, [catalogSignal])
+    }, [catalogSignal, initialData.navigationItems])
 
+    // 采集完成：按分类分页重拉全量池（不再整包 compact=1，见 loadFullCatalog）
+    const handleHarvestCompleted = async () => {
+        try {
+            const data = await loadFullCatalog(true)
+            if (data) setNavigationData(data)
+        } catch (err) {
+            console.error('Failed to reload videos after harvest:', err)
+        }
+    }
     // 浏览用的分类卡片：一次请求拿整类，按 categoryId 缓存，合并进浏览池供展开处读取。
     const loadCategory = useCallback(async (categoryId: string) => {
-        // 全量池已到位（搜索触发过 compact=1）时，分类条目已在 Ref 里，不必再拉 view=card。
+        // 全量池已到位（搜索触发过按分类拉取）时，分类条目已在 Ref 里，不必再拉 view=card。
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return
         if (categoryCacheRef.current.has(categoryId)) return
         const inflight = categoryLoadPromiseRef.current.get(categoryId); if (inflight) return inflight
@@ -202,13 +207,8 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         return task
     }, [initialData.navigationItems, catalogSignal])
 
-    // 构建视频 CJK 倒排索引。
-    //
-    // **只在真的搜索时才建**：绝大多数访问只浏览不搜索，而建索引是「每次进页面」都付的成本
-    // （遍历全部分类/子分类/条目、拆 CJK bigram、累计词频）。
-    // 依赖里用 hasQuery 而不是 searchQuery：布尔值在一次搜索会话里从 false 变 true 后不再翻转，
-    // 所以「输入框反复增删字符」不会重复构建（索引本身仍按 navigationData 记忆化）。
-    // 搜索首次有词才拉全量：index 用首屏数据即可，fullCatalog 拉到后只替换检索池并触发重算。
+    // 构建 CJK 倒排索引：只在真的搜索时才建（浏览不付遍历/bigram 成本）。
+    // 依赖用 hasQuery 布尔，输入框反复增删不重复构建；全量池到达后替换检索池重算。
     const hasQuery = searchQuery.trim().length > 0
     useEffect(() => {
         if (!hasQuery) return
@@ -216,9 +216,8 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         void loadFullCatalog().then(data => { if (data && !ctrl.signal.aborted) setCatalogVersion(v => v + 1) })
         return () => { ctrl.abort() }
     }, [hasQuery, loadFullCatalog])
-    // 有效目录：全量池到达后，搜索/字幕/推荐/筛选一律以全量为准。
-    // 首屏 navigationData 只是每子分类前 10 条的切片——只用它建索引会让
-    // 切片外约 84% 的视频永远搜不到（fullscan-1211 H1）。
+    // 有效目录：全量池到达后以全量为准；首屏只是每子分类前 10 条切片，
+    // 只用它建索引会让切片外约 84% 视频搜不到（fullscan-1211 H1）。
     const effectiveCatalog = useMemo<NavigationData>(() => {
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
         return navigationData

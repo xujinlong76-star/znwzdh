@@ -3,6 +3,7 @@
  */
 import type { HubSimilarAppliedConstraints, HubSimilarDecisionAttributes, HubSimilarPricingTier, HubSimilarScenarioGroup } from '@/lib/navhub-api/similar';
 import type { HubSite } from '@/lib/navhub-api/types';
+import { stripHtmlTags } from '../html-text';
 
 const GENERIC_ROOT_PATH_RE =
   /^\/(?:(?:zh|en|cn|jp|ja|ko|tw|hk|zh-cn|zh-hans|zh-hant|en-us|home|index(?:\.html?)?)?\/?)?$/i
@@ -266,15 +267,8 @@ export function extractServerHtmlMetadata(html: string): {
       .replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/gi, (m, name: string) => entities[name.toLowerCase()] ?? m)
       .replace(/\s+/g, ' ')
       .trim()
-  // 反复剥离标签直至稳定：单次多字符替换可能被嵌套拼回危险序列（CodeQL #192）
-  const stripTags = (s: string) => {
-    let prev: string
-    do {
-      prev = s
-      s = s.replace(/<[^>]+>/g, '')
-    } while (s !== prev)
-    return s.replace(/\s+/g, ' ').trim()
-  }
+  // 复用 overlay 已有的单遍状态机，避免重复正则扫描及引号内 > 截断。
+  const stripTags = (s: string) => stripHtmlTags(s).replace(/\s+/g, ' ').trim()
   const slice = (html || '').slice(0, 65536)
   const tm = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
   const title = tm?.[1] ? stripTags(decode(stripTags(tm[1]))).slice(0, 120) : null

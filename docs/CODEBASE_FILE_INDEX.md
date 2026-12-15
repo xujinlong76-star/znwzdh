@@ -286,7 +286,7 @@
 | `apps/api/src/routes/similar.ts` | 592 |
 | `apps/api/src/routes/site-prices.ts` | 622 |
 | `apps/api/src/routes/site-reports.ts` | 249 |
-| `apps/api/src/routes/sites.ts` | 978 |
+| `apps/api/src/routes/sites.ts` | 990 |
 | `apps/api/src/routes/stats.ts` | 340 |
 | `apps/api/src/routes/submissions.ts` | 822 |
 | `apps/api/src/routes/tags.ts` | 213 |
@@ -2780,7 +2780,7 @@
 | `apps/web-overlay/src/lib/plugins/rank-eligibility.ts` | 85 |
 | `apps/web-overlay/src/lib/plugins/review-prompt.ts` | 100 |
 | `apps/web-overlay/src/lib/plugins/search-pack-runtime.ts` | 214 |
-| `apps/web-overlay/src/lib/plugins/sitemap.ts` | 108 |
+| `apps/web-overlay/src/lib/plugins/sitemap.ts` | 104 |
 | `apps/web-overlay/src/lib/plugins/studio-derived.ts` | 165 |
 | `apps/web-overlay/src/lib/plugins/theme-ensure.ts` | 110 |
 | `apps/web-overlay/src/lib/plugins/theme-runtime.ts` | 380 |
@@ -2840,7 +2840,7 @@
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 13 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
 | `apps/web-overlay/src/lib/seo/site-description.ts` | 157 |
-| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 259 |
+| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 251 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |

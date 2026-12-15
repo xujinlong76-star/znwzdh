@@ -18,8 +18,8 @@ describe('pluginSitemapEntries', () => {
       `${base}/marketplace/alpha`,
       `${base}/marketplace/a%2Fb%20c`,
     ])
-    expect(entries[0]!.changeFrequency).toBe('weekly')
-    expect(entries[0]!.priority).toBe(0.7)
+    expect(entries[0]).not.toHaveProperty("changeFrequency")
+    expect(entries[0]).not.toHaveProperty("priority")
     expect(entries[0]!.lastModified?.getTime()).toBe(1_700_000_000_000)
   })
 
@@ -56,7 +56,7 @@ describe('authorSitemapEntries', () => {
     expect(entries).toHaveLength(1)
     expect(entries[0]!.url).toBe(`${base}/marketplace/author/${key}`)
     expect(entries[0]!.lastModified?.getTime()).toBe(1_700_000_100_000)
-    expect(entries[0]!.priority).toBe(0.5)
+    expect(entries[0]).not.toHaveProperty("priority")
   })
 
   it('跳过空 ownerKey 与非法 key（种子插件不该产出 404 作者页）', () => {

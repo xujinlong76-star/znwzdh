@@ -1162,6 +1162,22 @@ export function SiteCardBody({
                     <span>深链</span>
                   </span>
                 )}
+                {item.videoConfig && (item.videoConfig.bvid || item.videoConfig.videoId || item.videoConfig.aid) && (
+                  <Link
+                    href={`/videos?q=${encodeURIComponent(item.title)}`}
+                    prefetch={false}
+                    onClick={(e) => e.stopPropagation()}
+                    tabIndex={-1}
+                    data-card-action
+                    title={`观看「${item.title}」实战视频教程`}
+                    className={cn(
+                      'inline-flex items-center gap-0.5 text-[10px] text-primary font-medium bg-primary/10 border border-primary/20 px-1.5 py-0.5 rounded-full hover:bg-primary/20 transition-colors',
+                      isEditingLayout ? 'pointer-events-none' : 'pointer-events-auto',
+                    )}
+                  >
+                    <span>实战视频</span>
+                  </Link>
+                )}
                 {signalMetaNode}
               </div>
             )}

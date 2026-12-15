@@ -1,6 +1,7 @@
 'use client'
 
 import { startTransition, useEffect, useRef, useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { ChevronDown } from 'lucide-react'
 
 /**
@@ -57,6 +58,10 @@ interface LazyMountSectionProps {
    * （分类标题 + 计数 + 手动展开入口）。
    */
   placeholder?: ReactNode
+  /** 占位态可直达的一级分类链接（供首屏 SSR 内链暴露） */
+  categoryHref?: string
+  /** 占位态可直达的子分类入口（最多 6 条） */
+  subLinks?: Array<{ title: string; href: string }>
   /** 真实分区内容 */
   children: ReactNode
 }
@@ -82,6 +87,8 @@ export function LazyMountSection({
   rootMargin = '360px',
   onVisible,
   placeholder,
+  categoryHref,
+  subLinks,
   children,
 }: LazyMountSectionProps) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -152,7 +159,16 @@ export function LazyMountSection({
 
   return (
     <div ref={hostRef} id={sectionId} className="col-span-12" aria-label={`${title}（尚未展开）`}>
-      {placeholder ?? <LazySectionPlaceholder sectionId={sectionId} title={title} count={count} estimatedHeight={estimatedHeight} />}
+      {placeholder ?? (
+        <LazySectionPlaceholder
+          sectionId={sectionId}
+          title={title}
+          count={count}
+          estimatedHeight={estimatedHeight}
+          categoryHref={categoryHref}
+          subLinks={subLinks}
+        />
+      )}
     </div>
   )
 }
@@ -168,11 +184,15 @@ export function LazySectionPlaceholder({
   title,
   count,
   estimatedHeight: estimatedHeightProp,
+  categoryHref,
+  subLinks,
 }: {
   sectionId: string
   title: string
   count: number
   estimatedHeight?: number
+  categoryHref?: string
+  subLinks?: Array<{ title: string; href: string }>
 }) {
   // P1-7：调用方传了截断态真实高度就用它；否则按全量 count 粗估（上限放宽到 1200px，
   // 旧公式 min(count, 6) 封顶 2 行 288px，与多子组真实高度脱节是滚动跳动的根因）。
@@ -191,7 +211,15 @@ export function LazySectionPlaceholder({
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <span className="w-1.5 h-5 rounded-full bg-primary/50" />
-          <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate">{title}</h2>
+          <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground truncate">
+            {categoryHref ? (
+              <Link href={categoryHref} prefetch={false} className="hover:text-primary hover:underline underline-offset-4">
+                {title}
+              </Link>
+            ) : (
+              title
+            )}
+          </h2>
           <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground border border-border/40 shrink-0">
             {count} 站点
           </span>
@@ -214,6 +242,29 @@ export function LazySectionPlaceholder({
           <span>滚动加载该分类</span>
         </button>
       </div>
+      {(categoryHref || (subLinks && subLinks.length > 0)) && (
+        <nav aria-label={`${title} 分类快捷入口`} className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+          {subLinks?.slice(0, 6).map((sub) => (
+            <Link
+              key={sub.href}
+              href={sub.href}
+              prefetch={false}
+              className="inline-flex items-center rounded-full border border-border/60 bg-background/70 px-2.5 py-0.5 text-[11px] text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+            >
+              {sub.title}
+            </Link>
+          ))}
+          {categoryHref && (
+            <Link
+              href={categoryHref}
+              prefetch={false}
+              className="inline-flex items-center rounded-full border border-primary/25 bg-primary/5 px-2.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
+            >
+              查看全部 {count} 站 →
+            </Link>
+          )}
+        </nav>
+      )}
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
         {Array.from({ length: 8 }).map((_, i) => (
           <div key={i} className="h-24 animate-pulse rounded-xl bg-muted/50" />

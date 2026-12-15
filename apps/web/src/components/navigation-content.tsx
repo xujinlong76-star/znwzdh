@@ -123,6 +123,8 @@ import {
   buildHomeBatchRemoveUndoEntry,
 } from '@/lib/home-batch-undo'
 import { buildBatchPinToast } from '@/lib/batch-pin-toast'
+import { categoryHref as buildCategoryHref } from '@/lib/seo/category-url'
+import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import type { LocalFavorite } from '@/hooks/useFavorites'
 
 
@@ -1661,15 +1663,39 @@ export function NavigationContent({
         </div>
       ) : undefined
 
+      const catCount = countCategorySites(category)
+      const dirMatch = directoryLinks.find((d) => d.id === category.id)
+      const placeholderCatHref =
+        !category.isCustom && catCount >= MIN_SITES_FOR_CATEGORY_INDEX
+          ? buildCategoryHref({ id: category.id, slug: dirMatch?.slug ?? (category as { slug?: string }).slug })
+          : undefined
+      const placeholderSubLinks = !category.isCustom
+        ? (category.subCategories ?? [])
+            .filter((sub) => {
+              const subCount =
+                typeof (sub as { totalCount?: number }).totalCount === 'number'
+                  ? (sub as { totalCount: number }).totalCount
+                  : (sub.items?.length ?? 0)
+              return subCount >= MIN_SITES_FOR_CATEGORY_INDEX
+            })
+            .slice(0, 6)
+            .map((sub) => ({
+              title: sub.title,
+              href: buildCategoryHref({ id: sub.id, slug: (sub as { slug?: string }).slug }),
+            }))
+        : undefined
+
       return (
         <LazyMountSection
           key={category.id}
           sectionId={category.id}
           title={category.title}
-          count={countCategorySites(category)}
+          count={catCount}
           estimatedHeight={estimateTruncatedSectionHeight(category, cardsPerGroup)}
           rootMargin={isEditingLayout ? '600px' : '1200px'}
           placeholder={diyPlaceholder}
+          categoryHref={placeholderCatHref}
+          subLinks={placeholderSubLinks}
           force={false}
           onVisible={() => {
             if (isStub) void loadCategory(category.id)
@@ -1704,6 +1730,7 @@ export function NavigationContent({
       toggleSelectOne,
       cardsPerGroup,
       siteTitleById,
+      directoryLinks,
     ],
   )
 

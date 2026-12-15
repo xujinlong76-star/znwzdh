@@ -44,7 +44,11 @@ export function SiteSignalMeta({
   }
   const rankText = rankSignalText(signal.categoryRank)
   if (rankText) {
-    parts.push(<span key="r">{rankText}</span>)
+    const totalSuffix =
+      signal.categoryRank && signal.categoryRank.total > 0
+        ? `（共 ${signal.categoryRank.total} 站）`
+        : ''
+    parts.push(<span key="r">{rankText}{totalSuffix}</span>)
   }
   if (parts.length === 0) return null
   return <>{parts}</>

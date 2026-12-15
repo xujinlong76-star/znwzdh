@@ -185,4 +185,24 @@ describe("/tags 标签云 SSR 真渲染（#641 移动端防挤压类名在首帧
     expect(html).toContain("滚动加载该分类");
     expect(html.split("animate-pulse").length - 1).toBe(8);
   });
+
+  it("懒挂载占位块传入 categoryHref 与 subLinks 时输出首屏可抓取内链并保持 8 格骨架", () => {
+    const html = renderToString(
+      createElement(LazySectionPlaceholder, {
+        sectionId: "cat-design",
+        title: "设计与创意",
+        count: 74,
+        categoryHref: "/category/design",
+        subLinks: [
+          { title: "UI 灵感", href: "/category/ui-inspiration" },
+          { title: "配色方案", href: "/category/color-palettes" },
+        ],
+      }),
+    );
+    const plain = html.replace(/<!-- -->/g, "");
+    expect(plain).toContain('href="/category/design"');
+    expect(plain).toContain('href="/category/ui-inspiration"');
+    expect(plain).toContain("查看全部 74 站");
+    expect(plain.split("animate-pulse").length - 1).toBe(8);
+  });
 });

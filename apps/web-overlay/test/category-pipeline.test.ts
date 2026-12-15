@@ -86,6 +86,25 @@ describe("workspace-matching：场景工作台过滤", () => {
     expect(matchesWorkspace(odd[0]!, "ai")).toBe(true);
     expect(matchesWorkspace(odd[0]!, "dev")).toBe(false);
   });
+
+  it("efficiency 工作区优先将效率/办公分类排到最前，且不为通用「工具」词误召回", () => {
+    const mixed = [
+      {
+        id: "cat-ai",
+        title: "AI 工具",
+        items: [item("cli", "Azure skills", { description: "官方自动化工具集合" })],
+        subCategories: [],
+      },
+      {
+        id: "cat-eff",
+        title: "效率办公",
+        items: [item("notion", "Notion", { description: "在线笔记与团队文档协作" })],
+        subCategories: [],
+      },
+    ];
+    const filtered = filterNavigationByWorkspace(mixed, "efficiency");
+    expect(filtered.map((c) => c.id)).toEqual(["cat-eff"]);
+  });
 });
 
 describe("category-combine：合并 / 重映射 / 隐藏 / 排序", () => {

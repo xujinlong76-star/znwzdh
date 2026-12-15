@@ -102,12 +102,35 @@ export function DirectoryPillToolbar({
 
   if (visibleLinks.length === 0) return null
 
+  const hotAlternatives = [
+    { label: 'Cursor 平替', href: '/similar/cursor.com' },
+    { label: 'Midjourney 平替', href: '/similar/midjourney.com' },
+    { label: 'Notion 平替', href: '/similar/notion.so' },
+    { label: 'ChatGPT 平替', href: '/similar/chatgpt.com' },
+    { label: '实战视频教程', href: '/videos' },
+    { label: 'AI 插件网址包', href: '/marketplace' },
+  ]
+
   return (
-    <div
-      role="toolbar"
-      aria-label="站内分类目录（方向键切换，回车打开）"
-      aria-orientation="horizontal"
-    >
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="text-[11px] font-medium text-muted-foreground shrink-0">热门平替与工作台：</span>
+        {hotAlternatives.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            prefetch={false}
+            className="inline-flex items-center rounded-full border border-primary/20 bg-primary/5 px-2.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
+          >
+            {item.label}
+          </Link>
+        ))}
+      </div>
+      <div
+        role="toolbar"
+        aria-label="站内分类目录（方向键切换，回车打开）"
+        aria-orientation="horizontal"
+      >
       <ul
         ref={rootRef}
         tabIndex={0}
@@ -139,6 +162,7 @@ export function DirectoryPillToolbar({
         </li>
       ))}
       </ul>
+      </div>
     </div>
   )
 }

@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 631 | 628 | 3 |
+| `apps/api` | 632 | 629 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9632 | 3071 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 261 | 261 | 0 |
 | `scripts` | 376 | 375 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11905** | **5237** | **6667** |
+| **合计** | **11906** | **5238** | **6667** |
 
 ## `根级文件`
 
@@ -169,7 +169,7 @@
 | `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 47 |
-| `apps/api/src/jobs.ts` | 2818 |
+| `apps/api/src/jobs.ts` | 2841 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
 | `apps/api/src/jobs/index.ts` | 26 |
 | `apps/api/src/jobs/schedules.ts` | 138 |
@@ -180,7 +180,7 @@
 | `apps/api/src/jobs/tasks/crawl-sources.task.ts` | 245 |
 | `apps/api/src/jobs/tasks/crawl-url-queue.task.ts` | 241 |
 | `apps/api/src/jobs/tasks/daily-brief.task.ts` | 45 |
-| `apps/api/src/jobs/tasks/data-retention.task.ts` | 352 |
+| `apps/api/src/jobs/tasks/data-retention.task.ts` | 362 |
 | `apps/api/src/jobs/tasks/drama-calendar.task.ts` | 121 |
 | `apps/api/src/jobs/tasks/drama-check.task.ts` | 194 |
 | `apps/api/src/jobs/tasks/drama-rankings.task.ts` | 157 |
@@ -452,6 +452,7 @@
 | `apps/api/test/crdt-coverage.test.ts` | 75 |
 | `apps/api/test/crdt-video-progress.test.ts` | 113 |
 | `apps/api/test/dashboard.test.ts` | 211 |
+| `apps/api/test/data-retention-apply-scope.test.ts` | 109 |
 | `apps/api/test/data-retention-rollup-dialect.test.ts` | 133 |
 | `apps/api/test/data-retention-scene-cleanup.test.ts` | 80 |
 | `apps/api/test/data-retention-ttl.test.ts` | 229 |

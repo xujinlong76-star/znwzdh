@@ -1,6 +1,4 @@
 import { describe, expect, it, vi, afterAll } from 'vitest'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -30,14 +28,13 @@ function readAppFile(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 
-const NOW = Date.parse('2026-12-12T12:00:00+08:00')
-
-
 describe('首页优化回归（2026-12-12）：首屏快讯折叠、侧栏防 CLS 与服务端并发', () => {
   it('SIDEBAR_PREPAINT_SCRIPT 使用与侧栏一致的存储键并写入 data-sidebar-collapsed', () => {
     expect(SIDEBAR_PREPAINT_SCRIPT).toContain(SIDEBAR_COLLAPSED_KEY)
     expect(SIDEBAR_PREPAINT_SCRIPT).toContain('data-sidebar-collapsed')
-    expect(SIDEBAR_PREPAINT_SCRIPT).toContain('max-width: 1279px')
+    // 2026-12-15 对齐：7fe6ec664（Priority+ 跨端收敛）把预涂抹断点从 1279 放宽到 1439，
+    // 覆盖 1024–1439 窄桌面；断言随实现更新（原值 1279 是历史口径）。
+    expect(SIDEBAR_PREPAINT_SCRIPT).toContain('max-width: 1439px')
   })
 
   it('首页 page.tsx 合并单批 Promise.all（无 getHomeSeo 串行瀑布；今日徽标随 #619 删除）', () => {

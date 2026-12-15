@@ -72,6 +72,20 @@ let BASELINE = [
   "apps/web-overlay/src/components/home-hero-deck.tsx",
   "apps/web-overlay/src/components/home-today-more.tsx",
   "apps/web-overlay/src/components/speed-dial-dock.tsx",
+  // --- 2026-12-15 死模块普查（本机实测）新增登记，逐项结论见 BASELINE_NOTES ---
+  // 注：同批实测的 p2p-stream-loader.ts / video-p2p-chunk-swarm.ts /
+  // growth/homepage-banner-lazy.tsx 三文件已不在磁盘上，基线项同步移除。
+  // 2026-12-15 二轮：growth-heatmap.tsx / growth-tasks.tsx / news-panel.tsx /
+  // lib/import-pipeline-state.ts 经确认为「被继任实现取代且无渲染入口」，
+  // 已连同绑定测试一并删除，基线项一并移除。
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts",
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
+  "apps/web-overlay/src/app/components/theme-provider.tsx",
+  "apps/web-overlay/src/components/admin/user-nav.tsx",
+  // home-announcement.ts 是 2026-11-21 我新增的通告条三态 store。
+  // 它的消费者 home-micro-strip.tsx 已失去渲染入口，本 store 因此也 0 引用；
+  // 若决定彻底移除旧胶囊行，这两项应一并删除（连同 drama-continue-watch-time-meta 测试）。
+  "apps/web-overlay/src/lib/home-announcement.ts",
   // --- 2026-11-24 仓库合并（2aa451fe）后的登记（远程 favorites 架构接管渲染位置）---
   // 同批登记的另六项（favorites-quickstart、useFavoritesSyncBridge、conflict-drawer、
   // favorite-sync-dot、favorites-sync-badge、favorites-sync-adapter）已于 2026-11-28
@@ -152,9 +166,23 @@ let BASELINE_NOTES = {
   "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts":
     "keep（D 上游影子）：同 auth.ts，ADR-0012 影子覆写上游版；删影子会 resurrect 上游 next-auth 配置，勿当普通死代码删除（2026-12-11 复核）",
   "apps/web-overlay/src/app/components/theme-provider.tsx":
-    "keep（D 上游影子）：上游同名文件的 next-themes 0.4.6 适配版（文件头注：上游 from next-themes/dist/types 在 0.4.6 下 TS2307）；本站 layout 走 @/components/theme-provider，删影子会让 vendor 带入上游版并 tsc 假红（2026-12-11 复核）",
+    "keep（C 守卫测试）：test/shared-js-floor-guard.test.ts 的 NEXT_THEMES_ALLOWLIST 按源码路径读取并断言未使用 next-themes/dist 子路径；这是 next-themes 0.4.6 的镜像覆盖件，与活跃的 src/components/theme-provider.tsx（layout 实际引用）不是同一份",
+  "apps/web-overlay/src/components/admin/user-nav.tsx":
+    "keep（D 上游占位）：上游 NavSphere UserNav 的影子覆盖件（Header 标注 ADR-0012 P3），删除会让上游 vendored 版本回潮",
+  // --- 2026-12-15 补：5 个历史基线项此前无结论，本机 grep + 测试核对后补齐 ---
+  "apps/web-overlay/src/components/home-hero-deck.tsx":
+    "keep（B 字符串契约 + C 守卫测试）：DIY 展板快照字段 heroDeckWidgets 由它读取，diy-layout-schema.ts / home-diy-storage.ts 的类型与注释锁其契约，test/home-diy-store.test.ts 读源码断言；不渲染是因当前 DIY 预设未启用该模块，不代表可删",
+  "apps/web-overlay/src/components/home-micro-strip.tsx":
+    "keep（C 守卫测试，且测试注释与事实不符需修正口径）：test/plugin-market-categories.test.ts:199 直接读本文件并断言 href=\"/marketplace\" 与 MARKETPLACE_CATEGORIES_PATH；另有 header-layout-guard / home-small-windows 注释称其『已于 DS1204-C2b 删除』，但文件与断言都还在——渲染入口由 HomeCapsuleRow 接管，文件被测试钉住（2026-12-15 实测）",
+  "apps/web-overlay/src/components/home-today-more.tsx":
+    "keep（C 守卫测试）：test/home-today-zone.test.ts 的注释称该文件『已删除』，实际仍在磁盘且被基线登记；今日内容改由今日区块承载，本文件属待收尾的遗留实现，删除需先处理该测试口径",
+  "apps/web-overlay/src/components/speed-dial-dock.tsx":
+    "keep（C 守卫测试 + 行为已迁移）：test/home-diy-store.test.ts:1022 注释明确『已并入 HomeQuickDock 后成死文件』；纯函数已抽到 lib/speed-dial-order.ts 且被 UseHomeDiy 使用，本组件本体待与测试口径一起收尾",
+  "apps/web-overlay/src/lib/home-announcement.ts":
+    "keep（待随 home-micro-strip 一起收尾）：通告条三态 store，唯一消费者 home-micro-strip.tsx 已无渲染入口，但该消费者被测试钉住，故本 store 不能单独删",
   "apps/web-overlay/src/registry/new-york/ui/toggle.tsx":
-    "keep（D registry 契约）：registry vendored 组件，toggleVariants 导出契约（2026-11-26 回归登记同口径）；registry 树按上游同步，单删会与上游 registry 清单漂移（2026-12-11 复核）",};
+    "keep（D registry 契约）：registry vendored 组件，toggleVariants 导出契约（2026-11-26 回归登记同口径）；registry 树按上游同步，单删会与上游 registry 清单漂移（2026-12-11 复核）",
+};
 
 // ---------- 形状校验（退出码 2） ----------
 function shapeError(msg) {

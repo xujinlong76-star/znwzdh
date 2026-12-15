@@ -202,4 +202,12 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     expect(meta.title).not.toContain("<script");
     expect(meta.title).toContain("Hello World");
   });
+
+  it("先解码再剥离实体编码的标签，描述也不保留可执行标签", () => {
+    const meta = extractHtmlPageMetadata(
+      '<title>Safe &lt;script&gt;alert(1)&lt;/script&gt; title</title><meta name="description" content="Safe &lt;img src=x onerror=alert(1)&gt; text">',
+    );
+    expect(meta.title).toBe("Safe alert(1) title");
+    expect(meta.description).toBe("Safe text");
+  });
 });

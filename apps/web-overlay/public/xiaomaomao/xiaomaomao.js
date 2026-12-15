@@ -3144,6 +3144,15 @@
     msgsEl.appendChild(d);
     scrollMsgs();
   }
+  // 协议闸（A3 F1）：推荐站点 URL 来自接口数据，不可信——只放行
+  // http(s) 绝对地址与站内单斜杠路径，javascript:/data:/协议相对
+  // 一律降级为 '#'，防点击执行脚本。与 min 版同口径（href-gates 测试钉住）。
+  function safeCardUrl(url) {
+    var u = typeof url === 'string' ? url.trim() : '';
+    if (/^https?:\/\//i.test(u)) return u;
+    if (u.charAt(0) === '/' && u.charAt(1) !== '/' && u.charAt(1) !== '\\') return u;
+    return '#';
+  }
   function addCards(sites) {
     if (!sites || !sites.length) return;
     var box = document.createElement('div');
@@ -3151,7 +3160,7 @@
     sites.slice(0, 6).forEach(function (s) {
       var a = document.createElement('a');
       a.className = 'xm-card';
-      a.href = s.url;
+      a.href = safeCardUrl(s.url);
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       var mono = document.createElement('span');
@@ -3181,7 +3190,7 @@
     cats.slice(0, 3).forEach(function (c) {
       var a = document.createElement('a');
       a.className = 'xm-sug';
-      a.href = '/category/' + (c.slug || c.id);
+      a.href = '/category/' + encodeURIComponent(c.slug || c.id);
       a.textContent = '去「' + c.title + '」分类看看';
       box.appendChild(a);
     });

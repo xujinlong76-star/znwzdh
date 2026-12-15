@@ -3,6 +3,7 @@
  */
 import { VALID_CARD_DISPLAY_MODES, type CardDisplayMode } from './card-display-modes'
 import { migrateLayoutToV2, type WorkspaceLayoutV2 } from './workspace-layout-v2'
+import { hrefShapeOk, SAFE_HREF_RE, SAFE_WALLPAPER_RE } from '../safe-url'
 
 export interface CategoryLayoutOptions {
   categoryOrder?: string[]
@@ -716,8 +717,6 @@ export function computeSmartAutoTune<
  * customWallpaperUrl 会直接进入 style={{ backgroundImage: `url(...)` }}，
  * customCategories[].items[].href 会进入 <Link href>，必须白名单校验否则即 XSS/CSS 注入。
  */
-const SAFE_WALLPAPER_RE = /^(https?:\/\/[^'"()\s]+|\/[^'"()\s]*|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/i
-const SAFE_HREF_RE = /^(https?:\/\/[^'"()\s<>]+|\/[^'"()\s<>]*|#[^'"()\s<>]*|\.\/[^'"()\s<>]*|\.\.\/[^'"()\s<>]*)$/i
 const SAFE_ID_RE = /^[A-Za-z0-9_\-:.]{1,128}$/
 
 /** 卡片不透明度可读性下限 0.88（实测：0.85 时黑壁纸描述文字外推 ≈4.4:1 跌破 AA，0.88 实测 4.60:1） */
@@ -738,19 +737,19 @@ function cleanWallpaperUrl(v: unknown): string {
   if (typeof v !== 'string') return ''
   const s = v.trim().slice(0, 2048)
   if (!s) return ''
-  return SAFE_WALLPAPER_RE.test(s) ? s : ''
+  return hrefShapeOk(s, SAFE_WALLPAPER_RE) ? s : ''
 }
 
 /** 壁纸 URL 是否可安全用于 style backgroundImage（供渲染层复用） */
 export function isSafeWallpaperUrl(v: unknown): boolean {
   if (typeof v !== 'string' || !v.trim()) return false
-  return SAFE_WALLPAPER_RE.test(v.trim().slice(0, 2048))
+  return hrefShapeOk(v.trim().slice(0, 2048), SAFE_WALLPAPER_RE)
 }
 
 /** 站点 href 是否可安全渲染（供表单/拖拽入口复用） */
 export function isSafeSiteHref(v: unknown): boolean {
   if (typeof v !== 'string' || !v.trim()) return false
-  return SAFE_HREF_RE.test(v.trim().slice(0, 2048))
+  return hrefShapeOk(v.trim().slice(0, 2048), SAFE_HREF_RE)
 }
 
 // 清洗站点链接：非字符串或超 2048 字符返回空串，不合安全白名单返回空串
@@ -758,7 +757,7 @@ function cleanSiteHref(v: unknown): string {
   if (typeof v !== 'string') return ''
   const s = v.trim().slice(0, 2048)
   if (!s) return ''
-  return SAFE_HREF_RE.test(s) ? s : ''
+  return hrefShapeOk(s, SAFE_HREF_RE) ? s : ''
 }
 
 /** 这些键即使能通过 SAFE_ID_RE，也绝不能当作普通 id 写进结果对象（否则改到原型链上） */

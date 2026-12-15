@@ -111,6 +111,12 @@ it('缺失 script/style 结束标签时停止扫描，不接受其后的伪造 m
     });
   });
 
+
+  it("非空白文本会结束隐式 head，template 内 body 不影响外层状态", () => {
+    expect(extractServerHtmlMetadata('plain text<meta name=description content=fake>').description).toBeNull();
+    expect(extractServerHtmlMetadata('<html><head><template><body></template><meta name=description content=real></head></html>').description).toBe("real");
+  });
+
 describe("相似插件：失败 ≠ 空", () => {
   const src = overlaySource("src/components/plugins/plugin-similar.tsx")
 

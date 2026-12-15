@@ -19,6 +19,11 @@ describe("Overlay HTML metadata 上下文隔离", () => {
     expect(extractServerHtmlMetadata(html).description).toBe("real");
   });
 
+  it("非空白文本结束隐式 head，template 内 body 不污染外层状态", () => {
+    expect(extractServerHtmlMetadata('plain text<meta name=description content=fake>').description).toBeNull();
+    expect(extractServerHtmlMetadata('<html><head><template><body></template><meta name=description content=real></head></html>').description).toBe("real");
+  });
+
   it("head 中出现 body 元素后不再接受 metadata", () => {
     const html = '<html><head><div>body starts</div><meta name=description content=fake></head></html>';
     expect(extractServerHtmlMetadata(html).description).toBeNull();

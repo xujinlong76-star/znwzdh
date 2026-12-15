@@ -138,6 +138,9 @@ function scanHtmlMetadataTags(source: string): {
   while (cursor < source.length) {
     const open = source.indexOf("<", cursor);
     if (open < 0) break;
+    if (source.slice(cursor, open).trim() && isHeadContext(context)) {
+      context = "in-body";
+    }
 
     if (source.startsWith("<!--", open)) {
       const commentEnd = source.indexOf("-->", open + 4);
@@ -167,20 +170,6 @@ function scanHtmlMetadataTags(source: string): {
       continue;
     }
 
-    if (tag.name === "html" && !tag.closing && context === "fragment") {
-      context = "before-head";
-    } else if (tag.name === "head") {
-      if (tag.closing) {
-        if (context === "in-head" || context === "before-head") context = "after-head";
-      } else if (context === "fragment" || context === "before-head") {
-        context = "in-head";
-      }
-    } else if (tag.name === "body" && !tag.closing) {
-      context = "in-body";
-    } else if (tag.name === "body" && tag.closing) {
-      context = "in-body";
-    }
-
     if (tag.name === "template") {
       if (tag.closing) templateDepth = Math.max(0, templateDepth - 1);
       else templateDepth += 1;
@@ -189,6 +178,7 @@ function scanHtmlMetadataTags(source: string): {
     }
 
     // Template contents are inert for metadata purposes, including nested templates.
+    // Ignore all nested head/body tokens until the matching template close.
     if (templateDepth > 0) {
       if (!tag.closing && (tag.name === "script" || tag.name === "style" || tag.name === "noscript")) {
         const end = findRawTextEnd(source, lowerSource, tag.name, tag.end + 1);
@@ -198,6 +188,18 @@ function scanHtmlMetadataTags(source: string): {
         cursor = tag.end + 1;
       }
       continue;
+    }
+
+    if (tag.name === "html" && !tag.closing && context === "fragment") {
+      context = "before-head";
+    } else if (tag.name === "head") {
+      if (tag.closing) {
+        if (context === "in-head" || context === "before-head") context = "after-head";
+      } else if (context === "fragment" || context === "before-head") {
+        context = "in-head";
+      }
+    } else if (tag.name === "body") {
+      context = "in-body";
     }
 
     // noscript is deliberately treated as raw text in both head and body. This is

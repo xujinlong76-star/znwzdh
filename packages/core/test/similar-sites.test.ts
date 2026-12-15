@@ -322,4 +322,15 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     });
   });
 
+
+  it("head 之前或 head 内出现非空白文本后，不再接受后续伪造 metadata", () => {
+    expect(extractHtmlPageMetadata('plain text<meta name=description content=fragment fake>').description).toBeNull();
+    expect(extractHtmlPageMetadata('<html><head>unexpected text<meta name=description content=head fake></head></html>').description).toBeNull();
+  });
+
+  it("template 内的 head/body 标签不能改变外层文档上下文", () => {
+    const html = '<html><head><template><body></template><meta name=description content=real></head></html>';
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
 });

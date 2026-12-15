@@ -235,4 +235,16 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     expect(extractHtmlPageMetadata(`<title>${longTitle}</title>`).title).toBe("x".repeat(120));
   });
 
+  it("quote-aware meta 扫描支持单/双引号、无引号、属性内 > 与 first-wins 重复属性", () => {
+    expect(extractHtmlPageMetadata('<meta name=description content=plain-value>').description).toBe("plain-value");
+    expect(extractHtmlPageMetadata("<meta name='description' content='single > quoted'>").description).toBe("single > quoted");
+    expect(extractHtmlPageMetadata('<meta name="description" content="first > value" content="second">').description).toBe("first > value");
+    expect(extractHtmlPageMetadata('<meta name=keywords name=description content=ignored>').description).toBeNull();
+  });
+
+  it("损坏的未闭合引号属性不会让后续伪造 meta 标签进入结果", () => {
+    const html = '<meta name="description content="fake"><meta name="description" content="real">';
+    expect(extractHtmlPageMetadata(html).description).toBeNull();
+  });
+
 });

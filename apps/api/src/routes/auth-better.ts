@@ -28,7 +28,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import type { AppContext } from "../context.ts";
 import { buildErrorEnvelope, normalizeErrorBody } from "../error-envelope.ts";
-import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockRemainingSecondsForEmail, readSessionGovernance, runWithLoginClientIp, type SessionGovernance } from "../auth-better.ts";
+import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockQuotaLimit, loginLockRemainingSecondsForEmail, readSessionGovernance, runWithLoginClientIp, type SessionGovernance } from "../auth-better.ts";
 import { ensureE2eAdminSeeded } from "../admin-seed.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -45,6 +45,7 @@ export interface AuthHttpHandler {
   readSessionFromHeaders(headers: Headers, tokenSubject: string | null | undefined): Promise<SessionGovernance | null>;
   /** 登录锁定剩余秒数（派发层组装 429 包络 quota/Retry-After 用）；未锁定 0。 */
   loginLockRemainingSeconds(email: string, ip?: string | null): Promise<number>;
+  loginLockQuotaLimit(email: string, ip?: string | null): Promise<number>;
 }
 
 const SESSION_PATH = "/api/auth-nh/session";
@@ -211,6 +212,14 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     handleWeb,
     readSessionFromHeaders,
     loginLockRemainingSeconds: (email: string, ip?: string | null) => loginLockRemainingSecondsForEmail(ctx.repo, email, ip ?? null),
+    loginLockQuotaLimit: async (email: string, ip?: string | null) => {
+      const rows = await ctx.repo.raw(
+        "SELECT a.password AS password FROM account a JOIN \"user\" u ON u.id = a.user_id WHERE u.email = ? AND a.provider_id = 'credential' LIMIT 1",
+        [email],
+      );
+      const hash = rows[0]?.password as unknown;
+      return typeof hash === "string" && hash.length > 0 ? loginLockQuotaLimit(hash, ip ?? null) : 0;
+    },
   };
 }
 
@@ -290,6 +299,7 @@ async function fastifyDispatch(
         email = "";
       }
       const remaining = await handler.loginLockRemainingSeconds(email, req.ip ?? null);
+      const quotaLimit = await handler.loginLockQuotaLimit(email, req.ip ?? null);
       const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
       const envelope = buildErrorEnvelope({
         status: 429,
@@ -297,7 +307,7 @@ async function fastifyDispatch(
         message: typeof parsed.message === "string" ? parsed.message : "登录失败次数过多，请 15 分钟后再试",
         requestId,
         retryable: true,
-        quota: { limit: 5, remaining: 0, resetAfterSeconds: remaining, retryAfterSeconds: remaining },
+        quota: { limit: quotaLimit || 5, remaining: 0, resetAfterSeconds: remaining, retryAfterSeconds: remaining },
       });
       reply.raw.writeHead(429, {
         "Content-Type": "application/json; charset=utf-8",

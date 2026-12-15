@@ -232,7 +232,7 @@ apps/web-overlay    ← NavHub 自有文件的唯一事实源（自研部分）
 
 [UPSTREAM.md](../../apps/web-overlay/UPSTREAM.md)：
 
-- 上游 ref `main`，commit `6ba74fab9f86aa6ba4e276c002128a8f5a0acc0a`，vendored at `2026-10-12T15:50:42.169Z`
+- 上游 ref `main`，commit `6ba74fab9f86aa6ba4e276c002128a8f5a0acc0a`，vendored at `2026-11-30T01:41:29.417Z`（与人工事实源 apps/web-overlay/UPSTREAM.md 一致）
 - **Re-vendor**：`node scripts/vendor-web.mjs`
 - 山羊胡自有文件（不得被上游覆盖）：`src/lib/storage-adapter.ts`（存储接缝）
 

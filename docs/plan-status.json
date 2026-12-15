@@ -109,12 +109,11 @@
           "title": "OpenAPI 契约覆盖",
           "status": "landed",
           "evidence": [
-            "packages/core/src/rest-responses.ts:RESPONSE_SCHEMA_BINDINGS",
-            "packages/core/src/rest-responses.ts:AccountRegisterResponse",
-            "packages/core/src/rest-responses.ts:AccountLoginResponse",
-            "packages/core/src/rest-responses.ts:OkMessageResponse"
+            "packages/core/src/rest-responses/bindings.ts:RESPONSE_SCHEMA_BINDINGS",
+            "packages/core/src/rest-responses/plugin-lifecycle.ts:AccountRegisterResponse",
+            "packages/core/src/rest-responses/plugin-lifecycle.ts:OkMessageResponse"
           ],
-          "note": "账号生命周期 6 条写路由（register/login/verify-email/resend/forgot/reset）已全量绑定 Zod 契约并移除豁免，全仓 39 项规划已 100% 全部 landed"
+          "note": "账号生命周期写路由（register/verify-email/resend/forgot/reset）已绑定 Zod 契约并移除豁免；login 已迁移至 better-auth /api/auth/*，旧 /api/account/login 与 AccountLoginResponse 已下线（见 commit c5c59866d）。全仓 39 项规划已 100% 全部 landed"
         }
       ]
     },
@@ -219,8 +218,8 @@
           "title": "MCP 包内路径修复 + @navhub/api devDep",
           "status": "landed",
           "evidence": [
-            "packages/mcp/test/mcp-http.test.ts:apps/mcp/src/http-server.ts",
-            "apps/mcp/src/http-server.ts:packages/mcp/src/handlers.ts"
+            "packages/mcp/test/mcp-http.test.ts:../../../apps/mcp/src/http-server.ts",
+            "apps/mcp/src/http-server.ts:@navhub/mcp/handlers"
           ]
         },
         {

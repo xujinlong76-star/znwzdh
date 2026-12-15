@@ -4771,7 +4771,7 @@
 | `packages/store/src/repository/notifications.ts` | 544 |
 | `packages/store/src/repository/plugin-helpers.ts` | 74 |
 | `packages/store/src/repository/plugin-taps.ts` | 378 |
-| `packages/store/src/repository/plugins.ts` | 3158 |
+| `packages/store/src/repository/plugins.ts` | 3164 |
 | `packages/store/src/repository/popularity.ts` | 153 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |
@@ -4892,7 +4892,7 @@
 | `packages/store/test/plugin-embeddings.test.ts` | 127 |
 | `packages/store/test/plugin-install-count-atomicity.test.ts` | 147 |
 | `packages/store/test/plugin-reviews-helpful-sort.test.ts` | 169 |
-| `packages/store/test/plugins.test.ts` | 1337 |
+| `packages/store/test/plugins.test.ts` | 1348 |
 | `packages/store/test/popularity-backfill.test.ts` | 168 |
 | `packages/store/test/profile-email-guard.test.ts` | 85 |
 | `packages/store/test/purge-completeness-guard.test.ts` | 462 |

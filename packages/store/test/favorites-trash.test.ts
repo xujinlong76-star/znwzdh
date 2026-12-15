@@ -67,8 +67,8 @@ describe('收藏回收站：墓碑即回收站', () => {
     const all = await repo.listTrashedFavorites(u)
     expect(all.map((f) => f.siteId)).toEqual(['s3', 's2', 's1'])
     const one = await repo.listTrashedFavorites(u, 1)
-    expect(one).toHaveLength(1)
-    expect(one[0]!.siteId).toBe('s3')
+    expect(one).toHaveLength(1); expect(one[0]!.siteId).toBe('s3')
+    expect((await repo.listTrashedFavorites(u, 1, 1)).map((f) => f.siteId)).toEqual(['s2']); expect(await repo.countTrashedFavorites(u)).toBe(3)
   })
 
   it('addFavorite 复活墓碑：deleted_at 清掉，字段按新值覆盖', async () => {

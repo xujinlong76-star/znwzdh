@@ -308,7 +308,11 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       const canonical = await resolveCanonicalIdentity(ctx, identity);
       const query = (req.query ?? {}) as Record<string, unknown>;
       const limit = parseIntParam(query.limit, 200, 1, 500);
-      const trashed = await ctx.repo.listTrashedFavorites(canonical, limit);
+      const offset = parseIntParam(query.offset, 0, 0, 10000);
+      const [trashed, total] = await Promise.all([
+        ctx.repo.listTrashedFavorites(canonical, limit, offset),
+        ctx.repo.countTrashedFavorites(canonical),
+      ]);
       const [siteMap, folders] = await Promise.all([
         ctx.repo.getSitesByIds(trashed.map((f) => f.siteId)),
         ctx.repo.listFavoriteFolders(canonical),
@@ -321,7 +325,8 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           site: siteMap.get(f.siteId) ?? null,
           folderName: f.folderId ? folderNames.get(f.folderId) ?? null : null,
         })),
-        total: trashed.length,
+        total,
+        hasMore: offset + trashed.length < total,
       };
     },
   );
@@ -366,22 +371,27 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       const restored: string[] = [];
       const failed: Array<{ siteId: string; error: string }> = [];
       for (const siteId of body.data.siteIds) {
-        const trashed = await ctx.repo.getTrashedFavorite(canonical, siteId);
-        if (!trashed) {
-          failed.push({ siteId, error: "回收站里没有这条收藏" });
-          continue;
+        try {
+          const trashed = await ctx.repo.getTrashedFavorite(canonical, siteId);
+          if (!trashed) {
+            failed.push({ siteId, error: "回收站里没有这条收藏" });
+            continue;
+          }
+          const site = await ctx.repo.getSite(siteId);
+          if (!site) {
+            failed.push({ siteId, error: "原站点已不存在，无法恢复" });
+            continue;
+          }
+          const result = await restoreTrashedFavorite(ctx, canonical, trashed);
+          if (!result) {
+            failed.push({ siteId, error: "原站点已不存在，无法恢复" });
+            continue;
+          }
+          restored.push(siteId);
+          try { await ctx.repo.recordEvent("favorite", { siteId, meta: { identity: canonical } }); } catch { /* 恢复已成功，遥测失败不改变响应 */ }
+        } catch {
+          failed.push({ siteId, error: "恢复失败，请稍后重试" });
         }
-        const site = await ctx.repo.getSite(siteId);
-        if (!site) {
-          failed.push({ siteId, error: "原站点已不存在，无法恢复" });
-          continue;
-        }
-        const result = await restoreTrashedFavorite(ctx, canonical, trashed);
-        if (!result) {
-          failed.push({ siteId, error: "原站点已不存在，无法恢复" });
-          continue;
-        }
-        restored.push(siteId);
       }
       return { ok: true, restored, failed };
     },

@@ -1,15 +1,9 @@
 'use client'
 
-/**
- * 收藏夹 v1：localStorage 优先，不依赖登录。
- *
- * 演进路径（Phase 2 已就绪的服务端）：登录后把本地收藏合并到云端
- * （POST /api/favorites），之后以云端为准、本地只作离线缓存。
- * 合并策略：按 siteId 取并集，createdAt 新者胜。
- */
+/** 收藏夹 v1：localStorage 优先；登录后合并云端（siteId 并集、createdAt 新者胜），本地作离线缓存。 */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { addFavorite, listFavorites, removeFavorite, syncFavoritesBatch, type FavoriteSyncOp, type HubFavorite, type HubFavoriteFolder, type HubFavoriteSyncItem, type HubFavoritesSyncPayload } from '@/lib/navhub-api/favorites'
+import { addFavorite, listFavorites, removeFavorite, syncFavoritesBatch, updateFavoriteMeta, type FavoriteSyncOp, type HubFavorite, type HubFavoriteFolder, type HubFavoriteSyncItem, type HubFavoritesSyncPayload } from '@/lib/navhub-api/favorites'
 import { describeDegrade } from '@/lib/degrade'
 import {
   mergeCloudFavorites,
@@ -1169,12 +1163,7 @@ export function useFavorites(): FavoritesApi {
   const recordOpened = useCallback((siteId: string, now: number = Date.now()) => {
     const current = sharedFavorites
     if (!current.some((i) => i.siteId === siteId)) return false
-    // 只有「打开时间」变了：persist 写本机即可，刻意不 markDirty、不调云端
-    //（见接口注释）。写不进去（存储被拦）时返回 false，调用方不假装记下了。
-    // 待读分流：inbox 条目同时 inbox → read（markTriageRead）；read 再打开不动，
-    // permanent 打开不变。调用点包括 /favorites 主列表卡片点击（2026-11-15 起）：
-    // 在待读筛选视图下点一张 inbox 卡会使其立即变为 read、从当前视图消失——
-    // 有意的语义（打开 = 读过），见 lib/favorites-triage。
+    // 打开只 persist 本机（不 markDirty/不调云端）；inbox→read，read/permanent 不变。
     return persist(
       current.map((i) => (i.siteId === siteId ? { ...markTriageRead(i, now), lastOpenedAt: now } : i)),
     )
@@ -1507,11 +1496,8 @@ export function useFavorites(): FavoritesApi {
       // 合并键是指纹优先、siteId 兜底（SSOT 是指纹）：同一站带 utm / www /
       // http 与不带判同一条，绝不按 siteId（原始 href 的 djb2）重复入库。
       // siteId 生成本身不动。两档合并：
-      // - 指纹命中：同一条 URL，字段一致算 alreadyExisted；标题/标签/
-      //   文件夹等不同算 updated（原地更新已存条目，保留其 siteId/createdAt）。
-      // - 仅 siteId 命中：href 已不同（站点改链 / 旧备份里的旧链），文件里
-      //   的展示字段不可信，不接受旧值覆盖已存好链；只做用户字段的非破坏
-      //   合并，缺失值不清已存值；无用户字段变化时算 alreadyExisted。
+      // 指纹命中：字段一致 alreadyExisted，不同 updated（保留 siteId/createdAt）；
+      // 仅 siteId 命中（href 已变）：展示字段不可信，只非破坏合并用户字段。
       const merged: LocalFavorite[] = [...sharedFavorites]
       const byFingerprint = new Map<string, number>()
       const bySiteId = new Map<string, number>()
@@ -2259,11 +2245,12 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
     // 游标只在全部请求成功后推进一次（失败时保持原值，重试仍覆盖这段区间，幂等）
     writeSyncCursor(identity, version)
 
+    // D2#4 分片同 since 回包按 siteId 去重（updatedAt 最新），防计数膨胀。
+    const deduped = new Map<string, HubFavoriteSyncItem>()
+    for (const item of aggregated) { const prev = deduped.get(item.siteId); if (!prev || (item.updatedAt ?? item.createdAt ?? 0) >= (prev.updatedAt ?? prev.createdAt ?? 0)) deduped.set(item.siteId, item) }
+    aggregated = [...deduped.values()]
     const alive = aggregated.filter((item) => item.deletedAt == null)
-    // S0：本轮自己推的旧 id 清理 remove 落的墓碑不是「另一台设备删除」，
-    // 不计入 remoteRemoved（否则每次清理都谎报一条删除）。只认本站清理的
-    // 墓碑（siteId=旧 id 且 updatedAt=本次 remove 的 at）；另一台设备删
-    // 的墓碑 updatedAt 不同，照常计数。
+    // S0：本站旧 id 清理墓碑不计 remoteRemoved（siteId+updatedAt 双认）；他设备删除照常计数。
     const ownCleanupRemoved = cleanupRemoves.filter((cleanup) =>
       aggregated.some(
         (item) => item.siteId === cleanup.oldId && item.deletedAt != null && item.updatedAt === cleanup.at,
@@ -2398,18 +2385,28 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
     }
   }
 
+  // D2#3 匿名传播：已删脏条目先补 DELETE（失败保留脏标记），现存脏条目 add 后补 PATCH；
+  // merge 前剔除未确认删除的云端行，离线删除不复活、备注不被旧值覆盖。
+  const dirtyKeysByCanonical = new Map<string, string[]>()
+  for (const siteId of readDirty()) { const c = resolveMovedSiteIdById(siteId); dirtyKeysByCanonical.set(c, [...(dirtyKeysByCanonical.get(c) ?? []), siteId]) }
+  const localIds = new Set(local.map((f) => resolveMovedSiteIdById(f.siteId)))
+  const pendingDeletes = new Set<string>()
+  for (const [canonicalId, dirtyKeys] of dirtyKeysByCanonical) {
+    if (localIds.has(canonicalId)) continue
+    let deleted = true
+    for (const siteId of new Set([...dirtyKeys, canonicalId])) if (!(await removeFavorite(identity, siteId, onFail))) deleted = false
+    if (deleted) clearDirty(dirtyKeys); else for (const siteId of dirtyKeys) pendingDeletes.add(siteId), pendingDeletes.add(canonicalId)
+  }
   let pushed = 0
   for (const f of local) {
-    // S0：匿名逐条同样写 canonical id；迁移行在 add 成功后另发一次
-    // DELETE 清理云端旧行。REST 列表只回活行，墓碑不会回流误删本地行，
-    // 无需登录批量那样的回包守卫。清理是尽力而为：不传 onFail、不计入
-    // pushed，失败也不让整轮同步报失败——下次同步会重推重清。
-    // add 失败即 break，不再清理。
+    // S0：匿名写 canonical id，add 后 DELETE 清旧行（尽力而为，失败下次重推）；add 失败即 break。
     const canonicalId = resolveMovedSiteIdById(f.siteId)
     const ok = await addFavorite(identity, canonicalId, onFail)
     // 首条就失败时继续推没有意义：同一次中枢故障会让每条都等满超时
     if (!ok) break
     pushed++
+    const dirtyKeys = dirtyKeysByCanonical.get(canonicalId) ?? []
+    if (dirtyKeys.length > 0 && await updateFavoriteMeta(identity, canonicalId, { folderId: f.folderId ?? null, note: f.note ?? null, tags: f.tags ?? null }, onFail)) clearDirty(dirtyKeys)
     if (canonicalId !== f.siteId) await removeFavorite(identity, f.siteId)
   }
 
@@ -2448,7 +2445,7 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
     cloudFolders: cloudFailed ? null : list.folders,
     error: failure.message,
     retryable: failure.retryable,
-    nextItems: cloudFailed ? null : mergeCloudFavorites(local, list.items ?? []),
+    nextItems: cloudFailed ? null : mergeCloudFavorites(local, (list.items ?? []).filter((i) => !pendingDeletes.has(i.siteId))),
     // 匿名通道没有墓碑概念：云端不返回删除记录，本地合并也不会删任何条目
     remoteRemoved: 0,
   }

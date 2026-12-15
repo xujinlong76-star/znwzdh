@@ -247,7 +247,7 @@
 | `apps/api/src/routes/enrich.ts` | 200 |
 | `apps/api/src/routes/errors.ts` | 93 |
 | `apps/api/src/routes/facets.ts` | 86 |
-| `apps/api/src/routes/favorites.ts` | 460 |
+| `apps/api/src/routes/favorites.ts` | 470 |
 | `apps/api/src/routes/graph.ts` | 343 |
 | `apps/api/src/routes/health-audit.ts` | 577 |
 | `apps/api/src/routes/health.ts` | 140 |
@@ -474,7 +474,7 @@
 | `apps/api/test/facets-search.test.ts` | 186 |
 | `apps/api/test/favorites-folder-ownership-api.test.ts` | 195 |
 | `apps/api/test/favorites-quicklinks-api.test.ts` | 323 |
-| `apps/api/test/favorites-trash-routes.test.ts` | 380 |
+| `apps/api/test/favorites-trash-routes.test.ts` | 384 |
 | `apps/api/test/fixture-safeparse-claims.test.ts` | 85 |
 | `apps/api/test/fixtures/hotlist/baidu.json` | 220 |
 | `apps/api/test/fixtures/hotlist/bilibili.json` | 94 |
@@ -1954,7 +1954,7 @@
 | `apps/web-overlay/src/app/favorites/stale/page.tsx` | 210 |
 | `apps/web-overlay/src/app/favorites/starred-plugins-section.tsx` | 192 |
 | `apps/web-overlay/src/app/favorites/trash/layout.tsx` | 20 |
-| `apps/web-overlay/src/app/favorites/trash/page.tsx` | 565 |
+| `apps/web-overlay/src/app/favorites/trash/page.tsx` | 594 |
 | `apps/web-overlay/src/app/feed.xml/route.ts` | 86 |
 | `apps/web-overlay/src/app/global-error.tsx` | 173 |
 | `apps/web-overlay/src/app/graph/error.tsx` | 18 |
@@ -2501,7 +2501,7 @@
 | `apps/web-overlay/src/hooks/useDramaCheckStates.ts` | 71 |
 | `apps/web-overlay/src/hooks/useDramaData.ts` | 126 |
 | `apps/web-overlay/src/hooks/useDramaHotlistOptIn.ts` | 42 |
-| `apps/web-overlay/src/hooks/useFavorites.ts` | 2455 |
+| `apps/web-overlay/src/hooks/useFavorites.ts` | 2452 |
 | `apps/web-overlay/src/hooks/useFavoritesSyncBridge.ts` | 131 |
 | `apps/web-overlay/src/hooks/useHibernationSettings.ts` | 81 |
 | `apps/web-overlay/src/hooks/useIdentityReady.ts` | 107 |
@@ -2727,7 +2727,7 @@
 | `apps/web-overlay/src/lib/navhub-api/collections.ts` | 109 |
 | `apps/web-overlay/src/lib/navhub-api/core.ts` | 345 |
 | `apps/web-overlay/src/lib/navhub-api/ecosystem.ts` | 260 |
-| `apps/web-overlay/src/lib/navhub-api/favorites.ts` | 608 |
+| `apps/web-overlay/src/lib/navhub-api/favorites.ts` | 624 |
 | `apps/web-overlay/src/lib/navhub-api/governance.ts` | 317 |
 | `apps/web-overlay/src/lib/navhub-api/health.ts` | 395 |
 | `apps/web-overlay/src/lib/navhub-api/history.ts` | 218 |
@@ -3240,7 +3240,7 @@
 | `apps/web-overlay/test/favorites-sync-canonical.test.ts` | 614 |
 | `apps/web-overlay/test/favorites-sync-copy.test.ts` | 142 |
 | `apps/web-overlay/test/favorites-sync-engine.test.ts` | 181 |
-| `apps/web-overlay/test/favorites-sync.test.ts` | 1042 |
+| `apps/web-overlay/test/favorites-sync.test.ts` | 1112 |
 | `apps/web-overlay/test/favorites-trash-page.test.ts` | 111 |
 | `apps/web-overlay/test/favorites-trash.test.ts` | 339 |
 | `apps/web-overlay/test/favorites-triage.test.ts` | 410 |
@@ -4722,7 +4722,7 @@
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
 | `packages/store/src/plugin-taps-table.ts` | 28 |
-| `packages/store/src/repository.ts` | 2811 |
+| `packages/store/src/repository.ts` | 2810 |
 | `packages/store/src/repository/analytics.ts` | 211 |
 | `packages/store/src/repository/auth-tokens.ts` | 181 |
 | `packages/store/src/repository/backup-platform.ts` | 669 |
@@ -4745,7 +4745,7 @@
 | `packages/store/src/repository/embeddings.ts` | 207 |
 | `packages/store/src/repository/events.ts` | 628 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
-| `packages/store/src/repository/favorites.ts` | 740 |
+| `packages/store/src/repository/favorites.ts` | 750 |
 | `packages/store/src/repository/healing-proposals.ts` | 238 |
 | `packages/store/src/repository/health.ts` | 299 |
 | `packages/store/src/repository/history.ts` | 153 |

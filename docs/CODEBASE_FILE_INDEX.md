@@ -37,7 +37,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 432 |
+| `.env.example` | 673 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
@@ -5131,7 +5131,7 @@
 | `scripts/e2e-web-server.mjs` | 93 |
 | `scripts/e2e-web-supervisor.mjs` | 118 |
 | `scripts/ensure-cat-media.mjs` | 72 |
-| `scripts/env-surface.json` | 33 |
+| `scripts/env-surface.json` | 14 |
 | `scripts/explain-ci-failure.mjs` | 741 |
 | `scripts/explain-ci-failure.test.ts` | 1506 |
 | `scripts/explain.mjs` | 144 |

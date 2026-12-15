@@ -4400,7 +4400,7 @@
 | `packages/ai/src/index.ts` | 11 |
 | `packages/ai/src/llm.ts` | 73 |
 | `packages/ai/src/llm/client.ts` | 645 |
-| `packages/ai/src/llm/http.ts` | 415 |
+| `packages/ai/src/llm/http.ts` | 421 |
 | `packages/ai/src/llm/keypool.ts` | 59 |
 | `packages/ai/src/llm/stream.ts` | 299 |
 | `packages/ai/src/llm/types.ts` | 223 |
@@ -4430,7 +4430,7 @@
 | `packages/ai/test/llm-response-limits.test.ts` | 140 |
 | `packages/ai/test/llm-thinking-timeout.test.ts` | 248 |
 | `packages/ai/test/llm-thinking.test.ts` | 256 |
-| `packages/ai/test/llm.test.ts` | 513 |
+| `packages/ai/test/llm.test.ts` | 525 |
 | `packages/ai/test/mail.test.ts` | 340 |
 | `packages/ai/test/metadata-entities.test.ts` | 148 |
 | `packages/ai/test/moderation-readiness.test.ts` | 71 |

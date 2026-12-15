@@ -59,7 +59,7 @@ type TrashItem = {
   site: { id: string; url: string; title: string } | null
 }
 
-type TrashList = { ok: boolean; items: TrashItem[]; total: number }
+type TrashList = { ok: boolean; items: TrashItem[]; total: number; hasMore: boolean }
 
 async function createToken(write: boolean): Promise<string> {
   const res = await app.inject({
@@ -137,16 +137,24 @@ describe('GET /api/me/favorites/trash：读墓碑列表', () => {
 
   it('删除进回收站后能读到：带 site join 与 folderName；别人的回收站看不到', async () => {
     const siteId = await trashRealSite(USER, 'https://trash-a.example.com')
+    const secondSiteId = await trashRealSite(USER, 'https://trash-a2.example.com')
     const res = await app.inject({
       method: 'GET',
-      url: '/api/me/favorites/trash',
+      url: '/api/me/favorites/trash?limit=1&offset=0',
       headers: headersFor(USER),
     })
     const body = res.json() as TrashList
-    expect(body.total).toBe(1)
-    expect(body.items[0]!.siteId).toBe(siteId)
-    expect(body.items[0]!.site?.url).toBe('https://trash-a.example.com')
+    expect(body.total).toBe(2)
+    expect(body.items).toHaveLength(1)
+    expect(body.items[0]!.site?.url).toMatch(/^https:\/\/trash-a/)
     expect(body.items[0]!.deletedAt).toBeGreaterThan(0)
+    expect(body.hasMore).toBe(true)
+    const page2 = await app.inject({ method: 'GET', url: '/api/me/favorites/trash?limit=1&offset=1', headers: headersFor(USER) })
+    const page2Body = page2.json() as TrashList
+    expect(page2Body.items).toHaveLength(1)
+    expect(page2Body.items[0]!.siteId).not.toBe(body.items[0]!.siteId)
+    expect(page2Body.hasMore).toBe(false)
+    expect(new Set([body.items[0]!.siteId, page2Body.items[0]!.siteId])).toEqual(new Set([siteId, secondSiteId]))
 
     const other = await app.inject({
       method: 'GET',
@@ -156,13 +164,9 @@ describe('GET /api/me/favorites/trash：读墓碑列表', () => {
     expect((other.json() as TrashList).total).toBe(0)
 
     // 清理：恢复回去，不影响后续用例
-    const restored = await app.inject({
-      method: 'POST',
-      url: `/api/me/favorites/trash/${siteId}/restore`,
-      headers: headersFor(USER),
-      payload: {},
-    })
+    const restored = await app.inject({ method: 'POST', url: '/api/me/favorites/trash/restore-batch', headers: headersFor(USER), payload: { siteIds: [siteId, secondSiteId] } })
     expect(restored.statusCode).toBe(200)
+    expect((restored.json() as { restored: string[] }).restored).toHaveLength(2)
   })
 })
 

@@ -144,16 +144,45 @@ export default function FavoritesTrashPage() {
       setCloudItems(null)
       return
     }
-    const list = await listFavoriteTrash(200, (error) => {
-      setCloudError(error instanceof Error ? error.message : '云端回收站拉取失败')
-    })
-    if (!list) return
+    // 拉全分页再对齐（D2#5）：只拉 200 按全集对齐会误删本地快照
+    let paginationError: string | null = null
+    const onCloudError = (error: unknown) => {
+      paginationError = error instanceof Error ? error.message : '云端回收站拉取失败'
+      setCloudError(paginationError)
+    }
+    const first = await listFavoriteTrash(500, onCloudError)
+    if (!first) return
+    const allItems = [...first.items]
+    const seenIds = new Set(allItems.map((item) => item.siteId))
+    let complete = !first.hasMore && allItems.length >= first.total
+    let nextOffset = first.items.length
+    while (!complete && nextOffset < first.total && nextOffset <= 10000) {
+      const page = await listFavoriteTrash(500, onCloudError, nextOffset)
+      if (!page) break
+      // total 变化说明分页期间回收站发生了并发增删；不能拿不一致快照清理本地数据。
+      if (page.total !== first.total) {
+        paginationError = '云端回收站在分页期间发生变化，请刷新后重试；本地数据未清理。'
+        break
+      }
+      if (page.items.length === 0) {
+        paginationError = '云端回收站分页未返回预期记录，剩余记录未加载；本地数据未清理。'
+        break
+      }
+      const fresh = page.items.filter((item) => !seenIds.has(item.siteId))
+      for (const item of fresh) { seenIds.add(item.siteId); allItems.push(item) }
+      nextOffset += page.items.length
+      complete = !page.hasMore && nextOffset >= first.total && allItems.length >= first.total
+    }
+    if (!complete && !paginationError && nextOffset > 10000) {
+      paginationError = '云端回收站已达到分页读取上限，剩余记录未加载；本地数据未清理。'
+    }
+    const list = { items: allItems, total: first.total, hasMore: !complete }
     setCloudItems(list.items)
-    setCloudError(null)
+    setCloudError(paginationError ?? (list.hasMore ? '云端回收站尚未完整加载；本地数据未清理。' : null))
     // 对齐：只有"成功同步过"才按 siteId 丢弃本地多余条目。没同步过时
     // 匿名期删的收藏在云端还没有墓碑，丢了就找不回来——先留着，视图里标"仅本机"。
     const lastSync = readSyncStatus()
-    if (lastSync?.ok) {
+    if (lastSync?.ok && !list.hasMore) {
       const cloudIds = new Set(list.items.map((i) => i.siteId))
       const current = readTrash()
       const aligned = current.items.filter((i) => cloudIds.has(i.siteId))

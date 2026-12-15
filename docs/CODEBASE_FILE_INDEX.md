@@ -24,12 +24,12 @@
 | `docs` | 199 | 191 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 54 | 54 | 0 |
-| `packages/core` | 217 | 217 | 0 |
+| `packages/core` | 218 | 218 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 260 | 260 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11892** | **5224** | **6667** |
+| **合计** | **11893** | **5225** | **6667** |
 
 ## `根级文件`
 
@@ -4543,7 +4543,8 @@
 | `packages/core/src/search-eval.ts` | 141 |
 | `packages/core/src/search-limits.ts` | 9 |
 | `packages/core/src/semantic-clustering.ts` | 329 |
-| `packages/core/src/similar-sites.ts` | 1361 |
+| `packages/core/src/similar-sites-helpers.ts` | 584 |
+| `packages/core/src/similar-sites.ts` | 808 |
 | `packages/core/src/site-aliases.ts` | 61 |
 | `packages/core/src/site-comparison.ts` | 372 |
 | `packages/core/src/speculative-intent.ts` | 16 |
@@ -5158,7 +5159,7 @@
 | `scripts/export-news-items.test.mjs` | 109 |
 | `scripts/exportDramaSnapshots.ts` | 108 |
 | `scripts/file-freeze-guard.test.ts` | 41 |
-| `scripts/file-line-ratchet-baseline.json` | 305 |
+| `scripts/file-line-ratchet-baseline.json` | 301 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
 | `scripts/fix-mock-hygiene.mjs` | 218 |

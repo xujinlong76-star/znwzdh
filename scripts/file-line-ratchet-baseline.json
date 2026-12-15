@@ -145,10 +145,6 @@
       "lines": 1412,
       "batch": "2026-12-14 重钉 1392→1412（+20）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期"
     },
-    "packages/core/src/similar-sites.ts": {
-      "lines": 1404,
-      "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
-    },
     "apps/web-overlay/src/components/navigation-card-variants.tsx": {
       "lines": 1401,
       "batch": "2026-12-14 重钉 1389→1401（+12）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期"

@@ -26,6 +26,11 @@ describe('isSafeUrl：等价于本机的各种写法都不可绕过', () => {
     'http://test.127.0.0.1.nip.io/api',
     'http://sub.169.254.169.254.nip.io/meta',
     'http://192.168.1.1.sslip.io/login',
+    'http://[2002:7f00:1::1]/', // 6to4 内嵌 v4（SEC-21）
+    'http://[2001:0000::1]/', // Teredo 内嵌 v4（WHATWG 归一化为 2001::1）
+    'http://[64:ff9b::7f00:1]/', // NAT64 内嵌 v4
+    'http://[2001:db8::1]/', // 文档网段
+    'http://[fec0::1]/', // 已废弃站点本地
   ])('%s 必须被拒绝', (url) => {
     expect(isSafeUrl(url).safe).toBe(false)
   })

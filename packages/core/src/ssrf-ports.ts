@@ -18,9 +18,9 @@
 /**
  * 应然口径：两份实现的并集（任一实现禁用的端口，另一实现也应禁用）。
  *
- * 本表由实测生成（ai 37 个 ∪ web 40 个 = 48 个），**不要手工增删**：
+ * 本表由实测生成（ai 37 个 ∪ web 40 个 = 49 个，37+40−28 共有），**不要手工增删**：
  * 加端口前先确认两侧实现是否都该禁，加完把 KNOWN_PORT_DRIFT 对应项删掉，
- * 让差异清单逐步归零。apps/web/test/ssrf-ports-drift.test.ts 会校验本表与两侧实测一致。
+ * 让差异清单逐步归零。apps/web-overlay/test/ssrf-ports-drift.test.ts 会校验本表与两侧实测一致（执行的副本在 apps/web/test 下）。
  */
 export const BLOCKED_PORTS_UNION: readonly number[] = Object.freeze([
   21, 22, 23, 25, 110, 111, 135, 139, 143, 445,

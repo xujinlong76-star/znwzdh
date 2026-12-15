@@ -14,6 +14,7 @@
  *   - 每条推荐都附带可解释的匹配维度拆解（breakdown）与匹配理由（reasons）。
  */
 import type { Category, Site, SiteRelation, SiteRelationType } from "./types.ts";
+import { stripHtmlTags as stripHtmlTagsWithStateMachine } from "./bookmark-parser.ts";
 
 export type SimilarScopeFilter = "all" | "same-category" | "cross-category";
 export type SimilarSortBy = "similarity" | "popularity" | "latency" | "tags";
@@ -462,14 +463,9 @@ function decodeBasicHtmlEntities(str: string): string {
     .trim();
 }
 
-// 反复剥离标签直至稳定：单次多字符替换可能被嵌套拼回危险序列（CodeQL #193）
+// 复用书签解析器已验证的单遍状态机：处理引号内 >、嵌套标签与普通小于号。
 function stripHtmlTags(str: string): string {
-  let prev: string;
-  do {
-    prev = str;
-    str = str.replace(/<[^>]+>/g, "");
-  } while (str !== prev);
-  return str.replace(/\s+/g, " ").trim();
+  return stripHtmlTagsWithStateMachine(str).replace(/\s+/g, " ").trim();
 }
 
 /** 轻量无依赖 HTML 元数据提取（用于未收录外链的实时语义兜底） */

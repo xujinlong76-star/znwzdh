@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 19 | 19 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 624 | 621 | 3 |
+| `apps/api` | 625 | 622 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9630 | 3069 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 259 | 259 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11884** | **5216** | **6667** |
+| **合计** | **11885** | **5217** | **6667** |
 
 ## `根级文件`
 
@@ -129,7 +129,7 @@
 | `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 479 |
-| `apps/api/src/auth-better.ts` | 570 |
+| `apps/api/src/auth-better.ts` | 583 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 649 |
 | `apps/api/src/brief/brief.ts` | 503 |
@@ -336,7 +336,7 @@
 | `apps/api/src/seed-plugins.ts` | 36 |
 | `apps/api/src/seed-retirements.ts` | 171 |
 | `apps/api/src/seed.ts` | 697 |
-| `apps/api/src/server.ts` | 1238 |
+| `apps/api/src/server.ts` | 1274 |
 | `apps/api/src/site-decision.ts` | 165 |
 | `apps/api/src/site-probe.ts` | 271 |
 | `apps/api/src/stats-cache.ts` | 149 |
@@ -375,7 +375,7 @@
 | `apps/api/test/audit-apply-merge-api.test.ts` | 169 |
 | `apps/api/test/auth-better-fastify.test.ts` | 125 |
 | `apps/api/test/auth-better-http.test.ts` | 210 |
-| `apps/api/test/auth-better-verify-bridge.test.ts` | 108 |
+| `apps/api/test/auth-better-verify-bridge.test.ts` | 130 |
 | `apps/api/test/auth-nh-session-self-resolve.test.ts` | 146 |
 | `apps/api/test/auth-register-signin-bridge.test.ts` | 164 |
 | `apps/api/test/auth-security-fix-2026-12-05.test.ts` | 519 |
@@ -666,6 +666,7 @@
 | `apps/api/test/self-signed-cert.ts` | 162 |
 | `apps/api/test/semantic-api.test.ts` | 261 |
 | `apps/api/test/server-coverage.test.ts` | 88 |
+| `apps/api/test/server-static-token-audit.test.ts` | 71 |
 | `apps/api/test/silent-catch-guard.test.ts` | 366 |
 | `apps/api/test/similar-insights.test.ts` | 257 |
 | `apps/api/test/site-alternative-probe-api.test.ts` | 247 |

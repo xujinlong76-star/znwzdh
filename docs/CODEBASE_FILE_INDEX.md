@@ -101,7 +101,7 @@
 | `.github/workflows/links-weekly.yml` | 117 |
 | `.github/workflows/pr-labeler.yml` | 70 |
 | `.github/workflows/responsive-nightly.yml` | 63 |
-| `.github/workflows/seo-audit-weekly.yml` | 68 |
+| `.github/workflows/seo-audit-weekly.yml` | 76 |
 | `.github/workflows/video-harvest.yml` | 132 |
 | `.github/workflows/video-health-sweep.yml` | 203 |
 

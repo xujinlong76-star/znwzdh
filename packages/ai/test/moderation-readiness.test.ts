@@ -37,6 +37,24 @@ describe("moderation auto-approval readiness gate", () => {
     expect(result.blockers).toContain("存在缺少真实来源或证据追溯的金标样本，或来源计数不一致");
   });
 
+  it("blocks malformed threshold overrides instead of allowing them to weaken the gate", () => {
+    const cases = [
+      { id: "safe-1", expected: "approve" as const, actual: "approve" as const, expectedRisk: false, actualRisk: false },
+      { id: "risk-1", expected: "reject" as const, actual: "reject" as const, expectedRisk: true, actualRisk: true },
+    ];
+    const result = assessModerationAutoApprovalReadiness(evaluateSiteModerationGoldSet(cases), {
+      datasetSize: 2, doubleAnnotatedCases: 2, adjudicatedCases: 0, realSourceCases: 2,
+    }, {
+      minDatasetSize: -1,
+      minRiskSupport: 0,
+      minApprovePrecisionLowerBound: -0.1,
+      minRiskRecallLowerBound: 0,
+      confidenceZ: Number.NaN,
+    });
+    expect(result.eligible).toBe(false);
+    expect(result.blockers).toContain("自动审核准入阈值配置非法");
+  });
+
   it("does not equate readiness with activation; it only returns eligibility for separate approval", () => {
     const cases = [
       { id: "safe-1", expected: "approve" as const, actual: "approve" as const, expectedRisk: false, actualRisk: false },

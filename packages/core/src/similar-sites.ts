@@ -476,7 +476,7 @@ export function extractHtmlPageMetadata(html: string): {
 } {
   const slice = (html || "").slice(0, 65536);
   const titleMatch = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = titleMatch?.[1] ? stripHtmlTags(decodeBasicHtmlEntities(stripHtmlTags(titleMatch[1]))).slice(0, 120) : null;
+  const title = titleMatch?.[1] ? stripHtmlTags(decodeBasicHtmlEntities(titleMatch[1])).slice(0, 120) : null;
 
   const extractMeta = (attrPattern: RegExp): string | null => {
     const metaTags = slice.match(/<meta\b[^>]*>/gi) ?? [];

@@ -166,7 +166,7 @@ describe("加密信封", () => {
     expect(opened.code).toBe("decrypt_failed");
   });
 
-  it("明文头不解密可读：inspect 拿到 counts/exportedAt/encrypted", async () => {
+  it("加密包明文头不带 counts/payloadSha256（F5）：inspect 只拿到密文哈希", async () => {
     const json = await createBackupEnvelope(PAYLOAD, {
       passphrase: OLD_PASS,
       exportedAt: 1700000003000,
@@ -175,7 +175,9 @@ describe("加密信封", () => {
     const header = inspectBackupEnvelopeHeader(json);
     expect(header?.schemaVersion).toBe(2);
     expect(header?.encrypted).toBe(true);
-    expect(header?.counts).toEqual({ categories: 2, sites: 2 });
+    expect(header?.counts).toEqual({});
+    expect(header?.payloadSha256).toBeUndefined();
+    expect(header?.ciphertextSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(header?.exportedAt).toBe(1700000003000);
   });
 
@@ -199,8 +201,35 @@ describe("加密信封", () => {
     expect(a.payload).not.toBe(b.payload);
     expect(a.encryption.salt).not.toBe(b.encryption.salt);
     expect(a.encryption.iv).not.toBe(b.encryption.iv);
-    // 哈希对明文载荷计算，两包相同
-    expect(a.payloadSha256).toBe(b.payloadSha256);
+    // 明文头不再带明文载荷哈希；密文哈希随随机盐/IV 不同而不同
+    expect(a.payloadSha256).toBeUndefined();
+    expect(b.payloadSha256).toBeUndefined();
+    expect(a.counts).toBeUndefined();
+    expect(a.ciphertextSha256).not.toBe(b.ciphertextSha256);
+  });
+});
+
+describe("旧加密格式双认（F5 过渡）", () => {
+  it("带 counts+payloadSha256 的旧加密包仍可打开", async () => {
+    const plain = JSON.parse(await createBackupEnvelope(PAYLOAD));
+    const pack = JSON.parse(await createBackupEnvelope(PAYLOAD, { passphrase: OLD_PASS, ...FAST }));
+    // 还原旧格式头：删密文哈希，补回 counts + 明文载荷哈希
+    delete pack.ciphertextSha256;
+    pack.counts = plain.counts;
+    pack.payloadSha256 = plain.payloadSha256;
+    const opened = await openBackupEnvelope(JSON.stringify(pack), { passphrase: OLD_PASS });
+    expect(opened.valid).toBe(true);
+    expect(opened.backup?.sites).toEqual(PAYLOAD.sites);
+    const header = inspectBackupEnvelopeHeader(JSON.stringify(pack));
+    expect(header?.counts).toEqual({ categories: 2, sites: 2 });
+  });
+
+  it("新格式篡改 ciphertextSha256 → decrypt_failed", async () => {
+    const pack = JSON.parse(await createBackupEnvelope(PAYLOAD, { passphrase: OLD_PASS, ...FAST }));
+    pack.ciphertextSha256 = "0".repeat(64);
+    const opened = await openBackupEnvelope(JSON.stringify(pack), { passphrase: OLD_PASS });
+    expect(opened.valid).toBe(false);
+    expect(opened.code).toBe("decrypt_failed");
   });
 });
 

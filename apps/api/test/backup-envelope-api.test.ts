@@ -478,7 +478,7 @@ describe("可选加密与密钥轮换", () => {
     return JSON.parse(res.body);
   }
 
-  it("加密导出：载荷是密文，明文头可读（counts/exportedAt 不解密可见）", async () => {
+  it("加密导出：载荷是密文，明文头不带 counts/payloadSha256，只带 ciphertextSha256（A3 F5）", async () => {
     const pack = await exportEncrypted(OLD_PASSPHRASE);
     expect(pack.schemaVersion).toBe(2);
     expect(pack.encryption?.alg).toBe("AES-256-GCM");
@@ -486,7 +486,9 @@ describe("可选加密与密钥轮换", () => {
     expect(pack.encryption?.iterations).toBeGreaterThanOrEqual(210_000);
     expect(typeof pack.payload).toBe("string");
     expect(pack.payload).not.toContain("envelope-a.example.com");
-    expect(pack.counts.sites).toBeGreaterThanOrEqual(2);
+    expect(pack).not.toHaveProperty("counts");
+    expect(pack).not.toHaveProperty("payloadSha256");
+    expect(pack.ciphertextSha256).toMatch(/^[0-9a-f]{64}$/);
     expect(typeof pack.exportedAt).toBe("number");
   });
 

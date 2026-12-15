@@ -9,8 +9,9 @@
  *   {
  *     schemaVersion: 2,
  *     generator, exportedAt,
- *     counts: { categories, sites, ... },        // 明文头：不解密可读
- *     payloadSha256: "<hex>",                    // 对规范化载荷 JSON 的 SHA-256
+ *     counts: { categories, sites, ... },        // 明文包明文头；加密包不带（见下）
+ *     payloadSha256: "<hex>",                    // 明文包：对规范化载荷 JSON 的 SHA-256
+ *     ciphertextSha256: "<hex>",                 // 加密包：对密文字节的 SHA-256
  *     encryption: null | { alg, kdf, iterations, salt, iv },
  *     payload: { categories, sites, ... } | "<base64 密文>"
  *   }
@@ -21,6 +22,10 @@
  *    对字节算哈希会把合法包误拒。
  *  - 哈希定位是「防损坏」（截断/误覆盖/传输损坏），不是「防伪造」：
  *    能改载荷的人也能重算哈希。加密包另有 GCM 认证标签防篡改。
+ *  - 加密包明文头不带 counts/payloadSha256（2026-12-14，A3 F5）：明文
+ *    载荷哈希可被用来确认猜测的载荷内容、counts 泄露数据规模；改带
+ *    ciphertextSha256（密文哈希，只防损坏不泄露明文信息），counts 解密后
+ *    由载荷实算。导入双认旧加密格式（counts+payloadSha256）与新格式。
  *  - 加密用管理员口令派生（PBKDF2-SHA256，参数入头自描述），口令不落库、
  *    不进明文头、只在调用方内存中出现。密钥轮换 = rewrap（验旧→解密→
  *    新口令重加密），轮换前生成的旧包仍可凭旧口令恢复。
@@ -109,9 +114,11 @@ export interface OpenBackupResult {
 export interface BackupEnvelopeHeader {
   schemaVersion: 1 | 2;
   exportedAt?: number;
+  /** 明文包/旧加密包有值；新加密包为空对象（counts 不进明文头） */
   counts: Record<string, number>;
   encrypted: boolean;
   payloadSha256?: string;
+  ciphertextSha256?: string;
 }
 
 // 与 vault.ts 同款双路探测（core 不含 DOM lib，不能直接写 window）
@@ -164,6 +171,11 @@ function constantTimeEqualHex(a: string, b: string): boolean {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+async function sha256BytesHex(bytes: Uint8Array): Promise<string> {
+  const digest = await getCrypto().subtle.digest("SHA-256", new Uint8Array(bytes));
+  return bytesToHex(new Uint8Array(digest));
 }
 
 async function sha256Hex(text: string): Promise<string> {
@@ -221,11 +233,11 @@ export async function createBackupEnvelope(
   if (!Array.isArray(payload.categories) || !Array.isArray(payload.sites)) {
     throw new Error("备份载荷缺少 categories 或 sites 数组");
   }
-  const payloadSha256 = await sha256Hex(canonicalJsonStringify(payload));
   const passphrase = opts.passphrase?.length ? opts.passphrase : null;
 
   let encryption: BackupEncryptionHeader | null = null;
   let payloadField: BackupPayload | string = payload;
+  let ciphertextSha256: string | null = null;
   if (passphrase) {
     const iterations = opts.iterations ?? BACKUP_PBKDF2_ITERATIONS;
     if (
@@ -251,16 +263,25 @@ export async function createBackupEnvelope(
       salt: bytesToBase64(salt),
       iv: bytesToBase64(iv),
     };
-    payloadField = bytesToBase64(new Uint8Array(cipher));
+    const cipherBytes = new Uint8Array(cipher);
+    ciphertextSha256 = await sha256BytesHex(cipherBytes);
+    payloadField = bytesToBase64(cipherBytes);
   }
 
+  // 加密包：明文头只带 ciphertextSha256，不带 counts/payloadSha256（F5）；
+  // 明文包载荷本就可见，counts+payloadSha256 照旧供不解密校验。
+  const headerFields = passphrase
+    ? { ciphertextSha256 }
+    : {
+        counts: countsOf(payload),
+        payloadSha256: await sha256Hex(canonicalJsonStringify(payload)),
+      };
   return JSON.stringify(
     {
       schemaVersion: BACKUP_ENVELOPE_SCHEMA_VERSION,
       generator: GENERATOR,
       exportedAt: opts.exportedAt ?? Date.now(),
-      counts: countsOf(payload),
-      payloadSha256,
+      ...headerFields,
       encryption,
       payload: payloadField,
     },
@@ -383,17 +404,26 @@ async function openV2(
   if (typeof exportedAt !== "number" || !Number.isFinite(exportedAt) || exportedAt < 0) {
     return fail("invalid_structure", "备份信封缺少有效的 exportedAt");
   }
-  if (!isPlainObject(parsed.counts)) {
-    return fail("invalid_structure", "备份信封缺少 counts 计数头");
-  }
-  const payloadSha256 = parsed.payloadSha256;
-  if (typeof payloadSha256 !== "string" || !/^[0-9a-f]{64}$/.test(payloadSha256)) {
-    return fail("invalid_structure", "备份信封缺少有效的 payloadSha256");
+  // 头格式双认（F5）：明文包与旧加密包带 counts+payloadSha256；新加密包
+  // 只带 ciphertextSha256。先判加密与否，再按格式校验头字段。
+  const isEncrypted = parsed.encryption !== null && parsed.encryption !== undefined;
+  const ciphertextSha256 = parsed.ciphertextSha256;
+  const newEncryptedHeader =
+    isEncrypted && typeof ciphertextSha256 === "string" && /^[0-9a-f]{64}$/.test(ciphertextSha256);
+  let payloadSha256: string | null = null;
+  if (!newEncryptedHeader) {
+    if (!isPlainObject(parsed.counts)) {
+      return fail("invalid_structure", "备份信封缺少 counts 计数头");
+    }
+    if (typeof parsed.payloadSha256 !== "string" || !/^[0-9a-f]{64}$/.test(parsed.payloadSha256)) {
+      return fail("invalid_structure", "备份信封缺少有效的 payloadSha256");
+    }
+    payloadSha256 = parsed.payloadSha256;
   }
 
   let payload: BackupPayload;
   let encrypted = false;
-  if (parsed.encryption === null || parsed.encryption === undefined) {
+  if (!isEncrypted) {
     if (!isPlainObject(parsed.payload)) {
       return fail("invalid_structure", "备份信封载荷不是对象");
     }
@@ -421,6 +451,13 @@ async function openV2(
     const cipher = base64ToBytes(parsed.payload);
     if (!salt || salt.length < 8 || !iv || iv.length !== IV_BYTES || !cipher || cipher.length < 17) {
       return fail("invalid_structure", "备份信封加密参数无效");
+    }
+    if (newEncryptedHeader) {
+      const actualCipherSha256 = await sha256BytesHex(cipher);
+      if (!constantTimeEqualHex(actualCipherSha256, ciphertextSha256 as string)) {
+        // 与 GCM 失败同码：不区分口令错误与包损坏（既有防枚举口径）
+        return fail("decrypt_failed", "备份包解密失败（口令错误或包已损坏）");
+      }
     }
     if (!passphrase) {
       return fail("passphrase_required", "该备份包已加密，需要口令才能恢复");
@@ -450,13 +487,15 @@ async function openV2(
     return fail("invalid_structure", "缺少 categories 或 sites 数组");
   }
 
-  const actualSha256 = await sha256Hex(canonicalJsonStringify(payload));
-  if (!constantTimeEqualHex(actualSha256, payloadSha256)) {
-    return fail("hash_mismatch", "备份包完整性校验失败（载荷哈希不一致，包可能被篡改或损坏）");
+  if (!newEncryptedHeader) {
+    const actualSha256 = await sha256Hex(canonicalJsonStringify(payload));
+    if (!constantTimeEqualHex(actualSha256, payloadSha256 as string)) {
+      return fail("hash_mismatch", "备份包完整性校验失败（载荷哈希不一致，包可能被篡改或损坏）");
+    }
+    const mismatch = countsMismatch(payload, parsed.counts as Record<string, unknown>);
+    if (mismatch) return fail("counts_mismatch", mismatch);
   }
-
-  const mismatch = countsMismatch(payload, parsed.counts);
-  if (mismatch) return fail("counts_mismatch", mismatch);
+  // 新加密格式完整性由 ciphertextSha256 + GCM 标签双重保证，counts 解密后实算。
 
   const extracted = extractDomains(payload);
   if ("error" in extracted) return fail("invalid_structure", extracted.error);
@@ -551,17 +590,24 @@ export function inspectBackupEnvelopeHeader(jsonStr: string): BackupEnvelopeHead
   }
   if (!isPlainObject(parsed)) return null;
   if (parsed.schemaVersion === BACKUP_ENVELOPE_SCHEMA_VERSION) {
-    if (!isPlainObject(parsed.counts)) return null;
+    const encrypted = parsed.encryption !== null && parsed.encryption !== undefined;
+    const ciphertextSha256 =
+      typeof parsed.ciphertextSha256 === "string" ? parsed.ciphertextSha256 : undefined;
+    // 新加密格式无 counts 头：counts 返回空对象，不编造数字
+    if (!isPlainObject(parsed.counts) && !(encrypted && ciphertextSha256)) return null;
     const counts: Record<string, number> = {};
-    for (const [k, v] of Object.entries(parsed.counts)) {
-      if (isNonNegativeInt(v)) setOwnRecordValue(counts, k, v);
+    if (isPlainObject(parsed.counts)) {
+      for (const [k, v] of Object.entries(parsed.counts)) {
+        if (isNonNegativeInt(v)) setOwnRecordValue(counts, k, v);
+      }
     }
     return {
       schemaVersion: 2,
       exportedAt: typeof parsed.exportedAt === "number" ? parsed.exportedAt : undefined,
       counts,
-      encrypted: parsed.encryption !== null && parsed.encryption !== undefined,
+      encrypted,
       payloadSha256: typeof parsed.payloadSha256 === "string" ? parsed.payloadSha256 : undefined,
+      ciphertextSha256,
     };
   }
   if ((parsed.version === "1.0" || parsed.version === "1.1") && Array.isArray(parsed.categories) && Array.isArray(parsed.sites)) {

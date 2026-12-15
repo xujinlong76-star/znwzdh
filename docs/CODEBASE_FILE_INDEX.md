@@ -63,10 +63,10 @@
 | `coverage-thresholds.json` | 1035 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
-| `package.json` | 118 |
+| `package.json` | 119 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
-| `pnpm-lock.yaml` | 10997 |
+| `pnpm-lock.yaml` | 11007 |
 | `pnpm-workspace.yaml` | 150 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
@@ -5105,7 +5105,7 @@
 | `scripts/click-reconcile.mjs` | 274 |
 | `scripts/codeql-triage.mjs` | 351 |
 | `scripts/commit-atomicity.test.ts` | 1064 |
-| `scripts/commit-safe.mjs` | 108 |
+| `scripts/commit-safe.mjs` | 116 |
 | `scripts/core-mirrors.json` | 89 |
 | `scripts/count-precommit-bypasses.mjs` | 188 |
 | `scripts/count-precommit-bypasses.test.ts` | 244 |
@@ -5276,9 +5276,9 @@
 | `scripts/release-check.mjs` | 103 |
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |
-| `scripts/run-e2e-batches.mjs` | 76 |
+| `scripts/run-e2e-batches.mjs` | 79 |
 | `scripts/run-pg-suite.mjs` | 201 |
-| `scripts/run-responsive.mjs` | 35 |
+| `scripts/run-responsive.mjs` | 40 |
 | `scripts/run.mjs` | 52 |
 | `scripts/run.ps1` | 27 |
 | `scripts/safe-commit.mjs` | 449 |

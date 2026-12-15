@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 19 | 19 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 628 | 625 | 3 |
+| `apps/api` | 629 | 626 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9631 | 3070 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 261 | 261 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11895** | **5227** | **6667** |
+| **合计** | **11896** | **5228** | **6667** |
 
 ## `根级文件`
 
@@ -205,7 +205,8 @@
 | `apps/api/src/llm-quota.ts` | 232 |
 | `apps/api/src/llm-usage.ts` | 769 |
 | `apps/api/src/main.ts` | 156 |
-| `apps/api/src/metrics.ts` | 1096 |
+| `apps/api/src/metrics-counters.ts` | 212 |
+| `apps/api/src/metrics.ts` | 918 |
 | `apps/api/src/migrate.ts` | 33 |
 | `apps/api/src/model-json.ts` | 161 |
 | `apps/api/src/navigation-shards.ts` | 343 |

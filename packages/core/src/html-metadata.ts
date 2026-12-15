@@ -69,6 +69,7 @@ function scanHtmlMetadataTags(source: string): {
   let cursor = 0;
   let titleRaw: string | null = null;
   const meta: Array<Map<string, string>> = [];
+  const lowerSource = source.toLowerCase();
   while (cursor < source.length) {
     const open = source.indexOf("<", cursor);
     if (open < 0) break;
@@ -85,6 +86,25 @@ function scanHtmlMetadataTags(source: string): {
       continue;
     }
     if (!tag.closing && tag.name === "meta") meta.push(tag.attrs);
+
+    // HTML script/style are raw-text elements: apparent tags inside their bodies
+    // are text, not metadata. Find and validate the matching closing tag.
+    if (!tag.closing && (tag.name === "script" || tag.name === "style")) {
+      let closeAt = lowerSource.indexOf(`</${tag.name}`, tag.end + 1);
+      let foundClose = false;
+      while (closeAt >= 0) {
+        const closingTag = readHtmlMetadataTag(source, closeAt);
+        if (closingTag?.closing && closingTag.name === tag.name) {
+          cursor = closingTag.end + 1;
+          foundClose = true;
+          break;
+        }
+        closeAt = lowerSource.indexOf(`</${tag.name}`, closeAt + 2);
+      }
+      if (!foundClose) break;
+      continue;
+    }
+
     if (!tag.closing && tag.name === "title" && titleRaw === null) {
       const contentStart = tag.end + 1;
       let inner = contentStart;

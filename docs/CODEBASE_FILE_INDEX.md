@@ -17,7 +17,7 @@
 | `apps/api` | 624 | 621 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9629 | 3068 | 6561 |
+| `apps/web-overlay` | 9630 | 3069 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 259 | 259 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11882** | **5214** | **6667** |
+| **合计** | **11883** | **5215** | **6667** |
 
 ## `根级文件`
 
@@ -3376,6 +3376,7 @@
 | `apps/web-overlay/test/local-search-record-bundle-guard.test.ts` | 96 |
 | `apps/web-overlay/test/local-search-record.test.ts` | 87 |
 | `apps/web-overlay/test/lunar-date.test.ts` | 117 |
+| `apps/web-overlay/test/main-chain-zero-coverage.test.ts` | 293 |
 | `apps/web-overlay/test/main-landmark.test.ts` | 201 |
 | `apps/web-overlay/test/market-seed-plan.test.ts` | 106 |
 | `apps/web-overlay/test/marketplace-filters.test.ts` | 76 |

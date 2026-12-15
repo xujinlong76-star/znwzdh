@@ -69,7 +69,7 @@ export interface StorageAdapter {
 
 ```ts
 const HUB_BASE = (process.env.NAVHUB_STORAGE_BASE_URL
-               ?? process.env.NEXT_PUBLIC_API_URL
+               ?? process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL（旧名兼容回落，已废弃）
                ?? 'http://localhost:8787').replace(/\/$/, '')
 ```
 

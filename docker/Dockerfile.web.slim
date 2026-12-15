@@ -47,14 +47,17 @@ WORKDIR /app/apps/web
 ARG NAVHUB_CSP=
 ARG NAVHUB_CSP_REPORT_ONLY=
 ARG NAVHUB_CSP_REPORT_URI=
+# nonce 档与 Dockerfile.web 对齐（#611）：默认开，关须构建期与容器 env 同设 =0
+ARG NAVHUB_CSP_NONCE=
 ENV NODE_ENV=production \
     STORAGE_ADAPTER=http \
-    NEXT_PUBLIC_API_URL=http://api:8787 \
+    NAVHUB_API_URL=http://api:8787 \
     NAVHUB_HOME_CARDS_PER_GROUP=4 \
     NAVHUB_WEB_STANDALONE=1
 RUN NAVHUB_CSP="$NAVHUB_CSP" \
     NAVHUB_CSP_REPORT_ONLY="$NAVHUB_CSP_REPORT_ONLY" \
     NAVHUB_CSP_REPORT_URI="$NAVHUB_CSP_REPORT_URI" \
+    NAVHUB_CSP_NONCE="$NAVHUB_CSP_NONCE" \
     pnpm build
 
 # ============================ 阶段 3：运行 ============================

@@ -77,7 +77,7 @@ function httpAdapterConfig(revalidateS: number) {
       // 服务端渲染走容器内地址；可在部署时用 NAVHUB_STORAGE_BASE_URL 覆盖
       baseUrl:
         process.env.NAVHUB_STORAGE_BASE_URL ??
-        process.env.NEXT_PUBLIC_API_URL ??
+        (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
         "http://localhost:8787",
       token:
         process.env.NAVHUB_STORAGE_TOKEN ||

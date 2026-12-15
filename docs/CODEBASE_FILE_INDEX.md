@@ -17,7 +17,7 @@
 | `apps/api` | 624 | 621 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
-| `apps/web-overlay` | 9625 | 3064 | 6561 |
+| `apps/web-overlay` | 9626 | 3065 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 259 | 259 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11875** | **5207** | **6667** |
+| **合计** | **11876** | **5208** | **6667** |
 
 ## `根级文件`
 
@@ -37,7 +37,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 673 |
+| `.env.example` | 675 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
@@ -3065,6 +3065,7 @@
 | `apps/web-overlay/test/api-shape-tolerance.test.ts` | 58 |
 | `apps/web-overlay/test/api-tokens-panel-scope.test.ts` | 131 |
 | `apps/web-overlay/test/api-unknown-404.test.ts` | 58 |
+| `apps/web-overlay/test/api-url-env.test.ts` | 47 |
 | `apps/web-overlay/test/architecture-recipe-card-palette-layout.test.ts` | 111 |
 | `apps/web-overlay/test/ask-page.test.ts` | 204 |
 | `apps/web-overlay/test/audit-regressions.test.ts` | 118 |
@@ -4102,7 +4103,7 @@
 | :--- | ---: |
 | `docker/Dockerfile.api` | 132 |
 | `docker/Dockerfile.web` | 109 |
-| `docker/Dockerfile.web.slim` | 83 |
+| `docker/Dockerfile.web.slim` | 86 |
 | `docker/docker-compose.standard.yml` | 138 |
 | `docker/docker-compose.yml` | 408 |
 | `docker/entrypoint-web-standalone.sh` | 15 |

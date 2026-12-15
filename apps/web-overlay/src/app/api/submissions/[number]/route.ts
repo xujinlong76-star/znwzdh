@@ -17,7 +17,7 @@ const GITHUB_PAT = process.env.GITHUB_PAT!
 
 const HUB_BASE = (
     process.env.NAVHUB_STORAGE_BASE_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
+    (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
     'http://localhost:8787'
 ).replace(/\/$/, '')
 

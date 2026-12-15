@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { History } from 'lucide-react'
 import { Container } from '@/components/ui/container'
@@ -125,16 +126,32 @@ function GroupBlock({
 }
 /**
  * 更新日志页：顶部统计总览 + 按天倒序时间线 + 按月视图。
+ *
+ * 外层只做 Suspense 边界、不 await searchParams：Next 16 预渲染期 `searchParams` 属运行时数据，
+ * 直接在页面顶层 await 会让 `next build` 在 /changelog 上判「encountered uncached or runtime data」
+ * 并中断整个构建（2026-12-15 实测）。与 /ask、/hot、/marketplace、/search 同款写法。
  * @param searchParams 可选 ?month=YYYY-MM（非法或无数据时回退默认视图并提示）
  * @returns 页面
  */
-export default async function ChangelogPage({
+export default function ChangelogPage({
   searchParams,
 }: {
-  searchParams?: Promise<Record<string, string | string[] | undefined>>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  return (
+    <Suspense fallback={null}>
+      <ChangelogBody searchParams={searchParams} />
+    </Suspense>
+  )
+}
+
+async function ChangelogBody({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const file = loadChangelog()
-  const params = searchParams ? await searchParams : {}
+  const params = await searchParams
   const rawMonth = params.month
   const requestedMonth = typeof rawMonth === 'string' ? rawMonth : ''
   const view = selectChangelogView(file, requestedMonth)

@@ -28,7 +28,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import type { AppContext } from "../context.ts";
 import { buildErrorEnvelope, normalizeErrorBody } from "../error-envelope.ts";
-import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockRemainingSecondsForEmail, readSessionGovernance, type SessionGovernance } from "../auth-better.ts";
+import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockRemainingSecondsForEmail, readSessionGovernance, runWithLoginClientIp, type SessionGovernance } from "../auth-better.ts";
 import { ensureE2eAdminSeeded } from "../admin-seed.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -44,7 +44,7 @@ export interface AuthHttpHandler {
   /** 会话读取的纯函数入口（供 Fastify 侧复用，不必绕 HTTP）。 */
   readSessionFromHeaders(headers: Headers, tokenSubject: string | null | undefined): Promise<SessionGovernance | null>;
   /** 登录锁定剩余秒数（派发层组装 429 包络 quota/Retry-After 用）；未锁定 0。 */
-  loginLockRemainingSeconds(email: string): Promise<number>;
+  loginLockRemainingSeconds(email: string, ip?: string | null): Promise<number>;
 }
 
 const SESSION_PATH = "/api/auth-nh/session";
@@ -200,7 +200,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
       headers: fromNodeHeaders(req.headers),
       body: body && body.length > 0 ? body : undefined,
     });
-    const response = await handleWeb(request);
+    const response = await runWithLoginClientIp(req.socket?.remoteAddress ?? null, () => handleWeb(request));
     if (!response) return false;
     writeResponse(res, response);
     return true;
@@ -210,7 +210,7 @@ export async function createAuthHttpHandler(ctx: AppContext): Promise<AuthHttpHa
     handle,
     handleWeb,
     readSessionFromHeaders,
-    loginLockRemainingSeconds: (email: string) => loginLockRemainingSecondsForEmail(ctx.repo, email),
+    loginLockRemainingSeconds: (email: string, ip?: string | null) => loginLockRemainingSecondsForEmail(ctx.repo, email, ip ?? null),
   };
 }
 
@@ -262,7 +262,7 @@ async function fastifyDispatch(
 ): Promise<void> {
   reply.hijack();
   try {
-    const response = await handler.handleWeb(toWebRequest(req));
+    const response = await runWithLoginClientIp(req.ip ?? null, () => handler.handleWeb(toWebRequest(req)));
     if (!response) {
       reply.raw.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
       reply.raw.end(JSON.stringify({ error: "not found" }));
@@ -289,7 +289,7 @@ async function fastifyDispatch(
       } catch {
         email = "";
       }
-      const remaining = email ? await handler.loginLockRemainingSeconds(email) : 0;
+      const remaining = email ? await handler.loginLockRemainingSeconds(email, req.ip ?? null) : 0;
       const requestId = (req as unknown as { requestId?: string }).requestId ?? req.id;
       const envelope = buildErrorEnvelope({
         status: 429,

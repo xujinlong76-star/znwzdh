@@ -44,44 +44,42 @@ function overlayRoot(): string {
 }
 
 const ROOT = overlayRoot();
-const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 describe("U-169 用户自选形象 reload 两次不丢失", () => {
   it("avatar 恢复后立即把 avatarPick 挂到 store 上（在首个加载期裸 persist() 可达点之前）", () => {
     // 按行定位：修复行必须是加载期直接执行的独立语句（不能是 persistAvatar()
     // 定义行里那句——它只在被调用时才跑，加载期的裸 persist() 走不到它）。
-    const lines = WIDGET.split("\n");
-    // avatar 恢复块的结束：脏数据 catch 行（v6 恢复块的 catch 文案与 v4 不同）。
-    const restoreEndLine = lines.findIndex((l) =>
-      l.includes("} catch (e) { /* 脏数据静默退化为默认视频 */ }"),
-    );
-    expect(restoreEndLine).toBeGreaterThan(-1);
+    // 按字符位置定位（压缩版只有 1 行，按行定位失效）。
+    // avatar 恢复块的结束：脏数据 catch 行（v6 恢复块的 catch 在压缩版里是
+    // `}catch(e){}`，用 savA 恢复块起点后的第一个空 catch 定位）。
+    const restoreAt = WIDGET.indexOf('var savA=saved&&typeof saved==="object"?saved.avatar:null;');
+    expect(restoreAt).toBeGreaterThan(-1);
+    const restoreEnd = WIDGET.indexOf("}catch(e){}", restoreAt);
+    expect(restoreEnd).toBeGreaterThan(-1);
     // K2 收起态恢复 IIFE：加载期第一个可达的裸 persist()（TTL 过期分支）。
     // 订正（2026-11-20 首屏瘦身）：默认收起（closedAt === 0）不再在启动时补写
     // closedAt，旧「closedAt 未设分支」已删除；K2 首个 persist() 改为过期分支
     // 里的「store.closed = false; store.closedAt = 0; persist();」。
-    const k2Line = lines.findIndex((l) =>
-      l.includes("store.closed = false; store.closedAt = 0; persist();"),
-    );
-    expect(k2Line).toBeGreaterThan(-1);
-    expect(k2Line).toBeGreaterThan(restoreEndLine);
-    const attachLine = lines.findIndex(
-      (l, i) => i > restoreEndLine && i < k2Line && l.trim().startsWith("store.avatar = avatarPick;"),
-    );
-    expect(attachLine).toBeGreaterThan(-1);
+    const k2 = WIDGET.indexOf("store.closed=false;store.closedAt=0;persist();");
+    expect(k2).toBeGreaterThan(-1);
+    expect(k2).toBeGreaterThan(restoreEnd);
+    const attach = WIDGET.indexOf("store.avatar=avatarPick;", restoreEnd);
+    expect(attach).toBeGreaterThan(-1);
+    expect(attach).toBeLessThan(k2);
   });
 
   it("persistAvatar() 仍挂 avatar 再写盘（原有行为保留）", () => {
-    expect(WIDGET).toContain("function persistAvatar() { store.avatar = avatarPick; persist(); }");
+    expect(WIDGET).toContain("function persistAvatar(){store.avatar=avatarPick;persist()}");
   });
 
   it("avatar 恢复仍从 saved.avatar 读，且脏数据守卫未变（非 data:image/、超 450KB 退化默认）", () => {
-    expect(WIDGET).toContain("var savA = (saved && typeof saved === 'object') ? saved.avatar : null;");
-    expect(WIDGET).toContain("savA.data.indexOf('data:image/') === 0");
-    expect(WIDGET).toContain("savA.data.length <= 450000");
+    expect(WIDGET).toContain("var savA=saved&&typeof saved===\"object\"?saved.avatar:null;");
+    expect(WIDGET).toContain("savA.data.indexOf(\"data:image/\")===0");
+    expect(WIDGET).toContain("savA.data.length<=45e4");
   });
 
   it("customImageUrl() 仍以 avatarPick 为唯一自选形象来源", () => {
-    expect(WIDGET).toContain("return (avatarPick && avatarPick.kind === 'upload') ? avatarPick.data : null;");
+    expect(WIDGET).toContain("return avatarPick&&avatarPick.kind===\"upload\"?avatarPick.data:null");
   });
 });

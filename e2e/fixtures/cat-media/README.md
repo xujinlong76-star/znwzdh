@@ -3,7 +3,7 @@
 > **这不是本站真正的猫形象媒体。** 真实媒体（透明待机/走路/扑视频、
 > 动画 WebP/GIF）是二进制资产，不进仓库、部署时另放（见根 `.gitignore`
 > 对 `apps/web-overlay/public/xiaomaomao/media/` 的排除与
-> `xiaomaomao.js` 头部的文件约定）。
+> `xiaomaomao.min.js` 中的媒体文件约定）。
 >
 > 本目录 9 个文件只是**合成的最小可用媒体**：112×112、2 秒、12fps，
 > 一个红色圆点在浅灰底（webm）/透明底（webp/gif）上左右摆动。

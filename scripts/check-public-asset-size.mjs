@@ -8,6 +8,12 @@
  *   - public/screenshots/*      ≤ 120 KB（U-5：与截图上传验收同口径）
  *   - public/**\/*.min.js (gzip) ≤ 50 KB
  *   - public/**\/*.json          ≤ 250 KB
+ *   - src/navsphere/content/*.json ≤ 3 MB（PERF-NEW-04：videos.json 2,930,685 B
+ *     此前只在 public/ 里扫 JSON，src 下的 2.93 MB 全程没有体积门禁）
+ *
+ * 余量告警（PERF-NEW-02）：体积超过上限 90% 即打印 `⚠ 接近上限`，只提示、
+ * 不拦截、不改退出码——119.1 KB 距 120 KB 只剩 0.9 KB 这类险情应在 CI 日志里
+ * 可见，而不是等下一次图标上传直接撞线红灯。
  *
  * 两种模式，对应两个不同的失败窗口（与 scripts/check-large-files.mjs 同族）：
  *
@@ -29,6 +35,8 @@
  *   未推送的更少，代价可忽略），其余扩展名只读元数据、绝不读内容。
  *
  * 两种模式共享同一份 LIMITS 与同一个判据函数 judge()：阈值只有一处事实源。
+ * 内容 JSON 走 judge() 的 scope="content" 分支（同函数、同 LIMITS，
+ * 只有上限不同）；余量告警走 warn()（与 judge() 同口径、只看 90% 线）。
  *
  * 退出码：0 = 通过；1 = 有超限文件；2 = 无法取证（不在 git 仓库、git 不可用、
  *         参数错误、public/ 目录缺失于全量模式）。取证失败绝不退化成「通过」。
@@ -48,8 +56,14 @@ import { gzipSync } from "node:zlib";
 /** 工作区扫描根（相对 cwd）。只在全量模式使用。 */
 const PUBLIC_REL = "apps/web-overlay/public";
 
+/** 内容 JSON 扫描根（相对 cwd）：videos.json 等前端内容目录，不在 public/ 里。 */
+const CONTENT_REL = "apps/web-overlay/src/navsphere/content";
+
 /** git 里 public/ 的仓库路径前缀；--unpushed 用它过滤 rev-list 的路径字段。 */
 const PUBLIC_PREFIX = PUBLIC_REL + "/";
+
+/** git 里内容 JSON 的仓库路径前缀；--unpushed 用它过滤 rev-list 的路径字段。 */
+const CONTENT_PREFIX = CONTENT_REL + "/";
 
 const USAGE = `用法：node scripts/check-public-asset-size.mjs [--unpushed]`;
 
@@ -62,7 +76,14 @@ export const LIMITS = {
   screenshotKb: 120,
   minJsGzipKb: 50,
   jsonKb: 250,
+  // 前端内容 JSON（PERF-NEW-04）：videos.json 实测 2,930,685 B（2,861.4 KiB，
+  // 2026-12-08），上限 3 MB 只留约 210 KiB 余量——视频目录再长就必须走分片，
+  // 而不是悄悄把整包读撑大。
+  contentJsonKb: 3072,
 };
+
+/** 余量告警比（PERF-NEW-02）：超过上限的 90% 即警告，只提示、不拦截。 */
+const WARN_RATIO = 0.9;
 
 /** 一位小数，与历史输出格式保持一致（260.1 KB / 49 KB 这类）。 */
 function round1(bytes) {
@@ -72,14 +93,23 @@ function round1(bytes) {
 /**
  * 唯一判据：给定「相对 public/ 的 POSIX 路径」+ 字节数（+ .min.js 的 gzip 后字节数），
  * 返回超限说明数组（空数组 = 合规）。两种模式都只走这一个函数，阈值不会分叉。
+ * scope="content" 时 rel 是仓库相对路径（如 apps/web-overlay/src/navsphere/content/videos.json），
+ * 只判内容 JSON 上限（PERF-NEW-04）；public/ 的 250 KB  JSON 上限不适用于它。
  *
  * 注意：下面四行比较被 scripts/check-public-asset-size.test.ts 的「源码级钉子」
  * 用正则锚住（`kb > LIMITS.brandIconSvgKb` 等），改写法要同步改测试。
  */
-function judge(rel, size, gzSize) {
+function judge(rel, size, gzSize, scope = "public") {
   const out = [];
   const kb = round1(size);
   const ext = extname(rel).toLowerCase();
+
+  if (scope === "content") {
+    if (ext === ".json" && kb > LIMITS.contentJsonKb) {
+      out.push(`${rel}: ${kb} KB > ${LIMITS.contentJsonKb} KB (内容 JSON 上限)`);
+    }
+    return out;
+  }
 
   if (rel.startsWith("brand-icons/")) {
     if (ext === ".svg" && kb > LIMITS.brandIconSvgKb) {
@@ -107,6 +137,65 @@ function judge(rel, size, gzSize) {
   return out;
 }
 
+/**
+ * 余量告警（PERF-NEW-02）：与 judge() 同口径、只看 90% 线，返回告警说明数组。
+ * 已超限的文件不告警（它已有超限说明，重复提示是噪音）；告警不改变退出码。
+ *
+ * 注意：下面各行比较被 scripts/check-public-asset-size.test.ts 的「源码级钉子」
+ * 用正则锚住（`kb > LIMITS.brandIconAnyKb * WARN_RATIO` 等），改写法要同步改测试。
+ */
+function warn(rel, size, gzSize, scope = "public") {
+  const out = [];
+  const kb = round1(size);
+  const ext = extname(rel).toLowerCase();
+
+  if (scope === "content") {
+    if (ext === ".json" && kb > LIMITS.contentJsonKb * WARN_RATIO && kb <= LIMITS.contentJsonKb) {
+      out.push(
+        `${rel}: ${kb} KB 接近内容 JSON 上限 ${LIMITS.contentJsonKb} KB（余量 ${(LIMITS.contentJsonKb - kb).toFixed(1)} KB）`,
+      );
+    }
+    return out;
+  }
+
+  if (rel.startsWith("brand-icons/")) {
+    if (ext === ".svg") {
+      if (kb > LIMITS.brandIconSvgKb * WARN_RATIO && kb <= LIMITS.brandIconSvgKb) {
+        out.push(
+          `${rel}: ${kb} KB 接近 SVG 图标上限 ${LIMITS.brandIconSvgKb} KB（余量 ${(LIMITS.brandIconSvgKb - kb).toFixed(1)} KB）`,
+        );
+      }
+    } else if (kb > LIMITS.brandIconAnyKb * WARN_RATIO && kb <= LIMITS.brandIconAnyKb) {
+      out.push(
+        `${rel}: ${kb} KB 接近品牌图标上限 ${LIMITS.brandIconAnyKb} KB（余量 ${(LIMITS.brandIconAnyKb - kb).toFixed(1)} KB）`,
+      );
+    }
+  }
+
+  if (rel.startsWith("screenshots/") && kb > LIMITS.screenshotKb * WARN_RATIO && kb <= LIMITS.screenshotKb) {
+    out.push(
+      `${rel}: ${kb} KB 接近截图上限 ${LIMITS.screenshotKb} KB（余量 ${(LIMITS.screenshotKb - kb).toFixed(1)} KB）`,
+    );
+  }
+
+  if (rel.endsWith(".min.js")) {
+    const gzKb = round1(gzSize);
+    if (gzKb > LIMITS.minJsGzipKb * WARN_RATIO && gzKb <= LIMITS.minJsGzipKb) {
+      out.push(
+        `${rel}: ${gzKb} KB gzip 接近压缩脚本上限 ${LIMITS.minJsGzipKb} KB（余量 ${(LIMITS.minJsGzipKb - gzKb).toFixed(1)} KB）`,
+      );
+    }
+  }
+
+  if (ext === ".json" && kb > LIMITS.jsonKb * WARN_RATIO && kb <= LIMITS.jsonKb) {
+    out.push(
+      `${rel}: ${kb} KB 接近 JSON 资源上限 ${LIMITS.jsonKb} KB（余量 ${(LIMITS.jsonKb - kb).toFixed(1)} KB）`,
+    );
+  }
+
+  return out;
+}
+
 // —— 全量模式：扫工作区 ——
 
 function scanWorktree() {
@@ -117,6 +206,7 @@ function scanWorktree() {
   }
 
   const violations = [];
+  const warnings = [];
   let scanned = 0;
 
   // 递归扫描 public 目录：逐文件判体积，.min.js 额外算 gzip 体积
@@ -133,10 +223,38 @@ function scanWorktree() {
       // 只有 .min.js 需要内容来算 gzip；其余扩展名不读文件内容。
       const gzSize = rel.endsWith(".min.js") ? gzipSync(readFileSync(full)).length : 0;
       violations.push(...judge(rel, size, gzSize));
+      warnings.push(...warn(rel, size, gzSize));
     }
   }
 
   walk(root);
+
+  // 内容 JSON（PERF-NEW-04）：src/navsphere/content/*.json 不在 public/ 里，
+  // 2.93 MB 的 videos.json 此前全程没有体积门禁。只判 .json，其余文件不归本门禁管；
+  // 目录缺失时跳过（fixture 临时目录里没有它，不因此红灯）。
+  const contentRoot = resolve(process.cwd(), CONTENT_REL);
+  if (existsSync(contentRoot)) {
+    const walkContent = (dir) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walkContent(full);
+          continue;
+        }
+        if (extname(entry.name).toLowerCase() !== ".json") continue;
+        scanned += 1;
+        const rel = relative(process.cwd(), full).replace(/\\/g, "/");
+        const size = statSync(full).size;
+        violations.push(...judge(rel, size, 0, "content"));
+        warnings.push(...warn(rel, size, 0, "content"));
+      }
+    };
+    walkContent(contentRoot);
+  }
+
+  if (warnings.length > 0) {
+    for (const w of warnings) console.error(`⚠ 接近上限：${w}`);
+  }
 
   if (violations.length > 0) {
     console.error("✖ 公共静态资源体积门禁未通过：");
@@ -170,10 +288,11 @@ function gitBlob(sha) {
   });
 }
 
-// 取未推送对象里的 public/ 文件行（rev-list 输出按第一个空格切分 sha 与路径）
-function unpushedPublicRows() {
+// 取未推送对象里的受检文件行（rev-list 输出按第一个空格切分 sha 与路径）：
+// public/ 文件走 public 口径，src/navsphere/content/ 下的 .json 走内容口径（PERF-NEW-04）
+function unpushedAssetRows() {
   // rev-list 输出 `<sha> [path]`；path 可能含空格，只按第一个空格切分。
-  // 提交对象没有 path 字段（或指向 commit），与 public/ 无关，直接跳过。
+  // 提交对象没有 path 字段（或指向 commit），与受检目录无关，直接跳过。
   const text = gitText(["rev-list", "--objects", "HEAD", "--not", "--remotes"]);
   const rows = [];
   for (const line of text.split(/\r?\n/)) {
@@ -183,8 +302,11 @@ function unpushedPublicRows() {
     if (space < 0) continue;
     const sha = trimmed.slice(0, space);
     const path = trimmed.slice(space + 1);
-    if (!path.startsWith(PUBLIC_PREFIX)) continue;
-    rows.push({ sha, path, rel: path.slice(PUBLIC_PREFIX.length) });
+    if (path.startsWith(PUBLIC_PREFIX)) {
+      rows.push({ sha, path, rel: path.slice(PUBLIC_PREFIX.length), scope: "public" });
+    } else if (path.startsWith(CONTENT_PREFIX) && path.toLowerCase().endsWith(".json")) {
+      rows.push({ sha, path, rel: path, scope: "content" });
+    }
   }
   return rows;
 }
@@ -209,12 +331,12 @@ function unpushedSizes(rows) {
   return sizes;
 }
 
-// 检查未推送历史里的 public 文件体积：超限返回 1，取证失败返回 2
+// 检查未推送历史里的受检文件体积：超限返回 1，取证失败返回 2
 function scanUnpushed() {
   let rows;
   try {
     gitText(["rev-parse", "--git-dir"]);
-    rows = unpushedPublicRows();
+    rows = unpushedAssetRows();
   } catch (err) {
     console.error(
       `✖ 无法取证（unpushed）：${err instanceof Error ? err.message.split("\n")[0] : String(err)}`,
@@ -225,12 +347,18 @@ function scanUnpushed() {
 
   const sizes = unpushedSizes(rows);
   const violations = [];
+  const warnings = [];
   for (const row of rows) {
     const size = sizes.get(row.sha);
     if (size === undefined) continue;
     // 与全量模式同一判据；.min.js 额外读内容算 gzip（理由见文件头注释）。
     const gzSize = row.rel.endsWith(".min.js") ? gzipSync(gitBlob(row.sha)).length : 0;
-    violations.push(...judge(row.rel, size, gzSize));
+    violations.push(...judge(row.rel, size, gzSize, row.scope));
+    warnings.push(...warn(row.rel, size, gzSize, row.scope));
+  }
+
+  if (warnings.length > 0) {
+    for (const w of warnings) console.error(`⚠ 接近上限：${w}`);
   }
 
   if (violations.length > 0) {
@@ -241,7 +369,7 @@ function scanUnpushed() {
   }
 
   console.log(
-    `✓ 公共静态资源体积门禁通过（未推送内容中 ${rows.length} 个 public 文件，0 项超限）`,
+    `✓ 公共静态资源体积门禁通过（未推送内容中 ${rows.length} 个受检文件，0 项超限）`,
   );
   return { code: 0 };
 }

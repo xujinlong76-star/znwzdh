@@ -30,7 +30,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 取 startMarker 与 endMarker 之间的一段源码（函数体级断言用，避免全文件同名行误命中）。 */
 function sliceBetween(src: string, startMarker: string, endMarker: string): string {
@@ -58,67 +58,67 @@ describe("成长系统已删除不回潮（2026-12-11 删除批，原 C-12 庆�
   });
 
   it("唤回路径仍在：wakeUp 与圆标唤回不依赖庆祝补发", () => {
-    const wakeUp = sliceBetween(WIDGET, "function wakeUp(fromUser) {", "function goSleep() {");
+    const wakeUp = sliceBetween(WIDGET, "function wakeUp(fromUser){", "function goSleep(){");
     expect(wakeUp.length).toBeGreaterThan(0);
     expect(wakeUp).not.toContain("flushPendingCelebration");
-    const tab = sliceBetween(WIDGET, "root.querySelector('.xm-tab').addEventListener('click', function () {", "/* ---------- 聊天面板 ----------");
+    const tab = sliceBetween(WIDGET, "root.querySelector(\".xm-tab\").addEventListener(\"click\",function(){", "var history=[];");
     expect(tab.length).toBeGreaterThan(0);
     // celebrated 只剩 wakeUp 自身的视频庆祝返回值，不再有成长庆祝补发参与。
-    expect(tab).toContain("var celebrated = wakeUp(false);");
+    expect(tab).toContain("var celebrated=wakeUp(false);");
     expect(tab).not.toContain("flushPendingCelebration");
   });
 });
 
 describe("A P1-3/C-10 收起即关游乐场，收起粘得住", () => {
   it("collapseCat 同步关游乐场（不停 rAF/定时器）", () => {
-    const body = sliceBetween(WIDGET, "function collapseCat() {", "root.querySelector('.xm-close-btn')");
-    expect(body).toContain("if (play.on) setPlayMode(false);");
+    const body = sliceBetween(WIDGET, "function collapseCat(){", "root.querySelector(\".xm-close-btn\")");
+    expect(body).toContain("if(play.on)setPlayMode(false)");
   });
 
   it("亲手开游乐场清掉持久收起并写盘", () => {
-    const body = sliceBetween(WIDGET, "function setPlayMode(on) {", "/* ---------- 拖链接喂猫收藏");
-    expect(body).toContain("if (store.closed) { store.closed = false; store.closedAt = 0; persist(); }");
+    const body = sliceBetween(WIDGET, "function setPlayMode(on){", "var dragLink=null;");
+    expect(body).toContain("if(store.closed){store.closed=false;store.closedAt=0;persist()}");
   });
 
   it("开机自启 1200ms 内用户刚收起猫就不自启（回调内再查一次 store.closed）", () => {
-    const auto = sliceBetween(WIDGET, "window.XIAOMAOMAO_PLAY === true", "}, 1200);");
-    expect(auto).toContain("if (store.closed) return;");
+    const auto = sliceBetween(WIDGET, "window.XIAOMAOMAO_PLAY===true", "},1200)");
+    expect(auto).toContain("if(store.closed)return");
     expect(auto).toContain("setPlayMode(true)");
   });
 });
 
 describe("C-11 面板开着游乐场停", () => {
   it("playTick 面板开着不移动（循环继续、位置不动）", () => {
-    const body = sliceBetween(WIDGET, "function playTick(now) {", "function playEnsureLoop() {");
-    expect(body).toContain("if (root.classList.contains('xm-open')) return;");
+    const body = sliceBetween(WIDGET, "function playTick(now){", "function playEnsureLoop(){");
+    expect(body).toContain("if(root.classList.contains(\"xm-open\"))return");
   });
 
   it("开面板切待机视频、关面板按模式续播", () => {
-    const openPanel = sliceBetween(WIDGET, "function openPanel() {", "function closePanel() {");
-    expect(openPanel).toContain("if (play.on && (play.mode === 'chase' || play.mode === 'wander' || play.mode === 'pounce')) playClip('idle');");
-    const closePanel = sliceBetween(WIDGET, "function closePanel() {", "root.querySelector('.xm-chat-btn')");
-    expect(closePanel).toContain("if (play.mode === 'chase' || play.mode === 'wander') playClip('walk');");
+    const openPanel = sliceBetween(WIDGET, "function openPanel(){", "function closePanel(){");
+    expect(openPanel).toContain("if(play.on&&(play.mode===\"chase\"||play.mode===\"wander\"||play.mode===\"pounce\"))playClip(\"idle\")");
+    const closePanel = sliceBetween(WIDGET, "function closePanel(){", "root.querySelector(\".xm-chat-btn\")");
+    expect(closePanel).toContain("if(play.mode===\"chase\"||play.mode===\"wander\")playClip(\"walk\");");
   });
 });
 
 describe("C-14 气泡与坞双向互斥", () => {
   it("TIPS 定时气泡坞开着不抢：条件含 !ctlShown，本次提示不消费（lastTipAt/tipIdx 不动）", () => {
-    expect(WIDGET).toContain("if (!userTyping && !ctlShown && idleFor > 50000 && Date.now() - lastTipAt > 58000) {");
+    expect(WIDGET).toContain("if(!userTyping&&!ctlShown&&idleFor>5e4&&Date.now()-lastTipAt>58e3){");
   });
 
   it("坞展开先收气泡：showControls 用户唤出时 hideBubble，自动提示气泡在就不开", () => {
-    const body = sliceBetween(WIDGET, "function showControls(fromUser) {", "function hideControls() {");
-    expect(body).toContain("hideBubble();");
-    expect(body).toContain("if (!fromUser) return;");
-    expect(WIDGET).toContain("if (!root.classList.contains('xm-open') && !root.classList.contains('xm-closed') && !docked) showControls();");
+    const body = sliceBetween(WIDGET, "function showControls(fromUser){", "function hideControls(){");
+    expect(body).toContain("hideBubble()");
+    expect(body).toContain("if(!fromUser)return");
+    expect(WIDGET).toContain("if(!root.classList.contains(\"xm-open\")&&!root.classList.contains(\"xm-closed\")&&!docked)showControls()");
   });
 });
 
 describe("C-15 850ms 入场招呼不抢用户气泡", () => {
   it("850ms 内用户动过手（点/按）就跳过本次自动招呼", () => {
-    expect(WIDGET).toContain("var userActed = false;");
-    expect(WIDGET).toContain("userActed = true; markActive();");
-    const greet = sliceBetween(WIDGET, "window.setTimeout(function () {\n    greeted = true;", "}, 850);");
-    expect(greet).toContain("if (userActed) return;");
+    expect(WIDGET).toContain("var userActed=false");
+    expect(WIDGET).toContain("userActed=true;markActive()");
+    const greet = sliceBetween(WIDGET, "window.setTimeout(function(){greeted=true;", "},850);");
+    expect(greet).toContain("if(userActed)return");
   });
 });

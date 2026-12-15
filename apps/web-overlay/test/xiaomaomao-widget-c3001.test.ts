@@ -33,7 +33,7 @@ function overlayRoot(): string {
 }
 
 const ROOT = overlayRoot();
-const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 describe("c3001 开场招呼不盖卡", () => {
   it("有量测门函数 autoGreetWouldCoverContent", () => {
@@ -42,7 +42,7 @@ describe("c3001 开场招呼不盖卡", () => {
 
   it("门按锚定位置算显示后的气泡矩形（右缘=猫右缘+4，下缘=猫顶-12）", () => {
     expect(WIDGET).toContain(
-      "var rect = { left: catRect.right + 4 - bw, top: catRect.top - 12 - bh, right: catRect.right + 4, bottom: catRect.top - 12 };",
+      "var rect={left:catRect.right+4-bw,top:catRect.top-12-bh,right:catRect.right+4,bottom:catRect.top-12}",
     );
   });
 
@@ -53,16 +53,16 @@ describe("c3001 开场招呼不盖卡", () => {
   });
 
   it("850ms 自动招呼先放文案再量，盖住就跳过、不出气泡", () => {
-    const at = WIDGET.indexOf("bubbleEl.textContent = greetText;");
+    const at = WIDGET.indexOf("bubbleEl.textContent=greetText");
     expect(at).toBeGreaterThan(-1);
     const body = WIDGET.slice(at, at + 700);
-    expect(body).toContain("if (autoGreetWouldCoverContent())");
-    expect(body).toContain("bubbleEl.textContent = '';");
-    expect(body).toContain("showBubble(greetText, hasUserActivation());");
+    expect(body).toContain("if(autoGreetWouldCoverContent())");
+    expect(body).toContain("bubbleEl.textContent=\"\"");
+    expect(body).toContain("showBubble(greetText,hasUserActivation())");
   });
 
   it("showBubble 本身不拦（用户主动触发的气泡不受影响）", () => {
-    const at = WIDGET.indexOf("function showBubble(text, speakIt)");
+    const at = WIDGET.indexOf("function showBubble(text,speakIt)");
     const body = WIDGET.slice(at, at + 500);
     expect(body).not.toContain("autoGreetWouldCoverContent");
   });

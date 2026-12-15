@@ -36,7 +36,7 @@ function overlayRoot(): string {
 }
 
 const ROOT = overlayRoot();
-const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(ROOT, "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 // 订正（2026-11-20 首屏瘦身）：FloatingQuickNav 已整体删除，K1 悬浮栈里的
 // 「胶囊底边抬到猫顶之上」随之退役（无胶囊可定位）；猫底边 68px/112px 仍由
 // 下方 K1 其余断言锁定。
@@ -90,68 +90,68 @@ describe("K2 收起持久化", () => {
   it("store 有 closed/closedAt 字段，启动时读存档", () => {
     // 订正（2026-11-20 首屏瘦身）：默认改为收起（closed: true），避免遮挡右侧卡片；
     // closedAt === 0 表示「默认收起、无过期」，仅亲手收起（closedAt > 0）才走 7 天 TTL。
-    expect(WIDGET).toContain("closed: true, closedAt: 0");
-    expect(WIDGET).toContain("if (typeof saved.closed === 'boolean') store.closed = saved.closed;");
-    expect(WIDGET).toContain("if (typeof saved.closedAt === 'number' && saved.closedAt > 0) store.closedAt = saved.closedAt;");
+    expect(WIDGET).toContain("closed:true,closedAt:0");
+    expect(WIDGET).toContain("if(typeof saved.closed===\"boolean\")store.closed=saved.closed");
+    expect(WIDGET).toContain("if(typeof saved.closedAt===\"number\"&&saved.closedAt>0)store.closedAt=saved.closedAt");
   });
 
   it("collapseCat() 落盘收起态", () => {
     const at = WIDGET.indexOf("function collapseCat()");
     const body = WIDGET.slice(at, at + 900);
-    expect(body).toContain("store.closed = true;");
-    expect(body).toContain("store.closedAt = Date.now();");
-    expect(body).toContain("persist();");
+    expect(body).toContain("store.closed=true");
+    expect(body).toContain("store.closedAt=Date.now()");
+    expect(body).toContain("persist()");
   });
 
   it("启动时 7 天内恢复收起态，过期自动恢复展开", () => {
-    expect(WIDGET).toContain("var CLOSED_TTL = 7 * 24 * 3600 * 1000;");
+    expect(WIDGET).toContain("var CLOSED_TTL=7*24*3600*1e3");
     // 订正（2026-11-20 首屏瘦身）：仅亲手收起（closedAt > 0）才走 7 天 TTL；
     // 默认收起（closedAt === 0）无过期，永久收起直到用户点圆标展开。
-    expect(WIDGET).toContain("if (store.closedAt && Date.now() - store.closedAt > CLOSED_TTL)");
+    expect(WIDGET).toContain("if(store.closedAt&&Date.now()-store.closedAt>CLOSED_TTL)");
   });
 
   it("亲手唤回（点圆标）即清掉持久收起", () => {
-    const at = WIDGET.indexOf("root.querySelector('.xm-tab').addEventListener('click'");
+    const at = WIDGET.indexOf("root.querySelector(\".xm-tab\").addEventListener(\"click\"");
     const body = WIDGET.slice(at, at + 900);
-    expect(body).toContain("store.closed = false;");
-    expect(body).toContain("store.closedAt = 0;");
+    expect(body).toContain("store.closed=false");
+    expect(body).toContain("store.closedAt=0");
     expect(body).toContain("persist();");
   });
 
   it("自动收起的恢复仍只认 autoClosed，不动用户亲手收起", () => {
-    expect(WIDGET).toContain("if (autoClosed) { autoClosed = false; root.classList.remove('xm-closed'); }");
+    expect(WIDGET).toContain("if(autoClosed){autoClosed=false;root.classList.remove(\"xm-closed\")}");
   });
 });
 
 describe("K3 滚动停止 8 秒自动半藏", () => {
   it("8 秒阈值与最后滚动时刻齐全", () => {
-    expect(WIDGET).toContain("var SCROLL_STOP_DOCK_AFTER = 8000;");
-    expect(WIDGET).toContain("lastScrollAt = Date.now();");
+    expect(WIDGET).toContain("var SCROLL_STOP_DOCK_AFTER=8e3");
+    expect(WIDGET).toContain("lastScrollAt=Date.now()");
   });
 
   it("4 秒巡检里有滚动停止分支（滚过 300px、停 8 秒、猫 8 秒内无交互）", () => {
-    expect(WIDGET).toContain("Date.now() - lastScrollAt > SCROLL_STOP_DOCK_AFTER");
-    expect(WIDGET).toContain("Date.now() - xmLastAct > SCROLL_STOP_DOCK_AFTER");
+    expect(WIDGET).toContain("Date.now()-lastScrollAt>SCROLL_STOP_DOCK_AFTER");
+    expect(WIDGET).toContain("Date.now()-xmLastAct>SCROLL_STOP_DOCK_AFTER");
   });
 
   it("悬停猫时不缩（进出守卫齐全）", () => {
-    expect(WIDGET).toContain("xmHovering = true;");
-    expect(WIDGET).toContain("xmHovering = false;");
+    expect(WIDGET).toContain("xmHovering=true");
+    expect(WIDGET).toContain("xmHovering=false");
     expect(WIDGET).toContain("!xmHovering");
   });
 
   it("两个闲置时钟分开钉死：贴边认 xmLastAct（滚动不重置），睡觉/气泡认 lastActive", () => {
     // 60 秒贴边巡检只读 xmLastAct；scroll 监听只喂 markActive（睡觉/气泡时钟）。
-    expect(WIDGET).toContain("if (!docked && Date.now() - xmLastAct > DOCK_AFTER)");
-    expect(WIDGET).toContain("document.addEventListener('scroll', markActive, { passive: true });");
-    expect(WIDGET).toContain("function markActive() { lastActive = Date.now(); }");
-    expect(WIDGET).toContain("function noteXmAct() { xmLastAct = Date.now(); }");
+    expect(WIDGET).toContain("if(!docked&&Date.now()-xmLastAct>DOCK_AFTER)");
+    expect(WIDGET).toContain("document.addEventListener(\"scroll\",markActive,{passive:true})");
+    expect(WIDGET).toContain("function markActive(){lastActive=Date.now()}");
+    expect(WIDGET).toContain("function noteXmAct(){xmLastAct=Date.now()}");
   });
 });
 
 describe("K4 一键归位", () => {
   it("ICONS 有 24 网格 reset 图标", () => {
-    const at = WIDGET.indexOf("reset: SVG_OPEN");
+    const at = WIDGET.indexOf("reset:SVG_OPEN");
     expect(at).toBeGreaterThan(-1);
     // 与 v7 断言同款：走 SVG_OPEN 前缀即为 24 网格（viewBox 在前缀里）
     expect(WIDGET.slice(at, at + 200)).toContain("SVG_OPEN");
@@ -159,20 +159,20 @@ describe("K4 一键归位", () => {
   });
 
   it("坞里有归位钮，插在关闭钮之前", () => {
-    expect(WIDGET).toContain("resetBtn.className = 'xm-btn xm-reset-btn';");
-    expect(WIDGET).toContain("resetBtn.setAttribute('aria-label', '把小猫放回右下角');");
-    expect(WIDGET).toContain("dockBox.insertBefore(resetBtn, closeBtnEl);");
+    expect(WIDGET).toContain("resetBtn.className=\"xm-btn xm-reset-btn\"");
+    expect(WIDGET).toContain("resetBtn.setAttribute(\"aria-label\",\"把小猫放回右下角\")");
+    expect(WIDGET).toContain("dockBox.insertBefore(resetBtn,closeBtnEl)");
   });
 
   it("resetCatPos 清已存位置并摘掉行内定位", () => {
     const at = WIDGET.indexOf("function resetCatPos()");
     const body = WIDGET.slice(at, at + 700);
-    expect(body).toContain("store.pos = null;");
+    expect(body).toContain("store.pos=null");
     expect(body).toContain("persist();");
-    expect(body).toContain("root.style.left = '';");
-    expect(body).toContain("root.style.top = '';");
-    expect(body).toContain("root.style.right = '';");
-    expect(body).toContain("root.style.bottom = '';");
+    expect(body).toContain("root.style.left=\"\"");
+    expect(body).toContain("root.style.top=\"\"");
+    expect(body).toContain("root.style.right=\"\"");
+    expect(body).toContain("root.style.bottom=\"\"");
   });
 });
 
@@ -182,17 +182,17 @@ describe("K5 弹窗打开时猫暂隐/降层", () => {
   });
 
   it("检测信号齐全：open-spotlight 事件 + MutationObserver + dialog 判定", () => {
-    expect(WIDGET).toContain("window.addEventListener('open-spotlight'");
+    expect(WIDGET).toContain("window.addEventListener(\"open-spotlight\"");
     expect(WIDGET).toContain("new MutationObserver");
     expect(WIDGET).toContain("function anySiteModalOpen()");
     expect(WIDGET).toContain("'[role=\"dialog\"][aria-modal=\"true\"], [role=\"alertdialog\"]'");
-    expect(WIDGET).toContain("if (!root.contains(els[i])) return true;");
+    expect(WIDGET).toContain("if(!root.contains(els[i]))return true");
   });
 
   it("开关只切 xm-behind-modal 类，不动猫的位置与收起态", () => {
     const at = WIDGET.indexOf("function syncModalDim()");
     const body = WIDGET.slice(at, at + 400);
-    expect(body).toContain("root.classList.toggle('xm-behind-modal'");
+    expect(body).toContain("root.classList.toggle(\"xm-behind-modal\"");
     expect(body).not.toContain("xm-closed");
   });
 });

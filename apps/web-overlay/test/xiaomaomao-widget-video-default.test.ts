@@ -27,7 +27,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 取某个 CSS 规则体（选择器第一次出现处的大括号内容） */
 function cssRule(selector: string): string {
@@ -46,14 +46,15 @@ function fnBody(name: string): string {
 
 describe("默认显示走透明视频：待机播 idle 循环", () => {
   it("三段视频约定不变（待机/走路/扑，VP9 WebM，部署时另放）", () => {
-    expect(WIDGET).toContain("var PLAY_CLIPS = { idle: 'play-idle.webm', walk: 'play-walk.webm', pounce: 'play-pounce.webm' };");
+    expect(WIDGET).toContain("var PLAY_CLIPS={idle:\"play-idle.webm\",walk:\"play-walk.webm\",pounce:\"play-pounce.webm\"}");
   });
 
   it("VP9 透明检测在位：canPlayType 认 VP9 才播视频", () => {
     expect(WIDGET).toContain("function supportsVp9Alpha()");
     expect(WIDGET).toContain("canPlayType('video/webm; codecs=\"vp9\"')");
-    // Safari 不认 VP9（返回空串）→ 走 WebP 兜底；检测办法写进源码注释，真机 Safari 未覆盖
-    expect(WIDGET).toContain("Safari 不认 VP9");
+    // Safari 不认 VP9（返回空串）→ 走 WebP 兜底；原断言验源码注释（压缩版已 strip），
+    // 改验兜底分支：VP9 不支持时 markVideoDead('capability')。真机 Safari 未覆盖。
+    expect(WIDGET).toContain('markVideoDead("capability")');
   });
 
   it("默认视频开关在位：合乎条件才播待机循环", () => {
@@ -65,19 +66,19 @@ describe("默认显示走透明视频：待机播 idle 循环", () => {
     expect(eligible).toContain("!avatarPick");
     expect(eligible).toContain("supportsVp9Alpha()");
     const start = fnBody("startAmbientVideo");
-    expect(start).toContain("playClip('idle')");
-    expect(start).not.toContain("playClip('walk')");
+    expect(start).toContain("playClip(\"idle\")");
+    expect(start).not.toContain("playClip(\"walk\")");
   });
 
   it("入场即开默认视频（游乐场没开时）：600ms 后待机视频接管", () => {
-    expect(WIDGET).toContain("window.setTimeout(function () { if (!play.on) startAmbientVideo(); }, 600);");
+    expect(WIDGET).toContain("window.setTimeout(function(){if(!play.on)startAmbientVideo()},600)");
   });
 
   it("行走/散步播 walk 循环：沿用游乐场同一条 playClip 路径，不另起一套", () => {
-    expect(WIDGET).toContain("playClip('walk')");
+    expect(WIDGET).toContain("playClip(\"walk\")");
     // 漫步与追逐都调 walk（不是另起的 ambient walk）
-    expect(WIDGET).toContain("play.mode = 'wander';");
-    expect(WIDGET).toContain("play.mode = 'chase';");
+    expect(WIDGET).toContain("play.mode=\"wander\"");
+    expect(WIDGET).toContain("play.mode=\"chase\"");
   });
 });
 
@@ -103,10 +104,10 @@ describe("视频在播时舞台透明、姿势图藏起", () => {
 
   it("透明类只在视频有首帧后挂（markVideoReady），之前是默认白圆舞台、不闪破图", () => {
     expect(WIDGET).toContain("function markVideoReady(");
-    expect(WIDGET).toContain("markVideoReady(next, seq)");
-    expect(WIDGET).toContain("root.classList.add('xm-has-video')");
+    expect(WIDGET).toContain("markVideoReady(next,seq)");
+    expect(WIDGET).toContain("root.classList.add(\"xm-has-video\")");
     const mark = fnBody("markVideoReady");
-    expect(mark).toContain("readyState >= 2");
+    expect(mark).toContain("readyState>=2");
     expect(mark).toContain("loadeddata");
   });
 });
@@ -118,15 +119,15 @@ describe("视频播不了时走 WebP→GIF→藏猫兜底链", () => {
     // 2026-11-18 C-01 改写：判死点改走 markVideoDead('network')（带原因，可 60 秒后重试）；
     // 原“videoDead = true”断言按新行为改写，未删除。
     const play = WIDGET.slice(WIDGET.indexOf("probeMedia(resolved.url).then"), WIDGET.indexOf("probeMedia(resolved.url).then") + 600);
-    expect(play).toContain("markVideoDead('network')");
-    expect(play).toContain("showFallback('idle')");
+    expect(play).toContain("markVideoDead(\"network\")");
+    expect(play).toContain("showFallback(\"idle\")");
     expect(play).not.toContain("stopClips();");
   });
 
   it("stopClips 仍在：停视频摘透明类、藏兜底图", () => {
     expect(WIDGET).toContain("function stopClips()");
     const stop = fnBody("stopClips");
-    expect(stop).toContain("root.classList.remove('xm-has-video')");
+    expect(stop).toContain("root.classList.remove(\"xm-has-video\")");
     expect(stop).toContain("hideFallback()");
   });
 
@@ -134,18 +135,18 @@ describe("视频播不了时走 WebP→GIF→藏猫兜底链", () => {
     // 2026-11-18 删静态图：旧断言 "clipCurrent === 'idle') stopClips();" 已按新行为改写
     // 2026-11-18 C-01 改写：判死点改走 markVideoDead('network')（带原因，可 60 秒后重试）；
     // 原“videoDead = true”断言按新行为改写，未删除。
-    expect(WIDGET).toContain("if (clipCurrent === 'idle') { markVideoDead('network'); showFallback('idle'); }");
-    expect(WIDGET).toContain("playClip('idle')");
+    expect(WIDGET).toContain("if(clipCurrent===\"idle\"){markVideoDead(\"network\");showFallback(\"idle\")}");
+    expect(WIDGET).toContain("playClip(\"idle\")");
   });
 
   it("游乐场关闭回默认视频（不是回静态）：关游乐场先试 ambient，不行才停视频", () => {
-    expect(WIDGET).toContain("if (!startAmbientVideo()) stopClips();");
+    expect(WIDGET).toContain("if(!startAmbientVideo())stopClips()");
   });
 
   it("自改形象时默认视频停（用户选的图优先），恢复默认再播", () => {
-    expect(WIDGET).toContain("if (avatarPick) stopAmbientVideo(); else startAmbientVideo();");
+    expect(WIDGET).toContain("if(avatarPick)stopAmbientVideo();else startAmbientVideo()");
     const stop = fnBody("stopAmbientVideo");
-    expect(stop).toContain("if (!play.on) stopClips();");
+    expect(stop).toContain("if(!play.on)stopClips()");
   });
 
   it("收起成圆标即停播视频（pauseClips），点圆标唤回再播", () => {

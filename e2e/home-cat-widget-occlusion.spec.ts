@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
-// 第 1 件（只验只报，不动 xiaomaomao.js）：
+// 第 1 件（只验只报，不动 xiaomaomao.min.js）：
 // 桌面 1920x1080 实查右下角小猫挂件是否盖住底部栏 DIY 入口、回到顶部、
 // 页脚版权行与短剧小窗内「进入短剧专区」，以及闲置 60 秒后是否贴边半藏。
 // 挂件瘦身与遮挡修复由 Lighthouse 优化 Wave 1 统一做，本规格只做现状测量。

@@ -97,7 +97,7 @@ describe('formatLunarDateExact（东八区官方口径）', () => {
 describe('挂件 FESTIVALS 表锚点一致性', () => {
   it('6 个农历节日锚点的公历日期与小猫挂件 FESTIVALS 表逐一吻合', () => {
     const src = readFileSync(
-      resolve(dirname(fileURLToPath(import.meta.url)), '../public/xiaomaomao/xiaomaomao.js'),
+      resolve(dirname(fileURLToPath(import.meta.url)), '../public/xiaomaomao/xiaomaomao.min.js'),
       'utf8',
     )
     const anchors: Array<[string, string]> = [
@@ -111,7 +111,7 @@ describe('挂件 FESTIVALS 表锚点一致性', () => {
       ['2026-10-18', '重阳节'],
     ]
     for (const [ymd, name] of anchors) {
-      expect(src).toContain(`{ ymd: '${ymd}', name: '${name}'`)
+      expect(src).toContain(`{ymd:"${ymd}",name:"${name}"`)
     }
   })
 })

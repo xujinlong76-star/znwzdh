@@ -127,21 +127,21 @@ describe("P2-16 市场页底部安全区", () => {
 
 describe("P2-16 猫挂件页脚避让（P1-1 收起核心不动）", () => {
   it("滚到底收起放宽到 ≤1023px：isFooterParkViewport 与 641–1023px 收起位移规则都在", () => {
-    const js = readPublic("xiaomaomao/xiaomaomao.js");
+    const js = readPublic("xiaomaomao/xiaomaomao.min.js");
     expect(js).toContain("function isFooterParkViewport()");
     expect(js).toContain("max-width: 1023px");
     expect(js).toContain(
-      "'@media (min-width:641px) and (max-width:1023px){#xiaomaomao.xm-parked{transform:translateX(var(--xm-park-x,calc(100vw + 12px)))}}'",
+      "@media (min-width:641px) and (max-width:1023px){#xiaomaomao.xm-parked{transform:translateX(var(--xm-park-x,calc(100vw + 12px)))}}",
     );
     expect(js).toContain("!isFooterParkViewport()");
   });
 
   it("P1-1 核心未动：顶部收起仍只窄屏、位移实时量取、用户唤回与守门都在", () => {
-    const js = readPublic("xiaomaomao/xiaomaomao.js");
-    expect(js).toContain("(y <= 30 && isNarrowViewport()) || nearPageBottom()");
+    const js = readPublic("xiaomaomao/xiaomaomao.min.js");
+    expect(js).toContain("y<=30&&isNarrowViewport()||nearPageBottom()");
     expect(js).toContain("function nearPageBottom()");
     expect(js).toContain("function syncMarketPark()");
-    expect(js).toContain("root.style.setProperty('--xm-park-x'");
+    expect(js).toContain("root.style.setProperty(\"--xm-park-x\"");
     expect(js).toContain("userUnparked");
     expect(js).toContain("function parkBlocked()");
     // Q1 竞态修复（关过渡、强制回流、重算位移）仍在
@@ -149,7 +149,7 @@ describe("P2-16 猫挂件页脚避让（P1-1 收起核心不动）", () => {
   });
 
   it("平板跳回顶部放回圆标：y≤30 非窄屏且已收起时清位移", () => {
-    const js = readPublic("xiaomaomao/xiaomaomao.js");
-    expect(js).toContain("y <= 30 && !isNarrowViewport() && autoParked");
+    const js = readPublic("xiaomaomao/xiaomaomao.min.js");
+    expect(js).toContain("y<=30&&!isNarrowViewport()&&autoParked");
   });
 });

@@ -241,6 +241,22 @@ function runStandardTier() {
   // 「原文假绿」：expect(rawSrc).toContain("X") 里的 X 只活在源码注释里，断言恒绿却没证明任何行为。
   // 同样只许减不许增；这里真跑脚本本体，与 CI 的 web-comment-only 同口径、不得只登记不接线。
   run("注释常量假绿棘轮", "node", ["scripts/check-comment-only-assertions.mjs"]);
+  // 内容质量三门禁（W444）：
+  // 1) 标签数据护栏：只读仓库内 navigation.json，零标签 / 超长标签 / 单卡包含关系，--strict 有违规即红；
+  //    与 CI 的 web-tag-data、gates.json 的 content-tag-data 三向对称。
+  run("标签数据护栏", "node", ["scripts/check-tag-data.mjs", "--strict"]);
+  // 2) 导航健康可信口径 / 3) 站点元数据 dupTitles：两道都读 gitignore 的 data/navhub.db。
+  //    CI 全新 checkout 没有那份库，所以在 verify 里按存在性条件真跑；没有库时显式 skip
+  //    （进「跳过」清单，不计通过），绝不把「没测」伪装成绿。它们因此不进 gates.json 的 CI 作业登记——
+  //    gates.json 的 ci 档是 CI 作业坐标，接线的是有库的本地 verify。
+  const navDb = resolve("data/navhub.db");
+  if (existsSync(navDb)) {
+    run("导航健康可信口径", "node", ["scripts/check-navigation-health.mjs", "--check"]);
+    run("站点元数据 dupTitles", "node", ["scripts/check-site-metadata-quality.mjs", "--check"]);
+  } else {
+    skip("导航健康可信口径", `缺少 ${navDb}（gitignore，CI 无此库）；本地 seed+migrate 后重跑 verify`);
+    skip("站点元数据 dupTitles", `缺少 ${navDb}（gitignore，CI 无此库）；本地 seed+migrate 后重跑 verify`);
+  }
   // 治理三合一 2026-11-06 深扫 T-6/C-2/C-5：计划项落地证据 / 配置面登记棘轮 / 审计例外到期。
   // 合成一步避免护栏膨胀，失败时子门禁逐条打印。
   // 实测价值：并行会话曾把 FTS P0 修复覆盖回 COUNT(*)，是这一步把它抓回来的。

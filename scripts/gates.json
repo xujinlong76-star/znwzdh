@@ -330,6 +330,14 @@
    "why": "注释常量假绿棘轮（W178/W199）：抓 expect(rawSrc).toContain(X) 里 X 只在源码注释出现、剥注释后不存在的恒绿断言（与 pseudo-guards 的 C2 互补：C2 抓剥注释后恒红，本门禁抓原文假绿）。全量测试跑绿不代表这条断言证明过行为；判据圈成基线只许减不许增。verify.mjs 也真跑同一脚本；步骤级接线见 ci-defused.mjs 的 web-comment-only"
   },
   {
+   "name": "content-tag-data",
+   "when": "ci",
+   "job": "test-web",
+   "blocks": true,
+   "test": "scripts/check-tag-data.test.ts",
+   "why": "标签数据护栏（零标签/超长/单卡包含）：新增站点漏填 tags 或把分类名复读成标签会在卡片上留空白标签区；--strict 有任何违规即红。verify.mjs 也真跑同一脚本；CI 步骤级接线见 ci-defused.mjs 的 web-tag-data。"
+  },
+  {
    "name": "test-web",
    "when": "ci",
    "job": "test-web",

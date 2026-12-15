@@ -251,6 +251,11 @@ export const DEFUSED_GATES = [
         label: "注释常量假绿棘轮（原文 toContain 只在注释）",
         note: "与 pseudo-guards 的 C2 互补：C2 抓剥注释后恒红，本门禁抓原文假绿；不依赖 build 产物；阻断式，无 continue-on-error",
       },
+      {
+        id: "web-tag-data",
+        label: "标签数据护栏（零标签/超长/单卡包含）",
+        note: "W444 内容质量门禁：只读仓库内 navigation.json，不依赖 build 产物与数据库；--strict 有违规即红；阻断式，无 continue-on-error",
+      },
       { id: "web-build", label: "next build" },
       { id: "web-budget", label: "首屏预算硬门禁" },
       {

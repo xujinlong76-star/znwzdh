@@ -18126,7 +18126,10 @@
               "description": "提供在线课程与学习服务的站点，免费AI通识课程",
               "icon": "/brand-icons/elementsofai.png",
               "enabled": true,
-              "tags": []
+              "tags": [
+                "AI学习",
+                "免费"
+              ]
             },
             {
               "id": "nav-358837656548",
@@ -21986,7 +21989,6 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "免费",
                 "中文",
                 "财经"
               ]

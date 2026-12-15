@@ -310,6 +310,11 @@ jobs:
       # 与 verify.mjs 的「注释常量假绿棘轮」、ci-defused.mjs 的 web-comment-only 三向对称。
       - run: node scripts/check-comment-only-assertions.mjs
         id: web-comment-only
+      # 内容质量标签护栏（W444）：零标签 / 超长标签 / 单卡包含关系，--strict 有违规即红。
+      # 只读 navigation.json（仓库内事实源，不依赖构建产物与数据库），放在 build 之前反馈更快。
+      # 与 verify.mjs 的「标签数据护栏」、gates.json 的 content-tag-data 三向对称。
+      - run: node scripts/check-tag-data.mjs --strict
+        id: web-tag-data
       - run: pnpm --filter navsphere build
         id: web-build
       # 首屏 JS 预算硬门禁：build 产物已就绪。阈值在 scripts/bundle-budget.json，

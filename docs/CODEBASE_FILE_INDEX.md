@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-15T14:47:36.551Z（--check 比对时忽略本行）
+> 生成时间：2026-12-15T15:40:02.880Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -19,7 +19,7 @@
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9680 | 3119 | 6561 |
 | `data` | 3 | 3 | 0 |
-| `deliverables` | 507 | 389 | 118 |
+| `deliverables` | 510 | 392 | 118 |
 | `delivers` | 1 | 1 | 0 |
 | `deploy` | 5 | 5 | 0 |
 | `docker` | 8 | 8 | 0 |
@@ -31,7 +31,7 @@
 | `packages/store` | 261 | 261 | 0 |
 | `scripts` | 381 | 380 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12183** | **5482** | **6700** |
+| **合计** | **12186** | **5485** | **6700** |
 
 ## `根级文件`
 
@@ -94,7 +94,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1321 |
+| `.github/workflows/ci.yml` | 1326 |
 | `.github/workflows/diy-layout-e2e.yml` | 136 |
 | `.github/workflows/indexnow.yml` | 138 |
 | `.github/workflows/links-pr.yml` | 78 |
@@ -3033,8 +3033,8 @@
 | `apps/web-overlay/src/navsphere/content/changelog-overrides.json` | 11 |
 | `apps/web-overlay/src/navsphere/content/changelog.json` | 1 |
 | `apps/web-overlay/src/navsphere/content/drama-featured.json` | 270 |
-| `apps/web-overlay/src/navsphere/content/navigation-default.json` | 22284 |
-| `apps/web-overlay/src/navsphere/content/navigation.json` | 22284 |
+| `apps/web-overlay/src/navsphere/content/navigation-default.json` | 22286 |
+| `apps/web-overlay/src/navsphere/content/navigation.json` | 22286 |
 | `apps/web-overlay/src/navsphere/content/resource-metadata.json` | 161 |
 | `apps/web-overlay/src/navsphere/content/site.json` | 15 |
 | `apps/web-overlay/src/navsphere/content/video-topics.json` | 1512 |
@@ -4012,8 +4012,10 @@
 | `deliverables/content/同行补充候选-1215.csv` | 353 |
 | `deliverables/content/同行补充候选-1215.json` | 3170 |
 | `deliverables/content/同行补充候选-1215.md` | 75 |
+| `deliverables/content/标签描述缺口-1215.md` | 66 |
 | `deliverables/content/深度自查-2026-12-08.md` | 29 |
 | `deliverables/content/视频盘点-2026-12-07.md` | 353 |
+| `deliverables/content/采集源台账-1215.md` | 40 |
 | `deliverables/contract-doc-sync-check-2026-12-01.md` | 46 |
 | `deliverables/crawl-reachability-governance-proposal.md` | 86 |
 | `deliverables/data/content-quality-dryrun-2026-12-15.md` | 153 |
@@ -4163,6 +4165,7 @@
 | `deliverables/ops/交付证据.txt` | 10 |
 | `deliverables/ops/交付说明.txt` | 6 |
 | `deliverables/ops/写绑定补测-1215.md` | 40 |
+| `deliverables/ops/回滚点-1215.md` | 63 |
 | `deliverables/ops/守卫红灯清零-1215.md` | 84 |
 | `deliverables/ops/工单回执追讨-1214.md` | 64 |
 | `deliverables/ops/收口-1214-分批证据.md` | 214 |
@@ -5444,7 +5447,7 @@
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/frontend-next-dev.mjs` | 21 |
-| `scripts/gates.json` | 428 |
+| `scripts/gates.json` | 436 |
 | `scripts/gen-changelog.mjs` | 770 |
 | `scripts/gen-changelog.test.mjs` | 450 |
 | `scripts/gen-docs-index.mjs` | 504 |
@@ -5478,7 +5481,7 @@
 | `scripts/junit-summary.test.ts` | 200 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
-| `scripts/lib/ci-defused.mjs` | 953 |
+| `scripts/lib/ci-defused.mjs` | 958 |
 | `scripts/lib/ci-red-ledger.mjs` | 292 |
 | `scripts/lib/ci-workflow.mjs` | 182 |
 | `scripts/lib/ci-workflow.test.ts` | 176 |
@@ -5606,7 +5609,7 @@
 | `scripts/verify-guard.mjs` | 410 |
 | `scripts/verify-guard.test.ts` | 197 |
 | `scripts/verify-ui-acceptance.cjs` | 448 |
-| `scripts/verify.mjs` | 425 |
+| `scripts/verify.mjs` | 441 |
 | `scripts/vitest-github-reporter.mjs` | 122 |
 | `scripts/warmup-routes.mjs` | 107 |
 | `scripts/warmup-routes.test.mjs` | 82 |

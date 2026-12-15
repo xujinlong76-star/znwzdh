@@ -17,8 +17,10 @@ This branch is an isolated, non-production proof of concept. It does not modify
   `cancelled`, never `success` or `skipped`.
 
 The companion workflow `.github/workflows/ci-concurrency-poc.yml` implements a
-small matrix (two shards), a singleton job, and a strict aggregate gate. It is
-intentionally not opened as a PR yet: doing so would enqueue more Actions work
+small matrix (two shards), a singleton job, and a strict aggregate gate. Its
+manual `workflow_dispatch` input supports `fail-matrix` and `skip-single` fault
+injection; the default `none` path is the baseline. The aggregate has its own
+per-PR concurrency group. It is intentionally not opened as a PR yet: doing so would enqueue more Actions work
 while the repository already has queued/pending workflows and an old required
 aggregate job waiting for a runner.
 
@@ -28,15 +30,17 @@ aggregate job waiting for a runner.
 2. Matrix isolation: shard 1 and shard 2 run together; neither cancels its sibling.
 3. Supersession while running: push a newer commit to the same PR; old matching
    work is cancelled, new work starts, and old aggregate is cancelled or fails.
-4. Supersession while queued: queue an old job, then a newer run; the new job
+4. Fault injection: dispatch with `fault=fail-matrix`; the matrix aggregate must fail.
+5. Skip propagation: dispatch with `fault=skip-single`; `required-summary` must run via `always()` and fail because the singleton result is `skipped`.
+6. Supersession while queued: queue an old job, then a newer run; the new job
    replaces only its matching old job.
-5. Failure propagation: one shard fails; aggregate fails.
-6. Cancellation propagation: one or more dependencies are cancelled; aggregate
+7. Failure propagation: one shard fails; aggregate fails.
+8. Cancellation propagation: one or more dependencies are cancelled; aggregate
    fails if it runs, or is itself cancelled by a newer run. It must never report
    success for an incomplete run.
-7. Skip propagation: force a dependency to skip; aggregate fails.
-8. Matrix dimensions: confirm all shards have distinct concurrency groups.
-9. Same-SHA rerun: confirm the latest check suite still exposes a blocking,
+9. Skip propagation: force a dependency to skip; aggregate fails.
+10. Matrix dimensions: confirm all shards have distinct concurrency groups.
+11. Same-SHA rerun: confirm the latest check suite still exposes a blocking,
    non-success result until the new aggregate succeeds.
 
 ## Alternative: serialized workflow queue

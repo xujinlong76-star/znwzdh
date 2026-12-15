@@ -559,6 +559,8 @@ function scanHtmlMetadataTags(source: string): {
     }
     const tag = readHtmlMetadataTag(source, open);
     if (!tag) {
+      // 标签起始符后紧跟名称却无法闭合，视为损坏标签并停止，避免扫描引号内伪造的后续标签。
+      if (/[A-Za-z]/.test(source[open + 1] ?? "") || source[open + 1] === "/") break;
       cursor = open + 1;
       continue;
     }

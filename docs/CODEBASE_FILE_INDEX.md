@@ -5259,8 +5259,8 @@
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |
 | `scripts/run-e2e-batches.mjs` | 76 |
-| `scripts/pg-cold-start-prebuild.test.ts` | 40 |
-| `scripts/run-pg-suite.mjs` | 195 |
+| `scripts/pg-cold-start-prebuild.test.ts` | 39 |
+| `scripts/run-pg-suite.mjs` | 194 |
 | `scripts/run-responsive.mjs` | 35 |
 | `scripts/run.mjs` | 52 |
 | `scripts/run.ps1` | 27 |

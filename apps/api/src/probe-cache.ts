@@ -32,8 +32,9 @@ export function getProbeCache(): Promise<ProbeCacheStore> {
   const existing = storePromise;
   if (existing) return existing;
   const created = openProbeCache(probeCachePath()).catch((err: unknown) => {
-    // 打开失败就把单例清掉，下次调用重试；本次调用方拿到的是临时目录里的一份缓存。
-    storePromise = null;
+    // 降级实例即单例（F2-11）：此前清掉 storePromise，下次调用重试
+    // 主路径又建一份，两实例各记各的、flush 互相覆盖。保留降级
+    // 单例到进程重启，主路径恢复后重启即回正。
     console.warn(`[probe-cache] 打开失败，降级到临时目录：${err instanceof Error ? err.message : String(err)}`);
     return openProbeCache(resolve(tmpdir(), "navhub-probe-cache.json"));
   });

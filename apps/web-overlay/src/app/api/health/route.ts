@@ -20,10 +20,11 @@
  *  - 中枢探测结果缓存 15s（与中枢自身 `cache: {maxAge: 15}` 同频），并如实标注
  *    `fromCache`：监控轮询打到这个端点时不该每次都放大成一次上游请求。
  *
- * 公开面收敛（docs/AUDIT-2026-10-20-PASS3 对「探针即门牌」的同类问题）：中枢基址、
- * 运行模式、能力位与 Node 版本只回带给携带 `x-navhub-internal-token` 的调用方；
- * 匿名调用只拿到 ok / degraded / 延迟 / 通用原因。未配置 `NAVHUB_INTERNAL_TOKEN`
- * 时**任何人**都拿不到明细（与限流豁免层同样的「零豁免默认」）。
+ * 公开面收敛（2026-12-14 成熟度评估 E 线收紧）：匿名调用只拿到 `ok` / `status`
+ * 与构建标识 `build`（#682 部署核对，匿名可见）——uptime、hub 延迟/原因/探测
+ * 时刻、app/tier/timestamp 一律不外泄。全部明细只回带给携带
+ * `x-navhub-internal-token` 的调用方；未配置 `NAVHUB_INTERNAL_TOKEN` 时
+ * **任何人**都拿不到明细（零豁免默认）。监控探活只依赖匿名面 ok/status。
  */
 import { NextResponse } from 'next/server'
 import { hubGetProbe, type HubProbe } from '@/lib/server/hub'
@@ -165,20 +166,22 @@ export async function GET(request: Request) {
   const detail = allowsDetail(request)
   const degraded = !hub.ok
 
+  const status = degraded ? 'degraded' : 'ok'
   return NextResponse.json(
-    {
-      ok: true,
-      app: 'NavSphere',
-      tier: 'web',
-      status: degraded ? 'degraded' : 'ok',
-      timestamp: new Date().toISOString(),
-      uptimeSeconds: uptimeSeconds(),
-      build: buildInfo(),
-      hub: detail
-        ? hub
-        : { ok: hub.ok, probe: hub.probe, latencyMs: hub.latencyMs, reason: hub.reason, probedAt: hub.probedAt, fromCache: hub.fromCache },
-      ...(detail ? { node: process.version, detail: true } : {}),
-    },
+    detail
+      ? {
+          ok: true,
+          app: 'NavSphere',
+          tier: 'web',
+          status,
+          timestamp: new Date().toISOString(),
+          uptimeSeconds: uptimeSeconds(),
+          build: buildInfo(),
+          hub,
+          node: process.version,
+          detail: true,
+        }
+      : { ok: true, status, build: buildInfo() },
     {
       status: degraded && params.get('strict') === '1' ? 503 : 200,
       headers: { 'Cache-Control': 'no-store' },

@@ -165,6 +165,11 @@
         "functions": 40.98,
         "branches": 29.15
       },
+      "apps/api/src/routes/crawl-overview.ts": {
+        "lines": 89,
+        "functions": 87.5,
+        "branches": 74
+      },
       "apps/api/src/routes/crawl-sources.ts": {
         "lines": 96.22,
         "functions": 100,
@@ -502,6 +507,7 @@
       "apps/api/src/routes/compare.ts",
       "apps/api/src/routes/copilot.ts",
       "apps/api/src/routes/crawl-operations.ts",
+      "apps/api/src/routes/crawl-overview.ts",
       "apps/api/src/routes/crawl-sources.ts",
       "apps/api/src/routes/crdt.ts",
       "apps/api/src/routes/custom-sites.ts",
@@ -676,6 +682,11 @@
         "lines": 50.6,
         "functions": 40.98,
         "branches": 29.15
+      },
+      "apps/api/src/routes/crawl-overview.ts": {
+        "lines": 89,
+        "functions": 87.5,
+        "branches": 74
       },
       "apps/api/src/routes/crawl-sources.ts": {
         "lines": 96.22,

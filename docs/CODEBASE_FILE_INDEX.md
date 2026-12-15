@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 17 | 17 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 622 | 619 | 3 |
+| `apps/api` | 623 | 620 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9622 | 3061 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 370 | 369 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11865** | **5197** | **6667** |
+| **合计** | **11866** | **5198** | **6667** |
 
 ## `根级文件`
 
@@ -60,7 +60,7 @@
 | `README.md` | 262 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
-| `coverage-thresholds.json` | 1021 |
+| `coverage-thresholds.json` | 1032 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 118 |
@@ -234,7 +234,8 @@
 | `apps/api/src/routes/compare-snapshots.ts` | 278 |
 | `apps/api/src/routes/compare.ts` | 112 |
 | `apps/api/src/routes/copilot.ts` | 876 |
-| `apps/api/src/routes/crawl-operations.ts` | 1025 |
+| `apps/api/src/routes/crawl-operations.ts` | 1014 |
+| `apps/api/src/routes/crawl-overview.ts` | 128 |
 | `apps/api/src/routes/crawl-sources.ts` | 127 |
 | `apps/api/src/routes/crdt.ts` | 242 |
 | `apps/api/src/routes/custom-sites.ts` | 128 |
@@ -433,7 +434,7 @@
 | `apps/api/test/crawl-fetch-task.test.ts` | 275 |
 | `apps/api/test/crawl-moderation-policy.test.ts` | 91 |
 | `apps/api/test/crawl-moderation-run.test.ts` | 111 |
-| `apps/api/test/crawl-operations-routes.test.ts` | 631 |
+| `apps/api/test/crawl-operations-routes.test.ts` | 639 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |
 | `apps/api/test/crawl-p12b.test.ts` | 294 |
 | `apps/api/test/crawl-parse.test.ts` | 138 |

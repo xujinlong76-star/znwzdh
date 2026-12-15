@@ -1257,9 +1257,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      # R-06：本地 verify 门禁进 CI。行数棘轮暂不接线——接线时仍有 29 项违规未修，
-      # 接入即红灯锁死全部 PR；三个最大文件已拆（rest-responses / navigation-content /
-      # bookmark-importer），其余按“本地建议”分批修，见 deep-scan-fix-log。
+      # R-06：本地 verify 门禁进 CI。行数棘轮 2026-12-14 接线（成熟度评估 A 线）：
+      # 此前未进 CI，67 项基线 42 项被突破（+1934 行）+12 个未登记巨石；
+      # 本批逐项收紧/重钉/新登记后冻结现值，阻断式只降不升（与 any 棘轮同口径）。
+      - name: 文件行数棘轮（巨石只降不升）
+        id: file-line-ratchet
+        run: node scripts/check-file-line-ratchet.mjs
       - name: 依赖边界（vendored 底座 / 分层单向）
         id: boundaries
         run: node scripts/check-import-boundaries.mjs

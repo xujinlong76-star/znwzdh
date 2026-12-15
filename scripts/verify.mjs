@@ -256,6 +256,8 @@ function runStandardTier() {
   gate("CI 合并门禁", "node", ["scripts/check-ci-gate.mjs"], touches(".github/workflows/") || touches("scripts/check-ci-gate"));
   run("提交完整性（已跟踪文件不引用未入库文件）", "node", ["scripts/check-committed-refs.mjs"]);
   run("依赖边界（vendored 底座 / 分层单向）", "node", ["scripts/check-import-boundaries.mjs"]);
+  // 文件行数棘轮（2026-12-14 接 CI verify-gates）：本地同口径，巨石只降不升。
+  run("文件行数棘轮（巨石只降不升）", "node", ["scripts/check-file-line-ratchet.mjs"]);
   run("同构副本一致性", "node", ["scripts/sync-vendored.mjs", "--check"]);
   gate("core 镜像一致", "node", ["scripts/sync-core-mirrors.mjs", "--check"], touches("packages/core/src/") || touches("apps/web-overlay/src/lib/"));
   // 生成链第 4 条：REST 契约。CI 的 check:generated 覆盖 6 条链，而这里原本只登记了 3 条

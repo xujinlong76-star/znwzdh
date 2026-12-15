@@ -151,7 +151,7 @@ describe("check-defused-thickness CLI：三档退出码各有各的形状", () =
     // W199：test-web 再加 web-pseudo-guards / web-comment-only（+2）⇒ 37
     // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
     // file-index / docs-index）⇒ 41。
-    expect(j.registryGateTotal).toBe(41);
+    expect(j.registryGateTotal).toBe(42);
     expect(j.exitCode).toBe(0);
   });
 

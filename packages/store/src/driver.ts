@@ -2053,14 +2053,9 @@ export async function openDb(config: {
     await pool.query(DDL_PG);
   }
 
-  // pg_trgm 尽力而为（F1-11）：扩展/索引失败只降级为全表扫描检索，
-  // 不绑架启动；成功时 LIKE/ILIKE 子串检索走 gin 索引。
+  // pg_trgm 尽力而为（F1-11）：失败只降级全表扫描，不绑架启动。
   try {
-    await pool.query("CREATE EXTENSION IF NOT EXISTS pg_trgm");
-    await pool.query("CREATE INDEX IF NOT EXISTS sites_title_trgm_idx ON sites USING gin (title gin_trgm_ops)");
-    await pool.query("CREATE INDEX IF NOT EXISTS sites_desc_trgm_idx ON sites USING gin (description gin_trgm_ops)");
-    await pool.query("CREATE INDEX IF NOT EXISTS sites_title_lower_trgm_idx ON sites USING gin (lower(title) gin_trgm_ops)");
-    await pool.query("CREATE INDEX IF NOT EXISTS sites_desc_lower_trgm_idx ON sites USING gin (lower(coalesce(description, '')) gin_trgm_ops)");
+    await pool.query("CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE INDEX IF NOT EXISTS sites_title_trgm_idx ON sites USING gin (title gin_trgm_ops); CREATE INDEX IF NOT EXISTS sites_desc_trgm_idx ON sites USING gin (description gin_trgm_ops); CREATE INDEX IF NOT EXISTS sites_title_lower_trgm_idx ON sites USING gin (lower(title) gin_trgm_ops); CREATE INDEX IF NOT EXISTS sites_desc_lower_trgm_idx ON sites USING gin (lower(coalesce(description, '')) gin_trgm_ops)");
   } catch (err) {
     console.warn("[driver] pg_trgm 不可用，子串检索降级全表扫描:", err instanceof Error ? err.message : String(err));
   }

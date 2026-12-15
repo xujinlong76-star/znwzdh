@@ -39,6 +39,7 @@ describe("inScope：只认源码事实源", () => {
     expect(inScope("apps/api/src/jobs.ts")).toBe(true);
     expect(inScope("packages/store/src/repository.ts")).toBe(true);
     expect(inScope("scripts/check-file-line-ratchet.mjs")).toBe(true);
+    expect(inScope("scripts/lib/ci-defused.mjs")).toBe(true); // 子目录治理脚本同口径
   });
   it("排除生成镜像、测试、生成物与声明文件", () => {
     expect(inScope("apps/web/src/components/search-palette.tsx")).toBe(false);
@@ -59,7 +60,7 @@ describe("evaluate：R7 回放两种真实旧错形态", () => {
     const counts = new Map([["apps/web-overlay/src/components/search-palette.tsx", 3713]]);
     const { violations } = evaluate(counts, baseline);
     expect(violations).toEqual([
-      { file: "apps/web-overlay/src/components/search-palette.tsx", kind: "grew", base: 3711, count: 3713 },
+      { file: "apps/web-overlay/src/components/search-palette.tsx", kind: "grew", base: 3711, count: 3713, delta: 2 },
     ]);
   });
 
@@ -70,7 +71,7 @@ describe("evaluate：R7 回放两种真实旧错形态", () => {
     ]);
     const { violations } = evaluate(counts, baseline);
     expect(violations).toEqual([
-      { file: "apps/web-overlay/src/lib/navhub-api.ts", kind: "new-oversized", count: 4537 },
+      { file: "apps/web-overlay/src/lib/navhub-api.ts", kind: "new-oversized", count: 4537, delta: 3537 },
     ]);
   });
 
@@ -85,12 +86,12 @@ describe("evaluate：R7 回放两种真实旧错形态", () => {
     const shorter = evaluate(new Map([["apps/web-overlay/src/components/search-palette.tsx", 900]]), baseline);
     expect(shorter.violations).toEqual([]);
     expect(shorter.cleared).toEqual([
-      { file: "apps/web-overlay/src/components/search-palette.tsx", base: 3711, count: 900 },
+      { file: "apps/web-overlay/src/components/search-palette.tsx", base: 3711, count: 900, delta: -2811 },
     ]);
     const stillBig = evaluate(new Map([["apps/web-overlay/src/components/search-palette.tsx", 2000]]), baseline);
     expect(stillBig.violations).toEqual([]);
     expect(stillBig.tighten).toEqual([
-      { file: "apps/web-overlay/src/components/search-palette.tsx", base: 3711, count: 2000 },
+      { file: "apps/web-overlay/src/components/search-palette.tsx", base: 3711, count: 2000, delta: -1711 },
     ]);
   });
 
@@ -124,14 +125,14 @@ describe("tightenedBaseline：--update-baseline 只收紧", () => {
     const counts = new Map([["a.ts", 2001], ["b.ts", 1500]]);
     const result = tightenedBaseline(counts, baseline);
     expect(result.baseline).toBeUndefined();
-    expect(result.error).toEqual([{ file: "a.ts", kind: "grew", base: 2000, count: 2001 }]);
+    expect(result.error).toEqual([{ file: "a.ts", kind: "grew", base: 2000, count: 2001, delta: 1 }]);
   });
 
   it("新巨石时拒绝写入（新登记必须人工写批次）", () => {
     const counts = new Map([["a.ts", 2000], ["b.ts", 1500], ["c.ts", 3000]]);
     const result = tightenedBaseline(counts, baseline);
     expect(result.baseline).toBeUndefined();
-    expect(result.error).toEqual([{ file: "c.ts", kind: "new-oversized", count: 3000 }]);
+    expect(result.error).toEqual([{ file: "c.ts", kind: "new-oversized", count: 3000, delta: 2000 }]);
   });
 });
 
@@ -172,7 +173,7 @@ describe("临时 git 仓库端到端回放：真实加行被拦下", () => {
     expect(evaluate(collectCounts(dir), baseline).violations).toEqual([]);
     writeFileSync(target, "// x\n".repeat(13));
     expect(evaluate(collectCounts(dir), baseline).violations).toEqual([
-      { file: "apps/api/src/giant.ts", kind: "grew", base: 12, count: 13 },
+      { file: "apps/api/src/giant.ts", kind: "grew", base: 12, count: 13, delta: 1 },
     ]);
   });
 });

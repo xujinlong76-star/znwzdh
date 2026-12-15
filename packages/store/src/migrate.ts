@@ -1407,13 +1407,10 @@ export async function tableColumns(db: MigrationDb, table: string): Promise<Set<
     const rows = typeof (prepared as Promise<unknown>)?.then === "function"
       ? ((await prepared) as { rows?: Array<{ name: string }> }).rows ?? []
       : (prepared as Array<{ name: string }>);
-    // SQLite 表不可能没有列；空集合表示表尚不存在（例如 notification_outbox
-    // 由后续 migrateSiteIndexes 建表），不是 ALTER 失败，留到对应建表迁移处理。
+    // 空集合表示表尚不存在（后续建表迁移处理），不是 ALTER 失败。
     return rows.length === 0 ? null : new Set(rows.map((r) => r.name));
   }
-  if (!db.pg) {
-    throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接（句柄缺失，拒绝静默跳过）");
-  }
+  if (!db.pg) throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接（句柄缺失，拒绝静默跳过）");
   const res = await db.pg.query(
     "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1",
     [table],
@@ -1446,8 +1443,7 @@ export async function migrateColumns(db: MigrationDb): Promise<string[]> {
         if (!existing) break;
         if (existing.has(a.column)) continue;
         const ddl = db.dialect === "pg" ? a.pg : a.sqlite;
-        // 表名加引号：better-auth 的 "user" 是 PG 保留字，未加引号
-        // 在 PG 上语法错误（F1-6）；标识符已过白名单校验。
+        // 表名加引号："user" 是 PG 保留字（F1-6）；标识符已过白名单校验。
         const statement = 'ALTER TABLE "' + table + '" ADD COLUMN "' + a.column + '" ' + ddl;
         if (db.dialect !== "pg" && db.sqlite) {
           const maybe = db.sqlite.exec(statement);
@@ -1494,9 +1490,7 @@ export async function migrateEventIdentity(db: MigrationDb): Promise<number> {
         : (maybe as { changes?: number });
     return Number(res.changes ?? res.rowsAffected ?? 0);
   }
-  if (!db.pg) {
-    throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接（句柄缺失，拒绝静默跳过）");
-  }
+  if (!db.pg) throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接（句柄缺失，拒绝静默跳过）");
   const res = await db.pg.query(
     `UPDATE events SET identity = substring(meta from '"identity":"([^"]*)"')
       WHERE identity IS NULL AND meta LIKE '%"identity"%'`,

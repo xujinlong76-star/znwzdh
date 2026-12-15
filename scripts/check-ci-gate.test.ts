@@ -306,7 +306,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // file-index / docs-index）⇒ 41。
     // 2026-12-11 扩展删除：gate-extensions 步骤保留并改为 check-extensions
     // 断言已删扩展不回潮，登记表同步补登（±0）⇒ 41。
-    expect(res.out).toContain("撤防账已接线（10 个作业 / 41 道门禁");
+    expect(res.out).toContain("撤防账已接线（10 个作业 / 42 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(10);
   });
 

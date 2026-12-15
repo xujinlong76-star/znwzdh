@@ -23,13 +23,13 @@
 | `docker` | 8 | 8 | 0 |
 | `docs` | 199 | 191 | 7 |
 | `e2e` | 71 | 62 | 9 |
-| `packages/ai` | 53 | 53 | 0 |
+| `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 217 | 217 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 260 | 260 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11889** | **5221** | **6667** |
+| **合计** | **11890** | **5222** | **6667** |
 
 ## `根级文件`
 
@@ -4392,8 +4392,8 @@
 | `packages/ai/src/enrich.ts` | 772 |
 | `packages/ai/src/index.ts` | 11 |
 | `packages/ai/src/llm.ts` | 73 |
-| `packages/ai/src/llm/client.ts` | 650 |
-| `packages/ai/src/llm/http.ts` | 379 |
+| `packages/ai/src/llm/client.ts` | 645 |
+| `packages/ai/src/llm/http.ts` | 415 |
 | `packages/ai/src/llm/keypool.ts` | 59 |
 | `packages/ai/src/llm/stream.ts` | 299 |
 | `packages/ai/src/llm/types.ts` | 223 |
@@ -4415,6 +4415,7 @@
 | `packages/ai/test/embedding-worker.test.ts` | 74 |
 | `packages/ai/test/enrich-heuristics.test.ts` | 208 |
 | `packages/ai/test/enrich-prompt-injection.test.ts` | 59 |
+| `packages/ai/test/llm-capability-bound.test.ts` | 59 |
 | `packages/ai/test/llm-keypool.test.ts` | 79 |
 | `packages/ai/test/llm-media-ssrf.test.ts` | 122 |
 | `packages/ai/test/llm-media.test.ts` | 459 |

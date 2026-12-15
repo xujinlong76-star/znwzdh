@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
 
 import {
   evaluateSearch,
@@ -76,6 +81,24 @@ describe("search-eval：离线检索指标", () => {
     expect(result.recallAtK).toBeCloseTo(0.5, 10);
 
     expect(evaluateSearch([], 10)).toEqual({ queries: 0, ndcgAtK: 0, mrrAtK: 0, recallAtK: 0 });
+  });
+
+  it("CLI 优先采用 fixture.k，显式 --k 才覆盖 fixture", () => {
+    const dir = mkdtempSync(join(tmpdir(), "navhub-search-eval-"));
+    const fixture = join(dir, "fixture.json");
+    try {
+      writeFileSync(fixture, JSON.stringify({
+        k: 1,
+        cases: [{ query: "q", hits: ["a", "b"], relevance: { a: 3, b: 1 } }],
+      }));
+      const script = resolve(process.cwd(), "scripts/search-eval.mts");
+      const output = execFileSync(process.execPath, [script, fixture, "--json"], { encoding: "utf8" });
+      expect(JSON.parse(output).aggregate.recallAtK).toBe(0.5);
+      const override = execFileSync(process.execPath, [script, fixture, "--k", "2", "--json"], { encoding: "utf8" });
+      expect(JSON.parse(override).aggregate.recallAtK).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("非法 k（0 / 负数 / NaN）按 0 处理", () => {

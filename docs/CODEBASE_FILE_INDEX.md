@@ -12,7 +12,7 @@
 | :--- | ---: | ---: | ---: |
 | `根级文件` | 40 | 39 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
-| `.github` | 17 | 17 | 0 |
+| `.github` | 18 | 18 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 624 | 621 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 257 | 257 | 0 |
 | `scripts` | 370 | 369 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11867** | **5199** | **6667** |
+| **合计** | **11868** |  **5200** | **6667** |
 
 ## `根级文件`
 
@@ -93,6 +93,7 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/ci.yml` | 1321 |
+| `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 136 |
 | `.github/workflows/health-probe.yml` | 85 |
 | `.github/workflows/indexnow.yml` | 138 |

@@ -52,7 +52,6 @@ let BASELINE = [
   "apps/web-overlay/src/components/ui/search-input.tsx",
   "apps/web-overlay/src/lib/lazy-dnd.tsx",
   "apps/web-overlay/src/lib/session.ts",
-  "apps/web-overlay/src/lib/p2p-stream-loader.ts",
   "apps/web-overlay/src/lib/video-audio-stem-separator.ts",
   "apps/web-overlay/src/lib/video-breakpoint-debugger.ts",
   "apps/web-overlay/src/lib/video-live-test-runner.ts",
@@ -60,7 +59,6 @@ let BASELINE = [
   "apps/web-overlay/src/lib/video-code-sandbox-runtime.ts",
   "apps/web-overlay/src/lib/video-p2p-danmaku-mesh.ts",
   "apps/web-overlay/src/lib/video-neural-denoiser.ts",
-  "apps/web-overlay/src/lib/video-p2p-chunk-swarm.ts",
   "apps/web-overlay/src/lib/video-spectrum-visualizer.ts",
   "apps/web-overlay/src/lib/video-webgpu-sharpener.ts",
   "apps/web-overlay/src/lib/video-terminal-recorder.ts",
@@ -76,11 +74,21 @@ let BASELINE = [
   // （属于门禁盲区 C：守卫测试按源码路径 import，删了测试先红）。
   // 它们不是"可随手删的死代码"，而是"等待决策的遗留实现"：
   // 要么把测试迁移到 HomeCapsuleRow 后删除，要么把组件重新接回。
-  "apps/web-overlay/src/components/growth/homepage-banner-lazy.tsx",
   "apps/web-overlay/src/components/home-hero-deck.tsx",
   "apps/web-overlay/src/components/home-micro-strip.tsx",
   "apps/web-overlay/src/components/home-today-more.tsx",
   "apps/web-overlay/src/components/speed-dial-dock.tsx",
+  // --- 2026-12-15 死模块普查（本机实测）新增登记，逐项结论见 BASELINE_NOTES ---
+  // 注：同批实测的 p2p-stream-loader.ts / video-p2p-chunk-swarm.ts /
+  // growth/homepage-banner-lazy.tsx 三文件已不在磁盘上，基线项同步移除。
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts",
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts",
+  "apps/web-overlay/src/app/components/theme-provider.tsx",
+  "apps/web-overlay/src/components/admin/user-nav.tsx",
+  "apps/web-overlay/src/components/growth/growth-heatmap.tsx",
+  "apps/web-overlay/src/components/growth/growth-tasks.tsx",
+  "apps/web-overlay/src/components/news/news-panel.tsx",
+  "apps/web-overlay/src/lib/import-pipeline-state.ts",
   // home-announcement.ts 是 2026-11-21 我新增的通告条三态 store。
   // 它的消费者 home-micro-strip.tsx 已失去渲染入口，本 store 因此也 0 引用；
   // 若决定彻底移除旧胶囊行，这两项应一并删除（连同 drama-continue-watch-time-meta 测试）。
@@ -184,6 +192,34 @@ let BASELINE_NOTES = {
   // 但后续提交删掉了那些引用方，于是又变回候选。三者都不是可随手删的死代码：
   // 两个 Form wrapper 有 test/admin-lazy-guard.test.ts 按源码路径读取（盲区 C），
   // toggle.tsx 是 registry vendored 组件（盲区 D，toggleVariants 导出契约）。
+  // --- 2026-12-15 新增候选的逐项结论（本机 grep + 测试核对） ---
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts":
+    "keep（D 上游占位）：ADR-0012 P3 的 next-auth 影子文件，本机 Header 已写明用途——上游 tarball 仍带此文件，vendor 后若无本覆盖件，生产 tsc 会因缺 next-auth 模块失败；同目录 route.ts 已改走 better-auth 转发，与本文件无关",
+  "apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts":
+    "keep（D 上游占位）：同 auth.ts，成对存在的 next-auth 影子覆盖件",
+  "apps/web-overlay/src/app/components/theme-provider.tsx":
+    "keep（C 守卫测试）：test/shared-js-floor-guard.test.ts 的 NEXT_THEMES_ALLOWLIST 按源码路径读取并断言未使用 next-themes/dist 子路径；这是 next-themes 0.4.6 的镜像覆盖件，与活跃的 src/components/theme-provider.tsx（layout 实际引用）不是同一份",
+  "apps/web-overlay/src/components/admin/user-nav.tsx":
+    "keep（D 上游占位）：上游 NavSphere UserNav 的影子覆盖件（Header 标注 ADR-0012 P3），删除会让上游 vendored 版本回潮",
+  "apps/web-overlay/src/components/growth/growth-heatmap.tsx":
+    "待决策（疑似丢接线，勿当死代码删）：src 内 0 引用，growth-panel 已改用 GrowthHeroBar + TodayAndTasksView，但 test/growth-ux-redesign.test.ts 与 test/me-redesign-guard.test.ts 仍在断言它的内容（近 4 周活跃日历 / 展开近 16 周 / 移动端横滚类名）——要么接回面板，要么连两处断言一并删，属产品决策（2026-12-15 实测）",
+  "apps/web-overlay/src/components/growth/growth-tasks.tsx":
+    "待决策（疑似丢接线，勿当死代码删）：src 内 0 引用（TodayAndTasksView 已接管任务视图），仅被注释与测试引用；同上需产品决策",
+  "apps/web-overlay/src/components/news/news-panel.tsx":
+    "待决策：navigation-content.tsx:2203 的注释明确写「NewsPanel 组件本体保留」，但全仓无渲染点；test/news-panel.test.ts 完整测试本组件。是刻意下线首屏位置还是该删，需产品判断",
+  "apps/web-overlay/src/lib/import-pipeline-state.ts":
+    "待决策：仅 test/import-pipeline-state.test.ts 引用，src 内无业务消费者；若导入流水线已下线应连测试一并删",
+  // --- 2026-12-15 补：5 个历史基线项此前无结论，本机 grep + 测试核对后补齐 ---
+  "apps/web-overlay/src/components/home-hero-deck.tsx":
+    "keep（B 字符串契约 + C 守卫测试）：DIY 展板快照字段 heroDeckWidgets 由它读取，diy-layout-schema.ts / home-diy-storage.ts 的类型与注释锁其契约，test/home-diy-store.test.ts 读源码断言；不渲染是因当前 DIY 预设未启用该模块，不代表可删",
+  "apps/web-overlay/src/components/home-micro-strip.tsx":
+    "keep（C 守卫测试，且测试注释与事实不符需修正口径）：test/plugin-market-categories.test.ts:199 直接读本文件并断言 href=\"/marketplace\" 与 MARKETPLACE_CATEGORIES_PATH；另有 header-layout-guard / home-small-windows 注释称其『已于 DS1204-C2b 删除』，但文件与断言都还在——渲染入口由 HomeCapsuleRow 接管，文件被测试钉住（2026-12-15 实测）",
+  "apps/web-overlay/src/components/home-today-more.tsx":
+    "keep（C 守卫测试）：test/home-today-zone.test.ts 的注释称该文件『已删除』，实际仍在磁盘且被基线登记；今日内容改由今日区块承载，本文件属待收尾的遗留实现，删除需先处理该测试口径",
+  "apps/web-overlay/src/components/speed-dial-dock.tsx":
+    "keep（C 守卫测试 + 行为已迁移）：test/home-diy-store.test.ts:1022 注释明确『已并入 HomeQuickDock 后成死文件』；纯函数已抽到 lib/speed-dial-order.ts 且被 UseHomeDiy 使用，本组件本体待与测试口径一起收尾",
+  "apps/web-overlay/src/lib/home-announcement.ts":
+    "keep（待随 home-micro-strip 一起收尾）：通告条三态 store，唯一消费者 home-micro-strip.tsx 已无渲染入口，但该消费者被测试钉住，故本 store 不能单独删"
 };
 
 // ---------- 形状校验（退出码 2） ----------

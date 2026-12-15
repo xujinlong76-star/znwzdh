@@ -4,7 +4,7 @@
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
 > 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
+> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -26,10 +26,10 @@
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 218 | 218 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 261 | 261 | 0 |
+| `packages/store` | 262 | 262 | 0 |
 | `scripts` | 376 | 375 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11906** | **5238** | **6667** |
+| **合计** | **11907** | **5239** | **6667** |
 
 ## `根级文件`
 
@@ -4264,7 +4264,7 @@
 | `docs/docs-index.json` | 1426 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
-| `docs/metrics.json` | 62 |
+| `docs/metrics.json` | 63 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
 | `docs/product/PRD-首访信任-2026-11-27.md` | 213 |
@@ -4863,6 +4863,7 @@
 | `packages/store/test/db-access-gate-wait.test.ts` | 53 |
 | `packages/store/test/db-access-gate.test.ts` | 85 |
 | `packages/store/test/ddl-alignment-guard.test.ts` | 400 |
+| `packages/store/test/ddl-parity.test.ts` | 109 |
 | `packages/store/test/dialect.test.ts` | 174 |
 | `packages/store/test/discovery-candidates.test.ts` | 145 |
 | `packages/store/test/driver-pragma.test.ts` | 72 |
@@ -5194,8 +5195,8 @@
 | `scripts/gates.json` | 432 |
 | `scripts/gen-docs-index.mjs` | 505 |
 | `scripts/gen-docs-index.test.ts` | 81 |
-| `scripts/gen-docs-metrics.mjs` | 292 |
-| `scripts/gen-docs-metrics.test.ts` | 113 |
+| `scripts/gen-docs-metrics.mjs` | 322 |
+| `scripts/gen-docs-metrics.test.ts` | 117 |
 | `scripts/gen-file-index.mjs` | 139 |
 | `scripts/gen-hub-route-policy.mjs` | 150 |
 | `scripts/gen-indexnow-key.mjs` | 47 |

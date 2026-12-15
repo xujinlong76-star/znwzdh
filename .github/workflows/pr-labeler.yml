@@ -1,0 +1,70 @@
+name: pr-labeler
+
+# PR 自动打标（2026-12-16 配置深研残项）：新单漏打 risk/area 靠人工补（12-15
+# 一次补 5 单）。按变更路径自动打现有 25 标签中的 area:* 与 risk:*（恰一个）。
+# 不引入 actions/labeler：allowed_actions=selected+SHA 钉版下虽属 github-owned
+# 可用，但 risk 分级（high 路径优先、docs-only 为 low）labeler 配置表达不了，
+# 自写脚本零新供应链面。
+# pull_request_target + 不 checkout 任何 PR 代码：workflow 取自 base 分支，
+# 只调 API 读文件清单/写标签，fork PR 也安全（token 仅 pull-requests: write）。
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-labeler-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: 按路径打 area/risk 标签
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename')
+          echo "$files"
+          labels=""
+          add() { case " $labels " in *" $1 "*) ;; *) labels="$labels $1" ;; esac; }
+          risk="risk:low"
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              .github/*|docker/*|Dockerfile*) add "area:ci" ;;
+              apps/api/*) add "area:api" ;;
+              packages/store/*) add "area:store" ;;
+              apps/web/*|apps/web-overlay/*) add "area:web" ;;
+              *.md) add "area:docs" ;;
+            esac
+            case "$f" in
+              *auth*|*security*|*crypto*|*vault*|*token*) add "area:security" ;;
+            esac
+            case "$f" in
+              .github/workflows/*|docker/*|Dockerfile*|*migration*|*schema.ts|*auth*|*security*)
+                risk="risk:high" ;;
+              *.md) ;;
+              *) [ "$risk" = "risk:low" ] && risk="risk:medium" ;;
+            esac
+          done <<EOF
+          $files
+          EOF
+          add "$risk"
+          echo "labels:$labels"
+          for r in risk:low risk:medium risk:high; do
+            if [ "$r" != "$risk" ]; then
+              gh api --method DELETE "repos/$REPO/issues/$PR/labels/$r" >/dev/null 2>&1 || true
+            fi
+          done
+          args=()
+          for l in $labels; do args+=(-f "labels[]=$l"); done
+          gh api --method POST "repos/$REPO/issues/$PR/labels" "${args[@]}" --jq '[.[].name]|join(",")'

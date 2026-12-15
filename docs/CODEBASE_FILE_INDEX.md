@@ -1913,7 +1913,7 @@
 | `apps/web-overlay/src/app/brief/error.tsx` | 14 |
 | `apps/web-overlay/src/app/brief/hotlist-freshness.tsx` | 41 |
 | `apps/web-overlay/src/app/brief/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/brief/page.tsx` | 495 |
+| `apps/web-overlay/src/app/brief/page.tsx` | 502 |
 | `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 833 |
 | `apps/web-overlay/src/app/category/[slug]/error.tsx` | 19 |
 | `apps/web-overlay/src/app/category/[slug]/opengraph-image.tsx` | 76 |
@@ -1936,10 +1936,10 @@
 | `apps/web-overlay/src/app/custom/error.tsx` | 17 |
 | `apps/web-overlay/src/app/custom/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/custom/page.tsx` | 90 |
-| `apps/web-overlay/src/app/drama/drama-content-lazy.tsx` | 41 |
+| `apps/web-overlay/src/app/drama/drama-content-lazy.tsx` | 33 |
 | `apps/web-overlay/src/app/drama/error.tsx` | 14 |
 | `apps/web-overlay/src/app/drama/loading.tsx` | 9 |
-| `apps/web-overlay/src/app/drama/page.tsx` | 97 |
+| `apps/web-overlay/src/app/drama/page.tsx` | 106 |
 | `apps/web-overlay/src/app/error.tsx` | 161 |
 | `apps/web-overlay/src/app/favorites/error.tsx` | 17 |
 | `apps/web-overlay/src/app/favorites/layout.tsx` | 29 |
@@ -2172,7 +2172,7 @@
 | `apps/web-overlay/src/components/drama-calendar-section.tsx` | 289 |
 | `apps/web-overlay/src/components/drama-category-banner-lazy.tsx` | 23 |
 | `apps/web-overlay/src/components/drama-category-banner.tsx` | 159 |
-| `apps/web-overlay/src/components/drama-content.tsx` | 731 |
+| `apps/web-overlay/src/components/drama-content.tsx` | 739 |
 | `apps/web-overlay/src/components/drama-rankings-section.tsx` | 296 |
 | `apps/web-overlay/src/components/drama-retry-button.tsx` | 18 |
 | `apps/web-overlay/src/components/ecosystem-graph.tsx` | 1491 |
@@ -2496,7 +2496,7 @@
 | `apps/web-overlay/src/hooks/use-spotlight-controller.ts` | 512 |
 | `apps/web-overlay/src/hooks/use-unified-omnibar.ts` | 612 |
 | `apps/web-overlay/src/hooks/useDramaCheckStates.ts` | 71 |
-| `apps/web-overlay/src/hooks/useDramaData.ts` | 119 |
+| `apps/web-overlay/src/hooks/useDramaData.ts` | 126 |
 | `apps/web-overlay/src/hooks/useDramaHotlistOptIn.ts` | 42 |
 | `apps/web-overlay/src/hooks/useFavorites.ts` | 2455 |
 | `apps/web-overlay/src/hooks/useFavoritesSyncBridge.ts` | 131 |
@@ -2626,7 +2626,7 @@
 | `apps/web-overlay/src/lib/high-contrast.ts` | 182 |
 | `apps/web-overlay/src/lib/highlight.ts` | 63 |
 | `apps/web-overlay/src/lib/home-batch-undo.ts` | 204 |
-| `apps/web-overlay/src/lib/homepage-slim.ts` | 72 |
+| `apps/web-overlay/src/lib/homepage-slim.ts` | 78 |
 | `apps/web-overlay/src/lib/html-text.ts` | 51 |
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
@@ -3310,7 +3310,7 @@
 | `apps/web-overlay/test/home-ui-guard.test.ts` | 181 |
 | `apps/web-overlay/test/homepage-banner-top-guard.test.ts` | 77 |
 | `apps/web-overlay/test/homepage-react185-guard.test.ts` | 74 |
-| `apps/web-overlay/test/homepage-slim-1212.test.ts` | 98 |
+| `apps/web-overlay/test/homepage-slim-1212.test.ts` | 110 |
 | `apps/web-overlay/test/homepage-slim-render.test.ts` | 63 |
 | `apps/web-overlay/test/horizontal-scroll-fade.test.ts` | 129 |
 | `apps/web-overlay/test/hot-filter-url.test.ts` | 168 |

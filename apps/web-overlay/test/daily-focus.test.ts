@@ -187,7 +187,7 @@ describe('接线守卫', () => {
     const page = read('src/app/brief/page.tsx')
     expect(page).toContain('<DailyFocus />')
     expect(page.indexOf('<DailyFocus />')).toBeGreaterThan(page.indexOf('<Breadcrumbs'))
-    expect(page.indexOf('<DailyFocus />')).toBeLessThan(page.indexOf('aria-label="今日简报"'))
+    expect(page).toMatch(/<DailyFocus \/>[\s\S]*aria-label=\{briefFresh \? '今日简报'/)
   })
 
   it('专注岛只走 lib/daily-focus 的读写助手，不直读直写 localStorage', () => {

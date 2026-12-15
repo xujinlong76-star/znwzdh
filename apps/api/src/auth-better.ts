@@ -225,15 +225,25 @@ export function loginLockRemainingSeconds(
   ip: string | null = null,
   now: number = Date.now(),
 ): number {
-  if (!isLoginLocked(hash, ip, now)) return 0;
+  // 只计算真正触发当前锁定的桶。未达到阈值的另一个桶不能延长 Retry-After。
   const candidates: LoginFailEntry[] = [];
   const global = freshEntry(loginFailuresByHash, hash, now);
-  if (global) candidates.push(global);
-  if (ip) {
+  if (!ip) {
+    if (global && global.count >= LOGIN_FAIL_MAX_PER_IP) candidates.push(global);
+  } else {
     const perIp = freshEntry(loginFailuresByHashIp, hash + "|" + ip, now);
-    if (perIp) candidates.push(perIp);
+    if (perIp && perIp.count >= LOGIN_FAIL_MAX_PER_IP) candidates.push(perIp);
+    if (
+      global &&
+      global.count >= LOGIN_FAIL_MAX_GLOBAL &&
+      !isKnownLoginIp(hash, ip, now)
+    ) {
+      candidates.push(global);
+    }
   }
-  const remaining = candidates.map((e) => LOGIN_FAIL_WINDOW_MS - (now - e.firstAt)).filter((v) => v > 0);
+  const remaining = candidates
+    .map((entry) => LOGIN_FAIL_WINDOW_MS - (now - entry.firstAt))
+    .filter((ms) => ms > 0);
   return remaining.length ? Math.ceil(Math.max(...remaining) / 1000) : 0;
 }
 
@@ -253,6 +263,22 @@ export async function loginLockRemainingSecondsForEmail(
   const hash = rows[0]?.password as unknown;
   if (typeof hash !== "string" || hash.length === 0) return 0;
   return loginLockRemainingSeconds(hash, ip);
+}
+
+/** 返回实际触发当前锁定的阈值：IP 桶为 5，全局桶为 20；无 IP 退回旧阈值 5。 */
+export function loginLockQuotaLimit(
+  hash: string,
+  ip: string | null = null,
+  now: number = Date.now(),
+): number {
+  const global = freshEntry(loginFailuresByHash, hash, now);
+  if (!ip) return global && global.count >= LOGIN_FAIL_MAX_PER_IP ? LOGIN_FAIL_MAX_PER_IP : 0;
+  const perIp = freshEntry(loginFailuresByHashIp, hash + "|" + ip, now);
+  if (perIp && perIp.count >= LOGIN_FAIL_MAX_PER_IP) return LOGIN_FAIL_MAX_PER_IP;
+  if (global && global.count >= LOGIN_FAIL_MAX_GLOBAL && !isKnownLoginIp(hash, ip, now)) {
+    return LOGIN_FAIL_MAX_GLOBAL;
+  }
+  return 0;
 }
 
 /** 仅供测试：清掉进程内限流状态。 */

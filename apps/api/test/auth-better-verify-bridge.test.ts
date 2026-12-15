@@ -5,12 +5,16 @@
  *
  * 额外锁定：sameIdentity 复用 auth.ts secureEqual 的常量时间语义（防串号）。
  */
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { hashPassword as legacyHash } from "@navhub/core";
 import {
   LEGACY_GRACE_MS,
   LEGACY_PREFIX,
   isLegacyExpired,
+  loginLockRemainingSeconds,
+  loginLockQuotaLimit,
+  recordLoginFailure,
+  resetLoginFailureStateForTests,
   isLegacyHash,
   readSessionGovernance,
   rehashToModern,
@@ -126,5 +130,33 @@ describe("readSessionGovernance：30 天绝对上限（SEC-07）", () => {
   it("issuedAt 与 createdAt 都缺失或未来时间异常时 fail-closed", () => {
     expect(readSessionGovernance(base(null, null), "u1")).toBeNull();
     expect(readSessionGovernance(base(Date.now() + 10 * 60_000), "u1")).toBeNull();
+  });
+});
+
+describe("登录锁定 Retry-After 只计算触发锁定的桶", () => {
+  const HASH = "retry-after-regression";
+  const T0 = 1_700_000_000_000;
+
+  beforeEach(() => resetLoginFailureStateForTests());
+
+  it("IP 桶触发锁定时，不被较新的未锁定全局桶延长", () => {
+    for (let i = 0; i < 5; i++) recordLoginFailure(HASH, "203.0.113.9", T0 + i);
+    recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000);
+    expect(loginLockRemainingSeconds(HASH, "203.0.113.9", T0 + 610_000)).toBe(290);
+    expect(loginLockQuotaLimit(HASH, "203.0.113.9", T0 + 610_000)).toBe(5);
+  });
+
+  it("全局桶触发锁定时，不被较新的未锁定 IP 桶延长", () => {
+    for (let i = 0; i < 20; i++) recordLoginFailure(HASH, `203.0.113.${i}`, T0 + i);
+    recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000);
+    expect(loginLockRemainingSeconds(HASH, "198.51.100.8", T0 + 610_000)).toBe(290);
+    expect(loginLockQuotaLimit(HASH, "198.51.100.8", T0 + 610_000)).toBe(20);
+  });
+
+  it("两个桶都触发锁定时，等待较晚到期的那个桶", () => {
+    for (let i = 0; i < 20; i++) recordLoginFailure(HASH, `203.0.113.${i}`, T0 + i);
+    for (let i = 0; i < 5; i++) recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000 + i);
+    expect(loginLockRemainingSeconds(HASH, "198.51.100.8", T0 + 610_000)).toBe(890);
+    expect(loginLockQuotaLimit(HASH, "198.51.100.8", T0 + 610_000)).toBe(5);
   });
 });

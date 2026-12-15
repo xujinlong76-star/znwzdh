@@ -130,7 +130,7 @@
 | `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 479 |
-| `apps/api/src/auth-better.ts` | 673 |
+| `apps/api/src/auth-better.ts` | 699 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 649 |
 | `apps/api/src/brief/brief.ts` | 503 |
@@ -231,7 +231,7 @@
 | `apps/api/src/routes/ask.ts` | 501 |
 | `apps/api/src/routes/assets.ts` | 465 |
 | `apps/api/src/routes/audit.ts` | 100 |
-| `apps/api/src/routes/auth-better.ts` | 391 |
+| `apps/api/src/routes/auth-better.ts` | 401 |
 | `apps/api/src/routes/backup.ts` | 1182 |
 | `apps/api/src/routes/categories.ts` | 366 |
 | `apps/api/src/routes/collections.ts` | 260 |
@@ -377,7 +377,7 @@
 | `apps/api/test/audit-apply-merge-api.test.ts` | 169 |
 | `apps/api/test/auth-better-fastify.test.ts` | 125 |
 | `apps/api/test/auth-better-http.test.ts` | 210 |
-| `apps/api/test/auth-better-verify-bridge.test.ts` | 130 |
+| `apps/api/test/auth-better-verify-bridge.test.ts` | 162 |
 | `apps/api/test/auth-nh-session-self-resolve.test.ts` | 146 |
 | `apps/api/test/auth-register-signin-bridge.test.ts` | 164 |
 | `apps/api/test/auth-security-fix-2026-12-05.test.ts` | 519 |

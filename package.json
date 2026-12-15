@@ -113,6 +113,7 @@
     "turbo": "^2.11.14",
     "typescript": "5.9.3",
     "typescript7": "npm:typescript@7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "zx": "^8.8.5"
   }
 }

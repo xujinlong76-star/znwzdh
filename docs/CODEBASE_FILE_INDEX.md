@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 19 | 19 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 627 | 624 | 3 |
+| `apps/api` | 628 | 625 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9631 | 3070 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 261 | 261 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11894** | **5226** | **6667** |
+| **合计** | **11895** | **5227** | **6667** |
 
 ## `根级文件`
 
@@ -123,7 +123,8 @@
 | `apps/api/src/admin-seed.ts` | 88 |
 | `apps/api/src/ai-chat.ts` | 126 |
 | `apps/api/src/ai-finder.ts` | 661 |
-| `apps/api/src/ai-plugin-auditor.ts` | 1029 |
+| `apps/api/src/ai-plugin-auditor-static.ts` | 169 |
+| `apps/api/src/ai-plugin-auditor.ts` | 869 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
 | `apps/api/src/alerts.ts` | 211 |
 | `apps/api/src/ask-retrieval.ts` | 477 |

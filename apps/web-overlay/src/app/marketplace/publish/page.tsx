@@ -26,7 +26,7 @@ const AiPluginStudioModal = dynamic(
 )
 import { validatePlugin, publishPlugin, submitPluginVersion, fetchPluginDetail, fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { checkPluginUrls } from '@/lib/navhub-api/governance';
-import { PLUGIN_MANIFEST_VERSION, type PluginKind } from '@/lib/plugins/plugin-manifest'
+import { PLUGIN_MANIFEST_VERSION, type PluginKind, type PluginManifest } from '@/lib/plugins/plugin-manifest'
 import { bundlePayloadJson, filterBundleCandidates, mergeBundleCandidates, parseBundleSelection, toggleBundleMember, type BundleCandidate, type BundleMemberKind } from '@/lib/plugins/bundle-builder'
 import { Badge } from '@/components/ui/badge'
 import { ArrowLeft, CheckCircle2, Sparkles, Loader2 } from 'lucide-react'
@@ -394,6 +394,45 @@ export default function PluginPublishPage() {
     }
   }
 
+  // 从 AI 插件工坊回填清单到发布向导表单
+  const handleApplyStudioManifest = (m: PluginManifest) => {
+    setKind(m.kind)
+    setName(m.name || '')
+    setDescription(m.description || '')
+    setVersion(editingSlug ? nextPatchVersion(m.version || version) : (m.version || '1.0.0'))
+    setAuthor(m.author || '')
+    setLicense(m.license || 'MIT')
+    setHomepage(m.homepage || '')
+    setTagsInput((m.tags || []).join(', '))
+    setIcon(m.icon || '')
+    setPayloadJson(JSON.stringify(m.payload ?? {}, null, 2))
+    setValidationResult(null)
+    setUrlCheckResults(null)
+    toast.success(`已将「${m.name}」回填到发布表单，可直接预检或提交`)
+  }
+
+  const editingStudioInitialManifest = useMemo<PluginManifest | undefined>(() => {
+    if (!editingSlug) return undefined
+    try {
+      const payload = JSON.parse(payloadJson)
+      return {
+        manifestVersion: PLUGIN_MANIFEST_VERSION,
+        kind,
+        name: name || editingSlug,
+        description: description || '插件更新',
+        version: version || '1.0.1',
+        author: author || undefined,
+        license: license || undefined,
+        homepage: homepage || undefined,
+        tags: tagsInput.split(/[,，\s]+/).map((t) => t.trim()).filter(Boolean),
+        icon: icon || undefined,
+        payload,
+      } as PluginManifest
+    } catch {
+      return undefined
+    }
+  }, [editingSlug, payloadJson, kind, name, description, version, author, license, homepage, tagsInput, icon])
+
   // 提交发布
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -462,7 +501,11 @@ export default function PluginPublishPage() {
                   setPublishedPlugin(null)
                   setName('')
                   setDescription('')
+                  setHomepage('')
+                  setTagsInput('')
+                  setIcon('')
                   setValidationResult(null)
+                  setUrlCheckResults(null)
                 }}
                 className="px-4 py-2 text-xs font-medium rounded-xl bg-primary text-primary-foreground hover:opacity-90 transition-all"
               >
@@ -488,34 +531,34 @@ export default function PluginPublishPage() {
                 </p>
               </div>
 
-              {/* AI 灵感辅助生成横幅 */}
-              {!editingSlug && (
-                <div className="p-3.5 sm:p-4 rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/10 via-violet-500/10 to-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shadow-xs">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center text-primary shrink-0 shadow-sm">
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                        <span>没有现成的 JSON 清单？让 AI 帮你一句话生成</span>
-                        <Badge variant="outline" className="text-[10px] border-primary/30 text-primary">AI 赋能</Badge>
-                      </h3>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">
-                        自然语言规划，支持实装沙箱实时预览与多轮自然语言微调，生成后一键直达发布。
-                      </p>
-                    </div>
+              {/* AI 灵感辅助生成 / 升级横幅 */}
+              <div className="p-3.5 sm:p-4 rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/10 via-accent/20 to-primary/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center text-primary shrink-0 shadow-sm">
+                    <Sparkles className="w-5 h-5" />
                   </div>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setStudioOpen(true)}
-                    className="h-8 gap-1.5 text-xs bg-gradient-to-r from-primary to-violet-600 hover:from-primary/90 text-primary-foreground font-medium shrink-0 shadow-sm"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>打开 AI 插件工坊</span>
-                  </Button>
+                  <div>
+                    <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <span>{editingSlug ? '用 AI 辅助升级当前插件清单' : '没有现成的 JSON 清单？让 AI 帮你一句话生成'}</span>
+                      <Badge variant="outline" className="text-[10px] border-primary/30 text-primary">AI 赋能</Badge>
+                    </h3>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      {editingSlug
+                        ? '载入当前清单到 AI 工坊进行自然语言增量扩充、死链清理与预检，完成后回填表单或直接升级。'
+                        : '自然语言规划，支持实装沙箱实时预览与多轮自然语言微调，生成后可回填表单或一键直达发布。'}
+                    </p>
+                  </div>
                 </div>
-              )}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setStudioOpen(true)}
+                  className="h-8 gap-1.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-medium shrink-0 shadow-sm"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{editingSlug ? 'AI 辅助升级此版本' : '打开 AI 插件工坊'}</span>
+                </Button>
+              </div>
 
               {/* 步骤 1+2 面板已拆出（见 ./publish-intro-steps.tsx）；步骤 3 与表单尾部留在壳内 */}
               <PublishIntroSteps
@@ -576,6 +619,10 @@ export default function PluginPublishPage() {
         <AiPluginStudioModal
           open={studioOpen}
           onOpenChange={setStudioOpen}
+          initialKind={editingSlug ? kind : undefined}
+          initialManifest={editingStudioInitialManifest}
+          initialSlug={editingSlug ?? undefined}
+          onApplyToForm={handleApplyStudioManifest}
           onPublished={(p) => setPublishedPlugin(p)}
         />
 

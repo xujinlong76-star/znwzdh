@@ -24,9 +24,9 @@ COPY scripts ./scripts
 # 覆盖层清单是最终 apps/web 清单；先复制供依赖解析，vendor 时会再次从事实源恢复。
 COPY apps/web-overlay/package.json ./apps/web/package.json
 COPY packages/core/package.json ./packages/core/
-# @navhub/core 的 exports 直指 ./src/index.ts（无 dist 构建步）：只放 package.json 时
-# 镜像内解析不到源码，next build 报 Can't resolve '@navhub/core'。源码须一并入镜像。
-COPY packages/core/src ./packages/core/src
+# @navhub/core 的源码不再入镜像（2026-12-08 R3-14/DEBT-21）：overlay 源码零运行时
+# import（code search 核实：9 处命中全为注释）；若 next build 报 Can't resolve
+# '@navhub/core'，说明又有新 import——恢复 COPY packages/core/src 行。
 # @navhub/core 是 navsphere 的 devDependency，但只选 apps/web 时 pnpm 不装 core 自身的依赖
 #（zod/pinyin-pro），next build 报 6 处 Can't resolve。显式再选 @navhub/core 作安装入口，
 # 它的依赖即被装上并链入 packages/core/node_modules。

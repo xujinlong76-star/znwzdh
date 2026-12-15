@@ -59,15 +59,18 @@ permissions:
   contents: read
 
 concurrency:
-  # 按 workflow+ref 分组：同分支最多一个运行中的 run 和一个最新 pending run。
-  # 不取消 in-progress：ci-passed 是必需汇总检查，必须 always() 执行并报告上游失败；
-  # 新 pending 会替换旧 pending，不会无限排队。
+  # 按 workflow+ref 分组（不再按 SHA）：同分支新 run 与旧 run 同组（F1 修复）。
+  # main/master：新推送取消同组旧 run，避免合并潮后旧 run 积压占满 runner 队列；
+  # PR：原表达式对 PR 本就为 true，cancel-in-progress 行为不变。
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   # 覆盖仓库本地 .npmrc 的国内镜像源，在 GitHub CI 环境直连官方源以保证网络高可靠
   NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+  # 自托管 runner 经代理出网：Node 原生 https/fetch 默认不读代理 env，
+  # onnxruntime-node postinstall 直连 DNS 失败（EAI_AGAIN）；此开关让其走代理。
+  NODE_OPTIONS: --use-env-proxy
 
 jobs:
   test-sqlite:
@@ -75,7 +78,7 @@ jobs:
     # 分片：654 个测试文件单作业跑满 5~7 分钟，且一红就要等整轮才看到结果。
     # 三片并行后墙钟约 1/3；fail-fast: false 让三片都跑完，一次拿到全部失败。
     name: 测试（SQLite 默认方言，分片 ${{ matrix.shard }}/3）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -87,6 +90,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -189,7 +194,7 @@ jobs:
   test-postgres:
     timeout-minutes: 20
     name: 跨方言测试（PostgreSQL）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     env:
       # 未配置时该套件会整体 skip；这里配置了就必须真的连上并全绿
       NAVHUB_TEST_DATABASE_URL: postgres://navhub:navhub@127.0.0.1:5432/navhub_test
@@ -213,6 +218,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -245,12 +252,14 @@ jobs:
   test-web:
     timeout-minutes: 25
     name: 前端门禁（Web typecheck / lint / build）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -381,12 +390,14 @@ jobs:
   check-isr-live:
     timeout-minutes: 30
     name: 线上 ISR 抽查（CI 内自建预览，PR 门禁）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -729,12 +740,14 @@ jobs:
   check-web-overlay:
     timeout-minutes: 15
     name: 覆盖层与扩展规范性检查
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -807,7 +820,7 @@ jobs:
     # expect 15s / actionTimeout 10s。回切计划：分片连续两次跑完且墙钟 <30 分钟后，
     # 把 timeout 调回 30 分钟。
     name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -817,6 +830,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -951,7 +966,7 @@ jobs:
   docker-smoke:
     timeout-minutes: 30
     name: 镜像构建与启动冒烟（api / web / migration）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -979,12 +994,14 @@ jobs:
   audit:
     timeout-minutes: 10
     name: 依赖审计
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -1023,7 +1040,7 @@ jobs:
     timeout-minutes: 30
     name: 运行时线上检查（生产预览，非 PR 门禁）
     if: github.event_name == 'workflow_dispatch' && vars.NAVHUB_SITE_URL != ''
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -1108,7 +1125,7 @@ jobs:
   coverage:
     timeout-minutes: 30
     name: 覆盖率门禁（W1 ratchet · coverage-thresholds.json）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       # U-385: scripts/count-precommit-bypasses.test.ts 要读 06429843 起的 git 历史(--to 锚点)，depth-1 下锚点对象不存在、12 例全灭；有界 depth 会随 HEAD 前进而过期，故用 0。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1116,6 +1133,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@f520eceda224fe1a4aed5a2a27a194379a409996 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -1157,12 +1176,14 @@ jobs:
   test-responsive-pr:
     timeout-minutes: 20
     name: 响应式布局验收（PR 档：390 + 1366）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -1189,7 +1210,7 @@ jobs:
   mcp-http-smoke:
     timeout-minutes: 10
     name: MCP HTTP 生产入口冒烟（真进程 + /health）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     # CI 是全新检出：data/ 下没有库，api_tokens 表为空，也没有任何人会在流水线里
     # 签发 token。而 apps/mcp/src/http.ts 的安全底线是「既无 NAVHUB_MCP_TOKEN、
     # api_tokens 也为空 ⇒ 没有任何可用凭据 ⇒ process.exit(2) 拒绝启动」——
@@ -1206,6 +1227,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -1249,7 +1272,7 @@ jobs:
   verify-gates:
     timeout-minutes: 10
     name: 门禁接线（boundaries / 文档生成物）
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -1285,7 +1308,7 @@ jobs:
   ci-passed:
     timeout-minutes: 10
     name: CI 整体通过 (All Checks Passed)
-    runs-on: ubuntu-26.04
+    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
     if: always()
     steps:

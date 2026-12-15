@@ -10,7 +10,7 @@
  * 改了可空性、把数字降级成字符串，只有真实响应能暴露。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -1459,6 +1459,19 @@ function readUnverifiedWriteBindings(): string[] {
     .filter((key) => key !== "");
 }
 
+function readUnverifiedWriteBindingEntries(): Array<{ key: string; reason: string }> {
+  const text = readFileSync(new URL("./fixtures/unverified-write-bindings.txt", import.meta.url), "utf8");
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !line.startsWith("#"))
+    .map((line) => {
+      const [key = "", ...rest] = line.split("|");
+      return { key: key.trim(), reason: rest.join("|").trim() };
+    })
+    .filter((entry) => entry.key !== "");
+}
+
 describe("写侧绑定没有漏测", () => {
   it("写绑定要么本轮跑过真实响应，要么在豁免清单里写明验证位置", () => {
     const writeBindings = Object.keys(RESPONSE_SCHEMA_BINDINGS).filter((key) => !READ_METHODS.has(key.split(" ")[0]!.toUpperCase()));
@@ -1480,6 +1493,30 @@ describe("写侧绑定没有漏测", () => {
       expect(writeBindings.has(key), "豁免清单里的键已不是写绑定（改名/删除/补绑定）：" + key).toBe(true);
       expect(RUNTIME_COVERED.has(key), "该写绑定已有运行时用例，请从豁免清单删除：" + key).toBe(false);
     }
+  });
+
+  /**
+   * 豁免理由里写的「在哪里验过」必须真的存在（2026-12-15 收口期补）。
+   *
+   * 此前只校验「键还在」「没被运行时用例覆盖」，理由列是自由文本：引用一个
+   * 已被删除/改名的测试文件也能长期绿灯（实测有 6 条指向 4 个不存在的
+   * test 文件）。这条把「引用的测试文件存在」变成硬约束。
+   */
+  it("豁免理由引用的测试文件必须真实存在", () => {
+    const repoRoot = new URL("../../../", import.meta.url);
+    const missing: string[] = [];
+    for (const { key, reason } of readUnverifiedWriteBindingEntries()) {
+      expect(reason.length, "豁免理由不能为空：" + key).toBeGreaterThan(0);
+      for (const m of reason.matchAll(/([\w.\-/]+\.test\.(?:ts|mjs|tsx))/g)) {
+        const ref = m[1]!;
+        const relPath = ref.includes("/") ? ref : "apps/api/test/" + ref;
+        if (!existsSync(new URL(relPath, repoRoot))) missing.push(key + " → " + ref);
+      }
+    }
+    expect(
+      missing,
+      "豁免理由引用的测试文件不存在（改名/删除后请同步改写理由，别让理由老化）：\n" + missing.join("\n"),
+    ).toEqual([]);
   });
 });
 

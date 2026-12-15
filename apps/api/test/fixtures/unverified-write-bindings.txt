@@ -117,17 +117,17 @@ POST /api/compare/snapshots/{id}/publish | compare-share-api.test.ts 用 Compari
 PATCH /api/compare/shares/{slug} | compare-share-api.test.ts 用 ComparisonShareUpdateResponse.safeParse 校验（shareView），会改变分享状态
 DELETE /api/compare/shares/{slug} | compare-share-api.test.ts 用 OkResponse.safeParse 校验删除回执，会改变分享行
 POST /api/sites/{id}/price | price-api.test.ts 用 SitePriceUpsertResponse.safeParse 校验（priceView），写库会改变站点价格状态
-POST /api/me/scene-favorites | 场景收藏新增写 user_scene_favorites；在 apps/api/test/scene-favorites-api.test.ts 走真实 HTTP 校验
-DELETE /api/me/scene-favorites/{sceneId} | 场景收藏移除写 user_scene_favorites；在 apps/api/test/scene-favorites-api.test.ts 走真实 HTTP 校验
-PATCH /api/admin/scene-submissions/{id} | 场景投稿审核需要 pending 前置与 admin 令牌；在 apps/api/test/scene-submissions-api.test.ts 走真实 HTTP 校验
+POST /api/me/scene-favorites | 场景收藏新增写 user_scene_favorites；当前只有路由策略登记（apps/api/test/route-policy.test.ts），无真实写响应用例，待补
+DELETE /api/me/scene-favorites/{sceneId} | 场景收藏移除写 user_scene_favorites；当前只有路由策略登记（apps/api/test/route-policy.test.ts），无真实写响应用例，待补
+PATCH /api/admin/scene-submissions/{id} | 场景投稿审核需要 pending 前置与 admin 令牌；当前无真实写响应用例（仅路由策略登记），待补
 POST /api/admin/crawl-sources | 采集来源新增写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
 PATCH /api/admin/crawl-sources/{id} | 采集来源更新写 crawl_sources；在 apps/api/test/backend-upgrades.test.ts 走真实 HTTP 校验
 POST /api/admin/crawl-sources/{id}/run | 采集来源立即执行需注入隔离抓取；在 apps/api/test/crawl-operations-publish.test.ts 用 CrawlSourceRunResponse.safeParse 校验
 POST /api/public-pages | 公开页发布需收藏夹前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
 PATCH /api/public-pages/{slug} | 公开页状态切换需已发布页前置；在 apps/api/test/public-pages-api.test.ts 走真实 HTTP 校验
-PUT /api/vault/sync | 金库同步需加密密文与版本号前置；在 apps/api/test/vault-sync.test.ts 走真实 HTTP 校验
-DELETE /api/vault/sync | 金库清空需已存在金库前置；在 apps/api/test/vault-sync.test.ts 走真实 HTTP 校验
-POST /api/crdt/sync | CRDT 操作日志合并需签名身份与操作列表；在 apps/api/test/crdt-sync.test.ts 走真实 HTTP 校验
+PUT /api/vault/sync | 金库同步需加密密文与版本号前置；apps/api/test/auth.test.ts 只覆盖 GET 鉴权，写侧无真实响应用例，待补
+DELETE /api/vault/sync | 金库清空需已存在金库前置；apps/api/test/auth.test.ts 只覆盖 GET 鉴权，写侧无真实响应用例，待补
+POST /api/crdt/sync | CRDT 操作日志合并需签名身份与操作列表；apps/api/test/auth.test.ts 只覆盖 GET 鉴权，写侧无真实响应用例，待补
 PUT /api/admin/ai/config | 系统 AI 配置写入需 admin 令牌与脱敏回执；在 apps/api/test/ai-config.test.ts 走真实 HTTP 校验
 POST /api/admin/ai/config/reset | 系统 AI 配置重置；在 apps/api/test/ai-config.test.ts 走真实 HTTP 校验
 POST /api/admin/ai/config/rotate-key | 系统 AI 密钥轮换；在 apps/api/test/ai-config.test.ts 走真实 HTTP 校验
@@ -171,3 +171,40 @@ DELETE /api/admin/sites/{id}/screenshot | screenshots.test.ts 校验删除后 ke
 POST /api/admin/crawl/moderation-gold-cases/{id}/claim | crawl-p12b.test.ts 用 CrawlModerationGoldClaimResponse.safeParse 校验真实领取回执；需双标注身份与金标样本前置状态
 POST /api/admin/crawl/moderation-evaluate | crawl-p12b.test.ts 用 CrawlModerationEvaluateResponse.safeParse 校验真实评测回执；需 gold_ready 金标与模型桩，契约测试不跑模型调用
 POST /api/admin/crawl/moderation-run | crawl-p12b.test.ts 用 CrawlModerationRunResponse.safeParse 校验 202 入队回执；入队会写 jobs 表并可能被执行器消费
+
+# --- 2026-12-15 收口：main 合并带入、此前漏登记的 35 条写绑定 ---
+POST /api/search | 搜索写检索历史；在 apps/api/test/api.test.ts 走真实 HTTP 校验
+POST /api/scenes/generate | 场景生成需模型前置；在 apps/api/test/coverage-batch3-rank-scenes.test.ts 走真实 HTTP 校验
+POST /api/scenes/submissions | 场景投稿需 pending 前置；在 apps/api/test/coverage-batch3-rank-scenes.test.ts 走真实 HTTP 校验
+POST /api/sites/decision-batch | 批量裁决写站点状态；在 apps/api/test/site-decision-batch.test.ts 走真实 HTTP 校验
+POST /api/sites | 站点新增需 admin 令牌；在 apps/api/test/api.test.ts 走真实 HTTP 校验
+PATCH /api/sites/{id} | 站点更新需 admin 令牌；在 apps/api/test/api.test.ts 走真实 HTTP 校验
+POST /api/favorites | 收藏新增写 user_favorites；在 apps/api/test/api.test.ts 走真实 HTTP 校验
+DELETE /api/favorites | 收藏清空写 user_favorites；在 apps/api/test/api.test.ts 走真实 HTTP 校验
+POST /api/favorites/folders | 收藏夹新增；在 apps/api/test/favorites-folder-ownership-api.test.ts 走真实 HTTP 校验
+POST /api/collections | 合集新增；在 apps/api/test/coverage-critical-routes.test.ts 走真实 HTTP 校验
+POST /api/admin/link-health/visibility | 外链体检可见性开关；在 apps/api/test/link-health.test.ts 走真实 HTTP 校验
+POST /api/me/favorites/trash/restore-batch | 回收站批量恢复；在 apps/api/test/favorites-trash-routes.test.ts 走真实 HTTP 校验
+DELETE /api/me/favorites/trash | 回收站清空；在 apps/api/test/favorites-trash-routes.test.ts 走真实 HTTP 校验
+POST /api/me/wanted | 求站登记；在 apps/api/test/wanted-searches.test.ts 走真实 HTTP 校验
+POST /api/import/health-probe | 导入健康探活；在 apps/api/test/import-health-probe.test.ts 走真实 HTTP 校验
+POST /api/search-history | 搜索历史上报；在 apps/api/test/api.test.ts 走真实 HTTP 校验
+POST /api/vault/import-sync | 导入金库同步；在 apps/api/test/vault-import-sync.test.ts 走真实 HTTP 校验
+POST /api/plugins/{slug}/install | 插件安装需插件前置；无真实写响应用例，待补（工单：写绑定补测-1215）
+POST /api/plugins/{slug}/uninstall | 插件卸载需已安装前置；无真实写响应用例，待补（工单：写绑定补测-1215）
+DELETE /api/plugins/{slug}/install | 插件卸载（DELETE 形态）；无真实写响应用例，待补（工单：写绑定补测-1215）
+POST /api/plugins/{slug}/star | 插件加星；无真实写响应用例，待补（工单：写绑定补测-1215）
+PATCH /api/favorites/{siteId} | 收藏更新需已收藏前置；无真实写响应用例，待补（工单：写绑定补测-1215）
+DELETE /api/favorites/{siteId} | 收藏移除需已收藏前置；无真实写响应用例，待补（工单：写绑定补测-1215）
+PATCH /api/favorites/folders/{id} | 收藏夹改名需已建前置；无真实写响应用例，待补（工单：写绑定补测-1215）
+DELETE /api/favorites/folders/{id} | 收藏夹删除需已建前置；无真实写响应用例，待补（工单：写绑定补测-1215）
+PATCH /api/collections/{id} | 合集更新；无真实写响应用例，待补（工单：写绑定补测-1215）
+DELETE /api/collections/{id} | 合集删除；无真实写响应用例，待补（工单：写绑定补测-1215）
+POST /api/collections/{id}/items | 合集加条目；无真实写响应用例，待补（工单：写绑定补测-1215）
+PATCH /api/collections/{id}/items/{siteId} | 合集条目更新；无真实写响应用例，待补（工单：写绑定补测-1215）
+DELETE /api/collections/{id}/items/{siteId} | 合集条目移除；无真实写响应用例，待补（工单：写绑定补测-1215）
+POST /api/sites/{id}/reports | 站点举报写 site_reports；无真实写响应用例，待补（工单：写绑定补测-1215）
+PATCH /api/admin/site-reports/{id} | 举报审核需 pending 前置；无真实写响应用例，待补（工单：写绑定补测-1215）
+POST /api/me/favorites/trash/{siteId}/restore | 回收站单条恢复；无真实写响应用例，待补（工单：写绑定补测-1215）
+DELETE /api/me/favorites/trash/{siteId} | 回收站单条删除；无真实写响应用例，待补（工单：写绑定补测-1215）
+DELETE /api/me/wanted/{id} | 求站撤回需已登记前置；无真实写响应用例，待补（工单：写绑定补测-1215）

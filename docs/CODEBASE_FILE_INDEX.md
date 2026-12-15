@@ -4615,7 +4615,7 @@
 | `packages/core/test/relations.test.ts` | 147 |
 | `packages/core/test/route-policy.test.ts` | 144 |
 | `packages/core/test/search-eval-golden.test.ts` | 181 |
-| `packages/core/test/search-eval.test.ts` | 86 |
+| `packages/core/test/search-eval.test.ts` | 109 |
 | `packages/core/test/shortlink-target.test.ts` | 77 |
 | `packages/core/test/similar-sites.test.ts` | 178 |
 | `packages/core/test/site-comparison-price.test.ts` | 195 |
@@ -5266,7 +5266,7 @@
 | `scripts/safe-commit.test.ts` | 322 |
 | `scripts/schema-parity-exemptions.json` | 177 |
 | `scripts/screenshot-capture.mjs` | 392 |
-| `scripts/search-eval.mts` | 130 |
+| `scripts/search-eval.mts` | 135 |
 | `scripts/seed-isr-fixtures.mjs` | 86 |
 | `scripts/seed-isr-fixtures.test.ts` | 127 |
 | `scripts/seed-loadtest.mts` | 176 |

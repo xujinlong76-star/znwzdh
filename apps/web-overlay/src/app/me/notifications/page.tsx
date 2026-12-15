@@ -13,7 +13,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
-import { fetchInstalledPlugins } from '@/lib/navhub-api'
+import { fetchInstalledPlugins } from '@/lib/navhub-api/plugins';
 import { buildPluginUpdateReminder, type PluginUpdateReminder } from '@/lib/plugins/plugin-updates'
 import { safeHref } from '@/lib/safe-url'
 import { Bell, CheckCheck, ExternalLink } from 'lucide-react'

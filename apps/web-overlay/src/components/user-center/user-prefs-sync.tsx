@@ -18,6 +18,9 @@ import { useTheme } from '@/components/theme-provider'
 import { probeClientSession } from '@/lib/client-session'
 import { readLocalUserSettings } from '@/lib/user-settings'
 import { parseHiddenHomeModules, writeLocalHiddenHomeModules } from '@/lib/personal-home-modules'
+import { readSessionRaw, writeSessionRaw } from '@/lib/browser-storage'
+import { runOnceThenMark } from '@/lib/session-once'
+
 
 /**
  * 用户偏好同步器：本机设置与云端主题同步，每个浏览器会话只应用一次云端主题。
@@ -48,27 +51,48 @@ export function UserPrefsSync() {
         const appliedKey = `navhub_prefs_applied:${probe.session.user.id}`
         let alreadyApplied = false
         try {
-          alreadyApplied = window.sessionStorage.getItem(appliedKey) === '1'
+          alreadyApplied = readSessionRaw(appliedKey) === '1'
         } catch {
           alreadyApplied = false
         }
         const res = await fetch('/api/me', { cache: 'no-store' })
         if (!res.ok || cancelled) return
         const data = (await res.json()) as {
-          settings?: { themePreference?: string | null; hiddenHomeModules?: unknown }
+          settings?: {
+            themePreference?: string | null
+            hiddenHomeModules?: unknown
+            activePluginThemeSlug?: string | null
+          }
         }
         const settings = data.settings
         if (!settings) return
         if (!alreadyApplied && settings.themePreference) {
           setTheme(settings.themePreference)
           try {
-            window.sessionStorage.setItem(appliedKey, '1')
+            writeSessionRaw(appliedKey, '1')
           } catch {
             /* sessionStorage 不可用时退化为每次应用，不阻断 */
           }
         }
         // 模块掩码每次进站都以云端为准（它没有本机会话级的手动覆盖入口）
         writeLocalHiddenHomeModules(parseHiddenHomeModules(settings.hiddenHomeModules))
+        // M2：插件运行时对账每会话一次——新设备补注册搜索包、自动应用
+        // 账号插件主题；失败静默（对账内部整轮放弃，不清本机运行时）。
+        const reconcileKey = `navhub_plugin_reconcile:${probe.session.user.id}`
+        let reconciled = false
+        try {
+          reconciled = readSessionRaw(reconcileKey) === '1'
+        } catch {
+          reconciled = false
+        }
+        await runOnceThenMark(reconciled, async () => {
+          const { runPluginRuntimeReconcile } = await import(
+            '@/lib/plugins/plugin-runtime-reconcile'
+          )
+          await runPluginRuntimeReconcile({
+            accountThemeSlug: settings.activePluginThemeSlug ?? null,
+          })
+        }, () => writeSessionRaw(reconcileKey, '1'))
       } catch {
         // 同步失败不阻断页面：本机设置仍在
       }

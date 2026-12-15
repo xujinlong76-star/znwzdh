@@ -188,6 +188,8 @@ try {
   markStage("homepage");
   const home = docker("exec", webName, "curl", "-fsS", "--max-time", "10", "http://127.0.0.1:3000/").text;
   if (!home.includes("<html")) throw new Error("Web homepage did not return HTML");
+  // 200 不等于完整（2026-12-12 首页 resume 截断在 1.5MiB）：断言文档尾部。
+  if (!/<\/html>\s*$/i.test(home)) throw new Error(`Web homepage truncated: ${Buffer.byteLength(home)} bytes, no closing </html>`);
 
   // A second, isolated SQLite database proves the image can apply migrations from an
   // empty file. The entrypoint deliberately skips seeding for an explicit command.

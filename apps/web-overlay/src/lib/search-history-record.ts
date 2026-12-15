@@ -14,6 +14,8 @@
 
 import type { DegradedHandler } from './degrade'
 import { readLocalUserSettings } from './user-settings'
+import { readRaw } from './browser-storage'
+
 
 const BASE = '/api/hub'
 
@@ -162,7 +164,7 @@ const API_TOKEN_KEY = 'navhub_api_token'
 // 从 localStorage 取 API 令牌拼 Authorization 请求头；无令牌返回空对象
 function authHeaders(): Record<string, string> {
   try {
-    const t = typeof localStorage === 'undefined' ? null : localStorage.getItem(API_TOKEN_KEY)
+    const t = readRaw(API_TOKEN_KEY)
     return t && t.trim() ? { Authorization: 'Bearer ' + t.trim() } : {}
   } catch {
     return {}

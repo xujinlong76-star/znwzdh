@@ -15,7 +15,7 @@ import {
   type UserSettingsPatch,
 } from '@/lib/user-settings'
 import { readUserPreferences } from '@/lib/user-preferences'
-import { trackSettingsHandoffEvent } from '@/lib/navhub-api'
+import { trackSettingsHandoffEvent } from '@/lib/navhub-api/governance';
 
 interface SettingsSaveResult {
   finalSettings: UserSettingsModel
@@ -38,11 +38,35 @@ interface SettingsSaveResult {
  * 此时若本机在匿名期存过设置，就必须先上云，
  * 否则云端默认值会把本机设置静默冲掉，界面上「登录后同步到云端」的承诺也落空。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function shouldUploadLocalSettingsFirst(
   cloud: Pick<UserSettingsModel, 'updatedAt'>,
   local: Pick<UserSettingsModel, 'updatedAt'>,
 ): boolean {
   return cloud.updatedAt === 0 && local.updatedAt > 0
+}
+
+/**
+ * 会话探活失败时设置页的降级提示（桌面深测 2026-12-12）。
+ *
+ * 探活失败 ≠ 设置不可用：本机设置始终可读可写，钩子降级为本机匿名态并
+ * 常驻这条提示，而不是整页 error 把设置锁死。网络类失败点名「网络不可用」，
+ * 其余（HTTP / 解析）只说登录状态暂时无法确认；两条都必须说清「改动先保
+ * 存在本机、登录恢复后自动同步」，否则用户不敢改。文案只留这一份，钩子
+ * 只负责把探活结果翻译成 networkFailure 布尔。
+ * @param networkFailure 探活是否因网络不通失败（isNetworkSessionFailure）
+ * @returns 降级态常驻提示文案
+ */
+export function settingsProbeFailureNotice(networkFailure: boolean): string {
+  return networkFailure
+    ? '网络不可用，登录状态暂时无法确认：当前改动先保存在本机，恢复后登录会自动同步到云端。'
+    : '登录状态暂时无法确认：当前改动先保存在本机，确认登录后会自动同步到云端。'
 }
 
 export const SETTINGS_HANDOFF_NOTICE = '已把你在本机保存的偏好同步到云端，换设备登录后会跟随。'
@@ -67,7 +91,7 @@ interface SettingsHydration {
 function settingsContentEquals(a: UserSettingsModel, b: UserSettingsModel): boolean {
   const strip = (s: UserSettingsModel): Record<string, unknown> => {
     const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(s)) if (k !== 'updatedAt') out[k] = v
+    for (const [k, v] of Object.entries(s)) if (k !== 'updatedAt') setOwnRecordValue(out, k, v)
     return out
   }
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b))

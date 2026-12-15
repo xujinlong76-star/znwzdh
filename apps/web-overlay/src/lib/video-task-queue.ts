@@ -8,7 +8,8 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { runVideoHarvestAndRotation, type VideoHarvestReport } from './video-harvester'
+import { type VideoHarvestReport } from './video-harvester'
+import { runPolicyHarvest } from '@/lib/video-harvest-service'
 import { commitFile, readStorageFresh } from '@/lib/github'
 import type { VideoPlatformType } from '@/types/navigation'
 
@@ -110,6 +111,20 @@ class VideoTaskQueueStore {
   private persistTimer: ReturnType<typeof setTimeout> | null = null
   /** 排队等待前置任务完成的工作项（先进先出） */
   private waiters: Array<{ task: VideoHarvestTask; input: HarvestTaskInput; lockOwner: string }> = []
+  /** waiter 遇跨实例 busy 的重排计数与下次可 drain 时刻（F2-03） */
+  private busyRetries = new Map<string, number>()
+  private busyRetryAt = 0
+  private busyTimer: ReturnType<typeof setTimeout> | null = null
+  /** drainQueue 重入保护：worker 的 finally 也会触发 drain，避免同一 waiter 被启动两次 */
+  private draining = false
+  /**
+   * 真正跑采集的执行器。
+   *
+   * 默认是 `runHarvestTaskWorker`；测试可注入替身，以便验证「锁释放后排队任务会被
+   * 消费」而不真的去发网络请求（本仓测试不得打真实平台）。
+   */
+  private taskRunner: (task: VideoHarvestTask, input: HarvestTaskInput, lockOwner: string) => Promise<void> =
+    (task, input, lockOwner) => runHarvestTaskWorker(task, input, lockOwner)
 
   // 任务队列单例的私有构造：禁止外部 new，统一走 getInstance
   private constructor() {}
@@ -147,11 +162,18 @@ class VideoTaskQueueStore {
   }
 
   /**
-   * 释放租约互斥锁
+   * 释放租约互斥锁。
+   *
+   * 释放后**必须**顺手唤起排队中的任务：锁的持有者不只有异步 worker——
+   * 同步采集路由（`runPolicyHarvest`）与 cron 也持有同一把进程内锁。此前只有
+   * worker 的 finally 会 drain，排在这些入口后面的任务会永远停在 pending
+   * （管理端只看到「任务文件里有一条 pending」，没有任何产出）。实测症状：
+   * 「全量异步采集只写任务文件不执行」。
    */
   public releaseLock(owner: string): boolean {
     if (this.currentLock && this.currentLock.owner === owner) {
       this.currentLock = null
+      this.drainQueue()
       return true
     }
     return false
@@ -247,9 +269,19 @@ class VideoTaskQueueStore {
     this.waiters.push({ task, input, lockOwner })
   }
 
-  /** 前置任务结束后的唤醒入口（worker finally 里调用） */
+  /** 前置任务结束后的唤醒入口（worker finally 里调用；releaseLock 也会自动触发） */
   public drainQueuedTasks(): void {
     this.drainQueue()
+  }
+
+  /**
+   * 测试缝：替换真正跑采集的执行器，验证「锁释放后排队任务被消费」而不打真实网络。
+   * 传 null 恢复默认 worker。
+   */
+  public setTaskRunnerForTest(
+    runner: ((task: VideoHarvestTask, input: HarvestTaskInput, lockOwner: string) => Promise<void>) | null,
+  ): void {
+    this.taskRunner = runner ?? ((task, input, lockOwner) => runHarvestTaskWorker(task, input, lockOwner))
   }
 
   /**
@@ -326,24 +358,71 @@ class VideoTaskQueueStore {
   }
 
   /**
+   * waiter 遇跨实例 busy 后延迟重排（F2-03）：此前 worker 把
+   * lock_busy 当普通失败 failTask，排队任务逐个启动、逐个撞
+   * busy、逐个 failed，队列被排空且无一真正执行。现改为回
+   * pending 队首 + 60s 后再 drain（远程持有者释放不会触发本地
+   * drain，必须自带定时器），最多重排 5 次仍 busy 才判失败。
+   *
+   * @returns 是否已重排（false = 重排耗尽，调用方按失败收尾）
+   */
+  public requeueAfterBusy(task: VideoHarvestTask, input: HarvestTaskInput): boolean {
+    const retries = (this.busyRetries.get(task.id) ?? 0) + 1
+    if (retries > 5) {
+      this.busyRetries.delete(task.id)
+      return false
+    }
+    this.busyRetries.set(task.id, retries)
+    task.status = 'pending'
+    task.progress = { ...task.progress, stage: `跨实例采集忙碌，60 秒后重试（第 ${retries}/5 次）` }
+    this.waiters.unshift({
+      task,
+      input,
+      lockOwner: `harvest_wait_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    })
+    this.busyRetryAt = Date.now() + 60_000
+    if (this.busyTimer) clearTimeout(this.busyTimer)
+    this.busyTimer = setTimeout(() => {
+      this.busyTimer = null
+      this.drainQueue()
+    }, 60_000)
+    this.busyTimer.unref?.()
+    this.schedulePersist()
+    return true
+  }
+
+  /**
+   * 前置任务结束后逐个唤起排队任务。
+   *
+   * 只在 worker 的 finally 里调用；拿不到锁（理论上不该发生）就把等待者原样
+   * 放回队首，不丢任务。串行唤醒，不并发拉起。
+   */
+  /**
    * 前置任务结束后逐个唤起排队任务。
    *
    * 只在 worker 的 finally 里调用；拿不到锁（理论上不该发生）就把等待者原样
    * 放回队首，不丢任务。串行唤醒，不并发拉起。
    */
   private drainQueue(): void {
-    while (this.waiters.length > 0) {
-      const next = this.waiters.shift()
-      if (!next) return
-      const lockResult = this.acquireLock(next.lockOwner)
-      if (!lockResult.success) {
-        // 锁被占（跨实例分布式锁的等价物在服务层）：放回队首等下一次 drain
-        this.waiters.unshift(next)
+    if (Date.now() < this.busyRetryAt) return
+    if (this.draining) return
+    this.draining = true
+    try {
+      while (this.waiters.length > 0) {
+        const next = this.waiters.shift()
+        if (!next) return
+        const lockResult = this.acquireLock(next.lockOwner)
+        if (!lockResult.success) {
+          // 锁被占（跨实例分布式锁的等价物在服务层）：放回队首等下一次 drain
+          this.waiters.unshift(next)
+          return
+        }
+        this.startTask(next.task.id)
+        void this.taskRunner(next.task, next.input, next.lockOwner)
         return
       }
-      this.startTask(next.task.id)
-      void runHarvestTaskWorker(next.task, next.input, next.lockOwner)
-      return
+    } finally {
+      this.draining = false
     }
   }
 
@@ -464,7 +543,10 @@ export const videoTaskQueue = VideoTaskQueueStore.getInstance()
 /**
  * 执行单个采集任务的 worker 主体（由调度器与排队唤起共用）。
  *
- * 完成后释放租约并唤起下一个排队任务。
+ * 统一走服务层 `runPolicyHarvest`，而不是裸调 `runVideoHarvestAndRotation`：
+ * 服务层负责跨实例租约、指标与 IndexNow 的一致性。workers 已经持有进程内租约，
+ * 通过 `localLeaseOwner` 传进去避免二次加锁（owner 不同会被判成 lock_busy）。
+ * 完成后释放租约，releaseLock 会顺手唤起下一个排队任务。
  */
 async function runHarvestTaskWorker(
   task: VideoHarvestTask,
@@ -479,8 +561,10 @@ async function runHarvestTaskWorker(
       stage: '正在分析分类时效衰减分与热点词云...'
     })
 
-    // 执行核心采集轮换引擎
-    const report = await runVideoHarvestAndRotation({
+    // 执行核心采集轮换引擎（服务层：跨实例租约 + 指标 + 落库）
+    const report = await runPolicyHarvest({
+      scope: 'harvest_task',
+      localLeaseOwner: lockOwner,
       dryRun: input.dryRun,
       categoryId: input.categoryId,
       forceKeywords: input.forceKeywords,
@@ -496,13 +580,17 @@ async function runHarvestTaskWorker(
 
     videoTaskQueue.completeTask(task.id, report)
   } catch (err) {
+    // 跨实例 busy 不是任务失败：延迟重排等远程持有者释放（F2-03）
+    if (err instanceof HarvestBusyError && err.code === 'lock_busy'
+      && videoTaskQueue.requeueAfterBusy(task, input)) {
+      return
+    }
     const msg = err instanceof Error ? err.message : String(err)
     console.error(`[VideoHarvestQueue] Task ${task.id} failed:`, err)
     videoTaskQueue.failTask(task.id, msg)
   } finally {
-    // 释放租约（owner 与 acquire 时一致），再唤起排队中的下一个任务
+    // 释放租约（owner 与 acquire 时一致）
     videoTaskQueue.releaseLock(lockOwner)
-    videoTaskQueue.drainQueuedTasks()
   }
 }
 

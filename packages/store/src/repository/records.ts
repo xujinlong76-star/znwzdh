@@ -165,6 +165,10 @@ export interface FavoriteRecord {
   note: string | null;
   /** 标签（T22）：最多 8 个、每个 1-24 字符；null = 未打标签 */
   tags: string[] | null;
+  /** Quicklinks 快捷前缀（归一后）；与 templateUrl 成对，同有或同无 */
+  quickPrefix: string | null;
+  /** Quicklinks 模板 URL（含恰好一个 `{q}`）；与 quickPrefix 成对 */
+  templateUrl: string | null;
   createdAt: number;
   updatedAt: number;
   /** 软删墓碑时间戳；非空即「已删」。增量同步靠它把删除传播给客户端。 */
@@ -189,20 +193,6 @@ export type WatchCadence =
   | { kind: "weekly"; weekdays: number[] }
   | { kind: "finished" }
   | { kind: "unknown" };
-
-/** 考试关注（U-379）：一场考试一行，勾选节点以 JSON 数组存在 checked_json 里 */
-export interface ExamFollowRecord {
-  id: string;
-  userId: string;
-  /** 考试 id（事实源 exam-calendar.ts 的 EXAMS 子集；服务端只校验形状，不硬编码名单） */
-  examId: string;
-  /** 已勾选的节点 label（只记已关注考试的；行级 LWW 覆盖整组勾选） */
-  checked: string[];
-  createdAt: number;
-  updatedAt: number;
-  /** 软删墓碑时间戳；非空即「已取消关注」。增量同步靠它把取消关注传播给客户端。 */
-  deletedAt?: number | null;
-}
 
 export interface WatchEntryRecord {
   id: string;

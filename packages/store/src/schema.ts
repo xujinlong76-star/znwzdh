@@ -599,6 +599,13 @@ export const favorites = sqliteTable("favorites", {
   note: text("note"),
   /** 标签（T22）：JSON 字符串数组；null = 未打标签。契约见 repository/favorites.ts normalizeFavoriteTags */
   tags: text("tags"),
+  /**
+   * Quicklinks 快捷前缀（归一后：小写、不含 `!`）；与 templateUrl 成对，
+   * 同有或同无。契约见 @navhub/core validateQuicklinkPair。
+   */
+  quickPrefix: text("quick_prefix"),
+  /** Quicklinks 模板 URL（含恰好一个 `{q}`）；与 quickPrefix 成对 */
+  templateUrl: text("template_url"),
   createdAt: integer("created_at").notNull().$defaultFn(now),
   updatedAt: integer("updated_at").notNull().$defaultFn(now),
   /**

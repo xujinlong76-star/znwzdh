@@ -38,6 +38,17 @@ beforeAll(async () => {
       res.end(big);
       return;
     }
+    if (url === "/gzip3" || url === "/gzip4") {
+      const layers = url === "/gzip3" ? 3 : 4;
+      let body = Buffer.from("layered hello");
+      for (let i = 0; i < layers; i++) body = gzipSync(body);
+      res.writeHead(200, {
+        "content-type": "text/plain",
+        "content-encoding": Array(layers).fill("gzip").join(", "),
+      });
+      res.end(body);
+      return;
+    }
     if (url === "/gzip-ok") {
       res.writeHead(200, { "content-type": "text/plain", "content-encoding": "gzip" });
       res.end(gzipSync(Buffer.from("hello ssrf decode")));
@@ -121,5 +132,37 @@ describe("TLS 握手重置判定", () => {
     expect(isTlsHandshakeReset(err)).toBe(true);
     expect(isTlsHandshakeReset(new Error("boom"))).toBe(false);
     expect(isTlsHandshakeReset(null)).toBe(false);
+  });
+});
+
+
+describe("Content-Encoding 链层数上限（A2-2）", () => {
+  it("3 层 gzip 正常逐层解码并去掉 content-encoding 头", async () => {
+    const res = await safeFetch(`${base}/gzip3`, opts);
+    expect(res.status).toBe(200);
+    expect(Buffer.from(res.body).toString()).toBe("layered hello");
+    expect(res.headers.get("content-encoding")).toBeNull();
+  });
+
+  it("4 层 gzip 超限：按未知编码保留原始字节与响应头，不建解码链", async () => {
+    let expected = Buffer.from("layered hello");
+    for (let i = 0; i < 4; i++) expected = gzipSync(expected);
+    const res = await safeFetch(`${base}/gzip4`, opts);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-encoding")).toBe("gzip, gzip, gzip, gzip");
+    // gzip 头含 mtime，逐字节比对不可靠；断言仍是 gzip 魔数且未被解成明文
+    expect(res.body[0]).toBe(0x1f);
+    expect(res.body[1]).toBe(0x8b);
+    expect(Buffer.from(res.body).toString()).not.toContain("layered hello");
+    expect(res.body.byteLength).toBeGreaterThan(expected.byteLength / 2);
+  });
+
+  it("流式版同样超限不解码：保留原始字节与 content-encoding 头", async () => {
+    const res = await safeFetchStream(`${base}/gzip4`, { ...opts, timeoutMs: 5000 });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-encoding")).toBe("gzip, gzip, gzip, gzip");
+    const body = new Uint8Array(await res.arrayBuffer());
+    expect(body[0]).toBe(0x1f);
+    expect(body[1]).toBe(0x8b);
   });
 });

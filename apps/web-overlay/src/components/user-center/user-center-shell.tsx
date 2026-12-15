@@ -4,8 +4,8 @@
  * 用户中心共用布局壳层（UserCenterShell）。
  *
  * 四段式：「固定 56px 顶栏 + 统一 max-w-6xl 容器 + 可选 Hero 插槽 +
- * 下划线二级导航」，消除 6 个一级页面（尤其是 /favorites、/preferences
- * 这类非 /me/* 路由）切页时的顶栏跳动、激活态丢失与布局参差。
+ * 下划线二级导航」，消除 6 个一级页面（尤其是 /favorites 这类非 /me/*
+ * 路由）切页时的顶栏跳动、激活态丢失与布局参差。
  *
  * renderLink 适配器设计，不强绑定路由框架：默认原生 <a>；Next.js 下
  * 由 AppUserCenterShell（本文件底部）以 next/link 接入；React Router
@@ -41,7 +41,7 @@ export interface UserCenterShellProps {
   homeHref?: string
   /** 顶栏右侧扩展槽，如全局「已保存 ✓」轻提示或用户头像。 */
   headerExtra?: React.ReactNode
-  /** 位于二级 Tab 上方的紧凑概览区，如 GrowthHeroBar。 */
+  /** 位于二级 Tab 上方的紧凑概览区。 */
   hero?: React.ReactNode
   /** 下划线式二级导航。 */
   subTabs?: readonly SubTabItem[]
@@ -95,14 +95,14 @@ export function UserCenterShell({
     <>
       <header
         data-testid="uc-topbar"
-        className="sticky top-0 z-30 h-14 border-b bg-white/95 backdrop-blur-sm"
+        className="sticky top-0 z-30 h-14 border-b bg-background/95 backdrop-blur-sm"
       >
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 lg:px-6">
           {renderNavLink({
             href: homeHref,
             'data-testid': 'uc-back-home',
             className:
-              'flex shrink-0 items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900',
+              'flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground',
             children: (
               <>
                 <span aria-hidden>←</span>
@@ -113,7 +113,7 @@ export function UserCenterShell({
           <nav
             ref={navRef}
             aria-label="用户中心一级导航"
-            className="flex flex-1 items-center gap-1 overflow-x-auto no-scrollbar sm:justify-center"
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto no-scrollbar min-[760px]:justify-center"
           >
             {USER_CENTER_NAV_ITEMS.map((item) => {
               const active = item.key === activeKey
@@ -123,8 +123,8 @@ export function UserCenterShell({
                 'data-testid': `uc-nav-${item.key}`,
                 'aria-current': active ? 'page' : undefined,
                 className: active
-                  ? 'shrink-0 whitespace-nowrap rounded-full bg-slate-900 px-3 py-1.5 text-sm font-medium text-white shadow-xs'
-                  : 'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100',
+                  ? 'shrink-0 whitespace-nowrap rounded-full bg-foreground px-3 py-1.5 text-sm font-medium text-background shadow-xs'
+                  : 'shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted',
                 children: item.label,
               })
             })}
@@ -144,15 +144,15 @@ export function UserCenterShell({
             {subTabs.map((tab) => {
               const active = tab.key === activeSubTab
               const className = active
-                ? 'shrink-0 whitespace-nowrap border-b-2 border-slate-900 px-3 py-2 text-sm font-medium text-slate-900'
-                : 'shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-slate-500 hover:text-slate-900'
+                ? 'shrink-0 whitespace-nowrap border-b-2 border-foreground px-3 py-2 text-sm font-medium text-foreground'
+                : 'shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground'
               const badge =
                 tab.badge === undefined ? null : (
                   <span
                     className={
                       active
-                        ? 'ml-1.5 rounded-full bg-slate-900/10 px-1.5 py-0.5 text-xs'
-                        : 'ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs'
+                        ? 'ml-1.5 rounded-full bg-foreground/10 px-1.5 py-0.5 text-xs'
+                        : 'ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs'
                     }
                   >
                     {tab.badge}

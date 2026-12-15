@@ -1,4 +1,6 @@
 'use client'
+import { readRaw, writeRaw } from '../browser-storage'
+
 
 /**
  * 搜索引擎扩展包运行时 (Search-Pack Runtime Engine)
@@ -92,7 +94,7 @@ export const DEFAULT_SEARCH_ENGINES: InstalledSearchEngine[] = [
 export function getCustomSearchEngines(): InstalledSearchEngine[] {
   if (typeof window === 'undefined') return []
   try {
-    const raw = localStorage.getItem(SEARCH_PACKS_STORAGE_KEY)
+    const raw = readRaw(SEARCH_PACKS_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : []
@@ -109,7 +111,7 @@ export function getCustomSearchEngines(): InstalledSearchEngine[] {
 export function saveCustomSearchEngines(engines: InstalledSearchEngine[]): void {
   if (typeof window === 'undefined') return
   try {
-    localStorage.setItem(SEARCH_PACKS_STORAGE_KEY, JSON.stringify(engines))
+    writeRaw(SEARCH_PACKS_STORAGE_KEY, JSON.stringify(engines))
     window.dispatchEvent(new CustomEvent('navhub_search_engines_changed', { detail: engines }))
   } catch {
     // 忽略存储受限环境

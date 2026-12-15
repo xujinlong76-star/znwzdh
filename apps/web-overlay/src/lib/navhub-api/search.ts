@@ -5,6 +5,7 @@
  * ../navhub-api.ts（barrel）统一再导出，调用方 import 路径不变。
  */
 
+import type { TelemetryEventKind, TelemetryEventOutcome } from '../telemetry-contract'
 import { enqueueClickReport, readClickOutbox, removeClickReports } from '../offline-recent'
 import type { ClickOutboxEntry } from '../offline-recent'
 import { readLocalUserSettings } from '../user-settings'
@@ -105,7 +106,8 @@ export function buildClickEventBody(
   siteId: string,
   context?: ClickReportContext,
 ): Record<string, unknown> {
-  const body: Record<string, unknown> = { kind: 'click', siteId }
+  // kind 词表单源在 core 契约（ADR-0010）：satisfies 编译期钉住，契约改名即报错
+  const body: Record<string, unknown> = { kind: 'click' satisfies TelemetryEventKind, siteId }
   const query = context?.query?.trim().slice(0, 200)
   if (query) body.query = query
   if (context?.channel && CLICK_CHANNELS.has(context.channel)) body.channel = context.channel
@@ -184,11 +186,14 @@ function isDocumentGoingAway(): boolean {
  * 不进出箱、不重试：它是观测数据本身，补送它等于给漏斗加噪声。失败静默——
  * 观测失败不该影响真正要保护的那条点击证据。
  */
-function reportClickDelivery(outcome: 'success' | 'failed' | 'deleted', code: string): void {
+function reportClickDelivery(
+  outcome: Extract<TelemetryEventOutcome, 'success' | 'failed' | 'deleted'>,
+  code: string,
+): void {
   if (typeof window === 'undefined') return
   if (!readLocalUserSettings().telemetryEnabled) return
   const body: Record<string, unknown> = {
-    kind: 'click_delivery',
+    kind: 'click_delivery' satisfies TelemetryEventKind,
     outcome,
     code,
     eventId: newClickEventId(),

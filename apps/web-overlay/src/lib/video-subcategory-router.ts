@@ -4,6 +4,7 @@
  */
 
 import type { NavigationSubCategory } from '@/types/navigation'
+import { isAllowedHost } from './safe-url'
 
 interface SubcategoryMatchResult {
   targetSub: NavigationSubCategory
@@ -246,7 +247,8 @@ export function routeVideoToSubcategory(
     }
 
     // 2. 专业技术特征词典匹配（权重：5 - 12分）
-    const domainKeywords = SUBCATEGORY_DOMAIN_LEXICON[sub.title] || []
+    const lexiconHit = Object.hasOwn(SUBCATEGORY_DOMAIN_LEXICON, sub.title) ? SUBCATEGORY_DOMAIN_LEXICON[sub.title] : undefined
+    const domainKeywords = Array.isArray(lexiconHit) ? lexiconHit : []
     for (const kw of domainKeywords) {
       const kwLower = kw.toLowerCase()
       if (titleLower.includes(kwLower)) {
@@ -416,7 +418,8 @@ export function extractTechBadgesAndDifficulty(
  */
 export function normalizeVideoCoverUrl(rawUrl?: string, platform?: string): string {
   if (!rawUrl || typeof rawUrl !== 'string') {
-    return '/assets/cover/default-video.jpg'
+    // 默认封面必须指向真实存在的资产（旧默认封面路径不存在、恒 404）
+    return '/og-default.png'
   }
 
   let url = rawUrl.trim()
@@ -427,7 +430,7 @@ export function normalizeVideoCoverUrl(rawUrl?: string, platform?: string): stri
   }
 
   // Bilibili 封面高清处理：去除低清裁切后缀，统一使用高效标准尺寸
-  if (platform === 'bilibili' || url.includes('hdslb.com')) {
+  if (platform === 'bilibili' || isAllowedHost(url, ['hdslb.com'])) {
     // 移除旧格式的低清尺寸
     url = url.replace(/@\d+w_\d+h.*$/, '')
   }

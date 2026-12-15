@@ -135,28 +135,7 @@ describe("rank 公开榜单", () => {
     expect(missing.statusCode).toBe(404);
   });
 
-  it("联邦排序：参数非法 400；无候选如实降级；带候选+隐私化返回排序", async () => {
-    const bad = await app.inject({ method: "POST", url: "/api/rank/federated", payload: { localVector: "nope" } });
-    expect(bad.statusCode).toBe(400);
-    const empty = await app.inject({ method: "POST", url: "/api/rank/federated", payload: { localVector: [0.1, 0.2], privatize: true, epsilon: 1 } });
-    expect(empty.statusCode).toBe(200);
-    expect(empty.json()).toMatchObject({ count: 0, degraded: "no_candidates" });
-    expect(empty.json().privacy.privatizedVector).toHaveLength(2);
-    const ranked = await app.inject({
-      method: "POST", url: "/api/rank/federated",
-      payload: {
-        localVector: [1, 0], globalVector: [0, 1], personalWeight: 0.6, privatize: true, epsilon: 2,
-        candidates: [
-          { id: "c1", name: "候选一", featureVector: [1, 0] },
-          { id: "c2", name: "候选二", featureVector: [0, 1] },
-        ],
-      },
-    });
-    expect(ranked.statusCode).toBe(200);
-    expect(ranked.json().count).toBe(2);
-    expect(ranked.json().recommendations[0].itemId).toBe("c1");
   });
-});
 
 describe("scenes 场景包与投稿", () => {
   it("列表/详情/未知 id/生成清单缺失", async () => {

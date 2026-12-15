@@ -17,6 +17,8 @@ import { probeClientSession } from '@/lib/client-session'
 import { clearIdentity, getAnonId, getIdentity, setIdentity } from '@/lib/identity'
 import { USER_ID_STORAGE_KEY } from '@/lib/identity-keys'
 import { canonicalUserId } from '@/lib/me-identity'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 // 会话同步器：登录后同步会话身份，只广播一次「会话同步完成」
 export function SessionSync() {
@@ -60,51 +62,20 @@ export function SessionSync() {
         if (!expected) return
 
         // 已经同步过的普通页面访问不再打一次 /api/me/sync（省掉每页一个写请求）；
-        // 对邮箱等 provider 缺省场景记住「原始 session.user.id → 权威 identity」映射，
-        // 避免 canonicalUserId 缺省成 github: 后每次刷新都重复打 /api/me/sync。
-        const syncMapKey = 'navhub.syncedSession'
+        // 首次登录或 userId 被清理时仍走服务端 upsert。
         let identity = expected
         let storedUserId: string | null = null
-        let syncedPair: string | null = null
         try {
-          storedUserId = window.localStorage.getItem(USER_ID_STORAGE_KEY)
-          syncedPair = window.localStorage.getItem(syncMapKey)
+          storedUserId = readRaw(USER_ID_STORAGE_KEY)
         } catch {
           storedUserId = null
-          syncedPair = null
         }
-        const prefix = `${session.user.id}::`
-        const cachedIdentity =
-          syncedPair && syncedPair.startsWith(prefix) ? syncedPair.slice(prefix.length) : null
-        const alreadySynced =
-          Boolean(storedUserId) && (storedUserId === expected || storedUserId === cachedIdentity)
-
-        if (alreadySynced && storedUserId) {
-          identity = storedUserId
-        } else {
+        if (storedUserId !== expected) {
           const sync = await fetch('/api/me/sync', { method: 'POST', cache: 'no-store' })
-          if (!sync.ok) {
-            if (sync.status === 401) {
-              clearIdentity()
-              try {
-                window.localStorage.removeItem(syncMapKey)
-              } catch {
-                // 忽略
-              }
-              if (!cancelled) {
-                window.dispatchEvent(new CustomEvent('navhub_identity_changed', { detail: { identity: null } }))
-              }
-            }
-            return
-          }
+          if (!sync.ok) return
           const data = (await sync.json()) as { identity?: string }
           if (cancelled || !data.identity) return
           identity = data.identity
-          try {
-            window.localStorage.setItem(syncMapKey, `${session.user.id}::${identity}`)
-          } catch {
-            // 忽略
-          }
         }
 
         setIdentity(identity)
@@ -114,7 +85,7 @@ export function SessionSync() {
         if (!anon) return
         const flag = `navhub.merge.${identity}.${anon}`
         try {
-          if (window.localStorage.getItem(flag)) return
+          if (readRaw(flag)) return
         } catch {
           return
         }
@@ -127,11 +98,19 @@ export function SessionSync() {
         })
         if (!cancelled && merge.ok) {
           try {
-            window.localStorage.setItem(flag, '1')
+            writeRaw(flag, '1')
           } catch {
             // 存储不可用：下次仍会重试，合并本身幂等
           }
           window.dispatchEvent(new CustomEvent('navhub_identity_merged', { detail: { identity } }))
+        } else if (!cancelled && merge.status === 401) {
+          // 所有权证明失败（绑定校验不过）：重试不会自愈，记下跳过标记，
+          // 不再每页重复打 merge 留红色 401；匿名数据留在原身份下不丢。
+          try {
+            writeRaw(flag, '1')
+          } catch {
+            // 存储不可用：下次仍会重试
+          }
         }
       } catch {
         // 会话/中枢不可用：保持现状，不覆盖本地身份

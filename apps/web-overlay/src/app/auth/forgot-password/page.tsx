@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/card'
 import { ArrowLeft, AlertCircle, CheckCircle2, Mail, KeyRound } from 'lucide-react'
 import { Icons } from '@/components/icons'
+import { validateEmail } from '@/lib/auth-form-validation'
+import { describeAuthFailure } from '@/lib/auth-error-message'
 
 /**
  * 忘记密码页。
@@ -33,12 +35,18 @@ export default function ForgotPasswordPage() {
     e.preventDefault()
     setErrorMessage(null)
     setSuccessMessage(null)
+    const emailError = validateEmail(email)
+    if (emailError) {
+      setErrorMessage(emailError)
+      return
+    }
     setIsLoading(true)
     try {
       const res = await fetch('/api/hub/account/forgot-password', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email: email.trim() }),
+        signal: AbortSignal.timeout(10000),
       })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
@@ -47,10 +55,10 @@ export default function ForgotPasswordPage() {
         return
       }
       setIsLoading(false)
-      setErrorMessage(data?.error ?? '请求失败，请稍后重试')
+      setErrorMessage(describeAuthFailure(data, res.status, '请求失败，请稍后重试'))
     } catch {
       setIsLoading(false)
-      setErrorMessage('网络异常，请检查服务是否可用')
+      setErrorMessage('网络连接不稳定，请稍后重试。')
     }
   }
 
@@ -92,6 +100,7 @@ export default function ForgotPasswordPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={isLoading}
+                required
                 className="h-9 text-xs"
                 autoComplete="email"
               />

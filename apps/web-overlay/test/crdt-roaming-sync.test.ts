@@ -232,7 +232,7 @@ const api = vi.hoisted(() => ({
   pushImpl: (async () => ({ ok: true, operations: [] })) as (...args: unknown[]) => Promise<SyncResponse>,
 }))
 
-vi.mock('@/lib/navhub-api', () => ({
+vi.mock('@/lib/navhub-api/workspaces', () => ({
   fetchCrdtSync: (...args: unknown[]) => {
     api.fetchCalls.push(args)
     return api.fetchImpl(...args)

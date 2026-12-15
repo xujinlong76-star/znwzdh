@@ -1,15 +1,20 @@
 /**
- * DS1204-D 守卫：Web 侧读治理会话必须带 X-Navhub-Subject 头。
+ * Web 侧读治理会话的单跳守卫（§6.2 单跳化后改写）。
  *
- * 背景（2026-12-04 深扫实测）：api 的 GET /api/auth-nh/session 要求
- * X-Navhub-Subject 与会话 user.id 一致（防串号，ADR-0012 §3 层 2），
- * 缺头恒 401。proxy.ts 的 fetchAdminUser、auth-server-session 的
- * readServerSession、lib/auth 的 readRemoteSession 三处都只转发 cookie
- * 不带 subject，于是 /admin 对所有已登录用户恒重定向登录页、
- * verifyAdminSession 恒 401——管理员界面全员不可达。
+ * 原 DS1204-D 守卫断言「先 get-session 取 user.id，再带 X-Navhub-Subject
+ * 读 auth-nh/session」——那是双跳时代的修复口径。§6.2 起 api 的
+ * GET /api/auth-nh/session 新增自解模式：不带 subject 头时在 api 进程内
+ * 以 better-auth getSession 验 cookie（与旧第一跳同一验签），身份只取
+ * 验签结果，治理校验照跑。subject 本就由同一 cookie 的验签结果导出，
+ * 旧绑定等式恒真，第一跳纯浪费，故三处调用方（proxy 的 /admin 守卫、
+ * readServerSession、readRemoteSession）改为只转发 cookie 单跳直达。
  *
- * 修复口径：先经 better-auth get-session 验 cookie 取 user.id，
- * 再带 x-navhub-subject 读 auth-nh/session；任一步失败仍 fail-closed。
+ * 本守卫按新行为改写（不删除）：断言 readServerSession 只发一次
+ * auth-nh/session 请求、不带 x-navhub-subject、不打 get-session，
+ * 且 fail-closed 与 provider 透传（DS1204-A8）语义不变；源码守卫钉死
+ * 三处调用方不再出现 subject 头与 get-session 预取，防双跳回潮。
+ * 例外不变：session-governance.ts 的 subject 来自独立已建立会话，
+ * 其严格绑定校验保留（由 admin-singlehop.test.ts 守卫）。
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -51,47 +56,51 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe("readServerSession 带 X-Navhub-Subject", () => {
-  it("先 get-session 取 user.id，再带 subject 读 auth-nh/session 并返回会话", async () => {
+describe("readServerSession 单跳自解", () => {
+  it("只发一次 auth-nh/session 请求：转发 cookie、不带 subject、不打 get-session", async () => {
     mockCookieJar("better-auth.session_token=tok");
-    mocks.fetch
-      .mockResolvedValueOnce(jsonRes(200, { session: { id: "s1" }, user: { id: "user-42", email: "a@b.c", name: "A" } }))
-      .mockResolvedValueOnce(jsonRes(200, { userId: "user-42", email: "a@b.c", name: "A" }));
+    mocks.fetch.mockResolvedValueOnce(jsonRes(200, { userId: "user-42", email: "a@b.c", name: "A" }));
 
     const session = await readServerSession();
 
     expect(session?.user.id).toBe("user-42");
-    expect(mocks.fetch).toHaveBeenCalledTimes(2);
-    expect(String(mocks.fetch.mock.calls[0][0])).toContain("/api/auth/get-session");
-    expect(String(mocks.fetch.mock.calls[1][0])).toContain("/api/auth-nh/session");
-    const headers = mocks.fetch.mock.calls[1][1].headers as Record<string, string>;
-    expect(headers["x-navhub-subject"]).toBe("user-42");
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(String(mocks.fetch.mock.calls[0][0])).toContain("/api/auth-nh/session");
+    expect(String(mocks.fetch.mock.calls[0][0])).not.toContain("/api/auth/get-session");
+    const headers = mocks.fetch.mock.calls[0][1].headers as Record<string, string>;
+    expect(headers.cookie).toContain("better-auth.session_token=tok");
+    expect(headers["x-navhub-subject"]).toBeUndefined();
   });
 
-  it("get-session 无用户时 fail-closed：不打 auth-nh/session、返回 null", async () => {
-    mockCookieJar("better-auth.session_token=tok");
-    mocks.fetch.mockResolvedValueOnce(jsonRes(200, null));
+  it("无 cookie 时 fail-closed：不发请求、返回 null", async () => {
+    mockCookieJar("");
 
     const session = await readServerSession();
 
     expect(session).toBeNull();
-    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.fetch).not.toHaveBeenCalled();
   });
 
   it("auth-nh/session 401 时仍 fail-closed 返回 null", async () => {
     mockCookieJar("better-auth.session_token=tok");
-    mocks.fetch
-      .mockResolvedValueOnce(jsonRes(200, { user: { id: "user-42" } }))
-      .mockResolvedValueOnce(jsonRes(401, { error: "未授权" }));
+    mocks.fetch.mockResolvedValueOnce(jsonRes(401, { error: "未授权" }));
+
+    expect(await readServerSession()).toBeNull();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("auth-nh/session 200 但 userId 缺失时 fail-closed 返回 null", async () => {
+    mockCookieJar("better-auth.session_token=tok");
+    mocks.fetch.mockResolvedValueOnce(jsonRes(200, { email: "a@b.c" }));
 
     expect(await readServerSession()).toBeNull();
   });
 
   it("透传 auth-nh/session 的 provider，canonical 身份不误加 github: 前缀（DS1204-A8）", async () => {
     mockCookieJar("better-auth.session_token=tok");
-    mocks.fetch
-      .mockResolvedValueOnce(jsonRes(200, { user: { id: "baUser1" } }))
-      .mockResolvedValueOnce(jsonRes(200, { userId: "baUser1", email: "a@b.c", name: "A", provider: "credential" }));
+    mocks.fetch.mockResolvedValueOnce(
+      jsonRes(200, { userId: "baUser1", email: "a@b.c", name: "A", provider: "credential" }),
+    );
 
     const session = await readServerSession();
 
@@ -101,14 +110,14 @@ describe("readServerSession 带 X-Navhub-Subject", () => {
   });
 });
 
-describe("三处 auth-nh/session 调用方都带 subject 头（源码守卫）", () => {
+describe("三处 auth-nh/session 调用方单跳（源码守卫）", () => {
   const files = ["src/proxy.ts", "src/lib/auth-server-session.ts", "src/lib/auth.ts"];
   for (const f of files) {
-    it(`${f} 含 x-navhub-subject`, () => {
+    it(`${f} 直达 auth-nh/session 且无 subject 头、无 get-session 预取`, () => {
       const src = readFileSync(fileURLToPath(new URL("../" + f, import.meta.url)), "utf8");
       expect(src).toContain("/api/auth-nh/session");
-      expect(src).toContain("x-navhub-subject");
-      expect(src).toContain("/api/auth/get-session");
+      expect(src).not.toContain("x-navhub-subject");
+      expect(src).not.toContain("/api/auth/get-session");
     });
   }
 });

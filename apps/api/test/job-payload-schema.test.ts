@@ -26,6 +26,7 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   drama_update_check: {},
   drama_calendar_refresh: {},
   drama_rankings_refresh: {},
+  drama_unified_refresh: {},
   plugin_url_health: {},
   plugin_seed_sync: {},
   plugin_tap_sync: { tapId: "tap-1" },
@@ -35,10 +36,10 @@ const MINIMAL_PAYLOADS: Record<(typeof JOB_KINDS)[number], Record<string, unknow
   // P14-B：体检任务最小入队形态（续跑状态由 handler 归一化补齐）
   plugin_audit: { slug: "pack-1", urls: ["https://example.com/1"] },  favorite_ask_backfill: { userId: "user-1" },
   screenshot_capture: {},
-  crawl_sources: {},
   // P14-C2：订阅源每日同步无参数
   tap_sync: {},
   crawl_moderate: {},
+  crawl_sources: {},
   // P1-2 线A：采集执行器空 payload = 小时 tick
   crawl_fetch: {},
 };

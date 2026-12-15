@@ -1,4 +1,6 @@
 import type { NavigationSubItem } from '@/types/navigation'
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
+
 
 export interface OfflineCacheStats {
   count: number
@@ -24,11 +26,11 @@ function getIndexedDB(): IDBFactory | null {
 
 // 取当前环境的 localStorage：优先 window，缺失时用 globalThis 上的
 function getLocalStorage(): Storage | null {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    return window.localStorage
+  if (typeof window !== 'undefined' && getBrowserStorage()) {
+    return getBrowserStorage()
   }
-  if (typeof globalThis !== 'undefined' && (globalThis as any).localStorage) {
-    return (globalThis as any).localStorage
+  if (typeof globalThis !== 'undefined' && getBrowserStorage()) {
+    return getBrowserStorage()
   }
   return null
 }
@@ -64,7 +66,7 @@ function lsSave(item: NavigationSubItem): void {
   const ls = getLocalStorage()
   if (!ls) return
   try {
-    const raw = ls.getItem(LS_FALLBACK_KEY)
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
     const list: NavigationSubItem[] = raw ? JSON.parse(raw) : []
     const idx = list.findIndex(v => v.id === item.id)
     if (idx >= 0) {
@@ -72,8 +74,8 @@ function lsSave(item: NavigationSubItem): void {
     } else {
       list.push(item)
     }
-    ls.setItem(LS_FALLBACK_KEY, JSON.stringify(list))
-    ls.setItem(`${LS_FALLBACK_KEY}_time`, new Date().toISOString())
+    writeRaw(LS_FALLBACK_KEY, JSON.stringify(list), ls)
+    writeRaw(`${LS_FALLBACK_KEY}_time`, new Date().toISOString(), ls)
   } catch {
     // Quota exceeded or error
   }
@@ -85,7 +87,7 @@ function lsGet(id: string): NavigationSubItem | null {
   const ls = getLocalStorage()
   if (!ls) return null
   try {
-    const raw = ls.getItem(LS_FALLBACK_KEY)
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
     if (!raw) return null
     const list: NavigationSubItem[] = JSON.parse(raw)
     const found = list.find(v => v.id === id)
@@ -100,7 +102,7 @@ function lsList(): NavigationSubItem[] {
   const ls = getLocalStorage()
   if (!ls) return Array.from(memoryStore.values())
   try {
-    const raw = ls.getItem(LS_FALLBACK_KEY)
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
     if (!raw) return Array.from(memoryStore.values())
     const list: NavigationSubItem[] = JSON.parse(raw)
     return list
@@ -115,11 +117,11 @@ function lsRemove(id: string): void {
   const ls = getLocalStorage()
   if (!ls) return
   try {
-    const raw = ls.getItem(LS_FALLBACK_KEY)
+    const raw = readRaw(LS_FALLBACK_KEY, ls)
     if (!raw) return
     const list: NavigationSubItem[] = JSON.parse(raw)
     const filtered = list.filter(v => v.id !== id)
-    ls.setItem(LS_FALLBACK_KEY, JSON.stringify(filtered))
+    writeRaw(LS_FALLBACK_KEY, JSON.stringify(filtered), ls)
   } catch {
     // Ignore
   }
@@ -131,8 +133,8 @@ function lsClear(): void {
   const ls = getLocalStorage()
   if (!ls) return
   try {
-    ls.removeItem(LS_FALLBACK_KEY)
-    ls.removeItem(`${LS_FALLBACK_KEY}_time`)
+    removeRaw(LS_FALLBACK_KEY, ls)
+    removeRaw(`${LS_FALLBACK_KEY}_time`, ls)
   } catch {
     // Ignore
   }
@@ -348,7 +350,7 @@ export async function getOfflineCacheStats(): Promise<OfflineCacheStats> {
   if (!idb) {
     const list = lsList()
     const ls = getLocalStorage()
-    const lastSyncedAt = ls ? ls.getItem(`${LS_FALLBACK_KEY}_time`) : memoryLastSynced
+    const lastSyncedAt = ls ? readRaw(`${LS_FALLBACK_KEY}_time`, ls) : memoryLastSynced
     return {
       count: list.length,
       lastSyncedAt,
@@ -382,6 +384,99 @@ export async function getOfflineCacheStats(): Promise<OfflineCacheStats> {
       lastSyncedAt: null,
       storageType: 'memory',
     }
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * 旧双存储迁移（M3，2026-12-11）：播放器对话框曾写独立库
+ * navhub_video_offline_store（仅元数据包），与本库互不可见。
+ * 统一后旧包迁移进本库、旧库整库删除；转换与合并是纯函数，单测覆盖。
+ * ------------------------------------------------------------------ */
+
+export interface LegacyOfflinePackage {
+  videoId: string
+  title?: string
+  downloadedAt?: number
+  author?: string
+  durationSec?: number
+}
+
+/** 旧元数据包 → 统一离线条目：href 指回站内播放器，列表可直接播放 */
+export function legacyPackageToOfflineItem(pkg: LegacyOfflinePackage): NavigationSubItem {
+  return {
+    id: pkg.videoId,
+    title: pkg.title?.trim() ? pkg.title.trim() : '离线清单视频',
+    href: `/videos/player?id=${encodeURIComponent(pkg.videoId)}`,
+    ...(pkg.author ? { description: pkg.author } : {}),
+  }
+}
+
+/** 合并迁移条目：同 id 以既有完整条目为准，不覆盖 */
+export function mergeOfflineItems(
+  existing: NavigationSubItem[],
+  migrated: NavigationSubItem[],
+): NavigationSubItem[] {
+  const seen = new Set(existing.map((i) => i.id))
+  return [...existing, ...migrated.filter((i) => !seen.has(i.id))]
+}
+
+const LEGACY_DB_NAME = 'navhub_video_offline_store'
+
+/**
+ * 把旧双存储的元数据包迁进统一离线库并删除旧库。幂等：旧库不存在
+ * 或已迁移过时直接返回 0。任何一步失败都静默放弃（下次打开再试），
+ * 绝不因迁移失败弄丢既有清单。
+ */
+export async function migrateLegacyOfflinePackages(): Promise<number> {
+  const idb = getIndexedDB()
+  if (!idb) return 0
+  try {
+    const packages = await new Promise<LegacyOfflinePackage[]>((resolve) => {
+      const request = idb.open(LEGACY_DB_NAME, 1)
+      request.onupgradeneeded = () => {
+        // 旧库不存在时 open 会新建空库：标记无包，稍后整库删除
+        request.transaction?.abort()
+      }
+      request.onsuccess = () => {
+        const db = request.result
+        if (!db.objectStoreNames.contains('packages')) {
+          db.close()
+          resolve([])
+          return
+        }
+        const tx = db.transaction('packages', 'readonly')
+        const getAll = tx.objectStore('packages').getAll()
+        getAll.onsuccess = () => {
+          db.close()
+          resolve((getAll.result ?? []) as LegacyOfflinePackage[])
+        }
+        getAll.onerror = () => {
+          db.close()
+          resolve([])
+        }
+      }
+      request.onerror = () => resolve([])
+      request.onblocked = () => resolve([])
+    })
+
+    if (packages.length > 0) {
+      const existing = await listOfflineVideos()
+      const merged = mergeOfflineItems(existing, packages.map(legacyPackageToOfflineItem))
+      const existingIds = new Set(existing.map((i) => i.id))
+      for (const item of merged) {
+        if (!existingIds.has(item.id)) await saveOfflineVideo(item)
+      }
+    }
+
+    await new Promise<void>((resolve) => {
+      const del = idb.deleteDatabase(LEGACY_DB_NAME)
+      del.onsuccess = () => resolve()
+      del.onerror = () => resolve()
+      del.onblocked = () => resolve()
+    })
+    return packages.length
+  } catch {
+    return 0
   }
 }
 

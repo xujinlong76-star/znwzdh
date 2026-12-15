@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * ⌘K 面板检索语法提示（2026-11-29）。
  *
@@ -47,13 +48,13 @@ describe("⌘K 面板检索语法提示", () => {
   });
 
   it("两个面板（默认空面板 + 结果面板）都挂了这条提示", () => {
-    const src = overlaySource("src/components/search-palette.tsx");
+    const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
     const mounted = src.split("<PaletteSyntaxHint />").length - 1;
     expect(mounted, "默认空面板与结果面板各挂一次").toBeGreaterThanOrEqual(2);
   });
 
   it("零结果空态给出可点的语法引导，且不清空用户已输入的词", () => {
-    const src = overlaySource("src/components/search-palette.tsx");
+    const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
     const emptyBlock = src.slice(src.indexOf("换个写法试试"));
     expect(emptyBlock.length, "零结果引导缺失").toBeGreaterThan(0);
     // 三条引导都是真按钮

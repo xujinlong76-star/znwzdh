@@ -40,12 +40,8 @@ import {
 import type { FeatureKey } from '@/lib/site-settings'
 import { Settings2, Zap, ChevronDown, Command, Inbox, Moon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
-import {
-  fetchInstalledPlugins,
-  fetchPluginDetail,
-  fetchSite,
-  type HubPluginInstalledItem,
-} from '@/lib/navhub-api'
+import { fetchInstalledPlugins, fetchPluginDetail, type HubPluginInstalledItem } from '@/lib/navhub-api/plugins'
+import { fetchSite } from '@/lib/navhub-api/catalog'
 import {
   getActiveTheme,
   isThemeSuspended,
@@ -74,6 +70,14 @@ import {
   loadXiaomaomaoEnabled,
   setXiaomaomaoEnabled,
 } from '@/lib/xiaomaomao-pref'
+import { getBrowserStorage, onStorageChange, writeRaw } from '@/lib/browser-storage'
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 
 const FONT_SIZE_LEVELS: FontSizeLevel[] = ['standard', 'large', 'xlarge']
 
@@ -83,17 +87,19 @@ const FONT_SIZE_LEVELS: FontSizeLevel[] = ['standard', 'large', 'xlarge']
  * A13：此前字号入口只有工具栏且 hidden lg:，手机上无处可改；
  * 设置页给一个带文字标签的入口，年长用户找得到、点得到。
  */
+
+
 function FontSizeField({ idPrefix }: { idPrefix: string }) {
   const [level, setLevel] = useState<FontSizeLevel>('standard')
   useEffect(() => {
-    setLevel(loadFontSizeLevel(window.localStorage))
+    setLevel(loadFontSizeLevel(getBrowserStorage()))
   }, [])
   // 选字号档位：立即应用并记入本地存储，写不进存储本次会话仍生效
   const choose = (next: FontSizeLevel) => {
     setLevel(next)
     applyFontSizeLevel(next, document.documentElement)
     try {
-      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, next)
+      writeRaw(FONT_SIZE_STORAGE_KEY, next)
     } catch {
       /* 写不进本机存储时本次会话内仍生效 */
     }
@@ -131,16 +137,16 @@ function FontSizeField({ idPrefix }: { idPrefix: string }) {
 function HalfScreenDockField({ idPrefix }: { idPrefix: string }) {
   const [on, setOn] = useState(true)
   useEffect(() => {
-    setOn(loadHalfScreenDockOn(window.localStorage))
+    setOn(loadHalfScreenDockOn(getBrowserStorage()))
     // 刷新半屏下沉栏开关态
-    const refresh = () => setOn(loadHalfScreenDockOn(window.localStorage))
+    const refresh = () => setOn(loadHalfScreenDockOn(getBrowserStorage()))
     window.addEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
     return () => window.removeEventListener(HALF_SCREEN_DOCK_CHANGED_EVENT, refresh)
   }, [])
   // 切换半屏下沉栏开关
   const toggle = () => {
     const next = !on
-    setHalfScreenDockOn(next, window.localStorage)
+    setHalfScreenDockOn(next, getBrowserStorage())
     setOn(next)
   }
   return (
@@ -180,10 +186,10 @@ function XiaomaomaoField({ idPrefix }: { idPrefix: string }) {
       refresh()
     }
     window.addEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, refresh)
-    window.addEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
     return () => {
       window.removeEventListener(XIAOMAOMAO_ENABLED_CHANGED_EVENT, refresh)
-      window.removeEventListener('storage', onStorage)
+      offStorageChange()
     }
   }, [])
   // 切换小猫猫开关
@@ -366,11 +372,11 @@ function ThemeField({ idPrefix }: { idPrefix: string }) {
 function OnboardingReplayField() {
   const [dismissed, setDismissed] = useState<boolean | null>(null)
   useEffect(() => {
-    setDismissed(isOnboardingDismissed(window.localStorage))
+    setDismissed(isOnboardingDismissed(getBrowserStorage()))
   }, [])
   // 重播新手引导：清除已忽略标记
   const replay = () => {
-    resetOnboarding(window.localStorage)
+    resetOnboarding(getBrowserStorage())
     setDismissed(false)
   }
   return (
@@ -686,9 +692,9 @@ function QuickDialSettingsSection({
       const titles: Record<string, string | null> = {}
       const down = new Set<string>()
       for (const { id, site, degraded } of results) {
-        if (site?.title) titles[id] = site.title
+        if (site?.title) setOwnRecordValue(titles, id, site.title)
         else if (degraded) down.add(id)
-        else titles[id] = null
+        else setOwnRecordValue(titles, id, null)
       }
       setRemoteTitles((prev) => ({ ...prev, ...titles }))
       if (down.size) setUnreachable((prev) => new Set([...prev, ...down]))
@@ -727,7 +733,7 @@ function QuickDialSettingsSection({
           const boundId = quickDialSlots?.[digit]
           const title = boundId
             ? (localTitles.get(boundId) ??
-              (boundId in remoteTitles ? remoteTitles[boundId] : undefined))
+              (Object.hasOwn(remoteTitles, boundId) ? remoteTitles[boundId] : undefined))
             : undefined
           return (
             <li
@@ -742,7 +748,7 @@ function QuickDialSettingsSection({
                   <span className="text-muted-foreground">未绑定</span>
                 ) : title ? (
                   <span className="truncate text-foreground">{title}</span>
-                ) : boundId in remoteTitles ? (
+                ) : Object.hasOwn(remoteTitles, boundId) ? (
                   <span className="truncate text-destructive-text">站点已失效</span>
                 ) : unreachable.has(boundId) ? (
                   <span className="truncate text-muted-foreground" title={boundId}>

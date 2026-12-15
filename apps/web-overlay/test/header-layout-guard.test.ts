@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 顶栏布局守卫（header-scroll-refactor-1222）：
  * 1024px–1366px 档搜索框 / AI 找站 / Ctrl+K 徽章 /「今日 N 项」文字重叠的回归守卫。
@@ -102,34 +103,29 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     expect(src).toContain("removeEventListener('navhub:focus-search'")
   })
 
-  it('「今日中心」行内小窗入口（U-155 设计；取代 2026-11-21 菜单项形态）', () => {
-    // 判定记录（2026-11-24）：与 u155-diy-entry-guard「360px 行内应有
-    // aria-label="打开今日中心小窗"」直接冲突——u155 是更新的设计
-    // （C-W7-5/U-382 宽度账 + e2e toolbar-360-overflow 共同锁定），旧断言按
-    // 现行设计对齐。核心意图不变：入口存在、受 onOpenTodayCenter 守卫、
-    // 带可读的今日项数说明与紧急红点。
-    expect(src).toContain('aria-label="打开今日中心小窗"')
+  it('「今日中心」入口收进顶栏「更多」下拉（方案 C 2026-12-12 取代 U-155 行内形态）', () => {
+    // 方案 C 改定版：顶栏只留用户中心 + DIY 排版 + 更多（⋯），今日/热榜/主题/日历
+    // 全部收入下拉。核心意图不变：入口存在、受 onOpenTodayCenter 守卫。
+    // 2026-12-13 合并 #619：todayBadge 数据源（考试节点）已随考试专区删除，
+    // 下拉项改静态「今日与效率」标签；断言按新行为改写（不得再引用 todayBadge）。
+    expect(src).toContain('aria-label="更多"')
     expect(src).toContain('onOpenTodayCenter')
-    expect(src).toContain('todayBadge.todayCount')
-    expect(src).toContain('hasTodayAlert')
+    expect(src).toContain('今日与效率')
+    expect(src).not.toContain('aria-label="打开今日中心小窗"')
+    expect(src).not.toContain('todayBadge')
   })
 
-  it('热榜直达入口在顶栏常驻可见（M-02：不只在探索下拉与页脚）', () => {
-    // M-02 根因：首页 2 个 /hot 链接其一 0×0、其一在约 57k px 页底，
-    // 首屏无“热榜”字样；手机底部 tab 按 mobile-touch-targets 锁死不放热榜。
-    // 修复：顶栏探索下拉旁加直达按钮，图标 + 可见“热榜”文字（非仅 title/aria-label）。
-    // href="/hot" 本就存在于探索下拉里，须锚定到新按钮周围才算锁死。
-    const btn = windowAround(src, 'aria-label="热榜"', 200, 400)
-    expect(btn).toContain('href="/hot"')
-    expect(btn).toContain('热榜')
-    expect(src).toContain('aria-label="热榜"')
-    // 宽度账（360px 档）：行内 7×44 + 6×2 = 320px ≤ 336px，仍在预算内
-    expect(src).toContain('7×44 + 6×2 = 320px')
+  it('热榜入口收进「更多」下拉（方案 C 2026-12-12 取代 M-02 顶栏直达）', () => {
+    // M-02 的顶栏直达按钮被方案 C 明确撤销：热榜在「更多」下拉内以
+    // 「热度趋势榜」可见文字存在，href="/hot" 仍可达，不再常驻顶栏。
+    expect(src).toContain('热度趋势榜')
+    expect(src).toContain('href="/hot"')
+    expect(src).not.toContain('aria-label="热榜"')
   })
 })
 
 describe('search-palette：搜索框 Flex 内布局', () => {
-  const src = read('src/components/search-palette.tsx')
+  const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
 
   it('根节点去掉 sm:min-w-[380px] / lg:min-w-[420px]（不再顶出父容器）', () => {
     expect(src).toContain('relative w-full max-w-2xl min-w-0 mx-auto')

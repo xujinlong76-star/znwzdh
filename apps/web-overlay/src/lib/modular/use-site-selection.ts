@@ -25,7 +25,7 @@ interface SelectionCategoryLike {
 }
 
 // 把原始站点数据转为批量操作条目：缺 id 或 href 时返回 null
-function toSite(raw: unknown): BatchSiteItem | null {
+function toSite(raw: unknown, groupKey?: string): BatchSiteItem | null {
   const item = raw as { id?: string; title?: string; href?: string; description?: string; icon?: string }
   if (!item?.id || !item.href) return null
   return {
@@ -34,6 +34,7 @@ function toSite(raw: unknown): BatchSiteItem | null {
     href: item.href,
     description: item.description,
     icon: item.icon,
+    groupKey,
   }
 }
 
@@ -57,14 +58,14 @@ export function useSiteSelection(
     for (const category of sortedCategories) {
       if (collapsedCategoryIds.includes(category.id)) continue
       for (const item of (category.items as unknown[]) || []) {
-        const site = toSite(item)
+        const site = toSite(item, category.id)
         if (!site || seen.has(site.id)) continue
         seen.add(site.id)
         out.push(site)
       }
       for (const sub of category.subCategories || []) {
         for (const item of (sub.items as unknown[]) || []) {
-          const site = toSite(item)
+          const site = toSite(item, category.id)
           if (!site || seen.has(site.id)) continue
           seen.add(site.id)
           out.push(site)

@@ -14,7 +14,7 @@ import { coverSiteUrls, getFeaturedEditorial, issueLabel, normalizeSiteUrl, orde
 import { FAVORITE_COLLECTIONS_KEY, SUBSCRIBED_COLLECTIONS_KEY, markVisited, parseSlugList, toggleSlug, visitProgressLabel, visitedCollectionKey, visitedProgress } from '@/lib/featured-collection-activity';
 import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
-import { fetchCollectionDetail, type HubCollection, type HubCollectionDetailSite } from '@/lib/navhub-api'
+import { fetchCollectionDetail, type HubCollection, type HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
@@ -22,6 +22,7 @@ import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-
 import { ArrowLeft, Layers, ExternalLink, Boxes, Download, LayoutGrid, Milestone, Sparkles, MapPin, Video, ArrowRight, Search, X, Copy, Check, Star } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -30,6 +31,9 @@ import { copyText, copyFailureToast } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+import { humanizeCollectionDescription } from '@/lib/public-copy'
+
 
 /**
  * 合集详情视图：网格/路线图两种模式，支持收藏、订阅、复制链接与导出书签。
@@ -60,7 +64,7 @@ export default function CollectionDetailView({
   const [completedSiteIds, setCompletedSiteIds] = useState<Set<string>>(() => {
     if (typeof window === 'undefined') return new Set()
     try {
-      const raw = localStorage.getItem(`navhub_roadmap_progress:${slug}`)
+      const raw = readRaw(`navhub_roadmap_progress:${slug}`)
       return raw ? new Set(JSON.parse(raw)) : new Set()
     } catch {
       return new Set()
@@ -74,7 +78,7 @@ export default function CollectionDetailView({
       if (next.has(siteId)) next.delete(siteId)
       else next.add(siteId)
       try {
-        localStorage.setItem(`navhub_roadmap_progress:${slug}`, JSON.stringify([...next]))
+        writeRaw(`navhub_roadmap_progress:${slug}`, JSON.stringify([...next]))
       } catch {
         // 存储受限
       }
@@ -105,7 +109,7 @@ export default function CollectionDetailView({
 const [favoriteSlugs, setFavoriteSlugs] = useState<string[]>(() => {
   if (typeof window === "undefined") return [];
   try {
-    return parseSlugList(localStorage.getItem(FAVORITE_COLLECTIONS_KEY));
+    return parseSlugList(readRaw(FAVORITE_COLLECTIONS_KEY));
   } catch {
     return [];
   }
@@ -113,7 +117,7 @@ const [favoriteSlugs, setFavoriteSlugs] = useState<string[]>(() => {
 const [subscribedSlugs, setSubscribedSlugs] = useState<string[]>(() => {
   if (typeof window === "undefined") return [];
   try {
-    return parseSlugList(localStorage.getItem(SUBSCRIBED_COLLECTIONS_KEY));
+    return parseSlugList(readRaw(SUBSCRIBED_COLLECTIONS_KEY));
   } catch {
     return [];
   }
@@ -121,7 +125,7 @@ const [subscribedSlugs, setSubscribedSlugs] = useState<string[]>(() => {
 const [visitedSiteIds, setVisitedSiteIds] = useState<string[]>(() => {
   if (typeof window === "undefined") return [];
   try {
-    return parseSlugList(localStorage.getItem(visitedCollectionKey(slug)));
+    return parseSlugList(readRaw(visitedCollectionKey(slug)));
   } catch {
     return [];
   }
@@ -137,7 +141,7 @@ const toggleCollectionFavorite = () => {
   setFavoriteSlugs((prev) => {
     const next = toggleSlug(prev, target);
     try {
-      localStorage.setItem(FAVORITE_COLLECTIONS_KEY, JSON.stringify(next));
+      writeRaw(FAVORITE_COLLECTIONS_KEY, JSON.stringify(next));
     } catch {
       // 本地存储不可用时静默
     }
@@ -151,7 +155,7 @@ const toggleSubscribe = () => {
   setSubscribedSlugs((prev) => {
     const next = toggleSlug(prev, target);
     try {
-      localStorage.setItem(SUBSCRIBED_COLLECTIONS_KEY, JSON.stringify(next));
+      writeRaw(SUBSCRIBED_COLLECTIONS_KEY, JSON.stringify(next));
     } catch {
       // 本地存储不可用时静默
     }
@@ -163,7 +167,7 @@ const markSiteVisited = (siteId: string) => {
   setVisitedSiteIds((prev) => {
     const next = markVisited(prev, siteId);
     try {
-      localStorage.setItem(visitedCollectionKey(slug), JSON.stringify(next));
+      writeRaw(visitedCollectionKey(slug), JSON.stringify(next));
     } catch {
       // 本地存储不可用时静默
     }
@@ -310,7 +314,7 @@ ${items}
   return (
     <>
       <div className="space-y-5 sm:space-y-6">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/collections"
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
@@ -469,9 +473,9 @@ ${items}
                   </Badge>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{collection.title}</h1>
-                {collection.description && (
+                {humanizeCollectionDescription(collection.description) && (
                   <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
-                    {collection.description}
+                    {humanizeCollectionDescription(collection.description)}
                   </p>
                 )}
                 <div className="mt-4 pt-3.5 border-t border-border/50 flex flex-wrap items-center gap-2">
@@ -490,16 +494,16 @@ ${items}
 
       {editorial ? (
         <section aria-label="精选专题头图" className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-violet-500/10 via-transparent to-sky-500/10 p-4 sm:p-6">
-          <div className="flex flex-wrap items-start gap-4">
-            <div className="flex -space-x-2" aria-label="合集封面：收录站点图标拼贴">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <div className="flex shrink-0 -space-x-2" aria-label="合集封面：收录站点图标拼贴">
               {coverSiteUrls(editorial).slice(0, 6).map((url) => (
                 <SiteFavicon key={url} title={url} url={url} className="size-10 rounded-lg border border-border/60 bg-surface shadow-xs" />
               ))}
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 w-full sm:w-auto sm:flex-1">
               <p className="text-xs font-semibold tracking-widest text-violet-600 dark:text-violet-300">精选专题 · {issueLabel(editorial)}</p>
-              <p className="mt-1 text-lg font-bold">{editorial.valueProposition}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{editorial.intro}</p>
+              <p className="mt-1 break-words text-lg font-bold">{editorial.valueProposition}</p>
+              <p className="mt-1 break-words text-sm text-muted-foreground">{editorial.intro}</p>
               <p className="mt-2 text-xs text-muted-foreground">策展：{editorial.curator}</p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
@@ -573,7 +577,7 @@ ${items}
           ))}
         </section>
       ) : null}
-            <SearchPalette placeholder="不限于本专题：搜索全部站点（中文 / 拼音 / 语义）（按 / 快速搜索）" />
+            <SearchPalette placeholder="搜索全部站点（按 / 快速搜索）" />
 
             {/* 跨生态技术视频联动横幅 */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
@@ -726,14 +730,16 @@ ${items}
                                   )}>
                                     阶段 {index + 1}
                                   </span>
-                                  <a
+                                  <SiteOutboundLink
+                                    siteId={site.id}
                                     href={safeHref(site.url)}
-                                    target="_blank"
+                                    title={site.title}
+                                    icon={site.iconKey ?? undefined}
                                     rel={externalRel}
                                     className="text-sm font-semibold text-foreground hover:text-primary transition-colors truncate"
                                   >
                                     {site.title}
-                                  </a>
+                                  </SiteOutboundLink>
                                   {isCompleted && (
                                     <span className="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded font-medium">
                                       已掌握
@@ -776,15 +782,17 @@ ${items}
                               >
                                 站内详情
                               </Link>
-                              <a
+                              <SiteOutboundLink
+                                siteId={site.id}
                                 href={safeHref(site.url)}
-                                target="_blank"
+                                title={site.title}
+                                icon={site.iconKey ?? undefined}
                                 rel={externalRel}
                                 className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"
-                                title="新标签页打开"
+                                linkTitle="新标签页打开"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
-                              </a>
+                              </SiteOutboundLink>
                               <FavoriteButton
                                 site={{
                                   siteId: site.id,
@@ -812,7 +820,14 @@ ${items}
                     key={site.id}
                     className="relative group rounded-xl border border-border/70 hover:border-primary/40 bg-card/85 backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 p-[var(--density-card-padding,0.875rem)] flex flex-col justify-between shadow-2xs"
                   >
-                    <a href={safeHref(site.url)} target="_blank" rel={externalRel} className="block min-w-0 flex-1">
+                    <SiteOutboundLink
+                      siteId={site.id}
+                      href={safeHref(site.url)}
+                      title={site.title}
+                      icon={site.iconKey ?? undefined}
+                      rel={externalRel}
+                      className="block min-w-0 flex-1"
+                    >
                       <div className="flex items-start gap-2.5">
                         <div className="shrink-0 w-10 h-10 rounded-lg p-1.5 bg-muted/50 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs">
                           <SiteFavicon
@@ -833,13 +848,13 @@ ${items}
                           )}
                         </div>
                       </div>
-                    </a>
+                    </SiteOutboundLink>
 
                     {/* 策展点评推荐语 */}
                     {site.collectionNote && (
                       <div className="mt-2 text-xs bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 rounded-md px-2 py-1 flex items-start gap-1">
                         <span className="font-semibold shrink-0">💡 推荐语：</span>
-                        <span className="line-clamp-2 leading-relaxed">{site.collectionNote}</span>
+                        <span className="line-clamp-2 min-w-0 flex-1 break-words leading-relaxed">{site.collectionNote}</span>
                       </div>
                     )}
 
@@ -853,15 +868,17 @@ ${items}
                       </Link>
                     </div>
                     <div className="absolute top-2 right-2 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1">
-                      <a
+                      <SiteOutboundLink
+                        siteId={site.id}
                         href={safeHref(site.url)}
-                        target="_blank"
+                        title={site.title}
+                        icon={site.iconKey ?? undefined}
                         rel={externalRel}
                         className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"
-                        title="新标签页打开"
+                        linkTitle="新标签页打开"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      </SiteOutboundLink>
                       <FavoriteButton
                         site={{
                           siteId: site.id,

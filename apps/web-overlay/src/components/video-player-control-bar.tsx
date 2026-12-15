@@ -8,13 +8,16 @@
  * 只有展示与回调，状态与弹窗开关仍由父组件持有。
  */
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import {
+  Brain,
   Camera,
   Check,
   ChevronDown,
   Clock,
   Code2,
   DownloadCloud,
+  FileText,
   Flame,
   FolderArchive,
   FolderTree,
@@ -22,13 +25,12 @@ import {
   Languages,
   Layers,
   ListCollapse,
-  MoreHorizontal,
   PenTool,
   Scissors,
   Share2,
+  Shuffle,
   SkipBack,
   SkipForward,
-  Sparkles,
   Timer,
   Webhook,
 } from 'lucide-react'
@@ -37,8 +39,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { BILI_ENGINE_OPTIONS } from '@/lib/bili-engine-options'
@@ -142,53 +142,147 @@ export function VideoPlayerControlBar({
   const showBiliEngine = Boolean(
     selectedVideo && (selectedVideo.videoConfig?.type === 'bilibili' || selectedVideo.videoConfig?.bvid || selectedVideo.videoConfig?.aid)
   )
-  const hasSourceControl = availableMirrors.length > 0 || showBiliEngine
-  const activeBiliOpt = BILI_ENGINE_OPTIONS.find(o => o.id === biliEngine)
-  const sourceTriggerLabel = showBiliEngine
-    ? (biliEngine && biliEngine !== 'auto' && activeBiliOpt ? `线路: ${activeBiliOpt.shortLabel}` : '画质与线路')
-    : (activeMirror?.label || '画质与线路')
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40" data-testid="video-control-bar">
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40">
       <div className="flex items-center gap-1.5 flex-wrap">
-        {/* 上下集切换 */}
         <Button
           variant="outline"
           size="sm"
-          className="h-8 gap-1 text-xs"
+          className="h-8 gap-1.5 text-xs"
           disabled={currentIndex <= 0}
           onClick={onPrevVideo}
           title="上一部视频 ( [ 键 )"
         >
           <SkipBack className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">上一部</span>
+          上一部
         </Button>
         <Button
           variant="outline"
           size="sm"
-          className="h-8 gap-1 text-xs"
+          className="h-8 gap-1.5 text-xs"
           disabled={currentIndex < 0 || currentIndex >= totalVideos - 1}
           onClick={onNextVideo}
           title="下一部视频 ( ] 键 )"
         >
-          <span className="hidden sm:inline">下一部</span>
+          下一部
           <SkipForward className="w-3.5 h-3.5" />
         </Button>
 
-        {/* 唯一主 CTA：AI 学习中心（AI伴学 / 概念图谱 / 抽认卡三件套合为一个入口） */}
+        {/* 多线路镜像源切换 */}
+        {availableMirrors.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                <Layers className="w-3.5 h-3.5 text-primary" />
+                <span>{activeMirror?.label || '线路切换'}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48 text-xs">
+              {availableMirrors.map(m => (
+                <DropdownMenuItem
+                  key={m.id}
+                  onClick={() => onSwitchMirror(m.id)}
+                  className="flex items-center justify-between cursor-pointer"
+                >
+                  <span>{m.label}</span>
+                  {activeMirror?.id === m.id && <Check className="w-3.5 h-3.5 text-primary ml-2 shrink-0" />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
+        {/* B 站 6 级备用解析引擎手动切换 */}
+        {showBiliEngine && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 text-xs text-[#FB7299] border-[#FB7299]/30 hover:bg-[#FB7299]/10 cursor-pointer"
+                title="手动选择 B 站备用解析接口"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+                <span>B站换源: {BILI_ENGINE_OPTIONS.find(o => o.id === biliEngine)?.shortLabel || '自动优选'}</span>
+                <ChevronDown className="w-3 h-3 opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-64 text-xs">
+              <div className="px-2.5 py-1.5 text-[11px] font-semibold text-muted-foreground border-b">
+                B 站 6 级备用解析引擎（点击手动切换）
+              </div>
+              {BILI_ENGINE_OPTIONS.map(opt => (
+                <DropdownMenuItem
+                  key={opt.id}
+                  onClick={() => onBiliEngineChange(opt.id)}
+                  className="flex items-center justify-between py-1.5 cursor-pointer"
+                >
+                  <div className="flex flex-col min-w-0 pr-2">
+                    <span className="font-medium text-foreground">{opt.name}</span>
+                    <span className="text-[10px] text-muted-foreground truncate">{opt.desc}</span>
+                  </div>
+                  {(biliEngine === opt.id || (!biliEngine && opt.id === 'auto')) && (
+                    <Check className="w-3.5 h-3.5 text-[#FB7299] shrink-0" />
+                  )}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+
+        {/* 稍后再看 */}
         <Button
-          variant="default"
+          variant={inWatchLater ? 'default' : 'outline'}
           size="sm"
-          className="h-8 gap-1.5 text-xs font-medium shadow-xs"
-          onClick={openers.aiLearning}
-          title="AI 学习中心：AI伴学检索、概念图谱穿梭与抽认卡复习"
-          data-testid="video-primary-ai-cta"
+          className="h-8 gap-1.5 text-xs"
+          onClick={onToggleWatchLater}
+          title="加入/移出稍后再看"
         >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>AI 学习</span>
+          {inWatchLater ? <Check className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+          <span>{inWatchLater ? '已在稍后再看' : '稍后再看'}</span>
         </Button>
 
-        {/* 高频轻量操作 1：记笔记 */}
+        {/* 章节大纲快捷入口：只切桌面端侧栏 tab，移动端侧栏不渲染，隐藏避免点下无反应（F-03） */}
+        <Button
+          variant={activeTab === 'chapters' ? 'secondary' : 'ghost'}
+          size="sm"
+          className="h-8 gap-1.5 text-xs max-md:hidden"
+          onClick={() => onTabChange('chapters')}
+        >
+          <ListCollapse className="w-3.5 h-3.5 text-primary" />
+          <span>AI 章节 ({chaptersCount})</span>
+        </Button>
+
+        {/* 独立 SEO 收录落地页入口 */}
+        {selectedVideo && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            asChild
+            title="查看搜索引擎收录专用的结构化语义落地页 (/videos/v/[id])"
+          >
+            <Link href={`/videos/v/${encodeURIComponent(selectedVideo.id)}`}>
+              <FileText className="w-3.5 h-3.5 text-emerald-500" />
+              <span>SEO 收录页</span>
+            </Link>
+          </Button>
+        )}
+
+        {/* 演练沙箱入口 */}
+        <Button
+          variant={showSandbox ? 'default' : 'outline'}
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          onClick={onToggleSandbox}
+          title="代码演练沙箱"
+        >
+          <Code2 className="w-3.5 h-3.5" />
+          <span>{showSandbox ? '收起沙箱' : '演练沙箱'}</span>
+        </Button>
+
+        {/* 学习笔记 */}
         <Button
           variant="outline"
           size="sm"
@@ -200,257 +294,173 @@ export function VideoPlayerControlBar({
           <span>记笔记</span>
         </Button>
 
-        {/* 高频轻量操作 2：稍后再看 */}
-        <Button
-          variant={inWatchLater ? 'secondary' : 'outline'}
-          size="sm"
-          className="h-8 gap-1.5 text-xs"
-          onClick={onToggleWatchLater}
-          title="加入/移出稍后再看"
-        >
-          {inWatchLater ? <Check className="w-3.5 h-3.5 text-primary" /> : <Clock className="w-3.5 h-3.5" />}
-          <span>{inWatchLater ? '已在稍后再看' : '稍后再看'}</span>
-        </Button>
-
-        {/* 合并后的唯一「画质与线路」下拉菜单（镜像源 + B 站 6 级解析引擎收敛一处） */}
-        {hasSourceControl && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5 text-xs cursor-pointer"
-                title="切换播放线路与画质引擎（默认后台自动优选）"
-                data-testid="video-source-menu-trigger"
-              >
-                <Layers className="w-3.5 h-3.5 text-primary" />
-                <span>{sourceTriggerLabel}</span>
-                <ChevronDown className="w-3 h-3 opacity-60" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-64 text-xs">
-              {availableMirrors.length > 0 && (
-                <>
-                  <DropdownMenuLabel className="text-[11px] text-muted-foreground font-semibold">
-                    播放线路
-                  </DropdownMenuLabel>
-                  {availableMirrors.map(m => (
-                    <DropdownMenuItem
-                      key={m.id}
-                      onClick={() => onSwitchMirror(m.id)}
-                      className="flex items-center justify-between cursor-pointer"
-                    >
-                      <span>{m.label}</span>
-                      {activeMirror?.id === m.id && <Check className="w-3.5 h-3.5 text-primary ml-2 shrink-0" />}
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              )}
-              {availableMirrors.length > 0 && showBiliEngine && <DropdownMenuSeparator />}
-              {showBiliEngine && (
-                <>
-                  <DropdownMenuLabel className="text-[11px] text-muted-foreground font-semibold">
-                    高清解析引擎（默认自动优选）
-                  </DropdownMenuLabel>
-                  {BILI_ENGINE_OPTIONS.map(opt => (
-                    <DropdownMenuItem
-                      key={opt.id}
-                      onClick={() => onBiliEngineChange(opt.id)}
-                      className="flex items-center justify-between py-1.5 cursor-pointer"
-                    >
-                      <div className="flex flex-col min-w-0 pr-2">
-                        <span className="font-medium text-foreground">{opt.name}</span>
-                        <span className="text-[10px] text-muted-foreground truncate">{opt.desc}</span>
-                      </div>
-                      {(biliEngine === opt.id || (!biliEngine && opt.id === 'auto')) && (
-                        <Check className="w-3.5 h-3.5 text-primary shrink-0" />
-                      )}
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-
-        {/* 演练沙箱快捷开关（激活时高亮提示收起） */}
-        {showSandbox && (
+        {/* 代码演进：只切桌面端侧栏 tab，移动端侧栏不渲染，隐藏避免点下无反应（F-03） */}
+        {codeMilestonesCount > 0 && (
           <Button
-            variant="secondary"
+            variant={activeTab === 'diff' ? 'secondary' : 'outline'}
             size="sm"
-            className="h-8 gap-1.5 text-xs"
-            onClick={onToggleSandbox}
-            title="收起代码演练沙箱"
+            className="h-8 gap-1.5 text-xs max-md:hidden"
+            onClick={() => onTabChange('diff')}
+            title="代码演进与前后对比"
           >
-            <Code2 className="w-3.5 h-3.5 text-primary" />
-            <span>收起沙箱</span>
+            <GitCompare className="w-3.5 h-3.5 text-blue-500" />
+            <span>代码演进 ({codeMilestonesCount})</span>
           </Button>
         )}
 
-        {/* 低频与进阶工具统一折叠进「更多工具」菜单，消除首屏 20+ 按钮墙与站长内部入口暴露 */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-xs cursor-pointer"
-              title="更多学习与导出工具"
-              data-testid="video-more-tools-trigger"
-            >
-              <MoreHorizontal className="w-3.5 h-3.5" />
-              <span>更多工具</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56 text-xs">
-            <DropdownMenuLabel className="text-[11px] text-muted-foreground font-semibold">
-              伴学与演练
-            </DropdownMenuLabel>
-            <DropdownMenuItem
-              onClick={onToggleSandbox}
-              className="flex items-center justify-between cursor-pointer"
-              title="代码演练沙箱"
-            >
-              <span className="flex items-center gap-2">
-                <Code2 className="w-3.5 h-3.5 text-primary" />
-                <span>{showSandbox ? '收起沙箱' : '演练沙箱'}</span>
-              </span>
-              {showSandbox && <Check className="w-3.5 h-3.5 text-primary" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={onToggleTelestrator}
-              className="flex items-center justify-between cursor-pointer"
-              title="同屏白板涂鸦与时间戳画笔"
-            >
-              <span className="flex items-center gap-2">
-                <PenTool className="w-3.5 h-3.5 text-sky-500" />
-                <span>{showTelestrator ? '收起涂鸦' : '屏幕涂鸦'}</span>
-              </span>
-              {showTelestrator && <Check className="w-3.5 h-3.5 text-primary" />}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={openers.pomodoro}
-              className="flex items-center gap-2 cursor-pointer"
-              title="深度沉浸学习番茄钟与粉红噪音白噪音"
-            >
-              <Timer className="w-3.5 h-3.5 text-rose-500" />
-              <span>专注番茄</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={openers.poster}
-              className="flex items-center gap-2 cursor-pointer"
-              title="生成精美时间戳分享卡片"
-            >
-              <Share2 className="w-3.5 h-3.5 text-pink-500" />
-              <span>分享海报</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={openers.offline}
-              className="flex items-center gap-2 cursor-pointer"
-              title="离线缓存（仅保存视频元数据，不下载视频文件）"
-            >
-              <DownloadCloud className="w-3.5 h-3.5 text-blue-500" />
-              <span>离线缓存</span>
-            </DropdownMenuItem>
+        {/* 知识脑图：仅在脑图有真实章节数据时出现；只切桌面端侧栏 tab，移动端隐藏（F-03） */}
+        {mindmapAvailable && (
+          <Button
+            variant={activeTab === 'mindmap' ? 'secondary' : 'outline'}
+            size="sm"
+            className="h-8 gap-1.5 text-xs max-md:hidden"
+            onClick={() => onTabChange('mindmap')}
+            title="AI 知识图谱与脑图"
+          >
+            <FolderTree className="w-3.5 h-3.5 text-emerald-500" />
+            <span>知识脑图</span>
+          </Button>
+        )}
 
-            {/* 桌面端侧栏面板快捷跳转（移动端侧栏不渲染，仅桌面端可见，F-03） */}
-            <DropdownMenuItem
-              onClick={() => onTabChange('chapters')}
-              className="flex items-center gap-2 cursor-pointer max-md:hidden"
-            >
-              <ListCollapse className="w-3.5 h-3.5 text-primary" />
-              <span>AI 章节 ({chaptersCount})</span>
-            </DropdownMenuItem>
-            {codeMilestonesCount > 0 && (
-              <DropdownMenuItem
-                onClick={() => onTabChange('diff')}
-                className="flex items-center gap-2 cursor-pointer max-md:hidden"
-                title="代码演进与前后对比"
-              >
-                <GitCompare className="w-3.5 h-3.5 text-blue-500" />
-                <span>代码演进 ({codeMilestonesCount})</span>
-              </DropdownMenuItem>
-            )}
-            {mindmapAvailable && (
-              <DropdownMenuItem
-                onClick={() => onTabChange('mindmap')}
-                className="flex items-center gap-2 cursor-pointer max-md:hidden"
-                title="AI 知识图谱与脑图"
-              >
-                <FolderTree className="w-3.5 h-3.5 text-emerald-500" />
-                <span>知识脑图</span>
-              </DropdownMenuItem>
-            )}
+        {/* 分享海报 */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          onClick={openers.poster}
+          title="生成精美时间戳分享卡片"
+        >
+          <Share2 className="w-3.5 h-3.5 text-pink-500" />
+          <span>分享海报</span>
+        </Button>
 
-            {(openers.bilingualSubtitles || openers.bilingualTts) && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[11px] text-muted-foreground font-semibold">
-                  字幕与朗读
-                </DropdownMenuLabel>
-                {openers.bilingualSubtitles && (
-                  <DropdownMenuItem
-                    onClick={openers.bilingualSubtitles}
-                    className="flex items-center gap-2 cursor-pointer"
-                    title="双语字幕实时对齐与 SRT/WebVTT 导出"
-                  >
-                    <Languages className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>双语字幕</span>
-                  </DropdownMenuItem>
-                )}
-                {openers.bilingualTts && (
-                  <DropdownMenuItem
-                    onClick={openers.bilingualTts}
-                    className="flex items-center gap-2 cursor-pointer"
-                    title="AI 实时双语字幕与语音重译旁白"
-                  >
-                    <Languages className="w-3.5 h-3.5 text-cyan-500" />
-                    <span>双语TTS</span>
-                  </DropdownMenuItem>
-                )}
-              </>
-            )}
+        {/* AI 学习中心：AI伴学 / 概念图谱 / 抽认卡三件套合为一个入口（弹窗内三个 tab） */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs border-indigo-500/40 text-indigo-400 hover:bg-indigo-500/10"
+          onClick={openers.aiLearning}
+          title="AI 学习中心：AI伴学检索、概念图谱穿梭与抽认卡复习"
+        >
+          <Brain className="w-3.5 h-3.5 text-indigo-500" />
+          <span>AI 学习</span>
+        </Button>
 
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-[11px] text-muted-foreground font-semibold">
-              工程与扩展
-            </DropdownMenuLabel>
-            <DropdownMenuItem
-              onClick={openers.workspaceExport}
-              className="flex items-center gap-2 cursor-pointer"
-              title="一键打包生成完整 Git 工程与 Gist"
-            >
-              <FolderArchive className="w-3.5 h-3.5 text-amber-500" />
-              <span>工程导出</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={openers.clipMaker}
-              className="flex items-center gap-2 cursor-pointer"
-              title="精细微知识点切片与剪辑清单（JSON）导出"
-            >
-              <Scissors className="w-3.5 h-3.5 text-amber-500" />
-              <span>微切片</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={openers.harvest}
-              className="flex items-center gap-2 cursor-pointer"
-              title="视频采集中心：手动热点采集与自动巡航"
-            >
-              <Flame className="w-3.5 h-3.5 text-amber-500" />
-              <span>视频采集</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={openers.webhook}
-              className="flex items-center gap-2 cursor-pointer"
-              title="多源数据流与 Webhook 自动化回调"
-            >
-              <Webhook className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Webhook</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* 屏幕涂鸦白板 */}
+        <Button
+          variant={showTelestrator ? 'secondary' : 'outline'}
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          onClick={onToggleTelestrator}
+          title="同屏白板涂鸦与时间戳画笔"
+        >
+          <PenTool className="w-3.5 h-3.5 text-sky-400" />
+          <span>{showTelestrator ? '收起涂鸦' : '屏幕涂鸦'}</span>
+        </Button>
+
+        {/* 离线清单：与卡片角标/对话框同名“离线清单”（M3），勿再叫“稍后再看”（F-06） */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          onClick={openers.offline}
+          title="离线清单（仅保存视频元数据，不下载视频文件）"
+        >
+          <DownloadCloud className="w-3.5 h-3.5 text-blue-400" />
+          <span>离线清单</span>
+        </Button>
 
         {/* 桌面画中画伴学悬浮窗 */}
-        <span className="hidden lg:inline-flex">{pipRenderer}</span>
+        {pipRenderer}
+
+        {/* 双语字幕 */}
+        {openers.bilingualSubtitles && (
+  <Button
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs"
+            onClick={openers.bilingualSubtitles}
+            title="双语字幕实时对齐与 SRT/WebVTT 导出"
+          >
+            <Languages className="w-3.5 h-3.5 text-indigo-400" />
+            <span>双语字幕</span>
+          </Button>
+        )}
+
+                {/* 工程导出 */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          onClick={openers.workspaceExport}
+          title="一键打包生成完整 Git 工程与 Gist"
+        >
+          <FolderArchive className="w-3.5 h-3.5 text-amber-400" />
+          <span>工程导出</span>
+        </Button>
+
+                {/* 视频微知识点一键切片 */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          onClick={openers.clipMaker}
+          title="精细微知识点切片与剪辑清单（JSON）导出"
+        >
+          <Scissors className="w-3.5 h-3.5 text-amber-400" />
+          <span>微切片</span>
+        </Button>
+
+        {/* 深度沉浸番茄钟 */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs"
+          onClick={openers.pomodoro}
+          title="深度沉浸学习番茄钟与粉红噪音白噪音"
+        >
+          <Timer className="w-3.5 h-3.5 text-rose-400" />
+          <span>专注番茄</span>
+        </Button>
+
+        {/* 视频采集中心：手动采集与自动巡航合为一个入口（弹窗内两个 tab） */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs border-amber-500/40 text-amber-500 hover:bg-amber-500/10"
+          onClick={openers.harvest}
+          title="视频采集中心：手动热点采集与自动巡航"
+        >
+          <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+          <span>视频采集</span>
+        </Button>
+
+        {/* 多源 Webhook 调度 */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 text-xs border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10"
+          onClick={openers.webhook}
+          title="多源数据流与 Webhook 自动化回调"
+        >
+          <Webhook className="w-3.5 h-3.5 text-emerald-400" />
+          <span>Webhook</span>
+        </Button>
+
+        {/* TTS 朗读 */}
+        {openers.bilingualTts && (
+  <Button
+            variant="outline"
+            size="sm"
+            className="h-8 gap-1.5 text-xs border-cyan-500/40 text-cyan-400 hover:bg-cyan-500/10"
+            onClick={openers.bilingualTts}
+            title="AI 实时双语字幕与语音重译旁白"
+          >
+            <Languages className="w-3.5 h-3.5 text-cyan-400" />
+            <span>双语TTS</span>
+          </Button>
+        )}
+
       </div>
       <span className="text-xs text-muted-foreground font-mono">
         {currentIndex >= 0 ? `${currentIndex + 1} / ${totalVideos}` : ''}

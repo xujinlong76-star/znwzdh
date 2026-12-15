@@ -55,7 +55,13 @@ export const screenshotRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       const buf = await readScreenshotAsset(dir, file);
       if (!buf) return notFound(reply, "截图不存在");
       const etag = `W/"${createHash("md5").update(buf).digest("hex")}"`;
-      if (req.headers["if-none-match"] === etag) return reply.code(304).send();
+      if (req.headers["if-none-match"] === etag) {
+        return reply
+          .code(304)
+          .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+          .header("ETag", etag)
+          .send();
+      }
       return reply
         .header("Content-Type", "image/jpeg")
         .header("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")

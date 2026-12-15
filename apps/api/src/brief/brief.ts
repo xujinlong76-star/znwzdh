@@ -221,6 +221,18 @@ export function briefDayStartMs(date: string): number {
 }
 
 /**
+ * 简报精选的源新鲜度门（A11）：源缓存超过 48 小时未成功刷新时整源排除。
+ * 知乎源密钥缺失时缓存停在数周前，旧实现把同一批条目（搜房网、乐居）
+ * 连日当「今日精选」重复下发——过期徽章只能提示、不能替代排除。
+ * 48 小时内的源仍入选（前端另有 stale 徽章提示轻微过期）。
+ */
+export const BRIEF_SOURCE_FRESH_MS = 48 * 60 * 60 * 1000;
+
+export function isBriefSourceFresh(fetchedAt: number, nowMs: number): boolean {
+  return Number.isFinite(fetchedAt) && fetchedAt > 0 && nowMs - fetchedAt <= BRIEF_SOURCE_FRESH_MS;
+}
+
+/**
  * 组装公共简报：每源取前 5 条热榜，附今日或最近的新收录站点（最多 8 条）。
  * @param ctx 应用上下文
  * @param now 当前时间（简报日期口径）
@@ -242,7 +254,12 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
   const hotPicks: BriefHotPick[] = [];
   for (const def of HOTLIST_SOURCES) {
     if (!def.covered) continue;
-    const items = (bySource.get(def.id) ?? []).slice(0, HOT_PICKS_PER_SOURCE);
+    const sourceItems = bySource.get(def.id) ?? [];
+    // 整源以其最新一条的 fetchedAt 判新鲜度：源级刷新是整表替换，
+    // 同源条目 fetchedAt 一致；取 max 兼容个别条目时间戳缺失。
+    const sourceFetchedAt = sourceItems.reduce((max, e) => Math.max(max, e.fetchedAt || 0), 0);
+    if (!isBriefSourceFresh(sourceFetchedAt, now.getTime())) continue;
+    const items = sourceItems.slice(0, HOT_PICKS_PER_SOURCE);
     for (const item of items) {
       hotPicks.push({
         source: def.id,
@@ -309,8 +326,25 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
 
 /* ------------------------------ 开场白 -------------------------------- */
 
+const hourFmt = new Intl.DateTimeFormat("en-GB", {
+  timeZone: BRIEF_TIME_ZONE,
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** 按 Asia/Shanghai 时段选问候语（生成时刻口径；曾写死「早上好」，23 点看简报也早上好） */
+export function briefGreeting(now: Date): string {
+  const hour = Number(hourFmt.format(now));
+  if (hour >= 5 && hour < 11) return "早上好";
+  if (hour >= 11 && hour < 14) return "中午好";
+  if (hour >= 14 && hour < 18) return "下午好";
+  if (hour >= 18 && hour < 23) return "晚上好";
+  return "夜深了";
+}
+
 /** 模板开场白：只拼真实条目，没有素材就如实说没有 */
-export function templateOpening(payload: BriefPayload): string {
+export function templateOpening(payload: BriefPayload, now: Date = new Date()): string {
+  const greeting = briefGreeting(now);
   const top = payload.hotPicks[0];
   const site = payload.newSites[0];
   // fresh=false 一律中性措辞，禁「新收录/新加/今天上新」，改「站内最近收录于 newestAddedOn 的 X」。
@@ -322,7 +356,7 @@ export function templateOpening(payload: BriefPayload): string {
     return `早上好喵～今天全网最热的是「${top.title}」（${top.sourceName}），${tail}`;
   }
   if (top) {
-    return `早上好喵～今天全网最热的是「${top.title}」（${top.sourceName}），各平台的热榜都帮你汇总到这一页啦。`;
+    return `${greeting}喵～今天全网最热的是「${top.title}」（${top.sourceName}），各平台的热榜都帮你汇总到这一页啦。`;
   }
   if (site) {
     return neutral
@@ -499,12 +533,22 @@ export async function getOrGenerateTodayBrief(
     if (existing.generatedAt < cutoff && now.getTime() >= cutoff) {
       return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
     }
+    let payload: BriefPayload;
+    try {
+      payload = JSON.parse(existing.payload) as BriefPayload;
+      if (!payload || !Array.isArray(payload.hotPicks)) throw new Error("payload 形状损坏");
+    } catch {
+      // 存量 payload 损坏（半写/手工改库）时裸 JSON.parse 会让今日简报永久 500；
+      // 自愈重组一版覆盖坏行，页面永不开天窗。
+      console.warn("[brief] 当日简报 payload 损坏，触发重组自愈", { date });
+      return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
+    }
     return {
       date: existing.date,
       generatedAt: existing.generatedAt,
       opening: existing.opening,
       openingMode: existing.openingMode,
-      payload: JSON.parse(existing.payload) as BriefPayload,
+      payload,
     };
   }
   return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });

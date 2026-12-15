@@ -22,8 +22,8 @@ import type { ConflictFieldKey, OutboxMutation } from '@/lib/favorites-sync'
 import type { LocalFavorite } from '@/hooks/useFavorites'
 import type { FavoritesSyncEngine } from '@/lib/favorites-sync-engine'
 
-/** 参与同步比较的字段（与 FavoriteSyncOp 支持的字段对齐） */
-const SYNCED_FIELDS: readonly ConflictFieldKey[] = ['folderId', 'note', 'tags']
+/** 参与同步比较的字段（与 FavoriteSyncOp 支持的字段对齐；quicklink 两字段成对参与） */
+const SYNCED_FIELDS: readonly ConflictFieldKey[] = ['folderId', 'note', 'tags', 'quickPrefix', 'templateUrl']
 
 // 按顺序比较两个标签数组是否相等
 function sameTags(a?: string[], b?: string[]): boolean {
@@ -57,6 +57,8 @@ export function diffFavoritesToMutations(
         folderId: item.folderId ?? null,
         note: item.note ?? null,
         tags: item.tags ?? null,
+        quickPrefix: item.quickPrefix ?? null,
+        templateUrl: item.templateUrl ?? null,
       },
       updatedAtMs: now,
     });
@@ -76,6 +78,11 @@ export function diffFavoritesToMutations(
     if ((before.folderId ?? null) !== (item.folderId ?? null)) changed.push('folderId')
     if ((before.note ?? null) !== (item.note ?? null)) changed.push('note')
     if (!sameTags(before.tags, item.tags)) changed.push('tags')
+    // Quicklinks 成对变化：任一侧变了，两字段一起进 changedFields
+    //（对不可拆，拆开合并会拼出半截 quicklink）
+    if ((before.quickPrefix ?? null) !== (item.quickPrefix ?? null) || (before.templateUrl ?? null) !== (item.templateUrl ?? null)) {
+      changed.push('quickPrefix', 'templateUrl')
+    }
     if (changed.length === 0) continue
     out.push({
       itemId: id,
@@ -88,6 +95,8 @@ export function diffFavoritesToMutations(
         folderId: item.folderId ?? null,
         note: item.note ?? null,
         tags: item.tags ?? null,
+        quickPrefix: item.quickPrefix ?? null,
+        templateUrl: item.templateUrl ?? null,
       },
       updatedAtMs: now,
     });

@@ -1,5 +1,5 @@
-import { getFileContent, commitFile, readStorageFresh, getStorageVersion } from '@/lib/github'
-import { appendReplacementHistory } from './video-library-store'
+import { getFileContent, commitFile, readStorageFresh, getStorageVersionStrict } from '@/lib/github'
+import { appendReplacementHistory, markReplacementRolledBack, readReplacementHistory } from './video-library-store'
 import {
   isVideoShrinkBlock,
   isVersionConflict as isWriteVersionConflict,
@@ -12,13 +12,7 @@ import {
 } from './video-harvest-guard'
 import { recordHarvestRun } from '@/lib/video-harvest-metrics'
 import { stripHtmlTags } from './html-text'
-import {
-  BILI_HEADERS,
-  getBiliSessionCookie,
-  getWbiMixinKey,
-  invalidateWbiCache,
-  signWbiQuery,
-} from '@/lib/bilibili-wbi'
+import { BILI_HEADERS, getWbiMixinKey, signWbiQuery } from '@/lib/bilibili-wbi'
 import { safeFetch } from '@/lib/ssrf-guard'
 import type {
   NavigationData,
@@ -91,7 +85,6 @@ export async function resolveVideoUrl(rawUrl: string): Promise<ResolvedVideoInfo
           'Referer': 'https://www.bilibili.com'
         },
         allowedHosts: ['api.bilibili.com'],
-        allowBenchmarkNet: true,
         maxRedirects: 0,
         timeoutMs: 8000,
       })
@@ -276,7 +269,19 @@ export async function harvestVideosForTopic(
    * 拿不到时不要静默降级 —— 无签名请求会被风控挡下并返回空结果，那看起来和
    * 「没有好稿件」一模一样。这里显式记一条 degraded。
    */
-  const mixinKey = platforms.includes('bilibili') ? await getWbiMixinKey() : null
+  let mixinKey = platforms.includes('bilibili') ? await getWbiMixinKey() : null
+  // -352/-412 多为密钥轮换后缓存过期：强制刷新一次并重试（单飞，防并发关键词
+  // 同时打 nav 接口）。刷新成功后后续关键词共用新钥。
+  let keyRefresh: Promise<string | null> | null = null
+  const refreshMixinKey = (): Promise<string | null> => {
+    if (!keyRefresh) {
+      keyRefresh = getWbiMixinKey({ forceRefresh: true }).then((k) => {
+        if (k) mixinKey = k
+        return k
+      })
+    }
+    return keyRefresh
+  }
   if (platforms.includes('bilibili') && !mixinKey) {
     failures?.push({
       keyword: '(全局)',
@@ -286,85 +291,90 @@ export async function harvestVideosForTopic(
 
 
 
-  let activeMixinKey = mixinKey
-  let activeBiliCookie = platforms.includes('bilibili') ? await getBiliSessionCookie() : null
-  let wbiRefreshedInRun = false
-
   const harvestOne = async (kw: string): Promise<void> => {
     if (Date.now() > deadline) {
       failures?.push({ keyword: kw, reason: '超出本次采集时间预算，未执行' })
       return
     }
 
-    // 多平台扩展通道（Dailymotion / TED Talks / YouTube）
+    // B 站（主源）与多平台扩展通道并行跑（第 36 轮采集修复）：旧实现先
+    // await 多平台再跑 B 站，Dailymotion/YouTube 的逐平台超时（6s×多通道）
+    // 会烧光 25s 类目预算，B 站还没开始就被 deadline 挡下——实测单类目
+    // 8 词有 2 词「超出预算未执行」、其余全被非 B 站超时占满。多平台侧
+    // 与剩余预算赛跑：到点放弃本词多平台结果（记 degraded），不拖 B 站。
     const nonBiliPlatforms = platforms.filter((p) => p !== 'bilibili')
-    if (nonBiliPlatforms.length > 0) {
-      const multiItems = await harvestMultiPlatformVideosForKeyword(kw, {
-        platforms: nonBiliPlatforms,
-        minDurationSec,
-        limitPerKeyword,
-        failures,
-      })
+    const multiTask: Promise<void> = (async () => {
+      if (nonBiliPlatforms.length === 0) return
+      const remaining = deadline - Date.now()
+      if (remaining <= 0) return
+      const multiItems = await Promise.race([
+        harvestMultiPlatformVideosForKeyword(kw, {
+          platforms: nonBiliPlatforms,
+          minDurationSec,
+          limitPerKeyword,
+          failures,
+        }),
+        new Promise<NavigationSubItem[]>((resolve) =>
+          setTimeout(() => resolve([]), remaining),
+        ),
+      ])
+      if (multiItems.length === 0 && Date.now() >= deadline) {
+        failures?.push({ keyword: kw, reason: '多平台通道超出剩余时间预算，本词仅保留 B 站结果' })
+      }
       for (const mItem of multiItems) {
-        const extId = mItem.videoConfig?.videoId || mItem.id
+        // 去重键带平台前缀，与全库去重同口径：裸 externalId 会让跨平台同名 ID 误杀
+        const extId = videoExternalKey(mItem.videoConfig) ?? `id:${mItem.id}`
         if (!seenIds.has(extId)) {
           seenIds.add(extId)
           results.push(mItem)
         }
       }
-    }
+    })()
 
+    const biliTask = (async (): Promise<void> => {
     // 拿不到 mixinKey 时不发无签名请求：无签名请求必被风控挡（-352/-412），
     // 发了也拿不到结果，只会浪费预算并把「接口挂了」伪装成「没有好稿件」。
-    if (!platforms.includes('bilibili') || !activeMixinKey) return
+    if (!platforms.includes('bilibili') || !mixinKey) return
 
-    const fetchBiliSearch = async (key: string, cookie: string | null) => {
+    try {
+      // 请求 B 站综合排序搜索接口（必须带 wbi 签名，否则风控返回 -352/-412 或空结果）。
+      // 能走到这里 mixinKey 一定存在（上面已短路）；无签名分支已删除，不许再悄悄降级。
       const baseParams = {
         search_type: 'video',
         keyword: kw,
         order: 'totalrank',
         duration: 0,
       }
-      const query = signWbiQuery(baseParams, key, Math.floor(Date.now() / 1000)).query
-      const searchUrl = `https://api.bilibili.com/x/web-interface/wbi/search/type?${query}`
-      const headers: Record<string, string> = { ...BILI_HEADERS }
-      if (cookie) headers.Cookie = cookie
-      return safeFetch(searchUrl, {
-        method: 'GET',
-        headers,
-        allowedHosts: ['api.bilibili.com'],
-        allowBenchmarkNet: true,
-        maxRedirects: 0,
-        timeoutMs: 6000,
-      })
-    }
+      const searchOnce = async (key: string) => {
+        const query = signWbiQuery(baseParams, key, Math.floor(Date.now() / 1000)).query
+        const searchUrl = `https://api.bilibili.com/x/web-interface/wbi/search/type?${query}`
+        // 2026-12-05 R71：同上，固定 host 走 safeFetch（maxRedirects: 0）。
+        const result = await safeFetch(searchUrl, {
+          method: 'GET',
+          headers: { ...BILI_HEADERS },
+          allowedHosts: ['api.bilibili.com'],
+          maxRedirects: 0,
+          timeoutMs: 6000,
+        })
+        if (!result.ok) return { httpStatus: result.status as number, json: null as null }
+        return { httpStatus: 0, json: JSON.parse(new TextDecoder('utf-8').decode(result.body)) }
+      }
 
-    try {
-      // 请求 B 站综合排序搜索接口（带 wbi 签名 + buvid3/NAVHUB_BILI_COOKIE）
-      let result = await fetchBiliSearch(activeMixinKey, activeBiliCookie)
-      if (!result.ok) {
-        failures?.push({ keyword: kw, reason: `B 站搜索返回 HTTP ${result.status}` })
+      let { httpStatus, json } = await searchOnce(mixinKey)
+      // -352/-412 多为 wbi 密钥已轮换而缓存未过期：强制刷新换钥重试一次，
+      // 不让整轮采集因一把过期钥匙全部失败（第 36 轮采集修复）。
+      if (json && (json.code === -352 || json.code === -412)) {
+        const refreshed = await refreshMixinKey()
+        if (refreshed) {
+          ;({ httpStatus, json } = await searchOnce(refreshed))
+        }
+      }
+
+      if (httpStatus !== 0 || !json) {
+        failures?.push({ keyword: kw, reason: `B 站搜索返回 HTTP ${httpStatus}` })
         return
       }
 
-      let json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
-      // 命中 -352/-412/-403 时：自动清 WBI + buvid 缓存重签重试 1 次（每轮限刷新一次防风暴）
-      if ((json?.code === -352 || json?.code === -412 || json?.code === -403) && !wbiRefreshedInRun) {
-        wbiRefreshedInRun = true
-        invalidateWbiCache()
-        const [refreshedKey, refreshedCookie] = await Promise.all([
-          getWbiMixinKey({ forceRefresh: true }),
-          getBiliSessionCookie({ forceRefresh: true }),
-        ])
-        if (refreshedKey) {
-          activeMixinKey = refreshedKey
-          activeBiliCookie = refreshedCookie
-          result = await fetchBiliSearch(activeMixinKey, activeBiliCookie)
-          if (result.ok) {
-            json = JSON.parse(new TextDecoder('utf-8').decode(result.body))
-          }
-        }
-      }
       // code !== 0 是风控/签名问题，不是「没有结果」
       if (json?.code !== 0) {
         failures?.push({
@@ -381,7 +391,7 @@ export async function harvestVideosForTopic(
         if (taken >= limitPerKeyword) break
 
         const bvid = item.bvid
-        if (!bvid || seenIds.has(bvid)) continue
+        if (!bvid || seenIds.has(`bilibili:${bvid}`)) continue
 
         // 过滤时长
         const durationSec = parseDurationToSeconds(item.duration)
@@ -420,7 +430,7 @@ export async function harvestVideosForTopic(
         if (cover.startsWith('//')) cover = `https:${cover}`
         if (cover.startsWith('http://')) cover = cover.replace('http://', 'https://')
 
-        seenIds.add(bvid)
+        seenIds.add(`bilibili:${bvid}`)
         taken++
         results.push(
           enrichVideoItemSeo({
@@ -460,6 +470,9 @@ export async function harvestVideosForTopic(
         reason: err instanceof Error ? err.message : '请求异常'
       })
     }
+    })()
+
+    await Promise.all([biliTask, multiTask])
   }
 
   // js 单线程事件循环下，`pending.shift()` 与 `seenIds` 的检查-写入之间没有 await，
@@ -501,7 +514,7 @@ export interface VideoHarvestReport {
     policyEnabled: boolean
     currentCount: number
     maxCapacity: number
-    averageFreshness: number
+    averageFreshness: number | null
     addedCount: number
     replacedCount: number
   }>
@@ -521,6 +534,40 @@ export interface HarvestRunOptions {
 
 /** 冲突重试上限：每次重试都会重新读库、重新计算，代价是又一轮搜索请求。 */
 const HARVEST_CONFLICT_RETRIES = 3
+/** 降级原因清单上限：随候选量无界增长会膨胀任务快照与响应。 */
+const DEGRADED_KEYWORDS_LIMIT = 200
+
+/**
+ * 替换判定（纯函数，2026-12-12 浏览器实测修复）：
+ * - 必须正收益：候选分 > 被换分。旧口径「被换 <45 就换」允许候选 5 分
+ *   换掉 21 分（负收益 -16），越换越差。
+ * - 防抖：被换 >=45 时仍须候选显著超越（+12）。
+ * - 防循环：候选若是近期刚被换出的条目（A→B 后 B 又把 A 换回来），
+ *   不换——历史里 A→B、B→A 循环互换就是这么来的。
+ */
+export function shouldReplaceForHarvest(
+  candidateScore: number,
+  worstScore: number,
+  candidateKey: string | null,
+  recentlyReplacedOutKeys: ReadonlySet<string>,
+): boolean {
+  if (candidateKey && recentlyReplacedOutKeys.has(candidateKey)) return false
+  if (candidateScore <= worstScore) return false
+  if (worstScore < 45) return true
+  return candidateScore >= worstScore + 12
+}
+
+/** 近期被换出条目的 key 集合（防循环窗口：最近 200 条替换记录）。 */
+export function recentlyReplacedOutKeys(
+  history: ReadonlyArray<{ oldItem?: { videoConfig?: unknown } }>,
+): Set<string> {
+  const keys = new Set<string>()
+  for (const rec of history.slice(0, 200)) {
+    const key = videoExternalKey(rec.oldItem?.videoConfig as never)
+    if (key) keys.add(key)
+  }
+  return keys
+}
 
 /**
  * 替换审计最多保留多少条。
@@ -620,13 +667,19 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
    * 若版本号来自实时查询、而数据来自 60s 前的缓存，两者会错配：
    * 写回时把这一分钟内的他人变更整包覆盖掉，且版本校验还会通过（版本号是新的）。
    */
-  const [freshData, version] = await Promise.all([
-    readStorageFresh<NavigationData>(VIDEOS_FILE_PATH),
-    getStorageVersion(VIDEOS_FILE_PATH),
-  ])
-  const data = (freshData ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
+  const version = await getStorageVersionStrict(VIDEOS_FILE_PATH)
+  const freshData = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH)
+  if (!freshData) {
+    // fresh 读为空（中枢抖动/文档缺失）时绝不回落 getFileContent 的缓存或
+    // 构建期基线：那正是上文警告的「stale 数据 + fresh 版本号」形态，CAS
+    // 校验会通过并整包覆盖真实库。与 mutateVideoLibrary 的 strictFresh 同口径。
+    throw new Error('视频库新鲜读为空（缺失或损坏），采集拒绝回退缓存/基线覆盖')
+  }
+  const data = freshData
   const categories = data.navigationItems || []
   const replacementHistory: VideoReplacementRecord[] = data.replacementHistory || []
+  // 防循环窗口与徽标/弹窗/回滚同源：合并独立文件历史（内联只保留最近 100 条）
+  const mergedReplacementHistory = (await readReplacementHistory().catch(() => replacementHistory)) as VideoReplacementRecord[]
 
   // 收集历史已存在的视频（用于全局去重）。
   // 键必须是 `platform:externalId`：只比 bvid/videoId 会让不同平台的同名 ID 互相判重。
@@ -650,9 +703,11 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
   const degradedKeywords: Array<{ keyword: string; reason: string }> = []
 
   let totalHarvested = 0
+  let checkedCategories = 0
 
   for (const cat of categories) {
     if (categoryId && cat.id !== categoryId) continue
+    checkedCategories++
 
     const policy: VideoHarvestPolicy = cat.harvestPolicy || {
       enabled: false,
@@ -694,16 +749,19 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
     }
 
     const avgFreshness = allCategoryItems.length > 0
-      // 缺失保鲜分按 0 计，不按 70 估算（旧 `|| 70` 凭空抬高均值）
+      // 缺失保鲜分按 0 计，不按 70 估算（旧 `|| 70` 凭空抬高均值）；
+      // 空分类均分无意义记 null，不编造满分 100
       ? Math.round(allCategoryItems.reduce((acc, it) => acc + (it.videoConfig?.freshnessScore ?? 0), 0) / allCategoryItems.length)
-      : 100
+      : null
 
     const summary = {
       categoryId: cat.id,
       categoryTitle: cat.title,
       policyEnabled: Boolean(policy.enabled),
       currentCount: allCategoryItems.length,
-      maxCapacity: policy.maxItems || 12,
+      // 有效容量下限 = 现有条数：存量分类 501–513 条而策略写 400 时，
+      // 容量恒小于存量会让新增分支永不可达且 UI 恒标超容（2026-12-12 实测）
+      maxCapacity: Math.max(policy.maxItems || 600, allCategoryItems.length),
       averageFreshness: avgFreshness,
       addedCount: 0,
       replacedCount: 0
@@ -731,7 +789,7 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
     const harvestedCandidates = await harvestVideosForTopic(queryKeywords, {
       platforms: targetPlatforms,
       minDurationSec: policy.minDurationSec || 180,
-      limitPerKeyword: limitPerKeyword || 2,
+      limitPerKeyword: limitPerKeyword || 5,
       // 失败原因汇总进报告，不再只打 console.warn
       failures: degradedKeywords,
     })
@@ -783,9 +841,9 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
         candidate.videoConfig.difficulty = difficulty
       }
 
-      // 上限就是策略上限：旧 Math.max(…, 当前条数 + 50) 恒大于当前条数，
-      // 「分类已满走替换」分支永远不可达，库只会膨胀。
-      const maxItems = policy.maxItems || 600
+      // 有效容量 = max(策略上限, 现有条数)：策略 400 而存量 501+ 时，
+      // 以存量为下限——不膨胀（新增到存量为止），也不恒走替换死路。
+      const maxItems = Math.max(policy.maxItems || 600, allCategoryItems.length)
       const candidateScore = candidate.videoConfig?.freshnessScore ?? 0
       const candidateKey = videoExternalKey(candidate.videoConfig)
 
@@ -862,8 +920,10 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
 
         const worstScore = worst.item.videoConfig?.freshnessScore ?? 0
 
-        // 替换门槛：新视频分数必须明显高于旧视频（防抖门槛 +12分）或者旧视频已严重过时（< 45分）
-        if (candidateScore >= worstScore + 12 || worstScore < 45) {
+        // 替换判定：正收益 + 防抖 + 防循环（shouldReplaceForHarvest）。
+        // 本轮已换出的也计入防循环集合，防同一轮内 A→B→A。
+        const replacedOutKeys = recentlyReplacedOutKeys([...newReplacements, ...mergedReplacementHistory])
+        if (shouldReplaceForHarvest(candidateScore, worstScore, candidateKey, replacedOutKeys)) {
           const replacedOldItem = { ...worst.item }
 
           // 执行平滑替换
@@ -889,6 +949,13 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
 
           newReplacements.push(rec)
           summary.replacedCount++
+        } else {
+          degradedKeywords.push({
+            keyword: candidate.title,
+            reason: candidateKey && replacedOutKeys.has(candidateKey)
+              ? '该视频近期刚被轮换淘汰，防循环互换跳过'
+              : `替换收益不足（候选 ${candidateScore} 分 vs 被换 ${worstScore} 分，须正收益且达防抖门槛）`,
+          })
         }
       }
     }
@@ -951,14 +1018,15 @@ async function runVideoHarvestOnce(options: HarvestRunOptions = {}): Promise<Vid
   return {
     timestamp: Date.now(),
     dryRun,
-    totalCheckedCategories: categories.length,
+    // 只数实际处理的分类：指定 categoryId 时旧口径报全库分类数，误导运营判断覆盖面
+    totalCheckedCategories: checkedCategories,
     totalHarvestedCount: totalHarvested,
     totalAddedCount: additions.length,
     totalReplacedCount: newReplacements.length,
     additions,
     replacements: newReplacements,
     categorySummaries,
-    degradedKeywords
+    degradedKeywords: degradedKeywords.slice(0, DEGRADED_KEYWORDS_LIMIT)
   }
 }
 
@@ -971,12 +1039,14 @@ export async function rollbackReplacement(
 ): Promise<{ success: boolean; message: string }> {
   // 回滚同样是整包覆盖写：基准必须实时读，并带版本号，否则会把
   // 「打开历史弹窗之后」发生的采集结果整批抹掉。
-  const [freshRollback, rollbackVersion] = await Promise.all([
-    readStorageFresh<NavigationData>(VIDEOS_FILE_PATH),
-    getStorageVersion(VIDEOS_FILE_PATH),
-  ])
-  const data = (freshRollback ?? (await getFileContent(VIDEOS_FILE_PATH))) as NavigationData
-  const record = data.replacementHistory?.find(r => r.id === recordId)
+  const rollbackVersion = await getStorageVersionStrict(VIDEOS_FILE_PATH)
+  const freshRollback = await readStorageFresh<NavigationData>(VIDEOS_FILE_PATH)
+  if (!freshRollback) {
+    throw new Error('视频库新鲜读为空（缺失或损坏），回滚拒绝回退缓存/基线覆盖')
+  }
+  const data = freshRollback
+  const mergedHistory = (await readReplacementHistory().catch(() => data.replacementHistory || [])) as VideoReplacementRecord[]
+  const record = mergedHistory.find(r => r.id === recordId)
 
   if (!record) {
     throw new Error('未找到该替换记录')
@@ -996,7 +1066,8 @@ export async function rollbackReplacement(
     ...record.oldItem,
     videoConfig: {
       ...record.oldItem.videoConfig,
-      type: record.oldItem.videoConfig?.type || 'bilibili',
+      // 回滚恢复保留原平台；原条目无 type 时记 custom，不默认标 B 站
+      type: record.oldItem.videoConfig?.type ?? 'custom',
       pinned: true
     }
   }
@@ -1005,13 +1076,20 @@ export async function rollbackReplacement(
   const newVideoId = record.newItem.videoConfig?.bvid || record.newItem.id
   const idx = (cat.items || []).findIndex(it => (it.videoConfig?.bvid || it.id) === newVideoId)
 
-  if (idx !== -1 && cat.items) {
+  const restoredKey = restoredItem.videoConfig?.bvid || restoredItem.id
+  const alreadyRestored = (cat.items || []).some(it => (it.videoConfig?.bvid || it.id) === restoredKey)
+  if (alreadyRestored && idx !== -1 && cat.items) {
+    // 恢复项已存在（部分回滚/既有重复）：只移除新项，不再复制一份
+    cat.items.splice(idx, 1)
+  } else if (idx !== -1 && cat.items) {
     cat.items[idx] = restoredItem
-  } else {
+  } else if (!alreadyRestored) {
     cat.items = [...(cat.items || []), restoredItem]
   }
 
   record.rolledBack = true
+  const inlineRecord = data.replacementHistory?.find(r => r.id === recordId)
+  if (inlineRecord) inlineRecord.rolledBack = true
 
   await commitFile(
     VIDEOS_FILE_PATH,
@@ -1021,6 +1099,9 @@ export async function rollbackReplacement(
     3,
     rollbackVersion ?? undefined
   )
+  await markReplacementRolledBack(recordId, { token: accessToken }).catch((err) => {
+    console.warn('[video-harvester] 独立历史文件回滚标记失败（视频已还原）:', err)
+  })
 
   return { success: true, message: `已成功还原视频 "${restoredItem.title}" 并已自动设为防替换锁定` }
 }

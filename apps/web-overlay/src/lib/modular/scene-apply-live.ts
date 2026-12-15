@@ -11,7 +11,7 @@
  */
 import { commitHomeDiyConfig, getHomeDiySnapshot } from './home-diy-storage'
 import { browserDiySnapshotStorage, saveDiySnapshot } from './diy-snapshots'
-import { fetchInstalledPlugins } from '@/lib/navhub-api'
+import { fetchInstalledPlugins } from '@/lib/navhub-api/plugins';
 import { SCENE_WORKSPACE_CHANGE_EVENT } from './scene-events'
 import { getActiveTheme, isDarkMode, resetTheme, setActiveTheme } from '@/lib/plugins/theme-runtime'
 import type { ThemeEnsureDeps } from '@/lib/plugins/theme-ensure'

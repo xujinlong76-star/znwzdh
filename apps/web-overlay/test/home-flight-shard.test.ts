@@ -20,7 +20,7 @@ import {
   categoryIndexToStub,
   isCategoryIndexStub,
 } from "../src/lib/modular/category-index";
-import { filterNavigationData, processNavigationData } from "../src/lib/data-loader";
+import { filterNavigationData, getProcessedData, processNavigationData } from "../src/lib/data-loader";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -155,6 +155,19 @@ describe("按需取数的分类与首页条目逐字等值", () => {
   });
 });
 
+describe("脏导航/站点数据降级（首页不因形状异常整页崩）", () => {
+  it("navigationItems 非数组、含 null 节点、site 为 null 时返回空导航与默认配置", () => {
+    const bad = getProcessedData(
+      { navigationItems: [null, { id: "ok", title: "OK", items: [null, item("a1")], subCategories: [null] }] } as never,
+      null as never,
+    );
+    expect(bad.navigationData.navigationItems).toHaveLength(1);
+    expect(bad.navigationData.navigationItems[0].items?.map((x) => x.id)).toEqual(["a1"]);
+    expect(bad.siteData.appearance.theme).toBe("system");
+    expect(getProcessedData({ navigationItems: {} } as never, {} as never).navigationData.navigationItems).toEqual([]);
+  });
+});
+
 describe("服务端分片接线（page.tsx + 路由）", () => {
   it("page.tsx 只把前 initialCategoryLimit 个分类放进 flight，并传 categoryIndex", () => {
     const src = overlayFile("src/app/page.tsx");
@@ -166,13 +179,18 @@ describe("服务端分片接线（page.tsx + 路由）", () => {
     expect(src).toContain("已过期并执行");
   });
 
+  it("首屏 SSR 分类默认 3 个（A-12）：首屏只露 3 组，第 4 组走滚动按需取数", () => {
+    const src = overlayFile("src/app/page.tsx");
+    expect(src).toContain("const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 3;");
+  });
+
   it("按需取数路由支持 ?category=，不存在返回 404，且整包口径不变", () => {
     const src = overlayFile("src/app/api/home/navigation/route.ts");
     expect(src).toContain("searchParams.get('category')");
     expect(src).toContain("loadNavigationCategoryById");
     expect(src).toContain("status: 404");
-    // 无参仍走整包读（生态图谱 / 影院兜底 / 收藏页依赖它）
-    expect(src).toContain("getFileContent(NAVIGATION_PATH)");
+    // 无参仍走整包读（getFileContentWithStatus 含降级标记；生态图谱 / 影院兜底 / 收藏页依赖它）
+    expect(src).toContain("getFileContentWithStatus(NAVIGATION_PATH)");
   });
 
   it("客户端在滚动到视口 / 切工作区 / 应用场景时取数，不在首屏全量取", () => {

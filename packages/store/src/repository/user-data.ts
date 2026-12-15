@@ -21,14 +21,13 @@ import type { UserSettingsRecord } from "./settings.ts";
 import type { UserLlmConfigRecord } from "./llm-config.ts";
 import { genericDeleteDomains } from "../data-inventory.ts";
 import { listWatchEntries } from "./watchlist.ts";
-import { listExamFollows } from "./exam-follows.ts";
 import { listCustomSites, type CustomSiteRecord } from "./custom-sites.ts";
 import { listWantedSearches, type WantedSearchRecord } from "./wanted-searches.ts";
 import { listPublicPagesByOwner, type PublicPage } from "./public-pages.ts";
 // pluginOwnerKey 同时供导出（作者档案按哈希读取）与注销（P0-2 按哈希删档案）使用
 import { getPluginAuthorProfile, pluginOwnerKey, type PluginAuthorProfile } from "./plugins.ts";
 import type { ComparisonSnapshotShare } from "./compare-snapshot-shares.ts";
-import type { ExamFollowRecord, WatchEntryRecord } from "./records.ts";
+import type { WatchEntryRecord } from "./records.ts";
 
 /**
  * LIKE 前缀转义：identity 里可能出现 `_`（GitHub 用户名）或 `%`，
@@ -64,7 +63,6 @@ export const EXPORT_SCHEMA_VERSION = 2;
  */
 export const EXPORT_DOMAIN_LIMITS = {
   watchEntries: 10000,
-  examFollows: 5000,
   customSites: 5000,
   wantedSearches: 5000,
   publicPages: 1000,
@@ -87,30 +85,6 @@ export interface ExportedLlmConfig {
   updatedAt: number;
 }
 
-/**
- * 本机成长快照（U-372 诚实化小步）。
- *
- * 成长档案只存浏览器 localStorage、不回传服务端（见 growth.ts），服务端从不
- * 持有它：服务端导出的这一字段恒为 null，浏览器在下载导出文件时把本机档案
- * 读出来填进同一字段（scope 恒为 "local-only"）。导入端不回写它（见
- * /api/me/import：快照只作备份存档，growthSnapshotIgnored 如实回传）。
- * profile 是本机档案原文（GrowthProfile），供用户在换设备前留档。
- */
-export interface ExportedGrowthSnapshot {
-  /** 快照口径：永远是本机快照，绝不是云端数据 */
-  scope: "local-only";
-  source: "browser-localStorage";
-  note: string;
-  exportedAt: number;
-  level: number;
-  title: string;
-  totalXp: number;
-  streak: number;
-  longestStreak: number;
-  freezeCards: number;
-  profile: unknown;
-}
-
 export interface UserDataExport {
   /** 备份格式版本（导入端向前兼容判别用；见 EXPORT_SCHEMA_VERSION） */
   schemaVersion: number;
@@ -127,11 +101,6 @@ export interface UserDataExport {
   llmConfig: ExportedLlmConfig | null;
   /** 插件星标（导出补齐：原先只有安装记录） */
   pluginStars: Array<{ pluginId: string; slug: string | null; name: string | null; starredAt: number }>;
-  /**
-   * 本机成长快照（U-372 诚实化小步）：服务端恒为 null——成长档案只存本机
-   * localStorage，服务端没有它；浏览器下载导出文件时把本机档案填进这里。
-   */
-  growthSnapshot: ExportedGrowthSnapshot | null;
   /** 用户撰写的插件评价（含正文——这是用户自己的内容，属于数据主权范围） */
   pluginReviews: Array<{
     id: string;
@@ -173,8 +142,6 @@ export interface UserDataExport {
   }>;
   /** 追剧清单（活行；墓碑是同步信号不是资产，不导出） */
   watchEntries: WatchEntryRecord[];
-  /** 考试关注（活行） */
-  examFollows: ExamFollowRecord[];
   /** 用户自定义站点 */
   customSites: CustomSiteRecord[];
   /** 待找（含通知状态） */
@@ -288,9 +255,8 @@ export async function exportUserData(repo: Repository, identity: string): Promis
   // P1-3 补齐域：追剧/考试/自定义站点/待找/公开页/场景投稿与收藏/对照分享/
   // 作者档案/有用票/投稿归属/安装全状态。此前这些域要么不在导出包、要么
   // 清单声明了却没发出（pluginAuthorProfile 漂移），导出「全部数据」名不副实。
-  const [watchEntries, examFollows, customSites, wantedSearches, publicPages, authorProfile] = await Promise.all([
+  const [watchEntries, customSites, wantedSearches, publicPages, authorProfile] = await Promise.all([
     listWatchEntries(repo, identity),
-    listExamFollows(repo, identity),
     listCustomSites(repo, identity),
     listWantedSearches(repo, identity),
     listPublicPagesByOwner(repo, identity),
@@ -363,9 +329,6 @@ export async function exportUserData(repo: Repository, identity: string): Promis
       name: row.name == null ? null : String(row.name),
       starredAt: Number(row.created_at),
     })),
-    // 成长快照：服务端没有本机档案，诚实地置 null；浏览器下载时填本机快照
-    // （见 apps/web-overlay/src/app/me/data/page.tsx handleExport）。
-    growthSnapshot: null,
     pluginReviews: reviewRows.map((row) => ({
       id: String(row.id),
       pluginSlug: row.plugin_slug == null ? null : String(row.plugin_slug),
@@ -423,7 +386,6 @@ export async function exportUserData(repo: Repository, identity: string): Promis
       })),
     ),
     watchEntries: cap("watchEntries", watchEntries),
-    examFollows: cap("examFollows", examFollows),
     customSites: cap("customSites", customSites),
     wantedSearches: cap("wantedSearches", wantedSearches),
     publicPages: cap("publicPages", publicPages),
@@ -504,8 +466,6 @@ export interface UserDataDeletionCounts {
   /** 收藏问答向量行数（P1-1 线A 1b 派生数据）：通用删除循环按 user_id 精确删除 */
   favoriteAskEmbeddings: number;
   watchEntries: number;
-  /** 考试关注行数（U-379） */
-  examFollows: number;
   searchHistory: number;
   events: number;
   profile: number;
@@ -580,7 +540,6 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
       favoriteFolders: await count("SELECT COUNT(*) AS c FROM favorite_folders WHERE user_id = ?", [identity]),
       favoriteAskEmbeddings: await count("SELECT COUNT(*) AS c FROM favorite_ask_embeddings WHERE user_id = ?", [identity]),
       watchEntries: await count("SELECT COUNT(*) AS c FROM watch_entries WHERE user_id = ?", [identity]),
-      examFollows: await count("SELECT COUNT(*) AS c FROM exam_follows WHERE user_id = ?", [identity]),
       searchHistory: await count("SELECT COUNT(*) AS c FROM search_history WHERE user_id = ?", [identity]),
       events: await count("SELECT COUNT(*) AS c FROM events WHERE identity = ?", [identity]),
       profile: await count("SELECT COUNT(*) AS c FROM user_profiles WHERE user_id = ?", [identity]),

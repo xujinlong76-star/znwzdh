@@ -20,11 +20,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { SectionState } from '@/components/user-center/section-state'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
-import {
-  deleteCloudVault,
-  fetchCloudVault,
-  type CloudVaultData,
-} from '@/lib/navhub-api'
+import { deleteCloudVault, fetchCloudVault, type CloudVaultData } from '@/lib/navhub-api/vault'
 import { parseVaultEnvelopeVersion } from '@/lib/vault'
 import {
   AlertTriangle,

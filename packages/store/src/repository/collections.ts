@@ -92,7 +92,7 @@ export async function listCollections(repo: Repository, onlyEnabled = true): Pro
     `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
     `FROM collections c ` +
     `LEFT JOIN collection_items ci ON ci.collection_id = c.id ` +
-    `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL ` +
+    `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL AND s.status <> 'broken' ` +
     `${where} ` +
     `GROUP BY c.id ` +
     `ORDER BY c.sort ASC, c.title ASC`;
@@ -106,7 +106,7 @@ export async function getCollectionBySlug(repo: Repository, slug: string): Promi
     `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
     `FROM collections c ` +
     `LEFT JOIN collection_items ci ON ci.collection_id = c.id ` +
-    `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL ` +
+    `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL AND s.status <> 'broken' ` +
     `WHERE c.slug = ? ` +
     `GROUP BY c.id LIMIT 1`;
   const row = (await repo.raw(sql, [slug]))[0];
@@ -119,7 +119,7 @@ export async function getCollectionById(repo: Repository, id: string): Promise<C
     `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
     `FROM collections c ` +
     `LEFT JOIN collection_items ci ON ci.collection_id = c.id ` +
-    `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL ` +
+    `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL AND s.status <> 'broken' ` +
     `WHERE c.id = ? ` +
     `GROUP BY c.id LIMIT 1`;
   const row = (await repo.raw(sql, [id]))[0];

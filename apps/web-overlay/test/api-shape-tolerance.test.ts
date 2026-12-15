@@ -32,7 +32,13 @@ describe('API 响应数组字段容错（2026-11-25）', () => {
   })
 
   it('插件健康面板的 autoApplied.items 两处都有 ?? []', () => {
-    const s = read('components/plugins/plugin-url-health-panel.tsx')
+    // Wave 3 §6.3 拆分：两处 autoApplied 读取分属批量层与单包操作层，改读拆分后文件并集（计数口径不变）
+    const s = [
+      'components/plugins/plugin-url-health/use-url-health-batch.ts',
+      'components/plugins/plugin-url-health/use-url-health-actions.ts',
+    ]
+      .map((f) => read(f))
+      .join('\n')
     expect((s.match(/\(healRes\.autoApplied\.items \?\? \[\]\)/g) ?? []).length).toBe(2)
   })
 

@@ -12,7 +12,7 @@
  *  4. token 的 scope 决定可调用的工具集合。
  */
 import { createContext, loadConfig } from "@navhub/api";
-import { createMcpHttpServer, mcpHttpOptionsFromEnv } from "./http-server.ts";
+import { createMcpHttpServer, mcpHttpOptionsFromEnv, shutdownMcpHttpServer } from "./http-server.ts";
 import { TOOL_DEFS } from "@navhub/mcp";
 
 const HOST = process.env.NAVHUB_MCP_HTTP_HOST ?? "127.0.0.1";
@@ -48,6 +48,32 @@ async function main() {
     }
     console.error("[navhub-mcp] 工具数：" + TOOL_DEFS.length + "；能力：" + JSON.stringify(ctx.capabilities));
   });
+
+  // 优雅关闭（§6.3）：SIGTERM/SIGINT 时先关传输、等在途工具调用落账，
+  // 再关上下文退出——部署滚动重启不再把在途调用直接掐断。
+  // 第二次信号视为强制退出（运维等不及排空时的逃生口）。
+  let shuttingDown = false;
+  const onSignal = (signal: string) => {
+    if (shuttingDown) {
+      console.error("[navhub-mcp] 再次收到 " + signal + "，强制退出");
+      process.exit(1);
+    }
+    shuttingDown = true;
+    const timeoutMs = Number(process.env.NAVHUB_MCP_SHUTDOWN_TIMEOUT_MS ?? 10_000);
+    console.error("[navhub-mcp] 收到 " + signal + "，开始优雅关闭（排空上限 " + timeoutMs + "ms）");
+    void shutdownMcpHttpServer(server, Number.isFinite(timeoutMs) ? timeoutMs : 10_000)
+      .then(async ({ drained }) => {
+        console.error("[navhub-mcp] HTTP 层已关闭（在途请求" + (drained ? "全部完成" : "超时强关") + "）");
+        await ctx.close();
+        process.exit(0);
+      })
+      .catch((err) => {
+        console.error("[navhub-mcp] 优雅关闭失败：", err);
+        process.exit(1);
+      });
+  };
+  process.on("SIGTERM", () => onSignal("SIGTERM"));
+  process.on("SIGINT", () => onSignal("SIGINT"));
 }
 
 main().catch((err) => {

@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from './browser-storage'
 /**
  * 搜索框 AI 模式的小助手（纯函数，可单测）。
  *
@@ -20,8 +21,8 @@ export const SEARCH_AI_PLACEHOLDER = '问 AI 找站，说一句话…'
  */
 export function readSearchAiMode(): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return false
-    return window.localStorage.getItem(SEARCH_AI_MODE_STORAGE_KEY) === '1'
+    if (typeof window === 'undefined' || !getBrowserStorage()) return false
+    return readRaw(SEARCH_AI_MODE_STORAGE_KEY) === '1'
   } catch {
     return false
   }
@@ -34,9 +35,9 @@ export function readSearchAiMode(): boolean {
  */
 export function writeSearchAiMode(on: boolean): void {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return
-    if (on) window.localStorage.setItem(SEARCH_AI_MODE_STORAGE_KEY, '1')
-    else window.localStorage.removeItem(SEARCH_AI_MODE_STORAGE_KEY)
+    if (typeof window === 'undefined' || !getBrowserStorage()) return
+    if (on) writeRaw(SEARCH_AI_MODE_STORAGE_KEY, '1')
+    else removeRaw(SEARCH_AI_MODE_STORAGE_KEY)
   } catch {
     // 隐私模式等写失败时只影响记忆，不影响本次使用
   }

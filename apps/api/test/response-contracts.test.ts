@@ -40,7 +40,6 @@ import {
   InstalledPluginsResponse,
   LinkHealthOverviewResponse,
   LinkHealthVisibilityResponse,
-  MeExamsSyncResponse,
   MeFavoriteTrashClearResponse,
   MeFavoriteTrashListResponse,
   MeFavoriteTrashPurgeResponse,
@@ -70,7 +69,9 @@ import {
   SearchHistoryRecordResponse,
   SearchHotwordsResponse,
   SearchResponse,
+  SiteAuditScanResponse,
   SiteListResponse,
+  SiteDecisionBatchResponse,
   SitePayload,
   SiteReportCreateResponse,
   SiteReportReviewResponse,
@@ -943,6 +944,16 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     const updated = patched.json();
     expectRoutedContract("PATCH /api/sites/{id}", SitePayload, updated);
     expect(updated.title).toBe("写契约站点（改）");
+
+    const batch = await app.inject({
+      method: "POST",
+      url: "/api/sites/decision-batch",
+      payload: { ids: [writeSiteId, "不存在的站点-id"] },
+    });
+    expect(batch.statusCode).toBe(200);
+    expectRoutedContract("POST /api/sites/decision-batch", SiteDecisionBatchResponse, batch.json());
+    // 不可见/不存在的 id 不出现在 signals 里，不泄露存在性
+    expect(Object.keys(batch.json().signals)).toEqual([writeSiteId]);
   });
 
   it("POST /api/search-history：只记历史、不跑检索", async () => {
@@ -1279,41 +1290,7 @@ describe("写路由真实响应满足契约（状态码 + 形状）", () => {
     expect(deletedBody.removed).toBe(true);
   });
 
-  it("考试关注同步（U-379）：follow 一场 + 增量拉取，响应满足契约", async () => {
-    // 开放模式：自报头即受信身份，与本组其它写路由同一口径（WRITE_HEADERS）；
-    // 与追剧/收藏同步不同：本文件直接跑真实响应，所以不进豁免清单。
-    // 用独立 examId（guokao）且只写 contract-write-user 的行，不碰 ME_IDENTITY 的
-    // 概览断言；成功路径只记同步水位，不写审计/通知，不污染其它用例。
-    const now = Date.now();
-    const synced = await app.inject({
-      method: "POST",
-      url: "/api/me/exams/sync",
-      headers: WRITE_HEADERS,
-      payload: { ops: [{ op: "follow", examId: "guokao", checked: ["准考证打印"], createdAt: now, at: now }] },
-    });
-    expect(synced.statusCode).toBe(200);
-    const syncedBody = synced.json();
-    expectRoutedContract("POST /api/me/exams/sync", MeExamsSyncResponse, syncedBody);
-    expect(syncedBody.ok).toBe(true);
-    expect(syncedBody.applied).toBe(1);
-    expect(syncedBody.items).toHaveLength(1);
-    expect(syncedBody.items[0].examId).toBe("guokao");
-    expect(syncedBody.items[0].checked).toEqual(["准考证打印"]);
-
-    // 用返回的 version 当 since 再拉一次：无新写即 applied=0、增量为空
-    const again = await app.inject({
-      method: "POST",
-      url: "/api/me/exams/sync",
-      headers: WRITE_HEADERS,
-      payload: { ops: [], since: syncedBody.version },
-    });
-    expect(again.statusCode).toBe(200);
-    const againBody = again.json();
-    expectRoutedContract("POST /api/me/exams/sync", MeExamsSyncResponse, againBody, "POST /api/me/exams/sync（增量）");
-    expect(againBody.applied).toBe(0);
-    expect(againBody.items).toEqual([]);
-  });
-
+  
   it("精选专题全链路：建改删 + 条目增改删 + 公开详情", async () => {
     expect(writeSiteId, "前序用例没建出站点").toBeTruthy();
 
@@ -1424,6 +1401,39 @@ describe("链接巡检真实响应满足契约（A10）", () => {
     });
     expect(post.statusCode).toBe(200);
     expectRoutedContract("POST /api/admin/link-health/visibility", LinkHealthVisibilityResponse, post.json());
+  });
+
+  it("空集 null 覆盖率/健康度满足契约（F2：生产方空库回 null，schema 不得拒绝）", () => {
+    const emptyOverview = LinkHealthOverviewResponse.safeParse({
+      ok: true,
+      summary: {
+        totalSites: 0,
+        checkedSites: 0,
+        uncheckedSites: 0,
+        coveragePct: null,
+        brokenCount: 0,
+        failingCount: 0,
+        failThreshold: 3,
+        lastPatrolAt: null,
+      },
+      items: [],
+      total: 0,
+      limit: 50,
+    });
+    expect(emptyOverview.success).toBe(true);
+    const emptyScan = SiteAuditScanResponse.safeParse({
+      ok: true,
+      scanned: 0,
+      summary: {
+        scannedAt: 0,
+        totalSites: 0,
+        activeCount: 0,
+        brokenCount: 0,
+        healthScore: null,
+        issues: [],
+      },
+    });
+    expect(emptyScan.success).toBe(true);
   });
 });
 

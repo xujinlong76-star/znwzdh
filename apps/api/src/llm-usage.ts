@@ -386,7 +386,7 @@ export async function callLlm(
    * 命中仍记一行用量（source=cache、token 0）：大盘要能看见「这次没花钱
    * 是因为缓存」，而不是把命中伪装成一次真实模型调用。
    */
-  const cachePolicy = LLM_RESPONSE_CACHE_POLICIES[opts.scenario];
+  const cachePolicy = Object.hasOwn(LLM_RESPONSE_CACHE_POLICIES, opts.scenario) ? LLM_RESPONSE_CACHE_POLICIES[opts.scenario] : undefined;
   const cache =
     opts.responseCache !== undefined
       ? opts.responseCache
@@ -701,6 +701,15 @@ export async function* callLlmStream(
     { provider: resolved.provider, source: resolved.source },
     ...resolved.fallbacks.map((fb) => ({ provider: fb, source: "fallback" })),
   ];
+  /**
+   * 全候选不可用前置快判：一个候选都跑不了时直接按 config 失败，不进轮换循环。
+   * 与循环尾部的终局错误同一口径，只是把「逐个跳过再抛错」提前成入口判定；
+   * 路由层据此在 reserveLlmQuota 之前就能跳过配额预留（见 ask/copilot 的
+   * llmProviderReadyAny 快判），全候选不可用时零配额 DB 写。
+   */
+  if (!candidates.some(({ provider }) => llmProviderReady(provider))) {
+    throw new LlmError("config", "当前未配置有效的模型 API 密钥");
+  }
   const backoff: LlmBackoffHooks = {
     sleep: opts.backoff?.sleep ?? sleepAbortable,
     random: opts.backoff?.random ?? Math.random,

@@ -91,7 +91,6 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   DERIVED("hotlist_entries", "全网热榜缓存派生数据，恢复后由 hotlist_refresh 任务刷新"),
   DERIVED("hotlist_sources", "热榜源配置随代码/种子派生，恢复后由刷新任务重建"),
   DERIVED("daily_briefs", "每日简报派生组版，恢复后由 daily_brief 任务重新生成"),
-  DERIVED("news_items", "资讯聚合派生数据，恢复后由采集任务刷新"),
   DERIVED("drama_check_states", "追剧检查派生状态，恢复后由 drama 检查任务重算"),
   DERIVED("data_version", "数据版本号机器计数，恢复后由写入路径重新派生递增"),
   DERIVED("query_site_ctr", "query→site CTR 先验聚合派生数据（衰减计数与平滑分），恢复后由 search_ctr_aggregate 任务从 events 增量重算"),
@@ -109,7 +108,6 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   NEVER("user_import_vault_conflict_snapshots", "导入同步冲突快照（密文信封副本），平台冷备绝不携带"),
   NEVER("user_workspace_blobs", USER_EXPORT),
   NEVER("watch_entries", USER_EXPORT),
-  NEVER("exam_follows", USER_EXPORT),
   NEVER("wanted_searches", USER_EXPORT),
   NEVER("search_history", USER_EXPORT),
   NEVER("notifications", USER_EXPORT),
@@ -217,3 +215,4 @@ export const BACKUP_SITE_DERIVED_FIELDS: readonly { field: string; recompute: st
   { field: "weight", recompute: "检索线索聚合重算" },
   { field: "deletedAt", recompute: "回收站行不进冷备（listAllSites 口径），恢复只重建活跃行" },
 ];
+

@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索面板「零结果 / 降级」的判定与出口。
  *
@@ -161,7 +162,9 @@ describe("planSearchPanel：真零结果也必须有出口", () => {
 });
 
 describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
-  const src = overlayFile("src/components/search-palette.tsx");
+  const src = (overlayFile("src/components/search-palette.tsx") + overlayFile("src/hooks/use-search-palette-controller.ts") + overlayFile("src/components/search/search-palette-presentation.tsx"));
+  // 2026-12-07 双面板合体后：竞态守卫（清空/取消/重试/分页）收敛到共享引擎。
+  const engine = overlayFile("src/hooks/use-unified-omnibar.ts");
 
   it("提示块由 planSearchPanel 决定，不再手写矛盾的双重渲染", () => {
     expect(src).toContain("planSearchPanel({");
@@ -180,11 +183,11 @@ describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
 
   it("「加载更多」失败不等于召回池到底（按钮不能因一次网络故障永久消失）", () => {
     // catch 里只能置 moreFailed；置 hasMore=false 就是把「没拉到」说成「没有了」
-    expect(src).toContain("setMoreFailed(true)");
+    expect(engine).toContain("setMoreFailed(true)");
     // 2026-11-20 搜索修复：计数口径改为展示列表 displayHits（弱语义填充不算"已显示"）
     expect(src).toContain("再试一次（已显示 ${displayHits.length} 条）");
     // 精确取 loadMore 的 catch 块：置 hasMore=false 就是把「没拉到」说成「没有了」
-    const moreCatch = src.match(/\.catch\(\(\) => \{[^}]*setMoreFailed\(true\)[^}]*\}\)/)
+    const moreCatch = engine.match(/\.catch\(\(\) => \{[^}]*setMoreFailed\(true\)[^}]*\}\)/)
     expect(moreCatch).not.toBeNull()
     expect(moreCatch?.[0]).not.toContain("setHasMore(false)");
   });
@@ -195,32 +198,35 @@ describe("search-palette 源码：竞态与矛盾文案的回归守卫", () => {
   });
 
   it("新查询会清空旧结果与旧提示（不再让旧结果冒充新查询的答案）", () => {
-    expect(src).toContain("setHits([])");
-    expect(src).toContain("setSuggestions([])");
-    expect(src).toContain("setFallbackHint(undefined)");
-    expect(src).toContain("setDegraded(false)");
+    // 合体后清空在引擎的查询变化重置里：站点结果置 null 即 hits 归零
+    expect(engine).toContain("setSitesResult(null)");
+    expect(engine).toContain("setSuggestions([])");
+    expect(engine).toContain("setFallbackHint(undefined)");
+    expect(engine).toContain("setDegraded(false)");
   });
 
   it("加载更多带取消信号与查询守卫（不再污染分页）", () => {
-    expect(src).toContain("offset: offsetRef.current, categoryId, identity }, controller.signal)");
-    expect(src.match(/activeQueryRef\.current !== q/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(src).toContain("moreAbortRef.current.abort()");
+    expect(engine).toContain("offset: offsetRef.current");
+    expect(engine).toContain("controller.signal");
+    expect(engine.match(/activeQueryRef\.current !== q/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(engine).toContain("moreAbortRef.current.abort()");
   });
 
   it("降级有重试出口（重新发起同一查询）", () => {
-    expect(src).toContain("setRetryToken((n) => n + 1)");
-    expect(src).toContain("retryToken");
+    expect(engine).toContain("setRetryToken((n) => n + 1)");
+    expect(engine).toContain("retryToken");
+    expect(src).toContain("omni.retry()");
   });
 
   it("检索面板接入知识图谱对标方案推荐 (relationHits)", () => {
     expect(src).toContain("relationHits.length > 0");
-    expect(src).toContain("setRelationHits(res.relationHits ?? [])");
+    expect(engine).toContain("setRelationHits(res.relationHits ?? [])");
   });
 });
 
 describe("A11：三处零结果入口共用同一对出口（AI 找站 + 投稿收录）", () => {
   it("首页搜索面板：ai-find 动作唤起抽屉并把完整查询词发过去", () => {
-    const palette = overlayFile("src/components/search-palette.tsx");
+    const palette = (overlayFile("src/components/search-palette.tsx") + overlayFile("src/hooks/use-search-palette-controller.ts") + overlayFile("src/components/search/search-palette-presentation.tsx"));
     expect(palette).toContain("openCopilot({ query: q, source: 'programmatic' })");
     expect(palette).toContain("action.kind === 'ai-find'");
   });
@@ -235,7 +241,7 @@ describe("A11：三处零结果入口共用同一对出口（AI 找站 + 投稿�
   });
 
   it("⌘K 超级搜索：零结果区同一对出口，点开抽屉/跳投稿时先关弹窗", () => {
-    const spotlight = overlayFile("src/components/search/spotlight-modal.tsx");
+    const spotlight = (overlayFile("src/components/search/spotlight-modal.tsx") + overlayFile("src/hooks/use-spotlight-controller.ts") + overlayFile("src/components/search/spotlight-presentation.tsx"));
     expect(spotlight).toContain("openCopilot({ query: query.trim(), source: 'spotlight' })");
     expect(spotlight).toContain("submitPrefillHref(query.trim())");
   });

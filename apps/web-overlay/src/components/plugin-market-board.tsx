@@ -1,29 +1,53 @@
 'use client'
 
 /**
- * 插件市场首页的客户端岛（策展画廊式 Hero + 两层轻盈导航 + 插件卡片网格 + 速览抽屉与安装弹窗）。
+ * 插件市场首页的客户端岛（hero + 筛选 + 插件卡片网格 + 弹窗）。
  *
- * 2026-12-14 深度视觉与交互升级：
- *   - 首屏减负：右上角 6 按钮墙收敛为「AI 生成插件」主按钮 +「发布插件」次按钮 +「我的管家 ▾」下拉菜单，
- *     副标题精简并配备绿色盾牌信任条（纯声明式 JSON · 无可执行代码 · 安装前可预览）；
- *   - 五层变两层导航：无边框底线式垂类 Tab + 整合搜索框（点击或按 `/` 弹出热门标签 Popover，
- *     已选标签直接内嵌搜索框内不撑出第 3 行）+ 统一命名为「网址包」的类型下拉与排序；
- *   - URL 双向同步：离散筛选（垂类/类型/标签/排序/星标）走 pushState 保留浏览器后退栈，
- *     搜索输入走 150ms 防抖 replaceState，无损保留 utm_source 等外部参数与 #hash；
- *   - 速览抽屉闭环：150ms 悬浮静默预取 + 5 分钟 TTL 缓存 + 右侧三态级联勾选按需安装。
+ * 为什么拆（Batch E，2026-10-21）：插件卡片的 `/marketplace/{slug}` 内链
+ * 必须进 **SSR HTML**。改版前整页是客户端组件、useEffect 取数，link-graph
+ * 实测当时 64 个插件详情页 100% 孤岛。现在服务端 page 取数经 props 下发，
+ * 首帧渲染即 SSR（与 tags / collections 家族同构）。
+ *
+ * 三种插件形态（全部为声明式 JSON，经 @navhub/core 契约校验，零任意代码执行）：
+ *   - site-pack        网站包：站点 + 分类 + 标签
+ *   - workspace-preset 工作台预设：Bento 看板与模块组合
+ *   - theme            主题：强调色 + 设计 token
+ *
+ * 数据统一走 /api/hub BFF（见 lib/navhub-api.ts），中枢不可用时降级提示 + 重试。
+ * 卡片与安装确认弹窗复用 components/plugins/**（与详情页同一套交互）：
+ * 列表页不挂载工作台状态机，workspace-preset 确认后暂存，由 /custom 画布消费。
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
-import { fetchPlugins, installPlugin, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins'
 import { getIdentity } from '@/lib/identity'
+import { useLatestAbortController } from '@/lib/use-abort-signal'
 import { PluginCard } from '@/components/plugins/plugin-card'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
 import { applyMarketplaceListLoad, mergeSilentSync, shouldSilentSyncFirstLoad, type MarketplaceFilterSet, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
+import dynamic from 'next/dynamic'
+
+const PluginInstallModal = dynamic(
+  () => import('@/components/plugins/plugin-install-modal').then((m) => m.PluginInstallModal),
+  { ssr: false }
+)
+const PluginTapsModal = dynamic(
+  () => import('@/components/plugins/plugin-taps-modal').then((m) => m.PluginTapsModal),
+  { ssr: false }
+)
+const AiPluginStudioModal = dynamic(
+  () => import('@/components/plugins/ai-plugin-studio-modal').then((m) => m.AiPluginStudioModal),
+  { ssr: false }
+)
+const MarketplaceLocalPacksSection = dynamic(
+  () => import('@/components/plugins/marketplace-local-packs-section').then((m) => m.MarketplaceLocalPacksSection),
+  { ssr: false, loading: () => null }
+)
 import { stageWorkspacePreset } from '@/lib/plugins/preset-staging'
 import { rankingMetric } from '@/lib/plugins/marketplace-rankings'
 import {
@@ -36,29 +60,13 @@ import {
   type MarketplaceSort,
 } from '@/lib/plugins/marketplace-filters'
 import {
-  PLUGIN_DOMAIN_LIST,
-  PLUGIN_DOMAIN_THEMES,
-  inferPluginDomain,
-  type PluginDomain,
-} from '@/lib/plugins/plugin-domain-theme'
-import { usePluginManifest } from '@/lib/plugins/use-plugin-manifest'
-import type { PluginInstallSelection } from '@/lib/plugins/plugin-selection-utils'
-import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
-import {
   ArrowLeft,
-  Check,
-  ChevronDown,
   Crown,
   Flame,
-  Hash,
   Loader2,
   PackageCheck,
-  Plus,
   Radio,
-  RotateCcw,
   Search,
-  ShieldCheck,
   Sparkles,
   Star,
   Store,
@@ -68,34 +76,18 @@ import {
   X,
 } from 'lucide-react'
 
-const PluginInstallModal = dynamic(
-  () => import('@/components/plugins/plugin-install-modal').then((m) => m.PluginInstallModal),
-  { ssr: false },
-)
-const PluginQuickViewDrawer = dynamic(
-  () => import('@/components/plugins/plugin-quick-view-drawer').then((m) => m.PluginQuickViewDrawer),
-  { ssr: false },
-)
-const PluginTapsModal = dynamic(
-  () => import('@/components/plugins/plugin-taps-modal').then((m) => m.PluginTapsModal),
-  { ssr: false },
-)
-const AiPluginStudioModal = dynamic(
-  () => import('@/components/plugins/ai-plugin-studio-modal').then((m) => m.AiPluginStudioModal),
-  { ssr: false },
-)
-const MarketplaceLocalPacksSection = dynamic(
-  () => import('@/components/plugins/marketplace-local-packs-section').then((m) => m.MarketplaceLocalPacksSection),
-  { ssr: false, loading: () => null },
-)
+const PAGE_SIZE = 24
 
-const PAGE_SIZE = 48
-
-// WCAG 2.4.7：所有 Hero 按钮显式补回 solid 2px 焦点框，合并掉 shadcn Button 基底的 focus-visible:outline-none
+// P2-8：hero 6 按钮是 shadcn Button，基底自带 focus-visible:outline-none，
+// 会盖掉 globals.css 里 :focus-visible 的 2px solid 焦点框（WCAG 2.4.7，
+// Tab 到这 6 个最显眼的入口时键盘用户看不见焦点）。这里显式补回与跳链 /
+// 胶囊一致的 solid 2px 焦点框；经 twMerge（cn）实测，outline-solid 会把
+// 基底的 outline-none 从最终 class 里合并掉，不是简单叠加。
 const HERO_BUTTON_FOCUS_VISIBLE =
   'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2'
 
-// 排序退化注明文案：按退化键分四档，只说当前列表里该排序自己的键
+// 排序退化注明文案：按退化键分四档，只说当前列表里该排序自己的键。
+// install/star/review 各只提一键；trending 的键是四项全 0 才注明，故四项并提。
 const SORT_DEGENERATE_NOTE: Record<CountSortDegenerateKind, string> = {
   install: '当前列表中安装量均为 0，安装最多排序结果与最新发布一致',
   star: '当前列表中星标均为 0，星标最多排序结果与最新发布一致',
@@ -103,56 +95,69 @@ const SORT_DEGENERATE_NOTE: Record<CountSortDegenerateKind, string> = {
   trending: '当前列表中安装量、星标、评价与举报均为 0，飙升排序结果与最新发布一致',
 }
 
-// 兼容导出：按当前筛选条件反推专题 id
+// 专题胶囊的 q 必须在种子数据上命中 > 0（listPlugins 按名称 / 简介 / slug / 清单
+// 内容子串匹配；命中数为 0 的胶囊点开即空列表，是死入口）。守卫见 apps/api/test/seed-plugins.test.ts
+// 「专题胶囊」describe；改 q 前先实测命中数。2026-11-17 B 批复核：q '武器库' 实测 0 命中
+// （只剩 2026-11-15 已卸载网址包「前端武器库」的名字残留），改为 '极客'（实测 13 命中）。
 const TOPIC_COLLECTIONS = [
-  { id: 'all', title: '全部精选' },
+  { id: 'all', title: '全部插件', icon: '🌐' },
   { id: 'trending', title: '🔥 飙升榜', sort: 'trending' },
-  { id: 'site-pack', title: '网址包', kind: 'site-pack' },
-  { id: 'search', title: '快捷直达引擎', kind: 'search-pack' },
-  { id: 'devops', title: '生产力工作台', kind: 'workspace-preset' },
-  { id: 'theme', title: '赛博与暗黑美学', kind: 'theme' },
-  { id: 'bundle', title: '精选组合包', kind: 'bundle' },
+  { id: 'geek', title: '🚀 极客全栈装备', q: '极客' },
+  { id: 'search', title: '🔍 快捷直达引擎', kind: 'search-pack' },
+  { id: 'devops', title: '📊 生产力工作台', kind: 'workspace-preset' },
+  { id: 'theme', title: '🎨 赛博与暗黑美学', kind: 'theme' },
 ] as const
 
+/**
+ * 按当前筛选条件反推应高亮的专题 id：搜索词优先，其次是类型，再次是排序。
+ * @param kind 当前插件类型筛选
+ * @param q 当前搜索词
+ * @param sort 当前排序
+ * @returns 匹配到的专题 id；匹配不到返回空串
+ */
 export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceSort): string {
   if (q) {
+    const qTopic = TOPIC_COLLECTIONS.find((t) => 'q' in t && t.q === q)
+    if (qTopic && (!('kind' in qTopic) || qTopic.kind === kind)) {
+      return qTopic.id
+    }
     return ''
   }
+
   if (kind) {
-    const kindTopic = TOPIC_COLLECTIONS.find((t) => 'kind' in t && t.kind === kind)
-    if (kindTopic) return kindTopic.id
+    const kindTopic = TOPIC_COLLECTIONS.find((t) => 'kind' in t && t.kind === kind && !('q' in t))
+    if (kindTopic) {
+      return kindTopic.id
+    }
     return ''
   }
-  if (sort === 'trending') return 'trending'
+
+  if (sort === 'trending') {
+    return 'trending'
+  }
+
   return 'all'
 }
 
-/** 全局统一命名：site-pack 一律称作「网址包」（消除网站包/网址包混用） */
 const KIND_LABELS: Record<string, string> = {
-  'site-pack': '网址包',
+  'site-pack': '网站包',
   'workspace-preset': '工作台预设',
   theme: '主题',
   'search-pack': '搜索引擎包',
   bundle: '组合包',
 }
 
-// 热门标签：与种子目录真实标签对齐，并和动态提取的高频标签融合
-const HOT_TAGS = ['AI', '开源', '大模型', '出海', 'HomeLab', '主题', '工作台', '组合包', '深色', '搜索', '生活'] as const
-
-const DOMAIN_TABS: Array<{ id: 'all' | PluginDomain; label: string }> = [
-  { id: 'all', label: '全部精选' },
-  ...PLUGIN_DOMAIN_LIST.map((id) => ({ id, label: PLUGIN_DOMAIN_THEMES[id].label })),
-]
-
-type UrlSyncIntent = 'none' | 'push' | 'replace'
+// 热门标签：种子目录真实存在的标签（R2A-2）。旧 7 枚是写死文案，在种子里
+// 根本不存在，点开全部返回 0；现每枚都命中真实插件，点击走 q='#tag' 的真实标签查询（R2A-1）。
+// 标签云与 0 结果空态共用同一份，避免两处各写一套 drift。
+const HOT_TAGS = ['主题', '组合包', '深色', '工作台', '搜索', 'AI', '生活'] as const
 
 interface PluginMarketBoardProps {
   /** 服务端取的默认视图主列表；null = 服务端没取到，挂载后由既有 effect 客户端取数 */
   initialItems: HubPluginItem[] | null
   initialTotal: number
-  /** 服务端在截断 SSR 48 项前算出的全量垂类计数（避免首屏 Tab 合计 48 与总数 77 打架） */
-  initialDomainCounts?: Record<'all' | PluginDomain, number> | null
-  /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框 */
+  /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框，禁用 JS
+   * 也能看到当前筛选；同时是非受控输入的 defaultValue，避免水合前后不一致 */
   initialQ?: string
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: HubPluginItem[] | null
@@ -163,124 +168,81 @@ interface PluginMarketBoardProps {
   } | null
 }
 
-function areStringArraysEqual(a: string[], b: string[]): boolean {
-  if (a.length !== b.length) return false
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) return false
-  }
-  return true
-}
-
+/**
+ * 插件市场主板：插件列表、类型与搜索筛选、星标筛选、三榜排行与加载更多。
+ * 筛选只改写地址栏（replaceState），刷新后仍能还原条件；取数失败不写空兜底。
+ * @param initialItems 服务端直出的首屏插件
+ * @param initialTotal 插件总数
+ * @param initialFeatured 精选插件
+ * @param initialRankings 各榜单排行
+ * @param initialQ 初始搜索词
+ * @returns 插件市场整页
+ */
 export function PluginMarketBoard({
   initialItems,
   initialTotal,
-  initialDomainCounts = null,
   initialFeatured,
   initialRankings,
   initialQ = '',
 }: PluginMarketBoardProps) {
+  const router = useRouter()
   const identity = useMemo(() => getIdentity(), [])
+  // 列表三态（loading / error / empty）共用一份快照：取数失败时不写空兜底
+  // （见 applyMarketplaceListLoad），首屏失败改立 loadFailed，由失败态接管列表区。
   const [list, setList] = useState<MarketplaceListSnapshot<HubPluginItem>>({
     items: initialItems ?? [],
     total: initialTotal,
     loadFailed: false,
   })
+  // 服务端给了数据就不进骨架屏（SSR 直出卡片）；没给才 loading
   const [loading, setLoading] = useState(initialItems === null)
   const [loadingMore, setLoadingMore] = useState(false)
+  // 本地可见数：SSR 全量直出保 SEO 内链，手机端先露 24 张、点加载更多再展开
+  // （2026-12-12 实测 77 个一页全出无分页）。筛选变化时在 load 入口重置。
+  const [visibleCount, setVisibleCount] = useState(24)
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
-
   const [kind, setKind] = useState('')
-  const [domainTab, setDomainTab] = useState<'all' | PluginDomain>('all')
-  const [selectedTags, setSelectedTags] = useState<string[]>([])
   const [sort, setSort] = useState<MarketplaceSort>(DEFAULT_MARKETPLACE_SORT)
-  // 星标筛选（F-2）：与地址栏 ?starred=1 双向同步
+  // 星标筛选（F-2）：只看调用方已星标的插件，走 /api/plugins?starred=true，
+  // 与地址栏 ?starred=1 双向同步；无身份时服务端返回空页，不退回全量。
   const [starredOnly, setStarredOnly] = useState(false)
   const [qInput, setQInput] = useState(initialQ)
-
-  // 非受控输入 + ref：水合前用户敲的字不会被清空，同时支持程序化写回
+  // 搜索框是非受控输入（defaultValue + ref）：受控输入在水合时会把水合前
+  // 用户已敲进框里的文字按 state（''）抹掉，回车也因处理器尚未挂载而丢失，
+  // 导致「输入了、回车了，地址栏却没有 ?q=」。非受控输入的水合不碰 DOM 值，
+  // 程序化改值（清空/标签/专题/地址栏同步）统一走 setSearchInput 写回 DOM。
   const searchInputRef = useRef<HTMLInputElement>(null)
   const setSearchInput = useCallback((value: string) => {
     setQInput(value)
     if (searchInputRef.current) searchInputRef.current.value = value
   }, [])
-
-  // q 必须在 resolveActiveTopicId 之前声明（防止 TDZ，见 marketplace-visual.test.ts）
+  // 两份查询串：qInput 跟着输入法即时走，q 是 150ms 防抖后的生效值。
+  // 声明顺序很关键——activeTopicId 会立刻读 q，把 q 放到后面就是 TDZ
+  // （ReferenceError: Cannot access 'q' before initialization，整页被 error boundary 接走）。
   const [q, setQ] = useState(initialQ)
-  const qDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const urlSyncIntentRef = useRef<UrlSyncIntent>('none')
 
   useEffect(() => {
-    if (qDebounceTimerRef.current) clearTimeout(qDebounceTimerRef.current)
-    qDebounceTimerRef.current = setTimeout(() => {
-      qDebounceTimerRef.current = null
-      const trimmed = qInput.trim()
-      setQ((prev) => {
-        if (prev !== trimmed) {
-          urlSyncIntentRef.current = 'replace'
-        }
-        return trimmed
-      })
+    const timer = setTimeout(() => {
+      setQ(qInput.trim())
     }, 150)
-    return () => {
-      if (qDebounceTimerRef.current) {
-        clearTimeout(qDebounceTimerRef.current)
-        qDebounceTimerRef.current = null
-      }
-    }
+    return () => clearTimeout(timer)
   }, [qInput])
 
   const activeTopicId = useMemo(
-    () => (starredOnly || domainTab !== 'all' ? '' : resolveActiveTopicId(kind, q, sort)),
-    [kind, q, sort, starredOnly, domainTab],
+    () => (starredOnly ? '' : resolveActiveTopicId(kind, q, sort)),
+    [kind, q, sort, starredOnly],
   )
-
-  // 下拉菜单与热门标签浮层状态
-  const [managerMenuOpen, setManagerMenuOpen] = useState(false)
-  const managerMenuRef = useRef<HTMLDivElement>(null)
-  const [tagPopoverOpen, setTagPopoverOpen] = useState(false)
-  const searchBoxRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
-      const target = e.target as Node
-      if (managerMenuRef.current && !managerMenuRef.current.contains(target)) {
-        setManagerMenuOpen(false)
-      }
-      if (searchBoxRef.current && !searchBoxRef.current.contains(target)) {
-        setTagPopoverOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    return () => document.removeEventListener('mousedown', onPointerDown)
-  }, [])
-
-  // 全局 "/" 快捷键：聚焦搜索框并呼出热门标签联想浮层；Esc 收起菜单/浮层
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setManagerMenuOpen(false)
-        setTagPopoverOpen(false)
-        return
-      }
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
-      const target = e.target as HTMLElement | null
-      const isTypingField =
-        target &&
-        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
-      if (!isTypingField) {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-        setTagPopoverOpen(true)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
 
   const [filtersReady, setFiltersReady] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
 
-  // 星标/安装补丁世代守卫
+  // 星标/安装补丁世代守卫：patchItem 只在卡片切换成功后触发，比任何在途
+  // load() 的快照都新；旧快照落地时须把已补丁条目写回新值，否则旧 starred
+  // 经卡片 prop 同步 effect 把刚切换的状态翻回去（与详情页 loadDetail
+  // 同款竞态）。只覆盖“补丁晚于快照发出”的条目：补丁早于快照发出的，
+  // 快照本身已含服务端新值，不覆盖、不挡跨端改动。
+  // 每条补丁附带 patchSeq 按 slug 记世代；合并只写回 starred/starCount/
+  // installed/installedVersion/installCount 五个补丁字段，其余字段留快照新值。
   const patchedItemsRef = useRef(new Map<string, { item: HubPluginItem; seq: number }>())
   const patchSeqRef = useRef(0)
   const overlayPatched = useCallback((items: HubPluginItem[], patchSeqAtIssue: number): HubPluginItem[] => {
@@ -293,22 +255,12 @@ export function PluginMarketBoard({
       if (!entry || entry.seq <= patchSeqAtIssue) return p
       changed = true
       const u = entry.item
-      return {
-        ...p,
-        starred: u.starred,
-        starCount: u.starCount,
-        installed: u.installed,
-        installedVersion: u.installedVersion,
-        installCount: u.installCount,
-      }
+      return { ...p, starred: u.starred, starCount: u.starCount, installed: u.installed, installedVersion: u.installedVersion, installCount: u.installCount }
     })
     return changed ? next : items
   }, [])
-
   const [installTarget, setInstallTarget] = useState<HubPluginItem | null>(null)
   const [installMode, setInstallMode] = useState<'install' | 'uninstall' | 'upgrade'>('install')
-  const [previewPluginId, setPreviewPluginId] = useState<string | null>(null)
-  const [drawerInstallingId, setDrawerInstallingId] = useState<string | null>(null)
 
   const handleOpenInstallModal = useCallback(
     (plugin: HubPluginItem, mode: 'install' | 'uninstall' | 'upgrade' = 'install') => {
@@ -317,11 +269,6 @@ export function PluginMarketBoard({
     },
     [],
   )
-
-  const handleOpenQuickPreview = useCallback((plugin: HubPluginItem) => {
-    setPreviewPluginId(plugin.id)
-  }, [])
-
   const [tapsModalOpen, setTapsModalOpen] = useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
   const [featured, setFeatured] = useState<HubPluginItem[]>(initialFeatured ?? [])
@@ -330,20 +277,27 @@ export function PluginMarketBoard({
     rating: HubPluginItem[]
     fresh: HubPluginItem[]
   }>(initialRankings ?? { popular: [], rating: [], fresh: [] })
+
+  // 0 结果空态的相关插件（K18）：有筛选且 0 命中时取 3 个热门插件作下一步；
+  // 取数失败静默为空，不挡主空态。
   const [related, setRelated] = useState<HubPluginItem[]>([])
 
+  // 首帧筛选快照（地址栏解析值）：首载静默同步只在筛选未变时成立，
+  // 用户抢在首载 effect 前改了筛选就必须走替换加载（见
+  // shouldSilentSyncFirstLoad）。popstate 不更新快照——后退/前进是
+  // 新的筛选意图，同样不该被静默合并吞掉。
   const initialFiltersRef = useRef<MarketplaceFilterSet | null>(null)
+  // 最新筛选（每次渲染刷新）：在途静默同步落地时凭此识别筛选是否已变，
+  // 变了就丢弃静默结果——否则它会把总数改回未筛选口径（列表已是筛选
+  // 结果、计数却说「共 4 个」）。
   const latestFiltersRef = useRef<MarketplaceFilterSet>({ kind, q, sort, starred: starredOnly })
   latestFiltersRef.current = { kind, q, sort, starred: starredOnly }
 
-  // 首次进入从地址栏恢复筛选；监听 popstate 双向同步前进/后退
+  // 统一搜索会深链到 /marketplace?q=...，首次进入必须先从地址栏恢复筛选；
+  // 监听 popstate 让浏览器前进/后退也能回到同一组条件。
   useEffect(() => {
+    // 把地址栏筛选条件同步到 state；首次挂载认领水合前用户已敲进搜索框的文字
     const syncFromUrl = (adoptDomValue: boolean) => {
-      if (qDebounceTimerRef.current) {
-        clearTimeout(qDebounceTimerRef.current)
-        qDebounceTimerRef.current = null
-      }
-      urlSyncIntentRef.current = 'none'
       const parsed = parseMarketplaceFilters(window.location.search)
       if (adoptDomValue && initialFiltersRef.current === null) {
         initialFiltersRef.current = {
@@ -353,14 +307,18 @@ export function PluginMarketBoard({
           starred: parsed.starred,
         }
       }
+      // 先读 DOM 再覆盖：水合前用户敲的字还留在框里，setSearchInput 会按
+      // 地址栏把它覆盖掉，读晚了就再也拿不回来（实测：读在覆盖后恒为 ''）。
       const domValue = adoptDomValue ? (searchInputRef.current?.value.trim() ?? '') : ''
       setKind(parsed.kind)
-      setDomainTab(parsed.domain || 'all')
-      setSelectedTags(parsed.tags ?? [])
       setQ(parsed.q)
       setSearchInput(parsed.q)
       setSort(parsed.sort)
       setStarredOnly(parsed.starred)
+      // 水合前用户已敲进框里的文字不会进 state（处理器尚未挂载），但非受控
+      // 输入的 DOM 值还留着：首次挂载认领它（用户最新意图优先于地址栏），
+      // 否则水合一完成文字就被地址栏同步抹掉。popstate 不认领——后退/前进
+      // 必须回到地址栏那组条件，框里残留的旧文字不能反客为主。
       if (domValue && domValue !== parsed.q) {
         setSearchInput(domValue)
         setQ(domValue)
@@ -368,49 +326,41 @@ export function PluginMarketBoard({
     }
     syncFromUrl(true)
     setFiltersReady(true)
+    // 浏览器前进/后退时按地址栏重新同步筛选，不认领输入框残留的旧文字
     const onPopState = () => syncFromUrl(false)
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [setSearchInput])
 
-  // 将筛选状态写回浏览器地址栏：离散筛选用 pushState，搜索输入用 replaceState，保留 utm_source 与 #hash
+  // 筛选变化只改写地址栏（replaceState），避免每次输入都触发一次服务端导航；
+  // 刷新/复制链接后仍能还原条件。默认排序不落参数，保持 /marketplace 干净。
   useEffect(() => {
     if (!filtersReady) return
-    const intent = urlSyncIntentRef.current
-    const nextSearch = buildMarketplaceQuery(
-      {
-        kind,
-        q,
-        sort,
-        starred: starredOnly,
-        domain: domainTab === 'all' ? '' : domainTab,
-        tags: selectedTags,
-      },
-      window.location.search,
-    )
-    const nextUrl = window.location.pathname + nextSearch + window.location.hash
-    const currentUrl = window.location.pathname + window.location.search + window.location.hash
-    urlSyncIntentRef.current = 'none'
-    if (nextUrl === currentUrl) return
-    if (intent === 'push') {
-      window.history.pushState(window.history.state, '', nextUrl)
-    } else {
-      window.history.replaceState(window.history.state, '', nextUrl)
+    const next =
+      window.location.pathname +
+      buildMarketplaceQuery({ kind, q, sort, starred: starredOnly }) +
+      window.location.hash
+    const current = window.location.pathname + window.location.search + window.location.hash
+    if (next !== current) {
+      window.history.replaceState(window.history.state, '', next)
     }
-  }, [filtersReady, kind, domainTab, selectedTags, q, sort, starredOnly])
+  }, [filtersReady, kind, q, sort, starredOnly])
 
-  // 若激活垂类 Tab 或多选标签，客户端拉大页尺寸（100）以确保垂类过滤覆盖完整目录
-  const needsClientFacetFilter = domainTab !== 'all' || selectedTags.length > 0
+  // 新一轮 load 先掐断上一轮在途请求，旧结果不许覆盖新一轮列表
+  const nextLoadController = useLatestAbortController()
 
   const load = useCallback(
     async (offset: number, append: boolean, silent = false) => {
+      const ctrl = nextLoadController()
+      // 记下发出时的补丁世代：resolve 时若有卡片补丁晚于此次发出，旧快照不得覆盖已补丁条目（见 overlayPatched）
       const patchSeqAtIssue = patchSeqRef.current
       if (!silent) {
         if (append) setLoadingMore(true)
         else setLoading(true)
-        if (!append) setNotice(null)
+        if (!append) { setNotice(null); setVisibleCount(24) }
       }
       let failed = false
+      // 取数降级时记失败并提示；静默同步不弹提示
       const onDegraded = (error: unknown) => {
         failed = true
         if (!silent) setNotice(describeDegrade(error, '插件市场'))
@@ -421,12 +371,23 @@ export function PluginMarketBoard({
           q: q || undefined,
           sort,
           starred: starredOnly || undefined,
+          // 静默同步要覆盖 SSR 已种的全量（默认 77 项），只取 24 项会让
+          // 25 项之后的已装/星标态永远补不上；上限 100 是 /api/plugins
+          // 的服务端硬限制，超了会被静默截断，合并仍只写回取回的部分。
           limit: silent ? Math.max(PAGE_SIZE, initialItems?.length ?? 0) : PAGE_SIZE,
           offset,
-        },
-        onDegraded,
-      )
+        }, onDegraded, ctrl.signal)
+      if (ctrl.signal.aborted) return // 已被新一轮 load 取消：整段丢弃，loading 态归新一轮管
+      // 追加页失败时 res 是降级兜底（items 空、total 0），不能拿它覆盖现有状态：
+      // 一次瞬间故障会把「共 N 个」改成 0、加载更多按钮随之消失，后面的页再也到不了，
+      // 而列表里明明还留着前面那些插件。失败就保持原样，让用户重试。
+      // 静默同步失败同理：不能用空兜底把 SSR 首帧抹掉。
+      // 首屏失败同理：不写空兜底，改立 loadFailed，由失败态接管列表区（P1-2）。
+      // 静默成功走合并（silentMerge）而非替换：SSR 已种全量，替换会把列表
+      // 闪成一页（83→30 张卡），且与水合抢跑会抛 React #418。
       setList((prev) => {
+        // 静默同步在途时筛选已变：这份结果是旧筛选口径，丢弃（筛选
+        // 变化自己会触发替换加载），否则总数会被改回未筛选口径。
         if (
           silent &&
           !shouldSilentSyncFirstLoad(
@@ -440,20 +401,24 @@ export function PluginMarketBoard({
         const items = overlayPatched(next.items, patchSeqAtIssue)
         return items === next.items ? next : { ...next, items }
       })
-      if (!silent) {
-        if (append) setLoadingMore(false)
-        else setLoading(false)
-      }
+      if (!silent) { if (append) setLoadingMore(false); else setLoading(false) }
     },
-    [kind, q, sort, starredOnly, overlayPatched, initialItems, needsClientFacetFilter],
+    [kind, q, sort, starredOnly, overlayPatched, initialItems, nextLoadController],
   )
 
+  // 首帧用服务端数据，但 SSR 拿不到浏览器的匿名身份：挂载后静默重取一次
+  // （带身份），只补已装/星标态，不动 loading、不闪骨架——否则刷新后装过
+  // 的插件又显示「安装」。无服务端数据时走正常加载（骨架 + 失败提示）。
+  // 筛选/排序/搜索变化会改 load 身份触发重取，reloadToken 同理。
   const skipFirstLoad = useRef(initialItems !== null)
 
   useEffect(() => {
     if (!filtersReady) return
     if (skipFirstLoad.current) {
       skipFirstLoad.current = false
+      // 静默同步只补身份态，前提是 SSR 种子与当前筛选一致；用户抢在
+      // 首载前改了筛选（移动端冷启动点选类型实测），合并语义会把
+      // 筛选结果吞掉、列表停在未筛选种子上，必须改走替换加载。
       const silent = shouldSilentSyncFirstLoad(initialFiltersRef.current, {
         kind,
         q,
@@ -466,52 +431,10 @@ export function PluginMarketBoard({
     void load(0, false)
   }, [load, filtersReady, reloadToken])
 
-  // 当用户切换垂类 Tab 或选择热门标签时，若本地尚未拉满全量目录（例如首屏仅 SSR 了 48/77），
-  // 自动在后台补拉剩余页，确保垂类视图与计数 100% 完整无遗漏。
-  useEffect(() => {
-    if (!filtersReady || !needsClientFacetFilter) return
-    if (loading || loadingMore || list.loadFailed) return
-    if (list.items.length > 0 && list.items.length < list.total) {
-      void load(list.items.length, true)
-    }
-  }, [filtersReady, needsClientFacetFilter, loading, loadingMore, list.loadFailed, list.items.length, list.total, load])
-
   const reload = useCallback(() => setReloadToken((n) => n + 1), [])
 
-  const pushKind = useCallback((nextKind: string) => {
-    urlSyncIntentRef.current = 'push'
-    setKind(nextKind)
-  }, [])
-
-  const pushDomainTab = useCallback((nextDomain: 'all' | PluginDomain) => {
-    urlSyncIntentRef.current = 'push'
-    setDomainTab(nextDomain)
-  }, [])
-
-  const pushSort = useCallback((nextSort: MarketplaceSort) => {
-    urlSyncIntentRef.current = 'push'
-    setSort(nextSort)
-  }, [])
-
-  const toggleStarredOnly = useCallback(() => {
-    urlSyncIntentRef.current = 'push'
-    setStarredOnly((v) => !v)
-  }, [])
-
-  const toggleTag = useCallback((tag: string) => {
-    urlSyncIntentRef.current = 'push'
-    setSelectedTags((prev) => {
-      const exists = prev.includes(tag)
-      const next = exists ? prev.filter((t) => t !== tag) : [...prev, tag]
-      return areStringArraysEqual(prev, next) ? prev : next
-    })
-  }, [])
-
   const resetFilters = useCallback(() => {
-    urlSyncIntentRef.current = 'push'
     setKind('')
-    setDomainTab('all')
-    setSelectedTags([])
     setQ('')
     setSearchInput('')
     setSort(DEFAULT_MARKETPLACE_SORT)
@@ -519,37 +442,12 @@ export function PluginMarketBoard({
   }, [setSearchInput])
 
   const clearSearch = useCallback(() => {
-    urlSyncIntentRef.current = 'replace'
     setQ('')
     setSearchInput('')
   }, [setSearchInput])
 
-  // 保留 handleTopicClick 与 P2-14 契约一致（all 分支回 DEFAULT_MARKETPLACE_SORT）
-  const handleTopicClick = (topic: (typeof TOPIC_COLLECTIONS)[number]) => {
-    urlSyncIntentRef.current = 'push'
-    setStarredOnly(false)
-    setDomainTab('all')
-    if (topic.id === 'all') {
-      setKind('')
-      setSelectedTags([])
-      setQ('')
-      setSearchInput('')
-      setSort(DEFAULT_MARKETPLACE_SORT)
-    } else if (topic.id === 'trending') {
-      setKind('')
-      setQ('')
-      setSearchInput('')
-      setSort('trending')
-    } else {
-      if ('kind' in topic && topic.kind) setKind(topic.kind)
-      else setKind('')
-      setQ('')
-      setSearchInput('')
-      setSort(DEFAULT_MARKETPLACE_SORT)
-    }
-  }
-
   const patchItem = useCallback((updated: HubPluginItem) => {
+    // 记下补丁并递增世代：在途 load() 的旧快照落地时凭此识别、不得覆盖。
     patchSeqRef.current += 1
     patchedItemsRef.current.set(updated.slug, { item: updated, seq: patchSeqRef.current })
     setList((prev) => ({
@@ -560,205 +458,79 @@ export function PluginMarketBoard({
     setRelated((prev) => prev.map((p) => (p.slug === updated.slug ? { ...p, ...updated } : p)))
   }, [])
 
-  const hasFilter = Boolean(q || kind || starredOnly || domainTab !== 'all' || selectedTags.length > 0)
+  const hasFilter = Boolean(q || kind || starredOnly)
 
-  // 计算各垂类 Tab 的数量：无筛选且尚未拉满全量时优先用服务端全量口径（77 项），拉满或筛选后实时计算
-  const domainCounts = useMemo(() => {
-    const serverFilterActive = Boolean(q || kind || starredOnly)
-    if (
-      !serverFilterActive &&
-      initialDomainCounts &&
-      list.items.length < list.total
-    ) {
-      return initialDomainCounts
-    }
-    const counts: Record<'all' | PluginDomain, number> = {
-      all: list.total > 0 ? list.total : list.items.length,
-      ai: 0,
-      dev: 0,
-      saas: 0,
-      lifestyle: 0,
-      public: 0,
-    }
-    for (const item of list.items) {
-      counts[inferPluginDomain(item)] += 1
-    }
-    return counts
-  }, [list.items, list.total, q, kind, starredOnly, initialDomainCounts])
-
-  // 聚合真实热门标签（合并种子高频标签与目录真实计数）
-  const hotTagEntries = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const item of list.items) {
-      for (const rawTag of item.tags ?? []) {
-        const t = String(rawTag).trim()
-        if (!t) continue
-        counts.set(t, (counts.get(t) ?? 0) + 1)
-      }
-    }
-    for (const seedTag of HOT_TAGS) {
-      if (!counts.has(seedTag)) counts.set(seedTag, 0)
-    }
-    return Array.from(counts.entries())
-      .map(([tag, count]) => ({ tag, count }))
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'zh-CN'))
-      .slice(0, 16)
-  }, [list.items])
-
-  const suggestedTags = useMemo(() => {
-    const needle = qInput.trim().replace(/^#/, '').toLowerCase()
-    if (!needle) return hotTagEntries
-    return hotTagEntries.filter((entry) => entry.tag.toLowerCase().includes(needle))
-  }, [hotTagEntries, qInput])
-
-  // 客户端垂类 + 多选标签交集过滤（服务端已按 kind/q/sort/starred 过滤）
-  const visibleItems = useMemo(() => {
-    if (domainTab === 'all' && selectedTags.length === 0) return list.items
-    return list.items.filter((item) => {
-      if (domainTab !== 'all' && inferPluginDomain(item) !== domainTab) {
-        return false
-      }
-      if (selectedTags.length > 0) {
-        const tagSet = new Set((item.tags ?? []).map((t) => t.toLowerCase()))
-        const textHaystack = `${item.name} ${item.description}`.toLowerCase()
-        const allMatched = selectedTags.every((sel) => {
-          const low = sel.toLowerCase()
-          return tagSet.has(low) || textHaystack.includes(low)
-        })
-        if (!allMatched) return false
-      }
-      return true
-    })
-  }, [list.items, domainTab, selectedTags])
-
+  // 计数型排序退化判定：只说当前列表里该排序自己的键——:3001 实测安装 2 次、星标 2 次、
+  // 只有评价为 0，旧文案「安装量、星标与评价均为 0」在筛选视图里是假话；
+  // 「当前列表」而非「当前插件」，避免把子集结论读成全 catalog 口径
+  // （筛选视图出现、清空后消失、全量列表从不出现，皆因各列表的键值本就不同）。
+  // 市场本身为空（0 插件、无筛选）时计数型排序同样无从分化——默认 trending
+  // 实际等同最新发布，也要注明，不让 0 插件环境的排序含义悬空（P3-9）。
+  // 有筛选的 0 命中不注明：那是筛选无匹配，不是市场为空，排序口径与此无关。
   const sortDegenerateKind = useMemo(() => {
-    const degKind = countSortDegenerateKind(sort, visibleItems)
-    if (degKind) return degKind
+    const kind = countSortDegenerateKind(sort, list.items)
+    if (kind) return kind
     if (list.items.length === 0 && list.total === 0 && !hasFilter && COUNT_SORTS.includes(sort)) {
+      // 空市场无已加载项可判定：按排序自己的键注明。
       if (sort === 'popular') return 'install'
       if (sort === 'stars') return 'star'
       if (sort === 'rating') return 'review'
       return 'trending'
     }
     return null
-  }, [sort, visibleItems, list.items.length, list.total, hasFilter])
+  }, [sort, list.items, list.total, hasFilter])
 
-  // 精选与三榜只在无筛选时加载（SSR 已下发 initialRankings 时首载不重打三榜接口）
+  // 精选与三榜只在“无筛选”时加载：避免与主列表抢请求，也避免筛选后仍显示无关推荐
+  // 首帧同样要静默同步一次（SSR 数据没有身份，精选卡片的已装态同理会丢）；
+  // 等地址栏筛选解析完（filtersReady）再取，避免带错筛选条件白跑一趟。
   useEffect(() => {
     if (!filtersReady || hasFilter) return
-    let cancelled = false
+    const ctrl = new AbortController()
     const patchSeqAtIssue = patchSeqRef.current
-    const needRankings = reloadToken > 0 || initialRankings === null
     void Promise.all([
-      fetchPlugins({ featured: true, sort: 'featured', limit: 6 }),
-      needRankings ? fetchPlugins({ sort: 'popular', limit: 5 }) : Promise.resolve(null),
-      needRankings ? fetchPlugins({ sort: 'rating', limit: 5 }) : Promise.resolve(null),
-      needRankings ? fetchPlugins({ sort: 'new', limit: 5 }) : Promise.resolve(null),
+      fetchPlugins({ featured: true, sort: 'featured', limit: 6 }, undefined, ctrl.signal),
+      fetchPlugins({ sort: 'popular', limit: 5 }, undefined, ctrl.signal),
+      fetchPlugins({ sort: 'rating', limit: 5 }, undefined, ctrl.signal),
+      fetchPlugins({ sort: 'new', limit: 5 }, undefined, ctrl.signal),
     ]).then(([f, popular, rating, fresh]) => {
-      if (cancelled) return
+      if (ctrl.signal.aborted) return
+      // 精选卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
       setFeatured(overlayPatched(f.items, patchSeqAtIssue))
-      if (popular && rating && fresh) {
-        setRankings({ popular: popular.items, rating: rating.items, fresh: fresh.items })
-      }
+      setRankings({ popular: popular.items, rating: rating.items, fresh: fresh.items })
     })
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
-  }, [filtersReady, hasFilter, reloadToken, overlayPatched, initialRankings])
+  }, [filtersReady, hasFilter, reloadToken, overlayPatched])
 
-  // 0 结果空态的相关推荐
+  // K18：0 结果空态的相关插件。只在「有筛选、已取完、0 命中、非星标视图」时取，
+  // 星标空态（「你还没有星标任何插件」）不需要「相关插件」这条路。
   useEffect(() => {
-    if (!filtersReady || loading || list.loadFailed || visibleItems.length > 0 || !hasFilter || starredOnly) {
+    if (!filtersReady || loading || list.loadFailed || list.items.length > 0 || !hasFilter || starredOnly) {
       setRelated([])
       return
     }
-    let cancelled = false
+    const ctrl = new AbortController()
     const patchSeqAtIssue = patchSeqRef.current
-    void fetchPlugins({ sort: 'popular', limit: 3 })
+    void fetchPlugins({ sort: 'popular', limit: 3 }, undefined, ctrl.signal)
       .then((res) => {
-        if (!cancelled) setRelated(overlayPatched(res.items.slice(0, 3), patchSeqAtIssue))
+        // 相关卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
+        if (!ctrl.signal.aborted) setRelated(overlayPatched(res.items.slice(0, 3), patchSeqAtIssue))
       })
-      .catch(() => {})
+      .catch(() => {
+        // 建议位取数失败静默为空，不挡主空态
+      })
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
-  }, [filtersReady, loading, visibleItems.length, list.loadFailed, hasFilter, starredOnly, overlayPatched])
+  }, [filtersReady, loading, list.items.length, list.loadFailed, hasFilter, starredOnly, overlayPatched])
 
-  // 单一数据源派生当前抽屉正在预览的插件对象（安装后卡片与抽屉状态瞬时同步）
-  const activePreviewPlugin = useMemo(() => {
-    if (!previewPluginId) return null
-    return (
-      list.items.find((p) => p.id === previewPluginId) ??
-      featured.find((p) => p.id === previewPluginId) ??
-      related.find((p) => p.id === previewPluginId) ??
-      null
-    )
-  }, [previewPluginId, list.items, featured, related])
-
-  const {
-    manifest: previewManifest,
-    loading: previewLoading,
-    error: previewError,
-    retry: retryPreviewManifest,
-  } = usePluginManifest(activePreviewPlugin?.slug ?? null)
-
-  // 从速览抽屉触发按需安装 / 全量安装
-  const handleDrawerInstall = useCallback(
-    async (selection: PluginInstallSelection) => {
-      const { plugin, isFullInstall, selectedSiteIds } = selection
-      // 工作台预设需要用户选择合并/覆盖模式，直接交由完整安装弹窗接力
-      if (plugin.kind === 'workspace-preset') {
-        setPreviewPluginId(null)
-        handleOpenInstallModal(plugin, 'install')
-        return
-      }
-
-      setDrawerInstallingId(plugin.id)
-      try {
-        const res = await installPlugin(
-          plugin.slug,
-          identity,
-          !isFullInstall && selectedSiteIds.length > 0
-            ? { selectedSites: selectedSiteIds }
-            : undefined,
-        )
-        if (!res.ok) {
-          // 若命中跨包冲突（409）等需要确认的场景，无缝切换至安装确认弹窗展示冲突明细
-          setPreviewPluginId(null)
-          handleOpenInstallModal(plugin, 'install')
-          return
-        }
-        patchItem({
-          ...plugin,
-          installed: true,
-          installedVersion: plugin.version,
-          installCount: res.plugin?.installCount ?? (plugin.installCount ?? 0) + (res.alreadyInstalled ? 0 : 1),
-        })
-        toast.success(
-          isFullInstall
-            ? `已安装「${plugin.name}」`
-            : `已按需导入「${plugin.name}」（${selectedSiteIds.length} 个站点）`,
-          {
-            description:
-              typeof res.sitesAdded === 'number'
-                ? `新增 ${res.sitesAdded} 个站点${res.sitesSkipped ? `，自动跳过 ${res.sitesSkipped} 个已存在站点` : ''}`
-                : '随时可在「我的管家 → 已安装管家」管理或卸载',
-          },
-        )
-      } catch (err) {
-        toast.error('安装失败', {
-          description: err instanceof Error ? err.message : String(err),
-        })
-      } finally {
-        setDrawerInstallingId(null)
-      }
-    },
-    [identity, handleOpenInstallModal, patchItem],
-  )
-
+  // 榜单标题去括号后缀：括号前至少 4 字才截断，否则保留原名
   function cleanLeaderboardTitle(name: string): string {
     const match = name.match(/^([^\(（]+)[\(（]/)
-    if (match && match[1].trim().length >= 4) return match[1].trim()
+    if (match && match[1].trim().length >= 4) {
+      return match[1].trim()
+    }
     return name
   }
 
@@ -783,811 +555,607 @@ export function PluginMarketBoard({
     },
   ]
 
-  const displayedTotal = needsClientFacetFilter ? visibleItems.length : list.total
+  // 点专题胶囊：切到对应筛选并退出星标筛选，「全部插件」回到默认排序
+  const handleTopicClick = (topic: typeof TOPIC_COLLECTIONS[number]) => {
+    // 专题是通用视图：切专题即退出星标筛选
+    setStarredOnly(false)
+    if (topic.id === 'all') {
+      setKind('')
+      setQ('')
+      setSearchInput('')
+      // P2-14：「全部插件」承诺无筛选，应回真正的默认视图（trending，
+      // DEFAULT_MARKETPLACE_SORT）；旧代码切到 popular 后 URL 带 ?sort=popular，
+      // 且胶囊再也回不到默认视图。默认排序不落参数，地址栏保持干净。
+      setSort(DEFAULT_MARKETPLACE_SORT)
+    } else if (topic.id === 'trending') {
+      setKind('')
+      setQ('')
+      setSearchInput('')
+      setSort('trending')
+    } else {
+      if ('kind' in topic && topic.kind) setKind(topic.kind)
+      else setKind('')
+      if ('q' in topic && topic.q) {
+        setQ(topic.q)
+        setSearchInput(topic.q)
+      } else {
+        setQ('')
+        setSearchInput('')
+      }
+      setSort('sort' in topic && typeof topic.sort === 'string' ? (topic.sort as MarketplaceSort) : DEFAULT_MARKETPLACE_SORT)
+    }
+  }
 
   return (
     <>
-      {/* 一、策展画廊式 Hero（极细点阵 + 弥散极光 + 1 主 1 次 1 管家下拉，首屏大幅减负） */}
-      <section className="relative overflow-visible rounded-2xl border border-border/70 bg-card/90 market-hero p-4 sm:px-7 sm:py-6 shadow-xs">
-        <div className="relative z-10 flex flex-col gap-4">
-          {/* 顶部轻量面包屑 + 规模胶囊 */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/70 hover:bg-background border border-border/60"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>返回首页</span>
-              </Link>
-              <span className="text-border">/</span>
-              <span className="text-xs text-primary font-medium inline-flex items-center gap-1">
-                <Store className="w-3.5 h-3.5" />
-                插件市场
-              </span>
-            </div>
-
-            {list.total > 0 && (
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-scene-ai/20 bg-scene-ai/10 px-2.5 py-0.5 text-[11px] font-medium text-scene-ai-foreground tabular-nums">
-                <span className="h-1.5 w-1.5 rounded-full bg-scene-ai" />
-                <span>已收录 {list.total} 个精选扩展包</span>
-              </div>
-            )}
+      {/* 外层 Container/div/Breadcrumbs/Footer 由服务端壳提供（page.tsx）；
+          本岛只产出内容流（hero/筛选/网格/弹窗），保持 space-y 兄弟节奏 */}
+        {/* 顶部展板 */}
+        {/* P2-15：移动端 hero 折叠/精简。390×844 实测 hero 底部 y=610，搜索框被挤到
+            y=695（首屏外）。6 按钮在移动端改横滑一行（3 行 → 1 行）、胶囊改横滑
+            一行（约 3 行 → 1 行）、内边距收紧，约省 130px，搜索框回到首屏内；
+            ≥sm 恢复原 3 列网格与换行胶囊，桌面布局不动。 */}
+        <div className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero p-3 sm:p-7 shadow-xs">
+          {/* 装饰层：纯视觉，不拦截交互 */}
+          <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+          <div aria-hidden className="pointer-events-none absolute -left-24 top-24 h-48 w-48 rounded-full bg-sky-400/10 blur-3xl" />
+          <Store aria-hidden className="pointer-events-none absolute right-5 top-5 hidden h-16 w-16 text-border/70 sm:block" strokeWidth={1} />
+          <div className="flex items-center gap-2 mb-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>返回首页</span>
+            </Link>
+            <span className="text-border">/</span>
+            <span className="text-xs text-primary font-medium flex items-center gap-1">
+              <Store className="w-3.5 h-3.5" />
+              插件市场
+            </span>
           </div>
-
-          {/* 主体：左文案与绿色信任条 + 右「1 主 + 1 次 + 1 我的管家」 */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="min-w-0 flex-1 max-w-xl space-y-2">
-              <h1 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-foreground leading-tight">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="min-w-0 flex-1 max-w-3xl">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
                 插件市场
               </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                一键扩展你的工作台与高频网址库，按场景自由组装个人导航系统。
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
+                与社区互换收藏的网址包、工作台布局、主题与搜索引擎包。全部插件都是可读可审计的声明式 JSON，
+                不含任何可执行代码；安装前可先看清单预览。
               </p>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1 font-medium text-success-foreground">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  纯声明式 JSON
-                </span>
-                <span className="text-border">·</span>
-                <span>无可执行代码</span>
-                <span className="text-border">·</span>
-                <span>安装前可预览完整清单</span>
-              </div>
             </div>
-
-            {/* 动作区：严格收敛为 1 主 + 1 次 + 1 折叠管家菜单，390px 窄屏单行齐平不孤行 */}
             <div
               role="group"
               aria-label="市场操作"
-              className="flex flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0"
+              className="flex gap-2 overflow-x-auto pb-1 shrink-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:pb-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_90%,transparent_100%)] pr-4 sm:pr-0"
             >
+              <Button asChild size="sm" variant="outline" className={`h-8 gap-1.5 text-xs justify-center shrink-0 ${HERO_BUTTON_FOCUS_VISIBLE}`}>
+                <Link href="/marketplace/installed">
+                  <PackageCheck className="w-3.5 h-3.5 text-primary" />
+                  <span>已安装管家</span>
+                </Link>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setTapsModalOpen(true)}
+                title="扩展订阅源管理（类似 Homebrew Taps 第三方源）"
+                aria-label="订阅源（Taps 订阅源）"
+                className={`h-8 gap-1.5 text-xs justify-center shrink-0 border-indigo-500/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-500/10 ${HERO_BUTTON_FOCUS_VISIBLE}`}
+              >
+                <Radio className="w-3.5 h-3.5" />
+                <span>Taps 订阅源</span>
+              </Button>
+              <Button asChild size="sm" variant="outline" className={`h-8 gap-1.5 text-xs justify-center shrink-0 ${HERO_BUTTON_FOCUS_VISIBLE}`}>
+                <Link href="/marketplace/import">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>导入插件文件</span>
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="outline" className={`h-8 gap-1.5 text-xs justify-center shrink-0 ${HERO_BUTTON_FOCUS_VISIBLE}`}>
+                <Link href="/marketplace/mine">
+                  <UserRound className="w-3.5 h-3.5" />
+                  <span>作者中心</span>
+                </Link>
+              </Button>
               <Button
                 size="sm"
                 onClick={() => setStudioOpen(true)}
-                className={`h-9 gap-1 sm:gap-1.5 px-2.5 sm:px-4 text-xs font-semibold rounded-xl whitespace-nowrap bg-gradient-to-b from-slate-900 to-slate-800 dark:from-primary dark:to-primary/90 text-white dark:text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_16px_-4px_rgba(15,23,42,0.32)] hover:-translate-y-0.5 transition-all cursor-pointer ${HERO_BUTTON_FOCUS_VISIBLE}`}
+                className={`h-8 gap-1.5 text-xs justify-center shrink-0 bg-gradient-to-r from-primary to-violet-600 hover:from-primary/90 hover:to-violet-700 text-primary-foreground font-medium shadow-xs ${HERO_BUTTON_FOCUS_VISIBLE}`}
               >
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>AI 生成插件</span>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>✨ AI 生成插件</span>
               </Button>
-
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                className={`h-9 gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 text-xs font-medium rounded-xl whitespace-nowrap border-border-strong bg-background/85 hover:bg-background text-foreground ${HERO_BUTTON_FOCUS_VISIBLE}`}
-              >
+              <Button asChild size="sm" variant="outline" className={`h-8 gap-1.5 text-xs justify-center shrink-0 border-primary/40 hover:bg-primary/5 text-primary font-medium ${HERO_BUTTON_FOCUS_VISIBLE}`}>
                 <Link href="/marketplace/publish">
-                  <Plus className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                   <span>发布插件</span>
                 </Link>
               </Button>
-
-              {/* 折叠管理入口：我的管家 ▾ */}
-              <div className="relative shrink-0" ref={managerMenuRef}>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-expanded={managerMenuOpen}
-                  aria-haspopup="menu"
-                  data-testid="marketplace-manager-trigger"
-                  onClick={() => setManagerMenuOpen((v) => !v)}
-                  className={`h-9 gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 text-xs font-medium rounded-xl whitespace-nowrap border-border bg-muted/60 hover:bg-background text-muted-foreground hover:text-foreground cursor-pointer ${HERO_BUTTON_FOCUS_VISIBLE}`}
-                >
-                  <span>我的管家</span>
-                  <ChevronDown
-                    className={cn(
-                      'w-3.5 h-3.5 shrink-0 transition-transform duration-200',
-                      managerMenuOpen && 'rotate-180',
-                    )}
-                  />
-                </Button>
-
-                {managerMenuOpen && (
-                  <div
-                    role="menu"
-                    aria-label="我的插件管家"
-                    className="absolute right-0 z-30 mt-2 w-64 origin-top-right rounded-xl border border-border bg-popover p-1.5 shadow-xl"
-                  >
-                    <Link
-                      href="/marketplace/installed"
-                      role="menuitem"
-                      onClick={() => setManagerMenuOpen(false)}
-                      className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-muted"
-                    >
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                        <PackageCheck className="w-3.5 h-3.5" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-semibold text-foreground">已安装管家</span>
-                        <span className="block truncate text-[11px] text-muted-foreground">管理启用的网址包与升级卸载</span>
-                      </span>
-                    </Link>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setManagerMenuOpen(false)
-                        setTapsModalOpen(true)
-                      }}
-                      className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-muted cursor-pointer"
-                    >
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-scene-ai/10 text-scene-ai-foreground">
-                        <Radio className="w-3.5 h-3.5" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-semibold text-foreground">Taps 订阅源</span>
-                        <span className="block truncate text-[11px] text-muted-foreground">接入第三方社区插件仓库</span>
-                      </span>
-                    </button>
-
-                    <Link
-                      href="/marketplace/import"
-                      role="menuitem"
-                      onClick={() => setManagerMenuOpen(false)}
-                      className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-muted"
-                    >
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-                        <Upload className="w-3.5 h-3.5" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-semibold text-foreground">导入插件文件</span>
-                        <span className="block truncate text-[11px] text-muted-foreground">本地加载声明式 JSON 清单</span>
-                      </span>
-                    </Link>
-
-                    <Link
-                      href="/marketplace/mine"
-                      role="menuitem"
-                      onClick={() => setManagerMenuOpen(false)}
-                      className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-muted"
-                    >
-                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-foreground">
-                        <UserRound className="w-3.5 h-3.5" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-xs font-semibold text-foreground">作者中心</span>
-                        <span className="block truncate text-[11px] text-muted-foreground">查看我发布的扩展与数据统计</span>
-                      </span>
-                    </Link>
-                  </div>
-                )}
-              </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* 二、两层轻盈导航（第 1 层：无边框底线式垂类 Tab；第 2 层：内置标签搜索框+浮层+类型+排序） */}
-      <div className="space-y-3">
-        {/* 第 1 层：垂类导航 + 右侧结果统计与一键重置 */}
-        <div className="flex items-center justify-between gap-4 border-b border-border/70">
-          <div
-            role="tablist"
-            aria-label="插件垂类导航"
-            className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent_100%)] pr-6 sm:pr-0"
-          >
-            {DOMAIN_TABS.map((tab) => {
-              const isActive = domainTab === tab.id
-              const count = domainCounts[tab.id]
+          {/* 精选专题集胶囊：移动端横滑一行（P2-15 的一部分），≥sm 恢复换行 */}
+          <div className="mt-5 pt-4 border-t border-border/50 flex flex-nowrap overflow-x-auto items-center gap-1.5 sm:flex-wrap sm:gap-2 sm:overflow-visible [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:[mask-image:linear-gradient(to_right,black_90%,transparent_100%)] pr-4 sm:pr-0">
+            <span className="text-xs text-muted-foreground flex items-center gap-1 mr-1 shrink-0">
+              <Flame className="w-3 h-3 text-amber-500" />
+              精选专题：
+            </span>
+            {TOPIC_COLLECTIONS.map((topic) => {
+              const isTopicActive = activeTopicId === topic.id
               return (
                 <button
-                  key={tab.id}
+                  key={topic.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => pushDomainTab(tab.id)}
-                  className={cn(
-                    'relative inline-flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-[13px] transition-colors cursor-pointer',
-                    isActive
-                      ? 'font-semibold text-foreground'
-                      : 'font-medium text-muted-foreground hover:text-foreground',
-                  )}
+                  aria-pressed={isTopicActive}
+                  onClick={() => handleTopicClick(topic)}
+                  className={`px-2.5 py-1 rounded-full text-xs transition-all shrink-0 cursor-pointer ${
+                    isTopicActive
+                      ? 'bg-primary text-primary-foreground border border-primary font-semibold shadow-xs ring-2 ring-primary/20'
+                      : 'bg-background/70 hover:bg-background text-muted-foreground hover:text-foreground border border-border/60 hover:border-border hover:-translate-y-px'
+                  }`}
                 >
-                  <span>{tab.label}</span>
-                  {count > 0 && (
-                    <span
-                      className={cn(
-                        'rounded-full px-1.5 py-0.5 text-[10px] leading-none tabular-nums',
-                        isActive
-                          ? 'bg-foreground text-background'
-                          : 'bg-muted text-muted-foreground',
-                      )}
-                    >
-                      {count}
-                    </span>
-                  )}
-                  {isActive && (
-                    <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />
-                  )}
+                  {topic.title}
                 </button>
               )
             })}
-            <button
-              type="button"
-              onClick={() => handleTopicClick(TOPIC_COLLECTIONS[1])}
-              aria-pressed={activeTopicId === 'trending' && !hasFilter}
-              className="relative inline-flex shrink-0 items-center gap-1 px-2.5 py-2.5 text-[12px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            >
-              <Flame className="w-3.5 h-3.5 text-pinned" />
-              <span>7天飙升</span>
-            </button>
-          </div>
-
-          <div className="hidden shrink-0 items-center gap-3 pb-1 text-xs text-muted-foreground md:flex">
-            {list.total > 0 && !loading && !list.loadFailed && (
-              <span className="tabular-nums" role="status" aria-live="polite">
-                共 <strong className="font-semibold text-foreground">{displayedTotal}</strong> 个插件
-              </span>
-            )}
-            {hasFilter && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>重置</span>
-              </button>
-            )}
           </div>
         </div>
 
-        {/* 第 2 层：整合搜索框（内置已选标签胶囊 + 点击弹出热门标签浮层）+ 类型 + 排序 + 已星标 */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div ref={searchBoxRef} className="relative flex-1 min-w-[220px]">
-            <form
-              action="/marketplace"
-              method="get"
-              className="contents"
-              onSubmit={(e) => {
-                e.preventDefault()
-                urlSyncIntentRef.current = 'replace'
-                setQ((searchInputRef.current?.value ?? qInput).trim())
-                setTagPopoverOpen(false)
-              }}
-            >
-              <div
-                onClick={() => {
-                  searchInputRef.current?.focus()
-                  setTagPopoverOpen(true)
-                }}
-                className={cn(
-                  'flex min-h-[38px] flex-wrap items-center gap-1.5 rounded-xl border bg-background px-3 py-1 transition-all',
-                  tagPopoverOpen
-                    ? 'border-primary ring-2 ring-primary/15'
-                    : 'border-border-strong hover:border-foreground/40',
-                )}
-              >
-                <Search className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
-
-                {/* 已选多标签直接内嵌搜索框，避免撑出多余筛选行 */}
-                {selectedTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
-                  >
-                    <span>#{tag}</span>
-                    <button
-                      type="button"
-                      aria-label={`移除标签 ${tag}`}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        toggleTag(tag)
-                      }}
-                      className="rounded-sm hover:bg-primary/20"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                ))}
-
-                <input
-                  type="text"
-                  name="q"
-                  aria-label="搜索插件"
-                  ref={searchInputRef}
-                  defaultValue={initialQ}
-                  onFocus={() => setTagPopoverOpen(true)}
-                  onChange={(e) => setQInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      urlSyncIntentRef.current = 'replace'
-                      setQ((searchInputRef.current?.value ?? qInput).trim())
-                      setTagPopoverOpen(false)
-                      return
-                    }
-                    if (e.key === 'Escape') {
-                      setTagPopoverOpen(false)
-                      searchInputRef.current?.blur()
-                      return
-                    }
-                    if (e.key === 'Backspace' && qInput === '' && selectedTags.length > 0) {
-                      toggleTag(selectedTags[selectedTags.length - 1])
-                    }
-                  }}
-                  placeholder={
-                    selectedTags.length > 0
-                      ? '继续输入关键词或点选下方标签…'
-                      : '搜索网址包、代表站点（如 Cursor、Stripe）或热门标签…'
+        {/* 筛选栏 */}
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-card/40 p-2 backdrop-blur-xs">
+          <select
+            aria-label="按类型筛选"
+            className="h-9 sm:h-8 py-1.5 leading-normal rounded-md border border-border-strong bg-background px-2 text-base sm:text-sm"
+            value={kind}
+            onChange={(e) => setKind(e.target.value)}
+          >
+            <option value="">全部类型</option>
+            {/* P2-13 曾因种子为 0 隐藏 site-pack；2026-12-12 手机端实测线上
+                已有大量网站包却无此筛选项，加回（空列表有既有空态承接）。 */}
+            <option value="site-pack">网站包</option>
+            <option value="workspace-preset">工作台预设</option>
+            <option value="theme">主题</option>
+            <option value="search-pack">搜索引擎包</option>
+            <option value="bundle">组合包</option>
+          </select>
+          <select
+            aria-label="排序方式"
+            className="h-9 sm:h-8 py-1.5 leading-normal rounded-md border border-border-strong bg-background px-2 text-base sm:text-sm"
+            value={sort}
+            onChange={(e) => setSort(e.target.value as MarketplaceSort)}
+          >
+            <option value="trending">🔥 7天飙升榜</option>
+            <option value="new">最新发布</option>
+            <option value="popular">安装最多</option>
+            <option value="stars">星标最多</option>
+            <option value="rating">评分最高</option>
+            <option value="updated">最近更新</option>
+          </select>
+          <button
+            type="button"
+            aria-pressed={starredOnly}
+            aria-label="只看已星标插件"
+            title="只看已星标插件"
+            onClick={() => setStarredOnly((v) => !v)}
+            className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-all ${
+              starredOnly
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'border-border-strong bg-background text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Star className="w-3.5 h-3.5" />
+            已星标
+          </button>
+          {/* 搜索框包一层原生 form：水合前回车也能原生提交到 /marketplace?q=…
+              （与 /search 的 form 同款渐进增强），水合后 React 接管走客户端
+              筛选。display:contents 让 form 不产生盒子，布局与原来一致。
+              隐藏域把当前 kind/sort/starred 一并带上，原生提交不丢筛选。 */}
+          <form
+            action="/marketplace"
+            method="get"
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault()
+              setQ((searchInputRef.current?.value ?? qInput).trim())
+            }}
+          >
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                name="q"
+                aria-label="搜索插件"
+                ref={searchInputRef}
+                defaultValue={initialQ}
+                onChange={(e) => setQInput(e.target.value)}
+                // 去掉显式「搜索」按钮后，回车必须能立刻提交：直接跳过 150ms 防抖，
+                // 与键盘/读屏用户按下「搜索」的语义等价（enterKeyHint 已声明 search）。
+                // 读 DOM 实时值而不是 state：水合前敲的字还没进 state，读 state 会是空串。
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    setQ((searchInputRef.current?.value ?? qInput).trim())
                   }
-                  enterKeyHint="search"
-                  className="min-w-[140px] flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                />
+                }}
+                // 市场搜索框是插件搜索，不是首页搜索面板：!gh 这类 bang 在这里不执行，
+                // 旧占位「!前缀」是虚假宣传。搜索范围是名称 / 描述 / 包内站点与引擎名 / #标签。
+                placeholder="搜索名称、描述、包内站点、#标签…"
+                enterKeyHint="search"
+                className="h-8 w-full rounded-md border border-border-strong bg-background pl-8 pr-7 text-base sm:text-sm transition-colors focus:border-primary"
+              />
+              {qInput && (
+                <button
+                  type="button"
+                  aria-label="清除输入"
+                  onClick={() => {
+                    setSearchInput('')
+                    setQ('')
+                  }}
+                  className="absolute right-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            {/* 隐藏字段只随原生表单提交带参，不可感知：按 search-results.tsx 同款做法标 aria-hidden，免 field-names 守卫误报 */}
+            {kind ? <input type="hidden" name="kind" value={kind} readOnly aria-hidden="true" /> : null}
+            {sort !== DEFAULT_MARKETPLACE_SORT ? (
+              <input type="hidden" name="sort" value={sort} readOnly aria-hidden="true" />
+            ) : null}
+            {starredOnly ? <input type="hidden" name="starred" value="1" readOnly aria-hidden="true" /> : null}
+          </form>
+          {list.total > 0 && !list.loadFailed && (
+            <span className="text-xs text-muted-foreground ml-auto" role="status" aria-live="polite">
+              {loading ? '搜索中…' : `共 ${list.total} 个插件`}
+            </span>
+          )}
+        </div>
 
-                {qInput || selectedTags.length > 0 ? (
-                  <button
-                    type="button"
-                    aria-label="清除输入"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      clearSearch()
-                      if (selectedTags.length > 0) {
-                        urlSyncIntentRef.current = 'push'
-                        setSelectedTags([])
-                      }
-                      searchInputRef.current?.focus()
-                    }}
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                ) : (
-                  <kbd className="hidden shrink-0 items-center rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline-flex">
-                    /
-                  </kbd>
-                )}
-              </div>
+        {/* 排序退化注明：只说当前列表里该排序自己的键（见 sortDegenerateKind 注释）。 */}
+        {!loading && !list.loadFailed && sortDegenerateKind && (
+          <p className="rounded-md border border-amber-500/50 bg-amber-500/15 px-2.5 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300" data-testid="sort-degenerate-note" role="status">
+            {SORT_DEGENERATE_NOTE[sortDegenerateKind]}
+          </p>
+        )}
 
-              {kind ? <input type="hidden" name="kind" value={kind} readOnly aria-hidden="true" /> : null}
-              {sort !== DEFAULT_MARKETPLACE_SORT ? (
-                <input type="hidden" name="sort" value={sort} readOnly aria-hidden="true" />
-              ) : null}
-              {starredOnly ? <input type="hidden" name="starred" value="1" readOnly aria-hidden="true" /> : null}
-            </form>
-
-            {/* 热门标签联想浮层（点击搜索框或按 "/" 呼出） */}
-            {tagPopoverOpen && (
-              <div
-                role="listbox"
-                aria-label="热门标签筛选"
-                data-testid="marketplace-hot-tags-popover"
-                className="absolute left-0 right-0 z-30 mt-2 rounded-2xl border border-border bg-popover p-4 shadow-xl"
+        {/* 热门标签筛选云 (Tag Facets) */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs -mt-2">
+          <span className="text-[11px] text-muted-foreground flex items-center gap-1 mr-1">
+            <Sparkles className="w-3 h-3 text-primary" />
+            热门标签:
+          </span>
+          {/* 热门标签：与空态推荐词共用 HOT_TAGS（种子真实标签，见模块顶注释）。 */}
+          {HOT_TAGS.map((tag) => {
+            const isSelected = q === `#${tag}`
+            return (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => {
+                  if (isSelected) {
+                    setQ('')
+                    setSearchInput('')
+                  } else {
+                    setQ(`#${tag}`)
+                    setSearchInput(`#${tag}`)
+                  }
+                }}
+                className={`min-h-6 px-2.5 py-1 rounded-md text-[11px] transition-all ${
+                  isSelected
+                    ? 'bg-primary/20 text-primary font-semibold border border-primary/40'
+                    : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40'
+                }`}
               >
-                <div className="mb-2.5 flex items-center justify-between">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                    <Flame className="w-3.5 h-3.5 text-pinned" />
-                    <span>
-                      {qInput.trim() ? `与“${qInput.trim()}”相关的标签` : '热门标签（支持多选组合）'}
-                    </span>
+                #{tag}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* 当前筛选条件：与地址栏同步，便于一键清除和分享 */}
+        {(q || kind || starredOnly) && (
+          <div className="flex flex-wrap items-center gap-2 text-xs -mt-2">
+            <span className="text-muted-foreground">当前筛选：</span>
+            {starredOnly && (
+              <button
+                type="button"
+                onClick={() => setStarredOnly(false)}
+                className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors"
+                aria-label="移除星标筛选"
+              >
+                只看已星标
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            {q && (
+              <button
+                type="button"
+                onClick={clearSearch}
+                className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/5 px-2.5 py-1 text-primary hover:bg-primary/10 transition-colors"
+                aria-label={`移除搜索条件 ${q}`}
+              >
+                搜索“{q}”
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            {kind && (
+              <button
+                type="button"
+                onClick={() => setKind('')}
+                className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-2.5 py-1 text-muted-foreground hover:text-foreground hover:bg-background transition-colors"
+                aria-label={`移除类型筛选 ${(Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined) ?? kind}`}
+              >
+                类型：{(Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined) ?? kind}
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-muted-foreground hover:text-foreground underline underline-offset-2"
+            >
+              清空全部
+            </button>
+          </div>
+        )}
+
+        {notice && !list.loadFailed && <HubDegradedNotice notice={notice} onRetry={reload} subject="插件市场" />}
+
+        {/* Phase 3 模块 D：用户在 DIY 工坊保存的本地声明式布局插件包（按需懒加载） */}
+        {!hasFilter && <MarketplaceLocalPacksSection />}
+
+        {!hasFilter && featured.length > 0 && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold flex items-center gap-1.5">
+                <Crown className="w-4 h-4 text-amber-500" />
+                编辑精选
+              </h2>
+              <span className="text-[11px] text-muted-foreground">人工挑选的社区代表作</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {featured.slice(0, 6).map((p) => (
+                <PluginCard
+                  key={`featured-${p.id}`}
+                  plugin={p}
+                  identity={identity}
+                  onStatusChange={patchItem}
+                  onOpenInstallModal={handleOpenInstallModal}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!hasFilter && (rankings.popular.length > 0 || rankings.rating.length > 0 || rankings.fresh.length > 0) && (
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {rankingGroups.map((group) => {
+              const rows = rankings[group.key]
+              const Icon = group.icon
+              return (
+                <div key={group.key} className="rounded-xl border border-border/70 bg-card/60 p-4 space-y-2.5 transition-colors hover:border-border hover:bg-card">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Icon className="w-3.5 h-3.5 text-primary" />
+                    {group.title}
                   </div>
-                  {selectedTags.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        urlSyncIntentRef.current = 'push'
-                        setSelectedTags([])
-                      }}
-                      className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                    >
-                      清空已选 ({selectedTags.length})
-                    </button>
+                  {rows.length === 0 ? (
+                    <p className="text-[11px] text-muted-foreground py-2">暂无数据</p>
+                  ) : (
+                    <ol className="space-y-1.5">
+                      {rows.map((p, index) => (
+                        <li key={`${group.key}-${p.id}`}>
+                          <Link
+                            href={`/marketplace/${encodeURIComponent(p.slug)}`}
+                            title={p.name}
+                            className="flex items-center gap-2 rounded-md px-1.5 py-1 -mx-1.5 hover:bg-muted/60 transition-colors"
+                          >
+                            <span className={`w-4 text-[11px] tabular-nums font-bold ${index === 0 ? 'text-amber-500' : index === 1 ? 'text-slate-400' : index === 2 ? 'text-orange-600/80' : 'text-muted-foreground'}`}>{index + 1}</span>
+                            <span className="text-xs font-medium truncate flex-1">{cleanLeaderboardTitle(p.name)}</span>
+                            <span className="text-[10px] text-muted-foreground shrink-0">{group.metric(p)}</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ol>
                   )}
                 </div>
+              )
+            })}
+          </section>
+        )}
 
-                {suggestedTags.length === 0 ? (
-                  <p className="py-2 text-center text-xs text-muted-foreground">
-                    暂无匹配标签，回车即可直接按关键词检索插件名称与站点
+        {/* 列表 */}
+        {loading && list.items.length === 0 ? (
+          <div aria-live="polite" aria-label="正在加载插件市场" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1536px]:grid-cols-4! gap-4">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+              <div key={i} className="rounded-2xl border border-border/70 bg-card/50 p-5 animate-pulse space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-7 w-7 rounded-lg bg-muted" />
+                  <div className="h-3.5 w-16 rounded bg-muted" />
+                  <div className="h-3.5 w-10 rounded bg-muted" />
+                </div>
+                <div className="h-4 w-2/3 rounded bg-muted" />
+                <div className="space-y-1.5">
+                  <div className="h-3 w-full rounded bg-muted" />
+                  <div className="h-3 w-4/5 rounded bg-muted" />
+                </div>
+                <div className="flex items-center justify-between pt-3 border-t border-border/50">
+                  <div className="h-6 w-14 rounded bg-muted" />
+                  <div className="h-6 w-16 rounded bg-muted" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : list.loadFailed ? (
+          <MarketplaceLoadError title="插件市场加载失败" notice={notice} onRetry={reload} />
+        ) : list.items.length === 0 ? (
+          <>
+            <div className="px-6 py-14 text-center border border-dashed border-border/70 rounded-2xl space-y-3">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-border/60 bg-muted/50 shadow-xs">
+                <Store className="w-7 h-7 text-muted-foreground" />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {starredOnly && list.items.length === 0
+                  ? '你还没有星标任何插件'
+                  : hasFilter
+                    ? '没有匹配的插件，换个筛选条件试试'
+                    : '市场还空着——发布第一个插件，分享你的网址收藏或工作台布局'}
+              </p>
+              {/* K18：0 结果时给下一步——范围说明 + 推荐词 + 一键清除（只在有筛选、
+                  非星标视图时出现；星标空态与市场全空态不需要这组入口）。 */}
+              {hasFilter && !starredOnly && (
+                <>
+                  <p className="text-xs text-muted-foreground">
+                    搜索范围：插件名称、描述、包内站点与引擎名、标签（#开头）。
                   </p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {suggestedTags.map(({ tag, count }) => {
-                      const isPicked = selectedTags.includes(tag)
+                  <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
+                    <span className="text-[11px] text-muted-foreground">换个词试试：</span>
+                    {HOT_TAGS.map((tag) => {
+                      const isSelected = q === `#${tag}`
                       return (
                         <button
                           key={tag}
                           type="button"
-                          role="option"
-                          aria-selected={isPicked}
-                          onClick={() => toggleTag(tag)}
-                          className={cn(
-                            'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer',
-                            isPicked
-                              ? 'bg-primary text-primary-foreground shadow-2xs'
-                              : 'bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground',
-                          )}
+                          onClick={() => {
+                            if (isSelected) {
+                              setQ('')
+                              setSearchInput('')
+                            } else {
+                              setQ(`#${tag}`)
+                              setSearchInput(`#${tag}`)
+                            }
+                          }}
+                          className={`min-h-6 px-2.5 py-1 rounded-md text-[11px] transition-all ${
+                            isSelected
+                              ? 'bg-primary/20 text-primary font-semibold border border-primary/40'
+                              : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40'
+                          }`}
                         >
-                          {isPicked ? <Check className="w-3 h-3 stroke-[2.5]" /> : <Hash className="w-3 h-3 opacity-60" />}
-                          <span>{tag}</span>
-                          {count > 0 && (
-                            <span className="ml-0.5 text-[10px] opacity-75 tabular-nums">{count}</span>
-                          )}
+                          #{tag}
                         </button>
                       )
                     })}
                   </div>
-                )}
-
-                <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
-                  <span>点击标签即时筛选 · Backspace 删标签</span>
-                  <button
-                    type="button"
-                    onClick={() => setTagPopoverOpen(false)}
-                    className="font-medium text-foreground hover:underline"
+                </>
+              )}
+              <div className="flex items-center justify-center gap-2">
+                {hasFilter && !starredOnly && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={resetFilters}
+                    data-testid="empty-clear-filters"
                   >
-                    完成 (Esc)
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* 右侧：类型下拉（全局统一「网址包」+ 选中高亮）+ 排序 + 已星标 */}
-          <div className="flex flex-wrap sm:flex-nowrap shrink-0 items-center gap-2">
-            <select
-              aria-label="按类型筛选"
-              className={cn(
-                'h-9.5 py-1.5 leading-normal rounded-xl border bg-background px-3 text-xs font-medium transition-colors',
-                kind
-                  ? 'border-primary bg-primary/5 text-primary'
-                  : 'border-border-strong text-foreground hover:border-foreground/40',
-              )}
-              value={kind}
-              onChange={(e) => pushKind(e.target.value)}
-            >
-              <option value="">全部类型</option>
-              {Object.entries(KIND_LABELS).map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="排序方式"
-              className={cn(
-                'h-9.5 py-1.5 leading-normal rounded-xl border bg-background px-3 text-xs font-medium transition-colors',
-                sort !== DEFAULT_MARKETPLACE_SORT
-                  ? 'border-primary bg-primary/5 text-primary'
-                  : 'border-border-strong text-foreground hover:border-foreground/40',
-              )}
-              value={sort}
-              onChange={(e) => pushSort(e.target.value as MarketplaceSort)}
-            >
-              <option value="trending">🔥 7天飙升榜</option>
-              <option value="new">最新发布</option>
-              <option value="popular">安装最多</option>
-              <option value="stars">星标最多</option>
-              <option value="rating">评分最高</option>
-              <option value="updated">最近更新</option>
-            </select>
-
-            <button
-              type="button"
-              aria-pressed={starredOnly}
-              aria-label="只看已星标插件"
-              title="只看已星标插件"
-              onClick={toggleStarredOnly}
-              className={cn(
-                'inline-flex h-9.5 shrink-0 items-center gap-1 rounded-xl border px-3 text-xs font-medium transition-all cursor-pointer',
-                starredOnly
-                  ? 'border-pinned/50 bg-pinned/15 text-pinned-foreground'
-                  : 'border-border-strong bg-background text-muted-foreground hover:text-foreground',
-              )}
-            >
-              <Star className={cn('w-3.5 h-3.5', starredOnly && 'fill-current')} />
-              <span>已星标</span>
-            </button>
-
-            {hasFilter && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                aria-label="重置全部筛选"
-                className="inline-flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary md:hidden"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 排序退化注明：只在当前列表计数全 0 时诚实注明 */}
-      {!loading && !list.loadFailed && sortDegenerateKind && (
-        <p
-          className="rounded-xl border border-pinned/40 bg-pinned/10 px-3 py-2 text-xs font-medium text-pinned-foreground"
-          data-testid="sort-degenerate-note"
-          role="status"
-        >
-          {SORT_DEGENERATE_NOTE[sortDegenerateKind]}
-        </p>
-      )}
-
-      {notice && !list.loadFailed && <HubDegradedNotice notice={notice} onRetry={reload} subject="插件市场" />}
-
-      {/* 本地 DIY 布局包 */}
-      {!hasFilter && <MarketplaceLocalPacksSection />}
-
-      {/* 精选推荐区（收敛为 1 排 3 张旗舰精选，避免把主网格推离首屏） */}
-      {!hasFilter && featured.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold flex items-center gap-1.5 text-foreground">
-              <Crown className="w-4 h-4 text-pinned" />
-              <span>编辑精选</span>
-            </h2>
-            <span className="text-[11px] text-muted-foreground">人工挑选的社区代表作</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {featured.slice(0, 3).map((p) => (
-              <PluginCard
-                key={`featured-${p.id}`}
-                plugin={p}
-                identity={identity}
-                onStatusChange={patchItem}
-                onOpenInstallModal={handleOpenInstallModal}
-                onQuickPreview={handleOpenQuickPreview}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 三榜速览（无筛选时展示） */}
-      {!hasFilter && (rankings.popular.length > 0 || rankings.rating.length > 0 || rankings.fresh.length > 0) && (
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {rankingGroups.map((group) => {
-            const rows = rankings[group.key]
-            const Icon = group.icon
-            return (
-              <div
-                key={group.key}
-                className="min-w-0 rounded-2xl border border-border/70 bg-card/70 p-4 space-y-2.5 transition-colors hover:border-border hover:bg-card"
-              >
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                  <Icon className="w-3.5 h-3.5 text-primary" />
-                  {group.title}
-                </div>
-                {rows.length === 0 ? (
-                  <p className="text-[11px] text-muted-foreground py-2">暂无数据</p>
-                ) : (
-                  <ol className="space-y-1.5">
-                    {rows.map((p, index) => (
-                      <li key={`${group.key}-${p.id}`} className="min-w-0">
-                        <Link
-                          href={`/marketplace/${encodeURIComponent(p.slug)}`}
-                          title={p.name}
-                          className="flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 -mx-1.5 hover:bg-muted/60 transition-colors"
-                        >
-                          <span
-                            className={cn(
-                              'w-4 shrink-0 text-[11px] tabular-nums font-bold',
-                              index === 0
-                                ? 'text-pinned'
-                                : index === 1
-                                  ? 'text-slate-400'
-                                  : index === 2
-                                    ? 'text-pinned-foreground'
-                                    : 'text-muted-foreground',
-                            )}
-                          >
-                            {index + 1}
-                          </span>
-                          <span className="min-w-0 text-xs font-medium truncate flex-1">{cleanLeaderboardTitle(p.name)}</span>
-                          <span className="text-[10px] text-muted-foreground shrink-0 tabular-nums">{group.metric(p)}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ol>
+                    清除搜索与筛选
+                  </Button>
                 )}
-              </div>
-            )
-          })}
-        </section>
-      )}
-
-      {/* 主列表区 */}
-      {loading ? (
-        <div
-          aria-live="polite"
-          aria-label="正在加载插件市场"
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1536px]:grid-cols-4! gap-4"
-        >
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <div key={i} className="rounded-2xl border border-border/70 bg-card/50 p-5 animate-pulse space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="h-9 w-9 rounded-xl bg-muted" />
-                <div className="h-3.5 w-16 rounded bg-muted" />
-                <div className="h-3.5 w-10 rounded bg-muted" />
-              </div>
-              <div className="h-4 w-2/3 rounded bg-muted" />
-              <div className="space-y-1.5">
-                <div className="h-3 w-full rounded bg-muted" />
-                <div className="h-3 w-4/5 rounded bg-muted" />
-              </div>
-              <div className="h-9 w-full rounded-xl bg-muted/70" />
-              <div className="flex items-center justify-between pt-3 border-t border-border/50">
-                <div className="h-6 w-14 rounded bg-muted" />
-                <div className="h-6 w-20 rounded bg-muted" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : list.loadFailed ? (
-        <MarketplaceLoadError title="插件市场加载失败" notice={notice} onRetry={reload} />
-      ) : visibleItems.length === 0 || list.items.length === 0 ? (
-        <>
-          <div className="px-6 py-14 text-center border border-dashed border-border/70 rounded-2xl space-y-3">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-border/60 bg-muted/50 shadow-xs">
-              <Store className="w-7 h-7 text-muted-foreground" />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {starredOnly
-                ? '你还没有星标任何插件'
-                : hasFilter
-                  ? '没有匹配的插件，换个筛选条件试试'
-                  : '市场还空着——发布第一个插件，分享你的网址收藏或工作台布局'}
-            </p>
-            {hasFilter && !starredOnly && (
-              <>
-                <p className="text-xs text-muted-foreground">
-                  搜索范围：插件名称、描述、包内站点与引擎名、标签（#开头）。
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs">
-                  <span className="text-[11px] text-muted-foreground">换个词试试：</span>
-                  {HOT_TAGS.slice(0, 7).map((tag) => {
-                    const isSelected = selectedTags.includes(tag)
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => toggleTag(tag)}
-                        className={cn(
-                          'min-h-6 px-2.5 py-1 rounded-md text-[11px] transition-all cursor-pointer',
-                          isSelected
-                            ? 'bg-primary/20 text-primary font-semibold border border-primary/40'
-                            : 'bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40',
-                        )}
-                      >
-                        #{tag}
-                      </button>
-                    )
-                  })}
-                </div>
-              </>
-            )}
-            <div className="flex items-center justify-center gap-2">
-              {hasFilter && !starredOnly && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={resetFilters}
-                  data-testid="empty-clear-filters"
-                >
-                  清除搜索与筛选
+                <Button asChild size="sm" variant="outline" className="gap-1.5">
+                  <Link href="/marketplace/import">
+                    <Upload className="w-3.5 h-3.5" />
+                    导入文件
+                  </Link>
                 </Button>
-              )}
-              <Button asChild size="sm" variant="outline" className="gap-1.5">
-                <Link href="/marketplace/import">
-                  <Upload className="w-3.5 h-3.5" />
-                  导入文件
-                </Link>
-              </Button>
-              <Button asChild size="sm" className="gap-1.5">
-                <Link href="/marketplace/publish">发布插件</Link>
-              </Button>
+                <Button asChild size="sm" className="gap-1.5">
+                  <Link href="/marketplace/publish">发布插件</Link>
+                </Button>
+              </div>
             </div>
-          </div>
-          {related.length > 0 && (
-            <section className="space-y-3" data-testid="empty-related">
-              <h2 className="text-sm font-semibold">相关插件</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {related.map((p) => (
+            {related.length > 0 && (
+              <section className="space-y-3" data-testid="empty-related">
+                <h2 className="text-sm font-semibold">相关插件</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {related.map((p) => (
+                    <PluginCard
+                      key={`related-${p.id}`}
+                      plugin={p}
+                      identity={identity}
+                      onStatusChange={patchItem}
+                      onOpenInstallModal={handleOpenInstallModal}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        ) : (
+          <div aria-busy={loading} className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1536px]:grid-cols-4! gap-4 ${loading ? 'opacity-60' : ''}`}>
+            {(() => {
+              const featuredIds =
+                !hasFilter && featured.length > 0
+                  ? new Set(featured.slice(0, 6).map((f) => f.id))
+                  : null
+              const gridItems = featuredIds
+                ? list.items.filter((p) => !featuredIds.has(p.id))
+                : list.items
+              const shown = gridItems.length > 0 ? gridItems : list.items
+              return shown.map((p, idx) => (
+                <div key={p.id} className={idx >= visibleCount ? 'hidden' : undefined}>
                   <PluginCard
-                    key={`related-${p.id}`}
                     plugin={p}
                     identity={identity}
                     onStatusChange={patchItem}
                     onOpenInstallModal={handleOpenInstallModal}
-                    onQuickPreview={handleOpenQuickPreview}
                   />
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 min-[1536px]:grid-cols-4! gap-4">
-          {(() => {
-            const featuredIds =
-              !hasFilter && featured.length > 0
-                ? new Set(featured.slice(0, 3).map((f) => f.id))
-                : null
-            const gridItems = featuredIds
-              ? visibleItems.filter((p) => !featuredIds.has(p.id))
-              : visibleItems
-            return (gridItems.length > 0 ? gridItems : visibleItems).map((p) => (
-              <PluginCard
-                key={p.id}
-                plugin={p}
-                identity={identity}
-                onStatusChange={patchItem}
-                onOpenInstallModal={handleOpenInstallModal}
-                onQuickPreview={handleOpenQuickPreview}
-              />
-            ))
-          })()}
-        </div>
-      )}
+                </div>
+              ))
+            })()}
+          </div>
+        )}
 
-      {!list.loadFailed && list.items.length < list.total && (
-        !needsClientFacetFilter ? (
+        {/* 重取中（搜索/排序）隐藏加载更多：旧列表半透明保留时点它会与重取
+            竞态，展开被重取重置吞掉；按钮可见即列表已落定。 */}
+        {!loading && !list.loadFailed && (visibleCount < list.items.length || list.items.length < list.total) && (
           <div className="text-center">
             <Button
               variant="outline"
               disabled={loadingMore}
-              onClick={() => void load(list.items.length, true)}
+              onClick={() => {
+                // 先展开本地已加载的，本地耗尽再走服务端追加取数
+                if (visibleCount < list.items.length) setVisibleCount((v) => v + 24)
+                else { setVisibleCount((v) => v + 24); void load(list.items.length, true) }
+              }}
               className="gap-1.5"
             >
               {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
-              加载更多（{list.items.length}/{list.total}）
+              加载更多（{Math.min(visibleCount, list.items.length)}/{list.total}）
             </Button>
           </div>
-        ) : null
-      )}
+        )}
 
-      {/* 右侧滑出速览与按需勾选安装抽屉 */}
-      {activePreviewPlugin && (
-        <PluginQuickViewDrawer
-          plugin={activePreviewPlugin}
-          manifest={previewManifest}
-          loading={previewLoading}
-          error={previewError}
-          onRetry={retryPreviewManifest}
-          installing={drawerInstallingId === activePreviewPlugin.id}
-          onClose={() => setPreviewPluginId(null)}
-          onInstall={handleDrawerInstall}
+        {/* 安装确认弹窗：卡片快捷安装统一走这里（预演范围 + 客户端消费 payload） */}
+        <PluginInstallModal
+          plugin={installTarget}
+          mode={installMode}
+          identity={identity}
+          open={Boolean(installTarget)}
+          onOpenChange={(next) => {
+            if (!next) {
+              setInstallTarget(null)
+              setInstallMode('install')
+            }
+          }}
+          onSuccess={reload}
+          onApplyPreset={(preset, mode) => {
+            // 列表页不挂载工作台状态机：暂存并由 /custom 画布消费（携带用户选择的模式）
+            if (installTarget) {
+              stageWorkspacePreset(installTarget.slug, installTarget.name, preset, mode)
+            }
+          }}
         />
-      )}
 
-      {/* 安装确认弹窗：完整卸载/升级/冲突处理与工作台预设确认 */}
-      <PluginInstallModal
-        plugin={installTarget}
-        mode={installMode}
-        identity={identity}
-        open={Boolean(installTarget)}
-        onOpenChange={(next) => {
-          if (!next) {
-            setInstallTarget(null)
-            setInstallMode('install')
-          }
-        }}
-        onSuccess={reload}
-        onApplyPreset={(preset, mode) => {
-          if (installTarget) {
-            stageWorkspacePreset(installTarget.slug, installTarget.name, preset, mode)
-          }
-        }}
-      />
+        {/* 远程插件市场 Taps 订阅中心 */}
+        <PluginTapsModal
+          open={tapsModalOpen}
+          onOpenChange={setTapsModalOpen}
+          onSynced={reload}
+        />
 
-      {/* 远程插件市场 Taps 订阅中心 */}
-      <PluginTapsModal
-        open={tapsModalOpen}
-        onOpenChange={setTapsModalOpen}
-        onSynced={reload}
-      />
-
-      {/* AI 智能插件工坊 */}
-      <AiPluginStudioModal
-        open={studioOpen}
-        onOpenChange={setStudioOpen}
-        onPublished={reload}
-      />
+        {/* AI 智能插件工坊 */}
+        <AiPluginStudioModal
+          open={studioOpen}
+          onOpenChange={setStudioOpen}
+          onPublished={reload}
+        />
     </>
   )
 }

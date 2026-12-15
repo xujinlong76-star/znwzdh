@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  categoryAliasRedirect,
   categoryHref,
   categoryUrlKey,
   isCategoryUuidRef,
@@ -63,6 +64,43 @@ describe('isCategoryUuidRef', () => {
   })
 })
 
+describe('categoryAliasRedirect', () => {
+  // 2026-12-12 58q8 深测：/category/reg-ai-tools（id 形）与
+  // /category/ai-tools（slug 形）双双 200，canonical 指向 slug 形，
+  // id 形却不跳转——同一内容两个可索引 URL。uuid 形此前已跳，
+  // id 形（reg-* 种子 id，首页内链还在用）漏了。
+  it('id 形入参跳 slug 形规范 URL', () => {
+    expect(
+      categoryAliasRedirect('reg-ai-tools', { id: 'reg-ai-tools', slug: 'ai-tools' }),
+    ).toBe('/category/ai-tools')
+  })
+
+  it('uuid 形入参同样跳 slug 形（深分页保留页码）', () => {
+    expect(
+      categoryAliasRedirect(
+        '0f1f2c3d-0000-4000-8000-000000000000',
+        { id: '0f1f2c3d-0000-4000-8000-000000000000', slug: 'ai-tools' },
+        3,
+      ),
+    ).toBe('/category/ai-tools/p/3')
+  })
+
+  it('已是规范 slug 时不跳（避免自环）', () => {
+    expect(
+      categoryAliasRedirect('ai-tools', { id: 'reg-ai-tools', slug: 'ai-tools' }),
+    ).toBeNull()
+  })
+
+  it('无 slug 的历史行 id 即规范形，不跳', () => {
+    expect(categoryAliasRedirect('cat-ai', { id: 'cat-ai' })).toBeNull()
+  })
+
+  it('分类未解析出来（中枢降级）时不跳，宁可降级渲染不误跳', () => {
+    expect(categoryAliasRedirect('reg-ai-tools', null)).toBeNull()
+    expect(categoryAliasRedirect('reg-ai-tools', undefined)).toBeNull()
+  })
+})
+
 describe('isHiddenCategory', () => {
   it('「未分类」按固定 id 或 slug 命中，不依赖标题', () => {
     expect(isHiddenCategory({ id: 'cat-uncategorized', slug: 'uncategorized' })).toBe(true)
@@ -72,5 +110,18 @@ describe('isHiddenCategory', () => {
 
   it('真实类目不受影响', () => {
     expect(isHiddenCategory({ id: 'x', slug: 'ai-tools' })).toBe(false)
+  })
+})
+
+describe('A2 历史 slug 别名归一（2026-12-12 全站实测：9 个一级分类旧 slug 404）', () => {
+  it('categoryUrlKey 把历史 slug 归一到现行 slug，生成的链接不再指向 404', () => {
+    expect(categoryUrlKey({ id: 'reg-design-creative', slug: 'design-creative' })).toBe('design-and-creative')
+    expect(categoryUrlKey({ id: 'x', slug: 'finance-investing' })).toBe('finance-and-investing')
+    expect(categoryHref({ id: 'x', slug: 'jobs-and-careers' })).toBe('/category/jobs-and-career')
+  })
+
+  it('现行 slug 与未知 slug 原样保留（别名表不误伤）', () => {
+    expect(categoryUrlKey({ id: 'x', slug: 'ai-tools' })).toBe('ai-tools')
+    expect(categoryUrlKey({ id: 'x', slug: 'some-new-slug' })).toBe('some-new-slug')
   })
 })

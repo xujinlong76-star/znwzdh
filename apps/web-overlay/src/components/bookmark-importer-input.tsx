@@ -185,7 +185,7 @@ export function BookmarkInputCard({
       )}
 
       {resumeNotice && (
-        <div role="status" className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-300 text-xs">
+        <div role="status" className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-400 text-xs">
           {resumeNotice}
         </div>
       )}

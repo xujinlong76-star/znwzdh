@@ -161,12 +161,19 @@ export function sortCategoryItemsWithOrder<T extends { id: string }>(
 /**
  * 4. 切换指定分类内某站点的置顶状态
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function togglePinnedSiteInCategory(
   currentPinnedMap: Record<string, string[]>,
   categoryId: string,
   siteId: string
 ): Record<string, string[]> {
-  const currentList = currentPinnedMap[categoryId] || []
+  const currentList = Array.isArray(currentPinnedMap[categoryId]) ? currentPinnedMap[categoryId] : []
   const isPinned = currentList.includes(siteId)
   const nextList = isPinned
     ? currentList.filter((id) => id !== siteId)
@@ -220,7 +227,7 @@ export function computeAdaptiveSiteRanking<
       score += item.weight * 2
     }
 
-    const stat = visitStats[item.id]
+    const stat = Object.hasOwn(visitStats, item.id) ? visitStats[item.id] : undefined
     if (stat) {
       const dt = Math.max(0, now - (stat.lastVisitedAt || now))
       const recencyFactor = Math.exp(-lambda * dt)
@@ -305,7 +312,8 @@ export function evaluateLayoutErgonomics<
   }
 
   let shannonEntropy = 0
-  let normalizedEntropy = 1.0
+  // 无样本/单分类时熵口径无从谈起，初值 0 不报「完美均匀」
+  let normalizedEntropy = 0
 
   if (totalSites > 0 && visibleCategories > 1) {
     for (const c of categoryCounts) {
@@ -315,14 +323,15 @@ export function evaluateLayoutErgonomics<
       }
     }
     const maxEntropy = Math.log2(visibleCategories)
-    normalizedEntropy = maxEntropy > 0 ? Number((shannonEntropy / maxEntropy).toFixed(3)) : 1.0
+    // 单分类（visibleCategories=1）时 maxEntropy=0，熵口径无从谈起，归 0 不报「完美均匀」
+    normalizedEntropy = maxEntropy > 0 ? Number((shannonEntropy / maxEntropy).toFixed(3)) : 0
   }
 
   let score = 100
   score -= emptyCategoriesCount * 8
   score -= overloadedCategoriesCount * 5
 
-  if (normalizedEntropy < 0.5 && visibleCategories > 2) {
+  if (normalizedEntropy < 0.5 && visibleCategories > 2 && totalSites > 0) {
     score -= Math.round((0.5 - normalizedEntropy) * 30)
     suggestions.push('各分类站点数量分布显著倾斜，建议合理归类')
   }
@@ -429,11 +438,11 @@ export function mergeDIYLayoutConfigs(
     ...(remote.pinnedSiteIdsByCategory || {}),
   }
   for (const [catId, siteIds] of Object.entries(local.pinnedSiteIdsByCategory || {})) {
-    const existing = new Set(mergedPinnedSitesMap[catId] || [])
+    const existing = new Set(Array.isArray(mergedPinnedSitesMap[catId]) ? mergedPinnedSitesMap[catId] : [])
     for (const sid of siteIds) {
       existing.add(sid)
     }
-    mergedPinnedSitesMap[catId] = Array.from(existing)
+    setOwnRecordValue(mergedPinnedSitesMap, catId, Array.from(existing))
   }
 
   return {
@@ -645,7 +654,7 @@ export function computeSmartAutoTune<
   const scoredSites = sites.map((site) => {
     let score = 0
     if (favoriteSiteIds.includes(site.id)) score += 50
-    const stat = visitStats[site.id]
+    const stat = Object.hasOwn(visitStats, site.id) ? visitStats[site.id] : undefined
     if (stat) score += stat.count * 10
     if (site.featured) score += 20
     if (site.weight) score += site.weight
@@ -662,7 +671,7 @@ export function computeSmartAutoTune<
     const checkItem = (item: any) => {
       if (!item) return
       if (favoriteSiteIds.includes(item.id)) score += 10
-      const stat = visitStats[item.id]
+      const stat = Object.hasOwn(visitStats, item.id) ? visitStats[item.id] : undefined
       if (stat) score += stat.count * 5
     }
     if (Array.isArray(cat.items)) cat.items.forEach(checkItem)
@@ -671,17 +680,17 @@ export function computeSmartAutoTune<
         if (Array.isArray(sub.items)) sub.items.forEach(checkItem)
       })
     }
-    catScores[cat.id] = score
+    setOwnRecordValue(catScores, cat.id, score)
   }
 
   const sortedCatIds = [...categories]
-    .sort((a, b) => (catScores[b.id] || 0) - (catScores[a.id] || 0))
+    .sort((a, b) => ((Object.hasOwn(catScores, b.id) ? catScores[b.id] : undefined) || 0) - ((Object.hasOwn(catScores, a.id) ? catScores[a.id] : undefined) || 0))
     .map((c) => c.id)
 
   const collapsedIds: string[] = []
   for (let i = 8; i < sortedCatIds.length; i++) {
     const id = sortedCatIds[i]!
-    if ((catScores[id] || 0) === 0) {
+    if (((Object.hasOwn(catScores, id) ? catScores[id] : undefined) || 0) === 0) {
       collapsedIds.push(id)
     }
   }
@@ -831,7 +840,7 @@ function cleanOverrides(v: unknown, ledger: DropLedger, max = 500): Record<strin
     if (Object.keys(out).length >= max) break
     if (typeof val !== 'string') continue
     if (!isSafeIdKey(k) || !isSafeIdKey(val)) continue
-    out[k] = val
+    setOwnRecordValue(out, k, val)
   }
   const accepted = entries.filter(
     ([k, val]) => typeof val === 'string' && isSafeIdKey(k) && isSafeIdKey(val as string),
@@ -894,7 +903,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
       if (!isSafeIdKey(k) || typeof v !== 'string') continue
       const normalizedV = v === 'mini-chip' ? 'minimal' : v
       if (validCardModes.includes(normalizedV)) {
-        out[k] = normalizedV
+        setOwnRecordValue(out, k, normalizedV)
       }
     }
     return out
@@ -926,7 +935,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
       droppedIds += v.length - kept.length
       const capped = kept.slice(0, 500)
       droppedIds += kept.length - capped.length
-      out[k] = capped
+      setOwnRecordValue(out, k, capped)
     }
     ledger.claim(skippedKeys, `分类置顶：${skippedKeys} 个分类键非法，已丢弃`)
     ledger.claim(droppedIds, `分类置顶：${droppedIds} 个站点 id 非法或超出 500 上限，已丢弃`)
@@ -951,7 +960,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
         dropped += 1
         continue
       }
-      out[k] = v
+      setOwnRecordValue(out, k, v)
     }
     ledger.claim(dropped, `数字快拨：${dropped} 个绑定非法，已丢弃`)
     return out
@@ -1016,7 +1025,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
           if (kept.length >= 500) break
         }
       }
-      if (kept.length > 0) out[k] = kept
+      if (kept.length > 0) setOwnRecordValue(out, k, kept)
     }
     return out
   })()
@@ -1038,7 +1047,7 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
       if (typeof rec.order === 'number' && Number.isFinite(rec.order)) {
         item.order = Math.max(0, Math.round(rec.order))
       }
-      if (Object.keys(item).length > 0) out[k] = item
+      if (Object.keys(item).length > 0) setOwnRecordValue(out, k, item)
     }
     return out
   })()
@@ -1295,7 +1304,7 @@ export function parseDiyShortcut(
   }
   if (focusPatterns.length > 0) {
     match.hiddenCategoryIds = opts.allCategoryIds.filter(
-      (id) => !focusPatterns.some((p) => p.test(opts.categoryTitleMap[id] || id)),
+      (id) => !focusPatterns.some((p) => p.test((Object.hasOwn(opts.categoryTitleMap, id) ? opts.categoryTitleMap[id] : undefined) || id)),
     )
     feedback.push(
       focusPatterns.length > 1

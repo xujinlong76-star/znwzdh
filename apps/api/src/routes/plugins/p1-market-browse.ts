@@ -118,7 +118,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
        *  - 卡片只用 `summary`（siteCount / categoryCount / hosts）；
        *  - 详情页与安装弹窗都走 `/api/plugins/:slug` 拿完整清单；
        *  - 安装动作由服务端按 slug 读库，不需要浏览器上传清单。
-       * 只有「复制 JSON 清单」这类工具场景需要（Raycast 扩展），
+       * 只有「复制 JSON 清单」这类外部工具场景需要，
        * 它们显式带 `?manifest=1` 即可拿回全量——默认精简、按需完整。
        */
       const includeManifest = q.manifest === "1" || q.manifest === "true";
@@ -398,7 +398,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!deduplicated) {
         void ctx.repo
           .audit({
-            actor: (req as any).auth?.actor || "admin",
+            actor: req.auth.actor || "admin",
             actorKind: "admin",
             action: "plugin.seed_sync_queued",
             target: "catalog",
@@ -474,7 +474,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
           id,
           body.action,
           typeof body.note === "string" ? body.note : null,
-          { actor: (req as any).auth?.actor ?? "admin", actorKind: "admin", ip: req.ip },
+          { actor: req.auth.actor || "admin", actorKind: "admin", ip: req.ip },
         );
         return { ok: true, review };
       } catch (err) {
@@ -494,7 +494,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rank = typeof body.rank === "number" && Number.isFinite(body.rank) ? body.rank : 0;
       try {
         const plugin = await ctx.repo.setPluginFeatured(slug, body.featured, rank, {
-          actor: (req as any).auth?.actor ?? "admin",
+          actor: req.auth.actor || "admin",
           actorKind: "admin",
           ip: req.ip,
         });

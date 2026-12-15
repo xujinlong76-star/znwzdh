@@ -1,10 +1,17 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
-import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
+import { categoryAliasRedirect, categoryHref, isHiddenCategory } from '@/lib/seo/category-url'
 import { categoryPageHasSites, categoryPageOffsetIsReachable } from '@/lib/seo/category-pagination'
+import { parsePageSegment } from '@/lib/seo/page-segment'
 import { loadCategories } from '@/lib/server/categories'
 import { categoryMetaTitle } from '@/lib/seo/site-description'
 import {
@@ -45,26 +52,14 @@ type PageProps = {
   params: Promise<{ slug: string; n: string }>
 }
 
-/**
- * 页码只接受无符号、无前导零的正整数。
- * `/p/01`、`/p/0`、`/p/2%20` 这类形态一律 404：它们和 `/p/1` 是同一内容的
- * 拼写变体，接受就等于自己造重复页。
- */
-function parsePageSegment(raw: string | undefined): number | null {
-  const value = (raw ?? '').trim()
-  if (!/^[1-9][0-9]*$/.test(value)) return null
-  const n = Number.parseInt(value, 10)
-  return Number.isSafeInteger(n) ? n : null
-}
-
 // 解析深分页参数并取数：页码越界、分类不存在或无站点时 404
 async function resolve(ref: string, n: number) {
   const safeRef = safeDecodeParam(ref)
   if (!safeRef) notFound()
-  // 深页码先过「请求本身成不成立」这道闸：中枢 /api/search 的 offset 上限是 1000，
-  // PAGE_SIZE=60 时第 18 页起一定被 zod 挡成 400，hubGet 再把 4xx 归为 null。
-  // 这种页不是「上游抖动」，是根本不存在的页 —— 无论计数取不取得到都必须 404，
-  // 否则 /p/18、/p/9999 会渲染成可被索引的 200 空页。
+  // 深页码先过「请求本身成不成立」这道闸：中枢 /api/search 浏览模式 offset
+  // 上限是 10000，PAGE_SIZE=60 时第 168 页起一定被 zod 挡成 400，hubGet 再
+  // 把 4xx 归为 null。这种页不是「上游抖动」，是根本不存在的页 —— 无论计数
+  // 取不取得到都必须 404，否则 /p/168、/p/9999 会渲染成可被索引的 200 空页。
   if (!categoryPageOffsetIsReachable(n, PAGE_SIZE)) notFound()
   const data = await loadCategoryPage(safeRef, n)
   // 分类不存在 / 已停用 / 这一页没有站点：与第 1 页同一口径
@@ -72,8 +67,8 @@ async function resolve(ref: string, n: number) {
   // 隐藏类目（未分类）没有公开详情页，深分页同样 404
   if (data.category && isHiddenCategory(data.category)) notFound()
   // 中枢抖动时 qualifies 被放宽为 true（避免一次上游故障把整批分页打成 404），
-  // 但任意大页码会撞上 /api/search 的 offset 上限（1000）被 zod 400，
-  // hubGet 把 4xx 也归为 null，于是 /p/18、/p/9999 会渲染 200 空页且可被索引。
+  // 但任意大页码会撞上 /api/search 浏览 offset 上限（10000）被 zod 400，
+  // hubGet 把 4xx 也归为 null，于是 /p/168、/p/9999 会渲染 200 空页且可被索引。
   // 计数可用时按「总页数 + 中枢 offset 上限」判界：超出范围的页码是真 404，不是降级。
   if (data.degraded && data.category && data.counts) {
     const total = data.counts.get(data.category.id) ?? 0
@@ -87,6 +82,7 @@ async function resolve(ref: string, n: number) {
  * 卡片仍用第 1 页 OG 图。
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+
   const { slug, n: rawN } = await params
   const n = parsePageSegment(rawN)
   if (n === null) notFound()
@@ -125,15 +121,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * 数据来自 loadCategoryPage。
  */
 export default async function CategoryPageDetail({ params }: PageProps) {
+
   const { slug, n: rawN } = await params
   const n = parsePageSegment(rawN)
   if (n === null) notFound()
   const { safeRef, data } = await resolve(slug, n)
 
   const urlKey = categoryPageUrlKey(data, safeRef)
-  // uuid 入参 / 第 1 页都归一到规范形态，顺带把权重交给第 1 页
-  if (n === 1 || (isCategoryUuidRef(safeRef) && urlKey !== safeRef)) {
-    permanentRedirect(categoryHref(urlKey, n))
+  // 别名入参（uuid 形、reg-* id 形）/ 第 1 页都归一到规范形态，
+  // 顺带把权重交给第 1 页，不留双 200 重复页（2026-12-12 深测）
+  const aliasTarget = categoryAliasRedirect(safeRef, data.category, n)
+  if (n === 1 || aliasTarget) {
+    permanentRedirect(aliasTarget ?? categoryHref(urlKey, n))
   }
 
   return <CategoryBoard requested={n} urlKey={urlKey} name={categoryPageName(data)} data={data} />

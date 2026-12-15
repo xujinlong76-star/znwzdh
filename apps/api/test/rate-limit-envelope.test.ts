@@ -11,16 +11,9 @@
  *     retryable，与 error-envelope.ts 的统一包络不一致。
  *
  * 本文件锁住：限流 429 的包络形状 + Retry-After/quota 与响应头一致 +
- * 窗口过后恢复 + 登录锁定 429（仅状态码）。
- *
- * 改钉（2026-12-07 用户决策）：登录锁定 429 的包络 + quota + Retry-After +
- * 真实剩余时长契约未移植到 better-auth，暂不移植，契约以后单独立项；
- * 登录锁定用例的包络断言已删除，现仅断言 429 状态码（锁定本身由 R43 测试守卫）。
+ * 窗口过后恢复 + 登录锁定 429 的包络与真实剩余锁定时长。
  * LLM 额度与出站预算的包络断言分别在 llm-quota.test.ts 与
  * plugin-audit-api.test.ts 里（与各自的额度夹具同处）。
- *
- * 口径纠正（2026-12-08，LOG-21）：#505 标题中的“登录锁定 429 包络”未实际移植——
- * 合入内容仅为登录改钉 + 审计钩子；包络移植仍待单独立项。
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -29,6 +22,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { resetLoginFailureStateForTests } from "../src/auth-better.ts";
 import type { MailMessage, MailResult, MailTransport } from "@navhub/ai";
 
 const base = (dir: string) => ({
@@ -114,24 +108,19 @@ describe("全局限流 429：统一包络 + 真实配额", () => {
   });
 });
 
-describe("登录锁定 429（包络未移植，仅断言状态码）", () => {
+describe("登录锁定 429：统一包络 + 真实剩余锁定时长", () => {
   let dir: string;
   let ctx: AppContext;
   let app: Awaited<ReturnType<typeof buildServer>>;
-  const captured: MailMessage[] = [];
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), "navhub-b9-lockout-"));
     ctx = await createContext(loadConfig({ ...base(dir), sqlitePath: join(dir, "api.db") }));
     // 注册会发验证邮件：测试里捕获，不发真实邮件（同 account-api.test.ts）。
-    // 改钉 2026-12-07：登录走 better-auth，需先用验证邮件激活账号。
     const fakeMail: MailTransport = {
       isConfigured: () => true,
       describe: () => "test://capture",
-      sendMail: async (message: MailMessage): Promise<MailResult> => {
-        captured.push(message);
-        return { ok: true, messageId: "test-b9" };
-      },
+      sendMail: async (message: MailMessage): Promise<MailResult> => ({ ok: true, messageId: "test-b9" }),
     };
     (ctx as { mail: MailTransport }).mail = fakeMail;
     app = await buildServer(ctx);
@@ -147,24 +136,17 @@ describe("登录锁定 429（包络未移植，仅断言状态码）", () => {
   const post = (url: string, payload: unknown) =>
     app.inject({ method: "POST", url, payload: payload as never });
 
-  // 用捕获邮件里的验证令牌激活账号（requireEmailVerification=true，未验证登录恒 403）。
-  async function verifyEmailFromMail(email: string) {
-    const verifyMsg = captured.find(
-      (m) => m.to === email && m.text.includes("verify-email"),
+  it("连续失败 5 次后锁定：429 走包络，Retry-After 与 quota 是真实剩余锁定时长", async () => {
+    // 登录已迁 better-auth（/api/account/login 已下线）：播种走站内注册同款
+    // 双写路径并标记邮箱已验证，锁定计数在 verify 回调（R43）。
+    resetLoginFailureStateForTests();
+    const created = await ctx.repo.createUserWithPassword(
+      "b9locky",
+      "b9locky@example.com",
+      "S3cret-Passw0rd!",
     );
-    expect(verifyMsg, `注册应给 ${email} 发验证邮件`).toBeDefined();
-    const match = verifyMsg!.text.match(/verify-email[^\s]*token=([A-Za-z0-9_-]+)/);
-    expect(match, "验证邮件应含 token").not.toBeNull();
-    expect((await post("/api/account/verify-email", { token: match![1] })).statusCode).toBe(200);
-  }
-
-  it("连续失败 5 次后锁定：429（包络未移植，仅断言状态码）", async () => {
-    await post("/api/account/register", {
-      username: "b9locky",
-      email: "b9locky@example.com",
-      password: "S3cret-Passw0rd!",
-    });
-    await verifyEmailFromMail("b9locky@example.com");
+    expect(created.ok).toBe(true);
+    expect(await ctx.repo.setUserEmailVerified((created as { user: { id: string } }).user.id)).toBe(true);
     for (let i = 0; i < 5; i++) {
       expect((await post("/api/auth/sign-in/email", { email: "b9locky@example.com", password: "wrong" })).statusCode).toBe(401);
     }
@@ -173,8 +155,20 @@ describe("登录锁定 429（包络未移植，仅断言状态码）", () => {
       password: "S3cret-Passw0rd!",
     });
     expect(locked.statusCode).toBe(429);
-    // 改钉于 2026-12-07 用户决策：暂不移植 429 包络，契约以后单独立项。
-    // 旧断言（RATE_LIMITED 包络 / quota / Retry-After / 真实剩余时长）在此口径下
-    // 全部无法成立，已删除；better-auth 锁定本身（5 次/15 分钟）由 R43 测试守卫。
+    const body = locked.json();
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("RATE_LIMITED");
+    expect(body.code).toBe("RATE_LIMITED");
+    expect(body.message).toContain("15 分钟");
+    expect(typeof body.requestId).toBe("string");
+    expect(body.requestId.length).toBeGreaterThan(0);
+    expect(body.retryable).toBe(true);
+    // 5 次/15 分钟的档位：锁定时剩余 0，重置时间是真实剩余秒数（<=900 且 >0）
+    expect(body.quota).toMatchObject({ limit: 5, remaining: 0 });
+    expect(body.quota.resetAfterSeconds).toBeGreaterThan(0);
+    expect(body.quota.resetAfterSeconds).toBeLessThanOrEqual(900);
+    expect(Number(locked.headers["retry-after"])).toBe(body.quota.retryAfterSeconds);
+    expect(Number(locked.headers["retry-after"])).toBeGreaterThan(0);
+    expect(Number(locked.headers["retry-after"])).toBeLessThanOrEqual(900);
   });
 });

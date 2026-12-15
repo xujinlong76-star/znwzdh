@@ -28,6 +28,8 @@ import {
   loadHighContrast,
   setHighContrast,
 } from '@/lib/high-contrast'
+import { getBrowserStorage } from '@/lib/browser-storage'
+
 
 /**
  * 高对比度开关：加深文字与边框；系统已强制高对比时禁用。
@@ -39,7 +41,7 @@ export function HighContrastToggle({ className }: { className?: string }) {
   const [systemForced, setSystemForced] = React.useState(false)
 
   React.useEffect(() => {
-    setOn(loadHighContrast(window.localStorage))
+    setOn(loadHighContrast(getBrowserStorage()))
     // 高对比变更事件到达时同步开关态
     const sync = (event: Event) => {
       const detail = (event as CustomEvent<{ on?: boolean }>).detail
@@ -60,7 +62,7 @@ export function HighContrastToggle({ className }: { className?: string }) {
 
   // 切换高对比度并写回本机存储
   const toggle = () => {
-    setOn(setHighContrast(!on, window.localStorage))
+    setOn(setHighContrast(!on, getBrowserStorage()))
   }
 
   return (

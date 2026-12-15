@@ -96,16 +96,28 @@ function edgeKey(a: string, b: string): string {
 
 /**
  * 在给定站点集合上构建真实边（与组件旧实现同一条口径，不编造关系）：
- * 平替边 = 两站共享的第一个标签（按 a 的标签顺序），label `共享:${tag}`；
+ * 平替边 = 两站共享特异标签（或共享 ≥2 个标签），label `共享:${特异度最高的至多两个标签}`；
  * 生态边 = 同一 categoryId（即同一子分类或同一顶级直属组）且尚未有平替边，
  * label `同域生态`，每节点生态度封顶 2。
  * 输入顺序决定一切：同一输入永远同一输出。
  */
+// A17 图谱关系质量：单个泛标签（开源/免费/AI…）不足以称平替——
+// 2026-12-12 实测 Netlify、Watson 因共享「开源」被连成 FastGPT 的平替。
+// 平替边要求：共享至少一个「特异标签」（在样本中出现率不高），
+// 或共享两个以上标签；label 按特异度（出现越少越靠前）列至多两个。
+const GENERIC_TAGS = new Set(['开源', '免费', 'ai', '工具', '在线', '官网', '平台', '服务', '应用', '网站'])
+
 export function buildGraphEdges(sites: readonly ClusterSiteInput[]): ClusterEdge[] {
   const tagMap = new Map<string, string[]>()
+  const tagFreq = new Map<string, number>()
   for (const s of sites) {
-    tagMap.set(s.id, (s.tags || []).map((t) => normalizeTag(String(t))).filter(Boolean))
+    const tags = [...new Set((s.tags || []).map((t) => normalizeTag(String(t))).filter(Boolean))]
+    tagMap.set(s.id, tags)
+    for (const tag of tags) tagFreq.set(tag, (tagFreq.get(tag) || 0) + 1)
   }
+  const genericCeiling = Math.max(3, Math.floor(sites.length * 0.3))
+  const isSpecific = (tag: string): boolean =>
+    !GENERIC_TAGS.has(tag) && (tagFreq.get(tag) || 0) <= genericCeiling
   const edges: ClusterEdge[] = []
   const altPairs = new Set<string>()
   for (let i = 0; i < sites.length; i++) {
@@ -115,9 +127,17 @@ export function buildGraphEdges(sites: readonly ClusterSiteInput[]): ClusterEdge
     for (let j = i + 1; j < sites.length; j++) {
       const b = sites[j]!
       const tagsB = tagMap.get(b.id) || []
-      const shared = tagsA.find((x) => tagsB.includes(x))
-      if (!shared) continue
-      edges.push({ source: a.id, target: b.id, type: 'alternative', label: `共享:${shared}` })
+      const shared = tagsA.filter((x) => tagsB.includes(x))
+      if (shared.length === 0) continue
+      const specific = shared.filter(isSpecific)
+      if (specific.length === 0 && shared.length < 2) continue
+      // label 只列特异标签（有特异时泛标签不进 label，避免「共享:知识库、开源」这类稀释）；
+      // 无特异但靠 ≥2 共享成边时，列出现最少的两个共享标签说明依据。
+      const labelPool = specific.length > 0 ? specific : shared
+      const labelTags = [...labelPool]
+        .sort((x, y) => (tagFreq.get(x) || 0) - (tagFreq.get(y) || 0))
+        .slice(0, 2)
+      edges.push({ source: a.id, target: b.id, type: 'alternative', label: `共享:${labelTags.join('、')}` })
       altPairs.add(edgeKey(a.id, b.id))
     }
   }

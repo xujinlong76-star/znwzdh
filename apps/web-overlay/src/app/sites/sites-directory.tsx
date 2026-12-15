@@ -7,7 +7,7 @@ import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 import { PageShell, PageHeader } from '@/components/page-shell'
 import { PromoBanner } from '@/components/promo-banner'
 import { Footer } from '@/components/footer'
@@ -16,6 +16,11 @@ import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filte
 import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
 import { computeCategoryRanks, PRICING_LABELS } from '@/lib/site-decision'
 import type { SiteCardSignal } from '@/lib/site-signals'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 /**
  * 全站站点目录（`/sites`）的服务端取数与主体视图，由第 1 页与 `/sites/p/{n}` 共用。
@@ -40,6 +45,8 @@ import type { SiteCardSignal } from '@/lib/site-signals'
  * 用户第一次输入关键词时按需拉 `/api/sites/search-index`；索引到货前，
  * 组件按这一页如实报「只在本页筛选」，不会把 60 条说成全站。
  */
+
+
 function projectSearchableSites(all: HubSite[]): SearchableSite[] {
   return all.map((site) => ({
     id: site.id,
@@ -65,10 +72,10 @@ function directorySignals(items: HubSite[], all: HubSite[]): Record<string, Site
   const out: Record<string, SiteCardSignal> = {}
   for (const site of items) {
     const pricingValue = (site.facets?.pricing?.[0] ?? '').trim().toLowerCase()
-    const pricingLabel = PRICING_LABELS[pricingValue]
+    const pricingLabel = Object.hasOwn(PRICING_LABELS, pricingValue) ? PRICING_LABELS[pricingValue] : undefined
     const rank = ranks.get(site.id) ?? null
     const lastCheckedAt = site.health?.lastCheckedAt ?? null
-    out[site.id] = {
+    setOwnRecordValue(out, site.id, {
       pricing: pricingLabel ? { value: pricingValue, label: pricingLabel } : null,
       categoryRank: rank
         ? {
@@ -85,7 +92,7 @@ function directorySignals(items: HubSite[], all: HubSite[]): Record<string, Site
         okRate: null,
         trend: null,
       },
-    }
+    })
   }
   return out
 }
@@ -109,6 +116,16 @@ export type SitesPageData = {
  * @returns 全量站点、总页数、是否截断与是否取数失败
  */
 export async function loadSitesPage(): Promise<SitesPageData> {
+  try {
+    return await loadSitesPageCached()
+  } catch {
+    // 取数失败不进缓存（见 loadSitesPageCached）：这里只做当次降级渲染，
+    // 下一次请求会重新取数，中枢一恢复目录立刻回来。
+    return { all: [], totalPages: 1, truncated: false, failed: true }
+  }
+}
+
+async function loadSitesPageCached(): Promise<SitesPageData> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
@@ -119,6 +136,10 @@ export async function loadSitesPage(): Promise<SitesPageData> {
   const catalog = await fetchPagedCatalog<HubSite>((offset, limit) =>
     hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60),
   )
+  // 失败结果绝不进缓存：此前 failed 数据照常返回并被 'use cache' 存满
+  // expire=600，中枢恢复后目录仍持续供出 0 条（fullscan-1211 A-01 实测
+  // STALE 失败页）。抛错让缓存层不落盘，由外层 catch 当次降级。
+  if (catalog.failed) throw new Error('sites catalog fetch failed')
   return {
     all: catalog.items,
     totalPages: Math.max(1, Math.ceil(catalog.items.length / SITES_PAGE_SIZE)),

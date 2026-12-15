@@ -852,7 +852,7 @@ export interface PluginListResponse {
     homepage: string | null;
     version: string;
     status: string;
-    reviewNote: string | null;
+    reviewNote?: string | null;
     reviewedAt: number | null;
     source: string;
     installCount: number;
@@ -1052,6 +1052,7 @@ export interface MeOverviewResponse {
     email: string | null;
     avatar: string | null;
     source: string;
+    role?: string;
   } | null;
   counts: {
     favorites: number;
@@ -1133,11 +1134,6 @@ export interface MeSafetyResponse {
       lastFailureAt: number | null;
       lastErrorCode: "timeout" | "network" | "server_5xx" | "validation_4xx" | "unknown" | null;
     };
-    exams: {
-      lastSuccessAt: number | null;
-      lastFailureAt: number | null;
-      lastErrorCode: "timeout" | "network" | "server_5xx" | "validation_4xx" | "unknown" | null;
-    };
     vault: {
       exists: boolean;
       version: number | null;
@@ -1194,6 +1190,8 @@ export interface FavoritesListResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;
@@ -2815,6 +2813,8 @@ export interface FavoriteCreateResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;
@@ -2871,6 +2871,8 @@ export interface FavoriteUpdateResponse {
     folderId: string | null;
     note: string | null;
     tags?: string[] | null;
+    quickPrefix?: string | null;
+    templateUrl?: string | null;
     createdAt: number;
     updatedAt?: number;
     deletedAt?: number | null;
@@ -3207,8 +3209,10 @@ export interface CrawlModerationEvaluateResponse {
   riskDetection: {
     precision: number | null;
     recall: number | null;
+    truePositives: number;
     falseNegatives: number;
     falsePositives: number;
+    positiveSupport: number;
     support: number;
   } | null;
 }
@@ -3472,6 +3476,47 @@ export interface MaintenanceStatusResponse {
 }
 
 /**
+ * GET /api/admin/maintenance/backups
+ */
+export interface AdminMaintenanceBackupsResponse {
+  dir: string;
+  dialect: "sqlite" | "pg";
+  effectiveIntervalMs: number;
+  keepDaily: number;
+  keepWeekly: number;
+  logicalEnabled: boolean;
+  sink: {
+    type: "local" | "s3";
+    configured: boolean;
+    partial: boolean;
+    [key: string]: unknown;
+  };
+  backups: ({
+    file: string;
+    createdAt: number;
+    sizeBytes: number;
+    sha256: string;
+    integrity: string;
+    sites?: number;
+    kind?: "scheduled" | "pre-restore";
+    verified: boolean;
+    verifyReason?: string;
+    logicalFile?: string;
+    logicalVerified?: boolean;
+    logicalReason?: string;
+    counts?: {
+      categories: number;
+      sites: number;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  })[];
+  lastBackupAt: number | null;
+  warnings: string[];
+  [key: string]: unknown;
+}
+
+/**
  * GET /api/admin/link-health
  */
 export interface LinkHealthOverviewResponse {
@@ -3480,7 +3525,7 @@ export interface LinkHealthOverviewResponse {
     totalSites: number;
     checkedSites: number;
     uncheckedSites: number;
-    coveragePct: number;
+    coveragePct: number | null;
     brokenCount: number;
     failingCount: number;
     failThreshold: number;
@@ -3611,7 +3656,7 @@ export interface SiteAuditScanResponse {
     totalSites: number;
     activeCount: number;
     brokenCount: number;
-    healthScore: number;
+    healthScore: number | null;
     issues: {
       siteId: string;
       url: string;
@@ -3752,7 +3797,6 @@ export interface MeMergeResponse {
   target: string;
   favoritesMoved: number;
   favoritesSkipped: number;
-  examFollowsMoved: number;
   foldersMoved: number;
   searchesMoved: number;
   eventsMoved: number;
@@ -3839,17 +3883,6 @@ export interface MeWatchlistSyncResponse {
   applied: number;
   version: number;
   entries: unknown[];
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/me/exams/sync
- */
-export interface MeExamsSyncResponse {
-  ok: true;
-  applied: number;
-  version: number;
-  items: unknown[];
   [key: string]: unknown;
 }
 
@@ -4154,18 +4187,6 @@ export interface WorkspaceMembersResponse {
 }
 
 /**
- * POST /api/speculation/rules
- */
-export interface SpeculationRulesResponse {
-  ok: true;
-  hasRules: boolean;
-  rules: unknown | null;
-  script: string;
-  fallbackTags: unknown[];
-  [key: string]: unknown;
-}
-
-/**
  * POST /api/account/register
  */
 export interface AccountRegisterResponse {
@@ -4240,620 +4261,6 @@ export interface ImportVaultSyncGetResponse {
   [key: string]: unknown;
 }
 
-/**
- * GET /api/news
- */
-export interface NewsListResponse {
-  ok: true;
-  degraded: string | null;
-  total: number;
-  items: ({
-    id: string;
-    title: string;
-    summary: string;
-    sourceUrl: string | null;
-    publishedAt: number;
-    tags: string[];
-    status: "pending" | "approved" | "rejected";
-    derivedFrom: string | null;
-    siteIds: string[];
-  })[];
-}
-
-/**
- * GET /api/news/{id}
- */
-export interface NewsDetailResponse {
-  ok: true;
-  item: {
-    id: string;
-    title: string;
-    summary: string;
-    sourceUrl: string | null;
-    publishedAt: number;
-    tags: string[];
-    status: "pending" | "approved" | "rejected";
-    derivedFrom: string | null;
-    siteIds: string[];
-  };
-}
-
-/**
- * POST /api/news
- */
-export interface NewsCreateResponse {
-  ok: true;
-  item: {
-    id: string;
-    title: string;
-    summary: string;
-    sourceUrl: string | null;
-    publishedAt: number;
-    tags: string[];
-    status: "pending" | "approved" | "rejected";
-    derivedFrom: string | null;
-    siteIds: string[];
-  };
-}
-
-/**
- * POST /api/admin/news/{id}/review
- */
-export interface NewsReviewResponse {
-  ok: true;
-  item: {
-    id: string;
-    title: string;
-    summary: string;
-    sourceUrl: string | null;
-    publishedAt: number;
-    tags: string[];
-    status: "pending" | "approved" | "rejected";
-    derivedFrom: string | null;
-    siteIds: string[];
-  } | null;
-  note?: string;
-}
-
-/**
- * POST /api/me/scene-favorites
- * DELETE /api/me/scene-favorites/{sceneId}
- */
-export interface SceneFavoritesMutationResponse {
-  ok: true;
-  items: string[];
-}
-
-/**
- * PATCH /api/admin/scene-submissions/{id}
- */
-export interface SceneSubmissionReviewResponse {
-  ok: true;
-  submission: {
-    id: string;
-    identity: string;
-    title: string;
-    description: string | null;
-    steps: string[];
-    sceneId: string | null;
-    status: string;
-    xpAwarded: number;
-    createdAt: number;
-    [key: string]: unknown;
-  };
-}
-
-/**
- * POST /api/admin/crawl-sources
- * PATCH /api/admin/crawl-sources/{id}
- */
-export interface CrawlSourceMutationResponse {
-  ok: true;
-  item: {
-    id: string;
-    url: string;
-    kind: "sitemap" | "rss" | "page";
-    enabled: boolean;
-    priority: number;
-    intervalMs: number;
-    nextRunAt: number;
-    lastRunAt: number | null;
-    lastStatus: string | null;
-    lastError: string | null;
-  };
-}
-
-/**
- * POST /api/admin/crawl-sources/{id}/run
- */
-export interface CrawlSourceRunResponse {
-  ok: true;
-  report: {
-    sourceId: string;
-    sourceUrl: string;
-    kind: "sitemap" | "rss" | "page";
-    dryRun: boolean;
-    discoveredCount: number;
-    processedCount: number;
-    upsertedCount: number;
-    duplicateCount: number;
-    robotsBlockedCount: number;
-    failedCount: number;
-    aiReviewedCount: number;
-    status: "ok" | "partial" | "failed";
-    durationMs: number;
-    previews: Record<string, unknown>[];
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/public-pages
- */
-export interface PublicPageCreateResponse {
-  page: {
-    id: string;
-    slug: string;
-    title: string;
-    description: string | null;
-    folderId: string | null;
-    status: "published" | "unpublished";
-    createdAt: number;
-    updatedAt: number;
-  };
-  url: string;
-}
-
-/**
- * PATCH /api/public-pages/{slug}
- */
-export interface PublicPageUpdateResponse {
-  page: {
-    id: string;
-    slug: string;
-    title: string;
-    description: string | null;
-    folderId: string | null;
-    status: "published" | "unpublished";
-    createdAt: number;
-    updatedAt: number;
-  };
-}
-
-/**
- * PUT /api/vault/sync
- */
-export interface VaultSyncWriteResponse {
-  ok: true;
-  version: number;
-  updatedAt: number;
-}
-
-/**
- * DELETE /api/vault/sync
- */
-export interface VaultSyncDeleteResponse {
-  ok: true;
-  deleted: boolean;
-}
-
-/**
- * POST /api/crdt/sync
- */
-export interface CrdtSyncWriteResponse {
-  ok: true;
-  operations: unknown[];
-  state: Record<string, unknown>;
-  mergedCount: number;
-  totalCount: number;
-  [key: string]: unknown;
-}
-
-/**
- * PUT /api/admin/ai/config
- * POST /api/admin/ai/config/reset
- * POST /api/admin/ai/config/rotate-key
- */
-export interface AdminAiConfigMutationResponse {
-  config: {
-    source?: string;
-    configured?: boolean;
-    [key: string]: unknown;
-  };
-}
-
-/**
- * POST /api/admin/crawl/candidates/{id}/review
- */
-export interface CrawlCandidateReviewResponse {
-  ok: true;
-  candidate: {
-    id: string;
-    status: string;
-    reviewedAt?: number | null;
-  };
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/admin/crawl/moderation-gold-cases
- */
-export interface CrawlGoldCaseCreateResponse {
-  ok: true;
-  id: string;
-  status: string;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/admin/crawl/moderation-gold-cases/{id}/annotations
- */
-export interface CrawlGoldAnnotationResponse {
-  ok: true;
-  status: string;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate
- */
-export interface CrawlGoldAdjudicateResponse {
-  ok: true;
-  status: "gold_ready";
-  [key: string]: unknown;
-}
-
-/**
- * PUT /api/admin/crawl-moderation/policy
- */
-export interface CrawlModerationPolicyResponse {
-  ok: true;
-  policy: Record<string, unknown>;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/admin/crawl/probe-preview
- * POST /api/me/crawl/probe
- */
-export interface CrawlProbePreviewResponse {
-  ok: true;
-  probe: {
-    ok: boolean;
-    url: string;
-    finalUrl: string | null;
-    status: number | null;
-    contentType: string | null;
-    charset: string | null;
-    durationMs: number;
-    ssrfBlocked: boolean;
-    robotsAllowed: boolean;
-    detectedKind: "sitemap" | "rss" | "page";
-    excerpt: string;
-    tokenCount: number;
-    discoveredCount: number;
-    error: string | null;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-/**
- * GET /api/admin/crawl/health-summary
- */
-export interface CrawlHealthSummaryResponse {
-  ok: true;
-  generatedAt: number;
-  siteCrawl: {
-    totalSources: number;
-    enabledSources: number;
-    failedSources: number;
-    lastRunAt: number | null;
-  };
-  hotlist: {
-    coveredCount: number;
-    okCount: number;
-    unconfiguredCount: number;
-    failedCount: number;
-    sources: Record<string, unknown>[];
-    [key: string]: unknown;
-  };
-  drama: {
-    calendarEntries: number;
-    calendarFetchedAt: number | null;
-    rankingsFetchedAt: number | null;
-    [key: string]: unknown;
-  };
-  latestJobs: Record<string, Record<string, unknown>>;
-  [key: string]: unknown;
-}
-
-/**
- * GET /api/me/crawl-configs
- * POST /api/me/crawl-configs
- */
-export interface MeCrawlConfigsResponse {
-  ok: true;
-  items: ({
-    id: string;
-    name: string;
-    url: string;
-    kind: "sitemap" | "rss" | "page";
-    maxUrls: number;
-    intervalMinutes: number;
-    enabled: boolean;
-    tags: string[];
-    includeKeywords?: string[];
-    excludeKeywords?: string[];
-    createdAt: number;
-    updatedAt: number;
-  })[];
-  updatedAt: number;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/me/crawl/run
- */
-export interface MeCrawlRunResponse {
-  ok: true;
-  persistedOnServer: false;
-  result: {
-    sourceUrl: string;
-    kind: "sitemap" | "rss" | "page";
-    detectedKind: "sitemap" | "rss" | "page";
-    discoveredCount: number;
-    processedCount: number;
-    skippedExistingCount?: number;
-    filteredOutCount?: number;
-    robotsBlockedCount: number;
-    failedCount: number;
-    durationMs: number;
-    items: Record<string, unknown>[];
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/admin/plugins/seed-sync
- */
-export interface PluginSeedSyncResponse {
-  ok: true;
-  summary: {
-    total: number;
-    added: number;
-    updated: number;
-    upToDate: number;
-    failed: number;
-  };
-  details: ({
-    slug: string;
-    action: "added" | "updated" | "up_to_date" | "failed";
-    version: string;
-    error?: string;
-    [key: string]: unknown;
-  })[];
-  syncedAt: number;
-  [key: string]: unknown;
-}
-
-/**
- * PATCH /api/admin/plugin-reviews/{id}
- */
-export interface AdminPluginReviewModerateResponse {
-  ok: true;
-  review: {
-    id: string;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/{slug}/reviews
- */
-export interface PluginReviewUpsertResponse {
-  success: true;
-  review: {
-    id: string;
-    [key: string]: unknown;
-  };
-  stats: Record<string, unknown>;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/{slug}/reviews/{id}/reply
- */
-export interface PluginReviewReplyResponse {
-  success: true;
-  review: {
-    id: string;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/{slug}/reviews/{id}/report
- */
-export interface PluginReviewReportResponse {
-  ok: true;
-  reportCount: number;
-  deduplicated: boolean;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/{slug}/report
- */
-export interface PluginReportResponse {
-  success: true;
-  message: string;
-  deduplicated?: boolean;
-  quarantined?: boolean;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/taps
- */
-export interface PluginTapCreateResponse {
-  ok: true;
-  tap: {
-    id: string;
-    name: string;
-    url: string;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/taps/{id}/sync
- */
-export interface PluginTapSyncResponse {
-  ok: true;
-  fetchedCount: number;
-  processedCount: number;
-  importedCount: number;
-  updatedCount: number;
-  skippedDuplicate: number;
-  rejectedInvalid: number;
-  failedWrite: number;
-  truncated: boolean;
-  importCap: number;
-  tap: {
-    id: string;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/url-health/jobs
- */
-export interface PluginUrlHealthJobEnqueueResponse {
-  ok: true;
-  id: string;
-  slug: string;
-  state: string;
-  total: number;
-  deduplicated: boolean;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/url-health/jobs/{id}/cancel
- */
-export interface PluginUrlHealthJobCancelResponse {
-  ok: true;
-  id: string;
-  state: string;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/plugins/url-health/jobs/{id}/retry
- */
-export interface PluginUrlHealthJobRetryResponse {
-  ok: true;
-  id: string;
-  state: string;
-  cursor: number;
-  [key: string]: unknown;
-}
-
-/**
- * PUT /api/user/ai/config
- * DELETE /api/user/ai/config
- */
-export interface UserAiConfigMutationResponse {
-  config: Record<string, unknown>;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/user/ai/chat
- */
-export interface UserAiChatResponse {
-  reply: string;
-  model: string;
-  source: string;
-  latencyMs: number;
-  reasoningContent?: string | null;
-  usage?: Record<string, unknown>;
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/ai/chat
- */
-export interface AiChatResponse {
-  ok: true;
-  mode: "ai" | "local";
-  degraded: "unconfigured" | "quota" | "error" | null;
-  reply: string;
-  recommendations: {
-    siteId: string;
-    title: string;
-    url: string;
-    reason: string;
-    [key: string]: unknown;
-  }[];
-  categorySuggestions: Record<string, unknown>[];
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/ai/find
- */
-export interface AiFindResponse {
-  ok: true;
-  mode: "ai" | "local" | "none";
-  degraded: "unconfigured" | "quota" | "error" | null;
-  notice: string;
-  query: string;
-  recommendations: {
-    siteId: string;
-    title: string;
-    url: string;
-    reason: string;
-    [key: string]: unknown;
-  }[];
-  steps: Record<string, unknown>[];
-  categorySuggestions: Record<string, unknown>[];
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/videos/bili-summary
- */
-export interface VideoBiliSummaryResponse {
-  ok: true;
-  mode: "ai" | "local";
-  degraded: "unconfigured" | "quota" | "error" | null;
-  summary: string | null;
-  sources: string[];
-  note: string;
-  fallback: {
-    description: string | null;
-    chapters: string[];
-  };
-  [key: string]: unknown;
-}
-
-/**
- * POST /api/jobs/retention/preview
- */
-export interface RetentionPreviewResponse {
-  mode: string;
-  apply: boolean;
-  [key: string]: unknown;
-}
-
 /** 路由键 -> 响应类型（前端按端点取类型，避免自己再抄一份接口） */
 export interface RestContractRoutes {
   "DELETE /api/admin/client-errors": OkResponse;
@@ -4869,7 +4276,6 @@ export interface RestContractRoutes {
   "DELETE /api/me/custom-sites/{id}": MeCustomSiteDeleteResponse;
   "DELETE /api/me/favorites/trash": MeFavoriteTrashClearResponse;
   "DELETE /api/me/favorites/trash/{siteId}": MeFavoriteTrashPurgeResponse;
-  "DELETE /api/me/scene-favorites/{sceneId}": SceneFavoritesMutationResponse;
   "DELETE /api/me/sessions/{id}": OkResponse;
   "DELETE /api/me/tokens/{id}": OkResponse;
   "DELETE /api/me/wanted/{id}": MeWantedSearchDeleteResponse;
@@ -4887,13 +4293,11 @@ export interface RestContractRoutes {
   "DELETE /api/tags/{id}/aliases/{alias}": OkResponse;
   "DELETE /api/tokens/{id}": undefined;
   "DELETE /api/trash/{id}": undefined;
-  "DELETE /api/user/ai/config": UserAiConfigMutationResponse;
-  "DELETE /api/vault/sync": VaultSyncDeleteResponse;
   "DELETE /api/workspaces/{id}": WorkspaceDeleteResponse;
   "DELETE /api/workspaces/{id}/members/{userId}": WorkspaceMembersResponse;
   "GET /api/admin/ai/prices": AdminAiPricesResponse;
-  "GET /api/admin/crawl/health-summary": CrawlHealthSummaryResponse;
   "GET /api/admin/link-health": LinkHealthOverviewResponse;
+  "GET /api/admin/maintenance/backups": AdminMaintenanceBackupsResponse;
   "GET /api/admin/maintenance/status": MaintenanceStatusResponse;
   "GET /api/admin/notifications": NotificationListResponse;
   "GET /api/admin/notifications/deliveries": NotificationDeliveryListResponse;
@@ -4923,7 +4327,6 @@ export interface RestContractRoutes {
   "GET /api/health": HealthResponse;
   "GET /api/hotlist": HotlistResponse;
   "GET /api/me": MeOverviewResponse;
-  "GET /api/me/crawl-configs": MeCrawlConfigsResponse;
   "GET /api/me/custom-sites": MeCustomSitesListResponse;
   "GET /api/me/drama-check-states": DramaCheckStatesResponse;
   "GET /api/me/favorites/trash": MeFavoriteTrashListResponse;
@@ -4931,8 +4334,6 @@ export interface RestContractRoutes {
   "GET /api/me/notifications/unread-count": NotificationUnreadCountResponse;
   "GET /api/me/safety": MeSafetyResponse;
   "GET /api/me/wanted": MeWantedSearchesListResponse;
-  "GET /api/news": NewsListResponse;
-  "GET /api/news/{id}": NewsDetailResponse;
   "GET /api/plugins": PluginListResponse;
   "GET /api/plugins/installed": InstalledPluginsResponse;
   "GET /api/plugins/taps": PluginTapsResponse;
@@ -4962,9 +4363,6 @@ export interface RestContractRoutes {
   "GET /api/vault/import-sync": ImportVaultSyncGetResponse;
   "GET /api/videos": VideoListResponse;
   "GET /api/videos/{id}": VideoDetailResponse;
-  "PATCH /api/admin/crawl-sources/{id}": CrawlSourceMutationResponse;
-  "PATCH /api/admin/plugin-reviews/{id}": AdminPluginReviewModerateResponse;
-  "PATCH /api/admin/scene-submissions/{id}": SceneSubmissionReviewResponse;
   "PATCH /api/admin/site-reports/{id}": SiteReportReviewResponse;
   "PATCH /api/categories/{id}": CategoryPayload;
   "PATCH /api/collections/{id}": CollectionPayload;
@@ -4976,7 +4374,6 @@ export interface RestContractRoutes {
   "PATCH /api/me/profile": MeProfileUpdateResponse;
   "PATCH /api/me/settings": MeSettingsResponse;
   "PATCH /api/plugins/{slug}/featured": PluginFeaturedResponse;
-  "PATCH /api/public-pages/{slug}": PublicPageUpdateResponse;
   "PATCH /api/sites/{id}": SitePayload;
   "PATCH /api/submissions/{number}": SubmissionReviewResponse;
   "PATCH /api/tags/{id}": OkResponse;
@@ -4987,32 +4384,19 @@ export interface RestContractRoutes {
   "POST /api/account/resend-verification": OkMessageResponse;
   "POST /api/account/reset-password": OkMessageResponse;
   "POST /api/account/verify-email": OkMessageResponse;
-  "POST /api/admin/ai/config/reset": AdminAiConfigMutationResponse;
-  "POST /api/admin/ai/config/rotate-key": AdminAiConfigMutationResponse;
   "POST /api/admin/audit/apply": SiteAuditApplyResponse;
   "POST /api/admin/audit/scan": SiteAuditScanResponse;
-  "POST /api/admin/crawl-sources": CrawlSourceMutationResponse;
-  "POST /api/admin/crawl-sources/{id}/run": CrawlSourceRunResponse;
-  "POST /api/admin/crawl/candidates/{id}/review": CrawlCandidateReviewResponse;
   "POST /api/admin/crawl/moderation-evaluate": CrawlModerationEvaluateResponse;
-  "POST /api/admin/crawl/moderation-gold-cases": CrawlGoldCaseCreateResponse;
-  "POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate": CrawlGoldAdjudicateResponse;
-  "POST /api/admin/crawl/moderation-gold-cases/{id}/annotations": CrawlGoldAnnotationResponse;
   "POST /api/admin/crawl/moderation-gold-cases/{id}/claim": CrawlModerationGoldClaimResponse;
   "POST /api/admin/crawl/moderation-run": CrawlModerationRunResponse;
-  "POST /api/admin/crawl/probe-preview": CrawlProbePreviewResponse;
   "POST /api/admin/link-health/visibility": LinkHealthVisibilityResponse;
   "POST /api/admin/maintenance/backups/restore": BackupRestoreStageResponse;
   "POST /api/admin/maintenance/checkpoint": MaintenanceActionResult;
   "POST /api/admin/maintenance/optimize": MaintenanceActionResult;
   "POST /api/admin/maintenance/vacuum": MaintenanceActionResult;
-  "POST /api/admin/news/{id}/review": NewsReviewResponse;
   "POST /api/admin/notifications/read-all": NotificationReadAllResponse;
-  "POST /api/admin/plugins/seed-sync": PluginSeedSyncResponse;
   "POST /api/admin/sites/{id}/screenshot": ScreenshotUploadResponse;
   "POST /api/admin/sites/{id}/screenshot/failure": ScreenshotFailureResponse;
-  "POST /api/ai/chat": AiChatResponse;
-  "POST /api/ai/find": AiFindResponse;
   "POST /api/categories": CategoryPayload;
   "POST /api/categories/merge": CategoryMergeResponse;
   "POST /api/categories/{id}/move": CategoryPayload;
@@ -5020,7 +4404,6 @@ export interface RestContractRoutes {
   "POST /api/collections/{id}/items": CollectionItemMutationResponse;
   "POST /api/compare/snapshots": ComparisonSnapshotCreateResponse;
   "POST /api/compare/snapshots/{id}/publish": ComparisonSharePublishResponse;
-  "POST /api/crdt/sync": CrdtSyncWriteResponse;
   "POST /api/errors": undefined;
   "POST /api/events": OkResponse;
   "POST /api/favorites": FavoriteCreateResponse;
@@ -5028,16 +4411,11 @@ export interface RestContractRoutes {
   "POST /api/import/health-probe": ImportHealthProbeResponse;
   "POST /api/jobs": JobEnqueuedResponse;
   "POST /api/jobs/prune": JobPruneResponse;
-  "POST /api/jobs/retention/preview": RetentionPreviewResponse;
   "POST /api/jobs/{id}/cancel": JobCancelResponse;
   "POST /api/jobs/{id}/retry": JobRetryResponse;
-  "POST /api/me/crawl-configs": MeCrawlConfigsResponse;
-  "POST /api/me/crawl/probe": CrawlProbePreviewResponse;
-  "POST /api/me/crawl/run": MeCrawlRunResponse;
   "POST /api/me/custom-sites": MeCustomSiteItemResponse;
   "POST /api/me/custom-sites/reorder": MeCustomSitesReorderResponse;
   "POST /api/me/diagnostics": MeDiagnosticsResponse;
-  "POST /api/me/exams/sync": MeExamsSyncResponse;
   "POST /api/me/favorites/sync": MeFavoritesSyncResponse;
   "POST /api/me/favorites/trash/restore-batch": MeFavoriteTrashRestoreBatchResponse;
   "POST /api/me/favorites/trash/{siteId}/restore": MeFavoriteTrashRestoreResponse;
@@ -5046,30 +4424,18 @@ export interface RestContractRoutes {
   "POST /api/me/notifications/read-all": NotificationReadAllResponse;
   "POST /api/me/notifications/{id}/read": NotificationReadAllResponse;
   "POST /api/me/prune": MePruneResponse;
-  "POST /api/me/scene-favorites": SceneFavoritesMutationResponse;
   "POST /api/me/sessions/check": MeSessionCheckResponse;
   "POST /api/me/tokens": MeTokenCreateResponse;
   "POST /api/me/wanted": MeWantedSearchItemResponse;
   "POST /api/me/watchlist/sync": MeWatchlistSyncResponse;
-  "POST /api/news": NewsCreateResponse;
   "POST /api/plugins/author/profile": PluginAuthorProfileResponse;
-  "POST /api/plugins/taps": PluginTapCreateResponse;
-  "POST /api/plugins/taps/{id}/sync": PluginTapSyncResponse;
-  "POST /api/plugins/url-health/jobs": PluginUrlHealthJobEnqueueResponse;
-  "POST /api/plugins/url-health/jobs/{id}/cancel": PluginUrlHealthJobCancelResponse;
-  "POST /api/plugins/url-health/jobs/{id}/retry": PluginUrlHealthJobRetryResponse;
   "POST /api/plugins/{slug}/disable": PluginDisableResponse;
   "POST /api/plugins/{slug}/enable": PluginDisableResponse;
   "POST /api/plugins/{slug}/install": PluginInstallResponse;
-  "POST /api/plugins/{slug}/report": PluginReportResponse;
-  "POST /api/plugins/{slug}/reviews": PluginReviewUpsertResponse;
   "POST /api/plugins/{slug}/reviews/{id}/helpful": PluginReviewHelpfulResponse;
-  "POST /api/plugins/{slug}/reviews/{id}/reply": PluginReviewReplyResponse;
-  "POST /api/plugins/{slug}/reviews/{id}/report": PluginReviewReportResponse;
   "POST /api/plugins/{slug}/rollback": PluginRollbackResponse;
   "POST /api/plugins/{slug}/star": PluginStarResponse;
   "POST /api/plugins/{slug}/uninstall": PluginUninstallResponse;
-  "POST /api/public-pages": PublicPageCreateResponse;
   "POST /api/scenes/generate": SceneGenerateResponse;
   "POST /api/scenes/submissions": SceneSubmissionCreateResponse;
   "POST /api/search": SearchResponse;
@@ -5085,7 +4451,6 @@ export interface RestContractRoutes {
   "POST /api/sites/{id}/price/scrape": PriceScrapeResponse;
   "POST /api/sites/{id}/reports": SiteReportCreateResponse;
   "POST /api/sites/{id}/verify": SiteVerifyResponse;
-  "POST /api/speculation/rules": SpeculationRulesResponse;
   "POST /api/submissions": SubmissionCreateResponse;
   "POST /api/tags/merge": TagMutationResponse;
   "POST /api/tags/{id}/aliases": TagMutationResponse;
@@ -5097,18 +4462,12 @@ export interface RestContractRoutes {
   "POST /api/tokens/{id}/revoke": ApiTokenPayload;
   "POST /api/tokens/{id}/rotate": ApiTokenIssueResponse;
   "POST /api/trash/{id}/restore": SitePayload;
-  "POST /api/user/ai/chat": UserAiChatResponse;
   "POST /api/users/sync": OauthUserSyncResponse;
   "POST /api/vault/import-sync": ImportVaultSyncResponse;
-  "POST /api/videos/bili-summary": VideoBiliSummaryResponse;
   "POST /api/vitals": undefined;
   "POST /api/workspaces": WorkspaceCreateResponse;
   "POST /api/workspaces/{id}/members": WorkspaceMembersResponse;
-  "PUT /api/admin/ai/config": AdminAiConfigMutationResponse;
-  "PUT /api/admin/crawl-moderation/policy": CrawlModerationPolicyResponse;
   "PUT /api/sites/{id}/facets": SiteFacetsResponse;
   "PUT /api/sites/{id}/relations": RelationsUpdateResponse;
   "PUT /api/storage": StorageWriteResponse;
-  "PUT /api/user/ai/config": UserAiConfigMutationResponse;
-  "PUT /api/vault/sync": VaultSyncWriteResponse;
 }

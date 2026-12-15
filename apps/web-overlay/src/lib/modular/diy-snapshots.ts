@@ -16,6 +16,7 @@
  */
 import { validateAndCleanDIYConfig } from './diy-presets'
 import { STORAGE_KEY, type HomeDIYConfig } from './home-diy-storage'
+import { hasBrowserStorage, listKeys, readRaw, removeRaw, tryWriteRaw, writeRaw } from '../browser-storage'
 
 export const DIY_SNAPSHOTS_KEY = 'navhub_home_diy_snapshots_v1'
 export const DIY_SNAPSHOT_MAX_COUNT = 20
@@ -65,32 +66,23 @@ export interface DiySnapshotStorage {
 }
 
 /**
- * 浏览器版 DIY 快照存储：用 localStorage 实现 getItem/setItem/removeItem/keys，服务端渲染时返回 null。
+ * 浏览器版 DIY 快照存储：经统一持久化层实现 getItem/setItem/removeItem/keys，
+ * 服务端渲染或存储不可用时返回 null。setItem 保留抛错语义（配额满时
+ * 调用方靠 catch 判失败，与改前直写一致）。
  * @returns 快照存储适配器，无浏览器环境返回 null
  */
 export function browserDiySnapshotStorage(): DiySnapshotStorage | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const ls = window.localStorage
-    return {
-      // 快照存储读一项（localStorage 直取）
-      getItem: (k) => ls.getItem(k),
-      // 快照存储写一项（localStorage 直写）
-      setItem: (k, v) => ls.setItem(k, v),
-      // 快照存储删一项（localStorage 直删）
-      removeItem: (k) => ls.removeItem(k),
-      // 列出 localStorage 全部键
-      keys: () => {
-        const out: string[] = []
-        for (let i = 0; i < ls.length; i++) {
-          const k = ls.key(i)
-          if (k) out.push(k)
-        }
-        return out
-      },
-    }
-  } catch {
-    return null
+  if (!hasBrowserStorage()) return null
+  return {
+    getItem: (k) => readRaw(k),
+    setItem: (k, v) => {
+      const result = tryWriteRaw(k, v)
+      if (!result.ok) throw result.error ?? new Error('本地存储不可用')
+    },
+    removeItem: (k) => {
+      removeRaw(k)
+    },
+    keys: () => listKeys(),
   }
 }
 
@@ -111,23 +103,12 @@ function parseManualList(raw: string | null): DiySnapshot[] {
 
 // 读手动快照列表：存储读失败返回空数组
 function readManualList(storage: DiySnapshotStorage): DiySnapshot[] {
-  let raw: string | null = null
-  try {
-    raw = storage.getItem(DIY_SNAPSHOTS_KEY)
-  } catch {
-    return []
-  }
-  return parseManualList(raw)
+  return parseManualList(readRaw(DIY_SNAPSHOTS_KEY, storage))
 }
 
 // 写手动快照列表：写失败返回 false
 function writeManualList(storage: DiySnapshotStorage, list: DiySnapshot[]): boolean {
-  try {
-    storage.setItem(DIY_SNAPSHOTS_KEY, JSON.stringify(list))
-    return true
-  } catch {
-    return false
-  }
+  return writeRaw(DIY_SNAPSHOTS_KEY, JSON.stringify(list), storage)
 }
 
 // 分享备份键里的时间戳：解析失败返回 0
@@ -179,7 +160,7 @@ export function listDiySnapshots(storage: DiySnapshotStorage): DiySnapshot[] {
   }
   for (const key of keys) {
     if (!key.startsWith(DIY_SNAPSHOT_SHARE_BACKUP_PREFIX)) continue
-    const config = readSnapshotConfig(storage.getItem(key))
+    const config = readSnapshotConfig(readRaw(key, storage))
     if (!config) continue
     auto.push({
       id: `share-backup:${key}`,
@@ -240,8 +221,7 @@ export function deleteDiySnapshot(storage: DiySnapshotStorage, id: string): bool
   if (!found) return false
   try {
     if (found.source === 'share-backup' && found.storageKey) {
-      storage.removeItem(found.storageKey)
-      return true
+      return removeRaw(found.storageKey, storage)
     }
     return writeManualList(
       storage,

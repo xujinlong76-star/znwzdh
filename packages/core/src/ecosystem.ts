@@ -216,7 +216,7 @@ function parseEcosystemUrl(raw: string): { host: string; path: string } | null {
     const parsed = new URL(raw);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
     const bareHost = parsed.hostname.toLowerCase().replace(/^www\./, "");
-    const host = ECOSYSTEM_HOST_ALIASES[bareHost] ?? bareHost;
+    const host = (Object.hasOwn(ECOSYSTEM_HOST_ALIASES, bareHost) ? ECOSYSTEM_HOST_ALIASES[bareHost] : undefined) ?? bareHost;
     const path = parsed.pathname.replace(/\/+$/, "") || "/";
     return { host, path: path.toLowerCase() };
   } catch {

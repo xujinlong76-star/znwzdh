@@ -51,7 +51,13 @@ export async function fetchRelatedTags(
 export async function fetchTags(onDegraded?: DegradedHandler): Promise<HubTag[]> {
   // 读契约类型（而不是手写的 HubTag）：中枢若改名 name/slug/count，
   // 这里的返回值就无法赋给 HubTag[]，编译期直接红。
-  return degrade([], () => getJson<TagListResponse>('/api/tags?minCount=1&limit=100'), onDegraded)
+  return degrade([], async () => {
+    const data = await getJson<TagListResponse>('/api/tags?minCount=1&limit=100')
+    // 与 fetchCategories 同口径：非数组是中枢故障，不能让 TagCloud 的
+    // filter/reduce/map 在渲染期抛错。
+    if (!Array.isArray(data)) throw new Error('标签响应格式异常')
+    return data
+  }, onDegraded)
 }
 
 /* ------------------------------ 类目 ------------------------------ */
@@ -232,29 +238,32 @@ export async function fetchHyperbolicAlternatives(
  * 页面据此显示「站点不存在」；而 5xx / 网络失败会触发回调，
  * 页面必须改口说「中枢不可用」，绝不能说「站点不存在」。
  */
-export async function fetchSite(idOrUrl: string, onDegraded?: DegradedHandler): Promise<HubSite | null> {
+export async function fetchSite(idOrUrl: string, onDegraded?: DegradedHandler, signal?: AbortSignal): Promise<HubSite | null> {
   try {
     // id 或 URL 都走 /api/sites/:id —— URL 必须先 encodeURIComponent，
     // 否则斜杠会被切成多段导致 404（实测：编码后 200，不编码 404）。
     // 形状取自生成契约「GET /api/sites/{id}」，与列表共用同一份 SitePayload。
-    return await getJson<ContractSite>('/api/sites/' + encodeURIComponent(idOrUrl))
+    return await getJson<ContractSite>('/api/sites/' + encodeURIComponent(idOrUrl), signal)
   } catch (error) {
-    if (!isNotFound(error)) notifyDegraded(onDegraded, error)
+    // 调用方主动取消（切页/卸载）静默回 null，不触发降级提示
+    if (!signal?.aborted && !isNotFound(error)) notifyDegraded(onDegraded, error)
     return null
   }
 }
 
 /** 相似站点（语义不可用时返回空数组） */
-export async function fetchSimilar(siteId: string, limit = 6, onDegraded?: DegradedHandler): Promise<HubSite[]> {
+export async function fetchSimilar(siteId: string, limit = 6, onDegraded?: DegradedHandler, signal?: AbortSignal): Promise<HubSite[]> {
   return degrade(
     [],
     async () => {
       const data = await getJson<{ hits: Array<{ site: HubSite }> }>(
         '/api/rank/similar/' + encodeURIComponent(siteId) + '?limit=' + limit,
+        signal,
       )
       return data.hits.map((h) => h.site).filter(Boolean)
     },
     onDegraded,
+    signal,
   )
 }
 
@@ -267,15 +276,18 @@ export async function fetchSimilarByTags(
   siteId: string,
   limit = 6,
   onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
 ): Promise<HubSite[]> {
   return degrade(
     [],
     async () => {
       const sites = await getJson<HubSite[]>(
         '/api/sites/' + encodeURIComponent(siteId) + '/similar?limit=' + limit,
+        signal,
       )
       return Array.isArray(sites) ? sites.filter((s) => s && s.id !== siteId) : []
     },
     onDegraded,
+    signal,
   )
 }

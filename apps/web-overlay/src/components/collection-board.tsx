@@ -17,13 +17,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { fetchCollections, type HubCollection } from '@/lib/navhub-api'
+import { fetchCollections, type HubCollection } from '@/lib/navhub-api/collections'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { ArrowLeft, Layers, Compass, MapPin, Route, ArrowUpRight, Search } from 'lucide-react'
 import { SiteFavicon } from '@/components/site-favicon';
 import { FEATURED_COLLECTION_EDITORIALS, coverSiteUrls, issueLabel } from '@/lib/featured-collections';
 import { Badge } from '@/components/ui/badge'
+import { humanizeCollectionDescription } from '@/lib/public-copy'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -74,15 +75,20 @@ export function CollectionBoard({
     }
   }, [reloadToken, initialCollections])
 
+  // 空专题（siteCount 明确为 0）不上公开列表：点进去是空页，只会误导
+  // （2026-12-12 手机端实测列表含「AI 视频生成工具 0 个站点」）。
+  // siteCount 未知（undefined）保留——计数没取到不等于没有站点。
+  const visibleCols = useMemo(() => cols.filter((c) => c.siteCount !== 0), [cols])
+
   const stats = useMemo(() => {
-    const counted = cols.filter((c) => typeof c.siteCount === 'number')
+    const counted = visibleCols.filter((c) => typeof c.siteCount === 'number')
     const coveredSites = counted.reduce((sum, c) => sum + (c.siteCount ?? 0), 0)
-    const kinds = new Set(cols.map((c) => c.kind)).size
+    const kinds = new Set(visibleCols.map((c) => c.kind)).size
     return { coveredSites, kinds, hasCounts: counted.length > 0 }
-  }, [cols])
+  }, [visibleCols])
 
   const filteredCols = useMemo(() => {
-    return cols.filter((c) => {
+    return visibleCols.filter((c) => {
       if (activeKind !== 'all' && c.kind !== activeKind) return false
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase()
@@ -93,13 +99,13 @@ export function CollectionBoard({
       }
       return true
     })
-  }, [cols, activeKind, searchQuery])
+  }, [visibleCols, activeKind, searchQuery])
   const featured = useMemo(() => {
     return FEATURED_COLLECTION_EDITORIALS.map((editorial) => {
-      const collection = cols.find((c) => c.slug === editorial.slug);
+      const collection = visibleCols.find((c) => c.slug === editorial.slug);
       return collection ? { editorial, collection } : null;
     }).filter((x): x is { editorial: (typeof FEATURED_COLLECTION_EDITORIALS)[number]; collection: HubCollection } => x !== null);
-  }, [cols]);
+  }, [visibleCols]);
   const hero = featured[0] ?? null;
   const showFeatured = !loading && activeKind === "all" && searchQuery.trim() === "";
 
@@ -136,13 +142,13 @@ export function CollectionBoard({
               <span>精选专题</span>
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-              由站长人工策划的主题合集：AI 智能体、AI 编码、前端入门与设计工具四个方向。
+              由站长人工策划的主题合集：{loading ? '…' : `${visibleCols.length} 个专题`}，每个专题都给出挑选理由与上手顺序，持续更新。
             </p>
           </div>
           <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-500/25 bg-violet-500/5 text-xs text-violet-700 dark:text-violet-400">
               <Layers className="w-3 h-3" />
-              {loading ? '—' : cols.length} 个专题
+              {loading ? '—' : visibleCols.length} 个专题
             </span>
             {stats.hasCounts ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
@@ -166,7 +172,7 @@ export function CollectionBoard({
       {notice && <HubDegradedNotice notice={notice} onRetry={reload} />}
 
       {/* 筛选与快速检索栏 */}
-      {!loading && cols.length > 0 && (
+      {!loading && visibleCols.length > 0 && (
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             <button
@@ -177,11 +183,11 @@ export function CollectionBoard({
                   ? 'bg-violet-500 text-white shadow-xs'
                   : 'bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted')}
             >
-              全部 ({cols.length})
+              全部 ({visibleCols.length})
             </button>
             {(['topic', 'roadmap', 'geo'] as const).map((kind) => {
               const meta = KIND_META[kind]
-              const count = cols.filter((c) => c.kind === kind).length
+              const count = visibleCols.filter((c) => c.kind === kind).length
               if (count === 0) return null
               const Icon = meta.icon
               return (
@@ -219,7 +225,7 @@ export function CollectionBoard({
       {showFeatured && hero ? (
         <section aria-label="今日首映" className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-violet-500/10 via-transparent to-sky-500/10 p-4 sm:p-6">
           <p className="text-xs font-semibold tracking-widest text-violet-600 dark:text-violet-300">今日首映 · {issueLabel(hero.editorial)}</p>
-          <div className="mt-3 flex flex-wrap items-start gap-4">
+          <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start">
             <div className="flex -space-x-2" aria-label="合集封面：收录站点图标拼贴">
               {coverSiteUrls(hero.editorial).slice(0, 6).map((url) => (
                 <SiteFavicon key={url} title={url} url={url} className="size-9 rounded-lg border border-border/60 bg-surface shadow-xs" />
@@ -231,15 +237,15 @@ export function CollectionBoard({
               <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{hero.editorial.intro}</p>
               <p className="mt-2 text-xs text-muted-foreground">策展：{hero.editorial.curator} · {hero.collection.siteCount ?? coverSiteUrls(hero.editorial).length} 个站点</p>
             </div>
-            <Link href={"/collections/" + hero.collection.slug} className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">进入专题</Link>
+            <Link href={"/collections/" + encodeURIComponent(hero.collection.slug)} className="inline-flex items-center gap-1.5 self-start rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">进入专题</Link>
           </div>
         </section>
       ) : null}
       {showFeatured && featured.length > 1 ? (
         <section aria-label="精选海报行" className="mt-4">
-          <div className="flex gap-3 overflow-x-auto pb-1">
+          <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1">
             {featured.map(({ editorial, collection }) => (
-              <Link key={collection.slug} href={"/collections/" + collection.slug} className="group w-56 shrink-0 rounded-2xl border border-border/70 bg-surface p-3 shadow-xs transition hover:-translate-y-0.5">
+              <Link key={collection.slug} href={"/collections/" + encodeURIComponent(collection.slug)} className="group w-56 max-w-[80vw] shrink-0 snap-start rounded-2xl border border-border/70 bg-surface p-3 shadow-xs transition hover:-translate-y-0.5">
                 <div className="flex -space-x-1.5" aria-label="合集封面：收录站点图标拼贴">
                   {coverSiteUrls(editorial).slice(0, 4).map((url) => (
                     <SiteFavicon key={url} title={url} url={url} className="size-7 rounded-md border border-border/60 bg-surface" />
@@ -267,7 +273,7 @@ export function CollectionBoard({
             </div>
           ))}
         </div>
-      ) : cols.length === 0 ? (
+      ) : visibleCols.length === 0 ? (
         <EmptyState
           icon={Layers}
           iconTone="muted"
@@ -293,7 +299,7 @@ export function CollectionBoard({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
           {filteredCols.map((c) => {
-            const meta = KIND_META[c.kind] ?? KIND_META.topic!
+            const meta = (Object.hasOwn(KIND_META, c.kind) ? KIND_META[c.kind] : undefined) ?? KIND_META.topic!
             const Icon = meta.icon
             return (
               <Link
@@ -308,9 +314,9 @@ export function CollectionBoard({
                   <Badge variant="outline" className="text-xs">{meta.label}</Badge>
                 </div>
                 <div className="text-base font-semibold group-hover:text-primary transition-colors">{c.title}</div>
-                {c.description && (
+                {humanizeCollectionDescription(c.description) && (
                   <div className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mt-1.5">
-                    {c.description}
+                    {humanizeCollectionDescription(c.description)}
                   </div>
                 )}
                 <div className="mt-auto pt-4 border-t border-border/50 flex items-center justify-between gap-2 text-xs">

@@ -1,11 +1,19 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
-import { categoryHref, isCategoryUuidRef, isHiddenCategory } from '@/lib/seo/category-url'
+import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
+import { categoryAliasRedirect, categoryHref, categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
+import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import { loadActiveCategoryCounts, loadCategories } from '@/lib/server/categories'
 import { categoryMetaDescription, categoryMetaTitle } from '@/lib/seo/site-description'
-import { categoryKeywords } from '@/lib/seo/keywords'
 import {
   CategoryBoard,
   categoryPageName,
@@ -50,21 +58,34 @@ type PageProps = {
  * 渲染并缓存，所以构建时中枢没起来只是少了预渲染，不是丢页面。
  */
 export async function generateStaticParams() {
-  // 临时恢复措施（2026-12-11）：中枢 /api/search 对部分类目响应 50-120s，
-  // 达标类目全量预渲染触发 'use cache' 预渲染超时，next build 失败、Web 无法启动。
-  // 构建期只预渲染哨兵参数：dynamicParams 默认 true，未预渲染 slug 请求时生成并
-  // 缓存，页面不丢失；中枢搜索性能修复后恢复达标类目预渲染（原逻辑见 git 历史）。
-  return [{ slug: '__cc-prerender__' }]
+  const [categories, rawCounts] = await Promise.all([loadCategories(3600), loadActiveCategoryCounts(3600)])
+  const counts = descendantSiteCounts(categories ?? [], rawCounts)
+  // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
+  if (!categories || !counts) return [{ slug: '__cc-prerender__' }]
+  const qualified = categories
+    .filter(
+      (c) =>
+        c.enabled !== false &&
+        Boolean(c.slug) &&
+        !isHiddenCategory(c) &&
+        (counts.get(c.id) ?? 0) >= MIN_SITES_FOR_CATEGORY_INDEX,
+    )
+    .map((c) => ({ slug: categoryUrlKey(c) }))
+  // 达标类目为空时同样不能返回空数组（见上哨兵口径）。
+  return qualified.length > 0 ? qualified : [{ slug: '__cc-prerender__' }]
 }
 
 /**
  * 分类详情页元数据：标题含真实站点数与年份，描述由分类字段合成。
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+
   const { slug } = await params
   const safeRef = safeDecodeParam(slug)
   if (!safeRef) notFound()
 
+  // 当前年与分类取数互不依赖，先启动并行（冷缓存时少一跳串行等待）
+  const yearPromise = loadCurrentYear()
   const data = await loadCategoryPage(safeRef, 1)
   // 分类不存在 / 已停用 / 站点数不达标：与页面的 404 口径一致
   if (data.categories !== null && (!data.category || !data.qualifies)) notFound()
@@ -78,7 +99,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // 旧模板「「X」工具与服务」对非工具分类是错位描述，且分类自带短描述
   // （十余字）撑不起摘要——合成规则与站点详情同源，只用真实字段。
   // title 数字=categoryPageTotal 实算真值、年份=运行时当前年（双口径裁定）
-  const title = categoryMetaTitle(name, categoryPageTotal(data), await loadCurrentYear())
+  const title = categoryMetaTitle(name, categoryPageTotal(data), await yearPromise)
   const childNames =
     data.category && data.categories
       ? data.categories
@@ -96,11 +117,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title,
     description,
-    keywords: categoryKeywords({
-      name,
-      childNames,
-      topSiteTitles: data.sites.map((s) => s.title),
-    }),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,
@@ -117,6 +133,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * uuid 入参永久跳 slug 形态。
  */
 export default async function CategoryDetailPage({ params }: PageProps) {
+
   const { slug } = await params
   const safeRef = safeDecodeParam(slug)
   if (!safeRef) notFound()
@@ -126,8 +143,10 @@ export default async function CategoryDetailPage({ params }: PageProps) {
   if (data.category && isHiddenCategory(data.category)) notFound()
 
   const urlKey = categoryPageUrlKey(data, safeRef)
-  // `/category/{uuid}` 是已发出的外链：永久跳到 slug 形态，把权重一次性交出去
-  if (isCategoryUuidRef(safeRef) && urlKey !== safeRef) permanentRedirect(categoryHref(urlKey, 1))
+  // 别名入参（uuid 形、reg-* id 形）都是已发出的外链：永久跳到 slug
+  // 规范形态，把权重一次性交出去，不留双 200 重复页（2026-12-12 深测）。
+  const aliasTarget = categoryAliasRedirect(safeRef, data.category, 1)
+  if (aliasTarget) permanentRedirect(aliasTarget)
 
   return <CategoryBoard requested={1} urlKey={urlKey} name={categoryPageName(data)} data={data} />
 }

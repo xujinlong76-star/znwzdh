@@ -143,6 +143,31 @@ function clearLoginFailuresByHash(hash: string): void {
   loginFailuresByHash.delete(hash);
 }
 
+/** 锁定剩余秒数（真实值：窗口剩余时长）；未锁定返回 0。429 包络的 quota/Retry-After 同源取此值。 */
+export function loginLockRemainingSeconds(hash: string, now: number = Date.now()): number {
+  const entry = loginFailuresByHash.get(hash);
+  if (!entry || entry.count < LOGIN_FAIL_MAX) return 0;
+  const remainingMs = LOGIN_FAIL_WINDOW_MS - (now - entry.firstAt);
+  return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+}
+
+/**
+ * 按邮箱查锁定剩余秒数（派发层组装 429 包络用）：邮箱 → credential 哈希 →
+ * 锁定表。查不到/未锁定返回 0。
+ */
+export async function loginLockRemainingSecondsForEmail(
+  repo: Repository,
+  email: string,
+): Promise<number> {
+  const rows = await repo.raw(
+    "SELECT a.password AS password FROM account a JOIN \"user\" u ON u.id = a.user_id WHERE u.email = ? AND a.provider_id = 'credential' LIMIT 1",
+    [email],
+  );
+  const hash = rows[0]?.password as unknown;
+  if (typeof hash !== "string" || hash.length === 0) return 0;
+  return loginLockRemainingSeconds(hash);
+}
+
 /** 仅供测试：清掉进程内限流状态（各测试文件跑在独立 worker 里，本文件内用例仍需隔离）。 */
 export function resetLoginFailureStateForTests(): void {
   loginFailuresByHash.clear();

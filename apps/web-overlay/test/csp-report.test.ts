@@ -5,6 +5,7 @@ import {
   PER_IP_PER_MINUTE,
   RateLimiter,
   parseCspReport,
+  parseCspReports,
   readCappedBody,
   sanitizeUri,
 } from '../src/lib/csp-report'
@@ -40,6 +41,30 @@ describe('CSP 上报解析与脱敏', () => {
   it('非法 JSON 返回 null', () => {
     expect(parseCspReport('not json')).toBeNull()
     expect(parseCspReport('{"type":"other"}')).toBeNull()
+  })
+
+  it('解析 report-to 数组载荷（Reporting API 实际形态：报告数组）', () => {
+    // Reporting API（report-to）以 JSON 数组批量发送，单对象解析会把整批丢掉；
+    // §6.1 接入 report-to 后收集端点必须吃数组形态。
+    const summaries = parseCspReports(
+      JSON.stringify([
+        {
+          type: 'csp-violation',
+          body: { effectiveDirective: 'script-src-elem', blockedURL: 'inline', documentURL: 'https://example.com/' },
+        },
+        {
+          type: 'csp-violation',
+          body: { effectiveDirective: 'img-src', blockedURL: 'https://cdn.example/x.png' },
+        },
+        { type: 'deprecation', body: {} },
+      ]),
+    )
+    expect(summaries).toHaveLength(2)
+    expect(summaries[0]?.violatedDirective).toBe('script-src-elem')
+    expect(summaries[1]?.blockedUri).toBe('https://cdn.example/x.png')
+    // 单报告入口保持兼容：数组载荷返回首条
+    expect(parseCspReport(JSON.stringify([{ type: 'csp-violation', body: { effectiveDirective: 'media-src' } }]))?.violatedDirective).toBe('media-src')
+    expect(parseCspReports('not json')).toEqual([])
   })
 
   it('脱敏去掉 query 与 hash 并截断', () => {
@@ -103,6 +128,21 @@ describe('CSP 上报端点', () => {
     const logged = String(warn.mock.calls[0]?.[0] ?? '')
     expect(logged).toContain('csp-report')
     expect(logged).not.toContain('secret')
+  })
+
+  it('report-to 数组载荷逐条落日志并返回 204', async () => {
+    const res = await POST(
+      new Request('https://example.com/api/csp-report', {
+        method: 'POST',
+        headers: { 'content-type': 'application/reports+json' },
+        body: JSON.stringify([
+          { type: 'csp-violation', body: { effectiveDirective: 'script-src', blockedURL: 'eval' } },
+          { type: 'csp-violation', body: { effectiveDirective: 'frame-src', blockedURL: 'https://evil.example/' } },
+        ]),
+      }),
+    )
+    expect(res.status).toBe(204)
+    expect(warn.mock.calls.length).toBe(2)
   })
 
   it('非法正文返回 400', async () => {

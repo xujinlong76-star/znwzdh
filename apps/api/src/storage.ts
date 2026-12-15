@@ -14,7 +14,7 @@
  * 本模块实现服务端一侧：以 path 为键，读写等价的 JSON 结构。
  */
 import type { AppContext } from "./context.ts";
-import { compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
+import { compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
 import { countVideoItems, slugify } from "@navhub/store";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexSitesBatch } from "./index-site.ts";
@@ -375,10 +375,13 @@ function projectNavigation(
     };
   };
 
-  // 叶内站序（方案 A）：pin → popularity → sort → trend → visit → id。
-  // 旧比较器「双方 sort>0 先比 sort」的分支已移除：它使 sort=0 首站走特殊路径、
-  // 比较器不传递，且 sort 完全压制热度（见 core ranking.ts 的说明与单测）。
-  const compareSitesByRank = compareSitesByPopularityRank;
+  // 叶内站序按视图分工（William 2026-12-09 定版：管理端按手工序读）：
+  //   - public（前台展示）：知名度投影 pin → popularity → sort → trend → visit → id（方案 A）；
+  //   - raw（管理端读改写面）：手工序优先 sort → pin → popularity → trend → visit → id。
+  // 写侧拖拽保存把数组下标写进 sort；raw 若也按知名度重排，手工序读回即被
+  // 盖掉（拖完刷新「弹回去」）。sort 相同的存量站回落知名度链，见 core
+  // ranking.ts compareSitesByManualRank 的说明与单测。
+  const compareSitesByRank = publicOnly ? compareSitesByPopularityRank : compareSitesByManualRank;
 
   const tops = visibleCategories.filter((c) => c.parentId === null);
   const navigationItems: NsCategory[] = tops.map((c) => {
@@ -466,6 +469,14 @@ export async function writeNavigationData(
   // createSiteWithId 直建/复活的站点同等对待：本轮不 heal，下一次写回再补齐。
   const revivedIds = new Set<string>();
   const result = await ctx.repo.withTransaction(async () => {
+    // D-02 乐观并发：事务内比对版本指纹，期间数据被改则整包写回 409，
+    // 不让旧副本静默覆盖（比对与写入同事务，sqlite 下原子）。
+    if (guard.ifVersion !== undefined) {
+      const currentVersion = await readNavigationVersion(ctx);
+      if (currentVersion !== null && currentVersion !== guard.ifVersion) {
+        throw new StorageVersionConflictError(currentVersion);
+      }
+    }
     const input = Array.isArray(data?.navigationItems) ? data.navigationItems : [];
     let categoryCount = 0;
     let siteCount = 0;
@@ -1082,6 +1093,8 @@ export class VideoShrinkError extends Error {
 
 /** 两阶段确认的参数：视频库与导航快照写回共用 */
 export interface ShrinkGuardOptions {
+  /** 乐观并发版本（navigation 整树写）：与当前版本指纹不符时回 409 */
+  ifVersion?: number | undefined;
   /** 二阶段确认的第一段：调用方明确知道这是一次大规模删除 */
   confirmLargeDeletion?: boolean | undefined;
   /**
@@ -1827,11 +1840,29 @@ export async function readStoragePath(
  */
 export async function readStorageVersion(ctx: AppContext, path: string): Promise<number | null> {
   const name = basename(path);
-  if (name === "navigation.json" || name === "site.json" || name === "resource-metadata.json") {
+  if (name === "navigation.json") {
+    return readNavigationVersion(ctx);
+  }
+  if (name === "site.json" || name === "resource-metadata.json") {
     return null;
   }
   const key = name === "videos.json" ? "videos" : pathToKey(path);
   return readKvVersion(ctx, key);
+}
+
+/**
+ * navigation 文档版本指纹：sites/categories 的 MAX(updated_at)。
+ * 任何站点/类目增删改都会推进对应行 updated_at（删除可能使 MAX 回落，
+ * 但版本只要「变了」即可被比对发现）；同毫秒内的两次写入可能同版本，
+ * 窗口约 1ms，最坏退化为原有 last-write-wins，不比现状更差。
+ * 两表皆空时回 null（空库无版本可言，写侧不做校验）。
+ */
+export async function readNavigationVersion(ctx: AppContext): Promise<number | null> {
+  const rows = (await ctx.repo.raw(
+    "SELECT MAX(updated_at) AS v FROM (SELECT updated_at FROM sites UNION ALL SELECT updated_at FROM categories)",
+  )) as Array<{ v?: unknown }>;
+  const v = rows[0]?.v;
+  return typeof v === "number" ? v : null;
 }
 
 /**
@@ -1864,6 +1895,7 @@ export async function writeStoragePath(
   if (basename(path) === "navigation.json") {
     const r = await writeNavigationData(ctx, parsed as NsNavigationData, {
       // 与 videos.json 同一条通道：网关层漏传一个字段，二阶段确认就会永远 409
+      ifVersion: opts?.ifVersion,
       confirmLargeDeletion: opts?.confirmLargeDeletion,
       expectedCount: opts?.expectedCount,
       onLargeDeletionConfirmed: opts?.onLargeDeletionConfirmed,
@@ -1871,7 +1903,8 @@ export async function writeStoragePath(
     // 与 server.ts 的 onResponse 失效互为兜底：即便将来有调用方绕过 HTTP 层，
     // 也不会把旧快照继续喂给前端。
     invalidateSnapshotCache();
-    return { ok: true, note: "已写入 " + r.categories + " 个类目 / " + r.sites + " 个站点" };
+    const version = await readNavigationVersion(ctx);
+    return { ok: true, note: "已写入 " + r.categories + " 个类目 / " + r.sites + " 个站点", version: version ?? undefined };
   }
   if (basename(path) === "site.json") {
     await writeSiteConfig(ctx, parsed as Record<string, unknown>);

@@ -11,5 +11,5 @@ if [ -z "$NAVHUB_SESSION_SECRET" ]; then
   fi
   export NAVHUB_SESSION_SECRET
 fi
-# standalone 产物把 server.js 放在 workspace 根（未设 outputFileTracingRoot）
-exec node /app/server.js
+# standalone 按 workspace 根布局生成，server.js 在 apps/web/server.js（未设 outputFileTracingRoot）
+exec node /app/apps/web/server.js

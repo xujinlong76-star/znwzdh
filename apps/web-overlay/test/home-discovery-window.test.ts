@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,7 +56,7 @@ describe('首页「站内搜索 × AI 找站 × 找相似」三合一唯一搜�
   })
 
   it('SearchPalette 融合全站检索、AI 找站与找相似三模式标签页，并支持大窗联动', () => {
-    const palette = readOverlay('src/components/search-palette.tsx')
+    const palette = (readOverlay('src/components/search-palette.tsx') + readOverlay('src/hooks/use-search-palette-controller.ts') + readOverlay('src/components/search/search-palette-presentation.tsx'))
     expect(palette).toContain('SearchPaletteAiTab')
     expect(palette).toContain('SearchPaletteSimilarTab')
     expect(palette).toContain('aria-label="三合一融合搜索模式"')

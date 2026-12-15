@@ -36,15 +36,26 @@ export interface VideoHarvestRuntimeMetrics {
   lastHarvestAt: number | null
   lastSweepAt: number | null
   lastError: string | null
+  harvestLastError: string | null
+  sweepLastError: string | null
+  harvestErrorClearedAt?: number
+  sweepErrorClearedAt?: number
 }
 
-const metrics: VideoHarvestRuntimeMetrics = {
+// 状态挂 globalThis：instrumentation 与 route handler 可能持有不同 bundle
+// 实例的模块状态（与巡检调度器同类缺陷，第 39 轮 P2）
+const metricsGlobal = globalThis as typeof globalThis & {
+  __navhubVideoMetricsState?: VideoHarvestRuntimeMetrics
+}
+const metrics: VideoHarvestRuntimeMetrics = (metricsGlobal.__navhubVideoMetricsState ??= {
   harvest: { runs: 0, failed: 0, added: 0, replaced: 0, degradedKeywords: 0 },
   sweep: { runs: 0, failed: 0, healthy: 0, dead: 0, unverified: 0, pruned: 0 },
   lastHarvestAt: null,
   lastSweepAt: null,
   lastError: null,
-}
+  harvestLastError: null,
+  sweepLastError: null,
+})
 
 /**
  * 记录一次视频采集运行的指标：总次数、成功新增/替换数、降级关键词数，失败记错误。
@@ -62,9 +73,13 @@ export function recordHarvestRun(result: {
   metrics.lastHarvestAt = Date.now()
   if (!result.ok) {
     metrics.harvest.failed++
-    metrics.lastError = result.error ?? 'unknown'
+    metrics.harvestLastError = result.error ?? 'unknown'
+    metrics.lastError = metrics.harvestLastError
     return
   }
+  metrics.harvestLastError = null
+  metrics.harvestErrorClearedAt = Date.now()
+  metrics.lastError = metrics.sweepLastError
   metrics.harvest.added += result.added ?? 0
   metrics.harvest.replaced += result.replaced ?? 0
   metrics.harvest.degradedKeywords += result.degradedKeywords ?? 0
@@ -87,9 +102,13 @@ export function recordSweepRun(result: {
   metrics.lastSweepAt = Date.now()
   if (!result.ok) {
     metrics.sweep.failed++
-    metrics.lastError = result.error ?? 'unknown'
+    metrics.sweepLastError = result.error ?? 'unknown'
+    metrics.lastError = metrics.sweepLastError
     return
   }
+  metrics.sweepLastError = null
+  metrics.sweepErrorClearedAt = Date.now()
+  metrics.lastError = metrics.harvestLastError
   metrics.sweep.healthy += result.healthy ?? 0
   metrics.sweep.dead += result.dead ?? 0
   metrics.sweep.unverified += result.unverified ?? 0
@@ -121,8 +140,19 @@ export function mergeVideoMetrics(persisted: Partial<VideoHarvestRuntimeMetrics>
   metrics.sweep.pruned = take(metrics.sweep.pruned, persisted.sweep?.pruned)
   metrics.lastHarvestAt = Math.max(metrics.lastHarvestAt ?? 0, persisted.lastHarvestAt ?? 0) || null
   metrics.lastSweepAt = Math.max(metrics.lastSweepAt ?? 0, persisted.lastSweepAt ?? 0) || null
-  if (!metrics.lastError && typeof persisted.lastError === 'string') {
-    metrics.lastError = persisted.lastError
+  // 已清除的错误不被 stale 落盘快照复活：清除时间晚于落盘的 last*At 时跳过
+  metrics.harvestErrorClearedAt = Math.max(metrics.harvestErrorClearedAt ?? 0, persisted.harvestErrorClearedAt ?? 0) || undefined
+  metrics.sweepErrorClearedAt = Math.max(metrics.sweepErrorClearedAt ?? 0, persisted.sweepErrorClearedAt ?? 0) || undefined
+  const harvestClearedAt = metrics.harvestErrorClearedAt ?? 0
+  const sweepClearedAt = metrics.sweepErrorClearedAt ?? 0
+  if (!metrics.harvestLastError && typeof persisted.harvestLastError === 'string' && harvestClearedAt < (persisted.lastHarvestAt ?? 0)) {
+    metrics.harvestLastError = persisted.harvestLastError
+  }
+  if (!metrics.sweepLastError && typeof persisted.sweepLastError === 'string' && sweepClearedAt < (persisted.lastSweepAt ?? 0)) {
+    metrics.sweepLastError = persisted.sweepLastError
+  }
+  if (!metrics.lastError) {
+    metrics.lastError = metrics.harvestLastError ?? metrics.sweepLastError
   }
 }
 
@@ -134,6 +164,10 @@ export function videoMetricsSnapshot(): VideoHarvestRuntimeMetrics {
     lastHarvestAt: metrics.lastHarvestAt,
     lastSweepAt: metrics.lastSweepAt,
     lastError: metrics.lastError,
+    harvestLastError: metrics.harvestLastError,
+    sweepLastError: metrics.sweepLastError,
+    harvestErrorClearedAt: metrics.harvestErrorClearedAt,
+    sweepErrorClearedAt: metrics.sweepErrorClearedAt,
   }
 }
 
@@ -144,4 +178,6 @@ export function resetVideoMetricsForTest(): void {
   metrics.lastHarvestAt = null
   metrics.lastSweepAt = null
   metrics.lastError = null
+  metrics.harvestLastError = null
+  metrics.sweepLastError = null
 }

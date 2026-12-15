@@ -423,11 +423,29 @@ export async function runTaxonomyAudit(
   // 2. 零结果搜索聚类与缺口发现
   const zeroQueries = await repo.zeroResultQueries(30, 50);
   const categories = await repo.listCategories();
+  // A17：零结果缺口须按当前收录复核——在库站点标题/域名覆盖的词不算缺口
+  // （零结果事件可能来自搜索故障期，不能拿历史事件当当前缺口）。
+  const siteTermRows = await repo.raw(
+    "SELECT title, title_en, url FROM sites WHERE deleted_at IS NULL AND status = 'active'",
+  );
+  const existingSiteTerms: string[] = [];
+  for (const row of siteTermRows) {
+    if (row.title) existingSiteTerms.push(String(row.title));
+    if (row.title_en) existingSiteTerms.push(String(row.title_en));
+    if (row.url) {
+      try {
+        existingSiteTerms.push(new URL(String(row.url)).hostname);
+      } catch {
+        // URL 无法解析的存量行跳过域名词，不阻断审计
+      }
+    }
+  }
   const gapProposals = auditZeroResultGaps(
     zeroQueries,
     tagsWithCounts.map((t) => t.name),
     categories.map((c) => ({ id: c.id, title: c.title, altLabels: c.altLabels })),
     2,
+    existingSiteTerms,
   );
   allProposals.push(...gapProposals);
 

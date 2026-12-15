@@ -7,46 +7,51 @@
  * 首屏“短剧影院”只是平台入口聚合 (海报是通用装饰图)，这里才是专区页。
  */
 import { cache } from "react";
-import { cacheLife, cacheTag } from "next/cache";
 import type { Metadata } from "next";
 import { DramaContentLazy } from "./drama-content-lazy";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { Container } from "@/components/ui/container";
+import { Footer } from "@/components/footer";
 import { collectDramaSites, type DramaSite } from "@/lib/drama-sites";
-import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-catalog-read";
-import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
-import { pageShareMetadata } from "@/lib/seo/metadata";
-import { HUB_KEYWORDS } from "@/lib/seo/keywords";
-import { configuredSiteOrigin } from "@/lib/seo/origin";
-import { breadcrumbLd, collectionPageLd } from "@/lib/seo/json-ld";
-import { JsonLd } from "@/components/json-ld";
+import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 
-// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache 60s + 分片读）。
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
+
+const NAVIGATION_PATH = "src/navsphere/content/navigation.json";
 
 export interface DramaPageData {
   sites: DramaSite[];
 }
 
-async function loadDramaDataCached(): Promise<DramaPageData> {
-  "use cache";
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 });
-  cacheTag(HUB_CACHE_TAG);
+const getDramaData = cache(async (): Promise<DramaPageData> => {
   let navigationItems: unknown = baselineNavigation.navigationItems;
   try {
-    // 性能优化（2026-12-13）：改走分片读 + 缺根补齐，避免直读 3.2MB 整包 navigation.json 撞碎 Next Data Cache 2MB 上限。
-    const loaded = await loadNavigationCatalog({ fresh: true });
-    const repaired = await repairCatalogWithDoc(loaded);
-    if (Array.isArray(repaired.data?.navigationItems)) {
-      navigationItems = repaired.data.navigationItems;
+    const navRaw = (await getFileContent(NAVIGATION_PATH)) as unknown as {
+      navigationItems?: unknown;
+    };
+    if (Array.isArray(navRaw?.navigationItems)) {
+      navigationItems = navRaw.navigationItems;
     }
   } catch {
     // Hub 读不到时回退到构建期基线（与 /videos 的口径一致），页面不挂。
   }
-  return {
-    sites: collectDramaSites(navigationItems),
-  };
-}
-
-const getDramaData = cache(async (): Promise<DramaPageData> => loadDramaDataCached());
+  const sites = collectDramaSites(navigationItems);
+  // 中枢文档非空但观众入口为 0 / 只剩 creators（分类结构漂移、短剧段
+  // 缺失、平台 id 已变，2026-12-12 手机端实测）：与「读不到」同等对待，
+  // 回退构建期基线收集——宁可展示基线平台，也不要整区空白或
+  // 「0 个短剧平台入口」。基线本身不比现结果更好时保留现结果。
+  if (
+    (sites.length === 0 || sites.every((s) => s.group === "creators")) &&
+    navigationItems !== baselineNavigation.navigationItems
+  ) {
+    const baselineSites = collectDramaSites(baselineNavigation.navigationItems);
+    if (sites.length === 0 || baselineSites.some((s) => s.group !== "creators")) {
+      return { sites: baselineSites };
+    }
+  }
+  return { sites };
+});
 
 /**
  * 短剧专区元数据：平台数取自 getDramaData 实际条数。
@@ -58,16 +63,10 @@ export async function generateMetadata(): Promise<Metadata> {
   // （2026-11-30 短剧重构 P1-1，与 DramaContent 页头计数同口径）。
   const { sites } = await getDramaData();
   const audienceCount = sites.filter((s) => s.group !== "creators").length;
-  const title = "热门短剧网站大全与追剧平台入口";
-  const description = audienceCount > 0
-    ? `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播。`
-    : "短剧平台入口与热门剧追剧清单：汇总红果、抖音、快手等主流短剧平台与每日更新榜单；部分平台的短剧只在 App 内播。";
   return {
-    title: title,
-    description: description,
-    keywords: HUB_KEYWORDS.drama,
-    alternates: { canonical: "/drama" },
-    ...(await pageShareMetadata({ url: "/drama", title, description })),
+    title: "短剧专区",
+    description:
+      `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播。`,
   };
 }
 
@@ -77,25 +76,22 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function DramaPage() {
   const { sites } = await getDramaData();
-  const origin = configuredSiteOrigin();
-  const audienceCount = sites.filter((s) => s.group !== "creators").length;
-  const desc = audienceCount > 0
-    ? `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台。`
-    : "短剧平台入口与热门剧追剧清单：汇总红果、抖音、快手等主流短剧平台与每日更新榜单。";
   return (
-    <main id="main-content">
-      {origin ? (
-        <JsonLd
-          data={[
-            breadcrumbLd(origin, [
-              { label: "首页", path: "/" },
-              { label: "短剧专区", path: "/drama" },
-            ]),
-            collectionPageLd(origin, { name: "短剧专区", path: "/drama", description: desc }),
+    <>
+      <Container className="pt-4 sm:pt-6">
+        <Breadcrumbs
+          items={[
+            { label: "首页", path: "/" },
+            { label: "短剧专区", path: "/drama" },
           ]}
         />
-      ) : null}
-      <DramaContentLazy sites={sites} />
-    </main>
+      </Container>
+      <main id="main-content">
+        <DramaContentLazy sites={sites} />
+      </main>
+      <Container>
+        <Footer />
+      </Container>
+    </>
   );
 }

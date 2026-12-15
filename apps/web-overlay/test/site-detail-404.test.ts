@@ -99,7 +99,7 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
   it("客户端岛承接交互，并由壳下发 id + 首屏 initialSite（SSR 直出 h1 与正文）", () => {
     const pageSrc = overlayFile("src/app/site/[id]/page.tsx");
     expect(pageSrc).toContain("import { SiteDetailView } from '@/components/site-detail-view'");
-    expect(pageSrc).toMatch(/<SiteDetailView\s+id=\{safeId\}\s+initialSite=\{site\}/);
+    expect(pageSrc).toMatch(/<SiteDetailView\s+key=\{safeId\}\s+id=\{safeId\}\s+initialSite=\{site\}/);
 
     const islandSrc = overlayFile("src/components/site-detail-view.tsx");
     expect(islandSrc).toMatch(/^\s*['"]use client['"]/m);

@@ -26,12 +26,16 @@
  */
 
 import { useEffect, useMemo, useState } from 'react'
+import { useActionAbortSignal } from '@/lib/use-abort-signal'
 import Link from 'next/link'
-import { getApiToken, hubUrl } from '@/lib/navhub-api'
+import { getApiToken, hubUrl } from '@/lib/navhub-api/core'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
+
+
   COMPARE_SCENARIOS,
   PRICE_CURRENCIES,
   PRICE_PERIODS,
@@ -63,6 +67,18 @@ import {
   type VerifyStatusResult,
 } from '@/lib/compare'
 
+/** Record 安全读：hasOwn 防 siteId='constructor' 等原型键返回函数冒充状态 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
+function ownGet<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined
+}
+
 class CompareFetchError extends Error {
   status: number
   // 构造带 HTTP 状态码的对比拉取错误
@@ -74,7 +90,7 @@ class CompareFetchError extends Error {
 
 // 拉取 2–4 个站点的对比数据（收藏/公开双模式）：401/404/400 透出服务端人话错误，其余按状态码兜底
 async function fetchCompareItems(
-  siteIds: string[],
+  siteIds: string[], signal?: AbortSignal,
 ): Promise<{ items: ComparisonItem[]; mode: CompareMode }> {
   const token = getApiToken()
   // 2026-12-13：加 8s 超时——中枢慢时此前无界等待，/compare 实测拖到 13.7s。
@@ -86,8 +102,7 @@ async function fetchCompareItems(
         Accept: 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      signal: AbortSignal.timeout(8000),
-    },
+      signal: signal ?? AbortSignal.timeout(8000),    },
   )
   if (!res.ok) {
     // 诚实错误：透出服务端的人话 message；401/404 不渲染空表。
@@ -116,13 +131,13 @@ async function fetchCompareItems(
 }
 
 // 拉取某站点的验证状态；请求失败或响应非法时返回 null，不抛错
-async function fetchVerifyStatus(siteId: string): Promise<VerifyStatusResult | null> {
+async function fetchVerifyStatus(siteId: string, signal?: AbortSignal): Promise<VerifyStatusResult | null> {
   const token = getApiToken()
   const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/verify'), {
     headers: {
       Accept: 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    }, signal,
   })
   if (!res.ok) return null
   const data: unknown = await res.json().catch(() => {
@@ -201,6 +216,8 @@ export function CompareView({
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
+  // 动作请求（验证轮询/价格保存/抓取）统一挂取消句柄：卸载即掐断，各 setState 先判 aborted
+  const actionSignal = useActionAbortSignal()
   // 刷新验证（P2-1）：逐站 loading / 结果文案 / robots 禁抓本机记忆
   const [verifyingIds, setVerifyingIds] = useState<Record<string, boolean>>({})
   const [verifyMessages, setVerifyMessages] = useState<Record<string, string>>({})
@@ -209,13 +226,7 @@ export function CompareView({
   // 价格数值（P2-2）：内联编辑表单 + 抓取候选 + robots 禁抓本机记忆
   const [priceRobotsBlockedIds, setPriceRobotsBlockedIds] = useState<string[]>([])
   const [editingPriceSiteId, setEditingPriceSiteId] = useState<string | null>(null)
-  const [priceForm, setPriceForm] = useState({
-    amount: '',
-    currency: 'CNY',
-    period: 'month',
-    freeTierLimit: '',
-    sourceUrl: '',
-  })
+  const [priceForm, setPriceForm] = useState({ amount: '', currency: 'CNY', period: 'month', freeTierLimit: '', sourceUrl: '' })
   // 抓取确认凭证（P2-2 NIT 2）：点选候选时带上的服务端一次性凭证；
   // 写库来源只由它决定——客户端自称的 sourceType 后端一律不认，
   // 无凭证的提交按手工填写写库。凭证单次使用，保存成功后即清空。
@@ -225,10 +236,7 @@ export function CompareView({
   const [scrapingPriceIds, setScrapingPriceIds] = useState<Record<string, boolean>>({})
   const [priceCandidates, setPriceCandidates] = useState<Record<string, PriceScrapeCandidate[]>>({})
 
-  useEffect(() => {
-    setRobotsBlockedIds(readRobotsDisallowedSiteIds())
-    setPriceRobotsBlockedIds(readPriceRobotsDisallowedSiteIds())
-  }, [])
+  useEffect(() => { setRobotsBlockedIds(readRobotsDisallowedSiteIds()); setPriceRobotsBlockedIds(readPriceRobotsDisallowedSiteIds()) }, [])
 
   // 分流结论：场景 + 被选站点 + 依据格子（全部只取对照表内的值）
   const [scenario, setScenario] = useState<CompareScenarioKey>('budget')
@@ -242,12 +250,12 @@ export function CompareView({
   }, [])
 
   useEffect(() => {
-    let cancelled = false
+    const ctrl = new AbortController()
     setItems(null)
     setError(null)
-    void fetchCompareItems(siteIds)
+    void fetchCompareItems(siteIds, ctrl.signal)
       .then(({ items: loaded, mode: loadedMode }) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         if (loaded.length === 0) {
           setError('对照接口没有返回任何站点，请重新勾选 2–4 个站点。')
           return
@@ -258,19 +266,17 @@ export function CompareView({
         setChosenSiteId((prev) => (prev && loaded.some((item) => item.siteId === prev) ? prev : loaded[0]?.siteId ?? ''))
       })
       .catch((err: unknown) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         // 只有服务端诚实错误（CompareFetchError）才透出原文；其余一律映射
         // 为中文网络错误，不把 `Failed to fetch` 之类英文贴给用户。
         setError(err instanceof CompareFetchError ? err.message : '网络出了问题，请检查连接后重试。')
       })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [siteIds.join(','), reloadToken])
 
   const siteTitles = useMemo(() => {
     const map: Record<string, string> = {}
-    for (const item of items ?? []) map[item.siteId] = item.title
+    for (const item of items ?? []) setOwnRecordValue(map, item.siteId, item.title)
     return map
   }, [items])
 
@@ -340,11 +346,12 @@ export function CompareView({
    */
   const handleVerify = async (item: ComparisonItem) => {
     const siteId = item.siteId
-    if (verifyingIds[siteId] || isRobotsDisallowedSite(siteId, null) || robotsBlockedIds.includes(siteId)) {
+    if (ownGet(verifyingIds, siteId) || isRobotsDisallowedSite(siteId, null) || robotsBlockedIds.includes(siteId)) {
       return
     }
     setVerifyingIds((prev) => ({ ...prev, [siteId]: true }))
     setVerifyMessages((prev) => ({ ...prev, [siteId]: '' }))
+    const signal = actionSignal()
     try {
       const token = getApiToken()
       const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/verify'), {
@@ -352,7 +359,7 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        }, signal,
       })
       if (!res.ok) {
         let message = '验证触发失败，请稍后再试。'
@@ -383,14 +390,15 @@ export function CompareView({
       // 轮询后台任务状态：done 或 robots_disallowed 即停，最多约 10 秒。
       let finalStatus: VerifyStatusResult | null = null
       const deadline = Date.now() + 10_000
-      while (Date.now() < deadline) {
+      while (Date.now() < deadline && !signal.aborted) {
         await sleep(1000)
-        const current = await fetchVerifyStatus(siteId)
+        const current = await fetchVerifyStatus(siteId, signal)
         if (current && (current.status === 'done' || current.status === 'robots_disallowed')) {
           finalStatus = current
           break
         }
       }
+      if (signal.aborted) return
       if (finalStatus?.status === 'robots_disallowed' || finalStatus?.robots_disallowed) {
         setRobotsBlockedIds(rememberRobotsDisallowedSiteId(siteId))
         setVerifyMessages((prev) => ({
@@ -400,7 +408,8 @@ export function CompareView({
         return
       }
       // 回填：重拉对照表，maintenance 格的来源与日期随健康字段同步更新。
-      const reloaded = await fetchCompareItems(siteIds)
+      const reloaded = await fetchCompareItems(siteIds, signal)
+      if (signal.aborted) return
       setItems(reloaded.items)
       setMode(reloaded.mode)
       if (!finalStatus) {
@@ -417,9 +426,9 @@ export function CompareView({
         [siteId]: verifyOutcomeMessage(kind) + (date ? `上次验证于 ${date}。` : ''),
       }))
     } catch {
-      setVerifyMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，验证没有完成，请稍后再试。' }))
+      if (!signal.aborted) setVerifyMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，验证没有完成，请稍后再试。' }))
     } finally {
-      setVerifyingIds((prev) => ({ ...prev, [siteId]: false }))
+      if (!signal.aborted) setVerifyingIds((prev) => ({ ...prev, [siteId]: false }))
     }
   }
 
@@ -448,7 +457,7 @@ export function CompareView({
   // 保存某站点的价格：货币必填、金额须大于 0，成功后重拉对照表并核销一次性凭证
   const handleSavePrice = async (item: ComparisonItem) => {
     const siteId = item.siteId
-    if (savingPriceIds[siteId]) return
+    if (ownGet(savingPriceIds, siteId)) return
     // 货币必填（P2-2 NIT 3）：裸 ¥ 候选 currency 为空时表单 currency 留空，
     // 绝不默认回旧值或 CNY；未选货币不许提交——后端 currency 必填，也不猜。
     if (!PRICE_CURRENCIES.some((c) => c.value === priceForm.currency)) {
@@ -464,6 +473,7 @@ export function CompareView({
       return
     }
     setSavingPriceIds((prev) => ({ ...prev, [siteId]: true }))
+    const signal = actionSignal()
     try {
       const token = getApiToken()
       const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/price'), {
@@ -472,7 +482,7 @@ export function CompareView({
           Accept: 'application/json',
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        }, signal,
         body: JSON.stringify({
           amountMinor,
           currency: priceForm.currency,
@@ -497,8 +507,8 @@ export function CompareView({
         setPriceMessages((prev) => ({ ...prev, [siteId]: message }))
         return
       }
-      // 回填：重拉对照表，价格格的值与核实日期同步更新。
-      const reloaded = await fetchCompareItems(siteIds)
+      // 回填：重拉对照表，价格格的值与核实日期同步更新（取消时 fetch 抛错走 catch 守卫）
+      const reloaded = await fetchCompareItems(siteIds, signal)
       setItems(reloaded.items)
       setMode(reloaded.mode)
       setEditingPriceSiteId(null)
@@ -507,17 +517,18 @@ export function CompareView({
       setPriceCandidates((prev) => ({ ...prev, [siteId]: [] }))
       setPriceMessages((prev) => ({ ...prev, [siteId]: '价格已保存，核实日期记为此刻。' }))
     } catch {
-      setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，价格没有保存，请稍后再试。' }))
+      if (!signal.aborted) setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，价格没有保存，请稍后再试。' }))
     } finally {
-      setSavingPriceIds((prev) => ({ ...prev, [siteId]: false }))
+      if (!signal.aborted) setSavingPriceIds((prev) => ({ ...prev, [siteId]: false }))
     }
   }
 
   // 删除某站点的价格记录，成功后重拉对照表
   const handleDeletePrice = async (item: ComparisonItem) => {
     const siteId = item.siteId
-    if (savingPriceIds[siteId]) return
+    if (ownGet(savingPriceIds, siteId)) return
     setSavingPriceIds((prev) => ({ ...prev, [siteId]: true }))
+    const signal = actionSignal()
     try {
       const token = getApiToken()
       const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/price'), {
@@ -525,22 +536,22 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        }, signal,
       })
       if (!res.ok) {
         setPriceMessages((prev) => ({ ...prev, [siteId]: '价格删除失败，请稍后再试。' }))
         return
       }
-      const reloaded = await fetchCompareItems(siteIds)
+      const reloaded = await fetchCompareItems(siteIds, signal)
       setItems(reloaded.items)
       setMode(reloaded.mode)
       setEditingPriceSiteId(null)
       setPriceCandidates((prev) => ({ ...prev, [siteId]: [] }))
       setPriceMessages((prev) => ({ ...prev, [siteId]: '已删除该站的价格记录。' }))
     } catch {
-      setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，价格没有删除，请稍后再试。' }))
+      if (!signal.aborted) setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，价格没有删除，请稍后再试。' }))
     } finally {
-      setSavingPriceIds((prev) => ({ ...prev, [siteId]: false }))
+      if (!signal.aborted) setSavingPriceIds((prev) => ({ ...prev, [siteId]: false }))
     }
   }
 
@@ -553,11 +564,12 @@ export function CompareView({
    */
   const handleScrapePrice = async (item: ComparisonItem) => {
     const siteId = item.siteId
-    if (scrapingPriceIds[siteId] || !item.price.sourceUrl || priceRobotsBlockedIds.includes(siteId)) {
+    if (ownGet(scrapingPriceIds, siteId) || !item.price.sourceUrl || priceRobotsBlockedIds.includes(siteId)) {
       return
     }
     setScrapingPriceIds((prev) => ({ ...prev, [siteId]: true }))
     setPriceMessages((prev) => ({ ...prev, [siteId]: '' }))
+    const signal = actionSignal()
     try {
       const token = getApiToken()
       const res = await fetch(hubUrl('/api/sites/' + encodeURIComponent(siteId) + '/price/scrape'), {
@@ -565,7 +577,7 @@ export function CompareView({
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
+        }, signal,
       })
       if (!res.ok) {
         let message = '抓取失败，请稍后再试。'
@@ -605,9 +617,9 @@ export function CompareView({
               : '请点选一条候选确认后写入，抓取本身不写库。',
       }))
     } catch {
-      setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，抓取没有完成，请稍后再试。' }))
+      if (!signal.aborted) setPriceMessages((prev) => ({ ...prev, [siteId]: '网络出了问题，抓取没有完成，请稍后再试。' }))
     } finally {
-      setScrapingPriceIds((prev) => ({ ...prev, [siteId]: false }))
+      if (!signal.aborted) setScrapingPriceIds((prev) => ({ ...prev, [siteId]: false }))
     }
   }
 
@@ -693,14 +705,9 @@ export function CompareView({
             <header className="min-w-0 border-b border-border/60 pb-2">
               <h2 className="text-sm font-semibold truncate" title={item.title}>
                 {item.url ? (
-                  <a
-                    href={safeHref(item.url)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-primary hover:underline"
-                  >
+                  <SiteOutboundLink siteId={item.siteId} title={item.title} href={safeHref(item.url)} className="hover:text-primary hover:underline" rel="noreferrer">
                     {item.title}
-                  </a>
+                  </SiteOutboundLink>
                 ) : (
                   item.title
                 )}
@@ -757,7 +764,7 @@ export function CompareView({
                                   size="sm"
                                   variant="ghost"
                                   className="min-h-11 px-2 text-xs text-muted-foreground"
-                                  disabled={Boolean(savingPriceIds[item.siteId])}
+                                  disabled={Boolean(ownGet(savingPriceIds, item.siteId))}
                                   onClick={() => void handleDeletePrice(item)}
                                   aria-label={`删除「${item.title}」的价格`}
                                 >
@@ -770,7 +777,7 @@ export function CompareView({
                               variant="outline"
                               className="min-h-11 px-2 text-xs"
                               disabled={
-                                Boolean(scrapingPriceIds[item.siteId]) ||
+                                Boolean(ownGet(scrapingPriceIds, item.siteId)) ||
                                 !cell.sourceUrl ||
                                 priceRobotsBlockedIds.includes(item.siteId)
                               }
@@ -784,7 +791,7 @@ export function CompareView({
                               }
                               aria-label={`从官方定价页抓取「${item.title}」的价格`}
                             >
-                              {scrapingPriceIds[item.siteId] ? '抓取中…' : '从官方定价页抓取'}
+                              {ownGet(scrapingPriceIds, item.siteId) ? '抓取中…' : '从官方定价页抓取'}
                             </Button>
                           </div>
                           {priceRobotsBlockedIds.includes(item.siteId) && (
@@ -792,9 +799,9 @@ export function CompareView({
                               该站点的 robots.txt 禁止抓取，抓取已置灰。
                             </p>
                           )}
-                          {priceCandidates[item.siteId] && priceCandidates[item.siteId]!.length > 0 && (
+                          {ownGet(priceCandidates, item.siteId) && ownGet(priceCandidates, item.siteId)!.length > 0 && (
                             <ul className="space-y-1">
-                              {priceCandidates[item.siteId]!.map((candidate, index) => (
+                              {ownGet(priceCandidates, item.siteId)!.map((candidate, index) => (
                                 <li key={`${candidate.text}-${index}`}>
                                   <button
                                     type="button"
@@ -887,11 +894,11 @@ export function CompareView({
                                 <Button
                                   size="sm"
                                   className="min-h-11 px-2 text-xs"
-                                  disabled={Boolean(savingPriceIds[item.siteId]) || !priceForm.currency}
+                                  disabled={Boolean(ownGet(savingPriceIds, item.siteId)) || !priceForm.currency}
                                   title={!priceForm.currency ? '请先选择货币' : undefined}
                                   onClick={() => void handleSavePrice(item)}
                                 >
-                                  {savingPriceIds[item.siteId] ? '保存中…' : '保存价格'}
+                                  {ownGet(savingPriceIds, item.siteId) ? '保存中…' : '保存价格'}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -907,9 +914,9 @@ export function CompareView({
                               </div>
                             </div>
                           )}
-                          {priceMessages[item.siteId] && (
+                          {ownGet(priceMessages, item.siteId) && (
                             <p role="status" className="text-[11px] leading-relaxed text-muted-foreground">
-                              {priceMessages[item.siteId]}
+                              {ownGet(priceMessages, item.siteId)}
                             </p>
                           )}
                         </div>
@@ -921,7 +928,7 @@ export function CompareView({
                               size="sm"
                               variant="outline"
                               className="min-h-11 px-2 text-xs"
-                              disabled={Boolean(verifyingIds[item.siteId]) || robotsBlockedIds.includes(item.siteId)}
+                              disabled={Boolean(ownGet(verifyingIds, item.siteId)) || robotsBlockedIds.includes(item.siteId)}
                               onClick={() => void handleVerify(item)}
                               title={
                                 robotsBlockedIds.includes(item.siteId)
@@ -930,7 +937,7 @@ export function CompareView({
                               }
                               aria-label={`刷新验证「${item.title}」`}
                             >
-                              {verifyingIds[item.siteId] ? '验证中…' : '刷新验证'}
+                              {ownGet(verifyingIds, item.siteId) ? '验证中…' : '刷新验证'}
                             </Button>
                             <span className="text-[11px] text-muted-foreground">
                               {cell.lastCheckedAt ?? cell.verifiedAt
@@ -943,9 +950,9 @@ export function CompareView({
                               该站点的 robots.txt 禁止抓取，刷新验证已置灰。
                             </p>
                           )}
-                          {verifyMessages[item.siteId] && (
+                          {ownGet(verifyMessages, item.siteId) && (
                             <p role="status" className="text-[11px] leading-relaxed text-muted-foreground">
-                              {verifyMessages[item.siteId]}
+                              {ownGet(verifyMessages, item.siteId)}
                             </p>
                           )}
                         </div>
@@ -1079,7 +1086,7 @@ export function CompareView({
                   </Button>
                 </div>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  对照站点：{note.siteIds.map((id) => note.siteTitles[id] ?? id).join('、')}
+                  对照站点：{note.siteIds.map((id) => (Object.hasOwn(note.siteTitles, id) ? note.siteTitles[id] : undefined) ?? id).join('、')}
                   {note.createdAt ? ` · ${formatVerifiedDate(note.createdAt) ?? ''}` : ''}
                 </p>
               </li>

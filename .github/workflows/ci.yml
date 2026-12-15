@@ -5,7 +5,7 @@
 # 1. test-sqlite（Lite 模式 / 默认引擎）:
 #    - 全 Monorepo 类型检查（pnpm typecheck）
 #    - 全量 Vitest（SQLite + sqlite-vec + FTS5 CJK 二元分词）
-#    - 核心包与 SDK + 前端完整构建（pnpm build，已包含 navsphere）
+#    - 核心包与 SDK + 前端完整构建（turbo build，已包含 navsphere；PR 上只构建相对 origin/main 改动的包，push 到 main 时全量构建——见 pkg-build 步骤）
 # 2. test-postgres（Standard 模式 / 企业跨方言引擎）:
 #    - pgvector 服务容器注入 NAVHUB_TEST_DATABASE_URL
 #      （pg-dialect.e2e.test.ts 与 scripts/pg-check.mts 都只认这个变量名，
@@ -84,6 +84,7 @@ jobs:
       # U-385: scripts/count-precommit-bypasses.test.ts 要读 06429843 起的 git 历史(--to 锚点)，depth-1 下锚点对象不存在、12 例全灭；有界 depth 会随 HEAD 前进而过期，故用 0。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -156,8 +157,23 @@ jobs:
       # 只在第 1 片跑：三片各 build 一次是纯浪费，且构建与分片无关。
       # 有 id 但不进撤防登记表：它是最后一步、且 2/3 片按矩阵条件合法跳过，
       # 登记了反而每轮都报一条假撤防；给 id 是为了让它当**根因**时被点得出名。
+      # Turborepo（2026-12-10 接入）：`turbo build` 按依赖图拓扑构建 @navhub/*
+      # 与 navsphere，产物缓存按输入哈希（CI 每轮冷缓存，必真构建）。
+      # PR 上只构建相对 origin/main 改动的包（`...[origin/main]` 过滤器）：
+      # 本作业 checkout 已是 fetch-depth: 0，origin/main 一定存在。
+      # push 到 main 时不过滤：此时 origin/main 就是本次推送的 commit，
+      # 过滤器会算出空集、门禁变真空（一次根因、零构建）。
+      # typecheck / lint:backend / vitest 分片保持原样：typecheck 门禁是 TS 7
+      # 原生编译器（scripts/typecheck.mjs），lint:backend 与后端 lint 门禁测试
+      # 配对、vitest 分片带 junit 遥测——三者都不是 turbo 任务能直接替代的口径，
+      # turbo.json 里仍提供 typecheck/lint（cache: false）供本地并行使用。
       - if: matrix.shard == 1
-        run: pnpm build
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            pnpm turbo build --filter='...[origin/main]'
+          else
+            pnpm turbo build
+          fi
         id: pkg-build
       # 撤防账（2026-10-30）：默认条件是「上一步红 ⇒ 后面每一步 skipped」，而 skipped 不判红，
       # 于是作业结论只说明「没新增红」，不说明「门禁判过没有」。这一步把没跑成的门禁点名，
@@ -198,6 +214,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -234,6 +252,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -368,6 +388,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -714,6 +736,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -787,13 +811,15 @@ jobs:
     # expect 15s / actionTimeout 10s。回切计划：分片连续两次跑完且墙钟 <30 分钟后，
     # 把 timeout 调回 30 分钟。
     name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -813,7 +839,9 @@ jobs:
         run: node scripts/ensure-cat-media.mjs
       - name: 安装 Playwright Chromium
         id: e2e-playwright
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium
       - name: 执行 Playwright E2E 测试
         id: e2e
         run: |
@@ -930,6 +958,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       # CI 此前从不构建镜像：Dockerfile 坏了只有用户拉镜像时才发现。
       # 构建后必须启动 API/Web、等镜像 HEALTHCHECK，并验证首页与空库迁移；不推送镜像。
       - name: 构建 API 镜像
@@ -956,6 +986,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -998,6 +1030,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -1083,6 +1117,7 @@ jobs:
       # U-385: scripts/count-precommit-bypasses.test.ts 要读 06429843 起的 git 历史(--to 锚点)，depth-1 下锚点对象不存在、12 例全灭；有界 depth 会随 HEAD 前进而过期，故用 0。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@f520eceda224fe1a4aed5a2a27a194379a409996 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -1126,9 +1161,11 @@ jobs:
   test-responsive-pr:
     timeout-minutes: 20
     name: 响应式布局验收（PR 档：390 + 1366）
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -1141,7 +1178,9 @@ jobs:
       - name: 放置猫挂件 E2E 夹具媒体
         run: node scripts/ensure-cat-media.mjs
       - name: 安装 Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+          pnpm exec playwright install --with-deps chromium
       - name: 执行响应式矩阵（PR 档）
         run: pnpm test:responsive:pr --reporter=list
       - name: 上传失败现场
@@ -1168,6 +1207,8 @@ jobs:
       NAVHUB_MCP_TOKEN: ci-smoke-token
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -1215,6 +1256,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24

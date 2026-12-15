@@ -40,12 +40,14 @@ import {
   getPlaybackHistory,
   savePlaybackPosition,
 } from '@/lib/video-playback-storage'
+import { readSessionRaw, removeSessionRaw, writeSessionRaw } from '@/lib/browser-storage'
+
 
 // 读会话标记：该身份是否已在本会话内完成首次上传去重
 function readSessionFlag(identity: string): boolean {
   try {
     if (typeof window === 'undefined') return false
-    return window.sessionStorage.getItem(firstUploadFlagKey(identity)) === '1'
+    return readSessionRaw(firstUploadFlagKey(identity)) === '1'
   } catch {
     return false
   }
@@ -55,7 +57,7 @@ function readSessionFlag(identity: string): boolean {
 function writeSessionFlag(identity: string): void {
   try {
     if (typeof window === 'undefined') return
-    window.sessionStorage.setItem(firstUploadFlagKey(identity), '1')
+    writeSessionRaw(firstUploadFlagKey(identity), '1')
   } catch {
     // 隐私模式 / 存储被禁：标记写不进，下次挂载会重跑一次去重上传（去重本身保证不重复发）。
   }
@@ -65,7 +67,7 @@ function writeSessionFlag(identity: string): void {
 function clearSessionFlag(identity: string): void {
   try {
     if (typeof window === 'undefined') return
-    window.sessionStorage.removeItem(firstUploadFlagKey(identity))
+    removeSessionRaw(firstUploadFlagKey(identity))
   } catch {
     // ignore
   }

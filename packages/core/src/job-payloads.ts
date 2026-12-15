@@ -122,6 +122,7 @@ export const JobPayloadSchemas = {
   drama_update_check: z.object({}).strict(),
   drama_calendar_refresh: z.object({}).strict(),
   drama_rankings_refresh: z.object({}).strict(),
+  drama_unified_refresh: z.object({}).strict(),
 
   mcp_audit_reconciliation: z
     .object({
@@ -192,17 +193,12 @@ export const JobPayloadSchemas = {
     })
     .strict(),
 
-  crawl_sources: z
-    .object({
-      sourceId: z.string().min(1).max(128).optional(),
-      maxUrlsPerSource: z.number().int().min(1).max(100).optional(),
-      maxSources: z.number().int().min(1).max(20).optional(),
-    })
-    .strict(),
   /** 订阅源每日增量同步（P14-C2）：无参数，遍历全部启用源逐个同步 */
   tap_sync: z.object({}).strict(),
   // 采集候选 AI 审核（shadow：只标注不放行）；批大小由审核策略决定，payload 不带参数
   crawl_moderate: z.object({}).strict(),
+  // F2-01 收敛：crawl_sources 只保留手动排空存量任务，无参数
+  crawl_sources: z.object({}).strict(),
 } as const;
 
 export type JobPayloadKind = keyof typeof JobPayloadSchemas;

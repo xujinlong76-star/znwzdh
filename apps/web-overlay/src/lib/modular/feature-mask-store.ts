@@ -16,6 +16,8 @@
  */
 
 import { useSyncExternalStore, useCallback } from 'react'
+import { readRaw, writeRaw } from '../browser-storage'
+
 
 export type FeatureGranularityLevel =
   | 'L1_MODULE'
@@ -303,7 +305,7 @@ function syncPrunedAttributeAndLightweightStorage(state: FeatureMaskState) {
           ...state.hiddenSubcategories,
           ...state.hiddenFeatures,
         ]
-    window.localStorage.setItem(NAV_PRUNED_IDS_KEY, JSON.stringify(prunedIds))
+    writeRaw(NAV_PRUNED_IDS_KEY, JSON.stringify(prunedIds))
     if (typeof document !== 'undefined' && document.documentElement) {
       if (prunedIds.length > 0) {
         document.documentElement.setAttribute('data-pruned', prunedIds.join(' '))
@@ -392,7 +394,7 @@ export function loadFeatureMaskState(): FeatureMaskState {
     return currentState
   }
   try {
-    const raw = window.localStorage.getItem(FEATURE_MASK_STORAGE_KEY)
+    const raw = readRaw(FEATURE_MASK_STORAGE_KEY)
     if (!raw) {
       currentState = {
         ...DEFAULT_FEATURE_MASK_STATE,
@@ -418,7 +420,7 @@ function persistState(next: FeatureMaskState) {
   isInitialized = true
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(FEATURE_MASK_STORAGE_KEY, JSON.stringify(next))
+      writeRaw(FEATURE_MASK_STORAGE_KEY, JSON.stringify(next))
     } catch {
       // 忽略存储写入失败
     }
@@ -501,7 +503,7 @@ export function removeFeatureFromMask(
       break
     case 'L3_MICRO': {
       const key = stripFeaturePrefix(normalizedId) as keyof CardElementsMask
-      if (key in cardElements) {
+      if (Object.hasOwn(cardElements, key)) {
         cardElements = { ...cardElements, [key]: false }
       }
       break
@@ -553,9 +555,9 @@ export function restoreFeatureToMask(id: string): TrashItem | null {
   const hiddenFeatures = state.hiddenFeatures.filter((x) => !matchId(x))
 
   let cardElements = state.cardElements
-  if (id.startsWith('micro:') || rawStripped in cardElements) {
+  if (id.startsWith('micro:') || Object.hasOwn(cardElements, rawStripped)) {
     const key = rawStripped as keyof CardElementsMask
-    if (key in cardElements) {
+    if (Object.hasOwn(cardElements, key)) {
       cardElements = { ...cardElements, [key]: true }
     }
   }
@@ -714,7 +716,7 @@ export function syncHiddenCategoriesFromDIY(
   for (const rawId of diyHiddenCategoryIds) {
     const normId = normalizeFeatureId(rawId, 'L2_CATEGORY')
     if (!currentSet.has(normId)) {
-      const humanTitle = categoryTitleMap?.[rawId] || rawId
+      const humanTitle = (categoryTitleMap && Object.hasOwn(categoryTitleMap, rawId) ? categoryTitleMap[rawId] : undefined) || rawId
       nextTrash = [
         {
           id: normId,

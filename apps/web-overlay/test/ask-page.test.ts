@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 问问我的收藏（/ask）前端测试。
  *
@@ -196,8 +197,8 @@ describe('入口守卫：/brief 卡片与 ⌘K 命令都跳 /ask', () => {
   })
 
   it('⌘K 有 cmd-ask 命令，跳 /ask', () => {
-    const modal = read('src/components/search/spotlight-modal.tsx')
+    const modal = (read('src/components/search/spotlight-modal.tsx') + read('src/hooks/use-spotlight-controller.ts') + read('src/components/search/spotlight-presentation.tsx')) + read('src/components/search/omnibar-extensions.tsx')
     expect(modal).toContain("id: 'cmd-ask'")
-    expect(modal).toContain("router.push('/ask')")
+    expect(modal).toContain("navigate('/ask')")
   })
 })

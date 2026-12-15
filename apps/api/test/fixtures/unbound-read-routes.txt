@@ -213,9 +213,6 @@ HEAD /api/me/visits
 # GET /api/me/wanted 已绑定 MeWantedSearchesListResponse；HEAD 由 Fastify 自动生成，仍无契约
 HEAD /api/me/wanted
 HEAD /api/metrics
-# GET /api/news 与 /api/news/{id} 已绑定契约；HEAD 由 Fastify 自动生成，仍无契约
-HEAD /api/news
-HEAD /api/news/{id}
 HEAD /api/openapi.json
 HEAD /api/plugins
 HEAD /api/plugins/author/{key}
@@ -297,8 +294,6 @@ GET /api/account/email-status
 HEAD /api/account/email-status
 GET /api/sites/{id}/health-history
 HEAD /api/sites/{id}/health-history
-GET /api/sites/{id}/localize
-HEAD /api/sites/{id}/localize
 GET /api/sites/{id}/radar
 HEAD /api/sites/{id}/radar
 GET /api/intent/action
@@ -340,7 +335,6 @@ HEAD /api/me/scene-favorites
 GET /api/scenes/g/{id}
 HEAD /api/scenes/g/{id}
 
-GET /api/admin/maintenance/backups
 HEAD /api/admin/maintenance/backups
 HEAD /api/scenes/submissions/mine
 HEAD /api/sites/{id}/decision

@@ -100,7 +100,7 @@ function WidgetEmptyState({ onConfigure }: WidgetEmptyStateProps) {
   )
 }
 
-/** 校验微组件取数端点或外链是否安全（仅允许站内单斜杠相对路径或 http/https 协议，阻断 javascript:/data: 伪协议） */
+/** 校验微组件外链 href 是否安全（站内相对路径或 http/https，阻断 javascript:/data: 伪协议） */
 function isSafeWidgetUrl(raw?: string): boolean {
   if (!raw || typeof raw !== 'string') return false
   const trimmed = raw.trim()
@@ -112,6 +112,55 @@ function isSafeWidgetUrl(raw?: string): boolean {
   } catch {
     return false
   }
+}
+
+/**
+ * D-12：微组件取数端点只许站内相对路径（单斜杠开头、非 //）。
+ * 绝对 http(s) 第三方地址会让访客浏览器持续向外发请求（IP/UA 暴露、流量消耗），
+ * 第三方数据应走站内服务端代理接口。外链 href 仍走 isSafeWidgetUrl 伪协议拦截。
+ */
+function isSameOriginWidgetEndpoint(raw?: string): boolean {
+  if (!raw || typeof raw !== 'string') return false
+  const trimmed = raw.trim()
+  return trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.includes('\\')
+}
+
+/** D-12：微组件响应字节上限，超限拒绝解析（防大响应打爆标签页内存） */
+const MAX_WIDGET_RESPONSE_BYTES = 256 * 1024
+
+/** 有界读 JSON：先看 content-length，再流式累计字节，超限抛错 */
+async function readWidgetJsonLimited(res: Response): Promise<unknown> {
+  const declared = Number(res.headers.get('content-length') ?? 0)
+  if (Number.isFinite(declared) && declared > MAX_WIDGET_RESPONSE_BYTES) {
+    throw new Error('response-too-large')
+  }
+  if (!res.body) {
+    const text = await res.text()
+    if (text.length > MAX_WIDGET_RESPONSE_BYTES) throw new Error('response-too-large')
+    return JSON.parse(text) as unknown
+  }
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (value) {
+      total += value.byteLength
+      if (total > MAX_WIDGET_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => { /* 取消失败无碍：下行即抛超限错误终止读取 */ return undefined })
+        throw new Error('response-too-large')
+      }
+      chunks.push(value)
+    }
+  }
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const c of chunks) {
+    merged.set(c, offset)
+    offset += c.byteLength
+  }
+  return JSON.parse(new TextDecoder().decode(merged)) as unknown
 }
 
 /**
@@ -133,11 +182,23 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
-  const dataList = Array.isArray(data) ? data : []
+  // 包装形态 {status, items:[...]}：items 作数据列，顶层 status 供 status-badge 读取
+  const wrapperStatus = !Array.isArray(data) && typeof (data as { status?: unknown })?.status === 'string'
+    ? ((data as { status: string }).status)
+    : undefined
+  const dataList = Array.isArray(data)
+    ? data
+    : Array.isArray((data as { items?: unknown })?.items)
+      ? ((data as { items: unknown[] }).items)
+      : []
   // 空态门控：无数据、非加载中、无错误时才显示空态（取数中不闪烁）
-  const isEmpty = !loading && !errorMsg && dataList.length === 0
+  // status-badge 有状态报告时不走空态（items 为空也要显状态）
+  const isEmpty = !loading && !errorMsg && dataList.length === 0 && !(layout === 'status-badge' && (wrapperStatus || config?.status))
 
   const abortRef = useRef<AbortController | null>(null)
+  // D-12：连续失败计数，驱动轮询退避（间隔 ×2^n，上限 5 分钟）
+  const failureStreakRef = useRef(0)
+  const [failureStreak, setFailureStreak] = useState(0)
 
   const fetchData = useCallback(async () => {
     if (!endpoint) {
@@ -145,8 +206,8 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
       return
     }
 
-    if (!isSafeWidgetUrl(endpoint)) {
-      setErrorMsg('不安全的数据源地址已被拦截')
+    if (!isSameOriginWidgetEndpoint(endpoint)) {
+      setErrorMsg('仅支持站内数据源：第三方接口请先经站内代理')
       return
     }
 
@@ -160,12 +221,17 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
     try {
       const res = await fetch(endpoint, { cache: 'no-store', signal: ctrl.signal })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const json = await res.json()
-      setData(Array.isArray(json) ? json : json.items || [json])
+      const json = (await readWidgetJsonLimited(res)) as { items?: unknown } | unknown[]
+      // 包装形态 {status, items} 原样保留：拆 items 会丢顶层 status，渲染层读不到
+      setData(Array.isArray(json) ? json : Array.isArray(json.items) ? json : [json])
       setLastUpdated(new Date())
+      failureStreakRef.current = 0
+      setFailureStreak(0)
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
-        setErrorMsg('数据拉取失败')
+        failureStreakRef.current += 1
+        setFailureStreak(failureStreakRef.current)
+        setErrorMsg((err as Error)?.message === 'response-too-large' ? '数据源响应过大，已拒绝加载' : '数据拉取失败')
       }
     } finally {
       clearTimeout(timeoutId)
@@ -176,12 +242,27 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
   useEffect(() => {
     fetchData()
     if (!endpoint) return
-    const timer = setInterval(fetchData, intervalSec * 1000)
+    // D-12：页面不可见时暂停轮询（切回可见立即补拉一次）；连续失败指数退避，
+    // 间隔 ×2^failureStreak，上限 5 分钟，避免对故障源持续打点。
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const schedule = () => {
+      const backoffSec = Math.min(intervalSec * 2 ** failureStreakRef.current, 300)
+      timer = setTimeout(() => {
+        if (!document.hidden) fetchData()
+        schedule()
+      }, backoffSec * 1000)
+    }
+    schedule()
+    const onVisibility = () => {
+      if (!document.hidden) fetchData()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      clearInterval(timer)
+      if (timer) clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
       abortRef.current?.abort()
     }
-  }, [fetchData, endpoint, intervalSec])
+  }, [fetchData, endpoint, intervalSec, failureStreak])
 
   return (
     <div className="h-full w-full flex flex-col p-4 bg-card/60 backdrop-blur-md rounded-2xl border border-border/80 text-card-foreground select-none overflow-hidden group">
@@ -331,18 +412,36 @@ export function DeclarativeWidget({ config, title: titleProp, onConfigure }: Dec
               )
             })}
           </div>
-        ) : dataList.length > 0 ? (
-          // status-badge：仅在有数据时才渲染状态断言；无数据时上游 isEmpty 已走空态，
-          // 此处双重门控覆盖未知 layout 落点与取数中（loading）的数据为空态
-          <div className="h-full flex flex-col items-center justify-center space-y-2">
-            <div className="h-10 w-10 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div className="text-center">
-              <h5 className="text-sm font-semibold text-foreground">系统运行正常</h5>
-              <p className="text-[11px] text-muted-foreground">所有核心中枢与数据流完全就绪</p>
-            </div>
-          </div>
+        ) : dataList.length > 0 || (layout === 'status-badge' && (wrapperStatus || config?.status)) ? (
+          // status-badge：状态断言必须有数据源支撑——取 config.status 或数据首项的
+          // status 字段；degraded/maintenance 如实呈现，未知/缺失显中性态，
+          // 绝不因「有数据」就断言运行正常
+          (() => {
+            // 实时 payload 优先于静态配置；包装形态 {status, items} 的顶层 status
+            // 在取数层已并入 dataList 首项时同样可读，缺失则回退 config.status
+            const payloadStatus = wrapperStatus ?? (typeof (dataList[0] as { status?: unknown })?.status === 'string'
+              ? ((dataList[0] as { status: string }).status)
+              : undefined)
+            const effectiveStatus = payloadStatus ?? config?.status
+            const view = effectiveStatus === 'operational'
+              ? { title: '系统运行正常', desc: '数据源报告状态正常', cls: 'bg-success/10 border-success/20 text-success-foreground' }
+              : effectiveStatus === 'degraded'
+                ? { title: '系统降级运行', desc: '数据源报告部分功能降级', cls: 'bg-pinned/10 border-pinned/20 text-pinned-foreground' }
+                : effectiveStatus === 'maintenance'
+                  ? { title: '系统维护中', desc: '数据源报告正在维护', cls: 'bg-info/10 border-info/20 text-info-foreground' }
+                  : { title: '状态未知', desc: '数据源未报告运行状态', cls: 'bg-muted/40 border-border text-muted-foreground' }
+            return (
+              <div className="h-full flex flex-col items-center justify-center space-y-2">
+                <div className={`h-10 w-10 rounded-full border flex items-center justify-center ${view.cls}`}>
+                  {effectiveStatus === 'operational' ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
+                </div>
+                <div className="text-center">
+                  <h5 className="text-sm font-semibold text-foreground">{view.title}</h5>
+                  <p className="text-[11px] text-muted-foreground">{view.desc}</p>
+                </div>
+              </div>
+            )
+          })()
         ) : (
           // 取数中且无数据：不断言运行正常，也不闪空态，给中性加载态
           <div className="h-full flex items-center justify-center">

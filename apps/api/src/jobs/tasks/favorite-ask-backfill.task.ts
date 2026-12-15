@@ -45,7 +45,11 @@ export async function handleFavoriteAskBackfill(
   });
   for (let i = 0; i < stale.length; i += BACKFILL_BATCH) {
     const batch = stale.slice(i, i + BACKFILL_BATCH);
-    const vecs = await embed.encodeBatch(batch.map((c) => askRetrievalText(c)));
+    // 回填是离线批工作：background，不挤占在线问答/搜索的 interactive 槽位
+    const vecs = await embed.encodeBatch(
+      batch.map((c) => askRetrievalText(c)),
+      { priority: "background" },
+    );
     const records = batch.flatMap((c, j) => {
       const vec = vecs[j];
       return vec

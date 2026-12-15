@@ -98,7 +98,6 @@ PATCH /api/workspaces/{id} | 需要自定义空间所有权/管理权限与 work
 DELETE /api/workspaces/{id} | 同上（默认空间受保护，仅 Owner 可删除自定义空间）
 POST /api/workspaces/{id}/members | 需要 RBAC 角色前置，在 workspaces 用例覆盖
 DELETE /api/workspaces/{id}/members/{userId} | 同上（Owner 不可移除）
-POST /api/speculation/rules | 纯函数编译结果，在 speculation 单测覆盖，无需启动 HTTP 栈
 # 账号体系 6 条写绑定（2026-11-09 随 rest-responses.ts 新增；响应体已由
 # apps/api/test/account-api.test.ts 真实跑过，但不走本文件的 expectRoutedContract，
 # 所以按规则登记在此而不是从清单省略）。
@@ -136,7 +135,6 @@ POST /api/admin/ai/config/reset | 系统 AI 配置重置；在 apps/api/test/ai-
 POST /api/admin/ai/config/rotate-key | 系统 AI 密钥轮换；在 apps/api/test/ai-config.test.ts 走真实 HTTP 校验
 DELETE /api/sites/{id}/price | price-api.test.ts 用 SitePriceDeleteResponse.safeParse 校验删除回执（deleted 幂等）
 POST /api/sites/{id}/price/scrape | price-api.test.ts 用 PriceScrapeResponse.safeParse 校验（候选 + confirmToken + message），契约测试禁止出站抓取
-POST /api/sites/decision-batch | 批量站点决策回执；由 site-decision-batch.test.ts 走真实 HTTP 校验，在本文件执行会改变站点决策状态
 POST /api/sites/{id}/verify | verify-api.test.ts 用 SiteVerifyResponse.safeParse 校验（202 pending / 200 置灰），会发起外部探活
 
 # —— 采集运营、插件治理与 AI 交互写路由（Round 3 P1-4 收口 25 条）——

@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -22,6 +23,21 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 
+// Wave 3 §6.3 拆分：健康面板已拆为 plugin-url-health/ 多模块，色值守卫改读拆分后文件并集（断言强度不变）
+const HEALTH_PANEL_FILES = [
+  'src/components/plugins/plugin-url-health-panel.tsx',
+  'src/components/plugins/plugin-url-health/types.ts',
+  'src/components/plugins/plugin-url-health/pack-row-parts.tsx',
+  'src/components/plugins/plugin-url-health/pack-deep-panel.tsx',
+  'src/components/plugins/plugin-url-health/pack-tab-lists.tsx',
+  'src/components/plugins/plugin-url-health/pack-ai-heal.tsx',
+  'src/components/plugins/plugin-url-health/pack-row-item.tsx',
+  'src/components/plugins/plugin-url-health/panel-toolbar.tsx',
+]
+function healthPanelUnion(): string {
+  return HEALTH_PANEL_FILES.map((f) => overlayFile(f)).join('\n')
+}
+
 describe('浅色模式对比度', () => {
   it('看板计数不再叠 opacity，避免 12px muted 文本跌破 AA', () => {
     const canvas = overlayFile('src/components/modular/modular-canvas.tsx')
@@ -34,15 +50,13 @@ describe('浅色模式对比度', () => {
     const footer = overlayFile('src/components/footer.tsx')
     const custom = footer.split('\n').find((l) => l.includes('href="/custom"'))
     const market = footer.split('\n').find((l) => l.includes('href="/marketplace"'))
-    // P2-2（2026-11-21）：DIY 徽章由 emerald-700 改为语义 token text-success-foreground。
-    // success-foreground 与 emerald-700（浅 #047857 白底 5.48:1）/ emerald-400
-    // （深 #34d399 深底 10.35:1）同值，对比度等效；emerald-600（3.62:1 不达标）仍禁。
-    expect(custom).toContain('text-success-foreground')
+    // 方案 C（2026-12-12）页脚精简：DIY 徽章与插件市场强调色一并移除，
+    // 全部链接统一 muted-foreground（nav 级）+ hover 前景色，不再有单独强调色。
+    // 旧教训仍适用：emerald-600（3.62:1）/ rose-600（4.48:1）等低于 AA 4.5:1 的强调色禁回。
+    const unified = 'inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground'
+    expect(custom).toContain(unified)
     expect(custom).not.toContain('text-emerald-600')
-    // P1-15（2026-11-21）：插件市场链由 rose-700 改为 text-primary（页脚链接统一样式）。
-    // text-primary 浅色为近黑（hsl 240 5.9% 10%），白底对比度远超 AA 4.5:1；
-    // 旧 rose-600 实测 4.48:1（差 0.02 不达标）的教训仍适用——任何强调色不得低于 4.5:1。
-    expect(market).toContain('text-primary')
+    expect(market).toContain(unified)
     expect(market).not.toContain('text-rose-600')
     // 版权行再叠 /80 透明度只有 3.63:1
     expect(footer).not.toContain('text-muted-foreground/80')
@@ -142,53 +156,8 @@ describe('UX #9 追剧弹窗与简报页小字对比度', () => {
   })
 })
 
-/**
- * 首页考试条带 + exam-countdown 数值对比度（2026-11-15 1422 轮）。
- *
- * 根因：条带背景是横向渐变 `from-sky-500/10 via-card to-card`，左端底色为
- * sky-500 10% 叠白底 ≈ #e7f6fd；<sm 时倒计时岛换行贴左沿、落在 tint 区，
- * red-600 只有 4.40–4.41:1（< 4.5）；soon 档徽章 amber-700 压
- * bg-amber-500/5 + tint 只有 4.40–4.45:1（全断点）。修法是渐变起点
- * from-sky-500/10 → from-card（两处：条带视图 + 空态外壳），倒计时与
- * 徽章回到实色卡片上；exam-countdown token 与 exam-urgency.test.ts:198
- * 断言不动。数值口径与 UX #9 相同（Tailwind 色板 hex 现场算）。
- */
-describe('首页考试条带渐变底 + exam-countdown 数值对比度', () => {
-  const strip = overlayFile('src/components/home-exam-strip-view.tsx')
-  const stripEmpty = overlayFile('src/components/home-exam-strip.tsx')
-  const countdown = overlayFile('src/app/exam/exam-countdown.tsx')
-
-  it('条带渐变起点已是实色卡片：倒计时/徽章不再落在 sky tint 上', () => {
-    for (const src of [strip, stripEmpty]) {
-      expect(src).toContain('from-card via-card to-card')
-      expect(src).not.toContain('from-sky-500/10')
-    }
-  })
-
-  it('倒计时岛：浅色 red-600 / 深色 red-400 压实色卡片，≥4.5:1', () => {
-    const days = countdown.split('\n').find((l) => l.includes("today: 'text-red-600"))
-    expect(days).toBeTruthy()
-    expect(countdown).toContain("today: 'text-red-600 dark:text-red-400'")
-    expect(countdown).toContain("soon: 'text-amber-700 dark:text-amber-400'")
-    expect(ux9Contrast('#dc2626', '#ffffff')).toBeGreaterThanOrEqual(4.5) // 实测 4.83
-    expect(ux9Contrast('#f87171', '#09090b')).toBeGreaterThanOrEqual(4.5) // 实测 7.19
-    // soon 档：浅色 amber-700 白底 5.02、深色 amber-400 深卡 11.92
-    expect(ux9Contrast('#b45309', '#ffffff')).toBeGreaterThanOrEqual(4.5)
-    expect(ux9Contrast('#fbbf24', '#09090b')).toBeGreaterThanOrEqual(4.5)
-  })
-
-  it('soon 档徽章与 7d 提醒前缀：amber-700 压徽章底 + 实色卡片，≥4.5:1', () => {
-    const badge = strip.split('\n').find((l) => l.includes("soon: 'border-amber-500/25"))
-    expect(badge).toBeTruthy()
-    expect(badge).toContain('text-amber-700 dark:text-amber-400')
-    expect(strip).toContain("'7d': 'text-amber-700 dark:text-amber-400'")
-    // 徽章底 = amber-500 5% 叠白卡 #fefaf2（向下取整的保守值；叠 tint 时只有 4.40–4.45:1）
-    expect(ux9Contrast('#b45309', '#fefaf2')).toBeGreaterThanOrEqual(4.5) // 实测 4.82
-    // 深色徽章底 = amber-500 5% 叠深卡 #15100b
-    expect(ux9Contrast('#fbbf24', '#15100b')).toBeGreaterThanOrEqual(4.5) // 实测 11.32
-  })
-})
-
+// 首页考试条带 + exam-countdown 对比度守卫已于 2026-12-11 随考试专区删除
+// （条带/倒计时组件均已移除，断言失去对象）。
 /**
  * 无障碍 #11/#14（2026-11-15）：热榜/合集/市场/追剧清单/星图弹窗低对比度打包修。
  *
@@ -350,19 +319,24 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
   const auditModal = overlayFile('src/components/ai/site-health-audit-modal.tsx')
   const widget = overlayFile('src/components/modular/modules/declarative-widget.tsx')
   const categorySection = overlayFile('src/components/navigation-category-section.tsx')
-  const healthPanel = overlayFile('src/components/plugins/plugin-url-health-panel.tsx')
+  const healthPanel = healthPanelUnion()
   const studioHealth = overlayFile('src/components/plugins/studio-health-panel.tsx')
   const studioJson = overlayFile('src/components/plugins/studio-json-panel.tsx')
-  const spotlight = overlayFile('src/components/search/spotlight-modal.tsx')
+  const spotlight = (overlayFile('src/components/search/spotlight-modal.tsx') + overlayFile('src/hooks/use-spotlight-controller.ts') + overlayFile('src/components/search/spotlight-presentation.tsx')) + overlayFile('src/components/search/spotlight-results.tsx')
   const detailPanels = overlayFile('src/app/marketplace/[slug]/detail-tab-panels.tsx')
   const publishSteps = overlayFile('src/app/marketplace/publish/publish-intro-steps.tsx')
   const offlinePage = overlayFile('src/app/offline/page.tsx')
-
-  const importer = overlayFile('src/components/bookmark-importer.tsx')
+  // #487 后导入器拆为 bookmark-importer-*.tsx 多模块，守卫改读拆分后文件并集（断言强度不变）
+  const importer = [
+    'src/components/bookmark-importer.tsx',
+    'src/components/bookmark-importer-input.tsx',
+    'src/components/bookmark-importer-lock.tsx',
+    'src/components/bookmark-importer-mode.tsx',
+    'src/components/bookmark-importer-summary.tsx',
+  ].map((f) => overlayFile(f)).join('\n')
   // #487（a508c5dd）把导入器拆成 6 文件：状态样式表迁入 bookmark-importer-meta.ts，
   // S8 的 sky-700 锚点随之迁移；断言本身不动，只换锚点文件。
   const importerMeta = overlayFile('src/components/bookmark-importer-meta.ts')
-
   const pluginCard = overlayFile('src/components/plugins/plugin-card.tsx')
   const installModal = overlayFile('src/components/plugins/plugin-install-modal.tsx')
 
@@ -439,6 +413,7 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
     expect(publishSteps).not.toContain('text-sky-600')
     expect(offlinePage).toContain('bg-sky-500/5 text-xs text-sky-700 dark:text-sky-400')
     expect(offlinePage).not.toContain('text-sky-600')
+    expect(importer).toContain('bg-sky-500/10 border border-sky-500/25 text-sky-700 dark:text-sky-400')
     expect(importerMeta).toContain("className: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25'")
     expect(importerMeta).not.toContain('text-sky-600')
     expect(importer).not.toContain('text-sky-600')
@@ -509,8 +484,8 @@ describe('rose/sky 第二档 21 处：管理后台/纯图标/大字 -600→-700 
   const deliveryPanel = overlayFile('src/components/admin/notification-delivery-panel.tsx')
   const navCard = overlayFile('src/components/navigation-card.tsx')
   const watchlistPage2 = overlayFile('src/app/me/watchlist/page.tsx')
-  const spotlight2 = overlayFile('src/components/search/spotlight-modal.tsx')
-  const healthPanel2 = overlayFile('src/components/plugins/plugin-url-health-panel.tsx')
+  const spotlight2 = (overlayFile('src/components/search/spotlight-modal.tsx') + overlayFile('src/hooks/use-spotlight-controller.ts') + overlayFile('src/components/search/spotlight-presentation.tsx')) + overlayFile('src/components/search/spotlight-results.tsx')
+  const healthPanel2 = healthPanelUnion()
 
   it('管理后台小字 11 处：R5/R6/R8/R9/R10/R11/R15/R16/R17/S2/S3，浅色 -700 配 dark:-400', () => {
     expect(dashboard).toContain('inline-flex items-center gap-1 text-rose-700 dark:text-rose-400 font-medium')

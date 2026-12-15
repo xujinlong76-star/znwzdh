@@ -73,8 +73,13 @@ test('小猫挂件遮挡与闲置贴边现状测量（桌面 1920x1080）', asyn
   page.on('response', (r) => { if (r.status() >= 400) failedRequests.push(`${r.status()} ${r.url()}`.slice(0, 300)) })
 
   await page.addInitScript(() => { document.documentElement.style.scrollBehavior = 'auto' })
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
+  // 不等 networkidle：首页有长轮询/热榜刷新等持续请求，CI 负载下
+  // 30s 内网络永不空闲（2026-12-13 分片实测 TimeoutError flaky）。
+  // 改 domcontentloaded + 确定性就绪条件：页脚已挂载（页面结构完整）
+  // 且下方挂件 toBeAttached(60s)——量测对象本身就是就绪判据，
+  // 不靠网络空闲猜页面好了没有。断言面不变。
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('footer').first()).toBeAttached({ timeout: 60_000 })
   // 原固定等 5s 已删：下方 toBeAttached(60s) 是真正的就绪条件，
   // 固定等待只会让快机器白等、慢机器不够（U-260 注释同理）。
 

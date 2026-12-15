@@ -1,12 +1,18 @@
 import { Bookmark, Globe, Layers } from 'lucide-react'
 import type { CategoryNode, Confidence, ImportMode, StagingItem, StagingStatus } from '@/lib/import-workbench'
 import {
+
   activeVariantForKept,
   type DedupReport,
   type DedupVerdict,
   type DedupVerdictItem,
   type ExecutionPlan,
 } from '@/lib/import-dedup-report'
+
+/** __proto__ 等键普通赋值会触发原型 setter 丢数据：恒建 own 属性 */
+function setOwnRecordValue<T>(target: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+}
 
 export const SOCIAL_FAILURES_FILENAME = 'social-import-failures.txt'
 
@@ -130,7 +136,7 @@ export const CONFIDENCE_META: Record<Confidence, string> = {
 export function syncReportSelection(report: DedupReport, items: StagingItem[]): DedupReport {
   const groups = { ...report.groups } as Record<DedupVerdict, DedupReport['groups']['new']>
   for (const key of Object.keys(groups) as DedupVerdict[]) {
-    groups[key] = groups[key].map((item) => ({ ...item }))
+    setOwnRecordValue(groups, key, groups[key].map((item) => ({ ...item })))
   }
   const all = (Object.values(groups) as DedupVerdictItem[][]).flat()
   const byId = new Map(all.map((item) => [item.id, item]))

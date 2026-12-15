@@ -62,8 +62,10 @@ describe("evaluateSiteModerationGoldSet", () => {
     expect(metrics.riskDetection).toEqual({
       precision: 0.5,
       recall: 0.5,
+      truePositives: 1,
       falseNegatives: 1,
       falsePositives: 1,
+      positiveSupport: 2,
       support: 4,
     });
   });

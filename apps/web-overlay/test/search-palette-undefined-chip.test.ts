@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索面板空查询「我的收藏」提示行崩溃回归（2026-11-17 实况日志两起）。
  *
@@ -107,7 +108,7 @@ describe("search-palette 空面板 chips：无 quicklink 的收藏不能进 chip
 });
 
 describe("search-palette 源码守卫：chips 过滤必须判空", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
 
   it("chips 过滤不许回到只排 null 的旧写法", () => {
     const chipsBlock = src.slice(src.indexOf("const chips = emptyPanelFavorites"));

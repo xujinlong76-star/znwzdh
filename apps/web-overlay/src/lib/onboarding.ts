@@ -1,3 +1,4 @@
+import { readRaw, removeRaw } from './browser-storage'
 /**
  * 首访引导的本机开关（B11）。
  *
@@ -20,7 +21,7 @@ export const ONBOARDING_DISMISSED_VALUE = 'done'
 export function isOnboardingDismissed(storage: Storage | null): boolean {
   if (!storage) return false
   try {
-    return storage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
+    return readRaw(ONBOARDING_STORAGE_KEY, storage) === ONBOARDING_DISMISSED_VALUE
   } catch {
     // 隐私模式下 localStorage 可能抛错：按「没关过」处理，
     // 引导卡自身在同样环境下也不会显示，不会因此多出一次打扰。
@@ -32,7 +33,7 @@ export function isOnboardingDismissed(storage: Storage | null): boolean {
 export function resetOnboarding(storage: Storage | null): void {
   if (!storage) return
   try {
-    storage.removeItem(ONBOARDING_STORAGE_KEY)
+    removeRaw(ONBOARDING_STORAGE_KEY, storage)
   } catch {
     // 写不进本机存储时静默失败：调用方照常回首页，
     // 引导卡按它自己的读取结果决定显隐，不假装已重置。

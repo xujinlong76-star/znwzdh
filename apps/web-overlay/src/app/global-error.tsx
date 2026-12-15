@@ -91,21 +91,13 @@ export default function GlobalError({
             {crash.hint}
           </p>
 
-          {crash.digest && (
-            <p style={{ margin: '0 0 16px', fontSize: '12px', color: '#9fb0c0' }}>
-              错误编号{' '}
-              <code
-                style={{
-                  padding: '2px 6px',
-                  borderRadius: '6px',
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                }}
-              >
-                {crash.digest}
-              </code>
-            </p>
-          )}
+          <p style={{ margin: '0 0 16px', fontSize: '12px', color: '#9fb0c0' }}>
+            {crash.digest ? <>错误编号 <code style={{ padding: '2px 6px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{crash.digest}</code>{' · '}</> : null}
+            诊断指纹{' '}
+            <code style={{ padding: '2px 6px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.15)', fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>
+              {crash.fingerprint}
+            </code>
+          </p>
 
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
             {crash.retryable && (
@@ -152,8 +144,7 @@ export default function GlobalError({
             </button>
           </div>
 
-          {(crash.detail || crash.digest) && (
-            <details style={{ marginTop: '20px', textAlign: 'left' }}>
+          <details style={{ marginTop: '20px', textAlign: 'left' }}>
               <summary style={{ cursor: 'pointer', fontSize: '12px', color: '#9fb0c0' }}>
                 错误详情（反馈时复制给站长）
               </summary>
@@ -175,7 +166,6 @@ export default function GlobalError({
                 {crashReportText(crash)}
               </pre>
             </details>
-          )}
         </main>
       </body>
     </html>

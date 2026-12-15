@@ -278,9 +278,12 @@ describe("页面源码：不许把「中枢挂了」写成「不存在」", () =
  * 两条钉子对应两个结论：
  *   1. 坏快照必须自己声明 `noindex, follow`（不收录，但内链权重照走），
  *      一个 revalidate 周期后被正常快照覆盖，标记一起消失；
- *   2. 不许再用 `connection()` 想把降级渲染标成不可缓存 —— 实测这条路由
- *      按需生成时 `await connection()` 直接抛 DYNAMIC_SERVER_USAGE 变成 500，
- *      比坏快照更糟（它就是 /site/{id} 那批 500 的同一个失败形态）。
+ *   2. 不许在 loadSite 的 'use cache' 函数内用 `connection()` 想把降级渲染
+ *      标成不可缓存 —— 实测（2026-10-23）'use cache' 内 `await connection()`
+ *      直接抛 DYNAMIC_SERVER_USAGE 变成 500，比坏快照更糟。页面级
+ *      connection() 也已被 A-03 v2（2026-12-11）实测证伪：PPR 静态壳
+ *      先刷 200，状态码救不回来；真 404 改由 proxy 存在性闸承担，
+ *      connection() 全面禁用（见 dynamic-404-status.test.ts）。
  */
 describe("站点详情服务端壳：降级快照的收录语义", () => {
   const shell = readFileSync(overlayFile("src/app/site/[id]/page.tsx"), "utf8");
@@ -301,11 +304,60 @@ describe("站点详情服务端壳：降级快照的收录语义", () => {
     expect(failedBranch).toContain("robots: 'noindex, follow'");
   });
 
-  it("不许引入 next/server 的 connection()（按需生成会抛 DYNAMIC_SERVER_USAGE）", () => {
-    // 先剥注释：上面那条实测结论就写在注释里，不剥的话钉子会把「解释为什么不能用」
-    // 一起判红——和 check-isr-routes.mjs 对 searchParams 的处理同一口径。
+  it("connection() 全面禁用：loadSite 的 'use cache' 内与页面级都不许", () => {
+    // 先剥注释：loadSite 内的实测结论就写在注释里，不剥的话钉子会把
+    // 「解释为什么不能用」一起判红——和 check-isr-routes.mjs 对
+    // searchParams 的处理同一口径。
     const code = shell.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
-    expect(code).not.toMatch(/from ['"]next\/server['"]/);
+    // 2026-10-23 实测抛 DYNAMIC_SERVER_USAGE 的是 'use cache' 内调用；
+    // 2026-12-11 A-03 v2 实测：页面级 connection() 同样救不了状态码
+    // （PPR 静态壳先刷 200），真 404 已改由 proxy 存在性闸承担
+    // （见 dynamic-404-status.test.ts 与 detail-gate.test.ts），
+    // 页面级 connection() 一并禁止，防止把路由打回流式壳。
+    const loadSiteStart = code.indexOf("async function loadSite");
+    const loadSiteEnd = code.indexOf("export type RelatedScope");
+    expect(loadSiteStart).toBeGreaterThanOrEqual(0);
+    expect(loadSiteEnd).toBeGreaterThan(loadSiteStart);
+    const loadSiteBody = code.slice(loadSiteStart, loadSiteEnd);
+    expect(loadSiteBody).toContain("'use cache'");
+    expect(loadSiteBody).not.toContain("connection()");
     expect(code).not.toContain("connection()");
+  });
+});
+
+/**
+ * /sites 目录页与构建期中枢解耦（A-01 续，2026-12-11 生产构建实测）。
+ *
+ * A-01 让 loadSitesPageCached 在取数失败时抛错（失败不进 'use cache'），
+ * 但 Cache Components 预渲染会把 'use cache' 内的抛错记为路由预渲染失败：
+ * CI 的 pnpm build 不起中枢，/sites 预渲染直接红（build3.log 实测）。
+ * 修法：/sites 页 instant=false + 页面级 connection() 把本页标为逐请求
+ * 动态，构建期不预渲染该页（build7 实测：instant=false 单独不足以阻止
+ * 静态路由预渲染，'use cache' 抛错照样打红无中枢构建），运行时失败仍
+ * 由 loadSitesPage 当次降级、且不进缓存。本页恒 200、无 notFound，
+ * 不受 A-03 v2 详情页 connection() 禁令影响。这里锁三件事防回退。
+ */
+describe("/sites 目录页：构建期不依赖中枢、失败不进缓存", () => {
+  const page = readFileSync(overlayFile("src/app/sites/page.tsx"), "utf8");
+  const directory = readFileSync(
+    overlayFile("src/app/sites/sites-directory.tsx"),
+    "utf8",
+  );
+
+  it("instant=false + connection() 逐请求动态（构建期不预渲染）", () => {
+    const code = page.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+    expect(code).toMatch(/export\s+const\s+instant\s*=\s*false\b/);
+    expect(code).toMatch(/await\s+connection\s*\(\s*\)/);
+    expect(code.indexOf("await connection()")).toBeLessThan(code.indexOf("loadSitesPage("));
+  });
+
+  it("取数失败抛错不进缓存、由外层 catch 当次降级", () => {
+    expect(directory).toContain("if (catalog.failed) throw");
+    const outer = directory.slice(
+      directory.indexOf("export async function loadSitesPage"),
+      directory.indexOf("async function loadSitesPageCached"),
+    );
+    expect(outer).toContain("catch");
+    expect(outer).toContain("failed: true");
   });
 });

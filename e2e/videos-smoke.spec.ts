@@ -93,7 +93,10 @@ async function seedVideos(req: import('@playwright/test').APIRequestContext) {
     // /videos/player 必须一并失效：播放工作台按 id 选片读的是同一份
     // 目录快照，只失效列表页时 player 仍可能拿旧快照选到别的视频
     // （2026-12-09 CI 分片 3/4 实证：?id=e2e-video-1 渲染了 harvest 视频）。
-    await revalidateWebCache(req, ['/', '/videos', '/videos/player']);
+    // /videos/v/e2e-video-1 同理：详情落地页按 id 读同一份目录快照，
+    // 不失效时重播种后仍可能拿降级期缓存渲染错误边界
+    // （2026-12-11 CI 分片 3/4 实证：详情页「视频导航加载失败」）。
+    await revalidateWebCache(req, ['/', '/videos', '/videos/player', '/videos/v/e2e-video-1']);
   }
 }
 
@@ -193,10 +196,25 @@ test.describe('视频链路冒烟', () => {
   });
 
   test('/videos/v/:id 详情落地页：h1 与点击后加载的官方内嵌播放 iframe', async ({ page }) => {
-    await page.goto(`/videos/v/${encodeURIComponent('e2e-video-1')}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
+    // 自愈环（与下方 player 用例同口径）：并行分片里别的用例可能在
+    // beforeAll 之后改写视频库/顶掉快照，详情页在数据降级期查无种子
+    // 条目会抛错渲染「视频导航加载失败」错误边界（2026-12-11 CI
+    // 分片 3/4 实证：h1 是错误边界标题、种子标题 30s 未出现，Retry
+    // 同样失败）。标题未出现就重播种 + 重访，预算内仍未出现才让
+    // 下面的断言判红；断言本身不变、不放宽。
+    const seedTitle = page.getByText('MCP 实战第一课', { exact: true }).first();
+    // 自愈预算必须小于用例 60s 超时，否则环没跑完就被用例超时截断
+    const healDeadline = Date.now() + 40_000;
+    for (;;) {
+      await page.goto(`/videos/v/${encodeURIComponent('e2e-video-1')}`, { waitUntil: 'domcontentloaded' });
+      await page.waitForLoadState('load', { timeout: 120_000 }).catch(() => {});
+      if (await seedTitle.isVisible().catch(() => false)) break;
+      if (Date.now() > healDeadline) break;
+      await seedVideos(page.request).catch(() => {});
+      await page.waitForTimeout(1_000);
+    }
     await expect(page.locator('main#main-content h1').first()).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('MCP 实战第一课', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(seedTitle).toBeVisible({ timeout: 30_000 });
 
     /**
      * 2026-11-08 隐私面整改：详情页默认不再直出 B 站 iframe（那会让访客一打开

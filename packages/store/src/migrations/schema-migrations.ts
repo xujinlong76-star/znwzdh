@@ -24,6 +24,7 @@ import {
   migrateUserImportVaultSync,
   migrateCrawlSources,
   migrateCrawlGovernanceTables,
+  migrateCrawlGoldSourceCandidate,
   cleanTaxonomyAndDuplicates,
   normalizeSiteCreatedAt,
   migrateSiteReportsAndReviews,
@@ -36,7 +37,7 @@ import {
 import { migrateCrawlTasksRunningHostIndex } from "./crawl-tasks-indexes.ts";
 import { migrateEventsReplayIndex } from "./events-replay.ts";
 import { migrateEventsNullSiteIdempotency } from "./events-null-site-idempotency.ts";
-import { migrateNewsItems } from "./news-items.ts";
+import { dropUseless20261211 } from "./drop-useless-20261211.ts";
 import { migrateNewsDerivedUnique } from "./news-derived-unique.ts";
 import { migrateSiteHealingProposals } from "./site-healing-proposals.ts";
 import { migrateSceneSubmissions } from "./scene-submissions.ts";
@@ -327,6 +328,15 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     checksum: "v1_crawl_governance_tables",
   },
   {
+    // 2026-12-13：为金标样本持久化原始采集候选 ID；单独版本确保旧部署也会执行。
+    version: "20261213_crawl_gold_source_candidate",
+    name: "金标样本原始采集候选来源关联",
+    up: async (db: Db) => {
+      await migrateCrawlGoldSourceCandidate(db);
+    },
+    checksum: "v1_crawl_gold_source_candidate",
+  },
+  {
     // 2026-11-24：site_reports / submission_reviews 曾被追加进 20261015_site_indexes
     // 的语句表（已记账版本不会再跑）→ 存量库缺表、/api/admin/site-reports 500。
     // 单独版本补建；DDL 真相见 migrate.ts 的 SITE_REPORTS_AND_REVIEWS_DDL。
@@ -482,11 +492,13 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   },
   {
     // 2026-12-04：快讯栏目试点（SPEC-NEWS §2 / U2 冻结 Schema）。
+    // 2026-12-11 快讯整删：建表实现已随功能删除，本条改为 no-op——
+    // 已记账的存量部署不会重跑本版本，其 news_items 表由
+    // 20261211_drop_useless_features 删除；新库不再建此表。
+    // version/checksum 不变，台账连续性不受影响。
     version: "20261204_news_items",
     name: "快讯条目 news_items 建表（含 status/published_at 索引）",
-    up: async (db: Db) => {
-      await migrateNewsItems(db, { dryRun: false });
-    },
+    up: async (_db: Db) => {},
     checksum: "v1_news_items",
   },
   {
@@ -529,7 +541,10 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       if (db.dialect !== "pg" || !db.pg) return;
       const alters = [
         "ALTER TABLE watch_entries ALTER COLUMN last_progress_at TYPE BIGINT, ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT, ALTER COLUMN deleted_at TYPE BIGINT",
-        "ALTER TABLE exam_follows ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT, ALTER COLUMN deleted_at TYPE BIGINT",
+        // 合并 20261211_drop_useless_features 后 exam_follows 表已随功能整删：
+        // 新库不再建此表，直接 ALTER 会让全新 PG 部署在启动迁移时 42P01 崩溃。
+        // 存量库表尚在（本版本先于 drop 记账）时才升级；已删则跳过。
+        "ALTER TABLE IF EXISTS exam_follows ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT, ALTER COLUMN deleted_at TYPE BIGINT",
         "ALTER TABLE drama_check_states ALTER COLUMN last_checked_at TYPE BIGINT, ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT",
         "ALTER TABLE plugin_reviews ALTER COLUMN author_replied_at TYPE BIGINT",
         "ALTER TABLE video_categories ALTER COLUMN created_at TYPE BIGINT, ALTER COLUMN updated_at TYPE BIGINT",
@@ -625,19 +640,15 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     checksum: "v1_crawl_tasks_running_host_idx",
   },
   {
-    // 2026-12-14：线上 news_items 物理表消失，但 20261204_news_items /
-    // 20261208_news_derived_unique 两条台账仍记 applied（现网可查），
-    // 所以老迁移不会重跑，而首页仍并行调用 GET /api/news，每次加载都
-    // 打一条 500（SqliteError: no such table: news_items）+ 一条错误日志。
-    // 以新版本号幂等补建：建表 DDL 与派生唯一索引都是 IF NOT EXISTS，
-    // 空表上跑派生去重 DELETE 不命中任何行，对既有数据零副作用。
-    version: "20261214_news_items_restore",
-    name: "恢复 news_items 表与派生唯一索引（幂等补建，修 /api/news 500）",
+    // 2026-12-11 无用功能整删（William 批准）：DROP news_items（快讯 #37）、
+    // DROP exam_follows（考试关注 #34）、删除 exam-sprint 种子合集。
+    // 部署前须先导出 news_items 存档（见 drop-useless-20261211.ts 头注）。
+    version: "20261211_drop_useless_features",
+    name: "无用功能整删：删 news_items / exam_follows 表与 exam-sprint 合集",
     up: async (db: Db) => {
-      await migrateNewsItems(db, { dryRun: false });
-      await migrateNewsDerivedUnique(db);
+      await dropUseless20261211(db);
     },
-    checksum: "v1_news_items_restore",
+    checksum: "v1_drop_useless_features",
   },
 ];
 

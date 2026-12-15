@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 搜索面板键盘可达性守卫。
  *
@@ -26,11 +27,15 @@ function overlaySource(rel: string): string {
 }
 
 describe("搜索面板键盘导航", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
 
   it("输入框绑定键盘处理并声明 active descendant", () => {
     expect(src).toContain("onKeyDown={onSearchKeyDown}");
-    expect(src).toContain("aria-activedescendant");
+    // aria-activedescendant 的真实声明点在呈现层 InputBar（控制器里只有
+    // 注释提及，断言对着控制器读会靠注释假绿——comment-only 门禁实测判红）；
+    // 行为级断言见 search-palette-presentation.test.ts 的高亮项用例。
+    const presentation = overlaySource("src/components/search/search-palette-presentation.tsx");
+    expect(presentation).toContain("aria-activedescendant={");
     expect(src).toContain("navhub-search-opt-");
   });
 

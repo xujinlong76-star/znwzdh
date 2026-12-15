@@ -68,8 +68,17 @@ import {
 } from './card-display-modes'
 import { useHomeDIY } from './use-home-diy'
 import { useDensity, type ContentDensity } from '@/components/density-provider'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /** 新键：展示视图 V2（研究报告 §2.2：该键此前不存在，Phase 2 新建）。 */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const DISPLAY_MODE_STORAGE_KEY = 'navhub:display-mode:v2'
 
 const LEGACY_DIY_STORAGE_KEY_V2 = 'navhub_home_diy_config_v2'
@@ -149,7 +158,7 @@ const FIELD_TO_MASK_KEY: Record<MaskFieldKey, 'showDescription' | 'showTags' | '
 function readJsonObject(key: string): Record<string, unknown> | null {
   try {
     if (typeof window === 'undefined') return null
-    const raw = window.localStorage.getItem(key)
+    const raw = readRaw(key)
     if (!raw) return null
     const parsed: unknown = JSON.parse(raw)
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
@@ -210,7 +219,7 @@ function persistDisplayMode(state: DisplayModeStoreState): void {
       global: state.global,
       categoryOverrides: state.categoryOverrides,
     }
-    window.localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, JSON.stringify(payload))
+    writeRaw(DISPLAY_MODE_STORAGE_KEY, JSON.stringify(payload))
     // V2 写回即同步 Cookie（Cookie 是 SSR 权威；值是反向映射出的旧风格 id，
     // 与 setCardDisplayMode 提交时 writeHomeDiyState 写的值同源）。
     writeViewModeCookie(legacyModeForView(state.global.layout, state.global.surface, state.global.density))
@@ -275,7 +284,7 @@ export function hydrateDisplayMode(): void {
     if (existing.categoryOverrides !== null && typeof existing.categoryOverrides === 'object' && !Array.isArray(existing.categoryOverrides)) {
       for (const [categoryId, patch] of Object.entries(existing.categoryOverrides as Record<string, unknown>)) {
         const clean = sanitizePatch(patch)
-        if (clean) overrides[categoryId] = clean
+        if (clean) setOwnRecordValue(overrides, categoryId, clean)
       }
     }
     setStoreState({ global, categoryOverrides: overrides, previewPatch: null, hydrated: true }, false)
@@ -331,7 +340,7 @@ export function hydrateDisplayMode(): void {
   for (const [categoryId, rawMode] of Object.entries(rawOverrides)) {
     if (typeof rawMode !== 'string') continue
     const patch = diffPatch(migrateDisplayConfig(rawMode), global)
-    if (patch) categoryOverrides[categoryId] = patch
+    if (patch) setOwnRecordValue(categoryOverrides, categoryId, patch)
   }
 
   setStoreState({ global, categoryOverrides, previewPatch: null, hydrated: true }, true)

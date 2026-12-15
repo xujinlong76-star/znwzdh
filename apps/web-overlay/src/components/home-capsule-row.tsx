@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { ArrowRight, ChevronDown, Clapperboard, Compass, Puzzle, Sparkles, Zap } from 'lucide-react'
+import { ArrowRight, ChevronDown, Clapperboard, Compass, Sparkles, Zap } from 'lucide-react'
 import { useWatchlist } from '@/hooks/useWatchlist'
 import { formatRelativeTime } from '@/lib/format-relative-time'
 import {
@@ -39,17 +39,15 @@ import {
 } from '@/lib/daypart'
 import { useUserPreference } from '@/lib/user-preferences'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
 import { HomeFilterDropdown } from '@/components/home-filter-dropdown'
 import { cn } from '@/lib/utils'
+import { readRaw } from '@/lib/browser-storage'
+
 
 const DramaMiniDialog = dynamic(
   () => import('@/components/home-windows/drama-mini-dialog').then((m) => m.DramaMiniDialog),
-  { ssr: false, loading: () => null },
-)
-const PluginSpotlightDialog = dynamic(
-  () => import('@/components/home-windows/plugin-spotlight-dialog').then((m) => m.PluginSpotlightDialog),
   { ssr: false, loading: () => null },
 )
 const AiFinderDialog = dynamic(
@@ -90,7 +88,7 @@ interface HomeCapsuleRowProps {
  */
 export function HomeCapsuleRow({
   cinemaInitial,
-  pluginItems,
+  pluginItems: _pluginItems,
   showDramaCapsule = true,
   showAiCapsule: _showAiCapsule = true,
   showGuideBadge = true,
@@ -102,7 +100,6 @@ export function HomeCapsuleRow({
 }: HomeCapsuleRowProps) {
   const { ready: watchlistReady, entries: watchlistEntries } = useWatchlist()
   const [dramaOpen, setDramaOpen] = useState(false)
-  const [pluginsOpen, setPluginsOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [guidePending, setGuidePending] = useState(false)
 
@@ -125,7 +122,7 @@ export function HomeCapsuleRow({
       // （旧的 `!(onboardingDismissed && homepageClaimed)` 让「已设首页但没关引导」
       // 的人看不到徽章，两键 AND 且语义相反）。
       const onboardingDismissed =
-        window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
+        readRaw(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
       setGuidePending(!onboardingDismissed)
     } catch {
       // fail-open（不得倒退成静默隐藏）：localStorage 读失败时照常显示徽章
@@ -179,11 +176,11 @@ export function HomeCapsuleRow({
   return (
     <>
       {/* P2-5 移动端首屏瘦身融合（<md）：品牌主标题与工作区/快捷下拉合为单行，立省 ~48px */}
-      <div className="flex items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
-        <p role="heading" aria-level={1} className="truncate text-base font-bold tracking-tight text-foreground">
+      <div className="flex min-w-0 items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
+        <p role="heading" aria-level={1} className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-foreground">
           山羊胡导航
         </p>
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
@@ -192,7 +189,7 @@ export function HomeCapsuleRow({
               aria-label="切换工作区与快捷功能"
             >
               <ActiveWsIcon className="h-3.5 w-3.5 shrink-0" />
-              <span>{currentWorkspace.label}</span>
+              <span className="max-w-[72px] truncate">{currentWorkspace.label}</span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0" />
             </button>
           </DropdownMenuTrigger>
@@ -232,13 +229,6 @@ export function HomeCapsuleRow({
                 </span>
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem
-              onClick={() => setPluginsOpen(true)}
-              className="flex items-center gap-2.5 px-2 py-2 text-xs rounded-md cursor-pointer hover:bg-accent"
-            >
-              <Puzzle className="h-4 w-4 text-primary shrink-0" />
-              <span className="font-medium text-foreground">插件精选</span>
-            </DropdownMenuItem>
             {showGuideBadge && guidePending && onOpenGuideTab ? (
               <DropdownMenuItem
                 onClick={onOpenGuideTab}
@@ -342,9 +332,6 @@ export function HomeCapsuleRow({
 
       {dramaOpen ? (
         <DramaMiniDialog open={dramaOpen} onOpenChange={setDramaOpen} initial={cinemaInitial} />
-      ) : null}
-      {pluginsOpen ? (
-        <PluginSpotlightDialog open={pluginsOpen} onOpenChange={setPluginsOpen} items={pluginItems} />
       ) : null}
       {aiOpen ? (
         <AiFinderDialog open={aiOpen} onOpenChange={setAiOpen} sceneTrigger={initialSceneParam} />

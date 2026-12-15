@@ -104,7 +104,7 @@ export function useMeOverview(
         return
       }
 
-      const res = await fetch('/api/me', { cache: 'no-store' })
+      const res = await fetch('/api/me', { cache: 'no-store', signal: AbortSignal.timeout(8000) })
       if (res.status === 401) {
         setAnonId(getAnonId())
         setState('anonymous')

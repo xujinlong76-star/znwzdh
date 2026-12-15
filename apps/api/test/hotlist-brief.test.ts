@@ -24,6 +24,7 @@ import { handleDailyBrief } from "../src/jobs/tasks/daily-brief.task.ts";
 import {
   anchoredOpening,
   briefDateKey,
+  briefGreeting,
   briefRegenerateCutoffMs,
   generateDailyBrief,
   getOrGenerateTodayBrief,
@@ -246,6 +247,22 @@ describe("每日简报组版", () => {
     expect(body.watch).toBeNull();
   });
 
+  it("源缓存超过 48 小时未刷新时整源不进简报精选（A11 知乎旧缓存连日重复）", async () => {
+    const { assembleBriefPayload, isBriefSourceFresh } = await import("../src/brief/brief.ts");
+    const now = Date.now();
+    expect(isBriefSourceFresh(now - 47 * 3600_000, now)).toBe(true);
+    expect(isBriefSourceFresh(now - 49 * 3600_000, now)).toBe(false);
+    expect(isBriefSourceFresh(0, now)).toBe(false);
+
+    // 把 weibo 条目的 fetchedAt 拨回 72 小时前（模拟源长期抓取失败）
+    await ctx.repo.run("UPDATE hotlist_entries SET fetched_at = ? WHERE source = 'weibo'", [now - 72 * 3600_000]);
+    const payload = await assembleBriefPayload(ctx, new Date(now));
+    expect(payload.hotPicks.some((p) => p.source === "weibo")).toBe(false);
+    expect(payload.hotPicks.length).toBeGreaterThan(0);
+    // 恢复新鲜度，后续用例不受影响
+    await ctx.repo.run("UPDATE hotlist_entries SET fetched_at = ? WHERE source = 'weibo'", [now]);
+  });
+
   it("简报落库后重复请求不重生成（generatedAt 不变）", async () => {
     const first = (await app.inject({ method: "GET", url: "/api/brief/today" })).json();
     const second = (await app.inject({ method: "GET", url: "/api/brief/today" })).json();
@@ -290,6 +307,13 @@ describe("每日简报组版", () => {
     expect(premiering.playUrl).toBe("");
     expect(premiering.reserved).toBe(true);
     expect(premiering.premiereDate).toBe(briefDateKey(Date.now()));
+  });
+
+  it("非法 date 参数如实 400，不静默回退今日简报（L12）", async () => {
+    for (const bad of ["2026-13-40", "2026/01/01", "yesterday", "2026-02-30"]) {
+      const res = await app.inject({ method: "GET", url: `/api/brief/today?date=${bad}` });
+      expect(res.statusCode, bad).toBe(400);
+    }
   });
 
   it("往期回看：不存在的日期如实 404；生成过的日期可取回", async () => {
@@ -411,6 +435,13 @@ describe("开场白锚定校验", () => {
     expect(anchoredOpening("早上好喵，今天最火的是某明星宣布结婚的消息，快去看看吧", payload)).toBeNull();
   });
 
+  it("结构化字段名以标签形态混入的输出被丢弃", () => {
+    expect(
+      anchoredOpening("recentProgress: 商场看中羽绒服网上便宜一千，interpretation: 热度回升", payload),
+    ).toBeNull();
+    expect(anchoredOpening("hot：商场看中羽绒服网上便宜一千正在热议", payload)).toBeNull();
+  });
+
   it("带链接/过长的输出被丢弃", () => {
     expect(anchoredOpening("看这里 https://example.com 商场看中羽绒服网上便宜一千", payload)).toBeNull();
     expect(anchoredOpening("商场看中羽绒服网上便宜一千".repeat(10), payload)).toBeNull();
@@ -427,5 +458,14 @@ describe("开场白锚定校验", () => {
       openingCaller: async () => "早上好喵，商场看中羽绒服网上便宜一千正热着呢，今日简报来啦",
     });
     expect(anchored.openingMode).toBe("ai");
+  });
+});
+
+describe("briefGreeting 问候语时段（Asia/Shanghai）", () => {
+  it("23:11 上海时间不再早上好", () => {
+    expect(briefGreeting(new Date("2026-12-12T15:11:00Z"))).toBe("夜深了");
+    expect(briefGreeting(new Date("2026-12-12T01:00:00Z"))).toBe("早上好");
+    expect(briefGreeting(new Date("2026-12-12T06:31:00Z"))).toBe("下午好");
+    expect(briefGreeting(new Date("2026-12-12T11:00:00Z"))).toBe("晚上好");
   });
 });

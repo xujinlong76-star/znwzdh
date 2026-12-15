@@ -15,7 +15,7 @@ import { AlertTriangle, Bell, CheckCheck, Inbox, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
 
 interface AdminNotification {
@@ -363,7 +363,7 @@ export function NotificationDeliveryPanel() {
             <>
               <ul className="divide-y divide-border overflow-hidden rounded-md border">
                 {deliveries.map((d) => {
-                  const meta = DELIVERY_META[d.status] ?? { label: d.status, className: '' }
+                  const meta = (Object.hasOwn(DELIVERY_META, d.status) ? DELIVERY_META[d.status] : undefined) ?? { label: d.status, className: '' }
                   return (
                     <li key={d.id} className="px-3 py-2.5 text-xs space-y-1">
                       <div className="flex flex-wrap items-center gap-2">

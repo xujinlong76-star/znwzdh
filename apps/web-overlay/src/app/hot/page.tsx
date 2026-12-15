@@ -7,7 +7,8 @@ import { PageShell } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGetWithRetry } from '@/lib/server/hub'
-import type { HubSite, HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins'
+import type { HubSite } from '@/lib/navhub-api/types'
 import type { PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { normalizeSearchQuery } from '@/lib/search-page'
@@ -30,8 +31,7 @@ import HotView from './hot-view'
 /** 榜单条目数实算：直接复用 loadHotRanks 的 60s 'use cache' 结果，避免 metadata 与正文重复打中枢 */
 async function getHotCounts(): Promise<{ siteEntries: number; pluginEntries: number } | null> {
   const { trendingRes, pluginTrendingRes } = await loadHotRanks()
-  if (!trendingRes || !Array.isArray(trendingRes.hits)) return null
-  return {
+  if (!trendingRes || !Array.isArray(trendingRes.hits)) return null  return {
     siteEntries: trendingRes.hits.length,
     pluginEntries: pluginTrendingRes && Array.isArray(pluginTrendingRes.items) ? pluginTrendingRes.items.length : 0,
   }
@@ -77,17 +77,18 @@ const PLUGIN_RANK_LIMIT = 5
  * 两段都打 HUB_CACHE_TAG，写侧 revalidateTag 主动失效；内部 hubGet 传 0
  * 不叠 fetch Data Cache，避免双轨不一致。失败各自降级为空数组（口径不变）。
  */
-/** 榜单段原始取数（不缓存）：每路失败自动重试一次，吸收冷启动抖动 */
+/** 榜单段原始取数（不缓存）：每路 3s 超时、失败重试一次（单路最坏 6s）。
+ * 2026-12-12 手机端实测骨架 >10s：原 10s 超时 + 重试 + catch 整组重取，
+ * 最坏约 40s。榜单是可降级面，有界失败进降级态比无限骨架好。 */
 async function fetchHotRanks() {
   const [trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes] =
     await Promise.all([
-      hubGetWithRetry<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0, 3000),
-      hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/new?limit=30', 0, 3000),
-      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000),
-      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000),
-      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000),
-      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000),
-    ])
+      hubGetWithRetry<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0, 3000, 0),
+      hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/new?limit=30', 0, 3000, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),    ])
   return { trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes }
 }
 
@@ -107,7 +108,17 @@ async function loadHotRanks() {
   try {
     return await loadHotRanksCached()
   } catch {
-    return fetchHotRanks()
+    // 核心榜失败不再整组重取（那会把骨架再拖一轮最坏 6s+）：直接降级空组，
+    // HotView 已有降级提示 + 重试按钮承接；抛错结果不进 'use cache'，
+    // 下一次请求仍会重新取数自愈。
+    return {
+      trendingRes: null,
+      freshRes: null,
+      pluginTrendingRes: null,
+      pluginPopularRes: null,
+      pluginRatingRes: null,
+      pluginFreshRes: null,
+    }
   }
 }
 
@@ -202,7 +213,8 @@ export default function HotPage({
 
 function HotBodySkeleton() {
   return (
-    <div aria-hidden className="space-y-4">
+    <div role="status" aria-label="正在加载热榜" className="space-y-4">
+      <p className="text-sm text-muted-foreground">正在加载热榜…</p>
       <Skeleton className="h-10 rounded-xl" />
       <div className="grid gap-4 sm:grid-cols-2">
         <Skeleton className="h-56 rounded-xl" />

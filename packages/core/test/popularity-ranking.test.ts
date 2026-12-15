@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareSitesByPopularityRank, type PopularityRankSite } from "../src/ranking.ts";
+import { compareSitesByManualRank, compareSitesByPopularityRank, type PopularityRankSite } from "../src/ranking.ts";
 
 /**
  * 知名度排序比较器单测（方案 A，2026-12-01）。
@@ -152,5 +152,64 @@ describe("compareSitesByPopularityRank 键序", () => {
     expect(expected).toEqual(["d", "b", "c", "g", "h", "a", "f", "e"]);
     // 逆序输入得到同一结果（全序与输入顺序无关）
     expect([...fixture].reverse().sort(compareSitesByPopularityRank).map((s) => s.id)).toEqual(expected);
+  });
+});
+
+describe("compareSitesByManualRank 键序（管理端按手工序读，2026-12-09 定版）", () => {
+  it("sort 压 popularity：手工序靠前的低分站排在高分站之前", () => {
+    const manualFirst = site({ id: "manual-first", sort: 0, popularityScore: 10 });
+    const famous = site({ id: "famous", sort: 2, popularityScore: 90 });
+    expect([famous, manualFirst].sort(compareSitesByManualRank).map((s) => s.id)).toEqual(["manual-first", "famous"]);
+    // 同一对站在知名度比较器下结论相反——两视图分工的证据
+    expect([manualFirst, famous].sort(compareSitesByPopularityRank).map((s) => s.id)).toEqual(["famous", "manual-first"]);
+  });
+
+  it("sort 相同时回落知名度链：pin → popularity → trend → visit → id", () => {
+    const pinned = site({ id: "pinned", sort: 0, popularityScore: 5, popularityPin: true });
+    const hot = site({ id: "hot", sort: 0, popularityScore: 80, trendScore: 1 });
+    const warm = site({ id: "warm", sort: 0, popularityScore: 80, trendScore: 9 });
+    const cold = site({ id: "cold", sort: 0, popularityScore: 5 });
+    expect([cold, hot, warm, pinned].sort(compareSitesByManualRank).map((s) => s.id)).toEqual(["pinned", "warm", "hot", "cold"]);
+  });
+
+  it("pin 不压手工序：管理员拖到后面的 pin 站按手工序排", () => {
+    const draggedBack = site({ id: "dragged-back", sort: 3, popularityScore: 15, popularityPin: true });
+    const plain = site({ id: "plain", sort: 1, popularityScore: 95 });
+    expect([draggedBack, plain].sort(compareSitesByManualRank).map((s) => s.id)).toEqual(["plain", "dragged-back"]);
+  });
+
+  it("传递性与全序：夹具全三元组无环，任意排列结果一致", () => {
+    const fixture: PopularityRankSite[] = [
+      site({ id: "a", sort: 0, popularityScore: 0, trendScore: 0 }),
+      site({ id: "b", sort: 1, popularityScore: 90, trendScore: 3 }),
+      site({ id: "c", sort: 2, popularityScore: 90, trendScore: 9 }),
+      site({ id: "d", sort: 0, popularityScore: 10, popularityPin: true }),
+      site({ id: "e", sort: 5, popularityScore: 0, trendScore: 100, visitCount: 50 }),
+      site({ id: "f", sort: 5, popularityScore: 0, trendScore: 100, visitCount: 60 }),
+      site({ id: "g", sort: 3, popularityScore: 55, trendScore: 1 }),
+      site({ id: "h", sort: 3, popularityScore: 55, trendScore: 1 }),
+    ];
+    for (const x of fixture) {
+      for (const y of fixture) {
+        expect(Math.sign(compareSitesByManualRank(x, y)) + Math.sign(compareSitesByManualRank(y, x))).toBe(0);
+        for (const z of fixture) {
+          if (compareSitesByManualRank(x, y) <= 0 && compareSitesByManualRank(y, z) <= 0) {
+            expect(compareSitesByManualRank(x, z)).toBeLessThanOrEqual(0);
+          }
+        }
+      }
+    }
+    const expected = [...fixture].sort(compareSitesByManualRank).map((s) => s.id);
+    // sort0 组：d(pin) → a；sort1 b；sort2 c；sort3 组 id 决胜；sort5 组 visit 决胜
+    expect(expected).toEqual(["d", "a", "b", "c", "g", "h", "f", "e"]);
+    expect([...fixture].reverse().sort(compareSitesByManualRank).map((s) => s.id)).toEqual(expected);
+  });
+
+  it("NaN/undefined 字段按 0 处理，不产生 NaN 比较结果", () => {
+    const dirty = site({ id: "dirty", sort: Number.NaN, popularityScore: undefined, trendScore: Number.NaN });
+    const clean = site({ id: "clean", sort: 0, popularityScore: 0, trendScore: 0 });
+    const r = compareSitesByManualRank(dirty, clean);
+    expect(Number.isFinite(r)).toBe(true);
+    expect(r).toBeGreaterThan(0);
   });
 });

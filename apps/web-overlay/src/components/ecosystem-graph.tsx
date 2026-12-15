@@ -3,6 +3,9 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { safeWindowOpen } from '@/lib/safe-url'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -328,11 +331,10 @@ export function EcosystemGraph() {
    */
   useEffect(() => {
     setLiveZero(false)
-    let cancelled = false
-    fetch('/api/home/navigation')
-      .then((r) => (r.ok ? r.json() : null))
+    const ctrl = new AbortController()
+    fetch('/api/home/navigation', { signal: ctrl.signal })      .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         if (!data) {
           setLiveTotal(0)
           setDataSource('sample')
@@ -389,13 +391,13 @@ export function EcosystemGraph() {
       })
       .catch(() => {
         // 拉不到数据：保留内置静态图谱保证可视化不空白，但把「示例数据」如实标注出来
-        if (!cancelled) {
+        if (!ctrl.signal.aborted) {
           setLiveTotal(0)
           setDataSource('sample')
         }
       })
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
   }, [categoryParam, fetchNonce])
 
@@ -988,7 +990,7 @@ export function EcosystemGraph() {
         </div>
 
         {/* 第 2 行：图例过滤器 + 本次生态簇 + 换一批 + 搜索 + 缩放 */}
-        <div className="flex items-center gap-2 px-3 sm:px-6 pb-2 pt-0.5">
+        <div className="flex flex-wrap items-center gap-2 px-3 sm:px-6 pb-2 pt-0.5">
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
             {/* 图例升级为可点击过滤器：再点一次取消 */}
             <div className="flex items-center gap-1 shrink-0" role="group" aria-label="图例过滤">
@@ -1048,7 +1050,7 @@ export function EcosystemGraph() {
           </Button>
 
           {/* 全站检索：搜全部收录站点，选中后进入平替雷达 */}
-          <div className="relative w-28 sm:w-40 md:w-48 shrink-0">
+          <div className="relative order-last w-full min-w-0 sm:order-none sm:w-40 md:w-48 sm:shrink-0">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-muted-foreground" />
             <Input aria-label="搜索图谱节点"
               placeholder="搜索图谱节点..."
@@ -1066,7 +1068,7 @@ export function EcosystemGraph() {
               className="h-8 pl-8 text-xs border-border/60 bg-background/80"
             />
             {searchOpen && searchQuery.trim() !== '' && (
-              <div id="graph-search-listbox" role="listbox" aria-label="全站检索结果" className="absolute left-0 top-full mt-1 w-72 max-w-[80vw] rounded-xl border border-border/70 bg-background shadow-2xl z-50 overflow-hidden">
+              <div id="graph-search-listbox" role="listbox" aria-label="全站检索结果" className="absolute left-0 top-full mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border/70 bg-background shadow-2xl z-50 overflow-hidden">
                 {searchResults.length === 0 ? (
                   <p className="px-3 py-2.5 text-xs text-muted-foreground">
                     在 {allSites.length} 个收录站点中没有找到「{searchQuery.trim()}」
@@ -1486,7 +1488,15 @@ export function EcosystemGraph() {
 
             <Button
               className="w-full text-xs h-9 gap-1.5 shadow-xs font-medium"
-              onClick={() => safeWindowOpen(selectedNode.url)}
+              onClick={() => {
+                // 动态节点 id=db_<siteId>（见 dynamicNodes 构造）；样本节点无收录 id 不上报（F-N5-2）
+                const opened = safeWindowOpen(selectedNode.url)
+                if (opened && selectedNode.id.startsWith('db_')) {
+                  const siteId = selectedNode.id.slice(3)
+                  recordOfflineVisit({ id: siteId, title: selectedNode.title, href: selectedNode.url })
+                  reportClick(siteId, getIdentity())
+                }
+              }}
             >
               <span>立即直达官方主站</span>
               <ExternalLink className="w-3.5 h-3.5" />

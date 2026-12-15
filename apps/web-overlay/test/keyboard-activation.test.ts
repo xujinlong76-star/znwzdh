@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 卡片能不能用键盘打开 + 外站能不能反过来操控我们的标签页。
  *
@@ -130,7 +131,7 @@ describe("点击即操作的元素必须是真按钮", () => {
     expect(text).toContain("safeWindowOpen(item.href)");
     expect(text).not.toContain("window.open(");
     const guard = overlaySource("src/lib/safe-url.ts");
-    expect(guard).toContain("window.open(target, '_blank', 'noopener,noreferrer')");
+    expect(guard).toContain("window.open(parsed.href, '_blank', 'noopener,noreferrer')");
     // 保护必须是结构性的：helper 不接 features 参数，调用方传不进「少写一个 noopener」的串，
     // 三十个调用点也就不需要逐个复查。
     expect(guard).toMatch(/export function safeWindowOpen\(\s*value\?: string \| null\s*\)/);
@@ -231,15 +232,6 @@ const MOUSE_ONLY_ALLOWLIST: MouseOnlyAllowlistEntry[] = [
       '真按钮（<button type="button" aria-expanded>）。',
   },
   {
-    file: "src/components/algorithm-lab/hyperbolic-panel.tsx",
-    marker: /setSelectedTech\(/,
-    evidence: ["TECH_NODES.map((node) => (", "onClick={() => setSelectedTech(node.id)}"],
-    why:
-      "庞加莱圆盘上的投影点（TECH_NODES.map((n) => … setSelectedTech(n.id))）重复了" +
-      "同一块区域上方那一排 <Button>（TECH_NODES.map((node) => … setSelectedTech(node.id))），" +
-      "键盘用户走那排按钮即可切换节点。",
-  },
-  {
     file: "src/components/ui/overlay.tsx",
     marker: /aria-hidden="true"[\s\S]*?onClick=\{handleClose\}/,
     evidence: [
@@ -314,12 +306,13 @@ describe("全仓扫描：能点的地方键盘也要能到", () => {
 
   it("扫描确实扫到了东西（正则写错导致空跑时要立刻发现）", () => {
     expect(sources.length).toBeGreaterThan(60);
-    // 下限 3 是当前真实命中数：死链存档徽标随卡片徽标下线而移除后，全仓只剩
+    // 下限 2 是当前真实命中数：死链存档徽标随卡片徽标下线而移除后，全仓只剩
     // 5 处纯鼠标点击（见白名单）；2026-11-21 审计 P0-3 把卡片平替两处 span
-    // 改成真 <button>（进方向键漫游），命中再减 2 → 3。若命中数再掉，要么是
-    // 扫描坏了，要么是又有一处被改成了真按钮——两种情况都值得停下来看一眼
-    // 再改这个数。
-    expect(hits.length).toBeGreaterThanOrEqual(3);
+    // 改成真 <button>（进方向键漫游），命中再减 2 → 3；2026-12-11 无用功能
+    // 删除批（成长/考试/算法实验室）又移除一处纯鼠标点击，命中 → 2（已核对：
+    // 剩余 2 处均在白名单内、无未登记命中）。若命中数再掉，要么是扫描坏了，
+    // 要么是又有一处被改成了真按钮——两种情况都值得停下来看一眼再改这个数。
+    expect(hits.length).toBeGreaterThanOrEqual(2);
   });
 
   it("每一处都必须在白名单里说明「键盘怎么做同一件事」", () => {
@@ -385,7 +378,11 @@ describe("这一版补齐的管理端两处", () => {
 });
 
 describe("超级控制台（Spotlight）：对话框语义与「当前行」的申报", () => {
-  const text = overlaySource("src/components/search/spotlight-modal.tsx");
+  const text = (overlaySource("src/components/search/spotlight-modal.tsx") + overlaySource("src/hooks/use-spotlight-controller.ts") + overlaySource("src/components/search/spotlight-presentation.tsx"));
+  // 2026-12-07 合体后站点/视频/插件三套列表抽到 spotlight-results.tsx，
+  // 扁平编号与 hover 显形规则随之迁移，断言对两文件合并文本做。
+  const results = overlaySource("src/components/search/spotlight-results.tsx");
+  const all = text + results;
 
   it("浮层走公共原语：遮罩是兄弟节点，面板带 role=dialog 与初始焦点交接", () => {
     expect(text).toContain("useOverlayBehavior");
@@ -404,20 +401,20 @@ describe("超级控制台（Spotlight）：对话框语义与「当前行」的�
     expect(text).toMatch(/role="combobox"/);
     // 三个列表各自有 id，且 aria-controls 指向「当前选中行所在的那个」
     for (const id of ["spotlight-cmd-listbox", "spotlight-site-listbox", "spotlight-plugin-listbox"]) {
-      expect(text).toContain(`id="${id}"`);
+      expect(all).toContain(`id="${id}"`);
     }
     expect(text).toMatch(/aria-controls=\{hasListbox \? listboxId : undefined\}/);
     // 行的 id 与 aria-selected 三处齐全，编号方案与 selectedIndex 一致
-    expect(text).toMatch(/id=\{optionIdOf\(idx\)\}\s+role="option"\s+aria-selected=\{isSelected\}/);
-    expect(text).toMatch(/id=\{optionIdOf\(itemIndex\)\}\s+role="option"\s+aria-selected=\{isSelected\}/);
-    expect((text.match(/role="option"/g) || []).length).toBeGreaterThanOrEqual(3);
+    expect(results).toMatch(/id=\{optionIdOf\(idx \+ quicklinkOffset\)\}\s+role="option"\s+aria-selected=\{isSelected\}/);
+    expect(results).toMatch(/id=\{optionIdOf\(itemIndex\)\}\s+role="option"\s+aria-selected=\{isSelected\}/);
+    expect((all.match(/role="option"/g) || []).length).toBeGreaterThanOrEqual(3);
     // 极客工具面板没有可选行，此时不能声称控制着某个列表
     expect(text).toMatch(/const hasListbox = totalItemCount > 0 && !\(isCommandMode && isGeekToolActive\)/);
   });
 
   it("结果行里 hover 才显形的快捷动作，键盘聚焦时同样显形", () => {
-    const hidden = text.match(/sm:group-hover:opacity-100/g) || [];
-    const revealed = text.match(/sm:group-focus-within:opacity-100/g) || [];
+    const hidden = all.match(/sm:group-hover:opacity-100/g) || [];
+    const revealed = all.match(/sm:group-focus-within:opacity-100/g) || [];
     expect(hidden.length).toBeGreaterThanOrEqual(2);
     expect(revealed.length).toBe(hidden.length);
   });

@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from './browser-storage'
 /**
  * 视频播放历史与续播断点持久化存储管理器 (LocalStorage 契约)
  */
@@ -32,12 +33,10 @@ export interface SavePlaybackPositionInput {
 
 const memoryFallback = new Map<string, string>()
 
-// 取可用的播放记录存储：优先 window.localStorage，不可用时用内存 Map 兜底
+// 取可用的播放记录存储：经统一持久化层探测，不可用时用内存 Map 兜底
 function getStorage(): { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void; removeItem: (k: string) => void } {
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
-  if (typeof globalThis !== 'undefined' && (globalThis as unknown as { localStorage?: Storage }).localStorage) {
-    return (globalThis as unknown as { localStorage: Storage }).localStorage!
-  }
+  const probed = getBrowserStorage()
+  if (probed) return probed
   return {
     // 内存兜底存储：按键取值，无值返回 null
     getItem: (k: string) => memoryFallback.get(k) ?? null,
@@ -56,7 +55,7 @@ export function getPlaybackHistory(): PlaybackHistoryItem[] {
   const storage = getStorage()
   if (!storage) return []
   try {
-    const raw = storage.getItem(STORAGE_KEY)
+    const raw = readRaw(STORAGE_KEY, storage)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : []
@@ -76,14 +75,21 @@ export function savePlaybackPosition(item: SavePlaybackPositionInput): void {
   try {
     const history = getPlaybackHistory()
     const now = Date.now()
-    const duration = Math.max(1, item.durationSec)
-    const current = Math.max(0, Math.min(item.timestampSec, duration))
-    const progressPercent = Math.min(100, Math.round((current / duration) * 100))
+    // 时长未知（<=0）不编造分母：durationSec 存 0、进度记 0，
+    // 时间戳照常保存供续播（续播尾部守卫已按 durationSec>0 判断）。
+    const knownDuration = item.durationSec > 0 ? Math.floor(item.durationSec) : 0
+    const duration = knownDuration
+    const current = knownDuration > 0
+      ? Math.max(0, Math.min(item.timestampSec, duration))
+      : Math.max(0, item.timestampSec)
+    const progressPercent = knownDuration > 0
+      ? Math.min(100, Math.round((current / duration) * 100))
+      : 0
 
     const entry: PlaybackHistoryItem = {
       videoId: item.videoId,
       title: item.title,
-      author: item.author || '未知讲师',
+      author: item.author || '未知作者',
       cover: item.cover,
       platform: item.platform,
       timestampSec: Math.floor(current),
@@ -103,7 +109,7 @@ export function savePlaybackPosition(item: SavePlaybackPositionInput): void {
       filtered.length = MAX_HISTORY_ITEMS
     }
 
-    storage.setItem(STORAGE_KEY, JSON.stringify(filtered))
+    writeRaw(STORAGE_KEY, JSON.stringify(filtered), storage)
   } catch {
     // 忽略 localStorage 满或隐私模式错误
   }
@@ -134,6 +140,10 @@ export function getResumePosition(videoId: string): number {
   if (!found) return 0
   // 如果已看超过 95%，则从头开始
   if (found.progressPercent >= 95) return 0
+  // 绝对尾部守卫（fullscan-1211）：时长口径不一致时百分比会失真（存的是
+  // 默认 600、真实 680），续播点落在结尾 10 秒内等于已看完——从头开始，
+  // 别让用户一进页面就停在片尾。
+  if (found.durationSec > 0 && found.timestampSec >= found.durationSec - 10) return 0
   return found.timestampSec
 }
 
@@ -148,7 +158,7 @@ export function removePlaybackItem(videoId: string): void {
   try {
     const history = getPlaybackHistory()
     const next = history.filter(h => h.videoId !== videoId)
-    storage.setItem(STORAGE_KEY, JSON.stringify(next))
+    writeRaw(STORAGE_KEY, JSON.stringify(next), storage)
   } catch {
     // localStorage 可能因隐私模式/配额已满而失败；播放记录是尽力而为的附加信息
   }
@@ -162,7 +172,7 @@ export function clearPlaybackHistory(): void {
   const storage = getStorage()
   if (!storage) return
   try {
-    storage.removeItem(STORAGE_KEY)
+    removeRaw(STORAGE_KEY, storage)
   } catch {
     // 同上：清理失败不影响播放，下次写入会覆盖
   }

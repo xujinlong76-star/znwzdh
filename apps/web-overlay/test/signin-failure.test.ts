@@ -15,8 +15,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   ACCESS_DENIED,
-  EMAIL_NOT_VERIFIED,
-  LEGACY_PASSWORD_EXPIRED,
   NETWORK_FAILURE_STATUS,
   OAUTH_BROKEN,
   PASSWORD_MISMATCH,
@@ -45,9 +43,10 @@ function pageSource(): string {
 }
 
 describe("服务端的问题绝不写成「密码不对」", () => {
-  it("HTTP 500：明确说不是密码问题，并指出该找管理员", () => {
+  it("HTTP 500：明确说不是密码问题，不露状态码与后台配置", () => {
     const notice = describeSignInFailure({ status: 500, error: "Callback" });
-    expect(notice.message).toContain("HTTP 500");
+    expect(notice.message).not.toContain("HTTP 500");
+    expect(notice.message).not.toContain("配置");
     expect(notice.message).toContain("这不是你的密码问题");
     expect(notice.message).not.toContain("不匹配");
     expect(notice.userInput).toBe(false);
@@ -56,7 +55,8 @@ describe("服务端的问题绝不写成「密码不对」", () => {
   it("next-auth 的 Configuration：服务端配置错误，同样不是密码问题", () => {
     const notice = describeSignInFailure({ error: "Configuration" });
     expect(notice.userInput).toBe(false);
-    expect(notice.message).toContain("AUTH_SECRET");
+    expect(notice.message).not.toContain("AUTH_SECRET");
+    expect(notice.message).toContain("暂时不可用");
     expect(notice.message).not.toContain("不匹配");
   });
 
@@ -87,47 +87,66 @@ describe("凭证问题才指向输入", () => {
 
   it("白名单拒绝：换账号才能解决，所以不给「重试」的暗示", () => {
     const byCode = describeSignInFailure({ error: "AccessDenied" });
-    const byStatus = describeSignInFailure({ status: 403 });
     expect(byCode.message).toBe(ACCESS_DENIED);
-    expect(byStatus.message).toBe(ACCESS_DENIED);
     expect(byCode.retryable).toBe(false);
     expect(byCode.userInput).toBe(true);
+  });
+
+  // 2026-12-12 账号旅程深测改钉：旧断言「裸 403 = 白名单拒绝」编码了真实缺陷——
+  // better-auth 对未验证邮箱（EMAIL_NOT_VERIFIED）、旧口令过期
+  // （LEGACY_PASSWORD_EXPIRED）同样回 403，普通注册用户会被告知「不在管理员
+  // 白名单」，且全站无重发验证入口，旅程死路。裸 403 不再猜白名单。
+  it("未验证邮箱 403：说清要先验证，并给出重发验证邮件的动作", () => {
+    const notice = describeSignInFailure({ status: 403, code: "EMAIL_NOT_VERIFIED", error: "Email not verified" });
+    expect(notice.message).toContain("尚未验证");
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.action).toBe("resend-verification");
+    expect(notice.userInput).toBe(true);
+  });
+
+  it("旧口令过期 403：引导走忘记密码重置，不说白名单", () => {
+    const notice = describeSignInFailure({ status: 403, code: "LEGACY_PASSWORD_EXPIRED" });
+    expect(notice.message).toContain("忘记密码");
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.action).toBe("forgot-password");
+  });
+
+  it("登录锁定 429：说清失败过多稍后再试，不怪白名单/密码", () => {
+    const notice = describeSignInFailure({ status: 429, code: "TOO_MANY_REQUESTS" });
+    expect(notice.message).toContain("15 分钟");
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.retryable).toBe(true);
+  });
+
+  it("裸 403（无 code）：不猜白名单，给可行动的兜底", () => {
+    const notice = describeSignInFailure({ status: 403 });
+    expect(notice.message).not.toContain("白名单");
+    expect(notice.message.length).toBeGreaterThan(8);
   });
 
   it("OAuth 失败时给出一条仍然可用的备选路径（密码登录）", () => {
     for (const code of ["OAuthSignin", "OAuthCallback", "OAuthCallbackError"]) {
       const notice = describeSignInFailure({ error: code });
       expect(notice.message).toBe(OAUTH_BROKEN);
-      expect(notice.message).toContain("密码登录");
+      expect(notice.message).toContain("邮箱和密码登录");
     }
   });
 });
 
-describe("403 的三个原因要分开说（EMAIL_NOT_VERIFIED / LEGACY_PASSWORD_EXPIRED / 白名单）", () => {
-  it("EMAIL_NOT_VERIFIED：说清是邮箱未验证，而不是白名单拒绝", () => {
-    const notice = describeSignInFailure({ error: "EMAIL_NOT_VERIFIED", status: 403 });
-    expect(notice.message).toBe(EMAIL_NOT_VERIFIED);
-    expect(notice.message).not.toContain("白名单");
+describe("登录超时：有界等待后必须给出可行动提示", () => {
+  it("SignInTimeout：说清是响应超时、可重试，不怪密码", () => {
+    const notice = describeSignInFailure({ error: "SignInTimeout" });
+    expect(notice.message).toContain("超时");
     expect(notice.message).not.toContain("不匹配");
-    expect(notice.userInput).toBe(true);
+    expect(notice.userInput).toBe(false);
+    expect(notice.retryable).toBe(true);
   });
 
-  it("LEGACY_PASSWORD_EXPIRED：说清是旧口令过期，引导重置，而不是白名单拒绝", () => {
-    const notice = describeSignInFailure({ error: "LEGACY_PASSWORD_EXPIRED", status: 403 });
-    expect(notice.message).toBe(LEGACY_PASSWORD_EXPIRED);
-    expect(notice.message).not.toContain("白名单");
-    expect(notice.message).not.toContain("不匹配");
-    expect(notice.message).toContain("重置");
-    expect(notice.userInput).toBe(true);
-  });
-
-  it("白名单（AccessDenied / 裸 403）仍归 ACCESS_DENIED，不与上面两种混淆", () => {
-    const byCode = describeSignInFailure({ error: "AccessDenied", status: 403 });
-    const byStatus = describeSignInFailure({ status: 403 });
-    expect(byCode.message).toBe(ACCESS_DENIED);
-    expect(byStatus.message).toBe(ACCESS_DENIED);
-    expect(byCode.message).not.toContain("未验证");
-    expect(byCode.message).not.toContain("过期");
+  it("raceSignInTimeout：慢请求超时返回哨兵，快请求返回原值", async () => {
+    const { raceSignInTimeout } = await import("@/lib/auth-client");
+    await expect(raceSignInTimeout(Promise.resolve("ok"), 1000)).resolves.toBe("ok");
+    const slow = new Promise((resolve) => setTimeout(() => resolve("late"), 200));
+    await expect(raceSignInTimeout(slow, 30)).resolves.toBe("timeout");
   });
 });
 
@@ -149,9 +168,18 @@ describe("失败必须有话说（不许静默）", () => {
     expect(notice.message).not.toContain("不匹配");
   });
 
-  it("未知错误码要如实带出来，不伪装成已知原因", () => {
+  it("未知错误码不露原始码，也不伪装成已知原因", () => {
     const notice = describeSignInFailure({ error: "SomeWeirdCode" });
-    expect(notice.message).toContain("SomeWeirdCode");
+    expect(notice.message).not.toContain("SomeWeirdCode");
+    expect(notice.message).not.toContain("配置");
+    expect(notice.message.length).toBeGreaterThan(8);
+  });
+
+  it("空提交/邮箱不合法（INVALID_EMAIL）指向输入，不露错误码", () => {
+    const notice = describeSignInFailure({ error: "INVALID_EMAIL" });
+    expect(notice.userInput).toBe(true);
+    expect(notice.message).not.toContain("INVALID_EMAIL");
+    expect(notice.message).toContain("检查");
   });
 
   it("不变量：任何输入都有一句非空、可读的话，且不会既怪密码又怪服务端", () => {
@@ -178,7 +206,7 @@ describe("失败必须有话说（不许静默）", () => {
       const label = JSON.stringify(input);
       expect(notice.message.trim().length, `${label} 的说明太短：${notice.message}`).toBeGreaterThan(8);
       const blamesPassword = notice.message.includes("不匹配");
-      const blamesServer = notice.message.includes("未正确配置") || notice.message.includes("无法连接");
+      const blamesServer = notice.message.includes("暂时不可用") || notice.message.includes("无法连接");
       expect(blamesPassword && blamesServer, `${label} 同时怪了密码和服务端：${notice.message}`).toBe(false);
     }
   });
@@ -212,23 +240,15 @@ describe("登录页接线", () => {
   it("用纯函数判定，不再内联各写一套文案", () => {
     const src = pageSource();
     expect(src).toContain("from '@/lib/signin-failure'");
-    expect(src).toContain("describeSignInFailure(res).message");
+    // 2026-12-12：页面改为先取 notice 再渲染 message+action（重发验证入口），
+    // 断言随新接线改钉，仍守「文案只来自纯函数」。
+    expect(src).toContain("const notice = describeSignInFailure(res)");
+    expect(src).toContain("setErrorMessage(notice.message)");
     expect(src).toContain("describeSignInFailure({ error: urlError }).message");
     // 旧的、被搬到 lib 的文案不许再出现在页面里
     expect(src).not.toContain("密码或 Token 凭证错误");
     expect(src).not.toContain("登录服务连接失败");
     expect(src).not.toContain("GitHub OAuth 登录遇到错误");
-  });
-
-  it("表单文案反映底层是邮箱+密码登录，不再写「管理身份 / API Token」", () => {
-    const src = pageSource();
-    expect(src).toContain("管理员邮箱");
-    expect(src).toContain("登录密码");
-    // 底层 authClient.signIn.email({ email, password }) 是邮箱凭证登录，
-    // 标签不再误导为「管理身份 / API Token」。
-    expect(src).not.toContain("管理身份");
-    expect(src).not.toContain("API Token");
-    expect(src).not.toContain("支持管理密码 / API Token");
   });
 
   it("兜底分支不再「只停止加载、不说话」", () => {

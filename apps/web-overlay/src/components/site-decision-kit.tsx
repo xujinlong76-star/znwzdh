@@ -21,8 +21,12 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
+import { jsonLdScript } from '@/lib/seo/json-ld'
+import { useCspNonce } from '@/lib/csp-nonce-hook'
+import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
+  buildDecisionFaq,
   buildSuitabilityLine,
   platformLabelsOf,
   pricingDisplay,
@@ -30,7 +34,7 @@ import {
   trendDisplay,
   type SiteDecision,
 } from '@/lib/site-decision'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types'
 
 const PITFALL_VOTE_OPTIONS = [
   { key: 'cn_fast', label: '国内直连流畅', tone: 'positive' as const },
@@ -120,11 +124,24 @@ export function SiteDecisionKit({
   /** 真实替代关系（relations 的 alternative），无则空数组 */
   alternatives: Array<{ title: string; href: string | null }>
 }) {
+  const cspNonce = useCspNonce()
   const pricing = pricingDisplay(decision?.pricing ?? null)
   const pricingCode = decision?.pricing?.value ?? site.facets?.pricing?.[0] ?? null
   const pricingBoundary = buildPricingBoundaryDetail(pricingCode)
   const rank = rankDisplay(decision?.categoryRank ?? null)
-  const healthState = siteHealthState(site.health)
+  // 健康格与趋势/FAQ 必须同一份最新数据：decision.health 是最新巡检，
+  // site.health 可能停在旧缓存时点，两者并排会自相矛盾。审计字段保留。
+  const healthState = siteHealthState(
+    decision
+      ? {
+          ...site.health,
+          ok: decision.health.ok ?? undefined,
+          httpStatus: decision.health.httpStatus,
+          latencyMs: decision.health.latencyMs,
+          lastCheckedAt: decision.health.lastCheckedAt,
+        }
+      : site.health,
+  )
   const trend = decision ? trendDisplay(decision.health) : null
   const platformLabels = platformLabelsOf(site.facets)
   const suitability = buildSuitabilityLine({
@@ -132,6 +149,9 @@ export function SiteDecisionKit({
     categoryTitle,
     platformLabels,
   })
+  // 决策问答（CSP nonce JSON-LD，main #??）：与首屏决策摘要同一数据源；
+  // 无 decision（中枢取数失败）时不渲染，不用空数据冒充。
+  const faq = decision ? buildDecisionFaq(decision, { title: site.title }) : []
 
   // 一键避坑票选（存本机浏览器，支持多选表态，零登录门槛）
   const [selectedVotes, setSelectedVotes] = useState<PitfallVoteKey[]>([])
@@ -193,7 +213,7 @@ export function SiteDecisionKit({
 
   return (
     <section
-      aria-label="工具能力体检与避坑档案"
+      aria-label="决策摘要：工具能力体检与避坑档案"
       data-testid="site-decision-kit"
       className="rounded-2xl border border-border/70 bg-card/70 p-4 sm:p-5 space-y-4"
     >
@@ -233,7 +253,7 @@ export function SiteDecisionKit({
         />
         <KitCell
           icon={<Trophy className="w-3.5 h-3.5" aria-hidden />}
-          label="分类名次"
+          label="分类展示名次"
           value={rank ? `第 ${decision!.categoryRank!.rank} 名` : decision ? '暂无名次' : '暂时取不到'}
           sub={rank ? rank.text : decision ? '分类数据不足' : null}
           muted={!rank}
@@ -245,7 +265,7 @@ export function SiteDecisionKit({
             decision
               ? decision.favoritesCount > 0
                 ? `${decision.favoritesCount} 人收藏`
-                : '新收录 · 待评价'
+                : '暂无用户收藏'
               : '暂时取不到'
           }
           sub={
@@ -343,6 +363,35 @@ export function SiteDecisionKit({
           })}
         </div>
       </div>
+
+      {faq.length > 0 && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">决策问答</h2>
+          <dl className="mt-2 space-y-2.5">
+            {faq.map((item) => (
+              <div key={item.q}>
+                <dt className="text-xs font-medium text-foreground">{item.q}</dt>
+                <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.a}</dd>
+              </div>
+            ))}
+          </dl>
+          <script
+            type="application/ld+json"
+            nonce={cspNonce}
+            dangerouslySetInnerHTML={{
+              __html: jsonLdScript({
+                '@context': 'https://schema.org',
+                '@type': 'FAQPage',
+                mainEntity: faq.map((item) => ({
+                  '@type': 'Question',
+                  name: item.q,
+                  acceptedAnswer: { '@type': 'Answer', text: item.a },
+                })),
+              }),
+            }}
+          />
+        </div>
+      )}
     </section>
   )
 }

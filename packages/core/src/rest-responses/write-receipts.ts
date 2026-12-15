@@ -174,8 +174,10 @@ export const CrawlModerationGoldClaimResponse = z.object({
 export const CrawlModerationRiskDetection = z.object({
   precision: z.number().nullable(),
   recall: z.number().nullable(),
+  truePositives: z.number().int(),
   falseNegatives: z.number().int(),
   falsePositives: z.number().int(),
+  positiveSupport: z.number().int(),
   support: z.number().int(),
 });
 

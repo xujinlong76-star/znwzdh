@@ -26,7 +26,8 @@ function overlayRead(rel: string): string {
 const CARD = overlayRead('src/components/plugins/plugin-card.tsx')
 const AUTHOR = overlayRead('src/app/marketplace/author/[key]/author-plugins-view.tsx')
 // 2026-12-04 巨型模块拆分批二：navhub-api 按域拆至 src/lib/navhub-api/plugins.ts，读入口+子模块合并源码，断言意图不变。
-const API = overlayRead('src/lib/navhub-api.ts') + overlayRead('src/lib/navhub-api/plugins.ts')
+// 2026-12-08 navhub-api 第二阶段批 C 解环：HubPluginItem 等共享插件类型下沉 src/lib/navhub-api/types.ts，读取集补 types.ts，断言意图不变。
+const API = overlayRead('src/lib/navhub-api.ts') + overlayRead('src/lib/navhub-api/plugins.ts') + overlayRead('src/lib/navhub-api/types.ts')
 
 describe('P2-1 开发者认证徽章', () => {
   it('字段来源：authorVerified 仍是 HubPluginItem 上的可选布尔字段', () => {

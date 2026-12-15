@@ -12,6 +12,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
+import { readRaw, writeRaw } from '../../lib/browser-storage'
+
 
 interface BlobPoint {
   x: number
@@ -36,7 +38,7 @@ export function FluidGlassCanvas() {
 
     let stored: string | null = null
     try {
-      stored = localStorage.getItem('navhub_fluid_glass_enabled')
+      stored = readRaw('navhub_fluid_glass_enabled')
     } catch {
       // 存储访问受限
     }
@@ -51,7 +53,7 @@ export function FluidGlassCanvas() {
       setEnabled((prev) => {
         const next = !prev
         try {
-          localStorage.setItem('navhub_fluid_glass_enabled', String(next))
+          writeRaw('navhub_fluid_glass_enabled', String(next))
         } catch {
           // 存储访问受限
         }

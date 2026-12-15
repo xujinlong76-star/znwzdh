@@ -20,7 +20,7 @@
 
 import { useEffect, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
-import { getApiToken, hubUrl } from '@/lib/navhub-api'
+import { getApiToken, hubUrl } from '@/lib/navhub-api/core';
 import { copyText } from '@/lib/clipboard'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'

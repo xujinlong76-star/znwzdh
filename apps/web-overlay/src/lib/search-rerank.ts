@@ -22,7 +22,7 @@
  *  4. 其余命中按 RRF 原序保留，语义联想单独进 related 组，调用方标注"相关推荐"。
  */
 
-import type { HubSearchHit } from './navhub-api'
+import type { HubSearchHit } from './navhub-api/types';
 
 /** 失效站点：无 site 负载或 status=broken（批量巡检连续失败后置）。 */
 export function isBrokenSearchHit(hit: HubSearchHit): boolean {

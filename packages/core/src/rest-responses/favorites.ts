@@ -21,6 +21,9 @@ export const FavoritePayload = z.looseObject({
   folderId: z.string().nullable(),
   note: z.string().nullable(),
   tags: z.array(z.string()).nullable().optional(),
+  // Quicklinks 对：成对出现（同有或同 null）；旧服务端不带这两个键
+  quickPrefix: z.string().nullable().optional(),
+  templateUrl: z.string().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number().optional(),
   deletedAt: z.number().nullable().optional(),

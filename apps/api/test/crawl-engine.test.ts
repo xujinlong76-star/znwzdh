@@ -17,7 +17,6 @@ import {
   runCrawlSource,
   type CrawlFetchImpl,
 } from "../src/crawl-engine.ts";
-import { handleCrawlSources } from "../src/jobs/tasks/crawl-sources.task.ts";
 
 let dir: string;
 let ctx: AppContext;
@@ -204,13 +203,15 @@ describe("crawl-engine 诊断探针、dryRun、真实入库与定时作业", () 
     expect(dryReport.upsertedCount).toBe(0);
     expect(await listSiteDiscoveryCandidates(ctx.repo, { status: "pending", limit: 20, offset: 0 })).toHaveLength(0);
 
-    // 2. handleCrawlSources 定时作业触发真实抓取与入库
-    const summary = await handleCrawlSources(ctx, { maxSources: 5, maxUrlsPerSource: 10 }, undefined, {
+    // 2. runCrawlSource 非 dryRun 触发真实抓取与入库
+    const realReport = await runCrawlSource(ctx, source, {
+      dryRun: false,
+      maxUrls: 10,
       fetchImpl,
       now: Date.now() + 1000,
     });
-    expect(summary.ranSources).toBe(1);
-    expect(summary.upsertedTotal).toBe(2);
+    expect(realReport.discoveredCount).toBe(3);
+    expect(realReport.upsertedCount).toBe(2);
     const candidates = await listSiteDiscoveryCandidates(ctx.repo, { status: "pending", limit: 20, offset: 0 });
     expect(candidates).toHaveLength(2);
     const dupCandidate = candidates.find((c) => c.url.includes("already.example.org"));

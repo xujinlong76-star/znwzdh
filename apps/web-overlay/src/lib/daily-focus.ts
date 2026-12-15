@@ -1,3 +1,4 @@
+import { readRaw, removeRaw, writeRaw, writeRawOrThrow } from './browser-storage'
 /**
  * 每日专注（Momentum 式：今天只定一件事）。
  *
@@ -107,7 +108,7 @@ export function withText(focus: DailyFocus, text: string, nowMs: number): DailyF
 export function readDailyFocus(): DailyFocus | null {
   try {
     if (typeof window === 'undefined') return null
-    return parseDailyFocus(window.localStorage.getItem(DAILY_FOCUS_STORAGE_KEY))
+    return parseDailyFocus(readRaw(DAILY_FOCUS_STORAGE_KEY))
   } catch {
     return null
   }
@@ -117,7 +118,7 @@ export function readDailyFocus(): DailyFocus | null {
 export function readDailyFocusForToday(today: string): DailyFocus | null {
   try {
     if (typeof window === 'undefined') return null
-    return focusForToday(window.localStorage.getItem(DAILY_FOCUS_STORAGE_KEY), today)
+    return focusForToday(readRaw(DAILY_FOCUS_STORAGE_KEY), today)
   } catch {
     return null
   }
@@ -127,7 +128,7 @@ export function readDailyFocusForToday(today: string): DailyFocus | null {
 export function writeDailyFocus(focus: DailyFocus): boolean {
   try {
     if (typeof window === 'undefined') return false
-    window.localStorage.setItem(DAILY_FOCUS_STORAGE_KEY, serializeDailyFocus(focus))
+    writeRawOrThrow(DAILY_FOCUS_STORAGE_KEY, serializeDailyFocus(focus))
     return true
   } catch {
     return false
@@ -138,8 +139,7 @@ export function writeDailyFocus(focus: DailyFocus): boolean {
 export function clearDailyFocus(): boolean {
   try {
     if (typeof window === 'undefined') return false
-    window.localStorage.removeItem(DAILY_FOCUS_STORAGE_KEY)
-    return true
+    return removeRaw(DAILY_FOCUS_STORAGE_KEY)
   } catch {
     return false
   }

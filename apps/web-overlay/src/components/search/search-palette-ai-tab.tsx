@@ -11,6 +11,9 @@
  *   - 也保留「AI 对话追问 (Enter)」直达 Copilot 抽屉及「大窗工作台」扩展出口。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -23,7 +26,7 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
-import { getApiToken, hubUrl } from '@/lib/navhub-api'
+import { getApiToken, hubUrl } from '@/lib/navhub-api/core';
 import {
   SCENE_PAGE_SIZE,
   loadSceneUsage,
@@ -33,7 +36,6 @@ import {
   scenePage,
   type SceneUsage,
 } from '@/lib/scene-usage'
-import { recordGrowthEvent } from '@/lib/growth-lazy'
 import { safeHref } from '@/lib/safe-url'
 import { SiteFavicon } from '@/components/site-favicon'
 import { useSiteViewModel } from '@/components/site-view-context'
@@ -160,7 +162,6 @@ export function SearchPaletteAiTab({
     if (!q) return
     setLoading(true)
     setError(null)
-    recordGrowthEvent('ai_find')
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
       const token = getApiToken()
@@ -193,7 +194,6 @@ export function SearchPaletteAiTab({
     lastAutoSeqRef.current = autoRun.seq
     if (autoRun.sceneId) {
       setUsage(recordSceneUse(autoRun.sceneId))
-      recordGrowthEvent('scene_open', { sceneId: autoRun.sceneId })
     }
     void runAiFind(autoRun.query, autoRun.sceneId)
   }, [autoRun, runAiFind])
@@ -263,7 +263,6 @@ export function SearchPaletteAiTab({
               disabled={loading}
               onClick={() => {
                 setUsage(recordSceneUse(s.id))
-                recordGrowthEvent('scene_open', { sceneId: s.id })
                 onQueryChange(s.query)
                 void runAiFind(s.query, s.id)
               }}
@@ -366,7 +365,7 @@ export function SearchPaletteAiTab({
                               href={safeHref(site.url)}
                               target="_blank"
                               rel={externalRel}
-                              onClick={onClosePanel}
+                              onClick={() => { recordOfflineVisit({ id: site.siteId, title: site.title, href: site.url }); reportClick(site.siteId, getIdentity()); onClosePanel() }}
                               className="inline-flex max-w-full items-center gap-1 text-xs sm:text-sm font-semibold text-foreground hover:text-primary"
                             >
                               <span className="truncate">{site.title}</span>
@@ -406,7 +405,7 @@ export function SearchPaletteAiTab({
                         href={safeHref(site.url)}
                         target="_blank"
                         rel={externalRel}
-                        onClick={onClosePanel}
+                        onClick={() => { recordOfflineVisit({ id: site.siteId, title: site.title, href: site.url }); reportClick(site.siteId, getIdentity()); onClosePanel() }}
                         className="inline-flex max-w-full items-center gap-1 text-xs sm:text-sm font-semibold text-foreground hover:text-primary"
                       >
                         <span className="truncate">{site.title}</span>

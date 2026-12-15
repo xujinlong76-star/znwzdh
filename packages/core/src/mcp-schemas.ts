@@ -18,6 +18,7 @@ import {
   FACET_MAX_VALUES_PER_KEY,
 } from "./facets.ts";
 import { MAX_SEARCH_QUERY_LENGTH } from "./search-limits.ts";
+import { TelemetryEventBody, TelemetryVitalsBody } from "./contracts/telemetry.ts";
 import { JOB_PAYLOAD_KINDS, type JobPayloadKind } from "./job-payloads.ts";
 
 /** 批量写入的硬上限，防止单次调用造成不可控影响 */
@@ -231,8 +232,8 @@ export const RefreshSiteInput = z.object({
 
 export const RunJobInput = z.object({
   // kind 清单单源自 job-payloads 的 JobPayloadSchemas（与 jobs.ts JobKind 的奇偶由 job-payload-schema.test.ts 钉住），不在此手写第二份。
-  kind: z.enum(JOB_PAYLOAD_KINDS as [JobPayloadKind, ...JobPayloadKind[]]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), scheduled_backup (整库物理快照备份：VACUUM INTO/pg_dump + sha256 校验登记 + 日备7周备4轮换，手动触发需 admin), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架), mcp_audit_reconciliation (MCP 审计/配额双写对账 ADR-0010：核对 SUM(mcp:quota:*) 与 COUNT(mcp.tool.call) 是否严格相等，超阈值告警、连续 2 天升 P0，并清理 8 天前配额键), plugin_seed_sync (官方种子同步：把代码库最新内置插件同步至数据库，手动触发), plugin_tap_sync (订阅源同步：拉一次远端清单逐条导入，手动触发), screenshot_capture (站点截图采集：按到期口径截首屏图回填详情槽，失败只登记退避重试), favorite_ask_backfill (收藏问答向量回填：补齐某用户缺失/过期的收藏 embedding 并落库，通常由问答检索自动入队), crawl_moderate (采集候选 AI 审核 shadow 标注：只写决策与证据、不自动放行候选), plugin_audit (插件包 URL 体检：按包抽样探活，正常入队走 POST /api/plugins/url-health/jobs 带去重), tap_sync (插件订阅源每日增量同步：遍历启用源抓取更新，版本递增走待审复检), search_ctr_aggregate (query→site CTR 先验聚合：click/impression/search 事件增量聚合为衰减计数与平滑分，只存聚合不存身份), crawl_sources (站点发现采集：检查到期 Sitemap/RSS/网页来源并落候选审核队列), crawl_fetch (采集执行器：扫到期 crawl_sources 发现 URL 入 crawl_tasks 队列，限速抓取产出站点候选；payload 可选 sourceId 单源触发、maxTasks/maxSources 钳制单轮规模)"),
-  payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath；scheduled_backup 可选 dir/keepDaily/keepWeekly/logical（logical=false 时只产物理快照）；plugin_tap_sync 必填 tapId；screenshot_capture 可选 siteId/limit（单站采集或每轮上限）；mcp_audit_reconciliation 可选 windowStart/windowEnd（毫秒时间戳，测试造数用，缺省取前一日 UTC 整天）；favorite_ask_backfill 必填 userId；plugin_audit 必填 slug/urls；tap_sync 无参数；search_ctr_aggregate 无参数；crawl_fetch 可选 sourceId/maxTasks/maxSources；crawl_sources 可选 sourceId/maxSources/maxUrlsPerSource"),  /**   * 破坏性任务（backup_restore / purge_trash / scheduled_backup / data_retention apply）的确认位。
+  kind: z.enum(JOB_PAYLOAD_KINDS as [JobPayloadKind, ...JobPayloadKind[]]).describe("任务类型：health_check (健康巡检), refetch_metadata (重抓元数据), recompute_rank (重排热度), reindex (重建检索索引), site_self_healing (死链自愈诊断), token_audit (API 凭据过期与闲置巡检), purge_trash (过期回收站物理清理), taxonomy_audit (分类标签体系审计), data_retention (events/audit_logs 数据保留与明细聚合；cleanup 只 dry-run，rollup 可选 apply), plugin_governance (插件治理巡检), user_data_audit (用户数据质量巡检), backup_restore (按 staging 计划恢复站点), scheduled_backup (整库物理快照备份：VACUUM INTO/pg_dump + sha256 校验登记 + 日备7周备4轮换，手动触发需 admin), hotlist_refresh (全网热榜逐源刷新缓存), daily_brief (生成当天每日简报), drama_update_check (短剧新集检查), drama_calendar_refresh (短剧开播日历刷新), drama_rankings_refresh (短剧真榜单刷新), drama_unified_refresh (短剧统一快照刷新：由日历+榜单快照重生成 dramas.unified.json), plugin_url_health (搜索包 URL 健康探活：每天对 search-pack 种子 URL 探活一次，只记事件与审计，不自动下架), mcp_audit_reconciliation (MCP 审计/配额双写对账 ADR-0010：核对 SUM(mcp:quota:*) 与 COUNT(mcp.tool.call) 是否严格相等，超阈值告警、连续 2 天升 P0，并清理 8 天前配额键), plugin_seed_sync (官方种子同步：把代码库最新内置插件同步至数据库，手动触发), plugin_tap_sync (订阅源同步：拉一次远端清单逐条导入，手动触发), screenshot_capture (站点截图采集：按到期口径截首屏图回填详情槽，失败只登记退避重试), favorite_ask_backfill (收藏问答向量回填：补齐某用户缺失/过期的收藏 embedding 并落库，通常由问答检索自动入队), crawl_moderate (采集候选 AI 审核 shadow 标注：只写决策与证据、不自动放行候选), crawl_sources (来源注册表定时发现：按来源抓 sitemap/RSS/页面并写入待审候选), plugin_audit (插件包 URL 体检：按包抽样探活，正常入队走 POST /api/plugins/url-health/jobs 带去重), tap_sync (插件订阅源每日增量同步：遍历启用源抓取更新，版本递增走待审复检), search_ctr_aggregate (query→site CTR 先验聚合：click/impression/search 事件增量聚合为衰减计数与平滑分，只存聚合不存身份), crawl_fetch (采集执行器：扫到期 crawl_sources 发现 URL 入 crawl_tasks 队列，限速抓取产出站点候选；payload 可选 sourceId 单源触发、maxTasks/maxSources 钳制单轮规模)"),
+  payload: z.record(z.string(), z.unknown()).optional().describe("任务参数（按 kind 校验：health_check 可选 siteId/limit；refetch_metadata/site_self_healing 必填 siteId；reindex 可选 siteIds/targets/vectors；token_audit 可选 expiringDays/dormantDays；purge_trash 可选 olderThanDays；taxonomy_audit 可选 dryRun/siteLimit；data_retention 支持 mode=cleanup|rollup、apply、maxDays、maxGroups、maxScan、telemetryDays；backup_restore 必填 stagingPath；scheduled_backup 可选 dir/keepDaily/keepWeekly/logical（logical=false 时只产物理快照）；plugin_tap_sync 必填 tapId；screenshot_capture 可选 siteId/limit（单站采集或每轮上限）；mcp_audit_reconciliation 可选 windowStart/windowEnd（毫秒时间戳，测试造数用，缺省取前一日 UTC 整天）；favorite_ask_backfill 必填 userId；plugin_audit 必填 slug/urls；tap_sync 无参数；search_ctr_aggregate 无参数；crawl_fetch 可选 sourceId/maxTasks/maxSources"),  /**   * 破坏性任务（backup_restore / purge_trash / scheduled_backup / data_retention apply）的确认位。
    * REST 的 POST /api/jobs 会强制它；MCP 的 run_job 本身已是 admin-only，不额外要求。
    */
   confirm: z.boolean().optional().describe("破坏性任务（backup_restore / purge_trash / scheduled_backup / data_retention apply）必须显式传 true，否则拒绝入队"),
@@ -379,76 +380,7 @@ export const EvaluateDeveloperIntentInput = z.object({
   input: z.string().describe("开发者输入的原始技术文本（如 Cron 表达式、JWT Token、Curl 命令、十六进制颜色、时间戳、JSON 字符串、Base64 或数学算式）"),
 });
 
-export const AnalyzeColorHarmonyInput = z.object({
-  palette: z.array(z.string()).min(1).describe("调色板 HEX 颜色数组，例如 ['#0f172a', '#3b82f6', '#10b981']"),
-  foreground: z.string().default("#ffffff").describe("文本/前景 HEX 颜色，默认 #ffffff"),
-  background: z.string().default("#0f172a").describe("页面/背景 HEX 颜色，默认 #0f172a"),
-});
 
-export const GetFederatedRecommendationsInput = z.object({
-  localVector: z.array(z.number()).describe("本地私有偏好向量"),
-  globalVector: z.array(z.number()).optional().describe("脱敏全局偏好趋势向量（可选）"),
-  candidates: z.array(z.object({
-    id: z.string(),
-    name: z.string(),
-    featureVector: z.array(z.number()),
-  })).min(1).describe("候选推荐项列表"),
-  personalWeight: z.number().min(0).max(1).default(0.6).describe("私有偏好权重占比 (0.0 ~ 1.0)"),
-  privatize: z.boolean().default(false).describe("是否对偏好向量进行 Laplace 差分隐私加噪"),
-  epsilon: z.number().positive().default(1.0).describe("差分隐私预算 epsilon"),
-});
-
-export const CompileSpeculationRulesInput = z.object({
-  candidates: z.array(z.object({
-    url: z.string().describe("推测目标 URL"),
-    confidence: z.number().min(0).max(1).describe("意图置信度 (0.0 ~ 1.0)"),
-    predictedArrivalMs: z.number().nonnegative().describe("预计抵达耗时 (ms)"),
-  })).min(1).describe("推测预加载候选列表"),
-  prerenderConfidenceThreshold: z.number().min(0).max(1).default(0.82).describe("触发 Prerender 最小置信度阈值"),
-  prefetchConfidenceThreshold: z.number().min(0).max(1).default(0.45).describe("触发 Prefetch 最小置信度阈值"),
-  maxPrerenderCount: z.number().int().min(1).max(5).default(2).describe("允许最大预渲染数"),
-  maxPrefetchCount: z.number().int().min(1).max(10).default(5).describe("允许最大预取数"),
-});
-
-export const SynthesizeAgentToolInput = z.object({
-  kind: z.enum(["rest", "site_search", "openapi"]).default("rest").describe("合成源类型：rest (单端点), site_search (站点站内检索), openapi (OpenAPI 3.0 规范)"),
-  restSpec: z.object({
-    name: z.string(),
-    description: z.string(),
-    url: z.string(),
-    method: z.enum(["GET", "POST", "PUT", "DELETE", "PATCH"]).default("GET"),
-    headers: z.record(z.string(), z.string()).optional(),
-    parameters: z.array(z.object({
-      name: z.string(),
-      type: z.enum(["string", "number", "boolean"]),
-      description: z.string().optional(),
-      required: z.boolean().optional(),
-      in: z.enum(["query", "path", "body", "header"]),
-      default: z.union([z.string(), z.number(), z.boolean()]).optional(),
-    })).optional(),
-    bodyType: z.enum(["json", "form"]).optional(),
-  }).optional().describe("REST 单端点参数规格（kind=rest 时生效）"),
-  siteSearchSpec: z.object({
-    siteId: z.string(),
-    siteName: z.string(),
-    searchUrlTemplate: z.string().optional(),
-    apiEndpoint: z.string().optional(),
-    category: z.string().optional(),
-  }).optional().describe("站点站内检索动作规格（kind=site_search 时生效）"),
-  openApiSpec: z.record(z.string(), z.unknown()).optional().describe("OpenAPI 规范 JSON（kind=openapi 时生效）"),
-});
-
-export const ExchangeP2pMeshInput = z.object({
-  nodeId: z.string().describe("当前节点的唯一身份 ID (如 peer_xxx)"),
-  message: z.object({
-    type: z.enum(["HELLO", "SYNC_REQUEST", "DELTA_BATCH", "ACK", "HEARTBEAT"]),
-    senderId: z.string(),
-    targetId: z.string().optional(),
-    seq: z.number().int().nonnegative(),
-    timestamp: z.number().int().positive(),
-    payload: z.unknown(),
-  }).describe("传入的 P2P 网格报文"),
-});
 
 
 /* ------------------------------------------------------------------ *
@@ -491,11 +423,6 @@ export const MCP_INPUT_SCHEMAS: Record<string, ZodSchemaLike> = {
   cluster_sites: ClusterSitesInput,
   sync_crdt_operations: SyncCrdtOperationsInput,
   evaluate_developer_intent: EvaluateDeveloperIntentInput,
-  analyze_color_harmony: AnalyzeColorHarmonyInput,
-  get_federated_recommendations: GetFederatedRecommendationsInput,
-  compile_speculation_rules: CompileSpeculationRulesInput,
-  synthesize_agent_tool: SynthesizeAgentToolInput,
-  exchange_p2p_mesh: ExchangeP2pMeshInput,
   get_alternatives: GetAlternativesInput,
   resolve_wayback: ResolveWaybackInput,
 };
@@ -764,21 +691,13 @@ export const REST_SCHEMA_BINDINGS: Record<string, { schema: ZodSchemaLike; in: "
   "POST /api/search": { schema: SearchSitesInput, in: "body" },
   "GET /api/search": { schema: SearchSitesInput, in: "query" },
   "POST /api/crdt/sync": { schema: SyncCrdtOperationsInput, in: "body" },
-  "POST /api/design/harmony": { schema: AnalyzeColorHarmonyInput, in: "body" },
-  "POST /api/speculation/rules": { schema: CompileSpeculationRulesInput, in: "body" },
-  "POST /api/rank/federated": { schema: GetFederatedRecommendationsInput, in: "body" },
-  "POST /api/graph/path": { schema: FindTechPathInput, in: "body" },
-  "POST /api/graph/compatibility": { schema: AnalyzeStackCompatibilityInput, in: "body" },
+  "GET /api/graph/path": { schema: FindTechPathInput, in: "query" },
+  "GET /api/graph/compatibility": { schema: AnalyzeStackCompatibilityInput, in: "query" },
   "POST /api/sites/cluster": { schema: ClusterSitesInput, in: "body" },
-  "POST /api/comparisons": { schema: CompareTechnologiesInput, in: "body" },
+  "GET /api/comparisons": { schema: CompareTechnologiesInput, in: "query" },
   "GET /api/compare": { schema: CompareSitesInput, in: "query" },
-  "POST /api/recipes": { schema: GetArchitectureRecipeInput, in: "body" },
-  "POST /api/tools/synthesize": { schema: SynthesizeAgentToolInput, in: "body" },
-  "POST /api/p2p/signal": { schema: ExchangeP2pMeshInput, in: "body" },
+  "GET /api/recipes": { schema: GetArchitectureRecipeInput, in: "query" },
   "POST /api/jobs": { schema: RunJobInput, in: "body" },
-  "POST /api/sites/heal": { schema: HealBrokenSiteInput, in: "body" },
-  "POST /api/sites/alternatives": { schema: GetAlternativesInput, in: "body" },
-  "POST /api/wayback": { schema: ResolveWaybackInput, in: "body" },
   "GET /api/tags": { schema: ListTagsInput, in: "query" },
   "GET /api/tags/resolve": { schema: ResolveTagInput, in: "query" },
   "GET /api/plugins/search": { schema: SearchPluginsInput, in: "query" },
@@ -803,6 +722,10 @@ export const REST_SCHEMA_BINDINGS: Record<string, { schema: ZodSchemaLike; in: "
   "POST /api/taxonomy/audit": { schema: TaxonomyAuditInput, in: "body" },
   "POST /api/taxonomy/proposals/{id}/apply": { schema: TaxonomyApplyInput, in: "body" },
   "POST /api/taxonomy/proposals/batch": { schema: TaxonomyBatchInput, in: "body" },
+  // ADR-0010 阶段 A 样板：telemetry 请求体契约进 core 后，OpenAPI requestBody
+  // 与服务端校验、前端类型共用同一份 schema（此前未绑定，退回通用 object）
+  "POST /api/events": { schema: TelemetryEventBody, in: "body" },
+  "POST /api/vitals": { schema: TelemetryVitalsBody, in: "body" },
 };
 
 /* ------------------------------------------------------------------ *
@@ -994,31 +917,6 @@ export const MCP_TOOL_DEFS: ToolDefinition[] = [
     name: "evaluate_developer_intent",
     description: "原地推测并计算开发者输入的技术意图（秒级解析 JWT、Cron 人类语言翻译、Curl 语法转 Fetch 代码、时间戳/颜色/Base64/JSON 实时转换），0 外部网络耗时。",
     scope: "read", inputSchema: EvaluateDeveloperIntentInput, mutating: false,
-  },
-  {
-    name: "analyze_color_harmony",
-    description: "分析 UI 调色板的美学和谐度、WCAG 2.1 对比度评级 (AAA/AA/Fail)、视觉情绪风格与改进建议。",
-    scope: "read", inputSchema: AnalyzeColorHarmonyInput, mutating: false,
-  },
-  {
-    name: "get_federated_recommendations",
-    description: "基于客户端本地差分隐私 (LDP Laplace) 与群体脱敏趋势向量的协同排序推荐引擎。",
-    scope: "read", inputSchema: GetFederatedRecommendationsInput, mutating: false,
-  },
-  {
-    name: "compile_speculation_rules",
-    description: "根据意图轨迹预测置信度与抵达耗时，编译原生 W3C Speculation Rules 预渲染与预取规则负载及 HTML 脚本标签。",
-    scope: "read", inputSchema: CompileSpeculationRulesInput, mutating: false,
-  },
-  {
-    name: "synthesize_agent_tool",
-    description: "动态将外部 REST 端点、站点检索动作或 OpenAPI 规范合成为具备 SSRF 防护的 WebMCP 智能体工具。",
-    scope: "read", inputSchema: SynthesizeAgentToolInput, mutating: false,
-  },
-  {
-    name: "exchange_p2p_mesh",
-    description: "通过无中心 WebRTC / DataChannel 网格消息协议交换多端书签 CRDT 增量并实现因果收敛。",
-    scope: "read", inputSchema: ExchangeP2pMeshInput, mutating: false,
   },
   {
     name: "get_alternatives",

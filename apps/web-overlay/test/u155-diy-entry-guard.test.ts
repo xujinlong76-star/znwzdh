@@ -73,7 +73,7 @@ describe("U-155：外观按钮是图标 + 可见文字「DIY 排版」", () => {
     expect(text, "按钮应把可见文字写成 isEditingLayout 双态表达式").toBeTruthy();
     expect(text![2], "常态可见文字应为「DIY 排版」").toBe("DIY 排版");
     expect(text![1], "编辑态可见文字应为「退出 DIY」").toBe("退出 DIY");
-    expect(block, "按钮仍应是 h-11 w-11（44px 触摸目标）").toContain("h-11 w-11");
+    expect(block, "按钮仍应是 h-11 w-12（44×48px 触摸目标，#641 加宽防「DIY 排版」挤压）").toContain("h-11 w-12");
     expect(block, '按钮不应再用 size="icon"（已是文字按钮，见「今日」按钮先例）').not.toContain('size="icon"');
     expect(block, "按钮不应再有 <390px 隐藏（min-[390px]:inline-flex）").not.toContain("min-[390px]:inline-flex");
     expect(block, "按钮不应再有 hidden").not.toContain("hidden");
@@ -83,7 +83,7 @@ describe("U-155：外观按钮是图标 + 可见文字「DIY 排版」", () => {
     expect(block, "双态开关应有 aria-pressed 反映编辑态").toContain("aria-pressed={isEditingLayout}");
   });
 
-  it("<sm 用「今日」按钮同款上下叠排，仍占 44px 宽；≥sm 横排", () => {
+  it("<sm 用「今日」按钮同款上下叠排，仍占 48px 宽；≥sm 横排", () => {
     const src = overlayFile("src/components/navigation-toolbar.tsx");
     const block = diyButtonBlock(src);
     expect(block).toContain("flex-col");
@@ -140,29 +140,32 @@ describe("U-155：外观按钮是图标 + 可见文字「DIY 排版」", () => {
 });
 
 describe("U-155：360px/390px 融合宽度账（小组件盒并入今日效率中心，外观收进聚合浮层）", () => {
-  it("360px/390px 行内统一 7 个 44px 按钮：7×44 + 6×2 间隙 = 320 ≤ 336 可用宽", () => {
+  it("方案 C 顶栏只留用户中心 + DIY + 更多（2026-12-12 取代 U-155 七钮宽度账；DIY 钮 #641 加宽 h-11 w-12）", () => {
     const src = overlayFile("src/components/navigation-toolbar.tsx");
     for (const marker of [
+      'aria-label="更多"',
+      'aria-label="用户中心"',
+      'data-testid="diy-toggle-btn"',
+      'aria-label="打开菜单"',
+      // 收进下拉的入口仍在源码内可达
+      "<FontSizeToggle",
+      "<LazyAppearanceQuickPopover",
+      "onOpenTodayCenter",
+      'href="/hot"',
+    ]) {
+      expect(src, `顶栏应有 ${marker}`).toContain(marker);
+    }
+    for (const gone of [
       'aria-label="打开今日中心小窗"',
       'aria-label="探索矩阵与导航工具箱"',
       'aria-label="热榜"',
       'aria-label="多选模式"',
-      "<FontSizeToggle",
-      "<LazyAppearanceQuickPopover",
-      'data-testid="diy-toggle-btn"',
-      'aria-label="打开菜单"',
     ]) {
-      expect(src, `顶栏应有 ${marker}`).toContain(marker);
+      expect(src, `顶栏直达钮应已收起 ${gone}`).not.toContain(gone);
     }
-    // C-W7-5：多选按钮 <640px 隐藏（hidden sm:inline-flex），入口在探索菜单内
-    const multi = buttonBlock(src, "多选模式");
-    expect(multi, "多选按钮 <640px 应隐藏").toContain("hidden");
-    expect(multi, "多选按钮 ≥640px 应恢复显示").toContain("sm:inline-flex");
-    // 2026-11-24 效率三合一：小组件盒已并入今日中心小窗 + 探索 2 列菜单，顶栏不再单占一格
     expect(src).not.toContain('aria-label="打开桌面小组件盒"');
-    // 移动端（<sm）行内 7 个 44px 控件，gap-0.5 = 2px（见 navigation-toolbar L325-327 注释）
-    expect(7 * 44 + 6 * 2).toBe(320);
-    expect(320).toBeLessThanOrEqual(360 - 24);
+    // #641：DIY 钮加宽为 h-11 w-12（48px 宽），方案 C 顶栏宽度仍远低于 360px 档可用宽
+    expect(src).toContain("h-11 w-12");
   });
 
   it("桌面小组件盒仍保留在探索菜单内（受 onOpenWidgetBox 守卫）及今日效率中心 Tab 内", () => {

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { NavigationData, NavigationItem, NavigationSubItem } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import { VideoCard } from '@/components/video-card'
+import { isAllowedHost } from '@/lib/safe-url'
 import dynamic from 'next/dynamic'
 
 const VideoAutoHarvestDialog = dynamic(
@@ -40,6 +41,13 @@ import { getPersonalizedRecommendations } from '@/lib/video-recommendation'
 import { countCategoryVisibleVideos, countSubCategoryVisibleVideos, countVisibleVideos } from '@/lib/video-count'
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
+import { useActionAbortSignal } from '@/lib/use-abort-signal'
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface VideoContentProps {
     navigationData: NavigationData
@@ -66,6 +74,8 @@ const SORT_OPTIONS: Array<{ id: 'default' | 'views' | 'latest' | 'duration_desc'
  * @param siteData 站点数据
  * @returns 视频内容页
  */
+
+
 export function VideoContent({ navigationData: initialData, siteData }: VideoContentProps) {
     const router = useRouter()
     const [navigationData, setNavigationData] = useState<NavigationData>(initialData)
@@ -94,29 +104,26 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     // 整页逼成动态，毁掉首屏缓存；客户端探针只多一次请求，非管理员走 401 快路径。
     const [isAdmin, setIsAdmin] = useState(false)
     useEffect(() => {
-        let cancelled = false
-        hasAdminAccess().then((ok) => {
-            if (!cancelled) setIsAdmin(ok)
+        const ctrl = new AbortController()
+        hasAdminAccess(ctrl.signal).then((ok) => {
+            if (!ctrl.signal.aborted) setIsAdmin(ok)
         })
-        return () => {
-            cancelled = true
-        }
+        return () => ctrl.abort()
     }, [])
 
-    // 采集完成：重新拉取视频列表
+    // 采集完成：重新拉取视频列表（目录请求统一挂 catalogSignal，卸载即掐断）
     const handleHarvestCompleted = async () => {
+        const signal = catalogSignal()
         try {
-            const res = await fetch('/api/videos?compact=1')
-            if (res.ok) {
-                const data = await res.json()
-                if (data && Array.isArray(data.navigationItems) && data.navigationItems.length > 0) {
-                    setNavigationData(data)
-                    fullCatalogRef.current = data
-                    fullCatalogLoadedRef.current = true
-                }
+            const res = await fetch('/api/videos?compact=1', { signal })
+            const data = res.ok ? await res.json() : null
+            if (!signal.aborted && data && Array.isArray(data.navigationItems) && data.navigationItems.length > 0) {
+                setNavigationData(data)
+                fullCatalogRef.current = data
+                fullCatalogLoadedRef.current = true
             }
         } catch (err) {
-            console.error('Failed to reload videos after harvest:', err)
+            if (!signal.aborted) console.error('Failed to reload videos after harvest:', err)
         }
     }
     const [searchQuery, setSearchQuery] = useState('')
@@ -130,6 +137,8 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     /** 同 categoryId 的在途请求去重：连点 3 个子分类只发 1 次 view=card */
     const categoryLoadPromiseRef = useRef(new Map<string, Promise<void>>())
     const fullLoadPromiseRef = useRef<Promise<NavigationData | null> | null>(null)
+    // 卸载时掐断目录在途请求并清 promise 缓存，重挂载时可重新拉取
+    const catalogSignal = useActionAbortSignal(() => { fullLoadPromiseRef.current = null; categoryLoadPromiseRef.current.clear() })
     /** 数据落 Ref 后靠这个版本号触发一次轻量重渲染（不整包塞 state） */
     const [catalogVersion, setCatalogVersion] = useState(0)
     /** 分类卡片加载态：loading 出骨架、error 出重试，失败绝不清空已渲染内容 */
@@ -139,7 +148,7 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const loadFullCatalog = useCallback(async (): Promise<NavigationData | null> => {
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
         if (fullLoadPromiseRef.current) return fullLoadPromiseRef.current
-        const task = fetch('/api/videos?compact=1')
+        const task = fetch('/api/videos?compact=1', { signal: catalogSignal() })
             .then(async (res) => {
                 if (!res.ok) return null
                 const data = (await res.json()) as NavigationData
@@ -150,26 +159,26 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
             })
             .catch(() => {
                 // 搜索全量池只是补充检索数据：拉取失败就返回 null 继续用首屏数据浏览，
-                // 不缓存失败结果，下次有检索词会重新拉取；已渲染内容不受影响。
+                // 不缓存失败结果，下次有检索词会重新拉取；卸载取消同样落到这里，回 null 且不写缓存。
                 return null
             })
             .finally(() => { fullLoadPromiseRef.current = null })
         fullLoadPromiseRef.current = task
         return task
-    }, [])
+    }, [catalogSignal])
 
     // 浏览用的分类卡片：一次请求拿整类，按 categoryId 缓存，合并进浏览池供展开处读取。
     const loadCategory = useCallback(async (categoryId: string) => {
         // 全量池已到位（搜索触发过 compact=1）时，分类条目已在 Ref 里，不必再拉 view=card。
         if (fullCatalogLoadedRef.current && fullCatalogRef.current) return
         if (categoryCacheRef.current.has(categoryId)) return
-        const inflight = categoryLoadPromiseRef.current.get(categoryId)
-        if (inflight) return inflight
+        const inflight = categoryLoadPromiseRef.current.get(categoryId); if (inflight) return inflight
+        const signal = catalogSignal()
         setCategoryLoadState(prev => prev[categoryId] === 'loading' ? prev : { ...prev, [categoryId]: 'loading' })
         // 按分类拉取视频列表：同分类在途请求复用
         const task = (async () => {
             try {
-                const res = await fetch(`/api/videos?view=card&categoryId=${encodeURIComponent(categoryId)}`)
+                const res = await fetch(`/api/videos?view=card&categoryId=${encodeURIComponent(categoryId)}`, { signal })
                 if (!res.ok) throw new Error(`HTTP ${res.status}`)
                 const data = (await res.json()) as NavigationData
                 const cat = data?.navigationItems?.[0]
@@ -180,18 +189,18 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
                 const idx = next.findIndex(c => c.id === categoryId)
                 if (idx >= 0) next[idx] = cat
                 fullCatalogRef.current = { ...pool, navigationItems: next }
+                if (signal.aborted) return
                 setCategoryLoadState(prev => { const copy = { ...prev }; delete copy[categoryId]; return copy })
                 setCatalogVersion(v => v + 1)
             } catch {
-                setCategoryLoadState(prev => ({ ...prev, [categoryId]: 'error' }))
+                if (!signal.aborted) setCategoryLoadState(prev => ({ ...prev, [categoryId]: 'error' })) // 卸载取消不写 error 态
             } finally {
                 categoryLoadPromiseRef.current.delete(categoryId)
             }
         })()
         categoryLoadPromiseRef.current.set(categoryId, task)
         return task
-    }, [initialData.navigationItems])
-
+    }, [initialData.navigationItems, catalogSignal])
 
     // 构建视频 CJK 倒排索引。
     //
@@ -203,14 +212,20 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const hasQuery = searchQuery.trim().length > 0
     useEffect(() => {
         if (!hasQuery) return
-        let cancelled = false
-        void loadFullCatalog().then(data => { if (data && !cancelled) setCatalogVersion(v => v + 1) })
-        return () => { cancelled = true }
+        const ctrl = new AbortController()
+        void loadFullCatalog().then(data => { if (data && !ctrl.signal.aborted) setCatalogVersion(v => v + 1) })
+        return () => { ctrl.abort() }
     }, [hasQuery, loadFullCatalog])
+    // 有效目录：全量池到达后，搜索/字幕/推荐/筛选一律以全量为准。
+    // 首屏 navigationData 只是每子分类前 10 条的切片——只用它建索引会让
+    // 切片外约 84% 的视频永远搜不到（fullscan-1211 H1）。
+    const effectiveCatalog = useMemo<NavigationData>(() => {
+        if (fullCatalogLoadedRef.current && fullCatalogRef.current) return fullCatalogRef.current
+        return navigationData
+    }, [navigationData, catalogVersion])
     const searchIndex = useMemo(
-        () => (hasQuery ? buildVideoSearchIndex(navigationData) : null),
-        // catalogVersion 依赖：全量池落 Ref 后不需要重建索引，但检索结果需重算
-        [hasQuery, navigationData]
+        () => (hasQuery ? buildVideoSearchIndex(effectiveCatalog) : null),
+        [hasQuery, effectiveCatalog]
     )
 
     // 基于 BM25 与时效质量加权的智能检索（支持 CJK Bigram、同义词扩展与热度排序）
@@ -270,24 +285,24 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     // 视频永远不会出现在这里。命中按视频分组，点行打开播放器并跳到该时间点。
     const videoById = useMemo(() => {
         const map = new Map<string, NavigationSubItem>()
-        for (const category of navigationData.navigationItems || []) {
+        for (const category of effectiveCatalog.navigationItems || []) {
             for (const item of category.items || []) map.set(item.id, item)
             for (const sub of category.subCategories || []) {
                 for (const item of sub.items || []) map.set(item.id, item)
             }
         }
         return map
-    }, [navigationData])
+    }, [effectiveCatalog])
 
     const captionSearchGroups = useMemo(() => {
         const query = searchQuery.trim()
         if (!query) return []
         const entries = mergeCaptionEntries(
-            collectBuiltinCaptionEntries(navigationData.navigationItems || []),
+            collectBuiltinCaptionEntries(effectiveCatalog.navigationItems || []),
             loadCaptionEntries(),
         )
         return searchCaptionEntries(entries, query)
-    }, [navigationData, searchQuery, captionStoreVersion])
+    }, [effectiveCatalog, searchQuery, captionStoreVersion])
 
     // 点字幕命中行：跳到路由版播放器，从命中秒数起播
     const handlePlayCaptionHit = (videoId: string, startSec: number) => {
@@ -335,19 +350,26 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
         }
     }, [])
 
-    // 全局视频池与个性化协同推荐
+    // 全局视频池与个性化协同推荐（全量目录到达后池子随之扩到全量，
+    // 否则推荐永远只在首屏切片里打转）
     const allVideoPool = useMemo(() => {
         const pool: NavigationSubItem[] = []
-        for (const cat of visibleNavigationData.navigationItems) {
-            if (cat.items) pool.push(...cat.items)
+        const seen = new Set<string>()
+        const push = (item: NavigationSubItem) => {
+            if (seen.has(item.id)) return
+            seen.add(item.id)
+            pool.push(item)
+        }
+        for (const cat of effectiveCatalog.navigationItems) {
+            if (cat.items) cat.items.forEach(push)
             if (cat.subCategories) {
                 for (const sub of cat.subCategories) {
-                    if (sub.items) pool.push(...sub.items)
+                    if (sub.items) sub.items.forEach(push)
                 }
             }
         }
         return pool
-    }, [visibleNavigationData])
+    }, [effectiveCatalog])
 
     // 猜你想学与协同精选：客户端挂载后基于浏览器播放历史与播单动态计算，规避 SSR 与客户端 localStorage 差异导致的 Hydration Mismatch
     const [recommendedVideos, setRecommendedVideos] = useState<NavigationSubItem[]>([])
@@ -440,12 +462,19 @@ export function VideoContent({ navigationData: initialData, siteData }: VideoCon
     const matchesPlatform = (item: NavigationSubItem) => {
         if (platformFilter === 'all') return true
         const p = item.videoConfig?.type?.toLowerCase() || ''
-        const url = ((item as any).url || item.href || '').toLowerCase()
+        const rawUrl = String((item as any).url || item.href || '').trim()
+        // 裸域名/协议相对写法补齐 scheme 后按主机名判定，不做子串匹配
+        // （evil.com/?bilibili.com 不算 B 站）
+        const url = rawUrl.startsWith('//')
+            ? `https:${rawUrl}`
+            : /^[a-z][a-z0-9+.-]*:/i.test(rawUrl)
+                ? rawUrl
+                : `https://${rawUrl}`
         if (platformFilter === 'bilibili') {
-            return p === 'bilibili' || url.includes('bilibili.com') || url.includes('b23.tv')
+            return p === 'bilibili' || isAllowedHost(url, ['bilibili.com', 'b23.tv'])
         }
         if (platformFilter === 'youtube') {
-            return p === 'youtube' || url.includes('youtube.com') || url.includes('youtu.be')
+            return p === 'youtube' || isAllowedHost(url, ['youtube.com', 'youtu.be'])
         }
         return true
     }
@@ -594,12 +623,28 @@ const INITIAL_VISIBLE_CATEGORIES = 2
 
     /** 每个分类的可见视频数（与 videoStats 同一口径，lib/video-count） */
     const categoryChips = useMemo(() => {
+        const filtering = durationFilter !== 'all' || platformFilter !== 'all'
+        const matchItem = (item: NavigationSubItem) =>
+            item.enabled !== false &&
+            matchesDuration(item.videoConfig?.durationSec) &&
+            matchesPlatform(item)
         return visibleNavigationData.navigationItems.flatMap((category) => {
             if (category.enabled === false) return []
+            if (filtering) {
+                // 筛选时徽章必须与网格同口径：在全量上数匹配条数，
+                // 不能再显示未过滤的 totalCount。
+                const full = effectiveCatalog.navigationItems.find((c) => c.id === category.id) ?? category
+                const directCount = (full.items || []).filter(matchItem).length
+                const subCount = (full.subCategories || []).reduce((sum, sub) => {
+                    if (sub.enabled === false) return sum
+                    return sum + (sub.items || []).filter(matchItem).length
+                }, 0)
+                return [{ id: category.id, title: category.title, count: directCount + subCount }]
+            }
             const count = category.totalCount ?? countCategoryVisibleVideos(category)
             return [{ id: category.id, title: category.title, count }]
         })
-    }, [visibleNavigationData])
+    }, [visibleNavigationData, effectiveCatalog, durationFilter, platformFilter])
 
     // URL 里的 c 可能已失效（分类被删/停用）：此时按「全部」渲染，而不是渲染空列表
     const activeCategoryId = activeCategory && categoryChips.some((chip) => chip.id === activeCategory)
@@ -614,14 +659,27 @@ const INITIAL_VISIBLE_CATEGORIES = 2
     // 二级子分类 Chips（仅当选中一级分类且该一级分类有子分类时展现）
     const subCategoryChips = useMemo(() => {
         if (!currentSelectedCategory || !currentSelectedCategory.subCategories) return []
+        const filtering = durationFilter !== 'all' || platformFilter !== 'all'
+        const fullSubs = filtering
+            ? effectiveCatalog.navigationItems.find((c) => c.id === currentSelectedCategory.id)?.subCategories
+            : undefined
         return currentSelectedCategory.subCategories
             .filter((sub) => sub.enabled !== false)
-            .map((sub) => ({
-                id: sub.id,
-                title: sub.title,
-                count: sub.totalCount ?? countSubCategoryVisibleVideos(sub)
-            }))
-    }, [currentSelectedCategory])
+            .map((sub) => {
+                if (filtering) {
+                    const full = fullSubs?.find((s) => s.id === sub.id) ?? sub
+                    const count = (full.items || []).filter(
+                        (item) => item.enabled !== false && matchesDuration(item.videoConfig?.durationSec) && matchesPlatform(item),
+                    ).length
+                    return { id: sub.id, title: sub.title, count }
+                }
+                return {
+                    id: sub.id,
+                    title: sub.title,
+                    count: sub.totalCount ?? countSubCategoryVisibleVideos(sub)
+                }
+            })
+    }, [currentSelectedCategory, effectiveCatalog, durationFilter, platformFilter])
 
     const activeSubCategoryId = activeSubCategory && subCategoryChips.some((sub) => sub.id === activeSubCategory)
         ? activeSubCategory
@@ -653,9 +711,22 @@ const INITIAL_VISIBLE_CATEGORIES = 2
     }
 
     const visibleCategories = useMemo(() => {
-        const base = activeCategoryId
-            ? visibleNavigationData.navigationItems.filter((category) => category.id === activeCategoryId)
+        // 筛选必须在全量上做：在首屏切片上过滤会把「前 10 条不匹配、
+        // 第 11 条后有匹配」的子分类整体丢弃，用户无从展开发现。
+        const filtering = durationFilter !== 'all' || platformFilter !== 'all'
+        const browseItems = filtering
+            ? effectiveCatalog.navigationItems.flatMap((category) => {
+                const subCategories = (category.subCategories ?? []).filter(
+                    (sub) => (sub.items?.length ?? 0) > 0
+                )
+                const hasItems = (category.items?.length ?? 0) > 0
+                if (subCategories.length === 0 && !hasItems) return []
+                return [{ ...category, subCategories }]
+            })
             : visibleNavigationData.navigationItems
+        const base = activeCategoryId
+            ? browseItems.filter((category) => category.id === activeCategoryId)
+            : browseItems
 
         return base.map((cat) => {
             let catItems = cat.items || []
@@ -696,7 +767,17 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                 subCategories: subCats,
             }
         }).filter((cat) => (cat.items || []).length > 0 || (cat.subCategories || []).length > 0)
-    }, [activeCategoryId, activeSubCategoryId, visibleNavigationData, durationFilter, platformFilter, sortOrder])
+    }, [activeCategoryId, activeSubCategoryId, visibleNavigationData, effectiveCatalog, durationFilter, platformFilter, sortOrder])
+
+    // 筛选激活即拉全量（与搜索同一通道）；到达前先在切片上出结果，
+    // 到达后 catalogVersion 触发重算，子分类不再因切片误杀而消失。
+    useEffect(() => {
+        if (durationFilter !== 'all' || platformFilter !== 'all') {
+            const ctrl = new AbortController()
+            void loadFullCatalog().then(data => { if (data && !ctrl.signal.aborted) setCatalogVersion(v => v + 1) })
+            return () => { ctrl.abort() }
+        }
+    }, [durationFilter, platformFilter, loadFullCatalog])
 
     const filteredSearchResults = useMemo(() => {
         let results = searchResults
@@ -889,7 +970,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                         </div>
 
                         {/* 分类筛选芯片：URL ?c= 可分享，锚点 id 仍保留给深链 */}
-                        <nav aria-label="按分类筛选视频" className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5 scrollbar-none">
+                        <nav aria-label="按分类筛选视频" className="flex items-center gap-2 overflow-x-auto pb-1 pt-0.5">
                             <button
                                 type="button"
                                 aria-pressed={activeCategoryId === null}
@@ -933,7 +1014,8 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 ? "bg-black/15 text-primary-foreground font-bold"
                                                 : "opacity-75"
                                         )}>
-                                            {chip.count}
+                                            {/* 带单位：裸数字会被误读成子方向数（fullscan-1211 ⑦） */}
+                                            {chip.count} 部
                                         </span>
                                     </button>
                                 )
@@ -944,7 +1026,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                         {subCategoryChips.length > 0 && (
                             <nav
                                 aria-label="按二级子分类细化筛选"
-                                className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-1 text-xs scrollbar-none px-2.5 py-1.5 rounded-xl bg-muted/40 border border-border/50 backdrop-blur-md"
+                                className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-1 text-xs px-2.5 py-1.5 rounded-xl bg-muted/40 border border-border/50 backdrop-blur-md"
                             >
                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-foreground/80 shrink-0 pl-1">
                                     <Layers className="w-3.5 h-3.5 text-primary" />
@@ -1019,7 +1101,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                             <div className="hidden sm:block h-3.5 w-px bg-border/60" />
 
                             {/* 时长偏好 */}
-                            <div className="flex items-center gap-1.5 text-xs overflow-x-auto scrollbar-none">
+                            <div className="flex items-center gap-1.5 text-xs overflow-x-auto pb-1">
                                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground shrink-0">
                                     <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                                     <span>时长偏好：</span>
@@ -1262,14 +1344,19 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                           用紧凑卡而不是通用 VideoCard 的原因：VideoCard 的高度会随标签/简介行数浮动，
                           骨架无法与之等高，替换时仍会抖。
                         */}
-                        {allVideoPool.length > 0 && (
+                        {allVideoPool.length > 0 && (() => {
+                                const filteringRecs = durationFilter !== 'all' || platformFilter !== 'all'
+                                const visibleRecs = filteringRecs
+                                    ? recommendedVideos.filter((item) => matchesDuration(item.videoConfig?.durationSec) && matchesPlatform(item))
+                                    : recommendedVideos
+                                return visibleRecs.length > 0 ? (
                             <section className="scroll-m-16 rounded-xl border border-violet-500/20 bg-gradient-to-r from-violet-500/5 via-transparent to-sky-500/5 p-4 backdrop-blur-xs">
                                 <div className="space-y-3">
                                     <div className="flex items-center justify-between">
                                         <h2 className="text-base font-bold tracking-tight flex items-center gap-2 text-violet-700 dark:text-violet-400">
                                             <Sparkles className="w-4 h-4 text-violet-500" />
                                             <span>猜你想学 · 协同精选</span>
-                                            <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-500 font-normal">
+                                            <span className="text-xs px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-700 font-normal">
                                                 基于技术栈与历史偏好
                                             </span>
                                         </h2>
@@ -1279,18 +1366,17 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                         style={{ gap: 'var(--density-grid-gap, 1rem)' }}
                                     >
                                         {recReady ? (
-                                            recommendedVideos.map((item, idx) => (
+                                            visibleRecs.map((item, idx) => (
                                                 <VideoCompactCard key={`rec-${item.id}`} item={item} priority={idx === 0} />
                                             ))
                                         ) : (
                                             Array.from({ length: recSkeletonCount }).map((_, idx) => (
                                                 <VideoCompactCardSkeleton key={`rec-skel-${idx}`} />
                                             ))
-                                        )}
-                                    </div>
+                                        )}                                    </div>
                                 </div>
                             </section>
-                        )}
+                            ) : null })()}
 
                         {visibleCategories.length === 0 && !hasQuery && (
                             <div className="py-16 text-center rounded-2xl border border-dashed border-border/80 bg-muted/20 p-8 space-y-4">
@@ -1401,16 +1487,16 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                 <button
                                                     type="button"
                                                     onClick={() => {
-                                                        const allExpanded = category.subCategories!.every(s => expandedSubCats[s.id])
+                                                        const allExpanded = category.subCategories!.every(s => Object.hasOwn(expandedSubCats, s.id) && expandedSubCats[s.id])
                                                         const nextState = { ...expandedSubCats }
                                                         category.subCategories!.forEach(s => {
-                                                            nextState[s.id] = !allExpanded
+                                                            setOwnRecordValue(nextState, s.id, !allExpanded)
                                                         })
                                                         setExpandedSubCats(nextState)
                                                     }}
                                                     className="text-xs text-primary hover:text-primary/90 font-medium inline-flex items-center gap-1 transition-colors px-2.5 py-1 rounded-md bg-primary/10 hover:bg-primary/15 border border-primary/20"
                                                 >
-                                                    {category.subCategories.every(s => expandedSubCats[s.id]) ? (
+                                                    {category.subCategories.every(s => Object.hasOwn(expandedSubCats, s.id) && expandedSubCats[s.id]) ? (
                                                         <>
                                                             <ChevronUp className="w-3.5 h-3.5" />
                                                             <span>全部收起</span>
@@ -1474,7 +1560,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                                     allSubItems = sortVideoItems(allSubItems)
                                                 }
                                                 const totalSubCount = subCategory.totalCount ?? allSubItems.length
-                                                const isExpanded = !!expandedSubCats[subCategory.id] || activeSubCategoryId === subCategory.id
+                                                const isExpanded = !!(Object.hasOwn(expandedSubCats, subCategory.id) && expandedSubCats[subCategory.id]) || activeSubCategoryId === subCategory.id
                                                 const displayedItems = isExpanded || allSubItems.length <= INITIAL_VISIBLE_PER_SUBCAT
                                                     ? allSubItems
                                                     : allSubItems.slice(0, INITIAL_VISIBLE_PER_SUBCAT)
@@ -1561,7 +1647,7 @@ const INITIAL_VISIBLE_CATEGORIES = 2
                                             if (sortOrder !== 'default') {
                                                 allCatItems = sortVideoItems(allCatItems)
                                             }
-                                            const isCatExpanded = !!expandedSubCats[category.id]
+                                            const isCatExpanded = !!(Object.hasOwn(expandedSubCats, category.id) && expandedSubCats[category.id])
                                             const displayedCatItems = isCatExpanded || allCatItems.length <= INITIAL_VISIBLE_PER_SUBCAT
                                                 ? allCatItems
                                                 : allCatItems.slice(0, INITIAL_VISIBLE_PER_SUBCAT)

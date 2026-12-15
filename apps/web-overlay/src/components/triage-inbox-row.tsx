@@ -12,6 +12,9 @@
  */
 
 import { Clock, Inbox, Star } from 'lucide-react'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { safeHref } from '@/lib/safe-url'
 import { describeTriage, triageBadgeLabel, triageMsLeft, DAY_MS, type TriageSettings } from '@/lib/favorites-triage'
 import type { LocalFavorite } from '@/hooks/useFavorites'
@@ -61,7 +64,11 @@ export function TriageInboxRow({ item, settings, now, onReopen, onRenew, onPromo
           href={safeHref(item.href)}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => onReopen(item.siteId)}
+          onClick={() => {
+            recordOfflineVisit({ id: item.siteId, title: item.title, href: item.href, icon: item.icon ?? undefined })
+            reportClick(item.siteId, getIdentity())
+            onReopen(item.siteId)
+          }}
           className="block truncate text-sm font-semibold hover:text-primary"
         >
           {item.title}
@@ -81,7 +88,10 @@ export function TriageInboxRow({ item, settings, now, onReopen, onRenew, onPromo
               {isInbox ? '待读' : '已读'} · {badge}
             </span>
           ) : null}
-          {describeTriage(item, settings, now)}
+          {/* 徽章已含状态+剩余时间，可见文案不再重复 describeTriage
+              （旧版同行两遍「待读 · 还剩 X 小时」）；无徽章时才显示它，
+              title 悬停说明保留。 */}
+          {badge ? null : describeTriage(item, settings, now)}
         </p>
       </div>
       <div className="flex shrink-0 flex-col gap-1 sm:flex-row">

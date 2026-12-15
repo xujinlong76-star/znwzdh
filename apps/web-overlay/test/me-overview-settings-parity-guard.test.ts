@@ -23,6 +23,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+// ADR-0010 阶段 A：事件字典单源在 core 契约，守卫直接 import 契约跑 schema 断言，
+// 不再正则刮服务端源码。
+import { EVENT_KINDS, EVENT_OUTCOMES, TelemetryEventBody } from '@navhub/core'
 
 const mockedGetIdentity = vi.hoisted(() => vi.fn((): string => 'anon-mehydrate01234567'))
 vi.mock('../src/lib/identity', () => ({ getIdentity: mockedGetIdentity }))
@@ -48,24 +51,7 @@ const overviewHook = overlayFile('src/hooks/use-me-overview.ts')
 const settingsHook = overlayFile('src/hooks/use-me-settings.ts')
 const saveLib = overlayFile('src/lib/me-settings-save.ts')
 const meView = overlayFile('src/app/me/me-view.tsx')
-const serverTelemetry = resolveApiSource('apps/api/src/routes/telemetry.ts')
 
-/** 服务端源码从两个根都能走到仓库根（apps/web-overlay/test 与 apps/web/test 深度相同） */
-function resolveApiSource(rel: string): string {
-  const p = resolve(HERE, '..', '..', '..', rel)
-  if (!existsSync(p)) throw new Error(`找不到服务端源码：${p}`)
-  return readFileSync(p, 'utf8')
-}
-
-/** 从源码里抠出一个数组字面量的字符串集合（白名单是路由闭包里的局部常量，不导出） */
-function constArrayLiterals(source: string, declaration: string): string[] {
-  const start = source.indexOf(declaration)
-  if (start < 0) throw new Error(`找不到声明：${declaration}`)
-  const open = source.indexOf('[', start)
-  const close = source.indexOf(']', open)
-  if (open < 0 || close < 0) throw new Error(`声明不是数组字面量：${declaration}`)
-  return [...source.slice(open, close).matchAll(/"([a-z_]+)"|'([a-z_]+)'/g)].map((m) => m[1] ?? m[2]!)
-}
 
 /** 匿名期攒下的偏好：卡片密度紧凑、0-RTT 关掉，与默认值明显不同 */
 const LOCAL_PREFS = { ...normalizeUserSettings({ cardDensity: 'compact', speculativeZeroRttEnabled: false }), updatedAt: 1_700_000_000_000 }
@@ -219,16 +205,24 @@ describe('交接行为：失败与成功都必须留住本机那一份', () => {
 })
 
 describe('交接埋点：词表两侧一致且不携带内容', () => {
-  it('客户端 kind / outcome 全部在服务端白名单内（不在名单里的 kind 会被 400 丢掉）', () => {
-    const serverKinds = constArrayLiterals(serverTelemetry, 'const EVENT_KINDS = [')
-    const serverOutcomes = constArrayLiterals(serverTelemetry, 'const EVENT_OUTCOMES = [')
+  it('客户端 kind / outcome 全部在 core 契约内（不在名单里的 kind 会被 400 丢掉）', () => {
     for (const kind of settingsHandoffTelemetryVocabulary.kinds) {
-      expect(serverKinds, kind).toContain(kind)
+      expect(EVENT_KINDS, kind).toContain(kind)
     }
     for (const outcome of settingsHandoffTelemetryVocabulary.outcomes) {
-      expect(serverOutcomes, outcome).toContain(outcome)
+      expect(EVENT_OUTCOMES, outcome).toContain(outcome)
     }
     expect([...settingsHandoffTelemetryVocabulary.kinds]).toEqual(['settings_handoff'])
+  })
+
+  it('schema 行为：settings_handoff 的 success/failed 上报都被契约接受，未知 kind 被拒', () => {
+    for (const outcome of settingsHandoffTelemetryVocabulary.outcomes) {
+      expect(
+        TelemetryEventBody.safeParse({ kind: 'settings_handoff', outcome }).success,
+        `settings_handoff/${outcome} 应被接受`,
+      ).toBe(true)
+    }
+    expect(TelemetryEventBody.safeParse({ kind: 'settings_handoff_unknown' }).success).toBe(false)
   })
 
   it('原因码有界：长度 ≤32 且不含任何设置内容', () => {

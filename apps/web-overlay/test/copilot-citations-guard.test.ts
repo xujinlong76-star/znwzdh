@@ -39,14 +39,14 @@ describe("抽屉：citations 进入消息模型并渲染", () => {
 
   it("参考来源只在有引用时渲染，且逐条展示 title/description", () => {
     expect(drawer).toMatch(/m\.role === 'assistant' && m\.citations && m\.citations\.length > 0 &&/);
-    const block = blockAround(drawer, 'aria-label="参考来源"', 2600);
+    const block = blockAround(drawer, 'aria-label="参考来源"', 3400);
     expect(block).toMatch(/m\.citations\.map\(\(citation, index\)/);
     expect(block).toMatch(/citation\.title/);
     expect(block).toMatch(/citation\.description/);
   });
 
   it("引用点击上报只带 siteId + position + source：不夹问题原文、不冒充搜索通道", () => {
-    const block = blockAround(drawer, 'aria-label="参考来源"', 2600);
+    const block = blockAround(drawer, 'aria-label="参考来源"', 3400);
     // 分母（meta.citations）在服务端，分子必须是这颗真实链接的点击，且带来源标记
     expect(block).toMatch(
       /hubSend\('\/api\/events', 'POST', \{[\s\S]*?kind: 'click'[\s\S]*?siteId: citation\.siteId[\s\S]*?position: index \+ 1[\s\S]*?source: 'copilot_citation'/,

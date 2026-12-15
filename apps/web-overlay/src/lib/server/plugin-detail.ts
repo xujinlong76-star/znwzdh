@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe, type HubProbe } from './hub'
 import { HUB_CACHE_TAG } from './hub-cache'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 
 /** /api/plugins/:slug 的公开摘要；具体字段随插件类型变化，但页面只读常用计数。 */
 export type PluginSummary = {

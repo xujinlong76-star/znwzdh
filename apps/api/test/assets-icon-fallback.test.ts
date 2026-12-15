@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { ICON_CACHE_TTL_MS, ICON_FALLBACK_TTL_MS, isFreshIconCache } from "../src/routes/assets.ts";
 
 // hoisted：mock 工厂比本文件正文先求值，计数器必须先于 import 图存在
 const probeLog = vi.hoisted(() => ({ dns: [] as string[], outbound: [] as string[] }));
@@ -125,6 +126,8 @@ describe("GET /api/assets/icon 兜底路径", () => {
 
     expect(first.statusCode, first.body).toBe(200);
     expect(first.headers["content-type"]).toContain("image/svg+xml");
+    // 兜底字母图只许缓存 1 小时：7 天强缓存会挡住站点后补的真实 favicon
+    expect(first.headers["cache-control"]).toContain("max-age=3600");
     expect(first.headers["content-security-policy"]).toContain("sandbox");
     expect(first.headers["x-content-type-options"]).toBe("nosniff");
     expect(first.body.trim()).toMatch(/^<svg/);
@@ -176,5 +179,21 @@ describe("GET /api/assets/icon 兜底路径", () => {
     const res = await icon("http://");
     expect(res.statusCode).toBe(400);
     expect(probeLog.outbound).toHaveLength(before);
+  });
+});
+
+describe("图标缓存新鲜期（2026-12-12 深审：此前 updatedAt 只写不读、永不过期）", () => {
+  const now = 1_800_000_000_000;
+  it("真实图标 7 天内新鲜、过期失效", () => {
+    expect(isFreshIconCache({ contentType: "image/png", updatedAt: now - ICON_CACHE_TTL_MS + 1 }, now)).toBe(true);
+    expect(isFreshIconCache({ contentType: "image/png", updatedAt: now - ICON_CACHE_TTL_MS }, now)).toBe(false);
+  });
+  it("字母 SVG 兜底只新鲜 1 小时，过期必须重新探测", () => {
+    expect(isFreshIconCache({ contentType: "image/svg+xml", updatedAt: now - ICON_FALLBACK_TTL_MS + 1 }, now)).toBe(true);
+    expect(isFreshIconCache({ contentType: "image/svg+xml", updatedAt: now - ICON_FALLBACK_TTL_MS }, now)).toBe(false);
+  });
+  it("历史磁盘 meta 无 updatedAt 一律按过期（重新抓取后迁移）", () => {
+    expect(isFreshIconCache({ contentType: "image/png" }, now)).toBe(false);
+    expect(isFreshIconCache({ contentType: "image/png", updatedAt: "x" }, now)).toBe(false);
   });
 });

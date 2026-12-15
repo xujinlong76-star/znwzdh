@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 用户偏好接入层（`lib/user-preferences.ts`）与它的真实消费者。
  *
@@ -403,8 +404,8 @@ describe('接线守卫：这五项偏好各自都有真实消费者', () => {
     for (const rel of [
       'src/components/navigation-card.tsx',
       'src/components/search-bar.tsx',
-      'src/components/search-palette.tsx',
-      'src/components/search/spotlight-modal.tsx',
+      'src/hooks/use-search-palette-controller.ts',
+      'src/hooks/use-spotlight-controller.ts',
     ]) {
       expect(overlayCode(rel), rel).toContain('useExternalLinkTarget')
     }
@@ -439,11 +440,11 @@ describe('接线守卫：这五项偏好各自都有真实消费者', () => {
     //（focusSearchInputWhenReady），否则冷启动那一拍仍是空操作。
     expect(gateway).toContain('focusSearchInputWhenReady')
     expect(gateway).toContain('MutationObserver')
-    const modal = overlayCode('src/components/search/spotlight-modal.tsx')
+    const modal = (overlayCode('src/components/search/spotlight-modal.tsx') + overlayCode('src/hooks/use-spotlight-controller.ts') + overlayCode('src/components/search/spotlight-presentation.tsx'))
     expect(modal).toContain('spotlightModalHotkeyMatches')
     expect(modal).toContain('topSearchHotkeyMatches')
     expect(modal).toContain('useSpotlightShortcutMode')
-    expect(overlayCode('src/components/search-palette.tsx')).toContain('spotlightHotkeyHint')
+    expect((overlayCode('src/components/search-palette.tsx') + overlayCode('src/hooks/use-search-palette-controller.ts') + overlayCode('src/components/search/search-palette-presentation.tsx'))).toContain('spotlightHotkeyHint')
   })
 
   it('冷启动聚焦兜底上限是 5000ms（AC-2.1 · SPEC B-4）', () => {
@@ -481,8 +482,8 @@ describe('接线守卫：这五项偏好各自都有真实消费者', () => {
   })
 
   it('speculativeZeroRttEnabled → 检索面板与工作台终端都听它', () => {
-    expect(overlayCode('src/components/search-palette.tsx')).toContain(
-      'preferences.speculativeZeroRttEnabled ? parseSpeculativeIntent(query)',
+    expect((overlayCode('src/components/search-palette.tsx') + overlayCode('src/hooks/use-search-palette-controller.ts') + overlayCode('src/components/search/search-palette-presentation.tsx'))).toContain(
+      'useOmnibarIntentExtensions(query, preferences.speculativeZeroRttEnabled)',
     )
     const widget = overlayCode('src/components/modular/modules/speculative-terminal-widget.tsx')
     expect(widget).toContain("useUserPreference('speculativeZeroRttEnabled')")
@@ -493,7 +494,7 @@ describe('接线守卫：这五项偏好各自都有真实消费者', () => {
     const filter = overlayCode('src/components/workspace-filter.tsx')
     expect(filter).toContain("useUserPreference('daypartSceneEnabled')")
     expect(filter).toContain('时段场景推荐已关闭')
-    expect(overlayCode('src/components/search-palette.tsx')).toContain(
+    expect((overlayCode('src/components/search-palette.tsx') + overlayCode('src/hooks/use-search-palette-controller.ts') + overlayCode('src/components/search/search-palette-presentation.tsx'))).toContain(
       'searchEngine: preferences.defaultSearchEngine',
     )
   })
@@ -508,7 +509,7 @@ describe('接线守卫：这五项偏好各自都有真实消费者', () => {
   })
 
   it('超级控制台打开站点也过安全闸，并写离线「最近访问」快照', () => {
-    const modal = overlayCode('src/components/search/spotlight-modal.tsx')
+    const modal = (overlayCode('src/components/search/spotlight-modal.tsx') + overlayCode('src/hooks/use-spotlight-controller.ts') + overlayCode('src/components/search/spotlight-presentation.tsx'))
     expect(modal).toContain('isSafeHttpUrl(url)')
     expect(modal).toContain('recordOfflineVisit({')
     expect(modal).not.toContain("window.open(safeHref(site.url")

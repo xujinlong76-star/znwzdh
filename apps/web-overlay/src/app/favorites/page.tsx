@@ -89,7 +89,6 @@ import {
 } from '@/lib/favorites-hibernation'
 import { useTriageSettings } from '@/hooks/useTriageSettings'
 import { useHibernationSettings } from '@/hooks/useHibernationSettings'
-import { recordCustomSiteAddedAction, recordGrowthEvent } from '@/lib/growth-lazy'
 import { toast } from '@/components/ui/use-toast'
 import { VaultSecurityPopover } from '@/components/vault-security-popover'
 import {
@@ -114,14 +113,19 @@ import {
 } from '@/lib/favorites-semantic-search'
 import { useMergedVisits } from '@/lib/resurface-visits'
 import { describeResurfaced, daysSinceOpen, latestVisitsById, selectStaleFavorites, staleBadgeLabel } from '@/lib/resurface'
-import { encryptVault, decryptVault, type EncryptedVaultPayload } from '@/lib/vault'
-import { StarredPluginsSection } from './starred-plugins-section'
 import {
-  clearCloudFavorites,
-  searchSites,
-  updateFavoriteMeta,
-  type HubFavoriteFolder,
-} from '@/lib/navhub-api'
+  decryptVault,
+  decryptVaultV2,
+  encryptVaultV2,
+  type EncryptedVaultEnvelope,
+  type EncryptedVaultPayload,
+  type VaultItem,
+} from '@/lib/vault'
+import { StarredPluginsSection } from './starred-plugins-section'
+import { clearCloudFavorites, updateFavoriteMeta, type HubFavoriteFolder } from '@/lib/navhub-api/favorites'
+import { reportClick, searchSites } from '@/lib/navhub-api/search'
+import { getIdentity } from '@/lib/identity'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import {
   Shield, KeyRound, CheckCircle2, AlertTriangle,
   RefreshCw, CloudOff, Search, X, Package, Folder, FolderPlus, Pencil, Trash2, Check, LogIn, ChevronUp, ChevronDown, Tag,
@@ -152,6 +156,8 @@ import {
 import { pruneSelected } from '@/lib/selection'
 import { buildCompareHref } from '@/lib/compare'
 import dynamic from 'next/dynamic'
+import { onStorageChange, readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 // 两个面板都只在用户点开时才需要：金库导入/导出、插件包导出向导。
 // 静态引入会把它们连同依赖拉进 /favorites 的首屏 chunk（首屏预算已超 5 KB）。
@@ -190,7 +196,7 @@ const LOCAL_FOLDERS_KEY = LOCAL_FOLDERS_STORAGE_KEY
 // 读本地存储里的收藏文件夹，损坏返回空数组
 function readLocalFolders(): LocalFolder[] {
   try {
-    return parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_KEY))
+    return parseLocalFolders(readRaw(LOCAL_FOLDERS_KEY))
   } catch {
     return []
   }
@@ -199,7 +205,7 @@ function readLocalFolders(): LocalFolder[] {
 // 写本地存储里的收藏文件夹，写失败不影响收藏本身
 function writeLocalFolders(folders: LocalFolder[]): void {
   try {
-    window.localStorage.setItem(LOCAL_FOLDERS_KEY, serializeLocalFolders(folders))
+    writeRaw(LOCAL_FOLDERS_KEY, serializeLocalFolders(folders))
   } catch {
     // 写不进去只丢分组能力，不影响收藏本身
   }
@@ -303,10 +309,10 @@ export default function FavoritesPage() {
     const refresh = () => setShelvedCount(readShelvedFavorites().length)
     refresh()
     window.addEventListener('navhub_shelved_updated', refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener('navhub_shelved_updated', refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
   // 冬眠收藏：手动冬眠集合（本机键）+ 冬眠区折叠态；订阅手动集合变更事件刷新。
@@ -321,10 +327,10 @@ export default function FavoritesPage() {
     const refresh = () => setManualHibernated(readManualHibernated())
     refresh()
     window.addEventListener(HIBERNATION_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     return () => {
       window.removeEventListener(HIBERNATION_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
     }
   }, [])
   // 「好久没打开」的徽标与横幅：本机离线最近访问 + 登录用户的云端 visits
@@ -614,7 +620,7 @@ export default function FavoritesPage() {
       // 页面层不再自己跑 mergeCloudFavorites——增量结果做全量合并会删掉本地未推送的条目。
       if (!result.ok || !result.cloud || !result.cloudFolders || !result.nextItems) return false
       setFolders(result.cloudFolders)
-      favorites.replaceAll(result.nextItems)
+      favorites.replaceAll(result.nextItems, { preserveDirty: true })
       // 墓碑来自另一台设备的删除：必须说出来，否则用户会以为本地数据「自己消失」
       if (result.remoteRemoved > 0) {
         setSyncNote(`另一台设备删除了 ${result.remoteRemoved} 条收藏，已与云端保持一致`)
@@ -903,8 +909,9 @@ export default function FavoritesPage() {
 
   /**
    * 保存快捷链接：创建时全量校验（validateQuicklink），不过就地报错、
-   * 不写盘。v1 本地 only：不推云端（FavoriteSyncOp 与服务端 zod 没有
-   * 这两个字段），也不发 updateFavoriteMeta——云端没有消费方。
+   * 不写盘。写入走 updateMeta（本地先落盘、置脏），随后由批量同步
+   * （ops 带 quickPrefix/templateUrl 对）推到云端，换设备登录即回来；
+   * 服务端落库时还会用同口径校验收敛非法对。
    * 前缀冲突只警告不拦截：触发时用户 quicklink 优先于内置引擎。
    */
   const saveQuicklink = useCallback((siteId: string) => {
@@ -918,7 +925,7 @@ export default function FavoritesPage() {
     setQuicklinkError(null)
   }, [favorites, quickPrefixDraft, quickTemplateDraft])
 
-  /** 清除快捷链接：两个字段一起清（null = 清除），只动本机 */
+  /** 清除快捷链接：两个字段一起清（null = 清除），随批量同步推到云端 */
   const clearQuicklink = useCallback((siteId: string) => {
     favorites.updateMeta(siteId, { quickPrefix: null, templateUrl: null })
     setQuicklinkEditor(null)
@@ -1223,10 +1230,7 @@ export default function FavoritesPage() {
           (skipped > 0 ? `，跳过 ${skipped} 条重复项` : ''),
       )
       setSyncStatus('success')
-      // 成长记账：逐条收藏事件（净增锁防重复刷分），并给首次导入里程碑提示
-      for (const id of result.addedSiteIds ?? []) {
-        recordGrowthEvent('favorite_add', { siteId: id })
-      }
+      // 首次导入里程碑提示
       if ((result.imported ?? 0) > 0) {
         celebrateFirstMilestone(
           'navhub.favorites.firstImportCelebrated.v1',
@@ -1253,7 +1257,7 @@ export default function FavoritesPage() {
   /**
    * 手动新建自定义收藏（0 收藏破冰空态第三卡）。
    * 与星标按钮同一落库入口（favorites.toggle），Schema 兼容 LocalFavorite；
-   * 首次手动新建触发成长事件（数字方舟 / 自定义站同口径），并给克制 Toast。
+   * 首次手动新建给克制 Toast。
    */
   const handleManualAdd = async (item: {
     siteId: string
@@ -1268,9 +1272,6 @@ export default function FavoritesPage() {
       folderId: item.folderId,
     })
     if (!ok) return false
-    // 成长记账：自定义站新增（与站内「自定义站」同一事件，净增锁防重复刷分）
-    recordCustomSiteAddedAction()
-    recordGrowthEvent('favorite_add', { siteId: item.siteId })
     toast({
       title: '已收进私密书签',
       description: `「${item.title}」已保存在本机金库${item.folderId ? '，已归入收藏夹' : ''}。`,
@@ -1281,8 +1282,8 @@ export default function FavoritesPage() {
   /** 首次导入/首次加密备份的克制成功提示（成长事件由 useFavorites 落库链路统一记账）。 */
   const celebrateFirstMilestone = (key: string, message: string) => {
     try {
-      if (window.localStorage.getItem(key)) return
-      window.localStorage.setItem(key, '1')
+      if (readRaw(key)) return
+      writeRaw(key, '1')
     } catch {
       // 存不了就每次提示——比静默漏掉里程碑更好
     }
@@ -1337,7 +1338,12 @@ export default function FavoritesPage() {
     setVaultLoading(true)
     try {
       const vaultItems = favoritesToVaultItems(resolvedForExport(favorites.items))
-      const payload = await encryptVault(vaultItems, vaultPassword)
+      // 安全审计 F3：导出切 v2 信封（随机 DEK + PBKDF2 600k + AAD 域隔离），
+      // 不再产出 v1（PBKDF2 100k、无 AAD）。导入端同时认 v2 与 v1（见
+      // handleImportVault），旧导出文件仍可导入。恢复密钥在此不展示：
+      // 本入口只有口令一条开锁路径的 UI，恢复包裹为不可达的惰性包裹
+      // （120 比特随机、从未离开本机），不构成额外开锁面。
+      const { envelope: payload } = await encryptVaultV2(vaultItems, vaultPassword)
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
         type: 'application/octet-stream',
       })
@@ -1394,12 +1400,25 @@ export default function FavoritesPage() {
 
     setVaultLoading(true)
     try {
-      const parsedPayload = JSON.parse(importVaultPayload) as EncryptedVaultPayload
-      if (!parsedPayload.cipherTextBase64 || !parsedPayload.saltHex || !parsedPayload.ivHex) {
-        throw new Error('不是合法的山羊胡 E2EE 加密金库文件')
+      const parsedPayload = JSON.parse(importVaultPayload) as
+        | EncryptedVaultPayload
+        | EncryptedVaultEnvelope
+      // v2 信封（当前导出格式）与 v1 旧文件双认：按信封 version 分流，
+      // v1 兼容只为导入历史导出文件，导出端已不再产出 v1（安全审计 F3）。
+      let decryptedItems: VaultItem[]
+      if (parsedPayload.version === 2) {
+        const envelope = parsedPayload as EncryptedVaultEnvelope
+        if (!envelope.cipherTextBase64 || !envelope.ivHex || !envelope.wrappedDek?.password) {
+          throw new Error('不是合法的山羊胡 E2EE 加密金库文件')
+        }
+        decryptedItems = await decryptVaultV2(envelope, importPassphrase)
+      } else {
+        const legacy = parsedPayload as EncryptedVaultPayload
+        if (!legacy.cipherTextBase64 || !legacy.saltHex || !legacy.ivHex) {
+          throw new Error('不是合法的山羊胡 E2EE 加密金库文件')
+        }
+        decryptedItems = await decryptVault(legacy, importPassphrase)
       }
-
-      const decryptedItems = await decryptVault(parsedPayload, importPassphrase)
 
       // 还原为 LocalFavorite 格式（纯转换在 lib/favorites-vault，缺 id/url 的条目会被丢弃）
       const localItems = vaultItemsToFavorites(decryptedItems, Date.now())
@@ -1657,7 +1676,7 @@ export default function FavoritesPage() {
               ['sites', `站点收藏 (${favorites.ready ? favorites.items.length : '—'})`, '管理文件夹与私密书签'],
               ['plugins', `星标插件${starredCount > 0 ? ` (${starredCount})` : ''}`, '插件星标独立于网站收藏'],
               ['annotations', '我的批注', '划线批注汇总，可搜索可导出'],
-              ['public', '公开导航页 (/pub)', '把收藏夹发布成只读页面'],
+              ['public', '公开导航页', '把收藏夹发布成只读页面'],
             ] as const
           ).map(([view, label, tip]) => (
             <button
@@ -1928,7 +1947,7 @@ export default function FavoritesPage() {
                 待读箱
               </span>
               <span className="text-xs text-muted-foreground">
-                {triageCounts.inbox} 条待读 · {triageCounts.dueSoon} 条快到期
+                {triageCounts.inbox} 条待读{triageCounts.dueSoon > 0 ? ` · ${triageCounts.dueSoon} 条快到期` : ''}
                 {triageCounts.read > 0 ? ` · ${triageCounts.read} 条已读待定` : ''}
               </span>
               <span className="ml-auto" />
@@ -2674,6 +2693,8 @@ export default function FavoritesPage() {
                           // 与「好久没打开」提示都只能按残缺的本机记录算。写本机即可，
                           // 同步写是 localStorage，导航前已落盘；批量模式下点选不是
                           // 打开，不记。失败返回 false 也不拦导航（recordOpened 语义）。
+                          recordOfflineVisit({ id: f.siteId, title: f.title, href: f.href, icon: f.icon ?? undefined })
+                          reportClick(f.siteId, getIdentity())
                           favorites.recordOpened(f.siteId)
                         }
                   }
@@ -2683,7 +2704,11 @@ export default function FavoritesPage() {
                       : (e) => {
                           // 中键点击（auxclick，不触发 click）同样是打开：只记中键
                           // （button === 1），右键菜单不记。
-                          if (e.button === 1) favorites.recordOpened(f.siteId)
+                          if (e.button === 1) {
+                            recordOfflineVisit({ id: f.siteId, title: f.title, href: f.href, icon: f.icon ?? undefined })
+                            reportClick(f.siteId, getIdentity())
+                            favorites.recordOpened(f.siteId)
+                          }
                         }
                   }
                   onKeyDown={
@@ -2698,7 +2723,10 @@ export default function FavoritesPage() {
                       <SiteFavicon title={f.title} url={f.href} icon={f.icon} className="w-full h-full object-contain rounded-xs" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold tracking-tight text-foreground group-hover:text-primary transition-colors truncate pr-8">
+                      <div
+                        title={f.title}
+                        className="text-sm font-semibold tracking-tight text-foreground group-hover:text-primary transition-colors truncate pr-8"
+                      >
                         {f.title}
                       </div>
                       {f.description && (
@@ -2706,7 +2734,7 @@ export default function FavoritesPage() {
                           {f.description}
                         </div>
                       )}
-                      <div className="text-xs text-muted-foreground font-mono mt-2">
+                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground font-mono">
                         {new Date(f.createdAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}
                         {(() => {
                           const stale = staleById.get(f.siteId)
@@ -2919,7 +2947,7 @@ export default function FavoritesPage() {
                           )
                         })()}
                         <span className="text-[11px] text-muted-foreground">
-                          模板里恰好一个 {'{q}'}；之后输入 !前缀 &lt;关键词&gt; 直达搜索。本机有效，不会同步到云端。
+                          模板里恰好一个 {'{q}'}；之后输入 !前缀 &lt;关键词&gt; 直达搜索。会随收藏同步到云端，换设备登录后照样能用。
                         </span>
                       </span>
                     ) : (

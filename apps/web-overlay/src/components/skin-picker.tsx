@@ -27,11 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/registry/new-york/ui/dropdown-menu'
-import {
-  fetchInstalledPlugins,
-  fetchPlugins,
-  type HubPluginItem,
-} from '@/lib/navhub-api'
+import { fetchInstalledPlugins, fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { ensureThemeAvailable } from '@/lib/plugins/theme-ensure'
 import {
   getActiveTheme,
@@ -281,6 +277,8 @@ export function SkinPicker({ className }: { className?: string }) {
                 <img
                   src={theme.icon}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   aria-hidden="true"
                   className="h-5 w-5 shrink-0 rounded object-cover"
                   onError={() =>

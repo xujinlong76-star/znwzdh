@@ -27,6 +27,8 @@ import { Button } from '@/registry/new-york/ui/button'
 import { getModifierKey } from '@/lib/platform'
 import { ONBOARDING_DISMISSED_VALUE, ONBOARDING_STORAGE_KEY } from '@/lib/onboarding'
 import { spotlightHotkeyHint, useSpotlightShortcutMode } from '@/lib/user-preferences'
+import { onStorageChange, readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /**
  * CLS 修复（Lighthouse Wave 1，2026-11-13）：旧版用 useState(false) + useEffect
@@ -45,10 +47,10 @@ function subscribeOnboardingDismissed(onChange: () => void): () => void {
   const onStorage = (e: StorageEvent) => {
     if (e.key === ONBOARDING_STORAGE_KEY) onChange()
   }
-  window.addEventListener('storage', onStorage)
+  const offStorageChange = onStorageChange(onStorage)
   window.addEventListener('navhub:onboarding-dismissed', onChange)
   return () => {
-    window.removeEventListener('storage', onStorage)
+    offStorageChange()
     window.removeEventListener('navhub:onboarding-dismissed', onChange)
   }
 }
@@ -56,7 +58,7 @@ function subscribeOnboardingDismissed(onChange: () => void): () => void {
 // 读引导是否已关闭的快照（隐私模式读失败按未关闭处理）
 function getOnboardingDismissedSnapshot(): boolean {
   try {
-    return localStorage.getItem(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
+    return readRaw(ONBOARDING_STORAGE_KEY) === ONBOARDING_DISMISSED_VALUE
   } catch {
     // 隐私模式下 localStorage 可能抛错：静默显示，不影响主流程
     return false
@@ -100,7 +102,7 @@ export function OnboardingCard({ onRequestSearch }: OnboardingCardProps = {}) {
   // 关闭新手引导卡片：写本机已关闭键并广播关闭事件
   const dismiss = () => {
     try {
-      localStorage.setItem(ONBOARDING_STORAGE_KEY, ONBOARDING_DISMISSED_VALUE)
+      writeRaw(ONBOARDING_STORAGE_KEY, ONBOARDING_DISMISSED_VALUE)
     } catch {
       // 存不进去也无妨：本次会话已隐藏
     }

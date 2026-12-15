@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { BookmarkPlus, Check, PlusCircle } from 'lucide-react'
 import { queryToTitleAndUrl } from '@/lib/submit-prefill'
 import { saveWantedSearch } from '@/lib/wanted-searches'
-import { createCustomSite } from '@/lib/navhub-api'
+import { createCustomSite } from '@/lib/navhub-api/favorites';
 import { useFavorites } from '@/hooks/useFavorites'
 
 const AddSiteDialog = dynamic(

@@ -26,18 +26,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
-import {
-  addWorkspaceMember,
-  createWorkspace,
-  deleteWorkspace,
-  fetchWorkspaceMembers,
-  removeWorkspaceMember,
-  updateWorkspace,
-  type HubWorkspace,
-  type HubWorkspaceMember,
-  type HubWorkspaceRole,
-  type HubWorkspaceType,
-} from '@/lib/navhub-api'
+import { addWorkspaceMember, createWorkspace, deleteWorkspace, fetchWorkspaceMembers, removeWorkspaceMember, updateWorkspace, type HubWorkspace, type HubWorkspaceMember, type HubWorkspaceRole, type HubWorkspaceType } from '@/lib/navhub-api/workspaces'
 import {
   WORKSPACE_VIEW_FILTER_OPTIONS,
   isPresetWorkspaceId,
@@ -276,7 +265,7 @@ export function WorkspaceSwitcherDialogs({
     }
   }
 
-  const roleMeta = DIALOG_ROLE_BADGES[activeWs.role] || DIALOG_ROLE_BADGES.viewer
+  const roleMeta = (Object.hasOwn(DIALOG_ROLE_BADGES, activeWs.role) ? DIALOG_ROLE_BADGES[activeWs.role] : undefined) || DIALOG_ROLE_BADGES.viewer
   const isPreset = Boolean(activeWs.isDefault) || isPresetWorkspaceId(activeWs.id)
   const canEditServer = !isPreset && (activeWs.role === 'owner' || activeWs.role === 'maintainer')
   const ownerCount = members.filter((m) => m.role === 'owner').length
@@ -556,7 +545,7 @@ export function WorkspaceSwitcherDialogs({
                       </div>
                     ) : members.length > 0 ? (
                       members.map((m) => {
-                        const mRole = DIALOG_ROLE_BADGES[m.role] || DIALOG_ROLE_BADGES.viewer
+                        const mRole = (Object.hasOwn(DIALOG_ROLE_BADGES, m.role) ? DIALOG_ROLE_BADGES[m.role] : undefined) || DIALOG_ROLE_BADGES.viewer
                         const MIcon = mRole.icon
                         const canRemoveThisMember = canManage && (m.role !== 'owner' || ownerCount > 1)
                         return (

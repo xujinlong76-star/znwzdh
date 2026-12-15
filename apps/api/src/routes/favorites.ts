@@ -6,7 +6,8 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { FavoriteFolderNotOwnedError } from "@navhub/store";
-import {identityTrusted, markCursorPaginationDeprecated, parseIntParam, resolveCanonicalIdentity, requestIdentityOf, userDomainWriteAllowed } from "./shared.ts";
+import { validateQuicklinkPair } from "@navhub/core";
+import {identityTrusted, markCursorPaginationDeprecated, parseIntParam, resolveCanonicalIdentity, requestIdentityOf, siteVisibleToCaller, userDomainWriteAllowed } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 
 import type { AppContext } from "../context.ts";
@@ -28,6 +29,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     note: z.string().max(200).nullable().optional(),
     // 标签（T22）：数组形状在这里校验，元素级清洗/上限在 normalizeFavoriteTags
     tags: z.array(z.string()).max(8).nullable().optional(),
+    // Quicklinks 对：成对合法性在下方 validateQuicklinkPair 严格校验（单条写可 400）
+    quickPrefix: z.string().max(64).nullable().optional(),
+    templateUrl: z.string().max(2048).nullable().optional(),
   });
 
 
@@ -124,14 +128,23 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const canonical = await resolveCanonicalIdentity(ctx, identity);
     const body = favoriteInput.safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
+    // Quicklinks 对严格校验：单条写路径不收敛，非法对直接 400 并说明原因
+    const pairCheck = validateQuicklinkPair({ quickPrefix: body.data.quickPrefix, templateUrl: body.data.templateUrl });
+    if (!pairCheck.ok) { return sendError(reply, 400, undefined, pairCheck.reason); }
     const site = await ctx.repo.getSite(body.data.siteId);
-    if (!site) { return sendError(reply, 404, undefined, "站点不存在"); }
+    // 可见性闸（C2-F4）：未发布站点不得被收藏（否则投稿者可提前探知
+    // 审核中站点并在收藏列表读回其标题/URL）。
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) { return sendError(reply, 404, undefined, "站点不存在"); }
     const added = await ctx.repo.addFavorite({
       userId: canonical,
-      siteId: body.data.siteId,
+      // 落规范 id：入参可能是 URL/旧别名（getSite 支持解析），原样落库会成
+      // 列表查不到站点的幽灵行，并与规范 id 收藏重复计数。
+      siteId: site.id,
       folderId: body.data.folderId ?? null,
       note: body.data.note ?? null,
       tags: body.data.tags ?? null,
+      quickPrefix: pairCheck.quickPrefix,
+      templateUrl: pairCheck.templateUrl,
     }).catch((err: unknown) => {
       // 收藏夹不属于当前身份：与 PATCH 同口径回 400，而不是让它静默落库成跨用户挂载
       if (err instanceof FavoriteFolderNotOwnedError) return null;
@@ -139,7 +152,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     });
     if (!added) { return sendError(reply, 400, undefined, "收藏夹不存在"); }
     const { favorite, existed } = added;
-    await ctx.repo.recordEvent("favorite", { siteId: body.data.siteId, meta: { identity: canonical } }).catch(() => {
+    await ctx.repo.recordEvent("favorite", { siteId: site.id, meta: { identity: canonical } }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
     reply.code(existed ? 200 : 201);
@@ -182,10 +195,18 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       folderId: z.string().min(1).nullable().optional(),
       note: z.string().max(200).nullable().optional(),
       tags: z.array(z.string()).max(8).nullable().optional(),
-    }).refine((v) => v.folderId !== undefined || v.note !== undefined || v.tags !== undefined, {
-      message: "至少要修改 folderId、note 或 tags 之一",
+      quickPrefix: z.string().max(64).nullable().optional(),
+      templateUrl: z.string().max(2048).nullable().optional(),
+    }).refine((v) => v.folderId !== undefined || v.note !== undefined || v.tags !== undefined || v.quickPrefix !== undefined || v.templateUrl !== undefined, {
+      message: "至少要修改 folderId、note、tags、quickPrefix 或 templateUrl 之一",
     }).safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
+    // Quicklinks 对：PATCH 是局部结算（未传侧取现值），成对合法性由 store
+    // 层 settleQuicklinkPair 收敛；这里只拦「两侧都传了但组合非法」的明确错误。
+    if (body.data.quickPrefix !== undefined && body.data.templateUrl !== undefined) {
+      const pairCheck = validateQuicklinkPair({ quickPrefix: body.data.quickPrefix, templateUrl: body.data.templateUrl });
+      if (!pairCheck.ok) { return sendError(reply, 400, undefined, pairCheck.reason); }
+    }
 
     const result = await ctx.repo.updateFavorite(canonical, siteId, body.data);
     if (!result.ok) {
@@ -214,7 +235,9 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
-    const body = z.object({ name: z.string().min(1).max(30) }).safeParse(req.body ?? {});
+    // 与改名口径一致先 trim：旧实现不 trim，纯空格名可建、带空格名落库后
+    // 与同名去重口径不一致（2026-12-12 账号旅程深测）
+    const body = z.object({ name: z.string().trim().min(1).max(30) }).safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     // 同名去重（T16）：库里没有 (user_id,name) 唯一约束，直接建会产生重名夹；
     // 备份导入按名称复用既有夹，这里与导入语义对齐——同名返回既有夹并标记 existed。
@@ -259,6 +282,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }).safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
     const result = await ctx.repo.updateFavoriteFolder(canonical, id, body.data);
+    if (!result.ok && result.reason === "name_taken") { return sendError(reply, 409, undefined, "已存在同名收藏夹"); }
     if (!result.ok) { return sendError(reply, 404, undefined, "收藏夹不存在"); }
     return { ok: true, folder: result.folder };
   });
@@ -407,7 +431,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 async function restoreTrashedFavorite(
   ctx: AppContext,
   userId: string,
-  trashed: { siteId: string; folderId: string | null; note: string | null; tags: string[] | null },
+  trashed: { siteId: string; folderId: string | null; note: string | null; tags: string[] | null; quickPrefix: string | null; templateUrl: string | null },
 ): Promise<{ favorite: unknown; folderLost: boolean } | null> {
   try {
     const added = await ctx.repo.addFavorite({
@@ -416,6 +440,8 @@ async function restoreTrashedFavorite(
       folderId: trashed.folderId,
       note: trashed.note,
       tags: trashed.tags,
+      quickPrefix: trashed.quickPrefix,
+      templateUrl: trashed.templateUrl,
     });
     return { favorite: added.favorite, folderLost: false };
   } catch (err) {
@@ -426,6 +452,8 @@ async function restoreTrashedFavorite(
       folderId: null,
       note: trashed.note,
       tags: trashed.tags,
+      quickPrefix: trashed.quickPrefix,
+      templateUrl: trashed.templateUrl,
     });
     return { favorite: added.favorite, folderLost: true };
   }

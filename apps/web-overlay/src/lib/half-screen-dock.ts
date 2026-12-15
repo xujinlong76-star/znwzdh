@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, writeRaw } from './browser-storage'
 /**
  * 半屏下沉栏开关（Batch 3 第 12 项，本机设置）。
  *
@@ -35,7 +36,7 @@ function parseRecord(raw: string | null): HalfScreenDockRecord {
 export function loadHalfScreenDockOn(storage: Storage | null): boolean {
   if (!storage) return true
   try {
-    return parseRecord(storage.getItem(HALF_SCREEN_DOCK_STORAGE_KEY)).on
+    return parseRecord(readRaw(HALF_SCREEN_DOCK_STORAGE_KEY, storage)).on
   } catch {
     return true
   }
@@ -44,14 +45,14 @@ export function loadHalfScreenDockOn(storage: Storage | null): boolean {
 /**
  * 写半屏快捷坞开关：存 localStorage 并派发变更事件，写失败时本次会话内仍生效。
  * @param on 是否开启半屏快捷坞
- * @param storage 存储对象，默认 window.localStorage
+ * @param storage 存储对象，默认经统一持久化层探测
  * @returns 写入的开关值
  */
 export function setHalfScreenDockOn(on: boolean, storage: Storage | null = null): boolean {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null)
+  const store = storage ?? (typeof window !== 'undefined' ? getBrowserStorage() : null)
   if (!store) return on
   try {
-    store.setItem(HALF_SCREEN_DOCK_STORAGE_KEY, JSON.stringify({ on }))
+    writeRaw(HALF_SCREEN_DOCK_STORAGE_KEY, JSON.stringify({ on }), store)
   } catch {
     /* 写不进本机存储时本次会话内仍生效 */
   }

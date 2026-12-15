@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Activity, RefreshCw, ShieldCheck, ClipboardCheck, Globe2, AlertTriangle, CheckCircle2, XCircle, Plus, Pause, Play, Trash2, Rocket, Eye, Hand } from 'lucide-react'
+import { formatZhDate } from '@/lib/date-format'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { CrawlProbePanel, type CrawlHealthSummary } from '@/components/admin/crawl-probe-panel'
-import { hubGet, hubSend } from '@/lib/navhub-api'
-import { safeHref } from '@/lib/safe-url'
+import { hubGet, hubSend } from '@/lib/navhub-api'import { safeHref } from '@/lib/safe-url'
 
 type Overview = {
   ok:boolean; generatedAt:number;
@@ -53,8 +53,8 @@ const DEFAULT_POLICY:ModerationPolicy={enabled:false,mode:'shadow',autoApproveCo
 function Stat({label,value,detail}:{label:string;value:string|number;detail?:string}) {
   return <Card><CardHeader className="pb-2"><CardDescription>{label}</CardDescription><CardTitle className="text-2xl tabular-nums">{value}</CardTitle></CardHeader>{detail&&<CardContent className="pt-0 text-xs text-muted-foreground">{detail}</CardContent>}</Card>
 }
-// 毫秒时间戳转中文日期时间字符串
-function time(value:number){return new Date(value).toLocaleString('zh-CN',{hour12:false})}
+// 毫秒时间戳转中文日期时间字符串（固定东八区，SSR 与首帧水合同一文本）
+function time(value:number){return formatZhDate(value)}
 
 /**
  * 爬取运营页：候选队列、来源管理、审核策略与模型分析。
@@ -325,8 +325,7 @@ export default function CrawlOperationsPage(){
         void addPresetSource({ label: new URL(url).hostname, url, kind, intervalMs: 6 * 3600_000, priority: 5 })
       }
     />
-    {loading&&!overview?<p className="py-12 text-center text-sm text-muted-foreground">正在读取运营数据…</p>:<>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    {!overview?<p className="py-12 text-center text-sm text-muted-foreground">{loading?'正在读取运营数据…':'运营数据暂不可用，请稍后重试'}</p>:<>      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="采集任务总量" value={tasks.total??0} detail={`待处理 ${tasks.queued??0} · 重试 ${tasks.retry??0} · 执行中 ${tasks.leased??0}`}/>
         <Stat label="已完成任务" value={tasks.done??0} detail={`死信 ${tasks.dead_letter??0} · 人工挂起 ${tasks.hold_for_review??0}`}/>
         <Stat label="完成率" value={tasks.successRate===null||tasks.successRate===undefined?'—':tasks.successRate+'%'} detail="已结束任务中的成功占比"/>

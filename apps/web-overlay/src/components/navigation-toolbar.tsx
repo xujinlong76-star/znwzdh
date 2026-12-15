@@ -3,11 +3,11 @@
 /**
  * 首页顶部工具栏（融合升级 2026-11-24）：
  *   1. 三合一唯一融合搜索窗（全站检索 × AI 找站 × 找相似）；
- *   2. 效率三合一入口（📅 今日与效率：今日专注/简报/考试/接力 + 桌面微件 + 极客微工具）；
+ *   2. 效率三合一入口（📅 今日与效率：今日专注/简报/接力 + 桌面微件 + 极客微工具）；
  *   3. 探索矩阵升级为分组 2 列网格大菜单（零超长滚动，与侧栏唯一收口）；
  *   4. 外观与阅读聚合浮层（🎨 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度），移动端保留一键 AA 字号与 DIY 排版。
  */
-import { memo, useEffect, useState, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/registry/new-york/ui/button'
 import { HomeFilterDropdown } from '@/components/home-filter-dropdown'
@@ -30,10 +30,9 @@ import {
   X,
   Network,
   Upload,
-  Cpu,
   LayoutGrid,
   Layers,
-  Compass,
+  MoreHorizontal,
   Store,
   CheckSquare,
   ListChecks,
@@ -41,7 +40,6 @@ import {
   User,
   Clapperboard,
   Newspaper,
-  GraduationCap,
   Palette,
   CalendarDays,
   Puzzle,
@@ -58,34 +56,10 @@ import type { SiteConfig } from '@/types/site'
 import { FontSizeToggle } from '@/components/font-size-toggle'
 import { useInitialViewMode } from '@/components/initial-view-mode-context'
 import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { trackDiyEvent } from '@/lib/diy-telemetry'
 import { summarizeSelection } from '@/lib/selection'
-
-/**
- * 带 Tooltip 的图标按钮包装（顶栏收敛 2026-11-21）：用 Radix Tooltip 而不是裸 title，
- * title 有约 1s 系统延迟、键盘聚焦不显示。快捷键提示精简为「（M）」短写法。
- */
-function IconTip({
-  label,
-  children,
-  side = 'bottom',
-}: {
-  label: string
-  children: ReactNode
-  side?: 'top' | 'bottom'
-}) {
-  "use memo"
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={side} sideOffset={6}>
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
 
 const SearchPalette = dynamic(
   () => import('@/components/search-palette').then((m) => m.SearchPalette),
@@ -140,16 +114,30 @@ function LazySearchPalette({
     )
   }
 
+  // A-05：未挂载态是真实 GET 表单——无 JS/水合前回车直达 /search?q=，
+  // 核心旅程不依赖面板浮层；水合后聚焦即挂载 SearchPalette 接管。
   return (
-    <button
-      type="button"
-      onClick={() => setMounted(true)}
-      className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 text-left shadow-xs transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-      aria-label={placeholder}
+    <form
+      action="/search"
+      method="get"
+      role="search"
+      className="flex h-10 w-full items-center gap-2 rounded-xl border border-border-strong bg-background/90 pl-3 pr-2 shadow-xs transition-colors hover:border-primary/40 focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/50"
+      onSubmit={(e) => {
+        e.preventDefault()
+        setMounted(true)
+      }}
     >
       <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{placeholder}</span>
-      <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
+      <input
+        type="search"
+        name="q"
+        placeholder={placeholder}
+        aria-label={placeholder}
+        autoComplete="off"
+        className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        onFocus={() => setMounted(true)}
+      />
+      <span className="hidden shrink-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground lg:inline-flex" aria-hidden="true">
         <span className="inline-flex h-6 items-center gap-0.5 rounded-full px-1.5">
           <Sparkles className="h-3 w-3" aria-hidden="true" />
           <span>AI</span>
@@ -159,7 +147,7 @@ function LazySearchPalette({
           <span>相似</span>
         </span>
       </span>
-    </button>
+    </form>
   )
 }
 
@@ -169,7 +157,11 @@ const loadSiteDisplayModeSwitcher = () =>
 const SiteDisplayModeSwitcher = dynamic(loadSiteDisplayModeSwitcher, { ssr: false })
 
 // 懒加载展示模式切换器：首屏只渲染触发按钮，点开才拉 chunk
-function LazySiteDisplayModeSwitcher() {
+function LazySiteDisplayModeSwitcher({
+  onOpenChange,
+}: {
+  onOpenChange?: (open: boolean) => void
+}) {
   "use memo"
   const initialViewMode = useInitialViewMode()
   const currentMeta = getCardDisplayModeMeta(initialViewMode)
@@ -186,7 +178,7 @@ function LazySiteDisplayModeSwitcher() {
     )
   }
 
-  if (ready) return <SiteDisplayModeSwitcher defaultOpen />
+  if (ready) return <SiteDisplayModeSwitcher defaultOpen onOpenChange={onOpenChange} />
 
   return (
     <Button
@@ -219,7 +211,7 @@ const AppearanceQuickPopover = dynamic(loadAppearanceQuickPopover, { ssr: false 
 function LazyAppearanceQuickPopover({
   onOpenAppearanceGuide,
 }: {
-  onOpenAppearanceGuide?: () => void
+  onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
 }) {
   "use memo"
   const [requested, setRequested] = useState(false)
@@ -271,15 +263,10 @@ interface NavigationToolbarProps {
   visibleSiteCount: number
   onToggleSelectMode: () => void
   onSelectAllVisible: () => void
-  todayBadge?: {
-    todayCount: number
-    urgentCount: number
-    countdownLabel: string | null
-  }
   pinnedWidgetCount?: number
   onOpenTodayCenter?: () => void
   onOpenWidgetBox?: () => void
-  onOpenAppearanceGuide?: () => void
+  onOpenAppearanceGuide?: (tab?: 'appearance' | 'guide') => void
   onToggleDiyLayout?: () => void
   onPrefetchDiyChunks?: () => void
   isEditingLayout?: boolean
@@ -289,19 +276,6 @@ interface NavigationToolbarProps {
   embedded?: boolean
   /** 当前聚焦的分类/子分类名称：动态融入全局搜索占位词，消除分类条第二个放大镜 */
   focusedCategoryTitle?: string | null
-}
-
-/**
- * 移动端顶栏品牌短名（与 sidebar.tsx 同口径）：去掉「网址」「大全」等长尾后缀，
- * 避免 390px 顶栏把「山羊胡网址导航大全」截成「山羊胡网...」。
- */
-function shortToolbarBrandName(full?: string): string {
-  const name = (full || '').trim()
-  if (!name) return '山羊胡导航'
-  if (name.length <= 6) return name
-  const trimmed = name.replace(/网址/g, '').replace(/大全/g, '').trim()
-  if (!trimmed) return name
-  return trimmed.length > 6 ? trimmed.slice(0, 6) : trimmed
 }
 
 // P0-2：包 memo——父组件回调已全部 useCallback 化，浅比较才能生效。
@@ -316,8 +290,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   visibleSiteCount,
   onToggleSelectMode,
   onSelectAllVisible,
-  todayBadge,
-  pinnedWidgetCount = 0,
+  pinnedWidgetCount: _pinnedWidgetCount = 0,
   onOpenTodayCenter,
   onOpenWidgetBox,
   onOpenAppearanceGuide,
@@ -332,7 +305,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
   const searchPlaceholder = focusedCategoryTitle
     ? `在「${focusedCategoryTitle}」中搜索，或按 Tab 搜全站…`
     : '搜索站点、标签或拼音…'
-  const hasTodayAlert = Boolean(todayBadge && (todayBadge.urgentCount > 0 || todayBadge.todayCount > 0))
   const { resolvedTheme, setTheme } = useTheme()
   // 移动端顶栏（2026-12-04 修订 P0-6）：<640 时搜索收为 40×40 图标钮，点开后搜索框占满整行
   // （工具钮暂时让位）。工具行在移动端独占第二行（见下方宽度账）——P0-6 的单行横滑
@@ -360,6 +332,22 @@ export const NavigationToolbar = memo(function NavigationToolbar({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mobileSearchOpen])
+  // 「更多」菜单受控开合（2026-12-13 CI 定性）：外观浮层/展示面板嵌在菜单内，
+  // Radix 层栈里嵌套层交互不关闭下层菜单——外观 CTA 打开向导小窗、展示面板
+  // 选完骨架后，模态菜单仍残留打开并 aria-hidden 整页（工作台标题/胶囊按钮
+  // 在无障碍树里消失、焦点被菜单陷阱夺回）。故打开向导小窗前先关菜单；
+  // 展示面板关闭后关菜单并把焦点归还「更多」按钮（面板触发器随菜单卸载）。
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreButtonRef = useRef<HTMLButtonElement | null>(null)
+  const handleOpenAppearanceGuide = (tab?: 'appearance' | 'guide') => {
+    setMoreOpen(false)
+    onOpenAppearanceGuide?.(tab)
+  }
+  const handleDisplayPanelOpenChange = (open: boolean) => {
+    if (open) return
+    setMoreOpen(false)
+    requestAnimationFrame(() => moreButtonRef.current?.focus())
+  }
   const openMobileSearch = () => {
     setMobileSearchOpen(true)
     // 面板是懒加载块：展开后连发两次聚焦事件（立即 + 350ms 后），覆盖 chunk 未就绪的一帧；
@@ -386,13 +374,13 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               : 'shrink-0 sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
           )}
         >
-          {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏显示完整短名不截断） */}
+          {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏此前无品牌露出） */}
           {!mobileSearchOpen ? (
             <span
-              title={siteConfig.basic.title || '山羊胡导航'}
-              className="max-w-[120px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
+              className="max-w-[96px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
+              title={siteConfig.basic.title || '山羊胡网'}
             >
-              {shortToolbarBrandName(siteConfig.basic.title)}
+              {(siteConfig.basic.title || '山羊胡网').replace(/网址|大全/g, '').slice(0, 6) || '山羊胡网'}
             </span>
           ) : null}
           {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}
@@ -408,7 +396,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             </button>
           ) : null}
           <div className={cn('min-w-0 flex-1', mobileSearchOpen ? 'block' : 'hidden sm:block')}>
-            {/* 山羊胡三合一融合检索引擎（全站检索 × AI 找站 × 找相似；聚焦单分类时动态透出分类作用域） */}
+            {/* 山羊胡三合一融合检索引擎（全站检索 × AI 找站 × 找相似） */}
             <LazySearchPalette
               siteConfig={siteConfig}
               placeholder={searchPlaceholder}
@@ -426,10 +414,6 @@ export const NavigationToolbar = memo(function NavigationToolbar({
               <X className="h-4.5 w-4.5" aria-hidden />
             </button>
           ) : null}
-          {/* 网址展示风格自由切换（7 大主流模式）：移动端搜索展开时让位给搜索框 */}
-          <span className={cn(mobileSearchOpen && 'max-sm:hidden')}>
-            <LazySiteDisplayModeSwitcher />
-          </span>
           {/* 极简统一筛选下拉（网络直连 + 开源免费/免登录/原生中文合一）：md+ 顶栏常驻，移动端收敛在胶囊行避免 360px 顶栏溢出 */}
           <HomeFilterDropdown className="hidden md:inline-flex" />
         </div>
@@ -439,7 +423,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             7×44 + 6×2 = 320px ≤ 336px（360 档内容宽），全可见零溢出；桌面端仅保留 7 组核心控台。 */}
         <div
           className={cn(
-            'max-sm:w-full sm:shrink-0',
+            'max-sm:w-full min-[480px]:max-sm:w-auto sm:shrink-0',
             mobileSearchOpen && 'max-sm:hidden',
           )}
         >
@@ -454,58 +438,44 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           )}
         >
           <div data-testid="toolbar-button-row" className="shrink-0 flex items-center gap-0.5 sm:gap-1.5">
-            {/* 📅 效率三合一入口（今日中心 + 桌面小组件盒 + 极客微工具箱统一收纳） */}
-            {onOpenTodayCenter ? (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onOpenTodayCenter}
-                className="relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors min-[1536px]:w-auto min-[1536px]:flex-row min-[1536px]:gap-1.5 min-[1536px]:px-2.5"
-                title={
-                  todayBadge?.countdownLabel
-                    ? `今日与效率中心（${todayBadge.countdownLabel} · 含桌面微件与微工具 T）`
-                    : '今日与效率中心：专注、简报、考试、桌面微件与极客微工具 (T)'
-                }
-                aria-label="打开今日中心小窗"
-              >
-                <CalendarDays className="h-4 w-4 shrink-0" />
-                <span className="hidden whitespace-nowrap text-[10px] leading-none sm:text-xs min-[1536px]:inline">
-                  {todayBadge && todayBadge.todayCount > 0 ? `今日 ${todayBadge.todayCount} 项` : '今日效率'}
-                </span>
-                {hasTodayAlert ? (
-                  <span
-                    aria-hidden="true"
-                    className={
-                      todayBadge && todayBadge.urgentCount > 0
-                        ? 'absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-background'
-                        : 'absolute right-2 top-2 h-2 w-2 rounded-full bg-primary ring-2 ring-background'
-                    }
-                  />
-                ) : pinnedWidgetCount > 0 ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute right-2 top-2 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-background"
-                  />
-                ) : null}
-              </Button>
-            ) : null}
 
             {/* 🧭 探索矩阵（2 列分组网格大菜单，与侧栏唯一收口，零超长滚动） */}
-            <DropdownMenu>
+            {/* modal=false（2026-12-13 探针实证）：模态菜单的 scroll-lock
+                给 body 加 overflow:hidden，吸顶 header 的 sticky 随之失效
+                ——页面滚到 900px 点「更多」，header 从 y=0 跳到 y=-900，
+                菜单锚定触发器跟到 y=-846 沉到视口上方不可见不可点
+                （display-mode scroll-anchor CI 红根因，用户滚动后开菜单
+                同样中招）。非模态不锁滚动、sticky 不失效；嵌套层
+                （外观/字号/展示面板的 Popover portal）在菜单 DOM 之外，
+                交互会被判「菜单外」而关菜单、连带卸载面板触发器，故
+                onInteractOutside 对 popper 浮层内的交互放行不关。 */}
+            <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen} modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
+                  ref={moreButtonRef}
                   variant="ghost"
                   size="icon"
                   className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
-                  title="探索矩阵与全站导航"
-                  aria-label="探索矩阵与导航工具箱"
+                  title="更多"
+                  aria-label="更多"
                 >
-                  <Compass className="h-4 w-4" />
+                  <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
+              {/* 限高滚动：360px 单列时菜单全高超视口（发现/生态两列纵排 +
+                  快捷动作 + 外观行），不限高则底部「多选模式/外观与阅读」
+                  沉到视口外且无滚动可达（2026-12-13 CI E2E 三分片同红
+                  toolbar-360-overflow 多选例）。max-h 按 dvh 留顶栏余量，
+                  overflow-y-auto 覆盖 ui 默认 overflow-hidden。 */}
               <DropdownMenuContent
                 align="end"
-                className="w-[min(460px,calc(100vw-1.5rem))] p-2.5 bg-popover text-popover-foreground border border-border shadow-2xl ring-1 ring-black/5 dark:ring-white/10"
+                onInteractOutside={(event) => {
+                  const target = event.detail.originalEvent.target as HTMLElement | null
+                  if (target?.closest('[data-radix-popper-content-wrapper]')) {
+                    event.preventDefault()
+                  }
+                }}
+                className="w-[min(460px,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain p-2.5 bg-popover text-popover-foreground border border-border shadow-2xl ring-1 ring-black/5 dark:ring-white/10"
               >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {/* 左列：发现与认知 */}
@@ -514,7 +484,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       发现与认知矩阵
                     </DropdownMenuLabel>
                     <DropdownMenuItem asChild>
-                      <Link href="/similar" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/similar" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Radar className="h-4 w-4 text-primary shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">相似网站发现</span>
@@ -523,7 +493,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/hot" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/hot" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Flame className="h-4 w-4 text-pinned shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">热度趋势榜</span>
@@ -532,7 +502,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/graph" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/graph" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Network className="h-4 w-4 text-pink-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">技术生态图谱</span>
@@ -541,22 +511,13 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/algorithms" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <Cpu className="h-4 w-4 text-cyan-500 shrink-0" />
-                        <div className="min-w-0 flex flex-col">
-                          <span className="font-medium text-foreground">前沿算法实验室</span>
-                          <span className="truncate text-[11px] text-muted-foreground">LinUCB / 双曲 / E2EE</span>
-                        </div>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/collections" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/collections" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Layers className="h-4 w-4 text-violet-500 shrink-0" />
                         <span className="font-medium text-foreground">精选专题合集</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/tags" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/tags" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Tags className="h-4 w-4 text-indigo-500 shrink-0" />
                         <span className="font-medium text-foreground">全景标签云</span>
                       </Link>
@@ -569,7 +530,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       每日回访与社区生态
                     </DropdownMenuLabel>
                     <DropdownMenuItem asChild>
-                      <Link href="/drama" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/drama" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Clapperboard className="h-4 w-4 text-rose-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">短剧专区</span>
@@ -578,25 +539,16 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/brief" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/brief" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Newspaper className="h-4 w-4 text-sky-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
-                          <span className="font-medium text-foreground">每日简报</span>
-                          <span className="truncate text-[11px] text-muted-foreground">全网热点一页读完</span>
+                          <span className="font-medium text-foreground">今日简报/快讯</span>
+                          <span className="truncate text-[11px] text-muted-foreground">快讯与全网热点一页读完</span>
                         </div>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/exam" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <GraduationCap className="h-4 w-4 text-violet-500 shrink-0" />
-                        <div className="min-w-0 flex flex-col">
-                          <span className="font-medium text-foreground">考试日历</span>
-                          <span className="truncate text-[11px] text-muted-foreground">备考节点与倒计时</span>
-                        </div>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/marketplace" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/marketplace" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <Store className="h-4 w-4 text-rose-500 shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">插件市场</span>
@@ -605,13 +557,13 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/custom" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/custom" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <LayoutGrid className="h-4 w-4 text-emerald-500 shrink-0" />
                         <span className="font-medium text-foreground">模块化工作台</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href="/videos" prefetch={false} className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <Link href="/videos" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                         <MonitorPlay className="h-4 w-4 text-blue-500 shrink-0" />
                         <span className="font-medium text-foreground">视频教程导航</span>
                       </Link>
@@ -623,6 +575,22 @@ export const NavigationToolbar = memo(function NavigationToolbar({
 
                 {/* 底部快捷动作区（工具 / 书签 / 投稿 / 移动端专属项） */}
                 <div className="grid grid-cols-2 gap-1">
+                  {onOpenTodayCenter ? (
+                    <DropdownMenuItem onClick={() => onOpenTodayCenter()} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <CalendarDays className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                      <span className="font-medium text-foreground truncate">今日与效率</span>
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem onClick={() => onToggleSelectMode()} aria-pressed={selectionMode} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <CheckSquare className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span className="font-medium text-foreground truncate">{selectionMode ? `退出多选（已选 ${selectedIds.length}）` : '多选模式 (M)'}</span>
+                  </DropdownMenuItem>
+                  {selectionMode ? (
+                    <DropdownMenuItem onClick={() => onSelectAllVisible()} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                      <ListChecks className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <span className="font-medium text-foreground truncate">{summarizeSelection(selectedIds, visibleSiteCount)}</span>
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem onClick={() => onOpenTools()} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                     <Wrench className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                     <span className="font-medium text-foreground truncate">微工具箱 (T)</span>
@@ -638,34 +606,24 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     <span className="font-medium text-foreground truncate">快捷键指南 (?)</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/import" prefetch={false} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/import" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Upload className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">导入浏览器书签</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/submit" prefetch={false} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/submit" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Send className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">投稿收录网站</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/preferences" prefetch={false} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                    <Link href="/me/settings#profile" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                       <Sparkles className="h-3.5 w-3.5 text-violet-500 shrink-0" />
                       <span className="font-medium text-foreground truncate">个性化偏好</span>
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onToggleSelectMode()} aria-pressed={selectionMode} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent min-[1440px]:hidden">
-                    <CheckSquare className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span className="font-medium text-foreground truncate">多选模式 (M)</span>
-                  </DropdownMenuItem>
-                  {onToggleDiyLayout ? (
-                    <DropdownMenuItem onClick={() => onToggleDiyLayout()} className="hidden md:flex lg:hidden items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                      <SlidersHorizontal className="h-3.5 w-3.5 text-primary shrink-0" />
-                      <span className="font-medium text-foreground truncate">DIY 排版（桌面端体验更佳）</span>
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent sm:hidden">
+                  <DropdownMenuItem onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                     {resolvedTheme === 'dark' ? (
                       <Moon className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
                     ) : (
@@ -685,85 +643,29 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </Link>
                   </DropdownMenuItem>
                 </div>
+                <DropdownMenuSeparator className="my-2" />
+                {/* 方案 C：主题/字号/展示模式收进「更多」，顶栏只留用户中心 + DIY + 更多 */}
+                <div className="flex items-center gap-1 px-1">
+                  <span className="px-1 text-xs font-medium text-foreground">外观与阅读</span>
+                  <LazyAppearanceQuickPopover onOpenAppearanceGuide={handleOpenAppearanceGuide} />
+                  <FontSizeToggle />
+                  <LazySiteDisplayModeSwitcher onOpenChange={handleDisplayPanelOpenChange} />
+                </div>
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* 🔥 热榜直达（M-02）：首屏/顶栏可见入口。原入口只在探索下拉与页脚——
-                首页 2 个 /hot 链接其一 0×0、其一在约 57k px 页底，首屏无“热榜”字样；
-                手机底部 tab 按 mobile-touch-targets 锁死不放热榜，故入口放顶栏。
-                宽度账：移动端行内 7×44 + 6×2 = 320px ≤ 336px（360px 档），仍在预算内。 */}
-            <Button
-              asChild
-              variant="ghost"
-              className="relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors min-[1440px]:w-auto min-[1440px]:flex-row min-[1440px]:gap-1.5 min-[1440px]:px-2.5"
-              title="热榜：全站高频与新品趋势"
-              aria-label="热榜"
-            >
-              <Link href="/hot">
-                <Flame className="h-4 w-4 shrink-0 text-amber-500" aria-hidden />
-                <span className="text-center text-[10px] leading-none whitespace-nowrap tracking-tight sm:hidden min-[1440px]:inline min-[1440px]:text-xs min-[1440px]:tracking-normal">
-                  热榜
-                </span>
-              </Link>
-            </Button>
 
             <Button
               asChild
               variant="ghost"
               size="icon"
-              className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 hidden md:inline-flex"
+              className="h-11 w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 inline-flex"
             >
               <Link href="/me" title="用户中心" aria-label="用户中心">
                 <User className="h-4 w-4" />
               </Link>
             </Button>
 
-            {/* 多选模式（Priority+ P2：宽屏 >=1440px 常驻，13 寸本与平板端收纳进「更多工具」下拉菜单） */}
-            <IconTip label={selectionMode ? '退出多选模式（M）' : '多选模式：批量导出 / 复制 / 置顶（M）'}>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  'relative h-11 w-11 rounded-lg transition-colors hidden min-[1440px]:inline-flex',
-                  selectionMode
-                    ? 'text-primary bg-primary/10'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
-                )}
-                onClick={onToggleSelectMode}
-                aria-pressed={selectionMode}
-                aria-label="多选模式"
-              >
-                <CheckSquare className="h-4 w-4" />
-                {selectionMode && selectedIds.length > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-xs leading-4 font-mono">
-                    {selectedIds.length}
-                  </span>
-                )}
-              </Button>
-            </IconTip>
-
-            {selectionMode && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="hidden h-9 w-auto gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:inline-flex"
-                onClick={onSelectAllVisible}
-                title={summarizeSelection(selectedIds, visibleSiteCount) + '（点击全选当前可见站点）'}
-              >
-                <ListChecks className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">{summarizeSelection(selectedIds, visibleSiteCount)}</span>
-              </Button>
-            )}
-
-            <div className="h-4 w-px bg-border/60 mx-1 hidden lg:block" />
-
-            {/* 移动端 <sm 保留独立一键 AA 字号放大（A13 长辈刚需）；桌面端收敛进右侧「外观与阅读」浮层 */}
-            <div className="inline-flex sm:hidden">
-              <FontSizeToggle />
-            </div>
-
-            {/* 🎨 外观与阅读紧凑聚合浮层（整合字号 / 高对比 / 深浅主题 / 长辈模式 / 卡片密度） */}
-            <LazyAppearanceQuickPopover onOpenAppearanceGuide={onOpenAppearanceGuide} />
 
             {/* DIY 排版一键直达开关（点击即进入/退出自由画布编辑态，悬停预热编辑包，无需再进二级弹窗找开关） */}
             {(onToggleDiyLayout || onOpenAppearanceGuide) ? (
@@ -784,7 +686,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   }
                 }}
                 className={cn(
-                  'relative flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5 md:hidden lg:inline-flex',
+                  'relative flex h-11 w-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5',
                   isEditingLayout
                     ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-semibold'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',

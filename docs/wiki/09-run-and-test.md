@@ -77,7 +77,7 @@ docker compose --profile standard up -d                  # PostgreSQL + pgvector
 NAVHUB_MCP_TOKEN=xxx docker compose --profile mcp up -d  # 追加 MCP HTTP
 ```
 
-根目录保留了一份历史简版 `docker-compose.yml`（已标记 Deprecated，请统一使用 `docker/docker-compose.yml`）。详细配置见 [08-extensions-scripts-docker.md](./08-extensions-scripts-docker.md)。
+根目录保留了一份历史简版 `docker-compose.yml`（已标记 Deprecated，请统一使用 `docker/docker-compose.yml`）。详细配置见 [08-scripts-docker.md](./08-scripts-docker.md)。
 
 ## 4. MCP 接入
 
@@ -420,7 +420,7 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 
 > 本节由 `node scripts/gen-job-kind-matrix.mjs` 从代码生成，勿手写；校验 `node scripts/gen-job-kind-matrix.mjs --check`。
 > 事实源：`apps/api/src/jobs.ts`（JOB_KINDS / DEFAULT_CRON_SCHEDULES / DEFAULT_SCHEDULES / MANUAL_ONLY_KINDS）与 `apps/web-overlay/src/app/admin/jobs/page.tsx`（KIND_CONFIG）。
-> 生成时点 HEAD `a7ebd8b41`：JOB_KINDS **29** 项；KIND_CONFIG 真实 kind **26** 项（STATUS_MAP 的 7 个状态名已排除）；无 UI 入口 **3** 项。
+> 生成时点 HEAD `bbb9aacf3`：JOB_KINDS **31** 项；KIND_CONFIG 真实 kind **26** 项（STATUS_MAP 的 7 个状态名已排除）；无 UI 入口 **5** 项。
 > `POST /api/jobs` 的入队 scope 见 `apps/api/src/jobs.ts` 的 `jobEnqueueScope()`（backup_restore / purge_trash 为 admin，data_retention apply:true 提级 admin，其余 write）；MCP `run_job` 一律 admin。
 
 | # | kind | 手动触发入口 | 触发路径 | 调度档位（cron / intervalMs） |
@@ -443,19 +443,21 @@ pnpm --filter @navhub/api start:ts && curl http://localhost:8787/api/health
 | 16 | `drama_update_check` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
 | 17 | `drama_calendar_refresh` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
 | 18 | `drama_rankings_refresh` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 19 | `plugin_url_health` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 20 | `mcp_audit_reconciliation` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY5AM` / 1 天 |
-| 21 | `plugin_seed_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
-| 22 | `plugin_tap_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
-| 23 | `screenshot_capture` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 24 | `favorite_ask_backfill` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
-| 25 | `crawl_moderate` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
-| 26 | `search_ctr_aggregate` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
-| 27 | `plugin_audit` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
-| 28 | `tap_sync` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
-| 29 | `crawl_fetch` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 19 | `drama_unified_refresh` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 20 | `plugin_url_health` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 21 | `mcp_audit_reconciliation` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY5AM` / 1 天 |
+| 22 | `plugin_seed_sync` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
+| 23 | `plugin_tap_sync` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin）；`MANUAL_ONLY_KINDS` 禁止自动排期 | `MANUAL` / 不进 DEFAULT_CRON_SCHEDULES |
+| 24 | `screenshot_capture` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 25 | `favorite_ask_backfill` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
+| 26 | `crawl_moderate` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 27 | `crawl_sources` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 28 | `search_ctr_aggregate` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
+| 29 | `plugin_audit` | ❌ 无 UI 入口 | 仅 `POST /api/jobs` 或 MCP `run_job`（admin） | `NOT_SCHEDULED` / 不进 DEFAULT_CRON_SCHEDULES |
+| 30 | `tap_sync` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `DAILY` / 1 天 |
+| 31 | `crawl_fetch` | ✅ admin/jobs 按钮 | admin/jobs 触发 → `POST /api/hub/jobs` → `POST /api/jobs`；亦可 MCP `run_job`（admin） | `HOURLY` / 1 小时 |
 
-无 UI 入口的 3 项（由代码比对得出，不是手写清单）：`plugin_seed_sync`、`plugin_tap_sync`、`crawl_moderate`。
+无 UI 入口的 5 项（由代码比对得出，不是手写清单）：`plugin_tap_sync`、`favorite_ask_backfill`、`crawl_moderate`、`crawl_sources`、`plugin_audit`。
 <!-- END JOB KIND MATRIX -->
 
 ## 9. 相关文档

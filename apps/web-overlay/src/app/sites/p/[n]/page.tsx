@@ -1,6 +1,21 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
+import { connection } from 'next/server'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。
+//
+// 本页是 connection() 禁令的唯一例外：本页唯一的 404 情形是页码语法
+// 非法，proxy 在渲染前已拦截回真 404，页面级流式壳冲不掉它；而
+// generateStaticParams 预渲染 p/2 会执行 loadSitesPage，'use cache'
+// 内的取数抛错（A-01 失败不进缓存）在无中枢的 CI 构建期被记为预渲染
+// 失败（build8 实测）。connection() 把本页标为逐请求动态跳过预渲染，
+// 运行时数据仍走 60s Data Cache；归一 308 在此形态下实测可达
+//（matrix1：/sites/p/1 → 308）。
+export const instant = false
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { parsePageSegment } from '@/lib/seo/page-segment'
 import {
   SitesDirectory,
   loadSitesPage,
@@ -35,20 +50,15 @@ type PageProps = {
   params: Promise<{ n: string }>
 }
 
-// 解析分页段：仅接受正整数，否则返回 null（走 404）。
-function parsePageSegment(raw: string | undefined): number | null {
-  const value = (raw ?? '').trim()
-  if (!/^[1-9][0-9]*$/.test(value)) return null
-  const n = Number.parseInt(value, 10)
-  return Number.isSafeInteger(n) ? n : null
-}
-
 /**
  * 站点目录分页元信息：canonical 永远指向最终留 200 的 URL。
  *
  * 数据来源：loadSitesPage（全量目录）；分页不收录。
  */
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  // 逐请求动态（见文件头例外说明）：预渲染期不执行目录取数
+  await connection()
+
   const { n } = await params
   const requested = parsePageSegment(n)
   if (requested === null) notFound()
@@ -74,6 +84,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  * 数据来源：loadSitesPage（全量目录）。
  */
 export default async function SitesDirectoryPaged({ params }: PageProps) {
+  // 逐请求动态（见文件头例外说明）：预渲染期不执行目录取数
+  await connection()
+
   const { n } = await params
   const requested = parsePageSegment(n)
   if (requested === null) notFound()

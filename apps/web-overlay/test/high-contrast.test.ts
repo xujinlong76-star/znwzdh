@@ -349,8 +349,9 @@ describe("高对比开关接线（源码守卫：组件需 DOM，无法挂载，
   const toggle = readFileSync(join(ROOT, "src/components/high-contrast-toggle.tsx"), "utf8");
 
   it("挂载读 localStorage、点按取反并写回、状态驱动 aria-pressed 与文案", () => {
-    expect(toggle).toContain("setOn(loadHighContrast(window.localStorage))");
-    expect(toggle).toContain("setOn(setHighContrast(!on, window.localStorage))");
+    // §4.2 收敛后存储经统一层探测（getBrowserStorage），断言按新行为改写、意图不变
+    expect(toggle).toContain("setOn(loadHighContrast(getBrowserStorage()))");
+    expect(toggle).toContain("setOn(setHighContrast(!on, getBrowserStorage()))");
     expect(toggle).toContain("onClick={toggle}");
     expect(toggle).toContain("aria-pressed={on}");
     expect(toggle).toContain("aria-label={");
@@ -422,7 +423,7 @@ describe("工具栏挂载（源码守卫）：2026-11-24 外观与阅读聚合�
     expect(popover).toContain('aria-label="打开外观与阅读设置"');
   });
 
-  it("移动端探索菜单仍保留 <sm 可见的「切换深色 / 浅色」条目，setTheme 三元式与 ModeToggle 一致", () => {
+  it("「更多」菜单全尺寸保留「切换深色 / 浅色」条目（方案 C），setTheme 三元式与 ModeToggle 一致", () => {
     expect(toolbar).toContain("import { useTheme } from '@/components/theme-provider'");
     expect(toolbar).toContain("const { resolvedTheme, setTheme } = useTheme()");
     expect(toolbar).toContain("setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')");
@@ -431,11 +432,14 @@ describe("工具栏挂载（源码守卫）：2026-11-24 外观与阅读聚合�
     expect(toolbar).toContain("Moon,");
     expect(toolbar).toContain("resolvedTheme === 'dark' ? (");
     const themeAt = toolbar.indexOf("切换深色 / 浅色</span>");
-    const selectAt = toolbar.indexOf("多选模式 (M)</span>");
+    const selectAt = toolbar.indexOf("'多选模式 (M)'");
+    expect(selectAt).toBeGreaterThan(-1);
     expect(themeAt).toBeGreaterThan(selectAt);
     const itemStart = toolbar.lastIndexOf("<DropdownMenuItem", themeAt);
-    const itemChunk = toolbar.slice(itemStart, themeAt + 200);
-    expect(itemChunk).toContain("sm:hidden");
+    const itemChunk = toolbar.slice(itemStart, toolbar.indexOf("</DropdownMenuItem>", themeAt));
+    // 方案 C：主题条目不再 <sm 专属，全尺寸可见（顶栏已无直达主题钮）
+    expect(itemChunk).not.toContain("sm:hidden");
+    expect(itemChunk).not.toContain("hidden");
   });
 
   it("360/390 宽度账：融合后移动端固定 7 钮 320px ≤ 336px，不留过期文字", () => {

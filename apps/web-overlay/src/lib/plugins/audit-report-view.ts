@@ -1,4 +1,4 @@
-import type { HubPluginAuditReport } from '@/lib/navhub-api'
+import type { HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
 
 /**
  * AI 严审弹窗的视图模型：把审计报告翻译成“能说什么、不能说什么”。
@@ -25,8 +25,9 @@ export const AUDIT_LEVEL_LABELS: Record<AuditLevel, { label: string; tone: Audit
  * @returns 标签与语气
  */
 export function auditLevelLabel(level: string): { label: string; tone: AuditLevelTone } {
+  const labels = AUDIT_LEVEL_LABELS as Record<string, { label: string; tone: AuditLevelTone }>
   return (
-    (AUDIT_LEVEL_LABELS as Record<string, { label: string; tone: AuditLevelTone }>)[level] ?? {
+    (Object.hasOwn(labels, level) ? labels[level] : undefined) ?? {
       label: '未评级',
       tone: 'warn',
     }

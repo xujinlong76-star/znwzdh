@@ -7,8 +7,7 @@
  *   2. 宽松间距（<html data-elder-mode="on">，globals.css 按 spacious 同值
  *      覆盖密度变量，不碰用户存的密度偏好，关闭即还原）；
  *   3. 44px 最小触控目标（同上，CSS 限定主内容与导航内的控件）；
- *   4. 隐藏连胜条（StreakBar 本来就按 xlarge 档隐藏；本模块发事件让它在
- *      不刷新页面的情况下即时重判）。
+ *   4. 切换时发事件，让监听字号/适老状态的组件在不刷新页面的情况下即时重判。
  *
  * 只存本机 localStorage（与字号、密度同一纪律，不进账号同步）：
  * 开启时记住此前的字号档，关闭时还原——不开长辈模式的人不受任何影响。
@@ -29,6 +28,8 @@ import {
   parseFontSizeLevel,
   type FontSizeLevel,
 } from './font-size'
+import { getBrowserStorage, prepaintRead, readRaw, writeRaw } from './browser-storage'
+
 
 export const ELDER_MODE_STORAGE_KEY = 'navhub.elderMode.v1'
 
@@ -65,7 +66,7 @@ function parseRecord(raw: string | null): ElderModeRecord {
 export function loadElderMode(storage: Storage | null): boolean {
   if (!storage) return false
   try {
-    return parseRecord(storage.getItem(ELDER_MODE_STORAGE_KEY)).on
+    return parseRecord(readRaw(ELDER_MODE_STORAGE_KEY, storage)).on
   } catch {
     return false
   }
@@ -75,7 +76,7 @@ export function loadElderMode(storage: Storage | null): boolean {
 function readRecord(storage: Storage | null): ElderModeRecord {
   if (!storage) return { on: false }
   try {
-    return parseRecord(storage.getItem(ELDER_MODE_STORAGE_KEY))
+    return parseRecord(readRaw(ELDER_MODE_STORAGE_KEY, storage))
   } catch {
     return { on: false }
   }
@@ -85,7 +86,7 @@ function readRecord(storage: Storage | null): ElderModeRecord {
 function writeRecord(storage: Storage | null, record: ElderModeRecord): void {
   if (!storage) return
   try {
-    storage.setItem(ELDER_MODE_STORAGE_KEY, JSON.stringify(record))
+    writeRaw(ELDER_MODE_STORAGE_KEY, JSON.stringify(record), storage)
   } catch {
     /* 写不进本机存储时本次会话内仍生效 */
   }
@@ -107,10 +108,10 @@ export function applyElderMode(on: boolean, root: HTMLElement | null): void {
  * 不覆盖记住的档位，避免把特大字本身记成「开启前档位」）；关闭：还原
  * 记住的字号（没记住过就回标准档），但开着期间用户手动改过字号时以
  * 当前档为准（见文件头注释），不让关闭动作丢掉那次手动改档。
- * 调用后发事件，StreakBar 等监听者即时重判。
+ * 调用后发事件，监听者即时重判。
  */
 export function setElderMode(on: boolean, storage: Storage | null = null): boolean {
-  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : null)
+  const store = storage ?? (typeof window !== 'undefined' ? getBrowserStorage() : null)
   const prev = readRecord(store)
   if (on) {
     // 已开着时重复开启：当前档就是特大字，照旧记会把 prevFontSize 写成
@@ -118,7 +119,7 @@ export function setElderMode(on: boolean, storage: Storage | null = null): boole
     const prevFontSize = prev.on && prev.prevFontSize ? prev.prevFontSize : loadFontSizeLevel(store)
     writeRecord(store, { on: true, prevFontSize })
     try {
-      store?.setItem(FONT_SIZE_STORAGE_KEY, 'xlarge')
+      writeRaw(FONT_SIZE_STORAGE_KEY, 'xlarge', store)
     } catch {
       /* 见 writeRecord */
     }
@@ -130,7 +131,7 @@ export function setElderMode(on: boolean, storage: Storage | null = null): boole
     const restore = current !== 'xlarge' ? current : (prev.prevFontSize ?? 'standard')
     writeRecord(store, { on: false, prevFontSize: restore })
     try {
-      store?.setItem(FONT_SIZE_STORAGE_KEY, restore)
+      writeRaw(FONT_SIZE_STORAGE_KEY, restore, store)
     } catch {
       /* 见 writeRecord */
     }
@@ -147,7 +148,7 @@ export function setElderMode(on: boolean, storage: Storage | null = null): boole
 export const ELDER_MODE_PREPAINT_SCRIPT = [
   '(function(){',
   'try{',
-  `var raw=localStorage.getItem(${JSON.stringify(ELDER_MODE_STORAGE_KEY)});`,
+  `var raw=${prepaintRead(ELDER_MODE_STORAGE_KEY)};`,
   'var on=false;',
   'try{on=!!(raw&&JSON.parse(raw).on);}catch(e){on=raw===\'true\';}',
   'if(on){',

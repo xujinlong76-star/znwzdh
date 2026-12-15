@@ -2,15 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
-import {
-  installPlugin,
-  rollbackPlugin,
-  fetchPluginDetail,
-  fetchPluginVersions,
-  fetchPluginVersionDetail,
-  type HubPluginVersionItem,
-  type HubPluginVersionDetail,
-} from '@/lib/navhub-api'
+import { installPlugin, rollbackPlugin, fetchPluginDetail, fetchPluginVersions, fetchPluginVersionDetail, type HubPluginVersionItem, type HubPluginVersionDetail } from '@/lib/navhub-api/plugins';
 import { copyText } from '@/lib/clipboard'
 import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'

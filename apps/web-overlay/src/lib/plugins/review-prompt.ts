@@ -1,5 +1,7 @@
 import { safeHref } from '@/lib/safe-url'
 import { toast } from 'sonner'
+import { getBrowserStorage, readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /**
  * P1-5 邀评提示：安装成功后请用户「用过请评价」。
@@ -33,8 +35,8 @@ export function pluginReviewUrl(slug: string): string {
  */
 export function hasReviewPromptBeenShown(slug: string): boolean {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return false
-    return window.localStorage.getItem(reviewPromptStorageKey(slug)) === '1'
+    if (typeof window === 'undefined' || !getBrowserStorage()) return false
+    return readRaw(reviewPromptStorageKey(slug)) === '1'
   } catch {
     // localStorage 受限时不阻断安装流程，按「未提示过」处理
     return false
@@ -48,8 +50,8 @@ export function hasReviewPromptBeenShown(slug: string): boolean {
  */
 export function markReviewPromptShown(slug: string): void {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return
-    window.localStorage.setItem(reviewPromptStorageKey(slug), '1')
+    if (typeof window === 'undefined' || !getBrowserStorage()) return
+    writeRaw(reviewPromptStorageKey(slug), '1')
   } catch {
     // localStorage 受限时不阻断安装流程
   }

@@ -1,5 +1,11 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { loadPluginDetail } from '@/lib/server/plugin-detail'
 import { hubGet } from '@/lib/server/hub'
@@ -46,6 +52,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
+
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()
@@ -54,8 +61,9 @@ export async function generateMetadata({
   // P2-7：这里不得 notFound()。generateMetadata 里抛 notFound 会把整个
   // 文档渲染一起 abort——实测 curl 只拿到 dev 错误模板
   //（<template data-next-error-message="NEXT_HTTP_ERROR_FALLBACK;404">），
-  // 404 文案进不了 SSR HTML。状态码由页面渲染体的 notFound() 负责
-  //（'miss' 时抛，见下），这里只给一份通用元信息兜底：404 响应本身
+  // 404 文案进不了 SSR HTML。真 404 状态码由 proxy 存在性闸承担
+  // （lib/detail-gate.ts，渲染前判定），页面渲染体的 notFound() 只作
+  // 闸放行后的兜底（'miss' 时抛，见下），这里只给一份通用元信息兜底：404 响应本身
   // 不会被收录，标题无所谓；'failed' 同款兜底，不编造插件名。
   if (probe.status !== 'ok') {
     const canonical = `/marketplace/${encodeURIComponent(safeSlug)}`
@@ -102,6 +110,7 @@ export default async function PluginDetailPage({
 }: {
   params: Promise<{ slug: string }>
 }) {
+
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()

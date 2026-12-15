@@ -23,15 +23,14 @@ import type { OverviewPageData } from '@/components/overview/overview.types'
 import {
   buildOverviewPageData,
   formatShanghaiMinute,
-  readGrowthProfileSafe,
   readWorkspaceWidgetCount,
 } from '@/components/overview/overview-adapter'
 import { useMeOverview } from '@/hooks/use-me-overview'
 import type { MeOverview } from '@/lib/me-types'
 import { shouldUploadLocalSettingsFirst } from '@/lib/me-settings-save'
 import { normalizeUserSettings, readLocalUserSettings } from '@/lib/user-settings'
-import { GROWTH_UPDATED_EVENT, type GrowthProfile } from '@/lib/growth'
 import { readSearchAiMode } from '@/lib/search-ai-mode'
+import { onStorageChange } from '@/lib/browser-storage'
 
 interface SecurityExtras {
   activeDevices: number
@@ -79,7 +78,6 @@ export function MeOverviewView({
 }) {
   const { state, overview, reload } = useMeOverview({ initialOverview, initialAnonymous })
   const [userNullReloads, setUserNullReloads] = useState(0)
-  const [growth, setGrowth] = useState<GrowthProfile | null>(null)
   const [widgetsCount, setWidgetsCount] = useState(0)
   const [aiSearch, setAiSearch] = useState(false)
   const [security, setSecurity] = useState<SecurityExtras | null>(null)
@@ -129,21 +127,17 @@ export function MeOverviewView({
     return () => window.clearTimeout(timer)
   }, [awaitingUser, userNullReloads, triggerUserReload])
 
-  // 本机成长档案 + 工作台模块数 + AI 模式记忆：与 GrowthBanner 同一刷新范式
-  // （GROWTH_UPDATED_EVENT / storage / 工作台更新事件即时刷新）。
+  // 工作台模块数 + AI 模式记忆：storage / 工作台更新事件即时刷新。
   useEffect(() => {
     const refresh = () => {
-      setGrowth(readGrowthProfileSafe())
       setWidgetsCount(readWorkspaceWidgetCount())
       setAiSearch(readSearchAiMode())
     }
     refresh()
-    window.addEventListener(GROWTH_UPDATED_EVENT, refresh)
-    window.addEventListener('storage', refresh)
+    const offStorageChange = onStorageChange(refresh)
     window.addEventListener('navhub_workbench_updated', refresh)
     return () => {
-      window.removeEventListener(GROWTH_UPDATED_EVENT, refresh)
-      window.removeEventListener('storage', refresh)
+      offStorageChange()
       window.removeEventListener('navhub_workbench_updated', refresh)
     }
   }, [])
@@ -160,7 +154,6 @@ export function MeOverviewView({
     return () => {
       cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, overviewIdentity])
 
   // 正在等用户行出现（补取飞行中或等合并事件）：给壳内骨架，不挂旧 MeView，
@@ -174,14 +167,8 @@ export function MeOverviewView({
   }
 
   if (state === 'ready' && overview) {
-    // 安全附加数据未回落前先给壳内骨架，避免卡片数字闪 0。
-    if (security === null) {
-      return (
-        <AppUserCenterShell>
-          <SectionState variant="loading" rows={6} rowClassName="h-24" loadingLabel="正在加载用户中心" />
-        </AppUserCenterShell>
-      )
-    }
+    // 安全附加数据未回落时先按 null 渲染概览、回来再更新：此前整页等它，
+    // 两路 8s 超时把骨架拖成长时间不完成（2026-12-12 手机端实测）。
     // 有效偏好口径与 MeView 一致：云端 settings 与本机 settings 按
     // shouldUploadLocalSettingsFirst 取胜者。
     const effectiveSettings = (() => {
@@ -191,12 +178,11 @@ export function MeOverviewView({
     })()
     const data: OverviewPageData | null = buildOverviewPageData({
       overview,
-      growth,
       workspaceWidgetsCount: widgetsCount,
       aiSearchEnabled: aiSearch,
       themePreference: effectiveSettings.themePreference,
-      activeDevices: security.activeDevices,
-      lastBackupAt: security.lastBackupAt,
+      activeDevices: security?.activeDevices ?? 0,
+      lastBackupAt: security?.lastBackupAt ?? null,
     })
     if (data) return <OverviewPage data={data} />
     // user 为空的 ready 态（理论上不应出现）：回落到原有四态 UI，不谎称匿名。

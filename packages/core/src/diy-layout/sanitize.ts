@@ -89,23 +89,34 @@ export function validateAndCleanDIYConfig(raw: any): DIYSanitizeResult {
   if (raw.canvasBackground != null && !validCanvasBgs.includes(raw.canvasBackground)) {
     ledger.note(`画布背景「${String(raw.canvasBackground).slice(0, 32)}」不在支持列表，已回退 mesh`)
   }
+  // 与前端 apps/web-overlay/src/lib/safe-url.ts 的 safeHref 同口径（parity 测试钉住）：
+  // 控制字符一律拒绝——浏览器解析 URL 前会删掉 Tab/LF/CR，"/\t/evil.com" 删完就是
+  // 协议相对路径，校验的串与打开的串不是同一个；"//evil.com" 与反斜杠变体
+  // "/\\evil.com" 同样会被浏览器解析成站外地址，不能当站内路径放行；
+  // http(s) 绝对地址不带 userinfo（显示域名与真实域名不一致的钓鱼伪装）。
+  const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
   const isSafeWallpaper = (u: unknown): boolean => {
     if (typeof u !== 'string' || !u) return false;
-    if (u.startsWith('/') && !u.startsWith('//')) return true;
-    if (/^data:image\/(png|jpeg|webp);base64,/.test(u)) return u.length <= 4096;
+    if (CONTROL_CHARS.test(u)) return false;
+    const v = u.trim();
+    if (v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\')) return true;
+    if (/^data:image\/(png|jpeg|webp);base64,/.test(v)) return v.length <= 4096;
     try {
-      const parsed = new URL(u);
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      const parsed = new URL(v);
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.username && !parsed.password;
     } catch { return false; }
   };
   const isSafeHref = (h: unknown): boolean => {
     if (typeof h !== 'string' || !h) return false;
-    if (h.startsWith('/') && !h.startsWith('//')) return true;
+    if (CONTROL_CHARS.test(h)) return false;
+    const v = h.trim();
+    if (!v) return false;
+    if (v.startsWith('//') || v.startsWith('/\\')) return false;
+    // 站内路径 / 锚点 / 相对路径（与 safeHref 的 RELATIVE_PREFIXES 一致）
+    if (v.startsWith('/') || v.startsWith('#') || v.startsWith('./') || v.startsWith('../')) return true;
     try {
-      const parsed = new URL(h, 'https://navhub.local');
-      // 相对路径已在上分支返回；此处只放行 http/https 绝对地址
-      if (h.startsWith('http://') || h.startsWith('https://')) return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-      return false;
+      const parsed = new URL(v);
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && !parsed.username && !parsed.password;
     } catch { return false; }
   };
   const isSafeIcon = (ic: unknown): boolean => {

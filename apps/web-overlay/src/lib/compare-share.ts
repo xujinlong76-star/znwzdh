@@ -15,7 +15,7 @@
  * 出现即 400。
  */
 
-import { getApiToken, hubUrl } from '@/lib/navhub-api'
+import { getApiToken, hubUrl } from '@/lib/navhub-api/core';
 import { COMPARE_DIMENSION_LABELS } from '@/lib/compare'
 
 /** 可公开的对照字段（服务端白名单的浏览器侧镜像，默认全不选）。 */

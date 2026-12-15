@@ -15,13 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
-import {
-  fetchAuthorPlugins,
-  saveAuthorProfile,
-  type HubPluginAuthorResponse,
-  type HubPluginItem,
-  type PluginAuthorProfile,
-} from '@/lib/navhub-api'
+import { fetchAuthorPlugins, saveAuthorProfile, type HubPluginAuthorResponse, type HubPluginItem, type PluginAuthorProfile } from '@/lib/navhub-api/plugins';
 import { getIdentity } from '@/lib/identity'
 import { PluginCard, AuthorVerifiedBadge } from '@/components/plugins/plugin-card'
 import { safeHref } from '@/lib/safe-url'

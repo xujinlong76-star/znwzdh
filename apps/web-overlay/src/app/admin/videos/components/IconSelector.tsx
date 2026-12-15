@@ -20,7 +20,7 @@ export function IconSelector({ value, onChange }: IconSelectorProps) {
     const [open, setOpen] = React.useState(false)
     const [searchQuery, setSearchQuery] = React.useState("")
 
-    const SelectedIcon = value && navigationIcons[value as IconType]
+    const SelectedIcon = value && Object.hasOwn(navigationIcons, value)
         ? navigationIcons[value as IconType]
         : null
 

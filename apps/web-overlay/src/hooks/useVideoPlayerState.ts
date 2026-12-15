@@ -66,9 +66,12 @@ export function useVideoPlayerState({
       title: video.title,
       author: video.videoConfig?.author,
       cover: video.icon,
-      platform: (video.videoConfig?.type as 'bilibili' | 'youtube') || 'other',
+      platform:
+        video.videoConfig?.type === 'bilibili' || video.videoConfig?.type === 'youtube'
+          ? video.videoConfig.type
+          : 'other',
       timestampSec: resumeSec > 0 ? resumeSec : 0,
-      durationSec: video.videoConfig?.durationSec || 600
+      durationSec: video.videoConfig?.durationSec ?? 0
     })
   }, [video, refreshHistory])
 
@@ -77,7 +80,7 @@ export function useVideoPlayerState({
     if (typeof window === 'undefined' || !('mediaSession' in navigator) || !video) return
 
     const config = video.videoConfig
-    const author = config?.author || 'NavHub 开发者'
+    const author = config?.author || ''
     const artwork = video.icon
       ? [{ src: video.icon, sizes: '512x512', type: 'image/jpeg' }]
       : []

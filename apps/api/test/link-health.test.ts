@@ -235,7 +235,8 @@ describe("仓储故障容忍：巡检统计/读站/审计写失败不阻断处�
       const body = res.json();
       expect(body.summary.checkedSites).toBe(0);
       expect(body.summary.uncheckedSites).toBe(0);
-      expect(body.summary.coveragePct).toBe(100);
+      // 巡检基数未知（统计失败按 0 计）时覆盖率记 null，不报满分
+      expect(body.summary.coveragePct).toBeNull();
       expect(body.items.map((i: { siteId: string }) => i.siteId).sort()).toEqual([ids.broken, ids.failing].sort());
     } finally {
       repo.countSitesByPatrolState = original;
@@ -426,10 +427,10 @@ describe("鉴权模式 scope 门禁", () => {
       headers: { authorization: "Bearer admin-static-please-rotate" },
     });
     expect(asAdmin.statusCode).toBe(200);
-    // 鉴权实例是空库：无巡检基数时覆盖率按 100 计、清单为空
+    // 鉴权实例是空库：无巡检基数时覆盖率记 null（不报满分）、清单为空
     const empty = asAdmin.json();
     expect(empty.summary.totalSites).toBe(0);
-    expect(empty.summary.coveragePct).toBe(100);
+    expect(empty.summary.coveragePct).toBeNull();
     expect(empty.summary.lastPatrolAt).toBeNull();
     expect(empty.total).toBe(0);
     expect(empty.items).toEqual([]);

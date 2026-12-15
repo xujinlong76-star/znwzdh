@@ -59,16 +59,16 @@ describe('signinGithubPresentation 判定', () => {
 })
 
 describe('登录页直渲（未配置态）', () => {
-  it('只有管理员密码入口，无 GitHub 标签与内部配置字样，密码表单可用', async () => {
+  it('只有账号密码入口，无 GitHub 标签与内部配置字样，密码表单可用', async () => {
     const mod = await import('../src/app/auth/signin/page')
     const html = renderToStaticMarkup(mod.default())
     // 密码登录入口与表单在
-    expect(html).toContain('管理员密码')
-    expect(html).toContain('输入管理口令')
+    expect(html).toContain('账号密码')
+    expect(html).toContain('输入密码')
     // GitHub 入口整块不出现，品牌文案不提 GitHub
     expect(html).not.toContain('GitHub 账号')
     expect(html).not.toContain('GitHub 账号快捷登录')
-    expect(html).toContain('支持基于密码凭证与 API Token 的身份认证')
+    expect(html).toContain('使用账号密码登录，收藏与偏好随账号同步')
     // 内部配置细节不向用户暴露
     expect(html).not.toContain('GITHUB_CLIENT_ID')
     expect(html).not.toContain('GITHUB_CLIENT_SECRET')

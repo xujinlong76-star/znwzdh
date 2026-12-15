@@ -127,7 +127,7 @@ describe("枢纽面包屑与合集详情元数据", () => {
     expect(src).not.toMatch(/'use client'/);
     // 首屏取全：API 单页上限 100，旧的 limit=1000 会被静默截断，
     // 第 101 个之后的插件详情页会重新变成没有 SSR 入链的孤岛
-    expect(src).toContain("MARKET_LIST_PAGE_SIZE = 100");
+    expect(src).toContain("MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'");
     expect(src).toContain("loadMarketPluginList(listQuery)");
   });
 

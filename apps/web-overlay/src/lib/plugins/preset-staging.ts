@@ -1,3 +1,4 @@
+import { readRaw, removeRaw, writeRaw, writeRawOrThrow } from '../browser-storage'
 /**
  * 工作台预设暂存区 (Workspace Preset Staging)
  *
@@ -56,7 +57,7 @@ export function stageWorkspacePreset(
   if (typeof window === 'undefined') return false
   try {
     const record: StagedWorkspacePreset = { slug, name, payload, mode, stagedAt: Date.now() }
-    localStorage.setItem(PRESET_STAGING_KEY, JSON.stringify(record))
+    writeRawOrThrow(PRESET_STAGING_KEY, JSON.stringify(record))
     return true
   } catch {
     // 隐私模式/配额不足：安装登记仍成功，只是需要用户手动去工作台导入 JSON
@@ -69,7 +70,7 @@ export function peekStagedWorkspacePreset(): StagedWorkspacePreset | null {
   if (typeof window === 'undefined') return null
   let raw: string | null = null
   try {
-    raw = localStorage.getItem(PRESET_STAGING_KEY)
+    raw = readRaw(PRESET_STAGING_KEY)
   } catch {
     return null
   }
@@ -89,7 +90,7 @@ export function takeStagedWorkspacePreset(): StagedWorkspacePreset | null {
 export function clearStagedWorkspacePreset(): void {
   if (typeof window === 'undefined') return
   try {
-    localStorage.removeItem(PRESET_STAGING_KEY)
+    removeRaw(PRESET_STAGING_KEY)
   } catch {
     // 忽略 localStorage 受限环境
   }

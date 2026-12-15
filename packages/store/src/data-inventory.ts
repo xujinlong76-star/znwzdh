@@ -217,17 +217,6 @@ export const USER_DATA_DOMAINS: readonly UserDataDomain[] = [
     import: { mode: "restore", note: "经 applyWatchOps 以导出 updated_at 作 LWW 时间戳恢复" },
   },
   {
-    id: "examFollows",
-    table: "exam_follows",
-    ownerColumns: ["user_id"],
-    disposition: "delete",
-    exportField: "examFollows",
-    note: "考试关注（U-379：关注的考试 + 已勾选的考前节点，与追剧清单同款云同步）；注销必须删净",
-    merge: { mode: "dedupe-lww", dedupeKeys: ["exam_id"], updatedAtColumn: "updated_at", tombstoneColumn: "deleted_at", note: "按 (user_id, exam_id) 决胜负；源墓碑不搬迁（与原手写口径一致）" },
-    export: { mode: "full", note: "考试关注全量（活行，P1-3 补齐）" },
-    import: { mode: "restore", note: "经 applyExamFollowOps 以导出 updated_at 作 LWW 时间戳恢复" },
-  },
-  {
     id: "dramaCheckStates",
     table: "drama_check_states",
     ownerColumns: ["user_id"],
@@ -719,9 +708,6 @@ export const USER_DATA_EXEMPT_TABLES: readonly string[] = [
   "crawl_moderation_gold_assignments",
   "crawl_moderation_model_evaluations",
   "crawl_sources",
-  // 快讯（P0-2 残留盘点补登记）：news_items 冻结 Schema 无归属列，投稿者
-  // 落 audit_logs（治理留存）；条目本身是待审公共内容，注销不逐行删除。
-  "news_items",
   // 投稿复核结论（治理数据，无复核人身份列）与全局目录/遥测/迁移表。
   "submission_reviews",
   "site_radar",

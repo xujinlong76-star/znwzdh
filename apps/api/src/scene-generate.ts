@@ -19,6 +19,7 @@ import { resolveSceneDetail } from "./scene-resolve.ts";
 import type { ScenePack, SceneStepDef } from "./ai-finder.ts";
 import { invokeLlmGateway } from "./llm-gateway.ts";
 import { INTERACTIVE_LLM_BUDGET_MS } from "./llm-usage.ts";
+import { parseModelJson } from "./model-json.ts";
 
 export const GENERATED_MAX_STEPS = 4;
 const CACHE_TTL_MS = 10 * 60_000;
@@ -177,7 +178,7 @@ export async function generateScene(
   if (gw.ok) {
     let raw: unknown = null;
     try {
-      raw = JSON.parse((gw.res.content || "").replace(/```json/gi, "").replace(/```/g, "").trim());
+      raw = parseModelJson(gw.res.content || "");
     } catch {
       raw = null;
     }

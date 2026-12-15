@@ -223,7 +223,8 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
 
       const rating = Number(body.rating);
-      if (isNaN(rating) || rating < 1 || rating > 5) {
+      // L4：文案称整数就真查整数，浮点 4.6 不得靠存储层四舍五入混过去
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
         return badRequest(reply, "评分必须为 1 到 5 之间的整数");
       }
 

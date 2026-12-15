@@ -1,10 +1,9 @@
 /**
- * 推荐排序（热度/新品/相似/双曲平替/LinUCB/联邦隐私）
+ * 推荐排序（热度/新品/相似/双曲平替/LinUCB）
  *
  * 由 server.ts 单体按域拆分而来（升级改造方案 P1-3，行为与原实现逐字节一致）。
  */
 import type { FastifyPluginAsync } from "fastify";
-import { z } from "zod";
 import {
   computeHyperbolicAlternativeScore,
   dedupeRankedSites,
@@ -13,8 +12,7 @@ import {
   projectEmbeddingToBall,
 } from "@navhub/core";
 
-import { privatizeVector, rankItemsWithPrivacy } from "@navhub/core";
-import { parsePagination } from "./shared.ts";
+import { parsePagination, siteVisibleToCaller } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 
@@ -141,7 +139,8 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const { limit } = parsePagination(q, { defaultLimit: 6, maxLimit: 20 });
 
     const targetSite = await ctx.repo.getSite(siteId);
-    if (!targetSite) {
+    // 可见性闸（C2-F4）：未发布站点不作为平替推理的公开入口。
+    if (!targetSite || !siteVisibleToCaller(ctx, req as never, targetSite)) {
       return sendError(reply, 404, undefined, "站点不存在");
     }
 
@@ -242,66 +241,4 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     }
   });
 
-  /**
-   * 客户端本地差分隐私 (Local Differential Privacy, LDP Laplace) 联邦协同推荐排序端点
-   */
-  app.post("/api/rank/federated", {
-    config: {
-      scope: "public",
-      // 联邦排序是公开计算端点：60 次/分钟覆盖正常客户端交互，测试进程放宽
-      rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" },
-    },
-    // 50 个候选 × 256 维已在百 KB 量级；再大属于批量跑分，应走离线计算而不是公开端点
-    bodyLimit: 512 * 1024,
-  }, async (req, reply) => {
-    const body = z.object({
-      localVector: z.array(z.number().finite()).max(256),
-      globalVector: z.array(z.number().finite()).max(256).optional(),
-      candidates: z.array(z.object({
-        id: z.string().max(128),
-        name: z.string().max(200),
-        featureVector: z.array(z.number().finite()).max(256),
-      })).max(50).optional(),
-      personalWeight: z.number().min(0).max(1).default(0.6),
-      privatize: z.boolean().default(false),
-      epsilon: z.number().positive().default(1.0),
-    }).safeParse(req.body ?? {});
-
-    if (!body.success) {
-      return sendError(reply, 400, undefined, "参数无效", body.error.issues);
-    }
-
-    let candidates = body.data.candidates;
-    if (!candidates || candidates.length === 0) {
-      // 调用方没给候选就没有可排序的对象。旧实现拿站内前 30 个站点、再用
-      // Math.sin 现编特征向量打分下发——分数全是假的，推荐再像样也是编造。
-      // 如实回空并标注原因，等调用方带真实候选再算。
-      return {
-        ok: true,
-        count: 0,
-        recommendations: [],
-        degraded: "no_candidates",
-        notice: "未提供候选站点及其特征向量，无法计算联邦推荐；本站不使用编造的特征向量凑结果。",
-        privacy: body.data.privatize
-          ? { epsilon: body.data.epsilon, privatizedVector: privatizeVector(body.data.localVector, body.data.epsilon) }
-          : undefined,
-      };
-    }
-
-    const globalVec = body.data.globalVector ?? body.data.localVector.map(() => 0.5);
-    const results = rankItemsWithPrivacy(
-      body.data.localVector,
-      globalVec,
-      candidates,
-      body.data.personalWeight
-    );
-
-    const privatized = body.data.privatize ? privatizeVector(body.data.localVector, body.data.epsilon) : undefined;
-    return {
-      ok: true,
-      count: results.length,
-      recommendations: results,
-      privacy: body.data.privatize ? { epsilon: body.data.epsilon, privatizedVector: privatized } : undefined,
-    };
-  });
 };

@@ -1,3 +1,4 @@
+import { writeRaw, writeRawOrThrow } from '../browser-storage'
 /**
  * 工作台布局的本地存储接缝。
  *
@@ -26,11 +27,11 @@ export function backupCorruptPayload(
   key: string,
   raw: string,
   ts: number,
-  storage: StorageWriter,
+  storage: StorageWriter | null,
 ): string | null {
   const backupKey = corruptBackupKey(key, ts)
   try {
-    storage.setItem(backupKey, raw)
+    writeRawOrThrow(backupKey, raw, storage)
     return backupKey
   } catch {
     return null

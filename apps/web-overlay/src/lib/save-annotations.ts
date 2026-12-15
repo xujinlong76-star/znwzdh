@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
 /**
  * 收藏划线批注：用户在收藏的标题 / 简介上划线、写批注，批注与原收藏关联保存。
  *
@@ -63,15 +64,10 @@ type AnnotationStorage = {
 
 const memoryFallback = new Map<string, string>()
 
-// 取可用的标注存储：优先 window.localStorage，不可用时用内存 Map 兜底
+// 取可用的标注存储：经统一持久化层探测，不可用时用内存 Map 兜底
 function defaultStorage(): AnnotationStorage {
-  if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
-  if (
-    typeof globalThis !== 'undefined' &&
-    (globalThis as unknown as { localStorage?: Storage }).localStorage
-  ) {
-    return (globalThis as unknown as { localStorage: Storage }).localStorage!
-  }
+  const probed = getBrowserStorage()
+  if (probed) return probed
   return {
     // 内存兜底存储：按键取值，无值返回 null
     getItem: (k: string) => memoryFallback.get(k) ?? null,
@@ -121,7 +117,7 @@ const CORRUPTED_STORAGE_ERROR = '批注存储已损坏，未覆盖旧数据：�
  * 写入前必须先用 isAnnotationStorageCorrupted 检查，否则写回会覆盖损坏的原始数据。 */
 export function loadAnnotations(storage: AnnotationStorage = defaultStorage()): SaveAnnotation[] {
   try {
-    const raw = storage.getItem(ANNOTATION_STORE_KEY)
+    const raw = readRaw(ANNOTATION_STORE_KEY, storage)
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
@@ -137,7 +133,7 @@ export function loadAnnotations(storage: AnnotationStorage = defaultStorage()): 
  */
 export function isAnnotationStorageCorrupted(storage: AnnotationStorage = defaultStorage()): boolean {
   try {
-    const raw = storage.getItem(ANNOTATION_STORE_KEY)
+    const raw = readRaw(ANNOTATION_STORE_KEY, storage)
     if (!raw) return false
     const parsed: unknown = JSON.parse(raw)
     return !Array.isArray(parsed)
@@ -251,7 +247,7 @@ export function addAnnotation(
     updatedAt: now,
   }
   try {
-    storage.setItem(ANNOTATION_STORE_KEY, JSON.stringify([...all, annotation]))
+    writeRawOrThrow(ANNOTATION_STORE_KEY, JSON.stringify([...all, annotation]), storage)
   } catch {
     return { ok: false, annotation: null, error: '浏览器存储空间不足，批注未保存：请先删除旧批注再试' }
   }
@@ -277,7 +273,7 @@ export function updateAnnotationNote(
   if (idx === -1) return { ok: false, error: '这条批注已不存在' }
   all[idx] = { ...all[idx], note: trimmed, updatedAt: Date.now() }
   try {
-    storage.setItem(ANNOTATION_STORE_KEY, JSON.stringify(all))
+    writeRawOrThrow(ANNOTATION_STORE_KEY, JSON.stringify(all), storage)
   } catch {
     return { ok: false, error: '浏览器存储空间不足，批注未保存' }
   }
@@ -301,7 +297,7 @@ export function deleteAnnotation(
   const next = all.filter((a) => a.id !== id)
   if (next.length === all.length) return false
   try {
-    storage.setItem(ANNOTATION_STORE_KEY, JSON.stringify(next))
+    writeRawOrThrow(ANNOTATION_STORE_KEY, JSON.stringify(next), storage)
   } catch {
     return false
   }

@@ -58,3 +58,50 @@ export function generateSecureUuid(source: SecureRandomSource = defaultCrypto())
     return v.toString(16)
   })
 }
+
+/**
+ * 会话熵（模块加载时算一次）：Web Crypto 整体缺失时的降级 id 靠它区分用户。
+ * 此前降级是 `t<毫秒>-<计数>`，两个用户同毫秒首次生成必然碰撞（计数都是 1），
+ * 匿名身份/收藏夹 id 会跨用户串号。熵源取本会话独有量：performance.timeOrigin
+ * 与 now 的高精度小数、UA/语言/硬件并发数——不冒充安全随机，只防碰撞；
+ * 正常环境永远走 generateSecureUuid，降级 id 仍明说可预测、只作本机临时身份。
+ */
+let sessionEntropy: string | null = null
+let fallbackCounter = 0
+
+function computeSessionEntropy(): string {
+  const parts: string[] = []
+  try {
+    const perf = globalThis.performance
+    if (perf) parts.push(String(perf.timeOrigin), String(perf.now()))
+  } catch { /* performance 不可用时靠其余熵源 */ }
+  try {
+    const nav = globalThis.navigator as Navigator | undefined
+    if (nav) parts.push(nav.userAgent ?? "", nav.language ?? "", String(nav.hardwareConcurrency ?? ""))
+  } catch { /* navigator 不可用时靠其余熵源 */ }
+  parts.push(String(Date.now()))
+  // FNV-1a 混合成定长串，避免把 UA 原文拼进 id
+  let h1 = 2166136261
+  let h2 = 42424242
+  const joined = parts.join("|")
+  for (let i = 0; i < joined.length; i++) {
+    h1 = Math.imul(h1 ^ joined.charCodeAt(i), 16777619)
+    h2 = Math.imul(h2 ^ joined.charCodeAt(i), 16777619) ^ (h2 >>> 13)
+  }
+  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)
+}
+
+/**
+ * 生成 id：优先安全 UUID；Web Crypto 整体缺失时降级为
+ * `fb-<时刻>-<会话熵>-<计数>`（同毫秒跨用户不碰撞、同会话内计数防重）。
+ * 供匿名身份/本地收藏夹等「功能必须可用、但正常环境必须不可预测」的场景。
+ */
+export function generateIdWithFallback(): string {
+  try {
+    return generateSecureUuid()
+  } catch {
+    if (sessionEntropy === null) sessionEntropy = computeSessionEntropy()
+    fallbackCounter += 1
+    return `fb-${Date.now().toString(36)}-${sessionEntropy}-${fallbackCounter.toString(36)}`
+  }
+}

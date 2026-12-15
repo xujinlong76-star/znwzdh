@@ -156,6 +156,30 @@ export async function getCrawlSource(repo: Repository, id: string): Promise<Craw
 }
 
 /**
+ * 源级认领（F2-01/F2-05）：两条管线（及多副本）同读到期源时，
+ * 以 next_run_at 为 CAS 键抢占——赢家把 next_run_at 推到租约到期
+ * （claimUntil），输家跳过本源；赢家跑完由 markCrawlSourceRun 写
+ * 真实下次排期，崩溃则租约到期后源自动重新到期（最长延迟一个
+ * 租约期，不再是整 interval 最长 7 天）。无新列、无迁移。
+ *
+ * @returns 是否抢到认领
+ */
+export async function claimCrawlSource(
+  repo: Repository,
+  id: string,
+  expectedNextRunAt: number,
+  claimUntil: number,
+  now: number = Date.now(),
+): Promise<boolean> {
+  const changed = await repo.runCount(
+    `UPDATE crawl_sources SET next_run_at = ?, updated_at = ?
+      WHERE id = ? AND next_run_at = ? AND enabled = 1`,
+    [claimUntil, now, id, expectedNextRunAt],
+  );
+  return changed > 0;
+}
+
+/**
  * 回写一次源运行结果：last_run_at/last_status/last_error/next_run_at 同批落盘。
  * nextRunAt 由执行器按成功/失败/跳过口径计算，仓储只负责写。
  */

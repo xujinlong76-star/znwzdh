@@ -7,6 +7,11 @@
 
 import type { NavigationData } from '@/types/navigation'
 import { chapterStartSec } from '@/types/navigation'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface ConceptGraphNode {
   id: string
@@ -39,6 +44,8 @@ export interface ConceptGraphTopology {
 /**
  * Builds the complete concept topology from navigation video items.
  */
+
+
 export function buildConceptGraphFromVideos(data: NavigationData): ConceptGraphTopology {
   const nodesMap = new Map<string, ConceptGraphNode>()
   const edges: ConceptGraphEdge[] = []
@@ -46,8 +53,8 @@ export function buildConceptGraphFromVideos(data: NavigationData): ConceptGraphT
 
   // 在概念图邻接表里加一条双向边（无向图，两端都记）
   function ensureAdjacency(u: string, v: string, weight: number) {
-    if (!adjacencyMap[u]) adjacencyMap[u] = []
-    if (!adjacencyMap[v]) adjacencyMap[v] = []
+    if (!Array.isArray(adjacencyMap[u])) setOwnRecordValue(adjacencyMap, u, [])
+    if (!Array.isArray(adjacencyMap[v])) setOwnRecordValue(adjacencyMap, v, [])
     adjacencyMap[u].push({ target: v, weight })
     adjacencyMap[v].push({ target: u, weight })
   }
@@ -159,7 +166,7 @@ export function buildConceptGraphFromVideos(data: NavigationData): ConceptGraphT
 
   // Calculate degree centrality
   const nodes = Array.from(nodesMap.values()).map(n => {
-    const degree = (adjacencyMap[n.id] || []).length
+    const degree = (Object.hasOwn(adjacencyMap, n.id) ? adjacencyMap[n.id] : []).length
     return {
       ...n,
       degreeCentrality: degree,
@@ -182,7 +189,10 @@ export function findShortestLearningPath(
   targetNodeId: string
 ): { path: string[]; totalWeight: number; found: boolean } {
   if (startNodeId === targetNodeId) {
-    return { path: [startNodeId], totalWeight: 0, found: true }
+    // 起点==目标也须节点真实存在，不存在如实 not-found
+    return topology.nodes.some((n) => n.id === startNodeId)
+      ? { path: [startNodeId], totalWeight: 0, found: true }
+      : { path: [], totalWeight: Infinity, found: false }
   }
 
   const distances: Record<string, number> = {}
@@ -190,12 +200,12 @@ export function findShortestLearningPath(
   const unvisited = new Set<string>()
 
   topology.nodes.forEach(n => {
-    distances[n.id] = Infinity
-    previous[n.id] = null
+    setOwnRecordValue(distances, n.id, Infinity)
+    setOwnRecordValue(previous, n.id, null)
     unvisited.add(n.id)
   })
 
-  distances[startNodeId] = 0
+  setOwnRecordValue(distances, startNodeId, 0)
 
   while (unvisited.size > 0) {
     let current: string | null = null
@@ -213,18 +223,18 @@ export function findShortestLearningPath(
 
     unvisited.delete(current)
 
-    const neighbors = topology.adjacencyMap[current] || []
+    const neighbors = Object.hasOwn(topology.adjacencyMap, current) ? topology.adjacencyMap[current] : []
     for (const edge of neighbors) {
       if (!unvisited.has(edge.target)) continue
       const alt = distances[current] + edge.weight
-      if (alt < distances[edge.target]) {
-        distances[edge.target] = alt
-        previous[edge.target] = current
+      if (alt < (Object.hasOwn(distances, edge.target) ? distances[edge.target] : Infinity)) {
+        setOwnRecordValue(distances, edge.target, alt)
+        setOwnRecordValue(previous, edge.target, current)
       }
     }
   }
 
-  if (distances[targetNodeId] === Infinity) {
+  if (!Object.hasOwn(distances, targetNodeId) || distances[targetNodeId] === Infinity) {
     return { path: [], totalWeight: Infinity, found: false }
   }
 
@@ -232,7 +242,7 @@ export function findShortestLearningPath(
   let curr: string | null = targetNodeId
   while (curr) {
     path.unshift(curr)
-    curr = previous[curr]
+    curr = Object.hasOwn(previous, curr) ? previous[curr] : null
   }
 
   return {

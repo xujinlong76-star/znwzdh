@@ -24,6 +24,14 @@ vi.mock('../src/lib/vault', () => ({
   decryptGenericPayload: async () => {
     throw new Error('本用例不该解密');
   },
+  // F3 后导出走 v2、导入双认 v2/v1；推送路径只用 v2 加密桩
+  encryptGenericPayloadV2: async () => ({
+    envelope: { version: 2, cipherTextBase64: 'Z3VhcmQ=', ivHex: 'aa', wrappedDek: { password: {}, recovery: {} } },
+    recoveryKey: 'MOCKRECOVERYKEYMOCKRECOV',
+  }),
+  decryptGenericPayloadV2: async () => {
+    throw new Error('本用例不该解密');
+  },
 }));
 
 const { saveCloudVault } = await import('../src/lib/navhub-api');

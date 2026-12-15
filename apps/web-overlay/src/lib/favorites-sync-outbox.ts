@@ -1,5 +1,7 @@
 import type { OutboxMutation, SyncConflictItem } from './favorites-sync'
 import { compactOutbox, OUTBOX_MAX_ITEMS, OUTBOX_STORE } from './favorites-sync'
+import { getBrowserStorage, readRaw, removeRaw, writeRaw } from './browser-storage'
+
 
 /**
  * 收藏同步 Outbox 的持久化层（2026-11-21）。
@@ -41,7 +43,7 @@ function getIndexedDB(): IDBFactory | null {
 // 取 localStorage：隐私模式或禁用存储时访问会抛，捕获后返回 null
 function getLocalStorage(): Storage | null {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage
+    if (typeof window !== 'undefined' && getBrowserStorage()) return getBrowserStorage()
   } catch {
     /* 隐私模式/禁用存储时访问会抛 */
   }
@@ -99,7 +101,7 @@ export async function readOutbox(): Promise<OutboxMutation[]> {
   const ls = getLocalStorage()
   if (ls) {
     try {
-      const raw = ls.getItem(LS_FALLBACK_KEY)
+      const raw = readRaw(LS_FALLBACK_KEY, ls)
       if (raw) return compactOutbox(JSON.parse(raw) as OutboxMutation[])
     } catch {
       /* 坏数据按空队列处理：宁可少同步，不可读到半截 JSON 后写坏 */
@@ -144,7 +146,7 @@ export async function appendMutation(mutation: OutboxMutation): Promise<void> {
   const ls = getLocalStorage()
   if (ls) {
     try {
-      const raw = ls.getItem(LS_FALLBACK_KEY)
+      const raw = readRaw(LS_FALLBACK_KEY, ls)
       const list = raw ? (JSON.parse(raw) as OutboxMutation[]) : []
       const prevIdx = list.findIndex((m) => m.itemId === mutation.itemId)
       if (prevIdx >= 0) {
@@ -157,7 +159,7 @@ export async function appendMutation(mutation: OutboxMutation): Promise<void> {
       } else {
         list.push(mutation)
       }
-      ls.setItem(LS_FALLBACK_KEY, JSON.stringify(list.slice(-OUTBOX_MAX_ITEMS)))
+      writeRaw(LS_FALLBACK_KEY, JSON.stringify(list.slice(-OUTBOX_MAX_ITEMS)), ls)
       return
     } catch {
       /* 配额满等：落到内存 */
@@ -183,9 +185,9 @@ export async function removeMutations(mutationIds: readonly string[]): Promise<v
   const ls = getLocalStorage()
   if (ls) {
     try {
-      const raw = ls.getItem(LS_FALLBACK_KEY)
+      const raw = readRaw(LS_FALLBACK_KEY, ls)
       const list = raw ? (JSON.parse(raw) as OutboxMutation[]) : []
-      ls.setItem(LS_FALLBACK_KEY, JSON.stringify(list.filter((m) => !ids.has(m.mutationId))))
+      writeRaw(LS_FALLBACK_KEY, JSON.stringify(list.filter((m) => !ids.has(m.mutationId))), ls)
       return
     } catch {
       /* 忽略 */
@@ -204,7 +206,7 @@ export async function clearOutbox(): Promise<void> {
   } catch {
     /* 降级 */
   }
-  getLocalStorage()?.removeItem(LS_FALLBACK_KEY)
+  removeRaw(LS_FALLBACK_KEY)
   memoryOutbox = []
 }
 
@@ -229,7 +231,7 @@ export async function readConflicts(): Promise<SyncConflictItem[]> {
   const ls = getLocalStorage()
   if (ls) {
     try {
-      const raw = ls.getItem(LS_CONFLICT_KEY)
+      const raw = readRaw(LS_CONFLICT_KEY, ls)
       if (raw) return JSON.parse(raw) as SyncConflictItem[]
     } catch {
       /* 坏数据按无冲突处理 */
@@ -255,7 +257,7 @@ export async function writeConflicts(conflicts: readonly SyncConflictItem[]): Pr
   const ls = getLocalStorage()
   if (ls) {
     try {
-      ls.setItem(LS_CONFLICT_KEY, JSON.stringify(value))
+      writeRaw(LS_CONFLICT_KEY, JSON.stringify(value), ls)
       return
     } catch {
       /* 忽略 */

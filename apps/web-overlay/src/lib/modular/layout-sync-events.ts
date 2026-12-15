@@ -74,7 +74,7 @@ export function summarizeRemoteMerge(
     // 合并后的值等于远端的值、且与合并前不同 → 这次变化是远端带来的
     if (!stableEqual(slotValue(afterRec, slot), slotValue(remoteRec, slot))) continue
     remoteWon.push(slot)
-    if ((beforeClocks[slot] ?? 0) > 0) discardedLocal.push(slot)
+    if (((Object.hasOwn(beforeClocks, slot) ? beforeClocks[slot] : undefined) ?? 0) > 0) discardedLocal.push(slot)
   }
   // 元素容器字段：diff 会同时给出字段级插槽（customCategories）与元素级
   // 插槽（customCategories::<id>），但字段级的值是合并后的数组，不等于远端

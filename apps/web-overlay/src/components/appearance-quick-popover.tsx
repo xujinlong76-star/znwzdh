@@ -59,14 +59,14 @@ export function AppearanceQuickPopover({
             <Palette className="h-3.5 w-3.5 text-primary" />
             <span>外观与阅读</span>
           </div>
-          <span className="text-[11px] text-muted-foreground">即时生效</span>
+          <span className="text-xs text-muted-foreground">即时生效</span>
         </div>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
             <div>
               <p className="text-xs font-medium text-foreground">字号大小</p>
-              <p className="text-[11px] text-muted-foreground">标准 / 大字 / 特大</p>
+              <p className="text-xs text-muted-foreground">标准 / 大字 / 特大</p>
             </div>
             <FontSizeToggle />
           </div>
@@ -74,7 +74,7 @@ export function AppearanceQuickPopover({
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
             <div>
               <p className="text-xs font-medium text-foreground">高对比度</p>
-              <p className="text-[11px] text-muted-foreground">增强边框与文字清晰度</p>
+              <p className="text-xs text-muted-foreground">增强边框与文字清晰度</p>
             </div>
             <HighContrastToggle />
           </div>
@@ -82,7 +82,7 @@ export function AppearanceQuickPopover({
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
             <div>
               <p className="text-xs font-medium text-foreground">深色 / 浅色</p>
-              <p className="text-[11px] text-muted-foreground">切换界面色彩主题</p>
+              <p className="text-xs text-muted-foreground">切换界面色彩主题</p>
             </div>
             <ModeToggle />
           </div>
@@ -90,7 +90,7 @@ export function AppearanceQuickPopover({
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
             <div>
               <p className="text-xs font-medium text-foreground">长辈关怀 & 卡片密度</p>
-              <p className="text-[11px] text-muted-foreground">一键放大或调整排布疏密</p>
+              <p className="text-xs text-muted-foreground">一键放大或调整排布疏密</p>
             </div>
             <div className="flex items-center gap-1">
               <ElderModeToggle />

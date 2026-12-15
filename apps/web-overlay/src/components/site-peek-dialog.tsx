@@ -30,6 +30,9 @@ import { FavoriteButton } from '@/components/favorite-button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { isSafeHttpUrl, safeHref, safeSrc, safeWindowOpen } from '@/lib/safe-url'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { buildWaybackSnapshotUrl } from '@/lib/wayback-resolver'
 import { healthDotClass, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
@@ -47,6 +50,8 @@ import {
   SITE_REPORT_KINDS,
   type SiteReportKind,
 } from '@/lib/site-report'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 let cachedVideoIndexPromise: Promise<LinkableVideoEntry[]> | null = null
 function loadVideoIndexOnce(): Promise<LinkableVideoEntry[]> {
@@ -371,7 +376,7 @@ export function SitePeekDialog({
    */
   const [hasReportedBroken, setHasReportedBroken] = useState(() => {
     try {
-      return typeof window !== 'undefined' && Boolean(window.localStorage.getItem(`navhub:reported-broken:${item?.id ?? ''}`))
+      return typeof window !== 'undefined' && Boolean(readRaw(`navhub:reported-broken:${item?.id ?? ''}`))
     } catch { return false }
   })
   /** 反馈表单是否展开（原地展开，不新开弹窗、不跳页） */
@@ -414,20 +419,25 @@ export function SitePeekDialog({
     workspaces?: string[]
   } | null>(null)
 
-  // 拉取站点视觉图：进行中重复调用忽略
+  // 拉取站点视觉图：进行中重复调用忽略。失败必须出声（fullscan-1211 F4：
+  // 未配置图像模型时服务端恒 400，此前静默吞错，按钮转圈后无任何反馈）。
   const fetchVisual = async () => {
     if (!item?.id || visualLoading) return
     setVisualLoading(true)
     try {
       const res = await fetch(`/api/hub/sites/${encodeURIComponent(item.id)}/visual`, { method: 'POST' })
-      if (res.ok) {
-        const data = await res.json()
-        if (data.imageUrl) {
-          setVisualUrl(data.imageUrl)
-        }
+      const data = await res.json().catch(() => { /* 非 JSON 按无预览图处理，保留占位 */ return null })
+      if (res.ok && data?.imageUrl) {
+        setVisualUrl(data.imageUrl)
+      } else {
+        toast({
+          title: '架构图暂不可用',
+          description: data?.message ?? '图像生成功能暂不可用，稍后再试。',
+          variant: 'destructive',
+        })
       }
     } catch {
-      // 容错降级
+      toast({ title: '架构图生成失败', description: '网络异常，稍后再试。', variant: 'destructive' })
     } finally {
       setVisualLoading(false)
     }
@@ -476,7 +486,7 @@ export function SitePeekDialog({
     }
     // 打开某个站时读回它在本机的标记（上面刚清成 false；不读回等于本机标记形同虚设）
     try {
-      const marked = window.localStorage.getItem(`navhub:reported-broken:${item.id}`)
+      const marked = readRaw(`navhub:reported-broken:${item.id}`)
       if (marked) setHasReportedBroken(true)
       const savedVote = window.localStorage.getItem(`navhub:truth-vote:${item.id}`)
       if (savedVote === 'free_ok' || savedVote === 'actually_paid' || savedVote === 'cn_blocked') {
@@ -562,7 +572,7 @@ export function SitePeekDialog({
   const markBrokenLocally = () => {
     setHasReportedBroken(true)
     try {
-      window.localStorage.setItem(`navhub:reported-broken:${item?.id ?? ''}`, String(Date.now()))
+      writeRaw(`navhub:reported-broken:${item?.id ?? ''}`, String(Date.now()))
     } catch { /* 写不进本机存储则仅本次会话有效 */ }
   }
 
@@ -624,15 +634,24 @@ export function SitePeekDialog({
     }
   }
 
+  // 出站访问上报（A8，第 36 轮 F-N5-1）：速览弹窗是首页卡片主旅程，
+  // 此前整文件零上报——「访问主站」/平替/快捷深链点完访问历史恒空。
+  const reportOutboundVisit = (siteId: string, title: string, href: string) => {
+    if (!siteId) return
+    recordOfflineVisit({ id: siteId, title, href })
+    reportClick(siteId, getIdentity())
+  }
+
   // 提交站点快捷操作：按模板拼目标地址，仅允许 http/https 深链
   const handleActionSubmit = (action: SiteAction, e?: React.FormEvent) => {
     e?.preventDefault()
-    const val = actionInputs[action.id] || ''
+    const val = (Object.hasOwn(actionInputs, action.id) ? actionInputs[action.id] : undefined) || ''
     const targetUrl = action.urlTemplate.includes('{q}')
       ? action.urlTemplate.replace('{q}', encodeURIComponent(val))
       : action.urlTemplate
     // 安全：仅允许 http/https 深链，非法模板直接拒绝打开（防 javascript: XSS）
     if (!isSafeHttpUrl(targetUrl)) return
+    reportOutboundVisit(item.id, item.title, item.href)
     window.open(targetUrl, '_blank', 'noopener,noreferrer')
   }
 
@@ -813,6 +832,7 @@ export function SitePeekDialog({
                 onClick={() => {
                   const u = safeHref(item.href, '')
                   if (!u || !isSafeHttpUrl(u)) return
+                  reportOutboundVisit(item.id, item.title, u)
                   window.open(u, '_blank', 'noopener,noreferrer')
                 }}
               >
@@ -875,7 +895,7 @@ export function SitePeekDialog({
                           <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
                           <Input aria-label={act.placeholder || `快速执行 ${act.label}`}
                             placeholder={act.placeholder || `快速执行 ${act.label}...`}
-                            value={actionInputs[act.id] || ''}
+                            value={(Object.hasOwn(actionInputs, act.id) ? actionInputs[act.id] : undefined) || ''}
                             onChange={(e) => setActionInputs({ ...actionInputs, [act.id]: e.target.value })}
                             className="h-11 pl-8 text-xs bg-background border-border/70 focus-visible:ring-primary/40"
                           />
@@ -1327,8 +1347,7 @@ export function SitePeekDialog({
                       {formatDuration(vid.durationSec)}
                     </span>
                   ) : null}
-                </Link>
-              ))}
+                </Link>              ))}
             </div>
           </div>
         )}

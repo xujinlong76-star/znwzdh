@@ -15,7 +15,9 @@
  * `[data-accent]` 规则深浅两用，暂停主题不应误伤它。
  */
 
-import { THEME_COLOR_VARS, type ThemeAccent } from './plugin-manifest'
+import { isValidThemeTokenValue, THEME_COLOR_VARS, type ThemeAccent } from './plugin-manifest'
+import { readRaw, removeRaw, writeRaw } from '../browser-storage'
+
 
 export const THEME_STORAGE_KEY = 'navhub_active_theme_v1'
 
@@ -67,7 +69,8 @@ export function applyThemeTokens(
   // 1. 注入 CSS 变量（深色模式下跳过，见上）
   if (!isDarkMode() && tokens && typeof tokens === 'object') {
     for (const [key, val] of Object.entries(tokens)) {
-      if (VALID_VARS_SET.has(key) && typeof val === 'string') {
+      // 注入前按清单口径复验值形态：持久化的旧主题可能带非法值（如 --radius 被写成 hsl()），跳过不注入
+      if (VALID_VARS_SET.has(key) && typeof val === 'string' && isValidThemeTokenValue(key, val)) {
         root.style.setProperty(key, val.trim())
       }
     }
@@ -95,12 +98,13 @@ export function resetTheme(): void {
   root.removeAttribute('data-accent')
 
   try {
-    localStorage.removeItem(THEME_STORAGE_KEY)
+    removeRaw(THEME_STORAGE_KEY)
   } catch {
     // 忽略 localStorage 受限环境
   }
 
   activeTryout = null
+  persistAccountThemeSlug(null)
   window.dispatchEvent(new CustomEvent('navhub_theme_tryout_changed', { detail: null }))
   // 派发主题变更事件以通知所有监听组件
   window.dispatchEvent(new CustomEvent('navhub_theme_changed', { detail: null }))
@@ -112,7 +116,7 @@ export function resetTheme(): void {
 export function getActiveTheme(): ActiveThemeConfig | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = localStorage.getItem(THEME_STORAGE_KEY)
+    const raw = readRaw(THEME_STORAGE_KEY)
     if (!raw) return null
     return JSON.parse(raw) as ActiveThemeConfig
   } catch {
@@ -127,6 +131,26 @@ export function getActiveTheme(): ActiveThemeConfig | null {
  * 显式激活压过试用：试用是「看看而已」，用户一点启用就是拍板；不清掉残留
  * 试用，切回浅色时会把试用 tokens 盖回来、取消试用还会倒回试用前的主题。
  */
+/**
+ * 把当前插件主题 slug 同步到账号级设置（M2 跨设备对账的事实源）。
+ * 动态 import 避免 theme-runtime 把设置保存链带进首屏包；
+ * 同步失败不阻断主题应用，下次对账 adopt 会把本机选择补上账号。
+ */
+function persistAccountThemeSlug(slug: string | null): void {
+  void (async () => {
+    try {
+      const [{ saveSettingsPatchLocal, saveSettingsPatchToCloud }, { isLoggedIn }] =
+        await Promise.all([import('@/lib/me-settings-save'), import('@/lib/identity')])
+      saveSettingsPatchLocal({ activePluginThemeSlug: slug })
+      if (isLoggedIn()) {
+        await saveSettingsPatchToCloud({ activePluginThemeSlug: slug })
+      }
+    } catch {
+      // 同步失败静默：本机主题已生效，账号侧由对账 adopt 兜底
+    }
+  })()
+}
+
 export function setActiveTheme(config: Omit<ActiveThemeConfig, 'appliedAt'>): void {
   if (typeof window === 'undefined') return
 
@@ -157,11 +181,12 @@ export function setActiveTheme(config: Omit<ActiveThemeConfig, 'appliedAt'>): vo
   }
 
   try {
-    localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(fullConfig))
+    writeRaw(THEME_STORAGE_KEY, JSON.stringify(fullConfig))
   } catch {
     // 忽略 localStorage 受限环境
   }
 
+  persistAccountThemeSlug(config.slug)
   window.dispatchEvent(new CustomEvent('navhub_theme_changed', { detail: fullConfig }))
 }
 

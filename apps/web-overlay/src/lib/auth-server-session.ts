@@ -22,6 +22,10 @@ interface ServerSessionUser {
 }
 interface ServerSession {
   user: ServerSessionUser
+  /** 会话治理字段（auth-nh/session 返回）：供管理台布局做吊销核对（C2-F8） */
+  sid: string | null
+  issuedAt: number | null
+  passwordVersion: number | null
 }
 
 // 取中枢 API 根地址：优先 NAVHUB_STORAGE_BASE_URL，其次 NAVHUB_API_BASE_URL，默认本机 8787，并去掉末尾斜杠
@@ -56,30 +60,26 @@ export async function readServerSession(): Promise<ServerSession | null> {
     }
     if (!cookieHeader) return null
 
-    // auth-nh/session 要求 X-Navhub-Subject 与会话 user.id 一致（防串号）：
-    // 先经 better-auth get-session 验 cookie 取 user.id，再带 subject 读治理会话。
-    const sessRes = await fetch(apiBase() + '/api/auth/get-session', {
+    // 单跳自解（§6.2）：auth-nh/session 在 api 进程内验 cookie 并回治理会话，
+    // 身份只来自验签结果；旧两跳（get-session 取 id 再带 subject）已删除。
+    const res = await fetch(apiBase() + '/api/auth-nh/session', {
       method: 'GET',
       headers: { cookie: cookieHeader, accept: 'application/json' },
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     })
-    if (!sessRes.ok) return null
-    const sess = (await sessRes.json()) as { user?: { id?: unknown } } | null
-    const subject = typeof sess?.user?.id === 'string' ? sess.user.id : ''
-    if (!subject) return null
-
-    const res = await fetch(apiBase() + '/api/auth-nh/session', {
-      method: 'GET',
-      headers: { cookie: cookieHeader, accept: 'application/json', 'x-navhub-subject': subject },
-      cache: 'no-store',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(5000),
-    })
     if (!res.ok) return null
 
-    const data = (await res.json()) as { userId?: unknown; email?: unknown; name?: unknown; provider?: unknown }
+    const data = (await res.json()) as {
+      userId?: unknown
+      email?: unknown
+      name?: unknown
+      provider?: unknown
+      sid?: unknown
+      issuedAt?: unknown
+      passwordVersion?: unknown
+    }
     if (typeof data.userId !== 'string' || !data.userId) return null
 
     return {
@@ -91,6 +91,10 @@ export async function readServerSession(): Promise<ServerSession | null> {
         image: null,
         provider: typeof data.provider === 'string' && data.provider ? data.provider : null,
       },
+      sid: typeof data.sid === 'string' && data.sid ? data.sid : null,
+      issuedAt: typeof data.issuedAt === 'number' && Number.isFinite(data.issuedAt) ? data.issuedAt : null,
+      passwordVersion:
+        typeof data.passwordVersion === 'number' && Number.isFinite(data.passwordVersion) ? data.passwordVersion : null,
     }
   } catch {
     return null

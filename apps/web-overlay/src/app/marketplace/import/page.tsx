@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { getIdentity } from '@/lib/identity'
 import { toRawGithubUrl } from '@/lib/safe-url'
-import { importPlugin, installPlugin } from '@/lib/navhub-api'
+import { importPlugin, installPlugin } from '@/lib/navhub-api/plugins';
 import { formatImportError } from '@/lib/plugin-import-errors'
 import { setActiveTheme } from '@/lib/plugins/theme-runtime'
 import { stageWorkspacePreset } from '@/lib/plugins/preset-staging'

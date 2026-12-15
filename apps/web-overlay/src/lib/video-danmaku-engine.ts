@@ -1,5 +1,5 @@
 import type { VideoDanmakuItem } from '@/types/navigation'
-import { getBrowserStorage } from '@/lib/browser-storage'
+import { getBrowserStorage, readRaw, writeRaw } from '@/lib/browser-storage'
 
 interface DanmakuRenderConfig {
   fontSize: number
@@ -156,7 +156,7 @@ export function getStoredDanmaku(videoId: string): VideoDanmakuItem[] {
   if (!storage) return []
 
   try {
-    const raw = storage.getItem(DANMAKU_STORAGE_PREFIX + videoId)
+    const raw = readRaw(DANMAKU_STORAGE_PREFIX + videoId, storage)
     return raw ? JSON.parse(raw) : []
   } catch {
     return []
@@ -180,7 +180,7 @@ export function saveDanmakuItem(videoId: string, item: Omit<VideoDanmakuItem, 'i
     try {
       const list = getStoredDanmaku(videoId)
       list.push(fullItem)
-      storage.setItem(DANMAKU_STORAGE_PREFIX + videoId, JSON.stringify(list))
+      writeRaw(DANMAKU_STORAGE_PREFIX + videoId, JSON.stringify(list), storage)
     } catch {
       // Ignore
     }

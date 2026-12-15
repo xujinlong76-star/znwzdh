@@ -15,7 +15,8 @@ function src(rel: string): string {
 }
 
 describe('spotlight 视频缩略图走代理', () => {
-  const code = src('components/search/spotlight-modal.tsx')
+  // 2026-12-07 合体后视频结果行渲染在 spotlight-results.tsx
+  const code = src('components/search/spotlight-results.tsx')
 
   it('视频结果 img 的 src 优先用 mediaProxyIconUrl', () => {
     expect(code).toMatch(/video\.mediaProxyIconUrl\s*\|\|/)

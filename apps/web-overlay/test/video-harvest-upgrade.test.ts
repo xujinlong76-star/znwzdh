@@ -33,7 +33,7 @@ vi.mock('@/lib/github', () => ({
   commitFile: vi.fn(async () => ({ ok: true })),
   getFileContent: vi.fn(async () => ({ navigationItems: [] })),
   readStorageFresh: vi.fn(async () => null),
-  getStorageVersion: vi.fn(async () => null),
+  getStorageVersionStrict: vi.fn(async () => null),
   getFileContentWithStatus: vi.fn(async () => ({ data: { navigationItems: [] }, degraded: false })),
   invalidateContentCache: vi.fn(),
 }))
@@ -282,7 +282,10 @@ describe('C1：mergeVideoMetrics 取 max（hydrate 不翻倍历史）', () => {
 describe('C2：acquireHarvestLease 的 CAS 能力探测与降级', () => {
   it('适配器不支持版本号（version=null）→ 降级为仅进程内锁，如实标注 degraded', async () => {
     const github = await import('@/lib/github')
-    ;(github.getStorageVersion as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+    ;(github.getStorageVersionStrict as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+    ;(github.readStorageFresh as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ version: 1, owner: 'owner_a', expiresAt: Date.now() + 60_000, savedAt: Date.now() })
     const lock = await import('../src/lib/video-harvest-lock')
     const outcome = await lock.acquireHarvestLease('owner_a', 60_000)
     expect(outcome.success).toBe(true)
@@ -292,7 +295,7 @@ describe('C2：acquireHarvestLease 的 CAS 能力探测与降级', () => {
   it('他人持有未过期租约 → 拒绝；本人持有 → 续租放行', async () => {
     const github = await import('@/lib/github')
     const version = 42
-    ;(github.getStorageVersion as ReturnType<typeof vi.fn>).mockResolvedValue(version)
+    ;(github.getStorageVersionStrict as ReturnType<typeof vi.fn>).mockResolvedValue(version)
     ;(github.readStorageFresh as ReturnType<typeof vi.fn>).mockResolvedValue({
       version: 1,
       owner: 'instance_1',
@@ -320,7 +323,7 @@ describe('C2：acquireHarvestLease 的 CAS 能力探测与降级', () => {
 
   it('释放时只清自己的租约', async () => {
     const github = await import('@/lib/github')
-    ;(github.getStorageVersion as ReturnType<typeof vi.fn>).mockResolvedValue(7)
+    ;(github.getStorageVersionStrict as ReturnType<typeof vi.fn>).mockResolvedValue(7)
     ;(github.readStorageFresh as ReturnType<typeof vi.fn>).mockResolvedValue({
       version: 1,
       owner: 'instance_1',
@@ -419,7 +422,7 @@ describe('D：解析引擎官方优先，第三方可关停', () => {
     )
     const fetchImpl = (async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.includes('api.xingzhige.com')) {
+      if (new URL(url).hostname === 'api.xingzhige.com') {
         return new Response(
           JSON.stringify({
             code: 0,

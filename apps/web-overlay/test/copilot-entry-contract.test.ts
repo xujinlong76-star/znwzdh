@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * AI-2 入口契约守卫。
  *
@@ -38,7 +39,7 @@ function repoRoot(): string {
 const ROOT = repoRoot();
 const gateway = readFileSync(join(ROOT, "apps/web-overlay/src/components/ai/global-ai-gateway.tsx"), "utf8");
 const drawer = readFileSync(join(ROOT, "apps/web-overlay/src/components/ai/ai-copilot-drawer.tsx"), "utf8");
-const spotlight = readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-modal.tsx"), "utf8");
+const spotlight = (readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-modal.tsx"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/hooks/use-spotlight-controller.ts"), "utf8") + readFileSync(join(ROOT, "apps/web-overlay/src/components/search/spotlight-presentation.tsx"), "utf8"));
 
 function blockAround(src: string, marker: string, size = 600): string {
   const at = src.indexOf(marker);

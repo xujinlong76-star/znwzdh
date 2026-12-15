@@ -57,6 +57,13 @@ export interface GuardOptions {
   allowBenchmarkNet?: boolean
 }
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export const DEFAULT_GUARD: GuardOptions = {
   timeoutMs: 8_000,
   maxBytes: 2 * 1024 * 1024,
@@ -218,6 +225,23 @@ function embeddedIpv4(bytes: Uint8Array): string {
 }
 
 /**
+ * 特殊用途 IPv6 段（A2-4，与 packages/ai/src/ssrf.ts 同口径）：5f00::/16 SRv6、
+ * 3fff::/20 文档（RFC 9637）、2001::/23 IETF 协议分配（含 Teredo/基准/ORCHID
+ * 子段）。/23 内全局可达例外不拦：2001:1::1/::2 anycast、2001:3::/32 AMT、
+ * 2001:4:112::/48 AS112；2001:30::/28 按 R76 既有口径放行。
+ */
+function isSpecialIpv6Bytes(b: Uint8Array): boolean {
+  if (b[0] === 0x5f && b[1] === 0x00) return true
+  if (b[0] === 0x3f && b[1] === 0xff && (b[2]! & 0xf0) === 0x00) return true
+  if (b[0] !== 0x20 || b[1] !== 0x01 || b[2]! > 0x01) return false
+  if (b[2] === 0x00 && b[3] === 0x03) return false
+  if (b[2] === 0x00 && b[3] === 0x04 && b[4] === 0x01 && b[5] === 0x12) return false
+  if (b[2] === 0x00 && (b[3]! & 0xf0) === 0x30) return false
+  if (b[2] === 0x00 && b[3] === 0x01 && allZero(b, 4, 15) && (b[15] === 1 || b[15] === 2)) return false
+  return true
+}
+
+/**
  * 判断 IP 是否在受保护网段：IPv4 走网段表，IPv6 覆盖 ::/::1/映射/6to4/Teredo/链路本地等；非法文本一律拦截。
  * @param ip 待判断的 IP 文本
  * @returns 受保护返回 true，可公开访问返回 false
@@ -235,21 +259,16 @@ export function isBlockedIp(ip: string): boolean {
   if (allZero(b, 0, 10) && b[10] === 0xff && b[11] === 0xff) {        // ::ffff:v4
     return isBlockedIpv4(embeddedIpv4(b))
   }
+  if (allZero(b, 0, 8) && b[8] === 0xff && b[9] === 0xff && b[10] === 0 && b[11] === 0) {
+    return isBlockedIpv4(embeddedIpv4(b))                             // ::ffff:0:v4（IPv4 翻译，A2-4）
+  }
   if (allZero(b, 0, 12)) return isBlockedIpv4(embeddedIpv4(b))        // ::v4（IPv4 兼容）
   if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b) {
     return isBlockedIpv4(embeddedIpv4(b))                             // NAT64 64:ff9b::/96
   }
   if (b[0] === 0x20 && b[1] === 0x02) return true                      // 6to4 2002::/16
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x00) return true // Teredo
+  if (isSpecialIpv6Bytes(b)) return true                              // 5f00/16、3fff/20、2001::/23（A2-4）
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true // 2001:db8::/32
-  // 基准测试 2001:2::/48（2026-12-05 R76 补齐，见 I-2）
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x02 && b[4] === 0x00 && b[5] === 0x00) return true
-  // ORCHID 2001:10::/28（已废弃，2026-12-05 R76 补齐）；
-  // 注：审计写作“ORCHIDv2”，实际 ORCHIDv2（RFC 7343）是 2001:20::/28，
-  // 2001:10::/28 是 ORCHIDv1（RFC 4843）——两段均为特殊用途，一并拦。
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x10) return true
-  // ORCHIDv2 2001:20::/28（RFC 7343，同上）
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x20) return true
   if (b[0] === 0xfe && (b[1]! & 0xc0) === 0x80) return true           // fe80::/10
   if ((b[0]! & 0xfe) === 0xfc) return true                            // fc00::/7
   if (b[0] === 0xff) return true                                      // ff00::/8
@@ -281,6 +300,9 @@ export function isAlwaysBlockedIp(ip: string): boolean {
   if (allZero(bytes, 0, 10) && bytes[10] === 0xff && bytes[11] === 0xff) {
     return isAlwaysBlockedIp(embeddedIpv4(bytes))         // ::ffff:a.b.c.d
   }
+  if (allZero(bytes, 0, 8) && bytes[8] === 0xff && bytes[9] === 0xff && bytes[10] === 0 && bytes[11] === 0) {
+    return isAlwaysBlockedIp(embeddedIpv4(bytes))         // ::ffff:0:a.b.c.d（IPv4 翻译，A2-4）
+  }
   if (allZero(bytes, 0, 12)) {
     // ::1 是普通环回，可由 allowPrivateNetworks 显式放行；其它 IPv4 兼容地址继续判内嵌 IPv4。
     if (bytes[15] === 1) return false
@@ -298,6 +320,8 @@ export function isAlwaysBlockedIp(ip: string): boolean {
     bytes[0] === 0xfd && bytes[1] === 0x00 && bytes[2] === 0x0e && bytes[3] === 0xc2 &&
     allZero(bytes, 4, 14) && bytes[14] === 0x02 && bytes[15] === 0x54
   ) return true
+  // 特殊用途段永不是合法内网服务，allowPrivate 也不放行（A2-4）
+  if (isSpecialIpv6Bytes(bytes)) return true
   return false
 }
 
@@ -411,7 +435,7 @@ function deferredPinnedLookup(pinned: PinnedAddress): LookupFunction {
   }) as LookupFunction
 }
 
-const SENSITIVE_REDIRECT_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization'])
+const SENSITIVE_REDIRECT_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization', 'x-api-key', 'api-key'])
 const NO_RESPONSE_BODY_STATUS = new Set([204, 205, 304])
 
 /**
@@ -443,7 +467,7 @@ function normalizeHeaders(input: HeadersInit | undefined, userAgent: string): Re
   const normalized = new Headers(input)
   if (!normalized.has('user-agent')) normalized.set('user-agent', userAgent)
   const headers: Record<string, string> = {}
-  normalized.forEach((value, key) => { headers[key] = value })
+  normalized.forEach((value, key) => { setOwnRecordValue(headers, key, value) })
   return headers
 }
 
@@ -482,12 +506,14 @@ function incomingHeaders(rawHeaders: string[]): Headers {
   return headers
 }
 
-// 按 Content-Encoding 反向拼解码器链（gzip/deflate/br/zstd）；遇不支持的编码返回 null
+// 按 Content-Encoding 反向拼解码器链（gzip/deflate/br/zstd）；遇不支持的编码或
+// 层数超过 3 层（A2-2，与 packages/ai 同口径）返回 null，整条链不解码、保留原始字节
 function contentDecoders(headers: Headers): Transform[] | null {
   const encodings = (headers.get('content-encoding') ?? '')
     .split(',')
     .map((encoding) => encoding.trim().toLowerCase())
     .filter(Boolean)
+  if (encodings.length > 3) return null
   const decoders: Transform[] = []
   // Content-Encoding 按列出顺序编码，必须按相反顺序解码。
   for (const encoding of encodings.reverse()) {

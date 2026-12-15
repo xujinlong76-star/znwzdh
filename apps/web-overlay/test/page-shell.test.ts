@@ -106,7 +106,10 @@ describe("PromoBanner 推广横幅原语", () => {
     expect(dir).toContain('actionHref="/videos"');
 
     const banner = overlayFile("src/components/promo-banner.tsx");
-    expect(banner).toContain("localStorage");
+    // 持久化收敛（§4.2）后不再直调 localStorage：关闭记忆经统一持久化层
+    // readRaw/writeRaw 按 storageKey 读写——断言真实代码串，不认注释里的词。
+    expect(banner).toContain("readRaw(storageKey)");
+    expect(banner).toContain("writeRaw(storageKey, String(promoHiddenUntil(Date.now())))");
     expect(banner).toContain("PROMO_MUTE_DAYS");
     // 服务端/水合首帧一致：初始不隐藏，挂载后再按记忆隐藏
     expect(banner).toContain("useState(false)");

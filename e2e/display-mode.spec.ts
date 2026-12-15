@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { acquireNavWriteLock, revalidateWebCache } from './helpers'
+import { acquireNavWriteLock, openToolbarMore, revalidateWebCache } from './helpers'
 
 /**
  * 展示视图分层 · E2E 契约（规格 6，研究报告 §7）。
@@ -177,7 +177,7 @@ async function waitForHomeMarker(
  * 严格模式会直接报 strict mode violation——先等可见的只剩一个再继续
  * （2026-11-30 :923 reload 后复现过一次；稳态始终是 1 个）。 */
 async function waitForHomeReady(page: Page) {
-  await expect(page.locator('[data-testid="site-display-mode-trigger"]:visible')).toHaveCount(1, {
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({
     timeout: 60_000,
   })
   await expect(page.locator('.nav-site-grid').first()).toBeVisible({ timeout: 60_000 })
@@ -229,9 +229,18 @@ async function openPanel(page: Page) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     if (await panel.isVisible().catch(() => false)) return
-    await trigger.click({ timeout: 5_000 }).catch(() => {})
+    await openToolbarMore(page).catch(() => {})
+    // 真切换器挂载后触发器是 toggle：面板开着时再点会把它点关。
+    // chunk 冷加载时面板 2s 内未现、盲目重击会在面板刚打开后把它关掉，
+    // 轮询陷入开/关奇偶竞态（2026-12-13 CI scroll-anchor 实证：菜单开着、
+    // 真触发器在场、面板恒关）。只在 aria-expanded 非 true 时点，并给
+    // 面板 5s 落位预算。
+    const expanded = await trigger.getAttribute('aria-expanded').catch(() => null)
+    if (expanded !== 'true') {
+      await trigger.click({ timeout: 5_000 }).catch(() => {})
+    }
     try {
-      await expect(panel).toBeVisible({ timeout: 2_000 })
+      await expect(panel).toBeVisible({ timeout: 5_000 })
       return
     } catch {
       // 未出现：首点丢了或切换器仍在加载；继续轮询。
@@ -691,8 +700,11 @@ test.describe('display-mode: field retreat (launchpad / directory)', () => {
 
     await openPanel(page)
     await selectLayout(page, 'launchpad')
-    expect(await fieldCount(page, '.nav-site-desc')).toBe(0)
-    expect(await fieldCount(page, '.nav-site-tags')).toBe(0)
+    // 字段节点随卡片形态重渲染异步退场（grid data-layout 先翻、卡片
+    // 后跟，冷编译/并行负载下实测抢读到旧 6 个）：轮询到退场完成，
+    // 断言口径不变（简介与标签 DOM 节点为 0）。
+    await expect.poll(() => fieldCount(page, '.nav-site-desc'), { timeout: 15_000 }).toBe(0)
+    await expect.poll(() => fieldCount(page, '.nav-site-tags'), { timeout: 15_000 }).toBe(0)
 
     // 骨架能力缺失导致置灰（与用户是否关掉字段无关——关掉≠置灰）；
     // 健康在所有骨架上都有渲染形态，永不因骨架置灰。
@@ -707,8 +719,12 @@ test.describe('display-mode: field retreat (launchpad / directory)', () => {
 
     await openPanel(page)
     await selectLayout(page, 'card')
-    expect(await fieldCount(page, '.nav-site-desc')).toBe(descBefore)
-    expect(await fieldCount(page, '.nav-site-tags')).toBe(tagsBefore)
+    await expect
+      .poll(() => fieldCount(page, '.nav-site-desc'), { timeout: 15_000 })
+      .toBe(descBefore)
+    await expect
+      .poll(() => fieldCount(page, '.nav-site-tags'), { timeout: 15_000 })
+      .toBe(tagsBefore)
     await openPanel(page)
     await expect(page.getByTestId('field-toggle-desc')).toBeEnabled()
     await expect(page.getByTestId('field-toggle-tags')).toBeEnabled()
@@ -857,9 +873,15 @@ async function tapTriggerUntilPanel(page: Page) {
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     if (await panel.isVisible().catch(() => false)) return
-    await trigger.tap({ timeout: 5_000 }).catch(() => {})
+    await openToolbarMore(page).catch(() => {})
+    // 与 openPanel 同口径：真触发器是 toggle，aria-expanded=true 时
+    // 再 tap 会把刚打开的抽屉点关，陷入开/关奇偶竞态。
+    const expanded = await trigger.getAttribute('aria-expanded').catch(() => null)
+    if (expanded !== 'true') {
+      await trigger.tap({ timeout: 5_000 }).catch(() => {})
+    }
     try {
-      await expect(panel).toBeVisible({ timeout: 2_000 })
+      await expect(panel).toBeVisible({ timeout: 5_000 })
       return
     } catch {
       // 未出现：首 tap 丢了或切换器仍在加载；继续轮询。
@@ -907,9 +929,10 @@ test.describe('display-mode: bottom sheet @touch', () => {
     await expect(panel).toBeHidden({ timeout: 10_000 })
     expect(page.url()).not.toContain('/site/')
     await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(0)
-    // 焦点回到触发器（Radix onCloseAutoFocus + restoreTriggerFocus）：
-    // 若轻触穿透到底层卡片/搜索框，焦点会落在别的元素上。
-    await expect(page.getByTestId('site-display-mode-trigger')).toBeFocused()
+    // 焦点回到调用入口：展示触发器在「更多」菜单内，抽屉关闭后菜单
+    // 一并收起（触发器随之卸载），焦点归还「更多」按钮；若轻触穿透到
+    // 底层卡片/搜索框，焦点会落在别的元素上。
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeFocused()
   })
 
   test('触屏点选骨架提交：点 layout-opt-list 即切换并收起抽屉', async ({ page }) => {

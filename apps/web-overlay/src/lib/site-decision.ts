@@ -44,7 +44,7 @@ export function pricingDisplayOfFacets(
   facets: Record<string, string[]> | undefined,
 ): { label: string; known: boolean } {
   const value = (facets?.pricing?.[0] ?? '').trim().toLowerCase()
-  const label = PRICING_LABELS[value]
+  const label = Object.hasOwn(PRICING_LABELS, value) ? PRICING_LABELS[value] : undefined
   return label ? { label, known: true } : { label: '暂无价格信息', known: false }
 }
 
@@ -87,17 +87,34 @@ export function rankDisplay(
   rank: SiteDecision['categoryRank'],
 ): { text: string; percentileText: string | null } | null {
   if (!rank) return null
-  const base = `本分类第 ${rank.rank} 名 · 共 ${rank.total} 站`
+  // A-11：名次是编辑排序（sort/weight/trend_score）位置，不是受欢迎度竞赛；
+  // 文案用「排序第 X 位」并标明口径，不用「超过 X%」的竞赛措辞。
+  const base = `本分类排序第 ${rank.rank} 位 · 共 ${rank.total} 站`
   if (rank.percentile === null) return { text: base, percentileText: null }
-  const pct = `超过本分类 ${rank.percentile.toFixed(1)}% 的站点`
+  const pct = `排在 ${rank.percentile.toFixed(1)}% 的站点之前（编辑排序）`
   return { text: `${base} · ${pct}`, percentileText: pct }
 }
 
-/** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理 */
+/** 巡检趋势文案：历史不足（trend=null）不报趋势，只报当前状态由调用方处理。
+ * 趋势词必须看最新一次结果：最新成功却报「持续不可达」、最新失败却报
+ * 「稳定可达」，都会与同屏的当前状态自相矛盾。最新结果为准，历史只作背景。 */
 export function trendDisplay(health: SiteDecision['health']): string | null {
   if (health.trend === null || health.okRate === null) return null
   const rate = Math.round(health.okRate * 100)
-  const word = health.trend === 'stable' ? '稳定可达' : health.trend === 'flaky' ? '时好时坏' : '持续不可达'
+  // 并集口径（A-11 × 健康口径统一）：趋势词必须与最近一次巡检结果一致——
+  // ok=true 时报「持续不可达」、ok=false 时报「稳定可达」都会与同屏当前状态
+  // 自相矛盾；历史背景与最近结果都说清（历史可达率低+最近已恢复 /
+  // 此前稳定+最近一次异常），不露裸「稳定可达」误导当前状态。
+  const word =
+    health.trend === 'flaky'
+      ? '时好时坏'
+      : health.trend === 'down'
+        ? health.ok === true
+          ? '历史可达率低，最近已恢复'
+          : '持续不可达'
+        : health.ok === false
+          ? '此前稳定，最近一次异常'
+          : '稳定可达'
   return `近 ${health.checks} 次巡检 ${rate}% 可达 · ${word}`
 }
 
@@ -149,7 +166,10 @@ export const PLATFORM_LABELS: Record<string, string> = {
 /** 从站点 facets 取平台标签（未知值原样保留，不猜） */
 export function platformLabelsOf(facets: Record<string, string[]> | undefined): string[] {
   const values = facets?.platform ?? []
-  return values.map((v) => PLATFORM_LABELS[v.trim().toLowerCase()] ?? v)
+  return values.map((v) => {
+    const k = v.trim().toLowerCase()
+    return (Object.hasOwn(PLATFORM_LABELS, k) ? PLATFORM_LABELS[k] : undefined) ?? v
+  })
 }
 
 /**
@@ -185,7 +205,7 @@ export function buildDecisionFaq(decision: SiteDecision, input: { title: string 
   const heatParts: string[] = []
   if (rank) heatParts.push(rank.text)
   heatParts.push(
-    decision.favoritesCount > 0 ? `已被 ${decision.favoritesCount} 位用户收藏` : '暂无收藏记录',
+    decision.favoritesCount > 0 ? `已被 ${decision.favoritesCount} 位用户收藏` : '还没有用户收藏这个站',
   )
   if (decision.visitCount > 0) heatParts.push(`站内累计访问 ${decision.visitCount} 次`)
   const heatAnswer = `${heatParts.join('；')}。`

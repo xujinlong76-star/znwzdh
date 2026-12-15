@@ -49,6 +49,7 @@ import {
     Inbox
 } from 'lucide-react'
 import type { SubmissionIssue } from '@/types/submission'
+import { formatZhDateMinute } from '@/lib/date-format'
 
 /**
  * 用户投稿审核页：待审/已通过/已拒绝三栏，支持通过与驳回。
@@ -70,12 +71,16 @@ export default function SubmissionsPage() {
         setLoading(true)
         try {
             const response = await fetch(`/api/submissions?status=${status}`)
-            const data = await response.json()
+            const data = await response.json().catch(() => ({}))
             if (data.success) {
                 setSubmissions(data.submissions)
+            } else {
+                // 加载失败必须显式报错：此前静默保持空列表，故障被渲染成「暂无投稿」
+                toast({ variant: 'destructive', title: '投稿列表加载失败', description: String(data.message ?? `HTTP ${response.status}`) })
             }
         } catch (error) {
             console.error('Failed to fetch submissions:', error)
+            toast({ variant: 'destructive', title: '投稿列表加载失败', description: error instanceof Error ? error.message : String(error) })
         } finally {
             setLoading(false)
         }
@@ -136,13 +141,7 @@ export default function SubmissionsPage() {
 
     // 日期字符串转中文年月日时分
     const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleString('zh-CN', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
-        })
+        return formatZhDateMinute(dateString)
     }
 
     // 按 labels 里的审批标记返回投稿状态徽章（缺 labels 时容错）
@@ -220,6 +219,7 @@ export default function SubmissionsPage() {
                                     <p>暂无投稿</p>
                                 </div>
                             ) : (
+                                <div className="overflow-x-auto">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
@@ -238,7 +238,7 @@ export default function SubmissionsPage() {
                                                 <TableCell className="font-medium">
                                                     {submission.number}
                                                 </TableCell>
-                                                <TableCell>
+                                                <TableCell className="min-w-[160px] break-words">
                                                     {submission.submissionData?.title || submission.title.replace('[投稿] ', '')}
                                                 </TableCell>
                                                 <TableCell>
@@ -291,6 +291,7 @@ export default function SubmissionsPage() {
                                         ))}
                                     </TableBody>
                                 </Table>
+                                </div>
                             )}
                         </CardContent>
                     </Card>

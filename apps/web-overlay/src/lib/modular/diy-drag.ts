@@ -460,3 +460,17 @@ export function buildDragAnnouncement(
   }
   return `已取消拖动「${title}」，位置没有变化。`
 }
+
+/**
+ * Bento 异形卡 CSS Grid 跨列/跨行类（配合父容器 `@container` + `grid-flow-dense`）：
+ * 仅在容器真实宽度 >= 420px（必为 ≥2 列网格）时才启用 col-span-2；
+ * 当外层区块缩窄至 390px 移动单列或 4/12 窄区块（<420px）时，自动降级为 col-span-1，严禁撑破边框或横向溢出。
+ *
+ * §2.2 分层：纯函数自 diy-drag-context.tsx 迁至本文件（无 React 依赖），
+ * 浏览层卡片引用它不再把 DIY Context 模块拉进同步包；原位置保留再导出。
+ */
+export function bentoSpanGridClass(span: '1x1' | '2x1' | '2x2' | undefined): string {
+  if (span === '2x2') return '@[420px]:col-span-2 @[420px]:row-span-2'
+  if (span === '2x1') return '@[420px]:col-span-2'
+  return ''
+}

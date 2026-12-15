@@ -17,6 +17,7 @@ import {
   readHibernationSettings,
   type HibernationSettings,
 } from '@/lib/favorites-hibernation'
+import { onStorageChange } from '@/lib/browser-storage'
 
 export { writeHibernationSettings } from '@/lib/favorites-hibernation'
 export type { HibernationSettings } from '@/lib/favorites-hibernation'
@@ -47,7 +48,7 @@ function bindOnce(): void {
   // 两条变更源一律「回读存储」而不是相信事件负载：写盘可能只成功了一半
   // （配额满、隐私模式），以存储为准才不会把半截状态固化进快照。
   window.addEventListener('navhub_hibernation_settings_changed', () => setSnapshot(readHibernationSettings()))
-  window.addEventListener('storage', (event) => {
+  onStorageChange((event) => {
     if (event.key && event.key !== HIBERNATION_SETTINGS_KEY) return
     setSnapshot(readHibernationSettings())
   })

@@ -151,7 +151,7 @@ export function resolveNavIcon(name?: string | null): LucideIcon | null {
   if (typeof name !== 'string') return null
   const key = name.trim().toLowerCase()
   if (!key) return null
-  return NAV_ICONS[key] ?? null
+  return (Object.hasOwn(NAV_ICONS, key) ? NAV_ICONS[key] : undefined) ?? null
 }
 
 /** 图标字段既可能是名字，也可能是图片地址（`/assets/...` 或 `http(s)://...`） */

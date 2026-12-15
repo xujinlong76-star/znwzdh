@@ -443,6 +443,8 @@ CREATE TABLE IF NOT EXISTS favorites (
   folder_id TEXT,
   note TEXT,
   tags TEXT,
+  quick_prefix TEXT,
+  template_url TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
@@ -523,17 +525,6 @@ CREATE TABLE IF NOT EXISTS watch_entries (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS watch_entries_user_key_idx ON watch_entries(user_id, drama_key);
 CREATE INDEX IF NOT EXISTS watch_entries_user_idx ON watch_entries(user_id);
-CREATE TABLE IF NOT EXISTS exam_follows (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  exam_id TEXT NOT NULL,
-  checked_json TEXT NOT NULL DEFAULT '[]',
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  deleted_at INTEGER
-);
-CREATE UNIQUE INDEX IF NOT EXISTS exam_follows_user_exam_idx ON exam_follows(user_id, exam_id);
-CREATE INDEX IF NOT EXISTS exam_follows_user_idx ON exam_follows(user_id);
 CREATE TABLE IF NOT EXISTS drama_check_states (
  user_id TEXT NOT NULL,
  drama_key TEXT NOT NULL,
@@ -1381,6 +1372,8 @@ CREATE TABLE IF NOT EXISTS favorites (
   folder_id TEXT,
   note TEXT,
   tags TEXT,
+  quick_prefix TEXT,
+  template_url TEXT,
   created_at BIGINT NOT NULL,
   updated_at BIGINT NOT NULL,
   deleted_at BIGINT
@@ -1461,17 +1454,6 @@ CREATE TABLE IF NOT EXISTS watch_entries (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS watch_entries_user_key_idx ON watch_entries(user_id, drama_key);
 CREATE INDEX IF NOT EXISTS watch_entries_user_idx ON watch_entries(user_id);
-CREATE TABLE IF NOT EXISTS exam_follows (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  exam_id TEXT NOT NULL,
-  checked_json TEXT NOT NULL DEFAULT '[]',
-  created_at BIGINT NOT NULL,
-  updated_at BIGINT NOT NULL,
-  deleted_at BIGINT
-);
-CREATE UNIQUE INDEX IF NOT EXISTS exam_follows_user_exam_idx ON exam_follows(user_id, exam_id);
-CREATE INDEX IF NOT EXISTS exam_follows_user_idx ON exam_follows(user_id);
 CREATE TABLE IF NOT EXISTS drama_check_states (
  user_id TEXT NOT NULL,
  drama_key TEXT NOT NULL,

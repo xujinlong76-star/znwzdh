@@ -1,5 +1,5 @@
 import type { NavigationSubItem } from '@/types/navigation'
-import { getBrowserStorage } from '@/lib/browser-storage'
+import { getBrowserStorage, readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
 
 interface UserPlaylist {
   id: string
@@ -67,10 +67,10 @@ export function getUserPlaylists(): UserPlaylist[] {
   if (!storage) return initializeDefaultPlaylists()
 
   try {
-    const raw = storage.getItem(STORAGE_KEY)
+    const raw = readRaw(STORAGE_KEY, storage)
     if (!raw) {
       const defaults = initializeDefaultPlaylists()
-      storage.setItem(STORAGE_KEY, JSON.stringify(defaults))
+      writeRawOrThrow(STORAGE_KEY, JSON.stringify(defaults), storage)
       return defaults
     }
     const lists: UserPlaylist[] = JSON.parse(raw)
@@ -99,7 +99,7 @@ function savePlaylists(lists: UserPlaylist[]): void {
   const storage = getBrowserStorage()
   if (!storage) return
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(lists))
+    writeRaw(STORAGE_KEY, JSON.stringify(lists), storage)
     notifySubscribers()
   } catch {
     // Ignore quota issues

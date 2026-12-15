@@ -1,3 +1,4 @@
+import { getBrowserStorage, readRaw, writeRaw } from './browser-storage'
 /**
  * AI 找站场景包的本地使用习惯（纯客户端，不回传服务端）。
  *
@@ -6,6 +7,13 @@
  * 排到前面并打「常用」标记。没有任何记录（冷启动）时就是默认精选顺序。
  * 所有行为数据只留在本机浏览器，服务端不接收、不统计。
  */
+
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 export const SCENE_USAGE_STORAGE_KEY = 'navhub.aiFinder.sceneUsage.v1'
 
@@ -22,7 +30,7 @@ interface SceneLike {
 // 取场景用量存储：浏览器取 localStorage，取不到或受限返回 null
 function defaultStorage(): Storage | null {
   try {
-    return typeof window !== 'undefined' ? window.localStorage : null
+    return typeof window !== 'undefined' ? getBrowserStorage() : null
   } catch {
     return null
   }
@@ -37,7 +45,7 @@ export function parseSceneUsage(raw: string | null): SceneUsage {
     const usage: SceneUsage = {}
     for (const [id, count] of Object.entries(parsed as Record<string, unknown>)) {
       if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
-        usage[id] = Math.floor(count)
+        setOwnRecordValue(usage, id, Math.floor(count))
       }
     }
     return usage
@@ -54,7 +62,7 @@ export function parseSceneUsage(raw: string | null): SceneUsage {
 export function loadSceneUsage(storage: Storage | null = defaultStorage()): SceneUsage {
   if (!storage) return {}
   try {
-    return parseSceneUsage(storage.getItem(SCENE_USAGE_STORAGE_KEY))
+    return parseSceneUsage(readRaw(SCENE_USAGE_STORAGE_KEY, storage))
   } catch {
     return {}
   }
@@ -63,10 +71,10 @@ export function loadSceneUsage(storage: Storage | null = defaultStorage()): Scen
 /** 记一次点开：计数 +1 并落盘，返回更新后的计数表（落盘失败也不影响本次返回） */
 export function recordSceneUse(id: string, storage: Storage | null = defaultStorage()): SceneUsage {
   const usage = loadSceneUsage(storage)
-  usage[id] = (usage[id] ?? 0) + 1
+  setOwnRecordValue(usage, id, ((Object.hasOwn(usage, id) ? usage[id] : undefined) ?? 0) + 1)
   if (storage) {
     try {
-      storage.setItem(SCENE_USAGE_STORAGE_KEY, JSON.stringify(usage))
+      writeRaw(SCENE_USAGE_STORAGE_KEY, JSON.stringify(usage), storage)
     } catch {
       // 隐私模式/配额满时写不进去就算了，推荐退化为默认顺序，不报错
     }
@@ -80,7 +88,7 @@ export function recordSceneUse(id: string, storage: Storage | null = defaultStor
  */
 export function orderScenesByUsage<T extends SceneLike>(scenes: readonly T[], usage: SceneUsage): T[] {
   return scenes
-    .map((scene, index) => ({ scene, index, count: usage[scene.id] ?? 0 }))
+    .map((scene, index) => ({ scene, index, count: (Object.hasOwn(usage, scene.id) ? usage[scene.id] : undefined) ?? 0 }))
     .sort((a, b) => b.count - a.count || a.index - b.index)
     .map((entry) => entry.scene)
 }

@@ -337,6 +337,13 @@ export function DiyDragProvider({
             if (target.closest('button, input, textarea, select, [role="menuitem"]')) return true
             return false
           }
+          if (source.type === 'widget') {
+            // §4.2：模块化画布整卡拖拽（旧 RGL 鼠标通道的等价面）：
+            // 交互元素与缩放手柄不启动拖拽；左上角排序手柄本身可拖
+            if (target.closest('[data-diy-sort-handle]')) return false
+            if (target.closest('button, a, input, textarea, select, [data-resize-handle], [role="menuitem"]')) return true
+            return false
+          }
           if (target === source.element || target === source.handle) return false
           if (source.handle?.contains(target)) return false
           return Boolean(target.closest('button, a, input, textarea, select, [role="button"]'))
@@ -1030,12 +1037,12 @@ export function DiyCategoryDropTarget({
 }
 
 /* ------------------------------------------------------------------ *
- * 画布小组件：可排序包装器（RGL 之外的触屏/键盘排序通道）
+ * 画布小组件：可排序包装器（§4.2 后为画布唯一拖拽通道）
  *
- * 位置关系：RGL GridItem 直接克隆外层 wrapper 并注入定位 style，
- * 所以 useSortable 的 ref 必须挂在**内层** div 上——两套 transform
- * 各管一层，互不抢。手柄是内层里的绝对定位按钮，
- * RGL 的 dragConfig.cancel 会排除它（见 diy-rgl-grid）。
+ * 位置关系：CSS grid 单元格（DiyCssGrid 的 wrapper）只管 span 定位，
+ * useSortable 的 ref 挂在内层 div 上管拖拽 transform，互不抢。
+ * 指针整卡可拖（provider 的 preventActivation 排除交互元素与
+ * 缩放手柄）；左上角手柄按钮是键盘通道的聚焦入口。
  * ------------------------------------------------------------------ */
 
 interface DiySortableWidgetProps {
@@ -1075,6 +1082,7 @@ export function DiySortableWidget({
       data-diy-sortable={data.widgetId}
       className={cn(
         'relative h-full',
+        !disabled && 'cursor-grab active:cursor-grabbing',
         isDragging && 'opacity-50',
         isDropTarget && 'ring-2 ring-primary ring-offset-2 rounded-2xl',
         className,

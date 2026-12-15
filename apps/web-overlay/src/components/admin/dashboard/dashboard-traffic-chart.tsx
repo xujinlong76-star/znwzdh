@@ -4,104 +4,55 @@ import React, { useId, useMemo, useState } from 'react'
 import { Activity, Clock } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
-interface TrafficPoint {
-  hour: string // "00:00", "01:00", ...
+export interface TrafficPoint {
+  /** 整点起始时间戳（中枢逐时采样，本地整点） */
+  hourStart: number
   requests: number
-  qps: number
-  p50Ms: number
-  p95Ms: number
-  p99Ms: number
   error5xx: number
+  p50Ms: number | null
+  p95Ms: number | null
+  p99Ms: number | null
 }
 
 interface DashboardTrafficChartProps {
   totalRequests?: number
-  avgLatencyMs?: number
-  p95LatencyMs?: number
-  p99LatencyMs?: number
+  avgLatencyMs?: number | null
+  p95LatencyMs?: number | null
+  p99LatencyMs?: number | null
   currentQps?: number
-  errorRate?: number
+  /** 中枢逐时采样（最近 24 小时，进程启动以来）；缺席/全零时显空态 */
   points?: TrafficPoint[]
 }
 
-/**
- * 根据总体概况指标合成 24 小时真实感时序曲线（当后端未提供逐时序归档时智能插值）
- */
-function generateSynthesizedPoints(
-  totalReq = 12400,
-  baseQps = 18,
-  p95 = 28,
-  p99 = 85,
-  errRate = 0.4
-): TrafficPoint[] {
-  const points: TrafficPoint[] = []
-  const now = new Date()
-  const currentHour = now.getHours()
-
-  // 典型 24h 流量起伏波形分布权重 (0点到23点)
-  const hourlyFactors = [
-    0.35, 0.22, 0.15, 0.12, 0.14, 0.25, 0.45, 0.72, 0.95, 1.15, 1.25, 1.18,
-    1.05, 1.12, 1.28, 1.35, 1.22, 1.05, 1.15, 1.38, 1.45, 1.25, 0.85, 0.55
-  ]
-
-  for (let i = 23; i >= 0; i--) {
-    const h = (currentHour - i + 24) % 24
-    const factor = hourlyFactors[h] || 1.0
-    const hourLabel = `${h.toString().padStart(2, '0')}:00`
-
-    // 计算模拟请求量与微抖动
-    const jitter = 0.92 + Math.sin(i * 1.5) * 0.08
-    const req = Math.max(12, Math.round((totalReq / 24) * factor * jitter))
-    const qps = Math.max(1, Math.round(baseQps * factor * jitter))
-    const p50 = Math.max(4, Math.round(12 * (0.85 + factor * 0.2)))
-    const p95Val = Math.max(p50 + 5, Math.round(p95 * (0.9 + factor * 0.15)))
-    const p99Val = Math.max(p95Val + 10, Math.round(p99 * (0.88 + factor * 0.2)))
-    const errCount = Math.max(0, Math.round(req * (errRate / 100) * (factor > 1.2 ? 1.5 : 0.8)))
-
-    points.push({
-      hour: hourLabel,
-      requests: req,
-      qps,
-      p50Ms: p50,
-      p95Ms: p95Val,
-      p99Ms: p99Val,
-      error5xx: errCount,
-    })
-  }
-
-  return points
+function hourLabel(hourStart: number): string {
+  const d = new Date(hourStart)
+  return `${d.getHours().toString().padStart(2, '0')}:00`
 }
 
 /**
- * 流量趋势图：吞吐量 / 延迟 / 错误三档切换的 SVG 折线面积图，悬停显示单点数值。
- * 未传采样点时按总量与 QPS 合成演示数据。
- * @param totalRequests 总请求数，用于合成数据兜底
- * @param points 采样点；为空时自动合成
- * @returns 流量趋势卡片
+ * 流量趋势图：吞吐量 / 延迟 / 5xx 异常三档切换的 SVG 折线面积图。
+ *
+ * 数据只来自中枢逐时采样（metrics.hourly，D-01）：进程内 24 桶真实
+ * 计数，重启清零。没有采样（中枢未就绪或进程刚启动尚无流量）时显
+ * 空态，绝不按总量合成曲线冒充时序。
  */
 export function DashboardTrafficChart({
-  totalRequests = 0,
-  avgLatencyMs = 18,
-  p95LatencyMs = 28,
-  p99LatencyMs = 65,
-  currentQps = 15,
-  errorRate = 0.2,
+  totalRequests,
+  avgLatencyMs,
+  p95LatencyMs,
+  p99LatencyMs,
+  currentQps,
   points: rawPoints,
 }: DashboardTrafficChartProps) {
   const [activeTab, setActiveTab] = useState<'throughput' | 'latency' | 'errors'>('throughput')
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
   const gradId1 = useId()
 
-  const points = useMemo(() => {
-    if (rawPoints && rawPoints.length > 0) return rawPoints
-    return generateSynthesizedPoints(
-      totalRequests || 4200,
-      currentQps || 12,
-      p95LatencyMs || 25,
-      p99LatencyMs || 70,
-      errorRate || 0.3
-    )
-  }, [rawPoints, totalRequests, currentQps, p95LatencyMs, p99LatencyMs, errorRate])
+  const points = useMemo(() => rawPoints ?? [], [rawPoints])
+  const sampledRequests = useMemo(() => points.reduce((sum, p) => sum + p.requests, 0), [points])
+  const sampled5xx = useMemo(() => points.reduce((sum, p) => sum + p.error5xx, 0), [points])
+  const error5xxRate = sampledRequests > 0 ? Math.round((sampled5xx / sampledRequests) * 1000) / 10 : null
+  const hasSamples = points.length > 0 && sampledRequests > 0
 
   // SVG 画布尺寸参数
   const W = 760
@@ -115,48 +66,69 @@ export function DashboardTrafficChart({
 
   // 计算当前指标域的最大值
   const maxVal = useMemo(() => {
+    if (!hasSamples) return 1
     if (activeTab === 'throughput') {
       return Math.max(10, ...points.map((p) => p.requests)) * 1.15
     }
     if (activeTab === 'latency') {
-      return Math.max(50, ...points.map((p) => p.p99Ms)) * 1.2
+      return Math.max(50, ...points.map((p) => p.p99Ms ?? 0)) * 1.2
     }
     // errors
     return Math.max(5, ...points.map((p) => p.error5xx)) * 1.3
-  }, [activeTab, points])
+  }, [activeTab, points, hasSamples])
 
   // 坐标映射辅助函数
-  const xOf = (idx: number) => padLeft + (idx / (points.length - 1)) * effW
+  const xOf = (idx: number) => padLeft + (points.length > 1 ? idx / (points.length - 1) : 0.5) * effW
   // 数值映射到 SVG 纵坐标，超过当前最大值时按最大值截断
   const yOf = (val: number) => padTop + effH - (Math.min(maxVal, val) / maxVal) * effH
 
   // 生成折线与面积路径
   const { linePath, areaPath } = useMemo(() => {
+    if (!hasSamples) return { linePath: '', areaPath: '' }
+    // 延迟空小时为 null：断线跳点，不以 0 落底冒充实测
     const pts = points.map((p, idx) => {
-      let val = p.requests
+      let val: number | null = p.requests
       if (activeTab === 'latency') val = p.p95Ms
       if (activeTab === 'errors') val = p.error5xx
-      return { x: xOf(idx), y: yOf(val) }
+      return { x: xOf(idx), y: val === null ? null : yOf(val) }
     })
 
-    const line = pts.reduce((acc, p, idx) => {
-      return idx === 0 ? `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}` : `${acc} L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
-    }, '')
+    let line = ''
+    let prevY: number | null = null
+    for (const p of pts) {
+      if (p.y === null) {
+        prevY = null
+        continue
+      }
+      line += prevY === null ? `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}` : ` L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+      prevY = p.y
+    }
 
+    const solid = pts.filter((p): p is { x: number; y: number } => p.y !== null)
     const bottomY = (padTop + effH).toFixed(1)
-    const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${bottomY} L ${pts[0].x.toFixed(1)} ${bottomY} Z`
+    const area = solid.length > 0 ? `${line} L ${solid[solid.length - 1].x.toFixed(1)} ${bottomY} L ${solid[0].x.toFixed(1)} ${bottomY} Z` : ''
 
     return { linePath: line, areaPath: area }
-  }, [points, activeTab, maxVal])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [points, activeTab, maxVal, hasSamples])
 
   // 次轴（如 P50）折线
   const secondaryLinePath = useMemo(() => {
-    if (activeTab !== 'latency') return null
-    const pts = points.map((p, idx) => ({ x: xOf(idx), y: yOf(p.p50Ms) }))
-    return pts.reduce((acc, p, idx) => {
-      return idx === 0 ? `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}` : `${acc} L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`
-    }, '')
-  }, [points, activeTab, maxVal])
+    if (!hasSamples || activeTab !== 'latency') return null
+    let line = ''
+    let prevY: number | null = null
+    points.forEach((p, idx) => {
+      if (p.p50Ms === null) {
+        prevY = null
+        return
+      }
+      const y = yOf(p.p50Ms)
+      line += prevY === null ? `M ${xOf(idx).toFixed(1)} ${y.toFixed(1)}` : ` L ${xOf(idx).toFixed(1)} ${y.toFixed(1)}`
+      prevY = y
+    })
+    return line
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [points, activeTab, maxVal, hasSamples])
 
   // 悬浮点信息
   const activePoint = hoverIndex !== null && hoverIndex >= 0 && hoverIndex < points.length ? points[hoverIndex] : null
@@ -177,9 +149,9 @@ export function DashboardTrafficChart({
             24小时全链路性能与流量时序态势
           </CardTitle>
           <CardDescription>
-            {activeTab === 'throughput' && `吞吐与并发波动 · 当前 QPS: ${currentQps} req/s · 总计 ${totalRequests} 请求`}
-            {activeTab === 'latency' && `阶梯分位延迟洞察 · P50: ${avgLatencyMs}ms · P95: ${p95LatencyMs}ms · P99: ${p99LatencyMs}ms`}
-            {activeTab === 'errors' && `异常拦截与 5xx 脉冲监测 · 综合错误率 ${errorRate}%`}
+            {activeTab === 'throughput' && `逐时采样（进程启动以来）· 当前 QPS: ${currentQps ?? '—'} req/s · 总计 ${totalRequests ?? '—'} 请求`}
+            {activeTab === 'latency' && `逐时分位延迟 · 均值: ${avgLatencyMs ?? '—'}ms · P95: ${p95LatencyMs ?? '—'}ms · P99: ${p99LatencyMs ?? '—'}ms`}
+            {activeTab === 'errors' && `5xx 异常脉冲监测 · 采样窗内 5xx 错误率 ${error5xxRate != null ? `${error5xxRate}%` : '—'}（${sampled5xx}/${sampledRequests}）`}
           </CardDescription>
         </div>
 
@@ -222,6 +194,15 @@ export function DashboardTrafficChart({
       </CardHeader>
 
       <CardContent>
+        {!hasSamples ? (
+          <div className="flex h-[200px] flex-col items-center justify-center gap-2 text-center">
+            <p className="text-sm font-medium text-foreground">暂无逐时采样</p>
+            <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
+              中枢逐时采样随进程运行积累（重启清零）；进程刚启动或采样窗内尚无请求时这里为空，
+              有流量后按整点真实计数出图。
+            </p>
+          </div>
+        ) : (
         <div className="relative w-full">
           {/* SVG 主图表 */}
           <svg
@@ -302,7 +283,7 @@ export function DashboardTrafficChart({
                   textAnchor="middle"
                   className="fill-muted-foreground text-[10px] font-mono select-none"
                 >
-                  {p.hour}
+                  {hourLabel(p.hourStart)}
                 </text>
               )
             })}
@@ -322,7 +303,7 @@ export function DashboardTrafficChart({
                   className="cursor-crosshair focus:outline-none focus-visible:stroke-primary"
                   role="button"
                   tabIndex={0}
-                  aria-label={`${p.hour} 时段：请求 ${p.requests}，QPS ${p.qps}，P95 ${p.p95Ms}ms，5xx ${p.error5xx}`}
+                  aria-label={`${hourLabel(p.hourStart)} 时段：请求 ${p.requests}，P95 ${p.p95Ms != null ? `${p.p95Ms}ms` : '—'}，5xx ${p.error5xx}`}
                   onMouseEnter={() => setHoverIndex(idx)}
                   onFocus={() => setHoverIndex(idx)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setHoverIndex(idx) }}
@@ -343,13 +324,14 @@ export function DashboardTrafficChart({
                   strokeWidth="1"
                   strokeDasharray="2 2"
                 />
+                {!(activeTab === 'latency' && activePoint.p95Ms === null) && (
                 <circle
                   cx={xOf(hoverIndex)}
                   cy={yOf(
                     activeTab === 'throughput'
                       ? activePoint.requests
                       : activeTab === 'latency'
-                      ? activePoint.p95Ms
+                      ? (activePoint.p95Ms ?? 0)
                       : activePoint.error5xx
                   )}
                   r="4"
@@ -357,6 +339,7 @@ export function DashboardTrafficChart({
                   stroke="#ffffff"
                   strokeWidth="2"
                 />
+                )}
               </g>
             )}
           </svg>
@@ -374,7 +357,7 @@ export function DashboardTrafficChart({
             >
               <div className="flex items-center gap-1.5 font-bold border-b pb-1 text-foreground">
                 <Clock className="w-3 h-3 text-muted-foreground" />
-                <span>时段 {activePoint.hour}</span>
+                <span>时段 {hourLabel(activePoint.hourStart)}</span>
               </div>
               <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] pt-0.5">
                 <span className="text-muted-foreground">请求总量:</span>
@@ -382,12 +365,19 @@ export function DashboardTrafficChart({
                   {activePoint.requests} 次
                 </span>
 
-                <span className="text-muted-foreground">并发 QPS:</span>
-                <span className="font-mono font-semibold text-right">{activePoint.qps} r/s</span>
+                <span className="text-muted-foreground">小时均值 QPS:</span>
+                <span className="font-mono font-semibold text-right">
+                  {(() => {
+                    // 当前未完小时按已流逝秒数折算，避免整小时分母稀释当前速率
+                    const elapsed = Math.min(3600, Math.max(1, Math.floor((Date.now() - activePoint.hourStart) / 1000)))
+                    const denom = activePoint.hourStart + 3600000 > Date.now() ? elapsed : 3600
+                    return `${(activePoint.requests / denom).toFixed(2)} r/s`
+                  })()}
+                </span>
 
                 <span className="text-muted-foreground">P95 延迟:</span>
                 <span className="font-mono font-semibold text-right text-amber-700 dark:text-amber-400">
-                  {activePoint.p95Ms} ms
+                  {activePoint.p95Ms != null ? `${activePoint.p95Ms} ms` : '—'}
                 </span>
 
                 <span className="text-muted-foreground">5xx 异常:</span>
@@ -398,6 +388,7 @@ export function DashboardTrafficChart({
             </div>
           )}
         </div>
+        )}
       </CardContent>
     </Card>
   )

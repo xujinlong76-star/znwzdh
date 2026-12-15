@@ -26,7 +26,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { fetchVisitsPage, type HubVisitItem } from './navhub-api'
+import { fetchVisitsPage, type HubVisitItem } from './navhub-api/history'
 import { getIdentity } from './identity'
 import { readOfflineVisits, type RecentVisit } from './offline-recent'
 import type { ResurfaceVisitLike } from './resurface'

@@ -198,13 +198,18 @@ services:
         NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
         # Docker Hub 不可达时指向镜像源；deb.debian.org 被中断时可换 APT 镜像
         DEBIAN_MIRROR: ${DEBIAN_MIRROR:-deb.debian.org}
-        # CSP 是构建期变量：Next 的 headers() 在 next build 时固化进 routes-manifest，
-        # 运行时往 environment 注入 NAVHUB_CSP 不会生效。这三个参数必须与
-        # docker/Dockerfile.web:52-54 的 ARG 同名并经 build.args 透传；
-        # 默认空保持存量部署兼容，需要 CSP 时：NAVHUB_CSP=1 docker compose build web。
+        # CSP 构建期参数：nonce 路线默认开时构建期不下发静态 CSP、档位由
+        # proxy 运行时求值（见下方 environment）；关 nonce（NAVHUB_CSP_NONCE=0）
+        # 后这三个参数在 next build 时固化进 routes-manifest。这四个参数必须与
+        # docker/Dockerfile.web 的 ARG 同名并经 build.args 透传；
+        # 默认空即默认 enforce + nonce 开（2026-12-07 拍板），回观察档：
+        # NAVHUB_CSP_REPORT_ONLY=1 docker compose up -d web（运行时切档）。
         NAVHUB_CSP: ${NAVHUB_CSP:-}
         NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}
         NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}
+        # nonce 档（§6.1）：默认开（构建期不下发静态 CSP、proxy 按请求下发）；
+        # 关须构建期与运行时同设 NAVHUB_CSP_NONCE=0，只设一边会双下发或无 CSP。
+        NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}
         # GA_ID 也要进构建期：CSP 只在 GA_ID 合法时放行 googletagmanager.com。
         # 只写运行时 environment 会让 gtag.js 被 CSP 拦掉（见 next.config.js）。
         GA_ID: ${GA_ID:-}
@@ -217,10 +222,25 @@ services:
         condition: service_healthy
     ports:
       - "${NAVHUB_WEB_PORT:-3000}:3000"
+    # 内存（2026-12-12 截断事故）：next-server RSS 实测 761MB 撞 768m cgroup
+    # 上限 OOM 重启循环（heap 仅约 384MB，余为 native/Buffer/flight 外部内存，
+    # 故只调 heap 救不了 RSS）。限额与服务器紧急值对齐 1024M，heap 显式封顶
+    # 512MB 给外部内存留约 512MB；再涨先查 RSS 构成，不要无依据继续抬限额
+    # 挤占同机 api/MySQL。mem_limit 与 deploy.resources 同写：前者是
+    # compose v2 非 swarm 下真正生效的 cgroup 上限，后者供 swarm/文档口径。
+    mem_limit: 1024m
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+        reservations:
+          memory: 512M
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/"]
+      # 200 不等于完整：首页 resume 曾截在 1.5MiB 且状态码 200。断言尾部
+      # </html>（tail 限流避免整页进 grep 内存），截断即 unhealthy。
+      test: ["CMD-SHELL", "curl -fsS --max-time 10 http://127.0.0.1:3000/ | tail -c 4096 | grep -q '</html>'"]
       interval: 30s
-      timeout: 5s
+      timeout: 15s
       retries: 3
       start_period: 60s
     # 与 api 共享 session secret：api 入口把它生成到密钥文件，web 只读复用，
@@ -274,6 +294,14 @@ services:
       # 解析出站预算：匿名可访问的出站通道，一次请求最多顺序打 6 个上游。
       # 不设闸门的后果由全体真实用户承担——出口 IP 被目标站拉黑后全都解析失败。
       NAVHUB_BILI_PARSE_MAX_CONCURRENT: ${NAVHUB_BILI_PARSE_MAX_CONCURRENT:-8}
+      # CSP nonce 档运行时开关（§6.1）：默认开，与 build.args 的 NAVHUB_CSP_NONCE
+      # 同口径（关须两边同设 =0）；nonce 档下 NAVHUB_CSP / NAVHUB_CSP_REPORT_ONLY /
+      # NAVHUB_CSP_REPORT_URI 由 proxy 运行时求值，故运行时也要透传（非 nonce 档
+      # 下这三个运行时值不生效，构建期值已固化进 routes-manifest）。
+      NAVHUB_CSP_NONCE: ${NAVHUB_CSP_NONCE:-}
+      NAVHUB_CSP: ${NAVHUB_CSP:-}
+      NAVHUB_CSP_REPORT_ONLY: ${NAVHUB_CSP_REPORT_ONLY:-}
+      NAVHUB_CSP_REPORT_URI: ${NAVHUB_CSP_REPORT_URI:-}
       NAVHUB_BILI_PARSE_MAX_PER_MIN: ${NAVHUB_BILI_PARSE_MAX_PER_MIN:-12}
       # GitHub 登录 / 匿名投稿转 Issue / GA：以前 compose 完全没透传 → 容器里 GitHub
       # 登录与投稿建 Issue 恒关。只透传不兜底：CLIENT_SECRET / PAT 是凭据，别写默认值。
@@ -290,6 +318,9 @@ services:
       # 默认 0；仅非生产生效，生产环境即使置 1 也被忽略。不要在共享/演示部署里设 1。
       NAVHUB_ALLOW_DEV_ADMIN: ${NAVHUB_ALLOW_DEV_ADMIN:-0}
       GA_ID: ${GA_ID:-}
+      # heap 封顶与上方 mem_limit 1024m 配套（见 healthcheck 前注释）；
+      # 部署可覆盖，但覆盖时须同步评估 cgroup 限额，勿只抬一头。
+      NODE_OPTIONS: ${NAVHUB_WEB_NODE_OPTIONS:---max-old-space-size=512}
 
   mcp:
     build:
@@ -306,7 +337,9 @@ services:
     restart: unless-stopped
     command: ["node", "apps/mcp/src/http.ts"]
     ports:
-      - "${NAVHUB_MCP_PORT:-8790}:8790"
+      # 与 api:8787 同口径（R04）：MCP 写作用域 token 面默认只绑回环，
+      # 不发布到宿主机全部网卡；确需局域网暴露时显式改回并确认 token 强度。
+      - "127.0.0.1:${NAVHUB_MCP_PORT:-8790}:8790"
     healthcheck:
       # 镜像自带的 HEALTHCHECK 打的是中枢的 :8787/api/ready；本容器跑的是 MCP 传输，
       # 沿用会永远 unhealthy（compose 看起来"起来了但一直不健康"）。

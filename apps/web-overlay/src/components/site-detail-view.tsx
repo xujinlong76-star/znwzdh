@@ -15,7 +15,7 @@
  * 4. 向量相似推荐：基于嵌入向量 KNN 的相关站点发现
  */
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Container } from '@/components/ui/container'
@@ -52,19 +52,10 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
-import {
-  fetchSite,
-  fetchSimilar,
-  fetchSimilarByTags,
-  fetchSiteRelations,
-  fetchSiteCollections,
-  fetchSiteHealthHistory,
-  fetchSiteAlternatives,
-  type HubSite,
-  type HubSiteRelation,
-  type HubCollection,
-  type HealthCheckPoint,
-} from '@/lib/navhub-api'
+import { fetchSite, fetchSimilar, fetchSimilarByTags } from '@/lib/navhub-api/catalog'
+import { buildFacetChips, siteSourceLabel } from '@/lib/site-facets'
+import { fetchSiteRelations, fetchSiteCollections, fetchSiteHealthHistory, fetchSiteAlternatives, type HubCollection, type HealthCheckPoint } from '@/lib/navhub-api/collections'
+import type { HubSite, HubSiteRelation } from '@/lib/navhub-api/types'
 import { useFavorites } from '@/hooks/useFavorites'
 import {
   buildCompareHref,
@@ -79,6 +70,10 @@ import { copyText } from '@/lib/clipboard'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
 import { SitePromptTemplates } from '@/components/site-prompt-templates'
@@ -342,6 +337,12 @@ export function SiteDetailView({
   initialHealthHistory?: HealthCheckPoint[]
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
+  // A8 访问历史：详情页出站点击上报（Button asChild 的锚点走内联 handler，
+  // 普通锚点走 SiteOutboundLink；两者同口径写本机最近访问 + 服务端点击事件）。
+  const reportVisit = (id: string, title: string, href: string, icon?: string | null) => {
+    recordOfflineVisit({ id, title, href, icon: icon ?? undefined })
+    reportClick(id, getIdentity())
+  }
   const router = useRouter()
   const favorites = useFavorites()
   const [site, setSite] = useState<HubSite | null>(initialSite)
@@ -394,38 +395,41 @@ export function SiteDetailView({
   const [, setLoadingVideos] = useState(true)
 
   useEffect(() => {
-    let cancelled = false
     if (!site?.title) return
+    const ctrl = new AbortController()
     const q = site.title.trim()
-    fetch(`/api/videos?q=${encodeURIComponent(q)}&limit=3&compact=1`)
+    fetch(`/api/videos?q=${encodeURIComponent(q)}&limit=3&compact=1`, { signal: ctrl.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         if (data && Array.isArray(data.videos)) {
           setRelatedVideos(data.videos)
         }
         setLoadingVideos(false)
       })
       .catch(() => {
-        if (!cancelled) setLoadingVideos(false)
+        if (!ctrl.signal.aborted) setLoadingVideos(false)
       })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [site?.title])
 
   const [livePing, setLivePing] = useState<PingResult | null>(null)
   const [pinging, setPinging] = useState(false)
+  const pingCtrlRef = useRef<AbortController | null>(null)
+
+  // 切站/卸载时取消在途测速，避免旧站延迟结果写进新站页面
+  useEffect(() => () => pingCtrlRef.current?.abort(), [id])
 
   // 测站点实时延迟：进行中重复点击忽略
   const handleLivePing = async () => {
     if (!site?.url || pinging) return
+    const ctrl = (pingCtrlRef.current = new AbortController())
     setPinging(true)
     try {
-      const res = await probeSiteLatency(site.url)
-      setLivePing(res)
+      const res = await probeSiteLatency(site.url, 4500, ctrl.signal)
+      if (!ctrl.signal.aborted) setLivePing(res)
     } finally {
-      setPinging(false)
+      if (!ctrl.signal.aborted) setPinging(false)
     }
   }
 
@@ -441,68 +445,60 @@ export function SiteDetailView({
   useEffect(() => {
     if (!id) return
     if (initialSite && reloadToken === 0) return
-    let cancelled = false
+    const ctrl = new AbortController()
     let failed = false
     setLoading(true)
     setNotFound(false)
     setNotice(null)
     void fetchSite(id, (error) => {
       failed = true
-      if (!cancelled) setNotice(describeDegrade(error, '站点数据'))
-    }).then((s) => {
-      if (cancelled) return
+      if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '站点数据'))
+    }, ctrl.signal).then((s) => {
+      if (ctrl.signal.aborted) return
       setSite(s)
       if (!s && !failed) setNotFound(true)
       setLoading(false)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, reloadToken, initialSite])
 
   // 加载 KNN 相似站点
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
+    const ctrl = new AbortController()
     void fetchSimilar(id, 6, (error) => {
-      if (!cancelled) setNotice(describeDegrade(error, '相似推荐'))
-    }).then((s) => {
-      if (!cancelled) setSimilar(s)
+      if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '相似推荐'))
+    }, ctrl.signal).then((s) => {
+      if (!ctrl.signal.aborted) setSimilar(s)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载共享标签相似站点（对照候选；服务端 /similar，与服务端相关区同源，不用 KNN 版）
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
+    const ctrl = new AbortController()
     void fetchSimilarByTags(id, 6, (error) => {
-      if (!cancelled) setNotice(describeDegrade(error, '相似推荐'))
-    }).then((s) => {
-      if (!cancelled) setSimilarByTags(s)
+      if (!ctrl.signal.aborted) setNotice(describeDegrade(error, '相似推荐'))
+    }, ctrl.signal).then((s) => {
+      if (!ctrl.signal.aborted) setSimilarByTags(s)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载强类型实体关系网络 (Alternative / Complementary / Upstream 等)
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
+    const ctrl = new AbortController()
     let failed = false
     void fetchSiteRelations(id, () => {
       failed = true
-    }).then((res) => {
-      if (cancelled) return
+    }, ctrl.signal).then((res) => {
+      if (ctrl.signal.aborted) return
       setRelationsDegraded(failed)
       if (res?.all) setRelations(res.all)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载站点健康历史（详情页健康趋势 sparkline）
@@ -511,13 +507,11 @@ export function SiteDetailView({
   useEffect(() => {
     if (!id || !site) return
     if (initialHealthHistory.length > 0) return
-    let cancelled = false
-    void fetchSiteHealthHistory(id, 30).then((checks) => {
-      if (!cancelled) setHealthHistory(checks)
+    const ctrl = new AbortController()
+    void fetchSiteHealthHistory(id, 30, undefined, ctrl.signal).then((checks) => {
+      if (!ctrl.signal.aborted) setHealthHistory(checks)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken, initialHealthHistory.length])
 
   // 死链时的替代推荐回退：站点非 active 时，用 /api/rank/alternatives 补替代
@@ -528,25 +522,21 @@ export function SiteDetailView({
       setAlternativesFallback([])
       return
     }
-    let cancelled = false
-    void fetchSiteAlternatives(id, 6).then((alts) => {
-      if (!cancelled) setAlternativesFallback(alts)
+    const ctrl = new AbortController()
+    void fetchSiteAlternatives(id, 6, undefined, ctrl.signal).then((alts) => {
+      if (!ctrl.signal.aborted) setAlternativesFallback(alts)
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   // 加载收录该站点的精选专题
   useEffect(() => {
     if (!id || !site) return
-    let cancelled = false
-    void fetchSiteCollections(id).then((cols) => {
-      if (!cancelled) setCollections(cols ?? [])
+    const ctrl = new AbortController()
+    void fetchSiteCollections(id, undefined, ctrl.signal).then((cols) => {
+      if (!ctrl.signal.aborted) setCollections(cols ?? [])
     })
-    return () => {
-      cancelled = true
-    }
+    return () => ctrl.abort()
   }, [id, site, reloadToken])
 
   if (loading) {
@@ -636,7 +626,9 @@ export function SiteDetailView({
     ? compareSelection.length
     : compareSelection.length + 1
   /** 相关区候选：服务端相关区 ∪ 共享标签 /similar，按序去重、排除本站 */
-  const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags)
+  // 客户端标签相似只补位到服务端同口径上限（6），不整表追加：
+  // 否则同分类排满后还会跟上一串宽标签命中的异类站（2026-12-12 手机端复测）
+  const relatedCandidates = mergeCompareCandidates(id, initialRelated, similarByTags).slice(0, 6)
 
   // 勾选 / 取消对比候选：超上限时提示原因
   /** 候选 id → 选择态条目（相关区/平替区/死链兜底平替区三路同源） */
@@ -729,7 +721,8 @@ export function SiteDetailView({
     </div>
   )
 
-  const humanFacets = formatHumanFacets(site.facets, category?.slug)
+  // 分面胶囊：只渲染受控词表内的键与值，未知一律隐藏（原始枚举不直出）
+  const facetChips = buildFacetChips(site.facets)
   const healthState = siteHealthState(site.health)
   // 反爬状态（401/403/429）不等于站点下线：详情页只报 HTTP 码会被读成「打不开」，
   // 这一句把「我们被拒绝」和「站点不可用」分开（口径与 /search 的 broken 分区一致）。
@@ -740,15 +733,8 @@ export function SiteDetailView({
   const createdDay = formatArchiveDay(site.createdAt)
   const checkedDay = formatArchiveDay(site.health?.lastCheckedAt)
   const archivedForDays = serverArchivedForDays
-  /**
-   * 条目来源：隐藏内部爬虫/导入标识（navsphere / plugin:*），只呈现面向用户的人话来源。
-   */
-  const sourceLabel =
-    site.source === 'seed' || site.source === 'navsphere' || (site.source ?? '').startsWith('plugin:')
-      ? '山羊胡整理收录'
-      : site.source === 'submit'
-        ? '用户投稿'
-        : null
+  // 条目来源白名单（未知自由值如 navsphere 整行隐藏，见 lib/site-facets）
+  const sourceLabel = siteSourceLabel(site.source)
 
   const isDeadLink = site.status === 'broken' || (livePing && livePing.quality === 'unreachable')
   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
@@ -845,14 +831,16 @@ export function SiteDetailView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <a
+                    <SiteOutboundLink
+                      siteId={site.id}
                       href={safeHref(site.url)}
-                      target="_blank"
+                      title={site.title}
+                      icon={site.iconKey ?? undefined}
                       rel={externalRel}
                       className="inline-block min-h-6 py-0.5 text-xs sm:text-sm text-primary hover:underline break-all font-mono"
                     >
                       {site.url}
-                    </a>
+                    </SiteOutboundLink>
                     <button
                       onClick={handleCopyUrl}
                       aria-label={
@@ -962,7 +950,12 @@ export function SiteDetailView({
               {/* 首屏核心动作栏：主 CTA 稳居首屏零滚动直达 */}
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold rounded-xl">
-                  <a href={safeHref(site.url)} target="_blank" rel={externalRel}>
+                  <a
+                    href={safeHref(site.url)}
+                    target="_blank"
+                    rel={externalRel}
+                    onClick={() => reportVisit(site.id, site.title, site.url, site.iconKey)}
+                  >
                     <span>立即直达官方主站</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
@@ -1088,7 +1081,7 @@ export function SiteDetailView({
                         onChange={() => toggleReportKind(kind)}
                         className="accent-primary"
                       />
-                      {SITE_REPORT_KIND_LABELS[kind]}
+                      {(Object.hasOwn(SITE_REPORT_KIND_LABELS, kind) ? SITE_REPORT_KIND_LABELS[kind] : undefined) ?? kind}
                     </label>
                   ))}
                 </div>
@@ -1263,14 +1256,15 @@ export function SiteDetailView({
                           </span>
                         )}
                       </div>
-                      <a
+                      <SiteOutboundLink
+                        siteId={alt.targetSiteId ?? undefined}
                         href={safeHref(alt.targetUrl)}
-                        target="_blank"
+                        title={alt.targetTitle}
                         rel={externalRel}
                         className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
                       >
                         {alt.targetUrl}
-                      </a>
+                      </SiteOutboundLink>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1298,7 +1292,14 @@ export function SiteDetailView({
                         </button>
                       ) : null}
                       <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
-                        <a href={safeHref(alt.targetUrl)} target="_blank" rel={externalRel}>
+                        <a
+                          href={safeHref(alt.targetUrl)}
+                          target="_blank"
+                          rel={externalRel}
+                          onClick={() => {
+                            if (alt.targetSiteId) reportVisit(alt.targetSiteId, alt.targetTitle, alt.targetUrl)
+                          }}
+                        >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       </Button>
@@ -1346,14 +1347,15 @@ export function SiteDetailView({
                       >
                         {alt.title}
                       </Link>
-                      <a
+                      <SiteOutboundLink
+                        siteId={alt.id}
                         href={safeHref(alt.url)}
-                        target="_blank"
+                        title={alt.title}
                         rel={externalRel}
                         className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
                       >
                         {alt.url}
-                      </a>
+                      </SiteOutboundLink>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -1378,7 +1380,12 @@ export function SiteDetailView({
                         )}
                       </button>
                       <Button asChild size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground">
-                        <a href={safeHref(alt.url)} target="_blank" rel={externalRel}>
+                        <a
+                          href={safeHref(alt.url)}
+                          target="_blank"
+                          rel={externalRel}
+                          onClick={() => reportVisit(alt.id, alt.title, alt.url)}
+                        >
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       </Button>
@@ -1403,7 +1410,7 @@ export function SiteDetailView({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
               {ecosystemRelations.map((eco) => {
-                const badge = RELATION_TYPE_LABEL[eco.relationType] || { label: eco.relationType, color: 'text-muted-foreground', bg: 'bg-muted' }
+                const badge = (Object.hasOwn(RELATION_TYPE_LABEL, eco.relationType) ? RELATION_TYPE_LABEL[eco.relationType] : undefined) || { label: eco.relationType, color: 'text-muted-foreground', bg: 'bg-muted' }
                 return (
                   <div
                     key={eco.id}
@@ -1414,9 +1421,9 @@ export function SiteDetailView({
                         <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${badge.bg} ${badge.color}`}>
                           {badge.label}
                         </span>
-                        <a href={safeHref(eco.targetUrl)} target="_blank" rel={externalRel} className="text-muted-foreground hover:text-primary">
+                        <SiteOutboundLink siteId={eco.targetSiteId} title={eco.targetTitle} href={safeHref(eco.targetUrl)} className="text-muted-foreground hover:text-primary" rel={externalRel}>
                           <ExternalLink className="w-3 h-3" />
-                        </a>
+                        </SiteOutboundLink>
                       </div>
                       <div className="font-semibold text-xs sm:text-sm truncate">
                         {eco.targetSiteId ? (
@@ -1578,15 +1585,9 @@ export function SiteDetailView({
                                 <Square className="w-4 h-4 text-muted-foreground" />
                               )}
                             </button>
-                            <a
-                              href={safeHref(s.url)}
-                              target="_blank"
-                              rel={externalRel}
-                              aria-label={`访问 ${s.title} 官网`}
-                              className="text-muted-foreground hover:text-primary p-1"
-                            >
+                            <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
                               <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
+                            </SiteOutboundLink>
                           </div>
                         </li>
                       ))}
@@ -1643,15 +1644,9 @@ export function SiteDetailView({
                               )}
                             </div>
                           </Link>
-                          <a
-                            href={safeHref(s.url)}
-                            target="_blank"
-                            rel={externalRel}
-                            aria-label={`访问 ${s.title} 官网`}
-                            className="text-muted-foreground hover:text-primary p-1 shrink-0"
-                          >
+                          <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.url)} className="text-muted-foreground hover:text-primary p-1 shrink-0" rel={externalRel} ariaLabel={`访问 ${s.title} 官网`}>
                             <ExternalLink className="w-3.5 h-3.5" />
-                          </a>
+                          </SiteOutboundLink>
                         </div>
                       </div>
                     ))}
@@ -1717,7 +1712,7 @@ export function SiteDetailView({
                     </h3>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40 mt-1">
                       <span className="truncate max-w-[120px]">
-                        {video.videoConfig?.author || '技术精选'}
+                        {video.videoConfig?.author || '未知作者'}
                       </span>
                       <span className="inline-flex items-center gap-1 text-primary font-medium group-hover:underline">
                         <span>观看教程</span>

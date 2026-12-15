@@ -21,7 +21,6 @@
  *  - GET    /api/me/drama-check-states   我的短剧新集检查状态（按 dramaKey 列全部；匿名返 []）
  *  - POST   /api/me/favorites/sync       收藏增量同步
  *  - POST   /api/me/watchlist/sync       追剧清单增量同步（与收藏同一套协议）
- *  - POST   /api/me/exams/sync           考试关注增量同步（U-379，与追剧同一套协议）
  *  - POST   /api/me/merge                匿名数据合并到登录身份（幂等、事务、审计）
  *  - DELETE /api/me                      注销并清空云端个人数据
  */
@@ -35,10 +34,11 @@ import { EXPORT_DOMAIN_LIMITS, EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXP
 import { probeCrawlUrl, runUserStatelessCrawl, validatePublicCrawlUrl } from "../crawl-engine.ts";
 
 import type { AppContext } from "../context.ts";
-import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl } from "./shared.ts";
+import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl, isPersonalTokenIdentity, resolveTokenExpiry } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 import { verifyIdentityHeaders } from "../identity-signature.ts";
 import { invalidateProfileThrottle, refreshUserProfile } from "../profile-service.ts";
+import { buildVerifyUrl, sendVerificationMail, VERIFY_TTL_MS } from "./account.ts";
 import { recordUserCenterMetric } from "../user-center-metrics.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "../notifications.ts";
 
@@ -97,6 +97,8 @@ const settingsPatchSchema = z
       .optional(),
     // 账号级温度单位偏好：/weather 页与天气挂件同源（缺省 °C）
     tempUnit: z.enum(["celsius", "fahrenheit"]).optional(),
+    // 账号级当前插件主题 slug（跨设备对账用，M2）：null = 显式清除（回系统主题）
+    activePluginThemeSlug: z.string().trim().min(1).max(128).nullable().optional(),
     // 账号级天气城市偏好：null = 显式清除（回默认上海）；坐标只用于搜索 id 过期后重搜匹配
     weatherCity: z
       .object({
@@ -117,6 +119,18 @@ const settingsPatchSchema = z
       message: "至少要提供一个待修改的设置项（如 personalizationEnabled 或 favoriteSignalCutoff 等）",
     },
   );
+
+/**
+ * 账号安全类路由（security-audit-a-1213 P1-1）：令牌签发/吊销、改密、
+ * 注销、踢会话。个人令牌身份调用一律 403（插件级 onRequest 拦截）；
+ * PATCH /api/me/profile 的邮箱字段在 handler 内单独拦截。
+ */
+function isAccountSecurityRoute(method: string, path: string): boolean {
+  if (method === "POST" && (path === "/api/me/tokens" || path === "/api/me/password")) return true;
+  if (method === "DELETE" && path === "/api/me") return true;
+  if (method === "DELETE" && /^\/api\/me\/(tokens|sessions)\/[^/]+$/.test(path)) return true;
+  return false;
+}
 
 // 注册我的路由：设置、画像、令牌、通知、会话与书签导出（登录用户域）
 export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -139,7 +153,19 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return;
     const path = (req.url ?? "").split("?")[0];
     const domain = path === "/api/me/favorites/sync" ? "favorites" : "write";
-    if (userDomainWriteAllowed(req as never, domain)) return;
+    if (userDomainWriteAllowed(req as never, domain)) {
+      // 账号安全面第二轴（security-audit-a-1213 P1-1）：write 个人令牌此前
+      // 只被只读门禁放行后即可再签发令牌续命、改密、踢全部会话、注销
+      // 账号——令牌泄露即账号接管。账号安全类路由只认会话/BFF 签名身份，
+      // 个人令牌身份（ownerIdentity 非空）一律 403；改绑邮箱在 profile
+      // handler 内按字段拦截（onRequest 读不到 body）。
+      if (isPersonalTokenIdentity(req as never) && isAccountSecurityRoute(req.method, path ?? "")) {
+        return reply.send(
+          sendError(reply, 403, undefined, "账号安全操作需要登录会话，个人令牌不可执行"),
+        );
+      }
+      return;
+    }
     const scopes = (req as { auth?: { scopes?: string[] } }).auth?.scopes ?? [];
     const favoritesOnly =
       scopes.includes("favorites") && !scopes.includes("write") && !scopes.includes("admin");
@@ -282,8 +308,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       .object({
         username: z.string().trim().min(1).max(40).regex(/^[^\u0000-\u001f<>]+$/, "昵称包含非法字符").optional(),
         avatar: z.string().max(500).nullable().optional(),
-        // 邮箱绑定（T3）：null = 解绑。当前部署不内置邮件服务，不做验证回执——
-        // 唯一性仍要保证（库里有部分唯一索引，先查后写给出 409 而不是裸撞索引）。
+        // 邮箱绑定（T3）：null = 解绑。校验与注册路径同口径（保留域拒绝、
+        // 小写归一、大小写不敏感唯一性，仓储层执行）；改绑新邮箱后验证
+        // 状态归零并下发验证邮件（fullscan-1211 F1）。
         email: z.email().nullable().optional(),
       })
       .refine((v) => v.username !== undefined || v.avatar !== undefined || v.email !== undefined, {
@@ -293,6 +320,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
     if (!parsed.success) {
       return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
+    }
+
+    // 改绑/解绑邮箱是账号接管面（security-audit-a-1213 P1-1）：个人令牌
+    // 身份不可执行，须登录会话；昵称/头像仍可由 write 令牌修改。
+    if (parsed.data.email !== undefined && isPersonalTokenIdentity(req as never)) {
+      return sendError(reply, 403, undefined, "账号安全操作需要登录会话，个人令牌不可执行");
     }
 
     const rawAvatar = parsed.data.avatar;
@@ -331,8 +364,26 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
 
+    // 改绑了新邮箱（验证状态已在仓储层归零）：下发验证邮件，失败不阻断
+    // 资料更新（用户可在账号页重发）。同步进 better-auth 的触发点在邮箱
+    // 验证完成后，未验证的新邮箱不会提前进入登录面。
+    let verificationSent = false;
+    if (parsed.data.email && outcome.user.email && !outcome.user.emailVerified) {
+      const token = generateToken();
+      await ctx.repo.createAuthToken({
+        userId: outcome.user.id,
+        purpose: "email_verification",
+        tokenHash: hashToken(token),
+        expiresAt: Date.now() + VERIFY_TTL_MS,
+      });
+      const safeName = outcome.user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      await sendVerificationMail(ctx, ctx.mail, outcome.user.email, safeName, buildVerifyUrl(ctx, token));
+      verificationSent = true;
+    }
+
     return {
       ok: true,
+      verificationSent,
       user: {
         id: outcome.user.id,
         username: outcome.user.username,
@@ -342,6 +393,62 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       },
     };
   });
+
+  // 登录态改密（fullscan-1211 C2-F9）：走本仓 changeUserPassword（验当前
+  // 密码 + 版本递增 + 投影同步同事务），不走 better-auth 原生
+  // change-password（只改 account.password 会被后续投影同步回退旧密码，
+  // 原生端点已停用）。版本递增使全部旧会话失效，前端改密成功后用新密码
+  // 重新登录刷新当前会话。
+  app.post(
+    "/api/me/password",
+    { config: { scope: "public", rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer <redacted> 或有效的身份签名"); }
+      const identity = requestIdentityOf(req as never);
+      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
+      if (identity.startsWith("anon-")) {
+        return sendError(reply, 403, undefined, "匿名身份不支持修改密码");
+      }
+      const parsed = z
+        .object({
+          currentPassword: z.string().min(1).max(256),
+          newPassword: z.string().min(8).max(256),
+        })
+        .safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
+      }
+      const canonical = await ctx.repo.resolveIdentity(identity);
+      const candidates = [canonical, canonical.replace(/^credentials:/, "")];
+      let userId: string | null = null;
+      for (const candidate of candidates) {
+        const user = await ctx.repo.getUser(candidate);
+        if (user) {
+          userId = user.id;
+          break;
+        }
+      }
+      if (!userId) {
+        return sendError(reply, 400, undefined, "该账号没有可修改的登录密码（第三方登录账号请在对应平台修改）");
+      }
+      const outcome = await ctx.repo.changeUserPassword(userId, parsed.data.currentPassword, parsed.data.newPassword);
+      if (!outcome.ok) {
+        if (outcome.reason === "wrong_current") return sendError(reply, 400, undefined, "当前密码不正确");
+        if (outcome.reason === "weak_password") return sendError(reply, 400, undefined, "新密码不符合强度要求（至少 8 位且不能是常见弱密码）");
+        return sendError(reply, 400, undefined, "该账号没有可修改的登录密码");
+      }
+      await ctx.repo.audit({
+        ip: req.ip,
+        actor: canonical,
+        actorKind: "user",
+        action: "user.password_change",
+        target: canonical,
+      }).catch(() => {
+        // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+      });
+      return { ok: true, message: "密码已修改，全部旧会话已失效" };
+    },
+  );
 
   app.post(
     "/api/me/diagnostics",
@@ -616,6 +723,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
               folderId: z.string().max(64).nullable().optional(),
               note: z.string().max(200).nullable().optional(),
               tags: z.array(z.string().max(24)).max(8).nullable().optional(),
+              // Quicklinks 对：形状上限在此，成对/模板合法性在 store 层收敛
+              quickPrefix: z.string().max(64).nullable().optional(),
+              templateUrl: z.string().max(2048).nullable().optional(),
             }),
           )
           .max(EXPORT_FAVORITES_LIMIT)
@@ -700,17 +810,8 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           )
           .max(EXPORT_DOMAIN_LIMITS.watchEntries)
           .optional(),
-        examFollows: z
-          .array(
-            z.object({
-              examId: z.string().min(1).max(64),
-              checked: z.array(z.string().max(64)).max(64).optional(),
-              createdAt: z.number().optional(),
-              updatedAt: z.number().optional(),
-            }),
-          )
-          .max(EXPORT_DOMAIN_LIMITS.examFollows)
-          .optional(),
+        // 考试关注已整删（2026-12-11）：旧备份带此字段时接住申报忽略，不恢复
+        examFollows: z.unknown().optional(),
         customSites: z
           .array(
             z.object({
@@ -1062,8 +1163,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         votesSkippedSelf: result.votesSkippedSelf,
         watchImported: result.watchImported,
         watchSkipped: result.watchSkipped,
-        examFollowsImported: result.examFollowsImported,
-        examFollowsSkipped: result.examFollowsSkipped,
         customSitesImported: result.customSitesImported,
         customSitesSkippedDuplicate: result.customSitesSkippedDuplicate,
         customSitesSkippedCap: result.customSitesSkippedCap,
@@ -1096,7 +1195,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         authorProfileRestored: result.authorProfileRestored,
         authorProfileError: result.authorProfileError,
         favoritesExportLimit: EXPORT_FAVORITES_LIMIT,
-        growthSnapshotIgnored: result.growthSnapshotIgnored,
         /** 备份里存在但未恢复的字段/域（含未知顶层键）：如实申报，绝不静默剥离 */
         ignoredFields,
       };
@@ -1190,10 +1288,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       const identity = requestIdentityOf(req as never);
       if (!identity) return sendError(reply, 401, "UNAUTHORIZED", "缺少登录身份");
       const canonical = await ctx.repo.resolveIdentity(identity);
+      // 逐字段 catch + limit 钳制：任一字段非法只丢该字段，不要整份
+      // safeParse 失败后静默回落第一页（翻页拿到重复页且无信号）。
       const query = z
         .object({
-          limit: z.coerce.number().int().min(1).max(50).optional(),
-          offset: z.coerce.number().int().min(0).optional(),
+          limit: z.coerce.number().int().min(1).transform((v) => Math.min(v, 50)).optional().catch(undefined),
+          offset: z.coerce.number().int().min(0).optional().catch(undefined),
           // Keyset 游标（M12）：传了就走 WHERE id > (?) 谓词，不再 OFFSET。
           // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
           cursor: z.string().max(4096).optional(),
@@ -1283,7 +1383,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   /* --------------------- 用户级 API 令牌（T20） --------------------- */
 
   /**
-   * 自建个人令牌：扩展 / Raycast / MCP 等外部客户端第一次可以持「自己的」凭据
+   * 自建个人令牌：MCP 与自建脚本等外部客户端第一次可以持「自己的」凭据
    * 读写（默认只读；创建时显式勾选可获 write）自己的用户域数据——收藏/历史/画像/金库在路由层把 owner
    * 令牌解析为该用户身份（requestIdentityOf），自称头不可能覆盖真实凭据。
    * 明文只在创建响应里出现一次，库里只有 sha256。
@@ -1305,8 +1405,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
          */
         /** 兼容旧客户端：write:true 等价 permission=write（permission 显式给定时优先） */
         write: z.boolean().optional(),
-        /** 过期时间（毫秒时间戳）；省略按实例 tokenPolicy.maxLifetimeDays 落地，null 需 allowPermanentTokens */
-        expiresAt: z.number().int().positive().nullable().optional(),
+        /**
+         * 有效期天数（security-audit-a-1213 P1-2，与管理员令牌同一策略
+         * resolveTokenExpiry）：省略落策略上限（默认 365 天）；可传更短；
+         * 显式 null = 请求永久，默认拒绝（NAVHUB_TOKEN_ALLOW_PERMANENT 放行）。
+         */
+        expiresInDays: z.number().int().min(1).max(3650).nullable().optional(),
       })
       .safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
@@ -1335,6 +1439,18 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     const count = (await ctx.repo.listApiTokensByOwner(canonical)).length;
     if (count >= 10) { return sendError(reply, 409, undefined, "个人令牌数量已达上限（10 条），请先吊销不用的令牌"); }
     const permission = body.data.permission ?? (body.data.write ? "write" : "read");
+    // 有效期与管理员令牌同一口径：省略落上限（默认 365 天）、禁止默认永久。
+    // 此前不传 expiresAt 落 NULL，个人令牌永久有效（P1-2）。
+    const expiry = resolveTokenExpiry(
+      ctx.config.tokenPolicy,
+      body.data.expiresInDays === undefined
+        ? undefined
+        : body.data.expiresInDays === null
+          ? null
+          : Date.now() + body.data.expiresInDays * 86_400_000,
+      "expiresInDays",
+    );
+    if (expiry.error) { return sendError(reply, 400, undefined, expiry.error); }
     const raw = generateToken();
     const record = await ctx.repo.createApiToken({
       name: body.data.name,
@@ -1342,6 +1458,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 三档：read / read+favorites（只写收藏域）/ read+write（全部用户域写）。
       // 存量令牌不受影响；write 令牌不再被描述为「只能收藏」。
       scopes: permission === "write" ? "read,write" : permission === "favorites" ? "read,favorites" : "read",
+      expiresAt: expiry.expiresAt,
       tokenPrefix: tokenPrefixOf(raw),
       ownerIdentity: canonical,
       expiresAt: resolvedExpiresAt,
@@ -1352,7 +1469,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       actorKind: "user",
       action: "user.token_create",
       target: record.id,
-      diff: { name: record.name, scopes: record.scopes },
+      diff: { name: record.name, scopes: record.scopes, expiresAt: record.expiresAt },
     }).catch(() => {
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
@@ -1418,11 +1535,13 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     const identity = requestIdentityOf(req as never);
     if (!identity) return sendError(reply, 401, "UNAUTHORIZED", "缺少登录身份");
     const canonical = await ctx.repo.resolveIdentity(identity);
+    // unread 不能用 z.coerce.boolean()：字符串 "false"/"0" 会被转成 true，
+    // ?unread=false 反而只看未读。逐字段 catch 同 visits：非法字段只丢自己。
     const query = z
       .object({
-        limit: z.coerce.number().int().min(1).max(50).optional(),
-        offset: z.coerce.number().int().min(0).optional(),
-        unread: z.coerce.boolean().optional(),
+        limit: z.coerce.number().int().min(1).transform((v) => Math.min(v, 50)).optional().catch(undefined),
+        offset: z.coerce.number().int().min(0).optional().catch(undefined),
+        unread: z.enum(["1", "true", "0", "false"]).transform((v) => v === "1" || v === "true").optional().catch(undefined),
         // Keyset 游标（M12）：传了就走 WHERE (created_at,id) 谓词，不再 OFFSET。
         // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
         cursor: z.string().max(4096).optional(),
@@ -1575,6 +1694,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           // 业务上限 200 在下方逐条截断并计数回传。siteId/folderId 属结构字段
           // （客户端 bug 才会超限），保持整批 400 的严格口径。
           note: z.string().max(2000).optional().nullable(),
+          // Quicklinks 对：结构上限放宽（模板业务上限 2048），合法性在 store
+          // 层逐条收敛为双 null，不让一条脏模板整批 400 卡死同步链路。
+          quickPrefix: z.string().max(64).optional().nullable(),
+          templateUrl: z.string().max(4096).optional().nullable(),
           at: z.number().optional(),
         })).max(500),
         since: z.number().optional(),
@@ -1806,98 +1929,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
   );
 
   /**
-   * 考试关注批量同步（U-379）：与追剧清单同步同一套协议（批量 ops + 版本游标 + 墓碑）。
-   *
-   * 一场考试一行：follow 写关注 + 全量勾选组，check 只改勾选组（未关注时跳过），
-   * unfollow 写墓碑。冲突按行级 LWW（op.at 不大于存量 updated_at 即跳过），
-   * 两端同时勾选同一场考试时以后到的编辑为准，另一端下次拉取即收敛。
-   * examId 只校验形状（小写字母/数字/连字符，≤64），不硬编码考试名单——
-   * 事实源在 web 侧 exam-calendar.ts，服务端不复制名单；未知考试 id 的行
-   * 客户端 parseMyExams 会丢弃，不进界面。勾选 label 是事实源节点名，
-   * 超长/超量整批 400（与 watchlist 的 key 上限口径一致，不逐条截断）。
-   */
-  app.post(
-    "/api/me/exams/sync",
-    // scope 显式声明（route-policy 闸门要求新写路由不许漏写）：public = 用户域写面，
-    // 与追剧同步同级——真正的闸门是处理器里的 identityTrusted 签名身份校验，
-    // 无可信身份一律 401，「匿名可写」只是网关等级口径，不是无鉴权。
-    { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } },
-    async (req, reply) => {
-      if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "身份未受信：需要 Bearer token 或有效的身份签名"); }
-      const identity = requestIdentityOf(req as never);
-      if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
-      const parsed = z.object({
-        ops: z.array(z.object({
-          op: z.enum(["follow", "check", "unfollow"]),
-          examId: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
-          // 全量勾选组：节点 label 来自事实源，每场节点数是个位数，32 是宽松上限
-          checked: z.array(z.string().min(1).max(64)).max(32).optional(),
-          createdAt: z.number().optional(),
-          at: z.number().optional(),
-        })).max(500),
-        since: z.number().optional(),
-        // 3d 分页：传 limit 或 cursor 才进入分页模式；不传 = 旧协议全量返回
-        limit: z.number().int().min(1).max(5000).optional(),
-        cursor: z.string().max(4096).optional(),
-      }).safeParse(req.body ?? {});
-      if (!parsed.success) {
-        return sendError(reply, 400, undefined, "参数无效", parsed.error.issues);
-      }
-      const canonical = await ctx.repo.resolveIdentity(identity);
-      // 与追剧同步同口径：审计 + 60 分钟去重通知 + 水位（domain "exams"）。
-      let applied: Awaited<ReturnType<typeof ctx.repo.applyExamFollowOps>>;
-      let slice: Awaited<ReturnType<typeof ctx.repo.listExamFollowsSince>>;
-      const page: SyncPageRequest | undefined =
-        parsed.data.limit !== undefined || parsed.data.cursor !== undefined
-          ? { limit: parsed.data.limit, cursor: parsed.data.cursor }
-          : undefined;
-      try {
-        applied = await ctx.repo.applyExamFollowOps(canonical, parsed.data.ops);
-        slice = await ctx.repo.listExamFollowsSince(canonical, parsed.data.since ?? 0, page);
-      } catch (err) {
-        if (err instanceof InvalidKeysetCursorError) {
-          reply.code(400);
-          return { error: "分页游标无效" };
-        }
-        await ctx.repo.audit({
-          ip: req.ip,
-          actor: canonical,
-          actorKind: "user",
-          action: "user.sync_failed",
-          target: canonical,
-          diff: { domain: "exams", ops: parsed.data.ops.length, error: String((err as Error)?.message ?? "unknown") },
-        }).catch(() => { /* 审计/遥测类写库是尽力而为：失败不阻断主操作，原始错误随后即 throw */ });
-        await ctx.repo.recordSyncFailure(canonical, "exams", mapSyncErrorCode(err)).catch(() => { /* 同步水位是尽力而为：原始错误随后即 throw，记水位失败不掩盖原错 */ });
-        try {
-          const recent = await ctx.repo.hasRecentNotification(canonical, "sync_failed", 60 * 60_000);
-          if (!recent) {
-            await ctx.repo.emitNotification({
-              identity: canonical,
-              idempotencyKey: `sync_failed:exams:${Math.floor(Date.now() / (60 * 60_000))}`,
-              kind: "sync_failed",
-              title: "考试关注同步失败",
-              body: "本机考试关注暂时没能同步到云端（网络或服务波动）。你的关注与勾选仍安全保存在本机，稍后会自动重试。",
-            });
-          }
-        } catch { /* 通知是增强信息，不改变失败语义 */ }
-        throw err;
-      }
-      // 同步水位（第 15 项）：成功时间落库，/api/me/safety 才能诚实地说“同步正常”。
-      await ctx.repo.recordSyncSuccess(canonical, "exams").catch(() => { /* 同步成功水位是尽力而为：同步已成功，记水位失败不改写响应 */ });
-      return {
-        ok: true,
-        applied: applied.applied,
-        // 3c：被钳进 [now−30d, now+5min] 的 op 数，客户端据此校时
-        clampedOps: applied.clampedOps,
-        version: page ? slice.version : Math.max(applied.version, slice.version),
-        hasMore: slice.hasMore,
-        nextCursor: slice.nextCursor,
-        items: slice.items,
-      };
-    },
-  );
-
-  /**
    * 用户级书签导出（M9 互操作）：收藏 → Netscape 书签 HTML
    */
   app.get(
@@ -1954,7 +1985,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         // 书签导出没有条数上限（全量收藏都进文件），截断恒为 false；
         // 若将来加了上限，触顶时应记 true（以实际代码为准）。
         diff: { format: "netscape", favorites: favorites.length, truncated: false },
-      }).catch(() => undefined);
+      }).catch(() => { /* 审计写入失败不阻断主操作（与全站审计口径一致） */ return undefined; });
 
       recordUserCenterMetric("dataSovereignty.exportBookmarks");
       reply.header("content-type", "text/html; charset=utf-8");
@@ -1995,7 +2026,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       action: "user.delete",
       target: canonical,
       diff: counts,
-    }).catch(() => undefined);
+    }).catch(() => { /* 审计写入失败不阻断主操作（与全站审计口径一致） */ return undefined; });
     return { ok: true, deleted: counts };
   });
 
@@ -2073,7 +2104,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     }
 
     invalidateProfileThrottle(canonicalTarget);
-    void refreshUserProfile(ctx, canonicalTarget).catch(() => undefined);
+    void refreshUserProfile(ctx, canonicalTarget).catch(() => { /* 画像刷新是尽力而为的后台动作，失败下次访问再刷 */ return undefined; });
 
     await ctx.repo.audit({
       ip: req.ip,
@@ -2084,13 +2115,12 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       diff: {
         favoritesMoved: result.favoritesMoved,
         favoritesSkipped: result.favoritesSkipped,
-        examFollowsMoved: result.examFollowsMoved,
         searchesMoved: result.searchesMoved,
         eventsMoved: result.eventsMoved,
         pluginsMoved: result.pluginsMoved,
         vaultNeedsChoice: result.vaultNeedsChoice,
       },
-    }).catch(() => undefined);
+    }).catch(() => { /* 审计写入失败不阻断主操作（与全站审计口径一致） */ return undefined; });
 
     return { ok: true, ...result };
   });

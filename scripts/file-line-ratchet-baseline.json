@@ -1,25 +1,17 @@
 {
   "threshold": 1000,
   "files": {
-    "apps/web-overlay/src/lib/navhub-api.ts": {
-      "lines": 5112,
-      "batch": "批二（按域拆分+barrel 再导出）"
-    },
     "apps/web-overlay/src/components/search-palette.tsx": {
-      "lines": 3969,
+      "lines": 3922,
       "batch": "批一续作（本轮与 main 演进冲突：main 单体已含 #253 等后续演进 46 处，先登记基线保棘轮，拆分顺延）"
     },
     "apps/web-overlay/src/app/favorites/page.tsx": {
-      "lines": 3177,
+      "lines": 3171,
       "batch": "批四（页面级巨石拆分）"
     },
     "packages/store/src/repository/plugins.ts": {
       "lines": 3158,
       "batch": "批六（仓储域拆分）"
-    },
-    "apps/web-overlay/src/components/plugins/plugin-url-health-panel.tsx": {
-      "lines": 3122,
-      "batch": "批四（面板级巨石拆分）"
     },
     "packages/store/src/repository.ts": {
       "lines": 2795,
@@ -28,10 +20,6 @@
     "apps/web-overlay/src/components/navigation-content.tsx": {
       "lines": 2721,
       "batch": "批五（首页内容巨石拆分）"
-    },
-    "apps/web-overlay/src/lib/growth.ts": {
-      "lines": 2745,
-      "batch": "批六（与 growth-lazy 互引一并治理）"
     },
     "apps/api/src/jobs.ts": {
       "lines": 2719,
@@ -46,7 +34,7 @@
       "batch": "批六（hook 拆分）"
     },
     "packages/store/src/migrate.ts": {
-      "lines": 2245,
+      "lines": 2235,
       "batch": "未排期"
     },
     "apps/web-overlay/src/components/search/spotlight-modal.tsx": {
@@ -129,10 +117,6 @@
       "lines": 1639,
       "batch": "未排期"
     },
-    "apps/web-overlay/src/lib/exam-calendar.ts": {
-      "lines": 1625,
-      "batch": "未排期"
-    },
     "apps/web-overlay/src/lib/speculative.ts": {
       "lines": 1601,
       "batch": "未排期"
@@ -141,20 +125,16 @@
       "lines": 1555,
       "batch": "未排期"
     },
-    "packages/ai/src/llm.ts": {
-      "lines": 1485,
-      "batch": "未排期"
-    },
     "apps/web-overlay/src/components/ecosystem-graph.tsx": {
       "lines": 1480,
       "batch": "未排期"
     },
     "packages/core/src/plugin-manifest.ts": {
-      "lines": 1479,
+      "lines": 1468,
       "batch": "未排期"
     },
     "apps/web-overlay/src/lib/plugins/plugin-manifest.ts": {
-      "lines": 1474,
+      "lines": 1463,
       "batch": "未排期"
     },
     "apps/web-overlay/src/app/admin/AdminDashboardClient.tsx": {
@@ -210,7 +190,7 @@
       "batch": "未排期"
     },
     "apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx": {
-      "lines": 1141,
+      "lines": 1128,
       "batch": "未排期"
     },
     "scripts/taxonomy-migrate.mjs": {

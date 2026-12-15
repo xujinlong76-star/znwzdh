@@ -3,15 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import {
-  type HubPluginItem,
-  starPlugin,
-  unstarPlugin,
-  installPlugin,
-  uninstallPlugin,
-  createPluginShortLink,
-  trackPluginEvent,
-} from '@/lib/navhub-api'
+import { type HubPluginItem, starPlugin, unstarPlugin, installPlugin, uninstallPlugin } from '@/lib/navhub-api/plugins';
+import { createPluginShortLink, trackPluginEvent } from '@/lib/navhub-api/governance';
 import { pluginKindLabel, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction, shouldOpenManageOnInstalledTap } from '@/lib/plugins/install-state'
@@ -98,7 +91,7 @@ export function AuthorVerifiedBadge({ className }: { className?: string }) {
     <Badge
       variant="outline"
       data-testid="author-verified-badge"
-      title="已认证开发者：身份已验证，且无违规记录。认证由中枢/人工认证流程写入 authorVerified 字段，站内无自助认证入口。"
+      title="已认证开发者：身份已验证，且无违规记录。认证由站方核实后授予，站内无自助认证入口。"
       className={cn(
         'inline-flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
         className
@@ -459,7 +452,7 @@ export function PluginCard({
         'system-blue': '活力系统天蓝',
         latte: '拿铁暖棕',
       }
-      const displayAccent = summary.accent ? (ACCENT_LABELS[summary.accent] || summary.accent) : '调色板主题'
+      const displayAccent = summary.accent ? ((Object.hasOwn(ACCENT_LABELS, summary.accent) ? ACCENT_LABELS[summary.accent] : undefined) || summary.accent) : '调色板主题'
       return (
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] text-muted-foreground flex items-center gap-1.5">
@@ -526,7 +519,7 @@ export function PluginCard({
             {kinds.length > 0 && (
               <>
                 <span>·</span>
-                <span>{kinds.map((k) => kindLabels[k] ?? k).join(' + ')}</span>
+                <span>{kinds.map((k) => (Object.hasOwn(kindLabels, k) ? kindLabels[k] : undefined) ?? k).join(' + ')}</span>
               </>
             )}
           </span>
@@ -537,7 +530,7 @@ export function PluginCard({
                   key={k}
                   className="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
                 >
-                  {kindLabels[k] ?? k}
+                  {(Object.hasOwn(kindLabels, k) ? kindLabels[k] : undefined) ?? k}
                 </span>
               ))}
             </div>

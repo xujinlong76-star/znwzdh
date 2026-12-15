@@ -6,6 +6,7 @@ import {
   listCrawlAiModerationDecisions,
   createCrawlModerationGoldCase,
   listCrawlModerationGoldCases,
+  listAllCrawlModerationGoldCases,
   getCrawlModerationGoldCase,
   annotateCrawlModerationGoldCase,
   adjudicateCrawlModerationGoldCase,
@@ -41,12 +42,32 @@ describe("crawl AI 审核账本与金标标注", () => {
     expect(await listCrawlAiModerationDecisions(repo, { limit: 99999 })).toHaveLength(2); // 上限钳制不报错
   });
 
+  it("完整金标列表会跨越 5000 条分页，不会静默截断", async () => {
+    const offsets: number[] = [];
+    const fakeRepo = {
+      raw: async (_sql: string, params: unknown[]) => {
+        const offset = Number(params[params.length - 1]);
+        offsets.push(offset);
+        const count = offset === 0 ? 5000 : 1;
+        return Array.from({ length: count }, (_, index) => ({
+          id: `gold-${offset + index + 1}`,
+          status: "gold_ready",
+        }));
+      },
+    } as unknown as Repository;
+    const rows = await listAllCrawlModerationGoldCases(fakeRepo, { status: "gold_ready" });
+    expect(rows).toHaveLength(5001);
+    expect(rows[0]!.id).toBe("gold-1");
+    expect(rows[5000]!.id).toBe("gold-5001");
+    expect(offsets).toEqual([0, 5000]);
+  });
+
   it("金标样本创建/读取/列表（status 过滤 + annotation_count）", async () => {
     await createCrawlModerationGoldCase(repo, {
-      id: "gold-1", sourceFingerprint: "fp1", title: "T", createdBy: "u1", createdAt: 1000,
+      id: "gold-1", sourceFingerprint: "fp1", sourceCandidateId: "candidate-1", title: "T", createdBy: "u1", createdAt: 1000,
     });
     const got = await getCrawlModerationGoldCase(repo, "gold-1");
-    expect(got).toMatchObject({ id: "gold-1", status: "pending", created_by: "u1" });
+    expect(got).toMatchObject({ id: "gold-1", status: "pending", created_by: "u1", source_candidate_id: "candidate-1" });
     expect(await getCrawlModerationGoldCase(repo, "missing")).toBeNull();
     const list = await listCrawlModerationGoldCases(repo, { status: "pending" });
     expect(list).toHaveLength(1);

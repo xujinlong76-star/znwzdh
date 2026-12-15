@@ -50,7 +50,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
   // 版本号健康度（P1-1）：三态固定，缺序列等于状态未知
   state: new Set(["ok", "triggers_missing", "unreadable"]),
   // 任务队列（P1-4）：kind 必须与生产枚举 JOB_KINDS（jobs/schedules.ts 单一事实源）逐字一致
-  //（29 个固定值，含 crawl_fetch、tap_sync、crawl_moderate、favorite_ask_backfill、search_ctr_aggregate 与 plugin_audit），任何新增
+  //（30 个固定值，含 crawl_fetch、tap_sync、crawl_moderate、favorite_ask_backfill、search_ctr_aggregate、plugin_audit 与 drama_unified_refresh），任何新增
   // kind 都必须先在 JOB_KINDS 登记、再同步到这里——下方的双向相等断言保证两处口径不漂移。
   kind: new Set([
     "health_check",
@@ -71,6 +71,7 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
     "drama_update_check",
     "drama_calendar_refresh",
     "drama_rankings_refresh",
+    "drama_unified_refresh",
     "plugin_url_health",
     "plugin_seed_sync",
     "plugin_tap_sync",
@@ -417,14 +418,21 @@ describe("Prometheus 指标格式", () => {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([name, f]) => name + " " + f.type)
       .join("\n");
+    // §6.3 可观测性补齐新增 5 族（auth_legacy_hash_accounts / db_write_gate_queued /
+    // db_write_gate_wait_seconds / storage_counts_readable / system_states_rows），
+    // 快照按新行为更新；PG 池族 navhub_pg_pool_connections 仅 PG 模式导出，
+    // 本快照走假 ctx（无 db）故不出现，其存在性由 observability-metrics.test.ts 断言。
     expect(schema).toMatchInlineSnapshot(`
-      "navhub_build_info gauge
+      "navhub_auth_legacy_hash_accounts gauge
+      navhub_build_info gauge
       navhub_capability gauge
       navhub_categories_total gauge
       navhub_dashboard_cache_total counter
       navhub_dashboard_refresh_seconds gauge
       navhub_db_slow_queries_total counter
       navhub_db_slow_query_max_ms gauge
+      navhub_db_write_gate_queued gauge
+      navhub_db_write_gate_wait_seconds histogram
       navhub_embedding_ready gauge
       navhub_http_request_duration_seconds histogram
       navhub_http_requests_total counter
@@ -467,6 +475,8 @@ describe("Prometheus 指标格式", () => {
       navhub_snapshot_version_health gauge
       navhub_stats_cache_total counter
       navhub_stats_refresh_seconds gauge
+      navhub_storage_counts_readable gauge
+      navhub_system_states_rows gauge
       navhub_tags_total gauge
       navhub_up gauge"
     `);

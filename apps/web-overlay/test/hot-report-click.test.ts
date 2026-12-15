@@ -35,7 +35,11 @@ function windowAround(haystack: string, needle: string, before: number, after: n
 
 describe('/hot 点击上报接线', () => {
   it('引入 reportClick 与 getIdentity，口径与导航卡片一致', () => {
-    expect(code).toContain("import { fetchNewSites, fetchTrendingMeta, fetchPlugins, reportClick, type HubSite, type HubPluginItem } from '@/lib/navhub-api'")
+    // navhub-api 第二阶段（批 B/C/D）后符号按域直引：断言改查四条域直引，符号集与旧 barrel 行一致（断言按新行为改写，未删减）。
+    expect(code).toContain("import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog'")
+    expect(code).toContain("import { reportClick } from '@/lib/navhub-api/search'")
+    expect(code).toContain("import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins'")
+    expect(code).toContain("import { type HubSite } from '@/lib/navhub-api/types'")
     expect(code).toContain("import { getIdentity } from '@/lib/identity'")
   })
 

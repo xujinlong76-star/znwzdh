@@ -225,8 +225,9 @@ describe("check-ci-gate 第 6 项：级联红收敛", () => {
     // 现状里三个带 error 上传的作业（test-sqlite / test-web / test-e2e）全在登记表里，
     // 所以「登记表齐全」这件事从来没被证明过。把同一个形状搬到 check-web-overlay
     // （它没有规则）——此前门禁一路绿灯，现在必须点名。
+    // 2026-12-11 扩展删除后注入锚点改用同作业的 check-upstream-ref 步骤。
     const withReader = readFileSync(REAL_CI, "utf8").replace(
-      /(      - run: node scripts\/check-extensions\.mjs(\r?\n))/,
+      /(      - run: node scripts\/check-upstream-ref\.mjs(\r?\n))/,
       (_match, line: string, eol: string) =>
         line +
         [
@@ -301,12 +302,10 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // W48：test-web +2（no-raw-palette / public-asset-size）、docker-smoke +1、check-web-overlay +1、
     // 独立 gate-core-mirrors -1（被 gate-generated 聚合覆盖）⇒ 35。
     // W199：test-web 再加 web-pseudo-guards、web-comment-only 两道（+2）⇒ 37。
-    // #487（R-06 门禁接线）：verify-gates 新增 4 道（boundaries、docs-metrics、
-    // file-index、docs-index）⇒ 41，接入作业 9 → 10。
-
     // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
     // file-index / docs-index）⇒ 41。
-
+    // 2026-12-11 扩展删除：gate-extensions 步骤保留并改为 check-extensions
+    // 断言已删扩展不回潮，登记表同步补登（±0）⇒ 41。
     expect(res.out).toContain("撤防账已接线（10 个作业 / 41 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(10);
   });
@@ -355,9 +354,10 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
   });
 
   it("新加一道门禁不给 id ⇒ 红：它被上游跳过时报不出名字", () => {
+    // 注入锚点用仍在的已登记门禁步骤（2026-12-11 扩展删除后改 check-upstream-ref）。
     const injected = source().replace(
-      "      - run: node scripts/check-extensions.mjs\n",
-      "      - run: node scripts/check-brand-newgate.mjs\n      - run: node scripts/check-extensions.mjs\n",
+      "      - run: node scripts/check-upstream-ref.mjs\n",
+      "      - run: node scripts/check-brand-newgate.mjs\n      - run: node scripts/check-upstream-ref.mjs\n",
     );
     expect(injected).toContain("check-brand-newgate.mjs");
     const res = runGate(writeFixture("ci-overlay-gate-no-id.yml", injected), GATE_TEST);

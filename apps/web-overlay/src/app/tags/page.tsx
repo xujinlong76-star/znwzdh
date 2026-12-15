@@ -4,11 +4,10 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import type { HubTag } from '@/lib/navhub-api'
+import type { HubTag } from '@/lib/navhub-api/types'
 import { Breadcrumbs } from '@/components/breadcrumbs'
-import { TagCloud, type TagCloudInitialSummary } from '@/components/tag-cloud'
+import { TagCloud } from '@/components/tag-cloud'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 
 /**
  * 标题与描述（2026-10-21 从 layout 迁来）。
@@ -22,16 +21,14 @@ import { HUB_KEYWORDS } from '@/lib/seo/keywords'
  * 替换根层默认值，运行时审计实测丢了 og:image/type/site_name/locale。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const description = '按热门主题标签探索全站收录网站：覆盖开源自托管、免费好用、AI 写作绘画、效率办公、设计素材与开发者工具等数百个细分主题，快速发现同领域实用站点。'
   return {
     title: '标签总览',
-    description: description,
-    keywords: HUB_KEYWORDS.tagsIndex,
+    description: '按标签浏览全部站点，找到同一主题下的其它资源',
     alternates: { canonical: '/tags' },
     ...(await pageShareMetadata({
       url: '/tags',
       title: '标签总览',
-      description,
+      description: '按标签浏览全部站点，找到同一主题下的其它资源',
     })),
   }
 }
@@ -55,45 +52,21 @@ export async function generateMetadata(): Promise<Metadata> {
  * metadata 在本页导出（2026-10-21 从 layout 迁来，见上方说明）——
  * route-titles 测试按 page→layout 顺序找标题来源，仍然命中本页。
  */
-interface TagsInitialPayload {
-  /** 首屏直出的核心主题标签（count >= 2，覆盖全部可点 <Link> 内链；长尾单站标签按需由客户端拉取） */
-  coreTags: HubTag[]
-  /** 服务端用全量标签算出的精准统计，避免首屏削减长尾对象后顶部数字失真 */
-  summary: TagCloudInitialSummary
-}
-
-async function loadTags(): Promise<TagsInitialPayload | null> {
+async function loadTags(): Promise<HubTag[] | null> {
   // Cache Components：页面顶层直接 await hubGet 属未缓存数据，预渲染直接报错
   // （2026-12-07 CI 镜像构建实测 /tags prerender 失败）；取数收进 'use cache'
   // 一档（60s + 中枢标签），与 sites 目录 loadSitesPage 同形。
-  // 性能优化（2026-12-13）：原全量把 ~1,616 条 count=1 长尾单站对象塞进 RSC Flight 致页面 938KB；
-  // 默认首屏只渲染 count>=2 的核心主题（100% 保留全部可索引 <Link>），长尾单站改为切 Tab/搜索时按需拉取。
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  const allTags = await hubGet<HubTag[]>('/api/tags?minCount=1', 60)
-  if (!allTags) return null
-  const coreTags: HubTag[] = []
-  let singleTags = 0
-  let coveredSites = 0
-  for (const t of allTags) {
-    const c = Number.isFinite(t.count) ? t.count : 0
-    coveredSites += c
-    if (c >= 2) coreTags.push(t)
-    else singleTags++
-  }
-  return {
-    coreTags,
-    summary: {
-      totalTags: allTags.length,
-      singleTags,
-      coveredSites,
-    },
-  }
+  const tags = await hubGet<unknown>('/api/tags?minCount=1', 60)
+  // 200 但形状不对（部署版本错位/中枢改壳）按取数失败处理，交给客户端岛
+  // 降级重试；把对象直接塞给 TagCloud 会在 SSR 首帧 .filter 抛错整页崩。
+  return Array.isArray(tags) ? (tags as HubTag[]) : null
 }
 
 export default async function TagsPage() {
-  const loaded = await loadTags()
+  const tags = await loadTags()
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
@@ -103,7 +76,7 @@ export default async function TagsPage() {
             { label: '标签云', path: '/tags' },
           ]}
         />
-        <TagCloud initialTags={loaded ? loaded.coreTags : null} initialSummary={loaded?.summary} />
+        <TagCloud initialTags={tags} />
       </div>
       <Footer />
     </Container>

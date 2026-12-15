@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * B2：搜索框点击建议 → 清空 → 重打时打字中途失焦（单样本，F-01 §5 未决观察）。
  *
@@ -51,7 +52,7 @@ function slice(src: string, startMarker: string, endMarker: string): string {
 }
 
 describe("B2 搜索框失焦：过期导航守卫的接线", () => {
-  const src = overlaySource("src/components/search-palette.tsx");
+  const src = (overlaySource("src/components/search-palette.tsx") + overlaySource("src/hooks/use-search-palette-controller.ts") + overlaySource("src/components/search/search-palette-presentation.tsx"));
 
   it("SearchPalette 持有 router（取消导航要走 App Router，不是摸 history）", () => {
     expect(src).toContain("import { useRouter } from 'next/navigation'");

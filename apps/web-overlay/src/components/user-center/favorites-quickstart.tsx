@@ -13,7 +13,6 @@
  *
  * 手动新建与站内收藏共用 LocalFavorite Schema（siteId/href/title/folderId/...），
  * 落库走 useFavorites().toggle()（与星标按钮同一入口），不新造存储通道。
- * 首次手动新建触发成长事件 recordCustomSiteAddedAction()（与站内自定义站同口径）。
  */
 
 import { useEffect, useState } from 'react'

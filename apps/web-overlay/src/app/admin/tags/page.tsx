@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { LoadErrorNotice } from '@/components/admin/load-error-notice'
 import { describeLoadFailure, emptyStateText } from '@/lib/admin-load-failure'
 import { newRequestGate, settleLatest, type RequestGate } from '@/lib/latest-request'
-import { hubGet, hubSend } from '@/lib/navhub-api'
+import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { useToast } from '@/components/ui/use-toast'
 
 interface TagRow {

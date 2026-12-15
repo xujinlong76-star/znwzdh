@@ -47,11 +47,14 @@ describe("站点卡片：单一 Tab 入口 + 方向键操作区", () => {
 
   it("操作按钮全部退出 Tab 序列（三个变体 × 置顶/速览/工作台 + 共用详情入口）", () => {
     const marked = card.match(/data-card-action=""/g) ?? [];
-    // 9 个内联按钮 + detailAction() 里那 1 个共用详情入口
-    // + DRAG-2：renderDragControls 里 1 个拖拽手柄（三个变体共用同一份
-    // 源码，只计 1 次；⋯ 菜单触发器在 diy-card-menu.tsx 里，不计入本文件），
-    // 同样 tabIndex={-1}、同样进方向键漫游，不增加 Tab 停留点。
-    expect(marked.length).toBe(14);
+    // 9 个内联按钮 + detailAction() 里那 1 个共用详情入口。
+    // §2.2 分层（2026-12-07）：拖拽手柄随编辑层迁至 site-card-edit-tier.tsx
+    // （三个变体共用同一份源码，只计 1 次；⋯ 菜单触发器在 diy-card-menu.tsx
+    // 里，不计入），同样 tabIndex={-1}、同样进方向键漫游，不增加 Tab 停留点。
+    expect(marked.length).toBe(13);
+    const editTier = overlaySource("src/components/site-card-edit-tier.tsx");
+    expect(editTier).toContain('data-diy-drag-handle=""');
+    expect(editTier).toContain("tabIndex={-1}");
     // 详情入口必须真的被三个变体各用一次（不计函数定义），否则有一种密度无法用键盘进入站点详情
     expect((card.match(/\{detailAction\(/g) ?? []).length).toBe(3);
     // 收藏按钮走组件参数，紧凑/丰富/标准三档与 Bento 大卡都必须显式传入并标记为卡片操作。
@@ -86,18 +89,25 @@ describe("站点卡片：单一 Tab 入口 + 方向键操作区", () => {
     // dnd-kit KeyboardSensor 在 document 捕获阶段先收到方向键；
     // 操作区漫游再 preventDefault + 挪焦点，方向键就只动焦点、拖不动卡片。
     // 所以拖拽进行中且焦点在手柄上时，漫游必须直接放行。
-    expect(card).toContain("useDiyDragActive");
+    // §2.2 分层：useDiyDragActive 订阅归编辑层，活跃态经 keyboardDragActive
+    // 注入共享渲染体；放行守卫本体仍在 navigation-card.tsx 的漫游处理器里。
+    const editTier = overlaySource("src/components/site-card-edit-tier.tsx");
+    expect(editTier).toContain("useDiyDragActive");
     expect(card).toContain("keyboardDragActive");
     expect(card).toContain("hasAttribute('data-diy-drag-handle')");
   });
 
   it("拖拽手柄有可见焦点环（W4，WCAG 2.4.7）", () => {
-    expect(card).toContain("focus-visible:ring-2 focus-visible:ring-primary/60");
+    // §2.2 分层：手柄渲染归编辑层，焦点环断言随之迁至编辑层文件。
+    const editTier = overlaySource("src/components/site-card-edit-tier.tsx");
+    expect(editTier).toContain("focus-visible:ring-2 focus-visible:ring-primary/60");
   });
 
   it("⋯ 菜单移动在调用点播报标题、方向与新序号（W4）", () => {
-    expect(card).toContain("handleMenuMove");
-    expect(card).toContain("现在是第");
+    // §2.2 分层：菜单移动与播报归编辑层控制器，断言随之迁至编辑层文件。
+    const editTier = overlaySource("src/components/site-card-edit-tier.tsx");
+    expect(editTier).toContain("handleMenuMove");
+    expect(editTier).toContain("现在是第");
   });
 
   it("收藏按钮组件支持退出 Tab 序列并标记为卡片操作", () => {

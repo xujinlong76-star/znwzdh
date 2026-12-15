@@ -89,9 +89,10 @@ describe('P0 C：侧栏拖拽调宽持久化（基底已有实现，锁行为）
   })
 
   it('拖拽松手写 localStorage，挂载读回（持久化）', () => {
-    expect(sidebarSrc).toContain("window.localStorage?.setItem('navhub_sidebar_width_px', String(latestW))")
-    expect(sidebarSrc).toContain("window.localStorage?.getItem('navhub_sidebar_width_px')")
-    expect(sidebarSrc).toContain("window.localStorage?.removeItem('navhub_sidebar_width_px')")
+    // §4.2 收敛后读写走统一持久化层（writeRaw/readRaw/removeRaw），断言按新行为改写、意图不变
+    expect(sidebarSrc).toContain("writeRaw('navhub_sidebar_width_px', String(latestW))")
+    expect(sidebarSrc).toContain("readRaw('navhub_sidebar_width_px')")
+    expect(sidebarSrc).toContain("removeRaw('navhub_sidebar_width_px')")
   })
 
   it('拖拽下界 180、上界为视口钳制最大宽（不永久加宽）', () => {

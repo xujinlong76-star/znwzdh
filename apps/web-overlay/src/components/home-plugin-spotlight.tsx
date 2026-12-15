@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import {
   MARKETPLACE_CATEGORIES_PATH,
   MARKETPLACE_KIND_LABELS,
@@ -49,7 +49,7 @@ export function HomePluginSpotlight({ items }: { items: HubPluginItem[] | null }
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/70 bg-background text-xs text-foreground hover:text-primary hover:border-primary/40 transition-colors"
                 >
                   <span className="max-w-[180px] truncate">{plugin.name}</span>
-                  <span className="shrink-0 whitespace-nowrap text-muted-foreground">· {MARKETPLACE_KIND_LABELS[plugin.kind]}</span>
+                  <span className="shrink-0 whitespace-nowrap text-muted-foreground">· {(Object.hasOwn(MARKETPLACE_KIND_LABELS, plugin.kind) ? MARKETPLACE_KIND_LABELS[plugin.kind] : undefined) ?? plugin.kind}</span>
                 </Link>
               </li>
             ))}

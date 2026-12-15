@@ -6,7 +6,7 @@
  */
 
 import type { DegradedHandler } from '../degrade'
-import { degrade } from './core'
+import { degrade, readSignal } from './core'
 import type { HubSite } from './types'
 
 /* ---------------------- SimilarSites 多信号相似发现 ---------------------- */
@@ -176,6 +176,7 @@ export async function fetchSiteSimilarInsights(
   siteId: string,
   params?: HubSimilarQueryParams,
   onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
 ): Promise<HubSimilarSitesReport | null> {
   return degrade<HubSimilarSitesReport | null>(
     null,
@@ -185,11 +186,13 @@ export async function fetchSiteSimilarInsights(
       sp.set('siteId', siteId)
       const res = await fetch(`/api/similar?${sp.toString()}`, {
         headers: { accept: 'application/json' },
+        signal: readSignal(signal),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       return (await res.json()) as HubSimilarSitesReport
     },
     onDegraded,
+    signal,
   )
 }
 
@@ -198,6 +201,7 @@ export async function lookupSimilarSites(
   query: string,
   params?: HubSimilarQueryParams,
   onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
 ): Promise<HubSimilarSitesReport | null> {
   const q = query.trim()
   if (!q) return null
@@ -209,11 +213,13 @@ export async function lookupSimilarSites(
       sp.set('q', q)
       const res = await fetch(`/api/similar?${sp.toString()}`, {
         headers: { accept: 'application/json' },
+        signal: readSignal(signal),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       return (await res.json()) as HubSimilarSitesReport
     },
     onDegraded,
+    signal,
   )
 }
 
@@ -221,16 +227,19 @@ export async function lookupSimilarSites(
 export async function fetchSimilarSuggestions(
   limit = 12,
   onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
 ): Promise<{ totalActiveSites: number; items: HubSimilarSuggestion[] }> {
   return degrade(
     { totalActiveSites: 0, items: [] },
     async () => {
       const res = await fetch(`/api/similar?mode=suggestions&limit=${limit}`, {
         headers: { accept: 'application/json' },
+        signal: readSignal(signal),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       return (await res.json()) as { totalActiveSites: number; items: HubSimilarSuggestion[] }
     },
     onDegraded,
+    signal,
   )
 }

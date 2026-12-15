@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -110,13 +111,16 @@ describe('P1 #10 触控目标：搜索与页脚', () => {
     expect(src).toContain('className="mt-3 min-h-11"')
   })
 
-  it('footer：两组语义链接与备案号链接全部 44px（2026-11-22 改 2 组布局）', () => {
+  it('footer：方案 C 3 列 12 核心 + 法务 3 链接与备案号链接触控尺寸', () => {
     const src = read('src/components/footer.tsx')
-    // 原为 17 个「·」分隔的链接，现改为 <nav> + 两个 <ul> 语义分组，
-// 每个链接 min-h-9(36px)，备案号 min-h-11(44px)——按新结构断言
-expect(src).toContain('aria-label="页脚导航"')
-expect(count(src, '<ul')).toBeGreaterThanOrEqual(2)
-expect(count(src, 'min-h-9')).toBeGreaterThanOrEqual(15)
+    // 方案 C（2026-12-12）：18 链接精简为 3 列 × 4 = 12 个核心入口，
+    // 合并 main #621 后加法务一行 3 链（关于/隐私/条款）共 15，
+    // 每个链接 min-h-9(36px)，备案号 min-h-11(44px)——按新结构断言
+    expect(src).toContain('aria-label="页脚导航"')
+    expect(src).toContain('grid grid-cols-3')
+    expect(count(src, '<ul')).toBe(4)
+    expect(count(src, 'min-h-9')).toBe(15)
+    expect(count(src, '<Link href=')).toBe(15)
     expect(src).not.toContain('min-h-6')
     expect(src).toContain('https://beian.miit.gov.cn/')
   })
@@ -131,7 +135,7 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
     // 现状（本任务不改），只锁「入口存在、不回退到悬浮胶囊」。
     expect(existsSync(join(ROOT, 'src/components/floating-quick-nav.tsx'))).toBe(false)
     expect(read('src/components/navigation-toolbar.tsx')).toContain('SearchPalette')
-    expect(read('src/components/search/spotlight-modal.tsx')).toContain("id: 'cmd-scroll-top'")
+    expect(read('src/components/search/omnibar-extensions.tsx')).toContain("id: 'cmd-scroll-top'")
     expect(read('src/components/navigation-content.tsx')).toContain('QuickToolsDrawer')
   })
 
@@ -158,28 +162,27 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
     expect(src).toContain('flex h-8 items-center gap-1.5')
   })
 
-  it('quick-access-tray：筛选页签与折叠钮 44px', () => {
-    const src = read('src/components/quick-access-tray.tsx')
-    expect(count(src, 'min-h-11 min-w-11')).toBe(3)
-    expect(src).toContain('className="h-11 w-11 text-muted-foreground hover:text-foreground"')
+  it('home-quick-dock 托盘区：筛选页签与折叠钮 44px（D-07 自 quick-access-tray 改靶）', () => {
+    const src = read('src/components/home-quick-dock.tsx')
+    expect(count(src, 'min-h-11')).toBeGreaterThanOrEqual(3)
+    expect(src).toContain('id="quick-access-tray"')
   })
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
-  it('navigation-toolbar：融合瘦身后 44×44 直接按钮 9 处，零 h-9 w-9 回退', () => {
+  it('navigation-toolbar：方案 C 收缩后 44×44 直接按钮 5 处 + DIY 钮加宽 h-11 w-12，零 h-9 w-9 回退', () => {
     const src = read('src/components/navigation-toolbar.tsx')
-    // 2026-11-24 首页融合瘦身：AI 找站并入三合一搜索框，桌面微件与极客工具并入
-    // 「今日与效率中心」6 标签弹窗，字号/高对比/深浅/长辈/密度收口进 AppearanceQuickPopover，
-    // 顶栏直接保留 7 处 h-11 w-11（今日效率/探索矩阵/热榜/用户中心/多选/DIY排版/移动菜单）
-    // + 外观浮层与移动端 AA 字号各 44×44，全宽零溢出且全部维持 44px 触控目标。
-    // 2026-11-25 M-02：顶栏加第 7 处 h-11 w-11 直达按钮「热榜」（探索下拉旁），
-    // 首屏/导航须有可见热榜入口；宽度账 7×44 + 6×2 = 320px ≤ 336px（360px 档）仍在预算内。
-    expect(count(src, 'h-11 w-11')).toBe(9)
+    // 方案 C（2026-12-12）：顶栏只留用户中心 + DIY 排版 + 更多（⋯），
+    // 今日/热榜/多选/主题/字号/展示模式全部收进「更多」下拉；
+    // #641 多平台实测把 DIY 钮加宽为 h-11 w-12（48px 宽、仍 44px 高），
+    // 故 h-11 w-11 由 6 处变 5 处（与 touch-target-baseline 同值）。
+    expect(count(src, 'h-11 w-11')).toBe(5)
+    expect(src).toContain('h-11 w-12')
     expect(src).not.toContain('h-9 w-9')
-    // 收口后单行菜单项改走 min-h-11 px-2.5 text-xs rounded-lg
-    // 收口后菜单触发器走 h-9 w-auto rounded-lg px-2（视觉紧凑），
-    // 聚合菜单内的选项才是 44px 触控目标
-    expect(src).toContain('h-9 w-auto gap-1.5 rounded-lg px-2 text-xs')
+    // 全选入口随多选收进下拉菜单项，不再是行内 h-9 文本按钮
+    expect(src).toContain('onClick={() => onSelectAllVisible()}')
+    expect(src).toContain('summarizeSelection(selectedIds, visibleSiteCount)')
+    expect(src).not.toContain('h-9 w-auto gap-1.5')
   })
 
   it('七个开关触发器 44px（外观聚合/字号/长辈/皮肤/密度/主题/视图）', () => {
@@ -209,13 +212,13 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
     expect(src).toContain('min-h-11 min-w-11')
   })
 
-  it('favorite-button：卡片内星标视觉 26px，::after 扩到 44×44 点击区（卡片悬浮修复 2026-11-20 释放布局决策）', () => {
+  it('favorite-button：卡片内星标视觉 32px，::after 扩到 44×44 点击区（#641 星标放大）', () => {
     const src = read('src/components/favorite-button.tsx')
     // 旧跟进项「卡片内星标 26px 有意不动，等布局决策」已释放：卡片悬浮修复把
     // 星标移出 26px 密集按钮簇、独立居卡片右上角，::after 扩区不再盖邻钮；
-    // 视觉仍是 26px（h-6.5 w-6.5），点击区 26 + 9×2 = 44px。
-    expect(src).toContain('h-6.5 w-6.5')
-    expect(src).toContain("after:absolute after:-inset-[9px] after:content-['']")
+    // #641 星标视觉 26px→32px（h-8 w-8），点击区 32 + 6×2 = 44px 不变。
+    expect(src).toContain('h-8 w-8')
+    expect(src).toContain("after:absolute after:-inset-[6px] after:content-['']")
   })
 
   it('search-palette：结果行收藏星标按钮自身 44×44（W202 修复防回退）', () => {
@@ -223,7 +226,7 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
     // 但全仓零断言——改回 p-1.5 无 min-h-11 时 43 个测试仍全绿。
     // 防伪关键：先按收藏按钮的**特征锚** title={faved ? '取消收藏' : '收藏'}
     // 定位，只取该 <button> 的开标签来断言，避免"min-h-11 在文件别处出现过"假绿。
-    const src = read('src/components/search-palette.tsx')
+    const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     const anchor = "title={faved ? '取消收藏' : '收藏'}"
     const at = src.indexOf(anchor)
     expect(at, 'search-palette 里找不到收藏星标按钮的特征锚').toBeGreaterThan(-1)
@@ -243,7 +246,7 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
   it('search-palette：结果行相似站（Radar）按钮自身 44×44（W216 修复防回退）', () => {
     // 同一操作区的第二个裸按钮：W201/W202 只补了收藏星标，Radar 仍是 26px。
     // 与上一条同款防伪写法——按特征锚定位该 button，只断言它自己的开标签。
-    const src = read('src/components/search-palette.tsx')
+    const src = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     // 用字符串拼接避免模板字面量里再嵌反引号的转义噪音
     const BT = String.fromCharCode(96)
     const anchor = 'title={' + BT + '查找与「${site.title}」相似的网站与平替' + BT + '}'

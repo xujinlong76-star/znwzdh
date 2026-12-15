@@ -22,6 +22,7 @@ import {
   ChevronsDown
 } from 'lucide-react'
 import { NavigationItem, NavigationCategory } from '@/types/navigation'
+import { loadNavigationTree, saveNavigationTree } from '@/lib/navigation-client'
 import {
   Dialog,
   DialogContent,
@@ -33,7 +34,14 @@ import {
 } from "@/registry/new-york/ui/dialog"
 import { AddCategoryForm } from '../../components/AddCategoryForm'
 import { Input } from "@/registry/new-york/ui/input"
-import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd'
+import dynamic from 'next/dynamic'
+import type { AdminSortableListProps } from '../../components/AdminSortableList'
+
+// §4.2：拖拽收敛到 @dnd-kit 单栈；排序列表懒加载，首屏不背拖拽库
+const AdminSortableList = dynamic(
+  () => import('../../components/AdminSortableList').then((m) => m.AdminSortableList),
+  { ssr: false },
+) as <T>(props: AdminSortableListProps<T>) => React.ReactNode
 
 import { Badge } from "@/registry/new-york/ui/badge"
 import { Skeleton } from "@/registry/new-york/ui/skeleton"
@@ -59,6 +67,7 @@ export default function CategoriesPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [statusFilter, setStatusFilter] = useState<'all' | 'enabled' | 'disabled'>('all')
   const [allNavigations, setAllNavigations] = useState<NavigationItem[]>([])
+  const [navListError, setNavListError] = useState<string | null>(null)
   const [movingSubCategory, setMovingSubCategory] = useState<NavigationCategory | null>(null)
   const [moveTargetNavId, setMoveTargetNavId] = useState<string>('')
   const [isMovingSubCategory, setIsMovingSubCategory] = useState(false)
@@ -97,11 +106,19 @@ export default function CategoriesPage() {
   const fetchAllNavigations = async () => {
     try {
       const response = await fetch('/api/navigation')
-      if (!response.ok) return
+      if (!response.ok) throw new Error('目标导航列表加载失败')
       const data = await response.json()
       setAllNavigations((data.navigationItems ?? []) as NavigationItem[])
+      setNavListError(null)
     } catch (error) {
+      // D-10：失败必须显形——此前静默 return，对话框目标下拉为空且无提示
       console.error('Failed to fetch all navigations:', error)
+      setNavListError('目标导航列表加载失败，请重新加载后再移动')
+      toast({
+        title: "错误",
+        description: "目标导航列表加载失败",
+        variant: "destructive"
+      })
     }
   }
 
@@ -267,12 +284,11 @@ export default function CategoriesPage() {
     }
   }
 
-  const handleDragEnd = (result: DropResult) => {
-    const { destination, source } = result
+  // 拖拽松手：源/目标索引口径与 pangea 版一致（目标为移动后最终槽位）
+  const handleReorder = (sourceIndex: number, destinationIndex: number) => {
+    if (destinationIndex === sourceIndex || !navigation?.subCategories) return
 
-    if (!destination || destination.index === source.index || !navigation?.subCategories) return
-
-    moveCategory(source.index, destination.index)
+    moveCategory(sourceIndex, destinationIndex)
   }
 
   const moveToTop = async (id: string) => {
@@ -304,20 +320,13 @@ export default function CategoriesPage() {
 
     setIsMovingSubCategory(true)
     try {
-      // 取完整树,移动后整体保存
-      const res = await fetch('/api/navigation')
-      if (!res.ok) throw new Error('Failed to fetch')
-      const data = await res.json()
-      const items = (data.navigationItems ?? []) as NavigationItem[]
+      // 取完整树,移动后整体保存（带版本乐观并发，D-02）
+      const loaded = await loadNavigationTree()
+      const items = (loaded.data.navigationItems ?? []) as NavigationItem[]
 
       const updated = moveSubCategory(items, movingSubCategory.id, moveTargetNavId)
 
-      const saveRes = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ navigationItems: updated }),
-      })
-      if (!saveRes.ok) throw new Error('Failed to save')
+      await saveNavigationTree({ navigationItems: updated }, loaded.version)
 
       toast({
         title: "成功",
@@ -443,19 +452,15 @@ export default function CategoriesPage() {
           ))}
         </div>
       ) : (
-        <DragDropContext onDragEnd={handleDragEnd}>
-          <Droppable droppableId="droppable">
-            {(provided) => (
-              <div {...provided.droppableProps} ref={provided.innerRef} className="grid gap-2">
-                {filteredCategories.map((category, index) => (
-                  <Draggable key={category.id} draggableId={category.id} index={index}>
-                    {(provided) => (
-                      <div
-                        {...provided.draggableProps}
-                        {...provided.dragHandleProps}
-                        ref={provided.innerRef}
-                        className="group relative"
-                      >
+        <>
+        <AdminSortableList
+          items={filteredCategories}
+          getId={(category) => category.id}
+          onReorder={handleReorder}
+          className="grid gap-2"
+          rowClassName="group relative"
+          itemLabel="分类"
+          renderItem={(category, index) => (
                         <div
                           className="flex items-center justify-between py-2 px-4 bg-card rounded-lg border shadow-sm transition-colors hover:bg-accent/10"
                         >
@@ -555,24 +560,18 @@ export default function CategoriesPage() {
                             </Button>
                           </div>
                         </div>
-                      </div>
-                    )}
-                  </Draggable>
-                ))}
-                {filteredCategories.length === 0 && (
-                  <div className="text-center py-10 text-muted-foreground">
-                    {navigation?.subCategories?.length === 0 ? (
-                      <p>暂无分类</p>
-                    ) : (
-                      <p>未找到匹配的分类</p>
-                    )}
-                  </div>
-                )}
-                {provided.placeholder}
-              </div>
+          )}
+        />
+        {filteredCategories.length === 0 && (
+          <div className="text-center py-10 text-muted-foreground">
+            {navigation?.subCategories?.length === 0 ? (
+              <p>暂无分类</p>
+            ) : (
+              <p>未找到匹配的分类</p>
             )}
-          </Droppable>
-        </DragDropContext>
+          </div>
+        )}
+        </>
       )}
 
       <Dialog open={!!editingCategory} onOpenChange={(open) => !open && setEditingCategory(null)}>
@@ -638,10 +637,18 @@ export default function CategoriesPage() {
           </DialogHeader>
           <div className="grid gap-2 py-4">
             <Label>目标导航</Label>
+            {navListError ? (
+              <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/15 px-3 py-2 text-xs text-destructive-text">
+                <span>{navListError}</span>
+                <Button type="button" variant="outline" size="sm" onClick={() => void fetchAllNavigations()}>
+                  重新加载
+                </Button>
+              </div>
+            ) : null}
             <Select
               value={moveTargetNavId}
               onValueChange={setMoveTargetNavId}
-              disabled={isMovingSubCategory}
+              disabled={isMovingSubCategory || navListError !== null}
             >
               <SelectTrigger aria-label="选择目标导航">
                 <SelectValue placeholder="选择目标导航" />

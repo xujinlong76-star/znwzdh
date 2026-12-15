@@ -121,6 +121,7 @@ export function VideoPlaylistTree({
         type="button"
         onClick={() => hasVideoConfig && onSelectVideo(item)}
         disabled={!hasVideoConfig}
+        aria-current={isSelected ? 'true' : undefined}
         className={cn(
           "w-full text-left px-2.5 py-2 rounded-lg transition-all duration-150 flex flex-col gap-1",
           "hover:bg-accent/50",
@@ -152,8 +153,7 @@ export function VideoPlaylistTree({
         {progress > 0 && progress < 90 && (
           <div className="w-full h-1 bg-muted rounded-full overflow-hidden pl-6">
             <div className="h-full bg-primary/80 rounded-full" style={{ width: `${Math.min(100, Math.max(4, progress))}%` }} />
-          </div>
-        )}
+          </div>        )}
       </button>
     )
   }

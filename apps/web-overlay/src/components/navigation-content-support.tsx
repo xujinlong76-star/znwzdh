@@ -1,12 +1,9 @@
-import type { ReactNode } from 'react'
 import type { NavigationData } from '@/types/navigation'
 import type { SiteConfig } from '@/types/site'
 import type { CinemaInitialData } from '@/components/home-drama-cinema'
-import type { HomeTodayBadgeSummary } from '@/lib/home-today-summary'
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
 import type { HomeCategoryIndex } from '@/lib/modular/category-index'
-import type { NewsItemDto } from '@/types/news'
 import {
   countCategorySites,
   estimateTruncatedSectionHeight,
@@ -21,18 +18,6 @@ export interface DirectoryLink {
 }
 
 export interface NavigationContentProps {
-  /**
-   * 快讯面板数据（SPEC-NEWS-PILOT-2026-12-04 §3/§7）。
-   * 缺省时整条栏目不渲染；降级时 tab 仍在、内容区如实说明、不渲染条目。
-   */
-  news?: {
-    /** GET /api/news 的 items；null = 中枢不可达（降级，AC-C4） */
-    rawItems: NewsItemDto[] | null
-    /** 是否降级：hubGet 返回 null，或响应自报 degraded */
-    degraded: boolean
-    /** 服务端缓存生成时的时间戳，避免首帧水合后因新鲜度切换产生 CLS */
-    fetchedAt?: number
-  };
 
   /**
    * 首页初始导航数据：flight 分片后只含前 initialCategoryLimit 个分类
@@ -69,10 +54,7 @@ export interface NavigationContentProps {
   cinemaInitial?: CinemaInitialData
   /** 插件精选微胶囊与小窗数据 */
   pluginItems?: HubPluginItem[] | null
-  /** 服务端渲染的「插件精选」区块槽位（挂载于主栏内、页脚之上，与主区左缘对齐） */
-  pluginSpotlight?: ReactNode
-  /** 顶栏「📅 今日」角标摘要 */
-  todayBadge?: HomeTodayBadgeSummary
+  /* todayBadge（考试数据源）随 #619 删除；pluginSpotlight 槽位与方案 C「去插件精选」冲突不引入，DIY 内 PluginSpotlightContent 保留。 */
   /**
    * 新增，可选：服务端导航目录处于降级态（loadNavigationCatalog().degraded）。
    * 缺省 false = 不渲染降级条。SPEC §3.1 / AC-3.1a、AC-3.1b。
@@ -89,7 +71,7 @@ export interface NavigationContentProps {
  * 注意这只影响「客户端第二次渲染」：服务端 HTML 的卡片链接数量由
  * app/page.tsx 的 HOME_INITIAL_SSR_CATEGORIES 决定，与本常量无关。
  */
-export const EAGER_CATEGORY_COUNT = 2
+export const EAGER_CATEGORY_COUNT = 3
 
 /**
  * 子分类拖拽的落点换算（指针/键盘通用）：子分组没有自己的 droppable，
@@ -170,6 +152,14 @@ export function CategoryLoadingFallback({
           </span>
         )}
       </div>
+      {/* 骨架卡片：旧版只有标题行+spinner，快滚落进未挂载区是整屏空白 */}
+      {!loadFailed ? (
+        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="h-24 animate-pulse rounded-xl bg-muted/50" />
+          ))}
+        </div>
+      ) : null}
     </section>
   )
 }

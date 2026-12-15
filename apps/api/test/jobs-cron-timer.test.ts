@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
-import { JobRunner, planJobLanes } from "../src/jobs.ts";
+import { DEFAULT_CRON_SCHEDULES, JOB_KINDS, JobRunner, planJobLanes } from "../src/jobs.ts";
 
 const dirs: string[] = [];
 const contexts: AppContext[] = [];
@@ -76,6 +76,27 @@ describe("cron 独立定时器", () => {
     // 其它 kind 不受影响，照常排期
     expect(pending.get("purge_trash")).toBeGreaterThanOrEqual(1);
   });
+
+  it("采集收敛后 crawl_fetch 由独立排期器入队，crawl_sources 停排期只保留 handler", async () => {
+    // F2-01 收敛 3/3：到期源只由 crawl_fetch 一条管线生产/消费；
+    // crawl_sources kind/handler 保留供手动排空存量任务，绝不再被排期。
+    expect(JOB_KINDS).toContain("crawl_fetch");
+    expect(JOB_KINDS).toContain("crawl_sources");
+    expect(DEFAULT_CRON_SCHEDULES.some((item) => item.kind === "crawl_fetch")).toBe(true);
+    expect(DEFAULT_CRON_SCHEDULES.some((item) => item.kind === "crawl_sources")).toBe(false);
+    const ctx = await makeCtx();
+    const runner = new JobRunner(ctx);
+    runner.startCronTimer(10);
+    try {
+      await new Promise((r) => setTimeout(r, 400));
+      const pending = await ctx.repo.pendingJobsByKind();
+      expect(pending.get("crawl_fetch")).toBeGreaterThanOrEqual(1);
+      expect(pending.get("crawl_sources") ?? 0).toBe(0);
+    } finally {
+      runner.stop();
+    }
+  });
+
 });
 
 describe("planJobLanes（PG 按 kind 并发）", () => {

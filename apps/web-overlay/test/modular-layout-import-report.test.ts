@@ -300,9 +300,10 @@ describe('接线：台账必须真的被界面读出来', () => {
   const detail = codeOnly(detailFamily())
 
   it('hook 把 state 变更挡在 ok 之后（失败一律不动画布）', () => {
-    expect(hook).toContain('const plan = planLayoutImport(jsonStr, (type) => Boolean(WIDGET_REGISTRY[type]))')
+    // M3：谓词改 isKnownWidgetType（hasOwn），原型链键不再穿透净化；接线意图不变
+    expect(hook).toContain('const plan = planLayoutImport(jsonStr, (type) => isKnownWidgetType(type))')
     expect(hook).toContain('if (!plan.report.ok) return plan.report')
-    expect(hook).toContain('const plan = planPresetInstall(preset, (type) => Boolean(WIDGET_REGISTRY[type]))')
+    expect(hook).toContain('const plan = planPresetInstall(preset, (type) => isKnownWidgetType(type))')
     expect(hook).toContain('if (!report.ok) return report')
     // 布尔返回值已经没了：任何一处退回 boolean 都会让调用方重新只能写「成功了」
     expect(hook).not.toMatch(/importLayoutJson[\s\S]{0,400}?return false/)

@@ -25,6 +25,7 @@ import {
   NAVIGATION_SHARD_SIZE_LIMIT_BYTES,
   navigationShardPath,
   navigationShardPagePath,
+  slimNavigationItem,
 } from "../src/navigation-shards.ts";
 
 /** 电脑实库 2026-11-18 实测分布按现 14 根重算：剔除 5 个已并根（公共服务/游戏电竞/运维与安全/学术科研/数据与分析）与未分类桶；sites 为存活根 2026-11-18 实测、subs 为注册表现叶数（2026-12-08）；合计 3,823 站，最大 340 站；仅作分片 sizing 用，非现库普查 */
@@ -391,5 +392,33 @@ describe("writeNavigationData 分片挂钩", () => {
       category: { items: Array<{ title: string }> };
     };
     expect(healedShard.category.items.map((i) => i.title)).toContain("标题一·整包改");
+  });
+});
+
+describe("slimNavigationItem：health 只留公开四字段（2026-12-12 深测登记）", () => {
+  it("内部 error/redirectTo 不进分片，公开四字段保留", () => {
+    const out = slimNavigationItem({
+      id: "s1",
+      title: "站",
+      href: "https://a.com",
+      health: {
+        ok: false,
+        httpStatus: 403,
+        latencyMs: 321,
+        redirectTo: "https://a.com/final-landing",
+        error: "BOT_BLOCKED: 第 1 层 HTTP 403，站点在线但拒绝巡检抓取",
+        lastCheckedAt: 1795000000000,
+      },
+    });
+    expect(out.health).toEqual({
+      ok: false,
+      httpStatus: 403,
+      latencyMs: 321,
+      lastCheckedAt: 1795000000000,
+    });
+    const payload = JSON.stringify(out);
+    expect(payload).not.toContain("BOT_BLOCKED");
+    expect(payload).not.toContain("redirectTo");
+    expect(payload).not.toContain('"error"');
   });
 });

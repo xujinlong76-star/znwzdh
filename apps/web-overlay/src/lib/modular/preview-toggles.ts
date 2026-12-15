@@ -24,6 +24,8 @@ import type { Board, LayoutImportReport } from './layout-import-plan'
 import type { WorkspaceState } from './use-modular-layout'
 import { cloneWorkspaceState, normalizeWorkspaceState } from './preview-draft'
 import { isWorkspaceState } from './workspace-snapshots'
+import { readRaw } from '../browser-storage'
+
 
 export interface PreviewToggleInput {
   /** `computePreviewDraft` / 会话里的原始草稿（未经过滤） */
@@ -132,7 +134,7 @@ export function readBrowserWorkspaceState(): WorkspaceState | null {
   if (typeof window === 'undefined') return null
   let raw: string | null = null
   try {
-    raw = window.localStorage.getItem(STORAGE_KEY)
+    raw = readRaw(STORAGE_KEY)
   } catch {
     return null
   }

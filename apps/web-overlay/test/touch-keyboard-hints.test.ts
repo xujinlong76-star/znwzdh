@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -39,10 +40,10 @@ const gated: Array<[string, string]> = [
   // 从 sm: 换成 xl:，pointer-coarse:hidden 本身不丢。
   // 订正（2026-11-20 复核阻塞项 ②）：1280px 档徽章 91px 会把输入框压到只剩
   // 18px，显示断点由 xl 再延后到 min-[1536px]（<1536px 隐藏）。
-  ["src/components/search-palette.tsx", "opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs"],
+  ["src/components/search/search-palette-presentation.tsx", "opacity-100 min-[1536px]:flex min-[1536px]:pointer-coarse:hidden shadow-2xs"],
   ["src/components/search/SearchCommandPanel.tsx", "border-t border-border/60 bg-muted/20 px-3 text-[11px] text-muted-foreground sm:flex sm:pointer-coarse:hidden"],
-  ["src/components/search/spotlight-modal.tsx", "hidden sm:inline-flex sm:pointer-coarse:hidden h-5"],
-  ["src/components/search/spotlight-modal.tsx", 'flex items-center gap-1 pointer-coarse:hidden'],
+  ["src/components/search/spotlight-presentation.tsx", "hidden sm:inline-flex sm:pointer-coarse:hidden h-5"],
+  ["src/components/search/spotlight-presentation.tsx", 'flex items-center gap-1 pointer-coarse:hidden'],
   // 工具栏并行重构后 Esc 提示到 md 才显示：sm 窄屏优先保证按钮文案与触控命中区。
   ["src/components/home-diy-toolbar.tsx", "hidden md:inline-block sm:pointer-coarse:hidden text-[10px]"],
   ["src/components/ai/ai-copilot-drawer.tsx", "hidden sm:flex sm:pointer-coarse:hidden items-center gap-1"],

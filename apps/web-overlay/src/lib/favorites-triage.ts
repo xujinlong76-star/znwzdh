@@ -1,3 +1,4 @@
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
 /**
  * 24 小时待读分流：新收藏先过一道「决定期」，再进永久库。
  *
@@ -124,7 +125,7 @@ export function normalizeTriageSettings(raw?: unknown): TriageSettings {
 export function readTriageSettings(): TriageSettings {
   try {
     if (typeof window === 'undefined') return { ...DEFAULT_TRIAGE_SETTINGS }
-    const raw = window.localStorage.getItem(TRIAGE_SETTINGS_KEY)
+    const raw = readRaw(TRIAGE_SETTINGS_KEY)
     if (!raw) return { ...DEFAULT_TRIAGE_SETTINGS }
     return normalizeTriageSettings(JSON.parse(raw))
   } catch {
@@ -140,7 +141,7 @@ export function writeTriageSettings(patch: Partial<TriageSettings>): TriageSetti
   const next = normalizeTriageSettings({ ...readTriageSettings(), ...patch })
   try {
     if (typeof window === 'undefined') return next
-    window.localStorage.setItem(TRIAGE_SETTINGS_KEY, JSON.stringify(next))
+    writeRawOrThrow(TRIAGE_SETTINGS_KEY, JSON.stringify(next))
     window.dispatchEvent(new CustomEvent('navhub_triage_settings_changed', { detail: next }))
   } catch {
     return next
@@ -273,8 +274,8 @@ export function settleTriage<T extends TriageableFavoriteLike>(
 
 /**
  * 快到期的待读箱条目：未过期的 inbox，按剩余时间从少到多取前 limit 条。
- * 「快到期」= 剩余时间 ≤ 24 小时：默认 24h 窗口下全部待读都算快到期；
- * 窗口放宽到 168h 时，只有最后 24h 内的才算，避免整箱常年标红。
+ * 「快到期」= 剩余 ≤ min(24h, 窗口/4)：默认 24h 窗口下剩余 ≤6h 才算，
+ * 刚收藏不再立刻被标快到期（2026-12-12 实测）；168h 窗口仍是最后 24h。
  */
 export function selectInboxDueSoon<T extends TriageableFavoriteLike>(
   items: T[],
@@ -286,7 +287,7 @@ export function selectInboxDueSoon<T extends TriageableFavoriteLike>(
   const dueSoon = items.filter((item) => {
     if (resolveTriageStatus(item, now) !== 'inbox') return false
     const msLeft = triageMsLeft(item, settings, now)
-    return msLeft !== null && msLeft > 0 && msLeft <= DAY_MS
+    return msLeft !== null && msLeft > 0 && msLeft <= Math.min(DAY_MS, (settings.inboxHours * HOUR_MS) / 4)
   })
   dueSoon.sort((a, b) => {
     const leftA = triageMsLeft(a, settings, now) ?? 0

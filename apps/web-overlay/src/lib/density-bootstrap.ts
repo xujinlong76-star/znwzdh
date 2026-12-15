@@ -22,6 +22,7 @@
 
 import { CARD_DENSITY_TO_CONTENT } from './content-density'
 import { USER_SETTINGS_STORAGE_KEY } from './user-settings'
+import { prepaintRead } from './browser-storage'
 
 /** 老版 DensityToggle 的独立键（仅作为「从未保存过偏好」时的回退初值） */
 export const LEGACY_DENSITY_STORAGE_KEY = 'navhub_content_density'
@@ -40,7 +41,7 @@ export const DENSITY_PREPAINT_SCRIPT = [
   "var density='comfortable';",
   'var cardMap=' + JSON.stringify(CARD_DENSITY_TO_CONTENT) + ';',
   'var valid=' + JSON.stringify(Object.fromEntries(CONTENT_DENSITY_VALUES.map((v) => [v, 1]))) + ';',
-  'var raw=window.localStorage.getItem(' + JSON.stringify(USER_SETTINGS_STORAGE_KEY) + ');',
+  'var raw=' + prepaintRead(USER_SETTINGS_STORAGE_KEY) + ';',
   'var saved=false;',
   'if(raw){',
   'var s={};try{s=JSON.parse(raw)||{}}catch(e){s={}}',
@@ -48,7 +49,7 @@ export const DENSITY_PREPAINT_SCRIPT = [
   'saved=!!s.updatedAt;',
   '}',
   'if(!saved){',
-  'var legacy=window.localStorage.getItem(' + JSON.stringify(LEGACY_DENSITY_STORAGE_KEY) + ');',
+  'var legacy=' + prepaintRead(LEGACY_DENSITY_STORAGE_KEY) + ';',
   'if(legacy&&valid[legacy]){density=legacy}',
   '}',
   "document.documentElement.setAttribute('data-density',density);",

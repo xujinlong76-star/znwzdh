@@ -273,12 +273,20 @@ beforeAll(async () => {
   // url-health 任务端点夹具：三包各一个体检任务，URL 即包内清单地址。
   // 任务经真实 POST 入队；后台 worker 会探活这些 example.com 地址（DNS 即败），
   // 但 urls 字段自入队起就固定在任务记录里——泄漏与否与探活结果无关。
+  // 第 33 轮 F5：enqueue 加了逐包可见性门禁，非作者 rw 令牌对下架/待审包
+  // 入队按「插件不存在」404（下方断言）；夹具改走管理员入队建任务，
+  // GET 可见性断言语义不变。
+  const rwEnqueueDelisted = await rwPost("/api/plugins/url-health/jobs", {
+    slug: "a1-delisted-pack",
+    urls: [SECRET_URL],
+  });
+  expect(rwEnqueueDelisted.statusCode).toBe(404);
   for (const [slug, url] of [
     ["a1-delisted-pack", SECRET_URL],
     ["a1-pending-pack", PENDING_URL],
     ["a1-published-pack", PUBLISHED_URL],
   ] as const) {
-    const enqueued = await rwPost("/api/plugins/url-health/jobs", { slug, urls: [url] });
+    const enqueued = await adminPost("/api/plugins/url-health/jobs", { slug, urls: [url] });
     expect(enqueued.statusCode).toBe(202);
     const id = enqueued.json().id as string;
     if (slug === "a1-delisted-pack") delistedJobId = id;
@@ -706,6 +714,21 @@ describe("A 批 R4-10：评价长度口径收敛", () => {
 describe("A 批遗留：url-health 任务端点可见性门禁（jobs 列表与详情）", () => {
   it("并发建任务：5 个并发 POST 全部 202（旧实现会因落盘竞态 500）", async () => {
     const slugs = ["a1-race-0", "a1-race-1", "a1-race-2", "a1-race-3", "a1-race-4"];
+    // 第 33 轮 F5：enqueue 验插件存在且可见，先建 5 个已上架竞态包
+    // （断言按新行为改写：并发落盘竞态的守卫语义不变）。
+    for (const slug of slugs) {
+      await ctx.repo.createPlugin(
+        {
+          manifest: sitePackManifest(`A1 竞态包 ${slug}`, [`https://${slug}.example.com/x`]),
+          slug,
+          status: "published",
+          source: "seed",
+          author: "A1 作者",
+          ownerIdentity: OWNER,
+        },
+        { actor: "test", actorKind: "system" },
+      );
+    }
     const results = await Promise.all(
       slugs.map((slug) =>
         rwPost("/api/plugins/url-health/jobs", { slug, urls: [`https://${slug}.example.com/x`] }),
@@ -758,5 +781,41 @@ describe("A 批遗留：url-health 任务端点可见性门禁（jobs 列表与�
     expect(list.statusCode).toBe(401);
     const detail = await anonGet(`/api/plugins/url-health/jobs/${publishedJobId}`);
     expect(detail.statusCode).toBe(401);
+  });
+
+  it("第34轮 F5：通用任务面不得绕过逐包可见性（入队拒绝/详情与列表掩码/取消重试 404）", async () => {
+    // 通用入队 plugin_audit 直接拒绝并指路专用面（连已上架包也拒绝：
+    // 通用面接受任意 payload 含 results/progress 伪造面）
+    const genericEnqueue = await rwPost("/api/jobs", {
+      kind: "plugin_audit",
+      payload: { slug: "a1-published-pack", urls: [PUBLISHED_URL] },
+    });
+    expect(genericEnqueue.statusCode).toBe(400);
+    expect(genericEnqueue.body).toContain("/api/plugins/url-health/jobs");
+
+    // 通用详情：下架包任务对陌生人 404 且不泄漏 URL；已上架包任务仍 200
+    const genericDetail = await rwGet(`/api/jobs/${delistedJobId}`);
+    expect(genericDetail.statusCode).toBe(404);
+    expect(genericDetail.body).not.toContain(SECRET_URL);
+    const genericPublished = await rwGet(`/api/jobs/${publishedJobId}`);
+    expect(genericPublished.statusCode).toBe(200);
+
+    // 通用列表：不含下架/待审包任务
+    const genericList = await rwGet("/api/jobs?limit=100");
+    expect(genericList.statusCode).toBe(200);
+    const genericIds = (genericList.json().items as Array<{ id: string }>).map((i) => i.id);
+    expect(genericIds).not.toContain(delistedJobId);
+    expect(genericIds).not.toContain(pendingJobId);
+    expect(genericList.body).not.toContain(SECRET_URL);
+
+    // 通用取消/重试：陌生人对下架包任务一律 404（先于状态判定，不泄漏存在性）
+    const genericCancel = await rwPost(`/api/jobs/${delistedJobId}/cancel`, {});
+    expect(genericCancel.statusCode).toBe(404);
+    const genericRetry = await rwPost(`/api/jobs/${delistedJobId}/retry`, {});
+    expect(genericRetry.statusCode).toBe(404);
+
+    // 管理员通用面仍可读下架包任务（不过度拦截）
+    const adminGeneric = await adminGet(`/api/jobs/${delistedJobId}`);
+    expect(adminGeneric.statusCode).toBe(200);
   });
 });

@@ -43,6 +43,7 @@ import {
 // 表单 schema 依赖 zod；本页自己也要用 zod 建 uiSchema，所以走 schema 模块不增负担，
 // 而站点设置的类型/纯函数仍从 @/lib/site-settings 取（保持客户端安全的单一来源）。
 import { pwaAssetField } from "@/lib/site-settings.schema"
+import { formatZhDate } from "@/lib/date-format"
 
 /**
  * 站点设置中心。
@@ -281,7 +282,7 @@ export default function SiteSettings() {
 
   const buildPatch = (name: string): SiteSettingsPatch => {
     const values = form.getValues()
-    const spec = TAB_PATCH_FIELDS[name] ?? {}
+    const spec = (Object.hasOwn(TAB_PATCH_FIELDS, name) ? TAB_PATCH_FIELDS[name] : undefined) ?? {}
     const patch: SiteSettingsPatch = {}
     for (const [section, keys] of Object.entries(spec)) {
       const src = (values as Record<string, Record<string, unknown>>)[section] ?? {}
@@ -322,7 +323,7 @@ export default function SiteSettings() {
   // 校验并保存当前分组的设置，失败时在分组顶部提示、字段下标红
   const submitTab = async (name: string) => {
     setBanner(null)
-    const fields = TAB_FIELDS[name] ?? []
+    const fields = (Object.hasOwn(TAB_FIELDS, name) ? TAB_FIELDS[name] : undefined) ?? []
     const ok = await form.trigger(fields as never, { shouldFocus: false })
     if (!ok) {
       const count = fields.reduce(
@@ -955,7 +956,7 @@ export default function SiteSettings() {
                       <div className="space-y-2">
                         {(watchedValues.home?.order ?? [...HOME_SECTION_KEYS]).map((key, idx, arr) => (
                           <div key={key} className="flex items-center gap-2">
-                            <span className="text-sm">{idx + 1}. {HOME_SECTION_LABELS[key as HomeSectionKey]}</span>
+                            <span className="text-sm">{idx + 1}. {(Object.hasOwn(HOME_SECTION_LABELS, key) ? HOME_SECTION_LABELS[key as HomeSectionKey] : undefined) ?? key}</span>
                             <Button
                               type="button"
                               variant="outline"
@@ -1028,7 +1029,7 @@ export default function SiteSettings() {
                     <div className="text-xs text-muted-foreground">
                       存储文档 {Math.max(1, Math.round(asset.bytes / 1024))} KB · {asset.mime || "历史资源"}
                       {asset.width && asset.height ? ` · ${asset.width}×${asset.height}` : ""}
-                      {` · 更新于 ${new Date(asset.updatedAt).toLocaleString("zh-CN")}`}
+                      {` · 更新于 ${formatZhDate(asset.updatedAt)}`}
                     </div>
                     <div className={persisted.length || references.length ? "text-xs text-emerald-700 dark:text-emerald-400" : "text-xs text-amber-700 dark:text-amber-400"}>
                       {persisted.length > 0 && <div>已保存配置引用：{persisted.join("、")}</div>}

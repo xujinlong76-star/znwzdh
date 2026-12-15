@@ -8,9 +8,10 @@
  *     转圈近似，不编视频）；躲开分支（≥5 下 30%）保留。
  *  3. 拖链接喂猫收藏：走真实收藏接口（BFF /api/hub/favorites，中枢回 {favorite,
  *     existed}，201 新收藏、200 已存在），URL 按导航数据解析 siteId，身份沿用站内键，
- *     失败如实报；成功发 navhub:favorite-added，成长档由 GrowthTracker 统一落账。
+ *     失败如实报。（成功后曾发 navhub:favorite-added 给成长系统落账，
+ *     成长系统已于 2026-12-11 删除，事件桥一并移除。）
  *
- * 与 v7 守卫同款写法：源码断言（不引 jsdom），读 overlay 侧的挂件与成长代码。
+ * 与 v7 守卫同款写法：源码断言（不引 jsdom），读 overlay 侧的挂件代码。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -31,8 +32,6 @@ function overlayRoot(): string {
 }
 
 const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
-const TRACKER = readFileSync(join(overlayRoot(), "src/components/growth/growth-tracker.tsx"), "utf8");
-const GROWTH_LAZY = readFileSync(join(overlayRoot(), "src/lib/growth-lazy.ts"), "utf8");
 
 /** 取某个 CSS 规则体（选择器第一次出现处的大括号内容） */
 function cssRule(selector: string): string {
@@ -145,18 +144,13 @@ describe("Top 3 拖链接喂猫收藏：真实接口", () => {
     expect(WIDGET).toContain("'navhub.anonId'");
   });
 
-  it("拖放接线与事件桥齐全：先发可取消的 feed-link，成功发 favorite-added", () => {
+  it("拖放接线齐全：先发可取消的 feed-link（favorite-added 事件桥已随成长系统删除）", () => {
     expect(WIDGET).toContain("stageEl.addEventListener('dragover'");
     expect(WIDGET).toContain("stageEl.addEventListener('drop'");
     expect(WIDGET).toContain("navhub:feed-link");
-    expect(WIDGET).toContain("navhub:favorite-added");
+    expect(WIDGET).not.toContain("navhub:favorite-added");
   });
 
-  it("成长档由 GrowthTracker 统一落账（挂件本身不写成长数据）", () => {
-    expect(GROWTH_LAZY).toContain("export const FAVORITE_ADDED_EVENT = 'navhub:favorite-added'");
-    expect(TRACKER).toContain("FAVORITE_ADDED_EVENT");
-    expect(TRACKER).toContain("recordGrowthEvent('favorite_add'");
-  });
 });
 
 describe("游乐场开关与 v7 不回归", () => {

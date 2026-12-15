@@ -601,12 +601,40 @@ async function tryLlm(
 export function stripCodeFence(s: string): string {
   const t = s.trim();
   const fence = String.fromCharCode(96).repeat(3);
-  if (t.startsWith(fence) && t.endsWith(fence)) {
-    return t.slice(fence.length, t.length - fence.length).replace(/^(json)?\s*/i, "").trim();
+  // 去掉开头的 json 语言标记（仅当其后是空白/结尾/JSON 起始符，避免误剥 javascript 等）
+  const stripJsonLabel = (inner: string): string => {
+    const x = inner.trimStart();
+    if (x.slice(0, 4).toLowerCase() === "json" && (x.length === 4 || /[\s{[]/.test(x[4]!))) {
+      return x.slice(4).trim();
+    }
+    return x.trim();
+  };
+  if (t.startsWith(fence) && t.endsWith(fence) && t.length >= fence.length * 2) {
+    // 整串就是一个代码块：旧语义对 json 标记无条件剥离（```json``` -> ""）
+    const inner = t.slice(fence.length, t.length - fence.length).trimStart();
+    return (inner.slice(0, 4).toLowerCase() === "json" ? inner.slice(4) : inner).trim();
   }
-  const match = s.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  if (match?.[1]) {
-    return match[1].trim();
+  // A2-3：用 indexOf 找围栏对，替代 /```(?:json)?\s*([\s\S]*?)\s*```/ 正则——
+  // 大量空白后无闭合围栏时，\s* 与惰性 [\s\S]*? 互相回溯是二次复杂度；
+  // indexOf 扫描是线性的。紧贴围栏的非 json 语言标记（如 javascript）不认作
+  // 开围栏、继续向后找，与旧正则的匹配口径一致。
+  let searchFrom = 0;
+  for (;;) {
+    const open = s.indexOf(fence, searchFrom);
+    if (open === -1) break;
+    const afterOpen = s.slice(open + fence.length);
+    // 紧贴围栏的字母串是语言标记：只认 json，其它（如 javascript）不是开围栏；
+    // 围栏后是空白/JSON 起始符时按旧正则口径认作开围栏，内容不限形态。
+    const langTag = /^[A-Za-z][A-Za-z0-9_-]*/.exec(afterOpen)?.[0];
+    if (langTag && langTag.toLowerCase() !== "json") {
+      searchFrom = open + fence.length;
+      continue;
+    }
+    const close = s.indexOf(fence, open + fence.length);
+    if (close === -1) break;
+    const inner = stripJsonLabel(s.slice(open + fence.length, close));
+    if (inner) return inner;
+    searchFrom = close + fence.length;
   }
   const firstBrace = s.indexOf("{");
   const lastBrace = s.lastIndexOf("}");

@@ -5,7 +5,7 @@ import { categoryUrlKey } from '@/lib/seo/category-url'
 import { OG_IMAGE_CONTENT_TYPE, OG_IMAGE_SIZE, ogAscii, ogBestLabel, ogHost, ogSlugLabel } from '@/lib/seo/og-text'
 import { ogBrandLabel, ogShareCard } from '@/lib/seo/og-card'
 import { loadCategories } from '@/lib/server/categories'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 
 /**
  * 站点详情页动态 OG 分享卡片（1200×630）。

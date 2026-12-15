@@ -30,6 +30,7 @@ import {
   type HubHotlistSource,
 } from '@/lib/server/brief'
 import { formatHotValue } from '@/lib/format-hot-value'
+import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { formatFreshness, formatFullTimestamp, formatHotlistSubline, STALE_ESCALATION_MS } from '@/lib/relative-time'
 import BriefWatch from './brief-watch'
 import BriefResurface from './brief-resurface'
@@ -119,7 +120,11 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
 }
 
 function SourceColumn({ source }: { source: HubHotlistSource }) {
-  const clock = formatClock(source.fetchedAt)
+  // 超过一天的旧缓存 title 带完整日期，只给 HH:mm 会被误读成今天的时间
+  const clock =
+    source.fetchedAt && Date.now() - source.fetchedAt >= 24 * 60 * 60_000
+      ? formatFullTimestamp(source.fetchedAt)
+      : formatClock(source.fetchedAt)
   // 副行文案是本站抓取时刻的相对时间（非平台更新时间）；首帧由 SSR 算出，
   // 客户端小岛每 60 秒按同一 fetchedAt 重算，不发请求。
   const subline = formatHotlistSubline(source.status, source.fetchedAt)
@@ -243,6 +248,12 @@ function BriefBodySkeleton() {
 async function BriefBody() {
   await connection()
   const brief = await loadBriefTodayCached()
+  // 精选区要给过期源打标（fullscan-1211 ⑨：知乎抓取失败 655 小时的旧缓存
+  // 在精选区无任何过期标识）：热榜源状态与精选同源，缓存读便宜，一并取。
+  const hotlistForPicks = brief ? await loadHotlistCached() : null
+  const staleSourceIds = new Set(
+    (hotlistForPicks?.sources ?? []).filter((s) => s.status === 'stale').map((s) => s.id),
+  )
   if (!brief) {
     // 简报取不到时再看热榜：双双取不到才是降级壳（与迁移前口径一致）。
     const hotlist = await loadHotlistCached()
@@ -277,18 +288,21 @@ async function BriefBody() {
           <span aria-hidden>·</span>
           <span>{brief.date}</span>
           <span aria-hidden>·</span>
-          <span>生成于 {formatClock(brief.generatedAt) ?? ''}</span>
+          <span>生成于 {formatClock(brief.generatedAt) ?? ''}（北京时间）</span>
         </div>
-        <p className="text-base leading-relaxed sm:text-lg">{brief.opening}</p>
+        <p className="text-base leading-relaxed sm:text-lg">{humanizeBriefOpening(brief.opening)}</p>
       </section>
 
       <BriefIslands />
 
       {brief.hotPicks.length > 0 ? (
         <section aria-label="今日热榜精选">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+          <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
             <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 今日热榜精选
           </h2>
+          <p className="mb-3 text-xs text-muted-foreground">
+            简报生成时（{brief.date} {formatClock(brief.generatedAt) ?? ''}）的热榜快照；下方「全网热榜」每小时更新，两处热度数字口径不同、不必对齐。
+          </p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[...new Set(brief.hotPicks.map((p) => p.source))].map((sourceId) => {
               const picks = brief.hotPicks.filter((p) => p.source === sourceId)
@@ -296,7 +310,14 @@ async function BriefBody() {
               if (!first) return null
               return (
                 <div key={sourceId} className="min-w-0 rounded-xl border bg-card p-4">
-                  <h3 className="mb-2 text-sm font-semibold">{first.sourceName}</h3>
+                  <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                    {first.sourceName}
+                    {staleSourceIds.has(sourceId) ? (
+                      <span className="rounded-full bg-pinned/15 px-1.5 py-0.5 text-[10px] font-medium text-pinned-foreground">
+                        数据已过期
+                      </span>
+                    ) : null}
+                  </h3>
                   <ol className="space-y-0.5">
                     {picks.map((pick) => (
                       <HotRow key={`${sourceId}-${pick.rank}`} item={pick} />

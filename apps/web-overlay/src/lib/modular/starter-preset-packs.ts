@@ -62,6 +62,8 @@ import presetAiExplorerJson from './starter-presets/preset-ai-explorer.json'
 import presetFullstackDevJson from './starter-presets/preset-fullstack-dev.json'
 import presetDesignCreativeJson from './starter-presets/preset-design-creative.json'
 import presetOfficeProJson from './starter-presets/preset-office-pro.json'
+import { readRaw, removeRaw, writeRaw } from '../browser-storage'
+
 
 export type StarterPresetWidgetSize = '1x1' | '2x1' | '2x2'
 export type StarterPresetWidgetType = 'matrix' | 'micro-folder' | 'local-ports' | 'list'
@@ -221,6 +223,13 @@ export const STARTER_PRESETS: readonly StarterPresetPack[] = [
   presetOfficeProJson as unknown as StarterPresetPack,
 ]
 
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 export function getStarterPresetById(id: string): StarterPresetPack | null {
   return STARTER_PRESETS.find((p) => p.id === id) ?? null
 }
@@ -257,7 +266,7 @@ export function presetSearchPluginSlug(preset: StarterPresetPack): string {
 }
 
 export function resolvePresetSiteMeta(siteId: string): PresetSiteMeta | null {
-  return PRESET_SITE_META[siteId] ?? LOCAL_PORT_META[siteId] ?? null
+  return (Object.hasOwn(PRESET_SITE_META, siteId) ? PRESET_SITE_META[siteId] : undefined) ?? (Object.hasOwn(LOCAL_PORT_META, siteId) ? LOCAL_PORT_META[siteId] : undefined) ?? null
 }
 
 /* ------------------------------------------------------------------ *
@@ -510,7 +519,7 @@ export function convertStarterPresetToLayout(
         flatSiteIds.push(siteId)
         categoryItems.push({ id: siteId, title: meta.title, href: meta.href, ...(meta.icon ? { icon: meta.icon } : {}) })
         if (LOCAL_PORT_IDS.has(siteId)) {
-          inlineCustomSites[siteId] = { title: meta.title, url: meta.href }
+          setOwnRecordValue(inlineCustomSites, siteId, { title: meta.title, url: meta.href })
         }
       }
     }
@@ -527,7 +536,7 @@ export function convertStarterPresetToLayout(
       items: categoryItems,
       createdAt,
     })
-    blockOverrides[blockId] = { itemOrder, siteOrder: flatSiteIds }
+    setOwnRecordValue(blockOverrides, blockId, { itemOrder, siteOrder: flatSiteIds })
     blocks.push({
       id: blockId,
       type: 'custom_group',
@@ -628,7 +637,7 @@ export function buildNextHomeDiyConfig(
   const converted = convertStarterPresetToLayout(preset, options)
   const nextOrderMap = { ...(prev.siteOrderByCategory || {}) }
   for (const [blockId, ov] of Object.entries(converted.blockOverrides)) {
-    if (ov.siteOrder) nextOrderMap[blockId] = ov.siteOrder
+    if (ov.siteOrder) setOwnRecordValue(nextOrderMap, blockId, ov.siteOrder)
   }
   // 覆盖语义：清掉旧预设包留下的自定义分类（preset-*），用户自建的分类原样保留。
   const keptCustomCategories = (prev.customCategories || []).filter((c) => !c.id.startsWith('preset-'))
@@ -763,7 +772,7 @@ export function readPresetPreApplySearchState(): PresetPreApplySearchState {
 function readStoredPreApplySearchState(): PresetPreApplySearchState | null {
   if (typeof window === 'undefined') return null
   try {
-    const raw = window.localStorage.getItem(STARTER_PRESET_PRE_APPLY_KEY)
+    const raw = readRaw(STARTER_PRESET_PRE_APPLY_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<PresetPreApplySearchState>
     if (!Array.isArray(parsed.customEngines) || typeof parsed.defaultSearchEngine !== 'string') return null
@@ -835,7 +844,7 @@ export function buildCurrentWorkspaceState(origin: string): WorkspaceState {
     appliedPresetId:
       typeof window === 'undefined'
         ? null
-        : window.localStorage.getItem(APPLIED_STARTER_PRESET_KEY),
+        : readRaw(APPLIED_STARTER_PRESET_KEY),
     searchEngines: getCustomSearchEngines(),
     defaultSearchEngine: settings.defaultSearchEngine,
     origin,
@@ -869,7 +878,7 @@ export function applyStarterPresetPack(preset: StarterPresetPack): ApplyStarterP
   const snapshotId = takePresetRollbackPoint(`套用新手预设「${preset.name}」前`, stateBefore)
   try {
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(STARTER_PRESET_PRE_APPLY_KEY, JSON.stringify(preApply))
+      writeRaw(STARTER_PRESET_PRE_APPLY_KEY, JSON.stringify(preApply))
     }
   } catch {
     // 套用前搜索引擎备份写不进存储：布局仍可套用，回滚时搜索引擎只退到
@@ -911,7 +920,7 @@ export function applyStarterPresetPack(preset: StarterPresetPack): ApplyStarterP
 
   try {
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(APPLIED_STARTER_PRESET_KEY, preset.id)
+      writeRaw(APPLIED_STARTER_PRESET_KEY, preset.id)
     }
   } catch {
     // 已套用标记写不进存储不影响套用本身
@@ -986,7 +995,7 @@ export function rollbackStarterPresetApply(
     writeLocalUserSettings({ defaultSearchEngine: preApply.defaultSearchEngine })
     try {
       if (typeof window !== 'undefined') {
-        window.localStorage.removeItem(STARTER_PRESET_PRE_APPLY_KEY)
+        removeRaw(STARTER_PRESET_PRE_APPLY_KEY)
       }
     } catch {
       // 忽略清理失败
@@ -1002,7 +1011,7 @@ export function rollbackStarterPresetApply(
     if (restoredPresetId && getStarterPresetById(restoredPresetId)) {
       try {
         if (typeof window !== 'undefined') {
-          window.localStorage.setItem(APPLIED_STARTER_PRESET_KEY, restoredPresetId)
+          writeRaw(APPLIED_STARTER_PRESET_KEY, restoredPresetId)
         }
       } catch {
         // 忽略标记写失败
@@ -1027,7 +1036,7 @@ export function rollbackStarterPresetApply(
 export function getAppliedStarterPresetId(): string | null {
   if (typeof window === 'undefined') return null
   try {
-    return window.localStorage.getItem(APPLIED_STARTER_PRESET_KEY)
+    return readRaw(APPLIED_STARTER_PRESET_KEY)
   } catch {
     return null
   }
@@ -1036,7 +1045,7 @@ export function getAppliedStarterPresetId(): string | null {
 export function clearAppliedStarterPresetId(): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.removeItem(APPLIED_STARTER_PRESET_KEY)
+    removeRaw(APPLIED_STARTER_PRESET_KEY)
   } catch {
     // 忽略清理失败
   }

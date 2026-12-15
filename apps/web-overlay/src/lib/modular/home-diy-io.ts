@@ -7,19 +7,18 @@
  * 落盘/共享状态由调用方注入 persist，避免这个文件反过来依赖存储单例。
  */
 import { getIdentity } from '@/lib/identity'
-import {
-  createShortLinkForTarget,
-  deleteCloudVault,
-  fetchCloudVault,
-  saveCloudVault,
-  type VaultResultCode,
-  type VaultTelemetryOutcome,
-} from '@/lib/navhub-api'
+import { deleteCloudVault, fetchCloudVault, saveCloudVault } from '@/lib/navhub-api/vault'
+import { createShortLinkForTarget, type VaultResultCode, type VaultTelemetryOutcome } from '@/lib/navhub-api/governance';
 import { diyShareUrlToShortlinkTarget } from '@/lib/diy-share-link'
 import { validateAndCleanDIYConfig } from '@/lib/modular/diy-presets'
 import { DIY_IMPORT_MAX_BYTES } from '@/lib/modular/diy-layout-schema'
 import { VAULT_REBUILD_VERSION_COPY } from '@/lib/modular/vault-copy'
-import { decryptGenericPayload, encryptGenericPayload } from '@/lib/vault'
+import {
+  decryptGenericPayload,
+  decryptGenericPayloadV2,
+  encryptGenericPayloadV2,
+  type EncryptedGenericEnvelopeV2,
+} from '@/lib/vault'
 import {
   backupHomeDiyShareConfig,
   computeHomeDiyShareDiff,
@@ -381,7 +380,13 @@ export async function importDIYConfig(
 }
 
 /**
- * 导出加密版 DIY 配置：用口令加密（零知识金库 v3 载荷），返回格式化 JSON 字符串。
+ * 导出加密版 DIY 配置：用口令加密，返回格式化 JSON 字符串。
+ * 安全审计 F3：切 v2 通用信封（随机 DEK + PBKDF2 600k + AAD 域隔离），
+ * 不再产出 v1（PBKDF2 100k、无 AAD）。本函数同时喂云端金库推送
+ * （syncToCloudVault），服务端只存不透明字符串；导入端双认 v2/v1，
+ * 旧云端包与旧导出文件仍可还原。恢复密钥在此不展示：每次导出/推送都
+ * 重新封包，没有一次性展示通道，恢复包裹为不可达的惰性包裹
+ * （120 比特随机、从未离开本机），口令仍是唯一开锁路径。
  * @param config 待导出的 DIY 配置
  * @param passphrase 加密口令
  * @returns 加密后的 JSON 字符串
@@ -390,8 +395,12 @@ export async function exportEncryptedDIYConfig(
   config: HomeDIYConfig,
   passphrase: string,
 ): Promise<string> {
-  const payload = await encryptGenericPayload(config, passphrase, 'navhub_home_diy_config_v3')
-  return JSON.stringify(payload, null, 2)
+  const { envelope } = await encryptGenericPayloadV2(
+    config,
+    passphrase,
+    'navhub_home_diy_config_v3',
+  )
+  return JSON.stringify(envelope, null, 2)
 }
 
 /**
@@ -418,11 +427,20 @@ export async function importEncryptedDIYConfig(
       code: 'invalid_json',
     }
   }
-  if (!parsed.cipherTextBase64 || !parsed.ivHex || !parsed.saltHex) {
+  // v2 信封（当前导出/云端格式）与 v1 旧包双认：按信封 version 分流，
+  // v1 兼容只为还原历史导出与旧云端包，导出端已不再产出 v1（安全审计 F3）。
+  const isV2 = parsed.version === 2
+  if (
+    !parsed.cipherTextBase64 ||
+    !parsed.ivHex ||
+    (isV2 ? !parsed.wrappedDek?.password : !parsed.saltHex)
+  ) {
     return { ok: false, message: '无效的零知识金库密文包格式', dropped: 0, notes: [], code: 'invalid_cipher_package' }
   }
   try {
-    const decrypted = await decryptGenericPayload<HomeDIYConfig>(parsed, passphrase)
+    const decrypted = isV2
+      ? await decryptGenericPayloadV2<HomeDIYConfig>(parsed as EncryptedGenericEnvelopeV2, passphrase)
+      : await decryptGenericPayload<HomeDIYConfig>(parsed, passphrase)
     // 与明文导入同一条管线：先 prepare（校验 + 清洗 + 携带字段），再
     // apply（自动备份 + 字段级合并），不再拿解密出的全量配置整表替换。
     const prepared = await prepareHomeDiyImportFromValue(decrypted)

@@ -4,7 +4,7 @@
  * SimilarSites.com 级「相似网站发现中心」客户端工作台（/similar & /similar/[domain]）。
  *
  * P0 / P1 / P2 升级特性：
- *   - 主 CTA 品牌强调色提权 + Hero 5 维可拆解透明权重微缩条（直连 /algorithms）
+ *   - 主 CTA 品牌强调色提权 + Hero 5 维可拆解透明权重微缩条
  *   - 搜索前高频过滤胶囊（仅看免费 / 国内直连 / 开源 / 免登录 / 原生中文）
  *   - 实时联想下拉（支持子产品路径粒度、分类标签、键盘漫游）
  *   - 热门入口 6 大场景分组 Tab（精选标杆 / AI 与编程 / 办公效率 / 影音内容 / 云与商业 / 跨境电商）+ 卡片底部高分平替剧透
@@ -25,18 +25,11 @@ import {
   Radar,
   Route,
   Search,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
-import {
-  fetchSimilarSuggestions,
-  lookupSimilarSites,
-  type HubSimilarScenarioGroup,
-  type HubSimilarSitesReport,
-  type HubSimilarSuggestion,
-} from '@/lib/navhub-api'
+import { fetchSimilarSuggestions, lookupSimilarSites, type HubSimilarScenarioGroup, type HubSimilarSitesReport, type HubSimilarSuggestion } from '@/lib/navhub-api/similar'
 import {
   SimilarSitesExplorer,
   type SimilarInitialFilters,
@@ -44,6 +37,7 @@ import {
 import { SiteFavicon } from '@/components/site-favicon'
 import { Button } from '@/components/ui/button'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
@@ -52,6 +46,8 @@ import {
   pricingTierLabel,
   SIMILAR_SCENARIO_TABS,
 } from '@/lib/similar-helpers'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 const RECENT_HISTORY_KEY = 'navhub.similar.history.v1'
 const MAX_HISTORY_ITEMS = 8
@@ -92,7 +88,7 @@ const HERO_DIMS = [
 function readRecentHistory(): string[] {
   if (typeof window === 'undefined') return []
   try {
-    const raw = window.localStorage.getItem(RECENT_HISTORY_KEY)
+    const raw = readRaw(RECENT_HISTORY_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed)
@@ -107,7 +103,7 @@ function readRecentHistory(): string[] {
 function writeRecentHistory(items: string[]) {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(RECENT_HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)))
+    writeRaw(RECENT_HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)))
   } catch {
     // 隐私模式静默忽略
   }
@@ -210,13 +206,13 @@ export function SimilarHubClient({
       setAcIndex(-1)
       return
     }
-    let cancelled = false
+    const ctrl = new AbortController()
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/hub/search?q=${encodeURIComponent(q)}&limit=6`, {
-          headers: { accept: 'application/json' },
+          headers: { accept: 'application/json' }, signal: ctrl.signal,
         })
-        if (!res.ok || cancelled) return
+        if (!res.ok || ctrl.signal.aborted) return
         const data = (await res.json()) as {
           items?: Array<{
             id: string
@@ -228,7 +224,7 @@ export function SimilarHubClient({
             categoryTitle?: string | null
           }>
         }
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         const items: AutocompleteSite[] = (data.items ?? []).slice(0, 6).map((x) => ({
           id: x.id,
           title: x.title,
@@ -241,11 +237,11 @@ export function SimilarHubClient({
         setAcOpen(items.length > 0)
         setAcIndex(-1)
       } catch {
-        // 静默忽略联想失败，不影响主搜索
+        // 静默忽略联想失败（含输入变化触发的主动取消），不影响主搜索
       }
     }, 180)
     return () => {
-      cancelled = true
+      ctrl.abort()
       clearTimeout(timer)
     }
   }, [inputValue, activeQuery])
@@ -253,21 +249,21 @@ export function SimilarHubClient({
   // 加载 6 大场景精选标杆种子站（默认 30 条，覆盖所有场景 Tab + 平替预览）
   useEffect(() => {
     if (initialSuggestions && initialSuggestions.items.length > 0) return
-    let cancelled = false
-    fetchSimilarSuggestions(30)
+    const ctrl = new AbortController()
+    fetchSimilarSuggestions(30, undefined, ctrl.signal)
       .then((res) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         setSuggestions(res.items ?? [])
         setTotalActiveSites(res.totalActiveSites ?? 0)
       })
       // 可吞理由：这批「场景标杆种子站」只为首屏增强内容，不是页面主数据——
       // 失败时保持空态即可（换 Tab / 重新输入都会重取），不弹错、不重试、不留半截列表；
-      // 组件卸载路径已由上方 cancelled 挡掉，这里无需再判。
+      // 组件卸载路径已由上方 signal 挡掉，这里无需再判。
       .catch(() => {
         /* 见上方理由：增强数据失败 = 保持空态 */
       })
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
   }, [initialSuggestions])
 
@@ -312,12 +308,12 @@ export function SimilarHubClient({
       skipFirstFetchRef.current = false
       return
     }
-    let cancelled = false
+    const ctrl = new AbortController()
     setLoading(true)
     setErrorMsg(null)
-    lookupSimilarSites(activeQuery, { limit: 36 })
+    lookupSimilarSites(activeQuery, { limit: 36 }, undefined, ctrl.signal)
       .then((data) => {
-        if (cancelled) return
+        if (ctrl.signal.aborted) return
         setReport(data)
         if (!data) {
           setErrorMsg('相似站点分析服务暂时不可用，请稍后重试。')
@@ -331,16 +327,16 @@ export function SimilarHubClient({
         })
       })
       .catch(() => {
-        if (!cancelled) {
+        if (!ctrl.signal.aborted) {
           setReport(null)
           setErrorMsg('网络波动导致检索失败，请稍后重试。')
         }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!ctrl.signal.aborted) setLoading(false)
       })
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
   }, [activeQuery, initialReport])
 
@@ -396,7 +392,7 @@ export function SimilarHubClient({
       commerce: 0,
     }
     for (const s of suggestions) {
-      if (s.scenarioGroup && counts[s.scenarioGroup] !== undefined) {
+      if (s.scenarioGroup && Object.hasOwn(counts, s.scenarioGroup)) {
         counts[s.scenarioGroup] += 1
       }
     }
@@ -452,13 +448,6 @@ export function SimilarHubClient({
                 <span className="font-mono text-[10px]">{d.weight}</span>
               </span>
             ))}
-            <Link
-              href="/algorithms"
-              className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 font-semibold text-primary hover:bg-primary/15 transition-colors"
-            >
-              <SlidersHorizontal className="h-3 w-3" aria-hidden />
-              <span>算法实验室</span>
-            </Link>
           </div>
 
           <div ref={searchBoxRef} className="relative mx-auto max-w-xl text-left">
@@ -821,10 +810,10 @@ export function SimilarHubClient({
               </Link>
             </Button>
             <Button asChild size="sm" className="h-8 text-xs gap-1">
-              <a href={safeHref(report.target.site.url)} target="_blank" rel={externalRel}>
+              <SiteOutboundLink siteId={report.target.site.id} title={report.target.site.title} href={safeHref(report.target.site.url)} rel={externalRel}>
                 <span>直达官网</span>
                 <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              </SiteOutboundLink>
             </Button>
           </div>
         </section>
@@ -885,6 +874,13 @@ export function SimilarHubClient({
             </div>
           </div>
 
+          {visibleSuggestions.length === 0 ? (
+            // 种子站取数失败/为空时给明确空态，不留「有标题无卡片」的哑区
+            // （桌面深测：热门入口无卡片且无任何说明）
+            <p className="rounded-xl border border-dashed border-border/70 bg-card/50 p-4 text-sm text-muted-foreground">
+              热门入口暂时取不到，可以直接在上方输入域名、站名或一句话需求查找相似网站。
+            </p>
+          ) : null}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {visibleSuggestions.map((item) => {
               const targetLabel = item.displayTarget || formatDisplayTarget(item.url)

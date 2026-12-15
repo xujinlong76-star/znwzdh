@@ -24,6 +24,8 @@ import {
   loadFontSizeLevel,
   type FontSizeLevel,
 } from '@/lib/font-size'
+import { getBrowserStorage, writeRaw } from '@/lib/browser-storage'
+
 
 const ITEMS: Array<{ id: FontSizeLevel; desc: string; icon: React.ReactNode }> = [
   { id: 'standard', desc: '16px · 默认排版', icon: <Type className="h-4 w-4" /> },
@@ -40,7 +42,7 @@ export function FontSizeToggle({ className }: { className?: string }) {
   const [level, setLevel] = React.useState<FontSizeLevel>('standard')
 
   React.useEffect(() => {
-    setLevel(loadFontSizeLevel(window.localStorage))
+    setLevel(loadFontSizeLevel(getBrowserStorage()))
   }, [])
 
   // 选字号档位：立即应用到根元素并写本机存储，写失败时本次会话仍生效
@@ -48,7 +50,7 @@ export function FontSizeToggle({ className }: { className?: string }) {
     setLevel(next)
     applyFontSizeLevel(next, document.documentElement)
     try {
-      window.localStorage.setItem(FONT_SIZE_STORAGE_KEY, next)
+      writeRaw(FONT_SIZE_STORAGE_KEY, next)
     } catch {
       /* 写不进本机存储时本次会话内仍生效 */
     }

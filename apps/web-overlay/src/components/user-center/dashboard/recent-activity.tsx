@@ -31,7 +31,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
 
 // 操作类型转中文标签，未知类型返回原串
 function activityLabel(action: string): string {
-  return ACTIVITY_LABELS[action] ?? action
+  return (Object.hasOwn(ACTIVITY_LABELS, action) ? ACTIVITY_LABELS[action] : undefined) ?? action
 }
 
 // 时间戳转相对时间：刚刚 / N 分钟前 / N 小时前 / N 天前

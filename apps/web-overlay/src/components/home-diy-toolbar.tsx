@@ -69,6 +69,11 @@ import {
   saveUserScenes,
   type UserSceneWorkspaceFilter,
 } from '@/lib/modular/user-scenes'
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 
 interface HomeDIYToolbarProps {
   allCategoryIds: string[]
@@ -95,6 +100,8 @@ const ACCENT_COLORS: { id: AccentColor; name: string; class: string }[] = [
  * @param activeWorkspace 当前场景
  * @returns DIY 工具栏
  */
+
+
 export function HomeDIYToolbar({
   allCategoryIds,
   categoryTitleMap,
@@ -172,7 +179,7 @@ export function HomeDIYToolbar({
     const targetCats =
       categories && categories.length > 0
         ? categories
-        : allCategoryIds.map((id) => ({ id, title: categoryTitleMap[id] || id, items: [] }))
+        : allCategoryIds.map((id) => ({ id, title: (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id, items: [] }))
     return evaluateLayoutErgonomics(targetCats, {
       pinnedCategoryIds,
       hiddenCategoryIds,
@@ -1118,12 +1125,12 @@ export function HomeDIYToolbar({
           for (const it of cc.items || []) {
             knownIds.add(it.id)
             siteLookup.set(it.id, { title: it.title, href: it.href, icon: it.icon, description: it.description })
-            inlineCustomSites[it.id] = {
+            setOwnRecordValue(inlineCustomSites, it.id, {
               title: it.title,
               url: it.href,
               ...(it.icon ? { icon: it.icon } : {}),
               ...(it.description ? { desc: it.description } : {}),
-            }
+            })
           }
         }
         return (

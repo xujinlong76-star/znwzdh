@@ -8,6 +8,7 @@ import type { FastifyReply } from "fastify";
 import { clampFacetFilter, type FacetFilterResult } from "@navhub/core";
 import { sendError, type ErrorEnvelope } from "../error-envelope.ts";
 import type { AppContext } from "../context.ts";
+import { isPubliclyVisibleSite } from "../storage.ts";
 
 /* ------------------------------------------------------------------ *
  * 宽松 JSON 解析 (Safe JSON Parse)
@@ -338,6 +339,23 @@ export function canSeeUnpublishedSites(
 }
 
 /**
+ * 按 id/URL 直读站点时的统一可见性闸（fullscan-1211 C2-F4）：详情路由
+ * 早已用 findVisibleSite 挡 pending/archived，但 archive/facets/rank/
+ * favorites 等旁路用 getSite 直读，匿名按 URL 即可读到未发布站点并
+ * 触发抓取。所有按站点取数的公开路由统一走本判定：不可见一律按
+ * 不存在处理（404，不泄漏存在性）。
+ */
+export function siteVisibleToCaller(
+  ctx: AppContext,
+  req: { routeOptions?: { config?: { scope?: string } }; auth?: { kind?: string; scopes?: string[] } },
+  site: { enabled: boolean; status: string } | null | undefined,
+): boolean {
+  if (!site) return false;
+  if (isPubliclyVisibleSite(site)) return true;
+  return canSeeUnpublishedSites(ctx, req);
+}
+
+/**
  * 安全解码 URL 参数：解码失败返回原文。
  * @param raw 原始参数
  * @returns 解码后参数
@@ -436,8 +454,8 @@ export function identityAllowed(ctx: AppContext, req: { auth?: { kind?: string }
  * 取身份。若某条路由另开一个入口读 body 里的身份字段，签名覆盖不到它，这里就退化成
  * 无条件放行——插件域曾经正是那种情况（见 `identity-plugin-impersonation.test.ts`）。
  *
- * 反例：不要用它替换「写进程级共享状态」这类路由的闸门（`POST /api/tools/synthesize`、
- * `POST /api/p2p/signal`），那些要求的确实是持票。
+ * 反例：不要用它替换「写进程级共享状态」这类路由的闸门（`POST /api/mcp`
+ * 执行进程级工具表），那些要求的确实是持票。
  */
 /**
  * 请求的**有效**身份（T20）：用户级令牌的 owner 优先，其次既有自称链路。
@@ -450,6 +468,51 @@ export function requestIdentityOf(req: { auth?: { ownerIdentity?: string | null 
   const owner = (req as { auth?: { ownerIdentity?: string | null } }).auth?.ownerIdentity;
   if (owner) return owner;
   return identityOf(req as never);
+}
+
+/**
+ * 是否为个人令牌身份（security-audit-a-1213 P1-1）：`auth.ownerIdentity`
+ * 非空只来自用户自建个人令牌的记录（见 identityTrusted 注释）；会话/BFF
+ * 签名身份与运维静态凭据都无 owner。账号安全类操作（签发/吊销令牌、
+ * 改密、改绑邮箱、注销、踢会话）据此拒绝令牌身份——write 令牌泄露后
+ * 不能再签发新令牌续命、改绑邮箱接管账号或直接注销。
+ */
+export function isPersonalTokenIdentity(
+  req: { auth?: { ownerIdentity?: string | null } },
+): boolean {
+  return Boolean((req as { auth?: { ownerIdentity?: string | null } }).auth?.ownerIdentity);
+}
+
+/**
+ * 令牌有效期策略（管理员令牌与个人令牌同一口径，security-audit-a-1213
+ * P1-2）：此前个人令牌签发不传 expiresAt 落 NULL 永久有效，与管理员
+ * 令牌的策略完全脱节。三种输入分开对待：
+ *   - undefined（省略）：落策略上限（now + maxLifetimeDays）；仅当上限
+ *     =0（显式关闭限制）时才为 null。「永不过期」是显式选择，不是默认结果
+ *   - null（显式请求永久）：仅 allowPermanentTokens 放行，否则报错
+ *   - number（毫秒时间戳）：必须未来且不超上限（60 秒容差防时钟偏差）
+ */
+export function resolveTokenExpiry(
+  policy: { maxLifetimeDays: number; allowPermanentTokens: boolean },
+  v: number | null | undefined,
+  // 报错文案里的字段名：管理员口径 expiresAt，个人令牌 expiresInDays
+  fieldName: "expiresAt" | "expiresInDays" = "expiresAt",
+): { expiresAt: number | null; error: string | null } {
+  const maxLifetimeMs = policy.maxLifetimeDays > 0 ? policy.maxLifetimeDays * 86_400_000 : 0;
+  if (v === undefined) {
+    return { expiresAt: maxLifetimeMs === 0 ? null : Date.now() + maxLifetimeMs, error: null };
+  }
+  if (v === null) {
+    return policy.allowPermanentTokens
+      ? { expiresAt: null, error: null }
+      : { expiresAt: null, error: "本实例禁止签发长期（永不过期）凭据：请传 " + fieldName + "，或设置 NAVHUB_TOKEN_ALLOW_PERMANENT=true 放行" };
+  }
+  if (v <= Date.now()) return { expiresAt: null, error: fieldName + " 必须是未来的时间戳" };
+  // 增加 60 秒容差缓冲，防止前后端微小网络时延或时钟偏差导致 365 天等边界值被误判超限
+  if (maxLifetimeMs > 0 && v - Date.now() > maxLifetimeMs + 60_000) {
+    return { expiresAt: null, error: fieldName + " 超出最长有效期（" + policy.maxLifetimeDays + " 天）；确需更长请调 NAVHUB_TOKEN_MAX_LIFETIME_DAYS" };
+  }
+  return { expiresAt: v, error: null };
 }
 
 /** 用户域写权限的域：favorites 只放开收藏/收藏夹，write 覆盖全部用户域写面 */
@@ -497,7 +560,6 @@ export const USER_DOMAIN_WRITE_POLICY: ReadonlyMap<string, UserDomainWriteScope>
   ["PUT /api/user/ai/config", "write"],
   ["DELETE /api/user/ai/config", "write"],
   // 快讯投稿
-  ["POST /api/news", "write"],
   // 对照快照与分享（全仓枚举补齐：share 改/删、价格写、本站验证触发）
   ["POST /api/compare/snapshots", "write"],
   ["POST /api/compare/snapshots/:id/publish", "write"],

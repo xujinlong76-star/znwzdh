@@ -9,13 +9,21 @@ import { FilterBar } from '@/components/filter-bar'
 import { SiteCard } from '@/components/site-card'
 import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 /** 搜索载荷只需六字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/iconKey）。 */
 export type SearchableSite = Pick<HubSite, 'id' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { useSiteSignals, type SiteCardSignal } from '@/lib/site-signals'
+import {
+  buildPinyinKeys,
+  ensurePinyinLoaded,
+  isLatinQuery,
+  matchPinyin,
+  type PinyinKeys,
+} from '@/lib/palette-pinyin'
 
 /** 筛选结果最多平铺展示多少条（其余只报总数，不分页） */
 export const SEARCH_RESULT_LIMIT = 60
@@ -23,8 +31,14 @@ export const SEARCH_RESULT_LIMIT = 60
 /**
  * 纯函数：按标题 / 链接 / 描述 / tags 匹配（与旧版内联逻辑同一语义，
  * 抽出来是为了 node 测试环境能直接单测——仓库无 jsdom，组件无法挂载交互）。
+ * A-13：可选拼音键（标题全拼/首字母）参与匹配——kaoyan/kyb 能筛出考研帮；
+ * 无键时行为与旧版逐字一致。
  */
-export function filterSitesByQuery(sites: SearchableSite[], query: string): SearchableSite[] {
+export function filterSitesByQuery(
+  sites: SearchableSite[],
+  query: string,
+  pinyinKeys?: Map<string, PinyinKeys>,
+): SearchableSite[] {
   const q = query.trim().toLowerCase()
   if (!q) return sites
 
@@ -33,7 +47,10 @@ export function filterSitesByQuery(sites: SearchableSite[], query: string): Sear
     const urlHit = site.url?.toLowerCase().includes(q)
     const descHit = site.description?.toLowerCase().includes(q)
     const tagsHit = site.tags?.some((t) => t.toLowerCase().includes(q))
-    return titleHit || urlHit || descHit || tagsHit
+    if (titleHit || urlHit || descHit || tagsHit) return true
+    const keys = pinyinKeys?.get(site.id)
+    if (!keys) return false
+    return matchPinyin(q, keys) > 0
   })
 }
 
@@ -88,15 +105,13 @@ export function SitesDirectoryFilterableGrid({
    */
   const [fullIndex, setFullIndex] = useState<SearchableSite[] | null>(null)
   const [indexState, setIndexState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
-  /**
-   * 用 ref 而不是 effect 的 cleanup 做并发守卫：indexState 进依赖后，
-   * setIndexState('loading') 会立刻重跑 effect 并触发上一次的 cleanup，
-   * 把正在飞的请求标成 cancelled —— 那样索引永远到不了，界面永远停在
-   * 「正在加载全站索引」。所以请求去重和 max-2 次重试都放在 ref 里。
-   */
   const indexLoadingRef = useRef(false)
   const indexLoadedRef = useRef(false)
   const indexAttemptsRef = useRef(0)
+  const [pinyinState, setPinyinState] = useState<{
+    source: SearchableSite[]
+    keys: Map<string, PinyinKeys>
+  } | null>(null)
 
   const isFiltering = filterQuery.trim() !== ''
   /** 取数不完整时筛的只是「已取回的部分」，文案里必须如实说，不许谎称全量 */
@@ -104,7 +119,6 @@ export function SitesDirectoryFilterableGrid({
 
   useEffect(() => {
     if (!isFiltering || indexLoadedRef.current || indexLoadingRef.current) return
-    // 失败后允许自动重试一次，第二次失败就停在 error 让用户改走全站搜索
     if (indexAttemptsRef.current >= 2) return
     indexAttemptsRef.current += 1
     indexLoadingRef.current = true
@@ -124,15 +138,36 @@ export function SitesDirectoryFilterableGrid({
       })
   }, [isFiltering, indexState])
 
-  /** 索引到货前只筛当前页；到货后筛全量。两条路径对同一关键词的匹配规则完全一致。 */
+  // A-13：拉丁查询首次出现时才懒加载 pinyin-pro 并为当前目录建标题键；
+  // 中文查询不触发加载。键与 searchableSites 引用绑定，目录换批后旧键不复用。
+  useEffect(() => {
+    if (!isLatinQuery(filterQuery) || searchableSites.length === 0) return
+    if (pinyinState?.source === searchableSites) return
+    let cancelled = false
+    void ensurePinyinLoaded().then((loaded) => {
+      if (!loaded || cancelled) return
+      const keys = new Map<string, PinyinKeys>()
+      for (const site of searchableSites) {
+        if (site.title) keys.set(site.id, buildPinyinKeys(site.title))
+      }
+      if (!cancelled) setPinyinState({ source: searchableSites, keys })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [filterQuery, pinyinState?.source, searchableSites])
+
+  const activePinyinKeys =
+    pinyinState?.source === searchableSites ? pinyinState.keys : undefined
+
   const searchPool = fullIndex ?? searchableSites
   const indexPending = isFiltering && indexState !== 'ready'
   const indexFailed = indexState === 'error'
 
   const matches = useMemo(
-    () => (isFiltering ? filterSitesByQuery(searchPool, filterQuery) : null),
-    [searchPool, filterQuery, isFiltering],
-  )
+    () => (isFiltering ? filterSitesByQuery(searchPool, filterQuery, activePinyinKeys) : null),
+    [searchPool, activePinyinKeys, filterQuery, isFiltering],
+  )  )
   const capped = (matches?.length ?? 0) > SEARCH_RESULT_LIMIT
   // isFiltering 时 matches 一定非空（useMemo 里已算出），但 TS 从 isFiltering
   // 这个布尔值推不出 matches 非空：用 ?? [] 兜底，让 visibleSites 恒为数组。
@@ -156,7 +191,7 @@ export function SitesDirectoryFilterableGrid({
       <FilterBar
         value={filterQuery}
         onChange={setFilterQuery}
-        placeholder="在全部站点中筛选（标题 / 链接 / 描述）..."
+        placeholder="在全部站点中筛选…"
         aria-label="在全部站点中筛选"
         meta={
           <span className="font-mono">
@@ -255,16 +290,17 @@ export function SitesDirectoryFilterableGrid({
                 actions={
                   <>
                     <CompareToggleButton site={{ id: site.id, title: site.title, url: site.url }} />
-                    <a
+                    <SiteOutboundLink
+                      siteId={site.id}
                       href={safeHref(site.url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={`新窗口直达 ${site.title} 官网`}
-                      aria-label={`新窗口直达 ${site.title} 官网`}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
+                      title={site.title}
+                      icon={site.iconKey ?? undefined}
+                      linkTitle={`新窗口直达 ${site.title} 官网`}
+                      ariaLabel={`新窗口直达 ${site.title} 官网`}
+                      className="grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
-                    </a>
+                    </SiteOutboundLink>
                   </>
                 }
               />

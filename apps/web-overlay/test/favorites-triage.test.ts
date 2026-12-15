@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * 24 小时待读分流：纯函数（now 一律注入）+ 接线守卫。
  *
@@ -210,7 +211,8 @@ describe('selectInboxDueSoon：快到期的前几条', () => {
       fav('f', { triageStatus: 'inbox', triageAt: NOW - 20 * HOUR_MS }),
       fav('g', { triageStatus: 'inbox', triageAt: NOW - 10 * HOUR_MS }),
     ]
-    expect(selectInboxDueSoon(items, SETTINGS, NOW).map((i) => i.siteId)).toEqual(['a', 'f', 'g'])
+    // 默认 24h 窗口快到期阈值剩余≤6h：a(剩1h)/f(剩4h) 入选，g(剩14h) 不再刚收藏就标快到期
+    expect(selectInboxDueSoon(items, SETTINGS, NOW).map((i) => i.siteId)).toEqual(['a', 'f'])
     expect(selectInboxDueSoon(items, SETTINGS, NOW, 2).map((i) => i.siteId)).toEqual(['a', 'f'])
   })
 
@@ -373,7 +375,7 @@ describe('接线守卫：hook 与调用点按设计走', () => {
   })
 
   it('⌘K 打开收藏时已调 recordOpened（inbox → read 随它自动生效，无需改调用点）', () => {
-    const palette = read('src/components/search-palette.tsx')
+    const palette = (read('src/components/search-palette.tsx') + read('src/hooks/use-search-palette-controller.ts') + read('src/components/search/search-palette-presentation.tsx'))
     expect(palette).toContain('favorites.recordOpened(fav.siteId)')
     expect(palette).toContain('favorites.recordOpened(item.entry.siteId)')
   })
@@ -391,7 +393,8 @@ describe('接线守卫：hook 与调用点按设计走', () => {
   it('收藏页有待读箱入口 + 角标 + 到期横幅 + 已移出入口，默认视图不变', () => {
     const page = read('src/app/favorites/page.tsx')
     expect(page).toContain('待读箱')
-    expect(page).toContain("条待读 · ")
+    expect(page).toContain("条待读")
+    expect(page).toContain("条快到期")
     expect(page).toContain('条待读过期，已移到「已移出」')
     expect(page).toContain('href="/favorites/shelved"')
     expect(page).toContain("filterByTriage(byFolder, triageFilter)")

@@ -218,6 +218,10 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 收藏同步换代（M1）：软删墓碑。硬删会让「删除」事件在增量同步里
   // 无处表达——客户端按 updated_at 拉增量时看不见任何痕迹，于是删除永不传播。
   { table: "favorites", column: "deleted_at", sqlite: "INTEGER", pg: "BIGINT" },
+  // Quicklinks 跨设备同步：快捷前缀 + 模板 URL 成对列（同有或同无，
+  // 契约见 @navhub/core validateQuicklinkPair）；存量行双 NULL = 无 quicklink。
+  { table: "favorites", column: "quick_prefix", sqlite: "TEXT", pg: "TEXT" },
+  { table: "favorites", column: "template_url", sqlite: "TEXT", pg: "TEXT" },
   { table: "user_settings", column: "preferences_json", sqlite: "TEXT NOT NULL DEFAULT '{}'", pg: "TEXT NOT NULL DEFAULT '{}'" },
   // 成本核算（2026-10-30）：调用时的按模型单价快照。
   // 可空是语义的一部分：老行 / 未配置单价的调用 = 成本未知，禁止回填成 0
@@ -851,7 +855,7 @@ export async function migrateCrawlGovernanceTables(db: MigrationDb): Promise<voi
     "CREATE INDEX IF NOT EXISTS crawl_ai_decisions_time_idx ON crawl_ai_moderation_decisions(created_at DESC)",
     "CREATE INDEX IF NOT EXISTS crawl_ai_decisions_source_idx ON crawl_ai_moderation_decisions(decision_source, created_at DESC)",
     `CREATE TABLE IF NOT EXISTS crawl_moderation_gold_cases (
-      id TEXT PRIMARY KEY, source_fingerprint TEXT NOT NULL,
+      id TEXT PRIMARY KEY, source_fingerprint TEXT NOT NULL, source_candidate_id TEXT,
       title TEXT, description TEXT, category TEXT, sanitized_excerpt TEXT,
       status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','annotating','needs_adjudication','gold_ready')),
       final_label TEXT CHECK (final_label IS NULL OR final_label IN ('approve','reject','review')),
@@ -888,6 +892,19 @@ export async function migrateCrawlGovernanceTables(db: MigrationDb): Promise<voi
     "CREATE INDEX IF NOT EXISTS crawl_moderation_model_eval_dataset_idx ON crawl_moderation_model_evaluations(dataset_version,created_at DESC)",
   ];
   for (const sql of stmts) await execSql(db, sql);
+}
+
+/**
+ * 为金标样本增加原始采集候选关联。独立版本迁移调用，覆盖已执行旧建表迁移的存量库。
+ * 历史数据不按 fingerprint 猜测回填，无法证明来源的记录继续保持 NULL。
+ */
+export async function migrateCrawlGoldSourceCandidate(db: MigrationDb): Promise<void> {
+  const columns = await tableColumns(db, "crawl_moderation_gold_cases");
+  if (!columns) throw new Error("crawl_moderation_gold_cases 表不存在，无法补充来源关联");
+  if (!columns.has("source_candidate_id")) {
+    await execSql(db, "ALTER TABLE crawl_moderation_gold_cases ADD COLUMN source_candidate_id TEXT");
+  }
+  await execSql(db, "CREATE INDEX IF NOT EXISTS crawl_gold_source_candidate_idx ON crawl_moderation_gold_cases(source_candidate_id)");
 }
 
 /**
@@ -1396,6 +1413,7 @@ export const MIGRATION_KNOWN_TABLES: ReadonlySet<string> = new Set([
   "users",
   "_better_auth_backfill_log",
   "data_version",
+  "crawl_moderation_gold_cases",
 ]);
 
 export function assertSafeSqlIdentifier(value: string, kind: "table" | "column" | "trigger"): void {

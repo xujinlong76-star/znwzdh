@@ -120,6 +120,43 @@ export function compareSitesByPopularityRank(a: PopularityRankSite, b: Popularit
 }
 
 /**
+ * 管理端手工序比较器（William 2026-12-09 定版：管理端按手工序读）。
+ *
+ * 键序：sort ASC → pin DESC → popularity DESC → trend DESC → visit DESC → id ASC。
+ *
+ * 与知名度比较器的取舍：手工序（sort，拖拽保存时按数组下标写入）是管理
+ * 员的显式编排，管理端读回必须逐位复现，否则拖完刷新就被知名度投影
+ * 盖掉、看似「没保存上」。sort 相同的站（从未被拖拽区分过的存量，如
+ * 非快照通道建站默认 sort=0）没有手工序可言，回落知名度链决胜——
+ * 「有手工序用手工序，无手工序回落知名度序」。
+ *
+ * pin 在手工序之后：pin 是前台展示的编辑意图，管理员手动拖动后以手工
+ * 序为准（前台 public 投影仍用知名度比较器，pin 优先不变）。
+ * 同为词典序，天然传递、全序，与知名度比较器同构。
+ */
+export function compareSitesByManualRank(a: PopularityRankSite, b: PopularityRankSite): number {
+  const num = (v: number | undefined): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const sortA = num(a.sort);
+  const sortB = num(b.sort);
+  if (sortA !== sortB) return sortA - sortB;
+  const pinA = a.popularityPin ? 1 : 0;
+  const pinB = b.popularityPin ? 1 : 0;
+  if (pinA !== pinB) return pinB - pinA;
+  const popA = num(a.popularityScore);
+  const popB = num(b.popularityScore);
+  if (popA !== popB) return popB - popA;
+  const trendA = num(a.trendScore);
+  const trendB = num(b.trendScore);
+  if (trendA !== trendB) return trendB - trendA;
+  const visitA = num(a.visitCount);
+  const visitB = num(b.visitCount);
+  if (visitA !== visitB) return visitB - visitA;
+  const idA = a.id ?? "";
+  const idB = b.id ?? "";
+  return idA < idB ? -1 : idA > idB ? 1 : 0;
+}
+
+/**
  * 站点年龄（天）。
  *
  * 2026-11-08 修复：入参可能是「看起来像数字、其实是脏数据」的值——

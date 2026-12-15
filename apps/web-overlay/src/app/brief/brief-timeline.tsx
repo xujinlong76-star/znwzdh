@@ -1,7 +1,11 @@
+'use client'
+
+import { useState } from 'react'
 import Link from 'next/link'
 import { CalendarDays, ExternalLink } from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
 import type { HubBriefHistory, HubBriefHistoryDay } from '@/lib/server/brief'
+import { humanizeBriefOpening } from '@/lib/brief-copy'
 
 /**
  * 历史简报时间线（/brief 页底部区块）。
@@ -52,7 +56,7 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
   const newCount = day.newSites.length
   const pickCount = day.hotPicks.length
   return (
-    <li className="rounded-xl border bg-card p-4">
+    <li id={`brief-${day.date}`} className="scroll-mt-20 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden />
@@ -62,7 +66,10 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
         {/* 计数由数组长度实算；为 0 时整段不渲染（AC-M2） */}
         {newCount > 0 || pickCount > 0 ? (
           <p className="text-[11px] text-muted-foreground">
-            {newCount > 0 ? `新收录 ${newCount} 个` : null}
+            {/* 口径与下方分区一致（fullscan-1211 ⑨）：recent 档是同一批
+                最近收录在多日简报里重复出现，日期头写「新收录」会误读成
+                每天真有新增。 */}
+            {newCount > 0 ? `${day.newSitesScope === 'today' ? '新收录' : '最近收录'} ${newCount} 个` : null}
             {newCount > 0 && pickCount > 0 ? ' · ' : null}
             {pickCount > 0 ? `热榜精选 ${pickCount} 条` : null}
           </p>
@@ -71,7 +78,7 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
 
       {/* AC-D4：开场白原样透传，openingMode 标明来源（ai / template），不二次编造 */}
       {day.opening ? (
-        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{day.opening}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{humanizeBriefOpening(day.opening)}</p>
       ) : null}
 
       {/* AC-D3：新收录如实标注口径——today 才写「今日」，否则写「最近」 */}
@@ -115,15 +122,52 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
 }
 
 /**
+ * 续拉合并：按 date 去重，保持倒序（服务端已倒序，合并只防重叠日）。
+ */
+export function mergeHistoryDays(
+  existing: HubBriefHistoryDay[],
+  incoming: HubBriefHistoryDay[],
+): HubBriefHistoryDay[] {
+  const seen = new Set(existing.map((d) => d.date))
+  return [...existing, ...incoming.filter((d) => !seen.has(d.date))]
+}
+
+/**
  * 时间线区块。
  *
  * history === null 时返回 null：不在本组件里写降级文案，
  * 让页面既有的降级壳统一承担（AC-S3），避免同一故障出现两套说法。
+ *
+ * 「加载更早」经 BFF /api/brief/history 以 beforeDate 续拉（D-13）；
+ * 失败显可重试错误，不把故障冒充「没有更早」。
  */
 export function BriefTimeline({ history }: { history: HubBriefHistory | null }) {
+  const [days, setDays] = useState<HubBriefHistoryDay[]>(history?.days ?? [])
+  const [hasMore, setHasMore] = useState(history?.hasMore ?? false)
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
   if (history === null) return null
 
-  const days = history.days ?? []
+  const loadEarlier = async () => {
+    const last = days[days.length - 1]
+    if (!last || loading) return
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const res = await fetch(`/api/brief/history?beforeDate=${encodeURIComponent(last.date)}&limit=14`)
+      const body = (await res.json().catch(() => { /* 非 JSON 响应按加载失败处理，下行统一报错 */ return null })) as HubBriefHistory | { error?: string; message?: string } | null
+      if (!res.ok || !body || !('days' in body)) {
+        throw new Error((body && 'message' in body && body.message) || (body && 'error' in body && body.error) || '加载失败，请稍后重试')
+      }
+      setDays((prev) => mergeHistoryDays(prev, body.days ?? []))
+      setHasMore(body.hasMore ?? false)
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : '加载失败，请稍后重试')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <section aria-label="历史简报">
@@ -134,6 +178,21 @@ export function BriefTimeline({ history }: { history: HubBriefHistory | null }) 
       <p className="mb-3 text-xs text-muted-foreground">
         每日一版，按天往回看；这里放的是那一天的快照，不用今天的数据重算。当天还没生成简报是正常的。
       </p>
+
+      {days.length > 1 ? (
+        // 日期跳转行：历史只有列表没有切换控件时，逐日锚点是最小可用导航
+        <nav aria-label="按日期跳转" className="mb-3 flex flex-wrap gap-1.5">
+          {days.map((day) => (
+            <a
+              key={day.date}
+              href={`#brief-${day.date}`}
+              className="rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground"
+            >
+              {day.date}
+            </a>
+          ))}
+        </nav>
+      ) : null}
 
       {days.length === 0 ? (
         // AC-S1：空态文案，不渲染空白列表、不报错、无 role=alert
@@ -148,11 +207,23 @@ export function BriefTimeline({ history }: { history: HubBriefHistory | null }) 
         </ul>
       )}
 
-      {/* 「加载更早」只在还有更早记录时出现；本批不做交互，先给语义占位 */}
-      {history.hasMore && days.length > 0 ? (
-        <p className="mt-3 text-xs text-muted-foreground">
-          还有更早的简报，目前默认只展示最近 {days.length} 天。
-        </p>
+      {/* 「加载更早」：还有更早记录时可续拉（D-13） */}
+      {hasMore && days.length > 0 ? (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={loadEarlier}
+            disabled={loading}
+            className="rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? '加载中…' : '加载更早的简报'}
+          </button>
+          {loadError ? (
+            <p role="alert" className="mt-2 text-xs text-destructive-text">
+              {loadError}
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </section>
   )

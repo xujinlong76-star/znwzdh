@@ -50,21 +50,25 @@ function runAsync(args, cwd = resolve(".")) {
   });
 }
 
-/** 在 dir 下造 name → size 字节的 .html（内容全 'x'，字节数精确）。 */
+/**
+ * 在 dir 下造 name → size 字节的 .html（字节数精确）。
+ * 2026-12-12 完整性检查起产物须以 </html> 结尾（截断即 exit 1），
+ * 夹具把闭合标签计入 size 内，字节数口径不变。
+ */
 function seedHtml(dir, files) {
   for (const [name, size] of Object.entries(files)) {
     const full = join(dir, name);
     mkdirSync(join(full, ".."), { recursive: true });
-    writeFileSync(full, "x".repeat(size));
+    writeFileSync(full, "x".repeat(Math.max(0, size - 7)) + "</html>");
   }
 }
 
-/** 在 dir 下造 name → 任意内容的 .html（用于植入 provenance 探针）。 */
+/** 在 dir 下造 name → 任意内容的 .html（用于植入 provenance 探针；自动补 </html> 结尾）。 */
 function seedHtmlContent(dir, files) {
   for (const [name, content] of Object.entries(files)) {
     const full = join(dir, name);
     mkdirSync(join(full, ".."), { recursive: true });
-    writeFileSync(full, content);
+    writeFileSync(full, content.endsWith("</html>") ? content : content + "</html>");
   }
 }
 
@@ -257,6 +261,66 @@ describe("html-budget --dist 数据来源判据（provenance）", () => {
   });
 });
 
+describe("html-budget 完整性（2026-12-12 截断事故）", () => {
+  it("产物不以 </html> 结尾 → 退出 1 且 incomplete 点名", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "x".repeat(1024));
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout).incomplete).toEqual(["index.html"]);
+  });
+
+  // 2026-12-13 PR #643 CI：Cache Components + nonce 档全站 ƒ 动态渲染，
+  // 138 份产物 137 份 0 B .html + 同名 postponed .meta（PPR 壳占位），
+  // 旧口径全判截断。合法壳须放行，但判据不能降：无壳证据的 0 B 仍红、
+  // 壳载荷（.meta）超预算仍红。
+  it("0 B .html + postponed .meta = 合法 PPR 壳占位，退出 0 且计数报出", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "");
+    writeFileSync(join(dir, "index.meta"), '{"status":200,"postponed":"686:[0,{}]"}');
+    seedHtml(dir, { "_global-error.html": 512 });
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(0);
+    const out = JSON.parse(r.stdout);
+    expect(out.ok).toBe(true);
+    expect(out.incomplete).toEqual([]);
+    expect(out.postponedShells).toBe(1);
+    expect(out.maxShellFile).toBe("index.meta");
+  });
+
+  it("0 B .html 无 .meta → 仍判截断退出 1", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "");
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout).incomplete).toEqual(["index.html"]);
+  });
+
+  it("0 B .html + 无 postponed 的 .meta → 仍判截断退出 1", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "");
+    writeFileSync(join(dir, "index.meta"), '{"status":200}');
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout).incomplete).toEqual(["index.html"]);
+  });
+
+  it("PPR 壳载荷（postponed .meta）超预算 → 退出 1，预算不因形态迁移落空", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "");
+    writeFileSync(
+      join(dir, "index.meta"),
+      `{"postponed":"${"x".repeat(3 * 1024)}"}`,
+    );
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=1", "--json"]);
+    expect(r.status).toBe(1);
+    const out = JSON.parse(r.stdout);
+    expect(out.ok).toBe(false);
+    expect(out.incomplete).toEqual([]);
+    expect(out.maxShellBytes).toBeGreaterThan(1024);
+  });
+});
+
 describe("html-budget --url 模式（回归：未被 --dist 改动）", () => {
   it("既无 --dist 又无 URL 时仍报缺少 URL、退出 1", () => {
     const r = run(["--max-kb=4096"]);
@@ -265,7 +329,7 @@ describe("html-budget --url 模式（回归：未被 --dist 改动）", () => {
   });
 
   it("本机 HTTP 服务：体量在预算内退出 0，超预算退出 1", async () => {
-    const body = "y".repeat(1500);
+    const body = "y".repeat(1493) + "</html>";
     const server = createServer((_req, res) => {
       res.writeHead(200, { "content-type": "text/html" });
       res.end(body);
@@ -282,5 +346,15 @@ describe("html-budget --url 模式（回归：未被 --dist 改动）", () => {
     } finally {
       await new Promise((resolveClose) => server.close(resolveClose));
     }
+  });
+
+  it("截断产物（不以 </html> 结尾）退出 1 并点名文件（2026-12-12 事故守卫）", () => {
+    const dir = makeTmp();
+    writeFileSync(join(dir, "index.html"), "x".repeat(1024));
+    const r = run(["--dist", `--dist=${dir}`, "--max-kb=4096", "--json"]);
+    expect(r.status).toBe(1);
+    const out = JSON.parse(r.stdout);
+    expect(out.ok).toBe(false);
+    expect(out.incomplete).toEqual(["index.html"]);
   });
 });

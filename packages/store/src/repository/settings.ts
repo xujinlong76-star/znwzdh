@@ -76,6 +76,8 @@ export interface ExtendedUserPreferences {
   tempUnit: TemperatureUnit;
   /** 账号级个人采集配置列表（仅存配置，最多 20 条；采集结果绝不存云端） */
   crawlConfigs: UserCrawlConfigItem[];
+  /** 账号级当前插件主题 slug（跨设备；null = 未启用插件主题，M2 对账据此在新设备自动应用） */
+  activePluginThemeSlug: string | null;
 }
 
 export interface UserSettingsRecord extends ExtendedUserPreferences {
@@ -103,6 +105,7 @@ export const DEFAULT_EXTENDED_PREFERENCES: ExtendedUserPreferences = {
   weatherCity: null,
   tempUnit: "celsius",
   crawlConfigs: [],
+  activePluginThemeSlug: null,
 };
 
 const VALID_ENGINES = new Set<SearchEngineId>(["internal", "google", "baidu", "bing", "sogou", "duckduckgo", "github", "perplexity"]);
@@ -174,6 +177,13 @@ export function parseExtendedPreferences(raw: unknown): ExtendedUserPreferences 
     weatherCity: parseWeatherCityPreference(parsed.weatherCity),
     tempUnit: parsed.tempUnit === "fahrenheit" ? "fahrenheit" : "celsius",
     crawlConfigs: parseUserCrawlConfigs(parsed.crawlConfigs),
+    // slug 形状收口：非空字符串且限长，否则归 null（未启用）
+    activePluginThemeSlug:
+      typeof parsed.activePluginThemeSlug === "string" &&
+      parsed.activePluginThemeSlug.trim().length > 0 &&
+      parsed.activePluginThemeSlug.trim().length <= 128
+        ? parsed.activePluginThemeSlug.trim()
+        : null,
   };
 }
 
@@ -346,6 +356,10 @@ export async function updateUserSettings(
     weatherCity: patch.weatherCity !== undefined ? patch.weatherCity : current.weatherCity,
     tempUnit: patch.tempUnit ?? current.tempUnit,
     crawlConfigs: patch.crawlConfigs !== undefined ? patch.crawlConfigs : current.crawlConfigs,
+    // activePluginThemeSlug 同理允许显式写 null（卸载主题）；此前漏列此字段，
+    // PATCH 回包恒 null，且任意无关设置保存都会把已有主题清掉。
+    activePluginThemeSlug:
+      patch.activePluginThemeSlug !== undefined ? patch.activePluginThemeSlug : current.activePluginThemeSlug,
   });
 
   const next: UserSettingsRecord = {

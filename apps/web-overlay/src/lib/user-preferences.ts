@@ -36,6 +36,8 @@ import {
   isContentDensity,
   type ContentDensity,
 } from './content-density'
+import { onStorageChange, readRaw } from './browser-storage'
+
 
 /**
  * 密度映射本体在 `content-density.ts`（不含 React）：`app/layout.tsx` 是服务端组件，
@@ -79,7 +81,7 @@ function setSnapshot(next: UserSettingsModel): void {
  */
 function withLegacyDensity(model: UserSettingsModel): UserSettingsModel {
   if (typeof window === 'undefined' || model.updatedAt) return model
-  const legacy = window.localStorage.getItem('navhub_content_density')
+  const legacy = readRaw('navhub_content_density')
   if (!isContentDensity(legacy)) return model
   return { ...model, cardDensity: cardDensityOf(legacy) }
 }
@@ -107,7 +109,7 @@ function bindOnce(): void {
       /* BroadcastChannel 监听异常静默降级 */
     }
   }
-  window.addEventListener('storage', (event) => {
+  onStorageChange((event) => {
     if (event.key && event.key !== USER_SETTINGS_STORAGE_KEY) return
     setSnapshot(readSnapshot())
   })

@@ -16,7 +16,7 @@
  *
  * 体例：纯函数直接测，组件接线用源码守卫（仿 route-prefetch.test.ts）。
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -123,92 +123,6 @@ describe('data-prefetch-target 认领：Provider 扫描优先处理带标记的�
     expect(markedIdx).toBeGreaterThan(-1)
     expect(markedIdx).toBeLessThan(src.indexOf('a[href^="http"]'))
     expect(src).toContain('Math.min(orderedLinks.length, 12)')
-  })
-})
-
-describe('speculative-prerender 去留：只留实验室演示，生产不用', () => {
-  it('core 事实源文件头注明仅演示用、生产不用', () => {
-    const src = repoSource('packages/core/src/speculative-prerender.ts')
-    expect(src).toContain('仅演示用、生产不用')
-    expect(src).toContain('唯一调用方是算法实验室演示页')
-  })
-
-  it('生产代码无调用方：除算法实验室演示页与库本身外，全仓 overlay 源码无引用', () => {
-    const srcDir = resolve(HERE, '..', '..', 'web-overlay', 'src')
-    const offenders: string[] = []
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir)) {
-        const full = resolve(dir, entry)
-        if (statSync(full).isDirectory()) {
-          walk(full)
-          continue
-        }
-        if (!/\.(ts|tsx)$/.test(entry)) continue
-        const rel = full.replace(/\\/g, '/')
-        if (rel.includes('/algorithm-lab/')) continue
-        if (rel.endsWith('/lib/speculative-prerender.ts')) continue
-        // 实验室纯函数层：只被 algorithm-lab 三组件（intent-panel /
-        // speculation-panel / trajectory-lab）与自身单测引用，不做任何
-        // 预取/预渲染，只给演示页做规则编译与候选分类；与 algorithm-lab/
-        // 同属演示代码，不算生产调用方，故与演示页一并排除。
-        if (rel.endsWith('/lib/trajectory-hit.ts')) continue
-        if (readFileSync(full, 'utf8').includes('speculative-prerender')) offenders.push(rel)
-      }
-    }
-    walk(srcDir)
-    expect(offenders).toEqual([])
-  })
-
-  it('trajectory-hit.ts 无非实验室调用方：只允许 algorithm-lab 组件引用', () => {
-    // WHY：trajectory-hit.ts import 了 speculative-prerender；若生产组件
-    // 引用它，会把「仅演示用」的预渲染逻辑传递拉进生产，而上一个守卫
-    // 只查直接出现的 'speculative-prerender' 字面量，拦不住这种传递
-    // 引用，所以这里直接钉死 trajectory-hit.ts 的调用方范围。
-    const srcDir = resolve(HERE, '..', '..', 'web-overlay', 'src')
-    const offenders: string[] = []
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir)) {
-        const full = resolve(dir, entry)
-        if (statSync(full).isDirectory()) {
-          walk(full)
-          continue
-        }
-        if (!/\.(ts|tsx)$/.test(entry)) continue
-        const rel = full.replace(/\\/g, '/')
-        if (rel.endsWith('/lib/trajectory-hit.ts')) continue
-        if (!readFileSync(full, 'utf8').includes('trajectory-hit')) continue
-        if (!rel.includes('/algorithm-lab/')) offenders.push(rel)
-      }
-    }
-    walk(srcDir)
-    expect(offenders).toEqual([])
-  })
-
-  it('测试里只有 trajectory-hit.test.ts 引用 trajectory-hit', () => {
-    // 守卫本身（本文件）只含字面量与路径排除，不算引用方，故排除。
-    // 例外：algo-numbers-verify.test.ts 引用 trajectory-hit 的 median 与
-    // 预渲染/预取阈值常量（PRERENDER/PREFETCH_CONFIDENCE_THRESHOLD、
-    // SANDBOX_CANDIDATE_PATHS、toAbsoluteCandidates），只为校验 algo-lab
-    // 展示数字与真实计算一致（2c1f4bd）；测试内引用，不接生产调用，
-    // 不违反「生产不用 speculative-prerender」的本意，故放行。
-    const importers: string[] = []
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir)) {
-        const full = resolve(dir, entry)
-        if (statSync(full).isDirectory()) {
-          walk(full)
-          continue
-        }
-        if (!/\.test\.(ts|tsx)$/.test(entry)) continue
-        const rel = full.replace(/\\/g, '/')
-        if (rel.endsWith('/test/batch3-8-p2.test.ts')) continue
-        if (rel.endsWith('/test/algo-numbers-verify.test.ts')) continue
-        if (readFileSync(full, 'utf8').includes('trajectory-hit')) importers.push(rel)
-      }
-    }
-    walk(HERE)
-    expect(importers).toHaveLength(1)
-    expect(importers[0]).toContain('/test/trajectory-hit.test.ts')
   })
 })
 

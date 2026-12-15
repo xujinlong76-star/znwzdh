@@ -40,7 +40,7 @@ export function computeAdaptiveSiteRanking<
       score += 10000 - pinnedItemIds.indexOf(item.id) * 10
     }
 
-    const stat = visitStats[item.id]
+    const stat = Object.hasOwn(visitStats, item.id) ? visitStats[item.id] : undefined
     if (stat) {
       const dt = Math.max(0, now - (stat.lastVisitedAt || now))
       const recencyFactor = Math.exp(-lambda * dt)

@@ -6,8 +6,11 @@
  * jobs.ts 的再导出拿到这些符号，口径不变。
  */
 
-export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "favorite_ask_backfill" | "crawl_moderate" | "crawl_sources" | "search_ctr_aggregate" | "plugin_audit" | "tap_sync" | "crawl_fetch";
-export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "favorite_ask_backfill", "crawl_moderate", "crawl_sources", "search_ctr_aggregate", "plugin_audit", "tap_sync", "crawl_fetch"];/** 单个任务种类的调度策略：cron 声明、执行预算与 PG 并发上限。 */export interface JobSchedulePolicy {
+export type JobKind = "health_check" | "refetch_metadata" | "recompute_rank" | "reindex" | "site_self_healing" | "token_audit" | "purge_trash" | "taxonomy_audit" | "data_retention" | "plugin_governance" | "user_data_audit" | "backup_restore" | "scheduled_backup" | "hotlist_refresh" | "daily_brief" | "drama_update_check" | "drama_calendar_refresh" | "drama_rankings_refresh" | "drama_unified_refresh" | "plugin_url_health" | "mcp_audit_reconciliation" | "plugin_seed_sync" | "plugin_tap_sync" | "screenshot_capture" | "favorite_ask_backfill" | "crawl_moderate" | "crawl_sources" | "search_ctr_aggregate" | "plugin_audit" | "tap_sync" | "crawl_fetch";
+
+export const JOB_KINDS: JobKind[] = ["health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing", "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance", "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief", "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "drama_unified_refresh", "plugin_url_health", "mcp_audit_reconciliation", "plugin_seed_sync", "plugin_tap_sync", "screenshot_capture", "favorite_ask_backfill", "crawl_moderate", "crawl_sources", "search_ctr_aggregate", "plugin_audit", "tap_sync", "crawl_fetch"];
+
+/** 单个任务种类的调度策略：cron 声明、执行预算与 PG 并发上限。 */export interface JobSchedulePolicy {
   /**
    * cron 别名（对应 CRON_EXPRS 的 5 段标准式）。
    *
@@ -80,6 +83,7 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   drama_update_check: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_calendar_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   drama_rankings_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
+  drama_unified_refresh: { cron: "DAILY", timeoutMs: 300_000, maxConcurrency: 1 },
   mcp_audit_reconciliation: { cron: "DAILY5AM", timeoutMs: 300_000, maxConcurrency: 1 },
   /**
    * 官方种子同步 / 订阅源同步：**手动触发，绝不自动调度**。
@@ -96,6 +100,14 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   crawl_moderate: { cron: "HOURLY", timeoutMs: 300_000, maxConcurrency: 1 },
   // 站点发现采集：每小时检查到期的 Sitemap/RSS/网页来源，遵守 robots.txt 与 SSRF，落入候选审核队列
   crawl_sources: { cron: "HOURLY", timeoutMs: 600_000, maxConcurrency: 1 },
+  /**
+   * 旧采集管线（F2-01 收敛第 3 步）：停排期，单一管线收敛到
+   * crawl_fetch。handler 保留供手动触发排空存量 url-queue 任务
+   * （source=`crawl:<id>`），新发现全部由 crawl_fetch 生产。
+   * 存量排空且连续两轮 overview 无 queued 的 crawl: 任务后，
+   * 再删 handler 与 kind（另开 PR，需确认无存量）。
+   */
+  crawl_sources: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   /**
    * 插件包 URL 体检（P14-B 自文件队列迁入）：手动入队、绝不自动调度。
    * 预算按 200 条 × 探活超时上限给到 30 分钟；预算到点收 failed 后

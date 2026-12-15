@@ -9,6 +9,7 @@ import { generateToken, hashToken, parseScopes, tokenPrefixOf } from "../auth.ts
 
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
+import { resolveTokenExpiry } from "./shared.ts";
 
 // 注册令牌路由：API 令牌 CRUD、轮换与吊销（登录用户）
 export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -37,11 +38,8 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
    *     仅当上限=0（显式关闭限制）时才为 null。"永不过期"是显式选择，不是默认结果
    *   - null（显式请求永久）：仅 allowPermanentTokens 放行，否则 400
    *   - number：必须未来且不超上限
+   * 实现在 shared.ts resolveTokenExpiry，个人令牌（/api/me/tokens）同一口径。
    */
-  const maxLifetimeMs = ctx.config.tokenPolicy.maxLifetimeDays > 0
-    ? ctx.config.tokenPolicy.maxLifetimeDays * 86_400_000
-    : 0;
-  const allowPermanent = ctx.config.tokenPolicy.allowPermanentTokens;
 
   /**
    * 审计容错写入：审计失败绝不能吞掉主操作的结果。
@@ -69,23 +67,6 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   const findActiveNameClash = async (name: string, exceptId?: string) =>
     (await ctx.repo.listApiTokens()).find((t) => t.revokedAt === null && t.name === name && t.id !== exceptId);
 
-  const resolveExpiry = (v: number | null | undefined): { expiresAt: number | null; error: string | null } => {
-    if (v === undefined) {
-      return { expiresAt: maxLifetimeMs === 0 ? null : Date.now() + maxLifetimeMs, error: null };
-    }
-    if (v === null) {
-      return allowPermanent
-        ? { expiresAt: null, error: null }
-        : { expiresAt: null, error: "本实例禁止签发长期（永不过期）凭据：请传 expiresAt，或设置 NAVHUB_TOKEN_ALLOW_PERMANENT=true 放行" };
-    }
-    if (v <= Date.now()) return { expiresAt: null, error: "expiresAt 必须是未来的时间戳" };
-    // 增加 60 秒容差缓冲，防止前后端微小网络时延或时钟偏差导致 365 天等边界值被误判超限
-    if (maxLifetimeMs > 0 && v - Date.now() > maxLifetimeMs + 60_000) {
-      return { expiresAt: null, error: "expiresAt 超出最长有效期（" + ctx.config.tokenPolicy.maxLifetimeDays + " 天）；确需更长请调 NAVHUB_TOKEN_MAX_LIFETIME_DAYS" };
-    }
-    return { expiresAt: v, error: null };
-  };
-
   app.post("/api/tokens", { config: { scope: "admin" } }, async (req, reply) => {
     const body = z.object({
       name: z.string().min(1).max(64),
@@ -98,7 +79,7 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
 
     const scopes = parseScopes(body.data.scopes);
     if (scopes.length === 0) { return sendError(reply, 400, undefined, "scopes 至少要有一个有效值（read / favorites / write / admin）"); }
-    const expiry = resolveExpiry(body.data.expiresAt);
+    const expiry = resolveTokenExpiry(ctx.config.tokenPolicy, body.data.expiresAt);
     if (expiry.error) { return sendError(reply, 400, undefined, expiry.error); }
 
     const raw = generateToken();
@@ -157,7 +138,7 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     // 显式传值（含 null）才过策略
     let patchedExpiry: number | null | undefined;
     if (body.data.expiresAt !== undefined) {
-      const expiry = resolveExpiry(body.data.expiresAt);
+      const expiry = resolveTokenExpiry(ctx.config.tokenPolicy, body.data.expiresAt);
       if (expiry.error) { return sendError(reply, 400, undefined, expiry.error); }
       patchedExpiry = expiry.expiresAt;
     }
@@ -203,7 +184,7 @@ export const tokenRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     // 同 PATCH：省略保留原有效期，显式传值（含 null）才过策略
     let rotatedExpiry: number | null | undefined;
     if (body.data.expiresAt !== undefined) {
-      const expiry = resolveExpiry(body.data.expiresAt);
+      const expiry = resolveTokenExpiry(ctx.config.tokenPolicy, body.data.expiresAt);
       if (expiry.error) { return sendError(reply, 400, undefined, expiry.error); }
       rotatedExpiry = expiry.expiresAt;
     }

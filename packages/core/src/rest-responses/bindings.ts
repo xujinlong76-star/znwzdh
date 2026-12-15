@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { CollectionDeleteResponse, CollectionDetailResponse, CollectionItemMutationResponse, CollectionListResponse, CollectionPayload } from "./collections.ts";
 import { AskStatusResponse, CompareResponse, ComparisonSharePublishResponse, ComparisonShareReadResponse, ComparisonShareUpdateResponse, ComparisonSnapshotCreateResponse, ComparisonSnapshotDiffResponse, ComparisonSnapshotListResponse, FavoriteCreateResponse, FavoriteFolderPayload, FavoriteFolderUpdateResponse, FavoriteRemovalResponse, FavoriteSiteRemovalResponse, FavoriteUpdateResponse, FavoritesListResponse, PriceScrapeResponse, SitePriceDeleteResponse, SitePriceUpsertResponse, SiteVerifyResponse, SiteVerifyStatusResponse } from "./favorites.ts";
-import { MeCustomSiteDeleteResponse, MeCustomSiteItemResponse, MeCustomSitesListResponse, MeCustomSitesReorderResponse, MeDeleteResponse, MeDiagnosticsResponse, MeExamsSyncResponse, MeFavoriteTrashClearResponse, MeFavoriteTrashListResponse, MeFavoriteTrashPurgeResponse, MeFavoriteTrashRestoreBatchResponse, MeFavoriteTrashRestoreResponse, MeFavoritesSyncResponse, MeImportResponse, MeMergeResponse, MeOverviewResponse, MeProfileUpdateResponse, MePruneResponse, MeSafetyResponse, MeSessionCheckResponse, MeSettingsResponse, MeTokenCreateResponse, MeWantedSearchDeleteResponse, MeWantedSearchItemResponse, MeWantedSearchesListResponse, MeWatchlistSyncResponse, OauthUserSyncResponse, ProfileResetResponse, ProfileSignalClearResponse, SearchHistoryBatchDeleteResponse, SearchHistoryRecordResponse, SpeculationRulesResponse, WorkspaceCreateResponse, WorkspaceDeleteResponse, WorkspaceMembersResponse, WorkspaceUpdateResponse } from "./me.ts";
-import { AdminAiPricesResponse, AuthSessionResponse, ImportHealthProbeResponse, ImportVaultSyncGetResponse, ImportVaultSyncResponse, NewsCreateResponse, NewsDetailResponse, NewsListResponse, NewsReviewResponse, SceneGenerateResponse, SceneSubmissionCreateResponse, SceneSubmissionsMineResponse, ScreenshotDueResponse, ScreenshotFailureResponse, ScreenshotStatsResponse, ScreenshotUploadResponse, SiteDecisionBatchResponse, SiteDecisionResponse } from "./misc.ts";
+import { MeCustomSiteDeleteResponse, MeCustomSiteItemResponse, MeCustomSitesListResponse, MeCustomSitesReorderResponse, MeDeleteResponse, MeDiagnosticsResponse, MeFavoriteTrashClearResponse, MeFavoriteTrashListResponse, MeFavoriteTrashPurgeResponse, MeFavoriteTrashRestoreBatchResponse, MeFavoriteTrashRestoreResponse, MeFavoritesSyncResponse, MeImportResponse, MeMergeResponse, MeOverviewResponse, MeProfileUpdateResponse, MePruneResponse, MeSafetyResponse, MeSessionCheckResponse, MeSettingsResponse, MeTokenCreateResponse, MeWantedSearchDeleteResponse, MeWantedSearchItemResponse, MeWantedSearchesListResponse, MeWatchlistSyncResponse, OauthUserSyncResponse, ProfileResetResponse, ProfileSignalClearResponse, SearchHistoryBatchDeleteResponse, SearchHistoryRecordResponse, WorkspaceCreateResponse, WorkspaceDeleteResponse, WorkspaceMembersResponse, WorkspaceUpdateResponse } from "./me.ts";
+import { AdminAiPricesResponse, AuthSessionResponse, ImportHealthProbeResponse, ImportVaultSyncGetResponse, ImportVaultSyncResponse, SceneGenerateResponse, SceneSubmissionCreateResponse, SceneSubmissionsMineResponse, ScreenshotDueResponse, ScreenshotFailureResponse, ScreenshotStatsResponse, ScreenshotUploadResponse, SiteDecisionBatchResponse, SiteDecisionResponse } from "./misc.ts";
 import { CategoryImpactResponse, NotificationDeliveryListResponse, NotificationListResponse, NotificationUnreadCountResponse } from "./notifications.ts";
-import { BackupRestoreStageResponse, LinkHealthOverviewResponse, LinkHealthVisibilityResponse, MaintenanceActionResult, MaintenanceStatusResponse, SiteAssetUploadResponse, SiteAuditApplyResponse, SiteAuditScanResponse, StorageAssetListResponse, StorageDeleteResponse, StorageWriteResponse } from "./ops.ts";
+import { AdminMaintenanceBackupsResponse, BackupRestoreStageResponse, LinkHealthOverviewResponse, LinkHealthVisibilityResponse, MaintenanceActionResult, MaintenanceStatusResponse, SiteAssetUploadResponse, SiteAuditApplyResponse, SiteAuditScanResponse, StorageAssetListResponse, StorageDeleteResponse, StorageWriteResponse } from "./ops.ts";
 import { AccountRegisterResponse, OkMessageResponse, OkResponse, PluginAuthorProfileResponse, PluginDisableResponse, PluginFeaturedResponse, PluginInstallResponse, PluginInstallTrendResponse, PluginReviewDeleteResponse, PluginReviewHelpfulResponse, PluginRollbackResponse, PluginStarResponse, PluginUninstallResponse } from "./plugin-lifecycle.ts";
 import { InstalledPluginsResponse, PluginListResponse, PluginTapsResponse, PublicPluginTapsResponse } from "./plugin-market.ts";
 import { FacetsResponse, PluginDetailResponse, RelatedTagsResponse, RelationsUpdateResponse, ResolveTagResponse, SiteFacetsResponse } from "./public-read.ts";
@@ -331,6 +331,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
 
   /* 运维/存储管理面 */
   "GET /api/admin/maintenance/status": { schema: MaintenanceStatusResponse, name: "MaintenanceStatusResponse" },
+  "GET /api/admin/maintenance/backups": { schema: AdminMaintenanceBackupsResponse, name: "AdminMaintenanceBackupsResponse" },
   "GET /api/admin/link-health": { schema: LinkHealthOverviewResponse, name: "LinkHealthOverviewResponse" },
   "POST /api/admin/link-health/visibility": { schema: LinkHealthVisibilityResponse, name: "LinkHealthVisibilityResponse" },
   "POST /api/admin/maintenance/checkpoint": { schema: MaintenanceActionResult, name: "MaintenanceActionResult" },
@@ -373,7 +374,6 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   },
   "DELETE /api/me/favorites/trash": { schema: MeFavoriteTrashClearResponse, name: "MeFavoriteTrashClearResponse" },
   "POST /api/me/watchlist/sync": { schema: MeWatchlistSyncResponse, name: "MeWatchlistSyncResponse" },
-  "POST /api/me/exams/sync": { schema: MeExamsSyncResponse, name: "MeExamsSyncResponse" },
   "GET /api/me/custom-sites": { schema: MeCustomSitesListResponse, name: "MeCustomSitesListResponse" },
   "POST /api/me/custom-sites": { schema: MeCustomSiteItemResponse, name: "MeCustomSiteItemResponse" },
   "PATCH /api/me/custom-sites/{id}": { schema: MeCustomSiteItemResponse, name: "MeCustomSiteItemResponse" },
@@ -415,7 +415,6 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
     schema: WorkspaceMembersResponse,
     name: "WorkspaceMembersResponse",
   },
-  "POST /api/speculation/rules": { schema: SpeculationRulesResponse, name: "SpeculationRulesResponse" },
   /* 账号生命周期（注册/验证/登录/找回/重置） */
   "POST /api/account/register": { schema: AccountRegisterResponse, name: "AccountRegisterResponse", status: "201" },
   "POST /api/account/verify-email": { schema: OkMessageResponse, name: "OkMessageResponse" },
@@ -426,51 +425,4 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/vault/import-sync": { schema: ImportVaultSyncResponse, name: "ImportVaultSyncResponse" },
   "GET /api/vault/import-sync": { schema: ImportVaultSyncGetResponse, name: "ImportVaultSyncGetResponse" },
   /* 快讯栏目（W355） */
-  "GET /api/news": { schema: NewsListResponse, name: "NewsListResponse" },
-  "GET /api/news/{id}": { schema: NewsDetailResponse, name: "NewsDetailResponse" },
-  "POST /api/news": { schema: NewsCreateResponse, name: "NewsCreateResponse", status: "201" },
-  "POST /api/admin/news/{id}/review": { schema: NewsReviewResponse, name: "NewsReviewResponse" },
-  "POST /api/me/scene-favorites": { schema: SceneFavoritesMutationResponse, name: "SceneFavoritesMutationResponse", status: "201" },
-  "DELETE /api/me/scene-favorites/{sceneId}": { schema: SceneFavoritesMutationResponse, name: "SceneFavoritesMutationResponse" },
-  "PATCH /api/admin/scene-submissions/{id}": { schema: SceneSubmissionReviewResponse, name: "SceneSubmissionReviewResponse" },
-  "POST /api/admin/crawl-sources": { schema: CrawlSourceMutationResponse, name: "CrawlSourceMutationResponse" },
-  "PATCH /api/admin/crawl-sources/{id}": { schema: CrawlSourceMutationResponse, name: "CrawlSourceMutationResponse" },
-  "POST /api/admin/crawl-sources/{id}/run": { schema: CrawlSourceRunResponse, name: "CrawlSourceRunResponse" },
-  "POST /api/public-pages": { schema: PublicPageCreateResponse, name: "PublicPageCreateResponse", status: "201" },
-  "PATCH /api/public-pages/{slug}": { schema: PublicPageUpdateResponse, name: "PublicPageUpdateResponse" },
-  "PUT /api/vault/sync": { schema: VaultSyncWriteResponse, name: "VaultSyncWriteResponse" },
-  "DELETE /api/vault/sync": { schema: VaultSyncDeleteResponse, name: "VaultSyncDeleteResponse" },
-  "POST /api/crdt/sync": { schema: CrdtSyncWriteResponse, name: "CrdtSyncWriteResponse" },
-  "PUT /api/admin/ai/config": { schema: AdminAiConfigMutationResponse, name: "AdminAiConfigMutationResponse" },
-  "POST /api/admin/ai/config/reset": { schema: AdminAiConfigMutationResponse, name: "AdminAiConfigMutationResponse" },
-  "POST /api/admin/ai/config/rotate-key": { schema: AdminAiConfigMutationResponse, name: "AdminAiConfigMutationResponse" },
-  "POST /api/admin/crawl/candidates/{id}/review": { schema: CrawlCandidateReviewResponse, name: "CrawlCandidateReviewResponse" },
-  "POST /api/admin/crawl/moderation-gold-cases": { schema: CrawlGoldCaseCreateResponse, name: "CrawlGoldCaseCreateResponse", status: "201" },
-  "POST /api/admin/crawl/moderation-gold-cases/{id}/annotations": { schema: CrawlGoldAnnotationResponse, name: "CrawlGoldAnnotationResponse" },
-  "POST /api/admin/crawl/moderation-gold-cases/{id}/adjudicate": { schema: CrawlGoldAdjudicateResponse, name: "CrawlGoldAdjudicateResponse" },
-  "PUT /api/admin/crawl-moderation/policy": { schema: CrawlModerationPolicyResponse, name: "CrawlModerationPolicyResponse" },
-  "POST /api/admin/crawl/probe-preview": { schema: CrawlProbePreviewResponse, name: "CrawlProbePreviewResponse" },
-  "GET /api/admin/crawl/health-summary": { schema: CrawlHealthSummaryResponse, name: "CrawlHealthSummaryResponse" },
-  "GET /api/me/crawl-configs": { schema: MeCrawlConfigsResponse, name: "MeCrawlConfigsResponse" },
-  "POST /api/me/crawl-configs": { schema: MeCrawlConfigsResponse, name: "MeCrawlConfigsResponse" },
-  "POST /api/me/crawl/run": { schema: MeCrawlRunResponse, name: "MeCrawlRunResponse" },
-  "POST /api/me/crawl/probe": { schema: CrawlProbePreviewResponse, name: "CrawlProbePreviewResponse" },
-  "POST /api/admin/plugins/seed-sync": { schema: PluginSeedSyncResponse, name: "PluginSeedSyncResponse" },
-  "PATCH /api/admin/plugin-reviews/{id}": { schema: AdminPluginReviewModerateResponse, name: "AdminPluginReviewModerateResponse" },
-  "POST /api/plugins/{slug}/reviews": { schema: PluginReviewUpsertResponse, name: "PluginReviewUpsertResponse", status: "201" },
-  "POST /api/plugins/{slug}/reviews/{id}/reply": { schema: PluginReviewReplyResponse, name: "PluginReviewReplyResponse" },
-  "POST /api/plugins/{slug}/reviews/{id}/report": { schema: PluginReviewReportResponse, name: "PluginReviewReportResponse" },
-  "POST /api/plugins/{slug}/report": { schema: PluginReportResponse, name: "PluginReportResponse" },
-  "POST /api/plugins/taps": { schema: PluginTapCreateResponse, name: "PluginTapCreateResponse" },
-  "POST /api/plugins/taps/{id}/sync": { schema: PluginTapSyncResponse, name: "PluginTapSyncResponse" },
-  "POST /api/plugins/url-health/jobs": { schema: PluginUrlHealthJobEnqueueResponse, name: "PluginUrlHealthJobEnqueueResponse", status: "202" },
-  "POST /api/plugins/url-health/jobs/{id}/cancel": { schema: PluginUrlHealthJobCancelResponse, name: "PluginUrlHealthJobCancelResponse" },
-  "POST /api/plugins/url-health/jobs/{id}/retry": { schema: PluginUrlHealthJobRetryResponse, name: "PluginUrlHealthJobRetryResponse" },
-  "PUT /api/user/ai/config": { schema: UserAiConfigMutationResponse, name: "UserAiConfigMutationResponse" },
-  "DELETE /api/user/ai/config": { schema: UserAiConfigMutationResponse, name: "UserAiConfigMutationResponse" },
-  "POST /api/user/ai/chat": { schema: UserAiChatResponse, name: "UserAiChatResponse" },
-  "POST /api/ai/chat": { schema: AiChatResponse, name: "AiChatResponse" },
-  "POST /api/ai/find": { schema: AiFindResponse, name: "AiFindResponse" },
-  "POST /api/videos/bili-summary": { schema: VideoBiliSummaryResponse, name: "VideoBiliSummaryResponse" },
-  "POST /api/jobs/retention/preview": { schema: RetentionPreviewResponse, name: "RetentionPreviewResponse" },
 };

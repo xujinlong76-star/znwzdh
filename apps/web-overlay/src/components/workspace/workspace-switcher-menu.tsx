@@ -23,7 +23,7 @@ import {
 import { useToast } from '@/components/ui/use-toast'
 import { useIdentityReady } from '@/hooks/useIdentityReady'
 import { SCENE_WORKSPACE_CHANGE_EVENT } from '@/lib/modular/scene-events'
-import type { HubWorkspace, HubWorkspaceRole } from '@/lib/navhub-api'
+import type { HubWorkspace, HubWorkspaceRole } from '@/lib/navhub-api/workspaces'
 import {
   isPresetWorkspaceId,
   labelForWorkspaceViewFilter,
@@ -170,7 +170,7 @@ export function WorkspaceSwitcherMenu({
                 onClick={(e) => e.stopPropagation()}
                 placeholder="筛选空间..."
                 aria-label="筛选工作空间"
-                className="w-full h-7 rounded-md border border-border bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                className="w-full h-7 rounded-md border border-border bg-background px-2 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
           )}
@@ -181,7 +181,7 @@ export function WorkspaceSwitcherMenu({
             {filteredWorkspaces.length > 0 ? (
               filteredWorkspaces.map((ws) => {
                 const isSelected = ws.id === activeWs.id
-                const wsRole = ROLE_BADGES[ws.role] || ROLE_BADGES.viewer
+                const wsRole = (Object.hasOwn(ROLE_BADGES, ws.role) ? ROLE_BADGES[ws.role] : undefined) || ROLE_BADGES.viewer
                 const wsViewLabel = labelForWorkspaceViewFilter(readWorkspaceViewFilter(ws.id))
                 const subtitleBase = ws.type === 'personal' ? '仅本人可见' : `${ws.memberCount} 位成员`
                 return (

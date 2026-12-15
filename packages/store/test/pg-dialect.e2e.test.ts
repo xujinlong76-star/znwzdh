@@ -273,6 +273,9 @@ describe.skipIf(!ctx)("跨方言：PostgreSQL 核心行为与 SQLite 一致", ()
 
     // 标题检索走 LEFT JOIN sites
     expect((await ctx!.repo.listFavoritesPage(user, { q: "Alpha" })).total).toBe(1);
+    // 大小写不敏感须与 lite 等价：PG LIKE 本身敏感，靠 lower() 对齐
+    expect((await ctx!.repo.listFavoritesPage(user, { q: "alpha" })).total).toBe(1);
+    expect((await ctx!.repo.listFavoritesPage(user, { q: "BETA" })).total).toBe(1);
     // 备注检索 + `%` 必须当字面量：alpha 的备注含 "100%"，所以 q="%" 只命中它一条，
     // 而不是把两条都当通配符匹配；q="_" 没有任何字面量下划线，应为 0。
     expect((await ctx!.repo.listFavoritesPage(user, { q: "100%" })).total).toBe(1);

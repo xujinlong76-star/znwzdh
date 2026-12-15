@@ -42,12 +42,11 @@ import {
 } from '@/lib/modular/workspace-layout-v2'
 // F3（SPEC §3.1）：首页导航降级提示，复用既有页级横幅组件，0 新组件。
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
-import { useHomeDecisionFilters } from '@/lib/home-decision-filter-store'
 import {
   BentoStaticGrid, BentoSearchBlock, BentoDockBlock, BentoHotlistBlock, Footer,
   HomeSubtitleHint, DirectoryPillToolbar, BentoWorkspaceCanvas, BentoBlockInspector, BentoMarqueeOverlay,
-  DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent,
-  ExamStripContent, HandoffCardWithCloudContent, StreakBarContent, WidgetBoxDialog, PinnedCornerWidgets,
+  DiyBatchActionBar, HomeLocalPacksStrip, TodayCenterDialog, TodayZoneContent, BriefStripContent, PluginSpotlightContent,
+  HandoffCardWithCloudContent, WidgetBoxDialog, PinnedCornerWidgets,
   AppearanceGuideDialog, AiFinderDialog, ModularCanvas, KeyboardShortcutsDialog, SitePeekDialog,
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
 } from './navigation-content-lazy'
@@ -62,7 +61,10 @@ import {
   normalizeSettings,
   type FeatureKey,
 } from '@/lib/site-settings'
-import { readLocalHiddenHomeModules } from '@/lib/personal-home-modules'
+import {
+  readLocalHiddenHomeModules,
+  subscribeLocalHiddenHomeModules,
+} from '@/lib/personal-home-modules'
 import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
 import { Button } from '@/registry/new-york/ui/button'
@@ -86,14 +88,10 @@ import {
   syncWorkspaceToUrl,
   writeStoredWorkspace,
 } from '@/lib/workspace-persist'
-import {
-  countCategorySites,
-  estimateTruncatedSectionHeight,
-} from '@/lib/modular/category-counts'
+import { buildPillCounts, countCategorySites, estimateTruncatedSectionHeight } from '@/lib/modular/category-counts'
 import {
   categoryIndexToStub,
   isCategoryIndexStub,
-  isCategoryPartial,
 } from '@/lib/modular/category-index'
 import {
   ensureHomeCategoriesLoaded,
@@ -139,8 +137,6 @@ import type { LocalFavorite } from '@/hooks/useFavorites'
  * @param initialCardDisplayMode 初始卡片展示模式
  * @param cinemaInitial 影院初始数据
  * @param pluginItems 插件入口
- * @param pluginSpotlight 插件精选
- * @param todayBadge 今日徽章
  * @param degradedCatalog 目录是否降级
  * @param onRetryCatalog 重试目录回调
  * @returns 首页导航内容
@@ -155,11 +151,8 @@ export function NavigationContent({
   initialCardDisplayMode,
   cinemaInitial,
   pluginItems = null,
-  pluginSpotlight,
-  todayBadge,
   degradedCatalog = false,
   onRetryCatalog,
-  news: _news,
 }: NavigationContentProps) {
   const ssrCardDisplayMode = normalizeCardDisplayMode(initialCardDisplayMode)
   const isMobileViewport = useIsMobileViewport()
@@ -204,73 +197,6 @@ export function NavigationContent({
       const sc = sp.get('scene')
       if (sc) setSceneParam(sc)
 
-      // 成长任务跨页语义微引导：识别 ?from=growth_task 参数后执行聚焦搜索框或高亮未访问分类，
-      // 随后用 history.replaceState 清理 URL 参数，不污染历史记录。
-      if (sp.get('from') === 'growth_task') {
-        const focusTarget = sp.get('focus')
-        const hint = sp.get('hint')
-        const highlight = sp.get('highlight')
-
-        if (focusTarget === 'search') {
-          window.setTimeout(() => {
-            window.dispatchEvent(
-              new CustomEvent('navhub:focus-search', {
-                detail: { ai: hint === 'ai' },
-              }),
-            )
-            const input = document.querySelector<HTMLInputElement>(
-              'input[type="search"], input[placeholder*="搜索"]',
-            )
-            if (input) {
-              input.focus({ preventScroll: false })
-            }
-          }, 260)
-          toast({
-            title: hint === 'ai' ? '✨ 已为你定位到 AI 智能搜索' : '🔍 已为你聚焦搜索框',
-            description: '输入任意关键词或需求即可自动完成成长任务进度。',
-          })
-        } else if (highlight === 'unvisited_category' || highlight === 'explore_sites' || highlight === 'favorite_site') {
-          window.setTimeout(() => {
-            const sections = Array.from(document.querySelectorAll<HTMLElement>('section[id]'))
-            const targetSection =
-              highlight === 'unvisited_category' && sections.length > 1
-                ? sections[1]
-                : sections[0]
-            if (targetSection) {
-              targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
-              targetSection.classList.add('ring-2', 'ring-amber-500/60', 'ring-offset-4', 'rounded-2xl', 'transition-all')
-              window.setTimeout(() => {
-                targetSection.classList.remove('ring-2', 'ring-amber-500/60', 'ring-offset-4', 'rounded-2xl')
-              }, 2200)
-            }
-          }, 280)
-          toast({
-            title:
-              highlight === 'unvisited_category'
-                ? '🧭 已为你定位到待探索分类'
-                : highlight === 'favorite_site'
-                  ? '⭐ 点击任意卡片右上角星标即可收藏'
-                  : '✨ 点开任意站点卡片即可累计成长进度',
-            description: '完成动作后成长任务会自动同步入账。',
-          })
-        }
-
-        // 清理成长任务引导 query 参数，避免刷新重复触发
-        try {
-          const cleanUrl = new URL(window.location.href)
-          cleanUrl.searchParams.delete('from')
-          cleanUrl.searchParams.delete('focus')
-          cleanUrl.searchParams.delete('hint')
-          cleanUrl.searchParams.delete('highlight')
-          window.history.replaceState(
-            window.history.state,
-            '',
-            cleanUrl.pathname + cleanUrl.search + cleanUrl.hash,
-          )
-        } catch {
-          // 忽略 history 限制
-        }
-      }
     } catch {
       // 忽略异常 URL 查询参数解析
     }
@@ -326,8 +252,6 @@ export function NavigationContent({
   const [customSiteTitle, setCustomSiteTitle] = useState('')
   const [customSiteHref, setCustomSiteHref] = useState('')
   const [customSiteDesc, setCustomSiteDesc] = useState('')
-  // 首页避坑筛选共享状态（由顶栏/移动端极简「筛选 ▾」下拉统一控制，不再在卡片上方多占一整行）
-  const { filters: decisionFilters } = useHomeDecisionFilters()
 
   const {
     mounted,
@@ -441,7 +365,9 @@ export function NavigationContent({
   // 个人设置优先于全站默认。水合后再读本机值，避免 SSR/CSR 首帧不一致。
   const [personalHidden, setPersonalHidden] = useState<ReadonlySet<FeatureKey>>(new Set())
   useEffect(() => {
-    setPersonalHidden(new Set(readLocalHiddenHomeModules()))
+    const reread = () => setPersonalHidden(new Set(readLocalHiddenHomeModules()))
+    reread()
+    return subscribeLocalHiddenHomeModules(reread)
   }, [])
   const sectionOn = useCallback(
     (key: FeatureKey) => homeControl.features[key] && !personalHidden.has(key),
@@ -470,19 +396,19 @@ export function NavigationContent({
   const loadCategory = useCallback(
     async (categoryId: string): Promise<NavigationItem | null> => {
       const loaded = loadedItemsById.get(categoryId)
-      if (loaded && !isCategoryPartial(loaded)) return loaded
+      if (loaded) return loaded
       const inflight = categoryInflightRef.current.get(categoryId)
       if (inflight) return inflight
       const promise = (async (): Promise<NavigationItem | null> => {
         setLoadingCategoryIds((prev) => new Set(prev).add(categoryId))
         try {
-          const res = await fetch(
-            `/api/home/navigation?category=${encodeURIComponent(categoryId)}`,
-          )
-          if (!res.ok) return null
+          // 8s 超时 + 失败必置失败态给重试钮（旧版无超时、HTTP 错误/形状不对
+          // 直接 return，占位 spinner 永久转，是快滚整屏空白的成因之一）。
+          const res = await fetch(`/api/home/navigation?category=${encodeURIComponent(categoryId)}`, { signal: AbortSignal.timeout(8000) })
+          if (!res.ok) { setFailedCategoryIds((prev) => new Set(prev).add(categoryId)); return null }
           const data = (await res.json()) as { category?: NavigationItem }
           const category = data?.category
-          if (!category || category.id !== categoryId) return null
+          if (!category || category.id !== categoryId) { setFailedCategoryIds((prev) => new Set(prev).add(categoryId)); return null }
           setLoadedItemsById((prev) => {
             const next = new Map(prev)
             next.set(categoryId, category)
@@ -541,10 +467,7 @@ export function NavigationContent({
     if (!categoryIndex || categoryIndex.length === 0) return assemble(new Map())
     const missing = categoryIndex
       .map((entry) => entry.id)
-      .filter((id) => {
-        const existing = loadedItemsById.get(id)
-        return !existing || isCategoryPartial(existing)
-      })
+      .filter((id) => !loadedItemsById.has(id))
     if (missing.length === 0) return assemble(new Map())
     const fetched = await Promise.all(missing.map((id) => loadCategory(id)))
     const freshById = new Map(
@@ -1038,18 +961,14 @@ export function NavigationContent({
     loadAllCategories()
   }, [mounted, siteCategoryOverrides, loadAllCategories])
 
-  /**
-   * 分类 id → 本页真正渲染出来的站点数（算式见 lib/modular/category-counts.ts）。
-   *
-   * 站内目录带的链接由服务端按中枢权威类目树生成，它自带的数字是中枢的 active 计数，
-   * 与本页区块头的「树口径」差着坏链与快照新鲜度两件事——同屏并排就是数字打架。
-   * 目录带的数字改用这份映射；`link.count` 只留给树里找不到对应分类时的回退
-   * （自定义分类、被隐藏的分类）。
-   */
+  // 分类 id → 本页渲染站点数（区块头口径）；胶囊计数见 buildPillCounts。
   const treeSiteCounts = useMemo(
     () => new Map(sortedCategories.map((cat) => [cat.id, countCategorySites(cat)] as const)),
     [sortedCategories],
   )
+
+  // A-10：目录带胶囊走中枢 active 口径，树口径回退（算式见 category-counts）。
+  const pillCounts = useMemo(() => buildPillCounts(directoryLinks, treeSiteCounts), [directoryLinks, treeSiteCounts])
 
   /* ------------------------- 多选批量操作 -------------------------
    *
@@ -1527,7 +1446,7 @@ export function NavigationContent({
         availableWorkspaceBlocks,
       )
       if (ok) {
-        const label = categoryTitleMap[blockId] || blockId
+        const label = (Object.hasOwn(categoryTitleMap, blockId) ? categoryTitleMap[blockId] : undefined) || blockId
         toast({
           title: nextW < 12 ? `📐 「${label}」已设为半宽并排 (${nextW}/12列)` : `📐 「${label}」已恢复全宽通栏`,
           description: nextW < 12 ? '相邻半宽区块会自动左右并排吸附（按 Ctrl+Z 可撤销）' : '按 Ctrl+Z 可撤销',
@@ -1650,7 +1569,6 @@ export function NavigationContent({
       // 显示加载态，失败给重试入口。取数由下方 LazyMountSection onVisible
       //（滚动到视口）或首屏直挂 effect 触发。
       const isStub = isCategoryIndexStub(category)
-      const isPartial = isCategoryPartial(category)
       const isLoading = loadingCategoryIds.has(category.id)
       const loadFailed = failedCategoryIds.has(category.id)
       const section = (
@@ -1670,7 +1588,6 @@ export function NavigationContent({
           keyboardHintId="navhub-card-keyboard-hint"
           toggleSelectOne={toggleSelectOne}
           cardsPerGroup={cardsPerGroup}
-          decisionFilters={decisionFilters}
           dialDigitById={mounted ? dialMap.digitById : undefined}
           siteTitleById={siteTitleById}
           embeddedInBento
@@ -1682,8 +1599,6 @@ export function NavigationContent({
           onQuickToggleWidth={isEditingLayout ? handleQuickToggleBlockWidth : undefined}
           onTrashBlock={isEditingLayout ? handleTrashCategoryBlock : undefined}
           isCompactOutline={Boolean(meta.isCompactOutline)}
-          onRequestFullCategory={isPartial ? () => void loadCategory(category.id) : undefined}
-          isLoadingFullCategory={isPartial && isLoading}
         />
       )
 
@@ -1753,7 +1668,7 @@ export function NavigationContent({
           title={category.title}
           count={countCategorySites(category)}
           estimatedHeight={estimateTruncatedSectionHeight(category, cardsPerGroup)}
-          rootMargin={isEditingLayout ? '600px' : '900px'}
+          rootMargin={isEditingLayout ? '600px' : '1200px'}
           placeholder={diyPlaceholder}
           force={false}
           onVisible={() => {
@@ -1904,7 +1819,6 @@ export function NavigationContent({
             visibleSiteCount={visibleSites.length}
             onToggleSelectMode={toggleSelectMode}
             onSelectAllVisible={selectAllVisible}
-            todayBadge={todayBadge}
             pinnedWidgetCount={pinnedMounted ? pinnedCornerWidgets.length : 0}
             /* 接受上游把内联箭头抽成 handleXxx 回调（更利于 memo 稳定）；
                本分支新增的 unreadNotifications（铃铛红点）追加在末尾。 */
@@ -1916,7 +1830,6 @@ export function NavigationContent({
             isEditingLayout={isEditingLayout}
             onOpenAiFinder={handleOpenAiFinder}
             unreadNotifications={unreadNotifications}
-            focusedCategoryTitle={focusedSubCategoryTitle || focusedCategory?.title || null}
           />
         )}
 
@@ -2046,7 +1959,6 @@ export function NavigationContent({
                   visibleSiteCount={visibleSites.length}
                   onToggleSelectMode={toggleSelectMode}
                   onSelectAllVisible={selectAllVisible}
-                  todayBadge={todayBadge}
                   pinnedWidgetCount={pinnedMounted ? pinnedCornerWidgets.length : 0}
                   onOpenTodayCenter={handleOpenTodayCenter}
                   onOpenWidgetBox={handleOpenWidgetBox}
@@ -2056,7 +1968,6 @@ export function NavigationContent({
                   isEditingLayout={isEditingLayout}
                   onOpenAiFinder={handleOpenAiFinder}
                   unreadNotifications={unreadNotifications}
-                  focusedCategoryTitle={focusedSubCategoryTitle || focusedCategory?.title || null}
                 />
                 <div className="px-3 py-2 sm:px-6 md:px-8">
                   {renderHomeQuickToolsRow()}
@@ -2198,9 +2109,7 @@ export function NavigationContent({
           )}
 
           {/* P1-3 首屏再瘦身（2026-11-24）：未聚焦单分类时正常展示工作区与高频直达坞；
-              点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。
-              2026-12-14：按用户反馈彻底从首页移除快讯栏（最新收录/编辑精选/标签趋势 + 暂无快讯），
-              避免在首屏占用垂直高度；NewsPanel 组件本体保留在 src/components/news/news-panel.tsx。 */}
+              点击具体分类后自动收起此行，通过 focused-category-bar 的「快捷栏 ▾」下拉按钮按需展开。 */}
           {viewMode !== 'workbench' && !isCategoryFocused ? (
             <div className="mb-0 sm:mb-2">
               {renderHomeQuickToolsRow()}
@@ -2209,6 +2118,7 @@ export function NavigationContent({
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
           ) : null}
+          {/* 方案 C 黄金三角：搜索 → 最近访问/快拨坞 → 精选分类卡片。William 22:26 令快讯不在首页出现：正文不挂胶囊，完整版在 /brief（顶栏更多/页脚入口），胶囊仅在今日中心小窗简报页签。 */}
 
           {/* F3（SPEC §3.1 裁决 A）：降级条挂在内容区顶层——分类流上方、Bento 网格之外，
               两种模式（workbench / 常规）都能看到。不承诺「立即恢复」，只给重试入口。 */}
@@ -2278,19 +2188,10 @@ export function NavigationContent({
                         toggleSelectOne={toggleSelectOne}
                         cardsPerGroup={0}
                         showCompleteContent
-                        decisionFilters={decisionFilters}
                         initialSelectedSubCatId={focusedSubCategoryId}
                         onSubCategoryChange={handleFocusedSubCategoryChange}
                         dialDigitById={mounted ? dialMap.digitById : undefined}
                         siteTitleById={siteTitleById}
-                        onRequestFullCategory={
-                          isCategoryPartial(focusedCategory)
-                            ? () => void loadCategory(focusedCategory.id)
-                            : undefined
-                        }
-                        isLoadingFullCategory={
-                          isCategoryPartial(focusedCategory) && loadingCategoryIds.has(focusedCategory.id)
-                        }
                       />
                     </div>
                   )
@@ -2367,7 +2268,7 @@ export function NavigationContent({
                               ? '高频速览坞'
                               : selectedBentoBlock.type === 'hotlist'
                                 ? '全站热榜精选'
-                                : categoryTitleMap[selectedBentoBlock.id] || selectedBentoBlock.id
+                                : (Object.hasOwn(categoryTitleMap, selectedBentoBlock.id) ? categoryTitleMap[selectedBentoBlock.id] : undefined) || selectedBentoBlock.id
                         }
                         breakpoint={activeBentoBreakpoint}
                         canDelete={selectedBentoBlock.type !== 'search'}
@@ -2381,7 +2282,7 @@ export function NavigationContent({
                         }}
                         onTrash={() => {
                           const label =
-                            categoryTitleMap[selectedBentoBlock.id] || selectedBentoBlock.id
+                            (Object.hasOwn(categoryTitleMap, selectedBentoBlock.id) ? categoryTitleMap[selectedBentoBlock.id] : undefined) || selectedBentoBlock.id
                           trashWorkspaceBlock(selectedBentoBlock.id, label, availableWorkspaceBlocks)
                           if (
                             selectedBentoBlock.type === 'category' ||
@@ -2447,17 +2348,17 @@ export function NavigationContent({
               <span id="home-directory-title" className="text-xs font-semibold text-foreground">
                 站内目录
               </span>
-              <Link href="/category" prefetch={false} className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/category" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 全部分类
               </Link>
-              <Link href="/sites" prefetch={false} className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/sites" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 全部站点
               </Link>
-              <Link href="/tags" prefetch={false} className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
+              <Link href="/tags" className="inline-flex items-center min-h-6 py-0.5 px-1.5 rounded-md text-xs text-link hover:bg-primary/5 hover:underline transition-colors">
                 按标签浏览
               </Link>
               {directoryLinks.length > 0 && (
-                <DirectoryPillToolbar links={directoryLinks} counts={treeSiteCounts} />
+                <DirectoryPillToolbar links={directoryLinks} counts={pillCounts} />
               )}
             </div>
           </nav>
@@ -2547,7 +2448,7 @@ export function NavigationContent({
               })
               if (ok) {
                 toast({
-                  title: `🔄 已将 ${siteIds.length} 张卡片移至「${categoryTitleMap[targetCategoryId] || targetCategoryId}」`,
+                  title: `🔄 已将 ${siteIds.length} 张卡片移至「${(Object.hasOwn(categoryTitleMap, targetCategoryId) ? categoryTitleMap[targetCategoryId] : undefined) || targetCategoryId}」`,
                   description: '按 Ctrl+Z 可一次性全部撤回',
                 })
               }
@@ -2556,7 +2457,7 @@ export function NavigationContent({
               const curSelected = getHomeDiySelectionSnapshot().selectedItems
               const count = curSelected.length
               for (const sel of curSelected) {
-                const catLabel = categoryTitleMap[sel.blockId] || sel.blockId
+                const catLabel = (Object.hasOwn(categoryTitleMap, sel.blockId) ? categoryTitleMap[sel.blockId] : undefined) || sel.blockId
                 removeFeature({
                   id: `site:${sel.itemId}`,
                   level: 'L3_SITE',
@@ -2584,7 +2485,8 @@ export function NavigationContent({
         )}
 
         {/* 服务端渲染的「插件精选」区：位于主内容区底部、页脚之上，与主区左缘像素级对齐 */}
-        {!isEditingLayout && pluginSpotlight ? pluginSpotlight : null}
+        {/* 方案 C：首页去掉插件精选大区块，入口保留在 DIY 排版模式内 */}
+        {isEditingLayout ? <PluginSpotlightContent items={pluginItems} /> : null}
 
         {/* 页脚 */}
         {!isModuleHidden('mod:footer') && (
@@ -2626,7 +2528,7 @@ export function NavigationContent({
             categoryId={peek.categoryId}
             isPinnedInCategory={
               peek.categoryId
-                ? (pinnedSiteIdsByCategory[peek.categoryId] ?? []).includes(peek.item.id)
+                ? (Array.isArray(pinnedSiteIdsByCategory[peek.categoryId]) ? pinnedSiteIdsByCategory[peek.categoryId] : []).includes(peek.item.id)
                 : false
             }
             onTogglePinInCategory={
@@ -2683,15 +2585,7 @@ export function NavigationContent({
             onOpenChange={setTodayOpen}
             todayContent={<TodayZoneContent />}
             briefContent={<BriefStripContent />}
-            examContent={<ExamStripContent />}
-            handoffContent={
-              <>
-                <HandoffCardWithCloudContent />
-                <StreakBarContent />
-              </>
-            }
-            countdownLabel={todayBadge?.countdownLabel}
-            todayCount={todayBadge?.todayCount}
+            handoffContent={<HandoffCardWithCloudContent />}
             pinnedWidgetCount={pinnedMounted ? pinnedCornerWidgets.length : 0}
             defaultTab={todayTab}
           />

@@ -19,7 +19,7 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { MarketplaceLoadError } from '@/components/marketplace-load-error'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { applyMarketplaceListLoad, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
-import { fetchMyPlugins, type HubMyPluginStats, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchMyPlugins, type HubMyPluginStats, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 import { getIdentity } from '@/lib/identity'
 import {
@@ -259,7 +259,10 @@ export default function MyPluginsPage() {
         ) : (
           <div className="space-y-3">
             {list.items.map((plugin) => {
-              const meta = STATUS_META[plugin.status] ?? STATUS_META.pending
+              // 未知状态原样展示，不冒充「待审核」
+              const meta =
+                (Object.hasOwn(STATUS_META, plugin.status) ? STATUS_META[plugin.status] : undefined) ??
+                { label: plugin.status, className: 'text-muted-foreground border-border bg-muted/40', icon: Clock3 }
               const StatusIcon = meta.icon
               return (
                 <div

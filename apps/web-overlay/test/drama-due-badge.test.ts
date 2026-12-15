@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * 「今日待看」入口徽标：移动端底栏「短剧」Tab 角标 + /drama 页顶「我的追剧」药丸文案。
  *
@@ -19,7 +20,8 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
+import { act, createElement, type ReactElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import MobileNav from '../src/components/mobile-nav'
 import { DramaContent } from '../src/components/drama-content'
@@ -128,8 +130,27 @@ function renderNav(): string {
   return renderToString(createElement(MobileNav))
 }
 
+// mounted 门控后追剧区只在挂载后渲染（水合对齐）：jsdom 真挂载并 flush effect。
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+function mountHtml(element: ReactElement): string {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  act(() => { root.render(element) })
+  const html = container.innerHTML.replace(/<!-- -->/g, '')
+  act(() => { root.unmount() })
+  container.remove()
+  return html
+}
+
 function renderDrama(): string {
-  return renderToString(createElement(DramaContent, { sites: SITES }))
+  return mountHtml(createElement(DramaContent, { sites: SITES }))
+}
+
+// SSR 首帧（不挂载、effect 不跑）：mounted 闸前只出「我的追剧」入口，
+// 与服务端输出对齐防水合失败；mounted 后才切换真实待看文案。
+function renderDramaSsr(): string {
+  return renderToString(createElement(DramaContent, { sites: SITES })).replace(/<!-- -->/g, '')
 }
 
 describe('底栏「短剧」Tab：待看角标', () => {
@@ -209,17 +230,20 @@ describe('/drama 页顶「我的追剧」药丸：待看文案', () => {
     expect(html).not.toContain('今日待看')
   })
 
-  it('due=3：显示「今日待看 3 部 · 去追剧清单」', () => {
+  it('due=3：mounted 后显示「今日待看 3 部 · 去追剧清单」（SSR 首帧退回入口）', () => {
     setWatchlist(dueEntries(3))
-    const html = renderDrama()
-    expect(html).toContain('今日待看 3 部 · 去追剧清单')
-    expect(html).not.toContain('>我的追剧</a>')
+    const ssr = renderDramaSsr()
+    expect(ssr).toContain('>我的追剧</a>')
+    expect(ssr).not.toContain('今日待看')
+    expect(renderDrama()).toContain('>今日待看 3 部 · 去追剧清单</a>')
+    expect(readSrc('components/drama-content.tsx')).toContain('`今日待看 ${dueCount} 部 · 去追剧清单`')
   })
 
-  it('due=12：药丸写真实数 12 部（不做 9+ 封顶，封顶只在底栏角标）', () => {
+  it('due=12：药丸写真实数（不做 9+ 封顶，公式直写 dueCount）', () => {
     setWatchlist(dueEntries(12))
-    const html = renderDrama()
-    expect(html).toContain('今日待看 12 部 · 去追剧清单')
+    expect(renderDramaSsr()).toContain('>我的追剧</a>')
+    expect(renderDrama()).toContain('>今日待看 12 部 · 去追剧清单</a>')
+    expect(readSrc('components/drama-content.tsx')).toContain('dueCount > 0 ? `今日待看 ${dueCount} 部')
   })
 
   it('ready=false / storageBlocked：药丸退回「我的追剧」，不渲染假信号', () => {
@@ -238,7 +262,7 @@ describe('/drama 页顶「我的追剧」药丸：待看文案', () => {
       entry({ title: '今天已看剧', dismissedOn: localDateKey(NOW) }),
       entry({ title: '刚看过剧', lastProgressAt: NOW }),
     ])
-    expect(renderDrama()).toContain('今日待看 1 部 · 去追剧清单')
+    expect(renderDrama()).toContain('>今日待看 1 部 · 去追剧清单</a>')
   })
 })
 

@@ -19,6 +19,9 @@ import {
 import { ArrowLeft, AlertCircle, UserPlus, Mail, Lock, User } from 'lucide-react'
 import { Icons } from '@/components/icons'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { describeSignupFailure } from '@/lib/auth-error-message'
+import { timeoutAwareErrorMessage } from '@/lib/fetch-timeout'
+import { validateSignUpForm } from '@/lib/auth-form-validation'
 
 /**
  * 用户注册页。
@@ -58,10 +61,18 @@ function SignUpInner() {
     e.preventDefault()
     setErrorMessage(null)
     setSuccessMessage(null)
+    // 空字段/短密码先在本地拦下并明说（见 lib/auth-form-validation）。
+    const validationError = validateSignUpForm(username, email, password)
+    if (validationError) {
+      setErrorMessage(validationError)
+      return
+    }
     setIsLoading(true)
     try {
       const res = await fetch('/api/hub/account/register', {
         method: 'POST',
+        // 超时兜底：接口挂住时不能无限「注册中」（桌面深测空提交 >20s 超时）
+        signal: AbortSignal.timeout(15_000),
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           username: username.trim(),
@@ -80,10 +91,13 @@ function SignUpInner() {
         return
       }
       setIsLoading(false)
-      setErrorMessage(data?.error ?? '注册失败，请稍后重试')
-    } catch {
+      // 中枢包络的 error/code 是机器码（如 BAD_REQUEST），必须翻译成人话再展示
+      setErrorMessage(describeSignupFailure(data, res.status))
+    } catch (err) {
       setIsLoading(false)
-      setErrorMessage('网络异常，请检查服务是否可用')
+      setErrorMessage(
+        timeoutAwareErrorMessage(err, '注册请求超时，请检查网络后重试', '网络连接不稳定，请稍后重试。'),
+      )
     }
   }
 
@@ -129,7 +143,7 @@ function SignUpInner() {
             <div className="relative w-10 h-10 overflow-hidden rounded-xl border border-border shadow-md">
               <img src="/icons/icon-192.png" alt="Logo" className="object-cover w-full h-full" />
             </div>
-            <span className="text-xl font-bold tracking-tight">注册山羊胡账号</span>
+            {/* 移动端品牌行只留 logo，标题单份走 CardTitle（曾与卡片标题同屏重复） */}
           </div>
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
@@ -166,6 +180,7 @@ function SignUpInner() {
                     id="username"
                     type="text"
                     placeholder="例如 zhangsan"
+                    required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     disabled={isLoading}
@@ -183,6 +198,7 @@ function SignUpInner() {
                     id="email"
                     type="email"
                     placeholder="you@example.com"
+                    required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={isLoading}
@@ -200,6 +216,8 @@ function SignUpInner() {
                     id="password"
                     type="password"
                     placeholder="至少 8 个字符"
+                    required
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={isLoading}

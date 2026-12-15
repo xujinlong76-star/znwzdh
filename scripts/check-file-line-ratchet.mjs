@@ -18,7 +18,6 @@
  *
  * 作用域（只认源码事实源，生成物不算）：
  *   apps/{web-overlay,api,mcp}/src、packages/<pkg>/src、scripts/ 顶层、
- *   extensions/ 下的 .ts/.tsx/.mts/.mjs/.js/.cjs；
  *   排除 *.test.* / *.spec.*（测试文件合法地长）、*.generated.ts、
  *   *.d.ts、apps/web（vendor+镜像生成物，事实源是 overlay）。
  *
@@ -90,7 +89,6 @@ export function inScope(relPath) {
   if (/^apps\/(web-overlay|api|mcp)\/src\//.test(p)) return true;
   if (/^packages\/[^/]+\/src\//.test(p)) return true;
   if (/^scripts\/[^/]+$/.test(p)) return true;
-  if (p.startsWith("extensions/")) return true;
   return false;
 }
 

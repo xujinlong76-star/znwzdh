@@ -7,6 +7,11 @@ import {
   type Site,
   type SiteStatus,
   CONTROLLED_FACETS,
+  FACET_MISSING_LABEL,
+  FACET_MISSING_LABEL_EN,
+  FACET_MISSING_VALUE,
+  FACET_UNKNOWN_VALUE,
+  isFacetMissingBucketValue,
   type FacetGroupSummary,
   type FacetOptionCount,
   type SiteOfflineArchive,
@@ -74,7 +79,7 @@ export function siteKeysetValues(site: Site): [number, number, number, string] {
  * @returns 未删除的站点列表
  */
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (popularity_score,sort,trend_score,id) 的全序谓词
-export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
+export async function listSites(repo: Repository, filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined; includeFacets?: boolean | undefined} = {}): Promise<Site[]> {
   // Keyset 游标（M12）：传了 cursor 就走 WHERE (sort,weight,trend_score,id) > (?,...)
 
   // 的谓词，不再用 OFFSET 扫过前面的页；offset 此时被忽略（两者混用语义不清）。
@@ -131,7 +136,9 @@ export async function listSites(repo: Repository, filter: { categoryId?: string 
       sqlText,
       keyset ? [...baseParams, ...keyset.params, limit] : [...baseParams, limit, offset],
     );
-    return hydrateSites(repo, rows);
+    // includeFacets:false 省掉分面聚合查询（与 listAllSites 同口径）：不读分面的
+    // 调用方（如星图）不该为每行分面聚合付同步查询的钱。
+    return hydrateSites(repo, rows, { facets: filter.includeFacets });
   }
 
   // 回退路径（仅当集合谓词探测失败：老 SQLite 没有 JSON1）：候选 id 装不进
@@ -191,6 +198,42 @@ export async function listSites(repo: Repository, filter: { categoryId?: string 
   return pageIds
     .map((id) => siteMap.get(id))
     .filter((s): s is Site => Boolean(s));
+}
+
+/** 重复检测的最小输入行（与 graph 路由的 DuplicateInputSite 同形） */
+export interface SiteDuplicateInput {
+  id: string;
+  url: string;
+  title: string;
+  categoryId: string;
+}
+
+/**
+ * 重复站点扫描的瘦身取数：只取 id/url/title/category_id 四列，一条语句。
+ *
+ * 为什么单独开：/api/sites/duplicates 是 scope=public 的匿名可达端点，原先走
+ * listSites 全量水合——每行还要付标签+分面两条聚合查询与 rowToSite 的
+ * metadata 解析，而重复比对只用四列。1000 站时这是纯浪费的同步 DB 往返，
+ * 在磁盘/CPU 争抢下会把单次请求拖过超时（graph-archive-api 偶发 30s 超时
+ * 即此形态）。排序键与 listSites 逐字一致（popularity>sort>trend>id），
+ * 因为 analyzeDuplicates 的配对输出顺序按输入下标定序，换序即换契约。
+ * status 固定 active、deleted_at IS NULL、limit 钳制 1..1000，与原调用
+ * listSites({limit:1000, status:"active"}) 的扫描口径等价。
+ */
+export async function listSiteDuplicateInputs(repo: Repository, limit = 1000): Promise<SiteDuplicateInput[]> {
+  const clamped = Math.min(Math.max(Math.floor(limit) || 1, 1), 1000);
+  const rows = await repo.raw(
+    "SELECT s.id AS id, s.url AS url, s.title AS title, s.category_id AS category_id FROM sites s" +
+      " WHERE s.deleted_at IS NULL AND s.status = 'active'" +
+      " ORDER BY s.popularity_score DESC, s.sort ASC, s.trend_score DESC, s.id ASC LIMIT ?",
+    [clamped],
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    url: String(r.url),
+    title: String(r.title ?? ""),
+    categoryId: String(r.category_id ?? ""),
+  }));
 }
 
 /**
@@ -1373,14 +1416,15 @@ export async function reorderSites(repo: Repository, order: Array<{ id: string; 
 }
 
 // 标签与分面维护实现已抽到 site-tags-facets.ts（ARCH-07 冻结止血），此处转出保持 sitesRepo 命名空间不变。
-export { fillSiteFacetIfAbsent, getSiteFacets, setSiteFacets, setSiteTags, upsertTag } from "./site-tags-facets.ts";
+export { fillSiteFacetIfAbsent, fillSiteFacetsIfAbsent, getSiteFacets, setSiteFacets, setSiteTags, upsertTag } from "./site-tags-facets.ts";
 
 /**
  * 站点在本分类公开列表中的名次（详情页决策数据 U-4/U-8）。
  *
  * 口径与用户所见列表逐字一致：listSites 的 ORDER BY
  * （sort ASC, weight DESC, trend_score DESC, id ASC；weight 恒 0 仍入键，
- * 保证与列表全序同构），集合 = 同分类、未软删、status='active'。
+ * 保证与列表全序同构），集合 = 同分类、未软删、status='active'、enabled
+ * （公开可见口径，与探索区热度名次的集合一致）。
  * pending/archived 是编辑中间态，不进公开列表，自然也不占名次。
  * 名次 = 严格排在它前面的行数 + 1；total = 同集合行数。
  * 站点不在集合内（非 active/已删/无分类）返回 null，调用方明说无名次。
@@ -1397,7 +1441,8 @@ export async function categoryRankOf(
       " SUM(CASE WHEN (sort < ?)" +
       " OR (sort = ? AND trend_score > ?)" +
       " OR (sort = ? AND trend_score = ? AND id < ?) THEN 1 ELSE 0 END) AS before_count" +
-      " FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active'",
+      " FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active' AND enabled = " +
+        repo.enabledLiteral,
     [site.sort, site.sort, trend, site.sort, trend, site.id, categoryId],
   );
   const row = (rows as Array<{ total: unknown; before_count: unknown }>)[0];
@@ -1413,7 +1458,7 @@ const RANK_ORDER_SQL = "sort ASC, weight DESC, trend_score DESC, id ASC";
 /**
  * 批量分类名次（卡片信号回填）：按分类分组、每分类一条有序 id 查询，
  * 名次 = 在公开列表全序中的位置（与 categoryRankOf 同口径：集合 =
- * 同分类、未软删、status='active'）。不在集合内的站点回 null。
+ * 同分类、未软删、status='active'、enabled）。不在集合内的站点回 null。
  */
 export async function categoryRanksOf(
   repo: Repository,
@@ -1434,7 +1479,9 @@ export async function categoryRanksOf(
   await Promise.all(
     [...byCategory.entries()].map(async ([categoryId, ids]) => {
       const rows = await repo.raw(
-        "SELECT id FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active' ORDER BY " +
+        "SELECT id FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active' AND enabled = " +
+          repo.enabledLiteral +
+          " ORDER BY " +
           RANK_ORDER_SQL,
         [categoryId],
       );
@@ -1472,26 +1519,54 @@ export async function filterSiteIdsByFacets(
   const perCondition = await Promise.all(
     conditions.map(async ({ key, vals }) => {
       const sites = new Set<string>();
-      // 主路径：整片值绑成一个参数（json_each / ANY），一条语句查完。
-      // facet_value 是「分面取值」，热门值能覆盖上千行——与 s.id 同一预算风险。
-      const pred = await repo.collectionIn("facet_value", vals);
-      if (pred) {
-        const rows = (await repo.raw(
-          `SELECT DISTINCT site_id FROM site_facets WHERE facet_key = ? AND ${pred.sql}`,
-          [key, ...pred.params],
-        )) as Array<{ site_id: unknown }>;
-        for (const r of rows) sites.add(String(r.site_id));
-        return sites;
+      const explicitVals = vals.filter((v) => !isFacetMissingBucketValue(v));
+      const wantsMissing = vals.some((v) => isFacetMissingBucketValue(v));
+
+      if (explicitVals.length > 0) {
+        // 主路径：整片值绑成一个参数（json_each / ANY），一条语句查完。
+        // facet_value 是「分面取值」，热门值能覆盖上千行——与 s.id 同一预算风险。
+        const pred = await repo.collectionIn("facet_value", explicitVals);
+        if (pred) {
+          const rows = (await repo.raw(
+            `SELECT DISTINCT site_id FROM site_facets WHERE facet_key = ? AND ${pred.sql}`,
+            [key, ...pred.params],
+          )) as Array<{ site_id: unknown }>;
+          for (const r of rows) sites.add(String(r.site_id));
+        } else {
+          // 回退路径：仅 JSON1 探测失败（老 SQLite 构建）时走，分片 + 并集归并。
+          for (const part of chunkList(explicitVals)) {
+            const placeholders = part.map(() => "?").join(", ");
+            const rows = (await repo.raw(
+              `SELECT DISTINCT site_id FROM site_facets WHERE facet_key = ? AND facet_value IN (${placeholders})`,
+              [key, ...part],
+            )) as Array<{ site_id: unknown }>;
+            for (const r of rows) sites.add(String(r.site_id));
+          }
+        }
       }
-      // 回退路径：仅 JSON1 探测失败（老 SQLite 构建）时走，分片 + 并集归并。
-      for (const part of chunkList(vals)) {
-        const placeholders = part.map(() => "?").join(", ");
-        const rows = (await repo.raw(
-          `SELECT DISTINCT site_id FROM site_facets WHERE facet_key = ? AND facet_value IN (${placeholders})`,
-          [key, ...part],
+
+      if (wantsMissing) {
+        // A-13 未标注桶 = 显式 unknown/__missing 行 ∪ 该分面下无任何行的站点。
+        // 与同键显式值取并集（键内 OR），跨键仍在下方取交集。
+        const markedRows = (await repo.raw(
+          `SELECT DISTINCT site_id FROM site_facets
+            WHERE facet_key = ? AND LOWER(facet_value) IN (?, ?)`,
+          [key, FACET_UNKNOWN_VALUE, FACET_MISSING_VALUE],
         )) as Array<{ site_id: unknown }>;
-        for (const r of rows) sites.add(String(r.site_id));
+        for (const r of markedRows) sites.add(String(r.site_id));
+
+        const missingRows = (await repo.raw(
+          `SELECT s.id AS site_id FROM sites s
+            WHERE s.deleted_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM site_facets sf
+                 WHERE sf.site_id = s.id AND sf.facet_key = ?
+              )`,
+          [key],
+        )) as Array<{ site_id: unknown }>;
+        for (const r of missingRows) sites.add(String(r.site_id));
       }
+
       return sites;
     }),
   );
@@ -1545,14 +1620,16 @@ export async function listFacetsSummary(
     wheres.push(`(${conds.join(" OR ")})`);
   }
 
+  const whereSql = wheres.join(" AND ");
   const sqlText = `
-    SELECT sf.facet_key, sf.facet_value, COUNT(DISTINCT s.id) AS cnt
+    SELECT LOWER(sf.facet_key) AS facet_key, LOWER(sf.facet_value) AS facet_value,
+           COUNT(DISTINCT s.id) AS cnt
       FROM site_facets sf
       JOIN sites s ON s.id = sf.site_id
       ${tagJoin}
-     WHERE ${wheres.join(" AND ")}
-     GROUP BY sf.facet_key, sf.facet_value
-     ORDER BY sf.facet_key ASC, cnt DESC
+     WHERE ${whereSql}
+     GROUP BY LOWER(sf.facet_key), LOWER(sf.facet_value)
+     ORDER BY facet_key ASC, cnt DESC
   `;
 
   const rows = await repo.raw(sqlText, params) as Array<{ facet_key: string; facet_value: string; cnt: number | string }>;
@@ -1565,30 +1642,66 @@ export async function listFacetsSummary(
     countMap.get(k)!.set(v, c);
   }
 
+  // A-13：分面计数必须能对齐同一过滤口径下的站点总数。此前只统计
+  // site_facets 已有行，无行站点在每个分面里都消失（4574/6640）。
+  // total = 同口径 eligible 站点数；covered = 至少有一个确定值
+  // （非 unknown/__missing）的站点数；missing = total - covered。
+  const totalRows = (await repo.raw(
+    `SELECT COUNT(DISTINCT s.id) AS cnt FROM sites s ${tagJoin} WHERE ${whereSql}`,
+    params,
+  )) as Array<{ cnt: number | string }>;
+  const totalSites = Number(totalRows[0]?.cnt ?? 0);
+
+  const coveredRows = (await repo.raw(
+    `SELECT LOWER(sf.facet_key) AS facet_key, COUNT(DISTINCT s.id) AS cnt
+       FROM site_facets sf
+       JOIN sites s ON s.id = sf.site_id
+       ${tagJoin}
+      WHERE ${whereSql}
+        AND LOWER(sf.facet_value) NOT IN (?, ?)
+      GROUP BY LOWER(sf.facet_key)`,
+    [...params, FACET_UNKNOWN_VALUE, FACET_MISSING_VALUE],
+  )) as Array<{ facet_key: string; cnt: number | string }>;
+  const coveredByKey = new Map<string, number>();
+  for (const r of coveredRows) {
+    coveredByKey.set(String(r.facet_key).toLowerCase(), Number(r.cnt ?? 0));
+  }
+  const missingOptionFor = (key: string): FacetOptionCount => ({
+    value: FACET_MISSING_VALUE,
+    label: FACET_MISSING_LABEL,
+    labelEn: FACET_MISSING_LABEL_EN,
+    count: Math.max(0, totalSites - (coveredByKey.get(key) ?? 0)),
+  });
+
   const result: FacetGroupSummary[] = [];
 
   // 1. 遍历标准受控分面
   for (const def of CONTROLLED_FACETS) {
     const counts = countMap.get(def.key) ?? new Map();
-    const options: FacetOptionCount[] = def.options.map((opt) => ({
-      value: opt.value,
-      label: opt.label,
-      labelEn: opt.labelEn,
-      count: counts.get(opt.value) ?? 0,
-    }));
+    const options: FacetOptionCount[] = def.options
+      .filter((opt) => !isFacetMissingBucketValue(opt.value))
+      .map((opt) => ({
+        value: opt.value,
+        label: opt.label,
+        labelEn: opt.labelEn,
+        count: counts.get(opt.value) ?? 0,
+      }));
 
-    // 收集非受控自定候选值（如有）
+    // 收集非受控自定候选值（如有）；unknown/__missing 已并入未标注桶，不再单列。
     for (const [val, cnt] of counts.entries()) {
+      if (isFacetMissingBucketValue(val)) continue;
       if (!def.options.some((o) => o.value === val)) {
         options.push({ value: val, label: val, count: cnt });
       }
     }
+    options.push(missingOptionFor(def.key));
 
     result.push({
       key: def.key,
       label: def.label,
       labelEn: def.labelEn,
       description: def.description,
+      multiselect: def.multiselect ?? false,
       options,
     });
   }
@@ -1598,11 +1711,14 @@ export async function listFacetsSummary(
     if (CONTROLLED_FACETS.some((def) => def.key === k)) continue;
     const options: FacetOptionCount[] = [];
     for (const [val, cnt] of counts.entries()) {
+      if (isFacetMissingBucketValue(val)) continue;
       options.push({ value: val, label: val, count: cnt });
     }
+    options.push(missingOptionFor(k));
     result.push({
       key: k,
       label: k,
+      multiselect: false,
       options,
     });
   }

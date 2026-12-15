@@ -37,7 +37,10 @@ describe('收录反馈页守卫', () => {
   it('身份头：hub 代理不读 anon cookie，必须显式带 getIdentity()+anonHeaders', () => {
     expect(view).toContain('getIdentity()')
     expect(view).toContain('anonHeaders(identity)')
-    expect(view).toMatch(/fetch\('\/api\/hub\/submissions\/feedback', \{ headers: anonHeaders\(identity\) \}\)/)
+    // 超时兜底（桌面深测 G 线）：fetch 必须带 AbortSignal.timeout，中枢挂住不能无限转圈
+    expect(view).toMatch(
+      /fetch\('\/api\/hub\/submissions\/feedback', \{\s+headers: anonHeaders\(identity\),\s+signal: AbortSignal\.timeout\(10_000\),\s+\}\)/,
+    )
   })
 
   it('并发与错误纪律：请求序号丢弃旧响应，失败清旧数据避免过期汇报', () => {
@@ -45,7 +48,11 @@ describe('收录反馈页守卫', () => {
     expect(view).toMatch(/seq !== requestSeqRef\.current\) return/)
     // 失败分支清空 items（两处：res 非 ok 与 catch）
     expect(view).toMatch(/setItems\(null\)[^]*setError\(data\?\.message/)
-    expect(view).toMatch(/setItems\(null\)[^]*setError\('中枢暂不可用/)
+    // catch 分支同样清旧数据，且超时与中枢不可用分开文案（判定在 lib/fetch-timeout）
+    expect(view).toMatch(
+      /setItems\(null\)[^]*setError\(\s+timeoutAwareErrorMessage\(err, '收录反馈拉取超时，请稍后重试', '中枢暂不可用，请稍后重试'\),\s+\)/,
+    )
+    expect(view).toContain("import { timeoutAwareErrorMessage } from '@/lib/fetch-timeout'")
   })
 
   it('焦点自动刷新：切回标签页自动拉最新，隐藏方向不空请求', () => {

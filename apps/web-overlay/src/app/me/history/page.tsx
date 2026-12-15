@@ -18,20 +18,17 @@ import { copyText } from '@/lib/clipboard'
 import { CenterPageHeader } from '@/components/user-center/center-page-header'
 import { HandoffCardWithCloud } from '@/components/handoff-card-with-cloud'
 import { SectionState } from '@/components/user-center/section-state'
-import { fetchVisitsPage, clearProfileSignals, type HubVisitItem } from '@/lib/navhub-api'
+import { fetchVisitsPage, clearProfileSignals, type HubVisitItem } from '@/lib/navhub-api/history'
 import { safeHref } from '@/lib/safe-url'
-import {
-  batchCleanZeroResultSearchHistory,
-  clearCloudSearchHistory,
-  deleteSearchHistoryItem,
-  fetchSearchHistoryPage,
-  type HubSearchHistoryItem,
-} from '@/lib/navhub-api'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
+import { batchCleanZeroResultSearchHistory, clearCloudSearchHistory, deleteSearchHistoryItem, fetchSearchHistoryPage, type HubSearchHistoryItem } from '@/lib/navhub-api/history'
 import {
   clearSearchHistorySnapshot,
   SEARCH_HISTORY_SNAPSHOT_KEY,
 } from '@/lib/recent-search'
 import { ArrowUpRight, Copy, Filter, History, Loader2, Search, Sparkles, Trash2 } from 'lucide-react'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 type ViewState = 'loading' | 'ready' | 'error' | 'no-identity'
 type ResultFilterMode = 'all' | 'with-results' | 'zero-results'
@@ -45,7 +42,7 @@ const HISTORY_SNAPSHOT_MAX = 20
 // 写搜索历史离线快照到 localStorage（断网时仍可展示）。
 function writeHistorySnapshot(items: HubSearchHistoryItem[]): void {
   try {
-    window.localStorage.setItem(
+    writeRaw(
       SEARCH_HISTORY_SNAPSHOT_KEY,
       JSON.stringify({ at: Date.now(), items: items.slice(0, HISTORY_SNAPSHOT_MAX) }),
     )
@@ -57,7 +54,7 @@ function writeHistorySnapshot(items: HubSearchHistoryItem[]): void {
 // 读搜索历史离线快照：缺失或格式不对返回 null。
 function readHistorySnapshot(): { at: number; items: HubSearchHistoryItem[] } | null {
   try {
-    const raw = window.localStorage.getItem(SEARCH_HISTORY_SNAPSHOT_KEY)
+    const raw = readRaw(SEARCH_HISTORY_SNAPSHOT_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as { at?: number; items?: HubSearchHistoryItem[] }
     if (!Array.isArray(parsed.items) || typeof parsed.at !== 'number') return null
@@ -567,15 +564,9 @@ export default function SearchHistoryPage() {
                       <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-3">
                         <div className="min-w-0 flex-1">
                           {v.site ? (
-                            <a
-                              href={safeHref(v.site.url)}
-                              target="_blank"
-                              rel="noopener noreferrer nofollow"
-                              className="block truncate text-xs font-medium hover:text-primary hover:underline"
-                              title={v.site.title}
-                            >
+                            <SiteOutboundLink siteId={v.siteId} title={v.site.title} href={safeHref(v.site.url)} className="block truncate text-xs font-medium hover:text-primary hover:underline" rel="noopener noreferrer nofollow" linkTitle={v.site.title}>
                               {v.site.title}
-                            </a>
+                            </SiteOutboundLink>
                           ) : (
                             <span className="block truncate text-xs font-medium text-muted-foreground" title="站点已不在库">
                               （站点已不在中枢）

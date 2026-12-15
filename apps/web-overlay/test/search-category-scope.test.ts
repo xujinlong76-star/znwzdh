@@ -13,6 +13,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ResultRow, PluginSection } from '../src/app/search/search-results'
 import { searchHref } from '../src/lib/search-page'
+import { SearchFacetBar, type FacetGroup } from '../src/components/search-facet-bar'
 import type { HubPluginSearchResponse, HubSearchHit, HubSite } from '../src/lib/navhub-api'
 
 // mock 卫生兜底：本文件有跨模块 vi.mock，isolate:false 下同 worker 的
@@ -258,5 +259,69 @@ describe('U-190：分面 Link 不再误挂 aria-pressed（链接不是开关）'
   it('分面选项 Link 无 aria-pressed，选中态改用 aria-current', () => {
     expect(src).not.toContain('aria-pressed')
     expect(src).toContain('aria-current={active ? true : undefined}')
+  })
+})
+
+describe('桌面深测 G 线：分面零计数隐藏 + 全站分布标注（真渲染）', () => {
+  const groups: FacetGroup[] = [
+    {
+      key: 'pricing',
+      label: '付费模式组',
+      options: [
+        { value: 'free', label: '免费档选项', count: 5 },
+        { value: 'paid', label: '付费档选项', count: 0 },
+      ],
+    },
+    {
+      key: 'platform',
+      label: '运行平台组',
+      multiselect: true,
+      options: [
+        { value: 'web', label: 'Web选项', count: 0 },
+        { value: 'linux', label: 'Linux选项', count: 3 },
+      ],
+    },
+    {
+      key: 'scene',
+      label: '使用场景组',
+      options: [{ value: 'watch-drama', label: '追剧选项', count: 0 }],
+    },
+  ]
+
+  it('零计数选项隐藏、已选中的零计数保留、全零组整组不渲染', () => {
+    const html = renderToStaticMarkup(
+      createElement(SearchFacetBar, {
+        groups,
+        q: 'ai',
+        tag: null,
+        category: null,
+        selected: { platform: ['web'] },
+      }),
+    )
+    expect(html).toContain('免费档选项')
+    expect(html).not.toContain('付费档选项')
+    // 已生效筛选必须可见可清，哪怕当前分布计数为 0
+    expect(html).toContain('Web选项')
+    expect(html).toContain('Linux选项')
+    expect(html).not.toContain('使用场景组')
+    expect(html).not.toContain('追剧选项')
+    expect(html).toContain('已选 1')
+  })
+
+  it('带 q/tag 时标注计数为全站分布，无查询词时不标注', () => {
+    const withQ = renderToStaticMarkup(
+      createElement(SearchFacetBar, { groups, q: 'ai', tag: null, category: null, selected: {} }),
+    )
+    expect(withQ).toContain('计数为全站分布')
+    const withTag = renderToStaticMarkup(
+      createElement(SearchFacetBar, { groups, q: '', tag: '工具', category: null, selected: {} }),
+    )
+    expect(withTag).toContain('计数为全站分布')
+    const plain = renderToStaticMarkup(
+      createElement(SearchFacetBar, { groups, q: '', tag: null, category: null, selected: {} }),
+    )
+    expect(plain).not.toContain('计数为全站分布')
+    // 无已选时零计数 Web 选项同样隐藏（与已选保留互为对照）
+    expect(plain).not.toContain('Web选项')
   })
 })

@@ -114,7 +114,8 @@ export async function resolveSceneGroups(ctx: AppContext, scene: ScenePack): Pro
           if (sites.length >= SCENE_STEP_SITE_LIMIT) break;
           const list = gated[qi]!;
           while (pointers[qi]! < list.length) {
-            const s = list[pointers[qi]!++]!;
+            const s = list[pointers[qi]!]!;
+            pointers.splice(qi, 1, pointers[qi]! + 1);
             if (take(s)) { progressed = true; break; }
           }
         }

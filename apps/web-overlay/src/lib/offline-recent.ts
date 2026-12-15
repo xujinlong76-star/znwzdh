@@ -1,4 +1,6 @@
 'use client'
+import { hasBrowserStorage, readRaw, removeRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+
 
 /**
  * 离线「最近访问」快照（P2-3 第一块）。
@@ -29,6 +31,13 @@ export interface RecentVisit {
   visitedAt: number
   /** 本机累计点击次数。旧数据缺失时按 1 计，不做迁移。 */
   count?: number
+}
+
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
 }
 
 export const OFFLINE_RECENT_LIMIT = 50
@@ -70,8 +79,8 @@ export const VISIT_COUNTS_UPDATED_EVENT = 'navhub:visit-counts-updated'
  */
 export function readVisitStats(): VisitStatsMap {
   try {
-    if (typeof localStorage === 'undefined') return {}
-    const raw = localStorage.getItem(VISIT_COUNTS_KEY)
+    if (!hasBrowserStorage()) return {}
+    const raw = readRaw(VISIT_COUNTS_KEY)
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
@@ -82,10 +91,13 @@ export function readVisitStats(): VisitStatsMap {
       const count = record.count
       if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) continue
       const lastVisitedAt = record.lastVisitedAt
-      stats[siteId] =
+      setOwnRecordValue(
+        stats,
+        siteId,
         typeof lastVisitedAt === 'number' && Number.isFinite(lastVisitedAt)
           ? { count, lastVisitedAt }
-          : { count }
+          : { count },
+      )
     }
     return stats
   } catch {
@@ -96,10 +108,10 @@ export function readVisitStats(): VisitStatsMap {
 /** 同步累加一次点击计数（永不抛错；存储不可用即跳过，不阻断主流程）。 */
 export function bumpVisitCount(siteId: string): void {
   try {
-    if (typeof localStorage === 'undefined') return
+    if (!hasBrowserStorage()) return
     let stats: VisitStatsMap = {}
     try {
-      const raw = localStorage.getItem(VISIT_COUNTS_KEY)
+      const raw = readRaw(VISIT_COUNTS_KEY)
       if (raw) {
         const parsed = JSON.parse(raw)
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) stats = parsed
@@ -107,9 +119,9 @@ export function bumpVisitCount(siteId: string): void {
     } catch {
       stats = {}
     }
-    const prev = stats[siteId]
-    stats[siteId] = { count: (prev?.count ?? 0) + 1, lastVisitedAt: Date.now() }
-    localStorage.setItem(VISIT_COUNTS_KEY, JSON.stringify(stats))
+    const prev = Object.hasOwn(stats, siteId) ? stats[siteId] : undefined
+    setOwnRecordValue(stats as Record<string, { count: number; lastVisitedAt?: number }>, siteId, { count: (prev?.count ?? 0) + 1, lastVisitedAt: Date.now() })
+    writeRaw(VISIT_COUNTS_KEY, JSON.stringify(stats))
     try {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event(VISIT_COUNTS_UPDATED_EVENT))
@@ -278,8 +290,8 @@ export function sortItemsByVisitFrequency<T extends { id: string }>(
  */
 export function readVisitCounts(): Record<string, VisitStats> {
   try {
-    if (typeof localStorage === 'undefined') return {}
-    const raw = localStorage.getItem(VISIT_COUNTS_KEY)
+    if (!hasBrowserStorage()) return {}
+    const raw = readRaw(VISIT_COUNTS_KEY)
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
@@ -372,7 +384,7 @@ function openDb(): Promise<IDBDatabase | null> {
 // 从 localStorage 读最近访问列表：解析失败返回空列表，上限 OFFLINE_RECENT_LIMIT 条
 function readFromLs(): RecentVisit[] {
   try {
-    const raw = localStorage.getItem(LS_KEY)
+    const raw = readRaw(LS_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? (parsed as RecentVisit[]).slice(0, OFFLINE_RECENT_LIMIT) : []
@@ -384,7 +396,7 @@ function readFromLs(): RecentVisit[] {
 // 写最近访问列表到 localStorage：截断到上限，写失败返回 false
 function writeToLs(list: RecentVisit[]): boolean {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify(list.slice(0, OFFLINE_RECENT_LIMIT)))
+    writeRawOrThrow(LS_KEY, JSON.stringify(list.slice(0, OFFLINE_RECENT_LIMIT)))
     return true
   } catch {
     return false
@@ -467,7 +479,7 @@ export async function clearOfflineVisits(): Promise<void> {
   writeOutboxToLs([])
   // 频次键随快照一起清：用户点了「忘记」之后，调优也不该还记得
   try {
-    localStorage.removeItem(VISIT_COUNTS_KEY)
+    removeRaw(VISIT_COUNTS_KEY)
   } catch {
     // 存储不可用时无键可清
   }
@@ -494,7 +506,7 @@ let memoryOutbox: ClickOutboxEntry[] = []
 // 从 localStorage 读点击发件箱：解析失败返回空列表，上限 CLICK_OUTBOX_LIMIT 条
 function readOutboxFromLs(): ClickOutboxEntry[] {
   try {
-    const raw = localStorage.getItem(OUTBOX_LS_KEY)
+    const raw = readRaw(OUTBOX_LS_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? (parsed as ClickOutboxEntry[]).slice(0, CLICK_OUTBOX_LIMIT) : []
@@ -506,7 +518,7 @@ function readOutboxFromLs(): ClickOutboxEntry[] {
 // 写点击发件箱到 localStorage：截断到上限，写失败返回 false
 function writeOutboxToLs(list: ClickOutboxEntry[]): boolean {
   try {
-    localStorage.setItem(OUTBOX_LS_KEY, JSON.stringify(list.slice(0, CLICK_OUTBOX_LIMIT)))
+    writeRawOrThrow(OUTBOX_LS_KEY, JSON.stringify(list.slice(0, CLICK_OUTBOX_LIMIT)))
     return true
   } catch {
     return false

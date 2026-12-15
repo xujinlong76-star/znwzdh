@@ -1,3 +1,4 @@
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
 /**
  * 收藏归档：本机私有的一只「冷藏柜」。
  *
@@ -132,7 +133,7 @@ export function unarchiveItems(
 export function readArchivedFavorites(): ArchivedFavoriteItem[] {
   try {
     if (typeof window === 'undefined') return []
-    return parseArchived(window.localStorage.getItem(ARCHIVED_FAVORITES_KEY))
+    return parseArchived(readRaw(ARCHIVED_FAVORITES_KEY))
   } catch {
     return []
   }
@@ -142,7 +143,7 @@ export function readArchivedFavorites(): ArchivedFavoriteItem[] {
 export function writeArchivedFavorites(items: ArchivedFavoriteItem[]): boolean {
   try {
     if (typeof window === 'undefined') return false
-    window.localStorage.setItem(ARCHIVED_FAVORITES_KEY, serializeArchived(items))
+    writeRawOrThrow(ARCHIVED_FAVORITES_KEY, serializeArchived(items))
     return true
   } catch {
     return false

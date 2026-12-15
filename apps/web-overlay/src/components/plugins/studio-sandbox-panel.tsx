@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { deriveSitePackCategories } from '@/lib/plugins/studio-derived'
 import type { PluginManifest, SearchPackPayload, SitePackPayload, ThemePayload, WorkspacePresetPayload } from '@/lib/plugins/plugin-manifest'
-
+import { isValidThemeTokenValue, type PluginManifest, type SearchPackPayload, type SitePackPayload, type ThemePayload, type WorkspacePresetPayload } from '@/lib/plugins/plugin-manifest'
 interface StudioSandboxPanelProps {
   manifest: PluginManifest
   generating: boolean
@@ -250,7 +250,11 @@ export function StudioSandboxPanel(props: StudioSandboxPanelProps) {
                       </div>
                       <div
                         className="p-5 rounded-2xl border border-border bg-card space-y-4 transition-all duration-300"
-                        style={liveThemeActive && payload.tokens ? (payload.tokens as unknown as React.CSSProperties) : undefined}
+                        style={liveThemeActive && payload.tokens
+                          ? (Object.fromEntries(
+                              Object.entries(payload.tokens).filter(([k, v]) => typeof v === 'string' && isValidThemeTokenValue(k, v)),
+                            ) as unknown as React.CSSProperties)
+                          : undefined}
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3">

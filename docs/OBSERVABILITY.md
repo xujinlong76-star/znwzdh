@@ -179,3 +179,26 @@ pnpm exec vitest run apps/api/test/metrics-format.test.ts
 ```
 
 守卫覆盖：`# HELP` / `# TYPE` 配对、TYPE 合法、counter 命名、summary `_sum`/`_count` 成对、标签白名单、`route` 模板形态、标签值转义、指标家庭清单快照，以及 `server.ts` 的采集接线（路由模板 + 排除自身）。
+
+## 6. 健康探活与告警钩子（最小实现，2026-12-14）
+
+指标抓取解决「看得见」，探活解决「出事有人知道」。最小闭环三件：
+
+1. **探活脚本** `scripts/health-probe.mjs`：轮询 web 层 `/api/health` 匿名面
+   （只认 `ok`/`status`，不依赖明细字段），默认重试 3 次；健康输出
+   `health_probe_ok`、失败输出 `health_probe_failed` 结构化事件（一行 JSON）
+   并以退出码 1 结束。`status=degraded` 默认判失败，`--allow-degraded` 可放行。
+
+   ```bash
+   node scripts/health-probe.mjs --url https://58q8.com/api/health
+   ```
+
+2. **定时探活 workflow**（单独 PR 排队，属 workflow 高风险面）：定时跑探活脚本，
+   失败自动开/更新 issue；同时核对视频采集 workflow 最近成功时间，采集停摆
+   超过阈值同样开 issue——避免「缺密钥停摆数天靠人工发现」重演。
+3. **备份新鲜度** `scripts/backup-freshness.mjs`：最新备份超龄（默认 48 小时）
+   或缺 `.sha256` 清单即失败退出，cron/workflow 侧升级通知（见
+   `docs/BACKUP-RUNBOOK.md`）。
+
+判定逻辑由 `scripts/ops-release-probe.test.ts` 钉住。外部 uptime 服务可直接
+轮询同一 `/api/health` 并以 HTTP 状态 + `status` 字段为判据，与脚本口径一致。

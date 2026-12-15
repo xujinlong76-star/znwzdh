@@ -10,6 +10,9 @@
  *   - 支持一键拉起「大窗深度横评（VS 对比表 + 5 维信号拆解 + Markdown 导出）」或跳转 `/similar?q=...`。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import Link from 'next/link'
 import {
   ArrowRight,
@@ -27,17 +30,15 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
-import {
-  lookupSimilarSites,
-  type HubSimilarSiteMatch,
-  type HubSimilarSitesReport,
-} from '@/lib/navhub-api'
+import { lookupSimilarSites, type HubSimilarSiteMatch, type HubSimilarSitesReport } from '@/lib/navhub-api/similar'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import { SiteFavicon } from '@/components/site-favicon'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { detectDiscoveryIntent } from '@/lib/search-discovery-intent'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 const RECENT_SIMILAR_HISTORY_KEY = 'navhub.similar.history.v1'
 const MAX_HISTORY_ITEMS = 8
@@ -79,7 +80,7 @@ function safeHostname(url: string): string {
 function readRecentHistory(): string[] {
   if (typeof window === 'undefined') return []
   try {
-    const raw = window.localStorage.getItem(RECENT_SIMILAR_HISTORY_KEY)
+    const raw = readRaw(RECENT_SIMILAR_HISTORY_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed)
@@ -94,7 +95,7 @@ function readRecentHistory(): string[] {
 function writeRecentHistory(items: string[]) {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(RECENT_SIMILAR_HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)))
+    writeRaw(RECENT_SIMILAR_HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY_ITEMS)))
   } catch {
     // 隐私模式静默忽略
   }
@@ -682,7 +683,7 @@ export function SearchPaletteSimilarTab({
                           href={safeHref(item.site.url)}
                           target="_blank"
                           rel={externalRel}
-                          onClick={onClosePanel}
+                          onClick={() => { recordOfflineVisit({ id: item.site.id, title: item.site.title, href: item.site.url, icon: item.site.iconKey ?? undefined }); reportClick(item.site.id, getIdentity()); onClosePanel() }}
                           className="inline-flex items-center gap-0.5 font-medium text-foreground hover:text-primary"
                         >
                           <span>直达</span>

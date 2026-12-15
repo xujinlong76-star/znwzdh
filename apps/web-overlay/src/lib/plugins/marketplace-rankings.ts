@@ -1,4 +1,4 @@
-import type { HubPluginItem } from '@/lib/navhub-api'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 
 export type RankingGroupKey = 'trending' | 'popular' | 'rating' | 'fresh'
 

@@ -12,15 +12,12 @@
 
 本地库实测（`data/navhub.db` + navigation.json，2026-12-02 核查，权威双口径表）：**累计收录 6312 个站点（在架 6040 · 已下架 272）· 精选可导航 1636 个（导航目录口径，工作树快照；HEAD 393 双快照）· 分类索引可达 6040（在架、全部已挂分类、0 孤儿）· 视频 2265 条（videos.json 基线）/ 6036 条（video_items 库）· 12 个视频分类 · 16 个合集**。取数命令：`node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('data/navhub.db',{readOnly:true});console.log(db.prepare('SELECT COUNT(*) c FROM sites').get().c, db.prepare('SELECT COUNT(*) c FROM sites WHERE deleted_at IS NULL AND enabled=1').get().c)")` 与 `git show HEAD:apps/web-overlay/src/navsphere/content/navigation.json | node -e "..."`（递归数站点条目）。数字随库/在途导入更新而变，静态快照不承诺与实算恒等，以命令实跑为准。
 
-> 数字口径（2026-12-02 权威表裁定，取代 W291 初版）：**累计收录** = `SELECT COUNT(*) FROM sites`（sites 表全量，实测 6312）；**在架** = `deleted_at IS NULL AND enabled=1`（实测 6040——注意软删行 enabled 仍=1，「enabled=1」不是在架判据）；**在架状态拆分**（2026-12-02 实算）：在架 6040 = 活跃 6024（`status='active'`，categorySiteCounts 判据与首页 description 取数同口径）+ broken 15 + pending 1；**已下架** = 6312 − 6040 = 272（软删墓碑）；**精选可导航** = 导航目录 navigation.json 递归站点数（工作树实测 1636、HEAD blob 实测 1636，双快照以台账为准；W291 初版「精选 6312 全部可达」已撤回——那把双口径坍缩成单数、把 272 墓碑计进可导航）；**分类索引可达** = 在架且 category_id 命中 categories（实测 6040、0 孤儿，sites.category_id 6312/6312 全命中）；**视频**双轨：`videos.json` 基线 2265 条（12 类）/ `video_items` 表 6036 条（后台采集增量）；**合集** = `collections` 表 16 个；分类注册表 `categories` 256 行（20 个一级含「未分类」空桶 0 站 → 真实大类 19）。
-
-
-> 状态：本地开发版（`v0.1.0`），未正式上线。README 里的功能以代码实测为准，提案中、未落地的功能不会写成已上线。
+> 状态：生产站已上线 <https://58q8.com>；仓库仍在快速迭代（`v0.1.0` 开发线，尚无正式 Release）。README 里的功能以代码实测为准，提案中、未落地的功能不会写成已上线。
 
 ## 预览与官网
 
-- 官网：http://www.shanyanghu.com/（网站尚未上线，先行填写）
-- 截图（待补充）：首页、DIY 工作台、每日简报页。
+- 官网：<https://58q8.com>
+- 源码仓库：<https://github.com/xujinlong76-star/znwzdh>
 
 ---
 
@@ -30,7 +27,7 @@
 
 - 首页按分类分区展示站点卡片，站点页、分类页（`/category/[slug]`）、标签页、站点详情页（`/site/[id]`）齐全；支持收藏、置顶、搜索历史、自定义站点。
 - 站点有健康巡检：定时任务轮询站点可用性，连续多次失败才标记 broken；有断链自愈、分类清洗与去重脚本。
-- 视频导航（`/videos`）：videos.json 基线 2265 条 / 部署库 6036 条（2026-12-09 双口径），含分类、播放器、章节与字幕；场景包（`/scenes`）按「做短剧、做简历、考公考研」等目标组织站点。
+- 视频导航（`/videos`）：videos.json 基线 2265 条 / 部署库 6036 条（2026-12-02 双口径），含分类、播放器、章节与字幕；场景包（`/scenes`）按「做短剧、做简历、考公考研」等目标组织站点。
 
 ### 2. 四路混合检索、个性化重排与自适应调权
 
@@ -46,7 +43,7 @@
 
 融合默认 RRF（`w/(60+rank)`），多路共识有加权奖励；再由 Discounted-LinUCB（γ=0.98，5 维上下文：长度 / CJK 比 / 字母比 / 拼音似然 / 数字比）按停留时长动态调整各通道权重，模型持久化在 `system_states`。
 
-> 注意：语义检索依赖本地 ONNX 模型首次下载（默认镜像 `hf-mirror.com`，缓存 `./data/models`）。模型未就绪时搜索自动降级为其余通道，不会报错。种子向量与站点同批生成（旧快照「325 条 512 维向量」对应 2026-11-12 的 325 站；2026-12-09 sites 表实测 6962 站，向量条数以种子运行写入 `sites_vec` 的实际结果为准——该表为 vec0 虚拟表，`node:sqlite` 直读不可用，不在此静态断言条数），运行时若模型未加载，`/api/health` 会显示 `semantic:false`。
+> 注意：语义检索依赖本地 ONNX 模型首次下载（默认镜像 `hf-mirror.com`，缓存 `./data/models`）。模型未就绪时搜索自动降级为其余通道，不会报错。种子向量与站点同批生成（旧快照「325 条 512 维向量」对应 2026-11-12 的 325 站；2026-12-02 sites 表实测 6312 站，向量条数以种子运行写入 `sites_vec` 的实际结果为准——该表为 vec0 虚拟表，`node:sqlite` 直读不可用，不在此静态断言条数），运行时若模型未加载，`/api/health` 会显示 `semantic:false`。
 
 ### 3. Bento-Flow 工作台：DIY 排版与分享
 
@@ -114,12 +111,9 @@
 │   └── mcp/             # MCP App：stdio 入口
 ├── packages/
 │   ├── core/            # 纯算法零 IO：检索融合、LinUCB、拼音、CJK、双曲、0-RTT、CRDT、金库
-│   ├── store/           # 存储层：Drizzle 类型/校验 + 手写幂等 DDL，SQLite/PG 双驱动，61 张业务表（docs/metrics.json tables）
+│   ├── store/           # 存储层：Drizzle 类型/校验 + 手写幂等 DDL，SQLite/PG 双驱动，表数见 `docs/metrics.json` 的 `tables`
 │   ├── ai/              # AI 能力：ONNX embedding、SSRF 防护、LLM、富化抓取、邮件
-│   └── mcp/             # MCP Server：47 个工具（34 read / 12 write / 1 admin，docs/metrics.json mcpTools）
-├── extensions/
-│   ├── chrome-extension/# Chrome 扩展（MV3）：omnibox 搜索、一键收录
-│   └── raycast-extension/# Raycast 扩展：全局模糊检索、Markdown 链接复制
+│   └── mcp/             # MCP Server：42 个工具（29 read / 12 write / 1 admin，docs/metrics.json mcpTools）
 ├── docker/              # 生产级 Dockerfile 与多模式 Compose 编排（以此为准）
 ├── scripts/             # 工程脚本：校验、验证、上游同步、备份、SEO 等（当前值见 docs/metrics.json）
 └── docs/                # 架构文档 + wiki + ADR / 契约 / SEO（当前值见 docs/metrics.json）
@@ -137,7 +131,7 @@
 | 语言 / 类型 | TypeScript 严格模式（Node 24 strip-types 直跑源码） |
 | 后端 | Fastify 5、Drizzle ORM、better-sqlite3 / pg |
 | 检索 | sqlite-vec（vec0）/ pgvector、FTS5 / tsvector + pg_trgm、ONNX（`bge-small-zh-v1.5`） |
-| 前端 | Next.js 16.4.6（App Router）、React 19.3.1、Tailwind CSS 4、Radix UI、next-auth 5 beta、SWR |
+| 前端 | Next.js 16（App Router，确切版本见 `apps/web-overlay/package.json`）、React 19.3.1、Tailwind CSS 4、Radix UI、next-auth 5 beta、SWR |
 | 测试 | Vitest、Playwright（E2E，Desktop Chrome） |
 | 部署 | Docker（`node:24-bookworm-slim`） |
 
@@ -222,7 +216,7 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## 环境变量要点
 
-详细配置见 [`.env.example`](.env.example)（406 行，2026-12-08 实测）。关键项：
+详细配置见 [`.env.example`](.env.example)（逐项注释，以文件本身为准）。关键项：
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
@@ -239,7 +233,7 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## MCP 与扩展
 
-- **MCP Server**：工具清单单一来源 `packages/core/src/mcp-schemas.ts`，共 **47 个**（34 read / 12 write / 1 admin，如 `search_sites`、`get_site`、`list_categories`、`create_site`、`batch_import`、`install_plugin`、`get_hotlist`、`get_today_brief`、`run_job`）。权限 `read | write | admin`，写操作入 `audit_logs`、支持幂等键、批量导入默认 `dryRun`。
+- **MCP Server**：工具清单单一来源 `packages/core/src/mcp-schemas.ts`，共 **42 个**（29 read / 12 write / 1 admin，如 `search_sites`、`get_site`、`list_categories`、`create_site`、`batch_import`、`install_plugin`、`get_hotlist`、`get_today_brief`、`run_job`）。权限 `read | write | admin`，写操作入 `audit_logs`、支持幂等键、批量导入默认 `dryRun`。
   - stdio：`apps/mcp/src/stdio.ts`（默认仅 `read`）
   - Streamable HTTP：`apps/mcp/src/http-server.ts`（默认 `127.0.0.1:8790`，端点 `/mcp`、健康检查 `/health`），每请求重校验 Bearer token、会话绑定 token 指纹 / scope / owner、Origin 白名单
   - 供 Claude Desktop、Cursor 等 Agent 直接调度。
@@ -248,8 +242,8 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 
 ## 测试
 
-- Vitest：覆盖 `packages/**`、`apps/api`、`apps/web/test`、`scripts/**`；已跟踪测试文件 1,497 个（`docs/metrics.json` testFiles，2026-12-08 实测）。覆盖率门禁在 `coverage-thresholds.json`（W1 阶段，基线为 2026-11-06 历史快照：641 文件 / 7,235 用例，总行覆盖 85.68%、分支 71.68%；`packages/mcp` 分支 60.96%（W1 阈值 58.96%）——快照数字不代表当前覆盖率，当前以 CI 覆盖率报告为准）。
-- Playwright：`e2e/` 59 个 spec（`docs/metrics.json` e2eSpecs）、单 worker、独立 E2E 库，覆盖搜索、工作台、管理后台 token / 恢复 / 插件等。
+- Vitest：覆盖 `packages/**`、`apps/api`、`apps/web/test`、`scripts/**`；已跟踪测试文件数见 `docs/metrics.json` 的 `testFiles`。覆盖率门禁在 `coverage-thresholds.json`（W1 阶段，基线为 2026-11-06 历史快照：641 文件 / 7,235 用例，总行覆盖 85.68%、分支 71.68%；`packages/mcp` 分支 60.96%（W1 阈值 58.96%）——快照数字不代表当前覆盖率，当前以 CI 覆盖率报告为准）。
+- Playwright：`e2e/` spec 数见 `docs/metrics.json` 的 `e2eSpecs`、单 worker、独立 E2E 库，覆盖搜索、工作台、管理后台 token / 恢复 / 插件等。
 - 安全测试：`apps/api/test/security-readiness.test.ts`（生产拒绝不安全启动、CORS 默认值等）。
 
 ## 安全要点
@@ -258,6 +252,11 @@ docker compose -f docker-compose.yml -f docker-compose.standard.yml --profile st
 - **SSRF 三层防护**：仅 http/https；DNS 解析后按真实 IP 拦环回 / 私网 / 链路本地 / 云元数据 169.254（含 IPv6 展开防绕过）；重定向逐跳重检；超时 10s、2MB、最多 3 跳。LLM baseUrl 同样过此关。
 - **鉴权与口令**：scrypt（N=16384、r=8、p=1、keylen 64）加盐哈希；验证令牌 24h、重置令牌 1h，只存 SHA-256，原子消费防重放；各账号端点按小时限流 5–20 次，防枚举。
 - **生产红线**：不要把 8787 暴露到公网而不开鉴权；不要把 LLM / SMTP 密钥写进公开仓库；未配 SMTP 时验证链接只以脱敏形式进日志（token/链接为 `[REDACTED]`），但用户收不到真实邮件；生产未配 SMTP 时拒绝启动（除非 NAVHUB_MAIL_LOG_TRANSPORT_OK=1）。
+
+## 参与贡献
+
+- 贡献流程、环境与 PR 规范见 [CONTRIBUTING.md](CONTRIBUTING.md)；社区行为准则见 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
+- 安全漏洞请勿开公开 Issue，走 [SECURITY.md](SECURITY.md) 的 Private Vulnerability Reporting 私有通道。
 
 ## 许可证
 

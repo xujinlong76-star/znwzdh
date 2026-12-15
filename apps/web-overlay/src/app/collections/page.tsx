@@ -5,7 +5,7 @@ import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { CollectionBoard } from '@/components/collection-board'
-import type { HubCollection } from '@/lib/navhub-api'
+import type { HubCollection } from '@/lib/navhub-api/collections'
 
 /**
  * 精选专题列表页（服务端取数 + 客户端岛渲染）。

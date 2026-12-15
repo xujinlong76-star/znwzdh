@@ -33,8 +33,12 @@ describe('formatHotValue', () => {
 })
 
 describe('formatClock', () => {
-  it('输出 HH:mm', () => {
-    expect(formatClock(Date.UTC(2026, 10, 11, 1, 5))).toMatch(/^\d{2}:\d{2}$/)
+  it('输出上海时间 HH:mm，与服务器时区无关', () => {
+    // 01:05 UTC = 09:05 上海；旧实现用运行时本地时区，UTC 服务器上显示 01:05
+    expect(formatClock(Date.UTC(2026, 10, 11, 1, 5))).toBe('09:05')
+    // 简报凌晨生成：21:09 UTC 前一晚 = 上海次日 05:09，不能显示成未来
+    expect(formatClock(Date.UTC(2026, 11, 11, 21, 9))).toBe('05:09')
+    expect(formatClock(null)).toBeNull()
   })
 })
 
@@ -100,18 +104,16 @@ describe('热榜站内搜入口（升级第 7 条）', () => {
     expect(hotRow).toContain('safeHref(item.url)')
   })
 
-  it('首页简报条同款：更小一号、shrink-0，不挤占标题截断', () => {
-    expect(strip).toContain("import { ArrowRight, Flame, Search } from 'lucide-react'")
-    expect(strip).toContain('href={`/search?q=${encodeURIComponent(pick.title)}`}')
-    expect(strip).toContain('aria-label={`站内搜「${pick.title}」`}')
-    expect(strip).toMatch(/<Link[^>]*href=\{`\/search\?q=/)
-    expect(strip).toContain('className="h-3 w-3"')
+  it('简报胶囊（方案 C，William 2026-12-12 22:26 令移出首页正文）：单行截断、只链 /brief，不再外链/站内搜各源条目', () => {
+    expect(strip).toContain("import { ArrowRight, Flame, X } from 'lucide-react'")
+    expect(strip).toContain('href="/brief"')
+    expect(strip).toContain('aria-label="关闭今日简报"')
+    expect(strip).toContain('min-w-0 flex-1 truncate')
     expect(strip).toContain('shrink-0')
-    // 标题仍是直达原平台的外链，搜按钮的 <Link> 在标题 </a> 之后
-    expect(strip).toContain('safeHref(pick.url)')
-    const titleClose = strip.indexOf('</a>')
-    expect(titleClose).toBeGreaterThan(-1)
-    expect(strip.indexOf('<Link', titleClose)).toBeGreaterThan(titleClose)
+    // 胶囊不再渲染各源外链条目，故无 safeHref(pick.url) / 站内搜入口；
+    // 完整热榜行（safeHref + 站内搜）仍在 /brief 页，由上方用例锁定
+    expect(strip).not.toContain('safeHref(pick.url)')
+    expect(strip).not.toContain('/search?q=')
   })
 
   it('q 编码行为：特殊字符与斜杠都编进 q，标题全量可搜', () => {
@@ -123,20 +125,26 @@ describe('热榜站内搜入口（升级第 7 条）', () => {
 describe('首页简报条守卫', () => {
   const strip = read('src/components/home-brief-strip.tsx')
 
-  it('取不到或全空时返回 null 不渲染', () => {
-    expect(strip).toContain('if (!brief) return null')
-    expect(strip).toContain('return null')
+  it('取不到、过期（48h 熔断）、已关闭或全空时返回 null 不渲染', () => {
+    expect(strip).toContain('if (!isBriefFresh(data.date)) return')
+    expect(strip).toContain('if (!brief || dismissed) return null')
+    expect(strip).toContain('if (!headline && brief.newSites.length === 0) return null')
   })
 
-  it('只露出开场白与各源第一条并链到 /brief，外链过 safeHref', () => {
+  it('只露出一条经术语清洗的标题并链到 /brief，不渲染外链条目', () => {
     expect(strip).toContain('href="/brief"')
-    expect(strip).toContain('safeHref(pick.url)')
+    // #639 合入：开场白先 humanizeBriefOpening 清字段名泄漏，再 sanitizeUserCopy 清术语
+    expect(strip).toContain('sanitizeUserCopy(humanizeBriefOpening(brief.opening || brief.hotPicks[0]?.title')
+    expect(strip).not.toContain('safeHref(pick.url)')
+    expect(strip).not.toContain('pick.url')
   })
 
   // U-358：简报条不再经服务端 todaySlots 注入——它只在「今日中心」小窗打开时才需要，
   // 现由 NavigationContent 以 dynamic(ssr:false) 按需加载（见 navigation-content.tsx 的
   // BriefStripContent），首页首屏不再为它付取数与 JS 体积；小窗未打开时正文上方无堆叠。
-  it('首页简报条由导航中心 dynamic(ssr:false) 按需加载，不在首屏上方直接堆叠渲染', () => {
+  // William 2026-12-12 22:26 令：快讯不在首页出现，方案 C 的搜索框下胶囊挂载已移除，
+  // BriefStripContent 在 navigation-content 只剩 import + 小窗 briefContent 两处。
+  it('简报条由导航中心 dynamic(ssr:false) 按需加载，首页正文无胶囊挂载', () => {
     const home = read('src/app/page.tsx')
     expect(home).not.toContain('HomeBriefStrip')
     expect(home).not.toContain('todaySlots')
@@ -147,6 +155,7 @@ describe('首页简报条守卫', () => {
     expect(lazy).toContain("() => import('@/components/home-brief-strip')")
     expect(lazy).toContain('{ ssr: false')
     expect(nav).toContain('briefContent={<BriefStripContent />}')
+    expect(nav.match(/BriefStripContent/g) ?? []).toHaveLength(2)
   })
 })
 

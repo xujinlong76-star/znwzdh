@@ -1,7 +1,7 @@
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey, type KeysetValue } from "./keyset.ts";
 
 /**
- * 三域同步（收藏/追剧/考试）共享协议件（P1-3 线2：3c 钳制 + 3d 分页）。
+ * 两域同步（收藏/追剧）共享协议件（P1-3 线2：3c 钳制 + 3d 分页）。
  *
  * 3c 时间戳钳制：客户端 op 时间戳一律钳到 [now−30d, now+5min] 再参与 LWW。
  * 为什么钳制而不是拒绝：一条脏 op 若整批 400，客户端会无限重放同一批、
@@ -10,7 +10,7 @@ import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type Keyse
  * 顶到未来，LWW 永久拒绝一切真实后续 op，水位 MAX(updated_at) 同步被顶。
  * 下限同理兜底：远古/负值时间戳钳到 now−30d 后仍可对空行/更旧行生效
  * （离线长队列不丢数据），只是赢不了 30 天内的真实编辑——这是有意取舍。
- * 平局口径：钳制会把不同到达时刻的未来 at 压到同一 now+5min 值，三域
+ * 平局口径：钳制会把不同到达时刻的未来 at 压到同一 now+5min 值，两域
  * LWW 比较须按 (at, 到达序) 判——同 at 后到胜出（at < 存量才跳过），
  * 否则同毫秒到达的真实后续 op 会被误判旧而吞掉。
  *
@@ -97,14 +97,14 @@ export interface SyncPageRows {
 }
 
 /**
- * 三域共用的增量拉取查询：updated_at > since（含墓碑），
- * 按 (updated_at, id) 升序。table 只允许三域模块传入的字面量表名。
+ * 两域共用的增量拉取查询：updated_at > since（含墓碑），
+ * 按 (updated_at, id) 升序。table 只允许两域模块传入的字面量表名。
  *
  * 分页模式多取一行（limit+1）判 hasMore，不做 COUNT 全表扫描。
  */
 export async function fetchSyncPageRows(
   raw: (sql: string, params?: unknown[]) => Promise<Array<Record<string, unknown>>>,
-  table: "favorites" | "watch_entries" | "exam_follows",
+  table: "favorites" | "watch_entries",
   userId: string,
   since: number,
   page?: SyncPageRequest,

@@ -18,10 +18,14 @@ import { generateToken, hashPassword, hashToken, validatePassword } from "@navhu
 
 import type { AppContext } from "../context.ts";
 import { badRequest, conflict } from "./shared.ts";
+import { sendRateLimited } from "../error-envelope.ts";
 
 /** 令牌有效期：验证链接 24h，重置链接 1h（重置窗口越短越安全） */
-const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
+export const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
+
+/** 重发冷却：60 秒内不重复发（防邮件轰炸，路由限流 5 次/小时再兜底）；冷却后轮换令牌真重发、旧链接作废 */
+const RESEND_COOLDOWN_MS = 60 * 1000;
 
 /** 令牌/账号状态导致的可预期拒绝；事务回滚后仍按原有 400 契约返回。 */
 class PasswordResetRejectedError extends Error {}
@@ -75,12 +79,99 @@ function isTest(): boolean {
   return process.env.NODE_ENV === "test";
 }
 
-/** 路由级限流：测试环境放开，真实环境限制为「小时级若干次」 */
+/**
+ * 路由级限流：测试环境放开，真实环境限制为「小时级若干次」。
+ * 分桶键 = IP + 邮箱（fullscan-1211 C2-F3）：trustProxy=false 的反代部署下
+ * 全部访客共用 BFF 出口 IP 一个桶，一人打满注册/找回额度即全站锁死；
+ * 按邮箱复合分桶后，攻击者只能锁死自己填的邮箱，正常用户互不影响。
+ * 无邮箱字段的请求回退纯 IP（与改造前同口径）。
+ */
 function accountRateLimit(max: number) {
-  return { rateLimit: { max: isTest() ? 10_000 : max, timeWindow: "1 hour" } };
+  return {
+    rateLimit: {
+      max: isTest() ? 10_000 : max,
+      timeWindow: "1 hour",
+      keyGenerator: (req: { ip: string; body?: unknown }) => {
+        const email = (req.body as { email?: unknown } | null | undefined)?.email;
+        return typeof email === "string" && email.length > 0
+          ? `${req.ip}|${email.trim().toLowerCase()}`
+          : req.ip;
+      },
+    },
+  };
 }
 
-function buildVerifyUrl(ctx: AppContext, token: string): string {
+/**
+ * IP-only 第二桶（security-audit-a-1213 P2-1）：复合键 IP|email 防共享
+ * 出口互相锁死，但轮换邮箱即可绕过单桶上限刷注册/邮件。双桶并行：
+ * 复合桶（accountRateLimit）不变，另加进程内 IP 固定窗计数——阈值
+ * 放宽（注册 30/小时/IP、resend 与 forgot 各 20/小时/IP），兼顾
+ * trustProxy=false 下 BFF 共享出口的正常流量。Fastify rateLimit 单
+ * 路由单配置，第二桶用 preHandler 实现；计数在 handler 前完成，
+ * 与路由级限流同语义（成败都计数）。
+ *
+ * NAVHUB_ACCOUNT_IP_RATE_LIMIT_MAX 可整体覆盖三桶上限（共享出口部署
+ * 调高、或测试打满小桶）；未设时测试环境放开（与 accountRateLimit
+ * 同口径，避免既有套件同 IP 批量注册被误伤）。
+ */
+const IP_BUCKET_WINDOW_MS = 60 * 60 * 1000;
+const IP_BUCKET_MAX_ENTRIES = 10_000;
+const ipBuckets = new Map<string, { windowStart: number; count: number }>();
+
+function accountIpLimit(max: number): number {
+  const override = Number(process.env.NAVHUB_ACCOUNT_IP_RATE_LIMIT_MAX);
+  if (Number.isFinite(override) && override > 0) return Math.floor(override);
+  return isTest() ? 10_000 : max;
+}
+
+function accountIpRateLimit(bucket: string, max: number) {
+  return async (
+    req: { ip: string },
+    reply: Parameters<typeof sendRateLimited>[0],
+  ) => {
+    const limit = accountIpLimit(max);
+    const now = Date.now();
+    const key = bucket + "|" + req.ip;
+    let entry = ipBuckets.get(key);
+    if (!entry || now - entry.windowStart >= IP_BUCKET_WINDOW_MS) {
+      if (ipBuckets.size >= IP_BUCKET_MAX_ENTRIES) {
+        for (const [k, v] of ipBuckets) {
+          if (now - v.windowStart >= IP_BUCKET_WINDOW_MS) ipBuckets.delete(k);
+        }
+        let overflow = ipBuckets.size - IP_BUCKET_MAX_ENTRIES + 1;
+        for (const k of ipBuckets.keys()) {
+          if (overflow-- <= 0) break;
+          ipBuckets.delete(k);
+        }
+      }
+      entry = { windowStart: now, count: 0 };
+      ipBuckets.set(key, entry);
+    }
+    entry.count += 1;
+    if (entry.count > limit) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((entry.windowStart + IP_BUCKET_WINDOW_MS - now) / 1000),
+      );
+      return reply.send(
+        sendRateLimited(reply, {
+          message: "请求过于频繁，请稍后再试",
+          retryAfterSeconds,
+          quota: {
+            limit,
+            used: entry.count,
+            remaining: 0,
+            resetAfterSeconds: retryAfterSeconds,
+            retryAfterSeconds,
+            scope: "ip",
+          },
+        }),
+      );
+    }
+  };
+}
+
+export function buildVerifyUrl(ctx: AppContext, token: string): string {
   return `${ctx.config.publicUrl.replace(/\/$/, "")}/auth/verify-email?token=${encodeURIComponent(token)}`;
 }
 
@@ -89,7 +180,7 @@ function buildResetUrl(ctx: AppContext, token: string): string {
 }
 
 /** 发送验证邮件；失败只记审计，不改变注册结果（用户可重新发送） */
-async function sendVerificationMail(
+export async function sendVerificationMail(
   ctx: AppContext,
   mail: AppContext["mail"],
   email: string,
@@ -152,7 +243,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
   app.post(
     "/api/account/register",
-    { config: { scope: "public", ...accountRateLimit(10) } },
+    { config: { scope: "public", ...accountRateLimit(10) }, preHandler: accountIpRateLimit("register", 30) },
     async (req, reply) => {
       const body = z
         .object({
@@ -286,7 +377,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
   app.post(
     "/api/account/resend-verification",
-    { config: { scope: "public", ...accountRateLimit(5) } },
+    { config: { scope: "public", ...accountRateLimit(5) }, preHandler: accountIpRateLimit("resend-verification", 20) },
     async (req, reply) => {
       const body = z
         .object({ email: z.string().min(1).max(200) })
@@ -313,18 +404,19 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       if (user.emailVerified) {
         return UNIFORM; // 已验证：静默 no-op（不泄露状态）
       }
-      // 已有未消费令牌则跳过（节流：防邮件轰炸 + 防 auth_tokens 积累）
-      const hasActive = await ctx.repo.hasActiveAuthToken(user.id, "email_verification");
-      if (hasActive) {
-        return UNIFORM; // 仍有活跃令牌：不重发（审计可见尝试但响应不变）
-      }
+      // 冷却检查+令牌轮换原子化（rotateAuthToken 同事务）：并发双发只有一个
+      // rotated 并发邮件，另一个冷却期内静默返回同一文案（防枚举不变）。
       const token = generateToken(32);
-      await ctx.repo.createAuthToken({
+      const { rotated } = await ctx.repo.rotateAuthToken({
         userId: user.id,
         purpose: "email_verification",
         tokenHash: hashToken(token),
         expiresAt: Date.now() + VERIFY_TTL_MS,
+        cooldownMs: RESEND_COOLDOWN_MS,
       });
+      if (!rotated) {
+        return UNIFORM; // 冷却期内：不重发、旧链接仍有效
+      }
       // P0-3：username 用户可控 → HTML escape 防邮件内容注入/钓鱼
       const safeName = user.username.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       await sendVerificationMail(ctx, ctx.mail, email, safeName, buildVerifyUrl(ctx, token));
@@ -336,7 +428,7 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
   app.post(
     "/api/account/forgot-password",
-    { config: { scope: "public", ...accountRateLimit(5) } },
+    { config: { scope: "public", ...accountRateLimit(5) }, preHandler: accountIpRateLimit("forgot-password", 20) },
     async (req, reply) => {
       const body = z
         .object({ email: z.string().min(1).max(200) })
@@ -349,15 +441,16 @@ export const accountRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       const user = await ctx.repo.findUserByEmail(email);
       // 防枚举：无论是否存在都返回同一成功文案
       if (user) {
-        const hasActive = await ctx.repo.hasActiveAuthToken(user.id, "password_reset");
-        if (!hasActive) {
-          const token = generateToken(32);
-          await ctx.repo.createAuthToken({
-            userId: user.id,
-            purpose: "password_reset",
-            tokenHash: hashToken(token),
-            expiresAt: Date.now() + RESET_TTL_MS,
-          });
+        // 同重发验证：冷却+轮换原子化，防并发双发两封重置邮件
+        const token = generateToken(32);
+        const { rotated } = await ctx.repo.rotateAuthToken({
+          userId: user.id,
+          purpose: "password_reset",
+          tokenHash: hashToken(token),
+          expiresAt: Date.now() + RESET_TTL_MS,
+          cooldownMs: RESEND_COOLDOWN_MS,
+        });
+        if (rotated) {
           await sendResetMail(ctx, ctx.mail, email, buildResetUrl(ctx, token));
           await ctx.repo.audit({
             actor: user.id,

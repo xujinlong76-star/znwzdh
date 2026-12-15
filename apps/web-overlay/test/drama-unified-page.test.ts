@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * /drama 页级渲染测试（2026-11-30 短剧重构 P1-5/P1-6/P2-4/文案收敛 / C 线）。
  *
@@ -9,10 +10,11 @@
  * 注入固定数据；fetch 不跑（renderToString 不跑 effect）。
  */
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { DramaContent } from "../src/components/drama-content";
 import type { DramaUnifiedResponse, UnifiedDrama } from "../src/lib/drama-unified";
@@ -24,6 +26,7 @@ import {
 } from "../src/lib/watchlist";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = HERE.includes("web-overlay") ? resolve(HERE, "..") : resolve(HERE, "..", "..", "web-overlay");
 
 function loadRealSnapshot(): DramaUnifiedResponse {
   const candidates = [
@@ -142,9 +145,27 @@ const SITES = [
   { id: "nav-douyin", title: "抖音", href: "https://www.douyin.com", description: "抖音，需在抖音 App 内观看", group: "audience" },
 ] as never;
 
+// mounted 门控后追剧区只在挂载后渲染（水合对齐）：jsdom 真挂载并 flush effect。
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+function mountHtml(element: ReactElement): string {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  act(() => { root.render(element) })
+  const html = container.innerHTML.replace(/<!-- -->/g, '')
+  act(() => { root.unmount() })
+  container.remove()
+  return html
+}
+
 function render(): string {
   unifiedState.data = SNAPSHOT;
-  // React SSR 在文本与 {expr} 边界插 <!-- -->，断言前先去掉。
+  return mountHtml(createElement(DramaContent, { sites: SITES }));
+}
+
+// SSR 首帧（不挂载）：mounted 闸前角标只出「我的追剧」入口。
+function renderSsr(): string {
+  unifiedState.data = SNAPSHOT;
   return renderToString(createElement(DramaContent, { sites: SITES })).replace(/<!-- -->/g, "");
 }
 
@@ -165,14 +186,20 @@ describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {
   // 2026-11-30 真机复核 ISSUE-1（R7 只改断言形状）：在追计全部非完结条目
   // （含预约态），2 平台 + 1 预约 = 3 部；明日开播仍只计预约态且 premiereDate
   // 为明天 = 1 部。
-  it("“我的追剧”角标数字取自真实追剧数据：在追 3 部 · 明日开播 1 部", () => {
+  it("“我的追剧”角标数字取自真实追剧数据（mounted 后：在追 3 部 · 明日开播 1 部）", () => {
     watchlistState.entries = [
       platformEntry("王妈在顾家当保姆后全家只会搞笑了"),
       platformEntry("家里家外"),
       reservedEntry("明日开播剧", TOMORROW),
     ];
-    const html = render();
-    expect(html).toContain("在追 3 部 · 明日开播 1 部");
+    // 追剧数据是本地存储面，mounted 闸后才切换（防水合失败）：
+    // SSR 首帧只出「我的追剧」入口，mounted 后角标写真实数字。
+    const ssr = renderSsr();
+    expect(ssr).toContain("我的追剧");
+    expect(ssr).not.toContain("在追 3 部");
+    expect(render()).toContain("在追 3 部 · 明日开播 1 部");
+    const src = readFileSync(resolve(ROOT, "src/components/drama-content.tsx"), "utf8");
+    expect(src).toContain("`在追 ${stats?.tracking ?? 0} 部 · 明日开播 ${tomorrowCount} 部`");
   });
 
   it("口径说明全页只剩徽章一处：旧分散文案删除，徽章悬停文案只出现一次", () => {

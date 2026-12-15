@@ -19,6 +19,7 @@ import {
   type SitePackPayload,
 } from "@navhub/core";
 import { emitNotification } from "./notifications.ts";
+import { computeManifestChecksum, pluginListOrder, trendingWindowJoin } from "./plugin-helpers.ts";
 import { slugify } from "./dialect.ts";
 import { containsLike } from "../sql-like.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
@@ -501,8 +502,8 @@ export async function listPlugins(
     // JSON（TEXT 列，sqlite 与 pg 同型），不加这一路，搜「DuckDuckGo」「GitHub」
     // 这类只在清单里出现过的词恒为 0。管理台「在队列中定位」按 alert.slug 搜索，
     // 旧口径只匹配名称与简介，slug 永远搜不到，定位按钮点后列表恒为空。
-    wheres.push("(p.name LIKE ? ESCAPE '!' OR p.description LIKE ? ESCAPE '!' OR p.slug LIKE ? ESCAPE '!' OR p.manifest LIKE ? ESCAPE '!')");
-    const like = containsLike(filter.q);
+    wheres.push("(lower(p.name) LIKE ? ESCAPE '!' OR lower(p.description) LIKE ? ESCAPE '!' OR lower(p.slug) LIKE ? ESCAPE '!' OR lower(p.manifest) LIKE ? ESCAPE '!')");
+    const like = containsLike(filter.q.toLowerCase());
     params.push(like, like, like, like);
   }
   if (filter.featured !== undefined) {
@@ -519,14 +520,16 @@ export async function listPlugins(
     params.push(filter.ownerIdentity);
   }
   if (filter.tag) {
-    wheres.push("p.tags LIKE ? ESCAPE '!'");
-    params.push(containsLike(`"${filter.tag}"`));
+    // lower() 双方言对齐（同上方 q 搜索）：裸 LIKE 在 PG 下大小写敏感，
+    // #Dark 命中不了存 dark 的插件，SQLite 却能——双模式分叉。
+    wheres.push("lower(p.tags) LIKE ? ESCAPE '!'");
+    params.push(containsLike(`"${filter.tag.toLowerCase()}"`));
   }
   // R2A-1：q 里的 #tag 与 ?tag= 汇总到这里，多标签 AND（每个都必须命中）
   for (const t of filter.tags ?? []) {
     if (!t) continue;
-    wheres.push("p.tags LIKE ? ESCAPE '!'");
-    params.push(containsLike(`"${t}"`));
+    wheres.push("lower(p.tags) LIKE ? ESCAPE '!'");
+    params.push(containsLike(`"${t.toLowerCase()}"`));
   }
   if (filter.hasPendingVersion) {
     wheres.push("p.pending_version IS NOT NULL");
@@ -545,25 +548,8 @@ export async function listPlugins(
   const total = Number(countRow?.cnt ?? 0);
   const limit = Math.min(100, Math.max(1, filter.limit ?? 24));
   const offset = Math.max(0, filter.offset ?? 0);
-  // 评分排序使用贝叶斯平滑（先验 3 条 3.5 星），避免 1 条 5 星压过大量 4.8 星。
-  const ratingOrder =
-    "CASE WHEN COALESCE(r.review_count, 0) > 0 THEN " +
-    "(COALESCE(r.avg_rating, 0) * r.review_count + 10.5) / (r.review_count + 3.0) ELSE 0 END DESC, " +
-    "p.install_count DESC, p.created_at DESC";
-  const order =
-    filter.sort === "popular"
-      ? "p.install_count DESC, p.star_count DESC, p.created_at DESC"
-      : filter.sort === "stars"
-        ? "p.star_count DESC, p.created_at DESC"
-        : filter.sort === "rating"
-          ? ratingOrder
-          : filter.sort === "featured"
-            ? "p.featured_rank DESC, COALESCE(p.published_at, p.created_at) DESC"
-            : filter.sort === "updated"
-              ? "p.updated_at DESC, p.created_at DESC"
-              : filter.sort === "trending"
-                ? `((p.install_count * 3 + p.star_count * 5 - p.report_count * 10 + 1.0) / ((${Date.now()} - COALESCE(p.published_at, p.created_at)) / 86400000.0 + 2.0)) DESC, COALESCE(p.published_at, p.created_at) DESC`
-                : "COALESCE(p.published_at, p.created_at) DESC, p.created_at DESC";
+  const order = pluginListOrder(filter.sort, Date.now());
+  const trendingJoin = trendingWindowJoin(filter.sort, Date.now());
   // 列表一次性带出评分聚合，避免前端/详情页 N+1；LEFT JOIN 只扫 visible 评价。
   const rows = await repo.raw(
     `SELECT p.*, COALESCE(r.avg_rating, 0) AS rating_avg, COALESCE(r.review_count, 0) AS review_count
@@ -572,6 +558,7 @@ export async function listPlugins(
          SELECT plugin_id, AVG(rating) AS avg_rating, COUNT(*) AS review_count
          FROM plugin_reviews WHERE status = 'visible' GROUP BY plugin_id
        ) r ON r.plugin_id = p.id
+       ${trendingJoin}
        ${whereClause} ORDER BY ${order} LIMIT ? OFFSET ?`,
     [...params, limit, offset],
   );
@@ -1704,7 +1691,10 @@ export async function installPlugin(
   const meta = JSON.stringify({ ...applied, manifest: targetManifest });
   if (existingInstall) {
     await repo.run(
-      "UPDATE plugin_installs SET version = ?, meta = ?, installed_at = ?, removed_at = NULL WHERE plugin_id = ? AND identity = ?",
+      // 升级（removed_at 为 NULL 的活跃安装）不刷新 installed_at：它是
+      // trending 7 天窗口的计数依据，刷新等于把升级算成新安装刷榜；
+      // 卸载后重装（removed_at 非 NULL）才记新安装时间。
+      "UPDATE plugin_installs SET version = ?, meta = ?, installed_at = CASE WHEN removed_at IS NULL THEN installed_at ELSE ? END, removed_at = NULL WHERE plugin_id = ? AND identity = ?",
       [targetVersion, meta, now, plugin.id, who],
     );
   } else {
@@ -1998,6 +1988,8 @@ export async function enablePluginInstall(
 ): Promise<PluginDisableResult> {
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
+  // L5：未上架插件不得重新启用（与评价入口同口径）；停用不受此限。
+  if (plugin.status !== "published") throw new Error("该插件未上架（已下架或待审核），无法启用");
   const who = identity.trim().slice(0, 120) || "anonymous";
   const install = await getPluginInstall(repo, plugin.id, who);
   if (!install || install.removedAt !== null) {
@@ -2344,10 +2336,6 @@ export async function getPluginTelemetry(repo: Repository): Promise<PluginTeleme
  * 版本历史快照 (Plugin Versions)
  * ------------------------------------------------------------------ */
 
-export function computeManifestChecksum(manifest: PluginManifest): string {
-  return createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
-}
-
 /** 数据库行转插件版本快照记录。 */
 function rowToPluginVersion(row: DbRow): PluginVersionRecord {
 
@@ -2494,8 +2482,9 @@ export async function createPluginReview(
     throw new Error("只有已安装该插件的用户才能发表评价与打分");
   }
 
-  const rating = Math.min(5, Math.max(1, Math.round(Number(input.rating))));
-  if (isNaN(rating)) throw new Error("评分必须为 1 到 5 之间的整数");
+  // L4：浮点评分明确报错，不再 Math.round 静默四舍五入（4.6 变 5 星是假数据）
+  const rating = Number(input.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error("评分必须为 1 到 5 之间的整数");
 
   // R4-10：与路由校验同口径（标题 ≤200 字、正文 ≤4000 字），超长时明确报错
   // 而不是静默截断。路由先校验，存储层再守一道（覆盖 /api/me/import 的
@@ -2850,7 +2839,10 @@ export async function reportPluginReview(
 /** 市场漏斗：按日聚合客户端埋点 + 服务端安装结果；缺失日期补 0 */
 export async function getPluginFunnel(repo: Repository, days = 30): Promise<PluginFunnelMetrics> {
   const span = Math.min(90, Math.max(1, Math.trunc(days)));
-  const since = Date.now() - span * 24 * 60 * 60 * 1000;
+  // since 对齐 series 首日 UTC 零点：按 now-span 天取数会多算第 span+1 天，
+  // 那些事件计入 totals 却不进 series，sum(series) < totals 自相矛盾。
+  const nowDate = new Date();
+  const since = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate() - (span - 1));
   const dayExpr =
     repo.db.dialect === "pg"
       ? "to_char(to_timestamp(created_at / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')"
@@ -2925,7 +2917,9 @@ export async function getPluginInstallTrend(
   const plugin = await getPluginBySlug(repo, slug);
   if (!plugin) throw new Error(`插件不存在：${slug}`);
   const span = Math.min(90, Math.max(1, Math.trunc(days)));
-  const since = Date.now() - span * 24 * 60 * 60 * 1000;
+  // 同 getPluginFunnel：since 对齐 series 首日 UTC 零点，total 与 series 同窗。
+  const nowDate = new Date();
+  const since = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate() - (span - 1));
   const dayExpr =
     repo.db.dialect === "pg"
       ? "to_char(to_timestamp(created_at / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD')"

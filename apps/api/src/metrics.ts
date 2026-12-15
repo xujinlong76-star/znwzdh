@@ -7,6 +7,7 @@
  * 由 server.ts 单体抽出（升级改造方案 P1-3）。
  */
 import type { AppContext } from "./context.ts";
+import { dbWriteGateSnapshot, WRITE_GATE_WAIT_BUCKETS_S } from "@navhub/store";
 import { snapshotCacheInfo } from "./storage.ts";
 import { cacheSnapshot, cachedSiteStats } from "./stats-cache.ts";
 import { setOutboundObserver } from "@navhub/ai";
@@ -55,6 +56,62 @@ const globalDurations: DurationHistogram = { count: 0, sumMs: 0, buckets: new Ar
 const SECOND_BUCKETS = 60;
 const secondCounts = new Array(SECOND_BUCKETS).fill(0);
 const secondTimestamps = new Array(SECOND_BUCKETS).fill(0);
+
+/**
+ * 逐时流量桶（D-01）：管理大盘 24h 曲线的真实数据源。
+ * 有界 24 桶、进程内、重启清零（与全部进程内指标同口径）；每桶记
+ * 请求数、5xx 数与耗时直方图（与全局分位数同一套固定桶估算）。
+ */
+export interface HourBucket {
+  count: number;
+  s5xx: number;
+  hist: DurationHistogram;
+}
+
+export interface HourlyPoint {
+  /** 整点起始时间戳（本地时区整点） */
+  hourStart: number;
+  requests: number;
+  error5xx: number;
+  p50Ms: number | null;
+  p95Ms: number | null;
+  p99Ms: number | null;
+}
+
+const HOUR_MS = 3_600_000;
+const hourBuckets = new Map<number, HourBucket>();
+
+/** 时间戳对齐到本地整点 */
+export function hourBucketStart(ts: number): number {
+  const d = new Date(ts);
+  d.setMinutes(0, 0, 0);
+  return d.getTime();
+}
+
+/**
+ * 由逐时桶构建最近 24 小时序列（旧→新，缺失小时补真实 0）。
+ * @param buckets 逐时桶
+ * @param now 当前时间戳
+ * @returns 24 个整点槽位
+ */
+export function buildHourlySeries(buckets: ReadonlyMap<number, HourBucket>, now: number): HourlyPoint[] {
+  const cur = hourBucketStart(now);
+  const series: HourlyPoint[] = [];
+  for (let i = 23; i >= 0; i--) {
+    const start = cur - i * HOUR_MS;
+    const bucket = buckets.get(start);
+    series.push({
+      hourStart: start,
+      requests: bucket?.count ?? 0,
+      error5xx: bucket?.s5xx ?? 0,
+      // 空小时无样本记 null，不以 0ms 冒充实测
+      p50Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.5) * 10) / 10 : null,
+      p95Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.95) * 10) / 10 : null,
+      p99Ms: bucket ? Math.round(quantileFromBuckets(bucket.hist.buckets, bucket.hist.count, 0.99) * 10) / 10 : null,
+    });
+  }
+  return series;
+}
 
 // 耗时落到哪个直方图桶；超最大边界落 +Inf 档
 function bucketIndex(elapsedMs: number): number {
@@ -117,6 +174,23 @@ export function recordHttpMetric(route: string, method: string, status: number, 
     secondTimestamps[slot] = sec;
     secondCounts[slot] = 1;
   }
+
+  // 逐时桶（D-01）：窗口外旧桶顺手修剪，恒 ≤24 桶
+  const now = Date.now();
+  const hourStart = hourBucketStart(now);
+  const bucket = hourBuckets.get(hourStart) ?? {
+    count: 0,
+    s5xx: 0,
+    hist: { count: 0, sumMs: 0, buckets: new Array(BUCKET_COUNT).fill(0) },
+  };
+  bucket.count += 1;
+  if (status >= 500) bucket.s5xx += 1;
+  observe(bucket.hist, elapsedMs);
+  hourBuckets.set(hourStart, bucket);
+  const cutoff = hourStart - 23 * HOUR_MS;
+  for (const key of hourBuckets.keys()) {
+    if (key < cutoff) hourBuckets.delete(key);
+  }
 }
 
 const slowSqlCounts = new Map<string, number>();
@@ -133,19 +207,21 @@ export interface HttpMetricsSummary {
   uptimeSeconds: number;
   totalRequests: number;
   qps: number;
-  avgLatencyMs: number;
-  p50LatencyMs: number;
-  p95LatencyMs: number;
-  p99LatencyMs: number;
+  avgLatencyMs: number | null;
+  p50LatencyMs: number | null;
+  p95LatencyMs: number | null;
+  p99LatencyMs: number | null;
   statusCodes: {
     s2xx: number;
     s3xx: number;
     s4xx: number;
     s5xx: number;
-    errorRate: number;
+    errorRate: number | null;
   };
   topSlowRoutes: Array<{ route: string; method: string; avgLatencyMs: number; count: number }>;
   topHotRoutes: Array<{ route: string; method: string; count: number }>;
+  /** 最近 24 小时逐时采样（进程启动以来，缺失小时为真实 0） */
+  hourly: HourlyPoint[];
   memory: {
     rssMb: number;
     heapUsedMb: number;
@@ -164,15 +240,15 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
   // 计算滑动窗口 QPS
   const curSec = Math.floor(now / 1000);
   let recentReqSum = 0;
-  let activeSecs = 0;
   for (let i = 0; i < SECOND_BUCKETS; i++) {
     const t = secondTimestamps[i];
     if (t && curSec - t < 60) {
       recentReqSum += secondCounts[i];
-      activeSecs++;
     }
   }
-  const qps = activeSecs > 0 ? Math.round((recentReqSum / activeSecs) * 10) / 10 : 0;
+  // QPS 分母用窗口实际秒数（60s 窗口内已流逝秒数），不用活跃秒数冒充当前速率
+  const windowSecs = Math.min(60, uptimeSeconds);
+  const qps = Math.round((recentReqSum / windowSecs) * 10) / 10;
 
   // 状态码聚合与总请求
   let totalRequests = 0;
@@ -189,15 +265,17 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
     else if (statusStr.startsWith("4")) s4xx += count;
     else if (statusStr.startsWith("5")) s5xx += count;
   }
-  const errorRate = totalRequests > 0 ? Math.round(((s4xx + s5xx) / totalRequests) * 1000) / 10 : 0;
+  const errorRate = totalRequests > 0 ? Math.round(((s4xx + s5xx) / totalRequests) * 1000) / 10 : null;
 
   // 延迟分位数：从全局固定桶估算（与 /metrics 的 histogram 同源，重启前口径一致）
-  const avgLatencyMs = globalDurations.count > 0
+  // 零请求时延迟/分位数无样本记 null，不报 0ms
+  const hasSamples = globalDurations.count > 0;
+  const avgLatencyMs = hasSamples
     ? Math.round((globalDurations.sumMs / globalDurations.count) * 10) / 10
-    : 0;
-  const p50LatencyMs = Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.5) * 10) / 10;
-  const p95LatencyMs = Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.95) * 10) / 10;
-  const p99LatencyMs = Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.99) * 10) / 10;
+    : null;
+  const p50LatencyMs = hasSamples ? Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.5) * 10) / 10 : null;
+  const p95LatencyMs = hasSamples ? Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.95) * 10) / 10 : null;
+  const p99LatencyMs = hasSamples ? Math.round(quantileFromBuckets(globalDurations.buckets, globalDurations.count, 0.99) * 10) / 10 : null;
 
   // 慢路由 Top 5 (avgLatencyMs >= 5ms, sorted by avgLatency desc)
   const routeStats: Array<{ route: string; method: string; avgLatencyMs: number; count: number }> = [];
@@ -210,7 +288,10 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
       avgLatencyMs: d.count > 0 ? Math.round((d.sumMs / d.count) * 10) / 10 : 0,
     });
   }
+  // D-09：慢路由榜只收 avgLatencyMs >= 5ms 的路由——1ms 级路由进「耗时最高」
+  // 排障榜会误导方向（此前注释写了过滤、代码没做）。
   const topSlowRoutes = [...routeStats]
+    .filter((r) => r.avgLatencyMs >= 5)
     .sort((a, b) => b.avgLatencyMs - a.avgLatencyMs)
     .slice(0, 5);
 
@@ -237,6 +318,7 @@ export function getHttpMetricsSummary(): HttpMetricsSummary {
     },
     topSlowRoutes,
     topHotRoutes,
+    hourly: buildHourlySeries(hourBuckets, now),
     memory: {
       rssMb: Math.round((mem.rss / 1024 / 1024) * 10) / 10,
       heapUsedMb: Math.round((mem.heapUsed / 1024 / 1024) * 10) / 10,
@@ -498,6 +580,52 @@ async function cachedPendingByKind(ctx: AppContext): Promise<Map<string, number>
     pendingByKindCache = { at: Date.now(), value, readable: false };
     return value;
   }
+}
+
+/* ---------------- 运行时存储观测（后端升级 §6.3） ---------------- */
+
+/**
+ * system_states 行数与旧哈希未迁移账号数：两条 COUNT，5s 复用。
+ *
+ * 失败退回上次缓存（没有则 0），理由与预留 gauge 相同：哨兵读数坏了不该让
+ * /metrics 500 把存活探针一起带走；但「0」与「读不到」在抓取侧不可区分，
+ * 故同时导出 navhub_storage_counts_readable，读不到时为 0。
+ */
+let storageCountsCache: { at: number; systemStates: number; legacyHashAccounts: number; readable: boolean } | null = null;
+// 取存储哨兵读数：5 秒复用，失败返回上次缓存并标记不可读
+async function cachedStorageCounts(
+  ctx: AppContext,
+): Promise<{ systemStates: number; legacyHashAccounts: number; readable: boolean }> {
+  if (storageCountsCache && Date.now() - storageCountsCache.at < 5000) return storageCountsCache;
+  try {
+    const [systemStates, legacyHashAccounts] = await Promise.all([
+      ctx.repo.countSystemStates(),
+      ctx.repo.countLegacyHashAccounts(),
+    ]);
+    storageCountsCache = { at: Date.now(), systemStates, legacyHashAccounts, readable: true };
+  } catch {
+    storageCountsCache = {
+      at: Date.now(),
+      systemStates: storageCountsCache?.systemStates ?? 0,
+      legacyHashAccounts: storageCountsCache?.legacyHashAccounts ?? 0,
+      readable: false,
+    };
+  }
+  return storageCountsCache;
+}
+
+/**
+ * PG 连接池读数（§6.3）：pg.Pool 自带 totalCount/idleCount/waitingCount，
+ * 直接读属性零查询。Lite（sqlite）没有池，返回 null，渲染时整族省略——
+ * 「Lite 没有连接池」与「池读数为 0」必须能区分，故不导出假 0。
+ */
+export function pgPoolStats(ctx: AppContext): { total: number; idle: number; waiting: number } | null {
+  // ctx.db 缺失（格式测试的假 ctx 等）一律当作无池：/metrics 渲染永不因读数抛错
+  if (ctx.db?.dialect !== "pg") return null;
+  const pool = ctx.db.pg as { totalCount?: unknown; idleCount?: unknown; waitingCount?: unknown } | undefined;
+  if (!pool) return null;
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  return { total: num(pool.totalCount), idle: num(pool.idleCount), waiting: num(pool.waitingCount) };
 }
 
 /* ---------------- 出站请求观测（升级改造方案 P2） ---------------- */
@@ -886,6 +1014,56 @@ export async function renderMetrics(ctx: AppContext): Promise<string> {
     "navhub_job_queue_readable",
     "任务积压读数是否可读（0=这次抓取读不到，积压序列退回上次缓存或 0）",
     pendingByKindCache?.readable === false ? 0 : 1,
+  );
+
+  /* ---- 运行时存储观测（§6.3）：连接池 / 写闸门 / system_states / 旧哈希 ---- */
+
+  // PG 连接池：仅 PG 模式导出（Lite 无池，整族省略而非假 0）
+  const pool = pgPoolStats(ctx);
+  if (pool) {
+    metric("navhub_pg_pool_connections", "PG 连接池连接数（total=池内总数，idle=空闲，waiting=排队等连接的请求数；waiting 持续 >0 说明池已打满）", "gauge", [
+      `navhub_pg_pool_connections{state="total"} ${pool.total}`,
+      `navhub_pg_pool_connections{state="idle"} ${pool.idle}`,
+      `navhub_pg_pool_connections{state="waiting"} ${pool.waiting}`,
+    ]);
+  }
+
+  // 写闸门等待：直方图（含零等待直通，count 即写获取总次数）+ 当前排队 gauge。
+  // reindex / 8k 快照写入把普通写顶在闸门外时，sum/count 与 queued 会一起涨。
+  const gateWait = dbWriteGateSnapshot(ctx.db);
+  const gateLines: string[] = [];
+  let gateCumulative = 0;
+  for (let i = 0; i < gateWait.buckets.length; i++) {
+    gateCumulative += gateWait.buckets[i] ?? 0;
+    const le = i < WRITE_GATE_WAIT_BUCKETS_S.length ? String(WRITE_GATE_WAIT_BUCKETS_S[i]) : "+Inf";
+    gateLines.push(`navhub_db_write_gate_wait_seconds_bucket{le="${le}"} ${gateCumulative}`);
+  }
+  gateLines.push(`navhub_db_write_gate_wait_seconds_sum ${(gateWait.sumMs / 1000).toFixed(6)}`);
+  gateLines.push(`navhub_db_write_gate_wait_seconds_count ${gateWait.count}`);
+  metric(
+    "navhub_db_write_gate_wait_seconds",
+    "写操作在 DbAccessGate 排队等写锁的时长（秒；count 含零等待直通，除 sum 得平均等待）",
+    "histogram",
+    gateLines,
+  );
+  gauge("navhub_db_write_gate_queued", "此刻排队等待写锁的写请求数", gateWait.queued);
+
+  // 存储哨兵：system_states 防膨胀 + ADR-0012 旧哈希迁移进度
+  const storageCounts = await cachedStorageCounts(ctx);
+  gauge(
+    "navhub_system_states_rows",
+    "system_states 总行数（混装持久配置与日期窗口键；持续线性增长 = 某写入方漏了清扫）",
+    storageCounts.systemStates,
+  );
+  gauge(
+    "navhub_auth_legacy_hash_accounts",
+    "旧 scrypt 哈希尚未迁移的凭据账号数（ADR-0012：登录时透明升级，归零即迁移收官；90 天窗口内 >0 须预警）",
+    storageCounts.legacyHashAccounts,
+  );
+  gauge(
+    "navhub_storage_counts_readable",
+    "存储哨兵读数是否可读（0=这次抓取读不到，上面两条退回上次缓存或 0）",
+    storageCounts.readable ? 1 : 0,
   );
 
   /* 出站请求：升级方案 P2 的「我们主动访问别人」这一整面，之前完全没有读数 */

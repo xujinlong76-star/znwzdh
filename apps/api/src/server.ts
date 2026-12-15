@@ -3,7 +3,7 @@
  *
  * 业务路由已按域拆分至 ./routes/*.ts（升级改造方案 P1-3：原 2600+ 行单体按域拆为
  * 24 个路由插件 + shared/metrics，行为逐字节一致，OpenAPI 由 onRoute hook 同源收集，
- * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 71 个路由插件，截至 2026-12-07）。
+ * 插件 register 顺序即原 server.ts 路由顺序；后陆续增至 71 个路由插件，截至 2026-12-07；2026-12-11 无用功能整删移除 news/agents 两个插件，现 69 个路由插件）。
  * 本文件只保留：
  *   - Fastify 实例与横切插件装配（cors / rate-limit）
  *   - 指标采集 hook（数据与文本渲染在 ./metrics.ts）
@@ -20,12 +20,13 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import { createHash } from "node:crypto";
-import { evaluateInstanceWrite, type AuthzRequirement } from "@navhub/core";
+import { evaluateInstanceRead, evaluateInstanceWrite, type AuthzRequirement } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import { assertIdentitySecurity } from "./security-readiness.ts";
 import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts";
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
+import { parseTraceparent } from "./trace-context.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
 import { buildErrorEnvelope, isRetryableStatus, normalizeErrorBody, sendError, type RateLimitQuota } from "./error-envelope.ts";
 import {
@@ -65,7 +66,6 @@ import { publicPageRoutes } from "./routes/public-pages.ts";
 import { customSiteRoutes } from "./routes/custom-sites.ts";
 import { wantedSearchRoutes } from "./routes/wanted-searches.ts";
 import { rankRoutes } from "./routes/rank.ts";
-import { agentRoutes } from "./routes/agents.ts";
 import { historyRoutes } from "./routes/history.ts";
 import { profileRoutes } from "./routes/profile.ts";
 import { meRoutes } from "./routes/me.ts";
@@ -108,7 +108,6 @@ import { compareShareRoutes } from "./routes/compare-share.ts";
 import { scenesRoutes } from "./routes/scenes.ts";
 import { sceneReviewRoutes } from "./routes/scene-reviews.ts";
 import { hotlistRoutes } from "./routes/hotlist.ts";
-import { newsRoutes } from "./routes/news.ts";
 import { dramaCalendarRoutes } from "./routes/drama-calendar.ts";
 import { dramaRankingsRoutes } from "./routes/drama-rankings.ts";
 import { dramaUnifiedRoutes } from "./routes/drama-unified.ts";
@@ -439,9 +438,16 @@ export async function buildServer(ctx: AppContext) {
     const incoming = String(req.headers["x-request-id"] ?? "").trim();
     const rid = incoming.length > 0 ? incoming.slice(0, 128) : req.id;
     (req as unknown as { requestId: string }).requestId = rid;
+    // W3C traceparent 透传（§6.3）：上游带了合法 traceparent 时，把 traceId
+    // 挂进请求日志子字段，BFF ↔ API ↔ MCP 三跳按同一 traceId 对账。
+    // 缺失/畸形不挂字段也不自造 traceId（见 trace-context.ts 行为约定）。
+    const trace = parseTraceparent(req.headers["traceparent"]);
+    if (trace) {
+      (req as unknown as { traceId: string }).traceId = trace.traceId;
+    }
     // 让每行日志都带同一个 requestId：否则日志里只有进程内随机 reqId，
     // 客户端/反代拿 x-request-id 对不上任何一条记录。
-    req.log = req.log.child({ requestId: rid });
+    req.log = req.log.child(trace ? { requestId: rid, traceId: trace.traceId } : { requestId: rid });
     reply.header("x-request-id", rid);
     // Server-Timing 的起点：在 onSend 里算出「应用处理耗时」，
     // 让浏览器 DevTools / Lighthouse / RUM 都能把慢请求归因到服务端。
@@ -686,7 +692,15 @@ export async function buildServer(ctx: AppContext) {
     const policy = (req.routeOptions?.config as { cache?: CachePolicy } | undefined)?.cache;
     const isGetLike = req.method === "GET" || req.method === "HEAD";
     if (!isGetLike || !policy || reply.statusCode !== 200) {
-      reply.header("cache-control", "no-store");
+      // 安全默认仍是 no-store，但 handler 已显式声明的 Cache-Control 不再
+      // 无条件覆盖（2026-12-12 深审）：图标/截图资产按分支写了不同 TTL
+      // （真实图 7 天、字母兜底 1 小时），单值 route config 表达不了，
+      // 此前全被改写成 no-store，浏览器每次都回源、强缓存形同虚设。
+      // 显式声明是代码级决策（全仓手写 public 的只有资产两处，均无身份
+      // 数据）；未声明的路由照旧 no-store，防启发式缓存的安全默认不变。
+      if (!reply.getHeader("cache-control")) {
+        reply.header("cache-control", "no-store");
+      }
       return payload;
     }
     // private：避免共享代理（CDN/nginx）把不同用户/不同 token 的响应串在一起。
@@ -779,10 +793,22 @@ export async function buildServer(ctx: AppContext) {
         } catch {
           loopback = false;
         }
+        // 与 better-auth trustedOrigins 同口径（auth-better.ts trustedAuthOrigins）：
+        // publicUrl 自身 origin 一并受信。只认 CORS 白名单时，部署方配了
+        // NAVHUB_PUBLIC_URL 却漏配 NAVHUB_CORS_ORIGINS 会把公网浏览器登录
+        // 全判 403（2026-12-11 58q8 公网登录事故），而 publicUrl 本就是
+        // 「本站 Web 源」的权威声明，不该再要求第二处重复登记。
+        let publicOrigin = "";
+        try {
+          publicOrigin = new URL(ctx.config.publicUrl).origin;
+        } catch {
+          publicOrigin = "";
+        }
         const allowed =
           loopback ||
           ctx.config.corsOrigins.includes("*") ||
-          ctx.config.corsOrigins.includes(origin);
+          ctx.config.corsOrigins.includes(origin) ||
+          (publicOrigin !== "" && origin === publicOrigin);
         if (!allowed) {
           return reply.code(403).send({ error: "Origin 不在允许列表中" });
         }
@@ -826,6 +852,7 @@ export async function buildServer(ctx: AppContext) {
             ownerScoped: Boolean(auth.ownerIdentity),
             required: required as AuthzRequirement,
             path: req.url,
+            method: req.method,
           });
           if (!openDecision.allowed) {
             void ctx.repo
@@ -841,6 +868,30 @@ export async function buildServer(ctx: AppContext) {
                 // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
               });
             reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
+            return;
+          }
+          // 开放模式同等适用实例读面守卫（C2-F2 残余：此前开放模式个人
+          // 令牌分支只拦写、不拦读，read 档可读全部运维面）。
+          const openReadDecision = evaluateInstanceRead({
+            ownerScoped: Boolean(auth.ownerIdentity),
+            required: required as AuthzRequirement,
+            path: req.url,
+            method: req.method,
+          });
+          if (!openReadDecision.allowed) {
+            void ctx.repo
+              .audit({
+                ip: req.ip,
+                actor: auth.actor,
+                actorKind: "user",
+                action: "auth.personal_token_instance_read",
+                target: openRecord.id,
+                diff: { path: req.url, required },
+              })
+              .catch(() => {
+                // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
+              });
+            reply.send(sendError(reply, 403, undefined, "个人令牌只能读取公开目录数据，管理台与运维数据需要管理员凭据"));
             return;
           }
           void ctx.repo.touchApiToken(openRecord.id).catch(() => {
@@ -894,6 +945,26 @@ export async function buildServer(ctx: AppContext) {
     if (!token) {
       // public 路由匿名放行（开放模式行为不变；鉴权模式下持票挂载见下）
       if (required === "public") return;
+      // Web 层服务端取数（fullscan-1211 A-01）：/sites、sitemap、站点详情
+      // 相关推荐都由 Web 服务端 hubGet 直连中枢读 scope=read 的 /api/sites，
+      // 该路径不带 Bearer、只带内部流量头。此前内部头仅豁免限流，鉴权模式下
+      // 这批公开面取数恒 401 → hubGet 返回 null → /sites 整页 0 条。
+      // 有效内部 token 的 GET/HEAD 视同 read scope：只读、不放大到 write/admin；
+      // 浏览器侧 /api/hub 代理不得带该头（hub-internal-token.test.ts 钉住），
+      // 外部匿名请求仍走下面的 401。
+      if (
+        required === "read" &&
+        (req.method === "GET" || req.method === "HEAD") &&
+        isInternalTraffic(
+          req.headers[INTERNAL_TOKEN_HEADER] as string | string[] | undefined,
+          ctx.config.internalToken,
+        )
+      ) {
+        auth.actor = "internal-web";
+        auth.kind = "static";
+        auth.scopes = ["read"];
+        return;
+      }
       void auditAuthFailure("auth.missing_token", "缺少 Bearer token，要求 " + required);
       return reply.send(sendError(reply, 401, undefined, "缺少 Bearer token（该路由要求 " + required + " 权限）"));
     }
@@ -951,6 +1022,7 @@ export async function buildServer(ctx: AppContext) {
       ownerScoped: Boolean(auth.ownerIdentity),
       required: required as AuthzRequirement,
       path: req.url,
+      method: req.method,
     });
     if (!instanceWrite.allowed) {
       void auditAuthFailure(
@@ -961,6 +1033,24 @@ export async function buildServer(ctx: AppContext) {
       return reply.send(sendError(reply, 403, undefined, PERSONAL_WRITE_DENIED_MESSAGE));
     }
 
+    // 个人令牌的 read 同理只覆盖公开目录读面（fullscan-1211 F2）：管理台
+    // 仪表盘/审计摘要/任务/指标/待审队列是实例运维数据，scope=read 的
+    // 声明不能让任意注册用户自建的只读令牌读走。
+    const instanceRead = evaluateInstanceRead({
+      ownerScoped: Boolean(auth.ownerIdentity),
+      required: required as AuthzRequirement,
+      path: req.url,
+      method: req.method,
+    });
+    if (!instanceRead.allowed) {
+      void auditAuthFailure(
+        "auth.personal_token_instance_read",
+        "个人令牌不得触达实例级运维读面：" + req.url,
+        record.id,
+      );
+      return reply.send(sendError(reply, 403, undefined, "个人令牌只能读取公开目录数据，管理台与运维数据需要管理员凭据"));
+    }
+
     void ctx.repo.touchApiToken(record.id).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。
     });
@@ -968,7 +1058,7 @@ export async function buildServer(ctx: AppContext) {
 
   /**
    * 用户域写面统一门禁（P0-3）：scope=public 的用户域写路由（crdt/
-   * workspaces/ai-config/news/compare-snapshots/插件 p3·p4）此前只靠
+   * workspaces/ai-config/compare-snapshots/插件 p3·p4）此前只靠
    * handler 里的 identityTrusted 把关，而只读个人令牌同样可信——持
    * read 令牌即可写入。按 shared.ts 的 USER_DOMAIN_WRITE_POLICY 策略表
    * 在 onRequest 统一拦截：个人令牌缺 write/admin（favorites 域另算）
@@ -1081,7 +1171,6 @@ export async function buildServer(ctx: AppContext) {
   await app.register(customSiteRoutes, { ctx });
   await app.register(wantedSearchRoutes, { ctx });
   await app.register(rankRoutes, { ctx });
-  await app.register(agentRoutes, { ctx });
   await app.register(historyRoutes, { ctx });
   await app.register(profileRoutes, { ctx });
   await app.register(meRoutes, { ctx });
@@ -1125,7 +1214,6 @@ export async function buildServer(ctx: AppContext) {
   await app.register(scenesRoutes, { ctx });
   await app.register(sceneReviewRoutes, { ctx });
   await app.register(hotlistRoutes, { ctx });
-  await app.register(newsRoutes, { ctx });
   await app.register(dramaCalendarRoutes, { ctx });
   await app.register(dramaRankingsRoutes, { ctx });
   await app.register(dramaUnifiedRoutes, { ctx });

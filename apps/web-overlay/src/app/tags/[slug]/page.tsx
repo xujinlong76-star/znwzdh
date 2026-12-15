@@ -1,16 +1,22 @@
 import type { Metadata } from 'next'
 import { cacheLife, cacheTag } from 'next/cache'
 import { notFound, permanentRedirect } from 'next/navigation'
+
+// A-03 v2：阻塞渲染（instant=false）让元数据与跳转在首字节前定型；
+// 真 404 状态码由 proxy 存在性闸承担（lib/detail-gate.ts），页面级
+// notFound() 只作 noindex 兜底。connection() 已证伪并禁用（会把路由
+// 打回 PPR resume 流式壳，静态壳先刷 200）。
+export const instant = false
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types'
 import { TagResultsBoard } from '@/components/tag-results-board'
 import { RelatedTags } from '@/components/related-tags'
-import { type RelatedTag } from '@/lib/navhub-api'
+import type { RelatedTag } from '@/lib/navhub-api/catalog'
 import { MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { isTagSynonymAlias, resolveCanonicalTagSlug } from '@/lib/seo/tag-taxonomy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -115,6 +121,7 @@ async function loadTagPage(slug: string) {
  * 301/410 刻意不用：标签计数随站点增删会变，noindex 是唯一可逆的处置。
  */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()
@@ -162,6 +169,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
  * 数据来源：loadTagPage；同义词旧 slug 308 到规范页，0 命中 404。
  */
 export default async function TagDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+
   const { slug } = await params
   const safeSlug = safeDecodeParam(slug)
   if (!safeSlug) notFound()

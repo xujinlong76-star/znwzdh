@@ -28,6 +28,7 @@ import {
   type PluginManifest,
 } from "@navhub/core";
 import type { AppContext } from "./context.ts";
+import { parseModelJson } from "./model-json.ts";
 import { llmProviderReady, resolveLlm } from "./llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "./llm-quota.ts";
 import { callLlm } from "./llm-usage.ts";
@@ -151,21 +152,23 @@ export function extractManifestUrls(manifest: PluginManifest): string[] {
 
   const payload = manifest.payload as Record<string, unknown> | undefined;
   if (manifest.kind === "site-pack") {
-    const sites = (payload as any)?.sites;
+    const sites = payload?.sites;
     if (Array.isArray(sites)) {
-      for (const s of sites as Array<Record<string, unknown>>) {
-        if (s?.url) urls.push(String(s.url));
-        if (s?.icon) urls.push(String(s.icon));
+      for (const s of sites) {
+        const rec = s !== null && typeof s === "object" ? (s as Record<string, unknown>) : null;
+        if (rec?.url) urls.push(String(rec.url));
+        if (rec?.icon) urls.push(String(rec.icon));
       }
     }
   } else if (manifest.kind === "search-pack") {
-    const engines = (payload as any)?.engines;
+    const engines = payload?.engines;
     if (Array.isArray(engines)) {
-      for (const e of engines as Array<Record<string, unknown>>) {
-        if (e?.searchUrl) {
-          urls.push(String(e.searchUrl).replace(/\{q\}/g, "navhub"));
+      for (const e of engines) {
+        const rec = e !== null && typeof e === "object" ? (e as Record<string, unknown>) : null;
+        if (rec?.searchUrl) {
+          urls.push(String(rec.searchUrl).replace(/\{q\}/g, "navhub"));
         }
-        if (e?.icon) urls.push(String(e.icon));
+        if (rec?.icon) urls.push(String(rec.icon));
       }
     }
   }
@@ -624,7 +627,7 @@ export async function evaluatePluginAudit(
       // 管理端只填了名字没填 model 时，报告会自称跑过一个并不存在的模型。
       auditModel = chatRes.model || resolved.provider.model || "unknown-model";
 
-      const parsed = JSON.parse(chatRes.content.match(/\{[\s\S]*\}/)?.[0] || chatRes.content);
+      const parsed = parseModelJson(chatRes.content) as Record<string, any>;
       if (parsed && typeof parsed === "object" && parsed.decision === "reject") {
         llmRejected = true;
       }

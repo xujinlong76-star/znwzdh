@@ -15,6 +15,8 @@
  */
 
 import { corruptKeyFor } from './favorites-storage'
+import { readRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+
 
 /** 回收站的存储键。独立键，不与收藏本体混在一起（坏了只丢回收站，不丢收藏）。 */
 export const FAVORITES_TRASH_STORAGE_KEY = 'navhub.favorites.trash.v1'
@@ -327,14 +329,14 @@ export function insertRestoredFavorites<T extends { siteId: string }>(
 export function readTrash(): FavoritesTrashState {
   try {
     if (typeof window === 'undefined') return { items: [], folders: [] }
-    const raw = window.localStorage.getItem(FAVORITES_TRASH_STORAGE_KEY)
+    const raw = readRaw(FAVORITES_TRASH_STORAGE_KEY)
     if (raw !== null && raw !== '') {
       try {
         JSON.parse(raw)
       } catch {
         // 坏 JSON：按空列表 + 隔离原文，绝不因此拦收藏写入
         try {
-          window.localStorage.setItem(corruptKeyFor(FAVORITES_TRASH_STORAGE_KEY, Date.now()), raw)
+          writeRawOrThrow(corruptKeyFor(FAVORITES_TRASH_STORAGE_KEY, Date.now()), raw)
         } catch {
           // 隔离写不进去也不拦：回收站本身已按空处理
         }
@@ -350,7 +352,7 @@ export function readTrash(): FavoritesTrashState {
 export function writeTrash(state: FavoritesTrashState): boolean {
   try {
     if (typeof window === 'undefined') return false
-    window.localStorage.setItem(FAVORITES_TRASH_STORAGE_KEY, serializeTrash(state))
+    writeRawOrThrow(FAVORITES_TRASH_STORAGE_KEY, serializeTrash(state))
     dispatchTrashUpdated()
     return true
   } catch {

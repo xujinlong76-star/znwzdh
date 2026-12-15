@@ -8,6 +8,7 @@ import {
   reduceOperationsToState,
   type CRDTOperation,
 } from "@navhub/core";
+import { findUserByIdentity } from "./users.ts";
 
 // 转义 LIKE 前缀里的反斜杠 / % / 下划线
 function escapeLikePrefix(value: string): string {
@@ -40,9 +41,6 @@ function escapeLikePrefix(value: string): string {
 export interface IdentityMergeStats {
   favoritesMoved: number;
   favoritesSkipped: number;
-  /** 考试关注搬迁行数（U-379）：源身份的活关注行并入目标身份的行数 */
-  examFollowsMoved: number;
-  examFollowsSkipped: number;
   foldersMoved: number;
   searchesMoved: number;
   eventsMoved: number;
@@ -106,7 +104,7 @@ export const MERGE_CUSTOM_DOMAIN_IDS: readonly string[] = [
 
 export interface UserCenterOverview {
   identity: string;
-  user: { id: string; username: string; email: string | null; avatar: string | null; source: string } | null;
+  user: { id: string; username: string; email: string | null; avatar: string | null; source: string; role: string } | null;
   counts: {
     favorites: number;
     folders: number;
@@ -145,8 +143,6 @@ function parseStats(raw: unknown): IdentityMergeStats | null {
     return {
       favoritesMoved: num(parsed.favoritesMoved),
       favoritesSkipped: num(parsed.favoritesSkipped),
-      examFollowsMoved: num(parsed.examFollowsMoved),
-      examFollowsSkipped: num(parsed.examFollowsSkipped),
       foldersMoved: num(parsed.foldersMoved),
       searchesMoved: num(parsed.searchesMoved),
       eventsMoved: num(parsed.eventsMoved),
@@ -307,10 +303,6 @@ function assignGenericStats(stats: IdentityMergeStats, domainId: string, result:
       stats.watchEntriesMoved = result.moved;
       stats.watchEntriesSkipped = result.skipped;
       break;
-    case "examFollows":
-      stats.examFollowsMoved = result.moved;
-      stats.examFollowsSkipped = result.skipped;
-      break;
     case "userSyncState":
       stats.syncStatesMoved = result.moved;
       break;
@@ -344,8 +336,6 @@ export async function mergeIdentity(
     const stats: IdentityMergeStats = {
       favoritesMoved: 0,
       favoritesSkipped: 0,
-      examFollowsMoved: 0,
-      examFollowsSkipped: 0,
       foldersMoved: 0,
       searchesMoved: 0,
       eventsMoved: 0,
@@ -926,10 +916,10 @@ export async function getUserCenterOverview(repo: Repository, identity: string):
 
   const countRow = (await repo.raw(
     `SELECT
-       (SELECT COUNT(*) FROM favorites f INNER JOIN sites s ON s.id = f.site_id AND s.deleted_at IS NULL WHERE f.user_id = ? AND f.deleted_at IS NULL) AS favorites,
+       (SELECT COUNT(*) FROM favorites f WHERE f.user_id = ? AND f.deleted_at IS NULL) AS favorites,
        (SELECT COUNT(*) FROM favorite_folders WHERE user_id = ?) AS folders,
        (SELECT COUNT(*) FROM search_history WHERE user_id = ?) AS searches,
-       (SELECT COUNT(*) FROM plugin_installs WHERE identity = ? AND removed_at IS NULL) AS active_installs,
+       (SELECT COUNT(*) FROM plugin_installs pi INNER JOIN plugins p ON p.id = pi.plugin_id WHERE pi.identity = ? AND pi.removed_at IS NULL) AS active_installs,
        (SELECT COUNT(*) FROM plugin_stars WHERE identity = ?) AS stars,
        (SELECT COUNT(*) FROM plugins WHERE owner_identity = ?) AS authored,
        (SELECT COUNT(*) FROM events WHERE identity = ? AND created_at >= ?) AS recent_events`,
@@ -955,7 +945,10 @@ export async function getUserCenterOverview(repo: Repository, identity: string):
     [canonical],
   );
 
-  const user = await repo.getUser(canonical);
+  // 必须走别名感知查找：canonical 是 credentials:<uuid> 形态，而 users.id
+  // 存裸 UUID——repo.getUser 只按 id/username 直查会恒扑空，/me 因此把已登录
+  // 用户显示成「未绑定邮箱」（2026-12-11 公网实测 user:null）。
+  const user = await findUserByIdentity(repo, canonical);
 
   return {
     identity: canonical,
@@ -966,6 +959,7 @@ export async function getUserCenterOverview(repo: Repository, identity: string):
           email: user.email ?? null,
           avatar: user.avatar ?? null,
           source: user.source ?? "local",
+          role: user.role ?? "user",
         }
       : null,
     counts: {

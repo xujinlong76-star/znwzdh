@@ -1,15 +1,12 @@
 import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
-import { HomePluginSpotlight } from "@/components/home-plugin-spotlight";
 import { FirstVisitTelemetry } from "@/components/first-visit-telemetry";
 import { normalizeCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
-import type { HubPluginItem } from "@/lib/navhub-api";
-import type { NewsListResponse } from "@/types/news";
-import { Metadata } from "next/types";
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
 import {
   buildHomeCategoryIndex,
@@ -79,31 +76,15 @@ async function loadFeaturedPlugins() {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+  const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+  // 200 但 items 非数组（部署错位/中枢改壳）按取不到降级 null：
+  // HomePluginSpotlight 对 items 做 .slice，对象形状会让首页 SSR 整页抛错。
+  return res && Array.isArray(res.items) ? res : null
 }
 
 const getData = cache(async () => {
   return loadHomeData()
 })
-
-/**
- * 快讯栏目数据（SPEC-NEWS-PILOT-2026-12-04 §6）：
- * 快讯是首页的一部分，随首页 60s 再验证，不单独设第二个缓存节奏。
- *
- * 降级口径（AC-C4）：中枢不可达时 hubGet 返回 null，这里翻成
- * `{ rawItems: null, degraded: true }`——tab 仍在、内容区如实说明，
- * 不拿空清单或旧条目冒充成功。真实空表是 `{ items: [], degraded: null }`，
- * 面板会显示「暂无快讯」（AC-C3），两者不可混淆。
- */
-async function loadHomeNews() {
-  'use cache'
-  cacheLife({ stale: 60, revalidate: 60, expire: 600 })
-  cacheTag(HUB_CACHE_TAG)
-  const fetchedAt = Date.now()
-  const res = await hubGet<NewsListResponse>('/api/news?limit=20', 0)
-  if (!res) return { rawItems: null, degraded: true, fetchedAt }
-  return { rawItems: res.items, degraded: res.degraded !== null, fetchedAt }
-}
 
 async function loadHomeData() {
   'use cache'
@@ -117,7 +98,7 @@ async function loadHomeData() {
   cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
-  // 校验不过时 loadNavigationCatalog 自动回落整包读（degraded），永不比现状差。
+  // 校验不过时 loadNavigationCatalog 自动回落整包读，永不比现状差；degraded 只在整包读回退构建期基线时才置 true（活数据不挂横幅）。
   // 回滚位：NAVHUB_NAVIGATION_READ_MODE=doc。
   // 分片缺根修复：中枢库种子只在建库时跑，权威树后加的根（如短剧）不会自动
   // 进库、分片里也没有，侧边栏与首页目录会缺它；repairCatalogWithDoc 只在
@@ -211,11 +192,15 @@ function homeCardsPerGroup(): number {
 }
 
 /**
- * 首页首屏服务端渲染的分类数上限（默认 4 个主分类，其余水合后即时呈现）。
- * 超出的分类在客户端水合后即时挂载，控制 SSR HTML 体积在 4MB 预算哨兵以内。
+ * 首页首屏服务端渲染的分类数上限（默认 3 个主分类，其余滚动按需取数/水合后呈现）。
+ * A-12（2026-12-11 量测）：6,603 站种子库下 flight 978KB 占 HTML 75%，
+ * 首屏实际只露出 3 组卡片（2026-11-21 露出量测），第 4 组在折叠线以下，
+ * 其全量记录进 flight 纯属预载——改走与第 5 组相同的 LazyMount 按需取数，
+ * flight 约省 25%。2026-12-12 首页 resume 响应截断在 1.5MiB、完整 1.72MB，
+ * 4→3 瘦身亦为把完整响应压回截断点之下留余量（守卫 test/resume-shell-guard）。
  * 环境变量 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 可调；传 0 即全量 SSR。
  */
-const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 4;
+const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 3;
 
 // 读环境变量定首页首屏 SSR 分类数，非法值回默认。
 function homeInitialSsrCategories(): number {
@@ -249,7 +234,7 @@ async function loadDirectoryLinks() {
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const [categories, rawCounts] = await Promise.all([
-    loadCategories(3600),
+    loadCategories(300),
     // 与类目页的 404 判定同频：页面按 60s 的 active 搜索结果判「是否达标」，
     // 目录带若用 3600s 的计数，健康巡检一次抖动就会出现最长 1 小时的死链。
     loadActiveCategoryCounts(60),
@@ -342,7 +327,7 @@ async function loadHomeSeo() {
   let description = rawDesc;
   if (rawDesc.length < 60) {
     const [categories, rawCounts] = await Promise.all([
-      loadCategories(3600),
+      loadCategories(300),
       loadActiveCategoryCounts(60),
     ]);
     if (categories && rawCounts) {
@@ -442,7 +427,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     directoryLinks,
     cinemaPoster,
     featuredRes,
-    homeNews,
     todayBadge,
   ] = await Promise.all([
     Promise.resolve(params).then((p) => normalizeCardDisplayMode(p?.mode)),
@@ -453,8 +437,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
     loadFeaturedPlugins(),
-    // 快讯栏目（SPEC-NEWS-PILOT §6）：与首页同一批并行取数，独立降级。
-    loadHomeNews(),
     loadHomeTodayBadge(),
   ]);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
@@ -464,9 +446,14 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const cinemaInitial: CinemaInitialData = {
     poster: slimCinemaPoster(cinemaPoster),
     dramaSites: Array.isArray(navigationItems) ? collectDramaSites(navigationItems) : [],
-    aiToolsCount: Array.isArray(navigationItems)
-      ? countCategorySites(navigationItems, "reg-ai-tools", "AI 工具")
-      : null,
+    // 横幅链向 /category/ai-tools，数字必须与分类页同源（中枢 active 口径，
+    // directoryLinks.count）；导航树口径含巡检失效站，会比分类页多出一截。
+    // 目录带取不到时才回退导航树计数，不编数字。
+    aiToolsCount:
+      directoryLinks.find((l) => l.slug === "ai-tools" || l.title === "AI 工具")?.count ??
+      (Array.isArray(navigationItems)
+        ? countCategorySites(navigationItems, "reg-ai-tools", "AI 工具")
+        : null),
     navStatus: Array.isArray(navigationItems) ? "done" : "failed",
   };
 
@@ -507,10 +494,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         initialCardDisplayMode={initialCardDisplayMode}
         cinemaInitial={cinemaInitial}
         pluginItems={featuredRes ? featuredRes.items : null}
-        pluginSpotlight={<HomePluginSpotlight items={featuredRes ? featuredRes.items : null} />}
-        todayBadge={todayBadge}
         degradedCatalog={degraded}
-        news={homeNews}
       />
       {/* 首访埋点：首页首渲染即基线（AC-V2）；首页不构成成功导航 */}
       <FirstVisitTelemetry />

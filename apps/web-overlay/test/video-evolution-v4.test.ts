@@ -1,17 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  computeCasKernel,
-  applySharpenFilter,
-  CAS_WEBGPU_SHADER_CODE,
-} from '@/lib/video-webgpu-sharpener'
-import {
   parseVoiceCommandIntent,
   createVoiceCommander,
 } from '@/lib/video-voice-commander'
-import {
-  VirtualFS,
-  runWasmSandbox,
-} from '@/lib/video-wasm-runtime'
 import {
   calculateNextSM2Schedule,
   generateFlashcardsFromNotes,
@@ -22,50 +13,6 @@ import {
   clusterConfusionHotspots,
 } from '@/lib/video-danmaku-sentiment'
 
-describe('Proposal [1]: WebGPU/WebGL CAS Super-Resolution Shader', () => {
-  it('computes 3x3 CAS convolution kernel with valid energy conservation', () => {
-    const kernel = computeCasKernel(1.0)
-    expect(kernel).toHaveLength(3)
-    expect(kernel[0]).toHaveLength(3)
-    expect(kernel[1][1]).toBeGreaterThan(1.0)
-
-    let sum = 0
-    for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
-        sum += kernel[r][c]
-      }
-    }
-    expect(Math.abs(sum - 1.0)).toBeLessThan(0.001)
-  })
-
-  it('processes image data through software edge sharpening filter', () => {
-    const width = 4
-    const height = 4
-    const data = new Uint8ClampedArray(width * height * 4)
-    for (let i = 0; i < data.length; i += 4) {
-      data[i] = 120
-      data[i + 1] = 120
-      data[i + 2] = 120
-      data[i + 3] = 255
-    }
-
-    const filtered = applySharpenFilter(data, width, height, {
-      enabled: true,
-      intensity: 0.8,
-      algorithm: 'cas',
-      preserveContrast: true,
-    })
-
-    expect(filtered).toHaveLength(data.length)
-    expect(filtered[3]).toBe(255)
-  })
-
-  it('provides valid WebGPU WGSL compute shader source', () => {
-    expect(CAS_WEBGPU_SHADER_CODE).toContain('@compute')
-    expect(CAS_WEBGPU_SHADER_CODE).toContain('textureLoad')
-    expect(CAS_WEBGPU_SHADER_CODE).toContain('textureStore')
-  })
-})
 
 describe('Proposal [2]: Voice Commander & Semantic Audio Intent Dispatch', () => {
   it('parses relative and absolute seek intents accurately', () => {
@@ -134,46 +81,6 @@ describe('Proposal [2]: Voice Commander & Semantic Audio Intent Dispatch', () =>
   })
 })
 
-describe('Proposal [3]: WebAssembly In-Browser Sandbox Runtime', () => {
-  it('supports virtual filesystem CRUD operations', () => {
-    const vfs = new VirtualFS()
-    vfs.writeFile('/workspace/test.py', 'print("hello world")')
-    expect(vfs.exists('/workspace/test.py')).toBe(true)
-    expect(vfs.readFile('/workspace/test.py')).toBe('print("hello world")')
-    expect(vfs.listFiles('/workspace')).toContain('/workspace/test.py')
-  })
-
-  it('runs Bash command emulator inside sandbox', async () => {
-    const vfs = new VirtualFS()
-    const result = await runWasmSandbox('bash', 'echo "Antigravity VFS"\npwd', vfs)
-    expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('Antigravity VFS')
-  })
-
-  it('runs SQLite command engine and parses table queries', async () => {
-    const vfs = new VirtualFS()
-    const script = `
-CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);
-INSERT INTO users VALUES (1, 'Alice'), (2, 'Bob');
-SELECT * FROM users;
-`
-    const result = await runWasmSandbox('sql', script, vfs)
-    expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('Alice')
-    expect(result.stdout).toContain('Bob')
-  })
-
-  it('runs Python script runner with variable state and print evaluation', async () => {
-    const vfs = new VirtualFS()
-    const code = `
-msg = "Python WASM engine active"
-print(msg)
-`
-    const result = await runWasmSandbox('python', code, vfs)
-    expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('Python WASM engine active')
-  })
-})
 
 describe('Proposal [4]: Spaced Repetition (SM-2) Flashcard Scheduler', () => {
   it('updates review schedule via SuperMemo SM-2 algorithm correctly', () => {

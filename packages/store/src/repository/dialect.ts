@@ -14,7 +14,6 @@ import type {
   ApiTokenRecord,
   AuditLogRecord,
   DailyBriefRecord,
-  ExamFollowRecord,
   FavoriteFolderRecord,
   FavoriteRecord,
   HotlistEntryRecord,
@@ -31,6 +30,17 @@ import type { DbRow } from "../driver.ts";
 /** 行值 → string|null：NULL 保持 null，非空按字符串收窄（TEXT 列本就是 string）。 */
 function strOrNull(value: unknown): string | null {
   return value == null ? null : String(value);
+}
+
+/**
+ * Quicklinks 对读取收敛：两列同有非空才成对返回，半对/空串一律双 null。
+ * 旧库缺列时 row 上是 undefined，同样收敛双 null，不因缺列打不开列表。
+ */
+function quicklinkPairFromRow(row: DbRow): { quickPrefix: string | null; templateUrl: string | null } {
+  const quickPrefix = strOrNull(row.quick_prefix);
+  const templateUrl = strOrNull(row.template_url);
+  if (!quickPrefix || !templateUrl) return { quickPrefix: null, templateUrl: null };
+  return { quickPrefix, templateUrl };
 }
 
 /** 行值 → number|null：NULL 保持 null；PG 的 BIGINT 以字符串返回，Number() 一并归一。 */
@@ -149,7 +159,8 @@ export function rowToSite(row: DbRow): Site {
     descriptionEn: strOrNull(row.description_en),
     iconKey: strOrNull(row.icon_key),
     screenshotKey: strOrNull(row.screenshot_key),
-    categoryId: String(row.category_id),
+    // 未归类站点 category_id 为 NULL：直转 String 会得到字面量 "null" 污染契约
+    categoryId: strOrNull(row.category_id) as Site["categoryId"],
     subCategoryId: strOrNull(row.sub_category_id),
     // 标签由 selectSitesSql 聚合而来（group_concat / string_agg），按 slug 存储
     tags: row.tag_slugs ? String(row.tag_slugs).split(",").filter(Boolean) : [],
@@ -173,6 +184,8 @@ export function rowToSite(row: DbRow): Site {
       redirectTo: strOrNull(row.redirect_to),
       error: strOrNull(row.health_error),
       lastCheckedAt: numOrNull(row.last_checked_at),
+      // 前端健康徽标 dead 档（连续失败>=2）依赖此字段，此前从未下发恒不可达
+      consecutiveFailures: Number(row.consecutive_failures ?? 0),
     },
     actions: Array.isArray(metaParsed.actions) ? (metaParsed.actions as Site["actions"]) : enhanced.actions,
     relations: Array.isArray(metaParsed.relations) ? (metaParsed.relations as Site["relations"]) : enhanced.relations,
@@ -281,6 +294,8 @@ export function rowToFavorite(row: DbRow): FavoriteRecord {
     note: strOrNull(row.note),
     // 标签（T22）：JSON 数组；坏数据按「未打标签」处理（不因一行坏 JSON 打不开列表）
     tags: parseFavoriteTags(row.tags),
+    // Quicklinks 对：旧库/旧行可能缺列或半对，读取侧收敛为成对形态
+    ...quicklinkPairFromRow(row),
     createdAt: Number(row.created_at ?? 0),
     updatedAt: Number(row.updated_at ?? 0),
     deletedAt: row.deleted_at == null ? null : Number(row.deleted_at),
@@ -320,45 +335,6 @@ export function parseWatchCadence(raw: unknown): WatchCadence {
 /** 节奏落库前的归一（写入侧，与 parseWatchCadence 同口径，非法形状收敛成 unknown） */
 export function serializeWatchCadence(cadence: unknown): string {
   return JSON.stringify(parseWatchCadence(cadence));
-}
-
-/** checked_json 落库前的归一：只留字符串 label，去重保序，上限由调用方 zod 把关 */
-export function serializeExamChecked(checked: unknown): string {
-  if (!Array.isArray(checked)) return "[]";
-  const kept: string[] = [];
-  for (const label of checked) {
-    if (typeof label === "string" && label && !kept.includes(label)) kept.push(label);
-  }
-  return JSON.stringify(kept);
-}
-
-/** checked_json 读库后的归一：坏 JSON / 非数组一律收敛成 []，不抛、不拖垮整行 */
-export function parseExamChecked(raw: unknown): string[] {
-  if (Array.isArray(raw)) {
-    return raw.filter((l): l is string => typeof l === "string" && l.length > 0);
-  }
-  if (typeof raw !== "string") return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((l): l is string => typeof l === "string" && l.length > 0);
-  } catch {
-    return [];
-  }
-}
-
-/** 数据库行转考试关注记录：checked_json 坏值收敛成空数组。 */
-export function rowToExamFollow(row: DbRow): ExamFollowRecord {
-
-  return {
-    id: String(row.id),
-    userId: String(row.user_id),
-    examId: String(row.exam_id),
-    checked: parseExamChecked(row.checked_json),
-    createdAt: Number(row.created_at ?? 0),
-    updatedAt: Number(row.updated_at ?? 0),
-    deletedAt: row.deleted_at == null ? null : Number(row.deleted_at),
-  };
 }
 
 /** 数据库行转追剧记录：集数取非负整数，节奏 JSON 坏值收敛成 unknown。 */

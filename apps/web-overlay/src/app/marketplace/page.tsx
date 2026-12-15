@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
+import MarketplaceLoading from './marketplace-loading'
 import { hubGet } from '@/lib/server/hub'
 import { PluginMarketBoard } from '@/components/plugin-market-board'
 import {
@@ -13,13 +14,9 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import type { HubPluginItem } from '@/lib/navhub-api'
-import { inferPluginDomain, type PluginDomain } from '@/lib/plugins/plugin-domain-theme'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { HUB_KEYWORDS } from '@/lib/seo/keywords'
-import { configuredSiteOrigin } from '@/lib/seo/origin'
-import { breadcrumbLd, pluginItemListLd } from '@/lib/seo/json-ld'
-import { JsonLd } from '@/components/json-ld'
+import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
 
 /**
  * 插件市场首页（服务端取数 + 客户端岛渲染）。
@@ -40,9 +37,6 @@ import { JsonLd } from '@/components/json-ld'
  */
 
 type HubPluginsResponse = { items: HubPluginItem[]; total: number }
-type MarketPluginSeedResult = HubPluginsResponse & {
-  domainCounts: Record<'all' | PluginDomain, number>
-}
 
 type RankGroups = {
   popular: HubPluginItem[]
@@ -50,17 +44,15 @@ type RankGroups = {
   fresh: HubPluginItem[]
 }
 
-/** `/api/plugins` 单页上限 100（服务端硬限制），SSR 种子必须按 offset 取全。 */
-const MARKET_LIST_PAGE_SIZE = 100
 /**
- * 首屏 SSR 最多种多少个详情链接（2026-12-01 从 300 降到 120，2026-12-13 降到 48）。
+ * 首屏 SSR 最多种多少个详情链接（2026-12-01 从 300 降到 120）。
  *
- * 300 张卡是 6,186 个 DOM 节点；120 张时整页仍有 1.39MB —— 每张卡要内联约 7 个
- * lucide 图标 SVG（实测 569 个 <svg> 共 271KB），再经 SSR HTML + RSC 载荷各存一份。
- * 市场只有 80 余个插件，「加载更多（N/total）」分页足以覆盖剩余浏览，插件详情页
- * 也各有 sitemap 条目，故首屏收敛到 48 张（整页约省 40%），其余交给客户端分页。
+ * 300 张插件卡在实测里是 6,186 个 DOM 节点（P1-2，Lighthouse 阈值 3,000 的
+ * 两倍多）。市场本身有「加载更多（N/total）」分页，首屏种 120 张足以覆盖
+ * 内链与首屏价值，其余由客户端分页与 sitemap 兜底；顺带把首屏取数从
+ * 「最多 3 次补块」降到 2 块以内。
  */
-const MARKET_SSR_LIMIT = 48
+const MARKET_SSR_LIMIT = 120
 
 /**
  * 取全市场列表（受 MARKET_SSR_LIMIT 约束）。
@@ -68,36 +60,19 @@ const MARKET_SSR_LIMIT = 48
  * 之前直接写 `limit=1000` 会被 API 静默截到 100：市场超过 100 个插件后，
  * 第 101 个之后的详情页又变成没有首页内链的孤岛（正是服务端化要修的问题）。
  */
-async function loadMarketPluginList(query: URLSearchParams): Promise<MarketPluginSeedResult | null> {
+async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsResponse | null> {
   const first = await hubGet<HubPluginsResponse>('/api/plugins?' + query.toString(), 60)
   if (!first) return null
   const items = [...first.items]
   const total = first.total
-  // 在按 MARKET_SSR_LIMIT 截断前，先基于完整页数据算出全量垂类计数（40 字节轻量对象），
-  // 消除首屏 Tab 计数合计 48 与「全部精选 77」不一致的问题。
-  const domainCounts: Record<'all' | PluginDomain, number> = {
-    all: total > 0 ? total : items.length,
-    ai: 0,
-    dev: 0,
-    saas: 0,
-    lifestyle: 0,
-    public: 0,
-  }
-  for (const item of items) {
-    domainCounts[inferPluginDomain(item)] += 1
-  }
   // 还缺几块一次并发发起（120 条封顶 = 最多再补一块）：offset 只由固定页大小决定，
   // 不依赖上一块的返回内容，串行 await 等于给市场页首屏白加两个中枢往返。
   // 第一块就没装满页 = 中枢已经没有更多了，不再按 total 补发（补发会按错位 offset 取回重复项）。
-  const wanted = Math.min(total, MARKET_SSR_LIMIT)
-  const offsets: number[] = []
-  if (items.length >= MARKET_LIST_PAGE_SIZE) {
-    for (let offset = items.length; offset < wanted; offset += MARKET_LIST_PAGE_SIZE) offsets.push(offset)
-  }
   const blocks = await Promise.all(
-    offsets.map((offset) => {
+    planMarketSeedBlocks(items.length, total).map(({ offset, limit }) => {
       const nextQuery = new URLSearchParams(query)
       nextQuery.set('offset', String(offset))
+      nextQuery.set('limit', String(limit))
       return hubGet<HubPluginsResponse>('/api/plugins?' + nextQuery.toString(), 60)
     }),
   )
@@ -107,10 +82,7 @@ async function loadMarketPluginList(query: URLSearchParams): Promise<MarketPlugi
     items.push(...block.items)
     if (items.length >= MARKET_SSR_LIMIT) break
   }
-  // 单页装满 100 条且全量不足 100 时不会进上面的补块分支，这里统一收口：
-  // SSR 种子超过 MARKET_SSR_LIMIT 的部分交给客户端「加载更多」按 offset 取。
-  if (items.length > MARKET_SSR_LIMIT) items.length = MARKET_SSR_LIMIT
-  return { items, total, domainCounts }
+  return { items: capMarketSeedItems(items), total }
 }
 
 // 把 searchParams 对象拼回查询字符串（无参数返回空串）。
@@ -154,9 +126,8 @@ export async function generateMetadata({
     ? `在插件市场搜索「${state.q}」的结果，包含网址包、工作台预设与主题扩展。`
     : '声明式网址包、工作台预设与个性化配色主题扩展中心'
   return {
-    title: title,
-    description: description,
-    keywords: HUB_KEYWORDS.marketplace,
+    title,
+    description,
     alternates: { canonical },
     ...(await pageShareMetadata({ url: canonical, title, description })),
     ...(filtered ? { robots: { index: false, follow: true } } : {}),
@@ -174,7 +145,7 @@ export default function MarketplacePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<MarketplaceLoading />}>
       <MarketplaceBody searchParams={searchParams} />
     </Suspense>
   )
@@ -224,22 +195,8 @@ async function MarketplaceBody({
       }
     : null
 
-  const origin = configuredSiteOrigin()
-  const marketItems = list?.items ?? []
-
   return (
     <Container as="main" id="main-content">
-      {!hasFilter && origin ? (
-        <JsonLd
-          data={[
-            breadcrumbLd(origin, [
-              { label: '首页', path: '/' },
-              { label: '插件市场', path: '/marketplace' },
-            ]),
-            ...(marketItems.length > 0 ? [pluginItemListLd(origin, marketItems, '插件市场')] : []),
-          ]}
-        />
-      ) : null}
       <div className="py-6 sm:py-10 space-y-6">
         {showShortlinkInvalid && (
           <div
@@ -258,7 +215,6 @@ async function MarketplaceBody({
         <PluginMarketBoard
           initialItems={list ? list.items : null}
           initialTotal={list?.total ?? 0}
-          initialDomainCounts={list?.domainCounts ?? null}
           initialFeatured={featuredRes ? featuredRes.items : null}
           initialRankings={rankings}
           initialQ={q}

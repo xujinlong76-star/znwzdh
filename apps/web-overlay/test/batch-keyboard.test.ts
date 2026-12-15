@@ -455,9 +455,12 @@ describe('源码守卫：只挂首页与收藏页，别处不动', () => {
     const dialog = overlaySource('src/components/keyboard-shortcuts-dialog.tsx')
     expect(dialog).toContain('批量整理（仅多选模式）')
     const toolbar = overlaySource('src/components/navigation-toolbar.tsx')
-    // 顶栏收敛后多选入口改用 IconTip 的「（M）」短写法，快捷键提示仍在
-    expect(toolbar).toContain('多选模式：批量导出 / 复制 / 置顶（M）')
-    expect(toolbar).toContain('退出多选模式（M）')
+    // 方案 C（2026-12-12）：多选入口收进顶栏「更多」下拉，可见文字带快捷键提示，
+    // 退出态带已选数；aria-pressed 与开关接线不变
+    expect(toolbar).toContain("'多选模式 (M)'")
+    expect(toolbar).toContain('退出多选（已选 ${selectedIds.length}）')
+    expect(toolbar).toContain('onClick={() => onToggleSelectMode()}')
+    expect(toolbar).toContain('aria-pressed={selectionMode}')
     const dock = overlaySource('src/components/batch-operation-dock.tsx')
     expect(dock).toContain('data-batch-move-target')
   })
@@ -530,5 +533,16 @@ describe('11b 回归守卫（§6.6）：分发零改动 + 单提交 + 首页 Del
     // 条目上：buildHomeBatchPinUndoEntry 在文件里只出现一次调用点
     const pinBuilderCalls = nav.match(/buildHomeBatchPinUndoEntry\(/g) ?? []
     expect(pinBuilderCalls.length).toBe(1)
+  })
+
+  it('已被上层浮层认领（defaultPrevented）的按键不二次消费', () => {
+    // 2026-12-13 CI 实证：菜单开着按 Esc，Radix 关菜单并 preventDefault，
+    // 菜单同步卸载后 window 冒泡时 menuOpen 守卫已失效，同一次 Esc 被
+    // 批量层再当退出多选。hook 入口必须先放行 defaultPrevented。
+    const hook = overlaySource('src/hooks/use-batch-keyboard.ts')
+    expect(hook).toContain('if (e.defaultPrevented) return')
+    expect(hook.indexOf('if (e.defaultPrevented) return')).toBeLessThan(
+      hook.indexOf('resolveBatchKeyboardAction(e, guards, ctx)'),
+    )
   })
 })

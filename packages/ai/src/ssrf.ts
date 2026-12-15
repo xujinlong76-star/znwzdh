@@ -99,6 +99,23 @@ export interface DnsResolverLike {
 
 /** 巡检专用 DNS：已验证的外部解析器（2026-11-26 实测 python.org / hub.docker.com / api.open-meteo.com 均返回真实地址）。 */
 export const PATROL_DNS_SERVERS: readonly string[] = ["8.8.8.8"];
+
+/**
+ * 系统解析器（getaddrinfo）包装：巡检专用 8.8.8.8 在部分服务器网络
+ * 被 UDP 拦截时金丝雀恒失败、health_check 天天整轮失败（2026-12-12
+ * 实测 12/7–12/9 连续失败）。回退口径：专用解析器金丝雀失败 →
+ * 系统解析器再过一次金丝雀（同样查受保护网段，fake-IP 环境照样
+ * 被拦）→ 通过才用系统解析器巡检；两路都不可信才整轮失败。
+ */
+export function createSystemDnsResolver(): DnsResolverLike {
+  return {
+    async lookup(host: string): Promise<Array<{ address: string }>> {
+      const { lookup } = await import("node:dns/promises");
+      const addrs = await lookup(host, { all: true });
+      return addrs.map((a) => ({ address: a.address }));
+    },
+  };
+}
 /** 巡检 DNS 单次解析超时（毫秒）。 */
 export const PATROL_DNS_TIMEOUT_MS = 5_000;
 /** 金丝雀域名：IANA 保留的 example.com，恒解析到公网 IP，永不落在受保护网段。 */
@@ -504,6 +521,27 @@ function embeddedIpv4(bytes: Uint8Array): string {
 }
 
 /**
+ * 特殊用途 IPv6 段（A2-4）：5f00::/16 SRv6 SIDs、3fff::/20 文档（RFC 9637）、
+ * 2001::/23 IETF 协议分配（含 Teredo 2001:0000::/32、基准 2001:2::/48、
+ * ORCHID 2001:10::/28 与 ORCHIDv2 2001:20::/28 等子段）。
+ * 2001::/23 内全局可达的例外不拦：2001:1::1 / 2001:1::2 anycast、
+ * 2001:3::/32 AMT、2001:4:112::/48 AS112；2001:30::/28 按 R76 既有口径放行。
+ * 2001:db8::/32 文档段在 /23 之外，由调用方单独判。
+ */
+function isSpecialIpv6Bytes(b: Uint8Array): boolean {
+  if (b[0] === 0x5f && b[1] === 0x00) return true; // 5f00::/16 SRv6
+  if (b[0] === 0x3f && b[1] === 0xff && (b[2]! & 0xf0) === 0x00) return true; // 3fff::/20 文档
+  if (b[0] !== 0x20 || b[1] !== 0x01 || b[2]! > 0x01) return false; // 非 2001::/23
+  if (b[2] === 0x00 && b[3] === 0x03) return false; // 2001:3::/32 AMT（全局可达）
+  if (b[2] === 0x00 && b[3] === 0x04 && b[4] === 0x01 && b[5] === 0x12) return false; // AS112
+  if (b[2] === 0x00 && (b[3]! & 0xf0) === 0x30) return false; // 2001:30::/28（R76 口径）
+  if (b[2] === 0x00 && b[3] === 0x01 && bytesAllZero(b, 4, 15) && (b[15] === 1 || b[15] === 2)) {
+    return false; // 2001:1::1 PCP / 2001:1::2 TURN anycast
+  }
+  return true;
+}
+
+/**
  * 判断 IPv6 是否落在受保护网段：映射/兼容/过渡形态先还原成内嵌 IPv4 再判。
  * @param ip 待判的 IPv6 文本
  * @returns 受保护返回 true；解析失败按不安全处理也返回 true
@@ -521,6 +559,10 @@ export function isBlockedIpv6(ip: string): boolean {
   if (bytesAllZero(b, 0, 10) && b[10] === 0xff && b[11] === 0xff) {
     return isBlockedIpv4(embeddedIpv4(b));
   }
+  // IPv4 翻译 ::ffff:0:a.b.c.d（::ffff:0:0/96，SIIT）——与映射形态同样递归判内嵌 v4
+  if (bytesAllZero(b, 0, 8) && b[8] === 0xff && b[9] === 0xff && b[10] === 0 && b[11] === 0) {
+    return isBlockedIpv4(embeddedIpv4(b));
+  }
   // IPv4 兼容 ::a.b.c.d（已废弃，但 Linux 上仍可路由到内网）
   if (bytesAllZero(b, 0, 12)) return isBlockedIpv4(embeddedIpv4(b));
   // NAT64 64:ff9b::/96 —— 内嵌 v4，在 NAT64 网络里等价于直连该 v4
@@ -529,18 +571,10 @@ export function isBlockedIpv6(ip: string): boolean {
   }
   // 6to4 2002::/16（内嵌 v4）
   if (b[0] === 0x20 && b[1] === 0x02) return true;
-  // Teredo 2001:0000::/32（内嵌 v4，混淆编码）
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x00) return true;
-  // 文档网段 2001:db8::/32
+  // 特殊用途段：5f00::/16、3fff::/20、2001::/23（含 Teredo/基准/ORCHID 子段，A2-4）
+  if (isSpecialIpv6Bytes(b)) return true;
+  // 文档网段 2001:db8::/32（在 2001::/23 之外，单独判）
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true;
-  // 基准测试 2001:2::/48（2026-12-05 R76 补齐，见 I-2）
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x02 && b[4] === 0x00 && b[5] === 0x00) return true;
-  // ORCHID 2001:10::/28（已废弃，2026-12-05 R76 补齐，见 I-2）；
-  // 注：审计写作“ORCHIDv2”，实际 ORCHIDv2（RFC 7343）是 2001:20::/28，
-  // 2001:10::/28 是 ORCHIDv1（RFC 4843）——两段均为特殊用途，一并拦。
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x10) return true;
-  // ORCHIDv2 2001:20::/28（RFC 7343，同上）
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && (b[3]! & 0xf0) === 0x20) return true;
   // 链路本地 fe80::/10 与已废弃的站点本地 fec0::/10
   if (b[0] === 0xfe && ((b[1]! & 0xc0) === 0x80 || (b[1]! & 0xc0) === 0xc0)) return true;
   // 唯一本地 fc00::/7
@@ -705,6 +739,8 @@ export function isAlwaysBlockedIp(ip: string): boolean {
     if (bytesAllZero(bytes, 0, 15) && bytes[15] === 0x01) return false;
     // 所有内嵌 IPv4 的过渡形态都递归判断，不能只认 ::ffff/96。
     const ipv4Mapped = bytesAllZero(bytes, 0, 10) && bytes[10] === 0xff && bytes[11] === 0xff;
+    const ipv4Translated = bytesAllZero(bytes, 0, 8) && bytes[8] === 0xff && bytes[9] === 0xff
+      && bytes[10] === 0 && bytes[11] === 0;
     const ipv4Compatible = bytesAllZero(bytes, 0, 12);
     const nat64WellKnown = bytes[0] === 0x00 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b
       && bytesAllZero(bytes, 4, 12);
@@ -713,9 +749,11 @@ export function isAlwaysBlockedIp(ip: string): boolean {
     // 6to4 / Teredo 会把 IPv4 地址编码进 IPv6；内网放行开关不能放行隧道地址。
     if ((bytes[0] === 0x20 && bytes[1] === 0x02) ||
         (bytes[0] === 0x20 && bytes[1] === 0x01 && bytes[2] === 0x00 && bytes[3] === 0x00)) return true;
-    if (ipv4Mapped || ipv4Compatible || nat64WellKnown || nat64LocalUse) {
+    if (ipv4Mapped || ipv4Translated || ipv4Compatible || nat64WellKnown || nat64LocalUse) {
       return isAlwaysBlockedIp(embeddedIpv4(bytes));
     }
+    // 特殊用途段（SRv6/文档/协议分配）永不是合法内网服务，allowPrivate 也不放行（A2-4）
+    if (isSpecialIpv6Bytes(bytes)) return true;
     return false;
   }
   return true;
@@ -863,7 +901,7 @@ const HOP_BY_HOP_HEADERS = new Set([
   "upgrade",
   "content-length",
 ]);
-const SENSITIVE_REDIRECT_HEADERS = new Set(["authorization", "cookie", "proxy-authorization"]);
+const SENSITIVE_REDIRECT_HEADERS = new Set(["authorization", "cookie", "proxy-authorization", "x-api-key", "api-key"]);
 const MAX_REQUEST_BODY_BYTES = 256 * 1024;
 
 // 归一化并校验请求方法：只允许 GET/HEAD/POST/PUT/PATCH/DELETE。
@@ -1064,6 +1102,8 @@ async function runGuardedFetch(
     // 2026-12-05 R67：trustedHosts 不再返回空数组（此前不 pin、由 Node 自行
     // 再解析），现在同样返回解析结果并钉扎。
     const pinned = verifiedIps[0] ?? (isIP(rawHost) ? rawHost : null);
+    // A2-9：无已校验 IP 时绝不无钉直连（当前不可达，防 resolveAndCheck 语义回退）
+    if (!pinned) throw new SsrfBlockedError("DNS 无结果: " + rawHost, "dns-empty");
     if (request.signal?.aborted) throw new Error("抓取已取消: " + current.toString());
 
     // fetch 会忽略 Node 的 connect.lookup，不能用于连接级 pinning。这里与 safeFetch
@@ -1274,8 +1314,9 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
   let method = normalizeMethod(options.method);
   let body = options.body instanceof URLSearchParams ? options.body.toString() : options.body;
 
-  // 复用文件里既有的权威定义，不再造第三份敏感头集合
-  let carriedHeaders: Record<string, string> = { ...(options.headers ?? {}) };
+  // A2-5：与 guardedFetch 同走 cloneHeaders——丢弃逐跳头（host/connection 等）、
+  // 含换行符的键值按 header-injection 拦截；此前 safeFetch 原样透传调用方头。
+  const carriedHeaders = cloneHeaders(options.headers);
   let prevOrigin = "";
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
@@ -1297,20 +1338,20 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
     //  1) resolveAndCheck 返回的首个安全 IP（公网、显式放行私网的域名或
     //     受信主机——2026-12-05 R67 起受信主机同样返回解析结果并钉扎）；
     //  2) 主机名本身是字面 IP 时用它自己（各分支均返回自身，此处为兜底）；
-    //  3) 都没有则不钉（防御性兜底：resolveAndCheck 无结果时本应已抛错）。
+    //  3) 都没有则抛错（A2-9：绝不无钉直连，防 resolveAndCheck 语义回退）。
     const pinned = resolved[0] ?? (isIP(rawHost) ? rawHost : null);
+    if (!pinned) throw new SsrfBlockedError("DNS 无结果: " + rawHost, "dns-empty");
 
-    // ---- 防线 3：把校验通过的 IP 钉到本次连接 ----
-    const headers: Record<string, string> = {
-      "User-Agent": opts.userAgent,
-      ...carriedHeaders,
-    };
-    // 跨源跳转剥离凭据（与 guardedFetch 同口径）
+    // 跨源跳转剥离凭据（与 guardedFetch 同口径）：从 carriedHeaders 本体删，
+    // 否则 A->B->B 第二跳 prevOrigin 已是 B、凭据会被重新带上（A2-5）。
     if (prevOrigin && prevOrigin !== current.origin) {
-      for (const k of Object.keys(headers)) {
-        if (SENSITIVE_REDIRECT_HEADERS.has(k.toLowerCase())) delete headers[k];
+      for (const k of Object.keys(carriedHeaders)) {
+        if (SENSITIVE_REDIRECT_HEADERS.has(k.toLowerCase())) delete carriedHeaders[k];
       }
     }
+    // ---- 防线 3：把校验通过的 IP 钉到本次连接 ----
+    const headers = cloneHeaders(carriedHeaders);
+    if (!hasHeader(headers, "user-agent")) headers["User-Agent"] = opts.userAgent;
 
     // ---- 防线 5：硬超时 + 体积上限 ----
     //
@@ -1398,6 +1439,8 @@ export async function safeFetchStream(
   }
   const resolved = await resolveAndCheck(current, opts);
   const pinnedIp = resolved[0] ?? (isIP(hostname) ? hostname : null);
+  // A2-9：无已校验 IP 时绝不无钉直连（当前不可达，防 resolveAndCheck 语义回退）
+  if (!pinnedIp) throw new SsrfBlockedError("DNS 无结果: " + hostname, "dns-empty");
   const headers = cloneHeaders(options.headers);
   if (!hasHeader(headers, "user-agent")) headers["User-Agent"] = opts.userAgent;
 
@@ -1661,13 +1704,19 @@ type ContentEncoding = "gzip" | "x-gzip" | "deflate" | "br" | "zstd";
 
 const SUPPORTED_CONTENT_ENCODINGS = new Set<string>(["gzip", "x-gzip", "deflate", "br", "zstd"]);
 
+/** Content-Encoding 链层数上限（A2-2）：真实响应至多 1-2 层，超限按未知编码处理 */
+const MAX_CONTENT_ENCODING_LAYERS = 3;
+
 /**
- * 返回 null 表示编码链中含有未知编码。此时必须整条链都不解码，并与 fetch 一样
- * 保留原始字节及 Content-Encoding/Content-Length，避免破坏调用方仍可识别的响应。
+ * 返回 null 表示编码链中含有未知编码，或层数超过上限（A2-2：此前不限层数，
+ * 攻击者可用几十层 gzip 让解码管道逐层建解码器放大 CPU/内存）。此时必须整条
+ * 链都不解码，并与 fetch 一样保留原始字节及 Content-Encoding/Content-Length，
+ * 避免破坏调用方仍可识别的响应。非流式 decodeContentBody 与流式版共用本判定。
  */
 function parseContentEncodings(value: string | null): ContentEncoding[] | null {
   if (value === null) return [];
   const encodings = value.split(",").map((item) => item.trim().toLowerCase());
+  if (encodings.length > MAX_CONTENT_ENCODING_LAYERS) return null;
   if (encodings.some((item) => !SUPPORTED_CONTENT_ENCODINGS.has(item))) return null;
   return encodings as ContentEncoding[];
 }

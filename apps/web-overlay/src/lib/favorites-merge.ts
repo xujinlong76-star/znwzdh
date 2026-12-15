@@ -26,6 +26,9 @@ export interface CloudFavoriteLike {
   note: string | null
   /** 标签（T22）：云端权威；null = 已清除（与 note 同语义） */
   tags?: string[] | null
+  /** Quicklinks 对：云端权威、成对出现；双 null = 已清除；旧服务端整键缺席（undefined） */
+  quickPrefix?: string | null
+  templateUrl?: string | null
   createdAt: number
   /** 云端行最后更新时间（U-371：合并后它是本条的水位） */
   updatedAt?: number
@@ -44,7 +47,7 @@ export interface LocalFavoriteLike {
   createdAt: number
   /** 内容最后改动时间（U-371：云端合并时带回，见 mergeCloudFavorites） */
   updatedAt?: number
-  /** 快捷链接（v1 本地 only）：运行时 spread 已保留，云端合并只做展示字段补齐，不洗掉它 */
+  /** 快捷链接：已进云端同步（quickPrefix/templateUrl 成对）；云端合并按对裁决，不再是本地 only */
   quickPrefix?: string
   templateUrl?: string
   /**
@@ -94,6 +97,13 @@ function unionTags(rows: readonly CloudFavoriteLike[]): string[] | undefined {
   return out ?? undefined
 }
 
+/** 行上的 quicklink 是否成对合法（两字段同有非空）；半对按无对处理，不产半截 quicklink。 */
+function quicklinkPairOf(row: CloudFavoriteLike): { quickPrefix: string; templateUrl: string } | undefined {
+  return row.quickPrefix && row.templateUrl
+    ? { quickPrefix: row.quickPrefix, templateUrl: row.templateUrl }
+    : undefined
+}
+
 /**
  * 本地同站两行并存时（导入造成；toggle/add 已按 canonical 去重不会产生），
  * 以 base 为底、extra 只填 base 缺失的字段，避免静默丢字段。
@@ -122,9 +132,12 @@ export function fillLocalGaps<T extends LocalFavoriteLike>(base: T, extra: T): T
  *   胜者行是旧站快照时不再用它（否则一行 Pixlr 挂着已死的 remove.bg 链接）。
  * - 标量用户字段（note）：胜者（水位最新）非空优先；胜者为空时败者填空（空不胜非空）。
  * - 集合字段（tags）：并集，只加不减；删标签须走显式 delta，不靠“新行没这个 tag”推断。
+ * - Quicklinks 对（quickPrefix/templateUrl）：按对裁决不拆开——胜者有合法对取胜者对，
+ *   胜者无对时败者填空（空不胜非空，与 note 同口径）；全组无对则同 id 行 = 已清除
+ *   （不回退本地），迁移旧行才允许本地对填空。半对（只有一侧）按无对处理。
  * - folderId：胜者优先，胜者为 null 时败者填空。
  * - createdAt/updatedAt：取胜者行（沿用既有回退链）。
- * - 本地 only 字段（quickPrefix/templateUrl/分流/icon/lastOpenedAt）：沿用 spread 保留。
+ * - 本地 only 字段（分流/icon/lastOpenedAt）：沿用 spread 保留。
  * - cached 填空只在“本地行是迁移前旧 id 行”时生效：同 id 行云端 null 就是已清除，
  *   不得回退本地（单测锁定）；旧 id 行的云端新行从未带过这些字段，null 不代表清除。
  *
@@ -165,6 +178,21 @@ export function mergeCloudRows<T extends LocalFavoriteLike>(
       .find((v) => v != null) ??
     (cachedIsMigrated ? cached?.folderId : undefined) ??
     null
+  // Quicklinks 按对裁决：胜者对 → 败者首个合法对 → 迁移旧行本地对 → 无对（已清除）。
+  // 全组行都整键缺席（旧服务端不带 quicklink 键）时不算清除：保留本地对，
+  // 否则连旧服务端同步一次就把模板洗掉（与 applyFavoriteDelta 同口径）。
+  const pairAbsentEverywhere = rows.every((row) => row.quickPrefix === undefined && row.templateUrl === undefined)
+  const cachedPair =
+    cached?.quickPrefix && cached?.templateUrl
+      ? { quickPrefix: cached.quickPrefix, templateUrl: cached.templateUrl }
+      : undefined
+  const quicklink =
+    quicklinkPairOf(winner) ??
+    rows
+      .filter((row) => row !== winner)
+      .map(quicklinkPairOf)
+      .find((p) => p !== undefined) ??
+    (pairAbsentEverywhere || cachedIsMigrated ? cachedPair : undefined)
   return {
     ...(cached ?? {}),
     siteId: canonicalId,
@@ -176,6 +204,9 @@ export function mergeCloudRows<T extends LocalFavoriteLike>(
     note,
     tags,
     folderId,
+    // 显式写对（undefined = 无对）：覆盖 spread 带入的本地旧对，同 id 清除不复活
+    quickPrefix: quicklink?.quickPrefix,
+    templateUrl: quicklink?.templateUrl,
     createdAt: winner.createdAt || cached?.createdAt || Date.now(),
     // U-371：云端行的更新时刻带回本地（全量合并后它就是本条的水位）；
     // 云端没给时保留本地值，别回退到 createdAt 把水位洗旧。

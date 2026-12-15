@@ -31,8 +31,10 @@
  * 故回落不需要「构建期改内联基线」的特殊分支——getFileContentWithStatus
  * 本身在中枢不可达时就会用本地基线文件替代（与改造前首页行为一致）。
  *
- * 降级信号 degraded：分片校验不过回落时为 true；调用方只拿它记日志/打点，
- * 首页不据此做 404 定性（首页没有「条目不存在」的判定）。
+ * 降级信号 degraded：只有整包读回退到构建期基线时为 true；分片校验不过回落、
+ * 但整包读到中枢实时数据时不降级（此前无条件置 true，活数据也显示
+ * 「导航数据暂时取不到」横幅）。调用方只拿它记日志/打点，首页不据此做
+ * 404 定性（首页没有「条目不存在」的判定）。
  *
  * 灰度/回滚开关 NAVHUB_NAVIGATION_READ_MODE：
  *   - 未设置或 shard → 分片读（默认）；
@@ -52,6 +54,13 @@ import {
   NAVIGATION_INDEX_PATH,
 } from "@/lib/navigation-catalog-paths";
 import type { NavigationCategory, NavigationData, NavigationItem, NavigationSubItem } from "@/types/navigation";
+import {
+  findDocCategoryByRef,
+  findDocCategoryHitByRef,
+  type DocCategoryHit,
+} from "@/lib/seo/doc-category";
+
+export { findDocCategoryByRef, findDocCategoryHitByRef, type DocCategoryHit };
 import { CATEGORY_REGISTRY_ROOT_SLUGS, registryId } from "@/lib/category-registry-snapshot";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 
@@ -219,7 +228,8 @@ export interface NavigationCatalogLoad {
   mode: NavigationReadMode;
   sourceVersion: number | null;
   /**
-   * 数据是否处于降级态：分片不可用回落、或整包读拿到的是基线替代。
+   * 数据是否处于降级态：整包读拿到的是构建期基线替代（中枢不可达/整包为空）。
+   * 分片校验不过回落、但整包读到中枢实时数据时不降级——横幅只在真兜底时出现。
    * 首页只拿它记日志，不据此做 404 定性。
    */
   degraded: boolean;
@@ -234,10 +244,11 @@ async function loadWholeDoc(fresh = false): Promise<NavigationCatalogLoad> {
   return { data, mode: "doc", sourceVersion: null, degraded: degraded || !usable };
 }
 
-// 回落整包读：记一条原因日志后整包读并标记降级
+// 回落整包读：记一条原因日志后整包读；degraded 只由整包读本身裁定——
+// 读到中枢实时数据时不降级，只有回退构建期基线时才 degraded（见 loadWholeDoc）。
 function fallback(reason: string, fresh = false): Promise<NavigationCatalogLoad> {
   console.info("[navigation-read] 回落整包读：" + reason);
-  return loadWholeDoc(fresh).then((load) => ({ ...load, degraded: true }));
+  return loadWholeDoc(fresh);
 }
 
 /**
@@ -328,57 +339,6 @@ export async function loadNavigationDoc(): Promise<NavigationData | null> {
 }
 
 /**
- * 在整包里按 id 或 slug 找一级分类。
- * ref 可能是 id（reg-short-drama）或 slug（short-drama）；duanju 是短剧的
- * 旧别名（与 category-board 的 resolveCategoryAliasRef 同口径）。
- */
-export function findDocCategoryByRef(doc: NavigationData, ref: string): NavigationItem | null {
-  const resolved = ref === "duanju" ? "short-drama" : ref;
-  const byId = (id: string): NavigationItem | null =>
-    doc.navigationItems.find((c) => c.id === id) ?? null;
-  return byId(ref) ?? byId(resolved) ?? byId(`reg-${resolved}`) ?? byId(`reg-${ref}`) ?? null;
-}
-
-/** 整包里一次定位的结果：根或叶 + 其父级根（叶时）。 */
-export interface DocCategoryHit {
-  /** 匹配到的分类节点（根为 NavigationItem，叶为 NavigationCategory） */
-  category: NavigationItem | NavigationCategory;
-  /** 父级根：叶时为其所属一级分类；根时为 null */
-  parent: NavigationItem | null;
-  /** 该分类直属的站点条目（根不含子叶的，叶即本叶的） */
-  items: NavigationSubItem[];
-  /** 该分类所属的一级根（含其全部子叶；叶页用来拼 siblings 与面包屑） */
-  root: NavigationItem;
-}
-
-/**
- * 在整包里按 id 或 slug 找分类：先找一级，找不到再找子叶。
- * 叶页也可能走整包回落（中枢里该叶只有 2 站、未达 5 站门槛，整包里有 8 站）：
- * 根页链过来的子分类不能是个 404，否则根页的「包含子分类目录」就是死链。
- */
-export function findDocCategoryHitByRef(doc: NavigationData, ref: string): DocCategoryHit | null {
-  const root = findDocCategoryByRef(doc, ref);
-  if (root) {
-    const items: NavigationSubItem[] = [
-      ...(root.items ?? []),
-      ...(root.subCategories ?? []).flatMap((s) => s.items ?? []),
-    ];
-    return { category: root, parent: null, items, root };
-  }
-  const resolved = ref === "duanju" ? "short-drama" : ref;
-  const ids = [ref, resolved, `reg-${resolved}`, `reg-${ref}`];
-  for (const top of doc.navigationItems) {
-    for (const sub of top.subCategories ?? []) {
-      if (sub.enabled === false) continue;
-      if (ids.includes(sub.id)) {
-        return { category: sub, parent: top, items: [...(sub.items ?? [])], root: top };
-      }
-    }
-  }
-  return null;
-}
-
-/**
  * 分片缺根修复：把整包里有、分片里缺的一级分类补回拼装结果。
  *
  * 只在分片确实缺某个权威树根时才读整包——分片齐备时不碰整包（U-36 的
@@ -394,6 +354,13 @@ export async function repairCatalogWithDoc(
   load: NavigationCatalogLoad,
 ): Promise<NavigationCatalogLoad> {
   if (load.mode !== "shard" || load.degraded) return load;
+  // E2E 播种是“有意单分类”：测试把首页播成只含短剧一根，缺根不是滞后；
+  // 若照常整包补回，播种断言（首页只含短剧）永远过不了（2026-12-09
+  // 实证：单分类种子下首页仍含全部 14 个基线根，皆由此补回）。
+  // 与中枢侧同款 E2E 开关（NAVHUB_E2E_DISABLE_NAV_DERIVE，见
+  // playwright.config.ts e2eServerEnv）：E2E 下跳过补根；生产从不设
+  // 该变量，行为不变。修复本身仍由本文件的单测覆盖。
+  if (process.env.NAVHUB_E2E_DISABLE_NAV_DERIVE === "1") return load;
   const present = new Set(load.data.navigationItems.map((c) => c.id));
   const missingRoots = CATEGORY_REGISTRY_ROOT_SLUGS.filter((slug) => !present.has(registryId(slug)));
   if (missingRoots.length === 0) return load;

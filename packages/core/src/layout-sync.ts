@@ -21,6 +21,11 @@
  * 纯算法、0 DOM 依赖，浏览器与 Node 通用（可在 packages/core/test 直接单测）。
  */
 
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
 /** 插槽 -> 逻辑时钟 */
 export type LayoutSlotClocks = Record<string, number>;
 
@@ -54,7 +59,7 @@ export function bumpClocks(clocks: LayoutSlotClocks, slots: string[], lamport?: 
   if (slots.length === 0) return next
   const v = lamport ?? nextLamport(clocks)
   for (const s of slots) {
-    next[s] = Math.max(next[s] ?? 0, v)
+    setOwnRecordValue(next, s, Math.max((Object.hasOwn(next, s) ? next[s] : undefined) ?? 0, v))
   }
   return next
 }
@@ -160,21 +165,21 @@ export function mergeLayoutSlots<T extends Record<string, any>>(
 
     if (ELEMENT_CONTAINER_FIELDS.has(k)) {
       const merged = mergeElementContainer(k, lc[k], rc[k], local.clocks, remote.clocks)
-      out[k] = merged.value
-      for (const [slot, v] of Object.entries(merged.clocks)) clocks[slot] = v
+      setOwnRecordValue(out, k, merged.value)
+      for (const [slot, v] of Object.entries(merged.clocks)) setOwnRecordValue(clocks, slot, v)
       if (stableStringify(merged.value) !== stableStringify(lc[k])) changed = true
       continue
     }
 
-    const lv = local.clocks[k] ?? 0
-    const rv = remote.clocks[k] ?? 0
+    const lv = (Object.hasOwn(local.clocks, k) ? local.clocks[k] : undefined) ?? 0
+    const rv = (Object.hasOwn(remote.clocks, k) ? remote.clocks[k] : undefined) ?? 0
     if (rv > lv) {
-      out[k] = rc[k]
-      clocks[k] = rv
+      setOwnRecordValue(out, k, rc[k])
+      setOwnRecordValue(clocks, k, rv)
       if (stableStringify(out[k]) !== stableStringify(lc[k])) changed = true
     } else {
-      out[k] = lc[k]
-      clocks[k] = lv
+      setOwnRecordValue(out, k, lc[k])
+      setOwnRecordValue(clocks, k, lv)
     }
   }
 
@@ -213,13 +218,13 @@ function mergeElementContainer(
     const result: any[] = []
     for (const id of orderedIds) {
       const slot = slotKey(field, id)
-      const lv = localClocks[slot] ?? 0
-      const rv = remoteClocks[slot] ?? 0
+      const lv = (Object.hasOwn(localClocks, slot) ? localClocks[slot] : undefined) ?? 0
+      const rv = (Object.hasOwn(remoteClocks, slot) ? remoteClocks[slot] : undefined) ?? 0
       if (rv > lv) {
-        clocks[slot] = rv
+        setOwnRecordValue(clocks, slot, rv)
         if (rMap.has(id)) result.push(rMap.get(id)) // 远端已删除 -> 不落回，即删除生效
       } else {
-        clocks[slot] = lv
+        setOwnRecordValue(clocks, slot, lv)
         if (lMap.has(id)) result.push(lMap.get(id))
       }
     }
@@ -232,14 +237,14 @@ function mergeElementContainer(
   const result: Record<string, unknown> = {}
   for (const id of new Set([...lMap.keys(), ...rMap.keys()])) {
     const slot = slotKey(field, id)
-    const lv = localClocks[slot] ?? 0
-    const rv = remoteClocks[slot] ?? 0
+    const lv = (Object.hasOwn(localClocks, slot) ? localClocks[slot] : undefined) ?? 0
+    const rv = (Object.hasOwn(remoteClocks, slot) ? remoteClocks[slot] : undefined) ?? 0
     if (rv > lv) {
-      clocks[slot] = rv
-      if (rMap.has(id)) result[id] = rMap.get(id)
+      setOwnRecordValue(clocks, slot, rv)
+      if (rMap.has(id)) setOwnRecordValue(result, id, rMap.get(id))
     } else {
-      clocks[slot] = lv
-      if (lMap.has(id)) result[id] = lMap.get(id)
+      setOwnRecordValue(clocks, slot, lv)
+      if (lMap.has(id)) setOwnRecordValue(result, id, lMap.get(id))
     }
   }
   return { value: result, clocks }

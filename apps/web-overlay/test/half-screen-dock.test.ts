@@ -186,8 +186,9 @@ describe('开关：默认开，本机存储', () => {
 
   it('组件读本机偏好，关闭只影响本栏显隐', () => {
     const src = read(COMPONENT)
-    expect(src).toContain('loadHalfScreenDockOn(window.localStorage)')
-    expect(src).toContain('setHalfScreenDockOn(false, window.localStorage)')
+    // §4.2 收敛后存储经统一层探测（getBrowserStorage），断言按新行为改写、意图不变
+    expect(src).toContain('loadHalfScreenDockOn(getBrowserStorage())')
+    expect(src).toContain('setHalfScreenDockOn(false, getBrowserStorage())')
     expect(src).toContain('if (!on) return null')
   })
 
@@ -206,8 +207,8 @@ describe('开关：默认开，本机存储', () => {
     const dockAt = panel.indexOf('HalfScreenDockField idPrefix')
     expect(densityAt).toBeGreaterThan(-1)
     expect(dockAt).toBeGreaterThan(densityAt)
-    expect(panel).toContain('loadHalfScreenDockOn(window.localStorage)')
-    expect(panel).toContain('setHalfScreenDockOn(next, window.localStorage)')
+    expect(panel).toContain('loadHalfScreenDockOn(getBrowserStorage())')
+    expect(panel).toContain('setHalfScreenDockOn(next, getBrowserStorage())')
   })
 })
 
@@ -274,10 +275,18 @@ describe('已知局限（v1 接受，不擅自修）', () => {
     expect(src).not.toContain('max-[1280px]')
   })
 
-  it('不碰禁区文件：导航工具栏多选按钮 title 与第 11 项落点一致', () => {
+  it('导航工具栏多选入口收进「更多」下拉（方案 C），可见文字与状态一致', () => {
     const toolbar = read(NAV_TOOLBAR)
-    // 2026-11-21 顶栏收口：快捷键提示精简为「（M）」，语义与入口不变
-  expect(toolbar).toContain("label={selectionMode ? '退出多选模式（M）' : '多选模式：批量导出 / 复制 / 置顶（M）'}")
+    // 方案 C（2026-12-12）：顶栏只留用户中心 + DIY + 更多，多选改下拉菜单项；
+    // 可见文字带 (M) 快捷键提示，退出态带已选数，aria-pressed 锁定同一菜单项
+    const at = toolbar.indexOf("'多选模式 (M)'")
+    expect(at).toBeGreaterThan(-1)
+    const itemStart = toolbar.lastIndexOf('<DropdownMenuItem', at)
+    const item = toolbar.slice(itemStart, toolbar.indexOf('</DropdownMenuItem>', at))
+    expect(item).toContain('onClick={() => onToggleSelectMode()}')
+    expect(item).toContain('aria-pressed={selectionMode}')
+    expect(item).toContain('退出多选（已选 ${selectedIds.length}）')
+    expect(toolbar).not.toContain('aria-label="多选模式"')
   })
 
   it('下沉栏不新增 window 级 Esc 监听（第 11 项禁令，只依赖 Radix 默认行为）', () => {

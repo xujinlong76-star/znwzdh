@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { readRaw, writeRaw } from '@/lib/browser-storage'
+
 
 /**
  * 可关闭推广横幅（2026-11-25 UI 评审 P0-1 阶段 B 的 PromoBanner 原语）：
@@ -61,7 +63,7 @@ export function PromoBanner({
   useEffect(() => {
     let muted = false
     try {
-      const until = Number(localStorage.getItem(storageKey) ?? '')
+      const until = Number(readRaw(storageKey) ?? '')
       muted = Number.isFinite(until) && Date.now() < until
     } catch {
       // localStorage 不可用（隐私模式等）：不隐藏、也不报错
@@ -75,7 +77,7 @@ export function PromoBanner({
   const dismiss = () => {
     setHidden(true)
     try {
-      localStorage.setItem(storageKey, String(promoHiddenUntil(Date.now())))
+      writeRaw(storageKey, String(promoHiddenUntil(Date.now())))
     } catch {
       // 写不进去就只对本次会话生效
     }

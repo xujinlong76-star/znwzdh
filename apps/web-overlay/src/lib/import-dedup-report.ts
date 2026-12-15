@@ -12,6 +12,11 @@
 import { fingerprintUrl, inspectPrivacy } from './import-workbench'
 import type { ParsedUniversalItem } from './favorites-export-import'
 
+/** __proto__ 等键普通赋值会触发原型 setter 丢数据：恒建 own 属性 */
+function setOwnRecordValue<T>(target: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true })
+}
+
 /** 文件 / 条数上限（总协调人决策 1）：超限硬拦 */
 export const IMPORT_MAX_FILE_BYTES = 10 * 1024 * 1024
 /** 单次导入条数上限，与 parseUniversalBookmarks 默认 limit 对齐 */
@@ -299,7 +304,7 @@ export function applyOverride(
 ): DedupReport {
   const groups = emptyGroups()
   for (const key of Object.keys(report.groups) as DedupVerdict[]) {
-    groups[key] = report.groups[key].map((item) => ({ ...item }))
+    setOwnRecordValue(groups, key, report.groups[key].map((item) => ({ ...item })))
   }
   const all = (Object.values(groups) as DedupVerdictItem[][]).flat()
   const target = all.find((item) => item.id === id)

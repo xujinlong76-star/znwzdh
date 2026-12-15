@@ -116,7 +116,7 @@ describe('价格格内联编辑：表单字段与提交回填', () => {
   it('提交调 POST /api/sites/:id/price，成功后重拉 /api/compare 回填', () => {
     const code = stripComments(view)
     expect(code).toContain("'/api/sites/' + encodeURIComponent(siteId) + '/price'")
-    expect(code).toContain('fetchCompareItems(siteIds)')
+    expect(code).toContain('fetchCompareItems(siteIds, signal)')
     // U-7：响应带 mode，取 items 后回传模式
     expect(code).toContain('setItems(reloaded.items)')
   })
@@ -209,7 +209,7 @@ describe('裸 ¥ 候选：currency 为空时强制选货币，不默认回旧值
     expect(code).toContain('请选择货币')
     expect(code).toContain('货币未定')
     expect(code).toContain('请先选择货币')
-    expect(code).toContain('disabled={Boolean(savingPriceIds[item.siteId]) || !priceForm.currency}')
+    expect(code).toContain('disabled={Boolean(ownGet(savingPriceIds, item.siteId)) || !priceForm.currency}')
     expect(code).toContain('PRICE_CURRENCIES.some((c) => c.value === priceForm.currency)')
   })
 

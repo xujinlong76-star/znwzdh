@@ -12,7 +12,7 @@
  * 注意：建站走普通 `POST /api/sites`，不再带 `enrich:true`——二次富化会
  * 重新调用模型，拿到的值可能和审核时看到的不一样，那等于审核失效。
  */
-import type { EnrichFieldSource, HubEnrichmentFields } from './navhub-api'
+import type { EnrichFieldSource, HubEnrichmentFields } from './navhub-api/ai';
 
 export const ENRICH_REVIEW_FIELDS = [
   { key: 'title', label: '标题', hint: '站点名称；建站必填' },

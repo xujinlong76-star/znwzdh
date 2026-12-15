@@ -23,6 +23,7 @@ import {
   toggleCompareSelection,
   type CompareSelectionEntry,
 } from '@/lib/compare'
+import { onStorageChange } from '@/lib/browser-storage'
 
 const SELECTION_EVENT = 'navhub:compare-selection-changed'
 
@@ -39,10 +40,10 @@ export function useCompareSelection() {
     const sync = () => setSelection(readCompareSelection())
     sync()
     window.addEventListener(SELECTION_EVENT, sync)
-    window.addEventListener('storage', sync)
+    const offStorageChange = onStorageChange(sync)
     return () => {
       window.removeEventListener(SELECTION_EVENT, sync)
-      window.removeEventListener('storage', sync)
+      offStorageChange()
     }
   }, [])
 

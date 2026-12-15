@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { fetchSimilarPlugins, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchSimilarPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { Sparkles } from 'lucide-react'
 import { SectionState } from '@/components/user-center/section-state'

@@ -163,7 +163,6 @@ node scripts/check-web-overlay.mjs --staged || exit 1
 node scripts/check-no-explicit-any.mjs --staged || exit 1
 # raw palette 棘轮（2026-11-25 UI 评审 P2-6）：组件层色彩只认语义 Token，同款基线口径。
 node scripts/check-no-raw-palette.mjs --staged || exit 1
-node scripts/check-extensions.mjs || exit 1
 node scripts/check-upstream-ref.mjs || exit 1
 
 # 提交完整性：已跟踪文件不得引用未入库文件（2026-10-27 事故：vitest.config.ts 引用了
@@ -382,7 +381,9 @@ const selector = [
   // 从文件名与父目录名提词根：按 - _ . 切分，只留 ≥4 字符的非通用词（供收窄匹配）。
   'function stemsOf(file) {',
   '  const parts = file.split("/");',
-  '  const base = (parts[parts.length - 1] || "").replace(/\.(tsx?|mts|cts)$/, "");',
+  '  // 扩展名一律剥掉（不只 ts 系）：.json 当词根会命中 model-json.test.ts，',
+  '  // 把「无线索回退整棵」误收窄成 1 个文件（PR #666 实测）。',
+  '  const base = (parts[parts.length - 1] || "").replace(/\.[^.]+$/, "");',
   '  const parent = parts.length > 1 ? parts[parts.length - 2] : "";',
   '  const out = [];',
   '  for (const raw of [base, parent]) {',

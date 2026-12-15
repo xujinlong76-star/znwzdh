@@ -13,11 +13,9 @@ vi.mock('next/link', async () => {
   }
 })
 
-import { NewsPanel } from '../src/components/news/news-panel'
 import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_PREPAINT_SCRIPT } from '../src/lib/sidebar-bootstrap'
 import { isCategoryPartial, trimCategoryForInitialFlight } from '../src/lib/modular/category-index'
 import { countCategorySites, estimateTruncatedSectionHeight } from '../src/lib/modular/category-counts'
-import type { NewsItemDto } from '../src/types/news'
 import type { NavigationItem } from '../src/types/navigation'
 
 afterAll(() => {
@@ -34,55 +32,8 @@ function readAppFile(rel: string): string {
 
 const NOW = Date.parse('2026-12-12T12:00:00+08:00')
 
-function makeItems(count: number, ageMs: number): NewsItemDto[] {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `news-${i + 1}`,
-    title: `快讯标题 ${i + 1}`,
-    summary: `第 ${i + 1} 条快讯摘要`,
-    sourceUrl: 'https://example.com/news',
-    publishedAt: NOW - ageMs - i * 60_000,
-    tags: ['AI', '工具', '精选'],
-    status: 'approved',
-    derivedFrom: 'new-site',
-    siteIds: [`site-${i + 1}`],
-  }))
-}
 
 describe('首页优化回归（2026-12-12）：首屏快讯折叠、侧栏防 CLS 与服务端并发', () => {
-  it('NewsPanel 传入 maxCollapsed=3 时默认只渲染 3 张紧凑卡并提供展开按钮，不霸屏 20 条', () => {
-    const html = renderToStaticMarkup(
-      createElement(NewsPanel, {
-        rawItems: makeItems(20, 2 * 60 * 60 * 1000),
-        degraded: false,
-        now: NOW,
-        maxCollapsed: 3,
-        compact: true,
-      }),
-    )
-    const cards = html.match(/data-news-card=/g) ?? []
-    expect(cards).toHaveLength(3)
-    expect(html).toContain('展开全部 20 条')
-    expect(html).toContain('grid-cols-1')
-    expect(html).toContain('lg:grid-cols-3')
-  })
-
-  it('全量过期且传入 maxCollapsed=3 时仍诚实提示未更新并仅展示 3 张紧凑卡', () => {
-    const html = renderToStaticMarkup(
-      createElement(NewsPanel, {
-        rawItems: makeItems(20, 4 * 24 * 60 * 60 * 1000),
-        degraded: false,
-        now: NOW,
-        maxCollapsed: 3,
-        compact: true,
-      }),
-    )
-    const cards = html.match(/data-news-card=/g) ?? []
-    expect(cards).toHaveLength(3)
-    expect(html).toContain('未更新')
-    expect(html).toContain('aria-label="过期快讯"')
-    expect(html).toContain('展开全部 20 条')
-  })
-
   it('SIDEBAR_PREPAINT_SCRIPT 使用与侧栏一致的存储键并写入 data-sidebar-collapsed', () => {
     expect(SIDEBAR_PREPAINT_SCRIPT).toContain(SIDEBAR_COLLAPSED_KEY)
     expect(SIDEBAR_PREPAINT_SCRIPT).toContain('data-sidebar-collapsed')

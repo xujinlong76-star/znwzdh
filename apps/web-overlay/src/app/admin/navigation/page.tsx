@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from "@/registry/new-york/ui/button"
 import { NavigationList } from "./components/NavigationList"
@@ -11,18 +11,10 @@ import { useToast } from "@/registry/new-york/hooks/use-toast"
 import { Skeleton } from "@/registry/new-york/ui/skeleton"
 import useSWR from 'swr'
 import { NavigationItem } from "@/types/navigation"
-import type { DropResult } from '@hello-pangea/dnd'
 import { Plus, AlertTriangle, Inbox } from 'lucide-react'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/registry/new-york/ui/select"
+import { loadNavigationTree, saveNavigationTree } from "@/lib/navigation-client"
 
-
-// 拉取导航列表的 SWR 取数器，失败时抛错
-async function fetcher(url: string): Promise<NavigationItem[]> {
-  const res = await fetch(url)
-  if (!res.ok) throw new Error('Failed to fetch navigation items')
-  const data = await res.json()
-  return data.navigationItems || []
-}
 
 /**
  * 导航管理页：导航项列表、新增、拖拽排序与置顶/置底。
@@ -33,10 +25,16 @@ export default function NavigationPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [showEnabled, setShowEnabled] = useState<boolean | null>(null)
   const { toast } = useToast()
+  // 整包写乐观并发版本：load 时捕获，save 时回传（D-02）
+  const versionRef = useRef<number | null>(null)
 
   const { data: items = [], error, isLoading, mutate } = useSWR<NavigationItem[]>(
     '/api/navigation',
-    fetcher,
+    async () => {
+      const loaded = await loadNavigationTree()
+      versionRef.current = loaded.version
+      return loaded.data.navigationItems || []
+    },
     {
       fallbackData: [],
       revalidateOnFocus: false,
@@ -61,22 +59,15 @@ export default function NavigationPage() {
         subCategories: []
       }
 
-      const response = await fetch('/api/navigation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await saveNavigationTree(
+        {
           navigationItems: [
             ...items,  // 保留现有的导航项
             newItem    // 添加新的导航项
           ]
-        })
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error('添加失败:', errorText)
-        throw new Error('Failed to add')
-      }
+        },
+        versionRef.current,
+      )
 
       setIsDialogOpen(false)
       mutate()
@@ -140,13 +131,9 @@ export default function NavigationPage() {
     }
   }
 
-  // 拖拽结束：先乐观更新本地顺序，服务端排序失败则回滚
-  const handleDragEnd = async (result: DropResult) => {
-    if (!result.destination) return
-
-    const sourceIndex = result.source.index
-    const destinationIndex = result.destination.index
-
+  // 拖拽松手：先乐观更新本地顺序，服务端排序失败则回滚
+  // （源/目标索引口径与 pangea 版一致：目标为移动后最终槽位）
+  const handleReorder = async (sourceIndex: number, destinationIndex: number, itemId: string) => {
     if (sourceIndex === destinationIndex) return
 
     // 创建一个新的数组副本
@@ -171,7 +158,7 @@ export default function NavigationPage() {
         body: JSON.stringify({
           sourceIndex,
           destinationIndex,
-          itemId: result.draggableId
+          itemId
         })
       })
 
@@ -292,7 +279,7 @@ export default function NavigationPage() {
         ) : (
           <NavigationList
             items={filteredItems}
-            onDragEnd={handleDragEnd}
+            onReorder={handleReorder}
             onUpdate={mutate}
             onMoveToTop={handleMoveToTop}
             onMoveToBottom={handleMoveToBottom}

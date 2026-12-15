@@ -11,7 +11,7 @@
  *     `{ ok: false, message }`，调用方直接把中枢的人话展示出来。
  */
 
-import { anonHeaders, hubGet, hubSend } from '@/lib/navhub-api'
+import { anonHeaders, hubGet, hubSend } from '@/lib/navhub-api/core';
 
 export const PUBLIC_PAGE_TITLE_MAX = 40
 export const PUBLIC_PAGE_DESCRIPTION_MAX = 200

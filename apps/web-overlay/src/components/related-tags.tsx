@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { Hash, ArrowRight, Layers } from 'lucide-react'
-import type { RelatedTag } from '@/lib/navhub-api'
+import type { RelatedTag } from '@/lib/navhub-api/catalog';
 
 /**
  * 标签共现「相关标签」区块（服务端渲染，链接进 SSR HTML）。

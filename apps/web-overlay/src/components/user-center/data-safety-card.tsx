@@ -224,8 +224,11 @@ export function DataSafetyCard({
       // 收藏同步模块只在用户点「重新同步」时才需要：动态 import，避免整条
       // useFavorites 闭包（favorites-storage/triage/hibernation/undo-stack…）
       // 静态挂进数据页首屏（/me/data 曾超首屏预算 2 KB）。
-      const { syncFavoritesToCloud } = await import('@/hooks/useFavorites')
+      const { syncFavoritesToCloud, applySyncNextItems } = await import('@/hooks/useFavorites')
       const result = await syncFavoritesToCloud()
+      // 必须落地 nextItems：同步内已推进游标并清已确认脏标记，只报数不落地
+      // 会让这批远端增量被标记已消费、本地永远拉不回来。
+      if (result.ok && result.nextItems) applySyncNextItems(result.nextItems)
       setSyncMessage(
         result.ok
           ? result.skipped > 0

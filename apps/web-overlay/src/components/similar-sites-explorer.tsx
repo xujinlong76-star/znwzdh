@@ -52,19 +52,15 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import {
-  fetchSiteSimilarInsights,
-  type HubSimilarScopeFilter,
-  type HubSimilarSiteMatch,
-  type HubSimilarSitesReport,
-  type HubSimilarSortBy,
-} from '@/lib/navhub-api'
+import { fetchSiteSimilarInsights, type HubSimilarScopeFilter, type HubSimilarSiteMatch, type HubSimilarSitesReport, type HubSimilarSortBy } from '@/lib/navhub-api/similar'
+import { computeCategoryDistribution } from '@/lib/similar-distribution'
 import { SiteFavicon } from '@/components/site-favicon'
 import { FavoriteButton } from '@/components/favorite-button'
 import { Button } from '@/components/ui/button'
 import { copyText } from '@/lib/clipboard'
 import { useToast } from '@/components/ui/use-toast'
 import { safeHref } from '@/lib/safe-url'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
@@ -78,6 +74,8 @@ import {
   similarityTierLabel,
   type SimilarWeightVector,
 } from '@/lib/similar-helpers'
+import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 const SimilarCompareDialog = dynamic(
   () => import('@/components/similar-compare-dialog').then((m) => m.SimilarCompareDialog),
@@ -88,10 +86,17 @@ const FEEDBACK_STORAGE_KEY = 'navhub.similar.feedback.v1'
 const CUSTOM_QUICKPINS_KEY = 'navhub.custom.quickpins.v1'
 
 // 读相似结果反馈（顶 / 踩）：解析失败或服务端渲染返回空对象
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function readFeedbackMap(): Record<string, 'up' | 'down'> {
   if (typeof window === 'undefined') return {}
   try {
-    const raw = window.localStorage.getItem(FEEDBACK_STORAGE_KEY)
+    const raw = readRaw(FEEDBACK_STORAGE_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, 'up' | 'down'>) : {}
@@ -104,7 +109,7 @@ function readFeedbackMap(): Record<string, 'up' | 'down'> {
 function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(map))
+    writeRaw(FEEDBACK_STORAGE_KEY, JSON.stringify(map))
   } catch {
     // 隐私模式静默忽略
   }
@@ -114,13 +119,13 @@ function writeFeedbackMap(map: Record<string, 'up' | 'down'>) {
 function readPinnedMap(): Record<string, boolean> {
   if (typeof window === 'undefined') return {}
   try {
-    const raw = window.localStorage.getItem(CUSTOM_QUICKPINS_KEY)
+    const raw = readRaw(CUSTOM_QUICKPINS_KEY)
     if (!raw) return {}
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return {}
     const out: Record<string, boolean> = {}
     for (const item of parsed) {
-      if (item && typeof item.id === 'string') out[item.id] = true
+      if (item && typeof item.id === 'string') setOwnRecordValue(out, item.id, true)
     }
     return out
   } catch {
@@ -132,7 +137,7 @@ function readPinnedMap(): Record<string, boolean> {
 function toggleCustomQuickPin(site: { id: string; title: string; url: string; iconKey?: string | null }): boolean {
   if (typeof window === 'undefined') return false
   try {
-    const raw = window.localStorage.getItem(CUSTOM_QUICKPINS_KEY)
+    const raw = readRaw(CUSTOM_QUICKPINS_KEY)
     const list: Array<{ id: string; title: string; url: string; iconKey?: string | null; pinnedAt: number }> = raw
       ? JSON.parse(raw)
       : []
@@ -140,7 +145,7 @@ function toggleCustomQuickPin(site: { id: string; title: string; url: string; ic
     const next = exists
       ? list.filter((x) => x.id !== site.id)
       : [{ id: site.id, title: site.title, url: site.url, iconKey: site.iconKey ?? null, pinnedAt: Date.now() }, ...list].slice(0, 30)
-    window.localStorage.setItem(CUSTOM_QUICKPINS_KEY, JSON.stringify(next))
+    writeRawOrThrow(CUSTOM_QUICKPINS_KEY, JSON.stringify(next))
     return !exists
   } catch {
     return false
@@ -331,7 +336,7 @@ export function SimilarSitesExplorer({
 
   useEffect(() => {
     if (mode !== 'embedded' || !siteId) return
-    let cancelled = false
+    const ctrl = new AbortController()
     setInternalLoading(true)
     setResultTab('alternatives')
     setScope('all')
@@ -354,14 +359,14 @@ export function SimilarSitesExplorer({
     setVsIds([])
     setVsOpen(false)
 
-    void fetchSiteSimilarInsights(siteId, { limit: 48 }).then((data) => {
-      if (cancelled) return
+    void fetchSiteSimilarInsights(siteId, { limit: 48 }, undefined, ctrl.signal).then((data) => {
+      if (ctrl.signal.aborted) return
       setFetchedReport(data)
       setInternalLoading(false)
     })
 
     return () => {
-      cancelled = true
+      ctrl.abort()
     }
   }, [mode, siteId])
 
@@ -504,30 +509,14 @@ export function SimilarSitesExplorer({
     return vsIds.map((id) => byId.get(id)).filter((x): x is HubSimilarSiteMatch => Boolean(x))
   }, [report, ecosystemItems, vsIds])
 
-  // 生态分类分布分段（Top 5 分类 + 其余汇总）
-  const categoryDistribution = useMemo(() => {
-    if (!report || report.summary.categories.length <= 1 || report.summary.totalFound <= 0) return []
-    const total = report.summary.totalFound
-    const top = report.summary.categories.slice(0, 5)
-    const covered = top.reduce((sum, c) => sum + c.count, 0)
-    const segments = top.map((c, idx) => ({
-      id: c.id,
-      name: c.name,
-      count: c.count,
-      pct: Math.max(4, Math.round((c.count / total) * 100)),
-      color: DIST_COLORS[idx % DIST_COLORS.length]!,
-    }))
-    if (total - covered > 0) {
-      segments.push({
-        id: '__other__',
-        name: '其他领域',
-        count: total - covered,
-        pct: Math.max(4, Math.round(((total - covered) / total) * 100)),
-        color: 'bg-muted-foreground',
-      })
-    }
-    return segments
-  }, [report])
+  // 生态分类分布分段（Top 5 分类 + 其余汇总，占比归一见 lib/similar-distribution）
+  const categoryDistribution = useMemo(
+    () =>
+      report
+        ? computeCategoryDistribution(report.summary.categories, report.summary.totalFound, DIST_COLORS)
+        : [],
+    [report],
+  )
 
   const visibleItems = filteredItems.slice(0, visibleCount)
   const hasActiveFilters =
@@ -817,12 +806,12 @@ export function SimilarSitesExplorer({
           <p className="text-xs text-muted-foreground">
             {target ? (
               <>
-                基于 <span className="font-mono text-foreground">{displayTargetHost}</span> 的标签特异性、语义内容、分类亲缘、产品定位与图谱受众共现，共挖掘{' '}
+                基于 <span className="font-mono text-foreground">{displayTargetHost}</span> 的标签特异性、语义内容、分类亲缘、产品定位与图谱受众共现，共挖掘候选池{' '}
                 <span className="font-semibold text-foreground">{report.summary.totalFound}</span> 个高相关站点
               </>
             ) : (
               <>
-                未在馆藏中直接命中该外站域名，已自动基于域名主题与语义特征从全库匹配{' '}
+                未在馆藏中直接命中该外站域名，已自动基于域名主题与语义特征从全库匹配候选池{' '}
                 <span className="font-semibold text-foreground">{report.summary.totalFound}</span> 个高相似替代站点
               </>
             )}
@@ -921,14 +910,14 @@ export function SimilarSitesExplorer({
             </div>
             <div className="mt-1 flex items-baseline gap-1 font-mono">
               <span className="text-base font-extrabold text-foreground">#{target.siteRank}</span>
-              <span className="text-[11px] text-muted-foreground">/ {target.totalActiveSites}</span>
+              <span className="text-[11px] text-muted-foreground">/ 活跃 {target.totalActiveSites}</span>
             </div>
           </div>
 
           <div className="rounded-xl border border-border/70 bg-background/70 px-3 py-2.5">
             <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <LayoutGrid className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden />
-              <span className="truncate">{target.categoryName ?? '同分类'}排名</span>
+              <span className="truncate">{target.categoryName ?? '同分类'}热度排名</span>
             </div>
             <div className="mt-1 flex items-baseline gap-1 font-mono">
               <span className="text-base font-extrabold text-foreground">#{target.categoryRank}</span>
@@ -983,7 +972,7 @@ export function SimilarSitesExplorer({
                     selectable &&
                     setSelectedCategoryId((prev) => (prev === seg.id ? '' : seg.id))
                   }
-                  style={{ width: `${seg.pct}%` }}
+                  style={{ width: `${seg.pct}%`, minWidth: seg.pct > 0 ? '4%' : undefined }}
                   title={`${seg.name}：${seg.count} 个（约 ${seg.pct}%）`}
                   aria-label={`按「${seg.name}」筛选，共 ${seg.count} 个站点`}
                   className={cn(
@@ -1043,7 +1032,7 @@ export function SimilarSitesExplorer({
               )}
             >
               <Radar className="h-3.5 w-3.5" aria-hidden />
-              <span>同质平替 ({report.items.length})</span>
+              <span>同质平替（已加载 {report.items.length}）</span>
             </button>
             {ecosystemItems.length > 0 && (
               <button
@@ -1059,7 +1048,7 @@ export function SimilarSitesExplorer({
                 )}
               >
                 <Network className="h-3.5 w-3.5" aria-hidden />
-                <span>上下游生态搭配 ({ecosystemItems.length})</span>
+                <span>上下游生态搭配（已加载 {ecosystemItems.length}）</span>
               </button>
             )}
           </div>
@@ -1219,9 +1208,6 @@ export function SimilarSitesExplorer({
                   <RotateCcw className="h-3 w-3" />
                   <span>恢复默认</span>
                 </button>
-                <Link href="/algorithms" className="font-semibold text-primary hover:underline">
-                  查看算法实验室 →
-                </Link>
               </div>
             </div>
             <div className={cn('grid grid-cols-1 gap-2.5', hasGraphSignal ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
@@ -1336,7 +1322,7 @@ export function SimilarSitesExplorer({
                 )}
               >
                 <ShieldCheck className="h-3 w-3" />
-                <span>开源免费 ({report.summary.openSourceCount})</span>
+                <span>开源（候选池 {report.summary.openSourceCount}）</span>
               </button>
             )}
 
@@ -1437,6 +1423,28 @@ export function SimilarSitesExplorer({
               免费/开源 ({freeCount})
             </button>
           )}
+          {([
+            { id: 'freemium', label: '免费增值' },
+            { id: 'paid', label: '付费订阅' },
+          ] as const).map((p) => {
+            const active = pricingFilter === p.id
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPricingFilter((prev) => (prev === p.id ? 'all' : p.id))}
+                className={cn(
+                  'rounded-full border px-2.5 py-0.5 font-medium transition-colors cursor-pointer',
+                  active
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {p.label}
+              </button>
+            )
+          })}
           {(noLoginCount > 0 || noLoginOnly) && (
             <button
               type="button"
@@ -1634,14 +1642,14 @@ export function SimilarSitesExplorer({
             const decision = item.decision ?? deriveDecisionAttributes(item.site, item.isOpenSource)
             const priceText = pricingTierLabel(decision.pricing)
             const fbVote = feedbackMap[`${targetFeedbackKey}:${item.site.id}`]
-            const isPinned = Boolean(pinnedMap[item.site.id])
+            const isPinned = Boolean(Object.hasOwn(pinnedMap, item.site.id) ? pinnedMap[item.site.id] : undefined)
 
             return (
               <li
                 key={item.site.id}
                 data-similar-site-card={item.site.id}
                 className={cn(
-                  'group flex flex-col justify-between gap-3 rounded-xl border bg-background/85 p-3.5 sm:p-4 transition-all hover:shadow-sm',
+                  'group relative flex flex-col justify-between gap-3 rounded-xl border bg-background/85 p-3.5 sm:p-4 transition-all hover:shadow-sm',
                   isVsPicked
                     ? 'border-primary ring-1 ring-primary/35 bg-primary/[0.03]'
                     : 'border-border/75 hover:border-primary/45',
@@ -1672,12 +1680,12 @@ export function SimilarSitesExplorer({
                       </span>
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-2 min-w-0">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {/* stretched-link：整卡可点进详情；卡内交互元素 relative z-10 防被拉伸层盖住 */}
                         <Link
                           href={`/site/${encodeURIComponent(item.site.id)}`}
-                          title={item.site.title}
-                          className="text-sm sm:text-[15px] font-bold text-foreground hover:text-primary hover:underline truncate"
+                          className="text-sm sm:text-[15px] font-bold text-foreground hover:text-primary hover:underline truncate max-w-full after:absolute after:inset-0"
                         >
                           {item.site.title}
                         </Link>
@@ -1795,7 +1803,7 @@ export function SimilarSitesExplorer({
                 </div>
 
                 {/* 第 3 层：统一底栏（左：标签与微反馈；右：主动作按钮组，彻底杜绝遮挡与错位） */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     {(item.sharedTags ?? []).slice(0, 3).map((t) => (
                       <Link
@@ -1849,15 +1857,10 @@ export function SimilarSitesExplorer({
 
                   <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 shrink-0">
                     <Button asChild size="sm" variant="default" className="h-7 px-2.5 text-[11px] gap-1 whitespace-nowrap">
-                      <a
-                        href={safeHref(item.site.url)}
-                        target="_blank"
-                        rel={externalRel}
-                        aria-label={`访问 ${item.site.title} 官网`}
-                      >
+                      <SiteOutboundLink siteId={item.site.id} title={item.site.title} href={safeHref(item.site.url)} rel={externalRel} ariaLabel={`访问 ${item.site.title} 官网`}>
                         <span>访问</span>
                         <ExternalLink className="h-3 w-3 shrink-0" />
-                      </a>
+                      </SiteOutboundLink>
                     </Button>
 
                     <button

@@ -5,8 +5,7 @@ import { Container } from '@/components/ui/container'
 import { SubmissionForm } from '@/components/submission-form'
 import { loadNavigationCatalog } from '@/lib/navigation-catalog-read'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import { ArrowLeft } from 'lucide-react'
-import Link from 'next/link'
+import { ArrowLeft, ClipboardList } from 'lucide-react'import Link from 'next/link'
 import { projectSubmitCategories } from '@/lib/submit-category-options'
 import { Footer } from '@/components/footer'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -74,7 +73,7 @@ async function SubmitBody({
 
     return (
         <Container as="main" id="main-content">
-            <div className="py-4 sm:py-8 space-y-5 sm:space-y-6 max-w-3xl mx-auto">
+            <div className="py-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:py-8 lg:pb-8 space-y-5 sm:space-y-6 max-w-3xl mx-auto">
                 {/* 顶部面包屑与标题展板 */}
                 <div className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface subtle-mesh p-4 sm:p-7 shadow-xs">
                     <div className="flex items-center gap-2 mb-3">
@@ -92,7 +91,7 @@ async function SubmitBody({
                         投稿收录优质网站
                     </h1>
                     <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                        发掘并推荐卓越的开发者工具、AI 实验项目或设计灵感站点，审核通过后即刻向全站推送。
+                        发掘并推荐卓越的开发者工具、AI 实验项目或设计灵感站点，审核通过后收录进站。
                     </p>
                 </div>
 
@@ -106,7 +105,7 @@ async function SubmitBody({
                 {/* 投稿说明 */}
                 <div className="p-4 sm:p-6 rounded-2xl border border-border/60 bg-muted/20 space-y-3.5 text-xs shadow-2xs">
                     <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
-                        <span>📋</span>
+                        <ClipboardList className="w-4 h-4" aria-hidden="true" />
                         <span>投稿与审核规范</span>
                     </h3>
                     <ul className="space-y-2 text-muted-foreground leading-relaxed">
@@ -124,7 +123,7 @@ async function SubmitBody({
                         </li>
                         <li className="flex gap-2">
                             <span className="text-primary font-bold">•</span>
-                            <span>投稿提交后将通过自动化审计及 GitHub Issues 同步跟踪流转</span>
+                            <span>投稿提交后进入审核队列，管理员审核通过后收录进站；未通过的不会公开展示</span>
                         </li>
                     </ul>
                 </div>

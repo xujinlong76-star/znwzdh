@@ -92,13 +92,74 @@ interface SceneDetailRawPayload {
   degraded?: string | null
 }
 
+/** 场景详情形状归一：steps/sites 非数组回落空数组，id/title 缺失判失败（与列表同口径） */
+export function normalizeSceneDetail(raw: unknown): HubSceneDetail | null {
+  if (!raw || typeof raw !== 'object') return null
+  const s = raw as Partial<HubSceneDetail>
+  if (typeof s.id !== 'string' || !s.id || typeof s.title !== 'string' || !s.title) return null
+  const steps = (Array.isArray(s.steps) ? s.steps : [])
+    .filter((st): st is HubSceneStep => Boolean(st) && typeof st === 'object')
+    .map((st) => ({
+      label: typeof st.label === 'string' ? st.label : '',
+      queries: Array.isArray(st.queries) ? st.queries.filter((x): x is string => typeof x === 'string') : [],
+      fallback: st.fallback === true,
+      tip: typeof st.tip === 'string' ? st.tip : null,
+      recommendedSiteId: typeof st.recommendedSiteId === 'string' ? st.recommendedSiteId : null,
+      sites: (Array.isArray(st.sites) ? st.sites : []).filter(
+        (x): x is HubSceneSite => Boolean(x) && typeof x === 'object' && typeof x.siteId === 'string' && typeof x.title === 'string' && typeof x.url === 'string',
+      ),
+    }))
+  return {
+    id: s.id,
+    title: s.title,
+    description: typeof s.description === 'string' ? s.description : '',
+    intro: typeof s.intro === 'string' ? s.intro : '',
+    group: s.group,
+    cost: s.cost,
+    level: s.level,
+    steps,
+    siteCount: typeof s.siteCount === 'number' && Number.isFinite(s.siteCount) ? s.siteCount : steps.reduce((n, st) => n + st.sites.length, 0),
+    updatedAt: typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt) ? s.updatedAt : null,
+    generated: s.generated === true ? true : undefined,
+  }
+}
+
 /** 场景列表：失败返回 null，调用方降级（不生成假清单） */
 export async function loadScenes(revalidate = 300): Promise<HubSceneSummary[] | null> {
   // 20s：24 个场景首次展开实测 6–12s（本机 SQLite 冷缓存），默认 10s 会先降级成
   // 「暂时加载不出来」。有界失败仍由 hubGet 收敛为 null，不会挂死页面。
   const body = await hubGet<ScenesListPayload>('/api/scenes', revalidate, 20_000)
   if (!body || !Array.isArray(body.scenes)) return null
-  return body.scenes
+  return body.scenes.map(normalizeSceneSummary).filter((s): s is HubSceneSummary => s !== null)
+}
+
+/**
+ * 中枢场景摘要的形状归一（A3：/scenes 渲染崩溃）。
+ * 旧版中枢或部分降级响应可能缺 stepLabels/siteCount 等字段；渲染层对
+ * stepLabels 做展开、对计数做求和，缺字段即整页崩溃。这里逐项校验：
+ * id/title 缺失的条目丢弃（不编造），数组字段非数组回落空数组，
+ * 数值字段非有限数回落 0/ null——页面据实展示，不拿脏形状进渲染。
+ */
+export function normalizeSceneSummary(raw: unknown): HubSceneSummary | null {
+  if (!raw || typeof raw !== 'object') return null
+  const s = raw as Partial<HubSceneSummary>
+  if (typeof s.id !== 'string' || !s.id || typeof s.title !== 'string' || !s.title) return null
+  const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  return {
+    id: s.id,
+    title: s.title,
+    description: typeof s.description === 'string' ? s.description : '',
+    intro: typeof s.intro === 'string' ? s.intro : '',
+    group: s.group,
+    cost: s.cost,
+    level: s.level,
+    weight: typeof s.weight === 'number' && Number.isFinite(s.weight) ? s.weight : undefined,
+    stepCount: num(s.stepCount),
+    resolvedStepCount: num(s.resolvedStepCount),
+    siteCount: num(s.siteCount),
+    stepLabels: Array.isArray(s.stepLabels) ? s.stepLabels.filter((x): x is string => typeof x === 'string') : [],
+    updatedAt: typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt) ? s.updatedAt : null,
+  }
 }
 
 /**
@@ -115,5 +176,7 @@ export async function loadSceneDetail(id: string, revalidate = 60): Promise<HubP
   const probe = await hubGetProbe<SceneDetailRawPayload>(source, revalidate, 15_000)
   if (probe.status !== 'ok') return probe
   if (!probe.data || !probe.data.scene) return { status: 'failed' }
-  return { status: 'ok', data: { scene: probe.data.scene, degraded: probe.data.degraded ?? null } }
+  const scene = normalizeSceneDetail(probe.data.scene)
+  if (!scene) return { status: 'failed' }
+  return { status: 'ok', data: { scene, degraded: probe.data.degraded ?? null } }
 }

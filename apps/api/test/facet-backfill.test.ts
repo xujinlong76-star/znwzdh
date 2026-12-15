@@ -82,6 +82,14 @@ describe("backfillDerivedFacets 服务", () => {
     const platformOf = async (id: string) => (await ctx.repo.getSite(id))?.facets?.platform;
     expect(await platformOf(unknownSite.id)).toContain("web");
 
+    // A15：中文站名 → language=zh 强信号推导（byRule/unknownSite 站名均为中文）
+    const languageOf = async (id: string) => (await ctx.repo.getSite(id))?.facets?.language;
+    expect(await languageOf(byRule.id)).toContain("zh");
+    expect(await languageOf(unknownSite.id)).toContain("zh");
+    // 英文站名且无语言标签：不猜，留空
+    expect(await languageOf(byOverride.id) ?? []).toEqual([]);
+    expect(report.filledLanguage).toBeGreaterThanOrEqual(2);
+
     // 幂等：再跑一遍不应新增任何 pricing（全部已标注，含 unknown）
     const again = await backfillDerivedFacets(ctx, await ctx.repo.listAllSites(undefined, {}));
     expect(again.filledPricing).toBe(0);

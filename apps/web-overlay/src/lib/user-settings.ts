@@ -17,6 +17,8 @@ import {
   type WeatherCityPreference,
   type WeatherUnit,
 } from './modular/weather'
+import { getBrowserStorage, listKeys, readRaw, readRawOrThrow, removeRaw, writeRaw, writeRawOrThrow } from './browser-storage'
+
 
 export type SearchEngineId = 'internal' | 'google' | 'baidu' | 'bing' | 'sogou' | 'duckduckgo' | 'github' | 'perplexity'
 export type CardDensityMode = 'comfortable' | 'compact' | 'minimal'
@@ -53,6 +55,8 @@ export interface UserSettingsModel {
    * weather-widget.tsx 的采纳水位），不再另存一份单位值。
    */
   tempUnit: WeatherUnit
+  /** 账号级当前插件主题 slug（跨设备；null = 未启用插件主题，M2 对账据此自动应用） */
+  activePluginThemeSlug: string | null
   /** 0 表示从未保存过；云端返回的 Overview.settings 契约要求该字段必填 */
   updatedAt: number
 }
@@ -90,12 +94,12 @@ export function buildLocalSnapshotCheck(store?: ByteStore): DiagnosticCheckItem 
       detail: '不在浏览器里，无法检查本机快照。',
     }
   }
-  const kv = store ?? window.localStorage
+  const kv = store ?? getBrowserStorage()
   let present = 0
   let corrupt = 0
   try {
     for (const key of keys) {
-      const raw = kv.getItem(key)
+      const raw = readRaw(key, kv)
       if (raw == null) continue
       present += 1
       try {
@@ -153,6 +157,7 @@ export const DEFAULT_USER_SETTINGS: UserSettingsModel = {
   hiddenHomeModules: [],
   weatherCity: null,
   tempUnit: 'celsius',
+  activePluginThemeSlug: null,
   updatedAt: 0,
 }
 
@@ -283,6 +288,12 @@ export function normalizeUserSettings(raw?: unknown): UserSettingsModel {
       : [],
     weatherCity: normalizeWeatherCityPreference(s.weatherCity),
     tempUnit: normalizeUnit(s.tempUnit),
+    activePluginThemeSlug:
+      typeof s.activePluginThemeSlug === 'string' &&
+      s.activePluginThemeSlug.trim().length > 0 &&
+      s.activePluginThemeSlug.trim().length <= 128
+        ? s.activePluginThemeSlug.trim()
+        : null,
     updatedAt:
       typeof s.updatedAt === 'number' && Number.isFinite(s.updatedAt)
         ? s.updatedAt
@@ -359,7 +370,7 @@ function externalEngineSpec(engine: SearchEngineId) {
 
 /**
  * 读取当前浏览器本地存储的偏好设置（SSR 优雅降级返回默认值）。
- * `store` 只给自检/测试注入替身用，日常调用不传就走 window.localStorage。
+ * `store` 只给自检/测试注入替身用，日常调用不传就走统一持久化层。
  */
 export function readLocalUserSettings(store?: ByteStore): UserSettingsModel {
   const kv = resolveStore(store)
@@ -367,7 +378,7 @@ export function readLocalUserSettings(store?: ByteStore): UserSettingsModel {
     return { ...DEFAULT_USER_SETTINGS }
   }
   try {
-    const raw = kv.getItem(STORAGE_KEY)
+    const raw = readRaw(STORAGE_KEY, kv)
     if (!raw) return { ...DEFAULT_USER_SETTINGS }
     return normalizeUserSettings(JSON.parse(raw))
   } catch {
@@ -393,7 +404,7 @@ export function writeLocalUserSettings(
       ...patchOrFull,
       updatedAt: Date.now(),
     })
-    kv.setItem(STORAGE_KEY, JSON.stringify(merged))
+    writeRawOrThrow(STORAGE_KEY, JSON.stringify(merged), kv)
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('navhub_settings_changed', { detail: merged }))
       try {
@@ -425,23 +436,29 @@ export function verifySettingsConsistency(
   repairedSettings: UserSettingsModel
 } {
   const normalizedExpected = normalizeUserSettings({ ...localWritten, ...cloudOrExpected })
+  // 自检必须拿 patch 意图与云端回包比：localWritten 本就是由云端回包写的，
+  // 拿它与云端比两边同源恒等，服务端丢字段（如主题 slug 被清成 null）
+  // 也会误报 verified。patch 先过同一套 normalize，避免服务端合法归一化
+  // （trim/钳制）被误判成偏差。
+  const normalizedPatch = normalizeUserSettings({ ...localWritten, ...patch })
   const mismatchedKeys: string[] = []
 
   const patchKeys = Object.keys(patch) as Array<keyof UserSettingsModel>
   for (const k of patchKeys) {
     if (k === 'updatedAt') continue
     const expectedVal = normalizedExpected[k]
-    const localVal = localWritten[k]
+    const localVal = normalizedPatch[k]
     // 数组与普通对象字段按值比较：引用比较永远不等，
     // 会把每次保存都误报成「修复了 1 项偏差」。
     // weatherCity 是模型里唯一的普通对象型字段，normalizeUserSettings
     // 每次都生成新对象，=== 恒为 false。
     const isValueObject = (v: unknown): boolean =>
       Array.isArray(v) || (typeof v === 'object' && v !== null)
-    const same =
-      isValueObject(expectedVal) || isValueObject(localVal)
-        ? JSON.stringify(expectedVal) === JSON.stringify(localVal)
-        : expectedVal === localVal
+    const eq = (a: unknown, b: unknown): boolean =>
+      isValueObject(a) || isValueObject(b)
+        ? JSON.stringify(a) === JSON.stringify(b)
+        : a === b
+    const same = eq(expectedVal, localVal) && eq(expectedVal, localWritten[k])
     if (!same) {
       mismatchedKeys.push(k)
     }
@@ -471,7 +488,7 @@ export interface ByteStore {
 /** 没注入替身时就用浏览器存储；服务端渲染期间两者都没有 → null（不改写、不假装检查过）。 */
 function resolveStore(store?: ByteStore): ByteStore | null {
   if (store) return store
-  return typeof window === 'undefined' ? null : window.localStorage
+  return typeof window === 'undefined' ? null : getBrowserStorage()
 }
 
 /**
@@ -480,7 +497,7 @@ function resolveStore(store?: ByteStore): ByteStore | null {
  * 自检若照抄它的返回值说「已重建/已修复」，就是在替存储层说谎。
  */
 function settingsLanded(store: ByteStore, expected: UserSettingsModel): boolean {
-  return readableSettingsEquals(store.getItem(STORAGE_KEY), expected)
+  return readableSettingsEquals(readRaw(STORAGE_KEY, store), expected)
 }
 
 /** 回读并与期望逐字段比对（比对 JSON 串即可，两边都出自同一个 normalize） */
@@ -504,9 +521,9 @@ function quarantineBytes(store: ByteStore, baseKey: string, raw: string): string
   if (existing) return existing
   const backupKey = corruptKeyFor(baseKey, Date.now())
   try {
-    store.setItem(backupKey, raw)
+    writeRawOrThrow(backupKey, raw, store)
     // 写完立刻读回来比对：setItem 静默失败时不能谎报「已留档」
-    return store.getItem(backupKey) === raw ? backupKey : null
+    return readRaw(backupKey, store) === raw ? backupKey : null
   } catch {
     return null
   }
@@ -519,14 +536,8 @@ function quarantineBytes(store: ByteStore, baseKey: string, raw: string): string
  */
 function findQuarantineCopy(store: ByteStore, baseKey: string, raw: string): string | null {
   const prefix = `${baseKey}.corrupt.`
-  try {
-    for (let i = 0; i < store.length; i += 1) {
-      const key = store.key(i)
-      if (!key || !key.startsWith(prefix)) continue
-      if (store.getItem(key) === raw) return key
-    }
-  } catch {
-    return null
+  for (const key of listKeys(prefix, store)) {
+    if (readRaw(key, store) === raw) return key
   }
   return null
 }
@@ -556,12 +567,10 @@ export function listQuarantineCopies(store?: ByteStore): QuarantineCopy[] {
   if (!kv) return []
   const copies: QuarantineCopy[] = []
   try {
-    for (let i = 0; i < kv.length; i += 1) {
-      const key = kv.key(i)
-      if (!key) continue
+    for (const key of listKeys(undefined, kv)) {
       const baseKey = QUARANTINE_BASE_KEYS.find((base) => key.startsWith(`${base}.corrupt.`))
       if (!baseKey) continue
-      const raw = kv.getItem(key) ?? ''
+      const raw = readRaw(key, kv) ?? ''
       const stamp = Number(key.slice(baseKey.length + '.corrupt.'.length))
       copies.push({
         key,
@@ -586,7 +595,7 @@ export function readQuarantineBytes(key: string, store?: ByteStore): string | nu
     return null
   }
   try {
-    return kv.getItem(key)
+    return readRaw(key, kv)
   } catch {
     return null
   }
@@ -604,8 +613,9 @@ export function deleteQuarantineCopy(key: string, store?: ByteStore): boolean {
     return false
   }
   try {
-    kv.removeItem(key)
-    return kv.getItem(key) === null
+    // removeRaw 返回 false 表示删除抛错（统一层不抛）：与改前 catch 同义
+    if (!removeRaw(key, kv)) return false
+    return readRaw(key, kv) === null
   } catch {
     return false
   }
@@ -625,14 +635,40 @@ export function runClientStorageDiagnostics(store?: ByteStore): {
   if (typeof window === 'undefined' && !store) {
     return { checks: [], repairedCount: 0 }
   }
-  const kv = store ?? window.localStorage
+  const kv = store ?? getBrowserStorage()
+  if (!kv) {
+    // 存储探测即失败（访问被拒）：三项都如实报不可用，不改动任何数据
+    return {
+      checks: [
+        {
+          id: 'settings-unavailable',
+          label: '偏好设置存储完整性',
+          status: 'failed',
+          detail: '浏览器不允许读写本地存储（隐私模式或权限被拒），本次没有检查偏好，也没有改动任何数据。',
+        },
+        {
+          id: 'fav-unavailable',
+          label: '本地收藏数据完整性',
+          status: 'failed',
+          detail: '浏览器不允许读取本地存储（隐私模式或权限被拒），本次没有检查收藏，也没有改动任何数据。',
+        },
+        {
+          id: 'anon-id',
+          label: '匿名访问指纹核验',
+          status: 'failed',
+          detail: '浏览器不允许读取本地存储（隐私模式或权限被拒），本次没有检查匿名指纹。',
+        },
+      ],
+      repairedCount: 0,
+    }
+  }
 
   const checks: DiagnosticCheckItem[] = []
   let repairedCount = 0
 
-  // 1. 检查偏好设置有效性
+  // 1. 检查偏好设置有效性（读失败须与键不存在区分：readRawOrThrow 抛错进 unavailable 分支）
   try {
-    const rawSettings = kv.getItem(STORAGE_KEY)
+    const rawSettings = readRawOrThrow(STORAGE_KEY, kv)
     if (!rawSettings) {
       const written = writeLocalUserSettings(DEFAULT_USER_SETTINGS, kv)
       const landed = settingsLanded(kv, written)
@@ -718,7 +754,7 @@ export function runClientStorageDiagnostics(store?: ByteStore): {
   //    FAVORITES_STORAGE_KEY（navhub.favorites.v1）—— 于是这一项永远报
   //    「尚未创建本地收藏记录」：坏数据看不见，看得见的地方又被写空。
   try {
-    const rawFav = kv.getItem(FAVORITES_STORAGE_KEY)
+    const rawFav = readRawOrThrow(FAVORITES_STORAGE_KEY, kv)
     if (rawFav) {
       const { items, corrupt } = parseFavorites<unknown>(rawFav)
       if (corrupt) {
@@ -763,7 +799,7 @@ export function runClientStorageDiagnostics(store?: ByteStore): {
   //    同样先纠正键名：这里原来读 'navhub_anon_id'（没人写过这个键），于是无论
   //    本机匿名 id 是好是坏，这一项都固定报「正常就绪」。
   try {
-    const rawAnon = kv.getItem(ANON_ID_STORAGE_KEY)
+    const rawAnon = readRawOrThrow(ANON_ID_STORAGE_KEY, kv)
     if (rawAnon && rawAnon.trim().length > 0) {
       const wellFormed = isAnonIdentity(rawAnon)
       checks.push({

@@ -31,7 +31,7 @@ export const SPECIAL_TAG_MAPPING: Record<string, string> = {
 /** 归一化：去连字符/下划线/空白、统一小写，让 `组件与-ui-体系` 与 `组件与 UI 体系` 相等。 */
 export function normalizeTag(value: string): string {
   const raw = (value || '').trim().replace(/^#+/, '').toLowerCase()
-  if (SPECIAL_TAG_MAPPING[raw]) {
+  if (Object.hasOwn(SPECIAL_TAG_MAPPING, raw)) {
     return SPECIAL_TAG_MAPPING[raw]
   }
   return raw
@@ -181,7 +181,7 @@ export function canonicalizeTag(raw: string): string {
   if (!trimmed) return ''
   const key = normalizeTag(trimmed)
   if (!key) return ''
-  return TAG_SYNONYM_MAP[key] ?? trimmed
+  return (Object.hasOwn(TAG_SYNONYM_MAP, key) ? TAG_SYNONYM_MAP[key] : undefined) ?? trimmed
 }
 
 /**
@@ -270,9 +270,9 @@ export function isPollutedTag(tag: string, categoryNames: ReadonlySet<string>): 
   // 与所属分类（或其 slug 化变体）同名或相似度 > 70%
   if (isCategoryDuplicateTag(key, categoryNames)) return true
   // 未命中同义词表的连字符机器化 slug（如 #ai-搜索与知识、#向量库与-rag-应用）
-  if (isHyphenatedSlugTag(trimmed) && !TAG_SYNONYM_MAP[key]) return true
+  if (isHyphenatedSlugTag(trimmed) && !Object.hasOwn(TAG_SYNONYM_MAP, key)) return true
   // 同义词归一化后的标准名若与所属分类重复，同样剔除
-  const canonical = TAG_SYNONYM_MAP[key]
+  const canonical = Object.hasOwn(TAG_SYNONYM_MAP, key) ? TAG_SYNONYM_MAP[key] : undefined
   if (canonical && isCategoryDuplicateTag(canonical, categoryNames)) return true
   return false
 }

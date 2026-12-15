@@ -294,7 +294,7 @@ export function resolveSiteIcon(
     }
 
     // 1. 精确匹配本地 Logo 库
-    if (LOCAL_LOGO_MAP[hostname]) {
+    if (Object.hasOwn(LOCAL_LOGO_MAP, hostname)) {
       return LOCAL_LOGO_MAP[hostname]!
     }
 

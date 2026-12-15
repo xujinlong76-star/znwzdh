@@ -66,12 +66,12 @@ export const STATIC_PATHS = [
   '/collections',
   '/category',
   '/graph',
-  '/algorithms',
   '/sites',
   '/videos',
   '/scenes',
-  '/exam',
-  '/exam/guokao-checklist',
+  '/about',
+  '/privacy',
+  '/terms',
   '/changelog',
 ] as const
 

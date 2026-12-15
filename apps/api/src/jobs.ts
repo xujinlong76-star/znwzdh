@@ -47,6 +47,7 @@ import {
   handleDramaUpdateCheck,
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
+  handleDramaUnifiedRefresh,
   handlePluginUrlHealth,
   handleSearchCtrAggregate,
   handleFavoriteAskBackfill,
@@ -57,8 +58,6 @@ import {
   previewRetentionSideEffects,
   applyRetentionSideEffects,
   previewDataRetention,
-  handleCrawlSources,
-  type CrawlSourcesPayload,
   DEFAULT_SCHEDULES,
   DEFERRED_KINDS,
   CONCURRENT_SLOT_LIMIT,
@@ -80,6 +79,7 @@ export {
   handleDramaUpdateCheck,
   handleDramaCalendarRefresh,
   handleDramaRankingsRefresh,
+  handleDramaUnifiedRefresh,
   handlePluginUrlHealth,
   handleSearchCtrAggregate,
   handlePluginSeedSync,
@@ -257,6 +257,8 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "drama_calendar_refresh", intervalMs: 86_400_000 },
   // 短剧真榜单：每天拉一次搜短剧热播/热搜/收藏榜，解析存快照（与上条同频）
   { kind: "drama_rankings_refresh", intervalMs: 86_400_000 },
+  // 短剧统一快照：每天把日历+榜单 DB 快照重清洗成 dramas.unified.json 喂 /drama（与上条同频）
+  { kind: "drama_unified_refresh", intervalMs: 86_400_000 },
   // MCP 审计/配额双写对账（ADR-0010）：每天 5 点校验 quota==audit，差异告警 + 过期 key 清理
   { kind: "mcp_audit_reconciliation", intervalMs: 86_400_000 },
   // 采集执行器（P1-2 线A）：每小时 tick 扫到期采集源并消费 URL 队列；
@@ -264,12 +266,12 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   { kind: "crawl_fetch", intervalMs: 3600_000 },
   // 站点截图采集（U-5）：每天按到期口径截 100 站；未配置 CDP 端点时诚实跳过
   { kind: "screenshot_capture", intervalMs: 86_400_000, payload: { limit: 100 } },
+  // crawl_sources 旧管线已停排期（F2-01 收敛）：到期源只由 crawl_fetch
+  // 一条管线生产/消费；crawl_sources handler 保留手动排空存量任务。
   // 应用内定时全量备份：物理快照 + sha256 清单 + 保留轮换（日备 7 + 周备 4）。
   // intervalMs 可由 NAVHUB_BACKUP_INTERVAL_MS 覆盖（checkRecurringSchedules 生效值），
   // 表内 24h 是默认口径，与 DEFAULT_SCHEDULES 的 DAILY 声明一致。
   { kind: "scheduled_backup", intervalMs: 86_400_000 },
-  // 站点发现采集：每小时检查到期的 Sitemap/RSS/网页来源，遵守 robots.txt 与 SSRF，落入候选审核队列
-  { kind: "crawl_sources", intervalMs: 3600_000, payload: { maxSources: 10, maxUrlsPerSource: 30 } },
   // 订阅源每日同步（P14-C2）：遍历 enabled taps 走与手动同步同一路径（行租约防相撞），
   // 新导入/版本更新一律回 pending 并入队 plugin_audit 复检，不静默上架
   { kind: "tap_sync", intervalMs: 86_400_000 },
@@ -828,6 +830,10 @@ export class JobRunner {
     this.taskRegistry.register("plugin_url_health", async ({ run }) => {
       await this.runPluginUrlHealth(run);
     });
+    this.taskRegistry.register("crawl_sources", async ({ run }) => {
+      const { handleCrawlSources } = await import("./jobs/tasks/crawl-sources.task.ts");
+      await handleCrawlSources(this.ctx, run);
+    });
     this.taskRegistry.register("screenshot_capture", async ({ payload, run }) => {
       await this.runScreenshotCapture((payload ?? {}) as { siteId?: string; limit?: number }, run);
     });
@@ -851,6 +857,9 @@ export class JobRunner {
     });
     this.taskRegistry.register("drama_rankings_refresh", async ({ run }) => {
       await this.runDramaRankingsRefresh(run);
+    });
+    this.taskRegistry.register("drama_unified_refresh", async ({ run }) => {
+      await this.runDramaUnifiedRefresh(run);
     });
     this.taskRegistry.register("plugin_audit", async ({ payload, run }) => {
       await runPluginAuditJob(this.ctx.repo, run, payload);
@@ -892,9 +901,6 @@ export class JobRunner {
         pruned: summary.pruned.length,
         warnings: summary.warnings.length,
       });
-    });
-    this.taskRegistry.register("crawl_sources", async ({ payload, run }) => {
-      await handleCrawlSources(this.ctx, (payload ?? {}) as CrawlSourcesPayload, run);
     });
     const unregistered = JOB_KINDS.filter((k) => !this.taskRegistry.has(k));
     if (unregistered.length > 0) {
@@ -1894,6 +1900,11 @@ export class JobRunner {
   private async runDramaRankingsRefresh(run?: JobRunHandle): Promise<void> {
     // 与 runDramaCalendarRefresh 同口径：summary 由 handler 内部落库，调用方不消费。
     await handleDramaRankingsRefresh(this.ctx, { run });
+  }
+
+  // 短剧统一快照刷新：委派给 tasks/drama-unified.task.ts，结果由 handler 内部落盘+记事件
+  private async runDramaUnifiedRefresh(run?: JobRunHandle): Promise<void> {
+    await handleDramaUnifiedRefresh(this.ctx, { run });
   }
 
   /**

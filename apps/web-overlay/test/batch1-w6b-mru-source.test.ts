@@ -47,8 +47,13 @@ function overlayRoot(): string {
   return hit
 }
 
-const paletteSrc = readFileSync(
-  join(overlayRoot(), 'src/components/search-palette.tsx'),
+// 壳拆分后直达区条数（recentVisitsLimit: 8）在控制器：壳+控制器合并读
+const paletteSrc =
+  readFileSync(join(overlayRoot(), 'src/components/search-palette.tsx'), 'utf8') +
+  readFileSync(join(overlayRoot(), 'src/hooks/use-search-palette-controller.ts'), 'utf8')
+// 2026-12-07 合体后 MRU 全量读取在共享引擎（直达区条数参数化：内联 8）
+const engineSrc = readFileSync(
+  join(overlayRoot(), 'src/hooks/use-unified-omnibar.ts'),
   'utf8',
 )
 
@@ -88,9 +93,10 @@ describe('buildMruNormBySiteId（MRU 加分数据源）', () => {
 
 describe('组件接线（源码守卫）', () => {
   it('mruNorm 用全量 mruVisits 构建，直达区仍读 8 条', () => {
-    expect(paletteSrc).toContain('readOfflineVisits(OFFLINE_RECENT_LIMIT)')
-    expect(paletteSrc).toContain('readOfflineVisits(8)')
-    expect(paletteSrc).toContain('buildMruNormBySiteId(mruVisits)')
-    expect(paletteSrc).toContain('const [mruVisits, setMruVisits]')
+    expect(engineSrc).toContain('readOfflineVisits(OFFLINE_RECENT_LIMIT)')
+    expect(engineSrc).toContain('readOfflineVisits(recentVisitsLimit)')
+    expect(paletteSrc).toContain('recentVisitsLimit: 8')
+    expect(engineSrc).toContain('buildMruNormBySiteId(mruVisits)')
+    expect(engineSrc).toContain('const [mruVisits, setMruVisits]')
   })
 })

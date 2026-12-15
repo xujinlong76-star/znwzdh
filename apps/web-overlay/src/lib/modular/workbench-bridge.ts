@@ -7,6 +7,8 @@ import { FAVORITES_STORAGE_KEY } from '@/lib/favorites-storage'
 import { addFavoritesLocal, type LocalFavorite } from '@/hooks/useFavorites'
 import { browserWorkspaceSnapshotStorage } from './workspace-snapshots'
 import { snapshotBeforeWrite, decideSnapshotBeforeWrite } from './snapshot-before-write'
+import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 export interface PinSitePayload {
   siteId: string
@@ -34,7 +36,7 @@ export interface BatchPinReceipt {
 export function isSitePinnedToWorkbench(siteId: string): boolean {
   if (typeof window === 'undefined') return false
   try {
-    const raw = localStorage.getItem(FAVORITES_STORAGE_KEY)
+    const raw = readRaw(FAVORITES_STORAGE_KEY)
     if (!raw) return false
     const parsed = JSON.parse(raw)
     if (Array.isArray(parsed)) {
@@ -96,7 +98,7 @@ export function pinSiteToWorkbench(site: PinSitePayload): {
 
     // 2. 检查多看板配置，确保活跃看板挂载了「星标启动坞」
     let createdDockWidgetId: string | null = null
-    const boardRaw = localStorage.getItem(STORAGE_KEY)
+    const boardRaw = readRaw(STORAGE_KEY)
     if (boardRaw) {
       try {
         const workspace = JSON.parse(boardRaw)
@@ -128,7 +130,7 @@ export function pinSiteToWorkbench(site: PinSitePayload): {
               const newDockWidget = createFavoritesDockInstance()
               createdDockWidgetId = newDockWidget.id
               workspace.boards[activeBoardIndex].widgets = [newDockWidget, ...(board.widgets || [])]
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace))
+              writeRawOrThrow(STORAGE_KEY, JSON.stringify(workspace))
             }
           }
         }

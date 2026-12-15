@@ -74,7 +74,7 @@ export const customSiteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   app.post("/api/me/custom-sites", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const identity = requireIdentity(req);
     if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const body = createInput.safeParse(req.body ?? {});
@@ -92,7 +92,7 @@ export const customSiteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   app.patch("/api/me/custom-sites/:id", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const identity = requireIdentity(req);
     if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const { id } = req.params as { id: string };
@@ -105,7 +105,7 @@ export const customSiteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   app.delete("/api/me/custom-sites/:id", { config: { scope: "public", rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const identity = requireIdentity(req);
     if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const { id } = req.params as { id: string };
@@ -115,7 +115,7 @@ export const customSiteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
   });
 
   app.post("/api/me/custom-sites/reorder", { config: { scope: "public", rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
-    if (!userDomainWriteAllowed(req as never, "favorites")) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
+    if (!userDomainWriteAllowed(req as never)) { return sendError(reply, 403, undefined, "当前令牌为只读，无法执行写操作"); }
     const identity = requireIdentity(req);
     if (!identity) { return sendError(reply, 401, undefined, "身份未受信或缺少登录身份"); }
     const body = reorderInput.safeParse(req.body ?? {});

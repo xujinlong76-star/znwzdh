@@ -6,6 +6,7 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SiteFavicon } from '@/components/site-favicon'
+import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-lazy'
 import { CategorySiteFilterBar } from '@/components/category-site-filter-bar'
 import { DramaCategoryBannerLazy } from '@/components/drama-category-banner-lazy'
@@ -22,6 +23,7 @@ import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 // 仅补 import，不涉及业务逻辑，未随本会话提交，归并行会话持有。
 import { safeHref } from '@/lib/safe-url'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import { matchCategory, resolveCategoryAliasRef } from '@/lib/seo/category-match'
 import { maxReachableCategoryPage } from '@/lib/seo/category-pagination'
 import { categoryHref, categoryUrlKey } from '@/lib/seo/category-url'
 import { tagSlug } from '@/lib/seo/tag-slug'
@@ -29,13 +31,14 @@ import {
   MARKETPLACE_CATEGORIES_PATH,
   resolveRelatedPluginLink,
 } from '@/lib/plugins/marketplace-categories'
-import type { HubSite } from '@/lib/navhub-api'
+import type { HubSite } from '@/lib/navhub-api/types';
 import { findDocCategoryHitByRef, loadNavigationDoc } from '@/lib/navigation-catalog-read'
 import { REGISTRY_BY_SLUG_SNAPSHOT as REGISTRY_BY_SLUG } from '@/lib/category-registry-snapshot'
 import type { NavigationItem, NavigationSubItem } from '@/types/navigation'
 import {
   categoryAltLabels,
   categoryDisplayName,
+  dedupeCategorySites,
   loadActiveCategoryCounts,
   loadCategories,
   loadCategorySites,
@@ -94,24 +97,6 @@ type CategoryPageData = {
  * 0 或缺失是存量脏行，视为「没排过序」沉到末尾，而不是抢到首位。 */
 function categorySortRank(c: HubCategory): number {
   return c.sort && c.sort > 0 ? c.sort : Number.MAX_SAFE_INTEGER
-}
-
-/** ref 既可能是 slug，也可能是还没被 301 干净的 uuid（历史行甚至没有 slug） */
-function resolveCategoryAliasRef(ref: string): string {
-  return ref === 'duanju' ? 'short-drama' : ref
-}
-
-function matchCategory<T extends { id: string; slug?: string | null; enabled?: boolean }>(
-  categories: T[] | null,
-  ref: string,
-): T | null {
-  if (!categories) return null
-  const resolved = resolveCategoryAliasRef(ref)
-  return (
-    categories.find((c) => (c.slug === ref || c.slug === resolved) && c.enabled !== false) ??
-    categories.find((c) => (c.id === ref || c.id === resolved) && c.enabled !== false) ??
-    null
-  )
 }
 
 /**
@@ -197,10 +182,12 @@ async function loadCategoryPageFromDoc(
       if (item.enabled !== false) allSites.push(docSiteToHubSite(item, docNode.id))
     }
   }
-  if (allSites.length === 0) return null
+  // 同一站挂多个子叶时整包拼列表会重复（呈现层去重，见 dedupeCategorySites）
+  const dedupedSites = dedupeCategorySites(allSites)
+  if (dedupedSites.length === 0) return null
   // 分页与中枢口径一致：第 1 页看总量是否达标，第 2 页起无站点即 404。
   const start = (page - 1) * PAGE_SIZE
-  const sites = allSites.slice(start, start + PAGE_SIZE)
+  const sites = dedupedSites.slice(start, start + PAGE_SIZE)
   if (sites.length === 0) return null
   const rootHubCat = docCategoryToHubCategory(docRoot, null)
   const leafHubCats = (docRoot.subCategories ?? [])
@@ -227,11 +214,11 @@ async function loadCategoryPageFromDoc(
   return {
     categories,
     category,
-    res: { hits: sites.map((site) => ({ site })), hasMore: start + PAGE_SIZE < allSites.length },
+    res: { hits: sites.map((site) => ({ site })), hasMore: start + PAGE_SIZE < dedupedSites.length },
     sites,
     counts,
     degraded: false,
-    qualifies: page === 1 ? allSites.length >= MIN_SITES_FOR_CATEGORY_INDEX : sites.length > 0,
+    qualifies: page === 1 ? dedupedSites.length >= MIN_SITES_FOR_CATEGORY_INDEX : sites.length > 0,
   }
 }
 
@@ -257,10 +244,12 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
   // 站点只挂叶子的新树里每个一级根都是 0。
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
   const category = matchCategory(categories, ref)
-  const sites = (res?.hits ?? [])
-    .map((h) => h.site)
-    .filter((s): s is HubSite => Boolean(s))
-    .filter((s) => s.status === 'active')
+  const sites = dedupeCategorySites(
+    (res?.hits ?? [])
+      .map((h) => h.site)
+      .filter((s): s is HubSite => Boolean(s))
+      .filter((s) => s.status === 'active'),
+  )
   const degraded = res === null
   // 首页看真实数量；第 2 页起只要能取到站点就说明达标（首页 ≥PAGE_SIZE+1 站）
   const qualifies = degraded
@@ -406,7 +395,7 @@ export async function CategoryBoard({
   // 向前渲染未来页码会把用户/爬虫送到尚未确认存在的第 N 页（404）。
   const from = Math.max(1, requested - MAX_PAGE_LINKS + 1)
 
-  // 中枢 /api/search 的 offset 上限决定了「最深能翻到第几页」（PAGE_SIZE=60 时是 17 页）。
+  // 中枢 /api/search 浏览模式 offset 上限 10000 决定了「最深能翻到第几页」（PAGE_SIZE=60 时是 167 页）。
   // 再往后的页码在 `/category/{slug}/p/{n}` 里已被硬挡成 404，所以这里既不能把
   // 「下一页」链过去（等于造一个死链），也要如实告诉用户剩下的站点走哪条路。
   const deepestPage = maxReachableCategoryPage(PAGE_SIZE)
@@ -667,10 +656,13 @@ export async function CategoryBoard({
           )}
 
           <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {sites.map((site) => (
+            {sites.map((site, siteIndex) => (
               <li
                 key={site.id}
                 data-site-item=""
+                data-index={siteIndex}
+                data-trend-score={site.trendScore ?? 0}
+                data-visit-count={site.visitCount ?? 0}
                 data-category-id={site.categoryId ?? ''}
                 data-title={site.title.toLowerCase()}
                 data-desc={(site.description || '').toLowerCase()}
@@ -722,16 +714,18 @@ export async function CategoryBoard({
                         variant="light"
                       />
                     ) : null}
-                    <a
+                    <SiteOutboundLink
+                      siteId={site.id}
                       href={safeHref(site.url)}
-                      target="_blank"
+                      title={site.title}
+                      icon={site.iconKey ?? undefined}
                       rel={externalRel}
-                      title={`新窗口直达 ${site.title} 官网`}
-                      aria-label={`新窗口直达 ${site.title} 官网`}
+                      linkTitle={`新窗口直达 ${site.title} 官网`}
+                      ariaLabel={`新窗口直达 ${site.title} 官网`}
                       className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
-                    </a>
+                    </SiteOutboundLink>
                   </div>
                 </div>
               </li>
@@ -743,7 +737,7 @@ export async function CategoryBoard({
           ) : null}
 
           {(requested > 1 || res?.hasMore) ? (
-            <nav aria-label="分类分页" className="flex flex-wrap items-center gap-2 pt-2">
+            <nav id="category-pagination" aria-label="分类分页" className="flex flex-wrap items-center gap-2 pt-2">
               {requested > 1 ? (
                 <Link
                   href={categoryHref(urlKey, requested - 1)}

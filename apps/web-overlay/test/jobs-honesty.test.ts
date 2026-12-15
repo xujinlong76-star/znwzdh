@@ -130,11 +130,22 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     "health_check", "refetch_metadata", "recompute_rank", "reindex", "site_self_healing",
     "token_audit", "purge_trash", "taxonomy_audit", "data_retention", "plugin_governance",
     "user_data_audit", "backup_restore", "scheduled_backup", "hotlist_refresh", "daily_brief",
-    "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh",
+    "drama_update_check", "drama_calendar_refresh", "drama_rankings_refresh", "drama_unified_refresh",
     "plugin_url_health", "mcp_audit_reconciliation",
-    // P1-1 1e CTR 先验聚合 + P14-B 插件包体检 + P14-C2 订阅源同步 + P1-2 采集执行器（断言按合并后新行为改写，守卫语义不变：全部 kind 有入口）
-    "search_ctr_aggregate", "plugin_audit", "favorite_ask_backfill", "screenshot_capture", "crawl_fetch", "tap_sync",
-  ] as const;  /** 取 KIND_CONFIG 的键（真实任务入口，不靠文本 grep 命中注释） */
+    // 合并 main 新增四 kind（断言按合并后新行为改写，守卫语义不变：全部 kind 有入口）
+    "search_ctr_aggregate", "screenshot_capture", "crawl_fetch", "tap_sync",
+    // 第 33 轮 F3：plugin_seed_sync 空 payload 可手动触发，补入口（断言按新行为改写，
+    // 守卫语义不变：全部可裸入队 kind 有入口；plugin_tap_sync/crawl_moderate 需上下文
+    // 参数，页面注释登记有意排除）。
+    // 第 34 轮 F5：plugin_audit 入口移除——裸入队缺 slug/urls 必 400 且通用面已
+    // 拒绝该 kind，体检走专用面 POST /api/plugins/url-health/jobs（断言按新行为
+    // 改写，守卫语义不变：入口必须真的能触发成功）。
+    // 第 34 轮 R3：favorite_ask_backfill 入口移除——裸入队缺 userId 必 400，
+    // 该 kind 由问答检索自动入队（断言按新行为改写，语义同上）。
+    "plugin_seed_sync",
+  ] as const;
+
+  /** 取 KIND_CONFIG 的键（真实任务入口，不靠文本 grep 命中注释） */
   function kindEntries(): string[] {
     const src = code();
     const start = src.indexOf("const KIND_CONFIG");
@@ -142,7 +153,7 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     return [...body.matchAll(/^  ([a-z_]+): \{$/gm)].map((m) => m[1]);
   }
 
-  it("26 个 kind 全部有入口（KIND_CONFIG 与 Runner 一一对应）", () => {
+  it("26 个可裸入队 kind 全部有入口（KIND_CONFIG 覆盖全部可裸入队 kind）", () => {
     const keys = kindEntries();
     expect(keys).toEqual([...EXPECTED_KINDS]);
     expect(keys).toHaveLength(26);
@@ -169,6 +180,55 @@ describe("admin/jobs 快捷入队覆盖全部 JOB_KINDS", () => {
     const src = code();
     expect(src).toContain("onClick={() => void enqueue(kind)}");
     expect(src).toContain("hubSend('/api/hub/jobs', 'POST'");
+  });
+
+  it("admin 档入口的请求体必带 confirm:true（期望名单从后端 jobEnqueueScope 派生）", () => {
+    // 第 36 轮 F-N3-1：旧断言把期望名单硬编码在测试里，后端新增 admin
+    // 档 kind 时不会红。期望名单改为从后端 jobEnqueueScope 源码派生：
+    // admin 档 kind ∩ 页面 KIND_CONFIG 入口 − 走重定向不 POST 的入口
+    // （backup_restore 跳冷备恢复向导）。data_retention 仅 apply:true 时
+    // admin 档（applyRetention 单独带 confirm，下方单独断言）。
+    const src = code();
+    const backend = readFileSync(
+      resolve(ROOT, "..", "api", "src", "jobs.ts"),
+      "utf8",
+    );
+    const scopeAt = backend.indexOf("export function jobEnqueueScope");
+    expect(scopeAt).toBeGreaterThan(-1);
+    const scopeBody = backend.slice(scopeAt, scopeAt + 1600);
+    // 只取无条件 admin 行（首个 return "admin" 之前的 kind 判定）；
+    // data_retention 是 payload 条件提级（apply:true），其入口单独带
+    // confirm（applyRetention），不进 needsConfirm 名单。
+    const unconditional = scopeBody.slice(0, scopeBody.indexOf('return "admin"'));
+    const adminKinds = new Set(
+      [...unconditional.matchAll(/kind === "([a-z_]+)"/g)].map((m) => m[1]),
+    );
+    expect(adminKinds.size).toBeGreaterThan(0);
+    // KIND_CONFIG 入口 kind：取配置对象内的顶层键
+    const cfgAt = src.indexOf("KIND_CONFIG");
+    expect(cfgAt).toBeGreaterThan(-1);
+    const cfgBody = src.slice(cfgAt, src.indexOf("\n};", cfgAt));
+    const entryKinds = new Set(
+      [...cfgBody.matchAll(/^\s{2}([a-z_]+):\s*\{/gm)].map((m) => m[1]),
+    );
+    expect(entryKinds.size).toBeGreaterThan(0);
+    // 重定向入口：enqueue 内 kind === 'x' 后跳路由而非 POST 的 kind
+    const redirectKinds = new Set<string>();
+    for (const m of src.matchAll(/kind === '([a-z_]+)'/g)) {
+      const around = src.slice(m.index, (m.index ?? 0) + 400);
+      if (/router\.push|window\.location|redirect/.test(around)) redirectKinds.add(m[1]);
+    }
+    const expected = [...adminKinds]
+      .filter((k) => entryKinds.has(k) && !redirectKinds.has(k))
+      .sort();
+    expect(expected.length).toBeGreaterThan(0);
+    const start = src.indexOf("const needsConfirm");
+    expect(start).toBeGreaterThan(-1);
+    const line = src.slice(start, src.indexOf("\n", start));
+    const confirmed = [...line.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+    expect(confirmed).toEqual(expected);
+    const applyAt = src.indexOf("const applyRetention");
+    expect(src.slice(applyAt, applyAt + 1200)).toContain("confirm: true");
   });
 });
 

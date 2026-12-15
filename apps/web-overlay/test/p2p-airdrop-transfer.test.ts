@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 /**
  * F4 档 3：NavDrop 快传的条数台账必须算得出来，也必须被界面说出来。
  *
@@ -658,12 +659,13 @@ describe('发送／接收／合并的措辞只能照台账走', () => {
 
 describe('接线守则：台账必须真的被界面调用', () => {
   const modal = codeOnly(overlayFile('src/components/p2p/p2p-airdrop-modal.tsx'))
-  const spotlight = codeOnly(overlayFile('src/components/search/spotlight-modal.tsx'))
+  const spotlight = codeOnly((overlayFile('src/components/search/spotlight-modal.tsx') + overlayFile('src/hooks/use-spotlight-controller.ts') + overlayFile('src/components/search/spotlight-presentation.tsx')))
   const lib = codeOnly(overlayFile('src/lib/p2p/airdrop-transfer.ts'))
 
   it('跨端进出全走纯函数，不再手写上限与 slice', () => {
     expect(modal).toContain('buildIncomingReport(msg.payload)')
-    expect(modal).toContain('buildLocalBookmarkInventory(localStorage.getItem(FAVORITES_STORAGE_KEY))')
+    // §4.2 收敛后读走统一层 readRawOrThrow（读失败仍进「条数未知」分支），断言按新行为改写、意图不变
+    expect(modal).toContain('buildLocalBookmarkInventory(readRawOrThrow(FAVORITES_STORAGE_KEY))')
     expect(modal).toContain('mergeBookmarkLists(local.ledger.items, incomingBookmarks)')
     expect(modal).toContain('checkSendFeasibility({ payloadType, inventory: latest, diyConfigRaw, themeName: currentTheme })')
     expect(modal).toContain('formatSendNotice({')
@@ -693,10 +695,11 @@ describe('接线守则：台账必须真的被界面调用', () => {
   })
 
   it('坏数据进隔离键、写失败回滚：不再「跳过写入却报成功」', () => {
-    expect(modal).toContain('localStorage.setItem(corruptBackupKey(Date.now()), rawNow)')
+    // §4.2 收敛后写删走统一层 writeRaw/removeRaw，断言按新行为改写、意图不变
+    expect(modal).toContain('writeRaw(corruptBackupKey(Date.now()), rawNow)')
     expect(modal).toContain('if (!local.unavailableRaw) {')
     expect(modal).toContain('rollbackFailed = true')
-    expect(modal).toContain('localStorage.removeItem(FAVORITES_STORAGE_KEY)')
+    expect(modal).toContain('removeRaw(FAVORITES_STORAGE_KEY)')
     expect(modal).toContain('toast.error(rollbackFailed ? FAVORITES_ROLLBACK_FAILED_HINT : FAVORITES_WRITE_FAILED_HINT)')
     // 先写成功再记账：旧实现是「先算 merge 再试写」，写失败时界面无从知道少了什么
     expect(modal).toContain('const candidate = mergeBookmarkLists(local.ledger.items, incomingBookmarks)')

@@ -21,7 +21,14 @@ import {
   DialogFooter,
 } from "@/registry/new-york/ui/dialog"
 import { AddItemForm } from '../../components/AddItemForm'
-import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
+import dynamic from 'next/dynamic'
+import type { AdminSortableListProps } from '../../components/AdminSortableList'
+
+// §4.2：拖拽收敛到 @dnd-kit 单栈；排序列表懒加载，首屏不背拖拽库
+const AdminSortableList = dynamic(
+  () => import('../../components/AdminSortableList').then((m) => m.AdminSortableList),
+  { ssr: false },
+) as <T>(props: AdminSortableListProps<T>) => React.ReactNode
 import { Skeleton } from "@/registry/new-york/ui/skeleton"
 import { safeWindowOpen } from '@/lib/safe-url'
 
@@ -228,12 +235,11 @@ export default function ItemsPage() {
     }
   }
 
-  const onDragEnd = async (result: DropResult) => {
-    if (!result.destination) return
-
+  // 拖拽松手：源/目标索引口径与 pangea 版一致（目标为移动后最终槽位）
+  const handleReorder = async (sourceIndex: number, destinationIndex: number) => {
     const items = Array.from(navigation?.items || [])
-    const [reorderedItem] = items.splice(result.source.index, 1)
-    items.splice(result.destination.index, 0, reorderedItem)
+    const [reorderedItem] = items.splice(sourceIndex, 1)
+    items.splice(destinationIndex, 0, reorderedItem)
 
     try {
       const navigationId = params?.id
@@ -442,19 +448,16 @@ export default function ItemsPage() {
       </div>
 
       {navigation?.items && navigation.items.length > 0 ? (
-        <DragDropContext onDragEnd={onDragEnd}>
-          <Droppable droppableId="droppable">
-            {(provided) => (
-              <div {...provided.droppableProps} ref={provided.innerRef} className="grid gap-2">
-                {filteredItems.map((item, index) => (
-                  <Draggable key={item.id} draggableId={item.id} index={index}>
-                    {(provided) => (
-                      <div
-                        ref={provided.innerRef}
-                        {...provided.draggableProps}
-                        {...provided.dragHandleProps}
-                        className="flex items-center justify-between p-4 rounded-lg border bg-card text-card-foreground shadow-sm hover:border-primary/50 transition-colors"
-                      >
+        <>
+        <AdminSortableList
+          items={filteredItems}
+          getId={(item) => item.id}
+          onReorder={handleReorder}
+          className="grid gap-2"
+          rowClassName="flex items-center justify-between p-4 rounded-lg border bg-card text-card-foreground shadow-sm hover:border-primary/50 transition-colors"
+          itemLabel="站点"
+          renderItem={(item, index) => (
+            <>
                         <div className="flex items-center gap-3">
                           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10">
                             {item.icon ? (
@@ -506,24 +509,19 @@ export default function ItemsPage() {
                             <Icons.trash className="h-4 w-4" />
                           </Button>
                         </div>
-                      </div>
-                    )}
-                  </Draggable>
-                ))}
-                {filteredItems.length === 0 && (
-                  <div className="text-center py-10 text-muted-foreground">
-                    {navigation?.items?.length === 0 ? (
-                      <p>暂无站点</p>
-                    ) : (
-                      <p>未找到匹配的站点</p>
-                    )}
-                  </div>
-                )}
-                {provided.placeholder}
-              </div>
+            </>
+          )}
+        />
+        {filteredItems.length === 0 && (
+          <div className="text-center py-10 text-muted-foreground">
+            {navigation?.items?.length === 0 ? (
+              <p>暂无站点</p>
+            ) : (
+              <p>未找到匹配的站点</p>
             )}
-          </Droppable>
-        </DragDropContext>
+          </div>
+        )}
+        </>
       ) : (
         <div className="text-center py-10 text-muted-foreground">
           暂无站点

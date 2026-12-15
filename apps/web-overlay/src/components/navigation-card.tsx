@@ -1,8 +1,11 @@
 'use client'
 
 import Link from 'next/link'
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
 import dynamic from 'next/dynamic'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
 import type { NavigationSubItem } from '@/types/navigation'
 import { SiteFavicon, extractFaviconMonogram, getDeterministicGradient } from '@/components/site-favicon'
 import { resolveSiteThumbnail, type SiteThumbnail } from '@/lib/site-thumbnails'
@@ -14,37 +17,21 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { Eye, EyeOff, Star, Zap, Pin, Info, Copy, ArrowUpToLine, GripVertical, Check, ExternalLink } from 'lucide-react'
-import { useAlternativesPrefetch } from '@/hooks/use-site-alternatives'
 import { Button } from '@/registry/new-york/ui/button'
-const DiyCardMenu = dynamic(
-  () => import('@/components/diy/diy-card-menu').then((m) => m.DiyCardMenu),
-  { ssr: false, loading: () => null },
-)
-import { DIY_DRAG_INSTRUCTIONS_ID, type CardMoveDirection } from '@/lib/modular/diy-drag'
-import {
-  useDiyDragHandleRef,
-  useDiyDragActive,
-  useIsDiyMergeTarget,
-  bentoSpanGridClass,
-} from '@/components/diy/diy-drag-context'
+import type { CardMoveDirection } from '@/lib/modular/diy-drag'
+import { bentoSpanGridClass } from '@/lib/modular/diy-drag'
 import { isSafeHttpUrl, type SiteCardSpan, type SiteQuickLink } from '@/lib/modular/workspace-layout-v2'
 import { toast } from "@/components/ui/use-toast"
-import { useIsDiyItemSelected, type CardDisplayMode } from '@/lib/modular/use-home-diy'
+import type { CardDisplayMode } from '@/lib/modular/use-home-diy'
 import { normalizeCardDisplayMode } from '@/lib/modular/card-display-modes'
-// 性能优化（2026-12-12）：8 种扩展展示变体（1,401 行，约 52KB）仅在非 standard/compact/rich 模式渲染，
-// 改为按需 dynamic 加载（保留 SSR 默认值，不破坏 /vm/[mode] Zero-CLS），默认标准模式首屏不再预付该 chunk。
-const NavigationCardVariant = dynamic(
-  () => import('@/components/navigation-card-variants').then((m) => m.NavigationCardVariant),
-)
-import { useSiteItemController } from '@/components/site-item-shell'
+import { NavigationCardVariant } from '@/components/navigation-card-variants'
+import { useBrowseSiteItemController, type SiteItemController } from '@/components/site-item-shell'
 import { useCardFeatureMask } from '@/lib/modular/feature-mask-store'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { SiteCard } from '@/components/site-card'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
-import { compactDecisionBadge } from '@/lib/site-decision-badges'
-import { cleanCardDescription } from '@/lib/card-description'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
 import type { SiteCardSignal } from '@/lib/site-signals' 
 import { tagSlug } from '@/lib/seo/tag-slug'
@@ -105,15 +92,14 @@ function CardThumbnailVisual({
   }
   const gradient = getDeterministicGradient(title || 'navhub')
   const monogram = extractFaviconMonogram(title || '')
-  const hasValidSrc = Boolean(thumbnail.src && thumbnail.src.trim().length > 0)
-  const showBackdrop = !noBackdrop || imgFailed || !hasValidSrc
+  const showBackdrop = !noBackdrop || imgFailed
   return (
     <div
       aria-hidden="true"
       className={cn('relative flex items-center justify-center overflow-hidden select-none', boxClassName)}
       style={showBackdrop ? { background: gradient.cssGradient } : undefined}
     >
-      {hasValidSrc && !imgFailed ? (
+      {!imgFailed ? (
         <img
           src={thumbnail.src}
           alt=""
@@ -324,47 +310,48 @@ export interface NavigationCardProps {
  */
 // React Compiler 第二批：父级 NavigationCategorySection 已编译，Compiler 对
 // JSX 元素的 memo 化接管原 memo() 外层包装的 props bailout，故移除包装。
-export const NavigationCard = function NavigationCard({
+export interface SiteCardBodyProps extends NavigationCardProps {
+  controller: SiteItemController
+  isDiySelected: boolean
+  isMergeTarget: boolean
+  keyboardDragActive: boolean
+  renderDragControls: (sizeClass: string) => React.ReactNode
+}
 
+/**
+ * 卡片共享渲染体（Wave 2 §2.2 分层）：全部形态（Bento/紧凑/富卡/标准/变体）
+ * 的渲染与键盘模型只写一份，浏览层与编辑层共用。两层差异只经注入参数
+ * 表达：controller（浏览基座或编辑完整版）、DIY 选中/合并态、键盘拖拽
+ * 活跃态、拖拽手柄+⋯菜单渲染器。浏览层注入恒为 false/null（与分层前
+ * 非编辑态逐字等价），编辑层由 site-card-edit-tier.tsx 注入真实订阅。
+ */
+export function SiteCardBody({
   item,
   onPeek,
   showFailingOnly = false,
   cardDisplayMode = 'standard',
   isPinnedInCategory = false,
   onTogglePinInCategory,
-  isDraggable = false,
-  sourceCategoryId,
   selectable = false,
   selected = false,
   onToggleSelect,
   keyboardHintId,
-  isEditingLayout: propIsEditingLayout,
   isSpeedDialPinned = false,
   onToggleSpeedDialPin,
   linkTarget: propLinkTarget = '_blank',
   externalRel = 'noopener noreferrer nofollow',
-  onMoveCard,
-  cardIndex = 0,
-  cardTotal = 1,
   dialDigit,
   quickDialDigit,
-  siteTitleById,
   bentoSpan = '1x1',
   signal,
   customQuickLinks,
-  onChangeBentoSpan,
-  isDiySelected: propIsDiySelected = false,
-  onDiySelectClick,
-}: NavigationCardProps) {
+  controller,
+  isDiySelected,
+  isMergeTarget,
+  keyboardDragActive,
+  renderDragControls,
+}: SiteCardBodyProps) {
   "use memo"
-  const effectiveEditing = propIsEditingLayout ?? isDraggable
-  // 速览按钮 hover/focus 150ms 后静默预取平替：快速划过不发请求，点击命中缓存不闪骨架屏
-  const { prefetchProps: peekPrefetchProps, cancelPrefetch: cancelPeekPrefetch } = useAlternativesPrefetch(
-    item.hubId ?? item.id,
-  )
-  const storeDiySelected = useIsDiyItemSelected(effectiveEditing ? item.id : undefined)
-  const isDiySelected = propIsDiySelected || storeDiySelected
-  const isMergeTarget = useIsDiyMergeTarget(effectiveEditing ? item.id : undefined)
   const [engaged, setEngaged] = useState(false)
   // 触屏默认已接合（2026-12-01 进化轮）：标准卡操作栏只在 engaged 后才挂载，
   // 而触屏上首次点按既触发 pointerenter 接合、又命中整卡外链直接跳走，
@@ -373,35 +360,6 @@ export const NavigationCard = function NavigationCard({
   // “挂载后可见”，这里负责“触屏上挂载”。水合安全：useMediaQueryMatch
   // 在 SSR 与首帧水合返回 false，挂载后才对齐，桌面端行为零变化。
   const isCoarsePointer = useMediaQueryMatch('(hover: none), (any-pointer: coarse)')
-  const controller = useSiteItemController({
-    item,
-    onPeek,
-    isPinnedInCategory,
-    onTogglePinInCategory,
-    isDraggable,
-    sourceCategoryId,
-    selectable,
-    selected,
-    onToggleSelect,
-    bentoSpan,
-    customQuickLinks,
-    onChangeBentoSpan,
-    isDiySelected,
-    onDiySelectClick,
-    isMergeTarget,
-    keyboardHintId,
-    isEditingLayout: propIsEditingLayout,
-    isSpeedDialPinned,
-    onToggleSpeedDialPin,
-    linkTarget: propLinkTarget,
-    externalRel,
-    onMoveCard,
-    cardIndex,
-    cardTotal,
-    dialDigit,
-    quickDialDigit,
-    siteTitleById,
-  })
   const linkTarget = useExternalLinkTarget(propLinkTarget)
   const isEditingLayout = controller.isEditingLayout
   const { effectiveCardElements, tooltipsHidden } = useCardFeatureMask()
@@ -414,53 +372,10 @@ export const NavigationCard = function NavigationCard({
    * 时不渲染任何徽标位、不占位、不写“检测中”——与移除前的无徽标视觉一致。
    */
   const healthState = siteHealthState(item.health)
-  const decisionBadge = compactDecisionBadge(item)
-  const decisionBadgeNode = decisionBadge ? (
-    <span
-      title={decisionBadge.title}
-      data-testid="card-decision-badge"
-      className={cn(
-        'inline-flex items-center shrink-0 rounded-full border px-1.5 py-px text-[10px] font-medium leading-tight',
-        decisionBadge.tone === 'success' && 'bg-success/10 text-success-foreground border-success/20',
-        decisionBadge.tone === 'info' && 'bg-primary/10 text-primary border-primary/20',
-        decisionBadge.tone === 'muted' && 'bg-muted text-muted-foreground border-border/60',
-      )}
-    >
-      {decisionBadge.label}
-    </span>
-  ) : null
   const hasSignalMeta = Boolean(signal && (signal.pricing || signal.categoryRank))
   const signalMetaNode = hasSignalMeta ? (
     <SiteSignalMeta signal={signal!} includeHealth={false} />
   ) : null
-
-  /**
-   * dnd-kit 拖拽手柄的 ref 回调（轻量 context，不 import dnd-kit）。
-   * 祖先里没有 DiyDraggableCard（provider 未接线或非编辑态）时为 null，
-   * 手柄不渲染——卡片退化为「仅 ⋯ 菜单可移动」，功能不丢。
-   */
-  const dragHandleRef = useDiyDragHandleRef()
-  const showDragHandle = isDraggable && dragHandleRef !== null
-  // dnd-kit 键盘拖拽是否正在进行（Space 已拿起卡片）：进行中方向键归传感器
-  const keyboardDragActive = useDiyDragActive()
-
-  /**
-   * 卡片 ⋯ 菜单的移动：菜单只负责选方向，播报在这里（调用点）做——
-   * 这里知道卡片标题、移动方向与移动后的序号；菜单的禁用态已保证
-   * 只有合法移动才会调到这里，播报可以按成功写。
-   */
-  const handleMenuMove = (direction: CardMoveDirection) => {
-    // P0-2：onMoveCard 改为（cardId, direction）——调用方传一个稳定回调，
-    // 卡片把自己的 id 带上，不再每轮在调用点新建闭包击穿 memo。
-    onMoveCard?.(item.id, direction)
-    const directionLabel =
-      direction === 'up' ? '上移' : direction === 'down' ? '下移' : direction === 'top' ? '移到顶部' : '移到末尾'
-    const toPosition =
-      direction === 'up' ? cardIndex : direction === 'down' ? cardIndex + 2 : direction === 'top' ? 1 : cardTotal
-    toast({
-      title: `已将「${item.title}」${directionLabel}，现在是第 ${toPosition} 个，共 ${cardTotal} 个`,
-    })
-  }
 
   /**
    * 主锚点的键盘快捷键说明（读屏播报）：基础是 Space 速览 + → 进操作区；
@@ -473,49 +388,6 @@ export const NavigationCard = function NavigationCard({
     ...(dialDigit ? [String(dialDigit)] : []),
     ...(quickDialDigit ? [`Ctrl+Shift+${quickDialDigit}`] : []),
   ].join(' ')
-
-  /**
-   * 拖拽手柄 + ⋯ 菜单：三处卡片形态共用。
-   *
-   * 手柄是 dnd-kit 的 handle（touch-action:none，激活阈值走
-   * PointerSensor 库默认值：鼠标按下即激活，触屏 250ms + 5px 容差）：
-   * 鼠标、触屏、键盘（Space 拿起 → 方向键 → Enter 放下 → Esc 取消）
-   * 都从它出发；菜单是完全不依赖拖拽库的等效替代。
-   * 两个按钮都带 data-card-action，进卡片操作区的方向键漫游。
-   */
-  const renderDragControls = (sizeClass: string) => (
-    <>
-      {showDragHandle && dragHandleRef && (
-        <button
-          type="button"
-          tabIndex={-1}
-          data-card-action=""
-          data-diy-drag-handle=""
-          ref={dragHandleRef}
-          style={{ touchAction: 'none' }}
-          className={cn(sizeClass, 'text-muted-foreground hover:text-foreground hover:bg-accent cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60')}
-          title="拖动排序（按住拖动；键盘：聚焦后按空格开始，方向键移动，回车放下，Esc 取消）"
-          aria-label={`拖动排序：${item.title}`}
-          aria-describedby={DIY_DRAG_INSTRUCTIONS_ID}
-        >
-          <GripVertical className="w-3.5 h-3.5" />
-        </button>
-      )}
-      {isEditingLayout && onMoveCard && (
-        <DiyCardMenu
-          title={item.title}
-          index={cardIndex}
-          total={cardTotal}
-          onMove={handleMenuMove}
-          onCopy={() => void handleCopyLink()}
-          onDelete={() => handlePruneSite()}
-          sizeClass={sizeClass}
-          siteId={item.id}
-          siteTitleById={siteTitleById}
-        />
-      )}
-    </>
-  )
 
   const handlePruneSite = controller.handlePruneSite
   const handleToggleSpeedDial = controller.handleToggleSpeedDial
@@ -841,7 +713,12 @@ export const NavigationCard = function NavigationCard({
                     rel={externalRel}
                     onClick={(e) => {
                       e.stopPropagation()
-                      if (isEditingLayout) e.preventDefault()
+                      if (isEditingLayout) {
+                        e.preventDefault()
+                        return
+                      }
+                      recordOfflineVisit({ id: item.id, title: item.title, href: item.href, icon: item.icon ?? undefined })
+                      reportClick(item.id, getIdentity())
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-primary/25 bg-primary/8 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/15 transition-colors"
                   >
@@ -1024,11 +901,9 @@ export const NavigationCard = function NavigationCard({
                     className="h-6 w-6 rounded-lg text-muted-foreground hover:text-foreground"
                     title="速览与行动"
                     aria-label={`速览与行动：${item.title}`}
-                    {...peekPrefetchProps}
                     onClick={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      cancelPeekPrefetch()
                       onPeek?.(item)
                     }}
                   >
@@ -1168,13 +1043,9 @@ export const NavigationCard = function NavigationCard({
         titleExtra={
           healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
             <CardHealthBadge href={item.href} health={item.health} state={healthState} />
-          ) : decisionBadgeNode ?? undefined
+          ) : undefined
         }
-        description={
-          effectiveCardElements.showDescription
-            ? cleanCardDescription(item.title, item.description) || '\u00A0'
-            : undefined
-        }
+        description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
         // 展示分层 Phase 2：editorial 简介 clamp 2→3 行（resolver 返回 descLines 3；
         // SiteCard 的 tailwind-merge 以 descriptionClassName 为准覆盖默认 line-clamp-2）。
         descriptionClassName="line-clamp-3"
@@ -1195,11 +1066,10 @@ export const NavigationCard = function NavigationCard({
                 <span>已置顶</span>
               </div>
             )}
-            {/* 2026-12-13 UX 降噪：列表卡片闲置态隐藏速览坞跳号数字（避免 6/7/8/9 引发排名误解），键盘聚焦时才显现 */}
             {!isEditingLayout && (
               <NumberDialBadge
                 digit={dialDigit}
-                className="top-2 right-11 z-20 opacity-0 transition-opacity duration-[--duration-fast] group-focus-within/card:opacity-100"
+                className="top-2 right-11 z-20 transition-opacity duration-[--duration-fast] pointer-fine:group-hover/card:opacity-0 pointer-fine:group-focus-within/card:opacity-0"
               />
             )}
           </>
@@ -1306,11 +1176,9 @@ export const NavigationCard = function NavigationCard({
                   className="h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
                   title="速览与行动"
                   aria-label={`速览与行动：${item.title}`}
-                  {...peekPrefetchProps}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
-                    cancelPeekPrefetch()
                     onPeek?.(item)
                   }}
                 >
@@ -1471,13 +1339,9 @@ export const NavigationCard = function NavigationCard({
             titleExtra={
               healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
                 <CardHealthBadge href={item.href} health={item.health} state={healthState} />
-              ) : decisionBadgeNode ?? undefined
+              ) : undefined
             }
-            description={
-              effectiveCardElements.showDescription
-                ? cleanCardDescription(item.title, item.description) || '\u00A0'
-                : undefined
-            }
+            description={effectiveCardElements.showDescription ? item.description || '\u00A0' : undefined}
             decorations={
               <>
                 {isEditingLayout && (engaged || isMergeTarget) && controller.renderEditCapsule()}
@@ -1508,11 +1372,11 @@ export const NavigationCard = function NavigationCard({
                     的聚焦提示重复）；聚焦时的快捷键提示只保留 shell 的
                     Tooltip 一处（site-item-shell.tsx 的 `{hostname} · 按 Space 速览`）。 */}
 
-                {/* 数字快捷键角标：2026-12-13 列表卡片闲置态隐藏跳号数字（6/7/8/9），键盘聚焦时显现；速览坞内仍常驻 1–9。 */}
+                {/* 数字快捷键角标：DIY 编辑态自动隐藏（编辑态下数字直达不激活，且避免与健康徽标/编辑胶囊视觉冲突）。 */}
                 {!isEditingLayout && (
                   <NumberDialBadge
                     digit={dialDigit}
-                    className="top-2 right-11 opacity-0 transition-opacity duration-[--duration-fast] group-focus-within/card:opacity-100"
+                    className="top-2 right-11 transition-opacity duration-[--duration-fast] pointer-fine:group-hover/card:opacity-0 pointer-fine:group-focus-within/card:opacity-0"
                   />
                 )}
               </>
@@ -1647,11 +1511,9 @@ export const NavigationCard = function NavigationCard({
                   className="h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent"
                   title="按空格键或点击速览详情与行动"
                   aria-label={`速览与行动：${item.title}`}
-                  {...peekPrefetchProps}
                   onClick={(e) => {
                     e.preventDefault()
                     e.stopPropagation()
-                    cancelPeekPrefetch()
                     onPeek?.(item)
                   }}
                 >
@@ -1681,20 +1543,6 @@ export const NavigationCard = function NavigationCard({
                 >
                   <Copy className="w-4 h-4" />
                 </Button>
-                <a
-                  href={safeHref(item.href)}
-                  target={linkTarget}
-                  rel={externalRel}
-                  tabIndex={-1}
-                  data-card-action=""
-                  onClick={controller.handleLinkClick}
-                  title={`新标签直达 ${item.title}`}
-                  aria-label={`直达官网：${item.title}`}
-                  className="hidden sm:inline-flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary/10 px-2 text-[11px] font-medium text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
-                >
-                  <span>直达</span>
-                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                </a>
                 </span>
               </div>
               )
@@ -1744,4 +1592,113 @@ export const NavigationCard = function NavigationCard({
       ) : null}
     </Tooltip>
   )
+}
+
+/**
+ * 浏览层卡片（Wave 2 §2.2 分层）：纯展示 + 浏览交互（打开/速览/收藏/
+ * 置顶/复制/隐藏/多选/键盘漫游），零 DIY Context 订阅、零编辑件静态引入。
+ * DIY 选中/合并态恒为 prop 透传/false——分层前非编辑态下两个订阅 hook
+ * 以 undefined 调用恒返回 false，逐字等价。
+ */
+export function BrowseSiteCard(props: NavigationCardProps) {
+  "use memo"
+  const {
+    item,
+    onPeek,
+    isPinnedInCategory = false,
+    onTogglePinInCategory,
+    isDraggable = false,
+    sourceCategoryId,
+    selectable = false,
+    selected = false,
+    onToggleSelect,
+    bentoSpan = '1x1',
+    customQuickLinks,
+    onChangeBentoSpan,
+    isDiySelected: propIsDiySelected = false,
+    onDiySelectClick,
+    keyboardHintId,
+    isEditingLayout: propIsEditingLayout,
+    isSpeedDialPinned = false,
+    onToggleSpeedDialPin,
+    linkTarget: propLinkTarget = '_blank',
+    externalRel = 'noopener noreferrer nofollow',
+    onMoveCard,
+    cardIndex = 0,
+    cardTotal = 1,
+    dialDigit,
+    quickDialDigit,
+    siteTitleById,
+  } = props
+
+  const controller = useBrowseSiteItemController({
+    item,
+    onPeek,
+    isPinnedInCategory,
+    onTogglePinInCategory,
+    isDraggable,
+    sourceCategoryId,
+    selectable,
+    selected,
+    onToggleSelect,
+    bentoSpan,
+    customQuickLinks,
+    onChangeBentoSpan,
+    isDiySelected: propIsDiySelected,
+    onDiySelectClick,
+    isMergeTarget: false,
+    keyboardHintId,
+    isEditingLayout: propIsEditingLayout,
+    isSpeedDialPinned,
+    onToggleSpeedDialPin,
+    linkTarget: propLinkTarget,
+    externalRel,
+    onMoveCard,
+    cardIndex,
+    cardTotal,
+    dialDigit,
+    quickDialDigit,
+    siteTitleById,
+  })
+
+  return (
+    <SiteCardBody
+      {...props}
+      controller={controller}
+      isDiySelected={propIsDiySelected}
+      isMergeTarget={false}
+      keyboardDragActive={false}
+      renderDragControls={() => null}
+    />
+  )
+}
+
+/**
+ * 导航站点卡片（分层开关，Wave 2 §2.2）：浏览态走 BrowseSiteCard；
+ * 进入编辑态（isEditingLayout 或 isDraggable）时动态加载编辑层
+ * （site-card-edit-tier.tsx），编辑订阅与编辑件只在那时下载。
+ * 编辑层 chunk 到达前以 BrowseSiteCard 过渡渲染——浏览控制器按
+ * isEditingLayout 拦截点击（不导航、修饰键走 DIY 选中），仅拖拽手柄
+ * 与编辑胶囊在 chunk 到达后补挂，不出现可误点窗口。
+ */
+// React Compiler 第二批：父级 NavigationCategorySection 已编译，Compiler 对
+// JSX 元素的 memo 化接管原 memo() 外层包装的 props bailout，故移除包装。
+export const NavigationCard = function NavigationCard(props: NavigationCardProps) {
+  "use memo"
+  const needsEditTier = props.isEditingLayout === true || props.isDraggable === true
+  const [Editable, setEditable] = useState<ComponentType<NavigationCardProps> | null>(null)
+
+  useEffect(() => {
+    if (!needsEditTier || Editable) return
+    let cancelled = false
+    void import('./site-card-edit-tier').then((m) => {
+      if (!cancelled) setEditable(() => m.EditableSiteCard)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [needsEditTier, Editable])
+
+  if (needsEditTier && Editable) return <Editable {...props} />
+  return <BrowseSiteCard {...props} />
 }

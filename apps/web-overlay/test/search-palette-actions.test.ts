@@ -18,6 +18,7 @@ import {
   matchPaletteFavorites,
   matchPaletteQuicklinks,
   matchPaletteTools,
+  resolvePaletteEnterTarget,
   toolSampleParses,
   type PaletteFavoriteLike,
 } from '@/lib/palette-actions'
@@ -373,5 +374,72 @@ describe('buildPaletteNavItems', () => {
         siteIds: [],
       }),
     ).toEqual([])
+  })
+})
+
+describe('resolvePaletteEnterTarget 回车默认目标', () => {
+  const items = buildPaletteNavItems({
+    suggestionIds: ['suggestion-ai'],
+    diyIds: [],
+    favoriteIds: [],
+    actionIds: ['action-elder'],
+    toolIds: [],
+    pluginIds: [],
+    siteIds: ['site-chatgpt'],
+  })
+
+  it('无高亮时跳过建议/操作/外跳行，无站内行返回 -1 进结果页', () => {
+    expect(items.map((i) => i.kind)).toEqual(['suggestion', 'action', 'site'])
+    expect(resolvePaletteEnterTarget(items, -1)).toBe(-1)
+  })
+
+  it('无高亮时站内工具行仍可作默认目标', () => {
+    const withTool = buildPaletteNavItems({
+      suggestionIds: [],
+      diyIds: [],
+      favoriteIds: ['fav-1'],
+      actionIds: [],
+      toolIds: ['tool-1'],
+      pluginIds: [],
+      siteIds: ['site-chatgpt'],
+    })
+    expect(resolvePaletteEnterTarget(withTool, -1)).toBe(1)
+  })
+
+  it('有高亮时就是高亮行（显式选中的操作行照常执行）', () => {
+    expect(resolvePaletteEnterTarget(items, 1)).toBe(1)
+  })
+
+  it('只有建议/操作行时返回 -1（调用方回车进结果页）', () => {
+    const onlyActions = buildPaletteNavItems({
+      suggestionIds: ['suggestion-ai'],
+      diyIds: [],
+      favoriteIds: [],
+      actionIds: ['action-elder'],
+      toolIds: [],
+      pluginIds: [],
+      siteIds: [],
+    })
+    expect(resolvePaletteEnterTarget(onlyActions, -1)).toBe(-1)
+    expect(resolvePaletteEnterTarget([], -1)).toBe(-1)
+  })
+})
+
+describe('操作行匹配与状态无关（计数不跳动，2026-12-12 复测 24→23）', () => {
+  const off = { isDark: false, elderOn: false, densityLabel: '舒适' }
+  const on = { isDark: true, elderOn: true, densityLabel: '紧凑' }
+
+  it('搜 AI 两种状态结果一致，长辈行不靠拼音子串误命中', () => {
+    const a = matchPaletteActions('AI', off).map((x) => x.id)
+    const b = matchPaletteActions('AI', on).map((x) => x.id)
+    expect(b).toEqual(a)
+    expect(a).not.toContain('elder')
+  })
+
+  it('搜 zhangbei / 长辈 两种状态都命中长辈行', () => {
+    for (const q of ['zhangbei', '长辈']) {
+      expect(matchPaletteActions(q, off).map((x) => x.id)).toContain('elder')
+      expect(matchPaletteActions(q, on).map((x) => x.id)).toContain('elder')
+    }
   })
 })

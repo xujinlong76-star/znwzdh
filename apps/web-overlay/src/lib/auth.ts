@@ -185,22 +185,12 @@ interface RemoteSession {
 async function readRemoteSession(cookie: string): Promise<RemoteSession | null> {
   if (!cookie) return null
   try {
-    // auth-nh/session 要求 X-Navhub-Subject 与会话 user.id 一致（防串号）：
-    // 先经 better-auth get-session 验 cookie 取 user.id，再带 subject 读治理会话。
-    const sessRes = await fetch(apiBase() + '/api/auth/get-session', {
-      method: 'GET',
-      headers: { cookie, accept: 'application/json' },
-      cache: 'no-store',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!sessRes.ok) return null
-    const sess = (await sessRes.json()) as { user?: { id?: unknown } } | null
-    const subject = typeof sess?.user?.id === 'string' ? sess.user.id : ''
-    if (!subject) return null
+    // 单跳自解（§6.2）：auth-nh/session 在 api 进程内验 cookie 并回治理会话，
+    // 身份只来自验签结果；旧两跳（get-session 取 id 再带 subject）已删除。
+    // 吊销核对（sid/issuedAt/passwordVersion）仍由 verifyAdminSession 逐条执行。
     const res = await fetch(apiBase() + '/api/auth-nh/session', {
       method: 'GET',
-      headers: { cookie, accept: 'application/json', 'x-navhub-subject': subject },
+      headers: { cookie, accept: 'application/json' },
       cache: 'no-store',
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
@@ -274,8 +264,9 @@ export async function verifyAdminSession(): Promise<AdminSessionResult | AdminSe
     })
     if (!identity) return { ok: false as const, error: 'Unauthorized', status: 401 }
 
-    // ⑤ 防串号（原 token.sub !== session.user.id 的等价断言）：api 侧已按
-    //    x-navhub-subject 做过一次常量时间比对，这里再要求 userId 与本次身份一致。
+    // ⑤ 防串号：身份只来自 api 侧对 cookie 的验签（自解模式，§6.2），
+    //    本次核对的 sid/identity/issuedAt/passwordVersion 四元组必须整体一致
+    //    才可复用已核对结论；吊销核对在 ⑥ 按 sid 绑定执行，不可跳过。
     const verified = checkScope.verified
     const alreadyChecked = Boolean(
       verified &&

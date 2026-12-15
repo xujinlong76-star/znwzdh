@@ -42,7 +42,7 @@ const SHORT_DRAMA_ID = 'reg-short-drama';
 /** 首页可交互判据：今日中心按钮 SSR 常驻、水合后可点 */
 async function gotoHomeReady(page: Page): Promise<void> {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
+  await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({
     timeout: 60_000,
   });
   // 自愈（两类中途污染，2026-12-09 CI 分片 4/4 实证）：
@@ -63,7 +63,7 @@ async function gotoHomeReady(page: Page): Promise<void> {
     if (!degraded && !baselineResurrected) return;
     await seedValidNavigation(page.context().request);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({
       timeout: 60_000,
     });
   }
@@ -189,7 +189,7 @@ test.describe('AC-1.5 · 设置页「新手引导」重看入口（三态 + 真�
 
     // 前置：已关过 ⇒ 徽章不在（否则后面的「重新可见」是空转）
     await page.reload();
-    await expect(page.getByRole('button', { name: '打开今日中心小窗', exact: true })).toBeVisible({
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toBeVisible({
       timeout: 60_000,
     });
     await openMobileQuickMenu(page);
@@ -336,7 +336,7 @@ test.describe('AC-3.3 · 未全隐藏但工作台无匹配 → 另一句文案 +
       .poll(
         () =>
           page.evaluate(() => {
-            const el = document.querySelector('button[aria-label="打开今日中心小窗"]') as HTMLElement | null;
+            const el = document.querySelector('button[aria-label="更多"]') as HTMLElement | null;
             return el ? Object.keys(el).some((k) => k.startsWith('__reactFiber')) : false;
           }),
         { timeout: 60_000 },

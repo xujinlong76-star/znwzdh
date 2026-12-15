@@ -7,6 +7,7 @@
  * DOM 预览）与 video-code-diff-viewer（代码演进单步调试器）。lib 一律保留。
  */
 import React, { useState, useEffect, useRef } from 'react'
+import { injectNonceIntoSrcDoc, readCspNonceFromMeta } from '@/lib/csp-nonce-client'
 import {
   Play,
   Copy,
@@ -100,7 +101,10 @@ export function VideoCodeSandbox({
         </body>
       </html>
     `
-    iframe.srcdoc = srcDoc
+    // CSP nonce 档：srcdoc 继承父页策略，内联脚本须挂父页 nonce 才能执行；
+    // 隔离边界是 iframe sandbox="allow-scripts"（opaque origin），nonce
+    // 在此只满足策略继承（用户 HTML 分支的 <script> 同理注入，沙盒语义不变）。
+    iframe.srcdoc = injectNonceIntoSrcDoc(srcDoc, readCspNonceFromMeta())
   }
 
   useEffect(() => {

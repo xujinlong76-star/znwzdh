@@ -1,6 +1,10 @@
 import { hubGet } from './hub'
-import type { HubPluginSearchResponse, HubSearchHit, HubSearchResult } from '@/lib/navhub-api'
+import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins';
+import type { HubSearchHit, HubSearchResult } from '@/lib/navhub-api/types';
 import { searchApiPath } from '@/lib/search-page'
+import { readServerSession } from '@/lib/auth-server-session'
+import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
+import { canonicalUserId } from '@/lib/me-identity'
 
 /**
  * /search 的服务端取数。
@@ -62,9 +66,29 @@ export async function loadSearchPage(
   // 性能优化（2026-12-13）：主查询、插件检索与第 1 页 broken 补取三路并行发出，
   // 消除此前「等主查询返回后再串行打第二趟搜索」的整轮 RTT 翻倍延迟；
   // broken 补取设 3s 短超时，避免反爬补救拖慢主结果首字节。
+  // A8（main）：SSR 检索转发会话身份（签名头与 BFF 代理同口径），登录用户的
+  // /me/history 搜索记录才能落库；身份读失败按匿名检索降级，不阻断结果页。
+  // 带身份的响应不进 Data Cache（本调用 revalidate=0），不会跨用户串缓存。
+  let identityHeaders: Record<string, string> | undefined
+  try {
+    const session = await readServerSession()
+    const userId = canonicalUserId(session?.user)
+    if (userId) {
+      const secret = hubIdentitySecret()
+      identityHeaders = {
+        'x-navhub-user-id': userId,
+        ...(secret ? await identitySignatureHeaders(secret, userId) : {}),
+      }
+    }
+  } catch {
+    identityHeaders = undefined
+  }
   const [result, plugins, broken] = await Promise.all([
     hubGet<HubSearchResult>(
       searchApiPath(q, page, tag, { category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect }),
+      0,
+      10_000,
+      identityHeaders,
     ),
     q && page === 1
       ? hubGet<HubPluginSearchResponse>(`/api/plugins/search?q=${encodeURIComponent(q)}&limit=5`, 0, 5000)

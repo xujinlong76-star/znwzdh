@@ -221,8 +221,8 @@ describe("换片清零 chapterSeekSec（第 83 轮 C 线）", () => {
 describe("F-06：离线入口改名“离线缓存”（第 84 轮 D 线）", () => {
   it("控制条离线入口叫“离线缓存”，title 不再自称稍后再看", () => {
     const src = overlaySource(CONTROL_BAR);
-    expect(src).toContain('<span>离线缓存</span>');
-    expect(src).toContain('title="离线缓存（仅保存视频元数据，不下载视频文件）"');
+    expect(src).toContain('<span>离线清单</span>');
+    expect(src).toContain('title="离线清单（仅保存视频元数据，不下载视频文件）"');
     expect(src).toContain("onClick={openers.offline}");
   });
 
@@ -234,14 +234,14 @@ describe("F-06：离线入口改名“离线缓存”（第 84 轮 D 线）", ()
     // 字面 <span>稍后再看</span> 已为 0——离线入口改名后不再有按钮用这个纯文案
     expect(src).toContain("{inWatchLater ? '已在稍后再看' : '稍后再看'}");
     expect(src.match(/<span>稍后再看<\/span>/g)?.length ?? 0).toBe(0);
-    expect(src.match(/<span>离线缓存<\/span>/g)?.length).toBe(1);
+    expect(src.match(/<span>离线清单<\/span>/g)?.length).toBe(1);
   });
 
   it("离线对话框一并改名：标题/保存按钮/列表头都不再叫“稍后再看”", () => {
     const src = overlaySource(OFFLINE_MANAGER);
-    expect(src).toContain('<span>离线缓存</span>');
-    expect(src).toContain("保存到离线缓存");
-    expect(src).toContain("离线缓存列表");
+    expect(src).toContain('<span>离线清单</span>');
+    expect(src).toContain("保存到离线清单");
+    expect(src).toContain("离线清单 ({items.length})");
     expect(src).not.toContain("稍后再看");
   });
 });
@@ -260,7 +260,9 @@ describe("F-06：离线入口改名“离线缓存”（第 84 轮 D 线）", ()
 describe("F-09：非管理员隐藏采集按钮（第 84 轮 D 线）", () => {
   it("探针走服务端唯一口径：GET /api/videos/harvest，失败按非管理员处理", () => {
     const src = overlaySource(CLIENT_AUTO_AUTH);
-    expect(src).toContain("export async function hasAdminAccess()");
+    // Wave 3 §6.3（PR #610）：探针接 AbortSignal，参数切换可取消在途探针；
+    // 断言按新签名改写（服务端唯一口径与 fail-closed 语义不变）。
+    expect(src).toContain("export async function hasAdminAccess(signal?: AbortSignal)");
     // 2026-12-01 probe=1 修复：消除访客打开 /videos 时的红色 401；鉴权口径未放宽。
     expect(src).toContain("fetch('/api/videos/harvest?probe=1'");
     // 语义加强：新实现「body.admin === true 才算管理员」比旧「HTTP 200 即管理员」更严。

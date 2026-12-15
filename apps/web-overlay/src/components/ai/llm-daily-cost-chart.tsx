@@ -20,7 +20,7 @@
  * SVG 内的 <title> 只补细节。纯 SVG + viewBox 自适应，移动端随容器缩放。
  */
 import { useMemo } from 'react'
-import type { HubAiDailyTrendPoint } from '@/lib/navhub-api'
+import type { HubAiDailyTrendPoint } from '@/lib/navhub-api/admin-ai'
 
 /**
  * 模型配色台账（冷色系堆叠，成本线用暖色焦点色单独一支）。

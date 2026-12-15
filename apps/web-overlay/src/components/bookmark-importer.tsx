@@ -110,10 +110,7 @@ import {
 } from '@/lib/import-vault-lock'
 import { getVaultPasswordStrength } from '@/lib/favorites-vault'
 import { getIdentity } from '@/lib/identity'
-import {
-  fetchImportVaultEnvelope,
-  saveImportVaultEnvelope,
-} from '@/lib/navhub-api'
+import { fetchImportVaultEnvelope, saveImportVaultEnvelope } from '@/lib/navhub-api/vault'
 import {
   decryptVaultV2WithRecoveryKey,
   encryptVaultV2,
@@ -127,6 +124,7 @@ import {
   type SocialFailure,
   type SocialPlatformId,
 } from '@/lib/social-saves-import'
+import { readRaw, readSessionRaw, removeSessionRaw, writeRaw, writeRawOrThrow, writeSessionRaw } from '@/lib/browser-storage'
 import {
   collectPreservedOverrides,
   CONFIDENCE_META,
@@ -256,7 +254,7 @@ export function BookmarkImporter({
     if (restoredRef.current) return
     restoredRef.current = true
     try {
-      const raw = window.sessionStorage.getItem(IMPORT_WIZARD_RESUME_KEY)
+      const raw = readSessionRaw(IMPORT_WIZARD_RESUME_KEY)
       if (!raw) return
       const snap = JSON.parse(raw) as { version?: number; mode?: ImportMode; items?: Array<{ title: string; url: string; folder?: string; tags?: string[]; description?: string }> }
       if (!snap || snap.version !== 1 || !Array.isArray(snap.items) || snap.items.length === 0) return
@@ -285,7 +283,7 @@ export function BookmarkImporter({
       const kept = (Object.values(dedupReport.groups) as DedupVerdictItem[][])
         .flat()
         .filter((item) => item.verdict !== 'intra-file-dup' && item.verdict !== 'invalid')
-      window.sessionStorage.setItem(IMPORT_WIZARD_RESUME_KEY, JSON.stringify({
+      writeSessionRaw(IMPORT_WIZARD_RESUME_KEY, JSON.stringify({
         version: 1,
         mode,
         items: kept.map((item) => ({ title: item.title, url: item.url, folder: item.folder, tags: item.tags, description: item.description })),
@@ -319,7 +317,7 @@ export function BookmarkImporter({
   /** 本地收藏指纹对照表（文件夹名由 folderId 反查本地夹子表；读不到就留空） */
   const localFingerprintIndex = useCallback(() => {
     let folders: LocalFolder[] = []
-    try { folders = parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_STORAGE_KEY)) } catch { /* 隐私模式 */ }
+    try { folders = parseLocalFolders(readRaw(LOCAL_FOLDERS_STORAGE_KEY)) } catch { /* 隐私模式 */ }
     const nameById = new Map(folders.map((f) => [f.id, f.name]))
     return buildLocalFingerprintIndex(
       favorites.items.map((f) => ({
@@ -588,7 +586,7 @@ export function BookmarkImporter({
     setLockVerifiedCount(null)
     setLockVerifying(false)
     cancelRequestedRef.current = false
-    try { window.sessionStorage.removeItem(IMPORT_WIZARD_RESUME_KEY) } catch { /* 隐私模式 */ }
+    try { removeSessionRaw(IMPORT_WIZARD_RESUME_KEY) } catch { /* 隐私模式 */ }
     setStep(1)
   }, [])
 
@@ -688,7 +686,11 @@ export function BookmarkImporter({
   const healthSummary = useMemo(() => summarizeImportHealth(items, healthByFingerprint), [items, healthByFingerprint])
   /** 本地标注「未检·私密」的条数（私密链接不出端，仅本地标注） */
   const healthPrivateSkipped = useMemo(
-    () => items.filter((b) => healthByFingerprint[fingerprintUrl(b.url) || b.url]?.reason.startsWith('未检·私密')).length,
+    () => items.filter((b) => {
+      const fpKey = fingerprintUrl(b.url) || b.url
+      const health = Object.hasOwn(healthByFingerprint, fpKey) ? healthByFingerprint[fpKey] : undefined
+      return health?.reason?.startsWith('未检·私密') ?? false
+    }).length,
     [items, healthByFingerprint],
   )
 
@@ -720,7 +722,8 @@ export function BookmarkImporter({
       if (folderFilter !== 'all' && (b.folder ?? '未分组') !== folderFilter) return false
       if (statusFilter !== 'all' && b.status !== statusFilter) return false
       if (healthFilter !== 'all') {
-        const health = healthByFingerprint[fingerprintUrl(b.url) || b.url]
+        const fpKey = fingerprintUrl(b.url) || b.url
+        const health = Object.hasOwn(healthByFingerprint, fpKey) ? healthByFingerprint[fpKey] : undefined
         if (importHealthBucket(health) !== healthFilter) return false
       }
       return true
@@ -883,7 +886,7 @@ export function BookmarkImporter({
    */
   const readCurrentFoldersForRollback = (): LocalFolder[] | null => {
     try {
-      return parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_STORAGE_KEY))
+      return parseLocalFolders(readRaw(LOCAL_FOLDERS_STORAGE_KEY))
     } catch {
       return null
     }
@@ -901,14 +904,14 @@ export function BookmarkImporter({
   ) => {
     const now = Date.now()
     let folders: LocalFolder[] = []
-    try { folders = parseLocalFolders(window.localStorage.getItem(LOCAL_FOLDERS_STORAGE_KEY)) } catch { /* 隐私模式 */ }
+    try { folders = parseLocalFolders(readRaw(LOCAL_FOLDERS_STORAGE_KEY)) } catch { /* 隐私模式 */ }
     const folderIdByName = new Map(folders.map((f) => [f.name, f.id]))
     for (const name of Array.from(new Set(targets.map((b) => b.folder).filter((n): n is string => Boolean(n))))) {
       if (folderIdByName.has(name)) continue
       const added = addLocalFolder(folders, name, now)
       if (added.ok) { folders = added.folders; folderIdByName.set(name, added.folder.id) }
     }
-    try { window.localStorage.setItem(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(folders)) } catch { /* 分组能力降级 */ }
+    try { writeRaw(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(folders)) } catch { /* 分组能力降级 */ }
 
     // 改判更新的旧值快照：执行前按指纹找回已存条目（标题/文件夹/标签原值）
     const updatedSnapshot = new Map<string, LocalFavorite>()
@@ -1561,7 +1564,7 @@ export function BookmarkImporter({
       return
     }
     try {
-      window.localStorage.setItem(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(restored.snapshot.folders))
+      writeRawOrThrow(LOCAL_FOLDERS_STORAGE_KEY, serializeLocalFolders(restored.snapshot.folders))
     } catch {
       setImportUndo(null)
       setRollbackRestoreMessage('收藏已恢复到导入前，但文件夹恢复失败（本机存储不可用），请手动检查分组。')
@@ -2151,7 +2154,8 @@ export function BookmarkImporter({
                           </span>
                           {(() => { const v = reportItemById.get(b.id); return v ? (<span className={`inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border ${VERDICT_META[v.verdict].className}`}>{VERDICT_META[v.verdict].label}</span>) : null })()}
                           {(() => {
-                            const h = healthByFingerprint[fingerprintUrl(b.url) || b.url]
+                            const fpKey = fingerprintUrl(b.url) || b.url
+                            const h = Object.hasOwn(healthByFingerprint, fpKey) ? healthByFingerprint[fpKey] : undefined
                             if (!h) return null
                             const bucket = importHealthBucket(h)
                             const meta = IMPORT_HEALTH_BUCKET_META[bucket]

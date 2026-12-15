@@ -83,7 +83,7 @@ async function slugsByVector(
     kickWarmup(ctx);
     return null;
   }
-  const vec = await ctx.embedding.encode(text);
+  const vec = await ctx.embedding.encode(text, { priority: "interactive" });
   const matches = await ctx.pluginVectors.search(vec, limit);
   const slugs: string[] = [];
   const scoreBySlug = new Map<string, number>();

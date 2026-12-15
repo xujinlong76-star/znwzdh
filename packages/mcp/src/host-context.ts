@@ -31,7 +31,9 @@ export interface McpHostContext {
   embedding: EmbeddingService | null;
   vectors: VectorStore;
   config: McpHostConfig;
-  capabilities?: { mcp: string[]; embed: string[] };
+  // 形状与 apps/api AppContext.capabilities 一致（get_stats 原样透出）：
+  // 此前误写为 { mcp; embed }，apps/mcp 纳入 typecheck 后（#559）暴露。
+  capabilities?: { semantic: boolean; fts: boolean; llm: boolean; notes: string[] };
 
   // 可选能力：插件索引操作（由应用层注入；apps/api createContext 是唯一装配点）。
   // 类型 = @navhub/store 的 PluginOps：与 REST 通道同一份声明，不再手工对拷。

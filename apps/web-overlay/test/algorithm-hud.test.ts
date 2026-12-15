@@ -76,6 +76,9 @@ describe("W1-4 HUD: format", () => {
 });
 
 describe("W1-4 HUD: acceptance", () => {
+  it("hud lib makes no false claims", () => {
+    expect(readOverlay("lib/algorithm-hud.ts")).not.toContain("entropy");
+  });
   it("badge in 3 places, no card badge", () => {
     expect(readOverlay("components/algorithm-hud-badge.tsx")).toContain(
       "algorithm-hud-badge",
@@ -83,22 +86,16 @@ describe("W1-4 HUD: acceptance", () => {
     expect(readOverlay("app/search/search-results.tsx")).toContain(
       "AlgorithmHudBadge",
     );
-    expect(readOverlay("components/search-palette.tsx")).toContain(
-      "AlgorithmHudBadge",
-    );
-    expect(readOverlay("components/search/spotlight-modal.tsx")).toContain(
+    // 壳拆分后徽章在呈现层：壳+呈现层合并读（断言不变，只跟到新家）
+    expect(
+      readOverlay("components/search-palette.tsx") +
+        readOverlay("components/search/search-palette-presentation.tsx"),
+    ).toContain("AlgorithmHudBadge");
+    expect(readOverlay("components/search/spotlight-results.tsx")).toContain(
       "AlgorithmHudBadge",
     );
     expect(readOverlay("components/navigation-card.tsx")).not.toContain(
       "AlgorithmHudBadge",
     );
-  });
-  it("lab hero has toggle, no false claims", () => {
-    const lab = readOverlay("components/algorithm-lab.tsx");
-    expect(lab).toContain("algorithm-hud-toggle");
-    expect(lab).toContain("仅本地展示，不上报");
-    expect(lab).not.toContain("已关闭上报");
-    expect(lab).not.toContain("权重应用至全站");
-    expect(readOverlay("lib/algorithm-hud.ts")).not.toContain("entropy");
   });
 });

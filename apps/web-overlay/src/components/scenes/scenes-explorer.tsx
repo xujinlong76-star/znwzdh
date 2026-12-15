@@ -16,6 +16,7 @@ import {
 import { sceneGroupStyle } from './scene-visual'
 import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
 import { SceneStudio } from './scene-actions'
+import { onStorageChange } from '@/lib/browser-storage'
 
 /**
  * 场景包索引页的浏览层（24 → 50+ 之后仍然好找）。
@@ -44,8 +45,8 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
       if (e.key) return
       setFavoriteIds(readFavoriteIds())
     }
-    window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
+    const offStorageChange = onStorageChange(onStorage)
+    return offStorageChange
   }, [])
 
   const favoritedCount = useMemo(

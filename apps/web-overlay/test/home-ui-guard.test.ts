@@ -1,3 +1,4 @@
+// 2026-12-07 壳拆分后：守卫读壳+控制器+呈现层合并文本（断言不变，只跟到新家）。
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,7 +30,7 @@ function overlaySource(rel: string): string {
 }
 
 describe('首页顶栏：搜索框与快捷键徽章', () => {
-  const src = overlaySource('src/components/search-palette.tsx')
+  const src = (overlaySource('src/components/search-palette.tsx') + overlaySource('src/hooks/use-search-palette-controller.ts') + overlaySource('src/components/search/search-palette-presentation.tsx'))
 
   it('输入框与右侧操作区 Flex 内布局：占位符不可能被 AI 按钮/清空按钮盖住', () => {
     // header-scroll-refactor-1222：旧实现靠 input 右 padding（pr-26 起）给 absolute
@@ -89,7 +90,7 @@ describe('侧栏：空间所有者徽章不被裁切', () => {
   it('悬浮工具栏只在滚动后显形，回顶遵循用户滚动偏好', () => {
     // 订正（2026-11-20 首屏瘦身）：FloatingQuickNav 已整体删除，回顶改由命令
     // 面板「回到页面顶部」指令覆盖，仍遵循 preferredScrollBehavior（减速偏好）。
-    const modal = overlaySource('src/components/search/spotlight-modal.tsx')
+    const modal = (overlaySource('src/components/search/spotlight-modal.tsx') + overlaySource('src/hooks/use-spotlight-controller.ts') + overlaySource('src/components/search/spotlight-presentation.tsx')) + overlaySource('src/components/search/omnibar-extensions.tsx')
     expect(modal).toContain("id: 'cmd-scroll-top'")
     expect(modal).toContain('preferredScrollBehavior')
     expect(modal).toContain('window.scrollTo({ top: 0')

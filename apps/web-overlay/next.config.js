@@ -15,69 +15,75 @@
  *   - frame-src 保持 https:：站点即时预览（site-peek-dialog）与 iframe 小组件
  *     嵌入的是任意站点 URL，域名不可枚举；收窄等于砍掉这两个功能。
  *   - img-src 保持 data: https:：全站 favicon/截图本就是任意第三方地址。
- *   - connect-src 只留同源 + GA：浏览器侧实测只连同源 API（/api/*、SSE）与
- *     GA（googletagmanager.com 下发 gtag.js、google-analytics.com 收 beacon），
- *     无任何 WebSocket/第三方 API 调用，故不加 https:/wss:/ws: 通配。
- *   - GA 源按 GA_ID 条件放行：layout 只在 GA_ID 通过 /^G-[A-Z0-9]+$/ 白名单时
- *     才注入 gtag.js；CSP 用同一判据，配置了才把 googletagmanager.com 加进
- *     script-src、把两个 GA 端点加进 connect-src，未配置/非法值一律不放行。
- *     GA_ID 与 CSP 同为构建期变量，Docker 部署经 build-arg 透传（见 Dockerfile.web）。
- *   - media-src 补 'self' https:：视频播放器的原生 <video> 直链来自任意第三方
- *     CDN（B 站解析出的 MP4 直链），域名不可枚举，与 img-src 同口径。
- *   - upgrade-insecure-requests 只在明确 https 的部署下发（与 HSTS 同一判据），
- *     避免 http 自托管被强制把子资源升级到不可达的 https。
+ *   - connect-src 已收窄：浏览器侧实测只连同源 API（/api/*、SSE）与 GA
+ *    （googletagmanager.com 下发 gtag.js、google-analytics.com 收 beacon），
+ *     无任何 WebSocket/第三方 API 调用，故去掉 https:/wss:/ws: 通配。
+ *     2026-12-07 §6.1 实施补全：GA 外链脚本给 script-src 精确域名
+ *     （enforce 下 GA 不再被拦；仍不加 https: 通配），connect-src 补
+ *     region1 区域端点与 PostHog 成长埋点端点，media-src/frame-src 'self'/
+ *     worker-src/manifest-src/img-src blob:/style 拆分/report-to 逐项
+ *     处置依据见 CSP_DIRECTIVES 内注释与 src/lib/csp-policy.ts；
+ *     nonce 路线已建成并默认开启（NAVHUB_CSP_NONCE=0 关，proxy 按请求下发），
+ *     上文「nonce 改造另立项」至此落地，unsafe-inline 只保留在非 nonce 档。
  */
+// PostHog 成长埋点直发端点（growth-analytics.ts 以 NEXT_PUBLIC_POSTHOG_HOST
+// 构建期注入同一 env）：connect-src 必须与之同源，否则 enforce 下埋点被拦。
+// 只接受 http(s) origin，非法值回落官方默认端点——绝不把任意 env 字符串拼进策略。
+function resolvePosthogOriginForCsp() {
+  const raw = process.env.NEXT_PUBLIC_POSTHOG_HOST;
+  if (!raw) return "https://us.i.posthog.com";
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return "https://us.i.posthog.com";
+    return url.origin;
+  } catch {
+    return "https://us.i.posthog.com";
+  }
+}
+
 const CSP_DIRECTIVES = [
   "default-src 'self'",
   // 投机算式已改为纯递归下降求值（apps/web-overlay/src/lib/arithmetic.ts），
   // 生产 CSP 不再需要 'unsafe-eval'；保留 'unsafe-inline' 是 Next 内联脚本/样式的边界（见文件头注释）。
-  "script-src 'self' 'unsafe-inline'",
+  // GA 外链脚本给精确域名（enforce 下 GA 不被拦；绝不加 https: 通配）。
+  // nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）由 proxy 按请求下发
+  // 'self' + 'nonce-…' + 预绘脚本哈希并去掉 unsafe-inline（不用
+  // 'strict-dynamic'：PPR 静态壳实测证伪，见 src/lib/csp-policy.ts），
+  // 本清单是其非 script-src 部分的逐字同源（守卫见
+  // test/security-headers.test.ts 与 src/lib/csp-policy.ts）。
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+  // style 拆分：elem 保留 unsafe-inline（组件库运行时注入 <style>，如 chart.tsx；
+  // 样式注入面远小于脚本），attr 单独成策（React 行内 style 属性，nonce 管不到属性）；
+  // style-src 本体留作不支持 elem/attr 拆分的旧浏览器回落。
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https:",
-  // 原生 <video> 的直链来自任意第三方 CDN（B 站解析结果），域名不可枚举，与 img-src 同口径。
-  "media-src 'self' https:",
+  "style-src-elem 'self' 'unsafe-inline'",
+  "style-src-attr 'unsafe-inline'",
+  // img-src 含 blob:：marketplace 详情校验允许 blob: 预览图。
+  "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self'",
-  "frame-src https:",
+  // connect-src：同源 API/SSE + GA（下发 + 两个 beacon 端点，含 region1 区域端点）
+  // + PostHog 成长埋点直发端点（与 NEXT_PUBLIC_POSTHOG_HOST 同源）。
+  `connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com ${resolvePosthogOriginForCsp()}`,
+  // media-src：video-bilibili-hd-player 的 direct 阶段用外部 https streamUrl 直链，
+  // 缺本指令时回落 default-src 'self' 会把直链视频全拦；blob: 覆盖
+  // createObjectURL 媒体路径。
+  "media-src 'self' https: blob:",
+  // frame-src 补 'self'：同源/相对 iframe（沙盒 harness、预览）须放行；
+  // http iframe 由 upgrade-insecure-requests 升级，http-only 站点预览在
+  // enforce 下降级（site-peek 有失败兜底），不为 http 开口子。
+  "frame-src 'self' https:",
+  // worker-src/manifest-src 显式化：PWA 同源 /sw.js 与 /manifest.webmanifest，
+  // 不再靠 default-src 回落语义。
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  // R33：frame-ancestors 是 X-Frame-Options 的 CSP 继任者（SAMEORIGIN 头仍保留，两道防线）。
+  // R33：frame-ancestors 是 X-Frame-Options 的 CSP 继任者（SAMEORIGIN 头仍保留，两道防线）；
+  // upgrade-insecure-requests 把 http 子资源升级到 https（img-src 已禁 http，本项不新增破坏面）。
   "frame-ancestors 'self'",
-];
-
-/**
- * GA 测量 ID 白名单：与 layout.tsx 注入 gtag.js 的判据逐字一致。
- * 非法值不注入脚本，CSP 也不放行——两边必须同判据，否则会「放了源却没有脚本」。
- */
-const GA_MEASUREMENT_ID = /^G-[A-Z0-9]+$/;
-const GA_SCRIPT_ORIGIN = "https://www.googletagmanager.com";
-const GA_COLLECT_ORIGINS = "https://www.googletagmanager.com https://www.google-analytics.com";
-
-function isGaEnabled() {
-  return GA_MEASUREMENT_ID.test(process.env.GA_ID || "");
-}
-
-/** https 部署判据：HSTS 与 upgrade-insecure-requests 共用，避免两套口径。 */
-function isHttpsDeployment() {
-  return process.env.NAVHUB_HSTS === "1" || (process.env.NAVHUB_PUBLIC_URL || "").startsWith("https://");
-}
-
-/**
- * 组装实际下发的指令：CSP_DIRECTIVES 是唯一事实源，条件项只在这里追加；
- * enforce 与 report-only 都调用本函数，保证「观察策略」与「拦截策略」逐字同源。
- */
-function buildCspDirectives() {
-  const gaEnabled = isGaEnabled();
-  const directives = CSP_DIRECTIVES.map((directive) => {
-    if (!gaEnabled) return directive;
-    if (directive.startsWith("script-src ")) return `${directive} ${GA_SCRIPT_ORIGIN}`;
-    if (directive.startsWith("connect-src ")) return `${directive} ${GA_COLLECT_ORIGINS}`;
-    return directive;
-  });
-  if (isHttpsDeployment()) directives.push("upgrade-insecure-requests");
-  return directives;
-}
+  "upgrade-insecure-requests",
+].join("; ");
 
 /** @type {import("next").NextConfig} */
 const nextConfig = {
@@ -157,8 +163,8 @@ const nextConfig = {
   // 安全响应头：Docker 自托管走 `next start`，vercel.json 里的头在那种形态下不生效，
   // 因此把头下沉到应用本身，任何部署形态都一致。
   // HSTS 只在明确 https 时下发（http 自托管一旦下发就会被浏览器强制升级）；
-  // CSP 默认 report-only（只收集不拦截），enforce 须等观察期门槛满足后手动开
-  // （NAVHUB_CSP=1），见 docs/CSP-ROLLOUT.md §6 与本文件 CSP_DIRECTIVES 注释。
+  // CSP 默认 enforce + nonce 路线默认开（2026-12-07 拍板，§6.1 实测证据见
+  // docs/CSP-ROLLOUT.md §7）；逃生门 NAVHUB_CSP_REPORT_ONLY=1 / NAVHUB_CSP=off。
   async headers() {
     const hosts = [
       { key: "X-Content-Type-Options", value: "nosniff" },
@@ -194,53 +200,58 @@ const nextConfig = {
     // apps/api/src/server.ts 的取值对齐；http-only 的自托管一旦下发就会被浏览器
     // 强制升级，因此只在明确 https 时开启。preload 暂不加：提交后难以快速撤销，
     // 且要求全部子域都支持 https——自托管部署形态各异，评估结论见 W3 笔记。
-    const hsts = isHttpsDeployment();
+    const hsts = process.env.NAVHUB_HSTS === "1" || (process.env.NAVHUB_PUBLIC_URL || "").startsWith("https://");
     if (hsts) {
       hosts.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
     }
-    // CSP（2026-12-13 起默认 enforce）：上报端点默认走内置 /api/csp-report
-    // （不配 NAVHUB_CSP_REPORT_URI 时的默认值），enforce 后仍持续收集违规。
-    // 为什么从默认 report-only 切到默认 enforce：观察期档位已经跑了足够久，
-    // report-only 只收不拦，等于没有第二道防线；策略本身在 W3 已按实测逐条收敛
-    // （script-src 保留 unsafe-inline 是 Next 内联脚本的边界，见文件头注释）。
-    // 回退与逃生口（都是**构建期**开关）：
-    //   NAVHUB_CSP_REPORT_ONLY=1 → 退回只收集不拦截；
-    //   NAVHUB_CSP=off（或历史写法 NAVHUB_CSP_REPORT_ONLY=0）→ 彻底不下发。
+    // CSP（2026-12-07 改默认 enforce + nonce 路线默认开）：默认由 proxy 按
+    // 请求 nonce 下发 enforce 头（本文件构建期不下发，见下方 cspNonceMode）；
+    // 上报端点默认走内置 /api/csp-report（不配 NAVHUB_CSP_REPORT_URI 时的
+    // 默认值），enforce 后仍持续收集违规供回滚判定。
+    // 为什么现在敢默认 enforce：R22 时默认 report-only 的理由是没有任何一轮
+    // 满足 §6 门槛的观察数据；§6.1 实施线已补齐——nonce 档 enforce 实测零
+    // 拦截（11 页全 200、cspFailures 0）+ report-only 采集零 CSP 违规，
+    // William 2026-12-07 拍板切默认（知晓 nonce 档路由动态化代价，见
+    // docs/CSP-ROLLOUT.md §7）。逃生门：NAVHUB_CSP_REPORT_ONLY=1 回观察档、
+    // NAVHUB_CSP=off 全关、NAVHUB_CSP_NONCE=0 回本文件构建期路径。
     // 注意：Next 的 headers() 在 `next build` 时求值并写入 routes-manifest，
     // 因此 CSP 开关是**构建期**环境变量；运行时改 env 不会生效（Docker 用 --build-arg 传入）。
     // 两种档位共用 CSP_DIRECTIVES（唯一事实源），避免「观察策略」与「拦截策略」漂移；
-    // GA 源按 GA_ID、upgrade-insecure-requests 按 https 由 buildCspDirectives() 条件追加，
-    // 两档走同一函数，条件差异不会造成策略分叉。
+    // NAVHUB_CSP_REPORT_URI 在两种档位都会追加 report-uri，enforce 后仍可持续收集违规。
     const cspReportUri = process.env.NAVHUB_CSP_REPORT_URI || "/api/csp-report";
-    const cspValue = `${buildCspDirectives().join("; ")}; report-uri ${cspReportUri}`;
-    const cspOff = process.env.NAVHUB_CSP === "off" || process.env.NAVHUB_CSP_REPORT_ONLY === "0";
-    // 显式 NAVHUB_CSP=1 与 NAVHUB_CSP_REPORT_ONLY=1 同时出现时 enforce 优先：
-    // 只下发 enforce，避免同源策略双份报告。
-    const cspReportOnly = process.env.NAVHUB_CSP_REPORT_ONLY === "1" && process.env.NAVHUB_CSP !== "1";
-    if (cspOff) {
-      // 个人部署逃生口：什么 CSP 都不下发
-    } else if (cspReportOnly) {
-      hosts.push({ key: "Content-Security-Policy-Report-Only", value: cspValue });
-    } else {
+    // report-to 与 report-uri 双通道并存：report-to（Reporting API）是现代浏览器
+    // 的结构化上报（数组载荷，收集端点已兼容），report-uri 保留兼容旧浏览器；
+    // Reporting-Endpoints 头声明 report-to 的端点名映射。
+    const cspValue = `${CSP_DIRECTIVES}; report-uri ${cspReportUri}; report-to csp-endpoint`;
+    const cspOff = process.env.NAVHUB_CSP === "off";
+    // nonce 档（默认开，NAVHUB_CSP_NONCE=0 关）：CSP 改由 proxy 按请求生成
+    // nonce 下发（src/proxy.ts + src/lib/csp-policy.ts），构建期不再下发 CSP
+    // 与 Reporting-Endpoints，避免双份策略。档位（enforce/report-only/off）
+    // 仍由 NAVHUB_CSP* 决定，只是改在 proxy 运行时求值——nonce 档下
+    // NAVHUB_CSP* 成为运行时变量（与本文件其余构建期开关不同，见
+    // docs/CSP-ROLLOUT.md nonce 节）。构建期与运行时必须同口径：默认两边
+    // 都是开；关 nonce 须构建期与运行时同设 NAVHUB_CSP_NONCE=0，只设一边
+    // 会双下发或无 CSP。
+    const cspNonceMode = process.env.NAVHUB_CSP_NONCE !== "0";
+    // 构建期档位与 lib/csp-policy.ts resolveCspMode 逐字同口径（守卫断言）：
+    // off 全关；NAVHUB_CSP=1 enforce（优先于观察档）；REPORT_ONLY=1 观察档；
+    // dev 默认观察档（HMR 依赖 eval）；其余默认 enforce（2026-12-07 拍板）。
+    const cspReportOnly =
+      process.env.NAVHUB_CSP !== "1" &&
+      (process.env.NAVHUB_CSP_REPORT_ONLY === "1" || process.env.NODE_ENV === "development");
+    if (!cspNonceMode && !cspOff && !cspReportOnly) {
       hosts.push({ key: "Content-Security-Policy", value: cspValue });
+      hosts.push({ key: "Reporting-Endpoints", value: `csp-endpoint="${cspReportUri}"` });
+    } else if (!cspNonceMode && !cspOff) {
+      // 观察档：只下发 Report-Only，避免同源策略双份报告。
+      hosts.push({ key: "Content-Security-Policy-Report-Only", value: cspValue });
+      hosts.push({ key: "Reporting-Endpoints", value: `csp-endpoint="${cspReportUri}"` });
     }
     return [
       { source: "/:path*", headers: hosts },
       // P0-3 静态资源长缓存策略：避免回访时 public/* 静态资产反复 304 回源
       {
         source: "/brand-icons/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
-      },
-      {
-        source: "/icons/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
-      },
-      {
-        source: "/favicon.ico",
-        headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
-      },
-      {
-        source: "/logo.png",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
       },
       {
@@ -314,6 +325,71 @@ const nextConfig = {
         destination: "/category/:slug",
         permanent: true,
       },
+      {
+        // /plugins 是用户与外部链接最自然的叫法，实际市场在 /marketplace。
+        // 此前直达 /plugins 回 404（fullscan-1211 现网实测）；永久跳转把
+        // 权重与书签一并交给正址。子路径（/plugins/{slug} 等）同样映射。
+        source: "/plugins",
+        destination: "/marketplace",
+        permanent: true,
+      },
+      {
+        source: "/plugins/:path*",
+        destination: "/marketplace/:path*",
+        permanent: true,
+      },
+      {
+        // /auth/register 是注册页最自然的叫法，实际注册页在 /auth/signup
+        // （2026-12-12 全站实测直达 404）；永久跳转把书签与外链交给正址。
+        source: "/auth/register",
+        destination: "/auth/signup",
+        permanent: true,
+      },
+      // 直觉别名（2026-12-12 58q8 深测实测均 404）：访客按站内文案拼 URL
+      // 必然撞墙。配置层永久跳到真实路由，不留 404；真实路由改名时同步
+      // 改这里，守卫 test/public-alias-redirects.test.ts 盯着不丢。
+      { source: "/login", destination: "/auth/signin", permanent: true },
+      { source: "/diy", destination: "/custom", permanent: true },
+      { source: "/categories", destination: "/category", permanent: true },
+      // 旧复数子路径同理（2026-12-12 多平台实测 #641）：`:slug` 单段
+      // 不吃 `/marketplace/categories`。
+      { source: "/categories/:slug", destination: "/category/:slug", permanent: true },
+      // 直觉别名（与 fix/public-deep-1212 四条同型，合并时去重）：
+      // 访客按 /register、/signup、/forgot-password 直觉拼 URL，
+      // 配置层 308 到真实 auth 路由，不留 404。
+      { source: "/register", destination: "/auth/signup", permanent: true },
+      { source: "/signup", destination: "/auth/signup", permanent: true },
+      { source: "/forgot-password", destination: "/auth/forgot-password", permanent: true },
+      {
+        // 用户中心旧路径别名：收藏/偏好的权威路由是 /favorites、/preferences
+        // （src/config/userCenterNav.ts 单一数据源），/me/favorites、
+        // /me/preferences 从未建页，直达在旧部署上回纯文本 500
+        // （2026-12-12 手机端复测）。配置层永久跳转到权威路由，
+        // 与底栏/用户中心导航口径一致；渲染前执行，不受流式竞态影响。
+        // 双设置面合并（2026-12-11）：/preferences 的画像与 AI 配置已迁入
+        // /me/settings，旧书签/外链永久重定向过去（308），不留双入口。
+        // 放配置层：路由段已删除，页面级 redirect 无从挂起；且渲染前
+        // 执行不受流式竞态影响（同上 /sites/p/1 的教训）。
+        source: "/preferences",
+        destination: "/me/settings",
+        permanent: true,
+      },
+      {
+        // 用户中心旧路径别名：收藏的权威路由是 /favorites
+        // （src/config/userCenterNav.ts 单一数据源），/me/favorites
+        // 从未建页，直达在旧部署上回纯文本 500（2026-12-12 手机端复测）。
+        // 配置层永久跳转到权威路由；渲染前执行，不受流式竞态影响。
+        source: "/me/favorites",
+        destination: "/favorites",
+        permanent: true,
+      },
+      {
+        // /me/preferences 同理跳权威设置面 /me/settings（/preferences
+        // 本身已按上方双设置面合并重定向到 /me/settings，不绕一跳）。
+        source: "/me/preferences",
+        destination: "/me/settings",
+        permanent: true,
+      },
     ];
   },
   async rewrites() {
@@ -335,15 +411,8 @@ const nextConfig = {
     return rules;
   },
   devIndicators: false,
-  // 拖拽库懒加载：管理端几个上游列表页直接 import '@hello-pangea/dnd'，
-  // 把 ~92 KB 拖进首屏。别名把裸包名指向我们的代理组件（src/lib/lazy-dnd.tsx），
-  // 代理内部再用深路径直指包内 ESM 产物以绕开别名自递归。
-  // 详见 apps/web-overlay/src/lib/lazy-dnd.tsx 顶部的说明。
-  turbopack: {
-    resolveAlias: {
-      "@hello-pangea/dnd": "./src/lib/lazy-dnd.tsx",
-    },
-  },
+  // §4.2：管理端拖拽已收敛到 @dnd-kit 单栈（AdminSortableList 经
+  // next/dynamic 懒加载），@hello-pangea/dnd 的别名代理已移除。
   // 原 webpack 函数（dev 时把 filesystem cache 切成 memory，规避 Windows 上
   // pack.gz 重命名锁竞争与 ENOENT 损坏）已移除：Next 16 起 Turbopack 是
   // dev/build 的默认打包器，且 next.config 里残留 webpack 函数会直接导致
@@ -353,9 +422,6 @@ const nextConfig = {
   // Suspense 流式洞，取代段级 dynamic/revalidate/fetchCache。试点范围与迁移口径见
   // docs/CACHE-COMPONENTS-PILOT-2026-12-03.md；partialPrefetching 按官方要求显式开。
   cacheComponents: true,
-  // 中枢（hub）取数慢时 'use cache' 预渲染会超时致构建失败（2026-12-11 实测：
-  // /api/search 部分类目 50-120s）。给静态生成留足时间，中枢性能修复后回调。
-  staticPageGenerationTimeout: 600,
   partialPrefetching: true,
 
   experimental: {

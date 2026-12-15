@@ -141,3 +141,46 @@ describe("/api/search 分面筛选", () => {
     expect(hitIds(res.json())).toHaveLength(2);
   });
 });
+
+describe("A-13：分类 slug 作用域与未标注桶", () => {
+  it("/api/facets 的 categoryId 接受 slug，且未标注计数补齐", async () => {
+    const cat = await ctx.repo.createCategory({ title: "A13 Slug Scope" });
+    const labeled = await ctx.repo.createSite({
+      url: "https://a13-labeled.test",
+      title: "A13 Labeled",
+      categoryId: cat.id,
+      status: "active",
+      facets: { pricing: ["free"], platform: ["web"] },
+    });
+    const missing = await ctx.repo.createSite({
+      url: "https://a13-missing.test",
+      title: "A13 Missing",
+      categoryId: cat.id,
+      status: "active",
+    });
+
+    const scoped = await app.inject({
+      method: "GET",
+      url: "/api/facets?categoryId=" + encodeURIComponent(cat.slug),
+    });
+    expect(scoped.statusCode).toBe(200);
+    const pricing = scoped.json().facets.find((f: { key: string }) => f.key === "pricing");
+    expect(pricing.options.find((o: { value: string }) => o.value === "free").count).toBe(1);
+    expect(pricing.options.find((o: { value: string }) => o.value === "__missing")).toMatchObject({
+      label: "未标注",
+      count: 1,
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url:
+        "/api/search?q=&status=active&limit=50&categoryId=" +
+        encodeURIComponent(cat.slug) +
+        "&facets=" +
+        encodeURIComponent(JSON.stringify({ pricing: ["__missing"] })),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(hitIds(res.json())).toEqual([missing.id]);
+    expect(hitIds(res.json())).not.toContain(labeled.id);
+  });
+});

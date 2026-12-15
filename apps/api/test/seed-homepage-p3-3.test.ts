@@ -41,7 +41,7 @@ function collectValidated(): { slug: string; manifest: PluginManifest }[] {
 }
 
 describe("P3-3：种子插件官网覆盖率", () => {
-  it("全部 42 条种子有 homepage（无豁免）", () => {
+  it("全部种子有 homepage（无豁免；2026-12-11 组合包删除后共 27 条）", () => {
     const missing: string[] = [];
     for (const { slug, manifest } of collectValidated()) {
       if (!manifest.homepage) missing.push(slug);
@@ -69,10 +69,12 @@ describe("P3-3：种子插件官网覆盖率", () => {
     expect(bad, `homepage 不合规：\n${bad.join("\n")}`).toEqual([]);
   });
 
-  it("homepage 覆盖率 42/42（只许升不许降）", () => {
+  it("homepage 覆盖率 27/27（只许升不许降）", () => {
+    // 2026-12-11 删除批：15 条组合包种子随 #43 组合包功能整体删除，
+    // 分母 42 → 27；剩余 27 条仍须全覆盖，任一缺 homepage 即红灯。
     const items = collectValidated();
     const covered = items.filter((i) => Boolean(i.manifest.homepage)).length;
-    expect(covered).toBe(42);
-    expect(items.length).toBe(42);
+    expect(covered).toBe(27);
+    expect(items.length).toBe(27);
   });
 });

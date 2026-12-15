@@ -21,7 +21,12 @@
  * 过滤口径不变，慢 ≠ 失效。延迟数字不再进徽标正文（title 里本来就有完整
  * 「HTTP code · latency · 巡检日期」），避免与状态词抢注意力。
  */
-import type { HealthStatus } from './health-sentinel'
+/**
+ * 内容审计状态（与 packages/core/src/health-sentinel.ts 的 HealthStatus 同口径）。
+ * 前端 health-sentinel 镜像已随算法实验室删除（2026-12-11），本站只消费
+ * 审计状态字符串做展示映射，故在此内联类型，不再镜像整个哨兵实现。
+ */
+export type HealthStatus = 'HEALTHY' | 'SUSPICIOUS_PARKED' | 'SOFT_404' | 'THIN_CONTENT'
 
 interface SiteHealthLike {
   ok?: boolean

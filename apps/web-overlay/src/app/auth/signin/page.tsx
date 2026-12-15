@@ -22,6 +22,7 @@ import { ShieldCheck, KeyRound, ArrowLeft, AlertCircle, CheckCircle2, Lock, User
 import { NETWORK_FAILURE_STATUS, describeSignInFailure, isSignInSuccess } from '@/lib/signin-failure'
 import { signinGithubPresentation } from '@/lib/signin-github-presentation'
 import { normalizeCallbackUrl } from '@/lib/safe-callback'
+import { validateSignInForm } from '@/lib/auth-form-validation'
 
 // 登录表单：账号密码登录，支持 OAuth 提供方，错误码映射中文提示
 function SignInContent() {
@@ -38,6 +39,8 @@ function SignInContent() {
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [errorAction, setErrorAction] = useState<'resend-verification' | 'forgot-password' | null>(null)
+  const [isResending, setIsResending] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [availableProviders, setAvailableProviders] = useState<string[]>([])
 
@@ -76,11 +79,21 @@ function SignInContent() {
   const handleCredentialsSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage(null)
+    setErrorAction(null)
+    setSuccessMessage(null)
+    // 空字段先在本地拦下并明说缺什么（见 lib/auth-form-validation）。
+    const validationError = validateSignInForm(username, password)
+    if (validationError) {
+      setErrorMessage(validationError)
+      return
+    }
     setIsLoading(true)
     try {
       const res = await signInWithPassword({
         identifier: username.trim(),
-        password: password.trim(),
+        // 密码不 trim：注册/重置都按原文落哈希，登录 trim 会让带首尾
+        // 空格的密码永远登不进来（2026-12-12 账号旅程深测）。
+        password,
       })
 
       if (isSignInSuccess(res)) {
@@ -88,12 +101,22 @@ function SignInContent() {
         // 骨架随即接管等待态；硬导航会整文档卸载、白屏等 layout 的两次 await。
         router.push(callbackUrl)
         router.refresh()
+        // 兜底：软导航在服务端慢时可能长时间不落地（登录已成功却停在
+        // 「验证凭证中...」）。8s 后仍在登录页则硬跳转——会话 cookie 已
+        // 落地，整文档导航必然能进目标页。
+        window.setTimeout(() => {
+          if (window.location.pathname.startsWith('/auth/signin')) {
+            window.location.assign(callbackUrl)
+          }
+        }, 8000)
         return
       }
       // 失败（含「什么都没返回」）一律给出一句可行动的说明 —— 绝不静默收场：
       // 原来的兜底分支只把加载状态关掉，用户点下去什么都看不到。
       setIsLoading(false)
-      setErrorMessage(describeSignInFailure(res).message)
+      const notice = describeSignInFailure(res)
+      setErrorMessage(notice.message)
+      setErrorAction(notice.action ?? null)
     } catch (err) {
       setIsLoading(false)
       setErrorMessage(describeSignInFailure({ status: NETWORK_FAILURE_STATUS }).message)
@@ -106,6 +129,32 @@ function SignInContent() {
   // 及 client-hardcoded-credentials 守卫相违。E2E 管理员登录改走正常密码表单
   // （e2e/helpers.ts signInAsAdmin），口令只从用例进程 env 取、不进包；
   // 服务端播种见 apps/api/src/admin-seed.ts（只认 NAVHUB_E2E_ADMIN_PASSWORD）。
+
+  // 未验证邮箱：重发验证邮件（此前全站无此入口，邮件丢失即死路）
+  const handleResendVerification = async () => {
+    const email = username.trim()
+    if (!email || isResending) return
+    setIsResending(true)
+    try {
+      const res = await fetch('/api/hub/account/resend-verification', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        setErrorMessage(null)
+        setErrorAction(null)
+        setSuccessMessage(data?.message ?? '若该邮箱已注册且未验证，验证邮件已发送')
+      } else {
+        setErrorMessage(data?.error ?? '重新发送失败，请稍后重试')
+      }
+    } catch {
+      setErrorMessage('网络异常，重新发送失败，请稍后重试')
+    } finally {
+      setIsResending(false)
+    }
+  }
 
   // 2. GitHub OAuth 登录
   const handleGithubSignIn = async () => {
@@ -124,7 +173,7 @@ function SignInContent() {
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
-      <h1 className="sr-only">登录管理后台</h1>
+      <h1 className="sr-only">登录山羊胡</h1>
       {/* 左侧品牌展示 */}
       <div className="relative hidden h-full flex-col bg-muted p-10 text-white dark:border-r lg:flex select-none">
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />
@@ -150,10 +199,10 @@ function SignInContent() {
         <div className="relative z-20 my-auto max-w-md space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/20 border border-primary/30 text-primary text-xs font-medium">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>安全管理控制台</span>
+            <span>账号安全登录</span>
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight text-zinc-100">
-            统一导航架构与中枢管理
+            收藏、同步与个性化推荐
           </h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
             {brandCopy}
@@ -183,17 +232,17 @@ function SignInContent() {
                 className="object-cover w-full h-full"
               />
             </div>
-            <span className="text-xl font-bold tracking-tight">山羊胡管理后台</span>
+            <span className="text-xl font-bold tracking-tight">山羊胡</span>
           </div>
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
               {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，登录页此前无 h1 */}
               <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">
-                登录管理后台
+                登录山羊胡
               </h1>
               <CardDescription className="text-center text-xs sm:text-sm">
-                请验证管理员凭证以访问系统控制台
+                输入账号和密码继续
               </CardDescription>
             </CardHeader>
 
@@ -201,7 +250,27 @@ function SignInContent() {
               {errorMessage && (
                 <div className="flex items-start gap-2.5 p-3 rounded-lg bg-destructive/15 border border-destructive/30 text-destructive-text text-xs leading-snug animate-in fade-in">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div className="flex-1">{errorMessage}</div>
+                  <div className="flex-1">
+                    {errorMessage}
+                    {errorAction === 'resend-verification' && (
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={isResending}
+                        className="mt-2 block min-h-11 rounded-md border border-destructive/40 px-3 text-xs font-medium hover:bg-destructive/15 disabled:opacity-60"
+                      >
+                        {isResending ? '发送中...' : '重新发送验证邮件'}
+                      </button>
+                    )}
+                    {errorAction === 'forgot-password' && (
+                      <Link
+                        href="/auth/forgot-password"
+                        className="mt-2 inline-flex min-h-11 items-center rounded-md border border-destructive/40 px-3 text-xs font-medium hover:bg-destructive/15"
+                      >
+                        去忘记密码重置
+                      </Link>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -218,7 +287,7 @@ function SignInContent() {
                 <TabsList className={`grid w-full ${tabsGridClass} mb-4`}>
                   <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
-                    管理员密码
+                    账号密码
                   </TabsTrigger>
                   {hasGithub && (
                     <TabsTrigger value="github" className="min-h-11 text-xs">
@@ -228,18 +297,20 @@ function SignInContent() {
                   )}
                 </TabsList>
 
-                {/* 密码/Token 登录面板 */}
+                {/* 邮箱密码登录面板 */}
                 <TabsContent value="credentials" className="space-y-3 mt-0">
                   <form onSubmit={handleCredentialsSignIn} className="space-y-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="username" className="text-xs font-medium flex items-center gap-1.5">
                         <User className="w-3.5 h-3.5 text-muted-foreground" />
-                        管理员邮箱
+                        邮箱
                       </Label>
                       <Input
                         id="username"
-                        type="text"
-                        placeholder="admin@example.com"
+                        type="email"
+                        placeholder="输入注册邮箱"
+                        required
+                        autoComplete="email"
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         disabled={isLoading}
@@ -251,16 +322,18 @@ function SignInContent() {
                       <div className="flex items-center justify-between">
                         <Label htmlFor="password" className="text-xs font-medium flex items-center gap-1.5">
                           <Lock className="w-3.5 h-3.5 text-muted-foreground" />
-                          登录密码
+                          密码
                         </Label>
                         <span className="text-[11px] text-muted-foreground">
-                          凭证管理员登录
+                          管理员账号同样在此登录
                         </span>
                       </div>
                       <Input
                         id="password"
                         type="password"
-                        placeholder="输入管理口令"
+                        placeholder="输入密码"
+                        required
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         disabled={isLoading}
@@ -294,7 +367,7 @@ function SignInContent() {
                   <TabsContent value="github" className="space-y-3 mt-0">
                     <div className="space-y-3">
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        使用经系统授权的 GitHub 账号快速登录，登录后将校验是否命中管理员白名单。
+                        使用 GitHub 账号快速登录。管理员权限会在进入后台时按白名单校验。
                       </p>
                       <Button
                         onClick={handleGithubSignIn}
@@ -322,7 +395,7 @@ function SignInContent() {
             <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50 text-center">
               <div className="flex items-center justify-center gap-3">
                 <Link
-                  href="/auth/signup"
+                  href={`/auth/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`}
                   className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
                 >
                   注册新账号

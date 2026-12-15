@@ -35,3 +35,4 @@ function formatTenths(tenths: number): string {
   const frac = tenths % 10
   return frac === 0 ? String(whole) : `${whole}.${frac}`
 }
+

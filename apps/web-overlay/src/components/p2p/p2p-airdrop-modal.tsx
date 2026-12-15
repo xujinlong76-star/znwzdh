@@ -59,6 +59,8 @@ import {
   type NoticeTone,
   type TransferableTheme,
 } from '@/lib/p2p/airdrop-transfer'
+import { readRaw, readRawOrThrow, removeRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 interface P2PAirDropModalProps {
   open: boolean
@@ -79,7 +81,7 @@ const DIY_LAYOUT_STORAGE_KEY = 'navhub:home-diy-layout:v1'
 function readLocalInventory(): LocalBookmarkInventory {
   if (typeof window === 'undefined') return buildLocalBookmarkInventory(null)
   try {
-    return buildLocalBookmarkInventory(localStorage.getItem(FAVORITES_STORAGE_KEY))
+    return buildLocalBookmarkInventory(readRawOrThrow(FAVORITES_STORAGE_KEY))
   } catch {
     // 存储本身不可用（隐私模式／配额）：按「条数未知」处理，不能伪造成「你没有收藏」
     return corruptInventory(true)
@@ -114,10 +116,10 @@ export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
 
     let storedId: string | null = null
     try {
-      storedId = localStorage.getItem('navhub_p2p_device_id')
+      storedId = readRaw('navhub_p2p_device_id')
       if (!storedId) {
         storedId = 'dev_' + Math.random().toString(36).substring(2, 9)
-        localStorage.setItem('navhub_p2p_device_id', storedId)
+        writeRawOrThrow('navhub_p2p_device_id', storedId)
       }
     } catch {
       /* 容错：无痕模式或存储配额耗尽时使用内存临时 ID */
@@ -248,8 +250,8 @@ export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
     let currentTheme = 'system'
     let diyConfigRaw: string | null = null
     try {
-      currentTheme = localStorage.getItem('theme') || 'system'
-      diyConfigRaw = localStorage.getItem(DIY_LAYOUT_STORAGE_KEY)
+      currentTheme = readRaw('theme') || 'system'
+      diyConfigRaw = readRaw(DIY_LAYOUT_STORAGE_KEY)
     } catch {
       // 读不到就按「没有」处理，后面的台账会如实说明少了什么
     }
@@ -314,8 +316,8 @@ export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
       if (!local.unavailableRaw) {
         // 把坏数据挪进隔离键（与 useFavorites 同一形状），键还在、数据还在，可事后备份
         try {
-          const rawNow = localStorage.getItem(FAVORITES_STORAGE_KEY)
-          if (rawNow !== null) localStorage.setItem(corruptBackupKey(Date.now()), rawNow)
+          const rawNow = readRaw(FAVORITES_STORAGE_KEY)
+          if (rawNow !== null) writeRaw(corruptBackupKey(Date.now()), rawNow)
         } catch {
           // 隔离也写不进去：只能如实告诉用户数据仍在原键里
         }
@@ -339,7 +341,7 @@ export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
 
     let rawBefore: string | null = null
     try {
-      rawBefore = localStorage.getItem(FAVORITES_STORAGE_KEY)
+      rawBefore = readRaw(FAVORITES_STORAGE_KEY)
     } catch {
       // 读不到原值：写失败时无法回滚，下面按「状态未知」处理
     }
@@ -357,7 +359,7 @@ export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
       const candidate = mergeBookmarkLists(local.ledger.items, incomingBookmarks)
       if (candidate.added > 0) {
         try {
-          localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(candidate.next))
+          writeRawOrThrow(FAVORITES_STORAGE_KEY, JSON.stringify(candidate.next))
           merge = candidate
           setInventory(buildLocalBookmarkInventory(JSON.stringify(candidate.next)))
           window.dispatchEvent(new Event('storage'))
@@ -365,8 +367,10 @@ export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
           writeFailed = true
           try {
             // 写坏就地回滚：宁可保留合并前的列表，也不留下半截结果
-            if (rawBefore === null) localStorage.removeItem(FAVORITES_STORAGE_KEY)
-            else localStorage.setItem(FAVORITES_STORAGE_KEY, rawBefore)
+            if (rawBefore === null) {
+              if (!removeRaw(FAVORITES_STORAGE_KEY)) throw new Error('回滚删除失败')
+            }
+            else writeRawOrThrow(FAVORITES_STORAGE_KEY, rawBefore)
           } catch {
             rollbackFailed = true
             setInventory(corruptInventory())
@@ -393,7 +397,7 @@ export function P2PAirDropModal({ open, onOpenChange }: P2PAirDropModalProps) {
         if (parsed) {
           if (parsedDiy && typeof parsedDiy === 'object' && !Array.isArray(parsedDiy)) {
             try {
-              localStorage.setItem(DIY_LAYOUT_STORAGE_KEY, JSON.stringify(parsedDiy))
+              writeRawOrThrow(DIY_LAYOUT_STORAGE_KEY, JSON.stringify(parsedDiy))
               diyApplied = true
             } catch {
               // 解析得出来却写不进去：这是存储问题，不能报成「排版内容不合法」

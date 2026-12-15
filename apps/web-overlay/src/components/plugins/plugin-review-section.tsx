@@ -1,17 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import {
-  fetchPluginReviews,
-  markPluginReviewHelpful,
-  replyPluginReview,
-  reportPluginReview,
-  submitPluginReview,
-  deletePluginReview,
-  PLUGIN_REVIEW_SORTS,
-  type HubPluginReviewsResponse,
-  type PluginReviewSort,
-} from '@/lib/navhub-api'
+import { fetchPluginReviews, markPluginReviewHelpful, replyPluginReview, reportPluginReview, submitPluginReview, deletePluginReview, PLUGIN_REVIEW_SORTS, type HubPluginReviewsResponse, type PluginReviewSort } from '@/lib/navhub-api/plugins';
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'

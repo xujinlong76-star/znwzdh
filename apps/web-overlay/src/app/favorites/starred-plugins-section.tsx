@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, RefreshCw, Star } from 'lucide-react'
-import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api'
+import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
 
 /** 星标列表入口：插件市场只看已星标（与 /me/plugins 的星标卡同款地址） */

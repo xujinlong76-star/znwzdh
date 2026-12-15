@@ -9,19 +9,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import {
-  addFavorite,
-  listFavorites,
-  removeFavorite,
-  syncFavoritesBatch,
-  type FavoriteSyncOp,
-  type HubFavorite,
-  type HubFavoriteFolder,
-  type HubFavoriteSyncItem,
-  type HubFavoritesSyncPayload,
-} from '@/lib/navhub-api'
+import { addFavorite, listFavorites, removeFavorite, syncFavoritesBatch, type FavoriteSyncOp, type HubFavorite, type HubFavoriteFolder, type HubFavoriteSyncItem, type HubFavoritesSyncPayload } from '@/lib/navhub-api/favorites'
 import { describeDegrade } from '@/lib/degrade'
-import { recordGrowthEvent } from '@/lib/growth-lazy'
 import {
   mergeCloudFavorites,
   mergeCloudRows,
@@ -86,6 +75,8 @@ import {
   type TrashedFavorite,
   type TrashSource,
 } from '@/lib/favorites-trash'
+import { onStorageChange, readRaw, readRawOrThrow, removeRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 const KEY = FAVORITES_STORAGE_KEY
 
@@ -113,17 +104,17 @@ export interface LocalFavorite {
   /**
    * 上次从「重温」入口打开的时间（本机私有，见 lib/resurface）。
    * 只由 recordOpened 写：不置脏、不推云端——同步 ops 只带
-   * folderId/note/tags，打开时间不是收藏内容；云端合并（mergeCloudFavorites /
+   * folderId/note/tags/quicklink 对，打开时间不是收藏内容；云端合并（mergeCloudFavorites /
    * applyFavoriteDelta）都从本地缓存 spread 保留它，同步不会把它洗掉。
    */
   lastOpenedAt?: number
   /**
-   * 参数化快捷链接（Quicklink，v1 本地 only）：
+   * 参数化快捷链接（Quicklink）：
    * quickPrefix 是归一后的前缀（小写、不含 `!`，如 gh），templateUrl 是
    * 含恰好一个 `{q}` 的绝对 http(s) URL。href 保持站点本身地址，
    * 不要把模板塞进 href。判定：templateUrl 存在当且仅当是 quicklink。
-   * 云端同步不带这两个字段（FavoriteSyncOp 与服务端 zod 只有
-   * siteId/folderId/note/tags），换设备会丢模板——已定，Phase 2 再做。
+   * 已进云端同步契约（favorites.quick_prefix/template_url 成对落库，
+   * FavoriteSyncOp 与服务端校验同口径）：换设备登录后模板跟收藏一起回来。
    */
   quickPrefix?: string
   templateUrl?: string
@@ -143,11 +134,18 @@ export interface LocalFavorite {
  * 以前的 `catch { return [] }` 让「存储坏了」和「还没收藏过」看起来一模一样，
  * 紧接着任何一次写入就会把用户的收藏覆盖成一条新记录。
  */
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
 function loadLocal(): { items: LocalFavorite[]; blocked: string | null } {
   if (typeof window === 'undefined') return { items: [], blocked: null }
   let raw: string | null
   try {
-    raw = window.localStorage.getItem(KEY)
+    raw = readRawOrThrow(KEY)
   } catch {
     // 连读都不让读（隐私模式 / 权限被拒）：同样不能拿空列表去覆盖，
     // 但要说清楚是「存储不可用」，而不是「数据损坏」
@@ -163,7 +161,7 @@ function loadLocal(): { items: LocalFavorite[]; blocked: string | null } {
 // 写收藏到 localStorage；写失败返回 false，让调用方按“未落盘”处理
 function saveLocal(items: LocalFavorite[]): boolean {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(items))
+    writeRawOrThrow(KEY, JSON.stringify(items))
     return true
   } catch {
     // 存储满 / 隐私模式：内存态仍然有效，刷新丢失。
@@ -276,7 +274,7 @@ export interface FavoritesApi {
   /** 删除收藏夹后批量置空 folderId（一次持久化 + 一次脏标记，T16） */
   clearFolderForItems: (siteIds: string[]) => boolean
   /** 登录同步成功后用云端列表整体替换本地（云端是事实源，避免删除被本地缓存复活） */
-  replaceAll: (items: LocalFavorite[]) => boolean
+  replaceAll: (items: LocalFavorite[], opts?: { preserveDirty?: boolean }) => boolean
   /**
    * 清空全部收藏：进撤销条 + 回收站（D7：清空保留两步按钮确认，但确认后
    * 同样进撤销条 + 回收站）。账号删除时传 { pushUndo: false }（云端已
@@ -367,7 +365,7 @@ function ensureFavoritesInitialized(): void {
     favoritesGlobalListenersBound = true
     const refresh = () => applyLocalFavorites(loadLocal())
     window.addEventListener('navhub_workbench_updated', refresh)
-    window.addEventListener('storage', refresh)
+    onStorageChange(refresh)
   }
 }
 
@@ -462,7 +460,6 @@ export async function toggleFavoriteSite(
   const next = [fresh, ...current]
   applyLocalFavorites({ items: next, blocked: sharedBlocked })
   if (!saveLocal(next)) return existed
-  recordGrowthEvent('favorite_add', { siteId: site.siteId })
   markDirty([site.siteId])
   const identity = getIdentity()
   if (identity) {
@@ -499,13 +496,13 @@ const RESTORE_AT_KEY = 'navhub.favorites.restore-at.v1'
 export function readRestoreAtOverrides(): Record<string, number> {
   try {
     if (typeof window === 'undefined') return {}
-    const raw = window.localStorage.getItem(RESTORE_AT_KEY)
+    const raw = readRaw(RESTORE_AT_KEY)
     if (!raw) return {}
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object') return {}
     const out: Record<string, number> = {}
     for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = v
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) setOwnRecordValue(out, k, v)
     }
     return out
   } catch {
@@ -517,8 +514,8 @@ export function readRestoreAtOverrides(): Record<string, number> {
 function writeRestoreAtOverrides(next: Record<string, number>): void {
   try {
     if (typeof window === 'undefined') return
-    if (Object.keys(next).length === 0) window.localStorage.removeItem(RESTORE_AT_KEY)
-    else window.localStorage.setItem(RESTORE_AT_KEY, JSON.stringify(next))
+    if (Object.keys(next).length === 0) removeRaw(RESTORE_AT_KEY)
+    else writeRaw(RESTORE_AT_KEY, JSON.stringify(next))
   } catch {
     // 写不进去只影响「撤销后同步的 LWW 胜负」，本次会话内存态仍可用——
     // 内存态没有第二份，所以这里不留内存后备：失败即按无覆盖处理，
@@ -530,7 +527,7 @@ function writeRestoreAtOverrides(next: Record<string, number>): void {
 function setRestoreAt(siteIds: string[], at: number): void {
   if (siteIds.length === 0) return
   const next = readRestoreAtOverrides()
-  for (const id of siteIds) next[id] = at
+  for (const id of siteIds) setOwnRecordValue(next, id, at)
   writeRestoreAtOverrides(next)
 }
 
@@ -540,7 +537,7 @@ function clearRestoreAt(siteIds: string[]): void {
   const next = readRestoreAtOverrides()
   let changed = false
   for (const id of siteIds) {
-    if (id in next) {
+    if (Object.hasOwn(next, id)) {
       delete next[id]
       changed = true
     }
@@ -551,7 +548,7 @@ function clearRestoreAt(siteIds: string[]): void {
 /** 仅供测试隔离（生产代码不要调用） */
 export function __resetRestoreAtForTests(): void {
   try {
-    if (typeof window !== 'undefined') window.localStorage.removeItem(RESTORE_AT_KEY)
+    if (typeof window !== 'undefined') removeRaw(RESTORE_AT_KEY)
   } catch {
     // 忽略
   }
@@ -565,6 +562,28 @@ function persistLocalFavorites(next: LocalFavorite[]): boolean {
   if (sharedBlocked) return false
   applyLocalFavorites({ items: next, blocked: sharedBlocked })
   return saveLocal(next)
+}
+
+/**
+ * 同步结果落地：把 syncFavoritesToCloud 算好的 nextItems 写回本地。
+ *
+ * 绝不能顺手 clearDirty()：同步内已按 appliedIds 精确清掉已确认的脏键，
+ * 剩下的脏键是被 LWW 跳过待重推的、或同步在途用户新改的——全清会让
+ * 这些改动永久丢失重试。落地时把当前脏行合并进快照（同 id 以本地脏行
+ * 为准、快照外脏行补回），在途新增/改备注不被同步开始时的快照抹掉。
+ */
+export function applySyncNextItems(nextItems: LocalFavorite[]): boolean {
+  ensureFavoritesInitialized()
+  const dirty = readDirty()
+  if (dirty.size === 0) return persistLocalFavorites(nextItems)
+  const dirtyLocal = sharedFavorites.filter((i) => dirty.has(i.siteId))
+  const dirtyById = new Map(dirtyLocal.map((i) => [i.siteId, i]))
+  const merged = nextItems.map((i) => dirtyById.get(i.siteId) ?? i)
+  const present = new Set(merged.map((i) => i.siteId))
+  for (const item of dirtyLocal) {
+    if (!present.has(item.siteId)) merged.push(item)
+  }
+  return persistLocalFavorites(merged)
 }
 
 /**
@@ -625,8 +644,8 @@ export function __resetFavoritesForTests(): void {
   memoryDirty = null
   try {
     if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(DIRTY_KEY)
-      window.localStorage.removeItem(RESTORE_AT_KEY)
+      removeRaw(DIRTY_KEY)
+      removeRaw(RESTORE_AT_KEY)
     }
   } catch {
     // 忽略
@@ -864,10 +883,11 @@ export function applyMetaUpdate(
         merged.tags = seen.size > 0 ? [...seen] : undefined
       }
     }
-    // 快捷链接（v1 本地 only，不推云端）：null = 清除；前缀写入即归一
+    // 快捷链接（已进云端同步，成对）：null = 清除；前缀写入即归一
     // （trim → 去首个 `!` → 小写），与 validateQuicklink 同口径。
     // 模板合法性不在这里拦：录入 UI（/favorites）与 importJson 在写入前
-    // 已校验，quicklinkFromFavorite 在读取时还会再验一次。
+    // 已校验，quicklinkFromFavorite 在读取时还会再验一次；服务端落库
+    // 时还会收敛非法对（normalizeQuicklinkPair）。
     if (patch.quickPrefix !== undefined) {
       const normalized = patch.quickPrefix == null ? '' : normalizeQuicklinkPrefix(patch.quickPrefix)
       merged.quickPrefix = normalized || undefined
@@ -876,9 +896,16 @@ export function applyMetaUpdate(
       const template = patch.templateUrl == null ? '' : patch.templateUrl.trim()
       merged.templateUrl = template || undefined
     }
-    // U-371：同步字段（夹子/备注/标签）变了 = 内容改动，记更新时刻，
-    // 同步 op 的 at 用它。quicklink 是本机私有、不推云端，不记。
-    if (patch.folderId !== undefined || patch.note !== undefined || patch.tags !== undefined) {
+    // U-371：同步字段（夹子/备注/标签/Quicklinks 对）变了 = 内容改动，记更新
+    // 时刻，同步 op 的 at 用它。quicklink 已进同步契约，改它同样记——否则
+    // LWW 会把这次改动当旧事件吞掉，另一台设备永远拿不到新模板。
+    if (
+      patch.folderId !== undefined ||
+      patch.note !== undefined ||
+      patch.tags !== undefined ||
+      patch.quickPrefix !== undefined ||
+      patch.templateUrl !== undefined
+    ) {
       merged.updatedAt = Date.now()
     }
     return merged
@@ -1023,10 +1050,10 @@ export function useFavorites(): FavoritesApi {
     ensureFavoritesInitialized()
     setReady(true)
     const refreshTrash = () => setTrashVersion((v) => v + 1)
-    window.addEventListener('storage', refreshTrash)
+    const offStorageChange = onStorageChange(refreshTrash)
     window.addEventListener('navhub_trash_updated', refreshTrash)
     return () => {
-      window.removeEventListener('storage', refreshTrash)
+      offStorageChange()
       window.removeEventListener('navhub_trash_updated', refreshTrash)
     }
   }, [])
@@ -1047,13 +1074,13 @@ export function useFavorites(): FavoritesApi {
   const resetLocal = useCallback((): { backedUp: boolean } => {
     let backedUp = false
     try {
-      const raw = window.localStorage.getItem(KEY)
+      const raw = readRaw(KEY)
       if (raw) {
         const backupKey = corruptBackupKey(Date.now())
-        window.localStorage.setItem(backupKey, raw)
+        writeRawOrThrow(backupKey, raw)
         // 回读比对：setItem 在配额满时会抛（或静默失败），只按“调用过了”就宣称已备份，
         // 就是替用户把一个找不回数据的决定说成安全的。
-        backedUp = window.localStorage.getItem(backupKey) === raw
+        backedUp = readRaw(backupKey) === raw
       } else {
         // 本来就没有原文（存储里是空的）：没什么可备份的，重置依然是安全的
         backedUp = true
@@ -1065,7 +1092,7 @@ export function useFavorites(): FavoritesApi {
     // 开始，被清空的那段云端数据永远拉不回来（重拉全量是幂等的）。
     try {
       const identity = getIdentity()
-      if (identity) window.localStorage.removeItem(SYNC_CURSOR_PREFIX + identity)
+      if (identity) removeRaw(SYNC_CURSOR_PREFIX + identity)
     } catch {
       // 清不掉游标不阻断重置；下次成功同步时会被新版本覆盖
     }
@@ -1113,9 +1140,6 @@ export function useFavorites(): FavoritesApi {
     const next = [fresh, ...current]
     // 写不进去就返回未改变的状态：调用方据此提示，界面不会出现「点了但没变化」
     if (!persist(next)) return existed
-
-    // 真的新增收藏时记一次成长经验（取消收藏不记）；siteId 进收藏净增锁，同站终身只给 1 次
-    recordGrowthEvent('favorite_add', { siteId: site.siteId })
 
     // 新增与取消都是待推变更：新增在本地列表里（同步推 add），
     // 取消后已不在本地列表（同步推 remove）——同一条置脏路径覆盖两种 op
@@ -1351,10 +1375,11 @@ export function useFavorites(): FavoritesApi {
     return ok
   }, [persist])
 
-  const replaceAll = useCallback((next: LocalFavorite[]) => {
-    // replaceAll 的入参来自云端同步结果（或用户显式整体替换）：本地整体已被
-    // 「云端版本」取代，不存在待云端确认的变更——清空全部脏标记，
-    // 否则下次同步会把刚确认的内容原样推回去（LWW 虽会跳过，但 ops 白跑）
+  const replaceAll = useCallback((next: LocalFavorite[], opts?: { preserveDirty?: boolean }) => {
+    // 同步落地必须 preserveDirty：已确认的脏键同步内已精确清除，剩余脏键
+    // 是 skipped 待重推或在途新改动，全清会永久丢失（见 applySyncNextItems）。
+    // 用户显式整体替换（非同步路径）才清全部脏标记。
+    if (opts?.preserveDirty) return applySyncNextItems(next)
     const ok = persist(next)
     if (ok) clearDirty()
     return ok
@@ -1639,7 +1664,7 @@ export interface FavoritesSyncStatus {
 // 写最近一次云端同步状态到 localStorage，供同步提示条读取
 function writeSyncStatus(status: FavoritesSyncStatus): void {
   try {
-    window.localStorage.setItem(SYNC_STATUS_KEY, JSON.stringify(status))
+    writeRaw(SYNC_STATUS_KEY, JSON.stringify(status))
   } catch {
     // 写不进状态只是少一行提示，不影响同步本身
   }
@@ -1652,7 +1677,7 @@ function writeSyncStatus(status: FavoritesSyncStatus): void {
  */
 export function readSyncStatus(): FavoritesSyncStatus | null {
   try {
-    const raw = window.localStorage.getItem(SYNC_STATUS_KEY)
+    const raw = readRaw(SYNC_STATUS_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<FavoritesSyncStatus>
     return {
@@ -1690,7 +1715,7 @@ function readDirty(): Set<string> {
   if (memoryDirty) return memoryDirty
   let ids: string[] = []
   try {
-    const raw = window.localStorage.getItem(DIRTY_KEY)
+    const raw = readRaw(DIRTY_KEY)
     if (raw) {
       const parsed: unknown = JSON.parse(raw)
       if (Array.isArray(parsed)) ids = parsed.filter((x): x is string => typeof x === 'string')
@@ -1708,7 +1733,7 @@ function readDirty(): Set<string> {
 function writeDirty(ids: Set<string>): void {
   memoryDirty = new Set(ids)
   try {
-    window.localStorage.setItem(DIRTY_KEY, JSON.stringify([...memoryDirty]))
+    writeRaw(DIRTY_KEY, JSON.stringify([...memoryDirty]))
   } catch {
     // 配额满 / 隐私模式：内存态仍然生效（本次会话内的同步逻辑照常工作），
     // 刷新后标记丢失——代价是下次多推几条全量，不会推错
@@ -1719,7 +1744,7 @@ function writeDirty(ids: Set<string>): void {
 /** 脏键是否曾被写过（一次性迁移判定：从未写过 = 机制上线前的存量本地收藏） */
 function dirtyKeyEverWritten(): boolean {
   try {
-    return window.localStorage.getItem(DIRTY_KEY) !== null
+    return readRaw(DIRTY_KEY) !== null
   } catch {
     // 读不到就当写过：不触发全量迁移（存储不可用时同步本来也走不远）
     return true
@@ -1774,7 +1799,7 @@ async function syncBatchWithRetry(
 // 读云端同步游标；读不到按 0（全量）处理，宁可多拉一次也不跳过增量
 function readSyncCursor(identity: string): number {
   try {
-    const raw = window.localStorage.getItem(SYNC_CURSOR_PREFIX + identity)
+    const raw = readRaw(SYNC_CURSOR_PREFIX + identity)
     const n = Number(raw)
     return Number.isFinite(n) && n > 0 ? n : 0
   } catch {
@@ -1787,7 +1812,7 @@ function readSyncCursor(identity: string): number {
 function writeSyncCursor(identity: string, version: number): void {
   if (!(version > 0)) return
   try {
-    window.localStorage.setItem(SYNC_CURSOR_PREFIX + identity, String(version))
+    writeRaw(SYNC_CURSOR_PREFIX + identity, String(version))
   } catch {
     // 写不进游标不影响本次结果，只是下次仍走全量（全量是幂等的）
   }
@@ -1795,8 +1820,9 @@ function writeSyncCursor(identity: string, version: number): void {
 
 /**
  * 把本地行转成云端行形态，供同批重复 delta 合并时复用 mergeCloudRows。
- * 本地 only 字段（quickPrefix/templateUrl/分流/lastOpenedAt）不在云端行里，
- * 合并时由 mergeCloudRows 的 cached spread 保留。
+ * 本地 only 字段（分流/lastOpenedAt）不在云端行里，
+ * 合并时由 mergeCloudRows 的 cached spread 保留；quicklink 对已进云端行，
+ * 按对裁决（胜者对优先，见 mergeCloudRows）。
  * site 故意写 null：本地快照只是展示回退（已由 cached 参数兜底），不能冒充
  * 云端站点快照去抢展示字段——否则上一个 delta 的旧站快照会压住本行的新站快照。
  * updatedAt 故意不带（S3，2026-12-01 17:22 轮）：本地行的 updatedAt 是本机
@@ -1812,6 +1838,8 @@ function toCloudRow(item: LocalFavorite): CloudFavoriteLike {
     folderId: item.folderId ?? null,
     note: item.note ?? null,
     tags: item.tags ?? null,
+    quickPrefix: item.quickPrefix ?? null,
+    templateUrl: item.templateUrl ?? null,
     createdAt: item.createdAt,
     site: null,
   }
@@ -1905,6 +1933,20 @@ export function applyFavoriteDelta(
       description: remote.site?.description ?? cached?.description,
       note: remote.note ?? undefined,
       tags: remote.tags ?? undefined,
+      // Quicklinks 对（云端权威）：整键缺席 = 旧服务端未带，保留本地对；
+      // null = 已清除；半对按无对处理（quicklinkFromFavorite 读时还会再验）。
+      quickPrefix:
+        remote.quickPrefix === undefined && remote.templateUrl === undefined
+          ? cached?.quickPrefix
+          : remote.quickPrefix && remote.templateUrl
+            ? remote.quickPrefix
+            : undefined,
+      templateUrl:
+        remote.quickPrefix === undefined && remote.templateUrl === undefined
+          ? cached?.templateUrl
+          : remote.quickPrefix && remote.templateUrl
+            ? remote.templateUrl
+            : undefined,
       folderId: remote.folderId,
       createdAt: remote.createdAt || cached?.createdAt || Date.now(),
       // U-371：云端行的更新时刻带回本地（增量覆盖后它就是本条的水位）；
@@ -2100,6 +2142,9 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
         folderId: f.folderId ?? null,
         note: f.note && f.note.length > 200 ? f.note.slice(0, 200) : f.note ?? null,
         tags: f.tags ?? null,
+        // Quicklinks 对随 add 全量覆盖（合并行已按对填空，半对由服务端收敛）
+        quickPrefix: f.quickPrefix ?? null,
+        templateUrl: f.templateUrl ?? null,
         // U-371：at 取真正的 updatedAt（最后改动时间），不再拿 createdAt 当 at——
         // 离线改备注后 createdAt 仍是收藏当天，LWW 会把这次改动当旧事件跳过。
         // 撤销覆盖仍优先（见上）；老数据没有 updatedAt 时回退 createdAt。

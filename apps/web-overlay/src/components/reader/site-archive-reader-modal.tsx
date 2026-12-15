@@ -14,7 +14,10 @@ import { useState, useEffect, useCallback } from 'react'
 import { safeHref } from '@/lib/safe-url'
 // 注意：净化模块必须动态 import（见 @/lib/sanitize-client 头注释），
 // 这里不静态引入任何 sanitize 入口，否则 jsdom 会回到详情页首屏。
-import {
+import { getIdentity } from '@/lib/identity'
+import { reportClick } from '@/lib/navhub-api/search'
+import { recordOfflineVisit } from '@/lib/offline-recent'
+import { buildExportableArchiveHtml } from '@/lib/sanitize'import {
   BookOpen,
   Download,
   Copy,
@@ -26,16 +29,14 @@ import {
   ShieldCheck,
   Check,
 } from 'lucide-react'
-import {
-  fetchSiteArchive,
-  createSiteArchive,
-  type SiteOfflineArchive,
-} from '@/lib/navhub-api'
+import { fetchSiteArchive, createSiteArchive, type SiteOfflineArchive } from '@/lib/navhub-api/health'
 import { Button } from '@/registry/new-york/ui/button'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { copyText } from '@/lib/clipboard'
+import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+
 
 interface SiteArchiveReaderModalProps {
   site: {
@@ -92,7 +93,7 @@ export function SiteArchiveReaderModal({
           setArchive(res.archive)
           try {
             if (typeof window !== 'undefined') {
-              localStorage.setItem(`navhub:archive:${site.id}`, JSON.stringify(res.archive))
+              writeRawOrThrow(`navhub:archive:${site.id}`, JSON.stringify(res.archive))
             }
           } catch {
             // ignore storage quota
@@ -107,7 +108,7 @@ export function SiteArchiveReaderModal({
         // 尝试从本地离线缓存恢复
         let cached: string | null = null
         try {
-          cached = typeof window !== 'undefined' ? localStorage.getItem(`navhub:archive:${site.id}`) : null
+          cached = typeof window !== 'undefined' ? readRaw(`navhub:archive:${site.id}`) : null
         } catch {
           // 隐私模式或无权访问本地存储
         }
@@ -406,6 +407,13 @@ export function SiteArchiveReaderModal({
                     href={safeHref(archive.url)}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      // 访问源页面是真实出站（F-N5-4）：site.id 在作用域内，上报
+                      if (safeHref(archive.url, '')) {
+                        recordOfflineVisit({ id: site.id, title: site.title, href: archive.url })
+                        reportClick(site.id, getIdentity())
+                      }
+                    }}
                     className="flex items-center gap-1 hover:underline text-indigo-500"
                   >
                     访问源页面

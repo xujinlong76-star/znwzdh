@@ -152,6 +152,13 @@ export interface PaletteActionEntry {
   id: PaletteActionId
   /** 行标题（随当前状态变，如「切换到深色模式」/「关闭长辈模式」） */
   label: string
+  /**
+   * 匹配用稳定名（不随状态变）：label 随状态变会让拼音键漂移——
+   * 「开启长辈模式」拼音 kaiqizhangbeimoshi 含子串 ai、「关闭…」不含，
+   * 搜 AI 时操作行开启后掉出结果集、计数 -1（2026-12-12 复测 24→23）。
+   * 匹配与拼音键只用 searchName，展示仍用 label。
+   */
+  searchName: string
   /** 一眼能看出的作用：执行后会发生什么 */
   description: string
   /** 匹配用词：中文名 + 常见说法 + 罗马化 + 英文，空格分隔 */
@@ -175,12 +182,14 @@ export function buildPaletteActions(opts: PaletteActionOptions): PaletteActionEn
     {
       id: 'theme',
       label: opts.isDark ? '切换到浅色模式' : '切换到深色模式',
+      searchName: '主题模式',
       description: opts.isDark ? '当前深色，点一下回到浅色' : '当前浅色，点一下进入深色',
       keywords: '主题 深色 浅色 切换主题 换肤 夜间模式 zhuti theme dark light',
     },
     {
       id: 'elder',
       label: opts.elderOn ? '关闭长辈模式' : '开启长辈模式',
+      searchName: '长辈模式',
       description: opts.elderOn
         ? '恢复开启前的字号，期间手动改过的字号会保留'
         : '特大字 + 宽松间距 + 44px 触控目标，关闭后恢复之前的字号',
@@ -189,12 +198,14 @@ export function buildPaletteActions(opts: PaletteActionOptions): PaletteActionEn
     {
       id: 'add-site',
       label: '添加自定义站点',
+      searchName: '添加自定义站点',
       description: '打开录入弹窗，把网址收录进你的专属分类',
       keywords: '添加 添加站点 添加网址 自定义站点 录入网址 tianjia add site',
     },
     {
       id: 'density',
       label: `切换卡片密度（当前：${opts.densityLabel}）`,
+      searchName: '卡片密度',
       description: '紧凑 / 舒适 / 宽松三档循环切换，立即生效',
       keywords: '密度 卡片密度 切换密度 紧凑 舒适 宽松 midu density',
     },
@@ -215,17 +226,17 @@ export function matchPaletteActions(query: string, opts: PaletteActionOptions): 
   const matched = all.filter((action) =>
     matchSuggestionTextWithPinyin(
       q,
-      `${action.label} ${action.description} ${action.keywords}`,
-      getPinyinKeysForTitle(action.label),
+      `${action.searchName} ${action.description} ${action.keywords}`,
+      getPinyinKeysForTitle(action.searchName),
     ),
   )
   // 本地行内部按 §6 总分降序（操作行无 MRU 记录，mruNorm 恒为 0）
   return sortLocalRowsByScore(
     q,
     matched,
-    (a) => ({ name: a.label, keywords: a.keywords, subtitle: a.description }),
+    (a) => ({ name: a.searchName, keywords: a.keywords, subtitle: a.description }),
     () => 0,
-    (a) => getPinyinKeysForTitle(a.label),
+    (a) => getPinyinKeysForTitle(a.searchName),
   )
 }
 
@@ -393,7 +404,7 @@ export const ZERO_RTT_TOOLS: readonly PaletteToolEntry[] = [
     label: 'Curl 转 Fetch',
     description: '填入示例命令，即时生成 Fetch 代码',
     keywords: 'Curl 转 Fetch 请求 代码 curl fetch 工具',
-    sampleQuery: 'curl -X POST https://api.navhub.local/v1/search -d "{\\"q\\":\\"ai\\"}"',
+    sampleQuery: 'curl "https://58q8.com/api/search?q=ai"',
     types: ['curl_to_fetch'],
   },
   {
@@ -620,4 +631,31 @@ export function buildPaletteNavItems(groups: PaletteNavGroups): PaletteNavEntry[
     for (const id of groups.pluginIds) entries.push({ id, kind: 'plugin' })
   }
   return entries
+}
+
+/**
+ * 回车默认目标下标（纯函数，可单测）：有高亮时就是高亮行；无高亮时取
+ * 第一条站内「结果」行——建议行是用来采纳改词的，操作行（长辈模式/主题/
+ * 密度/添加站点）是改状态的动作且靠模糊匹配命中、排在站点结果之前，
+ * 站点/收藏/快捷链接行点击即跳外站，三类都不能当默认回车目标
+ * （2026-12-12 手机端实测：搜「AI」无高亮回车先误开长辈模式，排除
+ * 操作行后又直接跳外站首个结果）。无合格行时返回 -1，调用方回车进
+ * 搜索结果页，与结果未就绪时的早按兜底统一。
+ * @param navItems 键盘可导航项（buildPaletteNavItems 的顺序）
+ * @param activeIndex 当前高亮下标，-1 表示无高亮
+ * @returns 目标下标；-1 表示无合格目标
+ */
+export function resolvePaletteEnterTarget(
+  navItems: readonly PaletteNavEntry[],
+  activeIndex: number,
+): number {
+  if (activeIndex >= 0) return activeIndex
+  return navItems.findIndex(
+    (item) =>
+      item.kind !== 'suggestion' &&
+      item.kind !== 'action' &&
+      item.kind !== 'site' &&
+      item.kind !== 'favorite' &&
+      item.kind !== 'quicklink',
+  )
 }

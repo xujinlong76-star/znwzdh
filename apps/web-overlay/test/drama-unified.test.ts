@@ -137,7 +137,9 @@ describe("榜单派生（只读 chart 既有字段）", () => {
 
 describe("排播派生（只读 schedule 既有字段）", () => {
   it("真实快照：改档 0 / 时间轴 13 部 6 天 / 月份 6 组 / 刚开播 0 / 延期 1", () => {
-    const cal = deriveUnifiedCalendar(SNAPSHOT.items, SNAPSHOT.snapshotDate);
+    // 显式传 today=快照日：测的是快照新鲜时的锚定口径，不随运行日期漂移
+    // （fullscan-1211 后 reference=max(快照日, 今天)，不传会随真实日期变）。
+    const cal = deriveUnifiedCalendar(SNAPSHOT.items, SNAPSHOT.snapshotDate, SNAPSHOT.snapshotDate ?? "2026-11-30");
     expect(cal.rescheduled.length).toBe(0);
     expect(cal.timeline.reduce((n, d) => n + d.items.length, 0)).toBe(13);
     expect(cal.timeline.map((d) => d.date)).toEqual([
@@ -179,9 +181,27 @@ describe("排播派生（只读 schedule 既有字段）", () => {
         schedule: { status: "suspected_live", leftReserveListAt: "2026-11-29" },
       }),
     ];
-    const cal = deriveUnifiedCalendar(items, "2026-11-30");
+    const cal = deriveUnifiedCalendar(items, "2026-11-30", "2026-11-30");
     expect(cal.rescheduled.map((d) => d.title)).toEqual(["改档剧"]);
     expect(cal.justLaunched.map((d) => d.title)).toEqual(["刚开播剧"]);
+  });
+
+  it("快照陈旧时：已过开播日的 upcoming 归刚开播，不冒充待播（fullscan-1211 M1）", () => {
+    const items = [
+      drama({
+        title: "已开播剧",
+        id: "dr_dddddddddd",
+        schedule: { status: "upcoming", releaseDate: "2026-12-05" },
+      }),
+      drama({
+        title: "真待播剧",
+        id: "dr_eeeeeeeeee",
+        schedule: { status: "upcoming", releaseDate: "2026-12-20" },
+      }),
+    ];
+    const cal = deriveUnifiedCalendar(items, "2026-11-30", "2026-12-11");
+    expect(cal.justLaunched.map((d) => d.title)).toEqual(["已开播剧"]);
+    expect(cal.timeline.flatMap((d) => d.items.map((i) => i.title))).toEqual(["真待播剧"]);
   });
 });
 

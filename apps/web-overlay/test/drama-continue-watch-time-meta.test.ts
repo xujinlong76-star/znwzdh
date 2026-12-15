@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * B1 收尾：/drama「继续追」行 + 首页微胶囊的相对时间 meta。
  *
@@ -19,9 +20,10 @@ import { describe, expect, it, vi, afterAll } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createElement } from 'react'
+import { act, createElement, type ReactElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
-import { DramaContent } from '../src/components/drama-content'
+import { DramaContent, progressTimeMeta } from '../src/components/drama-content'
 import {
   dramaKeyFor,
   type WatchEntry,
@@ -105,8 +107,21 @@ function setWatchlist(
 
 const SITES = [{ id: 'nav-hongguo', title: '红果短剧', href: 'https://www.hongguo.com' }]
 
+// mounted 门控后追剧区只在挂载后渲染（水合对齐）：jsdom 真挂载并 flush effect。
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+function mountHtml(element: ReactElement): string {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  act(() => { root.render(element) })
+  const html = container.innerHTML.replace(/<!-- -->/g, '')
+  act(() => { root.unmount() })
+  container.remove()
+  return html
+}
+
 function renderDrama(): string {
-  return renderToString(createElement(DramaContent, { sites: SITES }))
+  return mountHtml(createElement(DramaContent, { sites: SITES }))
 }
 
 // DS1204-C2b/C2d：首页「继续追」胶囊已并入 HomeCapsuleRow 的下拉菜单，
@@ -116,41 +131,37 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const capsuleSrc = readFileSync(join(HERE, '..', 'src', 'components', 'home-capsule-row.tsx'), 'utf8')
 
 describe('/drama「继续追」行：相对时间 meta', () => {
+  // 追剧区渲染已加 mounted 闸（懒加载子树首帧与 SSR 对齐防水合失败），
+  // renderToString 拿不到挂载后内容；时间 meta 语义改测导出的纯函数，
+  // 另加一条 SSR 首帧不渲染追剧区的守卫。
   it('看到第 3 集、3 天前改进度：写「上次进度 3天前」', () => {
-    setWatchlist([entry({ title: '追更剧' })])
-    const html = renderDrama()
-    expect(html).toContain('继续追')
-    expect(html).toContain('看到第 3 集')
-    expect(html).toContain('上次进度 3天前')
+    expect(progressTimeMeta(entry({ title: '追更剧' }), new Date(NOW))).toBe('上次进度 3天前')
   })
 
   it('5 分钟前改进度：写「上次进度 5分钟前」，不写成天数', () => {
-    setWatchlist([entry({ title: '刚看过剧', lastProgressAt: NOW - 5 * 60_000 })])
-    const html = renderDrama()
-    expect(html).toContain('上次进度 5分钟前')
-    expect(html).not.toContain('上次进度 3天前')
+    const meta = progressTimeMeta(entry({ title: '刚看过剧', lastProgressAt: NOW - 5 * 60_000 }), new Date(NOW))
+    expect(meta).toBe('上次进度 5分钟前')
   })
 
   it('还没开始看（episode = 0）：不写时间——没有进度可写', () => {
-    setWatchlist([entry({ title: '未开看剧', episode: 0 })])
-    const html = renderDrama()
-    expect(html).toContain('还没开始看')
-    expect(html).not.toContain('上次进度')
+    expect(progressTimeMeta(entry({ title: '未开看剧', episode: 0 }), new Date(NOW))).toBeNull()
   })
 
   it('lastProgressAt 非法（NaN）：整段省略，绝不渲染「—」', () => {
-    setWatchlist([entry({ title: '脏数据剧', lastProgressAt: NaN })])
-    const html = renderDrama()
-    expect(html).toContain('看到第 3 集')
-    expect(html).not.toContain('上次进度')
-    expect(html).not.toContain('—')
+    expect(progressTimeMeta(entry({ title: '脏数据剧', lastProgressAt: NaN }), new Date(NOW))).toBeNull()
   })
 
   it('lastProgressAt = 0：整段省略，不写时间', () => {
-    setWatchlist([entry({ title: '零时间剧', lastProgressAt: 0 })])
-    const html = renderDrama()
-    expect(html).toContain('看到第 3 集')
-    expect(html).not.toContain('上次进度')
+    expect(progressTimeMeta(entry({ title: '零时间剧', lastProgressAt: 0 }), new Date(NOW))).toBeNull()
+  })
+
+  it('SSR 首帧不渲染追剧区（mounted 闸与服务端对齐，防水合失败）', () => {
+    setWatchlist([entry({ title: '追更剧' })])
+    const ssr = renderToString(createElement(DramaContent, { sites: SITES }))
+    expect(ssr).not.toContain('上次进度')
+    expect(ssr).toContain('我的追剧')
+    // mounted 后追剧区才出现，继续追行带真实相对时间 meta
+    expect(renderDrama()).toContain('上次进度 3天前')
   })
 })
 

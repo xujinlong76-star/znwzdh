@@ -12,6 +12,7 @@ import {
 } from '@/lib/modular/declarative-layout-pack'
 import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useToast } from '@/components/ui/use-toast'
+import { onStorageChange } from '@/lib/browser-storage'
 
 /**
  * 首页「插件精选 · 我的本地布局插件包」轻量直达带：
@@ -37,10 +38,10 @@ export function HomeLocalPacksStrip({ allCategoryIds }: HomeLocalPacksStripProps
     const sync = () => setPacks(loadLocalLayoutPacks())
     sync()
     window.addEventListener(LOCAL_LAYOUT_PACKS_UPDATED_EVENT, sync)
-    window.addEventListener('storage', sync)
+    const offStorageChange = onStorageChange(sync)
     return () => {
       window.removeEventListener(LOCAL_LAYOUT_PACKS_UPDATED_EVENT, sync)
-      window.removeEventListener('storage', sync)
+      offStorageChange()
     }
   }, [])
 

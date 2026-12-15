@@ -15,16 +15,7 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
 import { LlmConfigFields, type LlmFormValue } from './llm-config-form'
 import { getIdentity } from '@/lib/identity'
-import {
-  chatWithUserLlm,
-  deleteUserLlmConfig,
-  fetchUserLlmConfig,
-  saveUserLlmConfig,
-  testUserLlmConfig,
-  type HubAiChatResult,
-  type HubLlmTestResult,
-  type HubUserLlmConfigView,
-} from '@/lib/navhub-api'
+import { chatWithUserLlm, deleteUserLlmConfig, fetchUserLlmConfig, saveUserLlmConfig, testUserLlmConfig, type HubAiChatResult, type HubLlmTestResult, type HubUserLlmConfigView } from '@/lib/navhub-api/ai';
 
 const SOURCE_LABEL: Record<string, string> = {
   db: '管理端配置',
@@ -235,7 +226,7 @@ export function UserLlmConfigCard() {
                 ({view.effective?.model ?? (view.configured ? view.model : view.system.model)})
               </span>
               <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">
-                {SOURCE_LABEL[view.effective?.source ?? (view.configured ? 'user' : view.system.source)] ?? '系统'}
+                {(Object.hasOwn(SOURCE_LABEL, view.effective?.source ?? (view.configured ? 'user' : view.system.source)) ? SOURCE_LABEL[view.effective?.source ?? (view.configured ? 'user' : view.system.source)] : undefined) ?? '系统'}
               </span>
             </Badge>
           )}

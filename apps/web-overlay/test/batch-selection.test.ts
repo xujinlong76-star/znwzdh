@@ -220,7 +220,9 @@ describe("源码守卫：入口真的存在，且默认行为不被改变", () =
     const section = overlaySource("src/components/navigation-category-section.tsx");
     const src = overlaySource("src/components/navigation-content.tsx");
     expect(toolbar).toContain("aria-pressed={selectionMode}");
-    expect(toolbar).toMatch(/onClick=\{(on)?[Tt]oggleSelectMode\}/);
+    // 方案 C（2026-12-12）：多选/全选收进「更多」下拉菜单项，箭头函数接线
+    expect(toolbar).toContain("onClick={() => onToggleSelectMode()}");
+    expect(toolbar).toContain("onClick={() => onSelectAllVisible()}");
     expect(src).toContain("onSelectAll={selectAllVisible}");
     // 分类区块已统一为一个 NavigationCard 调用点（一级分类、二级分类与文件夹
     // 共用 resolveBlockItemNodes 的渲染结果），多选状态在该入口一次性传入。

@@ -15,16 +15,9 @@ import dynamic from 'next/dynamic'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
-import {
-  fetchPluginDetail,
-  fetchPluginAudit,
-  starPlugin,
-  unstarPlugin,
-  createPluginShortLink,
-  trackPluginEvent,
-  type HubPluginItem,
-  type HubPluginAuditReport
-} from '@/lib/navhub-api'
+import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
+import { fetchPluginDetail, starPlugin, unstarPlugin, type HubPluginItem } from '@/lib/navhub-api/plugins';
+import { createPluginShortLink, trackPluginEvent } from '@/lib/navhub-api/governance';
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB_APP_VERSION, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
@@ -35,8 +28,10 @@ import { PluginDetailHeader } from './detail-header'
 const DetailTabPanels = dynamic(() => import('./detail-tab-panels').then((m) => m.DetailTabPanels), {
   ssr: false, loading: () => <div aria-busy="true" className="h-64 rounded-2xl border border-border/40 bg-muted/20"><span className="sr-only">正在加载详情内容</span></div>,
 })
+// 弹窗初始关闭，fallback 必须为 null：可见占位盒会在 chunk 慢/失败时
+// 残留在页底成「正在加载」空盒（2026-12-12 手机端实测），与 board 三弹窗同口径。
 const DetailModals = dynamic(() => import('./detail-modals').then((m) => m.DetailModals), {
-  ssr: false, loading: () => <div aria-busy="true" className="h-64 rounded-2xl border border-border/40 bg-muted/20"><span className="sr-only">正在加载弹窗</span></div>,
+  ssr: false, loading: () => null,
 })
 import { PluginUrlAuditBadge } from '@/components/plugins/plugin-url-audit-badge'
 import { PluginDetailUpdated } from '@/components/plugins/plugin-detail-updated'

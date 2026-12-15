@@ -103,9 +103,14 @@ describe("P2-7：404 页有回插件市场出口", () => {
     expect(link!.icon).toBe("marketplace");
   });
 
-  it("not-found.tsx 的图标映射覆盖 marketplace 键", () => {
-    const src = overlayFile("src/app/not-found.tsx");
+  it("404 视图的图标映射覆盖 marketplace 键", () => {
+    // A-03 v2：视图抽到 components/not-found-view.tsx，框架 404 边界
+    // 渲染它；proxy 存在性闸的真 404 走 lib/not-found-html.ts 自包含
+    // 响应体，恢复链接与本视图共用 recovery-links 数据（下方断言）。
+    const src = overlayFile("src/components/not-found-view.tsx");
     expect(src).toMatch(/\bmarketplace:/);
     expect(src).toContain("RECOVERY_LINKS");
+    expect(overlayFile("src/app/not-found.tsx")).toContain("NotFoundView");
+    expect(overlayFile("src/lib/not-found-html.ts")).toContain("RECOVERY_LINKS");
   });
 });

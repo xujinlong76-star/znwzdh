@@ -66,14 +66,12 @@ import * as screenshotsRepo from "./repository/screenshots.ts";
 import * as tagsRepo from "./repository/tags.ts";
 import * as favoritesRepo from "./repository/favorites.ts";
 import * as watchlistRepo from "./repository/watchlist.ts";
-import * as examFollowsRepo from "./repository/exam-follows.ts";
 import * as hotlistRepo from "./repository/hotlist.ts";
 import * as behaviorRepo from "./repository/behavior.ts";
 import * as siteReportsRepo from "./repository/site-reports.ts";
 import * as crawlSourcesRepo from "./repository/crawl-sources.ts";
 export type { CrawlSourceKind, CrawlSourceRecord } from "./repository/crawl-sources.ts";
 import * as searchCtrRepo from "./repository/search-ctr.ts";
-import * as newsRepo from "./repository/news.ts";
 import * as profilesRepo from "./repository/profiles.ts";
 import * as vaultRepo from "./repository/vault.ts";
 import * as workspaceBlobRepo from "./repository/workspace-blobs.ts";
@@ -84,6 +82,7 @@ import * as notificationsRepo from "./repository/notifications.ts";
 import * as dramaCheckRepo from "./repository/drama-check.ts";
 import * as usersRepo from "./repository/users.ts";
 import * as authTokensRepo from "./repository/auth-tokens.ts";
+import * as searchCtrRepo from "./repository/search-ctr.ts";
 import * as tokensRepo from "./repository/tokens.ts";
 import * as collectionsRepo from "./repository/collections.ts";
 import * as backupPlatformRepo from "./repository/backup-platform.ts";
@@ -282,8 +281,13 @@ export class Repository extends JobsDelegations {
 
   /* ------------------------- 站点 ------------------------- */
 
-  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined} = {}): Promise<Site[]> {
+  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined; includeFacets?: boolean | undefined} = {}): Promise<Site[]> {
     return sitesRepo.listSites(this, filter);
+  }
+
+  /** 重复站点扫描的瘦身取数（四列一条语句，口径与 listSites active 扫描等价），见 sites.ts */
+  async listSiteDuplicateInputs(limit = 1000): Promise<sitesRepo.SiteDuplicateInput[]> {
+    return sitesRepo.listSiteDuplicateInputs(this, limit);
   }
 
   /**
@@ -473,6 +477,10 @@ export class Repository extends JobsDelegations {
 /** 某分面缺失时才补值；已有值不覆盖。 */
   async fillSiteFacetIfAbsent(siteId: string, facetKey: string, facetValue: string): Promise<void> {
     return sitesRepo.fillSiteFacetIfAbsent(this, siteId, facetKey, facetValue);
+  }
+
+  async fillSiteFacetsIfAbsent(siteId: string, facetKey: string, facetValues: string[]): Promise<number> {
+    return sitesRepo.fillSiteFacetsIfAbsent(this, siteId, facetKey, facetValues);
   }
 
 /** 取某站点的全部分面属性。 */
@@ -785,42 +793,6 @@ async savedPluginEmbeddings(filter?: {
     return dashboardRepo.jobsQueueDepth(this);
   }
 
-
-  /* ------------------------- 快讯（SPEC-NEWS §2/§5） ------------------------- */
-
-  /** A 管道：人工撰写，默认 pending 待审 */
-  async insertNewsItem(input: newsRepo.InsertNewsInput): Promise<newsRepo.NewsItem> {
-    return newsRepo.insertNewsItem(this, input);
-  }
-
-  /** C 管道：数据派生，带来源标记且直接 approved */
-  async insertDerivedNewsItem(input: newsRepo.InsertNewsInput & { derivedFrom: string }): Promise<newsRepo.NewsItem> {
-    return newsRepo.insertDerivedNewsItem(this, input);
-  }
-
-  /** C 管道批次幂等写入（W359）：同一 derived_from 已有行则整批跳过，批内按主站点去重 */
-  async insertDerivedNewsBatch(
-    input: { derivedFrom: string; items: newsRepo.InsertNewsInput[]; now?: number },
-  ): Promise<newsRepo.InsertDerivedNewsBatchResult> {
-    return newsRepo.insertDerivedNewsBatch(this, input);
-  }
-
-  async listNewsItems(options: { status?: newsRepo.NewsStatus; limit?: number } = {}): Promise<newsRepo.NewsItem[]> {
-    return newsRepo.listNewsItems(this, options);
-  }
-
-  async getNewsItem(id: string): Promise<newsRepo.NewsItem | null> {
-    return newsRepo.getNewsItem(this, id);
-  }
-
-  /** 审核流：仅待审条目（pending）可迁移至 approved / rejected，返回是否发生真实状态变更 */
-  async reviewNewsItem(
-    id: string,
-    decision: "approved" | "rejected",
-    now = Date.now(),
-  ): Promise<{ changed: boolean; item: newsRepo.NewsItem | null }> {
-    return newsRepo.reviewNewsItem(this, id, decision, now);
-  }
 
   /* ------------------------- 事件与审计 ------------------------- */
 
@@ -1191,7 +1163,7 @@ async savedPluginEmbeddings(filter?: {
     return favoritesRepo.listFavoritesPage(this, userId, query);
   }
 
-  async addFavorite(input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
+  async addFavorite(input: { userId: string; siteId: string; folderId?: string | null; note?: string | null | undefined; tags?: string[] | null | undefined; quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined}): Promise<{ favorite: FavoriteRecord; existed: boolean }> {
     return favoritesRepo.addFavorite(this, input);
   }
 
@@ -1218,7 +1190,7 @@ async savedPluginEmbeddings(filter?: {
   async updateFavorite(
     userId: string,
     siteId: string,
-    patch: { folderId?: string | null | undefined; note?: string | null | undefined},
+    patch: { folderId?: string | null | undefined; note?: string | null | undefined; tags?: string[] | null | undefined; quickPrefix?: string | null | undefined; templateUrl?: string | null | undefined},
   ): Promise<favoritesRepo.FavoriteUpdateResult> {
     return favoritesRepo.updateFavorite(this, userId, siteId, patch);
   }
@@ -1291,27 +1263,6 @@ async savedPluginEmbeddings(filter?: {
 /** 软删某用户的全部追剧条目，返回删除数。 */
   async clearWatchEntries(userId: string): Promise<number> {
     return watchlistRepo.clearWatchEntries(this, userId);
-  }
-
-  /* ------------------------- 考试关注（U-379） ------------------------- */
-
-  async listExamFollows(userId: string) {
-    return examFollowsRepo.listExamFollows(this, userId);
-  }
-
-  /** 增量拉取考试关注：updated_at > since 的行（含墓碑）；page 缺省走旧协议全量，传 page 走 3d 分页。 */
-  async listExamFollowsSince(userId: string, since: number, page?: SyncPageRequest): Promise<examFollowsRepo.ExamFollowSyncSlice> {
-    return examFollowsRepo.listExamFollowsSince(this, userId, since, page);
-  }
-
-  /** 批量应用客户端考试关注 ops（与追剧同一套 LWW + 墓碑协议；3c：回传被钳制的 op 数） */
-  async applyExamFollowOps(userId: string, ops: examFollowsRepo.ExamFollowOp[]): Promise<{ applied: number; version: number; clampedOps: number }> {
-    return examFollowsRepo.applyExamFollowOps(this, userId, ops);
-  }
-
-/** 清空某用户的考试关注（写墓碑），返回删除数。 */
-  async clearExamFollows(userId: string): Promise<number> {
-    return examFollowsRepo.clearExamFollows(this, userId);
   }
 
   /* ------------------------------ 短剧新集检查状态 ------------------------------ */
@@ -1762,6 +1713,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return usersRepo.updateUserPassword(this, userId, newPassword);
   }
 
+  /** 登录态改密：验当前密码后更新并递增版本（C2-F9，勿走 better-auth 原生端点）。 */
+  async changeUserPassword(userId: string, currentPassword: string, newPassword: string) {
+    return usersRepo.changeUserPassword(this, userId, currentPassword, newPassword);
+  }
+
 /** 标用户邮箱已验证，返回是否改到行。 */
   async setUserEmailVerified(userId: string): Promise<boolean> {
     return usersRepo.setUserEmailVerified(this, userId);
@@ -1781,6 +1737,21 @@ async revokeAllSessions(userId: string): Promise<number> {
 /** 判断某用户某用途是否有未过期的认证 token。 */
   async hasActiveAuthToken(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<boolean> {
     return authTokensRepo.hasActiveAuthToken(this, userId, purpose, now);
+  }
+
+  /** 最近一条活跃认证 token 的创建时间（重发冷却判断），无则 null */
+  async latestActiveAuthTokenCreatedAt(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<number | null> {
+    return authTokensRepo.latestActiveAuthTokenCreatedAt(this, userId, purpose, now);
+  }
+
+  /** 作废某用户某用途下全部未消费认证 token（轮换重发），返回作废条数 */
+  async invalidateAuthTokens(userId: string, purpose: authTokensRepo.AuthTokenPurpose, now?: number): Promise<number> {
+    return authTokensRepo.invalidateAuthTokens(this, userId, purpose, now);
+  }
+
+  /** 原子轮换重发令牌：冷却检查+作废旧令牌+插入新令牌同事务，防并发双发 */
+  async rotateAuthToken(input: authTokensRepo.RotateAuthTokenInput): Promise<{ rotated: boolean }> {
+    return authTokensRepo.rotateAuthToken(this, input);
   }
 
 /** 删除指定时间前过期的认证 token，返回删除行数。 */
@@ -2464,6 +2435,16 @@ async revokeAllSessions(userId: string): Promise<number> {
   /** @internal 多实例「窗口内只做一次」：单条 UPSERT 原子占坑，见 repository/system.ts */
   async claimSystemState(key: string, value: unknown, windowMs: number, now = Date.now()): Promise<boolean> {
     return systemRepo.claimSystemState(this, key, value, windowMs, now);
+  }
+
+  /** system_states 总行数（§6.3 防膨胀哨兵指标的数据源） */
+  async countSystemStates(): Promise<number> {
+    return systemRepo.countSystemStates(this);
+  }
+
+  /** 旧 scrypt 哈希未迁移的凭据账号数（§6.3 指标，ADR-0012 迁移进度） */
+  async countLegacyHashAccounts(): Promise<number> {
+    return systemRepo.countLegacyHashAccounts(this);
   }
 
 

@@ -49,7 +49,10 @@ describe('P0-2 memo 回调守卫', () => {
   it('navigation-card：onMoveCard 带 cardId（调用方传稳定回调）', () => {
     const src = read('components/navigation-card.tsx')
     expect(src).toContain('onMoveCard?: (cardId: string, direction: CardMoveDirection) => void')
-    expect(src).toContain('onMoveCard?.(item.id, direction)')
+    // §2.2 分层（2026-12-07）：菜单移动调用点归编辑层控制器，断言随之迁移；
+    // 契约（带 cardId 的稳定回调签名）仍由 navigation-card.tsx 的 props 定义。
+    const editTier = read('components/site-card-edit-tier.tsx')
+    expect(editTier).toContain('onMoveCard?.(item.id, direction)')
   })
 
   it('navigation-content：工具栏 7 回调 + Sidebar onClose 均为稳定引用', () => {

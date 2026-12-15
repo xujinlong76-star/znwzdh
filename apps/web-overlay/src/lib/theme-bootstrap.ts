@@ -12,6 +12,8 @@
  * （同 density-bootstrap 的教训：不得 import 依赖 React hook 的模块）。
  */
 
+import { prepaintRead } from './browser-storage'
+
 export const THEME_STORAGE_KEY = 'theme'
 
 export type ThemeValue = 'light' | 'dark' | 'system'
@@ -30,7 +32,7 @@ export function buildThemePrepaintScript(defaultTheme: ThemeValue): string {
     '(function(){',
     'try{',
     `var d=${JSON.stringify(defaultTheme)};`,
-    `var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});`,
+    `var t=${prepaintRead(THEME_STORAGE_KEY)};`,
     "if(t!=='light'&&t!=='dark'&&t!=='system')t=d;",
     "var r=t==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;",
     'var el=document.documentElement;',

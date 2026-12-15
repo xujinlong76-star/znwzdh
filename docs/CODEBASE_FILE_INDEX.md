@@ -4904,7 +4904,7 @@
 | `packages/store/test/pg-dialect.e2e.test.ts` | 566 |
 | `packages/store/test/pg-guard.ts` | 31 |
 | `packages/store/test/pg-null-site-idempotency.e2e.test.ts` | 99 |
-| `packages/store/test/pg-suite-entry.test.ts` | 62 |
+| `packages/store/test/pg-suite-entry.test.ts` | 63 |
 | `packages/store/test/pg-vector-rehydrate.e2e.test.ts` | 214 |
 | `packages/store/test/pgvector-store.test.ts` | 245 |
 | `packages/store/test/plugin-category-orphan-cleanup.test.ts` | 55 |

@@ -28,6 +28,7 @@ import { enrichVideoItemSeo } from './video-seo'
 import { stripHtmlTags } from './html-text'
 import { guardedFetch, isProbablySafeUrl } from './ssrf-guard'
 import { parseYoutubeEmbeddable } from './youtube-embeddable'
+import { fetchYoutubeVideoDetails, parseViewsCount, readTextCapped } from './video-harvest-helpers'
 
 /**
  * 视频抓取允许的固定平台域名白名单（2026-11-21）。
@@ -948,26 +949,6 @@ export async function harvestMultiPlatformVideosForKeyword(
   return results
 }
 
-// 解析播放量文本：万/M/K 后缀换算成数值，纯数字取首个数字串
-function parseViewsCount(raw?: string): number {
-  if (!raw) return 0
-  const s = raw.replace(/,/g, '').trim()
-  if (s.includes('万')) {
-    const num = parseFloat(s)
-    return isNaN(num) ? 0 : Math.round(num * 10000)
-  }
-  if (s.toLowerCase().includes('m')) {
-    const num = parseFloat(s)
-    return isNaN(num) ? 0 : Math.round(num * 1000000)
-  }
-  if (s.toLowerCase().includes('k')) {
-    const num = parseFloat(s)
-    return isNaN(num) ? 0 : Math.round(num * 1000)
-  }
-  const digits = s.match(/\d+/)
-  return digits ? parseInt(digits[0], 10) : 0
-}
-
 // 按关键词从 Dailymotion 官方搜索接口采集视频：按最短时长过滤、算质量与保鲜分
 async function harvestDailymotionChannel(
   kw: string,
@@ -1095,7 +1076,7 @@ async function harvestTedChannel(
         })
 
         if (res.ok) {
-          const html = await res.text()
+          const html = await readTextCapped(res)
           const idx = html.indexOf('__NEXT_DATA__')
           if (idx !== -1) {
             const start = html.indexOf('>', idx) + 1
@@ -1160,6 +1141,14 @@ async function harvestTedChannel(
         })
       )
     }
+    if (results.length === 0) {
+      // TED 全失败/零结果不再静默（F2-08）：与 YouTube/Dailymotion
+      // 同口径进 failures，报告能区分「没扫到」与「通道死了」。
+      failures?.push({
+        keyword: kw,
+        reason: 'TED 通道未返回有效结果（talks.json 与搜索页解析均无数据）',
+      })
+    }
   } catch (err) {
     failures?.push({
       keyword: kw,
@@ -1192,6 +1181,8 @@ async function harvestYouTubeChannel(
       if (res.ok) {
         const json = await res.json()
         const items = Array.isArray(json?.items) ? json.items : []
+        // search.list 不带播放量/时长：补 videos.list statistics（F2-08，见 helper）
+        const detailById = await fetchYoutubeVideoDetails(items, fetchImpl)
         for (const item of items) {
           if (results.length >= limitPerKeyword) break
           const videoId = item?.id?.videoId
@@ -1200,8 +1191,9 @@ async function harvestYouTubeChannel(
           const title = (snippet.title || '').trim()
           if (!title) continue
           const desc = (snippet.description || '').trim()
-          const stats: VideoStats = { views: 0 }
-          const qualityScore = calculateQualityScore(stats)
+          const detail = detailById.get(videoId)
+          const stats: VideoStats = { views: detail?.views ?? 0 }
+          const qualityScore = calculateQualityScore(stats, detail?.durationSec)
           const pubDate = snippet.publishedAt ? new Date(snippet.publishedAt).toISOString() : undefined
           const freshnessScore = calculateFreshnessScore(pubDate, qualityScore, 90, title)
 
@@ -1219,9 +1211,8 @@ async function harvestYouTubeChannel(
               videoConfig: {
                 type: 'youtube',
                 videoId,
-                // 作者/时长未知就不写（snippet 无时长字段，不编造 600 秒）
                 author: snippet.channelTitle || undefined,
-                durationSec: undefined,
+                durationSec: detail?.durationSec,
                 ...(pubDate ? { publishedAt: pubDate } : {}),
                 harvestedAt: Date.now(),
                 lastVerifiedAt: Date.now(),
@@ -1256,7 +1247,7 @@ async function harvestYouTubeChannel(
     })
 
     if (res.ok) {
-      const html = await res.text()
+      const html = await readTextCapped(res)
       const startIdx = html.indexOf('ytInitialData = {')
       if (startIdx !== -1) {
         const jsonStart = startIdx + 'ytInitialData = '.length

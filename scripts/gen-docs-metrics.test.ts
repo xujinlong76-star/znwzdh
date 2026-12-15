@@ -55,6 +55,7 @@ beforeAll(() => {
   mkdirSync(join(dir, "docs"), { recursive: true });
   copyFileSync(GENERATOR, join(dir, "scripts/gen-docs-metrics.mjs"));
   write("packages/store/src/schema.ts", "export const a = sqliteTable('a', {});\n");
+  write("packages/store/src/driver.ts", "export const DDL_SQLITE = `CREATE TABLE IF NOT EXISTS a (id TEXT);\nCREATE TABLE IF NOT EXISTS b (id TEXT);`;\n");
   write("apps/web-overlay/src/app/page.tsx", "export default function Page() { return null; }\n");
   write(".github/workflows/ci.yml", "jobs:\n  build:\n    steps:\n      - run: echo hi\n");
   write("vitest.config.ts", "// 不收集 apps/web-overlay/test\n");
@@ -85,8 +86,11 @@ describe("gen-docs-metrics", () => {
   });
 
   it("结构性数字漂移（tables 新增）未同步生成物时 --check 判红（M-14 旧错回放）", () => {
+    // DS-07：tables 已是物理口径（driver DDL ∪ 迁移建表），只改 schema.ts 的
+    // drizzle 声明不再触动 tables；夹具改为给 driver DDL 加一张表。
     expect(runGen().status).toBe(0);
-    write("packages/store/src/schema.ts", "export const a = sqliteTable('a', {});\nexport const b = sqliteTable('b', {});\n");
+    expect(readMetrics().tables).toBe(2);
+    write("packages/store/src/driver.ts", "export const DDL_SQLITE = `CREATE TABLE IF NOT EXISTS a (id TEXT);\nCREATE TABLE IF NOT EXISTS b (id TEXT);\nCREATE TABLE IF NOT EXISTS c (id TEXT);`;\n");
     const red = runGen(["--check"]);
     expect(red.status).toBe(1);
     expect(red.out).toContain("tables");

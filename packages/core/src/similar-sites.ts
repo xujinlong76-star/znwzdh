@@ -450,50 +450,7 @@ export function looksLikeExternalDomainQuery(rawQuery: string): string | null {
   }
 }
 
-// 解码基础 HTML 实体并压缩空白（标题/描述提取用）
-function decodeBasicHtmlEntities(str: string): string {
-  return str
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** 轻量无依赖 HTML 元数据提取（用于未收录外链的实时语义兜底） */
-export function extractHtmlPageMetadata(html: string): {
-  title: string | null;
-  description: string | null;
-  keywords: string | null;
-} {
-  const slice = (html || "").slice(0, 65536);
-  const titleMatch = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const title = titleMatch?.[1] ? decodeBasicHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, "")).slice(0, 120) : null;
-
-  const extractMeta = (attrPattern: RegExp): string | null => {
-    const metaTags = slice.match(/<meta\b[^>]*>/gi) ?? [];
-    for (const tag of metaTags) {
-      if (!attrPattern.test(tag)) continue;
-      const contentMatch = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-      const val = contentMatch?.[1] ?? contentMatch?.[2] ?? contentMatch?.[3] ?? "";
-      const cleaned = decodeBasicHtmlEntities(val).slice(0, 260);
-      if (cleaned) return cleaned;
-    }
-    return null;
-  };
-
-  const description =
-    extractMeta(/\bname\s*=\s*["']?description["']?/i) ??
-    extractMeta(/\bproperty\s*=\s*["']?og:description["']?/i) ??
-    extractMeta(/\bname\s*=\s*["']?twitter:description["']?/i);
-
-  const keywords = extractMeta(/\bname\s*=\s*["']?keywords["']?/i);
-
-  return { title, description, keywords };
-}
+export { extractHtmlPageMetadata } from "./html-metadata.ts";
 
 /** 中英混合词元提取（英文单词 + 中文 2-gram），用于零依赖内容亲和度计算 */
 export function extractSimilarityTokens(text: string): Set<string> {

@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 198 | 190 | 7 |
+| `docs` | 199 | 191 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 52 | 52 | 0 |
 | `packages/core` | 217 | 217 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 260 | 260 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11886** | **5218** | **6667** |
+| **合计** | **11887** | **5219** | **6667** |
 
 ## `根级文件`
 
@@ -4143,6 +4143,7 @@
 | `docs/COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md` | 130 |
 | `docs/CSP-ROLLOUT.md` | 240 |
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |
+| `docs/DEPLOYMENT-RUNBOOK.md` | 137 |
 | `docs/DESIGN-SYSTEM.md` | 252 |
 | `docs/DEV-PLAN-2026-10-19-NEXT.md` | 322 |
 | `docs/FAKE-FEATURES-SWEEP-2026-12-04.md` | 36 |
@@ -4151,7 +4152,7 @@
 | `docs/ICON-DEEPDIVE-2026-12-02.md` | 75 |
 | `docs/ICON-DEEPDIVE3-2026-12-03.md` | 112 |
 | `docs/ICON-REPO-SYNC-2026-12-03.md` | 92 |
-| `docs/INDEX.md` | 147 |
+| `docs/INDEX.md` | 148 |
 | `docs/INDEXNOW-OPS.md` | 61 |
 | `docs/NEXT-STEPS-PLAN-2026-10-24.md` | 241 |
 | `docs/OBSERVABILITY.md` | 204 |
@@ -4249,7 +4250,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1404 |
+| `docs/docs-index.json` | 1410 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |

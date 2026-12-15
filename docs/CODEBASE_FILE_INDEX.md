@@ -2853,7 +2853,7 @@
 | `apps/web-overlay/src/lib/server/route-params.ts` | 16 |
 | `apps/web-overlay/src/lib/server/scenes.ts` | 182 |
 | `apps/web-overlay/src/lib/server/search.ts` | 117 |
-| `apps/web-overlay/src/lib/server/similar-fallback-helpers.ts` | 402 |
+| `apps/web-overlay/src/lib/server/similar-fallback-helpers.ts` | 412 |
 | `apps/web-overlay/src/lib/server/similar-fallback.ts` | 988 |
 | `apps/web-overlay/src/lib/server/site-decision.ts` | 17 |
 | `apps/web-overlay/src/lib/server/sites-catalog.ts` | 84 |

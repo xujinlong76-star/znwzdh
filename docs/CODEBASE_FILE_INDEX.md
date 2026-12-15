@@ -26,10 +26,10 @@
 | `packages/ai` | 52 | 52 | 0 |
 | `packages/core` | 215 | 215 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 257 | 257 | 0 |
+| `packages/store` | 259 | 259 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11873** | **5205** | **6667** |
+| **合计** | **11875** | **5207** | **6667** |
 
 ## `根级文件`
 
@@ -37,7 +37,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 429 |
+| `.env.example` | 432 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
@@ -197,7 +197,7 @@
 | `apps/api/src/jobs/tasks/screenshot-capture.task.ts` | 100 |
 | `apps/api/src/jobs/tasks/search-ctr-aggregate.task.ts` | 42 |
 | `apps/api/src/jobs/tasks/site-self-healing.task.ts` | 61 |
-| `apps/api/src/jobs/tasks/token-audit.task.ts` | 65 |
+| `apps/api/src/jobs/tasks/token-audit.task.ts` | 76 |
 | `apps/api/src/llm-config.ts` | 1193 |
 | `apps/api/src/llm-prices.ts` | 47 |
 | `apps/api/src/llm-quota.ts` | 232 |
@@ -2404,7 +2404,7 @@
 | `apps/web-overlay/src/components/ui/use-toast.ts` | 206 |
 | `apps/web-overlay/src/components/undo-bar.tsx` | 311 |
 | `apps/web-overlay/src/components/user-center/anonymous-hint.tsx` | 70 |
-| `apps/web-overlay/src/components/user-center/api-tokens-panel.tsx` | 277 |
+| `apps/web-overlay/src/components/user-center/api-tokens-panel.tsx` | 302 |
 | `apps/web-overlay/src/components/user-center/bookmark-import-button.tsx` | 103 |
 | `apps/web-overlay/src/components/user-center/center-page-header.tsx` | 123 |
 | `apps/web-overlay/src/components/user-center/custom-sites-view.tsx` | 272 |
@@ -4713,11 +4713,12 @@
 | `packages/store/src/migrations/events-null-site-idempotency.ts` | 90 |
 | `packages/store/src/migrations/events-replay.ts` | 44 |
 | `packages/store/src/migrations/jobs-indexes.ts` | 34 |
+| `packages/store/src/migrations/legacy-token-expiry.ts` | 65 |
 | `packages/store/src/migrations/plugin-taps.ts` | 20 |
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 757 |
+| `packages/store/src/migrations/schema-migrations.ts` | 770 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4857,6 +4858,7 @@
 | `packages/store/test/keyset-pagination.test.ts` | 429 |
 | `packages/store/test/kv-retention.test.ts` | 80 |
 | `packages/store/test/last-recompute-rank-at.test.ts` | 39 |
+| `packages/store/test/legacy-token-expiry.test.ts` | 73 |
 | `packages/store/test/llm-prices.test.ts` | 195 |
 | `packages/store/test/llm-quota-reservation-pg.e2e.test.ts` | 227 |
 | `packages/store/test/llm-quota-reservation-pg.test.ts` | 320 |

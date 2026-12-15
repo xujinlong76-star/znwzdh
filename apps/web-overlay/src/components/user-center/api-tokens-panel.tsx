@@ -47,6 +47,23 @@ function formatDate(ts: number | null): string {
   }
 }
 
+// 过期提示（存量永久令牌回填宽限期通知）：永久或 90 天内过期都要显式说，
+// 不能让用户在令牌失效当天才发现。返回 null = 无需提示。
+function expiryNotice(tokens: OwnedToken[]): string | null {
+  const now = Date.now()
+  const permanent = tokens.filter((t) => t.expiresAt == null).length
+  const expiringSoon = tokens.filter(
+    (t) => t.expiresAt != null && t.expiresAt > now && t.expiresAt - now <= 90 * 86_400_000,
+  ).length
+  if (permanent > 0) {
+    return `你有 ${permanent} 条永不过期令牌。出于安全，存量永久令牌将被统一设置过期时间（宽限期 90 天）；请提前轮换，过期后持有旧令牌的客户端将失去访问能力。`
+  }
+  if (expiringSoon > 0) {
+    return `你有 ${expiringSoon} 条令牌将在 90 天内过期（含存量永久令牌的宽限期到期）。请提前创建新令牌并更新客户端配置，过期后旧令牌将立即失效。`
+  }
+  return null
+}
+
 /**
  * 取一次性 CSRF token（R06）：建令牌与吊销令牌是敏感写操作，各需一个 fresh token
  * （一次一用）。失败时直接抛错——没有 token 就不发写请求，而不是降级成无 token 请求。
@@ -169,6 +186,13 @@ export function ApiTokensPanel() {
         <span className="text-[11px] text-muted-foreground">按需授权 · 只读 / 收藏写入 / 完整写入</span>
       </div>
 
+      {/* 过期/宽限期提示（站内通知） */}
+      {tokens !== null && expiryNotice(tokens) && (
+        <div role="status" className="mt-3 rounded-xl border border-pinned/40 bg-pinned/10 px-3.5 py-2.5 text-xs text-pinned-foreground">
+          {expiryNotice(tokens)}
+        </div>
+      )}
+
       {/* 明文一次性展示 */}
       {revealed && (
         <div role="status" className="mt-3 space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-200">
@@ -242,6 +266,7 @@ export function ApiTokensPanel() {
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {scopeLabel(t.scopes)} · 创建于 {formatDate(t.createdAt)}
                       {t.lastUsedAt ? ` · 最近使用 ${formatDate(t.lastUsedAt)}` : ' · 从未使用'}
+                      {t.expiresAt ? ` · 过期于 ${formatDate(t.expiresAt)}` : ' · 永不过期（将被设置过期时间）'}
                     </p>
                   </div>
                 </div>

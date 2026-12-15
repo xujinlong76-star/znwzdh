@@ -2853,7 +2853,7 @@
 | `apps/web-overlay/src/lib/server/route-params.ts` | 16 |
 | `apps/web-overlay/src/lib/server/scenes.ts` | 182 |
 | `apps/web-overlay/src/lib/server/search.ts` | 117 |
-| `apps/web-overlay/src/lib/server/similar-fallback-helpers.ts` | 294 |
+| `apps/web-overlay/src/lib/server/similar-fallback-helpers.ts` | 287 |
 | `apps/web-overlay/src/lib/server/similar-fallback.ts` | 988 |
 | `apps/web-overlay/src/lib/server/site-decision.ts` | 17 |
 | `apps/web-overlay/src/lib/server/sites-catalog.ts` | 84 |
@@ -3488,7 +3488,7 @@
 | `apps/web-overlay/test/plugin-review-prompt.test.ts` | 199 |
 | `apps/web-overlay/test/plugin-reviews-pagination.test.ts` | 121 |
 | `apps/web-overlay/test/plugin-runtime-reconcile.test.ts` | 145 |
-| `apps/web-overlay/test/plugin-similar-degrade.test.ts` | 71 |
+| `apps/web-overlay/test/plugin-similar-degrade.test.ts` | 82 |
 | `apps/web-overlay/test/plugin-ssot.test.ts` | 226 |
 | `apps/web-overlay/test/plugin-star-recovery-hint.test.ts` | 62 |
 | `apps/web-overlay/test/plugin-studio-derived.test.ts` | 135 |
@@ -4523,7 +4523,7 @@
 | `packages/core/src/search-eval.ts` | 141 |
 | `packages/core/src/search-limits.ts` | 9 |
 | `packages/core/src/semantic-clustering.ts` | 329 |
-| `packages/core/src/similar-sites.ts` | 1414 |
+| `packages/core/src/similar-sites.ts` | 1409 |
 | `packages/core/src/site-aliases.ts` | 61 |
 | `packages/core/src/site-comparison.ts` | 372 |
 | `packages/core/src/speculative-intent.ts` | 16 |
@@ -4619,7 +4619,7 @@
 | `packages/core/test/search-eval-golden.test.ts` | 181 |
 | `packages/core/test/search-eval.test.ts` | 109 |
 | `packages/core/test/shortlink-target.test.ts` | 77 |
-| `packages/core/test/similar-sites.test.ts` | 224 |
+| `packages/core/test/similar-sites.test.ts` | 238 |
 | `packages/core/test/site-comparison-price.test.ts` | 195 |
 | `packages/core/test/site-comparison-public.test.ts` | 124 |
 | `packages/core/test/site-dedupe-key.test.ts` | 60 |

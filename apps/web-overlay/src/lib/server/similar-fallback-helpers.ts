@@ -3,7 +3,7 @@
  */
 import type { HubSimilarAppliedConstraints, HubSimilarDecisionAttributes, HubSimilarPricingTier, HubSimilarScenarioGroup } from '@/lib/navhub-api/similar';
 import type { HubSite } from '@/lib/navhub-api/types';
-import { extractHtmlPageMetadata } from '@navhub/core/html-metadata';
+import { extractHtmlPageMetadata } from '@/lib/html-text';
 
 const GENERIC_ROOT_PATH_RE =
   /^\/(?:(?:zh|en|cn|jp|ja|ko|tw|hk|zh-cn|zh-hans|zh-hant|en-us|home|index(?:\.html?)?)?\/?)?$/i

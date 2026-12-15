@@ -28,19 +28,18 @@ aggregate job waiting for a runner.
 
 1. Baseline: all matrix shards and singleton succeed; aggregate succeeds.
 2. Matrix isolation: shard 1 and shard 2 run together; neither cancels its sibling.
-3. Supersession while running: push a newer commit to the same PR; old matching
+3. Failure injection: dispatch with `fault=fail-matrix`; the aggregate must fail.
+4. Skip injection: dispatch with `fault=skip-single`; the summary must run via
+   `always()` and fail because the singleton result is `skipped`.
+5. Supersession while running: push a newer commit to the same PR; old matching
    work is cancelled, new work starts, and old aggregate is cancelled or fails.
-4. Fault injection: dispatch with `fault=fail-matrix`; the matrix aggregate must fail.
-5. Skip propagation: dispatch with `fault=skip-single`; `required-summary` must run via `always()` and fail because the singleton result is `skipped`.
 6. Supersession while queued: queue an old job, then a newer run; the new job
    replaces only its matching old job.
-7. Failure propagation: one shard fails; aggregate fails.
-8. Cancellation propagation: one or more dependencies are cancelled; aggregate
-   fails if it runs, or is itself cancelled by a newer run. It must never report
+7. Cancellation propagation: cancel a dependency or supersede its run; the
+   aggregate fails if it runs, or is itself cancelled. It must never report
    success for an incomplete run.
-9. Skip propagation: force a dependency to skip; aggregate fails.
-10. Matrix dimensions: confirm all shards have distinct concurrency groups.
-11. Same-SHA rerun: confirm the latest check suite still exposes a blocking,
+8. Matrix dimensions: confirm all shards have distinct concurrency groups.
+9. Same-SHA rerun: confirm the latest check suite still exposes a blocking,
    non-success result until the new aggregate succeeds.
 
 ## Alternative: serialized workflow queue

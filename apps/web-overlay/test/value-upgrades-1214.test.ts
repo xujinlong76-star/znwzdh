@@ -107,7 +107,8 @@ describe("P0-C：自然语言平替意图、VS 横评与真相轻投票", () => 
   });
 
   it("Spotlight 与 SitePeekDialog 已接线平替直达、VS 对比与三态投票", () => {
-    const spotlight = overlaySource("src/components/search/spotlight-modal.tsx");
+    // main 拆分架构：壳 + 控制器 + 呈现层合并读取（断言语义不变）
+    const spotlight = ["src/components/search/spotlight-modal.tsx","src/hooks/use-spotlight-controller.ts","src/components/search/spotlight-presentation.tsx"].map((rel) => overlaySource(rel)).join("\n");
     expect(spotlight).toContain('data-testid="spotlight-similar-intent-banner"');
     const peek = overlaySource("src/components/site-peek-dialog.tsx");
     expect(peek).toContain('data-testid="alt-vs-compare-link"');

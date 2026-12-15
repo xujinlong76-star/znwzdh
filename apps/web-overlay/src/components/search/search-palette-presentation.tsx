@@ -12,7 +12,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { Input } from '@/registry/new-york/ui/input'
 import { Command, CommandList } from '@/registry/new-york/ui/command'
-import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Radar, Maximize2 } from 'lucide-react'
+import { Search, X, Star, Clock, Loader2, Sparkles, Layers, GitCompare, Zap, ArrowRight, GitFork, Store, Download, Copy, ExternalLink, PencilLine, Share2, Upload, RotateCcw, LayoutTemplate, Sun, Moon, Accessibility, Plus, Radar, Maximize2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import { pluginKindLabel } from '@/lib/plugins/plugin-manifest'
 import { highlightParts } from '@/lib/highlight'
@@ -37,6 +37,8 @@ import { SearchCommandPanel, SearchPanelBottomBar } from '@/components/search/Se
 import { AlgorithmHudBadge } from '../algorithm-hud-badge'
 import type { SearchPaletteController } from '@/hooks/use-search-palette-controller'
 import { humanizeCollectionDescription } from '@/lib/public-copy'
+import { copyText, copyFailureToast } from '@/lib/clipboard'
+import { compactDecisionBadge, DECISION_FILTER_OPTIONS, EMPTY_DECISION_FILTERS } from '@/lib/site-decision-badges'
 
 /** 添加自定义站点弹窗（P1 #8）：与 navigation-content 同款懒加载，Radix Dialog 不进首屏 */
 const AddSiteDialog = dynamic(
@@ -805,7 +807,7 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
           {/* 语法提示（search-command-panel-1130）：算子表以 packages/core 的
               parseFacetedQuery 为准；点击胶囊插入前缀并弹出热门下拉。 */}
           <div className="px-3 py-2 flex flex-wrap items-center gap-1.5 border-b border-border/60">
-            <span className="text-[11px] text-muted-foreground">语法</span>
+            <span className="text-[11px] text-muted-foreground">快捷插入</span>
             <button
               type="button"
               onClick={() => insertSyntaxPrefix('#', 'tag')}
@@ -889,7 +891,6 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
                   { label: '2^10*8', q: '2^10 * 8' },
                   { label: '#3b82f6', q: '#3b82f6' },
                   { label: 'now', q: 'now' },
-                  { label: 'React vs Vue', q: 'React vs Vue' },
                 ].map((chip) => (
                   <button
                     key={chip.q}
@@ -912,7 +913,7 @@ export function SearchPaletteEmptyPanel({ c, header }: { c: SearchPaletteControl
 }
 
 export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: SearchPaletteController; header: ReactNode; pluginSection: ReactNode }) {
-  const { identity, setIsFocused, favorites, toast, omni, query, setQuery, degraded, semanticAvailable, hasMore, loadingMore, moreFailed, suggestions, popular, fallbackHint, relaxedFacets, relationHits, inferredFacets, inferredTag, inferredCategory, excludedTerms, didYouMean, correction, setNocorrectQuery, queryExpansion, activeIndex, rankedHits, loadMore, aiMode, similarMode, panelMode, setPreviewOpen, syntaxMenu, hotTags, hotCategories, syntaxToken, switchToSimilarWithQuery, switchToAiWithQuery, matchedCollections, wantedNote, resultsPanelRef, featureMask, unhideCategory, theme, resolvedTheme, prunedRecall, intentExt, runPanelAction, linkTarget, handleDiyAction, handlePaletteAction, handlePaletteTool, openFavorite, openQuicklink, matchedDiyActions, matchedSceneActions, handleSceneAction, matchedPaletteActions, matchedPaletteTools, applySyntaxSelection, enterCommandMode, quicklinkMatch, matchedPaletteQuicklinks, matchedPaletteFavorites, suggestionGroups, applySuggestion, handleSuggestionLinkClick, openSite, openSiteDetail, showResults, displayHits, relatedStartIndex, exactSiteFirst, navItems, navIndexById, activePreview, findOptionElement, panel, omniCommand, searchIntentHint, appendSyntaxOperator } = c
+  const { identity, setIsFocused, favorites, toast, omni, query, setQuery, degraded, semanticAvailable, hasMore, loadingMore, moreFailed, suggestions, popular, fallbackHint, relaxedFacets, relationHits, inferredFacets, inferredTag, inferredCategory, excludedTerms, didYouMean, correction, setNocorrectQuery, queryExpansion, activeIndex, rankedHits, loadMore, aiMode, similarMode, panelMode, setPreviewOpen, syntaxMenu, hotTags, hotCategories, syntaxToken, switchToSimilarWithQuery, switchToAiWithQuery, matchedCollections, wantedNote, resultsPanelRef, featureMask, unhideCategory, theme, resolvedTheme, prunedRecall, intentExt, runPanelAction, linkTarget, handleDiyAction, handlePaletteAction, handlePaletteTool, openFavorite, openQuicklink, matchedDiyActions, matchedSceneActions, handleSceneAction, matchedPaletteActions, matchedPaletteTools, applySyntaxSelection, enterCommandMode, quicklinkMatch, matchedPaletteQuicklinks, matchedPaletteFavorites, suggestionGroups, applySuggestion, handleSuggestionLinkClick, openSite, openSiteDetail, showResults, displayHits, hiddenProxyHits, paletteDecisionFilters, setPaletteDecisionFilters, paletteFilterExpanded, setPaletteFilterExpanded, togglePaletteDecisionFilter, isCnDirectOnly, setNetworkMode, relatedStartIndex, exactSiteFirst, navItems, navIndexById, activePreview, findOptionElement, panel, omniCommand, searchIntentHint, appendSyntaxOperator } = c
   return (
     <>
       {showResults && panelMode !== 'command' && !aiMode && !similarMode && (
@@ -1120,6 +1121,94 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                     : '没有精确匹配，以下是放宽匹配后的结果。'}
                 </div>
               )}
+              {/* 全局「仅国内直连」模式防死胡同自救：搜到被隐藏的海外名站时一键切入国内直连平替（1214 live delta） */}
+              {isCnDirectOnly && hiddenProxyHits.length > 0 && (
+                <div
+                  data-testid="palette-proxy-hidden-rescue"
+                  className="px-3 py-2 text-xs border-b border-success/30 bg-success/10 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <span className="text-foreground min-w-0">
+                    「<strong>{hiddenProxyHits[0]?.site?.title || query.trim()}</strong>」
+                    {hiddenProxyHits.length > 1 ? `等 ${hiddenProxyHits.length} 个站点` : ''}
+                    需海外网络，当前已隐藏
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => switchToSimilarWithQuery(hiddenProxyHits[0]?.site?.title || query.trim())}
+                      className="rounded-md bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:opacity-90 cursor-pointer"
+                    >
+                      找国内平替
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNetworkMode('all')}
+                      className="rounded-md border border-border/70 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground hover:border-primary/40 cursor-pointer"
+                    >
+                      显示全部
+                    </button>
+                  </span>
+                </div>
+              )}
+              {/* 下拉内极简可折叠筛选条：默认 1 枚轻胶囊，点击展开 3 维快筛（1214 live delta） */}
+              {showResults && rankedHits.ordered.length > 0 && (() => {
+                const activeFilterCount =
+                  (paletteDecisionFilters.freeOrOpen ? 1 : 0) +
+                  (paletteDecisionFilters.noLogin ? 1 : 0) +
+                  (paletteDecisionFilters.zhNative ? 1 : 0)
+                const expanded = paletteFilterExpanded || activeFilterCount > 0
+                return (
+                  <div
+                    data-testid="palette-quick-filter-bar"
+                    className="px-3 py-1 border-b border-border/40 flex flex-wrap items-center justify-between gap-1.5 text-[11px]"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        onClick={() => setPaletteFilterExpanded((v) => !v)}
+                        className={
+                          activeFilterCount > 0
+                            ? 'inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-medium text-primary transition-colors cursor-pointer'
+                            : 'inline-flex items-center gap-1 rounded-full border border-border/60 bg-background px-2 py-0.5 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors cursor-pointer'
+                        }
+                      >
+                        <span>{activeFilterCount > 0 ? `筛选 · ${activeFilterCount}` : '筛选 ▾'}</span>
+                      </button>
+                      {expanded && DECISION_FILTER_OPTIONS.map((opt) => {
+                        const active = paletteDecisionFilters[opt.key]
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => togglePaletteDecisionFilter(opt.key)}
+                            className={
+                              active
+                                ? 'rounded-full border border-primary/40 bg-primary text-primary-foreground px-2 py-0.5 font-medium transition-colors cursor-pointer'
+                                : 'rounded-full border border-border/70 bg-background text-muted-foreground hover:text-foreground hover:border-primary/40 px-2 py-0.5 transition-colors cursor-pointer'
+                            }
+                          >
+                            {opt.shortLabel}
+                          </button>
+                        )
+                      })}
+                      {activeFilterCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaletteDecisionFilters(EMPTY_DECISION_FILTERS)
+                            setPaletteFilterExpanded(false)
+                          }}
+                          className="text-muted-foreground hover:text-foreground underline underline-offset-2 ml-0.5 cursor-pointer"
+                        >
+                          重置
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })()}
               {/* 分组建议（research #2）：打字时即时给出的快捷入口，排在结果分组之前。
                   历史 / 专题 / 相关搜索三组，匹配词加粗（Highlighted），↑↓/Enter 可达：
                   建议行与 DIY/插件/站点行共用同一条 navItems 扁平列表，DOM 顺序
@@ -1820,8 +1909,32 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                         />
                       </div>
                       <div className="flex flex-col flex-1 gap-1 min-w-0">
-                        <span className="text-sm font-medium truncate">
-                          <Highlighted text={site.title} query={query} />
+                        <span className="text-sm font-medium truncate flex items-center gap-1.5">
+                          <span className="truncate"><Highlighted text={site.title} query={query} /></span>
+                          {(() => {
+                            const badge = compactDecisionBadge({
+                              title: site.title,
+                              href: site.url,
+                              description: site.description ?? undefined,
+                              tags: site.tags,
+                              health: site.health,
+                            })
+                            if (!badge) return null
+                            return (
+                              <span
+                                title={badge.title}
+                                className={
+                                  badge.tone === 'success'
+                                    ? 'shrink-0 rounded-full border border-success/20 bg-success/10 px-1.5 py-px text-[10px] font-medium text-success-foreground'
+                                    : badge.tone === 'info'
+                                      ? 'shrink-0 rounded-full border border-primary/20 bg-primary/10 px-1.5 py-px text-[10px] font-medium text-primary'
+                                      : 'shrink-0 rounded-full border border-border/60 bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground'
+                                }
+                              >
+                                {badge.label}
+                              </span>
+                            )
+                          })()}
                         </span>
                         {site.description && (
                           <span className="text-xs text-muted-foreground truncate">
@@ -1863,6 +1976,23 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+                          title={`复制 ${site.title} 网址`}
+                          aria-label={`复制 ${site.title} 网址`}
+                          onClick={async (e) => {
+                            e.stopPropagation()
+                            const res = await copyText(site.url)
+                            if (res.ok) {
+                              toast({ title: '已复制网址', description: site.url })
+                            } else {
+                              toast(copyFailureToast(res))
+                            }
+                          }}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"

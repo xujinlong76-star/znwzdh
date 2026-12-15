@@ -26,6 +26,7 @@ import type { HubSearchHit } from '@/lib/navhub-api/types'
 import { getIdentity } from '@/lib/identity'
 import { openCopilot } from '@/lib/ai-entry'
 import { resolveSimilarModeInput } from '@/lib/search-discovery-intent'
+import { isProxyRequiredSite, useNetworkMode } from '@/lib/network-mode'
 import { getModifierKey } from '@/lib/platform'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
 import { recordOfflineVisit } from '@/lib/offline-recent'
@@ -304,7 +305,26 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
    * 没有强匹配时 ordered 为空 → 走真空态（"没有找到相关站点"），不拿弱相关填充。
    * 原始 hits 只留给检索 effect（setHits），不参与渲染、键盘导航与回车打开。
    */
-  const displayHits = rankedHits.ordered
+  // 1214 live delta：直连模式拆出 hiddenProxyHits 供呈现层自救横幅。
+  const { isCnDirectOnly, userBlockedIds, setMode: setNetworkMode } = useNetworkMode()
+  const { displayHits, hiddenProxyHits } = useMemo(() => {
+    if (!isCnDirectOnly) {
+      return { displayHits: rankedHits.ordered, hiddenProxyHits: [] as typeof rankedHits.ordered }
+    }
+    const visible: typeof rankedHits.ordered = []
+    const hidden: typeof rankedHits.ordered = []
+    for (const h of rankedHits.ordered) {
+      if (
+        h.site &&
+        isProxyRequiredSite(
+          { id: h.site.id, title: h.site.title, href: h.site.url, description: h.site.description ?? undefined, tags: h.site.tags },
+          userBlockedIds,
+        )
+      ) hidden.push(h)
+      else visible.push(h)
+    }
+    return { displayHits: visible, hiddenProxyHits: hidden }
+  }, [rankedHits.ordered, isCnDirectOnly, userBlockedIds])
   const relatedStartIndex = rankedHits.exact.length + rankedHits.keyword.length
 
   // 搜索曝光补数（P1-1 1e，与顶栏下拉同口径）：展示列表落定后报前 10 条
@@ -498,6 +518,9 @@ export function useSpotlightController({ initialOpen = false, siteLinkTarget }: 
     handleCopy,
     openQuicklink,
     displayHits,
+    hiddenProxyHits,
+    isCnDirectOnly,
+    setNetworkMode,
     relatedStartIndex,
     handleSelectCurrent,
     totalItemCount,

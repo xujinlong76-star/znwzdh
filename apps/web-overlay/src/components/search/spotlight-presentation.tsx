@@ -9,6 +9,7 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
+import { detectDiscoveryIntent, resolveSimilarModeInput } from '@/lib/search-discovery-intent'
 import {
   Search,
   Sparkles,
@@ -737,7 +738,7 @@ export function SpotlightZeroResults({ c }: { c: SpotlightController }) {
 }
 
 export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
-  const { router, setOpen, omni, query, setQuery, loading, pluginHits, videoHits, totalVideoCount, sitesUnavailable, semanticUnavailable, pluginUnavailable, pluginSemanticFallback, selectedIndex, setNocorrectQuery, rankedHits, didYouMean, correction, copiedId, setArchiveSite, setArchiveReaderOpen, preferences, matchedTools, inputRef, openSite, externalSearchHref, externalSearchName, isCommandMode, isAiMode, quicklinkMatch, quicklinkActive, quicklinkOffset, handleApplySuggestion, handleCopy, openQuicklink, displayHits, relatedStartIndex, optionIdOf } = c
+  const { router, setOpen, omni, query, setQuery, loading, pluginHits, videoHits, totalVideoCount, sitesUnavailable, semanticUnavailable, pluginUnavailable, pluginSemanticFallback, selectedIndex, setNocorrectQuery, rankedHits, didYouMean, correction, copiedId, setArchiveSite, setArchiveReaderOpen, preferences, matchedTools, inputRef, openSite, externalSearchHref, externalSearchName, isCommandMode, isAiMode, quicklinkMatch, quicklinkActive, quicklinkOffset, handleApplySuggestion, handleCopy, openQuicklink, displayHits, hiddenProxyHits, isCnDirectOnly, setNetworkMode, relatedStartIndex, optionIdOf } = c
   return (
     <>
           {/* C. 默认混合检索模式 */}
@@ -857,6 +858,72 @@ export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
                   </button>
                 </div>
               ) : null}
+
+              {/* P0-C：平替意图/粘贴域名时首行直出 1 键找国内直连平替（1214 live delta） */}
+              {(() => {
+                if (!query.trim() || isCommandMode || isAiMode) return null
+                const simInfo = resolveSimilarModeInput(query)
+                const isSimIntent = simInfo.similarMode || detectDiscoveryIntent(query) === 'similar'
+                if (!isSimIntent) return null
+                const targetQuery = simInfo.similarMode ? simInfo.query : query.trim()
+                return (
+                  <button
+                    type="button"
+                    data-testid="spotlight-similar-intent-banner"
+                    onClick={() => {
+                      setOpen(false)
+                      router.push(`/similar?q=${encodeURIComponent(targetQuery)}`)
+                    }}
+                    className="mb-2 flex w-full items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2.5 text-left text-xs hover:bg-primary/10 transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Radar className="h-4 w-4 text-primary shrink-0" />
+                      <span className="truncate font-medium text-foreground">
+                        查找「{targetQuery}」的国内直连 / 开源免费平替
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 shrink-0 font-medium text-primary">
+                      <span>立即对比</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                )
+              })()}
+
+              {/* 直连模式防死胡同自救：搜到被隐藏的海外名站秒推平替（1214 live delta） */}
+              {isCnDirectOnly && hiddenProxyHits.length > 0 && !isCommandMode && !isAiMode && (
+                <div
+                  data-testid="spotlight-proxy-hidden-rescue"
+                  className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success/30 bg-success/10 px-3 py-2 text-xs"
+                >
+                  <span className="text-foreground min-w-0">
+                    「<strong>{hiddenProxyHits[0]?.site?.title || query.trim()}</strong>」
+                    {hiddenProxyHits.length > 1 ? `等 ${hiddenProxyHits.length} 个站点` : ''}
+                    需海外网络，当前「仅国内直连」模式已隐藏
+                  </span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = hiddenProxyHits[0]?.site?.title || query.trim()
+                        setOpen(false)
+                        router.push(`/similar?q=${encodeURIComponent(target)}`)
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-medium text-primary-foreground hover:opacity-90 cursor-pointer"
+                    >
+                      <span>查看国内直连平替</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNetworkMode('all')}
+                      className="rounded-md border border-border/70 bg-background px-2 py-1 text-[11px] font-medium text-foreground hover:border-primary/40 cursor-pointer"
+                    >
+                      显示全部站点
+                    </button>
+                  </span>
+                </div>
+              )}
 
               {/* 意图扩展卡片（投机/对比/架构/实操/极速工具，与内联面板同源注册表） */}
               {!isCommandMode && !isAiMode && (

@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { searchSites } from '@/lib/navhub-api/search'
+import { SearchClientCache, sharedSearchCache } from '@/lib/search-client-cache'
 import { searchPlugins, type HubPluginSearchResponse } from '@/lib/navhub-api/plugins'
 import { clearCloudSearchHistory, deleteSearchHistoryItem, fetchSearchHistoryPage } from '@/lib/navhub-api/history'
 import type { HubSearchHit, HubSearchResult, HubSiteRelation } from '@/lib/navhub-api/types'
@@ -375,6 +376,30 @@ export function useUnifiedOmnibar(options: UseUnifiedOmnibarOptions): UnifiedOmn
     setLoadingMore(false)
   }, [])
 
+  /** 把一次站点检索结果恢复到所有派生 state（缓存命中与网络返回共用，避免两套字段清单漂移）。 */
+  const applySitesResult = useCallback((res: HubSearchResult, opts?: { cacheable?: boolean; key?: string }) => {
+    setSitesResult(res)
+    setHits(res.hits)
+    setDegraded(Boolean(res.degraded))
+    setSemanticAvailable(res.semanticAvailable)
+    setHasMore(Boolean(res.hasMore))
+    setSuggestions(res.suggestions ?? [])
+    setPopular(res.popular ?? [])
+    setRelationHits(res.relationHits ?? [])
+    setInferredFacets(res.inferredFacets ?? {})
+    setInferredTag(res.inferredTag)
+    setInferredCategory(res.inferredCategory)
+    setExcludedTerms(res.excludedTerms ?? [])
+    setDidYouMean(res.didYouMean)
+    setCorrection(res.correction)
+    setQueryExpansion(res.queryExpansion ?? [])
+    setFallbackHint(res.fallback)
+    setRelaxedFacets(res.relaxedFacets)
+    offsetRef.current = res.hits.length
+    setLoading(false)
+    if (opts?.cacheable && opts.key && !res.degraded) sharedSearchCache.set(opts.key, res)
+  }, [])
+
   /* 防抖检索 + 取消在途请求 */
   useEffect(() => {
     const q = query.trim()
@@ -410,6 +435,17 @@ export function useUnifiedOmnibar(options: UseUnifiedOmnibarOptions): UnifiedOmn
     debounceRef.current = setTimeout(() => {
       const controller = new AbortController()
       abortRef.current = controller
+      // 0ms 命中客户端缓存：退格/重开面板/重复查询不再等防抖 + RTT（live 1214 delta）。
+      // nocorrect 那一趟必须绕过缓存，否则「无纠正」结果与带纠正结果串味。
+      const cacheKey = SearchClientCache.buildKey(q, categoryId)
+      const canUseCache = nocorrectQuery === null || nocorrectQuery !== q
+      const cached = canUseCache ? sharedSearchCache.get(cacheKey) : null
+      if (cached) {
+        applySitesResult(cached)
+        setSitesUnavailable(false)
+        setSemanticUnavailable(false)
+        return
+      }
       // 统一搜索：插件召回与站点召回并行，插件失败不影响站点结果。
       // searchPlugins 网络失败时返回 degraded 兜底值而不抛错：只靠
       // catch 判失败会把「请求没到达」显示成「插件市场没有匹配」，
@@ -466,28 +502,10 @@ export function useUnifiedOmnibar(options: UseUnifiedOmnibarOptions): UnifiedOmn
       )
         .then((res) => {
           if (controller.signal.aborted || activeQueryRef.current !== q) return
-          setSitesResult(res)
-          setHits(res.hits)
-          setDegraded(Boolean(res.degraded))
-          setSemanticAvailable(res.semanticAvailable)
-          setHasMore(Boolean(res.hasMore))
-          setSuggestions(res.suggestions ?? [])
-          setPopular(res.popular ?? [])
-          setRelationHits(res.relationHits ?? [])
-          setInferredFacets(res.inferredFacets ?? {})
-          setInferredTag(res.inferredTag)
-          setInferredCategory(res.inferredCategory)
-          setExcludedTerms(res.excludedTerms ?? [])
-          setDidYouMean(res.didYouMean)
-          setCorrection(res.correction)
-          setQueryExpansion(res.queryExpansion ?? [])
-          setFallbackHint(res.fallback)
-          setRelaxedFacets(res.relaxedFacets)
+          applySitesResult(res, { cacheable: canUseCache, key: cacheKey })
           const status = searchChannelStatus({ sites: res, sitesFailed: siteSearchFailed, plugins: null })
           setSitesUnavailable(status.sitesUnavailable)
           setSemanticUnavailable(status.semanticUnavailable)
-          offsetRef.current = res.hits.length
-          setLoading(false)
         })
         .catch(() => {
           if (controller.signal.aborted || activeQueryRef.current !== q) return

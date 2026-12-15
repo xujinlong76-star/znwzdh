@@ -129,7 +129,13 @@ describe("第一层：SearchClientCache 0ms LRU 缓存", () => {
 
 describe("第二/三层：SearchPalette 与 /search 纯 RSC 升级接线守卫", () => {
   it("SearchPalette 已接入 0ms 缓存、国内直连平替自救、下拉快筛与单行复制网址", () => {
-    const palette = overlaySource("src/components/search-palette.tsx");
+    // main 拆分架构：壳 + 控制器 + 呈现层 + 共享无头引擎合并读取（断言语义不变）
+    const palette = [
+      "src/components/search-palette.tsx",
+      "src/hooks/use-search-palette-controller.ts",
+      "src/components/search/search-palette-presentation.tsx",
+      "src/hooks/use-unified-omnibar.ts",
+    ].map((rel) => overlaySource(rel)).join("\n");
     expect(palette).toContain("sharedSearchCache");
     expect(palette).toContain('data-testid="palette-proxy-hidden-rescue"');
     expect(palette).toContain('data-testid="palette-quick-filter-bar"');

@@ -43,6 +43,16 @@ import { useFavorites } from '@/hooks/useFavorites'
 import { useToast } from '@/components/ui/use-toast'
 import type { SiteConfig } from '@/types/site'
 import { useExternalLinkTarget, useUserPreferences } from '@/lib/user-preferences'
+import { isProxyRequiredSite, useNetworkMode } from '@/lib/network-mode'
+import {
+  compactDecisionBadge,
+  DECISION_FILTER_OPTIONS,
+  EMPTY_DECISION_FILTERS,
+  hasActiveDecisionFilter,
+  matchesDecisionFilters,
+  type DecisionFilterKey,
+  type DecisionFilterState,
+} from '@/lib/site-decision-badges'
 import { parseTechComparisonQuery } from '@/lib/comparison'
 import { findMatchingArchitectureRecipe } from '@/lib/architecture-recipe'
 import { isSafeHttpUrl, safeHref, safeWindowOpen } from '@/lib/safe-url'
@@ -1127,9 +1137,59 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
    *  - 没有强匹配时 ordered 为空 → 面板走真空态（"没有找到相关站点"），不拿弱相关填充。
    * 原始 hits 只留给分页（offset / loadMore）与 pruned 回忆，不参与渲染与键盘导航。
    */
-  const displayHits = rankedHits.ordered
+  // 1214 live delta：国内直连模式 + 下拉内决策快筛（与呈现层共享）。
+  const { isCnDirectOnly, userBlockedIds, setMode: setNetworkMode } = useNetworkMode()
+  const [paletteDecisionFilters, setPaletteDecisionFilters] = useState<DecisionFilterState>(EMPTY_DECISION_FILTERS)
+  const [paletteFilterExpanded, setPaletteFilterExpanded] = useState(false)
+  const togglePaletteDecisionFilter = useCallback((key: DecisionFilterKey) => {
+    setPaletteDecisionFilters((prev) => ({ ...prev, [key]: !prev[key] }))
+  }, [])
+
+  // 1214 live delta：直连模式下先把需海外网络的站点拆成 hiddenProxyHits（呈现层给自救横幅），
+  // 余下再按决策快筛过滤；exactSiteFirst 必须随最终展示列表收敛，避免横幅/筛选后仍抢焦点。
+  const { displayHits, hiddenProxyHits } = useMemo(() => {
+    const afterNetwork: HubSearchHit[] = []
+    const hiddenProxy: HubSearchHit[] = []
+    for (const h of rankedHits.ordered) {
+      if (
+        isCnDirectOnly &&
+        h.site &&
+        isProxyRequiredSite(
+          {
+            id: h.site.id,
+            title: h.site.title,
+            href: h.site.url,
+            description: h.site.description ?? undefined,
+            tags: h.site.tags,
+          },
+          userBlockedIds,
+        )
+      ) {
+        hiddenProxy.push(h)
+      } else {
+        afterNetwork.push(h)
+      }
+    }
+    if (!hasActiveDecisionFilter(paletteDecisionFilters)) {
+      return { displayHits: afterNetwork, hiddenProxyHits: hiddenProxy }
+    }
+    const filtered = afterNetwork.filter((h) => {
+      if (!h.site) return false
+      return matchesDecisionFilters(
+        {
+          title: h.site.title,
+          href: h.site.url,
+          description: h.site.description ?? undefined,
+          tags: h.site.tags,
+          health: h.site.health,
+        },
+        paletteDecisionFilters,
+      )
+    })
+    return { displayHits: filtered, hiddenProxyHits: hiddenProxy }
+  }, [rankedHits.ordered, isCnDirectOnly, userBlockedIds, paletteDecisionFilters])
   const relatedStartIndex = rankedHits.exact.length + rankedHits.keyword.length
-  const exactSiteFirst = rankedHits.exact.length > 0
+  const exactSiteFirst = rankedHits.exact.length > 0 && displayHits.length > 0
 
   // 搜索曝光补数（P1-1 1e）：展示列表落定后报前 10 条曝光（带名次与通道），
   // 给 query→site CTR 提供真实分母。去重与限量在 reportImpressions 内，
@@ -1740,6 +1800,14 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     showResults,
     pluginItems,
     displayHits,
+    hiddenProxyHits,
+    paletteDecisionFilters,
+    setPaletteDecisionFilters,
+    paletteFilterExpanded,
+    setPaletteFilterExpanded,
+    togglePaletteDecisionFilter,
+    isCnDirectOnly,
+    setNetworkMode,
     relatedStartIndex,
     exactSiteFirst,
     navItems,

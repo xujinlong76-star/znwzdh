@@ -48,7 +48,8 @@ describe('首页优化回归（2026-12-12）：首屏快讯折叠、侧栏防 CL
   })
 
   it('搜索面板清理了重复的「React vs Vue」即输即算胶囊', () => {
-    const src = readAppFile('src/components/search-palette.tsx')
+    // main 拆分架构：壳 + 控制器 + 呈现层合并读取（断言语义不变：全架构只剩 1 处）
+    const src = ['src/components/search-palette.tsx','src/hooks/use-search-palette-controller.ts','src/components/search/search-palette-presentation.tsx'].map((rel) => readAppFile(rel)).join('\n')
     const matches = src.match(/label:\s*'React vs Vue'/g) ?? []
     expect(matches).toHaveLength(1)
   })

@@ -75,7 +75,8 @@ describe("全局网络模式开关与全站联动守卫", () => {
     expect(sec).toContain('data-testid="category-proxy-hidden-notice"');
     expect(sec).toContain("isProxyRequiredSite");
 
-    const spotlight = overlaySource("src/components/search/spotlight-modal.tsx");
+    // main 拆分架构：壳 + 控制器 + 呈现层合并读取（断言语义不变）
+    const spotlight = ["src/components/search/spotlight-modal.tsx","src/hooks/use-spotlight-controller.ts","src/components/search/spotlight-presentation.tsx"].map((rel) => overlaySource(rel)).join("\n");
     expect(spotlight).toContain('data-testid="spotlight-proxy-hidden-rescue"');
     expect(spotlight).toContain("查看国内直连平替");
 

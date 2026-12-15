@@ -1012,6 +1012,8 @@ export function SearchResults({
               支持 <code className="rounded bg-muted px-1 py-0.5">#标签</code>、
               <code className="rounded bg-muted px-1 py-0.5">@分类</code>、
               <code className="rounded bg-muted px-1 py-0.5">-词</code> 排除与自然语言筛选；例如{' '}
+              <code className="rounded bg-muted px-1 py-0.5">#开源 react</code>、
+              <code className="rounded bg-muted px-1 py-0.5">@开发工具 编辑器</code>、
               <code className="rounded bg-muted px-1 py-0.5">笔记 -广告</code>、
               <code className="rounded bg-muted px-1 py-0.5">国内直连 开源 AI</code>、
               <code className="rounded bg-muted px-1 py-0.5">免登录 PDF</code>、

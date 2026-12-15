@@ -56,8 +56,6 @@ POST /api/sites/{id}/recommend-alternative | 替代站点推荐含候选列表�
 POST /api/sites/auto | 自动收纳回执逐站点决策（分类/标签由模型与规则共同决定）
 POST /api/sites/cluster | 站点聚类结果：簇结构与成员由当前全库数据决定
 POST /api/enrich | 富化结果逐字段建议（由页面抓取与模型输出决定）
-POST /api/design/harmony | 配色协调报告由输入调色板计算得出（动态报告树）
-POST /api/jobs/retention/preview | 保留策略预览是逐表统计（随数据量与表结构变化）
 
 # —— 运维动作：回执描述本次操作的实际影响面 ——
 POST /api/backup/restore | 备份恢复回执逐表行数统计（随备份内容变化）
@@ -75,6 +73,7 @@ POST /api/recipes/scaffold | 配方脚手架：按配方层级生成 .env 模板
 # ---- 采集运营与场景生成写面（Round 3 P1-4 已全部绑定响应契约）----
 # ---- 公开导航页（Batch 3 第 6 项，2026-11-13 新增，待补 schema）----
 DELETE /api/public-pages/{slug} | 删除回执是固定形状 {ok: true}，同上，纯拖欠，待补 schema 后删除本行
+POST /api/me/password | 登录态改密回执固定形状 {ok,message}（C2-F9 新增），待补 ChangePasswordResponse schema 后删除本行
 
 # ---- 采集来源管理（2026-11-24 新增，待补 schema）----
 DELETE /api/admin/crawl-sources/{id} | 删除回执是固定形状 {ok:true}，待补 schema 后删除本行
@@ -84,7 +83,3 @@ DELETE /api/admin/crawl-sources/{id} | 删除回执是固定形状 {ok:true}，�
 # ---- 场景包域写路由（2026-12-04 新增，待补 schema）----
 DELETE /api/plugins/taps/{id} | 删除回执含剩余订阅源清单（字段由各订阅源 manifest 决定）
 PUT /api/admin/ai/prices | 单价簿写入回执是逐模型价格列表，模型集由运营配置决定
-POST /api/me/password | 登录态改密回执固定形状 {ok,message}（C2-F9 新增），待补 ChangePasswordResponse schema 后删除本行
-POST /api/me/scene-favorites | 用户域场景收藏回执 {ok,items}，items 随场景包收藏结构演进，待补 SceneFavoritesResponse schema 后删除本行
-DELETE /api/me/scene-favorites/{sceneId} | 删除回执同 POST 的 {ok,items}，待补 SceneFavoritesResponse schema 后删除本行
-PATCH /api/admin/scene-submissions/{id} | 审核回执 {ok,submission}，submission 形状随场景包投稿结构演进，待补 schema 后删除本行

@@ -386,7 +386,7 @@
 | `apps/api/test/backup-async-api.test.ts` | 488 |
 | `apps/api/test/backup-coverage-restore.test.ts` | 266 |
 | `apps/api/test/backup-dry-run.test.ts` | 255 |
-| `apps/api/test/backup-envelope-api.test.ts` | 583 |
+| `apps/api/test/backup-envelope-api.test.ts` | 585 |
 | `apps/api/test/backup-envelope-branches.test.ts` | 543 |
 | `apps/api/test/backup-full-coverage.test.ts` | 99 |
 | `apps/api/test/backup-logical-restore-journey.test.ts` | 110 |
@@ -4437,7 +4437,7 @@
 | `packages/core/src/audit-queue.ts` | 374 |
 | `packages/core/src/authz.ts` | 116 |
 | `packages/core/src/autonomous-healing.ts` | 191 |
-| `packages/core/src/backup-envelope.ts` | 580 |
+| `packages/core/src/backup-envelope.ts` | 626 |
 | `packages/core/src/batch-operations.ts` | 185 |
 | `packages/core/src/bookmark-exporter.ts` | 413 |
 | `packages/core/src/bookmark-parser.ts` | 661 |
@@ -4555,7 +4555,7 @@
 | `packages/core/src/webmcp-bridge.ts` | 275 |
 | `packages/core/test/audit-queue.test.ts` | 329 |
 | `packages/core/test/authz.test.ts` | 131 |
-| `packages/core/test/backup-envelope.test.ts` | 283 |
+| `packages/core/test/backup-envelope.test.ts` | 312 |
 | `packages/core/test/batch-and-favicon.test.ts` | 207 |
 | `packages/core/test/bookmark-exporter.test.ts` | 196 |
 | `packages/core/test/bookmark-parser.test.ts` | 279 |

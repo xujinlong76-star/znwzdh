@@ -470,7 +470,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
    */
   app.post(
     "/api/plugins/:slug/install",
-    { config: { scope: "public", rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    { config: { scope: "public", rateLimit: { max: process.env.NAVHUB_E2E_ADMIN_SEED === "1" ? 10_000 : 30, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const { slug } = req.params as { slug: string };
       if (!identityTrusted(ctx, req as never)) return unauthorized(reply, "需要 Bearer token");

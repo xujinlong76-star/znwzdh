@@ -39,7 +39,7 @@
   "restRoutes": 420,
   "bffRoutes": 64,
   "pages": 105,
-  "testFiles": 1701,
+  "testFiles": 1671,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -57,7 +57,7 @@
     "steps": 155,
     "lines": 1499
   },
-  "docsMd": 184,
+  "docsMd": 183,
   "node": "v24.22.1",
   "tablesDrizzle": 61
 }

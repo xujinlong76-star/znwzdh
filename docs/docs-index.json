@@ -9,7 +9,7 @@
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 65
+    "scriptsCheckMjs": 66
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -1326,10 +1326,6 @@
         "purpose": "图标覆盖门禁：种子数据（navigation.json + seed-data.json）每站必须有可用图标，无图标站逐站登记待取队列且总数只降不升，本地引用悬空直接判红（替代原 check-icons 人工探针）"
       },
       {
-        "file": "probe-site-icons.mjs",
-        "purpose": "站点 favicon 外链抽查探针：拉取若干站点首页并打印 <link rel=icon> 供人工核对（非门禁，无退出码判定；原 check-icons.mjs，2026-12-03 改名防误认）"
-      },
-      {
         "file": "check-navigation-health.mjs",
         "purpose": "导航健康数据可信口径：重算 trustworthy_fail_rate / untested_rate 双口径，守住「探测中止不得算 unverified」"
       },
@@ -1420,6 +1416,14 @@
       {
         "file": "check-generated-consistency.mjs",
         "purpose": "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红"
+      },
+      {
+        "file": "check-page-payload-budget.mjs",
+        "purpose": "页面载荷预算门禁：关键页 HTML 总字节 + RSC flight 字节上限（bundle/html 旧门禁看不见的文档膨胀），缺文件/非 200/截断一律失败"
+      },
+      {
+        "file": "check-file-line-ratchet.test.mjs",
+        "purpose": "文件行数棘轮判据自检（vitest）：回放存量巨石回增与新文件超阈值两种真实旧错形态断言判红，防放宽阈值或 --update-baseline 抬高基线"
       }
     ]
   }

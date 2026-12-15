@@ -224,6 +224,8 @@ function scanHtmlMetadataTags(source: string): {
     if (!tag.closing && tag.name === "title" && titleRaw === null && inHead) {
       const contentStart = tag.end + 1;
       let inner = contentStart;
+      let segmentStart = contentStart;
+      const titleParts: string[] = [];
       let closed = false;
       while (inner < source.length) {
         const candidate = source.indexOf("<", inner);
@@ -231,12 +233,15 @@ function scanHtmlMetadataTags(source: string): {
         if (source.startsWith("<!--", candidate)) {
           const commentEnd = source.indexOf("-->", candidate + 4);
           if (commentEnd < 0) break;
+          titleParts.push(source.slice(segmentStart, candidate));
           inner = commentEnd + 3;
+          segmentStart = inner;
           continue;
         }
         const nested = readHtmlMetadataTag(source, candidate);
         if (nested?.closing && nested.name === "title") {
-          titleRaw = source.slice(contentStart, candidate);
+          titleParts.push(source.slice(segmentStart, candidate));
+          titleRaw = titleParts.join("");
           cursor = nested.end + 1;
           closed = true;
           break;

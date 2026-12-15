@@ -38,4 +38,10 @@ describe("Overlay HTML metadata 上下文隔离", () => {
     const html = '<html><head><template><plaintext><meta name=description content=fake></template><meta name=description content=also-fake></head></html>';
     expect(extractServerHtmlMetadata(html).description).toBeNull();
   });
+
+  it("single-decodes entities and strips encoded markup from title and description", () => {
+    expect(extractServerHtmlMetadata(
+      '<title>Safe &lt;script&gt;alert(1)&lt;/script&gt; title</title><meta name="description" content="Safe &lt;img src=x onerror=alert(1)&gt; text">',
+    )).toEqual({ title: "Safe alert(1) title", description: "Safe text" });
+  })
 });

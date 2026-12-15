@@ -2624,7 +2624,7 @@
 | `apps/web-overlay/src/lib/font-size.ts` | 63 |
 | `apps/web-overlay/src/lib/format-hot-value.ts` | 38 |
 | `apps/web-overlay/src/lib/format-relative-time.ts` | 51 |
-| `apps/web-overlay/src/lib/github.ts` | 595 |
+| `apps/web-overlay/src/lib/github.ts` | 619 |
 | `apps/web-overlay/src/lib/graph-category.ts` | 97 |
 | `apps/web-overlay/src/lib/graph-cluster.ts` | 669 |
 | `apps/web-overlay/src/lib/graph-nav.ts` | 128 |
@@ -4353,7 +4353,7 @@
 | `e2e/diy-workshop-acceptance.spec.ts` | 890 |
 | `e2e/entry-groups-badges-u92-u62a.spec.ts` | 53 |
 | `e2e/favorites-trash-view.spec.ts` | 70 |
-| `e2e/first-visit-degrade.spec.ts` | 233 |
+| `e2e/first-visit-degrade.spec.ts` | 256 |
 | `e2e/first-visit-module-toggle.spec.ts` | 238 |
 | `e2e/first-visit-settings-and-empty.spec.ts` | 406 |
 | `e2e/first-visit-shortcut.spec.ts` | 130 |
@@ -5187,7 +5187,7 @@
 | `scripts/fixtures/isr-live-corpus/marketplace-detail.html` | 11 |
 | `scripts/fixtures/isr-live-corpus/site-detail.html` | 11 |
 | `scripts/fixtures/isr-live-corpus/tag.html` | 11 |
-| `scripts/fixtures/pseudo-guard-ratchet.json` | 7 |
+| `scripts/fixtures/pseudo-guard-ratchet.json` | 26 |
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/flaky-summary.mjs` | 111 |
@@ -5224,7 +5224,7 @@
 | `scripts/junit-summary.test.ts` | 207 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
-| `scripts/lib/ci-defused.mjs` | 954 |
+| `scripts/lib/ci-defused.mjs` | 969 |
 | `scripts/lib/ci-red-ledger.mjs` | 292 |
 | `scripts/lib/ci-workflow.mjs` | 193 |
 | `scripts/lib/ci-workflow.test.ts` | 195 |

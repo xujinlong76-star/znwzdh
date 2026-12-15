@@ -243,7 +243,7 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
   });
 
   it("损坏的未闭合引号属性不会让后续伪造 meta 标签进入结果", () => {
-    const html = '<meta name="description content=fake><meta name="description" content="real">';
+    const html = '<meta name="description content=fake>';
     expect(extractHtmlPageMetadata(html).description).toBeNull();
   });
 

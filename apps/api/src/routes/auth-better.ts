@@ -28,7 +28,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { fromNodeHeaders } from "better-auth/node";
 import type { AppContext } from "../context.ts";
 import { buildErrorEnvelope, normalizeErrorBody } from "../error-envelope.ts";
-import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockRemainingSecondsForEmail, readSessionGovernance, runWithLoginClientIp, type SessionGovernance } from "../auth-better.ts";
+import { assertSchemaReady, createBetterAuth, githubOAuthConfigured, loginLockQuotaLimit, loginLockRemainingSecondsForEmail, readSessionGovernance, runWithLoginClientIp, type SessionGovernance } from "../auth-better.ts";
 import { ensureE2eAdminSeeded } from "../admin-seed.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */

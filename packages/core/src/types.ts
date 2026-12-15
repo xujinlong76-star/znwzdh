@@ -386,6 +386,11 @@ export interface SearchResult {
    */
   hasMore?: boolean;
   /**
+   * 召回触顶截断（D1#2）：true 表示结果可能不止已展示的这些，
+   * 前端应说「仅展示前若干条相关结果」，不得宣称已到最后一页。
+   */
+  truncated?: boolean;
+  /**
    * 零结果时的兜底放宽级别（有结果时为 undefined）。
    *
    *   "filter"  原查询带类目/标签过滤且过滤后为空 → 放宽过滤重试

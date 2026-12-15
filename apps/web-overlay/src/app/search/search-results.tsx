@@ -768,7 +768,7 @@ function SearchRelatedTags({
           key={t.slug}
           href={searchHref({ q: q || undefined, tag: t.slug, category, facets })}
           className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
-          title={`${t.count} 个命中站点包含此标签`}
+          title={`本页 ${t.count} 个命中站点包含此标签`}
         >
           <span>#{t.name}</span>
           <span className="text-[10px] opacity-70">({t.count})</span>
@@ -1126,7 +1126,7 @@ export function SearchResults({
                   {failed
                     ? '检索服务本次没有响应'
                     : hits.length > 0
-                      ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : hasSemanticNeighbors ? '（含语义近似结果，已逐条标注）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${hasMore ? '，还有更多' : '，已到最后一页'}。`
+                      ? `${resultLabel}：第 ${page} 页 · 本页 ${hits.length} 条${semanticOnly ? '（均为语义近似，无关键词命中）' : hasSemanticNeighbors ? '（含语义近似结果，已逐条标注）' : ''}${fuzzy ? '（已放宽匹配范围）' : ''}${result?.truncated ? '，结果较多，仅展示前若干条相关结果' : hasMore ? '，还有更多' : '，已到最后一页'}。`
                       : unavailable.length > 0
                         ? `没有可直接展示的正常站点；有 ${unavailable.length} 个字面匹配的站点最近巡检打不开（见下方）`
                         : page > 1

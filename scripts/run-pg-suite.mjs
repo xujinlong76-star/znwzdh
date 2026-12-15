@@ -145,32 +145,25 @@ try {
  * 把 DDL_PG + 版本化迁移全跑一遍；worker 启动时表/扩展/台账已存在，
  * IF NOT EXISTS 全是 no-op，不再竞态。失败直接退出 1，不留给套件去报看不懂的错。
  */
-async function ensureColdStartSchema(connectionString) {
-  const { openDb } = await import("../packages/store/src/driver.ts");
-  const db = await openDb({ dialect: "pg", databaseUrl: connectionString });
-  try {
-    const check = await db.pg.query(
-      "SELECT to_regclass('public._schema_migrations') AS t",
-    );
-    if (!check.rows[0]?.t) {
-      throw new Error("预建后 _schema_migrations 仍不存在（DDL/迁移未生效）");
-    }
-  } finally {
-    await db.close();
-  }
-  console.log("[pg-suite] 冷启动 DDL/迁移已预建（worker 启动时不再并发建表）");
-}
-try {
-  await ensureColdStartSchema(url);
-} catch (err) {
-  console.error(
-    "[pg-suite] ❌ 冷启动预建失败：" + (err instanceof Error ? err.message : String(err)),
-  );
-  console.error(
-    "   否则三个 worker 会在全新库上并发建表，撞 pg_type_typname_nsp_index，" +
-      "createContext 抛错、pg-dialect 红在连接断言上。",
-  );
-  process.exit(1);
+/**
+ * 冷启动 DDL/迁移预建必须与正式 e2e 使用同一 Vitest/esbuild transform。
+ * 普通 Node 动态 import driver.ts 会改变 up.toString() 的 callback 源码形态，
+ * 进而使 checksum 与 Vitest worker 计算不一致。预建独立串行运行，完成后才启动
+ * 正式 workers，保留单路冷启动和并发建表保护。
+ */
+const prebuild = spawnSync(
+  process.execPath,
+  [
+    "node_modules/vitest/vitest.mjs",
+    "run",
+    "--no-file-parallelism",
+    "scripts/pg-cold-start-prebuild.test.ts",
+  ],
+  { stdio: "inherit", env: process.env },
+);
+if (prebuild.status !== 0) {
+  console.error("[pg-suite] ❌ Vitest 冷启动预建失败，拒绝启动 PostgreSQL e2e workers");
+  process.exit(prebuild.status ?? 1);
 }
 if (provisionOnly) process.exit(0);
 

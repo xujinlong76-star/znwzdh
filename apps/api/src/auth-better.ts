@@ -261,6 +261,22 @@ export async function loginLockRemainingSecondsForEmail(
   return loginLockRemainingSeconds(hash, ip);
 }
 
+/** 返回实际触发当前锁定的阈值：IP 桶为 5，全局桶为 20；无 IP 退回旧阈值 5。 */
+export function loginLockQuotaLimit(
+  hash: string,
+  ip: string | null = null,
+  now: number = Date.now(),
+): number {
+  const global = freshEntry(loginFailuresByHash, hash, now);
+  if (!ip) return global && global.count >= LOGIN_FAIL_MAX_PER_IP ? LOGIN_FAIL_MAX_PER_IP : 0;
+  const perIp = freshEntry(loginFailuresByHashIp, hash + "|" + ip, now);
+  if (perIp && perIp.count >= LOGIN_FAIL_MAX_PER_IP) return LOGIN_FAIL_MAX_PER_IP;
+  if (global && global.count >= LOGIN_FAIL_MAX_GLOBAL && !isKnownLoginIp(hash, ip, now)) {
+    return LOGIN_FAIL_MAX_GLOBAL;
+  }
+  return 0;
+}
+
 /** 仅供测试：清掉进程内限流状态。 */
 export function resetLoginFailureStateForTests(): void {
   loginFailuresByHash.clear();

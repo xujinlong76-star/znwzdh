@@ -31,6 +31,19 @@ type SiteRow = Awaited<ReturnType<AppContext["repo"]["listSites"]>>[number];
 export const DESKTOP_RETRY_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+/**
+ * 巡检专用抓取超时（阶段3a 误伤修复）。
+ *
+ * 全局 NAVHUB_FETCH_TIMEOUT_MS 默认 10s 对慢站/境外站过严：实测 246 条超时里
+ * consecutive_failures>=3 仅 1 条，绝大多数是一次性抖动。巡检单独放宽到 15s，
+ * 不改全局默认、不影响其它抓取路径；软预算/并发窗仍在，单站变慢不会拖垮整轮。
+ * 环境变量可覆盖，沿用仓内 NAVHUB_HEALTH_* 的 env 模式。
+ */
+export const HEALTH_FETCH_TIMEOUT_MS = (() => {
+  const raw = Number(process.env.NAVHUB_HEALTH_FETCH_TIMEOUT_MS ?? 15_000);
+  return Number.isFinite(raw) && raw >= 1_000 ? Math.floor(raw) : 15_000;
+})();
+
 export const DESKTOP_RETRY_HEADERS: Record<string, string> = {
   "User-Agent": DESKTOP_RETRY_USER_AGENT,
   Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
@@ -174,15 +187,28 @@ export async function handleHealthCheck(
       patrolResolver = systemResolver;
     }
   }
+  // 阶段3a 误伤修复：巡检与采集(crawl-engine.ts makeDefaultCrawlFetch)同口径放行
+  // 透明出口网关的 Fake-IP 合成段(198.18/15、2001:2::/48)。此前巡检未带此标志，
+  // ssrf.ts:826 把公网域名经 fake-ip 解析出的合成地址判 blocked-ip，954 条健康站
+  // 被误标 health_ok=0。该标志只豁免合成段，私网/环回/云元数据仍硬拦。
+  // 超时与采集口径解耦：巡检放宽到 15s（见 HEALTH_FETCH_TIMEOUT_MS），不改全局默认。
   const fetchOpts = patrolResolver
-    ? { ...ctx.config.fetch, dnsResolver: patrolResolver, dnsTimeoutMs: PATROL_DNS_TIMEOUT_MS }
-    : { ...ctx.config.fetch };
+    ? {
+        ...ctx.config.fetch,
+        dnsResolver: patrolResolver,
+        dnsTimeoutMs: PATROL_DNS_TIMEOUT_MS,
+        timeoutMs: HEALTH_FETCH_TIMEOUT_MS,
+        allowBenchmarkNet: true,
+      }
+    : { ...ctx.config.fetch, timeoutMs: HEALTH_FETCH_TIMEOUT_MS, allowBenchmarkNet: true };
   // TLS 握手重置的复探口径：去掉注入解析器、走系统解析器路径新连一次。
   // 直连固定 IP 在 SNI 过滤下握手期被 RST 时，系统路径可能解析到不同
   // 出口 IP 或经系统代理绕开过滤；复探拿到真实结果就按真实结果判定，
   // 复探仍重置才归「未证实」（见下方跳过分支）。无注入解析器时两口径
   // 相同，复探退化为同口径新连接重试（瞬时 RST 同样可能自愈）。
-  const tlsFallbackOpts = { ...ctx.config.fetch };
+  // 同样带 allowBenchmarkNet：复探若也走 fake-ip 出口，缺此标志会再次被
+  // blocked-ip 误拦，与首探口径不一致（首探已放行、复探却失败）。
+  const tlsFallbackOpts = { ...ctx.config.fetch, timeoutMs: HEALTH_FETCH_TIMEOUT_MS, allowBenchmarkNet: true };
   const limit = payload.limit ?? 50;
   let selection: PatrolSelection;
   if (payload.siteId) {

@@ -90,9 +90,11 @@ const skipResolver: DnsResolverLike = {
   },
 };
 
-/** 金丝雀返回 198.18.x → 整轮失败。 */
+/** 金丝雀返回真正不可信地址（私网 10.x）→ 整轮失败。
+ *  198.18/15 已是受控 Fake-IP 网关的正常合成段（verifyPatrolDnsResolver 放行），
+ *  不能再拿来模拟「不可信解析器」；改用私网地址保持断言语义。 */
 const poisonedCanaryResolver: DnsResolverLike = {
-  lookup: async () => [{ address: "198.18.92.130" }],
+  lookup: async () => [{ address: "10.0.0.92" }],
 };
 
 /** 金丝雀解析失败 → 整轮失败。 */
@@ -102,11 +104,14 @@ const failingCanaryResolver: DnsResolverLike = {
   },
 };
 
-/** 金丝雀放行、站点解析到受保护网段 → 仍按失败记，不跳过。 */
+/** 金丝雀放行、站点解析到受保护网段 → 仍按失败记，不跳过。
+ *  阶段3a 后巡检已按采集口径放行 Fake-IP 合成段(198.18/15)，本用例要验证的是
+ *  「真正受保护地址仍拦截」，故改用私网段 10.x：ssrf.ts 对私网照常 blocked-ip，
+ *  断言语义（受保护地址按失败记、cf+1）不变，只是 mock 数据跟上新口径。 */
 const blockedSiteResolver: DnsResolverLike = {
   lookup: async (host: string) => {
     if (host === PATROL_DNS_CANARY_HOST) return [{ address: "93.184.215.14" }];
-    return [{ address: "198.18.92.130" }];
+    return [{ address: "10.0.0.37" }];
   },
 };
 
@@ -123,7 +128,7 @@ describe("注入解析器失败 → 跳过该站", () => {
 });
 
 describe("金丝雀失败 → 整轮直接失败", () => {
-  it("金丝雀返回 198.18.x 时抛错且不探活", async () => {
+  it("金丝雀返回受保护地址时抛错且不探活", async () => {
     const siteId = await makeSite("https://dns-canary-poisoned.invalid/");
     await expect(runOne(siteId, poisonedCanaryResolver, poisonedCanaryResolver)).rejects.toThrow(/金丝雀自检失败/);
     expect(await ctx.repo.getConsecutiveFailures(siteId)).toBe(0);

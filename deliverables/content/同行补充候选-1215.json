@@ -1,0 +1,3170 @@
+[
+  {
+    "rank": 1,
+    "name": "斑马文盾",
+    "url": "https://www.banmaliuhen.cn",
+    "suggestCategory": "(未标注)",
+    "source": "AI工具集",
+    "host": "banmaliuhen.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 2,
+    "name": "稿易AI论文",
+    "url": "https://gaoyiai.com",
+    "suggestCategory": "AI写作工具",
+    "source": "AI工具集",
+    "host": "gaoyiai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 3,
+    "name": "千笔AI论文",
+    "url": "https://www.qianbixiezuo.com",
+    "suggestCategory": "AI写作工具",
+    "source": "AI工具集",
+    "host": "qianbixiezuo.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 4,
+    "name": "66AI论文",
+    "url": "https://www.66paper.cn/AI_A2E1C09",
+    "suggestCategory": "AI写作工具",
+    "source": "AI工具集",
+    "host": "66paper.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 5,
+    "name": "维普科创助手",
+    "url": "https://super.cqvip.com",
+    "suggestCategory": "AI写作工具",
+    "source": "AI工具集",
+    "host": "super.cqvip.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 6,
+    "name": "光速写作",
+    "url": "https://www.guangsuxie.com/static/college-write-web/home",
+    "suggestCategory": "AI写作工具",
+    "source": "AI工具集",
+    "host": "guangsuxie.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 7,
+    "name": "墨问",
+    "url": "https://mowen.cn",
+    "suggestCategory": "AI写作工具",
+    "source": "AI工具集",
+    "host": "mowen.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 8,
+    "name": "丹青妙笔",
+    "url": "https://www.danqingmiaobi.com",
+    "suggestCategory": "AI写作工具",
+    "source": "AI工具集",
+    "host": "danqingmiaobi.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 9,
+    "name": "意兔",
+    "url": "https://yitu.art",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "yitu.art",
+    "language": "中文优先"
+  },
+  {
+    "rank": 10,
+    "name": "图改改",
+    "url": "https://tugaigai.com",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "tugaigai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 11,
+    "name": "Epixa",
+    "url": "https://epixa.cn",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "epixa.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 12,
+    "name": "意流 eluai",
+    "url": "https://eluai.cn",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "eluai.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 13,
+    "name": "米粿AI",
+    "url": "https://miguo.ai",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "miguo.ai",
+    "language": "中文优先"
+  },
+  {
+    "rank": 14,
+    "name": "秒绘AI",
+    "url": "https://miaohuiai.cc",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "miaohuiai.cc",
+    "language": "中文优先"
+  },
+  {
+    "rank": 15,
+    "name": "可灵AI",
+    "url": "https://kling.kuaishou.com",
+    "suggestCategory": "AI视频工具",
+    "source": "AI工具集",
+    "host": "kling.kuaishou.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 16,
+    "name": "Fotor",
+    "url": "https://www.fotor.com.cn/agent",
+    "suggestCategory": "AI视频工具",
+    "source": "AI工具集",
+    "host": "fotor.com.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 17,
+    "name": "MirrorDraw.AI",
+    "url": "https://mirrordraw.cn",
+    "suggestCategory": "AI视频工具",
+    "source": "AI工具集",
+    "host": "mirrordraw.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 18,
+    "name": "Filmora.TV",
+    "url": "https://tv.filmora.cn",
+    "suggestCategory": "AI视频工具",
+    "source": "AI工具集",
+    "host": "tv.filmora.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 19,
+    "name": "PicDoc",
+    "url": "https://www.picdoc.cn",
+    "suggestCategory": "AI办公工具",
+    "source": "AI工具集",
+    "host": "picdoc.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 20,
+    "name": "异见圆桌",
+    "url": "https://www.yijian.chat",
+    "suggestCategory": "AI聊天助手",
+    "source": "AI工具集",
+    "host": "yijian.chat",
+    "language": "中文优先"
+  },
+  {
+    "rank": 21,
+    "name": "百小医",
+    "url": "https://ying.baichuan-ai.com/chat",
+    "suggestCategory": "AI聊天助手",
+    "source": "AI工具集",
+    "host": "ying.baichuan-ai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 22,
+    "name": "百度搭子",
+    "url": "https://dumate.cn/download",
+    "suggestCategory": "AI智能体",
+    "source": "AI工具集",
+    "host": "dumate.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 23,
+    "name": "元空E2Sci",
+    "url": "https://www.e2sci.com",
+    "suggestCategory": "AI智能体",
+    "source": "AI工具集",
+    "host": "e2sci.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 24,
+    "name": "BigModel",
+    "url": "https://www.bigmodel.cn",
+    "suggestCategory": "AI开发平台",
+    "source": "AI工具集",
+    "host": "bigmodel.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 25,
+    "name": "爱造",
+    "url": "https://aimaker.gamer.qq.com",
+    "suggestCategory": "AI开发平台",
+    "source": "AI工具集",
+    "host": "aimaker.gamer.qq.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 26,
+    "name": "AstraFlow星图",
+    "url": "https://www.ucloud.cn/site/active/astraflow",
+    "suggestCategory": "AI开发平台",
+    "source": "AI工具集",
+    "host": "ucloud.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 27,
+    "name": "Pixso AI",
+    "url": "https://paico.cn",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "paico.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 28,
+    "name": "方舟 TechLab",
+    "url": "https://techlab.design",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "techlab.design",
+    "language": "中文优先"
+  },
+  {
+    "rank": 29,
+    "name": "Tavafa塔维法",
+    "url": "http://www.tavafa.com",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "tavafa.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 30,
+    "name": "讯飞译制",
+    "url": "https://yizhi.iflyrec.com/?id=XFTJ932",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "yizhi.iflyrec.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 31,
+    "name": "MusicBuddy",
+    "url": "https://www.musicbuddy.cn",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "musicbuddy.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 32,
+    "name": "气泡音扒谱",
+    "url": "https://loop.qipaoyin.com",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "loop.qipaoyin.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 33,
+    "name": "MELO音乐",
+    "url": "https://www.51melo.com",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "51melo.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 34,
+    "name": "万象有声",
+    "url": "https://www.audimind.com",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "audimind.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 35,
+    "name": "蜜崽检索",
+    "url": "https://s.mizai.cn",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "s.mizai.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 36,
+    "name": "百度AI探索版",
+    "url": "https://think.baidu.com",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "think.baidu.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 37,
+    "name": "博查AI搜索",
+    "url": "https://bochaai.com",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "bochaai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 38,
+    "name": "MaxAEO",
+    "url": "https://maxaeo.cn",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "maxaeo.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 39,
+    "name": "博简智慧专利",
+    "url": "https://pagentia.com",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "pagentia.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 40,
+    "name": "360AI搜索",
+    "url": "https://so.360.com",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "so.360.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 41,
+    "name": "问问小宇宙",
+    "url": "https://ask.xiaoyuzhoufm.com",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "ask.xiaoyuzhoufm.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 42,
+    "name": "AI大学堂",
+    "url": "https://www.aidaxue.com",
+    "suggestCategory": "AI学习网站",
+    "source": "AI工具集",
+    "host": "aidaxue.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 43,
+    "name": "大学岛",
+    "url": "https://daxuedao.zscampus.com",
+    "suggestCategory": "AI学习网站",
+    "source": "AI工具集",
+    "host": "daxuedao.zscampus.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 44,
+    "name": "ShowMeAI知识社区",
+    "url": "https://www.showmeai.tech",
+    "suggestCategory": "AI学习网站",
+    "source": "AI工具集",
+    "host": "showmeai.tech",
+    "language": "中文优先"
+  },
+  {
+    "rank": 45,
+    "name": "无阶未来",
+    "url": "https://www.aivinla.com",
+    "suggestCategory": "AI训练模型",
+    "source": "AI工具集",
+    "host": "aivinla.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 46,
+    "name": "AGI-Eval",
+    "url": "https://agi-eval.cn/mvp/home",
+    "suggestCategory": "AI模型评测",
+    "source": "AI工具集",
+    "host": "agi-eval.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 47,
+    "name": "挖错网",
+    "url": "https://wacuowang.com",
+    "suggestCategory": "AI内容检测",
+    "source": "AI工具集",
+    "host": "wacuowang.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 48,
+    "name": "团象",
+    "url": "https://xueshu.tuanxiang.com",
+    "suggestCategory": "AI内容检测",
+    "source": "AI工具集",
+    "host": "xueshu.tuanxiang.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 49,
+    "name": "幂简AI提示词商城",
+    "url": "https://prompts.explinks.com",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "prompts.explinks.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 50,
+    "name": "PromptPerfect",
+    "url": "https://promptperfect.jinaai.cn",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "promptperfect.jinaai.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 51,
+    "name": "模兜",
+    "url": "https://modoudance.com",
+    "suggestCategory": "AI副业工具",
+    "source": "AI工具集",
+    "host": "modoudance.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 52,
+    "name": "小鹅通",
+    "url": "https://sem.xiaoe-tech.com",
+    "suggestCategory": "AI副业工具",
+    "source": "AI工具集",
+    "host": "sem.xiaoe-tech.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 53,
+    "name": "百智办公 · MonkeyAI",
+    "url": "https://work.baizhi.cloud",
+    "suggestCategory": "AIGC工具推荐",
+    "source": "AIGC导航",
+    "host": "work.baizhi.cloud",
+    "language": "中文优先"
+  },
+  {
+    "rank": 54,
+    "name": "闪剪AI",
+    "url": "https://app.shanjian.tv/?gravity_p=rmdma59HsEMUu0oD&turbo_vid=gravity",
+    "suggestCategory": "AIGC工具推荐",
+    "source": "AIGC导航",
+    "host": "app.shanjian.tv",
+    "language": "中文优先"
+  },
+  {
+    "rank": 55,
+    "name": "纳米AI",
+    "url": "https://bot.n.cn",
+    "suggestCategory": "AIGC快速入口",
+    "source": "AIGC导航",
+    "host": "bot.n.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 56,
+    "name": "小橡皮-AI内容一键变人味",
+    "url": "https://xiangpiai.cn/workspace",
+    "suggestCategory": "AIGC写作平台",
+    "source": "AIGC导航",
+    "host": "xiangpiai.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 57,
+    "name": "Aibiye - Ai论文生成",
+    "url": "https://www.aibiye.com",
+    "suggestCategory": "AIGC写作平台",
+    "source": "AIGC导航",
+    "host": "aibiye.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 58,
+    "name": "PaperFake AI写论文",
+    "url": "https://paperfake.cn/?q=aigc",
+    "suggestCategory": "AIGC写作平台",
+    "source": "AIGC导航",
+    "host": "paperfake.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 59,
+    "name": "Paperpal",
+    "url": "https://paperpal.cn",
+    "suggestCategory": "AIGC写作平台",
+    "source": "AIGC导航",
+    "host": "paperpal.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 60,
+    "name": "Medpeer 自然科学基金",
+    "url": "https://product.medpeer.cn/product/index/productDetails?page=fund&P_S_C=aigc",
+    "suggestCategory": "AIGC写作平台",
+    "source": "AIGC导航",
+    "host": "product.medpeer.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 61,
+    "name": "摄图AI写作",
+    "url": "https://ai.699pic.com/superai/template",
+    "suggestCategory": "AIGC写作平台",
+    "source": "AIGC导航",
+    "host": "ai.699pic.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 62,
+    "name": "AI内容管家",
+    "url": "https://guanjia.seowhy.com/?o3lzkd=",
+    "suggestCategory": "AIGC写作平台",
+    "source": "AIGC导航",
+    "host": "guanjia.seowhy.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 63,
+    "name": "Postme",
+    "url": "https://www.postme.cn",
+    "suggestCategory": "AIGC写作平台",
+    "source": "AIGC导航",
+    "host": "postme.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 64,
+    "name": "JoyAI 网页版",
+    "url": "https://joyai.com/?c=uiuk7marvk",
+    "suggestCategory": "AIGC视频创作",
+    "source": "AIGC导航",
+    "host": "joyai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 65,
+    "name": "WonderClip 万镜一刻",
+    "url": "https://www.yikeai.com",
+    "suggestCategory": "AIGC视频创作",
+    "source": "AIGC导航",
+    "host": "yikeai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 66,
+    "name": "剪映CapCut",
+    "url": "https://lf3-package.vlabstatic.com/obj/faceu-packages/Jianying_8_6_0_13206_jianyingpro_aigc_creatortool.exe",
+    "suggestCategory": "AIGC视频创作",
+    "source": "AIGC导航",
+    "host": "lf3-package.vlabstatic.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 67,
+    "name": "ZeroCut AI",
+    "url": "https://www.zerocut.cn",
+    "suggestCategory": "AIGC视频创作",
+    "source": "AIGC导航",
+    "host": "zerocut.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 68,
+    "name": "艾绘AI",
+    "url": "https://www.aiyou.art/dashboard",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "aiyou.art",
+    "language": "中文优先"
+  },
+  {
+    "rank": 69,
+    "name": "MX绘画中文站",
+    "url": "https://www.mxai.cn/home",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "mxai.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 70,
+    "name": "图星人AI生图",
+    "url": "https://www.tuxingren.com",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "tuxingren.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 71,
+    "name": "阿贝AI绘画",
+    "url": "https://abeiai.com/?r=251",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "abeiai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 72,
+    "name": "千问创作平台",
+    "url": "https://create.qianwen.com",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "create.qianwen.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 73,
+    "name": "触手AI绘画",
+    "url": "https://acgnai.art/login",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "acgnai.art",
+    "language": "中文优先"
+  },
+  {
+    "rank": 74,
+    "name": "莓图AI",
+    "url": "https://ai.iiit.cn",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "ai.iiit.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 75,
+    "name": "ChatPPT",
+    "url": "https://chatppt.cn",
+    "suggestCategory": "AIGC智慧办公",
+    "source": "AIGC导航",
+    "host": "chatppt.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 76,
+    "name": "伽马PPT",
+    "url": "https://www.createppt.cn",
+    "suggestCategory": "AIGC智慧办公",
+    "source": "AIGC导航",
+    "host": "createppt.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 77,
+    "name": "爱设计PPT",
+    "url": "https://ppt.isheji.com",
+    "suggestCategory": "AIGC智慧办公",
+    "source": "AIGC导航",
+    "host": "ppt.isheji.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 78,
+    "name": "歌者PPT",
+    "url": "https://pro.gezhe.com",
+    "suggestCategory": "AIGC智慧办公",
+    "source": "AIGC导航",
+    "host": "pro.gezhe.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 79,
+    "name": "迅捷AIPPT",
+    "url": "https://www.xunjieppt.com",
+    "suggestCategory": "AIGC智慧办公",
+    "source": "AIGC导航",
+    "host": "xunjieppt.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 80,
+    "name": "PPT百科",
+    "url": "https://www.pptwiki.com",
+    "suggestCategory": "AIGC智慧办公",
+    "source": "AIGC导航",
+    "host": "pptwiki.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 81,
+    "name": "塔猫ChatPPT",
+    "url": "http://ppt.tamao.fun/?promotion_code=aigc",
+    "suggestCategory": "AIGC智慧办公",
+    "source": "AIGC导航",
+    "host": "ppt.tamao.fun",
+    "language": "中文优先"
+  },
+  {
+    "rank": 82,
+    "name": "MotionGo官网",
+    "url": "https://motion.yoo-ai.com",
+    "suggestCategory": "AIGC智慧办公",
+    "source": "AIGC导航",
+    "host": "motion.yoo-ai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 83,
+    "name": "PagePop",
+    "url": "https://www.pagepop.cn",
+    "suggestCategory": "AIGC商业设计",
+    "source": "AIGC导航",
+    "host": "pagepop.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 84,
+    "name": "图标集",
+    "url": "https://www.tubiao.cn",
+    "suggestCategory": "AIGC商业设计",
+    "source": "AIGC导航",
+    "host": "tubiao.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 85,
+    "name": "创好物",
+    "url": "https://www.chuanghaowu.com",
+    "suggestCategory": "AIGC商业设计",
+    "source": "AIGC导航",
+    "host": "chuanghaowu.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 86,
+    "name": "盒朗朗 包装设计",
+    "url": "https://www.boxnova.net",
+    "suggestCategory": "AIGC商业设计",
+    "source": "AIGC导航",
+    "host": "boxnova.net",
+    "language": "中文优先"
+  },
+  {
+    "rank": 87,
+    "name": "志设AI",
+    "url": "https://www.zs9.com",
+    "suggestCategory": "AIGC商业设计",
+    "source": "AIGC导航",
+    "host": "zs9.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 88,
+    "name": "MoPNG设计助手",
+    "url": "https://mopng.cn",
+    "suggestCategory": "AIGC商业设计",
+    "source": "AIGC导航",
+    "host": "mopng.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 89,
+    "name": "UXbot",
+    "url": "https://www.uxbot.cn",
+    "suggestCategory": "AIGC商业设计",
+    "source": "AIGC导航",
+    "host": "uxbot.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 90,
+    "name": "Refore 网页转设计",
+    "url": "https://reforeai.cn/html-to-design",
+    "suggestCategory": "AIGC商业设计",
+    "source": "AIGC导航",
+    "host": "reforeai.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 91,
+    "name": "智谱",
+    "url": "https://www.zhipuai.cn/zh",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "zhipuai.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 92,
+    "name": "Kimi",
+    "url": "https://kimi.moonshot.cn",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "kimi.moonshot.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 93,
+    "name": "墨镜熊-AI隐私平台",
+    "url": "https://www.mojingxiong.com",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "mojingxiong.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 94,
+    "name": "TWTchat智能客服",
+    "url": "https://www.twt.com/?rc=aigc",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "twt.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 95,
+    "name": "当贝AI",
+    "url": "https://ai.dangbei.com/chat",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "ai.dangbei.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 96,
+    "name": "360智脑",
+    "url": "https://chat.360.com",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "chat.360.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 97,
+    "name": "万联摩尔",
+    "url": "https://www.wanmol.com",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "wanmol.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 98,
+    "name": "亿福AI助手",
+    "url": "http://ifaihelp.com",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "ifaihelp.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 99,
+    "name": "小鸽子助手",
+    "url": "https://xgz.hingecloud.com",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "xgz.hingecloud.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 100,
+    "name": "AI小聚",
+    "url": "https://ii.cn",
+    "suggestCategory": "AIGC智能对话",
+    "source": "AIGC导航",
+    "host": "ii.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 101,
+    "name": "谱乐AI",
+    "url": "https://app.yourmusic.fun",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "app.yourmusic.fun",
+    "language": "中文优先"
+  },
+  {
+    "rank": 102,
+    "name": "Suno苏诺之音",
+    "url": "https://www.suno.cn/home",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "suno.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 103,
+    "name": "SenseAudio",
+    "url": "https://datayi.cn/w/WoM5A0eo",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "datayi.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 104,
+    "name": "歌歌AI",
+    "url": "https://gegemusic.cn",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "gegemusic.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 105,
+    "name": "海绵音乐Agent",
+    "url": "https://www.haimianyinyue.com",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "haimianyinyue.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 106,
+    "name": "网易·天音",
+    "url": "https://tianyin.music.163.com",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "tianyin.music.163.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 107,
+    "name": "音潮",
+    "url": "https://web.yinchaoyongxian.com/studio/wicexpo-create",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "web.yinchaoyongxian.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 108,
+    "name": "Yoohe - 一站式AI音乐工具",
+    "url": "https://www.yoohe.net",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "yoohe.net",
+    "language": "中文优先"
+  },
+  {
+    "rank": 109,
+    "name": "反谱",
+    "url": "https://miaogaichong.com",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "miaogaichong.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 110,
+    "name": "OpenMusic AI 音乐生成器",
+    "url": "https://www.openmusic.ai/zh",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "openmusic.ai",
+    "language": "中文优先"
+  },
+  {
+    "rank": 111,
+    "name": "Noema Lab创作实验室",
+    "url": "https://www.aimusic-tools.com",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "aimusic-tools.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 112,
+    "name": "音剪",
+    "url": "https://audioeditor.ximalaya.com",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "audioeditor.ximalaya.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 113,
+    "name": "音虫",
+    "url": "https://www.soundbug.com",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "soundbug.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 114,
+    "name": "生成式AI工程师",
+    "url": "https://www.aigc.cn/aigc-prompt-engineer",
+    "suggestCategory": "AIGC技能认证",
+    "source": "AIGC导航",
+    "host": "aigc.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 115,
+    "name": "国家终身教育平台",
+    "url": "https://le.ouchn.cn/searchCourseList?Keyword=ai",
+    "suggestCategory": "AIGC学习资源",
+    "source": "AIGC导航",
+    "host": "le.ouchn.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 116,
+    "name": "千问办公",
+    "url": "https://assets.qwenwork.cn/release/latest/qwenworkcn-setup-x64.exe?response-content-disposition=attachment%3Bfilename%3Dqwenworkcn-xingdoukejiDownload118_setup-x64.exe",
+    "suggestCategory": "AI 智能体平台",
+    "source": "AIGC导航",
+    "host": "assets.qwenwork.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 117,
+    "name": "星辰超级智能体",
+    "url": "https://www.teleai.com.cn/product/teleagent",
+    "suggestCategory": "AI 智能体平台",
+    "source": "AIGC导航",
+    "host": "teleai.com.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 118,
+    "name": "Agnes AI",
+    "url": "https://agnes-ai.cn",
+    "suggestCategory": "AI 智能体平台",
+    "source": "AIGC导航",
+    "host": "agnes-ai.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 119,
+    "name": "墨见",
+    "url": "https://mojian.cn",
+    "suggestCategory": "AI 智能体平台",
+    "source": "AIGC导航",
+    "host": "mojian.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 120,
+    "name": "极狐CodeRider",
+    "url": "https://coderider.gitlab.cn",
+    "suggestCategory": "AIGC开发平台",
+    "source": "AIGC导航",
+    "host": "coderider.gitlab.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 121,
+    "name": "泰山AI - 智能开发平台",
+    "url": "https://ai.tidenet.cn",
+    "suggestCategory": "AIGC开发平台",
+    "source": "AIGC导航",
+    "host": "ai.tidenet.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 122,
+    "name": "栅格兽",
+    "url": "https://shangeshou.lingzhutech.com",
+    "suggestCategory": "AIGC开发平台",
+    "source": "AIGC导航",
+    "host": "shangeshou.lingzhutech.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 123,
+    "name": "CodingSee-AI伴学",
+    "url": "https://www.codingsee.com",
+    "suggestCategory": "AIGC开发平台",
+    "source": "AIGC导航",
+    "host": "codingsee.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 124,
+    "name": "千帆大模型平台",
+    "url": "https://qianfan.cloud.baidu.com",
+    "suggestCategory": "AIGC词元算力",
+    "source": "AIGC导航",
+    "host": "qianfan.cloud.baidu.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 125,
+    "name": "KIMI（Moonshot api）",
+    "url": "https://platform.moonshot.cn/docs/api/chat",
+    "suggestCategory": "AIGC词元算力",
+    "source": "AIGC导航",
+    "host": "platform.moonshot.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 126,
+    "name": "BlueLm蓝心大模型",
+    "url": "https://developers.vivo.com/product/ai/bluelm",
+    "suggestCategory": "AIGC词元算力",
+    "source": "AIGC导航",
+    "host": "developers.vivo.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 127,
+    "name": "超算互联网",
+    "url": "https://www.scnet.cn/ui/mall/service/llm",
+    "suggestCategory": "AIGC词元算力",
+    "source": "AIGC导航",
+    "host": "scnet.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 128,
+    "name": "阿里云百炼",
+    "url": "https://bailian.console.aliyun.com/cn-beijing",
+    "suggestCategory": "AIGC词元算力",
+    "source": "AIGC导航",
+    "host": "bailian.console.aliyun.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 129,
+    "name": "传声港新媒体",
+    "url": "https://www.chuanshenggang.com/?spid=39401",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "chuanshenggang.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 130,
+    "name": "七色米AI",
+    "url": "https://ai.qisemiyun.com/?s=aibaizhu3",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "ai.qisemiyun.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 131,
+    "name": "疯火轮AI",
+    "url": "https://madfireai.com",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "madfireai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 132,
+    "name": "易销AI-专为跨境",
+    "url": "https://yixiaoai.com",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "yixiaoai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 133,
+    "name": "SocialEcho",
+    "url": "https://www.socialecho.cn",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "socialecho.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 134,
+    "name": "自媒AI",
+    "url": "https://zimeiai.com",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "zimeiai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 135,
+    "name": "活动汪",
+    "url": "https://www.eventwang.cn",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "eventwang.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 136,
+    "name": "图司机AI创作写作助手",
+    "url": "https://www.tusij.com",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "tusij.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 137,
+    "name": "灵感岛",
+    "url": "https://web.linggandaquan.com",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "web.linggandaquan.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 138,
+    "name": "轻舸",
+    "url": "https://qingge.baidu.com/login",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "qingge.baidu.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 139,
+    "name": "亚马逊Listing AI助手",
+    "url": "https://www.assistanttool.site",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "assistanttool.site",
+    "language": "中文优先"
+  },
+  {
+    "rank": 140,
+    "name": "星耀裂变",
+    "url": "https://www.xyookj.com",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "xyookj.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 141,
+    "name": "OfferGo AI模拟面试",
+    "url": "https://offergo.site",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "offergo.site",
+    "language": "中文优先"
+  },
+  {
+    "rank": 142,
+    "name": "牛牛面试",
+    "url": "https://www.offernn.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "offernn.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 143,
+    "name": "求职精灵Genielink",
+    "url": "https://finsight.work",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "finsight.work",
+    "language": "中文优先"
+  },
+  {
+    "rank": 144,
+    "name": "面灵AI",
+    "url": "https://mianlingai.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "mianlingai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 145,
+    "name": "笔面通AI面试笔试助手",
+    "url": "https://bimiantong.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "bimiantong.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 146,
+    "name": "面试猴",
+    "url": "https://offer.autohanding.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "offer.autohanding.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 147,
+    "name": "OfferStar AI",
+    "url": "https://www.offerstar.cn",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "offerstar.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 148,
+    "name": "聘才猫AI",
+    "url": "https://www.pincaimao.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "pincaimao.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 149,
+    "name": "面试猫",
+    "url": "https://www.offermore.cc",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "offermore.cc",
+    "language": "中文优先"
+  },
+  {
+    "rank": 150,
+    "name": "Offer鸡",
+    "url": "https://offerchick.cn",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "offerchick.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 151,
+    "name": "面试教练",
+    "url": "https://jobinterview.coach",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "jobinterview.coach",
+    "language": "中文优先"
+  },
+  {
+    "rank": 152,
+    "name": "方便面AI面试",
+    "url": "https://fbmms.cn",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "fbmms.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 153,
+    "name": "海纳AI",
+    "url": "https://www.hina.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "hina.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 154,
+    "name": "讯飞智聘",
+    "url": "https://zp.xfsaas.cn",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "zp.xfsaas.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 155,
+    "name": "倍塔塞司",
+    "url": "https://www.betasess.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "betasess.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 156,
+    "name": "HR智能助手",
+    "url": "https://shuqihui.com/zhushou",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "shuqihui.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 157,
+    "name": "AI得贤招聘官",
+    "url": "https://www.airecruitas.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "airecruitas.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 158,
+    "name": "小荷AI医生",
+    "url": "https://www.xiaohe.cn/home/doctor",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "xiaohe.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 159,
+    "name": "灵医智惠",
+    "url": "https://01.baidu.com",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "01.baidu.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 160,
+    "name": "京医星脉",
+    "url": "https://jdhcloud.jd.com/jdh-qs-cloud/home",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "jdhcloud.jd.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 161,
+    "name": "脉络洞察AIGC",
+    "url": "https://www.medomino.com/product/aigc",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "medomino.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 162,
+    "name": "达医智影",
+    "url": "https://damomed.com",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "damomed.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 163,
+    "name": "紫荆智康",
+    "url": "https://www.tairex.cn",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "tairex.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 164,
+    "name": "AI神农大脑",
+    "url": "https://shennongalpha.westlake.edu.cn",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "shennongalpha.westlake.edu.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 165,
+    "name": "全诊通Aioclinic",
+    "url": "https://www.aioclinic.com/ai_assistant/introduction",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "aioclinic.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 166,
+    "name": "讯飞晓医-你的个人健康助手",
+    "url": "https://www.iflyhealth.com/product/244.html",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "iflyhealth.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 167,
+    "name": "医真AI+",
+    "url": "http://aistore.yizhen.cn/yizhen-aistore/index.jsp",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "aistore.yizhen.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 168,
+    "name": "唤醒食物",
+    "url": "https://www.foodwake.cn",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "foodwake.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 169,
+    "name": "超能文献",
+    "url": "https://suppr.wilddata.cn",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "suppr.wilddata.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 170,
+    "name": "AI医学 - PubMed中文版",
+    "url": "https://www.aipubmed.com",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "aipubmed.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 171,
+    "name": "优设AI工具导航",
+    "url": "https://hao.uisdc.com/ai",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "hao.uisdc.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 172,
+    "name": "PNG素材库",
+    "url": "https://pngimg.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "pngimg.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 173,
+    "name": "全历史",
+    "url": "https://www.allhistory.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "allhistory.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 174,
+    "name": "500px",
+    "url": "https://500px.com.cn/community/discover?t=rating",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "500px.com.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 175,
+    "name": "Adobe 设计探索",
+    "url": "https://creativecloud.adobe.com/zh-Hans/discover",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "creativecloud.adobe.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 176,
+    "name": "优优教程网",
+    "url": "https://uiiiuiii.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "uiiiuiii.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 177,
+    "name": "海报设计",
+    "url": "https://www.typographicposters.com/archive",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "typographicposters.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 178,
+    "name": "文心一言",
+    "url": "https://yiyan.baidu.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "yiyan.baidu.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 179,
+    "name": "纹理王",
+    "url": "https://www.textureking.com/category/all-textures",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "textureking.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 180,
+    "name": "字体家",
+    "url": "https://www.zitijia.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "zitijia.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 181,
+    "name": "字体传奇",
+    "url": "http://www.ziticq.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "ziticq.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 182,
+    "name": "阿里云建站神器",
+    "url": "https://ac.aliyun.com/application/webdesign/sumei?userCode=itzns7ko",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "ac.aliyun.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 183,
+    "name": "京东JDR Design",
+    "url": "https://jdrd.jd.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "jdrd.jd.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 184,
+    "name": "建站之星 SiteStar",
+    "url": "https://www.sitestar.cn",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "sitestar.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 185,
+    "name": "微信",
+    "url": "https://developers.weixin.qq.com/doc",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "developers.weixin.qq.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 186,
+    "name": "Element",
+    "url": "https://element.eleme.cn",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "element.eleme.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 187,
+    "name": "POCO摄影图片社区",
+    "url": "https://www.poco.cn",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "poco.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 188,
+    "name": "新浪图片",
+    "url": "http://photo.sina.com.cn",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "photo.sina.com.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 189,
+    "name": "LFI徕卡镜界",
+    "url": "https://photosharing.leica-camera.cn",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "photosharing.leica-camera.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 190,
+    "name": "无忌视界",
+    "url": "https://vision.xitek.com/sight",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "vision.xitek.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 191,
+    "name": "半次元",
+    "url": "https://bcy.net",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "bcy.net",
+    "language": "中文优先"
+  },
+  {
+    "rank": 192,
+    "name": "萌娘百科",
+    "url": "https://zh.moegirl.org/Mainpage",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "zh.moegirl.org",
+    "language": "中文优先"
+  },
+  {
+    "rank": 193,
+    "name": "不可能的世界",
+    "url": "https://www.8kana.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "8kana.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 194,
+    "name": "P站",
+    "url": "https://www.pixiv.net",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "pixiv.net",
+    "language": "中文优先"
+  },
+  {
+    "rank": 195,
+    "name": "网易科技",
+    "url": "https://tech.163.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "tech.163.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 196,
+    "name": "CssWinner网页色彩分类",
+    "url": "https://www.csswinner.com/colorsearch/blue",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "csswinner.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 197,
+    "name": "酷站剪报",
+    "url": "https://www.webdesignclip.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "webdesignclip.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 198,
+    "name": "梦幻模板",
+    "url": "http://www.dreamtemplate.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "dreamtemplate.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 199,
+    "name": "网页设计画廊",
+    "url": "https://io3000.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "io3000.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 200,
+    "name": "剪映",
+    "url": "https://lv.ulikecam.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "lv.ulikecam.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 201,
+    "name": "字语未来",
+    "url": "https://getgetai.com/workstation",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "getgetai.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 202,
+    "name": "Effidit写作助手",
+    "url": "https://effidit.qq.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "effidit.qq.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 203,
+    "name": "优设自学好课",
+    "url": "https://pro.uisdc.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "pro.uisdc.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 204,
+    "name": "优设课堂",
+    "url": "https://xue.uisdc.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "xue.uisdc.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 205,
+    "name": "美国家园频道",
+    "url": "https://www.hgtv.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "hgtv.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 206,
+    "name": "baizhu - 一个平台接住所有创意",
+    "url": "https://baizhu.vip",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "baizhu.vip",
+    "language": "中文优先"
+  },
+  {
+    "rank": 207,
+    "name": "资源分享网",
+    "url": "https://www.ziyuan.tv",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "ziyuan.tv",
+    "language": "中文优先"
+  },
+  {
+    "rank": 208,
+    "name": "自媒体维基",
+    "url": "https://www.zmt.wiki",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "zmt.wiki",
+    "language": "中文优先"
+  },
+  {
+    "rank": 209,
+    "name": "映技派",
+    "url": "https://www.yjpoo.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "yjpoo.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 210,
+    "name": "自媒体家园",
+    "url": "https://www.zmthome.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "zmthome.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 211,
+    "name": "Solo社区",
+    "url": "https://solo.xin",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "solo.xin",
+    "language": "中文优先"
+  },
+  {
+    "rank": 212,
+    "name": "工具达人",
+    "url": "https://toolsdar.cn",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "toolsdar.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 213,
+    "name": "喜好儿网",
+    "url": "https://heehel.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "heehel.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 214,
+    "name": "无峰导航",
+    "url": "https://www.8kmm.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "8kmm.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 215,
+    "name": "设计导航",
+    "url": "https://hao.58pic.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "hao.58pic.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 216,
+    "name": "AI研究所",
+    "url": "https://www.aiyjs.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "aiyjs.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 217,
+    "name": "在线工具",
+    "url": "https://www.36jxs.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "36jxs.com",
+    "language": "中文优先"
+  },
+  {
+    "rank": 218,
+    "name": "AI导航",
+    "url": "https://aidh.net",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "aidh.net",
+    "language": "中文优先"
+  },
+  {
+    "rank": 219,
+    "name": "AI TOP100",
+    "url": "https://www.aitop100.cn",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "aitop100.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 220,
+    "name": "皖ICP备2021007650号",
+    "url": "https://beian.miit.gov.cn",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "beian.miit.gov.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 221,
+    "name": "皖公网安备34019202002050号",
+    "url": "https://www.beian.gov.cn/portal/registerSystemInfo?recordcode=34019202002050",
+    "suggestCategory": "(首页推荐)",
+    "source": "AIHub",
+    "host": "beian.gov.cn",
+    "language": "中文优先"
+  },
+  {
+    "rank": 222,
+    "name": "Rex",
+    "url": "https://www.superlogical.com/rex",
+    "suggestCategory": "(未标注)",
+    "source": "AI工具集",
+    "host": "superlogical.com",
+    "language": "英文"
+  },
+  {
+    "rank": 223,
+    "name": "Mira",
+    "url": "https://mira.pro",
+    "suggestCategory": "(未标注)",
+    "source": "AI工具集",
+    "host": "mira.pro",
+    "language": "英文"
+  },
+  {
+    "rank": 224,
+    "name": "Hiburst",
+    "url": "https://hiburst.hidreamai.com",
+    "suggestCategory": "(未标注)",
+    "source": "AI工具集",
+    "host": "hiburst.hidreamai.com",
+    "language": "英文"
+  },
+  {
+    "rank": 225,
+    "name": "Oil Studio",
+    "url": "https://studio.oiloil.org",
+    "suggestCategory": "(未标注)",
+    "source": "AI工具集",
+    "host": "studio.oiloil.org",
+    "language": "英文"
+  },
+  {
+    "rank": 226,
+    "name": "Lap",
+    "url": "https://lap.ai",
+    "suggestCategory": "(未标注)",
+    "source": "AI工具集",
+    "host": "lap.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 227,
+    "name": "Loomi",
+    "url": "https://loomi.live",
+    "suggestCategory": "AI写作工具",
+    "source": "AI工具集",
+    "host": "loomi.live",
+    "language": "英文"
+  },
+  {
+    "rank": 228,
+    "name": "BitaStudio",
+    "url": "https://www.bitahub.studio",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "bitahub.studio",
+    "language": "英文"
+  },
+  {
+    "rank": 229,
+    "name": "Vormly",
+    "url": "https://vormly.ai",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "vormly.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 230,
+    "name": "SciDraw AI",
+    "url": "https://sci-draw.com",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "sci-draw.com",
+    "language": "英文"
+  },
+  {
+    "rank": 231,
+    "name": "ChatArt",
+    "url": "https://www.chatartpro.com/tw",
+    "suggestCategory": "AI图像工具",
+    "source": "AI工具集",
+    "host": "chatartpro.com",
+    "language": "英文"
+  },
+  {
+    "rank": 232,
+    "name": "likli",
+    "url": "https://likli.net/home",
+    "suggestCategory": "AI视频工具",
+    "source": "AI工具集",
+    "host": "likli.net",
+    "language": "英文"
+  },
+  {
+    "rank": 233,
+    "name": "VibePaper Global",
+    "url": "https://vibepaper.io",
+    "suggestCategory": "AI视频工具",
+    "source": "AI工具集",
+    "host": "vibepaper.io",
+    "language": "英文"
+  },
+  {
+    "rank": 234,
+    "name": "Gamma",
+    "url": "https://try.gamma.app/dlp8wf0pq5r8",
+    "suggestCategory": "AI办公工具",
+    "source": "AI工具集",
+    "host": "try.gamma.app",
+    "language": "英文"
+  },
+  {
+    "rank": 235,
+    "name": "ChartGen",
+    "url": "https://chartgen.ai/zh-CN",
+    "suggestCategory": "AI办公工具",
+    "source": "AI工具集",
+    "host": "chartgen.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 236,
+    "name": "Diagrimo",
+    "url": "https://www.tenorshare.ai/zh-tw/diagrimo.html",
+    "suggestCategory": "AI办公工具",
+    "source": "AI工具集",
+    "host": "tenorshare.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 237,
+    "name": "Z.ai",
+    "url": "https://z.ai",
+    "suggestCategory": "AI聊天助手",
+    "source": "AI工具集",
+    "host": "z.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 238,
+    "name": "MiniMax",
+    "url": "https://chat.minimaxi.com",
+    "suggestCategory": "AI聊天助手",
+    "source": "AI工具集",
+    "host": "chat.minimaxi.com",
+    "language": "英文"
+  },
+  {
+    "rank": 239,
+    "name": "Muse",
+    "url": "https://muse.ai",
+    "suggestCategory": "AI智能体",
+    "source": "AI工具集",
+    "host": "muse.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 240,
+    "name": "OpenClaw",
+    "url": "https://clawd.bot",
+    "suggestCategory": "AI智能体",
+    "source": "AI工具集",
+    "host": "clawd.bot",
+    "language": "英文"
+  },
+  {
+    "rank": 241,
+    "name": "ZCode",
+    "url": "https://zcode-ai.com",
+    "suggestCategory": "AI编程工具",
+    "source": "AI工具集",
+    "host": "zcode-ai.com",
+    "language": "英文"
+  },
+  {
+    "rank": 242,
+    "name": "Multica",
+    "url": "https://multica.ai",
+    "suggestCategory": "AI编程工具",
+    "source": "AI工具集",
+    "host": "multica.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 243,
+    "name": "OmniRush",
+    "url": "https://omnirush.ai",
+    "suggestCategory": "AI编程工具",
+    "source": "AI工具集",
+    "host": "omnirush.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 244,
+    "name": "CodeBuddy IDE",
+    "url": "https://www.codebuddy.ai",
+    "suggestCategory": "AI编程工具",
+    "source": "AI工具集",
+    "host": "codebuddy.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 245,
+    "name": "AgnesCode",
+    "url": "https://agnes-ai.com/agnescode",
+    "suggestCategory": "AI编程工具",
+    "source": "AI工具集",
+    "host": "agnes-ai.com",
+    "language": "英文"
+  },
+  {
+    "rank": 246,
+    "name": "Wanaka Studio",
+    "url": "https://studio.wanaka.app",
+    "suggestCategory": "AI开发平台",
+    "source": "AI工具集",
+    "host": "studio.wanaka.app",
+    "language": "英文"
+  },
+  {
+    "rank": 247,
+    "name": "StreamLake",
+    "url": "https://streamlake.com",
+    "suggestCategory": "AI开发平台",
+    "source": "AI工具集",
+    "host": "streamlake.com",
+    "language": "英文"
+  },
+  {
+    "rank": 248,
+    "name": "OfoxAI",
+    "url": "https://ofox.io",
+    "suggestCategory": "AI开发平台",
+    "source": "AI工具集",
+    "host": "ofox.io",
+    "language": "英文"
+  },
+  {
+    "rank": 249,
+    "name": "OJO",
+    "url": "https://ojo.art",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "ojo.art",
+    "language": "英文"
+  },
+  {
+    "rank": 250,
+    "name": "Wegic",
+    "url": "https://try.wegic.ai/sf415pbzl8ub",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "try.wegic.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 251,
+    "name": "Stitch",
+    "url": "https://stitch.withgoogle.com",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "stitch.withgoogle.com",
+    "language": "英文"
+  },
+  {
+    "rank": 252,
+    "name": "Miora",
+    "url": "https://miora.design",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "miora.design",
+    "language": "英文"
+  },
+  {
+    "rank": 253,
+    "name": "Ardot",
+    "url": "https://d.qq.com",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "d.qq.com",
+    "language": "英文"
+  },
+  {
+    "rank": 254,
+    "name": "GstarRender AI",
+    "url": "https://www.gstarcad.com/ai/render/?clientType-GstarRender=",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "gstarcad.com",
+    "language": "英文"
+  },
+  {
+    "rank": 255,
+    "name": "Open Design",
+    "url": "https://open-design.ai",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "open-design.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 256,
+    "name": "QuiverAI",
+    "url": "https://quiver.ai",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "quiver.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 257,
+    "name": "GemDesign",
+    "url": "https://design.gemcoder.com/?ci=bot",
+    "suggestCategory": "AI设计工具",
+    "source": "AI工具集",
+    "host": "design.gemcoder.com",
+    "language": "英文"
+  },
+  {
+    "rank": 258,
+    "name": "Suno",
+    "url": "https://www.suno.ai",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "suno.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 259,
+    "name": "ElevenLabs",
+    "url": "https://try.elevenlabs.io/mqbahm8egbk8",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "try.elevenlabs.io",
+    "language": "英文"
+  },
+  {
+    "rank": 260,
+    "name": "MeloLab",
+    "url": "https://melolab.ai",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "melolab.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 261,
+    "name": "TurboScribe",
+    "url": "https://turboscribe.ai",
+    "suggestCategory": "AI音频工具",
+    "source": "AI工具集",
+    "host": "turboscribe.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 262,
+    "name": "Devv",
+    "url": "https://devv.ai/zh",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "devv.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 263,
+    "name": "XAnswer",
+    "url": "https://www.xanswer.com",
+    "suggestCategory": "AI搜索引擎",
+    "source": "AI工具集",
+    "host": "xanswer.com",
+    "language": "英文"
+  },
+  {
+    "rank": 264,
+    "name": "Jev",
+    "url": "https://console.typesafe.ai",
+    "suggestCategory": "AI训练模型",
+    "source": "AI工具集",
+    "host": "console.typesafe.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 265,
+    "name": "Cherry Studio",
+    "url": "https://www.cherry-ai.com",
+    "suggestCategory": "AI训练模型",
+    "source": "AI工具集",
+    "host": "cherry-ai.com",
+    "language": "英文"
+  },
+  {
+    "rank": 266,
+    "name": "Ollama",
+    "url": "https://ollama.ai",
+    "suggestCategory": "AI训练模型",
+    "source": "AI工具集",
+    "host": "ollama.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 267,
+    "name": "OpenBMB",
+    "url": "https://www.openbmb.org/home",
+    "suggestCategory": "AI训练模型",
+    "source": "AI工具集",
+    "host": "openbmb.org",
+    "language": "英文"
+  },
+  {
+    "rank": 268,
+    "name": "Llama 3",
+    "url": "https://llama.meta.com/llama3",
+    "suggestCategory": "AI训练模型",
+    "source": "AI工具集",
+    "host": "llama.meta.com",
+    "language": "英文"
+  },
+  {
+    "rank": 269,
+    "name": "DeepFloyd IF",
+    "url": "https://deepfloyd.ai/deepfloyd-if",
+    "suggestCategory": "AI训练模型",
+    "source": "AI工具集",
+    "host": "deepfloyd.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 270,
+    "name": "MagicArena",
+    "url": "https://aigcarena.com",
+    "suggestCategory": "AI模型评测",
+    "source": "AI工具集",
+    "host": "aigcarena.com",
+    "language": "英文"
+  },
+  {
+    "rank": 271,
+    "name": "C-Eval",
+    "url": "https://cevalbenchmark.com/index_zh.html",
+    "suggestCategory": "AI模型评测",
+    "source": "AI工具集",
+    "host": "cevalbenchmark.com",
+    "language": "英文"
+  },
+  {
+    "rank": 272,
+    "name": "SuperCLUE",
+    "url": "https://www.cluebenchmarks.com/static/superclue.html",
+    "suggestCategory": "AI模型评测",
+    "source": "AI工具集",
+    "host": "cluebenchmarks.com",
+    "language": "英文"
+  },
+  {
+    "rank": 273,
+    "name": "LLMEval3",
+    "url": "http://llmeval.com/index",
+    "suggestCategory": "AI模型评测",
+    "source": "AI工具集",
+    "host": "llmeval.com",
+    "language": "英文"
+  },
+  {
+    "rank": 274,
+    "name": "H2O EvalGPT",
+    "url": "https://evalgpt.ai",
+    "suggestCategory": "AI模型评测",
+    "source": "AI工具集",
+    "host": "evalgpt.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 275,
+    "name": "StudyCorgi ChatGPT Detector",
+    "url": "https://studycorgi.com/free-writing-tools/chat-gpt-detector",
+    "suggestCategory": "AI内容检测",
+    "source": "AI工具集",
+    "host": "studycorgi.com",
+    "language": "英文"
+  },
+  {
+    "rank": 276,
+    "name": "ClickPrompt",
+    "url": "https://prompt.phodal.com",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "prompt.phodal.com",
+    "language": "英文"
+  },
+  {
+    "rank": 277,
+    "name": "AI Prompt Generator",
+    "url": "https://www.aipromptgenerator.net/zh",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "aipromptgenerator.net",
+    "language": "英文"
+  },
+  {
+    "rank": 278,
+    "name": "PromptFolder",
+    "url": "https://prompt.noonshot.com",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "prompt.noonshot.com",
+    "language": "英文"
+  },
+  {
+    "rank": 279,
+    "name": "AI Prompt Genius",
+    "url": "https://www.aipromptgenius.app",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "aipromptgenius.app",
+    "language": "英文"
+  },
+  {
+    "rank": 280,
+    "name": "AI Prompt Library",
+    "url": "https://moxby.com/ai-prompt-library",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "moxby.com",
+    "language": "英文"
+  },
+  {
+    "rank": 281,
+    "name": "Awesome ChatGPT Prompts",
+    "url": "https://prompts.chat",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "prompts.chat",
+    "language": "英文"
+  },
+  {
+    "rank": 282,
+    "name": "Learning Prompt",
+    "url": "https://learningprompt.wiki",
+    "suggestCategory": "AI提示指令",
+    "source": "AI工具集",
+    "host": "learningprompt.wiki",
+    "language": "英文"
+  },
+  {
+    "rank": 283,
+    "name": "Waffo Pancake",
+    "url": "https://www.waffo.ai",
+    "suggestCategory": "AI副业工具",
+    "source": "AI工具集",
+    "host": "waffo.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 284,
+    "name": "X·FUN",
+    "url": "https://xfun.design/?utm=aigc",
+    "suggestCategory": "AIGC工具推荐",
+    "source": "AIGC导航",
+    "host": "xfun.design",
+    "language": "英文"
+  },
+  {
+    "rank": 285,
+    "name": "OiiOii",
+    "url": "https://www.oiioii.tv/login",
+    "suggestCategory": "AIGC视频创作",
+    "source": "AIGC导航",
+    "host": "oiioii.tv",
+    "language": "英文"
+  },
+  {
+    "rank": 286,
+    "name": "Runway",
+    "url": "https://runwayml.com",
+    "suggestCategory": "AIGC视频创作",
+    "source": "AIGC导航",
+    "host": "runwayml.com",
+    "language": "英文"
+  },
+  {
+    "rank": 287,
+    "name": "LinkFox AI",
+    "url": "https://ai.linkfox.com",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "ai.linkfox.com",
+    "language": "英文"
+  },
+  {
+    "rank": 288,
+    "name": "Openflow",
+    "url": "https://www.openflowai.net/midjourney?puid=6442",
+    "suggestCategory": "AIGC图像生成",
+    "source": "AIGC导航",
+    "host": "openflowai.net",
+    "language": "英文"
+  },
+  {
+    "rank": 289,
+    "name": "LickMV",
+    "url": "https://lickmv.dubmic.com",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "lickmv.dubmic.com",
+    "language": "英文"
+  },
+  {
+    "rank": 290,
+    "name": "CAVN AI",
+    "url": "https://cavn.ai",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "cavn.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 291,
+    "name": "AiWave",
+    "url": "https://www.aiwave.art",
+    "suggestCategory": "AIGC音乐语音",
+    "source": "AIGC导航",
+    "host": "aiwave.art",
+    "language": "英文"
+  },
+  {
+    "rank": 292,
+    "name": "MiniMax Hub",
+    "url": "https://hub.minimaxi.com",
+    "suggestCategory": "AI 智能体平台",
+    "source": "AIGC导航",
+    "host": "hub.minimaxi.com",
+    "language": "英文"
+  },
+  {
+    "rank": 293,
+    "name": "JVS Claw",
+    "url": "https://jvs.wuying.aliyun.com",
+    "suggestCategory": "AI 智能体平台",
+    "source": "AIGC导航",
+    "host": "jvs.wuying.aliyun.com",
+    "language": "英文"
+  },
+  {
+    "rank": 294,
+    "name": "Tabby",
+    "url": "https://www.tabbyml.com",
+    "suggestCategory": "AIGC开发平台",
+    "source": "AIGC导航",
+    "host": "tabbyml.com",
+    "language": "英文"
+  },
+  {
+    "rank": 295,
+    "name": "HowOne AI",
+    "url": "https://www.howone.ai",
+    "suggestCategory": "AIGC开发平台",
+    "source": "AIGC导航",
+    "host": "howone.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 296,
+    "name": "Joker",
+    "url": "https://www.jokers.pub",
+    "suggestCategory": "AIGC开发平台",
+    "source": "AIGC导航",
+    "host": "jokers.pub",
+    "language": "英文"
+  },
+  {
+    "rank": 297,
+    "name": "MiniMax API",
+    "url": "https://www.minimaxi.com",
+    "suggestCategory": "AIGC词元算力",
+    "source": "AIGC导航",
+    "host": "minimaxi.com",
+    "language": "英文"
+  },
+  {
+    "rank": 298,
+    "name": "Gemini api",
+    "url": "https://docs.gemini.com/rest-api",
+    "suggestCategory": "AIGC词元算力",
+    "source": "AIGC导航",
+    "host": "docs.gemini.com",
+    "language": "英文"
+  },
+  {
+    "rank": 299,
+    "name": "DoLabAI",
+    "url": "https://www.dolabai.com",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "dolabai.com",
+    "language": "英文"
+  },
+  {
+    "rank": 300,
+    "name": "Kua.ai",
+    "url": "https://www.kua.ai",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "kua.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 301,
+    "name": "Jounce",
+    "url": "https://www.jounce.ai",
+    "suggestCategory": "AIGC营销增长",
+    "source": "AIGC导航",
+    "host": "jounce.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 302,
+    "name": "Final Round AI",
+    "url": "https://www.finalroundai.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "finalroundai.com",
+    "language": "英文"
+  },
+  {
+    "rank": 303,
+    "name": "Huru.ai",
+    "url": "https://huru.ai",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "huru.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 304,
+    "name": "interviewsby.ai",
+    "url": "https://interviewsby.ai",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "interviewsby.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 305,
+    "name": "Moka Eva",
+    "url": "https://www.moka.com",
+    "suggestCategory": "AIGC企业服务",
+    "source": "AIGC导航",
+    "host": "moka.com",
+    "language": "英文"
+  },
+  {
+    "rank": 306,
+    "name": "MedGPT",
+    "url": "https://www.medlinker.com/index",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "medlinker.com",
+    "language": "英文"
+  },
+  {
+    "rank": 307,
+    "name": "Gleamer",
+    "url": "https://www.gleamer.ai",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "gleamer.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 308,
+    "name": "BioticsAI",
+    "url": "https://www.biotics.ai",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "biotics.ai",
+    "language": "英文"
+  },
+  {
+    "rank": 309,
+    "name": "GLASS",
+    "url": "https://glass.health",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "glass.health",
+    "language": "英文"
+  },
+  {
+    "rank": 310,
+    "name": "Facial Assessment Tool-QOVES",
+    "url": "https://qoves.com/facial-assessment-tool",
+    "suggestCategory": "AIGC医疗健康",
+    "source": "AIGC导航",
+    "host": "qoves.com",
+    "language": "英文"
+  },
+  {
+    "rank": 311,
+    "name": "UTO IMAGE",
+    "url": "https://www.utoimage.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "utoimage.com",
+    "language": "英文"
+  },
+  {
+    "rank": 312,
+    "name": "PhotoshopVIP",
+    "url": "https://photoshopvip.net",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "photoshopvip.net",
+    "language": "英文"
+  },
+  {
+    "rank": 313,
+    "name": "Photoshop Lady",
+    "url": "https://www.photoshoplady.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "photoshoplady.com",
+    "language": "英文"
+  },
+  {
+    "rank": 314,
+    "name": "Vectornator",
+    "url": "https://www.vectornator.io/blog",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "vectornator.io",
+    "language": "英文"
+  },
+  {
+    "rank": 315,
+    "name": "Notefolio",
+    "url": "https://notefolio.net",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "notefolio.net",
+    "language": "英文"
+  },
+  {
+    "rank": 316,
+    "name": "Coliss",
+    "url": "https://coliss.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "coliss.com",
+    "language": "英文"
+  },
+  {
+    "rank": 317,
+    "name": "Flat UI",
+    "url": "https://flatui.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "flatui.com",
+    "language": "英文"
+  },
+  {
+    "rank": 318,
+    "name": "Designmodo",
+    "url": "https://designmodo.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "designmodo.com",
+    "language": "英文"
+  },
+  {
+    "rank": 319,
+    "name": "Pixeden",
+    "url": "https://www.pixeden.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "pixeden.com",
+    "language": "英文"
+  },
+  {
+    "rank": 320,
+    "name": "BOOOOOOOM",
+    "url": "https://www.booooooom.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "booooooom.com",
+    "language": "英文"
+  },
+  {
+    "rank": 321,
+    "name": "BrandGuidelines",
+    "url": "https://www.brandguidelines.net",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "brandguidelines.net",
+    "language": "英文"
+  },
+  {
+    "rank": 322,
+    "name": "DeepSeek",
+    "url": "https://www.deepseek.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "deepseek.com",
+    "language": "英文"
+  },
+  {
+    "rank": 323,
+    "name": "EXPERTE",
+    "url": "https://www.experte.com/background-remover",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "experte.com",
+    "language": "英文"
+  },
+  {
+    "rank": 324,
+    "name": "Fountn",
+    "url": "https://fountn.design",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "fountn.design",
+    "language": "英文"
+  },
+  {
+    "rank": 325,
+    "name": "StickPNG",
+    "url": "https://www.stickpng.com/zh",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "stickpng.com",
+    "language": "英文"
+  },
+  {
+    "rank": 326,
+    "name": "Texturelabs",
+    "url": "https://texturelabs.org",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "texturelabs.org",
+    "language": "英文"
+  },
+  {
+    "rank": 327,
+    "name": "Yellowimages",
+    "url": "https://yellowimages.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "yellowimages.com",
+    "language": "英文"
+  },
+  {
+    "rank": 328,
+    "name": "Apemockups",
+    "url": "https://www.apemockups.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "apemockups.com",
+    "language": "英文"
+  },
+  {
+    "rank": 329,
+    "name": "Font Fabric",
+    "url": "https://www.fontfabric.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "fontfabric.com",
+    "language": "英文"
+  },
+  {
+    "rank": 330,
+    "name": "NB Charts",
+    "url": "https://www.nbchart.com/figma/index.php",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "nbchart.com",
+    "language": "英文"
+  },
+  {
+    "rank": 331,
+    "name": "Ke.Design",
+    "url": "https://design.ke.com/page/home",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "design.ke.com",
+    "language": "英文"
+  },
+  {
+    "rank": 332,
+    "name": "Kingcloud",
+    "url": "https://design.ksyun.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "design.ksyun.com",
+    "language": "英文"
+  },
+  {
+    "rank": 333,
+    "name": "Titian",
+    "url": "https://titian.design.weimob.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "titian.design.weimob.com",
+    "language": "英文"
+  },
+  {
+    "rank": 334,
+    "name": "AT UI",
+    "url": "https://at-ui.github.io/at-ui",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "at-ui.github.io",
+    "language": "英文"
+  },
+  {
+    "rank": 335,
+    "name": "UDCDesign",
+    "url": "https://findesign.jd.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "findesign.jd.com",
+    "language": "英文"
+  },
+  {
+    "rank": 336,
+    "name": "Style-Arena",
+    "url": "https://www.style-arena.jp/ch",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "style-arena.jp",
+    "language": "英文"
+  },
+  {
+    "rank": 337,
+    "name": "Chiphell",
+    "url": "https://www.chiphell.com/portal.php?mod=list&catid=3",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "chiphell.com",
+    "language": "英文"
+  },
+  {
+    "rank": 338,
+    "name": "The Verge",
+    "url": "https://www.theverge.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "theverge.com",
+    "language": "英文"
+  },
+  {
+    "rank": 339,
+    "name": "DoNews",
+    "url": "https://www.donews.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "donews.com",
+    "language": "英文"
+  },
+  {
+    "rank": 340,
+    "name": "MaterialUI",
+    "url": "https://www.materialui.co",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "materialui.co",
+    "language": "英文"
+  },
+  {
+    "rank": 341,
+    "name": "ColorDrop",
+    "url": "https://colordrop.io",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "colordrop.io",
+    "language": "英文"
+  },
+  {
+    "rank": 342,
+    "name": "Fashion Trendsetter",
+    "url": "https://www.fashiontrendsetter.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "fashiontrendsetter.com",
+    "language": "英文"
+  },
+  {
+    "rank": 343,
+    "name": "Muuuuu",
+    "url": "https://muuuuu.org/zh",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "muuuuu.org",
+    "language": "英文"
+  },
+  {
+    "rank": 344,
+    "name": "Figcomponents",
+    "url": "https://www.figcomponents.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "figcomponents.com",
+    "language": "英文"
+  },
+  {
+    "rank": 345,
+    "name": "TooBigData",
+    "url": "https://toobigdata.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "toobigdata.com",
+    "language": "英文"
+  },
+  {
+    "rank": 346,
+    "name": "Tome",
+    "url": "https://beta.tome.app",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "beta.tome.app",
+    "language": "英文"
+  },
+  {
+    "rank": 347,
+    "name": "Glimmer Ai",
+    "url": "https://glimmerai.tech",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "glimmerai.tech",
+    "language": "英文"
+  },
+  {
+    "rank": 348,
+    "name": "PandaGPT",
+    "url": "https://www.pandagpt.io",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "pandagpt.io",
+    "language": "英文"
+  },
+  {
+    "rank": 349,
+    "name": "Microsoft 365 Copilot",
+    "url": "https://blogs.microsoft.com/blog/2023/03/16/introducing-microsoft-365-copilot-your-copilot-for-work",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "blogs.microsoft.com",
+    "language": "英文"
+  },
+  {
+    "rank": 350,
+    "name": "WordAi",
+    "url": "https://wordai.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "wordai.com",
+    "language": "英文"
+  },
+  {
+    "rank": 351,
+    "name": "Novelist AI",
+    "url": "https://novelistai.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "novelistai.com",
+    "language": "英文"
+  },
+  {
+    "rank": 352,
+    "name": "w3ctech",
+    "url": "https://www.w3ctech.com",
+    "suggestCategory": "(首页推荐)",
+    "source": "优设导航",
+    "host": "w3ctech.com",
+    "language": "英文"
+  }
+]

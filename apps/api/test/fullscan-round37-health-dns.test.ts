@@ -88,7 +88,9 @@ describe("health_check DNS 金丝雀回退", () => {
           },
         },
         systemResolver: {
-          lookup: async () => [{ address: "198.18.0.1" }],
+          // 198.18/15 是 Fake-IP 网关正常合成段（verify 已放行），改用私网
+          // 地址模拟「系统解析器不可信」，保持断言语义。
+          lookup: async () => [{ address: "10.0.0.1" }],
         },
       }),
     ).rejects.toThrow(/专用解析器.*系统解析器/);

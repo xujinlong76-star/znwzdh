@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-15T07:13:36.448Z（--check 比对时忽略本行）
+> 生成时间：2026-12-15T14:47:36.551Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 69 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,24 +14,24 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 16 | 16 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 641 | 638 | 3 |
+| `apps/api` | 642 | 639 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
 | `apps/web-overlay` | 9680 | 3119 | 6561 |
 | `data` | 3 | 3 | 0 |
-| `deliverables` | 494 | 376 | 118 |
+| `deliverables` | 507 | 389 | 118 |
 | `delivers` | 1 | 1 | 0 |
 | `deploy` | 5 | 5 | 0 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 219 | 211 | 7 |
+| `docs` | 222 | 214 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `packages/ai` | 55 | 55 | 0 |
 | `packages/core` | 225 | 225 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 262 | 261 | 1 |
-| `scripts` | 379 | 378 | 1 |
+| `packages/store` | 261 | 261 | 0 |
+| `scripts` | 381 | 380 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12165** | **5463** | **6701** |
+| **合计** | **12183** | **5482** | **6700** |
 
 ## `根级文件`
 
@@ -39,7 +39,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 426 |
+| `.env.example` | 431 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 167 |
 | `.npmrc` | 17 |
@@ -188,7 +188,7 @@
 | `apps/api/src/jobs/tasks/drama-rankings.task.ts` | 158 |
 | `apps/api/src/jobs/tasks/drama-unified.task.ts` | 334 |
 | `apps/api/src/jobs/tasks/favorite-ask-backfill.task.ts` | 64 |
-| `apps/api/src/jobs/tasks/health-check.task.ts` | 480 |
+| `apps/api/src/jobs/tasks/health-check.task.ts` | 506 |
 | `apps/api/src/jobs/tasks/hotlist-refresh.task.ts` | 30 |
 | `apps/api/src/jobs/tasks/mcp-audit-reconciliation.task.ts` | 177 |
 | `apps/api/src/jobs/tasks/metadata-refetch.task.ts` | 77 |
@@ -498,13 +498,13 @@
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
 | `apps/api/test/fixtures/unbound-read-routes.txt` | 340 |
 | `apps/api/test/fixtures/unbound-write-routes.txt` | 85 |
-| `apps/api/test/fixtures/unverified-write-bindings.txt` | 173 |
+| `apps/api/test/fixtures/unverified-write-bindings.txt` | 210 |
 | `apps/api/test/fullscan-round33-merge-regressions.test.ts` | 93 |
 | `apps/api/test/fullscan-round34-behavior.test.ts` | 197 |
 | `apps/api/test/fullscan-round34-generic-jobs-gate.test.ts` | 116 |
 | `apps/api/test/fullscan-round35-jobs-fixes.test.ts` | 173 |
 | `apps/api/test/fullscan-round36-fixes.test.ts` | 186 |
-| `apps/api/test/fullscan-round37-health-dns.test.ts` | 96 |
+| `apps/api/test/fullscan-round37-health-dns.test.ts` | 98 |
 | `apps/api/test/graph-archive-api.test.ts` | 295 |
 | `apps/api/test/hardening.test.ts` | 147 |
 | `apps/api/test/healing-proposals.test.ts` | 684 |
@@ -512,8 +512,9 @@
 | `apps/api/test/health-corporate-redirect.test.ts` | 119 |
 | `apps/api/test/health-coverage-patrol.test.ts` | 227 |
 | `apps/api/test/health-empty-db.test.ts` | 87 |
+| `apps/api/test/health-fakeip-timeout.test.ts` | 40 |
 | `apps/api/test/health-layered-probe.test.ts` | 221 |
-| `apps/api/test/health-patrol-dns.test.ts` | 152 |
+| `apps/api/test/health-patrol-dns.test.ts` | 157 |
 | `apps/api/test/health-threshold.test.ts` | 145 |
 | `apps/api/test/health-tls-unverified.test.ts` | 175 |
 | `apps/api/test/hot-brief-first-open.test.ts` | 176 |
@@ -631,7 +632,7 @@
 | `apps/api/test/request-id-correlation.test.ts` | 95 |
 | `apps/api/test/rescan-1212-plugin-assets.test.ts` | 75 |
 | `apps/api/test/response-cache-headers.test.ts` | 261 |
-| `apps/api/test/response-contracts.test.ts` | 1510 |
+| `apps/api/test/response-contracts.test.ts` | 1547 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
 | `apps/api/test/revalidate-notify.test.ts` | 95 |
 | `apps/api/test/route-policy.test.ts` | 495 |
@@ -3920,7 +3921,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `data/dist/cleaning-report.json` | 415 |
-| `data/dist/dramas.unified.json` | 2723 |
+| `data/dist/dramas.unified.json` | 3232 |
 | `data/dist/inspection-brief.md` | 25 |
 
 ## `deliverables`
@@ -4003,10 +4004,19 @@
 | `deliverables/content/seed-news-2026-12-08.mjs` | 47 |
 | `deliverables/content/validate-news-batch2-2026-12-08.mjs` | 70 |
 | `deliverables/content/video-audit-2026-12-07.cjs` | 185 |
+| `deliverables/content/内容补写草稿-W433-1215.md` | 55 |
+| `deliverables/content/同行收录差集-1215.md` | 38 |
+| `deliverables/content/同行收录站点清单-1215.csv` | 1049 |
+| `deliverables/content/同行收录站点清单-1215.json` | 6290 |
+| `deliverables/content/同行收录调研-1215.md` | 35 |
+| `deliverables/content/同行补充候选-1215.csv` | 353 |
+| `deliverables/content/同行补充候选-1215.json` | 3170 |
+| `deliverables/content/同行补充候选-1215.md` | 75 |
 | `deliverables/content/深度自查-2026-12-08.md` | 29 |
 | `deliverables/content/视频盘点-2026-12-07.md` | 353 |
 | `deliverables/contract-doc-sync-check-2026-12-01.md` | 46 |
 | `deliverables/crawl-reachability-governance-proposal.md` | 86 |
+| `deliverables/data/content-quality-dryrun-2026-12-15.md` | 153 |
 | `deliverables/deep-scan-report-2026-10-31.md` | 118 |
 | `deliverables/design/dark-mode-audit-2026-12-02.md` | 75 |
 | `deliverables/design/mobile-probe-2026-12-09/analyze.mjs` | 125 |
@@ -4152,10 +4162,13 @@
 | `deliverables/ops/上线-1215b.md` | 89 |
 | `deliverables/ops/交付证据.txt` | 10 |
 | `deliverables/ops/交付说明.txt` | 6 |
+| `deliverables/ops/写绑定补测-1215.md` | 40 |
 | `deliverables/ops/守卫红灯清零-1215.md` | 84 |
 | `deliverables/ops/工单回执追讨-1214.md` | 64 |
 | `deliverables/ops/收口-1214-分批证据.md` | 214 |
 | `deliverables/ops/收口-1215-分批证据.md` | 135 |
+| `deliverables/ops/收口-1215-快讯残留批.md` | 147 |
+| `deliverables/ops/收口-1215-门禁与绑定.md` | 92 |
 | `deliverables/ops/最终交付说明.txt` | 6 |
 | `deliverables/ops/死代码普查-1215.md` | 95 |
 | `deliverables/ops/清理-1215-深度.md` | 83 |
@@ -4174,6 +4187,7 @@
 | `deliverables/pg-suite-red-and-fb2b489b-audit.md` | 60 |
 | `deliverables/plugin-health/ui-regression.mjs` | 561 |
 | `deliverables/plugin-health/设计-插件智能体检与AI自愈增强.md` | 475 |
+| `deliverables/product/内容质量分级标准与处置建议-WQ2-2026-12-15.md` | 59 |
 | `deliverables/product/成品级-2026-12-08.md` | 35 |
 | `deliverables/product/深度自查-2026-12-08.md` | 108 |
 | `deliverables/qa/ac32-33-regression-triage-2026-12-01.md` | 50 |
@@ -4464,6 +4478,7 @@
 | `docs/contracts/first-visit-navigation-telemetry-2026-11-30.md` | 112 |
 | `docs/contracts/news-api-contract-2026-12-05.md` | 150 |
 | `docs/contracts/probe.json` | 28 |
+| `docs/contracts/内容质量治理契约-2026-12-15.md` | 41 |
 | `docs/contracts/存储评审-快讯栏目-2026-12-07.md` | 278 |
 | `docs/design/category-hero-og-spec-2026-12-02.md` | 91 |
 | `docs/design/changelog-ui-spec-2026-12-14.md` | 344 |
@@ -4476,17 +4491,19 @@
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/scene-category-design-language-2026-12-04.md` | 97 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1526 |
+| `docs/docs-index.json` | 1544 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
-| `docs/plan-status.json` | 350 |
+| `docs/plan-status.json` | 351 |
 | `docs/product/PRD-收藏埋点接线-2026-12-07.md` | 179 |
 | `docs/product/PRD-迭代排序-2026-12-07.md` | 203 |
 | `docs/product/PRD-首访信任-2026-11-27.md` | 213 |
 | `docs/product/feature-optimization-2026-11-28.md` | 385 |
 | `docs/product/news-pilot-content-plan-2026-12-05.md` | 217 |
+| `docs/product/优质内容标准与治理口径-WQ1-2026-12-15.md` | 51 |
+| `docs/product/优质功能研究-竞品与痛点-2026-12-15.md` | 86 |
 | `docs/product/功能加强方案-2026-12-09.md` | 57 |
 | `docs/product/成品级验收清单-2026-12-08.md` | 310 |
 | `docs/product/迭代看板-2026-12-08.md` | 28 |
@@ -4782,7 +4799,7 @@
 | `packages/core/src/rest-responses/taxonomy.ts` | 91 |
 | `packages/core/src/rest-responses/videos.ts` | 54 |
 | `packages/core/src/rest-responses/write-receipts.ts` | 200 |
-| `packages/core/src/route-policy.ts` | 208 |
+| `packages/core/src/route-policy.ts` | 209 |
 | `packages/core/src/search-eval.ts` | 141 |
 | `packages/core/src/search-limits.ts` | 9 |
 | `packages/core/src/semantic-clustering.ts` | 329 |
@@ -5304,7 +5321,8 @@
 | `scripts/check-isr-routes.test.ts` | 1201 |
 | `scripts/check-large-files.mjs` | 199 |
 | `scripts/check-large-files.test.ts` | 190 |
-| `scripts/check-navigation-health.mjs` | 130 |
+| `scripts/check-navigation-health.mjs` | 242 |
+| `scripts/check-navigation-health.test.ts` | 88 |
 | `scripts/check-next-static-refs.mjs` | 97 |
 | `scripts/check-no-explicit-any.mjs` | 311 |
 | `scripts/check-no-explicit-any.test.ts` | 187 |
@@ -5331,7 +5349,8 @@
 | `scripts/check-schema-parity.mjs` | 467 |
 | `scripts/check-schema-parity.test.ts` | 177 |
 | `scripts/check-search-recall.mjs` | 186 |
-| `scripts/check-site-metadata-quality.mjs` | 258 |
+| `scripts/check-site-metadata-quality.mjs` | 311 |
+| `scripts/check-site-metadata-quality.test.ts` | 69 |
 | `scripts/check-site-search-index.mjs` | 90 |
 | `scripts/check-sites-budget.mjs` | 92 |
 | `scripts/check-source-truth.mjs` | 207 |
@@ -5398,7 +5417,7 @@
 | `scripts/e2e-web-server.mjs` | 93 |
 | `scripts/e2e-web-supervisor.mjs` | 118 |
 | `scripts/ensure-cat-media.mjs` | 72 |
-| `scripts/env-surface.json` | 33 |
+| `scripts/env-surface.json` | 46 |
 | `scripts/explain-ci-failure.mjs` | 741 |
 | `scripts/explain-ci-failure.test.ts` | 1506 |
 | `scripts/explain.mjs` | 144 |
@@ -5406,7 +5425,7 @@
 | `scripts/export-hub-list.mts` | 56 |
 | `scripts/exportDramaSnapshots.ts` | 108 |
 | `scripts/file-freeze-guard.test.ts` | 41 |
-| `scripts/file-line-ratchet-baseline.json` | 273 |
+| `scripts/file-line-ratchet-baseline.json` | 325 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
 | `scripts/fix-mock-hygiene.mjs` | 218 |
@@ -5502,7 +5521,7 @@
 | `scripts/lychee-weekly-report.test.ts` | 343 |
 | `scripts/nextdev.mjs` | 17 |
 | `scripts/no-explicit-any-baseline.json` | 138 |
-| `scripts/no-raw-palette-baseline.json` | 286 |
+| `scripts/no-raw-palette-baseline.json` | 285 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/ops-release-probe.test.ts` | 70 |
 | `scripts/ops/news-pilot-seed.mjs` | 185 |

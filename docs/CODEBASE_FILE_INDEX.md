@@ -3488,7 +3488,7 @@
 | `apps/web-overlay/test/plugin-review-prompt.test.ts` | 199 |
 | `apps/web-overlay/test/plugin-reviews-pagination.test.ts` | 121 |
 | `apps/web-overlay/test/plugin-runtime-reconcile.test.ts` | 145 |
-| `apps/web-overlay/test/plugin-similar-degrade.test.ts` | 82 |
+| `apps/web-overlay/test/plugin-similar-degrade.test.ts` | 95 |
 | `apps/web-overlay/test/plugin-ssot.test.ts` | 226 |
 | `apps/web-overlay/test/plugin-star-recovery-hint.test.ts` | 62 |
 | `apps/web-overlay/test/plugin-studio-derived.test.ts` | 135 |
@@ -4619,7 +4619,7 @@
 | `packages/core/test/search-eval-golden.test.ts` | 181 |
 | `packages/core/test/search-eval.test.ts` | 109 |
 | `packages/core/test/shortlink-target.test.ts` | 77 |
-| `packages/core/test/similar-sites.test.ts` | 238 |
+| `packages/core/test/similar-sites.test.ts` | 251 |
 | `packages/core/test/site-comparison-price.test.ts` | 195 |
 | `packages/core/test/site-comparison-public.test.ts` | 124 |
 | `packages/core/test/site-dedupe-key.test.ts` | 60 |

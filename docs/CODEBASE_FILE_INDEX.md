@@ -372,7 +372,7 @@
 | `apps/api/test/audit-apply-merge-api.test.ts` | 169 |
 | `apps/api/test/auth-better-fastify.test.ts` | 125 |
 | `apps/api/test/auth-better-http.test.ts` | 210 |
-| `apps/api/test/auth-better-verify-bridge.test.ts` | 139 |
+| `apps/api/test/auth-better-verify-bridge.test.ts` | 140 |
 | `apps/api/test/auth-nh-session-self-resolve.test.ts` | 146 |
 | `apps/api/test/auth-register-signin-bridge.test.ts` | 164 |
 | `apps/api/test/auth-security-fix-2026-12-05.test.ts` | 519 |

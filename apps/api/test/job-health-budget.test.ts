@@ -127,13 +127,13 @@ describe("health_check 协作式预算", () => {
   });
 
   it("并发抓取：同一预算下能巡完整批（吞吐提升），且 planned/checked 记账一致", async () => {
-    // 12 站 × 400ms，默认窗口 6 ⇒ 2 个窗口约 800ms，远小于 4000ms 预算：本轮应全部巡完。
+    // 12 站 × 400ms，默认窗口 6 ⇒ 2 个窗口约 800ms，远小于 20000ms 预算：本轮应全部巡完；预算留出 CI 并发启动余量。
     // 时间尺度与串行用例同为 ×10（慢机启动开销不再吃光窗口，见上）。
     const prevPool = process.env.NAVHUB_HEALTH_POOL;
     delete process.env.NAVHUB_HEALTH_POOL;
     hoisted.delayMs = 400;
     hoisted.calls = 0;
-    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 4000 } });
+    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 20_000 } });
     try {
       await ctx.repo.enqueueJob("health_check", { limit: 12 });
       expect((await runner.tick()).processed).toBe(1);

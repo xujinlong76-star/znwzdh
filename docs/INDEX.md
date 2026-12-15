@@ -24,6 +24,7 @@
 
 | 任务 | 文档 | 状态 |
 |---|---|---|
+| 部署新版、部署后复测、回滚 | [`DEPLOYMENT-RUNBOOK.md`](DEPLOYMENT-RUNBOOK.md) | 现行 |
 | 备份、恢复、演练 | [`BACKUP-RUNBOOK.md`](BACKUP-RUNBOOK.md) | 现行 |
 | 发布、打 Tag、回滚锚点 | [`RELEASE.md`](RELEASE.md)、[`releases/v0.1.0-draft.md`](releases/v0.1.0-draft.md) | 现行 |
 | 视频库关系表的灰度、导入与回滚 | [`VIDEO-CATALOG-MIGRATION.md`](VIDEO-CATALOG-MIGRATION.md) | 现行 |

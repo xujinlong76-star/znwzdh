@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { DramaSite } from "@/lib/drama-sites";
+import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 
 /**
  * /drama 也走“客户端岛”：DramaContent 含互动（关注按钮、弹窗菜单），
@@ -37,8 +38,11 @@ const DramaContent = dynamic(
  */
 export function DramaContentLazy({
   sites,
+  initialUnified,
 }: {
   sites: DramaSite[];
+  /** 服务端已取到的统一短剧数据；透传给 DramaContent，避免首屏再取一次 */
+  initialUnified?: DramaUnifiedResponse | null;
 }) {
-  return <DramaContent sites={sites} />;
+  return <DramaContent sites={sites} initialUnified={initialUnified} />;
 }

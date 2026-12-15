@@ -1841,7 +1841,7 @@
 | `apps/web-overlay/src/app/api/csrf-token/route.ts` | 56 |
 | `apps/web-overlay/src/app/api/favicon-im/route.ts` | 40 |
 | `apps/web-overlay/src/app/api/favicon/route.ts` | 38 |
-| `apps/web-overlay/src/app/api/health/route.ts` | 187 |
+| `apps/web-overlay/src/app/api/health/route.ts` | 190 |
 | `apps/web-overlay/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web-overlay/src/app/api/hotlist/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/hub/[...path]/route.ts` | 575 |
@@ -3279,7 +3279,7 @@
 | `apps/web-overlay/test/handoff-sync.test.ts` | 266 |
 | `apps/web-overlay/test/handoff.test.ts` | 278 |
 | `apps/web-overlay/test/header-layout-guard.test.ts` | 196 |
-| `apps/web-overlay/test/health-endpoint.test.ts` | 215 |
+| `apps/web-overlay/test/health-endpoint.test.ts` | 216 |
 | `apps/web-overlay/test/health-panel-state.test.ts` | 76 |
 | `apps/web-overlay/test/health-state-parity.test.ts` | 52 |
 | `apps/web-overlay/test/hero-deck-cls.test.ts` | 42 |

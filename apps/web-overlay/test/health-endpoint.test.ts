@@ -6,8 +6,8 @@
  *  2. 「web 存活」与「中枢可达」是两件事，不能互相冒充：上游挂了探针仍 200，
  *     但 status 必须如实变 degraded，且绝不把测不到的字段写成 0/false；
  *  3. degraded 只有在 ?strict=1 时才答 503（存活面永不因上游抖动而变）；
- *  4. 中枢基址、模式、能力位、Node 版本只给内部 token 调用方；没配 token 时零豁免。
- *  5. 构建 SHA/版本匿名可见（部署核对），杂值给 null 不回传原文。
+ *  4. 匿名面只剩 ok/status（2026-12-14 收紧）：uptime、hub 延迟/原因、app/tier/
+ *     timestamp 与全部明细只给内部 token 调用方；没配 token 时零豁免。
  */
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,17 +77,13 @@ describe("/api/health：运行时与探针语义", () => {
     const { status, headers, body } = await getHealth();
     expect(status).toBe(200);
     expect(headers.get("cache-control")).toBe("no-store");
-    expect(body.ok).toBe(true);
-    expect(body.tier).toBe("web");
-    expect(body.status).toBe("ok");
-    expect(body.hub.ok).toBe(true);
-    expect(body.hub.probe).toBe("ok");
-    expect(body.hub.latencyMs).toBeGreaterThanOrEqual(0);
-    expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
-    // 明细不外泄
-    expect(body.hub.base).toBeUndefined();
-    expect(body.hub.mode).toBeUndefined();
-    expect(body.hub.capabilities).toBeUndefined();
+    // 匿名面只剩 ok/status 两个字段
+    expect(body).toEqual({ ok: true, status: "ok", build: { sha: null, version: null } });
+    expect(body.hub).toBeUndefined();
+    expect(body.uptimeSeconds).toBeUndefined();
+    expect(body.app).toBeUndefined();
+    expect(body.tier).toBeUndefined();
+    expect(body.timestamp).toBeUndefined();
     expect(body.node).toBeUndefined();
   });
 
@@ -95,11 +91,14 @@ describe("/api/health：运行时与探针语义", () => {
     stubHub(() => Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:8787"), { name: "TypeError" }));
     const { status, body } = await getHealth();
     expect(status).toBe(200);
-    expect(body.ok).toBe(true);
-    expect(body.status).toBe("degraded");
-    expect(body.hub.ok).toBe(false);
-    expect(body.hub.probe).toBe("failed");
-    expect(body.hub.reason).toContain("中枢不可达");
+    expect(body).toEqual({ ok: true, status: "degraded", build: { sha: null, version: null } });
+    // 失败原因只对内部 token 调用方可见
+    process.env.NAVHUB_INTERNAL_TOKEN = "s3cret";
+    const detail = await getHealth("", { "x-navhub-internal-token": "s3cret" });
+    expect(detail.body.hub.ok).toBe(false);
+    expect(detail.body.hub.probe).toBe("failed");
+    expect(detail.body.hub.reason).toContain("中枢不可达");
+    expect(detail.body.uptimeSeconds).toBeGreaterThanOrEqual(0);
   });
 
   it("?strict=1 把 degraded 变 503，中枢正常时依旧 200", async () => {
@@ -111,13 +110,15 @@ describe("/api/health：运行时与探针语义", () => {
   });
 
   it("中枢 404 与「连不上」要分清：前者说版本/网关，后者说不可达", async () => {
+    process.env.NAVHUB_INTERNAL_TOKEN = "s3cret";
+    const auth = { "x-navhub-internal-token": "s3cret" };
     stubHub(() => new Response("not found", { status: 404 }));
-    const miss = await getHealth();
+    const miss = await getHealth("", auth);
     expect(miss.body.hub.probe).toBe("miss");
     expect(miss.body.hub.reason).toContain("没有 /api/health");
 
     stubHub(() => new Error("socket hang up"));
-    const failed = await getHealth();
+    const failed = await getHealth("", auth);
     expect(failed.body.hub.probe).toBe("failed");
     expect(failed.body.hub.reason).toContain("中枢不可达");
   });
@@ -148,22 +149,23 @@ describe("/api/health：运行时与探针语义", () => {
     stubHub(() => new Response(JSON.stringify(hubBody()), { status: 200 }));
 
     process.env.NAVHUB_INTERNAL_TOKEN = "s3cret";
-    expect((await getHealth("", { "x-navhub-internal-token": "wrong" })).body.hub.base).toBeUndefined();
-    expect((await getHealth()).body.hub.base).toBeUndefined();
+    expect((await getHealth("", { "x-navhub-internal-token": "wrong" })).body).toEqual({ ok: true, status: "ok", build: { sha: null, version: null } });
+    expect((await getHealth()).body).toEqual({ ok: true, status: "ok", build: { sha: null, version: null } });
 
     delete process.env.NAVHUB_INTERNAL_TOKEN;
     const noPolicy = await getHealth("", { "x-navhub-internal-token": "s3cret" });
-    expect(noPolicy.body.hub.base).toBeUndefined();
-    expect(noPolicy.body.node).toBeUndefined();
+    expect(noPolicy.body).toEqual({ ok: true, status: "ok", build: { sha: null, version: null } });
   });
 
   it("15 秒内重复探测复用上游结果并如实标注 fromCache", async () => {
+    process.env.NAVHUB_INTERNAL_TOKEN = "s3cret";
+    const auth = { "x-navhub-internal-token": "s3cret" };
     stubHub(() => new Response(JSON.stringify(hubBody()), { status: 200 }));
-    const first = await getHealth();
+    const first = await getHealth("", auth);
     const before = upstreamCalls.length;
     // 同一模块实例（不 resetModules）才共享缓存，这里直接走一次原生 fetch 封装
     const route = await import("../src/app/api/health/route");
-    const again = await route.GET(new Request("http://localhost:3000/api/health"));
+    const again = await route.GET(new Request("http://localhost:3000/api/health", { headers: auth }));
     const body = (await again.json()) as Record<string, any>;
     expect(first.body.hub.fromCache).toBe(false);
     expect(body.hub.fromCache).toBe(true);
@@ -184,7 +186,6 @@ describe("/api/health：运行时与探针语义", () => {
       delete process.env.NAVHUB_BUILD_SHA;
       delete process.env.NAVHUB_VERSION;
     }
-
     process.env.NAVHUB_BUILD_SHA = "not-a-sha; rm -rf";
     try {
       const { body } = await getHealth();

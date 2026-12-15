@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
+import { extractServerHtmlMetadata } from "../src/lib/server/similar-fallback-helpers"
 
 /**
  * 「相似插件」降级接线守卫。
@@ -18,6 +19,16 @@ function overlaySource(rel: string): string {
   if (!hit) throw new Error("无法定位 overlay 文件 " + rel)
   return readFileSync(hit, "utf8")
 }
+
+describe("服务端相似站点元数据：实体编码标签剥离", () => {
+  it("解码后再次剥离标题与描述中的实体编码标签", () => {
+    const meta = extractServerHtmlMetadata(
+      '<title>Safe &lt;script&gt;alert(1)&lt;/script&gt; title</title><meta name="description" content="Safe &lt;img src=x onerror=alert(1)&gt; text">',
+    )
+    expect(meta.title).toBe("Safe alert(1) title")
+    expect(meta.description).toBe("Safe text")
+  })
+})
 
 describe("相似插件：失败 ≠ 空", () => {
   const src = overlaySource("src/components/plugins/plugin-similar.tsx")

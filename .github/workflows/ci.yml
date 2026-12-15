@@ -1306,6 +1306,7 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job verify-gates
 
   ci-passed:
+    timeout-minutes: 10
     name: CI 整体通过 (All Checks Passed)
     runs-on: [self-hosted, Linux, X64, znwzdh-ci-linux]
     needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]

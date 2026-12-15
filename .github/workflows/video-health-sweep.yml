@@ -60,7 +60,7 @@ env:
 
 jobs:
   sweep:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     # 单轮 500 条、6 并发、最长单条 3.5s 探活，最坏约 5 分钟；15 轮重试封顶
     # 留足余量，别把 timeout 设得太小
     timeout-minutes: 120

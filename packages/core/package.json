@@ -13,6 +13,10 @@
     "./html-metadata": {
       "types": "./src/html-metadata.ts",
       "default": "./src/html-metadata.ts"
+    },
+    "./html-text": {
+      "types": "./src/html-text.ts",
+      "default": "./src/html-text.ts"
     }
   },
   "scripts": {

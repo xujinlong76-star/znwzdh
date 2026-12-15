@@ -247,4 +247,31 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     expect(extractHtmlPageMetadata(html).description).toBeNull();
   });
 
+
+  it("忽略 DOCTYPE、注释以及 script/style 原始文本中的伪造 meta", () => {
+    const html = [
+      "<!DOCTYPE html>",
+      '<!-- <meta name="description" content="comment"> -->',
+      '<script>const fake = \'<meta name="description" content="script">\';</script>',
+      '<style>.x::after { content: \'<meta name="description" content="style">\'; }</style>',
+      '<meta name="description" content="real">',
+    ].join("");
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
+  it("title 内的注释不会把伪造 closing title 当作真实结束标签", () => {
+    expect(extractHtmlPageMetadata(
+      "<title>before <!-- </title><meta name=description content=fake> --> <b>after</b></title><meta name=description content=real>",
+    )).toEqual({ title: "before after", description: "real", keywords: null });
+  });
+
+  it("缺失 script/style 结束标签时停止扫描，不接受其后的伪造 metadata", () => {
+    expect(extractHtmlPageMetadata(
+      '<script>const fake = "<meta name=description content=fake>";',
+    ).description).toBeNull();
+    expect(extractHtmlPageMetadata(
+      '<style>.x:after{content:"<meta name=description content=fake>";}',
+    ).description).toBeNull();
+  });
+
 });

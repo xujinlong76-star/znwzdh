@@ -125,7 +125,11 @@ describe("check-ci-gate 第 6 项：级联红收敛", () => {
   it("仓库现状：读产物的收尾步骤都带 outcome 守卫 ⇒ 绿", () => {
     const source = readFileSync(REAL_CI, "utf8");
     expect(source).toContain("!cancelled() && steps.vitest.outcome != 'skipped'");
-    expect(source).toContain("!cancelled() && steps.e2e.outcome != 'skipped'");
+    // E2E 例外（R3-04/CI-32，2026-12-08）：取证步骤用 if: always()，不再挂 outcome 守卫——
+    // 超时取消时 !cancelled()/outcome 均为假，junit/trace 会随 job 一起丢。
+    const e2eBlock = source.slice(source.indexOf("  test-e2e:"), source.indexOf("  docker-smoke:"));
+    expect(e2eBlock).toContain("if: ${{ always() }}\n        run: node scripts/junit-summary.mjs junit-e2e-");
+    expect(e2eBlock).toContain("if: ${{ always() }}\n        run: node scripts/ci-red-ledger.mjs --from junit-e2e-");
     // test-web 的账读的是 next build 产物（2026-10-29 泛化）：锚点是 web-build
     expect(source).toContain("id: web-build");
     expect(source).toContain("!cancelled() && steps.web-build.outcome != 'skipped'");
@@ -188,10 +192,27 @@ describe("check-ci-gate 第 6 项：级联红收敛", () => {
   });
 
   it("E2E 的守卫被删 ⇒ 红（分片作业同样不许把缺产物当第二次红）", () => {
-    const weakened = readFileSync(REAL_CI, "utf8").replaceAll(
-      "!cancelled() && steps.e2e.outcome != 'skipped'",
-      "!cancelled()",
-    );
+    // R3-04 之后 E2E 的守卫就是 always()：把它退回裸 !cancelled()（无 outcome 条件）
+    // 同样必须红。只动 test-e2e 作业内 6 处取证步骤的 always()，不动撤防账那步的 always()。
+    const source = readFileSync(REAL_CI, "utf8");
+    const readers = [
+      "run: node scripts/junit-summary.mjs junit-e2e-",
+      "run: node scripts/ci-red-ledger.mjs --from junit-e2e-",
+      "run: node scripts/test-telemetry.mjs --junit=junit-e2e-",
+      "name: junit-e2e-",
+      "name: playwright-report-",
+      "name: test-results-e2e-",
+    ];
+    let weakened = source;
+    for (const needle of readers) {
+      const at = weakened.indexOf(needle);
+      expect(at, `夹具里找不到取证步骤：${needle}`).toBeGreaterThan(-1);
+      const ifAt = weakened.lastIndexOf("if: ${{ always() }}", at);
+      expect(ifAt, `取证步骤没有 always() 守卫：${needle}`).toBeGreaterThan(-1);
+      weakened =
+        weakened.slice(0, ifAt) + "if: ${{ !cancelled() }}" + weakened.slice(ifAt + "if: ${{ always() }}".length);
+    }
+    expect(weakened).not.toBe(source);
     const res = runGate(writeFixture("ci-e2e-unguarded.yml", weakened), GATE_TEST);
     expect(res.status).not.toBe(0);
     expect(res.out).toContain("test-e2e");

@@ -172,6 +172,10 @@ describe("CI 接线（源码级钉子）", () => {
    * 即 `steps.vitest.outcome != 'skipped'`。typecheck 一红时测试步骤会被跳过、
    * junit 根本不存在，这三步照样跑就会把「一次根因」变成「四处级联红」，
    * 还会把「遥测链路断了」这条告警变成狼来了。
+   *
+   * E2E 例外（R3-04/CI-32，2026-12-08）：E2E 分片不挂 outcome 守卫，改用
+   * `if: always()`——生产者可能被 job 级 45 分钟超时取消杀死，取消时
+   * `!cancelled()` 为假，取证步骤会被跳过、junit 随 job 一起丢。
    */
   const RED_RUNS = "!cancelled()";
 
@@ -192,8 +196,11 @@ describe("CI 接线（源码级钉子）", () => {
     const summary = wf.indexOf("node scripts/junit-summary.mjs junit-e2e-${{ matrix.shard }}.xml");
     expect(summary).toBeGreaterThan(-1);
     const block = wf.slice(summary - 220, summary);
-    expect(block).toContain("if: ${{ " + RED_RUNS);
-    expect(block).toContain("steps.e2e.outcome != 'skipped'");
+    // CI-32/R3-04（2026-12-08）：E2E 是例外——超时取消时 !cancelled() 为假，
+    // 取证步骤必须用 always()，否则 junit 随 job 一起丢（照抄 diy.yml 已验证写法）。
+    // 单元测试分片仍用 !cancelled() + outcome 守卫（见上一条测试）。
+    expect(block).toContain("if: ${{ always() }}");
+    expect(block).not.toContain("steps.e2e.outcome");
     // 文件名必须与 PLAYWRIGHT_JUNIT_OUTPUT_NAME 一致，否则账永远是「产物缺失」
     expect(wf).toContain("PLAYWRIGHT_JUNIT_OUTPUT_NAME=junit-e2e-${{ matrix.shard }}.xml");
   });

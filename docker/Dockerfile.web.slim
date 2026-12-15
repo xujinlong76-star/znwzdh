@@ -47,6 +47,11 @@ WORKDIR /app/apps/web
 ARG NAVHUB_CSP=
 ARG NAVHUB_CSP_REPORT_ONLY=
 ARG NAVHUB_CSP_REPORT_URI=
+# HSTS/IndexNow 构建期参数（next.config.js 在 next build 时读）：compose build.args
+# 同名透传；默认空 = 不下发 HSTS、无 IndexNow key 路由，历史行为不变。
+ARG NAVHUB_HSTS=
+ARG NAVHUB_PUBLIC_URL=
+ARG NAVHUB_INDEXNOW_KEY=
 # nonce 档与 Dockerfile.web 对齐（#611）：默认开，关须构建期与容器 env 同设 =0
 ARG NAVHUB_CSP_NONCE=
 ENV NODE_ENV=production \
@@ -57,6 +62,9 @@ ENV NODE_ENV=production \
 RUN NAVHUB_CSP="$NAVHUB_CSP" \
     NAVHUB_CSP_REPORT_ONLY="$NAVHUB_CSP_REPORT_ONLY" \
     NAVHUB_CSP_REPORT_URI="$NAVHUB_CSP_REPORT_URI" \
+    NAVHUB_HSTS="$NAVHUB_HSTS" \
+    NAVHUB_PUBLIC_URL="$NAVHUB_PUBLIC_URL" \
+    NAVHUB_INDEXNOW_KEY="$NAVHUB_INDEXNOW_KEY" \
     NAVHUB_CSP_NONCE="$NAVHUB_CSP_NONCE" \
     pnpm build
 

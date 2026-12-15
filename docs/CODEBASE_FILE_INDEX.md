@@ -4,7 +4,7 @@
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
 > 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 95 张表（口径见 `docs/metrics.json`）。
+> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -3436,7 +3436,7 @@
 | `apps/web-overlay/test/navigation-efficiency-enhancements.test.ts` | 355 |
 | `apps/web-overlay/test/navigation-endpoints.test.ts` | 47 |
 | `apps/web-overlay/test/navigation-home-api.test.ts` | 243 |
-| `apps/web-overlay/test/navigation-restore-csrf.test.ts` | 131 |
+| `apps/web-overlay/test/navigation-restore-csrf.test.ts` | 134 |
 | `apps/web-overlay/test/navigation-save-log.test.ts` | 238 |
 | `apps/web-overlay/test/nested-interactive.test.ts` | 307 |
 | `apps/web-overlay/test/normalize-tags.test.ts` | 111 |
@@ -4863,7 +4863,7 @@
 | `packages/store/test/db-access-gate-wait.test.ts` | 53 |
 | `packages/store/test/db-access-gate.test.ts` | 85 |
 | `packages/store/test/ddl-alignment-guard.test.ts` | 400 |
-| `packages/store/test/ddl-parity.test.ts` | 109 |
+| `packages/store/test/ddl-parity.test.ts` | 110 |
 | `packages/store/test/dialect.test.ts` | 174 |
 | `packages/store/test/discovery-candidates.test.ts` | 145 |
 | `packages/store/test/driver-pragma.test.ts` | 72 |
@@ -5195,7 +5195,7 @@
 | `scripts/gates.json` | 432 |
 | `scripts/gen-docs-index.mjs` | 506 |
 | `scripts/gen-docs-index.test.ts` | 81 |
-| `scripts/gen-docs-metrics.mjs` | 322 |
+| `scripts/gen-docs-metrics.mjs` | 327 |
 | `scripts/gen-docs-metrics.test.ts` | 117 |
 | `scripts/gen-file-index.mjs` | 139 |
 | `scripts/gen-hub-route-policy.mjs` | 150 |

@@ -3,8 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
+> 生成时间：2026-12-15T13:23:47.400Z（--check 比对时忽略本行）n`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -127,7 +126,7 @@
 | `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 479 |
-| `apps/api/src/auth-better.ts` | 570 |
+| `apps/api/src/auth-better.ts` | 666 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 649 |
 | `apps/api/src/brief/brief.ts` | 503 |
@@ -373,7 +372,7 @@
 | `apps/api/test/audit-apply-merge-api.test.ts` | 169 |
 | `apps/api/test/auth-better-fastify.test.ts` | 125 |
 | `apps/api/test/auth-better-http.test.ts` | 210 |
-| `apps/api/test/auth-better-verify-bridge.test.ts` | 108 |
+| `apps/api/test/auth-better-verify-bridge.test.ts` | 136 |
 | `apps/api/test/auth-nh-session-self-resolve.test.ts` | 146 |
 | `apps/api/test/auth-register-signin-bridge.test.ts` | 164 |
 | `apps/api/test/auth-security-fix-2026-12-05.test.ts` | 519 |

@@ -25,6 +25,12 @@ export function stripHtmlTags(text: string): string {
     }
     // `<` 后不是字母 / `/` / `!` / `?`：是纯文本小于号，原样保留。
     const next = text[i + 1]
+    // Prevent malformed adjacent angle brackets from assembling a fresh tag token.
+    if (next === '<' && /[A-Za-z/?!]/.test(text[i + 2] ?? '')) {
+      out.push('&lt;')
+      i++
+      continue
+    }
     if (next === undefined || !/[A-Za-z/?!]/.test(next)) {
       out.push(ch)
       i++

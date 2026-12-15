@@ -115,7 +115,8 @@ describe("鉴权模式：拒绝未授权访问", () => {
   });
 
   it("read 路由无 token 返回 401", async () => {
-    const res = await as(null, "GET", "/api/sites");
+    // /api/sites 已改为 public（匿名目录页），改用真正的 read 路由 /api/docs 验证
+    const res = await as(null, "GET", "/api/docs");
     expect(res.statusCode).toBe(401);
     expect(res.json().message).toContain("token");
   });
@@ -126,13 +127,13 @@ describe("鉴权模式：拒绝未授权访问", () => {
   });
 
   it("无效 token 返回 401", async () => {
-    const res = await as("nh_totally_bogus", "GET", "/api/sites");
+    const res = await as("nh_totally_bogus", "GET", "/api/docs");
     expect(res.statusCode).toBe(401);
     expect(res.json().message).toContain("无效");
   });
 
   it("错误格式的 Authorization 头返回 401", async () => {
-    const res = await authApp.inject({ method: "GET", url: "/api/sites", headers: { authorization: "Basic abc" } });
+    const res = await authApp.inject({ method: "GET", url: "/api/docs", headers: { authorization: "Basic abc" } });
     expect(res.statusCode).toBe(401);
   });
 });
@@ -213,8 +214,8 @@ describe("鉴权模式：token 生命周期", () => {
     expect(item.tokenHash).toBeUndefined();
     expect(item.scopes).toEqual(["read"]);
 
-    // 明文仍可用于鉴权
-    expect((await as(raw, "GET", "/api/sites")).statusCode).toBe(200);
+    // 明文仍可用于鉴权（/api/sites 已 public，用 read 路由 /api/docs 验证真鉴权）
+    expect((await as(raw, "GET", "/api/docs")).statusCode).toBe(200);
   });
 
   it("过期 token 立即失效", async () => {
@@ -222,7 +223,7 @@ describe("鉴权模式：token 生命周期", () => {
     // 验证鉴权层的 findApiTokenByHash 会因 expires_at < now 而拒绝。
     const raw = "nh_test_expired_token";
     await authCtx.repo.createApiToken({ name: "已过期", tokenHash: hashToken(raw), scopes: "read", expiresAt: Date.now() - 1000 });
-    expect((await as(raw, "GET", "/api/sites")).statusCode).toBe(401);
+    expect((await as(raw, "GET", "/api/docs")).statusCode).toBe(401);
   });
 
   it("创建时拒绝过去时间（避免一签发就已失效）", async () => {
@@ -256,11 +257,11 @@ describe("鉴权模式：token 生命周期", () => {
 
   it("删除 token 后立即失效", async () => {
     const raw = await mintToken("待删除", "read");
-    expect((await as(raw, "GET", "/api/sites")).statusCode).toBe(200);
+    expect((await as(raw, "GET", "/api/docs")).statusCode).toBe(200);
     const list = (await as(BOOTSTRAP, "GET", "/api/tokens")).json();
     const id = list.find((t: any) => t.name === "待删除").id;
     expect((await as(BOOTSTRAP, "DELETE", "/api/tokens/" + id)).statusCode).toBe(204);
-    expect((await as(raw, "GET", "/api/sites")).statusCode).toBe(401);
+    expect((await as(raw, "GET", "/api/docs")).statusCode).toBe(401);
   });
 
   it("bootstrap token 全通，且用于创建的记录不落库", async () => {
@@ -281,12 +282,12 @@ describe("鉴权模式：token 生命周期", () => {
   });
 
   it("bootstrap token 用错（长度不同）同样 401", async () => {
-    expect((await as(BOOTSTRAP + "x", "GET", "/api/sites")).statusCode).toBe(401);
+    expect((await as(BOOTSTRAP + "x", "GET", "/api/docs")).statusCode).toBe(401);
   });
 
   it("软吊销 token：立即失效但记录保留，且落审计日志", async () => {
     const raw = await mintToken("待吊销", "read");
-    expect((await as(raw, "GET", "/api/sites")).statusCode).toBe(200);
+    expect((await as(raw, "GET", "/api/docs")).statusCode).toBe(200);
     const list = (await as(BOOTSTRAP, "GET", "/api/tokens")).json();
     const tokenObj = list.find((t: any) => t.name === "待吊销");
     expect(tokenObj.tokenPrefix).toMatch(/^nh_/);
@@ -297,7 +298,7 @@ describe("鉴权模式：token 生命周期", () => {
     expect(revokeRes.json().revokedAt).toBeTruthy();
 
     // 吊销后鉴权立即被拒
-    expect((await as(raw, "GET", "/api/sites")).statusCode).toBe(401);
+    expect((await as(raw, "GET", "/api/docs")).statusCode).toBe(401);
 
     // 记录仍然在列表里且标记为 revokedAt
     const afterList = (await as(BOOTSTRAP, "GET", "/api/tokens")).json();
@@ -321,8 +322,8 @@ describe("鉴权模式：token 生命周期", () => {
     expect(rotJson.tokenPrefix).toMatch(/^nh_/);
 
     // 旧 token 401，新 token 200
-    expect((await as(rawOld, "GET", "/api/sites")).statusCode).toBe(401);
-    expect((await as(rotJson.token, "GET", "/api/sites")).statusCode).toBe(200);
+    expect((await as(rawOld, "GET", "/api/docs")).statusCode).toBe(401);
+    expect((await as(rotJson.token, "GET", "/api/docs")).statusCode).toBe(200);
   });
 
   it("有效期超出 tokenPolicy.maxLifetimeDays 时被拒绝", async () => {
@@ -386,7 +387,7 @@ describe("token 创建：输入校验与冲突拦截", () => {
     const again = await as(BOOTSTRAP, "POST", "/api/tokens", { name: "可复用名", scopes: "read" });
     expect(again.statusCode).toBe(201);
     // 旧明文仍失效（吊销记录在案，新凭据是另一条）
-    expect((await as(raw, "GET", "/api/sites")).statusCode).toBe(401);
+    expect((await as(raw, "GET", "/api/docs")).statusCode).toBe(401);
   });
 
   it("PATCH 改名撞名被拒（409）；改成不撞名的成功", async () => {
@@ -430,7 +431,7 @@ describe("token 创建：输入校验与冲突拦截", () => {
       const raw = res.json().token as string;
       expect(raw.startsWith("nh_")).toBe(true);
       // 明文立即可用于鉴权（凭据没有变成孤儿）
-      expect((await as(raw, "GET", "/api/sites")).statusCode).toBe(200);
+      expect((await as(raw, "GET", "/api/docs")).statusCode).toBe(200);
     } finally {
       authCtx.repo.audit = original;
     }

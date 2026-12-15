@@ -56,7 +56,7 @@ function expiryNotice(tokens: OwnedToken[]): string | null {
     (t) => t.expiresAt != null && t.expiresAt > now && t.expiresAt - now <= 90 * 86_400_000,
   ).length
   if (permanent > 0) {
-    return `你有 ${permanent} 条永不过期令牌。出于安全，存量永久令牌将被统一设置过期时间（宽限期 90 天）；请提前轮换，过期后持有旧令牌的客户端将失去访问能力。`
+    return `你有 ${permanent} 条永不过期令牌。出于安全，存量永久令牌将按当前部署配置设置过期时间；请查看令牌过期日期并提前轮换，过期后持有旧令牌的客户端将失去访问能力。`
   }
   if (expiringSoon > 0) {
     return `你有 ${expiringSoon} 条令牌将在 90 天内过期（含存量永久令牌的宽限期到期）。请提前创建新令牌并更新客户端配置，过期后旧令牌将立即失效。`

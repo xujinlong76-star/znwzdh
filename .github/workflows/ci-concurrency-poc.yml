@@ -4,6 +4,16 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      fault:
+        description: "PoC failure injection"
+        required: true
+        type: choice
+        default: none
+        options:
+          - none
+          - fail-matrix
+          - skip-single
 
 permissions:
   contents: read
@@ -27,11 +37,15 @@ jobs:
           echo "run_id=${{ github.run_id }}"
           echo "run_attempt=${{ github.run_attempt }}"
           echo "shard=${{ matrix.shard }}"
+      - name: Inject matrix failure when requested
+        if: ${{ github.event.inputs.fault == 'fail-matrix' && matrix.shard == 1 }}
+        run: exit 1
       - name: Simulated bounded work
         run: sleep 10
 
   probe-single:
     name: Probe singleton
+    if: ${{ github.event.inputs.fault != 'skip-single' }}
     runs-on: ubuntu-latest
     concurrency:
       group: ci-concurrency-poc-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref }}-singleton
@@ -45,6 +59,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [probe-matrix, probe-single]
     if: always()
+    concurrency:
+      group: ci-concurrency-poc-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref }}-aggregate
+      cancel-in-progress: true
     steps:
       - name: Reject every non-success dependency result
         env:

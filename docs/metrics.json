@@ -1,18 +1,18 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-15T17:04:09.000Z",
+  "generatedAt": "2026-12-15T17:22:48.000Z",
   "source": {
     "apps/api/src": {
-      "files": 227,
-      "lines": 68603
+      "files": 226,
+      "lines": 68455
     },
     "apps/web-overlay/src": {
       "files": 1245,
-      "lines": 313735
+      "lines": 313761
     },
     "packages/core/src": {
       "files": 122,
-      "lines": 31063
+      "lines": 31079
     },
     "packages/store/src": {
       "files": 116,
@@ -20,7 +20,7 @@
     },
     "packages/ai/src": {
       "files": 19,
-      "lines": 6238
+      "lines": 6250
     },
     "packages/mcp/src": {
       "files": 15,
@@ -28,7 +28,7 @@
     },
     "scripts": {
       "files": 334,
-      "lines": 77579
+      "lines": 77612
     }
   },
   "scriptsIndex": {

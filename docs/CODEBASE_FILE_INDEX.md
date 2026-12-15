@@ -72,7 +72,7 @@
 | `tsconfig.base.json` | 64 |
 | `turbo.json` | 1 |
 | `vendored.manifest.json` | 31 |
-| `vitest.config.ts` | 174 |
+| `vitest.config.ts` | 175 |
 | `wiki.md` | 184 |
 
 ## `.devcontainer`
@@ -126,7 +126,7 @@
 | `apps/api/src/ai-plugin-auditor-static.ts` | 169 |
 | `apps/api/src/ai-plugin-auditor.ts` | 869 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
-| `apps/api/src/alerts.ts` | 211 |
+| `apps/api/src/alerts.ts` | 242 |
 | `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 479 |
@@ -363,7 +363,7 @@
 | `apps/api/test/ai-plugin-auditor.test.ts` | 834 |
 | `apps/api/test/ai-plugin-generate.test.ts` | 407 |
 | `apps/api/test/ai-plugin-probe-classify.test.ts` | 40 |
-| `apps/api/test/alerts-dedupe.test.ts` | 167 |
+| `apps/api/test/alerts-dedupe.test.ts` | 195 |
 | `apps/api/test/api-version-alias.test.ts` | 99 |
 | `apps/api/test/api.test.ts` | 1926 |
 | `apps/api/test/array-caps.test.ts` | 144 |
@@ -2894,7 +2894,7 @@
 | `apps/web-overlay/src/lib/social-saves-import.ts` | 586 |
 | `apps/web-overlay/src/lib/speculative.ts` | 1601 |
 | `apps/web-overlay/src/lib/speed-dial-order.ts` | 123 |
-| `apps/web-overlay/src/lib/ssrf-guard.ts` | 1199 |
+| `apps/web-overlay/src/lib/ssrf-guard.ts` | 1209 |
 | `apps/web-overlay/src/lib/storage-adapter.ts` | 669 |
 | `apps/web-overlay/src/lib/stream-budget.ts` | 166 |
 | `apps/web-overlay/src/lib/submit-category-options.ts` | 35 |
@@ -3708,7 +3708,7 @@
 | `apps/web-overlay/test/ssrf-guard.test.ts` | 59 |
 | `apps/web-overlay/test/ssrf-guarded-stream.test.ts` | 90 |
 | `apps/web-overlay/test/ssrf-hub-proxy-guard.test.ts` | 472 |
-| `apps/web-overlay/test/ssrf-parity.test.ts` | 133 |
+| `apps/web-overlay/test/ssrf-parity.test.ts` | 142 |
 | `apps/web-overlay/test/ssrf-ports-drift.test.ts` | 112 |
 | `apps/web-overlay/test/ssrf-redirect-headers.test.ts` | 56 |
 | `apps/web-overlay/test/ssrf-redirect-policy.test.ts` | 199 |
@@ -4410,7 +4410,7 @@
 | `packages/ai/src/moderation.ts` | 271 |
 | `packages/ai/src/outbound.ts` | 48 |
 | `packages/ai/src/ssrf-types.ts` | 45 |
-| `packages/ai/src/ssrf.ts` | 1938 |
+| `packages/ai/src/ssrf.ts` | 1950 |
 | `packages/ai/src/with-timeout.ts` | 29 |
 | `packages/ai/test/ai.test.ts` | 366 |
 | `packages/ai/test/deadline.test.ts` | 104 |
@@ -4442,7 +4442,7 @@
 | `packages/ai/test/ssrf-connection-pinning.test.ts` | 668 |
 | `packages/ai/test/ssrf-decode-timeout.test.ts` | 168 |
 | `packages/ai/test/ssrf-dns-resolver.test.ts` | 128 |
-| `packages/ai/test/ssrf-policy.test.ts` | 684 |
+| `packages/ai/test/ssrf-policy.test.ts` | 697 |
 | `packages/ai/test/ssrf-tls-reset.test.ts` | 139 |
 | `packages/ai/test/with-timeout.test.ts` | 47 |
 | `packages/ai/tsconfig.json` | 10 |
@@ -4484,7 +4484,7 @@
 | `packages/core/src/diy-layout/ranking.ts` | 70 |
 | `packages/core/src/diy-layout/sanitize.ts` | 231 |
 | `packages/core/src/diy-layout/suggestion.ts` | 84 |
-| `packages/core/src/dynamic-tool-synthesizer.ts` | 633 |
+| `packages/core/src/dynamic-tool-synthesizer.ts` | 649 |
 | `packages/core/src/ecosystem.ts` | 288 |
 | `packages/core/src/facets.ts` | 413 |
 | `packages/core/src/federated-recommendation.ts` | 156 |
@@ -4653,7 +4653,7 @@
 | `packages/core/test/speculative-date-to-ts.test.ts` | 30 |
 | `packages/core/test/speculative-intent.test.ts` | 201 |
 | `packages/core/test/speculative-url-encoding.test.ts` | 32 |
-| `packages/core/test/ssrf-guard.test.ts` | 158 |
+| `packages/core/test/ssrf-guard.test.ts` | 163 |
 | `packages/core/test/ssrf-ports.test.ts` | 94 |
 | `packages/core/test/tag-longtail-safe-merge.test.ts` | 60 |
 | `packages/core/test/taxonomy-governance.test.ts` | 316 |
@@ -5290,7 +5290,7 @@
 | `scripts/push-to-github-safety.test.ts` | 42 |
 | `scripts/push-to-github.bat` | 80 |
 | `scripts/push-to-github.sh` | 70 |
-| `scripts/qualityGuard.ts` | 428 |
+| `scripts/qualityGuard.ts` | 458 |
 | `scripts/release-check.mjs` | 103 |
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |
@@ -5313,7 +5313,7 @@
 | `scripts/seo-scale-bench.mts` | 133 |
 | `scripts/seo-short-descriptions.mjs` | 101 |
 | `scripts/source-refs.test.ts` | 69 |
-| `scripts/ssrf-consistency.test.mjs` | 84 |
+| `scripts/ssrf-consistency.test.mjs` | 87 |
 | `scripts/sync-core-mirrors.mjs` | 108 |
 | `scripts/sync-manifest-parity.mjs` | 62 |
 | `scripts/sync-overlay-drift.mjs` | 41 |

@@ -745,7 +745,7 @@
 | :--- | ---: |
 | `apps/mcp/package.json` | 19 |
 | `apps/mcp/src/egress-gates.ts` | 147 |
-| `apps/mcp/src/http-server.ts` | 586 |
+| `apps/mcp/src/http-server.ts` | 596 |
 | `apps/mcp/src/http.ts` | 82 |
 | `apps/mcp/src/stdio.ts` | 74 |
 | `apps/mcp/test/egress-gates.test.ts` | 58 |
@@ -4692,7 +4692,7 @@
 | `packages/mcp/test/list-facets-tool.test.ts` | 68 |
 | `packages/mcp/test/mcp-egress-gates.test.ts` | 244 |
 | `packages/mcp/test/mcp-graceful-shutdown.test.ts` | 225 |
-| `packages/mcp/test/mcp-http.test.ts` | 274 |
+| `packages/mcp/test/mcp-http.test.ts` | 278 |
 | `packages/mcp/test/mcp-session-binding.test.ts` | 111 |
 | `packages/mcp/test/mcp-vault-owner-guard.test.ts` | 72 |
 | `packages/mcp/test/mcp.test.ts` | 864 |
@@ -5051,8 +5051,8 @@
 | `scripts/check-hub-id.mjs` | 125 |
 | `scripts/check-icon-coverage.mjs` | 192 |
 | `scripts/check-icon-coverage.test.ts` | 148 |
-| `scripts/check-import-boundaries.mjs` | 216 |
-| `scripts/check-import-boundaries.test.ts` | 102 |
+| `scripts/check-import-boundaries.mjs` | 237 |
+| `scripts/check-import-boundaries.test.ts` | 114 |
 | `scripts/check-isr-routes.mjs` | 960 |
 | `scripts/check-isr-routes.test.ts` | 1201 |
 | `scripts/check-large-files.mjs` | 199 |

@@ -2632,7 +2632,7 @@
 | `apps/web-overlay/src/lib/handoff-sync.ts` | 234 |
 | `apps/web-overlay/src/lib/handoff.ts` | 278 |
 | `apps/web-overlay/src/lib/health-panel-state.ts` | 9 |
-| `apps/web-overlay/src/lib/health-state.ts` | 90 |
+| `apps/web-overlay/src/lib/health-state.ts` | 92 |
 | `apps/web-overlay/src/lib/high-contrast.ts` | 182 |
 | `apps/web-overlay/src/lib/highlight.ts` | 63 |
 | `apps/web-overlay/src/lib/home-batch-undo.ts` | 204 |
@@ -3299,7 +3299,7 @@
 | `apps/web-overlay/test/header-layout-guard.test.ts` | 196 |
 | `apps/web-overlay/test/health-endpoint.test.ts` | 216 |
 | `apps/web-overlay/test/health-panel-state.test.ts` | 76 |
-| `apps/web-overlay/test/health-state-parity.test.ts` | 52 |
+| `apps/web-overlay/test/health-state-parity.test.ts` | 53 |
 | `apps/web-overlay/test/hero-deck-cls.test.ts` | 42 |
 | `apps/web-overlay/test/high-contrast.test.ts` | 451 |
 | `apps/web-overlay/test/highlight.test.ts` | 189 |
@@ -4159,7 +4159,7 @@
 | `docs/ICON-DEEPDIVE-2026-12-02.md` | 75 |
 | `docs/ICON-DEEPDIVE3-2026-12-03.md` | 112 |
 | `docs/ICON-REPO-SYNC-2026-12-03.md` | 92 |
-| `docs/INDEX.md` | 148 |
+| `docs/INDEX.md` | 153 |
 | `docs/INDEXNOW-OPS.md` | 61 |
 | `docs/NEXT-STEPS-PLAN-2026-10-24.md` | 241 |
 | `docs/OBSERVABILITY.md` | 204 |
@@ -5189,7 +5189,7 @@
 | `scripts/gates.json` | 432 |
 | `scripts/gen-docs-index.mjs` | 502 |
 | `scripts/gen-docs-index.test.ts` | 81 |
-| `scripts/gen-docs-metrics.mjs` | 285 |
+| `scripts/gen-docs-metrics.mjs` | 292 |
 | `scripts/gen-docs-metrics.test.ts` | 113 |
 | `scripts/gen-file-index.mjs` | 139 |
 | `scripts/gen-hub-route-policy.mjs` | 150 |

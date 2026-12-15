@@ -83,7 +83,7 @@ function topLevelCount(dirRel, filter) {
 }
 
 // 递归数指定目录下符合过滤条件的文件数；数测试文件时不跳过 test/ 目录本身
-function countFilesIn(dirRel, filter, { includeTestDirs = false } = {}) {
+function countFilesIn(dirRel, filter, { includeTestDirs = false, includeDataDirs = false } = {}) {
   let n = 0;
   const d = join(ROOT, dirRel);
   // 递归数文件：跳过依赖与构建目录（数测试文件时保留 test/tests/e2e 目录）
@@ -93,7 +93,10 @@ function countFilesIn(dirRel, filter, { includeTestDirs = false } = {}) {
       if (e.isDirectory()) {
         // 数测试文件时不能跳过 test/ 目录本身（它们正是要数的对象）；
         // 但 node_modules/.git/.next 等仍必须跳过，否则会数出几万个假条目。
-        const skip = SKIP_DIRS.has(e.name) && !(includeTestDirs && (e.name === "test" || e.name === "tests" || e.name === "e2e"));
+        const skip =
+          SKIP_DIRS.has(e.name) &&
+          !(includeTestDirs && (e.name === "test" || e.name === "tests" || e.name === "e2e")) &&
+          !(includeDataDirs && e.name === "data");
         if (!skip) rec(join(dir, e.name));
       } else if (filter(e.name)) n++;
     }
@@ -159,8 +162,12 @@ const metrics = {
     walk(d, (f) => { if (f.endsWith(".ts")) n += countMatches(relative(ROOT, f).replaceAll("\\", "/"), /app\.(?:get|post|put|patch|delete)\s*\(/g); });
     return n;
   })(),
-  bffRoutes: countFilesIn("apps/web-overlay/src/app", (n) => n === "route.ts"),
-  pages: countFilesIn("apps/web-overlay/src/app", (n) => n === "page.tsx"),
+  // GOV-26：名为 data 的目录是真实路由段（admin/data、admin/data/link-health、
+  // admin/data/restore、me/data 共 4 页），不能按 SKIP_DIRS 一律跳过；只对
+  // pages/bffRoutes 计数放行 data 目录，源码行数统计（sourceStats 的 walk）
+  // 仍跳过 data（种子/数据目录不计入源码），其余计数不受影响。
+  bffRoutes: countFilesIn("apps/web-overlay/src/app", (n) => n === "route.ts", { includeDataDirs: true }),
+  pages: countFilesIn("apps/web-overlay/src/app", (n) => n === "page.tsx", { includeDataDirs: true }),
   testFiles: countTrackedTestFiles(),
   /**
    * MCP 工具数与 e2e spec 数：README 曾手写「44 个工具」「24 个 spec」，

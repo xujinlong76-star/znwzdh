@@ -1391,7 +1391,7 @@ cp .workbuddy/patches/notification-outbox-user-data.test.ts.bak    packages/stor
 
 `apps/api/test/fixtures/unbound-read-routes.txt`：3 条通知读路由（+ 各自 HEAD 变体）
 要么补 zod schema 与绑定（`packages/core/src/rest-responses.ts` +
-`node scripts/generate-rest-contract-types.mjs`），要么进基线并写明理由。属通知功能所有者。
+`node scripts/generate-rest-contract-types.mjs`；注：#487 拆分后绑定实体位于 `rest-responses/` 目录），要么进基线并写明理由。属通知功能所有者。
 
 **为什么这些不能由本审计代改**：只改测试不改源码，会让 HEAD 反向变红
 （HEAD 上 `PATCH` 仍是 `write`、白名单仍非空）。与 `data-inventory` 依赖

@@ -2629,7 +2629,7 @@
 | `apps/web-overlay/src/lib/highlight.ts` | 63 |
 | `apps/web-overlay/src/lib/home-batch-undo.ts` | 204 |
 | `apps/web-overlay/src/lib/homepage-slim.ts` | 78 |
-| `apps/web-overlay/src/lib/html-text.ts` | 51 |
+| `apps/web-overlay/src/lib/html-text.ts` | 57 |
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 502 |
@@ -2853,7 +2853,7 @@
 | `apps/web-overlay/src/lib/server/route-params.ts` | 16 |
 | `apps/web-overlay/src/lib/server/scenes.ts` | 182 |
 | `apps/web-overlay/src/lib/server/search.ts` | 117 |
-| `apps/web-overlay/src/lib/server/similar-fallback-helpers.ts` | 412 |
+| `apps/web-overlay/src/lib/server/similar-fallback-helpers.ts` | 258 |
 | `apps/web-overlay/src/lib/server/similar-fallback.ts` | 988 |
 | `apps/web-overlay/src/lib/server/site-decision.ts` | 17 |
 | `apps/web-overlay/src/lib/server/sites-catalog.ts` | 84 |
@@ -4428,7 +4428,7 @@
 
 | 文件 | 行数 |
 | :--- | ---: |
-| `packages/core/package.json` | 25 |
+| `packages/core/package.json` | 29 |
 | `packages/core/src/architecture-recipe.ts` | 270 |
 | `packages/core/src/audit-queue.ts` | 374 |
 | `packages/core/src/authz.ts` | 116 |
@@ -4436,7 +4436,7 @@
 | `packages/core/src/backup-envelope.ts` | 580 |
 | `packages/core/src/batch-operations.ts` | 185 |
 | `packages/core/src/bookmark-exporter.ts` | 413 |
-| `packages/core/src/bookmark-parser.ts` | 661 |
+| `packages/core/src/bookmark-parser.ts` | 667 |
 | `packages/core/src/canonical-json.ts` | 79 |
 | `packages/core/src/category-registry.ts` | 594 |
 | `packages/core/src/channels.ts` | 71 |
@@ -4468,6 +4468,7 @@
 | `packages/core/src/file-store.ts` | 43 |
 | `packages/core/src/fusion.ts` | 223 |
 | `packages/core/src/health-sentinel.ts` | 540 |
+| `packages/core/src/html-metadata.ts` | 143 |
 | `packages/core/src/health-state.ts` | 79 |
 | `packages/core/src/hyperbolic.ts` | 285 |
 | `packages/core/src/index.ts` | 78 |
@@ -4523,7 +4524,7 @@
 | `packages/core/src/search-eval.ts` | 141 |
 | `packages/core/src/search-limits.ts` | 9 |
 | `packages/core/src/semantic-clustering.ts` | 329 |
-| `packages/core/src/similar-sites.ts` | 1529 |
+| `packages/core/src/similar-sites.ts` | 1361 |
 | `packages/core/src/site-aliases.ts` | 61 |
 | `packages/core/src/site-comparison.ts` | 372 |
 | `packages/core/src/speculative-intent.ts` | 16 |

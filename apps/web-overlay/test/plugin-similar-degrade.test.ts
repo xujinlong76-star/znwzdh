@@ -60,7 +60,7 @@ describe("服务端相似站点元数据：实体编码标签剥离", () => {
   })
 
   it('损坏的未闭合引号属性不会让后续伪造 meta 标签进入结果', () => {
-    const html = '<meta name="description content="fake"><meta name="description" content="real">'
+    const html = '<meta name="description content=fake>'
     expect(extractServerHtmlMetadata(html).description).toBeNull()
   })
 

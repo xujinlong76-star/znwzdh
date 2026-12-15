@@ -45,7 +45,7 @@ import {
 function hubBase(): string {
   return (
     process.env.NAVHUB_STORAGE_BASE_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
+    (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
     'http://localhost:8787'
   ).replace(/\/$/, '')
 }

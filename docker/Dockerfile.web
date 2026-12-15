@@ -63,7 +63,7 @@ ARG NAVHUB_CSP_NONCE=
 # 零请求、无加载态），不损失功能。该值必须固化在构建期（next build 时被读取）。
 ENV NODE_ENV=production \
     STORAGE_ADAPTER=http \
-    NEXT_PUBLIC_API_URL=http://api:8787 \
+    NAVHUB_API_URL=http://api:8787 \
     NAVHUB_HOME_CARDS_PER_GROUP=4
 
 # ---- 镜像链的类型 / lint 判定去了哪里（显式声明，不是遗漏）----

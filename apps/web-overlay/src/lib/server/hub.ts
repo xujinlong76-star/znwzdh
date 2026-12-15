@@ -14,7 +14,7 @@ import { decodeBody, MAX_UPSTREAM_RESPONSE_BYTES, readResponseLimited } from '@/
 
 const HUB_BASE = (
   process.env.NAVHUB_STORAGE_BASE_URL ??
-  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
   'http://localhost:8787'
 ).replace(/\/+$/, '')
 

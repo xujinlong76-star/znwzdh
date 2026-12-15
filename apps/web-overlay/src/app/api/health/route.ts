@@ -152,7 +152,7 @@ export async function GET(request: Request) {
     const started = Date.now()
     const base = (
       process.env.NAVHUB_STORAGE_BASE_URL ??
-      process.env.NEXT_PUBLIC_API_URL ??
+      (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
       'http://localhost:8787'
     ).replace(/\/+$/, '')
     const result = await hubGetProbe<HubHealthBody>('/api/health', 0, HUB_PROBE_TIMEOUT_MS)

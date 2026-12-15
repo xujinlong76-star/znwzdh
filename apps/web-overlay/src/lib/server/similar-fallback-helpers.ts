@@ -268,7 +268,7 @@ function readHtmlMetadataTag(source: string, start: number): HtmlMetadataTag | n
   while (cursor < source.length && /[A-Za-z0-9:-]/.test(source[cursor]!)) cursor += 1;
   if (cursor === nameStart) return null;
   const name = source.slice(nameStart, cursor).toLowerCase();
-  const attrs: Record<string, string> = {};
+  const attrs = Object.create(null) as Record<string, string>;
   if (closing) {
     while (cursor < source.length && /\s/.test(source[cursor]!)) cursor += 1;
     return source[cursor] === ">" ? { name, closing, end: cursor, attrs } : null;

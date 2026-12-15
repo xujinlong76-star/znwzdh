@@ -64,6 +64,32 @@ describe("服务端相似站点元数据：实体编码标签剥离", () => {
     expect(extractServerHtmlMetadata(html).description).toBeNull()
   })
 
+it('忽略 DOCTYPE、注释以及 script/style 原始文本中的伪造 meta', () => {
+  const html = [
+    '<!DOCTYPE html>',
+    '<!-- <meta name="description" content="comment"> -->',
+    '<script>const fake = \'<meta name="description" content="script">\';</script>',
+    '<style>.x::after { content: \'<meta name="description" content="style">\'; }</style>',
+    '<meta name="description" content="real">',
+  ].join('')
+  expect(extractServerHtmlMetadata(html).description).toBe('real')
+})
+
+it('title 内的注释不会把伪造 closing title 当作真实结束标签', () => {
+  expect(extractServerHtmlMetadata(
+    '<title>before <!-- </title><meta name=description content=fake> --> <b>after</b></title><meta name=description content=real>',
+  )).toEqual({ title: 'before after', description: 'real' })
+})
+
+it('缺失 script/style 结束标签时停止扫描，不接受其后的伪造 metadata', () => {
+  expect(extractServerHtmlMetadata(
+    '<script>const fake = "<meta name=description content=fake>";',
+  ).description).toBeNull()
+  expect(extractServerHtmlMetadata(
+    '<style>.x:after{content:"<meta name=description content=fake>";}',
+  ).description).toBeNull()
+})
+
 describe("相似插件：失败 ≠ 空", () => {
   const src = overlaySource("src/components/plugins/plugin-similar.tsx")
 

@@ -580,6 +580,12 @@ describe("个性化画像服务", () => {
       tokenHash: "hash-token-audit-dormant",
       scopes: "read",
     });
+    const permanent = await ctx.repo.createApiToken({
+      name: "永久凭据",
+      tokenHash: "hash-token-audit-permanent",
+      scopes: "read",
+      expiresAt: null,
+    });
     ctx.db.sqlite!.prepare("UPDATE api_tokens SET created_at = ? WHERE id = ?").run(now - 120 * DAY, dormant.id);
 
     const jobId = await ctx.repo.enqueueJob("token_audit", { expiringDays: 14, dormantDays: 90 });
@@ -599,6 +605,8 @@ describe("个性化画像服务", () => {
     expect(diff.expiringIds).toContain(expiring.id);
     expect(diff.expiredIds).toContain(expired.id);
     expect(diff.dormantIds).toContain(dormant.id);
+    expect(diff.permanentCount).toBeGreaterThanOrEqual(1);
+    expect(diff.permanentIds).toContain(permanent.id);
     expect(diff.expiringIds).not.toContain(normal.id);
   });
 

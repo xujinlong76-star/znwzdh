@@ -33,6 +33,7 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   type MarketplaceFilterState,
 } from '../src/lib/plugins/marketplace-filters'
+import { PLUGIN_MANIFEST_VERSION } from '../src/lib/plugins/plugin-manifest'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -93,7 +94,14 @@ function pluginItem(slug: string, name: string): HubPluginItem {
     name,
     description: `${name} 的描述`,
     version: '1.0.0',
-    manifest: {},
+    manifest: {
+      manifestVersion: PLUGIN_MANIFEST_VERSION,
+      kind: 'theme',
+      name,
+      description: `${name} 的描述`,
+      version: '1.0.0',
+      payload: {},
+    },
     source: 'test',
     status: 'published',
     installCount: 0,

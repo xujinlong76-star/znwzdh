@@ -1,4 +1,4 @@
-import type { HubSite } from '@/lib/navhub-api/types';
+import type { HubSite } from '@/lib/navhub-api'
 
 export const SITE_DESCRIPTION_MIN = 20
 export const SITE_DESCRIPTION_MAX = 160
@@ -110,17 +110,9 @@ export function homeMetaDescription(input: {
   const { brand, rawDescription, totalCollected, curatedNavigable, rootCount } = input
   if (totalCollected <= 0 || curatedNavigable <= 0) return rawDescription
   const roots = rootCount > 0 ? `按 ${rootCount} 个大类` : '按使用场景'
-  // A-10：精选是目录口径（含在途收录），可能大于在架收录数；此时拼「精选 N」
-  // 会读成子集大于全集的字面矛盾。只有精选 < 收录时才拼「其中精选」，
-  // 否则只报在架收录数（中枢 active 口径，与分类页同源）。
-  // 并集口径（A-10 × 文案人话化）：精选<收录才拼「其中精选…（首页目录）」，
-  // 收录数标注「当前在架」；精选>=收录时不拼精选数，防子集大于全集的字面矛盾。
-  const curatedPart =
-    curatedNavigable < totalCollected
-      ? `，其中精选 ${curatedNavigable} 个常用入口（首页目录）`
-      : ''
   return (
-    `${brand}收录 ${totalCollected} 个网站（当前在架）${curatedPart}，${roots}与场景包整理；` +
+    `${brand}收录 ${totalCollected} 个网站（在架活跃口径），` +
+    `精选 ${curatedNavigable} 个可导航（目录导航口径），${roots}与场景包整理；` +
     `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作，输入一句需求即可找到顺手的网站。`
   )
 }
@@ -154,4 +146,44 @@ export function briefMetaDescription(input: {
   if (hotPicks <= 0) return '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
   const newPart = newSites > 0 ? `、站内新收录 ${newSites} 个站点` : ''
   return `小猫猫每日简报：全网热榜精选 ${hotPicks} 条${newPart}与在追短剧提醒，一页看完今天值得看的。`
+}
+
+/** 标签自带描述达到该长度视为人工精选，原样采用 */
+export const TAG_DESCRIPTION_MIN = 25
+
+/**
+ * 标签详情页 meta description（2026-12-13 SEO 关键词打磨）：
+ * 此前 650+ 无人工描述的标签页共用同一条无关键词模板，SERP 区分度极低。
+ * 现在与 categoryMetaDescription 同口径：有足够长的人工描述直接用；
+ * 否则拼入真实收录数、代表站点名与关联主题标签，绝不编造评分或排名。
+ */
+export function tagMetaDescription(input: {
+  name: string
+  rawDescription?: string | null
+  siteCount: number
+  truncated?: boolean
+  topSiteTitles?: string[]
+  relatedNames?: string[]
+}): string {
+  const raw = (input.rawDescription ?? '').trim()
+  if (raw.length >= TAG_DESCRIPTION_MIN) return raw.slice(0, SITE_DESCRIPTION_MAX)
+
+  const name = (input.name ?? '').trim() || '主题'
+  const tops = (input.topSiteTitles ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 4)
+  const related = (input.relatedNames ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3)
+
+  const countPart =
+    input.siteCount > 0
+      ? input.truncated
+        ? `已展示 ${input.siteCount}+ 个优质网站`
+        : `收录 ${input.siteCount} 个优质网站`
+      : '聚合相关实用网站与工具'
+
+  let composed = `「${name}」相关网站推荐与工具合集：${countPart}`
+  if (tops.length > 0) composed += `，代表站点包含 ${tops.join('、')}`
+  if (related.length > 0) composed += `；关联主题：${related.join('、')}`
+  composed += '。可直达官网并查看简介与同类平替。'
+
+  const merged = raw.length >= 8 ? `${raw}。${composed}` : composed
+  return merged.slice(0, SITE_DESCRIPTION_MAX)
 }

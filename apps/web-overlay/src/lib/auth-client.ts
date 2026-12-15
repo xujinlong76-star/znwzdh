@@ -36,16 +36,15 @@ export const authClient = createAuthClient({
 interface AuthAttemptResult {
   ok: boolean
   error?: string | null
+  /** better-auth 错误码：同为 403 的未验证/旧口令过期靠它区分，不许丢 */
+  code?: string | null
   status?: number
 }
 
 /** better-auth 的 { data, error } 收敛成 signin-failure 认识的形状 */
-function toAttemptResult(res: { data?: unknown; error?: { code?: string; message?: string; status?: number } | null } | null | undefined): AuthAttemptResult {
+function toAttemptResult(res: { data?: unknown; error?: { message?: string; code?: string; status?: number } | null } | null | undefined): AuthAttemptResult {
   if (res?.error) {
-    // 优先取错误码（EMAIL_NOT_VERIFIED / LEGACY_PASSWORD_EXPIRED / INVALID_EMAIL_OR_PASSWORD …），
-    // 没有码再回退到 message。signin-failure 靠 error 段区分「未验证邮箱 / 密码过期 / 白名单」。
-    const error = res.error.code ?? res.error.message ?? 'CredentialsSignin'
-    return { ok: false, error, status: res.error.status }
+    return { ok: false, error: res.error.message ?? 'CredentialsSignin', code: res.error.code ?? null, status: res.error.status }
   }
   if (res?.data === undefined || res?.data === null) {
     // 什么都没返回：与 next-auth「点了没反应」同构，交给 signin-failure 归到 UNKNOWN_FAILURE
@@ -54,21 +53,101 @@ function toAttemptResult(res: { data?: unknown; error?: { code?: string; message
   return { ok: true }
 }
 
-/** 邮箱/用户名 + 密码登录（对应原 signIn('credentials', ...)） */
+/**
+ * 登录请求的有界等待（毫秒）。
+ *
+ * 为什么必须有：better-auth client 的 fetch 没有默认超时，服务端慢/半开
+ * 连接时登录页会无限停在「验证凭证中...」（2026-12-11 公网实测）。15s
+ * 远大于健康服务的响应时间（公网实测 ~0.2–1.2s），超时后给出可行动的
+ * 失败提示而不是无限转圈。导出供守卫测试直测竞速语义。
+ */
+export const SIGNIN_TIMEOUT_MS = 15_000
+
+/** 与超时竞速：先结算者胜；超时返回哨兵 'timeout'（不取消底层请求） */
+export async function raceSignInTimeout<T>(
+  promise: Promise<T>,
+  ms: number = SIGNIN_TIMEOUT_MS,
+): Promise<T | 'timeout'> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<'timeout'>((resolve) => {
+        timer = setTimeout(() => resolve('timeout'), ms)
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
+/** 邮箱 + 密码登录（对应原 signIn('credentials', ...)）。
+ * 后端只支持邮箱登录（fullscan-1211 F3）：输入无 @ 时只认管理员用户名
+ * admin → admin@navhub.local，其余用户名直接给可读错误指路邮箱，
+ * 不再把用户名原样塞给 signIn.email 换回一句 Invalid email。 */
 export async function signInWithPassword(input: {
   identifier: string
   password: string
 }): Promise<AuthAttemptResult> {
+  const identifier = input.identifier.trim()
+  const email = identifier.includes('@')
+    ? identifier.toLowerCase()
+    : identifier.toLowerCase() === 'admin'
+      ? 'admin@navhub.local'
+      : null
+  if (!email) {
+    return { ok: false, error: '请使用注册邮箱登录（管理员账号填 admin@navhub.local）', status: 400 }
+  }
   try {
-    const res = await authClient.signIn.email({
-      email: input.identifier,
-      password: input.password,
-    })
+    const res = await raceSignInTimeout(
+      authClient.signIn.email({
+        email,
+        password: input.password,
+      }),
+    )
+    if (res === 'timeout') {
+      // 与 lib/signin-failure.ts 的 SIGNIN_TIMEOUT_ERROR 对齐（字符串字面量，
+      // 避免客户端包反向 import 文案模块的判定细节）
+      return { ok: false, error: 'SignInTimeout' }
+    }
     return toAttemptResult(res as never)
   } catch {
     // 网络层异常：status=0 让 signin-failure 归到「无法连接登录服务」
     return { ok: false, error: null, status: 0 }
   }
+}
+
+/**
+ * 登录态修改密码（fullscan-1211 F6 入口 + C2-F9 改道）：走站内
+ * POST /api/me/password（验当前密码 + 版本递增 + 投影同步同事务），
+ * 不走 better-auth 原生 change-password——原生端点只改 account.password，
+ * 后续投影同步会把旧密码写回（已停用）。版本递增使全部旧会话失效，
+ * 成功后用新密码重新登录刷新当前会话；重登失败时密码已改、请手动登录。
+ */
+export async function changePassword(input: {
+  email: string
+  currentPassword: string
+  newPassword: string
+}): Promise<AuthAttemptResult> {
+  let res: Response
+  try {
+    res = await fetch('/api/me/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword: input.currentPassword, newPassword: input.newPassword }),
+    })
+  } catch {
+    return { ok: false, error: null, status: 0 }
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => { /* 错误体非 JSON 时用默认文案 */ return null })) as { message?: string } | null
+    return { ok: false, error: data?.message ?? '修改密码失败', status: res.status }
+  }
+  const relogin = await signInWithPassword({ identifier: input.email, password: input.newPassword })
+  if (!relogin.ok) {
+    return { ok: false, error: '密码已修改，但自动重新登录失败，请用新密码手动登录', status: relogin.status }
+  }
+  return { ok: true }
 }
 
 /** GitHub OAuth 登录：整页跳转，不返回结果（与 next-auth redirect:true 同构） */

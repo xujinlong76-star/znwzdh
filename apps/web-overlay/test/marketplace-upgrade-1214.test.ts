@@ -32,6 +32,11 @@ function makeHubPlugin(overrides: Partial<HubPluginItem> = {}): HubPluginItem {
     version: '1.2.0',
     tags: ['AI', '大模型'],
     manifest: {
+      manifestVersion: 1,
+      kind: 'site-pack',
+      name: 'AI 与大模型工具包',
+      description: '覆盖对话大模型与 AI 编程助手',
+      version: '1.2.0',
       payload: {
         categories: [
           { title: '通用对话', description: 'LLM 对话' },

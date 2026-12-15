@@ -40,15 +40,14 @@ describe('首页优化回归（2026-12-12）：首屏快讯折叠、侧栏防 CL
     expect(SIDEBAR_PREPAINT_SCRIPT).toContain('max-width: 1279px')
   })
 
-  it('首页 page.tsx 合并单批 Promise.all（无 getHomeSeo / loadHomeTodayBadge 串行瀑布）', () => {
+  it('首页 page.tsx 合并单批 Promise.all（无 getHomeSeo 串行瀑布；今日徽标随 #619 删除）', () => {
     const src = readAppFile('src/app/page.tsx')
     const homeStart = src.indexOf('export default async function HomePage')
     expect(homeStart).toBeGreaterThan(-1)
     const body = src.slice(homeStart)
     expect(body).not.toContain('const seo = await getHomeSeo()')
-    expect(body).not.toContain('const todayBadge = await loadHomeTodayBadge()')
+    expect(body).not.toContain('loadHomeTodayBadge')
     expect(body).toContain('getHomeSeo()')
-    expect(body).toContain('loadHomeTodayBadge()')
   })
 
   it('搜索面板清理了重复的「React vs Vue」即输即算胶囊', () => {

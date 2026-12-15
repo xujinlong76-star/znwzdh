@@ -73,6 +73,7 @@ interface VideoPlayerSidePanelProps {
   onOpenCaptionImport: () => void
   notesList: VideoStudyNote[]
   handleExportNotes: () => void
+  onCopyObsidianNotes?: () => void
   setShowNoteDialog: (open: boolean) => void
   historyList: ReturnType<typeof useVideoPlayerState>['historyList']
 }
@@ -90,103 +91,171 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
     codeMilestones, danmakuList, transcriptList, filteredTranscript,
     transcriptSearchQuery, setTranscriptSearchQuery, handleExportTranscript, captionSource,
     importedCaptionCount, onOpenCaptionImport, notesList,
-    handleExportNotes, setShowNoteDialog, historyList,
+    handleExportNotes, onCopyObsidianNotes, setShowNoteDialog, historyList,
   } = props
 
   // 脑图只在有真实章节派生的数据时才有内容（父组件对无真实章节的视频回空根）：
   // 无数据不给入口——标签与面板一并隐藏（2026-11-11 审计第二批）。
   const hasMindmap = (mindmapRoot?.children?.length ?? 0) > 0
+  const isCatalogGroup = activeTab === 'playlist' || activeTab === 'history'
+  const isOutlineGroup = activeTab === 'chapters' || activeTab === 'slides' || activeTab === 'diff' || activeTab === 'radar'
+  const isNotesGroup = activeTab === 'notes' || activeTab === 'mindmap'
+  const hasTranslations = transcriptList.some((line) => line.translation?.trim())
 
   return (
                 <div className="hidden md:block w-80 lg:w-96 border-l bg-muted/30">
-                    <div className="sticky top-0 p-3 border-b bg-background/95 backdrop-blur flex items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1 bg-muted p-0.5 rounded-lg text-[11px] w-full">
+                    {/* 收敛为 4 个等宽主 Tab（目录 / 大纲 / 笔记 / 逐字稿），彻底消除 300px 侧栏横向截断 */}
+                    <div className="sticky top-0 z-20 p-2.5 border-b bg-background/95 backdrop-blur space-y-2">
+                        <div className="grid grid-cols-4 gap-1 bg-muted p-0.5 rounded-lg text-xs" role="tablist" data-testid="video-side-primary-tabs">
                             <button
+                                type="button"
+                                role="tab"
+                                aria-selected={isCatalogGroup}
                                 className={cn(
-                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
-                                    activeTab === 'playlist' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
+                                    "py-1.5 px-1 rounded-md font-medium transition-all text-center truncate",
+                                    isCatalogGroup ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('playlist')}
                             >
-                                列表 ({allVideos.length})
+                                目录
                             </button>
                             <button
+                                type="button"
+                                role="tab"
+                                aria-selected={isOutlineGroup}
                                 className={cn(
-                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
-                                    activeTab === 'chapters' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
+                                    "py-1.5 px-1 rounded-md font-medium transition-all text-center truncate",
+                                    isOutlineGroup ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('chapters')}
                             >
-                                章节 ({chapters.length})
+                                大纲{chapters.length > 0 ? ` (${chapters.length})` : ''}
                             </button>
                             <button
+                                type="button"
+                                role="tab"
+                                aria-selected={isNotesGroup}
                                 className={cn(
-                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
-                                    activeTab === 'slides' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
+                                    "py-1.5 px-1 rounded-md font-medium transition-all text-center truncate",
+                                    isNotesGroup ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
-                                onClick={() => setActiveTab('slides')}
+                                onClick={() => setActiveTab('notes')}
                             >
-                                课件
-                            </button>
-                            {hasMindmap && (
-                                <button
-                                    className={cn(
-                                        "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
-                                        activeTab === 'mindmap' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
-                                    )}
-                                    onClick={() => setActiveTab('mindmap')}
-                                >
-                                    脑图
-                                </button>
-                            )}
-                            <button
-                                className={cn(
-                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
-                                    activeTab === 'diff' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
-                                )}
-                                onClick={() => setActiveTab('diff')}
-                            >
-                                演进 ({codeMilestones.length})
+                                笔记{notesList.length > 0 ? ` (${notesList.length})` : ''}
                             </button>
                             <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'transcript'}
                                 className={cn(
-                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
-                                    activeTab === 'radar' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
-                                )}
-                                onClick={() => setActiveTab('radar')}
-                            >
-                                疑惑雷达
-                            </button>
-                            <button
-                                className={cn(
-                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
+                                    "py-1.5 px-1 rounded-md font-medium transition-all text-center truncate",
                                     activeTab === 'transcript' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
                                 )}
                                 onClick={() => setActiveTab('transcript')}
                             >
                                 逐字稿
                             </button>
-                            <button
-                                className={cn(
-                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
-                                    activeTab === 'notes' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
-                                )}
-                                onClick={() => setActiveTab('notes')}
-                            >
-                                笔记 ({notesList.length})
-                            </button>
-                            <button
-                                className={cn(
-                                    "flex-1 min-w-[3.5rem] py-1 px-1.5 rounded-md font-medium transition-all text-center whitespace-nowrap",
-                                    activeTab === 'history' ? "bg-background shadow-xs text-foreground" : "text-muted-foreground hover:text-foreground"
-                                )}
-                                onClick={() => setActiveTab('history')}
-                            >
-                                历史
-                            </button>
                         </div>
+
+                        {/* 二级胶囊切换：仅在当前主分组有子视图时出现 */}
+                        {isCatalogGroup && (
+                            <div className="flex items-center justify-between gap-1 text-[11px]">
+                                <div className="flex items-center gap-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('playlist')}
+                                        className={cn(
+                                            "px-2 py-0.5 rounded-md transition-colors",
+                                            activeTab === 'playlist' ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground"
+                                        )}
+                                    >
+                                        全部课程 ({allVideos.length})
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setActiveTab('history')}
+                                        className={cn(
+                                            "px-2 py-0.5 rounded-md transition-colors",
+                                            activeTab === 'history' ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground"
+                                        )}
+                                    >
+                                        观看历史 ({historyList.length})
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {isOutlineGroup && (
+                            <div className="flex items-center gap-1 flex-wrap text-[11px]">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('chapters')}
+                                    className={cn(
+                                        "px-2 py-0.5 rounded-md transition-colors",
+                                        activeTab === 'chapters' ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    章节 ({chapters.length})
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('slides')}
+                                    className={cn(
+                                        "px-2 py-0.5 rounded-md transition-colors",
+                                        activeTab === 'slides' ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    课件
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('diff')}
+                                    className={cn(
+                                        "px-2 py-0.5 rounded-md transition-colors",
+                                        activeTab === 'diff' ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    演进 ({codeMilestones.length})
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('radar')}
+                                    className={cn(
+                                        "px-2 py-0.5 rounded-md transition-colors",
+                                        activeTab === 'radar' ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    疑惑雷达
+                                </button>
+                            </div>
+                        )}
+
+                        {isNotesGroup && hasMindmap && (
+                            <div className="flex items-center gap-1 text-[11px]">
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('notes')}
+                                    className={cn(
+                                        "px-2 py-0.5 rounded-md transition-colors",
+                                        activeTab === 'notes' ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    学习笔记 ({notesList.length})
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('mindmap')}
+                                    className={cn(
+                                        "px-2 py-0.5 rounded-md transition-colors",
+                                        activeTab === 'mindmap' ? "bg-primary/10 text-primary font-medium" : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    知识脑图
+                                </button>
+                            </div>
+                        )}
                     </div>
-                    <ScrollArea className="h-[calc(100vh-7.5rem)]">
+                    <ScrollArea className="h-[calc(100vh-9rem)]">
                         {activeTab === 'playlist' && (
                             <div className="p-3 space-y-1">
                                 {playlist}
@@ -344,12 +413,17 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                                 : captionSource === 'builtin'
                                                     ? `自带字幕 · ${transcriptList.length} 条可搜`
                                                     : `字幕 · ${transcriptList.length} 条可搜`
-                                            : '无可搜逐字稿'}
+                                            : '无字幕，不可搜'}
                                     </span>
                                     <Button size="sm" variant="outline" className="min-h-11 text-xs px-2 gap-1" onClick={onOpenCaptionImport}>
                                         <Upload className="w-3 h-3" /> 导入字幕
                                     </Button>
                                 </div>
+                                {transcriptList.length > 0 && !hasTranslations && (
+                                    <p className="text-[11px] text-muted-foreground bg-muted/60 rounded-md px-2.5 py-1.5">
+                                        当前字幕仅含原文，可点击右上角导入双语 SRT / WebVTT 补全译文。
+                                    </p>
+                                )}
                                 <div className="flex items-center justify-between gap-2">
                                     <input aria-label="搜索字幕"
                                         type="text"
@@ -365,10 +439,9 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                 <div className="space-y-1.5">
                                     {transcriptList.length === 0 ? (
                                         <div className="text-center py-10 px-2 space-y-2">
-                                            <p className="text-xs font-medium">无可搜逐字稿</p>
+                                            <p className="text-xs font-medium">无字幕，不可搜</p>
                                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                                本站没有这条视频的可搜逐字稿（视频数据未带字幕文本，也没有导入过字幕），所以在这里搜不到里面说过的话。
-                                                播放器内可能有平台自带的字幕开关，那是平台的字幕，本站读不到、也搜不了。
+                                                这条视频没有自带字幕，也没有导入过字幕，所以搜不到里面说过的话。
                                                 不会为它自动生成字幕或做语音转写。
                                             </p>
                                             <Button size="sm" variant="outline" className="min-h-11 text-xs" onClick={onOpenCaptionImport}>
@@ -413,9 +486,23 @@ export function VideoPlayerSidePanel(props: VideoPlayerSidePanelProps) {
                                         共 {notesList.length} 条笔记
                                     </span>
                                     {notesList.length > 0 && (
-                                        <Button size="sm" variant="outline" className="h-7 text-xs px-2 gap-1" onClick={handleExportNotes}>
-                                            <Download className="w-3 h-3" /> 导出 Markdown
-                                        </Button>
+                                        <div className="flex items-center gap-1.5">
+                                            {onCopyObsidianNotes && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-7 text-xs px-2 gap-1"
+                                                    onClick={onCopyObsidianNotes}
+                                                    title="复制带时间戳回链的 Obsidian / Notion Markdown"
+                                                    data-testid="copy-obsidian-notes-btn"
+                                                >
+                                                    <Copy className="w-3 h-3" /> 复制 Obsidian
+                                                </Button>
+                                            )}
+                                            <Button size="sm" variant="outline" className="h-7 text-xs px-2 gap-1" onClick={handleExportNotes}>
+                                                <Download className="w-3 h-3" /> 导出 MD
+                                            </Button>
+                                        </div>
                                     )}
                                 </div>
                                 {notesList.length === 0 ? (

@@ -2,7 +2,6 @@ import { cache } from "react";
 import { NavigationContent } from "@/components/navigation-content";
 import { FirstVisitTelemetry } from "@/components/first-visit-telemetry";
 import { normalizeCardDisplayMode } from "@/lib/modular/card-display-modes";
-import { loadHomeTodayBadge } from "@/lib/server/home-today-badge";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
@@ -418,7 +417,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const origin = configuredSiteOrigin();
   // 展示模式：中间件已按 Cookie 把请求重写到 /vm/[mode] 变体（见文件头注释），
   // 这里把路由参数归一化为规范模式；直接命中本页（/）即 standard 变体。
-  // 首页全部服务端取数合并为单批并发（消除 getHomeSeo → Promise.all → loadHomeTodayBadge 三段串行瀑布流）：
+  // 首页全部服务端取数合并为单批并发（消除 getHomeSeo → Promise.all 的串行瀑布流；今日徽标随 #619 一并删除）：
   // getHomeSeo 与 getData 共用 React.cache 去重后的 loadHomeData()，其余互不依赖的读链同时起飞。
   const [
     initialCardDisplayMode,
@@ -427,7 +426,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     directoryLinks,
     cinemaPoster,
     featuredRes,
-    todayBadge,
   ] = await Promise.all([
     Promise.resolve(params).then((p) => normalizeCardDisplayMode(p?.mode)),
     getHomeSeo(),
@@ -437,7 +435,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
     loadFeaturedPlugins(),
-    loadHomeTodayBadge(),
   ]);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报

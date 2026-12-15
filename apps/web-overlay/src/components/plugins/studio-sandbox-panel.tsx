@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { deriveSitePackCategories } from '@/lib/plugins/studio-derived'
 import type { PluginManifest, SearchPackPayload, SitePackPayload, ThemePayload, WorkspacePresetPayload } from '@/lib/plugins/plugin-manifest'
-import { isValidThemeTokenValue, type PluginManifest, type SearchPackPayload, type SitePackPayload, type ThemePayload, type WorkspacePresetPayload } from '@/lib/plugins/plugin-manifest'
+import { isValidThemeTokenValue } from '@/lib/plugins/plugin-manifest'
 interface StudioSandboxPanelProps {
   manifest: PluginManifest
   generating: boolean

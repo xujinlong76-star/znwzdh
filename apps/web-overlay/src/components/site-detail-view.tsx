@@ -144,87 +144,13 @@ const RELATION_TYPE_LABEL: Record<string, { label: string; color: string; bg: st
   },
 }
 
-const FACET_LABELS: Record<string, { label: string; icon: LucideIcon }> = {
-  access: { label: '访问', icon: Globe },
-  pricing: { label: '收费', icon: DollarSign },
-  platform: { label: '平台', icon: Laptop },
-  form: { label: '形态', icon: Box },
-  lang: { label: '语言', icon: Globe },
-  language: { label: '语言', icon: Globe },
-  scene: { label: '场景', icon: Tag },
-}
-
-const HUMAN_FACET_FALLBACK: Record<string, Record<string, string>> = {
-  access: {
-    cn_direct: '国内直连',
-    overseas: '需海外网络',
-    proxy_needed: '需海外网络',
-  },
-  lang: {
-    zh: '中文友好',
-    en: '英文界面',
-    multilingual: '多语言',
-  },
-  pricing: {
-    free: '基础免费',
-    freemium: '免费增值',
-    open_source: '开源免费',
-    paid: '商业付费',
-  },
-  scene: {
-    efficiency: '办公效率',
-    office: '办公效率',
-    dev: '开发编程',
-    ai: 'AI 智能',
-    design: '设计创意',
-    content: '内容创作',
-    writing: '写作创作',
-    research: '学术调研',
-    study: '学习科研',
-    media: '影音娱乐',
-    life: '生活实用',
-  },
-}
-
-/** 将数据库原始分面枚举译为人话标签，过滤未知项与非开发类目里误标的 scene:dev */
-function formatHumanFacets(
-  facets: Record<string, string[]> | undefined,
-  categorySlug?: string | null,
-): Array<{ key: string; icon: LucideIcon; text: string }> {
-  if (!facets) return []
-  const isDevCategory = /(dev|code|backend|frontend|cloud|infra|ops|algo|security|ai-coding|github)/i.test(
-    categorySlug ?? '',
-  )
-  const out: Array<{ key: string; icon: LucideIcon; text: string }> = []
-  const seenText = new Set<string>()
-
-  const priorityOrder = ['access', 'pricing', 'lang', 'language', 'platform', 'form', 'scene']
-  const keys = [
-    ...priorityOrder.filter((k) => k in facets),
-    ...Object.keys(facets).filter((k) => !priorityOrder.includes(k)),
-  ]
-
-  for (const fKey of keys) {
-    const vals = facets[fKey]
-    if (!Array.isArray(vals)) continue
-    const fMeta = FACET_LABELS[fKey] || { label: fKey, icon: Tag }
-    for (const raw of vals) {
-      const v = String(raw).trim()
-      if (!v || v === 'unknown') continue
-      if (fKey === 'scene' && v === 'dev' && !isDevCategory) continue
-      const normalizedKey = fKey === 'lang' ? 'language' : fKey
-      const human =
-        HUMAN_FACET_FALLBACK[fKey]?.[v] ??
-        getFacetOptionLabel(normalizedKey, v) ??
-        v
-      // 避免把未翻译的原始英文枚举（如 cn_direct）裸露给用户
-      if (/^[a-z]+_[a-z_]+$/.test(human)) continue
-      if (seenText.has(human)) continue
-      seenText.add(human)
-      out.push({ key: `${fKey}_${v}`, icon: fMeta.icon, text: human })
-    }
-  }
-  return out.slice(0, 6)
+// 分面胶囊图标（标签与受控词表在 lib/site-facets，可单测；#639 防枚举直出）
+const FACET_ICONS: Record<string, LucideIcon> = {
+  pricing: DollarSign,
+  platform: Laptop,
+  form: Box,
+  language: Globe,
+  scene: Sparkles,
 }
 
 /** 域名：解析失败就原样返回，绝不因为脏 URL 把整页打挂 */
@@ -883,17 +809,17 @@ export function SiteDetailView({
                 </p>
               )}
 
-              {/* 人话化门槛徽章 + 本机测速胶囊（严禁暴露数据库枚举 key 与未翻译英文值） */}
+              {/* 人话化分面胶囊（受控词表，未知键值一律隐藏）+ 本机测速胶囊 */}
               <div className="flex flex-wrap items-center gap-1.5" data-testid="site-human-facets">
-                {humanFacets.map((f) => {
-                  const FIcon = f.icon
+                {facetChips.map((chip) => {
+                  const FIcon = FACET_ICONS[chip.facetKey] ?? Sparkles
                   return (
                     <span
-                      key={f.key}
+                      key={chip.key}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-background/85 text-foreground border border-border/70 shadow-2xs"
                     >
                       <FIcon className="w-3 h-3 text-muted-foreground shrink-0" aria-hidden />
-                      <span>{f.text}</span>
+                      <span>{chip.label}: {chip.valueLabel}</span>
                     </span>
                   )
                 })}

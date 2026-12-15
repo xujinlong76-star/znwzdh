@@ -12,7 +12,7 @@
 | :--- | ---: | ---: | ---: |
 | `根级文件` | 40 | 39 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
-| `.github` | 18 | 18 | 0 |
+| `.github` | 19 | 19 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 624 | 621 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 259 | 259 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11883** | **5215** | **6667** |
+| **合计** | **11884** | **5216** | **6667** |
 
 ## `根级文件`
 
@@ -99,6 +99,7 @@
 | `.github/workflows/indexnow.yml` | 138 |
 | `.github/workflows/links-pr.yml` | 79 |
 | `.github/workflows/links-weekly.yml` | 117 |
+| `.github/workflows/pr-labeler.yml` | 70 |
 | `.github/workflows/responsive-nightly.yml` | 63 |
 | `.github/workflows/seo-audit-weekly.yml` | 68 |
 | `.github/workflows/video-harvest.yml` | 132 |

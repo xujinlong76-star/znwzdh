@@ -39,4 +39,10 @@ describe('stripHtmlTags（状态机剥标签）', () => {
   it('未闭合标签丢弃剩余部分', () => {
     expect(stripHtmlTags('hello <b')).toBe('hello')
   })
+
+  it('malformed adjacent angle brackets cannot reconstruct an active tag', () => {
+    const out = stripHtmlTags('<<script>alert(1)</script>')
+    expect(out).not.toContain('<script')
+    expect(out).toContain('&lt;')
+  })
 })

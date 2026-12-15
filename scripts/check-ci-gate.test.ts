@@ -435,3 +435,15 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     expect(res.status, res.out).toBe(0);
   });
 });
+
+
+describe("CI workflow cancellation safety", () => {
+  it("keeps in-progress runs alive so the required always() aggregate can report failures", () => {
+    const source = readFileSync(REAL_CI, "utf8");
+    expect(source).toContain("cancel-in-progress: false");
+    const weakened = source.replace("cancel-in-progress: false", "cancel-in-progress: true");
+    const res = runGate(writeFixture("ci-cancel-in-progress.yml", weakened), GATE_TEST);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("cancel-in-progress: false");
+  });
+});

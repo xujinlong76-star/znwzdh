@@ -54,16 +54,16 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
-# 最小权限（F1：按 workflow+ref 分组、新 run 取消同组旧 run，见下方 concurrency）
+# 最小权限（按 workflow+ref 串行；保留运行中的 run，让必需的 always() 汇总 job 完成）
 permissions:
   contents: read
 
 concurrency:
-  # 按 workflow+ref 分组（不再按 SHA）：同分支新 run 与旧 run 同组（F1 修复）。
-  # main/master：新推送取消同组旧 run，避免合并潮后旧 run 积压占满 runner 队列；
-  # PR：原表达式对 PR 本就为 true，cancel-in-progress 行为不变。
+  # 按 workflow+ref 分组：同分支最多一个运行中的 run 和一个最新 pending run。
+  # 不取消 in-progress：ci-passed 是必需汇总检查，必须 always() 执行并报告上游失败；
+  # 自动取消会留下仍需 runner 的汇总 job，既占并发槽，也可能让最新 SHA 等待。
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   # 覆盖仓库本地 .npmrc 的国内镜像源，在 GitHub CI 环境直连官方源以保证网络高可靠

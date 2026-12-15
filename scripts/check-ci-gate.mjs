@@ -16,7 +16,7 @@
  *     或 schedule），否则判红：新增的 PR 作业不许悄悄绕过聚合。
  *
  * 其余校验：
- *   - `ci-passed` 必须有 `if: always()`（否则上游失败时聚合作业被跳过）；
+ *   - `ci-passed` 必须有 `if: always()`，保证上游失败/跳过后仍执行严格汇总；
  *   - PG 作业使用带环境守卫的入口 `pnpm test:pg:suite`（防整体 skip 假绿）；
  *   - 后端 lint 必须有一条**阻塞通道** —— 本地 verify 视其为硬门禁；CI 的同一
  *     断言也在被 ci-passed 聚合的阻塞作业里跑一遍（LINT_GATE_TEST，
@@ -75,6 +75,12 @@ const problems = [];
 
 const workflow = parseWorkflow(source);
 const { jobs, needs, needsFound, ciPassedBlock, aggregated, manualOnly } = workflow;
+
+const cancelInProgress = source.match(/^\s*cancel-in-progress:\s*(true|false)\s*$/m)?.[1];
+if (cancelInProgress !== "false") {
+  problems.push("CI concurrency 必须为 cancel-in-progress: false：自动取消会遗留 always() 汇总 job 并占用并发槽");
+}
+
 
 if (!ciPassedBlock) {
   console.error("❌ 找不到 ci-passed 作业：分支保护将失去唯一必经项");

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeSimilarSitesForTarget,
   computeTopicSimilarSites,
+  extractHtmlPageMetadata,
   extractRegistrableDomain,
   normalizeSiteHost,
   resolveSiteByLookupQuery,
@@ -175,4 +176,172 @@ describe("similar-sites 多信号相似推荐引擎", () => {
     expect(report.items.length).toBeGreaterThanOrEqual(2);
     expect(report.items.map((i) => i.site.id)).toContain("douban");
   });
+});
+
+describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193）", () => {
+  it("正常实体单次解码", () => {
+    const meta = extractHtmlPageMetadata(
+      '<html><head><title>Awesome AI &amp; Code &lt;3</title><meta name="description" content="a &quot;b&quot; &#39;c&#39;&nbsp;d"></head></html>',
+    );
+    expect(meta.title).toBe("Awesome AI & Code <3");
+    expect(meta.description).toBe('a "b" \'c\' d');
+  });
+
+  it("&amp;lt; 只解成字面量 &lt;，不二次解成 <（double-escaping）", () => {
+    const meta = extractHtmlPageMetadata(
+      '<html><head><title>x &amp;lt;script&amp;gt; y</title><meta name="description" content="&amp;amp;"></head></html>',
+    );
+    expect(meta.title).toBe("x &lt;script&gt; y");
+    expect(meta.description).toBe("&amp;");
+  });
+
+  it("标题内嵌标签被剥离且不拼回 <script", () => {
+    const meta = extractHtmlPageMetadata(
+      "<html><head><title>Hello <b>World</b><<script>script>alert(1)</title></head></html>",
+    );
+    expect(meta.title).not.toContain("<script");
+    expect(meta.title).toContain("Hello World");
+  });
+
+  it("先解码再剥离实体编码的标签，描述也不保留可执行标签", () => {
+    const meta = extractHtmlPageMetadata(
+      '<title>Safe &lt;script&gt;alert(1)&lt;/script&gt; title</title><meta name="description" content="Safe &lt;img src=x onerror=alert(1)&gt; text">',
+    );
+    expect(meta.title).toBe("Safe alert(1) title");
+    expect(meta.description).toBe("Safe text");
+  });
+
+  it("十进制、十六进制与嵌套数值实体保持为惰性文本", () => {
+    const meta = extractHtmlPageMetadata(
+      '<title>Decimal &#60;script&#62; Hex &#x3C;img&#x3E; Invalid &#xD800; &#x110000; &#0;</title><meta name="description" content="Nested &amp;#60;svg&amp;#62;">',
+    );
+    expect(meta.title).toBe("Decimal &#60;script&#62; Hex &#x3C;img&#x3E; Invalid &#xD800; &#x110000; &#0;");
+    expect(meta.title).not.toContain("<script");
+    expect(meta.description).toBe("Nested &#60;svg&#62;");
+    expect(meta.description).not.toContain("<svg");
+  });
+  it("引号内 > 不提前结束标签，嵌套标签可安全剥离", () => {
+    expect(extractHtmlPageMetadata('<title><a title="x>y">quoted</a></title>').title).toBe("quoted");
+    expect(extractHtmlPageMetadata("<title><b><i>nested</i></b></title>").title).toBe("nested");
+  });
+
+  it("保留普通文本小于号，并丢弃未闭合标签的尾部", () => {
+    expect(extractHtmlPageMetadata("<title>a < b and c</title>").title).toBe("a < b and c");
+    expect(extractHtmlPageMetadata("<title>before <b</title>").title).toBe("before");
+  });
+
+  it("对 64KB 上限内的长标题保持有界输出", () => {
+    const longTitle = "x".repeat(50_000);
+    expect(extractHtmlPageMetadata(`<title>${longTitle}</title>`).title).toBe("x".repeat(120));
+  });
+
+  it("quote-aware meta 扫描支持单/双引号、无引号、属性内 > 与 first-wins 重复属性", () => {
+    expect(extractHtmlPageMetadata('<meta name=description content=plain-value>').description).toBe("plain-value");
+    expect(extractHtmlPageMetadata("<meta name='description' content='single > quoted'>").description).toBe("single > quoted");
+    expect(extractHtmlPageMetadata('<meta name="description" content="first > value" content="second">').description).toBe("first > value");
+    expect(extractHtmlPageMetadata('<meta name=keywords name=description content=ignored>').description).toBeNull();
+  });
+
+  it("损坏的未闭合引号属性不会让后续伪造 meta 标签进入结果", () => {
+    const html = '<meta name="description content=fake>';
+    expect(extractHtmlPageMetadata(html).description).toBeNull();
+  });
+
+
+  it("忽略 DOCTYPE、注释以及 script/style 原始文本中的伪造 meta", () => {
+    const html = [
+      "<!DOCTYPE html>",
+      '<!-- <meta name="description" content="comment"> -->',
+      '<script>const fake = \'<meta name="description" content="script">\';</script>',
+      '<style>.x::after { content: \'<meta name="description" content="style">\'; }</style>',
+      '<meta name="description" content="real">',
+    ].join("");
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
+  it("title 内的注释不会把伪造 closing title 当作真实结束标签", () => {
+    expect(extractHtmlPageMetadata(
+      "<title>before <!-- </title><meta name=description content=fake> --> <b>after</b></title><meta name=description content=real>",
+    )).toEqual({ title: "before after", description: "real", keywords: null });
+  });
+
+  it("缺失 script/style 结束标签时停止扫描，不接受其后的伪造 metadata", () => {
+    expect(extractHtmlPageMetadata(
+      '<script>const fake = "<meta name=description content=fake>";',
+    ).description).toBeNull();
+    expect(extractHtmlPageMetadata(
+      '<style>.x:after{content:"<meta name=description content=fake>";}',
+    ).description).toBeNull();
+  });
+
+
+  it("显式 HTML 文档只从 head 收集 metadata，忽略 body 与 head 结束后的伪标签", () => {
+    const html = '<!doctype html><html><head><title>Real title</title><meta name="description" content="real"></head><meta name="description" content="after head"><body><title>fake body title</title><meta name="description" content="body fake"></body></html>';
+    expect(extractHtmlPageMetadata(html)).toEqual({
+      title: "Real title",
+      description: "real",
+      keywords: null,
+    });
+  });
+
+  it("忽略 template 内外层与嵌套 template 的伪造 meta/title", () => {
+    const html = '<html><head><template><meta name="description" content="outer fake"><template><meta name="description" content="inner fake"></template><title>fake template title</title></template><meta name="description" content="real"><title>real title</title></head></html>';
+    expect(extractHtmlPageMetadata(html)).toEqual({
+      title: "real title",
+      description: "real",
+      keywords: null,
+    });
+  });
+
+  it("head 与 body 中的 noscript 内容均不作为 metadata 解析", () => {
+    const html = '<html><head><noscript><meta name="description" content="head noscript fake"></noscript><meta name="description" content="real"></head><body><noscript><meta name="description" content="body noscript fake"></noscript></body></html>';
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
+  it("完整跳过含引号尖括号与内部子集的 DOCTYPE、处理指令和声明", () => {
+    const html = '<!DOCTYPE html [ <!-- ] > <meta name=description content=doctype-comment> --> <!ENTITY fake "><meta name=description content=doctype>"> ]><?probe value="?><meta name=description content=pi>"?><!SOMETHING "<meta name=description content=declaration>"><html><head><meta name="description" content="real"></head></html>';
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
+  it("body 开始后不再接受 title、meta 或伪造的 head 元素", () => {
+    const html = '<html><head><title>head title</title></head><body><meta name="description" content="body fake"><head><meta name="description" content="nested fake"></head><title>body title</title></body></html>';
+    expect(extractHtmlPageMetadata(html)).toEqual({
+      title: "head title",
+      description: null,
+      keywords: null,
+    });
+  });
+
+
+  it("head 中出现普通 body 元素后立即关闭 metadata 上下文", () => {
+    const html = '<html><head><title>real</title><div>unexpected body content</div><meta name="description" content="fake"></head></html>';
+    expect(extractHtmlPageMetadata(html)).toEqual({
+      title: "real",
+      description: null,
+      keywords: null,
+    });
+  });
+
+
+  it("head 之前或 head 内出现非空白文本后，不再接受后续伪造 metadata", () => {
+    expect(extractHtmlPageMetadata('plain text<meta name=description content=fragment fake>').description).toBeNull();
+    expect(extractHtmlPageMetadata('<html><head>unexpected text<meta name=description content=head fake></head></html>').description).toBeNull();
+  });
+
+  it("template 内的 head/body 标签不能改变外层文档上下文", () => {
+    const html = '<html><head><template>template text <body><meta name=description content=template fake></template><meta name=description content=real></head></html>';
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
+
+  it("template 内 textarea/title 原始文本不能提前结束 template 并释放伪造 meta", () => {
+    const html = '<html><head><template><textarea></template><meta name=description content=textarea fake></textarea><title></template><meta name=description content=title fake></title></template><meta name=description content=real></head></html>';
+    expect(extractHtmlPageMetadata(html).description).toBe("real");
+  });
+
+  it("template 内 plaintext 保守终止扫描，不采集其后的伪造 metadata", () => {
+    const html = '<html><head><template><plaintext><meta name=description content=fake></template><meta name=description content=also-fake></head></html>';
+    expect(extractHtmlPageMetadata(html).description).toBeNull();
+  });
+
 });

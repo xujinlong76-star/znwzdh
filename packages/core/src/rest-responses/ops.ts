@@ -137,6 +137,8 @@ export const StorageDeleteResponse = z.object({
 
 // R11 正规入口 POST /api/site/asset：服务端复验后自算 sha256 拼名，url/name 以此为准
 export const SiteAssetUploadResponse = z.object({
+  // ok 为现行成功字段；success 双写兼容旧客户端（废弃，下一大版本移除）
+  ok: z.literal(true),
   success: z.literal(true),
   url: z.string(),
   name: z.string(),

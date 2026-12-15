@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 19 | 19 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 626 | 623 | 3 |
+| `apps/api` | 627 | 624 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9631 | 3070 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 260 | 260 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11891** | **5223** | **6667** |
+| **合计** | **11892** | **5224** | **6667** |
 
 ## `根级文件`
 
@@ -261,7 +261,7 @@
 | `apps/api/src/routes/link-health.ts` | 131 |
 | `apps/api/src/routes/me-scenes.ts` | 83 |
 | `apps/api/src/routes/me.ts` | 2103 |
-| `apps/api/src/routes/navsphere.ts` | 304 |
+| `apps/api/src/routes/navsphere.ts` | 305 |
 | `apps/api/src/routes/plugin-audit-jobs.ts` | 215 |
 | `apps/api/src/routes/plugin-audit.ts` | 2048 |
 | `apps/api/src/routes/plugin-idempotency.ts` | 192 |
@@ -287,7 +287,7 @@
 | `apps/api/src/routes/similar.ts` | 592 |
 | `apps/api/src/routes/site-prices.ts` | 622 |
 | `apps/api/src/routes/site-reports.ts` | 249 |
-| `apps/api/src/routes/sites.ts` | 990 |
+| `apps/api/src/routes/sites.ts` | 993 |
 | `apps/api/src/routes/stats.ts` | 340 |
 | `apps/api/src/routes/submissions.ts` | 822 |
 | `apps/api/src/routes/tags.ts` | 213 |
@@ -703,6 +703,7 @@
 | `apps/api/test/submissions-html-extract.test.ts` | 54 |
 | `apps/api/test/submissions-llm-ready.test.ts` | 218 |
 | `apps/api/test/submissions-prefill.test.ts` | 150 |
+| `apps/api/test/success-envelope-dual.test.ts` | 39 |
 | `apps/api/test/tag-related-route.test.ts` | 94 |
 | `apps/api/test/tap-sync-import.test.ts` | 267 |
 | `apps/api/test/tap-table-sync.test.ts` | 364 |
@@ -2808,7 +2809,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 120 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 105 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4473 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4474 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -4524,7 +4525,7 @@
 | `packages/core/src/rest-responses/me.ts` | 485 |
 | `packages/core/src/rest-responses/misc.ts` | 281 |
 | `packages/core/src/rest-responses/notifications.ts` | 76 |
-| `packages/core/src/rest-responses/ops.ts` | 189 |
+| `packages/core/src/rest-responses/ops.ts` | 191 |
 | `packages/core/src/rest-responses/plugin-lifecycle.ts` | 221 |
 | `packages/core/src/rest-responses/plugin-market.ts` | 170 |
 | `packages/core/src/rest-responses/public-read.ts` | 93 |

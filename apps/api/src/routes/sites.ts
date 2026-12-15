@@ -877,7 +877,8 @@ ${peerContext}
         });
       const localFallback = (reason: string) => {
         req.log.warn({ reason }, "AI 批量书签归类不可用，走本地规则兜底");
-        return { success: true, results: classifyLocally(), model: "local-rules", fallback: true, latencyMs: 0 };
+        // 成功体口径（B2 收敛过渡）：ok 为现行字段，success 双写兼容旧客户端，标注废弃、下一大版本移除
+        return { ok: true, success: true, results: classifyLocally(), model: "local-rules", fallback: true, latencyMs: 0 };
       };
 
       const identity = identityTrusted(ctx, req as never) ? requestIdentityOf(req as never) : null;
@@ -970,6 +971,8 @@ ${bookmarkLines}
             : local;
         });
         return {
+          ok: true,
+          // success 双写兼容旧客户端（废弃，见 error-envelope.ts B2 口径）
           success: true,
           results: merged,
           model: res.model,

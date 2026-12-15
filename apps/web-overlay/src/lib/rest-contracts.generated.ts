@@ -3634,6 +3634,7 @@ export interface StorageDeleteResponse {
  * POST /api/site/asset
  */
 export interface SiteAssetUploadResponse {
+  ok: true;
   success: true;
   url: string;
   name: string;

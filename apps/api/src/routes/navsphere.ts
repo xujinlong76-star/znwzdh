@@ -293,7 +293,8 @@ export const navsphereRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
         height: body.height,
       });
       await ctx.repo.audit({ ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind, action: "storage.asset-upload", target: asset.path });
-      return { success: true, url: asset.url, name: asset.name, bytes: asset.bytes, mime: asset.mime, kind: body.kind, sha256: asset.sha256, width: asset.width, height: asset.height };
+      // ok 为现行成功字段；success 双写兼容旧客户端（废弃，见 error-envelope.ts B2 口径）
+      return { ok: true, success: true, url: asset.url, name: asset.name, bytes: asset.bytes, mime: asset.mime, kind: body.kind, sha256: asset.sha256, width: asset.width, height: asset.height };
     } catch (err) {
       const status = (err as { statusCode?: number })?.statusCode ?? 500;
       reply.code(status);

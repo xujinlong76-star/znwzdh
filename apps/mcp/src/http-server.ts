@@ -295,6 +295,14 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
       });
       res.end(text);
     };
+    // ARCH-10 收口第一步（2026-12-14）：兼容端点 /tools* 标记弃用。
+    // Sunset 给调用方明确迁移期限；到期后若调用计数为零再删端点，
+    // 在此之前行为不变（旧脚本不被突然打断）。标准入口是 POST /mcp。
+    const markLegacyTools = () => {
+      res.setHeader("Deprecation", "true");
+      res.setHeader("Sunset", "Mon, 14 Jun 2027 00:00:00 GMT");
+      res.setHeader("Link", '</mcp>; rel="successor-version"');
+    };
 
     try {
       let url: URL;
@@ -430,6 +438,7 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
     /* ---------------- 兼容端点（旧脚本 / 简单探活） ---------------- */
 
     if (req.method === "GET" && url.pathname === "/tools") {
+      markLegacyTools();
       return send(200, {
         tools: TOOL_DEFS.filter((t) => toolCtx.has(t.scope)).map((t) => ({
           name: t.name, description: t.description, scope: t.scope, mutating: t.mutating,
@@ -438,6 +447,7 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
     }
 
     if (req.method === "POST" && url.pathname.startsWith("/tools/")) {
+      markLegacyTools();
       const name = url.pathname.slice("/tools/".length);
       const def = TOOL_DEFS.find((t) => t.name === name);
       if (!def) return send(404, { error: "未知工具：" + name });

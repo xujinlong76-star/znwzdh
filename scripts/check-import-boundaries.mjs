@@ -74,8 +74,11 @@ const RULES = [
 ];
 
 /**
- * 显式例外：每条都必须写清理由，并在运行输出里回显。
- * 例外是「评审时看得见的技术债」，不是「规则可以绕过」。
+ * 显式例外：每条都必须写清理由、到期日（expires）与责任方（owner），
+ * 并在运行输出里回显。例外是「评审时看得见的技术债」，不是「规则可以绕过」；
+ * 过期例外自动失效（ARCH-09，2026-12-14 补齐剩余三条的到期日）——
+ * 到期未收口时门禁判红，逼责任方续期评审或真正收口，不许无限期挂账。
+ * 测试可用 NAVHUB_BOUNDARIES_TODAY=YYYY-MM-DD 注入日期回放过期形态。
  */
 const EXCEPTIONS = [
   {
@@ -83,6 +86,8 @@ const EXCEPTIONS = [
     rule: "scripts-no-app-src",
     spec: "../apps/web-overlay/src/lib/seo/thresholds.ts",
     reason: "压测必须与线上用同一组 SEO 阈值，否则量出来的规模没有意义；阈值模块是纯常量，无运行时依赖",
+    expires: "2027-06-30",
+    owner: "架构债线（阈值迁入 core 后删除本例外）",
   },
   // 国考回流卡核对脚本两条例外已于 2026-12-11 随考试专区删除一并移除
   // （verify-guokao-return-card-*.mts 与 exam-calendar.ts 均已删除）。
@@ -91,6 +96,8 @@ const EXCEPTIONS = [
     rule: "scripts-no-app-src",
     spec: "../apps/web-overlay/src/lib/wayback-resolver.ts",
     reason: "hubId 校验的 URL 归一化必须与前端同源（脚本头部明确「不另写一套」防两套归一化漂移）；wayback-resolver 是纯函数模块，无运行时依赖",
+    expires: "2027-06-30",
+    owner: "架构债线（wayback-resolver 迁入 core 镜像后删除本例外）",
   },
   // SSRF 三处实现一致性回归测试（SEC-04/05/10/11，#473）：必须直接 import 三处
   // 实现（packages/ai、apps/web-overlay、apps/api）做比对，否则测不到漂移；
@@ -100,14 +107,28 @@ const EXCEPTIONS = [
     rule: "scripts-no-app-src",
     spec: "../apps/web-overlay/src/lib/ssrf-guard.ts",
     reason: "SSRF 一致性回归测试必须直接 import 三处实现做比对；测试文件，不进生产运行时",
+    expires: "2027-06-30",
+    owner: "安全线（SSRF 三处收敛为单一实现后删除本例外）",
   },
   // packages/mcp 历史包袱：stdio/http 启动器作为常驻进程直连 Fastify AppContext。
   // 显式登记技术债，防止破坏性反向蔓延至 packages/core 或 packages/store
 ];
 
-// 判断一条越界是否在显式例外清单里（文件 + 规则 + 说明符三者都对上）
+// 今天（YYYY-MM-DD）：测试可注入 NAVHUB_BOUNDARIES_TODAY 回放过期形态
+function today() {
+  const injected = process.env.NAVHUB_BOUNDARIES_TODAY;
+  if (injected && /^\d{4}-\d{2}-\d{2}$/.test(injected)) return injected;
+  return new Date().toISOString().slice(0, 10);
+}
+
+// 例外是否已过期：无 expires 视为已过期（不许无到期日挂账）
+function isExpired(e) {
+  return !e.expires || e.expires < today();
+}
+
+// 判断一条越界是否在显式例外清单里（文件 + 规则 + 说明符三者都对上，且未过期）
 function isExcepted(v) {
-  return EXCEPTIONS.some((e) => e.file === v.file && e.rule === v.rule && e.spec === v.spec);
+  return EXCEPTIONS.some((e) => e.file === v.file && e.rule === v.rule && e.spec === v.spec && !isExpired(e));
 }
 
 // 在仓库根目录跑 git 命令并返回标准输出
@@ -208,7 +229,7 @@ function main() {
     console.log(`✅ 依赖边界：扫描 ${files.length} 个源文件，${RULES.length} 条规则全部满足。`);
     if (excepted.length > 0) {
       console.log(`   显式例外 ${excepted.length} 条（评审可见）：`);
-      for (const e of EXCEPTIONS) console.log(`     · ${e.file} — ${e.reason}`);
+      for (const e of EXCEPTIONS) console.log(`     · ${e.file} — ${e.reason}（到期 ${e.expires}，责任方：${e.owner}）`);
     }
   }
 }

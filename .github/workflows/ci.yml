@@ -1286,7 +1286,7 @@ jobs:
     name: CI 整体通过 (All Checks Passed)
     runs-on: ubuntu-latest
     needs: [test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
-    if: always()
+    if: ${{ !cancelled() }}
     steps:
       - name: 评估检查结果
         run: |

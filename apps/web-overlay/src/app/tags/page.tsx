@@ -4,7 +4,7 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import type { HubTag } from '@/lib/navhub-api/types'
+import { buildTagCloudPayload, type TagCloudPayload } from '@/lib/tag-cloud-payload'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { TagCloud } from '@/components/tag-cloud'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -41,8 +41,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * ——369 条标签内链对抓取等于不存在。现在服务端取数经 props 下发给
  * TagCloud 岛，首帧渲染即 SSR。
  *
- * `/api/tags` 不支持 limit（apps/api/src/routes/tags.ts 只读 minCount/group，
- * 客户端传的 limit=100 被静默忽略），这里同样不带 limit。
+ * 取数走 view=cloud 瘦身视图（只回 name/slug/count），且只把核心档
+ * （count>=2）行下发首屏、长尾只带聚合统计——全量 2,646 条全字段
+ * 488,925 B 原样进 flight 是 /tags 体积大头（见 lib/tag-cloud-payload）。
+ * 长尾行在用户切档时由客户端按需取。
  * hubGet 失败返回 null → 交给客户端岛做降级提示 + 重试（不阻塞渲染）。
  *
  * revalidate=60：标签集合变更频率低（后台改标签不会秒级生效），
@@ -52,21 +54,21 @@ export async function generateMetadata(): Promise<Metadata> {
  * metadata 在本页导出（2026-10-21 从 layout 迁来，见上方说明）——
  * route-titles 测试按 page→layout 顺序找标题来源，仍然命中本页。
  */
-async function loadTags(): Promise<HubTag[] | null> {
+async function loadTags(): Promise<TagCloudPayload | null> {
   // Cache Components：页面顶层直接 await hubGet 属未缓存数据，预渲染直接报错
   // （2026-12-07 CI 镜像构建实测 /tags prerender 失败）；取数收进 'use cache'
   // 一档（60s + 中枢标签），与 sites 目录 loadSitesPage 同形。
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  const tags = await hubGet<unknown>('/api/tags?minCount=1', 60)
+  const tags = await hubGet<unknown>('/api/tags?minCount=1&view=cloud', 60)
   // 200 但形状不对（部署版本错位/中枢改壳）按取数失败处理，交给客户端岛
   // 降级重试；把对象直接塞给 TagCloud 会在 SSR 首帧 .filter 抛错整页崩。
-  return Array.isArray(tags) ? (tags as HubTag[]) : null
+  return buildTagCloudPayload(tags)
 }
 
 export default async function TagsPage() {
-  const tags = await loadTags()
+  const payload = await loadTags()
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
@@ -76,7 +78,7 @@ export default async function TagsPage() {
             { label: '标签云', path: '/tags' },
           ]}
         />
-        <TagCloud initialTags={tags} />
+        <TagCloud initialTags={payload?.tags ?? null} initialSummary={payload?.summary ?? null} />
       </div>
       <Footer />
     </Container>

@@ -14,10 +14,10 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 19 | 19 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 629 | 626 | 3 |
+| `apps/api` | 630 | 627 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9631 | 3070 | 6561 |
+| `apps/web-overlay` | 9633 | 3072 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 261 | 261 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11896** | **5228** | **6667** |
+| **合计** | **11899** | **5231** | **6667** |
 
 ## `根级文件`
 
@@ -292,7 +292,7 @@
 | `apps/api/src/routes/sites.ts` | 993 |
 | `apps/api/src/routes/stats.ts` | 340 |
 | `apps/api/src/routes/submissions.ts` | 822 |
-| `apps/api/src/routes/tags.ts` | 213 |
+| `apps/api/src/routes/tags.ts` | 223 |
 | `apps/api/src/routes/taxonomy.ts` | 140 |
 | `apps/api/src/routes/telemetry.ts` | 137 |
 | `apps/api/src/routes/tokens.ts` | 225 |
@@ -707,6 +707,7 @@
 | `apps/api/test/submissions-prefill.test.ts` | 150 |
 | `apps/api/test/success-envelope-dual.test.ts` | 39 |
 | `apps/api/test/tag-related-route.test.ts` | 94 |
+| `apps/api/test/tags-cloud-view.test.ts` | 84 |
 | `apps/api/test/tap-sync-import.test.ts` | 267 |
 | `apps/api/test/tap-table-sync.test.ts` | 364 |
 | `apps/api/test/task-registry.test.ts` | 26 |
@@ -2087,7 +2088,7 @@
 | `apps/web-overlay/src/app/tags/[slug]/page.tsx` | 199 |
 | `apps/web-overlay/src/app/tags/error.tsx` | 18 |
 | `apps/web-overlay/src/app/tags/layout.tsx` | 18 |
-| `apps/web-overlay/src/app/tags/page.tsx` | 84 |
+| `apps/web-overlay/src/app/tags/page.tsx` | 86 |
 | `apps/web-overlay/src/app/terms/error.tsx` | 14 |
 | `apps/web-overlay/src/app/terms/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/terms/page.tsx` | 62 |
@@ -2382,7 +2383,7 @@
 | `apps/web-overlay/src/components/snapshot-panel.tsx` | 563 |
 | `apps/web-overlay/src/components/speculative-intent-card.tsx` | 123 |
 | `apps/web-overlay/src/components/submission-form.tsx` | 528 |
-| `apps/web-overlay/src/components/tag-cloud.tsx` | 405 |
+| `apps/web-overlay/src/components/tag-cloud.tsx` | 433 |
 | `apps/web-overlay/src/components/tag-results-board.tsx` | 375 |
 | `apps/web-overlay/src/components/tech-comparison-card.tsx` | 200 |
 | `apps/web-overlay/src/components/theme-provider.tsx` | 157 |
@@ -2730,7 +2731,7 @@
 | `apps/web-overlay/src/lib/navhub-api.ts` | 50 |
 | `apps/web-overlay/src/lib/navhub-api/admin-ai.ts` | 192 |
 | `apps/web-overlay/src/lib/navhub-api/ai.ts` | 504 |
-| `apps/web-overlay/src/lib/navhub-api/catalog.ts` | 293 |
+| `apps/web-overlay/src/lib/navhub-api/catalog.ts` | 295 |
 | `apps/web-overlay/src/lib/navhub-api/collections.ts` | 109 |
 | `apps/web-overlay/src/lib/navhub-api/core.ts` | 345 |
 | `apps/web-overlay/src/lib/navhub-api/ecosystem.ts` | 260 |
@@ -2898,6 +2899,7 @@
 | `apps/web-overlay/src/lib/stream-budget.ts` | 166 |
 | `apps/web-overlay/src/lib/submit-category-options.ts` | 35 |
 | `apps/web-overlay/src/lib/submit-prefill.ts` | 109 |
+| `apps/web-overlay/src/lib/tag-cloud-payload.ts` | 73 |
 | `apps/web-overlay/src/lib/tag-hygiene.ts` | 360 |
 | `apps/web-overlay/src/lib/telemetry-contract.ts` | 39 |
 | `apps/web-overlay/src/lib/telemetry-status.ts` | 77 |
@@ -3722,6 +3724,7 @@
 | `apps/web-overlay/test/submit-category-projection.test.ts` | 114 |
 | `apps/web-overlay/test/submit-prefill.test.ts` | 81 |
 | `apps/web-overlay/test/sync-health-card.test.ts` | 128 |
+| `apps/web-overlay/test/tag-cloud-payload.test.ts` | 59 |
 | `apps/web-overlay/test/tag-governance-seo.test.ts` | 169 |
 | `apps/web-overlay/test/tag-hygiene.test.ts` | 221 |
 | `apps/web-overlay/test/tag-metadata.test.ts` | 108 |

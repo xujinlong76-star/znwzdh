@@ -3,6 +3,7 @@
  */
 import type { HubSimilarAppliedConstraints, HubSimilarDecisionAttributes, HubSimilarPricingTier, HubSimilarScenarioGroup } from '@/lib/navhub-api/similar';
 import type { HubSite } from '@/lib/navhub-api/types';
+import { extractHtmlPageMetadata } from '@navhub/core/html-metadata';
 
 const GENERIC_ROOT_PATH_RE =
   /^\/(?:(?:zh|en|cn|jp|ja|ko|tw|hk|zh-cn|zh-hans|zh-hant|en-us|home|index(?:\.html?)?)?\/?)?$/i
@@ -247,39 +248,11 @@ export function looksLikeExternalDomain(rawQuery: string): string | null {
   }
 }
 
-/**
- * 从页面 HTML 里抽标题与描述：只看前 64KB，解码常见 HTML 实体。
- * @param html 页面 HTML 文本
- * @returns 标题（限 120 字）与描述（限 260 字），取不到为 null
- */
+/** Use the shared Core scanner so server fallback metadata has the same security semantics. */
 export function extractServerHtmlMetadata(html: string): {
   title: string | null
   description: string | null
 } {
-  // 解码 HTML 实体并压空白：标题与描述抽取共用
-  const decode = (s: string) =>
-    s
-      .replace(/&amp;/gi, '&')
-      .replace(/&lt;/gi, '<')
-      .replace(/&gt;/gi, '>')
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;|&apos;/gi, "'")
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-  const slice = (html || '').slice(0, 65536)
-  const tm = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i)
-  const title = tm?.[1] ? decode(tm[1].replace(/<[^>]+>/g, '')).slice(0, 120) : null
-  const tags = slice.match(/<meta\b[^>]*>/gi) ?? []
-  let description: string | null = null
-  for (const tag of tags) {
-    if (!/\b(?:name|property)\s*=\s*["']?(?:description|og:description|twitter:description)["']?/i.test(tag)) continue
-    const cm = tag.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
-    const val = decode(cm?.[1] ?? cm?.[2] ?? cm?.[3] ?? '').slice(0, 260)
-    if (val) {
-      description = val
-      break
-    }
-  }
-  return { title, description }
+  const metadata = extractHtmlPageMetadata(html)
+  return { title: metadata.title, description: metadata.description }
 }

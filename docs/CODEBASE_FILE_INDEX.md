@@ -5016,7 +5016,7 @@
 | `scripts/check-audit-exceptions.mjs` | 75 |
 | `scripts/check-bundle-budget.mjs` | 902 |
 | `scripts/check-bundle-budget.test.ts` | 1114 |
-| `scripts/check-ci-gate.mjs` | 252 |
+| `scripts/check-ci-gate.mjs` | 246 |
 | `scripts/check-ci-gate.test.ts` | 461 |
 | `scripts/check-cleanup-coverage.mjs` | 222 |
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
@@ -5267,7 +5267,7 @@
 | `scripts/lychee-weekly-report.test.ts` | 343 |
 | `scripts/migrate-rollback.mts` | 51 |
 | `scripts/no-explicit-any-baseline.json` | 138 |
-| `scripts/no-raw-palette-baseline.json` | 286 |
+| `scripts/no-raw-palette-baseline.json` | 285 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/ops-release-probe.test.ts` | 89 |
 | `scripts/page-payload-budget.json` | 10 |

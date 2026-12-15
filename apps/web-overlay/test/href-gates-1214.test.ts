@@ -51,14 +51,14 @@ describe("diy-presets href/wallpaper 闸", () => {
 });
 
 describe("小猫挂件 href 协议闸", () => {
-  it("未压缩版走 safeCardUrl，不再裸赋值 s.url", () => {
-    const src = readOverlay("public/xiaomaomao/xiaomaomao.js");
-    expect(src).toContain("a.href = safeCardUrl(s.url)");
-    expect(src).not.toContain("a.href = s.url;");
-  });
-  it("min 版同闸（http(s)/站内单斜杠放行，其余降级 #）", () => {
+  it("出货 min 版走 safeCardUrl，不再裸赋值 s.url（未压缩版已于 #538 删除）", () => {
     const src = readOverlay("public/xiaomaomao/xiaomaomao.min.js");
-    expect(src).not.toContain("n.href=a.url");
-    expect(src).toContain('?a.url:"#"');
+    expect(src).toContain("a.href=safeCardUrl(s.url)");
+    expect(src).not.toContain("a.href=s.url");
+  });
+  it("min 版 safeCardUrl 同闸（http(s)/站内单斜杠放行，其余降级 #）", () => {
+    const src = readOverlay("public/xiaomaomao/xiaomaomao.min.js");
+    expect(src).toContain("function safeCardUrl(url)");
+    expect(src).toContain('return"#"}');
   });
 });

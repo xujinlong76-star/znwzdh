@@ -45,6 +45,7 @@ import {
   resolveRelatedCategories,
   type HubCategory,
 } from '@/lib/server/categories'
+import { categoryFaqs, categoryIntroParagraphs } from '@/lib/seo/category-copy'
 
 /**
  * 分类 hub 的服务端取数与主体视图，由 `/category/{slug}`（第 1 页）与
@@ -401,6 +402,21 @@ export async function CategoryBoard({
   const deepestPage = maxReachableCategoryPage(PAGE_SIZE)
   const totalInCategory = categoryPageTotal(data)
   const hasSitesBeyondDeepestPage = totalInCategory > deepestPage * PAGE_SIZE
+
+  // 分类页正文（2026-12-15）：站点列表之外补「介绍 + FAQ」，消薄内容。
+  // 只在第 1 页且非降级时渲染：分页第 2 页起若重复同一段文案会制造重复内容。
+  const showSeoCopy = requested === 1 && !degraded && totalInCategory > 0
+  const seoCopyInput = {
+    name,
+    parentName: parent ? categoryDisplayName(parent, categories ?? []) : null,
+    total: totalInCategory,
+    childNames: isRootPage ? related.map((c) => categoryDisplayName(c, categories ?? [])) : [],
+    siblingNames: isRootPage ? [] : related.map((c) => categoryDisplayName(c, categories ?? [])),
+    topSiteTitles: sites.slice(0, 3).map((s) => s.title),
+    topTags: topTags.map(([tag]) => tag),
+  }
+  const introParagraphs = showSeoCopy ? categoryIntroParagraphs(seoCopyInput) : []
+  const faqs = showSeoCopy ? categoryFaqs(seoCopyInput) : []
 
   return (
     <>
@@ -829,6 +845,36 @@ export async function CategoryBoard({
                   </Link>
                 ))}
               </div>
+            </section>
+          ) : null}
+
+          {/* 分类介绍与 FAQ（2026-12-15 · 同行 SEO 研究落地）：
+              目录站分类页的默认形态是「只有站点名列表」，属典型薄内容。
+              这里补 2–3 段基于真实数字的介绍 + 3 条 FAQ，全部 SSR 输出。
+              不挂 FAQPage 富摘要标记——Google 2026-05-07 已停用，写了也不显示。 */}
+          {introParagraphs.length > 0 ? (
+            <section aria-labelledby="category-about-title" className="space-y-3 border-t border-border/60 pt-3">
+              <h2 id="category-about-title" className="text-sm font-semibold text-foreground">
+                关于「{name}」
+              </h2>
+              <div className="space-y-2 text-sm leading-6 text-muted-foreground">
+                {introParagraphs.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </div>
+              {faqs.length > 0 ? (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold text-foreground">常见问题</h3>
+                  {faqs.map((faq) => (
+                    <details key={faq.question} className="rounded-lg border border-border/60 px-3 py-2">
+                      <summary className="cursor-pointer text-sm font-medium text-foreground">
+                        {faq.question}
+                      </summary>
+                      <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{faq.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              ) : null}
             </section>
           ) : null}
         </div>

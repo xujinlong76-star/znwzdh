@@ -301,8 +301,14 @@ test.describe('工具栏 360px 无横向溢出（2026-11-19 02:22 轮）', () =>
     for (let attempt = 0; attempt < 4; attempt++) {
       if (await batchDock.isVisible().catch(() => false)) break;
       if ((await selectedCards.count()) === 0) {
+        // 2026-12-14 flake 根治：指针点 overlay 在 CI 高负载下被懒挂载
+        // 分区/图片布局漂移吞掉（selected=0、坞恒不升起，单例 60s 超时
+        // 连伤多单）。overlay 的 aria-label 本就声明「按空格切换选中」，
+        // 改键盘激活：focus + Space 不经命中测试/坐标，布局漂移吞不掉；
+        // 断言面不变——最终仍须批量坞可见。
         await selectableLink.scrollIntoViewIfNeeded().catch(() => {});
-        await selectableLink.click({ timeout: 10_000 }).catch(() => {});
+        await selectableLink.focus({ timeout: 10_000 }).catch(() => {});
+        await page.keyboard.press('Space').catch(() => {});
       }
       const dockUp = await expect(batchDock)
         .toBeVisible({ timeout: 3_000 })

@@ -263,18 +263,23 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     await page.locator(`[data-testid="bento-inspect-${blockAId}"]`).click()
     await expect(page.locator('[data-testid="diy-block-inspector"]')).toBeVisible()
     await page.locator('[data-testid="inspector-width-6"]').click()
-    await page.waitForTimeout(250)
+    // 正向等宽度落到区块属性，不用固定 250ms 猜渲染
+    await expect
+      .poll(() => blocks.nth(0).getAttribute('data-bento-w'), { timeout: 10_000 })
+      .toBe('6')
     // 检查器抽屉会盖住 B 的检查按钮（CI 实测拦截点击）：先关再点 B
     await page.getByRole('button', { name: '关闭属性检查器' }).click()
     await expect(page.getByTestId('diy-block-inspector')).toBeHidden({ timeout: 10_000 })
 
     await page.locator(`[data-testid="bento-inspect-${blockBId}"]`).click()
     await page.locator('[data-testid="inspector-width-6"]').click()
-    await page.waitForTimeout(300)
+    await expect
+      .poll(() => blocks.nth(1).getAttribute('data-bento-w'), { timeout: 10_000 })
+      .toBe('6')
 
     // 关闭检查器方便拖拽 B 到 A 右侧（若自动吸附已并排则直接校验，否则拖到 A 右侧）
     await page.getByRole('button', { name: '关闭属性检查器' }).click()
-    await page.waitForTimeout(200)
+    await expect(page.getByTestId('diy-block-inspector')).toBeHidden({ timeout: 10_000 })
 
     const blockALoc = page.locator(`[data-bento-block-id="${blockAId}"]`)
     const blockBLoc = page.locator(`[data-bento-block-id="${blockBId}"]`)
@@ -307,15 +312,23 @@ test.describe('DIY 排版工坊 Phase 2 端到端验收（12 列 Bento 自由画
     expect(await blockBLoc.getAttribute('data-bento-w')).toBe('6')
 
     // 2) 验证 Ctrl+Z 撤销（B 宽度/坐标回退）与 Ctrl+Shift+Z 重做恢复
+    // 正向轮询属性变化，不用固定 300ms + 单次快照
     await page.keyboard.press('Control+z')
-    await page.waitForTimeout(300)
-    const afterUndoW = await blockBLoc.getAttribute('data-bento-w')
-    const afterUndoX = await blockBLoc.getAttribute('data-bento-x')
-    expect(afterUndoW !== '6' || afterUndoX === '0').toBe(true)
+    await expect
+      .poll(
+        async () => {
+          const w = await blockBLoc.getAttribute('data-bento-w')
+          const x = await blockBLoc.getAttribute('data-bento-x')
+          return w !== '6' || x === '0'
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true)
 
     await page.keyboard.press('Control+Shift+Z')
-    await page.waitForTimeout(300)
-    expect(await blockBLoc.getAttribute('data-bento-w')).toBe('6')
+    await expect
+      .poll(() => blockBLoc.getAttribute('data-bento-w'), { timeout: 10_000 })
+      .toBe('6')
 
     // 3) 退出编辑态并刷新页面，验证静态浏览态（Zero-RGL）持久化保持双列并排
     await page.waitForTimeout(500)

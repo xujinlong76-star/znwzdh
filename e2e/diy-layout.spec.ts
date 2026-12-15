@@ -314,11 +314,10 @@ async function enterDiyMode(page: Page) {
   // 等待客户端水合完成（避免在 SSR 静态 HTML 上提前点击导致 onClick 尚未绑定）
   const waitForHydration = async () => {
     const hydratedPill = page.getByText('实时协同就绪').first();
-    if (await hydratedPill.count().catch(() => 0)) {
-      await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
-    } else {
-      await page.waitForTimeout(800);
-    }
+    // 正向锚点：count() 快照有竞态（pill 尚未进 DOM 时误判不存在、
+    // 退化成固定 800ms 睡眠，水合慢时仍提前点）。直接等 pill 可见，
+    // 超时不致命（个别布局无 pill，后续 toggle 等待兜底）。
+    await hydratedPill.waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
   };
 
   try {
@@ -499,8 +498,14 @@ async function expandAllSubgroups(page: Page, block: Locator) {
   for (let i = 0; i < 12; i++) {
     const btn = block.getByRole('button', { name: /展开全部/ }).first();
     if ((await btn.count()) === 0) return;
+    const beforeCount = await block.getByRole('button', { name: /展开全部/ }).count();
     await btn.click({ timeout: 5_000 }).catch(() => undefined);
-    await page.waitForTimeout(250);
+    // 正向等待：展开生效后该组「展开全部」按钮消失（计数下降）；
+    // 固定 250ms 在负载下不够、空转时又白等。超时不致命，循环上限兜底。
+    await expect
+      .poll(() => block.getByRole('button', { name: /展开全部/ }).count(), { timeout: 5_000 })
+      .toBeLessThan(beforeCount)
+      .catch(() => undefined);
   }
 }
 

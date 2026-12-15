@@ -12,6 +12,7 @@ import {
   LEGACY_PREFIX,
   isLegacyExpired,
   loginLockRemainingSeconds,
+  loginLockQuotaLimit,
   recordLoginFailure,
   resetLoginFailureStateForTests,
   isLegacyHash,
@@ -126,11 +127,13 @@ describe("登录锁定 Retry-After 只计算触发锁定的桶", () => {
     for (let i = 0; i < 20; i++) recordLoginFailure(HASH, `203.0.113.${i}`, T0 + i);
     recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000);
     expect(loginLockRemainingSeconds(HASH, "198.51.100.8", T0 + 610_000)).toBe(290);
+    expect(loginLockQuotaLimit(HASH, "198.51.100.8", T0 + 610_000)).toBe(20);
   });
 
   it("两个桶都触发锁定时，等待较晚到期的那个桶", () => {
     for (let i = 0; i < 20; i++) recordLoginFailure(HASH, `203.0.113.${i}`, T0 + i);
     for (let i = 0; i < 5; i++) recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000 + i);
     expect(loginLockRemainingSeconds(HASH, "198.51.100.8", T0 + 610_000)).toBe(890);
+    expect(loginLockQuotaLimit(HASH, "198.51.100.8", T0 + 610_000)).toBe(5);
   });
 });

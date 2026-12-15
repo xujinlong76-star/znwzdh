@@ -92,7 +92,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1422 |
+| `.github/workflows/ci.yml` | 1428 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 136 |
 | `.github/workflows/health-probe.yml` | 85 |
@@ -3123,7 +3123,7 @@
 | `apps/web-overlay/test/category-totals.test.ts` | 98 |
 | `apps/web-overlay/test/category-url.test.ts` | 127 |
 | `apps/web-overlay/test/chapter-start-sec.test.ts` | 211 |
-| `apps/web-overlay/test/ci-gate.test.ts` | 171 |
+| `apps/web-overlay/test/ci-gate.test.ts` | 180 |
 | `apps/web-overlay/test/cinema-header-wrap-guard.test.ts` | 75 |
 | `apps/web-overlay/test/click-evidence.test.ts` | 464 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
@@ -4996,8 +4996,8 @@
 | `scripts/check-audit-exceptions.mjs` | 75 |
 | `scripts/check-bundle-budget.mjs` | 902 |
 | `scripts/check-bundle-budget.test.ts` | 1114 |
-| `scripts/check-ci-gate.mjs` | 247 |
-| `scripts/check-ci-gate.test.ts` | 449 |
+| `scripts/check-ci-gate.mjs` | 252 |
+| `scripts/check-ci-gate.test.ts` | 461 |
 | `scripts/check-cleanup-coverage.mjs` | 222 |
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
 | `scripts/check-client-node-imports.mjs` | 292 |
@@ -5235,7 +5235,7 @@
 | `scripts/lib/vendor-residue.mjs` | 69 |
 | `scripts/lib/walk-copy.mjs` | 147 |
 | `scripts/lib/walk-copy.test.ts` | 225 |
-| `scripts/lib/workflow-actions.test.ts` | 57 |
+| `scripts/lib/workflow-actions.test.ts` | 77 |
 | `scripts/link-graph.mjs` | 756 |
 | `scripts/links-workflows.test.ts` | 183 |
 | `scripts/load-baseline.mts` | 322 |

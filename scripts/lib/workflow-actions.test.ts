@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,8 +17,28 @@ describe('CI 供应链边界', () => {
     }
   })
 
-  it('CI 只申请 contents: read 权限', () => {
+  it('CI 只申请 contents: read 权限；公开 PR 不运行在长期自托管 Runner 上', () => {
     expect(workflow).toMatch(/^permissions:\s*\n\s+contents:\s*read\s*$/m)
+
+    const dir = resolve(ROOT, '.github/workflows')
+    const safe = (runner: string) => {
+      const value = runner.trim()
+      if (/^(ubuntu|windows|macos)-[\w.-]+$/.test(value)) return true
+      return value.startsWith("${{") &&
+        value.includes("github.event_name == 'push'") &&
+        value.includes("github.ref == 'refs/heads/main'") &&
+        value.includes("github.ref == 'refs/heads/master'") &&
+        value.includes('self-hosted') &&
+        value.includes('znwzdh-ci-linux') &&
+        value.includes('ubuntu-26.04')
+    }
+    for (const name of readdirSync(dir).filter((n) => /\.ya?ml$/.test(n))) {
+      const source = readFileSync(resolve(dir, name), 'utf8')
+      if (!/^  pull_request(?:_target)?:/m.test(source)) continue
+      const runners = [...source.matchAll(/^\s*runs-on:\s*(.*)$/gm)].map((m) => m[1]!.trim())
+      expect(runners.length, name).toBeGreaterThan(0)
+      for (const runner of runners) expect(safe(runner), `${name}: ${runner}`).toBe(true)
+    }
   })
 })
 

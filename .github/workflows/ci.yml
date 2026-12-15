@@ -68,8 +68,7 @@ concurrency:
 env:
   # 覆盖仓库本地 .npmrc 的国内镜像源，在 GitHub CI 环境直连官方源以保证网络高可靠
   NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
-  # 自托管 runner 经代理出网：Node 原生 https/fetch 默认不读代理 env，
-  # onnxruntime-node postinstall 直连 DNS 失败（EAI_AGAIN）；此开关让其走代理。
+  # Self-hosted main-push runner needs Node native fetch to honor proxy env.
   NODE_OPTIONS: --use-env-proxy
 
 jobs:
@@ -86,17 +85,24 @@ jobs:
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - name: 判定是否纯文档变更
         id: detect
         env:
-          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "非 PR 事件：全量 CI"
             exit 0
           fi
-          files=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --paginate --jq '.[].filename')
+          # PR merge ref 的两个父提交均已由 checkout fetch-depth: 0 拉取；
+          # 用本地 git diff 读取文件清单，不额外申请 pull-requests: read 权限。
+          files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
           echo "变更文件："
           echo "$files"
           docs_only=true

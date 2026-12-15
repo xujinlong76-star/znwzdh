@@ -168,4 +168,13 @@ describe("CI 合并门禁", () => {
       expect(existsSync(resolve(ROOT, script))).toBe(true);
     }
   });
+  it("docs-only 路径判定用本地 git diff，不依赖 pull-requests token 权限", () => {
+    const source = readFileSync(CI_FILE, "utf8");
+    const job = source.slice(source.indexOf("  changes:"), source.indexOf("  test-sqlite:"));
+    expect(job).toContain("fetch-depth: 0");
+    expect(job).toContain('git diff --name-only "$BASE_SHA" "$HEAD_SHA"');
+    expect(job).not.toContain("gh api");
+    expect(job).not.toContain("GH_TOKEN");
+  });
+
 });

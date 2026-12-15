@@ -240,24 +240,31 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     expect(afterIds).not.toEqual(beforeIds)
     expect(afterIds[2]).toBe(beforeIds[0])
 
-    // 验证 Ctrl+Z 撤销精确回滚
+    // 验证 Ctrl+Z 撤销精确回滚（正向轮询卡序回到 beforeIds，
+    // 不用固定 250ms + 单次快照——负载下撤销渲染可超过 250ms 假红）
+    const firstThreeIds = () =>
+      cards.evaluateAll((els) =>
+        els.slice(0, 3).map((e) => e.getAttribute('data-diy-draggable') || ''),
+      )
     await page.keyboard.press('Control+z')
-    await page.waitForTimeout(250)
-    const undoneIds = await cards.evaluateAll((els) =>
-      els.slice(0, 3).map((e) => e.getAttribute('data-diy-draggable') || ''),
-    )
-    expect(undoneIds).toEqual(beforeIds)
+    await expect.poll(firstThreeIds, { timeout: 10_000 }).toEqual(beforeIds)
 
-    // 验证 Ctrl+Shift+Z 重做精确恢复
+    // 验证 Ctrl+Shift+Z 重做精确恢复（同上正向轮询）
     await page.keyboard.press('Control+Shift+Z')
-    await page.waitForTimeout(250)
-    const redoneIds = await cards.evaluateAll((els) =>
-      els.slice(0, 3).map((e) => e.getAttribute('data-diy-draggable') || ''),
-    )
-    expect(redoneIds).toEqual(afterIds)
+    await expect.poll(firstThreeIds, { timeout: 10_000 }).toEqual(afterIds)
 
-    // 刷新页面验证持久化落盘生效（等待客户端 hydrateHomeDiy 完成 localStorage 复原）
-    await page.waitForTimeout(500)
+    // 刷新页面验证持久化落盘生效：先正向等 localStorage 配置落盘
+    // （含被拖卡 id），不用固定 500ms 猜防抖落盘时机
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            (id) => (localStorage.getItem('navhub_home_diy_config_v3') || '').includes(id),
+            afterIds[0],
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(true)
     await page.reload({ waitUntil: 'networkidle' })
     await expect
       .poll(

@@ -4324,12 +4324,12 @@
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
 | `e2e/display-mode.spec.ts` | 1132 |
-| `e2e/diy-layout.spec.ts` | 1472 |
-| `e2e/diy-phase1-upgrade.spec.ts` | 620 |
-| `e2e/diy-phase2-bento.spec.ts` | 586 |
-| `e2e/diy-phase3-upgrade.spec.ts` | 550 |
+| `e2e/diy-layout.spec.ts` | 1477 |
+| `e2e/diy-phase1-upgrade.spec.ts` | 627 |
+| `e2e/diy-phase2-bento.spec.ts` | 599 |
+| `e2e/diy-phase3-upgrade.spec.ts` | 554 |
 | `e2e/diy-shared-state.spec.ts` | 256 |
-| `e2e/diy-workshop-acceptance.spec.ts` | 886 |
+| `e2e/diy-workshop-acceptance.spec.ts` | 890 |
 | `e2e/entry-groups-badges-u92-u62a.spec.ts` | 53 |
 | `e2e/favorites-trash-view.spec.ts` | 70 |
 | `e2e/first-visit-degrade.spec.ts` | 233 |
@@ -4362,7 +4362,7 @@
 | `e2e/responsive-matrix.spec.ts` | 617 |
 | `e2e/search.spec.ts` | 269 |
 | `e2e/tags-sites-p.spec.ts` | 166 |
-| `e2e/toolbar-360-overflow.spec.ts` | 326 |
+| `e2e/toolbar-360-overflow.spec.ts` | 332 |
 | `e2e/user-center-audit.spec.ts` | 240 |
 | `e2e/user-center-authed.spec.ts` | 82 |
 | `e2e/user-center.spec.ts` | 220 |

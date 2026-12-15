@@ -1884,7 +1884,7 @@
 | `apps/web-overlay/src/app/api/videos/health-sweep/route.ts` | 164 |
 | `apps/web-overlay/src/app/api/videos/history/route.ts` | 70 |
 | `apps/web-overlay/src/app/api/videos/resolve/route.ts` | 37 |
-| `apps/web-overlay/src/app/api/videos/route.ts` | 528 |
+| `apps/web-overlay/src/app/api/videos/route.ts` | 584 |
 | `apps/web-overlay/src/app/api/videos/seo-index/route.ts` | 227 |
 | `apps/web-overlay/src/app/api/videos/webhook-harvest/route.ts` | 224 |
 | `apps/web-overlay/src/app/api/weather/route.ts` | 647 |
@@ -2449,7 +2449,7 @@
 | `apps/web-overlay/src/components/video-code-sandbox.tsx` | 270 |
 | `apps/web-overlay/src/components/video-concept-graph-dialog.tsx` | 189 |
 | `apps/web-overlay/src/components/video-confusion-radar.tsx` | 108 |
-| `apps/web-overlay/src/components/video-content.tsx` | 1756 |
+| `apps/web-overlay/src/components/video-content.tsx` | 1755 |
 | `apps/web-overlay/src/components/video-embed-facade.tsx` | 103 |
 | `apps/web-overlay/src/components/video-flashcard-deck.tsx` | 173 |
 | `apps/web-overlay/src/components/video-karaoke-subtitles.tsx` | 136 |
@@ -3739,12 +3739,12 @@
 | `apps/web-overlay/test/video-ai-summary.test.ts` | 79 |
 | `apps/web-overlay/test/video-all-suite.test.ts` | 338 |
 | `apps/web-overlay/test/video-api-guards.test.ts` | 210 |
-| `apps/web-overlay/test/video-api-search-cover-sign.test.ts` | 101 |
+| `apps/web-overlay/test/video-api-search-cover-sign.test.ts` | 124 |
 | `apps/web-overlay/test/video-auto-harvest-trial.test.ts` | 310 |
 | `apps/web-overlay/test/video-autonomous-harvest-enhanced.test.ts` | 301 |
 | `apps/web-overlay/test/video-bilibili-hd-parser.test.ts` | 470 |
 | `apps/web-overlay/test/video-caption-search.test.ts` | 347 |
-| `apps/web-overlay/test/video-card-on-demand.test.ts` | 257 |
+| `apps/web-overlay/test/video-card-on-demand.test.ts` | 260 |
 | `apps/web-overlay/test/video-catalog-read.test.ts` | 276 |
 | `apps/web-overlay/test/video-category-filter.test.ts` | 64 |
 | `apps/web-overlay/test/video-code-learning-two.test.ts` | 117 |

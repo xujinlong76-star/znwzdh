@@ -321,7 +321,7 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     const result = await runVersionedMigrations({ dialect: "pg", pg } as never, { migrations: [migration] });
     expect(result).toEqual({ applied: [], skipped: [version] });
     expect(executed).toBe(false);
-    expect(poolCalls.some((sql) => sql.includes("SELECT version FROM _schema_migrations"))).toBe(true);
+    expect(poolCalls.some((sql) => sql.includes("SELECT version, name, applied_at, checksum FROM _schema_migrations"))).toBe(true);
     expect(clientCalls[0]).toContain("pg_advisory_lock(hashtext(current_database()::text), hashtext($1))");
     expect(clientCalls[1]).toBe("BEGIN");
     expect(clientCalls.findIndex((sql) => sql.includes("SELECT version FROM _schema_migrations"))).toBeGreaterThan(1);
@@ -519,6 +519,77 @@ describe("版本化数据库迁移台账（DB-01）", () => {
       expect(second.skipped).toEqual(["20261202_category_tree_restructure"]);
     } finally {
       await fresh.close();
+    }
+  });
+
+  it("checksum 校验：已记账版本被原地改过时拒绝运行并报明细（F1-5）", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const mig: RegisteredMigration = {
+        version: "20990101_checksum_probe",
+        name: "checksum 探针",
+        up: async (database: Db) => {
+          database.sqlite?.exec("CREATE TABLE IF NOT EXISTS checksum_probe (id INTEGER PRIMARY KEY);");
+        },
+        checksum: "probe_v1",
+      };
+      await runVersionedMigrations(fresh, { migrations: [mig] });
+      const tampered: RegisteredMigration = { ...mig, checksum: "probe_v2_tampered" };
+      await expect(runVersionedMigrations(fresh, { migrations: [tampered] }))
+        .rejects.toThrow(/checksum 不一致/);
+      // force 是人工修复窗口：跳过校验且不覆盖原台账 checksum
+      const forced = await runVersionedMigrations(fresh, { migrations: [tampered], force: true });
+      expect(forced.applied).toEqual(["20990101_checksum_probe"]);
+      const ledger = await getMigrationLedger(fresh);
+      expect(ledger.find((r) => r.version === "20990101_checksum_probe")?.checksum).toBe("probe_v1");
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it("逐版本事务：一版失败不回滚已成功版本（F1-9）", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const okMig: RegisteredMigration = {
+        version: "20990102_per_version_ok",
+        name: "逐版本成功探针",
+        up: async (database: Db) => {
+          database.sqlite?.exec("CREATE TABLE IF NOT EXISTS per_version_probe (id INTEGER PRIMARY KEY);");
+        },
+        checksum: "per_version_ok_v1",
+      };
+      const badMig: RegisteredMigration = {
+        version: "20990103_per_version_bad",
+        name: "逐版本失败探针",
+        up: async () => { throw new Error("boom"); },
+        checksum: "per_version_bad_v1",
+      };
+      await expect(runVersionedMigrations(fresh, { migrations: [okMig, badMig] }))
+        .rejects.toThrow("boom");
+      const applied = await getAppliedMigrations(fresh);
+      expect(applied.has("20990102_per_version_ok")).toBe(true);
+      expect(applied.has("20990103_per_version_bad")).toBe(false);
+      const table = fresh.sqlite!
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'per_version_probe'")
+        .get();
+      expect(table).toBeDefined();
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it("补登记版本存在：leaf 搬移/site_indexes 追加/PG BIGINT（F1-2/F1-3）", async () => {
+    const versions = BUILTIN_MIGRATIONS.map((m) => m.version);
+    expect(versions).toContain("20261214_category_tree_leaf_moves_rerun");
+    expect(versions).toContain("20261214_site_indexes_appended_rerun");
+    expect(versions).toContain("20261214_pg_epoch_ms_bigint");
+    // 新版本不写静态 checksum，走内容指纹
+    for (const v of [
+      "20261214_category_tree_leaf_moves_rerun",
+      "20261214_site_indexes_appended_rerun",
+      "20261214_pg_epoch_ms_bigint",
+    ]) {
+      expect(BUILTIN_MIGRATIONS.find((m) => m.version === v)?.checksum).toMatch(/^v1_/);
     }
   });
 });

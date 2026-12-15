@@ -1399,7 +1399,7 @@ export function assertKnownMigrationTable(table: string): void {
 export async function tableColumns(db: MigrationDb, table: string): Promise<Set<string> | null> {
   assertKnownMigrationTable(table);
   if (db.dialect !== "pg" && db.sqlite) {
-    const prepared = db.sqlite.prepare("PRAGMA table_info(" + table + ")").all() as
+    const prepared = db.sqlite.prepare('PRAGMA table_info("' + table + '")').all() as
       | Array<{ name: string }>
       | Promise<{ rows?: Array<{ name: string }> }>;
     // libsql 的 runner 是异步驱动（prepare().all() 返回 Promise 而非数组），
@@ -1411,9 +1411,11 @@ export async function tableColumns(db: MigrationDb, table: string): Promise<Set<
     // 由后续 migrateSiteIndexes 建表），不是 ALTER 失败，留到对应建表迁移处理。
     return rows.length === 0 ? null : new Set(rows.map((r) => r.name));
   }
-  if (!db.pg) return null;
+  if (!db.pg) {
+    throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接（句柄缺失，拒绝静默跳过）");
+  }
   const res = await db.pg.query(
-    "SELECT column_name FROM information_schema.columns WHERE table_name = $1",
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1",
     [table],
   );
   const rows = res.rows as Array<{ column_name: string }>;
@@ -1444,7 +1446,9 @@ export async function migrateColumns(db: MigrationDb): Promise<string[]> {
         if (!existing) break;
         if (existing.has(a.column)) continue;
         const ddl = db.dialect === "pg" ? a.pg : a.sqlite;
-        const statement = "ALTER TABLE " + table + " ADD COLUMN " + a.column + " " + ddl;
+        // 表名加引号：better-auth 的 "user" 是 PG 保留字，未加引号
+        // 在 PG 上语法错误（F1-6）；标识符已过白名单校验。
+        const statement = 'ALTER TABLE "' + table + '" ADD COLUMN "' + a.column + '" ' + ddl;
         if (db.dialect !== "pg" && db.sqlite) {
           const maybe = db.sqlite.exec(statement);
           // libsql 的 exec 返回 Promise：必须 await，否则并发启动时下一次
@@ -1490,7 +1494,9 @@ export async function migrateEventIdentity(db: MigrationDb): Promise<number> {
         : (maybe as { changes?: number });
     return Number(res.changes ?? res.rowsAffected ?? 0);
   }
-  if (!db.pg) return 0;
+  if (!db.pg) {
+    throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接（句柄缺失，拒绝静默跳过）");
+  }
   const res = await db.pg.query(
     `UPDATE events SET identity = substring(meta from '"identity":"([^"]*)"')
       WHERE identity IS NULL AND meta LIKE '%"identity"%'`,

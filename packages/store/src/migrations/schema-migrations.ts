@@ -65,9 +65,56 @@ export function computeMigrationChecksum(name: string, content: string): string 
 }
 
 /**
+ * 期望校验和（F1-5）：显式静态串（存量内置迁移）优先；新迁移不写
+ * 静态串，走注册回调源码指纹。指纹只覆盖内联回调，不含 import
+ * helper 传递闭包——能发现「改已记账版本的注册处」，不能当完整
+ * 源文件防篡改证明（完整 manifest 另行补齐）。
+ */
+export function expectedMigrationChecksum(m: RegisteredMigration): string {
+  return m.checksum ?? computeMigrationChecksum(m.name, m.up.toString());
+}
+
+export interface MigrationChecksumMismatch {
+  version: string;
+  stored: string;
+  expected: string;
+}
+
+/**
+ * 校验台账 vs 代码（F1-5）：已记账版本的 checksum 与代码期望值
+ * 不符 = 已发布迁移被原地改过（F1-2 追加进已记账版本的根源）。
+ * 只返回差异不抛错；拒绝启动由 runVersionedMigrations 决定。
+ */
+export async function verifyMigrationLedger(
+  db: Db,
+  migrations: RegisteredMigration[] = BUILTIN_MIGRATIONS,
+): Promise<MigrationChecksumMismatch[]> {
+  const ledger = await getMigrationLedger(db);
+  const byVersion = new Map(migrations.map((m) => [m.version, m]));
+  const mismatches: MigrationChecksumMismatch[] = [];
+  for (const row of ledger) {
+    const m = byVersion.get(row.version);
+    if (!m) continue;
+    const expected = expectedMigrationChecksum(m);
+    if (row.checksum !== expected) {
+      mismatches.push({ version: row.version, stored: row.checksum, expected });
+    }
+  }
+  return mismatches;
+}
+
+/** 无可用句柄必须抛错（F1-12 fail-open）：静默跳过却记账 applied 是事故源。 */
+function assertDbHandle(db: Db): void {
+  if (db.dialect === "pg" ? !db.pg : !db.sqlite) {
+    throw new Error("数据迁移需要可用的 SQLite 或 PostgreSQL 连接（句柄缺失，拒绝静默跳过）");
+  }
+}
+
+/**
  * 初始化迁移台账表（_schema_migrations）
  */
 export async function initSchemaMigrationsTable(db: Db): Promise<void> {
+  assertDbHandle(db);
   const ddlSqlite = `
     CREATE TABLE IF NOT EXISTS _schema_migrations (
       version TEXT PRIMARY KEY,
@@ -128,13 +175,11 @@ export async function getAppliedMigrations(db: Db): Promise<Set<string>> {
       if (row.version) set.add(String(row.version));
     }
   } else if (db.sqlite) {
-    try {
-      const rows = db.sqlite.prepare("SELECT version FROM _schema_migrations ORDER BY version ASC").all() as DbRow[];
-      for (const row of rows) {
-        if (row.version) set.add(String(row.version));
-      }
-    } catch {
-      // 表尚不存在时直接返回空集合
+    // initSchemaMigrationsTable 已建表；查询失败是真错误，抛错而非
+    // 返回空集合误判「全未应用」重跑破坏性迁移（F1-12）。
+    const rows = db.sqlite.prepare("SELECT version FROM _schema_migrations ORDER BY version ASC").all() as DbRow[];
+    for (const row of rows) {
+      if (row.version) set.add(String(row.version));
     }
   }
 
@@ -148,16 +193,18 @@ export async function recordMigration(
   db: Db,
   record: { version: string; name: string; checksum?: string | undefined }
 ): Promise<void> {
+  assertDbHandle(db);
   const appliedAt = Date.now();
   const checksum = record.checksum ?? computeMigrationChecksum(record.name, record.version);
 
+  // ON CONFLICT DO NOTHING（F1-5）：台账是审计记录，force 重跑或
+  // 竞态重复记账不得覆盖原 applied_at/checksum——此前覆盖写让
+  // 「改已发布迁移」连审计都看不出来。
   if (db.dialect === "pg" && db.pg) {
     await db.pg.query(
       `INSERT INTO _schema_migrations (version, name, applied_at, checksum)
        VALUES ($1, $2, $3, $4)
-       ON CONFLICT (version) DO UPDATE SET
-         applied_at = EXCLUDED.applied_at,
-         checksum = EXCLUDED.checksum`,
+       ON CONFLICT (version) DO NOTHING`,
       [record.version, record.name, appliedAt, checksum]
     );
   } else if (db.sqlite) {
@@ -165,9 +212,7 @@ export async function recordMigration(
       .prepare(
         `INSERT INTO _schema_migrations (version, name, applied_at, checksum)
          VALUES (?, ?, ?, ?)
-         ON CONFLICT(version) DO UPDATE SET
-           applied_at = excluded.applied_at,
-           checksum = excluded.checksum`
+         ON CONFLICT(version) DO NOTHING`
       )
       .run(record.version, record.name, appliedAt, checksum);
   }
@@ -565,60 +610,134 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
     checksum: "v1_drop_useless_features",
   },
+  {
+    // F1-2 补登记（2026-12-14）：category-tree 第 3 步（47 叶搬移，
+    // 2026-12-07）追加进已记账的 20261202 版本，已记账库永远跑不到。
+    // 单独新版本重跑整个 restructure（双守卫幂等，已搬移零改动）。
+    // 取代旧 PR #527 的同目的补丁（基于过期 main）。
+    version: "20261214_category_tree_leaf_moves_rerun",
+    checksum: "v1_category_tree_leaf_moves_rerun",
+    name: "分类树 47 叶搬移补跑（追加进已记账版本的历史欠账）",
+    up: async (db: Db) => {
+      await migrateCategoryTreeRestructure(db);
+    },
+  },
+  {
+    // F1-2 补登记：migrateSiteIndexes 语句袋历年追加了
+    // notification_outbox/auth_tokens/submission_owners/
+    // user_workspace_blobs 等建表与唯一索引，挂在最老 20261015
+    // 版本；追加前已记账的库永久缺表且 parity 门禁证明不了。
+    // 新版本幂等重跑整个语句袋（IF NOT EXISTS）补齐存量库。
+    version: "20261214_site_indexes_appended_rerun",
+    checksum: "v1_site_indexes_appended_rerun",
+    name: "site_indexes 语句袋追加建表/索引存量库补跑",
+    up: async (db: Db) => {
+      await migrateSiteIndexes(db);
+    },
+  },
+  {
+    // F1-3：PG 侧 10 个 epoch-ms 列误用 INTEGER(int4)，写
+    // Date.now() 必溢出（watch_entries 4 / drama_check_states 3 /
+    // video_categories 2 / plugin_reviews.author_replied_at）。
+    // DDL_PG 已改 BIGINT（新库），本版本给存量 PG 库 ALTER；
+    // SQLite INTEGER 本就是 64 位，no-op。只改仍为 integer 的列。
+    version: "20261214_pg_epoch_ms_bigint",
+    checksum: "v1_pg_epoch_ms_bigint",
+    name: "PG epoch-ms 列 INTEGER→BIGINT（10 列防溢出）",
+    up: async (db: Db) => {
+      if (db.dialect !== "pg" || !db.pg) return;
+      const targets: Array<[string, string]> = [
+        ["watch_entries", "last_progress_at"],
+        ["watch_entries", "created_at"],
+        ["watch_entries", "updated_at"],
+        ["watch_entries", "deleted_at"],
+        ["drama_check_states", "last_checked_at"],
+        ["drama_check_states", "created_at"],
+        ["drama_check_states", "updated_at"],
+        ["video_categories", "created_at"],
+        ["video_categories", "updated_at"],
+        ["plugin_reviews", "author_replied_at"],
+      ];
+      for (const [table, column] of targets) {
+        const res = await db.pg.query(
+          "SELECT data_type FROM information_schema.columns " +
+            "WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2",
+          [table, column],
+        );
+        const row = (res.rows as DbRow[])[0];
+        if (row && String(row.data_type) === "integer") {
+          await db.pg.query(
+            `ALTER TABLE "${table}" ALTER COLUMN "${column}" TYPE BIGINT`,
+          );
+        }
+      }
+    },
+  },
 ];
 
 /**
- * 执行所有尚未运行的版本化迁移
+ * 执行所有尚未运行的版本化迁移。
+ *
+ * 治理口径（F1-5/F1-9/F1-12）：
+ * - 先校验台账 checksum：已记账版本被原地改过 → 拒绝启动并报明细
+ *   （force 模式跳过校验，供人工修复窗口使用）；
+ * - 逐版本事务：每版独立加锁+事务+记账，一版失败只回滚该版，
+ *   已成功版本不陪绑重跑（此前全部待跑迁移一个大事务长锁）；
+ * - 每版在锁内重查 applied，防并发进程重复执行破坏性迁移。
  */
 export async function runVersionedMigrations(
   db: Db,
   options?: { force?: boolean; migrations?: RegisteredMigration[] }
 ): Promise<{ applied: string[]; skipped: string[] }> {
+  assertDbHandle(db);
   await initSchemaMigrationsTable(db);
   const force = options?.force === true;
   const migrationsToRun = options?.migrations ?? BUILTIN_MIGRATIONS;
 
-  // 预查只是为了避免无谓地抢锁；真正的判重必须在锁内重做。两个进程可能同时
-  // 看到“未应用”，若直接各跑一次，破坏性数据迁移就会执行两遍。
-  const preliminaryApplied = force ? new Set<string>() : await getAppliedMigrations(db);
-  if (!force && migrationsToRun.every((m) => preliminaryApplied.has(m.version))) {
-    return { applied: [], skipped: migrationsToRun.map((m) => m.version) };
+  if (!force) {
+    const mismatches = await verifyMigrationLedger(db, migrationsToRun);
+    if (mismatches.length > 0) {
+      const detail = mismatches
+        .map((m) => `${m.version}（台账 ${m.stored} ≠ 代码 ${m.expected}）`)
+        .join("；");
+      throw new Error(
+        `迁移台账 checksum 不一致，已发布迁移被原地修改，拒绝启动：${detail}。` +
+          "请把改动拆成新版本迁移；人工修复窗口可用 force 跳过校验。",
+      );
+    }
   }
-  let currentMigration: RegisteredMigration | undefined;
 
-  try {
-    return await withMigrationTransaction(db, async (txDb) => {
-      const tx = txDb as Db;
-      const appliedSet = force ? new Set<string>() : await getAppliedMigrations(tx);
-      const applied: string[] = [];
-      const skipped: string[] = [];
-
-      for (const m of migrationsToRun) {
-        if (appliedSet.has(m.version)) {
-          skipped.push(m.version);
-          continue;
+  const applied: string[] = [];
+  const skipped: string[] = [];
+  for (const m of migrationsToRun) {
+    let currentMigration: RegisteredMigration | undefined;
+    try {
+      const didApply = await withMigrationTransaction(db, async (txDb) => {
+        const tx = txDb as Db;
+        if (!force) {
+          const appliedSet = await getAppliedMigrations(tx);
+          if (appliedSet.has(m.version)) return false;
         }
-
         currentMigration = m;
         await m.up(tx);
-        // 台账与迁移同事务：up 抛错时 COMMIT 不会发生，下面的 INSERT 也不会执行。
+        // 台账与迁移同事务：up 抛错时 COMMIT 不会发生，INSERT 也不执行。
         await recordMigration(tx, {
           version: m.version,
           name: m.name,
-          checksum: m.checksum,
+          checksum: expectedMigrationChecksum(m),
         });
-        applied.push(m.version);
-        appliedSet.add(m.version);
         currentMigration = undefined;
+        return true;
+      });
+      if (didApply) applied.push(m.version);
+      else skipped.push(m.version);
+    } catch (err) {
+      // 失败台账写在回滚后的连接上；只是诊断记录，绝不冒充 applied。
+      if (currentMigration) {
+        await recordMigrationFailure(db, currentMigration.version, err);
       }
-
-      return { applied, skipped };
-    });
-  } catch (err) {
-    // 失败台账写在回滚后的连接上；它只是诊断记录，绝不能冒充 applied 台账。
-    if (currentMigration) {
-      await recordMigrationFailure(db, currentMigration.version, err);
+      throw err;
     }
-    throw err;
   }
+  return { applied, skipped };
 }

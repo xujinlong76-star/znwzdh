@@ -7,6 +7,7 @@ import {
   partitionSidebarCategories,
   sanitizeUserCopy,
 } from '@/lib/homepage-slim'
+import { DramaContentLazy } from '@/app/drama/drama-content-lazy'
 
 const src = (p: string) => readFileSync(join(process.cwd(), 'apps/web-overlay/src', p), 'utf8')
 
@@ -20,6 +21,9 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
     expect(isBriefFresh('2026-12-08', now)).toBe(false)
     expect(isBriefFresh('', now)).toBe(false)
     expect(isBriefFresh('not-a-date', now)).toBe(false)
+    // 未来日期与非法日历日不冒充新鲜
+    expect(isBriefFresh('2026-12-13', now)).toBe(false)
+    expect(isBriefFresh('2026-02-31', Date.parse('2026-03-01T12:00:00+08:00'))).toBe(false)
   })
 
   it('内部 SQL 术语清除：deleted_at IS NULL 等不进用户文案', () => {
@@ -61,7 +65,7 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
 
   // William 2026-12-12 22:26 令：快讯内容不要在首页出现，改到其它地方显示。
   // 取代方案 C「搜索框下 1 条胶囊」：首页正文不再挂载胶囊，完整快讯在 /brief，
-  // 入口在顶栏「更多」下拉（今日简报/快讯）与页脚；胶囊组件仅保留在用户主动
+  // 入口在顶栏「更多」下拉（今日简报）与页脚；胶囊组件仅保留在用户主动
   // 打开的今日中心小窗简报页签内，48h 熔断与无过期文案守卫不降。
   it('快讯不在首页出现：正文无胶囊挂载，入口在顶栏更多→/brief', () => {
     const content = src('components/navigation-content.tsx')
@@ -71,7 +75,7 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
     expect(content).toContain('briefContent={<BriefStripContent />}')
     const toolbar = src('components/navigation-toolbar.tsx')
     expect(toolbar).toContain('href="/brief"')
-    expect(toolbar).toContain('今日简报/快讯')
+    expect(toolbar).toContain('今日简报')
     const footer = src('components/footer.tsx')
     expect(footer).toContain('href="/brief"')
     const strip = src('components/home-brief-strip.tsx')
@@ -94,5 +98,13 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
     const sidebar = src('components/sidebar.tsx')
     expect(sidebar).toContain('探索/实验室')
     expect(sidebar).toContain('partitionSidebarCategories')
+  })
+})
+
+describe('短剧懒加载岛（#680 patch 覆盖）', () => {
+  it('DramaContentLazy 把 sites 与 SSR 快照透传给 DramaContent', () => {
+    const el = DramaContentLazy({ sites: [], initialUnified: null }) as { props: Record<string, unknown> }
+    expect(el.props.sites).toEqual([])
+    expect(el.props.initialUnified).toBeNull()
   })
 })

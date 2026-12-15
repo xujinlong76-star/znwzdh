@@ -31,6 +31,7 @@ import {
 } from '@/lib/server/brief'
 import { formatHotValue } from '@/lib/format-hot-value'
 import { humanizeBriefOpening } from '@/lib/brief-copy'
+import { isBriefFresh } from '@/lib/homepage-slim'
 import { formatFreshness, formatFullTimestamp, formatHotlistSubline, STALE_ESCALATION_MS } from '@/lib/relative-time'
 import BriefWatch from './brief-watch'
 import BriefResurface from './brief-resurface'
@@ -277,9 +278,15 @@ async function BriefBody() {
     )
   }
 
+  const briefFresh = isBriefFresh(brief.date)
   return (
     <>
-      <section aria-label="今日简报" className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
+      {!briefFresh ? (
+        <p role="status" className="rounded-xl border border-dashed bg-card p-4 text-sm text-muted-foreground">
+          这份简报是 {brief.date} 的，已超过 48 小时新鲜窗口——今日简报尚未生成或采集已停滞，下方为最近一期存档，不冒充今日。
+        </p>
+      ) : null}
+      <section aria-label={briefFresh ? '今日简报' : '最近一期简报（存档）'} className="rounded-2xl border bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-6">
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1 font-medium text-foreground">
             <Sparkles className="h-4 w-4 text-primary" aria-hidden /> 小猫猫每日简报

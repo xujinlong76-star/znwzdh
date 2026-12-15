@@ -32,6 +32,7 @@ import {
   latestEpisodeText,
 } from "@/lib/drama-watch-stats";
 import { buildDramaMigration } from "@/lib/drama-watch-migration";
+import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 import {
   countUnifiedDramasForSite,
   filterUnifiedDramas,
@@ -244,8 +245,15 @@ export function progressTimeMeta(entry: WatchEntry, now: Date): string | null {
   return `上次进度 ${formatRelativeTime(ts, now.getTime())}`;
 }
 
-export function DramaContent({ sites }: { sites: DramaSite[] }) {
-  const unified = useDramaUnified();
+export function DramaContent({
+  sites,
+  initialUnified,
+}: {
+  sites: DramaSite[];
+  /** SSR 预取的统一快照：有则首屏真渲染，无则客户端取数/诚实空态 */
+  initialUnified?: DramaUnifiedResponse | null;
+}) {
+  const unified = useDramaUnified(initialUnified);
   const unifiedItems = unified.kind === "ready" ? unified.data.items : [];
   const snapshotDate = unified.kind === "ready" ? unified.data.snapshotDate : null;
 

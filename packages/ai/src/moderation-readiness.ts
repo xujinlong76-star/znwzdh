@@ -95,9 +95,23 @@ export function assessModerationAutoApprovalReadiness(
     realSourceCases: quality.realSourceCases,
   };
   const blockers: string[] = [];
+  // Threshold overrides are an internal testing seam today, but malformed values
+  // must never weaken the production gate if a future admin/config path reuses it.
+  const validThresholdCounts = [
+    thresholds.minDatasetSize,
+    thresholds.minRiskSupport,
+  ].every(value => Number.isSafeInteger(value) && value >= 0);
+  const validThresholdRates = [
+    thresholds.minApprovePrecisionLowerBound,
+    thresholds.minRiskRecallLowerBound,
+  ].every(value => Number.isFinite(value) && value >= 0 && value <= 1);
+  const validConfidenceZ = Number.isFinite(thresholds.confidenceZ) && thresholds.confidenceZ > 0;
+  if (!validThresholdCounts || !validThresholdRates || !validConfidenceZ) {
+    blockers.push("自动审核准入阈值配置非法");
+  }
   const validCounts = [quality.datasetSize, quality.doubleAnnotatedCases, quality.adjudicatedCases,
     quality.realSourceCases, evaluation.sampleSize, riskSupport, riskFalseNegatives]
-    .every(value => Number.isInteger(value) && value >= 0);
+    .every(value => Number.isSafeInteger(value) && value >= 0);
   if (!validCounts) blockers.push("金标质量计数存在非法值");
   if (evaluation.sampleSize < thresholds.minDatasetSize || quality.datasetSize < thresholds.minDatasetSize) {
     blockers.push("金标数据集未达到最低样本量");

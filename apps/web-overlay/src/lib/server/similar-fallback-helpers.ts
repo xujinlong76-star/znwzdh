@@ -248,6 +248,16 @@ export function looksLikeExternalDomain(rawQuery: string): string | null {
   }
 }
 
+/** 单次扫描解码常见实体；&amp;lt; 只变成字面量 &lt;，不进行二次解码。 */
+function decodeHtmlMetadataEntities(value: string): string {
+  const entities: Record<string, string> = {
+    amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'",
+  };
+  return value.replace(/&(amp|lt|gt|quot|apos|nbsp|#39);/gi, (match, name: string) =>
+    entities[name.toLowerCase()] ?? match,
+  );
+}
+
 type HtmlMetadataTag = {
   name: string;
   closing: boolean;
@@ -383,7 +393,7 @@ export function extractServerHtmlMetadata(html: string): {
   const slice = (html || '').slice(0, 65536)
   const scanned = scanHtmlMetadataTags(slice)
   const title = scanned.titleRaw
-    ? stripHtmlTags(decode(scanned.titleRaw)).slice(0, 120)
+    ? stripHtmlTags(decodeHtmlMetadataEntities(scanned.titleRaw)).slice(0, 120)
     : null
   let description: string | null = null
   for (const attrs of scanned.meta) {
@@ -391,7 +401,7 @@ export function extractServerHtmlMetadata(html: string): {
     const property = (attrs.property ?? '').toLowerCase()
     if (!['description', 'og:description', 'twitter:description'].includes(name) &&
         property !== 'og:description') continue
-    const value = stripHtmlTags(decode(attrs.content ?? '')).slice(0, 260)
+    const value = stripHtmlTags(decodeHtmlMetadataEntities(attrs.content ?? '')).slice(0, 260)
     if (value) {
       description = value
       break

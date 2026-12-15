@@ -27,9 +27,9 @@
 | `packages/core` | 215 | 215 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 257 | 257 | 0 |
-| `scripts` | 370 | 369 | 1 |
+| `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11871** | **5203** | **6667** |
+| **合计** | **11873** | **5205** | **6667** |
 
 ## `根级文件`
 
@@ -92,7 +92,7 @@
 | `.github/codeql/codeql-config.yml` | 44 |
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
-| `.github/workflows/ci.yml` | 1344 |
+| `.github/workflows/ci.yml` | 1422 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 136 |
 | `.github/workflows/health-probe.yml` | 85 |
@@ -5157,7 +5157,9 @@
 | `scripts/fixtures/pseudo-guard-ratchet.json` | 26 |
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
-| `scripts/gates.json` | 424 |
+| `scripts/flaky-summary.mjs` | 111 |
+| `scripts/flaky-summary.test.ts` | 97 |
+| `scripts/gates.json` | 432 |
 | `scripts/gen-docs-index.mjs` | 502 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 285 |

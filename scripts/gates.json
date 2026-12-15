@@ -1,7 +1,7 @@
 {
  "_comment": "门禁清单的单一事实源：每一枚「会拦住提交/推送/合并」的检查都在这里登记。只登记能被自动核对的坐标（命令 / runner id / CI 作业）与它的测试，不复制实现。双向口径见 scripts/check-gates-registry.mjs：登记了没接线 = 以为在拦其实没跑；接线了没登记 = 下次改钩子会悄悄删掉它。test 里的文件必须真实存在；确实没有专属测试的写 whyNoTest 说明理由（没有理由的「裸门禁」不许入库）。U-385（2026-11-21 钩子瘦身）：typecheck 与 impact-select 两枚 staged 登记已删——全量 typecheck 与选测 vitest 移出本地 pre-commit，全量只在 CI 跑（test-sqlite：pnpm run typecheck + 全量 vitest 三片；test-web：前端 tsc / lint / build），合入前分支保护不变；如需恢复为 staged，必须同步恢复钩子模板里的接线，否则本校验即红。",
  "version": 1,
- "updatedAt": "2026-12-07",
+ "updatedAt": "2026-12-15",
  "gates": [
   {
    "name": "large-files-staged",
@@ -419,6 +419,14 @@
    "blocks": true,
    "test": "scripts/ci-defused.test.ts",
    "why": "门禁接线作业（依赖边界 + 文档数字/索引一致性 + 撤防账）：ci-passed 聚合它，红了必须拦合并；#487（a508c5dd）把它接进 ci-passed.needs 时清单未登记，导致 check-gates-registry 常驻红"
+  },
+  {
+   "name": "changes",
+   "when": "ci",
+   "job": "changes",
+   "blocks": true,
+   "test": "apps/web/test/ci-gate.test.ts",
+   "why": "docs-only 路径过滤判定作业（#710）：重作业以 if 跳过纯文档 PR，ci-passed 聚合它且只在 docs_only 时接受 skipped；判定错了会让非文档 PR 跳过全套门禁，故必须登记为阻塞作业"
   }
  ]
 }

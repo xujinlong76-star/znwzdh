@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-15T17:47:56.000Z",
+  "generatedAt": "2026-12-15T17:51:39.000Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 181,
+    "docsMdDisk": 183,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 64
+    "scriptsCheckMjs": 65
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -176,6 +176,12 @@
       "status": "proposal"
     },
     {
+      "path": "DOCUMENT-ANCHOR-MIGRATION.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "current"
+    },
+    {
       "path": "FAKE-FEATURES-SWEEP-2026-12-04.md",
       "tracked": false,
       "source": "disk-extra",
@@ -222,6 +228,12 @@
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
+    },
+    {
+      "path": "MAINTENANCE-AGENT-SPEC.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "current"
     },
     {
       "path": "NEXT-STEPS-PLAN-2026-10-24.md",
@@ -1404,6 +1416,10 @@
       {
         "file": "check-schema-parity.mjs",
         "purpose": "Schema 三源一致性门禁（后端升级 §3.1）：静态解析 driver.ts 双份 DDL（DDL_SQLITE/DDL_PG）、schema.ts Drizzle 表与 migrate.ts COLUMN_ALTERS/版本化迁移的表/列集合，三方不一致即阻断；方言专属差异须登记 schema-parity-exemptions.json，过期豁免同样判红"
+      },
+      {
+        "file": "check-generated-consistency.mjs",
+        "purpose": "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红"
       }
     ]
   }

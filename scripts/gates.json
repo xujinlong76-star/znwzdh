@@ -299,7 +299,7 @@
    "when": "ci",
    "job": "test-postgres",
    "blocks": true,
-   "test": "apps/web/test/ci-gate.test.ts",
+   "test": "apps/web-overlay/test/ci-gate.test.ts",
    "why": "PG 套件必须走 pnpm test:pg:suite（带环境守卫，防整体 skip 假绿）"
   },
   {

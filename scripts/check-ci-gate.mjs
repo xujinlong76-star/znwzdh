@@ -71,6 +71,11 @@ const problems = [];
 
 const workflow = parseWorkflow(source);
 const { jobs, needs, needsFound, ciPassedBlock, aggregated, manualOnly } = workflow;
+const cancelInProgress = source.match(/^\s*cancel-in-progress:\s*(true|false)\s*$/m)?.[1];
+if (cancelInProgress !== "false") {
+  problems.push("CI concurrency 必须为 cancel-in-progress: false：自动取消会中断必需的 always() 汇总检查");
+}
+
 
 if (!ciPassedBlock) {
   console.error("❌ 找不到 ci-passed 作业：分支保护将失去唯一必经项");

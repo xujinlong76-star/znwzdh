@@ -427,8 +427,11 @@ scopes 支持过期（`expires_at` 过期即视为无效）；`last_used_at` 每
 
 | 方法 | 路径 | 功能 | scope |
 | --- | --- | --- | --- |
-| GET | `/api/openapi.json` | **OpenAPI 3.1** 文档（`maxAge: 60`） | public |
-| GET | `/api/docs` | 文档 HTML 视图（深色端点表格 + 鉴权标注，**不依赖外部 CDN**，内网可直接看） | public |
+| GET | `/api/openapi.json` | **OpenAPI 3.1** 文档（`maxAge: 60`；R28 起 read scope，网关侧需管理员会话，不匿名公开全量路由表） | read |
+| GET | `/api/docs` | 文档 HTML 视图（深色端点表格 + 鉴权标注，**不依赖外部 CDN**；同上 read scope） | read |
+| GET | `/api/brief` `/api/hot` `/api/drama` | 直觉别名 308 → `/api/brief/today` `/api/hotlist` `/api/drama/unified` | public |
+| GET | `/api/news` | 快讯已退役（#619）410 墓碑，继任 `/api/brief/today` | public |
+| GET | `/api/mcp` | MCP 发现信息（工具调用走 POST JSON-RPC） | public |
 
 **为什么自动生成**（[openapi.ts](../../apps/api/src/openapi.ts)）：`buildServer` 里注册 `onRoute` 钩子，在每条路由注册时收集 `{method, url, scope}` ——文档与真实路由**同源**，新增/删除路由时同步变化，不存在手写清单漂移（手写清单必然漂移，而本文档存在的唯一目的就是防漂移）。
 

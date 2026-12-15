@@ -220,4 +220,19 @@ describe("extractHtmlPageMetadata 实体解码与标签剥离（CodeQL #190-193�
     expect(meta.description).toBe("Nested &#60;svg&#62;");
     expect(meta.description).not.toContain("<svg");
   });
+  it("引号内 > 不提前结束标签，嵌套标签可安全剥离", () => {
+    expect(extractHtmlPageMetadata('<title><a title="x>y">quoted</a></title>').title).toBe("quoted");
+    expect(extractHtmlPageMetadata("<title><b><i>nested</i></b></title>").title).toBe("nested");
+  });
+
+  it("保留普通文本小于号，并丢弃未闭合标签的尾部", () => {
+    expect(extractHtmlPageMetadata("<title>a < b and c</title>").title).toBe("a < b and c");
+    expect(extractHtmlPageMetadata("<title>before <b</title>").title).toBe("before");
+  });
+
+  it("对 64KB 上限内的长标题保持有界输出", () => {
+    const longTitle = "x".repeat(50_000);
+    expect(extractHtmlPageMetadata(`<title>${longTitle}</title>`).title).toBe("x".repeat(120));
+  });
+
 });

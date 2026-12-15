@@ -24,7 +24,7 @@
  * 迁移范围：M13 落地时 server.ts 两个全局处理器与 keyset 改造涉及的列表路由
  * 先切；批 F B1（U-474）把 routes/shared.ts 的 notFound/badRequest/conflict/
  * forbidden/unauthorized 五个助手与全部其余路由的 inline 旧形状一并切过来，
- * 成功体同步由 success:true 收敛到 ok:true（B2）。仍在包络外的只有两类：
+ * 成功体同步由 success:true 收敛到 ok:true（B2）；最后 3 处残留（sites 批量归类两处、navsphere 资产上传）2026-12-14 起 ok+success 双写过渡，success 标注废弃、下一大版本移除，新客户端只读 ok。仍在包络外的只有两类：
  * 200 业务体里的 ok:false 诊断信号（如 /api/comparisons 的 matrix:null、
  * /api/warmup 的 reason、连通性测试结果）与非 HTTP 的内部 verdict 值
  * （identity-signature、llm-quota 预留结果等），它们不是错误响应，不迁移。

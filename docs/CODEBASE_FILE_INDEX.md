@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 19 | 19 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 625 | 622 | 3 |
+| `apps/api` | 626 | 623 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9630 | 3069 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 260 | 260 | 0 |
 | `scripts` | 372 | 371 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11887** | **5219** | **6667** |
+| **合计** | **11888** | **5220** | **6667** |
 
 ## `根级文件`
 
@@ -129,7 +129,7 @@
 | `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 479 |
-| `apps/api/src/auth-better.ts` | 583 |
+| `apps/api/src/auth-better.ts` | 673 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 649 |
 | `apps/api/src/brief/brief.ts` | 503 |
@@ -542,6 +542,7 @@
 | `apps/api/test/llm-test-no-key-fallback.test.ts` | 61 |
 | `apps/api/test/llm-timeout-explicit.test.ts` | 280 |
 | `apps/api/test/llm-usage.test.ts` | 300 |
+| `apps/api/test/login-lock-ip.test.ts` | 64 |
 | `apps/api/test/mcp-audit-reconciliation.test.ts` | 135 |
 | `apps/api/test/me-api.test.ts` | 638 |
 | `apps/api/test/me-custom-sites.test.ts` | 176 |

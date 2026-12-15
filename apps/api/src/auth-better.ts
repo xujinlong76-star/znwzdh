@@ -17,6 +17,7 @@
  *  3. 会话读取：readSessionForProxy —— fail-closed（无 cookie / 验签失败 / 字段缺失
  *     → null），并做 token.sub !== session.user.id 的防串号等价校验。
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { APIError } from "better-auth/api";
@@ -91,73 +92,159 @@ export function isLegacyExpired(
   return now - accountCreatedAt > LEGACY_GRACE_MS;
 }
 
-/* ------------------------- 按账号登录限流（R43） ------------------------- */
+/* ------------------------- 登录限流（R43 + IP 双维，2026-12-14） ------------------------- */
 
 /**
- * 与 routes/account.ts 的遗留登录锁定同口径（失败 5 次锁 15 分钟、成功清零、
- * 归一化标识），但键改为 credential 哈希——verify 回调看不到邮箱，只能看到
- * 存储哈希；同一账号恒为同一哈希，分桶效果与按邮箱等价，且覆盖任何经 verify
- * 的口令校验路径。进程内 Map：单进程部署够用，多副本下每副本独立计数（与
- * account.ts 同一局限）。未知邮箱的尝试走不到 verify（sign-in 先 401），
- * 不计入——它锁不住真实账号，IP 级全局桶仍兜底。
+ * 防爆破 vs 定向锁号的双维策略（A 线 P2-3，此前只有账号维度：攻击者对
+ * 受害者邮箱错 5 次即可把受害者锁 15 分钟，可反复续锁）：
+ *  - (账号, IP) 桶：同一 IP 对同一账号 15 分钟错 5 次 → 该 IP 锁定。
+ *    攻击者锁的是自己，受害者换 IP/原 IP 不受影响。
+ *  - 账号全局桶：15 分钟累计错 20 次（多 IP 轮换撞库）→ 未知 IP 锁定；
+ *    曾成功登录过的 IP（30 天内，每账号至多记 8 个）豁免全局桶，
+ *    只受自己的 (账号, IP) 桶约束——受害者在常用 IP 上永远进得来。
+ *  - 无 IP 上下文（非 HTTP 调用 verify）时退回旧口径：全局 5 次锁定，
+ *    不给无 IP 路径开口子。HTTP 路径由 routes/auth-better.ts 用
+ *    runWithLoginClientIp 注入 Fastify req.ip（其真实性取决于部署的
+ *    NAVHUB_TRUST_PROXY 配置：未配可信代理时 req.ip 是 BFF 对端地址，
+ *    全站共享一个桶，行为退化为旧口径、不弱于旧口径）。
+ *  - 成功登录：清该 IP 桶 + 全局桶，并把该 IP 记入曾成功集合。
+ * 键用 credential 哈希（verify 回调看不到邮箱，同一账号恒为同一哈希）。
+ * 进程内 Map：单进程够用，多副本每副本独立计数（既有局限）。
+ * 未知邮箱走不到 verify，不计入——锁不住真实账号，IP 级全局限流兜底。
  */
 const LOGIN_FAIL_WINDOW_MS = 15 * 60 * 1000;
-const LOGIN_FAIL_MAX = 5;
+const LOGIN_FAIL_MAX_PER_IP = 5;
+const LOGIN_FAIL_MAX_GLOBAL = 20;
 const LOGIN_FAIL_MAX_ENTRIES = 10_000;
-const loginFailuresByHash = new Map<string, { count: number; firstAt: number }>();
+const LOGIN_KNOWN_IP_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const LOGIN_KNOWN_IP_MAX_PER_ACCOUNT = 8;
 
-function evictExpiredLoginFailuresByHash(now: number): void {
-  if (loginFailuresByHash.size < LOGIN_FAIL_MAX_ENTRIES) return;
-  for (const [k, v] of loginFailuresByHash) {
-    if (now - v.firstAt > LOGIN_FAIL_WINDOW_MS) loginFailuresByHash.delete(k);
+interface LoginFailEntry { count: number; firstAt: number }
+const loginFailuresByHash = new Map<string, LoginFailEntry>();
+const loginFailuresByHashIp = new Map<string, LoginFailEntry>();
+const loginKnownIpsByHash = new Map<string, Map<string, number>>();
+
+const loginClientIpContext = new AsyncLocalStorage<string>();
+
+/** 在登录请求上下文里注入客户端 IP（verify 回调经 ALS 读取）。 */
+export function runWithLoginClientIp<T>(ip: string | null | undefined, fn: () => T): T {
+  const normalized = typeof ip === "string" ? ip.trim() : "";
+  return normalized ? loginClientIpContext.run(normalized, fn) : fn();
+}
+
+function currentLoginClientIp(): string | null {
+  return loginClientIpContext.getStore() ?? null;
+}
+
+function evictLoginFailures(map: Map<string, LoginFailEntry>, now: number): void {
+  if (map.size < LOGIN_FAIL_MAX_ENTRIES) return;
+  for (const [k, v] of map) {
+    if (now - v.firstAt > LOGIN_FAIL_WINDOW_MS) map.delete(k);
   }
-  let overflow = loginFailuresByHash.size - LOGIN_FAIL_MAX_ENTRIES + 1;
-  for (const k of loginFailuresByHash.keys()) {
+  let overflow = map.size - LOGIN_FAIL_MAX_ENTRIES + 1;
+  for (const k of map.keys()) {
     if (overflow-- <= 0) break;
-    loginFailuresByHash.delete(k);
+    map.delete(k);
   }
 }
 
-function isLoginLockedByHash(hash: string, now: number = Date.now()): boolean {
-  const entry = loginFailuresByHash.get(hash);
-  if (!entry) return false;
+function freshEntry(map: Map<string, LoginFailEntry>, key: string, now: number): LoginFailEntry | null {
+  const entry = map.get(key);
+  if (!entry) return null;
   if (now - entry.firstAt > LOGIN_FAIL_WINDOW_MS) {
-    loginFailuresByHash.delete(hash);
-    return false;
+    map.delete(key);
+    return null;
   }
-  return entry.count >= LOGIN_FAIL_MAX;
+  return entry;
 }
 
-function recordLoginFailureByHash(hash: string, now: number = Date.now()): number {
-  const entry = loginFailuresByHash.get(hash);
-  if (!entry || now - entry.firstAt > LOGIN_FAIL_WINDOW_MS) {
-    evictExpiredLoginFailuresByHash(now);
-    loginFailuresByHash.set(hash, { count: 1, firstAt: now });
+function bumpLoginFailure(map: Map<string, LoginFailEntry>, key: string, now: number): number {
+  const entry = freshEntry(map, key, now);
+  if (!entry) {
+    evictLoginFailures(map, now);
+    map.set(key, { count: 1, firstAt: now });
     return 1;
   }
   entry.count += 1;
   return entry.count;
 }
 
-function clearLoginFailuresByHash(hash: string): void {
-  loginFailuresByHash.delete(hash);
+function isKnownLoginIp(hash: string, ip: string, now: number): boolean {
+  const known = loginKnownIpsByHash.get(hash);
+  const last = known?.get(ip);
+  if (last === undefined) return false;
+  if (now - last > LOGIN_KNOWN_IP_TTL_MS) {
+    known!.delete(ip);
+    return false;
+  }
+  return true;
 }
 
-/** 锁定剩余秒数（真实值：窗口剩余时长）；未锁定返回 0。429 包络的 quota/Retry-After 同源取此值。 */
-export function loginLockRemainingSeconds(hash: string, now: number = Date.now()): number {
-  const entry = loginFailuresByHash.get(hash);
-  if (!entry || entry.count < LOGIN_FAIL_MAX) return 0;
-  const remainingMs = LOGIN_FAIL_WINDOW_MS - (now - entry.firstAt);
-  return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+/** 该 (账号, IP) 当前是否锁定。ip 为 null = 无 IP 上下文，退回旧全局口径。 */
+export function isLoginLocked(hash: string, ip: string | null, now: number = Date.now()): boolean {
+  const global = freshEntry(loginFailuresByHash, hash, now);
+  if (!ip) return (global?.count ?? 0) >= LOGIN_FAIL_MAX_PER_IP;
+  const perIp = freshEntry(loginFailuresByHashIp, hash + "|" + ip, now);
+  if ((perIp?.count ?? 0) >= LOGIN_FAIL_MAX_PER_IP) return true;
+  if ((global?.count ?? 0) >= LOGIN_FAIL_MAX_GLOBAL && !isKnownLoginIp(hash, ip, now)) return true;
+  return false;
+}
+
+/** 记录一次登录失败（全局桶 + IP 桶双记）。 */
+export function recordLoginFailure(hash: string, ip: string | null, now: number = Date.now()): void {
+  bumpLoginFailure(loginFailuresByHash, hash, now);
+  if (ip) bumpLoginFailure(loginFailuresByHashIp, hash + "|" + ip, now);
+}
+
+/** 记录一次登录成功：清桶 + 记曾成功 IP（有界）。 */
+export function recordLoginSuccess(hash: string, ip: string | null, now: number = Date.now()): void {
+  loginFailuresByHash.delete(hash);
+  if (!ip) return;
+  loginFailuresByHashIp.delete(hash + "|" + ip);
+  let known = loginKnownIpsByHash.get(hash);
+  if (!known) {
+    if (loginKnownIpsByHash.size >= LOGIN_FAIL_MAX_ENTRIES) {
+      const oldest = loginKnownIpsByHash.keys().next().value;
+      if (oldest !== undefined) loginKnownIpsByHash.delete(oldest);
+    }
+    known = new Map();
+    loginKnownIpsByHash.set(hash, known);
+  }
+  known.delete(ip);
+  known.set(ip, now);
+  while (known.size > LOGIN_KNOWN_IP_MAX_PER_ACCOUNT) {
+    const oldest = known.keys().next().value;
+    if (oldest === undefined) break;
+    known.delete(oldest);
+  }
+}
+
+/** 锁定剩余秒数（窗口剩余时长）；未锁定返回 0。429 包络 quota/Retry-After 同源。 */
+export function loginLockRemainingSeconds(
+  hash: string,
+  ip: string | null = null,
+  now: number = Date.now(),
+): number {
+  if (!isLoginLocked(hash, ip, now)) return 0;
+  const candidates: LoginFailEntry[] = [];
+  const global = freshEntry(loginFailuresByHash, hash, now);
+  if (global) candidates.push(global);
+  if (ip) {
+    const perIp = freshEntry(loginFailuresByHashIp, hash + "|" + ip, now);
+    if (perIp) candidates.push(perIp);
+  }
+  const remaining = candidates.map((e) => LOGIN_FAIL_WINDOW_MS - (now - e.firstAt)).filter((v) => v > 0);
+  return remaining.length ? Math.ceil(Math.max(...remaining) / 1000) : 0;
 }
 
 /**
  * 按邮箱查锁定剩余秒数（派发层组装 429 包络用）：邮箱 → credential 哈希 →
- * 锁定表。查不到/未锁定返回 0。
+ * 锁定表。ip 须与 verify 时同一来源，否则剩余秒数可能与实际锁定不一致。
  */
 export async function loginLockRemainingSecondsForEmail(
   repo: Repository,
   email: string,
+  ip: string | null = null,
 ): Promise<number> {
   const rows = await repo.raw(
     "SELECT a.password AS password FROM account a JOIN \"user\" u ON u.id = a.user_id WHERE u.email = ? AND a.provider_id = 'credential' LIMIT 1",
@@ -165,12 +252,14 @@ export async function loginLockRemainingSecondsForEmail(
   );
   const hash = rows[0]?.password as unknown;
   if (typeof hash !== "string" || hash.length === 0) return 0;
-  return loginLockRemainingSeconds(hash);
+  return loginLockRemainingSeconds(hash, ip);
 }
 
-/** 仅供测试：清掉进程内限流状态（各测试文件跑在独立 worker 里，本文件内用例仍需隔离）。 */
+/** 仅供测试：清掉进程内限流状态。 */
 export function resetLoginFailureStateForTests(): void {
   loginFailuresByHash.clear();
+  loginFailuresByHashIp.clear();
+  loginKnownIpsByHash.clear();
 }
 
 /* ------------------------- R44 / R26 配置口径 ------------------------- */
@@ -366,7 +455,8 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
         // 桥接校验：新旧哈希都走 verifyBridged，是否重哈希由外层 databaseHooks 决定
         verify: async ({ hash, password }: { hash: string; password: string }) => {
           // R43：锁定先查——锁定期内不再跑 scrypt（省 CPU + 不给撞库烧钱的机会）。
-          if (typeof hash === "string" && hash.length > 0 && isLoginLockedByHash(hash)) {
+          const clientIp = currentLoginClientIp();
+          if (typeof hash === "string" && hash.length > 0 && isLoginLocked(hash, clientIp)) {
             throw APIError.from("TOO_MANY_REQUESTS", {
               code: "TOO_MANY_REQUESTS",
               message: "登录失败次数过多，请 15 分钟后再试",
@@ -374,10 +464,10 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
           }
           const r = await verifyBridged(hash, password);
           if (!r.ok) {
-            if (typeof hash === "string" && hash.length > 0) recordLoginFailureByHash(hash);
+            if (typeof hash === "string" && hash.length > 0) recordLoginFailure(hash, clientIp);
             return false;
           }
-          if (typeof hash === "string" && hash.length > 0) clearLoginFailuresByHash(hash);
+          if (typeof hash === "string" && hash.length > 0) recordLoginSuccess(hash, clientIp);
           if (!r.legacy) return true;
           // R42：legacy 哈希 90 天硬期限——锚点是 credential account.created_at。
           // 过期拒绝登录并引导重置（403 + LEGACY_PASSWORD_EXPIRED，区别于口令错的 401）。

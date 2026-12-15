@@ -89,6 +89,8 @@ const SECURITY_KEYS_BY_SERVICE: Record<string, string[]> = {
     "NAVHUB_TRUST_PROXY",
     "NAVHUB_PUBLIC_URL",
     "NAVHUB_ALERT_WEBHOOK",
+    "NAVHUB_BUILD_SHA",
+    "NAVHUB_VERSION",
   ],
   "api-standard": [
     "NAVHUB_AUTH_REQUIRED",
@@ -102,6 +104,8 @@ const SECURITY_KEYS_BY_SERVICE: Record<string, string[]> = {
     "NAVHUB_TRUST_PROXY",
     "NAVHUB_PUBLIC_URL",
     "NAVHUB_ALERT_WEBHOOK",
+    "NAVHUB_BUILD_SHA",
+    "NAVHUB_VERSION",
   ],
   web: [
     "NAVHUB_SESSION_SECRET",
@@ -111,6 +115,8 @@ const SECURITY_KEYS_BY_SERVICE: Record<string, string[]> = {
     // 而 FORWARD_USER_KEY 是唯一能改变「访客凭据会不会出站」的开关。
     "NAVHUB_BILIBILI_ACCESS_KEY",
     "NAVHUB_BILI_FORWARD_USER_KEY",
+    "NAVHUB_BUILD_SHA",
+    "NAVHUB_VERSION",
   ],
 };
 

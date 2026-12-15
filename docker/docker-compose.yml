@@ -53,6 +53,9 @@ services:
       # 密钥分离（A14）：session secret 落独立卷，不与数据库同卷
       - navhub-secrets:/secrets
     environment:
+      # 构建身份：API 与 Web 都回显同一部署 SHA，便于线上核对实际运行版本。
+      NAVHUB_BUILD_SHA: ${NAVHUB_BUILD_SHA:-}
+      NAVHUB_VERSION: ${NAVHUB_VERSION:-}
       NAVHUB_MODE: lite
       NAVHUB_SQLITE_PATH: /data/navhub.db
       NAVHUB_EMBEDDING_CACHE: /data/models
@@ -249,6 +252,9 @@ services:
       - navhub-data:/data:ro
       - navhub-secrets:/secrets:ro
     environment:
+      # 与 API 使用同一组部署标识；/api/health 可核对 Web 镜像版本。
+      NAVHUB_BUILD_SHA: ${NAVHUB_BUILD_SHA:-}
+      NAVHUB_VERSION: ${NAVHUB_VERSION:-}
       STORAGE_ADAPTER: http
       # 指向哪个中枢必须可覆盖：--profile standard 跑的是 api-standard，
       # 写死 http://api:8787 等于让前端读 lite 容器里那个 SQLite，

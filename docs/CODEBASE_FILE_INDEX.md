@@ -413,7 +413,7 @@
 | `apps/api/test/compare-snapshots-coverage.test.ts` | 133 |
 | `apps/api/test/compare-snapshots.test.ts` | 507 |
 | `apps/api/test/comparisons-provenance.test.ts` | 262 |
-| `apps/api/test/compose-env-parity.test.ts` | 274 |
+| `apps/api/test/compose-env-parity.test.ts` | 280 |
 | `apps/api/test/config-semantic-gate.test.ts` | 63 |
 | `apps/api/test/copilot-api.test.ts` | 78 |
 | `apps/api/test/copilot-cancel.test.ts` | 396 |
@@ -4103,8 +4103,8 @@
 | `docker/Dockerfile.api` | 132 |
 | `docker/Dockerfile.web` | 109 |
 | `docker/Dockerfile.web.slim` | 83 |
-| `docker/docker-compose.standard.yml` | 138 |
-| `docker/docker-compose.yml` | 408 |
+| `docker/docker-compose.standard.yml` | 141 |
+| `docker/docker-compose.yml` | 414 |
 | `docker/entrypoint-web-standalone.sh` | 15 |
 | `docker/entrypoint-web.sh` | 29 |
 | `docker/entrypoint.sh` | 57 |

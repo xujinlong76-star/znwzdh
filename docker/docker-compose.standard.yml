@@ -61,6 +61,9 @@ services:
       # 密钥分离（A14）：与 lite api 同口径，secret 落独立卷
       - navhub-secrets:/secrets
     environment:
+      # Standard API 与 Web 必须回显同一部署标识，避免跨服务版本判断失真。
+      NAVHUB_BUILD_SHA: ${NAVHUB_BUILD_SHA:-}
+      NAVHUB_VERSION: ${NAVHUB_VERSION:-}
       NAVHUB_MODE: standard
       NAVHUB_DATABASE_URL: postgres://navhub:${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD（强口令）：standard 模式不再提供默认数据库口令}@postgres:5432/navhub
       NAVHUB_EMBEDDING_CACHE: /data/models

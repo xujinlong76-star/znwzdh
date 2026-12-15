@@ -273,7 +273,7 @@ export function extractServerHtmlMetadata(html: string): {
       prev = s
       s = s.replace(/<[^>]+>/g, '')
     } while (s !== prev)
-    return s
+    return s.replace(/\s+/g, ' ').trim()
   }
   const slice = (html || '').slice(0, 65536)
   const tm = slice.match(/<title[^>]*>([\s\S]*?)<\/title>/i)

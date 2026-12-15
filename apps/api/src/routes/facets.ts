@@ -30,7 +30,6 @@ export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const q = (req.query ?? {}) as Record<string, string>;
       const rawCategoryId = q.categoryId?.trim() || undefined;
       const tag = q.tag?.trim() || undefined;
-      const cacheKey = `${categoryId ?? ""}|${tag ?? ""}`;
 
       // A-13：Web 搜索页传的是分类 slug（URL 状态），仓储层按真实
       // category_id 统计。此前 slug 直达 SQL 导致分类作用域计数恒 0；
@@ -40,6 +39,7 @@ export const facetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
           (await ctx.repo.getCategoryBySlug(rawCategoryId))
         : null;
       const categoryId = category?.id ?? rawCategoryId;
+      const cacheKey = `${categoryId ?? ""}|${tag ?? ""}`;
 
       if (process.env.NODE_ENV !== "test") {
         const hit = facetsCache.get(cacheKey);

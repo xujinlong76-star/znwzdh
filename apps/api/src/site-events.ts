@@ -5,7 +5,6 @@
  */
 import type { AppContext } from "./context.ts";
 import { createCacheStore, type CacheStore } from "./cache-store.ts";
-import { recordNewSiteNews } from "./news.ts";
 import { notifyIndexNowUrls } from "./indexnow.ts";
 
 const indexNowCaches = new WeakMap<object, CacheStore>();
@@ -37,9 +36,11 @@ export async function dispatchSitePublished(
   const origin = (options.siteUrl ?? process.env.NAVHUB_SITE_URL ?? "").trim().replace(/\/+$/, "");
   const detailUrl = origin ? `${origin}/site/${encodeURIComponent(site.id)}` : "";
 
+  // 新闻（快讯）模块已随 main 删除（cef039df7）：无 newsHandler 时本订阅者为空操作，
+  // 保持 dispatchSitePublished 返回结构与调用方一致（newsOk=true 表示旁路无失败）。
   const runNews = options.newsHandler
     ? options.newsHandler(ctx, site)
-    : recordNewSiteNews(ctx, { id: site.id, title: site.title, url: site.url });
+    : Promise.resolve();
 
   const runIndexNow = options.indexNowHandler
     ? options.indexNowHandler(detailUrl ? [detailUrl] : [])

@@ -1414,27 +1414,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       })
       .safeParse(req.body ?? {});
     if (!body.success) { return sendError(reply, 400, undefined, "参数无效", body.error.issues); }
-    const maxLifetimeMs = ctx.config.tokenPolicy.maxLifetimeDays > 0
-      ? ctx.config.tokenPolicy.maxLifetimeDays * 86_400_000
-      : 0;
-    const rawExpiry = body.data.expiresAt;
-    let resolvedExpiresAt: number | null;
-    if (rawExpiry === undefined) {
-      resolvedExpiresAt = maxLifetimeMs === 0 ? null : Date.now() + maxLifetimeMs;
-    } else if (rawExpiry === null) {
-      if (!ctx.config.tokenPolicy.allowPermanentTokens) {
-        return sendError(reply, 400, undefined, "本实例禁止签发永不过期的个人令牌，请指定 expiresAt 或由管理员开启 NAVHUB_TOKEN_ALLOW_PERMANENT");
-      }
-      resolvedExpiresAt = null;
-    } else {
-      if (rawExpiry <= Date.now()) {
-        return sendError(reply, 400, undefined, "expiresAt 必须是未来的时间戳");
-      }
-      if (maxLifetimeMs > 0 && rawExpiry - Date.now() > maxLifetimeMs + 60_000) {
-        return sendError(reply, 400, undefined, `expiresAt 超出最长有效期（${ctx.config.tokenPolicy.maxLifetimeDays} 天）`);
-      }
-      resolvedExpiresAt = rawExpiry;
-    }
     const canonical = await ctx.repo.resolveIdentity(identity);
     const count = (await ctx.repo.listApiTokensByOwner(canonical)).length;
     if (count >= 10) { return sendError(reply, 409, undefined, "个人令牌数量已达上限（10 条），请先吊销不用的令牌"); }
@@ -1461,7 +1440,6 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       expiresAt: expiry.expiresAt,
       tokenPrefix: tokenPrefixOf(raw),
       ownerIdentity: canonical,
-      expiresAt: resolvedExpiresAt,
     });
     await ctx.repo.audit({
       ip: req.ip,

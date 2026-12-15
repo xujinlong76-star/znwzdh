@@ -98,8 +98,6 @@ export const DEFAULT_SCHEDULES: Record<JobKind, Required<JobSchedulePolicy>> = {
   favorite_ask_backfill: { cron: "NOT_SCHEDULED", timeoutMs: 300_000, maxConcurrency: 1 },
   // 采集候选 AI shadow 审核：每小时标注未审核候选，只写决策与证据、不自动放行
   crawl_moderate: { cron: "HOURLY", timeoutMs: 300_000, maxConcurrency: 1 },
-  // 站点发现采集：每小时检查到期的 Sitemap/RSS/网页来源，遵守 robots.txt 与 SSRF，落入候选审核队列
-  crawl_sources: { cron: "HOURLY", timeoutMs: 600_000, maxConcurrency: 1 },
   /**
    * 旧采集管线（F2-01 收敛第 3 步）：停排期，单一管线收敛到
    * crawl_fetch。handler 保留供手动触发排空存量 url-queue 任务

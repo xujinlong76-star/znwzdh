@@ -15,7 +15,6 @@ import { indexSite } from "../index-site.ts";
 import { buildModerationGoldDatasetVersion, loadModerationGoldDatasetSnapshots, runModerationEvaluation } from "../crawl-moderation-run.ts";
 import type { AppContext } from "../context.ts";
 import { probeCrawlUrl } from "../crawl-engine.ts";
-import { recordNewSiteNews } from "../news.ts";
 import { invalidateSnapshotCache } from "../storage.ts";
 import { HOTLIST_SOURCES } from "../hotlist/sources.ts";
 import { loadDramaCalendarSnapshot } from "../jobs/tasks/drama-calendar.task.ts";
@@ -427,12 +426,6 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       invalidateSnapshotCache();
       await indexSite(ctx, result.createdSite.id, result.createdSite.title, result.createdSite.description, result.createdSite.url).catch(() => {
         // 索引失败不回滚已入库站点，后续 reindex 任务可自愈
-      });
-      await recordNewSiteNews(ctx, {
-        id: result.createdSite.id,
-        title: result.createdSite.title,
-        url: result.createdSite.url,
-        summary: result.createdSite.description ?? undefined,
       });
     }
     await ctx.repo.audit({

@@ -279,11 +279,11 @@ type BundleOwner = Pick<PluginRecord, "slug" | "kind" | "manifest">;
  * 公开返回只暴露已上架成员的名称/图标/版本；未上架或缺失成员只回 slug + 原因，
  * 避免把待审内容通过组合包侧面泄露。`available` 为 false 时安装会 fail closed。
  */
-export async function getPluginBundleMembers(
+async function loadPluginBundleMembers(
   repo: Repository,
   plugin: BundleOwner,
-): Promise<PluginBundleMember[]> {
-  if (plugin.kind !== "bundle") return [];
+): Promise<{ members: PluginBundleMember[]; refsBySlug: Map<string, PluginRecord> }> {
+  if (plugin.kind !== "bundle") return { members: [], refsBySlug: new Map() };
   const payload = plugin.manifest.payload as BundlePayload;
   const members: PluginBundleMember[] = [];
   // 组合包成员一次性批量取回：原先逐成员一次 getPluginBySlug（含评分聚合子查询），
@@ -330,7 +330,15 @@ export async function getPluginBundleMembers(
       summary: available ? summarizePluginManifest(ref.manifest) : null,
     });
   }
-  return members;
+  return { members, refsBySlug };
+}
+
+/** 读取组合包成员状态；批量查询并保持清单声明顺序。 */
+export async function getPluginBundleMembers(
+  repo: Repository,
+  plugin: BundleOwner,
+): Promise<PluginBundleMember[]> {
+  return (await loadPluginBundleMembers(repo, plugin)).members;
 }
 
 /** 服务端引用校验：组合包只能引用已上架、类型一致、非嵌套的非自身插件。 */
@@ -352,7 +360,8 @@ async function assertBundleManifestReferences(
 
 /** 安装前解析出成员记录；任何成员失效都拒绝整个组合包，避免半安装。 */
 async function resolveBundleMembers(repo: Repository, plugin: PluginRecord): Promise<PluginRecord[]> {
-  const members = await getPluginBundleMembers(repo, plugin);
+  // 成员状态与完整记录来自同一批查询：避免先批量读取状态、再逐成员回查造成 N+1。
+  const { members, refsBySlug } = await loadPluginBundleMembers(repo, plugin);
   const blocked = members.filter((member) => !member.available);
   if (blocked.length > 0) {
     const detail = blocked
@@ -360,13 +369,11 @@ async function resolveBundleMembers(repo: Repository, plugin: PluginRecord): Pro
       .join("；");
     throw new Error(`组合包暂不可安装：${detail}`);
   }
-  const resolved: PluginRecord[] = [];
-  for (const member of members) {
-    const ref = await getPluginBySlug(repo, member.slug);
+  return members.map((member) => {
+    const ref = refsBySlug.get(member.slug);
     if (!ref) throw new Error(`组合包成员不存在：${member.slug}`);
-    resolved.push(ref);
-  }
-  return resolved;
+    return ref;
+  });
 }
 
 /** 新建插件：slug 已存在即抛错，未传 slug 时按清单名生成唯一 slug；写审计日志。 */
@@ -3063,7 +3070,6 @@ export async function resolveShortLink(repo: Repository, code: string): Promise<
     createdAt: Number(row.created_at ?? 0),
   };
 }
-
 
 /** 管理员回复插件评价：评价或关联插件不存在时抛错。 */
 export async function replyPluginReview(

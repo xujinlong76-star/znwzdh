@@ -988,7 +988,18 @@ describe("F4 组合包（bundle）：引用校验 / 安装复用 / 失效 fail c
       status: "published",
     });
 
+    const rawSpy = vi.spyOn(repo, "raw");
     const first = await repo.installPlugin(bundle.slug, "bundle-visitor-1");
+    const memberBatchReads = rawSpy.mock.calls.filter(
+      ([sql]) => typeof sql === "string" && sql.includes("WHERE p.slug IN ("),
+    );
+    const memberSingleReads = rawSpy.mock.calls.filter(
+      ([sql]) => typeof sql === "string" && sql.includes("WHERE p.slug = ? LIMIT 1"),
+    );
+    rawSpy.mockRestore();
+    // 预检成员必须由一次 IN 查询解析；安装/读回每个成员本身仍各有必要的单条读取。
+    expect(memberBatchReads).toHaveLength(1);
+    expect(memberSingleReads.length).toBeLessThanOrEqual(2 * 3 + 2);
     expect(first.alreadyInstalled).toBe(false);
     expect(first.applied.sitesAdded).toBe(1);
     expect(first.applied.sitesSkipped).toBe(0);

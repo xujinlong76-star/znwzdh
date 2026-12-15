@@ -5,9 +5,9 @@ name: video-harvest
 #   调度器在调它**（无 vercel.json、无 workflow 引用）。所谓「定时自动采集」
 #   实际上一次都不会发生，只有人工点按钮才跑。
 #
-# 前置 secrets（在仓库 Settings → Secrets 配置）：
-#   NAVHUB_SITE_URL  站点根地址，例如 https://navhub.example.com（不带尾斜杠）
-#   CRON_SECRET      与服务端 CRON_SECRET 一致；未配置时服务端会 fail-closed 返回 503
+# 前置配置（仓库 Settings → Secrets and variables → Actions）：
+#   NAVHUB_SITE_URL  variable，站点根地址，例如 https://navhub.example.com（不带尾斜杠）
+#   CRON_SECRET      secret，与服务端 CRON_SECRET 一致；未配置时服务端会 fail-closed 返回 503
 #
 # 时间选 :17 而不是整点：GitHub Actions 的 schedule 在整点最拥堵，
 # 延迟可达十几分钟，错峰更稳定。
@@ -39,14 +39,19 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - name: Validate secrets
+      - name: Validate config
         env:
-          SITE: ${{ secrets.NAVHUB_SITE_URL }}
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
           CRON: ${{ secrets.CRON_SECRET }}
         run: |
           set -euo pipefail
           if [ -z "${SITE:-}" ]; then
-            echo "::error::缺少 secrets.NAVHUB_SITE_URL"
+            echo "::error::缺少 vars.NAVHUB_SITE_URL"
+            exit 1
+          fi
+          # P0：正式采集/巡检只允许指向当前生产域名；变量错误时 fail-closed。
+          if [ "${SITE%/}" != "https://58q8.com" ]; then
+            echo "::error::vars.NAVHUB_SITE_URL 必须设置为 https://58q8.com（当前值不会被输出）"
             exit 1
           fi
           if [ -z "${CRON:-}" ]; then
@@ -57,7 +62,7 @@ jobs:
       - name: Trigger harvest
         id: harvest
         env:
-          SITE: ${{ secrets.NAVHUB_SITE_URL }}
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
           CRON: ${{ secrets.CRON_SECRET }}
           DRY_RUN: ${{ inputs.dryRun }}
           CATEGORY: ${{ inputs.categoryId }}

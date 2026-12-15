@@ -338,3 +338,30 @@ export function countUnifiedDramasForSite(
   }
   return count;
 }
+
+/**
+ * 题材 chips 全形态计数（D2#12）：题材集与 unifiedGenreOptions 一致
+ * （只含真人区出现过的题材），计数按全量（真人+漫剧）重算——chip 数字
+ * 须等于点开后可见条数，只计真人会少报。
+ */
+export function unifiedGenreOptionsAllFormats(
+  items: readonly UnifiedDrama[],
+): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const d of items) for (const g of d.genres ?? []) counts.set(g, (counts.get(g) ?? 0) + 1);
+  return unifiedGenreOptions(items).map((o) => ({ name: o.name, count: counts.get(o.name) ?? o.count }));
+}
+
+/**
+ * 混排口径（D2#12）：heat 与 search_index 量纲不同不直接比大小——按各自
+ * 榜内 rank 分位归一后混排（rank 1 得分最高），无榜单条目殿后按剧名。
+ */
+export function sortUnifiedGridMixed(items: readonly UnifiedDrama[]): UnifiedDrama[] {
+  const byType = new Map<string, number>();
+  for (const d of items) {
+    if (d.chart) byType.set(d.chart.metricType, Math.max(byType.get(d.chart.metricType) ?? 0, d.chart.rank));
+  }
+  const score = (d: UnifiedDrama) =>
+    d.chart ? 1 - (d.chart.rank - 1) / Math.max(1, byType.get(d.chart.metricType) ?? 1) : -1;
+  return [...items].sort((a, b) => score(b) - score(a) || a.title.localeCompare(b.title, "zh-CN"));
+}

@@ -523,7 +523,7 @@
 | `apps/api/test/identity-sync-binding.test.ts` | 203 |
 | `apps/api/test/import-health-probe.test.ts` | 308 |
 | `apps/api/test/internal-rate-limit.test.ts` | 170 |
-| `apps/api/test/job-abort-boundary.test.ts` | 474 |
+| `apps/api/test/job-abort-boundary.test.ts` | 481 |
 | `apps/api/test/job-budget.test.ts` | 40 |
 | `apps/api/test/job-health-budget.test.ts` | 166 |
 | `apps/api/test/job-payload-schema.test.ts` | 89 |

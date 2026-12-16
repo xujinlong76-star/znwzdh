@@ -622,7 +622,7 @@
 | `apps/api/test/public-pages-api.test.ts` | 276 |
 | `apps/api/test/rank-recompute-audit-log.test.ts` | 58 |
 | `apps/api/test/rate-limit-envelope.test.ts` | 174 |
-| `apps/api/test/readonly-token-write-gate.test.ts` | 201 |
+| `apps/api/test/readonly-token-write-gate.test.ts` | 206 |
 | `apps/api/test/recipes-ai-cache-key.test.ts` | 386 |
 | `apps/api/test/recipes-validation.test.ts` | 191 |
 | `apps/api/test/request-id-correlation.test.ts` | 95 |

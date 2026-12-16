@@ -139,6 +139,11 @@ describe("P0-3：全仓 public 写路由分类元守卫（漏网面机器核对�
     "POST /api/vitals",
     "POST /api/mcp", // MCP 协议端点，自有鉴权
     "POST /api/users/sync", // handler 内 owner 绑定
+    // 快讯订阅：匿名设计面，确认/退订/状态由邮件令牌自守卫，只读令牌不比匿名多得权限
+    "POST /api/newsletter/subscribe",
+    "POST /api/newsletter/confirm",
+    "POST /api/newsletter/unsubscribe",
+    "POST /api/newsletter/status",
     // 只读/计算：不落用户域数据
     "POST /api/search",
     "POST /api/sites/batch-classify",

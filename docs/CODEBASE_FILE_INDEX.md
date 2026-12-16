@@ -17,7 +17,7 @@
 | `apps/api` | 633 | 630 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9635 | 3074 | 6561 |
+| `apps/web-overlay` | 9637 | 3076 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11914** | **5246** | **6667** |
+| **合计** | **11916** | **5248** | **6667** |
 
 ## `根级文件`
 
@@ -762,9 +762,6 @@
 
 | 文件 | 行数 |
 | :--- | ---: |
-| `apps/web-overlay/src/components/scenes/scene-outbound-tracker.tsx` | 34 |
-| `apps/web-overlay/src/components/scenes/scene-progress.tsx` | 92 |
-| `apps/web-overlay/src/lib/scene-telemetry.ts` | 154 |
 | `apps/web/UPSTREAM.md` | 15 |
 | `apps/web/next.config.js` | 445 |
 | `apps/web/package.json` | 82 |
@@ -1779,7 +1776,7 @@
 | `apps/web-overlay/src/app/about/error.tsx` | 14 |
 | `apps/web-overlay/src/app/about/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/about/page.tsx` | 47 |
-| `apps/web-overlay/src/app/admin/AdminDashboardClient.tsx` | 1572 |
+| `apps/web-overlay/src/app/admin/AdminDashboardClient.tsx` | 1494 |
 | `apps/web-overlay/src/app/admin/AdminLayoutClient.tsx` | 575 |
 | `apps/web-overlay/src/app/admin/ai/page.tsx` | 607 |
 | `apps/web-overlay/src/app/admin/audit/page.tsx` | 262 |
@@ -2121,6 +2118,8 @@
 | `apps/web-overlay/src/components/admin/dashboard/dashboard-sparkline.tsx` | 167 |
 | `apps/web-overlay/src/components/admin/dashboard/dashboard-status-donut.tsx` | 233 |
 | `apps/web-overlay/src/components/admin/dashboard/dashboard-traffic-chart.tsx` | 395 |
+| `apps/web-overlay/src/components/admin/dashboard/scene-funnel-card.tsx` | 86 |
+| `apps/web-overlay/src/components/admin/dashboard/use-trend-samples.ts` | 24 |
 | `apps/web-overlay/src/components/admin/load-error-notice.tsx` | 56 |
 | `apps/web-overlay/src/components/admin/notification-delivery-panel.tsx` | 412 |
 | `apps/web-overlay/src/components/ai/ai-copilot-drawer.tsx` | 949 |
@@ -2343,6 +2342,8 @@
 | `apps/web-overlay/src/components/scenes/scene-actions.tsx` | 334 |
 | `apps/web-overlay/src/components/scenes/scene-favorites.ts` | 220 |
 | `apps/web-overlay/src/components/scenes/scene-groups.ts` | 118 |
+| `apps/web-overlay/src/components/scenes/scene-outbound-tracker.tsx` | 34 |
+| `apps/web-overlay/src/components/scenes/scene-progress.tsx` | 92 |
 | `apps/web-overlay/src/components/scenes/scene-visual.tsx` | 58 |
 | `apps/web-overlay/src/components/scenes/scenes-explorer.tsx` | 343 |
 | `apps/web-overlay/src/components/search-bar.tsx` | 586 |
@@ -2825,6 +2826,7 @@
 | `apps/web-overlay/src/lib/safe-url.ts` | 252 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
 | `apps/web-overlay/src/lib/save-annotations.ts` | 462 |
+| `apps/web-overlay/src/lib/scene-telemetry.ts` | 154 |
 | `apps/web-overlay/src/lib/scene-usage.ts` | 109 |
 | `apps/web-overlay/src/lib/search-ai-mode.ts` | 61 |
 | `apps/web-overlay/src/lib/search-degrade.ts` | 56 |

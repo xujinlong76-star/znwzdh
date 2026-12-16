@@ -8,7 +8,7 @@
 
 | 文件 | 行数 | 职责 |
 | --- | --- | --- |
-| [tools.ts](../../packages/mcp/src/tools.ts) | ~230 | **45 个工具定义** + zod 输入 schema + 权限模型（`requireScope` / `MAX_BATCH_ITEMS`） |
+| [tools.ts](../../packages/mcp/src/tools.ts) | ~230 | **42 个工具定义** + zod 输入 schema + 权限模型（`requireScope` / `MAX_BATCH_ITEMS`） |
 | [handlers.ts](../../packages/mcp/src/handlers.ts) | ~360 | **工具实现**（`createHandlers(ctx)`）：权限校验 → 幂等去重 → 审计落库 |
 | [mcp-server.ts](../../packages/mcp/src/mcp-server.ts) | ~75 | **Server 工厂**：`createMcpServer(ctx, toolCtx)`——`ListToolsRequestSchema` / `CallToolRequestSchema` 装配，stdio 与 HTTP 共用 |
 | [stdio.ts](../../apps/mcp/src/stdio.ts) | ~45 | **stdio 传输**：`createMcpServer` + `StdioServerTransport` |
@@ -79,7 +79,7 @@ export const MAX_BATCH_ITEMS = 100;   // 批量写入硬上限
 | `get_profile_summary` | read | ✗ | — | **本人**画像摘要；仅个人令牌可用 |
 | `list_facets` | read | ✗ | `categoryId`、`tag` | 受控分面定义与取值分布；检索前了解可筛维度 |
 
-> **全部 45 个工具：只读 32 / 写 12 / admin 1（其中 run_job 为 admin 专属）**（由 `scope` + `mutating` 字段划分；下表只列核心 17 个 + 用户域/目录域 6 个，算法 / 发现 / 开发者类工具见 wiki 10）。测试 `工具清单 > 包含 32 个只读工具与 13 个写工具` 锁死只读名单；`packages/mcp/test/read-only-tools-list.test.ts` 锁死「read token 的 tools/list 只返回 32 个只读工具」。
+> **全部 42 个工具：只读 29 / 写 12 / admin 1（其中 run_job 为 admin 专属；mutating=true 合计 13 = 写 12 + admin 1）**（由 `scope` + `mutating` 字段划分；下表只列核心 17 个 + 用户域/目录域 6 个，算法 / 发现 / 开发者类工具见 wiki 10）。测试 `工具清单 > 包含 29 个只读工具与 13 个写工具` 锁死名单；`packages/mcp/test/read-only-tools-list.test.ts` 锁死「read token 的 tools/list 只返回 29 个只读工具」。
 
 `ToolDefinition` 还带 `mutating: boolean`——**用于让宿主（MCP 客户端）决定是否需要人工确认**。
 
@@ -291,7 +291,7 @@ compose 里的服务 `mcp`（[docker/docker-compose.yml](../../docker/docker-com
 
 > ⚠️ **不要去 `/admin/tokens` 签发**：那是管理员的实例级凭据（`POST /api/tokens`，不带 `owner_identity`），能管站点但**读不到任何个人数据**——拿它调 `search_favorites` 会直接被「要求用户级个人令牌」拒绝。反过来，个人令牌即使带 `write` 也写不了实例级站点（`evaluateInstanceWrite` 拦截），两类凭据的边界是单向的。
 
-**只读个人令牌下 `tools/list` 应为 32 个只读工具**（28 个现有只读 + 本批新增的 `search_favorites` / `list_favorite_folders` / `list_facets` / `compare_sites`）；13 个写/admin 工具全部不可见，`CallTool` 调它们会被权限拒绝。由 `packages/mcp/test/read-only-tools-list.test.ts` 锁死。
+**只读个人令牌下 `tools/list` 只返回 29 个只读工具**；13 个写/admin 工具全部不可见，`CallTool` 调它们会被权限拒绝。由 `packages/mcp/test/read-only-tools-list.test.ts` 锁死。
 
 ### 9.3 可复制配置
 
@@ -351,7 +351,7 @@ compose 里的服务 `mcp`（[docker/docker-compose.yml](../../docker/docker-com
 }
 ```
 
-其中 `nh_…` 是 §9.2 签发的只读个人令牌明文（不是静态 `NAVHUB_MCP_TOKEN`，也不是 `/admin/tokens` 的实例级令牌）。HTTP 层按表内 token 的 `scopes` / `owner_identity` 建会话：同一个只读个人令牌在 HTTP 下同样只能看到 32 个只读工具、只能读自己的收藏。
+其中 `nh_…` 是 §9.2 签发的只读个人令牌明文（不是静态 `NAVHUB_MCP_TOKEN`，也不是 `/admin/tokens` 的实例级令牌）。HTTP 层按表内 token 的 `scopes` / `owner_identity` 建会话：同一个只读个人令牌在 HTTP 下同样只能看到 29 个只读工具、只能读自己的收藏。
 
 ### 9.4 本批新增工具的使用示例
 

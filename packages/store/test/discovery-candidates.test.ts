@@ -142,4 +142,19 @@ describe("采集候选 TTL（DS-14）", () => {
     expect(await expireStaleDiscoveryCandidates(repo, { now: 1000 + 89 * 86_400_000 })).toBe(0);
     expect(await expireStaleDiscoveryCandidates(repo, { now: 1000 + 91 * 86_400_000 })).toBe(1);
   });
+
+  it("G4 契约：候选入库与审核（未发布）不直接向 sites 表写行", async () => {
+    const sitesCount = async () =>
+      Number((await repo.raw("SELECT COUNT(*) AS n FROM sites"))[0]?.n ?? 0);
+    const before = await sitesCount();
+
+    // 采集入库候选：只落 site_discovery_candidates，不写正式 sites
+    const c = await upsertSiteDiscoveryCandidate(repo, input({ now: 1000 }));
+    expect(await sitesCount()).toBe(before);
+    expect((await listSiteDiscoveryCandidates(repo)).some((x) => x.id === c.id)).toBe(true);
+
+    // 人工审核通过（只改候选状态）：仍未写正式 sites
+    await reviewSiteDiscoveryCandidate(repo, { id: c.id, status: "approved", reviewer: "admin", now: 2000 });
+    expect(await sitesCount()).toBe(before);
+  });
 });

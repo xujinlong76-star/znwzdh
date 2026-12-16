@@ -7,6 +7,7 @@
  * 真实标签/分类/平台、FAQ 答案只用字段值。字段缺失一律明说
  * 「暂无…」，绝不猜测、不写营销话术。
  */
+import { readSessionRaw, removeSessionRaw } from './browser-storage'
 
 export interface SiteToolFactField {
   field: string
@@ -469,7 +470,7 @@ export function buildAlternativeDirectAnswer(input: {
 
 /**
  * 平替跨页归因（战略轮次20）：决策卡平替链接是站内内链，真正的出站发生在
- * 目标详情页主 CTA。点击内链时把 {目标 id, 来源面, 时刻} 写 sessionStorage，
+ * 目标详情页主 CTA。点击内链时把 {目标 id, 来源面, 时刻} 写会话存储，
  * 目标页主出站时消费一次。只记枚举与目标 id，不新增用户标识；过期或目标
  * 不匹配回 null（按 detail_main 计），不把几天后的访问算到平替头上。
  */
@@ -505,9 +506,7 @@ export function resolveAltAttribution(
 
 /** 消费一次跨页归因并返回来源面；无归因/过期/目标不匹配回 detail_main */
 export function consumeAltAttributionSource(siteId: string): string {
-  try {
-    const attr = parseAltAttribution(window.sessionStorage.getItem(ALT_ATTRIBUTION_KEY))
-    if (attr) window.sessionStorage.removeItem(ALT_ATTRIBUTION_KEY)
-    return resolveAltAttribution(attr, siteId, Date.now()) ?? 'detail_main'
-  } catch { return 'detail_main' }
+  const attr = parseAltAttribution(readSessionRaw(ALT_ATTRIBUTION_KEY))
+  if (attr) removeSessionRaw(ALT_ATTRIBUTION_KEY)
+  return resolveAltAttribution(attr, siteId, Date.now()) ?? 'detail_main'
 }

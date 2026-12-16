@@ -317,7 +317,7 @@ describe('buildAlternativeDirectAnswer 平替直答双核验硬门（战略轮�
     expect(ans!.topTitle).toBe('平替甲')
     expect(ans!.reasons.join()).toContain('国内可直连')
     expect(ans!.notFor).toContain('只用免费档且需要商用')
-    expect(ans!.runnersUp).toEqual([{ title: '平替乙', href: '/site/b' }])
+    expect(ans!.runnersUp).toEqual([{ title: '平替乙', href: '/site/b', siteId: null }])
     expect(ans!.basis).toContain('与付费/联盟无关')
   })
   it('本站未核验或平替字段不齐/过期一律回 null，不下首选结论', () => {

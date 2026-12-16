@@ -32,13 +32,13 @@ import {
 } from '@/lib/site-decision'
 import type { HubSite } from '@/lib/navhub-api/types'
 import { buildFactReportDetail } from '@/lib/site-report'
+import { writeSessionJson } from '@/lib/browser-storage'
 
 /** 平替内链点击写跨页归因（轮次20）：目标页主出站消费一次；无 siteId 不写 */
 function rememberAltAttribution(siteId: string | null | undefined, source: 'detail_alt_answer' | 'detail_alt_list') {
-  if (!siteId || typeof window === 'undefined') return
-  try {
-    window.sessionStorage.setItem(ALT_ATTRIBUTION_KEY, JSON.stringify({ targetSiteId: siteId, source, at: Date.now() }))
-  } catch { /* 存储不可用时放弃归因，不阻断导航 */ }
+  if (!siteId) return
+  // 存储不可用时 writeSessionJson 返回 false，放弃归因不阻断导航
+  writeSessionJson(ALT_ATTRIBUTION_KEY, { targetSiteId: siteId, source, at: Date.now() })
 }
 
 function KitCell({

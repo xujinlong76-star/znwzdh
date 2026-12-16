@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T01:31:33.361Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -4744,7 +4744,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 931 |
+| `packages/store/src/migrations/schema-migrations.ts` | 895 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4922,7 +4922,7 @@
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 842 |
+| `packages/store/test/schema-migrations.test.ts` | 844 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |

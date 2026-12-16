@@ -124,9 +124,9 @@ async function loadTopicSites(filter: string) {
   if (!def) return null
   const [catalog, categories] = await Promise.all([
     fetchPagedCatalog<HubSite>((offset, limit) =>
-      hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 0),
+      hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60, 8000),
     ),
-    loadCategories(0),
+    loadCategories(60),
   ])
   // 失败/空表绝不进 'use cache'：避免构建期或短暂抖动把 0 站结果缓存一整轮
   if (catalog.failed || catalog.items.length === 0) {

@@ -45,8 +45,8 @@ describe('详情页纠错入口（源码守卫）', () => {
     expect(buildFactReportDetail({ label: '商用', valueText: '待核验' })).not.toContain(
       '页面核验日期',
     )
-    expect(detailView).toContain("setReportKinds(['wrong-fact'])")
-    expect(detailView).toContain('onReportFact={openFactReportDialog}')
+    expect(detailView).toContain("kinds: ['wrong-fact']")
+    expect(detailView).toContain('onReportFact={(detail) => openReportDialog(')
   })
 
   it('弹窗存在：标题 + 6 种问题类型复选 + 详情框 + 提交', () => {
@@ -60,7 +60,7 @@ describe('详情页纠错入口（源码守卫）', () => {
   })
 
   it('已确认死链的站打开弹窗默认勾选「链接打不开」', () => {
-    expect(detailView).toContain("setReportKinds(isDeadLink ? ['dead-link'] : [])")
+    expect(detailView).toContain("(isDeadLink ? ['dead-link'] : [])")
   })
 
   it('提交失败时弹窗不关、文字保留、原地给诚实报错', () => {

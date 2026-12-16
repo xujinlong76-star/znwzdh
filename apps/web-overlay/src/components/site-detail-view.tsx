@@ -652,18 +652,9 @@ export function SiteDetailView({
   const waybackUrl = buildDeadLinkWaybackUrl(site.url, site.createdAt)
 
   /** 纠错上报：打开弹窗时默认勾选（已确认死链的站默认勾「链接打不开」） */
-  const openReportDialog = () => {
-    setReportKinds(isDeadLink ? ['dead-link'] : [])
-    setReportDetail('')
-    setReportContact('')
-    setReportError(null)
-    setReportOpen(true)
-  }
-
-  /** 核验事实纠错（战略轮次13）：预勾「核验信息不对」+ 字段级预填，走同一弹窗与端点 */
-  const openFactReportDialog = (detail: string) => {
-    setReportKinds(['wrong-fact'])
-    setReportDetail(detail)
+  const openReportDialog = (preset?: { kinds: SiteReportKind[]; detail: string }) => {
+    setReportKinds(preset?.kinds ?? (isDeadLink ? ['dead-link'] : []))
+    setReportDetail(preset?.detail ?? '')
     setReportContact('')
     setReportError(null)
     setReportOpen(true)
@@ -975,8 +966,7 @@ export function SiteDetailView({
               title: r.targetTitle,
               href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
             }))}
-          onReportFact={openFactReportDialog}
-        />
+          onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
 
         {/* 纠错上报弹窗（升级第 10 条）：种类复选 + 详情 + 联系方式（可选） */}
         <Dialog open={reportOpen} onOpenChange={setReportOpen}>

@@ -18,7 +18,7 @@ import { join } from "node:path";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { buildServer } from "../src/server.ts";
-import { JobRunner, jobEventBus, isJobInFlight, requestJobAbort, type JobEventPayload } from "../src/jobs.ts";
+import { JobRunner, jobEventBus, inFlightRunsSnapshot, isJobInFlight, requestJobAbort, type JobEventPayload } from "../src/jobs.ts";
 import { handleRecomputeRank } from "../src/jobs/tasks/rank-recompute.task.ts";
 
 let dir: string;
@@ -164,64 +164,68 @@ describe("health_check 的停手边界", () => {
     await drainClaimable();
     await ctx.repo.createCategory({ id: "hc-cat", title: "巡检类目" });
 
-    // 不可达地址：抓取必失败但很快返回，靠站点数量而不是单次耗时铺开时间窗
     for (let i = 0; i < 40; i++) {
       await ctx.repo.createSite({
-        url: "http://127.0.0.1:9/abort-" + i,
+        url: "https://abort-gate-" + i + ".example.com/",
         title: "顺延站点 " + i,
         categoryId: "hc-cat",
       });
     }
 
     const jobId = await ctx.repo.enqueueJob("health_check", { limit: 40 });
+    const fetchConfig = ctx.config.fetch as typeof ctx.config.fetch & {
+      guardedFetch?: typeof import("@navhub/ai").guardedFetch;
+    };
+    const previousGuardedFetch = fetchConfig.guardedFetch;
+    let releaseFirstFetch!: () => void;
+    const firstFetchGate = new Promise<void>((resolve) => { releaseFirstFetch = resolve; });
+    let markFirstFetchStarted!: () => void;
+    const firstFetchStarted = new Promise<void>((resolve) => { markFirstFetchStarted = resolve; });
+    let fetchCalls = 0;
+    fetchConfig.guardedFetch = async (url) => {
+      fetchCalls++;
+      if (fetchCalls > 1) throw new Error("AbortSignal 后不应启动下一巡检窗口");
+      markFirstFetchStarted();
+      await firstFetchGate;
+      return {
+        finalUrl: String(url),
+        status: 200,
+        contentType: "text/html",
+        body: "",
+        bodyBytes: new Uint8Array(),
+        truncated: false,
+        bytes: 0,
+        redirects: [],
+      };
+    };
 
-    // 预算给足：deadlineAt 远在未来，不可能成为停手原因
     const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 600_000 } });
     const previousPool = process.env.NAVHUB_HEALTH_POOL;
-    // 单站窗口让取消时序可控：首站写回后仍有 39 个窗口等待 shouldStop()。
     process.env.NAVHUB_HEALTH_POOL = "1";
     const running = runner.tick();
-
-    // 与 reindex 不同，这里可以用 setTimeout 轮询：guardedFetch 走真实网络 I/O，
-    // 每两次抓取之间都有宏任务让出，轮询不会被整个 handler 挤到后面。
-    const deadline = Date.now() + 30_000;
-    let aborted = false;
     try {
-      while (Date.now() < deadline) {
-        const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
-        const checkedRows = await ctx.repo.raw(
-          "SELECT COUNT(*) AS n FROM sites WHERE category_id = ? AND last_checked_at IS NOT NULL",
-          ["hc-cat"],
-        );
-        // running/in-flight 仍可能在 handler 首条语句前抢先中止；至少等一个站点写回，
-        // 再取消才能证明剩余站点顺延，而不是只证明任务可被取消。
-        if (
-          String(row?.status ?? "") === "running" &&
-          isJobInFlight(jobId) &&
-          Number(checkedRows[0]?.n ?? 0) > 0
-        ) {
-          aborted = requestJobAbort(jobId, "cancelled");
-          if (aborted) break;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1));
-      }
-      // 确实命中了本进程的执行体，否则测的是「没人理它」
-      expect(aborted).toBe(true);
+      // Gate 在首个真实 handler fetch 入口打开；取消发生在窗口内、写回前，
+      // 释放 Gate 后只允许当前站点结算，下一窗口必须被 run.shouldStop() 阻止。
+      await firstFetchStarted;
+      const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
+      expect(String(row?.status ?? "")).toBe("running");
+      expect(isJobInFlight(jobId)).toBe(true);
+      expect(requestJobAbort(jobId, "cancelled")).toBe(true);
+      expect(inFlightRunsSnapshot().some((entry) => entry.jobId === jobId && entry.abortRequested)).toBe(true);
+      releaseFirstFetch();
       await running;
     } finally {
+      releaseFirstFetch();
       if (previousPool === undefined) delete process.env.NAVHUB_HEALTH_POOL;
       else process.env.NAVHUB_HEALTH_POOL = previousPool;
+      if (previousGuardedFetch === undefined) delete fetchConfig.guardedFetch;
+      else fetchConfig.guardedFetch = previousGuardedFetch;
     }
 
-    /**
-     * 核心断言：整轮不标失败。
-     * 协作式收手是设计行为，落 failed 会让定时巡检每轮都告警，
-     * 运营最后只能把告警当噪音关掉。
-     */
+    expect(fetchCalls).toBe(1);
     const after = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
     expect(String(after?.status)).not.toBe("failed");
 
-    // 顺延的证据：health_check 事件里记了 planned / checked / deferred
     const events = await ctx.repo.raw(
       "SELECT meta FROM events WHERE kind = 'health_check' ORDER BY id DESC LIMIT 5",
     );
@@ -231,14 +235,9 @@ describe("health_check 的停手边界", () => {
       })
       .find((m) => typeof m?.planned === "number");
     expect(withMeta).toBeTruthy();
-    expect(Number(withMeta!.planned)).toBeGreaterThan(0);
-    /**
-     * 收手 = 有站点没被检查（顺延到下一轮）。
-     * 这条正是护栏会咬人的地方：若 shouldStop() 判断缺失，巡检会抓完所有站点，
-     * deferred 变成 0，下面两条断言全部转红。
-     */
+    expect(Number(withMeta!.planned)).toBeGreaterThan(1);
+    expect(Number(withMeta!.checked)).toBe(1);
     expect(Number(withMeta!.deferred)).toBeGreaterThan(0);
-    expect(Number(withMeta!.checked)).toBeLessThan(Number(withMeta!.planned));
   });
 });
 describe("任务执行代次与超时 fencing", () => {

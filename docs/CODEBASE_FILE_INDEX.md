@@ -187,7 +187,7 @@
 | `apps/api/src/jobs/tasks/drama-rankings.task.ts` | 157 |
 | `apps/api/src/jobs/tasks/drama-unified.task.ts` | 334 |
 | `apps/api/src/jobs/tasks/favorite-ask-backfill.task.ts` | 64 |
-| `apps/api/src/jobs/tasks/health-check.task.ts` | 446 |
+| `apps/api/src/jobs/tasks/health-check.task.ts` | 449 |
 | `apps/api/src/jobs/tasks/hotlist-refresh.task.ts` | 30 |
 | `apps/api/src/jobs/tasks/mcp-audit-reconciliation.task.ts` | 175 |
 | `apps/api/src/jobs/tasks/metadata-refetch.task.ts` | 77 |
@@ -523,7 +523,7 @@
 | `apps/api/test/identity-sync-binding.test.ts` | 203 |
 | `apps/api/test/import-health-probe.test.ts` | 308 |
 | `apps/api/test/internal-rate-limit.test.ts` | 170 |
-| `apps/api/test/job-abort-boundary.test.ts` | 491 |
+| `apps/api/test/job-abort-boundary.test.ts` | 490 |
 | `apps/api/test/job-budget.test.ts` | 40 |
 | `apps/api/test/job-health-budget.test.ts` | 166 |
 | `apps/api/test/job-payload-schema.test.ts` | 89 |

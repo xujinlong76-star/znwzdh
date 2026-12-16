@@ -12,7 +12,7 @@
     },
     "packages/core/src": {
       "files": 123,
-      "lines": 31320
+      "lines": 31470
     },
     "packages/store/src": {
       "files": 116,
@@ -58,6 +58,6 @@
     "steps": 155,
     "lines": 1499
   },
-  "docsMd": 200,
+  "docsMd": 202,
   "node": "v24.22.1"
 }

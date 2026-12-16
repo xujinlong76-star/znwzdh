@@ -4922,7 +4922,7 @@
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 844 |
+| `packages/store/test/schema-migrations.test.ts` | 842 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |

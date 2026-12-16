@@ -25,7 +25,7 @@ describe("关于/隐私/条款三页", () => {
     expect(html).toContain("不买评分与平替首选");
     expect(html).toContain("逐项回官方页面核对");
     expect(html).toContain("只指向官方入口");
-    expect(html).toContain("付费不决定自然排序");
+    expect(html).toContain("付费不买自然排序位置");
     expect(html).toContain("不与自然条目混排");
     expect(html).toContain("待核验");
   });

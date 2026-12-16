@@ -41,13 +41,21 @@ jobs:
           set -euo pipefail
           meta="$(gh api "repos/$REPO/pulls/$PR")"
           head_sha="$(jq -r '.head.sha' <<<"$meta")"
-          base_sha="$(jq -r '.base.sha' <<<"$meta")"
+          base_ref="$(jq -r '.base.ref' <<<"$meta")"
+          base_ref_encoded="$(jq -rn --arg ref "$base_ref" '$ref | @uri')"
+          # PR .base.sha can lag a moving base branch. Provenance must record the
+          # actual base ref HEAD that is the first parent of GitHub's synthetic merge.
+          base_sha="$(gh api "repos/$REPO/branches/$base_ref_encoded" --jq '.commit.sha')"
           merge_sha="$(jq -r '.merge_commit_sha' <<<"$meta")"
           [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]
           [[ "$base_sha" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$merge_sha" =~ ^[0-9a-f]{40}$ ]]
+          if [[ ! "$merge_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::PR #$PR has no synthetic merge commit; resolve merge conflicts or refresh the PR base before generating artifacts."
+            exit 1
+          fi
           {
             echo "head_sha=$head_sha"
+            echo "base_ref=$base_ref"
             echo "base_sha=$base_sha"
             echo "merge_sha=$merge_sha"
           } >> "$GITHUB_OUTPUT"
@@ -65,6 +73,7 @@ jobs:
           PR: ${{ matrix.pr }}
           REPO: ${{ github.repository }}
           EXPECTED_HEAD_SHA: ${{ steps.identity.outputs.head_sha }}
+          EXPECTED_BASE_REF: ${{ steps.identity.outputs.base_ref }}
           EXPECTED_BASE_SHA: ${{ steps.identity.outputs.base_sha }}
           EXPECTED_MERGE_SHA: ${{ steps.identity.outputs.merge_sha }}
           RUN_ID: ${{ github.run_id }}
@@ -78,8 +87,18 @@ jobs:
           test "$actual_merge_sha" = "$EXPECTED_MERGE_SHA"
           meta="$(gh api "repos/$REPO/pulls/$PR")"
           test "$(jq -r '.head.sha' <<<"$meta")" = "$EXPECTED_HEAD_SHA"
-          test "$(jq -r '.base.sha' <<<"$meta")" = "$EXPECTED_BASE_SHA"
+          test "$(jq -r '.base.ref' <<<"$meta")" = "$EXPECTED_BASE_REF"
+          base_ref_encoded="$(jq -rn --arg ref "$EXPECTED_BASE_REF" '$ref | @uri')"
+          current_base_sha="$(gh api "repos/$REPO/branches/$base_ref_encoded" --jq '.commit.sha')"
+          test "$current_base_sha" = "$EXPECTED_BASE_SHA"
           test "$(jq -r '.merge_commit_sha' <<<"$meta")" = "$EXPECTED_MERGE_SHA"
+          # Bind manifest provenance to the actual two parents of the checked-out merge
+          # commit; a stale PR .base.sha must never be allowed to describe another tree.
+          read -r parent_commit parent_base parent_head extra <<<"$(git rev-list --parents -n 1 "$EXPECTED_MERGE_SHA")"
+          test "$parent_commit" = "$EXPECTED_MERGE_SHA"
+          test "$parent_base" = "$EXPECTED_BASE_SHA"
+          test "$parent_head" = "$EXPECTED_HEAD_SHA"
+          test -z "${extra:-}"
           mkdir -p artifact-metadata
           jq -n \
             --arg schema_version "1" \

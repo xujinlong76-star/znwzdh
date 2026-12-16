@@ -17,6 +17,7 @@ import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
+  ALT_ATTRIBUTION_KEY,
   buildAlternativeDirectAnswer,
   buildDecisionFaq,
   buildSuitabilityLine,
@@ -31,6 +32,14 @@ import {
 } from '@/lib/site-decision'
 import type { HubSite } from '@/lib/navhub-api/types'
 import { buildFactReportDetail } from '@/lib/site-report'
+
+/** 平替内链点击写跨页归因（轮次20）：目标页主出站消费一次；无 siteId 不写 */
+function rememberAltAttribution(siteId: string | null | undefined, source: 'detail_alt_answer' | 'detail_alt_list') {
+  if (!siteId || typeof window === 'undefined') return
+  try {
+    window.sessionStorage.setItem(ALT_ATTRIBUTION_KEY, JSON.stringify({ targetSiteId: siteId, source, at: Date.now() }))
+  } catch { /* 存储不可用时放弃归因，不阻断导航 */ }
+}
 
 function KitCell({
   icon,
@@ -198,7 +207,7 @@ export function SiteDecisionKit({
           <h2 className="text-sm font-semibold text-foreground">
             {site.title} 的首选平替：
             {directAnswer.topHref ? (
-              <a href={safeHref(directAnswer.topHref)} className="text-primary hover:underline">
+              <a href={safeHref(directAnswer.topHref)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(directAnswer.topSiteId, 'detail_alt_answer')}>
                 {directAnswer.topTitle}
               </a>
             ) : (
@@ -215,7 +224,7 @@ export function SiteDecisionKit({
                 <span key={r.title}>
                   {i > 0 ? '、' : ''}
                   {r.href ? (
-                    <a href={safeHref(r.href)} className="text-primary hover:underline">{r.title}</a>
+                    <a href={safeHref(r.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(r.siteId, 'detail_alt_answer')}>{r.title}</a>
                   ) : (
                     r.title
                   )}
@@ -244,7 +253,7 @@ export function SiteDecisionKit({
                 <span key={a.title}>
                   {i > 0 ? '、' : ''}
                   {a.href ? (
-                    <a href={safeHref(a.href)} className="text-primary hover:underline">
+                    <a href={safeHref(a.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(a.siteId, 'detail_alt_list')}>
                       {a.title}
                     </a>
                   ) : (

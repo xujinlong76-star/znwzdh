@@ -24,7 +24,7 @@ describe('详情页纠错入口（源码守卫）', () => {
   it('操作栏有「信息有误」站内按钮，不是外链', () => {
     expect(detailView).toContain('信息有误')
     expect(detailView).toContain('aria-label="报告本站信息有误"')
-    expect(detailView).toContain('onClick={openReportDialog}')
+    expect(detailView).toContain('onClick={() => openReportDialog()}')
     // 按钮是 <Button type="button">，不是 <a>：上报入口本身不许做成外链
     const btnIdx = detailView.indexOf('aria-label="报告本站信息有误"')
     const btnSlice = detailView.slice(Math.max(0, btnIdx - 400), btnIdx)

@@ -932,7 +932,7 @@ export function SiteDetailView({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={openReportDialog}
+                onClick={() => openReportDialog()}
                 className="h-9 text-xs px-3 gap-1.5 font-medium cursor-pointer"
                 aria-label="报告本站信息有误"
               >

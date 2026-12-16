@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 24
       - name: Exclude this temporary helper from the target-tree inventory
-        run: git rm --cached .github/workflows/one-time-file-index.yml
+        run: git rm --cached .github/workflows/one-time-file-index.yml automation/FILE_INDEX_GENERATOR_TRIGGER.txt
       - name: Run the repository's real generator
         run: node scripts/gen-file-index.mjs
       - name: Verify generated output against the full checkout

@@ -1,0 +1,1 @@
+Temporary trigger for the one-time file index generator workflow. This file is removed from the git index inside the isolated runner before the canonical generator executes.

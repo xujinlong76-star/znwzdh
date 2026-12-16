@@ -316,6 +316,7 @@ const CHECK_SCRIPTS = [
   ["check-schema-parity.mjs", "Schema 三源一致性门禁（后端升级 §3.1）：静态解析 driver.ts 双份 DDL（DDL_SQLITE/DDL_PG）、schema.ts Drizzle 表与 migrate.ts COLUMN_ALTERS/版本化迁移的表/列集合，三方不一致即阻断；方言专属差异须登记 schema-parity-exemptions.json，过期豁免同样判红"],
   ["check-page-payload-budget.mjs", "页面载荷预算门禁：关键页 HTML 总字节 + RSC flight 字节上限（bundle/html 旧门禁看不见的文档膨胀），缺文件/非 200/截断一律失败"],
   ["check-file-line-ratchet.test.mjs", "文件行数棘轮判据自检（vitest）：回放存量巨石回增与新文件超阈值两种真实旧错形态断言判红，防放宽阈值或 --update-baseline 抬高基线"],
+  ["check-audit-exceptions.test.mjs", "依赖审计例外守卫判据自检（vitest）：--today 注入日期回放五类裸奔判据（过期不判红/缺字段不判红/非法 GHSA 不判红/重复 GHSA 不判红/非法日期静默通过），防放宽到期边界、删字段校验、断重复检测"],
 
 ];
 

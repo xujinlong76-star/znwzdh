@@ -134,7 +134,9 @@ if (argv.includes("--update")) {
       url: s.url,
       reason: prevReasons.get(keyOf(s)) ?? "待取图标（新登记，理由待补）",
     })),
-    updatedAt: new Date().toISOString().slice(0, 10),
+    // 2026-12-17：去运行时间戳——同输入两次 --update 必须逐字节一致（并行会话重生成不冲突）。
+    // 追溯看 git log。
+    updatedAt: "见 git 提交记录（本文件为确定性生成物，不写运行时钟）",
   };
   writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + "\n", "utf8");
   console.log(`${P}已刷新基线：无图标 ${missing.length} 站（maxMissing=${missing.length}）`);

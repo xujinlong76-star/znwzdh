@@ -185,3 +185,17 @@ describe('接线', () => {
     expect(gate.args).toBe('--staged');
   });
 });
+
+describe('基线确定性（C 项：去运行时间戳）', () => {
+  it('同输入连续两次 --update-baseline 逐字节一致，且基线不含 ISO 时间戳', async () => {
+    const root = tempRoot();
+    writeSource(root, 'a.ts', 'export const a: any = 1;\n');
+    expect(run(root, ['--update-baseline']).code).toBe(0);
+    const first = readFileSync(join(root, 'scripts', 'no-explicit-any-baseline.json'), 'utf8');
+    await new Promise((r) => setTimeout(r, 1100));
+    expect(run(root, ['--update-baseline']).code).toBe(0);
+    const second = readFileSync(join(root, 'scripts', 'no-explicit-any-baseline.json'), 'utf8');
+    expect(second).toBe(first);
+    expect(first).not.toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+  });
+});

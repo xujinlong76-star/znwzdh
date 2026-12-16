@@ -2,7 +2,7 @@
 
 > 域文档。覆盖 `/me`、`/me/history`、`/me/data`、`/favorites`、`/me/settings` 五个页面（原 `/preferences` 已于 2026-12-11 并入设置页），
 > 以及 `routes/{me,favorites,history,profile,identity,vault,workspaces,ai-config,telemetry}.ts`
-> 与用户域 13 张表。**升级方案与实施记录**见 [USER-CENTER-UPGRADE-PLAN-2026-10-22](../USER-CENTER-UPGRADE-PLAN-2026-10-22.md)。
+> 与用户域 15 张表。**升级方案与实施记录**见 [USER-CENTER-UPGRADE-PLAN-2026-10-22](../USER-CENTER-UPGRADE-PLAN-2026-10-22.md)。
 
 ## 1. 端点清单
 
@@ -44,7 +44,7 @@ NextAuth 会话 ─► canonicalUserId() ─► BFF 签名 ─► preValidation 
 4. 匿名绑定：`navhub_anon=<anonId>.<hmac>`（HttpOnly/Lax/1y）由代理写入；`/api/me/merge` 校验 body.anonId 与绑定一致，不一致 401。
 5. BFF 不得转发客户端自报的身份头（`api/me/route.ts` 头白名单构造）。
 
-## 3. 数据模型（用户域 13 张表）
+## 3. 数据模型（用户域 15 张表）
 
 | 表 | 关键事实 |
 | --- | --- |

@@ -11,14 +11,14 @@
 | 2 | [02-api.md](./02-api.md) | `apps/api` Fastify 中枢：启动流程、307 条 REST 路由、鉴权、存储适配层、任务队列 | 后端开发 |
 | 3 | [03-web.md](./03-web.md) | `apps/web` Next.js 前端：路由地图、存储接缝、搜索面板、PWA、上游覆盖机制 | 前端开发 |
 | 4 | [04-core.md](./04-core.md) | `packages/core` 领域层：数据模型、CJK 分词、拼音、RRF 融合、排序与画像、扩展算法 | 检索/算法 |
-| 5 | [05-store.md](./05-store.md) | `packages/store` 存储层：46 张表 schema、双驱动、Repository、四通道检索引擎、向量与全文实现 | 后端开发 |
+| 5 | [05-store.md](./05-store.md) | `packages/store` 存储层：63 张表 schema、双驱动、Repository、四通道检索引擎、向量与全文实现 | 后端开发 |
 | 6 | [06-ai.md](./06-ai.md) | `packages/ai` 能力层：本地 embedding、SSRF 防护、LLM 富化与多模型轮换池 | 后端/安全 |
 | 7 | [07-mcp.md](./07-mcp.md) | MCP Server（`packages/mcp` 库 + `apps/mcp` 入口）：44 个工具、读写权限、幂等/审计/HTTP 鉴权、只读个人令牌接入 | Agent 集成 |
 | 8 | [08-scripts-docker.md](./08-scripts-docker.md) | scripts 工具集、Docker 多 profile 部署、一键推仓脚本 | 运维/集成 |
 | 9 | [09-run-and-test.md](./09-run-and-test.md) | 运行方式：本地开发、Docker、环境变量全表、测试套件、环境坑与排障 | 所有人 |
 | 10 | [10-bento-diy-and-advanced-algorithms.md](./10-bento-diy-and-advanced-algorithms.md) | **Bento-Flow 智能工作台与前沿算法升级**：跨分类拖拽重排、免登 URL-Hash 分享、Discounted-LinUCB、洛伦兹超曲面、0-RTT AST、卡尔曼滤波与元素审查 | 架构/全栈/算法 |
 | 11 | [11-operations.md](./11-operations.md) | 运维手册：发布与回滚流程、on-call runbook、SLO/SLI、SQLite 与 PostgreSQL 备份恢复、数据治理 | 运维/on-call |
-| 12 | [12-user-center.md](./12-user-center.md) | **用户中心域**：/me · 收藏批量同步（ops+游标+墓碑）· 身份信任链 · 数据主权 · 13 张表 · 测试矩阵与已知风险 | 用户域/全栈 |
+| 12 | [12-user-center.md](./12-user-center.md) | **用户中心域**：/me · 收藏批量同步（ops+游标+墓碑）· 身份信任链 · 数据主权 · 15 张表 · 测试矩阵与已知风险 | 用户域/全栈 |
 
 ## 一页速览
 

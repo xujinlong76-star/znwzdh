@@ -33,7 +33,16 @@ const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 const WIKI = read("wiki.md");
 const OVERVIEW = read("docs/CODEBASE_OVERVIEW.md");
 const FILE_INDEX = read("docs/CODEBASE_FILE_INDEX.md");
-const METRICS = JSON.parse(read("docs/metrics.json")) as { restRoutes: number; tables: number };
+const METRICS = JSON.parse(read("docs/metrics.json")) as {
+  restRoutes: number;
+  tables: number;
+  tablesDrizzle: number;
+};
+
+// docs/wiki 章节文档（B13-3 表数漂移修复：05-store 用 drizzle 口径、12-user-center 用用户域口径）
+const STORE_WIKI = read("docs/wiki/05-store.md");
+const USER_CENTER_WIKI = read("docs/wiki/12-user-center.md");
+const WIKI_INDEX = read("docs/wiki/README.md");
 
 /** MCP_TOOL_DEFS 数组区内的工具条目（`name: "xxx"`，双引号，4 空格缩进）。 */
 function mcpToolDefs(): Array<{ name: string; scope: string }> {
@@ -139,6 +148,24 @@ describe("B13-3 REST 路由数 / 表数：文档与 metrics.json 事实源一致
     expect(FILE_INDEX).not.toContain("24 个路由插件");
     expect(FILE_INDEX).not.toContain("19 张核心表");
     expect(read("apps/api/src/server.ts")).toContain("71 个路由插件");
+  });
+
+  // 2026-12-17 表数漂移修复：05-store 用 drizzle 口径（metrics.tablesDrizzle）、
+  // 12-user-center 用用户域口径（§3 实际列举 15 张表），README 索引两处同步。
+  const TABLES_DRIZZLE = String(METRICS.tablesDrizzle);
+
+  it("05-store 表数引用 metrics drizzle 口径，README 索引同步", () => {
+    expect(STORE_WIKI).toContain(`${TABLES_DRIZZLE} 张表`);
+    expect(STORE_WIKI).not.toContain("46 张表");
+    expect(WIKI_INDEX).toContain(`${TABLES_DRIZZLE} 张表`);
+    expect(WIKI_INDEX).not.toContain("46 张表");
+  });
+
+  it("12-user-center 用户域表数与 §3 实际列举一致，README 索引同步", () => {
+    expect(USER_CENTER_WIKI).toContain("15 张表");
+    expect(USER_CENTER_WIKI).not.toContain("13 张表");
+    expect(WIKI_INDEX).toContain("15 张表");
+    expect(WIKI_INDEX).not.toContain("13 张表");
   });
 });
 

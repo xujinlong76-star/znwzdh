@@ -36,6 +36,10 @@ beforeAll(async () => {
     corsOrigins: ["*"],
     auth: { enabled: false },
   });
+  // 巡检金丝雀使用确定性公网 DNS；待测回环目标仍由 SSRF guard 拒绝。
+  (config.fetch as typeof config.fetch & { dnsResolver?: { lookup(host: string): Promise<Array<{ address: string }>> } }).dnsResolver = {
+    lookup: async () => [{ address: "8.8.8.8" }],
+  };
   ctx = await createContext(config);
   app = await buildServer(ctx);
 });
@@ -181,9 +185,10 @@ describe("health_check 的停手边界", () => {
     let aborted = false;
     while (Date.now() < deadline) {
       const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
-      if (String(row?.status ?? "") === "running") {
+      // 任务状态先落库为 running，随后才登记进程内执行体；等待二者都就绪再发中止。
+      if (String(row?.status ?? "") === "running" && isJobInFlight(jobId)) {
         aborted = requestJobAbort(jobId, "cancelled");
-        break;
+        if (aborted) break;
       }
       await new Promise((resolve) => setTimeout(resolve, 1));
     }

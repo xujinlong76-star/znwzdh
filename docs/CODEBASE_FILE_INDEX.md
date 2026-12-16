@@ -4,7 +4,7 @@
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
 > 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
+> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -14,22 +14,23 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 633 | 630 | 3 |
+| `apps/api` | 637 | 634 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9639 | 3078 | 6561 |
+| `apps/web-overlay` | 9640 | 3079 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 209 | 201 | 7 |
+| `docs` | 210 | 202 | 7 |
 | `e2e` | 71 | 62 | 9 |
+| `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11928** | **5260** | **6667** |
+| **合计** | **11944** | **5276** | **6667** |
 
 ## `根级文件`
 
@@ -60,7 +61,7 @@
 | `README.md` | 262 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
-| `coverage-thresholds.json` | 1035 |
+| `coverage-thresholds.json` | 1038 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 119 |
@@ -211,6 +212,7 @@
 | `apps/api/src/migrate.ts` | 33 |
 | `apps/api/src/model-json.ts` | 161 |
 | `apps/api/src/navigation-shards.ts` | 343 |
+| `apps/api/src/newsletter.ts` | 185 |
 | `apps/api/src/notifications.ts` | 2 |
 | `apps/api/src/openapi.ts` | 379 |
 | `apps/api/src/outbound-budget.ts` | 104 |
@@ -265,6 +267,7 @@
 | `apps/api/src/routes/me-scenes.ts` | 83 |
 | `apps/api/src/routes/me.ts` | 2103 |
 | `apps/api/src/routes/navsphere.ts` | 305 |
+| `apps/api/src/routes/newsletter.ts` | 224 |
 | `apps/api/src/routes/plugin-audit-jobs.ts` | 215 |
 | `apps/api/src/routes/plugin-audit.ts` | 2048 |
 | `apps/api/src/routes/plugin-idempotency.ts` | 192 |
@@ -487,9 +490,9 @@
 | `apps/api/test/fixtures/hotlist/toutiao.json` | 353 |
 | `apps/api/test/fixtures/hotlist/weibo.json` | 155 |
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
-| `apps/api/test/fixtures/unbound-read-routes.txt` | 344 |
-| `apps/api/test/fixtures/unbound-write-routes.txt` | 120 |
-| `apps/api/test/fixtures/unverified-write-bindings.txt` | 130 |
+| `apps/api/test/fixtures/unbound-read-routes.txt` | 349 |
+| `apps/api/test/fixtures/unbound-write-routes.txt` | 121 |
+| `apps/api/test/fixtures/unverified-write-bindings.txt` | 133 |
 | `apps/api/test/fullscan-round33-merge-regressions.test.ts` | 93 |
 | `apps/api/test/fullscan-round34-behavior.test.ts` | 197 |
 | `apps/api/test/fullscan-round34-generic-jobs-gate.test.ts` | 116 |
@@ -572,6 +575,8 @@
 | `apps/api/test/navigation-snapshot.test.ts` | 171 |
 | `apps/api/test/navigation-version.test.ts` | 85 |
 | `apps/api/test/navigation-write-bulk.test.ts` | 344 |
+| `apps/api/test/newsletter-routes.test.ts` | 93 |
+| `apps/api/test/newsletter.test.ts` | 99 |
 | `apps/api/test/no-as-any-guard.test.ts` | 38 |
 | `apps/api/test/notification-delivery-api.test.ts` | 113 |
 | `apps/api/test/numeric-env-nan.test.ts` | 31 |
@@ -2199,7 +2204,7 @@
 | `apps/web-overlay/src/components/filter-bar.tsx` | 101 |
 | `apps/web-overlay/src/components/folder-card-with-merge-highlight.tsx` | 54 |
 | `apps/web-overlay/src/components/font-size-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/footer.tsx` | 127 |
+| `apps/web-overlay/src/components/footer.tsx` | 130 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
 | `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 1002 |
@@ -2277,6 +2282,7 @@
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 164 |
 | `apps/web-overlay/src/components/navigation-content.tsx` | 2643 |
 | `apps/web-overlay/src/components/navigation-toolbar.tsx` | 704 |
+| `apps/web-overlay/src/components/newsletter-subscribe.tsx` | 78 |
 | `apps/web-overlay/src/components/not-found-view.tsx` | 144 |
 | `apps/web-overlay/src/components/number-dial-badge.tsx` | 49 |
 | `apps/web-overlay/src/components/offline-banner.tsx` | 116 |
@@ -2649,7 +2655,7 @@
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 502 |
 | `apps/web-overlay/src/lib/hub-read-proxy.ts` | 151 |
-| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 441 |
+| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 447 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 117 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
 | `apps/web-overlay/src/lib/identity-keys.ts` | 13 |
@@ -2818,7 +2824,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 120 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 105 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4474 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4480 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -4269,7 +4275,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1478 |
+| `docs/docs-index.json` | 1484 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |
@@ -4320,6 +4326,7 @@
 | `docs/strategy/competitor-learning-ledger.md` | 84 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
 | `docs/strategy/seo-keyword-opportunities.md` | 28 |
+| `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-2.md` | 38 |
 | `docs/strategy/strategy-dev-round-3.md` | 38 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |
@@ -4406,6 +4413,21 @@
 | `e2e/videos-smoke.spec.ts` | 268 |
 | `e2e/view-modes-matrix.spec.ts` | 669 |
 | `e2e/workbench.spec.ts` | 47 |
+
+## `extension`
+
+| 文件 | 行数 |
+| :--- | ---: |
+| `extension/README.md` | 14 |
+| `extension/background.js` | 6 |
+| `extension/manifest.json` | 12 |
+| `extension/newtab.html` | 32 |
+| `extension/newtab.js` | 45 |
+| `extension/options.html` | 15 |
+| `extension/options.js` | 22 |
+| `extension/popup.html` | 16 |
+| `extension/popup.js` | 35 |
+| `extension/shared.js` | 53 |
 
 ## `packages/ai`
 
@@ -4543,7 +4565,7 @@
 | `packages/core/src/ranking.ts` | 271 |
 | `packages/core/src/relations.ts` | 164 |
 | `packages/core/src/rest-responses.ts` | 42 |
-| `packages/core/src/rest-responses/bindings.ts` | 420 |
+| `packages/core/src/rest-responses/bindings.ts` | 424 |
 | `packages/core/src/rest-responses/collections.ts` | 51 |
 | `packages/core/src/rest-responses/favorites.ts` | 349 |
 | `packages/core/src/rest-responses/me.ts` | 485 |

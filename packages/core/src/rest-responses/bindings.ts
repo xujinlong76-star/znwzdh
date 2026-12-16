@@ -417,4 +417,8 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/vault/import-sync": { schema: ImportVaultSyncResponse, name: "ImportVaultSyncResponse" },
   "GET /api/vault/import-sync": { schema: ImportVaultSyncGetResponse, name: "ImportVaultSyncGetResponse" },
   /* 快讯栏目（W355） */
+  /* 快讯订阅（分发种子）：统一 {ok:true} 回执，防枚举不回状态细节 */
+  "POST /api/newsletter/subscribe": { schema: OkResponse, name: "OkResponse", status: "202" },
+  "POST /api/newsletter/unsubscribe": { schema: OkResponse, name: "OkResponse" },
+  "POST /api/newsletter/status": { schema: OkResponse, name: "OkResponse" },
 };

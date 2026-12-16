@@ -1,4 +1,4 @@
-name: One-time current-main file index generator
+name: Repair generated file indexes for active PR branches
 
 on:
   pull_request:
@@ -10,47 +10,51 @@ permissions:
   contents: write
 
 jobs:
-  generate-file-index:
-    name: Generate and verify CODEBASE_FILE_INDEX against current main
+  regenerate-pr-index:
+    name: Regenerate file index for ${{ matrix.target_branch }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        target_branch:
+          - fix/p0-14-migration-source-manifest-mainline-20261216
+          - test/ci-dns-deterministic-ssrf-fixtures-20261216
+          - fix/diy-e2e-run-phase1-upgrade-spec-20261216
     steps:
-      - name: Checkout the exact current main tree
+      - name: Checkout target PR branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
+          ref: ${{ matrix.target_branch }}
           persist-credentials: true
           fetch-depth: 0
       - name: Setup Node.js 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - name: Run the repository's real generator on main
-        run: node scripts/gen-file-index.mjs
-      - name: Verify generated output on the same main checkout
-        run: node scripts/gen-file-index.mjs --check
-      - name: Publish generated index to an isolated repair branch
-        id: publish
+      - name: Check generated index before changing it
+        id: check
+        shell: bash
+        run: |
+          set +e
+          node scripts/gen-file-index.mjs --check
+          result=$?
+          set -e
+          echo "stale=$([[ "$result" -eq 0 ]] && echo false || echo true)" >> "$GITHUB_OUTPUT"
+      - name: Regenerate and verify only when stale
+        if: steps.check.outputs.stale == 'true'
+        run: |
+          node scripts/gen-file-index.mjs
+          node scripts/gen-file-index.mjs --check
+      - name: Commit generated index to the corresponding PR branch
+        if: steps.check.outputs.stale == 'true'
+        env:
+          TARGET_BRANCH: ${{ matrix.target_branch }}
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/generated-index"
-          cp docs/CODEBASE_FILE_INDEX.md "$RUNNER_TEMP/generated-index/CODEBASE_FILE_INDEX.md"
-          git restore -- docs/CODEBASE_FILE_INDEX.md
-          git fetch origin main
-          target_branch="fix/generated-file-index-current-main-${GITHUB_RUN_ID}"
-          git switch --no-track -c "$target_branch" origin/main
-          cp "$RUNNER_TEMP/generated-index/CODEBASE_FILE_INDEX.md" docs/CODEBASE_FILE_INDEX.md
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/CODEBASE_FILE_INDEX.md
-          git commit -m "docs: regenerate codebase file index from current main"
-          git push origin "$target_branch"
-          echo "target_branch=$target_branch" >> "$GITHUB_OUTPUT"
-      - name: Upload generated index for independent PR
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: generated-codebase-file-index-current-main
-          path: docs/CODEBASE_FILE_INDEX.md
-          if-no-files-found: error
-          retention-days: 1
+          git commit -m "docs: regenerate codebase file index for PR tree"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"

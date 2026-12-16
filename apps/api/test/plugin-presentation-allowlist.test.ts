@@ -87,3 +87,39 @@ describe("publicPlugin 白名单序列化", () => {
     expect(out).not.toHaveProperty("futureInternalColumn");
   });
 });
+
+/**
+ * 白名单完整性：aiAudit 是从 reviewNote JSON 派生的公共字段，必须是契约规定的
+ * { score:number, level:string, auditedAt:number }。若 reviewNote JSON 的
+ * level/auditedAt 是对象或字符串，旧实现原样透传——等于把 reviewNote 里本该
+ * 被脱敏的内部文本，借 aiAudit 通道绕过 reviewNote=null 外泄给匿名访客。
+ */
+describe("publicPlugin · aiAudit 契约完整性（reviewNote JSON 夹带防护）", () => {
+  it("level/auditedAt 为对象时不夹带内部内容，按契约降级为基础类型", () => {
+    const poisoned = {
+      ...plugin,
+      reviewNote: JSON.stringify({
+        score: 92,
+        level: { internalReason: "机密研判过程" },
+        auditedAt: { source: "内部时间戳来源" },
+      }),
+    };
+    const out = publicPlugin({ ...poisoned });
+    expect(typeof out.aiAudit?.level).toBe("string");
+    expect(typeof out.aiAudit?.auditedAt).toBe("number");
+    const serialized = JSON.stringify(out);
+    expect(serialized).not.toContain("机密研判过程");
+    expect(serialized).not.toContain("内部时间戳来源");
+  });
+
+  it("auditedAt 为文本时按契约降级为数字，不外泄原文", () => {
+    const poisoned = {
+      ...plugin,
+      reviewNote: JSON.stringify({ score: 88, level: "safe", auditedAt: "内部时间戳文本" }),
+    };
+    const out = publicPlugin({ ...poisoned });
+    expect(typeof out.aiAudit?.auditedAt).toBe("number");
+    expect(Number.isFinite(out.aiAudit?.auditedAt)).toBe(true);
+    expect(JSON.stringify(out)).not.toContain("内部时间戳文本");
+  });
+});

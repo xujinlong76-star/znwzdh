@@ -1,9 +1,10 @@
 import type { FastifyPluginAsync } from "fastify";
-import { sendError } from "../error-envelope.ts";
+import { sendError, sendRateLimited } from "../error-envelope.ts";
 import { safeFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 import type { SiteOfflineArchive } from "@navhub/core";
 import { siteVisibleToCaller } from "./shared.ts";
+import { OutboundBudget } from "../outbound-budget.ts";
 
 /**
  * 快照复用窗口（24h）。
@@ -19,6 +20,37 @@ const ARCHIVE_REUSE_WINDOW_MS = 24 * 60 * 60 * 1000
  * 它从未出站抓取，复用会让「重新捕获」永远拿不到真实网页内容，因此必须排除在复用之外。
  */
 const SYNTHETIC_ARCHIVE_MARKER = 'data-snapshot-origin="metadata"'
+
+/**
+ * 匿名 GET/POST 响应字段白名单（2026-12-16 匿名面收口）。
+ *
+ * 以前响应用 `archive: enriched` + `...enriched` 全展开，仓储若新增内部列
+ * （source_ip / internal_note 等）会自动外泄给匿名调用方。改为显式白名单投影：
+ * 只有登记过的公开字段才出网，新增内部字段默认不外泄。
+ */
+const ARCHIVE_PUBLIC_FIELDS = [
+  "siteId", "title", "url", "capturedAt", "excerpt", "readTimeMinutes",
+  "htmlContent", "byteSize", "tags", "plainText", "contentLength", "meta",
+] as const;
+
+function publicArchiveView(archive: ReturnType<typeof enrichArchiveForClient>) {
+  const out: Record<string, unknown> = {};
+  for (const key of ARCHIVE_PUBLIC_FIELDS) {
+    if (archive[key] !== undefined) out[key] = archive[key];
+  }
+  return out;
+}
+
+/**
+ * archive 真实抓取的进程级出站预算（并发 2、120 次/分钟）。
+ * 只计真实出站：24h 复用分支在 tryAcquire 之前返回，不消耗预算。
+ * 拿不到额度直接 429 + 统一 quota 包络，不排队。
+ */
+export const archiveOutboundBudget = new OutboundBudget({
+  maxConcurrent: 2,
+  maxPerWindow: 120,
+  windowMs: 60_000,
+});
 
 // 给离线快照补纯文本、内容长度与元数据（供客户端阅读器用）
 function enrichArchiveForClient(archive: SiteOfflineArchive) {
@@ -61,10 +93,11 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
     if (existing) {
       const enriched = enrichArchiveForClient(existing);
+      const safe = publicArchiveView(enriched);
       return {
         ok: true,
-        archive: enriched,
-        ...enriched,
+        archive: safe,
+        ...safe,
       };
     }
 
@@ -103,10 +136,11 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
     await ctx.repo.saveSiteArchive(archive);
     const enriched = enrichArchiveForClient(archive);
+    const safe = publicArchiveView(enriched);
     return {
       ok: true,
-      archive: enriched,
-      ...enriched,
+      archive: safe,
+      ...safe,
     };
   });
 
@@ -138,16 +172,25 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       Date.now() - latest.capturedAt < ARCHIVE_REUSE_WINDOW_MS
     ) {
       const enriched = enrichArchiveForClient(latest);
+      const safe = publicArchiveView(enriched);
       return {
         ok: true,
         reused: true,
-        archive: enriched,
-        ...enriched,
+        archive: safe,
+        ...safe,
       };
     }
 
     // 尝试拉取远程轻量网页文本或使用高保真离线模板
     let bodyText = escapeHtml(site.description || "");
+    if (!archiveOutboundBudget.tryAcquire(1)) {
+      const quota = archiveOutboundBudget.quotaSnapshot();
+      return sendRateLimited(reply, {
+        code: "outbound_budget_exhausted",
+        message: "归档出站预算已用尽，请稍后重试",
+        quota: { ...quota, retryAfterSeconds: quota.resetAfterSeconds },
+      });
+    }
     try {
       /**
        * 必须走 safeFetch，不能直接 fetch(site.url)：
@@ -175,6 +218,9 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       }
     } catch {
       // 容错降级
+    } finally {
+      // 释放并发槽位；窗口用量不回退（已发生的出站不因失败而消失）。
+      archiveOutboundBudget.release();
     }
 
     const safeSiteUrl = /^https?:\/\//i.test(site.url) ? site.url : "#";
@@ -208,10 +254,11 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
     await ctx.repo.saveSiteArchive(archive);
     const enriched = enrichArchiveForClient(archive);
+    const safe = publicArchiveView(enriched);
     return {
       ok: true,
-      archive: enriched,
-      ...enriched,
+      archive: safe,
+      ...safe,
     };
   });
 };

@@ -208,14 +208,14 @@ export default async function VsPairPage({
             <div className="flex flex-wrap justify-center gap-2">
               <Link
                 href="/similar"
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground"
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground"
               >
                 <span>前往相似网站与平替中心</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
               <Link
                 href="/compare"
-                className="inline-flex items-center gap-1 rounded-lg border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
               >
                 <span>进入多站自由对比台</span>
               </Link>
@@ -235,7 +235,7 @@ export default async function VsPairPage({
                       <th key={site.id} className="p-3.5 font-bold text-foreground">
                         <div className="flex items-center gap-2">
                           <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} className="w-6 h-6 rounded-md shrink-0" />
-                          <Link href={`/site/${encodeURIComponent(site.id)}`} className="hover:text-primary hover:underline">
+                          <Link href={`/site/${encodeURIComponent(site.id)}`} className="relative inline-flex items-center after:absolute after:-inset-y-3.5 after:-inset-x-1.5 after:content-[''] hover:text-primary hover:underline">
                             {site.title}
                           </Link>
                         </div>
@@ -294,22 +294,22 @@ export default async function VsPairPage({
                     <td className="p-3.5 font-medium text-muted-foreground">快捷入口</td>
                     <td className="p-3.5">
                       <div className="flex flex-wrap gap-2">
-                        <a href={left.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline font-medium">
+                        <a href={left.url} target="_blank" rel="noopener noreferrer" className="relative inline-flex items-center gap-1 after:absolute after:-inset-y-3.5 after:-inset-x-1.5 after:content-[''] text-primary hover:underline font-medium">
                           <span>官网</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
-                        <Link href={`/site/${encodeURIComponent(left.id)}`} className="text-muted-foreground hover:text-foreground">
+                        <Link href={`/site/${encodeURIComponent(left.id)}`} className="relative inline-flex items-center after:absolute after:-inset-y-3.5 after:-inset-x-1.5 after:content-[''] text-muted-foreground hover:text-foreground">
                           详评
                         </Link>
                       </div>
                     </td>
                     <td className="p-3.5">
                       <div className="flex flex-wrap gap-2">
-                        <a href={right.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline font-medium">
+                        <a href={right.url} target="_blank" rel="noopener noreferrer" className="relative inline-flex items-center gap-1 after:absolute after:-inset-y-3.5 after:-inset-x-1.5 after:content-[''] text-primary hover:underline font-medium">
                           <span>官网</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
-                        <Link href={`/site/${encodeURIComponent(right.id)}`} className="text-muted-foreground hover:text-foreground">
+                        <Link href={`/site/${encodeURIComponent(right.id)}`} className="relative inline-flex items-center after:absolute after:-inset-y-3.5 after:-inset-x-1.5 after:content-[''] text-muted-foreground hover:text-foreground">
                           详评
                         </Link>
                       </div>
@@ -326,7 +326,7 @@ export default async function VsPairPage({
               </div>
               <Link
                 href={`/compare?siteIds=${encodeURIComponent(`${left.id},${right.id}`)}`}
-                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:opacity-95"
+                className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-foreground hover:opacity-95"
               >
                 <span>在对比工作台打开</span>
                 <ArrowRight className="w-3.5 h-3.5" />

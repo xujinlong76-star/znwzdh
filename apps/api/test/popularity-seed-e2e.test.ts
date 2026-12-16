@@ -44,7 +44,7 @@ afterAll(async () => {
 describe("知名度冷启动端到端", () => {
   it("seed 回填：id/url 命中校验、回滚快照落盘", () => {
     expect(seedPopularity.version).toBe(popData.version);
-    expect(seedPopularity.matchedById).toBe(1161);
+    expect(seedPopularity.matchedById).toBe(1160); // 2026-12-16 删除污染条目 Magician，1161→1160
     expect(seedPopularity.matchedByUrl).toBe(426);
     // 全集版数据文件含 5102 条实况站条目，空库无此站 → unmatched 报告（非错误）
     expect(seedPopularity.unmatched).toBe(5102);
@@ -61,7 +61,7 @@ describe("知名度冷启动端到端", () => {
         entries: Array<{ id: string; url: string; score: number; source: string; pin?: boolean }>;
       }).entries,
     );
-    expect(exact.matchedById).toBe(1161);
+    expect(exact.matchedById).toBe(1160);
     expect(exact.matchedByUrl).toBe(426);
     expect(exact.unmatchedEntryIds).toHaveLength(5102);
     expect(exact.changed).toBe(0);

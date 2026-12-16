@@ -156,8 +156,10 @@ export async function handleHealthCheck(
   } = await import("@navhub/ai");
   // B 方案：巡检专用 DNS（8.8.8.8）+ 金丝雀自检。仅 JobRunner 传入
   // patrolDns/dnsResolver 时启用；不传时保持旧行为。
+  // 显式配置/测试注入的全局 fetch DNS 解析器优先；生产未配置时仍使用巡检专用 8.8.8.8。
+  // 这让 JobRunner 与其它 guardedFetch 调用方遵循同一解析器注入契约，不改变默认生产路径。
   let patrolResolver =
-    options.dnsResolver ?? (options.patrolDns ? createExternalDnsResolver() : undefined);
+    options.dnsResolver ?? ctx.config.fetch.dnsResolver ?? (options.patrolDns ? createExternalDnsResolver() : undefined);
   if (patrolResolver) {
     const canary = await verifyPatrolDnsResolver(patrolResolver);
     if (!canary.ok) {

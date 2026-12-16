@@ -23,7 +23,21 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
-    expect(CURATED_TOOL_FACTS.length).toBe(3);
+    expect(CURATED_TOOL_FACTS.length).toBe(9);
+  });
+
+
+  it("轮次10扩容：key 唯一、冲突字段 pending 不填值、地区不冒充直连", () => {
+    const keys = CURATED_TOOL_FACTS.map((r) => r.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const k of ["pictory.ai", "invideo.io", "captions.ai", "descript.com", "pika.art", "d-id.com"])
+      expect(findCuratedToolFacts(k), k).not.toBeNull();
+    const cap = findCuratedToolFacts("captions.ai")!;
+    expect(cap.freeQuota.status).toBe("pending"); // 官网口径冲突降级
+    expect(cap.watermarkExport.status).toBe("pending");
+    const did = findCuratedToolFacts("d-id.com")!;
+    expect(did.startingPrice.status).toBe("pending"); // 定价页未呈现价格
+    for (const r of CURATED_TOOL_FACTS) expect(r.cnAvailability.status).toBe("pending");
   });
 
   it("verified 缺 sourceUrl/verifiedAt 被拒", () => {

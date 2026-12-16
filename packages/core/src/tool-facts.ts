@@ -161,9 +161,10 @@ export function matchesToolFactFilter(
 const pending = <T>(note: string): ToolFact<T> => ({ value: null, status: "pending", note });
 
 /**
- * 首批种子（实验样本，2026-12-16 官网核验，来源见各字段 sourceUrl；
- * 完整 30 工具核验记录在 maintenance/strategy-dev-line2-verify-{a,b,c}-20261216.md，
- * 其余 27 个待逐条入表，不在此冒充已入表）。地区可用官网未点名，一律 pending。
+ * 首批种子+轮次10扩容第一批共 9 条（2026-12-16 官网核验，来源见各字段
+ * sourceUrl；完整 30 工具核验记录在 maintenance/strategy-dev-line2-verify-{a,b,c}-20261216.md，
+ * 其余 21 个待逐批入表，冲突字段降 pending，不在此冒充已入表）。
+ * 地区可用官网未点名，一律 pending。
  */
 export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
   {
@@ -198,6 +199,75 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://www.synthesia.io/features/ai-voice-generator/chinese", sourceType: "official_product", verifiedAt: "2026-12-16", note: "可商用须合条款；stock avatar 视频不得用于付费推广/广告，custom avatar 不受此限。据官方条款、以原文为准" },
     chineseSupport: { value: "140+语言与声音，有 Chinese TTS 产品页", status: "verified", sourceUrl: "https://www.synthesia.io/features/ai-voice-generator/chinese", sourceType: "official_product", verifiedAt: "2026-12-16" },
     watermarkExport: { value: "Basic 带 Synthesia logo/水印；Starter 起去 logo、无水印", status: "verified", sourceUrl: "https://www.synthesia.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+  },
+  // —— 轮次10扩容第一批（2026-12-16 官网核验记录转录，verify-a/c）：
+  // 只入官网原文可证字段；官网内部口径冲突字段降 pending 并注明冲突，
+  // 不整表照抄。key 与 pricing-overrides 同键法（host）。
+  {
+    key: "pictory.ai",
+    name: "Pictory",
+    pricingModel: { value: "订阅+AI credits/分钟额度：Free trial/Starter/Professional/Teams/Enterprise", status: "verified", sourceUrl: "https://pictory.ai/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "14天免费试用：300 credits（至多10分钟）、3个视频、单视频≤5分钟、720p、含 Pictory branding", status: "verified", sourceUrl: "https://pictory.ai/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 2500, currency: "USD", period: "month", basis: "Starter 年付折月 $25/mo（月付 $29/mo），至多30分钟/月" }, status: "verified", sourceUrl: "https://pictory.ai/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://pictory.ai/text-to-video", sourceType: "official_product", verifiedAt: "2026-12-16", note: "视频含素材库 stock/图片/音乐 cleared for commercial use，自有上传素材权利自负；试用档商用范围官网未单独明示。据官网、以原文为准" },
+    chineseSupport: { value: "Premium（ElevenLabs）声音语言含 Chinese；170+声音/29+语言", status: "verified", sourceUrl: "https://pictory.ai/blog/product-update-brand-kit", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    watermarkExport: { value: "试用含 Pictory branding、720p；付费档无 branding、1080p", status: "verified", sourceUrl: "https://pictory.ai/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "invideo.io",
+    name: "InVideo",
+    pricingModel: { value: "订阅按席位+credits：Starter/Plus/Max/Enterprise，credits 不结转", status: "verified", sourceUrl: "https://invideo.io/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0，credits 官网帮助页仅标 Limited、未给具体数", status: "verified", sourceUrl: "https://invideo.io/help/billing/subscriptions-and-refunds/", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 2000, currency: "USD", period: "month", basis: "Starter 常规价 $20/席/月（帮助页口径）；定价页年付促销折 $10/席/月不作常规起步价" }, status: "verified", sourceUrl: "https://invideo.io/help/billing/subscriptions-and-refunds/", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("条款称免费功能可能仅在部分地区/限时提供，可用地区清单未声明"),
+    commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://invideo.io/terms-of-service/", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "条款授予对 Outputs 的永久、全球、免版税使用/复制/分发/商业化许可，受 Licensed Content 条款限制；无付费档输出可能带水印或使用限制。据官方条款、以原文为准" },
+    chineseSupport: pending("所查官网页未逐项声明中文支持"),
+    watermarkExport: { value: "无付费档生成输出可能带可见水印/使用限制、不得擅自去除；各档水印/分辨率细节官网未明示", status: "verified", sourceUrl: "https://invideo.io/terms-of-service/", sourceType: "official_terms", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "captions.ai",
+    name: "Captions",
+    pricingModel: { value: "订阅+credits：Free/Max/Frontier", status: "verified", sourceUrl: "https://captions.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: pending("官网口径冲突：定价页 AI credits 标 None，帮助中心称 60–200 lifetime credits 不刷新，待实测复核"),
+    startingPrice: { value: { amountMinor: 2999, currency: "USD", period: "month", basis: "Max $29.99/mo（500 credits/月、2席）；USD、按所在地计税、仅反映 iOS 计划价" }, status: "verified", sourceUrl: "https://captions.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("可用地区清单官网未声明，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://captions.ai/tools/prompt-to-video", sourceType: "official_product", verifiedAt: "2026-12-16", note: "官网称订阅含全部创作的完整商用权；免费档商用范围所查页未明示。据官网、以原文为准" },
+    chineseSupport: { value: "字幕语言含 Cantonese、Chinese (simplified)、Chinese (traditional)；字幕100+语言", status: "verified", sourceUrl: "https://captions.ai/help/docs/captions", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    watermarkExport: pending("官网口径冲突：帮助中心称 Free 导出无水印，更新页称免费用户可带 Captions 水印导出，待实测复核"),
+  },
+  {
+    key: "descript.com",
+    name: "Descript",
+    pricingModel: { value: "免费档+按人订阅：Hobbyist/Creator/Business/Enterprise", status: "verified", sourceUrl: "https://www.descript.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0：1 media hour/月、100 AI credits（一次性）、导出720p、无需信用卡", status: "verified", sourceUrl: "https://www.descript.com/tools/hevc-to-text", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 1600, currency: "USD", period: "month", basis: "Hobbyist $16/人/月为年付展示价（官网标注较月付省至多35%）；月付价官网所读页未明示" }, status: "verified", sourceUrl: "https://www.descript.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: pending("所查定价/产品页未明示输出商用授权条款"),
+    chineseSupport: pending("官网称 Business translate/dub 30+ languages，未逐项点名中文"),
+    watermarkExport: { value: "Hobbyist 导出1080p无水印、Creator 4K无水印；Free 720p，水印官网所读页未明示", status: "verified", sourceUrl: "https://www.descript.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "pika.art",
+    name: "Pika",
+    pricingModel: { value: "免费档+订阅+credit packs 充值", status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0：每月 credits 为 0、仅靠 credit packs；导出无水印", status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 1000, currency: "USD", period: "month", basis: "Starter 月付 $10/月（年付折 $8/月、$96/年），600 credits/月" }, status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "对比表与 FAQ 明示 Starter 起含 commercial license；Free 商用官网两处口径冲突（页首卡片与对比表不一致），待复核。据官网、以原文为准" },
+    chineseSupport: pending("所查官网页未逐项声明中文支持"),
+    watermarkExport: { value: "全档导出无水印（对比表与 FAQ 明示，含 Free）；导出分辨率限制官网所读页未明示", status: "verified", sourceUrl: "https://pika.art/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "d-id.com",
+    name: "D-ID",
+    pricingModel: { value: "订阅按分钟/credits：Trial/Lite/Pro/Advanced/Enterprise，1 credit 至多15秒视频、分钟不累积", status: "verified", sourceUrl: "https://www.d-id.com/pricing/studio/", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: pending("14天免费试用额度官网口径冲突：博客称含3分钟用量，帮助中心另有 unlimited use 表述，待复核"),
+    startingPrice: pending("定价页核验时未呈现价格数字，博客数字不作定价页证据，待人工复核结算页"),
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://help.d-id.com/hc/en-us/articles/31350883819537-What-are-the-copyright-and-commercial-use-rights-for-my-videos", sourceType: "official_help", verifiedAt: "2026-12-16", note: "Trial/Lite/Build 仅个人使用；Pro/Advanced/Enterprise/Launch/Scale 可商用（广告/营销/商务内容）。据官方帮助、以原文为准" },
+    chineseSupport: { value: "克隆声音多语含 Chinese；官网称120+语言，主生成语言清单未逐项核到中文", status: "verified", sourceUrl: "https://help.d-id.com/hc/en-us/articles/30706505397137-How-do-I-clone-my-voice", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    watermarkExport: { value: "Trial 全屏水印；Trial/Lite 带 D-ID logo 水印；Pro/Advanced 带 generic AI 水印；Enterprise 可定制 AI 水印但不可去除", status: "verified", sourceUrl: "https://www.d-id.com/faqs/", sourceType: "official_help", verifiedAt: "2026-12-16" },
   },
 ];
 

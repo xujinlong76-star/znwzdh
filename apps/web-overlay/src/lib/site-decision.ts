@@ -342,3 +342,29 @@ export function buildDecisionFaq(
   }
   return faq
 }
+
+/**
+ * 场景步骤卡核验徽章（战略轮次12实验）：把决策必需事实前置到点击前，
+ * 每卡最多 3 枚——免费额度/起步价（二选一，免费优先）、商用、核验日期。
+ * 纪律：只用 verified 且未过期（stale）字段；pending 不上卡冒充结论；
+ * 有记录但关键字段全过期/待核验时只给一枚「核验待复核」，不给假徽章；
+ * 无记录回空数组，页面不渲染。徽章是可核查事实字段，不是信任印章。
+ */
+export function sceneFactBadges(toolFacts: SiteToolFacts | null | undefined): string[] {
+  const rows = toolFactRows(toolFacts)
+  if (rows.length === 0) return []
+  const fresh = (field: string) => rows.find((r) => r.field === field && r.verified && !r.stale)
+  const badges: string[] = []
+  const free = fresh('freeQuota')
+  const price = fresh('startingPrice')
+  const short = (s: string) => (s.length > 32 ? `${s.slice(0, 32)}…` : s)
+  if (free) badges.push(`免费额度：${short(free.valueText)}`)
+  else if (price) badges.push(`起步价：${short(price.valueText)}`)
+  const commercial = fresh('commercialUse')
+  if (commercial) badges.push(commercial.valueText)
+  const dated = rows.filter((r) => r.verified && !r.stale && r.verifiedAt)
+  const latest = dated.map((r) => r.verifiedAt as string).sort().at(-1)
+  if (badges.length > 0 && latest) badges.push(`核验于 ${latest.slice(0, 10)}`)
+  if (badges.length === 0) return ['核验待复核']
+  return badges.slice(0, 3)
+}

@@ -158,7 +158,9 @@ export async function verifyMigrationLedger(
     const expected = expectedMigrationChecksum(m);
     const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version] ?? null;
     const historicalHash = Boolean(m.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
-    if (row.checksum !== expected && row.checksum !== legacy && !historicalHash) {
+    // legacy 串已全部写回静态 checksum（同值），不再单独放行：否则改静态串时
+    // 台账旧值恒等于 legacy，白名单会把篡改/误改一并豁免，检测失效。
+    if (row.checksum !== expected && !historicalHash) {
       mismatches.push({ version: row.version, stored: row.checksum, expected, legacy });
     }
   }
@@ -805,9 +807,8 @@ export async function runVersionedMigrations(
     const preliminaryLedger = await getMigrationLedger(db);
     const needsLegacyUpgrade = preliminaryLedger.some((row) => {
       const migration = migrationsToRun.find((m) => m.version === row.version);
-      const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
       const historicalHash = Boolean(migration?.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
-      return Boolean(migration && (row.checksum === legacy || historicalHash) && row.checksum !== expectedMigrationChecksum(migration));
+      return Boolean(migration && historicalHash && row.checksum !== expectedMigrationChecksum(migration));
     });
     if (needsLegacyUpgrade) {
       await withMigrationTransaction(db, async (txDb) => {
@@ -815,11 +816,10 @@ export async function runVersionedMigrations(
         const ledger = await getMigrationLedger(tx);
         for (const row of ledger) {
           const migration = migrationsToRun.find((m) => m.version === row.version);
-          const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
-          const historicalHash = Boolean(migration?.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
-          if (!migration || (row.checksum !== legacy && !historicalHash)) continue;
+              const historicalHash = Boolean(migration?.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
+          if (!migration || !historicalHash) continue;
           const expected = expectedMigrationChecksum(migration);
-          if (expected === legacy) continue;
+          if (row.checksum === expected) continue; // 静态串与 LEGACY 同值时历史 hash 仍须升级，不能跳过
           if (tx.dialect === "pg" && tx.pg) {
             await tx.pg.query(
               "UPDATE _schema_migrations SET checksum = $1 WHERE version = $2 AND checksum = $3",

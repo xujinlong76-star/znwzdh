@@ -27,6 +27,7 @@ import {
   type SiteDecision,
 } from '@/lib/site-decision'
 import type { HubSite } from '@/lib/navhub-api/types'
+import { buildFactReportDetail } from '@/lib/site-report'
 
 function KitCell({
   icon,
@@ -72,12 +73,15 @@ export function SiteDecisionKit({
   decision,
   categoryTitle,
   alternatives,
+  onReportFact,
 }: {
   site: HubSite
   decision: SiteDecision | null
   categoryTitle: string | null
   /** 真实替代关系（relations 的 alternative），无则空数组 */
   alternatives: Array<{ title: string; href: string | null }>
+  /** 核验事实纠错入口：传入预填详情，由详情页打开既有纠错弹窗；不传则不渲染 */
+  onReportFact?: (detail: string) => void
 }) {
   const cspNonce = useCspNonce()
   const pricing = pricingDisplay(decision?.pricing ?? null)
@@ -254,6 +258,24 @@ export function SiteDecisionKit({
                     </>
                   ) : null}
                   {row.note ? <span className="text-muted-foreground">（{row.note}）</span> : null}
+                  {onReportFact ? (
+                    <button
+                      type="button"
+                      className="ml-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                      aria-label={`报告${row.label}信息有误`}
+                      onClick={() =>
+                        onReportFact(
+                          buildFactReportDetail({
+                            label: row.label,
+                            valueText: row.valueText,
+                            verifiedAt: row.verifiedAt,
+                          }),
+                        )
+                      }
+                    >
+                      纠错
+                    </button>
+                  ) : null}
                 </dd>
               </div>
             ))}

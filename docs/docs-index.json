@@ -4,7 +4,7 @@
   "generatedAt": "2026-12-16T11:47:42.198Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 197,
+    "docsMdDisk": 198,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -1077,6 +1077,12 @@
     },
     {
       "path": "strategy/strategy-dev-round-12.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-13.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

@@ -30,6 +30,9 @@ beforeAll(async () => {
     fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubTest/0.1" },
     corsOrigins: ["*"],
   });
+  // 确定性公网 DNS 金丝雀：CI fake-IP DNS 可能把 example.com 解析到 198.18/15，
+  // 生产巡检必须 fail-closed；本测试只验证本地 127.0.0.1 的 SSRF 拦截与任务结算。
+  config.fetch.dnsResolver = { lookup: async () => [{ address: "8.8.8.8" }] };
   ctx = await createContext(config);
 });
 

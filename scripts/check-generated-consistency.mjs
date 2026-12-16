@@ -30,14 +30,18 @@
  *      docs/CODEBASE_FILE_INDEX.md（自引用会让 --check 永不稳定），
  *      但 section total 与合计 total 仍把它计入（git ls-files 有它）。
  *
- * 用法：node scripts/check-generated-consistency.mjs
+ * 用法：node scripts/check-generated-consistency.mjs [--root <dir>]
+ *   --root 仅供测试夹具只读驱动；生产/门禁不传，走仓库根。
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const DEFAULT_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+// --root <dir>：只读校验指定夹具根目录（测试用）；默认仍为仓库根，CLI 行为不变。
+const rootArg = process.argv.indexOf("--root");
+const ROOT = rootArg >= 0 ? resolve(process.argv[rootArg + 1] ?? ".") : DEFAULT_ROOT;
 const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mjs)$/;
 
 const problems = [];
@@ -75,7 +79,8 @@ if (!totalMatch) {
   const [, total, listedN, binaryN] = totalMatch.map(Number);
   check("FILE_INDEX 合计 total == listed + binary + 1（+1 是 FILE_INDEX 自身，见头注释）", [total, listedN + binaryN + 1]);
   check("FILE_INDEX 合计 listed == 逐条列出行数", [listedN, listed.length]);
-  try {
+  // --root 夹具模式跳过 git 交叉比对（夹具无法造真实 tracked 文件；与无 git 环境同口径，不假红）。
+  if (rootArg < 0) try {
     const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })
       .split("\n")
       .filter(Boolean).length;

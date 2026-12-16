@@ -965,6 +965,8 @@ export function SiteDetailView({
             .map((r) => ({
               title: r.targetTitle,
               href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
+              note: r.note ?? null,
+              toolFacts: r.targetToolFacts ?? null,
             }))}
           onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
 

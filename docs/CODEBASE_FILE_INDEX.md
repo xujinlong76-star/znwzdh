@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 222 | 214 | 7 |
+| `docs` | 223 | 215 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 380 | 379 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11958** | **5290** | **6667** |
+| **合计** | **11959** | **5291** | **6667** |
 
 ## `根级文件`
 
@@ -284,7 +284,7 @@
 | `apps/api/src/routes/public-pages.ts` | 245 |
 | `apps/api/src/routes/rank.ts` | 185 |
 | `apps/api/src/routes/recipes.ts` | 1200 |
-| `apps/api/src/routes/relations.ts` | 94 |
+| `apps/api/src/routes/relations.ts` | 100 |
 | `apps/api/src/routes/scene-reviews.ts` | 49 |
 | `apps/api/src/routes/scenes.ts` | 232 |
 | `apps/api/src/routes/screenshots.ts` | 144 |
@@ -2379,8 +2379,8 @@
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 1997 |
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 414 |
-| `apps/web-overlay/src/components/site-decision-kit.tsx` | 326 |
-| `apps/web-overlay/src/components/site-detail-view.tsx` | 1775 |
+| `apps/web-overlay/src/components/site-decision-kit.tsx` | 370 |
+| `apps/web-overlay/src/components/site-detail-view.tsx` | 1777 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 51 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 2021 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 664 |
@@ -2754,7 +2754,7 @@
 | `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 922 |
 | `apps/web-overlay/src/lib/navhub-api/search.ts` | 383 |
 | `apps/web-overlay/src/lib/navhub-api/similar.ts` | 242 |
-| `apps/web-overlay/src/lib/navhub-api/types.ts` | 287 |
+| `apps/web-overlay/src/lib/navhub-api/types.ts` | 290 |
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
 | `apps/web-overlay/src/lib/navhub-api/workspaces.ts` | 183 |
 | `apps/web-overlay/src/lib/navigation-catalog-paths.ts` | 20 |
@@ -2895,7 +2895,7 @@
 | `apps/web-overlay/src/lib/similar-helpers.ts` | 189 |
 | `apps/web-overlay/src/lib/site-assets.ts` | 291 |
 | `apps/web-overlay/src/lib/site-config-source.ts` | 35 |
-| `apps/web-overlay/src/lib/site-decision.ts` | 397 |
+| `apps/web-overlay/src/lib/site-decision.ts` | 464 |
 | `apps/web-overlay/src/lib/site-facets.ts` | 82 |
 | `apps/web-overlay/src/lib/site-health.ts` | 341 |
 | `apps/web-overlay/src/lib/site-ping.ts` | 93 |
@@ -3622,7 +3622,7 @@
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 464 |
-| `apps/web-overlay/test/site-decision-kit.test.ts` | 290 |
+| `apps/web-overlay/test/site-decision-kit.test.ts` | 331 |
 | `apps/web-overlay/test/site-description.test.ts` | 206 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
 | `apps/web-overlay/test/site-detail-performance.test.ts` | 75 |
@@ -4275,7 +4275,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1556 |
+| `docs/docs-index.json` | 1562 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |
@@ -4323,9 +4323,9 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
-| `docs/strategy/competitor-learning-ledger.md` | 213 |
+| `docs/strategy/competitor-learning-ledger.md` | 222 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
-| `docs/strategy/seo-keyword-opportunities.md` | 51 |
+| `docs/strategy/seo-keyword-opportunities.md` | 52 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
@@ -4336,6 +4336,7 @@
 | `docs/strategy/strategy-dev-round-16.md` | 31 |
 | `docs/strategy/strategy-dev-round-17.md` | 31 |
 | `docs/strategy/strategy-dev-round-18.md` | 31 |
+| `docs/strategy/strategy-dev-round-19.md` | 33 |
 | `docs/strategy/strategy-dev-round-2.md` | 38 |
 | `docs/strategy/strategy-dev-round-3.md` | 38 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |

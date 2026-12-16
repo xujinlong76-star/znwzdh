@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  buildAlternativeDirectAnswer,
   buildDecisionFaq,
   buildSuitabilityLine,
   computeCategoryRanks,
@@ -286,5 +287,45 @@ describe('popularityDisplay 全网知名度文案（战略轮次14）', () => {
     expect(none!.sub).toContain('数据已过期')
     expect(popularityDisplay(null)).toBeNull()
     expect(popularityDisplay(undefined)).toBeNull()
+  })
+})
+
+describe('buildAlternativeDirectAnswer 平替直答双核验硬门（战略轮次19）', () => {
+  const mk = (fields: Array<Record<string, unknown>>): SiteToolFacts => ({
+    level: 'basic',
+    fields: fields.map((f) => ({
+      field: 'freeQuota', status: 'verified', value: '每日免费积分',
+      verifiedAt: '2026-12-17', sourceUrl: 'https://example.com', note: null, stale: false, ...f,
+    })) as SiteToolFacts['fields'],
+  })
+  const own = mk([{ field: 'cnAvailability', value: 'direct' }])
+  const altFacts = mk([
+    {},
+    { field: 'cnAvailability', value: 'direct' },
+    { field: 'commercialUse', value: 'paid_only' },
+  ])
+  it('双边核验合格才给首选+次选，理由只拼已核验字段', () => {
+    const ans = buildAlternativeDirectAnswer({
+      title: '原工具', ownFacts: own,
+      alternatives: [
+        { title: '平替甲', href: '/site/a', toolFacts: altFacts },
+        { title: '平替乙', href: '/site/b', toolFacts: altFacts },
+      ],
+    })
+    expect(ans!.topTitle).toBe('平替甲')
+    expect(ans!.reasons.join()).toContain('国内可直连')
+    expect(ans!.notFor).toContain('只用免费档且需要商用')
+    expect(ans!.runnersUp).toEqual([{ title: '平替乙', href: '/site/b' }])
+    expect(ans!.basis).toContain('与付费/联盟无关')
+  })
+  it('本站未核验或平替字段不齐/过期一律回 null，不下首选结论', () => {
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: null,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: altFacts }] })).toBeNull()
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: own,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: mk([{ field: 'cnAvailability', value: 'direct' }]) }] })).toBeNull()
+    const stale = mk([{}, { field: 'cnAvailability', value: 'direct', stale: true },
+      { field: 'commercialUse', value: 'allowed' }])
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: own,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: stale }] })).toBeNull()
   })
 })

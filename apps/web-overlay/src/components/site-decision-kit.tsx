@@ -17,6 +17,7 @@ import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
+  buildAlternativeDirectAnswer,
   buildDecisionFaq,
   buildSuitabilityLine,
   platformLabelsOf,
@@ -25,6 +26,7 @@ import {
   rankDisplay,
   toolFactRows,
   trendDisplay,
+  type AlternativeCandidate,
   type SiteDecision,
 } from '@/lib/site-decision'
 import type { HubSite } from '@/lib/navhub-api/types'
@@ -80,7 +82,7 @@ export function SiteDecisionKit({
   decision: SiteDecision | null
   categoryTitle: string | null
   /** 真实替代关系（relations 的 alternative），无则空数组 */
-  alternatives: Array<{ title: string; href: string | null }>
+  alternatives: AlternativeCandidate[]
   /** 核验事实纠错入口：传入预填详情，由详情页打开既有纠错弹窗；不传则不渲染 */
   onReportFact?: (detail: string) => void
 }) {
@@ -109,6 +111,11 @@ export function SiteDecisionKit({
   const factRows = toolFactRows(decision?.toolFacts)
   const popularity = popularityDisplay(decision?.popularity)
   const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
+  const directAnswer = buildAlternativeDirectAnswer({
+    title: site.title,
+    ownFacts: decision?.toolFacts,
+    alternatives,
+  })
   const faq = decision
     ? buildDecisionFaq(decision, {
         title: site.title,
@@ -183,6 +190,43 @@ export function SiteDecisionKit({
           <span className="text-[11px] text-muted-foreground">全网知名度</span>
           <span className="text-sm font-medium text-foreground">{popularity.value}</span>
           <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+        </div>
+      )}
+
+      {directAnswer && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">
+            {site.title} 的首选平替：
+            {directAnswer.topHref ? (
+              <a href={safeHref(directAnswer.topHref)} className="text-primary hover:underline">
+                {directAnswer.topTitle}
+              </a>
+            ) : (
+              directAnswer.topTitle
+            )}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-foreground">
+            {directAnswer.reasons.join('；')}。{directAnswer.notFor}。
+          </p>
+          {directAnswer.runnersUp.length > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              次选：
+              {directAnswer.runnersUp.map((r, i) => (
+                <span key={r.title}>
+                  {i > 0 ? '、' : ''}
+                  {r.href ? (
+                    <a href={safeHref(r.href)} className="text-primary hover:underline">{r.title}</a>
+                  ) : (
+                    r.title
+                  )}
+                </span>
+              ))}
+            </p>
+          )}
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {directAnswer.basis}
+            {directAnswer.verifiedAt ? `核验于 ${directAnswer.verifiedAt}，据官网。` : ''}
+          </p>
         </div>
       )}
 

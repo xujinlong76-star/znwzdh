@@ -26,11 +26,13 @@ let noSignalSite: string;
 let pendingId: string;
 
 interface BatchSignal {
-  pricing: { value: string; label: string } | null;
+  pricing: { value: string; label: string; verifiedAt: number | null; basis: string } | null;
   categoryRank: { rank: number; total: number; percentile: number | null } | null;
   health: {
     ok: boolean | null;
     lastCheckedAt: number | null;
+    checkedAgeMs: number | null;
+    freshness: "fresh" | "stale" | "unchecked";
     checks: number;
     okRate: number | null;
     trend: "stable" | "flaky" | "down" | null;
@@ -122,12 +124,13 @@ describe("POST /api/sites/decision-batch", () => {
     expect(res.statusCode).toBe(200);
     const body = res.json() as { signals: Record<string, BatchSignal> };
     const first = body.signals[bigCatFirst];
-    expect(first.pricing).toEqual({ value: "freemium", label: "免费增值" });
+    expect(first.pricing).toEqual({ value: "freemium", label: "免费增值", verifiedAt: null, basis: "site_facet" });
     expect(first.categoryRank).toEqual({ rank: 1, total: 12, percentile: 91.7 });
     expect(first.health.ok).toBe(true);
     expect(first.health.checks).toBe(10);
     expect(first.health.okRate).toBeCloseTo(0.9, 5);
     expect(first.health.trend).toBe("stable");
+    expect(first.health.freshness).toBe("fresh");
     const last = body.signals[bigCatLast];
     expect(last.categoryRank).toEqual({ rank: 12, total: 12, percentile: 0 });
     expect(last.pricing).toBeNull();
@@ -137,13 +140,15 @@ describe("POST /api/sites/decision-batch", () => {
     const res = await batch([smallCatSite, noSignalSite]);
     expect(res.statusCode).toBe(200);
     const body = res.json() as { signals: Record<string, BatchSignal> };
-    expect(body.signals[smallCatSite].pricing).toEqual({ value: "paid", label: "商业付费" });
+    expect(body.signals[smallCatSite].pricing).toEqual({ value: "paid", label: "商业付费", verifiedAt: null, basis: "site_facet" });
     expect(body.signals[smallCatSite].categoryRank).toEqual({ rank: 1, total: 3, percentile: null });
     expect(body.signals[smallCatSite].health.checks).toBe(1);
     expect(body.signals[smallCatSite].health.trend).toBeNull();
     const none = body.signals[noSignalSite];
     expect(none.pricing).toBeNull();
     expect(none.health.ok).toBeNull();
+    expect(none.health.freshness).toBe("unchecked");
+    expect(none.health.checkedAgeMs).toBeNull();
     expect(none.health.checks).toBe(0);
     expect(none.health.trend).toBeNull();
   });

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T03:39:20.000Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 201 | 193 | 7 |
+| `docs` | 204 | 196 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 218 | 218 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 262 | 262 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11910** | **5242** | **6667** |
+| **合计** | **11913** | **5245** | **6667** |
 
 ## `根级文件`
 
@@ -340,7 +340,7 @@
 | `apps/api/src/seed-retirements.ts` | 171 |
 | `apps/api/src/seed.ts` | 697 |
 | `apps/api/src/server.ts` | 1274 |
-| `apps/api/src/site-decision.ts` | 165 |
+| `apps/api/src/site-decision.ts` | 210 |
 | `apps/api/src/site-probe.ts` | 271 |
 | `apps/api/src/stats-cache.ts` | 190 |
 | `apps/api/src/storage.ts` | 1909 |
@@ -679,8 +679,8 @@
 | `apps/api/test/site-attachment-guard.test.ts` | 152 |
 | `apps/api/test/site-batch-dedupe.test.ts` | 110 |
 | `apps/api/test/site-config-brand-assets.test.ts` | 70 |
-| `apps/api/test/site-decision-batch.test.ts` | 184 |
-| `apps/api/test/site-decision.test.ts` | 170 |
+| `apps/api/test/site-decision-batch.test.ts` | 189 |
+| `apps/api/test/site-decision.test.ts` | 189 |
 | `apps/api/test/site-duplicates.test.ts` | 240 |
 | `apps/api/test/site-health-history.test.ts` | 100 |
 | `apps/api/test/site-pack-registry.test.ts` | 186 |
@@ -4310,6 +4310,9 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
+| `docs/strategy/competitor-learning-ledger.md` | 62 |
+| `docs/strategy/seo-keyword-opportunities.md` | 23 |
+| `docs/strategy/strategy-dev-round-4.md` | 40 |
 | `docs/upgrade-roadmap.html` | 183 |
 | `docs/wiki/01-architecture.md` | 249 |
 | `docs/wiki/02-api.md` | 563 |

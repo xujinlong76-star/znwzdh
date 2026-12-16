@@ -442,6 +442,43 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     chineseSupport: { value: "简体中文（App Store 语言栏含简体中文和英语，官网与协议为中文）", status: "verified", sourceUrl: "https://aigc.baidu.com", sourceType: "official_product", verifiedAt: "2026-12-17" },
     watermarkExport: pending("所查官网与协议未声明导出水印规则"),
   },
+  // —— 轮次18扩容第四批·国产API/剪辑组（2026-12-17 官网核验）：24→27 条。
+  // API 按次/按秒计费与 startingPrice 周期枚举（month/year/one_time）冲突，
+  // 起步价降 pending 并在 pricingModel 写明单价口径，不把按次价冒充月价。
+  // ElevenLabs 官网抓取被拦截、零字段可入，本批不入、不以第三方填充。
+  {
+    key: "bigmodel.cn",
+    name: "智谱清影（智谱AI开放平台）",
+    pricingModel: { value: "API按量计费、视频按次：CogVideoX-2 0.5元/次、CogVideoX-3 1元/次", status: "verified", sourceUrl: "https://docs.bigmodel.cn/cn/guide/start/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    freeQuota: { value: "CogVideoX-Flash 视频生成免费；额度上限/并发官网定价页未公布", status: "verified", sourceUrl: "https://docs.bigmodel.cn/cn/guide/start/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    startingPrice: pending("API按次计费（最低0.5元/次）与月/年/买断周期枚举冲突，不冒充订阅起步价；单价见 pricingModel"),
+    cnAvailability: { value: "direct", status: "verified", sourceUrl: "https://docs.bigmodel.cn/cn/terms/user-agreement", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "协议主体为北京智谱华章科技股份有限公司、国内站 bigmodel.cn；大陆以外可用范围官网未公布" },
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://docs.bigmodel.cn/cn/terms/user-agreement", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "非付费功能仅限非商业个人研究学习，付费功能支付对价后按授权商用；免费 CogVideoX-Flash 生成不可商用。据协议原文、以原文为准" },
+    chineseSupport: { value: "官网文档/定价/协议均为中文", status: "verified", sourceUrl: "https://docs.bigmodel.cn/cn/guide/start/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    watermarkExport: pending("所查定价页与协议未声明水印规则"),
+  },
+  {
+    key: "tongyi.aliyun.com",
+    name: "通义万相（百炼API）",
+    pricingModel: { value: "百炼API按量计费、按视频秒数×分辨率：wan2.5-t2v-preview 中国（北京）480P 0.3元/秒、720P 0.6元/秒、1080P 1元/秒（该模型口径，非全系列最低价断言）", status: "verified", sourceUrl: "https://help.aliyun.com/en/model-studio/wan2-5-t2v", sourceType: "official_pricing", verifiedAt: "2026-12-17", note: "消费端 tongyi.aliyun.com/wanxiang 定价未读到，不混用；与国际站 create.wan.video 为不同入口" },
+    freeQuota: { value: "首次开通百炼发放各模型新人免费额度，有效期90天、仅华北2（北京）地域、需实名；当前 Wan 具体免费秒数官网未保证", status: "verified", sourceUrl: "https://help.aliyun.com/zh/model-studio/new-free-quota", sourceType: "official_help", verifiedAt: "2026-12-17" },
+    startingPrice: pending("API按秒计费与月/年/买断周期枚举冲突，不冒充订阅起步价；单价见 pricingModel"),
+    cnAvailability: { value: "direct", status: "verified", sourceUrl: "https://help.aliyun.com/en/model-studio/wan2-5-t2v", sourceType: "official_pricing", verifiedAt: "2026-12-17", note: "官网点名 China (Beijing) 地域定价；其他地区口径未核" },
+    commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://terms.alicdn.com/legal-agreement/terms/common_platform_service/20230728213935489/20230728213935489.html", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "合成内容知识产权归用户，对外商业化须自担评估并确保输入输出合法；禁转售模型或用输出训练竞品。据协议原文、以原文为准" },
+    chineseSupport: { value: "官网中文帮助页（百炼免费额度页）", status: "verified", sourceUrl: "https://help.aliyun.com/zh/model-studio/new-free-quota", sourceType: "official_help", verifiedAt: "2026-12-17" },
+    watermarkExport: pending("所查官网页未声明导出水印；协议对用户发布非真实信息的标识义务不等于平台水印，不混"),
+  },
+  {
+    key: "capcut.cn",
+    name: "剪映（国内版）",
+    pricingModel: { value: "免费基础+会员订阅（VIP/SVIP/AI Ultra，连续包月/包年）+云盘包+积分；具体收费以购买界面标价为准", status: "verified", sourceUrl: "https://www.capcut.cn/", sourceType: "official_product", verifiedAt: "2026-12-17", note: "证据为国内版官网与会员协议；与 CapCut 国际版 capcut.com 为不同条目，不合并" },
+    freeQuota: { value: "普通账号有免费云空间，容量以产品界面公示为准；免费AI额度官网未公布", status: "verified", sourceUrl: "https://www.capcut.cn/", sourceType: "official_product", verifiedAt: "2026-12-17" },
+    startingPrice: pending("官网未公布会员金额、协议称以购买界面标价为准，不以第三方价格填充，待客户端购买页实测"),
+    cnAvailability: { value: "direct", status: "verified", sourceUrl: "https://www.capcut.cn/", sourceType: "official_product", verifiedAt: "2026-12-17", note: "素材许可限中国大陆地区合法使用、主体为深圳市脸萌科技有限公司；大陆以外官网未公布" },
+    commercialUse: { value: "separate_license", status: "verified", sourceUrl: "https://sf1-cdn-tos.douyinstatic.com/obj/ies-hotsoon-draft/vco/f72e9cd9-cc19-4db7-ba74-0794833ce854.html", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "未标记素材仅个人非商业，带商业/商用标记素材才授有限商业用途，混合使用按最小授权。据素材许可原文、以原文为准" },
+    chineseSupport: { value: "中文官网", status: "verified", sourceUrl: "https://www.capcut.cn/", sourceType: "official_product", verifiedAt: "2026-12-17" },
+    watermarkExport: pending("所查官网与协议未声明导出水印规则，第三方说法冲突不采信"),
+  },
 ];
 
 export function findCuratedToolFacts(key: string): ToolFactRecord | null {

@@ -34,7 +34,7 @@ afterAll(() => {
 });
 
 describe("热榜源注册表", () => {
-  it("七个主流源全部登记，六个可采集、一个如实登记未覆盖", () => {
+  it("八个主流源全部登记，七个可采集、一个如实登记未覆盖", () => {
     expect(HOTLIST_SOURCES.map((s) => s.id)).toEqual([
       "weibo",
       "baidu",
@@ -42,6 +42,7 @@ describe("热榜源注册表", () => {
       "douyin",
       "bilibili",
       "zhihu",
+      "stackoverflow",
       "kuaishou",
     ]);
     for (const def of HOTLIST_SOURCES) {

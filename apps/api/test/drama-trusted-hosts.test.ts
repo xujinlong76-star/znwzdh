@@ -8,7 +8,7 @@
  * /api/drama/rankings 与 /api/drama/calendar 恒为空。
  *
  * 本文件钉死（先红后绿：修复前两主机不在集合内）：
- *  1. 白名单恰为 8 个精确主机（六热榜源 + 两短剧源），无后缀/通配放宽；
+ *  1. 白名单恰为 9 个精确主机（七热榜源 + 两短剧源），无后缀/通配放宽；
  *  2. 短剧全部取数 URL 的主机（代码常量 + featured.json 的综艺迷检查 URL）
  *     都在白名单内——源站换域名时这里先红，不会再静默空快照；
  *  3. defineTrustedHosts 品牌路径上两主机 isTrustedHost 为真、近似主机为假；
@@ -58,7 +58,7 @@ afterAll(async () => {
 });
 
 describe("白名单含两短剧主机且只放宽精确主机", () => {
-  it("恰为 8 个精确主机：六热榜源 + www.soduanju.com + www.zongyimi.com", () => {
+  it("恰为 9 个精确主机：七热榜源 + www.soduanju.com + www.zongyimi.com", () => {
     expect([...HOTLIST_TRUSTED_HOSTS].sort()).toEqual(
       [
         "weibo.com",
@@ -67,6 +67,7 @@ describe("白名单含两短剧主机且只放宽精确主机", () => {
         "www.douyin.com",
         "api.bilibili.com",
         "developer.zhihu.com",
+        "api.stackexchange.com",
         "www.soduanju.com",
         "www.zongyimi.com",
       ].sort(),

@@ -309,7 +309,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // 误判无小网格对、回落 src=0 的 175 卡直属组，随后每轮重拖都找不到
     // 可抓源卡（grabbed=false 五轮耗尽，2026-12-13 本地 repeat 实证
     // 3/6 同此模式、CI 分片 2/4 本例 flaky 同面）。轮询等小网格对出现
-    // 再选；30s 仍无才回落旧口径，断言面不变。
+    // 再选；30s 仍无则明确失败，不再回落到可能属于同一容器的网格。
     let pair: { src: number; tgt: number; sourceContainerId: string; targetContainerId: string } | null = null
     await expect
       .poll(
@@ -389,6 +389,9 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     }, srcIdx)
     const sourceCountBefore = await sourceCards.count()
     const targetCountBefore = await targetCards.count()
+    console.log(
+      `[diy-cross-category] selected sourceContainerId=${pair!.sourceContainerId} targetContainerId=${pair!.targetContainerId} movedId=${movedId} sourceCount=${sourceCountBefore} targetCount=${targetCountBefore}`,
+    )
 
     let sourceById = sourceGrid.locator(`[data-diy-draggable="${movedId}"]`)
     // 先全页揭示并等布局完全稳定：渐进渲染在量测后继续补段会让卡片整体漂移，
@@ -567,6 +570,9 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     expect(sourceIdsAfter).not.toContain(movedId)
     expect(targetIdsAfter).toContain(movedId)
     expect(targetIdsAfter.indexOf(movedId!)).toBeLessThanOrEqual(2)
+    console.log(
+      `[diy-cross-category] verified sourceContainsMovedId=false targetContainsMovedId=true targetIndex=${targetIdsAfter.indexOf(movedId!)} sourceAfter=${sourceIdsAfter.length} targetAfter=${targetIdsAfter.length}`,
+    )
     expect(sourceCountBefore).toBeGreaterThan(0)
     expect(targetCountBefore).toBeGreaterThan(0)
   })

@@ -743,6 +743,22 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     }
   });
 
+  it("精确匹配当前运行时历史内容哈希时只升级一次为静态 checksum", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
+      const historical = computeMigrationChecksum(mig.name, mig.up.toString());
+      fresh.sqlite!.prepare("UPDATE _schema_migrations SET checksum = ? WHERE version = ?").run(historical, mig.version);
+      const res = await runVersionedMigrations(fresh, { migrations: [mig] });
+      expect(res.applied).toEqual([]);
+      expect(res.skipped).toEqual([mig.version]);
+      const upgraded = (await getMigrationLedger(fresh)).find((r) => r.version === mig.version);
+      expect(upgraded?.checksum).toBe(mig.checksum);
+    } finally {
+      await fresh.close();
+    }
+  });
+
   it("未知的 16 位 hex 不因格式正确而获得历史豁免", async () => {
     const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
     try {

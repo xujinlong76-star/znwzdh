@@ -4323,14 +4323,15 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
-| `docs/strategy/competitor-learning-ledger.md` | 160 |
+| `docs/strategy/competitor-learning-ledger.md` | 168 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
-| `docs/strategy/seo-keyword-opportunities.md` | 46 |
+| `docs/strategy/seo-keyword-opportunities.md` | 47 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
 | `docs/strategy/strategy-dev-round-12.md` | 32 |
 | `docs/strategy/strategy-dev-round-13.md` | 33 |
+| `docs/strategy/strategy-dev-round-14.md` | 32 |
 | `docs/strategy/strategy-dev-round-2.md` | 38 |
 | `docs/strategy/strategy-dev-round-3.md` | 38 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |

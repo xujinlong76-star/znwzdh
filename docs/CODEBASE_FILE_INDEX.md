@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 217 | 209 | 7 |
+| `docs` | 218 | 210 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 380 | 379 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11953** | **5285** | **6667** |
+| **合计** | **11954** | **5286** | **6667** |
 
 ## `根级文件`
 
@@ -4275,7 +4275,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1526 |
+| `docs/docs-index.json` | 1532 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |

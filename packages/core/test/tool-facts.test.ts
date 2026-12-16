@@ -47,8 +47,10 @@ describe("tool-facts 信封校验", () => {
     expect(findCuratedToolFacts("pixverse.ai")!.startingPrice.status).toBe("pending");
     expect(findCuratedToolFacts("pixverse.ai")!.freeQuota.status).toBe("pending");
     expect(findCuratedToolFacts("klingai.com")!.freeQuota.status).toBe("pending");
-    for (const k of ["tongyi.aliyun.com", "chatglm.cn", "hailuoai.video"])
+    for (const k of ["tongyi.aliyun.com", "chatglm.cn"])
       expect(findCuratedToolFacts(k), k).toBeNull();
+    // 轮次16：海螺国际站条款原文核验后入表，中文支持仍 pending 不推断
+    expect(findCuratedToolFacts("hailuoai.video")!.chineseSupport.status).toBe("pending");
   });
 
   it("verified 缺 sourceUrl/verifiedAt 被拒", () => {

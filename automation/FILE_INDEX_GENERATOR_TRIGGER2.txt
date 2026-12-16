@@ -1,0 +1,1 @@
+Temporary trigger for the one-time index generation job; removed from the generator's git index before scanning.

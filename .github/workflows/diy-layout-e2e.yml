@@ -116,7 +116,7 @@ jobs:
             GREP_ARGS="--grep=$PHASE_FILTER"
           fi
 
-          pnpm exec playwright test e2e/diy-layout.spec.ts \
+          pnpm exec playwright test e2e/diy-layout.spec.ts e2e/diy-phase1-upgrade.spec.ts \
             --project="${{ matrix.project }}" \
             ${GREP_ARGS:+"$GREP_ARGS"}
 

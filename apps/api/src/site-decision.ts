@@ -17,8 +17,22 @@
  *    核验日期，verifiedAt 明示 null、basis 明示来源，不冒充已核验。
  *  - 截图：screenshotKey 原样透传（当前无采集写入，绝大多数为 null，
  *    前端走「图标 + 暂无截图」真实占位）。
+ *  - 核验事实（战略轮次8）：tool-facts 种子记录按站点 URL 键命中才透传
+ *    逐字段信封（status/来源/核验日期/过期标记）；未命中回 null，
+ *    前端不渲染核验区——无核验记录绝不冒充已核验。pending 字段
+ *    value 恒 null、明示待核验，过期（TTL）标 stale 降级展示。
  */
-import { CONTROLLED_FACETS, type Site } from "@navhub/core";
+import {
+  CONTROLLED_FACETS,
+  TOOL_FACT_FIELDS,
+  findCuratedToolFacts,
+  isToolFactStale,
+  siteDedupeKey,
+  toolVerificationLevel,
+  type Site,
+  type ToolFact,
+  type ToolVerificationLevel,
+} from "@navhub/core";
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -54,6 +68,52 @@ export interface SiteDecision {
   };
   screenshotKey: string | null;
   visitCount: number;
+  /** 逐字段核验事实（tool-facts 种子命中才有）；未命中 null，不冒充已核验 */
+  toolFacts: SiteToolFacts | null;
+}
+
+/** 核验事实单字段透传形：信封原样 + 服务端算好的过期标记 */
+export interface SiteToolFactField {
+  field: string;
+  status: "verified" | "pending" | "unavailable";
+  value: unknown;
+  verifiedAt: string | null;
+  sourceUrl: string | null;
+  note: string | null;
+  /** verified 但超 TTL：展示须降级为「已过期，待复核」 */
+  stale: boolean;
+}
+
+export interface SiteToolFacts {
+  level: ToolVerificationLevel;
+  fields: SiteToolFactField[];
+}
+
+/**
+ * 按站点 URL 命中 tool-facts 种子记录：先试 host+path 全键，
+ * 再试 host 键（种子现为 host 键）。未命中回 null。
+ */
+export function toolFactsOf(site: Pick<Site, "url">, now: Date = new Date()): SiteToolFacts | null {
+  const key = siteDedupeKey(site.url ?? "");
+  if (!key) return null;
+  const host = key.split(/[/?]/)[0] ?? "";
+  const record = findCuratedToolFacts(key) ?? (host && host !== key ? findCuratedToolFacts(host) : null);
+  if (!record) return null;
+  return {
+    level: toolVerificationLevel(record, now),
+    fields: TOOL_FACT_FIELDS.map((field: string) => {
+      const fact = record[field as keyof typeof record] as ToolFact<unknown>;
+      return {
+        field,
+        status: fact.status,
+        value: fact.value ?? null,
+        verifiedAt: fact.verifiedAt ?? null,
+        sourceUrl: fact.sourceUrl ?? null,
+        note: fact.note ?? null,
+        stale: isToolFactStale(field, fact, now),
+      };
+    }),
+  };
 }
 
 const PRICING_LABELS: Record<string, string> = Object.fromEntries(
@@ -171,6 +231,7 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
     },
     screenshotKey: site.screenshotKey ?? null,
     visitCount: typeof site.visitCount === "number" ? site.visitCount : 0,
+    toolFacts: toolFactsOf(site),
   };
 }
 

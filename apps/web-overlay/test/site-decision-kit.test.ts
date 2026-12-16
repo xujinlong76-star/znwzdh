@@ -190,3 +190,41 @@ describe('buildDecisionFaq：答案指回真实字段，缺失就明说', () => 
     expect(none).toHaveLength(3)
   })
 })
+
+describe('toolFactRows 核验事实展示（战略轮次8）', () => {
+  it('verified 给值+日期+来源，pending 明示待核验不填值，枚举翻中文', async () => {
+    const { toolFactRows } = await import('../src/lib/site-decision')
+    const rows = toolFactRows({
+      level: 'basic',
+      fields: [
+        { field: 'startingPrice', status: 'verified', value: { amountMinor: 1500, currency: 'USD', period: 'month', basis: 'Starter 官网展示价' }, verifiedAt: '2026-12-16', sourceUrl: 'https://www.opus.pro/pricing', note: null, stale: false },
+        { field: 'cnAvailability', status: 'pending', value: null, verifiedAt: null, sourceUrl: null, note: '官网未声明可用地区', stale: false },
+        { field: 'commercialUse', status: 'verified', value: 'paid_only', verifiedAt: '2026-12-16', sourceUrl: 'https://www.opus.pro/terms-of-service', note: null, stale: true },
+      ],
+    })
+    expect(rows[0]!.valueText).toContain('USD 15/月 起')
+    expect(rows[0]!.verifiedAt).toBe('2026-12-16')
+    expect(rows[1]!.valueText).toBe('待核验')
+    expect(rows[1]!.verified).toBe(false)
+    expect(rows[2]!.valueText).toBe('付费后可商用')
+    expect(rows[2]!.stale).toBe(true)
+  })
+
+  it('无核验记录回空数组；FAQ 价格答案带已核验起步价与日期', async () => {
+    const { toolFactRows } = await import('../src/lib/site-decision')
+    expect(toolFactRows(null)).toEqual([])
+    expect(toolFactRows(undefined)).toEqual([])
+    const d: SiteDecision = {
+      ...fullDecision,
+      toolFacts: {
+        level: 'basic',
+        fields: [
+          { field: 'startingPrice', status: 'verified', value: { amountMinor: 1900, currency: 'USD', period: 'month', basis: 'Starter 常规价' }, verifiedAt: '2026-12-16', sourceUrl: 'https://www.synthesia.io/pricing', note: null, stale: false },
+        ],
+      },
+    }
+    const faq = buildDecisionFaq(d, { title: '示例站' })
+    expect(faq[0]!.a).toContain('本站已核验（2026-12-16，据官网）')
+    expect(faq[0]!.a).toContain('USD 19/月 起')
+  })
+})

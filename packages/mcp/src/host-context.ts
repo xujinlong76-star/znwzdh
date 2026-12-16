@@ -14,7 +14,8 @@ import type { SearchEngine } from "@navhub/store";
 import type { VectorStore } from "@navhub/store";
 import type { PluginOps } from "@navhub/store";
 import type { EmbeddingService } from "@navhub/ai";
-import type { ResolvedLlm, McpHostConfig } from "@navhub/core";
+import type { ResolvedLlm, LlmConfig as McpLlmConfig, McpHostConfig } from "@navhub/core";
+import type { ChatOptions, ChatResult } from "@navhub/ai";
 
 /**
  * 配置面与插件索引操作**不再在本文件声明**（评审 P2-3）：
@@ -39,6 +40,16 @@ export interface McpHostContext {
   // 类型 = @navhub/store 的 PluginOps：与 REST 通道同一份声明，不再手工对拷。
   pluginOps?: PluginOps;
 
-  // 可选能力：LLM 解析（由应用层注入）
+  /**
+   * 可选能力：LLM 解析（apps/api createContext 装配；不注入时 create_site 富化永远启发式）。
+   */
   resolveLlm?: (identity?: string | null) => Promise<ResolvedLlm>;
+  /**
+   * 可选能力：富化调用网关（走统一 callLlm：备用池 / 配额 / 用量记账 / 响应缓存 / 熔断）。
+   * 不注入时 enrichUrl 直连 chatCompletion，绕过这些治理层。
+   */
+  enrichLlmCall?: (
+    resolved: ResolvedLlm,
+    identity?: string | null,
+  ) => (provider: McpLlmConfig, opts: ChatOptions) => Promise<ChatResult>;
 }

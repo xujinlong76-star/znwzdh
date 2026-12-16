@@ -8,11 +8,11 @@
     },
     "apps/web-overlay/src": {
       "files": 1252,
-      "lines": 314623
+      "lines": 314690
     },
     "packages/core/src": {
       "files": 123,
-      "lines": 31540
+      "lines": 31542
     },
     "packages/store/src": {
       "files": 116,
@@ -58,6 +58,6 @@
     "steps": 155,
     "lines": 1499
   },
-  "docsMd": 205,
+  "docsMd": 206,
   "node": "v24.22.1"
 }

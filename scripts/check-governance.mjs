@@ -19,6 +19,7 @@
  *   - check-web-config-parity.mjs 两份前端配置 sha256 一致（1-2）
  *   - check-csp-headers.mjs       CSP 双档位契约，无需 Docker（2-1）
  *   - check-pr-test-evidence.mjs PR 正文含测试证据（F13；只在 PR 上下文判，本地跳过）
+ *   - check-generated-not-in-pr.mjs PR 阶段禁带文档生成物（状态快照型生成物进 PR diff 必致并行冲突；只在 PR 上下文判，本地跳过）
  *
  * 退出码：任一子门禁非 0 即 1；清单缺失/形状非法由子门禁给 2。
  */
@@ -51,6 +52,10 @@ const GATES = [
   // （GITHUB_EVENT_PATH 的 pull_request.body 或 NAVHUB_PR_BODY），本地与
   // main 推送时跳过，不锁死合并。
   { name: "PR 正文测试证据", script: "scripts/check-pr-test-evidence.mjs" },
+  // 2026-12-16：PR 阶段禁带 docs/CODEBASE_FILE_INDEX.md / docs/docs-index.json / docs/metrics.json。
+  // 三份状态快照型生成物进了 PR 必与并行 PR 冲突（21cbd6c3f 实测 3 份全 CONFLICT）；
+  // 只在 PR 上下文判（NAVHUB_PR_FILES 或 GITHUB_EVENT_PATH 的 pull_request），本地/main 推送跳过。
+  { name: "PR 不带文档生成物", script: "scripts/check-generated-not-in-pr.mjs" },
 ];
 let failed = 0;
 for (const g of GATES) {

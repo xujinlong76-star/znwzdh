@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-16T07:30:40.267Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T09:15:10.720Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -341,7 +341,7 @@
 | `apps/api/src/seed-main.ts` | 18 |
 | `apps/api/src/seed-plugins.ts` | 36 |
 | `apps/api/src/seed-retirements.ts` | 171 |
-| `apps/api/src/seed.ts` | 697 |
+| `apps/api/src/seed.ts` | 698 |
 | `apps/api/src/server.ts` | 1274 |
 | `apps/api/src/site-decision.ts` | 210 |
 | `apps/api/src/site-probe.ts` | 271 |
@@ -617,7 +617,7 @@
 | `apps/api/test/plugin-url-health.test.ts` | 295 |
 | `apps/api/test/plugins-api.test.ts` | 1150 |
 | `apps/api/test/plugins-search.test.ts` | 248 |
-| `apps/api/test/popularity-seed-e2e.test.ts` | 95 |
+| `apps/api/test/popularity-seed-e2e.test.ts` | 99 |
 | `apps/api/test/price-api.test.ts` | 698 |
 | `apps/api/test/public-pages-api.test.ts` | 276 |
 | `apps/api/test/rank-recompute-audit-log.test.ts` | 58 |
@@ -4830,7 +4830,7 @@
 | `packages/store/src/repository/plugin-helpers.ts` | 74 |
 | `packages/store/src/repository/plugin-taps.ts` | 378 |
 | `packages/store/src/repository/plugins.ts` | 3164 |
-| `packages/store/src/repository/popularity.ts` | 153 |
+| `packages/store/src/repository/popularity.ts` | 177 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |
 | `packages/store/src/repository/records.ts` | 667 |
@@ -4953,7 +4953,7 @@
 | `packages/store/test/plugin-install-count-atomicity.test.ts` | 147 |
 | `packages/store/test/plugin-reviews-helpful-sort.test.ts` | 169 |
 | `packages/store/test/plugins.test.ts` | 1348 |
-| `packages/store/test/popularity-backfill.test.ts` | 168 |
+| `packages/store/test/popularity-backfill.test.ts` | 193 |
 | `packages/store/test/profile-email-guard.test.ts` | 85 |
 | `packages/store/test/purge-completeness-guard.test.ts` | 462 |
 | `packages/store/test/purge-site-cascade.test.ts` | 159 |

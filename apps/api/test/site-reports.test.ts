@@ -114,7 +114,7 @@ describe("POST /api/sites/:id/reports", () => {
         source: "site-detail",
       },
     });
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(201);
   });
 
   it("kinds 含非法值 → 400", async () => {

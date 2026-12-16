@@ -40,17 +40,17 @@
     "/admin/audit": 896000,
     "/admin/submissions": 911360,
     "/admin/trash": 892928,
-    "/marketplace": 872448,
+    "/marketplace": 944128,
     "/collections/[slug]": 944128,
     "/tags/[slug]": 914432,
     "/admin/resources/download": 887808,
     "/admin/navigation/[id]/subcategory/[subId]": 887808,
-    "/site/[id]": 1089536,
+    "/site/[id]": 1144832,
     "/marketplace/publish": 793600,
     "/auth/signin": 819200,
     "/submit": 857088,
     "/preferences": 824320,
-    "/marketplace/author/[key]": 852992,
+    "/marketplace/author/[key]": 913408,
     "/marketplace/installed": 837632,
     "/videos/player": 715776,
     "/marketplace/mine": 771072,
@@ -113,9 +113,139 @@
     "/weather": 754688,
     "/similar/[domain]": 955392,
     "/admin/plugin-health/jobs/[id]": 899072,
-    "/admin/plugin-health/jobs": 898048
+    "/admin/plugin-health/jobs": 898048,
+    "/workspace/[id]": 1626112,
+    "/alternatives/[domain]": 978944,
+    "/me/crawl": 808960,
+    "/topic/[filter]": 768000,
+    "/vs/[pair]": 768000,
+    "/privacy": 738304,
+    "/terms": 738304,
+    "/about": 738304,
+    "/changelog": 715776
   },
   "_raise_log": [
+    {
+      "at": "2026-12-16T05:09:03.917Z",
+      "sha": "975b2a00b",
+      "source": "local",
+      "distDir": ".next-verify-1216",
+      "bundler": "turbopack",
+      "builtAt": "2026-12-16T05:05:06.921Z",
+      "reason": "2026-12-16 新增四类 SEO 落地页（workspace/topic/vs/alternatives）与首页工作区 SSR 改造；/workspace/[id] 复用 HomePage 与首页同量级 1512KB；其余 3 条为近轮合并带来的小幅超限（site/[id] +592B、marketplace +26576B、author +16155B），按实测 +5% 重定基线",
+      "chunks": {
+        "/workspace/[id]": [
+          {
+            "name": "static/chunks/02an_luw7wh4c.js",
+            "bytes": 233806
+          },
+          {
+            "name": "static/chunks/3h3dm3qdcjtle.js",
+            "bytes": 167256
+          }
+        ],
+        "/site/[id]": [
+          {
+            "name": "static/chunks/02an_luw7wh4c.js",
+            "bytes": 233806
+          }
+        ],
+        "/marketplace": [
+          {
+            "name": "static/chunks/02an_luw7wh4c.js",
+            "bytes": 233806
+          },
+          {
+            "name": "static/chunks/09e8tswkukny9.js",
+            "bytes": 162171
+          }
+        ],
+        "/marketplace/author/[key]": [
+          {
+            "name": "static/chunks/02an_luw7wh4c.js",
+            "bytes": 233806
+          },
+          {
+            "name": "static/chunks/09e8tswkukny9.js",
+            "bytes": 162171
+          }
+        ]
+      },
+      "changes": [
+        {
+          "route": "/workspace/[id]",
+          "from": 1270784,
+          "to": 1626112,
+          "measured": 1548323
+        },
+        {
+          "route": "/site/[id]",
+          "from": 1089536,
+          "to": 1144832,
+          "measured": 1090128
+        },
+        {
+          "route": "/marketplace",
+          "from": 872448,
+          "to": 944128,
+          "measured": 899024
+        },
+        {
+          "route": "/marketplace/author/[key]",
+          "from": 852992,
+          "to": 913408,
+          "measured": 869147
+        },
+        {
+          "route": "/alternatives/[domain]",
+          "from": 1270784,
+          "to": 978944,
+          "measured": 932185
+        },
+        {
+          "route": "/me/crawl",
+          "from": 1270784,
+          "to": 808960,
+          "measured": 770267
+        },
+        {
+          "route": "/topic/[filter]",
+          "from": 1270784,
+          "to": 768000,
+          "measured": 730758
+        },
+        {
+          "route": "/vs/[pair]",
+          "from": 1270784,
+          "to": 768000,
+          "measured": 730758
+        },
+        {
+          "route": "/privacy",
+          "from": 1270784,
+          "to": 738304,
+          "measured": 703033
+        },
+        {
+          "route": "/terms",
+          "from": 1270784,
+          "to": 738304,
+          "measured": 703033
+        },
+        {
+          "route": "/about",
+          "from": 1270784,
+          "to": 738304,
+          "measured": 703027
+        },
+        {
+          "route": "/changelog",
+          "from": 1270784,
+          "to": 715776,
+          "measured": 680734
+        }
+      ]
+    },
     {
       "at": "2026-12-07T04:34:44.000Z",
       "sha": "2434887",

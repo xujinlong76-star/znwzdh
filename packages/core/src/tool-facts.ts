@@ -161,9 +161,9 @@ export function matchesToolFactFilter(
 const pending = <T>(note: string): ToolFact<T> => ({ value: null, status: "pending", note });
 
 /**
- * 首批种子+轮次10扩容第一批共 9 条（2026-12-16 官网核验，来源见各字段
+ * 首批种子+轮次10/11扩容共 13 条（2026-12-16 官网核验，来源见各字段
  * sourceUrl；完整 30 工具核验记录在 maintenance/strategy-dev-line2-verify-{a,b,c}-20261216.md，
- * 其余 21 个待逐批入表，冲突字段降 pending，不在此冒充已入表）。
+ * 其余 17 个待逐批入表，冲突字段降 pending，不在此冒充已入表）。
  * 地区可用官网未点名，一律 pending。
  */
 export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
@@ -268,6 +268,54 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://help.d-id.com/hc/en-us/articles/31350883819537-What-are-the-copyright-and-commercial-use-rights-for-my-videos", sourceType: "official_help", verifiedAt: "2026-12-16", note: "Trial/Lite/Build 仅个人使用；Pro/Advanced/Enterprise/Launch/Scale 可商用（广告/营销/商务内容）。据官方帮助、以原文为准" },
     chineseSupport: { value: "克隆声音多语含 Chinese；官网称120+语言，主生成语言清单未逐项核到中文", status: "verified", sourceUrl: "https://help.d-id.com/hc/en-us/articles/30706505397137-How-do-I-clone-my-voice", sourceType: "official_help", verifiedAt: "2026-12-16" },
     watermarkExport: { value: "Trial 全屏水印；Trial/Lite 带 D-ID logo 水印；Pro/Advanced 带 generic AI 水印；Enterprise 可定制 AI 水印但不可去除", status: "verified", sourceUrl: "https://www.d-id.com/faqs/", sourceType: "official_help", verifiedAt: "2026-12-16" },
+  },
+  // —— 轮次11扩容第二批·国产组（2026-12-16 官网核验记录转录，verify-b）：
+  // 只入官网原文可证字段；API 按秒/按次计费三款（通义万相/智谱清影/腾讯混元）
+  // 与 schema 周期枚举冲突，暂不入表待扩 schema；海螺价格冲突、必剪/度加
+  // 证据不足不入。地区可用官网未点名，一律 pending，不由中文站推断。
+  {
+    key: "vidu.com",
+    name: "Vidu",
+    pricingModel: { value: "订阅+积分：免费版/标准版/专业版/旗舰版，积分仅付费用户可购、不可兑换会员/转赠/提现", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "证据为 vidu.com 定价页；vidu.cn 国内站口径未核，不混用" },
+    freeQuota: { value: "免费版 $0/月：Q4 模型 540P 消耗 2 积分/秒、免费创建 10 个主体；登录赠送积分数额官网未明示", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 825, currency: "USD", period: "month", basis: "标准版限时活动价 $8.25/月（划线 $10）、按年支付 $99、800 积分/月；下单前以结算页为准" }, status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区清单，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "定价页付费档权益列「生成内容可商用」；免费版是否含商用官网未明示。据官网、以原文为准" },
+    chineseSupport: { value: "官网有 /zh/ 中文定价页", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    watermarkExport: { value: "付费档对比表列「无水印下载」；免费版水印情况官网未明示", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "klingai.com",
+    name: "可灵AI",
+    pricingModel: { value: "会员订阅+灵感值：黄金/铂金/钻石/黑钻等档，连续包年/包季/包月", status: "verified", sourceUrl: "https://klingai.com/app/membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: pending("会员页对比表有「每日免费灵感值」行，非会员列数值核验时未完整呈现，不写数额"),
+    startingPrice: { value: { amountMinor: 5800, currency: "CNY", period: "month", basis: "黄金会员续费价 ¥58/月（试用7天后自动续费、首月 ¥46、首购优惠仅1次），660 灵感值/月" }, status: "verified", sourceUrl: "https://klingai.com/app/membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("所查官网页未声明地区限制清单，不推断"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://klingai.com/app/membership", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "会员权益列「生成内容可商用」；非会员商用范围所查页未明示。据官网、以原文为准" },
+    chineseSupport: { value: "官网中文会员页与中文用户政策页", status: "verified", sourceUrl: "https://klingai.com/docs/user-policy", sourceType: "official_terms", verifiedAt: "2026-12-16" },
+    watermarkExport: { value: "会员作品去品牌水印；非会员或未经书面许可不得擅自去除/篡改品牌水印", status: "verified", sourceUrl: "https://klingai.com/docs/user-policy", sourceType: "official_terms", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "jimeng.jianying.com",
+    name: "即梦AI",
+    pricingModel: { value: "会员订阅+积分：基础会员含每月 725 积分（活动页口径）", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/jimeng-monthly-membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "提供免费试用积分，具体数量因账号和地区而异（官网 FAQ）；新客任务最高 235 积分为 14 天活动口径，非长期额度", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 3300, currency: "CNY", period: "month", basis: "基础会员连续包月首月活动价 ¥33（低至4.8折、可随时取消）；续费价活动页未完整呈现，下单前以结算页为准" }, status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/jimeng-monthly-membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("仅见积分数量因地区而异，未见可用地区清单，不推断"),
+    commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16", note: "官网 FAQ：遵守服务协议及适用规则前提下可用于商品展示、品牌广告和商业内容创作；参考图片/音乐/肖像/商标等素材须自有权利或取得授权。据官网、以原文为准" },
+    chineseSupport: { value: "官网中文产品页，含中文提示词示例", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    watermarkExport: pending("所查官网页未声明水印/导出限制"),
+  },
+  {
+    key: "pixverse.ai",
+    name: "PixVerse",
+    pricingModel: { value: "订阅+Credits：Daily Credits 每日 00:00 UTC 刷新当日过期，Membership Credits 每30天刷新，Bonus Credits 不过期", status: "verified", sourceUrl: "https://app.pixverse.ai/subscribe", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: pending("可登录领取 Daily Credits、可用 free Credits 体验，具体数额官网未明示"),
+    startingPrice: pending("订阅页列 Standard 96/Pro 288/Premium 576/Ultra 1788 USD 但未标计费周期，不写为月价/年价，待结算页复核"),
+    cnAvailability: pending("官网未声明可用地区清单，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://pixverse.ai/en/terms-of-paid-service", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "付费服务下自研模型 outputs 可 unrestricted commercial use（不得开发竞争产品/服务）；第三方模型受其提供方规则约束、素材权利须自备。据官方条款、以原文为准" },
+    chineseSupport: pending("所查为英文官网页，未逐项声明中文支持"),
+    watermarkExport: { value: "订阅会员无水印下载、最高 4K；无订阅不可去水印，其他方式生成默认带水印", status: "verified", sourceUrl: "https://app.pixverse.ai/subscribe", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
   },
 ];
 

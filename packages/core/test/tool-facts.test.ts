@@ -23,7 +23,7 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
-    expect(CURATED_TOOL_FACTS.length).toBe(9);
+    expect(CURATED_TOOL_FACTS.length).toBe(13);
   });
 
 
@@ -38,6 +38,16 @@ describe("tool-facts 信封校验", () => {
     const did = findCuratedToolFacts("d-id.com")!;
     expect(did.startingPrice.status).toBe("pending"); // 定价页未呈现价格
     for (const r of CURATED_TOOL_FACTS) expect(r.cnAvailability.status).toBe("pending");
+  });
+
+  it("轮次11国产第二批：冲突/API口径不入表，周期未标价格 pending", () => {
+    for (const k of ["vidu.com", "klingai.com", "jimeng.jianying.com", "pixverse.ai"])
+      expect(findCuratedToolFacts(k), k).not.toBeNull();
+    expect(findCuratedToolFacts("pixverse.ai")!.startingPrice.status).toBe("pending");
+    expect(findCuratedToolFacts("pixverse.ai")!.freeQuota.status).toBe("pending");
+    expect(findCuratedToolFacts("klingai.com")!.freeQuota.status).toBe("pending");
+    for (const k of ["tongyi.aliyun.com", "chatglm.cn", "hailuoai.video"])
+      expect(findCuratedToolFacts(k), k).toBeNull();
   });
 
   it("verified 缺 sourceUrl/verifiedAt 被拒", () => {

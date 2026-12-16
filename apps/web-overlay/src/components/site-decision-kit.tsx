@@ -29,6 +29,7 @@ import {
   buildDecisionFaq,
   buildSuitabilityLine,
   platformLabelsOf,
+  popularityDisplay,
   pricingDisplay,
   rankDisplay,
   toolFactRows,
@@ -157,6 +158,7 @@ export function SiteDecisionKit({
   // 决策问答（CSP nonce JSON-LD，main #??）：与首屏决策摘要同一数据源；
   // 无 decision（中枢取数失败）时不渲染，不用空数据冒充。
   const factRows = toolFactRows(decision?.toolFacts)
+  const popularity = popularityDisplay(decision?.popularity)
   const faq = decision
     ? buildDecisionFaq(decision, {
         title: site.title,
@@ -288,6 +290,14 @@ export function SiteDecisionKit({
           muted={!decision || decision.favoritesCount === 0}
         />
       </div>
+
+      {popularity && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="text-[11px] text-muted-foreground">全网知名度</span>
+          <span className="text-sm font-medium text-foreground">{popularity.value}</span>
+          <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+        </div>
+      )}
 
       {/* 结构化能力体检矩阵（2 列） */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

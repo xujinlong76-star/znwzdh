@@ -9,6 +9,7 @@ import {
   findCuratedToolFacts,
   isToolFactStale,
   matchesToolFactFilter,
+  summarizeToolFacts,
   toolVerificationLevel,
   validateToolFactRecord,
   type ToolFactRecord,
@@ -23,7 +24,7 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
-    expect(CURATED_TOOL_FACTS.length).toBe(13);
+    expect(CURATED_TOOL_FACTS.length).toBe(21);
   });
 
 
@@ -46,8 +47,10 @@ describe("tool-facts 信封校验", () => {
     expect(findCuratedToolFacts("pixverse.ai")!.startingPrice.status).toBe("pending");
     expect(findCuratedToolFacts("pixverse.ai")!.freeQuota.status).toBe("pending");
     expect(findCuratedToolFacts("klingai.com")!.freeQuota.status).toBe("pending");
-    for (const k of ["tongyi.aliyun.com", "chatglm.cn", "hailuoai.video"])
+    for (const k of ["tongyi.aliyun.com", "chatglm.cn"])
       expect(findCuratedToolFacts(k), k).toBeNull();
+    // 轮次16：海螺国际站条款原文核验后入表，中文支持仍 pending 不推断
+    expect(findCuratedToolFacts("hailuoai.video")!.chineseSupport.status).toBe("pending");
   });
 
   it("verified 缺 sourceUrl/verifiedAt 被拒", () => {
@@ -103,5 +106,35 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
 
   it("未入表工具返回 null，不编造", () => {
     expect(findCuratedToolFacts("elevenlabs.io")).toBeNull();
+  });
+});
+
+describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
+  it("21 条分布：地区全 pending 不算覆盖，核验日期如实", () => {
+    const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
+    expect(sum.records).toBe(21);
+    const cn = sum.fields.find((f) => f.field === "cnAvailability")!;
+    expect(cn.pending).toBe(21);
+    expect(cn.verifiedFresh).toBe(0);
+    for (const f of sum.fields)
+      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(21);
+    expect(sum.oldestVerifiedAt).toBe("2026-12-16");
+    expect(sum.newestVerifiedAt).toBe("2026-12-16");
+    expect(sum.staleRecordKeys).toEqual([]);
+  });
+
+  it("过期后进入复核队列，stale 不算新鲜", () => {
+    const sum = summarizeToolFacts(CURATED_TOOL_FACTS, new Date("2027-02-01T00:00:00Z"));
+    const price = sum.fields.find((f) => f.field === "startingPrice")!;
+    expect(price.verifiedFresh).toBe(0);
+    expect(price.verifiedStale).toBeGreaterThan(0);
+    expect(sum.staleRecordKeys.length).toBe(21);
+  });
+
+  it("空集不编造日期", () => {
+    const sum = summarizeToolFacts([], NOW);
+    expect(sum.records).toBe(0);
+    expect(sum.oldestVerifiedAt).toBeNull();
+    expect(sum.staleRecordKeys).toEqual([]);
   });
 });

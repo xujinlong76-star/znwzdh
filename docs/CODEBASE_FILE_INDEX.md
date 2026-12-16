@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-16T13:55:38.302Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T17:31:04.115Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,13 +17,13 @@
 | `apps/api` | 657 | 654 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9718 | 3157 | 6561 |
+| `apps/web-overlay` | 9721 | 3160 | 6561 |
 | `data` | 3 | 3 | 0 |
-| `deliverables` | 525 | 407 | 118 |
+| `deliverables` | 533 | 415 | 118 |
 | `delivers` | 1 | 1 | 0 |
 | `deploy` | 5 | 5 | 0 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 241 | 233 | 7 |
+| `docs` | 251 | 241 | 7 |
 | `e2e` | 72 | 63 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 57 | 57 | 0 |
@@ -32,7 +32,7 @@
 | `packages/store` | 267 | 267 | 0 |
 | `scripts` | 394 | 393 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12313** | **5612** | **6700** |
+| **合计** | **12334** | **5631** | **6700** |
 
 ## `根级文件`
 
@@ -95,7 +95,7 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 54 |
-| `.github/workflows/ci.yml` | 1507 |
+| `.github/workflows/ci.yml` | 1512 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |
@@ -354,7 +354,7 @@
 | `apps/api/src/seed.ts` | 697 |
 | `apps/api/src/server.ts` | 1284 |
 | `apps/api/src/site-cleaner.ts` | 339 |
-| `apps/api/src/site-decision.ts` | 271 |
+| `apps/api/src/site-decision.ts` | 360 |
 | `apps/api/src/site-events.ts` | 72 |
 | `apps/api/src/site-probe.ts` | 271 |
 | `apps/api/src/stats-cache.ts` | 190 |
@@ -459,7 +459,7 @@
 | `apps/api/test/crawl-fetch-task.test.ts` | 275 |
 | `apps/api/test/crawl-moderation-policy.test.ts` | 91 |
 | `apps/api/test/crawl-moderation-run.test.ts` | 111 |
-| `apps/api/test/crawl-operations-publish.test.ts` | 187 |
+| `apps/api/test/crawl-operations-publish.test.ts` | 195 |
 | `apps/api/test/crawl-operations-routes.test.ts` | 639 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |
 | `apps/api/test/crawl-p12b.test.ts` | 294 |
@@ -519,7 +519,7 @@
 | `apps/api/test/fullscan-round37-health-dns.test.ts` | 98 |
 | `apps/api/test/graph-archive-api.test.ts` | 295 |
 | `apps/api/test/hardening.test.ts` | 147 |
-| `apps/api/test/healing-proposals.test.ts` | 684 |
+| `apps/api/test/healing-proposals.test.ts` | 692 |
 | `apps/api/test/health-audit-api.test.ts` | 243 |
 | `apps/api/test/health-corporate-redirect.test.ts` | 119 |
 | `apps/api/test/health-coverage-patrol.test.ts` | 227 |
@@ -707,7 +707,7 @@
 | `apps/api/test/site-cleaner-sqlite.integration.test.ts` | 480 |
 | `apps/api/test/site-config-brand-assets.test.ts` | 70 |
 | `apps/api/test/site-decision-batch.test.ts` | 189 |
-| `apps/api/test/site-decision.test.ts` | 216 |
+| `apps/api/test/site-decision.test.ts` | 239 |
 | `apps/api/test/site-duplicates.test.ts` | 240 |
 | `apps/api/test/site-health-history.test.ts` | 100 |
 | `apps/api/test/site-pack-registry.test.ts` | 186 |
@@ -2424,10 +2424,13 @@
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 2083 |
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 415 |
-| `apps/web-overlay/src/components/site-decision-kit.tsx` | 469 |
-| `apps/web-overlay/src/components/site-detail-view.tsx` | 1744 |
+| `apps/web-overlay/src/components/site-decision-kit.tsx` | 479 |
+| `apps/web-overlay/src/components/site-decision-kit.tsx` | 479 |
+| `apps/web-overlay/src/components/site-decision-kit.tsx` | 479 |
+| `apps/web-overlay/src/components/site-detail-view.tsx` | 1714 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 51 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 2069 |
+| `apps/web-overlay/src/components/site-health-sparkline.tsx` | 34 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 664 |
 | `apps/web-overlay/src/components/site-outbound-link.tsx` | 72 |
 | `apps/web-overlay/src/components/site-peek-dialog.tsx` | 1614 |
@@ -2964,7 +2967,7 @@
 | `apps/web-overlay/src/lib/site-assets.ts` | 291 |
 | `apps/web-overlay/src/lib/site-config-source.ts` | 35 |
 | `apps/web-overlay/src/lib/site-decision-badges.ts` | 184 |
-| `apps/web-overlay/src/lib/site-decision.ts` | 370 |
+| `apps/web-overlay/src/lib/site-decision.ts` | 397 |
 | `apps/web-overlay/src/lib/site-facets.ts` | 82 |
 | `apps/web-overlay/src/lib/site-health.ts` | 344 |
 | `apps/web-overlay/src/lib/site-ping.ts` | 301 |
@@ -3483,7 +3486,7 @@
 | `apps/web-overlay/test/local-search-record.test.ts` | 87 |
 | `apps/web-overlay/test/lunar-date.test.ts` | 117 |
 | `apps/web-overlay/test/main-chain-zero-coverage.test.ts` | 293 |
-| `apps/web-overlay/test/main-landmark.test.ts` | 201 |
+| `apps/web-overlay/test/main-landmark.test.ts` | 205 |
 | `apps/web-overlay/test/market-seed-plan.test.ts` | 106 |
 | `apps/web-overlay/test/marketplace-filters.test.ts` | 76 |
 | `apps/web-overlay/test/marketplace-upgrade-1214.test.ts` | 263 |
@@ -3712,7 +3715,7 @@
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 464 |
-| `apps/web-overlay/test/site-decision-kit.test.ts` | 260 |
+| `apps/web-overlay/test/site-decision-kit.test.ts` | 290 |
 | `apps/web-overlay/test/site-description.test.ts` | 206 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
 | `apps/web-overlay/test/site-detail-decision-hub-1214.test.ts` | 158 |
@@ -4086,9 +4089,13 @@
 | `deliverables/content/采集源台账-1215.md` | 40 |
 | `deliverables/contract-doc-sync-check-2026-12-01.md` | 46 |
 | `deliverables/crawl-reachability-governance-proposal.md` | 86 |
+| `deliverables/data/B4异常id核查-1216.md` | 47 |
 | `deliverables/data/content-quality-dryrun-2026-12-15.md` | 153 |
 | `deliverables/data/cross-domain-same-name-review-2026-12-15.md` | 72 |
 | `deliverables/data/health-ok0-cleanup-dryrun-2026-12-16.md` | 79 |
+| `deliverables/data/分类存量核查-可执行清单-1216.md` | 123 |
+| `deliverables/data/分类存量治理-B0基线-1216.md` | 92 |
+| `deliverables/data/分类存量治理-批次清单-1216.md` | 65 |
 | `deliverables/deep-scan-report-2026-10-31.md` | 118 |
 | `deliverables/design/dark-mode-audit-2026-12-02.md` | 75 |
 | `deliverables/design/mobile-probe-2026-12-09/analyze.mjs` | 125 |
@@ -4261,8 +4268,11 @@
 | `deliverables/plugin-health/ui-regression.mjs` | 561 |
 | `deliverables/plugin-health/设计-插件智能体检与AI自愈增强.md` | 475 |
 | `deliverables/product/内容质量分级标准与处置建议-WQ2-2026-12-15.md` | 59 |
+| `deliverables/product/定版验收用户旅程清单-2026-12-16.md` | 60 |
 | `deliverables/product/成品级-2026-12-08.md` | 35 |
 | `deliverables/product/深度自查-2026-12-08.md` | 108 |
+| `deliverables/product/热榜聚合与popularity补齐核查-2026-12-16.md` | 67 |
+| `deliverables/product/首访旅程验收清单-2026-12-16.md` | 103 |
 | `deliverables/qa/ac32-33-regression-triage-2026-12-01.md` | 50 |
 | `deliverables/qa/brief-timeline-ac-preconditions-W316.md` | 38 |
 | `deliverables/qa/brief-timeline-ac-testability-W314.md` | 69 |
@@ -4345,6 +4355,7 @@
 | `deliverables/storage/raw/db-health-navhub.json` | 4649 |
 | `deliverables/storage/tools/db-health.mjs` | 136 |
 | `deliverables/storage/深度自查-2026-12-08.md` | 45 |
+| `deliverables/storage/热榜聚合与44站补齐-只读方案-2026-12-16.md` | 97 |
 | `deliverables/storage/研发-2026-12-09.md` | 41 |
 | `deliverables/ui-simulation-2026-12-01.md` | 251 |
 | `deliverables/verify-archive-2026-10-30-pm/README.md` | 66 |
@@ -4570,9 +4581,13 @@
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/scene-category-design-language-2026-12-04.md` | 97 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1666 |
+| `docs/docs-index.json` | 1690 |
+| `docs/docs-index.json` | 1690 |
+| `docs/docs-index.json` | 1690 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
+| `docs/metrics.json` | 63 |
+| `docs/metrics.json` | 63 |
 | `docs/metrics.json` | 63 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
@@ -4631,14 +4646,17 @@
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
 | `docs/specs/SPEC-首访埋点接线-2026-12-09.md` | 137 |
-| `docs/strategy/competitor-learning-ledger.md` | 160 |
+| `docs/strategy/competitor-learning-ledger.md` | 195 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
-| `docs/strategy/seo-keyword-opportunities.md` | 46 |
+| `docs/strategy/seo-keyword-opportunities.md` | 49 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
 | `docs/strategy/strategy-dev-round-12.md` | 32 |
 | `docs/strategy/strategy-dev-round-13.md` | 33 |
+| `docs/strategy/strategy-dev-round-14.md` | 32 |
+| `docs/strategy/strategy-dev-round-15.md` | 32 |
+| `docs/strategy/strategy-dev-round-16.md` | 31 |
 | `docs/strategy/strategy-dev-round-2.md` | 38 |
 | `docs/strategy/strategy-dev-round-3.md` | 38 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |
@@ -4646,6 +4664,7 @@
 | `docs/strategy/strategy-dev-round-6.md` | 36 |
 | `docs/strategy/strategy-dev-round-7.md` | 35 |
 | `docs/strategy/strategy-dev-round-8.md` | 33 |
+| `docs/strategy/wool-space-research-20261216.md` | 460 |
 | `docs/upgrade-roadmap.html` | 183 |
 | `docs/wiki/01-architecture.md` | 249 |
 | `docs/wiki/02-api.md` | 563 |
@@ -4937,7 +4956,7 @@
 | `packages/core/src/ssrf-ports.ts` | 76 |
 | `packages/core/src/taxonomy-governance.ts` | 529 |
 | `packages/core/src/taxonomy-rules.ts` | 174 |
-| `packages/core/src/tool-facts.ts` | 324 |
+| `packages/core/src/tool-facts.ts` | 474 |
 | `packages/core/src/types.ts` | 862 |
 | `packages/core/src/url-deep-diagnose.ts` | 596 |
 | `packages/core/src/url-host.ts` | 124 |
@@ -5030,7 +5049,7 @@
 | `packages/core/test/taxonomy-rules.test.ts` | 160 |
 | `packages/core/test/telemetry-contract.test.ts` | 132 |
 | `packages/core/test/term-coverage.test.ts` | 73 |
-| `packages/core/test/tool-facts.test.ts` | 107 |
+| `packages/core/test/tool-facts.test.ts` | 140 |
 | `packages/core/test/types-workspace.test.ts` | 83 |
 | `packages/core/test/url-deep-diagnose.test.ts` | 393 |
 | `packages/core/test/url-host.test.ts` | 114 |
@@ -5236,7 +5255,7 @@
 | `packages/store/test/ddl-alignment-guard.test.ts` | 400 |
 | `packages/store/test/ddl-parity.test.ts` | 110 |
 | `packages/store/test/dialect.test.ts` | 174 |
-| `packages/store/test/discovery-candidates.test.ts` | 145 |
+| `packages/store/test/discovery-candidates.test.ts` | 160 |
 | `packages/store/test/driver-pragma.test.ts` | 72 |
 | `packages/store/test/drop-useless-20261211.test.ts` | 212 |
 | `packages/store/test/embeddings-batch.test.ts` | 83 |

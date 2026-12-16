@@ -22,6 +22,7 @@ import {
   platformLabelsOf,
   pricingDisplay,
   rankDisplay,
+  toolFactRows,
   trendDisplay,
   type SiteDecision,
 } from '@/lib/site-decision'
@@ -100,6 +101,7 @@ export function SiteDecisionKit({
     categoryTitle,
     platformLabels: platformLabelsOf(site.facets),
   })
+  const factRows = toolFactRows(decision?.toolFacts)
   const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
   const faq = decision
     ? buildDecisionFaq(decision, {
@@ -113,8 +115,11 @@ export function SiteDecisionKit({
       ? '尚未巡检'
       : (healthState?.label ?? (decision.health.ok ? '可正常打开' : '暂时打不开'))
     : (healthState?.label ?? '暂时取不到')
+  const healthStaleNote =
+    decision?.health.freshness === 'stale' ? '巡检已过期，结果仅供参考' : null
   const healthSub = decision
-    ? (trend ??
+    ? (healthStaleNote ??
+      trend ??
       (decision.health.lastCheckedAt
         ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
         : '暂无巡检记录'))
@@ -215,6 +220,46 @@ export function SiteDecisionKit({
           )}
         </div>
       </div>
+
+      {factRows.length > 0 && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">核验事实</h2>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。
+          </p>
+          <dl className="mt-2 space-y-1.5">
+            {factRows.map((row) => (
+              <div key={row.field} className="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed">
+                <dt className="shrink-0 font-medium text-foreground">{row.label}</dt>
+                <dd className={row.verified ? 'text-foreground' : 'text-muted-foreground'}>
+                  {row.valueText}
+                  {row.verified && row.verifiedAt ? (
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · 核验于 {row.verifiedAt}
+                      {row.stale ? ' · 已过期，待复核' : ''}
+                    </span>
+                  ) : null}
+                  {row.verified && row.sourceUrl ? (
+                    <>
+                      {' '}
+                      <a
+                        href={safeHref(row.sourceUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        官方来源
+                      </a>
+                    </>
+                  ) : null}
+                  {row.note ? <span className="text-muted-foreground">（{row.note}）</span> : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
 
       {faq.length > 0 && (
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">

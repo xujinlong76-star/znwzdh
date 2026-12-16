@@ -26,6 +26,8 @@ function overlayFile(rel: string): string {
 
 const SELF_CANONICAL = [
   { file: "src/app/hot/page.tsx", snippet: "canonical: '/hot'" },
+  // 2026-12-17 深测 A3：/about 此前无 canonical / og:url / JSON-LD，补齐后纳入守卫
+  { file: "src/app/about/page.tsx", snippet: "canonical: '/about'" },
   { file: "src/app/category/page.tsx", snippet: "canonical: '/category'" },
   { file: "src/app/collections/layout.tsx", snippet: "canonical: '/collections'" },
   { file: "src/app/tags/page.tsx", snippet: "canonical: '/tags'" },
@@ -90,6 +92,14 @@ describe("收录型页面的 canonical", () => {
     // 第 1 页的 canonical 也必须显式写页码 1，不能省略参数留给人猜
     const first = overlayFile("src/app/category/[slug]/page.tsx");
     expect(first).toContain("const canonical = categoryHref(data.category ?? safeRef, 1)");
+  });
+
+  it("/about 的 og:url 走 pageShareMetadata 工厂且挂 AboutPage JSON-LD（深测 A3）", () => {
+    const src = overlayFile("src/app/about/page.tsx");
+    // og:url 必须经工厂产出（手写 openGraph 会整体替换掉根布局 og:image 等字段）
+    expect(src).toContain("pageShareMetadata({ url: '/about'");
+    expect(src).toContain("aboutPageLd(origin");
+    expect(src).toContain("<JsonLd");
   });
 
   it("首页 canonical 为 '/'（唯一允许的根路径）", () => {

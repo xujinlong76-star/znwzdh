@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   MAX_ITEM_LIST,
+  aboutPageLd,
   absUrl,
   breadcrumbLd,
   itemListLd,
@@ -288,5 +289,32 @@ describe('jsonLdScript', () => {
 
   it('& 也转义，避免 HTML 实体歧义', () => {
     expect(jsonLdScript({ name: 'a & b' })).toContain('\\u0026')
+  })
+})
+
+describe('aboutPageLd', () => {
+  it('输出 AboutPage，url 自指 /about，只用页面已有真实信息', () => {
+    const ld = aboutPageLd(ORIGIN, {
+      name: '关于山羊胡',
+      description: '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集，帮你更快找到好网站。',
+    }) as Record<string, unknown>
+    expect(ld['@context']).toBe('https://schema.org')
+    expect(ld['@type']).toBe('AboutPage')
+    expect(ld.name).toBe('关于山羊胡')
+    expect(ld.url).toBe(`${ORIGIN}/about`)
+    expect(ld.inLanguage).toBe('zh-CN')
+    expect(ld.description).toContain('网址导航目录')
+    // 不编造运营主体/评分/社交主页
+    expect(ld.aggregateRating).toBeUndefined()
+    expect(ld.sameAs).toBeUndefined()
+    expect(ld.author).toBeUndefined()
+  })
+
+  it('name 为空回退默认名，description 缺省省略、超长截断', () => {
+    const ld = aboutPageLd(ORIGIN, { name: '  ' }) as Record<string, unknown>
+    expect(ld.name).toBe('关于山羊胡')
+    expect(ld.description).toBeUndefined()
+    const long = aboutPageLd(ORIGIN, { name: '关于', description: 'y'.repeat(500) })
+    expect((long.description as string).length).toBe(300)
   })
 })

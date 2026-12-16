@@ -27,6 +27,20 @@ describe("关于/隐私/条款三页", () => {
     expect(html).toContain("待核验");
   });
 
+  it("关于页：配置 origin 时输出 AboutPage JSON-LD（深测 A3）", () => {
+    const prev = process.env.NAVHUB_SITE_URL;
+    process.env.NAVHUB_SITE_URL = "https://www.58q8.com";
+    try {
+      const html = renderToString(createElement(AboutPage));
+      expect(html).toContain('type="application/ld+json"');
+      expect(html).toContain('"@type":"AboutPage"');
+      expect(html).toContain('"url":"https://www.58q8.com/about"');
+    } finally {
+      if (prev === undefined) delete process.env.NAVHUB_SITE_URL;
+      else process.env.NAVHUB_SITE_URL = prev;
+    }
+  });
+
   it("隐私页：账号/收藏加密/本机数据/遥测口径", () => {
     const html = renderToString(createElement(PrivacyPage));
     expect(html).toContain("隐私政策");

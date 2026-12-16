@@ -1,10 +1,25 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { JsonLd } from '@/components/json-ld'
+import { aboutPageLd } from '@/lib/seo/json-ld'
+import { pageShareMetadata } from '@/lib/seo/metadata'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 
-export const metadata: Metadata = {
-  title: '关于',
-  description: '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集，帮你更快找到好网站。',
+const TITLE = '关于'
+const DESCRIPTION = '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集，帮你更快找到好网站。'
+
+// 2026-12-17 深测 A3：此前只有 title/description，缺 canonical 与 og:url、
+// 无 JSON-LD（其余关键页齐全）。canonical 只写相对路径、origin 交
+// metadataBase（与站内其他页同一主机口径）；og:url 经 pageShareMetadata
+// 工厂产出，避免手写 openGraph 整体替换掉根布局的 og:image 等字段。
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: TITLE,
+    description: DESCRIPTION,
+    alternates: { canonical: '/about' },
+    ...(await pageShareMetadata({ url: '/about', title: TITLE, description: DESCRIPTION })),
+  }
 }
 
 /**
@@ -12,8 +27,14 @@ export const metadata: Metadata = {
  * 联系渠道走站内反馈入口，不写未核实的运营主体信息。
  */
 export default function AboutPage() {
+  // origin 只读配置（configuredSiteOrigin），不读 headers()：本页是静态页，
+  // 缺配置时 JSON-LD 不输出、地址保持相对（与 Breadcrumbs 同一降级口径）。
+  const origin = configuredSiteOrigin()
   return (
     <>
+      {origin ? (
+        <JsonLd data={aboutPageLd(origin, { name: '关于山羊胡', description: DESCRIPTION })} />
+      ) : null}
       <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <h1 className="text-2xl font-extrabold tracking-tight">关于山羊胡</h1>
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-muted-foreground">

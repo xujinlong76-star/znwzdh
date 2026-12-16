@@ -247,3 +247,26 @@ export function profilePageLd(
     },
   }
 }
+
+/**
+ * 关于页的 AboutPage。
+ *
+ * 只声明页面上已有的真实信息：页名、自身地址与页面 description。
+ * 不写 author / sameAs / aggregateRating——本站没有可核验的运营主体
+ * 公开资料与评价体系（与 organizationLd / profilePageLd 同一口径）。
+ */
+export function aboutPageLd(
+  origin: string,
+  input: { name: string; description?: string | null },
+): Record<string, unknown> {
+  const name = (input?.name ?? '').trim()
+  const desc = typeof input?.description === 'string' ? input.description.trim() : ''
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: name || '关于山羊胡',
+    url: absUrl(origin, '/about'),
+    inLanguage: 'zh-CN',
+    ...(desc ? { description: desc.slice(0, 300) } : {}),
+  }
+}

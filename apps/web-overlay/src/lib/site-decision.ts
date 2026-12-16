@@ -173,11 +173,15 @@ export function platformLabelsOf(facets: Record<string, string[]> | undefined): 
 }
 
 /**
- * 决策 FAQ：三问固定（收费/可用性/热度），答案全部由真实字段拼出；
- * 字段缺失时答案明说暂无信息。这是「决策正文」的问答形态——
- * 不写无依据的优缺点，不引用站外评价。
+ * 决策 FAQ：三问固定（收费/可用性/热度），有真实平替关系时加第四问
+ * （平替名单）；答案全部由真实字段拼出，字段缺失时答案明说暂无信息。
+ * 这是「决策正文」的问答形态——不写无依据的优缺点，不引用站外评价，
+ * 平替的价格/地区/商用未核验前不下结论，只给名单与核验提醒。
  */
-export function buildDecisionFaq(decision: SiteDecision, input: { title: string }): DecisionFaqItem[] {
+export function buildDecisionFaq(
+  decision: SiteDecision,
+  input: { title: string; alternativeTitles?: string[] },
+): DecisionFaqItem[] {
   const title = input.title
   const pricing = pricingDisplay(decision.pricing)
   const priceAnswer = pricing.known
@@ -210,9 +214,17 @@ export function buildDecisionFaq(decision: SiteDecision, input: { title: string 
   if (decision.visitCount > 0) heatParts.push(`站内累计访问 ${decision.visitCount} 次`)
   const heatAnswer = `${heatParts.join('；')}。`
 
-  return [
+  const faq: DecisionFaqItem[] = [
     { q: `${title}收费吗？`, a: priceAnswer },
     { q: `${title}现在能打开吗？`, a: healthAnswer },
     { q: `${title}有多少人用？`, a: heatAnswer },
   ]
+  const altTitles = (input.alternativeTitles ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 5)
+  if (altTitles.length > 0) {
+    faq.push({
+      q: `${title}有哪些平替？`,
+      a: `站内标注的同类平替有：${altTitles.join('、')}。各平替的免费额度、国内可用性与商用授权请以其官网当前说明为准，本站未核验前不下结论。`,
+    })
+  }
+  return faq
 }

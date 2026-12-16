@@ -12,7 +12,7 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import type { Site as NavSite } from "@navhub/core";
+import { parseFacetedQuery, type Site as NavSite } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
@@ -38,7 +38,7 @@ const findSchema = z.object({
   sceneId: z.string().max(64).optional(),
 });
 
-const FLAT_LIMIT = 6;
+const FLAT_LIMIT = 5;
 
 interface CandidateGroup {
   label: string | null;
@@ -60,6 +60,7 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         return sendError(reply, 400, "INVALID_REQUEST", parsed.error.issues[0]?.message || "请求参数错误");
       }
       const query = parsed.data.query.trim();
+      const conditions = parseFacetedQuery(query).conditions ?? null;
       // 传了 sceneId 就必须真有这个场景包：静默忽略会让调用方以为在按
       // 场景出结果、实际拿到普通找站，属假装成功。如实 400。
       if (parsed.data.sceneId && !scenePackById(parsed.data.sceneId)) {
@@ -111,6 +112,7 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
               ? "站内检索暂时不可用（不代表站内没有），可以先从下面这些分类找找。"
               : "站内暂时还没有收录完全对得上的站点，先给你最接近的分类入口。",
             query,
+            conditions,
             ...(scene ? { scene: { id: scene.id, title: scene.title } } : {}),
             recommendations: [] as FinderSite[],
             steps: [] as FinderStep[],
@@ -211,8 +213,9 @@ export const aiFindRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
           ok: true,
           mode,
           degraded,
-          notice,
+          notice: conditions ? `${notice} 已理解你的条件（${conditions.labels.join("、")}）；价格/地区/商用尚未逐项核验，结果未按此硬过滤，请点开官网确认。` : notice,
           query,
+          conditions,
           ...(scene ? { scene: { id: scene.id, title: scene.title } } : {}),
           recommendations,
           steps,

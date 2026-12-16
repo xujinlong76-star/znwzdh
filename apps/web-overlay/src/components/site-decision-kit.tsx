@@ -101,7 +101,12 @@ export function SiteDecisionKit({
     platformLabels: platformLabelsOf(site.facets),
   })
   const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
-  const faq = decision ? buildDecisionFaq(decision, { title: site.title }) : []
+  const faq = decision
+    ? buildDecisionFaq(decision, {
+        title: site.title,
+        alternativeTitles: alternatives.map((a) => a.title),
+      })
+    : []
 
   const healthValue = decision
     ? decision.health.ok === null
@@ -171,8 +176,8 @@ export function SiteDecisionKit({
           <p className="mt-1 text-sm leading-relaxed text-foreground">{suitability}</p>
           {alternatives.length > 0 && (
             <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-              同类替代：
-              {alternatives.slice(0, 3).map((a, i) => (
+              平替与同类替代：
+              {alternatives.slice(0, 5).map((a, i) => (
                 <span key={a.title}>
                   {i > 0 ? '、' : ''}
                   {a.href ? (

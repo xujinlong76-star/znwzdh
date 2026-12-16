@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { HEALTH_FRESHNESS_SLA_MS, healthFreshnessOf } from "../src/site-decision.ts";
 
 let dir: string;
 let ctx: AppContext;
@@ -26,7 +27,7 @@ let siteC: string;
 let pendingId: string;
 
 interface DecisionBody {
-  pricing: { value: string; label: string } | null;
+  pricing: { value: string; label: string; verifiedAt: number | null; basis: string } | null;
   categoryRank: { rank: number; total: number; percentile: number | null } | null;
   favoritesCount: number;
   health: {
@@ -34,6 +35,8 @@ interface DecisionBody {
     httpStatus: number | null;
     latencyMs: number | null;
     lastCheckedAt: number | null;
+    checkedAgeMs: number | null;
+    freshness: "fresh" | "stale" | "unchecked";
     checks: number;
     okRate: number | null;
     trend: "stable" | "flaky" | "down" | null;
@@ -120,7 +123,7 @@ describe("GET /api/sites/:id/decision", () => {
     const res = await app.inject({ method: "GET", url: `/api/sites/${siteA}/decision` });
     expect(res.statusCode).toBe(200);
     const body = res.json() as DecisionBody;
-    expect(body.pricing).toEqual({ value: "free", label: "完全免费" });
+    expect(body.pricing).toEqual({ value: "free", label: "完全免费", verifiedAt: null, basis: "site_facet" });
     expect(body.categoryRank).toEqual({ rank: 1, total: 3, percentile: null });
     expect(body.favoritesCount).toBe(2);
     expect(body.health.ok).toBe(true);
@@ -128,6 +131,9 @@ describe("GET /api/sites/:id/decision", () => {
     expect(body.health.checks).toBe(5);
     expect(body.health.okRate).toBeCloseTo(0.8, 5);
     expect(body.health.trend).toBe("flaky");
+    expect(body.health.freshness).toBe("fresh");
+    expect(body.health.checkedAgeMs).not.toBeNull();
+    expect(body.health.checkedAgeMs as number).toBeGreaterThanOrEqual(0);
     expect(body.visitCount).toBe(42);
     expect(body.screenshotKey).toBeNull();
   });
@@ -152,6 +158,8 @@ describe("GET /api/sites/:id/decision", () => {
     expect(body.categoryRank).toEqual({ rank: 3, total: 3, percentile: null });
     expect(body.favoritesCount).toBe(0);
     expect(body.health.ok).toBeNull();
+    expect(body.health.freshness).toBe("unchecked");
+    expect(body.health.checkedAgeMs).toBeNull();
     expect(body.health.checks).toBe(0);
     expect(body.health.trend).toBeNull();
     expect(body.visitCount).toBe(0);
@@ -166,5 +174,16 @@ describe("GET /api/sites/:id/decision", () => {
     expect(p.statusCode).toBe(detail.statusCode);
     const n = await app.inject({ method: "GET", url: "/api/sites/no-such-id/decision" });
     expect(n.statusCode).toBe(404);
+  });
+});
+
+describe("healthFreshnessOf 新鲜度分级", () => {
+  const now = 1_800_000_000_000;
+  it("未巡检=unchecked，SLA 内=fresh，超期=stale，未来时间戳不报负龄", () => {
+    expect(healthFreshnessOf(null, now)).toEqual({ freshness: "unchecked", checkedAgeMs: null });
+    expect(healthFreshnessOf(now, now)).toEqual({ freshness: "fresh", checkedAgeMs: 0 });
+    expect(healthFreshnessOf(now - HEALTH_FRESHNESS_SLA_MS, now).freshness).toBe("fresh");
+    expect(healthFreshnessOf(now - HEALTH_FRESHNESS_SLA_MS - 1, now).freshness).toBe("stale");
+    expect(healthFreshnessOf(now + 60_000, now)).toEqual({ freshness: "fresh", checkedAgeMs: 0 });
   });
 });

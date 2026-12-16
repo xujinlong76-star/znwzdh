@@ -247,7 +247,7 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
   })
 
   it('rich 横幅固定高度、图片懒加载，加载失败有首字母回落（无布局偏移）', () => {
-    expect(cardSrc).toContain('boxClassName="h-28 w-full shrink-0"')
+    expect(cardSrc).toContain('boxClassName="h-28 w-full shrink-0 rounded-xl"')
     expect(cardSrc).toContain('loading="lazy"')
     expect(cardSrc).toContain('decoding="async"')
     expect(cardSrc).toContain('onError={() => setImgFailed(true)}')

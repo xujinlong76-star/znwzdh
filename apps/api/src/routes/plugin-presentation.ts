@@ -201,8 +201,17 @@ export function publicPlugin<T extends object>(
       if (typeof parsed.score === "number") {
         aiAudit = {
           score: parsed.score,
-          level: parsed.level || "safe",
-          auditedAt: parsed.auditedAt || 0,
+          /**
+           * level / auditedAt 必须按 REST 契约收敛类型（level:string / auditedAt:number）。
+           *
+           * reviewNote 是内部 JSON（AI 研判原文 / 驳回备注），公共视图靠
+           * `reviewNote = null` 脱敏。但 aiAudit 是从同一份 JSON 派生的公共字段：
+           * 若只判 score 就原样透传 level/auditedAt，只要这两个键被写成对象，
+           * 内部文本就会借 aiAudit 通道绕过脱敏外泄给匿名访客（实测可复现）。
+           * 契约字段一律以类型判定兜底，不透传非契约形态。
+           */
+          level: typeof parsed.level === "string" ? parsed.level : "safe",
+          auditedAt: typeof parsed.auditedAt === "number" ? parsed.auditedAt : 0,
         };
       }
     } catch {}

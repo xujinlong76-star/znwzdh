@@ -31,13 +31,15 @@
  *      但 section total 与合计 total 仍把它计入（git ls-files 有它）。
  *
  * 用法：node scripts/check-generated-consistency.mjs
+ *   NAVHUB_CONSISTENCY_ROOT=<dir>  可选：把三份生成物与 git 根指向别处（测试用），
+ *                                   默认仍是本脚本所在仓库根。
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = process.env.NAVHUB_CONSISTENCY_ROOT || join(dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mjs)$/;
 
 const problems = [];

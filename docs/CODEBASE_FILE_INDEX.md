@@ -12,12 +12,13 @@
 | :--- | ---: | ---: | ---: |
 | `根级文件` | 39 | 38 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
-| `.github` | 20 | 20 | 0 |
+| `.github` | 21 | 21 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 633 | 630 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9632 | 3071 | 6561 |
+| `automation` | 1 | 1 | 0 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -29,7 +30,7 @@
 | `packages/store` | 262 | 262 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11910** | **5242** | **6667** |
+| **合计** | **11912** | **5244** | **6667** |
 
 ## `根级文件`
 
@@ -99,6 +100,7 @@
 | `.github/workflows/indexnow.yml` | 138 |
 | `.github/workflows/links-pr.yml` | 79 |
 | `.github/workflows/links-weekly.yml` | 117 |
+| `.github/workflows/one-time-file-index-current.yml` | 182 |
 | `.github/workflows/pr-labeler.yml` | 70 |
 | `.github/workflows/responsive-nightly.yml` | 63 |
 | `.github/workflows/seo-audit-weekly.yml` | 76 |
@@ -3860,6 +3862,12 @@
 | `apps/web-overlay/test/youtube-embeddable.test.ts` | 46 |
 | `apps/web-overlay/tsconfig.json` | 84 |
 | `apps/web-overlay/upstream-baseline.json` | 21 |
+
+## `automation`
+
+| 文件 | 行数 |
+| :--- | ---: |
+| `automation/FILE_INDEX_CURRENT_TRIGGER.txt` | 1 |
 
 ## `data`
 

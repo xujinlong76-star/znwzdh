@@ -918,7 +918,7 @@ export function SiteDetailView({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={openReportDialog}
+                  onClick={() => openReportDialog()}
                   className="h-9 text-xs px-2.5 gap-1.5 font-medium rounded-xl cursor-pointer text-muted-foreground hover:text-foreground"
                   aria-label="报告本站信息有误"
                 >
@@ -1728,7 +1728,7 @@ export function SiteDetailView({
             </Link>
             <button
               type="button"
-              onClick={openReportDialog}
+              onClick={() => openReportDialog()}
               className="hover:text-foreground hover:underline cursor-pointer"
             >
               反馈信息有误

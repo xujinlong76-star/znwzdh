@@ -247,7 +247,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
               >
                 <span className="flex items-center gap-2">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-500/20 text-sm font-bold text-rose-300" aria-hidden>
-                    {e.platformTitle.slice(0, 1)}
+                    <Clapperboard className="h-4 w-4" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={e.title}>{e.title}</span>
                 </span>
@@ -298,7 +298,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
             >
               <SiteOutboundLink siteId={s.id} title={s.title} href={safeHref(s.href)} className="flex flex-1 flex-col justify-between" rel="noopener noreferrer">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/20 text-lg font-bold text-rose-300" aria-hidden>
-                  {s.title.slice(0, 1)}
+                  <Clapperboard className="h-5 w-5" aria-hidden />
                 </span>
                 <span>
                   <span className="block truncate text-sm font-semibold" title={s.title}>{s.title}</span>

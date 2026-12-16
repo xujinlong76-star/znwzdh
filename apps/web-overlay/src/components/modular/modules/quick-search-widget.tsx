@@ -228,7 +228,7 @@ export function QuickSearchWidget({ config }: { config?: Record<string, unknown>
           />
           <button
             type="submit"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-colors"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 h-11 w-11 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-colors"
             title="回车或点击立即搜索"
           >
             <ArrowRight className="w-3.5 h-3.5" />

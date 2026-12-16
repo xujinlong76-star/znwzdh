@@ -6,7 +6,7 @@ on:
       - automation/run-file-index-generator-20261216
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   generate-file-index:
@@ -17,18 +17,36 @@ jobs:
       - name: Checkout complete repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          persist-credentials: false
+          persist-credentials: true
           fetch-depth: 0
       - name: Setup Node.js 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - name: Exclude this temporary helper from the target-tree inventory
-        run: git rm --cached .github/workflows/one-time-file-index.yml automation/FILE_INDEX_GENERATOR_TRIGGER.txt
+        run: git rm --cached .github/workflows/one-time-file-index.yml automation/FILE_INDEX_GENERATOR_TRIGGER.txt automation/FILE_INDEX_GENERATOR_TRIGGER2.txt
       - name: Run the repository's real generator
         run: node scripts/gen-file-index.mjs
       - name: Verify generated output against the full checkout
         run: node scripts/gen-file-index.mjs --check
+      - name: Publish generated index to an isolated repair branch
+        id: publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/generated-index"
+          cp docs/CODEBASE_FILE_INDEX.md "$RUNNER_TEMP/generated-index/CODEBASE_FILE_INDEX.md"
+          git reset --hard HEAD
+          git fetch origin main
+          target_branch="fix/generated-file-index-mainline-${GITHUB_RUN_ID}"
+          git switch --no-track -c "$target_branch" origin/main
+          cp "$RUNNER_TEMP/generated-index/CODEBASE_FILE_INDEX.md" docs/CODEBASE_FILE_INDEX.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/CODEBASE_FILE_INDEX.md
+          git commit -m "docs: regenerate full codebase file index"
+          git push origin "$target_branch"
+          echo "target_branch=$target_branch" >> "$GITHUB_OUTPUT"
       - name: Upload generated index for independent PR
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

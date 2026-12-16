@@ -190,7 +190,7 @@ export default function AuthorPluginsView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/marketplace"
-            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
+            className="inline-flex relative after:absolute after:-inset-y-3.5 after:-inset-x-1.5 after:content-[''] items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>返回插件市场</span>

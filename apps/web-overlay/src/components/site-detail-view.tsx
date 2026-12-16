@@ -962,11 +962,9 @@ export function SiteDetailView({
           categoryTitle={category?.title ?? null}
           alternatives={relations
             .filter((r) => r.relationType === 'alternative')
-            .map((r) => ({
-              title: r.targetTitle,
+            .map((r) => ({ title: r.targetTitle,
               href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
-              note: r.note ?? null,
-              toolFacts: r.targetToolFacts ?? null,
+              note: r.note ?? null, toolFacts: r.targetToolFacts ?? null,
             }))}
           onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
 

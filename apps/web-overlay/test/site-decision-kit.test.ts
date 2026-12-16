@@ -11,6 +11,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildAlternativeDirectAnswer,
+  parseAltAttribution,
+  resolveAltAttribution,
   buildDecisionFaq,
   buildSuitabilityLine,
   computeCategoryRanks,
@@ -327,5 +329,21 @@ describe('buildAlternativeDirectAnswer 平替直答双核验硬门（战略轮�
       { field: 'commercialUse', value: 'allowed' }])
     expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: own,
       alternatives: [{ title: '平替甲', href: null, toolFacts: stale }] })).toBeNull()
+  })
+})
+
+describe('平替跨页归因（战略轮次20）', () => {
+  const attr = { targetSiteId: 'alt-1', source: 'detail_alt_answer' as const, at: 1_000_000 }
+  it('目标匹配且未过期才归因', () => {
+    expect(resolveAltAttribution(attr, 'alt-1', 1_000_000 + 60_000)).toBe('detail_alt_answer')
+    expect(resolveAltAttribution(attr, 'other', 1_000_000 + 60_000)).toBeNull()
+    expect(resolveAltAttribution(attr, 'alt-1', 1_000_000 + 31 * 60_000)).toBeNull()
+    expect(resolveAltAttribution(null, 'alt-1', 1_000_000)).toBeNull()
+  })
+  it('脏数据 parse 回 null', () => {
+    expect(parseAltAttribution(null)).toBeNull()
+    expect(parseAltAttribution('not-json')).toBeNull()
+    expect(parseAltAttribution(JSON.stringify({ targetSiteId: 'x', source: 'evil', at: 1 }))).toBeNull()
+    expect(parseAltAttribution(JSON.stringify(attr))).toEqual(attr)
   })
 })

@@ -92,7 +92,7 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 54 |
-| `.github/workflows/ci.yml` | 1498 |
+| `.github/workflows/ci.yml` | 1504 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |

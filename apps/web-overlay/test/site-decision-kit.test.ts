@@ -13,6 +13,7 @@ import {
   buildDecisionFaq,
   buildSuitabilityLine,
   computeCategoryRanks,
+  popularityDisplay,
   pricingDisplay,
   pricingDisplayOfFacets,
   rankDisplay,
@@ -256,5 +257,34 @@ describe('sceneFactBadges：步骤卡徽章只用已核验未过期字段（战�
   it('过期/待核验字段不上卡，全不可用只给核验待复核', () => {
     expect(sceneFactBadges(facts([{ stale: true }]))).toEqual(['核验待复核'])
     expect(sceneFactBadges(facts([{ status: 'pending', value: null }]))).toEqual(['核验待复核'])
+  })
+})
+
+describe('popularityDisplay 全网知名度文案（战略轮次14）', () => {
+  it('只报档位+五源口径+数据日期，明示非访问量估算', () => {
+    const d = popularityDisplay({
+      tier: 'T3_top10k',
+      bandLabel: '全球网站排名 Top 1万 档',
+      dataDate: '2026-12-03',
+      stale: false,
+      basis: 'public_rank_composite',
+    })
+    expect(d!.value).toBe('全球网站排名 Top 1万 档')
+    expect(d!.sub).toContain('五源合成')
+    expect(d!.sub).toContain('2026-12-03')
+    expect(d!.sub).toContain('非访问量估算')
+  })
+  it('无公开证据不贬低工具；过期降级；无数据回 null 不渲染', () => {
+    const none = popularityDisplay({
+      tier: 'T0_no_evidence',
+      bandLabel: '暂无公开排名证据',
+      dataDate: '2026-12-03',
+      stale: true,
+      basis: 'public_rank_composite',
+    })
+    expect(none!.sub).toContain('无证据不代表不好用')
+    expect(none!.sub).toContain('数据已过期')
+    expect(popularityDisplay(null)).toBeNull()
+    expect(popularityDisplay(undefined)).toBeNull()
   })
 })

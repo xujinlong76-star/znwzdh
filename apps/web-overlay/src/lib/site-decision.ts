@@ -49,6 +49,33 @@ export interface SiteDecision {
   visitCount: number
   /** 逐字段核验事实（战略轮次8）；无核验记录为 null/缺失，前端不渲染核验区 */
   toolFacts?: SiteToolFacts | null
+  /** 全网知名度档位（战略轮次14）；未命中为 null/缺失，不渲染人气行 */
+  popularity?: {
+    tier: string
+    bandLabel: string
+    dataDate: string
+    stale: boolean
+    basis: string
+  } | null
+}
+
+/**
+ * 全网知名度文案（战略轮次14）：只报五源合成排名档位与数据日期，
+ * 明示非访问量估算；无公开证据不贬低工具，过期降级提示。
+ * 无数据回 null（不渲染），绝不编造人气。
+ */
+export function popularityDisplay(
+  popularity: SiteDecision['popularity'],
+): { value: string; sub: string } | null {
+  if (!popularity || !popularity.bandLabel || !popularity.dataDate) return null
+  const sub =
+    popularity.tier === 'T0_no_evidence'
+      ? `五源公开排名合成 · 数据 ${popularity.dataDate} · 无证据不代表不好用`
+      : `Tranco/Majestic/Umbrella/CrUX/CommonCrawl 五源合成 · 数据 ${popularity.dataDate} · 非访问量估算`
+  return {
+    value: popularity.bandLabel,
+    sub: popularity.stale ? `${sub} · 数据已过期，仅供参考` : sub,
+  }
 }
 
 /** 核验字段中文标签（与 core tool-facts 七字段同口径） */

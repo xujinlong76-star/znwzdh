@@ -20,6 +20,7 @@ import {
   buildDecisionFaq,
   buildSuitabilityLine,
   platformLabelsOf,
+  popularityDisplay,
   pricingDisplay,
   rankDisplay,
   toolFactRows,
@@ -106,6 +107,7 @@ export function SiteDecisionKit({
     platformLabels: platformLabelsOf(site.facets),
   })
   const factRows = toolFactRows(decision?.toolFacts)
+  const popularity = popularityDisplay(decision?.popularity)
   const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
   const faq = decision
     ? buildDecisionFaq(decision, {
@@ -175,6 +177,14 @@ export function SiteDecisionKit({
           muted={!decision || decision.favoritesCount === 0}
         />
       </div>
+
+      {popularity && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="text-[11px] text-muted-foreground">全网知名度</span>
+          <span className="text-sm font-medium text-foreground">{popularity.value}</span>
+          <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">

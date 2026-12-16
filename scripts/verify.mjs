@@ -43,6 +43,14 @@ const env = {
 /** 已执行的步骤与因前置条件不满足而跳过的步骤，最后如实汇总 */
 const passed = [];
 const skipped = [];
+/**
+ * 失败的门禁：收集而不是在首个红处 process.exit（2026-12-16 守卫先红覆盖缺口）。
+ * 旧实现 run() 一红就退出，后面的门禁一个都不跑——一个红把全部后续守卫藏起来
+ * （实测：FILE_INDEX 漂移让 verify-gates 在「文档文件索引一致性」红，
+ * 其后的「跨生成物一致性」等步骤根本没有执行）。
+ * 现在继续跑完全部步骤，最后按失败清单退出非 0，并点名每一个失败项。
+ */
+const failed = [];
 
 /**
  * 三态汇总兜底（2026-11-07 九维评审 5-1）：
@@ -57,7 +65,7 @@ process.on("exit", () => {
   const uncovered = ["前端 tsc / eslint / next build", "Playwright e2e"];
   if (!process.argv.includes("--full")) uncovered.push("全量测试");
   console.log(
-    `[verify] 三态汇总（失败 / 异常退出）：通过 ${passed.length} 项 / 跳过（未执行）${skipped.length} 项 / 未覆盖 ${uncovered.length} 类。`,
+    `[verify] 三态汇总（失败 / 异常退出）：通过 ${passed.length} 项 / 失败 ${failed.length} 项 / 跳过（未执行）${skipped.length} 项 / 未覆盖 ${uncovered.length} 类。`,
   );
   console.log("[verify] 绿灯仅表示「已计入项退出码 0」，不代表全覆盖通过。");
 });
@@ -71,16 +79,20 @@ process.on("exit", () => {
  *   但只接受受信来源（仓库内 workflow/配置，或操作者自己的 CLI 参数），
  *   并对解析结果做白名单校验。
  */
-// 跑一档门禁：子进程失败立即以其退出码结束整个 verify（不继续往下跑）。
+// 跑一档门禁：子进程失败时记录失败并**继续执行后续门禁**（不再首个红即退出）。
+// 2026-12-16 守卫先红覆盖缺口修复：一个红不能把后续守卫全部藏起来；
+// 全部跑完后在 printSummary 里统一按失败清单退出非 0。
 function run(label, cmd, args, options = {}) {
   console.log(`\n[verify] ----------------------------------------------------`);
   console.log(`[verify] 执行: ${label}`);
   console.log(`[verify] ----------------------------------------------------`);
   const res = spawnSync(cmd, args, { stdio: "inherit", env, ...options });
   if (res.status !== 0) {
-    console.error(`\n❌ [verify] 门禁在以下步骤失败 (exit ${res.status}): ${label}`);
-    console.error(`[verify] 已完成 ${passed.length} 项；本次没有「全部通过」这回事。`);
-    process.exit(res.status ?? 1);
+    const code = res.status ?? 1;
+    failed.push({ label, status: code });
+    console.error(`\n❌ [verify] 门禁在以下步骤失败 (exit ${code}): ${label}`);
+    console.error(`[verify] 已记录失败；继续执行后续门禁（不再首个红即退出）。`);
+    return;
   }
   passed.push(label);
 }
@@ -408,6 +420,10 @@ printSummary();
 // 打印三态汇总：通过 / 跳过（未执行）/ 未覆盖三类分开报，不报“100% 通过”。
 function printSummary() {
   console.log(`\n[verify] ----------------------------------------------------`);
+  if (failed.length > 0) {
+    console.log(`[verify] 失败 ${failed.length} 项：`);
+    for (const f of failed) console.log(`  - ${f.label}（exit ${f.status}）`);
+  }
   console.log(`[verify] 通过 ${passed.length} 项：${passed.join("、")}`);
   if (skipped.length > 0) {
     console.log(`[verify] 跳过 ${skipped.length} 项（这些检查本次没有发生，不代表通过）：`);
@@ -426,10 +442,12 @@ function printSummary() {
   const uncovered = ["前端 tsc / eslint / next build", "Playwright e2e"];
   if (!process.argv.includes("--full")) uncovered.push("全量测试");
   console.log(
-    `[verify] 三态汇总：通过 ${passed.length} 项 / 跳过（未执行）${skipped.length} 项 / 未覆盖 ${uncovered.length} 类；合计已登记 ${passed.length + skipped.length + uncovered.length} 项。`,
+    `[verify] 三态汇总：通过 ${passed.length} 项 / 失败 ${failed.length} 项 / 跳过（未执行）${skipped.length} 项 / 未覆盖 ${uncovered.length} 类；合计已登记 ${passed.length + failed.length + skipped.length + uncovered.length} 项。`,
   );
   console.log(
     `[verify] 绿灯仅表示「已计入的 ${passed.length} 项退出码 0」，不代表全覆盖通过（未覆盖清单见上方）。`,
   );
   triStatePrinted = true; // 正常路径已打印三态，exit 兜底不再重复
+  // 失败门禁在全部步骤跑完后统一退出非 0（不再首个红即退出，见 run() 注释）。
+  if (failed.length > 0) process.exitCode = 1;
 }

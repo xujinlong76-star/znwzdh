@@ -75,7 +75,7 @@ import { reportClick } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
-import type { SiteDecision } from '@/lib/site-decision'
+import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { safeHref } from '@/lib/safe-url'
@@ -253,7 +253,7 @@ export function SiteDetailView({
   // 普通锚点走 SiteOutboundLink；两者同口径写本机最近访问 + 服务端点击事件）。
   const reportVisit = (id: string, title: string, href: string, icon?: string | null) => {
     recordOfflineVisit({ id, title, href, icon: icon ?? undefined })
-    reportClick(id, getIdentity())
+    reportClick(id, getIdentity(), { source: consumeAltAttributionSource(id) }) // 轮次20来源归因
   }
   const router = useRouter()
   const favorites = useFavorites()
@@ -962,9 +962,9 @@ export function SiteDetailView({
           categoryTitle={category?.title ?? null}
           alternatives={relations
             .filter((r) => r.relationType === 'alternative')
-            .map((r) => ({
-              title: r.targetTitle,
+            .map((r) => ({ title: r.targetTitle, siteId: r.targetSiteId ?? null,
               href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
+              note: r.note ?? null, toolFacts: r.targetToolFacts ?? null,
             }))}
           onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
 
@@ -1258,7 +1258,7 @@ export function SiteDetailView({
                       <SiteOutboundLink
                         siteId={alt.targetSiteId ?? undefined}
                         href={safeHref(alt.targetUrl)}
-                        title={alt.targetTitle}
+                        title={alt.targetTitle} context={{ source: 'detail_alt_list' }}
                         rel={externalRel}
                         className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
                       >

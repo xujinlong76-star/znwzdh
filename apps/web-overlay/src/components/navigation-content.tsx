@@ -944,11 +944,11 @@ export function NavigationContent({
     const list = !isEditingLayout
       ? sortedCategories.filter((cat) => countCategorySites(cat) > 0 && cat.title !== '未分类')
       : sortedCategories
-    if (mounted || !initialCategoryLimit || initialCategoryLimit <= 0) {
+    if (mounted || (categoryIndex && categoryIndex.length > 0) || !initialCategoryLimit || initialCategoryLimit <= 0) {
       return list
     }
     return list.slice(0, initialCategoryLimit)
-  }, [mounted, initialCategoryLimit, sortedCategories, isEditingLayout])
+  }, [mounted, categoryIndex, initialCategoryLimit, sortedCategories, isEditingLayout])
 
   // flight 分片：首屏直挂区（前 EAGER_CATEGORY_COUNT 个）的分类若是占位
   //（DIY 重排把未下发分类顶到前排），水合后立即取数，不等滚动。
@@ -1635,7 +1635,7 @@ export function NavigationContent({
       if (meta.isCompactOutline) {
         return section
       }
-      if (isFreshCustom || isSideBySide || meta.index < eagerCount) {
+      if (isFreshCustom || isSideBySide || (!isStub && meta.index < eagerCount)) {
         return content
       }
       const diyPlaceholder = isEditingLayout ? (
@@ -2161,9 +2161,9 @@ export function NavigationContent({
             <nav
               aria-label="热门平替与专题直达"
               data-testid="home-hero-alternatives-strip"
-              className="mb-2 flex flex-wrap items-center gap-1.5 text-xs"
+              className="mb-2 flex w-full min-w-0 flex-wrap items-center gap-1.5 text-xs"
             >
-              <span className="text-[11px] font-medium text-muted-foreground shrink-0">热门平替直达：</span>
+              <span className="text-[11px] font-medium text-muted-foreground shrink-0 whitespace-nowrap">热门平替直达：</span>
               {[
                 { label: 'Cursor 平替', href: '/similar/cursor.com' },
                 { label: 'Midjourney 平替', href: '/similar/midjourney.com' },
@@ -2177,7 +2177,7 @@ export function NavigationContent({
                   key={entry.href}
                   href={entry.href}
                   prefetch={false}
-                  className="inline-flex items-center rounded-full border border-border/60 bg-background/70 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+                  className="inline-flex shrink-0 whitespace-nowrap items-center rounded-full border border-border/60 bg-background/70 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
                 >
                   {entry.label}
                 </Link>

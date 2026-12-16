@@ -190,4 +190,17 @@ describe('proxy /admin 守卫与 CSP 的组合', () => {
     expect(res.headers.get('location')).toContain('/auth/signin')
     expect(res.headers.get('content-security-policy')).toBeNull()
   })
+
+  it('首页 ?workspace=efficiency 走 308 规范重定向到 /workspace/efficiency（优先使用外部转发头）', async () => {
+    const res = await proxy(
+      new NextRequest('http://localhost:3000/?workspace=efficiency', {
+        headers: {
+          'x-forwarded-host': '58q8.com',
+          'x-forwarded-proto': 'https',
+        },
+      }),
+    )
+    expect(res.status).toBe(308)
+    expect(res.headers.get('location')).toBe('https://58q8.com/workspace/efficiency')
+  })
 })

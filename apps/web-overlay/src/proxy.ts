@@ -119,12 +119,23 @@ function resolveHomeViewModeTarget(req: NextRequest): URL | null {
 
 const VALID_SSR_WORKSPACES = new Set(['dev', 'design', 'ai', 'efficiency'])
 
-/** 首页 ?workspace= 深链 SSR 重写目标（保留 URL 参数不变，SSR 直出对应置顶工作区）。 */
-function resolveHomeWorkspaceTarget(req: NextRequest): URL | null {
+function externalRedirectUrl(path: string, req: NextRequest): URL {
+  const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+  const host = fwdHost || req.headers.get('host')?.split(',')[0]?.trim()
+  const fwdProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
+  const proto =
+    fwdProto === 'http' || fwdProto === 'https'
+      ? fwdProto
+      : req.nextUrl.protocol.replace(/:$/, '') || 'https'
+  return host ? new URL(path, `${proto}://${host}`) : new URL(path, req.nextUrl)
+}
+
+/** 首页 ?workspace= 规范 308 到 /workspace/[id]（避开根缓存键混淆与反代 TLS 协议错配）。 */
+function resolveHomeWorkspaceRedirect(req: NextRequest): URL | null {
   if (req.nextUrl.pathname !== '/') return null
   const ws = req.nextUrl.searchParams.get('workspace')?.trim()
-  if (ws && VALID_SSR_WORKSPACES.has(ws)) return new URL(`/workspace/${ws}`, req.nextUrl)
-  return null
+  if (!ws || !VALID_SSR_WORKSPACES.has(ws)) return null
+  return externalRedirectUrl(`/workspace/${encodeURIComponent(ws)}`, req)
 }
 
 /**
@@ -231,7 +242,16 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     return response
   }
   if (req.nextUrl.pathname === '/') {
-    const target = resolveHomeViewModeTarget(req) ?? resolveHomeWorkspaceTarget(req)
+    const wsRedirect = resolveHomeWorkspaceRedirect(req)
+    if (wsRedirect) {
+      const response = NextResponse.redirect(wsRedirect, 308)
+      if (csp) {
+        response.headers.set(csp.headerName, csp.headerValue)
+        response.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
+      }
+      return response
+    }
+    const target = resolveHomeViewModeTarget(req)
     if (target) {
       return applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
     }

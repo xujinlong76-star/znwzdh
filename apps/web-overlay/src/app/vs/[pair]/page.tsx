@@ -7,11 +7,10 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { Footer } from '@/components/footer'
 import { JsonLd } from '@/components/json-ld'
 import { SiteFavicon } from '@/components/site-favicon'
-import { hubGet } from '@/lib/server/hub'
+import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import { fetchPagedCatalog } from '@/lib/server/sites-catalog'
 import { loadSiteDecision } from '@/lib/server/site-decision'
-import type { HubSite } from '@/lib/navhub-api/types'
+import type { HubSearchResult, HubSite } from '@/lib/navhub-api/types'
 import { loadCurrentYear, pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -48,38 +47,68 @@ function normHost(raw: string): string {
   }
 }
 
-function findMatchingSite(sites: HubSite[], query: string): HubSite | null {
-  const qLower = query.toLowerCase().trim()
-  const exactId = sites.find((s) => s.id.toLowerCase() === qLower)
-  if (exactId) return exactId
-  const exactHost = sites.find((s) => normHost(s.url) === qLower)
-  if (exactHost) return exactHost
-  const hostContains = sites.find((s) => normHost(s.url).includes(qLower))
-  if (hostContains) return hostContains
-  const titleExact = sites.find((s) => s.title.toLowerCase() === qLower)
-  if (titleExact) return titleExact
-  return sites.find((s) => s.title.toLowerCase().includes(qLower)) ?? null
+async function resolveOneSide(query: string): Promise<HubSite | null> {
+  const clean = query.trim()
+  if (!clean) return null
+  // 1. 先按 ID 直查单站（覆盖 /similar/ 页面生成的 UUID / nav-* 链接）
+  const directProbe = await hubGetProbe<HubSite>(
+    `/api/sites/${encodeURIComponent(clean)}`,
+    0,
+    8000,
+  )
+  if (directProbe.status === 'failed') {
+    throw new Error('vs direct probe failed')
+  }
+  if (directProbe.status === 'ok' && directProbe.data?.id) {
+    return directProbe.data
+  }
+  // 2. 再走轻量检索（/api/search 返回 hits[].site，覆盖域名 / 标题形态如 cursor.com-vs-github.com）
+  const searchProbe = await hubGetProbe<HubSearchResult>(
+    `/api/search?status=active&limit=10&record=0&q=${encodeURIComponent(clean)}`,
+    0,
+    8000,
+  )
+  if (searchProbe.status === 'failed') {
+    throw new Error('vs search probe failed')
+  }
+  const candidates =
+    searchProbe.status === 'ok'
+      ? (searchProbe.data?.hits ?? []).map((h) => h.site).filter((s): s is HubSite => Boolean(s?.id))
+      : []
+  const qLower = clean.toLowerCase()
+  const hit =
+    candidates.find((s) => normHost(s.url) === qLower) ??
+    candidates.find((s) => s.title.toLowerCase() === qLower) ??
+    candidates.find((s) => normHost(s.url).includes(qLower)) ??
+    candidates[0]
+  return hit ?? null
 }
 
 async function loadVsData(pairRaw: string) {
   'use cache'
   cacheLife({ stale: 60, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
+  if (pairRaw === '__cc-prerender__') return null
   const parsed = parseVsPair(pairRaw)
   if (!parsed) return null
 
-  const catalog = await fetchPagedCatalog<HubSite>((offset, limit) =>
-    hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60),
-  )
-  if (catalog.failed) return { parsed, leftSite: null, rightSite: null, leftDecision: null, rightDecision: null }
-
-  const leftSite = findMatchingSite(catalog.items, parsed.left)
-  const rightSite = findMatchingSite(catalog.items, parsed.right)
+  const [leftSite, rightSite] = await Promise.all([
+    resolveOneSide(parsed.left),
+    resolveOneSide(parsed.right),
+  ])
   const [leftDecision, rightDecision] = await Promise.all([
     leftSite ? loadSiteDecision(leftSite.id) : Promise.resolve(null),
     rightSite ? loadSiteDecision(rightSite.id) : Promise.resolve(null),
   ])
   return { parsed, leftSite, rightSite, leftDecision, rightDecision }
+}
+
+async function safeLoadVsData(pairRaw: string) {
+  try {
+    return await loadVsData(pairRaw)
+  } catch {
+    return null
+  }
 }
 
 export function generateStaticParams() {
@@ -92,7 +121,7 @@ export async function generateMetadata({
   params: Promise<{ pair: string }>
 }): Promise<Metadata> {
   const { pair } = await params
-  const [data, year] = await Promise.all([loadVsData(pair), loadCurrentYear()])
+  const [data, year] = await Promise.all([safeLoadVsData(pair), loadCurrentYear()])
   const aName = data?.leftSite?.title ?? data?.parsed.left ?? '产品 A'
   const bName = data?.rightSite?.title ?? data?.parsed.right ?? '产品 B'
   const validBoth = Boolean(data?.leftSite && data?.rightSite)
@@ -120,7 +149,7 @@ export default async function VsPairPage({
 }) {
   const { pair } = await params
   const [data, origin, year] = await Promise.all([
-    loadVsData(pair),
+    safeLoadVsData(pair),
     Promise.resolve(configuredSiteOrigin()),
     loadCurrentYear(),
   ])

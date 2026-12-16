@@ -34,14 +34,16 @@ function hasFacet(site: HubSite, key: string, values: string[]): boolean {
   return arr.some((v) => values.includes(String(v).toLowerCase()))
 }
 
+const AI_TOKEN_RE = /(?:^|[\s#/\-_])(ai|aigc|llm|agent|rag|mcp|gpt|deepseek|claude|大模型|智能体|人工智能)(?:$|[\s/\-_])/i
+const NON_AI_CAT_RE = /电商|购物|生活|娱乐|影视|短剧|体育|旅游|美食|政务|金融|招聘|医疗|健康/
+
 function isAiSite(site: HubSite, categoryTitleMap: Map<string, string>): boolean {
   const catName = (site.categoryId ? categoryTitleMap.get(site.categoryId) : '') ?? ''
+  if (NON_AI_CAT_RE.test(catName)) return false
+  if (/(?:^|[\s/])ai|智能体|大模型|aigc/i.test(catName)) return true
+  if (hasFacet(site, 'scene', ['ai'])) return true
   const tags = (site.tags ?? []).map((t) => t.toLowerCase())
-  return (
-    /ai|智能|大模型|写作|绘画|agent|模型/i.test(catName) ||
-    hasFacet(site, 'scene', ['ai']) ||
-    tags.some((t) => /ai|llm|agent|gpt|deepseek|mcp|大模型/.test(t))
-  )
+  return tags.some((t) => t !== 'ai-赋能' && AI_TOKEN_RE.test(t))
 }
 
 function isCnDirectSite(site: HubSite): boolean {
@@ -122,11 +124,14 @@ async function loadTopicSites(filter: string) {
   if (!def) return null
   const [catalog, categories] = await Promise.all([
     fetchPagedCatalog<HubSite>((offset, limit) =>
-      hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60),
+      hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 0),
     ),
-    loadCategories(300),
+    loadCategories(0),
   ])
-  if (catalog.failed) return { sites: [] as HubSite[], degraded: true, catEntries: [] as Array<[string, string]> }
+  // 失败/空表绝不进 'use cache'：避免构建期或短暂抖动把 0 站结果缓存一整轮
+  if (catalog.failed || catalog.items.length === 0) {
+    throw new Error('topic catalog unavailable')
+  }
   const catMap = new Map<string, string>()
   for (const c of categories ?? []) {
     catMap.set(c.id, c.title)
@@ -135,6 +140,14 @@ async function loadTopicSites(filter: string) {
     .filter((s) => (s as HubSite & { enabled?: boolean }).enabled !== false && def.match(s, catMap))
     .slice(0, 60)
   return { sites: matched, degraded: false, catEntries: Array.from(catMap.entries()) }
+}
+
+async function safeLoadTopicSites(filter: string) {
+  try {
+    return await loadTopicSites(filter)
+  } catch {
+    return null
+  }
 }
 
 export function generateStaticParams() {
@@ -155,7 +168,7 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
     }
   }
-  const [data, year] = await Promise.all([loadTopicSites(filter), loadCurrentYear()])
+  const [data, year] = await Promise.all([safeLoadTopicSites(filter), loadCurrentYear()])
   const count = data?.sites.length ?? 0
   const title = count > 0 ? `${def.title}（${year}年 ${count} 款实录）` : def.title
   const topNames = (data?.sites ?? []).slice(0, 4).map((s) => s.title).join('、')
@@ -181,7 +194,7 @@ export default async function TopicFilterPage({
   if (!def) notFound()
 
   const [data, origin, year] = await Promise.all([
-    loadTopicSites(filter),
+    safeLoadTopicSites(filter),
     Promise.resolve(configuredSiteOrigin()),
     loadCurrentYear(),
   ])
@@ -291,7 +304,7 @@ export default async function TopicFilterPage({
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <span className="text-[11px] font-mono text-muted-foreground w-5 shrink-0">#{idx + 1}</span>
                         <SiteFavicon
                           title={site.title}
@@ -299,7 +312,7 @@ export default async function TopicFilterPage({
                           icon={site.iconKey ?? undefined}
                           className="w-7 h-7 rounded-lg shrink-0"
                         />
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <Link
                             href={`/site/${encodeURIComponent(site.id)}`}
                             className="font-semibold text-sm text-foreground hover:text-primary hover:underline truncate block"

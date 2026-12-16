@@ -1,6 +1,6 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-16T07:39:45.033Z",
+  "generatedAt": "2026-12-16T09:47:35.333Z",
   "source": {
     "apps/api/src": {
       "files": 238,
@@ -8,11 +8,11 @@
     },
     "apps/web-overlay/src": {
       "files": 1301,
-      "lines": 329385
+      "lines": 329447
     },
     "packages/core/src": {
       "files": 132,
-      "lines": 31866
+      "lines": 32570
     },
     "packages/store/src": {
       "files": 118,
@@ -28,7 +28,7 @@
     },
     "scripts": {
       "files": 351,
-      "lines": 80949
+      "lines": 80950
     }
   },
   "scriptsIndex": {
@@ -48,8 +48,8 @@
   },
   "e2eSpecs": 59,
   "vitestCollected": {
-    "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计；无 git 环境，collectedApprox 无法静态实测",
-    "collectedApprox": null
+    "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
+    "collectedApprox": 1648
   },
   "tables": 96,
   "tablesDrizzle": 63,
@@ -58,6 +58,6 @@
     "steps": 156,
     "lines": 1508
   },
-  "docsMd": 205,
+  "docsMd": 206,
   "node": "v26.15.0"
 }

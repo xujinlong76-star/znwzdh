@@ -37,7 +37,6 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mjs)$/;
@@ -55,30 +54,14 @@ const MIGRATION_GUARD_FILES = [
   "pnpm-lock.yaml",
 ];
 
-function migrationModuleSpecifiers(sourceFile) {
+function migrationModuleSpecifiers(source) {
   const found = [];
-  const add = (value) => {
-    if (value && ts.isStringLiteralLike(value)) found.push(value.text);
-  };
-  const visit = (node) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
-      add(node.moduleSpecifier);
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
-      add(node.argument.literal);
-    } else if (
-      ts.isCallExpression(node) &&
-      node.arguments.length > 0 &&
-      ((node.expression.kind === ts.SyntaxKind.ImportKeyword) ||
-        (ts.isIdentifier(node.expression) && node.expression.text === "require"))
-    ) {
-      add(node.arguments[0]);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
+  const staticImport = /^\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s*)?["']([^"']+)["']/gm;
+  const dynamicImport = /\b(?:import|require)\s*\(\s*["']([^"']+)["']\s*\)/g;
+  for (const match of source.matchAll(staticImport)) found.push(match[1]);
+  for (const match of source.matchAll(dynamicImport)) found.push(match[1]);
   return [...new Set(found)];
 }
-
 function resolveMigrationImport(importer, specifier) {
   if (!specifier.startsWith(".")) return null;
   const base = join(ROOT, dirname(importer), specifier);
@@ -112,9 +95,7 @@ function collectMigrationSourceFiles() {
     if (!existsSync(absolute)) throw new Error("迁移源码文件不存在：" + path);
     visited.add(path);
     const source = readFileSync(absolute, "utf8");
-    const kind = path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-    const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind);
-    for (const specifier of migrationModuleSpecifiers(ast)) {
+    for (const specifier of migrationModuleSpecifiers(source)) {
       const resolved = resolveMigrationImport(path, specifier);
       if (resolved && !visited.has(resolved)) pending.push(resolved);
     }
@@ -125,40 +106,18 @@ function collectMigrationSourceFiles() {
 function collectBuiltinMigrationVersions() {
   const path = join(ROOT, MIGRATION_ENTRY);
   const source = readFileSync(path, "utf8");
-  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  let migrationArray;
-  const visit = (node) => {
-    if (
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === "BUILTIN_MIGRATIONS" &&
-      node.initializer &&
-      ts.isArrayLiteralExpression(node.initializer)
-    ) {
-      migrationArray = node.initializer;
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(ast);
-  if (!migrationArray) throw new Error("未找到 BUILTIN_MIGRATIONS 数组");
-  const versions = migrationArray.elements.map((element) => {
-    if (!ts.isObjectLiteralExpression(element)) throw new Error("BUILTIN_MIGRATIONS 含非对象条目");
-    const property = element.properties.find((item) =>
-      ts.isPropertyAssignment(item) &&
-      ((ts.isIdentifier(item.name) && item.name.text === "version") ||
-        (ts.isStringLiteralLike(item.name) && item.name.text === "version")),
-    );
-    if (!property || !ts.isPropertyAssignment(property) || !ts.isStringLiteralLike(property.initializer)) {
-      throw new Error("内置迁移缺少字面量 version");
-    }
-    return property.initializer.text;
-  });
+  const start = source.indexOf("export const BUILTIN_MIGRATIONS");
+  if (start < 0) throw new Error("未找到 BUILTIN_MIGRATIONS 声明");
+  const open = source.indexOf("[", start);
+  const close = source.indexOf("\n];", open);
+  if (open < 0 || close < 0) throw new Error("BUILTIN_MIGRATIONS 数组边界无法解析");
+  const body = source.slice(open + 1, close);
+  const versions = [...body.matchAll(/^\s+version:\s*"([^"]+)"\s*,?\s*$/gm)].map((match) => match[1]);
   if (versions.length === 0 || new Set(versions).size !== versions.length) {
     throw new Error("内置迁移版本为空或重复：" + versions.length);
   }
   return versions;
 }
-
 function hashManifestFiles(paths) {
   return Object.fromEntries(paths.map((path) => {
     const content = readFileSync(join(ROOT, path));

@@ -101,9 +101,9 @@ describe("health_check 协作式预算", () => {
      */
     const prevPool = process.env.NAVHUB_HEALTH_POOL;
     process.env.NAVHUB_HEALTH_POOL = "1";
-    hoisted.delayMs = 400;
+    hoisted.delayMs = 800;
     hoisted.calls = 0;
-    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 20_000 } });
+    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 8_000 } });
 
     await ctx.repo.enqueueJob("health_check", { limit: 12 });
     const result = await runner.tick();
@@ -112,7 +112,7 @@ describe("health_check 协作式预算", () => {
     const meta = lastHealthEventMeta();
     expect(meta.planned).toBe(12);
     expect(meta.checked).toBeGreaterThan(0);
-    // 预算 4000ms - 1000ms 余量，400ms/站 → 12 站（4800ms）巡不完，必有顺延
+    // 预算 8000ms - 2000ms 余量（预算 1/4 上限），800ms/站串行 → 12 站（9600ms）巡不完，必有顺延
     expect(meta.checked).toBeLessThan(12);
     expect(meta.deferred).toBe(12 - meta.checked);
     expect(hoisted.calls).toBe(meta.checked); // 顺延的站点一次都没抓

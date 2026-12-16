@@ -521,7 +521,7 @@ function embeddedIpv4(bytes: Uint8Array): string {
  * 2001::/23 IETF 协议分配（含 Teredo 2001:0000::/32、基准 2001:2::/48、
  * ORCHID 2001:10::/28 与 ORCHIDv2 2001:20::/28 等子段）。
  * 2001::/23 内全局可达的例外不拦：2001:1::1 / 2001:1::2 anycast、
- * 2001:3::/32 AMT、2001:4:112::/48 AS112；2001:30::/28 按 R76 既有口径放行。
+ * 2001:3::/32 AMT；2001:4:112::/48 AS112 sinkhole 由调用方显式拦；2001:30::/28 按 R76 既有口径放行。
  * 2001:db8::/32 文档段在 /23 之外，由调用方单独判。
  */
 function isSpecialIpv6Bytes(b: Uint8Array): boolean {
@@ -573,7 +573,7 @@ export function isBlockedIpv6(ip: string): boolean {
   if (b[0] === 0x26 && b[1] === 0x20 && b[2] === 0x00 && b[3] === 0x4f &&
       b[4] === 0x80 && b[5] === 0x00) return true; // 2620:4f:8000::/48
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x04 &&
-      b[4] === 0x01 && b[5] === 0x12) return true; // 2001:4:112::/48
+      b[4] === 0x01 && b[5] === 0x12) return true; // 2001:4:112::/48 AS112 sinkhole（与 v4 AS112 同口径拦）
   // 6to4 2002::/16（内嵌 v4）
   if (b[0] === 0x20 && b[1] === 0x02) return true;
   // 特殊用途段：5f00::/16、3fff::/20、2001::/23（含 Teredo/基准/ORCHID 子段，A2-4）

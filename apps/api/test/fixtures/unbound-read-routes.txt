@@ -342,3 +342,8 @@ HEAD /api/videos
 HEAD /api/videos/{id}
 HEAD /api/workspaces
 HEAD /api/workspaces/{id}/members
+# 快讯订阅确认/退订：邮件链接落地页返回 HTML 而非 JSON，无响应契约可登记
+GET /api/newsletter/confirm
+HEAD /api/newsletter/confirm
+GET /api/newsletter/unsubscribe
+HEAD /api/newsletter/unsubscribe

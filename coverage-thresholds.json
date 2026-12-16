@@ -266,6 +266,7 @@
         "functions": 80,
         "branches": 68.47
       },
+      "apps/api/src/routes/newsletter.ts": {"lines": 70, "functions": 70, "branches": 50},
       "apps/api/src/routes/plugin-audit.ts": {
         "lines": 68.98,
         "functions": 70.42,
@@ -529,6 +530,7 @@
       "apps/api/src/routes/link-health.ts",
       "apps/api/src/routes/me.ts",
       "apps/api/src/routes/navsphere.ts",
+      "apps/api/src/routes/newsletter.ts",
       "apps/api/src/routes/plugin-audit.ts",
       "apps/api/src/routes/plugin-overlap.ts",
       "apps/api/src/routes/plugin-presentation.ts",
@@ -786,6 +788,7 @@
         "functions": 80,
         "branches": 68.47
       },
+      "apps/api/src/routes/newsletter.ts": {"lines": 70, "functions": 70, "branches": 50},
       "apps/api/src/routes/plugin-audit.ts": {
         "lines": 68.98,
         "functions": 70.42,

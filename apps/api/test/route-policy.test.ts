@@ -241,6 +241,10 @@ const ANON_WRITE_SNAPSHOT: readonly string[] = [
   // （见 site-decision-batch.test.ts）。
   "POST /api/sites/decision-batch",
   "POST /api/submissions",
+  "POST /api/newsletter/subscribe",
+  "POST /api/newsletter/confirm",
+  "POST /api/newsletter/unsubscribe",
+  "POST /api/newsletter/status",
   // 2026-11-06：视频/站点/投稿链路的并行改动新增了 5 个匿名可写路由，
   // 原先未登记导致本快照门禁转红。此处**如实登记现状**，但这些都是
   // 「计算型 / 预填型 / 同步型」写操作，未做业务落库审计 ——

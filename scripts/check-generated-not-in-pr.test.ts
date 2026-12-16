@@ -107,3 +107,35 @@ describe("check-generated-not-in-pr：PR 含文档生成物必须拦下", () => 
     expect(r.status).toBe(0);
   });
 });
+
+/**
+ * 真实历史错误样本证伪（2026-12-17）：不硬编码生成物路径，直接从 git 现场读
+ * 已知『三生成物全 CONFLICT』的合并提交 diff，喂给守卫必须判红。
+ * 这证明守卫不是只对人造夹具有效，而是真能拦住历史上反复发生的那类错误。
+ */
+describe("check-generated-not-in-pr：真实历史错误样本证伪", () => {
+  const REAL_CONFLICT_MERGES = [
+    { sha: "21cbd6c3f", label: "20 冲突合并（三生成物全 CONFLICT）" },
+    { sha: "d07140b96", label: "9 冲突合并" },
+    { sha: "b154b43d2", label: "9 冲突合并（依赖批）" },
+  ];
+  for (const { sha, label } of REAL_CONFLICT_MERGES) {
+    it(`${sha} ${label} → 守卫判红 exit 1`, () => {
+      let paths: string[];
+      try {
+        const out = execFileSync("git", ["diff", "--name-only", sha + "^", sha], {
+          cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+        });
+        paths = out.split(/\r?\n/).filter(Boolean);
+      } catch (err) {
+        // 不可达就让测试失败（假绿比假红更危险）；CI fetch-depth:0 下这三个 commit 必可达。
+        throw new Error(`${sha} 历史样本不可达，无法证伪守卫：${(err as Error).message}`);
+      }
+      const gen = paths.filter((x) => /^docs\/(CODEBASE_FILE_INDEX\.md|docs-index\.json|metrics\.json)$/.test(x));
+      expect(gen.length, `${sha} 应含三份生成物`).toBeGreaterThan(0);
+      const r = runWithFiles(paths);
+      expect(r.status, `${sha} 守卫应判红`).toBe(1);
+      expect(r.out).toMatch(/PR 带了文档生成物/);
+    });
+  }
+});

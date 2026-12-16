@@ -2380,7 +2380,7 @@
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 414 |
 | `apps/web-overlay/src/components/site-decision-kit.tsx` | 379 |
-| `apps/web-overlay/src/components/site-detail-view.tsx` | 1785 |
+| `apps/web-overlay/src/components/site-detail-view.tsx` | 1776 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 51 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 2021 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 664 |
@@ -2895,7 +2895,7 @@
 | `apps/web-overlay/src/lib/similar-helpers.ts` | 189 |
 | `apps/web-overlay/src/lib/site-assets.ts` | 291 |
 | `apps/web-overlay/src/lib/site-config-source.ts` | 35 |
-| `apps/web-overlay/src/lib/site-decision.ts` | 504 |
+| `apps/web-overlay/src/lib/site-decision.ts` | 513 |
 | `apps/web-overlay/src/lib/site-facets.ts` | 82 |
 | `apps/web-overlay/src/lib/site-health.ts` | 341 |
 | `apps/web-overlay/src/lib/site-ping.ts` | 93 |

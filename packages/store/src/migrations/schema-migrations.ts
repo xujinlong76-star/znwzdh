@@ -6,11 +6,13 @@
  * 2. 避免冷启动及每次建立连接时重复跑几十个 DDL / PRAGMA / 字符串扫描；
  * 3. 双方言对齐（SQLite 与 PostgreSQL 同构）；
  * 4. 记录校验和（checksum）与执行时间戳（applied_at），支持诊断与健康巡检。
- *    checksum 当前是注册回调源码指纹（DS-05）：内置迁移不写静态串，启动时
- *    把台账与 up.toString() 重算比对；它能发现内联回调改动，但不包含被调用的
- *    import helper / 外部 DDL 常量的传递闭包，因此不能称为完整迁移源文件哈希。
- *    完整 source manifest 仍是验收缺口；2026-12-08 之前已记账的静态串由
- *    LEGACY_MIGRATION_CHECKSUMS 祖父化，验证后只升级一次、不再新增。
+ *    checksum 是提交进仓库的静态串（2026-12-16 根治）：此前用 up.toString()
+ *    运行时指纹，函数源码文本随转译器（Vitest/esbuild、Node 类型剥离、
+ *    esbuild bundle、tsc）而变，同一台账换运行时即 32/38 条不一致拒启，
+ *    且指纹不覆盖 import helper / 外部 DDL 常量闭包——不稳定又查不全。
+ *    静态串跨运行时确定；真防篡改靠后续生成式 source manifest + CI 重生成
+ *    校验（仍是验收缺口）。存量台账里的旧静态串与历史 16 位 hex 内容哈希
+ *    校验时接受并一次性升级为静态串（见 verifyMigrationLedger）。
  */
 
 import { createHash } from "node:crypto";
@@ -67,9 +69,8 @@ export interface RegisteredMigration {
    */
   up: (db: Db) => Promise<void | { deferred?: boolean }>;
   /**
-   * 显式校验和：仅自定义 / 测试迁移用。内置迁移一律留空，走注册回调指纹
-   * （expectedMigrationChecksum）；当前指纹不覆盖 import helper 的传递闭包，
-   * 完整 source manifest 尚未实现。禁止再给内置迁移写静态 checksum（有测试钉住）。
+   * 显式校验和：内置迁移必须写静态串（有测试钉住，跨运行时确定）；
+   * 自定义 / 测试迁移留空时走内容指纹（expectedMigrationChecksum）。
    */
   checksum?: string | undefined;
 }
@@ -80,11 +81,9 @@ export function computeMigrationChecksum(name: string, content: string): string 
 }
 
 /**
- * 迁移的期望校验和：显式 checksum（自定义 / 测试迁移）优先；内置迁移取
- * 注册回调指纹 `computeMigrationChecksum(name, up.toString())`。
- * 注意 up 往往只是调用 import helper 的薄包装：helper / 外部 DDL 常量变更
- * 不会反映到这个指纹；完整 source manifest 必须另行补齐，不能把本检查当作
- * 对迁移实现传递闭包的完整防篡改证明。
+ * 迁移的期望校验和：显式静态 checksum 优先（内置迁移全部如此）；
+ * 无显式串的自定义迁移才取注册回调指纹。禁止让内置迁移走 up.toString()
+ * 指纹：源码文本随转译器而变，台账换运行时即误判篡改拒启（2026-12-16）。
  */
 export function expectedMigrationChecksum(m: RegisteredMigration): string {
   return m.checksum ?? computeMigrationChecksum(m.name, m.up.toString());
@@ -93,9 +92,8 @@ export function expectedMigrationChecksum(m: RegisteredMigration): string {
 /**
  * 2026-12-08 之前记账的静态 checksum（DS-05 祖父化）。
  *
- * 这些串在当时是手写装饰、从不校验内容；改为内容哈希后，存量库台账里的
- * 旧值仍须被认作合法，否则所有已部署的库会在下次启动时被误判为“迁移被
- * 改过”而拒绝启动。本表只读历史、永不新增：新版本一律走内容哈希。
+ * 这些串已写回对应内置迁移的 checksum 字段（2026-12-16），本表保留作
+ * 存量台账识别与升级的对照；新版本直接在迁移条目写静态串，不再扩本表。
  */
 export const LEGACY_MIGRATION_CHECKSUMS: Record<string, string> = {
   "20261001_column_alters": "v1_col_alters",
@@ -140,8 +138,11 @@ export interface MigrationChecksumMismatch {
 /**
  * 校验台账 vs 代码：逐条比对已记账版本的 checksum。
  *
- * 通过条件：存值等于内容哈希期望值，或等于祖父化的旧静态串；其余一律
- * 判为不一致。清单外的版本（自定义 / 已下线）不在内置清单里，不校验。
+ * 通过条件：存值等于静态期望值、祖父化旧静态串，或历史内容哈希
+ * （16 位小写 hex，up.toString() 指纹时代任一运行时写入；格式白名单
+ * 无法区分旧运行时哈希与篡改成 hex，是存量台账免手工修复的必要代价，
+ * 命中后由 runVersionedMigrations 一次性升级为静态串）；其余判不一致。
+ * 清单外的版本（自定义 / 已下线）不在内置清单里，不校验。
  * 本函数只返回差异、不抛错；是否拒绝启动由 runVersionedMigrations 决定。
  */
 export async function verifyMigrationLedger(
@@ -156,7 +157,10 @@ export async function verifyMigrationLedger(
     if (!m) continue;
     const expected = expectedMigrationChecksum(m);
     const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version] ?? null;
-    if (row.checksum !== expected && row.checksum !== legacy) {
+    const historicalHash = Boolean(m.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
+    // legacy 串已全部写回静态 checksum（同值），不再单独放行：否则改静态串时
+    // 台账旧值恒等于 legacy，白名单会把篡改/误改一并豁免，检测失效。
+    if (row.checksum !== expected && !historicalHash) {
       mismatches.push({ version: row.version, stored: row.checksum, expected, legacy });
     }
   }
@@ -313,6 +317,7 @@ export async function getMigrationLedger(db: Db): Promise<MigrationRecord[]> {
 export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     version: "20261001_column_alters",
+    checksum: "v1_col_alters",
     name: "全量列迁移与动态列扩容",
 // 执行 dedupeUserEmails：清重复邮箱
     up: async (db: Db) => {
@@ -321,6 +326,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   },
   {
     version: "20261010_dedupe_user_emails",
+    checksum: "v1_dedupe_emails",
     name: "用户唯一邮箱清洗与多账号冲突处理",
 // 执行 migrateSiteIndexes：补建站点与事件索引
     up: async (db: Db) => {
@@ -329,6 +335,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   },
   {
     version: "20261015_site_indexes",
+    checksum: "v1_site_indexes",
     name: "站点与事件高性能索引/部分索引迁移",
 // 执行 migrateEventIdentity：事件身份回填与物化日桶
     up: async (db: Db) => {
@@ -337,6 +344,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   },
   {
     version: "20261020_event_identity",
+    checksum: "v1_event_identity",
     name: "事件流身份回填与物化日桶",
 // 执行 migrateCategorySlugs：分类层级 slug 生成与去重
     up: async (db: Db) => {
@@ -345,6 +353,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   },
   {
     version: "20261025_category_slugs",
+    checksum: "v1_cat_slugs",
     name: "分类层级 Slug 历史生成与去重",
 // 执行 migrateWorkspaceBlobs：工作区数据从 Vault 解耦迁移
     up: async (db: Db) => {
@@ -353,6 +362,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   },
   {
     version: "20261028_workspace_blobs",
+    checksum: "v1_workspace_blobs",
     name: "工作区数据从 Vault 安全解耦迁移",
 // 首次执行必须真写（dryRun:false），落 3 个 reg-* 叶子类目并清洗重复站点
     up: async (db: Db) => {
@@ -361,6 +371,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   },
   {
     version: "20261107_clean_taxonomy_and_duplicates",
+    checksum: "v1_clean_taxonomy_and_duplicates",
     name: "类目重构、错位纠偏与存量重复站点数据清洗",
 // 执行 normalizeSiteCreatedAt：TEXT 日期串归一为 epoch 毫秒
     up: async (db: Db) => {
@@ -375,6 +386,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 它是 recompute_rank 每小时整任务失败（NOT NULL constraint failed: sites.weight）
     // 的源头脏数据，细节见 packages/store/src/migrate.ts 的 normalizeSiteCreatedAt。
     version: "20261108_normalize_site_created_at",
+    checksum: "v1_normalize_site_created_at",
     name: "站点创建时间存量数据归一（TEXT 日期串 → epoch 毫秒）",
 // 执行 migrateWantedSearches：建待找表
     up: async (db: Db) => {
@@ -384,6 +396,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     // 2026-11-13：待找（wanted_searches）建表 + (identity, query) 唯一索引。
     version: "20261113_wanted_searches",
+    checksum: "v1_wanted_searches",
     name: "待找（零结果存为待找）建表",
 // 执行 migrateUserSyncState：建同步水位表
     up: async (db: Db) => {
@@ -393,6 +406,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     // 2026-11-13：数据安全可见补完（第 15 项）——同步成功/失败水位表 user_sync_state。
     version: "20261113_user_sync_state",
+    checksum: "v1_user_sync_state",
     name: "同步成功/失败水位表 user_sync_state 建表",
 // 执行 migrateCrawlSources：建采集来源注册表
     up: async (db: Db) => {
@@ -402,6 +416,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     // 2026-11-24：采集运营页来源管理接口的存储底座。
     version: "20261124_crawl_sources",
+    checksum: "v1_crawl_sources",
     name: "采集来源注册表 crawl_sources 建表",
 // 执行 migrateCrawlGovernanceTables：建采集候选 / AI 账本 / 金标表
     up: async (db: Db) => {
@@ -411,6 +426,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
   {
     // 2026-11-24：采集治理仓储模块回归，补回候选队列 / AI 账本 / 双人金标表。
     version: "20261124_crawl_governance_tables",
+    checksum: "v1_crawl_governance_tables",
     name: "采集候选、AI 审核账本与金标标注表建表",
 // 执行 migrateSiteReportsAndReviews：补建上报与投稿汇报表
     up: async (db: Db) => {
@@ -431,6 +447,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 的语句表（已记账版本不会再跑）→ 存量库缺表、/api/admin/site-reports 500。
     // 单独版本补建；DDL 真相见 migrate.ts 的 SITE_REPORTS_AND_REVIEWS_DDL。
     version: "20261124_site_reports_and_reviews",
+    checksum: "v1_site_reports_and_reviews",
     name: "站点纠错上报 site_reports 与投稿汇报 submission_reviews 补建",
 // 执行 migrateSitesPatrolIndex：补建巡检索引
     up: async (db: Db) => {
@@ -442,6 +459,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     //（已记账版本不会再跑）→ 存量库缺索引、daily health_check 全表扫。
     // 单独版本补建；DDL 真相见 migrate.ts 的 SITES_PATROL_INDEX_DDL。
     version: "20261126_sites_patrol_idx",
+    checksum: "v1_sites_patrol_idx",
     name: "巡检索引 sites_patrol_idx 存量库补建",
 // 执行 migrateSitesSubCategoryIndex：补建 sub_category_id 索引
     up: async (db: Db) => {
@@ -452,6 +470,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-11-27 性能审计 P0-3：sub_category_id 无索引致 OR 谓词全表扫。
     // DDL 真相见 migrate.ts 的 SITES_SUB_CATEGORY_INDEX_DDL；新库 schema.ts 已建，本版本给存量库补建。
     version: "20261127_sites_sub_category_idx",
+    checksum: "v1_sites_sub_category_idx",
     name: "sub_category_id 索引 sites_sub_category_idx 存量库补建",
 // 只出无损冲突报告（dryRun:true），不删站点
     up: async (db: Db) => {
@@ -462,6 +481,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 旧版本已记账的部署不会重跑 20261107；新的 v2 只做无损冲突报告。
     // cleanTaxonomyAndDuplicates 默认 dry-run，即使 force 重跑也不会删站点。
     version: "20261126_taxonomy_dedup_safety_v2",
+    checksum: "v2_clean_taxonomy_and_duplicates",
     name: "重复站点无损冲突报告（默认 dry-run，不自动删除）",
 // 执行 migrateEventsReplayIndex：建回放复合索引
     up: async (db: Db) => {
@@ -475,6 +495,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // DDL 真相见 migrate.ts 的 migrateUserImportVaultSync；新库 schema.ts 已建，
     // 本版本给存量库补建。
     version: "20261130_user_import_vault_sync",
+    checksum: "v1_user_import_vault_sync",
     name: "导入加密信封同步表 user_import_vault_sync 与冲突快照表建表",
     up: async (db: Db) => {
       await migrateUserImportVaultSync(db);
@@ -484,6 +505,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // W106：LinUCB 冷启动回放索引。纯索引、无损、可回滚，
     // 为「WHERE identity=? AND query=? AND site_id=?」提供 seek 路径。
     version: "20261129_events_replay_index",
+    checksum: "v1_events_replay_index",
     name: "行为事件回放复合索引 events_identity_query_site_idx",
 // 执行 migrateEventsNullSiteIdempotency：建 NULL-site 幂等唯一索引
     up: async (db: Db) => {
@@ -494,6 +516,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // W208：幂等缺口 A（选项 3）——site_id IS NULL 事件的部分唯一索引。
     // 迁移前探测存量重复，有重复则拒绝建索引并报明细，绝不自动删数据。
     version: "20261201_events_event_id_null_site_uniq",
+    checksum: "v1_events_null_site_idempotency",
     name: "site_id IS NULL 事件幂等唯一索引 events_event_id_null_site_uniq",
 // 首次执行必须真写（dryRun:false），合并存量变体重复并落 url_key 守卫
     up: async (db: Db) => {
@@ -507,6 +530,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 并落 url_key 列与部分唯一索引作入库守卫底座。首次执行必须真写（dryRun:false），
     // 与 20261107 同口径；附属冲突对跳过并记 migration_failures，不强删。
     version: "20261202_site_dedupe_v4",
+    checksum: "v1_site_dedupe_v4",
     name: "站点去重 v4：变体重复合并与 url_key 守卫底座",
 // 执行 migrateBetterAuthTables：建 better-auth 核心四表
     up: async (db: Db) => {
@@ -518,6 +542,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 纯建表 + 索引、IF NOT EXISTS 幂等、无数据搬迁，天然可回滚（DROP 四表即可）；
     // 与既有复数 users/sessions（JWT 栈）并存，语义互不干扰。
     version: "20261203_better_auth_core_tables",
+    checksum: "v1_better_auth_core_tables",
     name: "better-auth 核心会话四表 user/session/account/verification 建表",
 // 执行 migrateBetterAuthAccountBackfill：存量账号保 id 搬迁（须人工审批窗口）
     up: async (db: Db) => {
@@ -532,6 +557,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 搬迁时 password_hash 原样搬运（字节安全），旧 scrypt 格式由 apps 侧 verify 桥解析。
     // 这是本次唯一涉及存量数据写的操作，执行时点在部署窗口、须用户人工审批。
     version: "20261203_better_auth_account_backfill",
+    checksum: "v1_better_auth_account_backfill",
     name: "better-auth 存量账号保 id 搬迁 users→user + credential account",
 // 执行 migrateSceneSubmissions：建场景包投稿表
     up: async (db: Db) => {
@@ -542,6 +568,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-12-04：场景包 UGC 投稿（P2 增长项）——用户投稿的标题/说明/步骤落库，
     // 按条计经验（+200）。纯建表 + 索引、IF NOT EXISTS，无存量数据搬迁。
     version: "20261204_scene_submissions",
+    checksum: "v1_scene_submissions",
     name: "场景包投稿 scene_submissions 建表",
 // 执行 migrateSceneFavorites：建场景收藏表
     up: async (db: Db) => {
@@ -552,6 +579,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-12-04：场景收藏账号域同步——本机 localStorage 之上补一张跨设备表。
     // 主键 (identity, scene_id)、幂等写入、直接删行（不做墓碑/水位）。
     version: "20261204_scene_favorites",
+    checksum: "v1_scene_favorites",
     name: "场景收藏 scene_favorites 建表",
 // 执行 migrateSceneFavorites：建场景收藏表
     up: async (db: Db) => {
@@ -562,6 +590,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-12-04：AI 生成场景包持久化——给临时清单一个稳定 id 供分享，
     // 打开时按存下的检索词重新召回，不存站点快照。
     version: "20261204_scene_generated",
+    checksum: "v1_scene_generated",
     name: "AI 生成场景包 scene_generated 建表",
 // 执行 migrateSceneGenerated：建 AI 生成场景包表
     up: async (db: Db) => {
@@ -575,6 +604,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 20261211_drop_useless_features 删除；新库不再建此表。
     // version/checksum 不变，台账连续性不受影响。
     version: "20261204_news_items",
+    checksum: "v1_news_items",
     name: "快讯条目 news_items 建表（含 status/published_at 索引）",
     up: async (_db: Db) => {},
   },
@@ -582,6 +612,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 2026-12-02 分类深审：547 站错归纠正（URL+原分类双守卫幂等）+ SEKO 标题/简介纠正。
     // 清单与逐条理由见 migrations/category-audit-20261202-data.ts 与 docs/CATEGORY-AUDIT-2026-12-02.md。
     version: "20261202_category_audit_fixes",
+    checksum: "v1_category_audit_fixes",
     name: "分类深审错归纠正 547 站 + SEKO 计量泵定性纠正",
     up: async (db: Db) => {
       await migrateCategoryAudit20261202(db);
@@ -592,6 +623,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // CRM 与企业管理）、114 站双守卫迁移、删 5 空根。实况已先行落地，迁移在
     // 实况重跑零改动；全效依赖深审迁移（PR #297）先合入，守卫不命中即跳过。
     version: "20261202_category_tree_restructure",
+    checksum: "v1_category_tree_restructure",
     name: "分类树结构调整：4 新叶 + 114 站迁移 + 5 空根删除",
     up: async (db: Db) => {
       await migrateCategoryTreeRestructure(db);
@@ -619,6 +651,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 注册的用户只落在旧 users 表，better-auth 登录恒 401（滞留用户）。重跑
     // 幂等回填补搬这批行；回填函数 ON CONFLICT DO NOTHING + log 表，重跑安全。
     version: "20261205_better_auth_stranded_backfill",
+    checksum: "v1_better_auth_stranded_backfill",
     name: "better-auth 滞留注册用户补搬 users→user + credential account",
     up: async (db: Db) => {
       await migrateBetterAuthAccountBackfill(db);
@@ -629,6 +662,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 有状态实体（pending/adopted/dismissed/expired，每站至多一条 pending）。
     // 纯建表 + 索引、IF NOT EXISTS 幂等；DDL 真相见 site-healing-proposals.ts。
     version: "20261206_site_healing_proposals",
+    checksum: "v1_site_healing_proposals",
     name: "死链修复提案 site_healing_proposals 建表",
     up: async (db: Db) => {
       await migrateSiteHealingProposals(db);
@@ -641,6 +675,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // 不能放进 migrate.ts 主 DDL 语句表：该表在 crawl_tasks 建表（本文件
     // 20261124_crawl_governance_tables）之前执行，新库会因表不存在而失败。
     version: "20261206_crawl_tasks_running_host_idx",
+    checksum: "v1_crawl_tasks_running_host_idx",
     name: "采集任务 host 串行部分唯一索引 crawl_tasks_running_host_idx",
     up: async (db: Db) => {
       await migrateCrawlTasksRunningHostIndex(db);
@@ -653,6 +688,7 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     // deferred（台账不记账），部署不再被删表决策阻塞、数据不无声消失
     //（见 drop-useless-20261211.ts 头注与 docs/DEPLOYMENT-RUNBOOK.md）。
     version: "20261211_drop_useless_features",
+    checksum: "v1_drop_useless_features",
     name: "无用功能整删：删 news_items / exam_follows 表与 exam-sprint 合集",
     up: async (db: Db) => {
       const result = await dropUseless20261211(db);
@@ -766,13 +802,13 @@ export async function runVersionedMigrations(
           "请把改动拆成新版本迁移；人工修复窗口可用 force 跳过校验。",
       );
     }
-    // DS-05：精确匹配的旧静态 checksum 只豁免一次——锁内升级为内容哈希，
-    // 同一事务提交；后续启动只接受内容哈希，不永久白名单 legacy 串。
+    // 旧静态串 / 历史内容哈希只豁免一次——锁内升级为静态期望串，
+    // 同一事务提交；后续启动只接受静态串，不永久白名单旧值。
     const preliminaryLedger = await getMigrationLedger(db);
     const needsLegacyUpgrade = preliminaryLedger.some((row) => {
       const migration = migrationsToRun.find((m) => m.version === row.version);
-      const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
-      return Boolean(migration && row.checksum === legacy && row.checksum !== expectedMigrationChecksum(migration));
+      const historicalHash = Boolean(migration?.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
+      return Boolean(migration && historicalHash && row.checksum !== expectedMigrationChecksum(migration));
     });
     if (needsLegacyUpgrade) {
       await withMigrationTransaction(db, async (txDb) => {
@@ -780,10 +816,10 @@ export async function runVersionedMigrations(
         const ledger = await getMigrationLedger(tx);
         for (const row of ledger) {
           const migration = migrationsToRun.find((m) => m.version === row.version);
-          const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
-          if (!migration || row.checksum !== legacy) continue;
+              const historicalHash = Boolean(migration?.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
+          if (!migration || !historicalHash) continue;
           const expected = expectedMigrationChecksum(migration);
-          if (expected === legacy) continue;
+          if (row.checksum === expected) continue; // 静态串与 LEGACY 同值时历史 hash 仍须升级，不能跳过
           if (tx.dialect === "pg" && tx.pg) {
             await tx.pg.query(
               "UPDATE _schema_migrations SET checksum = $1 WHERE version = $2 AND checksum = $3",

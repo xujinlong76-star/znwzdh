@@ -222,14 +222,16 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     expect(item?.checksum).toBe("test_custom_v1");
   });
 
-  it("DS-05：内置迁移不写静态 checksum，台账存的是迁移体内容哈希", async () => {
+  it("内置迁移全部写静态 checksum（跨转译器确定），台账存静态串", async () => {
+    // up.toString() 指纹随转译器而变（2026-12-16 PG 32/38 不一致根因），
+    // 内置迁移禁止再走运行时指纹。
     for (const m of BUILTIN_MIGRATIONS) {
-      expect(m.checksum, `${m.version} 不应写静态 checksum`).toBeUndefined();
+      expect(m.checksum, `${m.version} 必须写静态 checksum`).toMatch(/^v\d_/);
     }
     const ledger = await getMigrationLedger(db);
     const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
     const row = ledger.find((r) => r.version === mig.version);
-    expect(row?.checksum).toBe(computeMigrationChecksum(mig.name, mig.up.toString()));
+    expect(row?.checksum).toBe(mig.checksum);
   });
 
   it("DS-05：已记账迁移被原地改过（checksum 不符）时拒绝运行", async () => {
@@ -257,24 +259,20 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     }
   });
 
-  it("DS-05：旧静态 checksum 只豁免一次，校验通过后升级为内容哈希", async () => {
+  it("历史内容哈希只豁免一次，校验通过后升级为静态串；改静态串被识别", async () => {
     const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
     try {
       const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
-      // 模拟存量库：台账里还是 #480 时代的静态串。
-      fresh.sqlite!.prepare("UPDATE _schema_migrations SET checksum = ? WHERE version = ?").run("v1_category_tree_restructure", mig.version);
+      // 模拟存量库：台账里是 up.toString() 指纹时代某运行时写的内容哈希。
+      fresh.sqlite!.prepare("UPDATE _schema_migrations SET checksum = ? WHERE version = ?").run(computeMigrationChecksum(mig.name, mig.up.toString()), mig.version);
       const res = await runVersionedMigrations(fresh, { migrations: [mig] });
       expect(res.applied).toEqual([]);
       expect(res.skipped).toEqual(["20261202_category_tree_restructure"]);
-      const expected = computeMigrationChecksum(mig.name, mig.up.toString());
       const upgraded = (await getMigrationLedger(fresh)).find((r) => r.version === mig.version);
-      expect(upgraded?.checksum).toBe(expected);
+      expect(upgraded?.checksum).toBe(mig.checksum);
 
-      // 再次改动同一迁移体，已升级的台账必须识别为不一致，不能继续吃 legacy 豁免。
-      const changed: RegisteredMigration = {
-        ...mig,
-        up: async (_database: Db) => { /* 模拟已记账迁移被原地改动 */ },
-      };
+      // 已升级后改静态串，台账必须识别为不一致，不能继续吃历史豁免。
+      const changed: RegisteredMigration = { ...mig, checksum: "v2_tampered_static" };
       await expect(runVersionedMigrations(fresh, { migrations: [changed] })).rejects.toThrow(/checksum 不一致/);
     } finally {
       await fresh.close();
@@ -780,7 +778,7 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     expect(versions).toContain("20261214_category_tree_leaf_moves_rerun");
     expect(versions).toContain("20261214_site_indexes_appended_rerun");
     expect(versions).toContain("20261214_pg_epoch_ms_bigint");
-    // 新版本不写静态 checksum，走内容指纹
+    // 新版本写静态 checksum（跨转译器确定）
     for (const v of [
       "20261214_category_tree_leaf_moves_rerun",
       "20261214_site_indexes_appended_rerun",

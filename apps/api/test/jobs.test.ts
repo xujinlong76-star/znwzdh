@@ -30,6 +30,10 @@ beforeAll(async () => {
     fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubTest/0.1" },
     corsOrigins: ["*"],
   });
+  // 健康巡检测试不依赖 CI runner 的合成 DNS；目标 127.0.0.1 仍须被 SSRF guard 拒绝。
+  (config.fetch as typeof config.fetch & { dnsResolver?: { lookup(host: string): Promise<Array<{ address: string }>> } }).dnsResolver = {
+    lookup: async () => [{ address: "8.8.8.8" }],
+  };
   ctx = await createContext(config);
 });
 

@@ -817,7 +817,6 @@ export async function runVersionedMigrations(
     const preliminaryLedger = await getMigrationLedger(db);
     const needsLegacyUpgrade = preliminaryLedger.some((row) => {
       const migration = migrationsToRun.find((m) => m.version === row.version);
-      const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
       const historicalHash = migration !== undefined && isLegacyMigrationContentChecksum(migration, row.checksum);
       return Boolean(migration && historicalHash && row.checksum !== expectedMigrationChecksum(migration));
     });
@@ -827,7 +826,6 @@ export async function runVersionedMigrations(
         const ledger = await getMigrationLedger(tx);
         for (const row of ledger) {
           const migration = migrationsToRun.find((m) => m.version === row.version);
-          const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
           const historicalHash = migration !== undefined && isLegacyMigrationContentChecksum(migration, row.checksum);
           if (!migration || !historicalHash) continue;
           const expected = expectedMigrationChecksum(migration);

@@ -1421,9 +1421,11 @@ jobs:
       # 本批逐项收紧/重钉/新登记后冻结现值，阻断式只降不升（与 any 棘轮同口径）。
       - name: 文件行数棘轮（巨石只降不升）
         id: file-line-ratchet
+        if: always()
         run: node scripts/check-file-line-ratchet.mjs
       - name: 依赖边界（vendored 底座 / 分层单向）
         id: boundaries
+        if: always()
         run: node scripts/check-import-boundaries.mjs
       - name: 文档数字一致性
         id: docs-metrics
@@ -1439,6 +1441,7 @@ jobs:
         run: node scripts/gen-docs-index.mjs --check
       - name: 跨生成物一致性
         id: generated-consistency
+        if: always()
         run: node scripts/check-generated-consistency.mjs
       - name: 撤防账（没跑成的门禁要点名）
         id: defused-gates

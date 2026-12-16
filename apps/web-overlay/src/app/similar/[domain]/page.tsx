@@ -8,7 +8,8 @@ import { JsonLd } from '@/components/json-ld'
 import { SimilarHubClient } from '@/components/similar-hub-client'
 import { lookupSimilarSitesServer } from '@/lib/server/similar-fallback'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import Link from 'next/link'
+import { pageShareMetadata, loadCurrentYear } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache + hub Data Cache）。
@@ -47,13 +48,16 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { domain } = await params
   const decoded = decodeDomainParam(domain)
-  const report = decoded ? await loadSimilarReport(decoded, 24) : null
+  const [report, year] = await Promise.all([
+    decoded ? loadSimilarReport(decoded, 24) : Promise.resolve(null),
+    loadCurrentYear(),
+  ])
   const displayName = report?.target?.site.title ?? decoded
   const count = report?.items.length ?? 0
 
   const title =
     count > 0
-      ? `${displayName} 类似网站与平替推荐（Top ${count}）`
+      ? `${displayName}平替推荐：${year} 最好的 ${count} 款替代工具对比（附免费方案）`
       : `与 ${displayName} 最相似的网站与平替推荐`
   const topNames = (report?.items ?? [])
     .slice(0, 4)
@@ -92,17 +96,24 @@ export default async function SimilarDomainPage({
 }) {
   const { domain } = await params
   const decoded = decodeDomainParam(domain)
-  const [report, origin] = await Promise.all([
+  const [report, origin, year] = await Promise.all([
     decoded ? loadSimilarReport(decoded, 36) : Promise.resolve(null),
     Promise.resolve(configuredSiteOrigin()),
+    loadCurrentYear(),
   ])
 
   const displayName = report?.target?.site.title ?? decoded
+  const totalMatches = report?.items.length ?? 0
   const topItems = (report?.items ?? []).slice(0, 10)
+  const cnDirectItems = (report?.items ?? []).filter((i) => i.decision?.cnDirect)
+  const openOrFreeItems = (report?.items ?? []).filter(
+    (i) => i.isOpenSource || i.decision?.pricing === 'free' || i.decision?.pricing === 'open-source',
+  )
   const cnOrFreeNames = topItems
     .filter((i) => i.decision?.cnDirect || i.isOpenSource || i.decision?.pricing === 'free')
     .slice(0, 4)
     .map((i) => i.site.title)
+  const topVsCandidates = topItems.slice(0, 3)
 
   const itemListLd =
     origin && topItems.length > 0
@@ -167,6 +178,46 @@ export default async function SimilarDomainPage({
             { label: `${displayName} 相似站`, path: `/similar/${encodeURIComponent(decoded)}` },
           ]}
         />
+        {report && totalMatches > 0 && (
+          <section
+            aria-label="一句话选型建议"
+            className="rounded-2xl border border-border/70 bg-card/85 px-4 py-3.5 text-xs text-foreground leading-relaxed space-y-2"
+          >
+            <p>
+              <strong className="font-semibold">一句话选型建议（{year} 站内实测）：</strong>
+              共为「{displayName}」匹配到 <strong>{totalMatches}</strong> 个高相关替代方案，其中{' '}
+              <strong>{cnDirectItems.length}</strong> 款支持国内直连、
+              <strong>{openOrFreeItems.length}</strong> 款开源或完全免费；最接近的选择包括{' '}
+              {topVsCandidates.map((item, idx) => (
+                <span key={item.site.id}>
+                  {idx > 0 ? '、' : ''}
+                  <Link
+                    href={`/site/${encodeURIComponent(item.site.id)}`}
+                    className="text-primary hover:underline font-medium"
+                  >
+                    {item.site.title}
+                  </Link>
+                  （{item.similarityPercent}%）
+                </span>
+              ))}
+              。
+            </p>
+            {report.target?.site.id && topVsCandidates.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-muted-foreground">双品直达横评：</span>
+                {topVsCandidates.slice(0, 2).map((item) => (
+                  <Link
+                    key={`vs-${item.site.id}`}
+                    href={`/vs/${encodeURIComponent(report.target!.site.id)}-vs-${encodeURIComponent(item.site.id)}`}
+                    className="inline-flex items-center rounded-full border border-border/70 bg-background px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+                  >
+                    {displayName} vs {item.site.title}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
         <Suspense
           fallback={
             <div className="h-64 rounded-3xl border border-border/70 bg-card/50 animate-pulse" />

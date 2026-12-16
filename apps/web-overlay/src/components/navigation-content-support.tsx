@@ -4,6 +4,12 @@ import type { CinemaInitialData } from '@/components/home-drama-cinema'
 import type { HubPluginItem } from '@/lib/navhub-api/plugins'
 import type { CanonicalCardDisplayMode } from '@/lib/modular/card-display-modes'
 import type { HomeCategoryIndex } from '@/lib/modular/category-index'
+import type { WorkspaceId } from '@/lib/workspaces'
+
+export interface FoldedCategoryHighlight {
+  description?: string
+  topSites: Array<{ id: string; title: string }>
+}
 import {
   countCategorySites,
   estimateTruncatedSectionHeight,
@@ -48,6 +54,10 @@ export interface NavigationContentProps {
    * 服务端从 `nav_view_mode` Cookie 解析出的初始网址展示模式（Zero-CLS SSR 渲染）。
    */
   initialCardDisplayMode?: CanonicalCardDisplayMode
+  /** 服务端工作区视角（/workspace/[id] 或 ?workspace= 重写时直出对应置顶分类） */
+  initialWorkspace?: WorkspaceId
+  /** 未首屏全量下发的折叠分类导语与 Top 6 代表站点链接（SSR 直出给爬虫与首屏快速定位） */
+  foldedCategoryHighlights?: Record<string, FoldedCategoryHighlight>
   /**
    * 影院区首屏初始数据（page.tsx 传给短剧微胶囊 + 迷你剧场小窗）
    */

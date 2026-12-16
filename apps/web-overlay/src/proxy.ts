@@ -117,6 +117,16 @@ function resolveHomeViewModeTarget(req: NextRequest): URL | null {
   return null
 }
 
+const VALID_SSR_WORKSPACES = new Set(['dev', 'design', 'ai', 'efficiency'])
+
+/** 首页 ?workspace= 深链 SSR 重写目标（保留 URL 参数不变，SSR 直出对应置顶工作区）。 */
+function resolveHomeWorkspaceTarget(req: NextRequest): URL | null {
+  if (req.nextUrl.pathname !== '/') return null
+  const ws = req.nextUrl.searchParams.get('workspace')?.trim()
+  if (ws && VALID_SSR_WORKSPACES.has(ws)) return new URL(`/workspace/${ws}`, req.nextUrl)
+  return null
+}
+
 /**
  * CSP nonce 路线（§6.1，默认启用，NAVHUB_CSP_NONCE=0 时关闭回构建期路径）：
  * 按请求生成唯一 nonce，把 nonce 档 CSP 写进响应头，并以 x-nonce 请求头
@@ -221,7 +231,7 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     return response
   }
   if (req.nextUrl.pathname === '/') {
-    const target = resolveHomeViewModeTarget(req)
+    const target = resolveHomeViewModeTarget(req) ?? resolveHomeWorkspaceTarget(req)
     if (target) {
       return applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
     }

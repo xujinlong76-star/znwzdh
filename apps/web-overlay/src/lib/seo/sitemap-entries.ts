@@ -241,6 +241,33 @@ export interface SceneRef {
  * 场景落地页条目（/scenes/{id}）：lastmod 用接口给的真实更新时间
  * （页面站点 updatedAt 最大值），没有就不写——不拿生成时刻冒充内容更新。
  */
+/** 工作区与属性聚合专题入口（不改 STATIC_PATHS 16 条基线，单独汇总给 sitemap）。 */
+export const WORKSPACE_AND_TOPIC_PATHS = [
+  '/workspace/efficiency',
+  '/workspace/dev',
+  '/workspace/design',
+  '/workspace/ai',
+  '/topic/cn-direct-ai',
+  '/topic/open-source-ai',
+  '/topic/free-ai-tools',
+  '/topic/efficiency-office',
+  '/similar',
+  '/similar/cursor.com',
+  '/similar/midjourney.com',
+  '/similar/notion.so',
+  '/similar/chatgpt.com',
+  '/similar/deepseek.com',
+] as const
+
+export function curatedGrowthEntries(origin: string): MetadataRoute.Sitemap {
+  const base = normOrigin(origin)
+  return WORKSPACE_AND_TOPIC_PATHS.map((p) => ({
+    url: `${base}${p}`,
+    changeFrequency: 'weekly' as const,
+    priority: 0.7,
+  }))
+}
+
 export function sceneEntries(origin: string, scenes: SceneRef[]): MetadataRoute.Sitemap {
   const seen = new Set<string>()
   const out: MetadataRoute.Sitemap = []

@@ -57,6 +57,11 @@ export function buildLlmsMarkdown(input: {
     `- [主题标签索引](${origin}/tags) · [全站分类目录](${origin}/category) · [全站目录检索](${origin}/sites)`,
     '',
     '## 热门平替选型专题',
+    `- [效率创作工作台](${origin}/workspace/efficiency): 效率办公、在线协作文档与 AI 写作工具工作台`,
+    `- [国内直连 AI 工具](${origin}/topic/cn-direct-ai): 免魔法可直连访问的实用 AI 工具合集`,
+    `- [免费开源 AI 工具](${origin}/topic/open-source-ai): 开源与自托管 AI 智能体、推理框架精选`,
+    `- [免费额度 AI 工具](${origin}/topic/free-ai-tools): 含免费额度与开源免费的 AI 产品大全`,
+    `- [效率办公精选](${origin}/topic/efficiency-office): 知识库、协作表格与办公自动化导航`,
   ]
 
   for (const alt of FEATURED_ALTERNATIVE_DOMAINS) {

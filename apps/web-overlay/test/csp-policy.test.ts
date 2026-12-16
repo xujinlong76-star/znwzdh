@@ -19,6 +19,7 @@ import { buildCspDirectives, buildCspHeaderValue, cspNonceEnabled, resolveCspMod
 import { PREPAINT_SCRIPT_HASHES } from '../src/lib/csp-script-hashes'
 import { buildThemePrepaintScript } from '../src/lib/theme-bootstrap'
 import { DENSITY_PREPAINT_SCRIPT } from '../src/lib/density-bootstrap'
+import { SIDEBAR_PREPAINT_SCRIPT } from '../src/lib/sidebar-bootstrap'
 import { FONT_SIZE_PREPAINT_SCRIPT } from '../src/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '../src/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '../src/lib/high-contrast'
@@ -91,6 +92,7 @@ describe('首屏预绘脚本哈希白名单（nonce 档静态壳放行）', () =
       sha256(buildThemePrepaintScript('dark')),
       sha256(buildThemePrepaintScript('system')),
       sha256(DENSITY_PREPAINT_SCRIPT),
+      sha256(SIDEBAR_PREPAINT_SCRIPT),
       sha256(FONT_SIZE_PREPAINT_SCRIPT),
       sha256(ELDER_MODE_PREPAINT_SCRIPT),
       sha256(HIGH_CONTRAST_PREPAINT_SCRIPT),

@@ -62,6 +62,10 @@ interface LazyMountSectionProps {
   categoryHref?: string
   /** 占位态可直达的子分类入口（最多 6 条） */
   subLinks?: Array<{ title: string; href: string }>
+  /** 分类一句简介（SSR 直出） */
+  description?: string
+  /** 分类 Top 6 代表站点链接（SSR 直出，助爬虫收录与用户快达） */
+  topSites?: Array<{ id: string; title: string }>
   /** 真实分区内容 */
   children: ReactNode
 }
@@ -89,6 +93,8 @@ export function LazyMountSection({
   placeholder,
   categoryHref,
   subLinks,
+  description,
+  topSites,
   children,
 }: LazyMountSectionProps) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -167,6 +173,8 @@ export function LazyMountSection({
           estimatedHeight={estimatedHeight}
           categoryHref={categoryHref}
           subLinks={subLinks}
+          description={description}
+          topSites={topSites}
         />
       )}
     </div>
@@ -186,6 +194,8 @@ export function LazySectionPlaceholder({
   estimatedHeight: estimatedHeightProp,
   categoryHref,
   subLinks,
+  description,
+  topSites,
 }: {
   sectionId: string
   title: string
@@ -193,6 +203,8 @@ export function LazySectionPlaceholder({
   estimatedHeight?: number
   categoryHref?: string
   subLinks?: Array<{ title: string; href: string }>
+  description?: string
+  topSites?: Array<{ id: string; title: string }>
 }) {
   // P1-7：调用方传了截断态真实高度就用它；否则按全量 count 粗估（上限放宽到 1200px，
   // 旧公式 min(count, 6) 封顶 2 行 288px，与多子组真实高度脱节是滚动跳动的根因）。
@@ -242,6 +254,11 @@ export function LazySectionPlaceholder({
           <span>滚动加载该分类</span>
         </button>
       </div>
+      {description && (
+        <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed line-clamp-1">
+          {description}
+        </p>
+      )}
       {(categoryHref || (subLinks && subLinks.length > 0)) && (
         <nav aria-label={`${title} 分类快捷入口`} className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
           {subLinks?.slice(0, 6).map((sub) => (
@@ -263,6 +280,21 @@ export function LazySectionPlaceholder({
               查看全部 {count} 站 →
             </Link>
           )}
+        </nav>
+      )}
+      {topSites && topSites.length > 0 && (
+        <nav aria-label={`${title} 精选站点直达`} className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-[11px] text-muted-foreground shrink-0">代表站点：</span>
+          {topSites.slice(0, 6).map((site) => (
+            <Link
+              key={site.id}
+              href={`/site/${encodeURIComponent(site.id)}`}
+              prefetch={false}
+              className="inline-flex items-center rounded-md border border-border/50 bg-background/85 px-2 py-0.5 text-[11px] font-medium text-foreground hover:border-primary/40 hover:text-primary transition-colors"
+            >
+              {site.title}
+            </Link>
+          ))}
         </nav>
       )}
       <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden="true">

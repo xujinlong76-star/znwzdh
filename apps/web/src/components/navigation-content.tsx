@@ -151,6 +151,8 @@ export function NavigationContent({
   cardsPerGroup = 0,
   initialCategoryLimit = 0,
   initialCardDisplayMode,
+  initialWorkspace = 'all',
+  foldedCategoryHighlights,
   cinemaInitial,
   pluginItems = null,
   degradedCatalog = false,
@@ -210,7 +212,7 @@ export function NavigationContent({
     // 抽屉常驻 DOM，读屏需要一个稳定名称来说明「这是分类导航」
     ariaLabel: '分类导航抽屉',
   })
-  const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>('all')
+  const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>(initialWorkspace)
   const [isToolsOpen, setIsToolsOpen] = useState(false)
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
   /**
@@ -821,16 +823,19 @@ export function NavigationContent({
   useEffect(() => {
     if (workspaceInitDoneRef.current) return
     workspaceInitDoneRef.current = true
+    const isWorkspaceRoute = window.location.pathname.startsWith('/workspace/')
     const resolved = resolveWorkspace({
-      param: readWorkspaceParam(window.location.search),
+      param: readWorkspaceParam(window.location.search) ?? (isWorkspaceRoute && initialWorkspace !== 'all' ? initialWorkspace : null),
       stored: readStoredWorkspace(),
     })
     writeStoredWorkspace(resolved)
-    syncWorkspaceToUrl(resolved)
-    if (resolved !== 'all') {
+    if (!isWorkspaceRoute) {
+      syncWorkspaceToUrl(resolved)
+    }
+    if (resolved !== initialWorkspace && resolved !== 'all') {
       handleWorkspaceChange(resolved)
     }
-  }, [handleWorkspaceChange])
+  }, [handleWorkspaceChange, initialWorkspace])
 
   // U-362：选择变化时写盘 + 同步 URL（replaceState，不污染后退历史）。
   // 跳过挂载那一轮：初始化 effect 已按解析结果写过一次，避免把启动态 'all'
@@ -844,7 +849,9 @@ export function NavigationContent({
       return
     }
     writeStoredWorkspace(activeWorkspace)
-    syncWorkspaceToUrl(activeWorkspace)
+    if (!window.location.pathname.startsWith('/workspace/')) {
+      syncWorkspaceToUrl(activeWorkspace)
+    }
   }, [activeWorkspace])
 
   /**
@@ -1685,6 +1692,8 @@ export function NavigationContent({
             }))
         : undefined
 
+      const highlight = foldedCategoryHighlights?.[category.id]
+
       return (
         <LazyMountSection
           key={category.id}
@@ -1696,6 +1705,8 @@ export function NavigationContent({
           placeholder={diyPlaceholder}
           categoryHref={placeholderCatHref}
           subLinks={placeholderSubLinks}
+          description={highlight?.description}
+          topSites={highlight?.topSites}
           force={false}
           onVisible={() => {
             if (isStub) void loadCategory(category.id)
@@ -1731,6 +1742,7 @@ export function NavigationContent({
       cardsPerGroup,
       siteTitleById,
       directoryLinks,
+      foldedCategoryHighlights,
     ],
   )
 
@@ -2144,6 +2156,33 @@ export function NavigationContent({
           ) : null}
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
+          ) : null}
+          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
+            <nav
+              aria-label="热门平替与专题直达"
+              data-testid="home-hero-alternatives-strip"
+              className="mb-2 flex flex-wrap items-center gap-1.5 text-xs"
+            >
+              <span className="text-[11px] font-medium text-muted-foreground shrink-0">热门平替直达：</span>
+              {[
+                { label: 'Cursor 平替', href: '/similar/cursor.com' },
+                { label: 'Midjourney 平替', href: '/similar/midjourney.com' },
+                { label: 'Notion 平替', href: '/similar/notion.so' },
+                { label: 'ChatGPT 平替', href: '/similar/chatgpt.com' },
+                { label: '国内直连 AI', href: '/topic/cn-direct-ai' },
+                { label: '开源免费 AI', href: '/topic/open-source-ai' },
+                { label: '实战视频教程', href: '/videos' },
+              ].map((entry) => (
+                <Link
+                  key={entry.href}
+                  href={entry.href}
+                  prefetch={false}
+                  className="inline-flex items-center rounded-full border border-border/60 bg-background/70 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+                >
+                  {entry.label}
+                </Link>
+              ))}
+            </nav>
           ) : null}
           {/* 方案 C 黄金三角：搜索 → 最近访问/快拨坞 → 精选分类卡片。William 22:26 令快讯不在首页出现：正文不挂胶囊，完整版在 /brief（顶栏更多/页脚入口），胶囊仅在今日中心小窗简报页签。 */}
 

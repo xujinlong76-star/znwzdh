@@ -9,6 +9,7 @@ import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } fro
 import {
   categoryEntries,
   collectionEntries,
+  curatedGrowthEntries,
   countCategorySites,
   sceneEntries,
   siteEntries,
@@ -207,6 +208,7 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticEntries(origin),
+    ...curatedGrowthEntries(origin),
     ...siteEntries(origin, sites ?? []),
     ...tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX),
     // 根页也要进 sitemap：新树里它是一级导航入口，站点数来自子树聚合。

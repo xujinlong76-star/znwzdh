@@ -12,6 +12,10 @@ import {
   trimCategoryForInitialFlight,
   type HomeCategoryIndex,
 } from "@/lib/modular/category-index";
+import { filterNavigationByWorkspace } from "@/lib/modular/workspace-matching";
+import { WORKSPACES, type WorkspaceId } from "@/lib/workspaces";
+import type { FoldedCategoryHighlight } from "@/components/navigation-content-support";
+import type { NavigationItem } from "@/types/navigation";
 import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import { slimCinemaPoster } from "@/lib/server/cinema-payload";
@@ -407,7 +411,50 @@ export async function generateMetadata(): Promise<Metadata> {
  * 本页 standard 变体。两条路径都不读 cookies()——首页得以保持 ISR（revalidate=60
  * 生效、不落 ƒ），Zero-CLS 与 ISR 契约（check-isr-routes.mjs 的 `/` 必须 ●）共存。
  */
-export default async function HomePage({ params }: { params?: Promise<{ mode?: string }> }) {
+function normalizeWorkspaceParam(raw: string | undefined): WorkspaceId {
+  if (!raw) return "all";
+  return WORKSPACES.some((ws) => ws.id === raw) ? (raw as WorkspaceId) : "all";
+}
+
+function buildFoldedCategoryHighlights(
+  categories: NavigationItem[],
+  renderedInitialIds: Set<string>,
+): Record<string, FoldedCategoryHighlight> {
+  const out: Record<string, FoldedCategoryHighlight> = {};
+  for (const cat of categories) {
+    if (!cat?.id || cat.enabled === false || renderedInitialIds.has(cat.id)) continue;
+    const seen = new Set<string>();
+    const topSites: Array<{ id: string; title: string }> = [];
+    const pool = [
+      ...(cat.items ?? []),
+      ...(cat.subCategories ?? []).flatMap((sub) => sub.items ?? []),
+    ];
+    for (const item of pool) {
+      if (!item?.id || item.enabled === false || seen.has(item.id)) continue;
+      seen.add(item.id);
+      const title = (item.title ?? "").trim();
+      if (!title) continue;
+      topSites.push({ id: item.id, title: title.slice(0, 36) });
+      if (topSites.length >= 6) break;
+    }
+    const subTitles = (cat.subCategories ?? [])
+      .filter((s) => s?.enabled !== false && s?.title)
+      .map((s) => s.title.trim())
+      .filter(Boolean)
+      .slice(0, 4);
+    const rawCatDesc = ((cat as { description?: string }).description ?? "").trim();
+    const description =
+      rawCatDesc.length >= 12
+        ? rawCatDesc.slice(0, 72)
+        : subTitles.length > 0
+          ? `精选收录 ${subTitles.join("、")} 等实用站点，点击即可直达评测与同类平替对比。`
+          : `系统整理「${cat.title}」核心工具与实用入口，进入详情可查免费额度与同类替代方案。`;
+    out[cat.id] = { description, topSites };
+  }
+  return out;
+}
+
+export default async function HomePage({ params }: { params?: Promise<{ mode?: string; workspace?: string }> }) {
   // WebSite 结构化数据：全站唯一入口页挂一份即可。
   // SearchAction 已接入：/search 结果页上线且 ?q= 端点经 2026-11-11 生产实测
   // 可达、结果真实（红线 1 的前置条件消失，见 lib/seo/json-ld.ts 文件头）。
@@ -420,14 +467,17 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // 首页全部服务端取数合并为单批并发（消除 getHomeSeo → Promise.all 的串行瀑布流；今日徽标随 #619 一并删除）：
   // getHomeSeo 与 getData 共用 React.cache 去重后的 loadHomeData()，其余互不依赖的读链同时起飞。
   const [
-    initialCardDisplayMode,
+    resolvedParams,
     seo,
     { navigationData, siteData, degraded },
     directoryLinks,
     cinemaPoster,
     featuredRes,
   ] = await Promise.all([
-    Promise.resolve(params).then((p) => normalizeCardDisplayMode(p?.mode)),
+    Promise.resolve(params).then((p) => ({
+      mode: normalizeCardDisplayMode(p?.mode),
+      workspace: normalizeWorkspaceParam(p?.workspace),
+    })),
     getHomeSeo(),
     getData(),
     loadDirectoryLinks(),
@@ -436,6 +486,8 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
     loadFeaturedPlugins(),
   ]);
+  const initialCardDisplayMode = resolvedParams.mode;
+  const initialWorkspace = resolvedParams.workspace;
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报
   // （读不到时为 null，组件自动退化为客户端 fetch 兜底）直接进 SSR HTML。
@@ -462,8 +514,16 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const ssrCategoryLimit = homeInitialSsrCategories();
   const cardsPerGroup = homeCardsPerGroup();
   const fullItems = navigationData?.navigationItems ?? [];
+  const workspaceItems =
+    initialWorkspace !== "all"
+      ? filterNavigationByWorkspace(fullItems, initialWorkspace)
+      : fullItems;
   const initialItems =
-    ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems;
+    ssrCategoryLimit > 0
+      ? initialWorkspace === "all"
+        ? fullItems.slice(0, ssrCategoryLimit)
+        : workspaceItems.slice(0, ssrCategoryLimit)
+      : workspaceItems;
   // 二级分片（2026-12-12）：前 ssrCategoryLimit 个大类（如 AI 工具 1,294 站）按每组首屏可见数截断，
   // 保留真实 totalCount；点击展开/切子类/筛选/聚焦时再经 /api/home/navigation?category= 无缝补全。
   const trimmedInitialItems =
@@ -475,6 +535,10 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     replacementHistory: navigationData?.replacementHistory,
   };
   const categoryIndex: HomeCategoryIndex = buildHomeCategoryIndex(fullItems);
+  const foldedCategoryHighlights = buildFoldedCategoryHighlights(
+    workspaceItems,
+    new Set(trimmedInitialItems.map((c) => c.id)),
+  );
 
   return (
     <>
@@ -489,6 +553,8 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         cardsPerGroup={cardsPerGroup}
         initialCategoryLimit={ssrCategoryLimit}
         initialCardDisplayMode={initialCardDisplayMode}
+        initialWorkspace={initialWorkspace}
+        foldedCategoryHighlights={foldedCategoryHighlights}
         cinemaInitial={cinemaInitial}
         pluginItems={featuredRes ? featuredRes.items : null}
         degradedCatalog={degraded}

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-16T03:33:02.363Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T04:49:41.786Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 63 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,9 +17,9 @@
 | `apps/api` | 644 | 641 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 21 | 21 | 0 |
-| `apps/web-overlay` | 9691 | 3130 | 6561 |
+| `apps/web-overlay` | 9703 | 3142 | 6561 |
 | `data` | 3 | 3 | 0 |
-| `deliverables` | 519 | 401 | 118 |
+| `deliverables` | 521 | 403 | 118 |
 | `delivers` | 1 | 1 | 0 |
 | `deploy` | 5 | 5 | 0 |
 | `docker` | 8 | 8 | 0 |
@@ -31,7 +31,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 386 | 385 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12217** | **5516** | **6700** |
+| **合计** | **12231** | **5530** | **6700** |
 
 ## `根级文件`
 
@@ -1854,6 +1854,9 @@
 | `apps/web-overlay/src/app/admin/videos/components/VideoSeoGovernancePanel.tsx` | 373 |
 | `apps/web-overlay/src/app/admin/videos/components/VideoTelemetryDashboard.tsx` | 395 |
 | `apps/web-overlay/src/app/admin/videos/page.tsx` | 361 |
+| `apps/web-overlay/src/app/alternatives/[domain]/error.tsx` | 13 |
+| `apps/web-overlay/src/app/alternatives/[domain]/loading.tsx` | 5 |
+| `apps/web-overlay/src/app/alternatives/[domain]/page.tsx` | 33 |
 | `apps/web-overlay/src/app/api/[[...path]]/route.ts` | 74 |
 | `apps/web-overlay/src/app/api/admin/stats/route.ts` | 66 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts` | 12 |
@@ -2111,6 +2114,9 @@
 | `apps/web-overlay/src/app/terms/error.tsx` | 14 |
 | `apps/web-overlay/src/app/terms/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/terms/page.tsx` | 62 |
+| `apps/web-overlay/src/app/topic/[filter]/error.tsx` | 13 |
+| `apps/web-overlay/src/app/topic/[filter]/loading.tsx` | 5 |
+| `apps/web-overlay/src/app/topic/[filter]/page.tsx` | 368 |
 | `apps/web-overlay/src/app/videos/error.tsx` | 17 |
 | `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 62 |
 | `apps/web-overlay/src/app/videos/loading.tsx` | 9 |
@@ -2123,10 +2129,16 @@
 | `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 66 |
 | `apps/web-overlay/src/app/vm/error.tsx` | 97 |
 | `apps/web-overlay/src/app/vm/loading.tsx` | 9 |
+| `apps/web-overlay/src/app/vs/[pair]/error.tsx` | 13 |
+| `apps/web-overlay/src/app/vs/[pair]/loading.tsx` | 5 |
+| `apps/web-overlay/src/app/vs/[pair]/page.tsx` | 313 |
 | `apps/web-overlay/src/app/weather/error.tsx` | 17 |
 | `apps/web-overlay/src/app/weather/loading.tsx` | 8 |
 | `apps/web-overlay/src/app/weather/page.tsx` | 44 |
 | `apps/web-overlay/src/app/weather/weather-page.tsx` | 914 |
+| `apps/web-overlay/src/app/workspace/[id]/error.tsx` | 13 |
+| `apps/web-overlay/src/app/workspace/[id]/loading.tsx` | 8 |
+| `apps/web-overlay/src/app/workspace/[id]/page.tsx` | 74 |
 | `apps/web-overlay/src/components/ScrollToTop.tsx` | 19 |
 | `apps/web-overlay/src/components/action-intent-card.tsx` | 201 |
 | `apps/web-overlay/src/components/add-site-dialog.tsx` | 153 |
@@ -4032,6 +4044,8 @@
 | `deliverables/content/同行补充候选-1215.csv` | 353 |
 | `deliverables/content/同行补充候选-1215.json` | 3170 |
 | `deliverables/content/同行补充候选-1215.md` | 75 |
+| `deliverables/content/对比选型栏目-内容草稿与契约-1215.md` | 114 |
+| `deliverables/content/标签描述-补批-1216.md` | 42 |
 | `deliverables/content/标签描述缺口-1215.md` | 66 |
 | `deliverables/content/深度自查-2026-12-08.md` | 29 |
 | `deliverables/content/视频盘点-2026-12-07.md` | 353 |

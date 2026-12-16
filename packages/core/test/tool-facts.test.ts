@@ -15,7 +15,7 @@ import {
   type ToolFactRecord,
 } from "../src/tool-facts.ts";
 
-const NOW = new Date("2026-12-16T12:00:00Z");
+const NOW = new Date("2026-12-17T12:00:00Z");
 
 function clone(r: ToolFactRecord): ToolFactRecord {
   return JSON.parse(JSON.stringify(r)) as ToolFactRecord;
@@ -24,7 +24,7 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
-    expect(CURATED_TOOL_FACTS.length).toBe(21);
+    expect(CURATED_TOOL_FACTS.length).toBe(24);
   });
 
 
@@ -38,7 +38,9 @@ describe("tool-facts 信封校验", () => {
     expect(cap.watermarkExport.status).toBe("pending");
     const did = findCuratedToolFacts("d-id.com")!;
     expect(did.startingPrice.status).toBe("pending"); // 定价页未呈现价格
-    for (const r of CURATED_TOOL_FACTS) expect(r.cnAvailability.status).toBe("pending");
+    for (const r of CURATED_TOOL_FACTS)
+      if (!["bcut.bilibili.cn", "aigc.baidu.com"].includes(r.key))
+        expect(r.cnAvailability.status).toBe("pending");
   });
 
   it("轮次11国产第二批：冲突/API口径不入表，周期未标价格 pending", () => {
@@ -51,6 +53,14 @@ describe("tool-facts 信封校验", () => {
       expect(findCuratedToolFacts(k), k).toBeNull();
     // 轮次16：海螺国际站条款原文核验后入表，中文支持仍 pending 不推断
     expect(findCuratedToolFacts("hailuoai.video")!.chineseSupport.status).toBe("pending");
+    // 轮次17：万相国际站/必剪/度加官网原文入表；国内直连仅两条有官网证据，商用未公布不推断
+    for (const k of ["create.wan.video", "bcut.bilibili.cn", "aigc.baidu.com"])
+      expect(findCuratedToolFacts(k), k).not.toBeNull();
+    expect(findCuratedToolFacts("create.wan.video")!.commercialUse.status).toBe("pending");
+    expect(findCuratedToolFacts("bcut.bilibili.cn")!.cnAvailability.value).toBe("direct");
+    expect(findCuratedToolFacts("bcut.bilibili.cn")!.commercialUse.status).toBe("pending");
+    expect(findCuratedToolFacts("aigc.baidu.com")!.commercialUse.value).toBe("separate_license");
+    expect(findCuratedToolFacts("aigc.baidu.com")!.startingPrice.status).toBe("pending");
   });
 
   it("verified 缺 sourceUrl/verifiedAt 被拒", () => {
@@ -110,16 +120,16 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
 });
 
 describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
-  it("21 条分布：地区全 pending 不算覆盖，核验日期如实", () => {
+  it("24 条分布：地区仅两条直连有据，核验日期如实", () => {
     const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
-    expect(sum.records).toBe(21);
+    expect(sum.records).toBe(24);
     const cn = sum.fields.find((f) => f.field === "cnAvailability")!;
-    expect(cn.pending).toBe(21);
-    expect(cn.verifiedFresh).toBe(0);
+    expect(cn.pending).toBe(22);
+    expect(cn.verifiedFresh).toBe(2);
     for (const f of sum.fields)
-      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(21);
+      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(24);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");
-    expect(sum.newestVerifiedAt).toBe("2026-12-16");
+    expect(sum.newestVerifiedAt).toBe("2026-12-17");
     expect(sum.staleRecordKeys).toEqual([]);
   });
 
@@ -128,7 +138,7 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     const price = sum.fields.find((f) => f.field === "startingPrice")!;
     expect(price.verifiedFresh).toBe(0);
     expect(price.verifiedStale).toBeGreaterThan(0);
-    expect(sum.staleRecordKeys.length).toBe(21);
+    expect(sum.staleRecordKeys.length).toBe(24);
   });
 
   it("空集不编造日期", () => {

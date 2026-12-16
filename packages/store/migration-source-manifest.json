@@ -73,6 +73,6 @@
     "package.json": "a54f6237d3bc2b603237bb2cb65dee391f960011688ac4ffc811cde3d30a1c78",
     "packages/store/test/schema-migrations.test.ts": "114027e217a035fb511264d8987f372a02db7a774eec0fd5fb096c45f260c6e3",
     "pnpm-lock.yaml": "acdee8dbd56d600bd27e54d2ea83c577cdfd44d4dcec83a2af59ac20fb134cd1",
-    "scripts/check-generated-consistency.mjs": "bf01b3de30c43f325d84d3e9d3c3c3fdd0a0d95d"
+    "scripts/check-generated-consistency.mjs": "94da1e07bfbc72596cf5d34fad3c669bb1cd6be8ab518bdf5187fbf94950a79e"
   }
 }

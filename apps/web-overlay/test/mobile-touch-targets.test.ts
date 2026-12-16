@@ -424,3 +424,24 @@ describe('P1 #10 跟进：wayback-resolver 的 isPotentialBrokenHttpCode 不删'
     expect(coreTest).toContain('isPotentialBrokenHttpCode')
   })
 })
+
+
+describe('W441 移动端触控扩区：离线历史清空与简报胶囊按钮达 44px', () => {
+  it('offline-recent-list 清空按钮带 44px 触控区（保持图标尺寸与文案不变）', () => {
+    const src = read('src/components/offline-recent-list.tsx');
+    expect(src).toContain('onClick={clear}');
+    expect(src).toContain('清空');
+    expect(src).toContain('min-h-11 min-w-11');
+  });
+  it('home-brief-strip 关闭按钮与看简报链接带 44px 触控区', () => {
+    const src = read('src/components/home-brief-strip.tsx');
+    expect(src).toContain('aria-label="关闭今日简报"');
+    const closeIdx = src.indexOf('aria-label="关闭今日简报"');
+    const closeSeg = src.slice(closeIdx, closeIdx + 320);
+    expect(closeSeg, '关闭按钮需 44px 触控区').toMatch(/min-h-11|h-11|min-w-11|w-11/);
+    expect(src).toContain('href="/brief"');
+    const briefIdx = src.indexOf('href="/brief"');
+    const briefSeg = src.slice(briefIdx, briefIdx + 320);
+    expect(briefSeg, '看简报链接需 44px 触控区').toContain('min-h-11');
+  });
+});

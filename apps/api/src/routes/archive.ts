@@ -22,7 +22,6 @@ const ARCHIVE_REUSE_WINDOW_MS = 24 * 60 * 60 * 1000
 const SYNTHETIC_ARCHIVE_MARKER = 'data-snapshot-origin="metadata"'
 
 /**
-/**
  * 匿名 GET/POST 响应字段白名单（2026-12-16 匿名面收口）。
  *
  * 以前响应用 `archive: enriched` + `...enriched` 全展开，仓储若新增内部列
@@ -43,6 +42,25 @@ function publicArchiveView(archive: ReturnType<typeof enrichArchiveForClient>) {
 }
 
 /**
+ * 每站保留的快照行数上限（2026-12-16 第二切片）。
+ *
+ * 为什么需要：GET/POST 每次生成或抓取快照都会 INSERT 新行，失败/降级站不命中
+ * 24h 复用，匿名调用方可按 20 次/分钟反复 POST 会让 site_archives 线性增长（每行整页 HTML）。
+ * 写入后只保留最新 N 行，旧行在同站点范围内裁剪，避免无界堆积。
+ */
+export const ARCHIVE_MAX_ROWS_PER_SITE = 3
+
+/** 写入新快照后裁剪该站点的旧行，只保留最新 ARCHIVE_MAX_ROWS_PER_SITE 行。 */
+async function pruneOldArchives(ctx: AppContext, siteId: string): Promise<void> {
+  await ctx.repo.run(
+    `DELETE FROM site_archives WHERE site_id = ? AND id NOT IN (
+       SELECT id FROM site_archives WHERE site_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?
+     )`,
+    [siteId, siteId, ARCHIVE_MAX_ROWS_PER_SITE],
+  );
+}
+
+/**
  * archive 真实抓取的进程级出站预算（并发 2、120 次/分钟，超限 429 不排队）。
  * 只计真实出站：24h 复用分支在 tryAcquire 之前返回，不消耗预算。
  *
@@ -51,7 +69,6 @@ function publicArchiveView(archive: ReturnType<typeof enrichArchiveForClient>) {
  * 出站抓取并每次 INSERT 新行（无界增长）。路由级 rateLimit 只限请求数，
  * 挡不住「每个请求都要出站」的放大；这里给真实出站一个并发 2、120 次/分钟的
  * 进程级上限，超限直接 429（排队会把压力转成进程内存）。
- */
  */
 export const archiveOutboundBudget = new OutboundBudget({
   maxConcurrent: 2,
@@ -142,6 +159,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     };
 
     await ctx.repo.saveSiteArchive(archive);
+    await pruneOldArchives(ctx, site.id);
     const enriched = enrichArchiveForClient(archive);
     const safe = publicArchiveView(enriched);
     return {
@@ -261,6 +279,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     };
 
     await ctx.repo.saveSiteArchive(archive);
+    await pruneOldArchives(ctx, site.id);
     const enriched = enrichArchiveForClient(archive);
     const safe = publicArchiveView(enriched);
     return {

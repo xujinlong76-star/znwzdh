@@ -502,3 +502,12 @@ export function resolveAltAttribution(
   if (now - attr.at < 0 || now - attr.at > ALT_ATTRIBUTION_TTL_MS) return null
   return attr.source
 }
+
+/** 消费一次跨页归因并返回来源面；无归因/过期/目标不匹配回 detail_main */
+export function consumeAltAttributionSource(siteId: string): string {
+  try {
+    const attr = parseAltAttribution(window.sessionStorage.getItem(ALT_ATTRIBUTION_KEY))
+    if (attr) window.sessionStorage.removeItem(ALT_ATTRIBUTION_KEY)
+    return resolveAltAttribution(attr, siteId, Date.now()) ?? 'detail_main'
+  } catch { return 'detail_main' }
+}

@@ -128,7 +128,7 @@ export const SCENE_PACKS: ScenePack[] = [
       },
       {
         label: "第六步：发布与运营",
-        queries: ["创作者平台", "短视频运营"],
+        queries: ["短视频运营", "账号运营"],
         purpose: "发布到平台并看数据复盘下一条",
       },
     ],

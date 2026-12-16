@@ -3,7 +3,7 @@
 import type { TelemetryEventKind } from './telemetry-contract'
 import { getIdentity } from './identity'
 import { readLocalUserSettings } from './user-settings'
-import { getBrowserStorage, readRaw, writeRaw } from './browser-storage'
+import { getBrowserStorage, readRaw, readSessionRaw, writeRaw, writeSessionRaw } from './browser-storage'
 
 /**
  * 场景工作流漏斗埋点 + 步骤完成进度（2026-12-16 战略落地线4）。
@@ -97,16 +97,12 @@ export function toggleSceneStep(
 
 /** 会话级标识（sessionStorage）：ETD 去重在无登录身份时靠它，关标签即失效 */
 function sceneSessionId(): string | undefined {
-  try {
-    const existing = window.sessionStorage.getItem(SCENE_SESSION_KEY)
-    if (existing) return existing
-    const uuid = globalThis.crypto?.randomUUID?.()
-    const id = uuid ? 's-' + uuid : 's-' + Date.now().toString(36)
-    window.sessionStorage.setItem(SCENE_SESSION_KEY, id)
-    return id
-  } catch {
-    return undefined
-  }
+  const existing = readSessionRaw(SCENE_SESSION_KEY)
+  if (existing) return existing
+  const uuid = globalThis.crypto?.randomUUID?.()
+  const id = uuid ? 's-' + uuid : 's-' + Date.now().toString(36)
+  writeSessionRaw(SCENE_SESSION_KEY, id)
+  return id
 }
 
 /**

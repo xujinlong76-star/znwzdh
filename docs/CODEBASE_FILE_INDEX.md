@@ -2826,7 +2826,7 @@
 | `apps/web-overlay/src/lib/safe-url.ts` | 252 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
 | `apps/web-overlay/src/lib/save-annotations.ts` | 462 |
-| `apps/web-overlay/src/lib/scene-telemetry.ts` | 154 |
+| `apps/web-overlay/src/lib/scene-telemetry.ts` | 150 |
 | `apps/web-overlay/src/lib/scene-usage.ts` | 109 |
 | `apps/web-overlay/src/lib/search-ai-mode.ts` | 61 |
 | `apps/web-overlay/src/lib/search-degrade.ts` | 56 |
@@ -4667,7 +4667,7 @@
 | `packages/core/test/tag-longtail-safe-merge.test.ts` | 60 |
 | `packages/core/test/taxonomy-governance.test.ts` | 316 |
 | `packages/core/test/taxonomy-rules.test.ts` | 160 |
-| `packages/core/test/telemetry-contract.test.ts` | 130 |
+| `packages/core/test/telemetry-contract.test.ts` | 132 |
 | `packages/core/test/term-coverage.test.ts` | 73 |
 | `packages/core/test/types-workspace.test.ts` | 83 |
 | `packages/core/test/url-deep-diagnose.test.ts` | 393 |

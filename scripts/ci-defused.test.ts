@@ -567,7 +567,9 @@ describe("撤防账：CLI（ci-defused-gates.mjs）", () => {
       NAVHUB_STEP_CONCLUSIONS: JSON.stringify(conclusionsOf(entryOf("test-web"))),
     });
     expect(res.status, res.out).toBe(0);
-    expect(res.out).toContain("12 道门禁全部跑过");
+    // 计数从撤防表单一事实源派生：登记增删一道门禁，期望值自动跟随，
+    // 不留 12/13 这类硬编码漂移（2026-12-17 修：web-tag-data 补登记后 12→13）。
+    expect(res.out).toContain(`${entryOf("test-web").gates.length} 道门禁全部跑过`);
     expect(res.out).not.toContain("::warning");
   });
 
@@ -584,7 +586,7 @@ describe("撤防账：CLI（ci-defused-gates.mjs）", () => {
     );
     expect(res.status, res.out).toBe(0);
     expect(res.out).toContain("::notice title=CI 门禁撤防::");
-    expect(res.out).toContain("12 道门禁全部跑过");
+    expect(res.out).toContain(`${entryOf("test-web").gates.length} 道门禁全部跑过`);
     const summary = readFileSync(summaryPath, "utf8").replace(/\r\n/g, "\n");
     expect(summary).toContain("撤防账 · test-web");
     expect(summary).toContain("`web-isr`"); // 跑过的门禁 id 逐个列出来，才算「判过」的证据
@@ -870,13 +872,14 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
       .join("\n");
   }
 
-  it("绿色一轮的日志 ⇒ 读出 12 道全跑过、0 道撤防、准备步骤 2 个在册", () => {
+  it("绿色一轮的日志 ⇒ 读出全部门禁全跑过、0 道撤防、准备步骤 2 个在册", () => {
     const t = lib.parseDefusedTrace(asRawLog(cliText("test-web")));
     expect(t.found).toBe(true);
     expect(t.job).toBe("test-web");
-    expect(t.gateTotal).toBe(12);
+    // 计数从撤防表派生（单一事实源），登记增删自动跟随，防硬编码漂移。
+    expect(t.gateTotal).toBe(entryOf("test-web").gates.length);
     expect(t.defused).toBe(0);
-    expect(t.ran).toBe(12);
+    expect(t.ran).toBe(entryOf("test-web").gates.length);
     expect(t.envTotal).toBe(2);
     expect(t.green).toBe(true);
     expect(t.ids).toEqual([]);
@@ -892,12 +895,12 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
     );
     const t = lib.parseDefusedTrace(log);
     expect(t.found).toBe(true);
-    expect(t.gateTotal).toBe(12);
+    expect(t.gateTotal).toBe(entryOf("test-web").gates.length);
     expect(t.defused).toBe(4);
-    // 12 道减 4 道没跑成 = web-typecheck（判红）+ web-no-explicit-any / web-no-raw-palette /
-    // web-public-asset-size / web-pseudo-guards / web-comment-only / web-sites-budget /
-    // web-html-budget（七道全跑过，2026-12-16 补登记后 10→12）。
-    expect(t.ran).toBe(8);
+    // 13 道减 4 道没跑成 = web-typecheck（判红）+ 其余九道全跑过；
+    // 2026-12-16 补登记 web-sites-budget / web-html-budget 后 10→12，
+    // 2026-12-17 web-tag-data 补登记后 12→13（期望全部派生自撤防表，不再硬编码）。
+    expect(t.ran).toBe(entryOf("test-web").gates.length - 4);
     expect(t.ids).toEqual(["web-lint", "web-build", "web-budget", "web-isr"]);
     expect(t.blocker).toBe("web-typecheck");
     expect(t.blockerKind).toBe("判红");
@@ -1086,11 +1089,13 @@ describe("撤防账：从日志读回（parseDefusedTrace / renderDefusedTable�
       .map((l) => l.replace("::notice title=CI 门禁撤防::", "##[notice]"))
       .join("\n");
     // 这条夹具是「CLI 原文 → runner 改写」的等价变换，措辞仍跟着写侧走
-    expect(rendered).toMatch(/^##\[notice\]test-web 12 道门禁全部跑过（在册准备步骤 2 个）$/);
+    expect(rendered).toMatch(
+      new RegExp(`^##\\[notice\\]test-web ${entryOf("test-web").gates.length} 道门禁全部跑过（在册准备步骤 2 个）$`),
+    );
     const t = lib.parseDefusedTrace(`${rendered}\n2026-10-30T05:47:20.2345147Z Post job cleanup.`);
     expect(t.found).toBe(true);
     expect(t.green).toBe(true);
-    expect(t.gateTotal).toBe(12);
+    expect(t.gateTotal).toBe(entryOf("test-web").gates.length);
     expect(t.envTotal).toBe(2);
   });
 

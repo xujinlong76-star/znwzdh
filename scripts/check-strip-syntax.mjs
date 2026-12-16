@@ -21,32 +21,56 @@
  *     不误伤类字段声明（private readonly x: number; 是可擦除的，合法）。
  *
  * 用法：node scripts/check-strip-syntax.mjs [--json] [--update]
- * 退出码：0 通过；1 出现新增违规；2 形状错误（目录缺失 / 参数非法）。
+ * 基线：scripts/strip-syntax-baseline.json（--update 写入；文件缺失按空基线处理）
+ * 退出码：0 通过；1 出现新增违规或基线过期；2 形状错误（目录缺失 / 参数非法）。
  */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// 测试可经 NAVHUB_STRIP_ROOT 把扫描根指到临时 fixture；缺省回退脚本上级目录。
+const ROOT = process.env.NAVHUB_STRIP_ROOT
+  ? resolve(process.env.NAVHUB_STRIP_ROOT)
+  : resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const API_SRC = join(ROOT, "apps", "api", "src");
+const BASELINE_FILE = join(ROOT, "scripts", "strip-syntax-baseline.json");
 const P = "[strip-syntax] ";
 const argv = process.argv.slice(2);
 const JSON_OUT = argv.includes("--json");
 const UPDATE = argv.includes("--update");
 const UNKNOWN = argv.filter((a) => a !== "--json" && a !== "--update");
+const USAGE = "用法：node scripts/check-strip-syntax.mjs [--json] [--update]";
 
-/** 违规项 ID 形如 "apps/api/src/foo.ts:12:paramProperty"；首次实测基线为空。 */
-let BASELINE = [];
+/** 基线文件缺失或形状非法时按空基线处理（--update 会重写该文件）。 */
+function loadBaseline() {
+  if (!existsSync(BASELINE_FILE)) return [];
+  let raw;
+  try {
+    raw = JSON.parse(readFileSync(BASELINE_FILE, "utf8"));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (x) => x && typeof x.id === "string" && typeof x.file === "string" && typeof x.kind === "string",
+  );
+}
+
+/** 违规项：{ id: "apps/api/src/foo.ts:12:paramProperty", file, line, kind, snippet }。 */
+let BASELINE = loadBaseline();
 
 // 报形状错误并退出 2：--json 时输出机器可读 JSON，否则打印文本
 function shapeError(msg) {
-  if (JSON_OUT) console.log(JSON.stringify({ ok: false, exitCode: 2, error: "shape", message: msg }, null, 2));
-  else console.error(P + "❌ 形状错误：" + msg);
+  if (JSON_OUT) {
+    console.error(P + USAGE);
+    console.log(JSON.stringify({ ok: false, exitCode: 2, error: "shape", message: msg }, null, 2));
+  } else {
+    console.error(P + "❌ 形状错误：" + msg + "\n" + P + USAGE);
+  }
   process.exit(2);
 }
 if (UNKNOWN.length) shapeError("未知参数：" + UNKNOWN.join(" "));
 if (!existsSync(API_SRC)) shapeError("找不到 apps/api/src");
-if (!Array.isArray(BASELINE) || BASELINE.some((x) => typeof x !== "string")) shapeError("BASELINE 形状非法");
 
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "coverage"]);
 // 递归收集目录下的 .ts 文件（绝对路径），跳过声明文件与指定目录
@@ -151,19 +175,24 @@ const violations = [];
 for (const f of files) violations.push(...detect(f));
 violations.sort((a, b) => a.id.localeCompare(b.id));
 
-const known = new Set(BASELINE);
+const known = new Set(BASELINE.map((b) => b.id));
 const brandNew = violations.filter((v) => !known.has(v.id));
-const stale = BASELINE.filter((id) => !violations.some((v) => v.id === id));
+const stale = BASELINE.filter((b) => !violations.some((v) => v.id === b.id));
 
 if (UPDATE) {
-  console.log(P + "当前违规 ID（复制进 BASELINE 即完成登记，" + violations.length + " 项）：");
-  console.log(JSON.stringify(violations.map((v) => v.id), null, 2));
+  mkdirSync(dirname(BASELINE_FILE), { recursive: true });
+  writeFileSync(BASELINE_FILE, JSON.stringify(violations, null, 2) + "\n", "utf8");
+  if (JSON_OUT) {
+    console.log(JSON.stringify({ ok: true, exitCode: 0, updated: BASELINE_FILE, totalViolations: violations.length }, null, 2));
+  } else {
+    console.log(P + "基线已写入 " + BASELINE_FILE + "（" + violations.length + " 项）");
+  }
   process.exit(0);
 }
 
 const result = {
-  ok: brandNew.length === 0,
-  exitCode: brandNew.length ? 1 : 0,
+  ok: brandNew.length === 0 && stale.length === 0,
+  exitCode: brandNew.length || stale.length ? 1 : 0,
   scannedFiles: files.length,
   totalViolations: violations.length,
   baseline: BASELINE,
@@ -176,8 +205,8 @@ if (JSON_OUT) {
 } else {
   console.log(P + "扫描 apps/api/src " + files.length + " 个 .ts，strip-types 违规 " + violations.length + " 处");
   for (const v of violations) console.log(P + (known.has(v.id) ? "· 基线 " : "❌ 新增 ") + v.id + "  " + v.snippet);
-  if (stale.length) console.log(P + "ℹ 以下基线项已不再命中，可移出 BASELINE：" + stale.join("、"));
+  if (stale.length) console.log(P + "❌ 以下基线项已不再命中，可移出 BASELINE：" + stale.join("、"));
   if (brandNew.length) console.error(P + "❌ 出现 " + brandNew.length + " 处新增违规；Node 24 strip-types 会在运行时抛 ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX");
   else console.log(P + "✅ 无新增 strip-types 违规（基线 " + BASELINE.length + " 项）");
 }
-process.exit(brandNew.length ? 1 : 0);
+process.exit((brandNew.length || stale.length) ? 1 : 0);

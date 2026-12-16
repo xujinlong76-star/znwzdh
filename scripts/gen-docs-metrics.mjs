@@ -14,8 +14,8 @@
  *   - tables：物理表数 = driver DDL（SQLite 与 PG 取并集）∪ 迁移建表
  *     （migrate.ts + migrations/*.ts + schema-migrations.ts 的 CREATE TABLE）。
  *     旧口径只数 drizzle 声明，比物理新鲜库少约 1/3，且 DDL 与 drizzle 互有
- *     独有表；旧口径另记为 tablesDrizzle 供对照（schema.ts 与
- *     plugin-taps-table.ts 两处声明，plugin_taps 定义已自 schema.ts 搬出）。
+ *     独有表；旧口径另记为 tablesDrizzle 供对照（运行时动态枚举
+ *     packages/store/src 全部 .ts 的 sqliteTable/pgTable 声明，不硬编码文件清单）。
  *     DS-07 另有一处纠正：DDL_PG 并不缺 user 表（双后端 DDL 各 74 张、集合
  *     相等），“73 张”是引号表名被旧计数漏掉的误数，见 ddl-parity.test.ts。
  *   - ciJobs / ciSteps：.github/workflows/ci.yml 的顶层作业与 - name:/- run: 步骤数
@@ -73,6 +73,21 @@ function countMatches(relPath, re) {
   const p = join(ROOT, relPath);
   if (!existsSync(p)) return 0;
   return (readFileSync(p, "utf8").match(re) || []).length;
+}
+
+/**
+ * 动态枚举 packages/store/src 下全部 .ts 的 drizzle 表声明（sqliteTable / pgTable）。
+ * 不再硬编码只扫 schema.ts + plugin-taps-table.ts：表定义搬到新文件（如 plugin_taps
+ * 自 schema.ts 搬出那次）会静默漏数。
+ */
+function countDrizzleDeclarations() {
+  let n = 0;
+  walk(join(ROOT, "packages/store/src"), (f) => {
+    if (!f.endsWith(".ts") || f.endsWith(".d.ts")) return;
+    const s = readFileSync(f, "utf8");
+    n += (s.match(/(?:sqliteTable|pgTable)\s*\(/g) || []).length;
+  });
+  return n;
 }
 
 // DS-07：物理表数 = driver DDL（双后端取并集，正常应相等）∪ 迁移建表。
@@ -222,10 +237,8 @@ const metrics = {
 
   vitestCollected: null,
   tables: countPhysicalTables(),
-  // 旧口径对照：drizzle 声明数（schema.ts + plugin-taps-table.ts，不含迁移建表与 DDL 独有表）。
-  tablesDrizzle:
-    countMatches("packages/store/src/schema.ts", /(?:sqliteTable|pgTable)\s*\(/g) +
-    countMatches("packages/store/src/plugin-taps-table.ts", /(?:sqliteTable|pgTable)\s*\(/g),
+  // 旧口径对照：drizzle 声明数（动态枚举 packages/store/src 全部 .ts，不含迁移建表与 DDL 独有表）。
+  tablesDrizzle: countDrizzleDeclarations(),
   // 统计 CI 工作流：jobs 段下的作业数、步骤数与总行数（文件不存在全返回 0）
   ci: (() => {
     const p = join(ROOT, ".github/workflows/ci.yml");
@@ -293,6 +306,7 @@ if (argv.includes("--check")) {
   //   - 忽略 generatedAt（否则每次跑都红）。
   const structural = [
     ["tables", cur.tables, live.tables],
+    ["tablesDrizzle", cur.tablesDrizzle, live.tablesDrizzle],
     ["ci.jobs", cur.ci.jobs, live.ci.jobs],
     ["pages", cur.pages, live.pages],
     ["bffRoutes", cur.bffRoutes, live.bffRoutes],

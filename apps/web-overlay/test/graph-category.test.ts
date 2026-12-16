@@ -49,7 +49,7 @@ const NAV = [
     title: "AI 工具",
     subCategories: [
       { id: "reg-chat-assistants", title: "对话助手" },
-      { id: "reg-ai-drama-creation", title: "AI 短剧与漫剧创作" },
+      { id: "reg-ai-drama-creation", title: "AI 短剧创作" },
     ],
   },
   {

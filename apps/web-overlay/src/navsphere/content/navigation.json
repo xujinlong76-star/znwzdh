@@ -11833,7 +11833,7 @@
         },
         {
           "id": "reg-ai-video-editing",
-          "title": "AI 视频剪辑与编辑",
+          "title": "AI 视频剪辑",
           "description": "AI 驱动的视频剪辑、重构、短视频生产工具",
           "parentId": "reg-ai-tools",
           "enabled": true,
@@ -12792,7 +12792,7 @@
         },
         {
           "id": "reg-ai-drama-creation",
-          "title": "AI 短剧与漫剧创作",
+          "title": "AI 短剧创作",
           "description": "从剧本到成片的 AI 短剧、AI 漫剧一站式创作平台",
           "parentId": "reg-ai-tools",
           "enabled": true,
@@ -13107,7 +13107,7 @@
       "subCategories": [
         {
           "id": "reg-cloud-and-iac",
-          "title": "云平台与部署",
+          "title": "IaC 与云厂商",
           "description": "公有云、部署平台与基础设施即代码",
           "parentId": "reg-backend-and-cloud",
           "enabled": true,
@@ -13774,7 +13774,7 @@
         },
         {
           "id": "reg-inference-and-deployment",
-          "title": "推理与端侧",
+          "title": "推理部署与端侧框架",
           "description": "端侧推理、大模型量化、编译引擎与推理加速",
           "parentId": "reg-backend-and-cloud",
           "enabled": true,
@@ -14093,7 +14093,7 @@
         },
         {
           "id": "reg-algorithm-interviews",
-          "title": "算法与竞赛",
+          "title": "算法面试",
           "description": "刷题平台、面试题与竞赛",
           "parentId": "reg-developer-resources",
           "enabled": true,
@@ -14869,7 +14869,7 @@
       "subCategories": [
         {
           "id": "reg-online-design-tools",
-          "title": "在线设计与图片工具",
+          "title": "在线设计工具",
           "description": "浏览器端在线设计、修图、压缩、格式转换工具",
           "parentId": "reg-design-and-creative",
           "enabled": true,
@@ -17085,7 +17085,7 @@
         },
         {
           "id": "reg-mindmaps-and-boards",
-          "title": "思维导图",
+          "title": "思维导图与白板",
           "description": "思维导图与脑图工具",
           "parentId": "reg-office-productivity",
           "enabled": true,
@@ -22210,7 +22210,7 @@
         },
         {
           "id": "reg-short-drama-distribute",
-          "title": "创作者分发与变现",
+          "title": "分发与变现",
           "description": "创作者的分发与变现后台：内容上架、分账结算、数据与商单",
           "parentId": "reg-short-drama",
           "enabled": true,

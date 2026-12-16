@@ -292,6 +292,8 @@ export async function loadNavigationCatalog(
 interface NavigationCategoryHit {
   category: NavigationItem;
   sourceVersion: number;
+  /** 分片读无构建期基线兜底：读不到即 null 回落整包，命中恒非降级。 */
+  degraded: false;
 }
 
 /**
@@ -313,7 +315,7 @@ export async function loadNavigationCategoryById(
 
   const category = await readCategory(entry, index.sourceVersion);
   if (!category) return null;
-  return { category, sourceVersion: index.sourceVersion };
+  return { category, sourceVersion: index.sourceVersion, degraded: false };
 }
 
 /**

@@ -96,9 +96,14 @@ export async function GET(request: Request) {
   //（doc 模式 / 索引缺失 / 版本撕裂）时回落整包读再取该分类。
   if (categoryId) {
     try {
-      let raw = (await loadNavigationCategoryById(categoryId))?.category ?? null
+      const hit = await loadNavigationCategoryById(categoryId)
+      let raw = hit?.category ?? null
+      // 降级判定：分片命中恒非降级（分片无构建期基线兜底）；回落整包时按整包的
+      // degraded 裁定（与整包分支同口径）——降级基线不能进 60s 共享缓存。
+      let degraded: boolean = hit?.degraded ?? false
       if (!raw) {
         const whole = await loadNavigationCatalog()
+        degraded = whole.degraded
         raw = whole.data.navigationItems.find((c) => c.id === categoryId) ?? null
       }
       if (!raw) {
@@ -124,7 +129,9 @@ export async function GET(request: Request) {
         { category },
         {
           headers: {
-            'Cache-Control': 's-maxage=60, stale-while-revalidate',
+            'Cache-Control': degraded
+              ? 'no-store'
+              : 's-maxage=60, stale-while-revalidate',
             ...JSON_HEADERS,
           },
         },

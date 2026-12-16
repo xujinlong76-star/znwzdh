@@ -16,6 +16,8 @@
 | [0010](0010-request-body-contract-single-source.md) | 请求体契约无单一事实源（114 处内联 zod 散在 34 文件）：只立项不实施 | proposed | 2026-12-01 |
 | [0011](0011-category-paged-route-and-index-tiering.md) | 分类页分层路由与不可索引层：`/category/{slug}` + `/category/{slug}/p/{n}`，分页 noindex 自指、sitemap 只收第 1 页 | accepted | 2026-12-02 |
 | [0012](0012-auth-stack-migration-nextauth-to-better-auth.md) | 认证栈迁移：next-auth@5.0.0-beta.32 → better-auth（一次性切换，不做双栈并行） | accepted | 2026-12-02 |
+| [0013](0013-open-mode-scope-grant.md) | 开放模式 Scope 授予不变式：只在 server.ts onRequest 由 OPEN_MODE_SCOPES 显式授予，handler 只读不判部署模式 | accepted | 2026-12-05 |
+| [0014](0014-generated-artifacts-regen-job.md) | 文档生成物冲突根治：PR 禁带（A 已落地）+ main 合并后统一 regen job（B 规格，只立项不实施，待 William 授权写 main） | proposed | 2026-12-16 |
 
 **对应方案条目**：0001 → P-5 / B-13（多实例语义无 ADR）；0002 → A-4；0003 → T-1；0004 → 架构/BFF 白名单等价性工单；0005 → overlay 边界工单；0006 → 定时任务双跑工单。
 

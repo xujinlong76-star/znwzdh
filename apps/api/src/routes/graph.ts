@@ -174,6 +174,18 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       const sites = await ctx.repo.listSites({ limit: 1000, status: "active", includeFacets: false });
       const categories = await ctx.repo.listCategories();
 
+      // 装配上限是硬编码 1000（listSites 内部同样夹在 1..1000）：active 站点
+      // 多于上限时返回的 mesh 必然不完整，此前却没有任何信号——消费方会把
+      // 1000 个节点当成全站拓扑。这里在 route 层显式给 truncated 信号：
+      // 不抬上限、不动 packages/core 契约。计数口径与 listSites 的过滤一致
+      // （未软删 + status='active'），用 repo.raw 直接数一次，避免再发一条
+      // 带 limit 的查询；实际进图条数 sites.length 与 stats.siteCount 同口径。
+      const activeTotalRows = await ctx.repo.raw(
+        "SELECT COUNT(*) AS c FROM sites WHERE deleted_at IS NULL AND status = 'active'",
+      );
+      const activeTotal = Number(activeTotalRows[0]?.c ?? 0);
+      const truncated = activeTotal > sites.length;
+
       const nodes: Array<SiteKnowledgeNode & { label: string; category?: string | undefined; size?: number }> = [];
       const edges: Array<SiteKnowledgeEdge & { type?: string }> = [];
       const nodeIds = new Set<string>();
@@ -282,6 +294,7 @@ export const graphRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
       return {
         ok: true,
         mesh,
+        truncated,
         ...mesh,
       };
     } catch (err: any) {

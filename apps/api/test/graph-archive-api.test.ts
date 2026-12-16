@@ -242,3 +242,79 @@ describe("Stage 3 & 4: Graph Mesh & Offline Archive API", () => {
     }
   });
 });
+
+describe("公开星图截断信号（active 站点超过单次装配上限）", () => {
+  let dir: string;
+  let ctx: AppContext;
+  let app: Awaited<ReturnType<typeof buildServer>>;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "navhub-test-mesh-trunc-"));
+    const config = loadConfig({
+      mode: "lite",
+      sqlitePath: join(dir, "api.db"),
+      embedding: {
+        model: "Xenova/bge-small-zh-v1.5",
+        endpoint: "https://hf-mirror.com",
+        dtype: "q8",
+        cacheDir: join(dir, "models"),
+        dim: 512,
+        enabled: false,
+      },
+      llm: { baseUrl: "https://api.deepseek.com", apiKey: null, model: "deepseek-chat", timeoutMs: 5000 },
+      fetch: { timeoutMs: 2000, maxBytes: 262144, maxRedirects: 2, allowPrivateNetworks: false, userAgent: "NavHubTest/0.1" },
+      corsOrigins: ["*"],
+    });
+
+    ctx = await createContext(config);
+    app = await buildServer(ctx);
+    await app.ready();
+
+    // 建一个分类承载批量站点
+    const cat = await ctx.repo.createCategory({
+      title: "截断信号测试",
+      slug: "mesh-truncation-test",
+      description: "Mesh truncation guard",
+    });
+
+    // 存量批量站点用 raw SQL 播种（绕开 createSite 的去重键与逐条索引维护，
+    // 只需要触发 listSites({limit:1000}) 的截断路径）。1002 > 1000 上限。
+    // status 必须显式落 'active'：listSites 的状态过滤是 s.status = ?，
+    // NULL 状态行不进结果集，播种不落 active 守卫就测不到截断路径。
+    const now = Date.now();
+    for (let i = 0; i < 1002; i++) {
+      await ctx.repo.run(
+        "INSERT INTO sites (id, url, title, description, category_id, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+        [`mesh-trunc-site-${i}`, `https://trunc-${i}.example.com`, `截断站点 ${i}`, "truncation seed", cat.id, "active", now, now],
+      );
+    }
+  });
+
+  afterAll(async () => {
+    if (app) await app.close();
+    if (ctx) await ctx.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("mesh 装配超过 1000 条 active 站点时必须显式 truncated 信号，且 stats.siteCount 口径一致", async () => {
+    // 锚点先断言：播种确实超过了单次装配上限，否则本用例测的是空集。
+    // 计数走 repo.raw（SELECT 正确通道）；runCount 是写语句通道（changes 语义），
+    // 对纯 SELECT COUNT 不返回行数，不能拿来做锚点。
+    const rows = await ctx.repo.raw(
+      "SELECT COUNT(*) AS c FROM sites WHERE deleted_at IS NULL AND status = 'active'",
+    );
+    const activeTotal = Number(rows[0]?.c ?? 0);
+    expect(activeTotal).toBeGreaterThan(1000);
+
+    const res = await app.inject({ method: "GET", url: "/api/graph/mesh" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+
+    // 截断信号必须显式存在（route 层承载，不改 packages/core 契约）
+    expect(body.truncated).toBe(true);
+    // stats.siteCount 反映实际进图的条数（= 上限），与信号并存不矛盾
+    expect(body.stats.siteCount).toBe(1000);
+    // 截断时节点数按上限封顶，不因静默丢弃而少报
+    expect(body.nodes.filter((n: any) => n.type === "site").length).toBe(1000);
+  });
+});

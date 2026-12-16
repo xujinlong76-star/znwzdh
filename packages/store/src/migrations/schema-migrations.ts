@@ -818,7 +818,7 @@ export async function runVersionedMigrations(
     const needsLegacyUpgrade = preliminaryLedger.some((row) => {
       const migration = migrationsToRun.find((m) => m.version === row.version);
       const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
-      const historicalHash = Boolean(migration) && isLegacyMigrationContentChecksum(migration, row.checksum);
+      const historicalHash = migration !== undefined && isLegacyMigrationContentChecksum(migration, row.checksum);
       return Boolean(migration && (row.checksum === legacy || historicalHash) && row.checksum !== expectedMigrationChecksum(migration));
     });
     if (needsLegacyUpgrade) {
@@ -828,7 +828,7 @@ export async function runVersionedMigrations(
         for (const row of ledger) {
           const migration = migrationsToRun.find((m) => m.version === row.version);
           const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
-          const historicalHash = Boolean(migration) && isLegacyMigrationContentChecksum(migration, row.checksum);
+          const historicalHash = migration !== undefined && isLegacyMigrationContentChecksum(migration, row.checksum);
           if (!migration || (row.checksum !== legacy && !historicalHash)) continue;
           const expected = expectedMigrationChecksum(migration);
           if (expected === legacy) continue;

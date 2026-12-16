@@ -105,6 +105,8 @@ afterAll(async () => {
   } catch {
     // 忽略 Windows 上 SQLite 文件 handle 异步释放产生的短暂占用
   }
+  // isolate:false 卫生：DNS mock 会驻留 worker 模块缓存，清理避免污染同 worker 后续文件
+  vi.resetModules();
 });
 
 describe("插件市场 API 全链路", () => {

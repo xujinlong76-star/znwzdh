@@ -71,7 +71,10 @@ function build() {
   lines.push("> 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。");
   lines.push("> 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。");
   lines.push("> 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。");
-  lines.push(`> 生成时间：${new Date().toISOString()}（--check 比对时忽略本行）`);
+  // 2026-12-16：去运行时间戳——生成物必须确定性、可逐字节复现。旧实现写 `new Date().toISOString()`，
+  // 两份并行会话各自重生成时语义一样也会在这一行冲突（21cbd6c3f 实测）；--check 的 normalize 只在比对时抹掉它，
+  // 提交的文件仍各带各的时间。改为固定字面量、不写生成时刻；需要追溯请看 git log。
+  lines.push("> 生成时间：见 git 提交记录（本文件为确定性生成物，不写运行时钟）");
   // 规模速览（B13 文档数字守卫）：三项数字生成时实测，docs-truth 测试钉死漂移。
   // 路由插件 = server.ts 内 `await app.register(<X>Routes, ...)` 的行数（不含 cors / rateLimit 横切插件）。
   const webPkg = JSON.parse(readFileSync(join(ROOT, "apps/web-overlay/package.json"), "utf8"));

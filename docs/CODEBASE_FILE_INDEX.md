@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 201 | 193 | 7 |
+| `docs` | 202 | 194 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 218 | 218 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 262 | 262 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11910** | **5242** | **6667** |
+| **合计** | **11911** | **5243** | **6667** |
 
 ## `根级文件`
 
@@ -4163,7 +4163,7 @@
 | `docs/ICON-DEEPDIVE-2026-12-02.md` | 75 |
 | `docs/ICON-DEEPDIVE3-2026-12-03.md` | 112 |
 | `docs/ICON-REPO-SYNC-2026-12-03.md` | 92 |
-| `docs/INDEX.md` | 155 |
+| `docs/INDEX.md` | 156 |
 | `docs/INDEXNOW-OPS.md` | 61 |
 | `docs/MAINTENANCE-AGENT-SPEC.md` | 63 |
 | `docs/NEXT-STEPS-PLAN-2026-10-24.md` | 241 |
@@ -4262,11 +4262,12 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1430 |
+| `docs/docs-index.json` | 1436 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |
 | `docs/navigation-enhancement-plan.md` | 600 |
+| `docs/ops/P0-15-readonly-migration-ledger-audit.md` | 134 |
 | `docs/plan-status.json` | 351 |
 | `docs/product/PRD-首访信任-2026-11-27.md` | 213 |
 | `docs/product/feature-optimization-2026-11-28.md` | 385 |
@@ -5194,7 +5195,7 @@
 | `scripts/flaky-summary.mjs` | 111 |
 | `scripts/flaky-summary.test.ts` | 97 |
 | `scripts/gates.json` | 432 |
-| `scripts/gen-docs-index.mjs` | 506 |
+| `scripts/gen-docs-index.mjs` | 507 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 327 |
 | `scripts/gen-docs-metrics.test.ts` | 117 |

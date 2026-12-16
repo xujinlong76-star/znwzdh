@@ -92,8 +92,8 @@ export function expectedMigrationChecksum(m: RegisteredMigration): string {
 /**
  * 2026-12-08 之前记账的静态 checksum（DS-05 祖父化）。
  *
- * 这些串已写回对应内置迁移的 checksum 字段（2026-12-16），本表保留作
- * 存量台账识别与升级的对照；新版本直接在迁移条目写静态串，不再扩本表。
+ * 这些串仅保留作历史诊断元数据；它们不是豁免白名单。校验只接受当前静态
+ * expected 值或逐版本精确核验的历史内容哈希，防止旧串掩盖静态 checksum 被改。
  */
 export const LEGACY_MIGRATION_CHECKSUMS: Record<string, string> = {
   "20261001_column_alters": "v1_col_alters",
@@ -151,9 +151,9 @@ export interface MigrationChecksumMismatch {
 /**
  * 校验台账 vs 代码：逐条比对已记账版本的 checksum。
  *
- * 通过条件：存值等于静态期望值、精确祖父化旧静态串，或等于当前运行时
- * 对同一迁移回调重算出的历史内容哈希 / 逐版本核验白名单值。仅匹配 16 位
- * hex 格式不构成豁免；未知值拒绝启动。命中历史值后一次性升级为静态串。
+ * 通过条件：存值等于静态期望值，或等于当前运行时对同一迁移回调重算出的
+ * 历史内容哈希 / 逐版本核验白名单值。旧静态串仅在仍等于当前 expected 时
+ * 自然通过；它不是独立豁免。仅匹配 16 位 hex 格式不构成豁免；未知值拒绝。
  * 清单外的版本（自定义 / 已下线）不在内置清单里，不校验。
  * 本函数只返回差异、不抛错；是否拒绝启动由 runVersionedMigrations 决定。
  */
@@ -170,7 +170,7 @@ export async function verifyMigrationLedger(
     const expected = expectedMigrationChecksum(m);
     const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version] ?? null;
     const historicalHash = isLegacyMigrationContentChecksum(m, row.checksum);
-    if (row.checksum !== expected && row.checksum !== legacy && !historicalHash) {
+    if (row.checksum !== expected && !historicalHash) {
       mismatches.push({ version: row.version, stored: row.checksum, expected, legacy });
     }
   }
@@ -812,14 +812,14 @@ export async function runVersionedMigrations(
           "请把改动拆成新版本迁移；人工修复窗口可用 force 跳过校验。",
       );
     }
-    // 旧静态串 / 历史内容哈希只豁免一次——锁内升级为静态期望串，
-    // 同一事务提交；后续启动只接受静态串，不永久白名单旧值。
+    // 历史内容哈希只豁免一次——锁内升级为静态期望串，同一事务提交；
+    // 旧静态串若等于 expected 会直接通过，不作为独立白名单。
     const preliminaryLedger = await getMigrationLedger(db);
     const needsLegacyUpgrade = preliminaryLedger.some((row) => {
       const migration = migrationsToRun.find((m) => m.version === row.version);
       const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
       const historicalHash = migration !== undefined && isLegacyMigrationContentChecksum(migration, row.checksum);
-      return Boolean(migration && (row.checksum === legacy || historicalHash) && row.checksum !== expectedMigrationChecksum(migration));
+      return Boolean(migration && historicalHash && row.checksum !== expectedMigrationChecksum(migration));
     });
     if (needsLegacyUpgrade) {
       await withMigrationTransaction(db, async (txDb) => {
@@ -829,9 +829,9 @@ export async function runVersionedMigrations(
           const migration = migrationsToRun.find((m) => m.version === row.version);
           const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version];
           const historicalHash = migration !== undefined && isLegacyMigrationContentChecksum(migration, row.checksum);
-          if (!migration || (row.checksum !== legacy && !historicalHash)) continue;
+          if (!migration || !historicalHash) continue;
           const expected = expectedMigrationChecksum(migration);
-          if (expected === legacy) continue;
+          if (row.checksum === expected) continue;
           if (tx.dialect === "pg" && tx.pg) {
             await tx.pg.query(
               "UPDATE _schema_migrations SET checksum = $1 WHERE version = $2 AND checksum = $3",

@@ -1,0 +1,83 @@
+/**
+ * 战略轮次2：工具事实层信封守卫。
+ * verified 必须有来源+日期；pending 不填值；过期降级且不命中肯定筛选；
+ * 等级自动计算；种子数据全量过校验（地区 pending 不冒充直连）。
+ */
+import { describe, expect, it } from "vitest";
+import {
+  CURATED_TOOL_FACTS,
+  findCuratedToolFacts,
+  isToolFactStale,
+  matchesToolFactFilter,
+  toolVerificationLevel,
+  validateToolFactRecord,
+  type ToolFactRecord,
+} from "../src/tool-facts.ts";
+
+const NOW = new Date("2026-12-16T12:00:00Z");
+
+function clone(r: ToolFactRecord): ToolFactRecord {
+  return JSON.parse(JSON.stringify(r)) as ToolFactRecord;
+}
+
+describe("tool-facts 信封校验", () => {
+  it("种子数据全部通过校验", () => {
+    for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
+    expect(CURATED_TOOL_FACTS.length).toBe(3);
+  });
+
+  it("verified 缺 sourceUrl/verifiedAt 被拒", () => {
+    const r = clone(CURATED_TOOL_FACTS[0]);
+    delete r.pricingModel.sourceUrl;
+    delete r.pricingModel.verifiedAt;
+    const errors = validateToolFactRecord(r, NOW);
+    expect(errors.some((e) => e.includes("sourceUrl"))).toBe(true);
+    expect(errors.some((e) => e.includes("verifiedAt"))).toBe(true);
+  });
+
+  it("pending 填值被拒（未知不填值）", () => {
+    const r = clone(CURATED_TOOL_FACTS[0]);
+    r.cnAvailability.value = "direct";
+    expect(validateToolFactRecord(r, NOW).some((e) => e.includes("cnAvailability"))).toBe(true);
+  });
+
+  it("verifiedAt 在未来被拒；价格口径 basis 必填", () => {
+    const r = clone(CURATED_TOOL_FACTS[0]);
+    r.freeQuota.verifiedAt = "2027-01-01";
+    if (r.startingPrice.value) r.startingPrice.value.basis = "";
+    const errors = validateToolFactRecord(r, NOW);
+    expect(errors.some((e) => e.includes("未来"))).toBe(true);
+    expect(errors.some((e) => e.includes("basis"))).toBe(true);
+  });
+});
+
+describe("tool-facts 过期与等级", () => {
+  it("价格字段 30 天 TTL：31 天后 stale，29 天不 stale", () => {
+    const fact = CURATED_TOOL_FACTS[0].startingPrice;
+    expect(isToolFactStale("startingPrice", fact, new Date("2027-01-14T00:00:00Z"))).toBe(false);
+    expect(isToolFactStale("startingPrice", fact, new Date("2027-01-17T00:00:00Z"))).toBe(true);
+  });
+
+  it("等级自动计算：核心五字段齐=deep，缺中文=basic，全过期=unverified", () => {
+    const syn = findCuratedToolFacts("synthesia.io")!;
+    expect(toolVerificationLevel(syn, NOW)).toBe("deep");
+    const opus = findCuratedToolFacts("opus.pro")!;
+    expect(toolVerificationLevel(opus, NOW)).toBe("basic"); // 中文 pending
+    expect(toolVerificationLevel(syn, new Date("2027-06-01T00:00:00Z"))).toBe("unverified");
+  });
+});
+
+describe("tool-facts 肯定筛选（未知不命中）", () => {
+  it("verified 且未过期才命中；pending/stale 不命中", () => {
+    const opus = findCuratedToolFacts("opus.pro")!;
+    expect(matchesToolFactFilter(opus, "commercialUse", "paid_only", NOW)).toBe(true);
+    expect(matchesToolFactFilter(opus, "cnAvailability", "direct", NOW)).toBe(false);
+    expect(
+      matchesToolFactFilter(opus, "commercialUse", "paid_only", new Date("2027-02-01T00:00:00Z")),
+    ).toBe(false);
+  });
+
+  it("未入表工具返回 null，不编造", () => {
+    expect(findCuratedToolFacts("elevenlabs.io")).toBeNull();
+  });
+});

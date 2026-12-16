@@ -4,15 +4,15 @@
   "source": {
     "apps/api/src": {
       "files": 226,
-      "lines": 68831
+      "lines": 68879
     },
     "apps/web-overlay/src": {
-      "files": 1243,
-      "lines": 314750
+      "files": 1244,
+      "lines": 314794
     },
     "packages/core/src": {
-      "files": 123,
-      "lines": 31391
+      "files": 124,
+      "lines": 31630
     },
     "packages/store/src": {
       "files": 116,
@@ -39,7 +39,7 @@
   "restRoutes": 420,
   "bffRoutes": 64,
   "pages": 105,
-  "testFiles": 1672,
+  "testFiles": 1674,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -49,7 +49,7 @@
   "e2eSpecs": 58,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
-    "collectedApprox": 1632
+    "collectedApprox": 1634
   },
   "tables": 96,
   "ci": {
@@ -57,7 +57,7 @@
     "steps": 155,
     "lines": 1499
   },
-  "docsMd": 187,
+  "docsMd": 191,
   "node": "v24.22.1",
   "tablesDrizzle": 61
 }

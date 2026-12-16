@@ -216,8 +216,7 @@ function HealthSparkline({ checks }: { checks: HealthCheckPoint[] }) {
 export function SiteDetailView({
   id,
   initialSite = null,
-  initialDecision = null,
-  initialRelated = [],
+  initialDecision = null, initialRelations = null, initialRelated = [],
   category = null,
   canLinkCategory = false,
   categoryCount = 0,
@@ -231,6 +230,7 @@ export function SiteDetailView({
   initialSite?: HubSite | null
   /** 决策五件套数据（服务端下发，首屏直出；null=取数失败，格子明说取不到） */
   initialDecision?: SiteDecision | null
+  initialRelations?: HubSiteRelation[] | null // 服务端预载平替区进 SSR；null=失败回退拉取
   /** 同分类站点（服务端下发，SSR 输出 /site 内链） */
   initialRelated?: HubSite[]
   category?: { id: string; slug: string; title: string } | null
@@ -268,10 +268,9 @@ export function SiteDetailView({
   const { selection: compareSelection, toggle: toggleCompareSelectionEntry } = useCompareSelection()
   const comparePicked = compareSelection.filter((e) => e.id !== id).map((e) => e.id)
   const [comparePickNote, setComparePickNote] = useState<string | null>(null)
-  const [relations, setRelations] = useState<HubSiteRelation[]>([])
+  const [relations, setRelations] = useState<HubSiteRelation[]>(initialRelations ?? [])
   const [collections, setCollections] = useState<Array<HubCollection & { collectionNote: string | null }>>([])
-  /** 关系网络降级：中枢不可用时 relations 静默为空，需与「确实没有关系」区分 */
-  const [relationsDegraded, setRelationsDegraded] = useState(false)
+  const [relationsDegraded, setRelationsDegraded] = useState(false) // 关系网络降级标记，与「确实没有关系」区分
   /** 健康历史（详情页健康趋势 sparkline 用） */
   const [healthHistory, setHealthHistory] = useState<HealthCheckPoint[]>([])
   /** 死链时的替代推荐回退（relations 无 alternative 时启用） */
@@ -401,6 +400,7 @@ export function SiteDetailView({
   // 加载强类型实体关系网络 (Alternative / Complementary / Upstream 等)
   useEffect(() => {
     if (!id || !site) return
+    if (initialRelations !== null && reloadToken === 0) return // 已预载直出，不重复拉取
     const ctrl = new AbortController()
     let failed = false
     void fetchSiteRelations(id, () => {
@@ -411,7 +411,7 @@ export function SiteDetailView({
       if (res?.all) setRelations(res.all)
     })
     return () => ctrl.abort()
-  }, [id, site, reloadToken])
+  }, [id, site, reloadToken, initialRelations])
 
   // 加载站点健康历史（详情页健康趋势 sparkline）
   useEffect(() => {

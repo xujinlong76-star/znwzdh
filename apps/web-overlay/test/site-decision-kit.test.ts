@@ -175,4 +175,18 @@ describe('buildDecisionFaq：答案指回真实字段，缺失就明说', () => 
     expect(byQ.get('示例站有多少人用？')).toContain('还没有用户收藏这个站')
     expect(byQ.get('示例站有多少人用？')).not.toContain('暂无收藏记录')
   })
+
+  it('有真实平替：加第四问给名单，未核验维度不下结论；无平替不硬凑', () => {
+    const faq = buildDecisionFaq(fullDecision, {
+      title: '示例站',
+      alternativeTitles: ['平替甲', '平替乙', ' ', '平替丙', '平替丁', '平替戊', '平替己'],
+    })
+    const alt = faq.find((f) => f.q === '示例站有哪些平替？')
+    expect(alt?.a).toContain('平替甲、平替乙、平替丙、平替丁、平替戊')
+    expect(alt?.a).not.toContain('平替己')
+    expect(alt?.a).toContain('未核验前不下结论')
+    const none = buildDecisionFaq(fullDecision, { title: '示例站', alternativeTitles: [] })
+    expect(none.some((f) => f.q.includes('平替'))).toBe(false)
+    expect(none).toHaveLength(3)
+  })
 })

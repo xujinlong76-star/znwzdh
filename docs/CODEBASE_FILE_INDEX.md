@@ -17,7 +17,7 @@
 | `apps/api` | 633 | 630 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9632 | 3071 | 6561 |
+| `apps/web-overlay` | 9637 | 3076 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -26,10 +26,10 @@
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 218 | 218 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 262 | 262 | 0 |
+| `packages/store` | 263 | 263 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11910** | **5242** | **6667** |
+| **合计** | **11916** | **5248** | **6667** |
 
 ## `根级文件`
 
@@ -122,7 +122,7 @@
 | `apps/api/package.json` | 42 |
 | `apps/api/src/admin-seed.ts` | 88 |
 | `apps/api/src/ai-chat.ts` | 126 |
-| `apps/api/src/ai-finder.ts` | 661 |
+| `apps/api/src/ai-finder.ts` | 696 |
 | `apps/api/src/ai-plugin-auditor-static.ts` | 169 |
 | `apps/api/src/ai-plugin-auditor.ts` | 869 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
@@ -291,11 +291,11 @@
 | `apps/api/src/routes/site-prices.ts` | 622 |
 | `apps/api/src/routes/site-reports.ts` | 249 |
 | `apps/api/src/routes/sites.ts` | 993 |
-| `apps/api/src/routes/stats.ts` | 340 |
+| `apps/api/src/routes/stats.ts` | 343 |
 | `apps/api/src/routes/submissions.ts` | 822 |
 | `apps/api/src/routes/tags.ts` | 223 |
 | `apps/api/src/routes/taxonomy.ts` | 140 |
-| `apps/api/src/routes/telemetry.ts` | 137 |
+| `apps/api/src/routes/telemetry.ts` | 139 |
 | `apps/api/src/routes/tokens.ts` | 225 |
 | `apps/api/src/routes/trash.ts` | 90 |
 | `apps/api/src/routes/vault.ts` | 279 |
@@ -635,7 +635,7 @@
 | `apps/api/test/scene-summary-cache.test.ts` | 106 |
 | `apps/api/test/scenes-make-drama.test.ts` | 437 |
 | `apps/api/test/scenes-resolve-cache.test.ts` | 174 |
-| `apps/api/test/scenes.test.ts` | 144 |
+| `apps/api/test/scenes.test.ts` | 164 |
 | `apps/api/test/scheduled-backup-dual.test.ts` | 443 |
 | `apps/api/test/scheduled-backup.test.ts` | 230 |
 | `apps/api/test/schema-parity.test.ts` | 261 |
@@ -1776,7 +1776,7 @@
 | `apps/web-overlay/src/app/about/error.tsx` | 14 |
 | `apps/web-overlay/src/app/about/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/about/page.tsx` | 47 |
-| `apps/web-overlay/src/app/admin/AdminDashboardClient.tsx` | 1509 |
+| `apps/web-overlay/src/app/admin/AdminDashboardClient.tsx` | 1494 |
 | `apps/web-overlay/src/app/admin/AdminLayoutClient.tsx` | 575 |
 | `apps/web-overlay/src/app/admin/ai/page.tsx` | 607 |
 | `apps/web-overlay/src/app/admin/audit/page.tsx` | 262 |
@@ -2061,7 +2061,7 @@
 | `apps/web-overlay/src/app/robots.ts` | 46 |
 | `apps/web-overlay/src/app/s/[code]/route.ts` | 46 |
 | `apps/web-overlay/src/app/scenes/[id]/opengraph-image.tsx` | 48 |
-| `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 315 |
+| `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 322 |
 | `apps/web-overlay/src/app/scenes/error.tsx` | 18 |
 | `apps/web-overlay/src/app/scenes/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/scenes/page.tsx` | 126 |
@@ -2118,6 +2118,8 @@
 | `apps/web-overlay/src/components/admin/dashboard/dashboard-sparkline.tsx` | 167 |
 | `apps/web-overlay/src/components/admin/dashboard/dashboard-status-donut.tsx` | 233 |
 | `apps/web-overlay/src/components/admin/dashboard/dashboard-traffic-chart.tsx` | 395 |
+| `apps/web-overlay/src/components/admin/dashboard/scene-funnel-card.tsx` | 86 |
+| `apps/web-overlay/src/components/admin/dashboard/use-trend-samples.ts` | 24 |
 | `apps/web-overlay/src/components/admin/load-error-notice.tsx` | 56 |
 | `apps/web-overlay/src/components/admin/notification-delivery-panel.tsx` | 412 |
 | `apps/web-overlay/src/components/ai/ai-copilot-drawer.tsx` | 949 |
@@ -2337,9 +2339,11 @@
 | `apps/web-overlay/src/components/save-annotation-panel.tsx` | 511 |
 | `apps/web-overlay/src/components/scene-manager-dialog.tsx` | 402 |
 | `apps/web-overlay/src/components/scene-switcher.tsx` | 441 |
-| `apps/web-overlay/src/components/scenes/scene-actions.tsx` | 331 |
+| `apps/web-overlay/src/components/scenes/scene-actions.tsx` | 334 |
 | `apps/web-overlay/src/components/scenes/scene-favorites.ts` | 220 |
 | `apps/web-overlay/src/components/scenes/scene-groups.ts` | 118 |
+| `apps/web-overlay/src/components/scenes/scene-outbound-tracker.tsx` | 34 |
+| `apps/web-overlay/src/components/scenes/scene-progress.tsx` | 92 |
 | `apps/web-overlay/src/components/scenes/scene-visual.tsx` | 58 |
 | `apps/web-overlay/src/components/scenes/scenes-explorer.tsx` | 343 |
 | `apps/web-overlay/src/components/search-bar.tsx` | 586 |
@@ -2822,6 +2826,7 @@
 | `apps/web-overlay/src/lib/safe-url.ts` | 252 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
 | `apps/web-overlay/src/lib/save-annotations.ts` | 462 |
+| `apps/web-overlay/src/lib/scene-telemetry.ts` | 150 |
 | `apps/web-overlay/src/lib/scene-usage.ts` | 109 |
 | `apps/web-overlay/src/lib/search-ai-mode.ts` | 61 |
 | `apps/web-overlay/src/lib/search-degrade.ts` | 56 |
@@ -2903,7 +2908,7 @@
 | `apps/web-overlay/src/lib/submit-prefill.ts` | 109 |
 | `apps/web-overlay/src/lib/tag-cloud-payload.ts` | 73 |
 | `apps/web-overlay/src/lib/tag-hygiene.ts` | 360 |
-| `apps/web-overlay/src/lib/telemetry-contract.ts` | 39 |
+| `apps/web-overlay/src/lib/telemetry-contract.ts` | 42 |
 | `apps/web-overlay/src/lib/telemetry-status.ts` | 77 |
 | `apps/web-overlay/src/lib/theme-bootstrap.ts` | 45 |
 | `apps/web-overlay/src/lib/theme-icon.ts` | 18 |
@@ -3557,7 +3562,7 @@
 | `apps/web-overlay/test/scene-meta.test.ts` | 81 |
 | `apps/web-overlay/test/scene-switch-guard.test.ts` | 606 |
 | `apps/web-overlay/test/scene-switch-ux.test.ts` | 194 |
-| `apps/web-overlay/test/scenes-detail-page.test.ts` | 230 |
+| `apps/web-overlay/test/scenes-detail-page.test.ts` | 232 |
 | `apps/web-overlay/test/scenes-explorer-helpers.test.ts` | 122 |
 | `apps/web-overlay/test/scenes-normalize.test.ts` | 43 |
 | `apps/web-overlay/test/search-ai-mode.test.ts` | 105 |
@@ -4470,7 +4475,7 @@
 | `packages/core/src/cjk.ts` | 211 |
 | `packages/core/src/client-vector-search.ts` | 218 |
 | `packages/core/src/comparison.ts` | 867 |
-| `packages/core/src/contracts/telemetry.ts` | 131 |
+| `packages/core/src/contracts/telemetry.ts` | 137 |
 | `packages/core/src/copilot-frame.ts` | 125 |
 | `packages/core/src/crdt-sync.ts` | 812 |
 | `packages/core/src/ctr-prior.ts` | 69 |
@@ -4662,7 +4667,7 @@
 | `packages/core/test/tag-longtail-safe-merge.test.ts` | 60 |
 | `packages/core/test/taxonomy-governance.test.ts` | 316 |
 | `packages/core/test/taxonomy-rules.test.ts` | 160 |
-| `packages/core/test/telemetry-contract.test.ts` | 130 |
+| `packages/core/test/telemetry-contract.test.ts` | 132 |
 | `packages/core/test/term-coverage.test.ts` | 73 |
 | `packages/core/test/types-workspace.test.ts` | 83 |
 | `packages/core/test/url-deep-diagnose.test.ts` | 393 |
@@ -4770,7 +4775,7 @@
 | `packages/store/src/repository/discovery-candidates.ts` | 257 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 207 |
-| `packages/store/src/repository/events.ts` | 628 |
+| `packages/store/src/repository/events.ts` | 767 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
 | `packages/store/src/repository/favorites.ts` | 750 |
 | `packages/store/src/repository/healing-proposals.ts` | 238 |
@@ -4921,6 +4926,7 @@
 | `packages/store/test/retention.test.ts` | 412 |
 | `packages/store/test/rollup-pg.e2e.test.ts` | 221 |
 | `packages/store/test/rollup.test.ts` | 498 |
+| `packages/store/test/scene-events.test.ts` | 67 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
 | `packages/store/test/schema-migrations.test.ts` | 842 |
 | `packages/store/test/screenshots.test.ts` | 143 |

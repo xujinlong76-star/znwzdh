@@ -28,6 +28,9 @@ export const EVENT_KINDS = [
   "click_delivery",
   // 首访成功导航率（北极星）：一会话一条基线 + 成功后一条
   "first_visit_navigation",
+  // 场景工作流漏斗（2026-12-16 战略落地）：启动=分母、步骤完成/出站/收藏=分子，
+  // 有效工具发现次数 ETD = scene_outbound + scene_favorite（7 天按身份去重，见 sceneEventSummary）
+  "scene_start", "scene_step_done", "scene_outbound", "scene_favorite",
 ] as const;
 
 /** outcome 词表（有界）：与 core 契约 EVENT_OUTCOMES 逐字一致（parity 守卫钉死） */

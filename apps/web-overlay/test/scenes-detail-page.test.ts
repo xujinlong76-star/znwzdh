@@ -48,6 +48,8 @@ vi.mock('lucide-react', async () => {
   return {
     ArrowRight: stub,
     Briefcase: stub,
+    CheckCircle2: stub,
+    Circle: stub,
     Clapperboard: stub,
     Compass: stub,
     ExternalLink: stub,

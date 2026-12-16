@@ -5,6 +5,7 @@ import { Heart, Loader2, Sparkles, Send, X } from 'lucide-react'
 import { readFavoriteIds, toggleFavoriteId, writeFavoriteIds } from './scene-favorites'
 import { safeHref } from '@/lib/safe-url'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
+import { trackSceneEvent } from '@/lib/scene-telemetry'
 
 /**
  * 场景页的交互件（P2）：
@@ -66,6 +67,8 @@ export function SceneFavoriteButton({
         const next = toggleFavoriteId(readFavoriteIds(), sceneId)
         writeFavoriteIds(next)
         setFavorite(next.includes(sceneId))
+        // 场景收藏计入有效工具发现 ETD；取消收藏不记（漏斗只计达成）
+        if (next.includes(sceneId)) trackSceneEvent('scene_favorite', sceneId)
       }}
       className={[
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors',

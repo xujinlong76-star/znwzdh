@@ -91,14 +91,46 @@ export const SCENE_PACKS: ScenePack[] = [
     ],
   },
   {
+    // MVP 首选垂直场景（2026-12-16 战略审计）：id 保持 edit-video 不变（URL/收藏不失效），
+    // 内容从「剪视频」3 步升级为短视频创作 6 步可执行工作流，每步可标记完成（进度存本机）。
     id: "edit-video",
-    title: "剪视频",
-    description: "剪一条视频的完整流程：先用剪辑工具成片，再配音、加字幕，最后补齐视频与图片素材。按这个顺序打开下面的网站，一条片子就能从素材做到成片。",
-    intro: "我要剪一个视频",
+    title: "做短视频",
+    description: "做一条短视频的完整工作流：定选题写脚本、备素材或 AI 生成画面、剪辑成片、配音加字幕、做封面标题、发布运营。每一步都配了能直接打开的工具与替代选择，做完一步勾一步。",
+    intro: "我要做一条短视频",
     steps: [
-      { label: "第一步：剪辑成片", queries: ["剪映", "视频剪辑"] },
-      { label: "第二步：配音与字幕", queries: ["配音", "语音合成"] },
-      { label: "第三步：找素材", queries: ["视频素材", "免费素材"] },
+      {
+        label: "第一步：定选题与脚本",
+        queries: ["AI 写作", "写作助手"],
+        purpose: "先定选题与口播脚本，后面每一步都围绕它",
+      },
+      {
+        label: "第二步：备素材与生成画面",
+        queries: ["视频素材", "AI 视频生成"],
+        purpose: "实拍素材不够时用 AI 生成补画面",
+        categories: ["reg-ai-video-generation"],
+      },
+      {
+        label: "第三步：剪辑成片",
+        queries: ["剪映", "视频剪辑"],
+        purpose: "把素材剪成节奏完整的成片",
+        categories: ["reg-ai-video-generation", "reg-ai-audio-voice"],
+      },
+      {
+        label: "第四步：配音与字幕",
+        queries: ["配音", "语音合成"],
+        purpose: "配上中文配音与字幕，没声音也能看懂",
+        categories: ["reg-ai-audio-voice"],
+      },
+      {
+        label: "第五步：封面与标题",
+        queries: ["在线设计", "海报设计"],
+        purpose: "做封面图与标题，决定点开率",
+      },
+      {
+        label: "第六步：发布与运营",
+        queries: ["短视频运营", "账号运营"],
+        purpose: "发布到平台并看数据复盘下一条",
+      },
     ],
   },
   {
@@ -524,11 +556,14 @@ export const SCENE_META: Record<string, SceneMeta> = {
     group: "media",
     cost: "mixed",
     level: "quick",
-    weight: 4,
+    weight: 5,
     stepTips: [
-      "先按脚本粗剪出时间线，再补音字幕，避免边剪边改结构。",
-      null,
-      null,
+      "先写一句话钩子（前 3 秒说什么），再展开脚本；钩子定不下来就换选题。",
+      "素材先备齐再开剪；AI 生成只补缺的镜头，不整条依赖生成。",
+      "先粗剪出时间线再精修转场，边剪边改结构最费时间。",
+      "字幕逐句校对人名与数字，自动字幕错字是掉粉重灾区。",
+      "封面只放一句大字 + 一个主体，缩小到手机列表尺寸还能读清才算过。",
+      "发布后 2 小时看完播与评论，把问题记进下一条的选题清单。",
     ],
   },
   "design-poster": { group: "media", cost: "mixed", level: "starter", weight: 2 },

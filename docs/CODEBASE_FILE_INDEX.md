@@ -26,10 +26,10 @@
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 218 | 218 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 263 | 263 | 0 |
+| `packages/store` | 264 | 264 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11916** | **5248** | **6667** |
+| **合计** | **11917** | **5249** | **6667** |
 
 ## `根级文件`
 
@@ -4723,6 +4723,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `packages/store/eslint.config.mjs` | 34 |
+| `packages/store/migration-source-manifest.json` | 78 |
 | `packages/store/package.json` | 33 |
 | `packages/store/src/backup-inventory.ts` | 218 |
 | `packages/store/src/click-reconcile.ts` | 136 |
@@ -4928,7 +4929,7 @@
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-events.test.ts` | 67 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 842 |
+| `packages/store/test/schema-migrations.test.ts` | 856 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |
@@ -5062,7 +5063,7 @@
 | `scripts/check-gates-registry.test.ts` | 204 |
 | `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
-| `scripts/check-generated-consistency.mjs` | 110 |
+| `scripts/check-generated-consistency.mjs` | 229 |
 | `scripts/check-governance.mjs` | 70 |
 | `scripts/check-health-coverage.mjs` | 344 |
 | `scripts/check-health-coverage.test.ts` | 268 |

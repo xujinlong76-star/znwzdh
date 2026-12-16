@@ -1,1 +1,1 @@
-Temporary trigger for current-main and PR-merge-tree generated artifact verification.
+Temporary trigger for PR merge-tree generated artifact verification (health-check test update).

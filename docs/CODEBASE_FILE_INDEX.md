@@ -4745,7 +4745,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 944 |
+| `packages/store/src/migrations/schema-migrations.ts` | 942 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |

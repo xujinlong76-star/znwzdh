@@ -149,6 +149,7 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/components/search/spotlight-presentation.tsx", snippet: "bing.com/search", reason: "搜索引擎直达链接非收录站点" },
     { file: "src/components/search/spotlight-presentation.tsx", snippet: "externalSearchHref", reason: "搜索引擎直达链接非收录站点" },
     { file: "src/components/site-decision-kit.tsx", snippet: "a.href", reason: "替代链接为站内 /site 详情（调用方构造），非出站" },
+    { file: "src/components/site-decision-kit.tsx", snippet: "row.sourceUrl", reason: "核验事实官方来源链接（价格/条款页），非收录站点访问，不进访问历史" },
     { file: "src/components/user-center/custom-sites-view.tsx", snippet: "href={href}", reason: "用户自加站点无收录 id" },
     { file: "src/components/user-center/data-safety-card.tsx", snippet: "next.href", reason: "数据安全下一步站内链接" },
     { file: "src/components/user-center/user-center-shell.tsx", snippet: "href={safeHref(href)}", reason: "用户中心站内导航渲染器" },

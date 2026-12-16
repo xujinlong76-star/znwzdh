@@ -54,6 +54,9 @@ export const EVENT_KINDS = [
    * 用既有 outcome 的 'empty'（基线）/ 'success'（成功导航）区分；不新增布尔字段。
    */
   "first_visit_navigation",
+  // 场景工作流漏斗（2026-12-16 战略落地）：启动=分母、步骤完成/出站/收藏=分子，
+  // 有效工具发现次数 ETD = scene_outbound + scene_favorite（7 天按身份去重，见 sceneEventSummary）
+  "scene_start", "scene_step_done", "scene_outbound", "scene_favorite",
 ] as const;
 
 /** outcome 词表（有界）：每条分支的成败，与各 kind 组合后仍能一笔画出漏斗 */
@@ -106,6 +109,9 @@ export const TelemetryEventBody = z.object({
   eventId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
   /** 首访会话级标识（sessionStorage，关标签即失效）；不能用设备级 anonId 代替 */
   sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+  /** 场景工作流归属（scene_* 事件）：场景 id 与步骤序号（0 起），有界防脏维度 */
+  sceneId: z.string().max(64).optional(),
+  stepIndex: z.number().int().min(0).max(31).optional(),
   /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
   clientCreatedAt: z.number().int().positive().optional(),
 });

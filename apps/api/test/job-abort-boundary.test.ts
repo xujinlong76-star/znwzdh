@@ -186,25 +186,25 @@ describe("health_check 的停手边界", () => {
     // 每两次抓取之间都有宏任务让出，轮询不会被整个 handler 挤到后面。
     const deadline = Date.now() + 30_000;
     let aborted = false;
-    while (Date.now() < deadline) {
-      const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
-      const checkedRows = await ctx.repo.raw(
-        "SELECT COUNT(*) AS n FROM sites WHERE category_id = ? AND last_checked_at IS NOT NULL",
-        ["hc-cat"],
-      );
-      // running/in-flight 仍可能在 handler 首条语句前抢先中止；至少等一个站点写回，
-      // 再取消才能证明剩余站点顺延，而不是只证明任务可被取消。
-      if (
-        String(row?.status ?? "") === "running" &&
-        isJobInFlight(jobId) &&
-        Number(checkedRows[0]?.n ?? 0) > 0
-      ) {
-        aborted = requestJobAbort(jobId, "cancelled");
-        if (aborted) break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1));
-    }
     try {
+      while (Date.now() < deadline) {
+        const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
+        const checkedRows = await ctx.repo.raw(
+          "SELECT COUNT(*) AS n FROM sites WHERE category_id = ? AND last_checked_at IS NOT NULL",
+          ["hc-cat"],
+        );
+        // running/in-flight 仍可能在 handler 首条语句前抢先中止；至少等一个站点写回，
+        // 再取消才能证明剩余站点顺延，而不是只证明任务可被取消。
+        if (
+          String(row?.status ?? "") === "running" &&
+          isJobInFlight(jobId) &&
+          Number(checkedRows[0]?.n ?? 0) > 0
+        ) {
+          aborted = requestJobAbort(jobId, "cancelled");
+          if (aborted) break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
       // 确实命中了本进程的执行体，否则测的是「没人理它」
       expect(aborted).toBe(true);
       await running;

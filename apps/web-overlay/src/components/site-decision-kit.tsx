@@ -235,6 +235,7 @@ export function SiteDecisionKit({
           <p className="mt-1 text-[11px] text-muted-foreground">
             {directAnswer.basis}
             {directAnswer.verifiedAt ? `核验于 ${directAnswer.verifiedAt}，据官网。` : ''}
+            <a href="/about#trust" className="text-primary hover:underline">排序与付费隔离规则</a>
           </p>
         </div>
       )}

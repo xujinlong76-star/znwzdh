@@ -177,6 +177,9 @@ describe("health_check 的停手边界", () => {
 
     // 预算给足：deadlineAt 远在未来，不可能成为停手原因
     const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 600_000 } });
+    const previousPool = process.env.NAVHUB_HEALTH_POOL;
+    // 单站窗口让取消时序可控：首站写回后仍有 39 个窗口等待 shouldStop()。
+    process.env.NAVHUB_HEALTH_POOL = "1";
     const running = runner.tick();
 
     // 与 reindex 不同，这里可以用 setTimeout 轮询：guardedFetch 走真实网络 I/O，
@@ -201,10 +204,14 @@ describe("health_check 的停手边界", () => {
       }
       await new Promise((resolve) => setTimeout(resolve, 1));
     }
-    // 确实命中了本进程的执行体，否则测的是「没人理它」
-    expect(aborted).toBe(true);
-
-    await running;
+    try {
+      // 确实命中了本进程的执行体，否则测的是「没人理它」
+      expect(aborted).toBe(true);
+      await running;
+    } finally {
+      if (previousPool === undefined) delete process.env.NAVHUB_HEALTH_POOL;
+      else process.env.NAVHUB_HEALTH_POOL = previousPool;
+    }
 
     /**
      * 核心断言：整轮不标失败。

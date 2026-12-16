@@ -1780,7 +1780,7 @@
 | `apps/web-overlay/scripts/url-audit-badge.test.ts` | 47 |
 | `apps/web-overlay/src/app/about/error.tsx` | 14 |
 | `apps/web-overlay/src/app/about/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/about/page.tsx` | 75 |
+| `apps/web-overlay/src/app/about/page.tsx` | 80 |
 | `apps/web-overlay/src/app/admin/AdminDashboardClient.tsx` | 1494 |
 | `apps/web-overlay/src/app/admin/AdminLayoutClient.tsx` | 575 |
 | `apps/web-overlay/src/app/admin/ai/page.tsx` | 607 |
@@ -3065,7 +3065,7 @@
 | `apps/web-overlay/test/a11y-token-contrast.test.ts` | 875 |
 | `apps/web-overlay/test/a13-directory-pinyin.test.ts` | 38 |
 | `apps/web-overlay/test/a14-favorite-touch.test.ts` | 32 |
-| `apps/web-overlay/test/about-privacy-terms.test.ts` | 54 |
+| `apps/web-overlay/test/about-privacy-terms.test.ts` | 57 |
 | `apps/web-overlay/test/accessible-dialog.test.ts` | 149 |
 | `apps/web-overlay/test/adaptive-ranking-coldstart.test.ts` | 203 |
 | `apps/web-overlay/test/admin-auth-source-guard.test.ts` | 129 |
@@ -4323,9 +4323,9 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
-| `docs/strategy/competitor-learning-ledger.md` | 238 |
+| `docs/strategy/competitor-learning-ledger.md` | 246 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
-| `docs/strategy/seo-keyword-opportunities.md` | 54 |
+| `docs/strategy/seo-keyword-opportunities.md` | 55 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
@@ -4340,6 +4340,7 @@
 | `docs/strategy/strategy-dev-round-2.md` | 38 |
 | `docs/strategy/strategy-dev-round-20.md` | 33 |
 | `docs/strategy/strategy-dev-round-21.md` | 30 |
+| `docs/strategy/strategy-dev-round-22.md` | 30 |
 | `docs/strategy/strategy-dev-round-3.md` | 38 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |
 | `docs/strategy/strategy-dev-round-5.md` | 38 |

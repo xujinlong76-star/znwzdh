@@ -4,7 +4,7 @@
   "source": {
     "apps/api/src": {
       "files": 226,
-      "lines": 68821
+      "lines": 68831
     },
     "apps/web-overlay/src": {
       "files": 1243,
@@ -57,7 +57,7 @@
     "steps": 155,
     "lines": 1499
   },
-  "docsMd": 184,
+  "docsMd": 187,
   "node": "v24.22.1",
   "tablesDrizzle": 61
 }

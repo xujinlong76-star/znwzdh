@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 202 | 194 | 7 |
+| `docs` | 205 | 197 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 218 | 218 | 0 |
@@ -29,7 +29,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11917** | **5249** | **6667** |
+| **合计** | **11920** | **5252** | **6667** |
 
 ## `根级文件`
 
@@ -122,7 +122,7 @@
 | `apps/api/package.json` | 42 |
 | `apps/api/src/admin-seed.ts` | 88 |
 | `apps/api/src/ai-chat.ts` | 126 |
-| `apps/api/src/ai-finder.ts` | 696 |
+| `apps/api/src/ai-finder.ts` | 706 |
 | `apps/api/src/ai-plugin-auditor-static.ts` | 169 |
 | `apps/api/src/ai-plugin-auditor.ts` | 869 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
@@ -629,7 +629,7 @@
 | `apps/api/test/route-scope-gate.test.ts` | 89 |
 | `apps/api/test/scene-generate-save-auth.test.ts` | 74 |
 | `apps/api/test/scene-generate.test.ts` | 75 |
-| `apps/api/test/scene-meta.test.ts` | 58 |
+| `apps/api/test/scene-meta.test.ts` | 70 |
 | `apps/api/test/scene-store.test.ts` | 78 |
 | `apps/api/test/scene-submissions.test.ts` | 36 |
 | `apps/api/test/scene-summary-cache.test.ts` | 106 |
@@ -4267,7 +4267,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1436 |
+| `docs/docs-index.json` | 1454 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |
@@ -4315,7 +4315,10 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
+| `docs/strategy/competitor-learning-ledger.md` | 73 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
+| `docs/strategy/seo-keyword-opportunities.md` | 26 |
+| `docs/strategy/strategy-dev-round-5.md` | 38 |
 | `docs/upgrade-roadmap.html` | 183 |
 | `docs/wiki/01-architecture.md` | 249 |
 | `docs/wiki/02-api.md` | 563 |

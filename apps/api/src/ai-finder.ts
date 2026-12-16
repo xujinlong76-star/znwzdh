@@ -522,10 +522,20 @@ export const SCENE_META: Record<string, SceneMeta> = {
     stepTips: [
       "先定页数和每页一句话结论，再去找模板，比先逛模板站省时间。",
       "整套用同一个模板和字体族，比每页换风格更像一份成稿。",
-      null,
+      "配图只用能商用的素材并记下出处；图标统一线宽和颜色，全套只用一种图标风格。",
     ],
   },
-  "data-sheets": { group: "office", cost: "mixed", level: "quick", weight: 3 },
+  "data-sheets": {
+    group: "office",
+    cost: "mixed",
+    level: "quick",
+    weight: 3,
+    stepTips: [
+      "先定表头和每列填什么，再拉人进来；表头定不下来，后面汇总全是返工。",
+      "给协作者只开编辑自己那几列的权限，关键列锁定，避免误删公式。",
+      "汇总前先查空值和重复行，再让 AI 分析；脏数据喂出来的结论不能直接汇报。",
+    ],
+  },
   "meeting-notes": {
     group: "office",
     cost: "mixed",
@@ -545,8 +555,8 @@ export const SCENE_META: Record<string, SceneMeta> = {
     weight: 4,
     stepTips: [
       "一份简历只服务一个岗位方向，把 JD 里的关键词原样写进经历，过筛率最高。",
-      null,
-      null,
+      "投递前按岗位改一版文件名和开头三行，同一份简历海投所有岗位回复率最低。",
+      "刷题只刷目标岗位的高频题，错题记下原话答案，面试前只看错题本。",
     ],
   },
   "job-interview": { group: "office", cost: "mixed", level: "starter", weight: 2 },

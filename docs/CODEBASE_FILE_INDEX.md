@@ -343,7 +343,7 @@
 | `apps/api/src/seed-retirements.ts` | 171 |
 | `apps/api/src/seed.ts` | 697 |
 | `apps/api/src/server.ts` | 1274 |
-| `apps/api/src/site-decision.ts` | 271 |
+| `apps/api/src/site-decision.ts` | 360 |
 | `apps/api/src/site-probe.ts` | 271 |
 | `apps/api/src/stats-cache.ts` | 190 |
 | `apps/api/src/storage.ts` | 1909 |
@@ -685,7 +685,7 @@
 | `apps/api/test/site-batch-dedupe.test.ts` | 110 |
 | `apps/api/test/site-config-brand-assets.test.ts` | 70 |
 | `apps/api/test/site-decision-batch.test.ts` | 189 |
-| `apps/api/test/site-decision.test.ts` | 216 |
+| `apps/api/test/site-decision.test.ts` | 239 |
 | `apps/api/test/site-duplicates.test.ts` | 240 |
 | `apps/api/test/site-health-history.test.ts` | 100 |
 | `apps/api/test/site-pack-registry.test.ts` | 186 |
@@ -2379,7 +2379,7 @@
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 1997 |
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 414 |
-| `apps/web-overlay/src/components/site-decision-kit.tsx` | 316 |
+| `apps/web-overlay/src/components/site-decision-kit.tsx` | 326 |
 | `apps/web-overlay/src/components/site-detail-view.tsx` | 1775 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 51 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 2021 |
@@ -2895,7 +2895,7 @@
 | `apps/web-overlay/src/lib/similar-helpers.ts` | 189 |
 | `apps/web-overlay/src/lib/site-assets.ts` | 291 |
 | `apps/web-overlay/src/lib/site-config-source.ts` | 35 |
-| `apps/web-overlay/src/lib/site-decision.ts` | 370 |
+| `apps/web-overlay/src/lib/site-decision.ts` | 397 |
 | `apps/web-overlay/src/lib/site-facets.ts` | 82 |
 | `apps/web-overlay/src/lib/site-health.ts` | 341 |
 | `apps/web-overlay/src/lib/site-ping.ts` | 93 |
@@ -3622,7 +3622,7 @@
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 464 |
-| `apps/web-overlay/test/site-decision-kit.test.ts` | 260 |
+| `apps/web-overlay/test/site-decision-kit.test.ts` | 290 |
 | `apps/web-overlay/test/site-description.test.ts` | 206 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
 | `apps/web-overlay/test/site-detail-performance.test.ts` | 75 |

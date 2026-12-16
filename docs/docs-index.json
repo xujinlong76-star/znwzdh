@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-15T17:51:39.000Z",
+  "generatedAt": "2026-12-16T07:10:51.608Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 192,
+    "docsMdDisk": 193,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -1058,6 +1058,12 @@
       "status": "historical"
     },
     {
+      "path": "strategy/strategy-dev-line3-exec-20261216.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/strategy-dev-round-2.md",
       "tracked": false,
       "source": "disk-extra",
@@ -1088,7 +1094,7 @@
       "status": "historical"
     },
     {
-      "path": "strategy/strategy-dev-line3-exec-20261216.md",
+      "path": "strategy/strategy-dev-round-7.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1460,16 +1466,16 @@
         "purpose": "/sites 首屏 JS 预算复核薄壳：prod 构建后按 Turbopack 口径静态复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内，只读不改预算与产物"
       },
       {
+        "file": "check-generated-consistency.mjs",
+        "purpose": "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红"
+      },
+      {
         "file": "check-extensions.mjs",
         "purpose": "扩展删除不回潮守卫：extensions/ 目录、/extension 路由、extension API 任一重新出现即判红（2026-12-11 扩展功能整体删除后设立，CI gate-extensions 步骤执行）"
       },
       {
         "file": "check-schema-parity.mjs",
         "purpose": "Schema 三源一致性门禁（后端升级 §3.1）：静态解析 driver.ts 双份 DDL（DDL_SQLITE/DDL_PG）、schema.ts Drizzle 表与 migrate.ts COLUMN_ALTERS/版本化迁移的表/列集合，三方不一致即阻断；方言专属差异须登记 schema-parity-exemptions.json，过期豁免同样判红"
-      },
-      {
-        "file": "check-generated-consistency.mjs",
-        "purpose": "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红"
       },
       {
         "file": "check-page-payload-budget.mjs",

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T07:10:52.280Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -1780,7 +1780,7 @@
 | `apps/web-overlay/scripts/url-audit-badge.test.ts` | 47 |
 | `apps/web-overlay/src/app/about/error.tsx` | 14 |
 | `apps/web-overlay/src/app/about/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/about/page.tsx` | 47 |
+| `apps/web-overlay/src/app/about/page.tsx` | 65 |
 | `apps/web-overlay/src/app/admin/AdminDashboardClient.tsx` | 1494 |
 | `apps/web-overlay/src/app/admin/AdminLayoutClient.tsx` | 575 |
 | `apps/web-overlay/src/app/admin/ai/page.tsx` | 607 |
@@ -3065,7 +3065,7 @@
 | `apps/web-overlay/test/a11y-token-contrast.test.ts` | 875 |
 | `apps/web-overlay/test/a13-directory-pinyin.test.ts` | 38 |
 | `apps/web-overlay/test/a14-favorite-touch.test.ts` | 32 |
-| `apps/web-overlay/test/about-privacy-terms.test.ts` | 42 |
+| `apps/web-overlay/test/about-privacy-terms.test.ts` | 51 |
 | `apps/web-overlay/test/accessible-dialog.test.ts` | 149 |
 | `apps/web-overlay/test/adaptive-ranking-coldstart.test.ts` | 203 |
 | `apps/web-overlay/test/admin-auth-source-guard.test.ts` | 129 |
@@ -4275,7 +4275,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1484 |
+| `docs/docs-index.json` | 1490 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |
@@ -4323,9 +4323,9 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
-| `docs/strategy/competitor-learning-ledger.md` | 84 |
+| `docs/strategy/competitor-learning-ledger.md` | 97 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
-| `docs/strategy/seo-keyword-opportunities.md` | 28 |
+| `docs/strategy/seo-keyword-opportunities.md` | 29 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-2.md` | 38 |
 | `docs/strategy/strategy-dev-round-3.md` | 38 |

@@ -16,6 +16,8 @@ import {
   pricingDisplay,
   pricingDisplayOfFacets,
   rankDisplay,
+  sceneFactBadges,
+  type SiteToolFacts,
   trendDisplay,
   type SiteDecision,
 } from '../src/lib/site-decision'
@@ -226,5 +228,33 @@ describe('toolFactRows 核验事实展示（战略轮次8）', () => {
     const faq = buildDecisionFaq(d, { title: '示例站' })
     expect(faq[0]!.a).toContain('本站已核验（2026-12-16，据官网）')
     expect(faq[0]!.a).toContain('USD 19/月 起')
+  })
+})
+
+describe('sceneFactBadges：步骤卡徽章只用已核验未过期字段（战略轮次12）', () => {
+  const facts = (over: Partial<SiteToolFacts['fields'][number]>[]): SiteToolFacts => ({
+    level: 'basic',
+    fields: over.map((f) => ({
+      field: 'freeQuota', status: 'verified', value: '每日免费积分',
+      verifiedAt: '2026-12-16', sourceUrl: 'https://example.com', note: null, stale: false, ...f,
+    })),
+  })
+  it('无记录回空数组，页面不渲染徽章', () => {
+    expect(sceneFactBadges(null)).toEqual([])
+    expect(sceneFactBadges(undefined)).toEqual([])
+  })
+  it('免费额度+商用+核验日期最多 3 枚', () => {
+    const badges = sceneFactBadges(facts([
+      {},
+      { field: 'commercialUse', value: 'allowed' },
+      { field: 'startingPrice', value: { amountMinor: 3300, currency: 'CNY', period: 'month' } },
+    ]))
+    expect(badges).toHaveLength(3)
+    expect(badges[0]).toContain('免费额度')
+    expect(badges[2]).toBe('核验于 2026-12-16')
+  })
+  it('过期/待核验字段不上卡，全不可用只给核验待复核', () => {
+    expect(sceneFactBadges(facts([{ stale: true }]))).toEqual(['核验待复核'])
+    expect(sceneFactBadges(facts([{ status: 'pending', value: null }]))).toEqual(['核验待复核'])
   })
 })

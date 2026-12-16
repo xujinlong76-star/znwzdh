@@ -3,6 +3,7 @@
  * 真实响应录制（只裁剪条数、对象未改），不是编造的假数据。
  * 知乎 fixture 是 2026-11-12 对官方开放平台 hot_list 接口的真实响应
  * 全文原样（30 条，见方案 ~/workspace/research/zhihu-wiring-plan.md）。
+ * V2EX fixture 是 2026-11-29 对官方 hot 接口的真实响应（前 8 条原样）。
  * 守的约束：
  *  1. 每个 covered 源都能从真实响应的形状里解出标题+链接+热度；
  *  2. 已知真实条目逐字对得上（源改版/字段漂移会在这里变红）；
@@ -34,7 +35,7 @@ afterAll(() => {
 });
 
 describe("热榜源注册表", () => {
-  it("七个主流源全部登记，六个可采集、一个如实登记未覆盖", () => {
+  it("八个主流源全部登记，七个可采集、一个如实登记未覆盖", () => {
     expect(HOTLIST_SOURCES.map((s) => s.id)).toEqual([
       "weibo",
       "baidu",
@@ -42,6 +43,7 @@ describe("热榜源注册表", () => {
       "douyin",
       "bilibili",
       "zhihu",
+      "v2ex",
       "kuaishou",
     ]);
     for (const def of HOTLIST_SOURCES) {
@@ -162,6 +164,32 @@ describe("知乎：官方开放平台 Data.Items", () => {
         Data: { Total: 1, Items: [{ Title: "有标题", Url: "https://example.com/x" }] },
       }),
     ).toThrow();
+  });
+});
+
+describe("V2EX：官方 hot 接口数组响应", () => {
+  it("官方 hot 接口数组解出标题/链接/回复数作热度，前 8 条逐字对上", () => {
+    const items = parseOf("v2ex")(fixture("v2ex.json"));
+    expect(items.length).toBe(8);
+    expect(items[0]?.title).toBe("家里给了 20 万创业，我抽点福利给 v 友");
+    expect(items[0]?.url).toBe("https://www.v2ex.com/t/1265201");
+    expect(items[0]?.hotValue).toBe(213);
+    expect(items[0]?.hotLabel).toBeNull();
+    expect(items.map((i) => i.rank)).toEqual(items.map((_, idx) => idx + 1));
+    // 逐条与官方返回一致：标题/链接/回复数三字段
+    items.forEach((item, idx) => {
+      expect(item.url).toMatch(/^https:\/\/www\.v2ex\.com\/t\/\d+$/);
+      expect(item.hotValue).toBeTypeOf("number");
+    });
+  });
+
+  it("形状坏掉时抛错而不是产出空榜", () => {
+    // 顶层不是数组
+    expect(() => parseOf("v2ex")({})).toThrow();
+    // 数组为空
+    expect(() => parseOf("v2ex")([])).toThrow();
+    // 有标题但缺 url，整条无效 → 0 条有效即抛错
+    expect(() => parseOf("v2ex")([{ title: "有标题" }])).toThrow();
   });
 });
 

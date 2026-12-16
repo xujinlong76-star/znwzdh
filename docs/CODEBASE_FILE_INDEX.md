@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-16T07:30:40.267Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T09:21:07.378Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -3047,7 +3047,7 @@
 | `apps/web-overlay/src/registry/new-york/ui/tooltip.tsx` | 32 |
 | `apps/web-overlay/src/services/siteConfigService.ts` | 163 |
 | `apps/web-overlay/src/styles/display-mode.css` | 161 |
-| `apps/web-overlay/src/styles/globals.css` | 1135 |
+| `apps/web-overlay/src/styles/globals.css` | 1143 |
 | `apps/web-overlay/src/styles/reduced-motion.css` | 36 |
 | `apps/web-overlay/src/styles/skip-link.css` | 45 |
 | `apps/web-overlay/src/types/lunar-javascript.d.ts` | 31 |
@@ -3199,7 +3199,7 @@
 | `apps/web-overlay/test/dead-link.test.ts` | 216 |
 | `apps/web-overlay/test/declarative-widget-empty-state.test.ts` | 87 |
 | `apps/web-overlay/test/degrade.test.ts` | 363 |
-| `apps/web-overlay/test/design-system.test.ts` | 145 |
+| `apps/web-overlay/test/design-system.test.ts` | 153 |
 | `apps/web-overlay/test/desktop-deep-g-guard.test.ts` | 85 |
 | `apps/web-overlay/test/destructive-text-usage.test.ts` | 65 |
 | `apps/web-overlay/test/detail-gate.test.ts` | 311 |
@@ -4437,7 +4437,7 @@
 | `packages/ai/package.json` | 26 |
 | `packages/ai/src/deadline.ts` | 152 |
 | `packages/ai/src/embedding-worker.ts` | 107 |
-| `packages/ai/src/embedding.ts` | 628 |
+| `packages/ai/src/embedding.ts` | 638 |
 | `packages/ai/src/enrich.ts` | 772 |
 | `packages/ai/src/index.ts` | 11 |
 | `packages/ai/src/llm.ts` | 73 |
@@ -4457,7 +4457,7 @@
 | `packages/ai/test/ai.test.ts` | 366 |
 | `packages/ai/test/deadline.test.ts` | 104 |
 | `packages/ai/test/embedding-cache.test.ts` | 126 |
-| `packages/ai/test/embedding-extra.test.ts` | 198 |
+| `packages/ai/test/embedding-extra.test.ts` | 209 |
 | `packages/ai/test/embedding-priority.test.ts` | 301 |
 | `packages/ai/test/embedding-remote-gate.test.ts` | 111 |
 | `packages/ai/test/embedding-worker-import.test.ts` | 15 |

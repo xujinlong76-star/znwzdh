@@ -1047,6 +1047,10 @@ export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
     // 失败会中止迁移并回滚，不会把未建约束的版本写成 applied。
     "CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique_idx ON users(email) WHERE email IS NOT NULL AND email <> ''",
     "CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query)",
+    // 热榜聚合覆盖索引（2026-12-16 首页降级事故）：suggestableTopQueries 按
+    // kind+created_at 扫 180 天再 GROUP BY query 数 identity，旧索引缺 identity
+    // 须逐行回表；内存紧张时页缓存被挤出、单查询 14.5s 打满 API 单线程。
+    "CREATE INDEX IF NOT EXISTS events_suggest_cover_idx ON events(kind, created_at, query, identity)",
     "CREATE INDEX IF NOT EXISTS search_history_user_created_idx ON search_history(user_id, created_at DESC, id DESC)",
     "CREATE INDEX IF NOT EXISTS favorites_user_created_idx ON favorites(user_id, created_at DESC)",
     // 增量同步游标：WHERE user_id = ? AND updated_at > ? 的主路径

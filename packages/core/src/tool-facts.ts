@@ -161,7 +161,7 @@ export function matchesToolFactFilter(
 const pending = <T>(note: string): ToolFact<T> => ({ value: null, status: "pending", note });
 
 /**
- * 首批种子+轮次10/11扩容共 13 条（2026-12-16 官网核验，来源见各字段
+ * 首批种子+轮次10/11/16扩容共 21 条（2026-12-16 官网核验，来源见各字段
  * sourceUrl；完整 30 工具核验记录在 maintenance/strategy-dev-line2-verify-{a,b,c}-20261216.md，
  * 其余 17 个待逐批入表，冲突字段降 pending，不在此冒充已入表）。
  * 地区可用官网未点名，一律 pending。
@@ -317,8 +317,158 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     chineseSupport: pending("所查为英文官网页，未逐项声明中文支持"),
     watermarkExport: { value: "订阅会员无水印下载、最高 4K；无订阅不可去水印，其他方式生成默认带水印", status: "verified", sourceUrl: "https://app.pixverse.ai/subscribe", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
   },
+  // —— 轮次16扩容第三批·超级羊毛最小实验第一切片（2026-12-16 官网核验）：
+  // 13→21 条。30 为上限非凑数目标（轮次16反证线）：官网未公布额度数字/
+  // 未点名中文/地区者一律 pending，不用第三方填充。ElevenLabs 官网抓取被
+  // 拦截、必剪/度加/通义万相/智谱清影无官网原文，本批不入。
+  {
+    key: "runwayml.com",
+    name: "Runway",
+    pricingModel: { value: "freemium+订阅积分：Free/Standard/Pro/Max/Team", status: "verified", sourceUrl: "https://app.runwayml.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free 一次性 125 credits，不刷新、不过期、不可买积分，限部分模型、5GB 存储", status: "verified", sourceUrl: "https://help.runwayml.com/hc/en-us/articles/50404627334547-Free-plan-details", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 1500, currency: "USD", period: "month", basis: "Standard 月付 $15/月（年付折 $12/月），625 credits/月" }, status: "verified", sourceUrl: "https://app.runwayml.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://help.runwayml.com/hc/en-us/articles/18927776141715-Usage-rights", sourceType: "official_help", verifiedAt: "2026-12-16", note: "官网称产出可商用变现（含 YouTube/产品广告），未按档位限制。据官网、以原文为准" },
+    chineseSupport: pending("所查官网页未点名中文"),
+    watermarkExport: { value: "Free 生成视频带 Runway 水印；Standard 起无水印", status: "verified", sourceUrl: "https://help.runwayml.com/hc/en-us/articles/50404627334547-Free-plan-details", sourceType: "official_help", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "lumalabs.ai",
+    name: "Luma",
+    pricingModel: { value: "订阅积分制（Dream Machine/Ray2 已弃用，现 Ray3.2）", status: "verified", sourceUrl: "https://lumalabs.ai/llm-info", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    freeQuota: pending("官网定价页无 Free 档，仅称各档含 free trial credits，未给额度数字"),
+    startingPrice: { value: { amountMinor: 3000, currency: "USD", period: "month", basis: "Plus 月付 $30/月（年付折 $25/月、$300/年），10,000 credits" }, status: "verified", sourceUrl: "https://lumalabs.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://lumalabs.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "Plus 起列 Commercial use；免费试用额度商用官网未声明。据官网、以原文为准" },
+    chineseSupport: pending("所查官网页未点名中文"),
+    watermarkExport: pending("所查官网定价页未声明水印规则"),
+  },
+  {
+    key: "hailuoai.video",
+    name: "Hailuo AI",
+    pricingModel: { value: "freemium+订阅积分，另售积分 $1/70 credits", status: "verified", sourceUrl: "https://hailuoai.video/doc/payment-policy.html", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "证据为国际站付款政策页（页标注更新 2025-07-14，时效偏旧）；中文站口径未核，不混用" },
+    freeQuota: { value: "新用户一次性欢迎积分包，发放后 3 天过期；额度数字官网条款未写", status: "verified", sourceUrl: "https://hailuoai.video/doc/payment-policy.html", sourceType: "official_terms", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 1499, currency: "USD", period: "month", basis: "Standard $14.99/月，1,000 credits/月（条款页口径，更新 2025-07-14，下单前以结算页为准）" }, status: "verified", sourceUrl: "https://hailuoai.video/doc/payment-policy.html", sourceType: "official_terms", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://hailuoai.video/doc/payment-policy.html", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "付费订阅期生成并下载的内容含商用权；免费产出商用未声明。据官网、以原文为准" },
+    chineseSupport: pending("国际站条款未点名中文支持"),
+    watermarkExport: { value: "免费下载带水印；Standard 起无水印下载", status: "verified", sourceUrl: "https://hailuoai.video/doc/payment-policy.html", sourceType: "official_terms", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "capcut.com",
+    name: "CapCut",
+    pricingModel: { value: "freemium+订阅（AI credits）", status: "verified", sourceUrl: "https://www.capcut.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "证据为 CapCut 国际版；剪映国内版未核，不合并" },
+    freeQuota: { value: "Free $0：免费模板+基础剪辑工具；AI credits 额度官网未列", status: "verified", sourceUrl: "https://www.capcut.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 1999, currency: "USD", period: "month", basis: "个人档 Pro $19.99/月，1,200 AI credits/月、1TB；团队档 $12.49/月/席为席位口径不混；计划可用性随地区/平台变化" }, status: "verified", sourceUrl: "https://www.capcut.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网称计划可用性随地区/平台变化，可用地区清单未声明"),
+    commercialUse: { value: "separate_license", status: "verified", sourceUrl: "https://www.capcut.com/clause/material-license-agreement", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "素材分非商用与带 commercial use 标记的双用途素材，混用非商用素材则整片仅限非商用，授权按每次导出计；付费档不等于素材可商用。据官网、以原文为准" },
+    chineseSupport: pending("所查 CapCut 官网页未点名中文"),
+    watermarkExport: pending("所查官网定价页未声明免费导出水印规则"),
+  },
+  {
+    key: "heygen.com",
+    name: "HeyGen",
+    pricingModel: { value: "freemium+订阅积分", status: "verified", sourceUrl: "https://www.heygen.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0：3 条视频/月、每条≤1分钟、带水印、免信用卡", status: "verified", sourceUrl: "https://www.heygen.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 2900, currency: "USD", period: "month", basis: "Creator 月付 $29/月（年付折 $24/月），600 credits/月" }, status: "verified", sourceUrl: "https://www.heygen.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://help.heygen.com/en/articles/8300187-heygen-terms-and-conditions", sourceType: "official_terms", verifiedAt: "2026-12-16", note: "付费档/API 产出可商用，Free 产出仅个人非商用且升级不追溯授权。据官网、以原文为准" },
+    chineseSupport: pending("官网只写语言总数（Free 30+/Creator 175+），未点名中文"),
+    watermarkExport: { value: "Free 带水印；Creator 起去 HeyGen 品牌标识", status: "verified", sourceUrl: "https://www.heygen.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+  },
+  {
+    key: "krea.ai",
+    name: "Krea",
+    pricingModel: { value: "freemium+订阅 compute units", status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "Free $0：100 compute units/天、免信用卡；不含全部视频模型与商用许可", status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 900, currency: "USD", period: "month", basis: "Basic 月付 $9/月（年付折 $5.25/月），5,000 units/月；美元标价、折扣前" }, status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.krea.ai/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "Basic 起含商用许可（营销/广告/产品/客户工作）；Free 不含。据官网、以原文为准" },
+    chineseSupport: pending("所查官网页未点名中文"),
+    watermarkExport: pending("所查官网定价页未声明水印规则"),
+  },
+  {
+    key: "magnific.com",
+    name: "Magnific (formerly Freepik)",
+    pricingModel: { value: "freemium+订阅积分", status: "verified", sourceUrl: "https://www.magnific.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "免费档自有模型 AI 生图≤20张/天、素材下载10/天、无积分余额；视频免费额度官网未给，不写成视频免费", status: "verified", sourceUrl: "https://www.magnific.com/ai/docs/plans-and-pricing", sourceType: "official_help", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 2000, currency: "USD", period: "month", basis: "Premium 月付 $20/月（年付折 $14.50/月），20,000 credits/月；价格不含 VAT/本地税" }, status: "verified", sourceUrl: "https://www.magnific.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.magnific.com/ai/docs/plans-and-pricing", sourceType: "official_help", verifiedAt: "2026-12-16", note: "Free 仅个人使用且须署名，Premium 起含商用许可。据官网、以原文为准" },
+    chineseSupport: pending("所查官网页未点名中文"),
+    watermarkExport: pending("所查官网页未声明水印；免费档署名要求不等于水印，不混"),
+  },
+  {
+    key: "filmora.wondershare.com",
+    name: "Wondershare Filmora",
+    pricingModel: { value: "免费版+年付订阅/买断，AI Credits 单独计量", status: "verified", sourceUrl: "https://filmora.wondershare.com/product-facts.html", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    freeQuota: { value: "免费桌面版基础剪辑，AI Credits 为 None", status: "verified", sourceUrl: "https://filmora.wondershare.com/product-facts.html", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 4999, currency: "USD", period: "year", basis: "Basic 年付 Windows $49.99/年（macOS $69.99/年），美国价不含税、无 AI Credits" }, status: "verified", sourceUrl: "https://filmora.wondershare.com/product-facts.html", sourceType: "official_product", verifiedAt: "2026-12-16" },
+    cnAvailability: pending("官网未声明可用地区，不推断直连"),
+    commercialUse: { value: "separate_license", status: "verified", sourceUrl: "https://filmora.wondershare.com/product-facts.html", sourceType: "official_product", verifiedAt: "2026-12-16", note: "多数创意素材可商用但须逐项看 Commercially available/Non-Commercial Use 标签，且软件许可须允许该用途。据官网、以原文为准" },
+    chineseSupport: pending("官网只写语音转文字/文字转语音语言总数，未点名中文"),
+    watermarkExport: { value: "免费桌面版导出带 Filmora 水印，无水印导出须付费许可", status: "verified", sourceUrl: "https://filmora.wondershare.com/product-facts.html", sourceType: "official_product", verifiedAt: "2026-12-16" },
+  },
 ];
 
 export function findCuratedToolFacts(key: string): ToolFactRecord | null {
   return CURATED_TOOL_FACTS.find((r) => r.key === key) ?? null;
+}
+
+export interface ToolFactFieldSummary {
+  field: string;
+  verifiedFresh: number;
+  verifiedStale: number;
+  pending: number;
+  unavailable: number;
+}
+
+export interface ToolFactsSummary {
+  records: number;
+  fields: ToolFactFieldSummary[];
+  /** 全部 verified 字段中最早/最晚核验日期；无 verified 时 null。不报伪精确统计。 */
+  oldestVerifiedAt: string | null;
+  newestVerifiedAt: string | null;
+  /** 任一字段已过期（stale）的记录 key，复核队列入口。 */
+  staleRecordKeys: string[];
+}
+
+/**
+ * 事实层聚合摘要（战略轮次15）：供聚合页/复核队列消费的纯函数。
+ * 依据轮次15知识线：先建保鲜监测再扩量——扩容前必须能一眼看出
+ * 每字段新鲜/过期/待核验分布与最旧核验日期，过期面不藏。
+ * 只计数不推断：pending 不算覆盖，stale 不算新鲜。
+ */
+export function summarizeToolFacts(
+  records: ToolFactRecord[] = CURATED_TOOL_FACTS,
+  now: Date = new Date(),
+): ToolFactsSummary {
+  const fields = TOOL_FACT_FIELDS.map((field) => {
+    const s: ToolFactFieldSummary = { field, verifiedFresh: 0, verifiedStale: 0, pending: 0, unavailable: 0 };
+    for (const r of records) {
+      const fact = r[field as keyof ToolFactRecord] as ToolFact<unknown>;
+      if (fact.status === "verified") {
+        if (isToolFactStale(field, fact, now)) s.verifiedStale += 1;
+        else s.verifiedFresh += 1;
+      } else if (fact.status === "pending") s.pending += 1;
+      else s.unavailable += 1;
+    }
+    return s;
+  });
+  let oldest: string | null = null;
+  let newest: string | null = null;
+  const staleRecordKeys: string[] = [];
+  for (const r of records) {
+    let hasStale = false;
+    for (const field of TOOL_FACT_FIELDS) {
+      const fact = r[field as keyof ToolFactRecord] as ToolFact<unknown>;
+      if (fact.status === "verified" && fact.verifiedAt) {
+        if (!oldest || fact.verifiedAt < oldest) oldest = fact.verifiedAt;
+        if (!newest || fact.verifiedAt > newest) newest = fact.verifiedAt;
+        if (isToolFactStale(field, fact, now)) hasStale = true;
+      }
+    }
+    if (hasStale) staleRecordKeys.push(r.key);
+  }
+  return { records: records.length, fields, oldestVerifiedAt: oldest, newestVerifiedAt: newest, staleRecordKeys };
 }

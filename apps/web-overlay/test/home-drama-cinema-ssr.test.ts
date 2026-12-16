@@ -1,11 +1,15 @@
 /**
- * 影院区 SSR（升级第 1 条：影院区 LCP）。
+ * 影院区渲染口径（口径更正 2026-12-16：区分「组件 renderToString」与「首页首屏 SSR HTML」）。
  *
  * 断言服务端渲染输出本身，而不是源码字符串：
- *  - 有 initial 时首张海报 <img> 直接在 SSR HTML 里（eager + fetchpriority
+ *  - 组件级：有带 data 的 initial 时组件渲染出首张海报 <img>（eager + fetchpriority
  *    high），榜单与翻页按钮也在；
  *  - 导航数据拉取失败 / 拿到但 0 站时都如实显示「暂时拉不到」，不再写「加载中」；
  *  - 没给 initial 时走老路：SSR 输出无海报、写「加载中」。
+ * 真实首页路径（home-capsule-row.tsx:48-51 / :331）：DramaMiniDialog 走 dynamic({ ssr: false }) 且
+ * dramaOpen 初始 false 条件渲染——首页 SSR HTML 里没有 HomeDramaCinema、没有海报 <img>；
+ * 只有点击「短剧速览」胶囊后才挂载并拿到 initial。本文件下方组件级 renderToString
+ * 断言不承诺首页首屏已有海报。
  * 另有两层源码守卫（本仓库无 jsdom、按惯例补源码断言）：navigation-content
  * 不再对影院区用 ssr: false、page.tsx 真的在服务端算 cinemaInitial。
  *
@@ -99,8 +103,8 @@ afterAll(() => {
   vi.resetModules();
 });
 
-describe('SSR 输出：有 initial 时首张海报直接在首屏 HTML 里', () => {
-  it('首张海报 <img> 在 SSR HTML 内，eager + fetchpriority high', () => {
+describe('组件级渲染：HomeDramaCinema 拿到带 data 的 initial 时出首张海报 <img>（仅小窗打开后）', () => {
+  it('组件渲染输出含首张海报 <img>（eager + fetchpriority high）——不是首页首屏 HTML', () => {
     const html = render({
       poster: POSTER,
       dramaSites: SITES,
@@ -128,7 +132,7 @@ describe('SSR 输出：有 initial 时首张海报直接在首屏 HTML 里', () 
     expect(html).toContain('aria-label="向右翻页"')
   })
 
-  it('只有一张海报进 SSR：第二张海报标题不在首屏 HTML 里', () => {
+  it('initial 只带 poster 单张：输出不含整份 posters 数组的第二张（真首页 SSR 无海报另见入口接线用例）', () => {
     const html = render({
       poster: POSTER,
       dramaSites: SITES,
@@ -139,7 +143,7 @@ describe('SSR 输出：有 initial 时首张海报直接在首屏 HTML 里', () 
   })
 })
 
-describe('SSR 输出：导航数据拿不到时如实说「暂时拉不到」', () => {
+describe('组件级渲染（小窗内部）：导航数据拿不到时如实说「暂时拉不到」', () => {
   it('navStatus failed → 显示「暂时拉不到」，不写「加载中」', () => {
     const html = render({ poster: null, dramaSites: [], aiToolsCount: null, navStatus: 'failed' })
     expect(html).toContain('榜单暂时拉不到')
@@ -153,7 +157,7 @@ describe('SSR 输出：导航数据拿不到时如实说「暂时拉不到」', 
   })
 })
 
-describe('SSR 输出：没给 initial 时走老路', () => {
+describe('组件级渲染（小窗内部）：没给 initial 时走老路', () => {
   it('无海报、无榜单时显示「加载中」，且没有任何 <img>', () => {
     const html = render()
     expect(html).toContain('榜单加载中')
@@ -170,7 +174,7 @@ describe('服务端读取：getFirstDramaPoster 真读到 public/drama-media.jso
     expect(poster?.data.startsWith('data:image/webp;base64,')).toBe(true)
   })
 
-  it('用真实首张海报渲染，SSR HTML 含该海报 <img>', async () => {
+  it('用真实首张海报做组件级渲染：输出含该海报（组件级 ≠ 首页首屏 SSR）', async () => {
     const poster = await getFirstDramaPoster()
     expect(poster).not.toBeNull()
     const html = render({
@@ -184,8 +188,8 @@ describe('服务端读取：getFirstDramaPoster 真读到 public/drama-media.jso
   })
 })
 
-describe('接线守卫：SSR 开关与服务端传参真的在代码里', () => {
-  it('首页极简胶囊与迷你剧场小窗保留 cinemaInitial 服务端直传，避免首帧闪空', () => {
+describe('接线守卫：cinemaInitial 服务端直传与真实入口条件', () => {
+  it('首页极简胶囊与迷你剧场小窗保留 cinemaInitial 服务端直传（小窗打开时直接有首图）', () => {
     const navSrc = readSrc('src/components/navigation-content.tsx')
     const stripSrc = readSrc('src/components/home-capsule-row.tsx')
     const dialogSrc = readSrc('src/components/home-windows/drama-mini-dialog.tsx')
@@ -208,8 +212,27 @@ describe('接线守卫：SSR 开关与服务端传参真的在代码里', () => 
     const src = readSrc('src/app/page.tsx')
     expect(src, 'page.tsx 读不到').not.toBeNull()
     expect(src).toContain('getFirstDramaPoster()')
+    // 变异实证（2026-12-16）：旧版只断言 getFirstDramaPoster()，把下面这行改成 poster: null 后
+    // 旧测试仍 12/12 全绿 —— 假绿。这里把「page.tsx 真的把首张海报原样塞进 cinemaInitial」钉住。
+    expect(src).toContain('poster: cinemaPoster,')
+    expect(src).not.toMatch(/poster:\s*null\s*,/)
     expect(src).toContain('collectDramaSites(navigationItems)')
     expect(src).toContain('cinemaInitial={cinemaInitial}')
+  })
+
+  it('状态锁：首页短剧影院是「小窗 + ssr:false + 条件渲染」，首页首屏 SSR 无海报 <img>', () => {
+    const stripSrc = readSrc('src/components/home-capsule-row.tsx')
+    const pageSrc = readSrc('src/app/page.tsx')
+    const cinemaSrc = readSrc('src/components/home-drama-cinema.tsx')
+    expect(stripSrc, 'home-capsule-row.tsx 读不到').not.toBeNull()
+    expect(pageSrc, 'page.tsx 读不到').not.toBeNull()
+    expect(cinemaSrc, 'home-drama-cinema.tsx 读不到').not.toBeNull()
+    expect(stripSrc).toContain('const [dramaOpen, setDramaOpen] = useState(false)')
+    expect(stripSrc).toContain('{dramaOpen ? (')
+    expect(stripSrc).toContain('DramaMiniDialog = dynamic(')
+    expect(stripSrc).toContain('ssr: false')
+    expect(pageSrc).not.toContain('HomeDramaCinema')
+    expect(cinemaSrc).toContain('useState<MediaEntry[]>(initial?.poster ? [initial.poster] : [])')
   })
 
   it('影院组件有 initial 时不再请求 /api/home/navigation（同一份数据不拉两次）', () => {

@@ -100,7 +100,8 @@ function sceneSessionId(): string | undefined {
   try {
     const existing = window.sessionStorage.getItem(SCENE_SESSION_KEY)
     if (existing) return existing
-    const id = 's-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)
+    const uuid = globalThis.crypto?.randomUUID?.()
+    const id = uuid ? 's-' + uuid : 's-' + Date.now().toString(36)
     window.sessionStorage.setItem(SCENE_SESSION_KEY, id)
     return id
   } catch {

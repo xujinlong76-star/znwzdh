@@ -764,7 +764,7 @@
 | :--- | ---: |
 | `apps/web-overlay/src/components/scenes/scene-outbound-tracker.tsx` | 34 |
 | `apps/web-overlay/src/components/scenes/scene-progress.tsx` | 92 |
-| `apps/web-overlay/src/lib/scene-telemetry.ts` | 153 |
+| `apps/web-overlay/src/lib/scene-telemetry.ts` | 154 |
 | `apps/web/UPSTREAM.md` | 15 |
 | `apps/web/next.config.js` | 445 |
 | `apps/web/package.json` | 82 |

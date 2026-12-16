@@ -139,3 +139,37 @@ describe("check-generated-not-in-pr：真实历史错误样本证伪", () => {
     });
   }
 });
+
+describe("check-generated-not-in-pr：GITHUB_EVENT_PATH 真实 PR 事件路径证伪", () => {
+  it("通过 GITHUB_EVENT_PATH 传入 pull_request 事件（base...head 包含生成物）→ 守卫必须判红 exit 1", () => {
+    const eventFile = join(dir, "pr-event-21cbd6c3f.json");
+    const payload = {
+      pull_request: {
+        base: { sha: "ae7a1c69d510b00af63c715e69138ce9130fc525" },
+        head: { sha: "23216eba1f8447f5f4d1ca09fc413dae7bde159c" },
+      },
+    };
+    writeFileSync(eventFile, JSON.stringify(payload), "utf8");
+    const env: Record<string, string> = {
+      ...process.env as Record<string, string>,
+      GITHUB_EVENT_PATH: eventFile,
+    };
+    delete (env as Record<string, string | undefined>).NAVHUB_PR_FILES;
+    delete (env as Record<string, string | undefined>).NAVHUB_PR_FILES_FILE;
+    try {
+      const out = execFileSync(process.execPath, [SCRIPT], {
+        cwd: REPO_ROOT,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        env,
+      });
+      expect.fail(`预期守卫因 PR 带生成物而 exit 1，但实际 exit 0 输出：${out}`);
+    } catch (error) {
+      const e = error as { status?: number; stdout?: string; stderr?: string };
+      expect(e.status).toBe(1);
+      const combined = `${e.stdout ?? ""}${e.stderr ?? ""}`;
+      expect(combined).toMatch(/PR 带了文档生成物/);
+      expect(combined).toMatch(/docs\/CODEBASE_FILE_INDEX\.md/);
+    }
+  });
+});

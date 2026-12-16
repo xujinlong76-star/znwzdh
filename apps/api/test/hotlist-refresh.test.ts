@@ -141,7 +141,7 @@ describe("知乎刷新层（官方接口 + fail-closed）", () => {
 });
 
 describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
-  it("HOTLIST_TRUSTED_HOSTS 恰为六个 covered 源 + 两短剧源的精确主机名", () => {
+  it("HOTLIST_TRUSTED_HOSTS 恰为七个 covered 源 + 两短剧源的精确主机名", () => {
     // 2026-12-10 R7 改写：短剧三任务与热榜共用同一取数入口，其主机
     // www.soduanju.com / www.zongyimi.com 已裁决纳入（修复前被拦致
     // 快照恒空）；断言仍钉死精确集合、无后缀放宽，详见
@@ -154,6 +154,7 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
         "www.douyin.com",
         "api.bilibili.com",
         "developer.zhihu.com",
+        "hn.algolia.com",
         "www.soduanju.com",
         "www.zongyimi.com",
       ].sort(),

@@ -1,0 +1,30 @@
+name: P0-20 runner label probe
+
+on:
+  push:
+    branches:
+      - diag/p0-20-runner-label-probe-20261216
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu-latest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Report hosted runner
+        run: |
+          echo "runner.os=$RUNNER_OS"
+          echo "runner.name=$RUNNER_NAME"
+          uname -a
+
+  ubuntu-26-04:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    steps:
+      - name: Report hosted runner
+        run: |
+          echo "runner.os=$RUNNER_OS"
+          echo "runner.name=$RUNNER_NAME"
+          uname -a

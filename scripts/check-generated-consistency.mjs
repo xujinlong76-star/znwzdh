@@ -108,7 +108,8 @@ function collectBuiltinMigrationVersions() {
   const source = readFileSync(path, "utf8");
   const start = source.indexOf("export const BUILTIN_MIGRATIONS");
   if (start < 0) throw new Error("未找到 BUILTIN_MIGRATIONS 声明");
-  const open = source.indexOf("[", start);
+  const assignment = source.indexOf("= [", start);
+  const open = assignment < 0 ? -1 : assignment + 2;
   const close = source.indexOf("\n];", open);
   if (open < 0 || close < 0) throw new Error("BUILTIN_MIGRATIONS 数组边界无法解析");
   const body = source.slice(open + 1, close);

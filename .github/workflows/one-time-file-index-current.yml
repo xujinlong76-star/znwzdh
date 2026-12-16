@@ -36,6 +36,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/generated-index"
           cp docs/CODEBASE_FILE_INDEX.md "$RUNNER_TEMP/generated-index/CODEBASE_FILE_INDEX.md"
+          git restore -- docs/CODEBASE_FILE_INDEX.md
           git fetch origin main
           target_branch="fix/generated-file-index-current-main-${GITHUB_RUN_ID}"
           git switch --no-track -c "$target_branch" origin/main

@@ -99,6 +99,36 @@ describe("gen-docs-metrics", () => {
     expect(runGen(["--check"]).status).toBe(0);
   });
 
+  it("tablesDrizzle 由磁盘动态枚举 packages/store/src 全部 .ts（不是硬编码只扫 schema.ts + plugin-taps-table.ts）", () => {
+    expect(runGen().status).toBe(0);
+    expect(readMetrics().tablesDrizzle).toBe(1); // 夹具仅有 schema.ts 的 a 表
+    // 在子目录新增一个 drizzle 声明文件：旧硬编码只扫两个固定路径会漏掉它
+    write("packages/store/src/schema-extra.ts", "export const c = sqliteTable(\"c\", {});\n");
+    // 变异：新增声明后未重出索引 → --check 判红并点名 tablesDrizzle
+    const red = runGen(["--check"]);
+    expect(red.status).toBe(1);
+    expect(red.out).toContain("tablesDrizzle");
+    // 重出后恢复绿且计数包含新文件
+    expect(runGen().status).toBe(0);
+    expect(readMetrics().tablesDrizzle).toBe(2);
+    expect(runGen(["--check"]).status).toBe(0);
+    // 清理夹具并重出恢复原状
+    rmSync(join(dir, "packages/store/src/schema-extra.ts"));
+    expect(runGen().status).toBe(0);
+    expect(readMetrics().tablesDrizzle).toBe(1);
+    expect(runGen(["--check"]).status).toBe(0);
+  });
+
+  it("变异：在 packages/store/src 子目录新增 drizzle 声明文件（如 migrations/）→ tablesDrizzle 必须计入", () => {
+    expect(runGen().status).toBe(0);
+    expect(readMetrics().tablesDrizzle).toBe(1);
+    write("packages/store/src/sub/deep-table.ts", "export const d = pgTable(\"d\", {});\n");
+    expect(runGen().status).toBe(0);
+    expect(readMetrics().tablesDrizzle).toBe(2);
+    rmSync(join(dir, "packages/store/src/sub"), { recursive: true, force: true });
+    expect(runGen().status).toBe(0);
+    expect(readMetrics().tablesDrizzle).toBe(1);
+  });
   it("测试文件真实回退 >10% 时 --check 判红", () => {
     for (let i = 0; i < 20; i += 1) {
       write(`apps/api/test/bulk-${i}.test.ts`, "import { it } from 'vitest';\n");

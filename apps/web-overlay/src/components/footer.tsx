@@ -53,36 +53,36 @@ export function Footer({ siteInfo }: FooterProps) {
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">核心入口</p>
             <ul className="flex flex-col">
-              <li><Link href="/" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">主页</Link></li>
-              <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">用户中心</Link></li>
-              <li><Link href="/favorites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">我的收藏</Link></li>
-              <li><Link href="/hot" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">热榜</Link></li>
+              <li><Link href="/" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">主页</Link></li>
+              <li><Link href="/me" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">用户中心</Link></li>
+              <li><Link href="/favorites" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">我的收藏</Link></li>
+              <li><Link href="/hot" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">热榜</Link></li>
             </ul>
           </div>
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">探索</p>
             <ul className="flex flex-col">
-              <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
-              <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
-              <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
-              <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
+              <li><Link href="/brief" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">今日简报</Link></li>
+              <li><Link href="/drama" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">短剧专区</Link></li>
+              <li><Link href="/tags" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">标签云</Link></li>
+              <li><Link href="/sites" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">站点目录</Link></li>
             </ul>
           </div>
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">工具</p>
             <ul className="flex flex-col">
-              <li><Link href="/marketplace" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">插件市场</Link></li>
-              <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
-              <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
-              <li><Link href="/custom" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">模块化工作台</Link></li>
-              <li><Link href="/changelog" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">更新日志</Link></li>
+              <li><Link href="/marketplace" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">插件市场</Link></li>
+              <li><Link href="/import" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">导入书签</Link></li>
+              <li><Link href="/submit" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">网站投稿</Link></li>
+              <li><Link href="/custom" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">模块化工作台</Link></li>
+              <li><Link href="/changelog" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">更新日志</Link></li>
             </ul>
           </div>
          </div>
           <ul className="flex flex-wrap items-center gap-x-1">
-            <li><Link href="/about" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">关于</Link></li>
-            <li><Link href="/privacy" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">隐私政策</Link></li>
-            <li><Link href="/terms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">服务条款</Link></li>          </ul>
+            <li><Link href="/about" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">关于</Link></li>
+            <li><Link href="/privacy" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">隐私政策</Link></li>
+            <li><Link href="/terms" className="relative inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']">服务条款</Link></li>          </ul>
         </nav>
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：
             本块在 md 起右对齐、贴容器右缘，而小猫猫挂件固定在

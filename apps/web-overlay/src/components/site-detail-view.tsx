@@ -1711,7 +1711,7 @@ export function SiteDetailView({
               <button
                 type="button"
                 onClick={scrollToRelated}
-                className="text-primary hover:underline cursor-pointer"
+                className="relative text-primary hover:underline cursor-pointer after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-['']"
                 title="去相关站点区勾选同类站点，横向对比（不用登录）"
               >
                 可横向对比
@@ -1719,14 +1719,14 @@ export function SiteDetailView({
             )}
             <Link
               href={`/videos?q=${encodeURIComponent(site.title)}`}
-              className="hover:text-foreground hover:underline"
+              className="relative hover:text-foreground hover:underline after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-['']"
             >
               视频教程
             </Link>
             <button
               type="button"
               onClick={openReportDialog}
-              className="hover:text-foreground hover:underline cursor-pointer"
+              className="relative hover:text-foreground hover:underline cursor-pointer after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-['']"
             >
               反馈信息有误
             </button>

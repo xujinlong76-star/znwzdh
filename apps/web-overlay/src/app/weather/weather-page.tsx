@@ -899,7 +899,7 @@ export function WeatherPage() {
         </p>
         <p>
           Weather data by{' '}
-          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline hover:text-foreground">
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="relative underline hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-['']">
             Open-Meteo
           </a>{' '}
           (CC BY 4.0)

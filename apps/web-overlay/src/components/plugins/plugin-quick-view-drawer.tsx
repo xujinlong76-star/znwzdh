@@ -871,7 +871,7 @@ export function PluginQuickViewDrawer({
                     <button
                       type="button"
                       onClick={() => setSelectedSiteIds(new Set(allUniqueSiteIds))}
-                      className="ml-1 text-[11px] font-medium text-primary underline underline-offset-2"
+                      className="relative ml-1 text-[11px] font-medium text-primary underline underline-offset-2 after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-['']"
                     >
                       恢复全选
                     </button>
@@ -896,7 +896,7 @@ export function PluginQuickViewDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex h-9 items-center rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="relative inline-flex h-9 items-center rounded-xl border border-border bg-background px-3.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
             >
               关闭
             </button>
@@ -905,7 +905,7 @@ export function PluginQuickViewDrawer({
               <button
                 type="button"
                 disabled
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-success/30 bg-success/10 px-4 text-xs font-semibold text-success-foreground"
+                className="relative inline-flex h-9 items-center gap-1.5 rounded-xl border border-success/30 bg-success/10 px-4 text-xs font-semibold text-success-foreground after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
               >
                 <Check className="h-4 w-4" />
                 <span>已安装至工作台</span>
@@ -915,7 +915,7 @@ export function PluginQuickViewDrawer({
                 type="button"
                 disabled={installing || !canInstall}
                 onClick={handleConfirmInstall}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                className="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-all hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']"
               >
                 {installing ? (
                   <>

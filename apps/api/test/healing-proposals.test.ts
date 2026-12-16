@@ -172,6 +172,14 @@ describe("P1-2 线C 死链提案闭环", () => {
     // 通配拼接 URL 不得进证据（旧 waybackFallbackUrl 即红例）
     expect(rows[0]!.evidence_json).not.toContain("web.archive.org/web/*");
     expect(rows[0]!.target_url).not.toContain("/web/*/");
+
+    // G2 契约：真失效只走 healing 提案 + 人工复核，不自动删站（broken 站仍可取、行仍在）
+    const siteAfter = await ctx.repo.getSite(site.id);
+    expect(siteAfter, "G2：提案生成后站点必须仍在（不自动删）").not.toBeNull();
+    expect(siteAfter!.status).toBe("broken");
+    const siteRows = await ctx.repo.raw("SELECT deleted_at FROM sites WHERE id = ?", [site.id]);
+    expect(siteRows).toHaveLength(1);
+    expect(siteRows[0]?.deleted_at ?? null).toBeNull();
   });
 
   it("无快照但有 verified 平替 → replacement 提案；dead 平替不作目标", async () => {

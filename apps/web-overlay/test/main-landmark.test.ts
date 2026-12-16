@@ -60,6 +60,10 @@ const LANDMARK_ELSEWHERE: Record<string, string> = {
   "src/app/not-found.tsx": "404 主体在 components/not-found-view.tsx（壳只传 pathname）",
   "src/app/vm/[mode]/page.tsx":
     "展示模式预渲染变体与首页同一主体（default 重导出，地标同样由 components/navigation-content.tsx 提供）",
+  "src/app/workspace/[id]/page.tsx":
+    "工作区 SEO 落地页重导出 app/page 的首页主体（按 id 置顶分类），地标同样由 components/navigation-content.tsx 提供",
+  "src/app/alternatives/[domain]/page.tsx":
+    "平替落地页重导出 app/similar/[domain]/page.tsx，主内容地标由该页的 Container as=main id=main-content 提供",
   "src/app/videos/page.tsx": "视频页主体在 components/video-content.tsx",
   "src/app/graph/page.tsx": "图谱页主体在 components/ecosystem-graph.tsx",
   "src/app/site/[id]/page.tsx": "站点详情主体在 components/site-detail-view.tsx",

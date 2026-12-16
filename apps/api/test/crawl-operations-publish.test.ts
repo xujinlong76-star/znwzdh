@@ -116,7 +116,7 @@ describe("采集来源 SSRF 防护、立即执行、一键试采诊断与健康�
 });
 
 describe("候选审核一键发布至正式 sites 目录闭环", () => {
-  it("publishToSites=true 时校验分类、写入 sites 表、关联 siteId，并拦截重复 URL（409）", async () => {
+  it("publishToSites=true 时校验分类、写入 sites 表、关联 siteId，重复 URL 复用既有站不重复建站", async () => {
     const c1 = await upsertSiteDiscoveryCandidate(ctx.repo, {
       id: randomUUID(),
       url: "https://publish-demo.example.org/",
@@ -166,7 +166,10 @@ describe("候选审核一键发布至正式 sites 目录闭环", () => {
     expect(createdSite).not.toBeNull();
     expect(createdSite?.title).toBe("待发布 AI 工具（精修）");
 
-    // 4. 重复 URL 候选尝试发布 -> 409 SITE_URL_CONFLICT
+    // 4. 重复 URL 候选（同 canonical 归一）审核通过：复用既有站、不重复建站、200
+    //    （路由语义已从「409 SITE_URL_CONFLICT」改为「关联既有站」——2026-12-16 合并
+    //    main 后实测：siteId 复用第一站的 id、siteCreated=false，sites 行数不增）
+    const sitesBefore = Number((await ctx.repo.raw("SELECT COUNT(*) AS n FROM sites"))[0]?.n ?? 0);
     const c2 = await upsertSiteDiscoveryCandidate(ctx.repo, {
       id: randomUUID(),
       url: "https://publish-demo.example.org/",
@@ -176,12 +179,17 @@ describe("候选审核一键发布至正式 sites 目录闭环", () => {
       evidence: {},
       now: Date.now(),
     });
-    const conflict = await app.inject({
+    const dup = await app.inject({
       method: "POST",
       url: `/api/admin/crawl/candidates/${c2.id}/review`,
       payload: { decision: "approve", publishToSites: true, categoryId: "cat-ai" },
     });
-    expect(conflict.statusCode).toBe(409);
-    expect(conflict.json().existingSiteId).toBe(okBody.publishedSite.id);
+    expect(dup.statusCode, dup.payload).toBe(200);
+    const dupBody = dup.json();
+    expect(dupBody.candidate.status).toBe("approved");
+    expect(dupBody.siteId).toBe(okBody.publishedSite.id); // 复用既有站，不重复建站
+    expect(dupBody.siteCreated).toBe(false);
+    const sitesAfter = Number((await ctx.repo.raw("SELECT COUNT(*) AS n FROM sites"))[0]?.n ?? 0);
+    expect(sitesAfter).toBe(sitesBefore); // sites 表行数不增
   });
 });

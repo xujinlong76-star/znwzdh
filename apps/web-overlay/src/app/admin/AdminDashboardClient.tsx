@@ -45,26 +45,8 @@ import { DashboardTrafficChart } from '@/components/admin/dashboard/dashboard-tr
 import { DashboardStatusDonut } from '@/components/admin/dashboard/dashboard-status-donut'
 import { DashboardSlowRoutes } from '@/components/admin/dashboard/dashboard-slow-routes'
 import { DashboardRefreshControl } from '@/components/admin/dashboard/dashboard-refresh-control'
-
-/**
- * 本次会话真实采样序列（D-01）：值变化时追加一个点，上限 48。
- * 中枢不提供这些 KPI 的历史序列，趋势线只能来自页面打开后的真实观测；
- * 不足 2 点时 Sparkline 显占位。
- */
-function useTrendSamples(value: number | null | undefined): number[] {
-  const samplesRef = useRef<number[]>([])
-  const [, setTick] = useState(0)
-  useEffect(() => {
-    if (value === null || value === undefined || !Number.isFinite(value)) return
-    const arr = samplesRef.current
-    if (arr.length === 0 || arr[arr.length - 1] !== value) {
-      arr.push(value)
-      if (arr.length > 48) arr.shift()
-      setTick((t) => t + 1)
-    }
-  }, [value])
-  return samplesRef.current
-}
+import { SceneFunnelCard, type SceneFunnelData } from '@/components/admin/dashboard/scene-funnel-card'
+import { useTrendSamples } from '@/components/admin/dashboard/use-trend-samples'
 
 interface DashboardData {
   overview: {
@@ -195,6 +177,7 @@ interface ClientErrorsData {
 interface SearchAiOverviewData {
   days: number
   linucb: LinUCBInfo
+  scenes?: SceneFunnelData
   topQueries: Array<{ query: string; count: number }>
   zeroResultQueries: Array<{ query: string; count: number }>
   hotSites: Array<{ id: string; url: string; title: string; visitCount: number; trendScore: number }>
@@ -1198,6 +1181,8 @@ export function AdminDashboardClient() {
           </CardContent>
         </Card>
       </div>
+
+      <SceneFunnelCard scenes={searchAi?.scenes} />
 
       {/* 搜索情报与安全审计动态 */}
       <div className="grid gap-6 md:grid-cols-2">

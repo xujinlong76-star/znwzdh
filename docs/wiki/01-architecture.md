@@ -23,7 +23,7 @@
 ┌──────────────▼──────────────────────▼─────────────────────────┐
 │                      apps/api (Fastify 5)                     │
 │  ┌──────────────┐ ┌────────────────┐ ┌──────────────────────┐  │
-│  │ REST 路由×307│ │ 存储兼容 API    │ │ JobRunner (4 任务)   │  │
+│  │ REST 路由×426│ │ 存储兼容 API    │ │ JobRunner (4 任务)   │  │
 │  │ /api/*       │ │ /api/storage   │ │ 30s 轮询 + 单实例锁  │  │
 │  └──────┬───────┘ └───────┬────────┘ └──────────┬───────────┘  │
 │         └───────── AppContext (context.ts) ─────┘             │
@@ -31,7 +31,7 @@
         ┌────────────────────┼─────────────────────┐
 ┌───────▼────────┐  ┌────────▼─────────┐  ┌────────▼──────────┐
 │ @navhub/ai     │  │ @navhub/store    │  │ packages/mcp      │
-│ embedding      │  │ Repository       │  │ 15 tools          │
+│ embedding      │  │ Repository       │  │ 42 tools          │
 │ SSRF guarded   │  │ SearchEngine     │  │ scope/idempotency │
 │ LLM enrich     │  │ VectorStore ×3   │  │ audit             │
 └────────────────┘  │ FullTextStore ×2 │  └───────────────────┘

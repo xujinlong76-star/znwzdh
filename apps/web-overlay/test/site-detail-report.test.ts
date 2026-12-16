@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  buildFactReportDetail,
   reportSiteIssue,
   SITE_REPORT_DETAIL_MAX,
   validateSiteReportInput,
@@ -31,7 +32,24 @@ describe('详情页纠错入口（源码守卫）', () => {
     expect(btnSlice).not.toContain('<a ')
   })
 
-  it('弹窗存在：标题 + 5 种问题类型复选 + 详情框 + 提交', () => {
+  it('核验事实纠错预填：字段/当前值/核验日期带入，证据链接留空待填', () => {
+    const detail = buildFactReportDetail({
+      label: '免费额度',
+      valueText: '每月 100 积分',
+      verifiedAt: '2026-12-16',
+    })
+    expect(detail).toContain('【核验事实纠错】字段：免费额度')
+    expect(detail).toContain('页面当前值：每月 100 积分')
+    expect(detail).toContain('页面核验日期：2026-12-16')
+    expect(detail).toContain('证据链接（官网页面优先）：')
+    expect(buildFactReportDetail({ label: '商用', valueText: '待核验' })).not.toContain(
+      '页面核验日期',
+    )
+    expect(detailView).toContain("setReportKinds(['wrong-fact'])")
+    expect(detailView).toContain('onReportFact={openFactReportDialog}')
+  })
+
+  it('弹窗存在：标题 + 6 种问题类型复选 + 详情框 + 提交', () => {
     expect(detailView).toContain('<Dialog open={reportOpen} onOpenChange={setReportOpen}>')
     expect(detailView).toContain('报告本站问题')
     expect(detailView).toContain('SITE_REPORT_KINDS.map((kind)')

@@ -660,6 +660,15 @@ export function SiteDetailView({
     setReportOpen(true)
   }
 
+  /** 核验事实纠错（战略轮次13）：预勾「核验信息不对」+ 字段级预填，走同一弹窗与端点 */
+  const openFactReportDialog = (detail: string) => {
+    setReportKinds(['wrong-fact'])
+    setReportDetail(detail)
+    setReportContact('')
+    setReportError(null)
+    setReportOpen(true)
+  }
+
   // 勾选 / 取消举报类型
   const toggleReportKind = (kind: SiteReportKind) => {
     setReportKinds((prev) =>
@@ -966,6 +975,7 @@ export function SiteDetailView({
               title: r.targetTitle,
               href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
             }))}
+          onReportFact={openFactReportDialog}
         />
 
         {/* 纠错上报弹窗（升级第 10 条）：种类复选 + 详情 + 联系方式（可选） */}

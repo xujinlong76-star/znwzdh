@@ -9,6 +9,7 @@ import {
   findCuratedToolFacts,
   isToolFactStale,
   matchesToolFactFilter,
+  summarizeToolFacts,
   toolVerificationLevel,
   validateToolFactRecord,
   type ToolFactRecord,
@@ -103,5 +104,35 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
 
   it("未入表工具返回 null，不编造", () => {
     expect(findCuratedToolFacts("elevenlabs.io")).toBeNull();
+  });
+});
+
+describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
+  it("13 条分布：地区全 pending 不算覆盖，核验日期如实", () => {
+    const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
+    expect(sum.records).toBe(13);
+    const cn = sum.fields.find((f) => f.field === "cnAvailability")!;
+    expect(cn.pending).toBe(13);
+    expect(cn.verifiedFresh).toBe(0);
+    for (const f of sum.fields)
+      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(13);
+    expect(sum.oldestVerifiedAt).toBe("2026-12-16");
+    expect(sum.newestVerifiedAt).toBe("2026-12-16");
+    expect(sum.staleRecordKeys).toEqual([]);
+  });
+
+  it("过期后进入复核队列，stale 不算新鲜", () => {
+    const sum = summarizeToolFacts(CURATED_TOOL_FACTS, new Date("2027-02-01T00:00:00Z"));
+    const price = sum.fields.find((f) => f.field === "startingPrice")!;
+    expect(price.verifiedFresh).toBe(0);
+    expect(price.verifiedStale).toBeGreaterThan(0);
+    expect(sum.staleRecordKeys.length).toBe(13);
+  });
+
+  it("空集不编造日期", () => {
+    const sum = summarizeToolFacts([], NOW);
+    expect(sum.records).toBe(0);
+    expect(sum.oldestVerifiedAt).toBeNull();
+    expect(sum.staleRecordKeys).toEqual([]);
   });
 });

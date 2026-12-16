@@ -322,3 +322,61 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
 export function findCuratedToolFacts(key: string): ToolFactRecord | null {
   return CURATED_TOOL_FACTS.find((r) => r.key === key) ?? null;
 }
+
+export interface ToolFactFieldSummary {
+  field: string;
+  verifiedFresh: number;
+  verifiedStale: number;
+  pending: number;
+  unavailable: number;
+}
+
+export interface ToolFactsSummary {
+  records: number;
+  fields: ToolFactFieldSummary[];
+  /** 全部 verified 字段中最早/最晚核验日期；无 verified 时 null。不报伪精确统计。 */
+  oldestVerifiedAt: string | null;
+  newestVerifiedAt: string | null;
+  /** 任一字段已过期（stale）的记录 key，复核队列入口。 */
+  staleRecordKeys: string[];
+}
+
+/**
+ * 事实层聚合摘要（战略轮次15）：供聚合页/复核队列消费的纯函数。
+ * 依据轮次15知识线：先建保鲜监测再扩量——扩容前必须能一眼看出
+ * 每字段新鲜/过期/待核验分布与最旧核验日期，过期面不藏。
+ * 只计数不推断：pending 不算覆盖，stale 不算新鲜。
+ */
+export function summarizeToolFacts(
+  records: ToolFactRecord[] = CURATED_TOOL_FACTS,
+  now: Date = new Date(),
+): ToolFactsSummary {
+  const fields = TOOL_FACT_FIELDS.map((field) => {
+    const s: ToolFactFieldSummary = { field, verifiedFresh: 0, verifiedStale: 0, pending: 0, unavailable: 0 };
+    for (const r of records) {
+      const fact = r[field as keyof ToolFactRecord] as ToolFact<unknown>;
+      if (fact.status === "verified") {
+        if (isToolFactStale(field, fact, now)) s.verifiedStale += 1;
+        else s.verifiedFresh += 1;
+      } else if (fact.status === "pending") s.pending += 1;
+      else s.unavailable += 1;
+    }
+    return s;
+  });
+  let oldest: string | null = null;
+  let newest: string | null = null;
+  const staleRecordKeys: string[] = [];
+  for (const r of records) {
+    let hasStale = false;
+    for (const field of TOOL_FACT_FIELDS) {
+      const fact = r[field as keyof ToolFactRecord] as ToolFact<unknown>;
+      if (fact.status === "verified" && fact.verifiedAt) {
+        if (!oldest || fact.verifiedAt < oldest) oldest = fact.verifiedAt;
+        if (!newest || fact.verifiedAt > newest) newest = fact.verifiedAt;
+        if (isToolFactStale(field, fact, now)) hasStale = true;
+      }
+    }
+    if (hasStale) staleRecordKeys.push(r.key);
+  }
+  return { records: records.length, fields, oldestVerifiedAt: oldest, newestVerifiedAt: newest, staleRecordKeys };
+}

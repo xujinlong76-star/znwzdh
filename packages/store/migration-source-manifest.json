@@ -60,7 +60,7 @@
     "packages/store/src/migrations/scene-favorites.ts": "957f2ff8d0c99ba56326b4120efeba7c8238e3720cb5c1103ae15be77f5d2c4f",
     "packages/store/src/migrations/scene-generated.ts": "5a51b75fcca32b0b0cf919067978a726e430134715a42b23abd1b1c1ee316202",
     "packages/store/src/migrations/scene-submissions.ts": "1d66a58cb1e46b00c7a1efaa9811d5bfb3166e846d8214b85a786c750ac9f79a",
-    "packages/store/src/migrations/schema-migrations.ts": "0be4c42835cf9b1f7eb6e477b105c1f07bcdb127a27942cdf08f29a71f2e20b2",
+    "packages/store/src/migrations/schema-migrations.ts": "8ca437773228b77dec4a9300217f5abdb4cf720734fbaba4d1af35a16ddf1bee",
     "packages/store/src/migrations/site-healing-proposals.ts": "28529a84aff0bd701a560141ec51b5957dd15e7a0336d267209b1e9dfcc75e5e",
     "packages/store/src/plugin-taps-schema.ts": "bb40822637d5494f26bc7ab0b1b7480a4dd7d369d02b5a08d7639bd23f841d22",
     "packages/store/src/repository/dialect.ts": "ef3019baff313afe6a4ce78cfd906e1b1f880834ebd4c38e2aeef4219ea5f9e8",

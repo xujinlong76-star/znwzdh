@@ -24,6 +24,7 @@ import { ogImageUrl } from '@/lib/seo/og-text'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { tagMetaDescription } from '@/lib/seo/site-description'
+import { tagFaqs, tagIntroParagraphs } from '@/lib/seo/tag-copy'
 import { tagKeywords } from '@/lib/seo/keywords'
 import { JsonLd } from '@/components/json-ld'
 
@@ -188,6 +189,18 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
   const indexable = res === null || sites.length >= MIN_SITES_FOR_TAG_INDEX
   const name = tagRes?.tag?.name ?? safeSlug
   const origin = configuredSiteOrigin()
+  // 标签页正文（2026-12-16，分类页同构落地）：站点列表之外补「介绍 + FAQ」消薄内容。
+  // 只在可索引（存活站点 ≥3 且非降级）时输出：noindex 的薄标签页不需要正文，
+  // 避免几十上百个 1–2 站的标签页批量生成近似文案。全部 SSR 输出，不挂 FAQPage 标记。
+  const copyInput = {
+    name,
+    total: sites.length,
+    truncated: Boolean(res?.hasMore),
+    topSiteTitles: sites.slice(0, 3).map((s) => s.title),
+    related: (related ?? []).map((r) => ({ name: r.name || r.slug, sharedSites: r.sharedSites })),
+  }
+  const introParagraphs = indexable && sites.length > 0 ? tagIntroParagraphs(copyInput) : []
+  const faqs = indexable && sites.length > 0 ? tagFaqs(copyInput) : []
   return (
     <Container as="main" id="main-content">
       {indexable && origin && sites.length > 0 ? (
@@ -210,6 +223,34 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
           tagDescription={tagRes?.tag?.description ?? null}
         />
         <RelatedTags tagSlug={canonicalSlug} related={related} />
+        {/* 标签介绍与 FAQ（2026-12-16 · 分类页同构 SEO 正文）：
+            标签页此前除 hero 与站点卡片外无可读正文，属薄内容。
+            这里补 2 段基于真实数字的介绍 + 3 条 FAQ，全部 SSR 输出。 */}
+        {introParagraphs.length > 0 ? (
+          <section aria-labelledby="tag-about-title" className="space-y-3 border-t border-border/60 pt-3">
+            <h2 id="tag-about-title" className="text-sm font-semibold text-foreground">
+              关于「{name}」
+            </h2>
+            <div className="space-y-2 text-sm leading-6 text-muted-foreground">
+              {introParagraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+            {faqs.length > 0 ? (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-foreground">常见问题</h3>
+                {faqs.map((faq) => (
+                  <details key={faq.question} className="rounded-lg border border-border/60 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium text-foreground">
+                      {faq.question}
+                    </summary>
+                    <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{faq.answer}</p>
+                  </details>
+                ))}
+              </div>
+            ) : null}
+          </section>
+        ) : null}
       </div>
       <Footer />
     </Container>

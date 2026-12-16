@@ -4599,11 +4599,6 @@
   "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
   "title": "Magic Design"
  },
- "boyaslotmania.com/egames/PGSOFT": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
-  "title": "Magician"
- },
  "mastergo.com": {
   "pricing": "paid",
   "evidence": "官网定价页 https://mastergo.com/pricing 存在且首页无免费信号（2026-12-02 实测）",

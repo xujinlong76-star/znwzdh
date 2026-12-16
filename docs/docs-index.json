@@ -4,7 +4,7 @@
   "generatedAt": "2026-12-16T15:00:29.000Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 207,
+    "docsMdDisk": 208,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,

@@ -557,7 +557,16 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
 
     expect(sourceIdsAfter).not.toContain(movedId)
     expect(targetIdsAfter).toContain(movedId)
-    expect(targetIdsAfter.indexOf(movedId!)).toBeLessThanOrEqual(2)
+    const targetIndex = targetIdsAfter.indexOf(movedId!)
+    console.info('[diy-cross-category] verified', {
+      sourceContainerId,
+      targetContainerId,
+      movedId,
+      targetIndex,
+      sourceCountBefore,
+      targetCountBefore,
+    })
+    expect(targetIndex).toBeLessThanOrEqual(2)
     expect(sourceCountBefore).toBeGreaterThan(0)
     expect(targetCountBefore).toBeGreaterThan(0)
   })

@@ -2380,7 +2380,7 @@
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 414 |
 | `apps/web-overlay/src/components/site-decision-kit.tsx` | 379 |
-| `apps/web-overlay/src/components/site-detail-view.tsx` | 1776 |
+| `apps/web-overlay/src/components/site-detail-view.tsx` | 1775 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 51 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 2021 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 664 |

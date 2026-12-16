@@ -132,7 +132,7 @@ export const LEGACY_MIGRATION_CHECKSUMS: Record<string, string> = {
  * 只允许从生产库只读导出的 _schema_migrations 台账核验后登记；禁止用正则
  * 或“任意 16 位 hex”代替证据。当前运行时生成的精确旧值无需重复登记。
  */
-export const LEGACY_MIGRATION_CONTENT_CHECKSUMS: Record<string, readonly string[]> = {};
+const LEGACY_MIGRATION_CONTENT_CHECKSUMS: Readonly<Record<string, readonly string[]>> = Object.freeze({});
 
 function isLegacyMigrationContentChecksum(migration: RegisteredMigration, stored: string): boolean {
   if (!migration.checksum) return false;

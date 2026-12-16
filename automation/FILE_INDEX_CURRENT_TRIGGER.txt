@@ -1,1 +1,1 @@
-Temporary trigger for current-main file-index regeneration.
+Temporary trigger for current-main and PR-merge-tree generated artifact verification.

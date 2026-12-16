@@ -185,8 +185,17 @@ describe("health_check 的停手边界", () => {
     let aborted = false;
     while (Date.now() < deadline) {
       const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
-      // 任务状态先落库为 running，随后才登记进程内执行体；等待二者都就绪再发中止。
-      if (String(row?.status ?? "") === "running" && isJobInFlight(jobId)) {
+      const checkedRows = await ctx.repo.raw(
+        "SELECT COUNT(*) AS n FROM sites WHERE category_id = ? AND last_checked_at IS NOT NULL",
+        ["hc-cat"],
+      );
+      // running/in-flight 仍可能在 handler 首条语句前抢先中止；至少等一个站点写回，
+      // 再取消才能证明剩余站点顺延，而不是只证明任务可被取消。
+      if (
+        String(row?.status ?? "") === "running" &&
+        isJobInFlight(jobId) &&
+        Number(checkedRows[0]?.n ?? 0) > 0
+      ) {
         aborted = requestJobAbort(jobId, "cancelled");
         if (aborted) break;
       }

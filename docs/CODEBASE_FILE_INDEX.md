@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T02:07:26.530Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2269,7 +2269,7 @@
 | `apps/web-overlay/src/components/nav-icon.tsx` | 70 |
 | `apps/web-overlay/src/components/navigation-card-variants.tsx` | 1401 |
 | `apps/web-overlay/src/components/navigation-card.tsx` | 1704 |
-| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2054 |
+| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2056 |
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 165 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 164 |
@@ -4347,7 +4347,7 @@
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
 | `e2e/display-mode.spec.ts` | 1132 |
 | `e2e/diy-layout.spec.ts` | 1477 |
-| `e2e/diy-phase1-upgrade.spec.ts` | 627 |
+| `e2e/diy-phase1-upgrade.spec.ts` | 641 |
 | `e2e/diy-phase2-bento.spec.ts` | 599 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 554 |
 | `e2e/diy-shared-state.spec.ts` | 256 |

@@ -49,7 +49,7 @@ export function ThemeQuickToggle() {
             aria-pressed={active}
             onClick={() => setTheme(id)}
             className={cn(
-              'inline-flex flex-1 items-center justify-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:flex-none',
+              'relative inline-flex flex-1 items-center justify-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors sm:flex-none after:absolute after:-inset-[9px] after:content-[\'\']',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
               active
                 ? 'bg-primary text-primary-foreground shadow-2xs'

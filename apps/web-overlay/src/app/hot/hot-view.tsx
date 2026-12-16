@@ -663,8 +663,8 @@ export default function HotView({
                     aria-pressed={domain === d.id}
                     className={
                       domain === d.id
-                        ? 'inline-flex shrink-0 whitespace-nowrap items-center rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                        : 'inline-flex shrink-0 whitespace-nowrap items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                        ? 'relative inline-flex shrink-0 whitespace-nowrap items-center rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-[9px] after:content-[\'\']'
+                        : 'relative inline-flex shrink-0 whitespace-nowrap items-center rounded-full border border-border/60 bg-background/60 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring after:absolute after:-inset-[9px] after:content-[\'\']'
                     }
                   >
                     {d.label}

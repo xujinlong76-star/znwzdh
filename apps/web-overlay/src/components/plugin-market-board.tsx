@@ -809,7 +809,7 @@ export function PluginMarketBoard({
             <div className="flex items-center gap-2">
               <Link
                 href="/"
-                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/70 hover:bg-background border border-border/60"
+                className="inline-flex relative after:absolute after:-inset-y-3.5 after:-inset-x-1.5 after:content-[''] items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/70 hover:bg-background border border-border/60"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>返回首页</span>

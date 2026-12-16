@@ -121,7 +121,7 @@ export function BentoFolderCard({
               }}
               title="重命名文件夹"
               aria-label={`重命名文件夹：${folder.title}`}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
             >
               <Pencil className="h-3 w-3" />
             </button>
@@ -131,7 +131,7 @@ export function BentoFolderCard({
               onClick={() => onTrashFolder(folder.id)}
               title="隐藏文件夹至回收站（还原时保留内部全部站点）"
               aria-label={`隐藏文件夹：${folder.title}`}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-full text-destructive-text hover:bg-destructive/15 cursor-pointer"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-destructive-text hover:bg-destructive/15 cursor-pointer"
             >
               <EyeOff className="h-3.5 w-3.5" />
             </button>
@@ -233,7 +233,7 @@ export function BentoFolderCard({
                     <button
                       type="submit"
                       data-testid="folder-title-save"
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground cursor-pointer"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground cursor-pointer"
                       aria-label="保存文件夹名称"
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -253,7 +253,7 @@ export function BentoFolderCard({
                   setOpen(false)
                 }}
                 aria-label="关闭文件夹"
-                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -305,7 +305,7 @@ export function BentoFolderCard({
                       }}
                       title="移出到外层（剩余 1 项时自动解散文件夹）"
                       aria-label={`将「${site.title}」移出到外层`}
-                      className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border/70 bg-background px-1.5 text-[10px] font-medium text-muted-foreground hover:border-primary/50 hover:text-primary cursor-pointer"
+                      className="inline-flex min-h-11 min-w-11 shrink-0 items-center gap-1 rounded-md border border-border/70 bg-background px-1.5 text-[10px] font-medium text-muted-foreground hover:border-primary/50 hover:text-primary cursor-pointer"
                     >
                       <LogOut className="h-3 w-3" />
                       <span>移出</span>
@@ -324,7 +324,7 @@ export function BentoFolderCard({
                     onTrashFolder(folder.id)
                     setOpen(false)
                   }}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-destructive-text hover:bg-destructive/15 cursor-pointer"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 py-1 text-destructive-text hover:bg-destructive/15 cursor-pointer"
                 >
                   <EyeOff className="h-3 w-3" />
                   <span>隐藏文件夹</span>

@@ -131,7 +131,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
           type="button"
           onClick={onClose}
           aria-label="关闭属性检查器"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -153,7 +153,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
                 disabled={block.locked}
                 onClick={() => onUpdate({ w: preset.w })}
                 className={cn(
-                  'rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed',
+                  'min-h-11 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed',
                   block.w === preset.w
                     ? 'border-primary bg-primary/15 text-primary font-semibold'
                     : 'border-border/70 bg-muted/30 text-foreground hover:border-primary/50',
@@ -177,7 +177,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
               data-testid="inspector-height-auto"
               onClick={() => onUpdate({ heightMode: 'auto' })}
               className={cn(
-                'inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer',
+                'inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer',
                 heightMode === 'auto'
                   ? 'border-primary bg-primary/15 text-primary font-semibold'
                   : 'border-border/70 bg-muted/30 text-foreground hover:border-primary/50',
@@ -191,7 +191,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
               data-testid="inspector-height-fixed"
               onClick={() => onUpdate({ heightMode: 'fixed-scroll', h: Math.min(block.h, 8) })}
               className={cn(
-                'inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer',
+                'inline-flex min-h-11 items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer',
                 heightMode === 'fixed-scroll'
                   ? 'border-primary bg-primary/15 text-primary font-semibold'
                   : 'border-border/70 bg-muted/30 text-foreground hover:border-primary/50',
@@ -221,7 +221,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
                       })
                     }
                     className={cn(
-                      'rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer',
+                      'min-h-11 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors cursor-pointer',
                       currentVariant === opt.id
                         ? 'border-primary bg-primary/15 text-primary font-semibold'
                         : 'border-border/70 bg-muted/30 text-foreground hover:border-primary/50',
@@ -242,7 +242,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
                     type="button"
                     onClick={() => onUpdate({ style: { innerCols: opt.id } })}
                     className={cn(
-                      'rounded-lg border px-1.5 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                      'min-h-11 rounded-lg border px-1.5 py-1 text-[11px] font-medium transition-colors cursor-pointer',
                       currentInnerCols === opt.id
                         ? 'border-primary bg-primary/15 text-primary font-semibold'
                         : 'border-border/70 bg-muted/30 text-foreground hover:border-primary/50',
@@ -265,7 +265,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
             data-testid="inspector-toggle-lock"
             onClick={() => onUpdate({ locked: !block.locked })}
             className={cn(
-              'h-8 flex-1 gap-1 rounded-lg text-[11px]',
+              'min-h-11 flex-1 gap-1 rounded-lg text-[11px]',
               block.locked && 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300',
             )}
           >
@@ -278,7 +278,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
             size="sm"
             data-testid="inspector-toggle-collapse"
             onClick={() => onUpdate({ style: { collapsed: !isCollapsed } })}
-            className="h-8 flex-1 gap-1 rounded-lg text-[11px]"
+            className="min-h-11 flex-1 gap-1 rounded-lg text-[11px]"
           >
             {isCollapsed ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
             <span>{isCollapsed ? '展开内容' : '折叠区块'}</span>
@@ -290,7 +290,7 @@ export const BentoBlockInspector = memo(function BentoBlockInspector({
               size="sm"
               data-testid="inspector-trash-block"
               onClick={onTrash}
-              className="h-8 w-full gap-1 rounded-lg text-[11px] border-rose-500/40 text-rose-700 dark:text-rose-200 hover:bg-rose-500/15"
+              className="min-h-11 w-full gap-1 rounded-lg text-[11px] border-rose-500/40 text-rose-700 dark:text-rose-200 hover:bg-rose-500/15"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>移入回收站（可原位还原）</span>

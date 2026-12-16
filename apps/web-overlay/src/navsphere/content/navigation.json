@@ -421,19 +421,6 @@
               ]
             },
             {
-              "id": "nav-5af924d0424b",
-              "hubId": "nav-5af924d0424b",
-              "title": "万小智",
-              "href": "https://wanxiaozhi.aliyun.com/",
-              "description": "阿里云的企业 AI 建站平台，可智能生成企业网站与应用",
-              "icon": "/brand-icons/wanxiaozhi-aliyun.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "智能体"
-              ]
-            },
-            {
               "id": "nav-286f34d50081",
               "hubId": "nav-286f34d50081",
               "title": "TraeWork",
@@ -479,19 +466,6 @@
               "title": "Genspark",
               "href": "https://www.genspark.ai/",
               "description": "AI 智能体与搜索平台，深度研究与内容生成",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-35c40dd7c18c",
-              "hubId": "nav-35c40dd7c18c",
-              "title": "ToDesk AI",
-              "href": "https://www.todesk.com/",
-              "description": "桌面端智能助手远程操控，AI 智能体与自动化工具，任务执行与流程编排",
-              "icon": "/brand-icons/todesk.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -611,19 +585,6 @@
               "icon": "/brand-icons/deepskill.png",
               "enabled": true,
               "tags": [
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-7c6382bf6090",
-              "hubId": "nav-7c6382bf6090",
-              "title": "BASE44",
-              "href": "https://base44.com/",
-              "description": "Wix 旗下的零代码 AI 应用构建平台，用对话即可生成完整应用",
-              "icon": "/brand-icons/base44.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
                 "智能体"
               ]
             },
@@ -992,31 +953,6 @@
               ]
             },
             {
-              "id": "nav-2b0403276463",
-              "hubId": "nav-2b0403276463",
-              "title": "秒哒",
-              "href": "https://www.miaoda.cn/",
-              "description": "百度的无代码应用开发平台，用对话即可生成业务应用",
-              "icon": "/brand-icons/miaoda.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-eb6163fff367",
-              "hubId": "nav-eb6163fff367",
-              "title": "CREAO",
-              "href": "https://creao.ai/",
-              "description": "零代码 AI 应用开发平台，内置智能体可快速搭建业务应用",
-              "icon": "/brand-icons/creao.png",
-              "enabled": true,
-              "tags": [
-                "智能体"
-              ]
-            },
-            {
               "id": "nav-dac75fe12fed",
               "hubId": "nav-dac75fe12fed",
               "title": "EvoMap",
@@ -1318,44 +1254,6 @@
               ]
             },
             {
-              "id": "nav-37073f34aad1",
-              "hubId": "nav-37073f34aad1",
-              "title": "Whacka",
-              "href": "https://whacka.app/",
-              "description": "移动端无代码开发工具，可快速搭建手机应用",
-              "icon": "/brand-icons/whacka.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-3bf634254177",
-              "hubId": "nav-3bf634254177",
-              "title": "特赞",
-              "href": "https://www.tezign.com/",
-              "description": "企业级智能体公司，AI 智能体与自动化工具，任务执行与流程编排",
-              "icon": "/brand-icons/tezign.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-9c5784a6394f",
-              "hubId": "nav-9c5784a6394f",
-              "title": "Trickle AI",
-              "href": "https://trickle.so/",
-              "description": "无代码 AI 应用与网站构建平台，可快速生成交互式页面",
-              "icon": "/brand-icons/trickle.png",
-              "enabled": true,
-              "tags": [
-                "智能体"
-              ]
-            },
-            {
               "id": "nav-94d333c88059",
               "hubId": "nav-94d333c88059",
               "title": "AStudio",
@@ -1398,18 +1296,6 @@
               "title": "Wordware",
               "href": "https://www.wordware.ai/",
               "description": "智能体开发环境，可用自然语言编排并部署 AI 智能体",
-              "enabled": true,
-              "tags": [
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-163ea387f0b4",
-              "hubId": "nav-163ea387f0b4",
-              "title": "NoCode",
-              "href": "https://nocode.cn/",
-              "description": "美团的零代码应用开发平台，可快速搭建内部业务应用",
-              "icon": "/brand-icons/nocode.png",
               "enabled": true,
               "tags": [
                 "智能体"
@@ -1491,18 +1377,6 @@
               ]
             },
             {
-              "id": "nav-49e440c47d16",
-              "hubId": "nav-49e440c47d16",
-              "title": "Wron",
-              "href": "https://www.wron.ai/",
-              "description": "无代码应用开发平台，可快速搭建并发布 Web 应用",
-              "icon": "/brand-icons/wron.png",
-              "enabled": true,
-              "tags": [
-                "智能体"
-              ]
-            },
-            {
               "id": "nav-a709b02def71",
               "hubId": "nav-a709b02def71",
               "title": "01Agent",
@@ -1551,30 +1425,6 @@
               "enabled": true,
               "tags": [
                 "开源",
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-a15ceb13100f",
-              "hubId": "nav-a15ceb13100f",
-              "title": "Zion",
-              "href": "https://www.functorz.com/",
-              "description": "函子科技的全栈无代码平台，可搭建应用的前后端与数据库",
-              "icon": "/brand-icons/functorz.png",
-              "enabled": true,
-              "tags": [
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-a3779d8764f4",
-              "hubId": "nav-a3779d8764f4",
-              "title": "Lightfield",
-              "href": "https://lightfield.com/",
-              "description": "AI 原生 CRM，用智能体自动记录客户互动并推进销售流程",
-              "icon": "/brand-icons/lightfield.png",
-              "enabled": true,
-              "tags": [
                 "智能体"
               ]
             },
@@ -1772,19 +1622,6 @@
               ]
             },
             {
-              "id": "nav-5ae9f5929e3b",
-              "hubId": "nav-5ae9f5929e3b",
-              "title": "Wanaka Studio",
-              "href": "https://wanaka.app/",
-              "description": "AI 原生游戏引擎，可生成并编辑互动游戏内容",
-              "icon": "/brand-icons/wanaka.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "智能体"
-              ]
-            },
-            {
               "id": "nav-7f0db12d3c77",
               "hubId": "nav-7f0db12d3c77",
               "title": "Opera Neon",
@@ -1976,18 +1813,6 @@
               "enabled": true,
               "tags": [
                 "中文",
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-c2430ca333bd",
-              "hubId": "nav-c2430ca333bd",
-              "title": "QMuse",
-              "href": "https://www.qmusespace.com/",
-              "description": "蚂蚁集团的无代码应用生成工具，可快速搭建 AI 应用",
-              "icon": "/brand-icons/qmusespace.png",
-              "enabled": true,
-              "tags": [
                 "智能体"
               ]
             },
@@ -2243,19 +2068,6 @@
           "enabled": true,
           "items": [
             {
-              "id": "nav-8706ff8f3713",
-              "hubId": "nav-8706ff8f3713",
-              "title": "微信公众平台",
-              "href": "https://mp.weixin.qq.com/",
-              "description": "内容创作服务平台、腾讯，AI 写作与办公工具，文案生成与内容处理",
-              "icon": "/brand-icons/mp-weixin.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-205506d136ca",
               "hubId": "nav-205506d136ca",
               "title": "Grammarly",
@@ -2335,19 +2147,6 @@
               ]
             },
             {
-              "id": "nav-e8c1d7818ad0",
-              "hubId": "nav-e8c1d7818ad0",
-              "title": "Gamma",
-              "href": "https://gamma.app/",
-              "description": "AI 演示文稿生成，文本一键转成幻灯片与文档",
-              "icon": "/brand-icons/gamma.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "AI演示"
-              ]
-            },
-            {
               "id": "nav-00594940b277",
               "hubId": "nav-00594940b277",
               "title": "Loomi",
@@ -2356,19 +2155,6 @@
               "icon": "/brand-icons/loomiai-vercel.png",
               "enabled": true,
               "tags": [
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-1a3d3fffa479",
-              "hubId": "nav-1a3d3fffa479",
-              "title": "Kimi PPT助手",
-              "href": "https://www.kimi.com/slides",
-              "description": "Kimi 提供的 PPT 生成入口，一句话或一份文档即可生成可编辑的演示文稿",
-              "icon": "/brand-icons/kimi-2.png",
-              "enabled": true,
-              "tags": [
-                "中文",
                 "AI写作"
               ]
             },
@@ -2504,31 +2290,6 @@
               ]
             },
             {
-              "id": "nav-8cc5f00828a4",
-              "hubId": "nav-8cc5f00828a4",
-              "title": "beautiful.ai",
-              "href": "https://www.beautiful.ai/",
-              "description": "智能幻灯片设计工具，Smart Slides 会随内容自动调整版式，保持整套演示风格一致",
-              "icon": "/brand-icons/beautiful.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-fca2e30e2335",
-              "hubId": "nav-fca2e30e2335",
-              "title": "SurferSEO",
-              "href": "https://surfer.ai/",
-              "description": "SEO内容优化、大纲写作",
-              "icon": "/brand-icons/surfer.png",
-              "enabled": true,
-              "tags": [
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-2ae5dace30b1",
               "hubId": "nav-2ae5dace30b1",
               "title": "千问办公",
@@ -2586,32 +2347,6 @@
               "icon": "/brand-icons/flowus.png",
               "enabled": true,
               "tags": [
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-82afbba116e2",
-              "hubId": "nav-82afbba116e2",
-              "title": "夸克PPT",
-              "href": "https://ppt.quark.cn/",
-              "description": "阿里夸克的 AI 演示生成工具，可在夸克应用与网页端一键生成 PPT",
-              "icon": "/brand-icons/ppt-quark.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-430fe65d8a71",
-              "hubId": "nav-430fe65d8a71",
-              "title": "熊猫办公",
-              "href": "https://www.tukuppt.com/",
-              "description": "办公模板资源平台，提供 PPT、Word、Excel 模板与 AI 写作生成工具",
-              "icon": "/brand-icons/tukuppt.png",
-              "enabled": true,
-              "tags": [
-                "中文",
                 "AI写作"
               ]
             },
@@ -2680,50 +2415,12 @@
               ]
             },
             {
-              "id": "nav-4e0d2feb580e",
-              "hubId": "nav-4e0d2feb580e",
-              "title": "5118 SEO优化精灵",
-              "href": "https://www.5118.com/",
-              "description": "SEO文章生成、搜索引擎优化",
-              "icon": "/brand-icons/5118.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-53c281aa9ac9",
               "hubId": "nav-53c281aa9ac9",
               "title": "PicDoc",
               "href": "https://www.picdoc.ai/",
               "description": "把文本转成图表与信息图的 AI 工具，生成的图示可导出到 PPT 中使用",
               "icon": "/brand-icons/picdoc.png",
-              "enabled": true,
-              "tags": [
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-a52bf8bd7013",
-              "hubId": "nav-a52bf8bd7013",
-              "title": "二狗PPT",
-              "href": "https://www.2dogppt.com/",
-              "description": "面向中式职场汇报的 AI PPT 工具，按量付费，用大模型生成贴合国内汇报习惯的演示",
-              "icon": "/brand-icons/2dogppt.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-f0b4ca4288c6",
-              "hubId": "nav-f0b4ca4288c6",
-              "title": "iSlide AIPPT",
-              "href": "https://www.islide.cc/",
-              "description": "iSlide 的 AI 生成入口，一键把大纲变成设计好的 PPT，背靠其庞大的模板与素材",
-              "icon": "/brand-icons/islide.png",
               "enabled": true,
               "tags": [
                 "AI写作"
@@ -2744,33 +2441,6 @@
               ]
             },
             {
-              "id": "nav-71896a37d382",
-              "hubId": "nav-71896a37d382",
-              "title": "AiPPT",
-              "href": "https://www.aippt.cn/",
-              "description": "中文 AI PPT 生成工具，主题或文档生成演示稿",
-              "icon": "/brand-icons/aippt.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "中文",
-                "AI演示"
-              ]
-            },
-            {
-              "id": "nav-b3d9070ad41e",
-              "hubId": "nav-b3d9070ad41e",
-              "title": "讯飞智文",
-              "href": "https://zhiwen.xfyun.cn/",
-              "description": "科大讯飞的 AI 写作与演示工具，可一键生成 PPT 和 Word 文档",
-              "icon": "/brand-icons/zhiwen-xfyun.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-e825701a0192",
               "hubId": "nav-e825701a0192",
               "title": "Anyword",
@@ -2779,19 +2449,6 @@
               "icon": "/brand-icons/anyword.png",
               "enabled": true,
               "tags": [
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-d01ffca4c5de",
-              "hubId": "nav-d01ffca4c5de",
-              "title": "Presentations.AI",
-              "href": "https://www.presentations.ai/",
-              "description": "面向企业的 AI 演示生成平台，支持原生 PPTX 导出与品牌模板定制",
-              "icon": "/brand-icons/presentations.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
                 "AI写作"
               ]
             },
@@ -2807,18 +2464,6 @@
                 "免费额度",
                 "中文写作",
                 "校对纠错"
-              ]
-            },
-            {
-              "id": "nav-acde1fc3ae53",
-              "hubId": "nav-acde1fc3ae53",
-              "title": "Decktopus AI",
-              "href": "https://www.decktopus.com/",
-              "description": "在线 AI 演示文稿生成器，输入主题即可生成带排版与图片的幻灯片并可在线分享",
-              "icon": "/brand-icons/decktopus.png",
-              "enabled": true,
-              "tags": [
-                "AI写作"
               ]
             },
             {
@@ -2971,19 +2616,6 @@
               ]
             },
             {
-              "id": "nav-98feb90a0add",
-              "hubId": "nav-98feb90a0add",
-              "title": "美图AI PPT",
-              "href": "https://www.designkit.cn/ppt",
-              "description": "美图设计室的 AI 演示生成工具，输入主题即可生成带设计感的 PPT",
-              "icon": "/brand-icons/designkit-2.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-22e182ba26d2",
               "hubId": "nav-22e182ba26d2",
               "title": "深言达意",
@@ -2997,20 +2629,6 @@
               ]
             },
             {
-              "id": "nav-173dc68e9998",
-              "hubId": "nav-173dc68e9998",
-              "title": "笔格AIPPT",
-              "href": "https://bigppt.cn/",
-              "description": "135 编辑器团队的 AI PPT 生成工具，可一键生成演示并支持智能排版",
-              "icon": "/brand-icons/bigppt.png",
-              "enabled": true,
-              "tags": [
-                "免费使用",
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-15aeb073fdfa",
               "hubId": "nav-15aeb073fdfa",
               "title": "ContentBot",
@@ -3019,19 +2637,6 @@
               "icon": "/brand-icons/contentbot.png",
               "enabled": true,
               "tags": [
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-cb1a3f227664",
-              "hubId": "nav-cb1a3f227664",
-              "title": "ChatPPT",
-              "href": "https://www.chat-ppt.com/",
-              "description": "用对话方式生成并美化 PPT 的工具，支持一键排版与配图，适合职场汇报",
-              "icon": "/brand-icons/chat-ppt.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
                 "AI写作"
               ]
             },
@@ -3098,38 +2703,12 @@
               ]
             },
             {
-              "id": "nav-6a1f0e0faede",
-              "hubId": "nav-6a1f0e0faede",
-              "title": "博思AIPPT",
-              "href": "https://pptgo.cn/",
-              "description": "博思云创的一键生成 PPT 工具，可把文档与大纲转成可编辑的演示文稿",
-              "icon": "/brand-icons/pptgo.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-e0256469e52a",
               "hubId": "nav-e0256469e52a",
               "title": "Copymatic",
               "href": "https://www.copymatic.ai/",
               "description": "AI文案内容创作，AI 写作与办公工具，文案生成与内容处理",
               "icon": "/brand-icons/copymatic.png",
-              "enabled": true,
-              "tags": [
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-cd6815c779f1",
-              "hubId": "nav-cd6815c779f1",
-              "title": "Chronicle",
-              "href": "https://chroniclehq.com/",
-              "description": "主打高颜值设计感的在线演示文稿工具，面向创业团队做路演与产品演示",
-              "icon": "/brand-icons/chroniclehq.png",
               "enabled": true,
               "tags": [
                 "AI写作"
@@ -3275,19 +2854,6 @@
               ]
             },
             {
-              "id": "nav-9d84aae90fc1",
-              "hubId": "nav-9d84aae90fc1",
-              "title": "Powerpresent AI",
-              "href": "https://www.powerpresent.ai/",
-              "description": "AI 演示文稿生成工具，可导出真正可编辑的 PPTX 文件，按量付费",
-              "icon": "/brand-icons/powerpresent.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-370ee6132be2",
               "hubId": "nav-370ee6132be2",
               "title": "爱改写",
@@ -3336,59 +2902,6 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-2bc5c4271728",
-              "hubId": "nav-2bc5c4271728",
-              "title": "一点PPT",
-              "href": "https://1dppt.com/",
-              "description": "一句话生成 PPT 的国产工具，自动完成排版与配图，适合快速出汇报稿",
-              "icon": "/brand-icons/1dppt.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-5e48a9566917",
-              "hubId": "nav-5e48a9566917",
-              "title": "SlidesAI",
-              "href": "https://www.slidesai.io/zh",
-              "description": "把文本快速转成幻灯片的工具，带 AI 智能体生成与多语言支持",
-              "icon": "/brand-icons/slidesai.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-e83f6d7f1ebe",
-              "hubId": "nav-e83f6d7f1ebe",
-              "title": "auxi",
-              "href": "https://www.auxi.ai/",
-              "description": "PowerPoint 的 AI 插件，内置智能体可自动排版、改图与统一演示风格",
-              "icon": "/brand-icons/auxi.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-7de4326305ef",
-              "hubId": "nav-7de4326305ef",
-              "title": "咔片PPT",
-              "href": "https://www.cappt.cc/",
-              "description": "AI PPT 制作与美化工具，自动完成排版设计，适合日常汇报快速成稿",
-              "icon": "/brand-icons/cappt.png",
-              "enabled": true,
-              "tags": [
-                "免费使用",
-                "中文",
                 "AI写作"
               ]
             },
@@ -3445,20 +2958,6 @@
               ]
             },
             {
-              "id": "nav-1690fff3a4d8",
-              "hubId": "nav-1690fff3a4d8",
-              "title": "轻竹办公",
-              "href": "https://www.miaopian.cn/",
-              "description": "现以秒篇AIPPT 运营的 AI 演示工具，在线生成并设计 PPT，适合快速出稿",
-              "icon": "/brand-icons/miaopian.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-c3b713809d32",
               "hubId": "nav-c3b713809d32",
               "title": "通答AI",
@@ -3481,42 +2980,6 @@
               "enabled": true,
               "tags": [
                 "中文",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-a7f0bc0e7cdc",
-              "hubId": "nav-a7f0bc0e7cdc",
-              "title": "GAIPPT",
-              "href": "https://www.gaippt.com/",
-              "description": "国产 AI PPT 工具，侧重智能排版美化，把已有内容快速整理成规整的演示页",
-              "icon": "/brand-icons/gaippt.png",
-              "enabled": true,
-              "tags": [
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-787ad5ede9eb",
-              "hubId": "nav-787ad5ede9eb",
-              "title": "MindShow",
-              "href": "https://www.mindshow.vip/",
-              "description": "输入内容后自动生成演示文稿的工具，支持深度合成排版与多风格模板",
-              "enabled": true,
-              "tags": [
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-8703aa43318a",
-              "hubId": "nav-8703aa43318a",
-              "title": "VoxDeck",
-              "href": "https://www.voxdeck.ai/",
-              "description": "AI 演示生成工具，带 3D 图表与动态封面，适合做有视觉冲击力的汇报",
-              "icon": "/brand-icons/voxdeck.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
                 "AI写作"
               ]
             },
@@ -3610,20 +3073,6 @@
               ]
             },
             {
-              "id": "nav-807eb50e52fa",
-              "hubId": "nav-807eb50e52fa",
-              "title": "课灵 PPT",
-              "href": "https://classppt.cn/",
-              "description": "面向教师的 AI 课件生成工具，输入课题即可生成教学 PPT 课件",
-              "icon": "/brand-icons/classppt.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-b22f1f5585e2",
               "hubId": "nav-b22f1f5585e2",
               "title": "落笔AI写作",
@@ -3647,18 +3096,6 @@
               "tags": [
                 "免费额度",
                 "中文",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-3f41989e24ec",
-              "hubId": "nav-3f41989e24ec",
-              "title": "NarraLand",
-              "href": "https://www.narraland.com/",
-              "description": "AI 演示内容创作平台，可生成带叙事结构的视觉化演示页，适合汇报与路演",
-              "icon": "/brand-icons/narraland.png",
-              "enabled": true,
-              "tags": [
                 "AI写作"
               ]
             },
@@ -3778,19 +3215,6 @@
               ]
             },
             {
-              "id": "nav-6dcdd6b98e9f",
-              "hubId": "nav-6dcdd6b98e9f",
-              "title": "Pi智能PPT",
-              "href": "https://pi.deepvinci.tech/",
-              "description": "一键生成 PPT 的国产工具，提供模板与智能排版，适合快速出稿",
-              "icon": "/brand-icons/pi-deepvinci.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-ebb29827827f",
               "hubId": "nav-ebb29827827f",
               "title": "ReadPo",
@@ -3854,19 +3278,6 @@
               ]
             },
             {
-              "id": "nav-2095b49e2c84",
-              "hubId": "nav-2095b49e2c84",
-              "title": "文多多AiPPT",
-              "href": "https://docmee.cn/zh",
-              "description": "一键生成带配图 PPT 的工具，提供开放平台接口，适合批量生成演示",
-              "icon": "/brand-icons/docmee.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
               "id": "nav-60a3c5812082",
               "hubId": "nav-60a3c5812082",
               "title": "标达人",
@@ -3911,19 +3322,6 @@
               "href": "https://sheyantong.cn/",
               "description": "文科研究生写作、多模态学术辅助",
               "icon": "/brand-icons/sheyantong.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "AI写作"
-              ]
-            },
-            {
-              "id": "nav-113b37342352",
-              "hubId": "nav-113b37342352",
-              "title": "秒出PPT",
-              "href": "https://10sppt.com/pptx/",
-              "description": "快速生成 PPT 的辅助编辑工具，生成后可继续在线调整版式与内容",
-              "icon": "/brand-icons/10sppt.png",
               "enabled": true,
               "tags": [
                 "中文",
@@ -6177,19 +5575,6 @@
               ]
             },
             {
-              "id": "nav-0740e79f66c5",
-              "hubId": "nav-0740e79f66c5",
-              "title": "Hocoos",
-              "href": "https://hocoos.com/",
-              "description": "无代码 AI 建站工具，可快速生成网站并上线",
-              "icon": "/brand-icons/hocoos.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "AI编程"
-              ]
-            },
-            {
               "id": "nav-3604accdb411",
               "hubId": "nav-3604accdb411",
               "title": "AskCodi",
@@ -6209,19 +5594,6 @@
               "href": "https://www.decocms.com/",
               "description": "设计转代码平台，现演进为 Deco CMS，可把设计稿生成多端应用代码",
               "icon": "/brand-icons/decocms.png",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "AI编程"
-              ]
-            },
-            {
-              "id": "nav-157b5ebefb89",
-              "hubId": "nav-157b5ebefb89",
-              "title": "MarsX",
-              "href": "https://marsx.dev/",
-              "description": "无代码软件开发平台，可快速搭建应用后端与界面",
-              "icon": "/brand-icons/marsx.png",
               "enabled": true,
               "tags": [
                 "开源",
@@ -11401,19 +10773,6 @@
               ]
             },
             {
-              "id": "nav-4ab3e561edef",
-              "hubId": "nav-4ab3e561edef",
-              "title": "SheepGeo",
-              "href": "https://sheepgeo.com/",
-              "description": "用 AI 检索与归纳信息的搜索问答工具，生成式引擎优化分析平台",
-              "icon": "/brand-icons/sheepgeo.png",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "AI搜索"
-              ]
-            },
-            {
               "id": "nav-2a2431e5d319",
               "hubId": "nav-2a2431e5d319",
               "title": "ThinkAny",
@@ -11423,18 +10782,6 @@
               "enabled": true,
               "tags": [
                 "开源",
-                "AI搜索"
-              ]
-            },
-            {
-              "id": "nav-b5e9033b6133",
-              "hubId": "nav-b5e9033b6133",
-              "title": "MaxAEO",
-              "href": "https://maxaeo.com/",
-              "description": "用 AI 检索与归纳信息的搜索问答工具，搜索可见度监测优化",
-              "icon": "/brand-icons/maxaeo.png",
-              "enabled": true,
-              "tags": [
                 "AI搜索"
               ]
             }
@@ -13095,6 +12442,403 @@
           "parentId": "reg-ai-tools",
           "enabled": true,
           "items": []
+        },
+        {
+          "id": "26f7baf2-179b-4ca9-956b-26ed6c2f2497",
+          "title": "AI PPT",
+          "description": "AI 生成演示文稿与幻灯片工具",
+          "parentId": "reg-ai-tools",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-e8c1d7818ad0",
+              "hubId": "nav-e8c1d7818ad0",
+              "title": "Gamma",
+              "href": "https://gamma.app/",
+              "description": "AI 演示文稿生成，文本一键转成幻灯片与文档",
+              "icon": "/brand-icons/gamma.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI演示"
+              ]
+            },
+            {
+              "id": "nav-1a3d3fffa479",
+              "hubId": "nav-1a3d3fffa479",
+              "title": "Kimi PPT助手",
+              "href": "https://www.kimi.com/slides",
+              "description": "Kimi 提供的 PPT 生成入口，一句话或一份文档即可生成可编辑的演示文稿",
+              "icon": "/brand-icons/kimi-2.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-8cc5f00828a4",
+              "hubId": "nav-8cc5f00828a4",
+              "title": "beautiful.ai",
+              "href": "https://www.beautiful.ai/",
+              "description": "智能幻灯片设计工具，Smart Slides 会随内容自动调整版式，保持整套演示风格一致",
+              "icon": "/brand-icons/beautiful.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-82afbba116e2",
+              "hubId": "nav-82afbba116e2",
+              "title": "夸克PPT",
+              "href": "https://ppt.quark.cn/",
+              "description": "阿里夸克的 AI 演示生成工具，可在夸克应用与网页端一键生成 PPT",
+              "icon": "/brand-icons/ppt-quark.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-a52bf8bd7013",
+              "hubId": "nav-a52bf8bd7013",
+              "title": "二狗PPT",
+              "href": "https://www.2dogppt.com/",
+              "description": "面向中式职场汇报的 AI PPT 工具，按量付费，用大模型生成贴合国内汇报习惯的演示",
+              "icon": "/brand-icons/2dogppt.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-f0b4ca4288c6",
+              "hubId": "nav-f0b4ca4288c6",
+              "title": "iSlide AIPPT",
+              "href": "https://www.islide.cc/",
+              "description": "iSlide 的 AI 生成入口，一键把大纲变成设计好的 PPT，背靠其庞大的模板与素材",
+              "icon": "/brand-icons/islide.png",
+              "enabled": true,
+              "tags": [
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-71896a37d382",
+              "hubId": "nav-71896a37d382",
+              "title": "AiPPT",
+              "href": "https://www.aippt.cn/",
+              "description": "中文 AI PPT 生成工具，主题或文档生成演示稿",
+              "icon": "/brand-icons/aippt.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "AI演示"
+              ]
+            },
+            {
+              "id": "nav-b3d9070ad41e",
+              "hubId": "nav-b3d9070ad41e",
+              "title": "讯飞智文",
+              "href": "https://zhiwen.xfyun.cn/",
+              "description": "科大讯飞的 AI 写作与演示工具，可一键生成 PPT 和 Word 文档",
+              "icon": "/brand-icons/zhiwen-xfyun.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-d01ffca4c5de",
+              "hubId": "nav-d01ffca4c5de",
+              "title": "Presentations.AI",
+              "href": "https://www.presentations.ai/",
+              "description": "面向企业的 AI 演示生成平台，支持原生 PPTX 导出与品牌模板定制",
+              "icon": "/brand-icons/presentations.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-acde1fc3ae53",
+              "hubId": "nav-acde1fc3ae53",
+              "title": "Decktopus AI",
+              "href": "https://www.decktopus.com/",
+              "description": "在线 AI 演示文稿生成器，输入主题即可生成带排版与图片的幻灯片并可在线分享",
+              "icon": "/brand-icons/decktopus.png",
+              "enabled": true,
+              "tags": [
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-98feb90a0add",
+              "hubId": "nav-98feb90a0add",
+              "title": "美图AI PPT",
+              "href": "https://www.designkit.cn/ppt",
+              "description": "美图设计室的 AI 演示生成工具，输入主题即可生成带设计感的 PPT",
+              "icon": "/brand-icons/designkit-2.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-173dc68e9998",
+              "hubId": "nav-173dc68e9998",
+              "title": "笔格AIPPT",
+              "href": "https://bigppt.cn/",
+              "description": "135 编辑器团队的 AI PPT 生成工具，可一键生成演示并支持智能排版",
+              "icon": "/brand-icons/bigppt.png",
+              "enabled": true,
+              "tags": [
+                "免费使用",
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-cb1a3f227664",
+              "hubId": "nav-cb1a3f227664",
+              "title": "ChatPPT",
+              "href": "https://www.chat-ppt.com/",
+              "description": "用对话方式生成并美化 PPT 的工具，支持一键排版与配图，适合职场汇报",
+              "icon": "/brand-icons/chat-ppt.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-6a1f0e0faede",
+              "hubId": "nav-6a1f0e0faede",
+              "title": "博思AIPPT",
+              "href": "https://pptgo.cn/",
+              "description": "博思云创的一键生成 PPT 工具，可把文档与大纲转成可编辑的演示文稿",
+              "icon": "/brand-icons/pptgo.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-cd6815c779f1",
+              "hubId": "nav-cd6815c779f1",
+              "title": "Chronicle",
+              "href": "https://chroniclehq.com/",
+              "description": "主打高颜值设计感的在线演示文稿工具，面向创业团队做路演与产品演示",
+              "icon": "/brand-icons/chroniclehq.png",
+              "enabled": true,
+              "tags": [
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-9d84aae90fc1",
+              "hubId": "nav-9d84aae90fc1",
+              "title": "Powerpresent AI",
+              "href": "https://www.powerpresent.ai/",
+              "description": "AI 演示文稿生成工具，可导出真正可编辑的 PPTX 文件，按量付费",
+              "icon": "/brand-icons/powerpresent.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-2bc5c4271728",
+              "hubId": "nav-2bc5c4271728",
+              "title": "一点PPT",
+              "href": "https://1dppt.com/",
+              "description": "一句话生成 PPT 的国产工具，自动完成排版与配图，适合快速出汇报稿",
+              "icon": "/brand-icons/1dppt.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-5e48a9566917",
+              "hubId": "nav-5e48a9566917",
+              "title": "SlidesAI",
+              "href": "https://www.slidesai.io/zh",
+              "description": "把文本快速转成幻灯片的工具，带 AI 智能体生成与多语言支持",
+              "icon": "/brand-icons/slidesai.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-e83f6d7f1ebe",
+              "hubId": "nav-e83f6d7f1ebe",
+              "title": "auxi",
+              "href": "https://www.auxi.ai/",
+              "description": "PowerPoint 的 AI 插件，内置智能体可自动排版、改图与统一演示风格",
+              "icon": "/brand-icons/auxi.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-7de4326305ef",
+              "hubId": "nav-7de4326305ef",
+              "title": "咔片PPT",
+              "href": "https://www.cappt.cc/",
+              "description": "AI PPT 制作与美化工具，自动完成排版设计，适合日常汇报快速成稿",
+              "icon": "/brand-icons/cappt.png",
+              "enabled": true,
+              "tags": [
+                "免费使用",
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-1690fff3a4d8",
+              "hubId": "nav-1690fff3a4d8",
+              "title": "轻竹办公",
+              "href": "https://www.miaopian.cn/",
+              "description": "现以秒篇AIPPT 运营的 AI 演示工具，在线生成并设计 PPT，适合快速出稿",
+              "icon": "/brand-icons/miaopian.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-a7f0bc0e7cdc",
+              "hubId": "nav-a7f0bc0e7cdc",
+              "title": "GAIPPT",
+              "href": "https://www.gaippt.com/",
+              "description": "国产 AI PPT 工具，侧重智能排版美化，把已有内容快速整理成规整的演示页",
+              "icon": "/brand-icons/gaippt.png",
+              "enabled": true,
+              "tags": [
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-787ad5ede9eb",
+              "hubId": "nav-787ad5ede9eb",
+              "title": "MindShow",
+              "href": "https://www.mindshow.vip/",
+              "description": "输入内容后自动生成演示文稿的工具，支持深度合成排版与多风格模板",
+              "enabled": true,
+              "tags": [
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-8703aa43318a",
+              "hubId": "nav-8703aa43318a",
+              "title": "VoxDeck",
+              "href": "https://www.voxdeck.ai/",
+              "description": "AI 演示生成工具，带 3D 图表与动态封面，适合做有视觉冲击力的汇报",
+              "icon": "/brand-icons/voxdeck.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-807eb50e52fa",
+              "hubId": "nav-807eb50e52fa",
+              "title": "课灵 PPT",
+              "href": "https://classppt.cn/",
+              "description": "面向教师的 AI 课件生成工具，输入课题即可生成教学 PPT 课件",
+              "icon": "/brand-icons/classppt.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-3f41989e24ec",
+              "hubId": "nav-3f41989e24ec",
+              "title": "NarraLand",
+              "href": "https://www.narraland.com/",
+              "description": "AI 演示内容创作平台，可生成带叙事结构的视觉化演示页，适合汇报与路演",
+              "icon": "/brand-icons/narraland.png",
+              "enabled": true,
+              "tags": [
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-6dcdd6b98e9f",
+              "hubId": "nav-6dcdd6b98e9f",
+              "title": "Pi智能PPT",
+              "href": "https://pi.deepvinci.tech/",
+              "description": "一键生成 PPT 的国产工具，提供模板与智能排版，适合快速出稿",
+              "icon": "/brand-icons/pi-deepvinci.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-2095b49e2c84",
+              "hubId": "nav-2095b49e2c84",
+              "title": "文多多AiPPT",
+              "href": "https://docmee.cn/zh",
+              "description": "一键生成带配图 PPT 的工具，提供开放平台接口，适合批量生成演示",
+              "icon": "/brand-icons/docmee.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-113b37342352",
+              "hubId": "nav-113b37342352",
+              "title": "秒出PPT",
+              "href": "https://10sppt.com/pptx/",
+              "description": "快速生成 PPT 的辅助编辑工具，生成后可继续在线调整版式与内容",
+              "icon": "/brand-icons/10sppt.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-eb13f9852b6c",
+              "hubId": "nav-eb13f9852b6c",
+              "title": "ChatBA",
+              "href": "https://www.chatba.com/",
+              "description": "通过对话生成演示文稿的 AI 幻灯片工具，可导出 PDF 与 PPTX 继续编辑",
+              "icon": "/brand-icons/chatba.png",
+              "enabled": true,
+              "tags": [
+                "PDF工具"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -13569,20 +13313,6 @@
                 "Go",
                 "微服务"
               ]
-            },
-            {
-              "id": "nav-8589adf0fa18",
-              "hubId": "nav-8589adf0fa18",
-              "title": "Drizzle ORM",
-              "href": "https://orm.drizzle.team",
-              "description": "现代轻量、无头、零运行时开销的 100% 类型安全 TypeScript SQL ORM",
-              "icon": "https://orm.drizzle.team/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "typescript",
-                "orm"
-              ]
             }
           ]
         },
@@ -13945,6 +13675,187 @@
               "tags": [
                 "开源",
                 "监控"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-seo-and-growth",
+          "title": "SEO 与增长",
+          "description": "关键词、收录诊断与转化实验",
+          "parentId": "reg-backend-and-cloud",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-fca2e30e2335",
+              "hubId": "nav-fca2e30e2335",
+              "title": "SurferSEO",
+              "href": "https://surfer.ai/",
+              "description": "SEO内容优化、大纲写作",
+              "icon": "/brand-icons/surfer.png",
+              "enabled": true,
+              "tags": [
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-4e0d2feb580e",
+              "hubId": "nav-4e0d2feb580e",
+              "title": "5118 SEO优化精灵",
+              "href": "https://www.5118.com/",
+              "description": "SEO文章生成、搜索引擎优化",
+              "icon": "/brand-icons/5118.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-4ab3e561edef",
+              "hubId": "nav-4ab3e561edef",
+              "title": "SheepGeo",
+              "href": "https://sheepgeo.com/",
+              "description": "用 AI 检索与归纳信息的搜索问答工具，生成式引擎优化分析平台",
+              "icon": "/brand-icons/sheepgeo.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "AI搜索"
+              ]
+            },
+            {
+              "id": "nav-b5e9033b6133",
+              "hubId": "nav-b5e9033b6133",
+              "title": "MaxAEO",
+              "href": "https://maxaeo.com/",
+              "description": "用 AI 检索与归纳信息的搜索问答工具，搜索可见度监测优化",
+              "icon": "/brand-icons/maxaeo.png",
+              "enabled": true,
+              "tags": [
+                "AI搜索"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-database-operations",
+          "title": "数据库运维",
+          "description": "迁移工具、性能诊断与备份恢复",
+          "parentId": "reg-backend-and-cloud",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-8589adf0fa18",
+              "hubId": "nav-8589adf0fa18",
+              "title": "Drizzle ORM",
+              "href": "https://orm.drizzle.team",
+              "description": "现代轻量、无头、零运行时开销的 100% 类型安全 TypeScript SQL ORM",
+              "icon": "https://orm.drizzle.team/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "typescript",
+                "orm"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-data-visualization",
+          "title": "数据可视化",
+          "description": "图表库、可视化叙事与图形语法",
+          "parentId": "reg-backend-and-cloud",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-5da4725cc3e4",
+              "hubId": "nav-5da4725cc3e4",
+              "title": "marmos",
+              "href": "https://beacon.qq.com/",
+              "description": "腾讯的 AI 数据分析平台，用自然语言查询数据并生成图表与看板",
+              "icon": "/brand-icons/beacon-qq.png",
+              "enabled": true,
+              "tags": [
+                "在线文档"
+              ]
+            },
+            {
+              "id": "nav-8c8e840e1908",
+              "hubId": "nav-8c8e840e1908",
+              "title": "爱图表",
+              "href": "https://aitubiao.com/",
+              "description": "数据可视化工具，上传 Excel 或粘贴数据后自动推荐合适的图表类型",
+              "icon": "/brand-icons/aitubiao.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "在线文档"
+              ]
+            },
+            {
+              "id": "nav-639779ef7a7c",
+              "hubId": "nav-639779ef7a7c",
+              "title": "北极九章",
+              "href": "https://datarc.cn/",
+              "description": "企业级对话式数据分析平台，用自然语言查询企业数据并生成洞察，支持私有化部署",
+              "icon": "/brand-icons/datarc.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "在线文档"
+              ]
+            },
+            {
+              "id": "nav-69f1eca3a156",
+              "hubId": "nav-69f1eca3a156",
+              "title": "可赞AI",
+              "href": "https://kezign.cn/",
+              "description": "把文字转成图表、卡片与导图的 AI 可视化工具，适合做汇报配图",
+              "icon": "/brand-icons/kezign.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "在线文档"
+              ]
+            },
+            {
+              "id": "nav-8f62ae8d5ec8",
+              "hubId": "nav-8f62ae8d5ec8",
+              "title": "AiBiao",
+              "href": "https://www.aibiao.com/",
+              "description": "把文字描述直接变成数据图表的工具，可插入 PPT 使用，适合快速做汇报配图",
+              "icon": "/brand-icons/aibiao.png",
+              "enabled": true,
+              "tags": [
+                "在线文档"
+              ]
+            },
+            {
+              "id": "nav-3926c055e693",
+              "hubId": "nav-3926c055e693",
+              "title": "轻云图",
+              "href": "https://cloud.yoo-ai.com/",
+              "description": "AI 文字云工具，可把文本转成 2D 与 3D 词云图并导出多种格式",
+              "icon": "/brand-icons/cloud-yoo-ai.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "在线文档"
+              ]
+            },
+            {
+              "id": "nav-afd407eb78e2",
+              "hubId": "nav-afd407eb78e2",
+              "title": "察言观数AskTable",
+              "href": "https://www.asktable.com/zh-CN",
+              "description": "企业级数据智能体平台，带语义层与权限治理，可对话分析企业数据",
+              "icon": "/brand-icons/asktable.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "在线文档"
               ]
             }
           ]
@@ -14857,6 +14768,165 @@
               ]
             }
           ]
+        },
+        {
+          "id": "reg-low-code-builder",
+          "title": "低代码搭建",
+          "description": "低代码平台、内部工具与可视化建站",
+          "parentId": "reg-frontend-development",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-5af924d0424b",
+              "hubId": "nav-5af924d0424b",
+              "title": "万小智",
+              "href": "https://wanxiaozhi.aliyun.com/",
+              "description": "阿里云的企业 AI 建站平台，可智能生成企业网站与应用",
+              "icon": "/brand-icons/wanxiaozhi-aliyun.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-7c6382bf6090",
+              "hubId": "nav-7c6382bf6090",
+              "title": "BASE44",
+              "href": "https://base44.com/",
+              "description": "Wix 旗下的零代码 AI 应用构建平台，用对话即可生成完整应用",
+              "icon": "/brand-icons/base44.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-2b0403276463",
+              "hubId": "nav-2b0403276463",
+              "title": "秒哒",
+              "href": "https://www.miaoda.cn/",
+              "description": "百度的无代码应用开发平台，用对话即可生成业务应用",
+              "icon": "/brand-icons/miaoda.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-eb6163fff367",
+              "hubId": "nav-eb6163fff367",
+              "title": "CREAO",
+              "href": "https://creao.ai/",
+              "description": "零代码 AI 应用开发平台，内置智能体可快速搭建业务应用",
+              "icon": "/brand-icons/creao.png",
+              "enabled": true,
+              "tags": [
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-37073f34aad1",
+              "hubId": "nav-37073f34aad1",
+              "title": "Whacka",
+              "href": "https://whacka.app/",
+              "description": "移动端无代码开发工具，可快速搭建手机应用",
+              "icon": "/brand-icons/whacka.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-9c5784a6394f",
+              "hubId": "nav-9c5784a6394f",
+              "title": "Trickle AI",
+              "href": "https://trickle.so/",
+              "description": "无代码 AI 应用与网站构建平台，可快速生成交互式页面",
+              "icon": "/brand-icons/trickle.png",
+              "enabled": true,
+              "tags": [
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-163ea387f0b4",
+              "hubId": "nav-163ea387f0b4",
+              "title": "NoCode",
+              "href": "https://nocode.cn/",
+              "description": "美团的零代码应用开发平台，可快速搭建内部业务应用",
+              "icon": "/brand-icons/nocode.png",
+              "enabled": true,
+              "tags": [
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-49e440c47d16",
+              "hubId": "nav-49e440c47d16",
+              "title": "Wron",
+              "href": "https://www.wron.ai/",
+              "description": "无代码应用开发平台，可快速搭建并发布 Web 应用",
+              "icon": "/brand-icons/wron.png",
+              "enabled": true,
+              "tags": [
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-a15ceb13100f",
+              "hubId": "nav-a15ceb13100f",
+              "title": "Zion",
+              "href": "https://www.functorz.com/",
+              "description": "函子科技的全栈无代码平台，可搭建应用的前后端与数据库",
+              "icon": "/brand-icons/functorz.png",
+              "enabled": true,
+              "tags": [
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-c2430ca333bd",
+              "hubId": "nav-c2430ca333bd",
+              "title": "QMuse",
+              "href": "https://www.qmusespace.com/",
+              "description": "蚂蚁集团的无代码应用生成工具，可快速搭建 AI 应用",
+              "icon": "/brand-icons/qmusespace.png",
+              "enabled": true,
+              "tags": [
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-0740e79f66c5",
+              "hubId": "nav-0740e79f66c5",
+              "title": "Hocoos",
+              "href": "https://hocoos.com/",
+              "description": "无代码 AI 建站工具，可快速生成网站并上线",
+              "icon": "/brand-icons/hocoos.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI编程"
+              ]
+            },
+            {
+              "id": "nav-157b5ebefb89",
+              "hubId": "nav-157b5ebefb89",
+              "title": "MarsX",
+              "href": "https://marsx.dev/",
+              "description": "无代码软件开发平台，可快速搭建应用后端与界面",
+              "icon": "/brand-icons/marsx.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "AI编程"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -14924,20 +14994,6 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "中文",
-                "在线设计"
-              ]
-            },
-            {
-              "id": "nav-b3e235e0b693",
-              "hubId": "nav-b3e235e0b693",
-              "title": "包图网AI素材库",
-              "href": "https://ibaotu.com/",
-              "description": "是AI设计工具，可辅助完成海报、品牌或界面等视觉设计工作",
-              "icon": "/brand-icons/ibaotu.png",
-              "enabled": true,
-              "tags": [
-                "免费使用",
                 "中文",
                 "在线设计"
               ]
@@ -15107,19 +15163,6 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "在线设计"
-              ]
-            },
-            {
-              "id": "nav-fac15e54bd92",
-              "hubId": "nav-fac15e54bd92",
-              "title": "Eva Design System",
-              "href": "https://eva.design/",
-              "description": "用AI简化平面设计流程，非专业用户也能快速出图",
-              "icon": "/brand-icons/eva.png",
-              "enabled": true,
-              "tags": [
-                "开源",
                 "在线设计"
               ]
             },
@@ -15356,19 +15399,6 @@
                 "开源",
                 "图标",
                 "素材"
-              ]
-            },
-            {
-              "id": "nav-6649c4e5e1b6",
-              "hubId": "nav-6649c4e5e1b6",
-              "title": "Creative Market",
-              "href": "https://creativemarket.com",
-              "description": "设计师数字资源交易平台",
-              "icon": "https://creativemarket.com/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "资源",
-                "交易"
               ]
             },
             {
@@ -16160,6 +16190,83 @@
               ]
             }
           ]
+        },
+        {
+          "id": "reg-design-systems",
+          "title": "设计系统与规范",
+          "description": "设计系统、组件规范与印刷标准",
+          "parentId": "reg-design-and-creative",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-fac15e54bd92",
+              "hubId": "nav-fac15e54bd92",
+              "title": "Eva Design System",
+              "href": "https://eva.design/",
+              "description": "用AI简化平面设计流程，非专业用户也能快速出图",
+              "icon": "/brand-icons/eva.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "在线设计"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-ui-assets",
+          "title": "UI 资源素材",
+          "description": "界面套件、模型与插件素材",
+          "parentId": "reg-design-and-creative",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-6649c4e5e1b6",
+              "hubId": "nav-6649c4e5e1b6",
+              "title": "Creative Market",
+              "href": "https://creativemarket.com",
+              "description": "设计师数字资源交易平台",
+              "icon": "https://creativemarket.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "资源",
+                "交易"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-brand-and-identity",
+          "title": "品牌与 VI",
+          "description": "品牌规范、Logo 与视觉识别素材",
+          "parentId": "reg-design-and-creative",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-d90cd8e42aae",
+              "hubId": "nav-d90cd8e42aae",
+              "title": "Looka",
+              "href": "https://looka.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "enabled": true,
+              "tags": [
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-041cd6216ae9",
+              "hubId": "nav-041cd6216ae9",
+              "title": "Logoai",
+              "href": "https://www.logoai.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/logoai.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "社媒运营"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -16274,18 +16381,6 @@
               ]
             },
             {
-              "id": "nav-5da4725cc3e4",
-              "hubId": "nav-5da4725cc3e4",
-              "title": "marmos",
-              "href": "https://beacon.qq.com/",
-              "description": "腾讯的 AI 数据分析平台，用自然语言查询数据并生成图表与看板",
-              "icon": "/brand-icons/beacon-qq.png",
-              "enabled": true,
-              "tags": [
-                "在线文档"
-              ]
-            },
-            {
               "id": "nav-878ab62a920c",
               "hubId": "nav-878ab62a920c",
               "title": "表答",
@@ -16359,20 +16454,6 @@
               "icon": "/brand-icons/rossum.png",
               "enabled": true,
               "tags": [
-                "在线文档"
-              ]
-            },
-            {
-              "id": "nav-f777973f1252",
-              "hubId": "nav-f777973f1252",
-              "title": "腾讯问卷",
-              "href": "https://wj.qq.com/",
-              "description": "腾讯的在线问卷平台，带 AI 生成问卷功能，适合调研与信息收集",
-              "icon": "/brand-icons/wj-qq.png",
-              "enabled": true,
-              "tags": [
-                "免费使用",
-                "中文",
                 "在线文档"
               ]
             },
@@ -16591,19 +16672,6 @@
               ]
             },
             {
-              "id": "nav-8c8e840e1908",
-              "hubId": "nav-8c8e840e1908",
-              "title": "爱图表",
-              "href": "https://aitubiao.com/",
-              "description": "数据可视化工具，上传 Excel 或粘贴数据后自动推荐合适的图表类型",
-              "icon": "/brand-icons/aitubiao.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "在线文档"
-              ]
-            },
-            {
               "id": "nav-6cfb5d3b14d5",
               "hubId": "nav-6cfb5d3b14d5",
               "title": "Cubox",
@@ -16613,33 +16681,6 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "在线文档"
-              ]
-            },
-            {
-              "id": "nav-639779ef7a7c",
-              "hubId": "nav-639779ef7a7c",
-              "title": "北极九章",
-              "href": "https://datarc.cn/",
-              "description": "企业级对话式数据分析平台，用自然语言查询企业数据并生成洞察，支持私有化部署",
-              "icon": "/brand-icons/datarc.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "在线文档"
-              ]
-            },
-            {
-              "id": "nav-69f1eca3a156",
-              "hubId": "nav-69f1eca3a156",
-              "title": "可赞AI",
-              "href": "https://kezign.cn/",
-              "description": "把文字转成图表、卡片与导图的 AI 可视化工具，适合做汇报配图",
-              "icon": "/brand-icons/kezign.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "中文",
                 "在线文档"
               ]
             },
@@ -16670,31 +16711,6 @@
               ]
             },
             {
-              "id": "nav-8f62ae8d5ec8",
-              "hubId": "nav-8f62ae8d5ec8",
-              "title": "AiBiao",
-              "href": "https://www.aibiao.com/",
-              "description": "把文字描述直接变成数据图表的工具，可插入 PPT 使用，适合快速做汇报配图",
-              "icon": "/brand-icons/aibiao.png",
-              "enabled": true,
-              "tags": [
-                "在线文档"
-              ]
-            },
-            {
-              "id": "nav-3926c055e693",
-              "hubId": "nav-3926c055e693",
-              "title": "轻云图",
-              "href": "https://cloud.yoo-ai.com/",
-              "description": "AI 文字云工具，可把文本转成 2D 与 3D 词云图并导出多种格式",
-              "icon": "/brand-icons/cloud-yoo-ai.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "在线文档"
-              ]
-            },
-            {
               "id": "nav-1403dd5a9da2",
               "hubId": "nav-1403dd5a9da2",
               "title": "ChatSPSS",
@@ -16714,19 +16730,6 @@
               "description": "AI 办公助手，可处理文档、演示与表格数据并生成分析结果",
               "enabled": true,
               "tags": [
-                "在线文档"
-              ]
-            },
-            {
-              "id": "nav-afd407eb78e2",
-              "hubId": "nav-afd407eb78e2",
-              "title": "察言观数AskTable",
-              "href": "https://www.asktable.com/zh-CN",
-              "description": "企业级数据智能体平台，带语义层与权限治理，可对话分析企业数据",
-              "icon": "/brand-icons/asktable.png",
-              "enabled": true,
-              "tags": [
-                "中文",
                 "在线文档"
               ]
             },
@@ -17404,18 +17407,6 @@
               ]
             },
             {
-              "id": "nav-eb13f9852b6c",
-              "hubId": "nav-eb13f9852b6c",
-              "title": "ChatBA",
-              "href": "https://www.chatba.com/",
-              "description": "通过对话生成演示文稿的 AI 幻灯片工具，可导出 PDF 与 PPTX 继续编辑",
-              "icon": "/brand-icons/chatba.png",
-              "enabled": true,
-              "tags": [
-                "PDF工具"
-              ]
-            },
-            {
               "id": "nav-58c37d60755f",
               "hubId": "nav-58c37d60755f",
               "title": "AmyMind",
@@ -17485,18 +17476,6 @@
               "href": "https://kukuai.cn/",
               "description": "百度文库与网盘推出的知识智能体，可基于个人文档问答、写作与做 PPT",
               "icon": "/brand-icons/kukuai.png",
-              "enabled": true,
-              "tags": [
-                "中文"
-              ]
-            },
-            {
-              "id": "nav-fc49501310d0",
-              "hubId": "nav-fc49501310d0",
-              "title": "网易UU远程",
-              "href": "https://uuyc.163.com/",
-              "description": "网易的免费远程控制软件，支持多平台远控与文件传输",
-              "icon": "/brand-icons/uuyc-163.png",
               "enabled": true,
               "tags": [
                 "中文"
@@ -17644,6 +17623,84 @@
                 "免费额度",
                 "中文",
                 "办公软件"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-desktop-utilities",
+          "title": "桌面实用工具",
+          "description": "系统工具、启动器与硬件检测",
+          "parentId": "reg-office-productivity",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-35c40dd7c18c",
+              "hubId": "nav-35c40dd7c18c",
+              "title": "ToDesk AI",
+              "href": "https://www.todesk.com/",
+              "description": "桌面端智能助手远程操控，AI 智能体与自动化工具，任务执行与流程编排",
+              "icon": "/brand-icons/todesk.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-fc49501310d0",
+              "hubId": "nav-fc49501310d0",
+              "title": "网易UU远程",
+              "href": "https://uuyc.163.com/",
+              "description": "网易的免费远程控制软件，支持多平台远控与文件传输",
+              "icon": "/brand-icons/uuyc-163.png",
+              "enabled": true,
+              "tags": [
+                "中文"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ad8b19bc-b009-403b-9076-867941db8163",
+          "title": "CRM 与企业管理",
+          "description": "CRM、ERP 与企业客户管理平台",
+          "parentId": "reg-office-productivity",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-a3779d8764f4",
+              "hubId": "nav-a3779d8764f4",
+              "title": "Lightfield",
+              "href": "https://lightfield.com/",
+              "description": "AI 原生 CRM，用智能体自动记录客户互动并推进销售流程",
+              "icon": "/brand-icons/lightfield.png",
+              "enabled": true,
+              "tags": [
+                "智能体"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-forms-and-surveys",
+          "title": "表单与问卷",
+          "description": "表单、问卷与投票收集工具",
+          "parentId": "reg-office-productivity",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-f777973f1252",
+              "hubId": "nav-f777973f1252",
+              "title": "腾讯问卷",
+              "href": "https://wj.qq.com/",
+              "description": "腾讯的在线问卷平台，带 AI 生成问卷功能，适合调研与信息收集",
+              "icon": "/brand-icons/wj-qq.png",
+              "enabled": true,
+              "tags": [
+                "免费使用",
+                "中文",
+                "在线文档"
               ]
             }
           ]
@@ -18093,18 +18150,6 @@
                 "免费额度",
                 "中文",
                 "在线课程"
-              ]
-            },
-            {
-              "id": "nav-97f7949421e9",
-              "hubId": "nav-97f7949421e9",
-              "title": "Trancy",
-              "href": "https://www.trancy.org/",
-              "description": "提供在线课程与学习服务的站点，语言学习工具",
-              "icon": "/brand-icons/trancy.png",
-              "enabled": true,
-              "tags": [
-                "免费额度"
               ]
             },
             {
@@ -19151,6 +19196,27 @@
               ]
             }
           ]
+        },
+        {
+          "id": "reg-language-learning",
+          "title": "语言学习",
+          "description": "外语课程、练习与语言社区",
+          "parentId": "reg-learning-growth",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-97f7949421e9",
+              "hubId": "nav-97f7949421e9",
+              "title": "Trancy",
+              "href": "https://www.trancy.org/",
+              "description": "提供在线课程与学习服务的站点，语言学习工具",
+              "icon": "/brand-icons/trancy.png",
+              "enabled": true,
+              "tags": [
+                "免费额度"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19781,6 +19847,28 @@
               ]
             }
           ]
+        },
+        {
+          "id": "reg-freelance",
+          "title": "自由职业",
+          "description": "接单平台、副业与自由职业者服务",
+          "parentId": "reg-jobs-and-career",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-3bf634254177",
+              "hubId": "nav-3bf634254177",
+              "title": "特赞",
+              "href": "https://www.tezign.com/",
+              "description": "企业级智能体公司，AI 智能体与自动化工具，任务执行与流程编排",
+              "icon": "/brand-icons/tezign.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "智能体"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -20271,6 +20359,28 @@
               ]
             }
           ]
+        },
+        {
+          "id": "reg-engines-and-tools",
+          "title": "引擎与工具",
+          "description": "游戏引擎、中间件与开发工具",
+          "parentId": "reg-entertainment",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-5ae9f5929e3b",
+              "hubId": "nav-5ae9f5929e3b",
+              "title": "Wanaka Studio",
+              "href": "https://wanaka.app/",
+              "description": "AI 原生游戏引擎，可生成并编辑互动游戏内容",
+              "icon": "/brand-icons/wanaka.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "智能体"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -20315,43 +20425,6 @@
               ]
             },
             {
-              "id": "nav-a12c1671260b",
-              "hubId": "nav-a12c1671260b",
-              "title": "酷家乐AI",
-              "href": "https://www.kujiale.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/kujiale.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "中文",
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-d90cd8e42aae",
-              "hubId": "nav-d90cd8e42aae",
-              "title": "Looka",
-              "href": "https://looka.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "enabled": true,
-              "tags": [
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-20a90964a4dd",
-              "hubId": "nav-20a90964a4dd",
-              "title": "Framer AI",
-              "href": "https://www.framer.com/ai/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/framer-3.png",
-              "enabled": true,
-              "tags": [
-                "社媒运营"
-              ]
-            },
-            {
               "id": "nav-a8e7b5ce71be",
               "hubId": "nav-a8e7b5ce71be",
               "title": "妙呀",
@@ -20385,19 +20458,6 @@
               "icon": "/brand-icons/poly.png",
               "enabled": true,
               "tags": [
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-041cd6216ae9",
-              "hubId": "nav-041cd6216ae9",
-              "title": "Logoai",
-              "href": "https://www.logoai.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/logoai.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
                 "社媒运营"
               ]
             },
@@ -20497,18 +20557,6 @@
               "href": "https://illustroke.com/",
               "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
               "icon": "/brand-icons/illustroke.png",
-              "enabled": true,
-              "tags": [
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-ed8b89ac51b4",
-              "hubId": "nav-ed8b89ac51b4",
-              "title": "Wegic",
-              "href": "https://wegic.ai/zh-cn",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/wegic.png",
               "enabled": true,
               "tags": [
                 "社媒运营"
@@ -20665,19 +20713,6 @@
               ]
             },
             {
-              "id": "nav-7f2520fea04b",
-              "hubId": "nav-7f2520fea04b",
-              "title": "新榜",
-              "href": "https://www.newrank.cn/",
-              "description": "新媒体数据服务平台，在线工具与服务入口",
-              "icon": "/brand-icons/newrank.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "自媒体运营"
-              ]
-            },
-            {
               "id": "nav-f1de59978956",
               "hubId": "nav-f1de59978956",
               "title": "百家号",
@@ -20784,6 +20819,145 @@
                 "免费额度",
                 "中文",
                 "排版"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-private-community",
+          "title": "私域与社群",
+          "description": "社群运营、会员与私域工具",
+          "parentId": "reg-content-creation",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-8706ff8f3713",
+              "hubId": "nav-8706ff8f3713",
+              "title": "微信公众平台",
+              "href": "https://mp.weixin.qq.com/",
+              "description": "内容创作服务平台、腾讯，AI 写作与办公工具，文案生成与内容处理",
+              "icon": "/brand-icons/mp-weixin.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-content-assets",
+          "title": "素材与模板",
+          "description": "模板市场、商用音乐与音效素材",
+          "parentId": "reg-content-creation",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-430fe65d8a71",
+              "hubId": "nav-430fe65d8a71",
+              "title": "熊猫办公",
+              "href": "https://www.tukuppt.com/",
+              "description": "办公模板资源平台，提供 PPT、Word、Excel 模板与 AI 写作生成工具",
+              "icon": "/brand-icons/tukuppt.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI写作"
+              ]
+            },
+            {
+              "id": "nav-b3e235e0b693",
+              "hubId": "nav-b3e235e0b693",
+              "title": "包图网AI素材库",
+              "href": "https://ibaotu.com/",
+              "description": "是AI设计工具，可辅助完成海报、品牌或界面等视觉设计工作",
+              "icon": "/brand-icons/ibaotu.png",
+              "enabled": true,
+              "tags": [
+                "免费使用",
+                "中文",
+                "在线设计"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-landing-page-builder",
+          "title": "落地页搭建",
+          "description": "建站工具、活动页与表单落地",
+          "parentId": "reg-content-creation",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-20a90964a4dd",
+              "hubId": "nav-20a90964a4dd",
+              "title": "Framer AI",
+              "href": "https://www.framer.com/ai/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/framer-3.png",
+              "enabled": true,
+              "tags": [
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-ed8b89ac51b4",
+              "hubId": "nav-ed8b89ac51b4",
+              "title": "Wegic",
+              "href": "https://wegic.ai/zh-cn",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/wegic.png",
+              "enabled": true,
+              "tags": [
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-0f09f2f11a60",
+              "hubId": "nav-0f09f2f11a60",
+              "title": "Webflow",
+              "href": "https://webflow.com/",
+              "description": "可视化建站平台，设计与开发一体的网站构建",
+              "icon": "/brand-icons/webflow.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "建站"
+              ]
+            },
+            {
+              "id": "nav-c5460fc4b118",
+              "hubId": "nav-c5460fc4b118",
+              "title": "Framer",
+              "href": "https://www.framer.com/",
+              "description": "AI 建站与设计发布平台，视觉化搭建营销网站",
+              "icon": "/brand-icons/framer-2.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "建站"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-trend-topics",
+          "title": "选题与热点数据",
+          "description": "热点榜单、舆情与竞品数据",
+          "parentId": "reg-content-creation",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-7f2520fea04b",
+              "hubId": "nav-7f2520fea04b",
+              "title": "新榜",
+              "href": "https://www.newrank.cn/",
+              "description": "新媒体数据服务平台，在线工具与服务入口",
+              "icon": "/brand-icons/newrank.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "自媒体运营"
               ]
             }
           ]
@@ -21257,32 +21431,6 @@
               "enabled": true,
               "tags": [
                 "独立站",
-                "建站"
-              ]
-            },
-            {
-              "id": "nav-0f09f2f11a60",
-              "hubId": "nav-0f09f2f11a60",
-              "title": "Webflow",
-              "href": "https://webflow.com/",
-              "description": "可视化建站平台，设计与开发一体的网站构建",
-              "icon": "/brand-icons/webflow.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "建站"
-              ]
-            },
-            {
-              "id": "nav-c5460fc4b118",
-              "hubId": "nav-c5460fc4b118",
-              "title": "Framer",
-              "href": "https://www.framer.com/",
-              "description": "AI 建站与设计发布平台，视觉化搭建营销网站",
-              "icon": "/brand-icons/framer-2.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
                 "建站"
               ]
             }
@@ -21948,6 +22096,29 @@
                 "免费",
                 "中文",
                 "医疗"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-digital-and-home",
+          "title": "数码与家居",
+          "description": "数码家电、家居百货与装修服务",
+          "parentId": "reg-consumer-life",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-a12c1671260b",
+              "hubId": "nav-a12c1671260b",
+              "title": "酷家乐AI",
+              "href": "https://www.kujiale.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/kujiale.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "社媒运营"
               ]
             }
           ]

@@ -19,6 +19,7 @@ import {
   type PluginSearchResult,
 } from "@navhub/store";
 import { indexItemFromManifest, indexPlugin } from "./index-plugin.ts";
+import { publicPlugin } from "./routes/plugin-presentation.ts";
 import type { AppContext } from "./context.ts";
 
 export interface PluginSearchOptions {
@@ -44,7 +45,12 @@ export type { PluginSearchItem, PluginSearchResult };
  * 而消费方（搜索面板、详情页相似区、MCP）全部只读 summary。
  */
 function toSearchItem(p: PluginRecord, score?: number | null): PluginSearchItem {
-  const item: PluginSearchItem = { ...p, summary: summarizePluginManifest(p.manifest) };
+  // 白名单序列化（2026-12-16 安全审计）：此前 `{...p}` 整行外发，reviewNote
+  // 原文/ownerIdentity/pending/rejected 快照随匿名搜索与相似接口泄漏。
+  const item = {
+    ...publicPlugin(p as unknown as Record<string, any>),
+    summary: summarizePluginManifest(p.manifest),
+  } as PluginSearchItem;
   if (p.kind === "site-pack") delete item.manifest;
   if (score !== undefined) item.score = score;
   return item;

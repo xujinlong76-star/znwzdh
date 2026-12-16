@@ -7,7 +7,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { CONTROLLED_RELATION_TYPES, RelationsUpdateInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
-import { badRequest, notFound, parseIntParam } from "./shared.ts";
+import { badRequest, notFound, parseIntParam, siteVisibleToCaller } from "./shared.ts";
 
 // 注册关系路由：关系类型、站点关系与关系图（读公开）
 export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -26,7 +26,7 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   app.get("/api/sites/:id/relations", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
-    if (!site) {
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
       return notFound(reply, "站点不存在");
     }
 
@@ -84,6 +84,10 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     const { id } = req.params as { id: string };
     const maxNeighbors = parseIntParam((req.query as Record<string, unknown>)?.maxNeighbors, 15, 1, 50);
 
+    const site = await ctx.repo.getSite(id);
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
+      return notFound(reply, "站点不存在");
+    }
     const graph = await ctx.repo.getSiteKnowledgeGraph(id, maxNeighbors);
     if (!graph) {
       return notFound(reply, "站点不存在");

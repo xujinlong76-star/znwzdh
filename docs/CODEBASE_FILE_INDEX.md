@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-16T07:30:40.267Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T08:59:01.624Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -138,7 +138,7 @@
 | `apps/api/src/candidate-probe.ts` | 442 |
 | `apps/api/src/category-align-data.json` | 13087 |
 | `apps/api/src/client-errors.ts` | 152 |
-| `apps/api/src/config.ts` | 944 |
+| `apps/api/src/config.ts` | 955 |
 | `apps/api/src/context.ts` | 271 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
@@ -218,7 +218,7 @@
 | `apps/api/src/outbound-budget.ts` | 104 |
 | `apps/api/src/plugin-audit.ts` | 427 |
 | `apps/api/src/plugin-seed-sync.ts` | 195 |
-| `apps/api/src/plugins-search.ts` | 267 |
+| `apps/api/src/plugins-search.ts` | 273 |
 | `apps/api/src/popularity-backfill-main.ts` | 135 |
 | `apps/api/src/popularity-data.json` | 46877 |
 | `apps/api/src/probe-cache.ts` | 65 |
@@ -237,7 +237,7 @@
 | `apps/api/src/routes/auth-better.ts` | 401 |
 | `apps/api/src/routes/backup.ts` | 1182 |
 | `apps/api/src/routes/categories.ts` | 366 |
-| `apps/api/src/routes/collections.ts` | 260 |
+| `apps/api/src/routes/collections.ts` | 263 |
 | `apps/api/src/routes/compare-share.ts` | 358 |
 | `apps/api/src/routes/compare-snapshots.ts` | 278 |
 | `apps/api/src/routes/compare.ts` | 112 |
@@ -272,19 +272,19 @@
 | `apps/api/src/routes/plugin-audit.ts` | 2048 |
 | `apps/api/src/routes/plugin-idempotency.ts` | 192 |
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
-| `apps/api/src/routes/plugin-presentation.ts` | 231 |
+| `apps/api/src/routes/plugin-presentation.ts` | 261 |
 | `apps/api/src/routes/plugins.ts` | 38 |
 | `apps/api/src/routes/plugins/p1-market-browse.ts` | 507 |
 | `apps/api/src/routes/plugins/p2-detail-and-tools.ts` | 429 |
-| `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 675 |
-| `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 839 |
+| `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 676 |
+| `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 842 |
 | `apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts` | 569 |
 | `apps/api/src/routes/plugins/plugin-job-status.ts` | 185 |
 | `apps/api/src/routes/profile.ts` | 120 |
 | `apps/api/src/routes/public-pages.ts` | 245 |
 | `apps/api/src/routes/rank.ts` | 185 |
 | `apps/api/src/routes/recipes.ts` | 1200 |
-| `apps/api/src/routes/relations.ts` | 94 |
+| `apps/api/src/routes/relations.ts` | 98 |
 | `apps/api/src/routes/scene-reviews.ts` | 49 |
 | `apps/api/src/routes/scenes.ts` | 232 |
 | `apps/api/src/routes/screenshots.ts` | 144 |
@@ -610,7 +610,7 @@
 | `apps/api/test/plugin-seed-sync-async.test.ts` | 196 |
 | `apps/api/test/plugin-slug-decode.test.ts` | 74 |
 | `apps/api/test/plugin-starred-filter.test.ts` | 125 |
-| `apps/api/test/plugin-status-gate-a1.test.ts` | 821 |
+| `apps/api/test/plugin-status-gate-a1.test.ts` | 824 |
 | `apps/api/test/plugin-status-gate-open-mode.test.ts` | 232 |
 | `apps/api/test/plugin-tap-sync-async.test.ts` | 337 |
 | `apps/api/test/plugin-url-health-jobs-b8.test.ts` | 349 |

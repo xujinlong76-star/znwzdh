@@ -8,6 +8,7 @@ import {
   runVersionedMigrations,
   BUILTIN_MIGRATIONS,
   computeMigrationChecksum,
+  verifyMigrationLedger,
   rollbackMigration,
   MIGRATION_ROLLBACKS,
   type RegisteredMigration,
@@ -754,6 +755,33 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     } finally {
       await fresh.close();
     }
+  });
+
+  it("PostgreSQL 台账同样拒绝仅格式匹配的伪造 16 位 hex", async () => {
+    const migration = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
+    const forged = "deadbeefcafebabe";
+    const fakePgDb = {
+      dialect: "pg",
+      pg: {
+        query: async (sql: string) => {
+          if (sql.startsWith("SELECT version, name, applied_at, checksum")) {
+            return {
+              rows: [{
+                version: migration.version,
+                name: migration.name,
+                applied_at: 0,
+                checksum: forged,
+              }],
+            };
+          }
+          return { rows: [] };
+        },
+      },
+    } as unknown as Db;
+    const mismatches = await verifyMigrationLedger(fakePgDb, [migration]);
+    expect(mismatches).toEqual([
+      expect.objectContaining({ version: migration.version, stored: forged }),
+    ]);
   });
 
   it("逐版本事务：一版失败不回滚已成功版本（F1-9）", async () => {

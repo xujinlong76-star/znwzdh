@@ -1,9 +1,10 @@
 name: One-time current-main file index generator
 
 on:
-  push:
+  pull_request:
     branches:
-      - automation/file-index-main-current-20261216
+      - main
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: write
@@ -14,20 +15,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout complete repository
+      - name: Checkout the exact current main tree
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: main
           persist-credentials: true
           fetch-depth: 0
       - name: Setup Node.js 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - name: Exclude this temporary helper from the target-tree inventory
-        run: git rm --cached --ignore-unmatch .github/workflows/one-time-file-index-current.yml automation/FILE_INDEX_CURRENT_TRIGGER.txt
-      - name: Run the repository's real generator
+      - name: Run the repository's real generator on main
         run: node scripts/gen-file-index.mjs
-      - name: Verify generated output against the full checkout
+      - name: Verify generated output on the same main checkout
         run: node scripts/gen-file-index.mjs --check
       - name: Publish generated index to an isolated repair branch
         id: publish
@@ -36,7 +36,6 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/generated-index"
           cp docs/CODEBASE_FILE_INDEX.md "$RUNNER_TEMP/generated-index/CODEBASE_FILE_INDEX.md"
-          git reset --hard HEAD
           git fetch origin main
           target_branch="fix/generated-file-index-current-main-${GITHUB_RUN_ID}"
           git switch --no-track -c "$target_branch" origin/main

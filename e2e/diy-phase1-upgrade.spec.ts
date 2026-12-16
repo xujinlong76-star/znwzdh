@@ -310,7 +310,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // 可抓源卡（grabbed=false 五轮耗尽，2026-12-13 本地 repeat 实证
     // 3/6 同此模式、CI 分片 2/4 本例 flaky 同面）。轮询等小网格对出现
     // 再选；30s 仍无才回落旧口径，断言面不变。
-    let pair = { src: 0, tgt: 1 }
+    let pair: { src: number; tgt: number; sourceContainerId: string; targetContainerId: string } | null = null
     await expect
       .poll(
         async () => {
@@ -319,9 +319,20 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
               (g) => g.querySelectorAll('[data-diy-draggable]').length,
             )
             for (let i = 0; i + 1 < counts.length; i += 1) {
-              if (counts[i] >= 3 && counts[i] <= 40 && counts[i + 1] >= 3 && counts[i + 1] <= 40) {
-                return { src: i, tgt: i + 1 }
+              if (counts[i] < 3 || counts[i] > 40 || counts[i + 1] < 3 || counts[i + 1] > 40) {
+                continue
               }
+              // 网格相邻不等于拖拽容器不同：同一 containerId 会被拖拽决策
+              // 识别为组内重排，卡片合法留在源组，导致本用例误报「跨分类移动失败」。
+              // 必须用实际 sortable data 的 containerId 验证跨容器，再选该组对。
+              const sourceId = document.querySelectorAll('[data-nav-grid]')[i]
+                ?.querySelector('[data-diy-draggable]')
+                ?.getAttribute('data-diy-container')
+              const targetId = document.querySelectorAll('[data-nav-grid]')[i + 1]
+                ?.querySelector('[data-diy-draggable]')
+                ?.getAttribute('data-diy-container')
+              if (!sourceId || !targetId || sourceId === targetId) continue
+              return { src: i, tgt: i + 1, sourceContainerId: sourceId, targetContainerId: targetId }
             }
             return null
           })
@@ -331,9 +342,12 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
         { timeout: 30_000 },
       )
       .toBe(true)
-      .catch(() => {})
-    const srcIdx = pair.src
-    const tgtIdx = pair.tgt
+    // 不允许超时后回退到 [0, 1]：首网格可能是 175 张卡的直属组，
+    // 与下一网格并不相邻；盲目回退会把拖拽距离拉长并让组内重排伪装成跨组失败。
+    expect(pair, '30 秒内未找到两个不同 sortable containerId 的相邻子分类网格').not.toBeNull()
+    const srcIdx = pair!.src
+    const tgtIdx = pair!.tgt
+    expect(pair!.sourceContainerId).not.toBe(pair!.targetContainerId)
     const sourceGrid = grids.nth(srcIdx)
     const targetGrid = grids.nth(tgtIdx)
     const sourceCards = sourceGrid.locator('[data-diy-draggable]')

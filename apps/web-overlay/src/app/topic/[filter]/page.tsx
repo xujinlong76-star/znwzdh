@@ -123,8 +123,11 @@ async function loadTopicSites(filter: string) {
   const def = findTopic(filter)
   if (!def) return null
   const [catalog, categories] = await Promise.all([
-    fetchPagedCatalog<HubSite>((offset, limit) =>
-      hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60, 8000),
+    // 显式钉住翻页上界（默认 10x1000；超过 1 万条让 truncated 如实暴露，不许无界翻页）
+    fetchPagedCatalog<HubSite>(
+      (offset, limit) =>
+        hubGet<HubSite[]>(`/api/sites?status=active&limit=${limit}&offset=${offset}`, 60, 8000),
+      { maxChunks: 10 },
     ),
     loadCategories(60),
   ])

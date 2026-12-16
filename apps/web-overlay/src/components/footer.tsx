@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCurrentYear } from '@/lib/use-current-year'
 import { useSiteViewModel } from '@/components/site-view-context'
+import { NewsletterSubscribe } from '@/components/newsletter-subscribe'
 import type { SiteConfig } from '@/types/site'
 
 interface FooterProps {
@@ -37,7 +38,7 @@ export function Footer({ siteInfo }: FooterProps) {
    * 现在统一 6rem(96px) 起、移动端 7rem(112px)，让版权行与链接永远高于浮坞。
    */
   return (
-    <footer className="border-t border-border/40 pt-8 bg-muted/10 mt-auto pb-[calc(7rem+env(safe-area-inset-bottom,0px))] min-[640px]:max-[1024px]:pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+    <footer className="border-t border-border/40 pt-8 bg-muted/10 mt-auto pb-[calc(10rem+env(safe-area-inset-bottom,0px))] min-[640px]:max-[1024px]:pb-[calc(8rem+env(safe-area-inset-bottom,0px))] lg:pb-[calc(8rem+env(safe-area-inset-bottom,0px))]">
       <div className="container flex flex-col items-center justify-between gap-4 md:flex-row px-4">
         {/* 2026-11-21 页脚链接改两组规整排布。
             原实现 17 个链接 + 16 个「·」分隔符全部塞进一个 flex-wrap，
@@ -104,6 +105,8 @@ export function Footer({ siteInfo }: FooterProps) {
           <p className="whitespace-nowrap text-center font-mono text-[11px] text-muted-foreground md:text-right">
             AI-Native Cognitive Navigation
           </p>
+          {/* 快讯订阅入口（分发种子）：双重确认，未确认不发送 */}
+          <NewsletterSubscribe />
           {/* 后台「页脚文案」：纯文本渲染，绝不 dangerouslySetInnerHTML */}
           {footerText && (
             <p className="max-w-[46rem] text-center text-xs leading-relaxed text-muted-foreground md:text-right">

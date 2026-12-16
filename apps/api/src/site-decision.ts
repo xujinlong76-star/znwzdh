@@ -12,10 +12,27 @@
  *  - 收藏量：favorites 表未删除行真实计数。
  *  - 健康与趋势：sites.health_* 即时状态 + health_checks 最近 30 次；
  *    历史不足 3 次趋势回 null（不造曲线）；从未巡检 ok 回 null。
+ *  - 核验诚实标注（战略轮次4）：巡检结果带新鲜度分级（7 天 SLA，
+ *    过期标 stale 不冒充当前状态）；价格档位是站内分面标注、无逐条
+ *    核验日期，verifiedAt 明示 null、basis 明示来源，不冒充已核验。
  *  - 截图：screenshotKey 原样透传（当前无采集写入，绝大多数为 null，
  *    前端走「图标 + 暂无截图」真实占位）。
+ *  - 核验事实（战略轮次8）：tool-facts 种子记录按站点 URL 键命中才透传
+ *    逐字段信封（status/来源/核验日期/过期标记）；未命中回 null，
+ *    前端不渲染核验区——无核验记录绝不冒充已核验。pending 字段
+ *    value 恒 null、明示待核验，过期（TTL）标 stale 降级展示。
  */
-import { CONTROLLED_FACETS, type Site } from "@navhub/core";
+import {
+  CONTROLLED_FACETS,
+  TOOL_FACT_FIELDS,
+  findCuratedToolFacts,
+  isToolFactStale,
+  siteDedupeKey,
+  toolVerificationLevel,
+  type Site,
+  type ToolFact,
+  type ToolVerificationLevel,
+} from "@navhub/core";
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -23,8 +40,18 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
   Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
 }
 
+/** 巡检新鲜度：fresh=SLA 内，stale=已过期（结果仅供参考），unchecked=从未巡检 */
+export type HealthFreshness = "fresh" | "stale" | "unchecked";
+
 export interface SiteDecision {
-  pricing: { value: string; label: string } | null;
+  pricing: {
+    value: string;
+    label: string;
+    /** 逐条核验时间戳（ms）；站内分面标注无核验日期时为 null，不冒充已核验 */
+    verifiedAt: number | null;
+    /** 标注依据：site_facet=站内分面标注（非官网逐条核验） */
+    basis: "site_facet";
+  } | null;
   categoryRank: { rank: number; total: number; percentile: number | null } | null;
   favoritesCount: number;
   health: {
@@ -32,12 +59,61 @@ export interface SiteDecision {
     httpStatus: number | null;
     latencyMs: number | null;
     lastCheckedAt: number | null;
+    /** 距上次巡检的毫秒数；从未巡检为 null，未来时间戳按 0 计（时钟偏差不报负龄） */
+    checkedAgeMs: number | null;
+    freshness: HealthFreshness;
     checks: number;
     okRate: number | null;
     trend: "stable" | "flaky" | "down" | null;
   };
   screenshotKey: string | null;
   visitCount: number;
+  /** 逐字段核验事实（tool-facts 种子命中才有）；未命中 null，不冒充已核验 */
+  toolFacts: SiteToolFacts | null;
+}
+
+/** 核验事实单字段透传形：信封原样 + 服务端算好的过期标记 */
+export interface SiteToolFactField {
+  field: string;
+  status: "verified" | "pending" | "unavailable";
+  value: unknown;
+  verifiedAt: string | null;
+  sourceUrl: string | null;
+  note: string | null;
+  /** verified 但超 TTL：展示须降级为「已过期，待复核」 */
+  stale: boolean;
+}
+
+export interface SiteToolFacts {
+  level: ToolVerificationLevel;
+  fields: SiteToolFactField[];
+}
+
+/**
+ * 按站点 URL 命中 tool-facts 种子记录：先试 host+path 全键，
+ * 再试 host 键（种子现为 host 键）。未命中回 null。
+ */
+export function toolFactsOf(site: Pick<Site, "url">, now: Date = new Date()): SiteToolFacts | null {
+  const key = siteDedupeKey(site.url ?? "");
+  if (!key) return null;
+  const host = key.split(/[/?]/)[0] ?? "";
+  const record = findCuratedToolFacts(key) ?? (host && host !== key ? findCuratedToolFacts(host) : null);
+  if (!record) return null;
+  return {
+    level: toolVerificationLevel(record, now),
+    fields: TOOL_FACT_FIELDS.map((field: string) => {
+      const fact = record[field as keyof typeof record] as ToolFact<unknown>;
+      return {
+        field,
+        status: fact.status,
+        value: fact.value ?? null,
+        verifiedAt: fact.verifiedAt ?? null,
+        sourceUrl: fact.sourceUrl ?? null,
+        note: fact.note ?? null,
+        stale: isToolFactStale(field, fact, now),
+      };
+    }),
+  };
 }
 
 const PRICING_LABELS: Record<string, string> = Object.fromEntries(
@@ -52,11 +128,28 @@ const PRICING_LABELS: Record<string, string> = Object.fromEntries(
 export const TREND_MIN_CHECKS = 3;
 /** 分位需要的最少分类站数 */
 export const PERCENTILE_MIN_TOTAL = 10;
+/** 可用性巡检新鲜度 SLA：超过 7 天未巡检，结果降级为 stale（战略审计数据标准） */
+export const HEALTH_FRESHNESS_SLA_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** 新鲜度分级（纯函数）：未巡检=unchecked，SLA 内=fresh，超期=stale；未来时间戳按刚巡检计 */
+export function healthFreshnessOf(
+  lastCheckedAt: number | null,
+  now: number = Date.now(),
+): { freshness: HealthFreshness; checkedAgeMs: number | null } {
+  if (lastCheckedAt === null) return { freshness: "unchecked", checkedAgeMs: null };
+  const checkedAgeMs = Math.max(0, now - lastCheckedAt);
+  return {
+    freshness: checkedAgeMs <= HEALTH_FRESHNESS_SLA_MS ? "fresh" : "stale",
+    checkedAgeMs,
+  };
+}
 
 function pricingOf(facets: Record<string, string[]>): SiteDecision["pricing"] {
   const pricingValue = (facets.pricing?.[0] ?? "").trim().toLowerCase();
   const pricingLabel = Object.hasOwn(PRICING_LABELS, pricingValue) ? PRICING_LABELS[pricingValue] : undefined;
-  return pricingLabel ? { value: pricingValue, label: pricingLabel } : null;
+  return pricingLabel
+    ? { value: pricingValue, label: pricingLabel, verifiedAt: null, basis: "site_facet" }
+    : null;
 }
 
 function rankWithPercentile(
@@ -76,8 +169,13 @@ function rankWithPercentile(
 function healthSummary(
   site: Site,
   checks: Array<{ ok: boolean }>,
-): Pick<SiteDecision["health"], "ok" | "lastCheckedAt" | "checks" | "okRate" | "trend"> {
+  now: number = Date.now(),
+): Pick<
+  SiteDecision["health"],
+  "ok" | "lastCheckedAt" | "checkedAgeMs" | "freshness" | "checks" | "okRate" | "trend"
+> {
   const lastCheckedAt = site.health?.lastCheckedAt ?? null;
+  const { freshness, checkedAgeMs } = healthFreshnessOf(lastCheckedAt, now);
   const checksCount = checks.length;
   const okRate =
     checksCount >= TREND_MIN_CHECKS
@@ -90,6 +188,8 @@ function healthSummary(
     // 不能把「没测过」说成「打不开」——回 null 让前端显示「尚未巡检」。
     ok: lastCheckedAt === null ? null : Boolean(site.health?.ok),
     lastCheckedAt,
+    checkedAgeMs,
+    freshness,
     checks: checksCount,
     okRate,
     trend,
@@ -123,12 +223,15 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
       httpStatus: site.health?.httpStatus ?? null,
       latencyMs: site.health?.latencyMs ?? null,
       lastCheckedAt: summary.lastCheckedAt,
+      checkedAgeMs: summary.checkedAgeMs,
+      freshness: summary.freshness,
       checks: summary.checks,
       okRate: summary.okRate,
       trend: summary.trend,
     },
     screenshotKey: site.screenshotKey ?? null,
     visitCount: typeof site.visitCount === "number" ? site.visitCount : 0,
+    toolFacts: toolFactsOf(site),
   };
 }
 
@@ -136,7 +239,10 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
 export interface SiteCardSignal {
   pricing: SiteDecision["pricing"];
   categoryRank: SiteDecision["categoryRank"];
-  health: Pick<SiteDecision["health"], "ok" | "lastCheckedAt" | "checks" | "okRate" | "trend">;
+  health: Pick<
+    SiteDecision["health"],
+    "ok" | "lastCheckedAt" | "checkedAgeMs" | "freshness" | "checks" | "okRate" | "trend"
+  >;
 }
 
 /**

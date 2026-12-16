@@ -126,7 +126,9 @@ describe("错误包络全覆盖", () => {
       const ctype = String(res.headers["content-type"] ?? "");
       if (!ctype.includes("json")) {
         // 已登记资产豁免：badge.svg 错误体是 SVG 占位图（资产语义）
-        if (route.url !== "/api/plugins/:slug/badge.svg") nonJson.push(`${label} -> ${res.statusCode} ${ctype}`);
+        // 已登记页面豁免：newsletter 确认/退订是邮件链接落地页，错误体是给人看的 HTML 页
+        const htmlLanding = route.url === "/api/newsletter/confirm" || route.url === "/api/newsletter/unsubscribe";
+        if (route.url !== "/api/plugins/:slug/badge.svg" && !htmlLanding) nonJson.push(`${label} -> ${res.statusCode} ${ctype}`);
         continue;
       }
       let body: unknown;

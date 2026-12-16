@@ -123,22 +123,22 @@ describe("B13-3 REST 路由数 / 表数：文档与 metrics.json 事实源一致
   });
 
   it("概览 §5.4 表合计与 metrics 一致，§9 对照表实际值已更新", () => {
-    expect(OVERVIEW).toContain(`### 5.4 \`apps/api\`：${REST} 个端点 / 70 个路由插件`);
+    expect(OVERVIEW).toContain(`### 5.4 \`apps/api\`：${REST} 个端点 / 71 个路由插件`);
     expect(OVERVIEW).toContain(`| **合计** | **${REST}** |`);
     expect(OVERVIEW).not.toContain("117 个端点");
-    expect(OVERVIEW).toContain(`**${REST} 个端点**（70 个路由插件`);
-    expect(OVERVIEW).toContain("**70 个**（`server.ts` 的 register 调用）");
+    expect(OVERVIEW).toContain(`**${REST} 个端点**（71 个路由插件`);
+    expect(OVERVIEW).toContain("**71 个**（`server.ts` 的 register 调用）");
     expect(OVERVIEW).toContain(`**${TABLES} 张**`);
     expect(OVERVIEW).not.toContain("25 张表");
   });
 
   // 2026-12-11 无用功能整删移除 news/agents 两个路由插件：71 → 69。
-  it("FILE_INDEX 与 server.ts 头注释称 70 个路由插件、表数与 metrics 一致", () => {
-    expect(FILE_INDEX).toContain("注册 70 个路由插件");
+  it("FILE_INDEX 与 server.ts 头注释称 71 个路由插件、表数与 metrics 一致", () => {
+    expect(FILE_INDEX).toContain("注册 71 个路由插件");
     expect(FILE_INDEX).toContain(`共 ${TABLES} 张表`);
     expect(FILE_INDEX).not.toContain("24 个路由插件");
     expect(FILE_INDEX).not.toContain("19 张核心表");
-    expect(read("apps/api/src/server.ts")).toContain("70 个路由插件");
+    expect(read("apps/api/src/server.ts")).toContain("71 个路由插件");
   });
 });
 

@@ -19,6 +19,7 @@ import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
+import { sceneFactBadges } from '@/lib/site-decision'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -255,6 +256,20 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                         {/* 卡片只渲染 reason 其一：reason 已含简介（有本步用途时为「用途——简介」），
                             不再另渲 description，否则同一段简介在卡片里出现两次。 */}
                         <p className="mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">{site.reason}</p>
+                        {/* 核验徽章（战略轮次12实验）：免费/起价、商用、核验日期前置到点击前；
+                            无核验记录不渲染，过期字段不上卡（见 sceneFactBadges 纪律）。 */}
+                        {sceneFactBadges(site.toolFacts).length > 0 ? (
+                          <span className="mt-2 flex flex-wrap gap-1.5">
+                            {sceneFactBadges(site.toolFacts).map((badge) => (
+                              <span
+                                key={badge}
+                                className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                              >
+                                {badge}
+                              </span>
+                            ))}
+                          </span>
+                        ) : null}
                         <SceneOutboundTracker sceneId={scene.id} stepIndex={stepIndex} siteId={site.siteId}>
                         <SiteOutboundLink
                           siteId={site.siteId}

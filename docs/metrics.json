@@ -1,18 +1,18 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-16T09:47:35.333Z",
+  "generatedAt": "2026-12-16T13:53:26.923Z",
   "source": {
     "apps/api/src": {
-      "files": 238,
-      "lines": 72434
+      "files": 240,
+      "lines": 72981
     },
     "apps/web-overlay/src": {
-      "files": 1301,
-      "lines": 329447
+      "files": 1303,
+      "lines": 329859
     },
     "packages/core/src": {
-      "files": 132,
-      "lines": 32570
+      "files": 133,
+      "lines": 32935
     },
     "packages/store/src": {
       "files": 118,
@@ -27,19 +27,19 @@
       "lines": 2493
     },
     "scripts": {
-      "files": 351,
-      "lines": 80950
+      "files": 353,
+      "lines": 81084
     }
   },
   "scriptsIndex": {
-    "files": 351,
-    "topLevelMjs": 197,
+    "files": 353,
+    "topLevelMjs": 198,
     "topLevelCheckMjs": 68
   },
-  "restRoutes": 427,
+  "restRoutes": 433,
   "bffRoutes": 67,
   "pages": 111,
-  "testFiles": 1716,
+  "testFiles": 1721,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -49,7 +49,7 @@
   "e2eSpecs": 59,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
-    "collectedApprox": 1648
+    "collectedApprox": 1653
   },
   "tables": 96,
   "tablesDrizzle": 63,
@@ -58,6 +58,6 @@
     "steps": 156,
     "lines": 1508
   },
-  "docsMd": 206,
+  "docsMd": 221,
   "node": "v26.15.0"
 }

@@ -83,3 +83,4 @@ DELETE /api/admin/crawl-sources/{id} | 删除回执是固定形状 {ok:true}，�
 # ---- 场景包域写路由（2026-12-04 新增，待补 schema）----
 DELETE /api/plugins/taps/{id} | 删除回执含剩余订阅源清单（字段由各订阅源 manifest 决定）
 PUT /api/admin/ai/prices | 单价簿写入回执是逐模型价格列表，模型集由运营配置决定
+POST /api/newsletter/confirm | 返回 HTML 落地页非 JSON 响应，无响应契约可登记；状态机由 newsletter.test.ts 覆盖

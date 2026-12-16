@@ -50,6 +50,18 @@ describe("场景展示元数据", () => {
     }
   });
 
+  it("轻教程实验场景每步都有贴士（轮次5：做 PPT/做表格/做简历）", () => {
+    for (const id of ["make-ppt", "data-sheets", "make-resume"]) {
+      const pack = SCENE_PACKS.find((p) => p.id === id);
+      const tips = SCENE_META[id]?.stepTips;
+      expect(pack, `场景 ${id} 不存在`).toBeTruthy();
+      expect(tips?.length, `场景 ${id} 的 stepTips 长度与 steps 不一致`).toBe(pack!.steps.length);
+      for (const tip of tips ?? []) {
+        expect(tip?.trim().length, `场景 ${id} 有空贴士`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("未登记的 id 走中性兜底，不抛错", () => {
     const meta = sceneMetaOf("not-a-scene");
     expect(meta.group).toBe("life");

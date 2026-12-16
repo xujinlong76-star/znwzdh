@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  buildFactReportDetail,
   reportSiteIssue,
   SITE_REPORT_DETAIL_MAX,
   validateSiteReportInput,
@@ -23,7 +24,7 @@ describe('详情页纠错入口（源码守卫）', () => {
   it('操作栏有「信息有误」站内按钮，不是外链', () => {
     expect(detailView).toContain('信息有误')
     expect(detailView).toContain('aria-label="报告本站信息有误"')
-    expect(detailView).toContain('onClick={openReportDialog}')
+    expect(detailView).toContain('onClick={() => openReportDialog()}')
     // 按钮是 <Button type="button">，不是 <a>：上报入口本身不许做成外链
     const btnIdx = detailView.indexOf('aria-label="报告本站信息有误"')
     const btnSlice = detailView.slice(Math.max(0, btnIdx - 400), btnIdx)
@@ -31,7 +32,24 @@ describe('详情页纠错入口（源码守卫）', () => {
     expect(btnSlice).not.toContain('<a ')
   })
 
-  it('弹窗存在：标题 + 5 种问题类型复选 + 详情框 + 提交', () => {
+  it('核验事实纠错预填：字段/当前值/核验日期带入，证据链接留空待填', () => {
+    const detail = buildFactReportDetail({
+      label: '免费额度',
+      valueText: '每月 100 积分',
+      verifiedAt: '2026-12-16',
+    })
+    expect(detail).toContain('【核验事实纠错】字段：免费额度')
+    expect(detail).toContain('页面当前值：每月 100 积分')
+    expect(detail).toContain('页面核验日期：2026-12-16')
+    expect(detail).toContain('证据链接（官网页面优先）：')
+    expect(buildFactReportDetail({ label: '商用', valueText: '待核验' })).not.toContain(
+      '页面核验日期',
+    )
+    expect(detailView).toContain("kinds: ['wrong-fact']")
+    expect(detailView).toContain('onReportFact={(detail) => openReportDialog(')
+  })
+
+  it('弹窗存在：标题 + 6 种问题类型复选 + 详情框 + 提交', () => {
     expect(detailView).toContain('<Dialog open={reportOpen} onOpenChange={setReportOpen}>')
     expect(detailView).toContain('报告本站问题')
     expect(detailView).toContain('SITE_REPORT_KINDS.map((kind)')
@@ -42,7 +60,7 @@ describe('详情页纠错入口（源码守卫）', () => {
   })
 
   it('已确认死链的站打开弹窗默认勾选「链接打不开」', () => {
-    expect(detailView).toContain("setReportKinds(isDeadLink ? ['dead-link'] : [])")
+    expect(detailView).toContain("(isDeadLink ? ['dead-link'] : [])")
   })
 
   it('提交失败时弹窗不关、文字保留、原地给诚实报错', () => {

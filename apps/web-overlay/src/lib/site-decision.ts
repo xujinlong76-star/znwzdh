@@ -8,8 +8,29 @@
  * 「暂无…」，绝不猜测、不写营销话术。
  */
 
+export interface SiteToolFactField {
+  field: string
+  status: 'verified' | 'pending' | 'unavailable'
+  value: unknown
+  verifiedAt: string | null
+  sourceUrl: string | null
+  note: string | null
+  stale: boolean
+}
+
+export interface SiteToolFacts {
+  level: 'deep' | 'basic' | 'unverified'
+  fields: SiteToolFactField[]
+}
+
 export interface SiteDecision {
-  pricing: { value: string; label: string } | null
+  pricing: {
+    value: string
+    label: string
+    /** 服务端明示：站内分面标注无逐条核验日期时为 null */
+    verifiedAt?: number | null
+    basis?: string
+  } | null
   categoryRank: { rank: number; total: number; percentile: number | null } | null
   favoritesCount: number
   health: {
@@ -20,9 +41,91 @@ export interface SiteDecision {
     checks: number
     okRate: number | null
     trend: 'stable' | 'flaky' | 'down' | null
+    /** 服务端新鲜度分级（7 天 SLA）；旧响应可能缺失 */
+    freshness?: 'fresh' | 'stale' | 'unchecked'
+    checkedAgeMs?: number | null
   }
   screenshotKey: string | null
   visitCount: number
+  /** 逐字段核验事实（战略轮次8）；无核验记录为 null/缺失，前端不渲染核验区 */
+  toolFacts?: SiteToolFacts | null
+}
+
+/** 核验字段中文标签（与 core tool-facts 七字段同口径） */
+export const TOOL_FACT_LABELS: Record<string, string> = {
+  pricingModel: '付费模式',
+  freeQuota: '免费额度',
+  startingPrice: '起步价',
+  cnAvailability: '国内可用性',
+  commercialUse: '商用授权',
+  chineseSupport: '中文支持',
+  watermarkExport: '水印与导出',
+}
+
+const COMMERCIAL_USE_LABELS: Record<string, string> = {
+  allowed: '可商用（须合官方条款）',
+  paid_only: '付费后可商用',
+  not_allowed: '不可商用',
+  separate_license: '需单独授权',
+  undeclared: '官网未声明',
+}
+
+const CN_AVAILABILITY_LABELS: Record<string, string> = {
+  direct: '国内可直连',
+  needs_proxy: '需特殊网络环境',
+  blocked: '国内不可用',
+  unknown: '官网未声明',
+}
+
+export interface ToolFactRow {
+  field: string
+  label: string
+  /** 展示值；pending/unavailable 恒为「待核验」，绝不填猜测值 */
+  valueText: string
+  verified: boolean
+  stale: boolean
+  verifiedAt: string | null
+  sourceUrl: string | null
+  note: string | null
+}
+
+function toolFactValueText(field: string, value: unknown): string {
+  if (field === 'startingPrice' && value && typeof value === 'object') {
+    const price = value as { amountMinor?: unknown; currency?: unknown; period?: unknown; basis?: unknown }
+    const amount = typeof price.amountMinor === 'number' ? price.amountMinor / 100 : null
+    const currency = typeof price.currency === 'string' ? price.currency : ''
+    const period = price.period === 'month' ? '/月' : price.period === 'year' ? '/年' : ''
+    const basis = typeof price.basis === 'string' && price.basis ? `（${price.basis}）` : ''
+    if (amount !== null && currency) return `${currency} ${amount}${period} 起${basis}`
+    return '待核验'
+  }
+  if (typeof value === 'string') {
+    if (field === 'commercialUse') return COMMERCIAL_USE_LABELS[value] ?? value
+    if (field === 'cnAvailability') return CN_AVAILABILITY_LABELS[value] ?? value
+    return value
+  }
+  return '待核验'
+}
+
+/**
+ * 核验事实展示行：只翻服务端信封，不补值。verified 给值+核验日期+来源，
+ * pending/unavailable 明示「待核验」，stale 标过期降级。无记录回空数组。
+ */
+export function toolFactRows(toolFacts: SiteToolFacts | null | undefined): ToolFactRow[] {
+  if (!toolFacts || !Array.isArray(toolFacts.fields)) return []
+  return toolFacts.fields.map((fact) => {
+    const verified = fact.status === 'verified'
+    return {
+      field: fact.field,
+      label: TOOL_FACT_LABELS[fact.field] ?? fact.field,
+      valueText: verified ? toolFactValueText(fact.field, fact.value) : '待核验',
+      verified,
+      stale: Boolean(fact.stale),
+      verifiedAt: fact.verifiedAt ?? null,
+      sourceUrl: fact.sourceUrl ?? null,
+      note: fact.note ?? null,
+    }
+  })
 }
 
 /** 价格格：有档位显示档位，未标注明说 */
@@ -173,16 +276,31 @@ export function platformLabelsOf(facets: Record<string, string[]> | undefined): 
 }
 
 /**
- * 决策 FAQ：三问固定（收费/可用性/热度），答案全部由真实字段拼出；
- * 字段缺失时答案明说暂无信息。这是「决策正文」的问答形态——
- * 不写无依据的优缺点，不引用站外评价。
+ * 决策 FAQ：三问固定（收费/可用性/热度），有真实平替关系时加第四问
+ * （平替名单）；答案全部由真实字段拼出，字段缺失时答案明说暂无信息。
+ * 这是「决策正文」的问答形态——不写无依据的优缺点，不引用站外评价，
+ * 平替的价格/地区/商用未核验前不下结论，只给名单与核验提醒。
  */
-export function buildDecisionFaq(decision: SiteDecision, input: { title: string }): DecisionFaqItem[] {
+export function buildDecisionFaq(
+  decision: SiteDecision,
+  input: { title: string; alternativeTitles?: string[] },
+): DecisionFaqItem[] {
   const title = input.title
   const pricing = pricingDisplay(decision.pricing)
+  const factRows = toolFactRows(decision.toolFacts)
+  const verifiedFact = (field: string) =>
+    factRows.find((row) => row.field === field && row.verified && !row.stale)
+  const startingPrice = verifiedFact('startingPrice')
+  const freeQuota = verifiedFact('freeQuota')
+  const factParts: string[] = []
+  if (startingPrice) factParts.push(`起步价 ${startingPrice.valueText}`)
+  if (freeQuota) factParts.push(`免费额度：${freeQuota.valueText}`)
+  const factSuffix = factParts.length
+    ? `本站已核验（${(startingPrice ?? freeQuota)!.verifiedAt ?? '日期见详情'}，据官网）：${factParts.join('；')}。`
+    : ''
   const priceAnswer = pricing.known
-    ? `本站的付费模式标注为「${pricing.label}」。具体套餐与价格请以官网定价页为准。`
-    : '本站暂无价格信息：付费模式尚未核实标注，请以官网定价页为准。'
+    ? `本站的付费模式标注为「${pricing.label}」。${factSuffix}具体套餐与价格请以官网定价页为准。`
+    : `本站暂无价格信息：付费模式尚未核实标注。${factSuffix}请以官网定价页为准。`
 
   const h = decision.health
   let healthAnswer: string
@@ -210,9 +328,43 @@ export function buildDecisionFaq(decision: SiteDecision, input: { title: string 
   if (decision.visitCount > 0) heatParts.push(`站内累计访问 ${decision.visitCount} 次`)
   const heatAnswer = `${heatParts.join('；')}。`
 
-  return [
+  const faq: DecisionFaqItem[] = [
     { q: `${title}收费吗？`, a: priceAnswer },
     { q: `${title}现在能打开吗？`, a: healthAnswer },
     { q: `${title}有多少人用？`, a: heatAnswer },
   ]
+  const altTitles = (input.alternativeTitles ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 5)
+  if (altTitles.length > 0) {
+    faq.push({
+      q: `${title}有哪些平替？`,
+      a: `站内标注的同类平替有：${altTitles.join('、')}。各平替的免费额度、国内可用性与商用授权请以其官网当前说明为准，本站未核验前不下结论。`,
+    })
+  }
+  return faq
+}
+
+/**
+ * 场景步骤卡核验徽章（战略轮次12实验）：把决策必需事实前置到点击前，
+ * 每卡最多 3 枚——免费额度/起步价（二选一，免费优先）、商用、核验日期。
+ * 纪律：只用 verified 且未过期（stale）字段；pending 不上卡冒充结论；
+ * 有记录但关键字段全过期/待核验时只给一枚「核验待复核」，不给假徽章；
+ * 无记录回空数组，页面不渲染。徽章是可核查事实字段，不是信任印章。
+ */
+export function sceneFactBadges(toolFacts: SiteToolFacts | null | undefined): string[] {
+  const rows = toolFactRows(toolFacts)
+  if (rows.length === 0) return []
+  const fresh = (field: string) => rows.find((r) => r.field === field && r.verified && !r.stale)
+  const badges: string[] = []
+  const free = fresh('freeQuota')
+  const price = fresh('startingPrice')
+  const short = (s: string) => (s.length > 32 ? `${s.slice(0, 32)}…` : s)
+  if (free) badges.push(`免费额度：${short(free.valueText)}`)
+  else if (price) badges.push(`起步价：${short(price.valueText)}`)
+  const commercial = fresh('commercialUse')
+  if (commercial) badges.push(commercial.valueText)
+  const dated = rows.filter((r) => r.verified && !r.stale && r.verifiedAt)
+  const latest = dated.map((r) => r.verifiedAt as string).sort().at(-1)
+  if (badges.length > 0 && latest) badges.push(`核验于 ${latest.slice(0, 10)}`)
+  if (badges.length === 0) return ['核验待复核']
+  return badges.slice(0, 3)
 }

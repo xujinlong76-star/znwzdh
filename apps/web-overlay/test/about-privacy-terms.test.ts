@@ -18,6 +18,15 @@ describe("关于/隐私/条款三页", () => {
     expect(html).toContain('href="/me/feedback"');
   });
 
+  it("关于页：收录与排序原则（官方入口/付费隔离/核验时间）", () => {
+    const html = renderToString(createElement(AboutPage));
+    expect(html).toContain("收录与排序原则");
+    expect(html).toContain("只指向官方入口");
+    expect(html).toContain("付费不决定自然排序");
+    expect(html).toContain("不与自然条目混排");
+    expect(html).toContain("待核验");
+  });
+
   it("隐私页：账号/收藏加密/本机数据/遥测口径", () => {
     const html = renderToString(createElement(PrivacyPage));
     expect(html).toContain("隐私政策");

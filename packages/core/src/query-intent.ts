@@ -26,6 +26,15 @@ export interface ParsedFacetedQuery {
   inferredCategory?: string;
   excludedTerms?: string[];
   exactPhrases?: string[];
+  /** 任务约束槽位（战略轮次3）：只解析回显，未核验事实不硬过滤 */
+  conditions?: TaskConditions;
+}
+
+export interface TaskConditions {
+  budgetCnyMax?: number;
+  regionIntent?: "cn_direct";
+  commercialIntent?: boolean;
+  labels: string[];
 }
 
 /**
@@ -177,6 +186,28 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
     working = working.replace(rule.pattern, " ");
   }
 
+  // 7. 任务约束槽位：预算/地区/商用。只解析回显（conditions），不进 inferredFacets
+  // 硬过滤——价格/地区/商用事实层未核验前硬过滤会把未填字段误杀（知识门结论）。
+  const conditions: TaskConditions = { labels: [] };
+  const budgetMatch = working.match(/(?:预算|每月|月费|价格)?\s*(?:不超过|不高于|低于|小于|<=?|≤)?\s*(\d{1,5})\s*(?:元|块)(?:\s*\/\s*月|每月|以内|以下|之内)?/);
+  if (budgetMatch && /(?:预算|不超过|不高于|以内|以下|之内|每月|月费|\d\s*(?:元|块)\s*\/\s*月)/.test(budgetMatch[0])) {
+    conditions.budgetCnyMax = Number(budgetMatch[1]);
+    conditions.labels.push(`预算≤${budgetMatch[1]}元`);
+    working = working.replace(budgetMatch[0], " ");
+  }
+  const regionMatch = working.match(/(?:国内能用|国内可用|不用梯子|免翻墙|无需翻墙|不用翻墙|国内直连|大陆能用)/);
+  if (regionMatch) {
+    conditions.regionIntent = "cn_direct";
+    conditions.labels.push("国内能用");
+    working = working.replace(regionMatch[0], " ");
+  }
+  const commercialMatch = working.match(/(?:能商用|可商用|商用授权|用于商用|商业用途)/);
+  if (commercialMatch) {
+    conditions.commercialIntent = true;
+    conditions.labels.push("可商用");
+    working = working.replace(commercialMatch[0], " ");
+  }
+
   // 清洗多余空格
   const cleanedQuery = working.replace(/\s+/g, " ").trim();
 
@@ -189,6 +220,7 @@ export function parseFacetedQuery(raw: string): ParsedFacetedQuery {
     ...(inferredCategory ? { inferredCategory } : {}),
     ...(excludedTerms.length > 0 ? { excludedTerms } : {}),
     ...(exactPhrases.length > 0 ? { exactPhrases } : {}),
+    ...(conditions.labels.length > 0 ? { conditions } : {}),
   };
 }
 

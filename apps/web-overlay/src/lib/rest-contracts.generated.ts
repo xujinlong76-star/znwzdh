@@ -1646,6 +1646,9 @@ export interface ComparisonShareUpdateResponse {
  * DELETE /api/search-history/{id}
  * DELETE /api/search-history
  * POST /api/events
+ * POST /api/newsletter/subscribe
+ * POST /api/newsletter/unsubscribe
+ * POST /api/newsletter/status
  */
 export interface OkResponse {
   ok: true;
@@ -4995,6 +4998,9 @@ export interface RestContractRoutes {
   "POST /api/me/tokens": MeTokenCreateResponse;
   "POST /api/me/wanted": MeWantedSearchItemResponse;
   "POST /api/me/watchlist/sync": MeWatchlistSyncResponse;
+  "POST /api/newsletter/status": OkResponse;
+  "POST /api/newsletter/subscribe": OkResponse;
+  "POST /api/newsletter/unsubscribe": OkResponse;
   "POST /api/plugins/author/profile": PluginAuthorProfileResponse;
   "POST /api/plugins/taps": PluginTapCreateResponse;
   "POST /api/plugins/taps/{id}/sync": PluginTapSyncResponse;

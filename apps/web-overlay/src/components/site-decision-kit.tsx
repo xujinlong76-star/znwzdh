@@ -31,10 +31,12 @@ import {
   platformLabelsOf,
   pricingDisplay,
   rankDisplay,
+  toolFactRows,
   trendDisplay,
   type SiteDecision,
 } from '@/lib/site-decision'
 import type { HubSite } from '@/lib/navhub-api/types'
+import { buildFactReportDetail } from '@/lib/site-report'
 
 const PITFALL_VOTE_OPTIONS = [
   { key: 'cn_fast', label: '国内直连流畅', tone: 'positive' as const },
@@ -117,12 +119,15 @@ export function SiteDecisionKit({
   decision,
   categoryTitle,
   alternatives,
+  onReportFact,
 }: {
   site: HubSite
   decision: SiteDecision | null
   categoryTitle: string | null
   /** 真实替代关系（relations 的 alternative），无则空数组 */
   alternatives: Array<{ title: string; href: string | null }>
+  /** 核验事实纠错入口：传入预填详情，由详情页打开既有纠错弹窗；不传则不渲染 */
+  onReportFact?: (detail: string) => void
 }) {
   const cspNonce = useCspNonce()
   const pricing = pricingDisplay(decision?.pricing ?? null)
@@ -151,7 +156,13 @@ export function SiteDecisionKit({
   })
   // 决策问答（CSP nonce JSON-LD，main #??）：与首屏决策摘要同一数据源；
   // 无 decision（中枢取数失败）时不渲染，不用空数据冒充。
-  const faq = decision ? buildDecisionFaq(decision, { title: site.title }) : []
+  const factRows = toolFactRows(decision?.toolFacts)
+  const faq = decision
+    ? buildDecisionFaq(decision, {
+        title: site.title,
+        alternativeTitles: alternatives.map((a) => a.title),
+      })
+    : []
 
   // 一键避坑票选（存本机浏览器，支持多选表态，零登录门槛）
   const [selectedVotes, setSelectedVotes] = useState<PitfallVoteKey[]>([])
@@ -188,8 +199,11 @@ export function SiteDecisionKit({
       ? '尚未巡检'
       : (healthState?.label ?? (decision.health.ok ? '可正常打开' : '暂时打不开'))
     : (healthState?.label ?? '暂时取不到')
+  const healthStaleNote =
+    decision?.health.freshness === 'stale' ? '巡检已过期，结果仅供参考' : null
   const healthSub = decision
-    ? (trend ??
+    ? (healthStaleNote ??
+      trend ??
       (decision.health.lastCheckedAt
         ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
         : '暂无巡检记录'))
@@ -303,9 +317,9 @@ export function SiteDecisionKit({
           </div>
           <p className="text-xs sm:text-sm leading-relaxed text-foreground">{suitability}</p>
           {alternatives.length > 0 && (
-            <p className="pt-1 text-xs text-muted-foreground leading-relaxed">
-              已知对标平替：
-              {alternatives.slice(0, 4).map((a, i) => (
+            <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+              平替与同类替代：
+              {alternatives.slice(0, 5).map((a, i) => (
                 <span key={a.title}>
                   {i > 0 ? '、' : ''}
                   {a.href ? (
@@ -363,6 +377,64 @@ export function SiteDecisionKit({
           })}
         </div>
       </div>
+
+      {factRows.length > 0 && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">核验事实</h2>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。
+          </p>
+          <dl className="mt-2 space-y-1.5">
+            {factRows.map((row) => (
+              <div key={row.field} className="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed">
+                <dt className="shrink-0 font-medium text-foreground">{row.label}</dt>
+                <dd className={row.verified ? 'text-foreground' : 'text-muted-foreground'}>
+                  {row.valueText}
+                  {row.verified && row.verifiedAt ? (
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · 核验于 {row.verifiedAt}
+                      {row.stale ? ' · 已过期，待复核' : ''}
+                    </span>
+                  ) : null}
+                  {row.verified && row.sourceUrl ? (
+                    <>
+                      {' '}
+                      <a
+                        href={safeHref(row.sourceUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        官方来源
+                      </a>
+                    </>
+                  ) : null}
+                  {row.note ? <span className="text-muted-foreground">（{row.note}）</span> : null}
+                  {onReportFact ? (
+                    <button
+                      type="button"
+                      className="ml-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                      aria-label={`报告${row.label}信息有误`}
+                      onClick={() =>
+                        onReportFact(
+                          buildFactReportDetail({
+                            label: row.label,
+                            valueText: row.valueText,
+                            verifiedAt: row.verifiedAt,
+                          }),
+                        )
+                      }
+                    >
+                      纠错
+                    </button>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
 
       {faq.length > 0 && (
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">

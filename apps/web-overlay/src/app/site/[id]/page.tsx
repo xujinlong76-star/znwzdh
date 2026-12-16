@@ -13,6 +13,7 @@ import { hubGet } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
+import { loadSiteRelations } from '@/lib/server/site-relations'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { siteEntityLd, type Crumb } from '@/lib/seo/json-ld'
@@ -405,8 +406,8 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   }
 
   const site = probe.status === 'ok' ? probe.data : null
-  // 决策数据、站点上下文、收录天数、健康历史四路并发取：消除尾部串行 await
-  const [context, decision, archivedForDays, healthHistory] = await Promise.all([
+  // 决策数据、站点上下文、收录天数、健康历史、关系网络五路并发取
+  const [context, decision, archivedForDays, healthHistory, relations] = await Promise.all([
     site
       ? loadSiteContext(site)
       : Promise.resolve({
@@ -421,6 +422,9 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     site ? loadSiteDecision(site.id) : Promise.resolve(null),
     loadArchivedForDays(site?.createdAt ?? null),
     site ? loadHealthHistory(site.id) : Promise.resolve([] as HealthCheckPoint[]),
+    // 关系网络（平替/生态）服务端预载：平替区进 SSR HTML，可被索引与引用；
+    // 失败回 null，客户端回退原 useEffect 拉取，不把抖动说成无关系
+    site ? loadSiteRelations(site.id) : Promise.resolve(null),
   ])
 
   const sitePath = `/site/${encodeURIComponent(safeId)}`
@@ -448,6 +452,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         id={safeId}
         initialSite={site}
         initialDecision={decision}
+        initialRelations={relations}
         initialRelated={context.related}
         initialHealthHistory={healthHistory}
         category={context.category}

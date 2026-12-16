@@ -36,6 +36,8 @@ beforeAll(async () => {
     corsOrigins: ["*"],
     auth: { enabled: false },
   });
+  // 让巡检金丝雀不依赖 CI runner 的合成 DNS；待测目标仍是 127.0.0.1，必须被 SSRF guard 拒绝。
+  config.fetch.dnsResolver = { lookup: async () => [{ address: "8.8.8.8" }] };
   ctx = await createContext(config);
   app = await buildServer(ctx);
 });
@@ -181,9 +183,11 @@ describe("health_check 的停手边界", () => {
     let aborted = false;
     while (Date.now() < deadline) {
       const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
-      if (String(row?.status ?? "") === "running") {
+      // DB 状态先写 running，进程内 in-flight 登记紧随其后；两者之间有极短窗口。
+      // 必须同时确认本地执行体已登记，否则过早调用会返回 false 并把测试变成竞态。
+      if (String(row?.status ?? "") === "running" && isJobInFlight(jobId)) {
         aborted = requestJobAbort(jobId, "cancelled");
-        break;
+        if (aborted) break;
       }
       await new Promise((resolve) => setTimeout(resolve, 1));
     }

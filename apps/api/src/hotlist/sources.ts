@@ -67,6 +67,33 @@ function cleanTitle(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/**
+ * 单遍解 HTML 实体（Stack Exchange 官方 API 的 title 带 &quot; &#39; &lt; 等）：
+ * 一次正则 + 查表替换，正则引擎不回扫替换结果，避免链式 replace 的
+ * 双重解码（`&amp;lt;` 不能被解成 `<`）。数字实体解析失败原样保留。
+ */
+const HOT_TITLE_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+};
+function decodeHotTitle(s: string): string {
+  return s.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (match, token: string) => {
+    if (token[0] === "#") {
+      const code = token[1] === "x" || token[1] === "X"
+        ? Number.parseInt(token.slice(2), 16)
+        : Number.parseInt(token.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    }
+    return HOT_TITLE_ENTITIES[token.toLowerCase()] ?? match;
+  });
+}
+
 // 取热度值：字符串转数字，正数取整，否则返回 null
 function toHotValue(v: unknown): number | null {
   const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
@@ -238,6 +265,47 @@ function cleanZhihuUrl(v: unknown): string {
   }
 }
 
+/* ---------------------------- Stack Overflow ----------------------------
+ *
+ * Stack Exchange 官方公开 API（api.stackexchange.com/2.3/questions?sort=hot&
+ * site=stackoverflow），匿名无鉴权、无登录态、非网页抓取（不碰 robots
+ * 禁抓页面），2026-12-16 本机实测 200/50 条、content-encoding: gzip
+ *（guardedFetch 已支持解压）。响应无正文/配图/简介字段，只有 title/link/
+ * view_count/score 等——只取标题+链接+热度三项，title 带 HTML 实体需解，
+ * link 只认 stackoverflow.com/questions/<id>/ 干净问题页，view_count 作热度
+ * （官方 API 无「热度」概念，浏览量是可核验的唯一数值，如实登记不编造）。
+ * 不产出 summary/thumbnailUrl，落库即 NULL（工单：不存简介配图）。 */
+
+function parseStackOverflow(json: unknown): HotlistItem[] {
+  const items = asArray(asRecord(json).items);
+  return finish(
+    items.map((raw) => {
+      const r = asRecord(raw);
+      return {
+        title: decodeHotTitle(cleanTitle(r.title)),
+        url: cleanStackOverflowUrl(r.link),
+        hotValue: toHotValue(r.view_count),
+        hotLabel: null,
+      };
+    }),
+  );
+}
+
+/** 只保留 Stack Overflow 问题页干净链接，外域/非问题路径丢弃该条 */
+function cleanStackOverflowUrl(v: unknown): string {
+  const raw = cleanTitle(v);
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    if (u.hostname !== "stackoverflow.com" || !/^\/questions\/\d+\//.test(u.pathname)) return "";
+    u.search = "";
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
 /* ------------------------------ 源注册表 -------------------------------- */
 
 export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
@@ -312,6 +380,18 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
       };
     },
     parse: parseZhihu,
+  },
+  {
+    id: "stackoverflow",
+    name: "Stack Overflow 热门问题",
+    homeUrl: "https://stackoverflow.com/questions?tab=Hot",
+    basis:
+      "Stack Exchange 官方公开 API api.stackexchange.com/2.3/questions?sort=hot&site=stackoverflow，匿名无鉴权、非网页抓取，2026-12-16 实测 200/50 条（gzip）；无数值热度，用 view_count 作可核验热度；只取标题+链接+热度，不存简介配图",
+    covered: true,
+    endpoint:
+      "https://api.stackexchange.com/2.3/questions?order=desc&sort=hot&site=stackoverflow&pagesize=50",
+    headers: { Accept: "application/json" },
+    parse: parseStackOverflow,
   },
   {
     id: "kuaishou",

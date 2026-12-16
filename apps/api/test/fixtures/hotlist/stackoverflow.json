@@ -1,0 +1,218 @@
+{
+  "items": [
+    {
+      "tags": [
+        "batch-file",
+        "cmd"
+      ],
+      "owner": {
+        "account_id": 22266071,
+        "reputation": 31,
+        "user_id": 16496848,
+        "user_type": "registered",
+        "profile_image": "https://www.gravatar.com/avatar/15b992868e663bff376ffd203edb23db?s=256&d=identicon&r=PG&f=y&so-version=2",
+        "display_name": "dolichomorph",
+        "link": "https://stackoverflow.com/users/16496848/dolichomorph"
+      },
+      "is_answered": false,
+      "view_count": 45,
+      "answer_count": 0,
+      "score": 1,
+      "last_activity_date": 1797431991,
+      "creation_date": 1797431991,
+      "question_id": 80023388,
+      "content_license": "CC BY-SA 4.0",
+      "link": "https://stackoverflow.com/questions/80023388/using-for-loop-to-split-string-getting-syntax-error",
+      "title": "Using for loop to split string, getting syntax error"
+    },
+    {
+      "tags": [
+        "advice"
+      ],
+      "owner": {
+        "account_id": 46499861,
+        "reputation": 11,
+        "user_id": 32813530,
+        "user_type": "registered",
+        "profile_image": "https://i.sstatic.net/JfsfgVY2.png?s=256",
+        "display_name": "ninhtrancoder5",
+        "link": "https://stackoverflow.com/users/32813530/ninhtrancoder5"
+      },
+      "is_answered": false,
+      "view_count": 41,
+      "closed_date": 1797432061,
+      "answer_count": 0,
+      "score": -3,
+      "last_activity_date": 1797431795,
+      "creation_date": 1797431795,
+      "question_id": 80023386,
+      "link": "https://stackoverflow.com/questions/80023386/should-an-early-career-backend-developer-pivot-to-another-industry-or-how-can-i",
+      "closed_reason": "Needs more focus",
+      "title": "Should an early-career Backend Developer pivot to another industry, or how can I adapt as AI handles more routine coding?"
+    },
+    {
+      "tags": [
+        "android",
+        "delphi"
+      ],
+      "owner": {
+        "account_id": 5724879,
+        "reputation": 37,
+        "user_id": 4522161,
+        "user_type": "registered",
+        "profile_image": "https://www.gravatar.com/avatar/db33f137b913281f02104758c760b950?s=256&d=identicon&r=PG&f=y&so-version=2",
+        "display_name": "Dag",
+        "link": "https://stackoverflow.com/users/4522161/dag"
+      },
+      "is_answered": false,
+      "view_count": 64,
+      "closed_date": 1797429259,
+      "answer_count": 0,
+      "score": -2,
+      "last_activity_date": 1797428175,
+      "creation_date": 1797428175,
+      "question_id": 80023376,
+      "link": "https://stackoverflow.com/questions/80023376/deploy-android-64bit-returns-paclient-error-e8712",
+      "closed_reason": "Not suitable for this site",
+      "title": "Deploy Android 64bit returns PAClient Error E8712"
+    },
+    {
+      "tags": [
+        "php",
+        "php-8",
+        "fputs",
+        "php-8.3"
+      ],
+      "owner": {
+        "account_id": 47521300,
+        "reputation": 21,
+        "user_id": 33378026,
+        "user_type": "registered",
+        "profile_image": "https://www.gravatar.com/avatar/8c257f571d14e1f43d3dba0f527424bb?s=256&d=identicon&r=PG&f=y&so-version=2",
+        "display_name": "cmwDev",
+        "link": "https://stackoverflow.com/users/33378026/cmwdev"
+      },
+      "is_answered": true,
+      "view_count": 49,
+      "answer_count": 1,
+      "score": 2,
+      "last_activity_date": 1797431276,
+      "creation_date": 1797422430,
+      "last_edit_date": 1797423096,
+      "question_id": 80023351,
+      "content_license": "CC BY-SA 4.0",
+      "link": "https://stackoverflow.com/questions/80023351/fputs-error-argument-1-stream-must-be-of-type-resource-bool-given-afte",
+      "title": "fputs error: &quot;Argument #1 ($stream) must be of type resource, bool given&quot; - after changing from PHP 8.0 to 8.3"
+    },
+    {
+      "tags": [
+        "ffmpeg"
+      ],
+      "owner": {
+        "account_id": 47527340,
+        "reputation": 1,
+        "user_id": 33380914,
+        "user_type": "registered",
+        "profile_image": "https://www.gravatar.com/avatar/b06e2fe515093b2cc0b7ee63f8e3fbc8?s=256&d=identicon&r=PG&f=y&so-version=2",
+        "display_name": "user33380914",
+        "link": "https://stackoverflow.com/users/33380914/user33380914"
+      },
+      "is_answered": false,
+      "view_count": 39,
+      "closed_date": 1797431829,
+      "answer_count": 0,
+      "score": -2,
+      "last_activity_date": 1797431847,
+      "creation_date": 1797422573,
+      "last_edit_date": 1797431847,
+      "question_id": 80023355,
+      "link": "https://stackoverflow.com/questions/80023355/ffmpeg-concat-demuxer-freezes-for-about-a-second-at-every-join-when-clips-have-d",
+      "closed_reason": "Not suitable for this site",
+      "title": "FFmpeg concat demuxer freezes for about a second at every join when clips have different frame rates"
+    },
+    {
+      "tags": [
+        "c++",
+        "c++11",
+        "compiler-optimization",
+        "constexpr"
+      ],
+      "owner": {
+        "account_id": 47459800,
+        "reputation": 81,
+        "user_id": 33347984,
+        "user_type": "registered",
+        "profile_image": "https://i.sstatic.net/UDfbNvFE.jpg?s=256",
+        "display_name": "Asterix22",
+        "link": "https://stackoverflow.com/users/33347984/asterix22"
+      },
+      "is_answered": true,
+      "view_count": 146,
+      "accepted_answer_id": 80023346,
+      "answer_count": 3,
+      "score": 6,
+      "last_activity_date": 1797431519,
+      "creation_date": 1797414837,
+      "last_edit_date": 1797415792,
+      "question_id": 80023324,
+      "content_license": "CC BY-SA 4.0",
+      "link": "https://stackoverflow.com/questions/80023324/compiletime-vs-runtime-evaluation-for-non-constexpr-variables",
+      "title": "Compiletime vs. runtime evaluation for (non-)constexpr variables"
+    },
+    {
+      "tags": [
+        "c++",
+        "clang-tidy"
+      ],
+      "owner": {
+        "account_id": 4192083,
+        "reputation": 546,
+        "user_id": 3434465,
+        "user_type": "registered",
+        "accept_rate": 46,
+        "profile_image": "https://i.sstatic.net/wSihm.jpg?s=256",
+        "display_name": "Zsar",
+        "link": "https://stackoverflow.com/users/3434465/zsar"
+      },
+      "is_answered": true,
+      "view_count": 107,
+      "answer_count": 1,
+      "score": 0,
+      "last_activity_date": 1797429202,
+      "creation_date": 1797424247,
+      "question_id": 80023364,
+      "content_license": "CC BY-SA 4.0",
+      "link": "https://stackoverflow.com/questions/80023364/how-do-i-fix-cppcoreguidelines-pro-bounds-array-to-pointer-decay-on-a-template-p",
+      "title": "How do I fix cppcoreguidelines-pro-bounds-array-to-pointer-decay on a template parameter pack?"
+    },
+    {
+      "tags": [
+        "c"
+      ],
+      "owner": {
+        "account_id": 47528339,
+        "reputation": 1,
+        "user_id": 33381515,
+        "user_type": "registered",
+        "profile_image": "https://www.gravatar.com/avatar/2c52f4bf292d84af979c584dc3f01384?s=256&d=identicon&r=PG&f=y&so-version=2",
+        "display_name": "Gursimar singh sarao",
+        "link": "https://stackoverflow.com/users/33381515/gursimar-singh-sarao"
+      },
+      "is_answered": false,
+      "view_count": 159,
+      "closed_date": 1797417262,
+      "answer_count": 0,
+      "score": -10,
+      "last_activity_date": 1797431914,
+      "creation_date": 1797415991,
+      "last_edit_date": 1797431914,
+      "question_id": 80023330,
+      "link": "https://stackoverflow.com/questions/80023330/which-flight-to-take-help-me-solve-this",
+      "closed_reason": "Needs more focus",
+      "title": "which flight to take help me solve this"
+    }
+  ],
+  "has_more": true,
+  "quota_max": 300,
+  "quota_remaining": 297
+}

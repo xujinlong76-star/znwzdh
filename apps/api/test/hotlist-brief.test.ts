@@ -47,6 +47,7 @@ const FIXTURE_BY_HOST: Array<[string, string]> = [
   ["toutiao.com", "toutiao.json"],
   ["douyin.com", "douyin.json"],
   ["api.bilibili.com", "bilibili.json"],
+  ["api.stackexchange.com", "stackoverflow.json"],
 ];
 
 function fakeFetch(failHost?: string): HotlistFetch {
@@ -182,7 +183,7 @@ beforeAll(async () => {
   // 前置刷新进 beforeAll（见文件头约束 0）：第一个 it 不再是全文件的
   // 隐式前置——单跑、乱序时后面的 it 仍有完整的 fixture 缓存可用。
   const seeded = await refreshHotlist(ctx, { fetchImpl: fakeFetch() });
-  expect(seeded.okCount).toBe(5);
+  expect(seeded.okCount).toBe(6);
 });
 
 afterAll(async () => {
@@ -194,7 +195,7 @@ afterAll(async () => {
 describe("热榜刷新与缓存降级", () => {
   it("五源真实榜单入库，/api/hotlist 全量下发并带未覆盖登记", async () => {
     const summary = await refreshHotlist(ctx, { fetchImpl: fakeFetch() });
-    expect(summary.okCount).toBe(5);
+    expect(summary.okCount).toBe(6);
 
     const res = await app.inject({ method: "GET", url: "/api/hotlist" });
     expect(res.statusCode).toBe(200);
@@ -208,6 +209,9 @@ describe("热榜刷新与缓存降级", () => {
       expect(source.items.length, `${id} 应有条目`).toBeGreaterThanOrEqual(5);
       expect(source.fetchedAt).toBeGreaterThan(0);
     }
+    const so = byId.get("stackoverflow") as { status: string; items: unknown[] };
+    expect(so.status, "stackoverflow 应为 ok").toBe("ok");
+    expect(so.items.length, "stackoverflow 应有条目").toBeGreaterThanOrEqual(5);
     const uncovered = body.uncovered as Array<{ id: string; reason: string }>;
     expect(uncovered.map((u) => u.id)).toEqual(["kuaishou"]);
     expect(uncovered[0]?.reason).toContain("无官方公开");
@@ -219,7 +223,7 @@ describe("热榜刷新与缓存降级", () => {
 
     const summary = await refreshHotlist(ctx, { fetchImpl: fakeFetch("weibo.com") });
     expect(summary.entries.find((e) => e.source === "weibo")?.ok).toBe(false);
-    expect(summary.okCount).toBe(4);
+    expect(summary.okCount).toBe(5);
 
     const after = await ctx.repo.listHotlistEntries("weibo");
     expect(after.map((i) => i.title)).toEqual(before.map((i) => i.title));

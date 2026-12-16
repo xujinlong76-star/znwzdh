@@ -1,1 +1,1 @@
-Temporary trigger for current merge-tree artifacts after DIY container-ID and health abort test changes.
+Temporary trigger after final DIY and health test adjustments; regenerate current PR merge-tree artifacts.

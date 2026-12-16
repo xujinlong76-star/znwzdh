@@ -1,4 +1,4 @@
-name: Generate file-index artifacts for active PR trees
+name: Generate generated-doc artifacts for active PR merge trees
 
 on:
   pull_request:
@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  generate-pr-index:
-    name: Generate file index for ${{ matrix.id }}
+  generate-pr-artifacts:
+    name: Generate docs artifacts for PR #${{ matrix.pr }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -19,41 +19,66 @@ jobs:
       matrix:
         include:
           - id: migration
-            target_branch: fix/p0-14-migration-source-manifest-mainline-20261216
-          - id: dns
-            target_branch: test/ci-dns-deterministic-ssrf-fixtures-20261216
+            pr: 756
+          - id: ledger
+            pr: 759
           - id: diy
-            target_branch: fix/diy-e2e-run-phase1-upgrade-spec-20261216
+            pr: 763
+          - id: dns
+            pr: 764
           - id: health
-            target_branch: fix/health-check-dns-and-abort-determinism-20261216
+            pr: 770
     steps:
-      - name: Checkout target PR branch
+      - name: Checkout exact PR merge tree
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ matrix.target_branch }}
+          ref: refs/pull/${{ matrix.pr }}/merge
           fetch-depth: 0
       - name: Setup Node.js 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - name: Check generated index before changing it
-        id: check
+      - name: Regenerate file index only when stale
         shell: bash
         run: |
           set +e
           node scripts/gen-file-index.mjs --check
           result=$?
           set -e
-          echo "stale=$([[ "$result" -eq 0 ]] && echo false || echo true)" >> "$GITHUB_OUTPUT"
-      - name: Regenerate and verify only when stale
-        if: steps.check.outputs.stale == 'true'
+          if [ "$result" -ne 0 ]; then
+            node scripts/gen-file-index.mjs
+            node scripts/gen-file-index.mjs --check
+          fi
+      - name: Regenerate docs index only when stale
+        shell: bash
         run: |
-          node scripts/gen-file-index.mjs
-          node scripts/gen-file-index.mjs --check
-      - name: Upload exact PR-tree index
+          set +e
+          node scripts/gen-docs-index.mjs --check
+          result=$?
+          set -e
+          if [ "$result" -ne 0 ]; then
+            node scripts/gen-docs-index.mjs
+            node scripts/gen-docs-index.mjs --check
+          fi
+      - name: Regenerate docs metrics only when stale
+        shell: bash
+        run: |
+          set +e
+          node scripts/gen-docs-metrics.mjs --check
+          result=$?
+          set -e
+          if [ "$result" -ne 0 ]; then
+            node scripts/gen-docs-metrics.mjs
+            node scripts/gen-docs-metrics.mjs --check
+          fi
+      - name: Upload exact generated outputs for this PR merge tree
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: generated-index-${{ matrix.id }}
-          path: docs/CODEBASE_FILE_INDEX.md
+          name: generated-doc-artifacts-${{ matrix.id }}
+          path: |
+            docs/CODEBASE_FILE_INDEX.md
+            docs/INDEX.md
+            docs/docs-index.json
+            docs/metrics.json
           if-no-files-found: error
           retention-days: 1

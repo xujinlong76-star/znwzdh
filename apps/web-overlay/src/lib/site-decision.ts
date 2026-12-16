@@ -8,8 +8,29 @@
  * 「暂无…」，绝不猜测、不写营销话术。
  */
 
+export interface SiteToolFactField {
+  field: string
+  status: 'verified' | 'pending' | 'unavailable'
+  value: unknown
+  verifiedAt: string | null
+  sourceUrl: string | null
+  note: string | null
+  stale: boolean
+}
+
+export interface SiteToolFacts {
+  level: 'deep' | 'basic' | 'unverified'
+  fields: SiteToolFactField[]
+}
+
 export interface SiteDecision {
-  pricing: { value: string; label: string } | null
+  pricing: {
+    value: string
+    label: string
+    /** 服务端明示：站内分面标注无逐条核验日期时为 null */
+    verifiedAt?: number | null
+    basis?: string
+  } | null
   categoryRank: { rank: number; total: number; percentile: number | null } | null
   favoritesCount: number
   health: {
@@ -20,9 +41,91 @@ export interface SiteDecision {
     checks: number
     okRate: number | null
     trend: 'stable' | 'flaky' | 'down' | null
+    /** 服务端新鲜度分级（7 天 SLA）；旧响应可能缺失 */
+    freshness?: 'fresh' | 'stale' | 'unchecked'
+    checkedAgeMs?: number | null
   }
   screenshotKey: string | null
   visitCount: number
+  /** 逐字段核验事实（战略轮次8）；无核验记录为 null/缺失，前端不渲染核验区 */
+  toolFacts?: SiteToolFacts | null
+}
+
+/** 核验字段中文标签（与 core tool-facts 七字段同口径） */
+export const TOOL_FACT_LABELS: Record<string, string> = {
+  pricingModel: '付费模式',
+  freeQuota: '免费额度',
+  startingPrice: '起步价',
+  cnAvailability: '国内可用性',
+  commercialUse: '商用授权',
+  chineseSupport: '中文支持',
+  watermarkExport: '水印与导出',
+}
+
+const COMMERCIAL_USE_LABELS: Record<string, string> = {
+  allowed: '可商用（须合官方条款）',
+  paid_only: '付费后可商用',
+  not_allowed: '不可商用',
+  separate_license: '需单独授权',
+  undeclared: '官网未声明',
+}
+
+const CN_AVAILABILITY_LABELS: Record<string, string> = {
+  direct: '国内可直连',
+  needs_proxy: '需特殊网络环境',
+  blocked: '国内不可用',
+  unknown: '官网未声明',
+}
+
+export interface ToolFactRow {
+  field: string
+  label: string
+  /** 展示值；pending/unavailable 恒为「待核验」，绝不填猜测值 */
+  valueText: string
+  verified: boolean
+  stale: boolean
+  verifiedAt: string | null
+  sourceUrl: string | null
+  note: string | null
+}
+
+function toolFactValueText(field: string, value: unknown): string {
+  if (field === 'startingPrice' && value && typeof value === 'object') {
+    const price = value as { amountMinor?: unknown; currency?: unknown; period?: unknown; basis?: unknown }
+    const amount = typeof price.amountMinor === 'number' ? price.amountMinor / 100 : null
+    const currency = typeof price.currency === 'string' ? price.currency : ''
+    const period = price.period === 'month' ? '/月' : price.period === 'year' ? '/年' : ''
+    const basis = typeof price.basis === 'string' && price.basis ? `（${price.basis}）` : ''
+    if (amount !== null && currency) return `${currency} ${amount}${period} 起${basis}`
+    return '待核验'
+  }
+  if (typeof value === 'string') {
+    if (field === 'commercialUse') return COMMERCIAL_USE_LABELS[value] ?? value
+    if (field === 'cnAvailability') return CN_AVAILABILITY_LABELS[value] ?? value
+    return value
+  }
+  return '待核验'
+}
+
+/**
+ * 核验事实展示行：只翻服务端信封，不补值。verified 给值+核验日期+来源，
+ * pending/unavailable 明示「待核验」，stale 标过期降级。无记录回空数组。
+ */
+export function toolFactRows(toolFacts: SiteToolFacts | null | undefined): ToolFactRow[] {
+  if (!toolFacts || !Array.isArray(toolFacts.fields)) return []
+  return toolFacts.fields.map((fact) => {
+    const verified = fact.status === 'verified'
+    return {
+      field: fact.field,
+      label: TOOL_FACT_LABELS[fact.field] ?? fact.field,
+      valueText: verified ? toolFactValueText(fact.field, fact.value) : '待核验',
+      verified,
+      stale: Boolean(fact.stale),
+      verifiedAt: fact.verifiedAt ?? null,
+      sourceUrl: fact.sourceUrl ?? null,
+      note: fact.note ?? null,
+    }
+  })
 }
 
 /** 价格格：有档位显示档位，未标注明说 */
@@ -184,9 +287,20 @@ export function buildDecisionFaq(
 ): DecisionFaqItem[] {
   const title = input.title
   const pricing = pricingDisplay(decision.pricing)
+  const factRows = toolFactRows(decision.toolFacts)
+  const verifiedFact = (field: string) =>
+    factRows.find((row) => row.field === field && row.verified && !row.stale)
+  const startingPrice = verifiedFact('startingPrice')
+  const freeQuota = verifiedFact('freeQuota')
+  const factParts: string[] = []
+  if (startingPrice) factParts.push(`起步价 ${startingPrice.valueText}`)
+  if (freeQuota) factParts.push(`免费额度：${freeQuota.valueText}`)
+  const factSuffix = factParts.length
+    ? `本站已核验（${(startingPrice ?? freeQuota)!.verifiedAt ?? '日期见详情'}，据官网）：${factParts.join('；')}。`
+    : ''
   const priceAnswer = pricing.known
-    ? `本站的付费模式标注为「${pricing.label}」。具体套餐与价格请以官网定价页为准。`
-    : '本站暂无价格信息：付费模式尚未核实标注，请以官网定价页为准。'
+    ? `本站的付费模式标注为「${pricing.label}」。${factSuffix}具体套餐与价格请以官网定价页为准。`
+    : `本站暂无价格信息：付费模式尚未核实标注。${factSuffix}请以官网定价页为准。`
 
   const h = decision.health
   let healthAnswer: string

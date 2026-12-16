@@ -187,3 +187,30 @@ describe("healthFreshnessOf 新鲜度分级", () => {
     expect(healthFreshnessOf(now + 60_000, now)).toEqual({ freshness: "fresh", checkedAgeMs: 0 });
   });
 });
+
+describe("toolFactsOf 核验事实接线（战略轮次8）", () => {
+  it("种子工具按 host 命中：逐字段信封透传，pending 值恒 null", async () => {
+    const { toolFactsOf } = await import("../src/site-decision.ts");
+    const facts = toolFactsOf({ url: "https://www.opus.pro/tools/ai-subtitle-maker" }, new Date("2026-12-16T12:00:00Z"));
+    expect(facts).not.toBeNull();
+    expect(facts!.level).toBe("basic");
+    const byField = new Map(facts!.fields.map((f) => [f.field, f]));
+    expect(byField.get("startingPrice")!.status).toBe("verified");
+    expect(byField.get("startingPrice")!.verifiedAt).toBe("2026-12-16");
+    expect(byField.get("startingPrice")!.sourceUrl).toContain("opus.pro");
+    expect(byField.get("startingPrice")!.stale).toBe(false);
+    // 地区可用官网未点名：pending 且不填值，不推断直连
+    expect(byField.get("cnAvailability")!.status).toBe("pending");
+    expect(byField.get("cnAvailability")!.value).toBeNull();
+  });
+
+  it("未命中种子回 null，不冒充已核验；超 TTL 标 stale", async () => {
+    const { toolFactsOf } = await import("../src/site-decision.ts");
+    expect(toolFactsOf({ url: "https://unknown-tool.example.com" })).toBeNull();
+    expect(toolFactsOf({ url: "not a url" })).toBeNull();
+    const stale = toolFactsOf({ url: "https://veed.io/pricing" }, new Date("2027-03-01T00:00:00Z"));
+    const price = stale!.fields.find((f) => f.field === "startingPrice")!;
+    expect(price.status).toBe("verified");
+    expect(price.stale).toBe(true);
+  });
+});

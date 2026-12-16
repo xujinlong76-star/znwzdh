@@ -24,7 +24,7 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
-    expect(CURATED_TOOL_FACTS.length).toBe(24);
+    expect(CURATED_TOOL_FACTS.length).toBe(27);
   });
 
 
@@ -120,14 +120,14 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
 });
 
 describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
-  it("24 条分布：地区仅两条直连有据，核验日期如实", () => {
+  it("27 条分布：地区五条直连有据，核验日期如实", () => {
     const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
-    expect(sum.records).toBe(24);
+    expect(sum.records).toBe(27);
     const cn = sum.fields.find((f) => f.field === "cnAvailability")!;
     expect(cn.pending).toBe(22);
-    expect(cn.verifiedFresh).toBe(2);
+    expect(cn.verifiedFresh).toBe(5);
     for (const f of sum.fields)
-      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(24);
+      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(27);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");
     expect(sum.newestVerifiedAt).toBe("2026-12-17");
     expect(sum.staleRecordKeys).toEqual([]);
@@ -138,7 +138,7 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     const price = sum.fields.find((f) => f.field === "startingPrice")!;
     expect(price.verifiedFresh).toBe(0);
     expect(price.verifiedStale).toBeGreaterThan(0);
-    expect(sum.staleRecordKeys.length).toBe(24);
+    expect(sum.staleRecordKeys.length).toBe(27);
   });
 
   it("空集不编造日期", () => {
@@ -146,5 +146,18 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     expect(sum.records).toBe(0);
     expect(sum.oldestVerifiedAt).toBeNull();
     expect(sum.staleRecordKeys).toEqual([]);
+  });
+
+  it("轮次18国产组：API按次/按秒不冒充月价，免费清影不可商用", () => {
+    const zhipu = findCuratedToolFacts("bigmodel.cn")!;
+    expect(zhipu.startingPrice.status).toBe("pending");
+    expect(zhipu.commercialUse.value).toBe("paid_only");
+    expect(zhipu.cnAvailability.value).toBe("direct");
+    const wan = findCuratedToolFacts("tongyi.aliyun.com")!;
+    expect(wan.startingPrice.status).toBe("pending");
+    expect(wan.cnAvailability.value).toBe("direct");
+    const jy = findCuratedToolFacts("capcut.cn")!;
+    expect(jy.commercialUse.value).toBe("separate_license");
+    expect(jy.startingPrice.status).toBe("pending");
   });
 });

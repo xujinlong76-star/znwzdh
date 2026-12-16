@@ -76,6 +76,7 @@
 | 文档 | 何时用 |
 |---|---|
 | [`BACKUP-RUNBOOK.md`](BACKUP-RUNBOOK.md) | 整库文件替换 vs 应用级恢复（两者不是一回事，别混） |
+| [`ops/P0-15-readonly-migration-ledger-audit.md`](ops/P0-15-readonly-migration-ledger-audit.md) | 生产数据库 `_schema_migrations` 只读导出、16 位历史 checksum 逐版本核验 |
 | [`RELEASE.md`](RELEASE.md) | SemVer 约定、发布检查、Tag/Release 步骤与回滚锚点 |
 | [`releases/v0.1.0-draft.md`](releases/v0.1.0-draft.md) | 首个版本一键发布材料（草案，Tag 待维护者拍板） |
 | [`ASYNC-RESTORE-DESIGN.md`](ASYNC-RESTORE-DESIGN.md) | 恢复为什么分片、为什么进度存 `jobs` 两列、失败为什么不清 staging |

@@ -47,7 +47,7 @@ const argv = process.argv.slice(2);
 // 建索引那天（2026-11-06），无法反映真实重出时刻；--check 不比对本字段，故不影响门禁。
 const GENERATED_AT = new Date().toISOString();
 
-/** docs/ 下 git 已跟踪的 87 份 .md（git ls-files 口径，顺序与 docs/INDEX.md 同款按路径排序）。 */
+/** docs/ 下 git 已跟踪的 88 份 .md（git ls-files 口径，顺序与 docs/INDEX.md 同款按路径排序）。 */
 const GIT_TRACKED_DOCS = [
   "ACCOUNT-LIFECYCLE-2026-11-01.md",
   "AGNES-LLM-INTEGRATION-PLAN-2026-10-19.md",
@@ -111,6 +111,7 @@ const GIT_TRACKED_DOCS = [
   "acceptance-report.md",
   "competitor-walkthrough/README.md",
   "navigation-enhancement-plan.md",
+  "ops/P0-15-readonly-migration-ledger-audit.md",
   "research-notes.md",
   "research-taxonomy-upgrade.md",
   "security-notes.md",

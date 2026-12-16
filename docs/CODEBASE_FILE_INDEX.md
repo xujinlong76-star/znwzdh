@@ -2867,7 +2867,7 @@
 | `apps/web-overlay/src/lib/seo/thresholds.ts` | 45 |
 | `apps/web-overlay/src/lib/server/brief.ts` | 242 |
 | `apps/web-overlay/src/lib/server/categories.ts` | 223 |
-| `apps/web-overlay/src/lib/server/cinema-media.ts` | 71 |
+| `apps/web-overlay/src/lib/server/cinema-media.ts` | 75 |
 | `apps/web-overlay/src/lib/server/html-metadata.ts` | 327 |
 | `apps/web-overlay/src/lib/server/hub-cache.ts` | 29 |
 | `apps/web-overlay/src/lib/server/hub-session-check.ts` | 134 |
@@ -3331,7 +3331,7 @@
 | `apps/web-overlay/test/home-diy-vault-conflict-guard.test.ts` | 205 |
 | `apps/web-overlay/test/home-diy-vault-delete-guard.test.ts` | 140 |
 | `apps/web-overlay/test/home-diy-vault-telemetry-guard.test.ts` | 536 |
-| `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 220 |
+| `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 251 |
 | `apps/web-overlay/test/home-flight-shard.test.ts` | 208 |
 | `apps/web-overlay/test/home-payload.test.ts` | 78 |
 | `apps/web-overlay/test/home-quick-dock-default-tab.test.ts` | 183 |

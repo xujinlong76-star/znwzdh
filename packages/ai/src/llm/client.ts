@@ -20,6 +20,7 @@ import {
 } from "./types.ts";
 import {
   asResponseTooLargeError,
+  clampTimeoutMs,
   capabilityKey,
   chatCompletionsUrl,
   httpError,
@@ -346,10 +347,8 @@ async function generateImageSingle(opts: ImageGenerationOptions, key: string): P
   const endpoint = baseUrl.endsWith("/images/generations") ? baseUrl : `${baseUrl}/images/generations`;
   const fetchImpl = opts.fetchImpl;
   const model = opts.model;
-  const timeoutMs = opts.timeoutMs ?? 30_000;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timeoutMs = clampTimeoutMs(opts.timeoutMs ?? 30_000);
+  const gate = timeoutSignal(timeoutMs);
 
   try {
     const res = await requestLlmEndpoint(endpoint, {
@@ -364,7 +363,7 @@ async function generateImageSingle(opts: ImageGenerationOptions, key: string): P
         size: opts.size || "1024x1024",
         n: opts.n || 1,
       }),
-      signal: controller.signal,
+      signal: gate.signal,
     }, opts.allowPrivateNetwork === true, fetchImpl, false, timeoutMs);
 
     if (!res.ok) {
@@ -400,7 +399,7 @@ async function generateImageSingle(opts: ImageGenerationOptions, key: string): P
     if (err instanceof Error && err.name === "AbortError") throw new LlmError("timeout", `AI 图像生成超时（${timeoutMs}ms）`);
     throw new LlmError("network", "AI 图像生成网络失败：" + (err instanceof Error ? err.message : String(err)));
   } finally {
-    clearTimeout(timer);
+    gate.cleanup();
   }
 }
 
@@ -444,10 +443,8 @@ async function createVideoTaskSingle(opts: VideoGenerationOptions, key: string):
   const endpoint = baseUrl.endsWith("/videos") ? baseUrl : `${baseUrl}/videos`;
   const fetchImpl = opts.fetchImpl;
   const model = opts.model;
-  const timeoutMs = opts.timeoutMs ?? 30_000;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timeoutMs = clampTimeoutMs(opts.timeoutMs ?? 30_000);
+  const gate = timeoutSignal(timeoutMs);
 
   try {
     const res = await requestLlmEndpoint(endpoint, {
@@ -464,7 +461,7 @@ async function createVideoTaskSingle(opts: VideoGenerationOptions, key: string):
         size: opts.size || "720P",
         aspect_ratio: opts.aspectRatio || "16:9",
       }),
-      signal: controller.signal,
+      signal: gate.signal,
     }, opts.allowPrivateNetwork === true, fetchImpl, false, timeoutMs);
 
     if (res.status === 503) {
@@ -537,7 +534,7 @@ async function createVideoTaskSingle(opts: VideoGenerationOptions, key: string):
     if (err instanceof Error && err.name === "AbortError") throw new LlmError("timeout", `AI 视频任务创建超时（${timeoutMs}ms）`);
     throw new LlmError("network", "AI 视频任务网络失败：" + (err instanceof Error ? err.message : String(err)));
   } finally {
-    clearTimeout(timer);
+    gate.cleanup();
   }
 }
 
@@ -604,10 +601,8 @@ export async function pollVideoTask(opts: {
   const key = keys[0] || "";
   const model = opts.model;
   const fetchImpl = opts.fetchImpl;
-  const timeoutMs = opts.timeoutMs ?? 15_000;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timeoutMs = clampTimeoutMs(opts.timeoutMs ?? 15_000);
+  const gate = timeoutSignal(timeoutMs);
 
   try {
     const url = `${baseUrl}?video_id=${encodeURIComponent(opts.taskId)}&model_name=${encodeURIComponent(model)}`;
@@ -616,7 +611,7 @@ export async function pollVideoTask(opts: {
       headers: {
         "Authorization": `Bearer ${key}`,
       },
-      signal: controller.signal,
+      signal: gate.signal,
     }, opts.allowPrivateNetwork === true, fetchImpl, false, timeoutMs);
 
     if (!res.ok) {
@@ -645,6 +640,6 @@ export async function pollVideoTask(opts: {
     // 容错降级：轮询网络抖动或超时不判定为彻底失败，仍返回 processing 允许后续重试
     return { ok: true, status: "processing", message: err instanceof Error ? err.message : String(err) };
   } finally {
-    clearTimeout(timer);
+    gate.cleanup();
   }
 }

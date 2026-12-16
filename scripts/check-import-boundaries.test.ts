@@ -36,8 +36,8 @@ function makeRepo(files: Record<string, string>) {
   return dir;
 }
 
-function run(cwd: string) {
-  const res = spawnSync(process.execPath, [SCRIPT], { cwd, encoding: "utf8" });
+function run(cwd: string, env: Record<string, string> = {}) {
+  const res = spawnSync(process.execPath, [SCRIPT], { cwd, encoding: "utf8", env: { ...process.env, ...env } });
   return { status: res.status, out: `${res.stdout}${res.stderr}` };
 }
 
@@ -89,6 +89,18 @@ describe("依赖边界门禁", () => {
     const res = run(dir);
     expect(res.status).toBe(1);
     expect(res.out).toContain("scripts-no-app-src");
+  });
+
+  it("登记例外未到期放行、过期自动失效判红（ARCH-09）", () => {
+    const dir = makeRepo({
+      "scripts/check-hub-id.mjs": 'import { r } from "../apps/web-overlay/src/lib/wayback-resolver.ts";\nexport const m = r;\n',
+      "apps/web-overlay/src/lib/wayback-resolver.ts": "export const r = 1;\n",
+    });
+    const before = run(dir, { NAVHUB_BOUNDARIES_TODAY: "2027-06-30" });
+    expect(before.status, before.out).toBe(0);
+    const after = run(dir, { NAVHUB_BOUNDARIES_TODAY: "2027-07-01" });
+    expect(after.status).toBe(1);
+    expect(after.out).toContain("scripts-no-app-src");
   });
 
   it("注释里的 import 不算越界（避免示例代码制造假红）", () => {

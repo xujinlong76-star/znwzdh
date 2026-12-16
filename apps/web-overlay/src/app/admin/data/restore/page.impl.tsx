@@ -76,6 +76,8 @@ interface RestoreResult {
   reindexQueued?: boolean
   integrity?: string
   encrypted?: boolean
+  /** DS-04：恢复只写库，navigation.json 文件未同步，需提示重新保存一次导航。 */
+  navigationSync?: { required: boolean; message: string }
 }
 
 /** POST /api/backup/restore/async 的 202 响应 */
@@ -633,10 +635,10 @@ export default function RestoreBackupPage() {
         </p>
       </header>
 
-      <div className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3" role="alert">
-        <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+      <div className="flex items-start gap-3 rounded-lg border border-pinned/40 bg-pinned/5 p-3" role="alert">
+        <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-pinned-foreground" aria-hidden />
         <div className="space-y-1 text-sm">
-          <p className="font-medium text-amber-700 dark:text-amber-500">这是整库写操作</p>
+          <p className="font-medium text-pinned-foreground">这是整库写操作</p>
           <p className="text-muted-foreground">
             已有 URL 会被跳过（不会覆盖），但新增条目会直接落库。5000 条以内走单个事务，
             失败整体回滚；超过 5000 条改走后台任务分批提交，中断时
@@ -793,7 +795,7 @@ export default function RestoreBackupPage() {
             </div>
 
             {preview.skipped.invalidUrls > 0 && (
-              <p className="text-sm text-amber-700 dark:text-amber-500">
+              <p className="text-sm text-pinned-foreground">
                 另有 {preview.skipped.invalidUrls} 条 URL 非法（不是 http/https），会被跳过。
               </p>
             )}
@@ -889,9 +891,9 @@ export default function RestoreBackupPage() {
       )}
 
       {result && (
-        <Card className="border-emerald-500/40">
+        <Card className="border-success/40">
           <CardContent className="space-y-3 pt-6">
-            <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-500">
+            <p className="flex items-center gap-2 text-sm font-medium text-success-foreground">
               <CheckCircle2 className="h-4 w-4" aria-hidden />
               {result.message}
             </p>
@@ -904,6 +906,12 @@ export default function RestoreBackupPage() {
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
                 语义索引正在后台重建；在此之前，新恢复的站点可通过全文与拼音检索命中。
+              </p>
+            )}
+            {result.navigationSync?.required && (
+              <p className="flex items-center gap-2 text-xs text-pinned-foreground">
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                {result.navigationSync.message}
               </p>
             )}
           </CardContent>
@@ -986,7 +994,7 @@ function JobProgress({
   const elapsedMs = job.finishedAt && job.startedAt ? job.finishedAt - job.startedAt : null
 
   return (
-    <Card className={isDone ? 'border-emerald-500/40' : isFailed ? 'border-destructive/40' : undefined}>
+    <Card className={isDone ? 'border-success/40' : isFailed ? 'border-destructive/40' : undefined}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           3 · 后台恢复
@@ -1025,7 +1033,7 @@ function JobProgress({
         </div>
 
         {pollError && isActive && (
-          <p className="text-xs text-amber-700 dark:text-amber-500" role="status">
+          <p className="text-xs text-pinned-foreground" role="status">
             进度查询失败：{pollError}。任务仍在服务端执行，稍后自动重试。
           </p>
         )}
@@ -1038,7 +1046,7 @@ function JobProgress({
 
         {isDone && (
           <div className="space-y-3">
-            <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-500">
+            <p className="flex items-center gap-2 text-sm font-medium text-success-foreground">
               <CheckCircle2 className="h-4 w-4" aria-hidden />
               成功恢复 {job.categories} 个分类与 {done} 个站点
             </p>
@@ -1051,11 +1059,15 @@ function JobProgress({
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
               语义索引正在后台重建；在此之前，新恢复的站点可通过全文与拼音检索命中。
             </p>
+            <p className="flex items-center gap-2 text-xs text-pinned-foreground">
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+              导航文件未同步：本次恢复只写了数据库，navigation.json 仍是恢复前的状态。请先在管理端重新保存一次导航（以恢复后的库为准），再做其他改动，否则下一次保存会把旧文件状态推回库里。
+            </p>
           </div>
         )}
 
         {isCancelling && (
-          <p className="flex items-center gap-2 text-sm text-indigo-600 dark:text-indigo-400" role="status">
+          <p className="flex items-center gap-2 text-sm text-info-foreground" role="status">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             已提交取消，正在等当前分片写完（已写入的数据会保留）；随后自动转为「已取消」。
           </p>
@@ -1063,7 +1075,7 @@ function JobProgress({
 
         {isCancelled && (
           <div className="space-y-2">
-            <p className="flex items-center gap-2 text-sm font-medium text-amber-700 dark:text-amber-500">
+            <p className="flex items-center gap-2 text-sm font-medium text-pinned-foreground">
               <AlertTriangle className="h-4 w-4" aria-hidden />
               已取消：在已处理 {done} 条时停下
             </p>

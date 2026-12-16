@@ -5,9 +5,9 @@ name: video-harvest
 #   调度器在调它**（无 vercel.json、无 workflow 引用）。所谓「定时自动采集」
 #   实际上一次都不会发生，只有人工点按钮才跑。
 #
-# 前置 secrets（在仓库 Settings → Secrets 配置）：
-#   NAVHUB_SITE_URL  站点根地址，例如 https://navhub.example.com（不带尾斜杠）
-#   CRON_SECRET      与服务端 CRON_SECRET 一致；未配置时服务端会 fail-closed 返回 503
+# 前置配置（仓库 Settings → Secrets and variables → Actions）：
+#   NAVHUB_SITE_URL  variable，站点根地址，例如 https://navhub.example.com（不带尾斜杠）
+#   CRON_SECRET      secret，与服务端 CRON_SECRET 一致；未配置时服务端会 fail-closed 返回 503
 #
 # 时间选 :17 而不是整点：GitHub Actions 的 schedule 在整点最拥堵，
 # 延迟可达十几分钟，错峰更稳定。
@@ -39,14 +39,19 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - name: Validate secrets
+      - name: Validate config
         env:
-          SITE: ${{ secrets.NAVHUB_SITE_URL }}
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
           CRON: ${{ secrets.CRON_SECRET }}
         run: |
           set -euo pipefail
           if [ -z "${SITE:-}" ]; then
-            echo "::error::缺少 secrets.NAVHUB_SITE_URL"
+            echo "::error::缺少 vars.NAVHUB_SITE_URL"
+            exit 1
+          fi
+          # P0：正式采集/巡检只允许指向当前生产域名；变量错误时 fail-closed。
+          if [ "${SITE%/}" != "https://58q8.com" ]; then
+            echo "::error::vars.NAVHUB_SITE_URL 必须设置为 https://58q8.com（当前值不会被输出）"
             exit 1
           fi
           if [ -z "${CRON:-}" ]; then
@@ -57,7 +62,7 @@ jobs:
       - name: Trigger harvest
         id: harvest
         env:
-          SITE: ${{ secrets.NAVHUB_SITE_URL }}
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
           CRON: ${{ secrets.CRON_SECRET }}
           DRY_RUN: ${{ inputs.dryRun }}
           CATEGORY: ${{ inputs.categoryId }}
@@ -109,3 +114,19 @@ jobs:
             }
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           '
+
+      # CI-38：失败升级（止血版）。最近 8 次 schedule 全部 failure（2026-12-04 起，
+      # 最新 run 47967167322 死于 HTTP 301），此前无任何升级路径。失败时写 job summary
+      # 点名首查项（NAVHUB_SITE_URL secret 是否指向当前部署域名；CRON_SECRET 是否一致）。
+      # secret 值本身只能由有 Settings 权限的人在页面上改，代码侧不自动处理、不重试。
+      - name: Failure escalation (job summary)
+        if: failure()
+        run: |
+          {
+            echo "### 视频采集失败升级（CI-38）"
+            echo ""
+            echo "- 最近多次 schedule 运行均失败，最新一次死于 HTTP 301（见 Trigger harvest 步）。"
+            echo "- 首查：仓库 Settings → Secrets 的 NAVHUB_SITE_URL 是否指向当前部署域名（旧域名会 301）。"
+            echo "- 次查：CRON_SECRET 是否与服务端一致（未配置时服务端 fail-closed 返回 503）。"
+            echo "- secret 值本身只能由有 Settings 权限的人在页面上改，代码侧不做自动处理。"
+          } >> "$GITHUB_STEP_SUMMARY"

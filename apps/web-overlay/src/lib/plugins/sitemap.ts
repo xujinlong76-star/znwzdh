@@ -20,8 +20,8 @@ export interface SitemapPluginRef {
 export interface PluginSitemapEntry {
   url: string
   lastModified?: Date
-  changeFrequency: 'weekly'
-  priority: number
+  // 不写 changeFrequency/priority：搜索引擎忽略两字段，纯占 sitemap 体积
+  // （口径见 lib/seo/sitemap-entries.ts 文件头）。
 }
 
 /** slug 上限与插件清单校验一致（core 的清单约束），超长视为脏数据直接跳过 */
@@ -58,8 +58,6 @@ export function pluginSitemapEntries(
     entries.push({
       url: `${root}/marketplace/${encodeURIComponent(slug)}`,
       ...(lastModified ? { lastModified } : {}),
-      changeFrequency: 'weekly',
-      priority: 0.7,
     })
   }
 
@@ -101,8 +99,6 @@ export function authorSitemapEntries(
     return {
       url: `${root}/marketplace/author/${encodeURIComponent(key)}`,
       ...(lastModified ? { lastModified } : {}),
-      changeFrequency: 'weekly' as const,
-      priority: 0.5,
     }
   })
 }

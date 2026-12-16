@@ -142,3 +142,23 @@ describe("GET /api/scenes/:id", () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe("短视频创作工作流（战略 MVP 首选场景）", () => {
+  it("edit-video 是 6 步可执行工作流，每步有用途与检索词", () => {
+    const pack = scenePackById("edit-video")!;
+    expect(pack.title).toBe("做短视频");
+    expect(pack.steps).toHaveLength(6);
+    expect(pack.steps.map((s) => s.label)).toEqual([
+      "第一步：定选题与脚本",
+      "第二步：备素材与生成画面",
+      "第三步：剪辑成片",
+      "第四步：配音与字幕",
+      "第五步：封面与标题",
+      "第六步：发布与运营",
+    ]);
+    for (const step of pack.steps) {
+      expect(step.queries.length).toBeGreaterThan(0);
+      expect(step.purpose).toBeTruthy();
+    }
+  });
+});

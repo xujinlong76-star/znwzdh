@@ -510,4 +510,16 @@ describe("网关：Retry-After 解析", () => {
     expect(err?.code).toBe("rate_limit");
     expect(err?.retryAfterMs).toBe(1_500);
   });
+  it("fetchImpl 只允许测试注入：非测试环境传入即抛错（SSRF-28）", async () => {
+    const { fetchImpl } = captureFetch(() => jsonResponse(okBody("你好")));
+    vi.stubEnv("VITEST", "");
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      await expect(
+        chatCompletion(provider(), { messages: [{ role: "user", content: "hi" }], fetchImpl }),
+      ).rejects.toThrow(/仅测试注入/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

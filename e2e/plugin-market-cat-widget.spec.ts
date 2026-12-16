@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 // P1-1：手机端小猫猫挂件盖住市场搜索框右端（390×844，coarse pointer）。
-// 修复在 apps/web-overlay/public/xiaomaomao/xiaomaomao.js：
+// 修复在 apps/web-overlay/public/xiaomaomao/xiaomaomao.min.js：
 //   - /marketplace 窄屏进页即自动收起并滑出视口（.xm-parked），滚过搜索行后露出圆标入口
 //   - 任何输入聚焦时挂件整体静默（.xm-quiet），失焦恢复
 //   - 单次气泡 4.5 秒自动消失，聚焦期间不重出

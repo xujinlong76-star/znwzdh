@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 // 第 1 件补充核查：页脚版权行与短剧小窗内「进入短剧专区」在被滚到视口右下角
-// （小猫挂件固定区）时是否被盖。只验只报，不动 xiaomaomao.js。
+// （小猫挂件固定区）时是否被盖。只验只报，不动 xiaomaomao.min.js。
 //
 // 2026-11-18 改写（44394500 首页极简首屏 + 五大功能小窗化）：影院区入口已不在
 // 首屏流中，改为点微胶囊「今日短剧热榜」打开短剧小窗，在小窗内取链接量重叠；

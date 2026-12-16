@@ -44,7 +44,9 @@ export async function fetchRelatedTags(
 }
 
 /**
- * 拉取标签列表：只取 count ≥ 1 的前 100 个；失败返回空列表并触发降级回调。
+ * 拉取标签列表（全量瘦身视图）：标签云展开长尾档/降级重试时按需取。
+ * 此前带 limit=100，降级重试只能拿回前 100 条冒充全量；view=cloud 只回
+ * name/slug/count，全量 2,646 条也只有全字段视图的约 1/3 字节。
  * @param onDegraded 降级回调
  * @returns 标签列表
  */
@@ -52,7 +54,7 @@ export async function fetchTags(onDegraded?: DegradedHandler): Promise<HubTag[]>
   // 读契约类型（而不是手写的 HubTag）：中枢若改名 name/slug/count，
   // 这里的返回值就无法赋给 HubTag[]，编译期直接红。
   return degrade([], async () => {
-    const data = await getJson<TagListResponse>('/api/tags?minCount=1&limit=100')
+    const data = await getJson<TagListResponse>('/api/tags?minCount=1&view=cloud')
     // 与 fetchCategories 同口径：非数组是中枢故障，不能让 TagCloud 的
     // filter/reduce/map 在渲染期抛错。
     if (!Array.isArray(data)) throw new Error('标签响应格式异常')

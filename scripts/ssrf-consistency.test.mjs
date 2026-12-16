@@ -19,7 +19,7 @@ const readCode = (rel) => stripComments(read(rel))
  * apps/web-overlay/test/ssrf-parity.test.ts 钉死）。第三份手写判定
  * （scripts/screenshot-capture.mjs）已删除，改为 import 规范实现；
  * 自愈脚本探活已改走 guardedFetch。本文件钉死「不再漂移」：
- *  - 四个绕过向量在两份规范实现里都必须拦截；
+ *  - 七个绕过向量（含 AS112 与 local-use NAT64）在两份规范实现里都必须拦截；
  *  - 两份脚本不得再出现手写判定 / 裸 fetch 跟随重定向 / 无界整读；
  *  - Taps 创建的 DNS 解析后判定与截图采集的远端 IP 比对必须在位。
  */
@@ -28,6 +28,9 @@ const BYPASS_VECTORS = [
   '2002:7f00:1::1',
   '2001:0:7f00:1::1',
   '64:ff9b::7f00:1',
+  '64:ff9b:1::8.8.8.8',
+  '2001:4:112::1',
+  '2620:4f:8000::1',
 ]
 
 describe('SEC-05 绕过向量：两份规范实现都拦截', () => {

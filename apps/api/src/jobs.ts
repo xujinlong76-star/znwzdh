@@ -18,7 +18,7 @@ import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { readFile, stat, unlink } from "node:fs/promises";
 import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, planPatrol } from "@navhub/core";
-import { chunkList } from "@navhub/store";
+import { chunkList, expireStaleDiscoveryCandidates } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
@@ -176,6 +176,14 @@ export interface DataRetentionPayload {
   mode?: "cleanup" | "rollup" | undefined;
   /** 默认 false。定时调度刻意不自动删除 —— 先看见，再决定。 */
   apply?: boolean;
+  /**
+   * 灰度范围（DS-09）：只在 apply=false 时有意义。
+   * - "telemetry"：主阶段保持 dry-run，只对副作用开真删（超期遥测 +
+   *   用户自定义保留删除）；真删不可逆，但删的是遥测/搜索历史而非业务原数据。
+   * - "all"：与 apply=true 等价（主阶段也真删），留作显式全量时的自描述值。
+   * 省略 = 全预演。cleanup 模式配 telemetry 也放行（主阶段恒 dry-run）。
+   */
+  applyScope?: "telemetry" | "all" | undefined;
   /** rollup：单表单轮最多处理多少天，默认 30 */
   maxDays?: number | undefined;
   /** rollup：单天分组数上限，默认 5000（超限的整天跳过） */
@@ -233,17 +241,13 @@ export const DEFAULT_CRON_SCHEDULES: CronScheduleConfig[] = [
   // 搜索包 URL 健康探活（P1-4 前缀引擎登录墙化）：每天对 5 个 search-pack 种子的
   // 全部外部检索 URL 探活一次，只记事件与审计，不自动下架（见 tasks/plugin-url-health.task.ts）。
   { kind: "plugin_url_health", intervalMs: 86_400_000 },
-  // 数据治理默认只做 rollup 的 dry-run；生产可通过 NAVHUB_RETENTION_AUTO_APPLY=1 开启自动清理归档。
-  {
-    kind: "data_retention",
-    intervalMs: 86_400_000,
-    payload: {
-      mode: "rollup",
-      apply: process.env.NAVHUB_RETENTION_AUTO_APPLY === "1",
-      maxDays: 30,
-      telemetryDays: 90,
-    },
-  },
+  // 数据治理灰度（DS-09）：主阶段（rollup 删 events 明细、匿名场景/派生快讯
+  // 回收）仍为 dry-run；副作用（超期遥测 + 用户自定义保留删除）开真删。
+  // 真删不可逆：遥测与搜索历史删后无法恢复，但它们不是业务原数据。
+  // 灰度顺序：先看若干轮 data_retention 事件里的 telemetry 删除量与
+  // applyScope=telemetry 是否稳定，再决定 events 明细是否后行真删。
+  // 全量真删仍须手动把 payload 改成 { mode: "rollup", apply: true }。
+  { kind: "data_retention", intervalMs: 86_400_000, payload: { mode: "rollup", apply: false, applyScope: "telemetry", maxDays: 30, telemetryDays: 90 } },
   // 用户数据质量巡检（T24）：只统计与上报，不修复不删除——
   // 修复动作属于用户自检（POST /api/me/diagnostics 自动修）或运维决策。
   { kind: "user_data_audit", intervalMs: 86_400_000 },
@@ -595,62 +599,7 @@ export function planJobLanes(pending: Map<string, number>, slots = CONCURRENT_SL
   return out;
 }
 
-/** 标准 5 段 cron 字面量（与 DEFAULT_SCHEDULES 别名一一对应，集中存放避免块注释提前闭合） */
-const CRON_EXPRS = {
-  X5MIN: "\u002a/5 \u002a \u002a \u002a \u002a",
-  X30MIN: "\u002a/30 \u002a \u002a \u002a \u002a",
-  HOURLY: "0 \u002a \u002a \u002a \u002a",
-  X4H: "0 \u002a/4 \u002a \u002a \u002a",
-  DAILY: "0 0 \u002a \u002a \u002a",
-  DAILY3AM: "0 3 \u002a \u002a \u002a",
-  DAILY4AM: "0 4 \u002a \u002a \u002a",
-  DAILY5AM: "0 5 * * *",
-  WEEKLY: "0 0 \u002a \u002a 0",
-} as const;
-
-/**
- * 取某任务的真实 cron 表达式。
- * 别名不在 CRON_EXPRS 里时原样返回——若原值不是 5 段，cronDue 会恒判 false
- * （任务看着已排期、实际永远不触发）。全量断言在 upgrade-batch1 的「cron 调度语义」。
- */
-export function scheduleCronOf(kind: JobKind): string {
-  const alias = DEFAULT_SCHEDULES[kind].cron as keyof typeof CRON_EXPRS;
-  return CRON_EXPRS[alias] ?? alias;
-}
-
-/**
- * 最小 cron 匹配器（5 段：分 时 日 月 周；支持 *、步长、枚举与范围）。
- * 不引入 cron 依赖——调度精度到分钟级已满足全部任务类型。
- */
-export function cronDue(cron: string, now: Date = new Date()): boolean {
-  const parts = cron.trim().split(/\s+/);
-  if (parts.length !== 5) return false;
-  const vals = [now.getMinutes(), now.getHours(), now.getDate(), now.getMonth() + 1, now.getDay()];
-  const match = (expr: string | undefined, v: number, min: number, max: number): boolean => {
-    if (expr === undefined || expr === "" || expr === "*") return true;
-    for (const seg of expr.split(",")) {
-      const step = seg.match(/^\*\/(\d+)$/);
-      if (step) {
-        const n = Number(step[1]);
-        if (n > 0 && v % n === 0) return true;
-        continue;
-      }
-      const range = seg.match(/^(\d+)-(\d+)(?:\/(\d+))?$/);
-      if (range) {
-        const lo = Math.max(min, Number(range[1]));
-        const hi = Math.min(max, Number(range[2]));
-        const st = Number(range[3] ?? 1);
-        for (let x = lo; x <= hi; x += st) if (x === v) return true;
-        continue;
-      }
-      if (/^\d+$/.test(seg) && Number(seg) === v) return true;
-    }
-    return false;
-  };
-  const bounds: Array<[number, number]> = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 6]];
-  return parts.every((p, i) => match(p, vals[i] ?? 0, bounds[i]![0], bounds[i]![1]));
-}
-
+export { cronDue, scheduleCronOf } from "./jobs/cron.ts";
 /**
  * 计算第 attempt 次失败后的退避延迟：基数 60 秒指数增长，封顶 1 小时。
  * @param attempt 已失败次数（第 1 次起）
@@ -1507,11 +1456,16 @@ export class JobRunner {
         const changed = await this.ctx.repo.completeJob(jobId, null, { durationMs, runToken });
         if (changed && kind === "data_retention") {
           const apply = (payload as DataRetentionPayload | null)?.apply === true;
+          const telemetryScope = (payload as DataRetentionPayload | null)?.applyScope === "telemetry";
           await this.ctx.repo.emitNotification({
             identity: ADMIN_NOTIFICATION_IDENTITY,
             idempotencyKey: `job:${jobId}:retention_completed`,
             kind: "retention_completed",
-            title: apply ? "数据保留执行完成" : "数据保留预演完成（未删除数据）",
+            title: apply
+              ? "数据保留执行完成"
+              : telemetryScope
+                ? "数据保留执行完成（仅副作用真删，主阶段仍为预演）"
+                : "数据保留预演完成（未删除数据）",
             body: `任务 ${jobId} 已完成。详细统计请查看任务与数据保留记录。`,
           });
         }
@@ -2502,11 +2456,14 @@ export class JobRunner {
     await unlink(stagingFile).catch(() => {
       // 尽力而为的附带操作：失败不影响主流程。
     });
+    // DS-04：恢复只写库，不同步 navigation.json 文件——完成页与事件 meta
+    // 据此提示管理员重新保存一次导航，否则下一次保存会把旧文件状态推回库。
     await this.ctx.repo
       .recordEvent("backup_restore", {
         meta: {
           categories: categories.length,
           sites: sites.length,
+          navigationSyncRequired: true,
           mode: plan.mode ?? "merge",
           ...(preRestoreSnapshotPath ? { preRestoreSnapshotPath } : {}),
           ...(domainCounts ? { domains: domainCounts } : {}),
@@ -2768,10 +2725,16 @@ export class JobRunner {
       );
     }
     const apply = payload.apply === true;
+    // DS-09 灰度（与 jobs/tasks/data-retention.task.ts 的 handleDataRetention
+    // 同款逻辑——两处并存是既有结构，dialect 测试钉住 jobs.ts 仍直接引用
+    // runRetentionMainPhase；改一处必须同步另一处）：
+    // applyScope="telemetry" 只对副作用开真删，主阶段保持 dry-run。
+    const applySide = apply || payload.applyScope === "telemetry";
     const summary = await runRetentionMainPhase(this.ctx, payload, apply);
-    const sideEffects = apply
+    const sideEffects = applySide
       ? await applyRetentionSideEffects(this.ctx, payload)
       : await previewRetentionSideEffects(this.ctx, payload);
+    summary.applyScope = apply ? "all" : applySide ? "telemetry" : "none";
     Object.assign(summary, sideEffects);
     if (apply && this.ctx.db.dialect === "sqlite" && this.ctx.db.sqlite) {
       try {
@@ -2800,6 +2763,12 @@ export class JobRunner {
     if (run.shouldStop()) {
       console.info("[navhub-job] taxonomy_audit 执行前已被要求停手，未扫描", { jobId: run.jobId });
       return;
+    }
+    // DS-14：先归档过期未审的采集候选（默认 90 天），再扫描；归档只是
+    // pending→rejected 的可审计转移，不影响本次审计的提案计数。
+    const expired = await expireStaleDiscoveryCandidates(this.ctx.repo);
+    if (expired > 0) {
+      console.info(`[navhub-taxonomy-audit] 归档过期未审采集候选 ${expired} 条`);
     }
     const res = await this.ctx.repo.runTaxonomyAudit({
       dryRun: payload.dryRun ?? false,

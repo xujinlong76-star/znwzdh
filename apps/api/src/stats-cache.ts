@@ -44,7 +44,13 @@ interface Entry<T> {
 interface Slot<T> extends CacheCounters {
   entry: Entry<T> | null;
   inflight: Promise<T> | null;
+  /** 最近一次刷新失败时刻（负缓存 F2-11）；0 = 无失败记录 */
+  failedAt: number;
+  lastError: unknown;
 }
+
+/** 刷新失败后的负缓存窗口：窗口内不再重打全量 COUNT，优先回陈旧值 */
+export const STATS_NEGATIVE_TTL_MS = 1_000;
 
 interface Bucket {
   stats: Slot<SiteStats>;
@@ -54,7 +60,7 @@ interface Bucket {
 const buckets = new WeakMap<AppContext, Bucket>();
 
 function emptySlot<T>(): Slot<T> {
-  return { entry: null, inflight: null, hits: 0, misses: 0, shared: 0, lastMs: 0 };
+  return { entry: null, inflight: null, hits: 0, misses: 0, shared: 0, lastMs: 0, failedAt: 0, lastError: null };
 }
 
 // 取某上下文的缓存桶，不存在时新建
@@ -102,14 +108,33 @@ export async function cachedSiteStats(ctx: AppContext): Promise<SiteStats> {
     slot.shared += 1;
     return slot.inflight;
   }
+  // 负缓存（F2-11）：刚失败过就别每请求重打 6 个 COUNT；
+  // 有陈旧值回陈旧值，没有才把上次错误原样抛回。
+  if (slot.failedAt > 0 && now - slot.failedAt < STATS_NEGATIVE_TTL_MS) {
+    if (slot.entry) {
+      slot.hits += 1;
+      return slot.entry.value;
+    }
+    throw slot.lastError instanceof Error ? slot.lastError : new Error("stats refresh failed");
+  }
   slot.misses += 1;
   const startedAt = Date.now();
   // 在途的统计计算：并发请求共享同一 Promise
   slot.inflight = (async () => {
-    const value = await ctx.repo.stats();
-    slot.entry = { at: Date.now(), version, value };
-    slot.lastMs = Date.now() - startedAt;
-    return value;
+    try {
+      const value = await ctx.repo.stats();
+      slot.entry = { at: Date.now(), version, value };
+      slot.lastMs = Date.now() - startedAt;
+      slot.failedAt = 0;
+      slot.lastError = null;
+      return value;
+    } catch (error) {
+      slot.failedAt = Date.now();
+      slot.lastError = error;
+      // 陈旧优于报错：探针/看板拿到旧计数比 500 有用
+      if (slot.entry) return slot.entry.value;
+      throw error;
+    }
   })().finally(() => {
     slot.inflight = null;
   });
@@ -134,14 +159,30 @@ export async function cachedDashboardOverview(ctx: AppContext): Promise<Dashboar
     slot.shared += 1;
     return slot.inflight;
   }
+  if (slot.failedAt > 0 && now - slot.failedAt < STATS_NEGATIVE_TTL_MS) {
+    if (slot.entry) {
+      slot.hits += 1;
+      return slot.entry.value;
+    }
+    throw slot.lastError instanceof Error ? slot.lastError : new Error("dashboard refresh failed");
+  }
   slot.misses += 1;
   const startedAt = Date.now();
   // 在途的总览计算：并发请求共享同一 Promise
   slot.inflight = (async () => {
-    const value = await ctx.repo.dashboardOverview();
-    slot.entry = { at: Date.now(), version: null, value };
-    slot.lastMs = Date.now() - startedAt;
-    return value;
+    try {
+      const value = await ctx.repo.dashboardOverview();
+      slot.entry = { at: Date.now(), version: null, value };
+      slot.lastMs = Date.now() - startedAt;
+      slot.failedAt = 0;
+      slot.lastError = null;
+      return value;
+    } catch (error) {
+      slot.failedAt = Date.now();
+      slot.lastError = error;
+      if (slot.entry) return slot.entry.value;
+      throw error;
+    }
   })().finally(() => {
     slot.inflight = null;
   });

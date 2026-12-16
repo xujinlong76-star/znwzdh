@@ -5,13 +5,18 @@
  *
  * 额外锁定：sameIdentity 复用 auth.ts secureEqual 的常量时间语义（防串号）。
  */
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { hashPassword as legacyHash } from "@navhub/core/password";
 import {
   LEGACY_GRACE_MS,
   LEGACY_PREFIX,
   isLegacyExpired,
+  loginLockRemainingSeconds,
+  loginLockQuotaLimit,
+  recordLoginFailure,
+  resetLoginFailureStateForTests,
   isLegacyHash,
+  readSessionGovernance,
   rehashToModern,
   sameIdentity,
   verifyBridged,
@@ -104,5 +109,54 @@ describe("防串号：sameIdentity 复用 secureEqual 常量时间比较", () =>
   it("非字符串/缺失一律 false", () => {
     expect(sameIdentity(null, "user-123")).toBe(false);
     expect(sameIdentity("user-123", undefined)).toBe(false);
+  });
+});
+
+describe("readSessionGovernance：30 天绝对上限（SEC-07）", () => {
+  const base = (issuedAt: number | null, createdAt: number | null = Date.now() - 1_000) => ({
+    user: { id: "u1", email: "a@b.c", name: "A", passwordVersion: 0 },
+    session: { sid: "s1", issuedAt, createdAt },
+  });
+  it("29 天仍有效", () => {
+    expect(readSessionGovernance(base(Date.now() - 29 * 86_400_000), "u1")).not.toBeNull();
+  });
+  it("达到 30 天即失效", () => {
+    expect(readSessionGovernance(base(Date.now() - 30 * 86_400_000), "u1")).toBeNull();
+  });
+  it("旧会话缺 issuedAt 时使用不滑动的 createdAt 计算绝对年龄", () => {
+    expect(readSessionGovernance(base(null, Date.now() - 29 * 86_400_000), "u1")).not.toBeNull();
+    expect(readSessionGovernance(base(null, Date.now() - 31 * 86_400_000), "u1")).toBeNull();
+  });
+  it("issuedAt 与 createdAt 都缺失或未来时间异常时 fail-closed", () => {
+    expect(readSessionGovernance(base(null, null), "u1")).toBeNull();
+    expect(readSessionGovernance(base(Date.now() + 10 * 60_000), "u1")).toBeNull();
+  });
+});
+
+describe("登录锁定 Retry-After 只计算触发锁定的桶", () => {
+  const HASH = "retry-after-regression";
+  const T0 = 1_700_000_000_000;
+
+  beforeEach(() => resetLoginFailureStateForTests());
+
+  it("IP 桶触发锁定时，不被较新的未锁定全局桶延长", () => {
+    for (let i = 0; i < 5; i++) recordLoginFailure(HASH, "203.0.113.9", T0 + i);
+    recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000);
+    expect(loginLockRemainingSeconds(HASH, "203.0.113.9", T0 + 610_000)).toBe(290);
+    expect(loginLockQuotaLimit(HASH, "203.0.113.9", T0 + 610_000)).toBe(5);
+  });
+
+  it("全局桶触发锁定时，不被较新的未锁定 IP 桶延长", () => {
+    for (let i = 0; i < 20; i++) recordLoginFailure(HASH, `203.0.113.${i}`, T0 + i);
+    recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000);
+    expect(loginLockRemainingSeconds(HASH, "198.51.100.8", T0 + 610_000)).toBe(290);
+    expect(loginLockQuotaLimit(HASH, "198.51.100.8", T0 + 610_000)).toBe(20);
+  });
+
+  it("两个桶都触发锁定时，等待较晚到期的那个桶", () => {
+    for (let i = 0; i < 20; i++) recordLoginFailure(HASH, `203.0.113.${i}`, T0 + i);
+    for (let i = 0; i < 5; i++) recordLoginFailure(HASH, "198.51.100.8", T0 + 600_000 + i);
+    expect(loginLockRemainingSeconds(HASH, "198.51.100.8", T0 + 610_000)).toBe(890);
+    expect(loginLockQuotaLimit(HASH, "198.51.100.8", T0 + 610_000)).toBe(5);
   });
 });

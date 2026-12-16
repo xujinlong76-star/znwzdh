@@ -11,7 +11,13 @@
  *   - restRoutes：apps/api/src/routes/*.ts 里 app.<verb>("...") 字面量注册数
  *   - bffRoutes / pages：apps/web-overlay/src/app 下 route.ts / page.tsx 数
  *   - testFiles：git 已跟踪 *.test.* / *.spec.*（含 e2e；index 口径，与 vendor 状态无关），另记 vitest 收集口径
- *   - tables：packages/store/src/schema.ts 与 plugin-taps-table.ts 的 sqliteTable/pgTable 声明数（plugin_taps 表定义自 schema.ts 搬出，巨石棘轮 delta 归零；计数口径随定义走）
+ *   - tables：物理表数 = driver DDL（SQLite 与 PG 取并集）∪ 迁移建表
+ *     （migrate.ts + migrations/*.ts + schema-migrations.ts 的 CREATE TABLE）。
+ *     旧口径只数 drizzle 声明，比物理新鲜库少约 1/3，且 DDL 与 drizzle 互有
+ *     独有表；旧口径另记为 tablesDrizzle 供对照（schema.ts 与
+ *     plugin-taps-table.ts 两处声明，plugin_taps 定义已自 schema.ts 搬出）。
+ *     DS-07 另有一处纠正：DDL_PG 并不缺 user 表（双后端 DDL 各 74 张、集合
+ *     相等），“73 张”是引号表名被旧计数漏掉的误数，见 ddl-parity.test.ts。
  *   - ciJobs / ciSteps：.github/workflows/ci.yml 的顶层作业与 - name:/- run: 步骤数
  *   - docsMd：docs/ 下 .md 数
  *
@@ -69,6 +75,33 @@ function countMatches(relPath, re) {
   return (readFileSync(p, "utf8").match(re) || []).length;
 }
 
+// DS-07：物理表数 = driver DDL（双后端取并集，正常应相等）∪ 迁移建表。
+// 扫描 CREATE TABLE IF NOT EXISTS 字面量（含引号表名，如 PG 的 "user"）；
+// 文件缺失返回 0（夹具仓库无 driver 时 tables 即 0，见 gen-docs-metrics.test.ts）。
+// 注意：sqlite_sequence 与向量/FTS 影子对象不在 CREATE TABLE 字面量里，不计。
+function countPhysicalTables() {
+  const names = new Set();
+  const scan = (rel) => {
+    const p = join(ROOT, rel);
+    if (!existsSync(p)) return;
+    const s = readFileSync(p, "utf8");
+    for (const m of s.matchAll(/CREATE TABLE IF NOT EXISTS\s+"?([A-Za-z_][A-Za-z0-9_]*)"?/g)) names.add(m[1]);
+  };
+  scan("packages/store/src/driver.ts");
+  // driver 的 DDL 由导入常量拼装：jobs / plugin_taps 两表定义在独立 schema
+  // 文件，只扫 driver.ts 会漏数（2026-12-16 实测漏 1 张：plugin_taps；
+  // jobs 恰被 migrate.ts 同名建表覆盖）。与 ddl-parity.test.ts 物理口径对齐。
+  scan("packages/store/src/jobs-schema.ts");
+  scan("packages/store/src/plugin-taps-schema.ts");
+  scan("packages/store/src/migrate.ts");
+  scan("packages/store/src/migrations/schema-migrations.ts");
+  const migDir = join(ROOT, "packages/store/src/migrations");
+  if (existsSync(migDir)) {
+    for (const f of readdirSync(migDir)) if (f.endsWith(".ts")) scan(`packages/store/src/migrations/${f}`);
+  }
+  return names.size;
+}
+
 /** 只数**顶层**文件（不递归）：scripts/ 的 .mjs 与 check-* 计数属于这一类 */
 function topLevelCount(dirRel, filter) {
   let n = 0;
@@ -83,7 +116,7 @@ function topLevelCount(dirRel, filter) {
 }
 
 // 递归数指定目录下符合过滤条件的文件数；数测试文件时不跳过 test/ 目录本身
-function countFilesIn(dirRel, filter, { includeTestDirs = false } = {}) {
+function countFilesIn(dirRel, filter, { includeTestDirs = false, includeDataDirs = false } = {}) {
   let n = 0;
   const d = join(ROOT, dirRel);
   // 递归数文件：跳过依赖与构建目录（数测试文件时保留 test/tests/e2e 目录）
@@ -93,7 +126,10 @@ function countFilesIn(dirRel, filter, { includeTestDirs = false } = {}) {
       if (e.isDirectory()) {
         // 数测试文件时不能跳过 test/ 目录本身（它们正是要数的对象）；
         // 但 node_modules/.git/.next 等仍必须跳过，否则会数出几万个假条目。
-        const skip = SKIP_DIRS.has(e.name) && !(includeTestDirs && (e.name === "test" || e.name === "tests" || e.name === "e2e"));
+        const skip =
+          SKIP_DIRS.has(e.name) &&
+          !(includeTestDirs && (e.name === "test" || e.name === "tests" || e.name === "e2e")) &&
+          !(includeDataDirs && e.name === "data");
         if (!skip) rec(join(dir, e.name));
       } else if (filter(e.name)) n++;
     }
@@ -159,8 +195,12 @@ const metrics = {
     walk(d, (f) => { if (f.endsWith(".ts")) n += countMatches(relative(ROOT, f).replaceAll("\\", "/"), /app\.(?:get|post|put|patch|delete)\s*\(/g); });
     return n;
   })(),
-  bffRoutes: countFilesIn("apps/web-overlay/src/app", (n) => n === "route.ts"),
-  pages: countFilesIn("apps/web-overlay/src/app", (n) => n === "page.tsx"),
+  // GOV-26：名为 data 的目录是真实路由段（admin/data、admin/data/link-health、
+  // admin/data/restore、me/data 共 4 页），不能按 SKIP_DIRS 一律跳过；只对
+  // pages/bffRoutes 计数放行 data 目录，源码行数统计（sourceStats 的 walk）
+  // 仍跳过 data（种子/数据目录不计入源码），其余计数不受影响。
+  bffRoutes: countFilesIn("apps/web-overlay/src/app", (n) => n === "route.ts", { includeDataDirs: true }),
+  pages: countFilesIn("apps/web-overlay/src/app", (n) => n === "page.tsx", { includeDataDirs: true }),
   testFiles: countTrackedTestFiles(),
   /**
    * MCP 工具数与 e2e spec 数：README 曾手写「44 个工具」「24 个 spec」，
@@ -181,7 +221,9 @@ const metrics = {
   e2eSpecs: countFilesIn("e2e", (n) => n.endsWith(".spec.ts"), { includeTestDirs: true }),
 
   vitestCollected: null,
-  tables:
+  tables: countPhysicalTables(),
+  // 旧口径对照：drizzle 声明数（schema.ts + plugin-taps-table.ts，不含迁移建表与 DDL 独有表）。
+  tablesDrizzle:
     countMatches("packages/store/src/schema.ts", /(?:sqliteTable|pgTable)\s*\(/g) +
     countMatches("packages/store/src/plugin-taps-table.ts", /(?:sqliteTable|pgTable)\s*\(/g),
   // 统计 CI 工作流：jobs 段下的作业数、步骤数与总行数（文件不存在全返回 0）

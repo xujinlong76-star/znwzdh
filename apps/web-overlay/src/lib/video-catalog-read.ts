@@ -1,7 +1,7 @@
 /**
  * 视频目录读路径（VIDEOS_ISR_PLAN 路线 b 的 web 侧）。
  *
- * videos.json 有 7MB+，超 Next Data Cache 单条目 2MB 上限，只能留在豁免名单
+ * videos.json 有 2.9MB（2,930,685 B，2026-12-07 实测），超 Next Data Cache 单条目 2MB 上限，只能留在豁免名单
  * 里 no-store 实时读，/videos、/videos/v/[id] 的 ISR 因此名存实亡。中枢在每次
  * 写 videos.json 后同步派生「索引 + 按一级分类分片 + id 映射」（见中枢侧
  * apps/api/src/video-shards.ts），本模块就是分片的读侧：

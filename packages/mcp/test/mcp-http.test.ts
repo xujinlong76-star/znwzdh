@@ -252,6 +252,9 @@ describe("兼容端点（旧脚本）", () => {
   it("GET /tools 返回按 scope 过滤的工具清单", async () => {
     const res = await fetch(base + "/tools", { headers: { Authorization: "Bearer " + TOKEN } });
     expect(res.status).toBe(200);
+    // ARCH-10：兼容端点必须带弃用标记，标准入口 /mcp 不带
+    expect(res.headers.get("deprecation")).toBe("true");
+    expect(res.headers.get("sunset")).toContain("2027");
     const body = (await res.json()) as any;
     expect(body.tools.map((t: { name: string }) => t.name)).toContain("search_sites");
   });
@@ -263,6 +266,7 @@ describe("兼容端点（旧脚本）", () => {
       body: JSON.stringify({}),
     });
     expect(res.status).toBe(200);
+    expect(res.headers.get("deprecation")).toBe("true");
     const body = (await res.json()) as any;
     expect(body.content[0].type).toBe("text");
   });

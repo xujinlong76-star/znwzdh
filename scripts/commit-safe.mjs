@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env zx
 /**
  * 抗并发提交：多会话共用一棵工作树时，`git commit` 会在**钩子跑完之后**才失败于
  * `cannot lock ref 'HEAD'`（另一个会话在这几分钟里提交了）。本仓库的 pre-commit
@@ -14,8 +14,16 @@
  * 用法：
  *   node scripts/commit-safe.mjs -m "fix: xxx"
  *   node scripts/commit-safe.mjs -F .git/COMMIT_MSG --max=6
+ *
+ * ## zx 迁移说明（2026-12-10）
+ *
+ * 只有 `commit()` 的生成方式变了（spawnSync → `await $...nothrow()`）：
+ * `git` 参数仍由数组传入、zx 逐个转义，不拼 shell 字符串；stdout/stderr
+ * 仍是捕获后合并返回（与原来 `encoding: "utf8"` 的 spawnSync 同口径），
+ * 锁冲突判定（`shouldRetry`）读的仍是同一份合并文本。`isHeadRace` /
+ * `shouldRetry` / 参数解析 / 重试循环均未动。
  */
-import { spawnSync } from "node:child_process";
+import { $ } from "zx";
 
 /** 锁冲突判定（Git 在不同版本/平台上文案略有差异） */
 export function isHeadRace(text) {
@@ -54,20 +62,20 @@ function parseArgs(argv) {
 }
 
 // 执行一次 git commit（可带 --no-verify），返回退出码与合并输出
-function commit(opts, { noVerify }) {
+async function commit(opts, { noVerify }) {
   const args = ["commit"];
   if (opts.message) args.push("-m", opts.message);
   if (opts.file) args.push("-F", opts.file);
   if (noVerify) args.push("--no-verify");
-  const res = spawnSync("git", args, { encoding: "utf8" });
-  return { status: res.status ?? 1, out: `${res.stdout ?? ""}${res.stderr ?? ""}` };
+  const res = await $`git ${args}`.nothrow();
+  return { status: res.exitCode ?? 1, out: `${res.stdout ?? ""}${res.stderr ?? ""}` };
 }
 
 /**
  * 入口：提交暂存内容，撞上 HEAD 竞态（锁冲突）时自动重试；第一次带钩子，重试时跳过钩子。
  * 真失败不重试；连续超限退出 1。执行 git commit（写提交操作）。
  */
-function main() {
+async function main() {
   const opts = parseArgs(process.argv.slice(2));
   let verifiedOnce = false;
 
@@ -79,7 +87,7 @@ function main() {
       return;
     }
 
-    const res = commit(opts, { noVerify });
+    const res = await commit(opts, { noVerify });
     if (res.status === 0) {
       console.log(`[commit-safe] 成功（第 ${attempt} 次尝试${noVerify ? "，钩子已在首次通过，未重复执行" : ""}）`);
       console.log(res.out.trim());
@@ -105,4 +113,4 @@ function main() {
 
 const invokedDirectly =
   process.argv[1] && import.meta.url === new URL(`file://${process.argv[1].replace(/\\/g, "/")}`).href;
-if (invokedDirectly) main();
+if (invokedDirectly) await main();

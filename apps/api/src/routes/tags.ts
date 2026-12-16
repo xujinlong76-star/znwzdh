@@ -27,11 +27,14 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
    * ------------------------------------------------------------------ */
 
   /**
-   * 标签云（带引用计数，按热度频次降序，支持 60s 缓存与 ETag 协商）
+   * 标签云（带引用计数，按热度频次降序，支持 60s 缓存与 ETag 协商）。
+   * 标签集合对匿名请求全体同一份（与 categories 同口径声明 sharedMaxAge）：
+   * 新鲜度仍 60s，过期后 300s 内先供旧值后台刷新，不让访客等中枢慢再生；
+   * 带身份头的请求由 server.ts onSend 自动降级 private，不进共享缓存。
    */
   app.get(
     "/api/tags",
-    { config: { scope: "public", cache: { maxAge: 60, etag: true } } },
+    { config: { scope: "public", cache: { maxAge: 60, sharedMaxAge: 60, staleWhileRevalidate: 300, etag: true } } },
     async (req) => {
       const q = (req.query ?? {}) as Record<string, string>;
       const minCount = Number(q.minCount);
@@ -43,28 +46,37 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       const limit = Number.isFinite(lim) && lim > 0 ? Math.min(200, Math.trunc(lim)) : undefined;
       const effMinCount = Number.isFinite(minCount) && minCount > 0 ? minCount : 1;
       const cacheKey = `${effMinCount}|${group ?? ""}|${limit ?? ""}`;
-
-      if (process.env.NODE_ENV !== "test") {
-        const hit = tagsCache.get(cacheKey);
-        if (hit && Date.now() - hit.at < TAGS_CACHE_TTL_MS) return hit.data;
-        const pending = tagsInflight.get(cacheKey);
-        if (pending) return pending;
-      }
-
-      const promise = ctx.repo.listTagsWithCounts(effMinCount, group, limit).then((rows) => {
+      // 缓存/在途去重只管取数；view=cloud 的瘦身在结果上做 map（不进缓存键）。
+      const rows = (await (async () => {
         if (process.env.NODE_ENV !== "test") {
-          if (tagsCache.size >= TAGS_CACHE_MAX) {
-            const oldest = tagsCache.keys().next().value;
-            if (oldest !== undefined) tagsCache.delete(oldest);
-          }
-          tagsCache.set(cacheKey, { at: Date.now(), data: rows });
+          const hit = tagsCache.get(cacheKey);
+          if (hit && Date.now() - hit.at < TAGS_CACHE_TTL_MS) return hit.data;
+          const pending = tagsInflight.get(cacheKey);
+          if (pending) return pending;
         }
-        return rows;
-      }).finally(() => {
-        tagsInflight.delete(cacheKey);
-      });
-      if (process.env.NODE_ENV !== "test") tagsInflight.set(cacheKey, promise);
-      return promise;
+        const promise = ctx.repo.listTagsWithCounts(effMinCount, group, limit).then((rows) => {
+          if (process.env.NODE_ENV !== "test") {
+            if (tagsCache.size >= TAGS_CACHE_MAX) {
+              const oldest = tagsCache.keys().next().value;
+              if (oldest !== undefined) tagsCache.delete(oldest);
+            }
+            tagsCache.set(cacheKey, { at: Date.now(), data: rows });
+          }
+          return rows;
+        }).finally(() => {
+          tagsInflight.delete(cacheKey);
+        });
+        if (process.env.NODE_ENV !== "test") tagsInflight.set(cacheKey, promise);
+        return promise;
+      })()) as Awaited<ReturnType<typeof ctx.repo.listTagsWithCounts>>;
+
+      // view=cloud：标签云/ sitemap 只读 name/slug/count。全量行带
+      // id/group/color/description/aliases，线上实测 2,646 条 488,925 B，
+      // 瘦身视图约 1/3。默认视图形状不变（契约/管理端不受影响）。
+      if (q.view === "cloud") {
+        return rows.map((t) => ({ name: t.name, slug: t.slug, count: t.count }));
+      }
+      return rows;
     }
   );
 

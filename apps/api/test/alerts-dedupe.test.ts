@@ -104,6 +104,34 @@ describe("告警去重", () => {
 });
 
 /**
+ * postOnce 不跟随重定向（SEC-22/SSRF-22）：302 到云元数据也不跟随，
+ * 3 次尝试全部打在原始 URL 上，且每次都带 redirect: 'manual'。
+ * body 上限（64KB）无直接可观测断言——postOnce 本就吞掉 body，只在 PR 正文说明。
+ */
+describe("postOnce 不跟随重定向（SEC-22）", () => {
+  it("302 到 169.254 也不跟随：3 次全部打原始 URL", async () => {
+    const calls: Array<{ url: string; redirect?: string }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown, init?: RequestInit) => {
+        calls.push({ url: String(url), redirect: init?.redirect });
+        return new Response("moved", {
+          status: 302,
+          headers: { Location: "http://169.254.169.254/latest/meta-data" },
+        });
+      }),
+    );
+    const deduper = new MemoryAlertDeduper(60_000);
+    const detail = { kind: "k", attempts: 1, error: "e" };
+
+    expect(await sendWebhookAlert(HOOK, "重定向告警", detail, 200, deduper)).toBe(false);
+    expect(calls, "一次调用 = 3 次重试").toHaveLength(3);
+    expect(calls.every((c) => c.url === HOOK), "一次也不应请求重定向目标").toBe(true);
+    expect(calls.every((c) => c.redirect === "manual")).toBe(true);
+  });
+});
+
+/**
  * 告警 webhook URL 校验（2026-12-05 R70，W4b）。
  * 只做不依赖 DNS 的静态检查：协议须为 http/https；字面 IP 落在
  * 169.254.0.0/16 默认拒绝（云元数据段），除非显式声明 allowLinkLocal。

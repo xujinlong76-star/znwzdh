@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { changelogSections, isSemver } from "./release-check.mjs";
-import { evaluateHealth } from "./health-probe.mjs";
+import { evaluateHealth, parseArgs } from "./health-probe.mjs";
 import { evaluateFreshness } from "./backup-freshness.mjs";
 
 describe("release-check：版本与 CHANGELOG 结构", () => {
@@ -26,6 +26,16 @@ describe("release-check：版本与 CHANGELOG 结构", () => {
 });
 
 describe("health-probe：匿名面判定", () => {
+  it("探活参数拒绝缺失、非法、越界值，接受有效配置", () => {
+    expect(parseArgs(["node", "health-probe.mjs", "--retries", "5", "--timeout-ms", "15000", "--interval-ms", "0", "--expect-build-sha", "abcdef1"])).toMatchObject({ retries: 5, timeoutMs: 15000, intervalMs: 0, expectedBuildSha: "abcdef1" });
+    expect(() => parseArgs(["node", "health-probe.mjs", "--retries", "0"])).toThrow("--retries");
+    expect(() => parseArgs(["node", "health-probe.mjs", "--timeout-ms", "NaN"])).toThrow("--timeout-ms");
+    expect(() => parseArgs(["node", "health-probe.mjs", "--interval-ms", "60001"])).toThrow("--interval-ms");
+    expect(() => parseArgs(["node", "health-probe.mjs", "--url"])).toThrow("--url");
+    expect(() => parseArgs(["node", "health-probe.mjs", "--url", "file:///etc/passwd"])).toThrow("HTTP(S)");
+    expect(() => parseArgs(["node", "health-probe.mjs", "--expect-build-sha", "xyz"])).toThrow("--expect-build-sha");
+  });
+
   it("200 + ok + status ok 才健康；degraded 默认判失败", () => {
     expect(evaluateHealth({ httpStatus: 200, body: { ok: true, status: "ok" } }).ok).toBe(true);
     expect(evaluateHealth({ httpStatus: 200, body: { ok: true, status: "degraded" } })).toEqual({
@@ -35,6 +45,15 @@ describe("health-probe：匿名面判定", () => {
     expect(
       evaluateHealth({ httpStatus: 200, body: { ok: true, status: "degraded" } }, { allowDegraded: true }).ok,
     ).toBe(true);
+  });
+
+  it("可选的部署 SHA 校验能识别缺失、错版与正确版本", () => {
+    const response = { httpStatus: 200, body: { ok: true, status: "ok", build: { sha: "abcdef1234567890" } } };
+    expect(evaluateHealth(response, { expectedBuildSha: "abcdef1234567890" }).ok).toBe(true);
+    expect(evaluateHealth(response, { expectedBuildSha: "abcdef1" }).ok).toBe(true);
+    expect(evaluateHealth(response, { expectedBuildSha: "1234567890abcdef" })).toEqual({ ok: false, reason: "build_sha_mismatch" });
+    expect(evaluateHealth({ ...response, body: { ...response.body, build: { sha: null } } }, { expectedBuildSha: "abcdef1234567" })).toEqual({ ok: false, reason: "build_sha_missing" });
+    expect(evaluateHealth(response).ok).toBe(true);
   });
 
   it("非 200 / 非 JSON / ok 不为 true 一律失败，不冒充健康", () => {

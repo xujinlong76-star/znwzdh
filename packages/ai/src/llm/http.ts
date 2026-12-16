@@ -83,8 +83,29 @@ export function resolveRequestTimeout(
   return provider.timeoutMsExplicit === true ? baseTimeout : Math.max(baseTimeout, THINKING_TIMEOUT_FLOOR_MS);
 }
 
+/**
+ * 能力记忆上界（2026-12-14 安全残留 A2-8）：键是 baseUrl|model，来源含
+ * 管理端/个人配置，进程级 Set 无界增长会被大量不同端点配置撑爆内存。
+ * 512 条远超真实端点数；超限按插入序淘汰最旧（被淘汰端点下次请求会
+ * 重新走一遍 400 去参重试，代价一次往返，不改变正确性）。
+ */
+export const MAX_CAPABILITY_CACHE_ENTRIES = 512;
+
+export class BoundedCapabilitySet extends Set<string> {
+  override add(key: string): this {
+    if (!this.has(key)) {
+      while (this.size >= MAX_CAPABILITY_CACHE_ENTRIES) {
+        const oldest = this.values().next().value;
+        if (oldest === undefined) break;
+        this.delete(oldest);
+      }
+    }
+    return super.add(key);
+  }
+}
+
 /** 端点不支持 response_format 的进程级记忆（baseUrl|model -> true） */
-export const jsonModeUnsupported = new Set<string>();
+export const jsonModeUnsupported = new BoundedCapabilitySet();
 
 /**
  * 端点不支持思维链参数的进程级记忆。
@@ -93,7 +114,7 @@ export const jsonModeUnsupported = new Set<string>();
  * OpenAI 兼容网关会把未知字段判成 400。而深度思考是**产品默认开**的：没有这层
  * 记忆，接上这类网关就等于全站 AI 一起挂，且报错只写「模型返回 HTTP 400」。
  */
-export const thinkingParamUnsupported = new Set<string>();
+export const thinkingParamUnsupported = new BoundedCapabilitySet();
 
 /**
  * 端点是否拒收了思维链字段：既要点名字段，也要有拒绝措辞（live-sync 原 llm.ts 语义）。
@@ -117,7 +138,7 @@ export function looksLikeThinkingParamRejection(detail: string): boolean {
  * 判定只看 400/422 且错误体点名 stream_options / include_usage，命中后记住该端点，
  * 后续流式请求不再带这个字段——真实用量拿不到就记 0，绝不为了拿 usage 让整条流失败。
  */
-export const streamUsageUnsupported = new Set<string>();
+export const streamUsageUnsupported = new BoundedCapabilitySet();
 
 /** 测试用：清空能力记忆 */
 export function resetLlmCapabilityCache(): void {
@@ -204,6 +225,12 @@ export async function requestLlmEndpoint(
   timeoutMs?: number,
 ): Promise<Response> {
   if (fetchImpl) {
+    // SSRF-28：注入式 fetch 绕过连接钉扎——先 assertLlmEndpoint 做一次性
+    // DNS 检查，再走原生 fetch，校验与连接之间存在 TOCTOU 窗口。只允许测试
+    // 注入：非测试运行时传入即抛错，不让未钉扎的 fetch 被带进线上调用。
+    if (process.env.VITEST !== "true" && process.env.NODE_ENV !== "test") {
+      throw new LlmError("network", "fetchImpl 仅测试注入可用");
+    }
     await assertLlmEndpoint(url, allowPrivateNetwork);
     return fetchImpl(url, { ...init, redirect: "error" });
   }
@@ -361,6 +388,19 @@ export function httpError(res: Response, detail: string, now: number = Date.now(
  */
 export const MAX_REQUEST_TIMEOUT_MS = 600_000;
 
+/**
+ * 超时钳制唯一口径：非有限/负数按 0（立即超时），超上限钳到上限。
+ * 条件表达式而非 Math.min：CodeQL js/resource-exhaustion 只认守卫分支
+ * （见 timeoutSignal 注释）。媒体端点（图像/视频/轮询）与 chat 共用，
+ * 不许再有裸 setTimeout(timeoutMs) 直通配置值（A2-8）。
+ */
+export function clampTimeoutMs(timeoutMs: number): number {
+  const flooredTimeoutMs = Math.floor(timeoutMs);
+  return !Number.isFinite(flooredTimeoutMs) || flooredTimeoutMs < 0
+    ? 0
+    : flooredTimeoutMs > MAX_REQUEST_TIMEOUT_MS ? MAX_REQUEST_TIMEOUT_MS : flooredTimeoutMs;
+}
+
 /** 合并外部 AbortSignal 与内部超时 */
 export function timeoutSignal(timeoutMs: number, external?: AbortSignal): { signal: AbortSignal; cleanup: () => void; timedOut: () => boolean } {
   const controller = new AbortController();
@@ -371,6 +411,8 @@ export function timeoutSignal(timeoutMs: number, external?: AbortSignal): { sign
   // 2.20.2 起不把 `if (x > MAX) x = MAX` 与 Math.min 认作上限守卫
   // （github/codeql#22848/#23219），上一轮重赋值钳制行为正确却仍被报
   // （PR #604 check-run 149406753153）；条件表达式的守卫分支才被认账。
+  // 内联钳制不走 clampTimeoutMs：CodeQL 只认本函数内的守卫分支（见上）；
+  // 两处口径必须一致，llm-capability-bound.test.ts 钉住 clampTimeoutMs 边界。
   const flooredTimeoutMs = Math.floor(timeoutMs);
   const boundedTimeoutMs =
     !Number.isFinite(flooredTimeoutMs) || flooredTimeoutMs < 0

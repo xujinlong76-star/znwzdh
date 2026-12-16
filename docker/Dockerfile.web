@@ -24,9 +24,9 @@ COPY scripts ./scripts
 # 覆盖层清单是最终 apps/web 清单；先复制供依赖解析，vendor 时会再次从事实源恢复。
 COPY apps/web-overlay/package.json ./apps/web/package.json
 COPY packages/core/package.json ./packages/core/
-# @navhub/core 的 exports 直指 ./src/index.ts（无 dist 构建步）：只放 package.json 时
-# 镜像内解析不到源码，next build 报 Can't resolve '@navhub/core'。源码须一并入镜像。
-COPY packages/core/src ./packages/core/src
+# @navhub/core 的源码不再入镜像（2026-12-08 R3-14/DEBT-21）：overlay 源码零运行时
+# import（code search 核实：9 处命中全为注释）；若 next build 报 Can't resolve
+# '@navhub/core'，说明又有新 import——恢复 COPY packages/core/src 行。
 # @navhub/core 是 navsphere 的 devDependency，但只选 apps/web 时 pnpm 不装 core 自身的依赖
 #（zod/pinyin-pro），next build 报 6 处 Can't resolve。显式再选 @navhub/core 作安装入口，
 # 它的依赖即被装上并链入 packages/core/node_modules。
@@ -59,6 +59,11 @@ ARG NAVHUB_CSP_NONCE=
 # GA_ID 构建期注入：CSP 只在 GA_ID 合法时放行 googletagmanager.com，
 # 只给运行时 environment 会让 gtag.js 被 CSP 拦掉（见 next.config.js）。
 ARG GA_ID=
+# HSTS/IndexNow 构建期参数（next.config.js 在 next build 时读）：compose build.args
+# 同名透传；默认空 = 不下发 HSTS、无 IndexNow key 路由，历史行为不变。
+ARG NAVHUB_HSTS=
+ARG NAVHUB_PUBLIC_URL=
+ARG NAVHUB_INDEXNOW_KEY=
 
 # 首页 HTML 预算（4096KB 哨兵）：全量 443 卡时实测 4617KB，超预算 521KB。
 # app/page.tsx 支持用 NAVHUB_HOME_CARDS_PER_GROUP 控制每组 SSR 卡片数；实测每组 4 张后
@@ -66,7 +71,7 @@ ARG GA_ID=
 # 零请求、无加载态），不损失功能。该值必须固化在构建期（next build 时被读取）。
 ENV NODE_ENV=production \
     STORAGE_ADAPTER=http \
-    NEXT_PUBLIC_API_URL=http://api:8787 \
+    NAVHUB_API_URL=http://api:8787 \
     NAVHUB_HOME_CARDS_PER_GROUP=4
 
 # ---- 镜像链的类型 / lint 判定去了哪里（显式声明，不是遗漏）----
@@ -91,6 +96,9 @@ RUN NAVHUB_CSP="$NAVHUB_CSP" \
     NAVHUB_CSP_REPORT_URI="$NAVHUB_CSP_REPORT_URI" \
     NAVHUB_CSP_NONCE="$NAVHUB_CSP_NONCE" \
     GA_ID="$GA_ID" \
+    NAVHUB_HSTS="$NAVHUB_HSTS" \
+    NAVHUB_PUBLIC_URL="$NAVHUB_PUBLIC_URL" \
+    NAVHUB_INDEXNOW_KEY="$NAVHUB_INDEXNOW_KEY" \
     pnpm build
 
 EXPOSE 3000

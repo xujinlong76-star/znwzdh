@@ -59,6 +59,14 @@ jobs:
           else
             node scripts/seo-audit.mjs --base="$SITE" --limit="$LIMIT" --json --no-fail > seo-audit-report.json
           fi
+      # 页面载荷预算（HTML + flight 字节）：/tags、sitemap 这类文档膨胀
+      # JS 预算与 SEO 审计都看不见。失败即周体检红（不进发布门禁）；
+      # 标签/sitemap 瘦身单合入并部署前预期为红，部署后应转绿。
+      - name: 页面载荷预算
+        if: steps.config.outputs.skip == 'false'
+        env:
+          SITE: ${{ vars.NAVHUB_SITE_URL }}
+        run: node scripts/check-page-payload-budget.mjs --base-url="$SITE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}
         with:

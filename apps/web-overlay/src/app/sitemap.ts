@@ -117,7 +117,7 @@ const SITE_BATCH = 4
  */
 async function loadActiveSites(): Promise<SiteRef[] | null> {
   const first = await hubGet<SiteRef[]>(
-    `/api/sites?status=active&limit=${SITE_LIMIT}&offset=0`,
+    `/api/sites?status=active&limit=${SITE_LIMIT}&offset=0&view=sitemap`,
     0,
   )
   if (first === null) return null
@@ -131,7 +131,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
     const batch = await Promise.all(
       Array.from({ length: SITE_BATCH }, (_, i) =>
         hubGet<SiteRef[]>(
-          `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset + i * SITE_LIMIT}`,
+          `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset + i * SITE_LIMIT}&view=sitemap`,
           0,
         ),
       ),
@@ -188,7 +188,7 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
   const [plugins, sites, tags, categories, collections, scenePayload] = await Promise.all([
     loadPublishedPlugins(),
     loadActiveSites(),
-    hubGet<TagRef[]>('/api/tags', 0),
+    hubGet<TagRef[]>('/api/tags?view=cloud', 0),
     hubGet<CategoryRef[]>('/api/categories', 0),
     hubGet<CollectionRef[]>('/api/collections', 0),
     hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 0),

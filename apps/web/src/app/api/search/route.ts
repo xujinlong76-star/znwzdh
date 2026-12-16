@@ -39,7 +39,7 @@ export async function GET(request: Request) {
 
   const baseUrl =
     process.env.NAVHUB_STORAGE_BASE_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
+    (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
     'http://127.0.0.1:8787';
 
   // 超时口径与 /api/hub 代理一致（默认 30 秒）：此前写死 10 秒，中枢搜索

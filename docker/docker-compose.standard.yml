@@ -62,6 +62,19 @@ services:
       - navhub-secrets:/secrets
     environment:
       NAVHUB_MODE: standard
+      # 构建身份：/api/health 回显 build.sha/version，API 与 Web 同值核对部署版本。
+      NAVHUB_BUILD_SHA: ${NAVHUB_BUILD_SHA:-}
+      NAVHUB_VERSION: ${NAVHUB_VERSION:-}
+      # SMTP 真实投递（packages/ai/src/mail.ts 读 NAVHUB_SMTP_*；生产未配且未显式
+      # 豁免时 config.ts 拒绝启动）。此前 compose 未透传：.env 写了也进不了容器，
+      # 只能日志投递。只透传不兜底，PASS 是凭据不得有默认值。
+      NAVHUB_SMTP_HOST: ${NAVHUB_SMTP_HOST:-}
+      NAVHUB_SMTP_PORT: ${NAVHUB_SMTP_PORT:-}
+      NAVHUB_SMTP_SECURE: ${NAVHUB_SMTP_SECURE:-}
+      NAVHUB_SMTP_USER: ${NAVHUB_SMTP_USER:-}
+      NAVHUB_SMTP_PASS: ${NAVHUB_SMTP_PASS:-}
+      NAVHUB_SMTP_FROM: ${NAVHUB_SMTP_FROM:-}
+      NAVHUB_SMTP_REPLY_TO: ${NAVHUB_SMTP_REPLY_TO:-}
       NAVHUB_DATABASE_URL: postgres://navhub:${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD（强口令）：standard 模式不再提供默认数据库口令}@postgres:5432/navhub
       NAVHUB_EMBEDDING_CACHE: /data/models
       NAVHUB_EMBEDDING_ENDPOINT: ${NAVHUB_EMBEDDING_ENDPOINT:-https://hf-mirror.com}

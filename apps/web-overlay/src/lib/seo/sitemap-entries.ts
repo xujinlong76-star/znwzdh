@@ -9,6 +9,10 @@ import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from './thresho
  * 静默出错的逻辑，接在单测里比在生成时肉眼检查可靠得多（沿用 test/sitemap.test.ts
  * 对插件条目的做法）。
  *
+ * 不写 changeFrequency/priority：Google 明确忽略两字段，线上实测
+ * 7,463 条 URL 中两字段合计 410,462 B（占 sitemap 1,298,464 B 的 32%），
+ * 纯属传输与解析浪费；只保留 loc + 真实 lastModified。
+ *
  * 两条实测事实，改这里前先读：
  * - `/api/sites` 与 `/api/tags` 返回**裸数组**，不是 `{ items, total }`；
  * - 标签的计数字段是 `count`，不是 `siteCount`。
@@ -89,16 +93,14 @@ export function toDate(value: number | null | undefined): Date | undefined {
 }
 
 /**
- * 生成 sitemap 的静态入口：首页 daily、其余静态页 weekly。
+ * 生成 sitemap 的静态入口。
  * @param origin 站点根地址
- * @returns 静态页的 sitemap 条目（首页 priority 1，其余 0.6）
+ * @returns 静态页的 sitemap 条目
  */
 export function staticEntries(origin: string): MetadataRoute.Sitemap {
   const base = normOrigin(origin)
   return STATIC_PATHS.map((p) => ({
     url: `${base}${p}`,
-    changeFrequency: p === '/' ? ('daily' as const) : ('weekly' as const),
-    priority: p === '/' ? 1 : 0.6,
   }))
 }
 
@@ -106,7 +108,7 @@ export function staticEntries(origin: string): MetadataRoute.Sitemap {
  * 生成 sitemap 的站点详情页入口：去重、跳过禁用站点。
  * @param origin 站点根地址
  * @param sites 站点引用（含 id、启用态与更新时间）
- * @returns 站点详情页的 sitemap 条目（weekly，priority 0.7）
+ * @returns 站点详情页的 sitemap 条目
  */
 export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sitemap {
   const seen = new Set<string>()
@@ -118,8 +120,6 @@ export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sit
     out.push({
       url: `${normOrigin(origin)}/site/${encodeURIComponent(id)}`,
       ...(toDate(s.updatedAt) ? { lastModified: toDate(s.updatedAt) } : {}),
-      changeFrequency: 'weekly',
-      priority: 0.7,
     })
   }
   return out
@@ -130,7 +130,7 @@ export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sit
  * @param origin 站点根地址
  * @param tags 标签引用（含 slug 与站点数）
  * @param minSites 标签入选的最少站点数，默认取常量下限
- * @returns 标签页的 sitemap 条目（weekly，priority 0.5）
+ * @returns 标签页的 sitemap 条目
  */
 export function tagEntries(
   origin: string,
@@ -146,8 +146,6 @@ export function tagEntries(
     seen.add(slug)
     out.push({
       url: `${normOrigin(origin)}/tags/${encodeURIComponent(slug)}`,
-      changeFrequency: 'weekly',
-      priority: 0.5,
     })
   }
   return out
@@ -199,8 +197,6 @@ export function categoryEntries(
     out.push({
       url: `${normOrigin(origin)}/category/${encodeURIComponent(key)}`,
       ...(lastModified ? { lastModified } : {}),
-      changeFrequency: 'weekly',
-      priority: 0.6,
     })
   }
   return out
@@ -210,7 +206,7 @@ export function categoryEntries(
  * 生成 sitemap 的合集页入口：去重、跳过禁用合集。
  * @param origin 站点根地址
  * @param collections 合集引用（含 slug、启用态与更新时间）
- * @returns 合集页的 sitemap 条目（weekly，priority 0.5）
+ * @returns 合集页的 sitemap 条目
  */
 export function collectionEntries(origin: string, collections: CollectionRef[]): MetadataRoute.Sitemap {
   const seen = new Set<string>()
@@ -223,8 +219,6 @@ export function collectionEntries(origin: string, collections: CollectionRef[]):
     out.push({
       url: `${normOrigin(origin)}/collections/${encodeURIComponent(slug)}`,
       ...(lastModified ? { lastModified } : {}),
-      changeFrequency: 'weekly',
-      priority: 0.5,
     })
   }
   return out
@@ -279,8 +273,6 @@ export function sceneEntries(origin: string, scenes: SceneRef[]): MetadataRoute.
     out.push({
       url: `${normOrigin(origin)}/scenes/${encodeURIComponent(id)}`,
       ...(lastModified ? { lastModified } : {}),
-      changeFrequency: 'weekly',
-      priority: 0.6,
     })
   }
   return out

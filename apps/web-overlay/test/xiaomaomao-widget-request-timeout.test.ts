@@ -32,7 +32,7 @@ function overlayRoot(): string {
   return hit;
 }
 
-const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.js"), "utf8");
+const WIDGET = readFileSync(join(overlayRoot(), "public/xiaomaomao/xiaomaomao.min.js"), "utf8");
 
 /** 从挂件源码里按名抠出一个顶层 function 声明的完整源码（大括号配对扫描）。 */
 function extractFunction(src: string, name: string): string {
@@ -123,7 +123,7 @@ describe("A P1-1 / C-04：聊天请求 15 秒超时", () => {
   });
 
   it("接线：postJson 走带超时的 fetch，超时常量为 15000ms", () => {
-    expect(WIDGET).toContain("REQUEST_TIMEOUT_MS = 15000");
+    expect(WIDGET).toContain("REQUEST_TIMEOUT_MS=15e3");
     const at = WIDGET.indexOf("function postJson(");
     expect(at, "找不到 postJson").toBeGreaterThan(-1);
     const body = WIDGET.slice(at, WIDGET.indexOf("function finishWithReply", at));
@@ -236,7 +236,7 @@ describe("C-09：navCache 阴性结果 60 秒过期", () => {
   });
 
   it("接线：阴性过期常量 60 秒在位；noData 文案不再提演示页", () => {
-    expect(WIDGET).toContain("NAV_CACHE_NEGATIVE_TTL_MS = 60000");
+    expect(WIDGET).toContain("NAV_CACHE_NEGATIVE_TTL_MS=6e4");
     expect(WIDGET).toContain("navCacheIsStale");
     const at = WIDGET.indexOf("function feedFindSiteId(");
     expect(at, "找不到 feedFindSiteId").toBeGreaterThan(-1);
@@ -288,12 +288,13 @@ describe("C-13：本地存储失败不再静默", () => {
   });
 
   it("接线：persist 的 catch 上报失败；全文件不再有空 catch 吞存储失败", () => {
-    const at = WIDGET.indexOf("function persist() {");
+    const at = WIDGET.indexOf("function persist(){");
     expect(at, "找不到 persist").toBeGreaterThan(-1);
-    const body = WIDGET.slice(at, WIDGET.indexOf("/* ---------- v4", at));
+    // v4 段起点：压缩版已 strip 段注释，用 `var v4={` 定位（其后即 v4 状态定义）。
+    const body = WIDGET.slice(at, WIDGET.indexOf("var v4={", at));
     expect(body).toContain("reportStorageFailure");
-    expect(body).not.toContain("catch (e) { /* 忽略 */ }");
-    expect(WIDGET).toContain("console.warn('[xiaomaomao] storage failed'");
+    expect(body).not.toContain("catch(e){}");
+    expect(WIDGET).toContain("console.warn(\"[xiaomaomao] storage failed\"");
     expect(WIDGET).toContain("reportStorageFailure");
   });
 });

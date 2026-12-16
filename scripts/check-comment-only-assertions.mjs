@@ -77,6 +77,9 @@ export function stripCommentsOnly(s) {
       if (c === "/" && n === "*") { out += "  "; i += 2; st = "block"; continue; }
       if (c === "/" && n === "/") { out += "  "; i += 2; st = "line"; continue; }
       if (c === "'" || c === '"' || c === "`") { out += c; i++; st = c; continue; }
+      // '\' 在代码态只出现在正则字面量（如 /^image\//）：把 '\X' 当作转义单元，
+      // 否则 '\/' 后的 '/' 会被误读为 '//'，单行压缩文件会吞掉其后全部内容（#538 误报）。
+      if (c === "\\") { out += c + (n ?? ""); i += 2; continue; }
       out += c; i++; continue;
     }
     if (st === "line") { if (c === "\n") { out += "\n"; st = "code"; } else out += " "; i++; continue; }

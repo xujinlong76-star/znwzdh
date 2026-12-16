@@ -54,24 +54,26 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
-# 最小权限（F1：按 workflow+ref 分组、新 run 取消同组旧 run，见下方 concurrency）
+# 最小权限（按 workflow+ref 串行；保留运行中的 run，让必需的 always() 汇总 job 完成）
 permissions:
   contents: read
 
 concurrency:
-  # 按 workflow+ref 分组（不再按 SHA）：同分支新 run 与旧 run 同组（F1 修复）。
-  # main/master：新推送取消同组旧 run，避免合并潮后旧 run 积压占满 runner 队列；
-  # PR：原表达式对 PR 本就为 true，cancel-in-progress 行为不变。
+  # 按 workflow+ref 分组：同分支最多一个运行中的 run 和一个最新 pending run。
+  # 不取消 in-progress：ci-passed 是必需汇总检查，必须 always() 执行并报告上游失败；
+  # 自动取消会留下仍需 runner 的汇总 job，既占并发槽，也可能让最新 SHA 等待。
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   # 覆盖仓库本地 .npmrc 的国内镜像源，在 GitHub CI 环境直连官方源以保证网络高可靠
   NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
-  # 自托管 runner 经代理出网：Node 原生 https/fetch 默认不读代理 env，
-  # onnxruntime-node postinstall 直连 DNS 失败（EAI_AGAIN）；此开关让其走代理。
+  # Self-hosted main-push runner needs Node native fetch to honor proxy env.
   NODE_OPTIONS: --use-env-proxy
 
+# pnpm 缓存治理（2026-12-16）：setup-node 的 cache:pnpm 每 job 每 PR ref 各存一份
+# 551MB（同 key 同 ref 多份并存，实测 26 份 13.83GB）。改 restore-only + 仅 main
+# push 的 test-sqlite shard1 单写者 save，key 稳定（os+lockfile hash）+restore-keys 前缀。
 jobs:
   # 路径过滤（2026-12-14 成熟度线 6，high 待批量授权）：纯文档 PR 不跑
   # 全套重作业。关键口径：不用 on.pull_request.paths-ignore——required
@@ -86,17 +88,24 @@ jobs:
     outputs:
       docs_only: ${{ steps.detect.outputs.docs_only }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - name: 判定是否纯文档变更
         id: detect
         env:
-          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "非 PR 事件：全量 CI"
             exit 0
           fi
-          files=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --paginate --jq '.[].filename')
+          # PR merge ref 的两个父提交均已由 checkout fetch-depth: 0 拉取；
+          # 用本地 git diff 读取文件清单，不额外申请 pull-requests: read 权限。
+          files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
           echo "变更文件："
           echo "$files"
           docs_only=true
@@ -136,9 +145,21 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: sqlite-install
+      - name: 保存 pnpm store 缓存（仅 main push 单写者）
+        if: github.event_name == 'push' && matrix.shard == 1 && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       # 覆盖层比对在 check-web-overlay 作业里单独跑（全新检出需先 vendor，见那里）
       - run: pnpm run typecheck
         id: typecheck
@@ -270,7 +291,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: pg-install
       # 只跑 PG 套件（SQLite 套件在 test-sqlite job 已覆盖）。
@@ -312,7 +338,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: web-install
       # apps/web 是 gitignore 的 vendored 底座：先重建（上游 + overlay 覆写），
@@ -375,6 +406,10 @@ jobs:
       # 不允许为了过门禁上调——超了先优化，再按真实产物重新定基线。
       - run: node scripts/check-bundle-budget.mjs
         id: web-budget
+      # /sites 首屏 JS 预算复核（GOV-32）：与首屏预算同一前置条件（build 产物已就绪），
+      # 薄壳只读复核 /sites 与 /sites/p/[n] 是否在 bundle-budget.json 预算内。
+      - run: node scripts/check-sites-budget.mjs
+        id: web-sites-budget
       # 首屏 HTML 预算（产物档，2026-11-07 九维评审 2-3）：此前 html-budget.mjs 只出现在
       # seo-audit-prod（workflow_dispatch + 要 NAVHUB_SITE_URL），普通 PR 一次都没量过 HTML——
       # 预算脚本齐备、退出码齐备，就是不在主链上。这里量的是 next build 落盘的 266 份预渲染
@@ -457,7 +492,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: isr-install
       - run: node scripts/vendor-web.mjs
@@ -809,7 +849,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: overlay-install
       # 语法快速门禁：解析级检查，不依赖 vendor，几秒内定位标点级错误
@@ -876,9 +921,9 @@ jobs:
     # 仍在跑（分片 2/2 在 27.5 分钟内只完成 280 次尝试、其中失败类标记 96 个；
     # 分片 1/2 更慢，仅 86 次尝试）——不是某个用例挂起（进度标记直至被取消前一刻
     # 仍在推进），是量 x 单例耗时超过了上限。短期：分片 2→4、超时 30→45 分钟，
-    # 先跑完一次完整结论。单 spec 熔断已有 playwright.config.ts 的 timeout 90s /
-    # expect 15s / actionTimeout 10s。回切计划：分片连续两次跑完且墙钟 <30 分钟后，
-    # 把 timeout 调回 30 分钟。
+    # 先跑完一次完整结论。单 spec 熔断实测为 playwright.config.ts 的 timeout 60s /
+    # expect 10s / actionTimeout 10s（CI-35：旧注释 90s/15s 已过期，2026-12-08 修正）。
+    # 回切计划：分片连续两次跑完且墙钟 <30 分钟后调回 30 分钟；至今未满足，暂不回切。
     name: 浏览器 E2E 自动化测试（Playwright，分片 ${{ matrix.shard }}/4）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     strategy:
@@ -895,7 +940,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: e2e-install
       - run: node scripts/vendor-web.mjs
@@ -940,9 +990,9 @@ jobs:
           fi
       # 同单元测试：失败用例名进 Step Summary。awk 抽 list reporter 的兜底仍保留
       # （它在测试步骤内部、红灯时立即发 ::error::），这里补的是结构化、可累积的账。
-      # 三步都只在 E2E 步骤真的跑过时执行：安装/构建阶段的红不该再变成「缺 junit」的红。
+      # CI-32：以下步骤改 if: always()（照抄 diy.yml 已验证写法），超时取消也不丢 junit。
       - name: 红灯光谱（Step Summary）
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         run: node scripts/junit-summary.mjs junit-e2e-${{ matrix.shard }}.xml
       # flaky 汇总（2026-12-14）：retries 转绿用例名进 Step Summary +
       # warning 注解，不判红但可数可认领；与红灯光谱同锚点条件。
@@ -954,17 +1004,17 @@ jobs:
       # 台账正是为了让「每轮都红的已知项」不再淹没「本轮新引入的红」。
       # --strict-ttl：过期未修同样判红，避免「已知红」永久躺在账上。
       - name: 红灯台账（跨轮对比 + TTL）
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         run: node scripts/ci-red-ledger.mjs --from junit-e2e-${{ matrix.shard }}.xml --require-no-new --strict-ttl
       # 测试遥测（TESTING-STRATEGY §4.2/§4.3）：把每轮 flake 沉淀成台账，
       # 并校验隔离清单没过期。--quarantine-only 模式下：隔离条目过期 → exit 1。
-      # 这一步只在 E2E 真跑过时执行（安装/构建红不该变成「缺 junit」的红）。
+      # CI-32：改 if: always()；安装/构建阶段缺 junit 时本步失败属已知噪声（job 已红）。
       - name: 测试遥测（flake 台账 + 隔离清单校验）
         id: test-telemetry
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         run: node scripts/test-telemetry.mjs --junit=junit-e2e-${{ matrix.shard }}.xml --quarantine-only
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         with:
           name: junit-e2e-${{ matrix.shard }}
           path: junit-e2e-*.xml
@@ -972,7 +1022,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        if: ${{ always() }}
         with:
           name: playwright-report-${{ matrix.shard }}
           path: playwright-report/
@@ -984,9 +1034,9 @@ jobs:
       # （playwright.config.ts：trace on-first-retry、screenshot only-on-failure，
       # 默认 outputDir 即 test-results/），而 CI 从未启用 html reporter，
       # 上面的 playwright-report 上传恒为空（total_count:0），失败用例无法定因。
-      # 只在失败时上传，绿灯不留构件；不改测试命令、不动 html reporter。
+      # CI-32：改 if: always()（超时取消时 failure() 为假，trace 会丢）；绿灯不留构件。
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: ${{ failure() }}
+        if: ${{ always() }}
         with:
           name: test-results-e2e-${{ matrix.shard }}
           path: test-results/
@@ -1074,7 +1124,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: audit-install
       # 依赖高危漏洞阻断（此前为 continue-on-error 软门禁，已收紧）。
@@ -1209,7 +1264,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: coverage-install
       # 全量套件含 apps/web/test（存储接缝测试），必须先重建 vendored 镜像
@@ -1260,7 +1320,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: node scripts/vendor-web.mjs
       # 猫挂件媒体夹具：与 test-e2e 同理由（缺媒体会让挂件 display:none，
@@ -1307,7 +1372,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         id: mcp-install
       # 必须起真进程：Vitest 用 esbuild 会自动去重 import，P0 那次重复
@@ -1366,13 +1436,19 @@ jobs:
         run: node scripts/check-import-boundaries.mjs
       - name: 文档数字一致性
         id: docs-metrics
+        if: always()
         run: node scripts/gen-docs-metrics.mjs --check
       - name: 文档文件索引一致性
         id: file-index
+        if: always()
         run: node scripts/gen-file-index.mjs --check
       - name: 文档索引一致性
         id: docs-index
+        if: always()
         run: node scripts/gen-docs-index.mjs --check
+      - name: 跨生成物一致性
+        id: generated-consistency
+        run: node scripts/check-generated-consistency.mjs
       - name: 撤防账（没跑成的门禁要点名）
         id: defused-gates
         if: ${{ always() }}

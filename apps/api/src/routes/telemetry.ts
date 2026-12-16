@@ -55,7 +55,7 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
     const recordedIdentity = telemetryEnabled ? identity : null;
 
     const meta =
-      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source || body.data.sessionId
+      recordedIdentity || body.data.pluginSlug || body.data.outcome || body.data.code || body.data.position !== undefined || body.data.source || body.data.sessionId || body.data.sceneId || body.data.stepIndex !== undefined
         ? {
             ...(recordedIdentity ? { identity: recordedIdentity } : {}),
             ...(body.data.pluginSlug ? { slug: body.data.pluginSlug } : {}),
@@ -64,6 +64,8 @@ export const telemetryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (a
             ...(body.data.position !== undefined ? { position: body.data.position } : {}),
             ...(body.data.source ? { source: body.data.source } : {}),
             ...(body.data.sessionId ? { sessionId: body.data.sessionId } : {}),
+            ...(body.data.sceneId ? { sceneId: body.data.sceneId } : {}),
+            ...(body.data.stepIndex !== undefined ? { stepIndex: body.data.stepIndex } : {}),
           }
         : undefined;
     // 遥测事件不阻断主操作（与其余 recordEvent 调用点保持一致的容错语义）

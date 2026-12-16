@@ -22,7 +22,7 @@ import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-sign
 /** 与 BFF 同源的取值顺序，避免「页面直连」和「BFF 转发」打到不同中枢 */
 const HUB_BASE = (
   process.env.NAVHUB_STORAGE_BASE_URL ??
-  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
   'http://localhost:8787'
 ).replace(/\/+$/, '')
 

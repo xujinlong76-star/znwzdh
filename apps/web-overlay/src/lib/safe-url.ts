@@ -225,3 +225,28 @@ export function toRawGithubUrl(raw: string): string | null {
   return `https://raw.githubusercontent.com${u.pathname.replace('/blob/', '/')}${u.search}${u.hash}`
 }
 
+
+/** diy-presets 壁纸/href 形状白名单（241 轮自 diy-presets 迁入，口径不变） */
+export const SAFE_WALLPAPER_RE = /^(https?:\/\/[^'"()\s]+|\/[^'"()\s]*|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)$/i
+export const SAFE_HREF_RE = /^(https?:\/\/[^'"()\s<>]+|\/[^'"()\s<>]*|#[^'"()\s<>]*|\.\/[^'"()\s<>]*|\.\.\/[^'"()\s<>]*)$/i
+
+/**
+ * 正则形状闸之外再拦三类浏览器解析差异——控制字符（Tab/LF/CR 会被 URL
+ * 解析器删掉，"/\t/evil.com" 删完是协议相对路径）、"//" 与 "/\" 开头
+ * （协议相对/反斜杠变体，浏览器解析成站外地址）、http(s) 带 userinfo
+ * （显示域名与真实域名不一致的钓鱼伪装）。与 safeHref 同口径。
+ */
+export function hrefShapeOk(s: string, re: RegExp): boolean {
+  if (CONTROL_CHARS.test(s)) return false
+  if (s.startsWith('//') || s.startsWith('/\\')) return false
+  if (!re.test(s)) return false
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const parsed = new URL(s)
+      if (parsed.username || parsed.password) return false
+    } catch {
+      return false
+    }
+  }
+  return true
+}

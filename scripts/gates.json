@@ -1,7 +1,7 @@
 {
   "_comment": "门禁清单的单一事实源：每一枚「会拦住提交/推送/合并」的检查都在这里登记。只登记能被自动核对的坐标（命令 / runner id / CI 作业）与它的测试，不复制实现。双向口径见 scripts/check-gates-registry.mjs：登记了没接线 = 以为在拦其实没跑；接线了没登记 = 下次改钩子会悄悄删掉它。test 里的文件必须真实存在；确实没有专属测试的写 whyNoTest 说明理由（没有理由的「裸门禁」不许入库）。U-385（2026-11-21 钩子瘦身）：typecheck 与 impact-select 两枚 staged 登记已删——全量 typecheck 与选测 vitest 移出本地 pre-commit，全量只在 CI 跑（test-sqlite：pnpm run typecheck + 全量 vitest 三片；test-web：前端 tsc / lint / build），合入前分支保护不变；如需恢复为 staged，必须同步恢复钩子模板里的接线，否则本校验即红。",
   "version": 1,
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-15",
   "gates": [
     {
       "name": "large-files-staged",
@@ -299,7 +299,7 @@
       "when": "ci",
       "job": "test-postgres",
       "blocks": true,
-      "test": "apps/web/test/ci-gate.test.ts",
+      "test": "apps/web-overlay/test/ci-gate.test.ts",
       "why": "PG 套件必须走 pnpm test:pg:suite（带环境守卫，防整体 skip 假绿）"
     },
     {
@@ -328,14 +328,6 @@
       "blocks": true,
       "test": "scripts/check-comment-only-assertions.test.mjs",
       "why": "注释常量假绿棘轮（W178/W199）：抓 expect(rawSrc).toContain(X) 里 X 只在源码注释出现、剥注释后不存在的恒绿断言（与 pseudo-guards 的 C2 互补：C2 抓剥注释后恒红，本门禁抓原文假绿）。全量测试跑绿不代表这条断言证明过行为；判据圈成基线只许减不许增。verify.mjs 也真跑同一脚本；步骤级接线见 ci-defused.mjs 的 web-comment-only"
-    },
-    {
-      "name": "content-tag-data",
-      "when": "ci",
-      "job": "test-web",
-      "blocks": true,
-      "test": "scripts/check-tag-data.test.ts",
-      "why": "标签数据护栏（零标签/超长/单卡包含）：新增站点漏填 tags 或把分类名复读成标签会在卡片上留空白标签区；--strict 有任何违规即红。verify.mjs 也真跑同一脚本；CI 步骤级接线见 ci-defused.mjs 的 web-tag-data。"
     },
     {
       "name": "test-web",
@@ -435,6 +427,14 @@
       "blocks": true,
       "test": "apps/web/test/ci-gate.test.ts",
       "why": "docs-only 路径过滤判定作业（#710）：重作业以 if 跳过纯文档 PR，ci-passed 聚合它且只在 docs_only 时接受 skipped；判定错了会让非文档 PR 跳过全套门禁，故必须登记为阻塞作业"
+    },
+    {
+      "name": "content-tag-data",
+      "when": "ci",
+      "job": "test-web",
+      "blocks": true,
+      "test": "scripts/check-tag-data.test.ts",
+      "why": "标签数据护栏（零标签/超长/单卡包含）：新增站点漏填 tags 或把分类名复读成标签会在卡片上留空白标签区；--strict 有任何违规即红。verify.mjs 也真跑同一脚本；CI 步骤级接线见 ci-defused.mjs 的 web-tag-data。"
     }
   ]
 }

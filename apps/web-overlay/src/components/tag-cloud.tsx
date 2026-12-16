@@ -16,6 +16,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { fetchTags } from '@/lib/navhub-api/catalog';
+import type { TagCloudSummary } from '@/lib/tag-cloud-payload';
 import { type HubTag } from '@/lib/navhub-api/types';
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
@@ -72,10 +73,17 @@ function normalizeTags(value: unknown): HubTag[] {
 
 /**
  * 标签云：按标签聚合站点，支持多站 / 全部 / 单站长尾三档过滤与搜索。
- * @param initialTags 服务端直出的初始标签（null 时客户端拉取）
+ * @param initialTags 服务端直出的核心档标签（count>=2；null 时客户端拉全量）
+ * @param initialSummary 全量聚合统计（长尾行不进首屏，页头数字靠它）
  * @returns 标签云
  */
-export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
+export function TagCloud({
+  initialTags,
+  initialSummary,
+}: {
+  initialTags: HubTag[] | null
+  initialSummary?: TagCloudSummary | null
+}) {
   const safeInitialTags = useMemo(
     () => (Array.isArray(initialTags) ? normalizeTags(initialTags) : null),
     [initialTags],
@@ -90,6 +98,13 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   const [reloadToken, setReloadToken] = useState(0)
   /** 长尾单站档的渐进揭示步数（见 SINGLE_TIER_PAGE） */
   const [singleVisible, setSingleVisible] = useState(SINGLE_TIER_PAGE)
+  /**
+   * 首屏只带核心档行（长尾 1,909 条不进 flight，见 lib/tag-cloud-payload）；
+   * 切到全部/长尾档时才按需取全量。服务端没取到（initialTags===null）时
+   * 挂载即取全量，fullLoaded 随之置真。summary 在全量到手前供页头数字。
+   */
+  const [fullLoaded, setFullLoaded] = useState(false)
+  const [summary, setSummary] = useState<TagCloudSummary | null>(initialSummary ?? null)
 
   // 触发标签重载：reloadToken +1
   const reload = () => setReloadToken((n) => n + 1)
@@ -97,21 +112,30 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   useEffect(() => {
     // 首帧有服务端数据时不取（SSR 已给）；服务端没取到（initialTags===null）
     // 或用户点了重试（reloadToken>0）才走客户端 fetch。
-    if (reloadToken === 0 && safeInitialTags !== null) return
+    const needsFull = tierFilter !== 'multi' && !fullLoaded
+    if (reloadToken === 0 && safeInitialTags !== null && !needsFull) return
     let cancelled = false
-    setLoading(true)
+    // 按需补长尾时已有核心档在屏，不整页骨架化；只有首屏无数据才 loading
+    if (safeInitialTags === null || reloadToken > 0) setLoading(true)
     setNotice(null)
     void fetchTags((error) => {
       if (!cancelled) setNotice(describeDegrade(error, '标签数据'))
     }).then((t) => {
       if (cancelled) return
-      setTags(normalizeTags(t))
+      const rows = normalizeTags(t)
+      // 取回空数组且已有核心档数据：多半是按需取数失败（fetchTags 降级
+      // 回 []），保留首屏数据与统计，不把页面清空冒充「没有标签」。
+      if (rows.length > 0 || safeInitialTags === null) {
+        setTags(rows)
+        setSummary(null)
+        setFullLoaded(true)
+      }
       setLoading(false)
     })
     return () => {
       cancelled = true
     }
-  }, [reloadToken, safeInitialTags])
+  }, [reloadToken, safeInitialTags, tierFilter, fullLoaded])
 
     const filteredTags = useMemo(() => {
     let list = tags
@@ -126,12 +150,16 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
   }, [tags, searchQuery, tierFilter])
 
   const tagStats = useMemo(() => {
+    // 全量未到手时 tags 只有核心档，统计必须用服务端聚合 summary，
+    // 否则长尾数/覆盖数会被低报成核心档口径。
+    if (!fullLoaded && summary) return summary
     const coveredSites = tags.reduce((sum, t) => sum + (Number.isFinite(t.count) ? t.count : 0), 0)
     const heavyTags = tags.filter((t) => t.count >= 10).length
     const multiTags = tags.filter((t) => (Number.isFinite(t.count) ? t.count : 0) >= TAG_LINK_MIN).length
     const singleTags = tags.filter((t) => (Number.isFinite(t.count) ? t.count : 0) < TAG_LINK_MIN).length
-    return { coveredSites, heavyTags, multiTags, singleTags }
-  }, [tags])
+    return { total: tags.length, coveredSites, heavyTags, multiTags, singleTags }
+  }, [tags, fullLoaded, summary])
+  const totalTags = tagStats.total
 
   return (
     <>
@@ -171,7 +199,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
               <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
                 {notice
                   ? '标签统计暂时取不回来，下方数量不代表真实收录情况。'
-                  : `共聚合 ${tags.length} 个技术与生态领域标签。点击任意标签下钻查看归类工具，或在右侧实时过滤搜索。`}
+                  : `共聚合 ${totalTags} 个技术与生态领域标签。点击任意标签下钻查看归类工具，或在右侧实时过滤搜索。`}
               </p>
             </div>
 
@@ -209,7 +237,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                全部标签 ({tags.length})
+                全部标签 ({totalTags})
               </button>
               <button
                 type="button"
@@ -226,7 +254,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
             <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
             <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full border border-indigo-500/25 bg-indigo-500/5 text-xs text-indigo-700 dark:text-indigo-400">
               <Tags className="w-3 h-3" />
-              共 {tags.length} 个标签
+              共 {totalTags} 个标签
             </span>
             <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full border border-primary/25 bg-primary/5 text-xs text-primary">
               <Flame className="w-3 h-3" />
@@ -284,7 +312,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
             ))}
           </div>
         </div>
-      ) : tags.length === 0 ? (
+      ) : totalTags === 0 ? (
         <EmptyState
           icon={Tags}
           iconTone="warning"
@@ -305,7 +333,7 @@ export function TagCloud({ initialTags }: { initialTags: HubTag[] | null }) {
           icon={Search}
           iconTone="muted"
           title={`暂未找到与 “${searchQuery}” 匹配的技术标签`}
-          description={<>标签并没有丢：共有 {tags.length} 个标签，只是当前关键词没匹配到。</>}
+          description={<>标签并没有丢：共有 {totalTags} 个标签，只是当前关键词没匹配到。</>}
           action={
             <Button size="sm" variant="outline" className="text-xs" onClick={() => setSearchQuery('')}>
               清除搜索

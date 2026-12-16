@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   generate-pr-artifacts:
@@ -29,15 +30,88 @@ jobs:
           - id: health
             pr: 770
     steps:
-      - name: Checkout exact PR merge tree
+      - name: Capture PR head, base, and merge identity
+        id: identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ matrix.pr }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          meta="$(gh api "repos/$REPO/pulls/$PR")"
+          head_sha="$(jq -r '.head.sha' <<<"$meta")"
+          base_sha="$(jq -r '.base.sha' <<<"$meta")"
+          merge_sha="$(jq -r '.merge_commit_sha' <<<"$meta")"
+          [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$base_sha" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$merge_sha" =~ ^[0-9a-f]{40}$ ]]
+          {
+            echo "head_sha=$head_sha"
+            echo "base_sha=$base_sha"
+            echo "merge_sha=$merge_sha"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Checkout immutable PR merge commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: refs/pull/${{ matrix.pr }}/merge
+          ref: ${{ steps.identity.outputs.merge_sha }}
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify PR identity did not move and write provenance manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ matrix.pr }}
+          REPO: ${{ github.repository }}
+          EXPECTED_HEAD_SHA: ${{ steps.identity.outputs.head_sha }}
+          EXPECTED_BASE_SHA: ${{ steps.identity.outputs.base_sha }}
+          EXPECTED_MERGE_SHA: ${{ steps.identity.outputs.merge_sha }}
+          RUN_ID: ${{ github.run_id }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          MATRIX_ID: ${{ matrix.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual_merge_sha="$(git rev-parse HEAD)"
+          test "$actual_merge_sha" = "$EXPECTED_MERGE_SHA"
+          meta="$(gh api "repos/$REPO/pulls/$PR")"
+          test "$(jq -r '.head.sha' <<<"$meta")" = "$EXPECTED_HEAD_SHA"
+          test "$(jq -r '.base.sha' <<<"$meta")" = "$EXPECTED_BASE_SHA"
+          test "$(jq -r '.merge_commit_sha' <<<"$meta")" = "$EXPECTED_MERGE_SHA"
+          mkdir -p artifact-metadata
+          jq -n \
+            --arg schema_version "1" \
+            --arg repository "$REPO" \
+            --arg pr_number "$PR" \
+            --arg pr_head_sha "$EXPECTED_HEAD_SHA" \
+            --arg pr_base_sha "$EXPECTED_BASE_SHA" \
+            --arg merge_sha "$EXPECTED_MERGE_SHA" \
+            --arg run_id "$RUN_ID" \
+            --arg workflow_ref "$WORKFLOW_REF" \
+            --arg workflow_sha "$WORKFLOW_SHA" \
+            --arg matrix_id "$MATRIX_ID" \
+            --argjson generated_files '["docs/CODEBASE_FILE_INDEX.md","docs/INDEX.md","docs/docs-index.json","docs/metrics.json"]' \
+            '{
+              schema_version: ($schema_version | tonumber),
+              repository: $repository,
+              pr_number: ($pr_number | tonumber),
+              pr_head_sha: $pr_head_sha,
+              pr_base_sha: $pr_base_sha,
+              merge_sha: $merge_sha,
+              workflow_run_id: ($run_id | tonumber),
+              workflow_ref: $workflow_ref,
+              workflow_sha: $workflow_sha,
+              matrix_id: $matrix_id,
+              generated_files: $generated_files
+            }' > artifact-metadata/generated-doc-artifact-manifest.json
+
       - name: Setup Node.js 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
+
       - name: Regenerate file index only when stale
         shell: bash
         run: |
@@ -49,6 +123,7 @@ jobs:
             node scripts/gen-file-index.mjs
             node scripts/gen-file-index.mjs --check
           fi
+
       - name: Regenerate docs index only when stale
         shell: bash
         run: |
@@ -60,6 +135,7 @@ jobs:
             node scripts/gen-docs-index.mjs
             node scripts/gen-docs-index.mjs --check
           fi
+
       - name: Regenerate docs metrics only when stale
         shell: bash
         run: |
@@ -71,7 +147,8 @@ jobs:
             node scripts/gen-docs-metrics.mjs
             node scripts/gen-docs-metrics.mjs --check
           fi
-      - name: Upload exact generated outputs for this PR merge tree
+
+      - name: Upload generated outputs and immutable provenance
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: generated-doc-artifacts-${{ matrix.id }}
@@ -80,5 +157,6 @@ jobs:
             docs/INDEX.md
             docs/docs-index.json
             docs/metrics.json
+            artifact-metadata/generated-doc-artifact-manifest.json
           if-no-files-found: error
           retention-days: 1

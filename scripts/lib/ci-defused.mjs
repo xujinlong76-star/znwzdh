@@ -254,6 +254,16 @@ export const DEFUSED_GATES = [
       { id: "web-build", label: "next build" },
       { id: "web-budget", label: "首屏预算硬门禁" },
       {
+        id: "web-sites-budget",
+        label: "/sites 与 /sites/p/[n] 薄壳预算（check-sites-budget）",
+        note: "2026-12-16 补登记：步骤已接线但漏登撤防表，skipped 时账上无它（check-ci-gate 判红）",
+      },
+      {
+        id: "web-html-budget",
+        label: "首屏 HTML 预算（html-budget --dist）",
+        note: "命令形状不在 GATE_STEP_RE 里、覆盖面判据推不出，2026-12-16 人为补登记防静默跳过",
+      },
+      {
         id: "web-isr",
         label: "ISR 路由硬门禁",
         note: "守卫是 web-build.outcome == 'success'（build 真失败时 .next 是半份产物，读了只判假红）⇒ 它 skipped 说明根因在 build",
@@ -370,6 +380,11 @@ export const DEFUSED_GATES = [
       { id: "docs-metrics", label: "文档数字一致性（gen-docs-metrics --check）" },
       { id: "file-index", label: "文档文件索引一致性（gen-file-index --check）" },
       { id: "docs-index", label: "文档索引一致性（gen-docs-index --check）" },
+      {
+        id: "generated-consistency",
+        label: "生成物一致性（check-generated-consistency）",
+        note: "2026-12-16 补登记：步骤已接线但漏登撤防表，skipped 时账上无它（check-ci-gate 判红）",
+      },
     ],
   },
 ];

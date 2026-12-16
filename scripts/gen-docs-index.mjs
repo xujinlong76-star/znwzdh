@@ -16,7 +16,7 @@
  *     本索引以「磁盘全量」为登记口径，逐份标注 tracked / untracked。
  *   - deliverables/ 15 个顶层子目录（含 1 个空目录 code-scan-2026-11-01）、
  *     20 份 .md 报告（任务书说 19，实测 20，按真实名称全量登记，不凑数删减）。
- *   - scripts/ 下 check-*.mjs = 65 个（2026-12-16 累计树实测含本单新增；2026-11-08 补齐时为 42 个），
+ *   - scripts/ 下 check-*.mjs = 66 个（2026-12-16 main 实测补登记 check-page-payload-budget / check-file-line-ratchet.test 并移出非门禁 probe-site-icons；2026-11-08 补齐时为 42 个），
  *     用途逐份读文件头注释 / 源码确认，不按文件名猜。
  *
  * 用法：
@@ -291,7 +291,6 @@ const CHECK_SCRIPTS = [
   ["check-generated-all.mjs", "生成/镜像链聚合入口：core 镜像 / 路由策略 / REST 契约 / overlay→web / 同构副本 / 插件清单六条链一次跑完，任一退出非 0 即整体判红"],
   ["check-health-coverage.mjs", "健康探测覆盖与新鲜度 SLO（只读）：已探测样本中超 7×24h 比例 ≤5%、单类目未探测占比 ≤20%"],
   ["check-icon-coverage.mjs", "图标覆盖门禁：种子数据（navigation.json + seed-data.json）每站必须有可用图标，无图标站逐站登记待取队列且总数只降不升，本地引用悬空直接判红（替代原 check-icons 人工探针）"],
-  ["probe-site-icons.mjs", "站点 favicon 外链抽查探针：拉取若干站点首页并打印 <link rel=icon> 供人工核对（非门禁，无退出码判定；原 check-icons.mjs，2026-12-03 改名防误认）"],
   ["check-navigation-health.mjs", "导航健康数据可信口径：重算 trustworthy_fail_rate / untested_rate 双口径，守住「探测中止不得算 unverified」"],
   ["check-numeric-env.mjs", "数值型环境变量守卫：全仓 Number(process.env.X) 读取点所在文件须有 isFinite 校验或钳位/兜底，防 NaN 静默进超时与上限"],
   ["check-quarantine.mjs", "E2E 隔离台账校验：标记形态 / e2e/QUARANTINE.md 五字段 / 到期日 ≤14 天，形状非法即红（政策唯一来源是 TESTING-STRATEGY.md §4.3）"],
@@ -315,6 +314,8 @@ const CHECK_SCRIPTS = [
   ["check-generated-consistency.mjs", "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红"],
   ["check-extensions.mjs", "扩展删除不回潮守卫：extensions/ 目录、/extension 路由、extension API 任一重新出现即判红（2026-12-11 扩展功能整体删除后设立，CI gate-extensions 步骤执行）"],
   ["check-schema-parity.mjs", "Schema 三源一致性门禁（后端升级 §3.1）：静态解析 driver.ts 双份 DDL（DDL_SQLITE/DDL_PG）、schema.ts Drizzle 表与 migrate.ts COLUMN_ALTERS/版本化迁移的表/列集合，三方不一致即阻断；方言专属差异须登记 schema-parity-exemptions.json，过期豁免同样判红"],
+  ["check-page-payload-budget.mjs", "页面载荷预算门禁：关键页 HTML 总字节 + RSC flight 字节上限（bundle/html 旧门禁看不见的文档膨胀），缺文件/非 200/截断一律失败"],
+  ["check-file-line-ratchet.test.mjs", "文件行数棘轮判据自检（vitest）：回放存量巨石回增与新文件超阈值两种真实旧错形态断言判红，防放宽阈值或 --update-baseline 抬高基线"],
 
 ];
 

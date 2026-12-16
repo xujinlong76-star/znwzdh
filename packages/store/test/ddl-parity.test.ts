@@ -56,15 +56,15 @@ function drizzleTables(): Set<string> {
   );
 }
 
-/** 2026-12-08 实测：物理新鲜库 94 张（DDL 74 + 迁移建表 20）。 */
-const EXPECTED_PHYSICAL_TABLES = 94;
+/** 2026-12-08 实测：物理新鲜库 96 张（DDL 76 + 迁移建表 20）。 */
+const EXPECTED_PHYSICAL_TABLES = 96;
 
 describe("DS-07：表口径统一（DDL 双后端 / 物理计数 / drizzle 对照）", () => {
   it("双后端 DDL 表集合相等，且含 better-auth 核心四表", () => {
     const sqlite = tableNames(DDL.sqlite);
     const pg = tableNames(DDL.pg);
-    expect(sqlite.size).toBe(74);
-    expect(pg.size).toBe(74);
+    expect(sqlite.size).toBe(76);
+    expect(pg.size).toBe(76);
     expect([...sqlite].sort()).toEqual([...pg].sort());
     for (const t of ["user", "session", "account", "verification"]) {
       expect(sqlite.has(t), `DDL_SQLITE 缺 ${t}`).toBe(true);
@@ -72,14 +72,14 @@ describe("DS-07：表口径统一（DDL 双后端 / 物理计数 / drizzle 对�
     }
   });
 
-  it("物理表口径 = DDL ∪ 迁移建表，共 94 张（与 metrics.json 同口径）", () => {
+  it("物理表口径 = DDL ∪ 迁移建表，共 96 张（与 metrics.json 同口径）", () => {
     expect(physicalTables().size).toBe(EXPECTED_PHYSICAL_TABLES);
   });
 
   it("drizzle 声明全在物理并集里（有声明必有表）", () => {
     const physical = physicalTables();
     const drizzle = drizzleTables();
-    expect(drizzle.size).toBe(61);
+    expect(drizzle.size).toBe(62);
     const missing = [...drizzle].filter((t) => !physical.has(t));
     expect(missing).toEqual([]);
   });
@@ -92,11 +92,12 @@ describe("DS-07：表口径统一（DDL 双后端 / 物理计数 / drizzle 对�
       "category_remaps",
       "daily_briefs",
       "drama_check_states",
-      "exam_follows",
       "hotlist_entries",
       "hotlist_sources",
       "plugin_author_profiles",
       "plugin_review_reports",
+      "plugin_taps",
+      "query_site_ctr",
       "screenshot_captures",
       "site_id_aliases",
       "user_custom_sites",

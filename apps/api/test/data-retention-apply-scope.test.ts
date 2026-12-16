@@ -49,12 +49,12 @@ function run(): JobRunHandle {
 
 async function seedOldRows(now: number) {
   const old = now - 100 * 86_400_000;
-  await ctx.repo.raw("INSERT INTO health_checks (site_id, checked_at, ok) VALUES (?, ?, 1)", ["s1", old]);
-  await ctx.repo.raw(
+  await ctx.repo.run("INSERT INTO health_checks (site_id, checked_at, ok) VALUES (?, ?, 1)", ["s1", old]);
+  await ctx.repo.run(
     "INSERT INTO llm_usage (id, scenario, source, model, created_at) VALUES (?, ?, ?, ?, ?)",
     ["u1", "test", "test", "test-model", old],
   );
-  await ctx.repo.raw("INSERT INTO events (kind, created_at) VALUES (?, ?)", ["click", old]);
+  await ctx.repo.run("INSERT INTO events (kind, created_at) VALUES (?, ?)", ["click", old]);
 }
 
 async function counts() {

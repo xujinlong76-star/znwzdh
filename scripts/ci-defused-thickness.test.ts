@@ -27,7 +27,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
       // 任务 #10：补登已有 web-no-raw-palette 门禁，期望 6 → 7
       // W48：补登 web-public-asset-size（prepush + CI 双侧），期望 7 → 8
       // W179：加 web-pseudo-guards（+1）；W199：加 web-comment-only（+1）⇒ 期望 10
-      row({ job: "test-web", gateTotal: 10, ran: 6, defused: 4 }),
+      row({ job: "test-web", gateTotal: 12, ran: 8, defused: 4 }),
       // 2026-11-06：test-e2e 增了 quarantine-e2e（E2E 隔离取证），期望 1 → 2
       row({ job: "test-e2e", gateTotal: 2, ran: 2 }),
       row({ job: "check-isr-live", gateTotal: 4, ran: 4 }),
@@ -74,8 +74,8 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
   });
 
   it("厚账 ⇒ 说「新门禁进了 ci.yml 没进登记表」，不许反写成薄账", () => {
-    // 登记表 test-web 现为 10 道，报 11 道才是厚账——夹具跟着期望走，不然这条测的是「齐账」
-    const out = thicknessFindings([row({ job: "test-web", gateTotal: 11, ran: 11 })], REG);
+    // 登记表 test-web 现为 12 道，报 13 道才是厚账——夹具跟着期望走，不然这条测的是「齐账」
+    const out = thicknessFindings([row({ job: "test-web", gateTotal: 13, ran: 13 })], REG);
     expect(out.findings[0].kind).toBe("fat");
     expect(out.findings[0].message).toContain("没进登记表");
   });
@@ -127,14 +127,14 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
   });
 
   it("消融：基准退回「比 ran 与期望」⇒ web 真红那轮会被多造一条假薄账", () => {
-    // 真实形状：test-web 10 道里 6 道跑过、4 道被上游红跳过——道数没错，是门禁没跑成。
-    const rows = [row({ job: "test-web", ran: 6, defused: 4, gateTotal: 10 })];
+    // 真实形状：test-web 12 道里 8 道跑过、4 道被上游红跳过——道数没错，是门禁没跑成。
+    const rows = [row({ job: "test-web", ran: 8, defused: 4, gateTotal: 12 })];
     expect(thicknessFindings(rows, REG).findings).toEqual([]);
     const naive = rows.filter((r) => r.ran !== REG.registry.find((e) => e.job === r.job)!.gates.length);
     expect(naive).toHaveLength(1);
   });
 
-  it("登记表唯一合计仍是 42（改登记表要连带改这里的期望）", () => {
+  it("登记表唯一合计仍是 45（改登记表要连带改这里的期望）", () => {
     // 2026-11-06：26 → 29。增量为三处，逐一说明，避免「数字对不上就随手改大」：
     //   +1 coverage 作业的 2 道（vitest-coverage / coverage-threshold）→ +2
     //   +1 test-e2e 的 quarantine-e2e（E2E 隔离用例取证，不阻塞但必须进读数）→ +1
@@ -149,6 +149,8 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     // W179：web-pseudo-guards +1；W199：web-comment-only +1 ⇒ 37。
     // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
     // file-index / docs-index）⇒ 41。
-    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(42);
+    // 2026-12-16：42 → 45。第260轮撤防登记表补 web-sites-budget / web-html-budget /
+    // generated-consistency 三门禁（test-web 10 → 12、verify-gates 5 → 6）。
+    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(45);
   });
 });

@@ -104,7 +104,10 @@ describe("POST /api/navigation/restore CSRF", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ navigationItems: [{ id: "a" }] });
+    expect(await response.json()).toEqual({
+      navigationItems: [{ id: "a" }],
+      dbSyncNote: "navigation.json 已恢复为默认文件；库内导航尚未同步，请在前端保存一次导航以完成同步。",
+    });
     expect(mocks.commitFile).toHaveBeenCalledOnce();
     expect(mocks.commitFile.mock.calls[0][0]).toBe("src/navsphere/content/navigation.json");
   });

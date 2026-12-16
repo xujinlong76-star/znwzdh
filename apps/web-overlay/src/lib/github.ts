@@ -179,6 +179,26 @@ function hasNavigation(data: unknown): boolean {
   return Array.isArray(items) && items.length > 0;
 }
 
+/**
+ * 导航整包是否真有站点（2026-12-16 AC-3.1b）：分类壳还在、站点全空时
+ * hasNavigation 判"有数据"，渲染层却按 countCategorySites>0 把壳全滤掉，
+ * 首页静默空白且不挂降级横幅。"空"必须下沉到站点层与渲染口径对齐。
+ * videos.json 不走此判（其条目形状不同，保持 hasNavigation 原口径）。
+ */
+function hasNavSites(data: unknown): boolean {
+  const items = (data as { navigationItems?: unknown } | null)?.navigationItems;
+  if (!Array.isArray(items)) return false;
+  const hasItems = (v: unknown): boolean =>
+    Array.isArray((v as { items?: unknown } | null)?.items) &&
+    ((v as { items: unknown[] }).items.length > 0);
+  return items.some(
+    (cat) =>
+      hasItems(cat) ||
+      (Array.isArray((cat as { subCategories?: unknown })?.subCategories) &&
+        ((cat as { subCategories: unknown[] }).subCategories.some(hasItems))),
+  );
+}
+
 /** 判断是否为"空结构" */
 function isEmptyObject(data: unknown): boolean {
   return data === null || data === undefined || typeof data !== "object" || Object.keys(data as object).length === 0;
@@ -288,8 +308,10 @@ export async function getFileContentWithStatus<T = any>(path: string): Promise<{
       }
 
       const looksEmpty =
-        name === "navigation.json" || name === "navigation-default.json" || name === "videos.json"
-          ? !hasNavigation(data)
+        name === "navigation.json" || name === "navigation-default.json"
+          ? !hasNavSites(data)
+          : name === "videos.json"
+            ? !hasNavigation(data)
           : name === "resource-metadata.json"
             ? !hasMetadataArray(data)
             : isEmptyObject(data);
@@ -345,8 +367,10 @@ export async function getFileContentFreshWithStatus<T = unknown>(
       return { data: (baseline ?? {}) as T, degraded: true };
     }
     const looksEmpty =
-      name === "navigation.json" || name === "navigation-default.json" || name === "videos.json"
-        ? !hasNavigation(data)
+      name === "navigation.json" || name === "navigation-default.json"
+        ? !hasNavSites(data)
+        : name === "videos.json"
+          ? !hasNavigation(data)
         : name === "resource-metadata.json"
           ? !hasMetadataArray(data)
           : isEmptyObject(data);

@@ -32,8 +32,9 @@
  *
  * 用法：node scripts/check-generated-consistency.mjs
  */
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -42,6 +43,124 @@ const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mjs)$/;
 
 const problems = [];
 const notes = [];
+
+const MIGRATION_ENTRY = "packages/store/src/migrations/schema-migrations.ts";
+const MIGRATION_MANIFEST = "packages/store/migration-source-manifest.json";
+const MIGRATION_GUARD_FILES = [
+  ".github/workflows/ci.yml",
+  "packages/store/test/schema-migrations.test.ts",
+  "scripts/check-generated-consistency.mjs",
+  "package.json",
+  "pnpm-lock.yaml",
+];
+
+function migrationModuleSpecifiers(source) {
+  const found = [];
+  const staticImport = /^\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s*)?["']([^"']+)["']/gm;
+  const dynamicImport = /\b(?:import|require)\s*\(\s*["']([^"']+)["']\s*\)/g;
+  for (const match of source.matchAll(staticImport)) found.push(match[1]);
+  for (const match of source.matchAll(dynamicImport)) found.push(match[1]);
+  return [...new Set(found)];
+}
+function resolveMigrationImport(importer, specifier) {
+  if (!specifier.startsWith(".")) return null;
+  const base = join(ROOT, dirname(importer), specifier);
+  const candidates = /\.[cm]?[jt]sx?$|\.json$/i.test(base)
+    ? [base]
+    : [
+        base + ".ts",
+        base + ".tsx",
+        base + ".mts",
+        base + ".cts",
+        base + ".js",
+        base + ".mjs",
+        base + ".json",
+        join(base, "index.ts"),
+        join(base, "index.tsx"),
+      ];
+  const resolved = candidates.find((candidate) => existsSync(candidate));
+  if (!resolved) {
+    throw new Error("迁移源码依赖无法解析：" + importer + " -> " + specifier);
+  }
+  return resolved.slice(ROOT.length + 1).split("\\").join("/");
+}
+
+function collectMigrationSourceFiles() {
+  const pending = [MIGRATION_ENTRY];
+  const visited = new Set();
+  while (pending.length > 0) {
+    const path = pending.pop();
+    if (visited.has(path)) continue;
+    const absolute = join(ROOT, path);
+    if (!existsSync(absolute)) throw new Error("迁移源码文件不存在：" + path);
+    visited.add(path);
+    const source = readFileSync(absolute, "utf8");
+    for (const specifier of migrationModuleSpecifiers(source)) {
+      const resolved = resolveMigrationImport(path, specifier);
+      if (resolved && !visited.has(resolved)) pending.push(resolved);
+    }
+  }
+  return [...visited].sort();
+}
+
+function collectBuiltinMigrationVersions() {
+  const path = join(ROOT, MIGRATION_ENTRY);
+  const source = readFileSync(path, "utf8");
+  const start = source.indexOf("export const BUILTIN_MIGRATIONS");
+  if (start < 0) throw new Error("未找到 BUILTIN_MIGRATIONS 声明");
+  const assignment = source.indexOf("= [", start);
+  const open = assignment < 0 ? -1 : assignment + 2;
+  const close = source.indexOf("\n];", open);
+  if (open < 0 || close < 0) throw new Error("BUILTIN_MIGRATIONS 数组边界无法解析");
+  const body = source.slice(open + 1, close);
+  const versions = [...body.matchAll(/^\s+version:\s*"([^"]+)"\s*,?\s*$/gm)].map((match) => match[1]);
+  if (versions.length === 0 || new Set(versions).size !== versions.length) {
+    throw new Error("内置迁移版本为空或重复：" + versions.length);
+  }
+  return versions;
+}
+function hashManifestFiles(paths) {
+  return Object.fromEntries(paths.map((path) => {
+    const content = readFileSync(join(ROOT, path));
+    return [path, createHash("sha256").update(content).digest("hex")];
+  }));
+}
+
+function checkMigrationSourceManifest() {
+  const sourceFiles = collectMigrationSourceFiles();
+  const missingGuards = MIGRATION_GUARD_FILES.filter((path) => !existsSync(join(ROOT, path)));
+  if (missingGuards.length) throw new Error("迁移 manifest 守卫文件缺失：" + missingGuards.join(", "));
+  const manifest = {
+    schemaVersion: 1,
+    algorithm: "sha256",
+    entrypoint: MIGRATION_ENTRY,
+    migrationVersions: collectBuiltinMigrationVersions(),
+    sourceFiles: hashManifestFiles(sourceFiles),
+    guardFiles: hashManifestFiles([...MIGRATION_GUARD_FILES].sort()),
+  };
+  const expected = JSON.stringify(manifest, null, 2) + "\n";
+  const path = join(ROOT, MIGRATION_MANIFEST);
+  if (process.argv.includes("--write-migration-manifest")) {
+    writeFileSync(path, expected, "utf8");
+    console.log("[generated-consistency] 已写入迁移源码 manifest：" + sourceFiles.length + " 个依赖文件 / " + manifest.migrationVersions.length + " 条迁移");
+    return;
+  }
+  if (!existsSync(path) || readFileSync(path, "utf8") !== expected) {
+    const message = "数据库迁移源码闭包 manifest 漂移：迁移实现、依赖文件、版本清单或守卫文件已变化；先审阅变更，再运行 node scripts/check-generated-consistency.mjs --write-migration-manifest 更新。";
+    console.error("[generated-consistency] ✗ " + message);
+    problems.push(message);
+    return;
+  }
+  console.log("[generated-consistency] ✓ migration source manifest：" + sourceFiles.length + " 个依赖文件 / " + manifest.migrationVersions.length + " 条迁移");
+}
+
+try {
+  checkMigrationSourceManifest();
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error("[generated-consistency] ✗ migration source manifest 生成失败：" + message);
+  problems.push(message);
+}
 
 function check(label, values) {
   const uniq = [...new Set(values.map((v) => String(v)))];

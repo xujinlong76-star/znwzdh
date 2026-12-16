@@ -253,8 +253,7 @@ export function SiteDetailView({
   // 普通锚点走 SiteOutboundLink；两者同口径写本机最近访问 + 服务端点击事件）。
   const reportVisit = (id: string, title: string, href: string, icon?: string | null) => {
     recordOfflineVisit({ id, title, href, icon: icon ?? undefined })
-    // 来源归因（轮次20）：平替内链到达记平替来源，否则 detail_main（消费一次）
-    reportClick(id, getIdentity(), { source: consumeAltAttributionSource(id) })
+    reportClick(id, getIdentity(), { source: consumeAltAttributionSource(id) }) // 轮次20来源归因
   }
   const router = useRouter()
   const favorites = useFavorites()

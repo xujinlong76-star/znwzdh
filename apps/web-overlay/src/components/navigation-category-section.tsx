@@ -1872,6 +1872,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               <div
                                 ref={gridColumnRef}
                                 data-nav-grid=""
+                                data-nav-container-id={`category:${category.id}`}
                                 data-card-mode={normalizedCardMode}
                                 data-layout={displayResolved.layout}
                                 data-surface={displayResolved.surface}
@@ -1978,6 +1979,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     <div
                                       ref={gridColumnRef}
                                       data-nav-grid=""
+                                      data-nav-container-id={`subcategory:${subCategory.id}`}
                                       data-card-mode={normalizedCardMode}
                                       data-layout={displayResolved.layout}
                                       data-surface={displayResolved.surface}

@@ -336,6 +336,11 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     const tgtIdx = pair.tgt
     const sourceGrid = grids.nth(srcIdx)
     const targetGrid = grids.nth(tgtIdx)
+    const sourceContainerId = await sourceGrid.getAttribute('data-nav-container-id')
+    const targetContainerId = await targetGrid.getAttribute('data-nav-container-id')
+    expect(sourceContainerId, '源容器必须有稳定分类 ID').toBeTruthy()
+    expect(targetContainerId, '目标容器必须有稳定分类 ID').toBeTruthy()
+    expect(sourceContainerId, '源/目标必须是不同分类容器').not.toBe(targetContainerId)
     const sourceCards = sourceGrid.locator('[data-diy-draggable]')
     const targetCards = targetGrid.locator('[data-diy-draggable]')
     await expect(sourceCards.last()).toBeVisible()
@@ -552,7 +557,16 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
 
     expect(sourceIdsAfter).not.toContain(movedId)
     expect(targetIdsAfter).toContain(movedId)
-    expect(targetIdsAfter.indexOf(movedId!)).toBeLessThanOrEqual(2)
+    const targetIndex = targetIdsAfter.indexOf(movedId!)
+    console.info('[diy-cross-category] verified', {
+      sourceContainerId,
+      targetContainerId,
+      movedId,
+      targetIndex,
+      sourceCountBefore,
+      targetCountBefore,
+    })
+    expect(targetIndex).toBeLessThanOrEqual(2)
     expect(sourceCountBefore).toBeGreaterThan(0)
     expect(targetCountBefore).toBeGreaterThan(0)
   })

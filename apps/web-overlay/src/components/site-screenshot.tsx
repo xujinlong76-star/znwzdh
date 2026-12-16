@@ -35,7 +35,7 @@ export function SiteScreenshot({
   return (
     <figure
       aria-label={shot ? `${title} 界面截图` : `${title} 暂无截图`}
-      className="relative overflow-hidden rounded-xl border border-border/60 bg-background/60 aspect-[16/10] max-h-[320px] w-full"
+      className="relative overflow-hidden border border-border/60 bg-background/60 aspect-[16/10] max-h-[320px] w-full"
     >
       {shot ? (
         // 站点截图资产为站内静态图，不走优化器以免改写真实截图

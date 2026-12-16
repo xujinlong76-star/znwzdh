@@ -1517,8 +1517,8 @@ export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
 
 /** 底块 class：主题无关固定底色 + 与 Cursor 芯片同款的内边距、描边与圆角。 */
 export const LOGO_TILE_CLASSES: Record<LogoTileTone, string> = {
-  light: 'bg-white p-0.5 border border-border/30 rounded-xs',
-  dark: 'bg-neutral-900 p-0.5 border border-border/30 rounded-xs',
+  light: 'bg-white p-0.5 border border-border/30',
+  dark: 'bg-neutral-900 p-0.5 border border-border/30',
 }
 
 // 按 URL 解析品牌色块：解析失败或无匹配返回 null
@@ -1957,14 +1957,14 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   // 顶层（Layer 2）：真实图片图标，未解码/加载前透明，成功加载后平滑淡入（透明矢量图不透底）
   return (
     <div
-      className={cn('relative w-full h-full flex items-center justify-center overflow-hidden rounded-xs select-none', className)}
+      className={cn('relative w-full h-full flex items-center justify-center overflow-hidden select-none', className)}
       title={displayTitle}
       aria-label={displayTitle ? `${displayTitle} 图标` : '站点图标'}
     >
       {/* 底层（Layer 1）：图片未加载完成或加载失败时立即呈现确定性彩色首字母徽标，杜绝空白占位；真实图标就绪后卸载以防透明图透底 */}
       {(!shouldRenderImg || !imgLoaded) && (
         <div
-          className={cn('absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10', monogramSizeClassName)}
+          className={cn('absolute inset-0 flex items-center justify-center font-bold shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10', monogramSizeClassName)}
           style={{
             background: gradient.cssGradient,
             color: gradient.textColor,
@@ -1985,7 +1985,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
             logoTile
               ? LOGO_TILE_CLASSES[logoTile]
               : isCursorSite
-                ? 'bg-muted/40 dark:bg-muted/20 rounded-xs p-0.5 border border-border/30'
+                ? 'bg-muted/40 dark:bg-muted/20 p-0.5 border border-border/30'
                 : undefined,
             isWideLogoSite && 'p-1'
           )}

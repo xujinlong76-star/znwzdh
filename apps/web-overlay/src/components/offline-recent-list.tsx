@@ -97,7 +97,7 @@ export function OfflineRecentList({ query = "" }: { query?: string }) {
         <p className="text-xs text-muted-foreground">
           {filtering ? `共 ${filtered.length} 条匹配 · 只保存在本机` : `共 ${visits.length} 条 · 只保存在本机`}
         </p>
-        <button onClick={clear} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+        <button onClick={clear} className="inline-flex min-h-11 min-w-11 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground">
           <Trash2 className="h-3.5 w-3.5" />
           清空
         </button>

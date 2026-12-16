@@ -60,7 +60,7 @@ export function HomeBriefStrip() {
         <span className="min-w-0 flex-1 truncate text-muted-foreground">{headline}</span>
         <Link
           href="/brief"
-          className="inline-flex min-h-6 shrink-0 items-center gap-0.5 font-medium text-primary hover:underline"
+          className="inline-flex min-h-11 shrink-0 items-center gap-0.5 px-1 font-medium text-primary hover:underline"
         >
           看简报 <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
@@ -68,7 +68,7 @@ export function HomeBriefStrip() {
           type="button"
           onClick={dismiss}
           aria-label="关闭今日简报"
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
         >
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>

@@ -57,6 +57,9 @@ describe("知名度回填与排序键", () => {
     ]);
     expect(result.matchedById).toBe(2);
     expect(result.matchedByUrl).toBe(1);
+    expect(result.matchedByLoose).toBe(0);
+    expect(result.matchedByHost).toBe(0);
+    expect(result.matchedByParent).toBe(0);
     expect(result.unmatchedEntryIds).toEqual(["nav-ghost"]);
     expect(result.changed).toBe(2); // untouched 本就是 0/NULL，不写
 
@@ -96,6 +99,65 @@ describe("知名度回填与排序键", () => {
     expect(r1?.popularityScore).toBe(0);
     expect(r1?.popularitySource).toBeNull();
     expect(r1?.popularityPin).toBe(false);
+  });
+
+  it("宽松键兜底：剥 www/scheme 的形态差救回；同键多站歧义跳过不猜", async () => {
+    const cat = await repo.createCategory({ title: "宽松键分类" });
+    // site=http://www.loose-target... vs entry=https://loose-target...：canonicalizeUrl 不剥 www/scheme，只能靠宽松键命中
+    const looseSite = await repo.createSite({ url: "http://www.loose-target.example.com/", title: "Loose", categoryId: cat.id });
+    const result = await repo.applyPopularityScores([
+      { id: "nav-loose-not-in-db", url: "https://loose-target.example.com", score: 44, source: "tranco:L" },
+      // 同宽松键的第二条条目：候选站已被前一条认领 → 不得二次认领（歧义跳过）
+      { id: "nav-loose-second", url: "http://loose-target.example.com/", score: 55, source: "tranco:L" },
+    ]);
+    expect(result.matchedByLoose).toBe(1);
+    expect(result.matchedById).toBe(0);
+    expect(result.matchedByUrl).toBe(0);
+    expect(result.unmatchedEntryIds).toContain("nav-loose-second");
+    const s = await repo.getSite(looseSite.id);
+    expect(s?.popularityScore).toBe(44);
+  });
+
+  it("同 host 回退：多条目取中位条目并标 host-match:；平台托管页不套用", async () => {
+    const cat = await repo.createCategory({ title: "同 host 分类" });
+    const deepWrite = await repo.createSite({ url: "https://www.deep.example.com/en/write", title: "Deep Write", categoryId: cat.id });
+    const cline = await repo.createSite({ url: "https://github.com/cline/cline", title: "Cline", categoryId: cat.id });
+    const result = await repo.applyPopularityScores([
+      { id: "nav-other-path", url: "https://www.deep.example.com/translator", score: 55, source: "tranco:D" },
+      { id: "nav-deep-high", url: "https://www.deep.example.com/high", score: 90, source: "tranco:D" },
+      { id: "nav-deep-root", url: "https://www.deep.example.com/", score: 40, source: "tranco:D" },
+      { id: "nav-github-repo", url: "https://github.com/other/repo", score: 50.33, source: "tranco:G" },
+    ]);
+    expect(result.matchedByHost).toBe(1);
+    const s = await repo.getSite(deepWrite.id);
+    // 三条同 host 分数 40/55/90 → 中位条目 55（不是最高分 90）
+    expect(s?.popularityScore).toBe(55);
+    expect(s?.popularitySource).toBe("host-match:tranco:D");
+    expect(s?.popularityPin).toBe(false);
+    // 平台托管页（github.com）不套 host 分
+    const c = await repo.getSite(cline.id);
+    expect(c?.popularityScore).toBe(0);
+    expect(c?.popularitySource).toBeNull();
+    expect(result.unmatchedEntryIds).toContain("nav-github-repo");
+  });
+
+  it("父域回退：唯一父域且唯一未认领条目才命中；歧义跳过不猜", async () => {
+    const cat = await repo.createCategory({ title: "父域分类" });
+    const gitlab = await repo.createSite({ url: "https://about.gitlab.example.com/", title: "GitLab", categoryId: cat.id });
+    const ambiguous = await repo.createSite({ url: "https://sub.ambig.example.org/", title: "Ambig", categoryId: cat.id });
+    const result = await repo.applyPopularityScores([
+      { id: "nav-gitlab-parent", url: "https://gitlab.example.com/", score: 59.55, source: "tranco:G" },
+      { id: "nav-ambig-p1", url: "https://ambig.example.org/", score: 30, source: "tranco:A" },
+      { id: "nav-ambig-p2", url: "https://www.ambig.example.org/", score: 31, source: "tranco:A" },
+    ]);
+    expect(result.matchedByParent).toBe(1);
+    const s = await repo.getSite(gitlab.id);
+    expect(s?.popularityScore).toBe(59.55);
+    expect(s?.popularitySource).toBe("parent-domain:tranco:G");
+    // 父域有多条未认领条目 → 歧义跳过
+    expect((await repo.getSite(ambiguous.id))?.popularityScore).toBe(0);
+    expect(result.unmatchedEntryIds).toContain("nav-ambig-p1");
+    expect(result.unmatchedEntryIds).toContain("nav-ambig-p2");
   });
 
   it("S5：popularity 压 sort；keyset 游标翻页无重复无漏行", async () => {

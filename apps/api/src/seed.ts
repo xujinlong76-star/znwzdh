@@ -224,7 +224,16 @@ export interface SeedResult {
   /** 冷启动基线导入（仓库内容文件 349 站 + 视频库）的结论账（A1） */
   baseline: BaselineImportResult;
   /** 知名度回填账（方案 A）：changed=0 即与数据文件已一致 */
-  popularity: { version: string; matchedById: number; matchedByUrl: number; changed: number; unmatched: number };
+  popularity: {
+    version: string;
+    matchedById: number;
+    matchedByUrl: number;
+    matchedByLoose: number;
+    matchedByHost: number;
+    matchedByParent: number;
+    changed: number;
+    unmatched: number;
+  };
   categorySort: { changed: number; unmatched: number };
 }
 
@@ -639,7 +648,16 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
   // 幂等：值已一致不写，每次启动重放 changed=0；真变化时先把旧值快照落盘到
   // DB 同目录（popularity-rollback-<version>.json），restorePopularityScores 可恢复。
   // 只写 popularity 三列；失败只警告，不拖垮种子主流程（与分面回填同口径）。
-  let popularity = { version: "", matchedById: 0, matchedByUrl: 0, changed: 0, unmatched: 0 };
+  let popularity = {
+    version: "",
+    matchedById: 0,
+    matchedByUrl: 0,
+    matchedByLoose: 0,
+    matchedByHost: 0,
+    matchedByParent: 0,
+    changed: 0,
+    unmatched: 0,
+  };
   try {
     const popData = JSON.parse(readFileSync(join(here, "popularity-data.json"), "utf8")) as {
       version: string;
@@ -650,6 +668,9 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
       version: popData.version,
       matchedById: applied.matchedById,
       matchedByUrl: applied.matchedByUrl,
+      matchedByLoose: applied.matchedByLoose,
+      matchedByHost: applied.matchedByHost,
+      matchedByParent: applied.matchedByParent,
       changed: applied.changed,
       unmatched: applied.unmatchedEntryIds.length,
     };
@@ -661,7 +682,9 @@ export async function runSeed(opts: { withEmbeddings?: boolean } = {}): Promise<
     if (applied.unmatchedEntryIds.length > 0) {
       console.warn(`[seed] 知名度数据有 ${applied.unmatchedEntryIds.length} 条未匹配到库内站：${applied.unmatchedEntryIds.slice(0, 10).join("、")}`);
     }
-    console.info(`[seed] 知名度回填完成：version=${popData.version} id命中=${applied.matchedById} url命中=${applied.matchedByUrl} changed=${applied.changed}`);
+    console.info(
+      `[seed] 知名度回填完成：version=${popData.version} id命中=${applied.matchedById} url命中=${applied.matchedByUrl} 宽松键命中=${applied.matchedByLoose} host命中=${applied.matchedByHost} 父域命中=${applied.matchedByParent} changed=${applied.changed}`,
+    );
   } catch (err) {
     console.warn("[seed] 知名度回填失败（不影响种子主流程）:", err);
   }

@@ -4,7 +4,7 @@
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
 > 生成时间：2026-12-13T21:30:40.726Z（--check 比对时忽略本行）
-> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.0 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
+> 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 70 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 632 | 629 | 3 |
+| `apps/api` | 633 | 630 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9635 | 3074 | 6561 |
@@ -29,7 +29,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11913** | **5245** | **6667** |
+| **合计** | **11914** | **5246** | **6667** |
 
 ## `根级文件`
 
@@ -126,7 +126,7 @@
 | `apps/api/src/ai-plugin-auditor-static.ts` | 169 |
 | `apps/api/src/ai-plugin-auditor.ts` | 869 |
 | `apps/api/src/alert-dedupe.ts` | 44 |
-| `apps/api/src/alerts.ts` | 242 |
+| `apps/api/src/alerts.ts` | 239 |
 | `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 479 |
@@ -169,8 +169,9 @@
 | `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 47 |
-| `apps/api/src/jobs.ts` | 2844 |
+| `apps/api/src/jobs.ts` | 2789 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
+| `apps/api/src/jobs/cron.ts` | 62 |
 | `apps/api/src/jobs/index.ts` | 26 |
 | `apps/api/src/jobs/schedules.ts` | 138 |
 | `apps/api/src/jobs/task-registry.ts` | 46 |
@@ -2627,7 +2628,7 @@
 | `apps/web-overlay/src/lib/font-size.ts` | 63 |
 | `apps/web-overlay/src/lib/format-hot-value.ts` | 38 |
 | `apps/web-overlay/src/lib/format-relative-time.ts` | 51 |
-| `apps/web-overlay/src/lib/github.ts` | 595 |
+| `apps/web-overlay/src/lib/github.ts` | 619 |
 | `apps/web-overlay/src/lib/graph-category.ts` | 97 |
 | `apps/web-overlay/src/lib/graph-cluster.ts` | 669 |
 | `apps/web-overlay/src/lib/graph-nav.ts` | 128 |
@@ -3439,7 +3440,7 @@
 | `apps/web-overlay/test/navigation-efficiency-enhancements.test.ts` | 355 |
 | `apps/web-overlay/test/navigation-endpoints.test.ts` | 47 |
 | `apps/web-overlay/test/navigation-home-api.test.ts` | 243 |
-| `apps/web-overlay/test/navigation-restore-csrf.test.ts` | 131 |
+| `apps/web-overlay/test/navigation-restore-csrf.test.ts` | 134 |
 | `apps/web-overlay/test/navigation-save-log.test.ts` | 238 |
 | `apps/web-overlay/test/nested-interactive.test.ts` | 307 |
 | `apps/web-overlay/test/normalize-tags.test.ts` | 111 |
@@ -4264,7 +4265,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1426 |
+| `docs/docs-index.json` | 1430 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |
@@ -4356,7 +4357,7 @@
 | `e2e/diy-workshop-acceptance.spec.ts` | 890 |
 | `e2e/entry-groups-badges-u92-u62a.spec.ts` | 53 |
 | `e2e/favorites-trash-view.spec.ts` | 70 |
-| `e2e/first-visit-degrade.spec.ts` | 233 |
+| `e2e/first-visit-degrade.spec.ts` | 256 |
 | `e2e/first-visit-module-toggle.spec.ts` | 238 |
 | `e2e/first-visit-settings-and-empty.spec.ts` | 406 |
 | `e2e/first-visit-shortcut.spec.ts` | 130 |
@@ -4746,7 +4747,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 895 |
+| `packages/store/src/migrations/schema-migrations.ts` | 931 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4866,7 +4867,7 @@
 | `packages/store/test/db-access-gate-wait.test.ts` | 53 |
 | `packages/store/test/db-access-gate.test.ts` | 85 |
 | `packages/store/test/ddl-alignment-guard.test.ts` | 400 |
-| `packages/store/test/ddl-parity.test.ts` | 109 |
+| `packages/store/test/ddl-parity.test.ts` | 110 |
 | `packages/store/test/dialect.test.ts` | 174 |
 | `packages/store/test/discovery-candidates.test.ts` | 145 |
 | `packages/store/test/driver-pragma.test.ts` | 72 |
@@ -4925,7 +4926,7 @@
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-events.test.ts` | 67 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 844 |
+| `packages/store/test/schema-migrations.test.ts` | 842 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |
@@ -5020,7 +5021,7 @@
 | `scripts/check-audit-exceptions.mjs` | 75 |
 | `scripts/check-bundle-budget.mjs` | 902 |
 | `scripts/check-bundle-budget.test.ts` | 1114 |
-| `scripts/check-ci-gate.mjs` | 252 |
+| `scripts/check-ci-gate.mjs` | 246 |
 | `scripts/check-ci-gate.test.ts` | 461 |
 | `scripts/check-cleanup-coverage.mjs` | 222 |
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
@@ -5043,7 +5044,7 @@
 | `scripts/check-dead-modules.mjs` | 348 |
 | `scripts/check-dead-modules.test.ts` | 44 |
 | `scripts/check-defused-thickness.mjs` | 159 |
-| `scripts/check-defused-thickness.test.ts` | 195 |
+| `scripts/check-defused-thickness.test.ts` | 196 |
 | `scripts/check-deps-integrity.mjs` | 208 |
 | `scripts/check-deps-integrity.test.ts` | 111 |
 | `scripts/check-dom-budget.mjs` | 310 |
@@ -5118,8 +5119,8 @@
 | `scripts/check-web-overlay-staged.test.ts` | 188 |
 | `scripts/check-web-overlay.mjs` | 312 |
 | `scripts/ci-defused-gates.mjs` | 216 |
-| `scripts/ci-defused-thickness.test.ts` | 154 |
-| `scripts/ci-defused.test.ts` | 1386 |
+| `scripts/ci-defused-thickness.test.ts` | 156 |
+| `scripts/ci-defused.test.ts` | 1387 |
 | `scripts/ci-red-ledger.mjs` | 181 |
 | `scripts/ci-red-ledger.test.ts` | 387 |
 | `scripts/ci-status.mjs` | 238 |
@@ -5176,7 +5177,7 @@
 | `scripts/export-news-items.test.mjs` | 109 |
 | `scripts/exportDramaSnapshots.ts` | 108 |
 | `scripts/file-freeze-guard.test.ts` | 41 |
-| `scripts/file-line-ratchet-baseline.json` | 297 |
+| `scripts/file-line-ratchet-baseline.json` | 285 |
 | `scripts/fix-edge-runtime.mjs` | 73 |
 | `scripts/fix-line-endings.mjs` | 60 |
 | `scripts/fix-mock-hygiene.mjs` | 218 |
@@ -5191,15 +5192,15 @@
 | `scripts/fixtures/isr-live-corpus/marketplace-detail.html` | 11 |
 | `scripts/fixtures/isr-live-corpus/site-detail.html` | 11 |
 | `scripts/fixtures/isr-live-corpus/tag.html` | 11 |
-| `scripts/fixtures/pseudo-guard-ratchet.json` | 7 |
+| `scripts/fixtures/pseudo-guard-ratchet.json` | 26 |
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/flaky-summary.mjs` | 111 |
 | `scripts/flaky-summary.test.ts` | 97 |
 | `scripts/gates.json` | 432 |
-| `scripts/gen-docs-index.mjs` | 505 |
+| `scripts/gen-docs-index.mjs` | 506 |
 | `scripts/gen-docs-index.test.ts` | 81 |
-| `scripts/gen-docs-metrics.mjs` | 322 |
+| `scripts/gen-docs-metrics.mjs` | 327 |
 | `scripts/gen-docs-metrics.test.ts` | 117 |
 | `scripts/gen-file-index.mjs` | 139 |
 | `scripts/gen-hub-route-policy.mjs` | 150 |
@@ -5228,7 +5229,7 @@
 | `scripts/junit-summary.test.ts` | 207 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
-| `scripts/lib/ci-defused.mjs` | 954 |
+| `scripts/lib/ci-defused.mjs` | 969 |
 | `scripts/lib/ci-red-ledger.mjs` | 292 |
 | `scripts/lib/ci-workflow.mjs` | 193 |
 | `scripts/lib/ci-workflow.test.ts` | 195 |
@@ -5271,7 +5272,7 @@
 | `scripts/lychee-weekly-report.test.ts` | 343 |
 | `scripts/migrate-rollback.mts` | 51 |
 | `scripts/no-explicit-any-baseline.json` | 138 |
-| `scripts/no-raw-palette-baseline.json` | 286 |
+| `scripts/no-raw-palette-baseline.json` | 285 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/ops-release-probe.test.ts` | 89 |
 | `scripts/page-payload-budget.json` | 10 |

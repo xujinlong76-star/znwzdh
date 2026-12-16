@@ -742,6 +742,20 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     }
   });
 
+  it("未知的 16 位 hex 不因格式正确而获得历史豁免", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
+      const forged = "deadbeefcafebabe";
+      fresh.sqlite!.prepare("UPDATE _schema_migrations SET checksum = ? WHERE version = ?").run(forged, mig.version);
+      await expect(runVersionedMigrations(fresh, { migrations: [mig] })).rejects.toThrow(/checksum 不一致/);
+      const unchanged = (await getMigrationLedger(fresh)).find((r) => r.version === mig.version);
+      expect(unchanged?.checksum).toBe(forged);
+    } finally {
+      await fresh.close();
+    }
+  });
+
   it("逐版本事务：一版失败不回滚已成功版本（F1-9）", async () => {
     const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
     try {

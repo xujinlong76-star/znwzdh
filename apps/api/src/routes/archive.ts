@@ -22,6 +22,7 @@ const ARCHIVE_REUSE_WINDOW_MS = 24 * 60 * 60 * 1000
 const SYNTHETIC_ARCHIVE_MARKER = 'data-snapshot-origin="metadata"'
 
 /**
+/**
  * 匿名 GET/POST 响应字段白名单（2026-12-16 匿名面收口）。
  *
  * 以前响应用 `archive: enriched` + `...enriched` 全展开，仓储若新增内部列
@@ -42,9 +43,15 @@ function publicArchiveView(archive: ReturnType<typeof enrichArchiveForClient>) {
 }
 
 /**
- * archive 真实抓取的进程级出站预算（并发 2、120 次/分钟）。
+ * archive 真实抓取的进程级出站预算（并发 2、120 次/分钟，超限 429 不排队）。
  * 只计真实出站：24h 复用分支在 tryAcquire 之前返回，不消耗预算。
- * 拿不到额度直接 429 + 统一 quota 包络，不排队。
+ *
+ * 为什么需要：POST /api/sites/:id/archive 是公开端点，24h 复用只挡「真实抓取
+ * 成功」的快照；降级壳/超时/失败不缓存，匿名调用方可按 20 次/分钟反复触发
+ * 出站抓取并每次 INSERT 新行（无界增长）。路由级 rateLimit 只限请求数，
+ * 挡不住「每个请求都要出站」的放大；这里给真实出站一个并发 2、120 次/分钟的
+ * 进程级上限，超限直接 429（排队会把压力转成进程内存）。
+ */
  */
 export const archiveOutboundBudget = new OutboundBudget({
   maxConcurrent: 2,
@@ -183,6 +190,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
 
     // 尝试拉取远程轻量网页文本或使用高保真离线模板
     let bodyText = escapeHtml(site.description || "");
+    // 出站预算：拿不到额度直接 429 + 统一 quota 包络，不排队。
     if (!archiveOutboundBudget.tryAcquire(1)) {
       const quota = archiveOutboundBudget.quotaSnapshot();
       return sendRateLimited(reply, {

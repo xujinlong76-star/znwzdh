@@ -24,6 +24,8 @@ jobs:
             target_branch: test/ci-dns-deterministic-ssrf-fixtures-20261216
           - id: diy
             target_branch: fix/diy-e2e-run-phase1-upgrade-spec-20261216
+          - id: health
+            target_branch: fix/health-check-dns-and-abort-determinism-20261216
     steps:
       - name: Checkout target PR branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

@@ -37,7 +37,14 @@ beforeAll(async () => {
     auth: { enabled: false },
   });
   // 让巡检金丝雀不依赖 CI runner 的合成 DNS；待测目标仍是 127.0.0.1，必须被 SSRF guard 拒绝。
-  config.fetch.dnsResolver = { lookup: async () => [{ address: "8.8.8.8" }] };
+  config.fetch.dnsResolver = {
+    lookup: async (host: string) => {
+      if (host === "example.com") return [{ address: "8.8.8.8" }];
+      // 每个待测域名都确定解析到 loopback，并稍作异步延迟，让取消发生在首个抓取窗口内。
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return [{ address: "127.0.0.1" }];
+    },
+  };
   ctx = await createContext(config);
   app = await buildServer(ctx);
 });
@@ -165,7 +172,7 @@ describe("health_check 的停手边界", () => {
     // 不可达地址：抓取必失败但很快返回，靠站点数量而不是单次耗时铺开时间窗
     for (let i = 0; i < 40; i++) {
       await ctx.repo.createSite({
-        url: "http://127.0.0.1:9/abort-" + i,
+        url: "http://abort-" + i + ".test:9/abort-" + i,
         title: "顺延站点 " + i,
         categoryId: "hc-cat",
       });

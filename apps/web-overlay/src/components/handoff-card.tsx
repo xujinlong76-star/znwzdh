@@ -99,7 +99,7 @@ function itemIcon(item: HandoffItem) {
           src={item.cover}
           alt=""
           loading="lazy"
-          className="h-14 w-14 shrink-0 rounded-lg object-cover"
+          className="h-14 w-14 shrink-0 object-cover"
         />
       )
     }

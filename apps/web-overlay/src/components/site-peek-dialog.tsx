@@ -895,7 +895,7 @@ export function SitePeekDialog({
 
               {visualUrl && (
                 <div className="space-y-2 pt-1">
-                  <div className="relative rounded-lg overflow-hidden border border-border/60 aspect-video bg-muted/40 max-h-56 shadow-md">
+                  <div className="relative overflow-hidden border border-border/60 aspect-video bg-muted/40 max-h-56 shadow-md">
                     {/* 2026-11-06 深扫 F-6：visualUrl 来自服务端下发的 data.imageUrl（外部可控），
                         统一过 safeSrc 与 safeWindowOpen。 */}
                     <img src={safeSrc(visualUrl)} alt={`${item.title} 架构与数据流示意图`} className="w-full h-full object-cover" />
@@ -985,7 +985,7 @@ export function SitePeekDialog({
 
           {showIframe ? (
             previewSrc ? (
-            <div className="relative w-full h-80 rounded-xl border border-border/70 overflow-hidden bg-muted/20 shadow-inner">
+            <div className="relative w-full h-80 border border-border/70 overflow-hidden bg-muted/20 shadow-inner">
               {/* 安全说明：故意不给 allow-same-origin —— 它和 allow-scripts 同时出现时，
                   被嵌入页面可以自我解除沙箱并顺着同源访问本站（XSS）。代价是少数
                   依赖同源存储的站点预览不完整，但预览本就不该有这种权限。 */}

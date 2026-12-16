@@ -715,7 +715,7 @@ export function SiteDetailView({
                 url={site.url}
                 icon={site.iconKey ?? undefined}
                 eager
-                className="w-full h-full object-contain rounded-xl"
+                className="w-full h-full object-contain"
               />
             </div>
             <div className="flex-1 min-w-0 space-y-3">
@@ -1548,7 +1548,7 @@ export function SiteDetailView({
                             title={s.title}
                             url={s.url}
                             icon={s.iconKey ?? undefined}
-                            className="w-full h-full object-contain rounded"
+                            className="w-full h-full object-contain"
                           />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -1651,7 +1651,7 @@ export function SiteDetailView({
                           title={s.title}
                           url={s.url}
                           icon={s.iconKey ?? undefined}
-                          className="w-full h-full object-contain rounded"
+                          className="w-full h-full object-contain"
                         />
                       </div>
                       <div className="min-w-0 flex-1">

@@ -57,7 +57,7 @@ function LaunchpadSquircleIcon({
     return (
       <div
         aria-hidden="true"
-        className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl transition-transform duration-200 group-hover/card:scale-[1.06]"
+        className="relative flex h-12 w-12 items-center justify-center overflow-hidden transition-transform duration-200 group-hover/card:scale-[1.06]"
       >
         <img
           src={thumbnail.src}
@@ -67,7 +67,7 @@ function LaunchpadSquircleIcon({
           loading="lazy"
           decoding="async"
           draggable={false}
-          className="h-full w-full rounded-xl object-contain"
+          className="h-full w-full object-contain"
           onError={() => setImgFailed(true)}
         />
       </div>
@@ -78,7 +78,7 @@ function LaunchpadSquircleIcon({
     return (
       <div
         aria-hidden="true"
-        className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl transition-transform duration-200 group-hover/card:scale-[1.06]"
+        className="relative flex h-12 w-12 items-center justify-center overflow-hidden transition-transform duration-200 group-hover/card:scale-[1.06]"
         style={{ background: gradient.cssGradient }}
       >
         <span
@@ -98,7 +98,7 @@ function LaunchpadSquircleIcon({
         url={item.href}
         icon={item.icon}
         useDefaultIcon={item.useDefaultIcon}
-        className="h-full w-full rounded-xl object-contain"
+        className="h-full w-full object-contain"
       />
     </div>
   )
@@ -300,7 +300,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
       quickLookBadge={
         effectiveCardElements.showQuickLookBadge ? (
           <div className="pointer-events-none absolute top-1.5 right-12 z-20 opacity-0 transition-opacity duration-[--duration-fast] peer-focus-visible:opacity-100 sm:group-hover/card:opacity-0">
-            <span className="inline-flex items-center gap-1 rounded-sm bg-primary px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary-foreground shadow-xs">
+            <span className="inline-flex items-center gap-1 bg-primary px-1.5 py-0.5 font-mono text-[10px] font-medium text-primary-foreground shadow-xs">
               <span>Space 速览</span>
               <span aria-hidden="true">·</span>
               <span>→ 操作</span>
@@ -317,7 +317,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
             url={item.href}
             icon={item.icon}
             useDefaultIcon={item.useDefaultIcon}
-            className="h-full w-full rounded-md object-contain"
+            className="h-full w-full object-contain"
           />
         </div>
 
@@ -333,7 +333,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
               <Pin className="h-3 w-3 shrink-0 fill-pinned text-pinned" />
             )}
             {item.liveMetrics?.githubStars && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm bg-pinned/10 px-1 py-0.2 font-mono text-[10px] font-medium text-pinned-foreground">
+              <span className="inline-flex shrink-0 items-center gap-0.5 bg-pinned/10 px-1 py-0.2 font-mono text-[10px] font-medium text-pinned-foreground">
                 <Star className="h-2.5 w-2.5 fill-pinned text-pinned" />
                 {(item.liveMetrics.githubStars / 1000).toFixed(0)}k
               </span>
@@ -352,7 +352,7 @@ function ListRowItemView({ controller }: { controller: SiteItemController }) {
 
           {/* 等宽域名胶囊 */}
           {hostname && !isEditingLayout && (
-            <span className="hidden max-w-[165px] shrink-0 items-center gap-1 truncate rounded-md border border-border/45 bg-muted/45 px-2 py-0.5 font-mono text-[11px] text-muted-foreground md:inline-flex">
+            <span className="hidden max-w-[165px] shrink-0 items-center gap-1 truncate border border-border/45 bg-muted/45 px-2 py-0.5 font-mono text-[11px] text-muted-foreground md:inline-flex">
               <Globe className="h-2.5 w-2.5 shrink-0 opacity-65" />
               <span className="truncate">{hostname}</span>
             </span>
@@ -540,7 +540,7 @@ function MinimalChipItemView({ controller }: { controller: SiteItemController })
             url={item.href}
             icon={item.icon}
             useDefaultIcon={item.useDefaultIcon}
-            className="h-full w-full rounded-sm object-contain"
+            className="h-full w-full object-contain"
           />
         </div>
         <SiteItemTitle
@@ -644,7 +644,7 @@ function DirectoryRowItemView({ controller }: { controller: SiteItemController }
             url={item.href}
             icon={item.icon}
             useDefaultIcon={item.useDefaultIcon}
-            className="h-full w-full rounded-xs object-contain"
+            className="h-full w-full object-contain"
           />
         </div>
         <div className="min-w-0 flex-1">
@@ -771,7 +771,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-10 -left-10 h-28 w-28 rounded-full opacity-[0.10] blur-2xl transition-opacity duration-300 group-hover/card:opacity-[0.20] dark:opacity-[0.16] dark:group-hover/card:opacity-[0.28]"
+        className="pointer-events-none absolute -top-10 -left-10 h-28 w-28 opacity-[0.10] blur-2xl transition-opacity duration-300 group-hover/card:opacity-[0.20] dark:opacity-[0.16] dark:group-hover/card:opacity-[0.28]"
         style={{ background: gradient.cssGradient }}
       />
 
@@ -783,7 +783,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
             url={item.href}
             icon={item.icon}
             useDefaultIcon={item.useDefaultIcon}
-            className="h-full w-full rounded-lg object-contain"
+            className="h-full w-full object-contain"
           />
           <NumberDialBadge digit={dialDigit} className="-right-1.5 -bottom-1.5 z-20" />
         </div>
@@ -792,7 +792,7 @@ function BentoTileItemView({ controller }: { controller: SiteItemController }) {
           {isEditingLayout ? (
             <div
               data-diy-inline-controls="bento"
-              className="flex items-center gap-0.5 rounded-lg border border-border/60 bg-background/95 p-0.5 shadow-2xs"
+              className="flex items-center gap-0.5 border border-border/60 bg-background/95 p-0.5 shadow-2xs"
             >
               {renderDragControls('h-6 w-6 rounded-md')}
               <Button
@@ -1001,12 +1001,12 @@ function GlassDockItemView({ controller }: { controller: SiteItemController }) {
           url={item.href}
           icon={item.icon}
           useDefaultIcon={item.useDefaultIcon}
-          className="h-full w-full rounded-xl object-contain"
+          className="h-full w-full object-contain"
         />
         {isPinnedInCategory && (
           <span
             title="当前分类已置顶"
-            className="absolute -top-1 -left-1 z-20 flex h-4 w-4 items-center justify-center rounded-full border border-pinned/40 bg-background shadow-xs"
+            className="absolute -top-1 -left-1 z-20 flex h-4 w-4 items-center justify-center border border-pinned/40 bg-background shadow-xs"
           >
             <Pin className="h-2.5 w-2.5 fill-pinned text-pinned" />
           </span>
@@ -1086,7 +1086,7 @@ function MagazineCardItemView({ controller }: { controller: SiteItemController }
                 url={item.href}
                 icon={item.icon}
                 useDefaultIcon={item.useDefaultIcon}
-                className="h-full w-full rounded-lg object-contain"
+                className="h-full w-full object-contain"
               />
             </div>
             <div className="min-w-0 flex-1">
@@ -1284,7 +1284,7 @@ function TerminalRowItemView({ controller }: { controller: SiteItemController })
             url={item.href}
             icon={item.icon}
             useDefaultIcon={item.useDefaultIcon}
-            className="h-full w-full rounded-xs object-contain"
+            className="h-full w-full object-contain"
           />
         </div>
         {/* 展示分层 Phase 2 新增样式：terminal 标题前加 ">_ " 前缀（旧的 › 字形保留）。 */}

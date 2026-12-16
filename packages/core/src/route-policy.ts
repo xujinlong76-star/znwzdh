@@ -102,6 +102,10 @@ export const PUBLIC_INSTANCE_WRITE_ROUTES: readonly { route: string; why: string
   { route: "POST /api/users/sync", why: "OAuth 登录同步 users 表；identityAllowed + 可选身份签名是本路由自己的闸门" },
   { route: "POST /api/sites/:id/archive", why: "按站点生成离线快照并落库；外部抓取走 guardedFetch（SSRF 守卫），20 次/分钟" },
   { route: "POST /api/sites/:id/reports", why: "站点纠错上报：访客无需登录即可举报信息错误/死链；只写 site_reports 复核队列、不改站点数据，限流 10 次/小时/IP，管理员复核后手动修正" },
+  { route: "POST /api/newsletter/subscribe", why: "快讯订阅入口天然匿名：只写 pending 并向本人发确认信，双重确认前不进发送名单，蜜罐+5 次/小时限流" },
+  { route: "POST /api/newsletter/confirm", why: "邮件确认链接的按钮提交：48 小时一次性令牌是本路由自己的闸门，无令牌不改状态" },
+  { route: "POST /api/newsletter/unsubscribe", why: "退订链接（含邮件一键退订）：退订令牌是本路由自己的闸门，无令牌不改状态" },
+  { route: "POST /api/newsletter/status", why: "订阅状态查询：须持确认/退订令牌，只读返回本人订阅状态" },
   { route: "POST /api/mcp", why: "开放模式执行进程级工具表（含写工具）；鉴权模式由 identityAllowed 先行 401，256KB / 60 次每分钟" },
 ];
 

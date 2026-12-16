@@ -1,7 +1,7 @@
 /**
  * NavHub 中枢服务（Fastify）——装配与横切关注点。
  *
- * 业务路由已按域拆分至 ./routes/*.ts（P1-3 拆分，OpenAPI 由 onRoute hook 同源收集，register 顺序即原路由顺序；现 70 个路由插件）。
+ * 业务路由已按域拆分至 ./routes/*.ts（P1-3 拆分，OpenAPI 由 onRoute hook 同源收集，register 顺序即原路由顺序；现 71 个路由插件）。
  * 本文件只保留：
  *   - Fastify 实例与横切插件装配（cors / rate-limit）
  *   - 指标采集 hook（数据与文本渲染在 ./metrics.ts）

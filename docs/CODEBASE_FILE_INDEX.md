@@ -472,7 +472,7 @@
 | `apps/api/test/enrich-fields.test.ts` | 123 |
 | `apps/api/test/enrich-selective-api.test.ts` | 263 |
 | `apps/api/test/error-contract.test.ts` | 395 |
-| `apps/api/test/error-envelope-coverage.test.ts` | 162 |
+| `apps/api/test/error-envelope-coverage.test.ts` | 164 |
 | `apps/api/test/errors-coverage.test.ts` | 72 |
 | `apps/api/test/event-replay-dedup.test.ts` | 251 |
 | `apps/api/test/export-integrity.test.ts` | 66 |
@@ -630,7 +630,7 @@
 | `apps/api/test/response-cache-headers.test.ts` | 261 |
 | `apps/api/test/response-contracts.test.ts` | 1510 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
-| `apps/api/test/route-policy.test.ts` | 519 |
+| `apps/api/test/route-policy.test.ts` | 523 |
 | `apps/api/test/route-scope-gate.test.ts` | 89 |
 | `apps/api/test/scene-generate-save-auth.test.ts` | 74 |
 | `apps/api/test/scene-generate.test.ts` | 75 |
@@ -4585,7 +4585,7 @@
 | `packages/core/src/rest-responses/taxonomy.ts` | 91 |
 | `packages/core/src/rest-responses/videos.ts` | 54 |
 | `packages/core/src/rest-responses/write-receipts.ts` | 200 |
-| `packages/core/src/route-policy.ts` | 208 |
+| `packages/core/src/route-policy.ts` | 212 |
 | `packages/core/src/search-eval.ts` | 141 |
 | `packages/core/src/search-limits.ts` | 9 |
 | `packages/core/src/semantic-clustering.ts` | 329 |

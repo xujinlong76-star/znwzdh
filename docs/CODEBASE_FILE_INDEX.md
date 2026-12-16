@@ -3362,7 +3362,7 @@
 | `apps/web-overlay/test/hub-cache-revalidate.test.ts` | 132 |
 | `apps/web-overlay/test/hub-cancel-propagation.test.ts` | 137 |
 | `apps/web-overlay/test/hub-csrf.test.ts` | 250 |
-| `apps/web-overlay/test/hub-identity-guard.test.ts` | 113 |
+| `apps/web-overlay/test/hub-identity-guard.test.ts` | 250 |
 | `apps/web-overlay/test/hub-identity-signature.test.ts` | 179 |
 | `apps/web-overlay/test/hub-internal-token.test.ts` | 139 |
 | `apps/web-overlay/test/hub-proxy.test.ts` | 329 |
@@ -4423,7 +4423,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `extension/README.md` | 14 |
-| `extension/background.js` | 6 |
+| `extension/background.js` | 10 |
 | `extension/manifest.json` | 12 |
 | `extension/newtab.html` | 32 |
 | `extension/newtab.js` | 45 |
@@ -4431,7 +4431,7 @@
 | `extension/options.js` | 22 |
 | `extension/popup.html` | 16 |
 | `extension/popup.js` | 35 |
-| `extension/shared.js` | 53 |
+| `extension/shared.js` | 63 |
 
 ## `packages/ai`
 

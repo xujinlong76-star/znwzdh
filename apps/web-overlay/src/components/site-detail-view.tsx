@@ -75,7 +75,7 @@ import { reportClick } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
-import { ALT_ATTRIBUTION_KEY, parseAltAttribution, resolveAltAttribution, type SiteDecision } from '@/lib/site-decision'
+import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { safeHref } from '@/lib/safe-url'
@@ -253,16 +253,8 @@ export function SiteDetailView({
   // 普通锚点走 SiteOutboundLink；两者同口径写本机最近访问 + 服务端点击事件）。
   const reportVisit = (id: string, title: string, href: string, icon?: string | null) => {
     recordOfflineVisit({ id, title, href, icon: icon ?? undefined })
-    // 来源归因（轮次20）：经平替直答/平替列表内链到达且未过期时记平替来源，
-    // 否则记详情页主出站；归因消费一次即清，防后续无关出站被误记。
-    let source = 'detail_main'
-    try {
-      const attr = parseAltAttribution(window.sessionStorage.getItem(ALT_ATTRIBUTION_KEY))
-      const resolved = resolveAltAttribution(attr, id, Date.now())
-      if (resolved) source = resolved
-      if (attr) window.sessionStorage.removeItem(ALT_ATTRIBUTION_KEY)
-    } catch { /* 存储不可用按主出站计 */ }
-    reportClick(id, getIdentity(), { source })
+    // 来源归因（轮次20）：平替内链到达记平替来源，否则 detail_main（消费一次）
+    reportClick(id, getIdentity(), { source: consumeAltAttributionSource(id) })
   }
   const router = useRouter()
   const favorites = useFavorites()
@@ -1267,8 +1259,7 @@ export function SiteDetailView({
                       <SiteOutboundLink
                         siteId={alt.targetSiteId ?? undefined}
                         href={safeHref(alt.targetUrl)}
-                        title={alt.targetTitle}
-                        context={{ source: 'detail_alt_list' }}
+                        title={alt.targetTitle} context={{ source: 'detail_alt_list' }}
                         rel={externalRel}
                         className="text-xs text-muted-foreground hover:text-primary font-mono truncate block mt-0.5"
                       >

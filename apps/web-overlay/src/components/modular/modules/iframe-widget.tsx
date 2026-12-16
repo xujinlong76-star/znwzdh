@@ -160,12 +160,12 @@ export function IframeWidget({ config }: IframeWidgetProps) {
                 href={safeHref(currentUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11px] border border-border/60 hover:bg-muted"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-2 text-[11px] border border-border/60 hover:bg-muted"
               >
                 <ExternalLink className="w-2.5 h-2.5" />
                 新标签打开
               </a>
-              <Button variant="ghost" size="sm" className="h-6 text-[11px]" onClick={() => reloadWith(currentUrl)}>
+              <Button variant="ghost" size="sm" className="min-h-11 text-[11px]" onClick={() => reloadWith(currentUrl)}>
                 <RefreshCw className="mr-1 w-2.5 h-2.5" />
                 再试一次
               </Button>

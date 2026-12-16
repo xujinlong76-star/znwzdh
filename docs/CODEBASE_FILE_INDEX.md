@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-16T08:59:01.624Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T09:17:32.875Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 637 | 634 | 3 |
+| `apps/api` | 639 | 636 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9640 | 3079 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11945** | **5277** | **6667** |
+| **合计** | **11947** | **5279** | **6667** |
 
 ## `根级文件`
 
@@ -664,9 +664,11 @@
 | `apps/api/test/security-audit-a-1213-auth.test.ts` | 325 |
 | `apps/api/test/security-audit-w2.test.ts` | 295 |
 | `apps/api/test/security-audit-w2b.test.ts` | 217 |
+| `apps/api/test/security-plugin-leak-1216.test.ts` | 122 |
 | `apps/api/test/security-readiness.test.ts` | 522 |
 | `apps/api/test/security-round3.test.ts` | 181 |
 | `apps/api/test/security-round4.test.ts` | 236 |
+| `apps/api/test/security-visibility-1216.test.ts` | 99 |
 | `apps/api/test/seed-bundle-retirement.test.ts` | 145 |
 | `apps/api/test/seed-collections-update.test.ts` | 213 |
 | `apps/api/test/seed-content.test.ts` | 90 |

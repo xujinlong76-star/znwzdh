@@ -5056,7 +5056,7 @@
 | `scripts/check-gates-registry.test.ts` | 204 |
 | `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
-| `scripts/check-generated-consistency.mjs` | 270 |
+| `scripts/check-generated-consistency.mjs` | 229 |
 | `scripts/check-governance.mjs` | 70 |
 | `scripts/check-health-coverage.mjs` | 344 |
 | `scripts/check-health-coverage.test.ts` | 268 |

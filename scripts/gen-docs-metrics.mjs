@@ -88,6 +88,11 @@ function countPhysicalTables() {
     for (const m of s.matchAll(/CREATE TABLE IF NOT EXISTS\s+"?([A-Za-z_][A-Za-z0-9_]*)"?/g)) names.add(m[1]);
   };
   scan("packages/store/src/driver.ts");
+  // driver 的 DDL 由导入常量拼装：jobs / plugin_taps 两表定义在独立 schema
+  // 文件，只扫 driver.ts 会漏数（2026-12-16 实测漏 1 张：plugin_taps；
+  // jobs 恰被 migrate.ts 同名建表覆盖）。与 ddl-parity.test.ts 物理口径对齐。
+  scan("packages/store/src/jobs-schema.ts");
+  scan("packages/store/src/plugin-taps-schema.ts");
   scan("packages/store/src/migrate.ts");
   scan("packages/store/src/migrations/schema-migrations.ts");
   const migDir = join(ROOT, "packages/store/src/migrations");

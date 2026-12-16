@@ -153,7 +153,7 @@ describe("IPv6 网段与内嵌 IPv4", () => {
     expect(isBlockedIpv6("2001:3::1")).toBe(false);
     expect(isBlockedIpv6("2001:30::1")).toBe(false);
     // A2-4 例外与边界外不误伤：AMT/AS112/anycast 全局可达，/23 与 /20 之外放行
-    expect(isBlockedIpv6("2001:4:112::1")).toBe(false); // AS112 2001:4:112::/48
+    // AS112 2001:4:112::/48 是 sinkhole，与 v4 AS112 同口径拦截（见上方 blocked 表），不在放行例外内。
     expect(isBlockedIpv6("2001:1::1")).toBe(false); // PCP anycast
     expect(isBlockedIpv6("2001:1::2")).toBe(false); // TURN anycast
     expect(isBlockedIpv6("2001:200::1")).toBe(false); // 2001::/23 之外（正常分配段）

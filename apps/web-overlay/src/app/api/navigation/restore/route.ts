@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
       // DS-04：文件恢复只覆盖 navigation.json，不碰数据库。库内导航仍是旧状态，
       // 下一次前端保存才会以文件为准覆盖库——调用方据此提示用户保存一次。
       return NextResponse.json({
-        ...(defaultData as Record<string, unknown>),
+        ...(defaultData as unknown as Record<string, unknown>),
         dbSyncNote: "navigation.json 已恢复为默认文件；库内导航尚未同步，请在前端保存一次导航以完成同步。",
       })
     } catch (fileError) {

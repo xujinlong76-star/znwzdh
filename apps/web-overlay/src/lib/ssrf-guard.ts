@@ -253,7 +253,7 @@ export function isBlockedIp(ip: string): boolean {
   if (b[0] === 0x00 && b[1] === 0x64 && b[2] === 0xff && b[3] === 0x9b && b[4] === 0x00 && b[5] === 0x01) return true
   // AS112 anycast/sinkhole 特殊用途前缀（IPv6）。
   if (b[0] === 0x26 && b[1] === 0x20 && b[2] === 0x00 && b[3] === 0x4f && b[4] === 0x80 && b[5] === 0x00) return true
-  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x04 && b[4] === 0x01 && b[5] === 0x12) return true
+  if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x00 && b[3] === 0x04 && b[4] === 0x01 && b[5] === 0x12) return true // 2001:4:112::/48 AS112 sinkhole（与 v4 AS112 同口径拦）
   if (b[0] === 0x20 && b[1] === 0x02) return true                      // 6to4 2002::/16
   if (isSpecialIpv6Bytes(b)) return true                              // 5f00/16、3fff/20、2001::/23（A2-4）
   if (b[0] === 0x20 && b[1] === 0x01 && b[2] === 0x0d && b[3] === 0xb8) return true // 2001:db8::/32

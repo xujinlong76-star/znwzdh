@@ -100,36 +100,59 @@ test.describe('AC-3.1b · 降级横幅与整包数据一致性（#603 之后）'
     await revalidateWebCache(req);
   }
 
-  /** 读中枢整包真值：navigationItems 为空数组（或读不到）即「整包空」。 */
+  /**
+   * 读中枢整包真值：「整包空」按站点层判（2026-12-16 AC-3.1b）——分类壳还在、
+   * 站点全空同样是空（产品 hasNavSites 与渲染 countCategorySites 同口径）。
+   * 只判 navigationItems.length 会把壳态误判为实时，横幅等价关系随之错位。
+   */
   async function readNavDoc(
     req: import('@playwright/test').APIRequestContext,
-  ): Promise<{ items: Array<Record<string, unknown>> }> {
+  ): Promise<{ items: Array<Record<string, unknown>>; totalSites: number }> {
     const apiPort = Number(process.env.NAVHUB_API_PORT || 8787);
     const res = await req.get(
       `http://127.0.0.1:${apiPort}/api/storage?path=${encodeURIComponent('src/navsphere/content/navigation.json')}`,
     );
-    if (!res.ok()) return { items: [] };
+    if (!res.ok()) return { items: [], totalSites: 0 };
     const data = await res.json().catch(() => null);
     const items = (data as { navigationItems?: unknown } | null)?.navigationItems;
-    return { items: Array.isArray(items) ? (items as Array<Record<string, unknown>>) : [] };
+    const list = Array.isArray(items) ? (items as Array<Record<string, unknown>>) : [];
+    const countItems = (v: unknown): number =>
+      Array.isArray((v as { items?: unknown } | null)?.items)
+        ? (v as { items: unknown[] }).items.length
+        : 0;
+    const totalSites = list.reduce(
+      (sum, cat) =>
+        sum +
+        countItems(cat) +
+        (Array.isArray(cat.subCategories)
+          ? (cat.subCategories as unknown[]).reduce((s, sub) => s + countItems(sub), 0)
+          : 0),
+      0,
+    );
+    return { items: list, totalSites };
   }
 
-  /** 整包里第一个活数据的标题（首站优先，否则首分类）：用于证明首页渲染的是活数据而非基线。 */
+  /** 整包里第一个活站点的标题（只取有站分类的站点名，不取分类/子分类名）。 */
   async function firstLiveTitle(req: import('@playwright/test').APIRequestContext): Promise<string | null> {
     const { items } = await readNavDoc(req);
+    const titleOf = (v: unknown): string | null => {
+      const arr = (v as { items?: unknown } | null)?.items;
+      if (!Array.isArray(arr)) return null;
+      for (const el of arr) {
+        const t = (el as { title?: unknown } | null)?.title;
+        if (typeof t === 'string' && t) return t;
+      }
+      return null;
+    };
     for (const cat of items) {
-      // 先找分类下的站点标题（不假定站点数组的字段名：任意数组字段里带 title 的对象）
-      for (const v of Object.values(cat)) {
-        if (Array.isArray(v)) {
-          for (const el of v) {
-            if (el && typeof el === 'object' && typeof (el as { title?: unknown }).title === 'string') {
-              const t = (el as { title: string }).title;
-              if (t) return t;
-            }
-          }
+      const direct = titleOf(cat);
+      if (direct) return direct;
+      if (Array.isArray(cat.subCategories)) {
+        for (const sub of cat.subCategories as unknown[]) {
+          const t = titleOf(sub);
+          if (t) return t;
         }
       }
-      if (typeof cat.title === 'string' && cat.title) return cat.title;
     }
     return null;
   }
@@ -176,21 +199,21 @@ test.describe('AC-3.1b · 降级横幅与整包数据一致性（#603 之后）'
     await expect
       .poll(
         async () => {
-          const { items } = await readNavDoc(stubReq).catch(() => ({ items: [] }));
-          const docEmpty = items.length === 0;
+          const { totalSites } = await readNavDoc(stubReq).catch(() => ({ items: [], totalSites: 0 }));
+          const docEmpty = totalSites === 0;
           if ((await banner.isVisible().catch(() => false)) === docEmpty) return true;
           await writeDegradedStub(stubReq).catch(() => {});
           await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
-          const { items: items2 } = await readNavDoc(stubReq).catch(() => ({ items: [] }));
-          return (await banner.isVisible().catch(() => false)) === (items2.length === 0);
+          const { totalSites: sites2 } = await readNavDoc(stubReq).catch(() => ({ items: [], totalSites: 0 }));
+          return (await banner.isVisible().catch(() => false)) === (sites2 === 0);
         },
         { timeout: 120_000, intervals: [2_000] },
       )
       .toBe(true);
 
     // 结算时刻的真值（轮询已保证页面与真值一致，此处只读一次定分支）
-    const { items } = await readNavDoc(stubReq);
-    const docEmpty = items.length === 0;
+    const { totalSites } = await readNavDoc(stubReq);
+    const docEmpty = totalSites === 0;
 
     if (docEmpty) {
       // 整包空分支：横幅必须出现，旧位置断言原样保留

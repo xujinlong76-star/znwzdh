@@ -81,12 +81,6 @@ if (cancelInProgress !== "false") {
 }
 
 
-const cancelInProgress = source.match(/^\s*cancel-in-progress:\s*(true|false)\s*$/m)?.[1];
-if (cancelInProgress !== "false") {
-  problems.push("CI concurrency 必须为 cancel-in-progress: false：自动取消会遗留 always() 汇总 job 并占用并发槽");
-}
-
-
 if (!ciPassedBlock) {
   console.error("❌ 找不到 ci-passed 作业：分支保护将失去唯一必经项");
   process.exit(1);

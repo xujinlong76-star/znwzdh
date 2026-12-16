@@ -184,9 +184,12 @@ describe('P2-13 类型筛选器：网站包与其它 kind 都在', () => {
   })
 
   it('类型本身仍保留在契约与 KIND_LABELS 里（只做隐藏，不删类型）', () => {
+    // 深测 1217：标签表收敛到 marketplace-filters 与 title 共用，板面只引用；
+    // 断言按新行为改写——类型与标签仍在，只是落点从板面移到契约文件。
     const src = overlayFile('src/components/plugin-market-board.tsx')
-    expect(src).toContain("'site-pack': '网站包'")
+    expect(src).toContain('MARKETPLACE_KIND_LABELS')
     const filters = overlayFile('src/lib/plugins/marketplace-filters.ts')
+    expect(filters).toContain("'site-pack': '网站包'")
     expect(filters).toContain("'site-pack'")
   })
 })

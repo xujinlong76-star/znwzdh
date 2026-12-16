@@ -9,6 +9,24 @@
 export const MARKET_LIST_PAGE_SIZE = 100
 export const MARKET_SSR_LIMIT = 120
 
+/**
+ * 筛选视图（kind/q/非默认 sort/星标）的 SSR 种子上限：只种首屏一页。
+ *
+ * 深测 1217 公网实测：?kind=workspace-preset / ?sort=popular / ?sort=rating
+ * 冷缓存时按默认视图口径一次取 100 条（响应含非 site-pack 的 manifest，
+ * 体积大），中枢慢于 hubGet 的 10s 超时 → initialItems=null → 页面只剩
+ * 骨架空壳、无空状态文案，用户看到空白页。筛选视图本就 noindex,follow，
+ * 不需要 120 条种子保详情内链；种 24 条（与客户端 PAGE_SIZE 同页大小）
+ * 把响应压到约四分之一，其余走既有「加载更多」客户端分页。
+ * 默认视图保持 120 不变（可索引页的内链口径）。
+ */
+export const MARKET_FILTERED_SEED_LIMIT = 24
+
+/** 按视图选种子上限：筛选视图 24，默认视图 120。 */
+export function marketSeedLimitForView(hasFilter: boolean): number {
+  return hasFilter ? MARKET_FILTERED_SEED_LIMIT : MARKET_SSR_LIMIT
+}
+
 export type MarketSeedBlock = { offset: number; limit: number }
 
 /** 种子目标条数：total 与封顶取小，脏 total（负数/NaN）回退 0。 */

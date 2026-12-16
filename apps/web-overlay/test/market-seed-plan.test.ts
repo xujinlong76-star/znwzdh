@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   capMarketSeedItems,
+  MARKET_FILTERED_SEED_LIMIT,
+  marketSeedLimitForView,
   marketSeedWanted,
   planMarketSeedBlocks,
 } from "../src/lib/market-seed-plan";
@@ -48,6 +50,24 @@ describe("planMarketSeedBlocks", () => {
       { offset: 20, limit: 15 },
       { offset: 30, limit: 5 },
     ]);
+  });
+});
+
+describe("marketSeedLimitForView（深测 1217：筛选视图空壳）", () => {
+  // 公网实测：?kind=workspace-preset / ?sort=popular / ?sort=rating 冷缓存时
+  // SSR 按默认视图口径种 100 条（响应含非 site-pack 的 manifest，体积大），
+  // 中枢慢于 hubGet 10s 超时 → initialItems=null → 页面只剩骨架空壳。
+  // 筛选视图本就 noindex，不需要 120 条种子保内链；只种首屏一页（24），
+  // 其余走客户端「加载更多」。默认视图保持 120 不变（SEO 内链口径）。
+  it("筛选视图只种首屏一页，默认视图保持 120", () => {
+    expect(MARKET_FILTERED_SEED_LIMIT).toBe(24);
+    expect(marketSeedLimitForView(true)).toBe(24);
+    expect(marketSeedLimitForView(false)).toBe(120);
+  });
+  it("筛选视图第一块装满 24 后不再补块（total 更大也由客户端分页）", () => {
+    const limit = marketSeedLimitForView(true);
+    expect(planMarketSeedBlocks(limit, 77, limit, limit)).toEqual([]);
+    expect(capMarketSeedItems(Array.from({ length: 77 }, (_, i) => i), limit)).toHaveLength(24);
   });
 });
 

@@ -53,6 +53,7 @@ import { rankingMetric } from '@/lib/plugins/marketplace-rankings'
 import {
   COUNT_SORTS,
   DEFAULT_MARKETPLACE_SORT,
+  MARKETPLACE_KIND_LABELS,
   buildMarketplaceQuery,
   countSortDegenerateKind,
   parseMarketplaceFilters,
@@ -139,13 +140,9 @@ export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceS
   return 'all'
 }
 
-const KIND_LABELS: Record<string, string> = {
-  'site-pack': '网站包',
-  'workspace-preset': '工作台预设',
-  theme: '主题',
-  'search-pack': '搜索引擎包',
-  bundle: '组合包',
-}
+// kind 标签与页面 title 共用 marketplace-filters 的同一份（深测 1217 收敛，
+// 此前板面自带一份、title 直接拼原始 slug）。
+const KIND_LABELS: Record<string, string> = MARKETPLACE_KIND_LABELS
 
 // 热门标签：种子目录真实存在的标签（R2A-2）。旧 7 枚是写死文案，在种子里
 // 根本不存在，点开全部返回 0；现每枚都命中真实插件，点击走 q='#tag' 的真实标签查询（R2A-1）。
@@ -159,6 +156,12 @@ interface PluginMarketBoardProps {
   /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框，禁用 JS
    * 也能看到当前筛选；同时是非受控输入的 defaultValue，避免水合前后不一致 */
   initialQ?: string
+  /** 服务端从地址栏解析出的初始类型/排序/星标：SSR 首帧下拉选中态即与
+   * URL 一致（深测 1217：此前 SSR 恒 selected="" / "trending"，直链首帧
+   * 与实际过滤结果不一致）；挂载后 syncFromUrl 仍按地址栏校准。 */
+  initialKind?: string
+  initialSort?: MarketplaceSort
+  initialStarred?: boolean
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: HubPluginItem[] | null
   initialRankings: {
@@ -184,6 +187,9 @@ export function PluginMarketBoard({
   initialFeatured,
   initialRankings,
   initialQ = '',
+  initialKind = '',
+  initialSort = DEFAULT_MARKETPLACE_SORT,
+  initialStarred = false,
 }: PluginMarketBoardProps) {
   const router = useRouter()
   const identity = useMemo(() => getIdentity(), [])
@@ -201,11 +207,11 @@ export function PluginMarketBoard({
   // （2026-12-12 实测 77 个一页全出无分页）。筛选变化时在 load 入口重置。
   const [visibleCount, setVisibleCount] = useState(24)
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
-  const [kind, setKind] = useState('')
-  const [sort, setSort] = useState<MarketplaceSort>(DEFAULT_MARKETPLACE_SORT)
+  const [kind, setKind] = useState(initialKind)
+  const [sort, setSort] = useState<MarketplaceSort>(initialSort)
   // 星标筛选（F-2）：只看调用方已星标的插件，走 /api/plugins?starred=true，
   // 与地址栏 ?starred=1 双向同步；无身份时服务端返回空页，不退回全量。
-  const [starredOnly, setStarredOnly] = useState(false)
+  const [starredOnly, setStarredOnly] = useState(initialStarred)
   const [qInput, setQInput] = useState(initialQ)
   // 搜索框是非受控输入（defaultValue + ref）：受控输入在水合时会把水合前
   // 用户已敲进框里的文字按 state（''）抹掉，回车也因处理器尚未挂载而丢失，
@@ -459,6 +465,11 @@ export function PluginMarketBoard({
   }, [])
 
   const hasFilter = Boolean(q || kind || starredOnly)
+  // 空态口径含非默认排序（深测 1217）：?sort=popular 真 0 条时旧文案说
+  // 「市场还空着——发布第一个插件」，与事实不符；纯排序视图也要给
+  // 「没有匹配 + 清除筛选」出口。hasFilter 本身不扩——它还管榜单显隐与
+  // 排序退化注明，扩了会连带改那两处口径。
+  const hasFilterOrSort = hasFilter || sort !== DEFAULT_MARKETPLACE_SORT
 
   // 计数型排序退化判定：只说当前列表里该排序自己的键——:3001 实测安装 2 次、星标 2 次、
   // 只有评价为 0，旧文案「安装量、星标与评价均为 0」在筛选视图里是假话；
@@ -996,7 +1007,7 @@ export function PluginMarketBoard({
               <p className="text-sm text-muted-foreground">
                 {starredOnly && list.items.length === 0
                   ? '你还没有星标任何插件'
-                  : hasFilter
+                  : hasFilterOrSort
                     ? '没有匹配的插件，换个筛选条件试试'
                     : '市场还空着——发布第一个插件，分享你的网址收藏或工作台布局'}
               </p>
@@ -1038,7 +1049,7 @@ export function PluginMarketBoard({
                 </>
               )}
               <div className="flex items-center justify-center gap-2">
-                {hasFilter && !starredOnly && (
+                {hasFilterOrSort && !starredOnly && (
                   <Button
                     size="sm"
                     variant="outline"

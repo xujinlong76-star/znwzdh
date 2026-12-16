@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-16T10:40:46.899Z（--check 比对时忽略本行）
+> 生成时间：2026-12-16T10:46:35.199Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -16,7 +16,7 @@
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 637 | 634 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
-| `apps/web` | 12 | 12 | 0 |
+| `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9640 | 3079 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
@@ -30,7 +30,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 378 | 377 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11938** | **5270** | **6667** |
+| **合计** | **11948** | **5280** | **6667** |
 
 ## `根级文件`
 
@@ -776,9 +776,19 @@
 | `apps/web/src/app/videos/page.tsx` | 114 |
 | `apps/web/src/components/navigation-content.tsx` | 2638 |
 | `apps/web/src/components/search-bar.tsx` | 586 |
+| `apps/web/src/lib/arithmetic.ts` | 133 |
+| `apps/web/src/lib/client-vector-search.ts` | 224 |
 | `apps/web/src/lib/github.ts` | 564 |
 | `apps/web/src/lib/plugins/plugin-manifest.ts` | 1476 |
 | `apps/web/src/lib/storage-adapter.ts` | 669 |
+| `apps/web/src/lib/wayback-resolver.ts` | 150 |
+| `apps/web/test/favorites-triage.test.ts` | 410 |
+| `apps/web/test/home-flight-shard.test.ts` | 208 |
+| `apps/web/test/html-metadata-context.test.ts` | 41 |
+| `apps/web/test/me-data-prune-events-profile-copy.test.ts` | 78 |
+| `apps/web/test/navhub-api-barrel-zero.test.ts` | 39 |
+| `apps/web/test/navigation-home-api.test.ts` | 243 |
+| `apps/web/test/starter-preset-packs.test.ts` | 489 |
 
 ## `apps/web-overlay`
 

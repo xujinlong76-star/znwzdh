@@ -57,6 +57,10 @@ export const EVENT_KINDS = [
   // 场景工作流漏斗（2026-12-16 战略落地）：启动=分母、步骤完成/出站/收藏=分子，
   // 有效工具发现次数 ETD = scene_outbound + scene_favorite（7 天按身份去重，见 sceneEventSummary）
   "scene_start", "scene_step_done", "scene_outbound", "scene_favorite",
+  // AI 找站漏斗（2026-12-16 战略轮次9）：ai_find_query=分母（outcome 记成败、
+  // code 记 mode ai/local/none，不带查询原文）；分子复用 click + source=ai_find 归因，
+  // 不另设出站 kind，避免与 visit_count 联动重复计数。
+  "ai_find_query",
 ] as const;
 
 /** outcome 词表（有界）：每条分支的成败，与各 kind 组合后仍能一笔画出漏斗 */
@@ -92,7 +96,7 @@ export const TelemetryEventBody = z.object({
    * 点击来源：搜索结果与 AI 回复里的引用是两种不同的行为。
    * 没有这个字段，「引用点击率」的分子与普通站点点击混在一起，永远算不出来。
    */
-  source: z.enum(["search", "copilot_citation"]).optional(),
+  source: z.enum(["search", "copilot_citation", "ai_find"]).optional(),
   /** 业务分支结果（vault_* 必带；其余 kind 可选） */
   outcome: z.enum(EVENT_OUTCOMES).optional(),
   /** 原因码：conflict 的成因、HTTP 状态、失败类别。长度受限，不是内容字段 */

@@ -72,6 +72,8 @@ export interface ClickReportContext {
   position?: number
   /** 页面停留秒数（由调用方在离开时补报时使用） */
   dwellSeconds?: number
+  /** 点击来源归因（与中枢 source 枚举一致）：AI 找站推荐卡片带 ai_find */
+  source?: 'search' | 'copilot_citation' | 'ai_find'
   /**
    * 幂等键：同一次用户动作的重试（含离线出箱重放）必须复用同一个值。
    * 不传则由 reportClick 生成；直接调用 buildClickEventBody 的调用方不传即不带，
@@ -83,6 +85,7 @@ export interface ClickReportContext {
 }
 
 const CLICK_CHANNELS = new Set(['exact', 'fts', 'pinyin', 'semantic', 'personal'])
+const CLICK_SOURCES = new Set(['search', 'copilot_citation', 'ai_find'])
 
 /** 与中枢 telemetry schema 同一形状约束，超界的键会被服务端整条拒收 */
 const CLICK_EVENT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
@@ -111,6 +114,7 @@ export function buildClickEventBody(
   const query = context?.query?.trim().slice(0, 200)
   if (query) body.query = query
   if (context?.channel && CLICK_CHANNELS.has(context.channel)) body.channel = context.channel
+  if (context?.source && CLICK_SOURCES.has(context.source)) body.source = context.source
   if (typeof context?.position === 'number' && Number.isFinite(context.position) && context.position >= 1) {
     body.position = Math.min(200, Math.floor(context.position))
   }

@@ -4317,6 +4317,7 @@
 | `docs/security/dependabot-upgrade-checklist.md` | 128 |
 | `docs/security/pr-security-gate.md` | 94 |
 | `docs/seo-keyword-research.md` | 150 |
+| `docs/seo/CANONICAL-DOMAIN-ARBITRATION-20261217.md` | 34 |
 | `docs/seo/ASK-ENTRY-SEO-PLAN-2026-11-30.md` | 115 |
 | `docs/seo/CURRENT.md` | 166 |
 | `docs/seo/FIRST-VISIT-TELEMETRY-SEO-VERIFY-2026-11-30.md` | 102 |

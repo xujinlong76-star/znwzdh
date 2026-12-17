@@ -32,9 +32,13 @@ function isDramaPoster(value: unknown): value is DramaPoster {
 }
 
 // 候选路径（按顺序试）：Next 服务端进程的 cwd 通常是应用目录
-// （apps/web-overlay）；测试与根目录启动时回退到仓库根相对路径。
+// （apps/web-overlay）；测试与根目录启动时回退到仓库根相对路径；
+// 生产 standalone 镜像 cwd=/app、public 拷到 apps/web/public
+// （docker/Dockerfile.web.slim），缺这一档时首张海报恒为 null、
+// 首页 SSR 无海报（2026-12-16 线上实测，守卫 home-drama-cinema-ssr）。
 const CANDIDATES = [
   join('public', 'drama-media.json'),
+  join('apps', 'web', 'public', 'drama-media.json'),
   join('apps', 'web-overlay', 'public', 'drama-media.json'),
 ]
 

@@ -1,11 +1,11 @@
 # znwzdh CodeQL 扫描配置
 #
-# 生效方式：本仓库目前没有自定义 CodeQL 工作流（.github/workflows/ 里只有
-# ci.yml、video-harvest.yml、video-health-sweep.yml），走的是 GitHub 默认
-# CodeQL 配置（Default setup）。GitHub 默认配置会读取本文件，对
-# paths-ignore / queries 做定制；若以后要完全掌控扫描（定时、自定义查询、
-# 多语言矩阵），再把 .github/workflows/codeql.yml（高级配置）加上，
-# 并在其中用 `with: config-file: .github/codeql/codeql-config.yml` 指回本文件。
+# 生效方式：当前仓库通过 .github/workflows/codeql.yml（Advanced setup）执行
+# CodeQL，workflow 显式使用本配置文件的 security-extended、paths-ignore 与
+# queries，并覆盖 push / pull_request / schedule / workflow_dispatch 事件。
+# 为避免 Advanced setup 与 GitHub CodeQL Default setup 重复扫描，必须在
+# Settings > Code security > CodeQL > Default setup 中确认 Default setup 已关闭。
+# 当前连接无法读取该仓库设置，因此这里不把 Default setup 的关闭状态写成既成事实。
 #
 # 原则：
 #   - apps/、packages/、extensions/ 源码保持 security-extended 严格扫描；

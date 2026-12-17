@@ -468,7 +468,8 @@ describe("点击来源面 source（战略轮次20平替归因）", () => {
     expect(buildClickEventBody("s1", { source: "detail_alt_answer" }).source).toBe("detail_alt_answer");
     expect(buildClickEventBody("s1", { source: "detail_main" }).source).toBe("detail_main");
     expect(buildClickEventBody("s1", { source: "detail_alt_list" }).source).toBe("detail_alt_list");
-    expect(buildClickEventBody("s1", { source: "evil" }).source).toBeUndefined();
+    // evil 模拟无类型调用方塞入的白名单外值：类型层已拒绝，运行时仍须丢弃
+    expect(buildClickEventBody("s1", { source: "evil" as ClickReportContext["source"] }).source).toBeUndefined();
     expect(buildClickEventBody("s1", {}).source).toBeUndefined();
   });
 });

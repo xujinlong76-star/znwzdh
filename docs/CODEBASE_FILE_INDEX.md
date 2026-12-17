@@ -21,16 +21,16 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 253 | 245 | 7 |
+| `docs` | 254 | 246 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 383 | 382 | 1 |
+| `scripts` | 386 | 385 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12002** | **5334** | **6667** |
+| **合计** | **12006** | **5338** | **6667** |
 
 ## `根级文件`
 
@@ -4350,6 +4350,7 @@
 | `docs/strategy/competitor-learning-ledger.md` | 327 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
 | `docs/strategy/seo-keyword-opportunities.md` | 66 |
+| `docs/strategy/seo-postdeploy-check-20261218.md` | 81 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
@@ -5346,6 +5347,7 @@
 | `scripts/lib/search-recall.test.ts` | 321 |
 | `scripts/lib/seo-audit.mjs` | 428 |
 | `scripts/lib/seo-audit.test.ts` | 352 |
+| `scripts/lib/seo-postdeploy-check.mjs` | 301 |
 | `scripts/lib/source-refs.mjs` | 461 |
 | `scripts/lib/test-impact.mjs` | 506 |
 | `scripts/lib/test-retry.mjs` | 86 |
@@ -5417,6 +5419,8 @@
 | `scripts/seo-audit.mjs` | 346 |
 | `scripts/seo-audit.test.ts` | 178 |
 | `scripts/seo-scale-bench.mts` | 133 |
+| `scripts/seo-postdeploy-check.mjs` | 217 |
+| `scripts/seo-postdeploy-check.test.mjs` | 133 |
 | `scripts/seo-short-descriptions.mjs` | 101 |
 | `scripts/source-refs.test.ts` | 69 |
 | `scripts/ssrf-consistency.test.mjs` | 87 |

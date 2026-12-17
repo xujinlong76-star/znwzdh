@@ -113,14 +113,16 @@ describe('P1 #10 触控目标：搜索与页脚', () => {
 
   it('footer：方案 C 3 列 12 核心 + 法务 3 链接与备案号链接触控尺寸', () => {
     const src = read('src/components/footer.tsx')
-    // 方案 C（2026-12-12）：18 链接精简为 3 列 × 4 = 12 个核心入口，
-    // 合并 main #621 后加法务一行 3 链（关于/隐私/条款）共 15，
-    // 每个链接 min-h-9(36px)，备案号 min-h-11(44px)——按新结构断言
+    // 方案 C（2026-12-12）：18 链接精简为 3 列核心入口，合并 main #621 后
+    // 加法务一行 3 链（关于/隐私/条款）。工具列第 5 条「更新日志」由
+    // 1cd890f07 补入，核心 4+4+5=13 + 法务 3 = 16 条。
+    // 机制断言：每条 Link 都带 min-h-9(36px) 触控目标，数量随结构增减不钉死；
+    // 备案号链 min-h-11(44px) 单独锁在下方。
     expect(src).toContain('aria-label="页脚导航"')
     expect(src).toContain('grid grid-cols-3')
     expect(count(src, '<ul')).toBe(4)
-    expect(count(src, 'min-h-9')).toBe(15)
-    expect(count(src, '<Link href=')).toBe(15)
+    expect(count(src, 'min-h-9')).toBe(count(src, '<Link href='))
+    expect(count(src, '<Link href=')).toBeGreaterThanOrEqual(12)
     expect(src).not.toContain('min-h-6')
     expect(src).toContain('https://beian.miit.gov.cn/')
   })
@@ -401,7 +403,10 @@ describe('P1 #10 触控目标：热榜页', () => {
     expect(count(src, 'min-h-11 text-xs sm:text-sm gap-1.5 rounded-lg')).toBe(3)
     expect(src).toContain('<DensityToggle className="border border-border/40" />')
     expect(src).not.toContain('h-8.5 w-8.5')
-    expect(src).toContain('inline-flex min-h-11 min-w-11 items-center justify-center p-1.5 rounded-md')
+    // 机制断言：新窗口直达钮用 pointer-coarse 触控档（视觉 32px、触屏 44px），
+    // 不钉旧「恒 44px」字面量——pointer-coarse:min-h-11/pointer-coarse:min-w-11
+    // 是全站惯例（navigation-content / filter-bar 同款），e2cc56f6e 重构后生效
+    expect(src).toContain('pointer-coarse:min-h-11 pointer-coarse:min-w-11')
     // UX #2：底部「站内详情」小字链已删（标题本身改为站内详情内链），
     // 其 'inline-flex min-h-11 items-center text-xs text-primary' 断言随之移除，不再是触屏目标。
   })

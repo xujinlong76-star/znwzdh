@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-16T17:30:47.829Z",
+  "generatedAt": "2026-12-17T09:58:40.166Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 225,
+    "docsMdDisk": 228,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -752,6 +752,12 @@
       "status": "historical"
     },
     {
+      "path": "content/分类存量治理-决策清单-1217.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "contracts/first-visit-navigation-telemetry-2026-11-30.md",
       "tracked": false,
       "source": "disk-extra",
@@ -915,6 +921,18 @@
     },
     {
       "path": "product/成品级验收清单-2026-12-08.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "product/收藏跨设备同步旅程缺口规格-2026-12-17.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "product/详情决策页旅程缺口审计-2026-12-17.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

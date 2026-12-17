@@ -30,7 +30,7 @@ pnpm --filter @navhub/api start:ts
 | `pnpm dev` | `node apps/api/src/main.ts` | 中枢开发模式（以仓库根为 CWD，与 dev-all/Docker 同一套相对路径口径） |
 | `pnpm dev:web` | `node scripts/run.mjs --filter navsphere dev` | 前端（:3000） |
 | `pnpm build` | `pnpm -r --filter "@navhub/*" build` | 全部包构建 |
-| `pnpm test` | `vitest run` | 通过 / 跳过数随代码演进变化，以实测输出为准（勿再引用固定数字）；测试文件由根 `vitest.config.ts` 的 include 收集（2026-11-11 实测：全新检出 416 个，`pnpm vendor:web` 生成 apps/web/test 镜像后 710 个）；其中 PG 跨方言套件 35 项未配 `NAVHUB_TEST_DATABASE_URL` 时 skip |
+| `pnpm test` | `vitest run` | 通过 / 跳过数随代码演进变化，以实测输出为准（勿再引用固定数字）；测试文件由根 `vitest.config.ts` 的 include 收集（2026-11-11 实测：全新检出 416 个，`pnpm vendor:web` 生成 apps/web/test 镜像后 710 个）；其中 PG 跨方言套件 52 项未配 `NAVHUB_TEST_DATABASE_URL` 时 skip |
 | `pnpm test:watch` | `vitest` | 监听模式 |
 | `pnpm typecheck` | `pnpm -r exec tsc --noEmit` | 全仓类型检查 |
 | `pnpm seed` | `node apps/api/src/seed-main.ts` | 播种（必须根目录 CWD；子包脚本 `pnpm --filter @navhub/api seed` 会写错库） |

@@ -64,7 +64,7 @@ curl -fsS http://127.0.0.1:8787/api/health
 | 覆盖层一致 | `node scripts/check-web-overlay.mjs` | apps/web 改了没同步回 overlay，镜像里会丢改动 |
 | 上游 ref 一致 | `node scripts/check-upstream-ref.mjs` | vendor / Dockerfile / UPSTREAM.md 三处声明不一致 |
 | 类型 | `pnpm typecheck` | 包层类型错误 |
-| 单测 | `pnpm test` | 通过 / 跳过数以实测输出为准（PG 跨方言套件 35 项未配置时跳过） |
+| 单测 | `pnpm test` | 通过 / 跳过数以实测输出为准（PG 跨方言套件 52 项未配置时跳过） |
 | 前端 lint | `pnpm lint` | 0 error（warning 不卡门禁，当前 269 条） |
 | 镜像可构建 | `docker build -f docker/Dockerfile.{api,web}` | CI 的 docker-smoke job 同款 |
 

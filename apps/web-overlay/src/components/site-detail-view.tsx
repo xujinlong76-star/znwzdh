@@ -427,9 +427,7 @@ export function SiteDetailView({
   // （relations 只覆盖人工/AI 标注过的站点，死链站点常常没有关系，此前是死链孤页）
   useEffect(() => {
     if (!id || !site) return
-    // 巡检已判 dead 档时同样拉平替回退：status 仍 active 不代表站还活着
-    // （轮次32 统一口径，见 isDetailDeadLink）。
-    if (site.status === 'active' && siteHealthState(site.health)?.state !== 'dead') {
+    if (site.status === 'active' && siteHealthState(site.health)?.state !== 'dead') { // 巡检 dead 档同样拉平替（轮次32）
       setAlternativesFallback([])
       return
     }
@@ -647,11 +645,7 @@ export function SiteDetailView({
   // 条目来源白名单（未知自由值如 navsphere 整行隐藏，见 lib/site-facets）
   const sourceLabel = siteSourceLabel(site.source)
 
-  const isDeadLink = isDetailDeadLink({
-    status: site.status,
-    healthState,
-    livePingReachable: livePing ? livePing.reachable : null,
-  })
+  const isDeadLink = isDetailDeadLink({ status: site.status, healthState, livePingReachable: livePing ? livePing.reachable : null })
   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
   // 用户看到的是收录时样子的页面，而不是站下线/改版后的最新快照。
   // 没有收录时间时回落到 `*`（最新快照）。

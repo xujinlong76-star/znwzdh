@@ -1302,19 +1302,6 @@
               ]
             },
             {
-              "id": "nav-d3913d1d3991",
-              "hubId": "nav-d3913d1d3991",
-              "title": "魔乐社区",
-              "href": "https://modelers.cn/",
-              "description": "天翼云的人工智能社区，提供模型托管与开发者交流",
-              "icon": "/brand-icons/modelers.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "智能体"
-              ]
-            },
-            {
               "id": "nav-990b500728d7",
               "hubId": "nav-990b500728d7",
               "title": "Eazo",
@@ -1959,18 +1946,6 @@
               "href": "https://www.yuankongai.com/",
               "description": "AI办公平台，AI 智能体与自动化工具，任务执行与流程编排",
               "icon": "/brand-icons/yuankongai.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "智能体"
-              ]
-            },
-            {
-              "id": "nav-65876bef87cf",
-              "hubId": "nav-65876bef87cf",
-              "title": "数眼智能AI",
-              "href": "https://shuyanai.com/",
-              "description": "企业数据模型服务平台，提供模型广场与 MaaS 接口服务",
               "enabled": true,
               "tags": [
                 "中文",
@@ -3582,18 +3557,6 @@
               ]
             },
             {
-              "id": "nav-521031c2fa9e",
-              "hubId": "nav-521031c2fa9e",
-              "title": "Vizard",
-              "href": "https://vizard.ai/",
-              "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
-              "icon": "/brand-icons/vizard.png",
-              "enabled": true,
-              "tags": [
-                "AI视频"
-              ]
-            },
-            {
               "id": "nav-d730b5e5b304",
               "hubId": "nav-d730b5e5b304",
               "title": "Pictory",
@@ -4199,18 +4162,6 @@
               "href": "https://www.avclabs.com/",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "icon": "/brand-icons/avclabs.png",
-              "enabled": true,
-              "tags": [
-                "AI视频"
-              ]
-            },
-            {
-              "id": "nav-c5334a2cf111",
-              "hubId": "nav-c5334a2cf111",
-              "title": "Colourlab.ai",
-              "href": "https://colourlab.ai/",
-              "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
-              "icon": "/brand-icons/colourlab.png",
               "enabled": true,
               "tags": [
                 "AI视频"
@@ -6880,6 +6831,32 @@
                 "中文",
                 "AI修图"
               ]
+            },
+            {
+              "id": "nav-745cd42db754",
+              "hubId": "nav-745cd42db754",
+              "title": "ClipDrop",
+              "href": "https://clipdrop.co/",
+              "description": "是AI绘画生成工具，输入文字描述即可产出插画与图片作品",
+              "icon": "/brand-icons/clipdrop-4.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "AI绘画"
+              ]
+            },
+            {
+              "id": "nav-585c65ba29d6",
+              "hubId": "nav-585c65ba29d6",
+              "title": "椒图AI",
+              "href": "https://www.jiaotuai.cn/",
+              "description": "中文 AI 修图工具，可一键修复老照片、提升画质与智能抠图",
+              "icon": "/brand-icons/jiaotuai.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "AI绘画"
+              ]
             }
           ]
         },
@@ -7144,19 +7121,6 @@
               "icon": "/brand-icons/diffus.png",
               "enabled": true,
               "tags": [
-                "AI绘画"
-              ]
-            },
-            {
-              "id": "nav-745cd42db754",
-              "hubId": "nav-745cd42db754",
-              "title": "ClipDrop",
-              "href": "https://clipdrop.co/",
-              "description": "是AI绘画生成工具，输入文字描述即可产出插画与图片作品",
-              "icon": "/brand-icons/clipdrop-4.png",
-              "enabled": true,
-              "tags": [
-                "开源",
                 "AI绘画"
               ]
             },
@@ -7432,19 +7396,6 @@
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
-                "AI绘画"
-              ]
-            },
-            {
-              "id": "nav-585c65ba29d6",
-              "hubId": "nav-585c65ba29d6",
-              "title": "椒图AI",
-              "href": "https://www.jiaotuai.cn/",
-              "description": "中文 AI 修图工具，可一键修复老照片、提升画质与智能抠图",
-              "icon": "/brand-icons/jiaotuai.png",
-              "enabled": true,
-              "tags": [
-                "中文",
                 "AI绘画"
               ]
             },
@@ -8331,19 +8282,6 @@
               ]
             },
             {
-              "id": "nav-7735a297e845",
-              "hubId": "nav-7735a297e845",
-              "title": "Keras",
-              "href": "https://keras.io/",
-              "description": "高层深度学习 API，可快速搭建与训练神经网络模型",
-              "icon": "/brand-icons/keras.png",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "模型平台"
-              ]
-            },
-            {
               "id": "nav-9c8e2bb01ff4",
               "hubId": "nav-9c8e2bb01ff4",
               "title": "Segment Anything（SAM）",
@@ -8707,19 +8645,6 @@
               ]
             },
             {
-              "id": "nav-bb5fde324b75",
-              "hubId": "nav-bb5fde324b75",
-              "title": "JAX",
-              "href": "https://docs.jax.dev/en/latest",
-              "description": "谷歌开源的机器学习框架，擅长高性能数值计算与自动微分",
-              "icon": "/brand-icons/docs-jax.png",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "模型平台"
-              ]
-            },
-            {
               "id": "nav-d3f5bd6bac98",
               "hubId": "nav-d3f5bd6bac98",
               "title": "无阶未来",
@@ -8829,6 +8754,31 @@
               "tags": [
                 "中文",
                 "模型平台"
+              ]
+            },
+            {
+              "id": "nav-d3913d1d3991",
+              "hubId": "nav-d3913d1d3991",
+              "title": "魔乐社区",
+              "href": "https://modelers.cn/",
+              "description": "天翼云的人工智能社区，提供模型托管与开发者交流",
+              "icon": "/brand-icons/modelers.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "智能体"
+              ]
+            },
+            {
+              "id": "nav-65876bef87cf",
+              "hubId": "nav-65876bef87cf",
+              "title": "数眼智能AI",
+              "href": "https://shuyanai.com/",
+              "description": "企业数据模型服务平台，提供模型广场与 MaaS 接口服务",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "智能体"
               ]
             }
           ]
@@ -9659,18 +9609,6 @@
               ]
             },
             {
-              "id": "nav-a62b5abd1874",
-              "hubId": "nav-a62b5abd1874",
-              "title": "Producer.ai",
-              "href": "https://www.flowmusic.app/",
-              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
-              "icon": "/brand-icons/flowmusic.png",
-              "enabled": true,
-              "tags": [
-                "AI语音"
-              ]
-            },
-            {
               "id": "nav-2a21e88e3cb8",
               "hubId": "nav-2a21e88e3cb8",
               "title": "Voicemod",
@@ -9836,18 +9774,6 @@
               ]
             },
             {
-              "id": "nav-10ca2922d044",
-              "hubId": "nav-10ca2922d044",
-              "title": "Sonauto",
-              "href": "https://treblo.com/",
-              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
-              "icon": "/brand-icons/treblo.png",
-              "enabled": true,
-              "tags": [
-                "AI语音"
-              ]
-            },
-            {
               "id": "nav-7ab2ceedf4f6",
               "hubId": "nav-7ab2ceedf4f6",
               "title": "Clipchamp AI旁白生成器",
@@ -9973,20 +9899,6 @@
               "enabled": true,
               "tags": [
                 "免费额度",
-                "AI语音"
-              ]
-            },
-            {
-              "id": "nav-355678dde8a6",
-              "hubId": "nav-355678dde8a6",
-              "title": "海绵音乐",
-              "href": "https://www.haimian.com/",
-              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
-              "icon": "/brand-icons/haimian.png",
-              "enabled": true,
-              "tags": [
-                "开源",
-                "中文",
                 "AI语音"
               ]
             },
@@ -10155,18 +10067,6 @@
               ]
             },
             {
-              "id": "nav-23b639bfc84e",
-              "hubId": "nav-23b639bfc84e",
-              "title": "Lemonaid",
-              "href": "https://www.lemonaide.ai/",
-              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
-              "icon": "/brand-icons/lemonaide.png",
-              "enabled": true,
-              "tags": [
-                "AI语音"
-              ]
-            },
-            {
               "id": "nav-9bb0e4397260",
               "hubId": "nav-9bb0e4397260",
               "title": "刺鸟配音",
@@ -10215,19 +10115,6 @@
               ]
             },
             {
-              "id": "nav-a419faec8826",
-              "hubId": "nav-a419faec8826",
-              "title": "MusicBuddy",
-              "href": "https://musicbuddy.ai/",
-              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
-              "icon": "/brand-icons/musicbuddy.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "AI语音"
-              ]
-            },
-            {
               "id": "nav-b9a7255d1ca4",
               "hubId": "nav-b9a7255d1ca4",
               "title": "OptimizerAI",
@@ -10250,18 +10137,6 @@
               "tags": [
                 "免费额度",
                 "中文",
-                "AI语音"
-              ]
-            },
-            {
-              "id": "nav-57d79f3a03c7",
-              "hubId": "nav-57d79f3a03c7",
-              "title": "miya.fm",
-              "href": "https://miya.fm/",
-              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
-              "icon": "/brand-icons/miya.png",
-              "enabled": true,
-              "tags": [
                 "AI语音"
               ]
             },
@@ -10315,6 +10190,108 @@
               "tags": [
                 "中文",
                 "AI语音"
+              ]
+            },
+            {
+              "id": "nav-4376b5d4c662",
+              "hubId": "nav-4376b5d4c662",
+              "title": "飞书妙记",
+              "href": "https://www.feishu.cn/product/minutes",
+              "description": "飞书内置的会议录音转写工具，会后自动生成逐字稿、AI 摘要与待办，并可一键转成任务",
+              "icon": "/brand-icons/feishu-2.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "会议转写"
+              ]
+            },
+            {
+              "id": "nav-aca342f4dfc5",
+              "hubId": "nav-aca342f4dfc5",
+              "title": "Otter.ai",
+              "href": "https://otter.ai/",
+              "description": "英文会议记录工具，实时转写与会议摘要",
+              "icon": "/brand-icons/otter.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "会议记录"
+              ]
+            },
+            {
+              "id": "nav-92167897db38",
+              "hubId": "nav-92167897db38",
+              "title": "Fireflies.ai",
+              "href": "https://fireflies.ai/",
+              "description": "自动加入 Zoom、Meet、Teams 会议录音转写并生成摘要与待办的 AI 会议助手",
+              "icon": "/brand-icons/fireflies.png",
+              "enabled": true,
+              "tags": [
+                "会议转写"
+              ]
+            },
+            {
+              "id": "nav-8d9c4526117c",
+              "hubId": "nav-8d9c4526117c",
+              "title": "通义听悟",
+              "href": "https://tingwu.aliyun.com/",
+              "description": "阿里云音视频转写与理解，会议记录与摘要生成",
+              "icon": "/brand-icons/tingwu-aliyun.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "转写"
+              ]
+            },
+            {
+              "id": "nav-a2a4364b5f3f",
+              "hubId": "nav-a2a4364b5f3f",
+              "title": "Noty.ai",
+              "href": "https://noty.ai/",
+              "description": "为 Google Meet、Zoom 与 Teams 提供自动转写、会议摘要和待办整理的",
+              "icon": "/brand-icons/noty.png",
+              "enabled": true,
+              "tags": [
+                "会议转写"
+              ]
+            },
+            {
+              "id": "nav-fb3415749d2d",
+              "hubId": "nav-fb3415749d2d",
+              "title": "秒听",
+              "href": "https://tinrec.com/",
+              "description": "AI 会议录音工具，录音后自动生成逐字稿、纪要与待办清单，桌面版可直接采集电脑系统声音",
+              "icon": "/brand-icons/tinrec.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "会议转写"
+              ]
+            },
+            {
+              "id": "nav-8912c3d0119e",
+              "hubId": "nav-8912c3d0119e",
+              "title": "麦耳会记",
+              "href": "https://work.duiopen.com/",
+              "description": "思必驰的 AI 会议助手，提供实时语音转文字、翻译与会议摘要，音文可在多端同步查看",
+              "icon": "/brand-icons/work-duiopen.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "会议转写"
+              ]
+            },
+            {
+              "id": "nav-d38386cf4b95",
+              "hubId": "nav-d38386cf4b95",
+              "title": "Briefly",
+              "href": "https://www.brieflyai.com/",
+              "description": "为 Google Meet 提供 AI 会议纪要的工具，自动生成摘要与待办",
+              "icon": "/brand-icons/brieflyai.png",
+              "enabled": true,
+              "tags": [
+                "会议转写"
               ]
             }
           ]
@@ -11452,6 +11429,30 @@
               "tags": [
                 "AI剪辑"
               ]
+            },
+            {
+              "id": "nav-521031c2fa9e",
+              "hubId": "nav-521031c2fa9e",
+              "title": "Vizard",
+              "href": "https://vizard.ai/",
+              "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
+              "icon": "/brand-icons/vizard.png",
+              "enabled": true,
+              "tags": [
+                "AI视频"
+              ]
+            },
+            {
+              "id": "nav-c5334a2cf111",
+              "hubId": "nav-c5334a2cf111",
+              "title": "Colourlab.ai",
+              "href": "https://colourlab.ai/",
+              "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
+              "icon": "/brand-icons/colourlab.png",
+              "enabled": true,
+              "tags": [
+                "AI视频"
+              ]
             }
           ]
         },
@@ -11727,6 +11728,81 @@
               "enabled": true,
               "tags": [
                 "AI音乐"
+              ]
+            },
+            {
+              "id": "nav-a62b5abd1874",
+              "hubId": "nav-a62b5abd1874",
+              "title": "Producer.ai",
+              "href": "https://www.flowmusic.app/",
+              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
+              "icon": "/brand-icons/flowmusic.png",
+              "enabled": true,
+              "tags": [
+                "AI语音"
+              ]
+            },
+            {
+              "id": "nav-10ca2922d044",
+              "hubId": "nav-10ca2922d044",
+              "title": "Sonauto",
+              "href": "https://treblo.com/",
+              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
+              "icon": "/brand-icons/treblo.png",
+              "enabled": true,
+              "tags": [
+                "AI语音"
+              ]
+            },
+            {
+              "id": "nav-355678dde8a6",
+              "hubId": "nav-355678dde8a6",
+              "title": "海绵音乐",
+              "href": "https://www.haimian.com/",
+              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
+              "icon": "/brand-icons/haimian.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "中文",
+                "AI语音"
+              ]
+            },
+            {
+              "id": "nav-23b639bfc84e",
+              "hubId": "nav-23b639bfc84e",
+              "title": "Lemonaid",
+              "href": "https://www.lemonaide.ai/",
+              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
+              "icon": "/brand-icons/lemonaide.png",
+              "enabled": true,
+              "tags": [
+                "AI语音"
+              ]
+            },
+            {
+              "id": "nav-a419faec8826",
+              "hubId": "nav-a419faec8826",
+              "title": "MusicBuddy",
+              "href": "https://musicbuddy.ai/",
+              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
+              "icon": "/brand-icons/musicbuddy.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "AI语音"
+              ]
+            },
+            {
+              "id": "nav-57d79f3a03c7",
+              "hubId": "nav-57d79f3a03c7",
+              "title": "miya.fm",
+              "href": "https://miya.fm/",
+              "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
+              "icon": "/brand-icons/miya.png",
+              "enabled": true,
+              "tags": [
+                "AI语音"
               ]
             }
           ]
@@ -12133,6 +12209,32 @@
               "tags": [
                 "开源",
                 "模型训练"
+              ]
+            },
+            {
+              "id": "nav-7735a297e845",
+              "hubId": "nav-7735a297e845",
+              "title": "Keras",
+              "href": "https://keras.io/",
+              "description": "高层深度学习 API，可快速搭建与训练神经网络模型",
+              "icon": "/brand-icons/keras.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "模型平台"
+              ]
+            },
+            {
+              "id": "nav-bb5fde324b75",
+              "hubId": "nav-bb5fde324b75",
+              "title": "JAX",
+              "href": "https://docs.jax.dev/en/latest",
+              "description": "谷歌开源的机器学习框架，擅长高性能数值计算与自动微分",
+              "icon": "/brand-icons/docs-jax.png",
+              "enabled": true,
+              "tags": [
+                "开源",
+                "模型平台"
               ]
             }
           ]
@@ -15322,6 +15424,133 @@
                 "中文",
                 "在线设计"
               ]
+            },
+            {
+              "id": "nav-cf9587f9c9de",
+              "hubId": "nav-cf9587f9c9de",
+              "title": "智绘设计",
+              "href": "https://zhihui.qq.com/iframeDemo",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/zhihui-qq.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-2f95a4d21998",
+              "hubId": "nav-2f95a4d21998",
+              "title": "羚珑",
+              "href": "https://ling.jd.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/ling-jd.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-a8e7b5ce71be",
+              "hubId": "nav-a8e7b5ce71be",
+              "title": "妙呀",
+              "href": "https://www.miaoyaai.cn/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/miaoyaai.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-40ffde4446ba",
+              "hubId": "nav-40ffde4446ba",
+              "title": "Vizcom",
+              "href": "https://vizcom.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/vizcom.png",
+              "enabled": true,
+              "tags": [
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-97d6c41dbaee",
+              "hubId": "nav-97d6c41dbaee",
+              "title": "Microsoft Designer",
+              "href": "https://designer.microsoft.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/designer-microsoft.png",
+              "enabled": true,
+              "tags": [
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-bab4377753dd",
+              "hubId": "nav-bab4377753dd",
+              "title": "易可图",
+              "href": "https://www.yiketu.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/yiketu.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-3a73c1a6ead6",
+              "hubId": "nav-3a73c1a6ead6",
+              "title": "美间AI",
+              "href": "https://www.meijian.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/meijian.png",
+              "enabled": true,
+              "tags": [
+                "中文",
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-3f93584646b1",
+              "hubId": "nav-3f93584646b1",
+              "title": "Pictographic",
+              "href": "https://pictographic.ai/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/pictographic.png",
+              "enabled": true,
+              "tags": [
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-9d29bab7399d",
+              "hubId": "nav-9d29bab7399d",
+              "title": "爱设计",
+              "href": "https://www.isheji.com/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/isheji.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "中文",
+                "社媒运营"
+              ]
+            },
+            {
+              "id": "nav-75033e74ddc2",
+              "hubId": "nav-75033e74ddc2",
+              "title": "Seede AI",
+              "href": "https://seede.ai/",
+              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
+              "icon": "/brand-icons/seede.png",
+              "enabled": true,
+              "tags": [
+                "社媒运营"
+              ]
             }
           ]
         },
@@ -16942,19 +17171,6 @@
           "enabled": true,
           "items": [
             {
-              "id": "nav-4376b5d4c662",
-              "hubId": "nav-4376b5d4c662",
-              "title": "飞书妙记",
-              "href": "https://www.feishu.cn/product/minutes",
-              "description": "飞书内置的会议录音转写工具，会后自动生成逐字稿、AI 摘要与待办，并可一键转成任务",
-              "icon": "/brand-icons/feishu-2.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "会议转写"
-              ]
-            },
-            {
               "id": "nav-9dab15bd26ff",
               "hubId": "nav-9dab15bd26ff",
               "title": "Zoom",
@@ -16965,19 +17181,6 @@
               "tags": [
                 "免费额度",
                 "视频会议"
-              ]
-            },
-            {
-              "id": "nav-aca342f4dfc5",
-              "hubId": "nav-aca342f4dfc5",
-              "title": "Otter.ai",
-              "href": "https://otter.ai/",
-              "description": "英文会议记录工具，实时转写与会议摘要",
-              "icon": "/brand-icons/otter.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "会议记录"
               ]
             },
             {
@@ -16995,32 +17198,6 @@
               ]
             },
             {
-              "id": "nav-92167897db38",
-              "hubId": "nav-92167897db38",
-              "title": "Fireflies.ai",
-              "href": "https://fireflies.ai/",
-              "description": "自动加入 Zoom、Meet、Teams 会议录音转写并生成摘要与待办的 AI 会议助手",
-              "icon": "/brand-icons/fireflies.png",
-              "enabled": true,
-              "tags": [
-                "会议转写"
-              ]
-            },
-            {
-              "id": "nav-8d9c4526117c",
-              "hubId": "nav-8d9c4526117c",
-              "title": "通义听悟",
-              "href": "https://tingwu.aliyun.com/",
-              "description": "阿里云音视频转写与理解，会议记录与摘要生成",
-              "icon": "/brand-icons/tingwu-aliyun.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "中文",
-                "转写"
-              ]
-            },
-            {
               "id": "nav-3d6e96a772f9",
               "hubId": "nav-3d6e96a772f9",
               "title": "讯飞会议",
@@ -17031,56 +17208,6 @@
               "tags": [
                 "免费使用",
                 "中文",
-                "会议转写"
-              ]
-            },
-            {
-              "id": "nav-a2a4364b5f3f",
-              "hubId": "nav-a2a4364b5f3f",
-              "title": "Noty.ai",
-              "href": "https://noty.ai/",
-              "description": "为 Google Meet、Zoom 与 Teams 提供自动转写、会议摘要和待办整理的",
-              "icon": "/brand-icons/noty.png",
-              "enabled": true,
-              "tags": [
-                "会议转写"
-              ]
-            },
-            {
-              "id": "nav-fb3415749d2d",
-              "hubId": "nav-fb3415749d2d",
-              "title": "秒听",
-              "href": "https://tinrec.com/",
-              "description": "AI 会议录音工具，录音后自动生成逐字稿、纪要与待办清单，桌面版可直接采集电脑系统声音",
-              "icon": "/brand-icons/tinrec.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "会议转写"
-              ]
-            },
-            {
-              "id": "nav-8912c3d0119e",
-              "hubId": "nav-8912c3d0119e",
-              "title": "麦耳会记",
-              "href": "https://work.duiopen.com/",
-              "description": "思必驰的 AI 会议助手，提供实时语音转文字、翻译与会议摘要，音文可在多端同步查看",
-              "icon": "/brand-icons/work-duiopen.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "会议转写"
-              ]
-            },
-            {
-              "id": "nav-d38386cf4b95",
-              "hubId": "nav-d38386cf4b95",
-              "title": "Briefly",
-              "href": "https://www.brieflyai.com/",
-              "description": "为 Google Meet 提供 AI 会议纪要的工具，自动生成摘要与待办",
-              "icon": "/brand-icons/brieflyai.png",
-              "enabled": true,
-              "tags": [
                 "会议转写"
               ]
             }
@@ -18510,6 +18637,33 @@
                 "官方",
                 "文献"
               ]
+            },
+            {
+              "id": "nav-bba13bc1c59d",
+              "hubId": "nav-bba13bc1c59d",
+              "title": "Wikipedia（维基百科）",
+              "href": "https://www.wikipedia.org/",
+              "description": "全球多语言在线百科，条目检索与知识查阅",
+              "icon": "/brand-icons/wikipedia-2.png",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "百科"
+              ]
+            },
+            {
+              "id": "nav-f8c966c919a4",
+              "hubId": "nav-f8c966c919a4",
+              "title": "维基百科",
+              "href": "https://zh.wikipedia.org",
+              "description": "自由的百科全书",
+              "icon": "https://zh.wikipedia.org/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "知识",
+                "百科"
+              ]
             }
           ]
         },
@@ -18586,19 +18740,6 @@
           "enabled": true,
           "items": [
             {
-              "id": "nav-bba13bc1c59d",
-              "hubId": "nav-bba13bc1c59d",
-              "title": "Wikipedia（维基百科）",
-              "href": "https://www.wikipedia.org/",
-              "description": "全球多语言在线百科，条目检索与知识查阅",
-              "icon": "/brand-icons/wikipedia-2.png",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "百科"
-              ]
-            },
-            {
               "id": "nav-2312b275a437",
               "hubId": "nav-2312b275a437",
               "title": "PubMed",
@@ -18637,20 +18778,6 @@
               "tags": [
                 "免费",
                 "学术搜索"
-              ]
-            },
-            {
-              "id": "nav-f8c966c919a4",
-              "hubId": "nav-f8c966c919a4",
-              "title": "维基百科",
-              "href": "https://zh.wikipedia.org",
-              "description": "自由的百科全书",
-              "icon": "https://zh.wikipedia.org/favicon.ico",
-              "enabled": true,
-              "tags": [
-                "免费",
-                "知识",
-                "百科"
               ]
             },
             {
@@ -20399,57 +20526,6 @@
           "enabled": true,
           "items": [
             {
-              "id": "nav-cf9587f9c9de",
-              "hubId": "nav-cf9587f9c9de",
-              "title": "智绘设计",
-              "href": "https://zhihui.qq.com/iframeDemo",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/zhihui-qq.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-2f95a4d21998",
-              "hubId": "nav-2f95a4d21998",
-              "title": "羚珑",
-              "href": "https://ling.jd.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/ling-jd.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-a8e7b5ce71be",
-              "hubId": "nav-a8e7b5ce71be",
-              "title": "妙呀",
-              "href": "https://www.miaoyaai.cn/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/miaoyaai.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-40ffde4446ba",
-              "hubId": "nav-40ffde4446ba",
-              "title": "Vizcom",
-              "href": "https://vizcom.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/vizcom.png",
-              "enabled": true,
-              "tags": [
-                "社媒运营"
-              ]
-            },
-            {
               "id": "nav-a3f5d2bc59d9",
               "hubId": "nav-a3f5d2bc59d9",
               "title": "Poly",
@@ -20458,44 +20534,6 @@
               "icon": "/brand-icons/poly.png",
               "enabled": true,
               "tags": [
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-97d6c41dbaee",
-              "hubId": "nav-97d6c41dbaee",
-              "title": "Microsoft Designer",
-              "href": "https://designer.microsoft.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/designer-microsoft.png",
-              "enabled": true,
-              "tags": [
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-bab4377753dd",
-              "hubId": "nav-bab4377753dd",
-              "title": "易可图",
-              "href": "https://www.yiketu.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/yiketu.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-3a73c1a6ead6",
-              "hubId": "nav-3a73c1a6ead6",
-              "title": "美间AI",
-              "href": "https://www.meijian.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/meijian.png",
-              "enabled": true,
-              "tags": [
-                "中文",
                 "社媒运营"
               ]
             },
@@ -20509,44 +20547,6 @@
               "enabled": true,
               "tags": [
                 "中文",
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-3f93584646b1",
-              "hubId": "nav-3f93584646b1",
-              "title": "Pictographic",
-              "href": "https://pictographic.ai/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/pictographic.png",
-              "enabled": true,
-              "tags": [
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-9d29bab7399d",
-              "hubId": "nav-9d29bab7399d",
-              "title": "爱设计",
-              "href": "https://www.isheji.com/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/isheji.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "中文",
-                "社媒运营"
-              ]
-            },
-            {
-              "id": "nav-75033e74ddc2",
-              "hubId": "nav-75033e74ddc2",
-              "title": "Seede AI",
-              "href": "https://seede.ai/",
-              "description": "提供智能设计生成能力，覆盖Logo、海报与社媒图片等场景",
-              "icon": "/brand-icons/seede.png",
-              "enabled": true,
-              "tags": [
                 "社媒运营"
               ]
             },
@@ -20587,28 +20587,6 @@
                 "免费额度",
                 "社媒运营"
               ]
-            }
-          ]
-        },
-        {
-          "id": "reg-monetization-and-mcn",
-          "title": "变现与 MCN",
-          "description": "内容平台变现、带货与达人对接",
-          "parentId": "reg-content-creation",
-          "enabled": true,
-          "items": [
-            {
-              "id": "nav-44dc45c20c08",
-              "hubId": "nav-44dc45c20c08",
-              "title": "月亮树AI选品",
-              "href": "https://chromewebstore.google.com/detail/%E6%9C%88%E4%BA%AE%E6%A0%91%E9%80%89%E5%93%81-%E5%A5%BD%E7%94%A8%E7%9A%84%E4%BA%9A%E9%A9%AC%E9%80%8A%E9%80%89%E5%93%81%E3%80%81%E4%BE%B5%E6%9D%83%E6%A3%80%E6%B5%8B%E5%92%8C%E5%85%B3%E9%94%AE%E8%AF%8D%E5%B7%A5%E5%85%B7/ocnaeglbfbbdklpjjjhcceeaoopdkfjk?hl=zh-CN",
-              "description": "面向亚马逊卖家的选品浏览器插件，含侵权检测与关键词工具",
-              "icon": "/brand-icons/chromewebstore-google.png",
-              "enabled": true,
-              "tags": [
-                "中文",
-                "自媒体运营"
-              ]
             },
             {
               "id": "nav-dfad072c8989",
@@ -20632,6 +20610,28 @@
               "enabled": true,
               "tags": [
                 "免费额度",
+                "自媒体运营"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reg-monetization-and-mcn",
+          "title": "变现与 MCN",
+          "description": "内容平台变现、带货与达人对接",
+          "parentId": "reg-content-creation",
+          "enabled": true,
+          "items": [
+            {
+              "id": "nav-44dc45c20c08",
+              "hubId": "nav-44dc45c20c08",
+              "title": "月亮树AI选品",
+              "href": "https://chromewebstore.google.com/detail/%E6%9C%88%E4%BA%AE%E6%A0%91%E9%80%89%E5%93%81-%E5%A5%BD%E7%94%A8%E7%9A%84%E4%BA%9A%E9%A9%AC%E9%80%8A%E9%80%89%E5%93%81%E3%80%81%E4%BE%B5%E6%9D%83%E6%A3%80%E6%B5%8B%E5%92%8C%E5%85%B3%E9%94%AE%E8%AF%8D%E5%B7%A5%E5%85%B7/ocnaeglbfbbdklpjjjhcceeaoopdkfjk?hl=zh-CN",
+              "description": "面向亚马逊卖家的选品浏览器插件，含侵权检测与关键词工具",
+              "icon": "/brand-icons/chromewebstore-google.png",
+              "enabled": true,
+              "tags": [
+                "中文",
                 "自媒体运营"
               ]
             },
@@ -20726,18 +20726,6 @@
               ]
             },
             {
-              "id": "nav-50e090324a3b",
-              "hubId": "nav-50e090324a3b",
-              "title": "Antom",
-              "href": "https://www.antom.com/cn",
-              "description": "全球支付数字化平台，在线工具与服务入口",
-              "icon": "/brand-icons/antom.png",
-              "enabled": true,
-              "tags": [
-                "自媒体运营"
-              ]
-            },
-            {
               "id": "nav-2ab0b2a11d3a",
               "hubId": "nav-2ab0b2a11d3a",
               "title": "小报童",
@@ -20757,19 +20745,6 @@
               "href": "https://cakegrowth.cn/",
               "description": "专注 AI 应用的联盟营销平台，连接 AI 产品方与流量主，按 CPS/CPA 效果分佣",
               "icon": "/brand-icons/cakegrowth.png",
-              "enabled": true,
-              "tags": [
-                "免费额度",
-                "自媒体运营"
-              ]
-            },
-            {
-              "id": "nav-cba93f4755e8",
-              "hubId": "nav-cba93f4755e8",
-              "title": "Waffo Pancake",
-              "href": "https://waffo.com/en",
-              "description": "全球收款工具，在线工具与服务入口",
-              "icon": "/brand-icons/waffo.png",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -21484,16 +21459,7 @@
                 "服装",
                 "购物"
               ]
-            }
-          ]
-        },
-        {
-          "id": "reg-cross-border-ecommerce",
-          "title": "跨境卖家与开店",
-          "description": "跨境卖家开店、选品与店铺运营入口",
-          "parentId": "reg-consumer-life",
-          "enabled": true,
-          "items": [
+            },
             {
               "id": "nav-e5763f7061cd",
               "hubId": "nav-e5763f7061cd",
@@ -21537,6 +21503,14 @@
               ]
             }
           ]
+        },
+        {
+          "id": "reg-cross-border-ecommerce",
+          "title": "跨境卖家与开店",
+          "description": "跨境卖家开店、选品与店铺运营入口",
+          "parentId": "reg-consumer-life",
+          "enabled": true,
+          "items": []
         },
         {
           "id": "reg-food-and-dining",
@@ -22189,6 +22163,31 @@
                 "免费",
                 "支付",
                 "生活缴费"
+              ]
+            },
+            {
+              "id": "nav-50e090324a3b",
+              "hubId": "nav-50e090324a3b",
+              "title": "Antom",
+              "href": "https://www.antom.com/cn",
+              "description": "全球支付数字化平台，在线工具与服务入口",
+              "icon": "/brand-icons/antom.png",
+              "enabled": true,
+              "tags": [
+                "自媒体运营"
+              ]
+            },
+            {
+              "id": "nav-cba93f4755e8",
+              "hubId": "nav-cba93f4755e8",
+              "title": "Waffo Pancake",
+              "href": "https://waffo.com/en",
+              "description": "全球收款工具，在线工具与服务入口",
+              "icon": "/brand-icons/waffo.png",
+              "enabled": true,
+              "tags": [
+                "免费额度",
+                "自媒体运营"
               ]
             }
           ]

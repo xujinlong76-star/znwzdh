@@ -19,6 +19,8 @@
 - 推送工具沉淀：`maintenance/fixall-push.py`（Git Data API blob→tree→commit→ref，head 守卫、非 force）。
 - ai/core 深挖 10 条 finding（SSRF 主链三层完整、无高置信绕过；#262/#341 已被 #831/#829 覆盖）。本轮自修 3 条非 high 并开 PR（见下）：① LLM 非流式被 safeFetch 默认 10s 硬截断（`llm/http.ts` 不传 timeoutMs，20s/思考态 60s 预算失效）→ 调用方预算透传 + DNS 单独钳 10s + 纯函数单测；② `verifyPassword` scrypt 参数无上界（存储串驱动 OOM）→ N≤2^17/r≤16/p≤8/盐哈希长度钳制 + 测试；③ dynamic-tool 执行器先全量读体再限长（内存 DoS）→ 流式计数超限 cancel + 测试。本地验证：定向 vitest 46/46、ai+core typecheck、boundaries/file-index/docs-index/行数棘轮全绿。
 - ai/core 其余 finding 入队：embedding 下载守卫无 DNS 层（high，SSRF 面）、vault v1 弱格式仍在新加密路径+v2 AAD 不绑上下文（high，只报告）、vault v2 盐/IV 长度未校验（high）、core `isSafeUrl` 字面校验与 ai 口径漂移（medium，收敛单一事实源）、LogMailTransport 未配置返回 ok:true 静默丢信（low，行为变更需评估 lite 模式）。
+- 本轮 PR：#832（LLM 超时/scrypt/dynamic-tool+台账入仓）、#834（robots ReDoS 线性匹配 + PG 布尔字面量），CI 排队中，绿后串行合入。
+- api/store 深挖 7 条 finding（scope 分级 426 路由全枚举无降级遗漏、注入/XSS/路径穿越无高置信、任务锁完整、密钥无硬编码）。本轮自修 2 条高严重（#834）：robots 正则 ReDoS、PG 布尔字面量 4 处（真 PG 实跑验证）。入队：已吊销/过期 token 轮换回死凭据（high 鉴权，只报告等用户）、个人令牌 10 条上限裸 check-then-act（high，只报告）、插件安装/卸载计数非原子竞态（low，照 star 事务口径）、三处 admin 写无审计（medium）、`POST /api/sites/:id/visual` 恒 400 死面（low）、robots 两套语义分叉统一（medium）。
 
 #### 待合入（验证全绿后串行合，CI 排队中）
 - #831 `39463841` webhook/vimeo 锚定+staging 限长（CodeQL/links-pr/E2E 已绿，CI pending）。

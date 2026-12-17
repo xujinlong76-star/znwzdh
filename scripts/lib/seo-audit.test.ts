@@ -5,6 +5,7 @@ import {
   auditJsonLd,
   auditPage,
   auditPageDetailed,
+  buildSoft404Probes,
   decodeHtmlEntities,
   isBogusLocalOriginAsset,
   linkHref,
@@ -348,5 +349,43 @@ describe("pickSample", () => {
   it("--all 用 Infinity 表示全量，不抽样", () => {
     const urls = Array.from({ length: 30 }, (_, i) => `https://nav.example/${i}`);
     expect(pickSample(urls, Infinity)).toHaveLength(30);
+  });
+});
+
+describe("buildSoft404Probes", () => {
+  it("逐族覆盖 detail-gate 真 404 闸，不含二期族", () => {
+    const probes = buildSoft404Probes(1234567890);
+    expect(probes.map((p) => p.family)).toEqual([
+      "site",
+      "collections",
+      "marketplace",
+      "marketplace-author",
+      "pub",
+      "pub-compare",
+      "scenes",
+      "scenes-gen",
+      "tags",
+      "videos-v",
+      "category-page-offset",
+      "sites-page-syntax",
+    ]);
+    for (const probe of probes) {
+      expect(probe.path).not.toMatch(/^\/(search|compare|similar|vm)\//);
+      expect(["io", "syntax"]).toContain(probe.layer);
+    }
+  });
+
+  it("token 进 slug、作者 key 保持合法 hex、语法层探针恒定", () => {
+    const probes = buildSoft404Probes("AbC-123 xyz!");
+    const byFamily = Object.fromEntries(probes.map((p) => [p.family, p]));
+    expect(byFamily.site.path).toBe("/site/seo-audit-missing-abc-123xyz");
+    expect(byFamily["marketplace-author"].path).toMatch(/^\/marketplace\/author\/[a-f0-9]{8,64}$/);
+    expect(byFamily["category-page-offset"]).toEqual({
+      family: "category-page-offset",
+      layer: "syntax",
+      path: "/category/seo-audit-missing-abc-123xyz/p/100000",
+    });
+    expect(byFamily["sites-page-syntax"].path).toBe("/sites/p/0");
+    expect(byFamily["scenes-gen"].path).toContain("/scenes/gen-seo-audit-missing-");
   });
 });

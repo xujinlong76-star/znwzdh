@@ -51,7 +51,7 @@ function pageHtml(path: string): string {
 </head><body><h1>${title}</h1></body></html>`;
 }
 
-function serve(): Promise<{ base: string; close: () => Promise<void> }> {
+function serve(options: { soft404Prefix?: string } = {}): Promise<{ base: string; close: () => Promise<void> }> {
   return new Promise((resolvePromise) => {
     const server = createServer((req, res) => {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -75,7 +75,13 @@ function serve(): Promise<{ base: string; close: () => Promise<void> }> {
         res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>示例</title></channel></rss>`);
         return;
       }
-      // 软 404 探测：伪造的站点详情必须是真 404，否则审计会在「软 404」上多报一条
+      // 软404变体：指定族回 200 降级壳，审计必须报「软 404」
+      if (options.soft404Prefix && url.pathname.startsWith(options.soft404Prefix)) {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end("<html><body>soft not found</body></html>");
+        return;
+      }
+      // 软 404 探测：伪造的详情逐族必须是真 404（未知路径默认 404 兜底）
       if (url.pathname.startsWith("/site/")) {
         res.writeHead(404, { "content-type": "text/html" });
         res.end("<html><body>not found</body></html>");
@@ -121,8 +127,8 @@ async function runAudit(base: string, extra: string[] = []) {
   return { code, out };
 }
 
-async function audit(extra: string[] = []) {
-  const { base, close } = await serve();
+async function audit(extra: string[] = [], serveOptions: { soft404Prefix?: string } = {}) {
+  const { base, close } = await serve(serveOptions);
   try {
     const { code, out } = await runAudit(base, extra);
     // 只在 --json 下取最后一个 JSON 文档；脚本自身不再往 stdout 打人类可读行。
@@ -174,5 +180,27 @@ describe("seo-audit.mjs 的 summary 口径", () => {
     const tolerant = await audit(["--no-fail"]);
     expect(tolerant.code, tolerant.out).toBe(0);
     expect(tolerant.report.issues.length).toBeGreaterThan(0);
+  });
+});
+
+describe("seo-audit.mjs 软 404 探针扩族", () => {
+  it("逐族探针全执行且全真 404 时无软 404 问题", async () => {
+    const { report } = await audit();
+    const probes = report.results.filter((r: { kind: string }) => r.kind === "404-probe");
+    expect(probes).toHaveLength(12);
+    expect(new Set(probes.map((r: { family: string }) => r.family)).size).toBe(12);
+    expect(probes.every((r: { status: number }) => r.status === 404)).toBe(true);
+    expect(report.issues.filter((i: { scope: string }) => i.scope === "软 404")).toEqual([]);
+  });
+
+  it("某族回 200 软 404 时报问题并退出 1，其余族照常探", async () => {
+    const { code, report } = await audit([], { soft404Prefix: "/tags/seo-audit-missing-" });
+    expect(code).toBe(1);
+    const probes = report.results.filter((r: { kind: string }) => r.kind === "404-probe");
+    expect(probes).toHaveLength(12);
+    const soft = report.issues.filter((i: { scope: string }) => i.scope === "软 404");
+    expect(soft).toHaveLength(1);
+    expect(soft[0].message).toContain("/tags/seo-audit-missing-");
+    expect(soft[0].message).toContain("返回 200");
   });
 });

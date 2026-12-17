@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:32:59.810Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T11:34:21.588Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -28,9 +28,9 @@
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 264 | 264 | 0 |
-| `scripts` | 381 | 380 | 1 |
+| `scripts` | 383 | 382 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11977** | **5309** | **6667** |
+| **合计** | **11979** | **5311** | **6667** |
 
 ## `根级文件`
 
@@ -4169,7 +4169,7 @@
 | `docs/COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md` | 130 |
 | `docs/CSP-ROLLOUT.md` | 240 |
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |
-| `docs/DEPLOYMENT-RUNBOOK.md` | 150 |
+| `docs/DEPLOYMENT-RUNBOOK.md` | 157 |
 | `docs/DESIGN-SYSTEM.md` | 252 |
 | `docs/DEV-PLAN-2026-10-19-NEXT.md` | 322 |
 | `docs/DOCUMENT-ANCHOR-MIGRATION.md` | 34 |
@@ -5221,6 +5221,8 @@
 | `scripts/db-rehearse.test.ts` | 137 |
 | `scripts/db-table-counts.mjs` | 40 |
 | `scripts/dedupe-sites.mjs` | 1021 |
+| `scripts/deploy-pack.mjs` | 188 |
+| `scripts/deploy-pack.test.mjs` | 85 |
 | `scripts/dev-all-public-url.test.mjs` | 42 |
 | `scripts/dev-all-web-mirror-guard.test.mjs` | 48 |
 | `scripts/dev-all.mjs` | 143 |

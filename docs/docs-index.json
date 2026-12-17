@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-17T14:34:29.935Z",
+  "generatedAt": "2026-12-17T14:47:38.386Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
     "docsMdDisk": 236,
@@ -12,8 +12,8 @@
     "scriptsCheckMjs": 66
   },
   "notes": [
-    "tracked/source 由生成时真实执行的 git ls-files -z -- docs 决定，逐份与磁盘枚举取交集；无静态已跟踪清单、无容忍基线（2026-12-17 PR #867 重构，旧清单 88 份曾把其余已跟踪文档误标 tracked=false）。",
-    "未跟踪的 docs/adr/*.md 标 source=adr-untracked、其余未跟踪 .md 标 source=disk-extra，计数均动态实测；git add 后重生成即自动转为 git-tracked。",
+    "tracked/source 由生成时真实执行的 git ls-files -z -- docs 决定，逐份与磁盘枚举取交集。",
+    "source 仅有 git-tracked 和 disk-extra 两种：是否被跟踪完全由 git ls-files -z -- docs 决定；ADR 的 decision 状态由 DOC_STATUS/inferStatus 表达，docsMdUntrackedAdr 独立按磁盘 ADR 路径与 Git 跟踪集合动态计算；git add 后重生成即自动转为 git-tracked。",
     "任务书给的 deliverables/ 19 份报告 = 旧口径；磁盘实存 20 份 .md，按真实名称全量登记，不凑数删减。",
     "本索引只登记 docs/ 下的 .md；docs/ 下另有 metrics.json / plan-status.json 等非 .md 文件，由各自生成器负责（metrics.json 见 scripts/gen-docs-metrics.mjs）。",
     "docs/_archive/README.md、docs/seo/CURRENT.md、scripts/INDEX.md、deliverables/INDEX.md 是治理新建的人读文档；其中位于 docs/ 下的两份会由 --check 自动纳入登记范围。"

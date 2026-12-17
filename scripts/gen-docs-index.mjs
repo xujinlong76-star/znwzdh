@@ -10,18 +10,15 @@
  *
  * 口径（2026-12-17，PR #867 重构）：
  *   - tracked/source 只由真实执行 `git ls-files -z -- docs` 决定，
- *     逐份与磁盘枚举取交集标注；不再维护静态已跟踪清单，也不再有
- *     「已跟踪未登记」容忍基线。旧静态清单只登记 88 份、其余 148 份
- *     已跟踪文档被误标 tracked=false（中文路径被 git 引号转义时还曾
- *     误数出 138 的基线），#867 的 chatgpt-handoff 误标即此根因。
+ *     逐份与磁盘枚举取交集标注。
  *   - -z 分隔避免中文路径被 core.quotepath 引号转义而漏数/错位。
  *   - Git 不可用直接失败（exit 1），不返回 null 跳过校验——跳过
  *     等于 tracked/source 无从核对时的假绿。
  *   - Git 已跟踪但磁盘缺失（删除未暂存等）在生成时直接抛错，
  *     不生成与实物矛盾的索引。
- *   - 未跟踪的 docs/adr/*.md 动态标 source=adr-untracked 并计数，
- *     其余未跟踪 .md 标 source=disk-extra；一旦 git add 并重生成，
- *     自动转为 tracked=true/source=git-tracked，无需改本脚本。
+ *   - source 只取 git-tracked / disk-extra 两值：未跟踪 .md（含
+ *     docs/adr/*.md）一律 disk-extra，docsMdUntrackedAdr 仅作动态
+ *     计数；一旦 git add 并重生成，自动转为 git-tracked。
  *   - --check 全量语义校验：条目重复/形状非法、tracked 与 source
  *     互洽、每份条目与 git ls-files 实际跟踪状态一致、Git 已跟踪
  *     文档不得未登记、counts 与实测一致；另保留磁盘增删与结构检查。
@@ -268,7 +265,7 @@ function buildIndex() {
     return {
       path: rel,
       tracked: isTracked,
-      source: isTracked ? "git-tracked" : (rel.startsWith("adr/") ? "adr-untracked" : "disk-extra"),
+      source: isTracked ? "git-tracked" : "disk-extra",
       status: inferStatus(rel)
     };
   });
@@ -280,14 +277,14 @@ function buildIndex() {
     counts: {
       docsMdDisk: disk.length,
       docsMdGitTracked: tracked.size,
-      docsMdUntrackedAdr: docs.filter((d) => d.source === "adr-untracked").length,
+      docsMdUntrackedAdr: disk.filter((rel) => rel.startsWith("adr/") && !tracked.has(rel)).length,
       deliverablesTopLevelDirs: DELIVERABLES_DIRS.length,
       deliverablesMdReports: DELIVERABLES_REPORTS.length,
       scriptsCheckMjs: CHECK_SCRIPTS.length
     },
     notes: [
-      "tracked/source 由生成时真实执行的 git ls-files -z -- docs 决定，逐份与磁盘枚举取交集；无静态已跟踪清单、无容忍基线（2026-12-17 PR #867 重构，旧清单 88 份曾把其余已跟踪文档误标 tracked=false）。",
-      "未跟踪的 docs/adr/*.md 标 source=adr-untracked、其余未跟踪 .md 标 source=disk-extra，计数均动态实测；git add 后重生成即自动转为 git-tracked。",
+      "tracked/source 由生成时真实执行的 git ls-files -z -- docs 决定，逐份与磁盘枚举取交集。",
+      "source 仅有 git-tracked 和 disk-extra 两种：是否被跟踪完全由 git ls-files -z -- docs 决定；ADR 的 decision 状态由 DOC_STATUS/inferStatus 表达，docsMdUntrackedAdr 独立按磁盘 ADR 路径与 Git 跟踪集合动态计算；git add 后重生成即自动转为 git-tracked。",
       "任务书给的 deliverables/ 19 份报告 = 旧口径；磁盘实存 20 份 .md，按真实名称全量登记，不凑数删减。",
       "本索引只登记 docs/ 下的 .md；docs/ 下另有 metrics.json / plan-status.json 等非 .md 文件，由各自生成器负责（metrics.json 见 scripts/gen-docs-metrics.mjs）。",
       "docs/_archive/README.md、docs/seo/CURRENT.md、scripts/INDEX.md、deliverables/INDEX.md 是治理新建的人读文档；其中位于 docs/ 下的两份会由 --check 自动纳入登记范围。"
@@ -320,8 +317,7 @@ function loadExisting() {
 
 /**
  * git ls-files 口径的 docs/*.md 集合（相对 docs/ 的路径）。
- * -z 分隔：中文路径不被 core.quotepath 引号转义（旧口径曾因此把
- * 236 份已跟踪误数成 226 份、基线误定 138）。Git 不可用直接抛错，
+ * -z 分隔：中文路径不被 core.quotepath 引号转义。Git 不可用直接抛错，
  * 不返回 null 跳过——tracked/source 无从核对时必须判红而非假绿。
  */
 function gitTrackedDocs() {
@@ -344,10 +340,11 @@ function gitTrackedDocs() {
 /**
  * tracked/source 全量语义校验（2026-12-17，PR #867）：
  * 每份条目的 tracked/source 必须与 git ls-files 实际跟踪状态逐份一致，
- * 不能只数条目数——旧静态清单漏登记时，已提交文档会被标成
- * tracked=false/source=disk-extra 而旧 --check 查不出来。
- * 覆盖：条目重复、形状非法、tracked/source 互洽、adr-untracked
- * 口径、Git 已跟踪未登记、索引标已跟踪但 Git 无此文件、counts 实测。
+ * 不能只数条目数——已提交文档若被误标 tracked=false/source=disk-extra，
+ * 只数条目数的校验查不出来。
+ * 覆盖：条目重复、形状非法（source 只许 git-tracked / disk-extra）、
+ * tracked/source 互洽且与 Git 实际一致、Git 已跟踪未登记、索引标
+ * 已跟踪但 Git 无此文件、counts 实测。
  */
 function trackedSourceProblems(idx, gitTracked, disk) {
   const problems = [];
@@ -362,7 +359,7 @@ function trackedSourceProblems(idx, gitTracked, disk) {
     }
     if (seen.has(d.path)) problems.push("索引条目重复：docs/" + d.path);
     seen.add(d.path);
-    if (typeof d.tracked !== "boolean" || !["git-tracked", "adr-untracked", "disk-extra"].includes(d.source)) {
+    if (typeof d.tracked !== "boolean" || !["git-tracked", "disk-extra"].includes(d.source)) {
       problems.push("tracked/source 形状非法：docs/" + d.path + " tracked=" + d.tracked + " source=" + d.source);
       continue;
     }
@@ -376,15 +373,12 @@ function trackedSourceProblems(idx, gitTracked, disk) {
           "，git ls-files " + (inGit ? "已跟踪" : "未跟踪") + "（重生成索引或核对 Git 暂存状态）",
       );
     }
-    const expectAdrUntracked = !inGit && d.path.startsWith("adr/");
-    if (expectAdrUntracked !== (d.source === "adr-untracked")) {
-      problems.push("adr-untracked 口径不一致：docs/" + d.path + " source=" + d.source + "（未跟踪的 docs/adr/*.md 才标 adr-untracked）");
-    }
-    if (!inGit && !expectAdrUntracked && d.source !== "disk-extra") {
-      problems.push("未跟踪文档 source 应为 disk-extra：docs/" + d.path + " source=" + d.source);
+    const expectedSource = inGit ? "git-tracked" : "disk-extra";
+    if (d.source !== expectedSource) {
+      problems.push("source 与 git ls-files 不一致：docs/" + d.path + " source=" + d.source + "，应为 " + expectedSource);
     }
     if (d.tracked) trackedEntries += 1;
-    if (d.source === "adr-untracked") adrUntrackedEntries += 1;
+    if (!d.tracked && d.path.startsWith("adr/")) adrUntrackedEntries += 1;
   }
   for (const f of gitTracked) {
     if (!seen.has(f)) problems.push("git 已跟踪但索引未登记：docs/" + f);
@@ -402,7 +396,7 @@ function trackedSourceProblems(idx, gitTracked, disk) {
     }
     const adrUntrackedDisk = disk.filter((rel) => rel.startsWith("adr/") && !gitTracked.has(rel)).length;
     if (counts.docsMdUntrackedAdr !== adrUntrackedEntries || counts.docsMdUntrackedAdr !== adrUntrackedDisk) {
-      problems.push("counts.docsMdUntrackedAdr=" + counts.docsMdUntrackedAdr + " 与索引 adr-untracked 条目 " + adrUntrackedEntries + " / 磁盘未跟踪 adr 实测 " + adrUntrackedDisk + " 不符");
+      problems.push("counts.docsMdUntrackedAdr=" + counts.docsMdUntrackedAdr + " 与索引未跟踪 adr 条目 " + adrUntrackedEntries + " / 磁盘未跟踪 adr 实测 " + adrUntrackedDisk + " 不符");
     }
   }
   return problems;
@@ -506,4 +500,3 @@ try {
   console.error("[docs-index] ❌ " + e.message);
   process.exit(1);
 }
-if (argv.includes("--check")) { check(); } else { generate(); }

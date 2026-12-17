@@ -6,7 +6,7 @@
  */
 import type { FastifyPluginAsync } from "fastify";
 import { MaintenanceCheckpointInput } from "@navhub/core";
-import { copilotEventSummary, sceneEventSummary } from "@navhub/store";
+import { aiFindEventSummary, copilotEventSummary, sceneEventSummary } from "@navhub/store";
 import type { AppContext } from "../context.ts";
 import { getHttpMetricsSummary } from "../metrics.ts";
 import { getUserCenterMetrics } from "../user-center-metrics.ts";
@@ -68,12 +68,14 @@ export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
     { config: { scope: "read", cache: { maxAge: 10 } } },
     async (req) => {
       const days = parseTimeWindow(req.query as Record<string, unknown>, "days", 30, 1, 365);
-      const [top, zero, hot, scenes] = await Promise.all([
+      const [top, zero, hot, scenes, aiFind] = await Promise.all([
         ctx.repo.topQueries(days, 20),
         ctx.repo.zeroResultQueries(days, 20),
         ctx.repo.hotSites(20),
         // 场景工作流漏斗 + 有效工具发现次数 ETD（战略北极星），与搜索遥测同卡展示
         sceneEventSummary(ctx.repo, days),
+        // AI 找站漏斗（轮次9）：查询分母 + source=ai_find 出站分子
+        aiFindEventSummary(ctx.repo, days),
       ]);
       const linucb = ctx.search.getLinUCBTelemetry();
 
@@ -81,6 +83,7 @@ export const statsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
         days,
         linucb,
         scenes,
+        aiFind,
         topQueries: top,
         zeroResultQueries: zero,
         hotSites: hot,

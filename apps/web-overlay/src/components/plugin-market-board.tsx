@@ -53,7 +53,7 @@ import { rankingMetric } from '@/lib/plugins/marketplace-rankings'
 import {
   COUNT_SORTS,
   DEFAULT_MARKETPLACE_SORT,
-  MARKETPLACE_KIND_LABELS,
+  MARKETPLACE_KIND_LABELS as KIND_LABELS,
   buildMarketplaceQuery,
   countSortDegenerateKind,
   parseMarketplaceFilters,
@@ -140,10 +140,6 @@ export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceS
   return 'all'
 }
 
-// kind 标签与页面 title 共用 marketplace-filters 的同一份（深测 1217 收敛，
-// 此前板面自带一份、title 直接拼原始 slug）。
-const KIND_LABELS: Record<string, string> = MARKETPLACE_KIND_LABELS
-
 // 热门标签：种子目录真实存在的标签（R2A-2）。旧 7 枚是写死文案，在种子里
 // 根本不存在，点开全部返回 0；现每枚都命中真实插件，点击走 q='#tag' 的真实标签查询（R2A-1）。
 // 标签云与 0 结果空态共用同一份，避免两处各写一套 drift。
@@ -156,12 +152,8 @@ interface PluginMarketBoardProps {
   /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框，禁用 JS
    * 也能看到当前筛选；同时是非受控输入的 defaultValue，避免水合前后不一致 */
   initialQ?: string
-  /** 服务端从地址栏解析出的初始类型/排序/星标：SSR 首帧下拉选中态即与
-   * URL 一致（深测 1217：此前 SSR 恒 selected="" / "trending"，直链首帧
-   * 与实际过滤结果不一致）；挂载后 syncFromUrl 仍按地址栏校准。 */
-  initialKind?: string
-  initialSort?: MarketplaceSort
-  initialStarred?: boolean
+  /** 服务端地址栏初始类型/排序/星标，SSR 首帧选中态与 URL 一致（深测 1217） */
+  initialKind?: string; initialSort?: MarketplaceSort; initialStarred?: boolean
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: HubPluginItem[] | null
   initialRankings: {
@@ -465,10 +457,7 @@ export function PluginMarketBoard({
   }, [])
 
   const hasFilter = Boolean(q || kind || starredOnly)
-  // 空态口径含非默认排序（深测 1217）：?sort=popular 真 0 条时旧文案说
-  // 「市场还空着——发布第一个插件」，与事实不符；纯排序视图也要给
-  // 「没有匹配 + 清除筛选」出口。hasFilter 本身不扩——它还管榜单显隐与
-  // 排序退化注明，扩了会连带改那两处口径。
+  // 空态含非默认排序（深测 1217）；hasFilter 不扩，它还管榜单显隐与退化注明
   const hasFilterOrSort = hasFilter || sort !== DEFAULT_MARKETPLACE_SORT
 
   // 计数型排序退化判定：只说当前列表里该排序自己的键——:3001 实测安装 2 次、星标 2 次、

@@ -17,6 +17,8 @@
  *     planGates() 返回的 id 集合——那是它们唯一的事实来源。
  */
 
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { parseWorkflow } from "./ci-workflow.mjs";
 
 export const REGISTRY_VERSION = 1;
@@ -110,6 +112,28 @@ export function testFilesOf(gate) {
   }
   if (Array.isArray(raw)) return raw.map((x) => String(x ?? "").trim()).filter(Boolean);
   return [];
+}
+
+
+/**
+ * 登记测试文件的存在性分类（apps/web 镜像语义）。
+ *
+ * apps/web 是生成镜像（scripts/generate-web-mirror.mjs 从 apps/web-overlay 合并式拷贝）：
+ * 未跑 mirror:web 的检出里，overlay 派生的文件（含其测试副本）必然缺失——那是环境前置，
+ * 不是清单缺陷。所以 apps/web 路径按「镜像源 apps/web-overlay/<同 rel> 是否在位」分类：
+ *   exists            目标文件在位；
+ *   mirror-env-missing 目标缺、但 overlay 源在位（跑 mirror:web 即可修复，报环境缺失不判红）；
+ *   missing           其余（真缺失，必须红，不 blanket 跳过）。
+ * 非 apps/web 路径一律按存在性直判，不受镜像语义影响。
+ */
+export function classifyTestFile(test, rootDir) {
+  const rel = String(test ?? "").replace(/\\/g, "/");
+  if (existsSync(resolve(rootDir, rel))) return "exists";
+  if (rel.startsWith("apps/web/")) {
+    const overlayRel = "apps/web-overlay/" + rel.slice("apps/web/".length);
+    if (existsSync(resolve(rootDir, overlayRel))) return "mirror-env-missing";
+  }
+  return "missing";
 }
 
 /** 清单基本形状。坏清单比没清单更危险：它会让人相信某些东西被拦着 */

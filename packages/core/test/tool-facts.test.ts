@@ -39,7 +39,7 @@ describe("tool-facts 信封校验", () => {
     const did = findCuratedToolFacts("d-id.com")!;
     expect(did.startingPrice.status).toBe("pending"); // 定价页未呈现价格
     for (const r of CURATED_TOOL_FACTS)
-      if (!["bcut.bilibili.cn", "aigc.baidu.com", "bigmodel.cn", "tongyi.aliyun.com", "capcut.cn"].includes(r.key))
+      if (!["bcut.bilibili.cn", "aigc.baidu.com", "bigmodel.cn", "tongyi.aliyun.com", "capcut.cn", "klingai.com", "jimeng.jianying.com"].includes(r.key)) // 轮次30：可灵/即梦中国区官方渠道证据升 direct
         expect(r.cnAvailability.status).toBe("pending");
   });
 
@@ -133,12 +133,12 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
 });
 
 describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
-  it("27 条分布：地区五条直连有据，核验日期如实", () => {
+  it("27 条分布：地区七条直连有据，核验日期如实", () => {
     const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
     expect(sum.records).toBe(27);
     const cn = sum.fields.find((f) => f.field === "cnAvailability")!;
-    expect(cn.pending).toBe(22);
-    expect(cn.verifiedFresh).toBe(5);
+    expect(cn.pending).toBe(20);
+    expect(cn.verifiedFresh).toBe(7);
     for (const f of sum.fields)
       expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(27);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");

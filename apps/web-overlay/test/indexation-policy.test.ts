@@ -36,6 +36,15 @@ describe('I4 收录策略', () => {
     expect(page).not.toMatch(/index:\s*false/)
   })
 
+  it('/similar/[domain] 零命中薄壳 noindex,follow，有命中保持可索引', () => {
+    // 任意域名都能拼出 /similar/<domain>；无报告/零命中时仍可索引会制造
+    // 无限薄页 URL 空间（与 /similar?q= 变体、site 降级壳口径不一致）。
+    const page = read('../src/app/similar/[domain]/page.tsx')
+    expect(page).toContain('count === 0 ? { robots: { index: false, follow: true } } : {}')
+    // canonical 仍自指：noindex 挡收录，canonical 收敛别名变体，两者不冲突
+    expect(page).toContain('alternates: { canonical }')
+  })
+
   it('/graph 补静态说明且保持可索引', () => {
     const page = read('../src/app/graph/page.tsx')
     expect(page).toContain('如何读这张图谱')

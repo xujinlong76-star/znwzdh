@@ -85,6 +85,15 @@ describe('webSiteLd', () => {  it('输出最小合法 WebSite（含 name/url/inL
     const ld = webSiteLd(ORIGIN, '   ') as Record<string, unknown>
     expect(ld.name).toBe('山羊胡')
   })
+
+  it('山羊胡系主名带 alternateName 消歧与 @id/publisher 互链（轮次31）', () => {
+    const ld = webSiteLd(ORIGIN, '山羊胡导航') as Record<string, unknown>
+    expect(ld['@id']).toBe(`${ORIGIN}/#website`)
+    expect(ld.alternateName).toEqual(['山羊胡', '58q8.com'])
+    expect((ld.publisher as Record<string, unknown>)['@id']).toBe(`${ORIGIN}/#organization`)
+    const other = webSiteLd(ORIGIN, 'NavHub') as Record<string, unknown>
+    expect(other.alternateName).toBeUndefined()
+  })
 })
 
 describe('organizationLd', () => {
@@ -130,6 +139,9 @@ describe('首页接线', () => {
   it('首页同时输出 WebSite 与 Organization，且都经 JsonLd 组件序列化', () => {
     expect(home).toContain('webSiteLd(')
     expect(home).toContain('organizationLd(')
+    // 实体名必须用收敛品牌，不得绕过 normalizeBrandName 用后台原始标题（轮次31）
+    expect(home).not.toContain('organizationLd(origin, siteData.basic.title')
+    expect(home).toContain('organizationLd(origin, seo.brand')
     expect([...home.matchAll(/<JsonLd\b/g)]).toHaveLength(2)
   })
 })

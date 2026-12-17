@@ -9,12 +9,13 @@ import {
   findCuratedToolFacts,
   isToolFactStale,
   matchesToolFactFilter,
+  summarizeToolFacts,
   toolVerificationLevel,
   validateToolFactRecord,
   type ToolFactRecord,
 } from "../src/tool-facts.ts";
 
-const NOW = new Date("2026-12-16T12:00:00Z");
+const NOW = new Date("2026-12-17T12:00:00Z");
 
 function clone(r: ToolFactRecord): ToolFactRecord {
   return JSON.parse(JSON.stringify(r)) as ToolFactRecord;
@@ -23,7 +24,7 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
-    expect(CURATED_TOOL_FACTS.length).toBe(13);
+    expect(CURATED_TOOL_FACTS.length).toBe(27);
   });
 
 
@@ -37,7 +38,9 @@ describe("tool-facts 信封校验", () => {
     expect(cap.watermarkExport.status).toBe("pending");
     const did = findCuratedToolFacts("d-id.com")!;
     expect(did.startingPrice.status).toBe("pending"); // 定价页未呈现价格
-    for (const r of CURATED_TOOL_FACTS) expect(r.cnAvailability.status).toBe("pending");
+    for (const r of CURATED_TOOL_FACTS)
+      if (!["bcut.bilibili.cn", "aigc.baidu.com", "bigmodel.cn", "tongyi.aliyun.com", "capcut.cn", "klingai.com", "jimeng.jianying.com"].includes(r.key)) // 轮次30：可灵/即梦中国区官方渠道证据升 direct
+        expect(r.cnAvailability.status).toBe("pending");
   });
 
   it("轮次11国产第二批：冲突/API口径不入表，周期未标价格 pending", () => {
@@ -46,8 +49,18 @@ describe("tool-facts 信封校验", () => {
     expect(findCuratedToolFacts("pixverse.ai")!.startingPrice.status).toBe("pending");
     expect(findCuratedToolFacts("pixverse.ai")!.freeQuota.status).toBe("pending");
     expect(findCuratedToolFacts("klingai.com")!.freeQuota.status).toBe("pending");
-    for (const k of ["tongyi.aliyun.com", "chatglm.cn", "hailuoai.video"])
+    for (const k of ["chatglm.cn"])
       expect(findCuratedToolFacts(k), k).toBeNull();
+    // 轮次16：海螺国际站条款原文核验后入表，中文支持仍 pending 不推断
+    expect(findCuratedToolFacts("hailuoai.video")!.chineseSupport.status).toBe("pending");
+    // 轮次17：万相国际站/必剪/度加官网原文入表；轮次18国产组入表后国内直连五条有官网证据，商用未公布不推断
+    for (const k of ["create.wan.video", "bcut.bilibili.cn", "aigc.baidu.com"])
+      expect(findCuratedToolFacts(k), k).not.toBeNull();
+    expect(findCuratedToolFacts("create.wan.video")!.commercialUse.status).toBe("pending");
+    expect(findCuratedToolFacts("bcut.bilibili.cn")!.cnAvailability.value).toBe("direct");
+    expect(findCuratedToolFacts("bcut.bilibili.cn")!.commercialUse.status).toBe("pending");
+    expect(findCuratedToolFacts("aigc.baidu.com")!.commercialUse.value).toBe("separate_license");
+    expect(findCuratedToolFacts("aigc.baidu.com")!.startingPrice.status).toBe("pending");
   });
 
   it("verified 缺 sourceUrl/verifiedAt 被拒", () => {
@@ -92,6 +105,19 @@ describe("tool-facts 过期与等级", () => {
 });
 
 describe("tool-facts 肯定筛选（未知不命中）", () => {
+  it("轮次28：促销起步价 7 天 TTL，常规价仍 30 天", () => {
+    const promo = CURATED_TOOL_FACTS.filter((r) => r.startingPrice.value?.promo);
+    expect(promo.map((r) => r.key).sort()).toEqual(["jimeng.jianying.com", "vidu.com"]);
+    for (const r of promo) {
+      // 核验 2026-12-16：6 天后未过期，8 天后 stale（常规价此时仍新鲜）
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-22T00:00:00Z"))).toBe(false);
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-24T00:00:00Z"))).toBe(true);
+    }
+    const regular = CURATED_TOOL_FACTS.find((r) => r.key === "opus.pro")!;
+    expect(regular.startingPrice.value?.promo).toBeUndefined();
+    expect(isToolFactStale("startingPrice", regular.startingPrice, new Date("2026-12-24T00:00:00Z"))).toBe(false);
+  });
+
   it("verified 且未过期才命中；pending/stale 不命中", () => {
     const opus = findCuratedToolFacts("opus.pro")!;
     expect(matchesToolFactFilter(opus, "commercialUse", "paid_only", NOW)).toBe(true);
@@ -103,5 +129,48 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
 
   it("未入表工具返回 null，不编造", () => {
     expect(findCuratedToolFacts("elevenlabs.io")).toBeNull();
+  });
+});
+
+describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
+  it("27 条分布：地区七条直连有据，核验日期如实", () => {
+    const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
+    expect(sum.records).toBe(27);
+    const cn = sum.fields.find((f) => f.field === "cnAvailability")!;
+    expect(cn.pending).toBe(20);
+    expect(cn.verifiedFresh).toBe(7);
+    for (const f of sum.fields)
+      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(27);
+    expect(sum.oldestVerifiedAt).toBe("2026-12-16");
+    expect(sum.newestVerifiedAt).toBe("2026-12-17");
+    expect(sum.staleRecordKeys).toEqual([]);
+  });
+
+  it("过期后进入复核队列，stale 不算新鲜", () => {
+    const sum = summarizeToolFacts(CURATED_TOOL_FACTS, new Date("2027-02-01T00:00:00Z"));
+    const price = sum.fields.find((f) => f.field === "startingPrice")!;
+    expect(price.verifiedFresh).toBe(0);
+    expect(price.verifiedStale).toBeGreaterThan(0);
+    expect(sum.staleRecordKeys.length).toBe(27);
+  });
+
+  it("空集不编造日期", () => {
+    const sum = summarizeToolFacts([], NOW);
+    expect(sum.records).toBe(0);
+    expect(sum.oldestVerifiedAt).toBeNull();
+    expect(sum.staleRecordKeys).toEqual([]);
+  });
+
+  it("轮次18国产组：API按次/按秒不冒充月价，免费清影不可商用", () => {
+    const zhipu = findCuratedToolFacts("bigmodel.cn")!;
+    expect(zhipu.startingPrice.status).toBe("pending");
+    expect(zhipu.commercialUse.value).toBe("paid_only");
+    expect(zhipu.cnAvailability.value).toBe("direct");
+    const wan = findCuratedToolFacts("tongyi.aliyun.com")!;
+    expect(wan.startingPrice.status).toBe("pending");
+    expect(wan.cnAvailability.value).toBe("direct");
+    const jy = findCuratedToolFacts("capcut.cn")!;
+    expect(jy.commercialUse.value).toBe("separate_license");
+    expect(jy.startingPrice.status).toBe("pending");
   });
 });

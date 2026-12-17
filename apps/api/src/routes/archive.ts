@@ -34,11 +34,13 @@ const ARCHIVE_PUBLIC_FIELDS = [
 ] as const;
 
 function publicArchiveView(archive: ReturnType<typeof enrichArchiveForClient>) {
-  const out: Record<string, unknown> = {};
-  for (const key of ARCHIVE_PUBLIC_FIELDS) {
-    if (archive[key] !== undefined) out[key] = archive[key];
-  }
-  return out;
+  // Object.fromEntries 而非变量键赋值：白名单键恒为字面量登记项，
+  // 且 fromEntries 对 __proto__ 等键建 own 属性、不触原型链（G4/G5 写侧守卫）。
+  return Object.fromEntries(
+    ARCHIVE_PUBLIC_FIELDS
+      .filter((key) => archive[key] !== undefined)
+      .map((key) => [key, archive[key]]),
+  );
 }
 
 /**

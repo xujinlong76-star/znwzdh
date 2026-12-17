@@ -10,6 +10,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { safeHref } from '@/lib/safe-url'
+import { escapeHtml } from '@/lib/favorites-export-import'
 import { coverSiteUrls, getFeaturedEditorial, issueLabel, normalizeSiteUrl, orderUrlsByAct, relatedFeaturedEditorials } from '@/lib/featured-collections';
 import { FAVORITE_COLLECTIONS_KEY, SUBSCRIBED_COLLECTIONS_KEY, markVisited, parseSlugList, toggleSlug, visitProgressLabel, visitedCollectionKey, collectionVisitProgress } from '@/lib/featured-collection-activity';
 import Link from 'next/link'
@@ -289,18 +290,18 @@ const markSiteVisited = (siteId: string) => {
     const items = sites
       .map(
         (s) =>
-          `        <DT><A HREF="${s.url}" ADD_DATE="${now}">${s.title}</A>${
-            s.collectionNote || s.description ? `\n        <DD>${s.collectionNote || s.description}` : ''
+          `        <DT><A HREF="${escapeHtml(safeHref(s.url))}" ADD_DATE="${now}">${escapeHtml(s.title)}</A>${
+            s.collectionNote || s.description ? `\n        <DD>${escapeHtml(s.collectionNote || s.description || '')}` : ''
           }`,
       )
       .join('\n')
     const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <!-- This is an automatically generated file. -->
 <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-<TITLE>${collection.title} - 山羊胡专题书签</TITLE>
-<H1>${collection.title}</H1>
+<TITLE>${escapeHtml(collection.title)} - 山羊胡专题书签</TITLE>
+<H1>${escapeHtml(collection.title)}</H1>
 <DL><p>
-    <DT><H3 ADD_DATE="${now}" LAST_MODIFIED="${now}">${collection.title}</H3>
+    <DT><H3 ADD_DATE="${now}" LAST_MODIFIED="${now}">${escapeHtml(collection.title)}</H3>
     <DL><p>
 ${items}
     </DL><p>

@@ -376,6 +376,19 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     const sourceCountBefore = await sourceCards.count()
     const targetCountBefore = await targetCards.count()
 
+    // 明确证明这次拖拽跨越两个不同的 DIY 容器，而不是同容器排序的假阳性。
+    const sourceContainerId = await sourceGrid
+      .locator('[data-diy-draggable]')
+      .first()
+      .getAttribute('data-diy-container')
+    const targetContainerId = await targetGrid
+      .locator('[data-diy-draggable]')
+      .first()
+      .getAttribute('data-diy-container')
+    expect(sourceContainerId).toBeTruthy()
+    expect(targetContainerId).toBeTruthy()
+    expect(sourceContainerId).not.toBe(targetContainerId)
+
     let sourceById = sourceGrid.locator(`[data-diy-draggable="${movedId}"]`)
     // 先全页揭示并等布局完全稳定：渐进渲染在量测后继续补段会让卡片整体漂移，
     // 指针抓到的与量测的不是同一张（prod 实测三卡错位）。滚动到底再回源组，
@@ -553,6 +566,9 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     expect(sourceIdsAfter).not.toContain(movedId)
     expect(targetIdsAfter).toContain(movedId)
     expect(targetIdsAfter.indexOf(movedId!)).toBeLessThanOrEqual(2)
+    expect(
+      await targetGrid.locator(`[data-diy-draggable="${movedId}"]`).getAttribute('data-diy-container'),
+    ).toBe(targetContainerId)
     expect(sourceCountBefore).toBeGreaterThan(0)
     expect(targetCountBefore).toBeGreaterThan(0)
   })

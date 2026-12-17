@@ -115,3 +115,14 @@ describe("gen-docs-metrics", () => {
     expect(red.out).toContain("testFiles");
   });
 });
+
+describe("generatedAt 确定性（C 去时间戳）", () => {
+  it("两次重出 generatedAt 恒等（运行时钟已移除）", async () => {
+    expect(runGen().status).toBe(0);
+    const first = readMetrics().generatedAt;
+    await new Promise((r) => setTimeout(r, 1100));
+    expect(runGen().status).toBe(0);
+    const second = readMetrics().generatedAt;
+    expect(first).toBe(second);
+  });
+});

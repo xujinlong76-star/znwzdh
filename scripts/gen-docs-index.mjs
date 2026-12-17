@@ -31,6 +31,7 @@
  * 本脚本不修改 scripts/check-governance.mjs 或 scripts/verify.mjs（由 Lead 集成）。
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -43,9 +44,18 @@ const argv = process.argv.slice(2);
 // 这些是从仓库真实结构采集的常量，不是运行时猜测。运行时只动态枚举 docs/ 下的 .md，
 // 其余目录（deliverables / scripts）的结构由下面的清单固定，并用 --check 校验其仍存在。
 
-// generatedAt 用运行时钟（与 gen-docs-metrics.mjs 同口径）：写死常量会让索引永久停在
-// 建索引那天（2026-11-06），无法反映真实重出时刻；--check 不比对本字段，故不影响门禁。
-const GENERATED_AT = new Date().toISOString();
+// generatedAt 派生自 git HEAD 提交时刻（确定性）：同一 commit 重出恒等，可审计、可复现；
+// 无 git 环境（导出包 / 测试夹具）回退确定性常量，不冒充运行时刻。--check 不比对本字段。
+function headCommitTime() {
+  try {
+    return execFileSync("git", ["log", "-1", "--format=%cI"], {
+      cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  } catch {
+    return "1970-01-01T00:00:00.000Z";
+  }
+}
+const GENERATED_AT = headCommitTime();
 
 /** docs/ 下 git 已跟踪的 87 份 .md（git ls-files 口径，顺序与 docs/INDEX.md 同款按路径排序）。 */
 const GIT_TRACKED_DOCS = [

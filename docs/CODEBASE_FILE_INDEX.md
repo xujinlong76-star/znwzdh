@@ -28,9 +28,9 @@
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 263 | 263 | 0 |
-| `scripts` | 380 | 379 | 1 |
+| `scripts` | 381 | 380 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11972** | **5304** | **6667** |
+| **合计** | **11973** | **5305** | **6667** |
 
 ## `根级文件`
 
@@ -170,7 +170,7 @@
 | `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 47 |
-| `apps/api/src/jobs.ts` | 2789 |
+| `apps/api/src/jobs.ts` | 2809 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
 | `apps/api/src/jobs/cron.ts` | 62 |
 | `apps/api/src/jobs/index.ts` | 26 |
@@ -3811,7 +3811,7 @@
 | `apps/web-overlay/test/video-live-harvest-check.test.ts` | 112 |
 | `apps/web-overlay/test/video-mega-suite.test.ts` | 149 |
 | `apps/web-overlay/test/video-metadata-policy.test.ts` | 60 |
-| `apps/web-overlay/test/video-multi-platform-seo.test.ts` | 358 |
+| `apps/web-overlay/test/video-multi-platform-seo.test.ts` | 376 |
 | `apps/web-overlay/test/video-page-caching.test.ts` | 82 |
 | `apps/web-overlay/test/video-pip-html-sink.test.ts` | 301 |
 | `apps/web-overlay/test/video-playback-throttle.test.ts` | 219 |
@@ -5366,7 +5366,8 @@
 | `scripts/push-to-github-safety.test.ts` | 42 |
 | `scripts/push-to-github.bat` | 80 |
 | `scripts/push-to-github.sh` | 70 |
-| `scripts/qualityGuard.ts` | 458 |
+| `scripts/qualityGuard.test.ts` | 27 |
+| `scripts/qualityGuard.ts` | 471 |
 | `scripts/release-check.mjs` | 103 |
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |

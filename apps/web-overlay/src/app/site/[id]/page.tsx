@@ -275,11 +275,13 @@ async function loadSiteMetadataData(safeId: string) {
   'use cache'
   cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
-  const [site, categories] = await Promise.all([
+  const [site, categories, decision] = await Promise.all([
     hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
     loadCategories(3600),
+    // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
+    loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),
   ])
-  return { site, categories }
+  return { site, categories, decision }
 }
 
 /**
@@ -302,7 +304,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // 探针判定 notFound() 只作闸放行后的兜底。
   // 站点与分类表并发取：分类表是全站共享的长缓存（3600s），先等站点再等它，
   // 等于在缓存刚过期那一刻给每个详情页快照多压一个往返。
-  const { site, categories } = await loadSiteMetadataData(safeId)
+  const { site, categories, decision } = await loadSiteMetadataData(safeId)
 
   const canonical = `/site/${encodeURIComponent(site && site.id ? site.id : safeId)}`
   if (!site) {
@@ -340,7 +342,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
    */
   const categoryName = categoryNameOf(categories, site.categoryId)
   const title = `${site.title} · ${categoryName ?? '站点详情'}`
-  const description = siteMetaDescription(site, categoryName)
+  const description = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
   return {
     title,
     description,

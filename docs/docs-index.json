@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-16T07:17:24.552Z",
+  "generatedAt": "2026-12-17T11:31:22.353Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 193,
+    "docsMdDisk": 218,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -1064,13 +1064,151 @@
       "status": "historical"
     },
     {
+      "path": "strategy/strategy-dev-round-10.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-11.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-12.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-13.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-14.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-15.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-16.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-17.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-18.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-19.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/strategy-dev-round-2.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
     },
     {
+      "path": "strategy/strategy-dev-round-20.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-21.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-22.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-23.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-24.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-25.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-26.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-27.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-28.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-29.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/strategy-dev-round-3.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-30.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-31.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-32.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1095,6 +1233,18 @@
     },
     {
       "path": "strategy/strategy-dev-round-7.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-8.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/wool-space-research-20261216.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

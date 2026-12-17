@@ -1,22 +1,22 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-16T07:17:24.716Z",
+  "generatedAt": "2026-12-17T11:31:22.507Z",
   "source": {
     "apps/api/src": {
       "files": 230,
-      "lines": 69199
+      "lines": 69379
     },
     "apps/web-overlay/src": {
       "files": 1252,
-      "lines": 314308
+      "lines": 314949
     },
     "packages/core/src": {
       "files": 123,
-      "lines": 31320
+      "lines": 31740
     },
     "packages/store/src": {
       "files": 116,
-      "lines": 43963
+      "lines": 43973
     },
     "packages/ai/src": {
       "files": 19,
@@ -27,19 +27,19 @@
       "lines": 2447
     },
     "scripts": {
-      "files": 337,
-      "lines": 78090
+      "files": 340,
+      "lines": 78777
     }
   },
   "scriptsIndex": {
-    "files": 337,
-    "topLevelMjs": 187,
+    "files": 340,
+    "topLevelMjs": 188,
     "topLevelCheckMjs": 66
   },
   "restRoutes": 426,
   "bffRoutes": 64,
   "pages": 105,
-  "testFiles": 1676,
+  "testFiles": 1678,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -49,15 +49,15 @@
   "e2eSpecs": 58,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
-    "collectedApprox": 1609
+    "collectedApprox": 1611
   },
   "tables": 96,
   "tablesDrizzle": 63,
   "ci": {
     "jobs": 15,
     "steps": 155,
-    "lines": 1499
+    "lines": 1504
   },
-  "docsMd": 193,
+  "docsMd": 218,
   "node": "v24.22.1"
 }

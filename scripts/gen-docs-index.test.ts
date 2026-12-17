@@ -9,7 +9,7 @@
  *   4. 索引登记的文件被删 → --check 判红。
  */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,5 +77,16 @@ describe("gen-docs-index", () => {
     const red = runGen(["--check"]);
     expect(red.status).toBe(1);
     expect(red.out).toContain("0001-first.md");
+  });
+});
+
+describe("generatedAt 确定性（C 去时间戳）", () => {
+  it("两次重出 generatedAt 恒等（运行时钟已移除）", async () => {
+    expect(runGen().status).toBe(0);
+    const first = JSON.parse(readFileSync(join(dir, "docs/docs-index.json"), "utf8")).generatedAt;
+    await new Promise((r) => setTimeout(r, 1100));
+    expect(runGen().status).toBe(0);
+    const second = JSON.parse(readFileSync(join(dir, "docs/docs-index.json"), "utf8")).generatedAt;
+    expect(first).toBe(second);
   });
 });

@@ -172,6 +172,16 @@ function gitTrackedFiles() {
   }
 }
 
+function headCommitTime() {
+  try {
+    return execFileSync("git", ["log", "-1", "--format=%cI"], {
+      cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  } catch {
+    return "1970-01-01T00:00:00.000Z";
+  }
+}
+
 const trackedFiles = gitTrackedFiles();
 const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mjs)$/;
 
@@ -182,7 +192,7 @@ function countTrackedTestFiles() {
 
 const metrics = {
   _note: "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  generatedAt: new Date().toISOString(),
+  generatedAt: headCommitTime(),
   source: {
     "apps/api/src": sourceStats(["apps/api/src"]),
     "apps/web-overlay/src": sourceStats(["apps/web-overlay/src"]),
@@ -303,7 +313,8 @@ if (argv.includes("--check")) {
   //   - 结构性数字（表数 / CI 作业数 / BFF 页数）任何变化都判红 —— 它们变了文档必须跟；
   //   - 规模数字（文件数 / 行数 / 路由数 / 测试数）允许增长，但**大幅回退 > 10%** 判红
   //     （删库/误删源码/生成器坏了才会出现），增长只打印提示；
-  //   - 忽略 generatedAt（否则每次跑都红）。
+  //   - 忽略 generatedAt（派生自 git HEAD 提交时刻，同 commit 恒等；仍不比对，避免
+  //     产物在旧 commit 上生成时被误判漂移）。
   const structural = [
     ["tables", cur.tables, live.tables],
     ["tablesDrizzle", cur.tablesDrizzle, live.tablesDrizzle],

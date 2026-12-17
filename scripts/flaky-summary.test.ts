@@ -54,7 +54,13 @@ const REAL_SHAPE = `<?xml version="1.0" encoding="UTF-8"?>
 describe("flaky 识别口径", () => {
   it("只认 retries 转绿：passed + 首跑失败附件痕迹", () => {
     expect(parseFlaky(REAL_SHAPE)).toEqual([
-      { classname: "toolbar-360-overflow.spec.ts", name: "工具栏 › 360px：多选按钮收进探索菜单" },
+      {
+        classname: "toolbar-360-overflow.spec.ts",
+        name: "工具栏 › 360px：多选按钮收进探索菜单",
+        retries: 1,
+        tracePaths: ["test-results/toolbar-360-overflow-工具栏-desktop-chrome-retry1/trace.zip"],
+        project: "desktop-chrome",
+      },
     ]);
   });
 
@@ -77,7 +83,7 @@ describe("CLI 与 CI 接线", () => {
     const res = spawnSync(process.execPath, [SCRIPT, join(tempDir(), "missing.xml")], {
       encoding: "utf8",
     });
-    expect(res.status).toBe(1);
+    expect(res.status).toBe(2);
     expect(`${res.stdout}${res.stderr}`).toContain("产物缺失");
   });
 
@@ -87,11 +93,32 @@ describe("CLI 与 CI 接线", () => {
     const res = spawnSync(process.execPath, [SCRIPT, file], { encoding: "utf8" });
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("::warning title=Flaky 转绿::toolbar-360-overflow.spec.ts");
-    expect(res.stdout).toContain("flaky=1");
+    expect(res.stdout).toContain("scanned=4 flaky=1");
   });
 
   it("ci.yml E2E 作业真跑 flaky-summary（与 junit 同锚点条件）", () => {
     const ci = readFileSync(".github/workflows/ci.yml", "utf8");
     expect(ci).toContain("node scripts/flaky-summary.mjs junit-e2e-${{ matrix.shard }}.xml");
+  });
+});
+
+describe("P0-34-A Agent 5：空扫描与转义", () => {
+  it("0 testcase 不能宣称无 flaky：渲染明说 + CLI exit 2", () => {
+    expect(renderFlakySummary([], "junit.xml", 0)).toContain("不能据此宣称无 flaky");
+    expect(renderFlakySummary([], "junit.xml", 3)).toContain("扫描 3 个用例");
+    const file = join(tempDir(), "empty.xml");
+    writeFileSync(file, "<testsuites></testsuites>");
+    const res = spawnSync(process.execPath, [SCRIPT, file], { encoding: "utf8" });
+    expect(res.status).toBe(2);
+  });
+
+  it("用例名带 % 与竖线：warning 注解转义、表格不打散", () => {
+    const xml = REAL_SHAPE.replace("工具栏 › 360px：多选按钮收进探索菜单", "100% 宽度 | 竖线");
+    const file = join(tempDir(), "junit.xml");
+    writeFileSync(file, xml);
+    const res = spawnSync(process.execPath, [SCRIPT, file], { encoding: "utf8" });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain("100%25 宽度");
+    expect(res.stdout).toContain("100% 宽度 \\| 竖线");
   });
 });

@@ -288,6 +288,13 @@ export const DEFUSED_GATES = [
       // U-21：这一步的 if: 含 matrix.shard == 1（ci.yml），分片 2 上被条件跳过是设计、
       // 不是撤防——shard: 1 让 findDefused 在分片 2 上把它按「不适用」处理，不告警。
       { id: "quarantine-e2e", label: "隔离用例取证（@quarantine，末尾 exit 0 故不阻塞）", shard: 1 },
+      // P0-34-A Agent 5 补登记：遥测/flaky/红灯台账/隔离对账此前未登记，
+      // skipped 时账上无它们——正是 P1-5「台账未暴露隔离没跑成」的结构因。
+      { id: "flaky-summary", label: "Flaky 汇总（retries 转绿清单，flaky-summary.mjs）" },
+      { id: "e2e-red-ledger", label: "红灯台账（ci-red-ledger --require-no-new --strict-ttl）" },
+      { id: "test-telemetry", label: "测试遥测（test-telemetry 扫 junit + 隔离台账到期）" },
+      { id: "quarantine-list", label: "隔离清单对账（--list ↔ 台账，执行前）", shard: 1 },
+      { id: "quarantine-check", label: "隔离台账读数（junit 条数对账 + 过期校验）", shard: 1 },
     ],
   },
   {
@@ -384,6 +391,11 @@ export const DEFUSED_GATES = [
         id: "generated-consistency",
         label: "生成物一致性（check-generated-consistency）",
         note: "2026-12-16 补登记：步骤已接线但漏登撤防表，skipped 时账上无它（check-ci-gate 判红）",
+      },
+      {
+        id: "quarantine-ledger",
+        label: "E2E 隔离台账（check-quarantine --strict）",
+        note: "2026-12-17 P0-34-A Agent 5 接线：此前只进治理聚合器、不进 CI",
       },
     ],
   },

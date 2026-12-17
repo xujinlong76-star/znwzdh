@@ -3,14 +3,14 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T08:43:50.078Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T10:16:19.099Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
 | 区域 | 已跟踪文件 | 逐条列出 | 二进制资源（仅计数） |
 | :--- | ---: | ---: | ---: |
-| `根级文件` | 39 | 38 | 1 |
+| `根级文件` | 38 | 37 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
@@ -28,9 +28,9 @@
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 264 | 264 | 0 |
-| `scripts` | 381 | 380 | 1 |
+| `scripts` | 383 | 382 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11974** | **5306** | **6667** |
+| **合计** | **11975** | **5307** | **6667** |
 
 ## `根级文件`
 
@@ -69,7 +69,6 @@
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 11008 |
 | `pnpm-workspace.yaml` | 155 |
-| `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
 | `turbo.json` | 1 |
 | `vitest.config.ts` | 175 |
@@ -93,7 +92,7 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 54 |
-| `.github/workflows/ci.yml` | 1503 |
+| `.github/workflows/ci.yml` | 1569 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |
@@ -4199,7 +4198,7 @@
 | `docs/SITE-HEALTH-HISTORY-2026-11-01.md` | 53 |
 | `docs/TESTING-CONVENTIONS.md` | 491 |
 | `docs/TESTING-QUARANTINE.md` | 166 |
-| `docs/TESTING-STRATEGY.md` | 197 |
+| `docs/TESTING-STRATEGY.md` | 201 |
 | `docs/TURBOREPO.md` | 42 |
 | `docs/TYPE-RATCHET-2026-12-04.md` | 104 |
 | `docs/UPGRADE-EXECUTION-2026-10-18.md` | 341 |
@@ -4259,7 +4258,7 @@
 | `docs/arch/videos-player-payload-reduction-plan-2026-11-28.md` | 145 |
 | `docs/audits/codeql-notes.md` | 477 |
 | `docs/category-registry-placement-2026-12-07.md` | 117 |
-| `docs/ci-red-ledger.json` | 379 |
+| `docs/ci-red-ledger.json` | 556 |
 | `docs/codebase-index.html` | 235 |
 | `docs/competitor-walkthrough/README.md` | 56 |
 | `docs/content/RECOMMENDED-READING-2026-12-02.md` | 25 |
@@ -4377,7 +4376,7 @@
 
 | 文件 | 行数 |
 | :--- | ---: |
-| `e2e/QUARANTINE.md` | 41 |
+| `e2e/QUARANTINE.md` | 57 |
 | `e2e/admin-dashboard.spec.ts` | 57 |
 | `e2e/admin-jobs.spec.ts` | 38 |
 | `e2e/admin-navigation.spec.ts` | 49 |
@@ -5156,8 +5155,8 @@
 | `scripts/check-pseudo-guards.test.mjs` | 89 |
 | `scripts/check-public-asset-size.mjs` | 399 |
 | `scripts/check-public-asset-size.test.ts` | 296 |
-| `scripts/check-quarantine.mjs` | 196 |
-| `scripts/check-quarantine.test.ts` | 103 |
+| `scripts/check-quarantine.mjs` | 219 |
+| `scripts/check-quarantine.test.ts` | 168 |
 | `scripts/check-rate-limit-exemption.mjs` | 199 |
 | `scripts/check-rate-limit-exemption.test.ts` | 393 |
 | `scripts/check-rest-contract-coverage.mjs` | 132 |
@@ -5183,10 +5182,10 @@
 | `scripts/check-web-overlay-staged.test.ts` | 188 |
 | `scripts/check-web-overlay.mjs` | 312 |
 | `scripts/ci-defused-gates.mjs` | 216 |
-| `scripts/ci-defused-thickness.test.ts` | 156 |
-| `scripts/ci-defused.test.ts` | 1387 |
+| `scripts/ci-defused-thickness.test.ts` | 160 |
+| `scripts/ci-defused.test.ts` | 1388 |
 | `scripts/ci-red-ledger.mjs` | 181 |
-| `scripts/ci-red-ledger.test.ts` | 387 |
+| `scripts/ci-red-ledger.test.ts` | 417 |
 | `scripts/ci-status.mjs` | 238 |
 | `scripts/ci-status.test.ts` | 100 |
 | `scripts/clean-navigation-tags.mjs` | 628 |
@@ -5259,8 +5258,8 @@
 | `scripts/fixtures/pseudo-guard-ratchet.json` | 26 |
 | `scripts/fixtures/search-eval.sample.json` | 20 |
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
-| `scripts/flaky-summary.mjs` | 111 |
-| `scripts/flaky-summary.test.ts` | 97 |
+| `scripts/flaky-summary.mjs` | 116 |
+| `scripts/flaky-summary.test.ts` | 124 |
 | `scripts/gates.json` | 432 |
 | `scripts/gen-docs-index.mjs` | 506 |
 | `scripts/gen-docs-index.test.ts` | 81 |
@@ -5293,8 +5292,8 @@
 | `scripts/junit-summary.test.ts` | 207 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
-| `scripts/lib/ci-defused.mjs` | 969 |
-| `scripts/lib/ci-red-ledger.mjs` | 292 |
+| `scripts/lib/ci-defused.mjs` | 981 |
+| `scripts/lib/ci-red-ledger.mjs` | 360 |
 | `scripts/lib/ci-workflow.mjs` | 193 |
 | `scripts/lib/ci-workflow.test.ts` | 195 |
 | `scripts/lib/commit-atomicity.mjs` | 803 |
@@ -5309,8 +5308,10 @@
 | `scripts/lib/git-blobs.test.ts` | 61 |
 | `scripts/lib/hooks-fresh.mjs` | 196 |
 | `scripts/lib/html-flight.mjs` | 58 |
+| `scripts/lib/junit-flaky.mjs` | 119 |
 | `scripts/lib/overlay-drift.mjs` | 276 |
 | `scripts/lib/overlay-drift.test.ts` | 391 |
+| `scripts/lib/quarantine-ledger.mjs` | 256 |
 | `scripts/lib/rate-limit-check.mjs` | 274 |
 | `scripts/lib/rest-contract-coverage.mjs` | 154 |
 | `scripts/lib/rest-contract-types.mjs` | 234 |
@@ -5406,8 +5407,8 @@
 | `scripts/test-impact.mjs` | 302 |
 | `scripts/test-impact.test.ts` | 437 |
 | `scripts/test-pack-mapping.mjs` | 48 |
-| `scripts/test-telemetry.mjs` | 243 |
-| `scripts/test-telemetry.test.ts` | 117 |
+| `scripts/test-telemetry.mjs` | 313 |
+| `scripts/test-telemetry.test.ts` | 213 |
 | `scripts/test/backfill-facets.test.mjs` | 58 |
 | `scripts/test/generate-web-mirror.test.mjs` | 86 |
 | `scripts/test/html-budget.test.mjs` | 360 |

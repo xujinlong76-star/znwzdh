@@ -116,7 +116,7 @@ web-overlay ──devDep──→ core（运行时多为镜像副本，见 §4/�
 
 中枢侧：Fastify `buildServer(ctx)`（server.ts 注册 71 个路由插件，file-index 注记；实测 register 行 1181–1253 共约 70 个 + cors/rate-limit + openapi.json/docs）。路由 scope 声明（public/read/write/admin，auth.ts KNOWN_ROUTE_SCOPES）是 hub 策略表与 OpenAPI 的共同源头——**新增/改路由必须同批重跑 gen-hub-route-policy + gen-rest-contracts**，否则前端网关 deny 或契约漂移。
 
-部署拓扑：docker-compose api（8787，仅绑 127.0.0.1，/api/ready 健康检查）+ web（3000，NAVHUB_STORAGE_BASE_URL=http://navhub-api:8787）。开放模式下直连 8787 可绕网关，故端口回环绑定是安全边界不是配置偏好。
+部署拓扑：docker-compose api（8787，仅绑 127.0.0.1，/api/ready 健康检查）+ web（3000，NAVHUB_STORAGE_BASE_URL=`http://navhub-api:8787`）。开放模式下直连 8787 可绕网关，故端口回环绑定是安全边界不是配置偏好。
 
 ## 8. 测试盘点（实测计数，命令：ls-tree + `.test./.spec.` 过滤）
 

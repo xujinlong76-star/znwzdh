@@ -98,6 +98,31 @@ describe("知名度回填与排序键", () => {
     expect(r1?.popularityPin).toBe(false);
   });
 
+  it("宽松键回填：www/scheme 形态差命中，歧义（同宽松键多站）跳过", async () => {
+    const cat = await repo.createCategory({ title: "宽松键分类" });
+    // 真实旧错（2026-12-16 实测）：navigation.json 49 站无分，其中微博/Midjourney
+    // 等 5 站与 popularity 条目仅 www/scheme 形态差，canonicalizeUrl 精确键双不命中。
+    const wwwSite = await repo.createSite({ url: "https://www.loose-www.example.com", title: "LooseWww", categoryId: cat.id });
+    const schemeSite = await repo.createSite({ url: "https://loose-scheme.example.com", title: "LooseScheme", categoryId: cat.id });
+    const ambA = await repo.createSite({ url: "https://www.loose-amb.example.com", title: "AmbA", categoryId: cat.id });
+    const ambB = await repo.createSite({ url: "https://loose-amb-b.example.com", title: "AmbB", categoryId: cat.id });
+    // 绕过去重守卫构造存量歧义：同宽松键 loose-amb.example.com 两站并存
+    await repo.run("UPDATE sites SET url = ? WHERE id = ?", ["http://loose-amb.example.com", ambB.id]);
+
+    const result = await repo.applyPopularityScores([
+      { id: "nav-loose-www", url: "https://loose-www.example.com/", score: 68.32, source: "test" },
+      { id: "nav-loose-scheme", url: "http://loose-scheme.example.com", score: 56.92, source: "test" },
+      { id: "nav-loose-amb", url: "https://loose-amb.example.com/", score: 99, source: "test" },
+    ]);
+    expect(result.matchedByLoose).toBe(2);
+    expect(result.unmatchedEntryIds).toEqual(["nav-loose-amb"]);
+    expect((await repo.getSite(wwwSite.id))?.popularityScore).toBe(68.32);
+    expect((await repo.getSite(schemeSite.id))?.popularityScore).toBe(56.92);
+    // 歧义不猜：两站都不写
+    expect((await repo.getSite(ambA.id))?.popularityScore).toBe(0);
+    expect((await repo.getSite(ambB.id))?.popularityScore).toBe(0);
+  });
+
   it("S5：popularity 压 sort；keyset 游标翻页无重复无漏行", async () => {
     const cat = await repo.createCategory({ title: "列表排序分类" });
     const made: Array<{ id: string; pop: number; sort: number; trend: number }> = [];

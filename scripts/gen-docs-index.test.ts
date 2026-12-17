@@ -1,14 +1,16 @@
 /**
  * docs 索引生成器（scripts/gen-docs-index.mjs）的判红自测。
  *
- * 2026-12-03 深研 M-14 的真实旧错回放：ADR-0012 入库时未同批重出
- * docs/docs-index.json，基线 --check 直接红。夹具在临时目录复刻同一形状：
- *   1. 生成后 --check 绿；
- *   2. 新增未登记 .md（模拟 ADR-0012 漏登记）→ --check 判红且点名该文件；
- *   3. 重出索引后恢复绿；
- *   4. 索引登记的文件被删 → --check 判红；
- *   5. 已登记 GIT_TRACKED_DOCS 的文件被标 tracked=false/source=disk-extra
- *      → --check 语义校验判红（PR #867 chatgpt-handoff 误标回放）。
+ * 2026-12-17 PR #867 重构：tracked/source 只由真实
+ * `git ls-files -z -- docs` 决定，删静态已跟踪清单与容忍基线。
+ * 夹具因此必须是真实 Git 仓库（git init + git add），覆盖六场景：
+ *   1. 未跟踪文档标 tracked=false（adr/ 下为 adr-untracked，其余 disk-extra）；
+ *   2. 已跟踪文档标 tracked=true/source=git-tracked，计数与 git 实测一致；
+ *   3. 新增已跟踪文档未重生成 → --check 判红并点名；
+ *   4. 移除跟踪（git rm --cached）后 JSON 仍标已跟踪 → --check 判红；
+ *   5. 已登记/已跟踪文件磁盘删除 → --check 判红，生成也直接失败；
+ *   6. 重新生成后 --check 通过。
+ * 另保留旧错回放：新增未登记 .md（ADR-0012 漏登记）判红、重出恢复绿。
  */
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -28,6 +30,10 @@ function write(rel: string, text: string) {
   writeFileSync(p, text, "utf8");
 }
 
+function git(...args: string[]) {
+  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+}
+
 function runGen(args: string[] = []) {
   try {
     const out = execFileSync(process.execPath, [join(dir, "scripts/gen-docs-index.mjs"), ...args], {
@@ -42,6 +48,19 @@ function runGen(args: string[] = []) {
   }
 }
 
+function readIndex() {
+  return JSON.parse(readFileSync(join(dir, "docs/docs-index.json"), "utf8")) as {
+    counts: { docsMdDisk: number; docsMdGitTracked: number; docsMdUntrackedAdr: number };
+    docs: { path: string; tracked: boolean; source: string }[];
+  };
+}
+
+function gitTrackedMdCount() {
+  return git("ls-files", "-z", "--", "docs")
+    .split("\0")
+    .filter((f) => f.startsWith("docs/") && f.toLowerCase().endsWith(".md")).length;
+}
+
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "docs-index-test-"));
   mkdirSync(join(dir, "scripts"), { recursive: true });
@@ -51,7 +70,12 @@ beforeAll(() => {
   write("docs/seo/CURRENT.md", "# seo\n");
   write("scripts/INDEX.md", "# scripts\n");
   write("deliverables/INDEX.md", "# deliverables\n");
+  write("docs/tracked.md", "# tracked\n");
+  write("docs/untracked.md", "# untracked\n");
   write("docs/adr/0001-first.md", "# ADR-0001\n");
+  // 真实 Git 夹具：只暂存一部分，tracked 状态由 git ls-files 决定
+  git("init", "-q");
+  git("add", "docs/tracked.md", "docs/_archive/README.md", "docs/seo/CURRENT.md");
 });
 
 afterAll(() => {
@@ -59,8 +83,16 @@ afterAll(() => {
 });
 
 describe("gen-docs-index", () => {
-  it("生成后 --check 绿", () => {
+  it("未跟踪/已跟踪由 git ls-files 逐份决定，生成后 --check 绿", () => {
     expect(runGen().status).toBe(0);
+    const idx = readIndex();
+    const byPath = new Map(idx.docs.map((d) => [d.path, d]));
+    expect(byPath.get("tracked.md")).toMatchObject({ tracked: true, source: "git-tracked" });
+    expect(byPath.get("untracked.md")).toMatchObject({ tracked: false, source: "disk-extra" });
+    expect(byPath.get("adr/0001-first.md")).toMatchObject({ tracked: false, source: "adr-untracked" });
+    expect(idx.counts.docsMdGitTracked).toBe(gitTrackedMdCount());
+    expect(idx.counts.docsMdUntrackedAdr).toBe(1);
+    expect(idx.counts.docsMdDisk).toBe(idx.docs.length);
     expect(runGen(["--check"]).status).toBe(0);
   });
 
@@ -74,34 +106,61 @@ describe("gen-docs-index", () => {
     expect(runGen(["--check"]).status).toBe(0);
   });
 
-  it("索引登记的文件被删时 --check 判红", () => {
-    rmSync(join(dir, "docs/adr/0001-first.md"));
+  it("新增已跟踪文档未重生成时 --check 判红并点名（#867 误标回放）", () => {
+    write("docs/new-tracked.md", "# new tracked\n");
+    git("add", "docs/new-tracked.md");
     const red = runGen(["--check"]);
     expect(red.status).toBe(1);
-    expect(red.out).toContain("0001-first.md");
+    expect(red.out).toContain("new-tracked.md");
+    // 重生成后标为 git-tracked 且恢复绿
+    expect(runGen().status).toBe(0);
+    const entry = readIndex().docs.find((d) => d.path === "new-tracked.md");
+    expect(entry).toMatchObject({ tracked: true, source: "git-tracked" });
+    expect(runGen(["--check"]).status).toBe(0);
   });
 
-  it("已登记清单的文件被标 tracked=false/disk-extra 时 --check 判红（#867 语义校验回放）", () => {
-    // docs/INDEX.md 在 GIT_TRACKED_DOCS 清单内，生成后应标 git-tracked
-    write("docs/INDEX.md", "# index\n");
-    expect(runGen().status).toBe(0);
-    const idxPath = join(dir, "docs/docs-index.json");
-    const idx = JSON.parse(readFileSync(idxPath, "utf8")) as {
-      docs: { path: string; tracked: boolean; source: string }[];
-    };
-    const entry = idx.docs.find((d) => d.path === "INDEX.md");
-    expect(entry).toMatchObject({ tracked: true, source: "git-tracked" });
-    // 复刻 #867 旧错：已提交/已登记文件被标成未跟踪 disk-extra
-    if (entry) {
-      entry.tracked = false;
-      entry.source = "disk-extra";
-    }
-    writeFileSync(idxPath, JSON.stringify(idx, null, 2) + "\n", "utf8");
+  it("移除跟踪后 JSON 仍标已跟踪时 --check 判红", () => {
+    git("rm", "-q", "--cached", "docs/new-tracked.md");
     const red = runGen(["--check"]);
     expect(red.status).toBe(1);
-    expect(red.out).toContain("INDEX.md");
-    // 重出索引后恢复绿
+    expect(red.out).toContain("new-tracked.md");
+    // 重生成后降为 disk-extra 且恢复绿
+    expect(runGen().status).toBe(0);
+    const entry = readIndex().docs.find((d) => d.path === "new-tracked.md");
+    expect(entry).toMatchObject({ tracked: false, source: "disk-extra" });
+    expect(runGen(["--check"]).status).toBe(0);
+  });
+
+  it("已跟踪文件磁盘删除时 --check 判红且生成直接失败", () => {
+    rmSync(join(dir, "docs/tracked.md"));
+    const red = runGen(["--check"]);
+    expect(red.status).toBe(1);
+    expect(red.out).toContain("tracked.md");
+    // Git 已跟踪但磁盘缺失：生成不得产出与实物矛盾的索引
+    const gen = runGen();
+    expect(gen.status).toBe(1);
+    expect(gen.out).toContain("tracked.md");
+    // 恢复文件后重生成恢复绿
+    write("docs/tracked.md", "# tracked\n");
     expect(runGen().status).toBe(0);
     expect(runGen(["--check"]).status).toBe(0);
+  });
+
+  it("生成后 --check 通过且计数与 git 实测一致", () => {
+    expect(runGen().status).toBe(0);
+    expect(runGen(["--check"]).status).toBe(0);
+    const idx = readIndex();
+    expect(idx.counts.docsMdGitTracked).toBe(gitTrackedMdCount());
+    // 无已跟踪文档被标 disk-extra/adr-untracked（#867 根因不得复发）
+    const gitTracked = new Set(
+      git("ls-files", "-z", "--", "docs")
+        .split("\0")
+        .filter((f) => f.startsWith("docs/") && f.toLowerCase().endsWith(".md"))
+        .map((f) => f.slice("docs/".length)),
+    );
+    for (const d of idx.docs) {
+      expect(d.tracked).toBe(gitTracked.has(d.path));
+      if (d.tracked) expect(d.source).toBe("git-tracked");
+    }
   });
 });

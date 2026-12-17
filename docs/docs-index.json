@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-17T14:11:18.063Z",
+  "generatedAt": "2026-12-17T14:34:29.935Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
     "docsMdDisk": 236,
-    "docsMdGitTracked": 88,
-    "docsMdUntrackedAdr": 7,
+    "docsMdGitTracked": 236,
+    "docsMdUntrackedAdr": 0,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
     "scriptsCheckMjs": 66
   },
   "notes": [
-    "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；2026-12-17 补登记 audit/chatgpt-handoff-20261217.md 后清单为 88 份。本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造数字。",
-    "初始采集时磁盘实存 91 份 = 87 已跟踪 + 4 份未跟踪 docs/adr/（3 ADR + README）；采集后又出现并行会话新增的未跟踪 .md 时，buildIndex() 会动态纳入并标 source=disk-extra，--check 不误报。",
+    "tracked/source 由生成时真实执行的 git ls-files -z -- docs 决定，逐份与磁盘枚举取交集；无静态已跟踪清单、无容忍基线（2026-12-17 PR #867 重构，旧清单 88 份曾把其余已跟踪文档误标 tracked=false）。",
+    "未跟踪的 docs/adr/*.md 标 source=adr-untracked、其余未跟踪 .md 标 source=disk-extra，计数均动态实测；git add 后重生成即自动转为 git-tracked。",
     "任务书给的 deliverables/ 19 份报告 = 旧口径；磁盘实存 20 份 .md，按真实名称全量登记，不凑数删减。",
     "本索引只登记 docs/ 下的 .md；docs/ 下另有 metrics.json / plan-status.json 等非 .md 文件，由各自生成器负责（metrics.json 见 scripts/gen-docs-metrics.mjs）。",
-    "docs/_archive/README.md、docs/seo/CURRENT.md、scripts/INDEX.md、deliverables/INDEX.md 是本轮治理新建的人读文档；其中位于 docs/ 下的两份会由 --check 自动纳入登记范围。"
+    "docs/_archive/README.md、docs/seo/CURRENT.md、scripts/INDEX.md、deliverables/INDEX.md 是治理新建的人读文档；其中位于 docs/ 下的两份会由 --check 自动纳入登记范围。"
   ],
   "docs": [
     {
@@ -93,14 +93,14 @@
     },
     {
       "path": "CACHE-COMPONENTS-PILOT-2026-12-03.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "CATEGORY-AUDIT-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -111,8 +111,8 @@
     },
     {
       "path": "CI-DOCKER-SMOKE-RUNBOOK.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -141,8 +141,8 @@
     },
     {
       "path": "COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -153,14 +153,14 @@
     },
     {
       "path": "DEEP-SCAN-AND-PROPOSAL-2026-11-08.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "proposal"
     },
     {
       "path": "DEPLOYMENT-RUNBOOK.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -177,14 +177,14 @@
     },
     {
       "path": "DOCUMENT-ANCHOR-MIGRATION.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "current"
     },
     {
       "path": "FAKE-FEATURES-SWEEP-2026-12-04.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -201,20 +201,20 @@
     },
     {
       "path": "ICON-DEEPDIVE-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "ICON-DEEPDIVE3-2026-12-03.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "ICON-REPO-SYNC-2026-12-03.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -225,14 +225,14 @@
     },
     {
       "path": "INDEXNOW-OPS.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "MAINTENANCE-AGENT-SPEC.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "current"
     },
     {
@@ -267,8 +267,8 @@
     },
     {
       "path": "PRODUCT-OPTIMIZATION-DECISIONS-2026-11-27.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -279,20 +279,20 @@
     },
     {
       "path": "QA-收藏可达性测试计划-W147.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "REACT-COMPILER-ROLLOUT-2026-12-04.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "RELEASE.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -303,14 +303,14 @@
     },
     {
       "path": "SCREENSHOT-PIPELINE-2026-12-03.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "SECURITY-MIGRATION-2026-11-09.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -321,20 +321,20 @@
     },
     {
       "path": "SILENT-CATCH-API-2026-11-15.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "SITE-CATEGORY-TREE-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "SITE-DATA-QUALITY-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -351,8 +351,8 @@
     },
     {
       "path": "TESTING-QUARANTINE.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -363,14 +363,14 @@
     },
     {
       "path": "TURBOREPO.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "TYPE-RATCHET-2026-12-04.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -525,8 +525,8 @@
     },
     {
       "path": "_archive/README.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -537,158 +537,158 @@
     },
     {
       "path": "adr/0001-lite-single-instance-constraint.md",
-      "tracked": false,
-      "source": "adr-untracked",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "decision"
     },
     {
       "path": "adr/0002-strip-types-production-runtime.md",
-      "tracked": false,
-      "source": "adr-untracked",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "decision"
     },
     {
       "path": "adr/0003-coverage-threshold-single-source.md",
-      "tracked": false,
-      "source": "adr-untracked",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "decision"
     },
     {
       "path": "adr/0004-hub-gateway-path-whitelist-vs-ssrf-guard.md",
-      "tracked": false,
-      "source": "adr-untracked",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "decision"
     },
     {
       "path": "adr/0005-web-overlay-source-of-truth-and-mirror-boundary.md",
-      "tracked": false,
-      "source": "adr-untracked",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "decision"
     },
     {
       "path": "adr/0006-job-runner-single-writer-convergence.md",
-      "tracked": false,
-      "source": "adr-untracked",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "decision"
     },
     {
       "path": "adr/0007-local-web-build-completeness.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "adr/0008-favorite-reachability-contract-freeze.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "adr/0009-pg-vector-rehydrate.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "adr/0010-request-body-contract-single-source.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "adr/0011-category-paged-route-and-index-tiering.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "adr/0012-auth-stack-migration-nextauth-to-better-auth.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "adr/0013-open-mode-scope-grant.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "adr/README.md",
-      "tracked": false,
-      "source": "adr-untracked",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "decision"
     },
     {
       "path": "arch/arch-optimization-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/closeout-round-2026-11-29.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/home-payload-lazy-contract-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/home-payload-reduction-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/mcp-audit-reconciliation-adr-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/mcp-call-metrics-adr-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/mcp-egress-security-gates-adr-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/next-compression-defect-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/next-upgrade-16.4.6-plan-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/page-payload-baseline-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/sites-payload-reduction-plan-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "arch/videos-player-payload-reduction-plan-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -699,14 +699,14 @@
     },
     {
       "path": "audits/codeql-notes.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "category-registry-placement-2026-12-07.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -717,182 +717,182 @@
     },
     {
       "path": "content/RECOMMENDED-READING-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "content/TECH-ENCYCLOPEDIA-OUTLINE-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "content/USER-QA-DRAFT-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "contracts/first-visit-navigation-telemetry-2026-11-30.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "contracts/news-api-contract-2026-12-05.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "design/category-hero-og-spec-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "design/diy-bento-recheck-2026-11-27.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "design/favorite-fill-primary-review-2026-12-01.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "design/feedback-report-spec-2026-11-29.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "design/mobile-touch-interaction-spec-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "design/quick-news-column-visual-spec-2026-12-04.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "design/w205-visual-review-2026-12-01.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "evolution-round-2026-11-20-1722-w7-u290.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/chain-ai-search-mcp.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/chain-api-db.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/competitor-database.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/feature-inventory.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/metrics-baseline.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/mission-20261217.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/module-map-ai-mcp.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/module-map-api.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/module-map-core-store.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/module-map-crawl-ops.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/module-map-frontend.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/module-map-overview.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/phase1-report.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/seo-traffic-baseline.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/strategy-12m-draft.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "global-rd/test-gates-inventory.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "me-growth-copy-table.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -903,26 +903,26 @@
     },
     {
       "path": "product/PRD-首访信任-2026-11-27.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "product/feature-optimization-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "product/news-pilot-content-plan-2026-12-05.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "releases/v0.1.0-draft.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -945,26 +945,26 @@
     },
     {
       "path": "security/codeql-clearance-checklist.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "security/codeql-triage-report-2026-11-21.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "security/dependabot-upgrade-checklist.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "security/pr-security-gate.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -975,20 +975,20 @@
     },
     {
       "path": "seo/ASK-ENTRY-SEO-PLAN-2026-11-30.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "proposal"
     },
     {
       "path": "seo/CURRENT.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "seo/FIRST-VISIT-TELEMETRY-SEO-VERIFY-2026-11-30.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -999,8 +999,8 @@
     },
     {
       "path": "seo/SEO-DEEP-RESEARCH-PLAN-2026-11-30.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "proposal"
     },
     {
@@ -1029,8 +1029,8 @@
     },
     {
       "path": "seo/SITE-DESC-THICKEN-ASK-ENTRY-CHECKLIST-2026-12-01.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -1047,32 +1047,32 @@
     },
     {
       "path": "seo/site-descriptions-batch1.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "seo/site-descriptions-batch2.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "seo/site-descriptions-batch3.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "seo/site-descriptions-batch4.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "seo/site-descriptions-orphans.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
@@ -1083,278 +1083,278 @@
     },
     {
       "path": "specs/CHECK-收藏可达性-2026-11-30.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/README.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/SPEC-API契约冻结-2026-11-29.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/SPEC-brief-history-contract-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/SPEC-brief时间线-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/SPEC-可达性治理-2026-12-02.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/SPEC-快讯栏目试点-2026-12-04.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/SPEC-收藏可达性-2026-11-30.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "specs/SPEC-首访信任-2026-11-27.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/competitor-learning-ledger.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/line4-short-video-workflow-metrics-20261216.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/seo-keyword-opportunities.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-line3-exec-20261216.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-10.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-11.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-12.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-13.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-14.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-15.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-16.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-17.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-18.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-19.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-2.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-20.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-21.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-22.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-23.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-24.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-25.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-26.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-27.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-28.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-29.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-3.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-30.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-31.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-32.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-4.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-5.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-6.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-7.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-8.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/strategy-dev-round-9.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {
       "path": "strategy/wool-space-research-20261216.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {

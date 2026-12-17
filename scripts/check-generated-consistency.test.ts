@@ -154,12 +154,13 @@ describe("迁移 import 路径安全（P0-34-A）", () => {
   it("写入失败关闭：procfs 在运行中失效时拒绝且原文件不被截断", () => {
     const target = join(root, "packages/store/src/driver.ts");
     const before = readFileSync(target, "utf8");
-    const procFdDir = "/proc/self/fd";
+    const fakeProcFdDir = join(base, "proc-fd-runtime-failure");
+    mkdirSync(fakeProcFdDir);
     expect(() =>
       writeRepoFileSync(root, "packages/store/src/driver.ts", "pwned", {
-        procFdDir,
+        procFdDir: fakeProcFdDir,
         realpathSync: (path: string) => {
-          if (path.startsWith(procFdDir + "/")) throw new Error("simulated procfs failure");
+          if (path.startsWith(fakeProcFdDir + "/")) throw new Error("simulated procfs failure");
           return realpathSync(path);
         },
       }),
@@ -170,15 +171,14 @@ describe("迁移 import 路径安全（P0-34-A）", () => {
   it("写入失败关闭：最终文件 fd realpath 复核失败时拒绝且原文件不被截断", () => {
     const target = join(root, "packages/store/src/driver.ts");
     const before = readFileSync(target, "utf8");
-    const procFdDir = "/proc/self/fd";
+    // 用真实 /proc/self/fd 打开文件，仅注入 realpath 在最终 fd 复核时失败
     let fdLookups = 0;
     expect(() =>
       writeRepoFileSync(root, "packages/store/src/driver.ts", "pwned", {
-        procFdDir,
         realpathSync: (path: string) => {
-          if (path.startsWith(procFdDir + "/")) {
+          if (path.startsWith("/proc/self/fd/")) {
             fdLookups += 1;
-            if (fdLookups === 1) return realpathSync(path);
+            if (fdLookups === 1) return realpathSync(join(root, "packages/store/src"));
             throw new Error("simulated final fd realpath failure");
           }
           return realpathSync(path);

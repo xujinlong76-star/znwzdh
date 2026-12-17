@@ -217,11 +217,16 @@ export function writeRepoFileSync(root, relPath, content, options = {}) {
     if (!isPathInsideRoot(rootReal, dirReal) || dirReal !== dirname(absolute)) {
       throw new Error("父目录真实路径超出仓库根目录边界：" + relPath);
     }
-    const fd = openSync(
-      procFdDir + "/" + dirFd + "/" + segments[segments.length - 1],
-      constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
-      0o644,
-    );
+    let fd;
+    try {
+      fd = openSync(
+        procFdDir + "/" + dirFd + "/" + segments[segments.length - 1],
+        constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
+        0o644,
+      );
+    } catch (error) {
+      throw new Error("无法经目录描述符安全打开目标文件，拒绝写入（失败关闭）：" + relPath, { cause: error });
+    }
     try {
       assertFdInsideRoot(fd, root, relPath, {
         procFdDir,

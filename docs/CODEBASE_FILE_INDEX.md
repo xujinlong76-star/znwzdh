@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 253 | 245 | 7 |
+| `docs` | 254 | 246 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 382 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12002** | **5334** | **6667** |
+| **合计** | **12003** | **5335** | **6667** |
 
 ## `根级文件`
 
@@ -4265,6 +4265,7 @@
 | `docs/arch/page-payload-baseline-2026-11-28.md` | 115 |
 | `docs/arch/sites-payload-reduction-plan-2026-11-28.md` | 148 |
 | `docs/arch/videos-player-payload-reduction-plan-2026-11-28.md` | 145 |
+| `docs/audit/chatgpt-handoff-20261217.md` | 70 |
 | `docs/audits/codeql-notes.md` | 477 |
 | `docs/category-registry-placement-2026-12-07.md` | 117 |
 | `docs/ci-red-ledger.json` | 379 |

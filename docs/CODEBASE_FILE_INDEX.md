@@ -608,7 +608,7 @@
 | `apps/api/test/plugin-review-rate-limit.test.ts` | 143 |
 | `apps/api/test/plugin-review-undo-b6b7.test.ts` | 403 |
 | `apps/api/test/plugin-reviews-helpful-sort.test.ts` | 186 |
-| `apps/api/test/plugin-round2-batch-b.test.ts` | 364 |
+| `apps/api/test/plugin-round2-batch-b.test.ts` | 367 |
 | `apps/api/test/plugin-round2-batch-d.test.ts` | 588 |
 | `apps/api/test/plugin-seed-sync-async.test.ts` | 196 |
 | `apps/api/test/plugin-slug-decode.test.ts` | 74 |
@@ -3538,7 +3538,7 @@
 | `apps/web-overlay/test/plugin-url-health-behavior.test.ts` | 814 |
 | `apps/web-overlay/test/plugin-url-health-panel.test.ts` | 144 |
 | `apps/web-overlay/test/plugin-url-health-split.test.ts` | 130 |
-| `apps/web-overlay/test/plugin-ux-p1-fixes.test.ts` | 108 |
+| `apps/web-overlay/test/plugin-ux-p1-fixes.test.ts` | 109 |
 | `apps/web-overlay/test/preview-count.test.ts` | 48 |
 | `apps/web-overlay/test/preview-draft.test.ts` | 317 |
 | `apps/web-overlay/test/preview-toggles.test.ts` | 185 |

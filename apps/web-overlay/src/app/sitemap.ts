@@ -6,8 +6,10 @@ import { hubGet } from '@/lib/server/hub'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
+import { selectCnDirect } from '@/lib/cn-direct'
 import {
   categoryEntries,
+  cnDirectEntries,
   collectionEntries,
   countCategorySites,
   sceneEntries,
@@ -207,6 +209,8 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticEntries(origin),
+    // 国内直连承接页条件收录：新鲜证据达门槛才提交，与页面 noindex 同频。
+    ...cnDirectEntries(origin, selectCnDirect()),
     ...siteEntries(origin, sites ?? []),
     ...tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX),
     // 根页也要进 sitemap：新树里它是一级导航入口，站点数来自子树聚合。

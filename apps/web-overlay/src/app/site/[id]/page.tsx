@@ -279,7 +279,7 @@ async function loadSiteMetadataData(safeId: string) {
     hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
     loadCategories(3600),
     // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
-    loadSiteDecision(safeId).catch(() => null),
+    loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),
   ])
   return { site, categories, decision }
 }

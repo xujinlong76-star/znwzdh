@@ -44,9 +44,16 @@ if (!hasRealWebManifest) {
 
 // 1) upstream revision
 let sha = "unknown";
+// commitDate：上游 commit 的提交时刻（ISO），供 UPSTREAM.md 的日期行使用——确定性来源，
+// 不用运行时钟（同一 REF 重 vendor 必须逐字节相同）。
+let commitDate = null;
 try {
   const r = await fetch("https://api.github.com/repos/tianyaxiang/NavSphere/commits/" + REF, { headers: API });
-  if (r.ok) sha = (await r.json()).sha;
+  if (r.ok) {
+    const data = await r.json();
+    sha = data.sha;
+    commitDate = data.commit?.committer?.date ?? null;
+  }
 } catch { /* offline ok */ }
 // API 失败（离线/限流）时不写 unknown：REF 本身就是 pinned 的 40 位
 // commit，解析出的 commit 就是它；只有分支/tag 之类的可变 ref 才保留 unknown。
@@ -298,6 +305,10 @@ for (const rel of [
 }
 
 // 7) write UPSTREAM.md
+// 日期行取上游 commit 的提交时刻（步骤 1 的 API 响应，离线/限流失败时回退确定性常量）：
+// 不用运行时钟——apps/web/UPSTREAM.md 是入库产物，同一 REF 重 vendor 必须逐字节相同，
+// 否则同一个 pin 的镜像每次构建内容都不同（构建可复现红线，check-upstream-ref 守卫）。
+const vendoredAt = commitDate || "1970-01-01T00:00:00.000Z";
 writeFileSync(join(TARGET, "UPSTREAM.md"), [
   "# NavSphere upstream",
   "",
@@ -305,7 +316,7 @@ writeFileSync(join(TARGET, "UPSTREAM.md"), [
   "",
   "- Upstream ref: " + REF,
   "- Upstream commit: " + sha,
-  "- Vendored at: " + new Date().toISOString(),
+  "- Upstream commit date: " + vendoredAt,
   "- Re-vendor: node scripts/vendor-web.mjs",
   "",
   "NavHub-owned files live in apps/web-overlay/ (applied on top of upstream):",

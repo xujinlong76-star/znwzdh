@@ -24,7 +24,7 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
-    expect(CURATED_TOOL_FACTS.length).toBe(27);
+    expect(CURATED_TOOL_FACTS.length).toBe(30);
   });
 
 
@@ -39,7 +39,7 @@ describe("tool-facts 信封校验", () => {
     const did = findCuratedToolFacts("d-id.com")!;
     expect(did.startingPrice.status).toBe("pending"); // 定价页未呈现价格
     for (const r of CURATED_TOOL_FACTS)
-      if (!["bcut.bilibili.cn", "aigc.baidu.com", "bigmodel.cn", "tongyi.aliyun.com", "capcut.cn", "klingai.com", "jimeng.jianying.com"].includes(r.key)) // 轮次30：可灵/即梦中国区官方渠道证据升 direct
+      if (!["bcut.bilibili.cn", "aigc.baidu.com", "bigmodel.cn", "tongyi.aliyun.com", "capcut.cn", "klingai.com", "jimeng.jianying.com", "hailuoai.com", "vidu.cn", "hunyuan.tencent.com"].includes(r.key)) // 轮次30：可灵/即梦中国区官方渠道证据升 direct
         expect(r.cnAvailability.status).toBe("pending");
   });
 
@@ -133,14 +133,14 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
 });
 
 describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
-  it("27 条分布：地区七条直连有据，核验日期如实", () => {
+  it("30 条分布：地区十条直连有据，核验日期如实", () => {
     const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
-    expect(sum.records).toBe(27);
+    expect(sum.records).toBe(30);
     const cn = sum.fields.find((f) => f.field === "cnAvailability")!;
     expect(cn.pending).toBe(20);
-    expect(cn.verifiedFresh).toBe(7);
+    expect(cn.verifiedFresh).toBe(10);
     for (const f of sum.fields)
-      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(27);
+      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(30);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");
     expect(sum.newestVerifiedAt).toBe("2026-12-17");
     expect(sum.staleRecordKeys).toEqual([]);
@@ -151,7 +151,7 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     const price = sum.fields.find((f) => f.field === "startingPrice")!;
     expect(price.verifiedFresh).toBe(0);
     expect(price.verifiedStale).toBeGreaterThan(0);
-    expect(sum.staleRecordKeys.length).toBe(27);
+    expect(sum.staleRecordKeys.length).toBe(30);
   });
 
   it("空集不编造日期", () => {
@@ -172,5 +172,24 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     const jy = findCuratedToolFacts("capcut.cn")!;
     expect(jy.commercialUse.value).toBe("separate_license");
     expect(jy.startingPrice.status).toBe("pending");
+  });
+
+  it("轮次38国内入口组：direct 带证据范围，未取原文不填充不平移", () => {
+    for (const k of ["hailuoai.com", "vidu.cn", "hunyuan.tencent.com"]) {
+      const r = findCuratedToolFacts(k)!;
+      expect(r.cnAvailability.value, k).toBe("direct");
+      expect(r.cnAvailability.note, k).toBeTruthy(); // 证据范围随值记录
+      expect(r.commercialUse.status, k).toBe("pending"); // 商用未明示不推断
+    }
+    const hailuo = findCuratedToolFacts("hailuoai.com")!;
+    expect(hailuo.freeQuota.status).toBe("pending"); // 网页额度未取得原文
+    expect(hailuo.startingPrice.value?.basis).toContain("iOS 内购口径");
+    const vidu = findCuratedToolFacts("vidu.cn")!;
+    expect(vidu.startingPrice.status).toBe("pending"); // 不填第三方 ¥ 数字
+    expect(vidu.freeQuota.status).toBe("pending");
+    expect(vidu.watermarkExport.status).toBe("pending");
+    const hunyuan = findCuratedToolFacts("hunyuan.tencent.com")!;
+    expect(hunyuan.startingPrice.status).toBe("pending"); // API 按量不冒充月价
+    expect(hunyuan.pricingModel.value).toContain("TokenHub");
   });
 });

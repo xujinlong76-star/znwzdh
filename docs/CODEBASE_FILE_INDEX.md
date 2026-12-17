@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T02:38:45.109Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T03:18:17.378Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2584,7 +2584,7 @@
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
 | `apps/web-overlay/src/lib/data-loader.ts` | 313 |
-| `apps/web-overlay/src/lib/data-management.ts` | 186 |
+| `apps/web-overlay/src/lib/data-management.ts` | 187 |
 | `apps/web-overlay/src/lib/date-format.ts` | 39 |
 | `apps/web-overlay/src/lib/daypart.ts` | 90 |
 | `apps/web-overlay/src/lib/dead-link.ts` | 92 |
@@ -3008,7 +3008,7 @@
 | `apps/web-overlay/src/lib/youtube-embeddable.ts` | 32 |
 | `apps/web-overlay/src/navsphere/content/drama-featured.json` | 270 |
 | `apps/web-overlay/src/navsphere/content/navigation-default.json` | 22273 |
-| `apps/web-overlay/src/navsphere/content/navigation.json` | 22273 |
+| `apps/web-overlay/src/navsphere/content/navigation.json` | 22286 |
 | `apps/web-overlay/src/navsphere/content/resource-metadata.json` | 161 |
 | `apps/web-overlay/src/navsphere/content/site.json` | 15 |
 | `apps/web-overlay/src/navsphere/content/video-topics.json` | 1512 |
@@ -3193,7 +3193,7 @@
 | `apps/web-overlay/test/data-loader-health.test.ts` | 156 |
 | `apps/web-overlay/test/data-loader-hub-id.test.ts` | 76 |
 | `apps/web-overlay/test/data-loader-tags.test.ts` | 64 |
-| `apps/web-overlay/test/data-management.test.ts` | 319 |
+| `apps/web-overlay/test/data-management.test.ts` | 320 |
 | `apps/web-overlay/test/date-format.test.ts` | 38 |
 | `apps/web-overlay/test/daypart-hydration.test.ts` | 176 |
 | `apps/web-overlay/test/dead-link.test.ts` | 216 |
@@ -4574,7 +4574,7 @@
 | `packages/core/src/pinyin.ts` | 44 |
 | `packages/core/src/plugin-manifest.ts` | 1481 |
 | `packages/core/src/prefetch.ts` | 194 |
-| `packages/core/src/pricing-overrides.json` | 6037 |
+| `packages/core/src/pricing-overrides.json` | 6042 |
 | `packages/core/src/pricing.ts` | 118 |
 | `packages/core/src/probe-cache.ts` | 235 |
 | `packages/core/src/probe-metrics.ts` | 177 |

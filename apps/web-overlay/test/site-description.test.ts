@@ -130,7 +130,7 @@ describe('短描述治理入口', () => {
     // 2026-12-06 #466：元数据取数包进 'use cache' 的 loadSiteMetadataData，
     // 站点详情改走 hubGet Data Cache 读（300s），不再用 loadSite 探针；并发口径不变。
     expect(page).toContain("await loadSiteMetadataData(safeId)")
-    expect(page).toMatch(/Promise\.all\(\[\s*hubGet<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => null\),?\s*\]\)/)
+    expect(page).toMatch(/Promise\.all\(\[\s*hubGet<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => \{[^}]*return null \}\),?\s*\]\)/)
     expect(page).not.toMatch(/loadSiteCategoryName/)
     expect(page).toMatch(/title = `\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/)
   })

@@ -9629,6 +9629,19 @@
               ]
             },
             {
+              "id": "nav-c2a3a23b9188",
+              "hubId": "nav-c2a3a23b9188",
+              "title": "Character.AI",
+              "href": "https://character.ai/",
+              "description": "与用户创建的虚拟角色进行文本与语音对话的 AI 角色聊天平台，可创建并分享自己的角色",
+              "icon": "https://character.ai/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "角色扮演",
+                "AI对话"
+              ]
+            },
+            {
               "id": "nav-02f1c3126eea",
               "hubId": "nav-02f1c3126eea",
               "title": "通义星尘",

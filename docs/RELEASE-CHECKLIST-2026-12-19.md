@@ -1,6 +1,6 @@
 # 上线 Release Checklist（目标 2026-12-19）
 
-> **配套排期**：[`deliverables/qa/release-plan-2026-12-19.md`](../../deliverables/qa/release-plan-2026-12-19.md)（五批 A–E、12-18 冻结候选、12-19 用户审批）。
+> **配套排期**：[`deliverables/qa/release-plan-2026-12-19.md`](../deliverables/qa/release-plan-2026-12-19.md)（五批 A–E、12-18 冻结候选、12-19 用户审批）。
 > **基线**：远端 main `785a16e11`（CI run 47495328535 = success）。
 > **用法**：上线当次**逐项勾选**并贴证据。任何一项未勾不许上线；状态列写「实测值」不写「已确认」。
 > **红线**：合并主分支 PR / 生产发布 / 改线上环境变量 → **必须先取得用户人工审批**。本清单只做核对，不代表授权。

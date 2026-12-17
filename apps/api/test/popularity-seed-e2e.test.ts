@@ -1,7 +1,7 @@
 /**
  * 知名度冷启动端到端（方案 A，2026-12-01）：
- * 空库 runSeed（基线导入 navigation.json 1635 站）后——
- *   1. popularity-data.json 回填：种子 1635 站 id 全命中、changed>0、回滚快照落盘；
+ * 空库 runSeed（基线导入 navigation.json 1636 站）后——
+ *   1. popularity-data.json 回填：种子 1636 站 id 全命中、changed>0、回滚快照落盘；
  *      2026-12-02 全集版数据文件另含实况库 4405 站条目，空库无此站，
  *      计入 unmatched=4405（报告而非错误，旧断言 unmatched=0 按新行为改写）；
  *   2. 快照投影（S2）叶内序 = pin → popularity → sort：考试备考叶内

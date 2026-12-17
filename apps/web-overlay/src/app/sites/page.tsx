@@ -33,12 +33,24 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = sitesPageTitle(1)
   const description = sitesPageDescription(1)
 
+  // 降级壳不收录（与 /brief、/scenes 及 sitemap 静态列表页同口径）：
+  // 本页在 sitemap 静态清单内、又是全部详情页的内链枢纽，中枢抖动时
+  // 页面本体渲染的是空目录+失败提示；metadata 若无条件可索引，爬虫
+  // 抓到的就是可索引空壳。与页面本体同取数（60s 缓存、失败不抛错），
+  // connection() 同理防构建期预渲染取数。取数失败或目录为空时
+  // noindex,follow（follow 保留详情页权重传导），canonical 不变；
+  // 正常态输出与此前逐字一致。截断（truncated）仍是真实目录，不降级。
+  await connection()
+  const data = await loadSitesPage()
+  const degraded = data.failed || data.all.length === 0
+
   // 显式写 `title:` / `description:`（不用对象简写）：
   // test/route-titles.test.ts 靠正则识别标题来源，简写会被判定成「这个路由没有标题」。
   return {
     title: title,
     description: description,
     alternates: { canonical },
+    ...(degraded ? { robots: { index: false, follow: true } } : {}),
     // og:url 与 canonical 同值
     ...(await pageShareMetadata({ url: canonical, title, description })),
   }

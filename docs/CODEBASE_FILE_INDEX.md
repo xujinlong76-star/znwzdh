@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 253 | 245 | 7 |
+| `docs` | 254 | 246 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 382 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12002** | **5334** | **6667** |
+| **合计** | **12003** | **5335** | **6667** |
 
 ## `根级文件`
 
@@ -2866,7 +2866,7 @@
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 13 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
 | `apps/web-overlay/src/lib/seo/site-description.ts` | 232 |
-| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 251 |
+| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 254 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |
@@ -3387,7 +3387,7 @@
 | `apps/web-overlay/test/import-vault-sync-client.test.ts` | 127 |
 | `apps/web-overlay/test/import-wizard-guard.test.ts` | 431 |
 | `apps/web-overlay/test/import-workbench.test.ts` | 358 |
-| `apps/web-overlay/test/indexation-policy.test.ts` | 47 |
+| `apps/web-overlay/test/indexation-policy.test.ts` | 57 |
 | `apps/web-overlay/test/install-prompt.test.ts` | 48 |
 | `apps/web-overlay/test/install-state.test.ts` | 51 |
 | `apps/web-overlay/test/jobs-honesty.test.ts` | 244 |
@@ -4283,7 +4283,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1748 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4377,6 +4377,7 @@
 | `docs/strategy/strategy-dev-round-31.md` | 28 |
 | `docs/strategy/strategy-dev-round-32.md` | 28 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |
+| `docs/strategy/strategy-dev-round-46.md` | 29 |
 | `docs/strategy/strategy-dev-round-5.md` | 38 |
 | `docs/strategy/strategy-dev-round-6.md` | 36 |
 | `docs/strategy/strategy-dev-round-7.md` | 35 |

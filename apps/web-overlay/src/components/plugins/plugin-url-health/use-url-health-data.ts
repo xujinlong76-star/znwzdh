@@ -111,7 +111,7 @@ export function useUrlHealthData() {
   useEffect(() => {
     // 面板快捷键：「/」聚焦搜索，Esc 清空搜索
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === '/' && document.activeElement !== searchInputRef.current && !['INPUT', 'TEXTAREA'].includes((document.activeElement as HTMLElement)?.tagName)) {
+      if (e.key === '/' && !e.shiftKey && document.activeElement !== searchInputRef.current && !['INPUT', 'TEXTAREA'].includes((document.activeElement as HTMLElement)?.tagName)) {
         e.preventDefault()
         searchInputRef.current?.focus()
       } else if (e.key === 'Escape') {

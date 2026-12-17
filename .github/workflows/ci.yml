@@ -479,6 +479,15 @@ jobs:
     name: 线上 ISR 抽查（CI 内自建预览，PR 门禁）
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
       - name: 为本次 ISR 预览分配隔离端口
         id: isr-ports
         run: |
@@ -494,17 +503,9 @@ jobs:
           const web = await reserve();
           await Promise.all([api, web].map(({ server }) => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))));
           appendFileSync(process.env.GITHUB_ENV, 'NAVHUB_ISR_API_PORT=' + api.port + '\nNAVHUB_ISR_WEB_PORT=' + web.port + '\n');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'api_port=' + api.port + '\nweb_port=' + web.port + '\n');
           console.log('ISR preview ports: API=' + api.port + ', Web=' + web.port);
           NODE
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
-        with:
-          dest: ~/setup-pnpm-${{ runner.name }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/share/pnpm/store
@@ -562,13 +563,13 @@ jobs:
           nohup node apps/api/src/main.ts > "$RUNNER_TEMP/hub.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/hub.pid"
         env:
-          PORT: ${{ env.NAVHUB_ISR_API_PORT }}
+          PORT: ${{ steps.isr-ports.outputs.api_port }}
       # 构建期**给** origin：这个 job 测的是产物跑起来的行为，
       # 「无 origin 能否预渲染」由 test-web 里那条 check-isr-routes 负责，两条互补。
       - run: pnpm --filter navsphere build
         id: isr-build
         env:
-          NAVHUB_SITE_URL: http://localhost:${{ env.NAVHUB_ISR_WEB_PORT }}
+          NAVHUB_SITE_URL: http://localhost:${{ steps.isr-ports.outputs.web_port }}
       # 把构建期烤出的 sitemap/robots 快照连同路由缓存一起删掉，逼第一次请求走
       # 真·运行时渲染（读活着的中枢），而不是吃 300s 的旧快照。
       # 只删 `.body`/`.meta` 这一对文件：`server/app/sitemap.xml/` 是同名的**目录**
@@ -590,7 +591,7 @@ jobs:
           nohup node node_modules/next/dist/bin/next start -p "$NAVHUB_ISR_WEB_PORT" > "$RUNNER_TEMP/web.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/web.pid"
         env:
-          NAVHUB_SITE_URL: http://localhost:${{ env.NAVHUB_ISR_WEB_PORT }}
+          NAVHUB_SITE_URL: http://localhost:${{ steps.isr-ports.outputs.web_port }}
       - name: ISR 线上抽查
         id: isr-live
         # 就绪判据要盯「中枢喂进来的条目」（/site/{id}），不是任意 <loc>：
@@ -832,6 +833,27 @@ jobs:
           for f in $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log $RUNNER_TEMP/hub-limited.log; do
             echo "===== $f"
             tail -80 "$f" 2>/dev/null || echo "（没有这一份日志）"
+          done
+      - name: 清理本次 ISR 预览服务
+        if: ${{ always() }}
+        run: |
+          for pid_file in "$RUNNER_TEMP/hub.pid" "$RUNNER_TEMP/hub-limited.pid" "$RUNNER_TEMP/web.pid"; do
+            [ -f "$pid_file" ] || continue
+            pid="$(cat "$pid_file" 2>/dev/null || true)"
+            case "$pid" in ''|*[!0-9]*) continue ;; esac
+            [ -d "/proc/$pid" ] || continue
+            process_cwd="$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)"
+            case "$process_cwd" in
+              "$GITHUB_WORKSPACE"|"$GITHUB_WORKSPACE"/*)
+                kill "$pid" 2>/dev/null || true
+                for _ in $(seq 1 5); do
+                  [ -d "/proc/$pid" ] || break
+                  sleep 1
+                done
+                [ ! -d "/proc/$pid" ] || kill -9 "$pid" 2>/dev/null || true
+                ;;
+              *) echo "跳过非本工作区进程 PID=$pid" ;;
+            esac
           done
       # 撤防账：这个作业的判定全挂在一次性预览站上（装依赖 → vendor → 迁移 → 种子 →
       # 建产物 → next start），任何一环红都会把后面的判定整步 skipped，而 skipped 不判红

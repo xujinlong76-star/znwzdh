@@ -208,6 +208,132 @@ export function normalizeChangelogLang(raw: string | undefined): ChangelogLang {
   return 'all'
 }
 
+export interface ChangelogReleaseSummary {
+  version: string
+  startDate: string
+  endDate: string
+  totalCommits: number
+  activeDays: number
+  counts: Record<ChangelogGroup, number>
+  summary: string | null
+}
+
+/**
+ * 汇总各 SemVer 版本的研发体量与里程碑摘要（新→旧倒序）。
+ * 摘要取该版本区间内最新一条人工 summary（无则 null），完全从 changelog.json 计算，不硬编码。
+ */
+export function summarizeReleases(file: ChangelogFile): ChangelogReleaseSummary[] {
+  const releases = Array.isArray(file.releases) ? file.releases : []
+  if (releases.length === 0) return []
+  return releases
+    .slice()
+    .reverse()
+    .map((rel) => {
+      const matchedDays = file.days.filter((d) => rel.startDate <= d.date && d.date <= rel.endDate)
+      const counts: Record<ChangelogGroup, number> = { feat: 0, fix: 0, perf: 0, security: 0, other: 0 }
+      let totalCommits = 0
+      let summary: string | null = null
+      for (const day of matchedDays) {
+        totalCommits += day.count
+        for (const g of GROUP_ORDER) counts[g] += day.counts[g] ?? 0
+        if (!summary && day.summary) summary = day.summary
+      }
+      return {
+        version: rel.version,
+        startDate: rel.startDate,
+        endDate: rel.endDate,
+        totalCommits,
+        activeDays: matchedDays.length,
+        counts,
+        summary,
+      }
+    })
+}
+
+export type ChangelogGroupFilter = ChangelogGroup | 'all'
+
+/** 归一化 ?group= 参数（合法值 feat/fix/perf/security/other，其余回退 all） */
+export function normalizeChangelogGroup(raw: string | undefined): ChangelogGroupFilter {
+  const v = (raw ?? '').trim().toLowerCase()
+  return GROUP_ORDER.includes(v as ChangelogGroup) ? (v as ChangelogGroup) : 'all'
+}
+
+/** 归一化 ?version= 参数：只放行真实存在于 releases 或 days 中的 SemVer */
+export function normalizeChangelogVersion(file: ChangelogFile, raw: string | undefined): string | null {
+  const v = (raw ?? '').trim().replace(/^v/i, '')
+  if (!SEMVER_RE.test(v)) return null
+  const inReleases = Array.isArray(file.releases) && file.releases.some((r) => r.version === v)
+  const inDays = file.days.some((d) => d.version === v)
+  return inReleases || inDays ? v : null
+}
+
+/** 归一化 ?q= 检索词（折叠空白、限制 ≤64 字符） */
+export function normalizeChangelogQuery(raw: string | undefined): string {
+  return (raw ?? '').replace(/\s+/g, ' ').trim().slice(0, 64)
+}
+
+/** 按类型与关键词过滤单天提交（同步重算 counts 与 count） */
+export function filterDayByGroupAndQuery(
+  day: ChangelogDay,
+  group: ChangelogGroupFilter,
+  query: string,
+): ChangelogDay {
+  if (group === 'all' && !query) return day
+  const qLower = query.toLowerCase()
+  const daySummaryHit = qLower ? (day.summary ?? '').toLowerCase().includes(qLower) : false
+  const commits = day.commits.filter((c) => {
+    if (group !== 'all' && c.g !== group) return false
+    if (!qLower) return true
+    return daySummaryHit || c.t.toLowerCase().includes(qLower) || c.s.toLowerCase().includes(qLower)
+  })
+  const counts: Record<ChangelogGroup, number> = { feat: 0, fix: 0, perf: 0, security: 0, other: 0 }
+  for (const c of commits) counts[c.g] += 1
+  return { ...day, commits, count: commits.length, counts }
+}
+
+const MAX_FILTERED_DAYS = 30
+
+/**
+ * 组合筛选（月份 / 版本里程碑 / 变更类型 / 关键词）：
+ * 默认限制最多展示 30 个匹配日（指定月份或版本时全量展示该范围），防止 HTML 体积膨胀。
+ */
+export function filterChangelogScope(
+  file: ChangelogFile,
+  opts: { month: string | null; version: string | null; group: ChangelogGroupFilter; q: string },
+): { days: ChangelogDay[]; totalMatchedDays: number; truncated: boolean } {
+  let pool = opts.month ? file.days.filter((d) => d.date.slice(0, 7) === opts.month) : file.days
+  if (opts.version) {
+    pool = pool.filter((d) => d.version === opts.version)
+  }
+  const filtered =
+    opts.group === 'all' && !opts.q
+      ? pool
+      : pool.map((d) => filterDayByGroupAndQuery(d, opts.group, opts.q)).filter((d) => d.count > 0)
+  const unbounded = !opts.month && !opts.version && filtered.length > MAX_FILTERED_DAYS
+  return {
+    days: unbounded ? filtered.slice(0, MAX_FILTERED_DAYS) : filtered,
+    totalMatchedDays: filtered.length,
+    truncated: unbounded,
+  }
+}
+
+/** 构造带版本/类型/关键词筛选参数的 /changelog 链接 */
+export function changelogFilterHref(opts: {
+  month?: string | null
+  lang?: ChangelogLang
+  version?: string | null
+  group?: ChangelogGroupFilter
+  q?: string
+}): string {
+  const params: string[] = []
+  if (opts.month) params.push('month=' + encodeURIComponent(opts.month))
+  if (opts.lang && opts.lang !== 'all') params.push('lang=' + opts.lang)
+  if (opts.version) params.push('version=' + encodeURIComponent(opts.version))
+  if (opts.group && opts.group !== 'all') params.push('group=' + opts.group)
+  if (opts.q) params.push('q=' + encodeURIComponent(opts.q))
+  return params.length > 0 ? '/changelog?' + params.join('&') : '/changelog'
+}
+
 /**
  * 拼出保留 month 的切换链接（语言按钮与月份按钮共用同一份查询参数拼装）。
  * @param month 当前生效月份（无则 null）

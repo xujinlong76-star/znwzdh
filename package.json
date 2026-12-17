@@ -1,7 +1,7 @@
 {
   "name": "navhub",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.5.0",
   "type": "module",
   "packageManager": "pnpm@11.7.0",
   "//engines": "基线运行时 Node 24 LTS：CI 与全部 Docker 镜像均为 node:24-bookworm-slim；原生 TypeScript strip-types 自 Node 22.18 起默认开启，已无需 --experimental-strip-types 实验标志。pnpm 由 packageManager 锁定，这里再声明下限防止 corepack 缺失时被旧版安装。",

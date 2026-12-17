@@ -290,7 +290,7 @@ export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
     openapi: "3.1.0",
     info: {
       title: "山羊胡中枢 API",
-      version: "0.1.0",
+      version: "1.5.0",
       description:
         "导航站中枢（Fastify）。**自动生成**自 Fastify 路由表——路由增删时本文档同步变化，不存在手写清单漂移。" +
         "鉴权：开启 NAVHUB_AUTH_REQUIRED 后 read/write/admin 路由需 Bearer token（api_tokens 表），scope 满足 admin ⊇ write ⊇ read；public 路由匿名可用。" +

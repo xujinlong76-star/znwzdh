@@ -49,6 +49,13 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
    * 响应已是 per-identity：maxAge 0（private, no-cache）+ Vary 身份头，
    * 与 /api/search 同口径，不进共享缓存。
    */
+  // 进程内短 TTL 缓存 + 并发去重（30s）：匿名访问插件市场首页会并发发出 5–6 个 /api/plugins 请求，
+  // 缓存汇总结果可将单次 0.8s+ JSON 解析压至毫秒级；测试环境与带身份/星标/全量清单请求绕过。
+  const PLUGINS_LIST_CACHE_TTL_MS = 30_000;
+  const PLUGINS_LIST_CACHE_MAX = 64;
+  const pluginsListCache = new Map<string, { at: number; data: unknown }>();
+  const pluginsListInflight = new Map<string, Promise<unknown>>();
+
   app.get(
     "/api/plugins",
     { config: { scope: "public", cache: { maxAge: 0, vary: ["x-navhub-anon-id", "x-navhub-user-id", "authorization", "cookie"] } } },
@@ -74,73 +81,113 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const starredOnly = q.starred === "true" || q.starred === "1";
 
       const identity = pluginIdentity(ctx, req);
-      // 批 B：身份合并后旧 id 仍是一枚合法身份——用户态读写（星标/安装）
-      // 一律落到 canonical 身份上，否则合并前的星标与安装在旧身份视角下
-      // 「消失」，写入又另起孤儿行。归属比较（isOwner / mine / 发布
-      // ownerIdentity）仍用原始 identity，不在此列。
-      const who = identity ? await ctx.repo.resolveIdentity(identity) : null;
-      let starredIds = new Set<string>();
-      if (who) {
-        starredIds = new Set(await ctx.repo.listStarredPluginIdsByIdentity(who));
-      }
-      if (starredOnly && starredIds.size === 0) {
-        return { items: [], total: 0, limit, offset };
-      }
+      const includeManifest = q.manifest === "1" || q.manifest === "true";
 
-      const res = await ctx.repo.listPlugins({
-        status: "published",
-        kind: kind || undefined,
-        q: search || undefined,
-        tags: tags.length > 0 ? tags : undefined,
-        featured,
-        ownerKey,
-        ids: starredOnly ? [...starredIds] : undefined,
-        sort,
-        limit,
-        offset,
-      });
-
-      const installedById = new Map<string, { version: string; installedAt: number }>();
-      if (who) {
-        for (const item of await ctx.repo.listPluginInstallsByIdentity(who)) {
-          installedById.set(item.plugin.id, {
-            version: item.install.version,
-            installedAt: item.install.installedAt,
-          });
+      const canCacheAnon =
+        process.env.NODE_ENV !== "test" &&
+        !identity &&
+        !starredOnly &&
+        !includeManifest;
+      const cacheKey = canCacheAnon
+        ? JSON.stringify([kind ?? "", rawSearch ?? "", sort, limit, offset, featured ?? null, ownerKey ?? "", tags])
+        : "";
+      if (canCacheAnon) {
+        const hit = pluginsListCache.get(cacheKey);
+        if (hit && Date.now() - hit.at < PLUGINS_LIST_CACHE_TTL_MS) {
+          return hit.data;
+        }
+        const pending = pluginsListInflight.get(cacheKey);
+        if (pending) {
+          return pending;
         }
       }
 
-      /**
-       * 列表瘦身（2026-10 实测）：一页 24 条的响应 **1.16MB**，其中 730KB 是
-       * site-pack 的 manifest（单个约 34KB，内含最多 200 个站点 + 20 个分类）。
-       *
-       * 客户端在列表页从不读 site-pack 的 manifest：
-       *  - 卡片只用 `summary`（siteCount / categoryCount / hosts）；
-       *  - 详情页与安装弹窗都走 `/api/plugins/:slug` 拿完整清单；
-       *  - 安装动作由服务端按 slug 读库，不需要浏览器上传清单。
-       * 只有「复制 JSON 清单」这类外部工具场景需要，
-       * 它们显式带 `?manifest=1` 即可拿回全量——默认精简、按需完整。
-       */
-      const includeManifest = q.manifest === "1" || q.manifest === "true";
-      const items = res.items.map((plugin) => {
-        const item: Record<string, unknown> = {
-          ...publicPlugin(plugin),
-          summary: summarizePluginManifest(plugin.manifest),
-        };
-        const installed = installedById.get(plugin.id);
-        item.installed = Boolean(installed);
-        item.installedVersion = installed ? installed.version : null;
-        item.starred = starredIds.has(plugin.id);
-        if (!includeManifest && plugin.kind === "site-pack") delete item.manifest;
-        return item;
-      });
+      const loadListPayload = async () => {
+        // 批 B：身份合并后旧 id 仍是一枚合法身份——用户态读写（星标/安装）
+        // 一律落到 canonical 身份上，否则合并前的星标与安装在旧身份视角下
+        // 「消失」，写入又另起孤儿行。归属比较（isOwner / mine / 发布
+        // ownerIdentity）仍用原始 identity，不在此列。
+        const who = identity ? await ctx.repo.resolveIdentity(identity) : null;
+        let starredIds = new Set<string>();
+        if (who) {
+          starredIds = new Set(await ctx.repo.listStarredPluginIdsByIdentity(who));
+        }
+        if (starredOnly && starredIds.size === 0) {
+          return { items: [], total: 0, limit, offset };
+        }
 
-      return {
-        items,
-        total: res.total,
-        limit,
-        offset,
+        const res = await ctx.repo.listPlugins({
+          status: "published",
+          kind: kind || undefined,
+          q: search || undefined,
+          tags: tags.length > 0 ? tags : undefined,
+          featured,
+          ownerKey,
+          ids: starredOnly ? [...starredIds] : undefined,
+          sort,
+          limit,
+          offset,
+        });
+
+        const installedById = new Map<string, { version: string; installedAt: number }>();
+        if (who) {
+          for (const item of await ctx.repo.listPluginInstallsByIdentity(who)) {
+            installedById.set(item.plugin.id, {
+              version: item.install.version,
+              installedAt: item.install.installedAt,
+            });
+          }
+        }
+
+        /**
+         * 列表瘦身（2026-10 实测）：一页 24 条的响应 **1.16MB**，其中 730KB 是
+         * site-pack 的 manifest（单个约 34KB，内含最多 200 个站点 + 20 个分类）。
+         *
+         * 客户端在列表页从不读 site-pack 的 manifest：
+         *  - 卡片只用 `summary`（siteCount / categoryCount / hosts）；
+         *  - 详情页与安装弹窗都走 `/api/plugins/:slug` 拿完整清单；
+         *  - 安装动作由服务端按 slug 读库，不需要浏览器上传清单。
+         * 只有「复制 JSON 清单」这类外部工具场景需要，
+         * 它们显式带 `?manifest=1` 即可拿回全量——默认精简、按需完整。
+         */
+        const items = res.items.map((plugin) => {
+          const item: Record<string, unknown> = {
+            ...publicPlugin(plugin),
+            summary: summarizePluginManifest(plugin.manifest),
+          };
+          const installed = installedById.get(plugin.id);
+          item.installed = Boolean(installed);
+          item.installedVersion = installed ? installed.version : null;
+          item.starred = starredIds.has(plugin.id);
+          if (!includeManifest && plugin.kind === "site-pack") delete item.manifest;
+          return item;
+        });
+
+        return {
+          items,
+          total: res.total,
+          limit,
+          offset,
+        };
       };
+
+      if (!canCacheAnon) {
+        return loadListPayload();
+      }
+      const promise = loadListPayload()
+        .then((data) => {
+          if (pluginsListCache.size >= PLUGINS_LIST_CACHE_MAX) {
+            const oldest = pluginsListCache.keys().next().value;
+            if (oldest !== undefined) pluginsListCache.delete(oldest);
+          }
+          pluginsListCache.set(cacheKey, { at: Date.now(), data });
+          return data;
+        })
+        .finally(() => {
+          pluginsListInflight.delete(cacheKey);
+        });
+      pluginsListInflight.set(cacheKey, promise);
+      return promise;
     }
   );
 

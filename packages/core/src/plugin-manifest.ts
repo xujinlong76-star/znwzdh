@@ -21,7 +21,7 @@ export const PLUGIN_MANIFEST_VERSION = 1
  * 改版本时两处一起改；plugin-round2-batch-d 测试断言它与 package.json
  * 的 version 相等，防漂移。
  */
-export const NAVHUB_APP_VERSION = "0.1.0"
+export const NAVHUB_APP_VERSION = "1.5.0"
 
 export type PluginKind = 'site-pack' | 'workspace-preset' | 'theme' | 'search-pack' | 'bundle'
 export const PLUGIN_KINDS: readonly PluginKind[] = ['site-pack', 'workspace-preset', 'theme', 'search-pack', 'bundle']

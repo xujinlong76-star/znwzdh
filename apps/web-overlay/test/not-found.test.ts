@@ -132,6 +132,21 @@ describe("not-found.tsx：把「可以搜索」兑现，并给出成组出口", 
   });
 });
 
+describe("P0 词簇承接页也是 404 恢复出口", () => {
+  it("场景 /scenes 与平替 /similar 在恢复链接里，且锚文本是任务词", () => {
+    // /scenes 已进 sitemap、/similar 是平替枢纽，但两者此前不在 404 出口里；
+    // /similar 站内入口只有客户端岛，404 服务端 HTML 是可抓取内链的补位。
+    const scenes = RECOVERY_LINKS.find((l) => l.href === "/scenes");
+    const similar = RECOVERY_LINKS.find((l) => l.href === "/similar");
+    expect(scenes).toBeTruthy();
+    expect(similar).toBeTruthy();
+    expect(scenes!.label).toContain("场景");
+    expect(similar!.label).toContain("平替");
+    expect(routes.has("/scenes")).toBe(true);
+    expect(routes.has("/similar")).toBe(true);
+  });
+});
+
 describe("薄分类 404 的恢复路径（不把薄页变成 200 空页）", () => {
   const src = overlayFile("src/app/not-found.tsx") + overlayFile("src/components/not-found-view.tsx");
 

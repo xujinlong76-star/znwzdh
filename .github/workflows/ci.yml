@@ -756,6 +756,8 @@ jobs:
             printf '::error::旧中枢 SIGKILL 后 10s 还在应答 $NAVHUB_ISR_API_PORT（pid=%s）—— 小额度中枢起不来，检查没跑成，不是豁免失效\n' "$(port_owner $NAVHUB_ISR_API_PORT)"
             exit 1
           fi
+          # 原进程已确认退出，避免结束阶段误读旧 PID 或 PID 重用。
+          rm -f "$RUNNER_TEMP/hub.pid"
           # 中枢：公开额度 40/min（阶段 1 打 60 次必然被穿），凭据与 web 侧同源
           PORT="$NAVHUB_ISR_API_PORT" NAVHUB_RATE_LIMIT_MAX=40 nohup node apps/api/src/main.ts > $RUNNER_TEMP/hub-limited.log 2>&1 &
           echo $! > "$RUNNER_TEMP/hub-limited.pid"

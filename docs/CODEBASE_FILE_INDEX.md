@@ -1939,7 +1939,7 @@
 | `apps/web-overlay/src/app/category/[slug]/page.tsx` | 152 |
 | `apps/web-overlay/src/app/category/error.tsx` | 17 |
 | `apps/web-overlay/src/app/category/page.tsx` | 163 |
-| `apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx` | 941 |
+| `apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx` | 942 |
 | `apps/web-overlay/src/app/collections/[slug]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/collections/[slug]/opengraph-image.tsx` | 70 |
 | `apps/web-overlay/src/app/collections/[slug]/page.tsx` | 156 |
@@ -2373,7 +2373,7 @@
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
 | `apps/web-overlay/src/components/shell-background.tsx` | 80 |
-| `apps/web-overlay/src/components/sidebar.tsx` | 940 |
+| `apps/web-overlay/src/components/sidebar.tsx` | 939 |
 | `apps/web-overlay/src/components/similar-compare-dialog.tsx` | 306 |
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1010 |
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 1997 |
@@ -3247,7 +3247,7 @@
 | `apps/web-overlay/test/facets-honesty.test.ts` | 187 |
 | `apps/web-overlay/test/failure-surface.test.ts` | 138 |
 | `apps/web-overlay/test/favorites-batch-fingerprint-dedup.test.ts` | 239 |
-| `apps/web-overlay/test/favorites-export-import.test.ts` | 527 |
+| `apps/web-overlay/test/favorites-export-import.test.ts` | 536 |
 | `apps/web-overlay/test/favorites-filter.test.ts` | 216 |
 | `apps/web-overlay/test/favorites-folders.test.ts` | 134 |
 | `apps/web-overlay/test/favorites-hibernation.test.ts` | 279 |

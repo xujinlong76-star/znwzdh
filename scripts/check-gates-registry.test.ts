@@ -10,11 +10,12 @@
  *   5. 清单本身坏了（重名）→ rc 2，不把「读不了清单」当成「没有门禁」。
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { classifyTestFile } from "./lib/gates-registry.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(REPO_ROOT, "scripts/check-gates-registry.mjs");
@@ -200,5 +201,68 @@ describe("门禁清单：现状与双向对照", () => {
     const res = run({ registry: path });
     expect(res.status, res.out).toBe(2);
     expect(res.out).toContain("name 重复");
+  });
+});
+
+describe("apps/web 镜像的环境缺失分类（未 vendor 的检出）", () => {
+  // apps/web 是生成镜像（generate-web-mirror.mjs 从 apps/web-overlay 合并式拷贝）：
+  // 它登记的测试文件是 overlay 测试的镜像副本，未跑 mirror:web 的检出里必然缺失。
+  // 那是环境前置，不是清单缺陷——必须报成一条环境缺失，而不是 N 条「登记文件不存在」假红。
+  it("镜像源在位、目标缺失 ⇒ mirror-env-missing（环境前置，不是清单缺陷）", () => {
+    const dir = mkdtempSync(join(tmpdir(), "navhub-gates-mirror-"));
+    mkdirSync(join(dir, "apps/web-overlay/test"), { recursive: true });
+    writeFileSync(join(dir, "apps/web-overlay/test/ci-gate.test.ts"), "x", "utf8");
+    expect(classifyTestFile("apps/web/test/ci-gate.test.ts", dir)).toBe("mirror-env-missing");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("镜像目标在位 ⇒ exists", () => {
+    const dir = mkdtempSync(join(tmpdir(), "navhub-gates-mirror-"));
+    mkdirSync(join(dir, "apps/web/test"), { recursive: true });
+    writeFileSync(join(dir, "apps/web/test/ci-gate.test.ts"), "x", "utf8");
+    expect(classifyTestFile("apps/web/test/ci-gate.test.ts", dir)).toBe("exists");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("镜像源与目标都不在 ⇒ missing（真缺失仍要红，不 blanket 跳过）", () => {
+    const dir = mkdtempSync(join(tmpdir(), "navhub-gates-mirror-"));
+    expect(classifyTestFile("apps/web/test/ghost.test.ts", dir)).toBe("missing");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("apps/web 整树未 vendor、仅 overlay 源在位 ⇒ mirror-env-missing", () => {
+    // 真实未 vendor 检出的形状：apps/web 镜像整树不在，overlay 事实源在位。
+    const dir = mkdtempSync(join(tmpdir(), "navhub-gates-mirror-"));
+    mkdirSync(join(dir, "apps/web-overlay/test"), { recursive: true });
+    writeFileSync(join(dir, "apps/web-overlay/test/ci-gate.test.ts"), "x", "utf8");
+    expect(existsSync(join(dir, "apps/web/test/ci-gate.test.ts"))).toBe(false);
+    expect(classifyTestFile("apps/web/test/ci-gate.test.ts", dir)).toBe("mirror-env-missing");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("非 apps/web 路径按存在性直判（不受镜像语义影响）", () => {
+    const dir = mkdtempSync(join(tmpdir(), "navhub-gates-mirror-"));
+    expect(classifyTestFile("scripts/check-syntax.test.ts", dir)).toBe("missing");
+    mkdirSync(join(dir, "scripts"), { recursive: true });
+    writeFileSync(join(dir, "scripts/check-syntax.test.ts"), "x", "utf8");
+    expect(classifyTestFile("scripts/check-syntax.test.ts", dir)).toBe("exists");
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("仓库现状：未 vendor 的检出不把镜像测试报成 N 项假缺失", () => {
+    const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
+    const mirrorTests = registry.gates.flatMap((g: { test?: string | string[] }) =>
+      (Array.isArray(g.test) ? g.test : g.test ? [g.test] : [])
+        .map(String)
+        .filter((t) => t.startsWith("apps/web/")),
+    );
+    expect(mirrorTests.length, "仓库确实登记了 apps/web 镜像测试").toBeGreaterThan(0);
+    const anyMissing = mirrorTests.some((t) => !existsSync(join(REPO_ROOT, t)));
+    const res = run();
+    expect(res.status, res.out).toBe(0);
+    if (anyMissing) {
+      expect(res.out).toContain("环境缺失");
+      expect(res.out).not.toContain("登记的测试文件不存在");
+    }
   });
 });

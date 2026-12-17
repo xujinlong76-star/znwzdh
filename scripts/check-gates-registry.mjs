@@ -15,7 +15,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { fileURLToPath } from "node:url";
-import { reviewGates, testFilesOf, validateRegistry } from "./lib/gates-registry.mjs";
+import { classifyTestFile, reviewGates, testFilesOf, validateRegistry } from "./lib/gates-registry.mjs";
 
 const P = "[gates-registry] ";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -97,12 +97,21 @@ async function main(argv) {
   // 登记的测试文件必须真实存在：写一条指向不存在文件的 test，比不写更糟——
   // 清单会显示「它有测试」，而实际上没有任何东西在验证这枚门禁。
   const missingTests = [];
+  const mirrorEnvMissing = [];
   for (const gate of registry.gates) {
     for (const test of testFilesOf(gate)) {
-      if (!existsSync(resolve(REPO_ROOT, test))) {
-        missingTests.push(`门禁「${gate.name}」登记的测试文件不存在：${test}`);
-      }
+      const cls = classifyTestFile(test, REPO_ROOT);
+      if (cls === "exists") continue;
+      if (cls === "mirror-env-missing") mirrorEnvMissing.push(test);
+      else missingTests.push(`门禁「${gate.name}」登记的测试文件不存在：${test}`);
     }
+  }
+  // apps/web 镜像的环境缺失：未 vendor 的检出里 overlay 派生的测试副本必然缺失，属环境前置。
+  // 汇总成一条提示（不判红）：真缺失仍逐条红，防止 blanket 跳过掩盖清单漂移。
+  if (mirrorEnvMissing.length > 0) {
+    console.log(`${P}⚠️ 环境缺失：apps/web 有 ${mirrorEnvMissing.length} 个镜像测试文件未生成（未 vendor）——`);
+    console.log(`   ${[...new Set(mirrorEnvMissing)].join("、")}`);
+    console.log(`   这是环境前置不是清单缺陷：跑 node scripts/generate-web-mirror.mjs（pnpm mirror:web）后复查。`);
   }
   problems.push(...missingTests);
 

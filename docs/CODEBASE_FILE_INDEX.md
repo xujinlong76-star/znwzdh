@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:36:38.827Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T11:37:25.494Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 236 | 228 | 7 |
+| `docs` | 252 | 244 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 264 | 264 | 0 |
 | `scripts` | 383 | 382 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11980** | **5312** | **6667** |
+| **合计** | **11996** | **5328** | **6667** |
 
 ## `根级文件`
 
@@ -4281,6 +4281,22 @@
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
 | `docs/docs-index.json` | 1640 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
+| `docs/global-rd/chain-ai-search-mcp.md` | 105 |
+| `docs/global-rd/chain-api-db.md` | 863 |
+| `docs/global-rd/competitor-database.md` | 119 |
+| `docs/global-rd/feature-inventory.md` | 144 |
+| `docs/global-rd/metrics-baseline.md` | 87 |
+| `docs/global-rd/mission-20261217.md` | 66 |
+| `docs/global-rd/module-map-ai-mcp.md` | 46 |
+| `docs/global-rd/module-map-api.md` | 62 |
+| `docs/global-rd/module-map-core-store.md` | 64 |
+| `docs/global-rd/module-map-crawl-ops.md` | 59 |
+| `docs/global-rd/module-map-frontend.md` | 60 |
+| `docs/global-rd/module-map-overview.md` | 156 |
+| `docs/global-rd/phase1-report.md` | 60 |
+| `docs/global-rd/seo-traffic-baseline.md` | 59 |
+| `docs/global-rd/strategy-12m-draft.md` | 238 |
+| `docs/global-rd/test-gates-inventory.md` | 92 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |
 | `docs/navigation-enhancement-plan.md` | 600 |

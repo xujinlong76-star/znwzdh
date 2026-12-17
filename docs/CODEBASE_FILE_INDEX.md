@@ -3153,7 +3153,7 @@
 | `apps/web-overlay/test/clipboard-honesty.test.ts` | 358 |
 | `apps/web-overlay/test/collection-detail.test.ts` | 101 |
 | `apps/web-overlay/test/command-palette-gaps.test.ts` | 164 |
-| `apps/web-overlay/test/compare-logic.test.ts` | 592 |
+| `apps/web-overlay/test/compare-logic.test.ts` | 598 |
 | `apps/web-overlay/test/compare-page-guard.test.ts` | 300 |
 | `apps/web-overlay/test/compare-pick-guard.test.ts` | 190 |
 | `apps/web-overlay/test/compare-price-guard.test.ts` | 282 |

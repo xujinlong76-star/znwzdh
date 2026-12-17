@@ -159,7 +159,7 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
 });
 
 describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
-  it("27 条分布：地区七条直连有据，核验日期如实", () => {
+  it("30 条分布：地区七条直连有据，核验日期如实", () => {
     const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
     expect(sum.records).toBe(30);
     const cn = sum.fields.find((f) => f.field === "cnAvailability")!;

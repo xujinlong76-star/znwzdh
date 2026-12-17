@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T21:45:37.848Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 642 | 639 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9643 | 3082 | 6561 |
+| `apps/web-overlay` | 9644 | 3083 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 382 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12002** | **5334** | **6667** |
+| **合计** | **12003** | **5335** | **6667** |
 
 ## `根级文件`
 
@@ -1975,7 +1975,7 @@
 | `apps/web-overlay/src/app/favorites/starred-plugins-section.tsx` | 192 |
 | `apps/web-overlay/src/app/favorites/trash/layout.tsx` | 20 |
 | `apps/web-overlay/src/app/favorites/trash/page.tsx` | 594 |
-| `apps/web-overlay/src/app/feed.xml/route.ts` | 86 |
+| `apps/web-overlay/src/app/feed.xml/route.ts` | 100 |
 | `apps/web-overlay/src/app/global-error.tsx` | 173 |
 | `apps/web-overlay/src/app/graph/error.tsx` | 18 |
 | `apps/web-overlay/src/app/graph/loading.tsx` | 9 |
@@ -2105,12 +2105,12 @@
 | `apps/web-overlay/src/app/terms/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/terms/page.tsx` | 62 |
 | `apps/web-overlay/src/app/videos/error.tsx` | 17 |
-| `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 62 |
+| `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 71 |
 | `apps/web-overlay/src/app/videos/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/videos/page.tsx` | 114 |
 | `apps/web-overlay/src/app/videos/player/page.tsx` | 146 |
 | `apps/web-overlay/src/app/videos/player/video-player-lazy.tsx` | 48 |
-| `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 58 |
+| `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 67 |
 | `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 543 |
 | `apps/web-overlay/src/app/videos/video-content-lazy.tsx` | 43 |
 | `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 66 |
@@ -3282,6 +3282,7 @@
 | `apps/web-overlay/test/favorites-vault.test.ts` | 316 |
 | `apps/web-overlay/test/feature-mask-store.test.ts` | 222 |
 | `apps/web-overlay/test/featured-collections.test.ts` | 406 |
+| `apps/web-overlay/test/feed-empty-guard.test.ts` | 47 |
 | `apps/web-overlay/test/feed-parse.test.ts` | 215 |
 | `apps/web-overlay/test/feed.test.ts` | 116 |
 | `apps/web-overlay/test/field-names.test.ts` | 251 |
@@ -4283,7 +4284,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1742 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |

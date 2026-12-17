@@ -39,6 +39,15 @@ export async function GET() {
     // 此前裸读 request.headers 的 Host——读 headers 本身会把路由钉死为动态
     // （ƒ，ISR 永不生效），且 Host 可伪造、又带着 s-maxage 长缓存，等于把
     // 投毒结果放大。未配置时同 sitemap 返回 503，不用请求头兜底。
+    // 空目录必然是上游取数失败（视频目录正常数千条）：503 可重试，
+    // 不把「全站无视频」版 feed 以 s-maxage=3600 缓存给爬虫/聚合器
+    if (items.length === 0) {
+      return new Response('video catalog temporarily unavailable', {
+        status: 503,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
+      })
+    }
+
     const siteUrl = await siteOrigin()
     if (!siteUrl) {
       return new Response('feed origin unavailable', {

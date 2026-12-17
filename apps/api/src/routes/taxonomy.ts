@@ -37,7 +37,14 @@ export const taxonomyRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * 让运营看清「1047 个标签里 66% 只被 1 站使用、81% <=2、仅 7.5% >=5」的长尾现状，
    * 而不依赖跑全站审计。复用 store.computeTagLongTailStats，口径与前端 TAG_LINK_MIN 一致。
    */
-  app.get("/api/taxonomy/tags/stats", { config: { scope: "public" } }, async () => {
+  app.get("/api/taxonomy/tags/stats", {
+    config: {
+      scope: "public",
+      // 公开只读聚合：每次调用全量 listTagsWithCounts 算长尾，响应无身份、随标签治理低频变化。
+      // 60s + ETag（与 categories 同档），未声明 cache 会被 onSend 钩子一律改写 no-store。
+      cache: { maxAge: 60, etag: true },
+    },
+  }, async () => {
     return computeTagLongTailStats(ctx.repo);
   });
 

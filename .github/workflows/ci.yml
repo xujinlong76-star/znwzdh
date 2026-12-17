@@ -502,7 +502,12 @@ jobs:
           const api = await reserve();
           const web = await reserve();
           await Promise.all([api, web].map(({ server }) => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))));
-          appendFileSync(process.env.GITHUB_ENV, 'NAVHUB_ISR_API_PORT=' + api.port + '\nNAVHUB_ISR_WEB_PORT=' + web.port + '\n');
+          // web 侧服务端取数（lib/server/hub.ts hubGet、/api/hub 代理等）读
+          // NAVHUB_API_URL 定位中枢，未设置时默认 http://localhost:8787。
+          // 中枢已挪到隔离端口，这里必须同步导出，否则 build 预渲染与
+          // next start 运行时都去连 8787（残留旧服务或无人应答），
+          // sitemap 只剩静态条目、/site/* 为 0（#772 首跑实测）。
+          appendFileSync(process.env.GITHUB_ENV, 'NAVHUB_ISR_API_PORT=' + api.port + '\nNAVHUB_ISR_WEB_PORT=' + web.port + '\nNAVHUB_API_URL=http://127.0.0.1:' + api.port + '\n');
           appendFileSync(process.env.GITHUB_OUTPUT, 'api_port=' + api.port + '\nweb_port=' + web.port + '\n');
           console.log('ISR preview ports: API=' + api.port + ', Web=' + web.port);
           NODE

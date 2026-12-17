@@ -309,8 +309,8 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     // 误判无小网格对、回落 src=0 的 175 卡直属组，随后每轮重拖都找不到
     // 可抓源卡（grabbed=false 五轮耗尽，2026-12-13 本地 repeat 实证
     // 3/6 同此模式、CI 分片 2/4 本例 flaky 同面）。轮询等小网格对出现
-    // 再选；30s 仍无才回落旧口径，断言面不变。
-    let pair = { src: 0, tgt: 1 }
+    // 再选；30s 仍无则明确失败，不再回落到可能属于同一容器的网格。
+    let pair: { src: number; tgt: number; sourceContainerId: string; targetContainerId: string } | null = null
     await expect
       .poll(
         async () => {
@@ -319,9 +319,20 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
               (g) => g.querySelectorAll('[data-diy-draggable]').length,
             )
             for (let i = 0; i + 1 < counts.length; i += 1) {
-              if (counts[i] >= 3 && counts[i] <= 40 && counts[i + 1] >= 3 && counts[i + 1] <= 40) {
-                return { src: i, tgt: i + 1 }
+              if (counts[i] < 3 || counts[i] > 40 || counts[i + 1] < 3 || counts[i + 1] > 40) {
+                continue
               }
+              // 网格相邻不等于拖拽容器不同：同一 containerId 会被拖拽决策
+              // 识别为组内重排，卡片合法留在源组，导致本用例误报「跨分类移动失败」。
+              // 必须用实际 sortable data 的 containerId 验证跨容器，再选该组对。
+              const sourceId = document.querySelectorAll('[data-nav-grid]')[i]
+                ?.querySelector('[data-diy-draggable]')
+                ?.getAttribute('data-diy-container')
+              const targetId = document.querySelectorAll('[data-nav-grid]')[i + 1]
+                ?.querySelector('[data-diy-draggable]')
+                ?.getAttribute('data-diy-container')
+              if (!sourceId || !targetId || sourceId === targetId) continue
+              return { src: i, tgt: i + 1, sourceContainerId: sourceId, targetContainerId: targetId }
             }
             return null
           })
@@ -331,9 +342,12 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
         { timeout: 30_000 },
       )
       .toBe(true)
-      .catch(() => {})
-    const srcIdx = pair.src
-    const tgtIdx = pair.tgt
+    // 不允许超时后回退到 [0, 1]：首网格可能是 175 张卡的直属组，
+    // 与下一网格并不相邻；盲目回退会把拖拽距离拉长并让组内重排伪装成跨组失败。
+    expect(pair, '30 秒内未找到两个不同 sortable containerId 的相邻子分类网格').not.toBeNull()
+    const srcIdx = pair!.src
+    const tgtIdx = pair!.tgt
+    expect(pair!.sourceContainerId).not.toBe(pair!.targetContainerId)
     const sourceGrid = grids.nth(srcIdx)
     const targetGrid = grids.nth(tgtIdx)
     const sourceCards = sourceGrid.locator('[data-diy-draggable]')
@@ -375,6 +389,9 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     }, srcIdx)
     const sourceCountBefore = await sourceCards.count()
     const targetCountBefore = await targetCards.count()
+    console.log(
+      `[diy-cross-category] selected sourceContainerId=${pair!.sourceContainerId} targetContainerId=${pair!.targetContainerId} movedId=${movedId} sourceCount=${sourceCountBefore} targetCount=${targetCountBefore}`,
+    )
 
     let sourceById = sourceGrid.locator(`[data-diy-draggable="${movedId}"]`)
     // 先全页揭示并等布局完全稳定：渐进渲染在量测后继续补段会让卡片整体漂移，
@@ -553,6 +570,9 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     expect(sourceIdsAfter).not.toContain(movedId)
     expect(targetIdsAfter).toContain(movedId)
     expect(targetIdsAfter.indexOf(movedId!)).toBeLessThanOrEqual(2)
+    console.log(
+      `[diy-cross-category] verified sourceContainsMovedId=false targetContainsMovedId=true targetIndex=${targetIdsAfter.indexOf(movedId!)} sourceAfter=${sourceIdsAfter.length} targetAfter=${targetIdsAfter.length}`,
+    )
     expect(sourceCountBefore).toBeGreaterThan(0)
     expect(targetCountBefore).toBeGreaterThan(0)
   })

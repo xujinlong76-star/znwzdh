@@ -1,7 +1,19 @@
 import type { Metadata } from 'next'
+import { getFileContent } from '@/lib/github'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
+ * title 为什么是 `{ default, template }` 而不是裸字符串：根 layout 的
+ * `title.template` 向孙级传递时会被中间层的字符串 title 截断——
+ * collections/layout.tsx 注释实测记「/tags、/marketplace 同病」，tags
+ * 已靠 metadata 迁 page 级解决，marketplace 一直未修：列表页、
+ * [slug]、author/[key] 的标题都拿不到品牌后缀。改成「default 供
+ * 本层、template 供子层」后本层渲染「插件市场 - 站点名」，子层标题
+ * 由本层 template 追加后缀（与 collections 同形）。
+ *
+ * template 里的站点名与根 layout 同源取数（site.json 的 basic.title），
+ * 不硬编码品牌。
+ *
  * og:url 可安全写在这里：[slug] 与 author/[key] 都在自己的 generateMetadata
  * 里定义了 openGraph.url（会覆盖本层），其余子路由（mine/publish/installed/
  * import）都是 noindex 私密页。
@@ -9,11 +21,15 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  * 走工厂而不是裸 openGraph：Next 对 openGraph 是整体替换，裸写 `{ url }`
  * 会让本层与未覆盖的子路由丢掉 type/siteName/locale/images。
  */
+const SITE_PATH = 'src/navsphere/content/site.json'
+
 export async function generateMetadata(): Promise<Metadata> {
+  const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
+  const siteName = site?.basic?.title ?? '山羊胡'
   const title = '插件市场'
   const description = '声明式网址包、工作台预设与个性化配色主题扩展中心'
   return {
-    title,
+    title: { default: title, template: '%s - ' + siteName },
     description,
     ...(await pageShareMetadata({ url: '/marketplace', title, description })),
   }

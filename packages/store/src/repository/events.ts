@@ -198,7 +198,10 @@ export function redactAuditDiff(value: unknown): unknown {
     if (seen.has(node)) return "[circular]";
     seen.add(node);
     if (Array.isArray(node)) return node.map((item) => walk(item, depth + 1));
-    const out: Record<string, unknown> = {};
+    // 无原型对象：diff 里出现 __proto__ 键时普通赋值会改掉 out 的原型且键消失
+    // （CodeQL remote-property-injection）；create(null) 让它成为普通自有键，
+    // JSON.stringify 照常输出，审计记录不丢字段、也不污染原型。
+    const out: Record<string, unknown> = Object.create(null);
     for (const [key, item] of Object.entries(node as Record<string, unknown>)) {
       out[key] = isSensitiveAuditKey(key) && item != null && item !== "" ? "***" : walk(item, depth + 1);
     }

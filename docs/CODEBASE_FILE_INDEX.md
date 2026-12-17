@@ -1940,7 +1940,7 @@
 | `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 833 |
 | `apps/web-overlay/src/app/category/[slug]/error.tsx` | 19 |
 | `apps/web-overlay/src/app/category/[slug]/opengraph-image.tsx` | 76 |
-| `apps/web-overlay/src/app/category/[slug]/p/[n]/page.tsx` | 139 |
+| `apps/web-overlay/src/app/category/[slug]/p/[n]/page.tsx` | 141 |
 | `apps/web-overlay/src/app/category/[slug]/page.tsx` | 152 |
 | `apps/web-overlay/src/app/category/error.tsx` | 17 |
 | `apps/web-overlay/src/app/category/page.tsx` | 163 |
@@ -2082,7 +2082,7 @@
 | `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 173 |
 | `apps/web-overlay/src/app/similar/error.tsx` | 8 |
 | `apps/web-overlay/src/app/similar/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/similar/page.tsx` | 58 |
+| `apps/web-overlay/src/app/similar/page.tsx` | 69 |
 | `apps/web-overlay/src/app/site/[id]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/site/[id]/layout.tsx` | 9 |
 | `apps/web-overlay/src/app/site/[id]/opengraph-image.tsx` | 71 |
@@ -2113,7 +2113,7 @@
 | `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 58 |
 | `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 543 |
 | `apps/web-overlay/src/app/videos/video-content-lazy.tsx` | 43 |
-| `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 66 |
+| `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 72 |
 | `apps/web-overlay/src/app/vm/error.tsx` | 97 |
 | `apps/web-overlay/src/app/vm/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/weather/error.tsx` | 17 |
@@ -2866,7 +2866,7 @@
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 13 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
 | `apps/web-overlay/src/lib/seo/site-description.ts` | 232 |
-| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 251 |
+| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 254 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |
@@ -3387,7 +3387,7 @@
 | `apps/web-overlay/test/import-vault-sync-client.test.ts` | 127 |
 | `apps/web-overlay/test/import-wizard-guard.test.ts` | 431 |
 | `apps/web-overlay/test/import-workbench.test.ts` | 358 |
-| `apps/web-overlay/test/indexation-policy.test.ts` | 47 |
+| `apps/web-overlay/test/indexation-policy.test.ts` | 72 |
 | `apps/web-overlay/test/install-prompt.test.ts` | 48 |
 | `apps/web-overlay/test/install-state.test.ts` | 51 |
 | `apps/web-overlay/test/jobs-honesty.test.ts` | 244 |
@@ -3611,7 +3611,7 @@
 | `apps/web-overlay/test/secure-random.test.ts` | 129 |
 | `apps/web-overlay/test/security-headers.test.ts` | 374 |
 | `apps/web-overlay/test/self-signed-cert.ts` | 162 |
-| `apps/web-overlay/test/seo-index-loop.test.ts` | 200 |
+| `apps/web-overlay/test/seo-index-loop.test.ts` | 201 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 105 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |

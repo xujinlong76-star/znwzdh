@@ -78,6 +78,15 @@ describe("tool-facts 信封校验", () => {
     expect(validateToolFactRecord(r, NOW).some((e) => e.includes("cnAvailability"))).toBe(true);
   });
 
+  it("cnAvailability verified 无证据范围 note 被拒（轮次36）", () => {
+    const r = clone(findCuratedToolFacts("klingai.com")!);
+    expect(r.cnAvailability.value).toBe("direct");
+    delete r.cnAvailability.note;
+    expect(validateToolFactRecord(r, NOW).some((e) => e.includes("证据层级"))).toBe(true);
+    r.cnAvailability.note = "   ";
+    expect(validateToolFactRecord(r, NOW).some((e) => e.includes("证据层级"))).toBe(true);
+  });
+
   it("verifiedAt 在未来被拒；价格口径 basis 必填", () => {
     const r = clone(CURATED_TOOL_FACTS[0]);
     r.freeQuota.verifiedAt = "2027-01-01";

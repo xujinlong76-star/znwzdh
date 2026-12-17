@@ -226,7 +226,7 @@ function SignUpInner() {
                   />
                 </div>
 
-                <Button type="submit" className="w-full h-9 text-xs font-medium" disabled={isLoading}>
+                <Button type="submit" className="w-full h-9 text-xs font-medium pointer-coarse:min-h-11 pointer-coarse:min-w-11" disabled={isLoading}>
                   {isLoading ? (
                     <>
                       <Icons.spinner className="mr-2 h-3.5 w-3.5 animate-spin" />

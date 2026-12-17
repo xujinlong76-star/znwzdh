@@ -407,6 +407,46 @@ describe('P1 #10 触控目标：热榜页', () => {
   })
 })
 
+describe('P1 #10 触控目标：auth 四页表单钮 pointer-coarse 44px', () => {
+  // 2026-12-17 扩区：forgot-password / reset-password / signup / verify-email
+  // 四页各 1 个表单提交/操作钮，原 h-9(36px) 加 pointer-coarse:min-h-11
+  // pointer-coarse:min-w-11，触屏放大至 44px，视觉不变。
+  const authPages = [
+    'src/app/auth/forgot-password/page.tsx',
+    'src/app/auth/reset-password/page.tsx',
+    'src/app/auth/signup/page.tsx',
+    'src/app/auth/verify-email/page.tsx',
+  ]
+
+  it('四页各含 pointer-coarse:min-h-11 pointer-coarse:min-w-11', () => {
+    for (const rel of authPages) {
+      const src = read(rel)
+      expect(src, rel + ' 缺 pointer-coarse:min-h-11').toContain('pointer-coarse:min-h-11')
+      expect(src, rel + ' 缺 pointer-coarse:min-w-11').toContain('pointer-coarse:min-w-11')
+    }
+  })
+
+  it('四页合计 4 处 pointer-coarse:min-h-11（每页 1 钮）', () => {
+    let total = 0
+    for (const rel of authPages) {
+      total += count(read(rel), 'pointer-coarse:min-h-11')
+    }
+    expect(total).toBe(4)
+  })
+
+  it('四页按钮仍保留表单语义锚点（type=submit 或 onClick）', () => {
+    // 机制断言：不钉 className 字面量，只断结构锚点
+    const forgot = read(authPages[0])
+    expect(forgot).toContain('type="submit"')
+    const reset = read(authPages[1])
+    expect(reset).toContain('type="submit"')
+    const signup = read(authPages[2])
+    expect(signup).toContain('type="submit"')
+    const verify = read(authPages[3])
+    expect(verify).toContain('onClick={() => router.push')
+  })
+})
+
 describe('P1 #10 跟进：wayback-resolver 的 isPotentialBrokenHttpCode 不删', () => {
   it('仍在 overlay 镜像里导出——事实源在 packages/core，且 core 单测在用', () => {
     // 父轮 grep 称它在 overlay src 无调用方，属实；但它不是死代码：

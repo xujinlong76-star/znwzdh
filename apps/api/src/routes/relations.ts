@@ -8,6 +8,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { CONTROLLED_RELATION_TYPES, RelationsUpdateInput } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { badRequest, notFound, parseIntParam, siteVisibleToCaller } from "./shared.ts";
+import { toolFactsOf } from "../site-decision.ts";
 
 // 注册关系路由：关系类型、站点关系与关系图（读公开）
 export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -31,12 +32,17 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }
 
     const detailed = await ctx.repo.getDetailedSiteRelations(id);
+    // 战略轮次19：平替直答实验——给每条关系附目标站核验事实（按 targetUrl
+    // 命中 tool-facts，未命中为 null）。前端双核验门控后才显示首选平替，
+    // 无核验不下结论；此处只透传事实信封，不做推荐判断。
+    const enrich = <T extends { targetUrl?: string | null }>(rows: T[]) =>
+      rows.map((r) => ({ ...r, targetToolFacts: r.targetUrl ? toolFactsOf({ url: r.targetUrl }) : null }));
     return {
       siteId: id,
       siteTitle: site.title,
-      outgoing: detailed.outgoing,
-      incoming: detailed.incoming,
-      all: detailed.all,
+      outgoing: enrich(detailed.outgoing),
+      incoming: enrich(detailed.incoming),
+      all: enrich(detailed.all),
       total: detailed.all.length,
     };
   });

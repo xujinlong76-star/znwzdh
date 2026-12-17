@@ -19,6 +19,7 @@ export const SITE_REPORT_KINDS = [
   "dead-link",
   "wrong-category",
   "wrong-pricing",
+  "wrong-fact",
   "other",
 ] as const;
 
@@ -37,6 +38,7 @@ const KIND_LABELS: Record<SiteReportKind, string> = {
   "dead-link": "链接打不开",
   "wrong-category": "分类不对",
   "wrong-pricing": "定价不对",
+  "wrong-fact": "核验信息不对",
   other: "其它",
 };
 

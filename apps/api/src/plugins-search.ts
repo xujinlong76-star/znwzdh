@@ -48,7 +48,7 @@ function toSearchItem(p: PluginRecord, score?: number | null): PluginSearchItem 
   // 白名单序列化（2026-12-16 安全审计）：此前 `{...p}` 整行外发，reviewNote
   // 原文/ownerIdentity/pending/rejected 快照随匿名搜索与相似接口泄漏。
   const item = {
-    ...publicPlugin(p as unknown as Record<string, any>),
+    ...publicPlugin(p as unknown as Record<string, unknown>),
     summary: summarizePluginManifest(p.manifest),
   } as PluginSearchItem;
   if (p.kind === "site-pack") delete item.manifest;

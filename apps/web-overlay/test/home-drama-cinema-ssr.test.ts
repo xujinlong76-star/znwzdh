@@ -14,7 +14,8 @@
  * useWatchlist 用 vi.mock 隔离——本文件测影院区的 SSR 数据路径，不测 Link
  * 与追剧清单钩子本身（它们的覆盖在其余测试里）。
  */
-import { readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi, afterAll } from 'vitest'
@@ -216,5 +217,35 @@ describe('接线守卫：SSR 开关与服务端传参真的在代码里', () => 
     expect(src, 'home-drama-cinema.tsx 读不到').not.toBeNull()
     expect(src).toContain('hasServerNav')
     expect(src).toContain("if (hasServerNav) {")
+  })
+})
+
+describe('服务端读取：standalone 部署布局（cwd=/app，public 在 apps/web/public）', () => {
+  it('cwd 下只有 apps/web/public/drama-media.json 时仍读到首张海报', async () => {
+    // 生产 standalone 镜像 WORKDIR=/app、public 拷到 apps/web/public
+    // （docker/Dockerfile.web.slim），候选路径缺这一档时首张海报恒为 null，
+    // 首页 SSR 无海报、LCP 退化为客户端 fetch 后才出图（2026-12-16 线上实测）。
+    const root = mkdtempSync(join(tmpdir(), 'cinema-standalone-'))
+    const prevCwd = process.cwd()
+    try {
+      const pub = join(root, 'apps', 'web', 'public')
+      mkdirSync(pub, { recursive: true })
+      writeFileSync(
+        join(pub, 'drama-media.json'),
+        JSON.stringify({
+          posters: [
+            { key: 'poster-standalone', title: '独立部署海报', width: 440, height: 784, data: 'data:image/webp;base64,AAAA' },
+          ],
+        }),
+      )
+      process.chdir(root)
+      vi.resetModules()
+      const fresh = await import('../src/lib/server/cinema-media')
+      const poster = await fresh.getFirstDramaPoster()
+      expect(poster?.key).toBe('poster-standalone')
+    } finally {
+      process.chdir(prevCwd)
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })

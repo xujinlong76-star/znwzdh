@@ -189,10 +189,11 @@ const PUBLIC_PLUGIN_FIELDS = [
   "createdAt", "updatedAt", "publishedAt",
 ] as const;
 
-export function publicPlugin(
-  plugin: Record<string, any>,
+export function publicPlugin<T extends object>(
+  pluginInput: T,
   opts: { ownerView?: boolean } = {},
-): Record<string, any> {
+): Record<string, unknown> {
+  const plugin = pluginInput as Record<string, unknown>;
   let aiAudit: { score: number; level: string; auditedAt: number } | null = null;
   if (plugin.reviewNote && typeof plugin.reviewNote === "string") {
     try {
@@ -246,10 +247,11 @@ const PUBLIC_PLUGIN_REVIEW_FIELDS = [
   "helpfulByMe", "createdAt", "updatedAt",
 ] as const;
 
-export function publicPluginReview(
-  review: Record<string, any>,
+export function publicPluginReview<T extends object>(
+  reviewInput: T,
   opts: { ownView?: boolean } = {},
-): Record<string, any> {
+): Record<string, unknown> {
+  const review = reviewInput as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const field of PUBLIC_PLUGIN_REVIEW_FIELDS) {
     if (field in review) out[field] = review[field];

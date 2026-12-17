@@ -92,7 +92,9 @@ export const TelemetryEventBody = z.object({
    * 点击来源：搜索结果与 AI 回复里的引用是两种不同的行为。
    * 没有这个字段，「引用点击率」的分子与普通站点点击混在一起，永远算不出来。
    */
-  source: z.enum(["search", "copilot_citation"]).optional(),
+  source: z
+    .enum(["search", "copilot_citation", "detail_main", "detail_alt_list", "detail_alt_answer"])
+    .optional(),
   /** 业务分支结果（vault_* 必带；其余 kind 可选） */
   outcome: z.enum(EVENT_OUTCOMES).optional(),
   /** 原因码：conflict 的成因、HTTP 状态、失败类别。长度受限，不是内容字段 */

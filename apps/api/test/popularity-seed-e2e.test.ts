@@ -1,7 +1,7 @@
 /**
  * 知名度冷启动端到端（方案 A，2026-12-01）：
- * 空库 runSeed（基线导入 navigation.json 1635 站）后——
- *   1. popularity-data.json 回填：种子 1635 站 id 全命中、changed>0、回滚快照落盘；
+ * 空库 runSeed（基线导入 navigation.json 1636 站）后——
+ *   1. popularity-data.json 回填：种子 1636 站 id 全命中、changed>0、回滚快照落盘；
  *      2026-12-02 全集版数据文件另含实况库 4405 站条目，空库无此站，
  *      计入 unmatched=4405（报告而非错误，旧断言 unmatched=0 按新行为改写）；
  *   2. 快照投影（S2）叶内序 = pin → popularity → sort：考试备考叶内
@@ -19,7 +19,7 @@ import { buildNavigationData } from "../src/storage.ts";
 
 let dir: string;
 let ctx: AppContext;
-let seedPopularity: { version: string; matchedById: number; matchedByUrl: number; changed: number; unmatched: number };
+let seedPopularity: { version: string; matchedById: number; matchedByUrl: number; matchedByLoose: number; changed: number; unmatched: number };
 
 const popData = JSON.parse(readFileSync(new URL("../src/popularity-data.json", import.meta.url), "utf8")) as {
   version: string;
@@ -44,10 +44,13 @@ afterAll(async () => {
 describe("知名度冷启动端到端", () => {
   it("seed 回填：id/url 命中校验、回滚快照落盘", () => {
     expect(seedPopularity.version).toBe(popData.version);
-    expect(seedPopularity.matchedById).toBe(1161);
+    expect(seedPopularity.matchedById).toBe(1160); // 2026-12-16 删除污染条目 Magician，1161→1160
     expect(seedPopularity.matchedByUrl).toBe(426);
-    // 全集版数据文件含 5102 条实况站条目，空库无此站 → unmatched 报告（非错误）
-    expect(seedPopularity.unmatched).toBe(5102);
+    // 2026-12-16 宽松键兜底新行为：微博/Midjourney/PromptBase/36氪/XMind
+    // 5 站仅 www/scheme 形态差被救回，unmatched 5102→5097（断言按新行为改写）
+    expect(seedPopularity.matchedByLoose).toBe(5);
+    // 全集版数据文件含 5097 条实况站条目，空库无此站 → unmatched 报告（非错误）
+    expect(seedPopularity.unmatched).toBe(5097);
     expect(seedPopularity.changed).toBeGreaterThan(0);
     const rollbackPath = join(dir, `popularity-rollback-${popData.version}.json`);
     expect(existsSync(rollbackPath)).toBe(true);
@@ -61,9 +64,10 @@ describe("知名度冷启动端到端", () => {
         entries: Array<{ id: string; url: string; score: number; source: string; pin?: boolean }>;
       }).entries,
     );
-    expect(exact.matchedById).toBe(1161);
+    expect(exact.matchedById).toBe(1160);
     expect(exact.matchedByUrl).toBe(426);
-    expect(exact.unmatchedEntryIds).toHaveLength(5102);
+    expect(exact.matchedByLoose).toBe(5);
+    expect(exact.unmatchedEntryIds).toHaveLength(5097);
     expect(exact.changed).toBe(0);
     expect(exact.rollback).toEqual([]);
   });

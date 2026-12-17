@@ -113,6 +113,26 @@ describe("selectCnDirect 筛选口径", () => {
     expect(selection.pending).toHaveLength(0);
   });
 
+  it("无效日历日期（如 2026-02-31）不能通过 direct 证据或新鲜度检查", () => {
+    const entry = structuredClone(
+      CN_DIRECT_SNAPSHOT.find((e) => e.key === "klingai.com")!,
+    ) as CnDirectSnapshotEntry;
+    entry.cnAvailability.verifiedAt = "2026-02-31";
+    const selection = selectCnDirect([entry], new Date("2026-03-01T00:00:00Z"));
+    expect(hasDirectEvidence(entry)).toBe(false);
+    expect(selection.direct).toHaveLength(0);
+    expect(selection.indexable).toBe(false);
+  });
+
+  it("核验日期恰好达到 30 天 TTL 时立即降级", () => {
+    const entry = structuredClone(
+      CN_DIRECT_SNAPSHOT.find((e) => e.key === "klingai.com")!,
+    ) as CnDirectSnapshotEntry;
+    const selection = selectCnDirect([entry], new Date("2027-01-16T00:00:00Z"));
+    expect(selection.direct).toHaveLength(0);
+    expect(selection.staleDirect).toHaveLength(1);
+  });
+
   it("过期 direct 降级待复核；全过期则不收录", () => {
     const later = new Date("2027-02-01T00:00:00Z"); // 核验后 46 天 > TTL 30
     const selection = selectCnDirect(CN_DIRECT_SNAPSHOT, later);

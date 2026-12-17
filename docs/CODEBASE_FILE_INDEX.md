@@ -2574,7 +2574,7 @@
 | `apps/web-overlay/src/lib/client-vector-search.ts` | 224 |
 | `apps/web-overlay/src/lib/clipboard.ts` | 113 |
 | `apps/web-overlay/src/lib/cn-direct-snapshot.ts` | 663 |
-| `apps/web-overlay/src/lib/cn-direct.ts` | 187 |
+| `apps/web-overlay/src/lib/cn-direct.ts` | 194 |
 | `apps/web-overlay/src/lib/compare-share.ts` | 190 |
 | `apps/web-overlay/src/lib/compare.ts` | 827 |
 | `apps/web-overlay/src/lib/comparison.ts` | 873 |
@@ -3161,7 +3161,7 @@
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
 | `apps/web-overlay/test/client-hardcoded-credentials.test.ts` | 99 |
 | `apps/web-overlay/test/clipboard-honesty.test.ts` | 358 |
-| `apps/web-overlay/test/cn-direct.test.ts` | 194 |
+| `apps/web-overlay/test/cn-direct.test.ts` | 214 |
 | `apps/web-overlay/test/collection-detail.test.ts` | 101 |
 | `apps/web-overlay/test/command-palette-gaps.test.ts` | 164 |
 | `apps/web-overlay/test/compare-logic.test.ts` | 603 |

@@ -64,7 +64,11 @@ export async function generateMetadata(): Promise<Metadata> {
   // （PR #615 E2E 两作业实证）。运行时语义不变：成功进缓存、失败不进。
   await connection()
   const brief = await loadBriefTodayCached()
-  if (!brief) {
+  // 过期（超 48 小时新鲜窗口）或双空的简报与取不到同口径 noindex：
+  // 正文已把过期简报标为「最近一期存档、不冒充今日」，metadata 若仍
+  // 可索引且标题称「今天」，搜索引擎收录的正是正文否认的口径；
+  // hotPicks/newSites 双空则是薄壳，不进索引。新鲜且有内容才可索引。
+  if (!brief || !isBriefFresh(brief.date) || (brief.hotPicks.length === 0 && brief.newSites.length === 0)) {
     return {
       title: '每日简报',
       description: FALLBACK_DESCRIPTION,

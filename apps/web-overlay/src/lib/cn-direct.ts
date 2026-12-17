@@ -47,6 +47,13 @@ export interface CnDirectSelection {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
+/** 严格校验日历日期；仅匹配 YYYY-MM-DD 不足以拒绝 2026-02-31 这类归一化日期。 */
+export function isValidDateOnly(value: string | null | undefined): value is string {
+  if (typeof value !== 'string' || !DATE_RE.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
 /** verified 信封是否过期：verifiedAt 非法或超 TTL 都按过期处理（宁缺毋滥）。 */
 export function isCnFactStale(
   fact: CnFactEnvelope<unknown>,
@@ -54,10 +61,11 @@ export function isCnFactStale(
   ttlDays: number = CN_AVAILABILITY_TTL_DAYS,
 ): boolean {
   if (fact.status !== 'verified') return false
-  if (!fact.verifiedAt || !DATE_RE.test(fact.verifiedAt)) return true
-  const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00Z`).getTime()
+  if (!isValidDateOnly(fact.verifiedAt)) return true
+  const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00.000Z`).getTime()
   if (ageMs < 0) return true // 核验日期在未来：数据异常，不当新鲜结论
-  return ageMs > ttlDays * 24 * 60 * 60 * 1000
+  // TTL 到期边界按失效处理；恰好满 ttlDays 天也不继续展示为新鲜结论。
+  return ageMs >= ttlDays * 24 * 60 * 60 * 1000
 }
 
 /**
@@ -71,8 +79,7 @@ export function hasDirectEvidence(entry: CnDirectSnapshotEntry): boolean {
     fact.value === 'direct' &&
     typeof fact.sourceUrl === 'string' &&
     fact.sourceUrl.startsWith('https://') &&
-    typeof fact.verifiedAt === 'string' &&
-    DATE_RE.test(fact.verifiedAt) &&
+    isValidDateOnly(fact.verifiedAt) &&
     typeof fact.note === 'string' &&
     fact.note.trim().length > 0
   )

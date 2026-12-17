@@ -51,7 +51,7 @@ describe("robots.txt 抓取规则", () => {
 
 describe("robots 通配匹配（线性，无正则回溯）", () => {
   it("多星恶意规则对长路径快速返回", () => {
-    const robots = "User-agent: *\\nDisallow: /" + "a*".repeat(18) + "b\\n";
+    const robots = "User-agent: *\nDisallow: /" + "a*".repeat(18) + "b\n";
     const started = Date.now();
     expect(isRobotsAllowed(robots, "https://example.com/" + "a".repeat(60))).toBe(true);
     expect(Date.now() - started).toBeLessThan(1000);

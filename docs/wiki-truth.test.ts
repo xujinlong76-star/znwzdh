@@ -87,6 +87,26 @@ describe("docs/wiki 真值守卫", () => {
     expect(t).toContain(`${MCP.total} 个工具（${MCP.read} 只读 / ${MCP.write} 写 / ${MCP.admin} admin）`);
   });
 
+  it("PG 跨方言套件口径 = 入口脚本登记文件 × 各文件用例数", () => {
+    // 事实源：scripts/run-pg-suite.mjs 登记的套件文件 + 各文件 it/test 用例数现算
+    const entry = readFileSync(join(repoRoot, "scripts", "run-pg-suite.mjs"), "utf8");
+    const spawnAnchor = entry.indexOf("node_modules/vitest/vitest.mjs");
+    if (spawnAnchor < 0) throw new Error("run-pg-suite.mjs 找不到 vitest spawn 锚点");
+    const suiteFiles = Array.from(
+      entry.slice(spawnAnchor).matchAll(/packages\/store\/test\/[\w.-]+\.e2e\.test\.ts/g),
+    ).map((m) => m[0]);
+    expect(suiteFiles.length, "入口脚本未登记任何 PG 套件文件").toBeGreaterThan(0);
+    const pgTotal = suiteFiles.reduce((sum, f) => {
+      const src = readFileSync(join(repoRoot, ...f.split("/")), "utf8");
+      return sum + (src.match(/\bit\(|\btest\(/g) || []).length;
+    }, 0);
+    expect(wikiOf("01-architecture.md")).toContain(
+      `PostgreSQL 跨方言套件 ${pgTotal} 项（${suiteFiles.length} 个文件`,
+    );
+    expect(wikiOf("09-run-and-test.md")).toContain(`PG 跨方言套件 ${pgTotal} 项`);
+    expect(wikiOf("11-operations.md")).toContain(`PG 跨方言套件 ${pgTotal} 项`);
+  });
+
   it("docs/wiki 不含旧口径 stale 串（415/307/45/44 时代）", () => {
     const stale = [
       "415 条 REST 路由",

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { getFileContent } from '@/lib/github'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { normalizeBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * 合集段的标题层：`page.tsx` 是客户端组件（'use client'），无法导出
@@ -17,6 +17,10 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  *
  * template 里的站点名与根 layout 同源取数（site.json 的 basic.title），
  * 不硬编码品牌——根 layout 注释里记着硬编码 'NavSphere' 的历史教训。
+ * 取到的原始标题必须过 normalizeBrandName 收敛：site.json 是 vendor
+ * 落下来的上游基线，basic.title 实测为 'NavSphere导航'，直用会让合集
+ * 索引/详情标题后缀与全站口径分裂（2026-12-18 fixall 实测，本层曾是
+ * 全站唯一漏归一的标题层；空字符串时 template 还会变 '%s - '）。
  */
 const SITE_PATH = 'src/navsphere/content/site.json'
 
@@ -25,7 +29,7 @@ const SITE_PATH = 'src/navsphere/content/site.json'
  */
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
-  const siteName = site?.basic?.title ?? '山羊胡'
+  const siteName = normalizeBrandName(site?.basic?.title)
   return {
     title: { default: '合集', template: '%s - ' + siteName },
     description: '按主题整理的站点合集',

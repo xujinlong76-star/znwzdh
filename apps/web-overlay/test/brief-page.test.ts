@@ -189,3 +189,26 @@ describe('待读岛守卫', () => {
     expect(row).toContain('bg-rose-500/10')
   })
 })
+
+describe('简报页 metadata 收录口径与正文同源（战略轮次42，#844）', () => {
+  const page = read('src/app/brief/page.tsx')
+  const meta = page.slice(page.indexOf('export async function generateMetadata'), page.indexOf('function HotRow'))
+
+  it('新鲜简报须有条目才可索引，过期判定复用 isBriefFresh 不另立窗口', () => {
+    expect(meta).toContain('isBriefFresh(brief.date)')
+    expect(meta).toContain('brief.hotPicks.length + brief.newSites.length > 0')
+  })
+
+  it('无新鲜简报但热榜有条目时可索引，描述只报热榜真实条数', () => {
+    expect(meta).toContain('loadHotlistCached()')
+    expect(meta).toContain('hotlistItems > 0')
+    expect(meta).toContain('当前共 ${hotlistItems} 条')
+  })
+
+  it('只剩过期存档或降级壳时 noindex，存档标题带日期不冒充今天', () => {
+    expect(meta).toContain('robots: { index: false, follow: true }')
+    expect(meta).toContain('存档）`')
+    // noindex 只出现在最后兜底分支，不误伤可索引两态
+    expect(meta.match(/index: false/g)).toHaveLength(1)
+  })
+})

@@ -15,6 +15,7 @@ import {
   hashManifestFiles,
   isPathInsideRoot,
   resolveMigrationImport,
+  readRepoFileSync,
   resolveRepoFile,
 } from "./check-generated-consistency.mjs";
 
@@ -94,6 +95,23 @@ describe("迁移 import 路径安全（P0-34-A）", () => {
     expect(() =>
       resolveMigrationImport("packages/store/src/driver.ts", "../../../../repo-evil/evil.ts", root),
     ).toThrow(/路径穿越/);
+  });
+
+  it("正常文件内容被篡改后 SHA-256 与记录不一致", () => {
+    const recorded = hashManifestFiles(["packages/store/src/driver.ts"], root)[
+      "packages/store/src/driver.ts"
+    ];
+    writeFileSync(join(root, "packages/store/src/driver.ts"), "export const a = 999; // tampered\n");
+    try {
+      const after = hashManifestFiles(["packages/store/src/driver.ts"], root)[
+        "packages/store/src/driver.ts"
+      ];
+      expect(after).not.toBe(recorded);
+    } finally {
+      writeFileSync(join(root, "packages/store/src/driver.ts"), "export const a = 1;\n");
+    }
+    expect(readRepoFileSync(root, "packages/store/src/driver.ts").toString("utf8")).toContain("a = 1");
+    expect(() => readRepoFileSync(root, "packages/store/src/ext-link.ts")).toThrow(/符号链接/);
   });
 
   it("闭包收集与哈希只走真实文件", () => {

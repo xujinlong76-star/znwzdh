@@ -42,7 +42,17 @@
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -111,6 +121,33 @@ export function resolveRepoFile(root, relPath) {
   return real;
 }
 
+/**
+ * 安全读取仓库内文件：先 resolveRepoFile 做边界/symlink/realpath 检查，
+ * 再以 O_NOFOLLOW 打开文件描述符读取，关掉检查与读取之间被 symlink
+ * 替换的 TOCTOU 窗口；打开后再经 /proc/self/fd 复核真实路径边界
+ * （Linux；无 /proc 时跳过此复核，O_NOFOLLOW 仍生效）。
+ */
+export function readRepoFileSync(root, relPath) {
+  const absolute = resolveRepoFile(root, relPath);
+  const nofollow = constants.O_NOFOLLOW ?? 0;
+  const fd = openSync(absolute, constants.O_RDONLY | nofollow);
+  try {
+    if (!fstatSync(fd).isFile()) throw new Error("不是普通文件：" + relPath);
+    try {
+      const fdReal = realpathSync("/proc/self/fd/" + fd);
+      if (!isPathInsideRoot(realpathSync(root), fdReal)) {
+        throw new Error("真实路径超出仓库根目录边界：" + relPath);
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("超出仓库根目录")) throw error;
+      // /proc 不可用（非 Linux）：保留 O_NOFOLLOW 与打开前检查
+    }
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function migrationModuleSpecifiers(source) {
   const found = [];
   const staticImport = /^\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s*)?["']([^"']+)["']/gm;
@@ -174,9 +211,9 @@ export function collectMigrationSourceFiles(root = ROOT, entry = MIGRATION_ENTRY
   while (pending.length > 0) {
     const path = pending.pop();
     if (visited.has(path)) continue;
-    const absolute = resolveRepoFile(root, path);
+    resolveRepoFile(root, path);
     visited.add(path);
-    const source = readFileSync(absolute, "utf8");
+    const source = readRepoFileSync(root, path).toString("utf8");
     for (const specifier of migrationModuleSpecifiers(source)) {
       const resolved = resolveMigrationImport(path, specifier, root);
       if (resolved && !visited.has(resolved)) pending.push(resolved);
@@ -186,7 +223,7 @@ export function collectMigrationSourceFiles(root = ROOT, entry = MIGRATION_ENTRY
 }
 
 function collectBuiltinMigrationVersions(root = ROOT) {
-  const source = readFileSync(resolveRepoFile(root, MIGRATION_ENTRY), "utf8");
+  const source = readRepoFileSync(root, MIGRATION_ENTRY).toString("utf8");
   const start = source.indexOf("export const BUILTIN_MIGRATIONS");
   if (start < 0) throw new Error("未找到 BUILTIN_MIGRATIONS 声明");
   const assignment = source.indexOf("= [", start);
@@ -203,7 +240,7 @@ function collectBuiltinMigrationVersions(root = ROOT) {
 
 export function hashManifestFiles(paths, root = ROOT) {
   return Object.fromEntries(paths.map((path) => {
-    const content = readFileSync(resolveRepoFile(root, path));
+    const content = readRepoFileSync(root, path);
     return [path, createHash("sha256").update(content).digest("hex")];
   }));
 }
@@ -233,11 +270,19 @@ function checkMigrationSourceManifest(problems) {
     assertNoSymlinkComponents(rootReal, dirname(manifestAbsolute));
   }
   if (process.argv.includes("--write-migration-manifest")) {
-    writeFileSync(manifestAbsolute, expected, "utf8");
+    const fd = openSync(
+      manifestAbsolute,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0),
+    );
+    try {
+      writeFileSync(fd, expected, "utf8");
+    } finally {
+      closeSync(fd);
+    }
     console.log("[generated-consistency] 已写入迁移源码 manifest：" + sourceFiles.length + " 个依赖文件 / " + manifest.migrationVersions.length + " 条迁移");
     return;
   }
-  if (!existsSync(manifestAbsolute) || readFileSync(manifestAbsolute, "utf8") !== expected) {
+  if (!existsSync(manifestAbsolute) || readRepoFileSync(ROOT, MIGRATION_MANIFEST).toString("utf8") !== expected) {
     const message = "数据库迁移源码闭包 manifest 漂移：迁移实现、依赖文件、版本清单或守卫文件已变化；先审阅变更，再运行 node scripts/check-generated-consistency.mjs --write-migration-manifest 更新。";
     console.error("[generated-consistency] ✗ " + message);
     problems.push(message);

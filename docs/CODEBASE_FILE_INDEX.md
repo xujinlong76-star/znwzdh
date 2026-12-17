@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:31:07.966Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T11:32:59.810Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 637 | 634 | 3 |
+| `apps/api` | 640 | 637 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9640 | 3079 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 264 | 264 | 0 |
 | `scripts` | 381 | 380 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11974** | **5306** | **6667** |
+| **合计** | **11977** | **5309** | **6667** |
 
 ## `根级文件`
 
@@ -230,7 +230,7 @@
 | `apps/api/src/routes/ai-config.ts` | 960 |
 | `apps/api/src/routes/ai-find.ts` | 230 |
 | `apps/api/src/routes/aliases.ts` | 33 |
-| `apps/api/src/routes/archive.ts` | 329 |
+| `apps/api/src/routes/archive.ts` | 405 |
 | `apps/api/src/routes/ask.ts` | 501 |
 | `apps/api/src/routes/assets.ts` | 465 |
 | `apps/api/src/routes/audit.ts` | 100 |
@@ -370,6 +370,9 @@
 | `apps/api/test/alerts-dedupe.test.ts` | 195 |
 | `apps/api/test/api-version-alias.test.ts` | 99 |
 | `apps/api/test/api.test.ts` | 1926 |
+| `apps/api/test/archive-anon-guard.test.ts` | 89 |
+| `apps/api/test/archive-outbound-budget.test.ts` | 69 |
+| `apps/api/test/archive-row-cap.test.ts` | 70 |
 | `apps/api/test/array-caps.test.ts` | 144 |
 | `apps/api/test/ask-api.test.ts` | 440 |
 | `apps/api/test/ask-citations.test.ts` | 223 |

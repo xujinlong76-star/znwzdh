@@ -72,14 +72,10 @@ export function evaluateApexRedirect({ status, location, requestPath = "/", expe
   return { ok: true, detail: `${status} → ${expectedOrigin}${requestPath}` };
 }
 
-/** 解码常见 HTML 实体（属性值里 &amp; 最常见） */
+/** 解码常见 HTML 实体（属性值里 &amp; 最常见）；单遍替换防二次解码（&amp;quot; 只解到 &quot; 字面） */
+const ATTR_ENTITIES = { amp: "&", quot: '"', apos: "'", "#39": "'", lt: "<", gt: ">" };
 function decodeAttr(value) {
-  return String(value ?? "")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">");
+  return String(value ?? "").replace(/&(amp|quot|apos|#39|lt|gt);/gi, (m, name) => ATTR_ENTITIES[name.toLowerCase()] ?? m);
 }
 
 /** 从单个标签文本里取属性值（双引号/单引号/无引号都认） */

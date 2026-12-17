@@ -56,6 +56,13 @@ describe("seo-postdeploy-check 纯判定", () => {
     expect(JSON.stringify(signals)).not.toContain("secret-value-123");
   });
 
+  it("实体单遍解码：&amp;quot; 不二次解成引号（CodeQL double-escaping）", () => {
+    const signals = extractHeadSignals(`<link rel="canonical" href="${ORIGIN}/?a=1&amp;quot;x" />`);
+    expect(signals.canonicals).toEqual([`${ORIGIN}/?a=1&quot;x`]);
+    const amp = extractHeadSignals(`<link rel="canonical" href="${ORIGIN}/?a=1&amp;b=2" />`);
+    expect(amp.canonicals).toEqual([`${ORIGIN}/?a=1&b=2`]);
+  });
+
   it("og:url 缺失或异 host 判不通过（调用方按 warn 计）", () => {
     expect(evaluateOgUrl(`${ORIGIN}/`, ORIGIN).ok).toBe(true);
     expect(evaluateOgUrl(null, ORIGIN).ok).toBe(false);

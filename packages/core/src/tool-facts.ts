@@ -1,6 +1,6 @@
 /**
- * 工具事实层（战略轮次2，2026-12-16）：价格/免费额度/地区/中文/商用/水印
- * 的逐字段核验信封。设计依据 maintenance/strategy-dev-line2-design-20261216.md
+ * 工具事实层（战略轮次2及轮次38扩容，2026-12-17）：价格/免费额度/地区/中文/商用/水印
+ * 的逐字段核验信封。当前 30 条记录均以官网一手证据为准，未核字段保持 pending。设计依据 maintenance/strategy-dev-line2-design-20261216.md
  * 与轮次2价值门：小样本实验，覆盖量被复核产能封顶。
  *
  * 铁律：
@@ -84,6 +84,13 @@ export const TOOL_FACT_FIELDS = Object.keys(TOOL_FACT_TTL_DAYS) as Array<
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** 严格校验真实日历日期，拒绝 Date 自动归一化的 2026-02-31。 */
+export function isValidToolFactDate(value: string | null | undefined): value is string {
+  if (typeof value !== "string" || !DATE_RE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 export function validateToolFactRecord(
   record: ToolFactRecord,
   now: Date = new Date(),
@@ -101,9 +108,9 @@ export function validateToolFactRecord(
         errors.push(`${field}: verified 必须有 value`);
       if (!fact.sourceUrl || !fact.sourceUrl.startsWith("https://"))
         errors.push(`${field}: verified 必须有 https sourceUrl`);
-      if (!fact.verifiedAt || !DATE_RE.test(fact.verifiedAt))
-        errors.push(`${field}: verified 必须有 verifiedAt(YYYY-MM-DD)`);
-      else if (new Date(`${fact.verifiedAt}T00:00:00Z`).getTime() > now.getTime())
+      if (!isValidToolFactDate(fact.verifiedAt))
+        errors.push(`${field}: verified 必须有真实日历日期 verifiedAt(YYYY-MM-DD)`);
+      else if (new Date(`${fact.verifiedAt}T00:00:00.000Z`).getTime() > now.getTime())
         errors.push(`${field}: verifiedAt 不能在未来`);
       if (!fact.sourceType) errors.push(`${field}: verified 必须有 sourceType`);
     } else if (fact.value !== null && fact.value !== undefined) {
@@ -130,15 +137,16 @@ export function isToolFactStale(
   fact: ToolFact<unknown>,
   now: Date = new Date(),
 ): boolean {
-  if (fact.status !== "verified" || !fact.verifiedAt) return false;
+  if (fact.status !== "verified") return false;
+  if (!isValidToolFactDate(fact.verifiedAt)) return true;
   const isPromoPrice =
     field === "startingPrice" &&
     typeof fact.value === "object" &&
     fact.value !== null &&
     (fact.value as StartingPrice).promo === true;
   const ttl = isPromoPrice ? PROMO_PRICE_TTL_DAYS : (TOOL_FACT_TTL_DAYS[field] ?? 30);
-  const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00Z`).getTime();
-  return ageMs > ttl * 24 * 60 * 60 * 1000;
+  const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00.000Z`).getTime();
+  return ageMs >= ttl * 24 * 60 * 60 * 1000;
 }
 
 export type ToolVerificationLevel = "deep" | "basic" | "unverified";

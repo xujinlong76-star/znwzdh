@@ -12,6 +12,7 @@ import {
   summarizeToolFacts,
   toolVerificationLevel,
   validateToolFactRecord,
+  isValidToolFactDate,
   type ToolFactRecord,
 } from "../src/tool-facts.ts";
 
@@ -25,6 +26,26 @@ describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
     expect(CURATED_TOOL_FACTS.length).toBe(30);
+  });
+
+  it("日期校验拒绝 Date 自动归一化的无效日历日期", () => {
+    expect(isValidToolFactDate("2026-12-17")).toBe(true);
+    expect(isValidToolFactDate("2026-02-31")).toBe(false);
+    expect(isValidToolFactDate(null)).toBe(false);
+    expect(isValidToolFactDate(undefined)).toBe(false);
+    const r = clone(CURATED_TOOL_FACTS[0]);
+    r.freeQuota.verifiedAt = "2026-02-31";
+    expect(validateToolFactRecord(r, NOW).some((e) => e.includes("真实日历日期"))).toBe(true);
+    expect(isToolFactStale("freeQuota", r.freeQuota, NOW)).toBe(true);
+    const missing = clone(CURATED_TOOL_FACTS[0]);
+    delete missing.freeQuota.verifiedAt;
+    expect(isToolFactStale("freeQuota", missing.freeQuota, NOW)).toBe(true);
+  });
+
+  it("TTL 恰好到期即降级，避免边界多保留一天", () => {
+    const fact = { value: "x", status: "verified" as const, sourceUrl: "https://example.com", sourceType: "official_help" as const, verifiedAt: "2026-12-17" };
+    expect(isToolFactStale("freeQuota", fact, new Date("2027-01-15T23:59:59.999Z"))).toBe(false);
+    expect(isToolFactStale("freeQuota", fact, new Date("2027-01-16T00:00:00.000Z"))).toBe(true);
   });
 
 

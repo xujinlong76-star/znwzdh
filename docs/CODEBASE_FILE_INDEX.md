@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T04:19:59.624Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T11:24:56.992Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -27,10 +27,10 @@
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 263 | 263 | 0 |
-| `scripts` | 380 | 379 | 1 |
+| `packages/store` | 264 | 264 | 0 |
+| `scripts` | 381 | 380 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11972** | **5304** | **6667** |
+| **合计** | **11974** | **5306** | **6667** |
 
 ## `根级文件`
 
@@ -464,7 +464,7 @@
 | `apps/api/test/drama-check.test.ts` | 539 |
 | `apps/api/test/drama-rankings.test.ts` | 664 |
 | `apps/api/test/drama-soduanju.test.ts` | 101 |
-| `apps/api/test/drama-trusted-hosts.test.ts` | 213 |
+| `apps/api/test/drama-trusted-hosts.test.ts` | 225 |
 | `apps/api/test/drama-unified-refresh.test.ts` | 572 |
 | `apps/api/test/drama-unified-route.test.ts` | 88 |
 | `apps/api/test/end-user-identity-plane.test.ts` | 329 |
@@ -1939,7 +1939,7 @@
 | `apps/web-overlay/src/app/category/[slug]/page.tsx` | 152 |
 | `apps/web-overlay/src/app/category/error.tsx` | 17 |
 | `apps/web-overlay/src/app/category/page.tsx` | 163 |
-| `apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx` | 941 |
+| `apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx` | 942 |
 | `apps/web-overlay/src/app/collections/[slug]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/collections/[slug]/opengraph-image.tsx` | 70 |
 | `apps/web-overlay/src/app/collections/[slug]/page.tsx` | 156 |
@@ -2373,7 +2373,7 @@
 | `apps/web-overlay/src/components/search/wanted-actions.tsx` | 203 |
 | `apps/web-overlay/src/components/search/zero-result-actions.tsx` | 44 |
 | `apps/web-overlay/src/components/shell-background.tsx` | 80 |
-| `apps/web-overlay/src/components/sidebar.tsx` | 940 |
+| `apps/web-overlay/src/components/sidebar.tsx` | 939 |
 | `apps/web-overlay/src/components/similar-compare-dialog.tsx` | 306 |
 | `apps/web-overlay/src/components/similar-hub-client.tsx` | 1010 |
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 1997 |
@@ -3247,7 +3247,7 @@
 | `apps/web-overlay/test/facets-honesty.test.ts` | 187 |
 | `apps/web-overlay/test/failure-surface.test.ts` | 138 |
 | `apps/web-overlay/test/favorites-batch-fingerprint-dedup.test.ts` | 239 |
-| `apps/web-overlay/test/favorites-export-import.test.ts` | 527 |
+| `apps/web-overlay/test/favorites-export-import.test.ts` | 536 |
 | `apps/web-overlay/test/favorites-filter.test.ts` | 216 |
 | `apps/web-overlay/test/favorites-folders.test.ts` | 134 |
 | `apps/web-overlay/test/favorites-hibernation.test.ts` | 279 |
@@ -4783,6 +4783,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `packages/store/eslint.config.mjs` | 34 |
+| `packages/store/migration-source-manifest.json` | 78 |
 | `packages/store/package.json` | 33 |
 | `packages/store/src/backup-inventory.ts` | 218 |
 | `packages/store/src/click-reconcile.ts` | 136 |
@@ -4809,7 +4810,7 @@
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 931 |
+| `packages/store/src/migrations/schema-migrations.ts` | 941 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4988,7 +4989,7 @@
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-events.test.ts` | 67 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 842 |
+| `packages/store/test/schema-migrations.test.ts` | 884 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |
@@ -5122,7 +5123,8 @@
 | `scripts/check-gates-registry.test.ts` | 204 |
 | `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
-| `scripts/check-generated-consistency.mjs` | 110 |
+| `scripts/check-generated-consistency.mjs` | 462 |
+| `scripts/check-generated-consistency.test.ts` | 201 |
 | `scripts/check-governance.mjs` | 70 |
 | `scripts/check-health-coverage.mjs` | 344 |
 | `scripts/check-health-coverage.test.ts` | 268 |

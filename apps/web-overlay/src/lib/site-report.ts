@@ -13,6 +13,7 @@ export const SITE_REPORT_KINDS = [
   'dead-link',
   'wrong-category',
   'wrong-pricing',
+  'wrong-fact',
   'other',
 ] as const
 
@@ -23,6 +24,7 @@ export const SITE_REPORT_KIND_LABELS: Record<SiteReportKind, string> = {
   'dead-link': '链接打不开',
   'wrong-category': '分类不对',
   'wrong-pricing': '定价不对',
+  'wrong-fact': '核验信息不对',
   other: '其它',
 }
 
@@ -39,6 +41,25 @@ interface SiteReportInput {
 export interface SiteReportResult {
   ok: boolean
   id?: string
+}
+
+/**
+ * 核验事实纠错的详情预填（战略轮次13 实验）：把字段、当前值与核验日期
+ * 带进上报，复核时不用猜是哪条事实错了；证据链接留空待填——无证据的
+ * 纠错不进核验队列（人工复核纪律不变，上报仍不直接改数据）。
+ */
+export function buildFactReportDetail(row: {
+  label: string
+  valueText: string
+  verifiedAt?: string | null
+}): string {
+  const lines = [
+    `【核验事实纠错】字段：${row.label}`,
+    `页面当前值：${row.valueText}`,
+  ]
+  if (row.verifiedAt) lines.push(`页面核验日期：${row.verifiedAt}`)
+  lines.push('正确信息应该是：', '证据链接（官网页面优先）：')
+  return lines.join('\n')
 }
 
 export const SITE_REPORT_DETAIL_MIN = 5

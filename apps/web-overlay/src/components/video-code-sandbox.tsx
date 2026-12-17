@@ -115,7 +115,7 @@ export function VideoCodeSandbox({
       if (e.source !== iframeRef.current?.contentWindow) return
       if (e.data && e.data.type === 'SANDBOX_LOG') {
         const prefix = e.data.level === 'error' ? '❌ ' : '❯ '
-        setLogs(prev => [...prev, `${prefix}${e.data.message}`])
+        setLogs(prev => [...prev, `${prefix}${e.data.message}`].slice(-400))
         if (e.data.level === 'error') {
           setActiveTab('console')
         }

@@ -38,7 +38,7 @@
 | :--- | ---: |
 | `.dockerignore` | 44 |
 | `.editorconfig` | 19 |
-| `.env.example` | 680 |
+| `.env.example` | 684 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 151 |
 | `.npmrc` | 17 |
@@ -423,7 +423,7 @@
 | `apps/api/test/compare-snapshots-coverage.test.ts` | 133 |
 | `apps/api/test/compare-snapshots.test.ts` | 507 |
 | `apps/api/test/comparisons-provenance.test.ts` | 262 |
-| `apps/api/test/compose-env-parity.test.ts` | 297 |
+| `apps/api/test/compose-env-parity.test.ts` | 310 |
 | `apps/api/test/config-semantic-gate.test.ts` | 63 |
 | `apps/api/test/copilot-api.test.ts` | 78 |
 | `apps/api/test/copilot-cancel.test.ts` | 396 |
@@ -4142,8 +4142,8 @@
 | `docker/Dockerfile.api` | 132 |
 | `docker/Dockerfile.web` | 117 |
 | `docker/Dockerfile.web.slim` | 94 |
-| `docker/docker-compose.standard.yml` | 151 |
-| `docker/docker-compose.yml` | 435 |
+| `docker/docker-compose.standard.yml` | 153 |
+| `docker/docker-compose.yml` | 452 |
 | `docker/entrypoint-web-standalone.sh` | 15 |
 | `docker/entrypoint-web.sh` | 29 |
 | `docker/entrypoint.sh` | 57 |

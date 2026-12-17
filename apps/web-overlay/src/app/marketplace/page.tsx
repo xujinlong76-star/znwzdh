@@ -46,12 +46,12 @@ type RankGroups = {
 }
 
 /**
- * 首屏 SSR 最多种多少个详情链接（2026-12-01 从 300 降到 120）。
+ * 首屏 SSR 最多种多少个详情链接（300→120→48，方案A 2026-12-17）。
  *
  * 300 张插件卡在实测里是 6,186 个 DOM 节点（P1-2，Lighthouse 阈值 3,000 的
- * 两倍多）。市场本身有「加载更多（N/total）」分页，首屏种 120 张足以覆盖
+ * 两倍多）。市场本身有「加载更多（N/total）」分页，首屏种 48 张足以覆盖
  * 内链与首屏价值，其余由客户端分页与 sitemap 兜底；顺带把首屏取数从
- * 「最多 3 次补块」降到 2 块以内。
+ * 单块取数、不再补块。
  * 筛选视图（noindex）只种 24，见 marketSeedLimitForView（深测 1217 空壳修复）。
  */
 
@@ -67,7 +67,7 @@ type RankGroups = {
 const MARKET_LIST_TIMEOUT_MS = 20_000
 
 /**
- * 取市场列表种子（受 seedLimit 约束：默认视图 120，筛选视图 24）。
+ * 取市场列表种子（受 seedLimit 约束：默认视图 48，筛选视图 24）。
  *
  * 之前直接写 `limit=1000` 会被 API 静默截到 100：市场超过 100 个插件后，
  * 第 101 个之后的详情页又变成没有首页内链的孤岛（正是服务端化要修的问题）。
@@ -85,7 +85,7 @@ async function loadMarketPluginList(
   if (!first) return null
   const items = [...first.items]
   const total = first.total
-  // 还缺几块一次并发发起（120 条封顶 = 最多再补一块）：offset 只由固定页大小决定，
+  // 还缺几块一次并发发起（48 封顶单块即够，补块逻辑保留兼容）：offset 只由固定页大小决定，
   // 不依赖上一块的返回内容，串行 await 等于给市场页首屏白加两个中枢往返。
   // 第一块就没装满页 = 中枢已经没有更多了，不再按 total 补发（补发会按错位 offset 取回重复项）。
   const blocks = await Promise.all(
@@ -187,7 +187,7 @@ async function MarketplaceBody({
   if (kind) listQuery.set('kind', kind)
   if (q) listQuery.set('q', q)
   listQuery.set('sort', sort)
-  // 种子条数按视图分档（深测 1217）：默认视图全量种子保详情内链——分页式
+  // 种子条数按视图分档（深测 1217）：默认视图 48 条种子保详情内链——分页式
   // 「加载更多」是客户端追加，第二页起的插件卡片没有 SSR 入链（Batch E
   // 实测 40/64 孤岛，见页头注释），API 单页上限 100 须按 offset 补块；
   // 筛选视图 noindex，只种首屏 24 条，避免冷缓存大响应超时成空壳，

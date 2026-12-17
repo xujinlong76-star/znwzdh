@@ -19,16 +19,16 @@ import {
  */
 
 describe("marketSeedWanted", () => {
-  it("total 与 120 封顶取小", () => {
-    expect(marketSeedWanted(50)).toBe(50);
-    expect(marketSeedWanted(120)).toBe(120);
-    expect(marketSeedWanted(500)).toBe(120);
+  it("total 与 48 封顶取小（/plugins 慢页方案A：默认种子 120→48）", () => {
+    expect(marketSeedWanted(40)).toBe(40);
+    expect(marketSeedWanted(48)).toBe(48);
+    expect(marketSeedWanted(500)).toBe(48);
   });
   it("脏 total 回退 0，小数向下取整", () => {
     expect(marketSeedWanted(0)).toBe(0);
     expect(marketSeedWanted(-3)).toBe(0);
     expect(marketSeedWanted(Number.NaN)).toBe(0);
-    expect(marketSeedWanted(119.9)).toBe(119);
+    expect(marketSeedWanted(47.9)).toBe(47);
   });
 });
 
@@ -37,11 +37,11 @@ describe("planMarketSeedBlocks", () => {
     expect(planMarketSeedBlocks(80, 500)).toEqual([]);
     expect(planMarketSeedBlocks(0, 500)).toEqual([]);
   });
-  it("装满 100 且 total 超封顶：只补缺的 20 条", () => {
-    expect(planMarketSeedBlocks(100, 500)).toEqual([{ offset: 100, limit: 20 }]);
+  it("第一块已超 48 封顶不再补块（默认种子降档后单块即够）", () => {
+    expect(planMarketSeedBlocks(100, 500)).toEqual([]);
   });
-  it("total 在 100..120 之间按缺口补", () => {
-    expect(planMarketSeedBlocks(100, 115)).toEqual([{ offset: 100, limit: 15 }]);
+  it("total 超封顶也不补块", () => {
+    expect(planMarketSeedBlocks(100, 115)).toEqual([]);
     expect(planMarketSeedBlocks(100, 100)).toEqual([]);
   });
   it("自定义封顶/页大小多块计划", () => {
@@ -58,11 +58,11 @@ describe("marketSeedLimitForView（深测 1217：筛选视图空壳）", () => {
   // SSR 按默认视图口径种 100 条（响应含非 site-pack 的 manifest，体积大），
   // 中枢慢于 hubGet 10s 超时 → initialItems=null → 页面只剩骨架空壳。
   // 筛选视图本就 noindex，不需要 120 条种子保内链；只种首屏一页（24），
-  // 其余走客户端「加载更多」。默认视图保持 120 不变（SEO 内链口径）。
-  it("筛选视图只种首屏一页，默认视图保持 120", () => {
+  // 其余走客户端「加载更多」。默认视图 48（方案A，SEO 内链口径）。
+  it("筛选视图只种首屏一页，默认视图降档 48（方案A）", () => {
     expect(MARKET_FILTERED_SEED_LIMIT).toBe(24);
     expect(marketSeedLimitForView(true)).toBe(24);
-    expect(marketSeedLimitForView(false)).toBe(120);
+    expect(marketSeedLimitForView(false)).toBe(48);
   });
   it("筛选视图第一块装满 24 后不再补块（total 更大也由客户端分页）", () => {
     const limit = marketSeedLimitForView(true);
@@ -74,9 +74,16 @@ describe("marketSeedLimitForView（深测 1217：筛选视图空壳）", () => {
 describe("capMarketSeedItems", () => {
   it("拼块超封顶硬截断，未超原样", () => {
     const items = Array.from({ length: 200 }, (_, i) => i);
-    expect(capMarketSeedItems(items)).toHaveLength(120);
+    expect(capMarketSeedItems(items)).toHaveLength(48);
     expect(capMarketSeedItems([1, 2, 3])).toEqual([1, 2, 3]);
     expect(capMarketSeedItems([1, 2], 0)).toEqual([]);
+  });
+  it("体积守卫：种子序列化 ≤700KB（旧 120 条实测页 1.56MB 先红）", () => {
+    // 2026-12-17 公网实测 /marketplace 1,564,507B / 120 条 ≈13KB/条（含 manifest）。
+    // 以该单条体积构造代表性种子，封顶后序列化须 ≤700KB；旧封顶 120 为约 1.56MB 红。
+    const item = { slug: "x", manifest: "m".repeat(13_000) };
+    const seed = capMarketSeedItems(Array.from({ length: 200 }, () => item));
+    expect(JSON.stringify(seed).length).toBeLessThanOrEqual(700_000);
   });
 });
 

@@ -262,3 +262,71 @@ export function profilePageLd(
     },
   }
 }
+
+export interface SiteDetailRef {
+  id: string
+  title: string
+  /** 站点官网地址（about.url）；只接受 http(s)，其余省略 */
+  url?: string | null
+  description?: string | null
+  /** 契约时间戳（秒或毫秒）；非法/未来值不写日期，见 isoDateOrUndefined */
+  createdAt?: number | null
+  updatedAt?: number | null
+}
+
+/**
+ * 契约时间戳 → ISO 字符串。口径与 sitemap-entries.toDate 逐字一致
+ * （秒/毫秒兼容、未来 24h 外不写）：sitemap lastModified 与详情页
+ * dateModified 必须同源同判据，否则同一站点两处更新时间互相矛盾。
+ * 不直接 import toDate：本文件被客户端组件（site-decision-kit）引用，
+ * 拉进 sitemap-entries 会把分类 URL 依赖拖进客户端包。
+ */
+function isoDateOrUndefined(value: number | null | undefined): string | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined
+  const ms = value > 1e12 ? value : value * 1000 // 兼容秒级与毫秒级
+  if (ms > Date.now() + 24 * 3600 * 1000) return undefined
+  return new Date(ms).toISOString()
+}
+
+/**
+ * 站点详情页的 WebPage。
+ *
+ * 此前详情页只有 BreadcrumbList + FAQPage，页面自身没有实体，
+ * 更新时间只出现在 sitemap lastModified 里、页内结构化数据缺席——
+ * 爬虫拿不到「这一页何时更新」的页内证据（#844 缺口）。
+ *
+ * 日期只写真实契约时间戳：createdAt→datePublished、updatedAt→
+ * dateModified，非法/未来值省略（绝不拿渲染时刻冒充更新时间）；
+ * updatedAt 早于 createdAt 的脏数据只保留 datePublished，
+ * 不输出自相矛盾的日期对。about 只声明站点名与官网（http(s) 才写），
+ * 不写 aggregateRating（红线 2）、不把所有站点都谎称 SoftwareApplication。
+ */
+export function siteDetailWebPageLd(origin: string, site: SiteDetailRef): Record<string, unknown> {
+  const id = (site?.id ?? '').trim()
+  const name = (site?.title ?? '').trim() || '站点详情'
+  const desc = typeof site?.description === 'string' ? site.description.trim() : ''
+  const pageUrl = absUrl(origin, `/site/${encodeURIComponent(id)}`)
+  const datePublished = isoDateOrUndefined(site?.createdAt)
+  const rawModified = isoDateOrUndefined(site?.updatedAt)
+  const dateModified =
+    rawModified && (!datePublished || rawModified >= datePublished) ? rawModified : undefined
+  const siteUrl = typeof site?.url === 'string' ? site.url.trim() : ''
+  const aboutUrl = /^https?:\/\/\S+$/.test(siteUrl) ? siteUrl : undefined
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${pageUrl}#webpage`,
+    url: pageUrl,
+    name,
+    ...(desc ? { description: desc.slice(0, 300) } : {}),
+    inLanguage: 'zh-CN',
+    isPartOf: { '@id': `${absUrl(origin, '/')}#website` },
+    ...(datePublished ? { datePublished } : {}),
+    ...(dateModified ? { dateModified } : {}),
+    about: {
+      '@type': 'Thing',
+      name,
+      ...(aboutUrl ? { url: aboutUrl } : {}),
+    },
+  }
+}

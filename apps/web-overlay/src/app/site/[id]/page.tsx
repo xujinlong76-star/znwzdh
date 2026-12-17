@@ -15,7 +15,9 @@ import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
 import { loadSiteRelations } from '@/lib/server/site-relations'
 import { Breadcrumbs } from '@/components/breadcrumbs'
-import type { Crumb } from '@/lib/seo/json-ld'
+import { siteDetailWebPageLd, type Crumb } from '@/lib/seo/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { JsonLd } from '@/components/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { siteMetaDescription } from '@/lib/seo/site-description'
@@ -415,24 +417,45 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     { label: site?.title ?? '站点详情', path: sitePath },
   ]
 
+  // WebPage JSON-LD（#844）：页面实体 + 真实 datePublished/dateModified，
+  // 与 sitemap lastModified 同源（site.updatedAt）。origin 只走
+  // configuredSiteOrigin（与 Breadcrumbs 同口径，缺配置不输出，
+  // 绝不读 headers 把详情页拖出 ISR）；取数失败（site=null）不输出，
+  // 降级壳是 noindex，给它盖结构化数据只会污染索引信号。
+  const origin = configuredSiteOrigin()
+  const webPageLd =
+    site && origin
+      ? siteDetailWebPageLd(origin, {
+          id: site.id,
+          title: site.title,
+          url: site.url,
+          description: siteMetaDescription(site, context.category?.title ?? null, decision?.toolFacts?.fields),
+          createdAt: site.createdAt,
+          updatedAt: site.updatedAt,
+        })
+      : null
+
   // key 按站点重置：同路由客户端切站时 React 保留组件 state，
   // 无 key 会把上一站正文/收藏/健康串到下一站。
   return (
-    <SiteDetailView
-      key={safeId}
-      id={safeId}
-      initialSite={site}
-      initialDecision={decision}
-      initialRelations={relations}
-      initialRelated={context.related}
-      category={context.category}
-      canLinkCategory={context.canLinkCategory}
-      categoryCount={context.categoryCount}
-      relatedScope={context.relatedScope}
-      relatedLabel={context.relatedLabel}
-      relatedCategory={context.relatedCategory}
-      breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
-      archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
-    />
+    <>
+      {webPageLd ? <JsonLd data={webPageLd} /> : null}
+      <SiteDetailView
+        key={safeId}
+        id={safeId}
+        initialSite={site}
+        initialDecision={decision}
+        initialRelations={relations}
+        initialRelated={context.related}
+        category={context.category}
+        canLinkCategory={context.canLinkCategory}
+        categoryCount={context.categoryCount}
+        relatedScope={context.relatedScope}
+        relatedLabel={context.relatedLabel}
+        relatedCategory={context.relatedCategory}
+        breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
+        archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
+      />
+    </>
   )
 }

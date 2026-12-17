@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 235 | 227 | 7 |
+| `docs` | 236 | 228 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 380 | 379 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11971** | **5303** | **6667** |
+| **合计** | **11972** | **5304** | **6667** |
 
 ## `根级文件`
 
@@ -2587,7 +2587,7 @@
 | `apps/web-overlay/src/lib/data-management.ts` | 187 |
 | `apps/web-overlay/src/lib/date-format.ts` | 39 |
 | `apps/web-overlay/src/lib/daypart.ts` | 90 |
-| `apps/web-overlay/src/lib/dead-link.ts` | 92 |
+| `apps/web-overlay/src/lib/dead-link.ts` | 112 |
 | `apps/web-overlay/src/lib/degrade.ts` | 113 |
 | `apps/web-overlay/src/lib/density-bootstrap.ts` | 58 |
 | `apps/web-overlay/src/lib/detail-gate.ts` | 473 |
@@ -3196,7 +3196,7 @@
 | `apps/web-overlay/test/data-management.test.ts` | 320 |
 | `apps/web-overlay/test/date-format.test.ts` | 38 |
 | `apps/web-overlay/test/daypart-hydration.test.ts` | 176 |
-| `apps/web-overlay/test/dead-link.test.ts` | 216 |
+| `apps/web-overlay/test/dead-link.test.ts` | 252 |
 | `apps/web-overlay/test/declarative-widget-empty-state.test.ts` | 87 |
 | `apps/web-overlay/test/degrade.test.ts` | 363 |
 | `apps/web-overlay/test/design-system.test.ts` | 145 |
@@ -4275,7 +4275,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1634 |
+| `docs/docs-index.json` | 1640 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/me-growth-copy-table.md` | 124 |
 | `docs/metrics.json` | 63 |
@@ -4323,9 +4323,9 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
-| `docs/strategy/competitor-learning-ledger.md` | 319 |
+| `docs/strategy/competitor-learning-ledger.md` | 327 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
-| `docs/strategy/seo-keyword-opportunities.md` | 65 |
+| `docs/strategy/seo-keyword-opportunities.md` | 66 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
@@ -4351,6 +4351,7 @@
 | `docs/strategy/strategy-dev-round-3.md` | 38 |
 | `docs/strategy/strategy-dev-round-30.md` | 29 |
 | `docs/strategy/strategy-dev-round-31.md` | 28 |
+| `docs/strategy/strategy-dev-round-32.md` | 28 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |
 | `docs/strategy/strategy-dev-round-5.md` | 38 |
 | `docs/strategy/strategy-dev-round-6.md` | 36 |

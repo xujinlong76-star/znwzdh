@@ -77,7 +77,7 @@ import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
 import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
-import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
+import { buildDeadLinkWaybackUrl, isDetailDeadLink } from '@/lib/dead-link'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
@@ -427,7 +427,7 @@ export function SiteDetailView({
   // （relations 只覆盖人工/AI 标注过的站点，死链站点常常没有关系，此前是死链孤页）
   useEffect(() => {
     if (!id || !site) return
-    if (site.status === 'active') {
+    if (site.status === 'active' && siteHealthState(site.health)?.state !== 'dead') { // 巡检 dead 档同样拉平替（轮次32）
       setAlternativesFallback([])
       return
     }
@@ -645,7 +645,7 @@ export function SiteDetailView({
   // 条目来源白名单（未知自由值如 navsphere 整行隐藏，见 lib/site-facets）
   const sourceLabel = siteSourceLabel(site.source)
 
-  const isDeadLink = site.status === 'broken' || (livePing && !livePing.reachable)
+  const isDeadLink = isDetailDeadLink({ status: site.status, healthState, livePingReachable: livePing ? livePing.reachable : null })
   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
   // 用户看到的是收录时样子的页面，而不是站下线/改版后的最新快照。
   // 没有收录时间时回落到 `*`（最新快照）。
@@ -1318,7 +1318,7 @@ export function SiteDetailView({
 
         {/* 死链替代回退：站点非 active 且 relations 没有平替时，用 /api/rank/alternatives 补替代。
             此前死链站点若没有关系标注，详情页就是一个死链孤页——用户点出去打不开，也没有替代可走。 */}
-        {alternatives.length === 0 && alternativesFallback.length > 0 && site.status !== 'active' && (
+        {alternatives.length === 0 && alternativesFallback.length > 0 && (site.status !== 'active' || healthState?.state === 'dead') && (
           <div className="space-y-3.5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">

@@ -106,6 +106,11 @@ export function validateToolFactRecord(
       else if (new Date(`${fact.verifiedAt}T00:00:00Z`).getTime() > now.getTime())
         errors.push(`${field}: verifiedAt 不能在未来`);
       if (!fact.sourceType) errors.push(`${field}: verified 必须有 sourceType`);
+      // 轮次36：国内可用性结论必须写明证据层级与核验范围（官方渠道/
+      // 国内站销售/实测等），禁止裸「直连」标签——首页可达≠可注册/
+      // 可支付，证据范围不明即误标（见 docs/strategy 轮次36）。
+      if (field === "cnAvailability" && !fact.note?.trim())
+        errors.push("cnAvailability: verified 必须有 note 写明证据层级与核验范围");
     } else if (fact.value !== null && fact.value !== undefined) {
       errors.push(`${field}: ${fact.status} 时 value 必须为 null（未知不填值）`);
     }

@@ -407,8 +407,17 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
   })
 
   it('市场详情链接/发布引导/离线徽章/导入器/插件卡片/安装弹窗：S4–S12', () => {
-    expect(detailPanels).toContain('text-[11px] text-sky-700 dark:text-sky-400 hover:underline truncate block')
+    // 2026-12-17 语义 token 迁移：详情面板小字改用 text-sky-info-foreground
+    // （globals.css：浅色 201 90% 27% = sky-700 #0369A1、深色 198 93% 60% = sky-400
+    // #38BDF8，与原 text-sky-700 dark:text-sky-400 同值同 AA；裸色被
+    // check-no-raw-palette 门禁禁，故断言改钉 token 在位 + token 定义锁 AA 值）。
+    expect(detailPanels).toContain('text-[11px] text-sky-info-foreground hover:underline truncate block')
     expect(detailPanels).not.toContain('text-sky-600')
+    const globalsCss = overlayFile('src/styles/globals.css')
+    expect(globalsCss).toContain('--sky-info-foreground: 201 90% 27%')
+    expect(globalsCss).toContain('--sky-info-foreground: 198 93% 60%')
+    expect(ux9Contrast('#0369a1', '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(ux9Contrast('#38bdf8', '#09090b')).toBeGreaterThanOrEqual(4.5)
     expect(publishSteps).toContain('flex items-center gap-2 text-sky-700 dark:text-sky-400 font-semibold text-xs')
     expect(publishSteps).not.toContain('text-sky-600')
     expect(offlinePage).toContain('bg-sky-500/5 text-xs text-sky-700 dark:text-sky-400')
@@ -417,9 +426,17 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
     expect(importerMeta).toContain("className: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/25'")
     expect(importerMeta).not.toContain('text-sky-600')
     expect(importer).not.toContain('text-sky-600')
-    expect(pluginCard).toContain("plugin.kind === 'site-pack' && 'text-sky-700 dark:text-sky-400 bg-sky-500/5'")
+    // 2026-12-17：site-pack 徽章色改由域主题推断（domainTheme.badgeClass），五域
+    // badgeClass 全部走 *-foreground 语义 token（AA 由 token 定义保证），不再钉裸色字面量。
+    expect(pluginCard).toContain("plugin.kind === 'site-pack' && domainTheme.badgeClass")
     expect(pluginCard).toContain("plugin.kind === 'search-pack' && 'text-sky-700 dark:text-sky-400 bg-sky-500/5'")
     expect(pluginCard).not.toContain('text-sky-600')
+    const domainTheme = overlayFile('src/lib/plugins/plugin-domain-theme.ts')
+    const badgeClasses = domainTheme.split('\n').filter((l) => l.includes("badgeClass: '"))
+    expect(badgeClasses.length).toBeGreaterThanOrEqual(5)
+    for (const line of badgeClasses) {
+      expect(line, `badgeClass 未走语义 token：${line.trim()}`).toMatch(/text-[\w-]+-foreground/)
+    }
     expect(installModal).toContain('flex items-center gap-2 text-sky-700 dark:text-sky-400 font-medium text-xs')
     expect(installModal).toContain('cursor-pointer text-sky-700 dark:text-sky-400 font-medium select-none hover:underline')
     expect(installModal).not.toContain('text-sky-600')

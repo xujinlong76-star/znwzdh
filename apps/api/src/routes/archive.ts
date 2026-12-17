@@ -104,6 +104,9 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     {
       config: {
         scope: "public",
+        // 快照体积远大于 rank 推荐结果：30s + ETag（条件请求命中 304），
+        // 与同域 rank 端点的 60s 档对齐但更短；未发布站点在 handler 里 404 + no-store。
+        cache: { maxAge: 30, etag: true },
         rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" },
       },
     },

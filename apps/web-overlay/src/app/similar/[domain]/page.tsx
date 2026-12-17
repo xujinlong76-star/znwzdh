@@ -68,6 +68,10 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical },
+    // 零命中（无报告/空结果/哨兵参数）是薄壳：任意域名都能拼出这个 URL，
+    // 可索引会制造无限薄页空间。与 /similar?q= 变体、site 降级壳同口径
+    // noindex,follow；有真实命中时保持可索引，恢复命中后标记自动消失。
+    ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ title, description, url: canonical })),
   }
 }

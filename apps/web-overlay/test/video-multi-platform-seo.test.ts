@@ -72,6 +72,24 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       })
     })
 
+    it('Vimeo 主机锚定：仿冒主机不误判', () => {
+      for (const url of [
+        'https://notvimeo.com/76979871',
+        'https://evil.example.com/vimeo.com/76979871',
+        'https://vimeo.com.evil.example.com/76979871',
+      ]) {
+        expect(detectVideoPlatform(url)?.platform).not.toBe('vimeo')
+      }
+      expect(detectVideoPlatform('https://player.vimeo.com/video/76979871')).toMatchObject({
+        platform: 'vimeo',
+        externalId: '76979871',
+      })
+      expect(detectVideoPlatform('https://www.vimeo.com/76979871')).toMatchObject({
+        platform: 'vimeo',
+        externalId: '76979871',
+      })
+    })
+
     it('注册表包含完整的 7 个平台能力声明', () => {
       // 2026-11-13 B 组 #27：抖音 / 快手 / 西瓜 / 小红书 / 腾讯 / 优酷 6 个平台下线，13 → 7
       expect(Object.keys(VIDEO_PLATFORM_REGISTRY)).toHaveLength(7)

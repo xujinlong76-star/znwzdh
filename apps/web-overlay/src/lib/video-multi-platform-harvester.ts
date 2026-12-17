@@ -157,7 +157,11 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   // 3. Vimeo
   {
     platform: 'vimeo',
-    patterns: [/(?:vimeo\.com\/(?:video\/|channels\/[^\/]+\/)?|player\.vimeo\.com\/video\/)(\d{6,12})/i],
+    // 主机锚定在 URL 开头（可选 scheme/www）：notvimeo.com、evil.com/vimeo.com/…
+    // 不得误判为 Vimeo（CodeQL incomplete-url-substring-sanitization）
+    patterns: [
+      /^(?:https?:\/\/)?(?:www\.)?(?:vimeo\.com\/(?:video\/|channels\/[^\/]+\/)?|player\.vimeo\.com\/video\/)(\d{6,12})/i,
+    ],
     // 从 Vimeo 链接取视频 id，拼标准播放链接
     build: (match) => ({
       platform: 'vimeo',

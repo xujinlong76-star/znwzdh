@@ -262,3 +262,61 @@ export function profilePageLd(
     },
   }
 }
+
+/**
+ * 时间戳 → ISO 8601（带时区偏移的 UTC 形式）。
+ *
+ * 与 sitemap-entries.toDate 同口径：兼容秒/毫秒、非法（NaN/负数/0）与
+ * 未来（> now + 24h）一律返回 null，调用方省略字段——宁缺勿错，
+ * 绝不拿生成时刻冒充内容更新（Google byline 日期规范：不得写未来日期，
+ * 日期必须描述页面本身的发布/更新）。
+ */
+function isoDateOf(value: number | null | undefined): string | null {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null
+  const ms = value > 1e12 ? value : value * 1000
+  if (ms > Date.now() + 24 * 3600 * 1000) return null
+  return new Date(ms).toISOString()
+}
+
+export interface SiteWebPageRef {
+  id: string
+  title: string
+  description?: string | null
+  /** 站点收录时间（中枢 createdAt，秒或毫秒） */
+  createdAt?: number | null
+  /** 站点条目更新时间（中枢 updatedAt，秒或毫秒；与 sitemap lastModified 同源） */
+  updatedAt?: number | null
+}
+
+/**
+ * 站点详情页的 WebPage 主实体。
+ *
+ * 此前详情页只有 BreadcrumbList + FAQPage，没有声明页面本身的实体与
+ * 发布/更新日期（#844 登记缺口）：搜索引擎只能从 sitemap lastmod 猜
+ * 新鲜度。datePublished/dateModified 只取中枢真实时间戳，非法/未来
+ * 省略；updatedAt 早于 createdAt 的脏行省略 dateModified，不写自相
+ * 矛盾的日期。可见层由详情页档案区「收录时间/更新时间」同源渲染，
+ * 与结构化日期保持一致（Google 要求可见日期与结构化日期一致）。
+ * 不写 aggregateRating / offers / review（无评价与交易事实，见红线 2）。
+ */
+export function siteWebPageLd(origin: string, site: SiteWebPageRef): Record<string, unknown> {
+  const id = (site?.id ?? '').trim()
+  const name = (site?.title ?? '').trim()
+  const desc = typeof site?.description === 'string' ? site.description.trim() : ''
+  const published = isoDateOf(site?.createdAt)
+  const modifiedRaw = isoDateOf(site?.updatedAt)
+  const modified = modifiedRaw && (!published || modifiedRaw >= published) ? modifiedRaw : null
+  const url = id ? absUrl(origin, `/site/${encodeURIComponent(id)}`) : absUrl(origin, '/')
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: name || '站点详情',
+    ...(desc ? { description: desc.slice(0, 300) } : {}),
+    inLanguage: 'zh-CN',
+    isPartOf: { '@id': `${absUrl(origin, '/')}#website` },
+    ...(published ? { datePublished: published } : {}),
+    ...(modified ? { dateModified: modified } : {}),
+  }
+}

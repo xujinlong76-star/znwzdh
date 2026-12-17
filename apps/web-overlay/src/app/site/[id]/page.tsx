@@ -15,7 +15,9 @@ import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
 import { loadSiteRelations } from '@/lib/server/site-relations'
 import { Breadcrumbs } from '@/components/breadcrumbs'
-import type { Crumb } from '@/lib/seo/json-ld'
+import { siteWebPageLd, type Crumb } from '@/lib/seo/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { JsonLd } from '@/components/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { siteMetaDescription } from '@/lib/seo/site-description'
@@ -415,24 +417,42 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     { label: site?.title ?? '站点详情', path: sitePath },
   ]
 
+  // WebPage 主实体（#844）：仅取数成功时输出，降级壳不声明实体与日期；
+  // origin 只走 configuredSiteOrigin（与 Breadcrumbs 同口径，不读 headers，
+  // 不拖动态渲染），缺配置时整块省略、宁缺勿错。
+  const origin = site ? configuredSiteOrigin() : null
+
   // key 按站点重置：同路由客户端切站时 React 保留组件 state，
   // 无 key 会把上一站正文/收藏/健康串到下一站。
   return (
-    <SiteDetailView
-      key={safeId}
-      id={safeId}
-      initialSite={site}
-      initialDecision={decision}
-      initialRelations={relations}
-      initialRelated={context.related}
-      category={context.category}
-      canLinkCategory={context.canLinkCategory}
-      categoryCount={context.categoryCount}
-      relatedScope={context.relatedScope}
-      relatedLabel={context.relatedLabel}
-      relatedCategory={context.relatedCategory}
-      breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
-      archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
-    />
+    <>
+      {site && origin ? (
+        <JsonLd
+          data={siteWebPageLd(origin, {
+            id: site.id,
+            title: site.title,
+            description: site.description,
+            createdAt: site.createdAt,
+            updatedAt: site.updatedAt,
+          })}
+        />
+      ) : null}
+      <SiteDetailView
+        key={safeId}
+        id={safeId}
+        initialSite={site}
+        initialDecision={decision}
+        initialRelations={relations}
+        initialRelated={context.related}
+        category={context.category}
+        canLinkCategory={context.canLinkCategory}
+        categoryCount={context.categoryCount}
+        relatedScope={context.relatedScope}
+        relatedLabel={context.relatedLabel}
+        relatedCategory={context.relatedCategory}
+        breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
+        archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
+      />
+    </>
   )
 }

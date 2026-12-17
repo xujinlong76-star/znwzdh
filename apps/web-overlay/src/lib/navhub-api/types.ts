@@ -17,6 +17,7 @@ import type {
   WorkspacePresetBoard,
 } from '../plugins/plugin-manifest'
 import type { SearchResponse, SitePayload } from '../rest-contracts.generated'
+import type { SiteToolFacts } from '../site-decision'
 
 export interface HubSiteRelation {
   id: string
@@ -31,6 +32,8 @@ export interface HubSiteRelation {
   bidirectional?: boolean
   site?: HubSite | null
   sourceSite?: HubSite | null
+  /** 目标站核验事实（战略轮次19，API 按 targetUrl 命中 tool-facts，未命中 null） */
+  targetToolFacts?: SiteToolFacts | null
 }
 
 export interface HubSiteRelationsPayload {

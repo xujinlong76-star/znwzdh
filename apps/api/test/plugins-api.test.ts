@@ -3,7 +3,26 @@
  * 发布(校验/待审) → 审核(上架/重复 409) → 安装(幂等/索引计数) → 星标/举报 →
  * 卸载(软删站点) → 更新(回待审) → 导入(直接上架/重名 409)。
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { isIP } from "node:net";
+
+// Taps 创建会对订阅源域名做 SSRF DNS 复检（resolveAndCheck）。被测行为是
+// 「公网源可添加、私网源被拦」，不应依赖运行环境真实 DNS：fake-ip 代理
+// 环境会把 example.com 也解析到 198.18.0.0/15（守卫按设计拦截的基准
+// 测试网段，2026-12-16 本机实测 400），换夹具域名治不了。处理与
+// ai-config.test.ts 同范式：域名统一解析到确定公网 IP；字面 IP 走真实
+// lookup，保证 192.168.1.1 的内网拦截用例仍走原路径。
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:dns/promises")>();
+  return {
+    ...actual,
+    lookup: async (hostname: string, options?: { all?: boolean }) => {
+      if (isIP(hostname)) return actual.lookup(hostname, options as never);
+      const addr = { address: "93.184.216.34", family: 4 };
+      return options?.all ? [addr] : addr;
+    },
+  };
+});
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -86,6 +105,8 @@ afterAll(async () => {
   } catch {
     // 忽略 Windows 上 SQLite 文件 handle 异步释放产生的短暂占用
   }
+  // isolate:false 卫生：DNS mock 会驻留 worker 模块缓存，清理避免污染同 worker 后续文件
+  vi.resetModules();
 });
 
 describe("插件市场 API 全链路", () => {
@@ -960,9 +981,9 @@ describe("F0 / E1 / E5 / E6 / E4 / E3 / F2 API", () => {
     const addRes = await app.inject({
       method: "POST",
       url: "/api/plugins/taps",
-      // 夹具域名须解析到公网：plugins.navhub.org 在 fake-ip DNS 环境解析到
-      // 198.18.x 受保护段会被 SEC-10 创建时 DNS 复检正确拦截（本地实测 400），
-      // 用 example.com 保证各环境口径一致；内网拦截仍由上一步 192.168 覆盖。
+      // 域名解析已在文件头 mock 到确定公网 IP（fake-ip 环境下真实 DNS
+      // 会把公网域名解析进 198.18 段被正确拦截）；内网拦截仍由上一步
+      // 192.168 字面 IP 覆盖。
       payload: { name: "官方精选源", url: "https://example.com/taps.json", description: "社区官方验证源" },
     });
     expect(addRes.statusCode).toBe(200);

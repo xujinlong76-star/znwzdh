@@ -1,6 +1,6 @@
 {
   "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。",
-  "maxMissing": 154,
+  "maxMissing": 153,
   "pendingQueue": [
     {
       "source": "navigation",
@@ -917,13 +917,6 @@
       "id": "nav-92a457b294f1",
       "title": "Google Fonts",
       "url": "https://fonts.google.com",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-b5aa99d32ed7",
-      "title": "Magician",
-      "url": "https://boyaslotmania.com/egames/PGSOFT",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {

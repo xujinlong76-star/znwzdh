@@ -1,7 +1,7 @@
 /**
  * 知名度冷启动端到端（方案 A，2026-12-01）：
- * 空库 runSeed（基线导入 navigation.json 1635 站）后——
- *   1. popularity-data.json 回填：种子 1635 站 id 全命中、changed>0、回滚快照落盘；
+ * 空库 runSeed（基线导入 navigation.json 1636 站）后——
+ *   1. popularity-data.json 回填：种子 1636 站 id 全命中、changed>0、回滚快照落盘；
  *      2026-12-02 全集版数据文件另含实况库 4405 站条目，空库无此站，
  *      计入 unmatched=4405（报告而非错误，旧断言 unmatched=0 按新行为改写）；
  *   2. 快照投影（S2）叶内序 = pin → popularity → sort：考试备考叶内
@@ -44,7 +44,7 @@ afterAll(async () => {
 describe("知名度冷启动端到端", () => {
   it("seed 回填：id/url 命中校验、回滚快照落盘", () => {
     expect(seedPopularity.version).toBe(popData.version);
-    expect(seedPopularity.matchedById).toBe(1161);
+    expect(seedPopularity.matchedById).toBe(1160); // 2026-12-16 删除污染条目 Magician，1161→1160
     expect(seedPopularity.matchedByUrl).toBe(426);
     // 2026-12-16 宽松键兜底新行为：微博/Midjourney/PromptBase/36氪/XMind
     // 5 站仅 www/scheme 形态差被救回，unmatched 5102→5097（断言按新行为改写）
@@ -64,7 +64,7 @@ describe("知名度冷启动端到端", () => {
         entries: Array<{ id: string; url: string; score: number; source: string; pin?: boolean }>;
       }).entries,
     );
-    expect(exact.matchedById).toBe(1161);
+    expect(exact.matchedById).toBe(1160);
     expect(exact.matchedByUrl).toBe(426);
     expect(exact.matchedByLoose).toBe(5);
     expect(exact.unmatchedEntryIds).toHaveLength(5097);

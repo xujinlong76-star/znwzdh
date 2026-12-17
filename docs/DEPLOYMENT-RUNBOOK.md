@@ -99,6 +99,13 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 
 ## 5. 部署后复测清单（逐项打勾，全过才算部署完成）
 
+- [ ] 打包走 `node scripts/deploy-pack.mjs pack`（standalone + `.next/static`
+      + `public` 全量，文件数与源不一致或缺 favicon 等必需文件直接失败；
+      2026-12-16 整树部署漏 public 致 favicon/logo/sw.js 整组 404 事故后固化，
+      禁止再用临时脚本手工拼包）
+- [ ] 部署后 `node scripts/deploy-pack.mjs verify --url https://58q8.com`
+      全过（首页 + `/favicon.ico`、PWA 图标、logo、OG 图、sw.js、manifest
+      全 200；只看首页 200 不算部署完成）
 - [ ] `GET /api/health` 200，`build.sha` == 目标 SHA，`status=ok`
 - [ ] `GET /api/sites` 200（正确出口；旧部署 404 是未部署指纹）
 - [ ] 法律页 `/about`、`/privacy`、`/terms` 均 200（旧部署 404）
@@ -115,6 +122,19 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 - [ ] 部署记录落盘：日期、SHA、备份路径、复测结果、遗留问题
 
 任一项不过：先判断是回滚（§6）还是带病观察并记录；不许默默放着。
+
+## 5.1 静态预压缩与 HTML 缓存口径（2026-12-16 容量专项）
+
+- 打包期预压缩：`node scripts/precompress-static.mjs apps/web/.next/static apps/web/public`
+  生成 `.gz`（gzip level 9）；nginx 静态 location 加 `gzip_static on;`
+  后零 CPU 直出。服务器 nginx 无 Brotli 模块、现压 level 4，
+  预压实测首页 HTML 162205B（level 4）→ 154337B（level 9）。
+- **HTML 不进 nginx proxy_cache**：CSP nonce 按请求生成，缓存 HTML
+  会共享 nonce（抓缓存页即可学到），削弱 XSS 防护。上游
+  `private, no-store` 使现有 proxy_cache 配置永不命中（X-Cache
+  恒 MISS）——这是安全口径的必然结果，不要用
+  `proxy_ignore_headers Cache-Control` 强开缓存；要缓存 HTML
+  必须先把 CSP 改到哈希档并经安全复核。
 
 ## 6. 回滚
 

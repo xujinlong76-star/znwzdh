@@ -189,10 +189,11 @@ const PUBLIC_PLUGIN_FIELDS = [
   "createdAt", "updatedAt", "publishedAt",
 ] as const;
 
-export function publicPlugin(
-  plugin: Record<string, any>,
+export function publicPlugin<T extends object>(
+  pluginInput: T,
   opts: { ownerView?: boolean } = {},
-): Record<string, any> {
+): Record<string, unknown> {
+  const plugin = pluginInput as Record<string, unknown>;
   let aiAudit: { score: number; level: string; auditedAt: number } | null = null;
   if (plugin.reviewNote && typeof plugin.reviewNote === "string") {
     try {
@@ -215,6 +216,11 @@ export function publicPlugin(
   // 一律置 null（内容不外泄、契约形状保留，fullscan 白名单口径；
   // rescan 的「剥离字段」与此等价，整合时统一为 null 保契约）。
   base.reviewNote = opts.ownerView ? (plugin.reviewNote ?? null) : null;
+  // 作者名回退曾写入 identity 本身（可能邮箱形态）：公共视图掩码存量数据，
+  // 与作者页「匿名作者」口径一致；ownerView 保留原值供作者/管理员核对。
+  if (!opts.ownerView && plugin.author && plugin.ownerIdentity && plugin.author === plugin.ownerIdentity) {
+    base.author = "匿名作者";
+  }
   if (opts.ownerView) {
     // B6：驳回快照清单（rejectedManifest）是内部恢复点，任何视图都不外泄；
     // 待审与驳回快照其余字段只在 ownerView（作者/管理员）可见。
@@ -228,4 +234,30 @@ export function publicPlugin(
     base.rejectedNote = plugin.rejectedNote ?? null;
   }
   return aiAudit ? { ...base, aiAudit } : base;
+}
+
+/**
+ * 公开评价序列化白名单（2026-12-16 安全审计）：评价整行曾随公开列表外发，
+ * identity（可为邮箱/provider id）与治理字段（moderationNote/moderatedBy/
+ * reportCount/status）匿名可收割。只保留展示字段；管理端评价走 admin 接口。
+ */
+const PUBLIC_PLUGIN_REVIEW_FIELDS = [
+  "id", "pluginId", "rating", "title", "content", "installedVersion",
+  "authorReply", "authorRepliedAt", "helpfulCount", "installedNow",
+  "helpfulByMe", "createdAt", "updatedAt",
+] as const;
+
+export function publicPluginReview<T extends object>(
+  reviewInput: T,
+  opts: { ownView?: boolean } = {},
+): Record<string, unknown> {
+  const review = reviewInput as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const field of PUBLIC_PLUGIN_REVIEW_FIELDS) {
+    if (field in review) out[field] = review[field];
+  }
+  // 本人视图（myReview）保留 status：作者要知道自己的评价被隐藏；
+  // identity/治理备注仍不外发（本人也不需要经公开接口回读）。
+  if (opts.ownView && "status" in review) out.status = review.status;
+  return out;
 }

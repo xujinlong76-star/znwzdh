@@ -82,10 +82,16 @@ export interface ClickReportContext {
   eventId?: string
   /** 客户端点击时刻（毫秒）：离线补报时它才是「用户什么时候点的」 */
   clientCreatedAt?: number
+  /**
+   * 点击来源面（与 core 契约 source 枚举同词表）：详情页主出站 / 平替列表 /
+   * 平替直答跨页归因。没有它，平替直答实验的停损读数（总出站/主出站/平替
+   * 出站）无法拆分。白名单外的值不带，防服务端整条拒收。
+   */
+  source?: string
 }
 
 const CLICK_CHANNELS = new Set(['exact', 'fts', 'pinyin', 'semantic', 'personal'])
-const CLICK_SOURCES = new Set(['search', 'copilot_citation', 'ai_find'])
+const CLICK_SOURCES = new Set(['search', 'copilot_citation', 'ai_find', 'detail_main', 'detail_alt_list', 'detail_alt_answer'])
 
 /** 与中枢 telemetry schema 同一形状约束，超界的键会被服务端整条拒收 */
 const CLICK_EVENT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/

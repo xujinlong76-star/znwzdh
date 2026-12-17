@@ -128,6 +128,8 @@ describe('基线数字钉住仓库事实源', () => {
     // 新增 1246 站、下线 4 站，一级 14→18、二级 57→109、站点 393→1636
     // 2026-12-07 注册表重构 19 根→14 根：navigation.json 一级 18→14、二级 109→112（叶重归并入）、站点 1636 不变
     // 2026-12-08 REG-28：ai-safety-and-alignment 补导航入口，二级 112→113、站点 1636 不变（新叶 items 为空）
+    // 2026-12-16 删除污染条目 Magician（href 指向博彩站），站点 1636→1635
+    // 2026-12-17 收录 Character.AI（对话助手），站点 1635→1636
     expect(subs).toBe(113)
     expect(sites).toBe(1636)
     expect(BASELINE_SITES).toBe(1636)

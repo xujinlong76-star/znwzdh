@@ -1133,3 +1133,11 @@ html[data-diy-editing="true"] [data-testid="global-floating-dock"] {
   pointer-events: none !important;
   visibility: hidden !important;
 }
+
+/* 全站图片直角（William 2026-12-09 定则）：所有 img 一律去掉圆角。
+   未分层加 !important 是必需的：各组件 img 上带 rounded 工具类
+   （2026-12-16 深测首页 26/32 img 带 rounded 类），分层或普通规则
+   压不住工具类。守卫见 design-system.test.ts 同名用例。 */
+img {
+  border-radius: 0 !important;
+}

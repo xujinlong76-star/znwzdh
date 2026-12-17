@@ -7,7 +7,7 @@
  * 骗过。本组用例在临时目录里造真实文件与符号链接逐项钉住。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -124,6 +124,31 @@ describe("迁移 import 路径安全（P0-34-A）", () => {
     expect(() => writeRepoFileSync(root, "packages/store/src/dir-link/mod.ts", "pwned")).toThrow(/符号链接/);
     expect(readFileSync(join(root, "packages/store/src/realdir/mod.ts"), "utf8")).toContain("m = 4");
     expect(() => writeRepoFileSync(root, "../outside.ts", "pwned")).toThrow(/路径穿越/);
+  });
+
+  it("写入竞态：打开过程中父目录被换成 symlink 时拒绝且外部文件原样", () => {
+    const raceDir = join(root, "packages/store/src/racedir");
+    mkdirSync(raceDir, { recursive: true });
+    writeFileSync(join(raceDir, "manifest.json"), "original\n");
+    const outsideBefore = readFileSync(join(evilSibling, "evil.ts"), "utf8");
+    expect(() =>
+      writeRepoFileSync(root, "packages/store/src/racedir/manifest.json", "pwned", {
+        beforeOpen: () => {
+          renameSync(raceDir, join(root, "packages/store/src/racedir-real"));
+          symlinkSync(evilSibling, raceDir);
+        },
+      }),
+    ).toThrow(/符号链接|边界/);
+    expect(readFileSync(join(evilSibling, "evil.ts"), "utf8")).toBe(outsideBefore);
+    expect(readFileSync(join(root, "packages/store/src/racedir-real/manifest.json"), "utf8")).toBe("original\n");
+  });
+
+  it("写入失败关闭：无 /proc/self/fd 时拒绝写入且不截断", () => {
+    const before = readFileSync(join(root, "packages/store/src/driver.ts"), "utf8");
+    expect(() =>
+      writeRepoFileSync(root, "packages/store/src/driver.ts", "pwned", { procFdDir: "/nonexistent-proc-fd" }),
+    ).toThrow(/失败关闭/);
+    expect(readFileSync(join(root, "packages/store/src/driver.ts"), "utf8")).toBe(before);
   });
 
   it("闭包收集与哈希只走真实文件", () => {

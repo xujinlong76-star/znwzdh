@@ -159,13 +159,20 @@ export function readRepoFileSync(root, relPath) {
 }
 
 /**
- * 安全写入仓库内文件（manifest 写入端与读取端对称）：
- * 打开前逐段拒绝 symlink；以 O_NOFOLLOW 打开但不带 O_TRUNC——先经
- * fstat + /proc/self/fd 复核 fd 真实路径在仓库内，验证通过后才
- * ftruncate 并写入。父目录在检查与打开之间被换成 symlink 时，
- * fd 指向仓库外会被复核拦下，且外部文件不会被截断。
+ * 安全写入仓库内文件（manifest 写入端与读取端对称，失败关闭）：
+ * 1) 打开前逐段拒绝 symlink；
+ * 2) 打开父目录描述符并经 /proc/self/fd 复核其真实路径在仓库内，
+ *    之后经目录 fd 定位最终文件，不再依赖可被替换的目录路径；
+ * 3) O_NOFOLLOW 打开最终文件（不带 O_TRUNC），fstat + /proc/self/fd
+ *    复核通过后才 ftruncate 并写入——任何检查失败都不会先截断目标。
+ * 非 Linux（无 /proc/self/fd）无法提供等价保障：写入失败关闭，
+ * 不降级为只依赖 O_NOFOLLOW。options 仅供竞态回归测试注入。
  */
-export function writeRepoFileSync(root, relPath, content) {
+export function writeRepoFileSync(root, relPath, content, options = {}) {
+  const procFdDir = options.procFdDir ?? "/proc/self/fd";
+  if (!existsSync(procFdDir)) {
+    throw new Error("无 /proc/self/fd，无法安全验证写入目标，拒绝写入（失败关闭）：" + relPath);
+  }
   const rootReal = realpathSync(root);
   if (isAbsolute(relPath) || /^[a-zA-Z]:[\\/]/.test(relPath) || relPath.startsWith("\\\\")) {
     throw new Error("拒绝绝对路径：" + relPath);
@@ -181,17 +188,35 @@ export function writeRepoFileSync(root, relPath, content) {
   } else {
     assertNoSymlinkComponents(rootReal, dirname(absolute));
   }
-  const fd = openSync(
-    absolute,
-    constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
-    0o644,
-  );
+  options.beforeOpen?.();
+  let dirFd;
   try {
-    assertFdInsideRoot(fd, root, relPath);
-    ftruncateSync(fd, 0);
-    writeFileSync(fd, content, "utf8");
+    dirFd = openSync(
+      dirname(absolute),
+      constants.O_RDONLY | (constants.O_DIRECTORY ?? 0) | (constants.O_NOFOLLOW ?? 0),
+    );
+  } catch {
+    throw new Error("父目录无法安全打开（符号链接或非目录）：" + relPath);
+  }
+  try {
+    const dirReal = realpathSync(procFdDir + "/" + dirFd);
+    if (!isPathInsideRoot(rootReal, dirReal) || dirReal !== dirname(absolute)) {
+      throw new Error("父目录真实路径超出仓库根目录边界：" + relPath);
+    }
+    const fd = openSync(
+      procFdDir + "/" + dirFd + "/" + segments[segments.length - 1],
+      constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
+      0o644,
+    );
+    try {
+      assertFdInsideRoot(fd, root, relPath);
+      ftruncateSync(fd, 0);
+      writeFileSync(fd, content, "utf8");
+    } finally {
+      closeSync(fd);
+    }
   } finally {
-    closeSync(fd);
+    closeSync(dirFd);
   }
 }
 

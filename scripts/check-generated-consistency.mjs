@@ -134,15 +134,23 @@ export function resolveRepoFile(root, relPath) {
  * 打开前检查与 O_NOFOLLOW（只护最终组件），不宣称完整 TOCTOU 防护；
  * 本脚本的 CI 与生产环境均为 Linux。
  */
-function assertFdInsideRoot(fd, root, relPath) {
+function assertFdInsideRoot(
+  fd,
+  root,
+  relPath,
+  { procFdDir = "/proc/self/fd", failClosed = false, realpath = realpathSync } = {},
+) {
   if (!fstatSync(fd).isFile()) throw new Error("不是普通文件：" + relPath);
   let fdReal;
   try {
-    fdReal = realpathSync("/proc/self/fd/" + fd);
-  } catch {
-    return; // 非 Linux：见上方安全策略说明
+    fdReal = realpath(procFdDir + "/" + fd);
+  } catch (error) {
+    if (failClosed) {
+      throw new Error("无法复核打开后的文件描述符真实路径，拒绝写入（失败关闭）：" + relPath, { cause: error });
+    }
+    return; // 读取端非 Linux 兼容策略；写入端必须 failClosed
   }
-  if (!isPathInsideRoot(realpathSync(root), fdReal)) {
+  if (!isPathInsideRoot(realpath(root), fdReal)) {
     throw new Error("真实路径超出仓库根目录边界：" + relPath);
   }
 }
@@ -173,7 +181,8 @@ export function writeRepoFileSync(root, relPath, content, options = {}) {
   if (!existsSync(procFdDir)) {
     throw new Error("无 /proc/self/fd，无法安全验证写入目标，拒绝写入（失败关闭）：" + relPath);
   }
-  const rootReal = realpathSync(root);
+  const realpath = options.realpathSync ?? realpathSync;
+  const rootReal = realpath(root);
   if (isAbsolute(relPath) || /^[a-zA-Z]:[\\/]/.test(relPath) || relPath.startsWith("\\\\")) {
     throw new Error("拒绝绝对路径：" + relPath);
   }
@@ -199,7 +208,12 @@ export function writeRepoFileSync(root, relPath, content, options = {}) {
     throw new Error("父目录无法安全打开（符号链接或非目录）：" + relPath);
   }
   try {
-    const dirReal = realpathSync(procFdDir + "/" + dirFd);
+    let dirReal;
+    try {
+      dirReal = realpath(procFdDir + "/" + dirFd);
+    } catch (error) {
+      throw new Error("无法复核父目录描述符真实路径，拒绝写入（失败关闭）：" + relPath, { cause: error });
+    }
     if (!isPathInsideRoot(rootReal, dirReal) || dirReal !== dirname(absolute)) {
       throw new Error("父目录真实路径超出仓库根目录边界：" + relPath);
     }
@@ -209,7 +223,11 @@ export function writeRepoFileSync(root, relPath, content, options = {}) {
       0o644,
     );
     try {
-      assertFdInsideRoot(fd, root, relPath);
+      assertFdInsideRoot(fd, root, relPath, {
+        procFdDir,
+        failClosed: true,
+        realpath,
+      });
       ftruncateSync(fd, 0);
       writeFileSync(fd, content, "utf8");
     } finally {

@@ -796,7 +796,7 @@ export function NavigationContent({
         focusedCategoryId &&
         !focusedQuickDrawerOpen &&
         !inEditable &&
-        ((e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) ||
+        ((e.key === '/' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) ||
           ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'))
       ) {
         e.preventDefault()

@@ -71,6 +71,7 @@ minimumReleaseAgeExclude: []
 #  fast-uri                                      GHSA-333x-w4r6-6crp                 2026-12-31
 #  qs / ip-address                               GHSA-6pq8-jhm2-2vcw / GHSA-rxp7-6hxx-x8q5  2027-03-31
 #  zod                                           GHSA-mrhx-c7xc-m3w5                2026-12-31
+#  vite@>=7.0.0 <7.3.8                          GHSA-p4f5-76q4-ffq7 critical        2027-03-31
 #  ignoreGhsas: braces（dev-only）                上游未发修复版，季度复核            2026-12-31
 # ---------------------------------------------------------------------------
 overrides:
@@ -128,6 +129,10 @@ overrides:
   #   修复版 >=7.1.1；钉 7.1.2 避开 7.1.1 引入的回归。唯一来源 @modelcontextprotocol/sdk@1.32.2
   #   （client/stdio.js spawn）；本仓 MCP 只用 server 端，该面不可达，但按 audit 归零统一抬升。
   cross-spawn: '7.1.2'
+  # vite: GHSA-p4f5-76q4-ffq7（critical，开发服务器网络暴露 RCE），影响 >=7.0.0 <7.3.8，
+  # 修复版 >=7.3.8。来源 better-auth>vitest>vite 进入生产面 audit（2026-12-17 轮次20实测
+  # 阻断全部 PR）；上游 vitest 抬升 vite 后复核解除。
+  vite@>=7.0.0 <7.3.8: 7.3.8
 
 # 类型解析修复：以下包的 d.ts 会导入 'react' 但未把 @types/react 声明为 peer，
 # pnpm 隔离安装下其实例目录内没有 @types/react，classic node10 解析使这些 d.ts

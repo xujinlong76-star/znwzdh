@@ -20,11 +20,17 @@ describe("关于/隐私/条款三页", () => {
 
   it("关于页：收录与排序原则（官方入口/付费隔离/核验时间）", () => {
     const html = renderToString(createElement(AboutPage));
-    expect(html).toContain("收录与排序原则");
+    expect(html).toContain("收录、排序与付费隔离规则");
+    expect(html).toContain('id="trust"');
+    expect(html).toContain("不买评分与平替首选");
+    expect(html).toContain("逐项回官方页面核对");
     expect(html).toContain("只指向官方入口");
-    expect(html).toContain("付费不决定自然排序");
+    expect(html).toContain("付费不买自然排序位置");
     expect(html).toContain("不与自然条目混排");
     expect(html).toContain("待核验");
+    expect(html).toContain("核验覆盖（截至 2026-12-17）");
+    expect(html).toContain("已逐项回官网核验 27 个工具");
+    expect(html).toContain("不展示中位价等类目统计");
   });
 
   it("隐私页：账号/收藏加密/本机数据/遥测口径", () => {

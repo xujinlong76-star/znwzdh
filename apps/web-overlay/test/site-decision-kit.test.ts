@@ -10,12 +10,18 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  buildAlternativeDirectAnswer,
+  parseAltAttribution,
+  resolveAltAttribution,
   buildDecisionFaq,
   buildSuitabilityLine,
   computeCategoryRanks,
+  popularityDisplay,
   pricingDisplay,
   pricingDisplayOfFacets,
   rankDisplay,
+  sceneFactBadges,
+  type SiteToolFacts,
   trendDisplay,
   type SiteDecision,
 } from '../src/lib/site-decision'
@@ -226,5 +232,118 @@ describe('toolFactRows 核验事实展示（战略轮次8）', () => {
     const faq = buildDecisionFaq(d, { title: '示例站' })
     expect(faq[0]!.a).toContain('本站已核验（2026-12-16，据官网）')
     expect(faq[0]!.a).toContain('USD 19/月 起')
+  })
+})
+
+describe('sceneFactBadges：步骤卡徽章只用已核验未过期字段（战略轮次12）', () => {
+  const facts = (over: Partial<SiteToolFacts['fields'][number]>[]): SiteToolFacts => ({
+    level: 'basic',
+    fields: over.map((f) => ({
+      field: 'freeQuota', status: 'verified', value: '每日免费积分',
+      verifiedAt: '2026-12-16', sourceUrl: 'https://example.com', note: null, stale: false, ...f,
+    })),
+  })
+  it('无记录回空数组，页面不渲染徽章', () => {
+    expect(sceneFactBadges(null)).toEqual([])
+    expect(sceneFactBadges(undefined)).toEqual([])
+  })
+  it('免费额度+商用+核验日期最多 3 枚', () => {
+    const badges = sceneFactBadges(facts([
+      {},
+      { field: 'commercialUse', value: 'allowed' },
+      { field: 'startingPrice', value: { amountMinor: 3300, currency: 'CNY', period: 'month' } },
+    ]))
+    expect(badges).toHaveLength(3)
+    expect(badges[0]).toContain('免费额度')
+    expect(badges[2]).toBe('核验于 2026-12-16')
+  })
+  it('过期/待核验字段不上卡，全不可用只给核验待复核', () => {
+    expect(sceneFactBadges(facts([{ stale: true }]))).toEqual(['核验待复核'])
+    expect(sceneFactBadges(facts([{ status: 'pending', value: null }]))).toEqual(['核验待复核'])
+  })
+})
+
+describe('popularityDisplay 全网知名度文案（战略轮次14）', () => {
+  it('只报档位+五源口径+数据日期，明示非访问量估算', () => {
+    const d = popularityDisplay({
+      tier: 'T3_top10k',
+      bandLabel: '全球网站排名 Top 1万 档',
+      dataDate: '2026-12-03',
+      stale: false,
+      basis: 'public_rank_composite',
+    })
+    expect(d!.value).toBe('全球网站排名 Top 1万 档')
+    expect(d!.sub).toContain('五源合成')
+    expect(d!.sub).toContain('2026-12-03')
+    expect(d!.sub).toContain('非访问量估算')
+  })
+  it('无公开证据不贬低工具；过期降级；无数据回 null 不渲染', () => {
+    const none = popularityDisplay({
+      tier: 'T0_no_evidence',
+      bandLabel: '暂无公开排名证据',
+      dataDate: '2026-12-03',
+      stale: true,
+      basis: 'public_rank_composite',
+    })
+    expect(none!.sub).toContain('无证据不代表不好用')
+    expect(none!.sub).toContain('数据已过期')
+    expect(popularityDisplay(null)).toBeNull()
+    expect(popularityDisplay(undefined)).toBeNull()
+  })
+})
+
+describe('buildAlternativeDirectAnswer 平替直答双核验硬门（战略轮次19）', () => {
+  const mk = (fields: Array<Record<string, unknown>>): SiteToolFacts => ({
+    level: 'basic',
+    fields: fields.map((f) => ({
+      field: 'freeQuota', status: 'verified', value: '每日免费积分',
+      verifiedAt: '2026-12-17', sourceUrl: 'https://example.com', note: null, stale: false, ...f,
+    })) as SiteToolFacts['fields'],
+  })
+  const own = mk([{ field: 'cnAvailability', value: 'direct' }])
+  const altFacts = mk([
+    {},
+    { field: 'cnAvailability', value: 'direct' },
+    { field: 'commercialUse', value: 'paid_only' },
+  ])
+  it('双边核验合格才给首选+次选，理由只拼已核验字段', () => {
+    const ans = buildAlternativeDirectAnswer({
+      title: '原工具', ownFacts: own,
+      alternatives: [
+        { title: '平替甲', href: '/site/a', toolFacts: altFacts },
+        { title: '平替乙', href: '/site/b', toolFacts: altFacts },
+      ],
+    })
+    expect(ans!.topTitle).toBe('平替甲')
+    expect(ans!.reasons.join()).toContain('国内可直连')
+    expect(ans!.notFor).toContain('只用免费档且需要商用')
+    expect(ans!.runnersUp).toEqual([{ title: '平替乙', href: '/site/b', siteId: null }])
+    expect(ans!.basis).toContain('与付费/联盟无关')
+  })
+  it('本站未核验或平替字段不齐/过期一律回 null，不下首选结论', () => {
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: null,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: altFacts }] })).toBeNull()
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: own,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: mk([{ field: 'cnAvailability', value: 'direct' }]) }] })).toBeNull()
+    const stale = mk([{}, { field: 'cnAvailability', value: 'direct', stale: true },
+      { field: 'commercialUse', value: 'allowed' }])
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: own,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: stale }] })).toBeNull()
+  })
+})
+
+describe('平替跨页归因（战略轮次20）', () => {
+  const attr = { targetSiteId: 'alt-1', source: 'detail_alt_answer' as const, at: 1_000_000 }
+  it('目标匹配且未过期才归因', () => {
+    expect(resolveAltAttribution(attr, 'alt-1', 1_000_000 + 60_000)).toBe('detail_alt_answer')
+    expect(resolveAltAttribution(attr, 'other', 1_000_000 + 60_000)).toBeNull()
+    expect(resolveAltAttribution(attr, 'alt-1', 1_000_000 + 31 * 60_000)).toBeNull()
+    expect(resolveAltAttribution(null, 'alt-1', 1_000_000)).toBeNull()
+  })
+  it('脏数据 parse 回 null', () => {
+    expect(parseAltAttribution(null)).toBeNull()
+    expect(parseAltAttribution('not-json')).toBeNull()
+    expect(parseAltAttribution(JSON.stringify({ targetSiteId: 'x', source: 'evil', at: 1 }))).toBeNull()
+    expect(parseAltAttribution(JSON.stringify(attr))).toEqual(attr)
   })
 })

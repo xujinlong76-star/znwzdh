@@ -25,6 +25,10 @@ function overlayFile(rel: string): string {
 }
 
 const SELF_CANONICAL = [
+  // 2026-12-18 深测 N2：/privacy、/terms 此前只有 title/description，
+  // 无 canonical/og:url（/about 同型问题在 fix/about-seo-meta-1217 单独修）。
+  { file: "src/app/privacy/page.tsx", snippet: "canonical: '/privacy'" },
+  { file: "src/app/terms/page.tsx", snippet: "canonical: '/terms'" },
   { file: "src/app/hot/page.tsx", snippet: "canonical: '/hot'" },
   { file: "src/app/category/page.tsx", snippet: "canonical: '/category'" },
   { file: "src/app/collections/layout.tsx", snippet: "canonical: '/collections'" },
@@ -90,6 +94,19 @@ describe("收录型页面的 canonical", () => {
     // 第 1 页的 canonical 也必须显式写页码 1，不能省略参数留给人猜
     const first = overlayFile("src/app/category/[slug]/page.tsx");
     expect(first).toContain("const canonical = categoryHref(data.category ?? safeRef, 1)");
+  });
+
+  it("/privacy、/terms 的 og:url 经 pageShareMetadata 工厂产出（不手写 openGraph）", () => {
+    for (const [file, url] of [
+      ["src/app/privacy/page.tsx", "/privacy"],
+      ["src/app/terms/page.tsx", "/terms"],
+    ] as const) {
+      const src = overlayFile(file);
+      expect(src, `${file} 应经 pageShareMetadata 产出 og:url`).toContain(
+        `pageShareMetadata({ url: '${url}'`,
+      );
+      expect(src, `${file} 不应手写 openGraph 整体替换根布局字段`).not.toMatch(/openGraph\s*:/);
+    }
   });
 
   it("首页 canonical 为 '/'（唯一允许的根路径）", () => {

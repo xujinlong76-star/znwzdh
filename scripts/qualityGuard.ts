@@ -357,11 +357,24 @@ async function readLimitedText(res: Response, maxBytes: number): Promise<string>
   return out;
 }
 
-/** 3. 自动识别渠道并发送 Webhook 通知 */
-function detectProvider(url: string): WebhookProvider {
-  if (/qyapi\.weixin\.qq\.com/i.test(url)) return 'wecom';
-  if (/oapi\.dingtalk\.com/i.test(url)) return 'dingtalk';
-  if (/open\.feishu\.cn|open\.larksuite\.com/i.test(url)) return 'feishu';
+/**
+ * 3. 自动识别渠道并发送 Webhook 通知。
+ *
+ * 按解析后的 hostname 精确判定，不做子串正则：evil.com/qyapi.weixin.qq.com
+ * 或 qyapi.weixin.qq.com.evil.com 都不该被误判成企业微信（CodeQL
+ * incomplete-url-substring-sanitization），否则 payload 形态与签名逻辑
+ * 会被套到攻击者控制的端点上。非法 URL 一律 generic。
+ */
+export function detectProvider(url: string): WebhookProvider {
+  let hostname: string;
+  try {
+    hostname = new URL(url).hostname.toLowerCase();
+  } catch {
+    return 'generic';
+  }
+  if (hostname === 'qyapi.weixin.qq.com') return 'wecom';
+  if (hostname === 'oapi.dingtalk.com') return 'dingtalk';
+  if (hostname === 'open.feishu.cn' || hostname === 'open.larksuite.com') return 'feishu';
   return 'generic';
 }
 

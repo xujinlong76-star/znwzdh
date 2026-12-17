@@ -2,34 +2,40 @@
 /**
  * 文档索引的单一事实源生成器（零依赖，Node >= 20 / 实测 Node 24.22.2）。
  *
- * 背景：docs/ 下 87 份（git 已跟踪口径，见 docs/INDEX.md 引用的 metrics.json）
- * .md 按「日期 + 轮次」平铺，光看文件名分不清「现行 / 历史 / 提案」，也无从阻止
- * 并行会话新增 .md 而无人登记。本脚本把 docs/ 下每一份 .md 收进
- * docs/docs-index.json（machine-readable），并给 --check 模式做棘轮：
- * 只要磁盘上出现「未登记的新增 .md」，就 exit 1。
+ * 背景：docs/ 下 .md 按「日期 + 轮次」平铺，光看文件名分不清
+ * 「现行 / 历史 / 提案」，也无从阻止并行会话新增 .md 而无人登记。
+ * 本脚本把 docs/ 下每一份 .md 收进 docs/docs-index.json
+ * （machine-readable），并给 --check 模式做棘轮：磁盘或 Git 索引
+ * 出现未登记/不一致的 .md 就 exit 1。
  *
- * 口径（2026-11-06 实测，全部来自 glob/grep/read/git，不编造）：
- *   - docs/ 下 git 已跟踪 .md = 87（GIT_TRACKED_DOCS 常量，见 docs/INDEX.md 的 87 口径）。
- *   - docs/ 下磁盘实存 .md 以运行时枚举为准：初始采集 91 = 87 已跟踪 + 4 份未跟踪
- *     docs/adr/（0001/0002/0003 三份 ADR + README.md）。并行会话随后新增的未跟踪
- *     .md 由 buildIndex() 动态纳入并标 source=disk-extra，--check 不误报。
- *     本索引以「磁盘全量」为登记口径，逐份标注 tracked / untracked。
- *   - deliverables/ 15 个顶层子目录（含 1 个空目录 code-scan-2026-11-01）、
- *     20 份 .md 报告（任务书说 19，实测 20，按真实名称全量登记，不凑数删减）。
- *   - scripts/ 下 check-*.mjs = 66 个（2026-12-16 main 实测补登记 check-page-payload-budget / check-file-line-ratchet.test 并移出非门禁 probe-site-icons；2026-11-08 补齐时为 42 个），
- *     用途逐份读文件头注释 / 源码确认，不按文件名猜。
+ * 口径（2026-12-17，PR #867 重构）：
+ *   - tracked/source 只由真实执行 `git ls-files -z -- docs` 决定，
+ *     逐份与磁盘枚举取交集标注。
+ *   - -z 分隔避免中文路径被 core.quotepath 引号转义而漏数/错位。
+ *   - Git 不可用直接失败（exit 1），不返回 null 跳过校验——跳过
+ *     等于 tracked/source 无从核对时的假绿。
+ *   - Git 已跟踪但磁盘缺失（删除未暂存等）在生成时直接抛错，
+ *     不生成与实物矛盾的索引。
+ *   - source 只取 git-tracked / disk-extra 两值：未跟踪 .md（含
+ *     docs/adr/*.md）一律 disk-extra，docsMdUntrackedAdr 仅作动态
+ *     计数；一旦 git add 并重生成，自动转为 git-tracked。
+ *   - --check 全量语义校验：条目重复/形状非法、tracked 与 source
+ *     互洽、每份条目与 git ls-files 实际跟踪状态一致、Git 已跟踪
+ *     文档不得未登记、counts 与实测一致；另保留磁盘增删与结构检查。
+ *   - deliverables/ 与 scripts/check-*.mjs 清单仍为静态登记
+ *     （用途需逐份读源码确认，不按文件名猜），--check 校验其计数。
  *
  * 用法：
  *   node scripts/gen-docs-index.mjs            # 默认：重新生成 docs/docs-index.json
- *   node scripts/gen-docs-index.mjs --check    # 校验：新增未登记 .md / JSON 非法 → exit 1
+ *   node scripts/gen-docs-index.mjs --check    # 校验：未登记/不一致/JSON 非法 → exit 1
  *   node scripts/gen-docs-index.mjs --help     # 打印用法
  *
- * 退出码：0 = 生成成功 / 校验通过；1 = 有未登记 .md 或索引形状非法；2 = 参数错误。
+ * 退出码：0 = 生成成功 / 校验通过；1 = 校验失败或 Git 不可用；2 = 参数错误。
  *
  * 注意：本脚本只写 docs/docs-index.json（且仅在默认生成模式下写）。
  * --check 模式全程只读，不修改任何文件，可安全接入 CI / pnpm verify。
- * 本脚本不修改 scripts/check-governance.mjs 或 scripts/verify.mjs（由 Lead 集成）。
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,121 +45,12 @@ const DOCS_DIR = join(ROOT, "docs");
 const OUT = join(ROOT, "docs", "docs-index.json");
 const argv = process.argv.slice(2);
 
-// ---------------- 静态事实源：2026-11-06 实测 ----------------
-// 这些是从仓库真实结构采集的常量，不是运行时猜测。运行时只动态枚举 docs/ 下的 .md，
-// 其余目录（deliverables / scripts）的结构由下面的清单固定，并用 --check 校验其仍存在。
+// ---------------- 静态登记：文档状态分类 / deliverables / check 脚本用途 ----------------
+// tracked/source 不在此登记，由 git ls-files 运行时实测（见 gitTrackedDocs）。
 
 // generatedAt 用运行时钟（与 gen-docs-metrics.mjs 同口径）：写死常量会让索引永久停在
 // 建索引那天（2026-11-06），无法反映真实重出时刻；--check 不比对本字段，故不影响门禁。
 const GENERATED_AT = new Date().toISOString();
-
-/** docs/ 下 git 已跟踪的 87 份 .md（git ls-files 口径，顺序与 docs/INDEX.md 同款按路径排序）。 */
-const GIT_TRACKED_DOCS = [
-  "ACCOUNT-LIFECYCLE-2026-11-01.md",
-  "AGNES-LLM-INTEGRATION-PLAN-2026-10-19.md",
-  "AI-MODEL-PLATFORM-PLAN-2026-10-19.md",
-  "ASYNC-RESTORE-DESIGN.md",
-  "ASYNC-RESTORE-REVIEW-2026-10-25.md",
-  "AUDIT-2026-10-20-PASS2.md",
-  "AUDIT-2026-10-20-PASS3.md",
-  "AUDIT-2026-10-20.md",
-  "AUDIT_VERIFICATION_2026-10-16.md",
-  "BACKEND-OPTIMIZATION-PLAN-2026-10-30.md",
-  "BACKUP-RUNBOOK.md",
-  "BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md",
-  "CI-BRANCH-PROTECTION.md",
-  "CODE-EXECUTION-ISOLATION-2026-11-01.md",
-  "CODE-REVIEW.md",
-  "CODEBASE_FILE_INDEX.md",
-  "CODEBASE_OVERVIEW.md",
-  "CSP-ROLLOUT.md",
-  "DESIGN-SYSTEM.md",
-  "DEV-PLAN-2026-10-19-NEXT.md",
-  "GATES-OPERATIONS.md",
-  "GUI-TEST-REPORT-2026-10-27.md",
-  "INDEX.md",
-  "NEXT-STEPS-PLAN-2026-10-24.md",
-  "OBSERVABILITY.md",
-  "P3-COMPLETION-REPORT-2026-10-16.md",
-  "PLUGIN-MARKET-DESIGN-2026-10-19.md",
-  "PLUGIN-MARKET-ENHANCEMENTS-2026-10-19.md",
-  "PROJECT-PROGRESS-SCAN-2026-10-28.md",
-  "ROUTE-STATE-CONVENTIONS.md",
-  "SEO-TEMPLATE-COPY-AUDIT-2026-10-21.md",
-  "SITE-HEALTH-HISTORY-2026-11-01.md",
-  "TESTING-CONVENTIONS.md",
-  "TESTING-STRATEGY.md",
-  "UPGRADE-EXECUTION-2026-10-18.md",
-  "UPGRADE-EXECUTION-2026-10-24-PASS2.md",
-  "UPGRADE-EXECUTION-2026-10-24-PASS3.md",
-  "UPGRADE-EXECUTION-2026-10-24-PASS4.md",
-  "UPGRADE-EXECUTION-2026-10-24-PASS5.md",
-  "UPGRADE-EXECUTION-2026-10-24.md",
-  "UPGRADE-EXECUTION-2026-10-27.md",
-  "UPGRADE-EXECUTION-REPORT-2026-10-17.md",
-  "UPGRADE-MASTER-PLAN-2026-11-06.md",
-  "UPGRADE-PLAN-2026-10-16.md",
-  "UPGRADE-PLAN-2026-10-23.md",
-  "UPGRADE-PLAN-2026-10-27-BACKEND.md",
-  "UPGRADE-PROPOSAL-2026-10-18.md",
-  "UPGRADE-PROPOSAL-V2-2026-10-18.md",
-  "UPGRADE-PROPOSAL-V3-2026-10-19.md",
-  "UPGRADE-RECOMMENDATIONS-2026-10-16.md",
-  "USER-CENTER-DEEP-SCAN-V2-2026-10-22.md",
-  "USER-CENTER-UPGRADE-PLAN-2026-10-22.md",
-  "USER-CENTER-UPGRADE-PLAN-2026-10-24.md",
-  "VIDEO-CATALOG-MIGRATION.md",
-  "VIDEO-HOTSPOT-BACKEND-AUDIT-2026-10-28.md",
-  "VIDEO-HOTSPOT-REMEDIATION-2026-10-28.md",
-  "VIDEO-HOTSPOT-REVIEW-2026-10-28.md",
-  "VIDEO-LINE-COMMIT-PLAN-2026-10-29.md",
-  "VIDEO-LLM-EVAL-PLAN.md",
-  "acceptance-report.md",
-  "competitor-walkthrough/README.md",
-  "navigation-enhancement-plan.md",
-  "research-notes.md",
-  "research-taxonomy-upgrade.md",
-  "security-notes.md",
-  "seo-keyword-research.md",
-  "seo/ISR-ROUTES.md",
-  "seo/SEO-OPTIMIZATION-PLAN-2026-10-20.md",
-  "seo/SEO-OPTIMIZATION-PLAN-V2-2026-10-21.md",
-  "seo/SEO-OPTIMIZATION-PLAN-V4-2026-10-22.md",
-  "seo/SEO-UPGRADE-PLAN-V3-2026-10-21.md",
-  "seo/TECHNICAL-SEO-AUDIT-2026-10-20.md",
-  "seo/link-architecture-navhub.md",
-  "seo/tag-descriptions-draft.md",
-  "wiki/01-architecture.md",
-  "wiki/02-api.md",
-  "wiki/03-web.md",
-  "wiki/04-core.md",
-  "wiki/05-store.md",
-  "wiki/06-ai.md",
-  "wiki/07-mcp.md",
-  "wiki/08-scripts-docker.md",
-  "wiki/09-run-and-test.md",
-  "wiki/10-bento-diy-and-advanced-algorithms.md",
-  "wiki/11-operations.md",
-  "wiki/12-user-center.md",
-  "wiki/README.md"
-];
-
-/**
- * docs/adr/ 下的 ADR 与索引 README：同样要登记，否则 --check 会误报。
- *
- * 2026-11-27：ADR-0004/0005/0006 归档。它们尚未 git add（同 0001-0003 归档时的状态），
- * 所以仍走「未跟踪 ADR」这一口径；一旦被提交，check() 的 untrackedAdr 计数会与
- * UNTRACKED_ADR_DOCS.length 不一致——那时把这 3 行挪进 GIT_TRACKED_DOCS 即可。
- */
-const UNTRACKED_ADR_DOCS = [
-  "adr/0001-lite-single-instance-constraint.md",
-  "adr/0002-strip-types-production-runtime.md",
-  "adr/0003-coverage-threshold-single-source.md",
-  "adr/0004-hub-gateway-path-whitelist-vs-ssrf-guard.md",
-  "adr/0005-web-overlay-source-of-truth-and-mirror-boundary.md",
-  "adr/0006-job-runner-single-writer-convergence.md",
-  "adr/README.md"
-];
 
 /** 文档状态分类（现行 / 历史 / 提案 / 索引 / 决策记录），按「我要做什么」组织。 */
 const DOC_STATUS = {
@@ -350,17 +247,28 @@ function inferStatus(rel) {
   return "historical";
 }
 
-// 构建文档索引对象：磁盘文档逐份标注来源与状态，附计数与口径说明
+// 构建文档索引对象：磁盘枚举与 Git 跟踪集合交集逐份标注来源与状态
 function buildIndex() {
   const disk = diskDocs();
-  const tracked = new Set(GIT_TRACKED_DOCS);
-  const adr = new Set(UNTRACKED_ADR_DOCS);
-  const docs = disk.map((rel) => ({
-    path: rel,
-    tracked: tracked.has(rel),
-    source: adr.has(rel) ? "adr-untracked" : (tracked.has(rel) ? "git-tracked" : "disk-extra"),
-    status: inferStatus(rel)
-  }));
+  const diskSet = new Set(disk);
+  const tracked = gitTrackedDocs();
+  const missingOnDisk = [...tracked].filter((rel) => !diskSet.has(rel));
+  if (missingOnDisk.length) {
+    throw new Error(
+      "git 已跟踪但磁盘缺失的 docs .md 有 " + missingOnDisk.length + " 份：" +
+        missingOnDisk.map((f) => "docs/" + f).join("、") +
+        "（先恢复文件或把删除暂存进 Git，再重新生成索引）",
+    );
+  }
+  const docs = disk.map((rel) => {
+    const isTracked = tracked.has(rel);
+    return {
+      path: rel,
+      tracked: isTracked,
+      source: isTracked ? "git-tracked" : "disk-extra",
+      status: inferStatus(rel)
+    };
+  });
   return {
     schemaVersion: 1,
     description: "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
@@ -368,18 +276,18 @@ function buildIndex() {
     generator: "scripts/gen-docs-index.mjs",
     counts: {
       docsMdDisk: disk.length,
-      docsMdGitTracked: GIT_TRACKED_DOCS.length,
-      docsMdUntrackedAdr: UNTRACKED_ADR_DOCS.length,
+      docsMdGitTracked: tracked.size,
+      docsMdUntrackedAdr: disk.filter((rel) => rel.startsWith("adr/") && !tracked.has(rel)).length,
       deliverablesTopLevelDirs: DELIVERABLES_DIRS.length,
       deliverablesMdReports: DELIVERABLES_REPORTS.length,
       scriptsCheckMjs: CHECK_SCRIPTS.length
     },
     notes: [
-      "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
-      "初始采集时磁盘实存 91 份 = 87 已跟踪 + 4 份未跟踪 docs/adr/（3 ADR + README）；采集后又出现并行会话新增的未跟踪 .md 时，buildIndex() 会动态纳入并标 source=disk-extra，--check 不误报。",
+      "tracked/source 由生成时真实执行的 git ls-files -z -- docs 决定，逐份与磁盘枚举取交集。",
+      "source 仅有 git-tracked 和 disk-extra 两种：是否被跟踪完全由 git ls-files -z -- docs 决定；ADR 的 decision 状态由 DOC_STATUS/inferStatus 表达，docsMdUntrackedAdr 独立按磁盘 ADR 路径与 Git 跟踪集合动态计算；git add 后重生成即自动转为 git-tracked。",
       "任务书给的 deliverables/ 19 份报告 = 旧口径；磁盘实存 20 份 .md，按真实名称全量登记，不凑数删减。",
       "本索引只登记 docs/ 下的 .md；docs/ 下另有 metrics.json / plan-status.json 等非 .md 文件，由各自生成器负责（metrics.json 见 scripts/gen-docs-metrics.mjs）。",
-      "docs/_archive/README.md、docs/seo/CURRENT.md、scripts/INDEX.md、deliverables/INDEX.md 是本轮治理新建的人读文档；其中位于 docs/ 下的两份会由 --check 自动纳入登记范围。"
+      "docs/_archive/README.md、docs/seo/CURRENT.md、scripts/INDEX.md、deliverables/INDEX.md 是治理新建的人读文档；其中位于 docs/ 下的两份会由 --check 自动纳入登记范围。"
     ],
     docs,
     deliverables: {
@@ -407,7 +315,94 @@ function loadExisting() {
   }
 }
 
-// 检查现有索引与磁盘是否一致：未登记、已删除与计数不符都记问题
+/**
+ * git ls-files 口径的 docs/*.md 集合（相对 docs/ 的路径）。
+ * -z 分隔：中文路径不被 core.quotepath 引号转义。Git 不可用直接抛错，
+ * 不返回 null 跳过——tracked/source 无从核对时必须判红而非假绿。
+ */
+function gitTrackedDocs() {
+  let out;
+  try {
+    out = execFileSync("git", ["ls-files", "-z", "--", "docs"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (e) {
+    throw new Error("git ls-files -z -- docs 执行失败，tracked/source 无从核对：" + e.message);
+  }
+  return new Set(
+    out.split("\0").filter((f) => f.startsWith("docs/") && f.toLowerCase().endsWith(".md")).map((f) => f.slice("docs/".length)),
+  );
+}
+
+/**
+ * tracked/source 全量语义校验（2026-12-17，PR #867）：
+ * 每份条目的 tracked/source 必须与 git ls-files 实际跟踪状态逐份一致，
+ * 不能只数条目数——已提交文档若被误标 tracked=false/source=disk-extra，
+ * 只数条目数的校验查不出来。
+ * 覆盖：条目重复、形状非法（source 只许 git-tracked / disk-extra）、
+ * tracked/source 互洽且与 Git 实际一致、Git 已跟踪未登记、索引标
+ * 已跟踪但 Git 无此文件、counts 实测。
+ */
+function trackedSourceProblems(idx, gitTracked, disk) {
+  const problems = [];
+  const diskSet = new Set(disk);
+  const seen = new Set();
+  let trackedEntries = 0;
+  let adrUntrackedEntries = 0;
+  for (const d of idx.docs) {
+    if (!d || typeof d.path !== "string" || !d.path) {
+      problems.push("索引条目形状非法：path 缺失或非字符串（" + JSON.stringify(d) + "）");
+      continue;
+    }
+    if (seen.has(d.path)) problems.push("索引条目重复：docs/" + d.path);
+    seen.add(d.path);
+    if (typeof d.tracked !== "boolean" || !["git-tracked", "disk-extra"].includes(d.source)) {
+      problems.push("tracked/source 形状非法：docs/" + d.path + " tracked=" + d.tracked + " source=" + d.source);
+      continue;
+    }
+    if ((d.source === "git-tracked") !== d.tracked) {
+      problems.push("tracked/source 不互洽：docs/" + d.path + " tracked=" + d.tracked + " source=" + d.source + "（tracked=true 必须且只能是 source=git-tracked）");
+    }
+    const inGit = gitTracked.has(d.path);
+    if (d.tracked !== inGit) {
+      problems.push(
+        "tracked 与 git ls-files 不一致：docs/" + d.path + " 索引 tracked=" + d.tracked +
+          "，git ls-files " + (inGit ? "已跟踪" : "未跟踪") + "（重生成索引或核对 Git 暂存状态）",
+      );
+    }
+    const expectedSource = inGit ? "git-tracked" : "disk-extra";
+    if (d.source !== expectedSource) {
+      problems.push("source 与 git ls-files 不一致：docs/" + d.path + " source=" + d.source + "，应为 " + expectedSource);
+    }
+    if (d.tracked) trackedEntries += 1;
+    if (!d.tracked && d.path.startsWith("adr/")) adrUntrackedEntries += 1;
+  }
+  for (const f of gitTracked) {
+    if (!seen.has(f)) problems.push("git 已跟踪但索引未登记：docs/" + f);
+    if (!diskSet.has(f)) problems.push("git 已跟踪但磁盘缺失：docs/" + f);
+  }
+  const counts = idx.counts;
+  if (!counts || typeof counts !== "object") {
+    problems.push("counts 缺失或形状非法");
+  } else {
+    if (counts.docsMdDisk !== disk.length || counts.docsMdDisk !== idx.docs.length) {
+      problems.push("counts.docsMdDisk=" + counts.docsMdDisk + " 与磁盘实测 " + disk.length + " / 索引条目 " + idx.docs.length + " 不符");
+    }
+    if (counts.docsMdGitTracked !== gitTracked.size || counts.docsMdGitTracked !== trackedEntries) {
+      problems.push("counts.docsMdGitTracked=" + counts.docsMdGitTracked + " 与 git ls-files 实测 " + gitTracked.size + " / 索引已跟踪条目 " + trackedEntries + " 不符");
+    }
+    const adrUntrackedDisk = disk.filter((rel) => rel.startsWith("adr/") && !gitTracked.has(rel)).length;
+    if (counts.docsMdUntrackedAdr !== adrUntrackedEntries || counts.docsMdUntrackedAdr !== adrUntrackedDisk) {
+      problems.push("counts.docsMdUntrackedAdr=" + counts.docsMdUntrackedAdr + " 与索引未跟踪 adr 条目 " + adrUntrackedEntries + " / 磁盘未跟踪 adr 实测 " + adrUntrackedDisk + " 不符");
+    }
+  }
+  return problems;
+}
+
+// 检查现有索引与磁盘/Git 是否一致：增删、重复、计数与语义不一致都记问题
 function check() {
   const problems = [];
   const existing = loadExisting();
@@ -422,15 +417,12 @@ function check() {
     } else {
       const registered = new Set(idx.docs.map((d) => d && d.path).filter(Boolean));
       const disk = diskDocs();
-      const unregistered = disk.filter((rel) => !registered.has(rel));
-      if (unregistered.length) {
-        for (const f of unregistered) problems.push("新增 .md 未登记：docs/" + f);
+      const diskSet = new Set(disk);
+      for (const f of disk.filter((rel) => !registered.has(rel))) {
+        problems.push("新增 .md 未登记：docs/" + f);
       }
-      const missing = [...registered].filter((rel) => !disk.includes(rel));
-      for (const f of missing) problems.push("索引里登记但磁盘已不存在：docs/" + f);
-      // 结构自洽：counts 与数组长度一致
-      if (idx.counts && idx.counts.docsMdDisk !== undefined && idx.counts.docsMdDisk !== disk.length) {
-        problems.push("counts.docsMdDisk=" + idx.counts.docsMdDisk + " 与磁盘实测 " + disk.length + " 不符");
+      for (const f of [...registered].filter((rel) => !diskSet.has(rel))) {
+        problems.push("索引里登记但磁盘已不存在：docs/" + f);
       }
       if (idx.counts && idx.counts.scriptsCheckMjs !== undefined && idx.counts.scriptsCheckMjs !== CHECK_SCRIPTS.length) {
         problems.push("counts.scriptsCheckMjs 与清单长度不符");
@@ -438,6 +430,7 @@ function check() {
       if (idx.counts && idx.counts.deliverablesMdReports !== undefined && idx.counts.deliverablesMdReports !== DELIVERABLES_REPORTS.length) {
         problems.push("counts.deliverablesMdReports 与清单长度不符");
       }
+      problems.push(...trackedSourceProblems(idx, gitTrackedDocs(), disk));
     }
   }
   // 人读文档存在性（只检查，不修改）
@@ -451,16 +444,14 @@ function check() {
     process.exit(1);
   }
   const idx = existing.json;
-  console.log("[docs-index] ✅ --check 通过：docs/ 下 " + diskDocs().length + " 份 .md 全部已登记；" +
+  console.log("[docs-index] ✅ --check 通过：docs/ 下 " + diskDocs().length + " 份 .md 全部已登记" +
+    "（git 已跟踪 " + idx.counts.docsMdGitTracked + " / 未跟踪 adr " + idx.counts.docsMdUntrackedAdr + "，与 git ls-files 逐份一致）；" +
     "deliverables/ " + idx.counts.deliverablesMdReports + " 份报告 / " + idx.counts.deliverablesTopLevelDirs + " 个子目录；" +
     "scripts/ " + idx.counts.scriptsCheckMjs + " 个 check-*.mjs。");
   /**
-   * 非致命告警：登记数与磁盘实物不一致时必须看得见。
-   *
-   * 同一类漂移的第三个实例：scripts/INDEX.md 曾手写「113 个 .mjs / 30 个门禁」，
-   * 这里的清单登记 30 个，而磁盘上已有 42 个 check-*.mjs —— 没登记的脚本
-   * 「存在但没人知道它做什么」，正是本门禁想防的「假绿」。这里不直接判红
-   * （否则会立刻打断 CI），只把缺口与差额提示出来，由维护者补齐清单。
+   * 非致命告警：check-*.mjs 登记数与磁盘实物不一致时必须看得见，
+   * 没登记的脚本「存在但没人知道它做什么」正是本门禁想防的假绿；
+   * 不直接判红以免立刻打断 CI，由维护者补齐清单（用途逐份读源码）。
    */
   const liveCheckMjs = readdirSync(join(ROOT, "scripts")).filter(
     (n) => n.startsWith("check-") && n.endsWith(".mjs"),
@@ -503,4 +494,9 @@ if (unknown.length) {
   process.exit(2);
 }
 if (argv.includes("--help") || argv.includes("-h")) { help(); process.exit(0); }
-if (argv.includes("--check")) { check(); } else { generate(); }
+try {
+  if (argv.includes("--check")) { check(); } else { generate(); }
+} catch (e) {
+  console.error("[docs-index] ❌ " + e.message);
+  process.exit(1);
+}

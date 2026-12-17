@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 229 | 221 | 7 |
+| `docs` | 230 | 222 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 263 | 263 | 0 |
 | `scripts` | 380 | 379 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **11965** | **5297** | **6667** |
+| **合计** | **11966** | **5298** | **6667** |
 
 ## `根级文件`
 
@@ -239,7 +239,7 @@
 | `apps/api/src/routes/categories.ts` | 366 |
 | `apps/api/src/routes/collections.ts` | 260 |
 | `apps/api/src/routes/compare-share.ts` | 358 |
-| `apps/api/src/routes/compare-snapshots.ts` | 278 |
+| `apps/api/src/routes/compare-snapshots.ts` | 283 |
 | `apps/api/src/routes/compare.ts` | 112 |
 | `apps/api/src/routes/copilot.ts` | 876 |
 | `apps/api/src/routes/crawl-operations.ts` | 1014 |
@@ -2567,7 +2567,7 @@
 | `apps/web-overlay/src/lib/client-vector-search.ts` | 224 |
 | `apps/web-overlay/src/lib/clipboard.ts` | 113 |
 | `apps/web-overlay/src/lib/compare-share.ts` | 190 |
-| `apps/web-overlay/src/lib/compare.ts` | 812 |
+| `apps/web-overlay/src/lib/compare.ts` | 827 |
 | `apps/web-overlay/src/lib/comparison.ts` | 873 |
 | `apps/web-overlay/src/lib/content-density.ts` | 51 |
 | `apps/web-overlay/src/lib/copilot-frame.ts` | 131 |
@@ -4323,9 +4323,9 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
-| `docs/strategy/competitor-learning-ledger.md` | 271 |
+| `docs/strategy/competitor-learning-ledger.md` | 279 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
-| `docs/strategy/seo-keyword-opportunities.md` | 59 |
+| `docs/strategy/seo-keyword-opportunities.md` | 60 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
@@ -4344,6 +4344,7 @@
 | `docs/strategy/strategy-dev-round-23.md` | 30 |
 | `docs/strategy/strategy-dev-round-24.md` | 30 |
 | `docs/strategy/strategy-dev-round-25.md` | 32 |
+| `docs/strategy/strategy-dev-round-26.md` | 32 |
 | `docs/strategy/strategy-dev-round-3.md` | 38 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |
 | `docs/strategy/strategy-dev-round-5.md` | 38 |
@@ -4611,7 +4612,7 @@
 | `packages/core/src/similar-sites-helpers.ts` | 584 |
 | `packages/core/src/similar-sites.ts` | 808 |
 | `packages/core/src/site-aliases.ts` | 61 |
-| `packages/core/src/site-comparison.ts` | 372 |
+| `packages/core/src/site-comparison.ts` | 437 |
 | `packages/core/src/speculative-intent.ts` | 16 |
 | `packages/core/src/speculative-intent/arithmetic.ts` | 127 |
 | `packages/core/src/speculative-intent/compute.ts` | 227 |
@@ -4708,7 +4709,7 @@
 | `packages/core/test/shortlink-target.test.ts` | 77 |
 | `packages/core/test/similar-sites.test.ts` | 347 |
 | `packages/core/test/site-comparison-price.test.ts` | 195 |
-| `packages/core/test/site-comparison-public.test.ts` | 124 |
+| `packages/core/test/site-comparison-public.test.ts` | 146 |
 | `packages/core/test/site-dedupe-key.test.ts` | 60 |
 | `packages/core/test/speculative-compute-encoding.test.ts` | 248 |
 | `packages/core/test/speculative-date-to-ts.test.ts` | 30 |

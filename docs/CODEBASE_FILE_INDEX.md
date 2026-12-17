@@ -5418,9 +5418,9 @@
 | `scripts/self-healing-agent.mjs` | 278 |
 | `scripts/seo-audit.mjs` | 346 |
 | `scripts/seo-audit.test.ts` | 178 |
-| `scripts/seo-scale-bench.mts` | 133 |
 | `scripts/seo-postdeploy-check.mjs` | 217 |
 | `scripts/seo-postdeploy-check.test.mjs` | 133 |
+| `scripts/seo-scale-bench.mts` | 133 |
 | `scripts/seo-short-descriptions.mjs` | 101 |
 | `scripts/source-refs.test.ts` | 69 |
 | `scripts/ssrf-consistency.test.mjs` | 87 |

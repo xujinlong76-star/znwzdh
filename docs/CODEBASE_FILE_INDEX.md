@@ -40,7 +40,7 @@
 | `.editorconfig` | 19 |
 | `.env.example` | 680 |
 | `.gitattributes` | 33 |
-| `.gitignore` | 151 |
+| `.gitignore` | 152 |
 | `.npmrc` | 17 |
 | `.nvmrc` | 1 |
 | `ADMIN_CONTROL_AUDIT.md` | 161 |
@@ -4418,7 +4418,7 @@
 | `e2e/dark-mode-smoke.spec.ts` | 60 |
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
-| `e2e/display-mode.spec.ts` | 1132 |
+| `e2e/display-mode.spec.ts` | 1136 |
 | `e2e/diy-layout.spec.ts` | 1477 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 643 |
 | `e2e/diy-phase2-bento.spec.ts` | 599 |
@@ -4473,7 +4473,7 @@
 | `extension/background.js` | 6 |
 | `extension/manifest.json` | 12 |
 | `extension/newtab.html` | 32 |
-| `extension/newtab.js` | 45 |
+| `extension/newtab.js` | 55 |
 | `extension/options.html` | 15 |
 | `extension/options.js` | 22 |
 | `extension/popup.html` | 16 |

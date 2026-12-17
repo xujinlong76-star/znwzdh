@@ -7,7 +7,7 @@
  * 骗过。本组用例在临时目录里造真实文件与符号链接逐项钉住。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -149,6 +149,46 @@ describe("迁移 import 路径安全（P0-34-A）", () => {
       writeRepoFileSync(root, "packages/store/src/driver.ts", "pwned", { procFdDir: "/nonexistent-proc-fd" }),
     ).toThrow(/失败关闭/);
     expect(readFileSync(join(root, "packages/store/src/driver.ts"), "utf8")).toBe(before);
+  });
+
+  it("写入失败关闭：procfs 在运行中失效时拒绝且原文件不被截断", () => {
+    const target = join(root, "packages/store/src/driver.ts");
+    const before = readFileSync(target, "utf8");
+    const fakeProcFdDir = join(base, "proc-fd-runtime-failure");
+    mkdirSync(fakeProcFdDir);
+    expect(() =>
+      writeRepoFileSync(root, "packages/store/src/driver.ts", "pwned", {
+        procFdDir: fakeProcFdDir,
+        realpathSync: (path: string) => {
+          if (path.startsWith(fakeProcFdDir + "/")) throw new Error("simulated procfs failure");
+          return realpathSync(path);
+        },
+      }),
+    ).toThrow(/失败关闭/);
+    expect(readFileSync(target, "utf8")).toBe(before);
+  });
+
+  it("写入失败关闭：最终文件 fd realpath 复核失败时拒绝且原文件不被截断", () => {
+    const target = join(root, "packages/store/src/driver.ts");
+    const before = readFileSync(target, "utf8");
+    const fakeProcFdDir = join(base, "proc-fd-final-failure");
+    mkdirSync(fakeProcFdDir);
+    let fdLookups = 0;
+    expect(() =>
+      writeRepoFileSync(root, "packages/store/src/driver.ts", "pwned", {
+        procFdDir: fakeProcFdDir,
+        realpathSync: (path: string) => {
+          if (path.startsWith(fakeProcFdDir + "/")) {
+            fdLookups += 1;
+            if (fdLookups === 1) return realpathSync(join(root, "packages/store/src"));
+            throw new Error("simulated final fd realpath failure");
+          }
+          return realpathSync(path);
+        },
+      }),
+    ).toThrow(/失败关闭/);
+    expect(fdLookups).toBe(2);
+    expect(readFileSync(target, "utf8")).toBe(before);
   });
 
   it("闭包收集与哈希只走真实文件", () => {

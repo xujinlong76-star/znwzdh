@@ -434,20 +434,24 @@ test.beforeAll(async ({ request }) => {
 
 test.afterAll(async ({ request }) => {
   test.setTimeout(240_000)
-  if (originalNavigation?.present) {
-    await putNavigationJson(request, originalNavigation.content)
-  } else {
-    // 中枢原本没有导航数据（全新 E2E 库走基线兜底）：写回仓库基线文件内容，
-    // 与「缺失→基线」同值等价，避免库里残留种子影响后续轮次。
-    const { readFileSync } = await import('node:fs')
-    const { resolve } = await import('node:path')
-    const baseline = JSON.parse(
-      readFileSync(resolve(process.cwd(), 'apps/web-overlay/src/navsphere/content/navigation.json'), 'utf-8'),
-    ) as unknown
-    await putNavigationJson(request, baseline)
+  try {
+    if (originalNavigation?.present) {
+      await putNavigationJson(request, originalNavigation.content)
+    } else {
+      // 中枢原本没有导航数据（全新 E2E 库走基线兜底）：写回仓库基线文件内容，
+      // 与「缺失→基线」同值等价，避免库里残留种子影响后续轮次。
+      const { readFileSync } = await import('node:fs')
+      const { resolve } = await import('node:path')
+      const baseline = JSON.parse(
+        readFileSync(resolve(process.cwd(), 'apps/web-overlay/src/navsphere/content/navigation.json'), 'utf-8'),
+      ) as unknown
+      await putNavigationJson(request, baseline)
+    }
+  } finally {
+    // 恢复导航抛错也必须释放写锁：心跳会持续刷新，漏放将堵死其余导航读写者至超时
+    releaseNavWriteLock?.()
+    releaseNavWriteLock = null
   }
-  releaseNavWriteLock?.()
-  releaseNavWriteLock = null
 })
 
 test.describe('display-mode: migration (V2 hydration)', () => {

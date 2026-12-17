@@ -25,7 +25,7 @@
 | 变量 | 时机 | 用途 | 缺失/错误后果 |
 |---|---|---|---|
 | `NAVHUB_PUBLIC_URL` | 构建+运行 | 对外公开地址（https 主域），HSTS 与绝对链接判定 | HSTS 不下发、分享链接指向错误域名 |
-| `NAVHUB_HSTS` | 构建 | 置 `1` 强制下发 `Strict-Transport-Security`（或靠 https 公开 URL 推导） | https 响应无 HSTS（2026-12-13 实测过） |
+| `NAVHUB_HSTS` | 构建 | 生产构建默认下发 `Strict-Transport-Security`（2026-12-18 深测 N1 修订）；置 `1` 强制下发、置 `0` 关闭，显式 http 公开 URL 亦关闭 | http-only 自托管误下发会被浏览器强制升级，须置 `0` |
 | `NAVHUB_CSP` / `NAVHUB_CSP_REPORT_ONLY` | 构建+运行 | CSP 档位：默认 enforce + nonce；report-only 仅观察期/回滚用（见 `CSP-ROLLOUT.md`） | 档位漂移：线上 `script-src 'unsafe-inline'` 无 nonce 即旧档形态 |
 | `NAVHUB_CSP_NONCE` | 构建+运行 | 置 `0` 关闭 nonce 路线（过渡档）；默认开 | 构建/运行不一致时脚本被 CSP 拦截或回落过渡档 |
 | `AUTH_SECRET`（或 `NEXTAUTH_SECRET`） | 运行 | NextAuth 会话密钥，生产必配 | 运行期抛错、登录不可用；轮换只能站长本人做 |

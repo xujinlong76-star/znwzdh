@@ -67,13 +67,13 @@ export function webSiteLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const target = (searchTargetTemplate ?? '').trim()
-  const name = cleanName || '山羊胡'
-  const alternateName = brandAlternateNames(name)
+  const entityName = cleanName || '山羊胡'
+  const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     '@id': `${absUrl(origin, '/')}#website`,
-    name,
+    name: entityName,
     ...(alternateName.length ? { alternateName } : {}),
     url: absUrl(origin, '/'),
     inLanguage: 'zh-CN',
@@ -107,13 +107,13 @@ export function organizationLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const logo = (logoPath ?? '').trim() || '/icons/icon-512.png'
-  const name = cleanName || '山羊胡'
-  const alternateName = brandAlternateNames(name)
+  const entityName = cleanName || '山羊胡'
+  const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     '@id': `${absUrl(origin, '/')}#organization`,
-    name,
+    name: entityName,
     ...(alternateName.length ? { alternateName } : {}),
     url: absUrl(origin, '/'),
     logo: absUrl(origin, logo),

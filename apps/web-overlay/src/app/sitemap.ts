@@ -5,6 +5,7 @@ import { siteOrigin } from '@/lib/seo/origin'
 import { hubGet } from '@/lib/server/hub'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import { failedSitemapSources, siteBatchOutcome } from '@/lib/seo/sitemap-failure'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
 import {
   categoryEntries,
@@ -38,16 +39,15 @@ import {
  *    站点列表的取数 TTL 同样收到 300s，保证「条目」与「计数」同频（仍有
  *    300s 窗口，但已从小时级降到分钟级）。
  *
- * 中枢不可用时只输出已取到的部分，绝不 500：sitemap 是辅助，不该因一次上游
- * 抖动把整站爬虫体验打穿。
- *
- * 4. 例外（2026-11-11）：五路数据源**全部失败**时改为抛错。实测教训：中枢
- *    抖动期生成的「只剩 10 条静态 URL」降级版会被 ISR 缓存 300s，爬虫在窗口
- *    内抓到会以为全站只剩 10 页；而生成抛错时 ISR 继续供上次的好版本并后台
- *    重试，严格优于把降级版钉死。判据必须精确：四路内容数据（站点/标签/
- *    分类/合集）的取数都返回失败信号才抛；任一路拿到数据（哪怕空数组——
- *    首部署空库是合法状态）都照常输出。插件不计入判据（它是附属清单，
- *    且其加载器把失败吞成空数组，无失败信号可读）。
+ * 4. 取数失败即抛错（2026-11-11 全线失败起，2026-12-18 扩到任一路）：
+ *    实测教训：中枢抖动期生成的降级版会被缓存 300s，爬虫在窗口内抓到
+ *    会以为消失的那族页面不存在；而生成抛错时 SWR 继续供上次的好版本并
+ *    后台重试，严格优于把降级版钉死。旧判据只在四路内容数据全部失败时
+ *    抛，任一路单独失败时整族 URL 静默消失（站点路失败还会连带分类计数
+ *    全 0、分类页被门槛过滤，一次失败丢两族）；插件/场景路更无失败信号。
+ *    现判据：六路（站点/标签/分类/合集/场景/插件）任一返回失败信号
+ *    （null）即抛；空数组是合法空数据（首部署空库）照常输出。分页中途
+ *    失败同样判整路失败，不再当正常结束静默截断。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -63,7 +63,8 @@ const MAX_SITE_PAGES = 20
  * 插件列表直连中枢，不再通过公开域名自取 /api/hub/plugins：
  * 自取依赖对外 origin 与 route 转发，且 origin 解析失败时整份 sitemap 直接为空。
  */
-async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
+/** 返回 null 表示取数失败，与「取到空数组」严格区分（文件头第 4 条）。 */
+async function loadPublishedPlugins(): Promise<SitemapPluginRef[] | null> {
   const rows: SitemapPluginRef[] = []
   let fetched = 0
 
@@ -73,7 +74,7 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
       `/api/plugins?limit=${PAGE_SIZE}&offset=${offset}&sort=updated`,
       0,
     )
-    if (!body) break
+    if (!body) return null
 
     const items = Array.isArray(body.items) ? body.items : []
     fetched += items.length
@@ -111,8 +112,8 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
 const SITE_BATCH = 4
 
 /**
- * 返回 null 表示**取数失败**（首page 请求就失败），与「取到空数组」（库里
- * 真没站点）严格区分——sitemap() 靠这个信号判断是否全线失败（文件头第 4 条）。
+ * 返回 null 表示**取数失败**（首page 或分页中途任一页失败），与「取到
+ * 空数组」（库里真没站点）严格区分（文件头第 4 条）。
  */
 async function loadActiveSites(): Promise<SiteRef[] | null> {
   const first = await hubGet<SiteRef[]>(
@@ -136,19 +137,10 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
       ),
     )
 
-    let done = false
-    for (const rows of batch) {
-      if (!rows?.length) {
-        done = true
-        break
-      }
-      out.push(...rows)
-      if (rows.length < SITE_LIMIT) {
-        done = true
-        break
-      }
-    }
-    if (done) break
+    const outcome = siteBatchOutcome(batch, SITE_LIMIT)
+    if (outcome.failed) return null
+    out.push(...outcome.rows)
+    if (outcome.done) break
     offset += SITE_LIMIT * SITE_BATCH
   }
 
@@ -159,7 +151,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
  * 全站 sitemap：静态页 + 站点/标签/分类/合集/场景/插件/作者。
  *
  * 数据来源：六路并行取数（插件、站点、标签、分类、合集、场景）；
- * 四路内容数据全线失败时抛错，保留上次生成的好版本。
+ * 任一路取数失败时抛错，保留上次生成的好版本。
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // origin 在缓存作用域外解析：siteOrigin 的请求头兜底会读 headers()，
@@ -173,17 +165,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
  * Cache Components 形态：整份清单一个 'use cache' 条目，300s 后台刷新
  * （与迁移前 ISR revalidate=300 同频）。内部 hubGet 不再叠 fetch Data Cache
  * （传 0），单层缓存避免双轨不一致；写侧 revalidateTag(HUB_CACHE_TAG) 仍可
- * 主动失效。全线失败时抛错：填充失败不入缓存，旧条目继续供数（文件头第 4 条
- * 的防降级语义在 SWR 下保持）。
+ * 主动失效。任一路失败时抛错：填充失败不入缓存，旧条目继续供数（文件头
+ * 第 4 条的防降级语义在 SWR 下保持）。
  */
 async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
   'use cache'
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
 
-  // 并行取六路数据；任何一路失败都返回 null，由下面的纯函数自然产出空数组。
-  // 场景一路不进下面「全线失败」的判定：场景接口是新增只读面，它的抖动
-  // 不该让整张 sitemap 退回上个版本，老四路的防降级判据保持原样。
+  // 并行取六路数据；任何一路失败都返回 null（空数组是合法空数据）。
   const [plugins, sites, tags, categories, collections, scenePayload] = await Promise.all([
     loadPublishedPlugins(),
     loadActiveSites(),
@@ -193,16 +183,24 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 0),
   ])
 
-  // 四路内容数据全线失败：抛错让 ISR 保留上次的好版本（文件头第 4 条），
-  // 不把「只有静态页」的降级清单缓存下来冒充全站地图。
+  // 任一路取数失败：抛错让 SWR 保留上次的好版本（文件头第 4 条），
+  // 不把缺族的降级清单缓存下来冒充全站地图。
   // 例外：生产构建期预渲染没有「上次的好版本」，抛错会直接杀掉整个
   // build（round19 ISR 抽查实证：CI 自建预览时中枢未就绪）。构建期
   // 先产出静态页清单占位，cacheLife 300s 后运行时后台刷新自愈补全。
-  if (sites === null && tags === null && categories === null && collections === null) {
+  const failed = failedSitemapSources({
+    sites,
+    tags,
+    categories,
+    collections,
+    scenes: scenePayload,
+    plugins,
+  })
+  if (failed.length > 0) {
     if (process.env.NEXT_PHASE === 'phase-production-build') {
       return staticEntries(origin)
     }
-    throw new Error('sitemap: 中枢四路内容数据全部取数失败，保留上次生成的版本')
+    throw new Error(`sitemap: 数据源取数失败（${failed.join(', ')}），保留上次生成的版本`)
   }
 
   return [
@@ -219,7 +217,7 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     ),
     ...collectionEntries(origin, collections ?? []),
     ...sceneEntries(origin, scenePayload?.scenes ?? []),
-    ...pluginSitemapEntries(origin, plugins),
-    ...authorSitemapEntries(origin, plugins),
+    ...pluginSitemapEntries(origin, plugins ?? []),
+    ...authorSitemapEntries(origin, plugins ?? []),
   ]
 }

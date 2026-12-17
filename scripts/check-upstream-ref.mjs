@@ -66,6 +66,29 @@ if (!bad) {
   }
 }
 
+// 生成物确定性守卫：apps/web/UPSTREAM.md 是入库产物（git ls-files 有它），由 vendor-web.mjs
+// 每次 vendor 全量重写。同一 REF 重 vendor 必须逐字节相同（构建可复现红线）——写入内容
+// 不得含运行时钟/随机数。vendor 脚本顶层即执行（download/tar/write 全在顶层），无法安全
+// import 出内容构造函数，故静态核其源码的 UPSTREAM.md 写入块内表达式：
+const vendorFile = join(ROOT, "scripts", "vendor-web.mjs");
+const vendorSrc = existsSync(vendorFile) ? readFileSync(vendorFile, "utf8") : "";
+const upstreamBlock = vendorSrc.match(/writeFileSync\(\s*join\(\s*TARGET\s*,\s*"UPSTREAM\.md"\s*\)\s*,\s*\[([\s\S]*?)\]\s*\.join/);
+if (!upstreamBlock) {
+  console.error("[upstream-ref] vendor-web.mjs 里找不到 apps/web/UPSTREAM.md 的写入块（结构变了？）");
+  bad = true;
+} else {
+  const block = upstreamBlock[1];
+  const NON_DETERMINISTIC = /new Date\(|Date\.now\(|Math\.random\(|performance\.now\(/;
+  const hit = NON_DETERMINISTIC.exec(block);
+  if (hit) {
+    console.error("[upstream-ref] UPSTREAM.md 写入块含非确定源（" + hit[0] + "）：同一 REF 重 vendor 产物会漂移，构建不可复现");
+    bad = true;
+  }
+  if (!/^\s*"- (Vendored at|Upstream commit date): /m.test(block)) {
+    console.error("[upstream-ref] UPSTREAM.md 写入块缺日期行（整块删掉会绕过确定性守卫）");
+    bad = true;
+  }
+}
 // 已 vendor 的情况下校验实际产物未漂移（apps/web 是 gitignore 的生成物，可不存在）
 const vendored = join(ROOT, "apps", "web", "UPSTREAM.md");
 if (existsSync(vendored)) {

@@ -45,6 +45,13 @@ export interface StartingPrice {
   period: "month" | "year" | "one_time";
   /** 年付折月/促销等口径说明，必填以防误读 */
   basis: string;
+  /**
+   * amountMinor 本身是限时/首月活动价（非常规价）时为 true（轮次28）。
+   * 促销价半衰期远短于常规价，stale TTL 收紧为 7 天，过期自动降级
+   * 复核，禁止活动价冒充常规起价撑满 30 天。常规价仅在 basis 提及
+   * 促销的不标。
+   */
+  promo?: boolean;
 }
 
 export interface ToolFactRecord {
@@ -114,6 +121,9 @@ export function validateToolFactRecord(
   return errors;
 }
 
+/** 促销起步价 TTL（天）：活动价随时结束，7 天即降级复核。 */
+export const PROMO_PRICE_TTL_DAYS = 7;
+
 /** 过期判定：verified 且超过 TTL 即 stale（展示降级、不命中肯定筛选）。 */
 export function isToolFactStale(
   field: string,
@@ -121,7 +131,12 @@ export function isToolFactStale(
   now: Date = new Date(),
 ): boolean {
   if (fact.status !== "verified" || !fact.verifiedAt) return false;
-  const ttl = TOOL_FACT_TTL_DAYS[field] ?? 30;
+  const isPromoPrice =
+    field === "startingPrice" &&
+    typeof fact.value === "object" &&
+    fact.value !== null &&
+    (fact.value as StartingPrice).promo === true;
+  const ttl = isPromoPrice ? PROMO_PRICE_TTL_DAYS : (TOOL_FACT_TTL_DAYS[field] ?? 30);
   const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00Z`).getTime();
   return ageMs > ttl * 24 * 60 * 60 * 1000;
 }
@@ -161,7 +176,7 @@ export function matchesToolFactFilter(
 const pending = <T>(note: string): ToolFact<T> => ({ value: null, status: "pending", note });
 
 /**
- * 首批种子+轮次10/11/16扩容共 21 条（2026-12-16 官网核验，来源见各字段
+ * 首批种子+轮次10/11/16/18扩容共 27 条（2026-12-16 官网核验，来源见各字段
  * sourceUrl；完整 30 工具核验记录在 maintenance/strategy-dev-line2-verify-{a,b,c}-20261216.md，
  * 其余 17 个待逐批入表，冲突字段降 pending，不在此冒充已入表）。
  * 地区可用官网未点名，一律 pending。
@@ -278,7 +293,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     name: "Vidu",
     pricingModel: { value: "订阅+积分：免费版/标准版/专业版/旗舰版，积分仅付费用户可购、不可兑换会员/转赠/提现", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "证据为 vidu.com 定价页；vidu.cn 国内站口径未核，不混用" },
     freeQuota: { value: "免费版 $0/月：Q4 模型 540P 消耗 2 积分/秒、免费创建 10 个主体；登录赠送积分数额官网未明示", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    startingPrice: { value: { amountMinor: 825, currency: "USD", period: "month", basis: "标准版限时活动价 $8.25/月（划线 $10）、按年支付 $99、800 积分/月；下单前以结算页为准" }, status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 825, currency: "USD", period: "month", basis: "标准版限时活动价 $8.25/月（划线 $10）、按年支付 $99、800 积分/月；下单前以结算页为准", promo: true }, status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("官网未声明可用地区清单，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "定价页付费档权益列「生成内容可商用」；免费版是否含商用官网未明示。据官网、以原文为准" },
     chineseSupport: { value: "官网有 /zh/ 中文定价页", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
@@ -300,7 +315,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     name: "即梦AI",
     pricingModel: { value: "会员订阅+积分：基础会员含每月 725 积分（活动页口径）", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/jimeng-monthly-membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     freeQuota: { value: "提供免费试用积分，具体数量因账号和地区而异（官网 FAQ）；新客任务最高 235 积分为 14 天活动口径，非长期额度", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16" },
-    startingPrice: { value: { amountMinor: 3300, currency: "CNY", period: "month", basis: "基础会员连续包月首月活动价 ¥33（低至4.8折、可随时取消）；续费价活动页未完整呈现，下单前以结算页为准" }, status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/jimeng-monthly-membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 3300, currency: "CNY", period: "month", basis: "基础会员连续包月首月活动价 ¥33（低至4.8折、可随时取消）；续费价活动页未完整呈现，下单前以结算页为准", promo: true }, status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/jimeng-monthly-membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: pending("仅见积分数量因地区而异，未见可用地区清单，不推断"),
     commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16", note: "官网 FAQ：遵守服务协议及适用规则前提下可用于商品展示、品牌广告和商业内容创作；参考图片/音乐/肖像/商标等素材须自有权利或取得授权。据官网、以原文为准" },
     chineseSupport: { value: "官网中文产品页，含中文提示词示例", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16" },

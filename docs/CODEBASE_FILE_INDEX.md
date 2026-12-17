@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T14:33:24.931Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -1947,7 +1947,7 @@
 | `apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx` | 942 |
 | `apps/web-overlay/src/app/collections/[slug]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/collections/[slug]/opengraph-image.tsx` | 70 |
-| `apps/web-overlay/src/app/collections/[slug]/page.tsx` | 156 |
+| `apps/web-overlay/src/app/collections/[slug]/page.tsx` | 159 |
 | `apps/web-overlay/src/app/collections/error.tsx` | 18 |
 | `apps/web-overlay/src/app/collections/layout.tsx` | 46 |
 | `apps/web-overlay/src/app/collections/page.tsx` | 48 |
@@ -1996,12 +1996,12 @@
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-tab-panels.tsx` | 724 |
 | `apps/web-overlay/src/app/marketplace/[slug]/layout.tsx` | 74 |
 | `apps/web-overlay/src/app/marketplace/[slug]/opengraph-image.tsx` | 87 |
-| `apps/web-overlay/src/app/marketplace/[slug]/page.tsx` | 128 |
+| `apps/web-overlay/src/app/marketplace/[slug]/page.tsx` | 132 |
 | `apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx` | 1123 |
 | `apps/web-overlay/src/app/marketplace/[slug]/preview/page.tsx` | 72 |
 | `apps/web-overlay/src/app/marketplace/author/[key]/author-plugins-view.tsx` | 494 |
 | `apps/web-overlay/src/app/marketplace/author/[key]/layout.tsx` | 45 |
-| `apps/web-overlay/src/app/marketplace/author/[key]/page.tsx` | 106 |
+| `apps/web-overlay/src/app/marketplace/author/[key]/page.tsx` | 109 |
 | `apps/web-overlay/src/app/marketplace/categories/loading.tsx` | 12 |
 | `apps/web-overlay/src/app/marketplace/categories/page.tsx` | 194 |
 | `apps/web-overlay/src/app/marketplace/error.tsx` | 19 |
@@ -2064,14 +2064,14 @@
 | `apps/web-overlay/src/app/privacy/page.tsx` | 73 |
 | `apps/web-overlay/src/app/providers.tsx` | 61 |
 | `apps/web-overlay/src/app/pub/[slug]/error.tsx` | 17 |
-| `apps/web-overlay/src/app/pub/[slug]/page.tsx` | 216 |
+| `apps/web-overlay/src/app/pub/[slug]/page.tsx` | 219 |
 | `apps/web-overlay/src/app/pub/[slug]/public-page-copy-link.tsx` | 33 |
 | `apps/web-overlay/src/app/pub/compare/[slug]/error.tsx` | 17 |
-| `apps/web-overlay/src/app/pub/compare/[slug]/page.tsx` | 241 |
+| `apps/web-overlay/src/app/pub/compare/[slug]/page.tsx` | 244 |
 | `apps/web-overlay/src/app/robots.ts` | 46 |
 | `apps/web-overlay/src/app/s/[code]/route.ts` | 46 |
 | `apps/web-overlay/src/app/scenes/[id]/opengraph-image.tsx` | 48 |
-| `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 337 |
+| `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 340 |
 | `apps/web-overlay/src/app/scenes/error.tsx` | 18 |
 | `apps/web-overlay/src/app/scenes/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/scenes/page.tsx` | 126 |
@@ -4283,7 +4283,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1748 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |

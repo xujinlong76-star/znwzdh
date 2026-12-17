@@ -80,9 +80,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (probe.status === 'miss') notFound()
   const canonical = `/collections/${encodeURIComponent(safeSlug)}`
   if (probe.status === 'failed') {
-    // 降级：不编造合集名，用通用标题（与改版前一致）
+    // 降级：不编造合集名，用通用标题（与改版前一致）。noindex,follow 同
+    // site/[id] 先例：降级壳会被当正常 ISR 快照缓存，通用标题空页不得收录，
+    // 一个 revalidate 周期后正常快照覆盖回来，noindex 一起消失。
     return {
       title: '合集详情',
+      robots: { index: false, follow: true },
       description: '该合集收录的站点',
       alternates: { canonical },
       ...(await pageShareMetadata({

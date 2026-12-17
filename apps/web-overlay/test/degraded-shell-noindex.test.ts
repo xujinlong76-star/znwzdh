@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+/**
+ * 降级壳 noindex 守卫（#844 战略轮次39）。
+ *
+ * site/[id] 已实测：中枢抖动时降级壳会被当作正常 ISR 快照落盘
+ * （一轮审计 997 个详情页有 551 个是降级壳），带全站共用通用标题、
+ * 正文靠客户端补，爬虫拿到的是可索引空页。解法是给坏快照盖章
+ * noindex,follow：不收录、仍顺内链走，正常快照覆盖回来后标记消失。
+ *
+ * 六类详情页（collections/pub/pub-compare/marketplace/author/scenes）
+ * 与 site 页同一 ISR 机制、同一三态 probe，降级分支此前漏盖章。
+ * 这是「读源码才能发现」的静默回归：metadata 少一行 robots 运行时
+ * 不报错，所以在这里逐页锁住。正常分支不得被误伤为 noindex——
+ * scenes 的 generated 分支除外（用户生成清单本就不收录）。
+ */
+const PAGES: Array<{ route: string; path: string; degradedTitle: string }> = [
+  { route: '/collections/[slug]', path: '../src/app/collections/[slug]/page.tsx', degradedTitle: '合集详情' },
+  { route: '/pub/[slug]', path: '../src/app/pub/[slug]/page.tsx', degradedTitle: '公开导航页' },
+  { route: '/pub/compare/[slug]', path: '../src/app/pub/compare/[slug]/page.tsx', degradedTitle: '对照表分享' },
+  { route: '/marketplace/[slug]', path: '../src/app/marketplace/[slug]/page.tsx', degradedTitle: '插件详情与安装' },
+  { route: '/marketplace/author/[key]', path: '../src/app/marketplace/author/[key]/page.tsx', degradedTitle: '作者主页与插件作品' },
+  { route: '/scenes/[id]', path: '../src/app/scenes/[id]/page.tsx', degradedTitle: '场景包详情' },
+]
+
+describe('降级壳 noindex,follow（六类详情页）', () => {
+  const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
+
+  for (const { route, path, degradedTitle } of PAGES) {
+    it(`${route} 降级分支带 noindex,follow`, () => {
+      const page = read(path)
+      const titleAt = page.indexOf(`title: '${degradedTitle}'`)
+      expect(titleAt, `${route} 应有降级通用标题`).toBeGreaterThan(-1)
+      // 降级 return 块内（标题后 600 字符内）必须盖章
+      const block = page.slice(titleAt, titleAt + 600)
+      expect(block).toMatch(/robots:\s*\{\s*index:\s*false,\s*follow:\s*true\s*\}/)
+    })
+  }
+
+  it('site/[id] 先例仍在（守卫锚点）', () => {
+    const page = read('../src/app/site/[id]/page.tsx')
+    expect(page).toContain("robots: 'noindex, follow'")
+  })
+})

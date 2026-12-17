@@ -564,3 +564,22 @@ describe("连接前置条件", () => {
     }
   });
 });
+
+describe.skipIf(!ctx)("跨方言：布尔列字面量（enabled/featured）PG 不报错", () => {
+  it("screenshotStats / listScreenshotDueSites / reviveSitesFromSnapshot 在 PG 可跑", async () => {
+    const stats = await ctx!.repo.screenshotStats();
+    expect(typeof stats.activeSites).toBe("number");
+    const due = await ctx!.repo.listScreenshotDueSites({ limit: 5 });
+    expect(Array.isArray(due)).toBe(true);
+    // 软删后快照复活：featured = FALSE 字面量路径
+    const catId = "pg-bool-cat";
+    await ctx!.repo.createCategory({ id: catId, title: "PG 布尔类目" }).catch(() => undefined);
+    const site = await ctx!.repo.createSite({ url: "https://bool.example.com/pg", title: "布尔站", categoryId: catId });
+    await ctx!.db.pg!.query("UPDATE sites SET deleted_at = $1 WHERE id = $2", [Date.now(), site.id]);
+    const revived = await ctx!.repo.reviveSitesFromSnapshot([{
+      id: site.id, url: "https://bool.example.com/pg", title: "布尔站",
+      description: null, categoryId: catId, iconKey: null, enabled: true, sort: 0,
+    }]);
+    expect(revived).toBe(1);
+  });
+});

@@ -597,6 +597,7 @@ export function SiteCardBody({
       >
         <Link
           href={siteDetailHref}
+          prefetch={false}
           tabIndex={-1}
           onClick={handleDetailClick}
           aria-label={`查看站点详情：${item.title}`}
@@ -1126,6 +1127,7 @@ export function SiteCardBody({
                   <Link
                     key={tag}
                     href={'/tags/' + encodeURIComponent(tagSlug(tag))}
+                    prefetch={false}
                     onClick={handleTagClick}
                     tabIndex={-1}
                     data-card-action
@@ -1483,6 +1485,7 @@ export function SiteCardBody({
                       <Link
                         key={tag}
                         href={'/tags/' + encodeURIComponent(tagSlug(tag))}
+                        prefetch={false}
                         onClick={handleTagClick}
                         tabIndex={-1}
                         draggable={false}

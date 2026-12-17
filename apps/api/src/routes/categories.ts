@@ -92,10 +92,38 @@ export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * （5 页 × 1000 条）在前端 JS 里累加，超过 5000 站点静默少算，
    * 而达标判定（进不进导航/站点地图）正是用这个数。
    */
+  // 进程内短 TTL 缓存 + 并发去重（30s）：高频 SSR/分类页并发请求时避免反复全表 GROUP BY；
+  // 测试环境自动绕过，确保单测写入类目/站点后立即可见。
+  const COUNTS_CACHE_TTL_MS = 30_000;
+  let countsCache: { at: number; data: { counts: Awaited<ReturnType<typeof ctx.repo.categorySiteCounts>> } } | null = null;
+  let countsInflight: Promise<{ counts: Awaited<ReturnType<typeof ctx.repo.categorySiteCounts>> }> | null = null;
+
   app.get(
     "/api/categories/counts",
     { config: { scope: "public", cache: { maxAge: 60, sharedMaxAge: 60, staleWhileRevalidate: 30, etag: true } } },
-    async () => ({ counts: await ctx.repo.categorySiteCounts() })
+    async () => {
+      if (process.env.NODE_ENV === "test") {
+        return { counts: await ctx.repo.categorySiteCounts() };
+      }
+      const now = Date.now();
+      if (countsCache && now - countsCache.at < COUNTS_CACHE_TTL_MS) {
+        return countsCache.data;
+      }
+      if (countsInflight) {
+        return countsInflight;
+      }
+      countsInflight = ctx.repo
+        .categorySiteCounts()
+        .then((counts) => {
+          const data = { counts };
+          countsCache = { at: Date.now(), data };
+          return data;
+        })
+        .finally(() => {
+          countsInflight = null;
+        });
+      return countsInflight;
+    }
   );
 
   /**

@@ -233,6 +233,7 @@ export function SiteScreenshot({
               src={pendingCandidate}
               alt={`${title} 界面截图`}
               crossOrigin="anonymous"
+              referrerPolicy="no-referrer"
               onLoad={handleAutoImageLoad}
               onError={handleAutoImageError}
               loading="eager"

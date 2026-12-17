@@ -113,11 +113,54 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
    * 本端点不写事件，不存在「自己灌榜」回路。读失败降级为空数组 + 降级计数，
    * 不 5xx（chips 是附加信息，缺了比整页报错好；与 runSearch 建议读侧同哲学）。
    */
-  app.get("/api/search/hotwords", { config: { rateLimit: { max: 120, timeWindow: "1 minute" }, cache: { maxAge: 60, etag: true } } }, async () => {
-    const [topRead, zeroRead] = await Promise.allSettled([
-      ctx.repo.suggestableTopQueries(180, 30),
+  // 进程内短 TTL 缓存 + 并发去重（60s）：/api/search/hotwords 与零结果建议每次都扫 180 天 events，
+  // 生产环境缓存快照避免高频请求反复全表聚合引发 SQLite 磁盘 I/O 抖动；测试与同步写模式绕过。
+  const SUGGEST_CACHE_TTL_MS = 60_000;
+  type SuggestTop = Awaited<ReturnType<typeof ctx.repo.suggestableTopQueries>>;
+  type SuggestZero = Awaited<ReturnType<typeof ctx.repo.zeroResultQueries>>;
+  let suggestCache: { at: number; top: SuggestTop; zero: SuggestZero } | null = null;
+  let suggestInflight: Promise<{ topRead: PromiseSettledResult<SuggestTop>; zeroRead: PromiseSettledResult<SuggestZero> }> | null = null;
+
+  async function readSuggestLists(before?: number): Promise<{
+    topRead: PromiseSettledResult<SuggestTop>;
+    zeroRead: PromiseSettledResult<SuggestZero>;
+  }> {
+    const bypass = process.env.NODE_ENV === "test" || process.env.NAVHUB_SYNC_SEARCH_WRITES === "1";
+    if (!bypass) {
+      const now = Date.now();
+      if (
+        suggestCache &&
+        now - suggestCache.at < SUGGEST_CACHE_TTL_MS &&
+        (before === undefined || suggestCache.at < before)
+      ) {
+        return {
+          topRead: { status: "fulfilled", value: suggestCache.top },
+          zeroRead: { status: "fulfilled", value: suggestCache.zero },
+        };
+      }
+      if (suggestInflight) {
+        return suggestInflight;
+      }
+    }
+    const reqAt = Date.now();
+    const run = Promise.allSettled([
+      ctx.repo.suggestableTopQueries(180, 30, before !== undefined ? { before } : {}),
       ctx.repo.zeroResultQueries(180, 30),
-    ]);
+    ]).then(([topRead, zeroRead]) => {
+      if (!bypass && topRead.status === "fulfilled" && zeroRead.status === "fulfilled") {
+        suggestCache = { at: reqAt, top: topRead.value, zero: zeroRead.value };
+      }
+      return { topRead, zeroRead };
+    });
+    if (bypass) return run;
+    suggestInflight = run.finally(() => {
+      suggestInflight = null;
+    });
+    return suggestInflight;
+  }
+
+  app.get("/api/search/hotwords", { config: { rateLimit: { max: 120, timeWindow: "1 minute" }, cache: { maxAge: 60, etag: true } } }, async () => {
+    const { topRead, zeroRead } = await readSuggestLists();
     const degraded = topRead.status === "rejected" || zeroRead.status === "rejected";
     if (degraded) {
       recordSearchSuggestionsDegraded();
@@ -321,10 +364,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         // 建议是附加信息：任一读失败都不该连坐已经算出的 hits（此前 Promise.all
         // 会把一次「无结果」变成 500）。两读各自降级为空，并用独立 counter 留痕——
         // 与写入失败分开，否则「没写进去」和「没读出来」在运维面上同形。
-        const [topRead, zeroRead] = await Promise.allSettled([
-          ctx.repo.suggestableTopQueries(180, 30, { before: snapshotAt }),
-          ctx.repo.zeroResultQueries(180, 30),
-        ]);
+        const { topRead, zeroRead } = await readSuggestLists(snapshotAt);
         suggestionsDegraded = topRead.status === "rejected" || zeroRead.status === "rejected";
         if (suggestionsDegraded) recordSearchSuggestionsDegraded();
         const top = topRead.status === "fulfilled" ? topRead.value : [];

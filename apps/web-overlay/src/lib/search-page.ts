@@ -190,6 +190,7 @@ export function searchApiPath(
   tag?: string | null,
   opts: {
     status?: 'active' | 'broken'
+    mode?: 'hybrid' | 'keyword' | 'semantic'
     category?: string | null
     facets?: Record<string, string[] | undefined>
     /** 不自动纠正（nocorrect=1）：「搜原来的」回退透传给中枢 */
@@ -204,6 +205,7 @@ export function searchApiPath(
     limit: String(SEARCH_PAGE_SIZE),
     offset: String((normalizeSearchPage(String(page)) - 1) * SEARCH_PAGE_SIZE),
   })
+  if (opts.mode) params.set('mode', opts.mode)
   if (opts.nocorrect) params.set('nocorrect', '1')
   if (opts.record === false) params.set('record', '0')
   const normalizedTag = normalizeSearchTag(tag ?? undefined)

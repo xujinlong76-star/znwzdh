@@ -95,7 +95,7 @@ export async function loadSearchPage(
       : Promise.resolve(null),
     q && page === 1
       ? hubGet<HubSearchResult>(
-          searchApiPath(q, page, tag, { status: 'broken', category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect, record: false }),
+          searchApiPath(q, page, tag, { status: 'broken', mode: 'keyword', category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect, record: false }),
           0,
           3000,
         )

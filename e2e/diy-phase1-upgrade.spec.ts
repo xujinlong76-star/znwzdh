@@ -162,6 +162,11 @@ function containerCard(page: Page, containerId: string, cardId: string): Locator
 interface ContainerSnapshot {
   sourceIds: string[]
   targetIds: string[]
+  // 全量成员数（网格 data-reveal-total）：DOM 里只有预览窗口
+  // （列数×2，1440 宽为 8 张），移走一张会有下一张补位进窗口、
+  // 目标窗口末卡被挤出，窗口计数恒为 8，源 -1/目标 +1 必须按全量验。
+  sourceTotal: number | null
+  targetTotal: number | null
   toastTexts: string[]
   announcement: string | null
   overlayText: string | null
@@ -207,9 +212,20 @@ async function snapshotContainers(
       const selectionVisible = Array.from(document.querySelectorAll('button')).some((b) =>
         (b.textContent || '').includes('取消全选'),
       )
+      const totalOf = (container: string) => {
+        const card = document.querySelector(
+          `[data-diy-container="${CSS.escape(container)}"][data-diy-draggable]`,
+        )
+        const grid = card?.closest('[data-nav-grid]')
+        const total = grid?.getAttribute('data-reveal-total')
+        const parsed = total === null || total === undefined ? Number.NaN : Number(total)
+        return Number.isFinite(parsed) ? parsed : null
+      }
       return {
         sourceIds: idsOf(srcContainer),
         targetIds: idsOf(tgtContainer),
+        sourceTotal: totalOf(srcContainer),
+        targetTotal: totalOf(tgtContainer),
         toastTexts,
         announcement,
         overlayText,
@@ -643,6 +659,14 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     expect(sourceCountBefore).toBeLessThanOrEqual(40)
     expect(targetCountBefore).toBeGreaterThanOrEqual(3)
     expect(targetCountBefore).toBeLessThanOrEqual(40)
+    // 全量成员数（data-reveal-total）才是源 -1/目标 +1 的计数口径；
+    // 窗口计数移卡后补位恒定（CI 实证 8→8），拿它断言必假红。
+    const sourceTotalBefore = before.sourceTotal
+    const targetTotalBefore = before.targetTotal
+    expect(sourceTotalBefore, '源容器网格缺 data-reveal-total 全量计数').not.toBeNull()
+    expect(targetTotalBefore, '目标容器网格缺 data-reveal-total 全量计数').not.toBeNull()
+    expect(sourceTotalBefore!).toBeGreaterThanOrEqual(sourceCountBefore)
+    expect(targetTotalBefore!).toBeGreaterThanOrEqual(targetCountBefore)
 
     // 目标卡固定为目标容器首卡：与源组相邻、纵向距离最小——取第二张时
     // 双卡距离可超视口安全带（900-240），对齐轮询恒不收敛
@@ -699,7 +723,7 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     const movedId = pick.movedId!
     const sourceCard = containerCard(page, sourceContainerId, movedId)
     console.log(
-      `[diy-cross-category] selected sourceContainer=${sourceContainerId} targetContainer=${targetContainerId} movedId=${movedId} targetId=${targetId} sourceCount=${sourceCountBefore} targetCount=${targetCountBefore}`,
+      `[diy-cross-category] selected sourceContainer=${sourceContainerId} targetContainer=${targetContainerId} movedId=${movedId} targetId=${targetId} sourceCount=${sourceCountBefore}/${sourceTotalBefore} targetCount=${targetCountBefore}/${targetTotalBefore}`,
     )
 
     // 有界重拖上限 3（旧 8 轮逐轮换卡只看源组移除，失败原因全被
@@ -728,6 +752,8 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       targetIndexAfter: number | null
       sourceCountAfter: number | null
       targetCountAfter: number | null
+      sourceTotalAfter: number | null
+      targetTotalAfter: number | null
       selectionVisible: boolean | null
     }
     const diagnostics: AttemptDiag[] = []
@@ -754,6 +780,8 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
         targetIndexAfter: null,
         sourceCountAfter: null,
         targetCountAfter: null,
+        sourceTotalAfter: null,
+        targetTotalAfter: null,
         selectionVisible: null,
         ...partial,
       }
@@ -771,6 +799,8 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       targetIndexAfter: snap.targetIds.includes(movedId) ? snap.targetIds.indexOf(movedId) : null,
       sourceCountAfter: snap.sourceIds.length,
       targetCountAfter: snap.targetIds.length,
+      sourceTotalAfter: snap.sourceTotal,
+      targetTotalAfter: snap.targetTotal,
       selectionVisible: snap.selectionVisible,
     })
     let moved = false
@@ -879,9 +909,11 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
     expect(after.sourceIds).not.toContain(movedId)
     expect(after.targetIds).toContain(movedId)
     expect(after.targetIds.indexOf(movedId)).toBeLessThanOrEqual(2)
-    // 计数断言（根因④：旧例只断言 >0，源 -1/目标 +1 从未验过）
-    expect(after.sourceIds.length).toBe(sourceCountBefore - 1)
-    expect(after.targetIds.length).toBe(targetCountBefore + 1)
+    // 计数断言（根因④：旧例只断言 >0，源 -1/目标 +1 从未验过）。
+    // 按全量成员数验：窗口计数移卡后补位/挤出恒为 8（CI 实证），
+    // 全量 data-reveal-total 才随成员增减。
+    expect(after.sourceTotal).toBe(sourceTotalBefore! - 1)
+    expect(after.targetTotal).toBe(targetTotalBefore! + 1)
     expect(
       await containerCard(page, targetContainerId, movedId).getAttribute('data-diy-container'),
     ).toBe(targetContainerId)
@@ -926,15 +958,16 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
             sourceContains: snap.sourceIds.includes(movedId),
             targetContains: snap.targetIds.includes(movedId),
             targetIndex: snap.targetIds.includes(movedId) ? snap.targetIds.indexOf(movedId) : null,
-            sourceCount: snap.sourceIds.length,
-            targetCount: snap.targetIds.length,
+            // 全量口径与拖后断言一致（窗口计数 reload 后同样补位恒定）
+            sourceCount: snap.sourceTotal ?? -1,
+            targetCount: snap.targetTotal ?? -1,
           }
           const ok =
             !lastReloadState.sourceContains &&
             lastReloadState.targetContains &&
             (lastReloadState.targetIndex ?? Number.POSITIVE_INFINITY) <= 2 &&
-            lastReloadState.sourceCount === sourceCountBefore - 1 &&
-            lastReloadState.targetCount === targetCountBefore + 1
+            lastReloadState.sourceCount === sourceTotalBefore! - 1 &&
+            lastReloadState.targetCount === targetTotalBefore! + 1
           if (!ok) await scrollRevealAll(page).catch(() => {})
           return ok
         },
@@ -945,10 +978,10 @@ test.describe('DIY 排版工坊 Phase 1 端到端验收', () => {
       .catch(() => false)
     expect(
       reloadedOk,
-      `刷新后被拖卡位置/计数不符，末次采样=${JSON.stringify(lastReloadState)}，期望 sourceCount=${sourceCountBefore - 1} targetCount=${targetCountBefore + 1} targetIndex<=2，逐轮诊断=${JSON.stringify(diagnostics)}`,
+      `刷新后被拖卡位置/计数不符，末次采样=${JSON.stringify(lastReloadState)}，期望 sourceTotal=${sourceTotalBefore! - 1} targetTotal=${targetTotalBefore! + 1} targetIndex<=2，逐轮诊断=${JSON.stringify(diagnostics)}`,
     ).toBe(true)
     console.log(
-      `[diy-cross-category] verified movedId=${movedId} targetIndex=${after.targetIds.indexOf(movedId)} source ${sourceCountBefore}->${after.sourceIds.length} target ${targetCountBefore}->${after.targetIds.length} reload=${JSON.stringify(lastReloadState)}`,
+      `[diy-cross-category] verified movedId=${movedId} targetIndex=${after.targetIds.indexOf(movedId)} sourceTotal ${sourceTotalBefore}->${after.sourceTotal} targetTotal ${targetTotalBefore}->${after.targetTotal} reload=${JSON.stringify(lastReloadState)}`,
     )
   })
 

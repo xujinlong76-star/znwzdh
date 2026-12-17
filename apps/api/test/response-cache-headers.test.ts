@@ -259,3 +259,40 @@ describe("字母标 favicon 的缓存策略", () => {
     expect(renamed.body).not.toContain("阿");
   });
 });
+
+/**
+ * /api/taxonomy/tags/stats 是公开只读聚合端点（scope: "public"），每次调用都要
+ * 全量 listTagsWithCounts 算长尾分布；此前没有声明 cache，钩子对未声明 GET 一律
+ * 改写 no-store，同一份统计结果每次重算。补 60s + ETag（与同域 categories 档对齐，
+ * 统计随标签治理低频变化，60s 足够短不产生陈旧决策）。
+ *
+ * 非空性：删掉 route config 的 cache 声明 → 本组立刻拿到 no-store 失败；
+ * maxAge 改 300 → 断言 `private, max-age=60` 失败。
+ */
+describe("标签长尾统计端点的缓存策略", () => {
+  it("GET /api/taxonomy/tags/stats 带 max-age=60 与 ETag，条件请求命中 304", async () => {
+    const first = await app.inject({ method: "GET", url: "/api/taxonomy/tags/stats" });
+    expect(first.statusCode).toBe(200);
+    expect(first.headers["cache-control"]).toBe("private, max-age=60");
+    const etag = first.headers["etag"];
+    expect(typeof etag).toBe("string");
+
+    const again = await app.inject({
+      method: "GET",
+      url: "/api/taxonomy/tags/stats",
+      headers: { "if-none-match": String(etag) },
+    });
+    expect(again.statusCode).toBe(304);
+    expect(again.body).toBe("");
+  });
+
+  it("响应体仍是公开统计字段（total/usedByOne/usedByLteTwo/usedByGteFive）", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/taxonomy/tags/stats" });
+    expect(res.statusCode).toBe(200);
+    const body = res.json() as Record<string, unknown>;
+    expect(typeof body.total).toBe("number");
+    expect(typeof body.usedByOne).toBe("number");
+    expect(typeof body.usedByLteTwo).toBe("number");
+    expect(typeof body.usedByGteFive).toBe("number");
+  });
+});

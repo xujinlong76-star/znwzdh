@@ -105,6 +105,19 @@ describe("tool-facts 过期与等级", () => {
 });
 
 describe("tool-facts 肯定筛选（未知不命中）", () => {
+  it("轮次28：促销起步价 7 天 TTL，常规价仍 30 天", () => {
+    const promo = CURATED_TOOL_FACTS.filter((r) => r.startingPrice.value?.promo);
+    expect(promo.map((r) => r.key).sort()).toEqual(["jimeng.jianying.com", "vidu.com"]);
+    for (const r of promo) {
+      // 核验 2026-12-16：6 天后未过期，8 天后 stale（常规价此时仍新鲜）
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-22T00:00:00Z"))).toBe(false);
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-24T00:00:00Z"))).toBe(true);
+    }
+    const regular = CURATED_TOOL_FACTS.find((r) => r.key === "opus.pro")!;
+    expect(regular.startingPrice.value?.promo).toBeUndefined();
+    expect(isToolFactStale("startingPrice", regular.startingPrice, new Date("2026-12-24T00:00:00Z"))).toBe(false);
+  });
+
   it("verified 且未过期才命中；pending/stale 不命中", () => {
     const opus = findCuratedToolFacts("opus.pro")!;
     expect(matchesToolFactFilter(opus, "commercialUse", "paid_only", NOW)).toBe(true);

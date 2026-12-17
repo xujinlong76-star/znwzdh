@@ -4599,7 +4599,7 @@
 | `packages/core/src/mcp-schemas.ts` | 956 |
 | `packages/core/src/modular.ts` | 962 |
 | `packages/core/src/p2p-mesh-sync.ts` | 353 |
-| `packages/core/src/password.ts` | 213 |
+| `packages/core/src/password.ts` | 230 |
 | `packages/core/src/pinyin-syllables.ts` | 77 |
 | `packages/core/src/pinyin.ts` | 44 |
 | `packages/core/src/plugin-manifest.ts` | 1481 |
@@ -4717,7 +4717,7 @@
 | `packages/core/test/nextgen-5.test.ts` | 306 |
 | `packages/core/test/p2p-mesh-sync-extra.test.ts` | 171 |
 | `packages/core/test/p2p-mesh-sync.test.ts` | 148 |
-| `packages/core/test/password.test.ts` | 141 |
+| `packages/core/test/password.test.ts` | 169 |
 | `packages/core/test/pinyin.test.ts` | 48 |
 | `packages/core/test/plugin-manifest.test.ts` | 602 |
 | `packages/core/test/popularity-ranking.test.ts` | 215 |

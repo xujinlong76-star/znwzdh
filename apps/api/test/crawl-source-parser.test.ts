@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRobotsAllowed, parseFeedItems, parsePageItem, parseSitemapItems } from "../src/crawl-source-parser.ts";
+import { isRobotsAllowed, parseFeedItems, parsePageItem, parseSitemapItems, robotsPatternMatches } from "../src/crawl-source-parser.ts";
 
 describe("采集来源解析器", () => {
   it("Sitemap 仅提取安全 HTTP(S) loc 并执行数量上限", () => {
@@ -45,5 +45,29 @@ describe("robots.txt 抓取规则", () => {
     expect(isRobotsAllowed(robots, "https://example.com/allowed")).toBe(true);
     expect(isRobotsAllowed(robots, "https://example.com/blocked/a")).toBe(false);
     expect(isRobotsAllowed(robots, "javascript:alert(1)")).toBe(false);
+  });
+});
+
+
+describe("robots 通配匹配（线性，无正则回溯）", () => {
+  it("多星恶意规则对长路径快速返回", () => {
+    const robots = "User-agent: *\\nDisallow: /" + "a*".repeat(18) + "b\\n";
+    const started = Date.now();
+    expect(isRobotsAllowed(robots, "https://example.com/" + "a".repeat(60))).toBe(true);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+  it("通配、锚定、前缀和字面元字符语义", () => {
+    expect(robotsPatternMatches("/private/*", "/private/a/b", false)).toBe(true);
+    expect(robotsPatternMatches("/*.pdf", "/files/report.pdf", true)).toBe(true);
+    expect(robotsPatternMatches("/*.pdf", "/files/report.pdf?x=1", true)).toBe(false);
+    expect(robotsPatternMatches("/exact", "/exact", true)).toBe(true);
+    expect(robotsPatternMatches("/exact", "/exact/more", true)).toBe(false);
+    expect(robotsPatternMatches("/exact", "/exact/more", false)).toBe(true);
+    expect(robotsPatternMatches("/a*b*c", "/axxbyyc", true)).toBe(true);
+    expect(robotsPatternMatches("/a*b*c", "/axxbyy", true)).toBe(false);
+    expect(robotsPatternMatches("/a*", "/anything", true)).toBe(true);
+    expect(robotsPatternMatches("*", "/anything", false)).toBe(true);
+    expect(robotsPatternMatches("/a.c", "/abc", false)).toBe(false);
+    expect(robotsPatternMatches("/a.c", "/a.c/d", false)).toBe(true);
   });
 });

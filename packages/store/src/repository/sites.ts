@@ -1293,7 +1293,7 @@ export async function reviveSitesFromSnapshot(repo: Repository, rows: SnapshotSi
     const index = buildIndexFields({ title: row.title, description: row.description, url: row.url, tags: [] });
     await repo.run(
       `UPDATE sites SET url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = NULL,
-         icon_key = ?, status = 'active', enabled = ?, sort = ?, featured = 0, source = 'navsphere',
+         icon_key = ?, status = 'active', enabled = ?, sort = ?, featured = ${repo.db.dialect === "pg" ? "FALSE" : "0"}, source = 'navsphere',
          fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, metadata = NULL, deleted_at = NULL, updated_at = ?
        WHERE id = ? AND deleted_at IS NOT NULL`,
       [

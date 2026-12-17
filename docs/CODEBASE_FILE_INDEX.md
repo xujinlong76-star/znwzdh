@@ -143,7 +143,7 @@
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 393 |
-| `apps/api/src/crawl-source-parser.ts` | 121 |
+| `apps/api/src/crawl-source-parser.ts` | 137 |
 | `apps/api/src/crawl/crawl-parse.ts` | 230 |
 | `apps/api/src/crawl/crawl-rate-limit.ts` | 65 |
 | `apps/api/src/crawl/robots-rules.ts` | 254 |
@@ -451,7 +451,7 @@
 | `apps/api/test/crawl-p12b.test.ts` | 294 |
 | `apps/api/test/crawl-parse.test.ts` | 138 |
 | `apps/api/test/crawl-robots.test.ts` | 114 |
-| `apps/api/test/crawl-source-parser.test.ts` | 49 |
+| `apps/api/test/crawl-source-parser.test.ts` | 73 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
 | `apps/api/test/crawl-sources-worker.test.ts` | 188 |
 | `apps/api/test/crawl-url-queue.test.ts` | 198 |
@@ -4994,7 +4994,7 @@
 | `packages/store/test/notification-outbox.test.ts` | 418 |
 | `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
-| `packages/store/test/pg-dialect.e2e.test.ts` | 566 |
+| `packages/store/test/pg-dialect.e2e.test.ts` | 585 |
 | `packages/store/test/pg-guard.ts` | 31 |
 | `packages/store/test/pg-null-site-idempotency.e2e.test.ts` | 99 |
 | `packages/store/test/pg-suite-entry.test.ts` | 63 |

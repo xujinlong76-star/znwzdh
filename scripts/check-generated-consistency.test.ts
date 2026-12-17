@@ -1,0 +1,108 @@
+/**
+ * 迁移源码 manifest 路径安全回归（P0-34-A）。
+ *
+ * check-generated-consistency.mjs 收集迁移 import 闭包并哈希守卫文件；
+ * 路径处理必须拒绝 ../ 穿越、绝对路径、文件/目录符号链接与指向仓库
+ * 外部的链接，且根目录边界判断不能被相似前缀（/repo-evil 对 /repo）
+ * 骗过。本组用例在临时目录里造真实文件与符号链接逐项钉住。
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  collectMigrationSourceFiles,
+  hashManifestFiles,
+  isPathInsideRoot,
+  resolveMigrationImport,
+  resolveRepoFile,
+} from "./check-generated-consistency.mjs";
+
+let base: string;
+let root: string;
+let evilSibling: string;
+const importer = "packages/store/src/migrations/schema-migrations.ts";
+
+beforeAll(() => {
+  base = mkdtempSync(join(tmpdir(), "navhub-path-safety-"));
+  root = join(base, "repo");
+  evilSibling = join(base, "repo-evil");
+  mkdirSync(join(root, "packages/store/src/migrations"), { recursive: true });
+  mkdirSync(join(root, "packages/store/src/realdir"), { recursive: true });
+  mkdirSync(evilSibling, { recursive: true });
+  writeFileSync(join(root, importer), 'import { a } from "../driver.ts";\nimport { b } from "./helper.ts";\n');
+  writeFileSync(join(root, "packages/store/src/driver.ts"), "export const a = 1;\n");
+  writeFileSync(join(root, "packages/store/src/migrations/helper.ts"), "export const b = 2;\n");
+  writeFileSync(join(root, "packages/store/src/real.ts"), "export const r = 3;\n");
+  writeFileSync(join(root, "packages/store/src/realdir/mod.ts"), "export const m = 4;\n");
+  writeFileSync(join(evilSibling, "evil.ts"), "export const e = 5;\n");
+  writeFileSync(join(base, "outside.ts"), "export const o = 6;\n");
+  // 文件符号链接（指向仓库内部）
+  symlinkSync(join(root, "packages/store/src/real.ts"), join(root, "packages/store/src/file-link.ts"));
+  // 目录符号链接（指向仓库内部）
+  symlinkSync(join(root, "packages/store/src/realdir"), join(root, "packages/store/src/dir-link"));
+  // 指向仓库外部的符号链接
+  symlinkSync(join(base, "outside.ts"), join(root, "packages/store/src/ext-link.ts"));
+});
+
+afterAll(() => {
+  rmSync(base, { recursive: true, force: true });
+});
+
+describe("迁移 import 路径安全（P0-34-A）", () => {
+  it("合法相对 import 正常解析（含目录内 ../）", () => {
+    expect(resolveMigrationImport(importer, "../driver.ts", root)).toBe("packages/store/src/driver.ts");
+    expect(resolveMigrationImport(importer, "./helper", root)).toBe(
+      "packages/store/src/migrations/helper.ts",
+    );
+    expect(resolveMigrationImport(importer, "node:crypto", root)).toBeNull();
+  });
+
+  it("拒绝 ../ 路径穿越到仓库外部", () => {
+    expect(() => resolveMigrationImport(importer, "../../../../../outside.ts", root)).toThrow(
+      /路径穿越/,
+    );
+    expect(() => resolveRepoFile(root, "../outside.ts")).toThrow(/路径穿越/);
+    expect(() => resolveRepoFile(root, "packages/../../outside.ts")).toThrow(/路径穿越/);
+  });
+
+  it("拒绝绝对路径 import 与绝对仓库路径", () => {
+    expect(() => resolveMigrationImport(importer, join(base, "outside.ts"), root)).toThrow(
+      /绝对路径/,
+    );
+    expect(() => resolveRepoFile(root, join(base, "outside.ts"))).toThrow(/绝对路径/);
+  });
+
+  it("拒绝文件符号链接（即使指向仓库内部）", () => {
+    expect(() => resolveMigrationImport(importer, "../file-link.ts", root)).toThrow(/符号链接/);
+    expect(() => resolveRepoFile(root, "packages/store/src/file-link.ts")).toThrow(/符号链接/);
+  });
+
+  it("拒绝目录符号链接", () => {
+    expect(() => resolveMigrationImport(importer, "../dir-link/mod.ts", root)).toThrow(/符号链接/);
+    expect(() => resolveRepoFile(root, "packages/store/src/dir-link/mod.ts")).toThrow(/符号链接/);
+  });
+
+  it("拒绝指向仓库外部的符号链接目标", () => {
+    expect(() => resolveMigrationImport(importer, "../ext-link.ts", root)).toThrow(/符号链接/);
+    expect(() => hashManifestFiles(["packages/store/src/ext-link.ts"], root)).toThrow(/符号链接/);
+  });
+
+  it("相似根目录前缀不误判为内部（repo-evil 对 repo）", () => {
+    expect(isPathInsideRoot(root, join(evilSibling, "evil.ts"))).toBe(false);
+    expect(isPathInsideRoot(root, join(root, "packages"))).toBe(true);
+    expect(() =>
+      resolveMigrationImport("packages/store/src/driver.ts", "../../../../repo-evil/evil.ts", root),
+    ).toThrow(/路径穿越/);
+  });
+
+  it("闭包收集与哈希只走真实文件", () => {
+    expect(collectMigrationSourceFiles(root, importer)).toEqual([
+      "packages/store/src/driver.ts",
+      "packages/store/src/migrations/helper.ts",
+      importer,
+    ]);
+    const hashes = hashManifestFiles(["packages/store/src/driver.ts"], root);
+    expect(hashes["packages/store/src/driver.ts"]).toMatch(/^[0-9a-f]{64}$/);
+  });
+});

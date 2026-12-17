@@ -5,6 +5,7 @@ import { getProcessedData } from '@/lib/data-loader'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
@@ -76,15 +77,29 @@ export async function generateMetadata({
     const { navigationData, siteData } = await getData()
     const requestedId = (await searchParams)?.id
     const { initialVideo, notFound } = locateInitial(navigationData, requestedId)
+    // 只写页面名：根 layout 的 title.template 会统一追加站点名
+    const title = initialVideo ? initialVideo.title : notFound ? '视频找不到了' : '视频播放器'
+    const description = initialVideo?.description?.trim()
+        ? initialVideo.description.trim().slice(0, 160)
+        : '视频播放中心'
 
     return {
-        // 只写页面名：根 layout 的 title.template 会统一追加站点名
-        title: initialVideo ? initialVideo.title : notFound ? '视频找不到了' : '视频播放器',
-        description: initialVideo?.description?.trim()
-            ? initialVideo.description.trim().slice(0, 160)
-            : '视频播放中心',
+        title,
+        description,
         keywords: 'Bilibili, YouTube, Videos, Player',
         robots: { index: false, follow: true },
+        // 分享卡（战略轮次48，#844）：此前无 openGraph/twitter，微信/X 等
+        // 只能猜标题乱抓图。经工厂补齐 og/twitter 同源标题描述+默认大图。
+        // 口径：noindex 页不写跨页 canonical（与 noindex 冲突信号，Google
+        // 口径见轮次48报告），og:url 自指被分享的 player 地址；可索引
+        // 详情页仍是 /videos/v/[id]，收录分工不变。
+        ...(await pageShareMetadata({
+            url: requestedId
+                ? `/videos/player?id=${encodeURIComponent(requestedId)}`
+                : '/videos/player',
+            title,
+            description,
+        })),
         icons: {
             icon: siteData.appearance.favicon,
         },

@@ -101,9 +101,9 @@ export function validateToolFactRecord(
         errors.push(`${field}: verified 必须有 value`);
       if (!fact.sourceUrl || !fact.sourceUrl.startsWith("https://"))
         errors.push(`${field}: verified 必须有 https sourceUrl`);
-      if (!fact.verifiedAt || !DATE_RE.test(fact.verifiedAt))
-        errors.push(`${field}: verified 必须有 verifiedAt(YYYY-MM-DD)`);
-      else if (new Date(`${fact.verifiedAt}T00:00:00Z`).getTime() > now.getTime())
+      if (!isValidToolFactDate(fact.verifiedAt))
+        errors.push(`${field}: verified 必须有真实日历日期 verifiedAt(YYYY-MM-DD)`);
+      else if (new Date(`${fact.verifiedAt}T00:00:00.000Z`).getTime() > now.getTime())
         errors.push(`${field}: verifiedAt 不能在未来`);
       if (!fact.sourceType) errors.push(`${field}: verified 必须有 sourceType`);
     } else if (fact.value !== null && fact.value !== undefined) {
@@ -130,15 +130,16 @@ export function isToolFactStale(
   fact: ToolFact<unknown>,
   now: Date = new Date(),
 ): boolean {
-  if (fact.status !== "verified" || !fact.verifiedAt) return false;
+  if (fact.status !== "verified") return false;
+  if (!isValidToolFactDate(fact.verifiedAt)) return true;
   const isPromoPrice =
     field === "startingPrice" &&
     typeof fact.value === "object" &&
     fact.value !== null &&
     (fact.value as StartingPrice).promo === true;
   const ttl = isPromoPrice ? PROMO_PRICE_TTL_DAYS : (TOOL_FACT_TTL_DAYS[field] ?? 30);
-  const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00Z`).getTime();
-  return ageMs > ttl * 24 * 60 * 60 * 1000;
+  const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00.000Z`).getTime();
+  return ageMs >= ttl * 24 * 60 * 60 * 1000;
 }
 
 export type ToolVerificationLevel = "deep" | "basic" | "unverified";
@@ -493,6 +494,42 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     commercialUse: { value: "separate_license", status: "verified", sourceUrl: "https://sf1-cdn-tos.douyinstatic.com/obj/ies-hotsoon-draft/vco/f72e9cd9-cc19-4db7-ba74-0794833ce854.html", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "未标记素材仅个人非商业，带商业/商用标记素材才授有限商业用途，混合使用按最小授权。据素材许可原文、以原文为准" },
     chineseSupport: { value: "中文官网", status: "verified", sourceUrl: "https://www.capcut.cn/", sourceType: "official_product", verifiedAt: "2026-12-17" },
     watermarkExport: pending("所查官网与协议未声明导出水印规则，第三方说法冲突不采信"),
+  },
+
+  // —— 轮次19扩容：补齐已在目录中的全球头部创作工具（2026-12-17 官方页面核验）。
+  // 只录入一手页面明确支持的字段；地区/水印/商业边界不明确时保持 pending。
+  {
+    key: "elevenlabs.io",
+    name: "ElevenLabs",
+    pricingModel: { value: "订阅+共享 credits：Free/Starter/Creator/Pro/Scale/Business/Enterprise", status: "verified", sourceUrl: "https://elevenlabs.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    freeQuota: { value: "Free 每月 10,000 credits；Starter 30,000 credits/月", status: "verified", sourceUrl: "https://elevenlabs.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    startingPrice: { value: { amountMinor: 600, currency: "USD", period: "month", basis: "Starter 常规月付 $6/月（首月 $1 为促销价）；年付 $60/年折 $5/月，地区税费另计" }, status: "verified", sourceUrl: "https://elevenlabs.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    cnAvailability: pending("官网未声明中国大陆可用地区，不以中文页面推断直连"),
+    commercialUse: pending("定价页明确 Starter 含 Commercial License，但免费档的具体授权范围需结合条款复核，不把套餐卖点直接泛化"),
+    chineseSupport: { value: "Eleven v4 支持 90+ 语言，官方语言清单明确列 Mandarin Chinese 与 Cantonese；Multilingual v2 支持 Chinese", status: "verified", sourceUrl: "https://elevenlabs.io/docs/help-center/other/what-languages-do-you-support/", sourceType: "official_help", verifiedAt: "2026-12-17" },
+    watermarkExport: pending("所查定价与语言页未明确声明导出水印规则"),
+  },
+  {
+    key: "suno.com",
+    name: "Suno",
+    pricingModel: { value: "免费层+订阅：Free/Pro/Premier/Platinum，按日或月发放 song credits", status: "verified", sourceUrl: "https://suno.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    freeQuota: { value: "Free 每日 50 song credits；可上传最多 8 分钟音频，无月度歌曲下载额度", status: "verified", sourceUrl: "https://suno.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    startingPrice: { value: { amountMinor: 1000, currency: "USD", period: "month", basis: "Pro 月付标价 $10/月；年付 $96/年折 $8/月，按当前官网价格页，税费另计" }, status: "verified", sourceUrl: "https://suno.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    cnAvailability: pending("官网未声明中国大陆可用地区，不推断直连"),
+    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://suno.com/terms", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "Free/Basic 输出仅限个人非商业；Pro/Premier 付费层可对符合条款且通过官方下载额度取得的输出商用；Remix 仍受非商业限制" },
+    chineseSupport: pending("所查官方定价与条款页未给出正式中文支持清单"),
+    watermarkExport: pending("条款允许附加 fingerprint/watermark/metadata，但未明确各套餐导出水印规则"),
+  },
+  {
+    key: "canva.com",
+    name: "Canva",
+    pricingModel: { value: "免费层+订阅：Free/Pro/Business/Enterprise；AI额度随套餐分层", status: "verified", sourceUrl: "https://www.canva.com/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    freeQuota: { value: "Free 提供有限的 Standard 与 Premium AI 使用额度；额度因工具类型与任务复杂度变化，官网未给统一固定 credits 数", status: "verified", sourceUrl: "https://www.canva.com/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    startingPrice: { value: { amountMinor: 1800, currency: "USD", period: "month", basis: "美国个人版 Pro 月付标价 $18/月；页面首 3 个月促销 $9 不作为常规起价，地区/税费可能不同" }, status: "verified", sourceUrl: "https://www.canva.com/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    cnAvailability: pending("官网定价页未声明中国大陆服务可用范围，不推断直连"),
+    commercialUse: pending("AI 生成内容依其 Free/Pro 内容许可与设计使用场景分别授权，不能简化为全产品统一商用结论"),
+    chineseSupport: pending("所查官方定价与内容许可页未提供可用于本字段的中文功能支持清单"),
+    watermarkExport: pending("导出权限受 Free/Pro 内容授权与素材类型影响，未找到统一水印承诺"),
   },
 ];
 

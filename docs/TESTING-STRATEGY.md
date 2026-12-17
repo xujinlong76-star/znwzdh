@@ -143,7 +143,7 @@
 
 ### 4.1 现状
 
-`retries: CI 2 / 本地 0`，`workers: 1`，`timeout 90s`。**保留 retries=2**（单 Worker + 真实浏览器 + Next 编译，抖动客观存在；去掉会让 CI 噪声化进而被绕过），但必须配 flake 台账。
+`retries: CI 1 / 本地 0`，`workers: CI 4 / 本地 1`（`NAVHUB_E2E_WORKERS` 可调），单例 `timeout 60s` / expect `10s` / action `10s`，trace `on-first-retry`（以 `playwright.config.ts` 为准，2026-12-17 校正旧口径 retries=2/workers=1/timeout 90s）。**保留 retries=1**（真实浏览器 + Next 编译，抖动客观存在；去掉会让 CI 噪声化进而被绕过），但必须配 flake 台账：retries 转绿由 `flaky-summary.mjs` + `test-telemetry.mjs` 共用 `scripts/lib/junit-flaky.mjs` 附件口径识别（Playwright junit 不写 `flakyFailure` 节点），进 Step Summary + warning 注解，带重试次数/trace 路径/project；扫描 0 个 testcase 或 junit 缺失一律判红（exit 2），「无 flaky」只在扫描总数 >0 时成立。遥测历史以 telemetry JSON artifact 保存 ≥90 天（CI `.cache` 不持久化），不自动回写仓库。
 
 ### 4.2 flake 四条判定（任一即 flake）
 
@@ -155,9 +155,9 @@
 ### 4.3 quarantine 流程
 
 - **标记**：用 `{ tag: '@quarantine' }` 或标题前缀 `[quarantine]`；不用 `test.fixme`（等于删除）。
-- **登记**：[`../e2e/QUARANTINE.md`](../e2e/QUARANTINE.md)，字段：测试名 / 首次 flake 日期 / 失败签名 / 归属人 / 到期日（≤14 天）。
-- **门禁**：主 E2E 作业加 `--grep-invert @quarantine`（✅ 已接线）；隔离用例仍需跑一次并留证据（✅ 已接线）。
-  > **落地形态**：取证放在 `test-e2e` 作业内、仅分片 1，末尾 `exit 0` 不阻塞合并——**不是**独立 `test-e2e-quarantine` 作业。原因：本仓 `check-ci-gate` 要求不在 `ci-passed.needs` 的作业必须声明为手动/定时，而 `check-gates-registry` 又要求 `blocks:false` 的作业不得被 `needs` 聚合；两道守卫互斥，独立作业无法既在 PR 跑又不阻塞。详见 [`TESTING-QUARANTINE.md`](./TESTING-QUARANTINE.md) §1 与 §3.3。
+- **登记**：[`../e2e/QUARANTINE.md`](../e2e/QUARANTINE.md) 是**单一事实源**（根 `quarantine.json` 空占位已删，禁止再建第二份清单），字段：唯一ID / 测试名 / 文件:行 / project / 首次 flake 日期 / 首败 run / 失败签名 / 分类（A 产品 / B 测试 / C 环境 / D 网络 / E 数据 / F 待判定）/ 最终结果 / 证据 / 归属人 / 修复提交 / 回归 / 到期日（TTL ≤14 天）/ 关闭依据。
+- **门禁**：主 E2E 作业加 `--grep-invert @quarantine`（✅ 已接线）；`check-quarantine.mjs --strict` 进 CI `verify-gates` 阻断式校验（形状/TTL/过期 + tag ↔ 台账双向交叉）；隔离用例由责任分片 1 执行取证（执行前 `--list` 与台账对账，0 条空跑声明、条数不符/junit 缺失判红，用例失败记账不阻塞；分片 2/3/4 在 Step Summary 写明跳过原因），隔离 junit/trace 执行后上传 artifact 保留 90 天。
+  > **落地形态**：取证放在 `test-e2e` 作业内、仅分片 1，用例失败不阻塞合并（基础设施失败——端口冲突/`--list` 与台账不一致/junit 缺失或条数不符——判红）——**不是**独立 `test-e2e-quarantine` 作业。原因：本仓 `check-ci-gate` 要求不在 `ci-passed.needs` 的作业必须声明为手动/定时，而 `check-gates-registry` 又要求 `blocks:false` 的作业不得被 `needs` 聚合；两道守卫互斥，独立作业无法既在 PR 跑又不阻塞。详见 [`TESTING-QUARANTINE.md`](./TESTING-QUARANTINE.md) §1 与 §3.3。
 - **SLA**：14 天未修复 → 要么修好、要么删除，并在测试计划里记录「能力缺口」。不允许无限期隔离。
 
 ### 4.4 复活机制
@@ -165,6 +165,10 @@
 - 隔离作业连续 5 次运行全绿（同一测试）→ 任何人可提 PR 去掉 tag，附 5 次运行链接。
 - 复活后 7 天内再 flake → 直接删除该用例，降级为 L3 集成覆盖，不允许二次隔离。
 - 每次复活必须写明「当初为什么 flake」。
+
+### 4.4.1 CI 红灯台账（schema v2）
+
+[`ci-red-ledger.json`](./ci-red-ledger.json) 与 junit 对账：identity = `file :: case`，signature = 错误首行；validate 拒绝旧 schema（`spec:line` + 短标签永不命中）。2026-12-17 迁移的 22 条旧账标 `legacy-unverified`（真实错误首行已不可考），全部 2026-12-24 到期；过期覆盖全部条目，`--strict-ttl` 到期全量判红催收，处置只能是拿真实 junit `--update` 重建真账或确认已修后删账，不续期旧标签。
 
 ### 4.5 七条 E2E 红线
 

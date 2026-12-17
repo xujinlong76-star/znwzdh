@@ -10,9 +10,9 @@
  *    运行时指纹，函数源码文本随转译器（Vitest/esbuild、Node 类型剥离、
  *    esbuild bundle、tsc）而变，同一台账换运行时即 32/38 条不一致拒启，
  *    且指纹不覆盖 import helper / 外部 DDL 常量闭包——不稳定又查不全。
- *    静态串跨运行时确定；真防篡改靠后续生成式 source manifest + CI 重生成
- *    校验（仍是验收缺口）。存量台账里的旧静态串与历史 16 位 hex 内容哈希
- *    校验时接受并一次性升级为静态串（见 verifyMigrationLedger）。
+ *    静态串跨运行时确定；完整迁移源码闭包由 migration-source-manifest
+ *    + CI 校验保护。历史 16 位 hex 仅在与当前迁移回调的精确重算值相等，
+ *    或命中逐版本核验白名单时才一次性升级；未知 hex 不自动豁免。
  */
 
 import { createHash } from "node:crypto";
@@ -92,8 +92,8 @@ export function expectedMigrationChecksum(m: RegisteredMigration): string {
 /**
  * 2026-12-08 之前记账的静态 checksum（DS-05 祖父化）。
  *
- * 这些串已写回对应内置迁移的 checksum 字段（2026-12-16），本表保留作
- * 存量台账识别与升级的对照；新版本直接在迁移条目写静态串，不再扩本表。
+ * 这些串仅保留作历史诊断元数据；它们不是豁免白名单。校验只接受当前静态
+ * expected 值或逐版本精确核验的历史内容哈希，防止旧串掩盖静态 checksum 被改。
  */
 export const LEGACY_MIGRATION_CHECKSUMS: Record<string, string> = {
   "20261001_column_alters": "v1_col_alters",
@@ -127,6 +127,19 @@ export const LEGACY_MIGRATION_CHECKSUMS: Record<string, string> = {
   "20261205_better_auth_stranded_backfill": "v1_better_auth_stranded_backfill",
 };
 
+/**
+ * 跨运行时历史内容哈希的逐版本精确白名单。
+ * 只允许从生产库只读导出的 _schema_migrations 台账核验后登记；禁止用正则
+ * 或“任意 16 位 hex”代替证据。当前运行时生成的精确旧值无需重复登记。
+ */
+const LEGACY_MIGRATION_CONTENT_CHECKSUMS: Readonly<Record<string, readonly string[]>> = Object.freeze({});
+
+function isLegacyMigrationContentChecksum(migration: RegisteredMigration, stored: string): boolean {
+  if (!migration.checksum) return false;
+  if (stored === computeMigrationChecksum(migration.name, migration.up.toString())) return true;
+  return LEGACY_MIGRATION_CONTENT_CHECKSUMS[migration.version]?.includes(stored) === true;
+}
+
 /** 台账与代码不一致的版本（已记账迁移被原地改过，DS-01 同根）。 */
 export interface MigrationChecksumMismatch {
   version: string;
@@ -138,10 +151,9 @@ export interface MigrationChecksumMismatch {
 /**
  * 校验台账 vs 代码：逐条比对已记账版本的 checksum。
  *
- * 通过条件：存值等于静态期望值、祖父化旧静态串，或历史内容哈希
- * （16 位小写 hex，up.toString() 指纹时代任一运行时写入；格式白名单
- * 无法区分旧运行时哈希与篡改成 hex，是存量台账免手工修复的必要代价，
- * 命中后由 runVersionedMigrations 一次性升级为静态串）；其余判不一致。
+ * 通过条件：存值等于静态期望值，或等于当前运行时对同一迁移回调重算出的
+ * 历史内容哈希 / 逐版本核验白名单值。旧静态串仅在仍等于当前 expected 时
+ * 自然通过；它不是独立豁免。仅匹配 16 位 hex 格式不构成豁免；未知值拒绝。
  * 清单外的版本（自定义 / 已下线）不在内置清单里，不校验。
  * 本函数只返回差异、不抛错；是否拒绝启动由 runVersionedMigrations 决定。
  */
@@ -157,9 +169,7 @@ export async function verifyMigrationLedger(
     if (!m) continue;
     const expected = expectedMigrationChecksum(m);
     const legacy = LEGACY_MIGRATION_CHECKSUMS[row.version] ?? null;
-    const historicalHash = Boolean(m.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
-    // legacy 串已全部写回静态 checksum（同值），不再单独放行：否则改静态串时
-    // 台账旧值恒等于 legacy，白名单会把篡改/误改一并豁免，检测失效。
+    const historicalHash = isLegacyMigrationContentChecksum(m, row.checksum);
     if (row.checksum !== expected && !historicalHash) {
       mismatches.push({ version: row.version, stored: row.checksum, expected, legacy });
     }
@@ -802,12 +812,12 @@ export async function runVersionedMigrations(
           "请把改动拆成新版本迁移；人工修复窗口可用 force 跳过校验。",
       );
     }
-    // 旧静态串 / 历史内容哈希只豁免一次——锁内升级为静态期望串，
-    // 同一事务提交；后续启动只接受静态串，不永久白名单旧值。
+    // 历史内容哈希只豁免一次——锁内升级为静态期望串，同一事务提交；
+    // 旧静态串若等于 expected 会直接通过，不作为独立白名单。
     const preliminaryLedger = await getMigrationLedger(db);
     const needsLegacyUpgrade = preliminaryLedger.some((row) => {
       const migration = migrationsToRun.find((m) => m.version === row.version);
-      const historicalHash = Boolean(migration?.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
+      const historicalHash = migration !== undefined && isLegacyMigrationContentChecksum(migration, row.checksum);
       return Boolean(migration && historicalHash && row.checksum !== expectedMigrationChecksum(migration));
     });
     if (needsLegacyUpgrade) {
@@ -816,10 +826,10 @@ export async function runVersionedMigrations(
         const ledger = await getMigrationLedger(tx);
         for (const row of ledger) {
           const migration = migrationsToRun.find((m) => m.version === row.version);
-              const historicalHash = Boolean(migration?.checksum) && /^[0-9a-f]{16}$/.test(row.checksum);
+          const historicalHash = migration !== undefined && isLegacyMigrationContentChecksum(migration, row.checksum);
           if (!migration || !historicalHash) continue;
           const expected = expectedMigrationChecksum(migration);
-          if (row.checksum === expected) continue; // 静态串与 LEGACY 同值时历史 hash 仍须升级，不能跳过
+          if (row.checksum === expected) continue;
           if (tx.dialect === "pg" && tx.pg) {
             await tx.pg.query(
               "UPDATE _schema_migrations SET checksum = $1 WHERE version = $2 AND checksum = $3",

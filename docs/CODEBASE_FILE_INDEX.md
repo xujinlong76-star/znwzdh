@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T14:10:19.287Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -40,7 +40,7 @@
 | `.editorconfig` | 19 |
 | `.env.example` | 680 |
 | `.gitattributes` | 33 |
-| `.gitignore` | 151 |
+| `.gitignore` | 152 |
 | `.npmrc` | 17 |
 | `.nvmrc` | 1 |
 | `ADMIN_CONTROL_AUDIT.md` | 161 |
@@ -4284,7 +4284,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1742 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4419,7 +4419,7 @@
 | `e2e/dark-mode-smoke.spec.ts` | 60 |
 | `e2e/daypart-hydration.spec.ts` | 61 |
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
-| `e2e/display-mode.spec.ts` | 1132 |
+| `e2e/display-mode.spec.ts` | 1136 |
 | `e2e/diy-layout.spec.ts` | 1477 |
 | `e2e/diy-phase1-upgrade.spec.ts` | 643 |
 | `e2e/diy-phase2-bento.spec.ts` | 599 |
@@ -4474,7 +4474,7 @@
 | `extension/background.js` | 6 |
 | `extension/manifest.json` | 12 |
 | `extension/newtab.html` | 32 |
-| `extension/newtab.js` | 45 |
+| `extension/newtab.js` | 55 |
 | `extension/options.html` | 15 |
 | `extension/options.js` | 22 |
 | `extension/popup.html` | 16 |

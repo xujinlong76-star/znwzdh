@@ -4265,7 +4265,7 @@
 | `docs/arch/page-payload-baseline-2026-11-28.md` | 115 |
 | `docs/arch/sites-payload-reduction-plan-2026-11-28.md` | 148 |
 | `docs/arch/videos-player-payload-reduction-plan-2026-11-28.md` | 145 |
-| `docs/audit/full-repo-audit-plan-20261217.md` | 165 |
+| `docs/audit/full-repo-audit-plan-20261217.md` | 167 |
 | `docs/audits/codeql-notes.md` | 477 |
 | `docs/category-registry-placement-2026-12-07.md` | 117 |
 | `docs/ci-red-ledger.json` | 379 |

@@ -4,15 +4,15 @@
   "source": {
     "apps/api/src": {
       "files": 230,
-      "lines": 69374
+      "lines": 69379
     },
     "apps/web-overlay/src": {
       "files": 1252,
-      "lines": 314794
+      "lines": 314809
     },
     "packages/core/src": {
       "files": 123,
-      "lines": 31660
+      "lines": 31725
     },
     "packages/store/src": {
       "files": 116,
@@ -58,6 +58,6 @@
     "steps": 155,
     "lines": 1504
   },
-  "docsMd": 211,
+  "docsMd": 212,
   "node": "v24.22.1"
 }

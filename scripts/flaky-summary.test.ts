@@ -25,6 +25,21 @@ function tempDir(): string {
   return d;
 }
 
+/**
+ * 跑 CLI 子进程。必须剥掉 GITHUB_STEP_SUMMARY：CI 里它恒存在，脚本会把
+ * 表格追加进 summary 文件而不是 stdout，断言 stdout 表格内容的用例在 CI
+ * 必红、本地必绿（2026-12-17 #837 分片 1/3 实测）。显式要测 summary
+ * 分流的用例通过 extraEnv 注入临时路径。
+ */
+function runCli(args: string[], extraEnv: Record<string, string> = {}) {
+  const env = { ...process.env };
+  delete env.GITHUB_STEP_SUMMARY;
+  return spawnSync(process.execPath, [SCRIPT, ...args], {
+    encoding: "utf8",
+    env: { ...env, ...extraEnv },
+  });
+}
+
 afterAll(() => {
   for (const d of DIRS) rmSync(d, { recursive: true, force: true });
 });
@@ -80,9 +95,7 @@ describe("flaky 识别口径", () => {
 
 describe("CLI 与 CI 接线", () => {
   it("产物缺失显式失败（遥测链路断了必须看得见）", () => {
-    const res = spawnSync(process.execPath, [SCRIPT, join(tempDir(), "missing.xml")], {
-      encoding: "utf8",
-    });
+    const res = runCli([join(tempDir(), "missing.xml")]);
     expect(res.status).toBe(2);
     expect(`${res.stdout}${res.stderr}`).toContain("产物缺失");
   });
@@ -90,7 +103,7 @@ describe("CLI 与 CI 接线", () => {
   it("转绿用例进 warning 注解且退出码 0（可见性不判红）", () => {
     const file = join(tempDir(), "junit-e2e-2.xml");
     writeFileSync(file, REAL_SHAPE);
-    const res = spawnSync(process.execPath, [SCRIPT, file], { encoding: "utf8" });
+    const res = runCli([file]);
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("::warning title=Flaky 转绿::toolbar-360-overflow.spec.ts");
     expect(res.stdout).toContain("scanned=4 flaky=1");
@@ -108,7 +121,7 @@ describe("P0-34-A Agent 5：空扫描与转义", () => {
     expect(renderFlakySummary([], "junit.xml", 3)).toContain("扫描 3 个用例");
     const file = join(tempDir(), "empty.xml");
     writeFileSync(file, "<testsuites></testsuites>");
-    const res = spawnSync(process.execPath, [SCRIPT, file], { encoding: "utf8" });
+    const res = runCli([file]);
     expect(res.status).toBe(2);
   });
 
@@ -116,9 +129,20 @@ describe("P0-34-A Agent 5：空扫描与转义", () => {
     const xml = REAL_SHAPE.replace("工具栏 › 360px：多选按钮收进探索菜单", "100% 宽度 | 竖线");
     const file = join(tempDir(), "junit.xml");
     writeFileSync(file, xml);
-    const res = spawnSync(process.execPath, [SCRIPT, file], { encoding: "utf8" });
+    const res = runCli([file]);
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("100%25 宽度");
     expect(res.stdout).toContain("100% 宽度 \\| 竖线");
+  });
+
+  it("GITHUB_STEP_SUMMARY 存在时表格进 summary 文件、warning 仍走 stdout", () => {
+    const dir = tempDir();
+    const file = join(dir, "junit.xml");
+    const summary = join(dir, "summary.md");
+    writeFileSync(file, REAL_SHAPE);
+    const res = runCli([file], { GITHUB_STEP_SUMMARY: summary });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain("::warning title=Flaky 转绿::");
+    expect(readFileSync(summary, "utf8")).toContain("toolbar-360-overflow.spec.ts");
   });
 });

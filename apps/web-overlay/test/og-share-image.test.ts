@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   OG_IMAGE_SIZE,
@@ -86,6 +86,8 @@ describe("逐页分享图路由", () => {
     ["src/app/tags/[slug]/opengraph-image.tsx", "TAG BROWSING"],
     ["src/app/collections/[slug]/opengraph-image.tsx", "CURATED COLLECTION"],
     ["src/app/marketplace/[slug]/opengraph-image.tsx", "PLUGIN MARKETPLACE"],
+    ["src/app/scenes/[id]/opengraph-image.tsx", "SCENE PACKS"],
+    ["src/app/pub/[slug]/opengraph-image.tsx", "PUBLIC NAVIGATION"],
   ];
 
   for (const [rel, section] of ROUTES) {
@@ -121,6 +123,8 @@ describe("og:image 与 canonical 同源", () => {
     "src/app/tags/[slug]/page.tsx",
     "src/app/collections/[slug]/page.tsx",
     "src/app/marketplace/[slug]/page.tsx",
+    "src/app/scenes/[id]/page.tsx",
+    "src/app/pub/[slug]/page.tsx",
   ];
 
   for (const rel of PAGES) {
@@ -150,5 +154,26 @@ describe("og:image 与 canonical 同源", () => {
     // og 与 twitter 必须同一张图：twitter 只写默认图会让两平台预览不一致
     expect(src).toContain("...(shareImage ? { images: [shareImage] } : {})");
     expect(src).toContain("...(shareImage ? { images: [{ url: shareImage.url, alt: shareImage.alt }] } : {})");
+  });
+
+  it("全仓扫描：自指 ogImageUrl(canonical) 的页面同目录必须有 opengraph-image.tsx（指过去是 404）", () => {
+    // pub/[slug] 曾只写 imageUrl 不建图路由，分享卡图片恒 404 且无人发现：
+    // 上面的 PAGES 清单是手工维护的，漏登记就漏检。这里改为扫全部 page.tsx。
+    const appDir = resolve(OVERLAY, "src/app");
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (e.name === "page.tsx") {
+          const src = readFileSync(p, "utf8");
+          if (src.includes("ogImageUrl(canonical)") && !existsSync(join(dir, "opengraph-image.tsx"))) {
+            offenders.push(p.slice(OVERLAY.length + 1));
+          }
+        }
+      }
+    };
+    walk(appDir);
+    expect(offenders, "以下页面 og:image 指向不存在的路由：" + offenders.join(", ")).toEqual([]);
   });
 });

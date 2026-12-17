@@ -108,6 +108,10 @@ export const SCENE_PACKS: ScenePack[] = [
         queries: ["视频素材", "AI 视频生成"],
         purpose: "实拍素材不够时用 AI 生成补画面",
         categories: ["reg-ai-video-generation"],
+        // 编辑锚点（战略轮次12）：国产视频生成两款已入 tool-facts 核验
+        // （价格/免费额度/商用/核验日期可查），钉住保证步骤卡徽章实验
+        // 有真实曝光；顺序即首选推荐（即梦在前：免费额度口径更清楚）。
+        pins: ["nav-b65ebed2b9ad", "nav-56a9382beb8c"],
       },
       {
         label: "第三步：剪辑成片",

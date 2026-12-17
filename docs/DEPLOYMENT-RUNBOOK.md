@@ -123,6 +123,19 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 
 任一项不过：先判断是回滚（§6）还是带病观察并记录；不许默默放着。
 
+## 5.1 静态预压缩与 HTML 缓存口径（2026-12-16 容量专项）
+
+- 打包期预压缩：`node scripts/precompress-static.mjs apps/web/.next/static apps/web/public`
+  生成 `.gz`（gzip level 9）；nginx 静态 location 加 `gzip_static on;`
+  后零 CPU 直出。服务器 nginx 无 Brotli 模块、现压 level 4，
+  预压实测首页 HTML 162205B（level 4）→ 154337B（level 9）。
+- **HTML 不进 nginx proxy_cache**：CSP nonce 按请求生成，缓存 HTML
+  会共享 nonce（抓缓存页即可学到），削弱 XSS 防护。上游
+  `private, no-store` 使现有 proxy_cache 配置永不命中（X-Cache
+  恒 MISS）——这是安全口径的必然结果，不要用
+  `proxy_ignore_headers Cache-Control` 强开缓存；要缓存 HTML
+  必须先把 CSP 改到哈希档并经安全复核。
+
 ## 6. 回滚
 
 1. **代码回滚**：切回上一个部署 SHA 的构建并重启（§0.3 的记录是锚点；

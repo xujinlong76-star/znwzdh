@@ -46,6 +46,12 @@ export function absUrl(origin: string, path: string): string {
   return p ? `${base}/${p}` : `${base}/`
 }
 
+/** 山羊胡系别名消歧：主名之外的常用名进 alternateName；非山羊胡系名称不声明别名。 */
+function brandAlternateNames(name: string): string[] {
+  if (!name.includes('山羊胡')) return []
+  return ['山羊胡导航', '山羊胡', '58q8.com'].filter((alias) => alias !== name)
+}
+
 /**
  * WebSite schema。
  * `searchTargetTemplate`：形如 `https://example.com/search?q={search_term_string}`
@@ -61,12 +67,17 @@ export function webSiteLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const target = (searchTargetTemplate ?? '').trim()
+  const entityName = cleanName || '山羊胡'
+  const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: cleanName || '山羊胡',
+    '@id': `${absUrl(origin, '/')}#website`,
+    name: entityName,
+    ...(alternateName.length ? { alternateName } : {}),
     url: absUrl(origin, '/'),
     inLanguage: 'zh-CN',
+    publisher: { '@id': `${absUrl(origin, '/')}#organization` },
     ...(cleanDesc ? { description: cleanDesc.slice(0, 300) } : {}),
     ...(target
       ? {
@@ -96,10 +107,14 @@ export function organizationLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const logo = (logoPath ?? '').trim() || '/icons/icon-512.png'
+  const entityName = cleanName || '山羊胡'
+  const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: cleanName || '山羊胡',
+    '@id': `${absUrl(origin, '/')}#organization`,
+    name: entityName,
+    ...(alternateName.length ? { alternateName } : {}),
     url: absUrl(origin, '/'),
     logo: absUrl(origin, logo),
     ...(cleanDesc ? { description: cleanDesc.slice(0, 300) } : {}),

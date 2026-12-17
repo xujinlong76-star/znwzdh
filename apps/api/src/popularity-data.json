@@ -4,7 +4,7 @@
  "source": "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md；2026-12-02 全集版覆盖种子站 + 实况库全集站，平台目录条目含 +platform_catalog 折扣）；.9（2026-12-03 数据质量整合收官）：以扩站三轮 .8（6,780 条，含三轮 348 新站）为基，合并补证线 50 站补证分（钉住源漏检 3 + 补充新版 1 + 历史版 46）、修正现行版登记错误 7 项（ACE-Step 目录折扣、微医/Wox/Roomote/SciSpace/Microsoft To Do 五站 URL 迁移重算、国家公务员局 tier 标签），移除回收站 25 站与 dispose3 下线站及非实况种子条目，URL 同步 dispose3 改址后实况（host 变化 68 站逐站重算，证据 urlfix2-scores.csv）",
  "scoreScale": "0-100；score=0 且 source=no_public_rank_evidence@… = 已评估、无公开排名证据（叶内排尾）；source 为空仅表示数据文件未回填",
  "entryCounts": {
-  "seed": 1161,
+  "seed": 1160,
   "liveOnly": 5528
  },
  "pins": {
@@ -44629,13 +44629,6 @@
    "score": 6.46,
    "tier": "T6_beyond1m",
    "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
-  },
-  {
-   "id": "nav-b5aa99d32ed7",
-   "url": "https://boyaslotmania.com/egames/PGSOFT",
-   "score": 0,
-   "tier": "T0_no_evidence",
-   "source": "no_public_rank_evidence@tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
   },
   {
    "id": "nav-b5e9033b6133",

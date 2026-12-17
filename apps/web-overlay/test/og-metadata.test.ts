@@ -25,6 +25,7 @@ const MIGRATED = [
   "graph/page.tsx",
   "hot/page.tsx",
   "videos/page.tsx",
+  "videos/player/page.tsx",
   "category/page.tsx",
   "category/[slug]/page.tsx",
   "category/[slug]/p/[n]/page.tsx",

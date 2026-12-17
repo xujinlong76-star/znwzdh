@@ -17,7 +17,7 @@
 | `apps/api` | 642 | 639 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9643 | 3082 | 6561 |
+| `apps/web-overlay` | 9644 | 3083 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -2094,7 +2094,7 @@
 | `apps/web-overlay/src/app/sites/sites-directory.tsx` | 358 |
 | `apps/web-overlay/src/app/submit/error.tsx` | 17 |
 | `apps/web-overlay/src/app/submit/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/submit/page.tsx` | 134 |
+| `apps/web-overlay/src/app/submit/page.tsx` | 140 |
 | `apps/web-overlay/src/app/tags/[slug]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/tags/[slug]/opengraph-image.tsx` | 74 |
 | `apps/web-overlay/src/app/tags/[slug]/page.tsx` | 199 |
@@ -3614,6 +3614,7 @@
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 200 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 105 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
+| `apps/web-overlay/test/seo-submit-indexation.test.ts` | 37 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |
 | `apps/web-overlay/test/share-brand-og.test.ts` | 132 |
 | `apps/web-overlay/test/shared-js-floor-guard.test.ts` | 122 |

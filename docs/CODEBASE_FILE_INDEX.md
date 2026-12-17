@@ -757,7 +757,7 @@
 | :--- | ---: |
 | `apps/mcp/package.json` | 19 |
 | `apps/mcp/src/egress-gates.ts` | 147 |
-| `apps/mcp/src/http-server.ts` | 596 |
+| `apps/mcp/src/http-server.ts` | 604 |
 | `apps/mcp/src/http.ts` | 82 |
 | `apps/mcp/src/stdio.ts` | 74 |
 | `apps/mcp/test/egress-gates.test.ts` | 58 |
@@ -1876,7 +1876,7 @@
 | `apps/web-overlay/src/app/api/navigation/export/route.ts` | 35 |
 | `apps/web-overlay/src/app/api/navigation/reorder/route.ts` | 78 |
 | `apps/web-overlay/src/app/api/navigation/restore/route.ts` | 109 |
-| `apps/web-overlay/src/app/api/navigation/route.ts` | 198 |
+| `apps/web-overlay/src/app/api/navigation/route.ts` | 201 |
 | `apps/web-overlay/src/app/api/og/video/route.ts` | 118 |
 | `apps/web-overlay/src/app/api/resource/check-references/route.ts` | 51 |
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
@@ -4583,7 +4583,7 @@
 | `packages/core/src/pricing.ts` | 118 |
 | `packages/core/src/probe-cache.ts` | 235 |
 | `packages/core/src/probe-metrics.ts` | 177 |
-| `packages/core/src/probe-policy.ts` | 358 |
+| `packages/core/src/probe-policy.ts` | 361 |
 | `packages/core/src/profile.ts` | 100 |
 | `packages/core/src/query-correction.ts` | 399 |
 | `packages/core/src/query-intent.ts` | 266 |
@@ -4835,7 +4835,7 @@
 | `packages/store/src/repository/discovery-candidates.ts` | 257 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 207 |
-| `packages/store/src/repository/events.ts` | 767 |
+| `packages/store/src/repository/events.ts` | 770 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
 | `packages/store/src/repository/favorites.ts` | 750 |
 | `packages/store/src/repository/healing-proposals.ts` | 238 |
@@ -4965,7 +4965,7 @@
 | `packages/store/test/notification-email-relay.test.ts` | 110 |
 | `packages/store/test/notification-outbox-user-data.test.ts` | 101 |
 | `packages/store/test/notification-outbox.test.ts` | 418 |
-| `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
+| `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 354 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
 | `packages/store/test/pg-dialect.e2e.test.ts` | 566 |
 | `packages/store/test/pg-guard.ts` | 31 |

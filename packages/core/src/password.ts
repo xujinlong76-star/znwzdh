@@ -159,13 +159,22 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const r = Number(parts[2]);
   const p = Number(parts[3]);
   if (!Number.isFinite(N) || !Number.isFinite(r) || !Number.isFinite(p)) return false;
+  // 参数上界：N/r/p 全取自存储串且 maxmem 随之放大，无钳制时能写哈希行
+  // 的一方可用天文参数让登录校验 OOM/长阻塞。现行默认 N=2^14,r=8,p=2，
+  // 上界留足未来提参空间（N≤2^17、r≤16、p≤8，内存峰值约 128MB 量级）。
+  if (!Number.isInteger(N) || N < 1024 || N > 131_072 || (N & (N - 1)) !== 0) return false;
+  if (!Number.isInteger(r) || r < 1 || r > 16) return false;
+  if (!Number.isInteger(p) || p < 1 || p > 8) return false;
   // noUncheckedIndexedAccess：parts[4]/parts[5] 可能是 undefined，必须先收窄再进 Buffer.from
   const saltRaw = parts[4];
   const expectedRaw = parts[5];
   if (typeof saltRaw !== "string" || typeof expectedRaw !== "string") return false;
   const salt = Buffer.from(saltRaw, "base64");
   const expected = Buffer.from(expectedRaw, "base64");
-  if (salt.length === 0 || expected.length === 0) return false;
+  // 盐/哈希长度同样钳制：现行 16B 盐 / 64B 哈希，区间留兼容余量，
+  // 拒绝异常长度避免把任意大 keylen 喂给 scrypt。
+  if (salt.length < 8 || salt.length > 64) return false;
+  if (expected.length < 16 || expected.length > 128) return false;
   try {
     const derived = await scryptAsync(password, salt, expected.length, {
       N,

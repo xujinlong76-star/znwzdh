@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-17T05:34:11.000Z",
+  "generatedAt": "2026-12-17T09:32:17.705Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 218,
+    "docsMdDisk": 219,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -183,6 +183,12 @@
     },
     {
       "path": "FAKE-FEATURES-SWEEP-2026-12-04.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "FIXALL-LEDGER.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

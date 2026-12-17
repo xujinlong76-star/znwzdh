@@ -139,3 +139,20 @@ describe("R53 常见弱口令拒绝列表", () => {
     expect(validatePassword("my-password-is-not-12345678-ok")).toBeNull();
   });
 });
+
+describe("verifyPassword scrypt 参数上界（防存储串驱动 OOM）", () => {
+  const salt = Buffer.alloc(16, 1).toString("base64");
+  const hash = Buffer.alloc(64, 2).toString("base64");
+  it("天文 N/r/p 直接拒绝，不进 scrypt", async () => {
+    await expect(verifyPassword("x", `scrypt$1073741824$8$2$${salt}$${hash}`)).resolves.toBe(false);
+    await expect(verifyPassword("x", `scrypt$16384$1024$2$${salt}$${hash}`)).resolves.toBe(false);
+    await expect(verifyPassword("x", `scrypt$16384$8$1024$${salt}$${hash}`)).resolves.toBe(false);
+  });
+  it("非 2 的幂 N 与异常盐/哈希长度拒绝", async () => {
+    await expect(verifyPassword("x", `scrypt$16383$8$2$${salt}$${hash}`)).resolves.toBe(false);
+    const tinySalt = Buffer.alloc(2, 1).toString("base64");
+    await expect(verifyPassword("x", `scrypt$16384$8$2$${tinySalt}$${hash}`)).resolves.toBe(false);
+    const hugeHash = Buffer.alloc(4096, 2).toString("base64");
+    await expect(verifyPassword("x", `scrypt$16384$8$2$${salt}$${hugeHash}`)).resolves.toBe(false);
+  });
+});

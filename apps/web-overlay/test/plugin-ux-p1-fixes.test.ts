@@ -58,7 +58,8 @@ describe('P1-1 作者回复按服务端契约判 ok，不再判 res.success', ()
     const start = route.indexOf('/reviews/:id/reply')
     expect(start).toBeGreaterThan(-1)
     const block = route.slice(start, start + 2500)
-    expect(block).toContain('return { ok: true, review }')
+    // 公共 API 必须先通过字段白名单序列化；不能要求直接返回存储层原始 review。
+    expect(block).toContain('return { ok: true, review: publicPluginReview(')
   })
 })
 

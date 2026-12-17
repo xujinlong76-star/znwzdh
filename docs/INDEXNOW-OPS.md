@@ -36,10 +36,10 @@ $ grep -n 'cron:' .github/workflows/indexnow.yml
 
 ```
 # 手动演练：Actions → IndexNow 全站提交 → Run workflow，勾选 dryRun
-# 等价本地命令（需已配站点地址与 key）：
-NAVHUB_SITE_URL=https://nav.example NAVHUB_INDEXNOW_KEY=<key> node scripts/indexnow-submit.mjs --dry-run
+# 等价本地命令（dry-run 不需要 key，配 key 前即可对账）：
+NAVHUB_SITE_URL=https://nav.example node scripts/indexnow-submit.mjs --dry-run
 ```
-dry-run 只读两个 sitemap、打印 URL 数与样本，不发任何请求（`indexnow-submit.mjs:42-45`）。
+dry-run 只读两个 sitemap 对账：同 host 过滤（异 host/非法条目丢弃并计数打印）、去重、分批预览，不发推送请求。真推才校验 `NAVHUB_INDEXNOW_KEY`。`NAVHUB_SITE_URL` 必须与 sitemap loc 的规范域名同口径（www），否则条目会被全量丢弃并以非零退出显式报错，不会整批被引擎拒绝。推送成功 ≠ 收录，读数以站长平台为准。
 
 ## 3. 周存档与回执
 

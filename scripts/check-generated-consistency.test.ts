@@ -7,7 +7,7 @@
  * 骗过。本组用例在临时目录里造真实文件与符号链接逐项钉住。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -17,6 +17,7 @@ import {
   resolveMigrationImport,
   readRepoFileSync,
   resolveRepoFile,
+  writeRepoFileSync,
 } from "./check-generated-consistency.mjs";
 
 let base: string;
@@ -112,6 +113,17 @@ describe("迁移 import 路径安全（P0-34-A）", () => {
     }
     expect(readRepoFileSync(root, "packages/store/src/driver.ts").toString("utf8")).toContain("a = 1");
     expect(() => readRepoFileSync(root, "packages/store/src/ext-link.ts")).toThrow(/符号链接/);
+  });
+
+  it("写入端：正常写入通过，symlink 写入被拒且外部目标不被截断", () => {
+    writeRepoFileSync(root, "packages/store/src/written.json", "{\"ok\":true}\n");
+    expect(readFileSync(join(root, "packages/store/src/written.json"), "utf8")).toContain("ok");
+    const outsideBefore = readFileSync(join(base, "outside.ts"), "utf8");
+    expect(() => writeRepoFileSync(root, "packages/store/src/ext-link.ts", "pwned")).toThrow(/符号链接/);
+    expect(readFileSync(join(base, "outside.ts"), "utf8")).toBe(outsideBefore);
+    expect(() => writeRepoFileSync(root, "packages/store/src/dir-link/mod.ts", "pwned")).toThrow(/符号链接/);
+    expect(readFileSync(join(root, "packages/store/src/realdir/mod.ts"), "utf8")).toContain("m = 4");
+    expect(() => writeRepoFileSync(root, "../outside.ts", "pwned")).toThrow(/路径穿越/);
   });
 
   it("闭包收集与哈希只走真实文件", () => {

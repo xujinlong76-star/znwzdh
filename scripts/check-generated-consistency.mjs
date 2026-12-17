@@ -47,6 +47,7 @@ import {
   constants,
   existsSync,
   fstatSync,
+  ftruncateSync,
   lstatSync,
   openSync,
   readFileSync,
@@ -127,22 +128,68 @@ export function resolveRepoFile(root, relPath) {
  * 替换的 TOCTOU 窗口；打开后再经 /proc/self/fd 复核真实路径边界
  * （Linux；无 /proc 时跳过此复核，O_NOFOLLOW 仍生效）。
  */
+/**
+ * 打开后复核 fd 实际指向：普通文件 + （Linux）/proc/self/fd 真实路径
+ * 仍在仓库根内。非 Linux 无 /proc 时无法做打开后复核——此时只有
+ * 打开前检查与 O_NOFOLLOW（只护最终组件），不宣称完整 TOCTOU 防护；
+ * 本脚本的 CI 与生产环境均为 Linux。
+ */
+function assertFdInsideRoot(fd, root, relPath) {
+  if (!fstatSync(fd).isFile()) throw new Error("不是普通文件：" + relPath);
+  let fdReal;
+  try {
+    fdReal = realpathSync("/proc/self/fd/" + fd);
+  } catch {
+    return; // 非 Linux：见上方安全策略说明
+  }
+  if (!isPathInsideRoot(realpathSync(root), fdReal)) {
+    throw new Error("真实路径超出仓库根目录边界：" + relPath);
+  }
+}
+
 export function readRepoFileSync(root, relPath) {
   const absolute = resolveRepoFile(root, relPath);
-  const nofollow = constants.O_NOFOLLOW ?? 0;
-  const fd = openSync(absolute, constants.O_RDONLY | nofollow);
+  const fd = openSync(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
-    if (!fstatSync(fd).isFile()) throw new Error("不是普通文件：" + relPath);
-    try {
-      const fdReal = realpathSync("/proc/self/fd/" + fd);
-      if (!isPathInsideRoot(realpathSync(root), fdReal)) {
-        throw new Error("真实路径超出仓库根目录边界：" + relPath);
-      }
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("超出仓库根目录")) throw error;
-      // /proc 不可用（非 Linux）：保留 O_NOFOLLOW 与打开前检查
-    }
+    assertFdInsideRoot(fd, root, relPath);
     return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * 安全写入仓库内文件（manifest 写入端与读取端对称）：
+ * 打开前逐段拒绝 symlink；以 O_NOFOLLOW 打开但不带 O_TRUNC——先经
+ * fstat + /proc/self/fd 复核 fd 真实路径在仓库内，验证通过后才
+ * ftruncate 并写入。父目录在检查与打开之间被换成 symlink 时，
+ * fd 指向仓库外会被复核拦下，且外部文件不会被截断。
+ */
+export function writeRepoFileSync(root, relPath, content) {
+  const rootReal = realpathSync(root);
+  if (isAbsolute(relPath) || /^[a-zA-Z]:[\\/]/.test(relPath) || relPath.startsWith("\\\\")) {
+    throw new Error("拒绝绝对路径：" + relPath);
+  }
+  const segments = relPath.split(/[\\/]+/).filter((seg) => seg !== "" && seg !== ".");
+  if (segments.includes("..")) throw new Error("拒绝路径穿越（.. 段）：" + relPath);
+  const absolute = resolve(rootReal, ...segments);
+  if (!isPathInsideRoot(rootReal, absolute) || absolute === rootReal) {
+    throw new Error("路径超出仓库根目录边界：" + relPath);
+  }
+  if (existsSync(absolute)) {
+    assertNoSymlinkComponents(rootReal, absolute);
+  } else {
+    assertNoSymlinkComponents(rootReal, dirname(absolute));
+  }
+  const fd = openSync(
+    absolute,
+    constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
+    0o644,
+  );
+  try {
+    assertFdInsideRoot(fd, root, relPath);
+    ftruncateSync(fd, 0);
+    writeFileSync(fd, content, "utf8");
   } finally {
     closeSync(fd);
   }
@@ -270,15 +317,7 @@ function checkMigrationSourceManifest(problems) {
     assertNoSymlinkComponents(rootReal, dirname(manifestAbsolute));
   }
   if (process.argv.includes("--write-migration-manifest")) {
-    const fd = openSync(
-      manifestAbsolute,
-      constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0),
-    );
-    try {
-      writeFileSync(fd, expected, "utf8");
-    } finally {
-      closeSync(fd);
-    }
+    writeRepoFileSync(ROOT, MIGRATION_MANIFEST, expected);
     console.log("[generated-consistency] 已写入迁移源码 manifest：" + sourceFiles.length + " 个依赖文件 / " + manifest.migrationVersions.length + " 条迁移");
     return;
   }

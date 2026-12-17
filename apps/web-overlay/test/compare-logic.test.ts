@@ -495,6 +495,11 @@ describe('U-7 公开维度与空值文案', () => {
     expect(publicKeys).toEqual([
       'pricing',
       'price',
+      'freeQuota',
+      'cnAvailability',
+      'commercialUse',
+      'chineseSupport',
+      'watermarkExport',
       'rank',
       'favorites',
       'platform',

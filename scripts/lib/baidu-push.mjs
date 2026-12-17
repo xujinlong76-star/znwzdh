@@ -25,13 +25,12 @@ export const BAIDU_BATCH_LIMIT = 2000;
 export const BAIDU_PUSH_ENDPOINT = "http://data.zz.baidu.com/urls";
 
 /** 解码 XML 实体（&amp;/&lt;/&gt;/&quot;/&apos;），与 indexnow.mjs 同口径。 */
+const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
 export function decodeXml(text) {
-  return String(text)
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'");
+  // 单趟替换：链式 replace 会把 &amp;lt; 二次解码成 <（CodeQL double-unescape），
+  // 单趟正则只解一层，&amp;lt; 正确还原为字面量 &lt;。
+  return String(text).replace(/&(amp|lt|gt|quot|apos);/g, (_, name) => XML_ENTITIES[name]);
 }
 
 /** 从 sitemap XML 提取全部 <loc> URL（去空白、去空）。 */

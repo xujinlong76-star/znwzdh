@@ -5322,7 +5322,7 @@
 | `scripts/install-git-hooks.mjs` | 834 |
 | `scripts/junit-summary.mjs` | 230 |
 | `scripts/junit-summary.test.ts` | 207 |
-| `scripts/lib/baidu-push.mjs` | 153 |
+| `scripts/lib/baidu-push.mjs` | 152 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
 | `scripts/lib/ci-defused.mjs` | 969 |

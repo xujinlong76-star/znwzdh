@@ -39,7 +39,7 @@ describe("tool-facts 信封校验", () => {
     const did = findCuratedToolFacts("d-id.com")!;
     expect(did.startingPrice.status).toBe("pending"); // 定价页未呈现价格
     for (const r of CURATED_TOOL_FACTS)
-      if (!["bcut.bilibili.cn", "aigc.baidu.com", "bigmodel.cn", "tongyi.aliyun.com", "capcut.cn"].includes(r.key))
+      if (!["bcut.bilibili.cn", "aigc.baidu.com", "bigmodel.cn", "tongyi.aliyun.com", "capcut.cn", "klingai.com", "jimeng.jianying.com"] // 轮次30：可灵/即梦中国区官方渠道证据升 direct.includes(r.key))
         expect(r.cnAvailability.status).toBe("pending");
   });
 

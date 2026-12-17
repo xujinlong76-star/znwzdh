@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
-export const metadata: Metadata = {
-  title: '服务条款',
-  description: '服务内容、账号、投稿与插件、第三方站点责任说明。',
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: '服务条款',
+    description: '服务内容、账号、投稿与插件、第三方站点责任说明。',
+    alternates: { canonical: '/terms' },
+    ...(await pageShareMetadata({ url: '/terms', title: '服务条款', description: '服务内容、账号、投稿与插件、第三方站点责任说明。' })),
+  }
 }
 
 /**

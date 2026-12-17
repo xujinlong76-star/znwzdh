@@ -38,3 +38,11 @@
 ## 深挖轮换位置
 - 已挖：scripts（第1轮）、packages/ai+core（第1轮子代理）、apps/api+packages/store（第1轮子代理）。
 - 下一轮：apps/web-overlay，再下一轮 docker/workflows（high，只读报告+开 PR）。
+
+### 第 2 轮 2026-12-17 17:47 CST
+- 实测（轮内 main 前移）：开轮 main `0587d0da`、PR 35（ready 25/draft 10）；#827 经用户 17:53 批准合入，main 变 `99f86ad4`，#756/#777 已关闭，PR 32（ready 24/draft 8）。issue 3（#752/#720/#202）；dependabot 0；CodeQL 开放 9（同第1轮，待 #829/#831 合入后复测）。
+- 线上：首页 200（5.6s 偏慢）、`/api/health` 200（degraded→ok）、`/api/hub/sites` 200；build 仍 `b3c421dc` 旧部署，www 200 无 301（用户项不变）。
+- CI 阻塞根源实测：3 台 Linux 自托管 runner 全部 offline（仅 Windows runner online），CI workflow pending/queued，#828-#834 均 blocked 等 CI，本轮无可合入 PR，不强合。
+- 本轮修复：① #831 门禁红归因=file-index 漂移（唯一失败步），已按分支 head 实测行数重出索引推送 `459b6423`；② #829 同类漂移（CI 未跑先修）推送 `76284428`；③ apps/web-overlay 深挖（子代理）6 条 finding，修 4 条开 PR #835 `396aab7e`：合集书签导出未转义 XSS（medium）、侧边栏 /algorithms 死链、视频沙箱日志无上限、插件 homepage 未过 safeHref。入队：overlay↔apps/web 跟踪镜像 5 文件漂移且 CI vendor 后比对查不出（medium-low，需 mirror 同步+CI 前置校验，workflows 属 high 只开 PR）、小猫猫 widget safeCardUrl 弱于 safeHref（low，只有 min.js 在仓）、health 内部 token `===` 比较（low）。
+- #811 红 5 项、#794 红 2 项门禁步同为 file-index 漂移（旧分支），正解是 rebase 到新 main 后重生成，与维护/战略轮次协调，不在旧基点上打补丁。ready dirty 簇更新：#826 #798 #796 #792 #791 #790 #789 #788 #786 #775 #771 #767 #764（13 个）。
+- 深挖轮换：已挖 scripts/ai/core/api/store（第1轮）、apps/web-overlay（第2轮）；下一轮 docker/workflows（high，只读报告+开 PR 等用户）。

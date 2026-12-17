@@ -12,7 +12,7 @@
     },
     "packages/core/src": {
       "files": 123,
-      "lines": 31744
+      "lines": 31760
     },
     "packages/store/src": {
       "files": 116,
@@ -20,7 +20,7 @@
     },
     "packages/ai/src": {
       "files": 19,
-      "lines": 6268
+      "lines": 6273
     },
     "packages/mcp/src": {
       "files": 15,

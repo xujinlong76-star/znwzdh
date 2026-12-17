@@ -4492,7 +4492,7 @@
 | `packages/ai/src/index.ts` | 11 |
 | `packages/ai/src/llm.ts` | 73 |
 | `packages/ai/src/llm/client.ts` | 645 |
-| `packages/ai/src/llm/http.ts` | 421 |
+| `packages/ai/src/llm/http.ts` | 426 |
 | `packages/ai/src/llm/keypool.ts` | 59 |
 | `packages/ai/src/llm/stream.ts` | 299 |
 | `packages/ai/src/llm/types.ts` | 223 |
@@ -4520,7 +4520,7 @@
 | `packages/ai/test/llm-media.test.ts` | 459 |
 | `packages/ai/test/llm-redos.test.ts` | 259 |
 | `packages/ai/test/llm-response-limits.test.ts` | 140 |
-| `packages/ai/test/llm-thinking-timeout.test.ts` | 248 |
+| `packages/ai/test/llm-thinking-timeout.test.ts` | 266 |
 | `packages/ai/test/llm-thinking.test.ts` | 256 |
 | `packages/ai/test/llm.test.ts` | 525 |
 | `packages/ai/test/mail.test.ts` | 340 |
@@ -4576,7 +4576,7 @@
 | `packages/core/src/diy-layout/ranking.ts` | 70 |
 | `packages/core/src/diy-layout/sanitize.ts` | 231 |
 | `packages/core/src/diy-layout/suggestion.ts` | 84 |
-| `packages/core/src/dynamic-tool-synthesizer.ts` | 649 |
+| `packages/core/src/dynamic-tool-synthesizer.ts` | 665 |
 | `packages/core/src/ecosystem.ts` | 288 |
 | `packages/core/src/facets.ts` | 413 |
 | `packages/core/src/federated-recommendation.ts` | 156 |
@@ -4714,7 +4714,7 @@
 | `packages/core/test/modular-registry-sync.test.ts` | 242 |
 | `packages/core/test/nextgen-3.test.ts` | 224 |
 | `packages/core/test/nextgen-4.test.ts` | 241 |
-| `packages/core/test/nextgen-5.test.ts` | 306 |
+| `packages/core/test/nextgen-5.test.ts` | 326 |
 | `packages/core/test/p2p-mesh-sync-extra.test.ts` | 171 |
 | `packages/core/test/p2p-mesh-sync.test.ts` | 148 |
 | `packages/core/test/password.test.ts` | 141 |

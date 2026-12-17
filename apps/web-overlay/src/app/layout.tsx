@@ -137,6 +137,14 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     // PWA：manifest 由 app/manifest.ts 自动注入
     manifest: '/manifest.webmanifest',
+    // RSS 自动发现的根级兜底：此前只有首页声明 alternates.types，
+    // 从子页进入的聚合器/浏览器扩展发现不了 /feed.xml。Next 对
+    // alternates 是整表替换（不深合并），自带 alternates（含 canonical）
+    // 的页面不受影响、仍以自身声明为准；未声明 alternates 的页面
+    // 由这里获得 feed 发现入口。首页的同值声明保留不动。
+    alternates: {
+      types: { 'application/rss+xml': '/feed.xml' },
+    },
     appleWebApp: {
       capable: true,
       statusBarStyle: 'default',

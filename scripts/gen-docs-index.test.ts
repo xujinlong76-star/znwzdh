@@ -6,10 +6,12 @@
  *   1. 生成后 --check 绿；
  *   2. 新增未登记 .md（模拟 ADR-0012 漏登记）→ --check 判红且点名该文件；
  *   3. 重出索引后恢复绿；
- *   4. 索引登记的文件被删 → --check 判红。
+ *   4. 索引登记的文件被删 → --check 判红；
+ *   5. 已登记 GIT_TRACKED_DOCS 的文件被标 tracked=false/source=disk-extra
+ *      → --check 语义校验判红（PR #867 chatgpt-handoff 误标回放）。
  */
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,5 +79,29 @@ describe("gen-docs-index", () => {
     const red = runGen(["--check"]);
     expect(red.status).toBe(1);
     expect(red.out).toContain("0001-first.md");
+  });
+
+  it("已登记清单的文件被标 tracked=false/disk-extra 时 --check 判红（#867 语义校验回放）", () => {
+    // docs/INDEX.md 在 GIT_TRACKED_DOCS 清单内，生成后应标 git-tracked
+    write("docs/INDEX.md", "# index\n");
+    expect(runGen().status).toBe(0);
+    const idxPath = join(dir, "docs/docs-index.json");
+    const idx = JSON.parse(readFileSync(idxPath, "utf8")) as {
+      docs: { path: string; tracked: boolean; source: string }[];
+    };
+    const entry = idx.docs.find((d) => d.path === "INDEX.md");
+    expect(entry).toMatchObject({ tracked: true, source: "git-tracked" });
+    // 复刻 #867 旧错：已提交/已登记文件被标成未跟踪 disk-extra
+    if (entry) {
+      entry.tracked = false;
+      entry.source = "disk-extra";
+    }
+    writeFileSync(idxPath, JSON.stringify(idx, null, 2) + "\n", "utf8");
+    const red = runGen(["--check"]);
+    expect(red.status).toBe(1);
+    expect(red.out).toContain("INDEX.md");
+    // 重出索引后恢复绿
+    expect(runGen().status).toBe(0);
+    expect(runGen(["--check"]).status).toBe(0);
   });
 });

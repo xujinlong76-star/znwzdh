@@ -2,18 +2,26 @@
 /**
  * 文档索引的单一事实源生成器（零依赖，Node >= 20 / 实测 Node 24.22.2）。
  *
- * 背景：docs/ 下 87 份（git 已跟踪口径，见 docs/INDEX.md 引用的 metrics.json）
+ * 背景：docs/ 下 88 份（git 已跟踪口径，见 docs/INDEX.md 引用的 metrics.json）
  * .md 按「日期 + 轮次」平铺，光看文件名分不清「现行 / 历史 / 提案」，也无从阻止
  * 并行会话新增 .md 而无人登记。本脚本把 docs/ 下每一份 .md 收进
  * docs/docs-index.json（machine-readable），并给 --check 模式做棘轮：
  * 只要磁盘上出现「未登记的新增 .md」，就 exit 1。
  *
  * 口径（2026-11-06 实测，全部来自 glob/grep/read/git，不编造）：
- *   - docs/ 下 git 已跟踪 .md = 87（GIT_TRACKED_DOCS 常量，见 docs/INDEX.md 的 87 口径）。
+ *   - docs/ 下 git 已跟踪 .md = 88（GIT_TRACKED_DOCS 常量；2026-11-06 实测 87，2026-12-17 补登记 audit/chatgpt-handoff-20261217.md 后为 88）。
  *   - docs/ 下磁盘实存 .md 以运行时枚举为准：初始采集 91 = 87 已跟踪 + 4 份未跟踪
  *     docs/adr/（0001/0002/0003 三份 ADR + README.md）。并行会话随后新增的未跟踪
  *     .md 由 buildIndex() 动态纳入并标 source=disk-extra，--check 不误报。
  *     本索引以「磁盘全量」为登记口径，逐份标注 tracked / untracked。
+ *   - --check 语义校验（2026-12-17，PR #867）：tracked/source 必须互洽
+ *     （tracked=true ⟺ source=git-tracked），登记进 GIT_TRACKED_DOCS 的文件
+ *     在索引里必须标 tracked=true/source=git-tracked 且真实出现在
+ *     git ls-files 中；反之标 git-tracked 的条目必须已登记清单。
+ *     存量漂移（git 已跟踪但未登记清单）以棘轮基线
+ *     UNREGISTERED_TRACKED_BASELINE 封顶：超过基线判红（新增已提交文档
+ *     漏登记，如 #867 的 audit/chatgpt-handoff-20261217.md 曾被标
+ *     tracked=false/source=disk-extra），低于基线只告警提示下调基线。
  *   - deliverables/ 15 个顶层子目录（含 1 个空目录 code-scan-2026-11-01）、
  *     20 份 .md 报告（任务书说 19，实测 20，按真实名称全量登记，不凑数删减）。
  *   - scripts/ 下 check-*.mjs = 66 个（2026-12-16 main 实测补登记 check-page-payload-budget / check-file-line-ratchet.test 并移出非门禁 probe-site-icons；2026-11-08 补齐时为 42 个），
@@ -30,6 +38,7 @@
  * --check 模式全程只读，不修改任何文件，可安全接入 CI / pnpm verify。
  * 本脚本不修改 scripts/check-governance.mjs 或 scripts/verify.mjs（由 Lead 集成）。
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,7 +56,7 @@ const argv = process.argv.slice(2);
 // 建索引那天（2026-11-06），无法反映真实重出时刻；--check 不比对本字段，故不影响门禁。
 const GENERATED_AT = new Date().toISOString();
 
-/** docs/ 下 git 已跟踪的 87 份 .md（git ls-files 口径，顺序与 docs/INDEX.md 同款按路径排序）。 */
+/** docs/ 下 git 已跟踪的 88 份 .md（git ls-files 口径，顺序与 docs/INDEX.md 同款按路径排序；2026-12-17 补登记 audit/chatgpt-handoff-20261217.md，87→88）。 */
 const GIT_TRACKED_DOCS = [
   "ACCOUNT-LIFECYCLE-2026-11-01.md",
   "AGNES-LLM-INTEGRATION-PLAN-2026-10-19.md",
@@ -109,6 +118,7 @@ const GIT_TRACKED_DOCS = [
   "VIDEO-LINE-COMMIT-PLAN-2026-10-29.md",
   "VIDEO-LLM-EVAL-PLAN.md",
   "acceptance-report.md",
+  "audit/chatgpt-handoff-20261217.md",
   "competitor-walkthrough/README.md",
   "navigation-enhancement-plan.md",
   "research-notes.md",
@@ -137,6 +147,15 @@ const GIT_TRACKED_DOCS = [
   "wiki/12-user-center.md",
   "wiki/README.md"
 ];
+
+/**
+ * 存量棘轮基线：git 已跟踪但未登记进 GIT_TRACKED_DOCS 的 docs/*.md 份数上限。
+ * 2026-12-17 PR #867 实测：git ls-files docs/*.md = 226，清单登记 88，差 138。
+ * 这 138 份在索引里标 tracked=false（disk-extra / adr-untracked），是历史存量，
+ * 一次性全量补登记不在 #867 范围；基线封顶保证新增已提交文档漏登记必判红，
+ * 存量逐步补登记后把本基线同步下调（--check 低于基线时会告警提示）。
+ */
+const UNREGISTERED_TRACKED_BASELINE = 138;
 
 /**
  * docs/adr/ 下的 ADR 与索引 README：同样要登记，否则 --check 会误报。
@@ -375,7 +394,7 @@ function buildIndex() {
       scriptsCheckMjs: CHECK_SCRIPTS.length
     },
     notes: [
-      "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
+      "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；2026-12-17 补登记 audit/chatgpt-handoff-20261217.md 后清单为 88 份。本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造数字。",
       "初始采集时磁盘实存 91 份 = 87 已跟踪 + 4 份未跟踪 docs/adr/（3 ADR + README）；采集后又出现并行会话新增的未跟踪 .md 时，buildIndex() 会动态纳入并标 source=disk-extra，--check 不误报。",
       "任务书给的 deliverables/ 19 份报告 = 旧口径；磁盘实存 20 份 .md，按真实名称全量登记，不凑数删减。",
       "本索引只登记 docs/ 下的 .md；docs/ 下另有 metrics.json / plan-status.json 等非 .md 文件，由各自生成器负责（metrics.json 见 scripts/gen-docs-metrics.mjs）。",
@@ -407,9 +426,95 @@ function loadExisting() {
   }
 }
 
+/**
+ * git ls-files 口径的 docs/*.md 集合（相对 docs/ 的路径）。
+ * git 不可用 / 非仓库（如单测临时目录夹具）时返回 null，语义校验的
+ * git 部分跳过（与 check-generated-consistency.mjs 同口径：无 git 不假红）。
+ */
+function gitTrackedDocs() {
+  let out;
+  try {
+    out = execFileSync("git", ["ls-files", "--", "docs"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return null;
+  }
+  return new Set(
+    out.split("\n").filter((f) => f.startsWith("docs/") && f.endsWith(".md")).map((f) => f.slice("docs/".length)),
+  );
+}
+
+/**
+ * tracked/source 语义校验（2026-12-17，PR #867）：
+ * 索引条目的 tracked/source 必须与登记清单和 git ls-files 一致，
+ * 不能只数条目数——#867 的 audit/chatgpt-handoff-20261217.md 已提交入库，
+ * 却因未登记 GIT_TRACKED_DOCS 被生成器标成 tracked=false/source=disk-extra，
+ * 旧 --check 只查「登记与否」查不出来。
+ * 返回 { problems, unregisteredTracked }：后者为 git 已跟踪但未登记清单的
+ * 份数（git 不可用时 null），供棘轮基线比对与告警。
+ */
+function trackedSourceProblems(idx) {
+  const problems = [];
+  const staticTracked = new Set(GIT_TRACKED_DOCS);
+  const adr = new Set(UNTRACKED_ADR_DOCS);
+  if (idx.counts && idx.counts.docsMdGitTracked !== undefined && idx.counts.docsMdGitTracked !== GIT_TRACKED_DOCS.length) {
+    problems.push("counts.docsMdGitTracked=" + idx.counts.docsMdGitTracked + " 与 GIT_TRACKED_DOCS 清单长度 " + GIT_TRACKED_DOCS.length + " 不符");
+  }
+  if (idx.counts && idx.counts.docsMdUntrackedAdr !== undefined && idx.counts.docsMdUntrackedAdr !== UNTRACKED_ADR_DOCS.length) {
+    problems.push("counts.docsMdUntrackedAdr=" + idx.counts.docsMdUntrackedAdr + " 与 UNTRACKED_ADR_DOCS 清单长度 " + UNTRACKED_ADR_DOCS.length + " 不符");
+  }
+  const seen = new Set();
+  for (const d of idx.docs) {
+    if (!d || typeof d.path !== "string") continue;
+    if (seen.has(d.path)) problems.push("索引条目重复：docs/" + d.path);
+    seen.add(d.path);
+    if (typeof d.tracked !== "boolean" || !["git-tracked", "adr-untracked", "disk-extra"].includes(d.source)) {
+      problems.push("tracked/source 形状非法：docs/" + d.path + " tracked=" + d.tracked + " source=" + d.source);
+      continue;
+    }
+    if ((d.source === "git-tracked") !== d.tracked) {
+      problems.push("tracked/source 不互洽：docs/" + d.path + " tracked=" + d.tracked + " source=" + d.source + "（tracked=true 必须且只能是 source=git-tracked）");
+    }
+    if (staticTracked.has(d.path) && !(d.tracked && d.source === "git-tracked")) {
+      problems.push("已登记 GIT_TRACKED_DOCS 但索引未标 git-tracked：docs/" + d.path + " tracked=" + d.tracked + " source=" + d.source);
+    }
+    if (d.tracked && !staticTracked.has(d.path)) {
+      problems.push("索引标 git-tracked 但未登记 GIT_TRACKED_DOCS 清单：docs/" + d.path);
+    }
+    if (adr.has(d.path) !== (d.source === "adr-untracked")) {
+      problems.push("adr 登记与 source 不一致：docs/" + d.path + " source=" + d.source);
+    }
+  }
+  const gitTracked = gitTrackedDocs();
+  let unregisteredTracked = null;
+  if (gitTracked) {
+    for (const f of GIT_TRACKED_DOCS) {
+      if (!gitTracked.has(f)) problems.push("GIT_TRACKED_DOCS 登记但 git ls-files 无此文件：docs/" + f);
+    }
+    for (const d of idx.docs) {
+      if (d && d.tracked && !gitTracked.has(d.path)) {
+        problems.push("索引标 tracked=true 但 git ls-files 无此文件：docs/" + d.path);
+      }
+    }
+    unregisteredTracked = [...gitTracked].filter((f) => !staticTracked.has(f)).length;
+    if (unregisteredTracked > UNREGISTERED_TRACKED_BASELINE) {
+      problems.push(
+        "git 已跟踪但未登记 GIT_TRACKED_DOCS 的 docs .md 有 " + unregisteredTracked +
+          " 份，超过存量棘轮基线 " + UNREGISTERED_TRACKED_BASELINE +
+          "：新增已提交文档漏登记（把新文档补进 GIT_TRACKED_DOCS 并同步计数后重生成索引）",
+      );
+    }
+  }
+  return { problems, unregisteredTracked };
+}
+
 // 检查现有索引与磁盘是否一致：未登记、已删除与计数不符都记问题
 function check() {
   const problems = [];
+  let unregisteredTracked = null;
   const existing = loadExisting();
   if (!existing) {
     problems.push("docs/docs-index.json 不存在 → 先跑默认生成模式");
@@ -438,6 +543,9 @@ function check() {
       if (idx.counts && idx.counts.deliverablesMdReports !== undefined && idx.counts.deliverablesMdReports !== DELIVERABLES_REPORTS.length) {
         problems.push("counts.deliverablesMdReports 与清单长度不符");
       }
+      const semantic = trackedSourceProblems(idx);
+      problems.push(...semantic.problems);
+      unregisteredTracked = semantic.unregisteredTracked;
     }
   }
   // 人读文档存在性（只检查，不修改）
@@ -454,6 +562,19 @@ function check() {
   console.log("[docs-index] ✅ --check 通过：docs/ 下 " + diskDocs().length + " 份 .md 全部已登记；" +
     "deliverables/ " + idx.counts.deliverablesMdReports + " 份报告 / " + idx.counts.deliverablesTopLevelDirs + " 个子目录；" +
     "scripts/ " + idx.counts.scriptsCheckMjs + " 个 check-*.mjs。");
+  if (unregisteredTracked === null) {
+    console.warn("[docs-index] ⚠ git ls-files 不可用，tracked/source 的 git 语义校验已跳过（CI 有 git，会校验）。");
+  } else if (unregisteredTracked < UNREGISTERED_TRACKED_BASELINE) {
+    console.warn(
+      "[docs-index] ⚠ git 已跟踪但未登记 GIT_TRACKED_DOCS 的 docs .md 已降到 " + unregisteredTracked +
+        " 份，低于存量棘轮基线 " + UNREGISTERED_TRACKED_BASELINE + "，请把基线下调到实测值。",
+    );
+  } else if (unregisteredTracked > 0) {
+    console.warn(
+      "[docs-index] ⚠ 存量漂移：git 已跟踪但未登记 GIT_TRACKED_DOCS 的 docs .md 有 " + unregisteredTracked +
+        " 份（棘轮基线 " + UNREGISTERED_TRACKED_BASELINE + "，索引中标 tracked=false）；新增已提交文档漏登记会超过基线判红。",
+    );
+  }
   /**
    * 非致命告警：登记数与磁盘实物不一致时必须看得见。
    *

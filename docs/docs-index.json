@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-17T14:05:28.000Z",
+  "generatedAt": "2026-12-17T14:11:18.063Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
     "docsMdDisk": 236,
-    "docsMdGitTracked": 87,
+    "docsMdGitTracked": 88,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
     "scriptsCheckMjs": 66
   },
   "notes": [
-    "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
+    "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；2026-12-17 补登记 audit/chatgpt-handoff-20261217.md 后清单为 88 份。本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造数字。",
     "初始采集时磁盘实存 91 份 = 87 已跟踪 + 4 份未跟踪 docs/adr/（3 ADR + README）；采集后又出现并行会话新增的未跟踪 .md 时，buildIndex() 会动态纳入并标 source=disk-extra，--check 不误报。",
     "任务书给的 deliverables/ 19 份报告 = 旧口径；磁盘实存 20 份 .md，按真实名称全量登记，不凑数删减。",
     "本索引只登记 docs/ 下的 .md；docs/ 下另有 metrics.json / plan-status.json 等非 .md 文件，由各自生成器负责（metrics.json 见 scripts/gen-docs-metrics.mjs）。",
@@ -693,8 +693,8 @@
     },
     {
       "path": "audit/chatgpt-handoff-20261217.md",
-      "tracked": false,
-      "source": "disk-extra",
+      "tracked": true,
+      "source": "git-tracked",
       "status": "historical"
     },
     {

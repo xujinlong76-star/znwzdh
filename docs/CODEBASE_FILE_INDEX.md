@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T18:45:00.000Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,16 +21,16 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 253 | 245 | 7 |
+| `docs` | 254 | 246 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 383 | 382 | 1 |
+| `scripts` | 386 | 385 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12002** | **5334** | **6667** |
+| **合计** | **12006** | **5338** | **6667** |
 
 ## `根级文件`
 
@@ -4283,7 +4283,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1742 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4349,6 +4349,7 @@
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
 | `docs/strategy/competitor-learning-ledger.md` | 327 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
+| `docs/strategy/seo-baidu-push-20261218.md` | 43 |
 | `docs/strategy/seo-keyword-opportunities.md` | 66 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
@@ -5085,6 +5086,8 @@
 | `scripts/apply-web-overlay.mjs` | 46 |
 | `scripts/audit-exceptions.json` | 39 |
 | `scripts/audit-plugin-urls.mjs` | 212 |
+| `scripts/baidu-push.mjs` | 159 |
+| `scripts/baidu-push.test.ts` | 120 |
 | `scripts/backfill-facets.mjs` | 266 |
 | `scripts/backfill-hub-id.mjs` | 150 |
 | `scripts/backfill-hub-id.test.mjs` | 156 |
@@ -5319,6 +5322,7 @@
 | `scripts/install-git-hooks.mjs` | 834 |
 | `scripts/junit-summary.mjs` | 230 |
 | `scripts/junit-summary.test.ts` | 207 |
+| `scripts/lib/baidu-push.mjs` | 153 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
 | `scripts/lib/ci-defused.mjs` | 969 |

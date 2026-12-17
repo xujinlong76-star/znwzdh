@@ -72,8 +72,6 @@ export interface ClickReportContext {
   position?: number
   /** 页面停留秒数（由调用方在离开时补报时使用） */
   dwellSeconds?: number
-  /** 点击来源归因（与中枢 source 枚举一致）：AI 找站推荐卡片带 ai_find */
-  source?: 'search' | 'copilot_citation' | 'ai_find'
   /**
    * 幂等键：同一次用户动作的重试（含离线出箱重放）必须复用同一个值。
    * 不传则由 reportClick 生成；直接调用 buildClickEventBody 的调用方不传即不带，

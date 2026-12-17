@@ -407,6 +407,23 @@ describe('P1 #10 触控目标：热榜页', () => {
   })
 })
 
+describe('P1 #10 触控目标：similar-sites-explorer 重置筛选钮 pointer-coarse 44px', () => {
+  // 2026-12-17 扩区：similar-sites-explorer.tsx 空态「重置全部筛选」钮
+  // 原 h-8(32px) 加 pointer-coarse:min-h-11 pointer-coarse:min-w-11，
+  // 触屏放大至 44px，视觉不变。非导航（非 href），是筛选操作钮。
+  it('含 pointer-coarse:min-h-11 pointer-coarse:min-w-11', () => {
+    const src = read('src/components/similar-sites-explorer.tsx')
+    expect(src).toContain('pointer-coarse:min-h-11')
+    expect(src).toContain('pointer-coarse:min-w-11')
+  })
+
+  it('重置筛选钮仍保留 onClick={resetFilters} 锚点', () => {
+    // 机制断言：不钉 className 字面量，只断结构锚点
+    const src = read('src/components/similar-sites-explorer.tsx')
+    expect(src).toContain('onClick={resetFilters}')
+  })
+})
+
 describe('P1 #10 跟进：wayback-resolver 的 isPotentialBrokenHttpCode 不删', () => {
   it('仍在 overlay 镜像里导出——事实源在 packages/core，且 core 单测在用', () => {
     // 父轮 grep 称它在 overlay src 无调用方，属实；但它不是死代码：

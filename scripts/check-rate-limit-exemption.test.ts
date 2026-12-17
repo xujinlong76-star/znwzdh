@@ -372,7 +372,7 @@ describe("CI 接线（源码级钉子）", () => {
 
   it("凭据在 next start 之前写进环境（模块顶层常量只在进程启动时读一次）", () => {
     const tokenAt = ci.indexOf("NAVHUB_INTERNAL_TOKEN=");
-    const webStartAt = ci.indexOf("node_modules/next/dist/bin/next start -p 3000");
+    const webStartAt = ci.indexOf('node_modules/next/dist/bin/next start -p "$NAVHUB_ISR_WEB_PORT"');
     expect(tokenAt, "ci.yml 里找不到 NAVHUB_INTERNAL_TOKEN 的写入").toBeGreaterThan(-1);
     expect(webStartAt, "ci.yml 里找不到启动 Web 产物的命令").toBeGreaterThan(-1);
     expect(tokenAt, "凭据写晚了：web 启动后才写，进程不会带这个头").toBeLessThan(webStartAt);
@@ -386,7 +386,7 @@ describe("CI 接线（源码级钉子）", () => {
 
   it("豁免步骤自己不重启 web，且两层缓存都清", () => {
     const step = ci.slice(stepStart, nextStepStart > stepStart ? nextStepStart : undefined);
-    expect(step).not.toContain("next/dist/bin/next start -p 3000");
+    expect(step).not.toContain('next/dist/bin/next start -p "$NAVHUB_ISR_WEB_PORT"');
     expect(step).toContain("apps/web/.next/server/route-cache");
     expect(step).toContain("apps/web/.next/cache/fetch-cache");
   });

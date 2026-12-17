@@ -276,6 +276,13 @@ export interface NavigationSubItem {
   videoConfig?: VideoConfig
 }
 
+/**
+ * 视频平台配置（loader 投影后形态）：type 必填，其余字段可选。
+ * 缺省语义：可选字段缺省 = loader 不写出该键（data-loader.ts 缺省即省略，
+ * 不写 undefined），「全空 videoConfig」只写回退后的 type（custom），
+ * 无 videoConfig 时整段省略；消费方一律先判可选链 / `??` / `|| []`
+ * 再读其余字段（如 stats ?? {}、chapters ?? []、mirrors ?? []）。
+ */
 export interface VideoConfig {
   /**
    * `custom` 用于无法归到 B 站/YouTube 的来源（webhook 直投、手工录入的第三方链接）。

@@ -4660,7 +4660,7 @@
 | `packages/core/src/ssrf-ports.ts` | 76 |
 | `packages/core/src/taxonomy-governance.ts` | 529 |
 | `packages/core/src/taxonomy-rules.ts` | 174 |
-| `packages/core/src/tool-facts.ts` | 596 |
+| `packages/core/src/tool-facts.ts` | 603 |
 | `packages/core/src/types.ts` | 862 |
 | `packages/core/src/url-deep-diagnose.ts` | 596 |
 | `packages/core/src/url-host.ts` | 124 |

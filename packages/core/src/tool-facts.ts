@@ -84,6 +84,13 @@ export const TOOL_FACT_FIELDS = Object.keys(TOOL_FACT_TTL_DAYS) as Array<
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** 严格校验真实日历日期，拒绝 Date 自动归一化的 2026-02-31。 */
+export function isValidToolFactDate(value: string | null | undefined): value is string {
+  if (typeof value !== "string" || !DATE_RE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 export function validateToolFactRecord(
   record: ToolFactRecord,
   now: Date = new Date(),

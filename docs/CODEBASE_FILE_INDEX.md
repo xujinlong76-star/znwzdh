@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T17:32:42.465Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 642 | 639 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9643 | 3082 | 6561 |
+| `apps/web-overlay` | 9644 | 3083 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 382 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12002** | **5334** | **6667** |
+| **合计** | **12003** | **5335** | **6667** |
 
 ## `根级文件`
 
@@ -1936,7 +1936,7 @@
 | `apps/web-overlay/src/app/brief/error.tsx` | 14 |
 | `apps/web-overlay/src/app/brief/hotlist-freshness.tsx` | 41 |
 | `apps/web-overlay/src/app/brief/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/brief/page.tsx` | 502 |
+| `apps/web-overlay/src/app/brief/page.tsx` | 506 |
 | `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 833 |
 | `apps/web-overlay/src/app/category/[slug]/error.tsx` | 19 |
 | `apps/web-overlay/src/app/category/[slug]/opengraph-image.tsx` | 76 |
@@ -3611,6 +3611,7 @@
 | `apps/web-overlay/test/secure-random.test.ts` | 129 |
 | `apps/web-overlay/test/security-headers.test.ts` | 374 |
 | `apps/web-overlay/test/self-signed-cert.ts` | 162 |
+| `apps/web-overlay/test/seo-brief-stale-empty-noindex.test.ts` | 39 |
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 200 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 105 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
@@ -4283,7 +4284,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1742 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |

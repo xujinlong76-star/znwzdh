@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-17T14:11:34.488Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -4283,7 +4283,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1742 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4492,7 +4492,7 @@
 | `packages/ai/src/index.ts` | 11 |
 | `packages/ai/src/llm.ts` | 73 |
 | `packages/ai/src/llm/client.ts` | 645 |
-| `packages/ai/src/llm/http.ts` | 421 |
+| `packages/ai/src/llm/http.ts` | 426 |
 | `packages/ai/src/llm/keypool.ts` | 59 |
 | `packages/ai/src/llm/stream.ts` | 299 |
 | `packages/ai/src/llm/types.ts` | 223 |
@@ -4520,7 +4520,7 @@
 | `packages/ai/test/llm-media.test.ts` | 459 |
 | `packages/ai/test/llm-redos.test.ts` | 259 |
 | `packages/ai/test/llm-response-limits.test.ts` | 140 |
-| `packages/ai/test/llm-thinking-timeout.test.ts` | 248 |
+| `packages/ai/test/llm-thinking-timeout.test.ts` | 266 |
 | `packages/ai/test/llm-thinking.test.ts` | 256 |
 | `packages/ai/test/llm.test.ts` | 525 |
 | `packages/ai/test/mail.test.ts` | 340 |
@@ -4576,7 +4576,7 @@
 | `packages/core/src/diy-layout/ranking.ts` | 70 |
 | `packages/core/src/diy-layout/sanitize.ts` | 231 |
 | `packages/core/src/diy-layout/suggestion.ts` | 84 |
-| `packages/core/src/dynamic-tool-synthesizer.ts` | 649 |
+| `packages/core/src/dynamic-tool-synthesizer.ts` | 665 |
 | `packages/core/src/ecosystem.ts` | 288 |
 | `packages/core/src/facets.ts` | 413 |
 | `packages/core/src/federated-recommendation.ts` | 156 |
@@ -4714,7 +4714,7 @@
 | `packages/core/test/modular-registry-sync.test.ts` | 242 |
 | `packages/core/test/nextgen-3.test.ts` | 224 |
 | `packages/core/test/nextgen-4.test.ts` | 241 |
-| `packages/core/test/nextgen-5.test.ts` | 306 |
+| `packages/core/test/nextgen-5.test.ts` | 326 |
 | `packages/core/test/p2p-mesh-sync-extra.test.ts` | 171 |
 | `packages/core/test/p2p-mesh-sync.test.ts` | 148 |
 | `packages/core/test/password.test.ts` | 141 |

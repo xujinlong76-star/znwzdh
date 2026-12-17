@@ -264,6 +264,9 @@ function startWeb() {
       ...process.env,
       PORT: String(WEB_PORT),
       NEXT_DIST_DIR: distDir,
+      // 与 CI 监督进程分支同口径：本地 e2e 生产服务器以 localhost 注入
+      // SITE_URL，origin.ts 生产非公网守卫只认这个专用标记豁免（CI 不豁免）
+      NAVHUB_E2E_PROD: '1',
       NAVHUB_STORAGE_BASE_URL: process.env.NAVHUB_STORAGE_BASE_URL ?? hubUrl,
       NAVHUB_SITE_URL: process.env.NAVHUB_SITE_URL ?? webUrl,
     },

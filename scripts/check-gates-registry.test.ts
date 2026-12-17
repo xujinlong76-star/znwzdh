@@ -202,3 +202,100 @@ describe("门禁清单：现状与双向对照", () => {
     expect(res.out).toContain("name 重复");
   });
 });
+
+
+describe("生成物两接线点：步骤级接线坐标登记（check:generated / generated-consistency）", () => {
+  // gates.json 的 when=ci 门禁按**作业**登记（validateRegistry 禁止 ci 门禁带 script），
+  // 而这两处接线是**作业内步骤**：check-web-overlay 作业的 gate-generated（pnpm check:generated，
+  // 六条生成链聚合纯校验）与 verify-gates 作业的 generated-consistency
+  // （node scripts/check-generated-consistency.mjs）。作业级登记已闭环，步骤级坐标的
+  // 事实源是 scripts/lib/ci-defused.mjs 的撤防表（gate-generated / generated-consistency），
+  // gates.json 侧按既有惯例（public-asset-size / pseudo-guards 等条目）在宿主条目 why 里
+  // 注明步骤级坐标。本块钉三处一致：ci.yml 步骤在场 ⇔ ci-defused 登记 ⇔ gates.json 注明。
+  const REAL_DEFUSED = join(REPO_ROOT, "scripts/lib/ci-defused.mjs");
+
+  /** 从 ci.yml 取某个作业的步骤块（按两级缩进的 job 头切分） */
+  function jobBlock(source: string, jobName: string): string {
+    const lines = source.split(/\r?\n/).map((l) => l.replace(/\r$/, ""));
+    let start = -1;
+    for (let i = 0; i < lines.length; i++) {
+      if (/^  [a-zA-Z0-9_-]+:$/.test(lines[i]) && lines[i].slice(2, -1) === jobName) {
+        start = i;
+        break;
+      }
+    }
+    expect(start, `ci.yml 里找不到作业 ${jobName}`).toBeGreaterThanOrEqual(0);
+    let end = lines.length;
+    for (let i = start + 1; i < lines.length; i++) {
+      if (/^  [a-zA-Z0-9_-]+:$/.test(lines[i])) {
+        end = i;
+        break;
+      }
+    }
+    return lines.slice(start, end).join("\n");
+  }
+
+  /** 三处一致断言；任一处漂移即抛（供正反用例共用） */
+  function assertGeneratedWiring(ci: string, defused: string, registry: { gates?: Array<{ name: string; why?: string }> }) {
+    const overlayJob = jobBlock(ci, "check-web-overlay");
+    if (!overlayJob.includes("id: gate-generated") || !overlayJob.includes("pnpm check:generated")) {
+      throw new Error("check-web-overlay 作业缺 check:generated 步骤（id gate-generated）——接线被删而清单仍绿");
+    }
+    const verifyJob = jobBlock(ci, "verify-gates");
+    if (!verifyJob.includes("id: generated-consistency") || !verifyJob.includes("check-generated-consistency.mjs")) {
+      throw new Error("verify-gates 作业缺 generated-consistency 步骤——接线被删而清单仍绿");
+    }
+    if (!defused.includes('id: "gate-generated"')) {
+      throw new Error('ci-defused.mjs 撤防表缺 gate-generated 登记——步骤 skipped 时账上没有它');
+    }
+    if (!defused.includes('id: "generated-consistency"')) {
+      throw new Error('ci-defused.mjs 撤防表缺 generated-consistency 登记——步骤 skipped 时账上没有它');
+    }
+    const gates = registry.gates ?? [];
+    const overlayGate = gates.find((g) => g.name === "check-web-overlay");
+    if (!overlayGate?.why?.includes("gate-generated")) {
+      throw new Error("gates.json 的 check-web-overlay 条目 why 缺 gate-generated 步骤级坐标注记");
+    }
+    const verifyGate = gates.find((g) => g.name === "verify-gates");
+    if (!verifyGate?.why?.includes("generated-consistency")) {
+      throw new Error("gates.json 的 verify-gates 条目 why 缺 generated-consistency 步骤级坐标注记");
+    }
+  }
+
+  it("三处一致：ci.yml 步骤在场 + ci-defused 登记 + gates.json 注明 ⇒ 不抛（登记后绿）", () => {
+    const ci = readFileSync(REAL_CI, "utf8");
+    const defused = readFileSync(REAL_DEFUSED, "utf8");
+    const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
+    expect(() => assertGeneratedWiring(ci, defused, registry)).not.toThrow();
+  });
+
+  it("ci.yml 删掉 check:generated 步骤 ⇒ 红（接线被删而守卫仍绿 = 假绿）", () => {
+    const ci = readFileSync(derive("ci-without-gate-generated.yml", REAL_CI, /      - run: pnpm check:generated\n        id: gate-generated\n/, ""), "utf8");
+    const defused = readFileSync(REAL_DEFUSED, "utf8");
+    const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
+    expect(() => assertGeneratedWiring(ci, defused, registry)).toThrow("check:generated 步骤");
+  });
+
+  it("ci.yml 删掉 generated-consistency 步骤 ⇒ 红", () => {
+    const ci = readFileSync(derive("ci-without-generated-consistency.yml", REAL_CI, /        id: generated-consistency\n        run: node scripts\/check-generated-consistency\.mjs\n/, ""), "utf8");
+    const defused = readFileSync(REAL_DEFUSED, "utf8");
+    const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
+    expect(() => assertGeneratedWiring(ci, defused, registry)).toThrow("generated-consistency 步骤");
+  });
+
+  it("ci-defused 撤防表漏登 generated-consistency ⇒ 红（步骤 skipped 时账上没有它）", () => {
+    const ci = readFileSync(REAL_CI, "utf8");
+    const defused = readFileSync(derive("ci-defused-without-consistency.mjs", REAL_DEFUSED, /        id: "generated-consistency",\n        label: "生成物一致性（check-generated-consistency）",\n/, ""), "utf8");
+    const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
+    expect(() => assertGeneratedWiring(ci, defused, registry)).toThrow("generated-consistency 登记");
+  });
+
+  it("gates.json 条目漏登步骤级坐标注记 ⇒ 红（构造坏清单：接线在跑但清单不知道它存在）", () => {
+    const ci = readFileSync(REAL_CI, "utf8");
+    const defused = readFileSync(REAL_DEFUSED, "utf8");
+    const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
+    registry.gates.find((g: { name: string }) => g.name === "check-web-overlay").why = "覆写层门禁（模拟已含 gate-generated 步骤级注记）";
+    registry.gates.find((g: { name: string }) => g.name === "verify-gates").why = "门禁接线作业（无步骤级注记的坏清单）";
+    expect(() => assertGeneratedWiring(ci, defused, registry)).toThrow("generated-consistency 步骤级坐标注记");
+  });
+});

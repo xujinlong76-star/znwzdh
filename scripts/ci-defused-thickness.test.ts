@@ -151,6 +151,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     // file-index / docs-index）⇒ 41。
     // 2026-12-16：42 → 45。第260轮撤防登记表补 web-sites-budget / web-html-budget /
     // generated-consistency 三门禁（test-web 10 → 12、verify-gates 5 → 6）。
-    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(45);
+    // 2026-12-18：45 → 46。verify-gates 接入 check-core-mirrors（core 镜像同源与未登记副本检测）。
+    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(46);
   });
 });

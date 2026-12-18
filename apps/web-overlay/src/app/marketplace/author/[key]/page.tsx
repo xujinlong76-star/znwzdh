@@ -11,6 +11,7 @@ import { AUTHOR_KEY_RE, loadPluginAuthor } from '@/lib/server/plugin-author'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { profilePageLd } from '@/lib/seo/json-ld'
+import { authorItemListLd } from '@/lib/plugins/author-itemlist'
 import { JsonLd } from '@/components/json-ld'
 import AuthorPluginsView from './author-plugins-view'
 
@@ -94,9 +95,15 @@ async function PluginAuthorBody({ params }: { params: Promise<{ key: string }> }
         })
       : null
 
+  const itemListLd =
+    probe.status === 'ok' && origin
+      ? authorItemListLd(origin, probe.data.author, probe.data.items)
+      : null
+
   return (
     <>
       {ld ? <JsonLd data={ld} /> : null}
+      {itemListLd ? <JsonLd data={itemListLd} /> : null}
       <AuthorPluginsView
         ownerKey={safeKey}
         initialData={probe.status === 'ok' ? probe.data : null}

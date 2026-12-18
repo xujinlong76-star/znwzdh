@@ -130,7 +130,18 @@ if (check) {
   if (normalize(current) === normalize(generated)) {
     console.log("[file-index] ✅ 索引与已跟踪文件集一致");
   } else {
+    const currentLines = normalize(current).split("\n");
+    const generatedLines = normalize(generated).split("\n");
+    const maxLines = Math.max(currentLines.length, generatedLines.length);
+    const firstDiff = Array.from({ length: maxLines }, (_, i) => i).find(
+      (i) => currentLines[i] !== generatedLines[i],
+    );
     console.error("[file-index] ❌ 索引漂移：请运行 node scripts/gen-file-index.mjs 重出并同批提交");
+    if (firstDiff !== undefined) {
+      console.error(`[file-index] 首个差异行 ${firstDiff + 1}`);
+      console.error(`[file-index] 当前：${JSON.stringify(currentLines[firstDiff] ?? "<missing>")}`);
+      console.error(`[file-index] 生成：${JSON.stringify(generatedLines[firstDiff] ?? "<missing>")}`);
+    }
     process.exit(1);
   }
 } else {

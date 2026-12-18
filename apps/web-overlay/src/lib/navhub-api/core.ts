@@ -110,10 +110,23 @@ const HUB_STATUS_HINT: Record<number, string> = {
   409: '冲突：同名凭据已存在，或未吊销凭据已达上限',
   413: '请求体过大',
   429: '请求过于频繁，请稍后再试',
-  502: '山羊胡中枢不可用（连接失败）：请确认 API 服务已启动（默认 :8787）',
+  502: '山羊胡中枢不可用（连接失败），请稍后再试',
   503: '山羊胡中枢暂时不可用，请稍后再试',
   // 504 由 /api/hub 代理自己发出（等上游到上限主动掐断）：说「慢」而不是说「坏」
   504: '山羊胡中枢响应超时（代理已等到上限主动中断，这次请求确实算得久，可直接重试）',
+}
+
+/**
+ * 服务端错误文案脱敏（2026-12-18）：上游原始报错可能带内网地址
+ * （如 `API upstream unreachable 127.0.0.1:8787/api/themes`），
+ * 原样透传会把内网拓扑画到用户界面上。命中内网地址/端口形态的
+ * 文案整句换通用提示；正常人话原样保留。payload 原文不动
+ * （调用方按机器码分支，不渲染 payload）。
+ */
+const INTERNAL_ADDRESS_RE =
+  /(127\.0\.0\.1|localhost|0\.0\.0\.0|\b10\.\d+\.\d+\.\d+|\b192\.168\.\d+\.\d+|\b172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?/
+export function sanitizeHubMessage(message: string): string {
+  return INTERNAL_ADDRESS_RE.test(message) ? '服务暂时不可用，请稍后再试' : message
 }
 
 // 构造中枢错误：优先用服务端消息，缺省按状态码给提示，并把响应体挂到 payload 上
@@ -123,7 +136,7 @@ export function hubError(
   payload?: Record<string, unknown>,
 ): Error & { status: number; payload?: Record<string, unknown> } {
   const msg = serverMessage && serverMessage.trim()
-    ? serverMessage.trim()
+    ? sanitizeHubMessage(serverMessage.trim())
     : HUB_STATUS_HINT[status] ?? ('山羊胡中枢返回 HTTP ' + status)
   const err = new Error(msg) as Error & { status: number; payload?: Record<string, unknown> }
   err.status = status
@@ -169,7 +182,7 @@ export async function hubServerMessage(res: Response): Promise<HubServerErrorDet
       const first = issues[0] as { path?: unknown; message?: unknown }
       const where = Array.isArray(first.path) && first.path.length > 0 ? '（字段 ' + first.path.join('.') + '）' : ''
       if (typeof first.message === 'string') {
-        return { message: '参数无效' + where + '：' + first.message, payload }
+        return { message: sanitizeHubMessage('参数无效' + where + '：' + first.message), payload }
       }
     }
     /**
@@ -181,15 +194,15 @@ export async function hubServerMessage(res: Response): Promise<HubServerErrorDet
      * 老接口里有直接把中文写进 `error` 的，靠下面的回退仍然命中。
      */
     if (typeof parsed.message === 'string' && parsed.message.trim()) {
-      return { message: parsed.message.trim(), payload }
+      return { message: sanitizeHubMessage(parsed.message.trim()), payload }
     }
     const detailText = typeof parsed.detail === 'string' ? parsed.detail : typeof parsed.details === 'string' ? parsed.details : ''
     if (detailText.trim()) {
       const errPrefix = typeof parsed.error === 'string' && parsed.error.trim() ? `${parsed.error.trim()}：` : ''
-      return { message: `${errPrefix}${detailText.trim()}`, payload }
+      return { message: sanitizeHubMessage(`${errPrefix}${detailText.trim()}`), payload }
     }
     if (typeof parsed.error === 'string' && parsed.error.trim()) {
-      return { message: parsed.error, payload }
+      return { message: sanitizeHubMessage(parsed.error), payload }
     }
     return { payload }
   } catch {

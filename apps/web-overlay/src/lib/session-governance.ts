@@ -1,4 +1,5 @@
 import { headers } from 'next/headers'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import type { AuthSessionShape, SessionGovernance } from './auth.config'
 
 /**
@@ -24,11 +25,7 @@ import type { AuthSessionShape, SessionGovernance } from './auth.config'
 
 /** api 基址：与 route.ts / hub-session-check 同一份 env 口径。 */
 function apiBase(): string {
-  return (
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    process.env.NAVHUB_API_BASE_URL ??
-    'http://127.0.0.1:8787'
-  ).replace(/\/+$/, '')
+  return hubBaseUrl()
 }
 
 interface RemoteGovernance {

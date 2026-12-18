@@ -25,8 +25,9 @@ export function SessionSync() {
   useEffect(() => {
     let cancelled = false
 
-    // 跑一次会话同步：登录与匿名都要广播就绪
-    const run = async () => {
+    // 跑一次会话同步：登录与匿名都要广播就绪；返回是否已确认身份
+    // （探测/同步失败 = 未确认，调用方安排重试，见下方调度）
+    const run = async (): Promise<boolean> => {
       // 「会话同步完成」只广播一次：登录与匿名都要发，页面才能区分
       // 「确实是匿名」和「还没同步完」（见 hooks/useIdentityReady.ts）
       let announced = false
@@ -51,15 +52,15 @@ export function SessionSync() {
         const probe = await probeClientSession()
         // 取不到会话 ≠ 未登录：网络中断 / 非 2xx / 正文坏了都保持本机身份，
         // 否则一次抖动就会把已同步的 userId 清掉，用户「掉回匿名」并重新触发合并
-        if (probe.kind !== 'ok') return
+        if (probe.kind !== 'ok') return false
         const session = probe.session
         if (!session.user?.id) {
           clearIdentity()
-          return
+          return true
         }
 
         const expected = canonicalUserId(session.user)
-        if (!expected) return
+        if (!expected) return false
 
         // 已经同步过的普通页面访问不再打一次 /api/me/sync（省掉每页一个写请求）；
         // 首次登录或 userId 被清理时仍走服务端 upsert。
@@ -72,9 +73,9 @@ export function SessionSync() {
         }
         if (storedUserId !== expected) {
           const sync = await fetch('/api/me/sync', { method: 'POST', cache: 'no-store' })
-          if (!sync.ok) return
+          if (!sync.ok) return false
           const data = (await sync.json()) as { identity?: string }
-          if (cancelled || !data.identity) return
+          if (cancelled || !data.identity) return false
           identity = data.identity
         }
 
@@ -82,12 +83,12 @@ export function SessionSync() {
         window.dispatchEvent(new CustomEvent('navhub_identity_changed', { detail: { identity } }))
 
         const anon = getAnonId()
-        if (!anon) return
+        if (!anon) return true
         const flag = `navhub.merge.${identity}.${anon}`
         try {
-          if (readRaw(flag)) return
+          if (readRaw(flag)) return true
         } catch {
-          return
+          return true
         }
 
         const merge = await fetch('/api/me/merge', {
@@ -112,8 +113,10 @@ export function SessionSync() {
             // 存储不可用：下次仍会重试
           }
         }
+        return true
       } catch {
         // 会话/中枢不可用：保持现状，不覆盖本地身份
+        return false
       } finally {
         // 任何路径（登录 / 匿名 / 请求失败）都要解锁页面：失败时按当前身份继续，
         // 页面自身的降级态再处理「取数失败」，不让身份同步成为新的无限等待点
@@ -121,9 +124,39 @@ export function SessionSync() {
       }
     }
 
-    void run()
+    // 未确认就重试（2026-12-18 登录态分裂）：此前只跑一次，探测/同步
+    // 撞上上游抖动就按匿名广播，/favorites、/me/history 在整个 SPA
+    // 会话里永不自愈，而服务端渲染的 /me 显示已登录。退避重试有界
+    // （5s/15s/30s），回前台再补一次；确认后（登录或真匿名）停。
+    let confirmed = false
+    let running = false
+    let attempt = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const schedule = async () => {
+      if (cancelled || confirmed || running) return
+      running = true
+      try {
+        confirmed = await run()
+      } finally {
+        running = false
+      }
+      if (!cancelled && !confirmed && attempt < 3) {
+        const delay = [5000, 15000, 30000][attempt]
+        attempt += 1
+        timer = setTimeout(() => void schedule(), delay)
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void schedule()
+    }
+    void schedule()
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       cancelled = true
+      if (timer) clearTimeout(timer)
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [])
 

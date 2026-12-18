@@ -1,4 +1,5 @@
 import { isAdminAccessAllowed, type AdminUserLike } from '@/lib/auth.config'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { NextResponse, type NextRequest } from 'next/server'
 import { checkWriteOrigin, trustedOriginsFromEnv } from '@/lib/hub-proxy'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
@@ -33,11 +34,7 @@ import {
  */
 
 function apiBase(): string {
-  return (
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    process.env.NAVHUB_API_BASE_URL ??
-    'http://127.0.0.1:8787'
-  ).replace(/\/+$/, '')
+  return hubBaseUrl()
 }
 
 /** 问 api 要会话；失败/无会话一律返回 null（fail-closed）。 */

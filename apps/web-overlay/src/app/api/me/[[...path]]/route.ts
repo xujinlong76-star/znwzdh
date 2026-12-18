@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { readServerSession } from '@/lib/auth-server-session'
 import { readRequestSessionGovernance } from '@/lib/session-governance'
 import { hubIdentitySecret, identitySignatureHeaders, signIdentity } from '@/lib/identity-signature'
@@ -28,11 +29,7 @@ import {
  *  - anonId 合并额外要求 `x-navhub-anon-signature`（证明对匿名身份的所有权）；
  *  - 中枢 `/api/me` 只信任这里注入的签名身份。
  */
-const HUB_BASE = (
-  process.env.NAVHUB_STORAGE_BASE_URL ??
-  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-  'http://localhost:8787'
-).replace(/\/+$/, '')
+const HUB_BASE = hubBaseUrl()
 
 const TIMEOUT_MS = 15_000
 const INTERNAL_TOKEN = (process.env.NAVHUB_INTERNAL_TOKEN ?? '').trim()

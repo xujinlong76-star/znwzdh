@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { sanitizeForwardedFor, upstreamTimeoutMs } from '@/lib/hub-proxy';
 import { buildPinnedHubUrl, guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard';
 import { createRequestRateLimiter } from '@/lib/stream-budget';

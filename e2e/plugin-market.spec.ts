@@ -620,7 +620,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
 
     // 找到该插件卡片并点击解封上架。点击可能落在 React 挂载前（页面挂载时
     // 有四路并行取数，水合窗口较宽）——15s 未见即补击一次再等一轮。
-    const quarantinedCard = page.locator('div.rounded-2xl', { hasText: searchPackName });
+    const quarantinedCard = page.locator('[data-testid="admin-plugin-card"][data-plugin-slug="' + slug + '"]');
     await expect(quarantinedCard).toBeVisible({ timeout: 15_000 }).catch(async () => {
       await quarantinedTab.click();
       await expect(quarantinedCard).toBeVisible({ timeout: 15_000 });

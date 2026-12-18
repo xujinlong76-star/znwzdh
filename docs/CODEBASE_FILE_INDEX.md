@@ -227,7 +227,7 @@
 | `apps/api/src/restore-staging.ts` | 37 |
 | `apps/api/src/routes/account.ts` | 593 |
 | `apps/api/src/routes/ai-chat.ts` | 163 |
-| `apps/api/src/routes/ai-config.ts` | 960 |
+| `apps/api/src/routes/ai-config.ts` | 956 |
 | `apps/api/src/routes/ai-find.ts` | 230 |
 | `apps/api/src/routes/aliases.ts` | 33 |
 | `apps/api/src/routes/archive.ts` | 405 |
@@ -4840,7 +4840,7 @@
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
 | `packages/store/src/plugin-taps-table.ts` | 28 |
-| `packages/store/src/repository.ts` | 2810 |
+| `packages/store/src/repository.ts` | 2813 |
 | `packages/store/src/repository/analytics.ts` | 211 |
 | `packages/store/src/repository/auth-tokens.ts` | 181 |
 | `packages/store/src/repository/backup-platform.ts` | 669 |
@@ -4872,7 +4872,7 @@
 | `packages/store/src/repository/io.ts` | 113 |
 | `packages/store/src/repository/jobs.ts` | 906 |
 | `packages/store/src/repository/llm-config.ts` | 69 |
-| `packages/store/src/repository/llm-prices.ts` | 106 |
+| `packages/store/src/repository/llm-prices.ts` | 105 |
 | `packages/store/src/repository/llm-quota.ts` | 320 |
 | `packages/store/src/repository/llm-usage.ts` | 544 |
 | `packages/store/src/repository/maintenance.ts` | 210 |
@@ -4979,7 +4979,7 @@
 | `packages/store/test/kv-retention.test.ts` | 80 |
 | `packages/store/test/last-recompute-rank-at.test.ts` | 39 |
 | `packages/store/test/legacy-token-expiry.test.ts` | 73 |
-| `packages/store/test/llm-prices.test.ts` | 195 |
+| `packages/store/test/llm-prices.test.ts` | 219 |
 | `packages/store/test/llm-quota-reservation-pg.e2e.test.ts` | 227 |
 | `packages/store/test/llm-quota-reservation-pg.test.ts` | 320 |
 | `packages/store/test/llm-quota-reservation.test.ts` | 384 |

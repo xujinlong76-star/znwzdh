@@ -37,10 +37,13 @@ export async function generateMetadata({
 
   const canonical = `/marketplace/author/${encodeURIComponent(safeKey)}`
   if (probe.status === 'failed') {
+    // 降级壳（通用标题、无作者数据）不进索引，与详情页降级口径统一
+    // （#869）；follow 保留内链权重，恢复后正常态自动可索引。
     return {
       title: '作者主页与插件作品',
       description: '查看作者在插件市场公开发布的全部插件与主页资料',
       alternates: { canonical },
+      robots: { index: false, follow: true },
       ...(await pageShareMetadata({
         url: canonical,
         title: '作者主页与插件作品',

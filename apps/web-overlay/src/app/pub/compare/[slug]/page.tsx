@@ -101,10 +101,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (probe.status === 'miss') notFound()
   const canonical = shareCanonical(safeSlug)
   if (probe.status === 'failed') {
+    // 降级壳（通用标题、无快照数据）noindex,follow，与详情页降级口径
+    // 统一（#869）；恢复后正常态自动可索引。
     return {
       title: '对照表分享',
       description: '别人分享的对照表：冻结在某一天的只读对照，内容不再更新。',
       alternates: { canonical },
+      robots: { index: false, follow: true },
     }
   }
   const count = probe.data.snapshot.items.length

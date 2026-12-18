@@ -36,6 +36,23 @@ describe('I4 收录策略', () => {
     expect(page).not.toMatch(/index:\s*false/)
   })
 
+  it('作者页与公开分享页降级壳 noindex,follow，正常态不误伤', () => {
+    // 三态 probe 的 failed 分支是通用标题降级壳：此前漏 robots，
+    // 中枢抖动时会被当真实页收录（作者页还在 sitemap 里）。
+    // 与 #869 详情页降级口径统一；每文件只许一处 index:false，
+    // 锁住正常态不被顺手改成 noindex。
+    for (const path of [
+      '../src/app/marketplace/author/[key]/page.tsx',
+      '../src/app/pub/[slug]/page.tsx',
+      '../src/app/pub/compare/[slug]/page.tsx',
+    ]) {
+      const page = read(path)
+      const failed = page.slice(page.indexOf("probe.status === 'failed'"))
+      expect(failed).toMatch(/robots:\s*\{\s*index:\s*false,\s*follow:\s*true\s*\}/)
+      expect(page.match(/index:\s*false/g)).toHaveLength(1)
+    }
+  })
+
   it('/graph 补静态说明且保持可索引', () => {
     const page = read('../src/app/graph/page.tsx')
     expect(page).toContain('如何读这张图谱')

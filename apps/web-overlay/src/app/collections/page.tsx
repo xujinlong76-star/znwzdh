@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { cacheLife, cacheTag } from 'next/cache'
@@ -25,6 +26,28 @@ import type { HubCollection } from '@/lib/navhub-api/collections'
  * 面包屑用服务端 Breadcrumbs（带 BreadcrumbList JSON-LD）：本页已是
  * 服务端组件，不再需要客户端版 Trail——JSON-LD 与可见足迹同源进 SSR。
  */
+/**
+ * 合集列表元信息：标题/描述/canonical 与 layout 同口径（layout 的
+ * title.template 给本页字符串标题追加站点名，与原 default 渲染一致），
+ * 只多一件事——取不到或无合集时页面是降级壳，noindex,follow 不收录
+ * 空壳（与 /brief、/scenes 同口径）。条件 robots 只能放 page 级：
+ * 放 layout 会级联到 /collections/[slug] 详情页。
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const cols = await loadCollections()
+  return {
+    title: '合集',
+    description: '按主题整理的站点合集',
+    alternates: { canonical: '/collections' },
+    ...(!cols || cols.length === 0 ? { robots: { index: false, follow: true } } : {}),
+    ...(await pageShareMetadata({
+      url: '/collections',
+      title: '合集',
+      description: '按主题整理的站点合集',
+    })),
+  }
+}
+
 async function loadCollections(): Promise<HubCollection[] | null> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })

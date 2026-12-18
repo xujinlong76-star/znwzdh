@@ -92,6 +92,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: description,
     keywords: HUB_KEYWORDS.categoryIndex,
     alternates: { canonical: '/category' },
+    ...(!hasGroups ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: '/category', title, description })),
   }
 }

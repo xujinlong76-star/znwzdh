@@ -53,6 +53,11 @@ export async function generateMetadata(): Promise<Metadata> {
     description: description,
     keywords: HUB_KEYWORDS.hot,
     alternates: { canonical: '/hot' },
+    // 降级壳不收录（与 /brief、/scenes 同口径）：榜单取不到或两榜皆空时
+    // 页面只剩降级提示，仍可索引会把空壳喂给搜索引擎（soft 404）。
+    ...(!counts || counts.siteEntries + counts.pluginEntries === 0
+      ? { robots: { index: false, follow: true } }
+      : {}),
     ...(await pageShareMetadata({
       url: '/hot',
       title,

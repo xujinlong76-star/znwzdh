@@ -327,7 +327,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // file-index / docs-index）⇒ 41。
     // 2026-12-11 扩展删除：gate-extensions 步骤保留并改为 check-extensions
     // 断言已删扩展不回潮，登记表同步补登（±0）⇒ 41。
-    expect(res.out).toContain("撤防账已接线（10 个作业 / 45 道门禁");
+    expect(res.out).toContain("撤防账已接线（10 个作业 / 46 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(10);
   });
 
@@ -457,5 +457,19 @@ describe("CI workflow cancellation safety", () => {
     const res = runGate(writeFixture("ci-cancel-in-progress.yml", weakened), GATE_TEST);
     expect(res.status).not.toBe(0);
     expect(res.out).toContain("cancel-in-progress: false");
+  });
+});
+
+describe("市场预览硬门禁", () => {
+  it.each(["if: false", "continue-on-error: true"])("拒绝 %s 绕过", (line) => {
+    const source = readFileSync(REAL_CI, "utf8");
+    const weakened = source.replace(
+      /(        id: isr-marketplace-preview(\r?\n))/,
+      (_match, prefix: string, eol: string) => prefix + `        ${line}${eol}`,
+    );
+    expect(weakened).not.toBe(source);
+    const result = runGate(writeFixture(`marketplace-${line.split(":")[0]}.yml`, weakened), GATE_TEST);
+    expect(result.status).not.toBe(0);
+    expect(result.out).toContain("市场预览必须是 check-isr-live 中无条件的硬门禁");
   });
 });

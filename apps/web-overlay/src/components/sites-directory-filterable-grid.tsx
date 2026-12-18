@@ -254,16 +254,29 @@ export function SitesDirectoryFilterableGrid({
                 : `本站收录的 ${totalSites} 个站点中暂未包含该关键词。您可以直接前往全站搜索引擎进行多路召回（拼音 / 语义 / 全文）。`
             }
             action={
-              <Button asChild size="sm" className="text-xs gap-1.5 bg-primary text-primary-foreground">
-                <Link href={`/search?q=${encodeURIComponent(filterQuery.trim())}`}>
-                  <span>
-                    {fetchedOnly
-                      ? '在全站搜索引擎中深度搜索'
-                      : `在全站 ${totalSites} 个站点中深度搜索`}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button asChild size="sm" className="text-xs gap-1.5 bg-primary text-primary-foreground">
+                  <Link href={`/search?q=${encodeURIComponent(filterQuery.trim())}`}>
+                    <span>
+                      {fetchedOnly
+                        ? '在全站搜索引擎中深度搜索'
+                        : `在全站 ${totalSites} 个站点中深度搜索`}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </Button>
+                {/* 空态枢纽出口（#844）：目录内筛选无匹配时除全站搜索外，
+                    再给场景/平替/合集三个 P0 承接枢纽，避免空态成死路。 */}
+                <Button asChild variant="outline" size="sm" className="text-xs">
+                  <Link href="/scenes">按场景找工具</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="text-xs">
+                  <Link href="/similar">找相似站与平替</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="text-xs">
+                  <Link href="/collections">浏览专题合集</Link>
+                </Button>
+              </div>
             }
           />
         </div>

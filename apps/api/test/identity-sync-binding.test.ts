@@ -16,8 +16,9 @@ import { join } from "node:path";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
+import { randomUUID } from "node:crypto";
 import { generateToken, hashToken } from "../src/auth.ts";
-import { signIdentity } from "../src/identity-signature.ts";
+import { signIdentity, signIdentityV3 } from "../src/identity-signature.ts";
 
 const BOOTSTRAP = "identity-binding-bootstrap-secret";
 const SECRET = "identity-binding-test-secret-0123456789abcdef";
@@ -190,6 +191,21 @@ describe("实例令牌：写用户身份需要 write 与签名", () => {
     });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().id).toBe(target);
+  });
+
+  it("BFF 的一次合法登录身份同步只核验一次签名 → 200", async () => {
+    const target = "credentials:quicklink-account";
+    const ts = Math.floor(Date.now() / 1000);
+    const nonce = randomUUID();
+    const result = await sync(secureApp, { provider: "credentials", providerId: "quicklink-account" }, {
+      authorization: "Bearer " + BOOTSTRAP,
+      "x-navhub-user-id": target,
+      "x-navhub-identity-ts": String(ts),
+      "x-navhub-identity-nonce": nonce,
+      "x-navhub-identity-signature-v3": signIdentityV3(SECRET, target, ts, nonce, "user"),
+    });
+    expect(result.statusCode, result.body).toBe(200);
+    expect(result.json().id).toBe(target);
   });
 
   it("配了签名密钥：签名对不上目标身份 → 401（不能借 write 令牌冒名）", async () => {

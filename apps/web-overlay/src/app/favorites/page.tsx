@@ -145,6 +145,7 @@ import {
   findMovedFavorites,
   readDismissedMovedNoticeAliases,
   resolveFavorites,
+  resolveMovedSiteIdById,
 } from '@/lib/favorites-live-resolve'
 import { resolveBatchKeyboardAction } from '@/lib/batch-keyboard'
 import {
@@ -908,29 +909,54 @@ export default function FavoritesPage() {
   }, [cloudIdentity, favorites, tagDraft])
 
   /**
-   * 保存快捷链接：创建时全量校验（validateQuicklink），不过就地报错、
-   * 不写盘。写入走 updateMeta（本地先落盘、置脏），随后由批量同步
-   * （ops 带 quickPrefix/templateUrl 对）推到云端，换设备登录即回来；
-   * 服务端落库时还会用同口径校验收敛非法对。
-   * 前缀冲突只警告不拦截：触发时用户 quicklink 优先于内置引擎。
+   * 快捷链接两字段一次写入。先保存本机，已登录就立即走现有批量同步，
+   * 由同一条链路处理服务端确认和脏标记；不能只等后台队列。
    */
+  const persistQuicklink = useCallback(async (
+    siteId: string,
+    pair: { quickPrefix: string | null; templateUrl: string | null },
+  ) => {
+    if (manageBusy || !identityReady.ready) return
+    if (!favorites.updateMeta(siteId, pair)) {
+      setQuicklinkError('快捷链接未能保存到本机，请重试。')
+      return
+    }
+    setQuicklinkEditor(null)
+    setQuicklinkError(null)
+    const identity = identityReady.identity
+    if (!identity || identityReady.isAnonymous || getIdentity() !== identity) return
+
+    setManageBusy(true)
+    const result = await runCloudSync()
+    setManageBusy(false)
+    if (getIdentity() !== identity) return
+    const canonicalId = resolveMovedSiteIdById(siteId)
+    const confirmed = result.ok && result.cloud?.some((item) =>
+      item.siteId === canonicalId &&
+      (item.quickPrefix ?? null) === pair.quickPrefix &&
+      (item.templateUrl ?? null) === pair.templateUrl,
+    )
+    if (!confirmed) {
+      setSyncNote('快捷链接的变更仅保存在本机，尚未同步到云端；请稍后在收藏页重试同步')
+      setSyncStatus('error')
+    } else {
+      setSyncNote('快捷链接已同步到云端')
+      setSyncStatus('success')
+    }
+  }, [favorites, identityReady, manageBusy, runCloudSync])
+
   const saveQuicklink = useCallback((siteId: string) => {
     const checked = validateQuicklink({ prefix: quickPrefixDraft, templateUrl: quickTemplateDraft })
     if (!checked.ok) {
       setQuicklinkError(checked.message)
       return
     }
-    favorites.updateMeta(siteId, { quickPrefix: checked.prefix, templateUrl: checked.templateUrl })
-    setQuicklinkEditor(null)
-    setQuicklinkError(null)
-  }, [favorites, quickPrefixDraft, quickTemplateDraft])
+    void persistQuicklink(siteId, { quickPrefix: checked.prefix, templateUrl: checked.templateUrl })
+  }, [persistQuicklink, quickPrefixDraft, quickTemplateDraft])
 
-  /** 清除快捷链接：两个字段一起清（null = 清除），随批量同步推到云端 */
   const clearQuicklink = useCallback((siteId: string) => {
-    favorites.updateMeta(siteId, { quickPrefix: null, templateUrl: null })
-    setQuicklinkEditor(null)
-    setQuicklinkError(null)
-  }, [favorites])
+    void persistQuicklink(siteId, { quickPrefix: null, templateUrl: null })
+  }, [persistQuicklink])
 
   // 把收藏导出为 JSON 文件下载（未回填 live 索引时注明是原始快照）
   const handleExportPlain = () => {
@@ -2917,11 +2943,11 @@ export default function FavoritesPage() {
                             aria-label="快捷链接模板"
                             className="h-7 min-w-0 flex-1 text-[11px]"
                           />
-                          <Button size="sm" variant="ghost" className="h-7 px-1" aria-label="保存快捷链接" onClick={() => saveQuicklink(f.siteId)}>
+                          <Button size="sm" variant="ghost" className="h-7 px-1" aria-label="保存快捷链接" disabled={manageBusy || !identityReady.ready} onClick={() => saveQuicklink(f.siteId)}>
                             <Check className="h-3.5 w-3.5" />
                           </Button>
                           {(f.quickPrefix || f.templateUrl) && (
-                            <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px] text-muted-foreground" onClick={() => clearQuicklink(f.siteId)}>
+                            <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px] text-muted-foreground" disabled={manageBusy || !identityReady.ready} onClick={() => clearQuicklink(f.siteId)}>
                               清除
                             </Button>
                           )}
@@ -2946,7 +2972,7 @@ export default function FavoritesPage() {
                           )
                         })()}
                         <span className="text-[11px] text-muted-foreground">
-                          模板里恰好一个 {'{q}'}；之后输入 !前缀 &lt;关键词&gt; 直达搜索。会随收藏同步到云端，换设备登录后照样能用。
+                          模板里恰好一个 {'{q}'}；之后输入 !前缀 &lt;关键词&gt; 直达搜索。登录后可同步到其他设备。
                         </span>
                       </span>
                     ) : (

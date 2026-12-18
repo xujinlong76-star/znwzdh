@@ -375,6 +375,15 @@ describe("loadNavigationCategoryById", () => {
     expect(await loadNavigationCategoryById("no-such-cat")).toBeNull();
   });
 
+  it("命中结果携带 degraded 字段（分片读无基线兜底 ⇒ false），供 route 层决定共享缓存", async () => {
+    seedShards();
+    const hit = await loadNavigationCategoryById("cat-b");
+    expect(hit).not.toBeNull();
+    // 分片没有构建期基线：读不到即 null 回落整包，不会用降级数据冒充分片。
+    // 故分片命中恒非降级；route 层据此放行 s-maxage，回落整包时再按整包 degraded 判定。
+    expect(hit!.degraded).toBe(false);
+  });
+
   it("目标分片版本撕裂 → null", async () => {
     seedShards();
     const shard = store.get(navigationShardPath("cat-a")) as { sourceVersion: number };

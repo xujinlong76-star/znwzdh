@@ -208,10 +208,11 @@ export function publicPlugin<T extends object>(
     } catch {}
     // 显式降级（非静默）：审核备注不是合法 JSON：按「无审核信息」处理
   }
-  const base: Record<string, unknown> = {};
+  const baseEntries: Array<[string, unknown]> = [];
   for (const field of PUBLIC_PLUGIN_FIELDS) {
-    if (field in plugin) base[field] = plugin[field];
+    if (field in plugin) baseEntries.push([field, plugin[field]]);
   }
+  const base = Object.fromEntries(baseEntries) as Record<string, unknown>;
   // reviewNote 是内部审核备注（驳回理由 / AI 研判原文）：非 ownerView
   // 一律置 null（内容不外泄、契约形状保留，fullscan 白名单口径；
   // rescan 的「剥离字段」与此等价，整合时统一为 null 保契约）。

@@ -4436,7 +4436,7 @@
 | `e2e/front-pages.spec.ts` | 67 |
 | `e2e/global-setup.ts` | 32 |
 | `e2e/half-screen-dock.spec.ts` | 304 |
-| `e2e/helpers.ts` | 684 |
+| `e2e/helpers.ts` | 690 |
 | `e2e/high-contrast.spec.ts` | 434 |
 | `e2e/home-bottom-occlusion-probe.spec.ts` | 138 |
 | `e2e/home-brand-icons.spec.ts` | 78 |

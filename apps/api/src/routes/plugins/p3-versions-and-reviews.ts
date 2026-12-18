@@ -34,6 +34,7 @@ import {
   extractPluginIdentity,
   pluginIdentity,
   publicPlugin,
+  publicPluginReview,
   } from "../plugin-presentation.ts";
 import type { AppContext } from "../../context.ts";
 
@@ -167,8 +168,8 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
       return {
         slug: plugin.slug,
         stats,
-        myReview,
-        items: reviewsResult.items,
+        myReview: myReview ? publicPluginReview(myReview as never, { ownView: true }) : null,
+        items: reviewsResult.items.map((r) => publicPluginReview(r as never)),
         total: reviewsResult.total,
         limit,
         offset,
@@ -268,7 +269,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return {
           ok: true,
           created,
-          review,
+          review: publicPluginReview(review as never),
           stats,
         };
       } catch (err) {
@@ -312,7 +313,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
             ip: req.ip,
           },
         );
-        return { ok: true, ...result };
+        return { ok: true, ...result, review: publicPluginReview(result.review as never) };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.startsWith("只能删除自己的评价")) return forbidden(reply, message);
@@ -391,7 +392,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
           actorKind,
           ip: req.ip,
         });
-        return { ok: true, review };
+        return { ok: true, review: publicPluginReview(review as never) };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.includes("不存在")) {
@@ -437,7 +438,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
             ip: req.ip,
           },
         );
-        return { ok: true, ...result };
+        return { ok: true, ...result, review: publicPluginReview(result.review as never) };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         if (message.startsWith("评价不存在")) return notFound(reply, message);
@@ -493,7 +494,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
           const created = await ctx.repo.createPlugin(
             {
               manifest: validated.manifest,
-              author: validated.manifest.author || identity,
+              author: validated.manifest.author || "匿名作者",
               authorKind: actorKind,
               ownerIdentity: identity,
               source: "user",

@@ -364,7 +364,8 @@ describe("A-1：下架/待审插件版本·评价·审计端点状态门禁", ()
     expect(reviews.statusCode).toBe(200);
     expect(reviews.json().total).toBe(1);
     expect(reviews.json().items[0].content).toBe(SECRET_REVIEW);
-    expect(reviews.json().items[0].identity).toBe(INSTALLER);
+    // 2026-12-16 安全审计：公开评价列表不再外发 identity（白名单）
+    expect(reviews.json().items[0].identity).toBeUndefined();
 
     const audit = await ownerGet("/api/plugins/a1-delisted-pack/audit");
     expect(audit.statusCode).toBe(200);
@@ -683,7 +684,8 @@ describe("A 批 R4-10：评价长度口径收敛", () => {
     expect((res.json() as { created: boolean }).created).toBe(false);
     const list = await anonGet("/api/plugins/a1-published-pack/reviews");
     expect(list.statusCode).toBe(200);
-    const mine = list.json().items.find((i: { identity: string }) => i.identity === INSTALLER);
+    // 2026-12-16 安全审计：items 不再带 identity，按标题定位
+    const mine = list.json().items.find((i: { title: string }) => i.title === longTitle);
     expect(mine.title).toBe(longTitle);
     expect(mine.content).toBe(longContent);
   });
@@ -705,7 +707,8 @@ describe("A 批 R4-10：评价长度口径收敛", () => {
     expect(overContent.statusCode).toBe(400);
 
     const list = await anonGet("/api/plugins/a1-published-pack/reviews");
-    const mine = list.json().items.find((i: { identity: string }) => i.identity === INSTALLER);
+    // 2026-12-16 安全审计：items 不再带 identity，按标题定位
+    const mine = list.json().items.find((i: { title: string }) => i.title === "标".repeat(200));
     expect(mine.title).toBe("标".repeat(200));
     expect(mine.content).toBe("正".repeat(2000));
   });

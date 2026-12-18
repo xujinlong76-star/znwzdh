@@ -279,8 +279,8 @@ export function SiteCard({
       <div className="flex items-start gap-2.5">
         {iconNode}
         {/* 操作簇 absolute 浮右上角：有 actions 时文本列预留右内边距，
-            标题/描述不钻到外链/星标图标底下（2026-12-12 手机端 /hot 实测遮挡） */}
-        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24' : undefined)}>
+            仅宽卡预留；窄容器将操作簇排成独立一行，避免标题被挤到只剩几个字。 */}
+        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
           {titleRow}
           {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
           {meta ? (
@@ -314,6 +314,7 @@ export function SiteCard({
         ) : null}
         {actions ? (
           <div
+            data-site-card-action-rail=""
             className={cn(
               'absolute top-2 right-2 flex items-center gap-1 rounded-lg bg-card/90 backdrop-blur-xs transition-opacity',
               actionsAlwaysVisible

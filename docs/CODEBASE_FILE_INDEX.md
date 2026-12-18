@@ -3779,7 +3779,7 @@
 | `apps/web-overlay/test/site-asset-route.test.ts` | 43 |
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
-| `apps/web-overlay/test/site-card.test.ts` | 464 |
+| `apps/web-overlay/test/site-card.test.ts` | 482 |
 | `apps/web-overlay/test/site-decision-kit.test.ts` | 349 |
 | `apps/web-overlay/test/site-description.test.ts` | 239 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |

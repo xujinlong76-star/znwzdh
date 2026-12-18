@@ -2,7 +2,7 @@
 
 > 状态：**现行**（2026-12-14 建立，成熟度评估「部署断层」拆雷线）。
 > 适用形态：单机 nginx 反代 + Next.js web + hub/api，SQLite（lite）或
-> PostgreSQL（standard）。当前没有 CD：部署是人工动作，本手册把每一步
+> PostgreSQL（standard）。当前没有自动 CD：部署走增量流水线（半自动，见 §4），本手册把每一步
 > 写成可重复、可核对、可回滚的清单。**合入 main ≠ 线上生效**，部署后
 > 必须按 §5 复测销账，不许凭「应该上线了」汇报。
 
@@ -36,8 +36,9 @@
 | `NAVHUB_DATABASE_URL` | 运行 | standard 模式 PG 连接串；缺失走 SQLite | 方言误判会连错库，部署前确认与备份方言一致 |
 | `NAVHUB_SQLITE_PATH` / `NAVHUB_DB_PATH` | 运行 | lite 模式 SQLite 路径（默认 `data/navhub.db`） | 备份/导出脚本打到空库，假备份 |
 
-www 与裸域：主域只留一个（当前裸域 `58q8.com`），`www` 必须 301 到主域，
+www 与裸域：主域是 `www.58q8.com`（200），裸域 `58q8.com` 必须 301 到 `www`，
 不许双份 200（SEO 与 cookie 域都会分裂）。nginx 层配置，部署后按 §5 验证。
+旧站域名 `shanyanghu.*` 仍须 200 且跳转/canonical 指向 `www.58q8.com`。
 
 ## 2. 部署前（顺序不可换）
 
@@ -91,10 +92,12 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 
 ## 4. 切换
 
-1. 停旧进程（或容器），切到新构建，启动。
+1. **增量同步**：只上传本次变更的文件（web 的 `.next` 走 tar→解压 `.next-stage`→原子 `mv`；api 同步变更后的 `main.mjs`），
+   **禁止整树覆盖**（旧代码/旧分支快照覆盖会回退已上线功能）。容器用 `docker compose up -d --force-recreate --no-deps web`（或 `api`），
+   随后清理 Nginx 代理缓存 `/www/server/nginx/proxy_cache/navhub/*`。
 2. 启动日志检查：迁移执行结果、守卫告警、数据库方言与路径、
    采集/定时任务装配状态。日志里有守卫拦截 = §3 没做完，回 §3。
-3. 本机先探活再放流量：`curl -s localhost:<port>/api/health`，
+3. 本机先探活再放流量：`curl -s localhost:8787/api/health`（web 为 3000），
    确认 `ok=true`、`build.sha` 等于目标 SHA。
 
 ## 5. 部署后复测清单（逐项打勾，全过才算部署完成）
@@ -106,7 +109,7 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 - [ ] 响应头：`Strict-Transport-Security` 存在；CSP 为 enforce 形态
       （`Content-Security-Policy` 且 script-src 带 nonce，非
       `'unsafe-inline'` 过渡档，除非有记录在案的回滚决定）
-- [ ] `www` 域 301 到主域（`curl -I https://www.58q8.com`），无双份 200
+- [ ] 双域名回读：`https://www.58q8.com` 200、`https://58q8.com` 301 到 `www`（跟随 301 后 200），旧域 `shanyanghu.*` 200
 - [ ] 手机端全站复测：首页滚动、搜索回车、分类/详情、登录/注册空提交
       校验、触控目标、iOS 输入聚焦不放大（历史断裂清单逐项过）
 - [ ] 采集 cron：手动触发或等一轮定时，确认不再 503/鉴权失败，
@@ -141,7 +144,7 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 
 ## 7. 已知缺口（诚实清单，不在本手册内假装解决）
 
-- 无 CD、无自动部署、无部署记录系统：本手册是人工流程，自动化另行立项。
+- 无自动 CD、无部署记录系统：部署走增量流水线（半自动：人工审批 + 只同步变更文件 + 部署后回读），全自动 CD 另行立项。
 - 无外部 uptime 监控与告警闭环：`/api/health` 已可探活，但没人轮询它
   就等于没有监控（采集停摆 6 天靠人工发现即例）。
 - 备份恢复演练无实证：工具有、runbook 有（`BACKUP-RUNBOOK.md`），

@@ -343,7 +343,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       });
     }
     const items = [...normalized.values()];
-    const saved = await ctx.repo.replaceLlmModelPrices(items, {
+    await ctx.repo.replaceLlmModelPrices(items, {
       actor: req.auth.actor,
       actorKind: req.auth.kind,
       ip: req.ip,

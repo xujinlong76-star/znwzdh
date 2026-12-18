@@ -38,16 +38,10 @@ import {
  *    站点列表的取数 TTL 同样收到 300s，保证「条目」与「计数」同频（仍有
  *    300s 窗口，但已从小时级降到分钟级）。
  *
- * 中枢不可用时只输出已取到的部分，绝不 500：sitemap 是辅助，不该因一次上游
- * 抖动把整站爬虫体验打穿。
- *
- * 4. 例外（2026-11-11）：五路数据源**全部失败**时改为抛错。实测教训：中枢
- *    抖动期生成的「只剩 10 条静态 URL」降级版会被 ISR 缓存 300s，爬虫在窗口
- *    内抓到会以为全站只剩 10 页；而生成抛错时 ISR 继续供上次的好版本并后台
- *    重试，严格优于把降级版钉死。判据必须精确：四路内容数据（站点/标签/
- *    分类/合集）的取数都返回失败信号才抛；任一路拿到数据（哪怕空数组——
- *    首部署空库是合法状态）都照常输出。插件不计入判据（它是附属清单，
- *    且其加载器把失败吞成空数组，无失败信号可读）。
+ * 活跃站点是主清单：任何必需站点页取数失败，都拒绝缓存不完整快照；
+ * 构建期尚无预览中枢时保留静态占位。运行期再验证失败让旧的好快照继续服务
+ * （若没有可用旧快照，让错误可见，不能返回一张表面正常却缺掉大部分链接的地图）。
+ * 其他附属族保留原有容错，真实空库仍是合法状态。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -104,22 +98,20 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
  * 改成每页 1000（`/api/sites` 的 limit 上限）后只需 5 页，再按 4 路并发取，
  * 首屏与缓存命中的往返次数都明显下降。
  *
- * 停止条件仍以「某页不满」为准：并发批次里遇到第一个短页就丢弃该批次的后续结果，
- * 保证不把空页/越界页拼进 sitemap。取到 MAX_SITE_PAGES × SITE_LIMIT 仍未结束时
- * 截断，防止异常数据把响应拖死。
+ * 真实短页才标志列表结束：忽略该页后已并发发出的推测请求。
+ * 短页之前的失败不能当作结束，否则只缓存前缀。请求数严格受 MAX_SITE_PAGES 限制。
  */
 const SITE_BATCH = 4
 
 /**
- * 返回 null 表示**取数失败**（首page 请求就失败），与「取到空数组」（库里
- * 真没站点）严格区分——sitemap() 靠这个信号判断是否全线失败（文件头第 4 条）。
+ * 任一必需页缺失或响应形状无效返回 null；与真实空列表 [] 严格分开。
  */
 async function loadActiveSites(): Promise<SiteRef[] | null> {
   const first = await hubGet<SiteRef[]>(
     `/api/sites?status=active&limit=${SITE_LIMIT}&offset=0&view=sitemap`,
     0,
   )
-  if (first === null) return null
+  if (!Array.isArray(first) || first.length > SITE_LIMIT) return null
   if (first.length === 0) return []
   if (first.length < SITE_LIMIT) return first
 
@@ -128,7 +120,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
 
   while (offset < SITE_LIMIT * MAX_SITE_PAGES) {
     const batch = await Promise.all(
-      Array.from({ length: SITE_BATCH }, (_, i) =>
+      Array.from({ length: Math.min(SITE_BATCH, MAX_SITE_PAGES - offset / SITE_LIMIT) }, (_, i) =>
         hubGet<SiteRef[]>(
           `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset + i * SITE_LIMIT}&view=sitemap`,
           0,
@@ -138,10 +130,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
 
     let done = false
     for (const rows of batch) {
-      if (!rows?.length) {
-        done = true
-        break
-      }
+      if (!Array.isArray(rows) || rows.length > SITE_LIMIT) return null
       out.push(...rows)
       if (rows.length < SITE_LIMIT) {
         done = true
@@ -159,7 +148,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
  * 全站 sitemap：静态页 + 站点/标签/分类/合集/场景/插件/作者。
  *
  * 数据来源：六路并行取数（插件、站点、标签、分类、合集、场景）；
- * 四路内容数据全线失败时抛错，保留上次生成的好版本。
+ * 必需的活跃站点清单失败时抛错，不缓存不完整快照。
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // origin 在缓存作用域外解析：siteOrigin 的请求头兜底会读 headers()，
@@ -173,17 +162,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
  * Cache Components 形态：整份清单一个 'use cache' 条目，300s 后台刷新
  * （与迁移前 ISR revalidate=300 同频）。内部 hubGet 不再叠 fetch Data Cache
  * （传 0），单层缓存避免双轨不一致；写侧 revalidateTag(HUB_CACHE_TAG) 仍可
- * 主动失效。全线失败时抛错：填充失败不入缓存，旧条目继续供数（文件头第 4 条
- * 的防降级语义在 SWR 下保持）。
+ * 主动失效。站点清单失败时抛错，避免用缺条目的快照替换上次的好版本。
  */
 async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
   'use cache'
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
 
-  // 并行取六路数据；任何一路失败都返回 null，由下面的纯函数自然产出空数组。
-  // 场景一路不进下面「全线失败」的判定：场景接口是新增只读面，它的抖动
-  // 不该让整张 sitemap 退回上个版本，老四路的防降级判据保持原样。
+  // 站点库存是关键源；附属族仍按原口径容错。
   const [plugins, sites, tags, categories, collections, scenePayload] = await Promise.all([
     loadPublishedPlugins(),
     loadActiveSites(),
@@ -193,28 +179,22 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 0),
   ])
 
-  // 四路内容数据全线失败：抛错让 ISR 保留上次的好版本（文件头第 4 条），
-  // 不把「只有静态页」的降级清单缓存下来冒充全站地图。
-  // 例外：生产构建期预渲染没有「上次的好版本」，抛错会直接杀掉整个
-  // build（round19 ISR 抽查实证：CI 自建预览时中枢未就绪）。构建期
-  // 先产出静态页清单占位，cacheLife 300s 后运行时后台刷新自愈补全。
-  if (sites === null && tags === null && categories === null && collections === null) {
-    if (process.env.NEXT_PHASE === 'phase-production-build') {
-      return staticEntries(origin)
-    }
-    throw new Error('sitemap: 中枢四路内容数据全部取数失败，保留上次生成的版本')
+  // 无中枢的构建允许静态占位；运行期不能用缺失的站点快照替换好版本。
+  if (sites === null) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') return staticEntries(origin)
+    throw new Error('sitemap: 活跃站点清单不完整，不提交本次快照')
   }
 
   return [
     ...staticEntries(origin),
-    ...siteEntries(origin, sites ?? []),
+    ...siteEntries(origin, sites),
     ...tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX),
     // 根页也要进 sitemap：新树里它是一级导航入口，站点数来自子树聚合。
     // 直接把 countCategorySites 的原始计数喂进去，18 个根会全被门槛挡掉。
     ...categoryEntries(
       origin,
       categories ?? [],
-      descendantSiteCounts(categories ?? [], countCategorySites(sites ?? [])),
+      descendantSiteCounts(categories ?? [], countCategorySites(sites)),
       MIN_SITES_FOR_CATEGORY_INDEX,
     ),
     ...collectionEntries(origin, collections ?? []),

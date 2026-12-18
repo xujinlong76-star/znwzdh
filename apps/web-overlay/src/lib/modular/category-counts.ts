@@ -7,11 +7,14 @@
  * 不含坏链）。两个平面各自都对，但并排显示就是「AI 工具 215」与「AI 工具 332」
  * 同时出现在一屏，用户只能理解成数字不可信。
  *
- * 规则（A-10 修订）：区块头/快捷轨报本页渲染数（树口径，数出来等于划得到）；
- * 目录带胶囊与分类页并排可比，走中枢 active 口径（buildPillCounts），树口径
- * 只作中枢计数缺失时的回退——旧口径胶囊用树数覆盖，同名分类首页 182 vs
- * 分类页 177 系统性漂移。中枢计数另管收录页 404 门槛（目录带 ≥ 阈值筛链接）。
+ * 规则（2026-12-18 计数单一源，取代 A-10 双口径）：全站展示计数只认
+ * active 在架口径（lib/site-counts.isCountableSiteItem）。区块头/快捷轨/
+ * 目录带/图谱//sites 同一算式，broken/pending 不计入任何展示总数；
+ * 中枢 active 计数（buildPillCounts）与树计数同口径、只作同值互证与
+ * 收录页 404 门槛。公网实测差额（AI 1294 vs 1277、图谱 6832 vs
+ * /sites 6779）正是 broken+pending 混入树口径所致。
  */
+import { countCountableItems } from '../site-counts'
 export interface CountableCategory {
   items?: unknown[] | null;
   subCategories?: Array<{ items?: unknown[] | null; totalCount?: number }> | null;
@@ -40,10 +43,14 @@ export function countCategorySites(category: CountableCategory | undefined): num
   const direct = category.items?.length ?? 0;
   let nested = 0;
   for (const sub of category.subCategories ?? []) {
-    nested += sub.items?.length ?? 0;
+    nested += countCountableItems(sub.items);
   }
-  // 没有任何已加载条目：索引占位，直接返回显式总数。
-  if (direct === 0 && nested === 0 && typeof category.totalCount === 'number') {
+  // 没有任何已加载条目：索引占位，直接返回显式总数。已加载但全为
+  // broken/pending 时 countable=0 是真实计数，不得回退 totalCount。
+  const loaded =
+    (category.items?.length ?? 0) +
+    (category.subCategories ?? []).reduce((acc, sub) => acc + (sub.items?.length ?? 0), 0);
+  if (loaded === 0 && typeof category.totalCount === 'number') {
     return category.totalCount;
   }
   // 混合态（不应出现，仅防御）：子分类只有 totalCount 时按它补齐。

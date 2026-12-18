@@ -72,6 +72,8 @@ import { sidebarShortTitle } from '@/lib/sidebar-titles'
 import { sidebarRailTitle } from '@/lib/sidebar-titles'
 import { SIDEBAR_COLLAPSED_KEY } from '@/lib/sidebar-bootstrap'
 import { partitionSidebarCategories } from '@/lib/homepage-slim'
+import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCountableItems } from '@/lib/site-counts'
 import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -560,9 +562,8 @@ export const Sidebar = memo(function Sidebar({
     if (!bypassMaskTemporarily && (hiddenCategoryIds.includes(category.id) || isCategoryHidden(category.id))) {
       return false
     }
-    const directCount = category.items?.length || 0
-    const subCount = category.subCategories?.reduce((acc, sub) => acc + (sub.items?.length || 0), 0) || 0
-    if (category.title === '未分类' && directCount + subCount === 0) return false
+    // 计数单一源：侧栏计数走 active 口径（含索引占位 totalCount）。
+    if (category.title === '未分类' && countCategorySites(category) === 0) return false
     return true
   })
 
@@ -798,9 +799,7 @@ export const Sidebar = memo(function Sidebar({
                   (!sub.items || sub.items.length > 0) &&
                   (bypassMaskTemporarily || !isSubcategoryHidden(sub.id))
               );
-              const directCount = category.items?.length || 0;
-              const subTotalCount = visibleSubCategories.reduce((acc, sub) => acc + (sub.items?.length || 0), 0);
-              const totalSiteCount = directCount + subTotalCount;
+              const totalSiteCount = countCategorySites(category);
               const isActive = (focusedCategoryId ?? activeCategoryId) === category.id;
               const isExpanded = Boolean(Object.hasOwn(expandedCategories, category.id) && expandedCategories[category.id]);
 
@@ -942,7 +941,7 @@ export const Sidebar = memo(function Sidebar({
                     className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden"
                   >
                     {visibleSubCategories.map((subCategory) => {
-                      const subCount = subCategory.items?.length || 0;
+                      const subCount = subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0);
                       const isSubActive = focusedCategoryId === category.id && focusedSubCategoryId === subCategory.id;
                       return (
                         <Button

@@ -16,6 +16,7 @@
  */
 import type { NavigationCategory, NavigationItem } from '@/types/navigation'
 import { countCategorySites } from './category-counts'
+import { countCountableItems } from '../site-counts'
 
 /** 首页分类轻量索引：一个分类一条，不含站点记录。 */
 export interface HomeCategoryIndexEntry {
@@ -44,7 +45,8 @@ export function buildHomeCategoryIndex(navigationItems: NavigationItem[]): HomeC
     subCategories: (cat.subCategories ?? []).map((sub) => ({
       id: sub.id,
       title: sub.title,
-      totalCount: (sub.items ?? []).length,
+      // 子分类占位计数同走 active 口径（计数单一源），与顶级 totalCount 一致。
+      totalCount: countCountableItems(sub.items),
     })),
   }))
 }

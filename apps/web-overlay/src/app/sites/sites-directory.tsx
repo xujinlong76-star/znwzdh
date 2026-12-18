@@ -15,6 +15,7 @@ import { AlertTriangle, Globe, MonitorPlay, ArrowRight } from 'lucide-react'
 import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filterable-grid'
 import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
 import { computeCategoryRanks, PRICING_LABELS } from '@/lib/site-decision'
+import { rankPercentile } from '@/lib/site-counts'
 import type { SiteCardSignal } from '@/lib/site-signals'
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -81,8 +82,8 @@ function directorySignals(items: HubSite[], all: HubSite[]): Record<string, Site
         ? {
             rank: rank.rank,
             total: rank.total,
-            percentile:
-              rank.total >= 10 ? Math.round(((rank.total - rank.rank) / rank.total) * 1000) / 10 : null,
+            // 分位唯一公式（lib/site-counts），与详情页/批量信号同源。
+            percentile: rankPercentile(rank.rank, rank.total),
           }
         : null,
       health: {

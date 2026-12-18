@@ -8,7 +8,7 @@
     },
     "apps/web-overlay/src": {
       "files": 1256,
-      "lines": 315273
+      "lines": 315285
     },
     "packages/core/src": {
       "files": 123,
@@ -39,7 +39,7 @@
   "restRoutes": 426,
   "bffRoutes": 64,
   "pages": 106,
-  "testFiles": 1690,
+  "testFiles": 1691,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -49,7 +49,7 @@
   "e2eSpecs": 58,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
-    "collectedApprox": 1623
+    "collectedApprox": 1624
   },
   "tables": 96,
   "tablesDrizzle": 63,

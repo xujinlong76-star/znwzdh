@@ -3258,7 +3258,7 @@
 | `apps/web-overlay/test/chapter-start-sec.test.ts` | 211 |
 | `apps/web-overlay/test/ci-gate.test.ts` | 180 |
 | `apps/web-overlay/test/cinema-header-wrap-guard.test.ts` | 75 |
-| `apps/web-overlay/test/click-evidence.test.ts` | 474 |
+| `apps/web-overlay/test/click-evidence.test.ts` | 475 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
 | `apps/web-overlay/test/client-hardcoded-credentials.test.ts` | 99 |
 | `apps/web-overlay/test/clipboard-honesty.test.ts` | 443 |

@@ -7,10 +7,8 @@ import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { failedSitemapSources, siteBatchOutcome } from '@/lib/seo/sitemap-failure'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
-import { selectCnDirect } from '@/lib/cn-direct'
 import {
   categoryEntries,
-  cnDirectEntries,
   collectionEntries,
   curatedGrowthEntries,
   countCategorySites,
@@ -108,8 +106,9 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[] | null> {
  * 改成每页 1000（`/api/sites` 的 limit 上限）后只需 5 页，再按 4 路并发取，
  * 首屏与缓存命中的往返次数都明显下降。
  *
- * 真实短页才标志列表结束：忽略该页后已并发发出的推测请求。
- * 短页之前的失败不能当作结束，否则只缓存前缀。请求数严格受 MAX_SITE_PAGES 限制。
+ * 停止条件仍以「某页不满」为准：并发批次里遇到第一个短页就丢弃该批次的后续结果，
+ * 保证不把空页/越界页拼进 sitemap。取到 MAX_SITE_PAGES × SITE_LIMIT 仍未结束时
+ * 截断，防止异常数据把响应拖死。
  */
 const SITE_BATCH = 4
 
@@ -122,7 +121,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
     `/api/sites?status=active&limit=${SITE_LIMIT}&offset=0&view=sitemap`,
     0,
   )
-  if (!Array.isArray(first) || first.length > SITE_LIMIT) return null
+  if (first === null) return null
   if (first.length === 0) return []
   if (first.length < SITE_LIMIT) return first
 
@@ -131,7 +130,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
 
   while (offset < SITE_LIMIT * MAX_SITE_PAGES) {
     const batch = await Promise.all(
-      Array.from({ length: Math.min(SITE_BATCH, MAX_SITE_PAGES - offset / SITE_LIMIT) }, (_, i) =>
+      Array.from({ length: SITE_BATCH }, (_, i) =>
         hubGet<SiteRef[]>(
           `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset + i * SITE_LIMIT}&view=sitemap`,
           0,
@@ -215,7 +214,7 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     ...categoryEntries(
       origin,
       categories ?? [],
-      descendantSiteCounts(categories ?? [], countCategorySites(sites)),
+      descendantSiteCounts(categories ?? [], countCategorySites(sites ?? [])),
       MIN_SITES_FOR_CATEGORY_INDEX,
     ),
     ...collectionEntries(origin, collections ?? []),

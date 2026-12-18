@@ -9,7 +9,6 @@ import { ArrowLeft, ClipboardList } from 'lucide-react'
 import Link from 'next/link'
 import { projectSubmitCategories } from '@/lib/submit-category-options'
 import { Footer } from '@/components/footer'
-import { Breadcrumbs } from '@/components/breadcrumbs'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { parseSubmitPrefill } from '@/lib/submit-prefill'
 
@@ -33,23 +32,16 @@ async function getData() {
     return { categoryOptions: projectSubmitCategories(navigationData) }
 }
 
-// 网站投稿页元信息：title 与 H1「投稿收录优质网站」同口径，description 写清
-// 真实审核流程（提交→审核队列→通过收录），承接「网站投稿/工具收录」词簇；
-// 不承诺收录、不编造审核时长。canonical 固定 /submit，?title=/?url= 预填
-// 变体不另开索引面。
-const SUBMIT_TITLE = '网站投稿收录'
-const SUBMIT_DESCRIPTION =
-    '把优质网站、AI 工具与开发者工具投稿到山羊胡导航：填写完整网址、核心特色与所属分类，管理员审核通过后收录进站，未通过不公开展示。'
-
+// 网站投稿页元信息。
 export async function generateMetadata(): Promise<Metadata> {
     return {
-        title: SUBMIT_TITLE,
-        description: SUBMIT_DESCRIPTION,
+        title: '网站投稿',
+        description: '投稿优质网站，分享好资源',
         alternates: { canonical: '/submit' },
         ...(await pageShareMetadata({
             url: '/submit',
-            title: SUBMIT_TITLE,
-            description: SUBMIT_DESCRIPTION,
+            title: '网站投稿',
+            description: '投稿优质网站，分享好资源',
         })),
     }
 }
@@ -81,21 +73,20 @@ async function SubmitBody({
     const prefill = parseSubmitPrefill(await searchParams)
 
     return (
-        <>
-        <GlobalTopBar />
         <Container as="main" id="main-content">
             <div className="py-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:py-8 lg:pb-8 space-y-5 sm:space-y-6 max-w-3xl mx-auto">
                 {/* 顶部面包屑与标题展板 */}
                 <div className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface subtle-mesh p-4 sm:p-7 shadow-xs">
-                    {/* 可见面包屑 + BreadcrumbList JSON-LD 同源（Breadcrumbs 组件），
-                        不再手写「返回首页 / 社区收录提案」无结构化数据的旧口径。 */}
-                    <div className="mb-3">
-                        <Breadcrumbs
-                            items={[
-                                { label: '首页', path: '/' },
-                                { label: '网站投稿收录', path: '/submit' },
-                            ]}
-                        />
+                    <div className="flex items-center gap-2 mb-3">
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1 rounded-md bg-background/60 hover:bg-background border border-border/60"
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span>返回首页</span>
+                        </Link>
+                        <span className="text-border">/</span>
+                        <span className="text-xs text-primary font-medium">社区收录提案</span>
                     </div>
                     <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
                         投稿收录优质网站
@@ -140,6 +131,5 @@ async function SubmitBody({
             </div>
             <Footer />
         </Container>
-        </>
     )
 }

@@ -94,7 +94,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       robots: { index: false, follow: true },
       description: '别人分享的导航页：不用登录就能看的只读站点清单。',
       alternates: { canonical },
-      robots: { index: false, follow: true },
       ...(await pageShareMetadata({
         url: canonical,
         title: '公开导航页',

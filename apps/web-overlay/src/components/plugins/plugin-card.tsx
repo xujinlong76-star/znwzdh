@@ -3,8 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { starPlugin, unstarPlugin, installPlugin, uninstallPlugin } from '@/lib/navhub-api/plugins';
-import type { MarketplaceCard } from '@/lib/plugins/marketplace-card'
+import { type HubPluginItem, starPlugin, unstarPlugin, installPlugin, uninstallPlugin } from '@/lib/navhub-api/plugins';
 import { createPluginShortLink, trackPluginEvent } from '@/lib/navhub-api/governance';
 import { pluginKindLabel, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
@@ -112,7 +111,7 @@ export function AuthorVerifiedBadge({ className }: { className?: string }) {
  * @param onOpenInstallModal 打开安装弹窗的回调
  * @returns 一张插件卡片
  */
-export function PluginCard<T extends MarketplaceCard>({
+export function PluginCard({
   plugin,
   identity,
   onStatusChange,

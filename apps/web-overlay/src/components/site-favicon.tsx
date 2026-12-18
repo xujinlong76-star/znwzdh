@@ -2,7 +2,6 @@
 
 import React, { useCallback, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { Globe } from 'lucide-react'
 import { isAbsoluteHttpUrl, isAllowedHost, parseSiteUrl } from '@/lib/safe-url'
 
 export interface SiteFaviconProps {
@@ -17,9 +16,8 @@ export interface SiteFaviconProps {
    */
   eager?: boolean
   /**
-   * 无图时兜底图标/字号的尺寸类（默认 text-xs=12px，配 24–28px 小盒）。
-   * 首字徽标已改为中性 Globe 图标（William 红线：不要字母替代），本 prop 现在
-   * 经 1em 同时控制图标尺寸；32px 行卡图标盒传 text-sm=14px，避免大盒小图。
+   * 无图时首字母徽标的字号类（默认 text-xs=12px，配 24–28px 小盒）。
+   * 32px 行卡图标盒传 text-sm=14px（同行设计 P0-5），避免大盒小字。
    */
   monogramSizeClassName?: string
 }
@@ -1971,6 +1969,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   const isWideLogoSite =
     effectiveIcon === '/brand-icons/nmc.png' || effectiveIcon === '/brand-icons/ncpssd.png'
 
+  const monogram = extractFaviconMonogram(displayTitle, url)
   const gradient = getDeterministicGradient(displayTitle || url || 'navhub')
   const shouldRenderImg = !useDefaultIcon && !imgError && Boolean(effectiveIcon) && !isKnownBadIcon(effectiveIcon)
 
@@ -1991,7 +1990,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
   }, [])
 
   // 2. 双层渲染架构 (Dual-Layer Architecture)：
-  // 底层（Layer 1）：确定性渐变底 + 中性 Globe 图标，常驻存在，零延迟、零灰块（不用字母替代图标）
+  // 底层（Layer 1）：确定性彩色首字母/汉字徽标，常驻存在，零延迟、零灰块
   // 顶层（Layer 2）：真实图片图标，未解码/加载前透明，成功加载后平滑淡入（透明矢量图不透底）
   return (
     <div
@@ -1999,7 +1998,7 @@ export const SiteFavicon = React.memo(function SiteFavicon({
       title={displayTitle}
       aria-label={displayTitle ? `${displayTitle} 图标` : '站点图标'}
     >
-      {/* 底层（Layer 1）：图片未加载完成或加载失败时呈现渐变底 + 中性 Globe 图标（aria-hidden，不进读屏），杜绝空白占位；真实图标就绪后卸载 */}
+      {/* 底层（Layer 1）：图片未加载完成或加载失败时立即呈现确定性彩色首字母徽标，杜绝空白占位；真实图标就绪后卸载以防透明图透底 */}
       {(!shouldRenderImg || !imgLoaded) && (
         <div
           className={cn('absolute inset-0 flex items-center justify-center font-bold rounded-xs shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_1px_2px_rgba(0,0,0,0.15)] ring-1 ring-white/20 dark:ring-white/10', monogramSizeClassName)}

@@ -45,7 +45,6 @@ export async function generateMetadata({
       robots: { index: false, follow: true },
       description: '查看作者在插件市场公开发布的全部插件与主页资料',
       alternates: { canonical },
-      robots: { index: false, follow: true },
       ...(await pageShareMetadata({
         url: canonical,
         title: '作者主页与插件作品',

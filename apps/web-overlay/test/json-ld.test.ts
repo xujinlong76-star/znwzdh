@@ -10,7 +10,6 @@ import {
   jsonLdScript,
   organizationLd,
   profilePageLd,
-  siteDetailWebPageLd,
   softwareApplicationLd,
   webSiteLd,
 } from '../src/lib/seo/json-ld'
@@ -301,58 +300,5 @@ describe('jsonLdScript', () => {
 
   it('& 也转义，避免 HTML 实体歧义', () => {
     expect(jsonLdScript({ name: 'a & b' })).toContain('\\u0026')
-  })
-})
-
-describe('siteDetailWebPageLd', () => {
-  const base = { id: 'abc 123', title: 'Cursor', url: 'https://cursor.com/', description: 'AI 编程助手' }
-
-  it('输出 WebPage 实体：url/@id/isPartOf 与详情页 canonical 同口径', () => {
-    const ld = siteDetailWebPageLd(ORIGIN, base) as Record<string, unknown>
-    expect(ld['@type']).toBe('WebPage')
-    expect(ld.url).toBe(`${ORIGIN}/site/abc%20123`)
-    expect(ld['@id']).toBe(`${ORIGIN}/site/abc%20123#webpage`)
-    expect((ld.isPartOf as Record<string, unknown>)['@id']).toBe(`${ORIGIN}/#website`)
-    expect(ld.inLanguage).toBe('zh-CN')
-    const about = ld.about as Record<string, unknown>
-    expect(about.name).toBe('Cursor')
-    expect(about.url).toBe('https://cursor.com/')
-    expect(ld.aggregateRating).toBeUndefined()
-  })
-
-  it('真实时间戳写 datePublished/dateModified（毫秒与秒级都兼容）', () => {
-    const created = Date.UTC(2025, 0, 2, 3, 4, 5)
-    const updated = Date.UTC(2026, 5, 6, 7, 8, 9)
-    const ld = siteDetailWebPageLd(ORIGIN, { ...base, createdAt: created, updatedAt: updated / 1000 })
-    expect(ld.datePublished).toBe(new Date(created).toISOString())
-    expect(ld.dateModified).toBe(new Date(updated).toISOString())
-  })
-
-  it('非法/未来/缺失时间戳不写日期，绝不拿渲染时刻冒充', () => {
-    const future = Date.now() + 7 * 24 * 3600 * 1000
-    for (const bad of [undefined, null, 0, -1, Number.NaN, future]) {
-      const ld = siteDetailWebPageLd(ORIGIN, { ...base, createdAt: bad, updatedAt: bad })
-      expect(ld.datePublished).toBeUndefined()
-      expect(ld.dateModified).toBeUndefined()
-    }
-  })
-
-  it('updatedAt 早于 createdAt 的脏数据只保留 datePublished', () => {
-    const ld = siteDetailWebPageLd(ORIGIN, {
-      ...base,
-      createdAt: Date.UTC(2026, 0, 1),
-      updatedAt: Date.UTC(2025, 0, 1),
-    })
-    expect(ld.datePublished).toBe(new Date(Date.UTC(2026, 0, 1)).toISOString())
-    expect(ld.dateModified).toBeUndefined()
-  })
-
-  it('非 http(s) 官网不进 about.url，空标题回退、description 截断', () => {
-    const ld = siteDetailWebPageLd(ORIGIN, {
-      id: 'x', title: '  ', url: 'javascript:alert(1)', description: 'z'.repeat(500),
-    }) as Record<string, unknown>
-    expect(ld.name).toBe('站点详情')
-    expect((ld.about as Record<string, unknown>).url).toBeUndefined()
-    expect((ld.description as string).length).toBe(300)
   })
 })

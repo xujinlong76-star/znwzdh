@@ -30,7 +30,11 @@ interface ServerSession {
 
 // 取中枢 API 根地址：优先 NAVHUB_STORAGE_BASE_URL，其次 NAVHUB_API_BASE_URL，默认本机 8787，并去掉末尾斜杠
 function apiBase(): string {
-  return hubBaseUrl()
+  return (
+    process.env.NAVHUB_STORAGE_BASE_URL ??
+    process.env.NAVHUB_API_BASE_URL ??
+    'http://127.0.0.1:8787'
+  ).replace(/\/+$/, '')
 }
 
 /**

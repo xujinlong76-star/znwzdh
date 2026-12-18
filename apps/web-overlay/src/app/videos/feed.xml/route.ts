@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server'
-import { cacheLife, cacheTag } from 'next/cache'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
-import { VIDEOS_INDEX_PATH } from '@/lib/video-catalog-paths'
-import { storageTag } from '@/lib/storage-adapter'
 import { enrichVideoItemSeo, generateVideoRssFeed } from '@/lib/video-seo'
 import { siteOrigin } from '@/lib/seo/origin'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
+
+// 与顶层 /feed.xml 同款：显式声明 ISR 周期（与下方 Cache-Control 的
+// s-maxage=3600 对齐）。缺这行时 Next 不会把该 Route Handler 纳入静态
+// 生成，实测为 ƒ 动态——每个聚合器轮询都会整份重算 6007 条。
+// Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 /**
  * 视频教程 RSS feed：输出全部视频条目。
@@ -16,6 +18,23 @@ import type { NavigationData, NavigationSubItem } from '@/types/navigation'
  */
 export async function GET() {
   try {
+    // 走分片读（loadVideoCatalog），理由同 sitemap.xml/route.ts
+    const rawData = (await loadVideoCatalog()).data as NavigationData
+    const items: NavigationSubItem[] = []
+
+    for (const cat of rawData?.navigationItems || []) {
+      if (cat.items) {
+        for (const it of cat.items) items.push(enrichVideoItemSeo(it, cat.title))
+      }
+      if (cat.subCategories) {
+        for (const sub of cat.subCategories) {
+          if (sub.items) {
+            for (const it of sub.items) items.push(enrichVideoItemSeo(it, `${cat.title} ${sub.title}`))
+          }
+        }
+      }
+    }
+
     // origin 口径与 sitemap.xml 完全一致：只认 NAVHUB_SITE_URL（siteOrigin）。
     // 此前裸读 request.headers 的 Host——读 headers 本身会把路由钉死为动态
     // （ƒ，ISR 永不生效），且 Host 可伪造、又带着 s-maxage 长缓存，等于把
@@ -37,7 +56,7 @@ export async function GET() {
       })
     }
 
-    const feed = await buildVideoFeedXml(siteUrl)
+    const feed = generateVideoRssFeed(items, siteUrl)
 
     return new Response(feed, {
       status: 200,
@@ -49,35 +68,4 @@ export async function GET() {
   } catch (error: any) {
     return NextResponse.json({ error: error?.message || 'Failed to generate video RSS feed' }, { status: 500 })
   }
-}
-
-/**
- * 生成层缓存（2026-12-18，与 sitemap.xml 同修）：此前只有响应头
- * s-maxage，缓存过期/未命中时每个聚合器轮询都要整份重算 6000+ 条。
- * 与顶层 /feed.xml 同款 'use cache' 包住取数+生成，cacheLife 与
- * s-maxage=3600 同档；cacheTag 挂视频索引存储标签，写侧失效能命中。
- */
-async function buildVideoFeedXml(siteUrl: string): Promise<string> {
-  'use cache'
-  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
-  cacheTag(storageTag(VIDEOS_INDEX_PATH))
-
-  // 走分片读（loadVideoCatalog），理由同 sitemap.xml/route.ts
-  const rawData = (await loadVideoCatalog()).data as NavigationData
-  const items: NavigationSubItem[] = []
-
-  for (const cat of rawData?.navigationItems || []) {
-    if (cat.items) {
-      for (const it of cat.items) items.push(enrichVideoItemSeo(it, cat.title))
-    }
-    if (cat.subCategories) {
-      for (const sub of cat.subCategories) {
-        if (sub.items) {
-          for (const it of sub.items) items.push(enrichVideoItemSeo(it, `${cat.title} ${sub.title}`))
-        }
-      }
-    }
-  }
-
-  return generateVideoRssFeed(items, siteUrl)
 }

@@ -268,7 +268,11 @@ export function decideVideoGate(input: VideoGateInput): GateVerdict {
 // ---------------------------------------------------------------------------
 
 function apiBase(): string {
-  return hubBaseUrl()
+  return (
+    process.env.NAVHUB_STORAGE_BASE_URL ??
+    process.env.NAVHUB_API_BASE_URL ??
+    'http://127.0.0.1:8787'
+  ).replace(/\/+$/, '')
 }
 
 function hubHeaders(): Record<string, string> {

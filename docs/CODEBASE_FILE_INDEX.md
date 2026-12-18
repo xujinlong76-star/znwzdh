@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T06:52:27.457Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T07:32:30.248Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2336,7 +2336,7 @@
 | `apps/web-overlay/src/components/plugins/studio-json-panel.tsx` | 285 |
 | `apps/web-overlay/src/components/plugins/studio-sandbox-panel.tsx` | 386 |
 | `apps/web-overlay/src/components/plugins/theme-tryout-ribbon.tsx` | 136 |
-| `apps/web-overlay/src/components/predictive-prefetch-provider.tsx` | 417 |
+| `apps/web-overlay/src/components/predictive-prefetch-provider.tsx` | 420 |
 | `apps/web-overlay/src/components/promo-banner.tsx` | 124 |
 | `apps/web-overlay/src/components/providers.tsx` | 100 |
 | `apps/web-overlay/src/components/public-nav-preview-card.tsx` | 119 |
@@ -2834,7 +2834,7 @@
 | `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4480 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
-| `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
+| `apps/web-overlay/src/lib/route-prefetch.ts` | 568 |
 | `apps/web-overlay/src/lib/safe-callback.ts` | 34 |
 | `apps/web-overlay/src/lib/safe-url.ts` | 252 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
@@ -3119,7 +3119,7 @@
 | `apps/web-overlay/test/batch1-w6b-c2-boost.test.ts` | 115 |
 | `apps/web-overlay/test/batch1-w6b-hotkey-code.test.ts` | 90 |
 | `apps/web-overlay/test/batch1-w6b-mru-source.test.ts` | 102 |
-| `apps/web-overlay/test/batch3-8-p2.test.ts` | 179 |
+| `apps/web-overlay/test/batch3-8-p2.test.ts` | 190 |
 | `apps/web-overlay/test/better-auth-p0-introduction.test.ts` | 111 |
 | `apps/web-overlay/test/bili-parse-route.test.ts` | 265 |
 | `apps/web-overlay/test/bilibili-wbi.test.ts` | 287 |
@@ -3566,7 +3566,7 @@
 | `apps/web-overlay/test/resurface.test.ts` | 411 |
 | `apps/web-overlay/test/root-provider-bundle-guard.test.ts` | 61 |
 | `apps/web-overlay/test/route-params.test.ts` | 71 |
-| `apps/web-overlay/test/route-prefetch.test.ts` | 565 |
+| `apps/web-overlay/test/route-prefetch.test.ts` | 614 |
 | `apps/web-overlay/test/route-state-coverage.test.ts` | 386 |
 | `apps/web-overlay/test/route-titles.test.ts` | 312 |
 | `apps/web-overlay/test/rsc-boundary.test.ts` | 165 |

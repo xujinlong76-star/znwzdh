@@ -45,6 +45,7 @@ describe("热榜源注册表", () => {
       "zhihu",
       "v2ex",
       "kuaishou",
+      "huxiu",
     ]);
     for (const def of HOTLIST_SOURCES) {
       if (def.covered) {
@@ -113,6 +114,31 @@ describe("逐源解析器（真实录制响应）", () => {
     expect(() => parseOf("bilibili")({ code: -404, data: {} })).toThrow();
     expect(() => parseOf("toutiao")({ data: [] })).toThrow();
     expect(() => parseOf("douyin")({ data: { word_list: [] } })).toThrow();
+  });
+});
+
+describe("虎嗅：moment feed 动态流", () => {
+  it("moment_list.datalist 解出标题与 moment 链接，0 赞条目热度留 null", () => {
+    const items = parseOf("huxiu")(fixture("huxiu.json"));
+    expect(items.length).toBeGreaterThanOrEqual(5);
+    expect(items[0]?.title).toBe("日执政联盟就修订安保三文件达成一致。");
+    expect(items[0]?.url).toBe("https://www.huxiu.com/moment/1305766.html");
+    // 录制响应里 agree_num 全为 0 或 1：0 赞条目热度留 null，不编造热度
+    expect(items[0]?.hotValue).toBeNull();
+    expect(items.some((i) => i.hotValue === 1)).toBe(true);
+    expect(items.map((i) => i.rank)).toEqual(items.map((_, idx) => idx + 1));
+  });
+
+  it("形状坏掉时抛错而不是产出空榜", () => {
+    expect(() => parseOf("huxiu")({})).toThrow();
+    expect(() => parseOf("huxiu")({ success: true, data: {} })).toThrow();
+    expect(() => parseOf("huxiu")({ success: false, data: { moment_list: { datalist: [] } } })).toThrow();
+    expect(() =>
+      parseOf("huxiu")({
+        success: true,
+        data: { moment_list: { datalist: [{ object_id: 1, content: "", url: "" }] } },
+      }),
+    ).toThrow();
   });
 });
 

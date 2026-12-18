@@ -354,6 +354,17 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     uncoveredReason:
       "快手无官方公开热榜接口、无免登录取数路径：官网为前端渲染、GraphQL 需会话凭据，2026-11-11 实测连接失败；2026-11-12 复核仍无官方开放接口，只有付费第三方聚合（SandBase / TikHub / Scavio，按调用约 $0.001–0.002/次、需另购 key），未接入——暂未覆盖，等官方开放接口再补",
   },
+  {
+    id: "huxiu",
+    name: "虎嗅动态",
+    homeUrl: "https://www.huxiu.com/moment/",
+    basis:
+      "虎嗅动态流公开接口 moment-api.huxiu.com/web-v3/moment/feed（动态流即其热榜形态），2026-12-17 实测 200、20 条；动态流无独立标题与数值热度字段，标题取正文 content 首段、url 由 object_id 拼详情页、hotValue 取 count_info.agree_num（点赞数，多数条目为 0，如实留 null 不编造）",
+    covered: true,
+    endpoint: "https://moment-api.huxiu.com/web-v3/moment/feed?platform=www",
+    headers: { "User-Agent": BROWSER_UA },
+    parse: parseHuxiu,
+  },
 ];
 
 /**

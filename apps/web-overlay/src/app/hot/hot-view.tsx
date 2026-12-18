@@ -25,25 +25,11 @@ import { recordOfflineVisit } from '@/lib/offline-recent'
 import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { type HubSite } from '@/lib/navhub-api/types';
 import { countUniqueRankPlugins, hotEmptyDescription, rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
-import {
-  RANK_DOMAINS,
-  curatedBadge,
-  filterByDomain,
-  filterPluginsByDomain,
-  parseDomain,
-  resolveHeatMode,
-  sortCurated,
-  type RankDomain,
-} from '@/lib/rank-mode'
+import { RANK_DOMAINS, curatedBadge, filterByDomain, filterPluginsByDomain, parseDomain, resolveHeatMode, sortCurated, type RankDomain } from '@/lib/rank-mode'
 import { filterAllRankGroups, shouldMergeInstallRanks } from '@/lib/plugins/rank-eligibility'
 import { freshnessClass, freshnessLabel, freshnessLevel } from '@/lib/rank-freshness'
 import { filterDisplayTags, normalizeTag } from '@/lib/tag-hygiene'
-import {
-  PLUGIN_KIND_CLASS,
-  PLUGIN_KIND_LABEL,
-  inferPluginKind,
-  pluginHighlight,
-} from '@/lib/plugins/plugin-kind'
+import { PLUGIN_KIND_CLASS, PLUGIN_KIND_LABEL, inferPluginKind, pluginHighlight } from '@/lib/plugins/plugin-kind'
 import { formatAbsoluteTime } from '@/lib/format-relative-time'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { getIdentity } from '@/lib/identity'
@@ -57,6 +43,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { DensityToggle } from '@/components/density-toggle'
 import { SiteFavicon } from '@/components/site-favicon'
 import { EmptyState } from '@/components/ui/empty-state'
+import { HotEmptyHubLinks } from './hot-empty-hub-links'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { normalizeSearchQuery } from '@/lib/search-page'
@@ -825,9 +812,12 @@ export default function HotView({
                   title={notice ? '本次未能取回榜单数据' : '暂无访问量数据'}
                   description="访问量统计尚未积累，当前不生成排名；可先浏览全部站点，或稍后再来看看。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/">去主页浏览全部站点</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/">去主页浏览全部站点</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredTrending.length === 0 ? (
@@ -860,9 +850,12 @@ export default function HotView({
                   title={notice ? '本次未能取回新入库数据' : '暂无新入库数据'}
                   description="新入库站点会在收录完成后出现在这里；也可以先回主页或标签云逛逛。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/tags">浏览标签云</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/tags">浏览标签云</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredFresh.length === 0 ? (
@@ -905,9 +898,12 @@ export default function HotView({
                   title={pluginDegraded ? '本次未能取回插件排行' : '暂无插件排行数据'}
                   description="插件市场还没有可排行的插件；也可以先去市场看看全部插件。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/marketplace">去插件市场</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/marketplace">去插件市场</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredPluginTotal === 0 ? (

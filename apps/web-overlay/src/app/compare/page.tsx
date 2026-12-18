@@ -82,6 +82,14 @@ function ComparePageBody() {
                 <Link href="/favorites">去收藏夹勾选 2–4 个站点</Link>
               </Button>
             </div>
+            {/* 空态枢纽出口（#844）：还没勾选时先去平替/场景找候选，
+                再回来对比；此前空态只有目录/收藏夹两按钮。 */}
+            <nav aria-label="对比候选发现" className="border-t border-border/60 pt-3">
+              <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                <li><Link href="/similar" className="text-primary underline-offset-4 hover:underline">先找平替候选，再回来对比</Link></li>
+                <li><Link href="/scenes" className="text-primary underline-offset-4 hover:underline">按场景选工具，再回来对比</Link></li>
+              </ul>
+            </nav>
           </div>
         </div>
         <CompareTray />

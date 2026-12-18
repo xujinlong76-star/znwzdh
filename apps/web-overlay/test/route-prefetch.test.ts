@@ -14,6 +14,7 @@ import {
   HOVER_PREFETCH_DELAY_MS,
   IDLE_PREFETCH_FALLBACK_MS,
   MAX_SESSION_PREFETCHES,
+  MAX_POINTER_PREFETCH_TARGETS,
   NEXT_VIDEO_PROGRESS_HIGH,
   RECENT_PREFETCH_TOP_N,
   buildFavoriteTopCandidates,
@@ -21,6 +22,7 @@ import {
   buildRecentCandidates,
   buildSceneLandingCandidate,
   createRoutePrefetchSession,
+  hasRoutePrefetchBudget,
   isPrefetchableHref,
   isRoutePrefetchNetworkAllowed,
   nextVideoPriority,
@@ -29,6 +31,7 @@ import {
   progressRatio,
   sortPrefetchCandidates,
   toInternalRouteHref,
+  takePointerPrefetchTargets,
   tryClaimRoutePrefetch,
   type PrefetchCandidate,
 } from '@/lib/route-prefetch'
@@ -483,6 +486,41 @@ describe('route-prefetch 模块本身是纯函数（无路由副作用）', () =
   })
 })
 
+describe('指针预测候选扫描预算', () => {
+  it('大目录只访问前 12 个标记节点且不查询普通外链', () => {
+    let reads = 0
+    let fallbackQueries = 0
+    const marked = new Proxy(Array.from({ length: 5000 }, (_, i) => i), {
+      get(target, property, receiver) {
+        if (typeof property === 'string' && /^\d+$/.test(property)) reads++
+        return Reflect.get(target, property, receiver)
+      },
+    })
+    const selected = takePointerPrefetchTargets(marked, () => {
+      fallbackQueries++
+      return []
+    })
+    expect(selected).toEqual(Array.from({ length: MAX_POINTER_PREFETCH_TARGETS }, (_, i) => i))
+    expect(fallbackQueries).toBe(0)
+    expect(reads).toBe(MAX_POINTER_PREFETCH_TARGETS)
+  })
+
+  it('标记不足时按原顺序补全、跳过重复且不突破上限', () => {
+    const marked = [3, 1, 3]
+    const fallback = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    expect(takePointerPrefetchTargets(marked, () => fallback)).toEqual([3, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    expect(takePointerPrefetchTargets([], () => [])).toEqual([])
+  })
+
+  it('会话预算满后不再扫描站内候选', () => {
+    const session = createRoutePrefetchSession(1)
+    expect(hasRoutePrefetchBudget(session)).toBe(true)
+    expect(tryClaimRoutePrefetch(session, '/hot')).toBe(true)
+    expect(hasRoutePrefetchBudget(session)).toBe(false)
+    expect(hasRoutePrefetchBudget(createRoutePrefetchSession(0))).toBe(false)
+  })
+})
+
 describe('PredictivePrefetchProvider 接线：A0 预连接', () => {
   it('真正调用 determinePrefetchStrategy，saveData/2G 全停、3G 只 dns-prefetch', () => {
     const src = overlaySource('src/components/predictive-prefetch-provider.tsx')
@@ -497,6 +535,17 @@ describe('PredictivePrefetchProvider 接线：A0 预连接', () => {
     expect(src).toContain('const MAX_PRECONNECTS = 8')
     expect(src).toContain('const THROTTLE_MS = 60')
     expect(src).toContain('const MAX_INJECTED_LINKS = MAX_PRECONNECTS * 2')
+  })
+
+  it('指针热路径先通过网络与预算门控，并使用有界候选函数', () => {
+    const src = overlaySource('src/components/predictive-prefetch-provider.tsx')
+    const pointer = src.slice(src.indexOf('const onPointerMove ='), src.indexOf('const onPointerDown ='))
+    expect(pointer).toContain("determinePrefetchStrategy(connection) !== 'none'")
+    expect(pointer).toContain('takePointerPrefetchTargets(')
+    expect(pointer).toContain('isRoutePrefetchNetworkAllowed(connection, online)')
+    expect(pointer).toContain('hasRoutePrefetchBudget(getSharedRoutePrefetchSession())')
+    expect(pointer).not.toContain('Array.from(markedLinks)')
+    expect(pointer).not.toContain('Array.from(httpLinks)')
   })
 
   it('触屏 / 键盘补位：touchstart 与 focusin 也触发同一次判定', () => {

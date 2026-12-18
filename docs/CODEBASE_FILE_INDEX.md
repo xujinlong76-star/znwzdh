@@ -2335,7 +2335,7 @@
 | `apps/web-overlay/src/components/plugins/studio-json-panel.tsx` | 285 |
 | `apps/web-overlay/src/components/plugins/studio-sandbox-panel.tsx` | 386 |
 | `apps/web-overlay/src/components/plugins/theme-tryout-ribbon.tsx` | 136 |
-| `apps/web-overlay/src/components/predictive-prefetch-provider.tsx` | 417 |
+| `apps/web-overlay/src/components/predictive-prefetch-provider.tsx` | 420 |
 | `apps/web-overlay/src/components/promo-banner.tsx` | 124 |
 | `apps/web-overlay/src/components/providers.tsx` | 100 |
 | `apps/web-overlay/src/components/public-nav-preview-card.tsx` | 119 |
@@ -2833,7 +2833,7 @@
 | `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4480 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
-| `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
+| `apps/web-overlay/src/lib/route-prefetch.ts` | 568 |
 | `apps/web-overlay/src/lib/safe-callback.ts` | 34 |
 | `apps/web-overlay/src/lib/safe-url.ts` | 252 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
@@ -3565,7 +3565,7 @@
 | `apps/web-overlay/test/resurface.test.ts` | 411 |
 | `apps/web-overlay/test/root-provider-bundle-guard.test.ts` | 61 |
 | `apps/web-overlay/test/route-params.test.ts` | 71 |
-| `apps/web-overlay/test/route-prefetch.test.ts` | 565 |
+| `apps/web-overlay/test/route-prefetch.test.ts` | 614 |
 | `apps/web-overlay/test/route-state-coverage.test.ts` | 386 |
 | `apps/web-overlay/test/route-titles.test.ts` | 312 |
 | `apps/web-overlay/test/rsc-boundary.test.ts` | 165 |
@@ -4283,7 +4283,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1742 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |

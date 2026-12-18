@@ -67,12 +67,21 @@ export function Footer({ siteInfo }: FooterProps) {
               <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
               <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
               <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
+              {/* SEO 内链（#844）：以下 5 页都在 sitemap STATIC_PATHS 里，此前页脚无入链，
+                  全站入链仅 4–8 处（代码字面 href 口径，2026-12-17 量化）；补页脚全站入链，
+                  锚文本用页面主题词而非泛词。 */}
+              <li><Link href="/category" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">工具分类总览</Link></li>
+              <li><Link href="/collections" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">工具合集</Link></li>
+              <li><Link href="/scenes" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">场景工作流</Link></li>
+              <li><Link href="/graph" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">工具平替图谱</Link></li>
+              <li><Link href="/videos" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">视频库</Link></li>
             </ul>
           </div>
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">工具</p>
             <ul className="flex flex-col">
               <li><Link href="/marketplace" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">插件市场</Link></li>
+              <li><Link href="/marketplace/categories" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">插件分类浏览</Link></li>
               <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
               <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
               <li><Link href="/custom" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">模块化工作台</Link></li>

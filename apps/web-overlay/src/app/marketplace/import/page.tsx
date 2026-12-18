@@ -267,7 +267,7 @@ export default function MarketplaceImportPage() {
               </p>
               <div className="flex items-center gap-2">
                 <Button asChild size="sm" variant="outline" className="h-7 text-xs">
-                  <Link href={`/marketplace/${encodeURIComponent(result.slug)}`}>查看详情</Link>
+                  <Link href={`/marketplace/${encodeURIComponent(result.slug)}`} aria-label={`查看插件「${result.name}」详情`} title={`查看插件「${result.name}」详情`}>查看详情</Link>
                 </Button>
                 <Button
                   size="sm"

@@ -63,6 +63,9 @@ export interface CategoryRef {
 export const STATIC_PATHS = [
   '/',
   '/marketplace',
+  // 插件分类浏览：页面可索引（canonical 自指、无 noindex）、站内有入链
+  // （首页 spotlight + 分类页），此前不在 sitemap（#844 量化发现的 sitemap 孤儿）。
+  '/marketplace/categories',
   '/hot',
   '/brief',
   '/drama',

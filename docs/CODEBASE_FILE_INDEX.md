@@ -1823,7 +1823,7 @@
 | `apps/web-overlay/src/app/admin/plugin-health/jobs/[id]/page.tsx` | 273 |
 | `apps/web-overlay/src/app/admin/plugin-health/jobs/page.tsx` | 255 |
 | `apps/web-overlay/src/app/admin/plugin-health/page.tsx` | 128 |
-| `apps/web-overlay/src/app/admin/plugins/page.tsx` | 1914 |
+| `apps/web-overlay/src/app/admin/plugins/page.tsx` | 1915 |
 | `apps/web-overlay/src/app/admin/resources/download/page.tsx` | 120 |
 | `apps/web-overlay/src/app/admin/resources/page.tsx` | 1030 |
 | `apps/web-overlay/src/app/admin/site-reports/page.tsx` | 286 |

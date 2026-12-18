@@ -48,6 +48,7 @@ import {
   Moon,
   Radar,
   Search,
+  Workflow,
 } from 'lucide-react'
 import { useTheme } from '@/components/theme-provider'
 import { GithubIcon } from '@/components/icons'
@@ -489,6 +490,15 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">相似网站发现</span>
                           <span className="truncate text-[11px] text-muted-foreground">输入网址秒查 5 维平替</span>
+                        </div>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/scenes" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
+                        <Workflow className="h-4 w-4 text-teal-500 shrink-0" />
+                        <div className="min-w-0 flex flex-col">
+                          <span className="font-medium text-foreground">场景工作流</span>
+                          <span className="truncate text-[11px] text-muted-foreground">24 个场景包，把一件事办完的网站流程</span>
                         </div>
                       </Link>
                     </DropdownMenuItem>

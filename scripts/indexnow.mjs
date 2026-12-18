@@ -7,7 +7,10 @@
  *   node scripts/indexnow.mjs --base=https://your.site --dry-run
  *   node scripts/indexnow.mjs --sitemap=https://your.site/sitemap.xml --skip-key-check
  *
- * 前置条件：`{base}/{key}.txt` 必须可公开访问且内容等于 key（协议要求）。
+ * 前置条件：`{base}/indexnow-key.txt` 必须可公开访问且内容等于 key——该路由
+ * 运行时读站点 env NAVHUB_INDEXNOW_KEY 返回 key（见 docs/INDEXNOW-OPS.md §1），
+ * 与 workflow 在用的 scripts/indexnow-submit.mjs 口径一致。构建期注入才生成的
+ * `/{key}.txt` 形态不再使用：按运维文档部署（只配运行时 env）时它不存在。
  * 脚本默认先做这项校验，失败会打印放置说明并退出——宁可不推，也不能推一批
  * 因 key 校验失败而全部 403 的 URL。
  *
@@ -50,7 +53,7 @@ if (!/^[A-Za-z0-9-]{8,128}$/.test(key)) {
 
 const baseUrl = new URL(base);
 const host = baseUrl.host;
-const keyLocation = `${base}/${key}.txt`;
+const keyLocation = `${base}/indexnow-key.txt`;
 const sitemapUrl = valueOf("sitemap") ?? `${base}/sitemap.xml`;
 const endpoint = process.env.INDEXNOW_ENDPOINT ?? DEFAULT_ENDPOINT;
 
@@ -65,9 +68,8 @@ function decodeXml(text) {
 }
 
 /**
- * key 就写在 keyLocation 的路径里（协议要求 `{base}/{key}.txt`），所以任何带上这条
- * URL 的报错都会把凭据原文打进 CI 日志。而「报错」恰恰发生在该 URL 还没公开可达时
- * ——日志成了唯一的泄露口。统一打码：需要看路径的人拿到 <key> 占位即可。
+ * keyLocation 已是固定路径 /indexnow-key.txt，不再含 key 原文；但报错文本可能
+ * 带上站点返回内容等含 key 的片段，统一打码防凭据进 CI 日志。
  */
 function redact(text) {
   return key ? String(text).split(key).join("<key>") : String(text);
@@ -102,9 +104,9 @@ async function readLimitedText(res, maxBytes) {
 async function fetchText(url, init, maxBytes = 64 * 1024) {
   let res;
   try {
-    // 默认不跟随重定向：key 在 URL 路径里（{base}/{key}.txt），跟随会把凭据原文
-    // 送到重定向目标；key 校验必须用规范 URL 直取，3xx 直接按失败报。调用方
-    // 可在 init 里显式传 redirect: 'follow' 覆盖（如 sitemap，无凭据在 URL 里）。
+    // 默认不跟随重定向：key 校验必须用规范 URL 直取 /indexnow-key.txt，
+    // 3xx 直接按失败报（apex→www 之类跳转说明 base 口径不对）。调用方
+    // 可在 init 里显式传 redirect: 'follow' 覆盖（如 sitemap）。
     res = await fetch(url, { redirect: 'manual', ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
     // 超时/连接失败原本只报 "This operation was aborted"，读不出是慢还是断
@@ -125,13 +127,13 @@ if (!dryRun && !skipKeyCheck) {
     if (body !== key) {
       fail(
         `key 校验失败：${redact(keyLocation)} 返回的内容与 INDEXNOW_KEY 不一致。\n` +
-          `  把 key 写入 <key>.txt 并部署到站点根目录后再运行；\n` +
+          `  给站点配运行时 env NAVHUB_INDEXNOW_KEY（与此处同一 key）使 /indexnow-key.txt 返回该 key 后再运行；\n` +
           `  如果 key 由网关注入、脚本无法读取，可加 --skip-key-check。`,
       );
     }
     console.log(`✓ key 校验通过：${redact(keyLocation)}`);
   } catch (error) {
-    fail(`key 文件不可访问：${error.message}\n  先把 <key>.txt 放到站点根目录（内容就是 key 本身）。`);
+    fail(`key 文件不可访问：${error.message}\n  先给站点配运行时 env NAVHUB_INDEXNOW_KEY，使 /indexnow-key.txt 返回 key 本身。`);
   }
 }
 

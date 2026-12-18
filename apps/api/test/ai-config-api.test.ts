@@ -626,7 +626,8 @@ describe("用户级配置（个人设置）", () => {
 
   it("AI 插件生成接口校验身份与参数，并能生成主题清单", async () => {
     const endpoint = "/api/user/ai/plugin/generate";
-    const invalid = await app.inject({ method: "POST", url: endpoint, headers: H_A, payload: {} });
+    const pluginIdentity = { "x-navhub-anon-id": "anon-test-plugin-generate" };
+    const invalid = await app.inject({ method: "POST", url: endpoint, headers: pluginIdentity, payload: {} });
     expect(invalid.statusCode).toBe(400);
 
     const originalFetch = ctx.config.llm.fetchImpl;
@@ -667,7 +668,7 @@ describe("用户级配置（个人设置）", () => {
       const generated = await app.inject({
         method: "POST",
         url: endpoint,
-        headers: H_A,
+        headers: pluginIdentity,
         payload: { prompt: "生成一个紫色主题插件", kind: "theme" },
       });
       expect(generated.statusCode).toBe(200);

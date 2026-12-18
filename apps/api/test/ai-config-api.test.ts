@@ -680,6 +680,44 @@ describe("用户级配置（个人设置）", () => {
     }
   });
 
+  it("AI 画布生成调用完整组件目录提示词并返回布局", async () => {
+    const originalFetch = ctx.config.llm.fetchImpl;
+    ctx.config.llm.fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({
+          model: "test-model",
+          choices: [{
+            message: {
+              role: "assistant",
+              content: JSON.stringify({
+                title: "测试工作台",
+                description: "用于验证画布生成",
+                rationale: "使用组件目录约束生成",
+                widgets: [],
+              }),
+            },
+          }],
+          usage: { prompt_tokens: 40, completion_tokens: 50, total_tokens: 90 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )) as typeof fetch;
+
+    try {
+      const generated = await app.inject({
+        method: "POST",
+        url: "/api/user/ai/canvas/generate",
+        headers: { "x-navhub-anon-id": "anon-test-canvas-generate" },
+        payload: { prompt: "生成一个简洁的个人工作台" },
+      });
+      expect(generated.statusCode).toBe(200);
+      expect(generated.json().ok).toBe(true);
+      expect(generated.json().layout.title).toBe("测试工作台");
+      expect(Array.isArray(generated.json().layout.widgets)).toBe(true);
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
+
   it("管理端模型单价簿可读取并原子替换（含规范化去重）", async () => {
     const initial = await app.inject({ method: "GET", url: "/api/admin/ai/prices" });
     expect(initial.statusCode).toBe(200);

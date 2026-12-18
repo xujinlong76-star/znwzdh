@@ -252,10 +252,11 @@ export function publicPluginReview<T extends object>(
   opts: { ownView?: boolean } = {},
 ): Record<string, unknown> {
   const review = reviewInput as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
+  const entries: Array<[string, unknown]> = [];
   for (const field of PUBLIC_PLUGIN_REVIEW_FIELDS) {
-    if (field in review) out[field] = review[field];
+    if (field in review) entries.push([field, review[field]]);
   }
+  const out = Object.fromEntries(entries) as Record<string, unknown>;
   // 本人视图（myReview）保留 status：作者要知道自己的评价被隐藏；
   // identity/治理备注仍不外发（本人也不需要经公开接口回读）。
   if (opts.ownView && "status" in review) out.status = review.status;

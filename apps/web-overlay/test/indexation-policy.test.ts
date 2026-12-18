@@ -36,6 +36,19 @@ describe('I4 收录策略', () => {
     expect(page).not.toMatch(/index:\s*false/)
   })
 
+  it('/sites 第 1 页降级/空目录时 noindex,follow，正常态可索引', () => {
+    // /sites 在 sitemap 静态清单内、是全部详情页的内链枢纽；取数失败时
+    // 页面本体是空目录壳，metadata 必须同口径降级（与 /brief、/scenes 一致），
+    // 不能无条件可索引。canonical 句式由 canonical-coverage.test.ts 另行锁定。
+    expect(STATIC_PATHS as readonly string[]).toContain('/sites')
+    const page = read('../src/app/sites/page.tsx')
+    const meta = page.slice(page.indexOf('export async function generateMetadata'))
+    expect(meta).toContain('await loadSitesPage()')
+    expect(meta).toContain('data.failed || data.all.length === 0')
+    expect(meta).toMatch(/\.\.\.\(degraded \? \{ robots: \{ index: false, follow: true \} \} : \{\}\)/)
+    expect(page).toContain('const canonical = sitesPageHref(1)')
+  })
+
   it('/graph 补静态说明且保持可索引', () => {
     const page = read('../src/app/graph/page.tsx')
     expect(page).toContain('如何读这张图谱')

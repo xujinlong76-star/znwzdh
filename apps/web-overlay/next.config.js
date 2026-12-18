@@ -270,6 +270,18 @@ const nextConfig = {
         source: "/drama-media.json",
         headers: [{ key: "Cache-Control", value: "public, max-age=300, stale-while-revalidate=3600" }],
       },
+      // 主 sitemap 共享缓存（2026-12-18 不升配靠缓存降 TTFB）：此前
+      // Next 默认 public, max-age=0, must-revalidate 恒 MISS，爬虫每次
+      // 抓 897KB 都回源全量生成。sitemap 对所有请求者同一份（origin
+      // 只来自配置、不读身份），可进共享缓存。s-maxage=300 与
+      // src/app/sitemap.ts 的 cacheLife revalidate=300 同频，不学
+      // videos sitemap 的 3600——健康巡检标 broken 后类目页 404，
+      // 清单共享缓存 1 小时等于持续提交已 404 的 URL（见 sitemap.ts
+      // 文件头）。SWR 86400：过期先供旧版后台刷新，源站抖动爬虫不吃 5xx。
+      {
+        source: "/sitemap.xml",
+        headers: [{ key: "Cache-Control", value: "public, max-age=300, s-maxage=300, stale-while-revalidate=86400" }],
+      },
     ];
   },
   async redirects() {

@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const APP_DIR = path.resolve(HERE, '..', 'src', 'app')
 const HOT_VIEW = path.resolve(HERE, '..', 'src', 'app', 'hot', 'hot-view.tsx')
+const HUB_LINKS = path.resolve(HERE, '..', 'src', 'app', 'hot', 'hot-empty-hub-links.tsx')
 
 function parseLinks(src: string): { href: string; anchor: string }[] {
   const links: { href: string; anchor: string }[] = []
@@ -28,9 +29,8 @@ function parseLinks(src: string): { href: string; anchor: string }[] {
 
 describe('/hot 三主空态枢纽出口', () => {
   const src = fs.readFileSync(HOT_VIEW, 'utf8')
-  const helperStart = src.indexOf('function HotEmptyHubLinks()')
-  const helperEnd = src.indexOf('export default function HotView')
-  const helper = src.slice(helperStart, helperEnd)
+  const helper = fs.readFileSync(HUB_LINKS, 'utf8')
+  const helperStart = helper.indexOf('export function HotEmptyHubLinks()')
   const links = parseLinks(helper)
 
   it('枢纽链含场景/平替/合集且锚文本为关键词', () => {

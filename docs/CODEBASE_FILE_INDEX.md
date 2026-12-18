@@ -4443,7 +4443,7 @@
 | `e2e/helpers.ts` | 694 |
 | `e2e/high-contrast.spec.ts` | 434 |
 | `e2e/home-bottom-occlusion-probe.spec.ts` | 138 |
-| `e2e/home-brand-icons.spec.ts` | 78 |
+| `e2e/home-brand-icons.spec.ts` | 106 |
 | `e2e/home-cat-widget-occlusion.spec.ts` | 210 |
 | `e2e/me-settings-keyboard.spec.ts` | 148 |
 | `e2e/mobile-layout.spec.ts` | 222 |

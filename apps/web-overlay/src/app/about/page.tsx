@@ -24,6 +24,8 @@ export default function AboutPage() {
           <p>主要入口：</p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li><Link href="/category" className="text-primary hover:underline">分类目录</Link>：按主题浏览收录站点</li>
+            <li><Link href="/scenes" className="text-primary hover:underline">按场景找工具</Link>：按任务场景选 AI 工具与工作流</li>
+            <li><Link href="/similar" className="text-primary hover:underline">找相似站与平替</Link>：为常用工具找可替代的同类站点</li>
             <li><Link href="/hot" className="text-primary hover:underline">热榜</Link>与<Link href="/brief" className="text-primary hover:underline">今日简报</Link>：看看大家最近在用什么</li>
             <li><Link href="/collections" className="text-primary hover:underline">精选合集</Link>：人工策划的主题专题</li>
             <li><Link href="/drama" className="text-primary hover:underline">短剧专区</Link>：短剧平台入口与追剧清单</li>

@@ -343,13 +343,9 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       });
     }
     const items = [...normalized.values()];
-    const saved = await ctx.repo.replaceLlmModelPrices(items);
-    await ctx.repo.audit({
+    const saved = await ctx.repo.replaceLlmModelPrices(items, {
       actor: req.auth.actor,
-      action: "ai.prices.update",
-      target: "llm_model_prices",
-      // 审计只记规模与模型名，价格本身不是敏感信息但全量快照会快速膨胀
-      diff: { count: saved, models: items.slice(0, 50).map((i) => i.model) },
+      actorKind: req.auth.kind,
       ip: req.ip,
     });
     return { prices: await ctx.repo.listLlmModelPrices() };

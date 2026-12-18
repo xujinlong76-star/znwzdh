@@ -16,6 +16,7 @@ import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { safeHref } from '@/lib/safe-url'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { cn } from '@/lib/utils'
 import {
@@ -109,10 +110,25 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   const count = probe.data.snapshot.items.length
   const frozen = formatFrozenDate(probe.data.snapshot.createdAt)
+  // 标题用对比项真实站名（此前全站每张分享页同题「对照表分享」，搜索
+  // 结果与分享卡都无法区分）；取不到站名才回通用题。分享卡走
+  // pageShareMetadata 工厂补 og:url/twitter（根布局 openGraph 无 url，
+  // 此前本页分享卡漏网）。降级态分支不在本切片范围。
+  const names = probe.data.snapshot.items
+    .map((item) => normalizeComparisonItem(item)?.title.trim())
+    .filter((name): name is string => Boolean(name))
+  const title =
+    names.length >= 2
+      ? `${names[0]} vs ${names[1]}${count > 2 ? ` 等 ${count} 个站点` : ''}对照表`
+      : names.length === 1
+        ? `${names[0]} 对照表`
+        : '对照表分享'
+  const description = `冻结于 ${frozen} 的对照表，共 ${count} 个站点，只读，不再更新。`
   return {
-    title: '对照表分享',
-    description: `冻结于 ${frozen} 的对照表，共 ${count} 个站点，只读，不再更新。`,
+    title,
+    description,
     alternates: { canonical },
+    ...(await pageShareMetadata({ url: canonical, title, description })),
   }
 }
 

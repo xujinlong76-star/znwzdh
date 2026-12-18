@@ -235,6 +235,17 @@ export function TagResultsBoard({
                   <span>在视频中心检索「#{slug}」</span>
                 </Link>
               </Button>
+              {/* 空态枢纽出口（#844）：该标签暂无收录时除其他标签/视频检索外，
+                  再给场景/平替/合集三个 P0 承接枢纽，避免空态成死路。 */}
+              <Button asChild variant="outline" size="sm" className="text-xs">
+                <Link href="/scenes">按场景找工具</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="text-xs">
+                <Link href="/similar">找相似站与平替</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="text-xs">
+                <Link href="/collections">浏览专题合集</Link>
+              </Button>
             </div>
           }
         />
@@ -301,6 +312,17 @@ export function TagResultsBoard({
                       <Search className="w-3.5 h-3.5 mr-1" />
                       <span>全站搜索 “{filterQuery}”</span>
                     </Link>
+                  </Button>
+                  {/* 空态枢纽出口（#844）：标签内筛选无匹配时除清空/全站搜索外，
+                      再给场景/平替/合集三个 P0 承接枢纽，避免空态成死路。 */}
+                  <Button asChild variant="outline" size="sm" className="text-xs">
+                    <Link href="/scenes">按场景找工具</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="text-xs">
+                    <Link href="/similar">找相似站与平替</Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="text-xs">
+                    <Link href="/collections">浏览专题合集</Link>
                   </Button>
                 </div>
               }

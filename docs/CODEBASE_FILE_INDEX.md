@@ -2092,7 +2092,7 @@
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
 | `apps/web-overlay/src/app/sites/page.tsx` | 58 |
-| `apps/web-overlay/src/app/sites/sites-directory.tsx` | 358 |
+| `apps/web-overlay/src/app/sites/sites-directory.tsx` | 360 |
 | `apps/web-overlay/src/app/submit/error.tsx` | 17 |
 | `apps/web-overlay/src/app/submit/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/submit/page.tsx` | 134 |
@@ -3717,7 +3717,7 @@
 | `apps/web-overlay/test/sitelist-metadata-honesty.test.ts` | 67 |
 | `apps/web-overlay/test/sitemap-entries.test.ts` | 252 |
 | `apps/web-overlay/test/sitemap.test.ts` | 78 |
-| `apps/web-overlay/test/sites-catalog.test.ts` | 123 |
+| `apps/web-overlay/test/sites-catalog.test.ts` | 142 |
 | `apps/web-overlay/test/sites-directory-filter.test.ts` | 214 |
 | `apps/web-overlay/test/skin-picker.test.ts` | 390 |
 | `apps/web-overlay/test/smart-collections.test.ts` | 319 |

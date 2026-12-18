@@ -235,6 +235,8 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             { href: '/category', label: '按分类浏览' },
             { href: '/tags', label: '按标签浏览全部站点' },
             { href: '/collections', label: '精选专题合集' },
+            { href: '/scenes', label: '场景工作流找工具' },
+            { href: '/similar', label: '找平替工具' },
           ]}
         />
 

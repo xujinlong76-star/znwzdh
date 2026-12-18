@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T06:52:27.457Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T07:29:26.208Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,10 +14,10 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 643 | 640 | 3 |
+| `apps/api` | 644 | 641 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9644 | 3082 | 6562 |
+| `apps/web-overlay` | 9648 | 3086 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12005** | **5337** | **6667** |
+| **合计** | **12010** | **5342** | **6667** |
 
 ## `根级文件`
 
@@ -275,7 +275,7 @@
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
 | `apps/api/src/routes/plugin-presentation.ts` | 265 |
 | `apps/api/src/routes/plugins.ts` | 38 |
-| `apps/api/src/routes/plugins/p1-market-browse.ts` | 514 |
+| `apps/api/src/routes/plugins/p1-market-browse.ts` | 516 |
 | `apps/api/src/routes/plugins/p2-detail-and-tools.ts` | 429 |
 | `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 676 |
 | `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 842 |
@@ -604,6 +604,7 @@
 | `apps/api/test/plugin-install-selected-sites.test.ts` | 151 |
 | `apps/api/test/plugin-job-status-inline.test.ts` | 69 |
 | `apps/api/test/plugin-list-payload.test.ts` | 206 |
+| `apps/api/test/plugin-market-card-view.test.ts` | 64 |
 | `apps/api/test/plugin-overlap-api.test.ts` | 197 |
 | `apps/api/test/plugin-presentation-allowlist.test.ts` | 89 |
 | `apps/api/test/plugin-review-rate-limit.test.ts` | 143 |
@@ -2014,7 +2015,7 @@
 | `apps/web-overlay/src/app/marketplace/marketplace-loading.tsx` | 36 |
 | `apps/web-overlay/src/app/marketplace/mine/layout.tsx` | 19 |
 | `apps/web-overlay/src/app/marketplace/mine/page.tsx` | 376 |
-| `apps/web-overlay/src/app/marketplace/page.tsx` | 226 |
+| `apps/web-overlay/src/app/marketplace/page.tsx` | 227 |
 | `apps/web-overlay/src/app/marketplace/publish/layout.tsx` | 19 |
 | `apps/web-overlay/src/app/marketplace/publish/page.tsx` | 587 |
 | `apps/web-overlay/src/app/marketplace/publish/publish-intro-steps.tsx` | 445 |
@@ -2302,13 +2303,14 @@
 | `apps/web-overlay/src/components/overview/overview.types.ts` | 42 |
 | `apps/web-overlay/src/components/p2p/p2p-airdrop-modal.tsx` | 683 |
 | `apps/web-overlay/src/components/page-shell.tsx` | 111 |
-| `apps/web-overlay/src/components/plugin-market-board.tsx` | 1161 |
+| `apps/web-overlay/src/components/plugin-market-board.tsx` | 1152 |
 | `apps/web-overlay/src/components/plugins/ai-plugin-studio-modal.tsx` | 1040 |
 | `apps/web-overlay/src/components/plugins/audit-dimension-tile.tsx` | 35 |
 | `apps/web-overlay/src/components/plugins/export-plugin-modal.tsx` | 405 |
+| `apps/web-overlay/src/components/plugins/marketplace-install-dialog.tsx` | 83 |
 | `apps/web-overlay/src/components/plugins/marketplace-local-packs-section.tsx` | 113 |
 | `apps/web-overlay/src/components/plugins/plugin-audit-modal.tsx` | 227 |
-| `apps/web-overlay/src/components/plugins/plugin-card.tsx` | 742 |
+| `apps/web-overlay/src/components/plugins/plugin-card.tsx` | 743 |
 | `apps/web-overlay/src/components/plugins/plugin-detail-updated.tsx` | 14 |
 | `apps/web-overlay/src/components/plugins/plugin-diff-view.tsx` | 144 |
 | `apps/web-overlay/src/components/plugins/plugin-install-modal.tsx` | 1186 |
@@ -2758,7 +2760,7 @@
 | `apps/web-overlay/src/lib/navhub-api/governance.ts` | 317 |
 | `apps/web-overlay/src/lib/navhub-api/health.ts` | 395 |
 | `apps/web-overlay/src/lib/navhub-api/history.ts` | 218 |
-| `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 922 |
+| `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 949 |
 | `apps/web-overlay/src/lib/navhub-api/search.ts` | 387 |
 | `apps/web-overlay/src/lib/navhub-api/similar.ts` | 242 |
 | `apps/web-overlay/src/lib/navhub-api/types.ts` | 290 |
@@ -2794,6 +2796,7 @@
 | `apps/web-overlay/src/lib/plugins/display-title.ts` | 32 |
 | `apps/web-overlay/src/lib/plugins/install-state.ts` | 42 |
 | `apps/web-overlay/src/lib/plugins/kind-meta.ts` | 35 |
+| `apps/web-overlay/src/lib/plugins/marketplace-card.ts` | 59 |
 | `apps/web-overlay/src/lib/plugins/marketplace-categories.ts` | 188 |
 | `apps/web-overlay/src/lib/plugins/marketplace-filters.ts` | 141 |
 | `apps/web-overlay/src/lib/plugins/marketplace-load-state.ts` | 128 |
@@ -3410,7 +3413,9 @@
 | `apps/web-overlay/test/main-chain-zero-coverage.test.ts` | 293 |
 | `apps/web-overlay/test/main-landmark.test.ts` | 201 |
 | `apps/web-overlay/test/market-seed-plan.test.ts` | 106 |
+| `apps/web-overlay/test/marketplace-card-payload.test.ts` | 110 |
 | `apps/web-overlay/test/marketplace-filters.test.ts` | 76 |
+| `apps/web-overlay/test/marketplace-install-dialog.test.ts` | 88 |
 | `apps/web-overlay/test/marketplace-visual.test.ts` | 117 |
 | `apps/web-overlay/test/me-account.test.ts` | 136 |
 | `apps/web-overlay/test/me-csrf.test.ts` | 279 |
@@ -3513,7 +3518,7 @@
 | `apps/web-overlay/test/plugin-funnel-denominator-guard.test.ts` | 287 |
 | `apps/web-overlay/test/plugin-import-errors.test.ts` | 63 |
 | `apps/web-overlay/test/plugin-install-modal-selection.test.ts` | 63 |
-| `apps/web-overlay/test/plugin-install-ux.test.ts` | 235 |
+| `apps/web-overlay/test/plugin-install-ux.test.ts` | 239 |
 | `apps/web-overlay/test/plugin-kind.test.ts` | 73 |
 | `apps/web-overlay/test/plugin-manifest-parity.test.ts` | 53 |
 | `apps/web-overlay/test/plugin-market-board-batch2.test.ts` | 279 |

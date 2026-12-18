@@ -66,6 +66,43 @@ function readPackFromHash(): PackState {
 }
 
 /**
+ * 链接包错误态（纯展示）：原因 + 收藏自打包与场景/平替/站点目录枢纽出口。
+ *
+ * 抽成导出组件是为了可真渲染测试——错误态在 useEffect 读 hash 后才出现，
+ * 整页 renderToString 只渲 loading 态，枢纽出口行覆盖不到（#991 覆盖率门禁）。
+ */
+export function PackErrorState({ reason }: { reason: string }) {
+  return (
+    <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-5 sm:p-6 space-y-3">
+      <h1 className="text-lg font-bold flex items-center gap-2">
+        <AlertTriangle className="w-5 h-5 text-destructive-text" />
+        链接包打不开
+      </h1>
+      <p className="text-sm text-muted-foreground leading-relaxed">{reason}</p>
+      <p className="text-xs text-muted-foreground">
+        链接包是快照：内容直接存在链接里，不经过服务器——链接本身坏了就没法恢复，只能请对方重新发一条。
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
+          <Link href="/favorites">去我的收藏自己打包一个</Link>
+        </Button>
+        {/* 错误态枢纽出口（#844）：坏链接除去收藏自打包外，
+            再给场景/平替/站点目录三个枢纽，避免死胡同。 */}
+        <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
+          <Link href="/scenes">按场景找工具</Link>
+        </Button>
+        <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
+          <Link href="/similar">找相似站与平替</Link>
+        </Button>
+        <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
+          <Link href="/sites">浏览全部站点</Link>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/**
  * 链接包页：解析 hash 里的站点清单，可预览并一键导入收藏。
  *
  * 数据来源：地址栏 hash（链接包载荷）；已删站点逐条核对 fetchSite。
@@ -207,32 +244,7 @@ export default function LinkPackPage() {
             <div className="h-24 w-full rounded-xl bg-muted/60 animate-pulse" />
           </div>
         ) : state.kind === 'error' ? (
-          <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-5 sm:p-6 space-y-3">
-            <h1 className="text-lg font-bold flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-destructive-text" />
-              链接包打不开
-            </h1>
-            <p className="text-sm text-muted-foreground leading-relaxed">{state.reason}</p>
-            <p className="text-xs text-muted-foreground">
-              链接包是快照：内容直接存在链接里，不经过服务器——链接本身坏了就没法恢复，只能请对方重新发一条。
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
-                <Link href="/favorites">去我的收藏自己打包一个</Link>
-              </Button>
-              {/* 错误态枢纽出口（#844）：坏链接除去收藏自打包外，
-                  再给场景/平替/站点目录三个枢纽，避免死胡同。 */}
-              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
-                <Link href="/scenes">按场景找工具</Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
-                <Link href="/similar">找相似站与平替</Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
-                <Link href="/sites">浏览全部站点</Link>
-              </Button>
-            </div>
-          </div>
+          <PackErrorState reason={state.reason} />
         ) : (
           parsed && (
             <>

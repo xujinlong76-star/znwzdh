@@ -53,3 +53,70 @@ describe('/pack 错误态枢纽出口', () => {
     }
   })
 })
+
+// 真渲染守卫（#991 覆盖率门禁）：静态解析不执行组件，新增 JSX 行
+// 覆盖为 0。错误态已抽为 PackErrorState 纯展示组件，这里真渲染它，
+// 断言四枢纽 href 与锚文本真的出现在 HTML 里（删链/改锚文本即红）。
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { vi, afterAll } from 'vitest'
+
+afterAll(() => {
+  vi.resetModules()
+})
+
+vi.mock('next/link', async () => {
+  const React = await import('react')
+  return {
+    default: ({ href, children, ...props }: { href?: string; children?: React.ReactNode }) =>
+      React.createElement('a', { href: typeof href === 'string' ? href : '#', ...props }, children),
+  }
+})
+vi.mock('lucide-react', async () => {
+  const React = await import('react')
+  const stub = () => React.createElement('svg')
+  return {
+    AlertTriangle: stub,
+    ArrowLeft: stub,
+    CheckCircle2: stub,
+    Download: stub,
+    ExternalLink: stub,
+    Link2: stub,
+    Package: stub,
+  }
+})
+vi.mock('@/components/site-outbound-link', () => ({ SiteOutboundLink: () => null }))
+vi.mock('@/components/site-favicon', () => ({ SiteFavicon: () => null }))
+vi.mock('@/components/ui/container', async () => {
+  const React = await import('react')
+  return {
+    Container: ({ children, ...props }: { children?: React.ReactNode }) =>
+      React.createElement('main', props, children),
+  }
+})
+vi.mock('@/hooks/useFavorites', () => ({
+  useFavorites: () => ({ ready: false, items: [], importJson: () => ({ ok: false }) }),
+}))
+vi.mock('@/lib/navhub-api/catalog', () => ({ fetchSite: async () => null }))
+vi.mock('@/lib/navhub-api/search', () => ({ reportClick: () => {} }))
+vi.mock('@/lib/offline-recent', () => ({ recordOfflineVisit: () => {} }))
+vi.mock('@/lib/identity', () => ({ getIdentity: () => 'test' }))
+
+describe('/pack 错误态真渲染', () => {
+  it('渲染出原因与四枢纽出口 href/锚文本', async () => {
+    const { PackErrorState } = await import('../src/app/pack/page')
+    const html = renderToStaticMarkup(
+      createElement(PackErrorState, { reason: '测试原因：链接已损坏' }),
+    )
+    expect(html).toContain('测试原因：链接已损坏')
+    for (const [href, anchor] of [
+      ['/favorites', '去我的收藏自己打包一个'],
+      ['/scenes', '按场景找工具'],
+      ['/similar', '找相似站与平替'],
+      ['/sites', '浏览全部站点'],
+    ]) {
+      expect(html).toContain(`href="${href}"`)
+      expect(html).toContain(anchor)
+    }
+  })
+})

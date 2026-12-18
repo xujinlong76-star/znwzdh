@@ -440,3 +440,16 @@ describe('P1 #10 跟进：wayback-resolver 的 isPotentialBrokenHttpCode 不删'
     expect(coreTest).toContain('isPotentialBrokenHttpCode')
   })
 })
+
+
+describe('P1 #10 触控目标：视频思维导图工具栏', () => {
+  it('视频思维导图展开/折叠/导出三钮具备 pointer-coarse 44px 触控热区', () => {
+    const src = read('src/components/video-mindmap-view.tsx')
+    // 机制断言：三钮各自声明 pointer-coarse:min-h-11 pointer-coarse:min-w-11，
+    // 视觉 h-6(24px) 不变，触屏放大至 44px——与 navigation-content 同款惯例
+    expect(count(src, 'pointer-coarse:min-h-11 pointer-coarse:min-w-11')).toBe(3)
+    expect(src).toContain('onClick={expandAll}')
+    expect(src).toContain('onClick={collapseAll}')
+    expect(src).toContain('onClick={handleExportMarkdown}')
+  })
+})

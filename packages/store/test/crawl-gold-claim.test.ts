@@ -74,7 +74,7 @@ describe("金标 claim 领取", () => {
   });
 
 
-  it("领取与严格审计原子提交：审计失败时不留下 assignment", async () => {
+  it("领取与严格审计必须原子提交：审计失败不留下 assignment", async () => {
     const internals = repo as unknown as { run: (sql: string, params: unknown[]) => Promise<void> };
     const originalRun = internals.run.bind(repo);
     internals.run = async (sql: string, params: unknown[]) => {

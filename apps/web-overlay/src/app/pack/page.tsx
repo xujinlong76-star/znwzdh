@@ -216,9 +216,22 @@ export default function LinkPackPage() {
             <p className="text-xs text-muted-foreground">
               链接包是快照：内容直接存在链接里，不经过服务器——链接本身坏了就没法恢复，只能请对方重新发一条。
             </p>
-            <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
-              <Link href="/favorites">去我的收藏自己打包一个</Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
+                <Link href="/favorites">去我的收藏自己打包一个</Link>
+              </Button>
+              {/* 错误态枢纽出口（#844）：坏链接除去收藏自打包外，
+                  再给场景/平替/站点目录三个枢纽，避免死胡同。 */}
+              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
+                <Link href="/scenes">按场景找工具</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
+                <Link href="/similar">找相似站与平替</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="min-h-11 text-xs">
+                <Link href="/sites">浏览全部站点</Link>
+              </Button>
+            </div>
           </div>
         ) : (
           parsed && (

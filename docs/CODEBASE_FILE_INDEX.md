@@ -171,7 +171,7 @@
 | `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 47 |
-| `apps/api/src/jobs.ts` | 2789 |
+| `apps/api/src/jobs.ts` | 2803 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
 | `apps/api/src/jobs/cron.ts` | 62 |
 | `apps/api/src/jobs/index.ts` | 26 |
@@ -530,7 +530,7 @@
 | `apps/api/test/identity-sync-binding.test.ts` | 203 |
 | `apps/api/test/import-health-probe.test.ts` | 308 |
 | `apps/api/test/internal-rate-limit.test.ts` | 170 |
-| `apps/api/test/job-abort-boundary.test.ts` | 470 |
+| `apps/api/test/job-abort-boundary.test.ts` | 483 |
 | `apps/api/test/job-budget.test.ts` | 40 |
 | `apps/api/test/job-health-budget.test.ts` | 166 |
 | `apps/api/test/job-payload-schema.test.ts` | 89 |
@@ -540,7 +540,7 @@
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |
 | `apps/api/test/jobs-pagination.test.ts` | 176 |
-| `apps/api/test/jobs.test.ts` | 810 |
+| `apps/api/test/jobs.test.ts` | 816 |
 | `apps/api/test/keyset-pagination-api.test.ts` | 276 |
 | `apps/api/test/link-health.test.ts` | 438 |
 | `apps/api/test/llm-config-thinking.test.ts` | 77 |

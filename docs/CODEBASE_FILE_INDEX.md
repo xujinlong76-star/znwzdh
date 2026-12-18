@@ -4927,7 +4927,7 @@
 | `packages/store/src/vector/sqlite-vec.ts` | 248 |
 | `packages/store/src/vector/types.ts` | 155 |
 | `packages/store/test/ai-find-events.test.ts` | 61 |
-| `packages/store/test/audit-resilience.test.ts` | 68 |
+| `packages/store/test/audit-resilience.test.ts` | 93 |
 | `packages/store/test/auth-accounts.test.ts` | 349 |
 | `packages/store/test/auth-tokens-behavior.test.ts` | 143 |
 | `packages/store/test/backup-inventory.test.ts` | 115 |

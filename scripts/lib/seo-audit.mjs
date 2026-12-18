@@ -426,3 +426,42 @@ export function pickSample(urls, limit) {
   }
   return [...new Set(out)];
 }
+
+/**
+ * 软 404 探针表：与 detail-gate 真 404 闸覆盖的详情族逐族对齐。
+ *
+ * 此前审计只探 /site/ 一族，其余族（collections/marketplace/pub/
+ * scenes/tags/videos 等）闸失效时回 200 降级壳，审计全绿也发现不了。
+ * token 由调用方传入一次（时间戳形态），全族共用防缓存/撞名；
+ * 只保留 [a-z0-9-]，避免把任意字符串拼进 URL。
+ *
+ * layer 区分误报口径：
+ * - "syntax"：语法层恒 404（坏页码、offset 不可达），与中枢状态无关，
+ *   回非 404 即真回归；
+ * - "io"：靠中枢探活判定，中枢抖动时闸 fail-open 放行回软 200——
+ *   这是降级期真信号，但文案须与「闸失效」区分，避免误判代码回归。
+ *
+ * 刻意不探：search/compare/similar/vm（分层口径未定，不按 404 断言）；
+ * category 假 ref（整包 doc 回落可能合法放行，只探 offset 语法层）；
+ * sites 合法大页码（页面 308 归一，只探坏页码 0）。
+ */
+export function buildSoft404Probes(token) {
+  const t = String(token ?? "").toLowerCase().replace(/[^a-z0-9-]/g, "") || "missing";
+  const slug = `seo-audit-missing-${t}`;
+  return [
+    { family: "site", layer: "io", path: `/site/${slug}` },
+    { family: "collections", layer: "io", path: `/collections/${slug}` },
+    { family: "marketplace", layer: "io", path: `/marketplace/${slug}` },
+    // 作者 key 须合法 hex 格式才走 IO 探活；坏格式只测语法层，测不到探活
+    { family: "marketplace-author", layer: "io", path: `/marketplace/author/deadbeef${t.replace(/[^a-f0-9]/g, "")}` },
+    { family: "pub", layer: "io", path: `/pub/${slug}` },
+    { family: "pub-compare", layer: "io", path: `/pub/compare/${slug}` },
+    { family: "scenes", layer: "io", path: `/scenes/${slug}` },
+    { family: "scenes-gen", layer: "io", path: `/scenes/gen-${slug}` },
+    { family: "tags", layer: "io", path: `/tags/${slug}` },
+    { family: "videos-v", layer: "io", path: `/videos/v/${slug}` },
+    // offset=(100000-1)*60 远超中枢上限 10000，任何情况下都不存在
+    { family: "category-page-offset", layer: "syntax", path: `/category/${slug}/p/100000` },
+    { family: "sites-page-syntax", layer: "syntax", path: `/sites/p/0` },
+  ];
+}

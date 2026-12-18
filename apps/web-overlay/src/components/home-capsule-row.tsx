@@ -56,7 +56,7 @@ const AiFinderDialog = dynamic(
 
 interface HomeCapsuleRowProps {
   cinemaInitial?: CinemaInitialData
-  pluginItems: HubPluginItem[] | null
+  pluginItems: Pick<HubPluginItem, "id" | "slug" | "name" | "kind">[] | null
   showDramaCapsule?: boolean
   showAiCapsule?: boolean
   showGuideBadge?: boolean

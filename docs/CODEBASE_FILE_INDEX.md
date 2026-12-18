@@ -242,7 +242,7 @@
 | `apps/api/src/routes/compare-snapshots.ts` | 283 |
 | `apps/api/src/routes/compare.ts` | 112 |
 | `apps/api/src/routes/copilot.ts` | 876 |
-| `apps/api/src/routes/crawl-operations.ts` | 1014 |
+| `apps/api/src/routes/crawl-operations.ts` | 1027 |
 | `apps/api/src/routes/crawl-overview.ts` | 128 |
 | `apps/api/src/routes/crawl-sources.ts` | 127 |
 | `apps/api/src/routes/crdt.ts` | 242 |
@@ -274,7 +274,7 @@
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
 | `apps/api/src/routes/plugin-presentation.ts` | 265 |
 | `apps/api/src/routes/plugins.ts` | 38 |
-| `apps/api/src/routes/plugins/p1-market-browse.ts` | 515 |
+| `apps/api/src/routes/plugins/p1-market-browse.ts` | 514 |
 | `apps/api/src/routes/plugins/p2-detail-and-tools.ts` | 429 |
 | `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 676 |
 | `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 842 |
@@ -448,7 +448,7 @@
 | `apps/api/test/crawl-moderation-run.test.ts` | 111 |
 | `apps/api/test/crawl-operations-routes.test.ts` | 639 |
 | `apps/api/test/crawl-operations.test.ts` | 123 |
-| `apps/api/test/crawl-p12b.test.ts` | 348 |
+| `apps/api/test/crawl-p12b.test.ts` | 362 |
 | `apps/api/test/crawl-parse.test.ts` | 138 |
 | `apps/api/test/crawl-robots.test.ts` | 114 |
 | `apps/api/test/crawl-source-parser.test.ts` | 49 |
@@ -610,7 +610,7 @@
 | `apps/api/test/plugin-reviews-helpful-sort.test.ts` | 186 |
 | `apps/api/test/plugin-round2-batch-b.test.ts` | 365 |
 | `apps/api/test/plugin-round2-batch-d.test.ts` | 588 |
-| `apps/api/test/plugin-seed-sync-async.test.ts` | 196 |
+| `apps/api/test/plugin-seed-sync-async.test.ts` | 210 |
 | `apps/api/test/plugin-slug-decode.test.ts` | 74 |
 | `apps/api/test/plugin-starred-filter.test.ts` | 125 |
 | `apps/api/test/plugin-status-gate-a1.test.ts` | 824 |

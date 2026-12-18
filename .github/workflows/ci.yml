@@ -60,10 +60,12 @@ permissions:
 
 concurrency:
   # 按 workflow+ref 分组：同分支最多一个运行中的 run 和一个最新 pending run。
-  # 不取消 in-progress：ci-passed 是必需汇总检查，必须 always() 执行并报告上游失败；
-  # 自动取消会留下仍需 runner 的汇总 job，既占并发槽，也可能让最新 SHA 等待。
+  # 仅 PR 事件取消 in-progress：PR 新 push 取消旧 run 省 runner（旧 SHA 的结论
+  # 无人需要，ci-passed 只需在最新 SHA 上上报）。push main 保持不取消：
+  # ci-passed 是必需汇总检查，必须 always() 执行并报告上游失败；取消会留下
+  # 仍需 runner 的汇总 job，既占并发槽，也可能让最新 SHA 等待。
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # PR 在 GitHub-hosted runner 直连官方源；main push 在本机 WSL2 自托管 runner，

@@ -330,9 +330,12 @@ export function classifyProbeError(err: unknown, ctx: ProbeErrorContext): ProbeO
   }
 
   // 其余（连接被重置、socket hang up、底层 fetch failed）可能只是网络抖动或对端限速。
-  // 原始文本含内部地址，只进服务端日志。
+  // 原始文本含内部地址，只进服务端日志。url/err 均可含用户可控换行，进日志前
+  // 必须压成单行，否则可伪造整行日志（CodeQL js/log-injection #259）。
   if (ctx.url) {
-    console.warn(`[probe-policy] 未能判定 url=${ctx.url} err=${raw.slice(0, 200)}`);
+    const safeUrl = ctx.url.replace(/[\r\n]+/g, " ");
+    const safeErr = raw.slice(0, 200).replace(/[\r\n]+/g, " ");
+    console.warn(`[probe-policy] 未能判定 url=${safeUrl} err=${safeErr}`);
   }
   return { kind: "unverified", reason: "连接中断，未能确认可达性" };
 }

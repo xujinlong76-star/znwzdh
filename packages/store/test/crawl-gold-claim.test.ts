@@ -74,6 +74,22 @@ describe("金标 claim 领取", () => {
   });
 
 
+  it("领取与严格审计原子提交：审计失败时不留下 assignment", async () => {
+    const internals = repo as unknown as { run: (sql: string, params: unknown[]) => Promise<void> };
+    const originalRun = internals.run.bind(repo);
+    internals.run = async (sql: string, params: unknown[]) => {
+      if (sql.includes("audit_logs")) throw new Error("gold audit unavailable");
+      return originalRun(sql, params);
+    };
+    await expect(claimCrawlModerationGoldCase(repo, {
+      id: "as-audit", caseId: "case-1", annotatorId: "alice", now: NOW,
+      audit: { actor: "alice", actorKind: "session" },
+    })).rejects.toThrow("gold audit unavailable");
+    const assignments = await repo.raw("SELECT id FROM crawl_moderation_gold_assignments WHERE case_id=?", ["case-1"]);
+    expect(assignments).toHaveLength(0);
+    internals.run = originalRun;
+  });
+
   it("并发仲裁采用 CAS：同一待仲裁样本只能有一个裁决成功", async () => {
     await repo.run("UPDATE crawl_moderation_gold_cases SET status='needs_adjudication' WHERE id='case-1'");
     const results = await Promise.all([

@@ -251,7 +251,6 @@ const metrics = {
     return { jobs, steps, lines: s.split(/\r?\n/).length };
   })(),
   docsMd: countFilesIn("docs", (n) => n.endsWith(".md")),
-  node: process.version,
 };
 
 // 全仓测试文件数与 vitest 收集口径（vitest.config.ts 的 include）分开记，避免「654/641/936」混用。

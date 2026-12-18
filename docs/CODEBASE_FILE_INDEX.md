@@ -2072,7 +2072,7 @@
 | `apps/web-overlay/src/app/robots.ts` | 46 |
 | `apps/web-overlay/src/app/s/[code]/route.ts` | 46 |
 | `apps/web-overlay/src/app/scenes/[id]/opengraph-image.tsx` | 48 |
-| `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 337 |
+| `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 349 |
 | `apps/web-overlay/src/app/scenes/error.tsx` | 18 |
 | `apps/web-overlay/src/app/scenes/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/scenes/page.tsx` | 126 |
@@ -3580,7 +3580,7 @@
 | `apps/web-overlay/test/scene-meta.test.ts` | 81 |
 | `apps/web-overlay/test/scene-switch-guard.test.ts` | 606 |
 | `apps/web-overlay/test/scene-switch-ux.test.ts` | 194 |
-| `apps/web-overlay/test/scenes-detail-page.test.ts` | 232 |
+| `apps/web-overlay/test/scenes-detail-page.test.ts` | 264 |
 | `apps/web-overlay/test/scenes-explorer-helpers.test.ts` | 122 |
 | `apps/web-overlay/test/scenes-normalize.test.ts` | 43 |
 | `apps/web-overlay/test/search-ai-mode.test.ts` | 105 |

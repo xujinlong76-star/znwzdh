@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T06:52:27.457Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T08:17:23.594Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2308,8 +2308,8 @@
 | `apps/web-overlay/src/components/plugins/export-plugin-modal.tsx` | 405 |
 | `apps/web-overlay/src/components/plugins/marketplace-local-packs-section.tsx` | 113 |
 | `apps/web-overlay/src/components/plugins/plugin-audit-modal.tsx` | 227 |
-| `apps/web-overlay/src/components/plugins/plugin-card.tsx` | 742 |
-| `apps/web-overlay/src/components/plugins/plugin-detail-updated.tsx` | 14 |
+| `apps/web-overlay/src/components/plugins/plugin-card.tsx` | 738 |
+| `apps/web-overlay/src/components/plugins/plugin-detail-updated.tsx` | 8 |
 | `apps/web-overlay/src/components/plugins/plugin-diff-view.tsx` | 144 |
 | `apps/web-overlay/src/components/plugins/plugin-install-modal.tsx` | 1186 |
 | `apps/web-overlay/src/components/plugins/plugin-install-trend.tsx` | 90 |
@@ -2592,7 +2592,7 @@
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
 | `apps/web-overlay/src/lib/data-loader.ts` | 313 |
 | `apps/web-overlay/src/lib/data-management.ts` | 187 |
-| `apps/web-overlay/src/lib/date-format.ts` | 39 |
+| `apps/web-overlay/src/lib/date-format.ts` | 58 |
 | `apps/web-overlay/src/lib/daypart.ts` | 90 |
 | `apps/web-overlay/src/lib/dead-link.ts` | 112 |
 | `apps/web-overlay/src/lib/degrade.ts` | 113 |
@@ -3202,7 +3202,7 @@
 | `apps/web-overlay/test/data-loader-hub-id.test.ts` | 76 |
 | `apps/web-overlay/test/data-loader-tags.test.ts` | 64 |
 | `apps/web-overlay/test/data-management.test.ts` | 320 |
-| `apps/web-overlay/test/date-format.test.ts` | 38 |
+| `apps/web-overlay/test/date-format.test.ts` | 60 |
 | `apps/web-overlay/test/daypart-hydration.test.ts` | 176 |
 | `apps/web-overlay/test/dead-link.test.ts` | 252 |
 | `apps/web-overlay/test/declarative-widget-empty-state.test.ts` | 87 |
@@ -3501,14 +3501,14 @@
 | `apps/web-overlay/test/plugin-author-verified-badge-p2-1.test.ts` | 86 |
 | `apps/web-overlay/test/plugin-batch-update.test.ts` | 232 |
 | `apps/web-overlay/test/plugin-card-author-row-hydration-u408.test.ts` | 82 |
-| `apps/web-overlay/test/plugin-card-p3-4-6.test.ts` | 99 |
+| `apps/web-overlay/test/plugin-card-p3-4-6.test.ts` | 98 |
 | `apps/web-overlay/test/plugin-catalog-count-badge.test.ts` | 126 |
 | `apps/web-overlay/test/plugin-detail-batch2-p2-5-6-11.test.ts` | 152 |
 | `apps/web-overlay/test/plugin-detail-lazy-guard.test.ts` | 79 |
 | `apps/web-overlay/test/plugin-detail-soft-404.test.ts` | 116 |
 | `apps/web-overlay/test/plugin-detail-star-stale-refresh.test.ts` | 209 |
 | `apps/web-overlay/test/plugin-detail-structure.test.ts` | 72 |
-| `apps/web-overlay/test/plugin-detail-updated-p3-4.test.ts` | 71 |
+| `apps/web-overlay/test/plugin-detail-updated-p3-4.test.ts` | 67 |
 | `apps/web-overlay/test/plugin-fake-features.test.ts` | 168 |
 | `apps/web-overlay/test/plugin-funnel-denominator-guard.test.ts` | 287 |
 | `apps/web-overlay/test/plugin-import-errors.test.ts` | 63 |

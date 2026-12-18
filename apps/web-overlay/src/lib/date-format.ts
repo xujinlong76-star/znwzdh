@@ -27,6 +27,25 @@ export function formatZhDateOnly(date: Date | number | string): string {
   })
 }
 
+const shanghaiDateParts = new Intl.DateTimeFormat('en-US-u-ca-gregory-nu-latn', {
+  timeZone: 'Asia/Shanghai',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+/** 上海日历日期 YYYY-MM-DD；无/非法时间戳不生成展示文案。 */
+export function formatZhDateIso(timestamp: number | null | undefined): string | null {
+  if (typeof timestamp !== 'number') return null
+  const date = new Date(timestamp)
+  if (!Number.isFinite(date.getTime())) return null
+
+  const parts = shanghaiDateParts.formatToParts(date)
+  const read = (type: 'year' | 'month' | 'day') => parts.find((part) => part.type === type)?.value
+  const year = read('year'), month = read('month'), day = read('day')
+  return year && month && day ? `${year.padStart(4, '0')}-${month}-${day}` : null
+}
+
 export function formatZhTime(date: Date | number | string): string {
   return new Date(date).toLocaleTimeString('zh-CN', {
     timeZone: 'Asia/Shanghai',

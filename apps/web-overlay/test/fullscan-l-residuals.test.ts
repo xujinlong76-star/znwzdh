@@ -138,7 +138,15 @@ describe("L8 播放器元信息按 ?id= 取标题", () => {
   it("generateMetadata 读取 searchParams 并定位视频", () => {
     expect(code).toContain("generateMetadata({");
     expect(code).toContain("locateInitial(navigationData, requestedId)");
-    expect(code).toContain("initialVideo.title");
+    // L8 语义守卫（机制化改写，2026-12-19）：标题必须取 ?id= 定位到的视频对象
+    // 的 .title，兼容 signIcon 包装前后两种形态（initialVideo.title / sharedVideo.title），
+    // 不钉具体变量名；锚点先断言存在防 -1 静默空串；禁硬编码通用文案。
+    const metadataAt = code.indexOf("export async function generateMetadata");
+    expect(metadataAt).toBeGreaterThan(-1);
+    const metadataBody = code.slice(metadataAt);
+    expect(metadataBody).toMatch(/title:\s*[^\n]{0,80}?\w+\.title/);
+    expect(metadataBody).not.toMatch(/title:\s*["']视频播放器["']/);
+    expect(metadataBody).toContain("locateInitial(navigationData, requestedId)");
   });
 });
 

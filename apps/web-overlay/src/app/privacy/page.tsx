@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
-export const metadata: Metadata = {
-  title: '隐私政策',
-  description: '账号、收藏加密、本机数据、搜索与遥测、Cookie 与第三方链接说明。',
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: '隐私政策',
+    description: '账号、收藏加密、本机数据、搜索与遥测、Cookie 与第三方链接说明。',
+    alternates: { canonical: '/privacy' },
+    ...(await pageShareMetadata({ url: '/privacy', title: '隐私政策', description: '账号、收藏加密、本机数据、搜索与遥测、Cookie 与第三方链接说明。' })),
+  }
 }
 
 /**

@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
-export const metadata: Metadata = {
-  title: '关于',
-  description: '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集；收录与排序原则、付费隔离与核验方法公开可查。',
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: '关于',
+    description: '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集；收录与排序原则、付费隔离与核验方法公开可查。',
+    alternates: { canonical: '/about' },
+    ...(await pageShareMetadata({ url: '/about', title: '关于', description: '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集；收录与排序原则、付费隔离与核验方法公开可查。' })),
+  }
 }
 
 /**

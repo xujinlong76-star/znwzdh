@@ -90,3 +90,92 @@
    升配、或把 main CI 迁回 GitHub-hosted、或维持现状观察，三选一。
 4. **DIY 工作流 15/15 失败**：停用、修复还是并入 ci.yml，
    需单独定性后点选。
+
+## 五、安全启用（2026-12-18 William 点选「安全改造后启用」）
+
+对方 Antigravity 的 deploy.yml / ci-build-release.mjs / deploy-atomic.sh
+已嫁接进来并完成安全改造（分支 ci/cicd-secure-enable-1218）：
+
+- **触发**：删 push live-sync-1204 自动部署。push main 只跑 plan job
+  出增量 manifest + 迁移守卫报告（不部署、不碰 secrets）；真部署仅
+  workflow_dispatch 且显式 `dry_run=false`（默认 true 只出计划），
+  job 挂 `environment: production`，内硬校验 ref 必须是 main。
+- **基底门禁**：仓库变量 `BASELINE_CONFIRMED` 未设为 `true`、或
+  `DEPLOY_BASE_SHA` 未设/与入参 base 不一致，真部署直接 fail。
+  服务器侧 deploy-atomic.sh 同步要求 `ops/.baseline-confirmed` 标记
+  文件存在（回滚不受限）。
+- **增量门禁**：部署前跑 deploy-plan manifest；deletions 非空须显式
+  `confirm_deletions`；须显式 `confirm_live_compare`（已按 manifest
+  与现网逐文件比对、保留他人生产改动）；health 若暴露 build sha 且
+  与基底/目标均不一致自动阻断。整包产物替换（.next/node_modules/
+  public 原子 mv）只在基底确认、无未入仓生产补丁后才允许——这正是
+  基底门禁存在的理由，不绕过「只上传修改代码」定则的比对要求。
+- **迁移守卫**：`scripts/check-destructive-migrations.mjs` 查
+  base..head 全 diff（新增行 DROP TABLE|COLUMN|INDEX|VIEW|TRIGGER|
+  DATABASE|SCHEMA、TRUNCATE、ALTER TABLE...DROP；既有迁移被改/删/
+  重命名一律报）。放行仅 dispatch 显式 `allow_destructive_migration`。
+- **验收**：health 版本、58q8 首页完整页判据（>500KB 且
+  无降级横幅文案；180/1293 徽标不误判）、
+  核心路由、CSS chunk；失败自动回滚 + 建 Issue。skip_tests 仅
+  dispatch、默认 false，开启时 summary 警告。
+
+### 部署身份设计（低权 + forced command + host key pin）
+
+- 服务器用户 `navhub-deploy`：非 root、不进 docker 组（docker 组
+  等同 root）、无 sudo 全权。sudoers 唯一放行一行：
+  `navhub-deploy ALL=(root) NOPASSWD: /www/wwwroot/www.58q8.com/ops/deploy-atomic.sh`
+  （deploy-atomic.sh 与入口脚本均 root 所有、部署账号不可写）。
+- authorized_keys 一行：
+  `restrict,command="/usr/local/bin/navhub-deploy-entry" ssh-ed25519 <公钥> github-deploy`
+  入口 `scripts/ops/deploy-entry.sh` 只认四种形态：`scp -t
+  /tmp/release-<12hex>.tar.gz`、`scp -t /tmp/api-main-<12hex>.mjs`、
+  `deploy --target=... --version=... --sha=<40hex>`、`rollback`，
+  其余拒绝。部署密钥拿不到 shell、写不了特权脚本。
+- host key pin：secret `DEPLOY_HOST_KEY` 预置完整 known_hosts 行，
+  workflow 用 StrictHostKeyChecking=yes 校验，禁 ssh-keyscan TOFU。
+- secrets 清单（Environment `production`，值只进 GitHub 设置页，
+  私钥不经聊天/日志）：`DEPLOY_HOST`、`DEPLOY_USER`
+  （=navhub-deploy，workflow 拒绝 root）、`DEPLOY_SSH_KEY`（专用
+  ed25519 私钥）、`DEPLOY_HOST_KEY`（known_hosts 行）。仓库变量：
+  `BASELINE_CONFIRMED`、`DEPLOY_BASE_SHA`。
+
+### William 本人步骤（启用前，顺序执行）
+
+1. **GitHub Environment**：仓库 Settings → Environments → 新建
+   `production` → Required reviewers 加自己 → Deployment branches
+   选 Selected branches 只加 `main`。
+2. **服务器建低权用户与入口**（宝塔终端/SSH 以 root 执行；本线无
+   安全通道未代改，命令如下，私钥在服务器生成后只粘贴进 GitHub
+   secrets 设置页，不发聊天）：
+   ```bash
+   useradd -m -s /bin/bash navhub-deploy
+   install -o root -g root -m 0755 scripts/ops/deploy-entry.sh /usr/local/bin/navhub-deploy-entry
+   install -o root -g root -m 0755 scripts/ops/deploy-atomic.sh /www/wwwroot/www.58q8.com/ops/deploy-atomic.sh
+   echo 'navhub-deploy ALL=(root) NOPASSWD: /www/wwwroot/www.58q8.com/ops/deploy-atomic.sh' > /etc/sudoers.d/navhub-deploy
+   chmod 0440 /etc/sudoers.d/navhub-deploy && visudo -c
+   sudo -u navhub-deploy ssh-keygen -t ed25519 -N '' -f /home/navhub-deploy/.ssh/github_deploy
+   install -d -o navhub-deploy -g navhub-deploy -m 0700 /home/navhub-deploy/.ssh
+   printf 'restrict,command="/usr/local/bin/navhub-deploy-entry" %s\n' \
+     "$(cat /home/navhub-deploy/.ssh/github_deploy.pub)" \
+     > /home/navhub-deploy/.ssh/authorized_keys
+   chown navhub-deploy:navhub-deploy /home/navhub-deploy/.ssh/authorized_keys
+   chmod 0600 /home/navhub-deploy/.ssh/authorized_keys
+   ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub   # 回读指纹核对
+   cat /etc/ssh/ssh_host_ed25519_key.pub              # 拼 known_hosts 行入 DEPLOY_HOST_KEY
+   ```
+   私钥文件 `/home/navhub-deploy/.ssh/github_deploy` 内容粘贴进
+   Environment secret `DEPLOY_SSH_KEY` 后，删除服务器上的私钥文件
+   （`shred -u`），只留公钥与 authorized_keys。
+3. **填 secrets/变量**：按上清单在 Environment `production` 填
+   4 个 secrets；仓库 Variables 先不设 `BASELINE_CONFIRMED`。
+4. **定基底**：确认现网代码与哪个 main 提交一致、无未入仓生产补丁
+   后，设变量 `DEPLOY_BASE_SHA=<基底SHA>`、`BASELINE_CONFIRMED=true`，
+   并在服务器 `echo <基底SHA> > /www/wwwroot/www.58q8.com/ops/.baseline-confirmed`。
+5. **首部署**：Actions → Deploy Production → Run workflow（main
+   分支）先 `dry_run=true` 看 manifest；确认无误后 `dry_run=false`
+   + 勾 confirm_live_compare（及需要的 deletions/迁移放行），
+   在 Environment 审批处批准。成功后把 `DEPLOY_BASE_SHA` 更新为
+   本次部署 SHA。
+
+在上述步骤完成前：不要填 root 私钥、不要 Run 真部署；push main
+只会出计划，不会触碰生产。

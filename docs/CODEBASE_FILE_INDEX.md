@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T17:31:16.672Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T17:32:00.110Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -12,7 +12,7 @@
 | :--- | ---: | ---: | ---: |
 | `根级文件` | 42 | 41 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
-| `.github` | 21 | 21 | 0 |
+| `.github` | 22 | 22 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 647 | 644 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
@@ -28,9 +28,9 @@
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 385 | 385 | 0 |
+| `scripts` | 390 | 390 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12037** | **5369** | **6667** |
+| **合计** | **12043** | **5375** | **6667** |
 
 ## `根级文件`
 
@@ -99,6 +99,7 @@
 | `.github/workflows/ci.yml` | 1505 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/deploy-plan.yml` | 64 |
+| `.github/workflows/deploy.yml` | 410 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |
 | `.github/workflows/indexnow.yml` | 138 |
@@ -4196,7 +4197,7 @@
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |
 | `docs/CI-BRANCH-PROTECTION.md` | 85 |
-| `docs/CI-CD-PIPELINE.md` | 92 |
+| `docs/CI-CD-PIPELINE.md` | 181 |
 | `docs/CI-DOCKER-SMOKE-RUNBOOK.md` | 58 |
 | `docs/CODE-EXECUTION-ISOLATION-2026-11-01.md` | 173 |
 | `docs/CODE-REVIEW.md` | 300 |
@@ -5169,6 +5170,8 @@
 | `scripts/check-defused-thickness.test.ts` | 196 |
 | `scripts/check-deps-integrity.mjs` | 208 |
 | `scripts/check-deps-integrity.test.ts` | 111 |
+| `scripts/check-destructive-migrations.mjs` | 156 |
+| `scripts/check-destructive-migrations.test.mjs` | 127 |
 | `scripts/check-dom-budget.mjs` | 310 |
 | `scripts/check-dom-budget.test.ts` | 118 |
 | `scripts/check-env-surface.mjs` | 90 |
@@ -5241,6 +5244,7 @@
 | `scripts/check-web-config-parity.test.ts` | 48 |
 | `scripts/check-web-overlay-staged.test.ts` | 188 |
 | `scripts/check-web-overlay.mjs` | 312 |
+| `scripts/ci-build-release.mjs` | 277 |
 | `scripts/ci-defused-gates.mjs` | 216 |
 | `scripts/ci-defused-thickness.test.ts` | 156 |
 | `scripts/ci-defused.test.ts` | 1387 |
@@ -5325,7 +5329,7 @@
 | `scripts/flaky-summary.mjs` | 111 |
 | `scripts/flaky-summary.test.ts` | 97 |
 | `scripts/gates.json` | 432 |
-| `scripts/gen-docs-index.mjs` | 506 |
+| `scripts/gen-docs-index.mjs` | 508 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 327 |
 | `scripts/gen-docs-metrics.test.ts` | 117 |
@@ -5402,6 +5406,8 @@
 | `scripts/no-raw-palette-baseline.json` | 285 |
 | `scripts/normalize-tags.mjs` | 583 |
 | `scripts/ops-release-probe.test.ts` | 89 |
+| `scripts/ops/deploy-atomic.sh` | 234 |
+| `scripts/ops/deploy-entry.sh` | 64 |
 | `scripts/page-payload-budget.json` | 10 |
 | `scripts/perf/api-bench.mjs` | 205 |
 | `scripts/perf/api-bench.test.mjs` | 49 |

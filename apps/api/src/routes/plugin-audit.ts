@@ -1627,7 +1627,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           : rawErr.toLowerCase().includes("timeout")
             ? "上游超时"
             : "上游返回异常"
-        console.warn(`[plugin-audit] ai-heal 降级 slug=${slug} kind=${errKind} err=${rawErr.slice(0, 200)}`)
+        console.warn(`[plugin-audit] ai-heal 降级 slug=${slug.replace(/[\r\n]+/g, " ")} kind=${errKind} err=${rawErr.slice(0, 200).replace(/[\r\n]+/g, " ")}`) // 净化 CRLF 防伪造日志行（#251）
         return {
           ok: true,
           slug,

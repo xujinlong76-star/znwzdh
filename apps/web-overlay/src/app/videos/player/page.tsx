@@ -133,7 +133,8 @@ async function VideoPlayerBody({
 }) {
     const { navigationData, siteData } = await getData()
     const requestedId = (await searchParams)?.id
-    const { initialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
+    const { initialVideo: rawInitialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
+    const initialVideo = rawInitialVideo ? signIcon(rawInitialVideo) : null
     const faviconUrl = siteData?.appearance?.favicon ?? ''
 
     // 单一地标：找不到与正常播放互斥分支共用同一个 main（跳过链接恒有落点）

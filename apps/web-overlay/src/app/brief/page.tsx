@@ -47,7 +47,7 @@ import { BriefTimeline } from './brief-timeline'
  * 今日提醒（客户端岛按登录身份补）、今日重温（客户端岛按本机收藏现算）、
  * 今日热榜精选、全网热榜（多源并列）、站内新收录。全部数据来自中枢的缓存管道（热榜每小时抓取、简报按天
  * 组版落库），本页不现算、不现抓；中枢不可达时降级为说明壳并 noindex，
- * 不拿空榜单冒充内容。
+ * 不拿空榜单冒充内容。metadata 收录口径与正文三态同源（见 generateMetadata）。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -56,7 +56,14 @@ const TITLE = '每日简报 - 今天值得看的，都在这一页'
 const DESCRIPTION = '小猫猫每日简报：全网热榜精选（微博/百度/头条/抖音/B站/知乎）、站内新收录与在追短剧提醒，一页看完今天值得看的。'
 const FALLBACK_DESCRIPTION = '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
 
-/** 每日简报元数据：标题与描述取自今日简报（真实条目数）；取不到用默认描述。 */
+/**
+ * 每日简报元数据：收录口径与正文渲染同源（战略轮次42，#844）。
+ * 正文三态：新鲜简报（48h 内且有条目）／无新鲜简报但全网热榜有条目／
+ * 只剩过期存档或降级壳。前两态有真实当前内容，可索引；第三态
+ * noindex,follow——过期存档标题带日期，不拿「今天」冒充（正文已打
+ * 存档横幅，metadata 不与之矛盾）；/brief 在 sitemap STATIC_PATHS 内，
+ * 可索引态与 sitemap 信号一致，降级态 noindex 与降级壳先例统一。
+ */
 export async function generateMetadata(): Promise<Metadata> {
   // 构建期中枢不可达（CI/镜像构建均无中枢进程）：数据段一律推迟到请求时
   // 渲染，'use cache' 在运行时填充。否则缓存加载器按「失败抛错不进缓存」
@@ -64,24 +71,38 @@ export async function generateMetadata(): Promise<Metadata> {
   // （PR #615 E2E 两作业实证）。运行时语义不变：成功进缓存、失败不进。
   await connection()
   const brief = await loadBriefTodayCached()
-  if (!brief) {
+  const briefHasItems = brief !== null && brief.hotPicks.length + brief.newSites.length > 0
+  if (brief && briefHasItems && isBriefFresh(brief.date)) {
+    // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
+    const description = briefMetaDescription({
+      hotPicks: brief.hotPicks.length,
+      newSites: brief.newSites.length,
+    })
     return {
-      title: '每日简报',
-      description: FALLBACK_DESCRIPTION,
+      title: TITLE,
+      description,
       alternates: { canonical: '/brief' },
-      robots: { index: false, follow: true },
+      ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
     }
   }
-  // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
-  const description = briefMetaDescription({
-    hotPicks: brief.hotPicks.length,
-    newSites: brief.newSites.length,
-  })
+  // 无新鲜简报时正文仍渲染全网热榜（每小时更新）：热榜有真实条目即
+  // 可索引，描述只报热榜真实条数，不冒充简报/新收录已生成。
+  const hotlist = await loadHotlistCached()
+  const hotlistItems = (hotlist?.sources ?? []).reduce((sum, source) => sum + source.items.length, 0)
+  if (hotlistItems > 0) {
+    const description = `全网热榜（微博/百度/头条/抖音/B站/知乎）每小时更新，当前共 ${hotlistItems} 条，一页看完今天值得看的。`
+    return {
+      title: TITLE,
+      description,
+      alternates: { canonical: '/brief' },
+      ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
+    }
+  }
   return {
-    title: TITLE,
-    description,
+    title: brief ? `每日简报（${brief.date} 存档）` : '每日简报',
+    description: FALLBACK_DESCRIPTION,
     alternates: { canonical: '/brief' },
-    ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
+    robots: { index: false, follow: true },
   }
 }
 

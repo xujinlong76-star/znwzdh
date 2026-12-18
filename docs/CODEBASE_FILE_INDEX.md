@@ -2162,7 +2162,7 @@
 | `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 67 |
 | `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 549 |
 | `apps/web-overlay/src/app/videos/video-content-lazy.tsx` | 43 |
-| `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 66 |
+| `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 72 |
 | `apps/web-overlay/src/app/vm/error.tsx` | 97 |
 | `apps/web-overlay/src/app/vm/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/vs/[pair]/error.tsx` | 13 |

@@ -78,6 +78,9 @@ export const STATIC_PATHS = [
   '/sites',
   '/videos',
   '/scenes',
+  // 平替词簇承接页：无参页可索引（canonical 自指、站内有入链），
+  // ?q= 变体 noindex 归一至此（#844，2026-12-17）；此前不在 sitemap。
+  '/similar',
   '/about',
   '/privacy',
   '/terms',

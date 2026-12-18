@@ -7,7 +7,16 @@ import { SimilarHubClient } from '@/components/similar-hub-client'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { HUB_KEYWORDS } from '@/lib/seo/keywords'
 
-// 相似网站发现页元信息：有 ?q= 时标题含查询词。
+/**
+ * 相似网站发现页元信息：有 ?q= 时标题含查询词（分享/回退体验）。
+ *
+ * 索引口径（#844 平替词簇承接，2026-12-17）：无参 `/similar` 是唯一可索引
+ * 承接页（进 sitemap STATIC_PATHS）；`?q=` 变体随查询词无限生成、内容为
+ * 实时计算的薄页，与 /search 同口径 noindex,follow，且 canonical/og:url
+ * 恒归一 `/similar`——此前无 canonical 且 og:url 随 q 自指，任意查询词
+ * 都能产出一个可索引变体，稀释承接页权重。robots.txt 不 Disallow 本路径，
+ * 否则爬虫读不到这里的 noindex。
+ */
 export async function generateMetadata({
   searchParams,
 }: {

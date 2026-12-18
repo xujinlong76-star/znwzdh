@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T12:28:27.587Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T17:32:16.395Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9650 | 3088 | 6562 |
+| `apps/web-overlay` | 9651 | 3089 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12011** | **5343** | **6667** |
+| **合计** | **12012** | **5344** | **6667** |
 
 ## `根级文件`
 
@@ -2076,7 +2076,7 @@
 | `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 337 |
 | `apps/web-overlay/src/app/scenes/error.tsx` | 18 |
 | `apps/web-overlay/src/app/scenes/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/scenes/page.tsx` | 126 |
+| `apps/web-overlay/src/app/scenes/page.tsx` | 146 |
 | `apps/web-overlay/src/app/search/error.tsx` | 17 |
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 177 |
@@ -2358,7 +2358,7 @@
 | `apps/web-overlay/src/components/scenes/scene-outbound-tracker.tsx` | 34 |
 | `apps/web-overlay/src/components/scenes/scene-progress.tsx` | 92 |
 | `apps/web-overlay/src/components/scenes/scene-visual.tsx` | 58 |
-| `apps/web-overlay/src/components/scenes/scenes-explorer.tsx` | 343 |
+| `apps/web-overlay/src/components/scenes/scenes-explorer.tsx` | 369 |
 | `apps/web-overlay/src/components/search-bar.tsx` | 586 |
 | `apps/web-overlay/src/components/search-facet-bar.tsx` | 180 |
 | `apps/web-overlay/src/components/search-palette-lazy.tsx` | 66 |
@@ -3585,7 +3585,8 @@
 | `apps/web-overlay/test/scene-switch-guard.test.ts` | 606 |
 | `apps/web-overlay/test/scene-switch-ux.test.ts` | 194 |
 | `apps/web-overlay/test/scenes-detail-page.test.ts` | 232 |
-| `apps/web-overlay/test/scenes-explorer-helpers.test.ts` | 122 |
+| `apps/web-overlay/test/scenes-explorer-helpers.test.ts` | 144 |
+| `apps/web-overlay/test/scenes-index-empty-hub-links.test.ts` | 89 |
 | `apps/web-overlay/test/scenes-normalize.test.ts` | 43 |
 | `apps/web-overlay/test/search-ai-mode.test.ts` | 105 |
 | `apps/web-overlay/test/search-category-scope.test.ts` | 327 |

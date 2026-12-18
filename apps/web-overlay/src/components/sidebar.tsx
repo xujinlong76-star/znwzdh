@@ -877,6 +877,7 @@ export const Sidebar = memo(function Sidebar({
                     {exploreExpanded && exploreCategories.map(renderSidebarCategory)}
                     {exploreExpanded && !collapsed && (
                       <div className="ml-4 space-y-0.5 border-l border-border/60 py-1 pl-2.5">
+                        <Link href="/scenes" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">场景工作流</Link>
                         <Link href="/videos" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">视频墙</Link>
                         <Link href="/graph" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">生态图谱</Link>
                       </div>

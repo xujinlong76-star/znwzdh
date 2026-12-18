@@ -32,6 +32,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       { src: settings.appearance.pwaMaskable512 || '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
+      { name: '场景工作流', url: '/scenes' },
       { name: '热度榜', url: '/hot' },
       { name: '标签云', url: '/tags' },
       { name: '我的收藏', url: '/favorites' },

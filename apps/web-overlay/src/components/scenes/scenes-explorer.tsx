@@ -278,13 +278,13 @@ function SceneCard({
             <style.Icon className="h-4 w-4" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-lg font-semibold leading-tight text-foreground">{scene.title}</span>
+            <span className="block text-balance text-lg font-semibold leading-tight text-foreground">{scene.title}</span>
             <span className={`mt-0.5 block text-[11px] font-medium ${style.text}`}>{groupTitle(gid)}</span>
           </span>
           <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </span>
 
-        <span className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{scene.description}</span>
+        <span className="mt-2 line-clamp-2 min-h-[2lh] text-pretty text-sm leading-relaxed text-muted-foreground">{scene.description}</span>
 
         {heads.length > 0 ? (
           <span className="mt-3 flex items-start gap-1.5">

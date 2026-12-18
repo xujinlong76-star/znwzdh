@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import AskView from './ask-view'
+import { GlobalTopBar } from '@/components/global-top-bar'
 
 /**
  * 问问我的收藏（/ask，登录用户专属的个人工具页）。
@@ -39,8 +40,11 @@ async function AskBody({
   const q = sp.q
   const initialQ = typeof q === 'string' ? q.slice(0, 500) : ''
   return (
-    <main id="main-content">
-      <AskView initialQ={initialQ} />
-    </main>
+    <>
+      <GlobalTopBar />
+      <main id="main-content">
+        <AskView initialQ={initialQ} />
+      </main>
+    </>
   )
 }

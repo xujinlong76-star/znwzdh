@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { GlobalTopBar } from '@/components/global-top-bar'
 
 export const metadata: Metadata = {
   title: '服务条款',
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <>
+      <GlobalTopBar />
       <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <h1 className="text-2xl font-extrabold tracking-tight">服务条款</h1>
         <div className="mt-6 space-y-6 text-sm leading-relaxed text-muted-foreground">

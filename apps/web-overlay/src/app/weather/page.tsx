@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { WeatherPage } from './weather-page'
+import { GlobalTopBar } from '@/components/global-top-bar'
 
 /**
  * 独立天气页（`/weather`）。
@@ -17,5 +18,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // 天气路由页：渲染天气视图。
 export default function WeatherRoutePage() {
-  return <WeatherPage />
+  return (
+    <>
+      <GlobalTopBar />
+      <WeatherPage />
+    </>
+  )
 }

@@ -8,6 +8,7 @@ import Link from 'next/link'
 import type { NavigationData } from '@/types/navigation'
 import { projectSubmitCategories } from '@/lib/submit-category-options'
 import { Footer } from '@/components/footer'
+import { GlobalTopBar } from '@/components/global-top-bar'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { parseSubmitPrefill } from '@/lib/submit-prefill'
 
@@ -72,6 +73,8 @@ async function SubmitBody({
     const prefill = parseSubmitPrefill(await searchParams)
 
     return (
+        <>
+        <GlobalTopBar />
         <Container as="main" id="main-content">
             <div className="py-4 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:py-8 lg:pb-8 space-y-5 sm:space-y-6 max-w-3xl mx-auto">
                 {/* 顶部面包屑与标题展板 */}
@@ -130,5 +133,6 @@ async function SubmitBody({
             </div>
             <Footer />
         </Container>
+        </>
     )
 }

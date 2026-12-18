@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 /**
  * 降级壳 noindex 守卫（#844 战略轮次39）。
@@ -16,6 +16,30 @@ import { describe, expect, it } from 'vitest'
  * 不报错，所以在这里逐页锁住。正常分支不得被误伤为 noindex——
  * scenes 的 generated 分支除外（用户生成清单本就不收录）。
  */
+// 真执行降级分支（不只读源码）：probe 全 failed 时逐页调 generateMetadata
+// 断言 robots。静态守卫锁不住运行时回归，且改动行零覆盖会让 patch 覆盖
+// 门禁恒红——执行段同时解决两件事。
+vi.mock('@/lib/server/hub', () => ({
+  hubGet: async () => null,
+  hubGetProbe: async () => ({ status: 'failed' }),
+}))
+vi.mock('@/lib/server/plugin-detail', () => ({
+  loadPluginDetail: async () => ({ status: 'failed' }),
+}))
+vi.mock('@/lib/server/plugin-author', () => ({
+  AUTHOR_KEY_RE: /^[\w-]+$/,
+  loadPluginAuthor: async () => ({ status: 'failed' }),
+}))
+vi.mock('@/lib/server/scenes', () => ({
+  loadScenes: async () => null,
+  loadSceneDetail: async () => ({ status: 'failed' }),
+}))
+vi.mock('@/lib/seo/metadata', () => ({ pageShareMetadata: async () => ({}) }))
+vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {} }))
+vi.mock('next/navigation', () => ({
+  notFound: () => { throw new Error('NEXT_NOT_FOUND') },
+}))
+
 const PAGES: Array<{ route: string; path: string; degradedTitle: string }> = [
   { route: '/collections/[slug]', path: '../src/app/collections/[slug]/page.tsx', degradedTitle: '合集详情' },
   { route: '/pub/[slug]', path: '../src/app/pub/[slug]/page.tsx', degradedTitle: '公开导航页' },
@@ -43,4 +67,24 @@ describe('降级壳 noindex,follow（六类详情页）', () => {
     const page = read('../src/app/site/[id]/page.tsx')
     expect(page).toContain("robots: 'noindex, follow'")
   })
+})
+
+describe('降级壳 noindex,follow（真执行 generateMetadata）', () => {
+  const cases: Array<{ route: string; load: () => Promise<{ generateMetadata: (a: never) => Promise<unknown> }>; arg: unknown; title: string }> = [
+    { route: '/collections/[slug]', load: () => import('../src/app/collections/[slug]/page'), arg: { params: Promise.resolve({ slug: 'x' }) }, title: '合集详情' },
+    { route: '/pub/[slug]', load: () => import('../src/app/pub/[slug]/page'), arg: { params: Promise.resolve({ slug: 'x' }) }, title: '公开导航页' },
+    { route: '/pub/compare/[slug]', load: () => import('../src/app/pub/compare/[slug]/page'), arg: { params: Promise.resolve({ slug: 'x' }) }, title: '对照表分享' },
+    { route: '/marketplace/[slug]', load: () => import('../src/app/marketplace/[slug]/page'), arg: { params: Promise.resolve({ slug: 'x' }) }, title: '插件详情与安装' },
+    { route: '/marketplace/author/[key]', load: () => import('../src/app/marketplace/author/[key]/page'), arg: { params: Promise.resolve({ key: 'some-author' }) }, title: '作者主页与插件作品' },
+    { route: '/scenes/[id]', load: () => import('../src/app/scenes/[id]/page'), arg: { params: Promise.resolve({ id: 'x' }) }, title: '场景包详情' },
+  ]
+  for (const { route, load, arg, title } of cases) {
+    it(`${route} probe failed 时 metadata 带 noindex,follow`, async () => {
+      const page = await load()
+      await expect(page.generateMetadata(arg as never)).resolves.toMatchObject({
+        title,
+        robots: { index: false, follow: true },
+      })
+    })
+  }
 })

@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, cache } from 'react'
 import { VideoPlayerPageLazy } from './video-player-lazy'
 import { Metadata } from 'next/types'
 import { getProcessedData } from '@/lib/data-loader'
@@ -16,7 +16,10 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 const SITE_PATH = 'src/navsphere/content/site.json'
 
 // 取播放器页数据：视频目录 + 站点配置并行取。
-async function getData() {
+// cache 合并同请求内 generateMetadata 与正文的两次读取（与 /videos
+// 列表页同口径）：此前各读一次，目录降级/撕裂时元数据标题与正文
+// 可不一致（标题空/通用标题，2026-12-18 P1）。
+const getData = cache(async () => {
     const [catalog, siteRaw] = await Promise.all([
         // 与 /videos 列表页同走分片目录读：整包读 videos.json（7MB+）
         // 在静态/缓存上下文里取不到会退到构建期基线，基线不含刚写入的
@@ -28,7 +31,7 @@ async function getData() {
     ])
     const videosRaw = catalog.data
     return getProcessedData(videosRaw as never, siteRaw as never)
-}
+})
 
 /**
  * 服务端按 ?id= 定位目标视频与所属分类：只下发这一条完整条目（含 videoConfig），

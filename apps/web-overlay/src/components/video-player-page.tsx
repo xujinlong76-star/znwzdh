@@ -128,6 +128,10 @@ const VideoCaptionImportDialog = dynamic(() => import('@/components/video-captio
 const VideoBilibiliHdPlayer = dynamic(() => import('@/components/video-bilibili-hd-player').then(m => m.VideoBilibiliHdPlayer), { ssr: false })
 const VideoKaraokeSubtitles = dynamic(() => import('@/components/video-karaoke-subtitles').then(m => m.VideoKaraokeSubtitles), { ssr: false })
 
+/** 播放列表索引拉取超时（2026-12-18 P1）：无超时时请求挂起会让
+ *  「正在加载播放列表…」永不结束；超时进既有错误态可重试。 */
+const PLAYLIST_FETCH_TIMEOUT_MS = 15_000
+
 interface VideoPlayerPageProps {
     initialVideo: NavigationSubItem | null
     faviconUrl?: string
@@ -180,7 +184,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
     // 列表索引按需拉取；失败只在列表区出错误态，播放器不受影响。
     useEffect(() => {
         const controller = new AbortController()
-        fetch('/api/videos?view=index', { signal: controller.signal })
+        fetch('/api/videos?view=index', { signal: typeof AbortSignal.any === 'function' && typeof AbortSignal.timeout === 'function' ? AbortSignal.any([controller.signal, AbortSignal.timeout(PLAYLIST_FETCH_TIMEOUT_MS)]) : controller.signal })
             .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json() })
             .then((data) => { setPlaylistIndex(data?.navigationItems ?? []); setPlaylistError(false) })
             .catch((err) => { if ((err as Error)?.name !== 'AbortError') setPlaylistError(true) })
@@ -1526,7 +1530,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                         {selectedVideo && (
                             <div className="space-y-3">
                                 <h1 className="text-xl font-semibold break-words">
-                                    {selectedVideo.title}
+                                    {selectedVideo.title?.trim() || '未命名视频'}
                                 </h1>
                                 {selectedVideo.description && (
                                     <div className="space-y-1">
@@ -1680,7 +1684,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                             <div role="alert" className="p-3 text-xs text-muted-foreground space-y-2">
                                 <p>播放列表加载失败，请重试（当前视频仍可播放）。</p>
                                 <Button type="button" variant="outline" size="sm" onClick={() => {
-                                    fetch('/api/videos?view=index').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }).then(d => { setPlaylistIndex(d?.navigationItems ?? []); setPlaylistError(false) }).catch(() => {
+                                    fetch('/api/videos?view=index', { signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(PLAYLIST_FETCH_TIMEOUT_MS) : undefined }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }).then(d => { setPlaylistIndex(d?.navigationItems ?? []); setPlaylistError(false) }).catch(() => {
                                         /* 重试仍失败：保留原有「播放列表加载失败」提示与重试按钮，不清空 playlistIndex，用户可再点一次；当前视频播放不受影响。 */
                                     })
                                 }}>重试</Button>
@@ -1740,7 +1744,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                             <div role="alert" className="p-3 text-xs text-muted-foreground space-y-2">
                                 <p>播放列表加载失败，请重试（当前视频仍可播放）。</p>
                                 <Button type="button" variant="outline" size="sm" onClick={() => {
-                                    fetch('/api/videos?view=index').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }).then(d => { setPlaylistIndex(d?.navigationItems ?? []); setPlaylistError(false) }).catch(() => {
+                                    fetch('/api/videos?view=index', { signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(PLAYLIST_FETCH_TIMEOUT_MS) : undefined }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json() }).then(d => { setPlaylistIndex(d?.navigationItems ?? []); setPlaylistError(false) }).catch(() => {
                                         /* 重试仍失败：保留原有「播放列表加载失败」提示与重试按钮，不清空 playlistIndex，用户可再点一次；当前视频播放不受影响。 */
                                     })
                                 }}>重试</Button>

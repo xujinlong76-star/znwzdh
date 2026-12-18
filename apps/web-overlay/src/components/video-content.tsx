@@ -850,9 +850,11 @@ const INITIAL_VISIBLE_CATEGORIES = 2
             </div>
 
             <main id="main-content" className="min-w-0 flex-1">
-                <div className="sticky top-0 bg-background/80 backdrop-blur-md z-30 px-3 sm:px-6 h-14 border-b border-border/50 flex items-center">
-                    <div className="flex items-center gap-3 w-full">
-                        <div className="flex-1 max-w-xl">
+                {/* z-40 高于内容卡片层（卡内徽标 z-20/展板 z-10），搜索下拉不被遮挡；
+                    移动端抽屉 z-50 仍在其上。搜索容器 min-w-0 防右侧按钮挤压输入框。 */}
+                <div className="sticky top-0 bg-background/80 backdrop-blur-md z-40 px-3 sm:px-6 h-14 border-b border-border/50 flex items-center">
+                    <div className="flex items-center gap-3 w-full min-w-0">
+                        <div className="min-w-0 flex-1 max-w-xl">
                             <SearchBar
                                 navigationData={navigationData}
                                 onSearch={handleSearch}

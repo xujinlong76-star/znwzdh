@@ -72,7 +72,10 @@ async function loadFeaturedPlugins() {
   const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
   // 200 但 items 非数组（部署错位/中枢改壳）按取不到降级 null：
   // HomePluginSpotlight 对 items 做 .slice，对象形状会让首页 SSR 整页抛错。
-  return res && Array.isArray(res.items) ? res : null
+  return res && Array.isArray(res.items)
+    ? res.items.filter((item) => item && typeof item.id === "string" && typeof item.slug === "string" && typeof item.name === "string" && typeof item.kind === "string")
+        .slice(0, 6).map(({ id, slug, name, kind }) => ({ id, slug, name, kind }))
+    : null
 }
 
 const getData = cache(async () => {
@@ -407,23 +410,22 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // origin 只读配置：首页带 revalidate，一旦回退到 headers() 就会在构建期落成 ƒ、
   // 60s 缓存静默作废（缺配置的正确降级是「这份 JSON-LD 不输出」，地址保持相对）。
   const origin = configuredSiteOrigin();
-  const seo = await getHomeSeo();
   // 导航数据与目录带互不依赖：串行 await 等于在白送一个中枢往返的 TTFB，
   // 而首页是爬虫面第一入口（getData 内部已并行，loadDirectoryLinks 内部也已并行）。
   // 影院首张海报的读取同样独立，并进同一批（升级第 1 条：LCP）。
   // 展示模式：中间件已按 Cookie 把请求重写到 /vm/[mode] 变体（见文件头注释），
   // 这里把路由参数归一化为规范模式；直接命中本页（/）即 standard 变体。
-  const initialCardDisplayMode: CanonicalCardDisplayMode = normalizeCardDisplayMode(
-    (await params)?.mode,
-  );
-  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredRes] = await Promise.all([
+  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredItems, seo, routeParams] = await Promise.all([
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
     loadFeaturedPlugins(),
+    getHomeSeo(),
+    params,
   ]);
+  const initialCardDisplayMode: CanonicalCardDisplayMode = normalizeCardDisplayMode(routeParams?.mode);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报
   // （读不到时为 null，组件自动退化为客户端 fetch 兜底）直接进 SSR HTML。
@@ -453,7 +455,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
     ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems;
   const initialNavigationData = {
     navigationItems: initialItems,
-    replacementHistory: navigationData?.replacementHistory,
+    // 运维侧替换历史不参与首页渲染；无需随 flight 下发。
   };
   const categoryIndex: HomeCategoryIndex = buildHomeCategoryIndex(fullItems);
 
@@ -471,7 +473,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         initialCategoryLimit={ssrCategoryLimit}
         initialCardDisplayMode={initialCardDisplayMode}
         cinemaInitial={cinemaInitial}
-        pluginItems={featuredRes ? featuredRes.items : null}
+        pluginItems={featuredItems}
         degradedCatalog={degraded}
       />
       {origin ? (
@@ -479,13 +481,13 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
           <JsonLd
             data={webSiteLd(
               origin,
-              siteData.basic.title,
+              seo.brand,
               seo.description,
               `${origin.replace(/\/+$/, "")}/search?q={search_term_string}`,
             )}
           />
           <JsonLd
-            data={organizationLd(origin, siteData.basic.title, '/icons/icon-512.png', seo.description)}
+            data={organizationLd(origin, seo.brand, '/icons/icon-512.png', seo.description)}
           />
         </>
       ) : null}

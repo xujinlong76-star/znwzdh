@@ -24,6 +24,9 @@ build
 # 密钥与本地数据永不进镜像
 .env*.local
 .env*
+**/.env*
+**/*.pem
+**/*.key
 
 # 运行期数据整目录排除：本地 SQLite（navhub.db 17MB + -wal/-shm）、每日备份
 # （data/backups/*.db 是**生产数据的副本**）、以及 200MB 的 embedding 模型缓存。

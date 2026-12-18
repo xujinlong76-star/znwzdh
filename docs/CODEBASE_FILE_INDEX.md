@@ -274,7 +274,7 @@
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
 | `apps/api/src/routes/plugin-presentation.ts` | 263 |
 | `apps/api/src/routes/plugins.ts` | 38 |
-| `apps/api/src/routes/plugins/p1-market-browse.ts` | 507 |
+| `apps/api/src/routes/plugins/p1-market-browse.ts` | 511 |
 | `apps/api/src/routes/plugins/p2-detail-and-tools.ts` | 429 |
 | `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 676 |
 | `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 842 |
@@ -285,7 +285,7 @@
 | `apps/api/src/routes/rank.ts` | 185 |
 | `apps/api/src/routes/recipes.ts` | 1200 |
 | `apps/api/src/routes/relations.ts` | 104 |
-| `apps/api/src/routes/scene-reviews.ts` | 49 |
+| `apps/api/src/routes/scene-reviews.ts` | 60 |
 | `apps/api/src/routes/scenes.ts` | 232 |
 | `apps/api/src/routes/screenshots.ts` | 144 |
 | `apps/api/src/routes/search.ts` | 354 |
@@ -312,7 +312,7 @@
 | `apps/api/src/scene-generate.ts` | 221 |
 | `apps/api/src/scene-generated.ts` | 131 |
 | `apps/api/src/scene-resolve.ts` | 514 |
-| `apps/api/src/scene-submissions.ts` | 259 |
+| `apps/api/src/scene-submissions.ts` | 281 |
 | `apps/api/src/screenshot-capture.ts` | 317 |
 | `apps/api/src/screenshots.ts` | 173 |
 | `apps/api/src/security-readiness.ts` | 83 |
@@ -388,7 +388,7 @@
 | `apps/api/test/auth-nh-session-self-resolve.test.ts` | 146 |
 | `apps/api/test/auth-register-signin-bridge.test.ts` | 164 |
 | `apps/api/test/auth-security-fix-2026-12-05.test.ts` | 519 |
-| `apps/api/test/auth.test.ts` | 764 |
+| `apps/api/test/auth.test.ts` | 774 |
 | `apps/api/test/backend-lint-gate.test.ts` | 64 |
 | `apps/api/test/backend-p0-guards.test.ts` | 19 |
 | `apps/api/test/backend-p0c-1205.test.ts` | 471 |
@@ -639,7 +639,7 @@
 | `apps/api/test/scene-generate.test.ts` | 75 |
 | `apps/api/test/scene-meta.test.ts` | 70 |
 | `apps/api/test/scene-store.test.ts` | 78 |
-| `apps/api/test/scene-submissions.test.ts` | 36 |
+| `apps/api/test/scene-submissions.test.ts` | 110 |
 | `apps/api/test/scene-summary-cache.test.ts` | 106 |
 | `apps/api/test/scenes-make-drama.test.ts` | 437 |
 | `apps/api/test/scenes-resolve-cache.test.ts` | 174 |
@@ -4840,7 +4840,7 @@
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
 | `packages/store/src/plugin-taps-table.ts` | 28 |
-| `packages/store/src/repository.ts` | 2810 |
+| `packages/store/src/repository.ts` | 2809 |
 | `packages/store/src/repository/analytics.ts` | 211 |
 | `packages/store/src/repository/auth-tokens.ts` | 181 |
 | `packages/store/src/repository/backup-platform.ts` | 669 |
@@ -4861,7 +4861,7 @@
 | `packages/store/src/repository/discovery-candidates.ts` | 257 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 207 |
-| `packages/store/src/repository/events.ts` | 877 |
+| `packages/store/src/repository/events.ts` | 882 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
 | `packages/store/src/repository/favorites.ts` | 750 |
 | `packages/store/src/repository/healing-proposals.ts` | 238 |
@@ -4880,7 +4880,7 @@
 | `packages/store/src/repository/notifications.ts` | 544 |
 | `packages/store/src/repository/plugin-helpers.ts` | 74 |
 | `packages/store/src/repository/plugin-taps.ts` | 378 |
-| `packages/store/src/repository/plugins.ts` | 3164 |
+| `packages/store/src/repository/plugins.ts` | 3151 |
 | `packages/store/src/repository/popularity.ts` | 177 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |

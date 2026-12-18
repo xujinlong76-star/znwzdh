@@ -295,6 +295,31 @@ function parseV2ex(json: unknown): HotlistItem[] {
   );
 }
 
+/* -------------------------------- 虎嗅 --------------------------------- */
+
+function parseHuxiu(json: unknown): HotlistItem[] {
+  const data = asRecord(asRecord(json).data);
+  const datalist = asArray(asRecord(data.moment_list).datalist);
+  return finish(
+    datalist.map((raw) => {
+      const r = asRecord(raw);
+      // 动态流条目无独立标题字段，正文 content 以 <br> 分隔，首段即标题
+      const content = cleanTitle(r.content);
+      const title = content.split("<br>")[0]?.trim() ?? "";
+      // object_id 为数字型动态 id，转字符串拼详情页链接
+      const objectId =
+        typeof r.object_id === "number" ? String(r.object_id) : cleanTitle(r.object_id);
+      return {
+        title,
+        url: objectId ? `https://www.huxiu.com/moment/${objectId}.html` : "",
+        // 动态流无数值热度字段，agree_num 为点赞数（多数条目为 0），如实取数不编造
+        hotValue: toHotValue(asRecord(r.count_info).agree_num),
+        hotLabel: null,
+      };
+    }),
+  );
+}
+
 /* ------------------------------ 源注册表 -------------------------------- */
 
 /* ---------------------------- Hacker News ----------------------------

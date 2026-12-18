@@ -81,7 +81,7 @@ export async function replaceLlmModelPrices(
     if (models.length === 0) {
       await repo.run("DELETE FROM llm_model_prices");
     } else {
-      // model 是主键且 models 已去空、去重，NOT IN 不存在 NULL 语义歧义。
+      // model 是主键且 models 已去空、去重，两侧永不为 NULL，NOT IN 不存在 NULL 语义歧义。
       const placeholders = models.map(() => "?").join(",");
       await repo.run(`DELETE FROM llm_model_prices WHERE model NOT IN (${placeholders})`, models);
       const now = Date.now();

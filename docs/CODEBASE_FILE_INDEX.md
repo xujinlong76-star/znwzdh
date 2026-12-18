@@ -4852,7 +4852,7 @@
 | `packages/store/src/repository/collections.ts` | 351 |
 | `packages/store/src/repository/compare-snapshot-shares.ts` | 186 |
 | `packages/store/src/repository/compare-snapshots.ts` | 82 |
-| `packages/store/src/repository/crawl-ai-moderation.ts` | 313 |
+| `packages/store/src/repository/crawl-ai-moderation.ts` | 310 |
 | `packages/store/src/repository/crawl-sources.ts` | 104 |
 | `packages/store/src/repository/crawl-tasks.ts` | 330 |
 | `packages/store/src/repository/custom-sites.ts` | 155 |
@@ -4946,7 +4946,7 @@
 | `packages/store/test/change-password.test.ts` | 52 |
 | `packages/store/test/click-reconcile.test.ts` | 97 |
 | `packages/store/test/crawl-ai-moderation.test.ts` | 117 |
-| `packages/store/test/crawl-gold-claim.test.ts` | 84 |
+| `packages/store/test/crawl-gold-claim.test.ts` | 98 |
 | `packages/store/test/crawl-tasks.test.ts` | 209 |
 | `packages/store/test/custom-sites.test.ts` | 73 |
 | `packages/store/test/dashboard-repo.test.ts` | 354 |

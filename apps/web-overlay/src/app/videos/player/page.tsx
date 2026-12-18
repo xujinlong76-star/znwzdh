@@ -5,6 +5,7 @@ import { getProcessedData } from '@/lib/data-loader'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
+import { signIcon } from '@/lib/media-proxy'
 
 /**
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
@@ -76,10 +77,11 @@ export async function generateMetadata({
     const { navigationData, siteData } = await getData()
     const requestedId = (await searchParams)?.id
     const { initialVideo, notFound } = locateInitial(navigationData, requestedId)
+    const sharedVideo = initialVideo ? signIcon(initialVideo) : null
 
     return {
         // 只写页面名：根 layout 的 title.template 会统一追加站点名
-        title: initialVideo ? initialVideo.title : notFound ? '视频找不到了' : '视频播放器',
+        title: sharedVideo ? sharedVideo.title : notFound ? '视频找不到了' : '视频播放器',
         description: initialVideo?.description?.trim()
             ? initialVideo.description.trim().slice(0, 160)
             : '视频播放中心',
@@ -115,7 +117,8 @@ async function VideoPlayerBody({
 }) {
     const { navigationData, siteData } = await getData()
     const requestedId = (await searchParams)?.id
-    const { initialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
+    const { initialVideo: rawInitialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
+    const initialVideo = rawInitialVideo ? signIcon(rawInitialVideo) : null
     const faviconUrl = siteData?.appearance?.favicon ?? ''
 
     // 单一地标：找不到与正常播放互斥分支共用同一个 main（跳过链接恒有落点）

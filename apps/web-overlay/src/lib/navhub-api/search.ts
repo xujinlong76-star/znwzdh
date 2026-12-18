@@ -72,8 +72,8 @@ export interface ClickReportContext {
   position?: number
   /** 页面停留秒数（由调用方在离开时补报时使用） */
   dwellSeconds?: number
-  /** 点击来源归因（与中枢 source 枚举一致）：AI 找站推荐卡片带 ai_find */
-  source?: 'search' | 'copilot_citation' | 'ai_find'
+  /** 点击来源归因及详情页出站来源面（与中枢白名单同词表）。 */
+  source?: 'search' | 'copilot_citation' | 'ai_find' | 'detail_main' | 'detail_alt_list' | 'detail_alt_answer'
   /**
    * 幂等键：同一次用户动作的重试（含离线出箱重放）必须复用同一个值。
    * 不传则由 reportClick 生成；直接调用 buildClickEventBody 的调用方不传即不带，
@@ -82,12 +82,6 @@ export interface ClickReportContext {
   eventId?: string
   /** 客户端点击时刻（毫秒）：离线补报时它才是「用户什么时候点的」 */
   clientCreatedAt?: number
-  /**
-   * 点击来源面（与 core 契约 source 枚举同词表）：详情页主出站 / 平替列表 /
-   * 平替直答跨页归因。没有它，平替直答实验的停损读数（总出站/主出站/平替
-   * 出站）无法拆分。白名单外的值不带，防服务端整条拒收。
-   */
-  source?: string
 }
 
 const CLICK_CHANNELS = new Set(['exact', 'fts', 'pinyin', 'semantic', 'personal'])

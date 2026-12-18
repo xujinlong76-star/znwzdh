@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T01:56:23.000Z 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 642 | 639 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9643 | 3082 | 6561 |
+| `apps/web-overlay` | 9644 | 3083 | 6561 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 382 | 1 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12002** | **5334** | **6667** |
+| **合计** | **12003** | **5335** | **6667** |
 
 ## `根级文件`
 
@@ -2019,36 +2019,36 @@
 | `apps/web-overlay/src/app/marketplace/publish/publish-intro-steps.tsx` | 445 |
 | `apps/web-overlay/src/app/marketplace/publish/publish-payload-step.tsx` | 235 |
 | `apps/web-overlay/src/app/me/account/account-view.tsx` | 517 |
-| `apps/web-overlay/src/app/me/account/page.tsx` | 21 |
-| `apps/web-overlay/src/app/me/annotations/layout.tsx` | 17 |
+| `apps/web-overlay/src/app/me/account/page.tsx` | 32 |
+| `apps/web-overlay/src/app/me/annotations/layout.tsx` | 27 |
 | `apps/web-overlay/src/app/me/annotations/page.tsx` | 468 |
-| `apps/web-overlay/src/app/me/data/layout.tsx` | 13 |
+| `apps/web-overlay/src/app/me/data/layout.tsx` | 23 |
 | `apps/web-overlay/src/app/me/data/loading.tsx` | 33 |
 | `apps/web-overlay/src/app/me/data/page.tsx` | 812 |
 | `apps/web-overlay/src/app/me/error.tsx` | 18 |
-| `apps/web-overlay/src/app/me/feedback/page.tsx` | 22 |
-| `apps/web-overlay/src/app/me/history/layout.tsx` | 13 |
+| `apps/web-overlay/src/app/me/feedback/page.tsx` | 33 |
+| `apps/web-overlay/src/app/me/history/layout.tsx` | 23 |
 | `apps/web-overlay/src/app/me/history/loading.tsx` | 38 |
 | `apps/web-overlay/src/app/me/history/page.tsx` | 786 |
-| `apps/web-overlay/src/app/me/layout.tsx` | 27 |
+| `apps/web-overlay/src/app/me/layout.tsx` | 37 |
 | `apps/web-overlay/src/app/me/loading.tsx` | 81 |
 | `apps/web-overlay/src/app/me/me-overview-view.tsx` | 196 |
 | `apps/web-overlay/src/app/me/me-view.tsx` | 787 |
-| `apps/web-overlay/src/app/me/notifications/layout.tsx` | 13 |
+| `apps/web-overlay/src/app/me/notifications/layout.tsx` | 23 |
 | `apps/web-overlay/src/app/me/notifications/page.tsx` | 319 |
 | `apps/web-overlay/src/app/me/page.tsx` | 52 |
 | `apps/web-overlay/src/app/me/plugins/me-plugins-view.tsx` | 161 |
-| `apps/web-overlay/src/app/me/plugins/page.tsx` | 21 |
+| `apps/web-overlay/src/app/me/plugins/page.tsx` | 32 |
 | `apps/web-overlay/src/app/me/settings/me-settings-view-lazy.tsx` | 32 |
-| `apps/web-overlay/src/app/me/settings/page.tsx` | 25 |
-| `apps/web-overlay/src/app/me/sites/page.tsx` | 16 |
-| `apps/web-overlay/src/app/me/vault/layout.tsx` | 16 |
+| `apps/web-overlay/src/app/me/settings/page.tsx` | 36 |
+| `apps/web-overlay/src/app/me/sites/page.tsx` | 27 |
+| `apps/web-overlay/src/app/me/vault/layout.tsx` | 27 |
 | `apps/web-overlay/src/app/me/vault/page.tsx` | 315 |
-| `apps/web-overlay/src/app/me/wanted/page.tsx` | 22 |
-| `apps/web-overlay/src/app/me/watchlist/layout.tsx` | 13 |
+| `apps/web-overlay/src/app/me/wanted/page.tsx` | 33 |
+| `apps/web-overlay/src/app/me/watchlist/layout.tsx` | 23 |
 | `apps/web-overlay/src/app/me/watchlist/page.tsx` | 868 |
 | `apps/web-overlay/src/app/me/workspaces/create-workspace-dialog.tsx` | 91 |
-| `apps/web-overlay/src/app/me/workspaces/layout.tsx` | 17 |
+| `apps/web-overlay/src/app/me/workspaces/layout.tsx` | 28 |
 | `apps/web-overlay/src/app/me/workspaces/page.tsx` | 590 |
 | `apps/web-overlay/src/app/not-found.tsx` | 25 |
 | `apps/web-overlay/src/app/offline/error.tsx` | 17 |
@@ -3613,6 +3613,7 @@
 | `apps/web-overlay/test/self-signed-cert.ts` | 162 |
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 200 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 105 |
+| `apps/web-overlay/test/seo-me-share.test.ts` | 76 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |
 | `apps/web-overlay/test/share-brand-og.test.ts` | 132 |

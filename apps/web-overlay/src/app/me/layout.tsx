@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import { MeLayoutChrome } from '@/components/user-center/me-layout-chrome'
 
 /**
@@ -13,10 +14,19 @@ import { MeLayoutChrome } from '@/components/user-center/me-layout-chrome'
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
-export const metadata: Metadata = {
-  title: '用户中心',
-  description: '账号、收藏、搜索历史、个性化偏好与数据管理',
-  robots: { index: false, follow: true },
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '用户中心'
+  const description = '账号、收藏、搜索历史、个性化偏好与数据管理'
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    // 分享卡（#844）：此前无 openGraph/twitter，整块继承根层通用卡
+    // （og:url 缺失、og:title 为全站名），与本页不一致。经工厂补
+    // 自指 og:url + 同源 title/description；robots noindex 不动、
+    // 不写 canonical（照 #909/#914/#916/#918 口径）。
+    ...(await pageShareMetadata({ url: '/me', title, description })),
+  }
 }
 
 // 用户中心布局：顶部粘性子导航 + 子页面内容。

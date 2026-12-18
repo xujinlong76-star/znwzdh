@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { hubGet } from '@/lib/server/hub'
 import {
@@ -47,8 +48,8 @@ export default async function MarketplaceCatalog({ params }: Props) {
   return (
     <main id="main-content" className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
       <nav aria-label="插件市场入口" className="flex flex-wrap gap-4 text-sm">
-        <a href="/marketplace" className="text-primary underline">返回插件市场</a>
-        <a href="/marketplace/categories" className="text-primary underline">按分类浏览</a>
+        <Link href="/marketplace" prefetch={false} className="text-primary underline">返回插件市场</Link>
+        <Link href="/marketplace/categories" prefetch={false} className="text-primary underline">按分类浏览</Link>
       </nav>
       <header>
         <h1 className="text-2xl font-bold">全部插件目录</h1>
@@ -58,8 +59,10 @@ export default async function MarketplaceCatalog({ params }: Props) {
         <>
           <ul className="divide-y divide-border rounded-lg border">
             {catalog.items.map((item) => (
-              <li key={item.href} className="px-4 py-3">
-                <a href={item.href} className="font-medium text-primary underline">{item.name}</a>
+              <li key={item.encodedSlug} className="px-4 py-3">
+                <Link href={`/marketplace/${item.encodedSlug}`} prefetch={false} className="font-medium text-primary underline">
+                  {item.name}
+                </Link>
                 {item.description && <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>}
               </li>
             ))}

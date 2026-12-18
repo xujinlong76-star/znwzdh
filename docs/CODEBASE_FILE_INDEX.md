@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T07:03:28.842Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T08:16:44.519Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,11 +17,11 @@
 | `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9647 | 3086 | 6561 |
+| `apps/web-overlay` | 9648 | 3086 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 253 | 245 | 7 |
+| `docs` | 254 | 246 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12007** | **5340** | **6666** |
+| **合计** | **12009** | **5341** | **6667** |
 
 ## `根级文件`
 
@@ -778,7 +778,7 @@
 | `apps/web/package.json` | 82 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web/src/app/api/search/route.ts` | 86 |
-| `apps/web/src/app/page.tsx` | 494 |
+| `apps/web/src/app/page.tsx` | 496 |
 | `apps/web/src/app/videos/page.tsx` | 114 |
 | `apps/web/src/components/navigation-content.tsx` | 2638 |
 | `apps/web/src/components/search-bar.tsx` | 586 |
@@ -1991,7 +1991,7 @@
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 49 |
 | `apps/web-overlay/src/app/layout.tsx` | 377 |
 | `apps/web-overlay/src/app/manifest.ts` | 42 |
-| `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 80 |
+| `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 83 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-header.tsx` | 46 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-modals.tsx` | 434 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-shared.ts` | 33 |
@@ -2060,7 +2060,7 @@
 | `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 386 |
-| `apps/web-overlay/src/app/page.tsx` | 494 |
+| `apps/web-overlay/src/app/page.tsx` | 496 |
 | `apps/web-overlay/src/app/privacy/error.tsx` | 14 |
 | `apps/web-overlay/src/app/privacy/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/privacy/page.tsx` | 73 |
@@ -2606,7 +2606,7 @@
 | `apps/web-overlay/src/lib/diy-telemetry.ts` | 70 |
 | `apps/web-overlay/src/lib/drama-featured.ts` | 194 |
 | `apps/web-overlay/src/lib/drama-search.ts` | 131 |
-| `apps/web-overlay/src/lib/drama-sites.ts` | 196 |
+| `apps/web-overlay/src/lib/drama-sites.ts` | 197 |
 | `apps/web-overlay/src/lib/drama-unified.ts` | 367 |
 | `apps/web-overlay/src/lib/drama-watch-migration.ts` | 87 |
 | `apps/web-overlay/src/lib/drama-watch-stats.ts` | 115 |
@@ -3341,11 +3341,11 @@
 | `apps/web-overlay/test/home-diy-vault-conflict-guard.test.ts` | 205 |
 | `apps/web-overlay/test/home-diy-vault-delete-guard.test.ts` | 140 |
 | `apps/web-overlay/test/home-diy-vault-telemetry-guard.test.ts` | 536 |
-| `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 251 |
+| `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 261 |
 | `apps/web-overlay/test/home-flight-shard.test.ts` | 208 |
 | `apps/web-overlay/test/home-payload.test.ts` | 78 |
 | `apps/web-overlay/test/home-quick-dock-default-tab.test.ts` | 183 |
-| `apps/web-overlay/test/home-seo-map-shape.test.ts` | 140 |
+| `apps/web-overlay/test/home-seo-map-shape.test.ts` | 184 |
 | `apps/web-overlay/test/home-small-windows.test.ts` | 119 |
 | `apps/web-overlay/test/home-subcategory-collapse.test.ts` | 33 |
 | `apps/web-overlay/test/home-today-zone.test.ts` | 112 |
@@ -3412,7 +3412,7 @@
 | `apps/web-overlay/test/main-chain-zero-coverage.test.ts` | 293 |
 | `apps/web-overlay/test/main-landmark.test.ts` | 201 |
 | `apps/web-overlay/test/market-seed-plan.test.ts` | 106 |
-| `apps/web-overlay/test/marketplace-catalog-route.test.ts` | 43 |
+| `apps/web-overlay/test/marketplace-catalog-route.test.ts` | 48 |
 | `apps/web-overlay/test/marketplace-catalog.test.ts` | 59 |
 | `apps/web-overlay/test/marketplace-filters.test.ts` | 76 |
 | `apps/web-overlay/test/marketplace-visual.test.ts` | 117 |
@@ -3571,7 +3571,7 @@
 | `apps/web-overlay/test/root-provider-bundle-guard.test.ts` | 61 |
 | `apps/web-overlay/test/route-params.test.ts` | 71 |
 | `apps/web-overlay/test/route-prefetch.test.ts` | 565 |
-| `apps/web-overlay/test/route-state-coverage.test.ts` | 386 |
+| `apps/web-overlay/test/route-state-coverage.test.ts` | 390 |
 | `apps/web-overlay/test/route-titles.test.ts` | 312 |
 | `apps/web-overlay/test/rsc-boundary.test.ts` | 165 |
 | `apps/web-overlay/test/safe-callback.test.ts` | 30 |
@@ -4288,7 +4288,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1742 |
+| `docs/docs-index.json` | 1748 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4352,6 +4352,7 @@
 | `docs/specs/SPEC-收藏可达性-2026-11-30.md` | 173 |
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
+| `docs/specs/SPEC-首页首屏载荷-2026-12-18.md` | 23 |
 | `docs/strategy/competitor-learning-ledger.md` | 327 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
 | `docs/strategy/seo-keyword-opportunities.md` | 66 |

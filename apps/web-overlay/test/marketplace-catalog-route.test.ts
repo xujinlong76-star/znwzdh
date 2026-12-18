@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import MarketplaceCatalog, { generateMetadata } from '../src/app/marketplace/(catalog)/categories/all/[page]/page'
 
 const { hubGet } = vi.hoisted(() => ({ hubGet: vi.fn() }))
@@ -11,16 +11,21 @@ vi.mock('next/navigation', () => ({
 const params = (page: string) => ({ params: Promise.resolve({ page }) })
 
 beforeEach(() => hubGet.mockReset())
+afterAll(() => vi.resetModules())
 
 describe('marketplace catalog route', () => {
   it('outputs actual HTML anchors to long-tail detail pages and pagination, with its own canonical', async () => {
     hubGet.mockResolvedValue({
-      items: [{ slug: 'long-tail-tool', name: 'Long-tail tool', description: 'A plugin' }],
+      items: [
+        { slug: 'long-tail-tool', name: 'Long-tail tool', description: 'A plugin' },
+        { slug: '//outside.test/C++?x#y', name: 'Encoded plugin' },
+      ],
       total: 77,
     })
     const props = params('3')
     const html = renderToStaticMarkup(await MarketplaceCatalog(props))
-    expect(html).toContain('<a href="/marketplace/long-tail-tool"')
+    expect(html).toMatch(/<a\b[^>]*href="\/marketplace\/long-tail-tool"/)
+    expect(html).toMatch(/<a\b[^>]*href="\/marketplace\/%2F%2Foutside\.test%2FC%2B%2B%3Fx%23y"/)
     expect(html).toContain('<a href="/marketplace/categories/all/2"')
     expect(html).toContain('<a href="/marketplace/categories/all/4"')
     expect(html).not.toContain('<script')

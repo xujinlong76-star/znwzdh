@@ -28,7 +28,7 @@ export function marketplaceCatalogIsMissing(status: number | null, payload: unkn
     total <= (page - 1) * MARKETPLACE_CATALOG_PAGE_SIZE
 }
 
-type CatalogItem = { href: string; name: string; description: string }
+type CatalogItem = { encodedSlug: string; name: string; description: string }
 type CatalogPage =
   | { status: 'failed' | 'missing' | 'empty' }
   | { status: 'ok'; items: CatalogItem[]; previous: string | null; next: string | null }
@@ -53,14 +53,14 @@ export function marketplaceCatalogPage(payload: unknown, page: number): CatalogP
     const { slug, name, description } = item as Record<string, unknown>
     if (typeof slug !== 'string' || !slug || slug.length > 200 || slug === '.' || slug === '..' || seen.has(slug)) continue
     if (typeof name !== 'string' || !name.trim()) continue
-    let href: string
+    let encodedSlug: string
     try {
-      href = `/marketplace/${encodeURIComponent(slug)}`
+      encodedSlug = encodeURIComponent(slug)
     } catch {
       continue
     }
     seen.add(slug)
-    rows.push({ href, name: name.trim(), description: typeof description === 'string' ? description.trim().slice(0, 160) : '' })
+    rows.push({ encodedSlug, name: name.trim(), description: typeof description === 'string' ? description.trim().slice(0, 160) : '' })
   }
   if (rows.length === 0) return { status: 'failed' }
 

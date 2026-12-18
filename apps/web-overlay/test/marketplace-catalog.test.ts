@@ -23,7 +23,7 @@ describe('public marketplace catalog pagination', () => {
     expect(marketplaceCatalogQuery(4)).toBe('/api/plugins?sort=new&limit=24&offset=72')
   })
 
-  it('exposes all 77 detail links via the previous/next chain without sending manifests', () => {
+  it('exposes all 77 encoded detail slugs via the previous/next chain without sending manifests', () => {
     const visited: string[] = []
     for (const page of [1, 2, 3, 4]) {
       const result = marketplaceCatalogPage(payload(page), page)
@@ -33,9 +33,9 @@ describe('public marketplace catalog pagination', () => {
       expect(result.previous).toBe(page === 1 ? null : marketplaceCatalogHref(page - 1))
       expect(result.next).toBe(page === 4 ? null : marketplaceCatalogHref(page + 1))
       expect(result.items[0]).not.toHaveProperty('manifest')
-      visited.push(...result.items.map((item) => item.href))
+      visited.push(...result.items.map((item) => item.encodedSlug))
     }
-    expect(visited).toEqual(items.map((item) => `/marketplace/${item.slug}`))
+    expect(visited).toEqual(items.map((item) => item.slug))
   })
 
   it('uses only a confirmed successful empty probe to make a deep page a hard 404', () => {

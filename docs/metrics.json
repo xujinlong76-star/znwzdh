@@ -8,7 +8,7 @@
     },
     "apps/web-overlay/src": {
       "files": 1256,
-      "lines": 315273
+      "lines": 315311
     },
     "packages/core/src": {
       "files": 123,
@@ -28,7 +28,7 @@
     },
     "scripts": {
       "files": 342,
-      "lines": 79061
+      "lines": 79064
     }
   },
   "scriptsIndex": {

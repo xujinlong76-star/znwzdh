@@ -266,6 +266,9 @@ function startWeb() {
       NEXT_DIST_DIR: distDir,
       NAVHUB_STORAGE_BASE_URL: process.env.NAVHUB_STORAGE_BASE_URL ?? hubUrl,
       NAVHUB_SITE_URL: process.env.NAVHUB_SITE_URL ?? webUrl,
+      // 与 CI 分支同口径：本地 e2e 生产服务器以 localhost 注入 SITE_URL，
+      // origin.ts 的生产非公网守卫靠此标记豁免
+      NAVHUB_E2E_PROD: '1',
     },
   })
   webProc.on('exit', (code, signal) => {

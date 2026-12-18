@@ -121,6 +121,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
        * 只有「复制 JSON 清单」这类外部工具场景需要，
        * 它们显式带 `?manifest=1` 即可拿回全量——默认精简、按需完整。
        */
+      // Only the market board opts in. Legacy consumers and manifest export retain their contract.
+      const cardView = q.view === "card";
       const includeManifest = q.manifest === "1" || q.manifest === "true";
       const items = res.items.map((plugin) => {
         const item: Record<string, unknown> = {
@@ -131,7 +133,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         item.installed = Boolean(installed);
         item.installedVersion = installed ? installed.version : null;
         item.starred = starredIds.has(plugin.id);
-        if (!includeManifest && plugin.kind === "site-pack") delete item.manifest;
+        if (cardView || (!includeManifest && plugin.kind === "site-pack")) delete item.manifest;
         return item;
       });
 

@@ -14,7 +14,7 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import type { HubPluginItem } from '@/lib/navhub-api/plugins';
+import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
 import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
@@ -37,12 +37,12 @@ import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from 
  * 无筛选时才取精选与三榜（与岛内 effect 同款条件）：避免筛选视图带无关推荐。
  */
 
-type HubPluginsResponse = { items: HubPluginItem[]; total: number }
+type HubPluginsResponse = { items: MarketplaceCard[]; total: number }
 
 type RankGroups = {
-  popular: HubPluginItem[]
-  rating: HubPluginItem[]
-  fresh: HubPluginItem[]
+  popular: MarketplaceCard[]
+  rating: MarketplaceCard[]
+  fresh: MarketplaceCard[]
 }
 
 /**
@@ -177,6 +177,7 @@ async function MarketplaceBody({
   if (kind) listQuery.set('kind', kind)
   if (q) listQuery.set('q', q)
   listQuery.set('sort', sort)
+  listQuery.set('view', 'card')
   // 全量种子：分页式「加载更多」是客户端追加，
   // 第二页起的插件卡片没有 SSR 入链（Batch E 实测 40/64 孤岛，见页头注释）。
   // API 单页上限 100，必须按 offset 取到 total；「加载更多」按钮在
@@ -190,18 +191,18 @@ async function MarketplaceBody({
     ...(hasFilter
       ? [null, null, null, null]
       : [
-          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5&view=card', 60),
         ]),
   ])
 
   const rankings: RankGroups | null = popularRes && ratingRes && freshRes
     ? {
-        popular: popularRes.items,
-        rating: ratingRes.items,
-        fresh: freshRes.items,
+        popular: popularRes.items.map(projectMarketplaceCard),
+        rating: ratingRes.items.map(projectMarketplaceCard),
+        fresh: freshRes.items.map(projectMarketplaceCard),
       }
     : null
 
@@ -223,9 +224,9 @@ async function MarketplaceBody({
           </div>
         )}
         <PluginMarketBoard
-          initialItems={list ? list.items : null}
+          initialItems={list ? list.items.map(projectMarketplaceCard) : null}
           initialTotal={list?.total ?? 0}
-          initialFeatured={featuredRes ? featuredRes.items : null}
+          initialFeatured={featuredRes ? featuredRes.items.map(projectMarketplaceCard) : null}
           initialRankings={rankings}
           initialQ={q}
         />

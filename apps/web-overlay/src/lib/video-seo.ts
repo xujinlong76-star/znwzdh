@@ -414,7 +414,9 @@ export function generateVideoItemListSchema(
 ): Record<string, unknown> {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
   const validItems = items
-    .filter(it => it.enabled !== false && it.videoConfig && it.videoConfig.healthStatus !== 'broken')
+    // 与详情页 robots 同口径（v/[id]/page.tsx）：运营显式 indexable=false
+    // 的条目不得进索引页 ItemList；空 id/title 剔除，防拼出 /videos/v/ 空链。
+    .filter(it => it.id?.trim() && it.title?.trim() && it.enabled !== false && it.videoConfig && it.videoConfig.indexable !== false && it.videoConfig.healthStatus !== 'broken')
     .slice(0, 50)
 
   return {

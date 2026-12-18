@@ -156,8 +156,10 @@ export async function handleHealthCheck(
   } = await import("@navhub/ai");
   // B 方案：巡检专用 DNS（8.8.8.8）+ 金丝雀自检。仅 JobRunner 传入
   // patrolDns/dnsResolver 时启用；不传时保持旧行为。
+  // 允许测试装配通过运行时注入确定性解析器；生产配置类型/环境变量不暴露此字段。
+  const injectedResolver = (ctx.config.fetch as typeof ctx.config.fetch & { dnsResolver?: DnsResolverLike }).dnsResolver;
   let patrolResolver =
-    options.dnsResolver ?? (options.patrolDns ? createExternalDnsResolver() : undefined);
+    options.dnsResolver ?? injectedResolver ?? (options.patrolDns ? createExternalDnsResolver() : undefined);
   if (patrolResolver) {
     const canary = await verifyPatrolDnsResolver(patrolResolver);
     if (!canary.ok) {
@@ -177,6 +179,9 @@ export async function handleHealthCheck(
   const fetchOpts = patrolResolver
     ? { ...ctx.config.fetch, dnsResolver: patrolResolver, dnsTimeoutMs: PATROL_DNS_TIMEOUT_MS }
     : { ...ctx.config.fetch };
+  // 测试装配可注入确定性抓取 Gate；生产默认仍走 guardedFetch 的 SSRF 安全出口。
+  const injectedGuardedFetch = (ctx.config.fetch as typeof ctx.config.fetch & { guardedFetch?: typeof guardedFetch }).guardedFetch;
+  const fetchSite = injectedGuardedFetch ?? guardedFetch;
   // TLS 握手重置的复探口径：去掉注入解析器、走系统解析器路径新连一次。
   // 直连固定 IP 在 SNI 过滤下握手期被 RST 时，系统路径可能解析到不同
   // 出口 IP 或经系统代理绕开过滤；复探拿到真实结果就按真实结果判定，
@@ -234,14 +239,14 @@ export async function handleHealthCheck(
         try {
           let res;
           try {
-            res = await guardedFetch(site!.url, fetchOpts);
+            res = await fetchSite(site!.url, fetchOpts);
           } catch (err) {
             // TLS 握手期连接重置：先走系统解析器路径复探一次。复探成功
             // 按真实结果走下方判定；复探仍重置（或其它错误）则把复探的
             // 错误带回判定层——重置类在落库层归未证实跳过，其它真实
             // 错误照旧记失败，不把真死站放过。
             if (!isTlsHandshakeReset(err)) throw err;
-            res = await guardedFetch(site!.url, tlsFallbackOpts);
+            res = await fetchSite(site!.url, tlsFallbackOpts);
           }
           let layer1Status: number | null = null;
           let retried = false;
@@ -253,7 +258,7 @@ export async function handleHealthCheck(
             layer1Status = res.status;
             retried = true;
             try {
-              res = await guardedFetch(
+              res = await fetchSite(
                 site!.url,
                 fetchOpts,
                 { headers: DESKTOP_RETRY_HEADERS },

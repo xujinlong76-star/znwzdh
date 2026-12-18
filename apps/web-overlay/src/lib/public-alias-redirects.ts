@@ -34,12 +34,25 @@ const EXACT_ALIASES: Record<string, string> = {
   '/preferences': '/me/settings',
   '/me/favorites': '/favorites',
   '/me/preferences': '/me/settings',
+  // 单数/直觉别名（2026-12-18 战略轮次51，现网实测均 404）：规范路由
+  // 是复数形（/tags、/collections、/scenes），访客与外链按单数拼 URL
+  // 是最自然的叫法；/feed、/rss 是订阅入口的直觉叫法，真实 feed 在
+  // /feed.xml。全部一跳 308 到最接近的等价页，不往首页倾倒。
+  '/tag': '/tags',
+  '/collection': '/collections',
+  '/scene': '/scenes',
+  '/feed': '/feed.xml',
+  '/rss': '/feed.xml',
 }
 
 /** 前缀别名：子路径整体映射（与 next.config.js 的 :path* / :slug 同口径） */
 const PREFIX_ALIASES: Array<{ source: string; destination: string }> = [
   { source: '/plugins/', destination: '/marketplace/' },
   { source: '/categories/', destination: '/category/' },
+  // 单数前缀：源带尾斜杠，规范复数形（/tags/…）不会误命中
+  { source: '/tag/', destination: '/tags/' },
+  { source: '/collection/', destination: '/collections/' },
+  { source: '/scene/', destination: '/scenes/' },
 ]
 
 /**

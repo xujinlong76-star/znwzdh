@@ -390,6 +390,18 @@ const nextConfig = {
         destination: "/me/settings",
         permanent: true,
       },
+      // 单数/直觉别名（2026-12-18 战略轮次51，现网实测均 404）：规范
+      // 路由是复数形，单数拼法一跳 308 到最接近的等价页；/feed、/rss
+      // 是订阅入口直觉叫法，真实 feed 在 /feed.xml。与 proxy 运行时判定
+      // lib/public-alias-redirects.ts 同口径，守卫同时盯两边。
+      { source: "/tag", destination: "/tags", permanent: true },
+      { source: "/tag/:slug", destination: "/tags/:slug", permanent: true },
+      { source: "/collection", destination: "/collections", permanent: true },
+      { source: "/collection/:slug", destination: "/collections/:slug", permanent: true },
+      { source: "/scene", destination: "/scenes", permanent: true },
+      { source: "/scene/:slug", destination: "/scenes/:slug", permanent: true },
+      { source: "/feed", destination: "/feed.xml", permanent: true },
+      { source: "/rss", destination: "/feed.xml", permanent: true },
     ];
   },
   async rewrites() {

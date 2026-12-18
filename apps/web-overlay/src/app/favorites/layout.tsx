@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 
 /**
@@ -13,10 +14,20 @@ import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
-export const metadata: Metadata = {
-  title: '我的收藏',
-  description: '你收藏的站点',
-  robots: { index: false, follow: true },
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '我的收藏'
+  const description = '你收藏的站点'
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    // 分享卡（#844）：此前无 openGraph/twitter，根 layout OG 无 url，
+    // 分享卡缺 og:url。经工厂补齐同源 title/description + 自指 og:url；
+    // robots noindex 不动、不写 canonical（noindex 页 canonical 是冲突
+    // 信号，照 #909/#914/#916 口径）。文案为静态通用文案，绝不回显
+    // 用户收藏的工具名/数量/用户名（分享卡会被平台按 og:url 缓存）。
+    ...(await pageShareMetadata({ url: '/favorites', title, description })),
+  }
 }
 
 /**

@@ -102,3 +102,37 @@ describe("分享元信息（G1）", () => {
     expect(offenders, "这些调用缺 title/description：" + offenders.join(", ")).toEqual([]);
   });
 });
+
+describe("favorites 四页分享卡 og:url 守卫（#844）", () => {
+  // 四页此前只有 title/description/robots，根 layout OG 无 url，分享卡
+  // 缺 og:url，与 #909/#914/#916 同病。口径一致：经 pageShareMetadata
+  // 自指 og:url、robots 仍 noindex,follow、不新增 canonical；文案静态
+  // 通用、零回显用户收藏（工具名/数量/用户名不得进分享卡）。
+  const PAGES: Array<[string, string]> = [
+    ["favorites/layout.tsx", "/favorites"],
+    ["favorites/shelved/layout.tsx", "/favorites/shelved"],
+    ["favorites/stale/layout.tsx", "/favorites/stale"],
+    ["favorites/trash/layout.tsx", "/favorites/trash"],
+  ];
+
+  it("四页都经工厂补分享卡且 og:url 自指本页", () => {
+    for (const [rel, url] of PAGES) {
+      const src = overlayFile("src/app/" + rel);
+      expect(src, rel + " 未接入 pageShareMetadata").toContain("pageShareMetadata({");
+      expect(src, rel + " og:url 未自指 " + url).toMatch(
+        new RegExp("pageShareMetadata\\(\\{ url: ['\"]" + url + "['\"]"),
+      );
+      expect(src, rel + " 不应裸写 openGraph 对象").not.toMatch(/^\s*openGraph:\s*\{/m);
+    }
+  });
+
+  it("四页 robots 仍为 noindex,follow 且不新增 canonical", () => {
+    for (const [rel] of PAGES) {
+      const src = overlayFile("src/app/" + rel);
+      expect(src, rel + " robots 口径漂移").toContain(
+        "robots: { index: false, follow: true }",
+      );
+      expect(src, rel + " 不应新增 canonical").not.toMatch(/canonical\s*:/);
+    }
+  });
+});

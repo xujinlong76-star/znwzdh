@@ -25,6 +25,8 @@ import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
+import { useIsFavorite } from '@/hooks/useFavorites'
+import { useState } from 'react'
 import {
   ALT_ATTRIBUTION_KEY,
   buildAlternativeDirectAnswer,
@@ -142,6 +144,13 @@ export function SiteDecisionKit({
   onReportFact?: (detail: string) => void
 }) {
   const cspNonce = useCspNonce()
+  // 收藏后站内收藏数即时刷新：服务端 favoritesCount 是 SSR 快照，
+  // 本地收藏态变化时按相对首帧的增减乐观修正（不编造绝对数）。
+  const isFavorite = useIsFavorite(site.id)
+  const [initialFavorite] = useState(isFavorite)
+  const displayFavoritesCount = decision
+    ? Math.max(0, decision.favoritesCount + (isFavorite === initialFavorite ? 0 : isFavorite ? 1 : -1))
+    : 0
   const pricing = pricingDisplay(decision?.pricing ?? null)
   const pricingCode = decision?.pricing?.value ?? site.facets?.pricing?.[0] ?? null
   const pricingBoundary = buildPricingBoundaryDetail(pricingCode)
@@ -295,15 +304,15 @@ export function SiteDecisionKit({
           label="站内关注"
           value={
             decision
-              ? decision.favoritesCount > 0
-                ? `${decision.favoritesCount} 人收藏`
+              ? displayFavoritesCount > 0
+                ? `${displayFavoritesCount} 人收藏`
                 : '暂无用户收藏'
               : '暂时取不到'
           }
           sub={
             decision && decision.visitCount > 0 ? `站内访问 ${decision.visitCount} 次` : null
           }
-          muted={!decision || decision.favoritesCount === 0}
+          muted={!decision || displayFavoritesCount === 0}
         />
       </div>
 

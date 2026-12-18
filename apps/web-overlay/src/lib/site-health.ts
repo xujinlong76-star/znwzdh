@@ -46,6 +46,17 @@ export interface SiteHealthInput extends SiteHealthLike {
   consecutiveFailures?: number
 }
 
+/** 单一状态源：lastCheckedAt 有值才算巡检过。未巡检时 ok 是列默认值 false，
+ * 绝不能读成「巡检失败」（2026-12-18 Character.AI：search ok:false/
+ * lastCheckedAt:null vs decision ok:null/unchecked 两说分裂）。 */
+export function isHealthChecked(health: SiteHealthInput | null | undefined): boolean {
+  return Boolean(health?.lastCheckedAt)
+}
+/** 已巡检且最近一次失败——哨兵/快照类告警只认这个，不裸读 ok===false。 */
+export function isCheckedHealthFailure(health: SiteHealthInput | null | undefined): boolean {
+  return isHealthChecked(health) && health?.ok === false
+}
+
 export type SiteHealthStateName =
   | 'accessible'
   | 'suspect-bot'

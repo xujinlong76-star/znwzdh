@@ -34,7 +34,7 @@ import { getIdentity } from '@/lib/identity'
 import { reportClick } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { buildWaybackSnapshotUrl } from '@/lib/wayback-resolver'
-import { healthDotClass, siteHealthState, siteHealthTitle } from '@/lib/site-health'
+import { healthDotClass, isCheckedHealthFailure, isHealthChecked, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { probeSiteLatency, type PingResult } from '@/lib/site-ping'
 import {
   useAlternativesPrefetch,
@@ -973,7 +973,7 @@ export function SitePeekDialog({
         )}
 
         {/* 巡检哨兵防劫持与死链安全告警横幅 */}
-        {item.health && item.health.ok === false && (
+        {isCheckedHealthFailure(item.health) && (
           <div className="mt-3 p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 space-y-2.5 text-xs text-rose-700 dark:text-rose-400">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1064,7 +1064,7 @@ export function SitePeekDialog({
                 </Badge>
                 {radar.accessRequirement && (
                   <Badge variant="secondary" className="text-[11px] font-medium">
-                    门槛：{radar.accessRequirement}
+                    AI 透视门槛（非巡检）：{radar.accessRequirement}{isHealthChecked(item.health) ? '' : ' · 本站尚未巡检'}
                   </Badge>
                 )}
                 <span className="text-muted-foreground flex-1 min-w-[180px] pt-0.5">

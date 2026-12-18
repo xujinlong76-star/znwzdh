@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import MarketplaceLoading from './marketplace-loading'
-import { hubGet, hubGetWithRetry } from '@/lib/server/hub'
+import { hubGet } from '@/lib/server/hub'
 import { PluginMarketBoard } from '@/components/plugin-market-board'
 import {
   isShortlinkInvalidNotice,
@@ -12,13 +12,12 @@ import {
 import {
   buildMarketplaceQuery,
   DEFAULT_MARKETPLACE_SORT,
-  marketplaceKindLabel,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
+import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
-import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, marketSeedLimitForView, planMarketSeedBlocks } from '@/lib/market-seed-plan'
+import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
 
 /**
  * 插件市场首页（服务端取数 + 客户端岛渲染）。
@@ -38,59 +37,40 @@ import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, marketSeedLimitForView, plan
  * 无筛选时才取精选与三榜（与岛内 effect 同款条件）：避免筛选视图带无关推荐。
  */
 
-type HubPluginsResponse = { items: MarketplaceCard[]; total: number }
+type HubPluginsResponse = { items: HubPluginItem[]; total: number }
 
 type RankGroups = {
-  popular: MarketplaceCard[]
-  rating: MarketplaceCard[]
-  fresh: MarketplaceCard[]
+  popular: HubPluginItem[]
+  rating: HubPluginItem[]
+  fresh: HubPluginItem[]
 }
 
 /**
- * 首屏 SSR 最多种多少个详情链接（300→120→48，方案A 2026-12-17）。
+ * 首屏 SSR 最多种多少个详情链接（2026-12-01 从 300 降到 120）。
  *
  * 300 张插件卡在实测里是 6,186 个 DOM 节点（P1-2，Lighthouse 阈值 3,000 的
- * 两倍多）。市场本身有「加载更多（N/total）」分页，首屏种 48 张足以覆盖
+ * 两倍多）。市场本身有「加载更多（N/total）」分页，首屏种 120 张足以覆盖
  * 内链与首屏价值，其余由客户端分页与 sitemap 兜底；顺带把首屏取数从
- * 单块取数、不再补块。
- * 筛选视图（noindex）只种 24，见 marketSeedLimitForView（深测 1217 空壳修复）。
+ * 「最多 3 次补块」降到 2 块以内。
  */
+const MARKET_SSR_LIMIT = 120
 
 /**
- * 市场列表 SSR 取数的有界等待（深测 1217）。
- *
- * 公网实测冷缓存的 kind/sort 视图中枢响应可达十余秒（/api/hub 直测
- * limit=5 也要 4–8s），hubGet 默认 10s race 超时即返回 null，页面只剩
- * 骨架空壳。列表是本页主体内容，值得比榜单更长的等待 + 一次重试
- * （重试多半命中第一次底层 fetch 已填好的 Data Cache）；榜单/精选是
- * 附属区，保持默认超时快速降级。
- */
-const MARKET_LIST_TIMEOUT_MS = 20_000
-
-/**
- * 取市场列表种子（受 seedLimit 约束：默认视图 48，筛选视图 24）。
+ * 取全市场列表（受 MARKET_SSR_LIMIT 约束）。
  *
  * 之前直接写 `limit=1000` 会被 API 静默截到 100：市场超过 100 个插件后，
  * 第 101 个之后的详情页又变成没有首页内链的孤岛（正是服务端化要修的问题）。
  */
-async function loadMarketPluginList(
-  query: URLSearchParams,
-  seedLimit: number,
-): Promise<HubPluginsResponse | null> {
-  const pageSize = Math.min(MARKET_LIST_PAGE_SIZE, seedLimit)
-  const first = await hubGetWithRetry<HubPluginsResponse>(
-    '/api/plugins?' + query.toString(),
-    60,
-    MARKET_LIST_TIMEOUT_MS,
-  )
+async function loadMarketPluginList(query: URLSearchParams): Promise<HubPluginsResponse | null> {
+  const first = await hubGet<HubPluginsResponse>('/api/plugins?' + query.toString(), 60)
   if (!first) return null
   const items = [...first.items]
   const total = first.total
-  // 还缺几块一次并发发起（48 封顶单块即够，补块逻辑保留兼容）：offset 只由固定页大小决定，
+  // 还缺几块一次并发发起（120 条封顶 = 最多再补一块）：offset 只由固定页大小决定，
   // 不依赖上一块的返回内容，串行 await 等于给市场页首屏白加两个中枢往返。
   // 第一块就没装满页 = 中枢已经没有更多了，不再按 total 补发（补发会按错位 offset 取回重复项）。
   const blocks = await Promise.all(
-    planMarketSeedBlocks(items.length, total, seedLimit, pageSize).map(({ offset, limit }) => {
+    planMarketSeedBlocks(items.length, total).map(({ offset, limit }) => {
       const nextQuery = new URLSearchParams(query)
       nextQuery.set('offset', String(offset))
       nextQuery.set('limit', String(limit))
@@ -101,9 +81,9 @@ async function loadMarketPluginList(
   for (const block of blocks) {
     if (!block || block.items.length === 0) break
     items.push(...block.items)
-    if (items.length >= seedLimit) break
+    if (items.length >= MARKET_SSR_LIMIT) break
   }
-  return { items: capMarketSeedItems(items, seedLimit), total }
+  return { items: capMarketSeedItems(items), total }
 }
 
 // 把 searchParams 对象拼回查询字符串（无参数返回空串）。
@@ -141,7 +121,7 @@ export async function generateMetadata({
   const title = state.q
     ? `插件市场 · 搜索「${state.q}」`
     : state.kind
-      ? `插件市场 · ${marketplaceKindLabel(state.kind)}`
+      ? `插件市场 · ${state.kind}`
       : '插件市场'
   const description = state.q
     ? `在插件市场搜索「${state.q}」的结果，包含网址包、工作台预设与主题扩展。`
@@ -197,33 +177,31 @@ async function MarketplaceBody({
   if (kind) listQuery.set('kind', kind)
   if (q) listQuery.set('q', q)
   listQuery.set('sort', sort)
-  // 种子条数按视图分档（深测 1217）：默认视图 48 条种子保详情内链——分页式
-  // 「加载更多」是客户端追加，第二页起的插件卡片没有 SSR 入链（Batch E
-  // 实测 40/64 孤岛，见页头注释），API 单页上限 100 须按 offset 补块；
-  // 筛选视图 noindex，只种首屏 24 条，避免冷缓存大响应超时成空壳，
-  // 其余走「加载更多」客户端分页（items.length < total 时按钮自然出现）。
-  const seedLimit = marketSeedLimitForView(hasFilter)
-  listQuery.set('limit', String(Math.min(MARKET_LIST_PAGE_SIZE, seedLimit)))
+  // 全量种子：分页式「加载更多」是客户端追加，
+  // 第二页起的插件卡片没有 SSR 入链（Batch E 实测 40/64 孤岛，见页头注释）。
+  // API 单页上限 100，必须按 offset 取到 total；「加载更多」按钮在
+  // items.length === total 时自然隐藏。筛选交互后仍走 24/页的分页 UX。
+  listQuery.set('limit', String(MARKET_LIST_PAGE_SIZE))
 
   const [list, featuredRes, popularRes, ratingRes, freshRes] = await Promise.all([
     // 星标是 per-identity 数据：服务端没有浏览器身份，SSR 不取列表，
     // 交给岛挂载后带身份客户端取（initialItems=null 时走骨架 + 正常加载）。
-    starred ? Promise.resolve(null) : loadMarketPluginList(listQuery, seedLimit),
+    starred ? Promise.resolve(null) : loadMarketPluginList(listQuery),
     ...(hasFilter
       ? [null, null, null, null]
       : [
-          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6&view=card', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5&view=card', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5&view=card', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5', 60),
         ]),
   ])
 
   const rankings: RankGroups | null = popularRes && ratingRes && freshRes
     ? {
-        popular: popularRes.items.map(projectMarketplaceCard),
-        rating: ratingRes.items.map(projectMarketplaceCard),
-        fresh: freshRes.items.map(projectMarketplaceCard),
+        popular: popularRes.items,
+        rating: ratingRes.items,
+        fresh: freshRes.items,
       }
     : null
 
@@ -245,14 +223,11 @@ async function MarketplaceBody({
           </div>
         )}
         <PluginMarketBoard
-          initialItems={list ? list.items.map(projectMarketplaceCard) : null}
+          initialItems={list ? list.items : null}
           initialTotal={list?.total ?? 0}
-          initialFeatured={featuredRes ? featuredRes.items.map(projectMarketplaceCard) : null}
+          initialFeatured={featuredRes ? featuredRes.items : null}
           initialRankings={rankings}
           initialQ={q}
-          initialKind={kind}
-          initialSort={sort}
-          initialStarred={starred}
         />
       </div>
       <Footer />

@@ -365,7 +365,7 @@
 | `apps/api/test/ai-find-term-affinity.test.ts` | 95 |
 | `apps/api/test/ai-find.test.ts` | 285 |
 | `apps/api/test/ai-plugin-auditor.test.ts` | 834 |
-| `apps/api/test/ai-plugin-generate.test.ts` | 407 |
+| `apps/api/test/ai-plugin-generate.test.ts` | 459 |
 | `apps/api/test/ai-plugin-probe-classify.test.ts` | 40 |
 | `apps/api/test/alerts-dedupe.test.ts` | 195 |
 | `apps/api/test/api-version-alias.test.ts` | 99 |

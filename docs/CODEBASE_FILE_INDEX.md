@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T07:32:30.248Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T11:51:08.998Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9647 | 3085 | 6562 |
+| `apps/web-overlay` | 9651 | 3089 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12008** | **5340** | **6667** |
+| **合计** | **12012** | **5344** | **6667** |
 
 ## `根级文件`
 
@@ -1991,6 +1991,7 @@
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 49 |
 | `apps/web-overlay/src/app/layout.tsx` | 377 |
 | `apps/web-overlay/src/app/manifest.ts` | 42 |
+| `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 83 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-header.tsx` | 46 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-modals.tsx` | 434 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-shared.ts` | 33 |
@@ -2014,7 +2015,7 @@
 | `apps/web-overlay/src/app/marketplace/marketplace-loading.tsx` | 36 |
 | `apps/web-overlay/src/app/marketplace/mine/layout.tsx` | 19 |
 | `apps/web-overlay/src/app/marketplace/mine/page.tsx` | 376 |
-| `apps/web-overlay/src/app/marketplace/page.tsx` | 226 |
+| `apps/web-overlay/src/app/marketplace/page.tsx` | 236 |
 | `apps/web-overlay/src/app/marketplace/publish/layout.tsx` | 19 |
 | `apps/web-overlay/src/app/marketplace/publish/page.tsx` | 587 |
 | `apps/web-overlay/src/app/marketplace/publish/publish-intro-steps.tsx` | 445 |
@@ -2597,7 +2598,7 @@
 | `apps/web-overlay/src/lib/dead-link.ts` | 112 |
 | `apps/web-overlay/src/lib/degrade.ts` | 113 |
 | `apps/web-overlay/src/lib/density-bootstrap.ts` | 58 |
-| `apps/web-overlay/src/lib/detail-gate.ts` | 473 |
+| `apps/web-overlay/src/lib/detail-gate.ts` | 488 |
 | `apps/web-overlay/src/lib/display-mode/migrate.ts` | 284 |
 | `apps/web-overlay/src/lib/display-mode/resolver.ts` | 148 |
 | `apps/web-overlay/src/lib/display-mode/types.ts` | 108 |
@@ -2794,6 +2795,7 @@
 | `apps/web-overlay/src/lib/plugins/display-title.ts` | 32 |
 | `apps/web-overlay/src/lib/plugins/install-state.ts` | 42 |
 | `apps/web-overlay/src/lib/plugins/kind-meta.ts` | 35 |
+| `apps/web-overlay/src/lib/plugins/marketplace-catalog.ts` | 75 |
 | `apps/web-overlay/src/lib/plugins/marketplace-categories.ts` | 188 |
 | `apps/web-overlay/src/lib/plugins/marketplace-filters.ts` | 141 |
 | `apps/web-overlay/src/lib/plugins/marketplace-load-state.ts` | 128 |
@@ -3211,7 +3213,7 @@
 | `apps/web-overlay/test/design-system.test.ts` | 153 |
 | `apps/web-overlay/test/desktop-deep-g-guard.test.ts` | 85 |
 | `apps/web-overlay/test/destructive-text-usage.test.ts` | 65 |
-| `apps/web-overlay/test/detail-gate.test.ts` | 311 |
+| `apps/web-overlay/test/detail-gate.test.ts` | 319 |
 | `apps/web-overlay/test/display-caliber.test.ts` | 89 |
 | `apps/web-overlay/test/displayed-counts-truth.test.ts` | 137 |
 | `apps/web-overlay/test/diy-drag.test.ts` | 216 |
@@ -3412,6 +3414,8 @@
 | `apps/web-overlay/test/main-chain-zero-coverage.test.ts` | 293 |
 | `apps/web-overlay/test/main-landmark.test.ts` | 201 |
 | `apps/web-overlay/test/market-seed-plan.test.ts` | 106 |
+| `apps/web-overlay/test/marketplace-catalog-route.test.ts` | 48 |
+| `apps/web-overlay/test/marketplace-catalog.test.ts` | 59 |
 | `apps/web-overlay/test/marketplace-filters.test.ts` | 76 |
 | `apps/web-overlay/test/marketplace-visual.test.ts` | 117 |
 | `apps/web-overlay/test/me-account.test.ts` | 136 |
@@ -3569,7 +3573,7 @@
 | `apps/web-overlay/test/root-provider-bundle-guard.test.ts` | 61 |
 | `apps/web-overlay/test/route-params.test.ts` | 71 |
 | `apps/web-overlay/test/route-prefetch.test.ts` | 565 |
-| `apps/web-overlay/test/route-state-coverage.test.ts` | 386 |
+| `apps/web-overlay/test/route-state-coverage.test.ts` | 390 |
 | `apps/web-overlay/test/route-titles.test.ts` | 312 |
 | `apps/web-overlay/test/rsc-boundary.test.ts` | 165 |
 | `apps/web-overlay/test/safe-callback.test.ts` | 30 |

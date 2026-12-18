@@ -2761,7 +2761,7 @@ export async function listPluginReviewsForAdmin(
   };
 }
 
-/** 隐藏/恢复评价；隐藏后立即退出公开列表与评分聚合 */
+/** 隐藏/恢复评价；状态更新与严格审计在同一事务中提交。 */
 export async function moderatePluginReview(
   repo: Repository,
   reviewId: string,
@@ -2769,25 +2769,29 @@ export async function moderatePluginReview(
   note: string | null,
   actor?: PluginActor,
 ): Promise<PluginReviewRecord> {
-  const row = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
-  if (!row) throw new Error("评价不存在");
-  const status = action === "hide" ? "hidden" : "visible";
-  const now = Date.now();
-  await repo.run(
-    "UPDATE plugin_reviews SET status = ?, moderation_note = ?, moderated_at = ?, moderated_by = ?, updated_at = ? WHERE id = ?",
-    [status, note?.trim().slice(0, 500) || null, now, actor?.actor ?? "admin", now, reviewId],
-  );
-  const updated = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
-  if (!updated) throw new Error("更新评价后无法读回");
-  await repo.audit({
-    actor: actor?.actor ?? "admin",
-    actorKind: actor?.actorKind ?? "admin",
-    action: `plugin.review.${action}`,
-    target: `${row.plugin_id}:${reviewId}`,
-    diff: { from: row.status ?? "visible", to: status, note: note ?? null },
-    ip: actor?.ip,
+  return repo.withTransaction(async () => {
+    const row = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
+    if (!row) throw new Error("评价不存在");
+    const previousStatus = String(row.status ?? "visible");
+    const status = action === "hide" ? "hidden" : "visible";
+    const now = Date.now();
+    const changed = await repo.runCount(
+      "UPDATE plugin_reviews SET status = ?, moderation_note = ?, moderated_at = ?, moderated_by = ?, updated_at = ? WHERE id = ? AND status = ?",
+      [status, note?.trim().slice(0, 500) || null, now, actor?.actor ?? "admin", now, reviewId, previousStatus],
+    );
+    if (changed !== 1) throw new Error("评价状态已变化，请刷新后重试");
+    const updated = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
+    if (!updated) throw new Error("更新评价后无法读回");
+    await repo.auditStrict({
+      actor: actor?.actor ?? "admin",
+      actorKind: actor?.actorKind ?? "user",
+      action: `plugin.review.${action}`,
+      target: `${row.plugin_id}:${reviewId}`,
+      diff: { from: previousStatus, to: status, note: note ?? null },
+      ip: actor?.ip,
+    });
+    return rowToPluginReview(updated);
   });
-  return rowToPluginReview(updated);
 }
 
 /** 公开举报：只累计计数并写事件，不自动隐藏（避免恶意举报一键下架） */

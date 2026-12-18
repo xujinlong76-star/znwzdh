@@ -37,6 +37,8 @@ export interface CollectionRef {
   slug: string
   enabled?: boolean | null
   updatedAt?: number | null
+  /** 有效站点数（/api/collections 契约字段）；明确为 0 时不进 sitemap，缺失不误杀 */
+  siteCount?: number | null
 }
 
 export interface CategoryRef {
@@ -206,9 +208,11 @@ export function categoryEntries(
 }
 
 /**
- * 生成 sitemap 的合集页入口：去重、跳过禁用合集。
+ * 生成 sitemap 的合集页入口：去重、跳过禁用合集与空合集。
+ * 空合集（siteCount 明确为 0，成员全失效）是纯薄页，不主动提交；
+ * siteCount 缺失（旧接口）保持收录，不因字段没接上整批误杀。
  * @param origin 站点根地址
- * @param collections 合集引用（含 slug、启用态与更新时间）
+ * @param collections 合集引用（含 slug、启用态、更新时间与有效站点数）
  * @returns 合集页的 sitemap 条目
  */
 export function collectionEntries(origin: string, collections: CollectionRef[]): MetadataRoute.Sitemap {
@@ -217,6 +221,7 @@ export function collectionEntries(origin: string, collections: CollectionRef[]):
   for (const c of collections ?? []) {
     const slug = typeof c?.slug === 'string' ? c.slug.trim() : ''
     if (!slug || c?.enabled === false || seen.has(slug)) continue
+    if (typeof c.siteCount === 'number' && c.siteCount <= 0) continue
     seen.add(slug)
     const lastModified = toDate(c.updatedAt)
     out.push({
@@ -232,11 +237,15 @@ export interface SceneRef {
   id: string
   /** 页面所含站点最近更新时间（毫秒戳）；接口按真实召回算，无站点时缺省 */
   updatedAt?: number | null
+  /** 真实召回站点数（摘要字段）；明确为 0 时不进 sitemap，缺失不误杀 */
+  siteCount?: number | null
 }
 
 /**
  * 场景落地页条目（/scenes/{id}）：lastmod 用接口给的真实更新时间
  * （页面站点 updatedAt 最大值），没有就不写——不拿生成时刻冒充内容更新。
+ * 零召回场景（siteCount 明确为 0）只剩步骤文案、不主动提交；
+ * siteCount 缺失（旧接口）保持收录。
  */
 /** 工作区与属性聚合专题入口（不改 STATIC_PATHS 16 条基线，单独汇总给 sitemap）。 */
 export const WORKSPACE_AND_TOPIC_PATHS = [
@@ -271,6 +280,7 @@ export function sceneEntries(origin: string, scenes: SceneRef[]): MetadataRoute.
   for (const s of scenes ?? []) {
     const id = typeof s?.id === 'string' ? s.id.trim() : ''
     if (!id || seen.has(id)) continue
+    if (typeof s.siteCount === 'number' && s.siteCount <= 0) continue
     seen.add(id)
     const lastModified = toDate(s.updatedAt)
     out.push({

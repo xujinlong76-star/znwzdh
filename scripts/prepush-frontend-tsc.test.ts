@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { frontendTouched, isFrontendPath } from "./prepush-gates.mjs";
+import { describe, expect, it, vi } from "vitest";
+import { frontendTouched, isFrontendPath, runFrontendTypecheckInTree } from "./prepush-gates.mjs";
 
 /**
  * frontend-typecheck 闸门的触发判据：本次推送的改动文件里有没有「能影响前端类型」的。
@@ -37,6 +37,7 @@ describe("isFrontendPath：哪些路径算前端类型相关", () => {
 
   it("mirror 与 tsc 判据脚本算：检查口径本身变了", () => {
     expect(isFrontendPath("scripts/generate-web-mirror.mjs")).toBe(true);
+    expect(isFrontendPath("scripts/vendor-web.mjs")).toBe(true);
     expect(isFrontendPath("scripts/check-frontend-typecheck.mjs")).toBe(true);
   });
 
@@ -63,5 +64,22 @@ describe("frontendTouched：推送范围 -> 跑不跑 tsc", () => {
   it("拿不到范围（null）-> 按跑处理：未知比较对象时收紧不放宽", () => {
     expect(frontendTouched(null)).toBe(true);
     expect(frontendTouched(undefined)).toBe(true);
+  });
+});
+
+describe("HEAD 物化后的依赖接线", () => {
+  it("先 vendor 固定上游底座，再用同一临时树运行原零容忍 tsc", () => {
+    const run = vi.fn();
+    runFrontendTypecheckInTree("/tmp/isolated-head", run);
+    expect(run.mock.calls).toEqual([
+      [process.execPath, ["scripts/vendor-web.mjs"], { cwd: "/tmp/isolated-head", stdio: "inherit" }],
+      [process.execPath, ["scripts/check-frontend-typecheck.mjs"], { cwd: "/tmp/isolated-head", stdio: "inherit" }],
+    ]);
+  });
+
+  it("vendor 失败时不运行残缺底座的 tsc，也不吞掉错误", () => {
+    const run = vi.fn(() => { throw new Error("vendor failed"); });
+    expect(() => runFrontendTypecheckInTree("/tmp/isolated-head", run)).toThrow("vendor failed");
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T11:51:08.998Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T12:33:15.000Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,27 +21,27 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 254 | 246 | 7 |
+| `docs` | 255 | 247 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 383 | 383 | 0 |
+| `scripts` | 384 | 384 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12011** | **5343** | **6667** |
+| **合计** | **12013** | **5345** | **6667** |
 
 ## `根级文件`
 
 | 文件 | 行数 |
 | :--- | ---: |
-| `.dockerignore` | 44 |
+| `.dockerignore` | 45 |
 | `.editorconfig` | 19 |
 | `.env.example` | 680 |
 | `.gitattributes` | 33 |
 | `.gitignore` | 152 |
-| `.npmrc` | 17 |
+| `.npmrc` | 18 |
 | `.nvmrc` | 1 |
 | `ADMIN_CONTROL_AUDIT.md` | 161 |
 | `AGENTS.md` | 22 |
@@ -68,7 +68,7 @@
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 11008 |
-| `pnpm-workspace.yaml` | 155 |
+| `pnpm-workspace.yaml` | 161 |
 | `quarantine.json` | 4 |
 | `tsconfig.base.json` | 64 |
 | `turbo.json` | 1 |
@@ -93,15 +93,15 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 54 |
-| `.github/workflows/ci.yml` | 1503 |
+| `.github/workflows/ci.yml` | 1519 |
 | `.github/workflows/codeql.yml` | 61 |
-| `.github/workflows/diy-layout-e2e.yml` | 141 |
+| `.github/workflows/diy-layout-e2e.yml` | 139 |
 | `.github/workflows/health-probe.yml` | 85 |
 | `.github/workflows/indexnow.yml` | 138 |
 | `.github/workflows/links-pr.yml` | 79 |
 | `.github/workflows/links-weekly.yml` | 117 |
 | `.github/workflows/pr-labeler.yml` | 70 |
-| `.github/workflows/responsive-nightly.yml` | 63 |
+| `.github/workflows/responsive-nightly.yml` | 61 |
 | `.github/workflows/seo-audit-weekly.yml` | 76 |
 | `.github/workflows/video-harvest.yml` | 132 |
 | `.github/workflows/video-health-sweep.yml` | 203 |
@@ -3156,7 +3156,7 @@
 | `apps/web-overlay/test/category-totals.test.ts` | 98 |
 | `apps/web-overlay/test/category-url.test.ts` | 127 |
 | `apps/web-overlay/test/chapter-start-sec.test.ts` | 211 |
-| `apps/web-overlay/test/ci-gate.test.ts` | 180 |
+| `apps/web-overlay/test/ci-gate.test.ts` | 181 |
 | `apps/web-overlay/test/cinema-header-wrap-guard.test.ts` | 75 |
 | `apps/web-overlay/test/click-evidence.test.ts` | 474 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
@@ -4290,7 +4290,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1748 |
+| `docs/docs-index.json` | 1754 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4347,6 +4347,7 @@
 | `docs/specs/CHECK-收藏可达性-2026-11-30.md` | 116 |
 | `docs/specs/README.md` | 28 |
 | `docs/specs/SPEC-API契约冻结-2026-11-29.md` | 166 |
+| `docs/specs/SPEC-CI依赖缓存预热-2026-12-18.md` | 34 |
 | `docs/specs/SPEC-brief-history-contract-2026-12-02.md` | 150 |
 | `docs/specs/SPEC-brief时间线-2026-12-02.md` | 125 |
 | `docs/specs/SPEC-可达性治理-2026-12-02.md` | 134 |
@@ -5220,6 +5221,7 @@
 | `scripts/ci-defused-gates.mjs` | 216 |
 | `scripts/ci-defused-thickness.test.ts` | 156 |
 | `scripts/ci-defused.test.ts` | 1387 |
+| `scripts/ci-pnpm-cache.test.ts` | 104 |
 | `scripts/ci-red-ledger.mjs` | 181 |
 | `scripts/ci-red-ledger.test.ts` | 387 |
 | `scripts/ci-status.mjs` | 238 |
@@ -5298,7 +5300,7 @@
 | `scripts/fixtures/search-recall-corpus.json` | 205 |
 | `scripts/flaky-summary.mjs` | 111 |
 | `scripts/flaky-summary.test.ts` | 97 |
-| `scripts/gates.json` | 432 |
+| `scripts/gates.json` | 440 |
 | `scripts/gen-docs-index.mjs` | 506 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 327 |
@@ -5397,8 +5399,8 @@
 | `scripts/precommit-select.test.ts` | 310 |
 | `scripts/precompress-static.mjs` | 73 |
 | `scripts/precompress-static.test.ts` | 61 |
-| `scripts/prepush-frontend-tsc.test.ts` | 67 |
-| `scripts/prepush-gates.mjs` | 638 |
+| `scripts/prepush-frontend-tsc.test.ts` | 85 |
+| `scripts/prepush-gates.mjs` | 644 |
 | `scripts/prepush-gates.test.ts` | 219 |
 | `scripts/probe-site-icons.mjs` | 47 |
 | `scripts/purge-test-plugins.mjs` | 117 |

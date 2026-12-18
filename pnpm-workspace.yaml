@@ -11,6 +11,12 @@ packages:
 # 启用 corepack 后自动锁定（`corepack enable && corepack install`），
 # 与 Dockerfile / CI 里的 pnpm@11.7.0 保持一致。
 
+# pnpm 11 非认证下载配置从 .npmrc / NPM_CONFIG_FETCH_* 迁入 workspace。
+# 大包下载窗口和重试次数保持原配置意图；CI 优先使用预热 store。
+fetchTimeout: 600000
+fetchRetries: 5
+fetchRetryMaxtimeout: 180000
+
 # 安装期构建脚本白名单（pnpm 11 的配置位置）
 #  - better-sqlite3:   编译原生 SQLite 扩展
 #  - esbuild:          下载平台二进制（vitest / tsx 依赖）

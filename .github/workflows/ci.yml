@@ -70,15 +70,14 @@ env:
   # registry.npmjs.org 经代理下载 pnpm tarball 频繁超时（self-installer exit 1，
   # 2026-12-16 main CI 全作业死于 pnpm/action-setup），改走仓库 .npmrc 同款国内镜像。
   NPM_CONFIG_REGISTRY: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && 'https://registry.npmmirror.com/' || 'https://registry.npmjs.org/' }}
-  # 与 .npmrc 同口径：大包下载窗口拉长，避免默认 60s fetch 超时误杀自托管作业。
-  NPM_CONFIG_FETCH_TIMEOUT: '600000'
-  NPM_CONFIG_FETCH_RETRIES: '5'
+  # pnpm 11 的下载参数在 pnpm-workspace.yaml（旧 NPM_CONFIG_FETCH_* 不生效）。
   # Self-hosted main-push runner needs Node native fetch to honor proxy env.
   NODE_OPTIONS: --use-env-proxy
 
-# pnpm 缓存治理（2026-12-16）：setup-node 的 cache:pnpm 每 job 每 PR ref 各存一份
-# 551MB（同 key 同 ref 多份并存，实测 26 份 13.83GB）。改 restore-only + 仅 main
-# push 的 test-sqlite shard1 单写者 save，key 稳定（os+lockfile hash）+restore-keys 前缀。
+# pnpm 缓存治理（2026-12-18）：旧 SQLite shard1 在安装失败时无法写缓存，其他作业
+# 再次冷启动。先由 hosted runner 走官方源预取 store；仅 main/master push 单写者 save。
+# 所有消费者用同一相对路径与精确键，不保存 node_modules、不跳过任何 install/lifecycle。
+# PR 仅预检/读主分支 cache，不写重复的 PR ref 缓存。
 jobs:
   # 路径过滤（2026-12-14 成熟度线 6，high 待批量授权）：纯文档 PR 不跑
   # 全套重作业。关键口径：不用 on.pull_request.paths-ignore——required
@@ -126,8 +125,50 @@ jobs:
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "docs_only=$docs_only"
 
-  test-sqlite:
+  warm-pnpm-store:
+    name: 依赖缓存预热（hosted 官方源）
     needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: pnpm 下载配置与 store 诊断
+        run: |
+          pnpm --version
+          pnpm store path --store-dir=.cache/pnpm-ci-store
+          pnpm config get fetch-timeout
+          pnpm config get fetch-retries
+          pnpm config get fetch-retry-maxtimeout
+      - id: pnpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      # 仅预取 lockfile 锁定的包，不把安装期本地/GPU 副作用缓存为产物；
+      # 下游仍运行完整 frozen install（包含所有原生命周期脚本）。
+      - name: 预取锁定依赖
+        if: steps.pnpm-cache.outputs.cache-hit != 'true'
+        run: |
+          pnpm fetch --ignore-scripts --store-dir=.cache/pnpm-ci-store
+          git diff --exit-code -- pnpm-lock.yaml
+      - name: 保存 pnpm store 缓存（仅 main/master push 单写者）
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && steps.pnpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+
+  test-sqlite:
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 20
     # 分片：654 个测试文件单作业跑满 5~7 分钟，且一红就要等整轮才看到结果。
@@ -150,21 +191,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
-      - id: pnpm-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: sqlite-install
-      - name: 保存 pnpm store 缓存（仅 main push 单写者）
-        if: github.event_name == 'push' && matrix.shard == 1 && steps.pnpm-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-        with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       # 覆盖层比对在 check-web-overlay 作业里单独跑（全新检出需先 vendor，见那里）
       - run: pnpm run typecheck
         id: typecheck
@@ -259,7 +291,7 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job test-sqlite
 
   test-postgres:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 20
     name: 跨方言测试（PostgreSQL）
@@ -294,11 +326,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: pg-install
       # 只跑 PG 套件（SQLite 套件在 test-sqlite job 已覆盖）。
       # 三个 e2e 套件共用同一实例，可并行：
@@ -324,7 +354,7 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job test-postgres
 
   test-web:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 25
     name: 前端门禁（Web typecheck / lint / build）
@@ -341,11 +371,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: web-install
       # apps/web 是 gitignore 的 vendored 底座：先重建（上游 + overlay 覆写），
       # 否则 tsc/lint/build 面对的是不存在的目录（与 check-web-overlay 同款前置）
@@ -473,7 +501,7 @@ jobs:
   # 这里在 CI 内自建一套（迁移 + 种子的中枢 + next start 产物），
   # 不依赖外部域名与仓库变量，所以每个 PR 都会跑。
   check-isr-live:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 30
     name: 线上 ISR 抽查（CI 内自建预览，PR 门禁）
@@ -490,11 +518,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: isr-install
       - run: node scripts/vendor-web.mjs
         id: isr-vendor
@@ -830,7 +856,7 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job check-isr-live
 
   check-web-overlay:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 15
     name: 覆盖层与扩展规范性检查
@@ -847,11 +873,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: overlay-install
       # 语法快速门禁：解析级检查，不依赖 vendor，几秒内定位标点级错误
       - run: node scripts/check-syntax.mjs
@@ -910,7 +934,7 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job check-web-overlay
 
   test-e2e:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 45
     # E2E 是 CI 的最长杆（CI-02）：run 47721552012 两分片各约 520 例，30 分钟上限到时
@@ -938,11 +962,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: e2e-install
       - run: node scripts/vendor-web.mjs
         id: e2e-vendor
@@ -1105,7 +1127,7 @@ jobs:
         run: node scripts/ci-defused-gates.mjs --job docker-smoke
 
   audit:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 10
     name: 依赖审计
@@ -1122,11 +1144,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: audit-install
       # 依赖高危漏洞阻断（此前为 continue-on-error 软门禁，已收紧）。
       # 例外 GHSA-vfj7-8cjw-p6xm（braces，经 vendored eslint toolchain 间接引入，
@@ -1243,7 +1263,7 @@ jobs:
   #   全局 + 分区域 floor 都由它给；收紧只改那一份文件并走独立 PR（TESTING-STRATEGY §3.3）。
   #   --max-age 防 clean:false 的陈旧产物假绿（TESTING-STRATEGY §3.5）。
   coverage:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 30
     name: 覆盖率门禁（W1 ratchet · coverage-thresholds.json）
@@ -1262,11 +1282,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: coverage-install
       # 全量套件含 apps/web/test（存储接缝测试），必须先重建 vendored 镜像
       - run: node scripts/vendor-web.mjs
@@ -1301,7 +1319,7 @@ jobs:
   #
   # 全量 6 档在 .github/workflows/responsive-nightly.yml（每天 04:17 UTC）。
   test-responsive-pr:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 20
     name: 响应式布局验收（PR 档：390 + 1366）
@@ -1318,11 +1336,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
       - run: node scripts/vendor-web.mjs
       # 猫挂件媒体夹具：与 test-e2e 同理由（缺媒体会让挂件 display:none，
       # 遮挡断言失去对象、变成假绿）
@@ -1342,7 +1358,7 @@ jobs:
           path: test-results/
           retention-days: 7
   mcp-http-smoke:
-    needs: [changes]
+    needs: [changes, warm-pnpm-store]
     if: needs.changes.outputs.docs_only != 'true'
     timeout-minutes: 10
     name: MCP HTTP 生产入口冒烟（真进程 + /health）
@@ -1370,11 +1386,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
         id: mcp-install
       # 必须起真进程：Vitest 用 esbuild 会自动去重 import，P0 那次重复
       # `import { createServer }` 就被它掩盖成 mcp-http.test.ts 15 passed 假绿；
@@ -1456,7 +1470,7 @@ jobs:
     timeout-minutes: 10
     name: CI 整体通过 (All Checks Passed)
     runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
-    needs: [changes, test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
+    needs: [changes, warm-pnpm-store, test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
     if: always()
     steps:
       - name: 评估检查结果
@@ -1473,6 +1487,7 @@ jobs:
             exit 0
           fi
           if [ "${{ needs.changes.result }}" != "success" ] || \
+             [ "${{ needs.warm-pnpm-store.result }}" != "success" ] || \
              [ "${{ needs.test-sqlite.result }}" != "success" ] || \
              [ "${{ needs.test-postgres.result }}" != "success" ] || \
              [ "${{ needs.test-web.result }}" != "success" ] || \
@@ -1486,6 +1501,7 @@ jobs:
              [ "${{ needs.mcp-http-smoke.result }}" != "success" ] || \
              [ "${{ needs.verify-gates.result }}" != "success" ]; then
             echo "CI 检查未全部通过！"
+            echo "pnpm store: ${{ needs.warm-pnpm-store.result }}"
             echo "SQLite:   ${{ needs.test-sqlite.result }}"
             echo "PG:       ${{ needs.test-postgres.result }}"
             echo "Web:      ${{ needs.test-web.result }}"

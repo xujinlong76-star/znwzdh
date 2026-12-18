@@ -319,6 +319,7 @@ const CHECK_SCRIPTS = [
   ["check-page-payload-budget.mjs", "页面载荷预算门禁：关键页 HTML 总字节 + RSC flight 字节上限（bundle/html 旧门禁看不见的文档膨胀），缺文件/非 200/截断一律失败"],
   ["check-next-static-refs.mjs", "构建产物静态引用一致性检查：.next/server HTML 里提到的 /_next/static 路径逐个确认文件存在，任何悬空引用即非 0 退出（防增量构建后 chunk 404/500 让前端掉进错误边界）"],
   ["check-file-line-ratchet.test.mjs", "文件行数棘轮判据自检（vitest）：回放存量巨石回增与新文件超阈值两种真实旧错形态断言判红，防放宽阈值或 --update-baseline 抬高基线"],
+  ["check-audit-exceptions.test.mjs", "依赖审计例外守卫判据自检（vitest）：--today 注入日期回放五类裸奔判据（过期不判红/缺字段不判红/非法 GHSA 不判红/重复 GHSA 不判红/非法日期静默通过），防放宽到期边界、删字段校验、断重复检测"],
 
 
 ];

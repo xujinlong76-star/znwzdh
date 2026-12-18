@@ -569,7 +569,11 @@ export async function enterAdminArea(
     // 是否到达目标页，否则 /admin/tokens?callbackUrl=/admin/plugins 会被误判为已到达。
     const target = new URL(path, page.url());
     const current = new URL(page.url());
-    const normalizePath = (value: string) => value.length > 1 ? value.replace(/\\/+$/, '') : value;
+    const normalizePath = (value: string) => {
+      let normalized = value;
+      while (normalized.length > 1 && normalized.endsWith("/")) normalized = normalized.slice(0, -1);
+      return normalized;
+    };
     const samePath = normalizePath(current.pathname) === normalizePath(target.pathname);
     const sameSearch = !target.search || current.search === target.search;
     if (!samePath || !sameSearch) {

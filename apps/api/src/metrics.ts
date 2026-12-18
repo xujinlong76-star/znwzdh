@@ -437,6 +437,40 @@ async function cachedStorageCounts(
 }
 
 /**
+ * jobs 表增长哨兵：总行数 + 按 pruneJobs(7) 同口径的可剪行数（终态 7 天以上、排除 kv）。
+ * 5 秒复用；读不到退回上次缓存或 0，并用 navhub_jobs_counts_readable 区分「0」与「读不到」，
+ * 理由同 cachedStorageCounts：哨兵读数坏了不该让 /metrics 500 拖垮存活探针。
+ */
+let jobsCountsCache: { at: number; total: number; pruneEligible: number; readable: boolean } | null = null;
+async function cachedJobsCounts(ctx: AppContext): Promise<{ total: number; pruneEligible: number; readable: boolean }> {
+  if (jobsCountsCache && Date.now() - jobsCountsCache.at < 5000) return jobsCountsCache;
+  try {
+    const cutoff = Date.now() - 7 * 86_400_000;
+    const [totalRow, eligibleRow] = await Promise.all([
+      ctx.repo.raw("SELECT COUNT(*) AS c FROM jobs", []),
+      ctx.repo.raw(
+        "SELECT COUNT(*) AS c FROM jobs WHERE status IN ('done','failed','cancelled') AND updated_at <= ? AND kind <> 'kv'",
+        [cutoff],
+      ),
+    ]);
+    jobsCountsCache = {
+      at: Date.now(),
+      total: Number(totalRow[0]?.c ?? 0),
+      pruneEligible: Number(eligibleRow[0]?.c ?? 0),
+      readable: true,
+    };
+  } catch {
+    jobsCountsCache = {
+      at: Date.now(),
+      total: jobsCountsCache?.total ?? 0,
+      pruneEligible: jobsCountsCache?.pruneEligible ?? 0,
+      readable: false,
+    };
+  }
+  return jobsCountsCache;
+}
+
+/**
  * PG 连接池读数（§6.3）：pg.Pool 自带 totalCount/idleCount/waitingCount，
  * 直接读属性零查询。Lite（sqlite）没有池，返回 null，渲染时整族省略——
  * 「Lite 没有连接池」与「池读数为 0」必须能区分，故不导出假 0。
@@ -886,6 +920,24 @@ export async function renderMetrics(ctx: AppContext): Promise<string> {
     "navhub_storage_counts_readable",
     "存储哨兵读数是否可读（0=这次抓取读不到，上面两条退回上次缓存或 0）",
     storageCounts.readable ? 1 : 0,
+  );
+
+  // jobs 增长哨兵：总量 + pruneJobs(7) 可剪行数（口径与 pruneJobs SQL 一致，排除 kv）。
+  const jobsCounts = await cachedJobsCounts(ctx);
+  gauge(
+    "navhub_jobs_count",
+    "jobs 表总行数（含 kv 借住行；持续线性增长而 pruneJobs 未跑 = data_retention 故障）",
+    jobsCounts.total,
+  );
+  gauge(
+    "navhub_jobs_prune_eligible",
+    "jobs 表中已到期可剪行数（终态 7 天以上、排除 kv；与 pruneJobs 同口径）",
+    jobsCounts.pruneEligible,
+  );
+  gauge(
+    "navhub_jobs_counts_readable",
+    "jobs 计数读数是否可读（0=这次抓取读不到，上面两条退回上次缓存或 0）",
+    jobsCounts.readable ? 1 : 0,
   );
 
   /* 出站请求：升级方案 P2 的「我们主动访问别人」这一整面，之前完全没有读数 */

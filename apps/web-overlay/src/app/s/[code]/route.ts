@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { isInternalShortLinkTarget } from '@/lib/shortlink-target'
 
 /**
@@ -9,11 +10,7 @@ import { isInternalShortLinkTarget } from '@/lib/shortlink-target'
  * 防止脏数据造成开放重定向。
  */
 
-const HUB_BASE = (
-  process.env.NAVHUB_STORAGE_BASE_URL ??
-  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-  'http://localhost:8787'
-).replace(/\/$/, '')
+const HUB_BASE = hubBaseUrl()
 
 /**
  * 站内短链解析：/s/<code> 302 跳到目标页（仅限 /marketplace/ 内部路径）。

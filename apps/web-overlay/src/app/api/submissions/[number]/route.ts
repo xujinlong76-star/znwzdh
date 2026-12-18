@@ -1,4 +1,5 @@
 import { fetchWithTimeout, readJsonLimited } from '@/lib/outbound-fetch'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerGithubToken } from '@/lib/auth'
 import { readServerSession } from '@/lib/auth-server-session'
@@ -15,11 +16,7 @@ const GITHUB_OWNER = process.env.GITHUB_OWNER!
 const GITHUB_REPO = process.env.GITHUB_REPO!
 const GITHUB_PAT = process.env.GITHUB_PAT!
 
-const HUB_BASE = (
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-    'http://localhost:8787'
-).replace(/\/$/, '')
+const HUB_BASE = hubBaseUrl()
 
 // 取中枢服务 Token（依次试三个环境变量）
 function hubServiceToken(): string | undefined {

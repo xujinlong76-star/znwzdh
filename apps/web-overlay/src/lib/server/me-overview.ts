@@ -17,14 +17,11 @@
  * 本模块只允许被服务端代码引用，客户端组件不要 import。
  */
 import type { Overview } from '@/lib/me-types'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
 
 /** 与 BFF 同源的取值顺序，避免「页面直连」和「BFF 转发」打到不同中枢 */
-const HUB_BASE = (
-  process.env.NAVHUB_STORAGE_BASE_URL ??
-  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-  'http://localhost:8787'
-).replace(/\/+$/, '')
+const HUB_BASE = hubBaseUrl()
 
 /** 比 BFF 的 15s 短：首屏等不起，超时就回落客户端自取 */
 const TIMEOUT_MS = 3_000 // 服务端等太久不如早回落客户端（骨架挂起，2026-12-12 实测）

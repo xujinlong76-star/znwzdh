@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto'
 import { isAdminAccessAllowed, type AdminUserLike } from './auth.config'
 import { canonicalUserId } from './me-identity'
@@ -158,11 +159,7 @@ const adminAuthCheckScope = new AsyncLocalStorage<{ verified: VerifiedSessionRec
 
 /** api 基址：与 route.ts / session-governance 同一份 env 口径。 */
 function apiBase(): string {
-  return (
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    process.env.NAVHUB_API_BASE_URL ??
-    'http://127.0.0.1:8787'
-  ).replace(/\/+$/, '')
+  return hubBaseUrl()
 }
 
 /** 会话端点的返回形状（api 侧 add 了 email/name 供管理员白名单判定）。 */

@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HealthPanel } from '../src/app/admin/visual/health/components/health-panel'
 import { JobsPanel } from '../src/app/admin/visual/jobs/components/jobs-panel'
 
@@ -11,6 +11,8 @@ vi.mock('../src/app/admin/visual/use-visual-snapshot', () => ({
   }),
 }))
 vi.mock('next/dynamic', () => ({ default: () => () => null }))
+
+afterEach(() => { vi.resetModules() })
 
 describe('管理台运维可视化：渲染真实接口形状', () => {
   it('没有上游样本就显示原因和未采集，而不是 0% 误报', () => {

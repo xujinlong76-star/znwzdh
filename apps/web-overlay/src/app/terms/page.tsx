@@ -1,10 +1,22 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
-export const metadata: Metadata = {
-  title: '服务条款',
-  description: '服务内容、账号、投稿与插件、第三方站点责任说明。',
+const TITLE = '服务条款'
+const DESCRIPTION = '服务内容、账号、投稿与插件、第三方站点责任说明。'
+
+// 2026-12-18 深测 N2：此前只有 title/description，缺 canonical 与 og:url。
+// canonical 只写相对路径、origin 交 metadataBase（与站内其他页同一主机
+// 口径）；og:url 经 pageShareMetadata 工厂产出，避免手写 openGraph
+// 整体替换掉根布局的 og:image 等字段（同 /about 修复口径）。
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: TITLE,
+    description: DESCRIPTION,
+    alternates: { canonical: '/terms' },
+    ...(await pageShareMetadata({ url: '/terms', title: TITLE, description: DESCRIPTION })),
+  }
 }
 
 /**

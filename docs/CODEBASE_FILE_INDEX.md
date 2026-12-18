@@ -2065,10 +2065,10 @@
 | `apps/web-overlay/src/app/privacy/page.tsx` | 73 |
 | `apps/web-overlay/src/app/providers.tsx` | 61 |
 | `apps/web-overlay/src/app/pub/[slug]/error.tsx` | 17 |
-| `apps/web-overlay/src/app/pub/[slug]/page.tsx` | 216 |
+| `apps/web-overlay/src/app/pub/[slug]/page.tsx` | 215 |
 | `apps/web-overlay/src/app/pub/[slug]/public-page-copy-link.tsx` | 33 |
 | `apps/web-overlay/src/app/pub/compare/[slug]/error.tsx` | 17 |
-| `apps/web-overlay/src/app/pub/compare/[slug]/page.tsx` | 241 |
+| `apps/web-overlay/src/app/pub/compare/[slug]/page.tsx` | 240 |
 | `apps/web-overlay/src/app/robots.ts` | 46 |
 | `apps/web-overlay/src/app/s/[code]/route.ts` | 46 |
 | `apps/web-overlay/src/app/scenes/[id]/opengraph-image.tsx` | 48 |
@@ -3364,7 +3364,7 @@
 | `apps/web-overlay/test/html-metadata-context.test.ts` | 65 |
 | `apps/web-overlay/test/html-text.test.ts` | 48 |
 | `apps/web-overlay/test/hub-bounded-wait.test.ts` | 68 |
-| `apps/web-overlay/test/hub-breadcrumbs.test.ts` | 148 |
+| `apps/web-overlay/test/hub-breadcrumbs.test.ts` | 164 |
 | `apps/web-overlay/test/hub-cache-revalidate.test.ts` | 132 |
 | `apps/web-overlay/test/hub-cancel-propagation.test.ts` | 137 |
 | `apps/web-overlay/test/hub-csrf.test.ts` | 250 |

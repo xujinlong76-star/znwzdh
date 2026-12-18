@@ -193,6 +193,10 @@ const STATE_EXEMPT: Record<string, { loading?: string; error?: string }> = {
     loading:
       "P2-7 软 404 回归锁 plugin-detail-soft-404.test.ts（「详情段上下两级 loading.tsx 都不存在，只删一级不够，父级边界同样先刷壳」）与 plugin-phase2e-feedback.test.ts 双锁禁止：marketplace/loading.tsx 会包住 [slug] 详情段，死链先刷 200 壳、404 状态码回不来；且本页 ISR revalidate=60，缓存命中后首字节即到",
   },
+  "marketplace/(catalog)/categories/all/[page]": {
+    loading:
+      "可抓取插件目录：实测 categories/loading.tsx 会把分页及详情锚点放进等待脚本揭示的流式容器；移到独立路由组并保留阻塞渲染，让关闭 JS 也能遍历目录，且越界页仍返回 404",
+  },
   "marketplace/[slug]": {
     loading:
       "P2-7 软 404 回归锁 plugin-detail-soft-404.test.ts（「详情段上下两级 loading.tsx 都不存在」）与 plugin-phase2e-feedback.test.ts 双锁禁止：骨架屏边界会先流式刷 200，页面渲染体的 notFound() 再抛也改不了状态码；加载态由详情岛自带的骨架屏承接（plugin-detail-view.tsx 的 if (loading) + animate-pulse，同锁锁定）",

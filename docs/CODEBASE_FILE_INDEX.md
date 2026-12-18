@@ -359,7 +359,7 @@
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
 | `apps/api/test/ai-chat-coverage.test.ts` | 112 |
 | `apps/api/test/ai-chat.test.ts` | 216 |
-| `apps/api/test/ai-config-api.test.ts` | 683 |
+| `apps/api/test/ai-config-api.test.ts` | 692 |
 | `apps/api/test/ai-config.test.ts` | 259 |
 | `apps/api/test/ai-find-coverage.test.ts` | 152 |
 | `apps/api/test/ai-find-term-affinity.test.ts` | 95 |

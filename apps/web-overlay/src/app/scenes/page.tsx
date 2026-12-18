@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
+import { GlobalTopBar } from '@/components/global-top-bar'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
@@ -68,7 +69,9 @@ export default async function ScenesIndexPage() {
   const origin = configuredSiteOrigin()
 
   return (
-    <Container as="main" id="main-content">
+    <>
+      <GlobalTopBar />
+      <Container as="main" id="main-content">
       <div className="space-y-5 py-4 sm:space-y-6 sm:py-8">
         <Breadcrumbs
           jsonLd={Boolean(scenes)}
@@ -120,7 +123,8 @@ export default async function ScenesIndexPage() {
           </div>
         )}
       </div>
-      <Footer />
-    </Container>
+        <Footer />
+      </Container>
+    </>
   )
 }

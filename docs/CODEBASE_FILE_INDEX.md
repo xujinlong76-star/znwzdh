@@ -17,7 +17,7 @@
 | `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9644 | 3082 | 6562 |
+| `apps/web-overlay` | 9647 | 3085 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12005** | **5337** | **6667** |
+| **合计** | **12008** | **5340** | **6667** |
 
 ## `根级文件`
 
@@ -1859,6 +1859,7 @@
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts` | 12 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/route.ts` | 190 |
 | `apps/web-overlay/src/app/api/brief/history/route.ts` | 27 |
+| `apps/web-overlay/src/app/api/categories/counts/route.ts` | 14 |
 | `apps/web-overlay/src/app/api/categories/route.ts` | 10 |
 | `apps/web-overlay/src/app/api/cron/video-harvest/route.ts` | 145 |
 | `apps/web-overlay/src/app/api/cron/video-health-sweep/route.ts` | 152 |
@@ -1898,6 +1899,7 @@
 | `apps/web-overlay/src/app/api/sites/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/submissions/[number]/route.ts` | 418 |
 | `apps/web-overlay/src/app/api/submissions/route.ts` | 329 |
+| `apps/web-overlay/src/app/api/tags/route.ts` | 13 |
 | `apps/web-overlay/src/app/api/videos/[id]/items/route.ts` | 295 |
 | `apps/web-overlay/src/app/api/videos/[id]/route.ts` | 145 |
 | `apps/web-overlay/src/app/api/videos/ai-autonomous-harvest/route.ts` | 144 |
@@ -3095,6 +3097,7 @@
 | `apps/web-overlay/test/algo-numbers-verify.test.ts` | 175 |
 | `apps/web-overlay/test/algorithm-hud.test.ts` | 101 |
 | `apps/web-overlay/test/api-error-envelope.test.ts` | 69 |
+| `apps/web-overlay/test/api-proxy-counts-tags.test.ts` | 85 |
 | `apps/web-overlay/test/api-shape-tolerance.test.ts` | 58 |
 | `apps/web-overlay/test/api-tokens-panel-scope.test.ts` | 131 |
 | `apps/web-overlay/test/api-unknown-404.test.ts` | 58 |

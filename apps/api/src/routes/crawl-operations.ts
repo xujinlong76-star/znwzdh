@@ -567,7 +567,11 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       );
       for(const candidate of candidates){
         const mine=await ctx.repo.raw("SELECT id,slot,lease_expires_at FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' AND lease_expires_at>? LIMIT 1",[String(candidate.id),actor,now]);
-        if(mine[0])return {kind:"ok" as const,id:String(mine[0].id),caseId:String(candidate.id),slot:Number(mine[0].slot),expiresAt:Number(mine[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        if(mine[0]){
+          await ctx.repo.auditStrict({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_task_claim",target:String(candidate.id),
+            diff:{assignmentId:String(mine[0].id),slot:Number(mine[0].slot),expiresAt:Number(mine[0].lease_expires_at),reused:true}});
+          return {kind:"ok" as const,id:String(mine[0].id),caseId:String(candidate.id),slot:Number(mine[0].slot),expiresAt:Number(mine[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        }
         const occupied=await ctx.repo.raw("SELECT slot FROM crawl_moderation_gold_assignments WHERE case_id=? AND status='claimed' AND lease_expires_at>? ORDER BY slot",[String(candidate.id),now]);
         const used=new Set(occupied.map(row=>Number(row.slot)));
         const slot=[1,2].find(value=>!used.has(value));
@@ -575,12 +579,15 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
         const id=randomUUID();
         await ctx.repo.run("INSERT INTO crawl_moderation_gold_assignments (id,case_id,annotator_id,slot,status,lease_expires_at,created_at,claimed_at) VALUES (?,?,?,?,'claimed',?,?,?) ON CONFLICT DO NOTHING",[id,String(candidate.id),actor,slot,expiresAt,now,now]);
         const active=await ctx.repo.raw("SELECT id,slot,lease_expires_at FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' AND lease_expires_at>? LIMIT 1",[String(candidate.id),actor,now]);
-        if(active[0])return {kind:"ok" as const,id:String(active[0].id),caseId:String(candidate.id),slot:Number(active[0].slot),expiresAt:Number(active[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        if(active[0]){
+          await ctx.repo.auditStrict({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_task_claim",target:String(candidate.id),
+            diff:{assignmentId:String(active[0].id),slot:Number(active[0].slot),expiresAt:Number(active[0].lease_expires_at),reused:false}});
+          return {kind:"ok" as const,id:String(active[0].id),caseId:String(candidate.id),slot:Number(active[0].slot),expiresAt:Number(active[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        }
       }
       return {kind:"empty" as const};
     });
     if(result.kind==="empty"){return sendError(reply, 404, undefined, "当前没有可领取的标注任务");}
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_task_claim",target:result.caseId,diff:{assignmentId:result.id,slot:result.slot,expiresAt:result.expiresAt}});
     return {ok:true,assignmentId:result.id,case:{id:result.caseId,title:result.title,description:result.description,category:result.category,sanitizedExcerpt:result.sanitizedExcerpt},slot:result.slot,expiresAt:result.expiresAt};
   });
 
@@ -600,14 +607,13 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const params=z.object({id:z.string().uuid()}).safeParse(req.params??{});
     if(!params.success){reply.code(400);return {ok:false,error:"样本 ID 无效"};}
     const actor=String(req.auth.actor??"admin");
-    const result=await claimCrawlModerationGoldCase(ctx.repo,{id:randomUUID(),caseId:params.data.id,annotatorId:actor});
+    const result=await claimCrawlModerationGoldCase(ctx.repo,{id:randomUUID(),caseId:params.data.id,annotatorId:actor,
+      audit:{actor,actorKind:req.auth.kind,ip:req.ip}});
     if(result.kind==="missing"){reply.code(404);return {ok:false,error:"金标样本不存在"};}
     if(result.kind==="closed"){reply.code(409);return {ok:false,error:"该样本已完成双标或等待仲裁",status:result.status};}
     if(result.kind==="duplicate"){reply.code(409);return {ok:false,error:"同一管理员不能对同一样本重复标注"};}
     if(result.kind==="full"){reply.code(409);return {ok:false,error:"该样本两个标注槽位均已被领取"};}
     const current=await getCrawlModerationGoldCase(ctx.repo,params.data.id);
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_claim",target:params.data.id,
-      diff:{slot:result.assignment.slot,leaseExpiresAt:result.assignment.leaseExpiresAt,reused:result.kind==="already_claimed"}});
     return {ok:true,assignment:{id:result.assignment.id,slot:result.assignment.slot,leaseExpiresAt:result.assignment.leaseExpiresAt},
       case: current ? {id:String(current.id),title:current.title==null?null:String(current.title),
         description:current.description==null?null:String(current.description),

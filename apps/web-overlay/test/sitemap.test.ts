@@ -33,6 +33,20 @@ describe('pluginSitemapEntries', () => {
     expect(invalid!.lastModified).toBeUndefined()
   })
 
+  it('保留字 slug 不出条目（静态路由遮蔽 [slug]，大小写不敏感）', () => {
+    const entries = pluginSitemapEntries(base, [
+      { slug: 'categories' },
+      { slug: 'Categories' },
+      { slug: 'import' },
+      { slug: 'installed' },
+      { slug: 'mine' },
+      { slug: 'publish' },
+      { slug: 'author' },
+      { slug: 'real-plugin' },
+    ])
+    expect(entries.map((entry) => entry.url)).toEqual([`${base}/marketplace/real-plugin`])
+  })
+
   it('结果保持输入顺序（分页拼接后顺序稳定）', () => {
     const entries = pluginSitemapEntries(base, [{ slug: 'b' }, { slug: 'a' }, { slug: 'c' }])
     expect(entries.map((entry) => entry.url)).toEqual([
@@ -67,6 +81,20 @@ describe('authorSitemapEntries', () => {
       { slug: 'short', ownerKey: 'abc' },
     ])
     expect(entries).toEqual([])
+  })
+
+  it('秒/毫秒混排取真最新（归一后比较，lastmod 不回退）', () => {
+    const [entry] = authorSitemapEntries(base, [
+      { slug: 'old-ms', ownerKey: key, updatedAt: 1_700_000_000_000 },
+      { slug: 'new-sec', ownerKey: key, updatedAt: 1_700_000_100 },
+    ])
+    expect(entry!.lastModified?.getTime()).toBe(1_700_000_100_000)
+  })
+
+  it('只有保留字 slug 的作者不出条目', () => {
+    expect(
+      authorSitemapEntries(base, [{ slug: 'publish', ownerKey: key, updatedAt: 1_700_000_000_000 }]),
+    ).toEqual([])
   })
 
   it('时间戳非法时不写 lastModified', () => {

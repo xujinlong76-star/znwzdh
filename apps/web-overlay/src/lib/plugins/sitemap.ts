@@ -27,6 +27,24 @@ export interface PluginSitemapEntry {
 /** slug 上限与插件清单校验一致（core 的清单约束），超长视为脏数据直接跳过 */
 const MAX_SLUG_LENGTH = 200
 
+/**
+ * marketplace 静态段保留字：与 app/marketplace/ 下静态目录同名的 slug 会被
+ * Next 静态路由遮蔽（[slug] 详情页永远不可达），把这类 URL 当插件详情提交
+ * sitemap 只会提交到静态页/404。大小写不敏感比对，防 'Categories' 之类变体。
+ */
+const RESERVED_PLUGIN_SLUGS = new Set([
+  'author',
+  'categories',
+  'import',
+  'installed',
+  'mine',
+  'publish',
+])
+
+function isReservedSlug(slug: string): boolean {
+  return RESERVED_PLUGIN_SLUGS.has(slug.toLowerCase())
+}
+
 // 去掉站点根地址末尾的斜杠，拼 sitemap 链接前统一格式
 function normalizeBase(base: string): string {
   return base.replace(/\/+$/, '')
@@ -49,7 +67,7 @@ export function pluginSitemapEntries(
 
   for (const plugin of plugins) {
     const slug = typeof plugin.slug === 'string' ? plugin.slug.trim() : ''
-    if (!slug || slug.length > MAX_SLUG_LENGTH || seen.has(slug)) continue
+    if (!slug || slug.length > MAX_SLUG_LENGTH || isReservedSlug(slug) || seen.has(slug)) continue
     seen.add(slug)
 
     // 与站点/合集共用同一套时间戳归一：秒级、毫秒级、NaN、未来时间都处理
@@ -81,7 +99,7 @@ export function authorSitemapEntries(
   for (const plugin of plugins) {
     const slug = typeof plugin.slug === 'string' ? plugin.slug.trim() : ''
     const key = typeof plugin.ownerKey === 'string' ? plugin.ownerKey.trim() : ''
-    if (!slug || !AUTHOR_KEY_RE.test(key)) continue
+    if (!slug || isReservedSlug(slug) || !AUTHOR_KEY_RE.test(key)) continue
 
     const entry = authors.get(key) ?? { slugs: new Set<string>(), updatedAt: null }
     if (entry.slugs.has(slug)) continue
@@ -90,7 +108,10 @@ export function authorSitemapEntries(
     const ts = [plugin.updatedAt, plugin.publishedAt].find(
       (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0,
     )
-    if (ts && (entry.updatedAt === null || ts > entry.updatedAt)) entry.updatedAt = ts
+    // 先归一到毫秒再比大小（与 toDate 同口径）：秒/毫秒混排时原始值直比
+    // 会让旧的毫秒值压过新的秒值，lastmod 回退到旧时间。
+    const tsMs = ts ? (ts > 1e12 ? ts : ts * 1000) : null
+    if (tsMs && (entry.updatedAt === null || tsMs > entry.updatedAt)) entry.updatedAt = tsMs
     authors.set(key, entry)
   }
 

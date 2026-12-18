@@ -1,9 +1,18 @@
 import type { Metadata } from 'next'
-
-/** 重置密码页标题（客户端组件，标题由本 layout 提供）。 */
-export const metadata: Metadata = {
-  title: '重置密码',
-  description: '为你的账号设置新密码',
+import { pageShareMetadata } from '@/liexport async function generateMetadata(): Promise<Metadata> {
+  const title = '重置密码'
+  const description = '为你的账号设置新密码'
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    // 分享卡（#844）：此前无 openGraph/twitter，根 layout OG 无 url，
+    // 分享卡缺 og:url。经工厂补齐同源 title/description + 自指 og:url；
+    // robots noindex 不动、不写 canonical（noindex 页 canonical 是冲突
+    // 信号，照 #909/#914 口径）。
+    ...(await pageShareMetadata({ url: '/auth/reset-password', title, description })),
+  }
+}你的账号设置新密码',
   robots: { index: false, follow: true },
 }
 

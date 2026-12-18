@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T01:25:38.000Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -1917,16 +1917,16 @@
 | `apps/web-overlay/src/app/ask/error.tsx` | 14 |
 | `apps/web-overlay/src/app/ask/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/ask/page.tsx` | 46 |
-| `apps/web-overlay/src/app/auth/forgot-password/layout.tsx` | 15 |
+| `apps/web-overlay/src/app/auth/forgot-password/layout.tsx` | 24 |
 | `apps/web-overlay/src/app/auth/forgot-password/page.tsx` | 135 |
 | `apps/web-overlay/src/app/auth/layout.tsx` | 27 |
-| `apps/web-overlay/src/app/auth/reset-password/layout.tsx` | 15 |
+| `apps/web-overlay/src/app/auth/reset-password/layout.tsx` | 24 |
 | `apps/web-overlay/src/app/auth/reset-password/page.tsx` | 178 |
-| `apps/web-overlay/src/app/auth/signin/layout.tsx` | 20 |
+| `apps/web-overlay/src/app/auth/signin/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/auth/signin/page.tsx` | 444 |
-| `apps/web-overlay/src/app/auth/signup/layout.tsx` | 20 |
+| `apps/web-overlay/src/app/auth/signup/layout.tsx` | 30 |
 | `apps/web-overlay/src/app/auth/signup/page.tsx` | 259 |
-| `apps/web-overlay/src/app/auth/verify-email/layout.tsx` | 15 |
+| `apps/web-overlay/src/app/auth/verify-email/layout.tsx` | 24 |
 | `apps/web-overlay/src/app/auth/verify-email/page.tsx` | 179 |
 | `apps/web-overlay/src/app/brief/brief-empty-state.tsx` | 55 |
 | `apps/web-overlay/src/app/brief/brief-resurface.tsx` | 88 |
@@ -3567,7 +3567,7 @@
 | `apps/web-overlay/test/route-params.test.ts` | 71 |
 | `apps/web-overlay/test/route-prefetch.test.ts` | 565 |
 | `apps/web-overlay/test/route-state-coverage.test.ts` | 386 |
-| `apps/web-overlay/test/route-titles.test.ts` | 312 |
+| `apps/web-overlay/test/route-titles.test.ts` | 348 |
 | `apps/web-overlay/test/rsc-boundary.test.ts` | 165 |
 | `apps/web-overlay/test/safe-callback.test.ts` | 30 |
 | `apps/web-overlay/test/safe-url.test.ts` | 82 |

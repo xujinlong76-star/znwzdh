@@ -91,3 +91,17 @@ describe("auditStrict", () => {
     await db.close();
   });
 });
+
+  it("strict audit keeps the shared sensitive-field redaction", async () => {
+    const db = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    const repo = new Repository(db);
+    await auditStrict(repo, {
+      actor: "admin-1", actorKind: "session", action: "security.test",
+      diff: { token: "plain-secret", endpoint: "https://example.com/?token=plain-secret" },
+    });
+    const rows = await repo.raw("SELECT diff FROM audit_logs WHERE action = ?", ["security.test"]);
+    expect(String(rows[0]?.diff)).toContain('"token":"***"');
+    expect(String(rows[0]?.diff)).toContain("token=***");
+    expect(String(rows[0]?.diff)).not.toContain("plain-secret");
+    await db.close();
+  });

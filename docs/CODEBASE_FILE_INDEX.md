@@ -272,7 +272,7 @@
 | `apps/api/src/routes/plugin-audit.ts` | 2048 |
 | `apps/api/src/routes/plugin-idempotency.ts` | 192 |
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
-| `apps/api/src/routes/plugin-presentation.ts` | 263 |
+| `apps/api/src/routes/plugin-presentation.ts` | 265 |
 | `apps/api/src/routes/plugins.ts` | 38 |
 | `apps/api/src/routes/plugins/p1-market-browse.ts` | 515 |
 | `apps/api/src/routes/plugins/p2-detail-and-tools.ts` | 429 |
@@ -608,7 +608,7 @@
 | `apps/api/test/plugin-review-rate-limit.test.ts` | 143 |
 | `apps/api/test/plugin-review-undo-b6b7.test.ts` | 403 |
 | `apps/api/test/plugin-reviews-helpful-sort.test.ts` | 186 |
-| `apps/api/test/plugin-round2-batch-b.test.ts` | 364 |
+| `apps/api/test/plugin-round2-batch-b.test.ts` | 366 |
 | `apps/api/test/plugin-round2-batch-d.test.ts` | 588 |
 | `apps/api/test/plugin-seed-sync-async.test.ts` | 196 |
 | `apps/api/test/plugin-slug-decode.test.ts` | 74 |
@@ -2661,7 +2661,7 @@
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 502 |
 | `apps/web-overlay/src/lib/hub-read-proxy.ts` | 151 |
-| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 447 |
+| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 448 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 117 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
 | `apps/web-overlay/src/lib/identity-keys.ts` | 13 |
@@ -3538,7 +3538,7 @@
 | `apps/web-overlay/test/plugin-url-health-behavior.test.ts` | 814 |
 | `apps/web-overlay/test/plugin-url-health-panel.test.ts` | 144 |
 | `apps/web-overlay/test/plugin-url-health-split.test.ts` | 130 |
-| `apps/web-overlay/test/plugin-ux-p1-fixes.test.ts` | 108 |
+| `apps/web-overlay/test/plugin-ux-p1-fixes.test.ts` | 109 |
 | `apps/web-overlay/test/preview-count.test.ts` | 48 |
 | `apps/web-overlay/test/preview-draft.test.ts` | 317 |
 | `apps/web-overlay/test/preview-toggles.test.ts` | 185 |
@@ -4872,7 +4872,7 @@
 | `packages/store/src/repository/io.ts` | 113 |
 | `packages/store/src/repository/jobs.ts` | 913 |
 | `packages/store/src/repository/llm-config.ts` | 69 |
-| `packages/store/src/repository/llm-prices.ts` | 105 |
+| `packages/store/src/repository/llm-prices.ts` | 106 |
 | `packages/store/src/repository/llm-quota.ts` | 320 |
 | `packages/store/src/repository/llm-usage.ts` | 544 |
 | `packages/store/src/repository/maintenance.ts` | 210 |

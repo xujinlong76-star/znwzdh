@@ -122,6 +122,9 @@ const RETENTION_TARGETS = [
   { table: "search_history", keepDays: 180, timeColumn: "created_at" },
   { table: "site_archives", keepDays: 365, timeColumn: "created_at" },
   { table: "health_checks", keepDays: 180, timeColumn: "checked_at" },
+  // jobs：终态行由 pruneJobs(7) 清理（data-retention.task.ts:121/183），
+  // 口径按 updated_at 且排除 kind='kv'（借住的长期配置行，非任务），与 pruneJobs SQL 同口径。
+  { table: "jobs", keepDays: 7, timeColumn: "updated_at", where: "kind <> 'kv'" },
 ];
 const RETENTION_RED_PCT = 50;
 const RETENTION_RED_MIN = 5000;
@@ -133,9 +136,13 @@ for (const t of RETENTION_TARGETS) {
   let total;
   let expired;
   try {
-    total = db.prepare('SELECT COUNT(*) c FROM "' + t.table + '"').get().c;
+    // where 是白名单内的显式谓词（当前只有 kind <> 'kv'），与 pruneJobs 同口径；
+    // 不接受外部输入，故拼进 SQL 无注入面。
+    const where = t.where ? " WHERE " + t.where : "";
+    total = db.prepare('SELECT COUNT(*) c FROM "' + t.table + '"' + where).get().c;
     const cutoff = Date.now() - t.keepDays * 86_400_000;
-    expired = db.prepare('SELECT COUNT(*) c FROM "' + t.table + '" WHERE ' + t.timeColumn + " < ?").get(cutoff).c;
+    const andTime = t.where ? " AND " : " WHERE ";
+    expired = db.prepare('SELECT COUNT(*) c FROM "' + t.table + '"' + where + andTime + t.timeColumn + " < ?").get(cutoff).c;
   } catch (err) {
     console.log("  SKIP  " + t.table.padEnd(16) + "  (" + String(err.message).slice(0, 50) + ")");
     continue;

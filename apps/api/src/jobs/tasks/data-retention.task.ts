@@ -178,12 +178,10 @@ async function applyOperationalRetention(ctx: AppContext): Promise<Record<string
   } catch (err) {
     errors.authTokens = String((err as Error)?.message ?? "unknown");
   }
-  let jobs = 0;
-  try {
-    jobs = (await ctx.repo.pruneJobs(JOBS_PRUNE_DAYS)).pruned;
-  } catch (err) {
-    errors.jobs = String((err as Error)?.message ?? "unknown");
-  }
+  // jobs 清理失败必须上抛交 job 框架：吞成 errors.jobs 会让任务标 done 且不再重试，
+  // 于是 jobs 表静默膨胀（实测 24h 新增 ~144 条、可剪 ~2452 条）。framework 的
+  // attempts/timeout 重试与 job_failures 指标才是这些故障该走的路径。
+  const jobs = (await ctx.repo.pruneJobs(JOBS_PRUNE_DAYS)).pruned;
   return { dryRun: false, tables, authTokens, jobs, ...(Object.keys(errors).length ? { errors } : {}) };
 }
 

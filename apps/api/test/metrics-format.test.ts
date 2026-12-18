@@ -420,6 +420,7 @@ describe("Prometheus 指标格式", () => {
       .join("\n");
     // §6.3 可观测性补齐新增 5 族（auth_legacy_hash_accounts / db_write_gate_queued /
     // db_write_gate_wait_seconds / storage_counts_readable / system_states_rows），
+    // jobs 增长守卫再增 3 族（jobs_count / jobs_prune_eligible / jobs_counts_readable），
     // 快照按新行为更新；PG 池族 navhub_pg_pool_connections 仅 PG 模式导出，
     // 本快照走假 ctx（无 db）故不出现，其存在性由 observability-metrics.test.ts 断言。
     expect(schema).toMatchInlineSnapshot(`
@@ -442,7 +443,10 @@ describe("Prometheus 指标格式", () => {
       navhub_job_queue_readable gauge
       navhub_job_runs_total counter
       navhub_job_timeouts_total counter
+      navhub_jobs_count gauge
+      navhub_jobs_counts_readable gauge
       navhub_jobs_pending gauge
+      navhub_jobs_prune_eligible gauge
       navhub_jobs_running gauge
       navhub_llm_circuit_open gauge
       navhub_llm_quota_rejected_by_reservation_total counter

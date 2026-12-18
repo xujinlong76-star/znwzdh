@@ -591,7 +591,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
 
     // 点「在队列中定位」跳到该插件卡片：确认举报计数已落库
     await alertRow.getByRole('button', { name: '在队列中定位' }).click();
-    const pluginCard = page.locator('[data-testid="admin-plugin-card"]').filter({ has: page.locator('[data-plugin-slug="' + slug + '"]') });
+    const pluginCard = page.locator('[data-testid="admin-plugin-card"][data-plugin-slug="' + slug + '"]');
     await expect(pluginCard).toBeVisible({ timeout: 15_000 });
     await expect(pluginCard.getByText('举报 3')).toBeVisible();
 

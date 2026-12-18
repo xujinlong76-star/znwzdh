@@ -922,32 +922,21 @@ export async function submitPluginVersion(
 
 /** 编辑精选开关（管理台；featured 仅对 published 列表生效） */
 export async function setPluginFeatured(
-  repo: Repository,
-  slug: string,
-  featured: boolean,
-  rank: number,
-  actor?: PluginActor,
+  repo: Repository, slug: string, featured: boolean, rank: number, actor?: PluginActor,
 ): Promise<PluginRecord> {
-  const existing = await getPluginBySlug(repo, slug);
-  if (!existing) throw new Error(`插件不存在：${slug}`);
-  const truthy = repo.db.dialect === "pg" ? featured : featured ? 1 : 0;
-  await repo.run("UPDATE plugins SET featured = ?, featured_rank = ?, updated_at = ? WHERE slug = ?", [
-    truthy,
-    Math.max(0, Math.min(9999, Math.trunc(rank))),
-    Date.now(),
-    slug,
-  ]);
-  const updated = await getPluginBySlug(repo, slug);
-  if (!updated) throw new Error("更新精选后无法读回");
-  await repo.audit({
-    actor: actor?.actor ?? "admin",
-    actorKind: actor?.actorKind ?? "admin",
-    action: "plugin.featured",
-    target: slug,
-    diff: { featured, rank },
-    ip: actor?.ip,
+  return repo.withTransaction(async () => {
+    const existing = await getPluginBySlug(repo, slug);
+    if (!existing) throw new Error(`插件不存在：${slug}`);
+    const truthy = repo.db.dialect === "pg" ? featured : featured ? 1 : 0;
+    await repo.run("UPDATE plugins SET featured = ?, featured_rank = ?, updated_at = ? WHERE slug = ?", [
+      truthy, Math.max(0, Math.min(9999, Math.trunc(rank))), Date.now(), slug,
+    ]);
+    const updated = await getPluginBySlug(repo, slug);
+    if (!updated) throw new Error("更新精选后无法读回");
+    await auditStrict(repo, { actor: actor?.actor ?? "admin", actorKind: actor?.actorKind ?? "admin",
+      action: "plugin.featured", target: slug, diff: { featured, rank }, ip: actor?.ip });
+    return updated;
   });
-  return updated;
 }
 
 /**

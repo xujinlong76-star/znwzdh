@@ -2005,7 +2005,7 @@
 | `apps/web-overlay/src/app/drama/drama-content-lazy.tsx` | 33 |
 | `apps/web-overlay/src/app/drama/error.tsx` | 14 |
 | `apps/web-overlay/src/app/drama/loading.tsx` | 9 |
-| `apps/web-overlay/src/app/drama/page.tsx` | 106 |
+| `apps/web-overlay/src/app/drama/page.tsx` | 110 |
 | `apps/web-overlay/src/app/error.tsx` | 161 |
 | `apps/web-overlay/src/app/favorites/error.tsx` | 17 |
 | `apps/web-overlay/src/app/favorites/layout.tsx` | 40 |

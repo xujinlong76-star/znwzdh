@@ -91,6 +91,24 @@ describe("SiteCard 渲染契约", () => {
     expect(html).toContain("外链占位");
   });
 
+  it("窄容器标题允许换行且操作簇只渲染一份，桌面仍是原绝对定位", () => {
+    const html = renderToString(createElement(SiteCard, {
+      variant: "grid",
+      title: "OpenHands",
+      href: "/site/openhands",
+      overlayHref: "https://example.test",
+      description: "自动化开发工具",
+      actions: createElement("button", { "aria-label": "收藏 OpenHands" }, "收藏"),
+    }));
+    const tokens = classTokens(html);
+    expect(html).toContain('href="/site/openhands"');
+    expect(html.match(/aria-label="收藏 OpenHands"/g)).toHaveLength(1);
+    expect(tokens.has("absolute")).toBe(true);
+    expect(tokens.has("@max-[260px]:relative")).toBe(true);
+    expect(tokens.has("@max-[260px]:pr-0")).toBe(true);
+    expect(tokens.has("@max-[260px]:line-clamp-2")).toBe(true);
+  });
+
   it("row：单行描述 truncate + 标题链接", () => {
     const html = renderToString(
       createElement(SiteCard, {

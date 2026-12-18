@@ -388,7 +388,7 @@
 | `apps/api/test/auth-nh-session-self-resolve.test.ts` | 146 |
 | `apps/api/test/auth-register-signin-bridge.test.ts` | 164 |
 | `apps/api/test/auth-security-fix-2026-12-05.test.ts` | 519 |
-| `apps/api/test/auth.test.ts` | 774 |
+| `apps/api/test/auth.test.ts` | 784 |
 | `apps/api/test/backend-lint-gate.test.ts` | 64 |
 | `apps/api/test/backend-p0-guards.test.ts` | 19 |
 | `apps/api/test/backend-p0c-1205.test.ts` | 471 |
@@ -4880,7 +4880,7 @@
 | `packages/store/src/repository/notifications.ts` | 544 |
 | `packages/store/src/repository/plugin-helpers.ts` | 74 |
 | `packages/store/src/repository/plugin-taps.ts` | 378 |
-| `packages/store/src/repository/plugins.ts` | 3151 |
+| `packages/store/src/repository/plugins.ts` | 3140 |
 | `packages/store/src/repository/popularity.ts` | 177 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |

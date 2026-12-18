@@ -249,3 +249,27 @@ export function sceneEntries(origin: string, scenes: SceneRef[]): MetadataRoute.
   }
   return out
 }
+
+/**
+ * 国内直连承接页条目（/cn-direct）：条件收录，不进 STATIC_PATHS。
+ * 只有新鲜 direct 证据达到收录门槛（lib/cn-direct.ts 的 indexable）
+ * 才提交；证据过期降级时页面同步 noindex，sitemap 必须同频摘除，
+ * 不能把已降级的薄页继续喂给爬虫。lastModified 用 direct 条目最晚
+ * 核验日期（真实内容时间），不拿生成时刻冒充。
+ */
+export function cnDirectEntries(
+  origin: string,
+  selection: { indexable: boolean; newestVerifiedAt: string | null },
+): MetadataRoute.Sitemap {
+  if (!selection.indexable) return []
+  const lastModified =
+    selection.newestVerifiedAt && /^\d{4}-\d{2}-\d{2}$/.test(selection.newestVerifiedAt)
+      ? new Date(`${selection.newestVerifiedAt}T00:00:00Z`)
+      : undefined
+  return [
+    {
+      url: `${normOrigin(origin)}/cn-direct`,
+      ...(lastModified && !Number.isNaN(lastModified.getTime()) ? { lastModified } : {}),
+    },
+  ]
+}

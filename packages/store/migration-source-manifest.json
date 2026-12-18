@@ -55,12 +55,13 @@
     "packages/store/src/migrations/events-null-site-idempotency.ts": "9bd1acf8e8d28880c4f48199478fdb235b8126e3061e641a17c62327af5613db",
     "packages/store/src/migrations/events-replay.ts": "06174929bfbc7f8fc941c80582ab5cf81f84f916a8839d9034a5d3fd313fa89a",
     "packages/store/src/migrations/jobs-indexes.ts": "c86dc81571ab71f37cabc05a549d5509364155651748dfa275a8cccb7cd7e908",
+    "packages/store/src/migrations/lang-to-language.ts": "26eda344a95cb429a3828142a051f80b94fb989a0570cd6f9e50a4843a01669c",
     "packages/store/src/migrations/legacy-token-expiry.ts": "9b36f94aba55619d467e4e1b90a4d0a7a679e69faa89fb0bd6f1372446828781",
     "packages/store/src/migrations/plugin-taps.ts": "aaafd1e5afa385423af0d57ba88ea1cc0e81c5a8197c6539b039f5222cc2c815",
     "packages/store/src/migrations/scene-favorites.ts": "957f2ff8d0c99ba56326b4120efeba7c8238e3720cb5c1103ae15be77f5d2c4f",
     "packages/store/src/migrations/scene-generated.ts": "5a51b75fcca32b0b0cf919067978a726e430134715a42b23abd1b1c1ee316202",
     "packages/store/src/migrations/scene-submissions.ts": "1d66a58cb1e46b00c7a1efaa9811d5bfb3166e846d8214b85a786c750ac9f79a",
-    "packages/store/src/migrations/schema-migrations.ts": "0fcdf29d40f8c24f033e23a24a0c671caebc21ebabaeb346cd9162e3d44ffe67",
+    "packages/store/src/migrations/schema-migrations.ts": "4d4d6e28f5e7ff7161380943db0b952e1a521cb69ba6cd8553543594132cd28d",
     "packages/store/src/migrations/site-healing-proposals.ts": "28529a84aff0bd701a560141ec51b5957dd15e7a0336d267209b1e9dfcc75e5e",
     "packages/store/src/plugin-taps-schema.ts": "8369be3606f389e233b4860586535ffb114bda0479b106af587e850ecf042258",
     "packages/store/src/repository/dialect.ts": "c5794509a7ea90de225d6562c4a55f636af47c1569a37ede4ce8e8c076b47050",
@@ -71,7 +72,7 @@
   "guardFiles": {
     ".github/workflows/ci.yml": "da99ea6839d5093df2ad42231404e1155c6dc3de327d65d80fd906e73bd083d5",
     "package.json": "477947acc599225994ba2dc04ff42640525feba02038c911a859108e11ea1922",
-    "packages/store/test/schema-migrations.test.ts": "6e61310977bbf5e2e7514f14039496c969cc3fbe8c82908e3394d13684fe78b3",
+    "packages/store/test/schema-migrations.test.ts": "cf6849bc8b3a604bbea5013a6b9b23ec235b70bad803a00553c05b57baba5194",
     "pnpm-lock.yaml": "6b111090ec057551bc17edf7bfc0ee4455a7ad293cd90c88627e73e763e0c5ac",
     "scripts/check-generated-consistency.mjs": "4fb24845b5e001747c6b7d2315d7084f4f8ad9407a1ebd4743e23c79b4df0aef"
   }

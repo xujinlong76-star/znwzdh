@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T12:28:27.587Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T15:47:07.782Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -27,10 +27,10 @@
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 265 | 265 | 0 |
+| `packages/store` | 268 | 268 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12011** | **5343** | **6667** |
+| **合计** | **12014** | **5346** | **6667** |
 
 ## `根级文件`
 
@@ -4816,9 +4816,9 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `packages/store/eslint.config.mjs` | 34 |
-| `packages/store/migration-source-manifest.json` | 78 |
+| `packages/store/migration-source-manifest.json` | 79 |
 | `packages/store/package.json` | 33 |
-| `packages/store/src/backup-inventory.ts` | 218 |
+| `packages/store/src/backup-inventory.ts` | 219 |
 | `packages/store/src/click-reconcile.ts` | 136 |
 | `packages/store/src/data-inventory.ts` | 736 |
 | `packages/store/src/db-access.ts` | 248 |
@@ -4838,12 +4838,13 @@
 | `packages/store/src/migrations/events-null-site-idempotency.ts` | 90 |
 | `packages/store/src/migrations/events-replay.ts` | 44 |
 | `packages/store/src/migrations/jobs-indexes.ts` | 34 |
+| `packages/store/src/migrations/lang-to-language.ts` | 119 |
 | `packages/store/src/migrations/legacy-token-expiry.ts` | 65 |
 | `packages/store/src/migrations/plugin-taps.ts` | 20 |
 | `packages/store/src/migrations/scene-favorites.ts` | 35 |
 | `packages/store/src/migrations/scene-generated.ts` | 111 |
 | `packages/store/src/migrations/scene-submissions.ts` | 45 |
-| `packages/store/src/migrations/schema-migrations.ts` | 941 |
+| `packages/store/src/migrations/schema-migrations.ts` | 954 |
 | `packages/store/src/migrations/site-healing-proposals.ts` | 55 |
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
@@ -4938,7 +4939,7 @@
 | `packages/store/test/audit-resilience.test.ts` | 107 |
 | `packages/store/test/auth-accounts.test.ts` | 349 |
 | `packages/store/test/auth-tokens-behavior.test.ts` | 143 |
-| `packages/store/test/backup-inventory.test.ts` | 115 |
+| `packages/store/test/backup-inventory.test.ts` | 122 |
 | `packages/store/test/better-auth-backfill.test.ts` | 237 |
 | `packages/store/test/better-auth-orm-accessor.test.ts` | 75 |
 | `packages/store/test/better-auth-tables.test.ts` | 212 |
@@ -4985,6 +4986,8 @@
 | `packages/store/test/jobs-lifecycle.test.ts` | 211 |
 | `packages/store/test/keyset-pagination.test.ts` | 429 |
 | `packages/store/test/kv-retention.test.ts` | 80 |
+| `packages/store/test/lang-to-language-pg.e2e.test.ts` | 108 |
+| `packages/store/test/lang-to-language.test.ts` | 188 |
 | `packages/store/test/last-recompute-rank-at.test.ts` | 39 |
 | `packages/store/test/legacy-token-expiry.test.ts` | 73 |
 | `packages/store/test/llm-prices.test.ts` | 219 |
@@ -5023,7 +5026,7 @@
 | `packages/store/test/rollup.test.ts` | 498 |
 | `packages/store/test/scene-events.test.ts` | 67 |
 | `packages/store/test/scene-generated-cleanup.test.ts` | 90 |
-| `packages/store/test/schema-migrations.test.ts` | 884 |
+| `packages/store/test/schema-migrations.test.ts` | 886 |
 | `packages/store/test/screenshots.test.ts` | 143 |
 | `packages/store/test/search-correction.test.ts` | 225 |
 | `packages/store/test/search-ctr-fusion.test.ts` | 119 |
@@ -5410,7 +5413,7 @@
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |
 | `scripts/run-e2e-batches.mjs` | 79 |
-| `scripts/run-pg-suite.mjs` | 202 |
+| `scripts/run-pg-suite.mjs` | 203 |
 | `scripts/run-responsive.mjs` | 40 |
 | `scripts/run.mjs` | 52 |
 | `scripts/run.ps1` | 27 |

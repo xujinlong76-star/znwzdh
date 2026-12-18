@@ -84,6 +84,13 @@ describe("平台内容备份清单覆盖真实库", () => {
     expect(isBackupWhitelistedSystemKey("crawl.moderation.policy.v1")).toBe(true);
   });
 
+  it("迁移来源仅随物理快照保留，逻辑备份只带业务分面", () => {
+    const provenance = backupInventoryEntry("_site_facets_lang_v2_provenance");
+    expect(provenance?.mode).toBe("never");
+    expect(provenance?.note).toMatch(/物理快照/);
+    expect(backupInventoryEntry("site_facets")?.mode).toBe("full");
+  });
+
   it("冷备核心域齐全：关系/标签/合集/插件都在 full", () => {
     for (const table of ["categories", "sites", "site_relations", "tags", "tag_aliases", "site_tags", "site_facets", "collections", "collection_items", "plugins", "plugin_versions"]) {
       expect(backupInventoryEntry(table)?.mode, table + " 应为 full").toBe("full");

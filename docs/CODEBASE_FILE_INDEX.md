@@ -4562,7 +4562,7 @@
 | `docs/SITE-HEALTH-HISTORY-2026-11-01.md` | 53 |
 | `docs/TESTING-CONVENTIONS.md` | 491 |
 | `docs/TESTING-QUARANTINE.md` | 166 |
-| `docs/TESTING-STRATEGY.md` | 197 |
+| `docs/TESTING-STRATEGY.md` | 201 |
 | `docs/TURBOREPO.md` | 42 |
 | `docs/TYPE-RATCHET-2026-12-04.md` | 104 |
 | `docs/UPGRADE-EXECUTION-2026-10-18.md` | 341 |
@@ -4627,7 +4627,7 @@
 | `docs/arch/videos-player-payload-reduction-plan-2026-11-28.md` | 145 |
 | `docs/audits/codeql-notes.md` | 477 |
 | `docs/category-registry-placement-2026-12-07.md` | 117 |
-| `docs/ci-red-ledger.json` | 379 |
+| `docs/ci-red-ledger.json` | 556 |
 | `docs/codebase-index.html` | 235 |
 | `docs/competitor-walkthrough/README.md` | 56 |
 | `docs/content/RECOMMENDED-READING-2026-12-02.md` | 25 |
@@ -4799,7 +4799,7 @@
 
 | 文件 | 行数 |
 | :--- | ---: |
-| `e2e/QUARANTINE.md` | 41 |
+| `e2e/QUARANTINE.md` | 57 |
 | `e2e/admin-dashboard.spec.ts` | 57 |
 | `e2e/admin-jobs.spec.ts` | 38 |
 | `e2e/admin-navigation.spec.ts` | 49 |
@@ -5606,8 +5606,8 @@
 | `scripts/check-pseudo-guards.test.mjs` | 89 |
 | `scripts/check-public-asset-size.mjs` | 399 |
 | `scripts/check-public-asset-size.test.ts` | 296 |
-| `scripts/check-quarantine.mjs` | 196 |
-| `scripts/check-quarantine.test.ts` | 103 |
+| `scripts/check-quarantine.mjs` | 219 |
+| `scripts/check-quarantine.test.ts` | 168 |
 | `scripts/check-rate-limit-exemption.mjs` | 199 |
 | `scripts/check-rate-limit-exemption.test.ts` | 393 |
 | `scripts/check-rest-contract-coverage.mjs` | 132 |
@@ -5640,7 +5640,7 @@
 | `scripts/ci-defused-thickness.test.ts` | 157 |
 | `scripts/ci-defused.test.ts` | 1395 |
 | `scripts/ci-red-ledger.mjs` | 181 |
-| `scripts/ci-red-ledger.test.ts` | 387 |
+| `scripts/ci-red-ledger.test.ts` | 417 |
 | `scripts/ci-status.mjs` | 238 |
 | `scripts/ci-status.test.ts` | 100 |
 | `scripts/clean-navigation-tags.mjs` | 628 |
@@ -5777,6 +5777,7 @@
 | `scripts/lib/indexnow-submit.mjs` | 108 |
 | `scripts/lib/overlay-drift.mjs` | 276 |
 | `scripts/lib/overlay-drift.test.ts` | 391 |
+| `scripts/lib/quarantine-ledger.mjs` | 256 |
 | `scripts/lib/rate-limit-check.mjs` | 274 |
 | `scripts/lib/rest-contract-coverage.mjs` | 154 |
 | `scripts/lib/rest-contract-types.mjs` | 234 |
@@ -5879,8 +5880,8 @@
 | `scripts/test-impact.mjs` | 302 |
 | `scripts/test-impact.test.ts` | 437 |
 | `scripts/test-pack-mapping.mjs` | 48 |
-| `scripts/test-telemetry.mjs` | 243 |
-| `scripts/test-telemetry.test.ts` | 117 |
+| `scripts/test-telemetry.mjs` | 313 |
+| `scripts/test-telemetry.test.ts` | 213 |
 | `scripts/test/backfill-facets.test.mjs` | 58 |
 | `scripts/test/generate-web-mirror.test.mjs` | 86 |
 | `scripts/test/html-budget.test.mjs` | 360 |

@@ -1012,6 +1012,7 @@ jobs:
       # flaky 汇总（2026-12-14）：retries 转绿用例名进 Step Summary +
       # warning 注解，不判红但可数可认领；与红灯光谱同锚点条件。
       - name: Flaky 汇总（retries 转绿清单）
+        id: flaky-summary
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: node scripts/flaky-summary.mjs junit-e2e-${{ matrix.shard }}.xml
       # 同单元测试：与 docs/ci-red-ledger.json 对账，台账之外的红判失败。
@@ -1019,23 +1020,36 @@ jobs:
       # 台账正是为了让「每轮都红的已知项」不再淹没「本轮新引入的红」。
       # --strict-ttl：过期未修同样判红，避免「已知红」永久躺在账上。
       - name: 红灯台账（跨轮对比 + TTL）
+        id: e2e-red-ledger
         if: ${{ always() }}
         run: node scripts/ci-red-ledger.mjs --from junit-e2e-${{ matrix.shard }}.xml --require-no-new --strict-ttl
-      # 测试遥测（TESTING-STRATEGY §4.2/§4.3）：把每轮 flake 沉淀成台账，
-      # 并校验隔离清单没过期。--quarantine-only 模式下：隔离条目过期 → exit 1。
-      # CI-32：改 if: always()；安装/构建阶段缺 junit 时本步失败属已知噪声（job 已红）。
+      # 测试遥测（TESTING-STRATEGY §4.2/§4.3，P0-34-A Agent 5 修复）：
+      # 同传 --junit 必须扫描（旧版 --quarantine-only 提前 return 打印
+      # 「0 用例 ✅」，四分片 flaky 全漏报）；junit 缺失 exit 2 不吞；
+      # 隔离台账读单一事实源 e2e/QUARANTINE.md，过期 → exit 1。
+      # 历史写 telemetry JSON 并以 artifact 保存 ≥90 天（.cache 在 CI
+      # 不持久化）；不自动回写仓库，跨轮聚合下载 artifact 后合并。
+      # 上游跳过（e2e 未跑）时本步不跑，避免级联红淹没根因。
       - name: 测试遥测（flake 台账 + 隔离清单校验）
         id: test-telemetry
-        if: ${{ always() }}
-        run: node scripts/test-telemetry.mjs --junit=junit-e2e-${{ matrix.shard }}.xml --quarantine-only
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        run: node scripts/test-telemetry.mjs --junit=junit-e2e-${{ matrix.shard }}.xml --quarantine-only --history=test-telemetry-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        with:
+          name: test-telemetry-${{ matrix.shard }}
+          path: test-telemetry-${{ matrix.shard }}.json
+          if-no-files-found: error
+          retention-days: 90
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}
         with:
           name: junit-e2e-${{ matrix.shard }}
           path: junit-e2e-*.xml
           # 同单元测试：缺 junit 就是遥测链路断了，不能靠 warn 静默放行
+          # 保留期与 test-results（trace）对齐 14 天
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ always() }}
         with:
@@ -1065,6 +1079,30 @@ jobs:
       # ci-passed.needs、要么声明为手动/定时；而隔离用例必须在 PR 上跑且**不阻塞**。
       # 独立 job 会撞上「不在 needs 却非手动作业」的守卫（实测复现），因此合并到本作业，
       # 用 `|| true` 保证它永不改变作业结论。仅分片 1 执行，避免两片重复跑同一批用例。
+      # 隔离责任分片 = 1（P0-34-A Agent 5）：分片 2/3/4 不执行隔离用例，
+      # 必须在 Step Summary 写明跳过原因——此前 skipped 无说明，台账读数
+      # 看不出隔离到底跑没跑（P1-5）。
+      - name: 隔离用例跳过说明（责任分片为 1）
+        id: quarantine-skip-note
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' && matrix.shard != 1 }}
+        run: |
+          echo "### 隔离用例（@quarantine）· 分片 ${{ matrix.shard }}/4" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "本分片不执行隔离用例：隔离责任分片为分片 1（避免四分片重复跑同一批），证据见分片 1 的 junit-quarantine-1 / test-results-quarantine-1 artifact 与隔离台账读数。" >> "$GITHUB_STEP_SUMMARY"
+      # 执行前 --list 对账（与 Agent 1 隔离执行脚本口径对齐）：台账 0 条时
+      # list 必须 0 条（空跑声明）；>0 时台账标题须逐条在 list 里。
+      # 对账不符 = 基础设施失败，判红（与用例本身失败记账不阻塞分开）。
+      - name: 隔离清单对账（--list ↔ 台账，执行前）
+        id: quarantine-list
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' && matrix.shard == 1 }}
+        run: |
+          set +e
+          pnpm exec playwright test --list --grep @quarantine > /tmp/q-list.log 2>&1
+          list_rc=$?
+          set -e
+          cat /tmp/q-list.log
+          echo "playwright --list rc=${list_rc}（无匹配时可能非零，以对账结论为准）"
+          node scripts/check-quarantine.mjs --strict --verify-list=/tmp/q-list.log
       - name: 隔离用例取证（不阻塞，仅留证据）
         id: quarantine-e2e
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' && matrix.shard == 1 }}
@@ -1074,14 +1112,35 @@ jobs:
           echo "隔离用例 rc=${PIPESTATUS[0]}（不阻塞合并，仅留证据）"
           set -e
           exit 0
+      # 隔离台账读数（P0-34-A Agent 5）：去掉 `|| true`——junit 缺失
+      # （exit 2）与条数不符（--expect-total 取执行前 --list 的 Total，
+      # 0 条时 junit 0 testcase 合法空跑）是基础设施失败，必须判红；
+      # 用例本身失败只记账（遥测不因 failed 判红），不阻塞合并。
+      # 隔离 junit/trace 在执行**之后**上传（此前上传步骤排在隔离执行
+      # 之前且命名不含 quarantine，隔离证据从未进 artifact）。
       - name: 隔离台账读数与过期校验
         id: quarantine-check
-        if: ${{ !cancelled() && steps.quarantine-e2e.outcome != 'skipped' }}
-        # --quarantine-only：隔离条目过期 → exit 1。这里的红**不影响**作业结论
-        # （由 `|| true` 兜住），但会进 Step Summary，人工可见。
+        if: ${{ !cancelled() && steps.quarantine-e2e.outcome != 'skipped' && matrix.shard == 1 }}
         run: |
-          node scripts/test-telemetry.mjs --junit=junit-quarantine.xml || true
-          node scripts/test-telemetry.mjs --quarantine-only || true
+          expected=$(grep -oE 'Total: [0-9]+' /tmp/q-list.log | grep -oE '[0-9]+' || echo 0)
+          echo "隔离 junit 期望 testcase 条数（--list Total）：${expected}"
+          node scripts/test-telemetry.mjs --junit=junit-quarantine.xml --quarantine-only --expect-total="${expected}" --history=test-telemetry-quarantine.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() && steps.quarantine-e2e.outcome != 'skipped' && matrix.shard == 1 }}
+        with:
+          name: junit-quarantine-${{ matrix.shard }}
+          path: |
+            junit-quarantine.xml
+            test-telemetry-quarantine.json
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !cancelled() && steps.quarantine-e2e.outcome != 'skipped' && matrix.shard == 1 }}
+        with:
+          name: test-results-quarantine-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 90
       # 撤防账：E2E 只有一道门禁，但它前面排着 install / vendor / Playwright 安装三步——
       # 任一步红都会把整片用例跳过，而作业结论里只看得到那一步红，看不出「E2E 根本没跑」。
       # 这一作业历史上吃过两次「分片空转」（junit 0 产物、两片各跑全量），读数必须自带。
@@ -1467,6 +1526,13 @@ jobs:
       - name: 跨生成物一致性
         id: generated-consistency
         run: node scripts/check-generated-consistency.mjs
+      # 隔离台账门禁（P0-34-A Agent 5）：此前 check-quarantine 只进治理
+      # 聚合器、不进 CI，tag 无账/账无 tag/过期都无人催收。--strict =
+      # 形状 + TTL + 已过期判红 + tag ↔ 台账双向交叉，阻断式。
+      - name: E2E 隔离台账（形状/TTL/过期/tag 交叉）
+        id: quarantine-ledger
+        if: always()
+        run: node scripts/check-quarantine.mjs --strict
       - name: 撤防账（没跑成的门禁要点名）
         id: defused-gates
         if: ${{ always() }}

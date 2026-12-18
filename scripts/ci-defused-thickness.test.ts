@@ -28,8 +28,9 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
       // W48：补登 web-public-asset-size（prepush + CI 双侧），期望 7 → 8
       // W179：加 web-pseudo-guards（+1）；W199：加 web-comment-only（+1）⇒ 期望 10
       row({ job: "test-web", gateTotal: 12, ran: 8, defused: 4 }),
-      // 2026-11-06：test-e2e 增了 quarantine-e2e（E2E 隔离取证），期望 1 → 2
-      row({ job: "test-e2e", gateTotal: 2, ran: 2 }),
+      // 2026-11-06：test-e2e 增了 quarantine-e2e，期望 1 → 2
+      // 2026-12-17 P0-34-A Agent 5 补登记 flaky/红灯台账/遥测/隔离对账 +5，期望 2 → 7
+      row({ job: "test-e2e", gateTotal: 7, ran: 7 }),
       row({ job: "check-isr-live", gateTotal: 4, ran: 4 }),
       // 2026-11-07：check-web-overlay 增了 check-web-config-parity，期望 7 → 8
       // 2026-11-21：check-web-overlay 增了 check-hub-id（Batch 1 W2b hubId 校验），期望 8 → 9
@@ -50,27 +51,27 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     expect(out.findings[0].message).toContain("node scripts/check-ci-gate.mjs");
   });
 
-  it("分片 2 上不适用的门禁不计入期望：写侧报 1 道、登记表认 2 道不是账变薄（U-21）", () => {
-    // test-e2e 登记 2 道；分片 2 上 quarantine-e2e 不适用，写侧只报 1 道——
-    // 差的那 1 道是「本分片不跑」，不是账变薄，棘轮不许为此造红。
+  it("分片 2 上不适用的门禁不计入期望：写侧报 4 道、登记表认 7 道不是账变薄（U-21）", () => {
+    // test-e2e 登记 7 道；分片 2 上 quarantine-e2e/list/check 不适用，
+    // 写侧只报 4 道——差的那 3 道是「本分片不跑」，不是账变薄。
     const rows = [
       row({
         job: "test-e2e",
         name: "浏览器 E2E 自动化测试（Playwright，分片 2/2）",
-        gateTotal: 1,
-        ran: 1,
-        notApplicable: ["quarantine-e2e"],
+        gateTotal: 4,
+        ran: 4,
+        notApplicable: ["quarantine-e2e", "quarantine-list", "quarantine-check"],
       }),
     ];
     expect(thicknessFindings(rows, REG).findings).toEqual([]);
-    // 对照：同一行去掉 notApplicable ⇒ 差的那 1 道就是账变薄，必须点名
+    // 对照：同一行去掉 notApplicable ⇒ 差的那 3 道就是账变薄，必须点名
     const thin = thicknessFindings(
-      [row({ job: "test-e2e", name: "浏览器 E2E 自动化测试（Playwright，分片 2/4）", gateTotal: 1, ran: 1 })],
+      [row({ job: "test-e2e", name: "浏览器 E2E 自动化测试（Playwright，分片 2/4）", gateTotal: 4, ran: 4 })],
       REG,
     );
     expect(thin.findings).toHaveLength(1);
-    expect(thin.findings[0]).toMatchObject({ kind: "thin", expected: 2, reported: 1, delta: 1 });
-    expect(thin.findings[0].message).toContain("比登记表薄 1 道");
+    expect(thin.findings[0]).toMatchObject({ kind: "thin", expected: 7, reported: 4, delta: 3 });
+    expect(thin.findings[0].message).toContain("比登记表薄 3 道");
   });
 
   it("厚账 ⇒ 说「新门禁进了 ci.yml 没进登记表」，不许反写成薄账", () => {
@@ -134,7 +135,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     expect(naive).toHaveLength(1);
   });
 
-  it("登记表唯一合计仍是 45（改登记表要连带改这里的期望）", () => {
+  it("登记表唯一合计仍是 51（改登记表要连带改这里的期望）", () => {
     // 2026-11-06：26 → 29。增量为三处，逐一说明，避免「数字对不上就随手改大」：
     //   +1 coverage 作业的 2 道（vitest-coverage / coverage-threshold）→ +2
     //   +1 test-e2e 的 quarantine-e2e（E2E 隔离用例取证，不阻塞但必须进读数）→ +1

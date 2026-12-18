@@ -627,7 +627,8 @@ describe("用户级配置（个人设置）", () => {
   it("AI 插件生成接口在缺少提示词时拒绝请求", async () => {
     const res = await app.inject({
       method: "POST",
-      url: "/api/user/ai/plugin/generate?anonId=coverage-plugin-generate",
+      url: "/api/user/ai/plugin/generate",
+      headers: H_A,
       payload: {},
     });
     expect(res.statusCode).toBe(400);

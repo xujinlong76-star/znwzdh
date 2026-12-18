@@ -440,7 +440,7 @@
 | `apps/api/test/coverage-critical-routes.test.ts` | 488 |
 | `apps/api/test/coverage-gate-1207b.test.ts` | 236 |
 | `apps/api/test/coverage-gate-1207c.test.ts` | 466 |
-| `apps/api/test/coverage-gate-1207d.test.ts` | 284 |
+| `apps/api/test/coverage-gate-1207d.test.ts` | 281 |
 | `apps/api/test/coverage-gate-1207f.test.ts` | 174 |
 | `apps/api/test/coverage-gate-1207g.test.ts` | 107 |
 | `apps/api/test/coverage-rank-vectors.test.ts` | 161 |

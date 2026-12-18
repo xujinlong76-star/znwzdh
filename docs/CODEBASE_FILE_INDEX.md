@@ -228,7 +228,7 @@
 | `apps/api/src/restore-staging.ts` | 37 |
 | `apps/api/src/routes/account.ts` | 593 |
 | `apps/api/src/routes/ai-chat.ts` | 163 |
-| `apps/api/src/routes/ai-config.ts` | 956 |
+| `apps/api/src/routes/ai-config.ts` | 958 |
 | `apps/api/src/routes/ai-find.ts` | 230 |
 | `apps/api/src/routes/aliases.ts` | 33 |
 | `apps/api/src/routes/archive.ts` | 405 |

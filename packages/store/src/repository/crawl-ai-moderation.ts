@@ -159,10 +159,7 @@ export async function annotateCrawlModerationGoldCase(
 export async function adjudicateCrawlModerationGoldCase(
   repo: Repository, input: { caseId: string; adjudicatorId: string; label: CrawlModerationGoldLabel; risk: boolean; reason: string },
 ): Promise<boolean> {
-  const rows = await repo.raw("SELECT status FROM crawl_moderation_gold_cases WHERE id = ? LIMIT 1", [input.caseId]);
-  const current: Record<string, unknown> | undefined = rows[0];
-  if (!current || String(current.status) !== "needs_adjudication") return false;
-  await repo.run(
+  const changed = await repo.runCount(
     `UPDATE crawl_moderation_gold_cases
      SET status='gold_ready',final_label=?,final_risk=?,adjudicator_id=?,adjudication_reason=?,
          adjudicated_at=?,updated_at=?
@@ -170,7 +167,7 @@ export async function adjudicateCrawlModerationGoldCase(
     [input.label,goldRiskParam(repo,input.risk),input.adjudicatorId,input.reason.slice(0,2000),
      Date.now(),Date.now(),input.caseId],
   );
-  return true;
+  return changed === 1;
 }
 
 // 列某金标样本的全部标注（创建时间升序）

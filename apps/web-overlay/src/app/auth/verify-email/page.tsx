@@ -142,7 +142,7 @@ function VerifyEmailInner() {
         </CardContent>
         {phase === 'success' && (
           <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50">
-            <Button className="w-full h-9 text-xs" onClick={() => router.push('/auth/signin')}>
+            <Button className="w-full h-9 text-xs pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => router.push('/auth/signin')}>
               <MailCheck className="mr-1.5 h-3.5 w-3.5" />
               前往登录
             </Button>

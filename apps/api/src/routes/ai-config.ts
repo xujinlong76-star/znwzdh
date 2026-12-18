@@ -89,7 +89,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
     try {
-      const config = await saveSystemLlmConfig(ctx, body.data, req.auth.actor, req.ip);
+      const config = await saveSystemLlmConfig(ctx, body.data, req.auth.actor, req.ip, req.auth.kind);
       return { config };
     } catch (err) {
       return replyLlmError(reply, err);
@@ -97,7 +97,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   });
 
   app.post("/api/admin/ai/config/reset", { config: { scope: "admin" } }, async (req) => {
-    const config = await resetSystemLlmConfig(ctx, req.auth.actor, req.ip);
+    const config = await resetSystemLlmConfig(ctx, req.auth.actor, req.ip, req.auth.kind);
     return { config };
   });
 
@@ -122,7 +122,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
       try {
-        const config = await rotateSystemLlmKey(ctx, body.data, req.auth.actor, req.ip);
+        const config = await rotateSystemLlmKey(ctx, body.data, req.auth.actor, req.ip, req.auth.kind);
         return { config };
       } catch (err) {
         return replyLlmError(reply, err);

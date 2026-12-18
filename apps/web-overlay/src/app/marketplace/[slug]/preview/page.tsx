@@ -7,6 +7,7 @@ import { notFound } from 'next/navigation'
 // 打回 PPR resume 流式壳，静态壳先刷 200）。
 export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import PluginDetailView from '../plugin-detail-view'
 
 /** Cache Components 要求动态段至少有一个静态参数作为预渲染种子。 */
@@ -40,11 +41,23 @@ export async function generateMetadata({
 }): Promise<Metadata> {
 
   const { slug } = await params
-  if (!safeDecodeParam(slug)) notFound()
+  const safeSlug = safeDecodeParam(slug)
+  if (!safeSlug) notFound()
+  const title = '插件预览'
+  const description = '仅作者与管理员可见的插件预览'
   return {
-    title: '插件预览',
-    description: '仅作者与管理员可见的插件预览',
+    title,
+    description,
     robots: { index: false, follow: false },
+    // 分享卡自指 og:url（#844）：此前无 openGraph/twitter，整块继承父层
+    // /marketplace 的 OG，og:title 与本页不一致。不写 canonical（noindex
+    // 口径）；不传动态图——父段动态图是公开详情图，未上架插件信息不进
+    // 分享卡，文案保持通用、不回显插件名。
+    ...(await pageShareMetadata({
+      url: `/marketplace/${encodeURIComponent(safeSlug)}/preview`,
+      title,
+      description,
+    })),
   }
 }
 

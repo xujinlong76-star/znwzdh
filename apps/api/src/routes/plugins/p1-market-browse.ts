@@ -478,6 +478,10 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         );
         return { ok: true, review };
       } catch (err) {
+        if (err instanceof Error && err.message.includes("状态已变化")) {
+          reply.code(409);
+          return { error: "REVIEW_STATE_CONFLICT", message: err.message };
+        }
         return notFound(reply, err instanceof Error ? err.message : "评价不存在");
       }
     }

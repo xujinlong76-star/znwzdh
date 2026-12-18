@@ -462,7 +462,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 隐藏/恢复评价（管理台）；隐藏后立即退出公开列表与评分统计 */
   app.patch(
     "/api/admin/plugin-reviews/:id",
-    { config: { scope: "write" } },
+    { config: { scope: "admin" } },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
       const body = (req.body ?? {}) as { action?: string; note?: string };
@@ -474,7 +474,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
           id,
           body.action,
           typeof body.note === "string" ? body.note : null,
-          { actor: req.auth.actor || "admin", actorKind: "admin", ip: req.ip },
+          { actor: req.auth.actor, actorKind: req.auth.kind, ip: req.ip },
         );
         return { ok: true, review };
       } catch (err) {

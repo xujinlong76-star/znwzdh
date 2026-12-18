@@ -1106,6 +1106,12 @@
       "status": "current"
     },
     {
+      "path": "seo/LLMS-TXT-SEARCH-DECISION-20261217.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "seo/SEO-DEEP-RESEARCH-PLAN-2026-11-30.md",
       "tracked": false,
       "source": "disk-extra",

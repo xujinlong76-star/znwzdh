@@ -4704,6 +4704,7 @@
 | `docs/seo/CURRENT.md` | 166 |
 | `docs/seo/FIRST-VISIT-TELEMETRY-SEO-VERIFY-2026-11-30.md` | 102 |
 | `docs/seo/ISR-ROUTES.md` | 491 |
+| `docs/seo/LLMS-TXT-SEARCH-DECISION-20261217.md` | 48 |
 | `docs/seo/SEO-DEEP-RESEARCH-PLAN-2026-11-30.md` | 127 |
 | `docs/seo/SEO-OPTIMIZATION-PLAN-2026-10-20.md` | 667 |
 | `docs/seo/SEO-OPTIMIZATION-PLAN-V2-2026-10-21.md` | 1122 |

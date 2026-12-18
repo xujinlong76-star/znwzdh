@@ -217,7 +217,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
             <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 space-y-1">
               <div className="text-[11px] text-muted-foreground font-semibold flex items-center justify-between">
                 <span>HEADER: 算法与令牌类型</span>
-                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]" onClick={() => handleCopy(JSON.stringify(headerObj, null, 2), 'jwt-hdr')}>
+                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(JSON.stringify(headerObj, null, 2), 'jwt-hdr')}>
                   <Copy className="w-2.5 h-2.5 mr-1" />复制
                 </Button>
               </div>
@@ -229,7 +229,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
             <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 space-y-1">
               <div className="text-[11px] text-muted-foreground font-semibold flex items-center justify-between">
                 <span>PAYLOAD: 数据声明</span>
-                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]" onClick={() => handleCopy(JSON.stringify(payloadObj, null, 2), 'jwt-pld')}>
+                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(JSON.stringify(payloadObj, null, 2), 'jwt-pld')}>
                   <Copy className="w-2.5 h-2.5 mr-1" />复制
                 </Button>
               </div>
@@ -292,7 +292,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
               <div className="text-[10px] text-muted-foreground font-sans">秒级时间戳 (Unix Seconds)</div>
               <div className="text-xs font-semibold text-foreground">{sec}</div>
             </div>
-            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0" onClick={() => handleCopy(String(sec), 't-sec')}>
+            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(String(sec), 't-sec')}>
               <Copy className="w-3 h-3" />
             </Button>
           </div>
@@ -302,7 +302,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
               <div className="text-[10px] text-muted-foreground font-sans">毫秒级时间戳 (Unix Milliseconds)</div>
               <div className="text-xs font-semibold text-foreground">{ms}</div>
             </div>
-            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0" onClick={() => handleCopy(String(ms), 't-ms')}>
+            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(String(ms), 't-ms')}>
               <Copy className="w-3 h-3" />
             </Button>
           </div>
@@ -312,7 +312,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
               <div className="text-[10px] text-muted-foreground font-sans">本地标准时间 (Local Datetime)</div>
               <div className="text-xs font-medium text-foreground">{local}</div>
             </div>
-            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0" onClick={() => handleCopy(local, 't-loc')}>
+            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(local, 't-loc')}>
               <Copy className="w-3 h-3" />
             </Button>
           </div>
@@ -322,7 +322,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
               <div className="text-[10px] text-muted-foreground font-sans">UTC / ISO-8601 标准字符串</div>
               <div className="text-xs font-medium text-foreground truncate min-w-0">{iso}</div>
             </div>
-            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0" onClick={() => handleCopy(iso, 't-iso')}>
+            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(iso, 't-iso')}>
               <Copy className="w-3 h-3" />
             </Button>
           </div>
@@ -385,7 +385,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
                 {cnt} 条
               </Button>
             ))}
-            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={() => generateUuids(uuidCount)}>
+            <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => generateUuids(uuidCount)}>
               <RotateCcw className="w-3 h-3" />
             </Button>
           </div>
@@ -395,7 +395,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
           {uuids.map((id, idx) => (
             <div key={idx} className="p-2 rounded-lg border border-border/60 bg-muted/30 flex items-center justify-between gap-2">
               <span className="text-xs text-foreground select-all break-all min-w-0 font-mono">{id}</span>
-              <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0" onClick={() => handleCopy(id, `uuid-${idx}`)}>
+              <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px] shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(id, `uuid-${idx}`)}>
                 {copiedKey === `uuid-${idx}` ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
               </Button>
             </div>
@@ -453,7 +453,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
             <div className="p-2 rounded-lg border border-border/60 bg-muted/20 space-y-1">
               <div className="flex items-center justify-between text-[10px] text-muted-foreground font-sans">
                 <span>SHA-256</span>
-                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]" onClick={() => handleCopy(hashes.sha256, 'h-256')}>
+                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(hashes.sha256, 'h-256')}>
                   <Copy className="w-2.5 h-2.5 mr-1" />复制
                 </Button>
               </div>
@@ -463,7 +463,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
             <div className="p-2 rounded-lg border border-border/60 bg-muted/20 space-y-1">
               <div className="flex items-center justify-between text-[10px] text-muted-foreground font-sans">
                 <span>SHA-1</span>
-                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]" onClick={() => handleCopy(hashes.sha1, 'h-1')}>
+                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(hashes.sha1, 'h-1')}>
                   <Copy className="w-2.5 h-2.5 mr-1" />复制
                 </Button>
               </div>
@@ -525,10 +525,10 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
         ) : (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-end gap-1.5">
-              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => handleCopy(formatted, 'j-fmt')}>
+              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(formatted, 'j-fmt')}>
                 <Copy className="w-2.5 h-2.5 mr-1" />复制美化版
               </Button>
-              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => handleCopy(minified, 'j-min')}>
+              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(minified, 'j-min')}>
                 <Copy className="w-2.5 h-2.5 mr-1" />复制单行压缩版
               </Button>
             </div>
@@ -577,7 +577,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
             <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 space-y-1">
               <div className="flex items-center justify-between text-[10px] text-muted-foreground font-sans">
                 <span>URL 编码 (encodeURIComponent)</span>
-                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]" onClick={() => handleCopy(encoded, 'u-enc')}>
+                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(encoded, 'u-enc')}>
                   <Copy className="w-2.5 h-2.5 mr-1" />复制
                 </Button>
               </div>
@@ -587,7 +587,7 @@ export function GeekMicroTools({ query, onSelectSample }: GeekMicroToolsProps) {
             <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 space-y-1">
               <div className="flex items-center justify-between text-[10px] text-muted-foreground font-sans">
                 <span>URL 解码 (decodeURIComponent)</span>
-                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]" onClick={() => handleCopy(decoded, 'u-dec')}>
+                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px] pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={() => handleCopy(decoded, 'u-dec')}>
                   <Copy className="w-2.5 h-2.5 mr-1" />复制
                 </Button>
               </div>

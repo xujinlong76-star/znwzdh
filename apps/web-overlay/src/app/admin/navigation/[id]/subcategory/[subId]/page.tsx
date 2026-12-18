@@ -12,14 +12,11 @@ import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { Icons } from '@/components/icons'
 import { NavigationItem, NavigationSubItem } from '@/types/navigation'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+// 表格组件（components/ui/table）在本 vendored 上游快照里不存在，而下面表格区
+// 仍是 TODO 注释、这些标识符一次都没被 JSX 使用：这处 import 是全站唯一的
+// TS2307，在 next.config 的 ignoreBuildErrors:false 下会让 `next build` 整站失败。
+// 实现表格时先落地 components/ui/table 再把 import 引回来——只有真实文件才算数，
+// 守卫见 test/alias-import-resolution.test.ts。
 
 export default function SubCategoryItemsPage() {
   const params = useParams()

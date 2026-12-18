@@ -1002,8 +1002,11 @@ async savedPluginEmbeddings(filter?: {
     return llmPriceRepo.getLlmModelPrice(this, model);
   }
 
-  async replaceLlmModelPrices(items: Array<{ model: string; promptPer1kRmb: number; completionPer1kRmb: number }>) {
-    return llmPriceRepo.replaceLlmModelPrices(this, items);
+  async replaceLlmModelPrices(
+    items: Array<{ model: string; promptPer1kRmb: number; completionPer1kRmb: number }>,
+    audit?: { actor: string; actorKind: string; ip?: string },
+  ) {
+    return llmPriceRepo.replaceLlmModelPrices(this, items, audit);
   }
 
   /* ------------------------------ LLM 配额预留 ------------------------------ */

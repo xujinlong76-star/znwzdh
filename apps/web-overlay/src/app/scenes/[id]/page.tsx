@@ -334,6 +334,18 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
             </div>
           </div>
         )}
+        {/* SSR 枢纽内链：场景页此前只有同级场景出口，爬虫与落地用户无法流向
+            平替/分类/目录/图谱承接页（#844；锚文本对齐 #883/#884）。置于
+            scene 条件之外，正常渲染与降级壳共用同一份 nav。 */}
+        <nav aria-label="选型入口" className="border-t border-border/60 pt-5">
+          <h2 className="text-lg font-semibold text-foreground">从场景继续选型</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <li><Link href="/similar" className="text-primary underline-offset-4 hover:underline">按工具找平替与替代方案</Link></li>
+            <li><Link href="/category" className="text-primary underline-offset-4 hover:underline">按分类浏览 AI 工具</Link></li>
+            <li><Link href="/sites" className="text-primary underline-offset-4 hover:underline">浏览全部收录工具</Link></li>
+            <li><Link href="/graph" className="text-primary underline-offset-4 hover:underline">平替图谱：看同类工具的替代关系</Link></li>
+          </ul>
+        </nav>
       </div>
       <Footer />
     </Container>

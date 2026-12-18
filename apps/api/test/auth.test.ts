@@ -183,6 +183,16 @@ describe("鉴权模式：scope 含义（admin ⊇ write ⊇ read）", () => {
     expect(allowed.statusCode).not.toBe(403);
   });
 
+  it("write token 不能修改插件精选；admin token 可进入管理 Handler", async () => {
+    const denied = await as(writeTok, "PATCH", "/api/plugins/non-existent/featured", { featured: true, rank: 1 });
+    expect(denied.statusCode).toBe(403);
+    expect(denied.json().message).toContain("admin");
+
+    const allowed = await as(adminTok, "PATCH", "/api/plugins/non-existent/featured", { featured: true, rank: 1 });
+    expect(allowed.statusCode).toBe(404);
+    expect(allowed.statusCode).not.toBe(403);
+  });
+
   it("admin token 能删除站点并创建 token", async () => {
     const site = (await as(readTok, "GET", "/api/sites")).json().find((s: any) => s.url === "https://w.example.com");
     expect((await as(adminTok, "DELETE", "/api/sites/" + site.id)).statusCode).toBe(204);

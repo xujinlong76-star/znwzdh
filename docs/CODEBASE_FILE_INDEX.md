@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 642 | 639 | 3 |
+| `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9643 | 3082 | 6561 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12002** | **5335** | **6666** |
+| **合计** | **12003** | **5336** | **6666** |
 
 ## `根级文件`
 
@@ -142,6 +142,7 @@
 | `apps/api/src/context.ts` | 271 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
+| `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
 | `apps/api/src/crawl-moderation-run.ts` | 393 |
 | `apps/api/src/crawl-source-parser.ts` | 121 |
 | `apps/api/src/crawl/crawl-parse.ts` | 230 |

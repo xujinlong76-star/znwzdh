@@ -353,7 +353,7 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS events_kind_idx ON events(kind);
 CREATE INDEX IF NOT EXISTS events_site_idx ON events(site_id);
 CREATE INDEX IF NOT EXISTS events_created_idx ON events(created_at);
-CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query);
+CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query); CREATE INDEX IF NOT EXISTS events_suggest_cover_idx ON events(kind, created_at, query, identity);
 
 -- query→site CTR 先验聚合（P1-1 1e）：只存聚合计数、不存 identity。
 -- clicks/impressions/searches 为半衰期衰减后的计数（REAL），score 为贝叶斯
@@ -1283,7 +1283,7 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS events_kind_idx ON events(kind);
 CREATE INDEX IF NOT EXISTS events_site_idx ON events(site_id);
 CREATE INDEX IF NOT EXISTS events_created_idx ON events(created_at);
-CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query);
+CREATE INDEX IF NOT EXISTS events_search_idx ON events(kind, created_at, query); CREATE INDEX IF NOT EXISTS events_suggest_cover_idx ON events(kind, created_at, query, identity);
 
 -- query→site CTR 先验聚合（P1-1 1e，同 SQLite 口径）：只存聚合计数、不存 identity。
 CREATE TABLE IF NOT EXISTS query_site_ctr (

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-17T11:40:02.939Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T00:38:16.187Z 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -1916,7 +1916,7 @@
 | `apps/web-overlay/src/app/ask/ask-view.tsx` | 550 |
 | `apps/web-overlay/src/app/ask/error.tsx` | 14 |
 | `apps/web-overlay/src/app/ask/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/ask/page.tsx` | 46 |
+| `apps/web-overlay/src/app/ask/page.tsx` | 56 |
 | `apps/web-overlay/src/app/auth/forgot-password/layout.tsx` | 15 |
 | `apps/web-overlay/src/app/auth/forgot-password/page.tsx` | 135 |
 | `apps/web-overlay/src/app/auth/layout.tsx` | 27 |
@@ -1958,7 +1958,7 @@
 | `apps/web-overlay/src/app/components/theme-provider.tsx` | 13 |
 | `apps/web-overlay/src/app/custom/error.tsx` | 17 |
 | `apps/web-overlay/src/app/custom/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/custom/page.tsx` | 90 |
+| `apps/web-overlay/src/app/custom/page.tsx` | 100 |
 | `apps/web-overlay/src/app/drama/drama-content-lazy.tsx` | 33 |
 | `apps/web-overlay/src/app/drama/error.tsx` | 14 |
 | `apps/web-overlay/src/app/drama/loading.tsx` | 9 |
@@ -1986,7 +1986,7 @@
 | `apps/web-overlay/src/app/hot/page.tsx` | 264 |
 | `apps/web-overlay/src/app/import/error.tsx` | 17 |
 | `apps/web-overlay/src/app/import/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/import/page.tsx` | 77 |
+| `apps/web-overlay/src/app/import/page.tsx` | 87 |
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 49 |
 | `apps/web-overlay/src/app/layout.tsx` | 377 |
 | `apps/web-overlay/src/app/manifest.ts` | 42 |
@@ -2053,9 +2053,9 @@
 | `apps/web-overlay/src/app/not-found.tsx` | 25 |
 | `apps/web-overlay/src/app/offline/error.tsx` | 17 |
 | `apps/web-overlay/src/app/offline/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/offline/page.tsx` | 67 |
+| `apps/web-overlay/src/app/offline/page.tsx` | 77 |
 | `apps/web-overlay/src/app/pack/error.tsx` | 18 |
-| `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
+| `apps/web-overlay/src/app/pack/layout.tsx` | 36 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 386 |
 | `apps/web-overlay/src/app/page.tsx` | 494 |
@@ -2077,7 +2077,7 @@
 | `apps/web-overlay/src/app/scenes/page.tsx` | 126 |
 | `apps/web-overlay/src/app/search/error.tsx` | 17 |
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
-| `apps/web-overlay/src/app/search/page.tsx` | 177 |
+| `apps/web-overlay/src/app/search/page.tsx` | 183 |
 | `apps/web-overlay/src/app/search/search-results.tsx` | 1242 |
 | `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 173 |
 | `apps/web-overlay/src/app/similar/error.tsx` | 8 |
@@ -3615,7 +3615,7 @@
 | `apps/web-overlay/test/seo-invariants.test.ts` | 105 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 73 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |
-| `apps/web-overlay/test/share-brand-og.test.ts` | 132 |
+| `apps/web-overlay/test/share-brand-og.test.ts` | 178 |
 | `apps/web-overlay/test/shared-js-floor-guard.test.ts` | 122 |
 | `apps/web-overlay/test/shortlink-invalid-notice.test.ts` | 96 |
 | `apps/web-overlay/test/shortlink-target.test.ts` | 58 |
@@ -4283,7 +4283,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1736 |
+| `docs/docs-index.json` | 1742 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |

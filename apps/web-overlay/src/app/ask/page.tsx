@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import AskView from './ask-view'
 
 /**
@@ -9,10 +10,19 @@ import AskView from './ask-view'
  * SSR 壳里不出现任何用户数据（与 /brief 的在追提醒岛同一口径）。
  * 个人工具页不参与索引。
  */
-export const metadata: Metadata = {
-  title: '问问我的收藏',
-  description: '在自己的收藏里带引用问答：每条结论都链到原收藏条目，找不到就老实说不知道。',
-  robots: { index: false, follow: true },
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '问问我的收藏'
+  const description = '在自己的收藏里带引用问答：每条结论都链到原收藏条目，找不到就老实说不知道。'
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    // 分享卡（#844）：此前无 openGraph/twitter，根 layout OG 无 url，
+    // 分享卡缺 og:url。经工厂补齐同源 title/description + 自指 og:url；
+    // robots noindex 不动、不写 canonical（noindex 页 canonical 是冲突
+    // 信号，照 #909 /videos/player 口径）。
+    ...(await pageShareMetadata({ url: '/ask', title, description })),
+  }
 }
 
 /**

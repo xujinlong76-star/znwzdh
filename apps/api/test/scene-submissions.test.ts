@@ -5,7 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { normalizeSubmissionSteps, xpForSubmissions, XP_PER_SCENE_SUBMISSION } from "../src/scene-submissions";
+import { normalizeSubmissionSteps, reviewSubmission, xpForSubmissions, XP_PER_SCENE_SUBMISSION } from "../src/scene-submissions";
+import type { Repository } from "@navhub/store";
 
 describe("scene submissions xp", () => {
   it("每条 200，按条数累计", () => {
@@ -32,5 +33,78 @@ describe("normalizeSubmissionSteps", () => {
   it("非数组输入返回空", () => {
     expect(normalizeSubmissionSteps("找模板")).toEqual([]);
     expect(normalizeSubmissionSteps(null)).toEqual([]);
+  });
+});
+
+
+describe("scene submission review", () => {
+  it("only transitions pending submissions and writes an attributed audit row", async () => {
+    const calls: Array<{ sql: string; params: unknown[] }> = [];
+    const row = {
+      id: "submission-1", identity: "owner-1", title: "test", description: null,
+      steps: [], sceneId: null, status: "approved", xpAwarded: 200, createdAt: 1,
+    };
+    const repo = {
+      db: {
+        dialect: "sqlite",
+        sqlite: {
+          prepare: (sql: string) => ({
+            all: (...params: unknown[]) => {
+              calls.push({ sql, params });
+              return [row];
+            },
+            run: (...params: unknown[]) => {
+              calls.push({ sql, params });
+              return { changes: 1 };
+            },
+          }),
+        },
+      },
+      withTransaction: async (work: () => Promise<unknown>) => work(),
+      runCount: async (sql: string, params: unknown[]) => {
+        calls.push({ sql, params });
+        return 1;
+      },
+      run: async (sql: string, params: unknown[]) => {
+        calls.push({ sql, params });
+      },
+    } as unknown as Repository;
+
+    const result = await reviewSubmission(repo, "submission-1", "approved", {
+      actor: "admin-1", actorKind: "session", ip: "127.0.0.1",
+    });
+
+    expect(result.status).toBe("updated");
+    expect(calls[0]?.sql).toContain("WHERE id = ? AND status = 'pending'");
+    const audit = calls.find((call) => call.sql.includes("INSERT INTO audit_logs"));
+    expect(audit?.params).toEqual([
+      "admin-1", "session", "scene.submission.review", "submission-1",
+      JSON.stringify({ decision: "approved", from: "pending", to: "approved" }),
+      "127.0.0.1", expect.any(Number),
+    ]);
+  });
+
+  it("does not write an audit row when the conditional transition loses a race", async () => {
+    const calls: string[] = [];
+    const repo = {
+      db: {
+        dialect: "sqlite",
+        sqlite: { prepare: () => ({ all: () => [{
+          id: "submission-1", identity: "owner-1", title: "test", description: null,
+          steps: "[]", scene_id: null, status: "approved", xp_awarded: 200, created_at: 1,
+        }] }) },
+      },
+      withTransaction: async (work: () => Promise<unknown>) => work(),
+      runCount: async (sql: string) => { calls.push(sql); return 0; },
+      run: async (sql: string) => { calls.push(sql); },
+    } as unknown as Repository;
+
+    const result = await reviewSubmission(repo, "submission-1", "rejected", {
+      actor: "admin-2", actorKind: "static",
+    });
+
+    expect(result.status).toBe("conflict");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).not.toContain("INSERT INTO audit_logs");
   });
 });

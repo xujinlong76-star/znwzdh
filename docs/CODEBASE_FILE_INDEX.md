@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T08:51:46.370Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T08:54:30.497Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9644 | 3082 | 6562 |
+| `apps/web-overlay` | 9646 | 3084 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 386 | 386 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12008** | **5340** | **6667** |
+| **合计** | **12010** | **5342** | **6667** |
 
 ## `根级文件`
 
@@ -778,7 +778,7 @@
 | `apps/web/package.json` | 82 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web/src/app/api/search/route.ts` | 86 |
-| `apps/web/src/app/page.tsx` | 496 |
+| `apps/web/src/app/page.tsx` | 501 |
 | `apps/web/src/app/videos/page.tsx` | 114 |
 | `apps/web/src/components/navigation-content.tsx` | 2638 |
 | `apps/web/src/components/search-bar.tsx` | 586 |
@@ -2059,7 +2059,7 @@
 | `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 386 |
-| `apps/web-overlay/src/app/page.tsx` | 496 |
+| `apps/web-overlay/src/app/page.tsx` | 501 |
 | `apps/web-overlay/src/app/privacy/error.tsx` | 14 |
 | `apps/web-overlay/src/app/privacy/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/privacy/page.tsx` | 73 |
@@ -2875,6 +2875,7 @@
 | `apps/web-overlay/src/lib/server/brief.ts` | 242 |
 | `apps/web-overlay/src/lib/server/categories.ts` | 223 |
 | `apps/web-overlay/src/lib/server/cinema-media.ts` | 75 |
+| `apps/web-overlay/src/lib/server/home-cache-life.ts` | 24 |
 | `apps/web-overlay/src/lib/server/html-metadata.ts` | 327 |
 | `apps/web-overlay/src/lib/server/hub-cache.ts` | 29 |
 | `apps/web-overlay/src/lib/server/hub-session-check.ts` | 134 |
@@ -3331,6 +3332,7 @@
 | `apps/web-overlay/test/home-batch-undo-integration.test.ts` | 673 |
 | `apps/web-overlay/test/home-batch-undo.test.ts` | 816 |
 | `apps/web-overlay/test/home-card-render-budget.test.ts` | 43 |
+| `apps/web-overlay/test/home-degrade-cache.test.ts` | 45 |
 | `apps/web-overlay/test/home-degraded-banner-guard.test.ts` | 44 |
 | `apps/web-overlay/test/home-directory.test.ts` | 89 |
 | `apps/web-overlay/test/home-discovery-window.test.ts` | 115 |
@@ -4175,7 +4177,7 @@
 | `docs/COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md` | 130 |
 | `docs/CSP-ROLLOUT.md` | 240 |
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |
-| `docs/DEPLOYMENT-RUNBOOK.md` | 157 |
+| `docs/DEPLOYMENT-RUNBOOK.md` | 166 |
 | `docs/DESIGN-SYSTEM.md` | 252 |
 | `docs/DEV-PLAN-2026-10-19-NEXT.md` | 322 |
 | `docs/DOCUMENT-ANCHOR-MIGRATION.md` | 34 |
@@ -4441,7 +4443,7 @@
 | `e2e/helpers.ts` | 694 |
 | `e2e/high-contrast.spec.ts` | 434 |
 | `e2e/home-bottom-occlusion-probe.spec.ts` | 138 |
-| `e2e/home-brand-icons.spec.ts` | 78 |
+| `e2e/home-brand-icons.spec.ts` | 106 |
 | `e2e/home-cat-widget-occlusion.spec.ts` | 210 |
 | `e2e/me-settings-keyboard.spec.ts` | 148 |
 | `e2e/mobile-layout.spec.ts` | 222 |

@@ -27,7 +27,7 @@ describe("normalizeCallbackUrl：登录回跳只允许同源路径", () => {
   it("站外、协议相对、反斜杠与 javascript: 一律回退到用户中心", () => {
     expect(normalizeCallbackUrl("https://evil.example/admin", ORIGIN)).toBe("/me");
     expect(normalizeCallbackUrl("//evil.example/admin", ORIGIN)).toBe("/me");
-    expect(normalizeCallbackUrl("/\\\\evil.example/admin", ORIGIN)).toBe("/me");
+    expect(normalizeCallbackUrl("/\\evil.example/admin", ORIGIN)).toBe("/me");
     expect(normalizeCallbackUrl("javascript:alert(1)", ORIGIN)).toBe("/me");
     expect(normalizeCallbackUrl("data:text/html,<script>alert(1)</script>", ORIGIN)).toBe("/me");
   });

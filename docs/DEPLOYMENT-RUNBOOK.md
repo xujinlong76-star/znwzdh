@@ -99,6 +99,13 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 
 ## 5. 部署后复测清单（逐项打勾，全过才算部署完成）
 
+- [ ] 打包走 `node scripts/deploy-pack.mjs pack`（standalone + `.next/static`
+      + `public` 全量，文件数与源不一致或缺 favicon 等必需文件直接失败；
+      2026-12-16 整树部署漏 public 致 favicon/logo/sw.js 整组 404 事故后固化，
+      禁止再用临时脚本手工拼包）
+- [ ] 部署后 `node scripts/deploy-pack.mjs verify --url https://58q8.com`
+      全过（首页 + `/favicon.ico`、PWA 图标、logo、OG 图、sw.js、manifest
+      全 200；只看首页 200 不算部署完成）
 - [ ] `GET /api/health` 200，`build.sha` == 目标 SHA，`status=ok`
 - [ ] `GET /api/sites` 200（正确出口；旧部署 404 是未部署指纹）
 - [ ] 法律页 `/about`、`/privacy`、`/terms` 均 200（旧部署 404）

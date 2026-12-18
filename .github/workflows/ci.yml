@@ -488,6 +488,29 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
+      - name: 为本次 ISR 预览分配隔离端口
+        id: isr-ports
+        run: |
+          node --input-type=module <<'NODE'
+          import net from 'node:net';
+          import { appendFileSync } from 'node:fs';
+          const reserve = () => new Promise((resolve, reject) => {
+            const server = net.createServer();
+            server.once('error', reject);
+            server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+          });
+          const api = await reserve();
+          const web = await reserve();
+          await Promise.all([api, web].map(({ server }) => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))));
+          // web 侧服务端取数（lib/server/hub.ts hubGet、/api/hub 代理等）读
+          // NAVHUB_API_URL 定位中枢，未设置时默认 http://localhost:8787。
+          // 中枢已挪到隔离端口，这里必须同步导出，否则 build 预渲染与
+          // next start 运行时都去连 8787（残留旧服务或无人应答），
+          // sitemap 只剩静态条目、/site/* 为 0（#772 首跑实测）。
+          appendFileSync(process.env.GITHUB_ENV, 'NAVHUB_ISR_API_PORT=' + api.port + '\nNAVHUB_ISR_WEB_PORT=' + web.port + '\nNAVHUB_API_URL=http://127.0.0.1:' + api.port + '\n');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'api_port=' + api.port + '\nweb_port=' + web.port + '\n');
+          console.log('ISR preview ports: API=' + api.port + ', Web=' + web.port);
+          NODE
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.local/share/pnpm/store
@@ -542,16 +565,16 @@ jobs:
       - name: 启动中枢（后台）
         id: isr-hub
         run: |
-          nohup node apps/api/src/main.ts > /tmp/hub.log 2>&1 &
-          echo $! > /tmp/hub.pid
+          nohup node apps/api/src/main.ts > "$RUNNER_TEMP/hub.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/hub.pid"
         env:
-          PORT: 8787
+          PORT: ${{ steps.isr-ports.outputs.api_port }}
       # 构建期**给** origin：这个 job 测的是产物跑起来的行为，
       # 「无 origin 能否预渲染」由 test-web 里那条 check-isr-routes 负责，两条互补。
       - run: pnpm --filter navsphere build
         id: isr-build
         env:
-          NAVHUB_SITE_URL: http://localhost:3000
+          NAVHUB_SITE_URL: http://localhost:${{ steps.isr-ports.outputs.web_port }}
       # 把构建期烤出的 sitemap/robots 快照连同路由缓存一起删掉，逼第一次请求走
       # 真·运行时渲染（读活着的中枢），而不是吃 300s 的旧快照。
       # 只删 `.body`/`.meta` 这一对文件：`server/app/sitemap.xml/` 是同名的**目录**
@@ -569,9 +592,11 @@ jobs:
       - name: 启动 Web 产物（next start，后台）
         id: isr-web
         working-directory: apps/web
-        run: nohup node node_modules/next/dist/bin/next start -p 3000 > /tmp/web.log 2>&1 &
+        run: |
+          nohup node node_modules/next/dist/bin/next start -p "$NAVHUB_ISR_WEB_PORT" > "$RUNNER_TEMP/web.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/web.pid"
         env:
-          NAVHUB_SITE_URL: http://localhost:3000
+          NAVHUB_SITE_URL: http://localhost:${{ steps.isr-ports.outputs.web_port }}
       - name: ISR 线上抽查
         id: isr-live
         # 就绪判据要盯「中枢喂进来的条目」（/site/{id}），不是任意 <loc>：
@@ -600,39 +625,39 @@ jobs:
         run: |
           ready=0
           for i in $(seq 1 60); do
-            if curl -sf http://localhost:3000/sitemap.xml | grep -q "<loc>http://localhost:3000/site/"; then ready=1; break; fi
+            if curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -q "<loc>http://localhost:$NAVHUB_ISR_WEB_PORT/site/"; then ready=1; break; fi
             sleep 2
           done
-          smcount=$(curl -sf http://localhost:3000/sitemap.xml | grep -c '<loc>' || true)
+          smcount=$(curl -sf http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml | grep -c '<loc>' || true)
           if [ "$ready" != "1" ]; then
             echo "::error::sitemap 120s 内没有 /site/* 条目（中枢失联或 seed 空），当前条目数 ${smcount}"
-            tail -20 /tmp/hub.log /tmp/web.log || true
+            tail -20 $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
           set +e
-          node scripts/check-isr-routes.mjs --live --base=http://localhost:3000 --sample=2 \
+          node scripts/check-isr-routes.mjs --live --base=http://localhost:$NAVHUB_ISR_WEB_PORT --sample=2 \
             --min-checked=10 \
             --rotate="$GITHUB_SHA" \
             --sitemap-min-site=20 --sitemap-min-category=1 --sitemap-min-tag=1 \
             --sitemap-min-collection=1 --sitemap-min-plugin=10 --sitemap-min-directory=1 \
-            --sitemap-min-lastmod-ratio=0.8 > /tmp/isr-live.log 2>&1
+            --sitemap-min-lastmod-ratio=0.8 > $RUNNER_TEMP/isr-live.log 2>&1
           rc=$?
           set -e
-          cat /tmp/isr-live.log
+          cat $RUNNER_TEMP/isr-live.log
           if [ "$rc" != "0" ]; then
             # 无 token 时作业日志接口是 403，跨机器只剩 annotations 可读，而且
             # 消息必须「无条件」发：上一版按 grep 匹配行发，门禁自己抛异常时
             # 一行都不剩，等于白加。这里固定发三条 —— 判据数字 + 输出尾部原文 + 层级归因。
             printf '::error::ISR 门禁 rc=%s，sitemap 条目 %s，红行 %s 条，覆盖行：%s\n' \
-              "$rc" "$smcount" "$(grep -c '^✖' /tmp/isr-live.log || true)" \
-              "$(grep -oE '共 [0-9]+ 页|[0-9]+ 页形态正确|只覆盖到 [0-9]+ 页' /tmp/isr-live.log | tr '\n' '/' | sed 's/::/--/g')"
+              "$rc" "$smcount" "$(grep -c '^✖' $RUNNER_TEMP/isr-live.log || true)" \
+              "$(grep -oE '共 [0-9]+ 页|[0-9]+ 页形态正确|只覆盖到 [0-9]+ 页' $RUNNER_TEMP/isr-live.log | tr '\n' '/' | sed 's/::/--/g')"
             printf '::error::输出尾部：%s\n' \
-              "$(tail -c 600 /tmp/isr-live.log | tr '\n%' '|')"
+              "$(tail -c 600 $RUNNER_TEMP/isr-live.log | tr '\n%' '|')"
             # 再补一条「哪一层红」：收录面族计数原样带出（抽到的页全绿但某族归零，
             # 只看红行数分辨不出来），顺带报契约红灯的条数。
             printf '::error::收录面：%s | 契约红灯 %s 条\n' \
-              "$(grep -o '共 [0-9]* 条：[^；]*' /tmp/isr-live.log | head -1 | sed 's/::/--/g')" \
-              "$(grep -c '技术面契约不达标' /tmp/isr-live.log || true)"
+              "$(grep -o '共 [0-9]* 条：[^；]*' $RUNNER_TEMP/isr-live.log | head -1 | sed 's/::/--/g')" \
+              "$(grep -c '技术面契约不达标' $RUNNER_TEMP/isr-live.log || true)"
             exit "$rc"
           fi
       # sitemap 族下限（与上一步 --live 的 --sitemap-min-* 同值）：link-graph 的
@@ -644,8 +669,8 @@ jobs:
       - name: 站内链接图的 sitemap 族下限
         id: isr-linkgraph
         run: |
-          node scripts/link-graph.mjs --from-sitemap --base=http://localhost:3000 \
-            --max-urls=4000 --no-probe --out=/tmp/link-graph.json \
+          node scripts/link-graph.mjs --from-sitemap --base=http://localhost:$NAVHUB_ISR_WEB_PORT \
+            --max-urls=4000 --no-probe --out=$RUNNER_TEMP/link-graph.json \
             --sitemap-min-site=20 --sitemap-min-category=1 --sitemap-min-tag=1 \
             --sitemap-min-collection=1 --sitemap-min-plugin=10 --sitemap-min-directory=1
       - name: 语料基线是否过期（只提示，不阻断）
@@ -659,12 +684,12 @@ jobs:
         # 「只在 --only=site-detail,category 上比」。
         run: |
           set +e
-          node scripts/capture-isr-corpus.mjs --base=http://localhost:3000 --check > /tmp/corpus-check.log 2>&1
+          node scripts/capture-isr-corpus.mjs --base=http://localhost:$NAVHUB_ISR_WEB_PORT --check > $RUNNER_TEMP/corpus-check.log 2>&1
           rc=$?
           set -e
-          cat /tmp/corpus-check.log
+          cat $RUNNER_TEMP/corpus-check.log
           if [ "$rc" != "0" ]; then
-            fams=$(grep -oE '^✖ [a-z-]+' /tmp/corpus-check.log | awk '{print $2}' | tr '\n' ',')
+            fams=$(grep -oE '^✖ [a-z-]+' $RUNNER_TEMP/corpus-check.log | awk '{print $2}' | tr '\n' ',')
             printf '::warning::ISR 契约语料可能已过期（rc=%s，族=%s）—— 变异自证正拿旧形状当基准；对着跑起来的站点执行 `node scripts/capture-isr-corpus.mjs --base=<origin>`，把 scripts/fixtures/isr-live-corpus/*.html 一起提交\n' \
               "$rc" "${fams%,}"
           fi
@@ -679,11 +704,11 @@ jobs:
         # 就进环境（见上面「生成一次性密钥」）。上一版在这里重启 web，用
         # `pgrep -f "next/dist/bin/next start"` 找旧进程 —— Next 会把 process.title 改成
         # `next-server (v16.x)`，argv 区被覆盖，pgrep 一个都匹配不到，于是旧进程继续占着
-        # 3000 端口、新进程 EADDRINUSE 立刻退出，阶段 3 抽到的 20 页全是「不带凭据的 web
+        # $NAVHUB_ISR_WEB_PORT 端口、新进程 EADDRINUSE 立刻退出，阶段 3 抽到的 20 页全是「不带凭据的 web
         # 打穿 40/min 额度」的降级壳 —— 看着像产品红灯，其实是脚手架红灯。
         #
         # 顺序：
-        #  1) 杀掉中枢（先按启动时记下的 PID，再按 argv 兜底），并确认 8787 真的
+        #  1) 杀掉中枢（先按启动时记下的 PID，再按 argv 兜底），并确认 $NAVHUB_ISR_API_PORT 真的
         #     没人应答 —— 旧进程没死就硬失败，不带着它往下跑；
         #  2) 起小额度中枢并等 /api/health 就绪（凭据从 $GITHUB_ENV 继承，与 web
         #     启动时读到的是同一个值，这正是不用重启 web 的原因）；
@@ -714,48 +739,48 @@ jobs:
             printf '::error::NAVHUB_INTERNAL_TOKEN 没进环境：web 与中枢都拿不到凭据，豁免无法验证（拒绝静默通过）\n'
             exit 1
           fi
-          hub_pid=$(cat /tmp/hub.pid 2>/dev/null || true)
+          hub_pid=$(cat $RUNNER_TEMP/hub.pid 2>/dev/null || true)
           if [ -n "${hub_pid:-}" ]; then kill "$hub_pid" 2>/dev/null || true; fi
-          pgrep -f "apps/api/src/main.ts" 2>/dev/null | xargs -r kill 2>/dev/null || true
           gone=0
           for i in $(seq 1 20); do
-            if ! curl -s -o /dev/null --max-time 2 http://127.0.0.1:8787/api/health; then gone=1; break; fi
+            if ! curl -s -o /dev/null --max-time 2 http://127.0.0.1:$NAVHUB_ISR_API_PORT/api/health; then gone=1; break; fi
             sleep 1
           done
           # SIGTERM 走的是优雅停机：`runner.drain(30_000)` 先等 in-flight 任务跑完，
           # 这期间 HTTP 服务仍在 listen —— 20s 等待会输给 30s drain（2026-10-23 run
-          # 39927865859 实测：20s 后 pid 仍在、8787 仍应答）。CI 用一次性库，不需要
+          # 39927865859 实测：20s 后 pid 仍在、$NAVHUB_ISR_API_PORT 仍应答）。CI 用一次性库，不需要
           # 等业务收尾，直接 SIGKILL 让端口让开；再等 10s 仍不退出才红。
           if [ "$gone" != "1" ]; then
             if [ -n "${hub_pid:-}" ]; then kill -9 "$hub_pid" 2>/dev/null || true; fi
-            pgrep -f "apps/api/src/main.ts" 2>/dev/null | xargs -r kill -9 2>/dev/null || true
             for i in $(seq 1 10); do
-              if ! curl -s -o /dev/null --max-time 2 http://127.0.0.1:8787/api/health; then gone=1; break; fi
+              if ! curl -s -o /dev/null --max-time 2 http://127.0.0.1:$NAVHUB_ISR_API_PORT/api/health; then gone=1; break; fi
               sleep 1
             done
           fi
           if [ "$gone" != "1" ]; then
-            printf '::error::旧中枢 SIGKILL 后 10s 还在应答 8787（pid=%s）—— 小额度中枢起不来，检查没跑成，不是豁免失效\n' "$(port_owner 8787)"
+            printf '::error::旧中枢 SIGKILL 后 10s 还在应答 $NAVHUB_ISR_API_PORT（pid=%s）—— 小额度中枢起不来，检查没跑成，不是豁免失效\n' "$(port_owner $NAVHUB_ISR_API_PORT)"
             exit 1
           fi
+          # 原进程已确认退出，避免结束阶段误读旧 PID 或 PID 重用。
+          rm -f "$RUNNER_TEMP/hub.pid"
           # 中枢：公开额度 40/min（阶段 1 打 60 次必然被穿），凭据与 web 侧同源
-          PORT=8787 NAVHUB_RATE_LIMIT_MAX=40 nohup node apps/api/src/main.ts > /tmp/hub-limited.log 2>&1 &
-          echo $! > /tmp/hub-limited.pid
+          PORT="$NAVHUB_ISR_API_PORT" NAVHUB_RATE_LIMIT_MAX=40 nohup node apps/api/src/main.ts > $RUNNER_TEMP/hub-limited.log 2>&1 &
+          echo $! > "$RUNNER_TEMP/hub-limited.pid"
           hub=0
           for i in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:8787/api/health > /dev/null; then hub=1; break; fi
+            if curl -sf http://127.0.0.1:$NAVHUB_ISR_API_PORT/api/health > /dev/null; then hub=1; break; fi
             sleep 1
           done
           if [ "$hub" != "1" ]; then
-            printf '::error::小额度中枢 60s 内没通过 /api/health（8787 现在归 pid=%s）—— 检查没跑成，不是豁免失效\n' "$(port_owner 8787)"
-            tail -20 /tmp/hub-limited.log || true
+            printf '::error::小额度中枢 60s 内没通过 /api/health（$NAVHUB_ISR_API_PORT 现在归 pid=%s）—— 检查没跑成，不是豁免失效\n' "$(port_owner $NAVHUB_ISR_API_PORT)"
+            tail -20 $RUNNER_TEMP/hub-limited.log || true
             exit 1
           fi
           # 预热（额度未抽干）： sitemap 现渲染 + 头部那一页现渲染，最多三次
           warm=0
           for i in $(seq 1 3); do
             purge_caches
-            sm=$(curl -sf --max-time 30 http://localhost:3000/sitemap.xml || true)
+            sm=$(curl -sf --max-time 30 http://localhost:$NAVHUB_ISR_WEB_PORT/sitemap.xml || true)
             # 每条赋值管道都带 || true：runner 默认可能是 -e（甚至 -eo pipefail），
             # grep 没匹配到会让整条赋值返回非 0，把「渲染链没跑通」误炸成步骤退出码 1
             head_url=$(printf '%s\n' "$sm" | grep -oE '<loc>[^<]*/site/[^<]*' | head -1 | sed 's|<loc>||' || true)
@@ -769,38 +794,38 @@ jobs:
           if [ "$warm" != "1" ]; then
             printf '::error::预检失败：公开额度还没抽干，三次都现渲染不出一页正文（sitemap %s 字节、/site/* 条目 %s 条）—— web→中枢的渲染链本身没跑通（连接池/中枢没就绪），与豁免无关\n' \
               "${#sm}" "$(printf '%s\n' "$sm" | grep -cE '<loc>[^<]*/site/[^<]*' || true)"
-            printf '::error::3000=%s 8787=%s | 中枢日志尾部：%s\n' \
-              "$(port_owner 3000)" "$(port_owner 8787)" "$(tail -c 400 /tmp/hub-limited.log | tr '\n%' '|')"
-            tail -20 /tmp/hub-limited.log /tmp/web.log || true
+            printf '::error::$NAVHUB_ISR_WEB_PORT=%s $NAVHUB_ISR_API_PORT=%s | 中枢日志尾部：%s\n' \
+              "$(port_owner $NAVHUB_ISR_WEB_PORT)" "$(port_owner $NAVHUB_ISR_API_PORT)" "$(tail -c 400 $RUNNER_TEMP/hub-limited.log | tr '\n%' '|')"
+            tail -20 $RUNNER_TEMP/hub-limited.log $RUNNER_TEMP/web.log || true
             exit 1
           fi
           # 抽干公开额度（40/min 打 45 次）：此后任何没吃到豁免的 SSR 取数都会变成壳
           for i in $(seq 1 45); do
-            curl -s -o /dev/null --max-time 5 "http://127.0.0.1:8787/api/sites?page=1&pageSize=1" || true
+            curl -s -o /dev/null --max-time 5 "http://127.0.0.1:$NAVHUB_ISR_API_PORT/api/sites?page=1&pageSize=1" || true
           done
           # 判别性预检用尾部那一页：头部那页刚被预热渲染成正文，读它是吃缓存
           body=$(curl -s --max-time 30 "$tail_url" || true)
           if is_shell "$body"; then
-            printf '::error::预检失败：公开额度（40/min）抽干后 web 现渲染的 %s 是降级壳（正文 %s 字节）—— web 侧没吃到豁免。本步骤不重启 web，凭据来自「生成一次性密钥」；先确认 3000 上的 next-server（pid=%s）启动时环境里有 NAVHUB_INTERNAL_TOKEN，再怀疑渲染代码\n' \
-              "$tail_url" "${#body}" "$(port_owner 3000)"
-            printf '::error::中枢日志尾部：%s\n' "$(tail -c 400 /tmp/hub-limited.log | tr '\n%' '|')"
+            printf '::error::预检失败：公开额度（40/min）抽干后 web 现渲染的 %s 是降级壳（正文 %s 字节）—— web 侧没吃到豁免。本步骤不重启 web，凭据来自「生成一次性密钥」；先确认 $NAVHUB_ISR_WEB_PORT 上的 next-server（pid=%s）启动时环境里有 NAVHUB_INTERNAL_TOKEN，再怀疑渲染代码\n' \
+              "$tail_url" "${#body}" "$(port_owner $NAVHUB_ISR_WEB_PORT)"
+            printf '::error::中枢日志尾部：%s\n' "$(tail -c 400 $RUNNER_TEMP/hub-limited.log | tr '\n%' '|')"
             exit 1
           fi
           set +e
           node scripts/check-rate-limit-exemption.mjs \
-            --api-base=http://127.0.0.1:8787 --web-base=http://localhost:3000 \
-            --public-hammer=60 --pages=20 --min-miss=8 > /tmp/rate-limit.log 2>&1
+            --api-base=http://127.0.0.1:$NAVHUB_ISR_API_PORT --web-base=http://localhost:$NAVHUB_ISR_WEB_PORT \
+            --public-hammer=60 --pages=20 --min-miss=8 > $RUNNER_TEMP/rate-limit.log 2>&1
           rc=$?
           set -e
-          cat /tmp/rate-limit.log
+          cat $RUNNER_TEMP/rate-limit.log
           if [ "$rc" != "0" ]; then
             # 失败时无条件发三条：上一版按 grep 匹配行发，脚本自身抛异常时一行都不剩。
             # 只报凭据长度，日志里拿不到值。
             printf '::error::限流豁免检查 rc=%s（1=某阶段不成立，2=缺 NAVHUB_INTERNAL_TOKEN），额度=40/min，凭据长度=%s\n' \
               "$rc" "${#NAVHUB_INTERNAL_TOKEN}"
             printf '::error::阶段计数：%s\n' \
-              "$(grep -oE '阶段 [0-9][^—]*' /tmp/rate-limit.log | head -4 | tr '\n%' '|')"
-            printf '::error::输出尾部：%s\n' "$(tail -c 700 /tmp/rate-limit.log | tr '\n%' '|')"
+              "$(grep -oE '阶段 [0-9][^—]*' $RUNNER_TEMP/rate-limit.log | head -4 | tr '\n%' '|')"
+            printf '::error::输出尾部：%s\n' "$(tail -c 700 $RUNNER_TEMP/rate-limit.log | tr '\n%' '|')"
             exit "$rc"
           fi
           # 绿灯也要能被外部读到：本机没有 gh、也没有 token，作业日志接口是 403，
@@ -808,13 +833,34 @@ jobs:
           # 之间就只能靠人信一次 —— 而这条检查的全部意义恰恰是「不靠信」。
           printf '::notice::限流豁免四阶段成立（额度=40/min，凭据长度=%s）：%s\n' \
             "${#NAVHUB_INTERNAL_TOKEN}" \
-            "$(grep -oE '阶段 [0-9][^—]*' /tmp/rate-limit.log | head -4 | tr '\n%' '|')"
+            "$(grep -oE '阶段 [0-9][^—]*' $RUNNER_TEMP/rate-limit.log | head -4 | tr '\n%' '|')"
       - name: 失败时留下预览站日志
         if: ${{ failure() }}
         run: |
-          for f in /tmp/hub.log /tmp/web.log /tmp/hub-limited.log; do
+          for f in $RUNNER_TEMP/hub.log $RUNNER_TEMP/web.log $RUNNER_TEMP/hub-limited.log; do
             echo "===== $f"
             tail -80 "$f" 2>/dev/null || echo "（没有这一份日志）"
+          done
+      - name: 清理本次 ISR 预览服务
+        if: ${{ always() }}
+        run: |
+          for pid_file in "$RUNNER_TEMP/hub.pid" "$RUNNER_TEMP/hub-limited.pid" "$RUNNER_TEMP/web.pid"; do
+            [ -f "$pid_file" ] || continue
+            pid="$(cat "$pid_file" 2>/dev/null || true)"
+            case "$pid" in ''|*[!0-9]*) continue ;; esac
+            [ -d "/proc/$pid" ] || continue
+            process_cwd="$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)"
+            case "$process_cwd" in
+              "$GITHUB_WORKSPACE"|"$GITHUB_WORKSPACE"/*)
+                kill "$pid" 2>/dev/null || true
+                for _ in $(seq 1 5); do
+                  [ -d "/proc/$pid" ] || break
+                  sleep 1
+                done
+                [ ! -d "/proc/$pid" ] || kill -9 "$pid" 2>/dev/null || true
+                ;;
+              *) echo "跳过非本工作区进程 PID=$pid" ;;
+            esac
           done
       # 撤防账：这个作业的判定全挂在一次性预览站上（装依赖 → vendor → 迁移 → 种子 →
       # 建产物 → next start），任何一环红都会把后面的判定整步 skipped，而 skipped 不判红

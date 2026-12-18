@@ -78,6 +78,9 @@ export const JobPayloadSchemas = {
     .object({
       mode: z.enum(["cleanup", "rollup"]).optional(),
       apply: z.boolean().optional(),
+      // 灰度范围：与 apps/api/src/jobs.ts 的 DataRetentionPayload.applyScope 同口径。
+      // 缺省 = 全预演；telemetry = 仅副作用真删（主阶段仍 dry-run）；all = 显式全量。
+      applyScope: z.enum(["telemetry", "all"]).optional(),
       maxDays: z.number().int().min(1).max(3650).optional(),
       maxGroups: z.number().int().min(1).max(1_000_000).optional(),
       maxScan: z.number().int().min(1).max(10_000_000).optional(),

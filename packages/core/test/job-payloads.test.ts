@@ -129,6 +129,31 @@ describe("validateJobPayload", () => {
     expect(validateJobPayload("data_retention", { maxScan: 10_000_001 }).ok).toBe(false);
   });
 
+  it("data_retention：applyScope 枚举与 jobs.ts 同口径（telemetry / all）", () => {
+    // 调度默认 payload 携带 applyScope:"telemetry"（apps/api/src/jobs.ts:250），
+    // 手动入队走本 schema，缺该字段会被 .strict() 拒掉。
+    expect(
+      validateJobPayload("data_retention", {
+        mode: "rollup",
+        apply: false,
+        applyScope: "telemetry",
+        maxDays: 30,
+        telemetryDays: 90,
+      }),
+    ).toEqual({
+      ok: true,
+      payload: {
+        mode: "rollup",
+        apply: false,
+        applyScope: "telemetry",
+        maxDays: 30,
+        telemetryDays: 90,
+      },
+    });
+    expect(validateJobPayload("data_retention", { applyScope: "all" }).ok).toBe(true);
+    expect(validateJobPayload("data_retention", { applyScope: "everything" }).ok).toBe(false);
+  });
+
   it("backup_restore：stagingPath 必填且有长度上限", () => {
     expect(validateJobPayload("backup_restore", { stagingPath: "/tmp/x" })).toEqual({
       ok: true,

@@ -53,6 +53,31 @@ export const FAVORITE_TOP_PREFETCH_N = 3
 export const NEXT_VIDEO_PROGRESS_HIGH = 0.75
 /** 悬停 / 轨迹指向站内卡片后，等这么久才预取（防扫过即烧流量）。 */
 export const HOVER_PREFETCH_DELAY_MS = 150
+/** 指针预测每轮最多实际消费 12 个外站或站内候选。 */
+export const MAX_POINTER_PREFETCH_TARGETS = 12
+
+/**
+ * 只收集实际要检查的候选。保留原来的标记优先、文档顺序与元素去重，
+ * 满额时不再遍历剩余 NodeList，也不执行普通外链的第二次 DOM 查询。
+ */
+export function takePointerPrefetchTargets<T>(
+  marked: ArrayLike<T>,
+  getFallback: () => ArrayLike<T>,
+): T[] {
+  const targets: T[] = []
+  const seen = new Set<T>()
+  const append = (links: ArrayLike<T>) => {
+    for (let i = 0; i < links.length && targets.length < MAX_POINTER_PREFETCH_TARGETS; i++) {
+      const link = links[i]
+      if (link === undefined || seen.has(link)) continue
+      seen.add(link)
+      targets.push(link)
+    }
+  }
+  append(marked)
+  if (targets.length < MAX_POINTER_PREFETCH_TARGETS) append(getFallback())
+  return targets
+}
 /** 无 requestIdleCallback 时的空闲预取兜底延迟。 */
 export const IDLE_PREFETCH_FALLBACK_MS = 1500
 
@@ -268,6 +293,11 @@ interface RoutePrefetchSession {
   /** 已预取的路由（归一化后），内存 Set，不持久化。 */
   claimed: Set<string>
   maxPrefetches: number
+}
+
+/** 指针移动的扫描前置门：预算已满时不再查找候选 DOM 节点。 */
+export function hasRoutePrefetchBudget(session: RoutePrefetchSession): boolean {
+  return session.claimed.size < session.maxPrefetches
 }
 
 /**

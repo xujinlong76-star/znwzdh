@@ -216,7 +216,33 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
       {scenes.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center">
           <p className="text-base font-medium text-foreground">场景包还没准备好</p>
-          <p className="mt-1 text-sm text-muted-foreground">站内清单是空的，晚点刷新再看看，或者先回首页用 AI 找站。</p>
+          <p className="mt-1 text-sm text-muted-foreground">站内清单是空的，晚点刷新再看看，或者先从下面几个入口找网站。</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <Link
+              href="/"
+              className="inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              回首页找站
+            </Link>
+            <Link
+              href="/category"
+              className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+            >
+              按分类逛
+            </Link>
+            <Link
+              href="/similar"
+              className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+            >
+              找平替
+            </Link>
+            <Link
+              href="/sites"
+              className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+            >
+              全部网站
+            </Link>
+          </div>
         </div>
       ) : visible.length > 0 ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -2076,7 +2076,7 @@
 | `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 337 |
 | `apps/web-overlay/src/app/scenes/error.tsx` | 18 |
 | `apps/web-overlay/src/app/scenes/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/scenes/page.tsx` | 126 |
+| `apps/web-overlay/src/app/scenes/page.tsx` | 146 |
 | `apps/web-overlay/src/app/search/error.tsx` | 17 |
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 177 |
@@ -2358,7 +2358,7 @@
 | `apps/web-overlay/src/components/scenes/scene-outbound-tracker.tsx` | 34 |
 | `apps/web-overlay/src/components/scenes/scene-progress.tsx` | 92 |
 | `apps/web-overlay/src/components/scenes/scene-visual.tsx` | 58 |
-| `apps/web-overlay/src/components/scenes/scenes-explorer.tsx` | 343 |
+| `apps/web-overlay/src/components/scenes/scenes-explorer.tsx` | 369 |
 | `apps/web-overlay/src/components/search-bar.tsx` | 586 |
 | `apps/web-overlay/src/components/search-facet-bar.tsx` | 180 |
 | `apps/web-overlay/src/components/search-palette-lazy.tsx` | 66 |
@@ -3585,7 +3585,7 @@
 | `apps/web-overlay/test/scene-switch-guard.test.ts` | 606 |
 | `apps/web-overlay/test/scene-switch-ux.test.ts` | 194 |
 | `apps/web-overlay/test/scenes-detail-page.test.ts` | 232 |
-| `apps/web-overlay/test/scenes-explorer-helpers.test.ts` | 122 |
+| `apps/web-overlay/test/scenes-explorer-helpers.test.ts` | 144 |
 | `apps/web-overlay/test/scenes-normalize.test.ts` | 43 |
 | `apps/web-overlay/test/search-ai-mode.test.ts` | 105 |
 | `apps/web-overlay/test/search-category-scope.test.ts` | 327 |

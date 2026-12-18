@@ -36,6 +36,8 @@ beforeAll(async () => {
     corsOrigins: ["*"],
     auth: { enabled: false },
   });
+  // 让巡检金丝雀不依赖 CI runner 的合成 DNS；待测目标仍是 127.0.0.1，必须被 SSRF guard 拒绝。
+  config.fetch.dnsResolver = { lookup: async () => [{ address: "8.8.8.8" }] };
   ctx = await createContext(config);
   app = await buildServer(ctx);
 });
@@ -160,7 +162,7 @@ describe("health_check 的停手边界", () => {
     await drainClaimable();
     await ctx.repo.createCategory({ id: "hc-cat", title: "巡检类目" });
 
-    // 不可达地址：抓取必失败但很快返回，靠站点数量而不是单次耗时铺开时间窗
+    // 使用本地回环目标，确保探测被 SSRF guard 在连接前拒绝，不依赖外网。
     for (let i = 0; i < 40; i++) {
       await ctx.repo.createSite({
         url: "http://127.0.0.1:9/abort-" + i,
@@ -171,26 +173,38 @@ describe("health_check 的停手边界", () => {
 
     const jobId = await ctx.repo.enqueueJob("health_check", { limit: 40 });
 
-    // 预算给足：deadlineAt 远在未来，不可能成为停手原因
+    // 预算给足，单站窗口保证首站完成后仍有 39 个站点等待。
     const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 600_000 } });
+    const previousPool = process.env.NAVHUB_HEALTH_POOL;
+    process.env.NAVHUB_HEALTH_POOL = "1";
     const running = runner.tick();
 
-    // 与 reindex 不同，这里可以用 setTimeout 轮询：guardedFetch 走真实网络 I/O，
-    // 每两次抓取之间都有宏任务让出，轮询不会被整个 handler 挤到后面。
     const deadline = Date.now() + 30_000;
     let aborted = false;
-    while (Date.now() < deadline) {
-      const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
-      if (String(row?.status ?? "") === "running") {
-        aborted = requestJobAbort(jobId, "cancelled");
-        break;
+    try {
+      while (Date.now() < deadline) {
+        const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
+        const checkedRows = await ctx.repo.raw(
+          "SELECT COUNT(*) AS n FROM sites WHERE category_id = ? AND last_checked_at IS NOT NULL",
+          ["hc-cat"],
+        );
+        // 同时确认任务运行体已登记且至少一站已写回，避免只测到“开始前取消”。
+        if (
+          String(row?.status ?? "") === "running" &&
+          isJobInFlight(jobId) &&
+          Number(checkedRows[0]?.n ?? 0) > 0
+        ) {
+          aborted = requestJobAbort(jobId, "cancelled");
+          if (aborted) break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1));
       }
-      await new Promise((resolve) => setTimeout(resolve, 1));
+      expect(aborted).toBe(true);
+      await running;
+    } finally {
+      if (previousPool === undefined) delete process.env.NAVHUB_HEALTH_POOL;
+      else process.env.NAVHUB_HEALTH_POOL = previousPool;
     }
-    // 确实命中了本进程的执行体，否则测的是「没人理它」
-    expect(aborted).toBe(true);
-
-    await running;
 
     /**
      * 核心断言：整轮不标失败。

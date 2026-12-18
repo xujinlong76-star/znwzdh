@@ -12,6 +12,7 @@
 
 import { randomBytes } from "node:crypto";
 import type { McpHostConfig } from "@navhub/core";
+import type { DnsResolverLike } from "@navhub/ai";
 
 export type NavHubMode = "lite" | "standard";
 
@@ -129,6 +130,8 @@ export interface AppConfig {
     maxRedirects: number;
     allowPrivateNetworks: boolean;
     userAgent: string;
+    /** 测试/进程内注入的 DNS 解析器；未配置时由 guardedFetch 使用默认安全解析器。 */
+    dnsResolver?: DnsResolverLike;
   };
   corsOrigins: string[];
   /**

@@ -125,6 +125,26 @@ export default async function VideosPage() {
   const { initialNavigationData, siteData } = await getData()
   const origin = configuredSiteOrigin()
 
+  // ItemList JSON-LD（2026-12-18，#844 SEO 切片）：索引页此前无任何
+  // 结构化数据，视频详情的发现链在总览层断一截。只列首屏可见集
+  // （initialNavigationData，每组前 10）展平去重后的条目，helper 内
+  // 再按详情页 robots 口径过滤 indexable=false/broken/disabled 并截 50。
+  // origin 只认 configuredSiteOrigin()（NAVHUB_SITE_URL 口径），禁用
+  // 读 headers 的 siteOrigin 防静态路由变动态；origin 缺失或可见集
+  // 为空不输出，绝不落 helper 的假域默认值。
+  const origin = configuredSiteOrigin()
+  const seenVideoIds = new Set<string>()
+  const visibleVideos = initialNavigationData.navigationItems
+    .flatMap(category => [
+      ...(category.items || []),
+      ...(category.subCategories || []).flatMap(sub => sub.items || []),
+    ])
+    .filter(item => {
+      if (!item.id || seenVideoIds.has(item.id)) return false
+      seenVideoIds.add(item.id)
+      return true
+    })
+
   return (
     <>
       {origin ? (

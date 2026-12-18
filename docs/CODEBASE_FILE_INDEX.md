@@ -2663,7 +2663,7 @@
 | `apps/web-overlay/src/lib/csp-script-hashes.ts` | 39 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
-| `apps/web-overlay/src/lib/data-loader.ts` | 313 |
+| `apps/web-overlay/src/lib/data-loader.ts` | 318 |
 | `apps/web-overlay/src/lib/data-management.ts` | 187 |
 | `apps/web-overlay/src/lib/date-format.ts` | 58 |
 | `apps/web-overlay/src/lib/daypart.ts` | 90 |

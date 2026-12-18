@@ -152,6 +152,8 @@ export interface VideoConfigRaw {
   seoTitle?: string
   seoDescription?: string
   seoKeywords?: string[]
+  // 缺省语义：undefined = 可索引，消费方一律写 `indexable !== false`；
+  // data-loader 只透传显式 false（省略 true/undefined 省首屏 payload）。
   indexable?: boolean
   lastIndexedAt?: number
   subCategoryId?: string
@@ -323,6 +325,8 @@ export interface VideoConfig {
   seoTitle?: string
   seoDescription?: string
   seoKeywords?: string[]
+  // 缺省语义：undefined = 可索引，消费方一律写 `indexable !== false`；
+  // data-loader 只透传显式 false（省略 true/undefined 省首屏 payload）。
   indexable?: boolean
   lastIndexedAt?: number
   subCategoryId?: string

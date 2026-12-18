@@ -1,4 +1,5 @@
 import { fetchWithTimeout, readJsonLimited } from '@/lib/outbound-fetch'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin-guard'
 import { readServerSession } from '@/lib/auth-server-session'
@@ -23,11 +24,7 @@ const GITHUB_REPO = process.env.GITHUB_REPO!
 const GITHUB_PAT = process.env.GITHUB_PAT!
 
 /** NavHub 中枢地址（投稿回退通道用） */
-const HUB_BASE = (
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-    'http://localhost:8787'
-).replace(/\/$/, '')
+const HUB_BASE = hubBaseUrl()
 
 /**
  * 服务端调用中枢管理/读取接口的委托凭据：

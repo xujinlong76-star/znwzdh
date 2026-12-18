@@ -231,7 +231,7 @@
 | `apps/api/src/routes/ai-config.ts` | 958 |
 | `apps/api/src/routes/ai-find.ts` | 230 |
 | `apps/api/src/routes/aliases.ts` | 33 |
-| `apps/api/src/routes/archive.ts` | 405 |
+| `apps/api/src/routes/archive.ts` | 417 |
 | `apps/api/src/routes/ask.ts` | 501 |
 | `apps/api/src/routes/assets.ts` | 465 |
 | `apps/api/src/routes/audit.ts` | 100 |
@@ -631,7 +631,7 @@
 | `apps/api/test/recipes-validation.test.ts` | 191 |
 | `apps/api/test/request-id-correlation.test.ts` | 95 |
 | `apps/api/test/rescan-1212-plugin-assets.test.ts` | 75 |
-| `apps/api/test/response-cache-headers.test.ts` | 261 |
+| `apps/api/test/response-cache-headers.test.ts` | 383 |
 | `apps/api/test/response-contracts.test.ts` | 1510 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
 | `apps/api/test/route-policy.test.ts` | 523 |

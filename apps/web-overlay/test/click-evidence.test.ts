@@ -468,7 +468,7 @@ describe("点击来源面 source（战略轮次20平替归因）", () => {
     expect(buildClickEventBody("s1", { source: "detail_alt_answer" }).source).toBe("detail_alt_answer");
     expect(buildClickEventBody("s1", { source: "detail_main" }).source).toBe("detail_main");
     expect(buildClickEventBody("s1", { source: "detail_alt_list" }).source).toBe("detail_alt_list");
-    expect(buildClickEventBody("s1", { source: "evil" }).source).toBeUndefined();
+    expect(buildClickEventBody("s1", { source: "evil" as never }).source).toBeUndefined();
     expect(buildClickEventBody("s1", {}).source).toBeUndefined();
   });
 });

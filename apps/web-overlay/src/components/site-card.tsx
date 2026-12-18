@@ -70,7 +70,7 @@ const ICON_WRAP: Record<SiteCardVariant, string> = {
 }
 
 const TITLE: Record<SiteCardVariant, string> = {
-  grid: 'block text-sm font-semibold leading-tight tracking-tight text-foreground group-hover:text-link transition-colors truncate pr-8',
+  grid: 'block text-sm font-semibold leading-tight tracking-tight text-foreground group-hover:text-link transition-colors truncate pr-8 @max-[260px]:pr-0 @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2',
   row: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
   compact: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
 }
@@ -81,7 +81,7 @@ const TITLE: Record<SiteCardVariant, string> = {
  * 站内详情目的地，hover 用 primary + 下划线把它和「整卡外站」区分开。
  */
 const TITLE_INNER_LINK =
-  'block min-h-6 py-0.5 text-sm font-semibold leading-tight tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
+  'block min-h-6 py-0.5 text-sm font-semibold leading-tight tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4 @max-[260px]:pr-0 @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2'
 
 const DESC: Record<SiteCardVariant, string> = {
   // nav-site-desc：展示分层字段钩子（E2E 按它数简介；display-mode.css 按
@@ -276,8 +276,8 @@ export function SiteCard({
       <div className="flex items-start gap-2.5">
         {iconNode}
         {/* 操作簇 absolute 浮右上角：有 actions 时文本列预留右内边距，
-            标题/描述不钻到外链/星标图标底下（2026-12-12 手机端 /hot 实测遮挡） */}
-        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24' : undefined)}>
+            仅宽卡预留；窄容器将操作簇排成独立一行，避免标题被挤到只剩几个字。 */}
+        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
           {titleRow}
           {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
           {meta ? (
@@ -311,8 +311,9 @@ export function SiteCard({
         ) : null}
         {actions ? (
           <div
+            data-site-card-action-rail=""
             className={cn(
-              'absolute top-2 right-2 flex items-center gap-1 transition-opacity',
+              'absolute top-2 right-2 flex items-center gap-1 transition-opacity @max-[260px]:relative @max-[260px]:top-auto @max-[260px]:right-auto @max-[260px]:order-first @max-[260px]:self-end @max-[260px]:mb-1 @max-[260px]:opacity-100 @max-[260px]:pointer-events-auto',
               actionsAlwaysVisible
                 ? 'opacity-100'
                 : // 触屏（pointer: coarse）没有 hover：只靠 sm:group-hover 会让收藏/置顶

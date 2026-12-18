@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
   marketplaceInstallDetail,
@@ -107,4 +107,11 @@ it('opts only the market client into the card list and keeps detail abortable wi
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+// Drop cross-module mocks and their cached imports after this suite.
+afterAll(() => {
+  vi.doUnmock('@/lib/identity')
+  vi.doUnmock('@/lib/navhub-api/core')
+  vi.resetModules()
 })

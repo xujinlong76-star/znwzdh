@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MarketplaceInstallDialog } from '../src/components/plugins/marketplace-install-dialog'
 
 const { fetchPluginDetail, installUI } = vi.hoisted(() => ({
@@ -85,4 +85,14 @@ describe('marketplace lazy install detail', () => {
     await act(async () => resolve({ plugin: full }))
     expect(installUI).not.toHaveBeenCalled()
   })
+})
+
+// Drop cross-module mocks and their cached imports after this suite.
+afterAll(() => {
+  vi.doUnmock('@/lib/navhub-api/plugins')
+  vi.doUnmock('@/components/ui/button')
+  vi.doUnmock('@/components/ui/dialog')
+  vi.doUnmock('@/components/ui/accessible-dialog')
+  vi.doUnmock('../src/components/plugins/plugin-install-modal')
+  vi.resetModules()
 })

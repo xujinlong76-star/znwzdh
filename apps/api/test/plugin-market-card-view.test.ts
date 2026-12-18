@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { pluginRoutesPart1 } from "../src/routes/plugins/p1-market-browse.ts";
 
 vi.mock("../src/seed-plugins.ts", () => ({ seedPluginDefs: [] }));
@@ -61,4 +61,17 @@ describe("marketplace card list view", () => {
     });
     expect(repo.listPlugins).toHaveBeenLastCalledWith(expect.objectContaining({ status: "published", limit: 24 }));
   });
+});
+
+// Drop cross-module mocks and their cached imports after this suite.
+afterAll(() => {
+  vi.doUnmock("../src/seed-plugins.ts");
+  vi.doUnmock("../src/plugins-search.ts");
+  vi.doUnmock("../src/routes/plugins/plugin-job-status.ts");
+  vi.doUnmock("../src/jobs/tasks/plugin-seed-sync.task.ts");
+  vi.doUnmock("@navhub/core");
+  vi.doUnmock("@navhub/store");
+  vi.doUnmock("../src/routes/plugin-presentation.ts");
+  vi.doUnmock("../src/routes/shared.ts");
+  vi.resetModules();
 });

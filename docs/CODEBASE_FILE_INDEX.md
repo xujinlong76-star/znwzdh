@@ -2758,7 +2758,7 @@
 | `apps/web-overlay/src/lib/navhub-api/health.ts` | 395 |
 | `apps/web-overlay/src/lib/navhub-api/history.ts` | 218 |
 | `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 922 |
-| `apps/web-overlay/src/lib/navhub-api/search.ts` | 393 |
+| `apps/web-overlay/src/lib/navhub-api/search.ts` | 387 |
 | `apps/web-overlay/src/lib/navhub-api/similar.ts` | 242 |
 | `apps/web-overlay/src/lib/navhub-api/types.ts` | 290 |
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |

@@ -135,6 +135,15 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
   恒 MISS）——这是安全口径的必然结果，不要用
   `proxy_ignore_headers Cache-Control` 强开缓存；要缓存 HTML
   必须先把 CSP 改到哈希档并经安全复核。
+- **2026-12-18 实测纠正**：现网曾出现 `Cache-Control: private,
+  no-store` 与 `X-Cache: HIT` 并存，证明生产 nginx 强开了 HTML
+  缓存（忽略上游 Cache-Control），降级兜底页因此被持续命中。
+  处置口径：HTML location 删除 `proxy_ignore_headers
+  Cache-Control`（或加 `proxy_no_cache`/`proxy_cache_bypass`
+  对 no-store 上游），改后 `nginx -t` + reload，验收
+  `curl -sI https://www.58q8.com/` 不再 HIT 且首页完整无横幅；
+  静态资源缓存不受影响。代码侧降级结果短 cacheLife
+  （home-cache-life）与此分层叠加，任一层单独都不算根治。
 
 ## 6. 回滚
 

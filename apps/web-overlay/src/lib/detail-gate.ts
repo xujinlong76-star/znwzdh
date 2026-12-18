@@ -20,6 +20,11 @@
  * IO 层只负责把 hub 响应翻译成判定输入。
  */
 import { AUTHOR_KEY_RE } from '@/lib/plugins/author-key'
+import {
+  marketplaceCatalogIsMissing,
+  marketplaceCatalogQuery,
+  parseMarketplaceCatalogPage,
+} from '@/lib/plugins/marketplace-catalog'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { matchCategory, resolveCategoryAliasRef } from '@/lib/seo/category-match'
 import {
@@ -47,6 +52,7 @@ export type DetailGatePlan =
   | { kind: 'notfound' }
   | { kind: 'probe'; path: string }
   | { kind: 'category'; ref: string; page: number }
+  | { kind: 'marketplace-catalog'; page: number }
   | { kind: 'tags'; slug: string }
   | { kind: 'video'; id: string }
 
@@ -84,6 +90,11 @@ export function planDetailGate(pathname: string): DetailGatePlan {
     return slug
       ? { kind: 'probe', path: '/api/collections/' + encodeURIComponent(slug) }
       : { kind: 'notfound' }
+  }
+  if (head === 'marketplace' && segments.length === 4 && a === 'categories' && b === 'all') {
+    const page = parseMarketplaceCatalogPage(c)
+    if (page === null) return { kind: 'notfound' }
+    return page === 1 ? { kind: 'pass' } : { kind: 'marketplace-catalog', page }
   }
   if (head === 'marketplace' && segments.length === 3 && a === 'author') {
     const key = safeDecodeParam(b)
@@ -478,6 +489,10 @@ export async function gateDetailRequest(pathname: string): Promise<GateVerdict> 
     }
     case 'category':
       return gateCategory(plan.ref, plan.page)
+    case 'marketplace-catalog': {
+      const res = await hubFetch(marketplaceCatalogQuery(plan.page, 1))
+      return marketplaceCatalogIsMissing(res.status, res.data, plan.page) ? 'notfound' : 'pass'
+    }
     case 'tags':
       return gateTags(plan.slug)
     case 'video':

@@ -706,6 +706,7 @@ export async function saveSystemLlmConfig(
   input: SystemLlmConfigInput,
   actor: string,
   ip?: string,
+  actorKind = "admin",
 ): Promise<LlmConfigView> {
   const existing = await readStoredSystem(ctx);
   const base: StoredLlmProvider = existing ?? {
@@ -786,22 +787,19 @@ export async function saveSystemLlmConfig(
     updatedBy: actor,
   };
 
-  await ctx.repo.setSystemState(SYSTEM_LLM_CONFIG_KEY, stored);
-  invalidateLlmCache(ctx);
-  await ctx.repo.audit({
-    actor,
-    action: "llm.config.set",
-    target: SYSTEM_LLM_CONFIG_KEY,
-    diff: {
-      model: stored.model,
-      baseUrl: stored.baseUrl,
-      enabled: stored.enabled,
-      allowPrivateNetwork: stored.allowPrivateNetwork,
-      fallbackCount: stored.fallbacks.length,
-      apiKeyChanged: rawKey !== undefined,
-    },
-    ip,
+  await ctx.repo.withTransaction(async () => {
+    await ctx.repo.setSystemState(SYSTEM_LLM_CONFIG_KEY, stored);
+    await ctx.repo.auditStrict({
+      actor, actorKind, action: "llm.config.set", target: SYSTEM_LLM_CONFIG_KEY,
+      diff: {
+        model: stored.model, baseUrl: stored.baseUrl, enabled: stored.enabled,
+        allowPrivateNetwork: stored.allowPrivateNetwork, fallbackCount: stored.fallbacks.length,
+        apiKeyChanged: rawKey !== undefined,
+      },
+      ip,
+    });
   });
+  invalidateLlmCache(ctx);
   await refreshLlmCapability(ctx);
   return getSystemLlmConfigView(ctx);
 }
@@ -813,10 +811,12 @@ export async function saveSystemLlmConfig(
  * @param ip 来源 IP
  * @returns 重置后的配置视图
  */
-export async function resetSystemLlmConfig(ctx: AppContext, actor: string, ip?: string): Promise<LlmConfigView> {
-  await ctx.repo.deleteSystemState(SYSTEM_LLM_CONFIG_KEY);
+export async function resetSystemLlmConfig(ctx: AppContext, actor: string, ip?: string, actorKind = "admin"): Promise<LlmConfigView> {
+  await ctx.repo.withTransaction(async () => {
+    await ctx.repo.deleteSystemState(SYSTEM_LLM_CONFIG_KEY);
+    await ctx.repo.auditStrict({ actor, actorKind, action: "llm.config.reset", target: SYSTEM_LLM_CONFIG_KEY, ip });
+  });
   invalidateLlmCache(ctx);
-  await ctx.repo.audit({ actor, action: "llm.config.reset", target: SYSTEM_LLM_CONFIG_KEY, ip });
   await refreshLlmCapability(ctx);
   return getSystemLlmConfigView(ctx);
 }
@@ -844,6 +844,7 @@ export async function rotateSystemLlmKey(
   input: RotateLlmKeyInput,
   actor: string,
   ip?: string,
+  actorKind = "admin",
 ): Promise<LlmConfigView> {
   const apiKey = input.apiKey.trim();
   if (!apiKey) {
@@ -867,15 +868,14 @@ export async function rotateSystemLlmKey(
   }
   stored.updatedAt = Date.now();
   stored.updatedBy = actor;
-  await ctx.repo.setSystemState(SYSTEM_LLM_CONFIG_KEY, stored);
-  invalidateLlmCache(ctx);
-  await ctx.repo.audit({
-    actor,
-    action: "llm.config.key_rotated",
-    target: SYSTEM_LLM_CONFIG_KEY,
-    diff: { target, model: stored.model },
-    ip,
+  await ctx.repo.withTransaction(async () => {
+    await ctx.repo.setSystemState(SYSTEM_LLM_CONFIG_KEY, stored);
+    await ctx.repo.auditStrict({
+      actor, actorKind, action: "llm.config.key_rotated",
+      target: SYSTEM_LLM_CONFIG_KEY, diff: { target, model: stored.model }, ip,
+    });
   });
+  invalidateLlmCache(ctx);
   await refreshLlmCapability(ctx);
   return getSystemLlmConfigView(ctx);
 }

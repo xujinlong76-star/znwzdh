@@ -9,6 +9,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { stripHtmlTags } from '../src/lib/html-text'
+import { stripHtmlTags as coreStripHtmlTags } from '@navhub/core/html-text'
 
 describe('stripHtmlTags（状态机剥标签）', () => {
   it('普通行内标签剥干净', () => {
@@ -44,5 +45,25 @@ describe('stripHtmlTags（状态机剥标签）', () => {
     const out = stripHtmlTags('<<script>alert(1)</script>')
     expect(out).not.toContain('<script')
     expect(out).toContain('&lt;')
+  })
+
+  it('core 与 overlay 行为一致（external 登记 parity 守门）', () => {
+    const inputs = [
+      'plain text',
+      '',
+      '<b>bold</b>',
+      '<c.red>colored</c>',
+      '<v Speaker>hello</v>',
+      '<a title="x>y">kept</a>',
+      "<a title='a>b'>kept</a>",
+      '<scr<script>ipt>alert(1)</scr</script>ipt>',
+      'a < b > c',
+      '5 < 10 and 20 > 3',
+      'hello <b',
+      '<<script>alert(1)</script>',
+    ]
+    for (const html of inputs) {
+      expect(coreStripHtmlTags(html)).toBe(stripHtmlTags(html))
+    }
   })
 })

@@ -377,6 +377,7 @@ export const DEFUSED_GATES = [
     gates: [
       { id: "file-line-ratchet", label: "文件行数棘轮（check-file-line-ratchet）" },
       { id: "boundaries", label: "依赖边界（check-import-boundaries）" },
+      { id: "core-mirrors", label: "core 镜像同源与未登记副本检测（check-core-mirrors）" },
       { id: "docs-metrics", label: "文档数字一致性（gen-docs-metrics --check）" },
       { id: "file-index", label: "文档文件索引一致性（gen-file-index --check）" },
       { id: "docs-index", label: "文档索引一致性（gen-docs-index --check）" },

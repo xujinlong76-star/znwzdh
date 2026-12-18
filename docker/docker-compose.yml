@@ -83,6 +83,9 @@ services:
       NAVHUB_LLM_JSON_MODE: ${NAVHUB_LLM_JSON_MODE:-}
       NAVHUB_LLM_THINKING: ${NAVHUB_LLM_THINKING:-}
       NAVHUB_LLM_ALLOW_PRIVATE: ${NAVHUB_LLM_ALLOW_PRIVATE:-}
+      # 插件同步内联任务硬预算：代码已读（默认 300000），此前未透传，
+      # 宿主 .env 改了也进不了容器（env-surface 棘轮判红）。
+      NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS: ${NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS:-}
       # 大盘折算花费用的单价（¥/1K token）；不透传就等于管理员永远只能看到「未配置」
       NAVHUB_LLM_COST_PER_1K_TOKENS: ${NAVHUB_LLM_COST_PER_1K_TOKENS:-}
       # LLM 额度闸门（三档 × 次数/Token，语义见 .env.example）。
@@ -345,6 +348,20 @@ services:
       # 默认 0；仅非生产生效，生产环境即使置 1 也被忽略。不要在共享/演示部署里设 1。
       NAVHUB_ALLOW_DEV_ADMIN: ${NAVHUB_ALLOW_DEV_ADMIN:-0}
       GA_ID: ${GA_ID:-}
+      # 搜索引擎站点验证（#844 收录数据回路 P0）：首页 generateMetadata 按非空值
+      # 输出验证 meta（apps/web/src/app/page.tsx），.env.example 已登记五家变量，
+      # 但此前 compose 未透传 → 用户在宿主 .env 填值后容器读不到，GSC/百度等
+      # 站长验证必然失败。只透传不兜底，留空不输出 meta，行为与未配置一致。
+      # 注意 360 的变量名是 SITE_VERIFICATION_360，不是 360_SITE_VERIFICATION。
+      GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
+      BING_SITE_VERIFICATION: ${BING_SITE_VERIFICATION:-}
+      BAIDU_SITE_VERIFICATION: ${BAIDU_SITE_VERIFICATION:-}
+      SITE_VERIFICATION_360: ${SITE_VERIFICATION_360:-}
+      SOGOU_SITE_VERIFICATION: ${SOGOU_SITE_VERIFICATION:-}
+      # IndexNow 旧别名：web 侧 seo-index 路由与旧脚本 scripts/indexnow.mjs
+      # 都会回退读 INDEXNOW_KEY；此前只透传 NAVHUB_INDEXNOW_KEY，只填旧名
+      # 的部署在容器内等于没配。两者填同一值即可（见 .env.example）。
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       # heap 封顶与上方 mem_limit 1024m 配套（见 healthcheck 前注释）；
       # 部署可覆盖，但覆盖时须同步评估 cgroup 限额，勿只抬一头。
       NODE_OPTIONS: ${NAVHUB_WEB_NODE_OPTIONS:---max-old-space-size=512}

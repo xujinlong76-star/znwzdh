@@ -3,9 +3,9 @@ import { cacheLife } from 'next/cache'
  * 首页影院区首张海报的服务端读取（升级第 1 条：影院区 LCP）。
  *
  * 只在服务端用（本目录是服务端取数约定，客户端不要 import——node:fs 在
- * 浏览器 bundle 里不存在）。首张海报是 data URI（约 40KB），只把这一张当
- * prop 传下去，首张 <img> 直接进 SSR HTML；其余 5 张图留在客户端懒加载，
- * 不进 RSC payload（整份 JSON 约 216KB，全传会把首页 flight 撑大）。
+ * 浏览器 bundle 里不存在）。首张海报使用 /assets/ 内容指纹 WebP URL，
+ * 只传短 URL 与图元信息，不把约 40KB Base64 塞入首页 flight；影院真正
+ * 渲染时仍有首图 <img>，其余 5 张图保持客户端按需加载。
  *
  * 读不到 / 解析失败 / 形状不对一律返回 null，调用方退化为客户端 fetch
  *（影院组件原有逻辑），不弹错。文件是静态素材、内容不随请求变，进程内

@@ -14,6 +14,7 @@
  * useWatchlist 用 vi.mock 隔离——本文件测影院区的 SSR 数据路径，不测 Link
  * 与追剧清单钩子本身（它们的覆盖在其余测试里）。
  */
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -81,7 +82,7 @@ const POSTER = {
   title: '都市情感短剧',
   width: 440,
   height: 784,
-  data: 'data:image/webp;base64,AAAA',
+  data: '/assets/drama-poster-urban-fbdf70178594.webp',
 }
 
 const SITES = [
@@ -112,7 +113,10 @@ describe('SSR 输出：有 initial 时首张海报直接在首屏 HTML 里', () 
     // React 19 在 SSR HTML 里把 fetchPriority 原样写成驼峰 fetchPriority="high"
     //（HTML 属性名大小写不敏感，浏览器照常认作高优先级）。
     expect(html).toContain('fetchPriority="high"')
-    expect(html).toContain('src="data:image/webp;base64,AAAA"')
+    expect(html).toContain(`src="${POSTER.data}"`)
+    expect(html).not.toContain('data:image/webp;base64,')
+    expect(html).toContain('width="440"')
+    expect(html).toContain('height="784"')
   })
 
   it('榜单站点与翻页按钮都在 SSR HTML 里', () => {
@@ -162,12 +166,30 @@ describe('SSR 输出：没给 initial 时走老路', () => {
 })
 
 describe('服务端读取：getFirstDramaPoster 真读到 public/drama-media.json 的首张', () => {
-  it('返回 posters[0]（都市情感短剧），data 是 WebP data URI', async () => {
+  it('返回 posters[0]（都市情感短剧），只传静态 WebP URL 与元信息', async () => {
     const poster = await getFirstDramaPoster()
     expect(poster).not.toBeNull()
     expect(poster?.key).toBe('poster-urban')
     expect(poster?.title).toBe('都市情感短剧')
-    expect(poster?.data.startsWith('data:image/webp;base64,')).toBe(true)
+    expect(poster?.width).toBe(440)
+    expect(poster?.height).toBe(784)
+    expect(poster?.data).toMatch(/^\/assets\/drama-poster-urban-[a-f0-9]{12}\.webp$/)
+    // 首页小窗未开时只付元信息成本，不允许 40KB Base64 重新钻进 RSC。
+    expect(Buffer.byteLength(JSON.stringify(poster))).toBeLessThan(512)
+  })
+
+  it('静态 WebP 文件真实存在、内容指纹与客户端清单一致', async () => {
+    const poster = await getFirstDramaPoster()
+    expect(poster).not.toBeNull()
+    const media = JSON.parse(readFileSync(join(WEB_ROOT, 'public', 'drama-media.json'), 'utf8'))
+    expect(media.posters[0]).toEqual(poster)
+    const asset = readFileSync(join(WEB_ROOT, 'public', poster!.data.slice(1)))
+    expect(asset.subarray(0, 4).toString()).toBe('RIFF')
+    expect(asset.subarray(8, 12).toString()).toBe('WEBP')
+    expect(asset.length).toBeGreaterThan(0)
+    expect(asset.length).toBeLessThan(50 * 1024)
+    const hash = createHash('sha256').update(asset).digest('hex').slice(0, 12)
+    expect(poster!.data).toBe(`/assets/drama-poster-urban-${hash}.webp`)
   })
 
   it('用真实首张海报渲染，SSR HTML 含该海报 <img>', async () => {
@@ -181,6 +203,8 @@ describe('服务端读取：getFirstDramaPoster 真读到 public/drama-media.jso
     })
     expect(html).toContain('alt="都市情感短剧"')
     expect(html).toContain('fetchPriority="high"')
+    expect(html).toContain(`src="${poster?.data}"`)
+    expect(html).not.toContain('data:image/webp;base64,')
   })
 })
 

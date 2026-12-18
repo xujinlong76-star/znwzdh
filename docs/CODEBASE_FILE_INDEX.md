@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T11:51:08.998Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T12:32:08.000Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -144,7 +144,7 @@
 | `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 393 |
-| `apps/api/src/crawl-source-parser.ts` | 121 |
+| `apps/api/src/crawl-source-parser.ts` | 149 |
 | `apps/api/src/crawl/crawl-parse.ts` | 230 |
 | `apps/api/src/crawl/crawl-rate-limit.ts` | 65 |
 | `apps/api/src/crawl/robots-rules.ts` | 254 |
@@ -452,7 +452,7 @@
 | `apps/api/test/crawl-p12b.test.ts` | 362 |
 | `apps/api/test/crawl-parse.test.ts` | 138 |
 | `apps/api/test/crawl-robots.test.ts` | 114 |
-| `apps/api/test/crawl-source-parser.test.ts` | 49 |
+| `apps/api/test/crawl-source-parser.test.ts` | 73 |
 | `apps/api/test/crawl-sources-admin.test.ts` | 108 |
 | `apps/api/test/crawl-sources-worker.test.ts` | 188 |
 | `apps/api/test/crawl-url-queue.test.ts` | 198 |
@@ -5002,7 +5002,7 @@
 | `packages/store/test/notification-outbox.test.ts` | 418 |
 | `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
-| `packages/store/test/pg-dialect.e2e.test.ts` | 566 |
+| `packages/store/test/pg-dialect.e2e.test.ts` | 585 |
 | `packages/store/test/pg-guard.ts` | 31 |
 | `packages/store/test/pg-null-site-idempotency.e2e.test.ts` | 99 |
 | `packages/store/test/pg-suite-entry.test.ts` | 63 |

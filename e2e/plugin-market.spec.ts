@@ -591,10 +591,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
 
     // 点「在队列中定位」跳到该插件卡片：确认举报计数已落库
     await alertRow.getByRole('button', { name: '在队列中定位' }).click();
-    const pluginCard = page.locator('div.rounded-2xl')
-      .filter({ hasText: searchPackName })
-      .filter({ has: page.getByRole('button', { name: '隔离' }) })
-      .first();
+    const pluginCard = page.locator('div.rounded-2xl').filter({ hasText: searchPackName }).filter({ has: page.getByRole('button', { name: '隔离' }) }).first();
     await expect(pluginCard).toBeVisible({ timeout: 15_000 });
     await expect(pluginCard.getByText('举报 3')).toBeVisible();
 
@@ -623,10 +620,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
 
     // 找到该插件卡片并点击解封上架。点击可能落在 React 挂载前（页面挂载时
     // 有四路并行取数，水合窗口较宽）——15s 未见即补击一次再等一轮。
-    const quarantinedCard = page.locator('div.rounded-2xl')
-      .filter({ hasText: searchPackName })
-      .filter({ has: page.getByRole('button', { name: '审核解封并上架' }) })
-      .first();
+    const quarantinedCard = page.locator('div.rounded-2xl').filter({ hasText: searchPackName }).filter({ has: page.getByRole('button', { name: '审核解封并上架' }) }).first();
     await expect(quarantinedCard).toBeVisible({ timeout: 15_000 }).catch(async () => {
       await quarantinedTab.click();
       await expect(quarantinedCard).toBeVisible({ timeout: 15_000 });

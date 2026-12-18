@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEFAULT_MARKETPLACE_SORT,
+  MARKETPLACE_KIND_LABELS,
+  MARKETPLACE_KINDS,
   countSortDegenerateKind,
   isCountSortDegenerate,
+  marketplaceKindLabel,
 } from '../src/lib/plugins/marketplace-filters'
 
 /**
@@ -72,5 +75,21 @@ describe('isCountSortDegenerate（排序退化注明）', () => {
 
   it('DEFAULT_MARKETPLACE_SORT 是 trending，首屏默认即计数型排序', () => {
     expect(DEFAULT_MARKETPLACE_SORT).toBe('trending')
+  })
+})
+
+describe('marketplaceKindLabel（深测 1217：kind 标题显示原始 slug）', () => {
+  // 公网实测 ?kind=workspace-preset 的 title 是「插件市场 · workspace-preset」：
+  // generateMetadata 直接拼原始 kind。标签表须与板面下拉同一份、覆盖全部 kind。
+  it('全部 kind 都有中文标签，workspace-preset 不再露 slug', () => {
+    for (const kind of MARKETPLACE_KINDS) {
+      expect(MARKETPLACE_KIND_LABELS[kind]).toBeTruthy()
+      expect(marketplaceKindLabel(kind)).toBe(MARKETPLACE_KIND_LABELS[kind])
+    }
+    expect(marketplaceKindLabel('workspace-preset')).toBe('工作台预设')
+  })
+  it('未知 kind 回退原始值（不编标签）', () => {
+    expect(marketplaceKindLabel('not-a-kind')).toBe('not-a-kind')
+    expect(marketplaceKindLabel('')).toBe('')
   })
 })

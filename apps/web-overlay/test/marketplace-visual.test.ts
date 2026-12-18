@@ -70,7 +70,9 @@ describe("插件市场排版：卡片与列表细节", () => {
 
   it("市场首页按 API 单页上限分页取全，不能写会被截断的 limit=1000", () => {
     const page = overlaySource("src/app/marketplace/page.tsx")
-    expect(page).toContain("MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'")
+    // 深测 1217：种子条数按视图分档（筛选视图 24 / 默认 120），import 多了
+    // marketSeedLimitForView；断言按新行为改写，分页取全的意图不变。
+    expect(page).toContain("MARKET_LIST_PAGE_SIZE, marketSeedLimitForView, planMarketSeedBlocks } from '@/lib/market-seed-plan'")
     expect(page).toContain("loadMarketPluginList")
     expect(page).not.toContain("set('limit', '1000')")
   })

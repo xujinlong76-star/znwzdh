@@ -55,6 +55,7 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   buildMarketplaceQuery,
   countSortDegenerateKind,
+  marketplaceKindLabel,
   parseMarketplaceFilters,
   type CountSortDegenerateKind,
   type MarketplaceSort,
@@ -139,14 +140,6 @@ export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceS
   return 'all'
 }
 
-const KIND_LABELS: Record<string, string> = {
-  'site-pack': '网站包',
-  'workspace-preset': '工作台预设',
-  theme: '主题',
-  'search-pack': '搜索引擎包',
-  bundle: '组合包',
-}
-
 // 热门标签：种子目录真实存在的标签（R2A-2）。旧 7 枚是写死文案，在种子里
 // 根本不存在，点开全部返回 0；现每枚都命中真实插件，点击走 q='#tag' 的真实标签查询（R2A-1）。
 // 标签云与 0 结果空态共用同一份，避免两处各写一套 drift。
@@ -159,6 +152,8 @@ interface PluginMarketBoardProps {
   /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框，禁用 JS
    * 也能看到当前筛选；同时是非受控输入的 defaultValue，避免水合前后不一致 */
   initialQ?: string
+  /** 服务端地址栏初始类型/排序/星标，SSR 首帧选中态与 URL 一致（深测 1217） */
+  initialKind?: string; initialSort?: MarketplaceSort; initialStarred?: boolean
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: HubPluginItem[] | null
   initialRankings: {
@@ -184,6 +179,9 @@ export function PluginMarketBoard({
   initialFeatured,
   initialRankings,
   initialQ = '',
+  initialKind = '',
+  initialSort = DEFAULT_MARKETPLACE_SORT,
+  initialStarred = false,
 }: PluginMarketBoardProps) {
   const router = useRouter()
   const identity = useMemo(() => getIdentity(), [])
@@ -201,11 +199,11 @@ export function PluginMarketBoard({
   // （2026-12-12 实测 77 个一页全出无分页）。筛选变化时在 load 入口重置。
   const [visibleCount, setVisibleCount] = useState(24)
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
-  const [kind, setKind] = useState('')
-  const [sort, setSort] = useState<MarketplaceSort>(DEFAULT_MARKETPLACE_SORT)
+  const [kind, setKind] = useState(initialKind)
+  const [sort, setSort] = useState<MarketplaceSort>(initialSort)
   // 星标筛选（F-2）：只看调用方已星标的插件，走 /api/plugins?starred=true，
   // 与地址栏 ?starred=1 双向同步；无身份时服务端返回空页，不退回全量。
-  const [starredOnly, setStarredOnly] = useState(false)
+  const [starredOnly, setStarredOnly] = useState(initialStarred)
   const [qInput, setQInput] = useState(initialQ)
   // 搜索框是非受控输入（defaultValue + ref）：受控输入在水合时会把水合前
   // 用户已敲进框里的文字按 state（''）抹掉，回车也因处理器尚未挂载而丢失，
@@ -459,6 +457,8 @@ export function PluginMarketBoard({
   }, [])
 
   const hasFilter = Boolean(q || kind || starredOnly)
+  // 空态含非默认排序（深测 1217）；hasFilter 不扩，它还管榜单显隐与退化注明
+  const hasFilterOrSort = hasFilter || sort !== DEFAULT_MARKETPLACE_SORT
 
   // 计数型排序退化判定：只说当前列表里该排序自己的键——:3001 实测安装 2 次、星标 2 次、
   // 只有评价为 0，旧文案「安装量、星标与评价均为 0」在筛选视图里是假话；
@@ -883,9 +883,9 @@ export function PluginMarketBoard({
                 type="button"
                 onClick={() => setKind('')}
                 className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-2.5 py-1 text-muted-foreground hover:text-foreground hover:bg-background transition-colors"
-                aria-label={`移除类型筛选 ${(Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined) ?? kind}`}
+                aria-label={`移除类型筛选 ${marketplaceKindLabel(kind)}`}
               >
-                类型：{(Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined) ?? kind}
+                类型：{marketplaceKindLabel(kind)}
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -996,7 +996,7 @@ export function PluginMarketBoard({
               <p className="text-sm text-muted-foreground">
                 {starredOnly && list.items.length === 0
                   ? '你还没有星标任何插件'
-                  : hasFilter
+                  : hasFilterOrSort
                     ? '没有匹配的插件，换个筛选条件试试'
                     : '市场还空着——发布第一个插件，分享你的网址收藏或工作台布局'}
               </p>
@@ -1038,7 +1038,7 @@ export function PluginMarketBoard({
                 </>
               )}
               <div className="flex items-center justify-center gap-2">
-                {hasFilter && !starredOnly && (
+                {hasFilterOrSort && !starredOnly && (
                   <Button
                     size="sm"
                     variant="outline"

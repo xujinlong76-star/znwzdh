@@ -127,8 +127,10 @@ describe("枢纽面包屑与合集详情元数据", () => {
     expect(src).not.toMatch(/'use client'/);
     // 首屏取全：API 单页上限 100，旧的 limit=1000 会被静默截断，
     // 第 101 个之后的插件详情页会重新变成没有 SSR 入链的孤岛
-    expect(src).toContain("MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'");
-    expect(src).toContain("loadMarketPluginList(listQuery)");
+    // 深测 1217 种子分档后导入多了 capMarketSeedItems/marketSeedLimitForView，
+    // 断言按新导入改写（仍守 planMarketSeedBlocks 分块取全口径，不删断言）
+    expect(src).toContain("marketSeedLimitForView, planMarketSeedBlocks } from '@/lib/market-seed-plan'");
+    expect(src).toContain("loadMarketPluginList(listQuery, seedLimit)");
   });
 
   it("plugin-market-board.tsx 是客户端岛：种子状态 + 主列表单次跳过、精选区挂载同步", () => {

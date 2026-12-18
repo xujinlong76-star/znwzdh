@@ -989,11 +989,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   });
 
   app.post("/api/admin/crawl/moderation-run", {config:{scope:"admin",rateLimit:{max:10,timeWindow:"1 minute"}}}, async(req,reply)=>{
-    const jobId=await enqueueCrawlModerationJob(ctx,{
-      actor:String(req.auth.actor??"admin"),
-      actorKind:req.auth.kind,
-      ip:req.ip,
-    });
+    const jobId=await enqueueCrawlModerationJob(ctx,{actor:String(req.auth.actor??"admin"),actorKind:req.auth.kind,ip:req.ip});
     reply.code(202);
     return {ok:true,jobId,queued:jobId!==null};
   });

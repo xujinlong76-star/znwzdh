@@ -12,6 +12,7 @@ import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 import { SYSTEM_LLM_CONFIG_KEY, resolveLlm } from "../src/llm-config.ts";
+import { buildWidgetCatalogPromptLines } from "../src/routes/ai-config.ts";
 import { BUILTIN_WIDGET_CATALOG } from "@navhub/core";
 
 let dir: string;
@@ -622,6 +623,102 @@ describe("用户级配置（个人设置）", () => {
     expect(quota.identity.tokens.used).toBeNull();
     expect(typeof quota.anonymous.calls.used).toBe("number");
     expect(typeof quota.system.calls.used).toBe("number");
+  });
+
+  it("AI 插件生成接口校验身份与参数，并能生成主题清单", async () => {
+    const endpoint = "/api/user/ai/plugin/generate";
+    const pluginIdentity = { "x-navhub-anon-id": "anon-test-plugin-generate" };
+    const invalid = await app.inject({ method: "POST", url: endpoint, headers: pluginIdentity, payload: {} });
+    expect(invalid.statusCode).toBe(400);
+
+    const originalFetch = ctx.config.llm.fetchImpl;
+    ctx.config.llm.fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({
+          model: "test-model",
+          choices: [{
+            message: {
+              role: "assistant",
+              content: JSON.stringify({
+                rationale: "覆盖插件生成的模型调用与清单验证路径",
+                manifest: {
+                  manifestVersion: 1,
+                  kind: "theme",
+                  name: "AI 测试主题",
+                  description: "用于覆盖 AI 插件生成路由的主题清单",
+                  version: "1.0.0",
+                  tags: ["test"],
+                  payload: {
+                    accent: "violet",
+                    tokens: {
+                      "--primary": "262 83% 58%",
+                      "--ring": "262 83% 58%",
+                      "--radius": "0.85rem",
+                    },
+                  },
+                },
+              }),
+            },
+          }],
+          usage: { prompt_tokens: 30, completion_tokens: 60, total_tokens: 90 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )) as typeof fetch;
+
+    try {
+      const generated = await app.inject({
+        method: "POST",
+        url: endpoint,
+        headers: pluginIdentity,
+        payload: { prompt: "生成一个紫色主题插件", kind: "theme" },
+      });
+      expect(generated.statusCode).toBe(200);
+      expect(generated.json().ok).toBe(true);
+      expect(generated.json().manifest.kind).toBe("theme");
+      expect(generated.json().manifest.name).toBe("AI 测试主题");
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
+
+  it("AI 画布生成拒绝无效参数，且组件目录提示词完整", async () => {
+    const catalogLines = buildWidgetCatalogPromptLines();
+    expect(catalogLines.length).toBeGreaterThan(0);
+    expect(catalogLines.some((line) => line.includes("配置字段"))).toBe(true);
+
+    const invalid = await app.inject({
+      method: "POST",
+      url: "/api/user/ai/canvas/generate",
+      headers: { "x-navhub-anon-id": "anon-test-canvas-generate" },
+      payload: {},
+    });
+    expect(invalid.statusCode).toBe(400);
+  });
+
+  it("管理端模型单价簿可读取并原子替换（含规范化去重）", async () => {
+    const initial = await app.inject({ method: "GET", url: "/api/admin/ai/prices" });
+    expect(initial.statusCode).toBe(200);
+    expect(initial.json().prices).toEqual([]);
+    expect(initial.json().legacyUnitPriceRmb).toBeNull();
+
+    const saved = await app.inject({
+      method: "PUT",
+      url: "/api/admin/ai/prices",
+      payload: {
+        items: [
+          { model: " test-model ", promptPer1kRmb: 0.01, completionPer1kRmb: 0.02 },
+          { model: "test-model", promptPer1kRmb: 0.03, completionPer1kRmb: 0.04 },
+        ],
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().prices).toEqual([
+      expect.objectContaining({
+        model: "test-model",
+        promptPer1kRmb: 0.03,
+        completionPer1kRmb: 0.04,
+      }),
+    ]);
   });
 
   it("配置成本单价后大盘才折算花费（不区分输入输出）", async () => {

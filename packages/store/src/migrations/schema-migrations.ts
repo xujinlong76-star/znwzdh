@@ -54,6 +54,7 @@ import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
 import { migrateCategoryTreeRestructure, rollbackCategoryTreeRestructure } from "./category-tree-restructure.ts";
 import { migrateSitesBrowseCovering } from "./20261209_idx_sites_browse_covering.ts";
 import { migrateLegacyTokenExpiry } from "./legacy-token-expiry.ts";
+import { migrateLangToLanguage, rollbackLangToLanguage } from "./lang-to-language.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -841,6 +842,18 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       }
     },
   },
+  {
+    // S1（William 拍板 2026-12-18）：lang→language 归一。
+    // 规格 deliverables/product/facet-labels.md §4/§5：生产 lang.zh 2956 行/生效 2915 站，
+    // language.zh=0、同站双键冲突 0；把扩展组 lang 归一到 core 受控 key language。
+    // 幂等（重跑 0 行）；双键冲突 fail-closed；回滚仅 facet_value='zh'（见 MIGRATION_ROLLBACKS）。
+    version: "20261218_lang_to_language",
+    checksum: "v1_lang_to_language",
+    name: "S1 lang→language 分面归一（幂等，回滚限 zh）",
+    up: async (db: Db) => {
+      await migrateLangToLanguage(db);
+    },
+  },
 ];
 
 /**
@@ -965,6 +978,10 @@ export const MIGRATION_ROLLBACKS: Record<
   "20261202_category_tree_restructure": {
     rollback: rollbackCategoryTreeRestructure,
     note: "反向迁移站点、47 叶搬回原根、删空新叶、补回 5 根行",
+  },
+  "20261218_lang_to_language": {
+    rollback: rollbackLangToLanguage,
+    note: "S1 归一回滚：仅把 facet_value='zh' 的 language 行改回 lang，不动 en/multilingual 等来源",
   },
 };
 

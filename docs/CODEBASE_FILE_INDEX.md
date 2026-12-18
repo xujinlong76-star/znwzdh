@@ -17,7 +17,7 @@
 | `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9644 | 3082 | 6562 |
+| `apps/web-overlay` | 9646 | 3084 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12005** | **5337** | **6667** |
+| **合计** | **12007** | **5339** | **6667** |
 
 ## `根级文件`
 
@@ -2051,7 +2051,8 @@
 | `apps/web-overlay/src/app/me/workspaces/create-workspace-dialog.tsx` | 91 |
 | `apps/web-overlay/src/app/me/workspaces/layout.tsx` | 17 |
 | `apps/web-overlay/src/app/me/workspaces/page.tsx` | 590 |
-| `apps/web-overlay/src/app/not-found.tsx` | 25 |
+| `apps/web-overlay/src/app/not-found-client.tsx` | 25 |
+| `apps/web-overlay/src/app/not-found.tsx` | 16 |
 | `apps/web-overlay/src/app/offline/error.tsx` | 17 |
 | `apps/web-overlay/src/app/offline/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/offline/page.tsx` | 67 |
@@ -3462,6 +3463,7 @@
 | `apps/web-overlay/test/navigation-save-log.test.ts` | 238 |
 | `apps/web-overlay/test/nested-interactive.test.ts` | 307 |
 | `apps/web-overlay/test/normalize-tags.test.ts` | 111 |
+| `apps/web-overlay/test/not-found-title.test.ts` | 55 |
 | `apps/web-overlay/test/not-found.test.ts` | 152 |
 | `apps/web-overlay/test/notification-badge.test.ts` | 20 |
 | `apps/web-overlay/test/notifications.test.ts` | 43 |

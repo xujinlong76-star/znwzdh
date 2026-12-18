@@ -183,7 +183,7 @@ describe("鉴权模式：scope 含义（admin ⊇ write ⊇ read）", () => {
     expect(allowed.statusCode).not.toBe(403);
   });
 
-  it("write token 不能修改插件精选；admin token 可进入管理 Handler", async () => {
+  it("write token 不能修改插件精选；admin token 可进入管理 Handler（回归）", async () => {
     const denied = await as(writeTok, "PATCH", "/api/plugins/non-existent/featured", { featured: true, rank: 1 });
     expect(denied.statusCode).toBe(403);
     expect(denied.json().message).toContain("admin");

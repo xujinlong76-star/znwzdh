@@ -324,6 +324,8 @@ describe("版本化数据库迁移台账（DB-01）", () => {
   it("DS-06：回滚登记只开放已证明安全的版本，未登记的拒绝", async () => {
     expect(Object.keys(MIGRATION_ROLLBACKS).sort()).toEqual([
       "20261202_category_tree_restructure",
+      // S1 lang→language 归一：回滚限定 facet_value='zh'，已证明安全（lang-to-language.test.ts A7）
+      "20261218_lang_to_language",
     ]);
     await expect(rollbackMigration(db, "20261202_category_audit_fixes")).rejects.toThrow(/没有登记的回滚函数/);
     // Better Auth 回填后的用户/会话可能已产生新数据，现有逆函数会删除用户行，不开放生产回滚。

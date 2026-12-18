@@ -133,6 +133,34 @@ export interface SignalHealthDisplay {
 }
 
 /**
+ * T3-INC 健康分层展示（2026-12-18，内容质量审计 §1 冻结口径）。
+ *
+ * 为什么独立于 signalHealthDisplay：既有 A-11 趋势文案（稳定可达/持续不可达）
+ * 只看 ok+trend，无法区分「本地拦截/站点拒抓/服务端异常/未巡检」——
+ * 它们同为 health.ok=false，但产品语义完全不同。§1 明确 health_ok=0
+ * 不是死链证据，B/C/D/E 一律不得显示「已失效/不可用」。
+ *
+ * 判据按 error 文本 + health_ok 组合：
+ * - B：error 含「受保护地址/受保护网段/本地拦截」→「巡检受限，未验证」
+ * - C：error 含 BOT_BLOCKED →「站点在线，拒绝巡检」
+ * - D/E：其它 error 或无 error →「巡检异常」
+ * - A（ok=true）：不套用受限文案，返回 null（由 trendDisplay 呈现）
+ */
+export function healthLayerDisplay(
+  health: { ok: boolean; error?: string | null },
+): SignalHealthDisplay | null {
+  if (health.ok) return null
+  const err = health.error ?? ''
+  if (/受保护地址|受保护网段|本地拦截/.test(err)) {
+    return { label: '巡检受限，未验证', tone: 'warn' }
+  }
+  if (/BOT_BLOCKED/.test(err)) {
+    return { label: '站点在线，拒绝巡检', tone: 'warn' }
+  }
+  return { label: '巡检异常', tone: 'warn' }
+}
+
+/**
  * 健康点展示：未巡检（ok=null）不渲染；有趋势报趋势词（与详情页
  * trendDisplay 同词），趋势不足只报当前可达状态，不造趋势。
  */

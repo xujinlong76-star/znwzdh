@@ -84,7 +84,7 @@ const getData = cache(async () => loadVideosPageData())
 
 // 视频教程中心页元信息：可索引（库里是真实内容，2026-10-31 改判）。
 export async function generateMetadata(): Promise<Metadata> {
-  const { siteData, navigationData } = await getData()
+  const { siteData, initialNavigationData: navigationData } = await getData()
   // 空目录/降级壳不收录（#844，承接 /brief、/scenes 与 #873 列表页口径）：
   // 目录读空时页面只剩空壳，无条件 index:true 会把薄页喂给索引；有真实
   // 可见视频才 index:true。计数走 countVisibleVideos 全站唯一可见口径，

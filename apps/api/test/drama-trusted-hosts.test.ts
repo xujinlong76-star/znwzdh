@@ -67,6 +67,7 @@ describe("白名单含两短剧主机且只放宽精确主机", () => {
         "www.douyin.com",
         "api.bilibili.com",
         "developer.zhihu.com",
+        "hn.algolia.com",
         "www.soduanju.com",
         "www.zongyimi.com",
         "moment-api.huxiu.com",

@@ -156,6 +156,7 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
         "www.douyin.com",
         "api.bilibili.com",
         "developer.zhihu.com",
+        "hn.algolia.com",
         "www.soduanju.com",
         "www.zongyimi.com",
         "moment-api.huxiu.com",

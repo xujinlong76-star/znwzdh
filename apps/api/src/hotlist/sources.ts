@@ -67,6 +67,41 @@ function cleanTitle(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/**
+ * 单遍解 HTML 实体（HN / Stack Exchange 标题可能带 &quot; &#39; &lt; 等）：
+ * 一次正则 + 查表替换，不回扫替换结果，避免链式 replace 的双重解码。
+ * 数字实体解析失败原样保留。
+ */
+const HOT_TITLE_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+};
+function decodeHotTitle(s: string): string {
+  return s.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (match, token: string) => {
+    if (token[0] === "#") {
+      const code = token[1] === "x" || token[1] === "X"
+        ? Number.parseInt(token.slice(2), 16)
+        : Number.parseInt(token.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    }
+    return HOT_TITLE_ENTITIES[token.toLowerCase()] ?? match;
+  });
+}
+
+/** 链接校验：只认 http(s) 绝对 URL，原样保留（HN 的 query 含视频 id 等内容，不可洗）；Ask HN 无 url（null）→ 丢弃 */
+function cleanHttpUrl(v: unknown): string {
+  const raw = cleanTitle(v);
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return raw;
+  } catch {
+    return "";
+  }
+}
+
 // 取热度值：字符串转数字，正数取整，否则返回 null
 function toHotValue(v: unknown): number | null {
   const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
@@ -261,6 +296,28 @@ function parseV2ex(json: unknown): HotlistItem[] {
 }
 
 /* ------------------------------ 源注册表 -------------------------------- */
+
+/* ---------------------------- Hacker News ----------------------------
+ * HN 官方合作的 Algolia 搜索 API（hn.algolia.com/api/v1/search?tags=front_page）：
+ * 匿名无鉴权、单请求、官方公开，2026-12-17 实测 200/30 条（补「0 个英文源」缺口）。
+ * 只取 title/url/points 三字段（标题解实体、链接只认 http(s) 绝对 URL、points 作热度），
+ * 不产出 summary/thumbnailUrl（落库即 NULL，工单：不存简介配图）。
+ * Ask HN 无 url（null）的条目由 finish 丢弃；形状坏抛错，刷新链路标 failed 保留旧榜。 */
+
+function parseHackerNews(json: unknown): HotlistItem[] {
+  const hits = asArray(asRecord(json).hits);
+  return finish(
+    hits.map((raw) => {
+      const r = asRecord(raw);
+      return {
+        title: decodeHotTitle(cleanTitle(r.title)),
+        url: cleanHttpUrl(r.url),
+        hotValue: toHotValue(r.points),
+        hotLabel: null,
+      };
+    }),
+  );
+}
 
 export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
   {

@@ -263,7 +263,14 @@ describe("B 批：管理与信任修复", () => {
     });
     expect(forbidden.statusCode).toBe(403);
 
-    // 列表：我的评价 installedNow=false（已卸载），他人的=true
+    // 列表：我的评价 installedNow=false（已卸载），他人的=true。
+    // 公开评价白名单（plugin-presentation.ts PUBLIC_PLUGIN_REVIEW_FIELDS）已刻意剥离
+    // identity（可为邮箱/provider id，匿名可收割）；按 id 定位，不按 identity——
+    // 恢复 identity 会倒退 c61a9eede 安全收口。id 与 installedNow 均在白名单内。
+    const otherReview = await ctx.repo.getUserPluginReview(
+      (await ctx.repo.getPluginBySlug("b-review-pack"))!.id,
+      OTHER,
+    );
     const list = await app.inject({ method: "GET", url: "/api/plugins/b-review-pack/reviews" });
     const items = (JSON.parse(list.body) as { items: { title: string; installedNow: boolean; identity?: string }[] }).items;
     expect(items.find((i) => i.title === "改后")?.installedNow).toBe(false);

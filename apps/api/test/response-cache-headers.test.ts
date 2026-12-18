@@ -259,3 +259,62 @@ describe("字母标 favicon 的缓存策略", () => {
     expect(renamed.body).not.toContain("阿");
   });
 });
+
+/**
+ * 公开聚合端点的共享缓存（2026-12-18 不升配、靠缓存降 TTFB）：
+ * 热榜 / 热词 / 简报历史 / 趋势与新品榜对匿名请求是全体同一份
+ * （handler 不读身份、不写事件，参数全在 URL 里分键），声明
+ * sharedMaxAge 后 nginx/CDN 可在 s-maxage 内直接复用、不回源打
+ * 2 核小机；带身份头/cookie 仍由 onSend 降级 private。
+ *
+ * 反向守卫同等重要：/api/search 含个性化排序 + recordEvent/搜索
+ * 历史写入副作用，/api/brief/today 含按身份现算的 watch —— 两者
+ * 绝不能进共享缓存，断言其响应永不带 s-maxage。
+ *
+ * 非空性：删掉任一路由的 sharedMaxAge，对应断言立刻拿到 private
+ * 而失败；给 search/brief-today 误加 sharedMaxAge，反向断言失败。
+ */
+describe("公开聚合端点的共享缓存策略", () => {
+  const sharedCases: Array<[string, string]> = [
+    ["/api/hotlist", "public, max-age=300, s-maxage=300, stale-while-revalidate=600"],
+    ["/api/search/hotwords", "public, max-age=60, s-maxage=60, stale-while-revalidate=300"],
+    ["/api/brief/history", "public, max-age=300, s-maxage=300, stale-while-revalidate=600"],
+    ["/api/rank/trending", "public, max-age=60, s-maxage=60, stale-while-revalidate=300"],
+    ["/api/rank/new", "public, max-age=60, s-maxage=60, stale-while-revalidate=300"],
+  ];
+
+  for (const [url, expected] of sharedCases) {
+    it(`匿名 GET ${url} → ${expected} + ETag`, async () => {
+      const res = await app.inject({ method: "GET", url });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["cache-control"]).toBe(expected);
+      expect(res.headers["etag"]).toBeTruthy();
+    });
+
+    it(`带 cookie GET ${url} 降级 private，不进共享缓存`, async () => {
+      const res = await app.inject({
+        method: "GET",
+        url,
+        headers: { cookie: "navhub_session=probe" },
+      });
+      expect(res.statusCode).toBe(200);
+      const cc = String(res.headers["cache-control"]);
+      expect(cc.startsWith("private, max-age=")).toBe(true);
+      expect(cc).not.toContain("s-maxage");
+    });
+  }
+
+  it("GET /api/search 永不共享：个性化排序 + 记账副作用，只许 private", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/search?q=cache-probe" });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["cache-control"]).toBe("private, max-age=20");
+    expect(String(res.headers["cache-control"])).not.toContain("s-maxage");
+  });
+
+  it("GET /api/brief/today 永不共享：watch 按身份现算", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/brief/today" });
+    expect(res.statusCode).toBe(200);
+    expect(String(res.headers["cache-control"])).not.toContain("s-maxage");
+    expect(String(res.headers["cache-control"])).not.toContain("public");
+  });
+});

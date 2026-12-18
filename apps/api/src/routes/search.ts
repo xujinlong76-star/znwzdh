@@ -113,7 +113,9 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
    * 本端点不写事件，不存在「自己灌榜」回路。读失败降级为空数组 + 降级计数，
    * 不 5xx（chips 是附加信息，缺了比整页报错好；与 runSearch 建议读侧同哲学）。
    */
-  app.get("/api/search/hotwords", { config: { rateLimit: { max: 120, timeWindow: "1 minute" }, cache: { maxAge: 60, etag: true } } }, async () => {
+  // sharedMaxAge：热词是全体同一份聚合（只读、无身份、无写入，见上），
+  // 允许共享缓存 60s + SWR 300s；带身份头/cookie 由 onSend 降级 private。
+  app.get("/api/search/hotwords", { config: { rateLimit: { max: 120, timeWindow: "1 minute" }, cache: { maxAge: 60, sharedMaxAge: 60, staleWhileRevalidate: 300, etag: true } } }, async () => {
     const [topRead, zeroRead] = await Promise.allSettled([
       ctx.repo.suggestableTopQueries(180, 30),
       ctx.repo.zeroResultQueries(180, 30),
@@ -129,6 +131,8 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     return { hotwords, ...(degraded ? { suggestionsDegraded: true } : {}) };
   });
 
+  // 刻意不加 sharedMaxAge：响应按身份个性化排序，且每次请求有
+  // recordEvent / 搜索历史写入副作用——进共享缓存既串人又吞记账。
   app.get("/api/search", { config: { rateLimit: { max: 600, timeWindow: "1 minute" }, cache: { maxAge: 20, etag: true, vary: SEARCH_VARY } } }, async (req, reply) => {
     const parsed = searchBody.safeParse(req.query ?? {});
     if (!parsed.success) return badRequest(reply, "参数无效", parsed.error.issues);

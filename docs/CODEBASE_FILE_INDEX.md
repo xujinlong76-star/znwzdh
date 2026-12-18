@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T06:52:27.457Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T07:32:30.248Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 643 | 640 | 3 |
+| `apps/api` | 644 | 641 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9644 | 3082 | 6562 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12005** | **5337** | **6667** |
+| **合计** | **12006** | **5338** | **6667** |
 
 ## `根级文件`
 
@@ -289,7 +289,7 @@
 | `apps/api/src/routes/scene-reviews.ts` | 60 |
 | `apps/api/src/routes/scenes.ts` | 232 |
 | `apps/api/src/routes/screenshots.ts` | 144 |
-| `apps/api/src/routes/search.ts` | 354 |
+| `apps/api/src/routes/search.ts` | 379 |
 | `apps/api/src/routes/shared.ts` | 737 |
 | `apps/api/src/routes/similar.ts` | 592 |
 | `apps/api/src/routes/site-prices.ts` | 622 |
@@ -657,6 +657,7 @@
 | `apps/api/test/search-hotwords.test.ts` | 140 |
 | `apps/api/test/search-identity-consistency.test.ts` | 242 |
 | `apps/api/test/search-pack-login-wall.test.ts` | 141 |
+| `apps/api/test/search-payload-slim.test.ts` | 109 |
 | `apps/api/test/search-personalize-contract.test.ts` | 35 |
 | `apps/api/test/search-query-limit.test.ts` | 123 |
 | `apps/api/test/search-related-tags.test.ts` | 84 |
@@ -2831,7 +2832,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 120 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 105 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4480 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4436 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -4631,7 +4632,7 @@
 | `packages/core/src/rest-responses/rank-brief.ts` | 290 |
 | `packages/core/src/rest-responses/scene.ts` | 71 |
 | `packages/core/src/rest-responses/search-history.ts` | 28 |
-| `packages/core/src/rest-responses/search.ts` | 90 |
+| `packages/core/src/rest-responses/search.ts` | 92 |
 | `packages/core/src/rest-responses/site.ts` | 125 |
 | `packages/core/src/rest-responses/submissions.ts` | 72 |
 | `packages/core/src/rest-responses/taxonomy-admin.ts` | 47 |

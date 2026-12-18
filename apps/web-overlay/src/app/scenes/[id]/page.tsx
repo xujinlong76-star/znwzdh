@@ -70,9 +70,12 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const probe = await loadSceneDetail(safeId)
   if (probe.status === 'miss') notFound()
   if (probe.status !== 'ok') {
-    // 取数失败：通用元数据（标题与索引页区分），不从 URL 段编造场景名/计数
+    // 取数失败：通用元数据（标题与索引页区分），不从 URL 段编造场景名/计数。
+    // noindex,follow 同 site/[id] 先例：降级壳会被当正常 ISR 快照缓存，
+    // 通用标题空页不得收录，正常快照覆盖回来后 noindex 一起消失。
     return {
       title: '场景包详情',
+      robots: { index: false, follow: true },
       description: '按步骤把一件事办完的网站流程：每一步都给能直接打开的网站。',
       alternates: { canonical: sceneCanonical(safeId) },
     }

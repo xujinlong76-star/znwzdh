@@ -86,9 +86,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (probe.status === 'miss') notFound()
   const canonical = pubCanonical(safeSlug)
   if (probe.status === 'failed') {
-    // 降级：不编造标题与条数，用通用标题（与合集详情页一致）
+    // 降级：不编造标题与条数，用通用标题（与合集详情页一致）。
+    // noindex,follow 同 site/[id] 先例：降级壳会被当正常 ISR 快照缓存，
+    // 通用标题空页不得收录，正常快照覆盖回来后 noindex 一起消失。
     return {
       title: '公开导航页',
+      robots: { index: false, follow: true },
       description: '别人分享的导航页：不用登录就能看的只读站点清单。',
       alternates: { canonical },
       ...(await pageShareMetadata({

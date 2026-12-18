@@ -102,8 +102,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (probe.status === 'miss') notFound()
   const canonical = shareCanonical(safeSlug)
   if (probe.status === 'failed') {
+    // noindex,follow 同 site/[id] 先例：降级壳会被当正常 ISR 快照缓存，
+    // 通用标题空页不得收录，正常快照覆盖回来后 noindex 一起消失。
     return {
       title: '对照表分享',
+      robots: { index: false, follow: true },
       description: '别人分享的对照表：冻结在某一天的只读对照，内容不再更新。',
       alternates: { canonical },
     }

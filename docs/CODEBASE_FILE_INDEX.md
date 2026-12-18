@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T07:40:56.127Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T07:44:50.854Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 645 | 642 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9663 | 3101 | 6562 |
+| `apps/web-overlay` | 9666 | 3104 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12026** | **5358** | **6667** |
+| **合计** | **12029** | **5361** | **6667** |
 
 ## `根级文件`
 
@@ -782,7 +782,7 @@
 | `apps/web/src/app/api/search/route.ts` | 86 |
 | `apps/web/src/app/page.tsx` | 505 |
 | `apps/web/src/app/videos/page.tsx` | 114 |
-| `apps/web/src/components/navigation-content.tsx` | 2638 |
+| `apps/web/src/components/navigation-content.tsx` | 2643 |
 | `apps/web/src/components/search-bar.tsx` | 586 |
 | `apps/web/src/lib/arithmetic.ts` | 133 |
 | `apps/web/src/lib/client-vector-search.ts` | 224 |
@@ -1869,6 +1869,7 @@
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/config.ts` | 12 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/route.ts` | 190 |
 | `apps/web-overlay/src/app/api/brief/history/route.ts` | 27 |
+| `apps/web-overlay/src/app/api/categories/counts/route.ts` | 14 |
 | `apps/web-overlay/src/app/api/categories/route.ts` | 10 |
 | `apps/web-overlay/src/app/api/cron/video-harvest/route.ts` | 145 |
 | `apps/web-overlay/src/app/api/cron/video-health-sweep/route.ts` | 152 |
@@ -1908,6 +1909,7 @@
 | `apps/web-overlay/src/app/api/sites/route.ts` | 11 |
 | `apps/web-overlay/src/app/api/submissions/[number]/route.ts` | 418 |
 | `apps/web-overlay/src/app/api/submissions/route.ts` | 329 |
+| `apps/web-overlay/src/app/api/tags/route.ts` | 13 |
 | `apps/web-overlay/src/app/api/videos/[id]/items/route.ts` | 295 |
 | `apps/web-overlay/src/app/api/videos/[id]/route.ts` | 145 |
 | `apps/web-overlay/src/app/api/videos/ai-autonomous-harvest/route.ts` | 144 |
@@ -3111,6 +3113,7 @@
 | `apps/web-overlay/test/algo-numbers-verify.test.ts` | 175 |
 | `apps/web-overlay/test/algorithm-hud.test.ts` | 101 |
 | `apps/web-overlay/test/api-error-envelope.test.ts` | 69 |
+| `apps/web-overlay/test/api-proxy-counts-tags.test.ts` | 85 |
 | `apps/web-overlay/test/api-shape-tolerance.test.ts` | 58 |
 | `apps/web-overlay/test/api-tokens-panel-scope.test.ts` | 131 |
 | `apps/web-overlay/test/api-unknown-404.test.ts` | 58 |

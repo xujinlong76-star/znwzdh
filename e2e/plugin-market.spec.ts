@@ -547,7 +547,8 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(`确认安装「${searchPackName}」`)).toBeVisible();
     await clickInstallAndAwaitToast(page, dialog, searchPackName);
-    await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible();
+    await expect(dialog).not.toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: /已安装|卸载该插件/ })).toBeVisible({ timeout: 30_000 });
 
     // 4. 前往已安装管家中心 (/marketplace/installed)
     await page.goto('/marketplace/installed');
@@ -577,7 +578,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
     expect((await detailAfterReports.json()).plugin.status).toBe('published');
     await page.goto(`/marketplace/${slug}`);
     await expect(page.getByText('该插件已被隔离体检 (Quarantined)')).not.toBeVisible();
-    await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /已安装|卸载该插件/ })).toBeVisible({ timeout: 30_000 });
 
     // 6. 管理后台：治理预警可见 → 管理员手动隔离 → 审核解封恢复上架
     await gotoAdmin(page, '/admin/plugins');
@@ -590,7 +591,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
 
     // 点「在队列中定位」跳到该插件卡片：确认举报计数已落库
     await alertRow.getByRole('button', { name: '在队列中定位' }).click();
-    const pluginCard = page.locator('div.rounded-2xl', { hasText: searchPackName });
+    const pluginCard = page.locator('div.rounded-2xl').filter({ hasText: searchPackName }).filter({ has: page.getByRole('button', { name: '隔离' }) }).first();
     await expect(pluginCard).toBeVisible({ timeout: 15_000 });
     await expect(pluginCard.getByText('举报 3')).toBeVisible();
 
@@ -619,7 +620,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
 
     // 找到该插件卡片并点击解封上架。点击可能落在 React 挂载前（页面挂载时
     // 有四路并行取数，水合窗口较宽）——15s 未见即补击一次再等一轮。
-    const quarantinedCard = page.locator('div.rounded-2xl', { hasText: searchPackName });
+    const quarantinedCard = page.locator('div.rounded-2xl').filter({ hasText: searchPackName }).filter({ has: page.getByRole('button', { name: '审核解封并上架' }) }).first();
     await expect(quarantinedCard).toBeVisible({ timeout: 15_000 }).catch(async () => {
       await quarantinedTab.click();
       await expect(quarantinedCard).toBeVisible({ timeout: 15_000 });

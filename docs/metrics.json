@@ -27,19 +27,19 @@
       "lines": 2447
     },
     "scripts": {
-      "files": 342,
-      "lines": 79061
+      "files": 345,
+      "lines": 79492
     }
   },
   "scriptsIndex": {
-    "files": 342,
-    "topLevelMjs": 190,
+    "files": 345,
+    "topLevelMjs": 191,
     "topLevelCheckMjs": 66
   },
   "restRoutes": 426,
   "bffRoutes": 64,
   "pages": 106,
-  "testFiles": 1690,
+  "testFiles": 1691,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -49,7 +49,7 @@
   "e2eSpecs": 58,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
-    "collectedApprox": 1623
+    "collectedApprox": 1624
   },
   "tables": 96,
   "tablesDrizzle": 63,
@@ -58,6 +58,6 @@
     "steps": 155,
     "lines": 1504
   },
-  "docsMd": 236,
+  "docsMd": 237,
   "node": "v24.22.1"
 }

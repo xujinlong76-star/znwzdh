@@ -992,22 +992,9 @@ async savedPluginEmbeddings(filter?: {
   }
 
   /* ------------------------------ LLM 单价簿 ------------------------------ */
-
-  async listLlmModelPrices() {
-    return llmPriceRepo.listLlmModelPrices(this);
-  }
-
-/** 按模型名取单价；空名或找不到返回 null。 */
-  async getLlmModelPrice(model: string) {
-    return llmPriceRepo.getLlmModelPrice(this, model);
-  }
-
-  async replaceLlmModelPrices(
-    items: Array<{ model: string; promptPer1kRmb: number; completionPer1kRmb: number }>,
-    audit?: { actor: string; actorKind: string; ip?: string },
-  ) {
-    return llmPriceRepo.replaceLlmModelPrices(this, items, audit);
-  }
+  async listLlmModelPrices() { return llmPriceRepo.listLlmModelPrices(this); }
+  async getLlmModelPrice(model: string) { return llmPriceRepo.getLlmModelPrice(this, model); }
+  async replaceLlmModelPrices(items: Array<{ model: string; promptPer1kRmb: number; completionPer1kRmb: number }>, audit?: { actor: string; actorKind: string; ip?: string }) { return llmPriceRepo.replaceLlmModelPrices(this, items, audit); }
 
   /* ------------------------------ LLM 配额预留 ------------------------------ */
 

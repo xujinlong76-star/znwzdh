@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T07:32:30.248Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T08:16:24.626Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -3295,7 +3295,7 @@
 | `apps/web-overlay/test/format-hot-value.test.ts` | 46 |
 | `apps/web-overlay/test/format-relative-time.test.ts` | 41 |
 | `apps/web-overlay/test/fullscan-a8-visit-reporting.test.ts` | 398 |
-| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2294 |
+| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2299 |
 | `apps/web-overlay/test/fullscan-round36-collection.test.ts` | 98 |
 | `apps/web-overlay/test/fullscan-round37-collection.test.ts` | 196 |
 | `apps/web-overlay/test/fullscan-round38-review.test.ts` | 122 |
@@ -3517,7 +3517,7 @@
 | `apps/web-overlay/test/plugin-install-ux.test.ts` | 235 |
 | `apps/web-overlay/test/plugin-kind.test.ts` | 73 |
 | `apps/web-overlay/test/plugin-manifest-parity.test.ts` | 53 |
-| `apps/web-overlay/test/plugin-market-board-batch2.test.ts` | 282 |
+| `apps/web-overlay/test/plugin-market-board-batch2.test.ts` | 279 |
 | `apps/web-overlay/test/plugin-market-categories.test.ts` | 243 |
 | `apps/web-overlay/test/plugin-market-load-failure.test.ts` | 629 |
 | `apps/web-overlay/test/plugin-market-phase2-d-admin.test.ts` | 225 |

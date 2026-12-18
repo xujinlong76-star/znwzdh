@@ -173,7 +173,7 @@ describe("鉴权模式：scope 含义（admin ⊇ write ⊇ read）", () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it("write token 不能隐藏/恢复插件评价；admin token 可进入管理 Handler", async () => {
+  it("write token 仍不能隐藏/恢复插件评价；admin token 可进入管理 Handler", async () => {
     const denied = await as(writeTok, "PATCH", "/api/admin/plugin-reviews/non-existent", { action: "hide" });
     expect(denied.statusCode).toBe(403);
     expect(denied.json().message).toContain("admin");

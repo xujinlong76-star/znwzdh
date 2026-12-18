@@ -52,6 +52,7 @@ import { dedupeSitesV4 } from "../site-dedupe.ts";
 import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
 import { migrateCategoryTreeRestructure, rollbackCategoryTreeRestructure } from "./category-tree-restructure.ts";
 import { migrateLegacyTokenExpiry } from "./legacy-token-expiry.ts";
+import { LANG_TO_LANGUAGE_VERSION, migrateLangToLanguage, rollbackLangToLanguage } from "./lang-to-language.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -780,6 +781,14 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       }
     },
   },
+  {
+    version: LANG_TO_LANGUAGE_VERSION,
+    checksum: "v2_lang_to_language_provenance",
+    name: "S1 lang→language 分面归一（逐行来源记录）",
+    up: async (db: Db) => {
+      if ((await migrateLangToLanguage(db)).deferred) return { deferred: true };
+    },
+  },
 ];
 
 /**
@@ -904,6 +913,10 @@ export const MIGRATION_ROLLBACKS: Record<
   "20261202_category_tree_restructure": {
     rollback: rollbackCategoryTreeRestructure,
     note: "反向迁移站点、47 叶搬回原根、删空新叶、补回 5 根行",
+  },
+  [LANG_TO_LANGUAGE_VERSION]: {
+    rollback: rollbackLangToLanguage,
+    note: "只撤销本批有来源且未变动的行，保留原有 language.zh 及其他分面",
   },
 };
 

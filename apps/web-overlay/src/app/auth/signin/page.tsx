@@ -60,6 +60,9 @@ function SignInContent() {
   useEffect(() => {
     if (!urlError) return
     setErrorMessage(describeSignInFailure({ error: urlError }).message)
+    // account_not_linked 等需要下一步动作（重发验证邮件）时一并渲染按钮，
+    // 否则用户只看到提示却无路可走（2026-12-18）。
+    setErrorAction(describeSignInFailure({ error: urlError }).action ?? null)
   }, [urlError])
 
   // 注册成功后跳回登录页：给出「已注册，请验证邮箱」的提示

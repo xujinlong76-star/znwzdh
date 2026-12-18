@@ -287,3 +287,39 @@ describe("登录页接线", () => {
     expect(src).not.toContain("默认");
   });
 });
+
+describe("GitHub 回调 account_not_linked：专属引导，不再沉默/通用兜底（2026-12-18）", () => {
+  // 真实缺陷：同邮箱本地账号未验证 → better-auth 拒绝隐式链接，
+  // 回调 302 到 /?error=account_not_linked，首页不读 error，
+  // 登录页即使收到也只落通用兜底，用户不知道要先验证邮箱。
+  it("account_not_linked：说清该邮箱已有账号、先验证邮箱，并给重发验证动作", () => {
+    const notice = describeSignInFailure({ error: "account_not_linked" });
+    expect(notice.message).toContain("已有账号");
+    expect(notice.message).toContain("验证邮箱");
+    expect(notice.message).toContain("GitHub");
+    expect(notice.message).not.toContain("account_not_linked");
+    expect(notice.action).toBe("resend-verification");
+    expect(notice.userInput).toBe(true);
+    expect(notice.retryable).toBe(true);
+  });
+
+  it("未知 error 参数：通用提示且绝不回显原始参数（防 XSS/钓鱼文案注入）", () => {
+    const payload = '<script>alert(1)</script>';
+    const notice = describeSignInFailure({ error: payload });
+    expect(notice.message).not.toContain(payload);
+    expect(notice.message).not.toContain("<script>");
+    expect(notice.message.length).toBeGreaterThan(8);
+  });
+
+  it("GitHub 登录显式设 errorCallbackURL 落登录页（错误不再落首页沉默）", () => {
+    const client = readFileSync(join(ROOT, "src/lib/auth-client.ts"), "utf8");
+    const fn = client.slice(client.indexOf("export async function signInWithGithub"));
+    expect(fn).toContain("errorCallbackURL");
+    expect(fn).toContain("/auth/signin");
+  });
+
+  it("登录页收到 URL error 时同时渲染下一步动作（重发验证按钮可达）", () => {
+    const src = pageSource();
+    expect(src).toContain("setErrorAction(describeSignInFailure({ error: urlError }).action ?? null)");
+  });
+});

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T12:28:27.587Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T15:9:19.428Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -1989,7 +1989,7 @@
 | `apps/web-overlay/src/app/import/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/import/page.tsx` | 77 |
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 49 |
-| `apps/web-overlay/src/app/layout.tsx` | 377 |
+| `apps/web-overlay/src/app/layout.tsx` | 385 |
 | `apps/web-overlay/src/app/manifest.ts` | 42 |
 | `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 83 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-header.tsx` | 46 |
@@ -3287,7 +3287,7 @@
 | `apps/web-overlay/test/feature-mask-store.test.ts` | 222 |
 | `apps/web-overlay/test/featured-collections.test.ts` | 406 |
 | `apps/web-overlay/test/feed-parse.test.ts` | 215 |
-| `apps/web-overlay/test/feed.test.ts` | 116 |
+| `apps/web-overlay/test/feed.test.ts` | 129 |
 | `apps/web-overlay/test/field-names.test.ts` | 251 |
 | `apps/web-overlay/test/filter-bar.test.ts` | 104 |
 | `apps/web-overlay/test/first-visit-degrade-honesty.test.ts` | 153 |

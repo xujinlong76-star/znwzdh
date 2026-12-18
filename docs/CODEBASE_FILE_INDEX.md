@@ -2079,7 +2079,7 @@
 | `apps/web-overlay/src/app/search/error.tsx` | 17 |
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 177 |
-| `apps/web-overlay/src/app/search/search-results.tsx` | 1242 |
+| `apps/web-overlay/src/app/search/search-results.tsx` | 1248 |
 | `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 173 |
 | `apps/web-overlay/src/app/similar/error.tsx` | 8 |
 | `apps/web-overlay/src/app/similar/loading.tsx` | 6 |
@@ -3609,7 +3609,7 @@
 | `apps/web-overlay/test/search-route-cache.test.ts` | 188 |
 | `apps/web-overlay/test/search-site-detail-nav.test.ts` | 72 |
 | `apps/web-overlay/test/search-suggestions.test.ts` | 214 |
-| `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 295 |
+| `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 320 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
 | `apps/web-overlay/test/secure-random.test.ts` | 129 |
 | `apps/web-overlay/test/security-headers.test.ts` | 374 |

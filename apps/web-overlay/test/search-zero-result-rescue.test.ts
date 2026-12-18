@@ -293,3 +293,28 @@ describe("U-143：零结果「回到第 1 页」不丢分类/分面", () => {
     expect(link).toContain("searchHref({ q, tag, category, facets })");
   });
 });
+
+describe("零结果空态：浏览入口补 P0 枢纽内链（/scenes + /similar）", () => {
+  const results = overlaySource("src/app/search/search-results.tsx");
+  // 只截零结果空态那段 nav（第一处「浏览入口」），无查询空态的同名 nav 不在断言范围
+  const navStart = results.indexOf('<nav aria-label="浏览入口"');
+  const nav = results.slice(navStart, results.indexOf("</nav>", navStart));
+
+  it("场景工作流枢纽：裸 /scenes 链接 + 锚文本在零结果 nav 内", () => {
+    expect(navStart).toBeGreaterThan(-1);
+    expect(nav).toContain('href="/scenes"');
+    expect(nav).toContain("场景工作流找工具");
+  });
+
+  it("平替枢纽：裸 /similar 链接 + 锚文本在零结果 nav 内", () => {
+    expect(nav).toContain('href="/similar"');
+    expect(nav).toContain("找平替工具");
+  });
+
+  it("两条枢纽链接不带 ?q=（裸枢纽 URL，与 /videos、/marketplace 的带 q 出口区分）", () => {
+    expect(nav).not.toContain("/scenes?");
+    expect(nav).not.toContain("/similar?");
+    expect(nav).not.toContain("`/scenes");
+    expect(nav).not.toContain("`/similar");
+  });
+});

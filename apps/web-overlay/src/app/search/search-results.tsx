@@ -544,6 +544,12 @@ function EmptyResults({
         <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">
           全部站点目录
         </Link>
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/scenes">
+          场景工作流找工具
+        </Link>
+        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/similar">
+          找平替工具
+        </Link>
         {q ? (
           <Link
             className="inline-flex min-h-6 items-center gap-1 py-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"

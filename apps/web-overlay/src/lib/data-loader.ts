@@ -103,6 +103,11 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
             mirrors: item.videoConfig.mirrors,
             danmaku: item.videoConfig.danmaku,
             transcript: item.videoConfig.transcript,
+            // indexable 断链修复（2026-12-18，#844）：白名单此前丢弃该字段，
+            // /videos 经 getProcessedData 永远看不到运营显式 noindex，
+            // 索引页 ItemList 过滤无从生效。只透传 false、不写 undefined，
+            // 首屏 payload 零膨胀，消费方 `!== false` 语义不变。
+            ...(item.videoConfig.indexable === false ? { indexable: false } : {}),
         }
     }
 

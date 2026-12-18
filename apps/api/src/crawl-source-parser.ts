@@ -63,25 +63,6 @@ export function parsePageItem(body: string, url: string): CrawlDiscoveredItem {
 }
 
 
-/** robots.txt 通配符匹配：分段顺序扫描，避免远端规则触发正则灾难性回溯。 */
-export function robotsPatternMatches(pattern: string, path: string, anchored: boolean): boolean {
-  const segments = pattern.split("*");
-  const first = segments[0] ?? "";
-  if (!path.startsWith(first)) return false;
-  let pos = first.length;
-  for (let i = 1; i < segments.length; i++) {
-    const segment = segments[i] ?? "";
-    if (segment === "") continue;
-    const isLast = i === segments.length - 1;
-    if (anchored && isLast) return path.endsWith(segment) && path.length - segment.length >= pos;
-    const found = path.indexOf(segment, pos);
-    if (found < 0) return false;
-    pos = found + segment.length;
-  }
-  if (anchored && segments.length === 1) return path.length === first.length;
-  return true;
-}
-
 
 /**
  * robots 路径通配匹配（`*` 任意串、末尾 `$` 锚定全长、无 `$` 前缀语义）。

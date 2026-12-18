@@ -394,7 +394,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // 上一轮只有 test-web 的 web-budget 被点名过；这轮把同样口径套到新接的 4 个作业上，
     // 挑 check-isr-live 的 isr-hub（中枢启动）——它是 env 准备步骤，不是门禁：
     // 删掉 id 后 `toJSON(steps)` 里没这个键，撤防账就再也说不出「预览站没起来」这句话。
-    const weakened = editStep("nohup node apps/api/src/main.ts > /tmp/hub.log", (step) =>
+    const weakened = editStep('nohup node apps/api/src/main.ts > "$RUNNER_TEMP/hub.log"', (step) =>
       step.filter((l) => !/^ {8}id: isr-hub$/.test(l)),
     );
     expect(weakened).not.toContain("id: isr-hub");

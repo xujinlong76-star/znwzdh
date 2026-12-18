@@ -1991,7 +1991,7 @@
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 49 |
 | `apps/web-overlay/src/app/layout.tsx` | 377 |
 | `apps/web-overlay/src/app/manifest.ts` | 42 |
-| `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 83 |
+| `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 101 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-header.tsx` | 46 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-modals.tsx` | 434 |
 | `apps/web-overlay/src/app/marketplace/[slug]/detail-shared.ts` | 33 |
@@ -3414,7 +3414,7 @@
 | `apps/web-overlay/test/main-chain-zero-coverage.test.ts` | 293 |
 | `apps/web-overlay/test/main-landmark.test.ts` | 201 |
 | `apps/web-overlay/test/market-seed-plan.test.ts` | 106 |
-| `apps/web-overlay/test/marketplace-catalog-route.test.ts` | 48 |
+| `apps/web-overlay/test/marketplace-catalog-route.test.ts` | 72 |
 | `apps/web-overlay/test/marketplace-catalog.test.ts` | 59 |
 | `apps/web-overlay/test/marketplace-filters.test.ts` | 76 |
 | `apps/web-overlay/test/marketplace-visual.test.ts` | 117 |

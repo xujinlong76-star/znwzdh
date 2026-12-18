@@ -4,7 +4,7 @@
  * 环境：仓库 vitest 是 node 环境、无 jsdom / @testing-library——组件挂载
  * 测不了（见 handoff-card.test.ts 同款说明），接线与空态纪律走源码守卫体例：
  *   - 对照表经 next/dynamic + { ssr: false } 懒加载，不进首屏 chunk；
- *   - 对照页 noindex, nofollow，不进 sitemap、不进底栏导航；
+ *   - 对照页 noindex, follow（U-7 公开化后口径，轮次44），不进 sitemap、不进底栏导航；
  *   - 收藏夹“横向对比”按钮的数量校验与 URL 传参；
  *   - 对照表渲染纪律：移动端卡片堆叠断点、差异高亮复用现有色板、
  *     缺失格“未验证”、无 winner、结论不写进任何站点 note。
@@ -58,11 +58,17 @@ describe('对照页壳：懒加载 + searchParams 传参', () => {
 })
 
 describe('对照页不被收录', () => {
-  it('layout 下发 robots noindex, nofollow', () => {
+  it('layout 下发 robots noindex, follow + canonical 收敛参数变体', () => {
+    // U-7 公开化后：参数组合仍不收录，但 follow 保留详情内链（同 /search）；
+    // 描述不得回退到私人时代的「我收藏的…我的备注」口径。
     const code = stripComments(layout)
     expect(code).toContain('robots')
     expect(code).toContain('index: false')
-    expect(code).toContain('follow: false')
+    expect(code).toContain('follow: true')
+    expect(code).not.toContain('follow: false')
+    expect(code).toContain("canonical: '/compare'")
+    expect(code).not.toContain('我收藏的')
+    expect(code).not.toContain('我的备注')
   })
 
   it('不进 sitemap、不进底栏导航', () => {

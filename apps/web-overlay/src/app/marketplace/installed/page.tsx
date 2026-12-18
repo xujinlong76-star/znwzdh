@@ -65,9 +65,19 @@ import {
   Search,
   Store,
   Trash2,
+  type LucideIcon,
 } from 'lucide-react'
 
 type KindTab = 'all' | 'theme' | 'search-pack' | 'site-pack' | 'workspace-preset' | 'bundle'
+
+// 图标兜底（William 红线：不用字母替代图标）：item.icon 缺失时按契约 kind 取真图标。
+const KIND_ICON: Record<HubPluginInstalledItem['kind'], LucideIcon> = {
+  'site-pack': FolderKanban,
+  'workspace-preset': LayoutDashboard,
+  theme: Palette,
+  'search-pack': Search,
+  bundle: Boxes,
+}
 
 /**
  * 已安装插件页：列表、主题启用/重置、升级、卸载与批量更新。
@@ -780,6 +790,8 @@ export default function InstalledPluginsPage() {
               const isUninstalling = uninstallingSlug === item.slug
               const isToggling = togglingSlug === item.slug
 
+              const FallbackIcon = KIND_ICON[item.kind]
+
               return (
                 <div
                   key={item.id}
@@ -791,9 +803,7 @@ export default function InstalledPluginsPage() {
                         {item.icon ? (
                           <span className="text-2xl shrink-0">{item.icon}</span>
                         ) : (
-                          <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
-                            {item.name.slice(0, 1)}
-                          </div>
+                          <FallbackIcon className="w-8 h-8" />
                         )}
                         <div className="min-w-0">
                           <Link

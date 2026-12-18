@@ -109,6 +109,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       robots: { index: false, follow: true },
       description: '别人分享的对照表：冻结在某一天的只读对照，内容不再更新。',
       alternates: { canonical },
+      robots: { index: false, follow: true },
     }
   }
   const count = probe.data.snapshot.items.length

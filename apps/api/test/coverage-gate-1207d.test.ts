@@ -49,10 +49,10 @@ async function boot(dir: string, db: string, extra: Parameters<typeof loadConfig
 }
 
 /* ------------------------------------------------------------------ *
- * p1-market-browse.ts：seed-sync 审计失败容错回调（403-405 行）
- * 审计写库失败时 .catch 回调必须跑，主流程仍返回 202。
+ * p1-market-browse.ts：seed-sync 严格审计事务回滚
+ * 审计写库失败时，任务入队必须随事务回滚，不能返回 202。
  * ------------------------------------------------------------------ */
-describe("coverage-gate p1-market-browse.ts seed-sync audit catch", () => {
+describe("coverage-gate p1-market-browse.ts seed-sync audit rollback", () => {
   let dir: string;
   let ctx: AppContext;
   let app: Awaited<ReturnType<typeof buildServer>>;
@@ -72,16 +72,13 @@ describe("coverage-gate p1-market-browse.ts seed-sync audit catch", () => {
     vi.restoreAllMocks();
   });
 
-  it("POST /api/admin/plugins/seed-sync：审计写库失败仍 202，容错回调跑过", async () => {
-    const auditSpy = vi.spyOn(ctx.repo, "audit").mockRejectedValue(new Error("audit down"));
+  it("POST /api/admin/plugins/seed-sync：审计写库失败回滚任务入队", async () => {
+    const auditSpy = vi.spyOn(ctx.repo, "auditStrict").mockRejectedValue(new Error("audit down"));
     const res = await app.inject({ method: "POST", url: "/api/admin/plugins/seed-sync" });
-    expect(res.statusCode).toBe(202);
-    expect(res.json().ok).toBe(true);
-    expect(typeof res.json().jobId).toBe("string");
+    expect(res.statusCode).toBe(500);
     expect(auditSpy).toHaveBeenCalled();
-    // void … .catch 回调是微任务：等一拍再断言覆盖落点已跑过
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(auditSpy.mock.results[0]?.type).toBe("return");
+    const jobs = await ctx.repo.raw("SELECT id FROM jobs WHERE kind='plugin_seed_sync'");
+    expect(jobs).toHaveLength(0);
   });
 });
 

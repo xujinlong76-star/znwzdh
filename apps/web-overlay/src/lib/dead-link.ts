@@ -90,3 +90,23 @@ export function formatWaybackTimestamp(savedAt: number | Date | null | undefined
 export function buildDeadLinkWaybackUrl(href: string, savedAt?: number | Date | null): string {
   return buildWaybackSnapshotUrl(href, formatWaybackTimestamp(savedAt) ?? undefined);
 }
+
+/**
+ * 详情页死链承接判定（轮次32，Dang.ai 生命周期对比后统一口径）：
+ * 横幅（Wayback 快照 + 平替入口）与纠错默认勾选只认这一处，三源任一触发——
+ * ① 库内 status 已标 broken；② 服务端巡检已判 dead 档（连续失败 >= 2 的
+ * 硬条件，见 siteHealthState）；③ 用户本机测速不可达。
+ * 此前详情页只认 ①③：巡检已判「已失效」但 status 仍 active 时，徽标报死、
+ * 横幅与平替回退却不出现，口径分叉。疑似档（单次失败/软404/停放）与
+ * 反爬档（401/403/429）永不触发——误标停服的信任损失高于漏标，
+ * 与 isDeadLinkHealth 的保守口径一致。
+ */
+export function isDetailDeadLink(input: {
+  status?: string | null | undefined;
+  healthState?: SiteHealthState | null | undefined;
+  livePingReachable?: boolean | null | undefined;
+}): boolean {
+  if (input.status === "broken") return true;
+  if (isDeadLinkHealth(input.healthState)) return true;
+  return input.livePingReachable === false;
+}

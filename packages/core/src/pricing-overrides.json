@@ -4,6 +4,11 @@
   "evidence": "官网设免费层与 Plus/Pro 付费档",
   "title": "ChatGPT"
  },
+ "character.ai": {
+  "pricing": "freemium",
+  "evidence": "官网设免费层与 c.ai+ 付费订阅档（2026-12-17 收录时核实）",
+  "title": "Character.AI"
+ },
  "chat.deepseek.com": {
   "pricing": "free",
   "evidence": "官方聊天服务免费开放，API 另按量计费",
@@ -4598,11 +4603,6 @@
   "pricing": "free",
   "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
   "title": "Magic Design"
- },
- "boyaslotmania.com/egames/PGSOFT": {
-  "pricing": "free",
-  "evidence": "官网无定价页且首页无付费信号（2026-12-02 实测）",
-  "title": "Magician"
  },
  "mastergo.com": {
   "pricing": "paid",

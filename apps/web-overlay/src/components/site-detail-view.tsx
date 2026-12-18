@@ -1130,7 +1130,7 @@ export function SiteDetailView({
                 <dt className="text-muted-foreground shrink-0">收录时间</dt>
                 <dd>
                   {createdDay}
-                  {archivedForDays !== null ? ` · 已收录 ${archivedForDays} 天` : ''}
+                  {archivedForDays !== null ? (archivedForDays < 1 ? ' · 收录不足 1 天' : ` · 已收录 ${archivedForDays} 天`) : ''}
                 </dd>
               </div>
             )}
@@ -1192,7 +1192,7 @@ export function SiteDetailView({
                 可横向对比
               </button>
             )}
-            {archivedForDays !== null ? `；本条自 ${createdDay} 收录，已维护 ${archivedForDays} 天` : ''}
+            {archivedForDays !== null ? (archivedForDays < 1 ? `；本条自 ${createdDay} 收录，收录不足 1 天` : `；本条自 ${createdDay} 收录，已收录 ${archivedForDays} 天`) : ''}
             {checkedDay
               ? `。最近一次可达性巡检于 ${checkedDay} 完成${site.health?.httpStatus ? `，返回 HTTP ${site.health.httpStatus}` : ''}`
               : ''}

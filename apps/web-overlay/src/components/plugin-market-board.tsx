@@ -53,9 +53,9 @@ import { rankingMetric } from '@/lib/plugins/marketplace-rankings'
 import {
   COUNT_SORTS,
   DEFAULT_MARKETPLACE_SORT,
-  MARKETPLACE_KIND_LABELS as KIND_LABELS,
   buildMarketplaceQuery,
   countSortDegenerateKind,
+  marketplaceKindLabel,
   parseMarketplaceFilters,
   type CountSortDegenerateKind,
   type MarketplaceSort,
@@ -883,9 +883,9 @@ export function PluginMarketBoard({
                 type="button"
                 onClick={() => setKind('')}
                 className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-2.5 py-1 text-muted-foreground hover:text-foreground hover:bg-background transition-colors"
-                aria-label={`移除类型筛选 ${(Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined) ?? kind}`}
+                aria-label={`移除类型筛选 ${marketplaceKindLabel(kind)}`}
               >
-                类型：{(Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined) ?? kind}
+                类型：{marketplaceKindLabel(kind)}
                 <X className="w-3 h-3" />
               </button>
             )}

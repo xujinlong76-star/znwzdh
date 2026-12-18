@@ -41,7 +41,17 @@ export async function GET() {
     })
   }
 
-  const xml = await buildFeedXml(origin)
+  let xml: string
+  try {
+    xml = await buildFeedXml(origin)
+  } catch {
+    // 取数失败/空集：503 可重试，绝不把「全站无内容」版 feed 交给聚合器
+    // 并被 s-maxage 缓存一小时（与主 sitemap 四路全失败抛错保旧版同纪律）
+    return new Response('feed temporarily unavailable', {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
+    })
+  }
   return new Response(xml, {
     headers: {
       'content-type': 'application/rss+xml; charset=utf-8',
@@ -71,6 +81,10 @@ async function buildFeedXml(origin: string): Promise<string> {
   const sites = (rankRes?.hits ?? [])
     .map((hit) => hit.site)
     .filter((site): site is HubSite => Boolean(site) && site.status === 'active')
+
+  // 空集必然是上游取数失败（最新收录榜不可能为空）：在 'use cache' 内抛错，
+  // 空结果不进缓存、GET 层转 503，下一次轮询即可自愈
+  if (sites.length === 0) throw new Error('feed: 最新收录取数为空，拒绝生成空 feed')
 
   return buildSiteFeedXml({
     origin,

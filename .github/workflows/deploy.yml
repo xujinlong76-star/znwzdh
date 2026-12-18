@@ -4,15 +4,18 @@
 # 架构要点：
 #   1. 在 GitHub Hosted Runner (ubuntu-latest, 7GB+ RAM) 完成隔离构建，绝不在
 #      1.75GB 内存的生产 ECS 上执行 next build / esbuild，杜绝 OOM。
-#   2. 输出 standalone Web 包 + esbuild 单文件 API，通过核心功能指纹校验后，
-#      以 SCP + 远端原子 mv 方式热切换并清理 Nginx 代理缓存。
-#   3. 验收任何一项失败自动触发秒级回滚（恢复上一版 .next + main.mjs）。
+#   2. 输出 standalone Web 包 + esbuild 单文件 API，通过核心功能指纹与体积校验后，
+#      以 SCP + 远端原子 mv 方式热切换，容器就绪后清理 Nginx 缓存并预热。
+#   3. 支持 live-sync-1204 自动发布、v*.*.* Tag 自动创建 GitHub Release、
+#      验收失败自动秒级回滚并创建告警 Issue。
 # ==============================================================================
 name: Deploy Production (58q8.com)
 
 on:
   push:
     branches: [live-sync-1204]
+    tags:
+      - 'v*.*.*'
     paths-ignore:
       - 'docs/**'
       - '**.md'
@@ -40,8 +43,9 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
   issues: write
+  actions: write
 
 concurrency:
   group: deploy-production-58q8
@@ -85,7 +89,7 @@ jobs:
         run: |
           if [ "$INPUT_TARGET" != "auto" ]; then
             echo "target=$INPUT_TARGET" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] || [[ "${{ github.ref }}" == refs/tags/* ]]; then
             echo "target=both" >> "$GITHUB_OUTPUT"
           else
             changed=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
@@ -146,6 +150,7 @@ jobs:
           node scripts/check-frontend-typecheck.mjs
 
       - name: 隔离构建与特征指纹自检
+        id: build
         run: |
           node scripts/ci-build-release.mjs \
             --target="${{ steps.scope.outputs.target }}" \
@@ -186,7 +191,7 @@ jobs:
           BUILD_SHA: ${{ steps.meta.outputs.sha }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
         run: |
-          SSH_OPTS="-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          SSH_OPTS="-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
           scp $SSH_OPTS scripts/ops/deploy-atomic.sh "${DEPLOY_USER}@${DEPLOY_HOST}:/www/wwwroot/www.58q8.com/ops/deploy-atomic.sh"
 
           WEB_ARG=""
@@ -209,9 +214,9 @@ jobs:
           APP_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
-          sleep 4
           # 1. /api/health 版本与状态校验（重试最多 10 次）
           ok=0
+          health=""
           for i in $(seq 1 10); do
             health=$(curl -fsS --max-time 8 "https://www.58q8.com/api/health" || true)
             if echo "$health" | grep -q "\"version\":\"${APP_VERSION}\""; then
@@ -227,7 +232,7 @@ jobs:
           fi
 
           # 2. 核心路由与 API 状态码校验
-          for path in "/" "/marketplace" "/changelog" "/site/nav-13c7322f7903" "/api/similar?q=cp.baidu.com"; do
+          for path in "/" "/marketplace" "/changelog" "/site/nav-13c7322f7903" "/api/plugins" "/api/sites" "/api/similar?q=cp.baidu.com" "/robots.txt" "/sitemap.xml"; do
             code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "https://www.58q8.com${path}")
             echo "GET https://www.58q8.com${path} -> HTTP $code"
             if [ "$code" != "200" ]; then
@@ -236,23 +241,30 @@ jobs:
             fi
           done
 
-          # 3. 裸域 301 重定向校验
+          # 3. 裸域 301 重定向与 HSTS 安全头校验
           apex_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://58q8.com/")
           if [ "$apex_code" != "301" ] && [ "$apex_code" != "308" ]; then
             echo "❌ Apex redirect check failed: https://58q8.com/ returned $apex_code"
             exit 1
           fi
+          headers=$(curl -sSI --max-time 10 "https://www.58q8.com/")
+          if ! echo "$headers" | grep -qi "Strict-Transport-Security:"; then
+            echo "❌ Missing Strict-Transport-Security header on https://www.58q8.com/"
+            exit 1
+          fi
 
-          # 4. 校验首页与市场页引用的全部 CSS chunk 返回 200（防静态资源 404）
+          # 4. 校验首页与市场页引用的全部 CSS & JS chunk 返回 200（防静态资源 404）
+          verified_css=0
           for page in "/" "/marketplace"; do
             html=$(curl -fsS --max-time 15 "https://www.58q8.com${page}")
-            chunks=$(echo "$html" | grep -oE '/_next/static/chunks/[^"'\'' ]+\.css' | sort -u || true)
+            chunks=$(echo "$html" | grep -oE '/_next/static/chunks/[^"'\'' ]+\.(css|js)' | sort -u || true)
             for c in $chunks; do
               ccode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://www.58q8.com${c}")
               if [ "$ccode" != "200" ]; then
-                echo "❌ CSS chunk 404/error on ${page}: ${c} -> HTTP $ccode"
+                echo "❌ Static chunk 404/error on ${page}: ${c} -> HTTP $ccode"
                 exit 1
               fi
+              verified_css=$((verified_css + 1))
             done
           done
 
@@ -260,7 +272,47 @@ jobs:
           for p in "/" "/marketplace" "/changelog"; do
             curl -sS -o /dev/null --max-time 15 "https://www.58q8.com${p}" || true
           done
-          echo "🚀 Production verification and cache warm-up passed!"
+          echo "verified_chunks=${verified_css}" >> "$GITHUB_OUTPUT"
+          echo "🚀 Production verification ($verified_css static chunks) and cache warm-up passed!"
+
+      - name: 触发 IndexNow 收录通知与 Tag Release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run indexnow.yml --repo "${{ github.repository }}" || true
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+            if ! gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+              gh release create "$tag" \
+                --repo "${{ github.repository }}" \
+                --title "NavHub $tag" \
+                --generate-notes \
+                .release-dist/release-manifest.json || true
+            fi
+          fi
+
+      - name: 写入部署摘要报告 (Step Summary)
+        if: always()
+        run: |
+          {
+            echo "## 🚀 58q8.com 发布报告"
+            echo ""
+            echo "| 项目 | 值 |"
+            echo "|---|---|"
+            echo "| 版本 | \`v${{ steps.meta.outputs.version }}\` |"
+            echo "| 提交 SHA | \`${{ steps.meta.outputs.short_sha }}\` |"
+            echo "| 发布范围 | \`${{ steps.scope.outputs.target }}\` |"
+            echo "| 构建状态 | \`${{ steps.build.outcome }}\` |"
+            echo "| 线上验收 | \`${{ steps.verify.outcome }}\` (校验静态资源数: \`${{ steps.verify.outputs.verified_chunks || '0' }}\`) |"
+            if [ -f .release-dist/release-manifest.json ]; then
+              echo ""
+              echo "### 📦 产物清单"
+              echo '```json'
+              cat .release-dist/release-manifest.json
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 验收失败自动秒级回滚
         if: failure() && steps.ssh_setup.outcome == 'success'
@@ -270,7 +322,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f ~/.ssh/deploy_key ] && [ -n "$DEPLOY_HOST" ]; then
-            ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
               "${DEPLOY_USER}@${DEPLOY_HOST}" \
               "/www/wwwroot/www.58q8.com/ops/deploy-atomic.sh --rollback"
           fi

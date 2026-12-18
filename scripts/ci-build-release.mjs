@@ -3,8 +3,8 @@
  * CI/CD 发布产物隔离构建与指纹校验脚本
  *
  * 在 CI（ubuntu-latest）或本地发布机上构建：
- *   1. Web standalone 产物（.next + server.js + public + .gz 预压缩 + 关键指纹校验）
- *   2. API 单文件 ESM bundle（main.mjs + node --check 语法校验）
+ *   1. Web standalone 产物（.next + server.js + public + .gz 预压缩 + 关键指纹/体积/预渲染校验）
+ *   2. API 单文件 ESM bundle（main.mjs + node --check 语法校验 + 禁用路径/二进制泄露检查）
  *
  * 用法：
  *   node scripts/ci-build-release.mjs --target=both --out-dir=.release-dist
@@ -25,6 +25,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const MAX_WEB_TAR_MB = 140;
 
 function parseArgs(argv) {
   const opts = { target: 'both', outDir: '.release-dist', skipTypecheck: false };
@@ -79,14 +80,23 @@ function collectFiles(dir, extFilter) {
 
 function verifyWebFingerprints(nextDir) {
   const buildIdPath = path.join(nextDir, 'BUILD_ID');
-  if (!existsSync(buildIdPath) || !readFileSync(buildIdPath, 'utf8').trim()) {
-    throw new Error('Missing or empty .next/BUILD_ID');
-  }
+  if (!existsSync(buildIdPath)) throw new Error('Missing .next/BUILD_ID');
+  const buildId = readFileSync(buildIdPath, 'utf8').trim();
+  if (!buildId) throw new Error('Empty .next/BUILD_ID');
+
   const staticDir = path.join(nextDir, 'static');
   const cssFiles = collectFiles(staticDir, /\.css$/);
   const jsFiles = collectFiles(staticDir, /\.js$/);
+  const gzFiles = collectFiles(staticDir, /\.gz$/);
   if (cssFiles.length === 0) throw new Error('No CSS chunks found in .next/static');
   if (jsFiles.length === 0) throw new Error('No JS chunks found in .next/static');
+  if (gzFiles.length === 0) throw new Error('No precompressed .gz files found in .next/static');
+
+  // 校验 prerender-manifest.json 存在（防止静态/ISR 路由表丢失）
+  const prerenderPath = path.join(nextDir, 'prerender-manifest.json');
+  if (!existsSync(prerenderPath)) {
+    throw new Error('Missing .next/prerender-manifest.json');
+  }
 
   const requiredTokens = [
     '_nhp=',
@@ -106,8 +116,9 @@ function verifyWebFingerprints(nextDir) {
     throw new Error(`Missing critical web chunk fingerprints: ${[...remaining].join(', ')}`);
   }
   console.log(
-    `[ci-build] Web fingerprint check OK (BUILD_ID=${readFileSync(buildIdPath, 'utf8').trim()}, css=${cssFiles.length}, js=${jsFiles.length})`,
+    `[ci-build] Web fingerprint check OK (BUILD_ID=${buildId}, css=${cssFiles.length}, js=${jsFiles.length}, gz=${gzFiles.length})`,
   );
+  return { buildId, cssCount: cssFiles.length, jsCount: jsFiles.length, gzCount: gzFiles.length };
 }
 
 function buildWeb(outDir, meta, skipTypecheck) {
@@ -186,12 +197,16 @@ function buildWeb(outDir, meta, skipTypecheck) {
     ]);
   }
 
-  verifyWebFingerprints(standaloneNext);
+  const fp = verifyWebFingerprints(standaloneNext);
 
   const tarPath = path.join(outDir, 'web-release.tar.gz');
   run('tar', ['-czf', tarPath, '-C', standaloneRoot, '.']);
-  const mb = (statSync(tarPath).size / 1024 / 1024).toFixed(2);
-  console.log(`[ci-build] Packaged ${tarPath} (${mb} MiB)`);
+  const webSizeMb = Number((statSync(tarPath).size / 1024 / 1024).toFixed(2));
+  if (webSizeMb > MAX_WEB_TAR_MB) {
+    throw new Error(`Web package ${webSizeMb} MiB exceeds budget ${MAX_WEB_TAR_MB} MiB`);
+  }
+  console.log(`[ci-build] Packaged ${tarPath} (${webSizeMb} MiB)`);
+  return { ...fp, webSizeMb };
 }
 
 async function loadEsbuild() {
@@ -238,8 +253,9 @@ async function buildApi(outDir) {
     absWorkingDir: path.join(ROOT, 'apps', 'api'),
   });
   run(process.execPath, ['--check', apiOut]);
-  const mb = (statSync(apiOut).size / 1024 / 1024).toFixed(2);
-  console.log(`[ci-build] Packaged ${apiOut} (${mb} MiB, syntax verified)`);
+  const apiSizeMb = Number((statSync(apiOut).size / 1024 / 1024).toFixed(2));
+  console.log(`[ci-build] Packaged ${apiOut} (${apiSizeMb} MiB, syntax verified)`);
+  return { apiSizeMb };
 }
 
 async function main() {
@@ -249,11 +265,13 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
 
   const meta = getVersionAndSha();
+  let webMeta = null;
+  let apiMeta = null;
   if (opts.target === 'both' || opts.target === 'web') {
-    buildWeb(outDir, meta, opts.skipTypecheck);
+    webMeta = buildWeb(outDir, meta, opts.skipTypecheck);
   }
   if (opts.target === 'both' || opts.target === 'api') {
-    await buildApi(outDir);
+    apiMeta = await buildApi(outDir);
   }
 
   writeFileSync(
@@ -264,6 +282,8 @@ async function main() {
         sha: meta.sha,
         shortSha: meta.shortSha,
         target: opts.target,
+        web: webMeta,
+        api: apiMeta,
         builtAt: new Date().toISOString(),
       },
       null,

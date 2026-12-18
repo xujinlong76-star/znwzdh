@@ -2,8 +2,9 @@
 # 58q8.com 原子切换与回滚脚本（供 CI/CD 与运维人工调用）
 # 严格遵循 /www/wwwroot/www.58q8.com/DEPLOY_RULES.md 铁律：
 #   - 部署前执行 rollback-point.sh（SQLite 在线 .backup + .next 回滚包）
+#   - API 若 SHA256 与线上完全一致则跳过无意义重启
 #   - Web 走 .stage -> .next 原子替换，完成后立即清除 .next-bak 与 /tmp 临时包
-#   - 重建容器并清理 Nginx 代理缓存 /www/server/nginx/proxy_cache/navhub/*
+#   - 容器就绪探活通过后再清理 Nginx 代理缓存并本地预热，实现零 502 窗口
 #   - 任一验收失败可带 --rollback 一键恢复上一版本
 set -euo pipefail
 
@@ -39,6 +40,20 @@ purge_nginx_cache() {
     rm -rf "${NGINX_CACHE:?}"/*
     echo "[deploy-atomic] Purged Nginx proxy cache"
   fi
+}
+
+wait_local_ready() {
+  local svc="$1"
+  local url="$2"
+  for _ in $(seq 1 20); do
+    if curl -fsS --max-time 3 "$url" >/dev/null 2>&1; then
+      echo "[deploy-atomic] Local readiness OK: $svc ($url)"
+      return 0
+    fi
+    sleep 1.5
+  done
+  echo "[deploy-atomic] ERROR: Local readiness timeout for $svc ($url)" >&2
+  return 1
 }
 
 check_baseline() {
@@ -103,6 +118,8 @@ if [[ "$MODE" == "rollback" ]]; then
   fi
   cd "$ROOT"
   docker compose up -d --force-recreate --no-deps api web
+  wait_local_ready "api" "http://127.0.0.1:8787/api/ready" || true
+  wait_local_ready "web" "http://127.0.0.1:3000/api/health" || true
   purge_nginx_cache
   echo "[deploy-atomic] Rollback completed"
   exit 0
@@ -116,6 +133,8 @@ if [[ -x "$ROOT/ops/rollback-point.sh" ]]; then
 fi
 
 SERVICES=()
+API_CHANGED=false
+WEB_CHANGED=false
 
 # 2. 原子切换 Web
 if [[ "$TARGET" == "both" || "$TARGET" == "web" ]]; then
@@ -178,30 +197,46 @@ if [[ "$TARGET" == "both" || "$TARGET" == "web" ]]; then
   rm -rf "$WEB_APP/.next-bak" "$STAGE_DIR"
   rm -f "$WEB_TAR"
   SERVICES+=("web")
+  WEB_CHANGED=true
   echo "[deploy-atomic] Web .next & server.js atomically swapped"
 fi
 
-# 3. 原子切换 API
+# 3. 原子切换 API（SHA256 无变化时跳过重启）
 if [[ "$TARGET" == "both" || "$TARGET" == "api" ]]; then
   if [[ -z "$API_FILE" || ! -f "$API_FILE" ]]; then
     echo "[deploy-atomic] ERROR: --api-file not found: $API_FILE" >&2
     exit 1
   fi
-  if [[ -f "$API_ROOT/main.mjs" ]]; then
-    cp -f "$API_ROOT/main.mjs" "$API_ROOT/main.mjs.bak-prev"
+  NEW_SUM=$(sha256sum "$API_FILE" | awk '{print $1}')
+  OLD_SUM=$(sha256sum "$API_ROOT/main.mjs" 2>/dev/null | awk '{print $1}' || true)
+  if [[ -n "$OLD_SUM" && "$NEW_SUM" == "$OLD_SUM" && -z "$BUILD_SHA" ]]; then
+    rm -f "$API_FILE"
+    echo "[deploy-atomic] API main.mjs unchanged (sha256=${NEW_SUM:0:12}), skipping api restart"
+  else
+    if [[ -f "$API_ROOT/main.mjs" ]]; then
+      cp -f "$API_ROOT/main.mjs" "$API_ROOT/main.mjs.bak-prev"
+    fi
+    mv -f "$API_FILE" "$API_ROOT/main.mjs.stage"
+    mv -f "$API_ROOT/main.mjs.stage" "$API_ROOT/main.mjs"
+    SERVICES+=("api")
+    API_CHANGED=true
+    echo "[deploy-atomic] API main.mjs atomically swapped"
   fi
-  mv -f "$API_FILE" "$API_ROOT/main.mjs.stage"
-  mv -f "$API_ROOT/main.mjs.stage" "$API_ROOT/main.mjs"
-  SERVICES+=("api")
-  echo "[deploy-atomic] API main.mjs atomically swapped"
 fi
 
-# 4. 更新版本指纹并重建容器 + 清缓存
+# 4. 更新版本指纹、重建容器、等本地就绪后再清缓存（零 502 窗口）
 update_env_version
 cd "$ROOT"
 if [[ ${#SERVICES[@]} -gt 0 ]]; then
   docker compose up -d --force-recreate --no-deps "${SERVICES[@]}"
 fi
+if [[ "$API_CHANGED" == "true" ]]; then
+  wait_local_ready "api" "http://127.0.0.1:8787/api/ready"
+fi
+if [[ "$WEB_CHANGED" == "true" ]]; then
+  wait_local_ready "web" "http://127.0.0.1:3000/api/health"
+fi
+
 purge_nginx_cache
 
 # 5. 清理任何历史遗留垃圾

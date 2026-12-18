@@ -62,6 +62,28 @@ import { externalLinkRelAttr } from '@/lib/site-settings'
 import { normalizeSearchQuery } from '@/lib/search-page'
 
 /**
+ * 空态枢纽出口（#844）：三主空态（访问量/新入库/插件排行）此前各只有
+ * 一个出口，榜单无数据时用户无路去场景（/scenes）、平替（/similar）与
+ * 合集（/collections）三个 P0 承接枢纽，枢纽也少一个空态内链来源。
+ * 口径同 /sites、/tags 空态（#989/#987）：裸 URL + 关键词锚文本。
+ */
+function HotEmptyHubLinks() {
+  return (
+    <>
+      <Button asChild variant="outline" size="sm" className="text-xs min-h-11">
+        <Link href="/scenes">按场景找工具</Link>
+      </Button>
+      <Button asChild variant="outline" size="sm" className="text-xs min-h-11">
+        <Link href="/similar">找相似站与平替</Link>
+      </Button>
+      <Button asChild variant="outline" size="sm" className="text-xs min-h-11">
+        <Link href="/collections">浏览专题合集</Link>
+      </Button>
+    </>
+  )
+}
+
+/**
  * 热榜客户端视图：趋势 / 新站 / 插件排行三页签，可筛选与重试。
  *
  * @param initialTrending 服务端首帧趋势榜
@@ -833,9 +855,12 @@ export default function HotView({
                   title={notice ? '本次未能取回榜单数据' : '暂无访问量数据'}
                   description="访问量统计尚未积累，当前不生成排名；可先浏览全部站点，或稍后再来看看。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/">去主页浏览全部站点</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/">去主页浏览全部站点</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredTrending.length === 0 ? (
@@ -868,9 +893,12 @@ export default function HotView({
                   title={notice ? '本次未能取回新入库数据' : '暂无新入库数据'}
                   description="新入库站点会在收录完成后出现在这里；也可以先回主页或标签云逛逛。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/tags">浏览标签云</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/tags">浏览标签云</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredFresh.length === 0 ? (
@@ -913,9 +941,12 @@ export default function HotView({
                   title={pluginDegraded ? '本次未能取回插件排行' : '暂无插件排行数据'}
                   description="插件市场还没有可排行的插件；也可以先去市场看看全部插件。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/marketplace">去插件市场</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/marketplace">去插件市场</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredPluginTotal === 0 ? (

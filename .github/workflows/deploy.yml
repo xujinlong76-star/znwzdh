@@ -1,0 +1,302 @@
+# ==============================================================================
+# NavHub (58q8.com) 自动化构建与原子部署工作流 (CD)
+#
+# 架构要点：
+#   1. 在 GitHub Hosted Runner (ubuntu-latest, 7GB+ RAM) 完成隔离构建，绝不在
+#      1.75GB 内存的生产 ECS 上执行 next build / esbuild，杜绝 OOM。
+#   2. 输出 standalone Web 包 + esbuild 单文件 API，通过核心功能指纹校验后，
+#      以 SCP + 远端原子 mv 方式热切换并清理 Nginx 代理缓存。
+#   3. 验收任何一项失败自动触发秒级回滚（恢复上一版 .next + main.mjs）。
+# ==============================================================================
+name: Deploy Production (58q8.com)
+
+on:
+  push:
+    branches: [live-sync-1204]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '发布范围（auto 按改动自动判断，或指定 both/web/api）'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - both
+          - web
+          - api
+      skip_tests:
+        description: '跳过构建前快速门禁（仅紧急回滚/热修时用）'
+        required: true
+        default: false
+        type: boolean
+      allow_destructive_migration:
+        description: '显式放行含 DROP 的破坏性数据库迁移'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: deploy-production-58q8
+  cancel-in-progress: false
+
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  build-and-verify:
+    name: 云端构建与指纹自检
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      deploy_target: ${{ steps.scope.outputs.target }}
+      app_version: ${{ steps.meta.outputs.version }}
+      build_sha: ${{ steps.meta.outputs.sha }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+
+      - name: 判定发布范围与破坏性迁移守卫
+        id: scope
+        env:
+          INPUT_TARGET: ${{ inputs.target || 'auto' }}
+          ALLOW_DROP: ${{ inputs.allow_destructive_migration || false }}
+        run: |
+          if [ "$INPUT_TARGET" != "auto" ]; then
+            echo "target=$INPUT_TARGET" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "target=both" >> "$GITHUB_OUTPUT"
+          else
+            changed=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
+            need_web=false
+            need_api=false
+            while IFS= read -r f; do
+              [ -z "$f" ] && continue
+              case "$f" in
+                apps/web-overlay/*|apps/web/*|packages/core/*) need_web=true ;;
+              esac
+              case "$f" in
+                apps/api/*|packages/*) need_api=true ;;
+              esac
+              case "$f" in
+                package.json|pnpm-lock.yaml|scripts/ci-build-release.mjs) need_web=true; need_api=true ;;
+              esac
+            done <<EOF
+          $changed
+          EOF
+            if [ "$need_web" = "true" ] && [ "$need_api" = "true" ]; then
+              echo "target=both" >> "$GITHUB_OUTPUT"
+            elif [ "$need_web" = "true" ]; then
+              echo "target=web" >> "$GITHUB_OUTPUT"
+            elif [ "$need_api" = "true" ]; then
+              echo "target=api" >> "$GITHUB_OUTPUT"
+            else
+              echo "target=both" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
+          # 检查新增迁移是否包含 DROP
+          new_migs=$(git diff --name-only --diff-filter=A HEAD~1 HEAD -- 'packages/store/src/migrations/*.ts' 2>/dev/null || true)
+          if [ -n "$new_migs" ] && [ "$ALLOW_DROP" != "true" ]; then
+            for m in $new_migs; do
+              if grep -qiE '\bDROP\s+(TABLE|COLUMN)\b' "$m"; then
+                echo "❌ 检测到新增破坏性迁移 $m，请先备份并在 workflow_dispatch 勾选 allow_destructive_migration 后发布！"
+                exit 1
+              fi
+            done
+          fi
+
+      - name: 提取版本与 SHA 元数据
+        id: meta
+        run: |
+          ver=$(node -p "require('./package.json').version")
+          sha="${{ github.sha }}"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${sha:0:12}" >> "$GITHUB_OUTPUT"
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建前快速门禁（覆盖层同步 / 类型检查）
+        if: ${{ inputs.skip_tests != true }}
+        run: |
+          node scripts/vendor-web.mjs
+          node scripts/check-frontend-typecheck.mjs
+
+      - name: 隔离构建与特征指纹自检
+        run: |
+          node scripts/ci-build-release.mjs \
+            --target="${{ steps.scope.outputs.target }}" \
+            --out-dir=".release-dist" \
+            --skip-typecheck
+
+      - name: 归档可追溯发布产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: navhub-release-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.short_sha }}
+          path: .release-dist
+          retention-days: 14
+          if-no-files-found: error
+
+  deploy-production:
+    name: 原子部署到 58q8.com 与自动验收
+    needs: [build-and-verify]
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ops/deploy-atomic.sh
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: navhub-release-${{ needs.build-and-verify.outputs.app_version }}-${{ needs.build-and-verify.outputs.short_sha }}
+          path: .release-dist
+
+      - name: 检查部署密钥与配置 SSH
+        id: ssh_setup
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "::error::缺少 Environment 'production' Secrets（DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY）。"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: 同步运维脚本并执行原子部署
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          TARGET: ${{ needs.build-and-verify.outputs.deploy_target }}
+          APP_VERSION: ${{ needs.build-and-verify.outputs.app_version }}
+          BUILD_SHA: ${{ needs.build-and-verify.outputs.build_sha }}
+          SHORT_SHA: ${{ needs.build-and-verify.outputs.short_sha }}
+        run: |
+          SSH_OPTS="-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          scp $SSH_OPTS scripts/ops/deploy-atomic.sh "${DEPLOY_USER}@${DEPLOY_HOST}:/www/wwwroot/www.58q8.com/ops/deploy-atomic.sh"
+
+          WEB_ARG=""
+          API_ARG=""
+          if [ "$TARGET" = "both" ] || [ "$TARGET" = "web" ]; then
+            scp $SSH_OPTS .release-dist/web-release.tar.gz "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/release-${SHORT_SHA}.tar.gz"
+            WEB_ARG="--web-tar=/tmp/release-${SHORT_SHA}.tar.gz"
+          fi
+          if [ "$TARGET" = "both" ] || [ "$TARGET" = "api" ]; then
+            scp $SSH_OPTS .release-dist/api-main.mjs "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/api-main-${SHORT_SHA}.mjs"
+            API_ARG="--api-file=/tmp/api-main-${SHORT_SHA}.mjs"
+          fi
+
+          ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "chmod +x /www/wwwroot/www.58q8.com/ops/deploy-atomic.sh && /www/wwwroot/www.58q8.com/ops/deploy-atomic.sh --target=${TARGET} ${WEB_ARG} ${API_ARG} --version=${APP_VERSION} --sha=${BUILD_SHA}"
+
+      - name: 生产多维自动化验收与缓存预热
+        id: verify
+        env:
+          APP_VERSION: ${{ needs.build-and-verify.outputs.app_version }}
+        run: |
+          set -euo pipefail
+          sleep 4
+          # 1. /api/health 版本与状态校验（重试最多 10 次）
+          ok=0
+          for i in $(seq 1 10); do
+            health=$(curl -fsS --max-time 8 "https://www.58q8.com/api/health" || true)
+            if echo "$health" | grep -q "\"version\":\"${APP_VERSION}\""; then
+              echo "✅ /api/health verified: $health"
+              ok=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ok" != "1" ]; then
+            echo "❌ /api/health version check failed (expected $APP_VERSION): $health"
+            exit 1
+          fi
+
+          # 2. 核心路由与 API 状态码校验
+          for path in "/" "/marketplace" "/changelog" "/site/nav-13c7322f7903" "/api/similar?q=cp.baidu.com"; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "https://www.58q8.com${path}")
+            echo "GET https://www.58q8.com${path} -> HTTP $code"
+            if [ "$code" != "200" ]; then
+              echo "❌ Route check failed: $path returned $code"
+              exit 1
+            fi
+          done
+
+          # 3. 裸域 301 重定向校验
+          apex_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://58q8.com/")
+          if [ "$apex_code" != "301" ] && [ "$apex_code" != "308" ]; then
+            echo "❌ Apex redirect check failed: https://58q8.com/ returned $apex_code"
+            exit 1
+          fi
+
+          # 4. 校验首页与市场页引用的全部 CSS chunk 返回 200（防静态资源 404）
+          for page in "/" "/marketplace"; do
+            html=$(curl -fsS --max-time 15 "https://www.58q8.com${page}")
+            chunks=$(echo "$html" | grep -oE '/_next/static/chunks/[^"'\'' ]+\.css' | sort -u || true)
+            for c in $chunks; do
+              ccode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://www.58q8.com${c}")
+              if [ "$ccode" != "200" ]; then
+                echo "❌ CSS chunk 404/error on ${page}: ${c} -> HTTP $ccode"
+                exit 1
+              fi
+            done
+          done
+
+          # 5. 缓存预热
+          for p in "/" "/marketplace" "/changelog"; do
+            curl -sS -o /dev/null --max-time 15 "https://www.58q8.com${p}" || true
+          done
+          echo "🚀 Production verification and cache warm-up passed!"
+
+      - name: 验收失败自动秒级回滚
+        if: failure()
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f ~/.ssh/deploy_key ] && [ -n "$DEPLOY_HOST" ]; then
+            ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              "${DEPLOY_USER}@${DEPLOY_HOST}" \
+              "/www/wwwroot/www.58q8.com/ops/deploy-atomic.sh --rollback"
+          fi
+          gh issue create \
+            --repo "${{ github.repository }}" \
+            --title "[CD 回滚告警] v${{ needs.build-and-verify.outputs.app_version }} (${{ needs.build-and-verify.outputs.short_sha }}) 部署验收失败已自动回滚" \
+            --body "部署 Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true

@@ -216,25 +216,47 @@ export async function listReviews(
   return rows.map(rowOf);
 }
 
-/** 复核动作：只改 status（approved/rejected），不改经验、不写站点。 */
+/** 复核动作：仅允许 pending -> approved/rejected，并将状态变更与审计写入同一事务。 */
+export type ReviewSubmissionResult =
+  | { status: "updated"; submission: SceneSubmissionRow }
+  | { status: "not_found" }
+  | { status: "conflict"; submission: SceneSubmissionRow };
+
 export async function reviewSubmission(
   repo: Repository,
   id: string,
   decision: "approved" | "rejected",
-): Promise<SceneSubmissionRow | null> {
-  const sqlite = sqliteOf(repo);
-  const db = repo.db as unknown as {
-    dialect?: string;
-    pg?: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> };
-  };
-  if (sqlite) {
-    sqlite.prepare("UPDATE scene_submissions SET status = ? WHERE id = ?").run(decision, id);
-  } else if (db.dialect === "pg" && db.pg) {
-    await db.pg.query("UPDATE scene_submissions SET status = $1 WHERE id = $2", [decision, id]);
-  } else {
-    return null;
-  }
-  return getSubmission(repo, id);
+  audit: { actor: string; actorKind: string; ip?: string },
+): Promise<ReviewSubmissionResult> {
+  return repo.withTransaction(async () => {
+    const changed = await repo.runCount(
+      "UPDATE scene_submissions SET status = ? WHERE id = ? AND status = 'pending'",
+      [decision, id],
+    );
+    if (changed === 0) {
+      const current = await getSubmission(repo, id);
+      return current
+        ? { status: "conflict", submission: current }
+        : { status: "not_found" };
+    }
+
+    // 不调用 best-effort repo.audit：审核状态与审计必须原子提交。
+    await repo.run(
+      "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",
+      [
+        audit.actor,
+        audit.actorKind,
+        "scene.submission.review",
+        id,
+        JSON.stringify({ decision, from: "pending", to: decision }),
+        audit.ip ?? null,
+        Date.now(),
+      ],
+    );
+    const submission = await getSubmission(repo, id);
+    if (!submission) throw new Error("scene submission disappeared after review");
+    return { status: "updated", submission };
+  });
 }
 
 /**

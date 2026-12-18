@@ -624,6 +624,15 @@ describe("用户级配置（个人设置）", () => {
     expect(typeof quota.system.calls.used).toBe("number");
   });
 
+  it("AI 插件生成接口在缺少提示词时拒绝请求", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/user/ai/plugin/generate?anonId=coverage-plugin-generate",
+      payload: {},
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
   it("管理端模型单价簿可读取并原子替换（含规范化去重）", async () => {
     const initial = await app.inject({ method: "GET", url: "/api/admin/ai/prices" });
     expect(initial.statusCode).toBe(200);

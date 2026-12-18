@@ -1214,6 +1214,12 @@
       "status": "historical"
     },
     {
+      "path": "specs/SPEC-CI依赖缓存预热-2026-12-18.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "specs/SPEC-brief-history-contract-2026-12-02.md",
       "tracked": false,
       "source": "disk-extra",

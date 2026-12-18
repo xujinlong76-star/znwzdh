@@ -71,7 +71,7 @@
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 11008 |
-| `pnpm-workspace.yaml` | 155 |
+| `pnpm-workspace.yaml` | 161 |
 | `quarantine.json` | 4 |
 | `run-wiki-guard.mjs` | 31 |
 | `tsconfig.base.json` | 64 |
@@ -107,7 +107,7 @@
 | `.github/workflows/links-pr.yml` | 79 |
 | `.github/workflows/links-weekly.yml` | 117 |
 | `.github/workflows/pr-labeler.yml` | 70 |
-| `.github/workflows/responsive-nightly.yml` | 63 |
+| `.github/workflows/responsive-nightly.yml` | 61 |
 | `.github/workflows/seo-audit-weekly.yml` | 76 |
 | `.github/workflows/video-harvest.yml` | 132 |
 | `.github/workflows/video-health-sweep.yml` | 203 |
@@ -3262,7 +3262,7 @@
 | `apps/web-overlay/test/changelog-page.test.ts` | 314 |
 | `apps/web-overlay/test/changelog-version-sync.test.ts` | 81 |
 | `apps/web-overlay/test/chapter-start-sec.test.ts` | 211 |
-| `apps/web-overlay/test/ci-gate.test.ts` | 180 |
+| `apps/web-overlay/test/ci-gate.test.ts` | 181 |
 | `apps/web-overlay/test/cinema-header-wrap-guard.test.ts` | 75 |
 | `apps/web-overlay/test/click-evidence.test.ts` | 475 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
@@ -4722,6 +4722,7 @@
 | `docs/specs/CHECK-收藏可达性-2026-11-30.md` | 116 |
 | `docs/specs/README.md` | 50 |
 | `docs/specs/SPEC-API契约冻结-2026-11-29.md` | 166 |
+| `docs/specs/SPEC-CI依赖缓存预热-2026-12-18.md` | 34 |
 | `docs/specs/SPEC-brief-history-contract-2026-12-02.md` | 150 |
 | `docs/specs/SPEC-brief时间线-2026-12-02.md` | 125 |
 | `docs/specs/SPEC-可达性治理-2026-12-02.md` | 134 |
@@ -5838,8 +5839,8 @@
 | `scripts/precommit-select.test.ts` | 310 |
 | `scripts/precompress-static.mjs` | 73 |
 | `scripts/precompress-static.test.ts` | 61 |
-| `scripts/prepush-frontend-tsc.test.ts` | 67 |
-| `scripts/prepush-gates.mjs` | 638 |
+| `scripts/prepush-frontend-tsc.test.ts` | 85 |
+| `scripts/prepush-gates.mjs` | 644 |
 | `scripts/prepush-gates.test.ts` | 219 |
 | `scripts/probe-site-icons.mjs` | 47 |
 | `scripts/purge-test-plugins.mjs` | 117 |

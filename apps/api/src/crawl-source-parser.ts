@@ -84,6 +84,38 @@ export function robotsPatternMatches(pattern: string, path: string, anchored: bo
 
 
 /**
+ * robots 路径通配匹配（`*` 任意串、末尾 `$` 锚定全长、无 `$` 前缀语义）。
+ *
+ * 绝不能把规则拼成 RegExp 再 test：robots.txt 由被采集站点控制，
+ * `Disallow: /*a*a*a*…*b` 这类多星规则对长路径是灾难性回溯，同步
+ * 执行会卡死整个 API 事件循环（远程内容驱动的 ReDoS）。这里按 `*`
+ * 切段后用 indexOf 顺序推进，复杂度 O(段数 × 路径长)，无回溯。
+ */
+export function robotsPatternMatches(pattern: string, path: string, anchored: boolean): boolean {
+  const segments = pattern.split("*");
+  // 首段必须从路径开头匹配（robots 规则恒为前缀语义）
+  const first = segments[0] ?? "";
+  if (!path.startsWith(first)) return false;
+  let pos = first.length;
+  for (let i = 1; i < segments.length; i++) {
+    const segment = segments[i] ?? "";
+    if (segment === "") continue; // 连续/尾随 `*`
+    const isLast = i === segments.length - 1;
+    if (anchored && isLast) {
+      // 锚定时末段必须恰好收尾，且起点不早于已推进位置
+      return path.endsWith(segment) && path.length - segment.length >= pos;
+    }
+    const found = path.indexOf(segment, pos);
+    if (found < 0) return false;
+    pos = found + segment.length;
+  }
+  // 无通配且锚定：全长相等；有通配且锚定但末段为空（pattern 以 * 结尾）：
+  // 前缀已匹配即全长可达。其余（非锚定）前缀匹配成立即可。
+  if (anchored && segments.length === 1) return path.length === first.length;
+  return true;
+}
+
+/**
  * 按 robots.txt 的 User-agent 分组与最长路径匹配规则判定是否允许抓取。
  * Allow/Disallow 同长度时 Allow 优先；空 Disallow 不构成限制。
  */

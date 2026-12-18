@@ -989,8 +989,21 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
 
   app.post("/api/admin/crawl/moderation-run", {config:{scope:"admin",rateLimit:{max:10,timeWindow:"1 minute"}}}, async(req,reply)=>{
     const actor=String(req.auth.actor??"admin");
-    const jobId=await ctx.repo.enqueueJobIfAbsent("crawl_moderate",{trigger:"manual",actor});
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_run_enqueue",target:jobId??"already-queued",diff:{}});
+    const jobId=await ctx.repo.withTransaction(async()=>{
+      const createdId=await ctx.repo.enqueueJobIfAbsent("crawl_moderate",{trigger:"manual",actor});
+      const existing=createdId?[]:await ctx.repo.raw(
+        "SELECT id FROM jobs WHERE kind='crawl_moderate' AND status IN ('pending','running','retrying','cancelling') LIMIT 1",
+      );
+      await ctx.repo.auditStrict({
+        ip:req.ip,
+        actor,
+        actorKind:req.auth.kind,
+        action:"crawl.moderation_run_enqueue",
+        target:createdId??String(existing[0]?.id??"already-queued"),
+        diff:{queued:createdId!==null},
+      });
+      return createdId;
+    });
     reply.code(202);
     return {ok:true,jobId,queued:jobId!==null};
   });

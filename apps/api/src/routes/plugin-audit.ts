@@ -1625,7 +1625,11 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
           : rawErr.toLowerCase().includes("timeout")
             ? "上游超时"
             : "上游返回异常"
-        console.warn(`[plugin-audit] ai-heal 降级 slug=${slug} kind=${errKind} err=${rawErr.slice(0, 200)}`)
+        // slug 来自路径参数、rawErr 含上游文本，进日志前压成单行防伪造日志行
+        // （CodeQL js/log-injection #251）；对外文案口径不变。
+        const safeSlug = slug.replace(/[\r\n]+/g, " ")
+        const safeErr = rawErr.slice(0, 200).replace(/[\r\n]+/g, " ")
+        console.warn(`[plugin-audit] ai-heal 降级 slug=${safeSlug} kind=${errKind} err=${safeErr}`)
         return {
           ok: true,
           slug,

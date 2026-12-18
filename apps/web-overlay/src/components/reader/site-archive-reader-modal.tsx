@@ -35,7 +35,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { copyText } from '@/lib/clipboard'
+import { copyText, copyFailureToast } from '@/lib/clipboard'
 import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
 
 
@@ -169,14 +169,20 @@ export function SiteArchiveReaderModal({
     toast.success('已下载 SingleFile 纯净离线 HTML 文档')
   }
 
-  // 复制 Markdown 格式文本
-  const handleCopyMarkdown = () => {
+  // 复制 Markdown 格式文本（只有真的写入成功才报「已复制」）
+  const handleCopyMarkdown = async () => {
     if (!archive) return
     const bodyText = archive.plainText || (archive as any).excerpt || ''
     const md = `# ${archive.title}\n\n> 来源: ${archive.url}\n> 归档时间: ${new Date(
       archive.capturedAt || Date.now()
     ).toLocaleString(undefined, { timeZone: 'Asia/Shanghai' })}\n\n${bodyText}`
-    copyText(md)
+    const result = await copyText(md)
+    if (!result.ok) {
+      setCopied(false)
+      const failure = copyFailureToast(result)
+      toast.error(failure.title, { description: failure.description })
+      return
+    }
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
     toast.success('已复制纯文本 Markdown 内容')

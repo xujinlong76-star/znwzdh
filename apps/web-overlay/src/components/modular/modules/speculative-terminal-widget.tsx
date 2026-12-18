@@ -14,6 +14,7 @@ import { useUserPreference } from '@/lib/user-preferences'
 export function SpeculativeTerminalWidget() {
   const [expr, setExpr] = useState('2^10 * 8')
   const [copied, setCopied] = useState(false)
+  const [copyError, setCopyError] = useState<string | null>(null)
   /**
    * 结果从「state + 事件里算」改成「由输入和开关派生」：
    * 用户关掉 0-RTT 意图推断后，这一屏必须立刻重算。以前只在 onChange 里算，
@@ -49,10 +50,17 @@ export function SpeculativeTerminalWidget() {
     }
   }, [expr, zeroRttEnabled])
 
-  // 复制推断结果：空结果不动作，复制后 1.5 秒恢复按钮文案
-  const handleCopy = () => {
+  // 复制推断结果：空结果不动作；只有真的写入成功才显示 ✓（失败把原因显示出来，
+  // 不许无条件报喜——copyText 的失败是返回值，丢弃它就等于静默假成功）
+  const handleCopy = async () => {
     if (!output) return
-    copyText(output)
+    const result = await copyText(output)
+    if (!result.ok) {
+      setCopied(false)
+      setCopyError(result.reason)
+      return
+    }
+    setCopyError(null)
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
   }
@@ -75,7 +83,7 @@ export function SpeculativeTerminalWidget() {
             aria-label="输入算式、CIDR、UUID 或 HEX 色值"
             type="text"
             value={expr}
-            onChange={(e) => setExpr(e.target.value)}
+            onChange={(e) => { setExpr(e.target.value); setCopyError(null) }}
             placeholder={
               zeroRttEnabled
                 ? '算式 / #HEX / 192.168.1.0/24 / 16 GB...'
@@ -102,6 +110,12 @@ export function SpeculativeTerminalWidget() {
             </button>
           </div>
         </div>
+
+        {copyError && (
+          <p role="status" className="text-[11px] text-red-600 dark:text-red-400">
+            复制失败：{copyError}。可以手动选中结果再按 Ctrl/Cmd+C。
+          </p>
+        )}
 
         <div className="flex items-center justify-center gap-1 flex-wrap">
           {['1024 * 768', '192.168.1.0/24', '16 GB', '#3b82f6'].map((demo) => (

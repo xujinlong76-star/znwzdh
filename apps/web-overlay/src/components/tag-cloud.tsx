@@ -16,7 +16,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { fetchTags } from '@/lib/navhub-api/catalog';
-import type { TagCloudSummary } from '@/lib/tag-cloud-payload';
+import { dedupeTagCloudRows, type TagCloudSummary } from '@/lib/tag-cloud-payload';
 import { type HubTag } from '@/lib/navhub-api/types';
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
@@ -56,7 +56,8 @@ const SINGLE_TIER_PAGE = 200
 /** 渲染前归一化标签：部署错位/脏数据只丢坏行，绝不让整页在 filter/map 抛错。 */
 function normalizeTags(value: unknown): HubTag[] {
   if (!Array.isArray(value)) return []
-  return value.flatMap((entry) => {
+  // 客户端取数与 SSR 同口径归一去重（同义词/大小写变体只留一行）
+  return dedupeTagCloudRows(value.flatMap((entry) => {
     if (!entry || typeof entry !== 'object') return []
     const tag = entry as Partial<HubTag>
     if (typeof tag.name !== 'string' || !tag.name.trim()) return []
@@ -68,7 +69,7 @@ function normalizeTags(value: unknown): HubTag[] {
       slug: tag.slug,
       count: Math.max(0, Math.floor(tag.count)),
     }]
-  })
+  }))
 }
 
 /**

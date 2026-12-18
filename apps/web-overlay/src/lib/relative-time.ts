@@ -17,6 +17,25 @@
 export const STALE_ESCALATION_MS = 2 * 60 * 60_000
 
 /**
+ * 旧缓存过期阈值（2026-12-18 人工测试 P2）：与简报精选「源缓存超过
+ * 48 小时整源不进精选」（apps/api hotlist-brief A11）同一口径。超过
+ * 后全网热榜也不再整列展示旧条目——知乎抓取失败 828 小时仍挂 30 条
+ * 旧榜单，用户会误读成今日热榜；只如实报失败与上次成功时间。
+ */
+export const HOTLIST_CACHE_EXPIRED_MS = 48 * 60 * 60_000
+
+/** stale 源缓存是否已过期到不应再展示条目（ok/empty/无时间不算）。 */
+export function isHotlistCacheExpired(
+  status: HotlistSourceStatus,
+  fetchedAt: number | null | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (status !== 'stale') return false
+  if (fetchedAt == null || !Number.isFinite(fetchedAt) || fetchedAt <= 0) return false
+  return now - fetchedAt >= HOTLIST_CACHE_EXPIRED_MS
+}
+
+/**
  * 上海时区部件：所有绝对时钟/日期展示的唯一口径。服务器常跑 UTC，
  * 用运行时本地时区会把 16:26 的抓取显示成 08:26、把凌晨生成的简报
  * 显示成前一晚 21:09（看起来像未来）。显式 Asia/Shanghai 后，
@@ -109,6 +128,11 @@ export function formatHotlistSubline(
   if (status === 'stale') {
     if (fresh === null) return '本站抓取暂时失败，下面是时间未知的缓存'
     const ageMs = Math.max(0, now - (fetchedAt ?? 0))
+    if (ageMs >= HOTLIST_CACHE_EXPIRED_MS) {
+      const hours = Math.floor(ageMs / 3600_000)
+      const span = hours >= 72 ? `${Math.floor(hours / 24)} 天` : `${hours} 小时`
+      return `本站抓取已失败 ${span}，旧缓存已过期不再展示`
+    }
     if (ageMs >= STALE_ESCALATION_MS) {
       const hours = Math.floor(ageMs / 3600_000)
       return `本站抓取已失败 ${hours} 小时，下面是旧缓存`

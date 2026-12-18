@@ -35,6 +35,7 @@ import { buildDramaMigration } from "@/lib/drama-watch-migration";
 import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 import {
   countUnifiedDramasForSite,
+  dramaSnapshotAge,
   filterUnifiedDramas,
   groupSequels,
   sequelLinksFor,
@@ -90,6 +91,7 @@ function isAppOnlySite(site: DramaSite): boolean {
  * title 里、悬停可见；其余各区的分散免责/口径文案已全部删除、收敛到这里。
  */
 function DramaSourceBadge({ snapshotDate }: { snapshotDate: string | null }) {
+  const age = dramaSnapshotAge(snapshotDate, localDateKey(Date.now()));
   const full =
     `数据口径：榜单与排播来自搜短剧公开榜单与预约榜的每日快照` +
     `${snapshotDate ? `（${snapshotDate}）` : ""}，数字缺失留空、不编热度与集数；` +
@@ -101,7 +103,7 @@ function DramaSourceBadge({ snapshotDate }: { snapshotDate: string | null }) {
       className="inline-flex cursor-help items-center rounded-full border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-600 dark:border-zinc-700 dark:text-zinc-300"
       title={full}
     >
-      数据口径 · {snapshotDate ? `快照 ${snapshotDate}` : "每日快照"}
+      数据口径 · {age ? age.label : snapshotDate ? `快照 ${snapshotDate}` : "每日快照"}
     </span>
   );
 }
@@ -518,7 +520,7 @@ export function DramaContent({
         </div>
       </div>
 
-      <DramaRankingsSection unified={unified} onSequelNavigate={handleSequelNavigate} />
+      <DramaRankingsSection unified={unified} query={query} genre={genre} format={format} onSequelNavigate={handleSequelNavigate} />
 
       <section aria-label="短剧平台" className="mt-10">
         <h2 className="text-xl font-semibold">平台入口</h2>

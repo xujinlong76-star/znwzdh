@@ -36,3 +36,28 @@ function formatTenths(tenths: number): string {
   return frac === 0 ? String(whole) : `${whole}.${frac}`
 }
 
+/**
+ * 热榜条目标签本地化（2026-12-18 人工测试 P2）：头条等源回英文枚举
+ * （hot/new/refuteRumors），原样上屏用户看不懂。已知枚举映射中文；
+ * 未知纯英文枚举不原样露出（宁可不标，不贴看不懂的机器词）；
+ * 中文标签（沸/热/新）原样保留。
+ */
+const HOT_LABEL_ZH: Readonly<Record<string, string>> = {
+  hot: '热',
+  new: '新',
+  boiling: '沸',
+  explosive: '爆',
+  recommend: '荐',
+  refuterumors: '辟谣',
+  refute_rumors: '辟谣',
+  ad: '广告',
+}
+
+export function localizeHotLabel(label: string | null | undefined): string | null {
+  const raw = (label ?? '').trim()
+  if (!raw) return null
+  const mapped = HOT_LABEL_ZH[raw.toLowerCase()]
+  if (mapped) return mapped
+  if (/^[A-Za-z][A-Za-z0-9_-]*$/.test(raw)) return null
+  return raw
+}

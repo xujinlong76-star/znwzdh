@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { cacheLife, cacheTag } from 'next/cache'
@@ -60,11 +61,20 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = '插件分类浏览'
   const description =
     '按类型、主题与标签浏览插件市场：网站包、工作台预设、主题、搜索引擎包与组合包；全部链接复用市场现有的 kind / q 筛选，可分享、可收藏。'
+  // 收录口径（#844，与 /videos、/sites 降级壳同口径）：各 kind 总数全为 0
+  // 是已证空目录——每张卡都只剩「暂无插件」、主题入口点开即空，继续 index
+  // 只会给搜索引擎一张薄壳，下发 noindex,follow（follow 保留内链传导）。
+  // 总数取不到（totals=null，hub 降级）时静态分类/主题入口仍在、内容未证空，
+  // 保持可索引不误杀；任一 kind 有货即正常收录，canonical 全程不变。
+  // loadKindTotals 已 cache() 去重，与页面组件同请求只取一次。
+  const totals = await loadKindTotals()
+  const allEmpty = totals !== null && [...totals.values()].every((total) => total === 0)
   return {
     title: title,
     description: description,
     keywords: HUB_KEYWORDS.marketplaceCategories,
     alternates: { canonical: MARKETPLACE_CATEGORIES_PATH },
+    ...(allEmpty ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: MARKETPLACE_CATEGORIES_PATH, title, description })),
   }
 }

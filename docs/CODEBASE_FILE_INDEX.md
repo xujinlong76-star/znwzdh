@@ -272,7 +272,7 @@
 | `apps/api/src/routes/plugin-audit.ts` | 2048 |
 | `apps/api/src/routes/plugin-idempotency.ts` | 192 |
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
-| `apps/api/src/routes/plugin-presentation.ts` | 264 |
+| `apps/api/src/routes/plugin-presentation.ts` | 265 |
 | `apps/api/src/routes/plugins.ts` | 38 |
 | `apps/api/src/routes/plugins/p1-market-browse.ts` | 515 |
 | `apps/api/src/routes/plugins/p2-detail-and-tools.ts` | 429 |

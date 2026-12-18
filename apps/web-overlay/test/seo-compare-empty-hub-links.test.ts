@@ -51,9 +51,12 @@ describe('/compare 空态枢纽出口', () => {
     expect(links.find((l) => l.href === '/scenes')?.anchor).toBe('按场景选工具，再回来对比')
   })
 
-  it('枢纽 nav 在两按钮之后且为裸枢纽 URL', () => {
-    expect(src.indexOf('aria-label="对比候选发现"')).toBeGreaterThan(src.indexOf('href="/favorites"'))
-    for (const href of ['/similar', '/scenes']) {
+  it('枢纽 nav 只含平替/场景裸枢纽 URL', () => {
+    const nav = src.match(/<nav aria-label="对比候选发现"[^>]*>([\s\S]*?)<\/nav>/)
+    expect(nav).not.toBeNull()
+    const navHrefs = parseLinks(nav![1]).map((l) => l.href)
+    expect(navHrefs).toEqual(['/similar', '/scenes'])
+    for (const href of navHrefs) {
       expect(href).not.toContain('?')
     }
   })

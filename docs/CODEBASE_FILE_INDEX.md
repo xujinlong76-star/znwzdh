@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T07:32:30.248Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T08:54:30.497Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -28,9 +28,9 @@
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 383 | 383 | 0 |
+| `scripts` | 386 | 386 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12007** | **5339** | **6667** |
+| **合计** | **12010** | **5342** | **6667** |
 
 ## `根级文件`
 
@@ -93,7 +93,7 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 54 |
-| `.github/workflows/ci.yml` | 1503 |
+| `.github/workflows/ci.yml` | 1516 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |
@@ -4169,7 +4169,7 @@
 | `docs/BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md` | 181 |
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |
-| `docs/CI-BRANCH-PROTECTION.md` | 85 |
+| `docs/CI-BRANCH-PROTECTION.md` | 101 |
 | `docs/CI-DOCKER-SMOKE-RUNBOOK.md` | 58 |
 | `docs/CODE-EXECUTION-ISOLATION-2026-11-01.md` | 173 |
 | `docs/CODE-REVIEW.md` | 300 |
@@ -4286,7 +4286,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1748 |
+| `docs/docs-index.json` | 1752 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -5114,8 +5114,8 @@
 | `scripts/check-audit-exceptions.mjs` | 75 |
 | `scripts/check-bundle-budget.mjs` | 902 |
 | `scripts/check-bundle-budget.test.ts` | 1114 |
-| `scripts/check-ci-gate.mjs` | 246 |
-| `scripts/check-ci-gate.test.ts` | 461 |
+| `scripts/check-ci-gate.mjs` | 260 |
+| `scripts/check-ci-gate.test.ts` | 475 |
 | `scripts/check-cleanup-coverage.mjs` | 222 |
 | `scripts/check-cleanup-coverage.test.ts` | 70 |
 | `scripts/check-client-node-imports.mjs` | 292 |
@@ -5170,6 +5170,8 @@
 | `scripts/check-isr-routes.test.ts` | 1201 |
 | `scripts/check-large-files.mjs` | 199 |
 | `scripts/check-large-files.test.ts` | 190 |
+| `scripts/check-marketplace-preview.mjs` | 267 |
+| `scripts/check-marketplace-preview.test.ts` | 105 |
 | `scripts/check-navigation-health.mjs` | 130 |
 | `scripts/check-no-explicit-any.mjs` | 311 |
 | `scripts/check-no-explicit-any.test.ts` | 187 |
@@ -5295,7 +5297,7 @@
 | `scripts/flaky-summary.mjs` | 111 |
 | `scripts/flaky-summary.test.ts` | 97 |
 | `scripts/gates.json` | 432 |
-| `scripts/gen-docs-index.mjs` | 506 |
+| `scripts/gen-docs-index.mjs` | 507 |
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 327 |
 | `scripts/gen-docs-metrics.test.ts` | 117 |
@@ -5326,7 +5328,7 @@
 | `scripts/junit-summary.test.ts` | 207 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
-| `scripts/lib/ci-defused.mjs` | 969 |
+| `scripts/lib/ci-defused.mjs` | 973 |
 | `scripts/lib/ci-red-ledger.mjs` | 292 |
 | `scripts/lib/ci-workflow.mjs` | 193 |
 | `scripts/lib/ci-workflow.test.ts` | 195 |
@@ -5418,6 +5420,7 @@
 | `scripts/seed-isr-fixtures.mjs` | 86 |
 | `scripts/seed-isr-fixtures.test.ts` | 127 |
 | `scripts/seed-loadtest.mts` | 176 |
+| `scripts/seed-marketplace-ci-fixtures.mjs` | 56 |
 | `scripts/self-healing-agent.mjs` | 278 |
 | `scripts/seo-audit.mjs` | 346 |
 | `scripts/seo-audit.test.ts` | 178 |

@@ -498,10 +498,12 @@ jobs:
         id: isr-install
       - run: node scripts/vendor-web.mjs
         id: isr-vendor
-      # migrate 与 seed 都以仓库根为 CWD：config.ts 的 NAVHUB_SQLITE_PATH 默认是
-      # cwd 相对的 ./data/navhub.db（见根 package.json 的 //seed 注释）。
-      # seed 不建表，所以必须先 migrate；空库会让 sitemap 为空，--live 每个族
-      # 只会打「跳过」，正是 --min-checked 要拦的静默通过。
+      # 每次用独立 SQLite；复用自托管工作区也不会继承旧目录数量。
+      - name: 分配一次性预览数据库
+        id: isr-db
+        run: |
+          dir="$(mktemp -d "${RUNNER_TEMP}/navhub-market-ci.XXXXXXXX")"
+          printf 'NAVHUB_SQLITE_PATH=%s/preview.sqlite\nNAVHUB_MODE=lite\nNAVHUB_DATABASE_URL=\n' "$dir" >> "$GITHUB_ENV"
       - run: node apps/api/src/migrate.ts
         id: isr-migrate
       - run: pnpm seed
@@ -514,6 +516,11 @@ jobs:
       - name: 补门禁自检标签（仅一次性 CI 库）
         id: isr-fixtures
         run: node scripts/seed-isr-fixtures.mjs
+        env:
+          NAVHUB_ISR_FIXTURE_DB: 1
+      - name: 补足市场分页门禁夹具（仅一次性 CI 库）
+        id: isr-marketplace-fixture
+        run: node scripts/seed-marketplace-ci-fixtures.mjs
         env:
           NAVHUB_ISR_FIXTURE_DB: 1
       # 生产守卫（apps/web/src/lib/auth.config.ts）会拒绝仓库内的开发回退密钥，
@@ -635,6 +642,12 @@ jobs:
               "$(grep -c '技术面契约不达标' /tmp/isr-live.log || true)"
             exit "$rc"
           fi
+      - name: 安装市场抓取检查用 Chromium
+        id: isr-marketplace-chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: 市场 HTML / Flight 体积和无 JS 内链（阻塞门禁）
+        id: isr-marketplace-preview
+        run: node scripts/check-marketplace-preview.mjs --url=http://localhost:3000
       # sitemap 族下限（与上一步 --live 的 --sitemap-min-* 同值）：link-graph 的
       # --from-sitemap 只保证分母非空，sitemap 若只剩首页，分母非空且可达率仍可能
       # 100% —— 这是「空分母」之外的第二种同义反复。族下限把它变成显式红灯。

@@ -565,8 +565,14 @@ export async function enterAdminArea(
       (url) => !url.pathname.startsWith('/auth/signin') && !url.pathname.startsWith('/login'),
       { timeout, waitUntil: 'commit' },
     );
-    // 管理后台登录默认回 /admin 仪表盘（不带 callback）：显式回目标页
-    if (!page.url().includes(path)) {
+    // 登录回跳可能把 callbackUrl 放在查询串里；不能用 URL 字符串 includes 判断
+    // 是否到达目标页，否则 /admin/tokens?callbackUrl=/admin/plugins 会被误判为已到达。
+    const target = new URL(path, page.url());
+    const current = new URL(page.url());
+    const normalizePath = (value: string) => value.length > 1 ? value.replace(/\\/+$/, '') : value;
+    const samePath = normalizePath(current.pathname) === normalizePath(target.pathname);
+    const sameSearch = !target.search || current.search === target.search;
+    if (!samePath || !sameSearch) {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
     }
   }

@@ -4537,6 +4537,7 @@
 | `docs/DEV-PLAN-2026-10-19-NEXT.md` | 322 |
 | `docs/DOCUMENT-ANCHOR-MIGRATION.md` | 34 |
 | `docs/FAKE-FEATURES-SWEEP-2026-12-04.md` | 36 |
+| `docs/FIXALL-LEDGER.md` | 48 |
 | `docs/GATES-OPERATIONS.md` | 536 |
 | `docs/GUI-TEST-REPORT-2026-10-27.md` | 95 |
 | `docs/ICON-DEEPDIVE-2026-12-02.md` | 75 |

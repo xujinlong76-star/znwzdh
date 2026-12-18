@@ -188,6 +188,12 @@
       "status": "historical"
     },
     {
+      "path": "FIXALL-LEDGER.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "GATES-OPERATIONS.md",
       "tracked": true,
       "source": "git-tracked",

@@ -26,6 +26,8 @@ import {
   buildSceneLandingCandidate,
   createRoutePrefetchSession,
   pickIdlePrefetchCandidate,
+  MAX_POINTER_PREFETCH_TARGETS,
+  takePointerPrefetchTargets,
 } from '@/lib/route-prefetch'
 import { matchesOfflineTitle } from '@/lib/offline-shell'
 
@@ -122,7 +124,16 @@ describe('data-prefetch-target 认领：Provider 扫描优先处理带标记的�
     const markedIdx = src.indexOf('a[data-prefetch-target="true"]')
     expect(markedIdx).toBeGreaterThan(-1)
     expect(markedIdx).toBeLessThan(src.indexOf('a[href^="http"]'))
-    expect(src).toContain('Math.min(orderedLinks.length, 12)')
+    // 12 条上限已由共享 helper 执行，而不是先拼整页数组再截断。
+    expect(src).toContain('const orderedLinks = takePointerPrefetchTargets(')
+    expect(src).toContain('i < orderedLinks.length')
+    expect(MAX_POINTER_PREFETCH_TARGETS).toBe(12)
+    const marked = [1, 2, 3]
+    expect(takePointerPrefetchTargets(marked, () => [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]))
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    const full = Array.from({ length: 13 }, (_, index) => index)
+    expect(takePointerPrefetchTargets(full, () => { throw new Error('满额时不应查普通链接') }))
+      .toEqual(full.slice(0, 12))
   })
 })
 

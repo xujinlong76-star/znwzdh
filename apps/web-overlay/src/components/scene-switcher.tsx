@@ -381,7 +381,7 @@ export function SceneSwitcher({
                   aria-selected={isActive}
                 >
                   <span className="shrink-0 text-base leading-none" aria-hidden>
-                    {scene.icon ?? scene.name.slice(0, 1)}
+                    {scene.icon ?? <Layers className="h-4 w-4" aria-hidden />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">

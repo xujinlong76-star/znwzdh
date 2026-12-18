@@ -7,8 +7,10 @@ import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { failedSitemapSources, siteBatchOutcome } from '@/lib/seo/sitemap-failure'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
+import { selectCnDirect } from '@/lib/cn-direct'
 import {
   categoryEntries,
+  cnDirectEntries,
   collectionEntries,
   curatedGrowthEntries,
   countCategorySites,

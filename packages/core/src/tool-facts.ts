@@ -184,7 +184,7 @@ export function matchesToolFactFilter(
 const pending = <T>(note: string): ToolFact<T> => ({ value: null, status: "pending", note });
 
 /**
- * 首批种子+轮次10/11/16/18扩容共 27 条（2026-12-16 官网核验，来源见各字段
+ * 首批种子+轮次10/11/16/18/38扩容共 30 条（30 为复核产能上限，非凑数目标）（2026-12-16 官网核验，来源见各字段
  * sourceUrl；完整 30 工具核验记录在 maintenance/strategy-dev-line2-verify-{a,b,c}-20261216.md，
  * 其余 17 个待逐批入表，冲突字段降 pending，不在此冒充已入表）。
  * 地区可用官网未点名，一律 pending。

@@ -2269,7 +2269,7 @@
 | `apps/web-overlay/src/components/first-visit-telemetry.tsx` | 52 |
 | `apps/web-overlay/src/components/folder-card-with-merge-highlight.tsx` | 54 |
 | `apps/web-overlay/src/components/font-size-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/footer.tsx` | 130 |
+| `apps/web-overlay/src/components/footer.tsx` | 131 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
 | `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 1007 |
@@ -2644,6 +2644,8 @@
 | `apps/web-overlay/src/lib/client-session.ts` | 72 |
 | `apps/web-overlay/src/lib/client-vector-search.ts` | 224 |
 | `apps/web-overlay/src/lib/clipboard.ts` | 113 |
+| `apps/web-overlay/src/lib/cn-direct-snapshot.ts` | 824 |
+| `apps/web-overlay/src/lib/cn-direct.ts` | 194 |
 | `apps/web-overlay/src/lib/compare-share.ts` | 190 |
 | `apps/web-overlay/src/lib/compare.ts` | 827 |
 | `apps/web-overlay/src/lib/comparison.ts` | 873 |
@@ -4735,7 +4737,7 @@
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
 | `docs/specs/SPEC-首访埋点接线-2026-12-09.md` | 137 |
 | `docs/specs/SPEC-首页首屏载荷-2026-12-18.md` | 23 |
-| `docs/strategy/competitor-learning-ledger.md` | 327 |
+| `docs/strategy/competitor-learning-ledger.md` | 333 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
 | `docs/strategy/seo-404-recovery-p0-links-20261218.md` | 68 |
 | `docs/strategy/seo-baidu-push-20261218.md` | 43 |
@@ -5743,6 +5745,7 @@
 | `scripts/gen-nav-baseline.mts` | 143 |
 | `scripts/gen-overlay-baseline.mjs` | 67 |
 | `scripts/generate-category-registry-snapshot.mjs` | 93 |
+| `scripts/generate-cn-direct-snapshot.mjs` | 130 |
 | `scripts/generate-gatus-config.mjs` | 493 |
 | `scripts/generate-gatus-config.test.ts` | 327 |
 | `scripts/generate-rest-contract-types.mjs` | 93 |

@@ -106,6 +106,13 @@ export default async function ScenesIndexPage() {
             生成视频、配音剪辑再发布。场景包把这类事按先后顺序拆成几步，每一步都给出能直接打开的网站——
             照着走，就能把一件事从头办到尾。
           </p>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            只想先确认哪些 AI 工具国内能直接用？看
+            <Link href="/cn-direct" className="font-medium text-primary hover:underline">
+              国内直连 AI 工具已核验清单
+            </Link>
+            ，每条都标注官网证据范围与核验日期。
+          </p>
         </header>
 
         {scenes ? (

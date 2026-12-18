@@ -113,4 +113,17 @@ describe("路由与入口接线", () => {
     // 空值不能输出空标签
     expect(src).toMatch(/if\s*\(google\)\s*verification\.google\s*=/);
   });
+
+  it("根 layout 兜底声明 feed 自动发现，security.txt 用规范域名 www", () => {
+    // 此前只有首页声明 alternates.types，子页无 feed 发现入口；
+    // Next 对 alternates 整表替换，自带 alternates 的页面不受根级影响。
+    const layout = overlayFile("src/app/layout.tsx");
+    expect(layout).toContain("types: { 'application/rss+xml': '/feed.xml' }");
+    // 规范域名为 www（裸域 301→www）：RFC 9116 Canonical 必须是
+    // 文件实际取回的地址，Contact 同口径，不再指裸域。
+    const security = overlayFile("public/.well-known/security.txt");
+    expect(security).toContain("Canonical: https://www.58q8.com/.well-known/security.txt");
+    expect(security).toContain("Contact: https://www.58q8.com/me/feedback");
+    expect(security).not.toContain("https://58q8.com/");
+  });
 });

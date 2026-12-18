@@ -826,6 +826,11 @@ async savedPluginEmbeddings(filter?: {
     return eventsRepo.audit(this, entry);
   }
 
+  /** 强制审计写入；数据库错误向调用方传播，必须由调用方事务保证一致性。 */
+  async auditStrict(entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
+    return eventsRepo.auditStrict(this, entry);
+  }
+
   /** P1-4A 存量审计脱敏：apply 必须先经 archive 导出原 diff（脱敏不可逆）。 */
   async scrubAuditLogDiffs(options: eventsRepo.ScrubAuditLogDiffsOptions = {}) { return eventsRepo.scrubAuditLogDiffs(this, options); }
 

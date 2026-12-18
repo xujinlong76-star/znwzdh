@@ -17,7 +17,7 @@
 | `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9644 | 3082 | 6562 |
+| `apps/web-overlay` | 9646 | 3084 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12005** | **5337** | **6667** |
+| **合计** | **12007** | **5339** | **6667** |
 
 ## `根级文件`
 
@@ -778,7 +778,7 @@
 | `apps/web/package.json` | 82 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web/src/app/api/search/route.ts` | 86 |
-| `apps/web/src/app/page.tsx` | 496 |
+| `apps/web/src/app/page.tsx` | 501 |
 | `apps/web/src/app/videos/page.tsx` | 114 |
 | `apps/web/src/components/navigation-content.tsx` | 2638 |
 | `apps/web/src/components/search-bar.tsx` | 586 |
@@ -2059,7 +2059,7 @@
 | `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 386 |
-| `apps/web-overlay/src/app/page.tsx` | 496 |
+| `apps/web-overlay/src/app/page.tsx` | 501 |
 | `apps/web-overlay/src/app/privacy/error.tsx` | 14 |
 | `apps/web-overlay/src/app/privacy/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/privacy/page.tsx` | 73 |
@@ -2875,6 +2875,7 @@
 | `apps/web-overlay/src/lib/server/brief.ts` | 242 |
 | `apps/web-overlay/src/lib/server/categories.ts` | 223 |
 | `apps/web-overlay/src/lib/server/cinema-media.ts` | 75 |
+| `apps/web-overlay/src/lib/server/home-cache-life.ts` | 24 |
 | `apps/web-overlay/src/lib/server/html-metadata.ts` | 327 |
 | `apps/web-overlay/src/lib/server/hub-cache.ts` | 29 |
 | `apps/web-overlay/src/lib/server/hub-session-check.ts` | 134 |
@@ -3331,6 +3332,7 @@
 | `apps/web-overlay/test/home-batch-undo-integration.test.ts` | 673 |
 | `apps/web-overlay/test/home-batch-undo.test.ts` | 816 |
 | `apps/web-overlay/test/home-card-render-budget.test.ts` | 43 |
+| `apps/web-overlay/test/home-degrade-cache.test.ts` | 45 |
 | `apps/web-overlay/test/home-degraded-banner-guard.test.ts` | 44 |
 | `apps/web-overlay/test/home-directory.test.ts` | 89 |
 | `apps/web-overlay/test/home-discovery-window.test.ts` | 115 |
@@ -4175,7 +4177,7 @@
 | `docs/COMPREHENSIVE-COMMERCIAL-UPGRADE-AUDIT-2026-11-24.md` | 130 |
 | `docs/CSP-ROLLOUT.md` | 240 |
 | `docs/DEEP-SCAN-AND-PROPOSAL-2026-11-08.md` | 4119 |
-| `docs/DEPLOYMENT-RUNBOOK.md` | 157 |
+| `docs/DEPLOYMENT-RUNBOOK.md` | 166 |
 | `docs/DESIGN-SYSTEM.md` | 252 |
 | `docs/DEV-PLAN-2026-10-19-NEXT.md` | 322 |
 | `docs/DOCUMENT-ANCHOR-MIGRATION.md` | 34 |

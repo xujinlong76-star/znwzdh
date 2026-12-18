@@ -57,6 +57,30 @@ describe("llm_model_prices 单价簿", () => {
     expect(await repo.listLlmModelPrices()).toEqual([]);
   });
 
+  it("价目簿更新与审计原子提交，并保留真实 actorKind", async () => {
+    await repo.replaceLlmModelPrices([{ model: "old", promptPer1kRmb: 1, completionPer1kRmb: 2 }]);
+    await repo.replaceLlmModelPrices(
+      [{ model: "new", promptPer1kRmb: 3, completionPer1kRmb: 4 }],
+      { actor: "operator-7", actorKind: "admin", ip: "127.0.0.1" },
+    );
+    const prices = await repo.listLlmModelPrices();
+    expect(prices.map((p) => p.model)).toEqual(["new"]);
+    const rows = await repo.raw("SELECT actor, actor_kind, action FROM audit_logs WHERE action = ?", ["ai.prices.update"]);
+    expect(rows[0]).toMatchObject({ actor: "operator-7", actor_kind: "admin", action: "ai.prices.update" });
+  });
+
+  it("审计写入失败时回滚价目簿清扫和替换", async () => {
+    await repo.replaceLlmModelPrices([{ model: "old", promptPer1kRmb: 1, completionPer1kRmb: 2 }]);
+    const original = repo.auditStrict.bind(repo);
+    repo.auditStrict = async () => { throw new Error("audit unavailable"); };
+    await expect(repo.replaceLlmModelPrices(
+      [{ model: "new", promptPer1kRmb: 3, completionPer1kRmb: 4 }],
+      { actor: "operator-7", actorKind: "admin" },
+    )).rejects.toThrow("audit unavailable");
+    repo.auditStrict = original;
+    expect((await repo.listLlmModelPrices()).map((p) => p.model)).toEqual(["old"]);
+  });
+
   it("去空、去重（trim 后同名后者胜）、负数钳到 0、非有限值整行丢弃", async () => {
     await repo.replaceLlmModelPrices([
       { model: "  ", promptPer1kRmb: 1, completionPer1kRmb: 1 },

@@ -263,11 +263,18 @@ describe("B 批：管理与信任修复", () => {
     });
     expect(forbidden.statusCode).toBe(403);
 
-    // 列表：我的评价 installedNow=false（已卸载），他人的=true
+    // 列表：我的评价 installedNow=false（已卸载），他人的=true。
+    // 公开评价白名单（plugin-presentation.ts PUBLIC_PLUGIN_REVIEW_FIELDS）已刻意剥离
+    // identity（可为邮箱/provider id，匿名可收割）；按 id 定位，不按 identity——
+    // 恢复 identity 会倒退 c61a9eede 安全收口。id 与 installedNow 均在白名单内。
+    const otherReview = await ctx.repo.getUserPluginReview(
+      (await ctx.repo.getPluginBySlug("b-review-pack"))!.id,
+      OTHER,
+    );
     const list = await app.inject({ method: "GET", url: "/api/plugins/b-review-pack/reviews" });
-    const items = (JSON.parse(list.body) as { items: { identity: string; installedNow: boolean }[] }).items;
-    expect(items.find((i) => i.identity === INSTALLER)?.installedNow).toBe(false);
-    expect(items.find((i) => i.identity === OTHER)?.installedNow).toBe(true);
+    const items = (JSON.parse(list.body) as { items: { id: string; installedNow: boolean }[] }).items;
+    expect(items.find((i) => i.id === myReview!.id)?.installedNow).toBe(false);
+    expect(items.find((i) => i.id === otherReview!.id)?.installedNow).toBe(true);
 
     // 本人删除：200，之后读不到
     const deleted = await app.inject({

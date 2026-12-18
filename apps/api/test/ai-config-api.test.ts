@@ -624,6 +624,32 @@ describe("用户级配置（个人设置）", () => {
     expect(typeof quota.system.calls.used).toBe("number");
   });
 
+  it("管理端模型单价簿可读取并原子替换（含规范化去重）", async () => {
+    const initial = await app.inject({ method: "GET", url: "/api/admin/ai/prices" });
+    expect(initial.statusCode).toBe(200);
+    expect(initial.json().prices).toEqual([]);
+    expect(initial.json().legacyUnitPriceRmb).toBeNull();
+
+    const saved = await app.inject({
+      method: "PUT",
+      url: "/api/admin/ai/prices",
+      payload: {
+        items: [
+          { model: " test-model ", promptPer1kRmb: 0.01, completionPer1kRmb: 0.02 },
+          { model: "test-model", promptPer1kRmb: 0.03, completionPer1kRmb: 0.04 },
+        ],
+      },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().prices).toEqual([
+      expect.objectContaining({
+        model: "test-model",
+        promptPer1kRmb: 0.03,
+        completionPer1kRmb: 0.04,
+      }),
+    ]);
+  });
+
   it("配置成本单价后大盘才折算花费（不区分输入输出）", async () => {
     const save = await app.inject({
       method: "PUT",

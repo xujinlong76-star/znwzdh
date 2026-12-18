@@ -110,7 +110,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         const imported = await ctx.repo.createPlugin(
           {
             manifest: validated.manifest,
-            author: validated.manifest.author || actorName,
+            author: validated.manifest.author || "匿名作者",
             authorKind: actorKind,
             ownerIdentity: requestIdentityOf(req as never) || "admin",
             source: "import",
@@ -553,6 +553,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return {
           ok: true,
           ...result,
+          plugin: publicPlugin(result.plugin as never),
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -618,6 +619,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return {
           ok: true,
           ...result,
+          plugin: publicPlugin(result.plugin as never),
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -668,6 +670,7 @@ export const pluginRoutesPart4: FastifyPluginAsync<{ ctx: AppContext }> = async 
       return {
         ok: true,
         ...result,
+        plugin: publicPlugin(result.plugin as never),
         sitesRemoved: result.removedSites,
         categoriesRemoved: result.removedCategories,
       };

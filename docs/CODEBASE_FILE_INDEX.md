@@ -5296,7 +5296,7 @@
 | `scripts/gen-docs-index.test.ts` | 81 |
 | `scripts/gen-docs-metrics.mjs` | 327 |
 | `scripts/gen-docs-metrics.test.ts` | 117 |
-| `scripts/gen-file-index.mjs` | 139 |
+| `scripts/gen-file-index.mjs` | 150 |
 | `scripts/gen-hub-route-policy.mjs` | 150 |
 | `scripts/gen-indexnow-key.mjs` | 47 |
 | `scripts/gen-job-kind-matrix.mjs` | 185 |

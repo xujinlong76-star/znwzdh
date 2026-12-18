@@ -1,4 +1,5 @@
 import { Metadata } from 'next'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import { Container } from '@/components/ui/container'
 import { ModularCanvasClient } from '@/components/modular/modular-canvas-client'
 import { StarterPresetPicker } from '@/components/diy/starter-preset-picker'
@@ -13,10 +14,19 @@ import { Button } from '@/registry/new-york/ui/button'
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
-export const metadata: Metadata = {
-  title: '模块化自定义工作台',
-  description: '全响应式 12 栅格模块化页面系统，支持鼠标自由拖拽换位、双轴尺寸缩放、独立小组件即插即用与本地静止持久化。',
-  robots: { index: false, follow: true },
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '模块化自定义工作台'
+  const description = '全响应式 12 栅格模块化页面系统，支持鼠标自由拖拽换位、双轴尺寸缩放、独立小组件即插即用与本地静止持久化。'
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    // 分享卡（#844）：此前无 openGraph/twitter，根 layout OG 无 url，
+    // 分享卡缺 og:url。经工厂补齐同源 title/description + 自指 og:url；
+    // robots noindex 不动、不写 canonical（noindex 页 canonical 是冲突
+    // 信号，照 #909 /videos/player 口径）。
+    ...(await pageShareMetadata({ url: '/custom', title, description })),
+  }
 }
 
 /**

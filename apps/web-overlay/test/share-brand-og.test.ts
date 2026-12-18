@@ -126,6 +126,52 @@ describe("源码钉子", () => {
   });
 });
 
+
+describe("noindex 页分享卡 og:url 守卫（#844）", () => {
+  // 六页此前只有 title/description/robots，根 layout OG 无 url，
+  // 分享卡缺 og:url（靠继承凑齐、静默漂移）。口径照 #909：
+  // 经 pageShareMetadata 自指 og:url、robots 仍 noindex,follow、
+  // 不新增 canonical（/search 原有 canonical /search 保留）。
+  const PAGES: Array<[string, string]> = [
+    ["src/app/search/page.tsx", "/search"],
+    ["src/app/pack/layout.tsx", "/pack"],
+    ["src/app/ask/page.tsx", "/ask"],
+    ["src/app/custom/page.tsx", "/custom"],
+    ["src/app/offline/page.tsx", "/offline"],
+    ["src/app/import/page.tsx", "/import"],
+  ];
+
+  it("六页都经工厂补分享卡且 og:url 自指本页", () => {
+    for (const [rel, url] of PAGES) {
+      const src = overlayFile(rel);
+      expect(src, rel + " 未接入 pageShareMetadata").toContain("pageShareMetadata({");
+      expect(src, rel + " og:url 未自指 " + url).toMatch(
+        new RegExp("pageShareMetadata\\(\\{ url: ['\"]" + url + "['\"]"),
+      );
+      expect(src, rel + " 不应裸写 openGraph 对象").not.toMatch(/^\s*openGraph:\s*\{/m);
+    }
+  });
+
+  it("六页 robots 仍为 noindex,follow", () => {
+    for (const [rel] of PAGES) {
+      expect(overlayFile(rel), rel + " robots 口径漂移").toContain(
+        "robots: { index: false, follow: true }",
+      );
+    }
+  });
+
+  it("除 /search 原有 canonical 外不新增 canonical", () => {
+    for (const [rel, url] of PAGES) {
+      const src = overlayFile(rel);
+      if (url === "/search") {
+        expect(src).toContain("alternates: { canonical: '/search' }");
+      } else {
+        expect(src, rel + " noindex 页不应写 alternates/canonical").not.toContain("alternates:");
+      }
+    }
+  });
+});
+
 // mock 卫生（D2）：清除本文件的模块 mock 缓存，避免驻留同 worker 的后续文件
 afterAll(() => {
   vi.resetModules();

@@ -16,6 +16,7 @@ import { categoryDisplayName, loadCategories, type HubCategory } from '@/lib/ser
 import type { FacetGroup } from '@/components/search-facet-bar'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { externalLinkRelAttr } from '@/lib/site-settings'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import type { HubSite } from '@/lib/navhub-api/types';
 import { SearchResults } from './search-results'
 
@@ -90,6 +91,11 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
     // 自指 canonical 收敛 q/page/tag 参数变体：noindex 已挡住收录，
     // canonical 进一步保证抓取预算不被同页不同参数的 URL 分裂。
     alternates: { canonical: '/search' },
+    // 分享卡（#844）：此前无 openGraph/twitter，根 layout OG 无 url，
+    // 分享卡缺 og:url、查询词标题进不了卡。经工厂补齐同源
+    // title/description；og:url 归一 '/search' 与 canonical 同口径，
+    // 不把 q/tag/category 参数变体分裂成多个分享归因地址。
+    ...(await pageShareMetadata({ url: '/search', title, description })),
   }
 }
 

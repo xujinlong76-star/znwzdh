@@ -1998,7 +1998,7 @@
 | `apps/web-overlay/src/app/components/theme-provider.tsx` | 13 |
 | `apps/web-overlay/src/app/custom/error.tsx` | 17 |
 | `apps/web-overlay/src/app/custom/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/custom/page.tsx` | 90 |
+| `apps/web-overlay/src/app/custom/page.tsx` | 100 |
 | `apps/web-overlay/src/app/drama/drama-content-lazy.tsx` | 33 |
 | `apps/web-overlay/src/app/drama/error.tsx` | 14 |
 | `apps/web-overlay/src/app/drama/loading.tsx` | 9 |
@@ -2098,9 +2098,9 @@
 | `apps/web-overlay/src/app/not-found.tsx` | 16 |
 | `apps/web-overlay/src/app/offline/error.tsx` | 17 |
 | `apps/web-overlay/src/app/offline/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/offline/page.tsx` | 67 |
+| `apps/web-overlay/src/app/offline/page.tsx` | 77 |
 | `apps/web-overlay/src/app/pack/error.tsx` | 18 |
-| `apps/web-overlay/src/app/pack/layout.tsx` | 26 |
+| `apps/web-overlay/src/app/pack/layout.tsx` | 36 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 399 |
 | `apps/web-overlay/src/app/page.tsx` | 582 |
@@ -3763,7 +3763,7 @@
 | `apps/web-overlay/test/seo-tags-empty-hub-links.test.ts` | 69 |
 | `apps/web-overlay/test/seo-tags-index-itemlist.test.ts` | 51 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |
-| `apps/web-overlay/test/share-brand-og.test.ts` | 132 |
+| `apps/web-overlay/test/share-brand-og.test.ts` | 178 |
 | `apps/web-overlay/test/shared-js-floor-guard.test.ts` | 122 |
 | `apps/web-overlay/test/shortlink-invalid-notice.test.ts` | 96 |
 | `apps/web-overlay/test/shortlink-target.test.ts` | 58 |

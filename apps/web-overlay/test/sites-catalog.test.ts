@@ -121,3 +121,22 @@ describe('站点目录取数写法', () => {
     expect(src).not.toMatch(/limit=1000/)
   })
 })
+
+/**
+ * 页头内链护栏：/sites 是目录枢纽，页头此前只有分类/标签/合集三个目录内出口，
+ * 缺 /scenes（场景工作流）与 /similar（平替）两个 P0 词簇承接枢纽——
+ * 目录用户无路去这两个枢纽，枢纽也少一个目录页内链来源。
+ * 锚文本与 #972（/search 零结果空态）统一，裸 URL 不带参。
+ */
+describe('/sites 页头 P0 枢纽内链', () => {
+  it('PageHeader links 含 /scenes 与 /similar 裸枢纽链接', () => {
+    const src = overlayFile('src/app/sites/sites-directory.tsx')
+    const start = src.indexOf('links={[')
+    expect(start).toBeGreaterThan(-1)
+    const links = src.slice(start, src.indexOf(']}', start))
+    expect(links).toContain("{ href: '/scenes', label: '场景工作流找工具' }")
+    expect(links).toContain("{ href: '/similar', label: '找平替工具' }")
+    expect(links).not.toContain('/scenes?')
+    expect(links).not.toContain('/similar?')
+  })
+})

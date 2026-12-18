@@ -290,7 +290,7 @@
 | `apps/api/src/routes/scenes.ts` | 232 |
 | `apps/api/src/routes/screenshots.ts` | 144 |
 | `apps/api/src/routes/search.ts` | 354 |
-| `apps/api/src/routes/shared.ts` | 737 |
+| `apps/api/src/routes/shared.ts` | 747 |
 | `apps/api/src/routes/similar.ts` | 592 |
 | `apps/api/src/routes/site-prices.ts` | 622 |
 | `apps/api/src/routes/site-reports.ts` | 251 |
@@ -504,7 +504,7 @@
 | `apps/api/test/fullscan-round36-fixes.test.ts` | 186 |
 | `apps/api/test/fullscan-round37-health-dns.test.ts` | 96 |
 | `apps/api/test/graph-archive-api.test.ts` | 244 |
-| `apps/api/test/hardening.test.ts` | 147 |
+| `apps/api/test/hardening.test.ts` | 156 |
 | `apps/api/test/healing-proposals.test.ts` | 684 |
 | `apps/api/test/health-audit-api.test.ts` | 243 |
 | `apps/api/test/health-corporate-redirect.test.ts` | 119 |

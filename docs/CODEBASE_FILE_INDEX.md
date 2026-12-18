@@ -151,6 +151,7 @@
 | `apps/api/src/crawl-engine.ts` | 1364 |
 | `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
+| `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
 | `apps/api/src/crawl-moderation-run.ts` | 393 |
 | `apps/api/src/crawl-source-parser.ts` | 137 |
 | `apps/api/src/crawl/crawl-parse.ts` | 230 |
@@ -5284,7 +5285,7 @@
 | `packages/store/src/repository/io.ts` | 176 |
 | `packages/store/src/repository/jobs.ts` | 913 |
 | `packages/store/src/repository/llm-config.ts` | 69 |
-| `packages/store/src/repository/llm-prices.ts` | 105 |
+| `packages/store/src/repository/llm-prices.ts` | 106 |
 | `packages/store/src/repository/llm-quota.ts` | 320 |
 | `packages/store/src/repository/llm-usage.ts` | 544 |
 | `packages/store/src/repository/maintenance.ts` | 210 |

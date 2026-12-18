@@ -13,10 +13,10 @@ import {
  * 常驻入口（进入市场 / 按分类浏览）+ 至多 6 个精选插件直链。
  * 标题用验收口径「插件精选」（M-01 按此文案普查）。
  *
- * 服务端组件、无 JS：精选取不到（中枢抖动）时不编假插件名，只留入口与
+ * 仅 DIY 编辑态懒加载：精选取不到（中枢抖动）时不编假插件名，只留入口与
  * 一句如实说明——空精选不是空市场。
  */
-export function HomePluginSpotlight({ items }: { items: HubPluginItem[] | null }) {
+export function HomePluginSpotlight({ items }: { items: Pick<HubPluginItem, "id" | "slug" | "name" | "kind">[] | null }) {
   const featured = (items ?? []).slice(0, 6)
   return (
     <section

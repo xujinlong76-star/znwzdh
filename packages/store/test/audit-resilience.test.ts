@@ -11,6 +11,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { openDb } from "../src/driver.ts";
 import { Repository } from "../src/repository.ts";
+import { auditStrict } from "../src/repository/events.ts";
 
 type RepoInternals = {
   run: (sql: string, params: unknown[]) => Promise<void>;
@@ -63,6 +64,30 @@ describe("audit 写入容错", () => {
     const logs = await repo.listAuditLogs({ action: "health.check" });
     expect(logs.items).toHaveLength(1);
     expect(logs.items[0]!.actor).toBe("test");
+    await db.close();
+  });
+});
+
+
+describe("auditStrict", () => {
+  it("propagates audit failures so a surrounding transaction rolls back", async () => {
+    const db = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    const repo = new Repository(db);
+    await repo.createCategory({ id: "cat-audit-strict", title: "before" });
+    const internals = repo as unknown as RepoInternals;
+    const originalRun = internals.run.bind(repo);
+    internals.run = async (sql: string, params: unknown[]) => {
+      if (sql.includes("audit_logs")) throw new Error("audit insert failed");
+      return originalRun(sql, params);
+    };
+
+    await expect(repo.withTransaction(async () => {
+      await repo.run("UPDATE categories SET title = ? WHERE id = ?", ["after", "cat-audit-strict"]);
+      await auditStrict(repo, { actor: "admin-1", actorKind: "session", action: "scene.submission.review" });
+    })).rejects.toThrow("audit insert failed");
+
+    const rows = await repo.raw("SELECT title FROM categories WHERE id = ?", ["cat-audit-strict"]);
+    expect(rows[0]?.title).toBe("before");
     await db.close();
   });
 });

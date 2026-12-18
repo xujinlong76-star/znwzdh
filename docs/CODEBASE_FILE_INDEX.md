@@ -4009,6 +4009,7 @@
 | `apps/web-overlay/test/video-transcript-sync.test.ts` | 63 |
 | `apps/web-overlay/test/video-type-contract.test.ts` | 108 |
 | `apps/web-overlay/test/video-voice-dispatch.test.ts` | 337 |
+| `apps/web-overlay/test/videos-sitemap-cache.test.ts` | 58 |
 | `apps/web-overlay/test/vm-error-boundary.test.ts` | 71 |
 | `apps/web-overlay/test/wallpaper-contrast-guard.test.ts` | 160 |
 | `apps/web-overlay/test/wanted-searches.test.ts` | 139 |

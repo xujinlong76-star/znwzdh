@@ -2367,6 +2367,7 @@
 | `apps/web-overlay/src/components/plugins/ai-plugin-studio-modal.tsx` | 1332 |
 | `apps/web-overlay/src/components/plugins/audit-dimension-tile.tsx` | 35 |
 | `apps/web-overlay/src/components/plugins/export-plugin-modal.tsx` | 405 |
+| `apps/web-overlay/src/components/plugins/marketplace-install-dialog.tsx` | 83 |
 | `apps/web-overlay/src/components/plugins/marketplace-local-packs-section.tsx` | 113 |
 | `apps/web-overlay/src/components/plugins/plugin-audit-modal.tsx` | 227 |
 | `apps/web-overlay/src/components/plugins/plugin-card.tsx` | 831 |
@@ -2830,7 +2831,7 @@
 | `apps/web-overlay/src/lib/navhub-api/governance.ts` | 384 |
 | `apps/web-overlay/src/lib/navhub-api/health.ts` | 395 |
 | `apps/web-overlay/src/lib/navhub-api/history.ts` | 218 |
-| `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 922 |
+| `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 949 |
 | `apps/web-overlay/src/lib/navhub-api/search.ts` | 387 |
 | `apps/web-overlay/src/lib/navhub-api/similar.ts` | 245 |
 | `apps/web-overlay/src/lib/navhub-api/types.ts` | 290 |
@@ -2868,6 +2869,7 @@
 | `apps/web-overlay/src/lib/plugins/display-title.ts` | 32 |
 | `apps/web-overlay/src/lib/plugins/install-state.ts` | 42 |
 | `apps/web-overlay/src/lib/plugins/kind-meta.ts` | 35 |
+| `apps/web-overlay/src/lib/plugins/marketplace-card.ts` | 59 |
 | `apps/web-overlay/src/lib/plugins/marketplace-catalog.ts` | 75 |
 | `apps/web-overlay/src/lib/plugins/marketplace-categories.ts` | 188 |
 | `apps/web-overlay/src/lib/plugins/marketplace-filters.ts` | 180 |
@@ -3639,7 +3641,7 @@
 | `apps/web-overlay/test/plugin-funnel-denominator-guard.test.ts` | 287 |
 | `apps/web-overlay/test/plugin-import-errors.test.ts` | 63 |
 | `apps/web-overlay/test/plugin-install-modal-selection.test.ts` | 63 |
-| `apps/web-overlay/test/plugin-install-ux.test.ts` | 235 |
+| `apps/web-overlay/test/plugin-install-ux.test.ts` | 239 |
 | `apps/web-overlay/test/plugin-kind.test.ts` | 73 |
 | `apps/web-overlay/test/plugin-manifest-parity.test.ts` | 53 |
 | `apps/web-overlay/test/plugin-market-board-batch2.test.ts` | 277 |

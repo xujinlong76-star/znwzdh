@@ -77,9 +77,10 @@ describe("插件卡片与市场弹窗：已安装插件的卸载/管理联动", 
   })
 
   it("市场首页弹窗消费卡片传递的 installMode，支持卸载与升级模式", () => {
-    expect(page).toContain("const [installMode, setInstallMode] = useState")
-    expect(page).toContain("mode={installMode}")
-    expect(page).toContain("handleOpenInstallModal")
+    expect(page).toContain("setInstallSelection({ card, mode })")
+    expect(page).toContain("<MarketplaceInstallDialog")
+    expect(page).toContain("mode={installSelection.mode}")
+    expect(page).toContain("onOpenInstallModal={handleOpenInstallModal}")
   })
 
 
@@ -201,7 +202,10 @@ describe("插件卡片：父级刷新后本地安装态必须跟 prop 走", () =
   it("列表请求必须带匿名身份头，否则服务端标不出 installed、重取也拿不到已装态", () => {
     // fetchPlugins 与 fetchInstalledPlugins / fetchPluginDetail 同口径
     expect(api).toContain("anonHeaders(effectiveIdentity)")
-    const fetchPluginsBlock = api.slice(api.indexOf("export async function fetchPlugins"))
+    const fetchPluginsBlock = api.slice(
+      api.indexOf("async function fetchPluginList"),
+      api.indexOf("export function fetchPlugins"),
+    )
     expect(fetchPluginsBlock).toContain("anonHeaders(effectiveIdentity)")
     expect(fetchPluginsBlock).toContain("getIdentity()")
   })

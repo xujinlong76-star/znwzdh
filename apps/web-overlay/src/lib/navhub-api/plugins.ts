@@ -13,6 +13,7 @@ import type { InstalledPluginsResponse, PluginInstallResponse, PluginStarRespons
 import { anonHeaders, degrade, getJson, notifyDegraded, sendJson, trackPluginEvent } from './core'
 import type { HubPluginAuditReport } from './ecosystem'
 import type { HubPluginBundleMember, HubPluginItem, HubPluginReviewItem, PluginUpgradeDiff } from './types'
+import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
 // 共享插件类型已下沉 types.ts（解 plugins↔governance 环）；此处再导出保持 barrel 导出面不变
 export type { HubPluginBundleMember, HubPluginItem, HubPluginReviewItem, PluginUpgradeDiff } from './types'
 
@@ -83,11 +84,18 @@ export type HubPluginInstalledItem = InstalledPluginsResponse['items'][number]
  * @param onDegraded 降级回调
  * @returns 插件列表响应
  */
-export async function fetchPlugins(
-  params: { kind?: string; q?: string; sort?: string; featured?: boolean; ownerKey?: string; starred?: boolean; limit?: number; offset?: number } = {},
+type PluginListParams = {
+  kind?: string; q?: string; sort?: string; featured?: boolean; ownerKey?: string
+  starred?: boolean; limit?: number; offset?: number
+}
+type PluginListResponse<T> = Omit<HubPluginsResponse, 'items'> & { items: T[] }
+
+async function fetchPluginList<T>(
+  params: PluginListParams,
+  view: 'card' | undefined,
   onDegraded?: DegradedHandler,
   signal?: AbortSignal,
-): Promise<HubPluginsResponse> {
+): Promise<PluginListResponse<T>> {
   const sp = new URLSearchParams()
   if (params.kind) sp.set('kind', params.kind)
   if (params.q) sp.set('q', params.q)
@@ -97,18 +105,36 @@ export async function fetchPlugins(
   if (params.ownerKey) sp.set('ownerKey', params.ownerKey)
   if (params.limit) sp.set('limit', String(params.limit))
   if (params.offset) sp.set('offset', String(params.offset))
+  if (view) sp.set('view', view)
   const qs = sp.toString()
   const path = '/api/plugins' + (qs ? `?${qs}` : '')
   // 列表必须带身份，否则服务端无法标注 installed：卡片装完重取也拿不到
   // 已装态、按钮永远翻不过来。与 fetchInstalledPlugins / fetchPluginDetail
   // 同口径；SSR 下 getIdentity() 返回空串，不带头、不读 window。
   const effectiveIdentity = typeof window !== 'undefined' ? getIdentity() : ''
-  return degrade<HubPluginsResponse>(
+  return degrade<PluginListResponse<T>>(
     { items: [], total: 0, limit: params.limit ?? 24, offset: params.offset ?? 0 },
-    () => getJson<HubPluginsResponse>(path, signal, effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined),
+    () => getJson<PluginListResponse<T>>(path, signal, effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined),
     onDegraded,
     signal,
   )
+}
+
+export function fetchPlugins(
+  params: PluginListParams = {},
+  onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
+): Promise<HubPluginsResponse> {
+  return fetchPluginList<HubPluginItem>(params, undefined, onDegraded, signal)
+}
+
+export async function fetchMarketplaceCards(
+  params: PluginListParams = {},
+  onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
+): Promise<PluginListResponse<MarketplaceCard>> {
+  const res = await fetchPluginList<MarketplaceCard>(params, 'card', onDegraded, signal)
+  return { ...res, items: res.items.map(projectMarketplaceCard) }
 }
 
 /**
@@ -174,16 +200,17 @@ export async function fetchPluginDetail(
   slug: string,
   identity?: string,
   onDegraded?: DegradedHandler,
+  signal?: AbortSignal,
 ): Promise<{ plugin: HubPluginItem; summary: any } | null> {
   const effectiveIdentity = identity || (typeof window !== 'undefined' ? getIdentity() : undefined)
   try {
     return await getJson<{ plugin: HubPluginItem; summary: any }>(
       `/api/plugins/${encodeURIComponent(slug)}`,
-      undefined,
+      signal,
       effectiveIdentity ? anonHeaders(effectiveIdentity) : undefined,
     )
   } catch (error) {
-    if (!isNotFound(error)) notifyDegraded(onDegraded, error)
+    if (!signal?.aborted && !isNotFound(error)) notifyDegraded(onDegraded, error)
     return null
   }
 }

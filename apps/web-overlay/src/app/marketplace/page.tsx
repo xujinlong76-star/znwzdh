@@ -15,7 +15,7 @@ import {
   marketplaceKindLabel,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import type { HubPluginItem } from '@/lib/navhub-api/plugins';
+import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
 import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, marketSeedLimitForView, planMarketSeedBlocks } from '@/lib/market-seed-plan'
@@ -38,12 +38,12 @@ import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, marketSeedLimitForView, plan
  * 无筛选时才取精选与三榜（与岛内 effect 同款条件）：避免筛选视图带无关推荐。
  */
 
-type HubPluginsResponse = { items: HubPluginItem[]; total: number }
+type HubPluginsResponse = { items: MarketplaceCard[]; total: number }
 
 type RankGroups = {
-  popular: HubPluginItem[]
-  rating: HubPluginItem[]
-  fresh: HubPluginItem[]
+  popular: MarketplaceCard[]
+  rating: MarketplaceCard[]
+  fresh: MarketplaceCard[]
 }
 
 /**
@@ -212,18 +212,18 @@ async function MarketplaceBody({
     ...(hasFilter
       ? [null, null, null, null]
       : [
-          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5&view=card', 60),
         ]),
   ])
 
   const rankings: RankGroups | null = popularRes && ratingRes && freshRes
     ? {
-        popular: popularRes.items,
-        rating: ratingRes.items,
-        fresh: freshRes.items,
+        popular: popularRes.items.map(projectMarketplaceCard),
+        rating: ratingRes.items.map(projectMarketplaceCard),
+        fresh: freshRes.items.map(projectMarketplaceCard),
       }
     : null
 
@@ -245,9 +245,9 @@ async function MarketplaceBody({
           </div>
         )}
         <PluginMarketBoard
-          initialItems={list ? list.items : null}
+          initialItems={list ? list.items.map(projectMarketplaceCard) : null}
           initialTotal={list?.total ?? 0}
-          initialFeatured={featuredRes ? featuredRes.items : null}
+          initialFeatured={featuredRes ? featuredRes.items.map(projectMarketplaceCard) : null}
           initialRankings={rankings}
           initialQ={q}
           initialKind={kind}

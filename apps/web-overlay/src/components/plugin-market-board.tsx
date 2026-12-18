@@ -150,7 +150,7 @@ type UrlSyncIntent = 'none' | 'push' | 'replace'
 
 interface PluginMarketBoardProps {
   /** 服务端取的默认视图主列表；null = 服务端没取到，挂载后由既有 effect 客户端取数 */
-  initialItems: HubPluginItem[] | null
+  initialItems: MarketplaceCard[] | null
   initialTotal: number
   /** 服务端在截断 SSR 48 项前算出的全量垂类计数（避免首屏 Tab 合计 48 与总数 77 打架） */
   initialDomainCounts?: Record<'all' | PluginDomain, number> | null
@@ -159,11 +159,11 @@ interface PluginMarketBoardProps {
   /** 服务端地址栏初始类型/排序/星标，SSR 首帧选中态与 URL 一致（深测 1217） */
   initialKind?: string; initialSort?: MarketplaceSort; initialStarred?: boolean
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
-  initialFeatured: HubPluginItem[] | null
+  initialFeatured: MarketplaceCard[] | null
   initialRankings: {
-    popular: HubPluginItem[]
-    rating: HubPluginItem[]
-    fresh: HubPluginItem[]
+    popular: MarketplaceCard[]
+    rating: MarketplaceCard[]
+    fresh: MarketplaceCard[]
   } | null
 }
 
@@ -293,7 +293,7 @@ export function PluginMarketBoard({
   // 星标/安装补丁世代守卫
   const patchedItemsRef = useRef(new Map<string, { item: HubPluginItem; seq: number }>())
   const patchSeqRef = useRef(0)
-  const overlayPatched = useCallback((items: HubPluginItem[], patchSeqAtIssue: number): HubPluginItem[] => {
+  const overlayPatched = useCallback((items: MarketplaceCard[], patchSeqAtIssue: number): MarketplaceCard[] => {
     if (patchSeqAtIssue === patchSeqRef.current) return items
     const patched = patchedItemsRef.current
     if (patched.size === 0) return items
@@ -321,10 +321,7 @@ export function PluginMarketBoard({
   const [drawerInstallingId, setDrawerInstallingId] = useState<string | null>(null)
 
   const handleOpenInstallModal = useCallback(
-    (plugin: HubPluginItem, mode: 'install' | 'uninstall' | 'upgrade' = 'install') => {
-      setInstallTarget(plugin)
-      setInstallMode(mode)
-    },
+    (card: MarketplaceCard, mode: 'install' | 'uninstall' | 'upgrade' = 'install') => setInstallSelection({ card, mode }),
     [],
   )
 
@@ -334,11 +331,11 @@ export function PluginMarketBoard({
 
   const [tapsModalOpen, setTapsModalOpen] = useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
-  const [featured, setFeatured] = useState<HubPluginItem[]>(initialFeatured ?? [])
+  const [featured, setFeatured] = useState<MarketplaceCard[]>(initialFeatured ?? [])
   const [rankings, setRankings] = useState<{
-    popular: HubPluginItem[]
-    rating: HubPluginItem[]
-    fresh: HubPluginItem[]
+    popular: MarketplaceCard[]
+    rating: MarketplaceCard[]
+    fresh: MarketplaceCard[]
   }>(initialRankings ?? { popular: [], rating: [], fresh: [] })
   const [related, setRelated] = useState<HubPluginItem[]>([])
 
@@ -430,7 +427,7 @@ export function PluginMarketBoard({
         failed = true
         if (!silent) setNotice(describeDegrade(error, '插件市场'))
       }
-      const res = await fetchPlugins(
+      const res = await fetchMarketplaceCards(
         {
           kind: kind || undefined,
           q: q || undefined,
@@ -668,10 +665,10 @@ export function PluginMarketBoard({
     const patchSeqAtIssue = patchSeqRef.current
     const needRankings = reloadToken > 0 || initialRankings === null
     void Promise.all([
-      fetchPlugins({ featured: true, sort: 'featured', limit: 6 }, undefined, ctrl.signal),
-      fetchPlugins({ sort: 'popular', limit: 5 }, undefined, ctrl.signal),
-      fetchPlugins({ sort: 'rating', limit: 5 }, undefined, ctrl.signal),
-      fetchPlugins({ sort: 'new', limit: 5 }, undefined, ctrl.signal),
+      fetchMarketplaceCards({ featured: true, sort: 'featured', limit: 6 }, undefined, ctrl.signal),
+      fetchMarketplaceCards({ sort: 'popular', limit: 5 }, undefined, ctrl.signal),
+      fetchMarketplaceCards({ sort: 'rating', limit: 5 }, undefined, ctrl.signal),
+      fetchMarketplaceCards({ sort: 'new', limit: 5 }, undefined, ctrl.signal),
     ]).then(([f, popular, rating, fresh]) => {
       if (ctrl.signal.aborted) return
       // 精选卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
@@ -693,7 +690,7 @@ export function PluginMarketBoard({
     }
     const ctrl = new AbortController()
     const patchSeqAtIssue = patchSeqRef.current
-    void fetchPlugins({ sort: 'popular', limit: 3 }, undefined, ctrl.signal)
+    void fetchMarketplaceCards({ sort: 'popular', limit: 3 }, undefined, ctrl.signal)
       .then((res) => {
         // 相关卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
         if (!ctrl.signal.aborted) setRelated(overlayPatched(res.items.slice(0, 3), patchSeqAtIssue))
@@ -787,19 +784,19 @@ export function PluginMarketBoard({
       key: 'popular' as const,
       title: '安装榜',
       icon: TrendingUp,
-      metric: (p: HubPluginItem) => rankingMetric('popular', p),
+      metric: (p: MarketplaceCard) => rankingMetric('popular', p),
     },
     {
       key: 'rating' as const,
       title: '口碑榜',
       icon: Star,
-      metric: (p: HubPluginItem) => rankingMetric('rating', p),
+      metric: (p: MarketplaceCard) => rankingMetric('rating', p),
     },
     {
       key: 'fresh' as const,
       title: '新作榜',
       icon: Sparkles,
-      metric: (p: HubPluginItem) => rankingMetric('fresh', p),
+      metric: (p: MarketplaceCard) => rankingMetric('fresh', p),
     },
   ]
 

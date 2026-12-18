@@ -179,12 +179,25 @@ export function CategoryIndexFilterableList({
             title={`未找到与「${filterQuery}」相关的分类`}
             description={`全站收录的 ${groups.length} 个主类目及 ${totalLeaves} 个子分类中未直接包含该关键词。您可以直接前往全站多路搜索引擎检索站点与教程。`}
             action={
-              <Button asChild size="sm" className="text-xs gap-1.5 bg-primary text-primary-foreground">
-                <Link href={`/search?q=${encodeURIComponent(trimmedQuery)}`}>
-                  <span>在全站搜索「{trimmedQuery}」</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </Button>
+              <>
+                <Button asChild size="sm" className="text-xs gap-1.5 bg-primary text-primary-foreground">
+                  <Link href={`/search?q=${encodeURIComponent(trimmedQuery)}`}>
+                    <span>在全站搜索「{trimmedQuery}」</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </Button>
+                {/* 空态枢纽出口（#844）：分类名没命中时除全站搜索外，
+                    再给场景/平替/标签三个 P0 承接枢纽，避免空态成死路。 */}
+                <Button asChild variant="outline" size="sm" className="text-xs ml-2 mt-2">
+                  <Link href="/scenes">按场景找工具</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="text-xs ml-2 mt-2">
+                  <Link href="/similar">找相似站与平替</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm" className="text-xs ml-2 mt-2">
+                  <Link href="/tags">按标签浏览</Link>
+                </Button>
+              </>
             }
           />
         </div>

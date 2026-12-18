@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Container } from '@/components/ui/container'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { Footer } from '@/components/footer'
@@ -49,6 +50,15 @@ export async function generateMetadata({
   }
 }
 
+/** SSR 内链枢纽：任务锚文本链向真实路由，爬虫与落地用户都能继续走。 */
+const HUB_LINKS = [
+  { href: '/scenes', label: '按场景找能办完一件事的网站流程' },
+  { href: '/category', label: '按分类浏览 AI 工具与网站目录' },
+  { href: '/sites', label: '全部收录网站列表' },
+  { href: '/graph', label: '平替图谱：看同类工具的替代关系' },
+  { href: '/hot', label: '近期热门网站与工具' },
+] as const
+
 // 相似网站发现页：输入网址/域名/站名，实时挖掘相似站点。
 export default function SimilarSitesPage() {
   return (
@@ -60,6 +70,27 @@ export default function SimilarSitesPage() {
             { label: '相似网站发现', path: '/similar' },
           ]}
         />
+        {/* SSR 正文：H1 与说明不依赖客户端岛，爬虫落地即可抓到主题与内链 */}
+        <header className="space-y-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-foreground">
+            相似网站发现与竞品平替分析
+          </h1>
+          <p className="text-xs sm:text-sm leading-relaxed text-muted-foreground">
+            输入任意网址、域名或网站名称，按标签特异性、语义内容、分类亲缘、产品属性与图谱受众
+            5 大维度，找出最相似的替代网站与高质量平替方案；每个结果都带匹配理由，不排名、不打分。
+          </p>
+          <nav aria-label="相关发现入口" className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+            {HUB_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="text-xs sm:text-sm text-primary hover:underline"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </header>
         <Suspense
           fallback={
             <div className="h-64 rounded-3xl border border-border/70 bg-card/50 animate-pulse" />

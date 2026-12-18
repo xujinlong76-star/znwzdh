@@ -825,6 +825,7 @@ async savedPluginEmbeddings(filter?: {
   async audit(entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
     return eventsRepo.audit(this, entry);
   }
+  async auditStrict(entry: Parameters<Repository["audit"]>[0]): Promise<void> { return eventsRepo.auditStrict(this, entry); }
 
 
   /** P1-4A 存量审计脱敏：apply 必须先经 archive 导出原 diff（脱敏不可逆）。 */

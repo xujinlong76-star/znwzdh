@@ -3661,7 +3661,7 @@
 | `apps/web-overlay/test/plugin-url-health-behavior.test.ts` | 814 |
 | `apps/web-overlay/test/plugin-url-health-panel.test.ts` | 144 |
 | `apps/web-overlay/test/plugin-url-health-split.test.ts` | 130 |
-| `apps/web-overlay/test/plugin-ux-p1-fixes.test.ts` | 108 |
+| `apps/web-overlay/test/plugin-ux-p1-fixes.test.ts` | 109 |
 | `apps/web-overlay/test/preview-count.test.ts` | 48 |
 | `apps/web-overlay/test/preview-draft.test.ts` | 317 |
 | `apps/web-overlay/test/preview-toggles.test.ts` | 185 |

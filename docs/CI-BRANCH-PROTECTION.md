@@ -35,6 +35,22 @@ pnpm check:ci-gate
 
 该检查已接入 `pnpm verify`，也由 `apps/web/test/ci-gate.test.ts` 覆盖（含「删掉 test-postgres 必须变红」的反向用例）。
 
+### 市场首屏与目录门禁
+
+`check-isr-live` 复用 CI 自建的 `next start` 与 API 预览，使用一次性 SQLite 和 77 个公开夹具插件，
+不连接线上数据。默认市场页必须低于 `scripts/page-payload-budget.json` 中的 HTML / Flight 上限，
+并检查 gzip 文档体积。Chromium 禁用 JavaScript，从市场入口逐页走目录；可见详情链接必须与
+API 发布清单精确一致，且每页 canonical 和越界 HTTP 404 正确。实验室 LCP / TTFB 不作阻塞项。
+
+对已经启动的同构预览可从仓库根目录重跑：
+
+```bash
+pnpm exec playwright install --only-shell chromium
+node scripts/check-marketplace-preview.mjs --url=http://localhost:3000
+```
+
+启用这条门禁前须先合入市场分页与体积缩减改动；缺目录、空夹具或超预算均失败，不自动跳过。
+
 ---
 
 ## 2. GitHub 分支保护设置（需在网页端操作）

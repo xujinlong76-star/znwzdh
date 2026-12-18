@@ -1714,6 +1714,10 @@
   "scripts": {
     "checkMjs": [
       {
+        "file": "check-marketplace-preview.mjs",
+        "purpose": "市场运行级门禁：独立预览的 HTML、Flight 和 gzip 预算，及无 JS 目录精确覆盖发布清单"
+      },
+      {
         "file": "check-isr-routes.mjs",
         "purpose": "ISR 路由门禁：构建产物 + --live 线上形态抽查，防 Next 16 读 searchParams 触发 DYNAMIC_SERVER_USAGE 500"
       },

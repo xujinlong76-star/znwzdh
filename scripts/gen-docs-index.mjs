@@ -249,6 +249,7 @@ const DELIVERABLES_REPORTS = [
 
 /** check-*.mjs 的真实用途（逐份读文件头注释 / 源码确认；2026-11-29 补 check-pg-suite.mjs）。 */
 const CHECK_SCRIPTS = [
+  ["check-marketplace-preview.mjs", "市场运行级门禁：独立预览的 HTML、Flight 和 gzip 预算，及无 JS 目录精确覆盖发布清单"],
   ["check-isr-routes.mjs", "ISR 路由门禁：构建产物 + --live 线上形态抽查，防 Next 16 读 searchParams 触发 DYNAMIC_SERVER_USAGE 500"],
   ["check-upstream-ref.mjs", "上游底座 ref 一致性：DEFAULT_REF / Dockerfile ARG / UPSTREAM.md / compose build arg 四处同源"],
   ["check-syntax.mjs", "语法快速门禁：用 esbuild 秒级解析 TS/TSX（不依赖 tsc 项目配置，与 TS 7 解耦）"],

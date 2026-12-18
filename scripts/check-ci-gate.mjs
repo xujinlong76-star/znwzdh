@@ -45,7 +45,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseWorkflow, cascadeProblems, readerJobCoverageProblems, stripYamlCommentLines } from "./lib/ci-workflow.mjs";
+import { parseWorkflow, cascadeProblems, readerJobCoverageProblems, splitJobSteps, stripYamlCommentLines } from "./lib/ci-workflow.mjs";
 import {
   DEFUSED_GATES,
   FRONTEND_TYPECHECK_AUTHORITY,
@@ -120,6 +120,20 @@ if (!pgJob) {
   problems.push("找不到 test-postgres 作业");
 } else if (!pgJob.block.includes("pnpm test:pg:suite")) {
   problems.push("test-postgres 没有使用 pnpm test:pg:suite（缺少「拒绝静默跳过」守卫）");
+}
+
+// 市场首屏/内链验收必须是现有 ISR 作业内的必经步骤，不能改为条件跳过或软失败。
+const isrJob = jobs.find((job) => job.name === "check-isr-live");
+const marketStep = isrJob && splitJobSteps(isrJob.block)
+  .map(stripYamlCommentLines)
+  .find((step) => /^\s*id:\s*isr-marketplace-preview\s*$/m.test(step));
+if (
+  !marketStep ||
+  !/^\s*run:\s*node scripts\/check-marketplace-preview\.mjs --url=http:\/\/localhost:3000\s*$/m.test(marketStep) ||
+  /^\s*(?:if|continue-on-error):/m.test(marketStep) ||
+  !needs.includes("check-isr-live")
+) {
+  problems.push("市场预览必须是 check-isr-live 中无条件的硬门禁，且由 ci-passed 聚合");
 }
 
 // 后端 lint 的阻塞通道：CI 那一步允许失败，就必须在被聚合的阻塞作业里有同一份断言，

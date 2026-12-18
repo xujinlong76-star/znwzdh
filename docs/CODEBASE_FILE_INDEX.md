@@ -4522,7 +4522,7 @@
 | `docs/BILI-PARSE-CREDENTIAL-BUDGET-2026-11-01.md` | 181 |
 | `docs/CACHE-COMPONENTS-PILOT-2026-12-03.md` | 181 |
 | `docs/CATEGORY-AUDIT-2026-12-02.md` | 2090 |
-| `docs/CI-BRANCH-PROTECTION.md` | 85 |
+| `docs/CI-BRANCH-PROTECTION.md` | 101 |
 | `docs/CI-DOCKER-SMOKE-RUNBOOK.md` | 58 |
 | `docs/CODE-EXECUTION-ISOLATION-2026-11-01.md` | 173 |
 | `docs/CODE-REVIEW.md` | 300 |
@@ -5858,6 +5858,7 @@
 | `scripts/seed-isr-fixtures.mjs` | 86 |
 | `scripts/seed-isr-fixtures.test.ts` | 127 |
 | `scripts/seed-loadtest.mts` | 176 |
+| `scripts/seed-marketplace-ci-fixtures.mjs` | 56 |
 | `scripts/self-healing-agent.mjs` | 278 |
 | `scripts/seo-audit.mjs` | 369 |
 | `scripts/seo-audit.test.ts` | 206 |

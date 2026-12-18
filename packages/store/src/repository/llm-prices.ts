@@ -82,6 +82,7 @@ export async function replaceLlmModelPrices(
       await repo.run("DELETE FROM llm_model_prices");
     } else {
       // model 是主键且 models 已去空、去重，两侧永不为 NULL，NOT IN 不存在 NULL 语义歧义。
+      // 不要改成 FROM (VALUES ...) 派生表的 NOT EXISTS：部分 SQLite 版本不支持该语法。
       const placeholders = models.map(() => "?").join(",");
       await repo.run(`DELETE FROM llm_model_prices WHERE model NOT IN (${placeholders})`, models);
       const now = Date.now();

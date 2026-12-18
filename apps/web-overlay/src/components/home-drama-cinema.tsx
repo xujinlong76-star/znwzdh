@@ -12,11 +12,11 @@
  *    只是分类页；榜单拉取失败时如实说「暂时拉不到」，不一直写「加载中…」。
  *
  * 图片为什么走 public/drama-media.json 而不是打包进 JS：6 张原图约 17MB，
- * 压成 WebP 后共 162KB、以 base64 放进一个静态 JSON，组件懒挂载时才
+ * 压成 WebP 后通过独立首图与其余 base64 素材的静态 JSON，组件懒挂载时才
  * fetch，完全不进首页 JS bundle（首页预算只剩约 30KB 余量）。fetch 失败
  * 时退化为渐变海报卡 + 文字链接，功能不假装、入口不丢。
  *   升级第 1 条（LCP）例外：首张海报由服务端在 page.tsx 读 JSON 后当 prop
- * 传下来，直接进 SSR HTML（只这一张，约 40KB，不把整份 JSON 塞进 RSC
+ * 传下来，直接渲染（只传元数据与 URL，不把图片字节或整份 JSON 塞进 RSC
  * payload）；其余海报/横幅仍走客户端 fetch。服务端读不到时退化为老路。
  * 站点数据：首页走服务端算好的 initial（page.tsx 用同一份导航数据算出），
  * 不再请求 /api/home/navigation；initial 缺席的老路仍保留该请求
@@ -50,7 +50,7 @@ type MediaEntry = DramaPoster;
  * 服务端预取的影院初始数据（升级第 1 条：LCP）。
  *
  * 首页 page.tsx 在服务端算好传下来：poster 是 drama-media.json 的首张海报
- * （data URI，约 40KB，只传这一张）；dramaSites / aiToolsCount 是同一份
+ * （同源 WebP URL，只传这一张的元数据）；dramaSites / aiToolsCount 是同一份
  * 导航数据算出来的，本来就要经 RSC 下发，不新增载荷；navStatus 是服务端
  * 对导航数据的判定——'failed' 只在导航数据本身拿不到时出现。
  * initial 缺席 = 老路：客户端 IO 触发后自行 fetch（页面其它入口复用本组件

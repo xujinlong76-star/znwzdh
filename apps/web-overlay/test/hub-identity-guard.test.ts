@@ -7,6 +7,7 @@ import {
   parseAnonCookie,
   resolveHubIdentity,
 } from '../src/lib/hub-identity-guard'
+import { identityFromRequest } from '../src/lib/identity-signature'
 
 /**
  * /api/hub/* 身份裁决的单元测试。
@@ -109,5 +110,141 @@ describe('源码守卫：代理与 BFF 真的用了裁决器', () => {
     expect(src).toContain('匿名身份绑定校验失败，已拒绝合并')
     expect(src).not.toContain('pendingAnonCookie')
     expect(src).toContain('ANON_COOKIE')
+  })
+})
+
+/* ------------------------------------------------------------------ *
+ * 浏览器扩展（extension/）的匿名身份前缀
+ *
+ * 事故（2026-12-16 分发资产）：扩展用 `ext-<uuid>` 当 x-navhub-anon-id，
+ * 而代理的 ANON_PATTERN 只认 `anon-[A-Za-z0-9_-]{8,64}` —— 每个请求都走
+ * 「rejected → 403 身份无效」。用户在新标签页看到的只有「搜索暂时不可用」
+ * 「收藏加载失败」，弹窗验真也永远失败。
+ *
+ * 这里直接加载扩展真实脚本（MV3 经典脚本，用 new Function 注入 chrome /
+ * fetch / crypto 宿主），把它生成并发出的身份头喂给代理同一对纯函数
+ * （identityFromRequest → resolveHubIdentity），复现那次 403 判定。
+ * ------------------------------------------------------------------ */
+
+/** 扩展目录在仓库根：overlay/test 与镜像 web/test 到根都是上两级 */
+const REPO_ROOT = resolve(ROOT, '..', '..')
+
+/** 代理侧对「请求自称身份」的完整裁决：与 /api/hub/[...path] 路由逐行同口径 */
+function hubVerdictOf(headerValue: string) {
+  const claimed = identityFromRequest(
+    new URL('https://58q8.com/api/hub/favorites'),
+    undefined,
+    { 'x-navhub-anon-id': headerValue },
+  )
+  return resolveHubIdentity({ sessionIdentity: null, claimedIdentity: claimed })
+}
+
+interface ExtensionShared {
+  identityHeaders: () => Promise<Record<string, string>>
+  searchSites: (q: string, limit?: number) => Promise<Array<{ id?: string; url?: string }>>
+}
+
+/**
+ * 加载 extension/shared.js：脚本读 chrome.storage 存身份、用 fetch 发请求。
+ * 用 new Function 注入最小宿主（与扩展页面的加载语义一致），不 mock 被测逻辑。
+ */
+function loadExtensionShared(state: Record<string, unknown>): {
+  shared: ExtensionShared
+  lastRequestHeaders: () => Record<string, string> | null
+} {
+  const source = readFileSync(resolve(REPO_ROOT, 'extension/shared.js'), 'utf8')
+  const storageLocal = {
+    async get(keys: string[]) {
+      const out: Record<string, unknown> = {}
+      for (const key of keys) out[key] = state[key]
+      return out
+    },
+    async set(values: Record<string, unknown>) {
+      Object.assign(state, values)
+    },
+  }
+  let lastHeaders: Record<string, string> | null = null
+  const fetchStub = async (_url: string, init?: { headers?: Record<string, string> }) => {
+    lastHeaders = init?.headers ?? null
+    return Response.json({ hits: [], favorites: [] })
+  }
+  const factory = new Function(
+    'chrome',
+    'fetch',
+    'crypto',
+    source + '\nreturn { identityHeaders, searchSites }',
+  ) as unknown as (chrome: unknown, fetch: unknown, crypto: Crypto) => ExtensionShared
+  const shared = factory({ storage: { local: storageLocal } }, fetchStub, globalThis.crypto)
+  return { shared, lastRequestHeaders: () => lastHeaders }
+}
+
+/** 加载 extension/background.js，返回触发 onInstalled 的方法。 */
+function loadExtensionBackground(state: Record<string, unknown>): { runInstalled: () => void } {
+  const source = readFileSync(resolve(REPO_ROOT, 'extension/background.js'), 'utf8')
+  const listeners: Array<() => void> = []
+  const chromeStub = {
+    runtime: { onInstalled: { addListener: (fn: () => void) => listeners.push(fn) } },
+    storage: {
+      local: {
+        get(keys: string[], done: (values: Record<string, unknown>) => void) {
+          const out: Record<string, unknown> = {}
+          for (const key of keys) out[key] = state[key]
+          done(out)
+        },
+        set(values: Record<string, unknown>) {
+          Object.assign(state, values)
+        },
+      },
+    },
+  }
+  const factory = new Function('chrome', 'crypto', source) as unknown as (
+    chrome: unknown,
+    crypto: Crypto,
+  ) => void
+  factory(chromeStub, globalThis.crypto)
+  return {
+    runInstalled: () => {
+      const listener = listeners[0]
+      if (listener) listener()
+    },
+  }
+}
+
+describe('浏览器扩展匿名身份：必须落在代理接受的 anon- 域', () => {
+  it('全新安装生成的 x-navhub-anon-id 能被代理裁决（不再 403）', async () => {
+    const state: Record<string, unknown> = {}
+    const { shared } = loadExtensionShared(state)
+    const headers = await shared.identityHeaders()
+    const anonId = headers['x-navhub-anon-id'] ?? ''
+    expect(anonId).toBe(state.anonId)
+    expect(hubVerdictOf(anonId)).toEqual({ kind: 'anon', identity: anonId })
+  })
+
+  it('v0.1 已存下的 ext-* 身份要就地迁移，否则老用户修完仍全挂', async () => {
+    const legacy = 'ext-' + crypto.randomUUID()
+    const state: Record<string, unknown> = { anonId: legacy }
+    const { shared } = loadExtensionShared(state)
+    const headers = await shared.identityHeaders()
+    const anonId = headers['x-navhub-anon-id'] ?? ''
+    expect(anonId).not.toBe(legacy)
+    expect(state.anonId).toBe(anonId)
+    expect(hubVerdictOf(anonId)).toEqual({ kind: 'anon', identity: anonId })
+  })
+
+  it('搜索请求实际带出的身份头同样可裁决（搜索/收藏全 403 的直接原因）', async () => {
+    const state: Record<string, unknown> = {}
+    const { shared, lastRequestHeaders } = loadExtensionShared(state)
+    await shared.searchSites('vite')
+    const sent = lastRequestHeaders()
+    expect(sent).not.toBeNull()
+    const anonId = sent?.['x-navhub-anon-id'] ?? ''
+    expect(hubVerdictOf(anonId)).toEqual({ kind: 'anon', identity: anonId })
+  })
+
+  it('background 安装埋点种下的匿名身份同样可裁决（首装先经过它）', () => {
+    const state: Record<string, unknown> = {}
+    loadExtensionBackground(state).runInstalled()
+    const anonId = typeof state.anonId === 'string' ? state.anonId : ''
+    expect(hubVerdictOf(anonId)).toEqual({ kind: 'anon', identity: anonId })
   })
 })

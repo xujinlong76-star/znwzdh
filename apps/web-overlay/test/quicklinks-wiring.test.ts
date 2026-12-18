@@ -90,25 +90,26 @@ describe('Quicklinks 接线：三处缺一不可', () => {
     expect(src).toContain("import { useToast } from '@/components/ui/use-toast'")
   })
 
-  it('favorites 页：模板录入走 validateQuicklink + updateMeta，JSON 保真文案在场', () => {
-    const src = overlaySource('src/app/favorites/page.tsx')
-    expect(src).toContain('validateQuicklink({ prefix: quickPrefixDraft, templateUrl: quickTemplateDraft })')
-    expect(src).toContain(
-      'persistQuicklink(siteId, { quickPrefix: checked.prefix, templateUrl: checked.templateUrl })',
-    )
-    expect(src).toContain('JSON 是唯一保真格式')
-    expect(src).toContain('!{ql.quickPrefix}')
+  it('favorites 页：编辑器校验模板，再保存成对字段并保留 JSON 保真提示', () => {
+    const page = overlaySource('src/app/favorites/page.tsx')
+    const editor = overlaySource('src/app/favorites/use-quicklink-editor.ts')
+    expect(page).toContain('updateLocal: favorites.updateMeta')
+    expect(page).toContain('sync: runCloudSync')
+    expect(editor).toContain('validateQuicklink({ prefix, templateUrl: template })')
+    expect(editor).toContain('persist(siteId, { quickPrefix: checked.prefix, templateUrl: checked.templateUrl })')
+    expect(page).toContain('JSON 是唯一保真格式')
+    expect(page).toContain('!{ql.quickPrefix}')
   })
 
   it('favorites 页：已登录时将两字段一起写回，离线保留本机版本', () => {
-    const src = overlaySource('src/app/favorites/page.tsx')
-    expect(src).toContain('if (!favorites.updateMeta(siteId, pair))')
-    expect(src).toContain('if (!identity || identityReady.isAnonymous || getIdentity() !== identity) return')
-    expect(src).toContain('const result = await runCloudSync()')
-    expect(src).toContain('(item.quickPrefix ?? null) === pair.quickPrefix')
-    expect(src).toContain('(item.templateUrl ?? null) === pair.templateUrl')
-    expect(src).toContain('persistQuicklink(siteId, { quickPrefix: null, templateUrl: null })')
-    expect(src).toContain('快捷链接的变更仅保存在本机，尚未同步到云端')
+    const editor = overlaySource('src/app/favorites/use-quicklink-editor.ts')
+    expect(editor).toContain('if (!updateLocal(siteId, pair))')
+    expect(editor).toContain('if (!identity || identityReady.isAnonymous || getIdentity() !== identity) return')
+    expect(editor).toContain('const result = await sync()')
+    expect(editor).toContain('(item.quickPrefix ?? null) === pair.quickPrefix')
+    expect(editor).toContain('(item.templateUrl ?? null) === pair.templateUrl')
+    expect(editor).toContain('persist(siteId, { quickPrefix: null, templateUrl: null })')
+    expect(editor).toContain('快捷链接的变更仅保存在本机，尚未同步到云端')
   })
 
   it('favorites 页：孤 templateUrl（无 quickPrefix）也能清除', () => {

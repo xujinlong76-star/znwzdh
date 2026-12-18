@@ -49,7 +49,6 @@ import {
   findQuicklinkPrefixConflict,
   normalizeQuicklinkPrefix,
   quicklinkFromFavorite,
-  validateQuicklink,
   type QuicklinkEntry,
 } from '@/lib/quicklinks'
 import { describeAnonymousFavoritesNote, describeSyncBanner, shouldOfferRetry, type SyncBannerInput } from '@/lib/favorites-sync-copy'
@@ -122,6 +121,7 @@ import {
   type VaultItem,
 } from '@/lib/vault'
 import { StarredPluginsSection } from './starred-plugins-section'
+import { useQuicklinkEditor } from './use-quicklink-editor'
 import { clearCloudFavorites, updateFavoriteMeta, type HubFavoriteFolder } from '@/lib/navhub-api/favorites'
 import { reportClick, searchSites } from '@/lib/navhub-api/search'
 import { getIdentity } from '@/lib/identity'
@@ -145,7 +145,6 @@ import {
   findMovedFavorites,
   readDismissedMovedNoticeAliases,
   resolveFavorites,
-  resolveMovedSiteIdById,
 } from '@/lib/favorites-live-resolve'
 import { resolveBatchKeyboardAction } from '@/lib/batch-keyboard'
 import {
@@ -282,12 +281,6 @@ export default function FavoritesPage() {
   // 标签编辑器（T22）：逗号分隔输入，保存时归一（≤8 个、各 ≤24 字符）
   const [tagEditor, setTagEditor] = useState<string | null>(null)
   const [tagDraft, setTagDraft] = useState('')
-  // 快捷链接编辑器：前缀 + 搜索模板（{q} 占位），复用备注/标签编辑器模式
-  // （state + 保存走 favorites.updateMeta）。v1 必须先收藏再挂模板。
-  const [quicklinkEditor, setQuicklinkEditor] = useState<string | null>(null)
-  const [quickPrefixDraft, setQuickPrefixDraft] = useState('')
-  const [quickTemplateDraft, setQuickTemplateDraft] = useState('')
-  const [quicklinkError, setQuicklinkError] = useState<string | null>(null)
   const [manageBusy, setManageBusy] = useState(false)
   // 排序与渐进渲染（N8）：收藏上千条时「一屏渲染全部」会让首屏明显变慢，
   // 这里先排好序，再只渲染前若干条，其余按需加载。
@@ -604,10 +597,13 @@ export default function FavoritesPage() {
   // 登录用户：进页面时尝试把本地收藏合并到云端
   const runCloudSync = useCallback(async (): Promise<CloudSyncResult> => {
     setSyncingCloud(true)
-    const result = await syncFavoritesToCloud()
-    setCloudResult(result)
-    setSyncingCloud(false)
-    return result
+    try {
+      const result = await syncFavoritesToCloud()
+      setCloudResult(result)
+      return result
+    } finally {
+      setSyncingCloud(false)
+    }
   }, [])
 
   /**
@@ -908,55 +904,10 @@ export default function FavoritesPage() {
     }
   }, [cloudIdentity, favorites, tagDraft])
 
-  /**
-   * 快捷链接两字段一次写入。先保存本机，已登录就立即走现有批量同步，
-   * 由同一条链路处理服务端确认和脏标记；不能只等后台队列。
-   */
-  const persistQuicklink = useCallback(async (
-    siteId: string,
-    pair: { quickPrefix: string | null; templateUrl: string | null },
-  ) => {
-    if (manageBusy || !identityReady.ready) return
-    if (!favorites.updateMeta(siteId, pair)) {
-      setQuicklinkError('快捷链接未能保存到本机，请重试。')
-      return
-    }
-    setQuicklinkEditor(null)
-    setQuicklinkError(null)
-    const identity = identityReady.identity
-    if (!identity || identityReady.isAnonymous || getIdentity() !== identity) return
-
-    setManageBusy(true)
-    const result = await runCloudSync()
-    setManageBusy(false)
-    if (getIdentity() !== identity) return
-    const canonicalId = resolveMovedSiteIdById(siteId)
-    const confirmed = result.ok && result.cloud?.some((item) =>
-      item.siteId === canonicalId &&
-      (item.quickPrefix ?? null) === pair.quickPrefix &&
-      (item.templateUrl ?? null) === pair.templateUrl,
-    )
-    if (!confirmed) {
-      setSyncNote('快捷链接的变更仅保存在本机，尚未同步到云端；请稍后在收藏页重试同步')
-      setSyncStatus('error')
-    } else {
-      setSyncNote('快捷链接已同步到云端')
-      setSyncStatus('success')
-    }
-  }, [favorites, identityReady, manageBusy, runCloudSync])
-
-  const saveQuicklink = useCallback((siteId: string) => {
-    const checked = validateQuicklink({ prefix: quickPrefixDraft, templateUrl: quickTemplateDraft })
-    if (!checked.ok) {
-      setQuicklinkError(checked.message)
-      return
-    }
-    void persistQuicklink(siteId, { quickPrefix: checked.prefix, templateUrl: checked.templateUrl })
-  }, [persistQuicklink, quickPrefixDraft, quickTemplateDraft])
-
-  const clearQuicklink = useCallback((siteId: string) => {
-    void persistQuicklink(siteId, { quickPrefix: null, templateUrl: null })
-  }, [persistQuicklink])
+  const quicklink = useQuicklinkEditor({
+    updateLocal: favorites.updateMeta, identityReady, busy: manageBusy, setBusy: setManageBusy, sync: runCloudSync,
+    report: (status, message) => { setSyncStatus(status); setSyncNote(message) },
+  })
 
   // 把收藏导出为 JSON 文件下载（未回填 live 索引时注明是原始快照）
   const handleExportPlain = () => {
@@ -2920,12 +2871,12 @@ export default function FavoritesPage() {
                         ))}
                       </span>
                     )}
-                    {quicklinkEditor === f.siteId ? (
+                    {quicklink.editingSiteId === f.siteId ? (
                       <span className="flex min-w-0 basis-full flex-col gap-1">
                         <span className="flex min-w-0 flex-1 items-center gap-1">
                           <Input
-                            value={quickPrefixDraft}
-                            onChange={(e) => setQuickPrefixDraft(e.target.value)}
+                            value={quicklink.prefix}
+                            onChange={(e) => quicklink.setPrefix(e.target.value)}
                             placeholder="前缀，如 gh"
                             aria-label="快捷链接前缀"
                             maxLength={16}
@@ -2933,34 +2884,34 @@ export default function FavoritesPage() {
                             autoFocus
                           />
                           <Input
-                            value={quickTemplateDraft}
-                            onChange={(e) => setQuickTemplateDraft(e.target.value)}
+                            value={quicklink.template}
+                            onChange={(e) => quicklink.setTemplate(e.target.value)}
                             onKeyDown={(e) => {
-                              if (e.key === 'Enter') saveQuicklink(f.siteId)
-                              if (e.key === 'Escape') setQuicklinkEditor(null)
+                              if (e.key === 'Enter') quicklink.save(f.siteId)
+                              if (e.key === 'Escape') quicklink.close()
                             }}
                             placeholder="模板，如 https://github.com/search?q={q}"
                             aria-label="快捷链接模板"
                             className="h-7 min-w-0 flex-1 text-[11px]"
                           />
-                          <Button size="sm" variant="ghost" className="h-7 px-1" aria-label="保存快捷链接" disabled={manageBusy || !identityReady.ready} onClick={() => saveQuicklink(f.siteId)}>
+                          <Button size="sm" variant="ghost" className="h-7 px-1" aria-label="保存快捷链接" disabled={manageBusy || !identityReady.ready} onClick={() => quicklink.save(f.siteId)}>
                             <Check className="h-3.5 w-3.5" />
                           </Button>
                           {(f.quickPrefix || f.templateUrl) && (
-                            <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px] text-muted-foreground" disabled={manageBusy || !identityReady.ready} onClick={() => clearQuicklink(f.siteId)}>
+                            <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px] text-muted-foreground" disabled={manageBusy || !identityReady.ready} onClick={() => quicklink.clear(f.siteId)}>
                               清除
                             </Button>
                           )}
-                          <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px] text-muted-foreground" onClick={() => setQuicklinkEditor(null)}>
+                          <Button size="sm" variant="ghost" className="h-7 px-1.5 text-[11px] text-muted-foreground" onClick={() => quicklink.close()}>
                             取消
                           </Button>
                         </span>
-                        {quicklinkError && (
-                          <span className="text-[11px] text-destructive-text">{quicklinkError}</span>
+                        {quicklink.error && (
+                          <span className="text-[11px] text-destructive-text">{quicklink.error}</span>
                         )}
                         {(() => {
-                          const conflict = normalizeQuicklinkPrefix(quickPrefixDraft)
-                            ? findQuicklinkPrefixConflict(quickPrefixDraft, quicklinkEntries, f.siteId)
+                          const conflict = normalizeQuicklinkPrefix(quicklink.prefix)
+                            ? findQuicklinkPrefixConflict(quicklink.prefix, quicklinkEntries, f.siteId)
                             : null
                           if (!conflict) return null
                           return (
@@ -2980,12 +2931,7 @@ export default function FavoritesPage() {
                         size="sm"
                         variant="ghost"
                         className="h-7 px-1.5 text-[11px] text-muted-foreground"
-                        onClick={() => {
-                          setQuicklinkEditor(f.siteId)
-                          setQuickPrefixDraft(f.quickPrefix ?? '')
-                          setQuickTemplateDraft(f.templateUrl ?? '')
-                          setQuicklinkError(null)
-                        }}
+                        onClick={() => quicklink.open(f)}
                       >
                         <Zap className="mr-1 h-3 w-3" />
                         {f.quickPrefix ? '改快捷链接' : '快捷链接'}

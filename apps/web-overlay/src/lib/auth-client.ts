@@ -155,6 +155,11 @@ export async function signInWithGithub(callbackUrl: string): Promise<void> {
   await authClient.signIn.social({
     provider: 'github',
     callbackURL: callbackUrl,
+    // 失败必须落回登录页展示中文引导（2026-12-18）：不设 errorCallbackURL 时
+    // better-auth 把 ?error=account_not_linked 丢到 callbackURL（常为首页），
+    // 首页不读 error，用户只看到「点了没反应」。登录页读 error 并映射文案
+    // （lib/signin-failure.ts），未知 error 只给通用提示、不回显原始参数。
+    errorCallbackURL: '/auth/signin',
   })
 }
 

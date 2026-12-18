@@ -471,6 +471,25 @@ export function createBetterAuth(ctx: AppContext): BetterAuthHost {
     // socialProviders，登录页 GitHub 入口永远不可用、且探测端点恒 404。
     // GitHub OAuth App 的回调地址须填 {publicUrl}/api/auth/callback/github。
     ...(github ? { socialProviders: { github } } : {}),
+    // 账号链接口径（2026-12-18 显式写死，此前靠默认值不可见）：
+    // 同邮箱本地账号未验证时，better-auth 拒绝把 GitHub 身份隐式链接
+    // 进去，回调以 ?error=account_not_linked 落登录页引导先验证邮箱
+    // （errorCallbackURL 见 Web 侧 auth-client，文案见 signin-failure）。
+    // 刻意不设 trustedProviders=['github']：它不解除本地未验证门
+    // （link-account 里是独立 OR 条件），只会绕过 provider 侧邮箱验证
+    // ——GitHub 邮箱可未验证（provider 按 /user/emails 的 verified 标志
+    // 如实上报），绕过即允许攻击者把受害者邮箱未验证挂到自己 GitHub
+    // 后链接进受害者账号。也不设 requireLocalEmailVerified=false：
+    // 上游已 deprecated、下一 minor 移除且门变无条件，且正是上游点名
+    // 的预注册抢注 takeover（攻击者先以受害者邮箱注册未验证账号，
+    // 受害者 OAuth 登录链进攻击者行并翻转 emailVerified，攻击者口令
+    // 随即可用）。守卫：apps/api/test/auth-account-linking-guard.test.ts。
+    account: {
+      accountLinking: {
+        enabled: true,
+        requireLocalEmailVerified: true,
+      },
+    },
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,

@@ -98,14 +98,23 @@ export const identityRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }
     // 没有 owner 绑定的调用方（匿名 / 实例令牌）配了签名密钥就必须证明目标身份
     if (!auth?.ownerIdentity && ctx.config.identitySecret) {
-      const verdict = verifyIdentityHeaders({
-        secret: ctx.config.identitySecret,
-        identity: targetId,
-        headers: req.headers as Record<string, unknown>,
-        strict: ctx.config.identitySignatureStrict,
-      });
-      if (!verdict.ok) {
-        return sendError(reply, 401, undefined, "身份签名缺失或无效");
+      // BFF 同时传入用户头与目标字段。preValidation 已核验该请求的用户头；
+      // 仅当它与业务目标完全一致时复用该结论，否则仍必须对业务目标验签。
+      // 不重复消耗同一请求的单次签名，也不改变不同请求之间的重放保护。
+      const signedUser = req.headers["x-navhub-user-id"] ?? req.headers["x-user-id"];
+      const verifiedForTarget =
+        signedUser === targetId && Boolean(req.identitySignature?.mode) &&
+        req.identitySignature?.purpose !== "anon";
+      if (!verifiedForTarget) {
+        const verdict = verifyIdentityHeaders({
+          secret: ctx.config.identitySecret,
+          identity: targetId,
+          headers: req.headers as Record<string, unknown>,
+          strict: ctx.config.identitySignatureStrict,
+        });
+        if (!verdict.ok) {
+          return sendError(reply, 401, undefined, "身份签名缺失或无效");
+        }
       }
     }
     const avatarRaw = strict.data.avatar;

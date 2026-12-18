@@ -1,5 +1,6 @@
 'use client'
 
+import { notifyClientSessionChanged } from '@/lib/client-session'
 import { signInWithGithub, signInWithPassword } from '@/lib/auth-client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from "@/components/ui/button"
@@ -97,6 +98,7 @@ function SignInContent() {
       })
 
       if (isSignInSuccess(res)) {
+        notifyClientSessionChanged()
         // 软导航：留在当前文档内切到 /admin，admin layout 的 loading.tsx
         // 骨架随即接管等待态；硬导航会整文档卸载、白屏等 layout 的两次 await。
         router.push(callbackUrl)

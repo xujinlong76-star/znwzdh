@@ -158,7 +158,7 @@ function overlaySource(rel: string): string {
   return readFileSync(hit, "utf8");
 }
 
-describe("回归守卫：冲突字段展示名与种子站 URL 匹配（PR #616 CI 红项）", () => {
+describe("回归守卫：冲突字段展示名与 E2E 种子站标识", () => {
   it("冲突抽屉 FIELD_LABEL 覆盖 ConflictFieldKey 全部成员（含 quickPrefix/templateUrl）", () => {
     // 根因：ConflictFieldKey 新增 quickPrefix/templateUrl 后，conflict-drawer 的
     // Record<ConflictFieldKey, string> 漏两键，next build 类型检查 TS2739 致
@@ -178,10 +178,11 @@ describe("回归守卫：冲突字段展示名与种子站 URL 匹配（PR #616 
     expect(labelBlock).toContain("templateUrl: '快捷链接模板'");
   });
 
-  it("E2E 种子站匹配按 origin 精确比对，不用 URL 字符串前缀（CodeQL Incomplete URL substring sanitization）", () => {
+  it("E2E 云端回读按本轮种子站 id 精确匹配，不取相似 URL 或唯一行兜底", () => {
     const spec = readFileSync(resolve(HERE, "..", "..", "..", "e2e", "quicklinks-sync.spec.ts"), "utf8");
+    expect(spec).toContain("const siteId = await seedFavorite(a.request)");
+    expect(spec).toContain("body.items?.find((i) => i.siteId === siteId)");
     expect(spec).not.toContain("startsWith(SITE_URL)");
-    expect(spec).toContain("new URL(url).origin === SITE_ORIGIN");
-    expect(spec).toContain("isSeedSiteUrl(i.site?.url)");
+    expect(spec).not.toContain("items.length === 1");
   });
 });

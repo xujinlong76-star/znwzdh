@@ -35,8 +35,15 @@ type ClientSessionProbe =
   /** fetch 直接抛错（断网 / 请求被浏览器拦下） */
   | { kind: 'network' }
 const SESSION_ENDPOINT = '/api/auth/session'
+export const CLIENT_SESSION_CHANGED = 'navhub_client_session_changed'
 
 let inflight: Promise<ClientSessionProbe> | null = null
+
+/** Cookie 已更新：后续启动的新探测不能复用登录前的在途匿名请求。 */
+export function notifyClientSessionChanged(): void {
+  inflight = null
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CLIENT_SESSION_CHANGED))
+}
 
 /**
  * 探测客户端会话状态：并发调用复用同一份在途请求；网络失败、非 200、解析失败分别记为 network/http/parse。

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T11:51:08.998Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T14:24:21.589Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,20 +17,20 @@
 | `apps/api` | 643 | 640 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9650 | 3088 | 6562 |
+| `apps/web-overlay` | 9654 | 3092 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 254 | 246 | 7 |
+| `docs` | 256 | 248 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 383 | 383 | 0 |
+| `scripts` | 384 | 384 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12011** | **5343** | **6667** |
+| **合计** | **12018** | **5350** | **6667** |
 
 ## `根级文件`
 
@@ -1945,6 +1945,7 @@
 | `apps/web-overlay/src/app/category/[slug]/page.tsx` | 152 |
 | `apps/web-overlay/src/app/category/error.tsx` | 17 |
 | `apps/web-overlay/src/app/category/page.tsx` | 163 |
+| `apps/web-overlay/src/app/cn-direct/page.tsx` | 299 |
 | `apps/web-overlay/src/app/collections/[slug]/collection-detail-view.tsx` | 942 |
 | `apps/web-overlay/src/app/collections/[slug]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/collections/[slug]/opengraph-image.tsx` | 70 |
@@ -2076,7 +2077,7 @@
 | `apps/web-overlay/src/app/scenes/[id]/page.tsx` | 337 |
 | `apps/web-overlay/src/app/scenes/error.tsx` | 18 |
 | `apps/web-overlay/src/app/scenes/loading.tsx` | 10 |
-| `apps/web-overlay/src/app/scenes/page.tsx` | 126 |
+| `apps/web-overlay/src/app/scenes/page.tsx` | 133 |
 | `apps/web-overlay/src/app/search/error.tsx` | 17 |
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 177 |
@@ -2089,7 +2090,7 @@
 | `apps/web-overlay/src/app/site/[id]/layout.tsx` | 9 |
 | `apps/web-overlay/src/app/site/[id]/opengraph-image.tsx` | 71 |
 | `apps/web-overlay/src/app/site/[id]/page.tsx` | 438 |
-| `apps/web-overlay/src/app/sitemap.ts` | 225 |
+| `apps/web-overlay/src/app/sitemap.ts` | 229 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
 | `apps/web-overlay/src/app/sites/page.tsx` | 58 |
@@ -2211,7 +2212,7 @@
 | `apps/web-overlay/src/components/filter-bar.tsx` | 101 |
 | `apps/web-overlay/src/components/folder-card-with-merge-highlight.tsx` | 54 |
 | `apps/web-overlay/src/components/font-size-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/footer.tsx` | 130 |
+| `apps/web-overlay/src/components/footer.tsx` | 131 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
 | `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 1002 |
@@ -2574,6 +2575,8 @@
 | `apps/web-overlay/src/lib/client-session.ts` | 72 |
 | `apps/web-overlay/src/lib/client-vector-search.ts` | 224 |
 | `apps/web-overlay/src/lib/clipboard.ts` | 113 |
+| `apps/web-overlay/src/lib/cn-direct-snapshot.ts` | 824 |
+| `apps/web-overlay/src/lib/cn-direct.ts` | 194 |
 | `apps/web-overlay/src/lib/compare-share.ts` | 190 |
 | `apps/web-overlay/src/lib/compare.ts` | 827 |
 | `apps/web-overlay/src/lib/comparison.ts` | 873 |
@@ -2869,7 +2872,7 @@
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 13 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
 | `apps/web-overlay/src/lib/seo/site-description.ts` | 232 |
-| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 251 |
+| `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 275 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.ts` | 79 |
@@ -3162,6 +3165,7 @@
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
 | `apps/web-overlay/test/client-hardcoded-credentials.test.ts` | 99 |
 | `apps/web-overlay/test/clipboard-honesty.test.ts` | 358 |
+| `apps/web-overlay/test/cn-direct.test.ts` | 243 |
 | `apps/web-overlay/test/collection-detail.test.ts` | 101 |
 | `apps/web-overlay/test/command-palette-gaps.test.ts` | 164 |
 | `apps/web-overlay/test/compare-logic.test.ts` | 603 |
@@ -4290,7 +4294,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1748 |
+| `docs/docs-index.json` | 1760 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4355,9 +4359,10 @@
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
 | `docs/specs/SPEC-首页首屏载荷-2026-12-18.md` | 23 |
-| `docs/strategy/competitor-learning-ledger.md` | 327 |
+| `docs/strategy/competitor-learning-ledger.md` | 333 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
-| `docs/strategy/seo-keyword-opportunities.md` | 66 |
+| `docs/strategy/seo-cn-direct-landing-20261217.md` | 64 |
+| `docs/strategy/seo-keyword-opportunities.md` | 67 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
@@ -4384,6 +4389,7 @@
 | `docs/strategy/strategy-dev-round-30.md` | 29 |
 | `docs/strategy/strategy-dev-round-31.md` | 28 |
 | `docs/strategy/strategy-dev-round-32.md` | 28 |
+| `docs/strategy/strategy-dev-round-38.md` | 29 |
 | `docs/strategy/strategy-dev-round-4.md` | 40 |
 | `docs/strategy/strategy-dev-round-5.md` | 38 |
 | `docs/strategy/strategy-dev-round-6.md` | 36 |
@@ -4668,7 +4674,7 @@
 | `packages/core/src/ssrf-ports.ts` | 76 |
 | `packages/core/src/taxonomy-governance.ts` | 529 |
 | `packages/core/src/taxonomy-rules.ts` | 174 |
-| `packages/core/src/tool-facts.ts` | 559 |
+| `packages/core/src/tool-facts.ts` | 604 |
 | `packages/core/src/types.ts` | 862 |
 | `packages/core/src/url-deep-diagnose.ts` | 596 |
 | `packages/core/src/url-host.ts` | 124 |
@@ -4761,7 +4767,7 @@
 | `packages/core/test/taxonomy-rules.test.ts` | 160 |
 | `packages/core/test/telemetry-contract.test.ts` | 134 |
 | `packages/core/test/term-coverage.test.ts` | 73 |
-| `packages/core/test/tool-facts.test.ts` | 176 |
+| `packages/core/test/tool-facts.test.ts` | 216 |
 | `packages/core/test/types-workspace.test.ts` | 83 |
 | `packages/core/test/url-deep-diagnose.test.ts` | 393 |
 | `packages/core/test/url-host.test.ts` | 114 |
@@ -5310,6 +5316,7 @@
 | `scripts/gen-nav-baseline.mts` | 143 |
 | `scripts/gen-overlay-baseline.mjs` | 67 |
 | `scripts/generate-category-registry-snapshot.mjs` | 93 |
+| `scripts/generate-cn-direct-snapshot.mjs` | 130 |
 | `scripts/generate-gatus-config.mjs` | 493 |
 | `scripts/generate-gatus-config.test.ts` | 327 |
 | `scripts/generate-rest-contract-types.mjs` | 93 |

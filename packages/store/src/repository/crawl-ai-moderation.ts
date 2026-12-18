@@ -1,4 +1,5 @@
 import type { Repository } from "../repository.ts";
+import { auditStrict } from "./events.ts";
 
 export interface CrawlAiModerationDecisionInput {
   id: string;
@@ -225,7 +226,7 @@ function rowToGoldAssignment(row: Record<string, unknown>): CrawlModerationGoldA
  */
 export async function claimCrawlModerationGoldCase(
   repo: Repository,
-  input: { id: string; caseId: string; annotatorId: string; now?: number; leaseMs?: number },
+  input: { id: string; caseId: string; annotatorId: string; now?: number; leaseMs?: number; audit?: { actor: string; actorKind: string; ip?: string } },
 ): Promise<ClaimCrawlModerationGoldCaseResult> {
   const now = input.now ?? Date.now();
   const leaseMs = input.leaseMs ?? GOLD_CLAIM_LEASE_MS;
@@ -260,7 +261,12 @@ export async function claimCrawlModerationGoldCase(
     const mine = assignments.find(
       (row) => String(row.annotator_id) === input.annotatorId && String(row.status) === "claimed",
     );
-    if (mine) return { kind: "already_claimed" as const, assignment: rowToGoldAssignment(mine) };
+    if (mine) {
+      const assignment = rowToGoldAssignment(mine);
+      if (input.audit) await auditStrict(repo, { ...input.audit, action: "crawl.moderation_gold_claim", target: input.caseId,
+        diff: { slot: assignment.slot, leaseExpiresAt: assignment.leaseExpiresAt, reused: true } });
+      return { kind: "already_claimed" as const, assignment };
+    }
     const occupied = new Set(assignments.map((row) => Number(row.slot)));
     const slot = !occupied.has(1) ? 1 : !occupied.has(2) ? 2 : null;
     if (slot === null) return { kind: "full" as const };
@@ -277,7 +283,12 @@ export async function claimCrawlModerationGoldCase(
         "SELECT * FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' LIMIT 1",
         [input.caseId, input.annotatorId],
       );
-      if (raced[0]) return { kind: "already_claimed" as const, assignment: rowToGoldAssignment(raced[0]) };
+      if (raced[0]) {
+        const assignment = rowToGoldAssignment(raced[0]);
+        if (input.audit) await auditStrict(repo, { ...input.audit, action: "crawl.moderation_gold_claim", target: input.caseId,
+          diff: { slot: assignment.slot, leaseExpiresAt: assignment.leaseExpiresAt, reused: true } });
+        return { kind: "already_claimed" as const, assignment };
+      }
       if (/unique|duplicate/i.test(err instanceof Error ? err.message : String(err))) {
         return { kind: "full" as const };
       }
@@ -288,7 +299,10 @@ export async function claimCrawlModerationGoldCase(
       [input.id],
     );
     if (!inserted[0]) throw new Error("金标领取写入后无法读取");
-    return { kind: "ok" as const, assignment: rowToGoldAssignment(inserted[0]) };
+    const assignment = rowToGoldAssignment(inserted[0]);
+    if (input.audit) await auditStrict(repo, { ...input.audit, action: "crawl.moderation_gold_claim", target: input.caseId,
+      diff: { slot: assignment.slot, leaseExpiresAt: assignment.leaseExpiresAt, reused: false } });
+    return { kind: "ok" as const, assignment };
   });
 }
 

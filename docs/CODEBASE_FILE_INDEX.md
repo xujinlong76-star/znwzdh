@@ -1966,7 +1966,7 @@
 | `apps/web-overlay/src/app/auth/signup/page.tsx` | 259 |
 | `apps/web-overlay/src/app/auth/verify-email/layout.tsx` | 15 |
 | `apps/web-overlay/src/app/auth/verify-email/page.tsx` | 179 |
-| `apps/web-overlay/src/app/brief/brief-empty-state.tsx` | 55 |
+| `apps/web-overlay/src/app/brief/brief-empty-state.tsx` | 78 |
 | `apps/web-overlay/src/app/brief/brief-resurface.tsx` | 88 |
 | `apps/web-overlay/src/app/brief/brief-timeline.tsx` | 230 |
 | `apps/web-overlay/src/app/brief/brief-triage.tsx` | 106 |
@@ -3231,7 +3231,7 @@
 | `apps/web-overlay/test/bookmark-import-guard.test.ts` | 230 |
 | `apps/web-overlay/test/brand-logo-legacy-path.test.ts` | 68 |
 | `apps/web-overlay/test/brief-history-loadmore.test.ts` | 90 |
-| `apps/web-overlay/test/brief-hotlist-honest-empty.test.ts` | 191 |
+| `apps/web-overlay/test/brief-hotlist-honest-empty.test.ts` | 204 |
 | `apps/web-overlay/test/brief-hotrow-target-guard.test.ts` | 68 |
 | `apps/web-overlay/test/brief-overflow-minw0-guard.test.ts` | 48 |
 | `apps/web-overlay/test/brief-page.test.ts` | 191 |

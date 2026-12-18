@@ -685,6 +685,7 @@
 | `apps/api/test/search-hotwords.test.ts` | 140 |
 | `apps/api/test/search-identity-consistency.test.ts` | 242 |
 | `apps/api/test/search-pack-login-wall.test.ts` | 141 |
+| `apps/api/test/search-payload-slim.test.ts` | 109 |
 | `apps/api/test/search-personalize-contract.test.ts` | 35 |
 | `apps/api/test/search-query-limit.test.ts` | 123 |
 | `apps/api/test/search-related-tags.test.ts` | 84 |
@@ -5041,7 +5042,7 @@
 | `packages/core/src/rest-responses/rank-brief.ts` | 290 |
 | `packages/core/src/rest-responses/scene.ts` | 71 |
 | `packages/core/src/rest-responses/search-history.ts` | 28 |
-| `packages/core/src/rest-responses/search.ts` | 90 |
+| `packages/core/src/rest-responses/search.ts` | 92 |
 | `packages/core/src/rest-responses/site.ts` | 125 |
 | `packages/core/src/rest-responses/submissions.ts` | 72 |
 | `packages/core/src/rest-responses/taxonomy-admin.ts` | 47 |

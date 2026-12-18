@@ -117,50 +117,6 @@ export interface SearchResponse {
       [key: string]: unknown;
     } | null;
   })[];
-  items: ({
-    siteId: string;
-    score: number;
-    contributions: Record<string, {
-      rank: number;
-      value: number;
-    }>;
-    site: {
-      id: string;
-      url: string;
-      title: string;
-      categoryId: string;
-      tags: string[];
-      status: "active" | "pending" | "broken" | "archived";
-      enabled: boolean;
-      sort: number;
-      weight: number;
-      health: {
-        ok: boolean;
-        httpStatus?: number | null;
-        latencyMs?: number | null;
-        redirectTo?: string | null;
-        error?: string | null;
-        lastCheckedAt?: number | null;
-      };
-      createdAt: number;
-      updatedAt: number;
-      titleEn?: string | null;
-      description?: string | null;
-      descriptionEn?: string | null;
-      iconKey?: string | null;
-      screenshotKey?: string | null;
-      subCategoryId?: string | null;
-      featured?: boolean;
-      source?: string | null;
-      visitCount?: number;
-      lastVisitedAt?: number | null;
-      trendScore?: number;
-      deletedAt?: number | null;
-      workspaces?: string[];
-      facets?: Record<string, string[]>;
-      [key: string]: unknown;
-    } | null;
-  })[];
   channelsUsed: string[];
   semanticAvailable: boolean;
   tookMs: number;

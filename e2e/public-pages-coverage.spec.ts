@@ -84,8 +84,8 @@ async function seed(req: APIRequestContext): Promise<void> {
   }
   if (!seededSiteId) {
     const probe = await req.get(`${base}/api/search?q=${encodeURIComponent('E2E深扫站点0')}&limit=5`);
-    const found = (await probe.json()) as { items?: Array<{ site?: { id?: string; title?: string } }> };
-    const hit = (found.items ?? []).find((i) => i.site?.title === 'E2E深扫站点0');
+    const found = (await probe.json()) as { hits?: Array<{ site?: { id?: string; title?: string } }> };
+    const hit = (found.hits ?? []).find((i) => i.site?.title === 'E2E深扫站点0');
     seededSiteId = hit?.site?.id ?? '';
     seededSiteTitle = 'E2E深扫站点0';
   }

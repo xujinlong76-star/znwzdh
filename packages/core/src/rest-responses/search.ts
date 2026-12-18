@@ -31,9 +31,11 @@ const MatchedSiteRelationPayload = z.looseObject({
 });
 
 export const SearchResponse = z.looseObject({
+  // 命中数组只下发一份（hits）。此前另带逐字节相同的 items 兼容别名，
+  // 响应约半数体积是重复数据；2026-12-18 实查 web/extension/MCP 全部
+  // 读 hits、无真实消费者读 items，故删除别名（守卫见 api 侧
+  // search-payload-slim.test.ts）。
   hits: z.array(SearchHitPayload),
-  /** 与 hits 同源的别名（兼容旧客户端；新代码请用 hits） */
-  items: z.array(SearchHitPayload),
   channelsUsed: z.array(z.string()),
   semanticAvailable: z.boolean(),
   tookMs: z.number(),

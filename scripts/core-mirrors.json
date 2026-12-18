@@ -93,6 +93,18 @@
       "source": "packages/core/src/plugin-manifest.ts",
       "target": "apps/web-overlay/src/lib/plugins/plugin-manifest.ts",
       "why": "已有独立 parity 守门（apps/web-overlay/test/plugin-manifest-parity.test.ts），不重复造闸门"
+    },
+    {
+      "name": "html-metadata",
+      "source": "packages/core/src/html-metadata.ts",
+      "target": "apps/web-overlay/src/lib/server/html-metadata.ts",
+      "why": "仅首行 import 路径不同（core: ./bookmark-parser.ts；overlay: ../html-text），其余 327 行逐字节一致；已有 parity 守门 apps/web-overlay/test/html-metadata-context.test.ts:48-58"
+    },
+    {
+      "name": "html-text",
+      "source": "packages/core/src/html-text.ts",
+      "target": "apps/web-overlay/src/lib/html-text.ts",
+      "why": "core 为 bookmark-parser.ts 的 re-export shim（103B），实现正文在 packages/core/src/bookmark-parser.ts:58-98，与 overlay 版 41 行逐字节一致；已登记 external + 本单新增 parity 测试"
     }
   ],
   "vendored": [

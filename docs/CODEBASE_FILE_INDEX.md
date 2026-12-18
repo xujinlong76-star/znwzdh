@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T14:34:39.438Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T15:11:58.27Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -171,7 +171,7 @@
 | `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 47 |
-| `apps/api/src/jobs.ts` | 2789 |
+| `apps/api/src/jobs.ts` | 2803 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
 | `apps/api/src/jobs/cron.ts` | 62 |
 | `apps/api/src/jobs/index.ts` | 26 |
@@ -530,7 +530,7 @@
 | `apps/api/test/identity-sync-binding.test.ts` | 203 |
 | `apps/api/test/import-health-probe.test.ts` | 308 |
 | `apps/api/test/internal-rate-limit.test.ts` | 170 |
-| `apps/api/test/job-abort-boundary.test.ts` | 470 |
+| `apps/api/test/job-abort-boundary.test.ts` | 483 |
 | `apps/api/test/job-budget.test.ts` | 40 |
 | `apps/api/test/job-health-budget.test.ts` | 166 |
 | `apps/api/test/job-payload-schema.test.ts` | 89 |
@@ -540,7 +540,7 @@
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |
 | `apps/api/test/jobs-pagination.test.ts` | 176 |
-| `apps/api/test/jobs.test.ts` | 810 |
+| `apps/api/test/jobs.test.ts` | 816 |
 | `apps/api/test/keyset-pagination-api.test.ts` | 276 |
 | `apps/api/test/link-health.test.ts` | 438 |
 | `apps/api/test/llm-config-thinking.test.ts` | 77 |
@@ -4428,7 +4428,7 @@
 | `e2e/dialog-in-viewport.spec.ts` | 116 |
 | `e2e/display-mode.spec.ts` | 1136 |
 | `e2e/diy-layout.spec.ts` | 1477 |
-| `e2e/diy-phase1-upgrade.spec.ts` | 643 |
+| `e2e/diy-phase1-upgrade.spec.ts` | 1055 |
 | `e2e/diy-phase2-bento.spec.ts` | 599 |
 | `e2e/diy-phase3-upgrade.spec.ts` | 554 |
 | `e2e/diy-shared-state.spec.ts` | 256 |

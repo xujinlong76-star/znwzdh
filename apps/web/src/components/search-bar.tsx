@@ -22,6 +22,7 @@ import { useToast } from '@/components/ui/use-toast'
 import { getIdentity } from '@/lib/identity'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { reportClick } from '@/lib/navhub-api/search';
+import { countCategorySites } from '@/lib/modular/category-counts'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 
 interface SearchBarProps {
@@ -201,9 +202,8 @@ export function SearchBar({ navigationData, onSearch, searchResults, searchQuery
       navigationData.navigationItems
         .map((cat) => ({
           title: cat.title,
-          count:
-            (cat.items?.length ?? 0) +
-            (cat.subCategories ?? []).reduce((n, sub) => n + (sub.items?.length ?? 0), 0),
+          // 计数单一源：active 口径，与侧栏/目录带同数。
+          count: countCategorySites(cat),
         }))
         .filter((c) => c.count > 0)
         .sort((a, b) => b.count - a.count)

@@ -20,6 +20,7 @@ import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
 import { homeMetaDescription } from "@/lib/seo/site-description";
 import { descendantSiteCounts, sumCategoryCounts } from "@/lib/seo/category-totals";
+import { isCountableSiteItem } from "@/lib/site-counts";
 import { categoryUrlKey, isHiddenCategory } from "@/lib/seo/category-url";
 import {
   categoryDisplayName,
@@ -341,7 +342,8 @@ async function loadHomeSeo() {
           ...(c.items ?? []),
           ...(c.subCategories ?? []).flatMap((s) => s.items ?? []),
         ])
-        .filter((s) => s.enabled !== false)
+        // 计数单一源：精选数与收录数同为 active 口径，不再含 broken/pending。
+        .filter((s) => isCountableSiteItem(s))
       const totalCollected = sumCategoryCounts(rawCounts)
       const curatedNavigable = navItems.length
       description = homeMetaDescription({

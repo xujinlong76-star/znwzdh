@@ -129,4 +129,20 @@ describe("分类展示名次集合口径（enabled 与公开可见一致）", ()
     expect(ranks.get(a.id)).toEqual({ rank: 1, total: 2 });
     expect(ranks.get(b.id)).toEqual({ rank: 2, total: 2 });
   });
+
+  it("不在公开集合内的站点无名次（旧实现 rank=total+1 超总量）", async () => {
+    const cat = await repo2.createCategory({ title: "名次超总量分类" });
+    await repo2.createSite({
+      url: "https://rank-only.example.com",
+      title: "RankOnly",
+      categoryId: cat.id,
+      sort: 1,
+    });
+    const ghost = await categoryRankOf(repo2, {
+      id: "not-in-set",
+      categoryId: cat.id,
+      sort: 99,
+    });
+    expect(ghost).toBeNull();
+  });
 });

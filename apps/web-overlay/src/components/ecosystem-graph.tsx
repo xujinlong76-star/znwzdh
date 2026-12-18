@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { safeWindowOpen } from '@/lib/safe-url'
 import { getIdentity } from '@/lib/identity'
 import { reportClick } from '@/lib/navhub-api/search'
+import { isCountableSiteItem } from '@/lib/site-counts'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -343,7 +344,9 @@ export function EcosystemGraph() {
           // 把一类目的原始站点展平成图谱节点（跳过禁用、无链接或无标题项）
           const pushItems = (items: any[] | undefined, catId: string) => {
             for (const it of items || []) {
-              if (!it || it.enabled === false || !it.href || !it.title) continue
+              // 计数单一源：图谱母体只含 active 在架站，与 /sites 总数同口径
+              // （旧口径含 broken+pending，图谱报 6832 vs /sites 6779）。
+              if (!it || !isCountableSiteItem(it) || !it.href || !it.title) continue
               flat.push({
                 id: String(it.id),
                 title: String(it.title),

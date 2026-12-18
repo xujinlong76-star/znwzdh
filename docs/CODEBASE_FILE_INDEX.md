@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-18T12:28:27.587Z（--check 比对时忽略本行）
+> 生成时间：2026-12-18T19:36:05.441Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 254 | 246 | 7 |
+| `docs` | 255 | 247 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12011** | **5343** | **6667** |
+| **合计** | **12012** | **5344** | **6667** |
 
 ## `根级文件`
 
@@ -93,7 +93,7 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 54 |
-| `.github/workflows/ci.yml` | 1503 |
+| `.github/workflows/ci.yml` | 1507 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |
@@ -2865,7 +2865,7 @@
 | `apps/web-overlay/src/lib/seo/metadata.ts` | 146 |
 | `apps/web-overlay/src/lib/seo/og-card.tsx` | 141 |
 | `apps/web-overlay/src/lib/seo/og-text.ts` | 69 |
-| `apps/web-overlay/src/lib/seo/origin.ts` | 89 |
+| `apps/web-overlay/src/lib/seo/origin.ts` | 283 |
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 13 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
 | `apps/web-overlay/src/lib/seo/site-description.ts` | 232 |
@@ -3483,7 +3483,7 @@
 | `apps/web-overlay/test/omnibar-extensions.test.ts` | 247 |
 | `apps/web-overlay/test/onboarding-replay.test.ts` | 119 |
 | `apps/web-overlay/test/opaque-code-sandbox-guard.test.ts` | 303 |
-| `apps/web-overlay/test/origin-headers.test.ts` | 34 |
+| `apps/web-overlay/test/origin-headers.test.ts` | 299 |
 | `apps/web-overlay/test/outbound-fetch-guard.test.ts` | 86 |
 | `apps/web-overlay/test/overlay-drift-gate.test.ts` | 46 |
 | `apps/web-overlay/test/p0b-topbar-icons-capsule.test.ts` | 259 |
@@ -4290,7 +4290,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1748 |
+| `docs/docs-index.json` | 1754 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4387,6 +4387,7 @@
 | `docs/strategy/strategy-dev-round-4.md` | 40 |
 | `docs/strategy/strategy-dev-round-5.md` | 38 |
 | `docs/strategy/strategy-dev-round-6.md` | 36 |
+| `docs/strategy/strategy-dev-round-67.md` | 37 |
 | `docs/strategy/strategy-dev-round-7.md` | 35 |
 | `docs/strategy/strategy-dev-round-8.md` | 33 |
 | `docs/strategy/strategy-dev-round-9.md` | 33 |
@@ -5264,7 +5265,7 @@
 | `scripts/dom-budget.json` | 1 |
 | `scripts/dump-bundle-chunks.mjs` | 190 |
 | `scripts/e2e-local.mjs` | 113 |
-| `scripts/e2e-prod-server.mjs` | 285 |
+| `scripts/e2e-prod-server.mjs` | 288 |
 | `scripts/e2e-web-server.mjs` | 93 |
 | `scripts/e2e-web-supervisor.mjs` | 118 |
 | `scripts/ensure-cat-media.mjs` | 72 |

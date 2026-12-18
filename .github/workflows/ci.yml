@@ -552,6 +552,9 @@ jobs:
         id: isr-build
         env:
           NAVHUB_SITE_URL: http://localhost:3000
+          # origin.ts 生产非公网守卫只认此专用标记豁免（CI 本身不豁免）：
+          # 本 job 构建/启动的都是 localhost 预览产物，非真实生产部署
+          NAVHUB_E2E_PROD: '1'
       # 把构建期烤出的 sitemap/robots 快照连同路由缓存一起删掉，逼第一次请求走
       # 真·运行时渲染（读活着的中枢），而不是吃 300s 的旧快照。
       # 只删 `.body`/`.meta` 这一对文件：`server/app/sitemap.xml/` 是同名的**目录**
@@ -572,6 +575,7 @@ jobs:
         run: nohup node node_modules/next/dist/bin/next start -p 3000 > /tmp/web.log 2>&1 &
         env:
           NAVHUB_SITE_URL: http://localhost:3000
+          NAVHUB_E2E_PROD: '1'
       - name: ISR 线上抽查
         id: isr-live
         # 就绪判据要盯「中枢喂进来的条目」（/site/{id}），不是任意 <loc>：

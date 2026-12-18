@@ -1,45 +1,45 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-16T17:30:48.258Z",
+  "generatedAt": "2026-12-18T15:05:56.387Z",
   "source": {
     "apps/api/src": {
-      "files": 240,
-      "lines": 73070
+      "files": 241,
+      "lines": 73448
     },
     "apps/web-overlay/src": {
-      "files": 1304,
-      "lines": 329900
+      "files": 1308,
+      "lines": 330920
     },
     "packages/core/src": {
       "files": 133,
-      "lines": 33085
+      "lines": 33241
     },
     "packages/store/src": {
       "files": 118,
-      "lines": 44841
+      "lines": 45028
     },
     "packages/ai/src": {
       "files": 20,
-      "lines": 6849
+      "lines": 6859
     },
     "packages/mcp/src": {
       "files": 15,
       "lines": 2493
     },
     "scripts": {
-      "files": 353,
-      "lines": 81084
+      "files": 357,
+      "lines": 82218
     }
   },
   "scriptsIndex": {
-    "files": 353,
-    "topLevelMjs": 198,
+    "files": 357,
+    "topLevelMjs": 201,
     "topLevelCheckMjs": 68
   },
   "restRoutes": 433,
   "bffRoutes": 67,
-  "pages": 111,
-  "testFiles": 1721,
+  "pages": 112,
+  "testFiles": 1738,
   "mcpTools": {
     "total": 42,
     "read": 29,
@@ -49,7 +49,7 @@
   "e2eSpecs": 59,
   "vitestCollected": {
     "note": "apps/web-overlay/test 是镜像双份，vitest 只收集 apps/web/test；静态近似以镜像源已跟踪数计",
-    "collectedApprox": 1653
+    "collectedApprox": 1670
   },
   "tables": 96,
   "tablesDrizzle": 63,
@@ -58,6 +58,6 @@
     "steps": 156,
     "lines": 1513
   },
-  "docsMd": 225,
+  "docsMd": 259,
   "node": "v26.15.0"
 }

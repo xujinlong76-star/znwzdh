@@ -35,6 +35,11 @@ const COMPARE_VARY = ["x-navhub-anon-id", "x-user-id", "x-navhub-user-id", "auth
 export const SNAPSHOT_DIMENSIONS = [
   "pricing",
   "price",
+  "freeQuota",
+  "cnAvailability",
+  "commercialUse",
+  "chineseSupport",
+  "watermarkExport",
   "rank",
   "favorites",
   "platform",

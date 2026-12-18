@@ -1,9 +1,11 @@
 import type { FastifyPluginAsync } from "fastify";
-import { sendError } from "../error-envelope.ts";
+import { sendError, sendRateLimited } from "../error-envelope.ts";
 import { safeFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 import type { SiteOfflineArchive } from "@navhub/core";
 import { siteVisibleToCaller } from "./shared.ts";
+import { isPubliclyVisibleSite } from "../storage.ts";
+import { OutboundBudget } from "../outbound-budget.ts";
 
 /**
  * 快照复用窗口（24h）。
@@ -19,6 +21,63 @@ const ARCHIVE_REUSE_WINDOW_MS = 24 * 60 * 60 * 1000
  * 它从未出站抓取，复用会让「重新捕获」永远拿不到真实网页内容，因此必须排除在复用之外。
  */
 const SYNTHETIC_ARCHIVE_MARKER = 'data-snapshot-origin="metadata"'
+
+/**
+ * 匿名 GET/POST 响应字段白名单（2026-12-16 匿名面收口）。
+ *
+ * 以前响应用 `archive: enriched` + `...enriched` 全展开，仓储若新增内部列
+ * （source_ip / internal_note 等）会自动外泄给匿名调用方。改为显式白名单投影：
+ * 只有登记过的公开字段才出网，新增内部字段默认不外泄。
+ */
+const ARCHIVE_PUBLIC_FIELDS = [
+  "siteId", "title", "url", "capturedAt", "excerpt", "readTimeMinutes",
+  "htmlContent", "byteSize", "tags", "plainText", "contentLength", "meta",
+] as const;
+
+function publicArchiveView(archive: ReturnType<typeof enrichArchiveForClient>) {
+  // Object.fromEntries 而非变量键赋值：白名单键恒为字面量登记项，
+  // 且 fromEntries 对 __proto__ 等键建 own 属性、不触原型链（G4/G5 写侧守卫）。
+  return Object.fromEntries(
+    ARCHIVE_PUBLIC_FIELDS
+      .filter((key) => archive[key] !== undefined)
+      .map((key) => [key, archive[key]]),
+  );
+}
+
+/**
+ * 每站保留的快照行数上限（2026-12-16 第二切片）。
+ *
+ * 为什么需要：GET/POST 每次生成或抓取快照都会 INSERT 新行，失败/降级站不命中
+ * 24h 复用，匿名调用方可按 20 次/分钟反复 POST 会让 site_archives 线性增长（每行整页 HTML）。
+ * 写入后只保留最新 N 行，旧行在同站点范围内裁剪，避免无界堆积。
+ */
+export const ARCHIVE_MAX_ROWS_PER_SITE = 3
+
+/** 写入新快照后裁剪该站点的旧行，只保留最新 ARCHIVE_MAX_ROWS_PER_SITE 行。 */
+async function pruneOldArchives(ctx: AppContext, siteId: string): Promise<void> {
+  await ctx.repo.run(
+    `DELETE FROM site_archives WHERE site_id = ? AND id NOT IN (
+       SELECT id FROM site_archives WHERE site_id = ? ORDER BY captured_at DESC, id DESC LIMIT ?
+     )`,
+    [siteId, siteId, ARCHIVE_MAX_ROWS_PER_SITE],
+  );
+}
+
+/**
+ * archive 真实抓取的进程级出站预算（并发 2、120 次/分钟，超限 429 不排队）。
+ * 只计真实出站：24h 复用分支在 tryAcquire 之前返回，不消耗预算。
+ *
+ * 为什么需要：POST /api/sites/:id/archive 是公开端点，24h 复用只挡「真实抓取
+ * 成功」的快照；降级壳/超时/失败不缓存，匿名调用方可按 20 次/分钟反复触发
+ * 出站抓取并每次 INSERT 新行（无界增长）。路由级 rateLimit 只限请求数，
+ * 挡不住「每个请求都要出站」的放大；这里给真实出站一个并发 2、120 次/分钟的
+ * 进程级上限，超限直接 429（排队会把压力转成进程内存）。
+ */
+export const archiveOutboundBudget = new OutboundBudget({
+  maxConcurrent: 2,
+  maxPerWindow: 120,
+  windowMs: 60_000,
+});
 
 // 给离线快照补纯文本、内容长度与元数据（供客户端阅读器用）
 function enrichArchiveForClient(archive: SiteOfflineArchive) {
@@ -46,6 +105,9 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     {
       config: {
         scope: "public",
+        // 快照体积远大于 rank 推荐结果：30s + ETag（条件请求命中 304），
+        // 与同域 rank 端点的 60s 档对齐但更短；未发布站点在 handler 里 404 + no-store。
+        cache: { maxAge: 30, etag: true },
         rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" },
       },
     },
@@ -57,14 +119,23 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
       return sendError(reply, 404, "NOT_FOUND", "Site not found");
     }
+    // 未发布站（admin/static 经 canSeeUnpublishedSites 可见）不享缓存额度：
+    // 快照响应无身份字段（publicArchiveView 白名单 12 字段），admin 的 200 与
+    // 匿名 404 是同一 URL 的不同响应，浏览器私有缓存按 URL 复用会让匿名会话
+    // 30s 内命中 admin 的未发布站快照。仅 public 可见才给缓存额度，
+    // 未发布站显式 no-store（钩子尊重显式 Cache-Control 不覆盖）。
+    if (!isPubliclyVisibleSite(site)) {
+      reply.header("cache-control", "no-store");
+    }
     const existing = await ctx.repo.getLatestSiteArchive(id);
 
     if (existing) {
       const enriched = enrichArchiveForClient(existing);
+      const safe = publicArchiveView(enriched);
       return {
         ok: true,
-        archive: enriched,
-        ...enriched,
+        archive: safe,
+        ...safe,
       };
     }
 
@@ -102,11 +173,13 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     };
 
     await ctx.repo.saveSiteArchive(archive);
+    await pruneOldArchives(ctx, site.id);
     const enriched = enrichArchiveForClient(archive);
+    const safe = publicArchiveView(enriched);
     return {
       ok: true,
-      archive: enriched,
-      ...enriched,
+      archive: safe,
+      ...safe,
     };
   });
 
@@ -138,11 +211,12 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       Date.now() - latest.capturedAt < ARCHIVE_REUSE_WINDOW_MS
     ) {
       const enriched = enrichArchiveForClient(latest);
+      const safe = publicArchiveView(enriched);
       return {
         ok: true,
         reused: true,
-        archive: enriched,
-        ...enriched,
+        archive: safe,
+        ...safe,
       };
     }
 
@@ -152,6 +226,15 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     // 永久复用，「重新捕获」对抓不到/降级的站点就再也拿不到真实网页。
     let bodyText = escapeHtml(site.description || "");
     let captured = false;
+    // 出站预算：拿不到额度直接 429 + 统一 quota 包络，不排队。
+    if (!archiveOutboundBudget.tryAcquire(1)) {
+      const quota = archiveOutboundBudget.quotaSnapshot();
+      return sendRateLimited(reply, {
+        code: "outbound_budget_exhausted",
+        message: "归档出站预算已用尽，请稍后重试",
+        quota: { ...quota, retryAfterSeconds: quota.resetAfterSeconds },
+      });
+    }
     try {
       /**
        * 必须走 safeFetch，不能直接 fetch(site.url)：
@@ -180,6 +263,9 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       }
     } catch {
       // 容错降级
+    } finally {
+      // 释放并发槽位；窗口用量不回退（已发生的出站不因失败而消失）。
+      archiveOutboundBudget.release();
     }
 
     const safeSiteUrl = /^https?:\/\//i.test(site.url) ? site.url : "#";
@@ -212,11 +298,13 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     };
 
     await ctx.repo.saveSiteArchive(archive);
+    await pruneOldArchives(ctx, site.id);
     const enriched = enrichArchiveForClient(archive);
+    const safe = publicArchiveView(enriched);
     return {
       ok: true,
-      archive: enriched,
-      ...enriched,
+      archive: safe,
+      ...safe,
     };
   });
 };

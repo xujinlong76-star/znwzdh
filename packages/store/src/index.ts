@@ -37,7 +37,7 @@ export * from "./rollup.ts";
 export * from "./data-inventory.ts";
 // copilot 事件的读取侧（取消数 / 放弃前等待时长）：写在 repository/events.ts，
 // 但 Repository 类上没有对应方法，管理端路由需要这个函数，故在此显式具名导出
-export { copilotEventSummary, COPILOT_EVENT_READ_CAP, canvasQualitySummary, sceneEventSummary, SCENE_EVENT_READ_CAP } from "./repository/events.ts";
+export { copilotEventSummary, COPILOT_EVENT_READ_CAP, canvasQualitySummary, sceneEventSummary, SCENE_EVENT_READ_CAP, aiFindEventSummary, AI_FIND_EVENT_READ_CAP } from "./repository/events.ts";
 export type { LlmUsagePrice } from "./repository/llm-usage.ts";
 // 额度预留的对外形状：apps/api 的闸门要把一张预留带过整个流式响应，
 // 需要一个具名 handle 类型，而不是让调用方去 `Awaited<ReturnType<...>>` 里捞。

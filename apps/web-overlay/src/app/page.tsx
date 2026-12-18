@@ -4,6 +4,7 @@ import { FirstVisitTelemetry } from "@/components/first-visit-telemetry";
 import { normalizeCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
+import { homeCacheLife } from "@/lib/server/home-cache-life";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from '@/lib/navhub-api/plugins';import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
@@ -77,12 +78,17 @@ const SITE_PATH = "src/navsphere/content/site.json";
 
 async function loadFeaturedPlugins() {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
   // 200 但 items 非数组（部署错位/中枢改壳）按取不到降级 null：
   // HomePluginSpotlight 对 items 做 .slice，对象形状会让首页 SSR 整页抛错。
-  return res && Array.isArray(res.items) ? res : null
+  const result = res && Array.isArray(res.items)
+    ? res.items.filter((item) => item && typeof item.id === "string" && typeof item.slug === "string" && typeof item.name === "string" && typeof item.kind === "string")
+        .slice(0, 6).map(({ id, slug, name, kind }) => ({ id, slug, name, kind }))
+    : null
+  // 精选仍按 #955 只下发摘要；取数失败短命，不缓存分钟级空结果。
+  cacheLife(homeCacheLife(result === null))
+  return result
 }
 
 const getData = cache(async () => {
@@ -95,9 +101,8 @@ async function loadHomeData() {
   // 写后秒级生效靠写路径的 revalidateTag（/api/hub 代理）与中枢写库
   // 完成后的 /api/revalidate 主动失效；60s 窗口只是无失效时的兜底。
   // 曾被 Cache Components 试点改到 300 致直写收敛超窗（2026-12-09
-  // 门槛①复现）；也勿再缩小——15s 时构建期预渲染会撞动态数据
-  // bailout（同轮实证），收敛问题走失效路径解决，不靠缩窗口。
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  // 门槛①复现）；正常结果也勿再缩小——15s 时构建期预渲染会撞动态数据
+  // bailout（同轮实证），降级结果单独分档，收敛问题走失效路径解决。
   cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
@@ -114,6 +119,8 @@ async function loadHomeData() {
     getFileContentFresh(SITE_PATH),
   ]);
   const repaired = await repairCatalogWithDoc(navigationLoad);
+  // 降级兜底短命（home-cache-life），正常结果守 30/60/600 契约。
+  cacheLife(homeCacheLife(repaired.degraded))
   // F3（SPEC §3.1）：`degraded` 只在这里并入返回对象，不改 data-loader 的返回类型
   // （避免一个布尔值引发下游连锁改签名）；其余 `getData()` 调用点只解构 `siteData`，
   // 多出的字段对它们无影响。
@@ -234,7 +241,6 @@ function homeInitialSsrCategories(): number {
  */
 async function loadDirectoryLinks() {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const [categories, rawCounts] = await Promise.all([
     loadCategories(300),
@@ -243,6 +249,8 @@ async function loadDirectoryLinks() {
     loadActiveCategoryCounts(60),
   ])
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
+  // 取数失败导致的空目录带不得长缓存。
+  cacheLife(homeCacheLife(!categories || !counts))
   if (!categories || !counts) return [];
   // 存量脏行的 sort 可能是 0 或缺失：视为「没排过序」沉到末尾，而不是抢首位
   const rank = (c: (typeof categories)[number]) => (c.sort && c.sort > 0 ? c.sort : Number.MAX_SAFE_INTEGER);
@@ -464,30 +472,19 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const origin = configuredSiteOrigin();
   // 展示模式：中间件已按 Cookie 把请求重写到 /vm/[mode] 变体（见文件头注释），
   // 这里把路由参数归一化为规范模式；直接命中本页（/）即 standard 变体。
-  // 首页全部服务端取数合并为单批并发（消除 getHomeSeo → Promise.all 的串行瀑布流；今日徽标随 #619 一并删除）：
-  // getHomeSeo 与 getData 共用 React.cache 去重后的 loadHomeData()，其余互不依赖的读链同时起飞。
-  const [
-    resolvedParams,
-    seo,
-    { navigationData, siteData, degraded },
-    directoryLinks,
-    cinemaPoster,
-    featuredRes,
-  ] = await Promise.all([
-    Promise.resolve(params).then((p) => ({
-      mode: normalizeCardDisplayMode(p?.mode),
-      workspace: normalizeWorkspaceParam(p?.workspace),
-    })),
-    getHomeSeo(),
+  // 首页全部服务端取数合并为单批并发：getHomeSeo 与 getData 共用 React.cache 去重后的 loadHomeData()。
+  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredItems, seo, routeParams] = await Promise.all([
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
     loadFeaturedPlugins(),
+    getHomeSeo(),
+    params,
   ]);
-  const initialCardDisplayMode = resolvedParams.mode;
-  const initialWorkspace = resolvedParams.workspace;
+  const initialCardDisplayMode = normalizeCardDisplayMode(routeParams?.mode);
+  const initialWorkspace = normalizeWorkspaceParam(routeParams?.workspace);
   // 影院区首屏初始数据（升级第 1 条）：服务端用同一份导航数据算好榜单与横幅
   // 站数，随 RSC 一起下发，影院组件就不再请求 /api/home/navigation；首张海报
   // （读不到时为 null，组件自动退化为客户端 fetch 兜底）直接进 SSR HTML。
@@ -532,7 +529,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
       : initialItems;
   const initialNavigationData = {
     navigationItems: trimmedInitialItems,
-    replacementHistory: navigationData?.replacementHistory,
+    // 运维侧替换历史不参与首页渲染；无需随 flight 下发。
   };
   const categoryIndex: HomeCategoryIndex = buildHomeCategoryIndex(fullItems);
   const foldedCategoryHighlights = buildFoldedCategoryHighlights(
@@ -556,7 +553,7 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
         initialWorkspace={initialWorkspace}
         foldedCategoryHighlights={foldedCategoryHighlights}
         cinemaInitial={cinemaInitial}
-        pluginItems={featuredRes ? featuredRes.items : null}
+        pluginItems={featuredItems}
         degradedCatalog={degraded}
       />
       {/* 首访埋点：首页首渲染即基线（AC-V2）；首页不构成成功导航 */}
@@ -566,13 +563,13 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
           <JsonLd
             data={webSiteLd(
               origin,
-              siteData.basic.title,
+              seo.brand,
               seo.description,
               `${origin.replace(/\/+$/, "")}/search?q={search_term_string}`,
             )}
           />
           <JsonLd
-            data={organizationLd(origin, siteData.basic.title, '/icons/icon-512.png', seo.description)}
+            data={organizationLd(origin, seo.brand, '/icons/icon-512.png', seo.description)}
           />
         </>
       ) : null}

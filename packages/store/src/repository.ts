@@ -828,6 +828,8 @@ async savedPluginEmbeddings(filter?: {
   async audit(entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
     return eventsRepo.audit(this, entry);
   }
+  async auditStrict(entry: Parameters<Repository["audit"]>[0]): Promise<void> { return eventsRepo.auditStrict(this, entry); }
+
 
   /** P1-4A 存量审计脱敏：apply 必须先经 archive 导出原 diff（脱敏不可逆）。 */
   async scrubAuditLogDiffs(options: eventsRepo.ScrubAuditLogDiffsOptions = {}) { return eventsRepo.scrubAuditLogDiffs(this, options); }
@@ -993,19 +995,9 @@ async savedPluginEmbeddings(filter?: {
   }
 
   /* ------------------------------ LLM 单价簿 ------------------------------ */
-
-  async listLlmModelPrices() {
-    return llmPriceRepo.listLlmModelPrices(this);
-  }
-
-/** 按模型名取单价；空名或找不到返回 null。 */
-  async getLlmModelPrice(model: string) {
-    return llmPriceRepo.getLlmModelPrice(this, model);
-  }
-
-  async replaceLlmModelPrices(items: Array<{ model: string; promptPer1kRmb: number; completionPer1kRmb: number }>) {
-    return llmPriceRepo.replaceLlmModelPrices(this, items);
-  }
+  async listLlmModelPrices() { return llmPriceRepo.listLlmModelPrices(this); }
+  async getLlmModelPrice(model: string) { return llmPriceRepo.getLlmModelPrice(this, model); }
+  async replaceLlmModelPrices(items: Array<{ model: string; promptPer1kRmb: number; completionPer1kRmb: number }>, audit?: { actor: string; actorKind: string; ip?: string }) { return llmPriceRepo.replaceLlmModelPrices(this, items, audit); }
 
   /* ------------------------------ LLM 配额预留 ------------------------------ */
 
@@ -2936,6 +2928,4 @@ async revokeAllSessions(userId: string): Promise<number> {
         // 订阅者异常不得影响写路径本身
       }
     }
-  }
-
-}
+  }}

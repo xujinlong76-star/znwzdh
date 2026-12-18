@@ -5,7 +5,8 @@ dist/
 out/
 *.log
 .env
-.env.local
+.env.*
+!.env.example
 # 本地数据目录：**逐个列出**，不用裸 `data/`。
 #
 # 裸 `data/` 按任意层级匹配，会把 `app/**/data/**` 这类**真实路由目录**静默吞掉：

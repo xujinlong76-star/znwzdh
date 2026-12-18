@@ -36,7 +36,7 @@ import { llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { replyQuotaBlocked, reserveLlmQuota, settleLlmQuota } from "../llm-quota.ts";
 import type { AppContext } from "../context.ts";
-import { identityTrusted, requestIdentityOf, safeJsonParse } from "./shared.ts";
+import { identityTrusted, requestIdentityOf, safeJsonParse, siteVisibleToCaller } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 
 /** 动态配方候选（与 /api/ai/find 同一立场：模型只能在站内候选里挑） */
@@ -656,10 +656,10 @@ ${candidateContext}
   /**
    * Wayback 时间机器自愈端点：查询指定站点的历史镜像快照与瞬时访问入口
    */
-  app.get("/api/sites/:id/wayback", { config: { scope: "public", cache: { maxAge: 300 } } }, async (req, reply) => {
+  app.get("/api/sites/:id/wayback", { config: { scope: "public", cache: { maxAge: 300 }, rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const site = await ctx.repo.getSite(id);
-    if (!site) {
+    if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
       return sendError(reply, 404, undefined, "站点不存在");
     }
     const cleanUrl = normalizeTargetUrl(site.url);
@@ -841,7 +841,7 @@ ${candidateContext}
       const siteMap = await ctx.repo.getSitesByIds(ids);
       sitesToCluster = ids
         .map((id) => siteMap.get(id))
-        .filter((s): s is NonNullable<typeof s> => Boolean(s))
+        .filter((s): s is NonNullable<typeof s> => Boolean(s) && siteVisibleToCaller(ctx, req as never, s))
         .map((s) => ({
           id: s.id,
           title: s.title,

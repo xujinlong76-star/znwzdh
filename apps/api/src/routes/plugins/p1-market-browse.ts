@@ -425,7 +425,20 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/admin/plugins/seed-sync",
     { config: { scope: "admin" } },
     async (req, reply) => {
-      const jobId = await ctx.repo.enqueueJobIfAbsent("plugin_seed_sync", {});
+      const jobId = await ctx.repo.withTransaction(async () => {
+        const createdId = await ctx.repo.enqueueJobIfAbsent("plugin_seed_sync", {});
+        if (createdId) {
+          await ctx.repo.auditStrict({
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "plugin.seed_sync_queued",
+            target: "catalog",
+            diff: { jobId: createdId },
+            ip: req.ip,
+          });
+        }
+        return createdId;
+      });
       let deduplicated = false;
       let id = jobId;
       if (!id) {
@@ -441,20 +454,6 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 正常情况下到不了：enqueueJobIfAbsent 回 null 当且仅当已有在途任务
         reply.code(500);
         return { error: "ENQUEUE_FAILED", message: "种子同步任务入队失败，未执行任何写入" };
-      }
-      if (!deduplicated) {
-        void ctx.repo
-          .audit({
-            actor: req.auth.actor || "admin",
-            actorKind: "admin",
-            action: "plugin.seed_sync_queued",
-            target: "catalog",
-            diff: { jobId: id },
-            ip: req.ip,
-          })
-          .catch(() => {
-            // 审计/遥测类写库失败即丢弃。
-          });
       }
       // Runner 关闭（NAVHUB_JOBS_ENABLED=0）时入队任务无人认领：请求内跑完
       // 再回 202，状态端点直接给终态（去重命中的 pending 任务同理）
@@ -521,11 +520,17 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
           id,
           body.action,
           typeof body.note === "string" ? body.note : null,
-          { actor: req.auth.actor || "admin", actorKind: "admin", ip: req.ip },
+          { actor: req.auth.actor, actorKind: req.auth.kind, ip: req.ip },
         );
         return { ok: true, review };
       } catch (err) {
-        return notFound(reply, err instanceof Error ? err.message : "评价不存在");
+        if (err instanceof Error && err.message.includes("状态已变化")) {
+          reply.code(409);
+          return { error: "REVIEW_STATE_CONFLICT", message: err.message };
+        }
+        if (err instanceof Error && err.message === "评价不存在") return notFound(reply, err.message);
+        reply.code(500);
+        return { error: "REVIEW_MODERATION_FAILED", message: "审核操作未完成，状态与审计记录均未提交" };
       }
     }
   );
@@ -541,13 +546,15 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rank = typeof body.rank === "number" && Number.isFinite(body.rank) ? body.rank : 0;
       try {
         const plugin = await ctx.repo.setPluginFeatured(slug, body.featured, rank, {
-          actor: req.auth.actor || "admin",
-          actorKind: "admin",
+          actor: req.auth.actor,
+          actorKind: req.auth.kind,
           ip: req.ip,
         });
         return { ok: true, plugin: publicPlugin(plugin) };
       } catch (err) {
-        return notFound(reply, err instanceof Error ? err.message : "插件不存在");
+        if (err instanceof Error && err.message.startsWith("插件不存在")) return notFound(reply, err.message);
+        reply.code(500);
+        return { error: "PLUGIN_FEATURED_UPDATE_FAILED", message: "精选状态更新失败，状态与审计记录均未提交" };
       }
     }
   );

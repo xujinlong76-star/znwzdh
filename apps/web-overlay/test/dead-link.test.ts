@@ -6,6 +6,7 @@ import {
   buildDeadLinkWaybackUrl,
   formatWaybackTimestamp,
   isDeadLinkHealth,
+  isDetailDeadLink,
 } from "../src/lib/dead-link";
 import { siteHealthState } from "../src/lib/site-health";
 import { processNavigationSubItem } from "../src/lib/data-loader";
@@ -212,5 +213,40 @@ describe("接线守卫：卡片徽标已恢复（03 §4.1，2026-11-20 hubId 打
     expect(src).not.toMatch(/:\s*any\b/);
     // 词边界：多空格也逃不掉（原 not.toContain("as any") 子串会静默失效）。
     expect(src).not.toMatch(/\bas\s+any\b/);
+  });
+});
+
+describe("isDetailDeadLink 详情死链承接口径统一（轮次32）", () => {
+  const CHECKED = Date.UTC(2026, 11, 17, 8, 0, 0);
+  const dead = siteHealthState({ ok: false, httpStatus: 404, lastCheckedAt: CHECKED, consecutiveFailures: 2 });
+  const suspect = siteHealthState({ ok: false, httpStatus: 404, lastCheckedAt: CHECKED, consecutiveFailures: 1 });
+  const bot = siteHealthState({ ok: false, httpStatus: 403, lastCheckedAt: CHECKED, consecutiveFailures: 5 });
+
+  it("status=broken 触发（原口径保留）", () => {
+    expect(isDetailDeadLink({ status: "broken" })).toBe(true);
+  });
+
+  it("巡检 dead 档触发，即使 status 仍 active（本轮修复的分叉）", () => {
+    expect(isDetailDeadLink({ status: "active", healthState: dead })).toBe(true);
+  });
+
+  it("本机测速不可达触发；可达/未测不触发", () => {
+    expect(isDetailDeadLink({ status: "active", livePingReachable: false })).toBe(true);
+    expect(isDetailDeadLink({ status: "active", livePingReachable: true })).toBe(false);
+    expect(isDetailDeadLink({ status: "active", livePingReachable: null })).toBe(false);
+  });
+
+  it("疑似档与反爬档永不触发，未巡检不触发", () => {
+    expect(isDetailDeadLink({ status: "active", healthState: suspect })).toBe(false);
+    expect(isDetailDeadLink({ status: "active", healthState: bot })).toBe(false);
+    expect(isDetailDeadLink({ status: "active", healthState: null })).toBe(false);
+    expect(isDetailDeadLink({})).toBe(false);
+  });
+
+  it("接线守卫：详情页横幅判定与平替回退都认巡检 dead 档", () => {
+    const src = overlayFile("src/components/site-detail-view.tsx");
+    expect(src).toContain("isDetailDeadLink({");
+    expect(src).toContain("siteHealthState(site.health)?.state !== 'dead'");
+    expect(src).toContain("healthState?.state === 'dead'");
   });
 });

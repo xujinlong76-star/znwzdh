@@ -18,7 +18,10 @@ export const collectionRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
    */
   app.get("/api/collections", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, string>;
-    const showAll = q.all === "1" || q.all === "true";
+    // all=1 含停用草稿：仅 write/admin 凭据（与 by-id C2-F2 同口径，
+    // 2026-12-16 安全审计补列表侧）；匿名请求 all=1 按公开列表处理。
+    const scopes = (req as { auth?: { scopes?: string[] } }).auth?.scopes ?? [];
+    const showAll = (q.all === "1" || q.all === "true") && (scopes.includes("write") || scopes.includes("admin"));
     if (showAll) {
       if (!isAdminScope(ctx, req as never)) {
         reply.code(403);

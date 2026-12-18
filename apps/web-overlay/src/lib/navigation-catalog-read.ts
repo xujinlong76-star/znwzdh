@@ -262,31 +262,58 @@ export async function loadNavigationCatalog(
   const fresh = opts.fresh === true;
   if (navigationReadMode() === "doc") return loadWholeDoc(fresh);
 
+  const first = await tryLoadShards(fresh);
+  if (first.load) return first.load;
+  // fresh 分片失败先以缓存分片重试（2026-12-16 深测实证）：首页 fresh 读
+  // 绕过 Data Cache，中枢慢/版本撕裂时一片失败即整包回落，整包（>2MB）
+  // 再失败就渲染构建期基线——基线里已删站的详情链接全是 404。非 fresh
+  // 读走 Data Cache，缓存里是上一份版本自洽的分片集（summary/单分类
+  // API 同期实测正常），同一套校验通过即可救回 DB 公开目录；仍失败才
+  // 回落整包，降级口径不变。
+  if (fresh) {
+    const retry = await tryLoadShards(false);
+    if (retry.load) {
+      console.info("[navigation-read] fresh 分片失败（" + first.reason + "），缓存分片重试成功");
+      return retry.load;
+    }
+  }
+  return fallback(first.reason, fresh);
+}
+
+/** 尝试分片拼装：成功回 load，失败回原因（由调用方决定重试/回落） */
+async function tryLoadShards(
+  fresh: boolean,
+): Promise<{ load: NavigationCatalogLoad; reason?: undefined } | { load: null; reason: string }> {
   const index = parseIndex(
     await (fresh ? getFileContentFresh(NAVIGATION_INDEX_PATH) : getFileContent(NAVIGATION_INDEX_PATH)),
   );
-  if (!index) return fallback("分片索引缺失或形状不对（中枢尚未派生/已删除）", fresh);
+  if (!index) return { load: null, reason: "分片索引缺失或形状不对（中枢尚未派生/已删除）" };
 
   const categories = await Promise.all(
     index.categories.map((entry) => readCategory(entry, index.sourceVersion, fresh)),
   );
   const badAt = categories.findIndex((c) => c === null);
   if (badAt >= 0) {
-    return fallback("分片校验未过（分类 " + index.categories[badAt].id + "：缺失/版本或条数不一致）", fresh);
+    return {
+      load: null,
+      reason: "分片校验未过（分类 " + index.categories[badAt].id + "：缺失/版本或条数不一致）",
+    };
   }
   const assembled = categories as NavigationItem[];
   const total = assembled.reduce((acc, c) => acc + countCategoryItems(c), 0);
   if (total !== index.totalItems) {
-    return fallback("分片总条数 " + total + " 与索引登记 " + index.totalItems + " 不一致", fresh);
+    return { load: null, reason: "分片总条数 " + total + " 与索引登记 " + index.totalItems + " 不一致" };
   }
   return {
-    data: {
-      navigationItems: assembled,
-      replacementHistory: index.replacementHistory as NavigationData["replacementHistory"],
+    load: {
+      data: {
+        navigationItems: assembled,
+        replacementHistory: index.replacementHistory as NavigationData["replacementHistory"],
+      },
+      mode: "shard",
+      sourceVersion: index.sourceVersion,
+      degraded: false,
     },
-    mode: "shard",
-    sourceVersion: index.sourceVersion,
-    degraded: false,
   };
 }
 

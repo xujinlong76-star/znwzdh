@@ -7,6 +7,7 @@
  * 真实标签/分类/平台、FAQ 答案只用字段值。字段缺失一律明说
  * 「暂无…」，绝不猜测、不写营销话术。
  */
+import { readSessionRaw, removeSessionRaw } from './browser-storage'
 
 export interface SiteToolFactField {
   field: string
@@ -394,4 +395,118 @@ export function sceneFactBadges(toolFacts: SiteToolFacts | null | undefined): st
   if (badges.length > 0 && latest) badges.push(`核验于 ${latest.slice(0, 10)}`)
   if (badges.length === 0) return ['核验待复核']
   return badges.slice(0, 3)
+}
+
+export interface AlternativeCandidate {
+  title: string
+  href: string | null
+  /** 收录 id（跨页归因用；无 id 不写归因、不编造） */
+  siteId?: string | null
+  note?: string | null
+  toolFacts?: SiteToolFacts | null
+}
+
+export interface AlternativeDirectAnswer {
+  /** 首选平替标题（关系顺序中第一个双核验合格者，排序依据见 basis） */
+  topTitle: string
+  topHref: string | null
+  topSiteId: string | null
+  /** 理由：只拼已核验未过期字段（免费额度/起步价/国内可用/商用） */
+  reasons: string[]
+  /** 不适合人群：只由已核验限制字段推出；无限制证据明说待核验 */
+  notFor: string
+  /** 次选（最多 2 个，同样双核验合格）与切换提示 */
+  runnersUp: Array<{ title: string; href: string | null; siteId: string | null }>
+  basis: string
+  verifiedAt: string | null
+}
+
+/**
+ * 平替直答（战略轮次19实验）：「首选」是最强编辑判断，硬门——
+ * 本站与平替双边都有已核验未过期字段（平替须国内可用+商用+
+ * 免费额度/起步价齐备）才显示；任一不满足回 null，不降级展示
+ * 未核验版。形态为首选+次选（给选择自主性），排序只按关系顺序
+ * 与核验完备度，与付费/联盟无关并在 basis 明示。核验过期自动隐藏。
+ */
+export function buildAlternativeDirectAnswer(input: {
+  title: string
+  ownFacts: SiteToolFacts | null | undefined
+  alternatives: AlternativeCandidate[]
+}): AlternativeDirectAnswer | null {
+  const fresh = (facts: SiteToolFacts | null | undefined, field: string) =>
+    toolFactRows(facts).find((r) => r.field === field && r.verified && !r.stale)
+  // 本站侧：至少国内可用或商用已核验，才有资格谈平替裁决
+  if (!fresh(input.ownFacts, 'cnAvailability') && !fresh(input.ownFacts, 'commercialUse')) return null
+  const qualified = input.alternatives
+    .map((a) => ({ a, cn: fresh(a.toolFacts, 'cnAvailability'), com: fresh(a.toolFacts, 'commercialUse'),
+      free: fresh(a.toolFacts, 'freeQuota'), price: fresh(a.toolFacts, 'startingPrice'),
+      wm: fresh(a.toolFacts, 'watermarkExport') }))
+    .filter((q) => q.cn && q.com && (q.free || q.price))
+  if (qualified.length === 0) return null
+  const top = qualified[0]!
+  const reasons: string[] = []
+  if (top.free) reasons.push(`免费额度：${top.free.valueText}`)
+  else if (top.price) reasons.push(`起步价 ${top.price.valueText}`)
+  reasons.push(top.cn!.valueText, top.com!.valueText)
+  if (top.a.note?.trim()) reasons.push(top.a.note.trim())
+  const limits: string[] = []
+  if (top.com!.valueText.includes('付费后')) limits.push('只用免费档且需要商用的人')
+  if (top.com!.valueText.includes('不可商用')) limits.push('需要商用的人')
+  if (top.com!.valueText.includes('单独授权')) limits.push('不愿另行取得授权就商用的人')
+  if (top.cn!.valueText.includes('特殊网络')) limits.push('无法使用特殊网络环境的人')
+  if (top.cn!.valueText.includes('不可用')) limits.push('在国内直接使用的人')
+  const dates = [top.cn, top.com, top.free ?? top.price].map((r) => r?.verifiedAt).filter(Boolean) as string[]
+  return {
+    topTitle: top.a.title,
+    topHref: top.a.href,
+    topSiteId: top.a.siteId ?? null,
+    reasons,
+    notFor: limits.length ? `不适合${limits.join('、')}` : '不适合人群暂无已核验限制证据，以官网条款为准',
+    runnersUp: qualified.slice(1, 3).map((q) => ({ title: q.a.title, href: q.a.href, siteId: q.a.siteId ?? null })),
+    basis: `排序依据：站内平替关系顺序中第一个双边核验合格者；与付费/联盟无关。留在${input.title}或选次选同样合理，按免费额度、国内可用与商用边界对照选择。`,
+    verifiedAt: dates.sort().at(-1)?.slice(0, 10) ?? null,
+  }
+}
+
+/**
+ * 平替跨页归因（战略轮次20）：决策卡平替链接是站内内链，真正的出站发生在
+ * 目标详情页主 CTA。点击内链时把 {目标 id, 来源面, 时刻} 写会话存储，
+ * 目标页主出站时消费一次。只记枚举与目标 id，不新增用户标识；过期或目标
+ * 不匹配回 null（按 detail_main 计），不把几天后的访问算到平替头上。
+ */
+export type AltAttributionSource = 'detail_alt_answer' | 'detail_alt_list'
+export interface AltAttribution {
+  targetSiteId: string
+  source: AltAttributionSource
+  at: number
+}
+export const ALT_ATTRIBUTION_KEY = 'navhub:alt-attribution'
+export const ALT_ATTRIBUTION_TTL_MS = 30 * 60 * 1000
+
+export function parseAltAttribution(raw: string | null): AltAttribution | null {
+  if (!raw) return null
+  try {
+    const v = JSON.parse(raw) as Partial<AltAttribution>
+    if (
+      typeof v.targetSiteId === 'string' && v.targetSiteId &&
+      (v.source === 'detail_alt_answer' || v.source === 'detail_alt_list') &&
+      typeof v.at === 'number' && Number.isFinite(v.at)
+    ) return { targetSiteId: v.targetSiteId, source: v.source, at: v.at }
+  } catch { /* 脏数据按无归因 */ }
+  return null
+}
+
+export function resolveAltAttribution(
+  attr: AltAttribution | null, siteId: string, now: number,
+): AltAttributionSource | null {
+  if (!attr || attr.targetSiteId !== siteId) return null
+  if (now - attr.at < 0 || now - attr.at > ALT_ATTRIBUTION_TTL_MS) return null
+  return attr.source
+}
+
+/** 消费一次跨页归因并返回来源面；无归因/过期/目标不匹配回 detail_main */
+export function consumeAltAttributionSource(siteId: string): AltAttributionSource | 'detail_main' {
+  const attr = parseAltAttribution(readSessionRaw(ALT_ATTRIBUTION_KEY))
+  if (attr) removeSessionRaw(ALT_ATTRIBUTION_KEY)
+  return resolveAltAttribution(attr, siteId, Date.now()) ?? 'detail_main'
 }

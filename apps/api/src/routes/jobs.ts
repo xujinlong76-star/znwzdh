@@ -206,14 +206,17 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
         return badRequest(reply, "破坏性任务需要在请求体里显式 confirm: true");
       }
 
-      const id = await ctx.repo.enqueueJob(parsed.data.kind, payload.payload);
-      await ctx.repo.audit({
-        ip: req.ip,
-        actor: req.auth.actor,
-        actorKind: req.auth.kind,
-        action: requiredScope === "admin" ? "job.enqueue_destructive" : "job.enqueue",
-        target: id,
-        diff: { kind: parsed.data.kind, requiredScope },
+      const id = await ctx.repo.withTransaction(async () => {
+        const createdId = await ctx.repo.enqueueJob(parsed.data.kind, payload.payload);
+        await ctx.repo.auditStrict({
+          ip: req.ip,
+          actor: req.auth.actor,
+          actorKind: req.auth.kind,
+          action: requiredScope === "admin" ? "job.enqueue_destructive" : "job.enqueue",
+          target: createdId,
+          diff: { kind: parsed.data.kind, requiredScope },
+        });
+        return createdId;
       });
 
       return created(reply, { id, kind: parsed.data.kind });
@@ -354,7 +357,17 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       return forbidden(reply, `任务 ${job.kind} 需要 ${requiredScope} 权限（当前令牌不足）`);
     }
 
-    const result = await ctx.repo.cancelJob(id);
+    const result = await ctx.repo.withTransaction(async () => {
+      const changed = await ctx.repo.cancelJob(id);
+      if (changed) {
+        await ctx.repo.auditStrict({
+          ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind,
+          action: "job.cancel", target: id,
+          diff: { kind: job.kind, requiredScope, result: changed },
+        });
+      }
+      return changed;
+    });
 
     /**
      * 终态任务：如实回「没做任何事」，不要回 200 + 一个看起来成功的消息。
@@ -395,15 +408,6 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       timestamp: Date.now(),
     });
 
-    await ctx.repo.audit({
-      ip: req.ip,
-      actor: req.auth.actor,
-      actorKind: req.auth.kind,
-      action: "job.cancel",
-      target: id,
-      diff: { kind: job.kind, requiredScope, result, abortedLocally },
-    });
-
     return { ok: true, id, status: result, abortedLocally };
   });
 
@@ -432,25 +436,24 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
       return sendError(reply, 409, "JOB_NOT_RETRYABLE", `任务状态为 ${job.status}，仅失败或已取消的任务可重试`);
     }
 
-    const retried = await ctx.repo.retryJob(id);
-    jobEventBus.emitJobUpdate({
-      jobId: id,
-      kind: job.kind,
-      status: "pending",
-      attempts: 0,
-      timestamp: Date.now(),
+    const outcome = await ctx.repo.withTransaction(async () => {
+      const result = await ctx.repo.retryJobWithResult(id);
+      if (result.retried) {
+        await ctx.repo.auditStrict({
+          ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind,
+          action: "job.retry", target: id, diff: { kind: job.kind, requiredScope },
+        });
+      }
+      return result;
     });
-
-    await ctx.repo.audit({
-      ip: req.ip,
-      actor: req.auth.actor,
-      actorKind: req.auth.kind,
-      action: "job.retry",
-      target: id,
-      diff: { kind: job.kind, requiredScope },
-    });
-
-    return { ok: true, job: retried };
+    if (!outcome.retried) {
+      const status = outcome.job?.status ?? "missing";
+      return sendError(reply, status === "missing" ? 404 : 409,
+        status === "missing" ? "JOB_NOT_FOUND" : "JOB_NOT_RETRYABLE",
+        status === "missing" ? "任务不存在" : `任务状态已变为 ${status}，本次重试未执行`);
+    }
+    jobEventBus.emitJobUpdate({ jobId: id, kind: job.kind, status: "pending", attempts: 0, timestamp: Date.now() });
+    return { ok: true, job: outcome.job };
   });
 
   /**
@@ -464,15 +467,14 @@ export const jobRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
     }
 
     const { olderThanDays, statuses } = parsed.data;
-    const result = await ctx.repo.pruneJobs(olderThanDays, statuses);
-
-    await ctx.repo.audit({
-      ip: req.ip,
-      actor: req.auth.actor,
-      actorKind: req.auth.kind,
-      action: "job.prune",
-      target: "jobs",
-      diff: { olderThanDays, statuses, ...result },
+    const result = await ctx.repo.withTransaction(async () => {
+      const pruned = await ctx.repo.pruneJobs(olderThanDays, statuses);
+      await ctx.repo.auditStrict({
+        ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind,
+        action: "job.prune", target: "jobs",
+        diff: { olderThanDays, statuses, ...pruned },
+      });
+      return pruned;
     });
 
     return { ok: true, pruned: result.pruned, olderThanDays };

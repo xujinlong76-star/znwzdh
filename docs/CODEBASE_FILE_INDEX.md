@@ -5138,7 +5138,7 @@
 | `packages/core/test/probe-cache.test.ts` | 204 |
 | `packages/core/test/probe-contract.test.ts` | 70 |
 | `packages/core/test/probe-metrics.test.ts` | 161 |
-| `packages/core/test/probe-policy.test.ts` | 240 |
+| `packages/core/test/probe-policy.test.ts` | 258 |
 | `packages/core/test/query-correction.test.ts` | 202 |
 | `packages/core/test/query-intent.test.ts` | 140 |
 | `packages/core/test/quicklink.test.ts` | 63 |

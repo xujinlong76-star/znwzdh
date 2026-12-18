@@ -330,7 +330,8 @@ export function classifyProbeError(err: unknown, ctx: ProbeErrorContext): ProbeO
   }
 
   // 其余（连接被重置、socket hang up、底层 fetch failed）可能只是网络抖动或对端限速。
-  // 原始文本含内部地址，只进服务端日志。
+  // 原始文本含内部地址，只进服务端日志。url/err 均可含用户可控换行，进日志前
+  // 必须压成单行，否则可伪造整行日志（CodeQL js/log-injection #259）。
   if (ctx.url) {
     // url / 原始错误都可能含 CRLF：净化换行，防伪造日志行（CodeQL log-injection）
     console.warn(

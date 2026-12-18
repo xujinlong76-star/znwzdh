@@ -1620,7 +1620,7 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         /**
          * 对外只给分类化文案。旧实现把 err.message 原样拼进 overview，
          * 而上游错误常含请求 URL、模型名、配额端点 —— 属于不该出现在前端的信息。
-         * 原始文本写服务端日志，便于排障时对照。
+         * 原始文本写服务端日志（slug/err 压单行防伪造日志行，CodeQL #251）。
          */
         const errKind = isQuotaErr
           ? "上游配额/频控"

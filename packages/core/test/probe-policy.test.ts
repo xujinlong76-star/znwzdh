@@ -8,7 +8,7 @@
  *
  * 全部不触网：policy 是纯函数。
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   BOT_BLOCKED_STATUSES,
   CONFIRMED_GONE_STATUSES,
@@ -82,6 +82,24 @@ describe("异常口径：慢 ≠ 死", () => {
     const o = classifyProbeError(new Error("fetch failed"), { elapsedMs: 120, timeoutMs: TIMEOUT });
     expect(o.kind).toBe("unverified");
     expect(o.reason).toContain("连接中断");
+  });
+
+  it("未能判定日志压成单行：url/err 里的换行不能伪造日志行（CodeQL #259）", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const o = classifyProbeError(new Error("fetch failed\n[probe-policy] 伪造行"), {
+        elapsedMs: 120,
+        timeoutMs: TIMEOUT,
+        url: "https://example.com/\r\n伪造行",
+      });
+      expect(o.kind).toBe("unverified");
+      expect(warn).toHaveBeenCalledTimes(1);
+      const line = String(warn.mock.calls[0]?.[0] ?? "");
+      expect(line).not.toMatch(/[\r\n]/);
+      expect(line).toContain("url=https://example.com/ 伪造行");
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("域名不解析、端口拒绝、证书无效、跳转成环、SSRF 拒绝才是死", () => {

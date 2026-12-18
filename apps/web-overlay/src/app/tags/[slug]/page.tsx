@@ -215,6 +215,15 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
             { label: name, path: `/tags/${encodeURIComponent(canonicalSlug)}` },
           ]}
         />
+        {origin && indexable && sites.length > 0 ? (
+          <JsonLd
+            data={itemListLd(
+              origin,
+              sites.map((site) => ({ id: site.id, title: site.title })),
+              `「${name}」相关站点`,
+            )}
+          />
+        ) : null}
         <TagResultsBoard
           slug={canonicalSlug}
           initialSites={sites}

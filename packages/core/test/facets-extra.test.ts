@@ -35,6 +35,8 @@ describe("getFacetDefinition", () => {
       "form",
       "language",
       "scene",
+      "feature",
+      "access",
     ]);
     expect(CONTROLLED_FACETS.find((f) => f.key === "pricing")!.multiselect).toBe(false);
     expect(CONTROLLED_FACETS.find((f) => f.key === "platform")!.multiselect).toBe(true);
@@ -127,5 +129,39 @@ describe("分面推导（A15 强信号）", () => {
     expect(deriveSceneFacet("learning-growth")).toEqual([]);
     expect(deriveSceneFacet("constructor")).toEqual([]);
     expect(deriveSceneFacet(null)).toEqual([]);
+  });
+});
+
+/**
+ * facet 契约冻结（William 2026-12-18 拍板）：feature / access 两键进 BuiltinFacetKey
+ * 与 CONTROLLED_FACETS，5 条英文 label 补中文名。仅契约定义，不含 migration/前端。
+ */
+describe("契约冻结：feature / access 两维分面", () => {
+  it("feature / access 可通过 getFacetDefinition 查到，label 为中文", () => {
+    const feature = getFacetDefinition("feature");
+    const access = getFacetDefinition("access");
+    expect(feature?.key).toBe("feature");
+    expect(feature?.label).toBe("常见特性");
+    expect(feature?.labelEn).toBeTruthy();
+    expect(feature?.description).toBeTruthy();
+    expect(access?.key).toBe("access");
+    expect(access?.label).toBe("网络可达");
+    expect(access?.labelEn).toBeTruthy();
+    expect(access?.description).toBeTruthy();
+  });
+
+  it("feature.no_login / access.cn_direct / access.proxy_required 三值中文 label 正确", () => {
+    expect(getFacetOptionLabel("feature", "no_login")).toBe("免注册");
+    expect(getFacetOptionLabel("access", "cn_direct")).toBe("国内直连");
+    expect(getFacetOptionLabel("access", "proxy_required")).toBe("需代理");
+  });
+
+  it("两维 option 的 labelEn / description 齐全（按现有风格）", () => {
+    const feature = getFacetDefinition("feature")!;
+    const access = getFacetDefinition("access")!;
+    for (const opt of [...feature.options, ...access.options]) {
+      expect(opt.labelEn, opt.value + " 缺 labelEn").toBeTruthy();
+      expect(opt.description, opt.value + " 缺 description").toBeTruthy();
+    }
   });
 });

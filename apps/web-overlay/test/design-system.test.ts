@@ -135,6 +135,14 @@ describe("动效 token", () => {
     expect(s).toContain("animation-duration: 0.01ms !important");
   });
 
+  it("全站图片直角：globals.css 有 img 全局 border-radius 0 覆盖", () => {
+    // William 2026-12-09 定则：全站图片一律直角。首页实测 26/32 img 带
+    // rounded 类且无全局覆盖（2026-12-16 深测），故锁一条未分层全局规则，
+    // 压过工具类的圆角；删掉这条规则本用例必须红。
+    const s = overlayFile("src/styles/globals.css");
+    expect(s).toMatch(/(^|\n)img\s*\{\s*border-radius:\s*0\s*!important;\s*\}/);
+  });
+
   it("layout 中 reduced-motion.css 排在 globals.css 之后加载", () => {
     const s = overlayFile("src/app/layout.tsx");
     const globals = s.indexOf("styles/globals.css");

@@ -144,6 +144,10 @@ export function CollectionBoard({
             <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
               由站长人工策划的主题合集：{loading ? '…' : `${visibleCols.length} 个专题`}，每个专题都给出挑选理由与上手顺序，持续更新。
             </p>
+            <nav aria-label="工具发现入口" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <Link href="/scenes" className="text-primary underline-offset-4 hover:underline">场景工作流找工具</Link>
+              <Link href="/similar" className="text-primary underline-offset-4 hover:underline">找平替工具</Link>
+            </nav>
           </div>
           <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-500/25 bg-violet-500/5 text-xs text-violet-700 dark:text-violet-400">

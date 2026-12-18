@@ -508,7 +508,19 @@ export async function CategoryBoard({
                 ·
               </span>
               <Link href={MARKETPLACE_CATEGORIES_PATH} className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
-                插件市场
+                插件分类
+              </Link>
+              <span className="text-border" aria-hidden>
+                ·
+              </span>
+              <Link href="/scenes" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
+                场景工作流
+              </Link>
+              <span className="text-border" aria-hidden>
+                ·
+              </span>
+              <Link href="/similar" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
+                平替与相似工具
               </Link>
             </nav>
           </header>

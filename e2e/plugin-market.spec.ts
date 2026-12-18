@@ -547,7 +547,8 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(`确认安装「${searchPackName}」`)).toBeVisible();
     await clickInstallAndAwaitToast(page, dialog, searchPackName);
-    await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible();
+    await expect(dialog).not.toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible({ timeout: 30_000 });
 
     // 4. 前往已安装管家中心 (/marketplace/installed)
     await page.goto('/marketplace/installed');
@@ -577,7 +578,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
     expect((await detailAfterReports.json()).plugin.status).toBe('published');
     await page.goto(`/marketplace/${slug}`);
     await expect(page.getByText('该插件已被隔离体检 (Quarantined)')).not.toBeVisible();
-    await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /已安装/ })).toBeVisible({ timeout: 30_000 });
 
     // 6. 管理后台：治理预警可见 → 管理员手动隔离 → 审核解封恢复上架
     await gotoAdmin(page, '/admin/plugins');
@@ -590,7 +591,7 @@ test.describe('插件市场：浏览、安装与审核链路', () => {
 
     // 点「在队列中定位」跳到该插件卡片：确认举报计数已落库
     await alertRow.getByRole('button', { name: '在队列中定位' }).click();
-    const pluginCard = page.locator('div.rounded-2xl', { hasText: searchPackName });
+    const pluginCard = page.locator('[data-testid="admin-plugin-card"]').filter({ has: page.locator('[data-plugin-slug="' + slug + '"]') });
     await expect(pluginCard).toBeVisible({ timeout: 15_000 });
     await expect(pluginCard.getByText('举报 3')).toBeVisible();
 

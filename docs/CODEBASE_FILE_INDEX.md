@@ -359,7 +359,7 @@
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
 | `apps/api/test/ai-chat-coverage.test.ts` | 112 |
 | `apps/api/test/ai-chat.test.ts` | 216 |
-| `apps/api/test/ai-config-api.test.ts` | 648 |
+| `apps/api/test/ai-config-api.test.ts` | 675 |
 | `apps/api/test/ai-config.test.ts` | 259 |
 | `apps/api/test/ai-find-coverage.test.ts` | 152 |
 | `apps/api/test/ai-find-term-affinity.test.ts` | 95 |
@@ -639,7 +639,7 @@
 | `apps/api/test/scene-generate.test.ts` | 75 |
 | `apps/api/test/scene-meta.test.ts` | 70 |
 | `apps/api/test/scene-store.test.ts` | 78 |
-| `apps/api/test/scene-submissions.test.ts` | 110 |
+| `apps/api/test/scene-submissions.test.ts` | 220 |
 | `apps/api/test/scene-summary-cache.test.ts` | 106 |
 | `apps/api/test/scenes-make-drama.test.ts` | 437 |
 | `apps/api/test/scenes-resolve-cache.test.ts` | 174 |

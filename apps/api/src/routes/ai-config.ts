@@ -89,7 +89,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
     try {
-      const config = await saveSystemLlmConfig(ctx, body.data, req.auth.actor, req.ip);
+      const config = await saveSystemLlmConfig(ctx, body.data, req.auth.actor, req.ip, req.auth.kind);
       return { config };
     } catch (err) {
       return replyLlmError(reply, err);
@@ -97,7 +97,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   });
 
   app.post("/api/admin/ai/config/reset", { config: { scope: "admin" } }, async (req) => {
-    const config = await resetSystemLlmConfig(ctx, req.auth.actor, req.ip);
+    const config = await resetSystemLlmConfig(ctx, req.auth.actor, req.ip, req.auth.kind);
     return { config };
   });
 
@@ -122,7 +122,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
       try {
-        const config = await rotateSystemLlmKey(ctx, body.data, req.auth.actor, req.ip);
+        const config = await rotateSystemLlmKey(ctx, body.data, req.auth.actor, req.ip, req.auth.kind);
         return { config };
       } catch (err) {
         return replyLlmError(reply, err);
@@ -343,13 +343,9 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       });
     }
     const items = [...normalized.values()];
-    const saved = await ctx.repo.replaceLlmModelPrices(items);
-    await ctx.repo.audit({
+    await ctx.repo.replaceLlmModelPrices(items, {
       actor: req.auth.actor,
-      action: "ai.prices.update",
-      target: "llm_model_prices",
-      // 审计只记规模与模型名，价格本身不是敏感信息但全量快照会快速膨胀
-      diff: { count: saved, models: items.slice(0, 50).map((i) => i.model) },
+      actorKind: req.auth.kind,
       ip: req.ip,
     });
     return { prices: await ctx.repo.listLlmModelPrices() };

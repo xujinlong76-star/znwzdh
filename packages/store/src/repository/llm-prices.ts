@@ -60,6 +60,7 @@ export async function getLlmModelPrice(repo: Repository, model: string): Promise
 export async function replaceLlmModelPrices(
   repo: Repository,
   items: Array<{ model: string; promptPer1kRmb: number; completionPer1kRmb: number }>,
+  audit?: { actor: string; actorKind: string; ip?: string },
 ): Promise<number> {
   const byModel = new Map<string, { promptPer1kRmb: number; completionPer1kRmb: number }>();
   for (const item of items) {
@@ -75,31 +76,29 @@ export async function replaceLlmModelPrices(
   }
 
   const models = [...byModel.keys()];
-  if (models.length === 0) {
-    await repo.run("DELETE FROM llm_model_prices");
-    return 0;
-  }
-
-  // 存量清扫：删掉不在新清单里的模型。NOT IN 在这里是安全的，P10 的
-  // NULL 顾虑不成立：model 是主键（永不为 NULL），keep 清单是内存里刚洗过
-  // 的非空字符串（同样永不为 NULL），两侧都不可能出现 NULL。
-  // 不要改成 `FROM (VALUES ...) AS keep` 的 NOT EXISTS 派生表：该写法在
-  // W4 验证的 SQLite 上报 `near "(": syntax error`（即使字面量也一样），
-  // 会让 PUT /api/admin/ai/prices 直接 500、单价永远存不进去。
-  // 清扫 + 写入必须在同一事务里：中途任何一条 INSERT 失败都不能让价目簿停在
-  // 「旧价已删、新价只写了一半」的状态（PUT /api/admin/ai/prices 会按残缺价目计费）。
+  // 清扫、写入和审计必须在同一事务；空清单表示明确清空全部模型价格。
   await repo.withTransaction(async () => {
-    const placeholders = models.map(() => "?").join(",");
-    await repo.run(`DELETE FROM llm_model_prices WHERE model NOT IN (${placeholders})`, models);
-
-    const now = Date.now();
-    for (const [model, price] of byModel) {
-      await repo.run(
-        "INSERT INTO llm_model_prices (model, prompt_per_1k_rmb, completion_per_1k_rmb, updated_at) VALUES (?,?,?,?) " +
-          "ON CONFLICT(model) DO UPDATE SET prompt_per_1k_rmb = EXCLUDED.prompt_per_1k_rmb, " +
-          "completion_per_1k_rmb = EXCLUDED.completion_per_1k_rmb, updated_at = EXCLUDED.updated_at",
-        [model, price.promptPer1kRmb, price.completionPer1kRmb, now],
-      );
+    if (models.length === 0) {
+      await repo.run("DELETE FROM llm_model_prices");
+    } else {
+      // model 是主键且 models 已去空、去重，NOT IN 不存在 NULL 语义歧义。
+      const placeholders = models.map(() => "?").join(",");
+      await repo.run(`DELETE FROM llm_model_prices WHERE model NOT IN (${placeholders})`, models);
+      const now = Date.now();
+      for (const [model, price] of byModel) {
+        await repo.run(
+          "INSERT INTO llm_model_prices (model, prompt_per_1k_rmb, completion_per_1k_rmb, updated_at) VALUES (?,?,?,?) " +
+            "ON CONFLICT(model) DO UPDATE SET prompt_per_1k_rmb = EXCLUDED.prompt_per_1k_rmb, " +
+            "completion_per_1k_rmb = EXCLUDED.completion_per_1k_rmb, updated_at = EXCLUDED.updated_at",
+          [model, price.promptPer1kRmb, price.completionPer1kRmb, now],
+        );
+      }
+    }
+    if (audit) {
+      await repo.auditStrict({
+        actor: audit.actor, actorKind: audit.actorKind, action: "ai.prices.update",
+        target: "llm_model_prices", diff: { count: byModel.size, models: models.slice(0, 50) }, ip: audit.ip,
+      });
     }
   });
   return byModel.size;

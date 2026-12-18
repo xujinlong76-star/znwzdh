@@ -398,8 +398,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!deduplicated) {
         void ctx.repo
           .audit({
-            actor: req.auth.actor || "admin",
-            actorKind: "admin",
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
             action: "plugin.seed_sync_queued",
             target: "catalog",
             diff: { jobId: id },
@@ -462,7 +462,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 隐藏/恢复评价（管理台）；隐藏后立即退出公开列表与评分统计 */
   app.patch(
     "/api/admin/plugin-reviews/:id",
-    { config: { scope: "write" } },
+    { config: { scope: "admin" } },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
       const body = (req.body ?? {}) as { action?: string; note?: string };
@@ -474,11 +474,17 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
           id,
           body.action,
           typeof body.note === "string" ? body.note : null,
-          { actor: req.auth.actor || "admin", actorKind: "admin", ip: req.ip },
+          { actor: req.auth.actor, actorKind: req.auth.kind, ip: req.ip },
         );
         return { ok: true, review };
       } catch (err) {
-        return notFound(reply, err instanceof Error ? err.message : "评价不存在");
+        if (err instanceof Error && err.message.includes("状态已变化")) {
+          reply.code(409);
+          return { error: "REVIEW_STATE_CONFLICT", message: err.message };
+        }
+        if (err instanceof Error && err.message === "评价不存在") return notFound(reply, err.message);
+        reply.code(500);
+        return { error: "REVIEW_MODERATION_FAILED", message: "审核操作未完成，状态与审计记录均未提交" };
       }
     }
   );
@@ -486,7 +492,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 编辑精选开关（管理台） */
   app.patch(
     "/api/plugins/:slug/featured",
-    { config: { scope: "write" } },
+    { config: { scope: "admin" } },
     async (req, reply) => {
       const slug = safeDecodeParam((req.params as { slug: string }).slug);
       const body = (req.body ?? {}) as { featured?: unknown; rank?: unknown };
@@ -494,13 +500,15 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rank = typeof body.rank === "number" && Number.isFinite(body.rank) ? body.rank : 0;
       try {
         const plugin = await ctx.repo.setPluginFeatured(slug, body.featured, rank, {
-          actor: req.auth.actor || "admin",
-          actorKind: "admin",
+          actor: req.auth.actor,
+          actorKind: req.auth.kind,
           ip: req.ip,
         });
         return { ok: true, plugin: publicPlugin(plugin) };
       } catch (err) {
-        return notFound(reply, err instanceof Error ? err.message : "插件不存在");
+        if (err instanceof Error && err.message.startsWith("插件不存在")) return notFound(reply, err.message);
+        reply.code(500);
+        return { error: "PLUGIN_FEATURED_UPDATE_FAILED", message: "精选状态更新失败，状态与审计记录均未提交" };
       }
     }
   );

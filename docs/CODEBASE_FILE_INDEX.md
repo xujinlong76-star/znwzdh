@@ -243,7 +243,7 @@
 | `apps/api/src/routes/compare-snapshots.ts` | 283 |
 | `apps/api/src/routes/compare.ts` | 112 |
 | `apps/api/src/routes/copilot.ts` | 876 |
-| `apps/api/src/routes/crawl-operations.ts` | 1027 |
+| `apps/api/src/routes/crawl-operations.ts` | 1013 |
 | `apps/api/src/routes/crawl-overview.ts` | 128 |
 | `apps/api/src/routes/crawl-sources.ts` | 127 |
 | `apps/api/src/routes/crdt.ts` | 242 |
@@ -1824,7 +1824,7 @@
 | `apps/web-overlay/src/app/admin/plugin-health/jobs/[id]/page.tsx` | 273 |
 | `apps/web-overlay/src/app/admin/plugin-health/jobs/page.tsx` | 255 |
 | `apps/web-overlay/src/app/admin/plugin-health/page.tsx` | 128 |
-| `apps/web-overlay/src/app/admin/plugins/page.tsx` | 1916 |
+| `apps/web-overlay/src/app/admin/plugins/page.tsx` | 1914 |
 | `apps/web-overlay/src/app/admin/resources/download/page.tsx` | 120 |
 | `apps/web-overlay/src/app/admin/resources/page.tsx` | 1030 |
 | `apps/web-overlay/src/app/admin/site-reports/page.tsx` | 286 |

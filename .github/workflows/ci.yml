@@ -1430,6 +1430,9 @@ jobs:
       - name: 依赖边界（vendored 底座 / 分层单向）
         id: boundaries
         run: node scripts/check-import-boundaries.mjs
+      - name: core 镜像同源与未登记副本检测
+        id: core-mirrors
+        run: node scripts/check-core-mirrors.mjs
       - name: 文档数字一致性
         id: docs-metrics
         if: always()

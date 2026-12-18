@@ -22,6 +22,7 @@ import {
   saveCrawlAiModerationPolicy,
   CrawlModerationPolicyInputSchema,
 } from "../crawl-moderation-policy.ts";
+import { enqueueCrawlModerationJob } from "../crawl-moderation-enqueue.ts";
 import { sendError } from "../error-envelope.ts";
 import { buildCrawlObservability, loadCrawlObservabilityRows, summarizeAiModeration } from "./crawl-overview.ts";
 

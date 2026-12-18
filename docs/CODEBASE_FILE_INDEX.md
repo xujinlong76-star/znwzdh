@@ -550,7 +550,7 @@
 | `apps/api/test/llm-retry-backoff.test.ts` | 386 |
 | `apps/api/test/llm-stream-fastjudge.test.ts` | 259 |
 | `apps/api/test/llm-test-no-key-fallback.test.ts` | 61 |
-| `apps/api/test/llm-timeout-explicit.test.ts` | 280 |
+| `apps/api/test/llm-timeout-explicit.test.ts` | 283 |
 | `apps/api/test/llm-usage.test.ts` | 300 |
 | `apps/api/test/login-lock-ip.test.ts` | 64 |
 | `apps/api/test/mcp-audit-reconciliation.test.ts` | 135 |

@@ -262,7 +262,7 @@
 | `apps/api/src/routes/identity.ts` | 122 |
 | `apps/api/src/routes/import-health.ts` | 310 |
 | `apps/api/src/routes/import-privacy-gate.ts` | 92 |
-| `apps/api/src/routes/jobs.ts` | 628 |
+| `apps/api/src/routes/jobs.ts` | 630 |
 | `apps/api/src/routes/link-health.ts` | 131 |
 | `apps/api/src/routes/me-scenes.ts` | 83 |
 | `apps/api/src/routes/me.ts` | 2103 |
@@ -534,7 +534,7 @@
 | `apps/api/test/job-health-budget.test.ts` | 166 |
 | `apps/api/test/job-payload-schema.test.ts` | 89 |
 | `apps/api/test/job-runner-shutdown.test.ts` | 74 |
-| `apps/api/test/job-tiers.test.ts` | 364 |
+| `apps/api/test/job-tiers.test.ts` | 397 |
 | `apps/api/test/jobs-cron-timer.test.ts` | 120 |
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |
@@ -4870,7 +4870,7 @@
 | `packages/store/src/repository/hotlist.ts` | 163 |
 | `packages/store/src/repository/identity.ts` | 957 |
 | `packages/store/src/repository/io.ts` | 113 |
-| `packages/store/src/repository/jobs.ts` | 906 |
+| `packages/store/src/repository/jobs.ts` | 913 |
 | `packages/store/src/repository/llm-config.ts` | 69 |
 | `packages/store/src/repository/llm-prices.ts` | 105 |
 | `packages/store/src/repository/llm-quota.ts` | 320 |

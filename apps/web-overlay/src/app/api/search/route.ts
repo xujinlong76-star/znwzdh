@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { sanitizeForwardedFor, upstreamTimeoutMs } from '@/lib/hub-proxy';
 import { buildPinnedHubUrl, guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard';
 import { searchResponseCache } from '@/lib/search-response-cache';
@@ -21,9 +22,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
   const baseUrl =
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-    'http://127.0.0.1:8787';
+    hubBaseUrl();
 
   // 超时口径与 /api/hub 代理一致（默认 30 秒）：此前写死 10 秒，中枢搜索
   // 冷启动/语义检索超过 10 秒即被掐断，2026-12-10 58q8.com 实测 13–18 秒

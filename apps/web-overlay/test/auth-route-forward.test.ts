@@ -11,9 +11,10 @@
  *   ③ 逐跳头必须剥掉（`host`/`content-length`/`accept-encoding` 等），
  *      否则 undici 会因长度不符而挂起或 400。
  *   ④ 上游不可达返回 **503** 而不是 500——这是依赖不可用，不是本服务的 bug。
- *   ⑤ 旧 next-auth 会话端点 `GET /api/auth/session` 必须映射到 better-auth 的
- *      `/api/auth/get-session`，并把 `{ session, user }` 还原成 `{ user, expires }`；
- *      直接原样转发会让浏览器拿到 404，客户端据此保留陈旧身份（→ 401 连环）。
+ *   ⑤ 会话端点 `GET /api/auth/session` 必须与服务端同源走
+ *      `/api/auth-nh/session`（2026-12-18：get-session 不带 provider 致
+ *      客户端/服务端 canonical 身份分裂），还原成 `{ user, expires }`，
+ *      未登录 401 转 200 + null。
  *
  * 这个文件是 M3 变异自检的落地凭据：把透传逻辑改坏（例如 `rawCookies = []`），
  * 下面「多条 Set-Cookie」用例必须变红。没有它，转发层等于没有测试。
@@ -178,25 +179,25 @@ describe("④ 上游不可达 → 503（依赖不可用，不是本服务 bug）
   })
 })
 
-describe("⑤ next-auth /session → better-auth /get-session（P2 遗留兼容）", () => {
-  it("GET /api/auth/session 打到上游 /api/auth/get-session，不再原样转发", async () => {
-    mocks.fetch.mockResolvedValue(upstream(200, "null", { "content-type": "application/json" }))
+describe("⑤ /session 与服务端同源走 auth-nh/session（2026-12-18）", () => {
+  it("GET /api/auth/session 打到上游 /api/auth-nh/session，不再原样转发", async () => {
+    mocks.fetch.mockResolvedValue(upstream(401, "{\"error\":\"未授权\"}", { "content-type": "application/json" }))
     await GET(makeRequest({}), ctx(["session"]))
     const url = String(mocks.fetch.mock.calls[0][0])
-    expect(url).toContain("/api/auth/get-session")
+    expect(url).toContain("/api/auth-nh/session")
     expect(url).not.toContain("/api/auth/session")
   })
 
   it("查询串跟着映射走（禁 cookie 缓存等参数不能丢）", async () => {
-    mocks.fetch.mockResolvedValue(upstream(200, "null", { "content-type": "application/json" }))
+    mocks.fetch.mockResolvedValue(upstream(401, "{}", { "content-type": "application/json" }))
     await GET(makeRequest({ search: "?disableCookieCache=true" }), ctx(["session"]))
     const url = String(mocks.fetch.mock.calls[0][0])
-    expect(url).toContain("/api/auth/get-session")
+    expect(url).toContain("/api/auth-nh/session")
     expect(url).toContain("disableCookieCache=true")
   })
 
-  it("未登录 → 200 + 字面量 null（不是 404：客户端把非 2xx 当故障并保留陈旧身份）", async () => {
-    mocks.fetch.mockResolvedValue(upstream(200, "null", { "content-type": "application/json" }))
+  it("未登录 → 200 + 字面量 null（auth-nh 401 转 null：客户端把非 2xx 当故障并保留陈旧身份）", async () => {
+    mocks.fetch.mockResolvedValue(upstream(401, "{\"error\":\"未授权\"}", { "content-type": "application/json" }))
     const res = await GET(makeRequest({}), ctx(["session"]))
     expect(res.status).toBe(200)
     expect(await res.text()).toBe("null")
@@ -204,24 +205,22 @@ describe("⑤ next-auth /session → better-auth /get-session（P2 遗留兼容�
 
   it("已登录 → 还原成 next-auth 的 { user, expires }，且只带白名单字段", async () => {
     const payload = JSON.stringify({
-      session: { expiresAt: "2026-12-10T00:00:00.000Z", token: "t", sid: "s", issuedAt: 1 },
-      user: {
-        id: "u-1",
-        name: "张三",
-        email: "a@b.co",
-        image: "https://example.com/a.png",
-        passwordVersion: 3,
-        createdAt: "2026-12-01T00:00:00.000Z",
-      },
+      userId: "u-1",
+      name: "张三",
+      email: "a@b.co",
+      provider: "credential",
+      sid: "s",
+      issuedAt: 1,
+      passwordVersion: 3,
     })
     mocks.fetch.mockResolvedValue(upstream(200, payload, { "content-type": "application/json" }))
     const res = await GET(makeRequest({}), ctx(["session"]))
     expect(res.status).toBe(200)
     const body = (await res.json()) as { user: Record<string, unknown>; expires: string }
-    expect(body.user).toEqual({ id: "u-1", name: "张三", email: "a@b.co", image: "https://example.com/a.png" })
+    expect(body.user).toEqual({ id: "u-1", name: "张三", email: "a@b.co", provider: "credential" })
     // 治理列不得漏给浏览器
     expect(body.user.passwordVersion).toBeUndefined()
-    expect(body.expires).toBe("2026-12-10T00:00:00.000Z")
+    expect(body.expires).toBeNull()
     // 改写正文后 content-length 必须由框架重算
     expect(res.headers.get("content-length")).toBeNull()
     expect(res.headers.get("content-type")).toContain("application/json")

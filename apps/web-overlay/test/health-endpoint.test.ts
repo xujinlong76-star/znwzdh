@@ -141,7 +141,8 @@ describe("/api/health：运行时与探针语义", () => {
     expect(body.hub.mode).toBe("lite");
     expect(body.hub.db).toBe(true);
     expect(body.hub.capabilities).toEqual({ semantic: false, fts: true, llm: true });
-    expect(body.hub.base).toBe("http://localhost:8787");
+    // 2026-12-18 上游地址统一解析（lib/hub-base-url）：缺省 127.0.0.1，避免 localhost 先解析 ::1
+    expect(body.hub.base).toBe("http://127.0.0.1:8787");
     expect(typeof body.node).toBe("string");
   });
 

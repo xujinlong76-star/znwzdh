@@ -145,4 +145,20 @@ describe("枢纽面包屑与合集详情元数据", () => {
     expect(src).toContain("if (!filtersReady || hasFilter) return");
     expect(src).not.toContain("skipFirstSide");
   });
+
+  it("/pub 与 /pub/compare 面包屑无重复 URL（中间级与末级同 canonical 已删）", () => {
+    // 2026-12-18：两页中间级与末级同为 canonical，BreadcrumbList 与可见
+    // DOM 同源重复，Google 可能整条丢弃；共享层 usableCrumbs/breadcrumbLd
+    // 无去重，靠调用点只给两级（首页 > 当前页）+ 本守卫防回归。
+    for (const rel of [
+      "src/app/pub/[slug]/page.tsx",
+      "src/app/pub/compare/[slug]/page.tsx",
+    ]) {
+      const src = overlayFile(rel);
+      const block = src.match(/<Breadcrumbs[\s\S]*?\/>/)?.[0] ?? "";
+      const paths = [...block.matchAll(/path: ([^,}]+)/g)].map((m) => m[1].trim());
+      expect(paths.length).toBeGreaterThan(1);
+      expect(new Set(paths).size).toBe(paths.length);
+    }
+  });
 });

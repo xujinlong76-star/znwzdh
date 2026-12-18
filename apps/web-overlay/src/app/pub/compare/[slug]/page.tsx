@@ -193,7 +193,6 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
           jsonLd={ok}
           items={[
             { label: '首页', path: '/' },
-            { label: '对照表分享', path: canonical },
             { label: '冻结对照表', path: canonical },
           ]}
         />

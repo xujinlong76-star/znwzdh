@@ -41,9 +41,14 @@ function isRealDateKey(value: string): boolean {
 export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
+  // sharedMaxAge：热榜对匿名请求是全体同一份（handler 不读身份），
+  // 允许 nginx/CDN 在 300s 内复用、过期后 SWR 600s 后台刷新，
+  // 不回源打小机（2026-12-18 不升配靠缓存降 TTFB）；带身份头/cookie
+  // 的请求由 onSend 自动降级 private。空缓存自愈入队仍在回源请求上
+  // 触发，共享缓存只会把 empty 响应多钉一个 s-maxage 窗口。
   app.get(
     "/api/hotlist",
-    { config: { scope: "public", cache: { maxAge: 300, etag: true } } },
+    { config: { scope: "public", cache: { maxAge: 300, sharedMaxAge: 300, staleWhileRevalidate: 600, etag: true } } },
     async () => {
       const [states, entries] = await Promise.all([
         ctx.repo.listHotlistSources(),
@@ -104,9 +109,11 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
    * 历史简报时间线（契约 SPEC-brief-history-contract-2026-12-02）。
    * 只读 daily_briefs 快照，不查 hotlist_entries、不重组 payload（历史=当天快照）。
    */
+  // 历史简报是落库快照、参数全在 URL 里分键、不读身份：与热榜同
+  // 口径共享缓存（此前无 cache 声明恒 no-store，每次翻页都回源）。
   app.get(
     "/api/brief/history",
-    { config: { scope: "public" } },
+    { config: { scope: "public", cache: { maxAge: 300, sharedMaxAge: 300, staleWhileRevalidate: 600, etag: true } } },
     async (req, reply) => {
       const query = (req.query ?? {}) as Record<string, string>;
       const rawLimit = Number(query.limit);
@@ -136,6 +143,8 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     },
   );
 
+  // 刻意不声明 cache/sharedMaxAge：watch 按身份现算、首访还会触发生成，
+  // 响应因人而异，绝不能进共享缓存（守卫见 response-cache-headers.test.ts）。
   app.get(
     "/api/brief/today",
     { config: { scope: "public" } },

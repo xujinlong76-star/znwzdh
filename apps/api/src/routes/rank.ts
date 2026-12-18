@@ -64,8 +64,12 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
 
   /* ------------------------ 推荐排序 ------------------------ */
 
-  /** 热度榜（trend_score 由 recompute_rank 任务重算） */
-  app.get("/api/rank/trending", { config: { cache: { maxAge: 60, etag: true } } }, async (req) => {
+  /**
+   * 热度榜（trend_score 由 recompute_rank 任务重算）。
+   * sharedMaxAge：榜单对匿名请求全体同一份（不读身份、参数在 URL 分键），
+   * 共享缓存 60s + SWR 300s；带身份头/cookie 由 onSend 降级 private。
+   */
+  app.get("/api/rank/trending", { config: { cache: { maxAge: 60, sharedMaxAge: 60, staleWhileRevalidate: 300, etag: true } } }, async (req) => {
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 20, maxLimit: 100 });
     return cachedRank(`trending:${limit}`, async () => {
@@ -89,8 +93,8 @@ export const rankRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     });
   });
 
-  /** 新品榜 */
-  app.get("/api/rank/new", { config: { cache: { maxAge: 60, etag: true } } }, async (req) => {
+  /** 新品榜（与热度榜同口径共享缓存：全体同一份、不读身份） */
+  app.get("/api/rank/new", { config: { cache: { maxAge: 60, sharedMaxAge: 60, staleWhileRevalidate: 300, etag: true } } }, async (req) => {
     const q = (req.query ?? {}) as Record<string, string>;
     const { limit } = parsePagination(q, { defaultLimit: 20, maxLimit: 100 });
     return cachedRank(`new:${limit}`, async () => {

@@ -191,6 +191,8 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     return { hotwords, ...(degraded ? { suggestionsDegraded: true } : {}) };
   });
 
+  // 刻意不加 sharedMaxAge：响应按身份个性化排序，且每次请求有
+  // recordEvent / 搜索历史写入副作用——进共享缓存既串人又吞记账。
   app.get("/api/search", { config: { rateLimit: { max: 600, timeWindow: "1 minute" }, cache: { maxAge: 20, etag: true, vary: SEARCH_VARY } } }, async (req, reply) => {
     const parsed = searchBody.safeParse(req.query ?? {});
     if (!parsed.success) return badRequest(reply, "参数无效", parsed.error.issues);

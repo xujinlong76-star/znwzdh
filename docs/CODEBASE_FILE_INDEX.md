@@ -274,7 +274,7 @@
 | `apps/api/src/routes/health-audit.ts` | 577 |
 | `apps/api/src/routes/health.ts` | 140 |
 | `apps/api/src/routes/history.ts` | 125 |
-| `apps/api/src/routes/hotlist.ts` | 206 |
+| `apps/api/src/routes/hotlist.ts` | 215 |
 | `apps/api/src/routes/identity.ts` | 122 |
 | `apps/api/src/routes/import-health.ts` | 310 |
 | `apps/api/src/routes/import-privacy-gate.ts` | 92 |

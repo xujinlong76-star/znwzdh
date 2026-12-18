@@ -83,6 +83,9 @@ describe("系统级：超时是否「有人真填过」", () => {
     const resolved = await resolveLlm(ctx);
     expect(resolved.provider.timeoutMs).toBe(25_000);
     expect(resolved.provider.timeoutMsExplicit).toBe(true);
+    const auditRows = await ctx.repo.raw("SELECT actor, actor_kind FROM audit_logs WHERE action = ? AND target = ? ORDER BY id DESC LIMIT 1", ["llm.config.set", SYSTEM_LLM_CONFIG_KEY]);
+    expect(auditRows[0]?.actor).toBe(ACTOR);
+    expect(auditRows[0]?.actor_kind).toBe("admin");
   });
 
   it("没填超时（值是兜出来的）⇒ 不是显式，回显必须点名思考态被放宽到 60s", async () => {

@@ -1617,6 +1617,11 @@ export async function listFacetsSummary(
   } else {
     wheres.push("s.enabled = TRUE");
   }
+  // 与默认 search/browse 同口径：statuses 缺省时 search.ts:1345/1683 用
+  // `status != 'archived'`（计入 active/broken/pending，只排除归档）。
+  // 分面计数若不过滤 archived，会出现「筛选项计数含归档站、检索却命中不到」的漂移。
+  // 加在 wheres 里，totalRows/coveredRows 共用 whereSql，三处口径自动一致。
+  wheres.push("s.status != 'archived'");
 
   if (filter.categoryId) {
     wheres.push("s.category_id = ?");

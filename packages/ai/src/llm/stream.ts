@@ -197,7 +197,7 @@ export async function* chatStream(provider: LlmProvider, opts: ChatOptions): Asy
         headers,
         body: JSON.stringify(body),
         signal: gate.signal,
-      }, provider.allowPrivateNetwork === true, fetchImpl, true);
+      }, provider.allowPrivateNetwork === true, fetchImpl, true, timeoutMs);
     };
 
     let includeUsage = !streamUsageUnsupported.has(key);

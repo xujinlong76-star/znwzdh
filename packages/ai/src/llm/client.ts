@@ -203,7 +203,7 @@ async function callOnce(
       headers,
       body: JSON.stringify(buildBody(provider, opts, useResponseFormat, false, includeThinking)),
       signal: gate.signal,
-    }, provider.allowPrivateNetwork === true, fetchImpl);
+    }, provider.allowPrivateNetwork === true, fetchImpl, false, timeoutMs);
 
     if (!res.ok) {
       const detail = await readErrorDetail(res);
@@ -364,7 +364,7 @@ async function generateImageSingle(opts: ImageGenerationOptions, key: string): P
         n: opts.n || 1,
       }),
       signal: gate.signal,
-    }, opts.allowPrivateNetwork === true, fetchImpl);
+    }, opts.allowPrivateNetwork === true, fetchImpl, false, timeoutMs);
 
     if (!res.ok) {
       const detail = await readErrorDetail(res);
@@ -462,7 +462,7 @@ async function createVideoTaskSingle(opts: VideoGenerationOptions, key: string):
         aspect_ratio: opts.aspectRatio || "16:9",
       }),
       signal: gate.signal,
-    }, opts.allowPrivateNetwork === true, fetchImpl);
+    }, opts.allowPrivateNetwork === true, fetchImpl, false, timeoutMs);
 
     if (res.status === 503) {
       const errText = await readResponseTextLimited(res, MAX_LLM_ERROR_RESPONSE_BYTES);
@@ -612,7 +612,7 @@ export async function pollVideoTask(opts: {
         "Authorization": `Bearer ${key}`,
       },
       signal: gate.signal,
-    }, opts.allowPrivateNetwork === true, fetchImpl);
+    }, opts.allowPrivateNetwork === true, fetchImpl, false, timeoutMs);
 
     if (!res.ok) {
       return { ok: false, status: "failed", message: `HTTP ${res.status}` };

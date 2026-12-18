@@ -83,12 +83,18 @@ function buildGroups(categories: HubCategory[], counts: Map<string, number>): Ca
  * 分类总览元数据：仅列收录站点达标的分类。
  */
 export async function generateMetadata(): Promise<Metadata> {
+  // 与页面同取数（'use cache' 同档共享）：分类/计数取不到或无达标分组时
+  // 页面只剩「暂时不可用」空壳，noindex,follow 不收录（与 /brief 同口径）。
+  const [categories, rawCounts] = await loadCategoryIndexData()
+  const counts = descendantSiteCounts(categories ?? [], rawCounts)
+  const hasGroups = Boolean(categories && counts && buildGroups(categories, counts).length > 0)
   const title = '分类总览'
   const description = `按分类浏览全部站点：一级分类分组、子分类可展开。仅列出收录站点不少于 ${MIN_SITES_FOR_CATEGORY_INDEX} 个的分类，避免薄内容空页。`
   return {
     title,
     description,
     alternates: { canonical: '/category' },
+    ...(!hasGroups ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: '/category', title, description })),
   }
 }

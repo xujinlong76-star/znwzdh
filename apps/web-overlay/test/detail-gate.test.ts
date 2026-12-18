@@ -55,6 +55,14 @@ describe("planDetailGate：路径分诊与语法闸", () => {
     });
   });
 
+  it("插件目录页：首屏放行、无效码拒绝、深分页走计数探测", () => {
+    expect(planDetailGate("/marketplace/categories")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/marketplace/categories/all/1")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/marketplace/categories/all/03")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/marketplace/categories/all/251")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/marketplace/categories/all/4")).toEqual({ kind: "marketplace-catalog", page: 4 });
+  });
+
   it("作者 key 格式非法直接 404", () => {
     expect(planDetailGate("/marketplace/author/bad-key!")).toEqual({ kind: "notfound" });
     expect(planDetailGate("/marketplace/author/abc12345")).toEqual({

@@ -404,4 +404,56 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
       ctx.config.llm.fetchImpl = originalFetch;
     }
   });
+
+  it("缺失默认字段会自愈；无效 payload 返回完整校验失败回执", async () => {
+    const originalFetch = ctx.config.llm.fetchImpl;
+    ctx.config.llm.fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({
+          model: "test-model",
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: JSON.stringify({
+                  rationale: "验证默认字段修补与清单校验失败分支",
+                  manifest: {
+                    manifestVersion: 1,
+                    kind: "site-pack",
+                    payload: { sites: [] },
+                  },
+                }),
+              },
+            },
+          ],
+          usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )) as typeof fetch;
+
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: URL_ENDPOINT,
+        headers: H_USER,
+        payload: { prompt: "生成一个缺少字段且站点为空的测试包", kind: "site-pack" },
+      });
+      expect(res.statusCode).toBe(400);
+      const data = res.json();
+      expect(data.success).toBe(false);
+      expect(data.manifest).toMatchObject({
+        manifestVersion: 1,
+        kind: "site-pack",
+        name: "AI 创意插件",
+        description: "由 AI 规划生成的山羊胡声明式插件",
+        version: "1.0.0",
+        author: "developer-test-01",
+        license: "MIT",
+        payload: { sites: [] },
+      });
+      expect(data.details).toBeDefined();
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
+  });
 });

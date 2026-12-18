@@ -9,12 +9,16 @@ import { DramaRetryButton } from "@/components/drama-retry-button";
 import type { DramaDataState } from "@/hooks/useDramaData";
 import {
   deriveUnifiedRankings,
+  dramaSnapshotAge,
+  filterRankingDramas,
   formatDramaMetricValue,
   groupSequels,
   sequelLinksFor,
   type DramaUnifiedResponse,
   type UnifiedDrama,
+  type UnifiedFormatFilter,
 } from "@/lib/drama-unified";
+import { localDateKey } from "@/lib/watchlist";
 
 /**
  * 真榜单区块（/drama 内，U-D1；2026-11-30 短剧重构 P2-4 切到统一 JSON）。
@@ -179,9 +183,16 @@ function RankingRow({
 export function DramaRankingsSection({
   unified,
   onSequelNavigate,
+  query = "",
+  genre = "",
+  format = "all",
 }: {
   unified: DramaDataState<DramaUnifiedResponse>;
   onSequelNavigate: (dramaId: string) => void;
+  /** 页顶搜索/题材/形态筛选：榜单与热门剧网格同口径过滤（P2 修复） */
+  query?: string;
+  genre?: string;
+  format?: UnifiedFormatFilter;
 }) {
   const { ready, entries } = useWatchlist();
   const [tab, setTab] = useState<RankingKind>("heat");
@@ -205,6 +216,9 @@ export function DramaRankingsSection({
         </div>
       ) : (
         <RankingsBody
+          query={query}
+          genre={genre}
+          format={format}
           data={unified.data}
           tab={tab}
           onTab={setTab}
@@ -225,8 +239,14 @@ function RankingsBody({
   watchingTitles,
   onSequelNavigate,
   onRetry,
+  query = "",
+  genre = "",
+  format = "all",
 }: {
   data: DramaUnifiedResponse;
+  query?: string;
+  genre?: string;
+  format?: UnifiedFormatFilter;
   tab: RankingKind;
   onTab: (kind: RankingKind) => void;
   watchingTitles: ReadonlySet<string>;
@@ -244,9 +264,21 @@ function RankingsBody({
       </div>
     );
   }
-  const list = rankings[tab];
+  const filtering = query.trim() !== "" || genre !== "" || format !== "all";
+  const filtered = {
+    heat: filterRankingDramas(rankings.heat, query, genre, format),
+    search: filterRankingDramas(rankings.search, query, genre, format),
+    favorites: filterRankingDramas(rankings.favorites, query, genre, format),
+  };
+  const list = filtered[tab];
+  const snapshotAge = dramaSnapshotAge(data.snapshotDate, localDateKey(Date.now()));
   return (
     <div>
+      {snapshotAge?.stale ? (
+        <p role="status" className="mt-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
+          {snapshotAge.label}，热度为快照当日数值。
+        </p>
+      ) : null}
       <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="榜单选择">
         {TABS.map((t) => (
           <button
@@ -261,13 +293,15 @@ function RankingsBody({
                 : "min-h-[44px] rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
             }
           >
-            {t.label}（{rankings[t.kind].length}）
+            {t.label}（{filtered[t.kind].length}{filtering ? `/${rankings[t.kind].length}` : ""}）
           </button>
         ))}
       </div>
       {list.length === 0 ? (
         <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-          这个榜本次快照暂无数据，稍后再来。
+          {filtering
+            ? `这个榜里没有符合当前搜索/筛选的剧（已按「${query.trim() || genre || "形态筛选"}」过滤，原榜 ${rankings[tab].length} 部）。`
+            : "这个榜本次快照暂无数据，稍后再来。"}
         </p>
       ) : (
         <>
@@ -287,6 +321,7 @@ function RankingsBody({
           </ol>
           <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
             共 {list.length} 部
+            {filtering ? `（搜索过滤后，原榜 ${rankings[tab].length} 部）` : ""}
             {tab === "favorites" ? " · 按快照内收藏数排序，不是源站收藏榜原榜" : ""}
           </p>
         </>

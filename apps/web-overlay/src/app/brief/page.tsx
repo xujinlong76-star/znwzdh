@@ -29,10 +29,10 @@ import {
   type HubHotlist,
   type HubHotlistSource,
 } from '@/lib/server/brief'
-import { formatHotValue } from '@/lib/format-hot-value'
+import { formatHotValue, localizeHotLabel } from '@/lib/format-hot-value'
 import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { isBriefFresh } from '@/lib/homepage-slim'
-import { formatFreshness, formatFullTimestamp, formatHotlistSubline, STALE_ESCALATION_MS } from '@/lib/relative-time'
+import { formatFreshness, formatFullTimestamp, formatHotlistSubline, isHotlistCacheExpired, STALE_ESCALATION_MS } from '@/lib/relative-time'
 import BriefWatch from './brief-watch'
 import BriefResurface from './brief-resurface'
 import HotlistFreshness from './hotlist-freshness'
@@ -108,6 +108,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 function HotRow({ item }: { item: HubBriefHotPick }) {
   const hot = formatHotValue(item.hotValue)
+  const hotLabel = localizeHotLabel(item.hotLabel)
   return (
     // 标题外链与站内搜是两个并列的独立链接：站内搜绝不嵌进标题 <a> 里，
     // 标题仍是直达原平台的主链路，搜按钮只做站内跳转（同页，不开新标签）。
@@ -124,7 +125,7 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
         className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1 py-1 hover:bg-accent transition-colors"
       >
         <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
-        {item.hotLabel ? <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{item.hotLabel}</span> : null}
+        {hotLabel ? <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{hotLabel}</span> : null}
         {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
       </a>
       <Link
@@ -150,6 +151,9 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
   // 副行文案是本站抓取时刻的相对时间（非平台更新时间）；首帧由 SSR 算出，
   // 客户端小岛每 60 秒按同一 fetchedAt 重算，不发请求。
   const subline = formatHotlistSubline(source.status, source.fetchedAt)
+  // 过期旧缓存（≥48h）不再整列展示：828 小时前的知乎榜单挂在「全网
+  // 热榜」里会被误读成今日榜单；只报失败、上次成功时间与官方入口。
+  const cacheExpired = isHotlistCacheExpired(source.status, source.fetchedAt)
   return (
     <section aria-label={source.name} className="min-w-0 rounded-xl border bg-card p-4">
       <header className="mb-2 flex items-baseline justify-between gap-2">
@@ -169,7 +173,22 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
         clock={clock}
         ssrText={subline}
       />
-      {source.items.length > 0 ? (
+      {cacheExpired ? (
+        <div className="py-4 text-center space-y-2">
+          <p className="text-xs text-muted-foreground">
+            本站抓取持续失败，上次成功{clock ? ` ${clock}` : '时间未知'}；旧榜单已过期，不再展示，避免误读成今日热榜。
+          </p>
+          <a
+            href={safeHref(source.homeUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-1 text-xs text-link hover:underline"
+          >
+            去{source.name}看实时热搜
+            <ExternalLink className="h-3 w-3" aria-hidden />
+          </a>
+        </div>
+      ) : source.items.length > 0 ? (
         <ol className="space-y-0.5">
           {source.items.slice(0, 30).map((item) => (
             <HotRow key={`${source.id}-${item.rank}`} item={{ ...item, source: source.id, sourceName: source.name, fetchedAt: source.fetchedAt ?? 0 }} />

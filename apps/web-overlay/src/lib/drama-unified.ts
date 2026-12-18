@@ -365,3 +365,53 @@ export function sortUnifiedGridMixed(items: readonly UnifiedDrama[]): UnifiedDra
     d.chart ? 1 - (d.chart.rank - 1) / Math.max(1, byType.get(d.chart.metricType) ?? 1) : -1;
   return [...items].sort((a, b) => score(b) - score(a) || a.title.localeCompare(b.title, "zh-CN"));
 }
+
+/**
+ * 榜单过滤（2026-12-18 人工测试 P2）：页顶搜索此前只过滤热门剧网格，
+ * 真榜单整列不动，用户搜剧名榜单毫无反应。与网格同一口径
+ * （filterUnifiedDramas：剧名/题材/形态），无匹配返回空、不回退全榜。
+ */
+export function filterRankingDramas(
+  list: readonly UnifiedDrama[],
+  query: string,
+  genre: string,
+  format: UnifiedFormatFilter = "all",
+): UnifiedDrama[] {
+  return filterUnifiedDramas(list, query, genre, format);
+}
+
+export interface DramaSnapshotAge {
+  /** 快照距今天数（自然日差，未来快照记 0） */
+  days: number;
+  /** ≥2 天视为过期：须明说不是今日榜单 */
+  stale: boolean;
+  label: string;
+}
+
+/**
+ * 快照时效标注（2026-12-18 人工测试 P2）：快照 6 天前时页头只写日期，
+ * 用户无从判断榜单已过期。按自然日算年龄并给出如实文案；日期缺失/
+ * 坏格式返回 null（不编时效）。
+ */
+export function dramaSnapshotAge(
+  snapshotDate: string | null | undefined,
+  todayISO: string,
+): DramaSnapshotAge | null {
+  const parse = (v: string | null | undefined): number | null => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((v ?? "").trim());
+    if (!m) return null;
+    const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return Number.isNaN(t) ? null : t;
+  };
+  const snap = parse(snapshotDate);
+  const today = parse(todayISO);
+  if (snap === null || today === null) return null;
+  const days = Math.max(0, Math.round((today - snap) / 86_400_000));
+  if (days === 0) return { days, stale: false, label: `今日快照（${snapshotDate}）` };
+  if (days === 1) return { days, stale: false, label: `昨日快照（${snapshotDate}）` };
+  return {
+    days,
+    stale: true,
+    label: `快照为 ${days} 天前（${snapshotDate}），已过期、不是今日榜单`,
+  };
+}

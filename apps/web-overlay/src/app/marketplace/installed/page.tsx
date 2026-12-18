@@ -862,7 +862,11 @@ export default function InstalledPluginsPage() {
                         </Button>
                       )}
                       <Button asChild size="sm" variant="ghost" className="h-7 text-xs">
-                        <Link href={`/marketplace/${encodeURIComponent(item.slug)}`}>
+                        <Link
+                          href={`/marketplace/${encodeURIComponent(item.slug)}`}
+                          aria-label={`查看插件「${item.name ?? item.slug}」详情`}
+                          title={`查看插件「${item.name ?? item.slug}」详情`}
+                        >
                           查看详情
                         </Link>
                       </Button>

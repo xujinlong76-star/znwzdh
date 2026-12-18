@@ -3507,7 +3507,7 @@
 | `apps/web-overlay/test/plugin-catalog-count-badge.test.ts` | 126 |
 | `apps/web-overlay/test/plugin-detail-batch2-p2-5-6-11.test.ts` | 152 |
 | `apps/web-overlay/test/plugin-detail-lazy-guard.test.ts` | 79 |
-| `apps/web-overlay/test/plugin-detail-soft-404.test.ts` | 116 |
+| `apps/web-overlay/test/plugin-detail-soft-404.test.ts` | 123 |
 | `apps/web-overlay/test/plugin-detail-star-stale-refresh.test.ts` | 209 |
 | `apps/web-overlay/test/plugin-detail-structure.test.ts` | 72 |
 | `apps/web-overlay/test/plugin-detail-updated-p3-4.test.ts` | 71 |

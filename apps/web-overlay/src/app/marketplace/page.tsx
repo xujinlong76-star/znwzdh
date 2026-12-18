@@ -16,6 +16,7 @@ import {
 } from '@/lib/plugins/marketplace-filters'
 import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
 import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
 
 /**
@@ -145,9 +146,18 @@ export default function MarketplacePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   return (
-    <Suspense fallback={<MarketplaceLoading />}>
-      <MarketplaceBody searchParams={searchParams} />
-    </Suspense>
+    <>
+      <Container className="pt-4">
+        <nav aria-label="插件目录入口">
+          <a href={marketplaceCatalogHref(1)} className="inline-flex items-center text-sm text-primary underline">
+            分页浏览全部插件
+          </a>
+        </nav>
+      </Container>
+      <Suspense fallback={<MarketplaceLoading />}>
+        <MarketplaceBody searchParams={searchParams} />
+      </Suspense>
+    </>
   )
 }
 

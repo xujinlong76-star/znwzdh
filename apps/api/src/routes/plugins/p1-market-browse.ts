@@ -482,7 +482,9 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
           reply.code(409);
           return { error: "REVIEW_STATE_CONFLICT", message: err.message };
         }
-        return notFound(reply, err instanceof Error ? err.message : "评价不存在");
+        if (err instanceof Error && err.message === "评价不存在") return notFound(reply, err.message);
+        reply.code(500);
+        return { error: "REVIEW_MODERATION_FAILED", message: "审核操作未完成，状态与审计记录均未提交" };
       }
     }
   );
@@ -504,7 +506,9 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         });
         return { ok: true, plugin: publicPlugin(plugin) };
       } catch (err) {
-        return notFound(reply, err instanceof Error ? err.message : "插件不存在");
+        if (err instanceof Error && err.message.startsWith("插件不存在")) return notFound(reply, err.message);
+        reply.code(500);
+        return { error: "PLUGIN_FEATURED_UPDATE_FAILED", message: "精选状态更新失败，状态与审计记录均未提交" };
       }
     }
   );

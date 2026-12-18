@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, afterAll, vi } from 'vitest'
 import { GET, readIndexNowKey } from '../src/app/indexnow-key.txt/route'
 
 /**
@@ -10,6 +10,12 @@ const SAVED = { ...process.env }
 afterEach(() => {
   process.env = { ...SAVED }
 })
+
+// mock 卫生兜底：isolate:false 下同 worker 的后续文件会看到本文件留下的
+// 跨模块 mock 与 process.env 改写，这里统一清掉。
+afterAll(() => {
+  vi.resetModules();
+});
 
 describe('indexnow-key.txt 路由 env 口径', () => {
   it('NAVHUB_INDEXNOW_KEY 优先于别名', () => {

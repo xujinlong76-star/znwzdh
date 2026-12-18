@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
-import { pageShareMetadata } from '@/liexport async function generateMetadata(): Promise<Metadata> {
+import { pageShareMetadata } from '@/lib/seo/metadata'
+
+/** 重置密码页标题（客户端组件，标题由本 layout 提供）。 */
+export async function generateMetadata(): Promise<Metadata> {
   const title = '重置密码'
   const description = '为你的账号设置新密码'
   return {
@@ -12,8 +15,6 @@ import { pageShareMetadata } from '@/liexport async function generateMetadata():
     // 信号，照 #909/#914 口径）。
     ...(await pageShareMetadata({ url: '/auth/reset-password', title, description })),
   }
-}你的账号设置新密码',
-  robots: { index: false, follow: true },
 }
 
 /**

@@ -5,7 +5,9 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
  * 注册页标题。
  *
  * 页面本身是客户端组件（需要交互与 fetch），无法导出 metadata，
- * 因此由这一层 seexport async function generateMetadata(): Promise<Metadata> {
+ * 因此由这一层 server layout 提供标题（见 test/route-titles.test.ts 的约定）。
+ */
+export async function generateMetadata(): Promise<Metadata> {
   const title = '注册账号'
   const description = '创建账号，注册后即可云端同步收藏'
   return {
@@ -18,8 +20,6 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
     // 信号，照 #909/#914 口径）。
     ...(await pageShareMetadata({ url: '/auth/signup', title, description })),
   }
-}后即可云端同步收藏',
-  robots: { index: false, follow: true },
 }
 
 /**

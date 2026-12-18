@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
-import { pageShareMetadata } from '@/liexport async function generateMetadata(): Promise<Metadata> {
+import { pageShareMetadata } from '@/lib/seo/metadata'
+
+/** 邮箱验证页标题（客户端组件，标题由本 layout 提供）。 */
+export async function generateMetadata(): Promise<Metadata> {
   const title = '邮箱验证'
   const description = '验证你的邮箱以激活账号'
   return {
@@ -12,8 +15,6 @@ import { pageShareMetadata } from '@/liexport async function generateMetadata():
     // 信号，照 #909/#914 口径）。
     ...(await pageShareMetadata({ url: '/auth/verify-email', title, description })),
   }
-}你的邮箱以激活账号',
-  robots: { index: false, follow: true },
 }
 
 /**

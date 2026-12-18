@@ -59,12 +59,13 @@ function runWithInjectedJob(jobLines: string[]) {
 }
 
 describe("CI 合并门禁", () => {
-  it("当前 ci.yml 通过：13 个作业聚合（含 changes 路径过滤）、逐个读结果、PG 走 test:pg:suite", () => {
+  it("当前 ci.yml 通过：14 个作业聚合（含 changes 路径过滤与 warm-pnpm-store）、逐个读结果、PG 走 test:pg:suite", () => {
     const res = runGate();
     expect(res.status, res.stderr).toBe(0);
     // 2026-11-22：新增 test-responsive-pr 响应式门禁，聚合数 9 → 10；2026-11-28：新增 mcp-http-smoke，10 → 11
     // 2026-12-07：新增 verify-gates 门禁接线作业（#487），11 → 12；2026-12-15：新增 changes 路径过滤判定（#710），12 → 13
-    expect(res.stdout).toContain("聚合 13 个作业");
+    // 2026-12-18：新增 hosted 依赖缓存预热，13 → 14。
+    expect(res.stdout).toContain("聚合 14 个作业");
     // 手动/定时作业必须被识别并显式列出，而不是静默忽略
     expect(res.stdout).toContain("seo-audit-prod");
   });
@@ -74,8 +75,8 @@ describe("CI 合并门禁", () => {
     tmpDirs.push(dir);
     const src = readFileSync(CI_FILE, "utf8");
     const broken = src.replace(
-      "needs: [changes, test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]",
-      "needs: [changes, test-sqlite, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]",
+      "needs: [changes, warm-pnpm-store, test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]",
+      "needs: [changes, warm-pnpm-store, test-sqlite, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]",
     );
     expect(broken).not.toBe(src);
     const target = join(dir, "ci.yml");
@@ -170,7 +171,7 @@ describe("CI 合并门禁", () => {
   });
   it("docs-only 路径判定用本地 git diff，不依赖 pull-requests token 权限", () => {
     const source = readFileSync(CI_FILE, "utf8");
-    const job = source.slice(source.indexOf("  changes:"), source.indexOf("  test-sqlite:"));
+    const job = source.slice(source.indexOf("  changes:"), source.indexOf("  warm-pnpm-store:"));
     expect(job).toContain("fetch-depth: 0");
     expect(job).toContain('git diff --name-only "$BASE_SHA" "$HEAD_SHA"');
     expect(job).not.toContain("gh api");

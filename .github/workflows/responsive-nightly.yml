@@ -40,11 +40,9 @@ jobs:
           node-version: 24
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.local/share/pnpm/store
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
-      - run: pnpm install --frozen-lockfile
+          path: .cache/pnpm-ci-store
+          key: pnpm-store-v11-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+      - run: pnpm install --frozen-lockfile --prefer-offline --store-dir=.cache/pnpm-ci-store
       - run: node scripts/vendor-web.mjs
       - name: 放置猫挂件 E2E 夹具媒体
         run: node scripts/ensure-cat-media.mjs

@@ -631,6 +631,7 @@
 | `apps/api/test/plugin-install-selected-sites.test.ts` | 151 |
 | `apps/api/test/plugin-job-status-inline.test.ts` | 69 |
 | `apps/api/test/plugin-list-payload.test.ts` | 206 |
+| `apps/api/test/plugin-market-kind-sort-1217.test.ts` | 135 |
 | `apps/api/test/plugin-overlap-api.test.ts` | 197 |
 | `apps/api/test/plugin-presentation-allowlist.test.ts` | 125 |
 | `apps/api/test/plugin-review-rate-limit.test.ts` | 143 |
@@ -2750,7 +2751,7 @@
 | `apps/web-overlay/src/lib/local-screenshot-cache.ts` | 222 |
 | `apps/web-overlay/src/lib/local-search-record.ts` | 50 |
 | `apps/web-overlay/src/lib/lunar-date.ts` | 164 |
-| `apps/web-overlay/src/lib/market-seed-plan.ts` | 39 |
+| `apps/web-overlay/src/lib/market-seed-plan.ts` | 57 |
 | `apps/web-overlay/src/lib/me-identity.ts` | 32 |
 | `apps/web-overlay/src/lib/me-settings-save.ts` | 213 |
 | `apps/web-overlay/src/lib/me-types.ts` | 37 |
@@ -3404,7 +3405,7 @@
 | `apps/web-overlay/test/format-hot-value.test.ts` | 46 |
 | `apps/web-overlay/test/format-relative-time.test.ts` | 41 |
 | `apps/web-overlay/test/fullscan-a8-visit-reporting.test.ts` | 398 |
-| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2294 |
+| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2299 |
 | `apps/web-overlay/test/fullscan-round36-collection.test.ts` | 98 |
 | `apps/web-overlay/test/fullscan-round37-collection.test.ts` | 196 |
 | `apps/web-overlay/test/fullscan-round38-review.test.ts` | 122 |

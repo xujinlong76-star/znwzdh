@@ -129,7 +129,7 @@ function renderBoardHtml(): string {
   )
 }
 
-function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = ''): string {
+function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = '', initialKind = ''): string {
   return renderToString(
     createElement(PluginMarketBoard, {
       initialItems: items,
@@ -137,6 +137,7 @@ function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = '
       initialFeatured: null,
       initialRankings: null,
       initialQ,
+      initialKind,
     }),
   )
 }

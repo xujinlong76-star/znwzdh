@@ -30,6 +30,22 @@ export type MarketplaceSort = (typeof MARKETPLACE_SORTS)[number]
 
 export const DEFAULT_MARKETPLACE_SORT: MarketplaceSort = 'trending'
 
+/** kind 的中文标签（板面下拉 / 筛选胶囊 / 页面 title 共用同一份）。
+ * 深测 1217：title 此前直接拼原始 kind，?kind=workspace-preset 显示
+ * 「插件市场 · workspace-preset」；标签表收敛到这里防三处 drift。 */
+export const MARKETPLACE_KIND_LABELS: Record<MarketplaceKind, string> = {
+  'site-pack': '网站包',
+  'workspace-preset': '工作台预设',
+  theme: '主题',
+  'search-pack': '搜索引擎包',
+  bundle: '组合包',
+}
+
+/** kind → 中文标签；未知 kind 回退原始值（不编标签）。 */
+export function marketplaceKindLabel(kind: string): string {
+  return includes(MARKETPLACE_KINDS, kind) ? MARKETPLACE_KIND_LABELS[kind] : kind
+}
+
 /** 计数型排序（安装 / 星标 / 评分 / 飙升）。任一排序的键全 0 时只剩 created_at
  * 倒序兜底，与「最新发布」同序——是现状，不是数据分化；页面须如实注明，
  * 不得编假数据让排序看起来分化。 */

@@ -32,6 +32,7 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   buildMarketplaceQuery,
   countSortDegenerateKind,
+  marketplaceKindLabel,
   parseMarketplaceFilters,
   type CountSortDegenerateKind,
   type MarketplaceSort,
@@ -155,6 +156,8 @@ interface PluginMarketBoardProps {
   initialDomainCounts?: Record<'all' | PluginDomain, number> | null
   /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框 */
   initialQ?: string
+  /** 服务端地址栏初始类型/排序/星标，SSR 首帧选中态与 URL 一致（深测 1217） */
+  initialKind?: string; initialSort?: MarketplaceSort; initialStarred?: boolean
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: HubPluginItem[] | null
   initialRankings: {
@@ -179,6 +182,9 @@ export function PluginMarketBoard({
   initialFeatured,
   initialRankings,
   initialQ = '',
+  initialKind = '',
+  initialSort = DEFAULT_MARKETPLACE_SORT,
+  initialStarred = false,
 }: PluginMarketBoardProps) {
   const identity = useMemo(() => getIdentity(), [])
   const [list, setList] = useState<MarketplaceListSnapshot<HubPluginItem>>({

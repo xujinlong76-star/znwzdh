@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { STATIC_PATHS } from '../src/lib/seo/sitemap-entries'
+import { countVisibleVideos } from '../src/lib/video-count'
 
 /**
  * I4 收录策略。
@@ -30,10 +31,24 @@ describe('I4 收录策略', () => {
     expect(STATIC_PATHS as readonly string[]).not.toContain('/submit')
   })
 
-  it('/videos 声明 index:true（可索引，不再是 noindex）', () => {
+  it('/videos 有真实视频才 index:true，空目录降级壳 noindex（#844）', () => {
     const page = read('../src/app/videos/page.tsx')
-    expect(page).toMatch(/robots:\s*\{\s*index:\s*true,\s*follow:\s*true\s*\}/)
-    expect(page).not.toMatch(/index:\s*false/)
+    // 正常口径不变（有内容可索引）；空目录时 index 随 hasVideos 落 false，
+    // 与 /brief、/scenes、#873 列表页降级 noindex 统一，不喂薄壳进索引。
+    expect(page).toMatch(/robots:\s*\{\s*index:\s*hasVideos,\s*follow:\s*true\s*\}/)
+    expect(page).toContain('countVisibleVideos(navigationData.navigationItems')
+    // 判定口径本身：空树/全停用为 0（noindex），有一条可见视频即 >0（index）
+    expect(countVisibleVideos([])).toBe(0)
+    expect(
+      countVisibleVideos([
+        { id: 'c', title: 'c', enabled: false, items: [{ id: 'v', title: 'v', url: 'https://x' }] },
+      ] as never),
+    ).toBe(0)
+    expect(
+      countVisibleVideos([
+        { id: 'c', title: 'c', items: [{ id: 'v', title: 'v', url: 'https://x' }] },
+      ] as never),
+    ).toBe(1)
   })
 
   it('/sites 第 1 页降级/空目录时 noindex,follow，正常态可索引', () => {

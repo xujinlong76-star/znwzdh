@@ -7,7 +7,7 @@ import { getProcessedData } from '@/lib/data-loader'
 import { getFileContent } from '@/lib/github'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
-import { applyVideoTotalCounts } from '@/lib/video-count'
+import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
@@ -84,7 +84,12 @@ const getData = cache(async () => loadVideosPageData())
 
 // 视频教程中心页元信息：可索引（库里是真实内容，2026-10-31 改判）。
 export async function generateMetadata(): Promise<Metadata> {
-  const { siteData } = await getData()
+  const { siteData, navigationData } = await getData()
+  // 空目录/降级壳不收录（#844，承接 /brief、/scenes 与 #873 列表页口径）：
+  // 目录读空时页面只剩空壳，无条件 index:true 会把薄页喂给索引；有真实
+  // 可见视频才 index:true。计数走 countVisibleVideos 全站唯一可见口径，
+  // 与页面 totalCount 同源，不另算一套。
+  const hasVideos = countVisibleVideos(navigationData.navigationItems ?? []) > 0
 
   return {
     // 只写页面名：根 layout 的 title.template 会统一追加站点名
@@ -98,7 +103,7 @@ export async function generateMetadata(): Promise<Metadata> {
     //   原先判据「内容是占位、链接指向第三方视频站」都不成立，故改判为可索引；
     //   sitemap 静态清单（lib/seo/sitemap-entries.ts 的 STATIC_PATHS）与本行的
     //   robots 必须同口径，两边都已改，不留「一边 sitemap 一边 noindex」的打架状态。
-    robots: { index: true, follow: true },
+    robots: { index: hasVideos, follow: true },
     ...(await pageShareMetadata({
       url: '/videos',
       title: '视频教程中心',

@@ -39,6 +39,20 @@ import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 import { parseModelJson } from "../model-json.ts";
 
+export function buildWidgetCatalogPromptLines(): string[] {
+  return Object.values(BUILTIN_WIDGET_CATALOG).map((meta) => {
+    const span = `建议 colSpan ${meta.minColSpan}~${meta.maxColSpan}、rowSpan ${meta.minRowSpan}~${meta.maxRowSpan}`;
+    const schema = meta.configSchema ?? [];
+    if (schema.length === 0) {
+      return `  - ${meta.type}：${meta.title}。${meta.description}${span}，无需配置（config 传 {}）。`;
+    }
+    const config = schema
+      .map((item) => `${item.key}（${item.label}${item.description ? `：${item.description}` : ""}）`)
+      .join("；");
+    return `  - ${meta.type}：${meta.title}。${meta.description}${span}，配置字段 ${config}。`;
+  });
+}
+
 // 注册 AI 配置路由：系统 / 用户 LLM 配置、价格、画布生成等（admin 与用户域）
 export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -538,19 +552,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * 卡片会被静默丢掉——用户只看到「AI 生成的排版比规划的少几张」，没有任何错误线索。
    * 现在非法类型与每一处被改动的字段都进 issues 台账，由前端如实展示。
    */
-  function widgetCatalogPromptLines(): string[] {
-    return Object.values(BUILTIN_WIDGET_CATALOG).map((meta) => {
-      const span = `建议 colSpan ${meta.minColSpan}~${meta.maxColSpan}、rowSpan ${meta.minRowSpan}~${meta.maxRowSpan}`;
-      const schema = meta.configSchema ?? [];
-      if (schema.length === 0) {
-        return `  - ${meta.type}：${meta.title}。${meta.description}${span}，无需配置（config 传 {}）。`;
-      }
-      const config = schema
-        .map((item) => `${item.key}（${item.label}${item.description ? `：${item.description}` : ""}）`)
-        .join("；");
-      return `  - ${meta.type}：${meta.title}。${meta.description}${span}，配置字段 ${config}。`;
-    });
-  }
+
 
 /**
    * 调模型并解析 JSON 对象：先走容错解析（围栏/思考混入/尾随逗号/截断补齐，
@@ -642,7 +644,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         "用户希望根据自然语言需求规划一个「模块化工作台画布（Modular Canvas）」。",
         "工作台采用 12 列栅格系统（桌面端），每行宽度总和应尽量配比为 12 或填满视窗。",
         "支持的微组件类型（type）清单如下，type 必须逐字取自下划线标识，不要自创或翻译：",
-        ...widgetCatalogPromptLines(),
+        ...buildWidgetCatalogPromptLines(),
         "",
         knownCategories.length > 0
           ? `custom-category 卡片的 config.categoryId 请从以下中枢类目标识中挑选（均为叶子类目，留空则自动选站点最多的类目）：${knownCategories.join("、")}`

@@ -5,7 +5,7 @@
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
     "docsMdDisk": 236,
-    "docsMdGitTracked": 87,
+    "docsMdGitTracked": 88,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
@@ -1431,6 +1431,12 @@
     },
     {
       "path": "wiki/README.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "current"
+    },
+    {
+      "path": "seo/CANONICAL-DOMAIN-ARBITRATION-20261217.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "current"

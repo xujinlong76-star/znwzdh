@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12011** | **5343** | **6667** |
+| **合计** | **12012** | **5344** | **6667** |
 
 ## `根级文件`
 
@@ -4325,6 +4325,7 @@
 | `docs/security/pr-security-gate.md` | 94 |
 | `docs/seo-keyword-research.md` | 150 |
 | `docs/seo/ASK-ENTRY-SEO-PLAN-2026-11-30.md` | 115 |
+| `docs/seo/CANONICAL-DOMAIN-ARBITRATION-20261217.md` | 34 |
 | `docs/seo/CURRENT.md` | 166 |
 | `docs/seo/FIRST-VISIT-TELEMETRY-SEO-VERIFY-2026-11-30.md` | 102 |
 | `docs/seo/ISR-ROUTES.md` | 491 |

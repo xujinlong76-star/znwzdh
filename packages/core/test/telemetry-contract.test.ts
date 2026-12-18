@@ -28,6 +28,10 @@ describe("事件字典：与迁移前逐字一致", () => {
       "settings_handoff",
       "click_delivery",
       "first_visit_navigation",
+      // 2026-12-16 战略落地线4：场景工作流漏斗四类（字典扩容，顺序钉死）
+      "scene_start", "scene_step_done", "scene_outbound", "scene_favorite",
+      // 2026-12-16 战略轮次9：ai-find 漏斗分母（字典扩容，顺序钉死）
+      "ai_find_query",
     ]);
   });
 

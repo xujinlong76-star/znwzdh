@@ -128,3 +128,6 @@ DELETE /api/admin/sites/{id}/screenshot | screenshots.test.ts 校验删除后 ke
 POST /api/admin/crawl/moderation-gold-cases/{id}/claim | crawl-p12b.test.ts 用 CrawlModerationGoldClaimResponse.safeParse 校验真实领取回执；需双标注身份与金标样本前置状态
 POST /api/admin/crawl/moderation-evaluate | crawl-p12b.test.ts 用 CrawlModerationEvaluateResponse.safeParse 校验真实评测回执；需 gold_ready 金标与模型桩，契约测试不跑模型调用
 POST /api/admin/crawl/moderation-run | crawl-p12b.test.ts 用 CrawlModerationRunResponse.safeParse 校验 202 入队回执；入队会写 jobs 表并可能被执行器消费
+POST /api/newsletter/subscribe | 状态机由 apps/api/test/newsletter.test.ts 覆盖；路由层发确认邮件副作用不在本文件跑
+POST /api/newsletter/unsubscribe | 状态机由 apps/api/test/newsletter.test.ts 覆盖；需先构造 confirmed 订阅前置状态
+POST /api/newsletter/status | 需先构造订阅前置状态；状态自查由 apps/api/test/newsletter.test.ts 覆盖

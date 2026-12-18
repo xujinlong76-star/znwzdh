@@ -62,7 +62,7 @@ interface FinderResponse {
 
 export const AI_FALLBACK_SCENES: Array<{ id: string; title: string; query: string }> = [
   { id: 'make-ppt', title: '做 PPT', query: '我要做一份 PPT' },
-  { id: 'edit-video', title: '剪视频', query: '我要剪一个视频' },
+  { id: 'edit-video', title: '做短视频', query: '我要做一条短视频' },
   { id: 'write-paper', title: '写论文', query: '我要写论文查文献' },
   { id: 'design-poster', title: '做图设计', query: '我要做一张海报图' },
   { id: 'write-code', title: '写代码', query: '我要写代码做开发' },

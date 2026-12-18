@@ -13,10 +13,13 @@ import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
+import { SceneProgressBar, SceneStartBeacon, SceneStepToggle } from '@/components/scenes/scene-progress'
+import { SceneOutboundTracker } from '@/components/scenes/scene-outbound-tracker'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
+import { sceneFactBadges } from '@/lib/site-decision'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
@@ -138,6 +141,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
 
         {scene ? (
           <>
+            <SceneStartBeacon sceneId={scene.id} />
             <header className="space-y-3">
               <h1 className="text-2xl font-bold text-foreground sm:text-3xl">{scene.title}：全流程网站与步骤</h1>
               <p className="max-w-3xl text-base leading-relaxed text-muted-foreground">{scene.description}</p>
@@ -166,6 +170,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
               <p className="text-sm text-muted-foreground">
                 共 {scene.steps.length} 步 · {scene.siteCount} 个可直接打开的网站
               </p>
+              <SceneProgressBar sceneId={scene.id} totalSteps={scene.steps.length} />
               <div className="flex flex-wrap items-center gap-3">
                 <SceneFavoriteButton sceneId={scene.id} showLabel className="min-h-10 px-3 text-sm" />
                 {scene.generated ? (
@@ -192,7 +197,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
             ) : null}
 
             <div className="space-y-6">
-              {scene.steps.map((step) => (
+              {scene.steps.map((step, stepIndex) => (
                 <section key={step.label} aria-label={step.label} className="space-y-3">
                   <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
                     {step.label}
@@ -207,6 +212,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                     {step.sites.length > 0 ? (
                       <span className="ml-auto text-xs font-normal text-muted-foreground">{step.sites.length} 个网站</span>
                     ) : null}
+                    <SceneStepToggle sceneId={scene.id} stepIndex={stepIndex} />
                   </h2>
                   {step.fallback ? (
                     <p className="text-sm text-muted-foreground">
@@ -246,6 +252,21 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                         {/* 卡片只渲染 reason 其一：reason 已含简介（有本步用途时为「用途——简介」），
                             不再另渲 description，否则同一段简介在卡片里出现两次。 */}
                         <p className="mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">{site.reason}</p>
+                        {/* 核验徽章（战略轮次12实验）：免费/起价、商用、核验日期前置到点击前；
+                            无核验记录不渲染，过期字段不上卡（见 sceneFactBadges 纪律）。 */}
+                        {sceneFactBadges(site.toolFacts).length > 0 ? (
+                          <span className="mt-2 flex flex-wrap gap-1.5">
+                            {sceneFactBadges(site.toolFacts).map((badge) => (
+                              <span
+                                key={badge}
+                                className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                              >
+                                {badge}
+                              </span>
+                            ))}
+                          </span>
+                        ) : null}
+                        <SceneOutboundTracker sceneId={scene.id} stepIndex={stepIndex} siteId={site.siteId}>
                         <SiteOutboundLink
                           siteId={site.siteId}
                           href={safeHref(site.url)}
@@ -255,6 +276,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                           打开网站
                           <ExternalLink className="h-4 w-4" />
                         </SiteOutboundLink>
+                        </SceneOutboundTracker>
                       </article>
                     ))}
                   </div>

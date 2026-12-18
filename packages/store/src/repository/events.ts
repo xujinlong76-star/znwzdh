@@ -210,15 +210,20 @@ export function redactAuditDiff(value: unknown): unknown {
 /** 写一条审计日志；写入失败只打日志，不影响主操作结果。diff 落库前深度脱敏（P1-4A）。 */
 export async function audit(repo: Repository, entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
   try {
-    await repo.run(
-      "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",
-      [entry.actor, entry.actorKind ?? "user", entry.action,
-       entry.target == null ? null : redactAuditString(entry.target),
-       entry.diff === undefined ? null : JSON.stringify(redactAuditDiff(entry.diff)), entry.ip ?? null, Date.now()],
-    );
+    await auditStrict(repo, entry);
   } catch (err) {
     console.error("[navhub] 审计写入失败（主操作结果不受影响）:", err);
   }
+}
+
+/** 强制审计：写入错误向调用方传播，供必须与业务写入原子提交的操作使用。 */
+export async function auditStrict(repo: Repository, entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
+  await repo.run(
+    "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",
+    [entry.actor, entry.actorKind ?? "user", entry.action,
+     entry.target == null ? null : redactAuditString(entry.target),
+     entry.diff === undefined ? null : JSON.stringify(redactAuditDiff(entry.diff)), entry.ip ?? null, Date.now()],
+  );
 }
 
 export interface ScrubAuditLogDiffsOptions {
@@ -624,5 +629,254 @@ export async function canvasQualitySummary(
     fallbackGenerations,
     droppedWidgets,
     firstPassRate: generations > 0 ? Math.round((cleanGenerations / generations) * 1000) / 1000 : null,
+  };
+}
+
+/** 场景事件读取上限：与 copilot 同口径，看板要比率与漏斗，不全表扫描 */
+export const SCENE_EVENT_READ_CAP = 5000;
+
+export interface SceneEventSummary {
+  windowDays: number;
+  scanned: number;
+  truncated: boolean;
+  /** scene_start 次数（漏斗分母） */
+  starts: number;
+  /** scene_step_done 次数 */
+  stepDone: number;
+  /** scene_outbound 次数（从场景步出站到工具） */
+  outbound: number;
+  /** scene_favorite 次数 */
+  favorites: number;
+  /**
+   * 有效工具发现次数 ETD（北极星）：outbound + favorite 按
+   * 身份（identity，缺失用 sessionId，再缺失按事件计）× 场景 × 站点去重，
+   * 同一人同场景反复点同一工具只算一次发现。无身份事件不去重（如实计数）。
+   */
+  effectiveToolDiscoveries: number;
+  /** stepDone / starts，保留 3 位；无启动样本为 null */
+  stepDonePerStart: number | null;
+  /** ETD / starts，保留 3 位；无启动样本为 null */
+  etdPerStart: number | null;
+  byScene: Array<{
+    sceneId: string;
+    starts: number;
+    stepDone: number;
+    outbound: number;
+    favorites: number;
+    effectiveToolDiscoveries: number;
+  }>;
+  /** 步骤完成分布（stepIndex -> 次数），看用户卡在哪一步 */
+  stepFunnel: Array<{ stepIndex: number; count: number }>;
+}
+
+/**
+ * 场景工作流漏斗的读取侧（2026-12-16 战略落地线4）。
+ * 此前场景完成率埋点为零：启动/步骤完成/出站/收藏四类 scene_* 事件
+ * 写入后由这里折成看板读数。meta 跨方言不做 JSON 抽取，取回内存解析，
+ * 读取窗口按 SCENE_EVENT_READ_CAP 封顶（与 copilotEventSummary 同纪律）。
+ */
+export async function sceneEventSummary(
+  repo: Repository,
+  days: number,
+): Promise<SceneEventSummary> {
+  const windowDays = Math.min(Math.max(Math.round(days) || 1, 1), 90);
+  const since = Date.now() - windowDays * 24 * 60 * 60 * 1000;
+  const rows = await repo.raw(
+    "SELECT kind, site_id, identity, meta FROM events WHERE kind IN ('scene_start', 'scene_step_done', 'scene_outbound', 'scene_favorite') AND created_at >= ? ORDER BY id DESC LIMIT ?",
+    [since, SCENE_EVENT_READ_CAP + 1],
+  );
+  const truncated = rows.length > SCENE_EVENT_READ_CAP;
+  const scanned = truncated ? rows.slice(0, SCENE_EVENT_READ_CAP) : rows;
+
+  let starts = 0;
+  let stepDone = 0;
+  let outbound = 0;
+  let favorites = 0;
+  const etdKeys = new Set<string>();
+  let etdAnonymous = 0;
+  const perScene = new Map<string, { starts: number; stepDone: number; outbound: number; favorites: number; etd: Set<string>; etdAnon: number }>();
+  const funnel = new Map<number, number>();
+
+  for (const row of scanned) {
+    const kind = String(row.kind ?? "");
+    let meta: Record<string, unknown> = {};
+    const rawMeta = row.meta;
+    if (typeof rawMeta === "string" && rawMeta) {
+      try {
+        const parsed = JSON.parse(rawMeta);
+        if (parsed && typeof parsed === "object") meta = parsed as Record<string, unknown>;
+      } catch {
+        // 脏行只丢维度不丢计数：kind 本身仍是真实发生的事件
+      }
+    } else if (rawMeta && typeof rawMeta === "object") {
+      meta = rawMeta as Record<string, unknown>;
+    }
+    const sceneId = typeof meta.sceneId === "string" && meta.sceneId ? meta.sceneId : "(unknown)";
+    let bucket = perScene.get(sceneId);
+    if (!bucket) {
+      bucket = { starts: 0, stepDone: 0, outbound: 0, favorites: 0, etd: new Set(), etdAnon: 0 };
+      perScene.set(sceneId, bucket);
+    }
+    if (kind === "scene_start") { starts += 1; bucket.starts += 1; continue; }
+    if (kind === "scene_step_done") {
+      stepDone += 1; bucket.stepDone += 1;
+      const idx = Number(meta.stepIndex);
+      if (Number.isInteger(idx) && idx >= 0 && idx <= 31) funnel.set(idx, (funnel.get(idx) ?? 0) + 1);
+      continue;
+    }
+    if (kind === "scene_outbound") { outbound += 1; bucket.outbound += 1; }
+    else if (kind === "scene_favorite") { favorites += 1; bucket.favorites += 1; }
+    else continue;
+    // ETD 去重：身份 × 场景 × 站点；无身份无会话则如实逐条计
+    const who = typeof row.identity === "string" && row.identity
+      ? row.identity
+      : typeof meta.sessionId === "string" && meta.sessionId ? meta.sessionId : "";
+    const siteId = typeof row.site_id === "string" ? row.site_id : "";
+    if (who) {
+      const key = `${who}|${sceneId}|${siteId}`;
+      etdKeys.add(key);
+      bucket.etd.add(key);
+    } else {
+      etdAnonymous += 1;
+      bucket.etdAnon += 1;
+    }
+  }
+
+  const effectiveToolDiscoveries = etdKeys.size + etdAnonymous;
+  return {
+    windowDays,
+    scanned: scanned.length,
+    truncated,
+    starts,
+    stepDone,
+    outbound,
+    favorites,
+    effectiveToolDiscoveries,
+    stepDonePerStart: starts > 0 ? Math.round((stepDone / starts) * 1000) / 1000 : null,
+    etdPerStart: starts > 0 ? Math.round((effectiveToolDiscoveries / starts) * 1000) / 1000 : null,
+    byScene: [...perScene.entries()]
+      .map(([sceneId, b]) => ({
+        sceneId,
+        starts: b.starts,
+        stepDone: b.stepDone,
+        outbound: b.outbound,
+        favorites: b.favorites,
+        effectiveToolDiscoveries: b.etd.size + b.etdAnon,
+      }))
+      .sort((a, b) => b.effectiveToolDiscoveries - a.effectiveToolDiscoveries || b.starts - a.starts)
+      .slice(0, 12),
+    stepFunnel: [...funnel.entries()]
+      .map(([stepIndex, count]) => ({ stepIndex, count }))
+      .sort((a, b) => a.stepIndex - b.stepIndex),
+  };
+}
+
+/** AI 找站事件读取上限：与 scene/copilot 同口径，看板要比率不全表扫描 */
+export const AI_FIND_EVENT_READ_CAP = 5000;
+
+export interface AiFindEventSummary {
+  windowDays: number;
+  scanned: number;
+  truncated: boolean;
+  /** ai_find_query 次数（漏斗分母） */
+  queries: number;
+  /** 有推荐的查询（outcome=success） */
+  queriesWithResults: number;
+  /** 无推荐的查询（outcome=empty） */
+  queriesEmpty: number;
+  /** 请求失败的查询（outcome=failed） */
+  queriesFailed: number;
+  /** mode 分布（code 字段）：ai=模型推荐 / local=本地检索降级 / none=无结果 */
+  byMode: { ai: number; local: number; none: number; unknown: number };
+  /** 推荐出站点击（kind=click 且 meta.source=ai_find，漏斗分子） */
+  outboundClicks: number;
+  /**
+   * 有效工具发现（找站口径）：出站点击按身份（identity，缺失用 sessionId）
+   * × 站点去重；无身份无会话逐条计。同场景口径 ETD 分开报，不混加。
+   */
+  effectiveToolDiscoveries: number;
+  /** outboundClicks / queries，保留 3 位；无查询样本为 null */
+  clicksPerQuery: number | null;
+  /** ETD / queries，保留 3 位；无查询样本为 null */
+  etdPerQuery: number | null;
+}
+
+/**
+ * AI 找站漏斗的读取侧（2026-12-16 战略轮次9）。
+ * 分母 ai_find_query（outcome/code 在 meta），分子 click+source=ai_find；
+ * 两类事件一次取回内存折算，meta 跨方言不做 JSON 抽取（与 scene 同纪律）。
+ */
+export async function aiFindEventSummary(
+  repo: Repository,
+  days: number,
+): Promise<AiFindEventSummary> {
+  const windowDays = Math.min(Math.max(Math.round(days) || 1, 1), 90);
+  const since = Date.now() - windowDays * 24 * 60 * 60 * 1000;
+  const rows = await repo.raw(
+    "SELECT kind, site_id, identity, meta FROM events WHERE (kind = 'ai_find_query' OR (kind = 'click' AND meta LIKE ?)) AND created_at >= ? ORDER BY id DESC LIMIT ?",
+    ["%ai_find%", since, AI_FIND_EVENT_READ_CAP + 1],
+  );
+  const truncated = rows.length > AI_FIND_EVENT_READ_CAP;
+  const scanned = truncated ? rows.slice(0, AI_FIND_EVENT_READ_CAP) : rows;
+
+  let queries = 0;
+  let queriesWithResults = 0;
+  let queriesEmpty = 0;
+  let queriesFailed = 0;
+  const byMode = { ai: 0, local: 0, none: 0, unknown: 0 };
+  let outboundClicks = 0;
+  const etdKeys = new Set<string>();
+  let etdAnonymous = 0;
+
+  for (const row of scanned) {
+    const kind = String(row.kind ?? "");
+    let meta: Record<string, unknown> = {};
+    const rawMeta = row.meta;
+    if (typeof rawMeta === "string" && rawMeta) {
+      try {
+        const parsed = JSON.parse(rawMeta);
+        if (parsed && typeof parsed === "object") meta = parsed as Record<string, unknown>;
+      } catch {
+        // 脏行只丢维度不丢计数
+      }
+    } else if (rawMeta && typeof rawMeta === "object") {
+      meta = rawMeta as Record<string, unknown>;
+    }
+    if (kind === "ai_find_query") {
+      queries += 1;
+      if (meta.outcome === "success") queriesWithResults += 1;
+      else if (meta.outcome === "empty") queriesEmpty += 1;
+      else if (meta.outcome === "failed") queriesFailed += 1;
+      if (meta.code === "ai") byMode.ai += 1;
+      else if (meta.code === "local") byMode.local += 1;
+      else if (meta.code === "none") byMode.none += 1;
+      else byMode.unknown += 1;
+      continue;
+    }
+    // click 行：LIKE 只是粗筛，meta 解析后精确认 source，防子串误伤
+    if (kind !== "click" || meta.source !== "ai_find") continue;
+    outboundClicks += 1;
+    const who = typeof row.identity === "string" && row.identity
+      ? row.identity
+      : typeof meta.sessionId === "string" && meta.sessionId ? meta.sessionId : "";
+    const siteId = typeof row.site_id === "string" ? row.site_id : "";
+    if (who) etdKeys.add(`${who}|${siteId}`);
+    else etdAnonymous += 1;
+  }
+
+  const effectiveToolDiscoveries = etdKeys.size + etdAnonymous;
+  return {
+    windowDays,
+    scanned: scanned.length,
+    truncated,
+    queries,
+    queriesWithResults,
+    queriesEmpty,
+    queriesFailed,
+    byMode,
+    outboundClicks,
+    effectiveToolDiscoveries,
+    clicksPerQuery: queries > 0 ? Math.round((outboundClicks / queries) * 1000) / 1000 : null,
+    etdPerQuery: queries > 0 ? Math.round((effectiveToolDiscoveries / queries) * 1000) / 1000 : null,
   };
 }

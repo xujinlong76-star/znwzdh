@@ -54,6 +54,13 @@ export const EVENT_KINDS = [
    * 用既有 outcome 的 'empty'（基线）/ 'success'（成功导航）区分；不新增布尔字段。
    */
   "first_visit_navigation",
+  // 场景工作流漏斗（2026-12-16 战略落地）：启动=分母、步骤完成/出站/收藏=分子，
+  // 有效工具发现次数 ETD = scene_outbound + scene_favorite（7 天按身份去重，见 sceneEventSummary）
+  "scene_start", "scene_step_done", "scene_outbound", "scene_favorite",
+  // AI 找站漏斗（2026-12-16 战略轮次9）：ai_find_query=分母（outcome 记成败、
+  // code 记 mode ai/local/none，不带查询原文）；分子复用 click + source=ai_find 归因，
+  // 不另设出站 kind，避免与 visit_count 联动重复计数。
+  "ai_find_query",
 ] as const;
 
 /** outcome 词表（有界）：每条分支的成败，与各 kind 组合后仍能一笔画出漏斗 */
@@ -89,7 +96,9 @@ export const TelemetryEventBody = z.object({
    * 点击来源：搜索结果与 AI 回复里的引用是两种不同的行为。
    * 没有这个字段，「引用点击率」的分子与普通站点点击混在一起，永远算不出来。
    */
-  source: z.enum(["search", "copilot_citation"]).optional(),
+  source: z
+    .enum(["search", "copilot_citation", "ai_find", "detail_main", "detail_alt_list", "detail_alt_answer"])
+    .optional(),
   /** 业务分支结果（vault_* 必带；其余 kind 可选） */
   outcome: z.enum(EVENT_OUTCOMES).optional(),
   /** 原因码：conflict 的成因、HTTP 状态、失败类别。长度受限，不是内容字段 */
@@ -106,6 +115,9 @@ export const TelemetryEventBody = z.object({
   eventId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
   /** 首访会话级标识（sessionStorage，关标签即失效）；不能用设备级 anonId 代替 */
   sessionId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+  /** 场景工作流归属（scene_* 事件）：场景 id 与步骤序号（0 起），有界防脏维度 */
+  sceneId: z.string().max(64).optional(),
+  stepIndex: z.number().int().min(0).max(31).optional(),
   /** 客户端事件时刻（毫秒）：重放时保住真实点击时间，不被服务端 now() 抹平 */
   clientCreatedAt: z.number().int().positive().optional(),
 });

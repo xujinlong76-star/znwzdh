@@ -13,6 +13,7 @@ import { hubGet } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
+import { loadSiteRelations } from '@/lib/server/site-relations'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import type { Crumb } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -274,11 +275,13 @@ async function loadSiteMetadataData(safeId: string) {
   'use cache'
   cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
-  const [site, categories] = await Promise.all([
+  const [site, categories, decision] = await Promise.all([
     hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
     loadCategories(3600),
+    // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
+    loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),
   ])
-  return { site, categories }
+  return { site, categories, decision }
 }
 
 /**
@@ -301,7 +304,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // 探针判定 notFound() 只作闸放行后的兜底。
   // 站点与分类表并发取：分类表是全站共享的长缓存（3600s），先等站点再等它，
   // 等于在缓存刚过期那一刻给每个详情页快照多压一个往返。
-  const { site, categories } = await loadSiteMetadataData(safeId)
+  const { site, categories, decision } = await loadSiteMetadataData(safeId)
 
   const canonical = `/site/${encodeURIComponent(site && site.id ? site.id : safeId)}`
   if (!site) {
@@ -339,7 +342,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
    */
   const categoryName = categoryNameOf(categories, site.categoryId)
   const title = `${site.title} · ${categoryName ?? '站点详情'}`
-  const description = siteMetaDescription(site, categoryName)
+  const description = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
   return {
     title,
     description,
@@ -383,7 +386,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
 
   const site = probe.status === 'ok' ? probe.data : null
   // 决策数据与站点上下文并发取：失败回 null，详情页照常渲染、格子明说取不到
-  const [context, decision] = await Promise.all([
+  const [context, decision, relations] = await Promise.all([
     site
       ? loadSiteContext(site)
       : Promise.resolve({
@@ -396,6 +399,9 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
           relatedCategory: null,
         }),
     site ? loadSiteDecision(site.id) : Promise.resolve(null),
+    // 关系网络（平替/生态）服务端预载：平替区进 SSR HTML，可被索引与引用；
+    // 失败回 null，客户端回退原 useEffect 拉取，不把抖动说成无关系
+    site ? loadSiteRelations(site.id) : Promise.resolve(null),
   ])
 
   const sitePath = `/site/${encodeURIComponent(safeId)}`
@@ -417,6 +423,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
       id={safeId}
       initialSite={site}
       initialDecision={decision}
+      initialRelations={relations}
       initialRelated={context.related}
       category={context.category}
       canLinkCategory={context.canLinkCategory}

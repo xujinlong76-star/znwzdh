@@ -35,7 +35,8 @@
  */
 import { getFacetOptionLabel } from "./facets.ts";
 import { isBotBlockedHealthRecord } from "./probe-policy.ts";
-import type { Site } from "./types.ts";
+import { siteDedupeKey, type Site } from "./types.ts";
+import { findCuratedToolFacts, isToolFactStale, type ToolFact } from "./tool-facts.ts";
 
 /** 对照表里的一个格子：值 + 来源 + 是否已验证 + 来源数据的核实时间（毫秒戳）。 */
 export interface ComparisonCell {
@@ -82,6 +83,12 @@ export interface SiteComparisonItem {
   tags: ComparisonCell;
   /** U-7：简介要点（site.description 原文，空则为空）。 */
   summary: ComparisonCell;
+  /** 战略轮次26：tool-facts 核验五格（免费额度/国内可用/商用/中文/水印导出），未命中或 pending 为空。 */
+  freeQuota: ComparisonCell;
+  cnAvailability: ComparisonCell;
+  commercialUse: ComparisonCell;
+  chineseSupport: ComparisonCell;
+  watermarkExport: ComparisonCell;
 }
 
 /** 价格数值记录的 plain 形态（store 的 SitePriceRecord 的对照子集，不依赖 store 包）。 */
@@ -127,6 +134,7 @@ const RANK_SOURCE = "热度分排名（近 7 天点击与收藏）";
 const FAVORITES_SOURCE = "收藏记录";
 const TAGS_SOURCE = "站点标签";
 const SUMMARY_SOURCE = "站点简介";
+const TOOL_FACTS_SOURCE = "官网核验（tool-facts）";
 
 /** 价格过期三档（Batch 4 Phase 2 P2-2，服务端算，REST / MCP / 快照三端一致）。 */
 export type PriceStaleness = "fresh" | "stale" | "expired";
@@ -347,6 +355,58 @@ function summaryCell(site: Site): ComparisonCell {
   return { value: description, source: SUMMARY_SOURCE, verified: true, verifiedAt: site.updatedAt };
 }
 
+
+const CN_LABELS: Record<string, string> = {
+  direct: "国内可直连",
+  needs_proxy: "需特殊网络环境",
+  blocked: "国内不可用",
+  unknown: "官网未声明",
+};
+const COMMERCIAL_LABELS: Record<string, string> = {
+  allowed: "可商用",
+  paid_only: "付费后可商用",
+  not_allowed: "不可商用",
+  separate_license: "需单独授权",
+  undeclared: "官网未声明",
+};
+
+/**
+ * 战略轮次26：对比页接核验事实层。按站点 URL 键命中 tool-facts
+ * （与详情页 toolFactsOf 同键法）；未命中/pending/unavailable 一律空值
+ * 未验证，绝不推断。verified 出值+核验日期+来源链接；超 TTL 标 stale
+ * 降级（verified 保留、前端灰显，与 price 格口径一致）。不打分不排名。
+ */
+function toolFactCell(
+  site: Site,
+  field: "freeQuota" | "cnAvailability" | "commercialUse" | "chineseSupport" | "watermarkExport",
+  now: number,
+): ComparisonCell {
+  const key = siteDedupeKey(site.url ?? "");
+  const host = key.split(/[/?]/)[0] ?? "";
+  const record = key
+    ? (findCuratedToolFacts(key) ?? (host && host !== key ? findCuratedToolFacts(host) : null))
+    : null;
+  const fact = record?.[field] as ToolFact<unknown> | undefined;
+  if (!fact || fact.status !== "verified" || fact.value == null) {
+    return unverifiedCell(TOOL_FACTS_SOURCE);
+  }
+  const raw = String(fact.value);
+  const value =
+    field === "cnAvailability"
+      ? (CN_LABELS[raw] ?? raw)
+      : field === "commercialUse"
+        ? (COMMERCIAL_LABELS[raw] ?? raw)
+        : raw;
+  return {
+    value,
+    source: TOOL_FACTS_SOURCE,
+    verified: true,
+    verifiedAt: fact.verifiedAt ? Date.parse(`${fact.verifiedAt}T00:00:00Z`) : null,
+    stale: isToolFactStale(field, fact, new Date(now)) ? true : undefined,
+    sourceUrl: fact.sourceUrl ?? null,
+  };
+}
+
 /**
  * 按入参顺序组装对照行（调用方负责按请求 siteIds 顺序传入，并先做本人收藏校验）。
  * now 仅供测试注入过期边界，生产调用方不传（默认 Date.now()）。
@@ -368,5 +428,10 @@ export function buildSiteComparison(items: SiteComparisonInput[], now: number = 
     favorites: favoritesCell(favoriteCount),
     tags: tagsCell(site),
     summary: summaryCell(site),
+    freeQuota: toolFactCell(site, "freeQuota", now),
+    cnAvailability: toolFactCell(site, "cnAvailability", now),
+    commercialUse: toolFactCell(site, "commercialUse", now),
+    chineseSupport: toolFactCell(site, "chineseSupport", now),
+    watermarkExport: toolFactCell(site, "watermarkExport", now),
   }));
 }

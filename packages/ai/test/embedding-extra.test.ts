@@ -180,6 +180,17 @@ describe("createEmbeddingService 进程内路径（mock transformers）", () => 
     await expect(svc.encode("hello")).rejects.toThrow("embedding 模型不可用: 下载失败");
     await svc.close?.();
   });
+
+  it("加载失败进冷却：冷却期内 encode 不再重试加载（防每次搜索重走下载/导入）", async () => {
+    // 2026-12-16 生产实测：transformers 包缺失时缓存 misses=35706、size=0，
+    // 每次搜索都重走一遍加载失败路径。失败后应负缓存一段时间快速失败。
+    mockPipeline.mockRejectedValue(new Error("下载失败"));
+    const svc = createEmbeddingService({ useWorker: false, model: "fake-model" });
+    await expect(svc.encode("hello")).rejects.toThrow("embedding 模型不可用: 下载失败");
+    await expect(svc.encode("world")).rejects.toThrow("embedding 模型不可用: 下载失败");
+    expect(mockPipeline).toHaveBeenCalledTimes(1);
+    await svc.close?.();
+  });
 });
 
 describe("createEmbeddingService Worker 入口", () => {

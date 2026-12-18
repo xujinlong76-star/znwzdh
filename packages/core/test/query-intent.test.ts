@@ -125,3 +125,16 @@ describe("findDidYouMeanSuggestion：词典含拼音键时能建议出拼音形�
     expect(findDidYouMeanSuggestion("zhihhu", ["知乎", "zhihu", "zh", "哔哩哔哩", "bilibili"])).toBe("zhihu");
   });
 });
+
+describe("任务约束槽位 conditions（战略轮次3，只回显不硬过滤）", () => {
+  it("解析预算/国内能用/商用且不进 inferredFacets", () => {
+    const res = parseFacetedQuery("国内能用的抠图工具 每月不超过50元 能商用");
+    expect(res.conditions).toEqual({ budgetCnyMax: 50, regionIntent: "cn_direct", commercialIntent: true, labels: ["预算≤50元", "国内能用", "可商用"] });
+    expect(res.inferredFacets).toEqual({});
+    expect(res.cleanedQuery).toContain("抠图工具");
+  });
+  it("无约束词不产生 conditions，裸金额不误判预算", () => {
+    expect(parseFacetedQuery("抠图工具").conditions).toBeUndefined();
+    expect(parseFacetedQuery("50元优惠券生成器").conditions).toBeUndefined();
+  });
+});

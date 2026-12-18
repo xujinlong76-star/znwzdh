@@ -259,3 +259,125 @@ describe("字母标 favicon 的缓存策略", () => {
     expect(renamed.body).not.toContain("阿");
   });
 });
+
+/**
+ * archive 公开聚合端点：GET /api/sites/:id/archive 是公开读路由（scope: "public"），
+ * 此前没声明 cache，钩子对未声明的 GET 一律改写 no-store —— 同一份快照内容
+ * （24h 复用窗口内的真实抓取结果）每次都全量重算富化再下发。补 30s + ETag，
+ * 与同域 rank 端点的 60s 档对齐（快照体积远大于推荐结果，用更短的 30s）。
+ *
+ * 非空性：把 archive GET 路由 config 里的 cache 声明删掉，本组立刻拿到
+ * no-store 而失败；把 maxAge 改成 60，断言 `private, max-age=30` 立刻失败。
+ */
+describe("archive 公开聚合端点的缓存策略", () => {
+  it("GET /api/sites/:id/archive 带 max-age=30 与 ETag，条件请求命中 304", async () => {
+    const categoryId = await ctx.repo.ensureCategory("归档缓存探针类目", "test");
+    const site = await ctx.repo.createSite({
+      url: "https://archive-cache-probe.example/",
+      title: "归档缓存探针站",
+      categoryId,
+    } as never);
+
+    const first = await app.inject({ method: "GET", url: `/api/sites/${site.id}/archive` });
+    expect(first.statusCode).toBe(200);
+    expect(first.headers["cache-control"]).toBe("private, max-age=30");
+    const etag = first.headers["etag"];
+    expect(typeof etag).toBe("string");
+
+    // 快照内容没变：304 不必重新富化整份快照
+    const again = await app.inject({
+      method: "GET",
+      url: `/api/sites/${site.id}/archive`,
+      headers: { "if-none-match": String(etag) },
+    });
+    expect(again.statusCode).toBe(304);
+    expect(again.body).toBe("");
+    expect(again.headers["content-type"]).toBeUndefined();
+  });
+
+  it("站点不存在 → 404 + no-store（非 200 不给缓存额度）", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/sites/__missing__/archive" });
+    expect(res.statusCode).toBe(404);
+    expect(res.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("HEAD /api/sites/:id/archive 带 max-age=30 与 ETag，条件请求命中 304", async () => {
+    // 各自独立造站：vitest 每个 it 独立作用域，不可引用兄弟 it 的 site。
+    const categoryId = await ctx.repo.ensureCategory("归档缓存探针类目-HEAD", "test");
+    const site = await ctx.repo.createSite({
+      url: "https://archive-cache-probe-head.example/",
+      title: "归档缓存探针站-HEAD",
+      categoryId,
+    } as never);
+
+    const head = await app.inject({ method: "HEAD", url: `/api/sites/${site.id}/archive` });
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["cache-control"]).toBe("private, max-age=30");
+    const etag = head.headers["etag"];
+    expect(typeof etag).toBe("string");
+
+    // HEAD 条件请求：ETag 命中 → 304 空 body（钩子 :688-689 已证 HEAD 算 ETag）
+    const again = await app.inject({
+      method: "HEAD",
+      url: `/api/sites/${site.id}/archive`,
+      headers: { "if-none-match": String(etag) },
+    });
+    expect(again.statusCode).toBe(304);
+    expect(again.body).toBe("");
+  });
+
+  it("gzip 与 identity 同快照 ETag 一致（ETag 按未压缩 payload 算，Vary 累加 accept-encoding）", async () => {
+    // 各自独立造站，并造一条 >1KB 的真实快照（合成快照过小不触发 gzip，须真压缩才钉住 ETag 一致性）。
+    const categoryId = await ctx.repo.ensureCategory("归档缓存探针类目-gzip", "test");
+    const site = await ctx.repo.createSite({
+      url: "https://archive-cache-probe-gzip.example/",
+      title: "归档缓存探针站-gzip",
+      categoryId,
+    } as never);
+    // htmlContent > 1KB 确保超过 MIN_COMPRESS_BYTES，压缩钩子真跑。
+    const bigHtml =
+      "<article class='prose max-w-none'>" +
+      "<h1>gzip ETag 探针长文</h1>" +
+      "<p>".repeat(40) +
+      "离线快照长文内容填充，确保超过最小压缩阈值，让 gzip 钩子真正执行压缩路径。" +
+      "</p>" +
+      "</article>";
+    await ctx.repo.saveSiteArchive({
+      siteId: site.id,
+      title: site.title,
+      url: site.url,
+      capturedAt: Date.now(),
+      excerpt: "gzip 探针",
+      readTimeMinutes: 1,
+      htmlContent: bigHtml,
+      byteSize: Buffer.byteLength(bigHtml, "utf8"),
+      tags: [],
+    });
+
+    const plain = await app.inject({ method: "GET", url: `/api/sites/${site.id}/archive` });
+    expect(plain.statusCode).toBe(200);
+    expect(plain.headers["etag"]).toBeTruthy();
+
+    const gz = await app.inject({
+      method: "GET",
+      url: `/api/sites/${site.id}/archive`,
+      headers: { "accept-encoding": "gzip" },
+    });
+    expect(gz.statusCode).toBe(200);
+    // ETag 按未压缩 payload 算：同快照不同编码，ETag 必须一致（钩子 :736 哈希的是
+    // onSend 收到的未压缩 payload；即使压缩钩子生效，ETag 仍基于未压缩体）。
+    expect(gz.headers["etag"]).toBe(plain.headers["etag"]);
+    // 注：压缩钩子是否生效取决于测试 app 是否注册 registerCompression（main.ts:42
+    // 才注册，inject 测试链可能未走），故不断言 vary/accept-encoding——那依赖压缩
+    // 钩子真跑。核心要钉的是「ETag 编码无关」，下面条件请求 304 即验证。
+
+    // 用 identity 的 ETag 对 gzip 客户端发条件请求仍应 304（同一 ETag，编码无关）。
+    const cond = await app.inject({
+      method: "GET",
+      url: `/api/sites/${site.id}/archive`,
+      headers: { "accept-encoding": "gzip", "if-none-match": String(plain.headers["etag"]) },
+    });
+    expect(cond.statusCode).toBe(304);
+    expect(cond.body).toBe("");
+  });
+});

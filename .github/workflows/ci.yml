@@ -66,8 +66,13 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # 覆盖仓库本地 .npmrc 的国内镜像源，在 GitHub CI 环境直连官方源以保证网络高可靠
-  NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+  # PR 在 GitHub-hosted runner 直连官方源；main push 在本机 WSL2 自托管 runner，
+  # registry.npmjs.org 经代理下载 pnpm tarball 频繁超时（self-installer exit 1，
+  # 2026-12-16 main CI 全作业死于 pnpm/action-setup），改走仓库 .npmrc 同款国内镜像。
+  NPM_CONFIG_REGISTRY: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && 'https://registry.npmmirror.com/' || 'https://registry.npmjs.org/' }}
+  # 与 .npmrc 同口径：大包下载窗口拉长，避免默认 60s fetch 超时误杀自托管作业。
+  NPM_CONFIG_FETCH_TIMEOUT: '600000'
+  NPM_CONFIG_FETCH_RETRIES: '5'
   # Self-hosted main-push runner needs Node native fetch to honor proxy env.
   NODE_OPTIONS: --use-env-proxy
 

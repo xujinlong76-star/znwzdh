@@ -17,15 +17,29 @@ import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
+  ALT_ATTRIBUTION_KEY,
+  buildAlternativeDirectAnswer,
   buildDecisionFaq,
   buildSuitabilityLine,
   platformLabelsOf,
+  popularityDisplay,
   pricingDisplay,
   rankDisplay,
+  toolFactRows,
   trendDisplay,
+  type AlternativeCandidate,
   type SiteDecision,
 } from '@/lib/site-decision'
 import type { HubSite } from '@/lib/navhub-api/types'
+import { buildFactReportDetail } from '@/lib/site-report'
+import { writeSessionJson } from '@/lib/browser-storage'
+
+/** 平替内链点击写跨页归因（轮次20）：目标页主出站消费一次；无 siteId 不写 */
+function rememberAltAttribution(siteId: string | null | undefined, source: 'detail_alt_answer' | 'detail_alt_list') {
+  if (!siteId) return
+  // 存储不可用时 writeSessionJson 返回 false，放弃归因不阻断导航
+  writeSessionJson(ALT_ATTRIBUTION_KEY, { targetSiteId: siteId, source, at: Date.now() })
+}
 
 function KitCell({
   icon,
@@ -71,12 +85,15 @@ export function SiteDecisionKit({
   decision,
   categoryTitle,
   alternatives,
+  onReportFact,
 }: {
   site: HubSite
   decision: SiteDecision | null
   categoryTitle: string | null
   /** 真实替代关系（relations 的 alternative），无则空数组 */
-  alternatives: Array<{ title: string; href: string | null }>
+  alternatives: AlternativeCandidate[]
+  /** 核验事实纠错入口：传入预填详情，由详情页打开既有纠错弹窗；不传则不渲染 */
+  onReportFact?: (detail: string) => void
 }) {
   const cspNonce = useCspNonce()
   const pricing = pricingDisplay(decision?.pricing ?? null)
@@ -100,16 +117,31 @@ export function SiteDecisionKit({
     categoryTitle,
     platformLabels: platformLabelsOf(site.facets),
   })
+  const factRows = toolFactRows(decision?.toolFacts)
+  const popularity = popularityDisplay(decision?.popularity)
   const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
-  const faq = decision ? buildDecisionFaq(decision, { title: site.title }) : []
+  const directAnswer = buildAlternativeDirectAnswer({
+    title: site.title,
+    ownFacts: decision?.toolFacts,
+    alternatives,
+  })
+  const faq = decision
+    ? buildDecisionFaq(decision, {
+        title: site.title,
+        alternativeTitles: alternatives.map((a) => a.title),
+      })
+    : []
 
   const healthValue = decision
     ? decision.health.ok === null
       ? '尚未巡检'
       : (healthState?.label ?? (decision.health.ok ? '可正常打开' : '暂时打不开'))
     : (healthState?.label ?? '暂时取不到')
+  const healthStaleNote =
+    decision?.health.freshness === 'stale' ? '巡检已过期，结果仅供参考' : null
   const healthSub = decision
-    ? (trend ??
+    ? (healthStaleNote ??
+      trend ??
       (decision.health.lastCheckedAt
         ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
         : '暂无巡检记录'))
@@ -162,6 +194,52 @@ export function SiteDecisionKit({
         />
       </div>
 
+      {popularity && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="text-[11px] text-muted-foreground">全网知名度</span>
+          <span className="text-sm font-medium text-foreground">{popularity.value}</span>
+          <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+        </div>
+      )}
+
+      {directAnswer && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">
+            {site.title} 的首选平替：
+            {directAnswer.topHref ? (
+              <a href={safeHref(directAnswer.topHref)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(directAnswer.topSiteId, 'detail_alt_answer')}>
+                {directAnswer.topTitle}
+              </a>
+            ) : (
+              directAnswer.topTitle
+            )}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-foreground">
+            {directAnswer.reasons.join('；')}。{directAnswer.notFor}。
+          </p>
+          {directAnswer.runnersUp.length > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              次选：
+              {directAnswer.runnersUp.map((r, i) => (
+                <span key={r.title}>
+                  {i > 0 ? '、' : ''}
+                  {r.href ? (
+                    <a href={safeHref(r.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(r.siteId, 'detail_alt_answer')}>{r.title}</a>
+                  ) : (
+                    r.title
+                  )}
+                </span>
+              ))}
+            </p>
+          )}
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {directAnswer.basis}
+            {directAnswer.verifiedAt ? `核验于 ${directAnswer.verifiedAt}，据官网。` : ''}
+            <a href="/about#trust" className="text-primary hover:underline">排序与付费隔离规则</a>
+          </p>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -171,12 +249,12 @@ export function SiteDecisionKit({
           <p className="mt-1 text-sm leading-relaxed text-foreground">{suitability}</p>
           {alternatives.length > 0 && (
             <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-              同类替代：
-              {alternatives.slice(0, 3).map((a, i) => (
+              平替与同类替代：
+              {alternatives.slice(0, 5).map((a, i) => (
                 <span key={a.title}>
                   {i > 0 ? '、' : ''}
                   {a.href ? (
-                    <a href={safeHref(a.href)} className="text-primary hover:underline">
+                    <a href={safeHref(a.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(a.siteId, 'detail_alt_list')}>
                       {a.title}
                     </a>
                   ) : (
@@ -210,6 +288,64 @@ export function SiteDecisionKit({
           )}
         </div>
       </div>
+
+      {factRows.length > 0 && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">核验事实</h2>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。
+          </p>
+          <dl className="mt-2 space-y-1.5">
+            {factRows.map((row) => (
+              <div key={row.field} className="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed">
+                <dt className="shrink-0 font-medium text-foreground">{row.label}</dt>
+                <dd className={row.verified ? 'text-foreground' : 'text-muted-foreground'}>
+                  {row.valueText}
+                  {row.verified && row.verifiedAt ? (
+                    <span className="text-muted-foreground">
+                      {' '}
+                      · 核验于 {row.verifiedAt}
+                      {row.stale ? ' · 已过期，待复核' : ''}
+                    </span>
+                  ) : null}
+                  {row.verified && row.sourceUrl ? (
+                    <>
+                      {' '}
+                      <a
+                        href={safeHref(row.sourceUrl)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        官方来源
+                      </a>
+                    </>
+                  ) : null}
+                  {row.note ? <span className="text-muted-foreground">（{row.note}）</span> : null}
+                  {onReportFact ? (
+                    <button
+                      type="button"
+                      className="ml-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                      aria-label={`报告${row.label}信息有误`}
+                      onClick={() =>
+                        onReportFact(
+                          buildFactReportDetail({
+                            label: row.label,
+                            valueText: row.valueText,
+                            verifiedAt: row.verifiedAt,
+                          }),
+                        )
+                      }
+                    >
+                      纠错
+                    </button>
+                  ) : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
 
       {faq.length > 0 && (
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">

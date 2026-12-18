@@ -91,14 +91,50 @@ export const SCENE_PACKS: ScenePack[] = [
     ],
   },
   {
+    // MVP 首选垂直场景（2026-12-16 战略审计）：id 保持 edit-video 不变（URL/收藏不失效），
+    // 内容从「剪视频」3 步升级为短视频创作 6 步可执行工作流，每步可标记完成（进度存本机）。
     id: "edit-video",
-    title: "剪视频",
-    description: "剪一条视频的完整流程：先用剪辑工具成片，再配音、加字幕，最后补齐视频与图片素材。按这个顺序打开下面的网站，一条片子就能从素材做到成片。",
-    intro: "我要剪一个视频",
+    title: "做短视频",
+    description: "做一条短视频的完整工作流：定选题写脚本、备素材或 AI 生成画面、剪辑成片、配音加字幕、做封面标题、发布运营。每一步都配了能直接打开的工具与替代选择，做完一步勾一步。",
+    intro: "我要做一条短视频",
     steps: [
-      { label: "第一步：剪辑成片", queries: ["剪映", "视频剪辑"] },
-      { label: "第二步：配音与字幕", queries: ["配音", "语音合成"] },
-      { label: "第三步：找素材", queries: ["视频素材", "免费素材"] },
+      {
+        label: "第一步：定选题与脚本",
+        queries: ["AI 写作", "写作助手"],
+        purpose: "先定选题与口播脚本，后面每一步都围绕它",
+      },
+      {
+        label: "第二步：备素材与生成画面",
+        queries: ["视频素材", "AI 视频生成"],
+        purpose: "实拍素材不够时用 AI 生成补画面",
+        categories: ["reg-ai-video-generation"],
+        // 编辑锚点（战略轮次12）：国产视频生成两款已入 tool-facts 核验
+        // （价格/免费额度/商用/核验日期可查），钉住保证步骤卡徽章实验
+        // 有真实曝光；顺序即首选推荐（即梦在前：免费额度口径更清楚）。
+        pins: ["nav-b65ebed2b9ad", "nav-56a9382beb8c"],
+      },
+      {
+        label: "第三步：剪辑成片",
+        queries: ["剪映", "视频剪辑"],
+        purpose: "把素材剪成节奏完整的成片",
+        categories: ["reg-ai-video-generation", "reg-ai-audio-voice"],
+      },
+      {
+        label: "第四步：配音与字幕",
+        queries: ["配音", "语音合成"],
+        purpose: "配上中文配音与字幕，没声音也能看懂",
+        categories: ["reg-ai-audio-voice"],
+      },
+      {
+        label: "第五步：封面与标题",
+        queries: ["在线设计", "海报设计"],
+        purpose: "做封面图与标题，决定点开率",
+      },
+      {
+        label: "第六步：发布与运营",
+        queries: ["短视频运营", "账号运营"],
+        purpose: "发布到平台并看数据复盘下一条",
+      },
     ],
   },
   {
@@ -490,10 +526,20 @@ export const SCENE_META: Record<string, SceneMeta> = {
     stepTips: [
       "先定页数和每页一句话结论，再去找模板，比先逛模板站省时间。",
       "整套用同一个模板和字体族，比每页换风格更像一份成稿。",
-      null,
+      "配图只用能商用的素材并记下出处；图标统一线宽和颜色，全套只用一种图标风格。",
     ],
   },
-  "data-sheets": { group: "office", cost: "mixed", level: "quick", weight: 3 },
+  "data-sheets": {
+    group: "office",
+    cost: "mixed",
+    level: "quick",
+    weight: 3,
+    stepTips: [
+      "先定表头和每列填什么，再拉人进来；表头定不下来，后面汇总全是返工。",
+      "给协作者只开编辑自己那几列的权限，关键列锁定，避免误删公式。",
+      "汇总前先查空值和重复行，再让 AI 分析；脏数据喂出来的结论不能直接汇报。",
+    ],
+  },
   "meeting-notes": {
     group: "office",
     cost: "mixed",
@@ -513,8 +559,8 @@ export const SCENE_META: Record<string, SceneMeta> = {
     weight: 4,
     stepTips: [
       "一份简历只服务一个岗位方向，把 JD 里的关键词原样写进经历，过筛率最高。",
-      null,
-      null,
+      "投递前按岗位改一版文件名和开头三行，同一份简历海投所有岗位回复率最低。",
+      "刷题只刷目标岗位的高频题，错题记下原话答案，面试前只看错题本。",
     ],
   },
   "job-interview": { group: "office", cost: "mixed", level: "starter", weight: 2 },
@@ -524,11 +570,14 @@ export const SCENE_META: Record<string, SceneMeta> = {
     group: "media",
     cost: "mixed",
     level: "quick",
-    weight: 4,
+    weight: 5,
     stepTips: [
-      "先按脚本粗剪出时间线，再补音字幕，避免边剪边改结构。",
-      null,
-      null,
+      "先写一句话钩子（前 3 秒说什么），再展开脚本；钩子定不下来就换选题。",
+      "素材先备齐再开剪；AI 生成只补缺的镜头，不整条依赖生成。",
+      "先粗剪出时间线再精修转场，边剪边改结构最费时间。",
+      "字幕逐句校对人名与数字，自动字幕错字是掉粉重灾区。",
+      "封面只放一句大字 + 一个主体，缩小到手机列表尺寸还能读清才算过。",
+      "发布后 2 小时看完播与评论，把问题记进下一条的选题清单。",
     ],
   },
   "design-poster": { group: "media", cost: "mixed", level: "starter", weight: 2 },

@@ -1,7 +1,7 @@
 /**
  * NavHub 中枢服务（Fastify）——装配与横切关注点。
  *
- * 业务路由已按域拆分至 ./routes/*.ts（P1-3 拆分，OpenAPI 由 onRoute hook 同源收集，register 顺序即原路由顺序；现 70 个路由插件）。
+ * 业务路由已按域拆分至 ./routes/*.ts（P1-3 拆分，OpenAPI 由 onRoute hook 同源收集，register 顺序即原路由顺序；现 71 个路由插件）。
  * 本文件只保留：
  *   - Fastify 实例与横切插件装配（cors / rate-limit）
  *   - 指标采集 hook（数据与文本渲染在 ./metrics.ts）
@@ -98,6 +98,7 @@ import { copilotRoutes } from "./routes/copilot.ts";
 import { aiFindRoutes } from "./routes/ai-find.ts";
 import { aiChatRoutes } from "./routes/ai-chat.ts";
 import { videoBiliSummaryRoutes } from "./routes/video-bili-summary.ts";
+import { newsletterRoutes } from "./routes/newsletter.ts";
 import { askRoutes } from "./routes/ask.ts";
 import { compareRoutes } from "./routes/compare.ts";
 import { sitePriceRoutes } from "./routes/site-prices.ts";
@@ -124,7 +125,6 @@ declare module "fastify" {
     routeInventory: readonly RouteEntry[];
   }
 }
-
 
 /**
  * 鉴权失败审计的节流窗口：同一 IP + 同一失败动作，在这个间隔内只记一条。
@@ -506,7 +506,6 @@ export async function buildServer(ctx: AppContext) {
       }
     }
   });
-
 
   // 全局错误兜底：统一错误信封，避免 Fastify 默认 HTML 泄漏栈。
   // 包络由 error-envelope.ts 统一构造（M13）：`error`/`code` 是同一份机器码，
@@ -1251,6 +1250,7 @@ export async function buildServer(ctx: AppContext) {
   await app.register(crawlOperationsRoutes, { ctx });
   // ADR-0012 P2：better-auth 宿主（/api/auth/* 原生 handler + /api/auth-nh/session 会话读取）
   await app.register(authBetterRoutes, { ctx });
+  await app.register(newsletterRoutes, { ctx });
 
   // 统一 JSON 404：默认响应也是 JSON，但这里显式补上 error 码与 requestId，
   // 便于客户端/排障区分「路由不存在」与「业务 404」（例如 site not found）。

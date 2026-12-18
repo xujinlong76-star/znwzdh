@@ -370,16 +370,32 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
         setOwnRecordValue(responseHeaders, key.toLowerCase(), val);
       });
 
-      // 读取响应体并控制尺寸
-      const arrayBuffer = await res.arrayBuffer();
-      if (arrayBuffer.byteLength > maxBytes) {
-        throw new Error(
-          `Response payload exceeded threshold: ${arrayBuffer.byteLength} > ${maxBytes} bytes`
-        );
+      // 边读边计数：不能先 arrayBuffer() 全量缓冲再检查，否则 maxBytes 无法保护内存。
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      if (res.body) {
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          total += value.byteLength;
+          if (total > maxBytes) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error(`Response payload exceeded threshold: ${total} > ${maxBytes} bytes`);
+          }
+          chunks.push(value);
+        }
+      }
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
       }
 
       const decoder = new TextDecoder('utf-8');
-      const text = decoder.decode(arrayBuffer);
+      const text = decoder.decode(bytes);
 
       let data: unknown = text;
       const contentType = responseHeaders['content-type'] || '';

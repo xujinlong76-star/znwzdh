@@ -215,6 +215,22 @@ export function llmTransportError(err: unknown): LlmError {
   return new LlmError("network", "模型请求失败：" + (err instanceof Error ? err.message : String(err)));
 }
 
+/** safeFetch 守卫参数：LLM 总时限沿用调用方预算，DNS 解析单独限时。 */
+export function llmGuardOptions(init: RequestInit, allowPrivateNetwork: boolean, stream: boolean, timeoutMs?: number) {
+  return {
+    method: init.method,
+    headers: Object.fromEntries(new Headers(init.headers).entries()),
+    body: typeof init.body === "string" ? init.body : undefined,
+    signal: init.signal ?? undefined,
+    allowPrivateNetworks: allowPrivateNetwork,
+    allowedPorts: null,
+    maxBytes: MAX_LLM_JSON_RESPONSE_BYTES,
+    maxRedirects: 0,
+    dnsTimeoutMs: DEFAULT_GUARD.timeoutMs,
+    ...(stream ? {} : { timeoutMs: timeoutMs && timeoutMs > 0 ? timeoutMs : DEFAULT_GUARD.timeoutMs }),
+  };
+}
+
 /** 所有 LLM 请求共用的连接级钉扎出口；fetchImpl 只用于测试注入。 */
 export async function requestLlmEndpoint(
   url: string,

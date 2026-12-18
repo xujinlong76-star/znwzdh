@@ -733,7 +733,11 @@ export async function submitUrlsToIndexNow(
         body: JSON.stringify({
           host,
           key,
-          keyLocation: options.keyLocation || `https://${host}/${key}.txt`,
+          // 默认指向运行时路由 /indexnow-key.txt（读 env、改 key 重启即生效），
+          // 与 scripts/indexnow-submit.mjs、scripts/indexnow.mjs 口径统一；
+          // 旧默认 /{key}.txt 依赖 next.config 构建期 rewrite，key 未作
+          // build-arg 注入或轮换后引擎校验必失败。
+          keyLocation: options.keyLocation || `https://${host}/indexnow-key.txt`,
           urlList: batch,
         }),
         signal: AbortSignal.timeout(8000),

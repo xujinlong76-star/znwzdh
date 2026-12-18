@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { GlobalTopBar } from '@/components/global-top-bar'
 import { getFileContent } from '@/lib/github'
 import { normalizeBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 import { HUB_KEYWORDS } from '@/lib/seo/keywords'
@@ -50,5 +51,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * 合集区布局：直接渲染子内容。
  */
 export default function CollectionsLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>
+  return (
+    <>
+      <GlobalTopBar />
+      {children}
+    </>
+  )
 }

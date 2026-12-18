@@ -329,7 +329,13 @@ export function HomeDIYToolbar({
           activeEl.tagName === 'TEXTAREA' ||
           activeEl.tagName === 'SELECT' ||
           (activeEl as HTMLElement).isContentEditable)
-      if (isInput) return
+      // DIY 工具栏内的输入框（快捷指令）按 Esc 也应退出编排：此前 isInput
+      // 一律 return，焦点在工具栏输入框时 Esc 永远退不出（2026-12-18）。
+      const inDiyHud = Boolean(
+        activeEl && (activeEl as HTMLElement).closest?.('[data-diy-hud="true"]'),
+      )
+      if (isInput && !inDiyHud) return
+      if (isInput && inDiyHud && e.key !== 'Escape') return
 
       // 对话框 / 菜单打开时 Esc 归它们：Radix 对话框的 Esc 是「关闭对话框」，
       // 下拉菜单的 Esc 是「收起菜单」；这里不拦，工具栏会顺手退出编排。

@@ -51,15 +51,11 @@ env:
   NODE_OPTIONS: --max-old-space-size=4096
 
 jobs:
-  build-and-verify:
-    name: 云端构建与指纹自检
+  build-and-deploy:
+    name: 云端构建、指纹自检与原子部署
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    outputs:
-      deploy_target: ${{ steps.scope.outputs.target }}
-      app_version: ${{ steps.meta.outputs.version }}
-      build_sha: ${{ steps.meta.outputs.sha }}
-      short_sha: ${{ steps.meta.outputs.short_sha }}
+    environment: production
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -156,31 +152,13 @@ jobs:
             --out-dir=".release-dist" \
             --skip-typecheck
 
-      - name: 归档可追溯发布产物
+      - name: 归档发布清单（可选追溯，不阻断部署）
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: navhub-release-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.short_sha }}
-          path: .release-dist
+          name: navhub-manifest-${{ steps.meta.outputs.version }}-${{ steps.meta.outputs.short_sha }}
+          path: .release-dist/release-manifest.json
           retention-days: 14
-          if-no-files-found: error
-
-  deploy-production:
-    name: 原子部署到 58q8.com 与自动验收
-    needs: [build-and-verify]
-    runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            scripts/ops/deploy-atomic.sh
-
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: navhub-release-${{ needs.build-and-verify.outputs.app_version }}-${{ needs.build-and-verify.outputs.short_sha }}
-          path: .release-dist
 
       - name: 检查部署密钥与配置 SSH
         id: ssh_setup
@@ -203,10 +181,10 @@ jobs:
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          TARGET: ${{ needs.build-and-verify.outputs.deploy_target }}
-          APP_VERSION: ${{ needs.build-and-verify.outputs.app_version }}
-          BUILD_SHA: ${{ needs.build-and-verify.outputs.build_sha }}
-          SHORT_SHA: ${{ needs.build-and-verify.outputs.short_sha }}
+          TARGET: ${{ steps.scope.outputs.target }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+          BUILD_SHA: ${{ steps.meta.outputs.sha }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
         run: |
           SSH_OPTS="-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes"
           scp $SSH_OPTS scripts/ops/deploy-atomic.sh "${DEPLOY_USER}@${DEPLOY_HOST}:/www/wwwroot/www.58q8.com/ops/deploy-atomic.sh"
@@ -228,7 +206,7 @@ jobs:
       - name: 生产多维自动化验收与缓存预热
         id: verify
         env:
-          APP_VERSION: ${{ needs.build-and-verify.outputs.app_version }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
           sleep 4
@@ -285,7 +263,7 @@ jobs:
           echo "🚀 Production verification and cache warm-up passed!"
 
       - name: 验收失败自动秒级回滚
-        if: failure()
+        if: failure() && steps.ssh_setup.outcome == 'success'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -298,5 +276,5 @@ jobs:
           fi
           gh issue create \
             --repo "${{ github.repository }}" \
-            --title "[CD 回滚告警] v${{ needs.build-and-verify.outputs.app_version }} (${{ needs.build-and-verify.outputs.short_sha }}) 部署验收失败已自动回滚" \
+            --title "[CD 回滚告警] v${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.short_sha }}) 部署验收失败已自动回滚" \
             --body "部署 Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true

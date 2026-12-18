@@ -3293,7 +3293,7 @@
 | `apps/web-overlay/test/format-hot-value.test.ts` | 46 |
 | `apps/web-overlay/test/format-relative-time.test.ts` | 41 |
 | `apps/web-overlay/test/fullscan-a8-visit-reporting.test.ts` | 398 |
-| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2295 |
+| `apps/web-overlay/test/fullscan-l-residuals.test.ts` | 2294 |
 | `apps/web-overlay/test/fullscan-round36-collection.test.ts` | 98 |
 | `apps/web-overlay/test/fullscan-round37-collection.test.ts` | 196 |
 | `apps/web-overlay/test/fullscan-round38-review.test.ts` | 122 |

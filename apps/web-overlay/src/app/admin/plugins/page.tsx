@@ -1159,6 +1159,8 @@ export default function AdminPluginsPage() {
             {plugins.map((item) => (
               <div
                 key={item.slug}
+                data-testid="admin-plugin-card"
+                data-plugin-slug={item.slug}
                 className="rounded-2xl border border-border/70 bg-card/60 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:border-border hover:bg-card"
               >
                 <div className="space-y-1.5 max-w-xl">

@@ -19,6 +19,7 @@ import {
   type SitePackPayload,
 } from "@navhub/core";
 import { emitNotification } from "./notifications.ts";
+import { auditStrict } from "./events.ts";
 import { computeManifestChecksum, pluginListOrder, trendingWindowJoin } from "./plugin-helpers.ts";
 import { slugify } from "./dialect.ts";
 import { containsLike } from "../sql-like.ts";
@@ -2762,34 +2763,16 @@ export async function listPluginReviewsForAdmin(
 }
 
 /** 隐藏/恢复评价；状态更新与严格审计在同一事务中提交。 */
-export async function moderatePluginReview(
-  repo: Repository,
-  reviewId: string,
-  action: "hide" | "restore",
-  note: string | null,
-  actor?: PluginActor,
-): Promise<PluginReviewRecord> {
+export async function moderatePluginReview(repo: Repository, reviewId: string, action: "hide" | "restore", note: string | null, actor?: PluginActor): Promise<PluginReviewRecord> {
   return repo.withTransaction(async () => {
     const row = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
     if (!row) throw new Error("评价不存在");
-    const previousStatus = String(row.status ?? "visible");
-    const status = action === "hide" ? "hidden" : "visible";
-    const now = Date.now();
-    const changed = await repo.runCount(
-      "UPDATE plugin_reviews SET status = ?, moderation_note = ?, moderated_at = ?, moderated_by = ?, updated_at = ? WHERE id = ? AND status = ?",
-      [status, note?.trim().slice(0, 500) || null, now, actor?.actor ?? "admin", now, reviewId, previousStatus],
-    );
+    const previousStatus = String(row.status ?? "visible"), status = action === "hide" ? "hidden" : "visible", now = Date.now();
+    const changed = await repo.runCount("UPDATE plugin_reviews SET status = ?, moderation_note = ?, moderated_at = ?, moderated_by = ?, updated_at = ? WHERE id = ? AND status = ?", [status, note?.trim().slice(0, 500) || null, now, actor?.actor ?? "admin", now, reviewId, previousStatus]);
     if (changed !== 1) throw new Error("评价状态已变化，请刷新后重试");
     const updated = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
     if (!updated) throw new Error("更新评价后无法读回");
-    await repo.auditStrict({
-      actor: actor?.actor ?? "admin",
-      actorKind: actor?.actorKind ?? "user",
-      action: `plugin.review.${action}`,
-      target: `${row.plugin_id}:${reviewId}`,
-      diff: { from: previousStatus, to: status, note: note ?? null },
-      ip: actor?.ip,
-    });
+    await auditStrict(repo, { actor: actor?.actor ?? "admin", actorKind: actor?.actorKind ?? "user", action: `plugin.review.${action}`, target: `${row.plugin_id}:${reviewId}`, diff: { from: previousStatus, to: status, note: note ?? null }, ip: actor?.ip });
     return rowToPluginReview(updated);
   });
 }

@@ -624,14 +624,59 @@ describe("用户级配置（个人设置）", () => {
     expect(typeof quota.system.calls.used).toBe("number");
   });
 
-  it("AI 插件生成接口在缺少提示词时拒绝请求", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/user/ai/plugin/generate",
-      headers: H_A,
-      payload: {},
-    });
-    expect(res.statusCode).toBe(400);
+  it("AI 插件生成接口校验身份与参数，并能生成主题清单", async () => {
+    const endpoint = "/api/user/ai/plugin/generate";
+    const invalid = await app.inject({ method: "POST", url: endpoint, headers: H_A, payload: {} });
+    expect(invalid.statusCode).toBe(400);
+
+    const originalFetch = ctx.config.llm.fetchImpl;
+    ctx.config.llm.fetchImpl = (async () =>
+      new Response(
+        JSON.stringify({
+          model: "test-model",
+          choices: [{
+            message: {
+              role: "assistant",
+              content: JSON.stringify({
+                rationale: "覆盖插件生成的模型调用与清单验证路径",
+                manifest: {
+                  manifestVersion: 1,
+                  kind: "theme",
+                  name: "AI 测试主题",
+                  description: "用于覆盖 AI 插件生成路由的主题清单",
+                  version: "1.0.0",
+                  tags: ["test"],
+                  payload: {
+                    accent: "violet",
+                    tokens: {
+                      "--primary": "262 83% 58%",
+                      "--ring": "262 83% 58%",
+                      "--radius": "0.85rem",
+                    },
+                  },
+                },
+              }),
+            },
+          }],
+          usage: { prompt_tokens: 30, completion_tokens: 60, total_tokens: 90 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      )) as typeof fetch;
+
+    try {
+      const generated = await app.inject({
+        method: "POST",
+        url: endpoint,
+        headers: H_A,
+        payload: { prompt: "生成一个紫色主题插件", kind: "theme" },
+      });
+      expect(generated.statusCode).toBe(200);
+      expect(generated.json().ok).toBe(true);
+      expect(generated.json().manifest.kind).toBe("theme");
+      expect(generated.json().manifest.name).toBe("AI 测试主题");
+    } finally {
+      ctx.config.llm.fetchImpl = originalFetch;
+    }
   });
 
   it("管理端模型单价簿可读取并原子替换（含规范化去重）", async () => {

@@ -398,8 +398,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!deduplicated) {
         void ctx.repo
           .audit({
-            actor: req.auth.actor || "admin",
-            actorKind: "admin",
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
             action: "plugin.seed_sync_queued",
             target: "catalog",
             diff: { jobId: id },
@@ -490,7 +490,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 编辑精选开关（管理台） */
   app.patch(
     "/api/plugins/:slug/featured",
-    { config: { scope: "write" } },
+    { config: { scope: "admin" } },
     async (req, reply) => {
       const slug = safeDecodeParam((req.params as { slug: string }).slug);
       const body = (req.body ?? {}) as { featured?: unknown; rank?: unknown };
@@ -498,8 +498,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rank = typeof body.rank === "number" && Number.isFinite(body.rank) ? body.rank : 0;
       try {
         const plugin = await ctx.repo.setPluginFeatured(slug, body.featured, rank, {
-          actor: req.auth.actor || "admin",
-          actorKind: "admin",
+          actor: req.auth.actor,
+          actorKind: req.auth.kind,
           ip: req.ip,
         });
         return { ok: true, plugin: publicPlugin(plugin) };

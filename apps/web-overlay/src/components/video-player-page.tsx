@@ -1108,7 +1108,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                         cid={selectedVideo.videoConfig.cid}
                         p={selectedVideo.videoConfig.p || 1}
                         title={selectedVideo.title}
-                        poster={selectedVideo.icon}
+                        poster={selectedVideo.mediaProxyIconUrl || (selectedVideo.icon?.startsWith('http') ? undefined : selectedVideo.icon)}
                         autoPlay={true}
                         seekSec={chapterSeekSec}
                         preferredEngine={biliEngine}
@@ -1145,7 +1145,7 @@ export function VideoPlayerPage({ initialVideo, initialCategoryId, initialSubCat
                         key={`${selectedVideo.id}-${activeMirror?.id || 'direct'}`}
                         ref={mp4VideoRef}
                         src={embedUrl}
-                        poster={selectedVideo.icon}
+                        poster={selectedVideo.mediaProxyIconUrl || (selectedVideo.icon?.startsWith('http') ? undefined : selectedVideo.icon)}
                         controls
                         autoPlay
                         playsInline

@@ -98,6 +98,8 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "POST", path: "/api/admin/sites/:id/screenshot/failure", scope: "admin" },
   { method: "GET", path: "/api/admin/stats/trends", scope: "read" },
   { method: "GET", path: "/api/admin/user-center/metrics", scope: "read" },
+  { method: "GET", path: "/api/admin/visual/health", scope: "admin" },
+  { method: "GET", path: "/api/admin/visual/jobs", scope: "admin" },
   { method: "POST", path: "/api/ai/chat", scope: "public" },
   { method: "POST", path: "/api/ai/find", scope: "public" },
   { method: "POST", path: "/api/ask", scope: "public" },

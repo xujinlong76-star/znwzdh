@@ -21,6 +21,7 @@ import {
   generateVideoObjectSchema,
 } from '@/lib/video-seo'
 import { lookupVideoPlatform } from '@/lib/video-platform-registry'
+import { signIcon } from '@/lib/media-proxy'
 import { getRelatedVideos } from '@/lib/video-recommendation'
 import { VideoEmbedFacade } from '@/components/video-embed-facade'
 import { VideoAiSummary } from '@/components/video-ai-summary'
@@ -225,7 +226,7 @@ export async function generateMetadata({
       url: canonical,
       title,
       description,
-      imageUrl: item.icon || null,
+      imageUrl: signIcon(item).mediaProxyIconUrl || item.icon || null,
       imageAlt: item.title,
     })),
   }
@@ -373,7 +374,7 @@ export default async function VideoSeoDetailPage({
               <VideoEmbedFacade
                 embedUrl={embedUrl}
                 title={item.title}
-                poster={item.icon || null}
+                poster={signIcon(item).mediaProxyIconUrl || item.icon || null}
                 platformName={platformMeta.shortName}
               />
             ) : (

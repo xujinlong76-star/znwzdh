@@ -3484,7 +3484,7 @@
 | `apps/web-overlay/test/normalize-tags.test.ts` | 111 |
 | `apps/web-overlay/test/not-found.test.ts` | 152 |
 | `apps/web-overlay/test/notification-badge.test.ts` | 20 |
-| `apps/web-overlay/test/notifications.test.ts` | 43 |
+| `apps/web-overlay/test/notifications.test.ts` | 51 |
 | `apps/web-overlay/test/number-dial-badge.test.ts` | 220 |
 | `apps/web-overlay/test/number-dial.test.ts` | 315 |
 | `apps/web-overlay/test/offline-banner.test.ts` | 133 |

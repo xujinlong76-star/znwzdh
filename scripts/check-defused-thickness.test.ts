@@ -152,7 +152,8 @@ describe("check-defused-thickness CLI：三档退出码各有各的形状", () =
     // #487（2026-12-07）：verify-gates 作业接入：+4 道（boundaries / docs-metrics /
     // file-index / docs-index）⇒ 41。
     // 2026-12-16：42 → 45（补登记 web-sites-budget / web-html-budget / generated-consistency）
-    expect(j.registryGateTotal).toBe(45);
+    // 2026-12-18：45 → 46（verify-gates 接入 core-mirrors 未登记副本扫描）
+    expect(j.registryGateTotal).toBe(46);
     expect(j.exitCode).toBe(0);
   });
 

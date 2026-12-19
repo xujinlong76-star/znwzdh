@@ -51,12 +51,6 @@ import { createCustomSiteId } from '@/lib/modular/custom-site-input'
 import { isSafeSiteHref } from '@/lib/modular/diy-presets'
 import { toast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
-// dnd-kit 0.5.3 的 DragDropProvider Props 用 React 18 PropsWithChildren，
-// 与本项目 React 19 的 JSX children 校验冲突（children 属性被判不存在）；
-// 仅此处的类型适配，运行时行为不变。
-const DndProvider = DragDropProvider as unknown as React.ComponentType<
-  React.ComponentProps<typeof DragDropProvider> & { children: ReactNode }
->
 import {
   MERGE_HOVER_DELAY_MS,
   buildDragAnnouncement,
@@ -85,6 +79,8 @@ import {
 
 /** readDiyDragData 的唯一来源是轻量层 diy-drag.ts，这里只 re-export 供旧调用方用 */
 export { readDiyDragData } from '@/lib/modular/diy-drag'
+// 适配 dnd-kit 0.5.3 与 React 19 的 children 类型校验，运行时行为不变。
+const DndProvider = DragDropProvider as unknown as React.ComponentType<React.ComponentProps<typeof DragDropProvider> & { children: ReactNode }>
 
 interface DiyDragProviderProps {
   children: ReactNode
@@ -802,15 +798,8 @@ export function DiyDragProvider({
     [handleDragEndInner, setActiveDragLayer],
   )
 
-  // provider 卸载时拖拽不可能再继续：清标记、放出排队的远端改动，
-  // 避免标记卡在 true 让此后的跨标签合并永远排队。
-  useEffect(() => {
-    return () => {
-      setActiveDragLayer('none')
-      setDiyDragActive(false)
-      flushPendingLayoutSyncMessages()
-    }
-  }, [setActiveDragLayer])
+  // provider 卸载时清标记并放出排队改动，避免标记卡在 true 阻断跨标签合并。
+  useEffect(() => () => { setActiveDragLayer('none'); setDiyDragActive(false); flushPendingLayoutSyncMessages() }, [setActiveDragLayer])
 
   return (
     <DndProvider

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T10:51:30.226Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T14:10:04.075Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 645 | 642 | 3 |
+| `apps/api` | 646 | 643 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9663 | 3101 | 6562 |
@@ -28,9 +28,9 @@
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 383 | 383 | 0 |
+| `scripts` | 385 | 385 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12030** | **5362** | **6667** |
+| **合计** | **12033** | **5365** | **6667** |
 
 ## `根级文件`
 
@@ -96,7 +96,7 @@
 | `.github/dependabot.yml` | 56 |
 | `.github/pull_request_template.md` | 81 |
 | `.github/workflows/bundle-diagnose.yml` | 54 |
-| `.github/workflows/ci.yml` | 1503 |
+| `.github/workflows/ci.yml` | 1506 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |
@@ -142,7 +142,7 @@
 | `apps/api/src/category-align-data.json` | 13079 |
 | `apps/api/src/client-errors.ts` | 152 |
 | `apps/api/src/config.ts` | 955 |
-| `apps/api/src/context.ts` | 271 |
+| `apps/api/src/context.ts` | 287 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
@@ -174,7 +174,7 @@
 | `apps/api/src/index-site.ts` | 86 |
 | `apps/api/src/index.ts` | 15 |
 | `apps/api/src/internal-traffic.ts` | 47 |
-| `apps/api/src/jobs.ts` | 2803 |
+| `apps/api/src/jobs.ts` | 2779 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
 | `apps/api/src/jobs/cron.ts` | 62 |
 | `apps/api/src/jobs/index.ts` | 26 |
@@ -228,7 +228,7 @@
 | `apps/api/src/probe-cache.ts` | 65 |
 | `apps/api/src/probe-metrics-buffer.ts` | 81 |
 | `apps/api/src/profile-service.ts` | 136 |
-| `apps/api/src/restore-staging.ts` | 37 |
+| `apps/api/src/restore-staging.ts` | 90 |
 | `apps/api/src/routes/account.ts` | 593 |
 | `apps/api/src/routes/ai-chat.ts` | 163 |
 | `apps/api/src/routes/ai-config.ts` | 958 |
@@ -301,7 +301,7 @@
 | `apps/api/src/routes/stats.ts` | 346 |
 | `apps/api/src/routes/submissions.ts` | 822 |
 | `apps/api/src/routes/tags.ts` | 223 |
-| `apps/api/src/routes/taxonomy.ts` | 140 |
+| `apps/api/src/routes/taxonomy.ts` | 147 |
 | `apps/api/src/routes/telemetry.ts` | 139 |
 | `apps/api/src/routes/tokens.ts` | 225 |
 | `apps/api/src/routes/trash.ts` | 90 |
@@ -636,8 +636,9 @@
 | `apps/api/test/recipes-validation.test.ts` | 191 |
 | `apps/api/test/request-id-correlation.test.ts` | 95 |
 | `apps/api/test/rescan-1212-plugin-assets.test.ts` | 75 |
-| `apps/api/test/response-cache-headers.test.ts` | 383 |
+| `apps/api/test/response-cache-headers.test.ts` | 420 |
 | `apps/api/test/response-contracts.test.ts` | 1510 |
+| `apps/api/test/restore-staging-read.test.ts` | 35 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
 | `apps/api/test/route-policy.test.ts` | 523 |
 | `apps/api/test/route-scope-gate.test.ts` | 89 |
@@ -689,7 +690,7 @@
 | `apps/api/test/semantic-api.test.ts` | 261 |
 | `apps/api/test/server-coverage.test.ts` | 88 |
 | `apps/api/test/server-static-token-audit.test.ts` | 71 |
-| `apps/api/test/silent-catch-guard.test.ts` | 366 |
+| `apps/api/test/silent-catch-guard.test.ts` | 365 |
 | `apps/api/test/similar-insights.test.ts` | 257 |
 | `apps/api/test/site-alternative-probe-api.test.ts` | 247 |
 | `apps/api/test/site-attachment-guard.test.ts` | 152 |
@@ -768,7 +769,7 @@
 | :--- | ---: |
 | `apps/mcp/package.json` | 19 |
 | `apps/mcp/src/egress-gates.ts` | 147 |
-| `apps/mcp/src/http-server.ts` | 596 |
+| `apps/mcp/src/http-server.ts` | 604 |
 | `apps/mcp/src/http.ts` | 82 |
 | `apps/mcp/src/stdio.ts` | 74 |
 | `apps/mcp/test/egress-gates.test.ts` | 58 |
@@ -1813,14 +1814,14 @@
 | `apps/web-overlay/src/app/admin/navigation/[id]/categories/page.tsx` | 689 |
 | `apps/web-overlay/src/app/admin/navigation/[id]/items/page.tsx` | 578 |
 | `apps/web-overlay/src/app/admin/navigation/[id]/page.tsx` | 219 |
-| `apps/web-overlay/src/app/admin/navigation/[id]/subcategory/[subId]/page.tsx` | 86 |
+| `apps/web-overlay/src/app/admin/navigation/[id]/subcategory/[subId]/page.tsx` | 81 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddCategoryForm.impl.tsx` | 166 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddCategoryForm.tsx` | 28 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddItemForm.impl.tsx` | 418 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddItemForm.tsx` | 28 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddNavigationForm.impl.tsx` | 183 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddNavigationForm.tsx` | 22 |
-| `apps/web-overlay/src/app/admin/navigation/components/AdminSortableList.tsx` | 162 |
+| `apps/web-overlay/src/app/admin/navigation/components/AdminSortableList.tsx` | 168 |
 | `apps/web-overlay/src/app/admin/navigation/components/IconSelector.tsx` | 85 |
 | `apps/web-overlay/src/app/admin/navigation/components/NavigationCard.tsx` | 291 |
 | `apps/web-overlay/src/app/admin/navigation/components/NavigationList.impl.tsx` | 49 |
@@ -1895,7 +1896,7 @@
 | `apps/web-overlay/src/app/api/navigation/export/route.ts` | 35 |
 | `apps/web-overlay/src/app/api/navigation/reorder/route.ts` | 78 |
 | `apps/web-overlay/src/app/api/navigation/restore/route.ts` | 109 |
-| `apps/web-overlay/src/app/api/navigation/route.ts` | 198 |
+| `apps/web-overlay/src/app/api/navigation/route.ts` | 201 |
 | `apps/web-overlay/src/app/api/og/video/route.ts` | 118 |
 | `apps/web-overlay/src/app/api/resource/check-references/route.ts` | 51 |
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
@@ -1969,7 +1970,7 @@
 | `apps/web-overlay/src/app/compare/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/compare/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/compare/page.tsx` | 129 |
-| `apps/web-overlay/src/app/components/theme-provider.tsx` | 13 |
+| `apps/web-overlay/src/app/components/theme-provider.tsx` | 15 |
 | `apps/web-overlay/src/app/custom/error.tsx` | 17 |
 | `apps/web-overlay/src/app/custom/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/custom/page.tsx` | 90 |
@@ -2203,7 +2204,7 @@
 | `apps/web-overlay/src/components/diy/diy-card-menu.tsx` | 367 |
 | `apps/web-overlay/src/components/diy/diy-css-grid.tsx` | 80 |
 | `apps/web-overlay/src/components/diy/diy-drag-context.tsx` | 121 |
-| `apps/web-overlay/src/components/diy/diy-drag-kit.tsx` | 1135 |
+| `apps/web-overlay/src/components/diy/diy-drag-kit.tsx` | 1130 |
 | `apps/web-overlay/src/components/diy/home-diy-share-confirm-dialog.tsx` | 147 |
 | `apps/web-overlay/src/components/diy/home-local-packs-strip.tsx` | 124 |
 | `apps/web-overlay/src/components/diy/layout-pack-studio-dialog.tsx` | 433 |
@@ -2830,7 +2831,7 @@
 | `apps/web-overlay/src/lib/plugins/url-audit-badge.ts` | 39 |
 | `apps/web-overlay/src/lib/prefetch.ts` | 200 |
 | `apps/web-overlay/src/lib/preview-count.ts` | 28 |
-| `apps/web-overlay/src/lib/probe-policy.ts` | 364 |
+| `apps/web-overlay/src/lib/probe-policy.ts` | 367 |
 | `apps/web-overlay/src/lib/profile-view.ts` | 65 |
 | `apps/web-overlay/src/lib/progressive-reveal.ts` | 80 |
 | `apps/web-overlay/src/lib/public-alias-redirects.ts` | 80 |
@@ -3383,7 +3384,7 @@
 | `apps/web-overlay/test/hot-title-detail-link.test.ts` | 41 |
 | `apps/web-overlay/test/href-gates-1214.test.ts` | 64 |
 | `apps/web-overlay/test/html-metadata-context.test.ts` | 65 |
-| `apps/web-overlay/test/html-text.test.ts` | 48 |
+| `apps/web-overlay/test/html-text.test.ts` | 69 |
 | `apps/web-overlay/test/hub-bounded-wait.test.ts` | 68 |
 | `apps/web-overlay/test/hub-breadcrumbs.test.ts` | 148 |
 | `apps/web-overlay/test/hub-cache-revalidate.test.ts` | 132 |
@@ -3843,7 +3844,7 @@
 | `apps/web-overlay/test/video-live-harvest-check.test.ts` | 112 |
 | `apps/web-overlay/test/video-mega-suite.test.ts` | 149 |
 | `apps/web-overlay/test/video-metadata-policy.test.ts` | 60 |
-| `apps/web-overlay/test/video-multi-platform-seo.test.ts` | 358 |
+| `apps/web-overlay/test/video-multi-platform-seo.test.ts` | 376 |
 | `apps/web-overlay/test/video-page-caching.test.ts` | 82 |
 | `apps/web-overlay/test/video-pip-html-sink.test.ts` | 301 |
 | `apps/web-overlay/test/video-playback-throttle.test.ts` | 219 |
@@ -4327,7 +4328,7 @@
 | `docs/global-rd/strategy-12m-draft.md` | 238 |
 | `docs/global-rd/test-gates-inventory.md` | 92 |
 | `docs/me-growth-copy-table.md` | 124 |
-| `docs/metrics.json` | 63 |
+| `docs/metrics.json` | 62 |
 | `docs/navigation-enhancement-plan.md` | 600 |
 | `docs/plan-status.json` | 351 |
 | `docs/product/PRD-首访信任-2026-11-27.md` | 213 |
@@ -4463,7 +4464,7 @@
 | `e2e/front-pages.spec.ts` | 67 |
 | `e2e/global-setup.ts` | 32 |
 | `e2e/half-screen-dock.spec.ts` | 304 |
-| `e2e/helpers.ts` | 694 |
+| `e2e/helpers.ts` | 726 |
 | `e2e/high-contrast.spec.ts` | 434 |
 | `e2e/home-bottom-occlusion-probe.spec.ts` | 138 |
 | `e2e/home-brand-icons.spec.ts` | 106 |
@@ -4479,11 +4480,11 @@
 | `e2e/plugin-market.spec.ts` | 690 |
 | `e2e/plugin-studio.spec.ts` | 122 |
 | `e2e/plugin-uninstall-rollback.spec.ts` | 370 |
-| `e2e/public-pages-coverage.spec.ts` | 215 |
+| `e2e/public-pages-coverage.spec.ts` | 190 |
 | `e2e/quicklinks-sync.spec.ts` | 274 |
 | `e2e/responsive-matrix.spec.ts` | 617 |
 | `e2e/search.spec.ts` | 269 |
-| `e2e/tags-sites-p.spec.ts` | 166 |
+| `e2e/tags-sites-p.spec.ts` | 144 |
 | `e2e/toolbar-360-overflow.spec.ts` | 332 |
 | `e2e/user-center-audit.spec.ts` | 240 |
 | `e2e/user-center-authed.spec.ts` | 82 |
@@ -4635,7 +4636,7 @@
 | `packages/core/src/pricing.ts` | 118 |
 | `packages/core/src/probe-cache.ts` | 235 |
 | `packages/core/src/probe-metrics.ts` | 177 |
-| `packages/core/src/probe-policy.ts` | 358 |
+| `packages/core/src/probe-policy.ts` | 361 |
 | `packages/core/src/profile.ts` | 100 |
 | `packages/core/src/query-correction.ts` | 399 |
 | `packages/core/src/query-intent.ts` | 266 |
@@ -4805,10 +4806,10 @@
 | `packages/mcp/src/handlers/jobs.ts` | 87 |
 | `packages/mcp/src/handlers/plugins.ts` | 210 |
 | `packages/mcp/src/handlers/shared.ts` | 223 |
-| `packages/mcp/src/handlers/sites.ts` | 371 |
+| `packages/mcp/src/handlers/sites.ts` | 376 |
 | `packages/mcp/src/handlers/state-sync.ts` | 106 |
 | `packages/mcp/src/handlers/user-center.ts` | 212 |
-| `packages/mcp/src/host-context.ts` | 44 |
+| `packages/mcp/src/host-context.ts` | 55 |
 | `packages/mcp/src/mcp-server.ts` | 58 |
 | `packages/mcp/src/tools.ts` | 164 |
 | `packages/mcp/test/compare-sites.test.ts` | 352 |
@@ -4888,7 +4889,7 @@
 | `packages/store/src/repository/discovery-candidates.ts` | 257 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 207 |
-| `packages/store/src/repository/events.ts` | 882 |
+| `packages/store/src/repository/events.ts` | 885 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
 | `packages/store/src/repository/favorites.ts` | 750 |
 | `packages/store/src/repository/healing-proposals.ts` | 238 |
@@ -5019,7 +5020,7 @@
 | `packages/store/test/notification-email-relay.test.ts` | 110 |
 | `packages/store/test/notification-outbox-user-data.test.ts` | 101 |
 | `packages/store/test/notification-outbox.test.ts` | 418 |
-| `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
+| `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 354 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
 | `packages/store/test/pg-dialect.e2e.test.ts` | 566 |
 | `packages/store/test/pg-guard.ts` | 31 |
@@ -5161,7 +5162,7 @@
 | `scripts/check-dead-modules.mjs` | 348 |
 | `scripts/check-dead-modules.test.ts` | 44 |
 | `scripts/check-defused-thickness.mjs` | 159 |
-| `scripts/check-defused-thickness.test.ts` | 196 |
+| `scripts/check-defused-thickness.test.ts` | 197 |
 | `scripts/check-deps-integrity.mjs` | 208 |
 | `scripts/check-deps-integrity.test.ts` | 111 |
 | `scripts/check-dom-budget.mjs` | 310 |
@@ -5237,7 +5238,7 @@
 | `scripts/check-web-overlay-staged.test.ts` | 188 |
 | `scripts/check-web-overlay.mjs` | 312 |
 | `scripts/ci-defused-gates.mjs` | 216 |
-| `scripts/ci-defused-thickness.test.ts` | 156 |
+| `scripts/ci-defused-thickness.test.ts` | 157 |
 | `scripts/ci-defused.test.ts` | 1387 |
 | `scripts/ci-red-ledger.mjs` | 181 |
 | `scripts/ci-red-ledger.test.ts` | 387 |
@@ -5251,7 +5252,7 @@
 | `scripts/codeql-triage.mjs` | 351 |
 | `scripts/commit-atomicity.test.ts` | 1064 |
 | `scripts/commit-safe.mjs` | 116 |
-| `scripts/core-mirrors.json` | 117 |
+| `scripts/core-mirrors.json` | 129 |
 | `scripts/count-precommit-bypasses.mjs` | 188 |
 | `scripts/count-precommit-bypasses.test.ts` | 244 |
 | `scripts/csp-report-aggregate.mjs` | 108 |
@@ -5320,7 +5321,7 @@
 | `scripts/gates.json` | 432 |
 | `scripts/gen-docs-index.mjs` | 506 |
 | `scripts/gen-docs-index.test.ts` | 81 |
-| `scripts/gen-docs-metrics.mjs` | 327 |
+| `scripts/gen-docs-metrics.mjs` | 326 |
 | `scripts/gen-docs-metrics.test.ts` | 117 |
 | `scripts/gen-file-index.mjs` | 150 |
 | `scripts/gen-hub-route-policy.mjs` | 150 |
@@ -5334,6 +5335,7 @@
 | `scripts/generate-rest-contract-types.mjs` | 93 |
 | `scripts/generate-rest-contract-types.test.ts` | 112 |
 | `scripts/generate-web-mirror.mjs` | 166 |
+| `scripts/guard-mcp-enrich-governance.mjs` | 25 |
 | `scripts/guard-patches/duration-includes-queue.json` | 17 |
 | `scripts/guard-recipes.json` | 66 |
 | `scripts/guard-recipes.test.ts` | 132 |
@@ -5349,7 +5351,7 @@
 | `scripts/junit-summary.test.ts` | 207 |
 | `scripts/lib/ci-attribution.mjs` | 803 |
 | `scripts/lib/ci-defused-thickness.mjs` | 101 |
-| `scripts/lib/ci-defused.mjs` | 969 |
+| `scripts/lib/ci-defused.mjs` | 970 |
 | `scripts/lib/ci-red-ledger.mjs` | 292 |
 | `scripts/lib/ci-workflow.mjs` | 193 |
 | `scripts/lib/ci-workflow.test.ts` | 195 |
@@ -5424,7 +5426,8 @@
 | `scripts/push-to-github-safety.test.ts` | 42 |
 | `scripts/push-to-github.bat` | 80 |
 | `scripts/push-to-github.sh` | 70 |
-| `scripts/qualityGuard.ts` | 458 |
+| `scripts/qualityGuard.test.ts` | 27 |
+| `scripts/qualityGuard.ts` | 471 |
 | `scripts/release-check.mjs` | 103 |
 | `scripts/repro-ci.mjs` | 398 |
 | `scripts/rollback-plugin-taps.mjs` | 94 |

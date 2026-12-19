@@ -4,7 +4,7 @@
 
 ## 实测状态（08:17–08:22 CST）
 
-- main `df7c95e463b28ceab868ad6abd2415464c98a420` 未前进；open PR 199、issue 4（#844/#752/#720/#202）、dependabot 0、CodeQL 9（high 5、medium 4）。
+- main 实测时 `df7c95e463b28ceab868ad6abd2415464c98a420`，周期内前进至 `d7fb5335e6c3e0840142db4a1e4b337fab583b6a`（#885 Yandex/头条站点验证 meta 合入）；本报告分支已按新 main 重生成文件索引；open PR 199、issue 4（#844/#752/#720/#202）、dependabot 0、CodeQL 9（high 5、medium 4）。
 - runner 4 台全部 offline（Windows 亦已 offline，07:47 时为 online）；queued/pending 不算通过。
 - 线上旧部署 `b3c421dcf2dcf4b647338e6a4f7e55dfa0ac492f`：apex 301→www；www 200/813913B/4.31s；/api/health 200 ok；/api/hub/sites 200；robots 双 sitemap www、Disallow /search。流量无数据源，标无。
 - main CI run 50329023261 pending；health-probe 最新 50413644141 queued（上一轮 failure）；video-harvest 50397039663 failure 连红。

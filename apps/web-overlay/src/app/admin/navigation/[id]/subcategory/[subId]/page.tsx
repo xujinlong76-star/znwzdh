@@ -12,14 +12,8 @@ import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { Icons } from '@/components/icons'
 import { NavigationItem, NavigationSubItem } from '@/types/navigation'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+// components/ui/table 在当前快照中不存在且下方表格区仍是占位注释，此处为死导入，导致全站 tsc 报 TS2307。
+// 后续实现表格时先补齐真实组件再引回。
 
 export default function SubCategoryItemsPage() {
   const params = useParams()

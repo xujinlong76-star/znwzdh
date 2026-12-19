@@ -12,14 +12,9 @@ import { Input } from '@/components/ui/input'
 import { useToast } from '@/components/ui/use-toast'
 import { Icons } from '@/components/icons'
 import { NavigationItem, NavigationSubItem } from '@/types/navigation'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+// Table 一族在本 vendored 上游快照不存在，且表格区仍是 TODO、JSX 未使用；
+// 死导入会让 tsc TS2307（check-frontend-typecheck 阈值 0）整站失败。实现表格时先落地
+// components/ui/table 再引回。
 
 export default function SubCategoryItemsPage() {
   const params = useParams()

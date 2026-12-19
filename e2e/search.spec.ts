@@ -1,5 +1,5 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test';
-import { clickUntilVisible, pressUntilVisible } from './helpers';
+import { clickUntilVisible, postWithRateLimitRetry, pressUntilVisible } from './helpers';
 
 async function openSearch(page: Page) {
   // 移动端（<640）搜索收为图标钮：真实用户先点「打开搜索」展开搜索行，
@@ -214,11 +214,11 @@ test.describe('搜索结果卡一键收藏（AC-F2/F3/F4）', () => {
         return;
       }
     }
-    const siteRes = await req.post(`${base}/api/sites`, {
-      data: { url: SITE_URL, title: SITE_TITLE, description: 'E2E 收藏可达性种子站点', categoryId: leaf!.id },
+    const siteRes = await postWithRateLimitRetry(req, `${base}/api/sites`, {
+      url: SITE_URL, title: SITE_TITLE, description: 'E2E 收藏可达性种子站点', categoryId: leaf!.id,
     });
-    // 409 网址已存在也算种子就绪
-    expect([201, 409], `建站点失败: ${await siteRes.text()}`).toContain(siteRes.status());
+    // 409 网址已存在也算种子就绪；429 已在 helper 内按 retryAfterSeconds 退避重试
+    expect([201, 409], `建站点失败: ${await siteRes.text()}`).toContain(siteRes.status);
     seeded = true;
   }
 

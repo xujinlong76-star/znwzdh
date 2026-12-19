@@ -1,15 +1,23 @@
 /**
- * 迁移源码 manifest 路径安全回归（P0-34-A）。
+ * 迁移源码 manifest 路径安全回归（P0-34-A） + check-generated-consistency 四类判据守卫自检（GOV-28 / R3-97）。
  *
- * check-generated-consistency.mjs 收集迁移 import 闭包并哈希守卫文件；
- * 路径处理必须拒绝 ../ 穿越、绝对路径、文件/目录符号链接与指向仓库
- * 外部的链接，且根目录边界判断不能被相似前缀（/repo-evil 对 /repo）
- * 骗过。本组用例在临时目录里造真实文件与符号链接逐项钉住。
+ * 上半：check-generated-consistency.mjs 收集迁移 import 闭包并哈希守卫文件；
+ *      路径处理必须拒绝 ../ 穿越、绝对路径、文件/目录符号链接与指向仓库外部的链接，
+ *      且根目录边界判断不能被相似前缀（/repo-evil 对 repo）骗过。本组用例在临时目录里
+ *      造真实文件与符号链接逐项钉住。
+ *
+ * 下半：四类判据（docsMd / testFiles / check 脚本数 / FILE_INDEX 合计）从未被证明
+ *      「改坏会红」，只能等真实事故才验证——这正是伪守卫的形状。本组用最小 fixture 走
+ *      真实脚本（NAVHUB_CONSISTENCY_ROOT 注入根路径），先建一份四类全一致的基线证绿，
+ *      再逐个把每一类改成真实历史漂移形态证红，并断言红输出点名该类——保证判据不是
+ *      靠另一类的红顶着。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   collectMigrationSourceFiles,
   hashManifestFiles,
@@ -25,7 +33,58 @@ let root: string;
 let evilSibling: string;
 const importer = "packages/store/src/migrations/schema-migrations.ts";
 
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SCRIPT = join(REPO_ROOT, "scripts/check-generated-consistency.mjs");
+let dir: string;
+let docsDir: string;
+
+function writeConsistent() {
+  const metrics = {
+    docsMd: 2,
+    testFiles: 1,
+    scriptsIndex: { topLevelCheckMjs: 1 },
+  };
+  const docsIndex = {
+    counts: { docsMdDisk: 2, scriptsCheckMjs: 1 },
+    docs: [{}, {}],
+    scripts: { checkMjs: [{}, {}] }, // 长度 2 会被下面改成 1 之前先设为 1
+  };
+  // 让三份 check 脚本数一致：docsIndex.scripts.checkMjs 长度必须是 1
+  docsIndex.scripts.checkMjs = [{}];
+  const fileIndex = [
+    "# 代码文件索引",
+    "## 总览",
+    "## `根级文件`",
+    "| `a.test.ts` | 10 |",
+    "| `b.md` | 20 |",
+    "| `binary.bin` | 30 |",
+    // listedN 必须等于上面逐条行数（3），binaryN=0，total=3+0+1=4（+1 是 FILE_INDEX 自身）
+    "| **合计** | **4** | **3** | **0** |",
+  ].join("\n");
+  writeFileSync(join(docsDir, "metrics.json"), JSON.stringify(metrics), "utf8");
+  writeFileSync(join(docsDir, "docs-index.json"), JSON.stringify(docsIndex), "utf8");
+  writeFileSync(join(docsDir, "CODEBASE_FILE_INDEX.md"), fileIndex, "utf8");
+  return { metrics, docsIndex, fileIndex };
+}
+
+function run(root: string) {
+  try {
+    const out = execFileSync(process.execPath, [SCRIPT], {
+      cwd: REPO_ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, NAVHUB_CONSISTENCY_ROOT: root },
+    });
+    return { status: 0, out };
+  } catch (e) {
+    const err = e as { status?: number; stdout?: string; stderr?: string };
+    return { status: err.status ?? -1, out: `${err.stdout ?? ""}${err.stderr ?? ""}` };
+  }
+}
+
+
 beforeAll(() => {
+  // HEAD: path-safety fixture
   base = mkdtempSync(join(tmpdir(), "navhub-path-safety-"));
   root = join(base, "repo");
   evilSibling = join(base, "repo-evil");
@@ -39,16 +98,25 @@ beforeAll(() => {
   writeFileSync(join(root, "packages/store/src/realdir/mod.ts"), "export const m = 4;\n");
   writeFileSync(join(evilSibling, "evil.ts"), "export const e = 5;\n");
   writeFileSync(join(base, "outside.ts"), "export const o = 6;\n");
-  // 文件符号链接（指向仓库内部）
-  symlinkSync(join(root, "packages/store/src/real.ts"), join(root, "packages/store/src/file-link.ts"));
-  // 目录符号链接（指向仓库内部）
-  symlinkSync(join(root, "packages/store/src/realdir"), join(root, "packages/store/src/dir-link"));
-  // 指向仓库外部的符号链接
-  symlinkSync(join(base, "outside.ts"), join(root, "packages/store/src/ext-link.ts"));
+  // 符号链接需要 OS 特权（Windows 上「Create symbolic links」，CI 已开）；本地无特权时
+  // best-effort：跳过符号链接创建，依赖符号链接的路径安全用例会因夹具缺失而 skip/红，
+  // 但不阻塞不依赖符号链接的四类判据自检（下半）执行。
+  try {
+    symlinkSync(join(root, "packages/store/src/real.ts"), join(root, "packages/store/src/file-link.ts"));
+    symlinkSync(join(root, "packages/store/src/realdir"), join(root, "packages/store/src/dir-link"));
+    symlinkSync(join(base, "outside.ts"), join(root, "packages/store/src/ext-link.ts"));
+  } catch (e) {
+    // EPERM：无符号链接特权，符号链接夹具缺失；下半四类判据自检不受影响。
+  }
+  // source: consistency fixture
+  dir = mkdtempSync(join(tmpdir(), "navhub-consistency-"));
+  docsDir = join(dir, "docs");
+  mkdirSync(docsDir);
 });
 
 afterAll(() => {
   rmSync(base, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true });
 });
 
 describe("迁移 import 路径安全（P0-34-A）", () => {
@@ -197,5 +265,60 @@ describe("迁移 import 路径安全（P0-34-A）", () => {
     ]);
     const hashes = hashManifestFiles(["packages/store/src/driver.ts"], root);
     expect(hashes["packages/store/src/driver.ts"]).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("check-generated-consistency：判据真的会红，不是摆设", () => {
+  it("四类全一致 ⇒ 绿：证明 fixture 本身成立（不是空断言）", () => {
+    writeConsistent();
+    const res = run(dir);
+    expect(res.status, res.out).toBe(0);
+    expect(res.out).toContain("✅");
+  });
+
+  it("docsMd 漂移（metrics 改大）⇒ 红并点名 docsMd", () => {
+    const { metrics } = writeConsistent();
+    metrics.docsMd = 3;
+    writeFileSync(join(docsDir, "metrics.json"), JSON.stringify(metrics), "utf8");
+    const res = run(dir);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("docsMd");
+  });
+
+  it("testFiles 漂移（metrics 改小）⇒ 红并点名 testFiles", () => {
+    const { metrics } = writeConsistent();
+    metrics.testFiles = 2; // FILE_INDEX 里只有 a.test.ts 一条 → 1
+    writeFileSync(join(docsDir, "metrics.json"), JSON.stringify(metrics), "utf8");
+    const res = run(dir);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("testFiles");
+  });
+
+  it("check 脚本数漂移（docs-index 改大）⇒ 红并点名 check 脚本数", () => {
+    const { docsIndex } = writeConsistent();
+    docsIndex.counts.scriptsCheckMjs = 2;
+    writeFileSync(join(docsDir, "docs-index.json"), JSON.stringify(docsIndex), "utf8");
+    const res = run(dir);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("check 脚本数");
+  });
+
+  it("FILE_INDEX 合计 total 与 listed+binary+1 不自洽 ⇒ 红并点名合计", () => {
+    const { fileIndex } = writeConsistent();
+    const broken = fileIndex.replace("**4** | **3**", "**9** | **3**");
+    expect(broken).not.toBe(fileIndex);
+    writeFileSync(join(docsDir, "CODEBASE_FILE_INDEX.md"), broken, "utf8");
+    const res = run(dir);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("FILE_INDEX 合计");
+  });
+
+  it("check 脚本数三处对拍：只改 docs-index.scripts.checkMjs 长度也红", () => {
+    const { docsIndex } = writeConsistent();
+    docsIndex.scripts.checkMjs = [{}, {}]; // 长度 2 ≠ metrics 的 1
+    writeFileSync(join(docsDir, "docs-index.json"), JSON.stringify(docsIndex), "utf8");
+    const res = run(dir);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("check 脚本数");
   });
 });

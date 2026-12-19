@@ -39,6 +39,8 @@
  *
  * 用法：node scripts/check-generated-consistency.mjs
  *       node scripts/check-generated-consistency.mjs --write-migration-manifest
+ *   NAVHUB_CONSISTENCY_ROOT=<dir>  可选：把三份生成物与 git 根指向别处（测试用），
+ *                                   默认仍是本脚本所在仓库根。
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -57,7 +59,7 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = process.env.NAVHUB_CONSISTENCY_ROOT || resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mjs)$/;
 
 const MIGRATION_ENTRY = "packages/store/src/migrations/schema-migrations.ts";
@@ -382,12 +384,20 @@ function main() {
   const problems = [];
   const notes = [];
 
-  try {
-    checkMigrationSourceManifest(problems);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("[generated-consistency] ✗ migration source manifest 生成失败：" + message);
-    problems.push(message);
+  // 测试隔离：NAVHUB_CONSISTENCY_ROOT 指向最小 fixture（只有 docs/ 三份生成物），
+  // 没有 packages/store 迁移结构——此时只跑四类判据自检，跳过迁移 manifest 检查。
+  // 生产（无该 env）时两类检查都跑。
+  const isolated = Boolean(process.env.NAVHUB_CONSISTENCY_ROOT);
+  if (!isolated) {
+    try {
+      checkMigrationSourceManifest(problems);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("[generated-consistency] ✗ migration source manifest 生成失败：" + message);
+      problems.push(message);
+    }
+  } else {
+    notes.push("NAVHUB_CONSISTENCY_ROOT 注入（测试隔离）：跳过迁移 manifest 检查，仅跑四类生成物判据");
   }
 
   function check(label, values) {

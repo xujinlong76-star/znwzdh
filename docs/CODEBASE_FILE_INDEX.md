@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T03:23:20.186Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T04:02:28.358Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,10 +14,10 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 643 | 640 | 3 |
+| `apps/api` | 645 | 642 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9651 | 3089 | 6562 |
+| `apps/web-overlay` | 9660 | 3098 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12012** | **5344** | **6667** |
+| **合计** | **12023** | **5355** | **6667** |
 
 ## `根级文件`
 
@@ -306,7 +306,8 @@
 | `apps/api/src/routes/verify.ts` | 372 |
 | `apps/api/src/routes/video-bili-summary.ts` | 225 |
 | `apps/api/src/routes/videos.ts` | 438 |
-| `apps/api/src/routes/visual.ts` | 143 |
+| `apps/api/src/routes/visual-read-model.ts` | 116 |
+| `apps/api/src/routes/visual.ts` | 167 |
 | `apps/api/src/routes/wanted-searches.ts` | 68 |
 | `apps/api/src/routes/workspaces.ts` | 688 |
 | `apps/api/src/scene-favorites.ts` | 103 |
@@ -357,6 +358,7 @@
 | `apps/api/src/video-shards.ts` | 191 |
 | `apps/api/test/account-api.test.ts` | 770 |
 | `apps/api/test/admin-seed-guard.test.ts` | 210 |
+| `apps/api/test/admin-visual.test.ts` | 66 |
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
 | `apps/api/test/ai-chat-coverage.test.ts` | 112 |
 | `apps/api/test/ai-chat.test.ts` | 216 |
@@ -1788,7 +1790,7 @@
 | `apps/web-overlay/src/app/about/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/about/page.tsx` | 92 |
 | `apps/web-overlay/src/app/admin/AdminDashboardClient.tsx` | 1494 |
-| `apps/web-overlay/src/app/admin/AdminLayoutClient.tsx` | 575 |
+| `apps/web-overlay/src/app/admin/AdminLayoutClient.tsx` | 584 |
 | `apps/web-overlay/src/app/admin/ai/page.tsx` | 607 |
 | `apps/web-overlay/src/app/admin/audit/page.tsx` | 262 |
 | `apps/web-overlay/src/app/admin/categories/page.tsx` | 488 |
@@ -1801,6 +1803,7 @@
 | `apps/web-overlay/src/app/admin/error.tsx` | 18 |
 | `apps/web-overlay/src/app/admin/facets/page.tsx` | 664 |
 | `apps/web-overlay/src/app/admin/jobs/page.tsx` | 1008 |
+| `apps/web-overlay/src/app/admin/jobs/visual-job-detail.tsx` | 31 |
 | `apps/web-overlay/src/app/admin/layout.tsx` | 111 |
 | `apps/web-overlay/src/app/admin/loading.tsx` | 48 |
 | `apps/web-overlay/src/app/admin/navigation/[id]/categories/[categoryId]/items/page.tsx` | 617 |
@@ -1853,6 +1856,13 @@
 | `apps/web-overlay/src/app/admin/videos/components/VideoSeoGovernancePanel.tsx` | 373 |
 | `apps/web-overlay/src/app/admin/videos/components/VideoTelemetryDashboard.tsx` | 395 |
 | `apps/web-overlay/src/app/admin/videos/page.tsx` | 361 |
+| `apps/web-overlay/src/app/admin/visual/health/components/health-panel.tsx` | 72 |
+| `apps/web-overlay/src/app/admin/visual/health/page.tsx` | 5 |
+| `apps/web-overlay/src/app/admin/visual/jobs/components/duration-chart.tsx` | 18 |
+| `apps/web-overlay/src/app/admin/visual/jobs/components/jobs-panel.tsx` | 69 |
+| `apps/web-overlay/src/app/admin/visual/jobs/page.tsx` | 5 |
+| `apps/web-overlay/src/app/admin/visual/use-visual-snapshot.ts` | 74 |
+| `apps/web-overlay/src/app/admin/visual/visual-frame.tsx` | 43 |
 | `apps/web-overlay/src/app/api/[[...path]]/route.ts` | 74 |
 | `apps/web-overlay/src/app/api/admin/stats/route.ts` | 66 |
 | `apps/web-overlay/src/app/api/auth/[...nextauth]/auth.ts` | 12 |
@@ -2663,7 +2673,7 @@
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 502 |
 | `apps/web-overlay/src/lib/hub-read-proxy.ts` | 151 |
-| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 447 |
+| `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 449 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 117 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
 | `apps/web-overlay/src/lib/identity-keys.ts` | 13 |
@@ -3094,6 +3104,7 @@
 | `apps/web-overlay/test/admin-sortable-guard.test.ts` | 90 |
 | `apps/web-overlay/test/admin-tags.test.ts` | 55 |
 | `apps/web-overlay/test/admin-taxonomy-kinds.test.ts` | 47 |
+| `apps/web-overlay/test/admin-visual-render.test.ts` | 62 |
 | `apps/web-overlay/test/ai-find-telemetry.test.ts` | 40 |
 | `apps/web-overlay/test/ai-plugin-studio-generation-error.test.ts` | 136 |
 | `apps/web-overlay/test/algo-numbers-verify.test.ts` | 175 |

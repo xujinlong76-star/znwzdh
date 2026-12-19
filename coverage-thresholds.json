@@ -485,7 +485,7 @@
     }
   },
   "criticalFiles": {
-    "_note": "文档 §3.2 C 层：5 个具名安全/数据边界文件 + apps/api/src/routes/*.ts 全部 81 个路由文件（2026-12-13 补登记 9 个后增路由，floor 取 CI coverage-summary 实测截断 2dp；scene-reviews 仅 30% 为存量欠账，先锁防退化）。floor = 2026-12-03 逐文件实测截断 2dp（零容差、只升不降）；enforced 后低于 floor 或文件不在覆盖产物里都判红。删除/改名路由文件时须同 PR 删改本清单条目。",
+    "_note": "文档 §3.2 C 层：5 个具名安全/数据边界文件 + apps/api/src/routes/*.ts 全部 81 个路由文件（2026-12-13 补登记 9 个后增路由，floor 取 CI coverage-summary 实测截断 2dp；scene-reviews 仅 30% 为存量欠账，先锁防退化）。floor = 2026-12-03 逐文件实测截断 2dp（零容差、只升不降）；enforced 后低于 floor 或文件不在覆盖产物里都判红。删除/改名路由文件时须同 PR 删改本清单条目。2026-12-19 #988 新增 visual-read-model.ts 同 PR 登记，floor 取定向实测（lines 88.88/functions 80.76/branches 60）下方保守值防全量口径抖动。",
     "paths": [
       "packages/store/src/repository.ts",
       "apps/api/src/server.ts",
@@ -564,6 +564,7 @@
       "apps/api/src/routes/video-bili-summary.ts",
       "apps/api/src/routes/videos.ts",
       "apps/api/src/routes/visual.ts",
+      "apps/api/src/routes/visual-read-model.ts",
       "apps/api/src/routes/wanted-searches.ts",
       "apps/api/src/routes/workspaces.ts",
       "apps/api/src/routes/drama-unified.ts",
@@ -953,6 +954,11 @@
         "lines": 38.22,
         "functions": 25,
         "branches": 13.09
+      },
+      "apps/api/src/routes/visual-read-model.ts": {
+        "lines": 87,
+        "functions": 79,
+        "branches": 58
       },
       "apps/api/src/routes/wanted-searches.ts": {
         "lines": 100,

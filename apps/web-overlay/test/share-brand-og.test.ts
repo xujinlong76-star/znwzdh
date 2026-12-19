@@ -39,7 +39,7 @@ vi.mock("@/lib/github", () => ({
   })),
 }));
 
-const { FALLBACK_BRAND, normalizeBrandName, pageShareMetadata } = await import("../src/lib/seo/metadata");
+const { FALLBACK_BRAND, loadNowMs, normalizeBrandName, pageShareMetadata } = await import("../src/lib/seo/metadata");
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OVERLAY = resolve(HERE, "..");
@@ -129,4 +129,14 @@ describe("源码钉子", () => {
 // mock 卫生（D2）：清除本文件的模块 mock 缓存，避免驻留同 worker 的后续文件
 afterAll(() => {
   vi.resetModules();
+});
+
+describe("loadNowMs（#901 日期守卫时钟注入）", () => {
+  it("返回当前时刻毫秒，供 site-dates 未来守卫注入（不直读渲染时钟）", async () => {
+    const before = Date.now();
+    const now = await loadNowMs();
+    const after = Date.now();
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(now).toBeLessThanOrEqual(after);
+  });
 });

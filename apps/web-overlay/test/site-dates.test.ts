@@ -65,5 +65,7 @@ describe('formatArchiveDay', () => {
     expect(formatArchiveDay(null)).toBeNull()
     expect(formatArchiveDay(0)).toBeNull()
     expect(formatArchiveDay(Number.NaN)).toBeNull()
+    // 超出 Date 可表示范围（>8.64e15）toLocaleDateString 抛 RangeError，整行省略不崩页
+    expect(formatArchiveDay(9e15)).toBeNull()
   })
 })

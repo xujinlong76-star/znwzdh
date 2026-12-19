@@ -653,7 +653,7 @@ export default function HotView({
                 /* 2026-11-21 移动端：5 个胶囊在 360px 下换行会挤压状态徽标，
                    改为横滚 + 两端 mask-image 渐变提示「还有更多」。
                    sm 起恢复换行（空间够，换行比滚动更省一次操作）。 */
-                className="no-scrollbar flex w-full snap-x items-center gap-1.5 overflow-x-auto pb-1 max-sm:[mask-image:linear-gradient(to_right,transparent_0,black_12px,black_calc(100%-12px),transparent_100%)] sm:flex-wrap sm:overflow-visible sm:[mask-image:none]"
+                className="no-scrollbar flex w-full snap-x items-center gap-1.5 overflow-x-auto py-2.5 -mt-2.5 -mb-1.5 max-sm:[mask-image:linear-gradient(to_right,transparent_0,black_12px,black_calc(100%-12px),transparent_100%)] sm:flex-wrap sm:overflow-visible sm:[mask-image:none]"
               >
                 {RANK_DOMAINS.map((d) => (
                   <button

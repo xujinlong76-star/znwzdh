@@ -189,3 +189,51 @@ export const SiteAuditApplyResponse = z.looseObject({
   action: z.enum(["wayback", "replacement", "dismiss"]),
   siteId: z.string(),
 });
+
+/* ------------------------------------------------------------------ *
+ * 管理台运维可视化（#988）：健康拓扑与任务流水线只读聚合
+ * ------------------------------------------------------------------ */
+
+const VisualExternalState = z.looseObject({
+  state: z.enum(["ok", "issue", "unknown"]),
+  note: z.string(),
+  latencyMs: z.number().nullable(),
+  errorRate: z.number().nullable(),
+});
+
+/** GET /api/admin/visual/health：DB/热榜/采集/AI 最近样本聚合，不含账号与载荷 */
+export const AdminVisualHealthResponse = z.looseObject({
+  sampledAt: z.number(),
+  engine: z.enum(["SQLite", "PostgreSQL"]),
+  db: VisualExternalState,
+  hot: VisualExternalState,
+  crawl: VisualExternalState,
+  ai: VisualExternalState,
+  audit: z
+    .looseObject({
+      totalLive: z.number(),
+      activeCount: z.number(),
+      brokenCount: z.number(),
+      lastPatrolAt: z.number().nullable(),
+    })
+    .nullable(),
+});
+
+/** GET /api/admin/visual/jobs：队列状态泳道、真实耗时与失败下钻（站内路径） */
+export const AdminVisualJobsResponse = z.looseObject({
+  sampledAt: z.number(),
+  sample: z.looseObject({ jobs: z.number(), crawl: z.number().nullable() }),
+  capped: z.boolean(),
+  groups: z.array(
+    z.looseObject({
+      key: z.string(),
+      label: z.string(),
+      queued: z.number(),
+      running: z.number(),
+      succeeded: z.number(),
+      failed: z.number(),
+    }),
+  ),
+  durations: z.array(z.looseObject({ group: z.string(), ms: z.number() })),
+  failures: z.array(z.looseObject({ label: z.string(), href: z.string() })),
+});

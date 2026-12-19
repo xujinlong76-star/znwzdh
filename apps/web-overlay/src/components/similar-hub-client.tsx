@@ -116,22 +116,18 @@ interface SimilarHubClientProps {
   initialReport?: HubSimilarSitesReport | null
   /** SSR 预拉取的精选种子列表 */
   initialSuggestions?: { totalActiveSites: number; items: HubSimilarSuggestion[] } | null
-  /** 页面 H1：/similar/[domain] 传入与 title 一致的专属标题（TDK/H1 语义一致） */
-  heading?: string
+  heading?: string // 页面 H1：/similar/[domain] 传入与 title 一致的专属标题（TDK/H1 语义一致）
 }
 
 /**
  * 相似站点页客户端：输入网址查 5 维相似平替，支持联想、历史与预筛选。
- * @param initialQuery 初始查询
- * @param initialReport 服务端直出的初始报告
- * @param initialSuggestions 初始推荐
+ * @param initialQuery 初始查询；initialReport 服务端直出的初始报告；initialSuggestions 初始推荐
  * @returns 相似站点页客户端
  */
 export function SimilarHubClient({
   initialQuery,
   initialReport = null,
-  initialSuggestions = null,
-  heading,
+  initialSuggestions = null, heading,
 }: SimilarHubClientProps = {}) {
   const router = useRouter()
   const searchParams = useSearchParams()

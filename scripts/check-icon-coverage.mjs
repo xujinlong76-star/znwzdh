@@ -23,16 +23,28 @@
  *         不许留着已解决的条目充数。
  *   - 坏引用（本地文件不存在 / URL 不可解析）不进队列豁免，直接判红：
  *     它比无图标更糟（页面上是裂图而不是字母）。
+ *   - 同内容图标棘轮（2026-12-19 深测 N1）：apps/web-overlay/public/brand-icons
+ *     下字节完全相同的文件成组统计（先按大小分组、再 sha256，避免全量哈希）。
+ *     背景：202 个文件同为 GitHub octocat 通用占位图却全过「文件存在」检查，
+ *     36 个具名组织/项目显示通用图而非自身图标。同品牌子站共用同一图标是
+ *     合法的存量（腾讯系、百度系等），故不一刀切判红，而是登记棘轮：
+ *       · 每组同内容文件逐个登记在 baseline.duplicateIcons.groups
+ *         （sha256 + 文件名清单），未登记的同内容组/文件判红；
+ *       · 同内容文件总数不得超过 duplicateIcons.maxDuplicateFiles（只降不升）；
+ *       · 登记文件已不再同内容（换上真图标）判红——须跑 --update 收紧基线，
+ *         不许留着陈旧登记给未来新增占位图留额度。
  *
  * 用法：
  *   node scripts/check-icon-coverage.mjs                 # 校验（默认）
  *   node scripts/check-icon-coverage.mjs --json          # 机器可读
  *   node scripts/check-icon-coverage.mjs --root=<dir>    # 注入替代仓库根（自测用）
- *   node scripts/check-icon-coverage.mjs --update        # 把当前无图标集写入基线
- *        （只允许在「确实新增了待取站且已写明理由」时用；总数上升会被评审拦下）
- * 退出码：0 通过；1 覆盖回升 / 未登记无图标 / 坏引用 / 队列陈旧；2 数据源读不了。
+ *   node scripts/check-icon-coverage.mjs --update        # 把当前无图标集与同内容组写入基线
+ *        （只允许在「确实新增了待取站且已写明理由」或「换掉占位图后收紧棘轮」时用；
+ *         总数上升会被评审拦下）
+ * 退出码：0 通过；1 覆盖回升 / 未登记无图标 / 坏引用 / 队列陈旧 / 同内容未登记或回升；2 数据源读不了。
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,6 +59,37 @@ const flag = (name) => {
 const ROOT = resolve(flag("--root") ?? resolve(dirname(fileURLToPath(import.meta.url)), ".."));
 const BASELINE_PATH = resolve(ROOT, "scripts/icon-coverage-baseline.json");
 const PUBLIC_DIR = resolve(ROOT, "apps/web-overlay/public");
+const BRAND_ICONS_DIR = resolve(PUBLIC_DIR, "brand-icons");
+
+/**
+ * brand-icons 下字节相同的文件组：先按文件大小分组（大小不同不可能同内容），
+ * 只对同大小候选算 sha256。目录不存在时返回空组（引用悬空由坏引用检查判红，
+ * 基线里若登记了组则会以陈旧登记判红，不静默放行）。
+ */
+function scanDuplicateIcons() {
+  if (!existsSync(BRAND_ICONS_DIR)) return [];
+  const bySize = new Map();
+  for (const name of readdirSync(BRAND_ICONS_DIR)) {
+    const p = resolve(BRAND_ICONS_DIR, name);
+    const st = statSync(p);
+    if (!st.isFile()) continue;
+    if (!bySize.has(st.size)) bySize.set(st.size, []);
+    bySize.get(st.size).push(name);
+  }
+  const byHash = new Map();
+  for (const names of bySize.values()) {
+    if (names.length < 2) continue;
+    for (const name of names) {
+      const sha256 = createHash("sha256").update(readFileSync(resolve(BRAND_ICONS_DIR, name))).digest("hex");
+      if (!byHash.has(sha256)) byHash.set(sha256, []);
+      byHash.get(sha256).push(name);
+    }
+  }
+  return [...byHash.entries()]
+    .filter(([, files]) => files.length > 1)
+    .map(([sha256, files]) => ({ sha256, files: files.sort() }))
+    .sort((a, b) => b.files.length - a.files.length || a.sha256.localeCompare(b.sha256));
+}
 
 function readJson(path, label) {
   if (!existsSync(path)) {
@@ -121,11 +164,14 @@ for (const s of sites) {
 
 const keyOf = (s) => `${s.source}:${s.id}`;
 
+const duplicateGroups = scanDuplicateIcons();
+const duplicateFileCount = duplicateGroups.reduce((sum, g) => sum + g.files.length, 0);
+
 if (argv.includes("--update")) {
   const prev = existsSync(BASELINE_PATH) ? readJson(BASELINE_PATH, "图标覆盖基线") : { pendingQueue: [] };
   const prevReasons = new Map((prev.pendingQueue ?? []).map((q) => [`${q.source}:${q.id}`, q.reason]));
   const baseline = {
-    _note: "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。",
+    _note: "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
     maxMissing: missing.length,
     pendingQueue: missing.map((s) => ({
       source: s.source,
@@ -134,10 +180,14 @@ if (argv.includes("--update")) {
       url: s.url,
       reason: prevReasons.get(keyOf(s)) ?? "待取图标（新登记，理由待补）",
     })),
+    duplicateIcons: {
+      maxDuplicateFiles: duplicateFileCount,
+      groups: duplicateGroups,
+    },
     updatedAt: new Date().toISOString().slice(0, 10),
   };
   writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + "\n", "utf8");
-  console.log(`${P}已刷新基线：无图标 ${missing.length} 站（maxMissing=${missing.length}）`);
+  console.log(`${P}已刷新基线：无图标 ${missing.length} 站（maxMissing=${missing.length}）；同内容图标 ${duplicateFileCount} 个文件 / ${duplicateGroups.length} 组（maxDuplicateFiles=${duplicateFileCount}）`);
   process.exit(0);
 }
 
@@ -170,6 +220,41 @@ if (missing.length > baseline.maxMissing) {
   problems.push(`字母兜底回升：无图标 ${missing.length} 站 > 基线 maxMissing ${baseline.maxMissing}（棘轮只降不升）`);
 }
 
+// 同内容图标棘轮：基线缺 duplicateIcons 时按 0 登记处理（fail-closed，
+// 真实仓库删掉该字段会立刻因总数超限判红，不静默放行）。
+const dupBaseline = baseline.duplicateIcons ?? { maxDuplicateFiles: 0, groups: [] };
+if (typeof dupBaseline.maxDuplicateFiles !== "number" || !Array.isArray(dupBaseline.groups)) {
+  console.error(`${P}基线形状非法：duplicateIcons 需要 maxDuplicateFiles（number）与 groups（array）`);
+  process.exit(2);
+}
+const registeredGroups = new Map(dupBaseline.groups.map((g) => [g.sha256, new Set(g.files ?? [])]));
+const currentGroups = new Map(duplicateGroups.map((g) => [g.sha256, new Set(g.files)]));
+for (const g of duplicateGroups) {
+  const registered = registeredGroups.get(g.sha256);
+  if (!registered) {
+    problems.push(
+      `未登记的同内容图标组：${g.files.length} 个文件字节相同（sha256 ${g.sha256.slice(0, 12)}…：${g.files.slice(0, 5).join("、")}${g.files.length > 5 ? " 等" : ""}）— 换上各站自身图标，或登记进 duplicateIcons 并在评审里说明`,
+    );
+    continue;
+  }
+  for (const f of g.files) {
+    if (!registered.has(f)) {
+      problems.push(`未登记的新增同内容图标：brand-icons/${f} 与已登记组（sha256 ${g.sha256.slice(0, 12)}…）字节相同 — 换上该站自身图标，不许再添占位图副本`);
+    }
+  }
+}
+for (const [sha256, registered] of registeredGroups) {
+  const current = currentGroups.get(sha256);
+  for (const f of registered) {
+    if (!current?.has(f)) {
+      problems.push(`同内容登记陈旧：brand-icons/${f} 已不在登记组（sha256 ${sha256.slice(0, 12)}…）里——换掉占位图后须跑 --update 收紧基线，不许留额度`);
+    }
+  }
+}
+if (duplicateFileCount > dupBaseline.maxDuplicateFiles) {
+  problems.push(`同内容图标回升：同内容文件 ${duplicateFileCount} 个 > 基线 maxDuplicateFiles ${dupBaseline.maxDuplicateFiles}（棘轮只降不升）`);
+}
+
 if (argv.includes("--json")) {
   console.log(JSON.stringify({
     total: sites.length,
@@ -177,6 +262,11 @@ if (argv.includes("--json")) {
     missing: missing.map((s) => ({ source: s.source, id: s.id, title: s.title, url: s.url })),
     broken: broken.map((s) => ({ source: s.source, id: s.id, title: s.title, url: s.url, why: s.why })),
     maxMissing: baseline.maxMissing,
+    duplicateIcons: {
+      duplicateFiles: duplicateFileCount,
+      groups: duplicateGroups.length,
+      maxDuplicateFiles: dupBaseline.maxDuplicateFiles,
+    },
     problems,
   }, null, 2));
 }
@@ -187,6 +277,6 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `${P}✅ ${sites.length} 站：有图标 ${sites.length - missing.length}、无图标 ${missing.length}（基线 maxMissing=${baseline.maxMissing}，均已登记待取）、坏引用 0`,
+  `${P}✅ ${sites.length} 站：有图标 ${sites.length - missing.length}、无图标 ${missing.length}（基线 maxMissing=${baseline.maxMissing}，均已登记待取）、坏引用 0、同内容图标 ${duplicateFileCount} 个文件 / ${duplicateGroups.length} 组（基线 maxDuplicateFiles=${dupBaseline.maxDuplicateFiles}，均已登记）`,
 );
 process.exit(0);

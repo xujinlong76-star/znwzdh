@@ -199,7 +199,7 @@ describe('接线：首页插件精选区（P2-12）', () => {
     // home-local-packs-strip / marketplace-local-packs-section 承接）
     const strip = overlayFile('src/components/home-plugin-spotlight.tsx')
     expect(home).toContain("hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)")
-    expect(home).toContain('pluginItems={featuredRes ? featuredRes.items : null}')
+    expect(home).toContain('pluginItems={featuredItems}')
     expect(strip).toContain('href="/marketplace"')
     expect(strip).toContain('MARKETPLACE_CATEGORIES_PATH')
   })

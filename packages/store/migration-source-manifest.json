@@ -43,9 +43,9 @@
     "20261214_pg_epoch_ms_bigint"
   ],
   "sourceFiles": {
-    "packages/store/src/driver.ts": "afbd669628db8e54965e5b1f671fe493f1e969b2702bfc2751da7a640771314e",
+    "packages/store/src/driver.ts": "556766dca8488d5f683f9a6f45d55f8fa5d084f17e2060ea9938588a54e258f0",
     "packages/store/src/jobs-schema.ts": "f70ed6aeb2247f4bcb0395bf77b84085d219aa472ff9dc4c13d8429b511e8d71",
-    "packages/store/src/migrate.ts": "107c422222fa0d7adca2dfb084138cae61c63ce10b2e339e020a9fcf58acabb9",
+    "packages/store/src/migrate.ts": "eeadf35df9658c9b4d0298add66013e1e5bb4050c013d353d0f152f3d1a7da17",
     "packages/store/src/migrations/category-audit-20261202-data.ts": "0523b9397427b75f01779fc7882493c2f7258d53240c46a051636065fc760ff7",
     "packages/store/src/migrations/category-audit-20261202.ts": "0223b9e4c3228ac0d0b7fef653b761893ec00546f0233d619fb2a7b4a46a7ea0",
     "packages/store/src/migrations/category-tree-restructure-data.ts": "a1bab31932d918dd93148c2a857cc914182d32554a569b228d362ee3f5849d38",

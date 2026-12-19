@@ -12,7 +12,7 @@
  * 第二层是 staging 路径：端点生成路径不代表所有入队来源都可信，任务侧只读
  * `NAVHUB_RESTORE_STAGING_DIR` 内的文件，并限制文件大小。
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -108,6 +108,39 @@ async function seedJob(kind: string, payload: unknown, status: "pending" | "fail
   await authCtx.repo.run("UPDATE jobs SET status = ? WHERE id = ?", [status, id]);
   return id;
 }
+
+describe("Jobs 严格审计原子性", () => {
+  it("enqueue/cancel/retry/prune 审计失败均回滚业务写入", async () => {
+    const enqueueSpy = vi.spyOn(openCtx.repo, "auditStrict").mockRejectedValueOnce(new Error("audit unavailable"));
+    const enqueue = await openApp.inject({ method: "POST", url: "/api/jobs", payload: { kind: "health_check", payload: { limit: 1 } } });
+    expect(enqueue.statusCode).toBe(500);
+    expect((await openCtx.repo.listJobs()).length).toBe(0);
+    enqueueSpy.mockRestore();
+
+    const cancelId = await openCtx.repo.enqueueJob("health_check", { limit: 1 });
+    const cancelSpy = vi.spyOn(openCtx.repo, "auditStrict").mockRejectedValueOnce(new Error("audit unavailable"));
+    const cancel = await openApp.inject({ method: "POST", url: `/api/jobs/${cancelId}/cancel` });
+    expect(cancel.statusCode).toBe(500);
+    expect((await openCtx.repo.getJob(cancelId))?.status).toBe("pending");
+    cancelSpy.mockRestore();
+
+    const retryId = await openCtx.repo.enqueueJob("health_check", { limit: 1 });
+    await openCtx.repo.run("UPDATE jobs SET status = 'failed' WHERE id = ?", [retryId]);
+    const retrySpy = vi.spyOn(openCtx.repo, "auditStrict").mockRejectedValueOnce(new Error("audit unavailable"));
+    const retry = await openApp.inject({ method: "POST", url: `/api/jobs/${retryId}/retry` });
+    expect(retry.statusCode).toBe(500);
+    expect((await openCtx.repo.getJob(retryId))?.status).toBe("failed");
+    retrySpy.mockRestore();
+
+    const pruneId = await openCtx.repo.enqueueJob("health_check", { limit: 1 });
+    await openCtx.repo.run("UPDATE jobs SET status = 'done', updated_at = ? WHERE id = ?", [Date.now() - 20 * 86400_000, pruneId]);
+    const pruneSpy = vi.spyOn(openCtx.repo, "auditStrict").mockRejectedValueOnce(new Error("audit unavailable"));
+    const prune = await openApp.inject({ method: "POST", url: "/api/jobs/prune", payload: { olderThanDays: 7, statuses: ["done"] } });
+    expect(prune.statusCode).toBe(500);
+    expect(await openCtx.repo.getJob(pruneId)).not.toBeNull();
+    pruneSpy.mockRestore();
+  });
+});
 
 describe("开放模式：历史行为与 confirm 门槛", () => {
   it("常规任务匿名入队照旧可用", async () => {

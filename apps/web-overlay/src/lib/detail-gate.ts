@@ -20,6 +20,11 @@
  * IO 层只负责把 hub 响应翻译成判定输入。
  */
 import { AUTHOR_KEY_RE } from '@/lib/plugins/author-key'
+import {
+  marketplaceCatalogIsMissing,
+  marketplaceCatalogQuery,
+  parseMarketplaceCatalogPage,
+} from '@/lib/plugins/marketplace-catalog'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { matchCategory, resolveCategoryAliasRef } from '@/lib/seo/category-match'
 import {
@@ -33,6 +38,7 @@ import { parsePageSegment } from '@/lib/seo/page-segment'
 import { isTagSynonymAlias } from '@/lib/seo/tag-taxonomy'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { VIDEOS_IDMAP_PATH, VIDEOS_INDEX_PATH } from '@/lib/video-catalog-paths'
+import { VIEW_MODE_IDS } from '@/lib/modular/card-display-modes'
 import baselineNavigation from '@/navsphere/content/navigation.json'
 import type { NavigationData } from '@/types/navigation'
 
@@ -46,6 +52,7 @@ export type DetailGatePlan =
   | { kind: 'notfound' }
   | { kind: 'probe'; path: string }
   | { kind: 'category'; ref: string; page: number }
+  | { kind: 'marketplace-catalog'; page: number }
   | { kind: 'tags'; slug: string }
   | { kind: 'video'; id: string }
 
@@ -83,6 +90,11 @@ export function planDetailGate(pathname: string): DetailGatePlan {
     return slug
       ? { kind: 'probe', path: '/api/collections/' + encodeURIComponent(slug) }
       : { kind: 'notfound' }
+  }
+  if (head === 'marketplace' && segments.length === 4 && a === 'categories' && b === 'all') {
+    const page = parseMarketplaceCatalogPage(c)
+    if (page === null) return { kind: 'notfound' }
+    return page === 1 ? { kind: 'pass' } : { kind: 'marketplace-catalog', page }
   }
   if (head === 'marketplace' && segments.length === 3 && a === 'author') {
     const key = safeDecodeParam(b)
@@ -130,6 +142,18 @@ export function planDetailGate(pathname: string): DetailGatePlan {
   if (head === 'videos' && segments.length === 3 && a === 'v') {
     const id = safeDecodeParam(b)
     return id ? { kind: 'video', id } : { kind: 'notfound' }
+  }
+  // 首页展示模式变体（/vm/[mode]）：合法值只有 VIEW_MODE_IDS 的非
+  // standard 模式（generateStaticParams 同口径，cookie 重写也只产出
+  // 这些值）。页面守卫在 Suspense 内流式判定，非法 mode 先出壳刷
+  // 200、notFound 改不了状态码（线上实测 /vm/bogus-mode、
+  // /vm/standard 均软 404）；语法层在此直接判真 404，与页面守卫
+  // 逐字同口径（含 mini-chip 历史别名不放行）。/vm 与 /vm/a/b 无
+  // 匹配路由，Next 自己回真 404，不在此拦。
+  if (head === 'vm' && segments.length === 2) {
+    return a !== 'standard' && (VIEW_MODE_IDS as readonly string[]).includes(a)
+      ? { kind: 'pass' }
+      : { kind: 'notfound' }
   }
   return { kind: 'pass' }
 }
@@ -465,6 +489,10 @@ export async function gateDetailRequest(pathname: string): Promise<GateVerdict> 
     }
     case 'category':
       return gateCategory(plan.ref, plan.page)
+    case 'marketplace-catalog': {
+      const res = await hubFetch(marketplaceCatalogQuery(plan.page, 1))
+      return marketplaceCatalogIsMissing(res.status, res.data, plan.page) ? 'notfound' : 'pass'
+    }
     case 'tags':
       return gateTags(plan.slug)
     case 'video':

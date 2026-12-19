@@ -1,10 +1,22 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
-export const metadata: Metadata = {
-  title: '服务条款',
-  description: '服务内容、账号、投稿与插件、第三方站点责任说明。',
+// 服务条款页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '服务条款'
+  const description = '服务内容、账号、投稿与插件、第三方站点责任说明。'
+  return {
+    title,
+    description,
+    alternates: { canonical: '/terms' },
+    ...(await pageShareMetadata({
+      url: '/terms',
+      title,
+      description,
+    })),
+  }
 }
 
 /**

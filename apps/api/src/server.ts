@@ -23,6 +23,7 @@ import type { AppContext } from "./context.ts";
 import { assertIdentitySecurity } from "./security-readiness.ts";
 import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts";
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
+import { normalizeOriginAllowlist, normalizeOriginEntry } from "./cors-origins.ts";
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { parseTraceparent } from "./trace-context.ts";
 import { invalidateSnapshotCache } from "./storage.ts";
@@ -277,8 +278,13 @@ export async function buildServer(ctx: AppContext) {
   // 生产 + 鉴权 + 无身份签名 = 任意持票人可冒充其他 userId；在装配路由前直接拒绝启动。
   assertIdentitySecurity(ctx.config);
 
+  // CORS 白名单唯一解析口径（cors-origins.ts）：loadConfig 已归一化，
+  // 这里对绕过 loadConfig 手工装配的 ctx 再过一遍，装配期三处消费
+  // （生产 * 闸门 / @fastify/cors / 写请求 Origin 校验）共用同一列表。
+  const corsOrigins = normalizeOriginAllowlist(ctx.config.corsOrigins);
+
   // R31：生产 CORS 只列站点源，禁止 *（见 assertProductionCors）。
-  assertProductionCors(ctx.config.corsOrigins);
+  assertProductionCors(corsOrigins);
 
   // R04：开放模式启动警告（单一显式 opt-out 的合并见 security-fix 笔记待定项——
   // 需改 config.ts 与 security-readiness.ts，不在本轮文件范围内）。
@@ -359,9 +365,9 @@ export async function buildServer(ctx: AppContext) {
   );
 
   // CORS：credentials:true 不能配 origin:*（浏览器会拒绝），* 时退为不带凭据
-  const allowAll = ctx.config.corsOrigins.includes("*");
+  const allowAll = corsOrigins.includes("*");
   await app.register(cors, {
-    origin: allowAll ? true : ctx.config.corsOrigins,
+    origin: allowAll ? true : corsOrigins,
     credentials: !allowAll,
   });
   // 全局按 IP 限流。`allowList` 第一眼看上去像「开后门」，实际是在补一个自己踩自己的洞：
@@ -791,17 +797,12 @@ export async function buildServer(ctx: AppContext) {
         // NAVHUB_PUBLIC_URL 却漏配 NAVHUB_CORS_ORIGINS 会把公网浏览器登录
         // 全判 403（2026-12-11 58q8 公网登录事故），而 publicUrl 本就是
         // 「本站 Web 源」的权威声明，不该再要求第二处重复登记。
-        let publicOrigin = "";
-        try {
-          publicOrigin = new URL(ctx.config.publicUrl).origin;
-        } catch {
-          publicOrigin = "";
-        }
+        const publicOrigin = normalizeOriginEntry(ctx.config.publicUrl);
         const allowed =
           loopback ||
-          ctx.config.corsOrigins.includes("*") ||
-          ctx.config.corsOrigins.includes(origin) ||
-          (publicOrigin !== "" && origin === publicOrigin);
+          corsOrigins.includes("*") ||
+          corsOrigins.includes(origin) ||
+          (publicOrigin !== null && publicOrigin !== "*" && origin === publicOrigin);
         if (!allowed) {
           return reply.code(403).send({ error: "Origin 不在允许列表中" });
         }

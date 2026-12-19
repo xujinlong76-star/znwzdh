@@ -12,6 +12,7 @@
 import type { Site as NavSite } from "@navhub/core";
 import type { AppContext } from "./context.ts";
 import { retrieveCopilotCandidates, retrievalQueryOf } from "./routes/copilot.ts";
+import { toolFactsOf, type SiteToolFacts } from "./site-decision.ts";
 import {
   SCENE_PACKS,
   finderSiteOf,
@@ -166,7 +167,16 @@ export interface SceneStepView {
    * 等于替数据质量问题背书。没有编辑背书就不给这个标识。
    */
   recommendedSiteId: string | null;
-  sites: FinderSite[];
+  sites: SceneSiteView[];
+}
+
+/**
+ * 场景步骤卡站点：在 FinderSite 之上附加核验事实（战略轮次12实验）。
+ * 只在场景详情下发、不进 ai/find 载荷；未命中 tool-facts 记录为 null，
+ * 前端不渲染徽章——无核验记录绝不冒充已核验。
+ */
+export interface SceneSiteView extends FinderSite {
+  toolFacts: SiteToolFacts | null;
 }
 
 export interface SceneDetailView {
@@ -243,7 +253,10 @@ function toStepViews(scene: ScenePack, groups: SceneStepGroup[], categoryTitle: 
       fallback: g.fallback,
       tip: typeof tip === "string" && tip.trim() !== "" ? tip : null,
       recommendedSiteId,
-      sites: g.sites.map((s) => finderSiteOf(s, reasonOf(s, def?.purpose, categoryTitle.get(s.categoryId)))),
+      sites: g.sites.map((s) => ({
+        ...finderSiteOf(s, reasonOf(s, def?.purpose, categoryTitle.get(s.categoryId))),
+        toolFacts: toolFactsOf(s),
+      })),
     };
   });
 }

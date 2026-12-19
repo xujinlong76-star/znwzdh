@@ -21,6 +21,11 @@
  *    逐字段信封（status/来源/核验日期/过期标记）；未命中回 null，
  *    前端不渲染核验区——无核验记录绝不冒充已核验。pending 字段
  *    value 恒 null、明示待核验，过期（TTL）标 stale 降级展示。
+ *  - 全网知名度（战略轮次14）：popularity-data.json 五源合成排名档位
+ *    （Top100/1千/1万/10万/100万/100万名外/无公开证据）分档透传，
+ *    带数据日期、超 60 天标 stale；只报档位不报精确分，更不冒充
+ *    月访问量（第三方流量估算误差大、口径易误读，见轮次14报告）。
+ *    未命中数据文件回 null，不显示人气信号。
  */
 import {
   CONTROLLED_FACETS,
@@ -33,6 +38,9 @@ import {
   type ToolFact,
   type ToolVerificationLevel,
 } from "@navhub/core";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -70,6 +78,19 @@ export interface SiteDecision {
   visitCount: number;
   /** 逐字段核验事实（tool-facts 种子命中才有）；未命中 null，不冒充已核验 */
   toolFacts: SiteToolFacts | null;
+  /** 全网知名度档位（五源合成排名分档）；未命中数据文件 null，不冒充人气 */
+  popularity: SitePopularity | null;
+}
+
+/** 全网知名度透传形：只给档位与数据日期，不给精确分、不冒充访问量 */
+export interface SitePopularity {
+  tier: string;
+  bandLabel: string;
+  /** 数据文件生成日期 YYYY-MM-DD */
+  dataDate: string;
+  /** 数据超 60 天：展示须降级为「已过期，仅供参考」 */
+  stale: boolean;
+  basis: "public_rank_composite";
 }
 
 /** 核验事实单字段透传形：信封原样 + 服务端算好的过期标记 */
@@ -142,6 +163,73 @@ export function healthFreshnessOf(
     freshness: checkedAgeMs <= HEALTH_FRESHNESS_SLA_MS ? "fresh" : "stale",
     checkedAgeMs,
   };
+}
+
+/** 知名度档位标签：与 popularity-data.json score_tier 同口径，分档不报精确分 */
+export const POPULARITY_BAND_LABELS: Record<string, string> = {
+  T1_top100: "全球网站排名 Top 100 档",
+  T2_top1k: "全球网站排名 Top 1千 档",
+  T3_top10k: "全球网站排名 Top 1万 档",
+  T4_top100k: "全球网站排名 Top 10万 档",
+  T5_top1m: "全球网站排名 Top 100万 档",
+  T6_beyond1m: "全球网站排名 100万名外",
+  T0_no_evidence: "暂无公开排名证据",
+};
+/** 知名度数据新鲜度上限：超 60 天降级（排名数据月度更新，过期不冒充当前） */
+export const POPULARITY_STALE_MS = 60 * 24 * 60 * 60 * 1000;
+
+/** 档位+生成日期 → 透传形（纯函数）；未知 tier 或日期非法回 null，不编造 */
+export function popularityBandOf(
+  tier: string,
+  generatedAt: string,
+  now: Date = new Date(),
+): SitePopularity | null {
+  const bandLabel = Object.hasOwn(POPULARITY_BAND_LABELS, tier)
+    ? POPULARITY_BAND_LABELS[tier]
+    : undefined;
+  const generatedMs = Date.parse(generatedAt);
+  if (!bandLabel || !Number.isFinite(generatedMs)) return null;
+  return {
+    tier,
+    bandLabel,
+    dataDate: /^\d{4}-\d{2}-\d{2}/.test(generatedAt) ? generatedAt.slice(0, 10) : new Date(generatedMs).toISOString().slice(0, 10),
+    stale: now.getTime() - generatedMs > POPULARITY_STALE_MS,
+    basis: "public_rank_composite",
+  };
+}
+
+interface PopularityDataFile {
+  generatedAt: string;
+  entries: Array<{ id: string; url: string; tier: string }>;
+}
+let popularityCache: { generatedAt: string; byId: Map<string, string>; byUrl: Map<string, string> } | null | undefined;
+function loadPopularityTiers() {
+  if (popularityCache !== undefined) return popularityCache;
+  try {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const data = JSON.parse(readFileSync(join(here, "popularity-data.json"), "utf8")) as PopularityDataFile;
+    const byId = new Map<string, string>();
+    const byUrl = new Map<string, string>();
+    for (const e of data.entries ?? []) {
+      if (e.id) byId.set(e.id, e.tier);
+      if (e.url) byUrl.set(e.url.replace(/\/+$/, ""), e.tier);
+    }
+    popularityCache = { generatedAt: data.generatedAt, byId, byUrl };
+  } catch {
+    popularityCache = null;
+  }
+  return popularityCache;
+}
+
+/** 按站点 id（优先）或 URL 命中知名度档位；未命中/文件不可读回 null */
+export function popularityOf(
+  site: Pick<Site, "id" | "url">,
+  now: Date = new Date(),
+): SitePopularity | null {
+  const data = loadPopularityTiers();
+  if (!data) return null;
+  const tier = data.byId.get(site.id) ?? data.byUrl.get((site.url ?? "").replace(/\/+$/, ""));
+  return tier ? popularityBandOf(tier, data.generatedAt, now) : null;
 }
 
 function pricingOf(facets: Record<string, string[]>): SiteDecision["pricing"] {
@@ -232,6 +320,7 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
     screenshotKey: site.screenshotKey ?? null,
     visitCount: typeof site.visitCount === "number" ? site.visitCount : 0,
     toolFacts: toolFactsOf(site),
+    popularity: popularityOf(site),
   };
 }
 

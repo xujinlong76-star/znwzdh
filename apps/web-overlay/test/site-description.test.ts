@@ -120,7 +120,7 @@ describe('短描述治理入口', () => {
 
   it('站点详情 metadata 走兜底 helper', () => {
     const page = read('../src/app/site/[id]/page.tsx')
-    expect(page).toContain('siteMetaDescription(site, categoryName)')
+    expect(page).toContain('siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)')
     // 2026-10-22：短描述判定已下沉到 siteMetaDescription 内部（SITE_DESCRIPTION_MIN
     // 不再出现在页面文件里）；页面侧现在**无条件**解析分类名——它同时用于标题后缀，
     // 是 71 组同标题站点的消歧依据，不能只在描述过短时才取。
@@ -130,7 +130,7 @@ describe('短描述治理入口', () => {
     // 2026-12-06 #466：元数据取数包进 'use cache' 的 loadSiteMetadataData，
     // 站点详情改走 hubGet Data Cache 读（300s），不再用 loadSite 探针；并发口径不变。
     expect(page).toContain("await loadSiteMetadataData(safeId)")
-    expect(page).toMatch(/Promise\.all\(\[\s*hubGet<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),?\s*\]\)/)
+    expect(page).toMatch(/Promise\.all\(\[\s*hubGet<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => \{[^}]*return null \}\),?\s*\]\)/)
     expect(page).not.toMatch(/loadSiteCategoryName/)
     expect(page).toMatch(/title = `\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/)
   })
@@ -202,5 +202,38 @@ describe('hotMetaDescription / briefMetaDescription 实算条目数', () => {
     expect(briefMetaDescription({ hotPicks: 12, newSites: 8 })).toContain('12 条')
     expect(briefMetaDescription({ hotPicks: 12, newSites: 8 })).toContain('8 个站点')
     expect(briefMetaDescription({ hotPicks: 0, newSites: 8 })).toBe('每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。')
+  })
+})
+
+describe('siteMetaDescription 核验事实后缀（轮次27）', () => {
+  const fact = (field: string, value: unknown, over: Record<string, unknown> = {}) => ({
+    field, status: 'verified', value, verifiedAt: '2026-12-16', stale: false, ...over,
+  })
+  const longRaw = '一款面向中文创作者的 AI 配音工具，支持多音色合成与批量导出，适合短视频口播制作场景使用。'
+
+  it('verified 字段进摘要并带核验日期，总长不超上限', () => {
+    const d = siteMetaDescription(site({ description: longRaw }), 'AI配音', [
+      fact('cnAvailability', 'direct'),
+      fact('commercialUse', 'paid_only'),
+      fact('freeQuota', '每月 1 万字'),
+    ])
+    expect(d).toContain('核验事实（2026-12-16 核验）：国内可直连；付费后可商用；免费额度：每月 1 万字。')
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
+
+  it('pending 与 stale 字段不进摘要，无合格字段回退原文', () => {
+    const d = siteMetaDescription(site({ description: longRaw }), 'AI配音', [
+      fact('cnAvailability', 'direct', { status: 'pending' }),
+      fact('commercialUse', 'allowed', { stale: true }),
+    ])
+    expect(d).toBe(longRaw)
+  })
+
+  it('正文超长时截正文保后缀完整', () => {
+    const d = siteMetaDescription(site({ description: '长'.repeat(200) }), null, [
+      fact('cnAvailability', 'needs_proxy'),
+    ])
+    expect(d.endsWith('核验事实（2026-12-16 核验）：需特殊网络环境。')).toBe(true)
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
   })
 })

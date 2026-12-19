@@ -225,6 +225,9 @@ function runStandardTier() {
   // 文档数字与实测一致性（2026-11-06 深扫）：CODEBASE_OVERVIEW / ci.yml 头注释里的
   // 手写数字长期漂移（778 文件 vs 实际 1000+、654 测试文件 vs 937），没有任何脚本核对。
   // 秒级静态计数，漂移即红；数字统一由 docs/metrics.json 生成，文档只引用不手写。
+  // 方案 B2（#1019）：本地 verify 仍判三件套一致性（验生成器没坏），但三件套
+  // 不进 PR 提交——PR 带三件套会被 check-generated-not-in-pr 判红，合并后由
+  // regen-generated-docs job 在 main 统一重出。本地重生成后勿 stage 三件套。
   run("文档数字一致性", "node", ["scripts/gen-docs-metrics.mjs", "--check"]);
   // 全量文件索引一致性（2026-12-04 文档对齐）：CODEBASE_FILE_INDEX.md 曾手工维护
   // 851 条、与实物差一个数量级且无门禁；改为 git ls-files 生成物后在此兜住漂移。

@@ -5,6 +5,7 @@ import {
   parseUniversalBookmarks,
   generateBookmarkId,
   sanitizeBookmarkUrl,
+  escapeHtml,
 } from '../src/lib/favorites-export-import'
 import { buildLiveIndex, resolveFavorites } from '../src/lib/favorites-live-resolve'
 
@@ -523,5 +524,13 @@ describe('别名归一：旧 remove.bg 链接 siteId 归一为 Pixlr（W8 §4 6/
 
     const textResult = parseUniversalBookmarks('https://example.com/ | Example')
     expect(textResult.items[0]!.siteId).toBe(expected)
+  })
+
+  it('escapeHtml 转义导出文件注入面（合集书签导出复用同一口径）', () => {
+    expect(escapeHtml('</A><script>alert(1)</script>')).toBe(
+      '&lt;/A&gt;&lt;script&gt;alert(1)&lt;/script&gt;',
+    )
+    expect(escapeHtml('a"b\'c&d')).toBe('a&quot;b&#039;c&amp;d')
+    expect(escapeHtml('')).toBe('')
   })
 })

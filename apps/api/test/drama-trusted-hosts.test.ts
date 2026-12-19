@@ -181,6 +181,16 @@ describe("任务取数路径通：mock fetch 下快照落库且读路径非空",
   });
 
   it("生产取数入口对搜短剧主机放行（桩原生 HTTPS，不碰外网；与 hotlist-refresh 同款）", async () => {
+    // 测试只验证 SSRF guard 与 HTTPS 传输桩，不依赖 runner 的系统 DNS；
+    // CI 的合成 DNS 可能把真实公网主机解析到 2001:2::/48，必须 fail-closed。
+    // 注入确定的公网解析结果，实际 HTTPS 请求仍由下方 request stub 完全拦截。
+    const fetchConfig = ctx.config.fetch as typeof ctx.config.fetch & {
+      dnsResolver?: { lookup(host: string): Promise<Array<{ address: string }>> };
+    };
+    const previousDnsResolver = fetchConfig.dnsResolver;
+    fetchConfig.dnsResolver = {
+      lookup: async () => [{ address: "8.8.8.8" }],
+    };
     const fetchImpl = makeGuardedHotlistFetch(ctx);
     let calledUrl = "";
     const requestSpy = vi.spyOn(https, "request").mockImplementation(((options: Record<string, unknown>, callback: (res: unknown) => void) => {
@@ -208,6 +218,8 @@ describe("任务取数路径通：mock fetch 下快照落库且读路径非空",
       expect(calledUrl).toBe(YUYUE_URL);
     } finally {
       requestSpy.mockRestore();
+      if (previousDnsResolver) fetchConfig.dnsResolver = previousDnsResolver;
+      else delete fetchConfig.dnsResolver;
     }
   });
 });

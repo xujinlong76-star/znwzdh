@@ -161,4 +161,10 @@ describe("短视频创作工作流（战略 MVP 首选场景）", () => {
       expect(step.purpose).toBeTruthy();
     }
   });
+
+  it("第二步钉住已核验国产视频工具（战略轮次12徽章实验曝光）", () => {
+    const pack = scenePackById("edit-video")!;
+    // 即梦AI / 可灵AI 的目录站 id，两款均已入 tool-facts 核验记录
+    expect(pack.steps[1]?.pins).toEqual(["nav-b65ebed2b9ad", "nav-56a9382beb8c"]);
+  });
 });

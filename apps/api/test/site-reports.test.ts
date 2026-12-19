@@ -104,6 +104,19 @@ describe("POST /api/sites/:id/reports", () => {
     expect(res.statusCode, JSON.stringify(res.json())).toBe(400);
   });
 
+  it("核验事实纠错 kind=wrong-fact 可上报（战略轮次13）", async () => {
+    const res = await inject({
+      method: "POST",
+      url: `/api/sites/${siteId}/reports`,
+      payload: {
+        kinds: ["wrong-fact"],
+        detail: "【核验事实纠错】字段：免费额度，官网已改版，证据见官网定价页。",
+        source: "site-detail",
+      },
+    });
+    expect(res.statusCode).toBe(201);
+  });
+
   it("kinds 含非法值 → 400", async () => {
     const res = await inject({
       method: "POST",

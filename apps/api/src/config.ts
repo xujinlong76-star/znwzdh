@@ -672,6 +672,17 @@ export function assertSecurityConstraints(
     }
   }
 
+  // 私网出站开关生产守卫（2026-12-16 安全审计）：NAVHUB_ALLOW_PRIVATE_NETWORKS
+  // / NAVHUB_SCREENSHOT_ALLOW_PRIVATE 在公网部署下等于匿名内网 SSRF
+  // （prefill/archive/check-urls 等公开路由传播该开关）。NAS 内网场景
+  // publicUrl 为回环时放行；公网 publicUrl 一律拒绝启动，防误带上公网。
+  if (isProd && !isLocalPublic && (config.fetch?.allowPrivateNetworks || config.screenshotAllowPrivate)) {
+    throw new Error(
+      "生产环境公网部署禁止开启私网出站：请关闭 NAVHUB_ALLOW_PRIVATE_NETWORKS 与 NAVHUB_SCREENSHOT_ALLOW_PRIVATE；" +
+        "确为内网部署请把 NAVHUB_PUBLIC_URL 设为回环地址。",
+    );
+  }
+
   // 4. CORS 显式通配仍需告警。
   //
   // 默认值已收紧为本地前端（http://localhost:3000 / http://127.0.0.1:3000）：

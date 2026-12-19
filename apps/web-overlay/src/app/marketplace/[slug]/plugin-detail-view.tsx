@@ -930,7 +930,7 @@ export default function PluginDetailView({
               )}
               {plugin.homepage && (
                 <a
-                  href={plugin.homepage}
+                  href={safeHref(plugin.homepage)}
                   target="_blank"
                   rel="noreferrer noopener"
                   aria-label="项目主页 / 源码（在新标签页打开）"

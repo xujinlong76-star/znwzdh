@@ -1,4 +1,5 @@
 import { hubGet, hubGetProbe, type HubProbe } from './hub'
+import type { SiteToolFacts } from '../site-decision'
 
 /**
  * 场景包的服务端取数（GET /api/scenes、GET /api/scenes/:id）。
@@ -19,6 +20,11 @@ interface HubSceneSite {
    * 页面只渲染 reason，不再另渲 description，简介文字在卡片里只出现一次。
    */
   reason: string
+  /**
+   * 核验事实（战略轮次12）：中枢命中 tool-facts 才下发，未命中 null、
+   * 旧版中枢不下发按 null 处理；步骤卡徽章只渲染已核验未过期字段。
+   */
+  toolFacts?: SiteToolFacts | null
 }
 
 interface HubSceneStep {

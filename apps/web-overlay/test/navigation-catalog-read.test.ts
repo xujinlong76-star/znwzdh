@@ -242,6 +242,25 @@ describe("loadNavigationCatalog", () => {
     expect(load.data.navigationItems[0].title).toBe("整包版·分类A");
   });
 
+  it("fresh 撕裂但缓存分片自洽 → 缓存重试救回分片目录，不回落整包/基线", async () => {
+    // 2026-12-16 深测：首页 fresh 分片失败→整包失败→基线渲染，
+    // 基线已删站详情链接 25 条 404。缓存分片（Data Cache）同期自洽，
+    // 必须先重试它，而不是直接回落。
+    seedShards();
+    seedWholeDoc();
+    const warm = await loadNavigationCatalog();
+    expect(warm.mode).toBe("shard");
+    const shard = store.get(navigationShardPath("cat-b")) as { sourceVersion: number };
+    store.set(navigationShardPath("cat-b"), { ...shard, sourceVersion: VERSION - 1 });
+    seenPaths.length = 0;
+    const load = await loadNavigationCatalog({ fresh: true });
+    expect(load.mode).toBe("shard");
+    expect(load.degraded).toBe(false);
+    expect(load.sourceVersion).toBe(VERSION);
+    expect(load.data.navigationItems.map((c) => c.id)).toEqual(["cat-a", "cat-b"]);
+    expect(seenPaths).not.toContain(NAVIGATION_DOC_PATH);
+  });
+
   it("doc 模式整包可读 → degraded 为 false；中枢无整包（基线替代）→ degraded 为 true", async () => {
     seedWholeDoc();
     vi.stubEnv("NAVHUB_NAVIGATION_READ_MODE", "doc");

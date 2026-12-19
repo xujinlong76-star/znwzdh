@@ -214,3 +214,26 @@ describe("toolFactsOf 核验事实接线（战略轮次8）", () => {
     expect(price.stale).toBe(true);
   });
 });
+
+describe("popularityBandOf 全网知名度分档（战略轮次14）", () => {
+  it("只报档位与数据日期，不报精确分；超 60 天标 stale", async () => {
+    const { popularityBandOf } = await import("../src/site-decision.ts");
+    const fresh = popularityBandOf("T3_top10k", "2026-12-03T03:42:44+08:00", new Date("2026-12-16T12:00:00Z"));
+    expect(fresh).toEqual({
+      tier: "T3_top10k",
+      bandLabel: "全球网站排名 Top 1万 档",
+      dataDate: "2026-12-03",
+      stale: false,
+      basis: "public_rank_composite",
+    });
+    const stale = popularityBandOf("T0_no_evidence", "2026-12-03T03:42:44+08:00", new Date("2027-03-01T00:00:00Z"));
+    expect(stale!.bandLabel).toBe("暂无公开排名证据");
+    expect(stale!.stale).toBe(true);
+  });
+
+  it("未知 tier 或非法日期回 null，不编造档位", async () => {
+    const { popularityBandOf } = await import("../src/site-decision.ts");
+    expect(popularityBandOf("T9_unknown", "2026-12-03T00:00:00Z")).toBeNull();
+    expect(popularityBandOf("T1_top100", "not-a-date")).toBeNull();
+  });
+});

@@ -357,9 +357,17 @@ export function createEmbeddingService(
   let inProcessExtractorPromise: Promise<Extractor | null> | null = null;
   let inProcessLoaded = false;
   let inProcessLastError: string | null = null;
+  // 加载失败负缓存截止时刻：冷却期内直接快速失败，不重走导入/下载。
+  // 2026-12-16 生产实测 transformers 包缺失时 misses=35706、size=0，
+  // 每次搜索都重走加载失败路径，白占中枢 CPU（2 核小机上放大超时）。
+  let inProcessRetryAfter = 0;
+  const LOAD_FAILURE_COOLDOWN_MS = 60_000;
 
 // 进程内加载特征提取管道（Worker 不可用时的回退路径）；并发调用共用同一份加载 Promise。
   async function loadInProcess(): Promise<Extractor | null> {
+    if (!inProcessExtractorPromise && Date.now() < inProcessRetryAfter) {
+      return null;
+    }
     if (!inProcessExtractorPromise) {
 // 进程内管道的单例加载 Promise：进行中复用同一份，失败时置空以便重试。
       inProcessExtractorPromise = (async () => {
@@ -384,11 +392,13 @@ export function createEmbeddingService(
           });
           inProcessLoaded = true;
           inProcessLastError = null;
+          inProcessRetryAfter = 0;
           return pipe as Extractor;
         } catch (err) {
           inProcessLastError = err instanceof Error ? err.message : String(err);
           inProcessLoaded = false;
           inProcessExtractorPromise = null;
+          inProcessRetryAfter = Date.now() + LOAD_FAILURE_COOLDOWN_MS;
           return null;
         }
       })();

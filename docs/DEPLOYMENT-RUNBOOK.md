@@ -99,6 +99,13 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 
 ## 5. 部署后复测清单（逐项打勾，全过才算部署完成）
 
+- [ ] 打包走 `node scripts/deploy-pack.mjs pack`（standalone + `.next/static`
+      + `public` 全量，文件数与源不一致或缺 favicon 等必需文件直接失败；
+      2026-12-16 整树部署漏 public 致 favicon/logo/sw.js 整组 404 事故后固化，
+      禁止再用临时脚本手工拼包）
+- [ ] 部署后 `node scripts/deploy-pack.mjs verify --url https://58q8.com`
+      全过（首页 + `/favicon.ico`、PWA 图标、logo、OG 图、sw.js、manifest
+      全 200；只看首页 200 不算部署完成）
 - [ ] `GET /api/health` 200，`build.sha` == 目标 SHA，`status=ok`
 - [ ] `GET /api/sites` 200（正确出口；旧部署 404 是未部署指纹）
 - [ ] 法律页 `/about`、`/privacy`、`/terms` 均 200（旧部署 404）
@@ -128,6 +135,15 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
   恒 MISS）——这是安全口径的必然结果，不要用
   `proxy_ignore_headers Cache-Control` 强开缓存；要缓存 HTML
   必须先把 CSP 改到哈希档并经安全复核。
+- **2026-12-18 实测纠正**：现网曾出现 `Cache-Control: private,
+  no-store` 与 `X-Cache: HIT` 并存，证明生产 nginx 强开了 HTML
+  缓存（忽略上游 Cache-Control），降级兜底页因此被持续命中。
+  处置口径：HTML location 删除 `proxy_ignore_headers
+  Cache-Control`（或加 `proxy_no_cache`/`proxy_cache_bypass`
+  对 no-store 上游），改后 `nginx -t` + reload，验收
+  `curl -sI https://www.58q8.com/` 不再 HIT 且首页完整无横幅；
+  静态资源缓存不受影响。代码侧降级结果短 cacheLife
+  （home-cache-life）与此分层叠加，任一层单独都不算根治。
 
 ## 6. 回滚
 

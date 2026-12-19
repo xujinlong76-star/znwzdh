@@ -249,9 +249,9 @@ describe('U-7：对照页去门槛（匿名直达公开对比，无登录墙）'
 })
 
 describe('U-7：公开模式维度与空值（无数据明说暂无，不编造）', () => {
-  it('维度全表 11 格：公开四格在位（rank/favorites/tags/summary），顺序按选型决策排', () => {
+  it('维度全表 16 格：公开四格在位（rank/favorites/tags/summary），顺序按选型决策排', () => {
     const code = stripComments(compareLib)
-    const order = ["key: 'pricing'", "key: 'price'", "key: 'rank'", "key: 'favorites'", "key: 'platform'", "key: 'form'", "key: 'tags'", "key: 'summary'", "key: 'maintenance'", "key: 'note'", "key: 'migration'"]
+    const order = ["key: 'pricing'", "key: 'price'", "key: 'freeQuota'", "key: 'cnAvailability'", "key: 'commercialUse'", "key: 'chineseSupport'", "key: 'watermarkExport'", "key: 'rank'", "key: 'favorites'", "key: 'platform'", "key: 'form'", "key: 'tags'", "key: 'summary'", "key: 'maintenance'", "key: 'note'", "key: 'migration'"]
     let at = -1
     for (const key of order) {
       const next = code.indexOf(key)

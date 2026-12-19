@@ -15,6 +15,7 @@ import {
 } from '@/lib/scene-usage'
 import { safeHref } from '@/lib/safe-url'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
+import { aiFindModeOf, aiFindOutcomeOf, trackAiFindQuery } from '@/lib/ai-find-telemetry'
 
 /**
  * AI 智能找站（首页首屏入口）。
@@ -96,14 +97,18 @@ function safeSiteHost(url: string): string {
 // 推荐站点卡片：无「找相似」回调时整卡是外链，有回调时底部加「找相似平替」按钮
 function SiteCard({
   site,
+  position,
   onFindSimilar,
 }: {
   site: FinderSite
+  /** 推荐列表名次（1 起）：出站点击带 source=ai_find + position 做漏斗归因 */
+  position?: number
   onFindSimilar?: (query: string) => void
 }) {
+  const clickContext = { source: 'ai_find' as const, ...(position ? { position } : {}) }
   if (!onFindSimilar) {
     return (
-      <SiteOutboundLink siteId={site.siteId} title={site.title} href={safeHref(site.url)} className="flex items-start gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/50 hover:bg-accent/40" rel="noopener noreferrer">
+      <SiteOutboundLink siteId={site.siteId} title={site.title} href={safeHref(site.url)} context={clickContext} className="flex items-start gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/50 hover:bg-accent/40" rel="noopener noreferrer">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-base font-semibold text-foreground">
             <span className="truncate">{site.title}</span>
@@ -119,7 +124,7 @@ function SiteCard({
   return (
     <div className="flex flex-col justify-between gap-2 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/50">
       <div className="min-w-0">
-        <SiteOutboundLink siteId={site.siteId} title={site.title} href={safeHref(site.url)} className="inline-flex max-w-full items-center gap-1.5 text-base font-semibold text-foreground hover:text-primary" rel="noopener noreferrer">
+        <SiteOutboundLink siteId={site.siteId} title={site.title} href={safeHref(site.url)} context={clickContext} className="inline-flex max-w-full items-center gap-1.5 text-base font-semibold text-foreground hover:text-primary" rel="noopener noreferrer">
           <span className="truncate">{site.title}</span>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
         </SiteOutboundLink>
@@ -208,6 +213,11 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
       })
       if (!res.ok) throw new Error('找站服务暂时不可用，请稍后再试')
       const raw = await res.json()
+      // 漏斗分母：只记结果形态与 mode，不带查询原文（见 ai-find-telemetry）
+      trackAiFindQuery(aiFindOutcomeOf(raw as FinderResponse), {
+        mode: aiFindModeOf((raw as FinderResponse).mode),
+        ...(sceneId ? { sceneId } : {}),
+      })
       setResult((() => {
         const body = raw as FinderResponse
         return {
@@ -218,6 +228,7 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
         }
       })())
     } catch {
+      trackAiFindQuery('failed', { ...(sceneId ? { sceneId } : {}) })
       setError('找站没成功，可能是网络或服务暂时不可用。你可以换个说法再试，或先从下方分类里找。')
     } finally {
       setLoading(false)
@@ -371,8 +382,8 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
                     ) : null}
                   </h3>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {step.sites.map((site) => (
-                      <SiteCard key={site.siteId} site={site} onFindSimilar={onFindSimilar} />
+                    {step.sites.map((site, i) => (
+                      <SiteCard key={site.siteId} site={site} position={i + 1} onFindSimilar={onFindSimilar} />
                     ))}
                   </div>
                 </div>
@@ -380,8 +391,8 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
             : null}
           {result.steps.length === 0 && result.recommendations.length > 0 ? (
             <div className="grid gap-2 sm:grid-cols-2">
-              {result.recommendations.map((site) => (
-                <SiteCard key={site.siteId} site={site} onFindSimilar={onFindSimilar} />
+              {result.recommendations.map((site, i) => (
+                <SiteCard key={site.siteId} site={site} position={i + 1} onFindSimilar={onFindSimilar} />
               ))}
             </div>
           ) : null}

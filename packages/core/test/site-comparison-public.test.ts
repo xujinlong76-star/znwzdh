@@ -122,3 +122,25 @@ describe("U-7 收藏模式不回归：favorite 非空", () => {
     expect(item.summary.value).toBe("在线做演示文稿，支持多人协作");
   });
 });
+
+describe("战略轮次26：对比页核验事实五格", () => {
+  it("命中 tool-facts 的站出核验值+日期+来源；未命中为空未验证不推断", () => {
+    const at = Date.parse("2026-12-17T12:00:00Z");
+    const [hit, miss] = buildSiteComparison(
+      [
+        { site: site({ id: "k", url: "https://jimeng.jianying.com", title: "即梦" }), favorite: null },
+        { site: site({ id: "x", url: "https://unknown.example.com" }), favorite: null },
+      ],
+      at,
+    );
+    // 即梦 freeQuota/commercialUse 已核验（tool-facts 2026-12-16/17 记录）
+    expect(hit!.freeQuota.verified).toBe(true);
+    expect(typeof hit!.freeQuota.value).toBe("string");
+    expect(hit!.freeQuota.verifiedAt).not.toBeNull();
+    expect(hit!.freeQuota.source).toContain("核验");
+    expect(miss!.freeQuota.value).toBeNull();
+    expect(miss!.freeQuota.verified).toBe(false);
+    expect(miss!.cnAvailability.value).toBeNull();
+    expect(miss!.commercialUse.verified).toBe(false);
+  });
+});

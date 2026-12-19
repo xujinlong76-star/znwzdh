@@ -213,15 +213,20 @@ export function redactAuditDiff(value: unknown): unknown {
 /** 写一条审计日志；写入失败只打日志，不影响主操作结果。diff 落库前深度脱敏（P1-4A）。 */
 export async function audit(repo: Repository, entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
   try {
-    await repo.run(
-      "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",
-      [entry.actor, entry.actorKind ?? "user", entry.action,
-       entry.target == null ? null : redactAuditString(entry.target),
-       entry.diff === undefined ? null : JSON.stringify(redactAuditDiff(entry.diff)), entry.ip ?? null, Date.now()],
-    );
+    await auditStrict(repo, entry);
   } catch (err) {
     console.error("[navhub] 审计写入失败（主操作结果不受影响）:", err);
   }
+}
+
+/** 强制审计：写入错误向调用方传播，供必须与业务写入原子提交的操作使用。 */
+export async function auditStrict(repo: Repository, entry: { actor: string; actorKind?: string | undefined; action: string; target?: string | undefined; diff?: unknown; ip?: string | undefined }): Promise<void> {
+  await repo.run(
+    "INSERT INTO audit_logs (actor, actor_kind, action, target, diff, ip, created_at) VALUES (?,?,?,?,?,?,?)",
+    [entry.actor, entry.actorKind ?? "user", entry.action,
+     entry.target == null ? null : redactAuditString(entry.target),
+     entry.diff === undefined ? null : JSON.stringify(redactAuditDiff(entry.diff)), entry.ip ?? null, Date.now()],
+  );
 }
 
 export interface ScrubAuditLogDiffsOptions {

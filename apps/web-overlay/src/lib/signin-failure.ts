@@ -68,6 +68,17 @@ export const LEGACY_PASSWORD_EXPIRED =
 export const LOGIN_LOCKED =
   "登录失败次数过多，账号已临时锁定。请 15 分钟后再试，或使用忘记密码重置。";
 
+/**
+ * GitHub 回调 account_not_linked（2026-12-18）：同邮箱已有本地账号但
+ * 邮箱未验证，better-auth 拒绝隐式链接（防预注册抢注，见
+ * apps/api/src/auth-better.ts 的 accountLinking 口径）。此前回调把
+ * error 丢到首页且无人读，用户只看到「点了没反应」；现在错误落登录页，
+ * 并给可行动路径：先验证邮箱（可重发验证邮件），再用 GitHub 登录绑定，
+ * 或直接用邮箱密码登录。文案不回显原始 error 参数。
+ */
+export const ACCOUNT_NOT_LINKED =
+  "该邮箱已有账号，但邮箱尚未验证，暂时不能直接绑定 GitHub。请先验证邮箱（可重新发送验证邮件），验证后再用 GitHub 登录；也可以先用邮箱和密码登录。";
+
 const SERVER_BROKEN_HINT = "这不是你的密码问题";
 
 /** 收到了「失败」但没有原因时的兜底 —— 不猜是密码错 */
@@ -166,8 +177,19 @@ export function describeSignInFailure(result?: SignInResultLike | null): SignInF
     };
   }
 
+  // ④b GitHub 回调拒绝链接：同邮箱已有未验证本地账号（account_not_linked）。
+  // 不是密码错、也不是服务坏了——缺的是邮箱验证，给重发验证动作。
+  if (error === "account_not_linked") {
+    return { message: ACCOUNT_NOT_LINKED, userInput: true, retryable: true, action: "resend-verification" };
+  }
+
   // ⑤ OAuth 相关：本地密码登录仍然可用，所以给一条备选路径
-  if (error === "OAuthSignin" || error === "OAuthCallback" || error === "OAuthCallbackError") {
+  if (
+    error === "OAuthSignin" ||
+    error === "OAuthCallback" ||
+    error === "OAuthCallbackError" ||
+    error === "unable_to_link_account"
+  ) {
     return { message: OAUTH_BROKEN, userInput: false, retryable: true };
   }
 

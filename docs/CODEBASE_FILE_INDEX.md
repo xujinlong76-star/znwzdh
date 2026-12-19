@@ -2098,7 +2098,7 @@
 | `apps/web-overlay/src/app/site/[id]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/site/[id]/layout.tsx` | 9 |
 | `apps/web-overlay/src/app/site/[id]/opengraph-image.tsx` | 71 |
-| `apps/web-overlay/src/app/site/[id]/page.tsx` | 438 |
+| `apps/web-overlay/src/app/site/[id]/page.tsx` | 461 |
 | `apps/web-overlay/src/app/sitemap.ts` | 225 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
@@ -2871,7 +2871,7 @@
 | `apps/web-overlay/src/lib/seo/category-url.ts` | 84 |
 | `apps/web-overlay/src/lib/seo/doc-category.ts` | 96 |
 | `apps/web-overlay/src/lib/seo/feed.ts` | 112 |
-| `apps/web-overlay/src/lib/seo/json-ld.ts` | 264 |
+| `apps/web-overlay/src/lib/seo/json-ld.ts` | 332 |
 | `apps/web-overlay/src/lib/seo/metadata.ts` | 146 |
 | `apps/web-overlay/src/lib/seo/og-card.tsx` | 141 |
 | `apps/web-overlay/src/lib/seo/og-text.ts` | 69 |
@@ -3411,7 +3411,7 @@
 | `apps/web-overlay/test/install-state.test.ts` | 51 |
 | `apps/web-overlay/test/jobs-honesty.test.ts` | 244 |
 | `apps/web-overlay/test/json-ld-safety.test.ts` | 57 |
-| `apps/web-overlay/test/json-ld.test.ts` | 304 |
+| `apps/web-overlay/test/json-ld.test.ts` | 358 |
 | `apps/web-overlay/test/keyboard-activation.test.ts` | 397 |
 | `apps/web-overlay/test/knn-detail-link-guard.test.ts` | 65 |
 | `apps/web-overlay/test/label-association.test.ts` | 231 |

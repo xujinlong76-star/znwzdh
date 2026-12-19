@@ -152,13 +152,13 @@ export function VideoMindmapView({ rootNode, onSeek, videoTitle }: VideoMindmapV
           </span>
         </div>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" className="h-6 text-[11px] px-2" onClick={expandAll}>
+          <Button variant="ghost" size="sm" className="h-6 text-[11px] px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={expandAll}>
             全部展开
           </Button>
-          <Button variant="ghost" size="sm" className="h-6 text-[11px] px-2" onClick={collapseAll}>
+          <Button variant="ghost" size="sm" className="h-6 text-[11px] px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={collapseAll}>
             全部折叠
           </Button>
-          <Button variant="outline" size="sm" className="h-6 text-[11px] px-2 gap-1" onClick={handleExportMarkdown}>
+          <Button variant="outline" size="sm" className="h-6 text-[11px] px-2 gap-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11" onClick={handleExportMarkdown}>
             <Download className="w-3 h-3" />
             导出脑图
           </Button>

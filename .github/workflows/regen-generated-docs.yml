@@ -1,0 +1,77 @@
+# ==============================================================================
+# 方案 B2：main 合入后自动重出三份状态快照型文档生成物
+#
+# 背景：docs/CODEBASE_FILE_INDEX.md、docs/docs-index.json、docs/metrics.json
+# 若随每个 PR 提交，任意并行 PR 合并都会冲突。本工作流只在 push main 后串行运行，
+# 统一重出并回写三份生成物（PR 侧由 ci.yml verify-gates 的 check-generated-not-in-pr.mjs 拦截）。
+#
+# 防死循环：bot 提交带 [skip ci]，且 job 条件排除 github-actions[bot] 与 auto-regen 提交前缀。
+# 注意：若仓库分支保护禁止 GITHUB_TOKEN 直推 main，请为 github-actions[bot] 加 bypass，
+# 或改用有写权限的机器人 PAT。
+# ==============================================================================
+name: Regen Generated Docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: regen-generated-docs-main
+  cancel-in-progress: false
+
+jobs:
+  regen:
+    name: 自动重出文档生成物（B2）
+    if: "${{ github.event_name == 'workflow_dispatch' || (github.actor != 'github-actions[bot]' && !startsWith(github.event.head_commit.message, 'chore(generated): auto-regen')) }}"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: 重出并校验三份生成物
+        run: |
+          set -euo pipefail
+          regen_and_check() {
+            node scripts/gen-file-index.mjs
+            node scripts/gen-docs-index.mjs
+            node scripts/gen-docs-metrics.mjs
+            node scripts/gen-file-index.mjs --check
+            node scripts/gen-docs-index.mjs --check
+            node scripts/gen-docs-metrics.mjs --check
+            node scripts/check-generated-consistency.mjs
+          }
+          regen_and_check
+          if git diff --quiet -- docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json; then
+            echo "[B2] 三份生成物已是最新，无需提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json
+          git commit -m "chore(generated): auto-regen file-index/docs-index/metrics [skip ci]"
+          if git push origin HEAD:refs/heads/main; then
+            echo "[B2] 已回写三份生成物到 main"
+            exit 0
+          fi
+          echo "[B2] 检测到并发推送，rebase 后重出一次并重试"
+          git reset --soft HEAD~1
+          git checkout -- docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json
+          git pull --rebase origin main
+          regen_and_check
+          if git diff --quiet -- docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json; then
+            echo "[B2] rebase 后三份生成物已是最新"
+            exit 0
+          fi
+          git add docs/CODEBASE_FILE_INDEX.md docs/docs-index.json docs/metrics.json
+          git commit -m "chore(generated): auto-regen file-index/docs-index/metrics [skip ci]"
+          git push origin HEAD:refs/heads/main

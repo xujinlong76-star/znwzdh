@@ -6,6 +6,7 @@
  * 外部的链接，且根目录边界判断不能被相似前缀（/repo-evil 对 /repo）
  * 骗过。本组用例在临时目录里造真实文件与符号链接逐项钉住。
  */
+import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,33 +26,33 @@ let root: string;
 let evilSibling: string;
 const importer = "packages/store/src/migrations/schema-migrations.ts";
 
-beforeAll(() => {
-  base = mkdtempSync(join(tmpdir(), "navhub-path-safety-"));
-  root = join(base, "repo");
-  evilSibling = join(base, "repo-evil");
-  mkdirSync(join(root, "packages/store/src/migrations"), { recursive: true });
-  mkdirSync(join(root, "packages/store/src/realdir"), { recursive: true });
-  mkdirSync(evilSibling, { recursive: true });
-  writeFileSync(join(root, importer), 'import { a } from "../driver.ts";\nimport { b } from "./helper.ts";\n');
-  writeFileSync(join(root, "packages/store/src/driver.ts"), "export const a = 1;\n");
-  writeFileSync(join(root, "packages/store/src/migrations/helper.ts"), "export const b = 2;\n");
-  writeFileSync(join(root, "packages/store/src/real.ts"), "export const r = 3;\n");
-  writeFileSync(join(root, "packages/store/src/realdir/mod.ts"), "export const m = 4;\n");
-  writeFileSync(join(evilSibling, "evil.ts"), "export const e = 5;\n");
-  writeFileSync(join(base, "outside.ts"), "export const o = 6;\n");
-  // 文件符号链接（指向仓库内部）
-  symlinkSync(join(root, "packages/store/src/real.ts"), join(root, "packages/store/src/file-link.ts"));
-  // 目录符号链接（指向仓库内部）
-  symlinkSync(join(root, "packages/store/src/realdir"), join(root, "packages/store/src/dir-link"));
-  // 指向仓库外部的符号链接
-  symlinkSync(join(base, "outside.ts"), join(root, "packages/store/src/ext-link.ts"));
-});
-
-afterAll(() => {
-  rmSync(base, { recursive: true, force: true });
-});
-
 describe("迁移 import 路径安全（P0-34-A）", () => {
+  beforeAll(() => {
+    base = mkdtempSync(join(tmpdir(), "navhub-path-safety-"));
+    root = join(base, "repo");
+    evilSibling = join(base, "repo-evil");
+    mkdirSync(join(root, "packages/store/src/migrations"), { recursive: true });
+    mkdirSync(join(root, "packages/store/src/realdir"), { recursive: true });
+    mkdirSync(evilSibling, { recursive: true });
+    writeFileSync(join(root, importer), 'import { a } from "../driver.ts";\nimport { b } from "./helper.ts";\n');
+    writeFileSync(join(root, "packages/store/src/driver.ts"), "export const a = 1;\n");
+    writeFileSync(join(root, "packages/store/src/migrations/helper.ts"), "export const b = 2;\n");
+    writeFileSync(join(root, "packages/store/src/real.ts"), "export const r = 3;\n");
+    writeFileSync(join(root, "packages/store/src/realdir/mod.ts"), "export const m = 4;\n");
+    writeFileSync(join(evilSibling, "evil.ts"), "export const e = 5;\n");
+    writeFileSync(join(base, "outside.ts"), "export const o = 6;\n");
+    // 文件符号链接（指向仓库内部）
+    symlinkSync(join(root, "packages/store/src/real.ts"), join(root, "packages/store/src/file-link.ts"));
+    // 目录符号链接（指向仓库内部）
+    symlinkSync(join(root, "packages/store/src/realdir"), join(root, "packages/store/src/dir-link"));
+    // 指向仓库外部的符号链接
+    symlinkSync(join(base, "outside.ts"), join(root, "packages/store/src/ext-link.ts"));
+  });
+
+  afterAll(() => {
+    rmSync(base, { recursive: true, force: true });
+  });
+
   it("合法相对 import 正常解析（含目录内 ../）", () => {
     expect(resolveMigrationImport(importer, "../driver.ts", root)).toBe("packages/store/src/driver.ts");
     expect(resolveMigrationImport(importer, "./helper", root)).toBe(
@@ -197,5 +198,16 @@ describe("迁移 import 路径安全（P0-34-A）", () => {
     ]);
     const hashes = hashManifestFiles(["packages/store/src/driver.ts"], root);
     expect(hashes["packages/store/src/driver.ts"]).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
+
+describe("check-generated-consistency --migration-only（方案 B2）", () => {
+  it("仅校验迁移源码 manifest 并忽略三份快照漂移", () => {
+    const out = execFileSync(process.execPath, [join(process.cwd(), "scripts/check-generated-consistency.mjs"), "--migration-only"], {
+      encoding: "utf8",
+    });
+    expect(out).toContain("migration source manifest");
+    expect(out).toContain("--migration-only");
+    expect(out).not.toContain("FILE_INDEX 合计");
   });
 });

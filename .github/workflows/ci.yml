@@ -1417,6 +1417,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # verify-gates 在 PR 阶段需要 base...head 的历史以计算 diff（check-generated-not-in-pr.mjs）。
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -1433,18 +1435,39 @@ jobs:
       - name: 文档数字一致性
         id: docs-metrics
         if: always()
-        run: node scripts/gen-docs-metrics.mjs --check
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "[B2] PR 阶段跳过 docs-metrics 快照漂移（由 main 后置 regen 工作流统一重出）"
+          else
+            node scripts/gen-docs-metrics.mjs --check
+          fi
       - name: 文档文件索引一致性
         id: file-index
         if: always()
-        run: node scripts/gen-file-index.mjs --check
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "[B2] PR 阶段跳过 file-index 快照漂移（由 main 后置 regen 工作流统一重出）"
+          else
+            node scripts/gen-file-index.mjs --check
+          fi
       - name: 文档索引一致性
         id: docs-index
         if: always()
-        run: node scripts/gen-docs-index.mjs --check
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "[B2] PR 阶段跳过 docs-index 快照漂移（由 main 后置 regen 工作流统一重出）"
+          else
+            node scripts/gen-docs-index.mjs --check
+          fi
       - name: 跨生成物一致性
         id: generated-consistency
-        run: node scripts/check-generated-consistency.mjs
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node scripts/check-generated-not-in-pr.mjs
+            node scripts/check-generated-consistency.mjs --migration-only
+          else
+            node scripts/check-generated-consistency.mjs
+          fi
       - name: 撤防账（没跑成的门禁要点名）
         id: defused-gates
         if: ${{ always() }}

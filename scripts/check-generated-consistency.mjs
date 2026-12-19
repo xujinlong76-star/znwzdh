@@ -38,6 +38,7 @@
  *      相似根目录前缀（如 /repo-evil 对 /repo）不误判为内部。
  *
  * 用法：node scripts/check-generated-consistency.mjs
+ *       node scripts/check-generated-consistency.mjs --migration-only
  *       node scripts/check-generated-consistency.mjs --write-migration-manifest
  */
 import { createHash } from "node:crypto";
@@ -388,6 +389,17 @@ function main() {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[generated-consistency] ✗ migration source manifest 生成失败：" + message);
     problems.push(message);
+  }
+
+  const migrationOnly = process.argv.includes("--migration-only");
+  if (migrationOnly) {
+    if (problems.length) {
+      console.error("[generated-consistency] ❌ 迁移源码 manifest 校验失败：");
+      for (const p of problems) console.error(`  - ${p}`);
+      process.exit(1);
+    }
+    console.log("[generated-consistency] ✅ 迁移源码 manifest 一致（--migration-only）。");
+    return;
   }
 
   function check(label, values) {

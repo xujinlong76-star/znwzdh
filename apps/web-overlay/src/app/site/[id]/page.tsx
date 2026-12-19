@@ -18,7 +18,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { siteWebPageLd, type Crumb } from '@/lib/seo/json-ld'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { JsonLd } from '@/components/json-ld'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { loadNowMs, pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { siteMetaDescription } from '@/lib/seo/site-description'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
@@ -421,6 +421,8 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   // origin 只走 configuredSiteOrigin（与 Breadcrumbs 同口径，不读 headers，
   // 不拖动态渲染），缺配置时整块省略、宁缺勿错。
   const origin = site ? configuredSiteOrigin() : null
+  // 日期守卫时钟：'use cache' 注入，预渲染不直读 Date.now()（#901 ISR 红）
+  const serverNowMs = await loadNowMs()
 
   // key 按站点重置：同路由客户端切站时 React 保留组件 state，
   // 无 key 会把上一站正文/收藏/健康串到下一站。
@@ -441,7 +443,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
             ),
             createdAt: site.createdAt,
             updatedAt: site.updatedAt,
-          })}
+          }, serverNowMs)}
         />
       ) : null}
       <SiteDetailView
@@ -459,6 +461,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         relatedCategory={context.relatedCategory}
         breadcrumb={<Breadcrumbs items={crumbs} jsonLd={Boolean(site)} />}
         archivedForDays={await loadArchivedForDays(site?.createdAt ?? null)}
+        serverNowMs={serverNowMs}
       />
     </>
   )

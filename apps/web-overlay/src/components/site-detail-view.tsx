@@ -23,6 +23,7 @@ import { FavoriteButton } from '@/components/favorite-button'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { tagSlug } from '@/lib/seo/tag-slug'
+import { formatArchiveDay, visibleSiteUpdatedMs } from '@/lib/seo/site-dates'
 import {
   ExternalLink,
   Copy,
@@ -156,20 +157,6 @@ function safeHostname(url: string): string {
   }
 }
 
-/** 档案里的日期：缺失/非法时间戳返回 null，由调用方决定整行不渲染 */
-function formatArchiveDay(ts: number | null | undefined): string | null {
-  if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return null
-  try {
-    return new Date(ts).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
-  } catch {
-    return null
-  }
-}
-
-/**
- * 收录时长（天）。未来时间戳与非法值一律返回 null：
- * 种子数据里出现过「更新时间在未来」的脏行，直接减会得到负数，写进正文就是错的。
- */
 /**
  * 健康历史 sparkline：把最近 N 次巡检画成一条折线。
  * ok=true 的点画在顶部（绿），false 画在底部（琥珀）。
@@ -225,6 +212,7 @@ export function SiteDetailView({
   relatedCategory = null,
   breadcrumb = null,
   archivedForDays: serverArchivedForDays = null,
+  serverNowMs = Number.NaN,
 }: {
   id: string
   initialSite?: HubSite | null
@@ -247,6 +235,7 @@ export function SiteDetailView({
   breadcrumb?: ReactNode
   /** 收录天数：服务端 'use cache'（1 小时一档）算好下发，客户端渲染期不读时钟 */
   archivedForDays?: number | null
+  serverNowMs?: number // 服务端 loadNowMs 时钟：更新时间守卫注入，渲染期不读 Date.now()
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   // A8 访问历史：详情页出站点击上报（Button asChild 的锚点走内联 handler，
@@ -640,20 +629,8 @@ export function SiteDetailView({
   // 收录档案用的事实值：只在有真实时间戳时渲染，缺失就整行不出现，
   // 不用「未知 / --」占位（占位符会把缺失数据伪装成已核实）。
   const createdDay = formatArchiveDay(site.createdAt)
-  // 更新时间可见层：与 WebPage JSON-LD dateModified 同源（site.updatedAt），
-  // 未来/非法时间戳整行不渲染，不写自相矛盾的日期（早于收录同样省略）。
-  const updatedMs =
-    typeof site.updatedAt === 'number' && Number.isFinite(site.updatedAt) && site.updatedAt > 0
-      ? site.updatedAt > 1e12
-        ? site.updatedAt
-        : site.updatedAt * 1000
-      : null
-  const updatedDay =
-    updatedMs !== null &&
-    updatedMs <= Date.now() + 24 * 3600 * 1000 &&
-    (typeof site.createdAt !== 'number' || updatedMs >= site.createdAt)
-      ? formatArchiveDay(updatedMs)
-      : null
+  // 更新时间可见层：与 JSON-LD dateModified 同源同守卫（site-dates），未来/非法/早于收录整行不渲染
+  const updatedDay = formatArchiveDay(visibleSiteUpdatedMs(site.updatedAt, site.createdAt, serverNowMs))
   const checkedDay = formatArchiveDay(site.health?.lastCheckedAt)
   const archivedForDays = serverArchivedForDays
   // 条目来源白名单（未知自由值如 navsphere 整行隐藏，见 lib/site-facets）

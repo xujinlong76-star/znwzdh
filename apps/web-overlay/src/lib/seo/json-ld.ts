@@ -16,6 +16,10 @@
  *    直接 JSON.stringify 拼进 `<script>`，一个 `</script>` 就能越狱脚本上下文。
  */
 
+// 日期守卫（秒/毫秒归一、未来省略）唯一口径在 lib/seo/site-dates，
+// 与详情页可见「更新时间」行同源；本文件绝不内嵌 Date.now()。
+import { siteIsoDate } from './site-dates'
+
 export interface Crumb {
   label: string
   /** 站内路径，如 '/sites'；由 absUrl 拼 origin */
@@ -263,21 +267,6 @@ export function profilePageLd(
   }
 }
 
-/**
- * 时间戳 → ISO 8601（带时区偏移的 UTC 形式）。
- *
- * 与 sitemap-entries.toDate 同口径：兼容秒/毫秒、非法（NaN/负数/0）与
- * 未来（> now + 24h）一律返回 null，调用方省略字段——宁缺勿错，
- * 绝不拿生成时刻冒充内容更新（Google byline 日期规范：不得写未来日期，
- * 日期必须描述页面本身的发布/更新）。
- */
-function isoDateOf(value: number | null | undefined, nowMs: number): string | null {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null
-  const ms = value > 1e12 ? value : value * 1000
-  if (ms > nowMs + 24 * 3600 * 1000) return null
-  return new Date(ms).toISOString()
-}
-
 export interface SiteWebPageRef {
   id: string
   title: string
@@ -301,20 +290,21 @@ export interface SiteWebPageRef {
  * 与结构化日期保持一致（Google 要求可见日期与结构化日期一致）。
  * 不写 aggregateRating / offers / review（无评价与交易事实，见红线 2）。
  * about 只声明站点名与官网（http(s) 才写，#848 嫁接），不把所有站点
- * 都谎称 SoftwareApplication。nowMs 可注入：日期守卫不内嵌 Date.now()，
- * ISR 渲染与单测都可传固定时刻，避免守卫随渲染时刻漂移。
+ * 都谎称 SoftwareApplication。nowMs 必填注入（#901 ISR 红根因：旧默认值 Date.now() 在预渲染
+ * /site/[id] 时被 Cache Components 判 unstable value）：服务端经
+ * metadata.loadNowMs（'use cache'）取时钟，单测传固定时刻；nowMs 非法
+ * 时日期省略，绝不回退读真实时钟。
  */
 export function siteWebPageLd(
   origin: string,
   site: SiteWebPageRef,
-  nowMs: number = Date.now(),
+  nowMs: number,
 ): Record<string, unknown> {
-  const now = Number.isFinite(nowMs) ? nowMs : Date.now()
   const id = (site?.id ?? '').trim()
   const name = (site?.title ?? '').trim()
   const desc = typeof site?.description === 'string' ? site.description.trim() : ''
-  const published = isoDateOf(site?.createdAt, now)
-  const modifiedRaw = isoDateOf(site?.updatedAt, now)
+  const published = siteIsoDate(site?.createdAt, nowMs)
+  const modifiedRaw = siteIsoDate(site?.updatedAt, nowMs)
   const modified = modifiedRaw && (!published || modifiedRaw >= published) ? modifiedRaw : null
   const url = id ? absUrl(origin, `/site/${encodeURIComponent(id)}`) : absUrl(origin, '/')
   const siteUrl = typeof site?.url === 'string' ? site.url.trim() : ''

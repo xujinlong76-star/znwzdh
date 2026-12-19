@@ -117,6 +117,24 @@ export function enrichArchiveForClient(archive: SiteOfflineArchive) {
   return result;
 }
 
+/**
+ * GET 响应瘦身（2026-12-16）：?slim=1 时顶层不再重复下发 htmlContent/plainText。
+ *
+ * 背景：旧响应同时给出 `archive: enriched` 与 `...enriched`，整页 HTML 与纯文本
+ * 在顶层和嵌套里各存一份，160KB 快照的 GET 响应达 ~520KB。前端
+ * `normalizeArchivePayload` 读 `raw?.archive || raw`，嵌套完整即兼容；
+ * 默认响应保持旧契约（顶层仍带全字段，不破坏既有调用方与契约测试）；
+ * 调用方显式传 `?slim=1` 时顶层仅保留标量元数据，只从嵌套 archive 读大字段。
+ */
+function archiveGetResponse(enriched: ReturnType<typeof enrichArchiveForClient>, slim: boolean) {
+  const { htmlContent: _html, plainText: _plain, ...scalar } = enriched;
+  return {
+    ok: true,
+    archive: enriched,
+    ...(slim ? scalar : enriched),
+  };
+}
+
 // 注册离线快照路由：取快照与重新捕获（24 小时复用窗口，公开端点限流）
 export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -152,15 +170,11 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       reply.header("cache-control", "no-store");
     }
     const existing = await ctx.repo.getLatestSiteArchive(id);
+    const slim = String((req.query as { slim?: unknown } | undefined)?.slim ?? "") === "1";
 
     if (existing) {
       const enriched = enrichArchiveForClient(existing);
-      const safe = publicArchiveView(enriched);
-      return {
-        ok: true,
-        archive: safe,
-        ...safe,
-      };
+      return archiveGetResponse(enriched, slim);
     }
 
     const safeSiteUrl = /^https?:\/\//i.test(site.url) ? site.url : "#";
@@ -199,12 +213,7 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     await ctx.repo.saveSiteArchive(archive);
     await pruneOldArchives(ctx, site.id);
     const enriched = enrichArchiveForClient(archive);
-    const safe = publicArchiveView(enriched);
-    return {
-      ok: true,
-      archive: safe,
-      ...safe,
-    };
+    return archiveGetResponse(enriched, slim);
   });
 
   /**

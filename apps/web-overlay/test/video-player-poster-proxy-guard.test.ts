@@ -3,7 +3,8 @@
  * 不得直连 selectedVideo.icon / item.icon（B站 hdslb ORB/403 破损）。
  *
  * 结构性守卫：
- *  1. player/page.tsx：服务端 locateInitial 结果经 signIcon 预签再下发；
+ *  1. player/page.tsx：VideoPlayerBody 把 locateInitial 结果经 signIcon 预签再下发
+ *     （generateMetadata 不用 icon、不预签，标题仍读 initialVideo.title）；
  *  2. video-player-page.tsx：两处 poster 优先读 mediaProxyIconUrl，
  *     不再出现 `poster={selectedVideo.icon}`；
  *  3. videos/v/[id]/page.tsx：分享图与 facade poster 用 signIcon 结果，
@@ -28,10 +29,12 @@ const ROOT = root()
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
 describe('播放器封面走 signIcon 预签代理', () => {
-  it('player/page.tsx 服务端对 initialVideo 调 signIcon', () => {
+  it('player/page.tsx 服务端下发前对 initialVideo 调 signIcon', () => {
     const src = read('src/app/videos/player/page.tsx')
     expect(src).toContain('signIcon')
-    expect(src).toMatch(/signIcon\(initialVideo\)|signIcon\([^)]*initialVideo/)
+    // 真实签名点在 VideoPlayerBody：rawInitialVideo 预签后才下发给播放器
+    expect(src).toMatch(/signIcon\(rawInitialVideo\)/)
+    expect(src).toContain('initialVideo={initialVideo}')
   })
 
   it('video-player-page.tsx 两处 poster 优先 mediaProxyIconUrl，不直连 icon', () => {

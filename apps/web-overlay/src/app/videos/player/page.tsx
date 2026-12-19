@@ -77,11 +77,11 @@ export async function generateMetadata({
     const { navigationData, siteData } = await getData()
     const requestedId = (await searchParams)?.id
     const { initialVideo, notFound } = locateInitial(navigationData, requestedId)
-    const sharedVideo = initialVideo ? signIcon(initialVideo) : null
 
     return {
         // 只写页面名：根 layout 的 title.template 会统一追加站点名
-        title: sharedVideo ? sharedVideo.title : notFound ? '视频找不到了' : '视频播放器',
+        // 元信息不用 icon，无需 signIcon 预签（预签在 VideoPlayerBody 下发前做）
+        title: initialVideo ? initialVideo.title : notFound ? '视频找不到了' : '视频播放器',
         description: initialVideo?.description?.trim()
             ? initialVideo.description.trim().slice(0, 160)
             : '视频播放中心',

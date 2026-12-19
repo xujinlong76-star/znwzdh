@@ -16,12 +16,12 @@
 
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
-import { open, unlink } from "node:fs/promises";
+import { unlink } from "node:fs/promises";
 import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, planPatrol } from "@navhub/core";
 import type { DnsResolverLike } from "@navhub/ai";
 import { chunkList, expireStaleDiscoveryCandidates } from "@navhub/store";
 import type { AppContext } from "./context.ts";
-import { assertRestoreStagingPath } from "./restore-staging.ts";
+import { assertRestoreStagingPath, readRestoreStagingPlan } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runPluginAuditJob } from "./audit-queue-service.ts";
 import { runCrawlFetch } from "./jobs/tasks/crawl-fetch.task.ts";
@@ -320,15 +320,6 @@ export function jobEnqueueScope(kind: JobKind, payload: unknown): "write" | "adm
   }
   return "write";
 }
-
-/**
- * staging 文件的读取上限。
- *
- * 端点自己的 body limit 是 16MB（5 万站点约 9.3MB），正常 staging 远小于此；
- * 任务侧直接 `readFile` 前先看大小，挡的是「路径指到了别的大文件」——那种情况
- * 会先把整个文件读进内存才在 JSON.parse 失败，等于一次自伤的 OOM。
- */
-const RESTORE_STAGING_MAX_BYTES = 64 * 1024 * 1024;
 
 /**
  * SQLite 独立租约的有效期（不是「任务预算」）：崩溃后最多等这么久，别的实例就能接管。
@@ -2155,42 +2146,7 @@ export class JobRunner {
     // 校验放在 try 外，越界路径要报自己的错，不能被当成「文件已被清理」。
     const stagingFile = assertRestoreStagingPath(stagingPath);
 
-    let plan: StagedPlan;
-    try {
-      // 同一文件句柄上 fstat + 限长读（CodeQL file-system-race）：旧实现
-      // stat(路径) 后 readFile(路径)，两次按路径访问之间文件可被换大，
-      // 尺寸上限形同虚设。句柄打开后路径再被替换也不影响已打开的文件；
-      // 且最多只读上限+1 字节，超限在读入内存前就判定。
-      const handle = await open(stagingFile, "r");
-      try {
-        const stagingInfo = await handle.stat();
-        if (stagingInfo.size > RESTORE_STAGING_MAX_BYTES) {
-          throw new Error(
-            `backup_restore staging 文件超过上限（${stagingInfo.size} > ${RESTORE_STAGING_MAX_BYTES} 字节），拒绝读取`,
-          );
-        }
-        const buf = Buffer.alloc(RESTORE_STAGING_MAX_BYTES + 1);
-        let total = 0;
-        while (total < buf.length) {
-          const { bytesRead } = await handle.read(buf, total, buf.length - total, total);
-          if (bytesRead === 0) break;
-          total += bytesRead;
-        }
-        if (total > RESTORE_STAGING_MAX_BYTES) {
-          throw new Error(
-            `backup_restore staging 文件超过上限（> ${RESTORE_STAGING_MAX_BYTES} 字节），拒绝读取`,
-          );
-        }
-        plan = JSON.parse(buf.subarray(0, total).toString("utf8")) as StagedPlan;
-      } finally {
-        await handle.close();
-      }
-    } catch (err) {
-      // 超限是明确的拒绝原因，不包装成「文件已被清理」
-      if (err instanceof Error && err.message.includes("超过上限")) throw err;
-      // 文件不在 = 已被处理过或过期清理；明确失败，不要当成功（否则 status 会谎报完成）
-      throw new Error("读取恢复 staging 失败（可能已被处理或过期）：" + String((err as Error)?.message ?? "unknown"));
-    }
+    const plan = await readRestoreStagingPlan<StagedPlan>(stagingFile);
 
     const categories = plan.categories ?? [];
     const sites = plan.sites ?? [];

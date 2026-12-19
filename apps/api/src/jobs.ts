@@ -18,6 +18,7 @@ import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
 import { open, unlink } from "node:fs/promises";
 import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, planPatrol } from "@navhub/core";
+import type { DnsResolverLike } from "@navhub/ai";
 import { chunkList, expireStaleDiscoveryCandidates } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { assertRestoreStagingPath } from "./restore-staging.ts";
@@ -692,6 +693,8 @@ export interface JobRunnerOptions {
   onAlert?: ((message: string, detail: { kind: string; attempts: number; error: string }) => void) | undefined;
   /** 覆盖单次执行预算（测试与本地演练用；生产沿用 DEFAULT_SCHEDULES） */
   budgetOverrides?: Partial<Record<JobKind, number>>;
+  /** 巡检 DNS 解析器注入（集成测试用；未提供时仍使用生产巡检 DNS）。 */
+  healthCheckDnsResolver?: DnsResolverLike;
 }
 
 export class JobRunner {
@@ -705,6 +708,7 @@ export class JobRunner {
   private jobHeartbeatMs: number;
   private onAlert: JobRunnerOptions["onAlert"];
   private budgetOverrides: JobRunnerOptions["budgetOverrides"];
+  private healthCheckDnsResolver?: DnsResolverLike;
   private timer: ReturnType<typeof setInterval> | null = null;
   /** 独立排期定时器（与任务消费 tick 解耦，见 startCronTimer） */
   private cronTimer: ReturnType<typeof setInterval> | null = null;
@@ -734,6 +738,7 @@ export class JobRunner {
     this.jobHeartbeatMs = opts.jobHeartbeatMs ?? JOB_HEARTBEAT_DEFAULT_MS;
     this.onAlert = opts.onAlert;
     this.budgetOverrides = opts.budgetOverrides;
+    this.healthCheckDnsResolver = opts.healthCheckDnsResolver;
     this.taskRegistry = new TaskRegistry();
     /**
      * 执行分派的**唯一**事实源（ARC-02 收口）：21 个 kind 全部在此登记。
@@ -1802,7 +1807,16 @@ export class JobRunner {
   private async runHealthCheck(payload: { siteId?: string; limit?: number }, run: JobRunHandle): Promise<void> {
     // B 方案：巡检专用 DNS（8.8.8.8 解析器 + 金丝雀自检）。只走这条 JobRunner 路径；
     // MCP health_check 与其它 guardedFetch 调用方不受影响。
-    return handleHealthCheck(this.ctx, payload, run, (limit) => this.patrolTargets(limit), { patrolDns: true });
+    return handleHealthCheck(
+      this.ctx,
+      payload,
+      run,
+      (limit) => this.patrolTargets(limit),
+      {
+        patrolDns: true,
+        ...(this.healthCheckDnsResolver ? { dnsResolver: this.healthCheckDnsResolver } : {}),
+      },
+    );
   }
 
   // 这里曾有一份 `private shouldBreak()`，与 jobs/tasks/health-check.task.ts 的

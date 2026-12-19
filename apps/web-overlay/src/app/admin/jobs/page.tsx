@@ -9,8 +9,9 @@
  * 3. 任务多维状态统计、筛选与可读错误追溯
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { VisualJobDetail } from './visual-job-detail'
 import {
   Activity,
   AlertTriangle,
@@ -39,7 +40,6 @@ import { telemetryState } from '@/lib/telemetry-status'
 import { formatZhDate } from '@/lib/date-format'
 import { NotificationDeliveryPanel } from '@/components/admin/notification-delivery-panel'
 import { useToast } from '@/components/ui/use-toast'
-
 interface Job {
   id: string
   kind: string
@@ -239,8 +239,7 @@ export default function AdminJobsPage() {
   const [jobs, setJobs] = useState<Job[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<unknown>(null)
-  // 「加载更多」的状态：hasMore 来自服务端；翻页请求本身要有独立的忙碌态，
-  // 否则按钮只能靠全局 loading 闪烁，用户不知道那次点击是否生效。
+  // 翻页忙碌态与全局加载独立。
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   /**
@@ -560,6 +559,7 @@ export default function AdminJobsPage() {
 
   return (
     <div className="p-3 sm:p-6 max-w-6xl mx-auto space-y-5 sm:space-y-6">
+      <Suspense fallback={null}><VisualJobDetail /></Suspense>
       {/* 顶栏与 SSE 状态 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b">
         <div>

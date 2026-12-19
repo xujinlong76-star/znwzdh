@@ -278,9 +278,8 @@ export async function buildServer(ctx: AppContext) {
   // 生产 + 鉴权 + 无身份签名 = 任意持票人可冒充其他 userId；在装配路由前直接拒绝启动。
   assertIdentitySecurity(ctx.config);
 
-  // CORS 白名单唯一解析口径（cors-origins.ts）：loadConfig 已归一化，
-  // 这里对绕过 loadConfig 手工装配的 ctx 再过一遍，装配期三处消费
-  // （生产 * 闸门 / @fastify/cors / 写请求 Origin 校验）共用同一列表。
+  // CORS 白名单唯一解析口径（cors-origins.ts）：loadConfig 已归一化，这里对绕过
+  // loadConfig 手工装配的 ctx 再过一遍，装配期三处消费共用同一列表。
   const corsOrigins = normalizeOriginAllowlist(ctx.config.corsOrigins);
 
   // R31：生产 CORS 只列站点源，禁止 *（见 assertProductionCors）。

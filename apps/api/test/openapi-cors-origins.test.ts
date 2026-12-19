@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { buildOpenApiDoc, type RouteEntry } from "../src/openapi.ts";
 import { loadConfig } from "../src/config.ts";
 import { trustedAuthOrigins } from "../src/auth-better.ts";
@@ -57,7 +57,7 @@ describe("CORS origin 一处解析（config / auth 受信源同口径）", () =>
   const KEYS = ["NODE_ENV", "NAVHUB_CORS_ORIGINS"] as const;
   const original = new Map(KEYS.map((k) => [k, process.env[k]]));
 
-  afterEach(() => {
+  afterAll(() => {
     for (const k of KEYS) {
       const v = original.get(k);
       if (v === undefined) delete process.env[k];

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T15:02:51.325Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T15:23:34.475Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 645 | 642 | 3 |
+| `apps/api` | 647 | 644 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9664 | 3102 | 6562 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12031** | **5363** | **6667** |
+| **合计** | **12033** | **5365** | **6667** |
 
 ## `根级文件`
 
@@ -166,7 +166,7 @@
 | `apps/api/src/fs-file-store.ts` | 39 |
 | `apps/api/src/healing-proposals.ts` | 230 |
 | `apps/api/src/hotlist/refresh.ts` | 108 |
-| `apps/api/src/hotlist/sources.ts` | 375 |
+| `apps/api/src/hotlist/sources.ts` | 443 |
 | `apps/api/src/http-compression.ts` | 115 |
 | `apps/api/src/idempotency.ts` | 230 |
 | `apps/api/src/identity-signature.ts` | 387 |
@@ -473,7 +473,7 @@
 | `apps/api/test/drama-check.test.ts` | 539 |
 | `apps/api/test/drama-rankings.test.ts` | 664 |
 | `apps/api/test/drama-soduanju.test.ts` | 101 |
-| `apps/api/test/drama-trusted-hosts.test.ts` | 225 |
+| `apps/api/test/drama-trusted-hosts.test.ts` | 226 |
 | `apps/api/test/drama-unified-refresh.test.ts` | 572 |
 | `apps/api/test/drama-unified-route.test.ts` | 88 |
 | `apps/api/test/end-user-identity-plane.test.ts` | 329 |
@@ -496,6 +496,7 @@
 | `apps/api/test/fixtures/hotlist/baidu.json` | 220 |
 | `apps/api/test/fixtures/hotlist/bilibili.json` | 94 |
 | `apps/api/test/fixtures/hotlist/douyin.json` | 228 |
+| `apps/api/test/fixtures/hotlist/hackernews.json` | 80 |
 | `apps/api/test/fixtures/hotlist/toutiao.json` | 353 |
 | `apps/api/test/fixtures/hotlist/weibo.json` | 155 |
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
@@ -520,10 +521,11 @@
 | `apps/api/test/health-threshold.test.ts` | 145 |
 | `apps/api/test/health-tls-unverified.test.ts` | 175 |
 | `apps/api/test/hot-brief-first-open.test.ts` | 176 |
-| `apps/api/test/hotlist-brief.test.ts` | 475 |
+| `apps/api/test/hotlist-brief.test.ts` | 479 |
+| `apps/api/test/hotlist-hackernews.test.ts` | 139 |
 | `apps/api/test/hotlist-refresh-task.test.ts` | 77 |
-| `apps/api/test/hotlist-refresh.test.ts` | 202 |
-| `apps/api/test/hotlist-sources.test.ts` | 200 |
+| `apps/api/test/hotlist-refresh.test.ts` | 203 |
+| `apps/api/test/hotlist-sources.test.ts` | 201 |
 | `apps/api/test/hotlist-summary.test.ts` | 159 |
 | `apps/api/test/http-compression.test.ts` | 86 |
 | `apps/api/test/hub-id-writeback.test.ts` | 143 |

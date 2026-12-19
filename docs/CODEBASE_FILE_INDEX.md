@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T05:21:25.118Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T07:40:56.127Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -1810,14 +1810,14 @@
 | `apps/web-overlay/src/app/admin/navigation/[id]/categories/page.tsx` | 689 |
 | `apps/web-overlay/src/app/admin/navigation/[id]/items/page.tsx` | 578 |
 | `apps/web-overlay/src/app/admin/navigation/[id]/page.tsx` | 219 |
-| `apps/web-overlay/src/app/admin/navigation/[id]/subcategory/[subId]/page.tsx` | 86 |
+| `apps/web-overlay/src/app/admin/navigation/[id]/subcategory/[subId]/page.tsx` | 81 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddCategoryForm.impl.tsx` | 166 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddCategoryForm.tsx` | 28 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddItemForm.impl.tsx` | 418 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddItemForm.tsx` | 28 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddNavigationForm.impl.tsx` | 183 |
 | `apps/web-overlay/src/app/admin/navigation/components/AddNavigationForm.tsx` | 22 |
-| `apps/web-overlay/src/app/admin/navigation/components/AdminSortableList.tsx` | 162 |
+| `apps/web-overlay/src/app/admin/navigation/components/AdminSortableList.tsx` | 168 |
 | `apps/web-overlay/src/app/admin/navigation/components/IconSelector.tsx` | 85 |
 | `apps/web-overlay/src/app/admin/navigation/components/NavigationCard.tsx` | 291 |
 | `apps/web-overlay/src/app/admin/navigation/components/NavigationList.impl.tsx` | 49 |
@@ -1966,7 +1966,7 @@
 | `apps/web-overlay/src/app/compare/layout.tsx` | 29 |
 | `apps/web-overlay/src/app/compare/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/compare/page.tsx` | 129 |
-| `apps/web-overlay/src/app/components/theme-provider.tsx` | 13 |
+| `apps/web-overlay/src/app/components/theme-provider.tsx` | 15 |
 | `apps/web-overlay/src/app/custom/error.tsx` | 17 |
 | `apps/web-overlay/src/app/custom/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/custom/page.tsx` | 90 |
@@ -2200,7 +2200,7 @@
 | `apps/web-overlay/src/components/diy/diy-card-menu.tsx` | 367 |
 | `apps/web-overlay/src/components/diy/diy-css-grid.tsx` | 80 |
 | `apps/web-overlay/src/components/diy/diy-drag-context.tsx` | 121 |
-| `apps/web-overlay/src/components/diy/diy-drag-kit.tsx` | 1135 |
+| `apps/web-overlay/src/components/diy/diy-drag-kit.tsx` | 1141 |
 | `apps/web-overlay/src/components/diy/home-diy-share-confirm-dialog.tsx` | 147 |
 | `apps/web-overlay/src/components/diy/home-local-packs-strip.tsx` | 124 |
 | `apps/web-overlay/src/components/diy/layout-pack-studio-dialog.tsx` | 433 |

@@ -191,6 +191,9 @@ HEAD /api/admin/screenshots/stats
 HEAD /api/admin/site-reports
 HEAD /api/admin/stats/trends
 HEAD /api/admin/user-center/metrics
+# GET /api/admin/visual/health|jobs 已绑定 AdminVisualHealth/JobsResponse；HEAD 由 Fastify 自动生成，无独立响应体
+HEAD /api/admin/visual/health
+HEAD /api/admin/visual/jobs
 HEAD /api/ask/status
 HEAD /api/assets/icon
 HEAD /api/assets/screenshots/{file}

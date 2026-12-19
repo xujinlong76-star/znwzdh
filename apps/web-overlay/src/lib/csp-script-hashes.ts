@@ -34,4 +34,6 @@ export const PREPAINT_SCRIPT_HASHES: readonly string[] = [
   'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=',
   // PLUGIN_SHIELD_SCRIPT
   'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=',
+  // VISUAL_STYLE_PREPAINT_SCRIPT
+  'sha256-n5Kpl5mzdb4BdSh2jl94FsFhsvN8pKu8UFeCkT7frYA=',
 ]

@@ -261,10 +261,12 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
     // F1（2026-12-02）断言随新行为改写：kind=favicon 走 contain + p-1.5（图形约 28px
     // 居中，不放大 32px 源图、不裁切非方形图标），仅真缩略图（media-proxy/custom-icon）
     // 保留 cover 铺满 + p-0。原「缩略图一律 object-cover」断言对应已被复核证伪的旧行为。
-    expect(cardSrc).toContain('boxClassName="h-full w-full rounded-[10px]"')
+    // 2026-12-20 双视觉风格红线：全部图片/图标/缩略图外框一律 0px 直角（rounded-none），
+    // 默认尺寸仍接密度变量（40/34/46），kind=favicon 走 contain、真缩略图走 cover + p-0。
+    expect(cardSrc).toContain('boxClassName="h-full w-full rounded-none"')
     expect(cardSrc).toContain("thumbnail.kind === 'favicon'")
-    expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-contain'")
-    expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-cover'")
+    expect(cardSrc).toContain("'h-full w-full rounded-none object-contain'")
+    expect(cardSrc).toContain("'h-full w-full rounded-none object-cover'")
     expect(cardSrc).toContain("thumbnail.kind !== 'favicon' && 'p-0'")
     expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,2.5rem)]')
   })

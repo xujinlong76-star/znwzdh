@@ -651,9 +651,10 @@ export function SiteCardBody({
         <div className="pointer-events-none relative z-10 flex min-w-0 flex-1 flex-col justify-between gap-2.5">
           <div className={cn('flex items-start gap-3', isLarge ? 'flex-col sm:flex-row sm:items-center' : 'items-center')}>
             <div
+              data-site-icon-frame=""
               className={cn(
-                // 与标准卡图标盒同族（P0-5）：圆角 10、muted/40 底；常规档接密度变量，大卡档保留 52px
-                'flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border/50 bg-muted/40 p-1.5 shadow-2xs',
+                // 与标准卡图标盒同族：0px 直角红线；常规档接密度变量，大卡档保留 52px
+                'flex shrink-0 items-center justify-center overflow-hidden rounded-none border border-border/50 bg-muted/40 p-1 shadow-2xs',
                 isLarge ? 'h-13 w-13' : 'h-[var(--density-icon-size,2.5rem)] w-[var(--density-icon-size,2.5rem)]',
               )}
             >
@@ -662,7 +663,7 @@ export function SiteCardBody({
                 url={item.href}
                 icon={item.icon}
                 useDefaultIcon={item.useDefaultIcon}
-                className="h-full w-full rounded-lg object-contain"
+                className="h-full w-full rounded-none object-contain"
               />
             </div>
             <div className="min-w-0 flex-1 pr-7">
@@ -802,7 +803,7 @@ export function SiteCardBody({
               url={item.href}
               icon={item.icon}
               useDefaultIcon={item.useDefaultIcon}
-              className="w-full h-full object-contain rounded-sm"
+              className="w-full h-full object-contain rounded-none"
             />
             {!isEditingLayout && <NumberDialBadge digit={dialDigit} className="-bottom-1 -right-1" />}
           </>
@@ -1027,7 +1028,7 @@ export function SiteCardBody({
             url={item.href}
             icon={item.icon}
             useDefaultIcon={item.useDefaultIcon}
-            className="w-full h-full object-contain rounded-lg"
+            className="w-full h-full object-contain rounded-none"
           />
         )}
         iconWrapClassName="relative transition-transform duration-[--duration-base] group-hover/card:scale-105"
@@ -1299,11 +1300,11 @@ export function SiteCardBody({
                   thumbnail={thumbnail}
                   title={item.title}
                   noBackdrop
-                  boxClassName="h-full w-full rounded-[10px]"
+                  boxClassName="h-full w-full rounded-none"
                   imgClassName={
                     thumbnail.kind === 'favicon'
-                      ? 'h-full w-full rounded-[10px] object-contain'
-                      : 'h-full w-full rounded-[10px] object-cover'
+                      ? 'h-full w-full rounded-none object-contain'
+                      : 'h-full w-full rounded-none object-cover'
                   }
                   monogramClassName="text-base"
                   imgWidth={40}
@@ -1315,7 +1316,7 @@ export function SiteCardBody({
                   url={item.href}
                   icon={item.icon}
                   useDefaultIcon={item.useDefaultIcon}
-                  className="w-full h-full object-contain rounded-lg"
+                  className="w-full h-full object-contain rounded-none"
                 />
               )
             }

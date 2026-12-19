@@ -426,11 +426,12 @@ export async function CategoryBoard({
               三段式「图标 + 分类名/简介 + 统计行」。容器与配色只引用站内既有 token
               （border/card/muted/foreground/muted-foreground），不新造色值。
               统计数字全部来自已算好的真实值，缺数时不写 0（规范 §二 降级口径）。 */}
-          <header className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <header data-visual-role="cat-header" className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <span
                 aria-hidden
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border/50 bg-muted/40"
+                data-site-icon-frame=""
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-none border border-border/50 bg-muted/40"
               >
                 <Layers className="h-6 w-6 text-muted-foreground" />
               </span>
@@ -669,19 +670,18 @@ export async function CategoryBoard({
                 data-url={(site.url || '').toLowerCase()}
                 data-tags={(site.tags || []).join(TAG_ATTR_SEPARATOR).toLowerCase()}
               >
-                <div className="group relative flex items-center justify-between gap-2 rounded-xl border border-border/70 p-2.5 hover:bg-muted/40 transition-colors">
+                <div data-visual-role="cat-item" className="group relative flex items-center justify-between gap-2 rounded-xl border border-border/70 p-2.5 hover:bg-muted/40 transition-colors">
                   <Link
                     href={`/site/${encodeURIComponent(site.id)}`}
                     className="flex items-center gap-3 min-w-0 flex-1 py-0.5"
                   >
-                    {/* 行卡图标 24→32（同行设计 P0-5）：32×32 圆角 8 muted/40 底，favicon 24px 居中，
-                        无图时首字母徽标 14px；行高由文字两行决定，图标盒不撑高行卡 */}
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40">
+                    {/* 行卡图标 24→32（同行设计 P0-5）：32×32 直角 0px，favicon 满幅居中 */}
+                    <span data-site-icon-frame="" className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-none bg-muted/40">
                       <SiteFavicon
                         title={site.title}
                         url={site.url}
                         icon={site.iconKey ?? undefined}
-                        className="w-6 h-6 rounded-md object-contain"
+                        className="w-6 h-6 rounded-none object-contain"
                         monogramSizeClassName="text-sm"
                       />
                     </span>

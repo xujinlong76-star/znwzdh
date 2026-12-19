@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useCurrentYear } from '@/lib/use-current-year'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { NewsletterSubscribe } from '@/components/newsletter-subscribe'
+import { VisualStyleToggle } from '@/components/visual-style-toggle'
 import type { SiteConfig } from '@/types/site'
 
 interface FooterProps {
@@ -105,6 +106,11 @@ export function Footer({ siteInfo }: FooterProps) {
           <p className="whitespace-nowrap text-center font-mono text-[11px] text-muted-foreground md:text-right">
             AI-Native Cognitive Navigation
           </p>
+          {/* 双视觉风格快捷切换（全站含分类页、详情页一键直切） */}
+          <div className="pt-1 flex items-center gap-2">
+            <span className="text-[11px] text-muted-foreground whitespace-nowrap">界面风格</span>
+            <VisualStyleToggle variant="full" />
+          </div>
           {/* 快讯订阅入口（分发种子）：双重确认，未确认不发送 */}
           <NewsletterSubscribe />
           {/* 后台「页脚文案」：纯文本渲染，绝不 dangerouslySetInnerHTML */}

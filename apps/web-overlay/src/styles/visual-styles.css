@@ -1,0 +1,226 @@
+/* ==========================================================================
+   山羊胡网双视觉风格层（2026-12-20 William 拍板）
+   - html[data-visual-style="editorial"] : 方案 B「索引编辑部」（默认）
+   - html[data-visual-style="atelier"]   : 方案 A「清朗工坊」
+   正交原则：
+   - 不改写 [data-high-contrast="on"] / [data-elder-mode="on"] / [data-density]
+   - 仅统一默认图标外框圆角（0px），严禁压扁自定义 width/height 或 [data-custom-size]
+   - 所有图片、站点图标框、截图框严格 border-radius: 0 !important
+   ========================================================================== */
+
+/* ---- 红线契约：全部图片、图标框与截图容器一律 0px 直角（双风格通用） ---- */
+html[data-visual-style] img,
+html[data-visual-style] [data-site-icon-frame],
+html[data-visual-style] [data-site-screenshot],
+html[data-visual-style] [data-custom-size] {
+  border-radius: 0 !important;
+}
+
+/* 自设尺寸保护：绝不强制覆盖 inline/custom width 或 height，仅防窄屏横向溢出 */
+html[data-visual-style] [data-custom-size] {
+  max-width: 100%;
+}
+
+/* 方案 B「索引编辑部 · Editorial Index」—— 浅色（默认） */
+html[data-visual-style="editorial"]:not([data-high-contrast="on"]) {
+  --background: 40 33% 97%;           /* #FAF8F4 暖象牙纸 */
+  --foreground: 40 9% 8%;             /* #161513 墨黑 */
+  --card: 0 0% 100%;                  /* #FFFFFF 纯白表单 */
+  --card-foreground: 40 9% 8%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 40 9% 8%;
+  --primary: 0 65% 48%;               /* #C92A2A 羊角朱红（白字 5.66:1） */
+  --primary-foreground: 0 0% 100%;
+  --link: 0 65% 42%;                  /* #B12222 朱红链接（象牙底 >=6.1:1） */
+  --secondary: 40 24% 92%;            /* #F1ECE3 */
+  --secondary-foreground: 40 9% 12%;
+  --muted: 40 22% 93%;                /* #F2EEE6 */
+  --muted-foreground: 36 9% 32%;      /* #585249（象牙底 >=6.7:1，白底 >=7.1:1） */
+  --accent: 40 26% 92%;
+  --accent-foreground: 40 9% 10%;
+  --border: 39 19% 83%;               /* #DDD7CC hairline 细线 */
+  --border-strong: 40 9% 22%;         /* #3C3933 墨线控件边界 >=10:1 */
+  --input: 39 19% 83%;
+  --ring: 0 65% 48%;
+  --success: 160 60% 26%;             /* #1B6B50 档案森林绿 */
+  --success-foreground: 160 60% 22%;
+  --sidebar-background: 40 33% 97%;
+  --sidebar-foreground: 40 9% 18%;
+  --sidebar-primary: 0 65% 48%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 0 0% 100%;
+  --sidebar-accent-foreground: 40 9% 8%;
+  --sidebar-border: 39 19% 83%;
+  --radius: 0px;
+}
+
+/* 方案 B「索引编辑部」—— 深色 */
+.dark[data-visual-style="editorial"]:not([data-high-contrast="on"]) {
+  --background: 40 8% 8%;             /* #161513 温润炭墨 */
+  --foreground: 39 28% 94%;           /* #F4F0E8 */
+  --card: 40 9% 11%;                  /* #1E1C19 */
+  --card-foreground: 39 28% 94%;
+  --popover: 40 9% 11%;
+  --popover-foreground: 39 28% 94%;
+  --primary: 0 82% 66%;               /* #EF6161（炭底 >=5.7:1） */
+  --primary-foreground: 40 9% 8%;
+  --link: 0 84% 72%;                  /* #F37B7B */
+  --secondary: 40 8% 16%;
+  --secondary-foreground: 39 28% 94%;
+  --muted: 40 8% 15%;
+  --muted-foreground: 38 12% 68%;     /* #B5ADA0 >=7.6:1 */
+  --accent: 40 8% 17%;
+  --accent-foreground: 39 28% 94%;
+  --border: 40 8% 22%;
+  --border-strong: 38 14% 48%;
+  --input: 40 8% 22%;
+  --ring: 0 82% 66%;
+  --success: 158 55% 48%;
+  --success-foreground: 158 60% 62%;
+  --sidebar-background: 40 9% 9%;
+  --sidebar-foreground: 39 22% 88%;
+  --sidebar-primary: 0 82% 66%;
+  --sidebar-primary-foreground: 40 9% 8%;
+  --sidebar-accent: 40 8% 16%;
+  --sidebar-accent-foreground: 39 28% 94%;
+  --sidebar-border: 40 8% 22%;
+  --radius: 0px;
+}
+
+/* 方案 A「清朗工坊 · Crisp Atelier」—— 浅色 */
+html[data-visual-style="atelier"]:not([data-high-contrast="on"]) {
+  --background: 220 20% 97%;          /* #F5F6F8 冷灰纸感画布 */
+  --foreground: 222 47% 11%;          /* #0F172A */
+  --card: 0 0% 100%;                  /* #FFFFFF */
+  --card-foreground: 222 47% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 224 83% 53%;             /* #2553EB 钴蓝（白字 5.17:1） */
+  --primary-foreground: 0 0% 100%;
+  --link: 224 76% 46%;                /* #1C45C9 */
+  --secondary: 220 18% 94%;
+  --secondary-foreground: 222 47% 14%;
+  --muted: 220 18% 94%;
+  --muted-foreground: 215 16% 36%;    /* #4D5A6B >=6.2:1 */
+  --accent: 221 100% 96%;             /* #EBF1FF */
+  --accent-foreground: 224 76% 42%;
+  --border: 220 20% 90%;              /* #E0E5EE */
+  --border-strong: 218 16% 56%;       /* WCAG 1.4.11 >=3.2:1 */
+  --input: 220 20% 90%;
+  --ring: 224 83% 53%;
+  --success: 160 84% 39%;
+  --success-foreground: 163 94% 24%;
+  --sidebar-background: 0 0% 100%;
+  --sidebar-foreground: 215 20% 28%;
+  --sidebar-primary: 224 83% 53%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 221 100% 96%;
+  --sidebar-accent-foreground: 224 76% 42%;
+  --sidebar-border: 220 20% 90%;
+  --radius: 0.375rem;                 /* 6px 外壳微圆角，图片/图标仍严格 0px */
+}
+
+/* 方案 A「清朗工坊」—— 深色 */
+.dark[data-visual-style="atelier"]:not([data-high-contrast="on"]) {
+  --background: 222 42% 8%;           /* #0C1220 */
+  --foreground: 214 32% 94%;
+  --card: 222 36% 12%;                /* #141C2E */
+  --card-foreground: 214 32% 94%;
+  --popover: 222 36% 12%;
+  --popover-foreground: 214 32% 94%;
+  --primary: 217 91% 65%;             /* #5294F9（深底 >=5.9:1） */
+  --primary-foreground: 222 47% 9%;
+  --link: 213 94% 72%;
+  --secondary: 222 28% 17%;
+  --secondary-foreground: 214 32% 94%;
+  --muted: 222 28% 16%;
+  --muted-foreground: 215 20% 70%;
+  --accent: 222 32% 18%;
+  --accent-foreground: 213 94% 76%;
+  --border: 222 24% 22%;
+  --border-strong: 217 20% 50%;
+  --input: 222 24% 22%;
+  --ring: 217 91% 65%;
+  --success: 158 64% 48%;
+  --success-foreground: 158 64% 62%;
+  --sidebar-background: 222 40% 10%;
+  --sidebar-foreground: 214 24% 85%;
+  --sidebar-primary: 217 91% 65%;
+  --sidebar-primary-foreground: 222 47% 9%;
+  --sidebar-accent: 222 32% 18%;
+  --sidebar-accent-foreground: 213 94% 76%;
+  --sidebar-border: 222 24% 22%;
+  --radius: 0.375rem;
+}
+
+/* ---- 方案 B 建筑感结构精修（仅在 editorial 模式下生效，不影响 atelier / DIY） ---- */
+html[data-visual-style="editorial"] header.sticky,
+html[data-visual-style="editorial"] header[role="banner"] {
+  border-bottom: 1.5px solid hsl(var(--foreground));
+}
+
+html[data-visual-style="editorial"] [data-visual-role="card"],
+html[data-visual-style="editorial"] [data-navhub-site-id],
+html[data-visual-style="editorial"] [data-visual-role="cat-header"],
+html[data-visual-style="editorial"] [data-visual-role="cat-item"],
+html[data-visual-style="editorial"] [data-visual-role="hero"],
+html[data-visual-style="editorial"] [data-visual-role="screenshot"],
+html[data-visual-style="editorial"] form[role="search"] {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-visual-style="editorial"] [data-visual-role="cat-header"] {
+  border-top: 3px solid hsl(var(--foreground));
+}
+
+html[data-visual-style="editorial"] [data-visual-role="hero"] {
+  border: 1.5px solid hsl(var(--foreground));
+  background: hsl(var(--card));
+}
+
+html[data-visual-style="editorial"] [data-visual-role="hero"] .blur-3xl {
+  display: none;
+}
+
+/* 方案 B 下页脚以 2px 墨线收尾 */
+html[data-visual-style="editorial"] footer {
+  border-top: 2px solid hsl(var(--foreground));
+  background: hsl(var(--background));
+}
+
+/* ---- 方案 A 清朗工坊结构精修 ---- */
+html[data-visual-style="atelier"] [data-visual-role="card"],
+html[data-visual-style="atelier"] [data-navhub-site-id],
+html[data-visual-style="atelier"] [data-visual-role="cat-header"],
+html[data-visual-style="atelier"] [data-visual-role="cat-item"],
+html[data-visual-style="atelier"] [data-visual-role="hero"] {
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+html[data-visual-style="atelier"] [data-visual-role="card"]:hover,
+html[data-visual-style="atelier"] [data-navhub-site-id]:hover,
+html[data-visual-style="atelier"] [data-visual-role="cat-item"]:hover {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+/* ---- 默认站点图标框统一轻衬底 + 零冗余白边（仅作用于默认图标框架） ---- */
+html[data-visual-style] [data-site-icon-frame] {
+  border-radius: 0 !important;
+}
+html[data-visual-style="editorial"] [data-site-icon-frame] {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+}
+html[data-visual-style="atelier"] [data-site-icon-frame] {
+  background: hsl(var(--background));
+  border-color: hsl(var(--border));
+}
+
+/* 双风格切换器选中态微调 */
+[data-visual-style-toggle] button[aria-pressed="true"] {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}

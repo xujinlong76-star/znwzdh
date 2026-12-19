@@ -53,6 +53,7 @@ import { GithubIcon } from '@/components/icons'
 import dynamic from 'next/dynamic'
 import type { SiteConfig } from '@/types/site'
 import { FontSizeToggle } from '@/components/font-size-toggle'
+import { VisualStyleToggle } from '@/components/visual-style-toggle'
 import { useInitialViewMode } from '@/components/initial-view-mode-context'
 import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -625,9 +626,10 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   </DropdownMenuItem>
                 </div>
                 <DropdownMenuSeparator className="my-2" />
-                {/* 方案 C：主题/字号/展示模式收进「更多」，顶栏只留用户中心 + DIY + 更多 */}
-                <div className="flex items-center gap-1 px-1">
+                {/* 方案 C：主题/字号/展示模式/双视觉风格收进「更多」，顶栏只留用户中心 + DIY + 更多 */}
+                <div className="flex flex-wrap items-center gap-1 px-1">
                   <span className="px-1 text-xs font-medium text-foreground">外观与阅读</span>
+                  <VisualStyleToggle variant="compact" />
                   <LazyAppearanceQuickPopover onOpenAppearanceGuide={handleOpenAppearanceGuide} />
                   <FontSizeToggle />
                   <LazySiteDisplayModeSwitcher onOpenChange={handleDisplayPanelOpenChange} />

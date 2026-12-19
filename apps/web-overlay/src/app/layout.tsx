@@ -4,6 +4,8 @@ import "@/styles/reduced-motion.css"
 import "@/styles/skip-link.css"
 // 展示视图分层（Phase 2）：data-layout/data-surface/data-density 属性选择器与窄容器规则
 import "@/styles/display-mode.css"
+// 双视觉风格系统（2026-12-20）：editorial（索引编辑部）/ atelier（清朗工坊）+ 0px 图片直角红线
+import "@/styles/visual-styles.css"
 import { Suspense } from 'react'
 import { ThemeProvider } from "@/components/theme-provider"
 import { Providers } from '@/components/providers'
@@ -38,6 +40,7 @@ import { DENSITY_PREPAINT_SCRIPT } from '@/lib/density-bootstrap'
 import { FONT_SIZE_PREPAINT_SCRIPT } from '@/lib/font-size'
 import { ELDER_MODE_PREPAINT_SCRIPT } from '@/lib/elder-mode'
 import { HIGH_CONTRAST_PREPAINT_SCRIPT } from '@/lib/high-contrast'
+import { VISUAL_STYLE_PREPAINT_SCRIPT } from '@/lib/visual-style'
 import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
 import { cspNonceEnabled } from '@/lib/csp-policy'
@@ -307,6 +310,8 @@ export default async function RootLayout({
         <Script id="elder-mode-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: ELDER_MODE_PREPAINT_SCRIPT }} />
         {/* 高对比：开启时落 <html data-high-contrast="on">（颜色 token 覆盖见 globals.css），与长辈模式正交可叠加；防首屏闪烁 */}
         <Script id="high-contrast-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: HIGH_CONTRAST_PREPAINT_SCRIPT }} />
+        {/* 双视觉风格：水合前落 <html data-visual-style="editorial|atelier">，零闪烁 */}
+        <Script id="visual-style-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: VISUAL_STYLE_PREPAINT_SCRIPT }} />
         {/* 浏览器插件隔离护盾：阻断宿主浏览器第三方插件（如 QoderWork 等）产生的无害通讯断开报错（脚本本体见 lib/plugin-shield-script.ts） */}
         <Script id="extension-shield" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: PLUGIN_SHIELD_SCRIPT }} />
         {/* iOS 桌面图标（apple-touch-icon）：用显式 link 而不是 metadata.icons.apple——

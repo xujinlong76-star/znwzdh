@@ -700,7 +700,7 @@ export function SiteDetailView({
         {notice && <HubDegradedNotice notice={notice} onRetry={reload} />}
 
         {/* 核心站点展板（对齐市场轮展板语言：market-hero + 光斑 + 水印图标） */}
-        <div className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-6 sm:p-8 shadow-xs space-y-6">
+        <div data-visual-role="hero" className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-6 sm:p-8 shadow-xs space-y-6">
           <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 bg-primary/10 rounded-full blur-3xl" />
           <div aria-hidden className="mt-0! pointer-events-none absolute -left-20 bottom-0 w-48 h-48 bg-sky-400/10 rounded-full blur-3xl" />
           <Globe
@@ -709,13 +709,13 @@ export function SiteDetailView({
             className="mt-0! pointer-events-none absolute right-6 top-16 hidden sm:block w-14 h-14 text-border/70"
           />
           <div className="flex flex-col sm:flex-row items-start gap-5">
-            <div className="flex-shrink-0 w-16 h-16 rounded-2xl bg-muted/60 border border-border/60 p-2 flex items-center justify-center overflow-hidden shadow-2xs">
+            <div data-site-icon-frame="" className="flex-shrink-0 w-16 h-16 rounded-none bg-muted/60 border border-border/60 p-1.5 flex items-center justify-center overflow-hidden shadow-2xs">
               <SiteFavicon
                 title={site.title}
                 url={site.url}
                 icon={site.iconKey ?? undefined}
                 eager
-                className="w-full h-full object-contain rounded-xl"
+                className="w-full h-full object-contain rounded-none"
               />
             </div>
             <div className="flex-1 min-w-0 space-y-3">

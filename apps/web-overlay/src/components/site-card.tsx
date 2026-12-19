@@ -64,13 +64,13 @@ const ICON_WRAP: Record<SiteCardVariant, string> = {
   // globals 密度节已定义此前未接），圆角 10px，底 muted/40（与搜索结果图标同值）。
   // p-1.5 使 favicon 图形在默认档为 28×28 居中 object-contain，不拉伸低清图、不裁切非方形图标；
   // 仅真缩略图（media-proxy/custom-icon）由调用方以 p-0 覆盖、图形铺满盒面 object-cover（F1）。
-  grid: 'shrink-0 w-[var(--density-icon-size,2.5rem)] h-[var(--density-icon-size,2.5rem)] rounded-[10px] p-1.5 bg-muted/40 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs overflow-hidden',
-  row: 'shrink-0 w-6 h-6 rounded-md overflow-hidden flex items-center justify-center',
-  compact: 'shrink-0 w-6 h-6 rounded-md overflow-hidden flex items-center justify-center',
+  grid: 'shrink-0 w-[var(--density-icon-size,2.5rem)] h-[var(--density-icon-size,2.5rem)] rounded-none p-1 bg-muted/40 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs overflow-hidden',
+  row: 'shrink-0 w-6 h-6 rounded-none overflow-hidden flex items-center justify-center',
+  compact: 'shrink-0 w-6 h-6 rounded-none overflow-hidden flex items-center justify-center',
 }
 
 const TITLE: Record<SiteCardVariant, string> = {
-  grid: 'block text-sm font-semibold leading-tight tracking-tight text-foreground group-hover:text-link transition-colors truncate pr-8',
+  grid: 'block text-sm font-semibold leading-tight tracking-tight text-foreground group-hover:text-link transition-colors line-clamp-2',
   row: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
   compact: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
 }
@@ -81,7 +81,7 @@ const TITLE: Record<SiteCardVariant, string> = {
  * 站内详情目的地，hover 用 primary + 下划线把它和「整卡外站」区分开。
  */
 const TITLE_INNER_LINK =
-  'block min-h-6 py-0.5 text-sm font-semibold leading-tight tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
+  'block min-h-6 py-0.5 text-sm font-semibold leading-tight tracking-tight text-foreground line-clamp-2 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
 
 const DESC: Record<SiteCardVariant, string> = {
   // nav-site-desc：展示分层字段钩子（E2E 按它数简介；display-mode.css 按
@@ -218,7 +218,7 @@ export function SiteCard({
    */
   titleLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>
 }) {
-  const iconNode = icon ? <span className={cn(ICON_WRAP[variant], iconWrapClassName)}>{icon}</span> : null
+  const iconNode = icon ? <span data-site-icon-frame="" className={cn(ICON_WRAP[variant], iconWrapClassName)}>{icon}</span> : null
 
   const { className: rootClassName, ...rootRest } = rootProps ?? {}
   const { className: titleLinkClassName, ...titleLinkRest } = titleLinkProps ?? {}
@@ -277,7 +277,7 @@ export function SiteCard({
         {iconNode}
         {/* 操作簇 absolute 浮右上角：有 actions 时文本列预留右内边距，
             标题/描述不钻到外链/星标图标底下（2026-12-12 手机端 /hot 实测遮挡） */}
-        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24' : undefined)}>
+        <div className={cn('min-w-0 flex-1', actions ? 'pr-14 sm:pr-8' : undefined)}>
           {titleRow}
           {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
           {meta ? (
@@ -289,7 +289,7 @@ export function SiteCard({
       </div>
     )
     return (
-      <div {...rest} {...rootRest} className={cn(SHELL_GRID_BASE, SHELL_GRID_SURFACE[surface], rootClassName, className)}>
+      <div {...rest} {...rootRest} data-visual-role="card" className={cn(SHELL_GRID_BASE, SHELL_GRID_SURFACE[surface], rootClassName, className)}>
         {renderOverlayAnchor('rounded-xl')}
         {banner ? <div className="pointer-events-none relative z-10">{banner}</div> : null}
         {hasOverlay ? (

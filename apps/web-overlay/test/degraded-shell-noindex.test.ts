@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
 /**
  * 降级壳 noindex 守卫（#844 战略轮次39）。
@@ -39,6 +39,11 @@ vi.mock('next/cache', () => ({ cacheLife: () => {}, cacheTag: () => {} }))
 vi.mock('next/navigation', () => ({
   notFound: () => { throw new Error('NEXT_NOT_FOUND') },
 }))
+
+// mock 卫生（isolate:false 前提，mock-hygiene 守卫）：跨模块 vi.mock 须清理模块注册表
+afterAll(() => {
+  vi.resetModules()
+})
 
 const PAGES: Array<{ route: string; path: string; degradedTitle: string }> = [
   { route: '/collections/[slug]', path: '../src/app/collections/[slug]/page.tsx', degradedTitle: '合集详情' },
@@ -88,3 +93,4 @@ describe('降级壳 noindex,follow（真执行 generateMetadata）', () => {
     })
   }
 })
+

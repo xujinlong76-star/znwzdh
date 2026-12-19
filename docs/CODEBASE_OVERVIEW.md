@@ -133,9 +133,10 @@
 
 | 类型 | 含义 | 条目 |
 | :--- | :--- | :--- |
-| `verbatim` | 逐字节镜像，`sync-core-mirrors.mjs` 生成 + `--check` 守门 | 13 个：architecture-recipe / batch-operations / comparison / crdt-sync / dynamic-tool-synthesizer / federated-recommendation / knowledge-graph / prefetch / speculative-prerender / vault / visual-fingerprint / wayback-resolver / webmcp-bridge |
+| `verbatim` | 逐字节镜像，`sync-core-mirrors.mjs` 生成 + `--check` 守门 | 14 个：architecture-recipe / batch-operations / client-vector-search / comparison / copilot-frame / crdt-sync / prefetch / vault / wayback-resolver / probe-policy / arithmetic / display-mode-types / display-mode-resolver / display-mode-migrate |
 | `adapter` | 前端有意保留浏览器适配层，不自动同步，需人工复核 | `lib/modular/layout-sync.ts`（localStorage 通道层）、`lib/modular/diy-presets.ts`（`diy-layout/` 8 模块的聚合体，结构不同） |
-| `external` | 已有独立 parity 守门 | `lib/plugins/plugin-manifest.ts`（`test/plugin-manifest-parity.test.ts`） |
+| `external` | 已有独立 parity 守门 | `lib/plugins/plugin-manifest.ts`（`test/plugin-manifest-parity.test.ts`）、`lib/html-text.ts`（`plugin-similar-degrade.test.ts:162-164`）、`lib/server/html-metadata.ts`（`plugin-similar-degrade.test.ts:162-164`） |
+| `vendored` | 同构副本三处，`sync-vendored.mjs` 按 verbatim/constant/behavior 三模式守门 | `health-state` / `shortlink-target` / `uncategorized-id` |
 
 **历史教训（为什么要有 `--check`）**：在引入自动同步前，13 个 verbatim 镜像里有 9 个已经悄悄漂移——
 `knowledge-graph` 前端版缺 `computeGraphCentrality`、`visual-fingerprint` 缺 `colorDistance`、

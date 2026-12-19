@@ -3,7 +3,7 @@
  *
  * 由 server.ts 单体按域拆分而来（升级改造方案 P1-3，行为与原实现逐字节一致）。
  */
-import type { FastifyPluginAsync } from "fastify";
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { identityAllowed, requestIdentityOf } from "./shared.ts";
 import {
   WebMcpBridge,
@@ -19,6 +19,8 @@ import {
 } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
+import { bearerOf, secureEqual } from "../auth.ts";
+import { cached, readHealth, readJobs } from "./visual-read-model.ts";
 
 /**
  * WebMCP 智能体桥：注册内置工具定义——原 server.ts 单体闭包内的局部实例，
@@ -90,6 +92,28 @@ webMcp.registerTool({
 
 export const visualRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
+
+  // Unlike legacy endpoints this panel is private even in the instance's open mode.
+  async function requireVisualAdmin(req: FastifyRequest, reply: FastifyReply) {
+    const token = bearerOf(req);
+    if (!token) return reply.send(sendError(reply, 401, undefined, "需要管理员凭据"));
+    // Static credentials are not resolved by the global hook in open mode.
+    if ([ctx.config.adminToken, ctx.config.bootstrapToken].some(value => value && secureEqual(token, value))) return;
+    if (req.auth.kind !== "token") return reply.send(sendError(reply, 401, undefined, "凭据无效"));
+    if (req.auth.ownerIdentity || !req.auth.scopes.includes("admin")) {
+      return reply.send(sendError(reply, 403, undefined, "需要实例管理员权限"));
+    }
+  }
+  const health = cached(() => readHealth(ctx));
+  const jobs = cached(() => readJobs(ctx));
+  app.get("/api/admin/visual/health", { config: { scope: "admin", rateLimit: { max: 30, timeWindow: "1 minute" } }, preHandler: requireVisualAdmin }, async (_req, reply) => {
+    reply.header("cache-control", "private, no-store");
+    return health();
+  });
+  app.get("/api/admin/visual/jobs", { config: { scope: "admin", rateLimit: { max: 30, timeWindow: "1 minute" } }, preHandler: requireVisualAdmin }, async (_req, reply) => {
+    reply.header("cache-control", "private, no-store");
+    return jobs();
+  });
 
   /* --------------------- Next-Gen 7.0 视觉设计与 WebMCP --------------------- */
 

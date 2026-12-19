@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { GET, readIndexNowKey } from '../src/app/indexnow-key.txt/route'
 
 /**
@@ -8,6 +8,9 @@ import { GET, readIndexNowKey } from '../src/app/indexnow-key.txt/route'
  */
 const SAVED = { ...process.env }
 afterEach(() => {
+  process.env = { ...SAVED }
+})
+afterAll(() => {
   process.env = { ...SAVED }
 })
 

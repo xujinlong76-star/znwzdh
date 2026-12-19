@@ -1,5 +1,5 @@
 {
-  "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。",
+  "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
   "maxMissing": 153,
   "pendingQueue": [
     {
@@ -1074,5 +1074,3829 @@
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     }
   ],
-  "updatedAt": "2026-12-06"
+  "duplicateIcons": {
+    "maxDuplicateFiles": 1374,
+    "groups": [
+      {
+        "sha256": "ebc7984525acc20429448123b3125a54ebb2f7821a0fb13de59b8ed7d55d1523",
+        "files": [
+          "dependabot-com.png",
+          "fail2ban-org.png",
+          "github-com-0035b8.png",
+          "github-com-003931.png",
+          "github-com-011e5a.png",
+          "github-com-012e2f.png",
+          "github-com-022228.png",
+          "github-com-039657.png",
+          "github-com-04d023.png",
+          "github-com-06b532.png",
+          "github-com-0eb025.png",
+          "github-com-10c2cd.png",
+          "github-com-113331.png",
+          "github-com-1265ec.png",
+          "github-com-12aa21.png",
+          "github-com-14d085.png",
+          "github-com-150d37.png",
+          "github-com-15a6e6.png",
+          "github-com-172d4d.png",
+          "github-com-19c29c.png",
+          "github-com-1df7c6.png",
+          "github-com-1e48b1.png",
+          "github-com-1f04c5.png",
+          "github-com-1f6f48.png",
+          "github-com-1fd487.png",
+          "github-com-1fe1a8.png",
+          "github-com-20a6d2.png",
+          "github-com-20fbd1.png",
+          "github-com-220af2.png",
+          "github-com-225c92.png",
+          "github-com-259757.png",
+          "github-com-262d37.png",
+          "github-com-277c20.png",
+          "github-com-2786b4.png",
+          "github-com-2ad774.png",
+          "github-com-2b3b6b.png",
+          "github-com-2db159.png",
+          "github-com-2eb138.png",
+          "github-com-2f1f9e.png",
+          "github-com-31d3d8.png",
+          "github-com-320308.png",
+          "github-com-334668.png",
+          "github-com-35345a.png",
+          "github-com-372880.png",
+          "github-com-3a8da0.png",
+          "github-com-42ce23.png",
+          "github-com-431957.png",
+          "github-com-438f8d.png",
+          "github-com-4478d6.png",
+          "github-com-464ec6.png",
+          "github-com-465e29.png",
+          "github-com-48309b.png",
+          "github-com-48a1a9.png",
+          "github-com-4ab9cb.png",
+          "github-com-4b28da.png",
+          "github-com-4d741b.png",
+          "github-com-4dd034.png",
+          "github-com-4fa99e.png",
+          "github-com-51c335.png",
+          "github-com-51e64f.png",
+          "github-com-55d45c.png",
+          "github-com-56a94e.png",
+          "github-com-586cf9.png",
+          "github-com-598806.png",
+          "github-com-5a51e3.png",
+          "github-com-5aa877.png",
+          "github-com-5b7c43.png",
+          "github-com-5c1441.png",
+          "github-com-5e3ffa.png",
+          "github-com-6126b6.png",
+          "github-com-614eeb.png",
+          "github-com-61c08d.png",
+          "github-com-661d17.png",
+          "github-com-679fb7.png",
+          "github-com-68cf08.png",
+          "github-com-6a6eb0.png",
+          "github-com-6b3319.png",
+          "github-com-6b92ed.png",
+          "github-com-6c5596.png",
+          "github-com-6e9703.png",
+          "github-com-706a5b.png",
+          "github-com-736a67.png",
+          "github-com-74815e.png",
+          "github-com-761017.png",
+          "github-com-762ec2.png",
+          "github-com-789b1c.png",
+          "github-com-7a4e7d.png",
+          "github-com-7aa20b.png",
+          "github-com-7aa947.png",
+          "github-com-7ab680.png",
+          "github-com-7d2093.png",
+          "github-com-7f8526.png",
+          "github-com-837e2d.png",
+          "github-com-83ad12.png",
+          "github-com-874017.png",
+          "github-com-88a674.png",
+          "github-com-88aed7.png",
+          "github-com-8b165b.png",
+          "github-com-8cbc4f.png",
+          "github-com-8d493e.png",
+          "github-com-8f81ce.png",
+          "github-com-902113.png",
+          "github-com-92016f.png",
+          "github-com-96a41c.png",
+          "github-com-96d87e.png",
+          "github-com-984899.png",
+          "github-com-9d981c.png",
+          "github-com-9dfae2.png",
+          "github-com-a05250.png",
+          "github-com-a23be0.png",
+          "github-com-a2b0f6.png",
+          "github-com-a34d14.png",
+          "github-com-a49475.png",
+          "github-com-a6bf6b.png",
+          "github-com-a6c021.png",
+          "github-com-a6cc53.png",
+          "github-com-a8bec2.png",
+          "github-com-a9d244.png",
+          "github-com-ab0c8f.png",
+          "github-com-ac6ae4.png",
+          "github-com-ace650.png",
+          "github-com-b282bb.png",
+          "github-com-b4b326.png",
+          "github-com-b58d29.png",
+          "github-com-b603f9.png",
+          "github-com-b73af0.png",
+          "github-com-b986d0.png",
+          "github-com-bcb5b9.png",
+          "github-com-bd595d.png",
+          "github-com-bde9fc.png",
+          "github-com-bfc10c.png",
+          "github-com-c0622a.png",
+          "github-com-c1925d.png",
+          "github-com-c5f769.png",
+          "github-com-c63731.png",
+          "github-com-c7bb71.png",
+          "github-com-cb8bee.png",
+          "github-com-cbe6d1.png",
+          "github-com-cc6a03.png",
+          "github-com-ce280c.png",
+          "github-com-cebe60.png",
+          "github-com-d0ff90.png",
+          "github-com-d159fb.png",
+          "github-com-d25dd3.png",
+          "github-com-d2fd85.png",
+          "github-com-d36384.png",
+          "github-com-d436e9.png",
+          "github-com-d8b2ad.png",
+          "github-com-db7d67.png",
+          "github-com-de74f2.png",
+          "github-com-e3e6bc.png",
+          "github-com-e78b8e.png",
+          "github-com-e8641c.png",
+          "github-com-e97a26.png",
+          "github-com-eaafb3.png",
+          "github-com-ecfe58.png",
+          "github-com-ed0e3a.png",
+          "github-com-ee0880.png",
+          "github-com-f619b6.png",
+          "github-com-f801d8.png",
+          "github-com-f88e0d.png",
+          "github-com-f8da55.png",
+          "github-com-fa664f.png",
+          "github-com-fe24ed.png",
+          "github-com-feda1f.png",
+          "github-com-ff5490.png",
+          "github-com-ff59f7.png",
+          "github-com.png"
+        ]
+      },
+      {
+        "sha256": "3222a52f8cc02194cb574651990cbb160b033005209d45f4efe90dfad4277472",
+        "files": [
+          "ac-qq-com.png",
+          "beacon-qq.png",
+          "book-qq-com.png",
+          "chuangshi-qq-com.png",
+          "coding-qq-com.png",
+          "e-qq-com.png",
+          "finance-qq-com.png",
+          "finder-video-qq-com.png",
+          "game-qq-com.png",
+          "gongyi-qq-com.png",
+          "gouhuo-qq-com.png",
+          "im-qq-com.png",
+          "ke-qq-com.png",
+          "lol-qq-com.png",
+          "lpl-qq-com.png",
+          "mp-v-qq-com.png",
+          "news-qq-com.png",
+          "pvp-qq-com.png",
+          "qq-com.png",
+          "transmart-qq.png",
+          "txc-qq-com.png",
+          "zenvideo-qq-com.png"
+        ]
+      },
+      {
+        "sha256": "8d80c504e20a0583d08daf2fe7f5abad919d9daabb8b7f45987fadfbed3719f3",
+        "files": [
+          "281294b9.png",
+          "8e5c7c8a.png",
+          "about-ads-microsoft-com.png",
+          "acac2e52.png",
+          "azure-microsoft-com.png",
+          "azure-microsoft.png",
+          "cmt3-research-microsoft-com.png",
+          "dynamics-microsoft-com.png",
+          "fluent2-microsoft-design.png",
+          "microsoft-com.png",
+          "microsoftedge-microsoft-com.png",
+          "powerbi-microsoft-com.png"
+        ]
+      },
+      {
+        "sha256": "6862727e78a66ab3f29463f7a1c50da951292306d2b8ad6ed2168dff02c2bbd2",
+        "files": [
+          "around-co.png",
+          "cloudnative-to.png",
+          "f11-aidesign-ai-fix-nav-f6d7.png",
+          "f11-dreammachine-com-fix-nav-7e07.png",
+          "f11-magicstudio-ai-fix-nav-b0eb.png",
+          "f11-opendesign-ai-fix-nav-969e.png",
+          "f11-pavo-co-fix-nav-5160.png",
+          "f11-stylized-ai-fix-nav-c079.png",
+          "f11-transpic-com-fix-nav-0aea.png",
+          "f11-videostudio-ai-fix-nav-be7f.png",
+          "final6-github-com-fix-3397de9b.png"
+        ]
+      },
+      {
+        "sha256": "91c3f488297ba10d1ab61ae20ca32962d0fd0725f9f8f81d1dcf9acab0375da5",
+        "files": [
+          "47d83c1f.png",
+          "baijiahao-baidu-com.png",
+          "baike-baidu-com.png",
+          "index-baidu-com.png",
+          "jiankang-baidu-com.png",
+          "map-baidu-com.png",
+          "tieba-baidu-com.png",
+          "tongji-baidu-com.png",
+          "top-baidu-com.png",
+          "xueshu-baidu-com.png",
+          "zuojia-baidu.png"
+        ]
+      },
+      {
+        "sha256": "57ad688659ef637d5e9d68894144ca31337b46a7aeab1a7b5a30a01adc37f78a",
+        "files": [
+          "baby-sina-com-cn.png",
+          "book-sina-com-cn.png",
+          "eladies-sina-com-cn.png",
+          "games-sina-com-cn.png",
+          "health-sina-com-cn.png",
+          "mail-sina-com-cn.png",
+          "out-w3-s-weibo-com.png",
+          "out-w3-weibo-com.png",
+          "pet-sina-com-cn.png"
+        ]
+      },
+      {
+        "sha256": "681ada43023dabc819080e732fa4be9d929a3fdffdf68a5d9c29fe0baf8c8075",
+        "files": [
+          "youtube-com-0a6936.png",
+          "youtube-com-0f9adb.png",
+          "youtube-com-431d24.png",
+          "youtube-com-512944.png",
+          "youtube-com-811353.png",
+          "youtube-com-da0dd5.png",
+          "youtube-com-ed073c.png",
+          "youtube-com.png"
+        ]
+      },
+      {
+        "sha256": "062464b51caca70c89486736f113fe7160ddfe96812801a2a0eef437dde2a276",
+        "files": [
+          "cnsa-gov-cn.png",
+          "mca-gov-cn.png",
+          "mof-gov-cn.png",
+          "mot-gov-cn.png",
+          "ndrc-gov-cn.png",
+          "rst-hubei-gov-cn.png",
+          "service-most-gov-cn.png"
+        ]
+      },
+      {
+        "sha256": "0a8b5f8c4f1c68f26e8ababc29eef5fdcd3a3c15ba122a606fc18e1ffd181f24",
+        "files": [
+          "huggingface-2.png",
+          "huggingface-3.png",
+          "huggingface-4.png",
+          "huggingface-5.png",
+          "huggingface-6.png",
+          "huggingface-7.png",
+          "paperswithcode-com.png"
+        ]
+      },
+      {
+        "sha256": "a1b18a24cfd31dc47c9137fbbb5719f687514a4ed62ef7f876efa46b410f8240",
+        "files": [
+          "aliyun-2.png",
+          "api-alibabacloud.png",
+          "edu-aliyun.png",
+          "tongyi-aliyun-2.png",
+          "tongyi-aliyun-com.png",
+          "tongyi-aliyun.png",
+          "wanxiaozhi-aliyun.png"
+        ]
+      },
+      {
+        "sha256": "c3de523b42b431fdb7f236dba25deebfb7cc8363a6e74eb3dfb27eeccb5da29e",
+        "files": [
+          "auto-sina-com-cn.svg",
+          "edu-sina-com-cn.svg",
+          "ent-sina-com-cn.svg",
+          "mil-news-sina-com-cn.svg",
+          "news-sina-com-cn.svg",
+          "sina-com-cn.svg",
+          "tousu-sina-com-cn.svg"
+        ]
+      },
+      {
+        "sha256": "4a3cfc17be3f4e8ad2c8cda693e2ad2a30f794f905637b80f867048acdcf4ccb",
+        "files": [
+          "analytics-google-com.png",
+          "calendar-google-com.png",
+          "keep-google-com.png",
+          "studio-youtube-com.png",
+          "tasks-google-com.png",
+          "techdevguide-withgoogle-com.png"
+        ]
+      },
+      {
+        "sha256": "7fb638d87e86a6962c48afb390d681500d4e8bad3da5c4b248922079d1a253ff",
+        "files": [
+          "adobe-com-20d205.png",
+          "adobe-com-af9796.png",
+          "adobe-com-ca6f9d.png",
+          "adobe-com-ed41bf.png",
+          "adobe-com-nav-e3.png",
+          "adobe-com.png"
+        ]
+      },
+      {
+        "sha256": "a9d3bec02f3452a4f3323de2f8402205f906e7b7fe45f75ce63d7ebf31a9bb50",
+        "files": [
+          "douban.png",
+          "final2-rf-douban-com.png",
+          "out-w1-book-douban-com.png",
+          "out-w2-douban-com.png",
+          "out-w2-music-douban-com.png",
+          "out-w3-douban-com.png"
+        ]
+      },
+      {
+        "sha256": "fe85a5d3ad02f48cb53c48e4caa3a3f23f13cbfa160f90e2810a34bfb9835b0b",
+        "files": [
+          "aipromptgenius.png",
+          "bangong-360.png",
+          "loomiai-vercel.png",
+          "musicbuddy.png",
+          "picular-co.png",
+          "powerpresent.png"
+        ]
+      },
+      {
+        "sha256": "68db916d3a930122166645c3cb91de1ea57171a80b8a92f38b59c98af6d26bb9",
+        "files": [
+          "careers-google-com.png",
+          "docs-google-com.png",
+          "drive-google-com.png",
+          "patents-google-com.png",
+          "workspace-google-com.png"
+        ]
+      },
+      {
+        "sha256": "84d285b012f3201ecfdcfc068eb0bd751648163b2ebf80d982e850a75d75cf69",
+        "files": [
+          "health-sohu-com.png",
+          "learning-sohu-com.png",
+          "news-sohu-com.png",
+          "sports-sohu-com.png",
+          "travel-sohu-com.png"
+        ]
+      },
+      {
+        "sha256": "95e3c209d7ffc07ccc966c6ff3f1fb5fe3a4fa52e652fc7a31cfd07171d441bb",
+        "files": [
+          "apod-nasa-gov.png",
+          "earthobservatory-nasa-gov.png",
+          "nasa-gov.png",
+          "science-nasa-gov.png",
+          "webb-nasa-gov.png"
+        ]
+      },
+      {
+        "sha256": "b6ba5811173dc31f3b64c874651217571d9ac7f7e5f2533db85eb8ee9ef33b35",
+        "files": [
+          "microsoft-365-v2.png",
+          "microsoft-learn.png",
+          "microsoft-teams-v2.png",
+          "microsoft-to-do-v2.png",
+          "onedrive-v2.png"
+        ]
+      },
+      {
+        "sha256": "eaec14d73ae349898c71f678709a7b2f3f7e446cf514a688931492560c1cbef3",
+        "files": [
+          "developer-chrome-com-16606a.png",
+          "developer-chrome-com-4f0461.png",
+          "developer-chrome-com-c513a1.png",
+          "developer-chrome-com-e799c6.png",
+          "developer-chrome-com.png"
+        ]
+      },
+      {
+        "sha256": "1325ffae52ea61cfaf1468ec9970c08bff10fdb07841264fd493819f5d3444ac",
+        "files": [
+          "edu-ifeng-com.png",
+          "ent-ifeng-com.png",
+          "finance-ifeng-com.png",
+          "news-ifeng-com.png"
+        ]
+      },
+      {
+        "sha256": "1327a382a5a6fdc51e1ca385f5354fb3a1731ec024b150a692a8297bc4aaef71",
+        "files": [
+          "deepmind-google-nav-70.svg",
+          "deepmind-google-nav-dd.svg",
+          "deepmind-google.svg",
+          "e322a2ba.svg"
+        ]
+      },
+      {
+        "sha256": "1dfb7d80a0ef6e08613b1fbded0392e8ebce84521acfc61c48854f7dc111c4ff",
+        "files": [
+          "jetbrains-com-101f02.png",
+          "jetbrains-com.png",
+          "jetbrains.png",
+          "junie-jetbrains.png"
+        ]
+      },
+      {
+        "sha256": "208f1ccbd6e09bea4ecdf7c683b48e42037934db39495327dc68249282f48797",
+        "files": [
+          "freepik-com.svg",
+          "magnific-ai.svg",
+          "magnific-com.svg",
+          "wepik-com.svg"
+        ]
+      },
+      {
+        "sha256": "216e8b9a7f7dee6caacb17831b2a480e0b492b03a781ce7e65713347f36a0a09",
+        "files": [
+          "35de9467.png",
+          "copilot-2.png",
+          "microsoft365-com.png",
+          "office-com.png"
+        ]
+      },
+      {
+        "sha256": "2a57da6a8ee1fcaf09a502330c27d6c1f4b53af7662b4298535c10141cda825a",
+        "files": [
+          "1f4fe6e7.svg",
+          "owasp-org-392dd8.svg",
+          "owasp-org-c01f6a.svg",
+          "owasp-org.svg"
+        ]
+      },
+      {
+        "sha256": "2d7a310283d6f9cc753210d83224cd6db6348cb82a5536348884e5831d46203f",
+        "files": [
+          "editor-swagger-io.svg",
+          "paperform-com.svg",
+          "short-io.svg",
+          "swagger-io.svg"
+        ]
+      },
+      {
+        "sha256": "3b4388b702fcd614768043710571a37378ea6bbe772fbbd01d80aed10dea1eb3",
+        "files": [
+          "bcut-bilibili-cn.png",
+          "bilibili.png",
+          "out-w1-huahuo-bilibili-com.png",
+          "out-w1-live-bilibili-com.png"
+        ]
+      },
+      {
+        "sha256": "40c5547364b48279d51d3900044d2bb892e116fa5a1cddfc7a5fa65d355293aa",
+        "files": [
+          "final4-zhuanlan-zhihu-com.png",
+          "out-w2-zhida-zhihu-com.png",
+          "out-w2-zhihu-com.png",
+          "out-w3-zhihu-com.png"
+        ]
+      },
+      {
+        "sha256": "4fb6b9f7212f1935ed54f8b1ec147182934c6e671820f440c1cd1de357df1906",
+        "files": [
+          "82e8610e.png",
+          "apple-com-3b10d6.png",
+          "apple-com-62e71f.png",
+          "apple-com-82e861.png"
+        ]
+      },
+      {
+        "sha256": "6a9577cd4f7fa6b75bde1025af85b944e9dd1388373b55ccba6e9f80ac2eae60",
+        "files": [
+          "copilot.svg",
+          "github-com.svg",
+          "github-trending.svg",
+          "github.svg"
+        ]
+      },
+      {
+        "sha256": "8403f03a03f9357479de095f6b3ee967d1747f2500087e984707c7f0dd1f6833",
+        "files": [
+          "play-tailwindcss-com.png",
+          "tailwindcss-com-c533d6.png",
+          "tailwindcss-com.png",
+          "tailwindcss.png"
+        ]
+      },
+      {
+        "sha256": "90a6290996da7b103b01979bd786539c8ce19dcec8f4b6c7ef53d5d40f7e9c54",
+        "files": [
+          "creator-xiaohongshu-com.png",
+          "diandian-xiaohongshu-com.png",
+          "matrix-tencent-com.png",
+          "pgy-xiaohongshu-com.png"
+        ]
+      },
+      {
+        "sha256": "aeb40235adc83fde621375516ccc750ab958f2096adfe38f6ea0905a366d305d",
+        "files": [
+          "clipdrop-2.png",
+          "clipdrop-3.png",
+          "clipdrop-4.png",
+          "clipdrop.png"
+        ]
+      },
+      {
+        "sha256": "c89562f5c20641f37cf6dad24da45e0eb57c1f80cb461dba0abff1db0dcd90c6",
+        "files": [
+          "booth-ai.png",
+          "magicdesign-com.png",
+          "pimento-ai.png",
+          "prodia-ai.png"
+        ]
+      },
+      {
+        "sha256": "c8c2980be911b912b04c02bc024e1470bcb077cc2956931f6cce7934c7a3f50d",
+        "files": [
+          "gjzwfw-www-gov-cn.png",
+          "gov-cn-836d90.png",
+          "gov-cn-bde264.png",
+          "gov-cn.png"
+        ]
+      },
+      {
+        "sha256": "cf39ef4f70ada127ce40ab44e03d155e57826b6418c8c304314100cdc58d09b9",
+        "files": [
+          "amazon-com.png",
+          "amazon.png",
+          "final6-amazon-cn-fix-e3792f02.png",
+          "out-w1-amazon-co-jp.png"
+        ]
+      },
+      {
+        "sha256": "da141c9ec97e4139fa74d7929d5a527a182702ff5cdf850dabc09192afd06309",
+        "files": [
+          "typescriptlang-org-cbca30.png",
+          "typescriptlang-org-d5106a.png",
+          "typescriptlang-org.png",
+          "typescriptlang.png"
+        ]
+      },
+      {
+        "sha256": "f8f762f531fa6a64964bb92a3c0382477642a782833512d58f2df7f8033d1f0a",
+        "files": [
+          "reddit-com-7f47c7.png",
+          "reddit-com-b37a49.png",
+          "reddit-com-f2cfe2.png",
+          "reddit-com.png"
+        ]
+      },
+      {
+        "sha256": "00ab205c9c0ee51de9c178c9c826487ad6ec07f427a1eabbc5c32bf7f79543c6",
+        "files": [
+          "volcengine-2.png",
+          "volcengine-com.png",
+          "volcengine.png"
+        ]
+      },
+      {
+        "sha256": "01aab0d9985d26c5de3f501789bdc3df35e567113c442bdfb24e93807d7a2c31",
+        "files": [
+          "out-w1-aws-amazon-com.png",
+          "out-w2-aws-amazon-com.png",
+          "out-w3-aws-amazon-com.png"
+        ]
+      },
+      {
+        "sha256": "025f5c8554399cf11fc938a7395766ade80b20ba11ba417d77cc1c90d4f57952",
+        "files": [
+          "producthunt-com-1b7e5c.png",
+          "producthunt-com-e9672f.png",
+          "producthunt-com.png"
+        ]
+      },
+      {
+        "sha256": "03908b612996e4797fcb3317c0e9f1f140a3af8141aa7927104c4643355d3a1e",
+        "files": [
+          "e95b443f.png",
+          "prompthero-com.png",
+          "prompthero.png"
+        ]
+      },
+      {
+        "sha256": "09f74f165c87632463f7a1ac13c155e236e42bd73a92a31d5ec352200775d217",
+        "files": [
+          "out-w1-51job-com.png",
+          "out-w2-xy-51job-com.png",
+          "out-w3-campus-51job-com.png"
+        ]
+      },
+      {
+        "sha256": "0bff859f34c24eae9df9069a0a17deb8c940c039ea5b77d2d2d0c1eb55d47d3d",
+        "files": [
+          "cet-query.png",
+          "cet.png",
+          "neea.png"
+        ]
+      },
+      {
+        "sha256": "0f1688d9a785d4c6f1b2657a797126fa83bd69c8f5ecceee6d4446ab6fbbf062",
+        "files": [
+          "neon-com.svg",
+          "neon-tech-2f0afe.svg",
+          "neon-tech.svg"
+        ]
+      },
+      {
+        "sha256": "12191365c290003a8bc250fef3f7739138d9c7685d83ef4966c375c27d0bcc18",
+        "files": [
+          "app-mi-com.png",
+          "hr-xiaomi-com.png",
+          "mi-com.png"
+        ]
+      },
+      {
+        "sha256": "12efa14c5c2fb88cf872f63e1ebd8b2c412a4da8ce8546081c6e16c4aa2600af",
+        "files": [
+          "cgv-com-cn.png",
+          "huiyiai-net.png",
+          "livebench-ai.png"
+        ]
+      },
+      {
+        "sha256": "17d61c326e7926dbccac4db10223f6966efa58fa7c17366fec0842480fe0a941",
+        "files": [
+          "a95910b0.png",
+          "nist-gov-66f49a.png",
+          "nist-gov.png"
+        ]
+      },
+      {
+        "sha256": "18911d0b2e8b49da69fe7f186f8883f7fbb12997ecd6ce07dab310e02a16c7ea",
+        "files": [
+          "out-w2-tianchi-aliyun-com.png",
+          "out-w3-aliyun-com.png",
+          "out-w3-tianchi-aliyun-com.png"
+        ]
+      },
+      {
+        "sha256": "1979a715c16dfc59f983665ce6ebed4be86a00c5b8a8001447f2e2783dcf84a9",
+        "files": [
+          "b2ad419b.png",
+          "iflyrec-com.png",
+          "iflyrec.png"
+        ]
+      },
+      {
+        "sha256": "1f3a8ca6fd5d524da0ca77a172cc3ae56bbc2c560f7bafc338efbd9a729aac76",
+        "files": [
+          "d-2.png",
+          "d-design.png",
+          "d.png"
+        ]
+      },
+      {
+        "sha256": "20d7b97973b66738312a6dccf19d9fb0e1888649966168aed706b5376ff4d414",
+        "files": [
+          "95516-com.png",
+          "xmt-cn.png",
+          "zhenshigushi-net.png"
+        ]
+      },
+      {
+        "sha256": "2125502f36a2742c1e82c78511ebffbfa5105719e86e1847d5b113f691a34fdb",
+        "files": [
+          "baidu.png",
+          "pan-baidu.png",
+          "photo-baidu.png"
+        ]
+      },
+      {
+        "sha256": "246c2743808257c0d8e60bcdc6b0fb0da7b17b3cc7566e77efe41297254cea28",
+        "files": [
+          "edrawsoft-cn.png",
+          "edrawsoft.png",
+          "mm-edrawsoft-cn.png"
+        ]
+      },
+      {
+        "sha256": "2b301b3958e0013798fbbfe971238b80b351f4c6b34e03c786c56648da1b7737",
+        "files": [
+          "tanstack-com-b51c5a.svg",
+          "tanstack-com-f256d7.svg",
+          "tanstack-com.svg"
+        ]
+      },
+      {
+        "sha256": "2c2cc8aa4fb5c6fb8bec4d33297e01a76eda134f9dca0f55a0a286d48e360091",
+        "files": [
+          "64af9fff.png",
+          "udacity-com.png",
+          "udacity.png"
+        ]
+      },
+      {
+        "sha256": "2c777b8d1d38df56d1cdad76249a9eaf87f762c49d4282e723d41b395141c259",
+        "files": [
+          "rustwasm-github-io-61e923.png",
+          "rustwasm-github-io-c8ad29.png",
+          "rustwasm-github-io.png"
+        ]
+      },
+      {
+        "sha256": "2ec9a7042c76d549b4a07b312119e96cbb853a478169d7abddaf14962602b786",
+        "files": [
+          "svelte-dev-6a1158.png",
+          "svelte-dev-cfd35b.png",
+          "svelte-dev.png"
+        ]
+      },
+      {
+        "sha256": "33e9d9e107cf9b81adba9caac87fd9b737ec047c766f86907a9a93fdb98bf9bc",
+        "files": [
+          "84171371.png",
+          "grafana.png",
+          "loki-grafana-com.png"
+        ]
+      },
+      {
+        "sha256": "34f2bccac559863821d462336d404a4d80f5f8f099896f459fe1d8c55c686df5",
+        "files": [
+          "opinion-people-com-cn.png",
+          "paper-people-com-cn.png",
+          "people-com.png"
+        ]
+      },
+      {
+        "sha256": "36d11acda9f11ad933b3d9b653e7224cb656461ae031e33b32c4633f11df8cf5",
+        "files": [
+          "data-163-com.png",
+          "hr-163-com.png",
+          "love-163-com.png"
+        ]
+      },
+      {
+        "sha256": "3798316ed40001a752829119b19c172dce7ee18e6cb7eb57d9b82263dffd389a",
+        "files": [
+          "dxy-cn.png",
+          "dxy-com.png",
+          "dxy.png"
+        ]
+      },
+      {
+        "sha256": "38067e7e63b010e70c01311c4d0ace9159c2a1dafb3ef1cfad87f87a4db0d4da",
+        "files": [
+          "out-w1-feishu-cn.png",
+          "out-w2-feishu-cn.png",
+          "out-w3-feishu-cn.png"
+        ]
+      },
+      {
+        "sha256": "3e7d05b591aa228f4012eb94337ec816814c77d7beceb6aabc8f6e30591aa848",
+        "files": [
+          "out-w1-developer-mozilla-org.png",
+          "out-w2-developer-mozilla-org.png",
+          "out-w3-developer-mozilla-org.png"
+        ]
+      },
+      {
+        "sha256": "46c4e142e50e25d39c08d84c8559c11f1a09a2124b92a47f50afa82a0077f4e7",
+        "files": [
+          "codearts-huaweicloud.png",
+          "developer-huaweicloud-com.png",
+          "huaweicloud-com.png"
+        ]
+      },
+      {
+        "sha256": "4b345419c7a11135900edec2b0b77cb5b09ac98bcc3355d75da24a3d89f71629",
+        "files": [
+          "final4-huatu-com.png",
+          "final4-jiaoshi-huatu-com.png",
+          "huatu.png"
+        ]
+      },
+      {
+        "sha256": "4bd4913cc1a077c1283faf98d9bd7a37b0cc98563f945205a5bf13592dd30c33",
+        "files": [
+          "final2-rf-openai-com.svg",
+          "out-w1-openai-com.svg",
+          "out-w3-openai-com.svg"
+        ]
+      },
+      {
+        "sha256": "4de31c11b652721387b61887c14c1bff7bb6b3089886d8a3cbef3bae0fb287fe",
+        "files": [
+          "18de1b1e.png",
+          "recraft-ai.png",
+          "recraft.png"
+        ]
+      },
+      {
+        "sha256": "4dfdbe35b59861399e0798ddfc8b2da0f6b33bf499d252c4139c96bbe90b8628",
+        "files": [
+          "ccgp-gov-cn.png",
+          "mohurd-gov-cn.png",
+          "nmpa-gov-cn.png"
+        ]
+      },
+      {
+        "sha256": "4f10c6cd2f4d1528d4dafddc11cc9ec391d0171943db0b358b7edc9afc44c36c",
+        "files": [
+          "out-w1-redis-io.png",
+          "out-w2-redis-io.png",
+          "out-w3-redis-io.png"
+        ]
+      },
+      {
+        "sha256": "50016179234a3728a3795b02d29ab38dbe967634f9054fd4d7878852587aa9e4",
+        "files": [
+          "775e774b.png",
+          "zapier-com.png",
+          "zapier.png"
+        ]
+      },
+      {
+        "sha256": "505be4d634c36a492767b84c8c3634f54aed338f9d64ac2046a625066fd3cc14",
+        "files": [
+          "web-dev-7b0993.png",
+          "web-dev-b71a8c.png",
+          "web-dev.png"
+        ]
+      },
+      {
+        "sha256": "530a76fea81985e2fa054e5811f5b2d3e4df0abf359edd2cf28232fff6df92bf",
+        "files": [
+          "pageflows-com.png",
+          "screenlane-com.png",
+          "uimovement-com.png"
+        ]
+      },
+      {
+        "sha256": "53230ca44051f8ee042f00e0a5c5b11764fe59d943698074a21d4593da8e3aa9",
+        "files": [
+          "69377aee.png",
+          "alignmentforum-org.png",
+          "lesswrong-com.png"
+        ]
+      },
+      {
+        "sha256": "5362653ec3c638099503a3e0d5f59b3b45ff57516ea731a4a6e9827d0d00857e",
+        "files": [
+          "calicat.png",
+          "scidraw.png",
+          "showmeai.png"
+        ]
+      },
+      {
+        "sha256": "5ed01341039f9a691e1c38935404aa89028926289e8475bdfcc9d5cf03f1655d",
+        "files": [
+          "362d6f98.png",
+          "resemble-ai.png",
+          "resemble.png"
+        ]
+      },
+      {
+        "sha256": "60d4a7e0c83303b83bd1f1e54d7ef156575e5ba1aa77b0b8dcc7d26b32a6c97a",
+        "files": [
+          "15fe5f71.png",
+          "developer-nvidia-com-0359fa.png",
+          "fa8625e6.png"
+        ]
+      },
+      {
+        "sha256": "7503d8383c8a21b52aebe6f3dcd60725bafa70468b70a66157a24dc1124c8e1a",
+        "files": [
+          "alipan-com.png",
+          "aliyundrive-com.png",
+          "eee206d8.png"
+        ]
+      },
+      {
+        "sha256": "79cb697bc5b5fb12f6840d878245640a0d0f8542baeccd8c069ef983e07d67f6",
+        "files": [
+          "f421c652.png",
+          "otter-ai.png",
+          "otter.png"
+        ]
+      },
+      {
+        "sha256": "7a7a39eb9a24445cfa8e94950396251d5cdf0eded1cddf4c0e3110031b9346ce",
+        "files": [
+          "js-design.png",
+          "js.png",
+          "liuxue-xdf-cn.png"
+        ]
+      },
+      {
+        "sha256": "7ceb67e24756777046608545d1b2eed44dc92e7d0280ac40ab233a96bbdae025",
+        "files": [
+          "consul-io.svg",
+          "terraform-io.svg",
+          "terraform.svg"
+        ]
+      },
+      {
+        "sha256": "7de3680ed604669400d9ad08eddc181c99c22e0799d3e39eeb1f67c92245e2c3",
+        "files": [
+          "c2cc7b2a.png",
+          "libreoffice-org.png",
+          "zh-cn-libreoffice-org.png"
+        ]
+      },
+      {
+        "sha256": "7fe71e63c46302a03e6fe9126e5b062a8ec766c8805078af44a07ceca674cf46",
+        "files": [
+          "kaggle-com-3f9750.png",
+          "kaggle-com-4d93a9.png",
+          "kaggle-com.png"
+        ]
+      },
+      {
+        "sha256": "8075c172a7672344ae1b57d079a5a94276fc6c502e09df529ad4fcd6db37d508",
+        "files": [
+          "069543e6.png",
+          "uberduck-ai.png",
+          "uberduck.png"
+        ]
+      },
+      {
+        "sha256": "81ab54286cd4e313f9bb3acd2aaf6c48e232a3a621e119bce5bf67935577095f",
+        "files": [
+          "final2-rf-claude-ai.svg",
+          "out-w2-claude-ai.svg",
+          "out-w3-claude-ai.svg"
+        ]
+      },
+      {
+        "sha256": "863ea3d2c9756750828335c2b4ab69104f5dc131f1386cda975c30ac1af398ef",
+        "files": [
+          "5cdd93e0.png",
+          "zotero-org-448889.png",
+          "zotero-org.png"
+        ]
+      },
+      {
+        "sha256": "8ae06cd7f728ecd0d5c879ec635a16b19233b08ba49e41c654248eee188cab50",
+        "files": [
+          "deepl-2.png",
+          "deepl-com.png",
+          "deepl.png"
+        ]
+      },
+      {
+        "sha256": "8b131fd7e45017a64ae15e560c69aa6cb059e164d1c74dab24d8306a56eb80a9",
+        "files": [
+          "out-w2-xiezuocat-com.png",
+          "out-w3-xiezuocat-com.png",
+          "xiezuocat.png"
+        ]
+      },
+      {
+        "sha256": "97340821c0497fa8b635af0e020f8000fe8a564ffaef47f0e3dbe62b53a09d23",
+        "files": [
+          "bing-2.png",
+          "bing-3.png",
+          "bing.png"
+        ]
+      },
+      {
+        "sha256": "97f04757a87825e08307371087420cf97af96f74781a7011bba21de23ea6c043",
+        "files": [
+          "out-w1-go-dev.png",
+          "out-w2-go-dev.png",
+          "out-w3-go-dev.png"
+        ]
+      },
+      {
+        "sha256": "9ee0b9cffb35c3318726319e3ce5eb6cf64bb4622fdd57a2f101ef8af45e341e",
+        "files": [
+          "weread-qq-2.png",
+          "weread-qq-com.png",
+          "weread-qq.png"
+        ]
+      },
+      {
+        "sha256": "9f9734f25d5ca155a91fd5ca3a5018bfdcf11a2d0a3df90d5dee430078ec9024",
+        "files": [
+          "agentmore-chatglm.png",
+          "chatglm-cn.png",
+          "chatglm.png"
+        ]
+      },
+      {
+        "sha256": "a11cf1dc9d4e8dc500f63a84ac50a8014bc84d5593498ee85e65b4585f21fcb6",
+        "files": [
+          "codeup.png",
+          "final5-aliyun-com-fix.png",
+          "wuying-aliyun-com.png"
+        ]
+      },
+      {
+        "sha256": "a3efe9ee179f84b35049cb831030310372ac276001f413aa50782f291f00f6de",
+        "files": [
+          "steamcommunity-com.png",
+          "store-steampowered-com.png",
+          "store-steampowered.png"
+        ]
+      },
+      {
+        "sha256": "a57af4c50f3387070921c54d225ffec4c619f18f791a0386321578969fc2162b",
+        "files": [
+          "jfdaily-com.png",
+          "shobserver-com.png",
+          "whb-cn.png"
+        ]
+      },
+      {
+        "sha256": "a7c18e0de63b1bdfb0c0d57b44fcaadfba81b7888977a1a210b5c4bae14efeca",
+        "files": [
+          "atlassian-com-7f237f.png",
+          "atlassian-com-f7f515.png",
+          "atlassian-com.png"
+        ]
+      },
+      {
+        "sha256": "ab96f4f9fa79c9c3c26a0ece24bd992f89963026bc73025ad5c7e36c511b69d6",
+        "files": [
+          "dolphinscheduler-apache-org.png",
+          "hudi-apache-org.png",
+          "kafka-apache-org.png"
+        ]
+      },
+      {
+        "sha256": "ae82af44691d6fd085462627d99f332e1c0447304571f728d4d9086a106deac2",
+        "files": [
+          "5b1d66ab.png",
+          "langchain-com.png",
+          "langchain.png"
+        ]
+      },
+      {
+        "sha256": "b2260ca53dc6c43b45a973519281e5b0535969c5b1b8179386101778b52b41ae",
+        "files": [
+          "kimi-2.png",
+          "kimi-3.png",
+          "kimi-com.png"
+        ]
+      },
+      {
+        "sha256": "b412d8ad19f827717fcb747ab4a0c37e23265221ca431a574b25ca7f995e2589",
+        "files": [
+          "0526e01a.png",
+          "fakeyou-com.png",
+          "fakeyou.png"
+        ]
+      },
+      {
+        "sha256": "b64636c9d0b5abf016a2f6dd9ef71f5f4c763f142f9dc1a88c666fe6b107982e",
+        "files": [
+          "jdpay-com.png",
+          "union-jd-com.png",
+          "zhaopin-jd-com.png"
+        ]
+      },
+      {
+        "sha256": "b7695ecba2521b4f2fd67debc7026610d3cecb937e3ce587c332cbfb1b658f95",
+        "files": [
+          "out-w2-xinghuo-xfyun-cn.png",
+          "out-w3-xinghuo-xfyun-cn.png",
+          "xinghuo.png"
+        ]
+      },
+      {
+        "sha256": "bd31a1d844ff4eb13120597491b27f22d3bbd152771ee2c747ceb5b2a0036a28",
+        "files": [
+          "framer-2.png",
+          "framer-3.png",
+          "framer-com.png"
+        ]
+      },
+      {
+        "sha256": "bec0987720935701c2550478a2e25516263de9ed20f141e86d913831997a867d",
+        "files": [
+          "libraries-io.png",
+          "sonarsource-com-50c980.png",
+          "sonarsource-com.png"
+        ]
+      },
+      {
+        "sha256": "d4ce4fbc5006dc93a6cb191f04620daecfc7f3fdb2e1ab9bb919a389f11bc392",
+        "files": [
+          "bb99eac3.svg",
+          "notion-com.svg",
+          "notion-so.svg"
+        ]
+      },
+      {
+        "sha256": "d5322ac4d6b44ffd57405e64b837912ee8da50c52f0f6ccc03e387f2b7efdefc",
+        "files": [
+          "ads-huawei-com.png",
+          "appgallery-huawei-com.png",
+          "career-huawei-com.png"
+        ]
+      },
+      {
+        "sha256": "d6d73954218d322c053140d71e1b16756e20da988663094d2485aea7f3c750b4",
+        "files": [
+          "microsoft-azure-skills.png",
+          "microsoft-generative-ai-for-beginners.png",
+          "microsoft-ml-for-beginners.png"
+        ]
+      },
+      {
+        "sha256": "da60c100a1a97e3f80307987029cc550d88f2cc9ea588a24b833b5c4f5df3d31",
+        "files": [
+          "f11-w3-org-fix-nav-c13a.png",
+          "out-w1-w3-org.png",
+          "out-w2-w3-org.png"
+        ]
+      },
+      {
+        "sha256": "e5c8f812bdfaa81e1751cfe972fcc684a0c361f38c680bd55b7e547d72ee6367",
+        "files": [
+          "designkit-2.png",
+          "designkit-com.png",
+          "designkit.png"
+        ]
+      },
+      {
+        "sha256": "e6e2927bb5fdfb1d70381c728e4b73d09dc72782a163897f3aa2ba1f074c9652",
+        "files": [
+          "55edbf43.png",
+          "aistudio-baidu-com.png",
+          "aistudio-baidu.png"
+        ]
+      },
+      {
+        "sha256": "e92ac3065c3121995fedd9b78609e915512af1da0fdd7865abf9f03bc56e1d41",
+        "files": [
+          "deepl-com.svg",
+          "dfad8323.svg",
+          "eaebd8b3.svg"
+        ]
+      },
+      {
+        "sha256": "ec104d582e12029e388ed7012f7a87b7cb056ad1b0b9f7e9845bbde4e12aab95",
+        "files": [
+          "573d1562.png",
+          "xinhuanet-com.png",
+          "xinhuanet.png"
+        ]
+      },
+      {
+        "sha256": "ec2e0735f6416c18aaf003dfe65f62ccb127b44d8d0a53f0f9ed1d95b21dca85",
+        "files": [
+          "deno-com-b4f287.png",
+          "deno-com-e67b59.png",
+          "deno-com.png"
+        ]
+      },
+      {
+        "sha256": "f29e491108cbf476bec3b0a67a49f762dab5de0f7e6232d7871c249c2f474f6a",
+        "files": [
+          "kuaishou.png",
+          "out-w2-live-kuaishou-com.png",
+          "out-w3-live-kuaishou-com.png"
+        ]
+      },
+      {
+        "sha256": "f643358fa6923b8ec33bf4494aa5f666ebb9082c2c496e43653995c6f7177c79",
+        "files": [
+          "cloud-google-com-1d4552.png",
+          "cloud-google-com-98a981.png",
+          "cloud-google.png"
+        ]
+      },
+      {
+        "sha256": "f8e8349d676b593a63cbe68b4e85b31465129328f6fabcf29ac3c9a972a9af47",
+        "files": [
+          "aigc-baidu-com.png",
+          "aigc-baidu.png",
+          "dujia-baidu-com.png"
+        ]
+      },
+      {
+        "sha256": "ff82af7f92e1210baa037facd81dc733cffc84c7bcf0b9e6829dcf2181315e85",
+        "files": [
+          "developer-nvidia-com-367b63.png",
+          "developer-nvidia-com-3e6f4e.png",
+          "developer-nvidia-com.png"
+        ]
+      },
+      {
+        "sha256": "ffb39ac6e0fd70cbafb554b05ff62e1825eda2f4e671e2f08d590ae0715d9a24",
+        "files": [
+          "final2-rf-figma-com-8ca282.png",
+          "final4-figma-com.png",
+          "out-w1-figma-com.png"
+        ]
+      },
+      {
+        "sha256": "001f7419855686b911566300b46426f51c6acc778a0f09cba01d915920d7b4b7",
+        "files": [
+          "6594702b.png",
+          "xingtu-cn.png"
+        ]
+      },
+      {
+        "sha256": "00216e26e8982ad31f59deaae4307344129e055df01fd7107866fa8f5c04a79f",
+        "files": [
+          "ibaotu-com.png",
+          "ibaotu.png"
+        ]
+      },
+      {
+        "sha256": "0039c5d11fba24ea65910f8ab5895734ff61ab45718539b5fa93888e2388ef5a",
+        "files": [
+          "eol-cn.png",
+          "kaoyan-eol-cn.png"
+        ]
+      },
+      {
+        "sha256": "0040739e9cbe7d0ccb0472200615e721f61eb88e2280c52f7304d5402627d2ad",
+        "files": [
+          "333c3efc.svg",
+          "podcastle-ai.svg"
+        ]
+      },
+      {
+        "sha256": "004c5a3d2d5440f83a3e289918512ec00b74936e06fa25cfb585809d06721ce7",
+        "files": [
+          "34518baa.png",
+          "prodi-gy.png"
+        ]
+      },
+      {
+        "sha256": "00874cab65774280e7bb72fdfd234f9e4d38f25666c44ca0c3b19559997ee229",
+        "files": [
+          "jdl-cn.png",
+          "jdl-com.png"
+        ]
+      },
+      {
+        "sha256": "00f156ce4e60a7c3365bf76a2d975a4d8625cb8ae83a17292bf30261dbc2dab3",
+        "files": [
+          "aistudio-tencent.png",
+          "hunyuan-tencent.png"
+        ]
+      },
+      {
+        "sha256": "0173e8d5bf235312e256528fdb885c92185a64f540e36a4dd78c7689f1831c88",
+        "files": [
+          "stock-tuchong-com.png",
+          "tuchong-com.png"
+        ]
+      },
+      {
+        "sha256": "033e499360b50f8cd01be88f83f9c9dc051ba3606042c008a8f5872a01165ca2",
+        "files": [
+          "93195f08.png",
+          "partnershiponai-org.png"
+        ]
+      },
+      {
+        "sha256": "03caa52ad001c06e38ce9c5b9b4dbd42f530cd4f6de4e77c82d1b8f947a560ab",
+        "files": [
+          "bj-58.png",
+          "jxedt-com.png"
+        ]
+      },
+      {
+        "sha256": "0641da5beb7c281824db5b60ef7f32bd41f5c086a198f3d754248920edd19826",
+        "files": [
+          "meituan-com.png",
+          "meituan.png"
+        ]
+      },
+      {
+        "sha256": "08fb9f3971c9a5cec04e7451ee00c8ea5e7c108cc811f46f29b4a0a15f32171d",
+        "files": [
+          "ce4ae0df.png",
+          "collaboraonline-com.png"
+        ]
+      },
+      {
+        "sha256": "09a446c09281d1638f643db7a91140fe2fb2f60ec65735ee35c1b13cbc9c7544",
+        "files": [
+          "out-w1-auction-jd-com.png",
+          "out-w2-ad-jd-com.png"
+        ]
+      },
+      {
+        "sha256": "0a6c3fe00505f20dab1d51e145274f46d1876f9e35d523ecdc47a8a330af2845",
+        "files": [
+          "msi-com-1dbcd4.png",
+          "msi-com.png"
+        ]
+      },
+      {
+        "sha256": "0b4db0436cefc8515eacd9f199a468096d217d4be03bde0b182e15baf5d28673",
+        "files": [
+          "26e3b0f2.png",
+          "ad-qq-com.png"
+        ]
+      },
+      {
+        "sha256": "0b53d1459cacb3ff792a4835afc7873af525f7161264e094f6d7acb8a701cb52",
+        "files": [
+          "todesk-com.png",
+          "todesk.png"
+        ]
+      },
+      {
+        "sha256": "0ba75225d1785bf69bfa54b876adf0f4e322d7355de1e830f9b66e560ab0ab11",
+        "files": [
+          "canva-com.png",
+          "canva.png"
+        ]
+      },
+      {
+        "sha256": "0bc31ff0134ca63f2b31a6d2633dd965a2279ef451337b7646918914e2e086ba",
+        "files": [
+          "disneyplus-com.svg",
+          "hulu-com.svg"
+        ]
+      },
+      {
+        "sha256": "0bc882a2e4c8b8a3128e36c4c63c983c7bc88793d1da135dda26b50e5a2c1299",
+        "files": [
+          "mastergo-com.png",
+          "mastergo.png"
+        ]
+      },
+      {
+        "sha256": "0cf94649279f7ce3d620c4ebb4e71cf843e429380b1521e604c4f2118c42162c",
+        "files": [
+          "ai-wps-cn.png",
+          "ai-wps.png"
+        ]
+      },
+      {
+        "sha256": "0d1d4fd1a9d60e484d0f2afb2cf4fb9c611bea0cd9cf4194885a72215371757c",
+        "files": [
+          "out-w2-vip-com.png",
+          "vip.png"
+        ]
+      },
+      {
+        "sha256": "0e118aae53e6d8376db9a3907169a09a2763c5ae1cc3a8e4c2ae1d9707f810ac",
+        "files": [
+          "intern-ai-org.png",
+          "internlm-intern-ai.png"
+        ]
+      },
+      {
+        "sha256": "0e59b25a14c641a7f34b2f9f6b9e100142c0bd189f81eec0371730c443aa256d",
+        "files": [
+          "map-360-cn.png",
+          "wenda-so-com.png"
+        ]
+      },
+      {
+        "sha256": "0e6b47cb5819f670ec5ded3068743c22d2554dcbce9bb02060ccd5c53d90266c",
+        "files": [
+          "final4-org-huggingface.png",
+          "final6-github-com-fix-67749544.png"
+        ]
+      },
+      {
+        "sha256": "0e7c989a252326bf618e641cf26f3349f863a74a2596ab6250ba662e22dbcb39",
+        "files": [
+          "sourcegraph-com-ca88cc.png",
+          "sourcegraph-com.png"
+        ]
+      },
+      {
+        "sha256": "0efabba1ddaf2ef12044ab84336af6d4cebf72bc7f653f3e0595074fd71ced2c",
+        "files": [
+          "bocha.png",
+          "open-bochaai.png"
+        ]
+      },
+      {
+        "sha256": "0f94e5600af09d4164a8a48f4c81148e75cfcafd3136055fac38139f229fd0f2",
+        "files": [
+          "2048e9f5.png",
+          "mlflow-org.png"
+        ]
+      },
+      {
+        "sha256": "1012ec100f108110d323953ce8e20153d3bdd42f5d31ce5d9c44f3bcd590615b",
+        "files": [
+          "out-w1-docs-djangoproject-com.png",
+          "out-w3-djangoproject-com.png"
+        ]
+      },
+      {
+        "sha256": "10dcedf7699eeaa915aeef0404ee89a3b8dd61c4489619df91423881f54af406",
+        "files": [
+          "i18next-com.png",
+          "react-i18next-com.png"
+        ]
+      },
+      {
+        "sha256": "10f2e5f7bbe913f1036f5f3db7dcec8d8c8958a8a604d5641e7c3abbc5b34eac",
+        "files": [
+          "out-w2-cookbook-openai-com.png",
+          "out-w3-cookbook-openai-com.png"
+        ]
+      },
+      {
+        "sha256": "1174d560d65b9e54b038e5fcb189bbad9e943a20bf3385eb186328f54e9cae30",
+        "files": [
+          "cleanup-pictures.png",
+          "cleanup.png"
+        ]
+      },
+      {
+        "sha256": "1220eea07032304810f89756c843b2569f42d58f9f5e50a3c48806598afdd08c",
+        "files": [
+          "out-w1-sspai-com.png",
+          "out-w2-sspai-com.png"
+        ]
+      },
+      {
+        "sha256": "129267166125c45d49e0c954f67b709cbe9fdcc3a84f1599b835209a30bf2d40",
+        "files": [
+          "astro-build-cf8ac6.svg",
+          "astro-build.svg"
+        ]
+      },
+      {
+        "sha256": "129da773e4f229fab310b412a9602692cf35253c81b483a2ed98dc017f2f39a5",
+        "files": [
+          "y-qq-com.png",
+          "y-qq.png"
+        ]
+      },
+      {
+        "sha256": "12e5fc8763337a03529dcb396d9b4772c30eb3ca3f1428192ac15c2a11eda8f2",
+        "files": [
+          "12306.png",
+          "out-w1-12306-cn.png"
+        ]
+      },
+      {
+        "sha256": "13163a9f0863f2b518d5c1b277dee0d11429146c6d1cae7e538a6544378a6f80",
+        "files": [
+          "99b2b8b9.svg",
+          "lawsofux-com.svg"
+        ]
+      },
+      {
+        "sha256": "140a200168ccad25fc87ab9094937bca1dbb88ac95bc27110738c4dcd8709854",
+        "files": [
+          "make-2.png",
+          "make.png"
+        ]
+      },
+      {
+        "sha256": "159179ee9b4df9a6cf6363193c9e2aa2eed66967728c402ba3c0bd09130bcc59",
+        "files": [
+          "6a4fcf08.svg",
+          "unitree-com.svg"
+        ]
+      },
+      {
+        "sha256": "16267a125cc57129ff71f9cc79f36efaa03a37ac29337346ae5b077f6748a913",
+        "files": [
+          "nature-com-c10bab.svg",
+          "nature-com.svg"
+        ]
+      },
+      {
+        "sha256": "16e135b30d888289ac7a13b5261c43104c6e5906f49fd00814d7847e878c0fe4",
+        "files": [
+          "bilibili-com.png",
+          "live-bilibili-com.png"
+        ]
+      },
+      {
+        "sha256": "176a6913bb7084ff48b48fd3ab7da0852dd1453e7b988b5915fc3b61c7314604",
+        "files": [
+          "capcut-com-c7378f.png",
+          "capcut-com.png"
+        ]
+      },
+      {
+        "sha256": "18034467fc17f90f68efacd1d93d0855d059f5b68d12e8449c43855f57895542",
+        "files": [
+          "michaelpage-com-cn-dbb58e.png",
+          "michaelpage-com-cn.png"
+        ]
+      },
+      {
+        "sha256": "184eb8cc178947057e79a114de507864883d4674479cdd21446f7efcc0d26330",
+        "files": [
+          "wps-cn.png",
+          "wps.png"
+        ]
+      },
+      {
+        "sha256": "18d3e8c593f6ea99ee913364ef21a21ecd9fc621fe892d2a1c7fe668660dec1d",
+        "files": [
+          "wordpress-org.png",
+          "wordpress.png"
+        ]
+      },
+      {
+        "sha256": "196fdd2f621818686bac9555bc8fad6f5ea2f745758283b3024e45c20632a8a8",
+        "files": [
+          "ad8aff69.svg",
+          "consensus-app.svg"
+        ]
+      },
+      {
+        "sha256": "1973da90c95668ccb3d65c5ddf55d9227ea2a04d36d4b9703ff06b2a157a7365",
+        "files": [
+          "bbs-mihoyo-com.png",
+          "miyoushe-com.png"
+        ]
+      },
+      {
+        "sha256": "1abbbbff46bece88d9f3bb2ccfed4bd3c4d74022627acea0022238f94d1ae123",
+        "files": [
+          "vimeo-com-b55405.svg",
+          "vimeo-com.svg"
+        ]
+      },
+      {
+        "sha256": "1d5bf1fdb31f9b57576f53de6f2851568956bf9446b0503a89728457a50970af",
+        "files": [
+          "0a338ec9.png",
+          "labelbox-com.png"
+        ]
+      },
+      {
+        "sha256": "1e0123507e304f6a21a82a3ed0b40413d6760078bbcdbe54d137aee9bedeb523",
+        "files": [
+          "de0b5bb0.svg",
+          "librespeed-org.svg"
+        ]
+      },
+      {
+        "sha256": "1e04dbcbce9132564ba801680a01fa000feb6102285a3a7a597697b7fe39e02e",
+        "files": [
+          "linkedin-cn.png",
+          "linkedin-com-94ee6a.png"
+        ]
+      },
+      {
+        "sha256": "1e0adab592d0eb6c63dd6e3f205222ec0998a0727b415b0636a0e37298037366",
+        "files": [
+          "chinalife-p-com-cn.png",
+          "picwish-com.png"
+        ]
+      },
+      {
+        "sha256": "1e15156c3e1166563d0a83630ed3d3242e179b9d8633d3ada6ec849f5497d77f",
+        "files": [
+          "admuse-qq-com.png",
+          "admuse-qq.png"
+        ]
+      },
+      {
+        "sha256": "1ea5bd3186954ed238df327d5841279f2d308ad4d6094ba61214cc9ff385c140",
+        "files": [
+          "8c5e4705.png",
+          "search-google-com.png"
+        ]
+      },
+      {
+        "sha256": "1ec332feade29e98623efa8ec337c001a416c0f4cb332273b54d9381105525b8",
+        "files": [
+          "open-spotify-com.png",
+          "spotify-design.png"
+        ]
+      },
+      {
+        "sha256": "1efb41e584bb92827459c3a4748ec7e758a8861ed5829c635db00a31500b3c10",
+        "files": [
+          "out-w1-perplexity-ai.svg",
+          "out-w2-perplexity-ai.svg"
+        ]
+      },
+      {
+        "sha256": "1f7bd4485c3bd056e6bff36a9a882baa0077e7ea286693cdf9208815baf0f86e",
+        "files": [
+          "link-springer-com.png",
+          "springer-com.png"
+        ]
+      },
+      {
+        "sha256": "1fccb7d4f214801be4f10936ef1a75436c84f66d231830086f27493893e00cfc",
+        "files": [
+          "final4-wanfangdata-com-cn.png",
+          "wanfang.png"
+        ]
+      },
+      {
+        "sha256": "20381b6d973fd03f514ddca2b05471e2265cd9876bd8deac5db8b0c8bc076557",
+        "files": [
+          "supabase-com.png",
+          "supabase.png"
+        ]
+      },
+      {
+        "sha256": "205d45e0e3f26921b7e062db9c81e8ffcf56867db065be9e650b9ee8e5734437",
+        "files": [
+          "inngest-com-1012fc.svg",
+          "inngest-com.svg"
+        ]
+      },
+      {
+        "sha256": "2117e5ebc9bfcfb547b2ce028bf247ebbf95605168ff97dcda63bb234c31d266",
+        "files": [
+          "verse-app.png",
+          "yinxiang-com.png"
+        ]
+      },
+      {
+        "sha256": "2282ee1a765a09099e82c1bfff110be4dc5f9db904a582f2968ee883e334cf86",
+        "files": [
+          "icons8-2.png",
+          "icons8.png"
+        ]
+      },
+      {
+        "sha256": "23331a421d9482a540686b599cb212da9c8fd688d71efc9185ac6dc1b8741e4f",
+        "files": [
+          "shutterstock-com-nav-86.png",
+          "shutterstock-com.png"
+        ]
+      },
+      {
+        "sha256": "250a390aabbfe06e7f0f0817e2adf612c3186de4d273f7bde5b1a1b0ac10de7f",
+        "files": [
+          "2bulu-com.png",
+          "patentguru-com.png"
+        ]
+      },
+      {
+        "sha256": "259d6eb0f2e356c8f859b4a23991fa535d843e9a51587f496a335c49081a9b5e",
+        "files": [
+          "final4-liepin-com.png",
+          "liepin.png"
+        ]
+      },
+      {
+        "sha256": "267978e87457b4ee282c1f246554e5f7f58ac4c69c4ab70c019c85db362644bc",
+        "files": [
+          "uizard-io.png",
+          "uizard.png"
+        ]
+      },
+      {
+        "sha256": "267c3bd271656117b7492ffb5d104c42bbfcc64a445c73afe63ff898e0dd3057",
+        "files": [
+          "tongyi-aliyun-com-a91c4e.png",
+          "tongyi-aliyun-com-nav-0d.png"
+        ]
+      },
+      {
+        "sha256": "273beb5989b28e96f77b0da77909512b52b8fb8ad6317865dc4e6328897f348c",
+        "files": [
+          "devin-2.png",
+          "devin-3.png"
+        ]
+      },
+      {
+        "sha256": "2a90858a9b97dfbaf7ce7b3f245b36d5f9a8d69313921b78ba4775b06db7278a",
+        "files": [
+          "insomnia-rest-5d46a3.png",
+          "insomnia-rest.png"
+        ]
+      },
+      {
+        "sha256": "2add6ee9b41dfda7fb16b9e8054267d68d205f7094ca404d490c05fc1d9bc6c8",
+        "files": [
+          "b34a8ff6.png",
+          "flowgpt-com.png"
+        ]
+      },
+      {
+        "sha256": "2c8158e03956d013acc296c099ab8de49148c7932ae063b13ca6523b6cdbe55f",
+        "files": [
+          "cp-baidu-com.png",
+          "cp-baidu.png"
+        ]
+      },
+      {
+        "sha256": "2ce86247af9beba44d16cd9161b04a0328335c23606081a35a42ffda656cab17",
+        "files": [
+          "44635ddd.png",
+          "crfm-stanford-edu.png"
+        ]
+      },
+      {
+        "sha256": "2d4e1710aa04f2421a430c27b3e03e7302a4555358f91dd5f5c884690afe714c",
+        "files": [
+          "smashingmagazine-com-c0145e.svg",
+          "smashingmagazine-com.svg"
+        ]
+      },
+      {
+        "sha256": "2d512c1c5ae18512dd70313c18af16bb84b4782583672d9b0b30db5878b584ab",
+        "files": [
+          "huaban-com.png",
+          "huaban.png"
+        ]
+      },
+      {
+        "sha256": "2eb716a2c867aff9a649f20ba43f3f3bab5975b309bdefc42e72ebf10ce955e8",
+        "files": [
+          "3783ae87.png",
+          "crewai-com.png"
+        ]
+      },
+      {
+        "sha256": "2ed10a5597b0c04baaec02a251b5b91bbe53999b9a07a6c63ece15e1cf56c529",
+        "files": [
+          "find-and-update-company-information-service-gov-uk.svg",
+          "gov-uk.svg"
+        ]
+      },
+      {
+        "sha256": "2f425598780df9fd73c67cba8240953a90995c6e1bcc18081716908322ff70d3",
+        "files": [
+          "koolearn.png",
+          "out-w3-koolearn-com.png"
+        ]
+      },
+      {
+        "sha256": "2fca937508c68487c278bbee0dba4c91096fb9e4fda67bdf7479108bedad043e",
+        "files": [
+          "chat-qwen.png",
+          "qianwen.png"
+        ]
+      },
+      {
+        "sha256": "30031c63b11e8cfd508e8054d11a31e6caf328de54b9ea8095e333627b2a0711",
+        "files": [
+          "ibm-2.png",
+          "ibm.png"
+        ]
+      },
+      {
+        "sha256": "31c213707a7059e7f0ccca7ef717a99a5bdd8f5b37a28cf6b8b6c83ce035b337",
+        "files": [
+          "thepaper-cn.png",
+          "thepaper.png"
+        ]
+      },
+      {
+        "sha256": "32170eadedf615a5ed8808572ac341cccb88f1734d31ea953ce80028c6f4e7ec",
+        "files": [
+          "out-w2-kimi-moonshot-cn.png",
+          "out-w3-kimi-com.png"
+        ]
+      },
+      {
+        "sha256": "335bb8b3984194b2e4a48d6324e837e51ff358772cb8a056097786625bcb9a78",
+        "files": [
+          "final4-36kr-com.png",
+          "final4-pitchhub-36kr-com.png"
+        ]
+      },
+      {
+        "sha256": "34155b71e0d42c55eb58f42844344ee433f147e8e45dcbb78c42966e8df8733e",
+        "files": [
+          "xmyeditor-com.png",
+          "xmyeditor.png"
+        ]
+      },
+      {
+        "sha256": "342daa905ed6fcb84e8170e1e58ba4c386750695f83a071c5294c81758d21eb7",
+        "files": [
+          "2doapp-com.svg",
+          "busymac-com.svg"
+        ]
+      },
+      {
+        "sha256": "34713d1ea1d393a1ae412770093845e39a070673418bc0e2378ff7435242c73b",
+        "files": [
+          "out-w2-firefly-adobe-com.svg",
+          "out-w3-firefly-adobe-com.svg"
+        ]
+      },
+      {
+        "sha256": "3518d7c8f2630b4439aff80b0da94f72dcd88c1e88fba6e4b29a70e265514c71",
+        "files": [
+          "final4-paletton-com.png",
+          "paletton.png"
+        ]
+      },
+      {
+        "sha256": "364d18d5f7c47430924816245bb0e903c501bea97b39a5187a8883674cccfe2b",
+        "files": [
+          "osf-io.png",
+          "psyarxiv-com.png"
+        ]
+      },
+      {
+        "sha256": "37ec1f152f1778833e73c6556e519664c8f48b25ff362cac385de16557c59860",
+        "files": [
+          "71b793e5.png",
+          "cs-ossu-dev.png"
+        ]
+      },
+      {
+        "sha256": "38e4e23432b2e60df2a0c752de74949b95cec142b7b3b8e24feb6ce1bbd3c19f",
+        "files": [
+          "taobao-com.png",
+          "tmall-com.png"
+        ]
+      },
+      {
+        "sha256": "39850b82b7e1b9215d37943cc1de1b061d32985275b6258a0bb25ba4d9ec26c1",
+        "files": [
+          "synthesia-io.png",
+          "synthesia.png"
+        ]
+      },
+      {
+        "sha256": "3aef0f5f75d75356bbe50af08ae78a680e03974b4dc31962edf2f5b19c641e74",
+        "files": [
+          "auto-163-com.png",
+          "news-163-com.png"
+        ]
+      },
+      {
+        "sha256": "3c01cff0972086ae41fb3954607d686f886638b65f653d70c58ed3358375c5be",
+        "files": [
+          "trello-com.png",
+          "trello.png"
+        ]
+      },
+      {
+        "sha256": "3de85e3b9603e6fedbe243134f6ae9fbd69505b1879cc2c370dddf6e874c443d",
+        "files": [
+          "stability-2.png",
+          "stability-ai.png"
+        ]
+      },
+      {
+        "sha256": "3ef4c75eb80a6a6166b370107474642c36e2d201049c4d878338cf91ee707e38",
+        "files": [
+          "aigei-com-3c65f8.png",
+          "aigei-com.png"
+        ]
+      },
+      {
+        "sha256": "3fe8db8a855c9a5b8d60f64692480b39009575ed3766e2246de480e5226c8e9d",
+        "files": [
+          "233-com.png",
+          "ks-233-com.png"
+        ]
+      },
+      {
+        "sha256": "4064a3a933e64e88d6b412483aecd114d5e1a6ba9acfa6bbb344c2fdfaece3b7",
+        "files": [
+          "didi.png",
+          "out-w3-didiglobal-com.png"
+        ]
+      },
+      {
+        "sha256": "411424e1d82eb2787e3cd48968b03eb4883311f97742471cddee49e352ba42d3",
+        "files": [
+          "rytr-me.png",
+          "rytr.png"
+        ]
+      },
+      {
+        "sha256": "41c1ee06f5691a95acc7381bb225fb53279d68c5170c115dc1a04b298c9d62e1",
+        "files": [
+          "opentelemetry-io-4425f4.svg",
+          "opentelemetry-io.svg"
+        ]
+      },
+      {
+        "sha256": "41f8710c7cf0b21e59b5cd37fd30ac95829dd98603856cd1d3e7ba90b86ced78",
+        "files": [
+          "out-w2-chat-mistral-ai.png",
+          "out-w3-chat-mistral-ai.png"
+        ]
+      },
+      {
+        "sha256": "42d7eb56300996a1448988ba8bebb9442544a26b88879b124111395a5b7db559",
+        "files": [
+          "baby-dangdang-com.png",
+          "dangdang-com.png"
+        ]
+      },
+      {
+        "sha256": "4342b4601f32dadaddc4f8cafdd7df96b5fac091ded9ad923ca653ef232e18a7",
+        "files": [
+          "2a6342e5.png",
+          "e-chinalife-com.png"
+        ]
+      },
+      {
+        "sha256": "43be51fdbc14dd66cf68d40fc3769fc1c530c383306b0a92d5dd8f4a635b2435",
+        "files": [
+          "out-w2-webofscience-com.png",
+          "out-w3-webofscience-com.png"
+        ]
+      },
+      {
+        "sha256": "44081f39764640829016786dcfbfb59da160ead345b7689a9f7969882e127970",
+        "files": [
+          "overleaf-com-63ecf5.svg",
+          "overleaf-com.svg"
+        ]
+      },
+      {
+        "sha256": "4634b2ceee7819442df9e196add4858740f2d546ddee84bf2f0b8677fba429ea",
+        "files": [
+          "goofish-com.png",
+          "goofish.png"
+        ]
+      },
+      {
+        "sha256": "4756a6f01554096cea17572f2baca5d9c43cf5226766e040981159d1b34f4226",
+        "files": [
+          "alienware-com.svg",
+          "dell-com.svg"
+        ]
+      },
+      {
+        "sha256": "48828ca24b37b2a0fe538b8cb981bef054a7d692471fbf5d54f2c6597aa2bfd2",
+        "files": [
+          "8b1a40c2.png",
+          "appen-com.png"
+        ]
+      },
+      {
+        "sha256": "4a1919895a6ebc25bd7c997ec588466c184cfb4aeea1a98afa883e63ca6e58a7",
+        "files": [
+          "zcool-com-cn.png",
+          "zcool-com.png"
+        ]
+      },
+      {
+        "sha256": "4a45ec4283ab4cbfbeadb25a3acb27d965331e3a995e947d1db0599e3330dc73",
+        "files": [
+          "chat-baidu-com.png",
+          "wenxin-baidu-com.png"
+        ]
+      },
+      {
+        "sha256": "4d1a7f09bcaaa7838f95cb7cc987ac8f2b936bd2b42b2ff506e90d99003022fe",
+        "files": [
+          "499fca86.png",
+          "runpod-io.png"
+        ]
+      },
+      {
+        "sha256": "4d44d6630b8b9cd2defb3970f5e0f89a54cbffad92078e8c32339e40a425604b",
+        "files": [
+          "bank-pingan-com.png",
+          "stock-pingan-com.png"
+        ]
+      },
+      {
+        "sha256": "4e12609875dd4d863adb513a7de635456d4b3b210cf20109aa6962fa665acb7f",
+        "files": [
+          "out-w2-zhipin-com.png",
+          "out-w3-zhipin-com.png"
+        ]
+      },
+      {
+        "sha256": "4e7b21210c47ac0e445b4c3c1d291e7113f21a8280fd1715e9c93792c8cde1cf",
+        "files": [
+          "luogu.png",
+          "out-w3-luogu-com-cn.png"
+        ]
+      },
+      {
+        "sha256": "50dde4ecd986bb56724aea9b3c19243535c78226638b9ba7cf1331d84d16c5a2",
+        "files": [
+          "e41435a7.svg",
+          "livecodebench-github-io.svg"
+        ]
+      },
+      {
+        "sha256": "52257f37bbfabf59bba2d052d165c47b23aabafe4767da12140c1f7228923a24",
+        "files": [
+          "game-163-com.png",
+          "next-163-com-428c11.png"
+        ]
+      },
+      {
+        "sha256": "533a952254bd50ec4cf3679951c406b8220104674878e158c1809b8ac9c0b31a",
+        "files": [
+          "46dff571.png",
+          "gazebosim-org.png"
+        ]
+      },
+      {
+        "sha256": "533afd1d57cf8131f077971e754a4075ece4bcee91cf882bb86aba64f9db4d0e",
+        "files": [
+          "ibiling-cn.png",
+          "ibiling.png"
+        ]
+      },
+      {
+        "sha256": "537ca1d98d245f4524f2c34ce2a5595398b0ea4f32f1524c28c5b47fe923baec",
+        "files": [
+          "apple-com.png",
+          "support-apple-com.png"
+        ]
+      },
+      {
+        "sha256": "539b446fade976766428009d1863a39678a1e0b398bf3bb62163cf438f633e7e",
+        "files": [
+          "career-tsinghua-edu-cn.png",
+          "tsinghua-edu-cn.png"
+        ]
+      },
+      {
+        "sha256": "53a5ddbeab54f2709b6efbafec1831a3f0c5f7611d09bb2ac52df4163fd6dd25",
+        "files": [
+          "3115c355.png",
+          "toggl-com.png"
+        ]
+      },
+      {
+        "sha256": "53ae9fa0a956da41ac8502d68839c26f4928eaa2d25a1f02d5517e1acce85206",
+        "files": [
+          "hdrihaven-com.png",
+          "polyhaven-com.png"
+        ]
+      },
+      {
+        "sha256": "53b128f818787efe8bb537dd399d281dbc784e5e630dcfe6ed4a94d4ff911172",
+        "files": [
+          "upstash-com-04b611.png",
+          "upstash-com-594e42.png"
+        ]
+      },
+      {
+        "sha256": "54404479526a9d0c996e24163118bd02d261516b94cd570997ca5ffbbc6be142",
+        "files": [
+          "nowcoder.png",
+          "out-w2-nowcoder-com.png"
+        ]
+      },
+      {
+        "sha256": "5442aa737f141a0ef08544d70e77cb4a0c84c8ddc79b9ee71e272f5e38fc228f",
+        "files": [
+          "connectedpapers-com.png",
+          "e2024e19.png"
+        ]
+      },
+      {
+        "sha256": "54a1cbf71844f4d27020512b0ca626ef1f571303b8420a8d404a5b0948931b42",
+        "files": [
+          "553e394e.png",
+          "evalplus-github-io-553e39.png"
+        ]
+      },
+      {
+        "sha256": "55f17180e3488e074d123bfd6226ef169d20043509adada01d2723750698fa45",
+        "files": [
+          "xinpianchang-com-3c77d9.png",
+          "xinpianchang-com.png"
+        ]
+      },
+      {
+        "sha256": "5679c906782f0902bc7221a89f4597df86f77caf2f7a8c4a40d104a829be00d8",
+        "files": [
+          "heroui-com.png",
+          "nextui-org.png"
+        ]
+      },
+      {
+        "sha256": "56df401c8a373e800165e8fe3e07e67fbfd37ced96563a305da7daec9cdf755b",
+        "files": [
+          "1221655c.png",
+          "railway-app.png"
+        ]
+      },
+      {
+        "sha256": "5788c0825e6e611d1a327eaaa7e398cd58eecbd39f5c0ea18907f8faa7dda6ab",
+        "files": [
+          "httpie-io-8f96d9.png",
+          "httpie-io.png"
+        ]
+      },
+      {
+        "sha256": "57c08bed03300bf16e1479793d1a0d24b3385314db46155c31c2b33844f850d8",
+        "files": [
+          "ai-danqingmiaobi-com.png",
+          "ai-danqingmiaobi.png"
+        ]
+      },
+      {
+        "sha256": "586ca55d8ad54cda8d2bf6556aed862658f531eb7d2eda2073c712cc33143551",
+        "files": [
+          "66c5503d.png",
+          "scholar-google.png"
+        ]
+      },
+      {
+        "sha256": "58eb0f862912f9035ed8402d0d9fc46f11a009fcd5494036d83f448b24df36d6",
+        "files": [
+          "out-w2-speechify-com.png",
+          "out-w3-speechify-com.png"
+        ]
+      },
+      {
+        "sha256": "59842ad80da1590eb5154e569716e939b2eb4e6c4da974bf9a0b6554aea0fb62",
+        "files": [
+          "gjj-dl-gov-cn.png",
+          "gjzwfw-gov.png"
+        ]
+      },
+      {
+        "sha256": "59f007da03c2d91ac7120c667592271486b6d594d13b70f008c697e4ca08a1d2",
+        "files": [
+          "dida365-com.png",
+          "dida365.png"
+        ]
+      },
+      {
+        "sha256": "5a8119378d2a5783080afd44db2420198d925a15d161c8879305de8c5cc15f8d",
+        "files": [
+          "adguard-com-531b86.svg",
+          "adguard-com.svg"
+        ]
+      },
+      {
+        "sha256": "5cf1148a7209f5915b450326c13088e9afbc6384d6d472fb0376f553b76ec8e4",
+        "files": [
+          "bb58c734.svg",
+          "testcontainers-com.svg"
+        ]
+      },
+      {
+        "sha256": "5d187e9f7d8e207d32b74bcc92063931dde7cb41c29854063a836c956eb84232",
+        "files": [
+          "mail-126-com.png",
+          "mail-163-com.png"
+        ]
+      },
+      {
+        "sha256": "5d257f38e66ad82b844e99dc0d061b4e8afb2a069dbdab13e2bffd9dd5cfa98c",
+        "files": [
+          "bandisoft-com-d0900d.png",
+          "bandisoft-com.png"
+        ]
+      },
+      {
+        "sha256": "5d2fa9475ef5d66012e73cc676a06bb84e39d721f9bd4e7124d9595be0733421",
+        "files": [
+          "ee04b8db.png",
+          "importai-net.png"
+        ]
+      },
+      {
+        "sha256": "5d6eb95dade998972a8e5cac735707cdaed68ecd40c1e2cccd7c46b1665cb2c5",
+        "files": [
+          "ab5830ef.png",
+          "snorkel-ai.png"
+        ]
+      },
+      {
+        "sha256": "5f50f25585cd8efbf009b42a7edda69e8b899ef4dc01d7ac6be4fa897ad2c8a8",
+        "files": [
+          "shutterstock-2.png",
+          "shutterstock.png"
+        ]
+      },
+      {
+        "sha256": "5f8ae960651a2a39e175a8149ff821240faf07d17c7a19547e3292d2321f1dbd",
+        "files": [
+          "gaj-gz-gov-cn.png",
+          "gjj-gz-gov-cn.png"
+        ]
+      },
+      {
+        "sha256": "5f909b0a5e6e9f9ba213f4f2aeadbec7f97dcda14f7a5c778a2a8e9ddac61b90",
+        "files": [
+          "out-w1-leonardo-ai.png",
+          "out-w2-leonardo-ai.png"
+        ]
+      },
+      {
+        "sha256": "5fe8a5308044d95fdc3e4cc16780b650ad6337618dfa7344e3ba259eea3284f5",
+        "files": [
+          "optn-transplant-hrsa-gov.png",
+          "organdonor-gov.png"
+        ]
+      },
+      {
+        "sha256": "61e3b7536e4e6094342e6a7859bc1a1604bba24ad29f10f6c84707a538827aa5",
+        "files": [
+          "deepseek.png",
+          "platform-deepseek-com.png"
+        ]
+      },
+      {
+        "sha256": "63e95b7609c41d133a268335ab365a8d3aa18b4386e71b9d597ec7a315a91610",
+        "files": [
+          "learningenglish-voanews-com.svg",
+          "voachinese-com.svg"
+        ]
+      },
+      {
+        "sha256": "6421a1a305ac3fcf888fd9dfdd8a7230a3c7d9d35292e257c46b79a5990c9852",
+        "files": [
+          "leetcode-cn.png",
+          "leetcode.png"
+        ]
+      },
+      {
+        "sha256": "645535821d159928694fe100e80344c157b993aa97bac2529c4ace47ca4e5465",
+        "files": [
+          "4db5a803.png",
+          "topazlabs-com.png"
+        ]
+      },
+      {
+        "sha256": "64670abe8310c77b9f8cb59f2c8158291122a902547c8c86c38ec8b7b74cade4",
+        "files": [
+          "eastmoney-com.png",
+          "eastmoney.png"
+        ]
+      },
+      {
+        "sha256": "64d973a3a997902bd7c89923e29fb165460cbf4e396cc45bdf454c9ded362ef3",
+        "files": [
+          "4be32ec8.svg",
+          "vite.svg"
+        ]
+      },
+      {
+        "sha256": "6516ed6ef82793149c0b4e84d757e535d5da3dcb59bee6e7769502dae6f18be8",
+        "files": [
+          "bf2b2dc4.png",
+          "duolingo-com.png"
+        ]
+      },
+      {
+        "sha256": "66d7336691f00f802161959a74f29e0729c6cc0ef74dacc34cd740ba97085b63",
+        "files": [
+          "spline-design.png",
+          "spline.png"
+        ]
+      },
+      {
+        "sha256": "67794a685b686168eaa63240da53fb6569ac9bdbc2797cfa9e7bfacf054e4925",
+        "files": [
+          "cqvip-com.png",
+          "cqvip.png"
+        ]
+      },
+      {
+        "sha256": "6812fa6caaf588ef3e55b49435e7cf6405ef4ded6a5c6d70acf49376df63c29f",
+        "files": [
+          "news-cctv-com.png",
+          "sports-cntv-cn.png"
+        ]
+      },
+      {
+        "sha256": "69a3351ea74b13110fe019e35607bf96f91a195bcad204630df2265710b99d92",
+        "files": [
+          "amd-com.png",
+          "c7c4afee.png"
+        ]
+      },
+      {
+        "sha256": "69a9c58090f871152646cf79a7c996dcef0202b69347bb55d965c928bc96e136",
+        "files": [
+          "26e30111.png",
+          "futuretools-io.png"
+        ]
+      },
+      {
+        "sha256": "69d206eccb4aad5b2d2acad65381cc791550e0c6f6fc52ccba4bcaa6ca710411",
+        "files": [
+          "blameless-com.svg",
+          "firehydrant-com.svg"
+        ]
+      },
+      {
+        "sha256": "6cb4ae8d6d80ac631ee22d1a41e5a9d537bacd1989adc738ff7d277025b73bbc",
+        "files": [
+          "bitbucket.png",
+          "out-w2-bitbucket-org.png"
+        ]
+      },
+      {
+        "sha256": "6d7a5036b8689bce1c870a9f2f1c69dd19c9ccacfaa798ce2138ed31c783d09e",
+        "files": [
+          "final4-web-archive-org.png",
+          "out-w1-archive-org.png"
+        ]
+      },
+      {
+        "sha256": "6e17c1594ef259c18d8f89118788f39445a1a3f18f5f58bd8662636c828d3b4d",
+        "files": [
+          "live-taobao-com.png",
+          "liveplatform-taobao-com.png"
+        ]
+      },
+      {
+        "sha256": "6f7aad243c57d3fef48021d233b1eef1d794d7e209f3177d078c3e2eb44e1503",
+        "files": [
+          "proxmox-com-28f44a.png",
+          "proxmox-com.png"
+        ]
+      },
+      {
+        "sha256": "6f89e5b1895ad5bd1ae29d91fd0d9d3caefe35dd5333964252fb8e0fce838b36",
+        "files": [
+          "xmind-com.svg",
+          "xmind.svg"
+        ]
+      },
+      {
+        "sha256": "6fe224232ec08e421dacce3bf5edf0718151877174eb54714ac5d91cdb128ebc",
+        "files": [
+          "game-vmall-com.png",
+          "vmall-com.png"
+        ]
+      },
+      {
+        "sha256": "7044687a0a59d8c43364b48d83ea85805d7273439a4eefad7a3b4b6942b354b3",
+        "files": [
+          "react-dev.png",
+          "react.png"
+        ]
+      },
+      {
+        "sha256": "7093697e4a9f3c9f1662fdc272dd686d4ab31ad505be48bcb118d4611b4f47ae",
+        "files": [
+          "ncre-neea-edu-cn.png",
+          "ntce-neea-edu-cn.png"
+        ]
+      },
+      {
+        "sha256": "70d1440f613587bee5877997b54836d04aa243e51113952a8fa9186415d57fae",
+        "files": [
+          "f39ba084.png",
+          "weaviate-io.png"
+        ]
+      },
+      {
+        "sha256": "710cdaca2672a42e0b4de723b641820b730128823b3797b3ed0090c13c651784",
+        "files": [
+          "chinaz-com.png",
+          "tool-chinaz-com.png"
+        ]
+      },
+      {
+        "sha256": "71c56008bf0209f0421d77624aadad5ba12e9aa47f7d9e7b355d7072cf3a2429",
+        "files": [
+          "135editor-com.png",
+          "135editor.png"
+        ]
+      },
+      {
+        "sha256": "71c6314e2bdb3528469c04becbf152f06f9290c2938f1dcdc12cf26c25f224ce",
+        "files": [
+          "chaoshi-jd-com.png",
+          "fresh-jd-com.png"
+        ]
+      },
+      {
+        "sha256": "7253e3eb4657773723a696a1f4ad9c8f62794191b9f09c1359db74a51d2d3ae5",
+        "files": [
+          "stripe-com-dbf095.svg",
+          "stripe-com.svg"
+        ]
+      },
+      {
+        "sha256": "73551a4b4bda5a3f72bc14648cc5d7d453a2ed4d12137ae72bcfb5a2cd80b46c",
+        "files": [
+          "ai-eqxiu.png",
+          "eqxiu-com.png"
+        ]
+      },
+      {
+        "sha256": "738b853977885777a95fe46b96b9e75d8962ce929561bb3144e8e5394bce1a34",
+        "files": [
+          "magicstudio-2.png",
+          "magicstudio.png"
+        ]
+      },
+      {
+        "sha256": "74249cb31e0b75df19271904e4decbf504ae52665612ef0799c943d69e9ba684",
+        "files": [
+          "c20ba4ef.png",
+          "swebench-com.png"
+        ]
+      },
+      {
+        "sha256": "74e3beb7b4f99a97a5a64ffece565e42bfd5bd6222c672da738165171b5de57f",
+        "files": [
+          "military-people-com-cn.png",
+          "people-com-cn.png"
+        ]
+      },
+      {
+        "sha256": "7656ae7057e6f760c3d493353cb084ba89bde00fbc3bb18a9765110842929e7c",
+        "files": [
+          "discord-com.png",
+          "discord.png"
+        ]
+      },
+      {
+        "sha256": "765c8135ccadd245aecf86f5e6a91028d559864230790c751752bf733dcdd4c3",
+        "files": [
+          "f0504d40.png",
+          "qbitai-com.png"
+        ]
+      },
+      {
+        "sha256": "76846f82367e720d00ec00b5eba1edb8bb773d12284183fa9e17c501106997a4",
+        "files": [
+          "cjol-com.png",
+          "qgsydw-com.png"
+        ]
+      },
+      {
+        "sha256": "76b0d0a6d21f60f46f1aed01d25223bb6d0dc0c66fcb334a4e2353663e8d2148",
+        "files": [
+          "ansible-com.png",
+          "redhat-com.png"
+        ]
+      },
+      {
+        "sha256": "77ab746343981e1f70433677929512deb4bd10c7e086993ecaed65d92ca8de78",
+        "files": [
+          "mysql.png",
+          "out-w2-mysql-com.png"
+        ]
+      },
+      {
+        "sha256": "77b58351b9f57ca4f663812879efb28988da716038b9cf22ad9c3af7fcdeee39",
+        "files": [
+          "mdn.svg",
+          "observatory-mozilla-org.svg"
+        ]
+      },
+      {
+        "sha256": "77d9e66f600db79fb4fc9ed90ec35831f1b3edd35ca30948f01d2d9401b0273e",
+        "files": [
+          "typora-io.png",
+          "typoraio-cn.png"
+        ]
+      },
+      {
+        "sha256": "77ed606cf63d4af3cca6a0b3e34f770d472b293789f26872125d07e73c1d70db",
+        "files": [
+          "docs-astral-sh-6ca453.png",
+          "docs-astral-sh.png"
+        ]
+      },
+      {
+        "sha256": "784badccfb3fda8d5daf10030e04abf4158d486a96ed059282ed3b29e67ad7eb",
+        "files": [
+          "deeplearning-ai.png",
+          "deeplearning.png"
+        ]
+      },
+      {
+        "sha256": "786b5cf07df039b41f9c4966ac66c6c29db32a95702ae9dd250eed289d3ea187",
+        "files": [
+          "zh-d2l-ai.png",
+          "zh-d2l.png"
+        ]
+      },
+      {
+        "sha256": "79315e8ab983ae02cfbd2f82ea873c055f662c9c39e6e5bc0140b8401b2d1a25",
+        "files": [
+          "namecheap-com.png",
+          "thinkingwithtype-com.png"
+        ]
+      },
+      {
+        "sha256": "7a06747f0814fe3955df036e9087527e6f7239725d788a539571ae9c4d691b25",
+        "files": [
+          "trae-2.png",
+          "trae-ai.png"
+        ]
+      },
+      {
+        "sha256": "7a50d17b8d3d21b31f7bb40c7ca1a36da9c1e9fb0689bd084aaddf31d6c3fa28",
+        "files": [
+          "45872ce1.svg",
+          "ideogram-ai.svg"
+        ]
+      },
+      {
+        "sha256": "7abd2bf810ff532c2ef01f99e6b7c3ab1ff382d5bcb04a37d600b8c065cee2c7",
+        "files": [
+          "fliki-ai.png",
+          "fliki.png"
+        ]
+      },
+      {
+        "sha256": "7c862a0a4b4d189e4e74d71c1600cb4e2da4accaf7852e8c34ee5afb8d230a3f",
+        "files": [
+          "wondershare.png",
+          "zhiyan-wondershare-cn.png"
+        ]
+      },
+      {
+        "sha256": "7e16f8510f49eda7abd71b150e06266a6397479105ecd65e9f0db4a097f7c20f",
+        "files": [
+          "bohrium.png",
+          "scimaster-bohrium.png"
+        ]
+      },
+      {
+        "sha256": "7e20cb7cb6cd9f86cf1eb3f65a943500c3c59dd494d502e798d32e6a401c6cb5",
+        "files": [
+          "d-id-com.png",
+          "d-id.png"
+        ]
+      },
+      {
+        "sha256": "7f5c8a9370241e64f03729116ab88489ac8b79fdc823e52d81b476653e2aaa89",
+        "files": [
+          "hjenglish-com.png",
+          "hujiang-com.png"
+        ]
+      },
+      {
+        "sha256": "809752aa56a0bd02eabf86988b9f33cccf2239fd3c2fd4aa1f1be67817b64cf2",
+        "files": [
+          "out-w2-platform-openai-com.png",
+          "out-w3-platform-openai-com.png"
+        ]
+      },
+      {
+        "sha256": "8142c8365396d28e26d63108b783654ee8f62a2a782d3f2f4b3154cd305e4413",
+        "files": [
+          "30cbaef2.svg",
+          "pgbackrest-org.svg"
+        ]
+      },
+      {
+        "sha256": "83f04a788eeee572499af6ffcbbf2a18ec41e5b9be6a0b22b51b7bff3e60c786",
+        "files": [
+          "mobile-pconline-com-cn.png",
+          "product-pconline-com-cn.png"
+        ]
+      },
+      {
+        "sha256": "84c99e9ddfe74e4385d89500973103e7bbdd3dff5a936c8154235640e92686f9",
+        "files": [
+          "creator-iqiyi-com.png",
+          "mp-iqiyi-com.png"
+        ]
+      },
+      {
+        "sha256": "84f0cced56047149470f07816f9851294121352387f258bc8dabfe04f8f56a3d",
+        "files": [
+          "c71dbb71.svg",
+          "llamaindex-ai.svg"
+        ]
+      },
+      {
+        "sha256": "8507c6bd3decc2dce830443ce32492ba0b06e591f3b72fbcd6a822b7a9fd37f3",
+        "files": [
+          "n-cn.png",
+          "work-n.png"
+        ]
+      },
+      {
+        "sha256": "8550184089a860008ad3a66cf5b4a466fc150f81aa59c9d49be4142ea6672414",
+        "files": [
+          "consensus-app.png",
+          "consensus.png"
+        ]
+      },
+      {
+        "sha256": "85d150441f2bc29f7409d9b157858baa53f2a0f4643f127a12d1bfa97e67b0df",
+        "files": [
+          "tweetdeck-twitter-com.png",
+          "x-com.png"
+        ]
+      },
+      {
+        "sha256": "866af0c1192ab44874b689dd73b4cb1d2d947f75191cfc6a6f63b0afc7fdd459",
+        "files": [
+          "afbb4bc9.png",
+          "ignite-apache-org.png"
+        ]
+      },
+      {
+        "sha256": "8758dfe982a7694d586485ea28749b93bde43068334e4d1014fdaad93b687f59",
+        "files": [
+          "yz-yzwb.png",
+          "yz.png"
+        ]
+      },
+      {
+        "sha256": "8885e0c281538b56eb6adc4cecde17193f603d2373f97c556d8f4d374778ebe3",
+        "files": [
+          "biaozhun-osta-org-cn.png",
+          "osta-org-cn.png"
+        ]
+      },
+      {
+        "sha256": "898acd4f37cf4777ab1f1cf14ca9d043d783a9ecaa0c34cd28b25d6803629d42",
+        "files": [
+          "mee.png",
+          "mohrss-gov-cn.png"
+        ]
+      },
+      {
+        "sha256": "8c123f940514984beec138e8289c6ec976f484aee8aba19d44e16ff4d3271f1a",
+        "files": [
+          "baijiahao-baidu.png",
+          "zhidao.png"
+        ]
+      },
+      {
+        "sha256": "8c937889dc030e50abf06cb951b8a4ec20ac5ab612567357d4e50f52594b1edc",
+        "files": [
+          "tingwu-aliyun-com.png",
+          "tingwu-aliyun.png"
+        ]
+      },
+      {
+        "sha256": "8cb6bca0686ba12017e1562f1eaa4db56da71a7ec050b047409c94dc52a1306f",
+        "files": [
+          "en-wikipedia-org.png",
+          "wikipedia-2.png"
+        ]
+      },
+      {
+        "sha256": "8d3acdec8356b3312a1a042b825bd0dd6c8e269fddb57af7fa50033c03f0196b",
+        "files": [
+          "news-cn-174bf1.png",
+          "news-cn.png"
+        ]
+      },
+      {
+        "sha256": "8d47ba1c72c2e2cbdf5c26781d8bc17d573602e0da7a9955e45a2fa727c1ef7c",
+        "files": [
+          "haimian-com.png",
+          "haimian.png"
+        ]
+      },
+      {
+        "sha256": "8e3b6ea964bad48d97ee8dbed5c7a12a3c0293c0f49b50a9056b87b2c6058c51",
+        "files": [
+          "sentry-io.png",
+          "sentry.png"
+        ]
+      },
+      {
+        "sha256": "8f1bbb6cfe5086d743b12faf1637bef0a396ebd3bcadbfc8e91800e6e819640f",
+        "files": [
+          "149385ed.png",
+          "futurepedia-io.png"
+        ]
+      },
+      {
+        "sha256": "8f91bc01ce448afa4957b7c6f15275bb418d39a7e480de02f42c682a39377dc3",
+        "files": [
+          "pubmed-ncbi-nlm-nih-gov.png",
+          "pubmed-ncbi.png"
+        ]
+      },
+      {
+        "sha256": "8fa927ddef588b24a3f54371a9c78223c89978900e27efac3edc90c7aeda13ef",
+        "files": [
+          "tabnine-com.png",
+          "tricentis-com.png"
+        ]
+      },
+      {
+        "sha256": "8fba0a2d68b695facffde3a4482bf6d84f0ecd7258e795a6582af9a43f5ac252",
+        "files": [
+          "paypal-com-f3f768.png",
+          "paypal-com.png"
+        ]
+      },
+      {
+        "sha256": "90d809f87126398efb1f89fb91b28dfea989cdc9a27d8f3bd27ae5554f646dad",
+        "files": [
+          "298b587f.png",
+          "jiqizhixin-com.png"
+        ]
+      },
+      {
+        "sha256": "921bc5425548707dd9034b7427b1eb49dac3432d567013dafaa9ef0f8f7b2044",
+        "files": [
+          "cs50-harvard-edu.png",
+          "edx.png"
+        ]
+      },
+      {
+        "sha256": "94c61bf8b2b271fa09c5fd83caeb44d8fe4c5e355782707839c8ca8c829028b5",
+        "files": [
+          "taishan-qq-com.png",
+          "workrally-qq-com.png"
+        ]
+      },
+      {
+        "sha256": "94e1e6d5312b540861b34cd216dd0e28de0095899b3e7d2ed6306fcaccd1e64f",
+        "files": [
+          "dingtalk-com.png",
+          "dingtalk.png"
+        ]
+      },
+      {
+        "sha256": "954275683090c04acd1fac2665bc2e5b87916d7a02e78fffad7247f584193451",
+        "files": [
+          "meeting-tencent-com.png",
+          "meeting-tencent.png"
+        ]
+      },
+      {
+        "sha256": "957a2ef0dbc97dfd0585e38bee6f536f8b4181cdc1d224455287398b0d4d5833",
+        "files": [
+          "xuetangx-com.png",
+          "xuetangx.png"
+        ]
+      },
+      {
+        "sha256": "95e541a414284bbd4d171c1bd4b41fbbb2a98c4fdd2f3e6b713247d584d9fd3a",
+        "files": [
+          "36d822af.png",
+          "sora-com.png"
+        ]
+      },
+      {
+        "sha256": "95f0ddc0b12958528ce9ac7072a98b241bdc4d2357dc9e1e699546fffe119473",
+        "files": [
+          "chromewebstore-google-com.png",
+          "chromewebstore-google.png"
+        ]
+      },
+      {
+        "sha256": "9705ceb4e4349a297e93ba6c1ba814e42710a19e7f10fc122eaf886867898a8c",
+        "files": [
+          "deepmind-2.png",
+          "deepmind.png"
+        ]
+      },
+      {
+        "sha256": "97938bb28a2b993d5620cca666f735d7d43c7623f5af12289f1188cd368359f6",
+        "files": [
+          "instagram-com-cd24a5.png",
+          "instagram-com.png"
+        ]
+      },
+      {
+        "sha256": "9982863235ec35751ccab4997401a2407d0e03aae376855e235db8d8318a7f13",
+        "files": [
+          "cn-unionpay-com.png",
+          "unionpay-com.png"
+        ]
+      },
+      {
+        "sha256": "99908ac4159e4ca36cd268bf57686b881d59d68eb2d7d883a2ce2c9517f0f0c4",
+        "files": [
+          "aminer-cn.png",
+          "aminer.png"
+        ]
+      },
+      {
+        "sha256": "999c303807359f34c7acfef97a34c3fd66d7a977de06db69f47adf45531d4c3b",
+        "files": [
+          "prettier-io-ae5fc6.png",
+          "prettier-io.png"
+        ]
+      },
+      {
+        "sha256": "99bbd1db27fe29e0b4f405a8345d6ef97ea4fdd1554334a41e5a7a7c9d2c2300",
+        "files": [
+          "dev-vivo-com-cn.png",
+          "vivo-com-cn.png"
+        ]
+      },
+      {
+        "sha256": "99f38f27d291bb2084bde80c692ae723c627725eda1e98c3556d5b729ca47dd2",
+        "files": [
+          "zhihui-qq-com.png",
+          "zhihui-qq.png"
+        ]
+      },
+      {
+        "sha256": "9a0928dd61aaf3456033f505918f3b1e5655f6bcc2b3558ef60535e7c12a7e37",
+        "files": [
+          "48e5997f.svg",
+          "modal-com.svg"
+        ]
+      },
+      {
+        "sha256": "9a83d782d1441d73f16f739f1a198bab87a01048e8ad91628641e46c58743e8c",
+        "files": [
+          "16811bcb.png",
+          "aisafety-info.png"
+        ]
+      },
+      {
+        "sha256": "9c52357d6e4b0b84007a8f9651dac45c09578ceb787fc3351ca3ccc9a518573b",
+        "files": [
+          "konghq-com-a88d74.png",
+          "konghq-com.png"
+        ]
+      },
+      {
+        "sha256": "9ce900d9ce5d0d368086d9d7afc7a3178db1a2850c2ab96b7b03062cdf54e966",
+        "files": [
+          "longcat-2.png",
+          "longcat.png"
+        ]
+      },
+      {
+        "sha256": "9e85588e2cdcbbadc195e24cc22c431a8bf991d0607a8e6f22de7991479dc458",
+        "files": [
+          "skywork.png",
+          "tiangong.png"
+        ]
+      },
+      {
+        "sha256": "9f927d62ba358695bfa831cfb9a4c01b144b8e92bb2bc62c069da901ba9839bb",
+        "files": [
+          "out-w1-metaso-cn.png",
+          "out-w3-metaso-cn.png"
+        ]
+      },
+      {
+        "sha256": "9fc70b088fa2e03a7dfb4caa8b96721f353155b0009962995362b90870556f52",
+        "files": [
+          "175d25a9.png",
+          "ai-bot-cn.png"
+        ]
+      },
+      {
+        "sha256": "a0e6632b3e10ec8e1a9f4a503047704f2ef046363a8fa3b67b705f8a371468e1",
+        "files": [
+          "afdian-com.png",
+          "ifdian-net.png"
+        ]
+      },
+      {
+        "sha256": "a16bc6e729bada90622bcdc0e489b780bff33e9e1e990ba1c46ffdb4343554f7",
+        "files": [
+          "newrank-cn.png",
+          "newrank.png"
+        ]
+      },
+      {
+        "sha256": "a3ac67f46653a723f5fc64486c0bea42a6b743c0aab2f82b1016bfd2124e1165",
+        "files": [
+          "maimai-cn.png",
+          "maimai.png"
+        ]
+      },
+      {
+        "sha256": "a5024ae9b5e4a3436c3850783dcbb7415b3f5e2e800e94b196915ca7eafeec9b",
+        "files": [
+          "meijian.png",
+          "voxdeck.png"
+        ]
+      },
+      {
+        "sha256": "a5b6eee4905f41cee511bfdef3dd7e2b24804d6c5f04c250e227235d192a6fcf",
+        "files": [
+          "warp-dev.png",
+          "warp.png"
+        ]
+      },
+      {
+        "sha256": "a662499cdaed17e82a39756c5a2c9004f1f9c3750a9b09642a23f38e7b0fc578",
+        "files": [
+          "felo-ai.png",
+          "felo.png"
+        ]
+      },
+      {
+        "sha256": "a72a4979c7d79ffd9db04d56f9f92c87ba8717dad13f6d533419bb1c9880b1b6",
+        "files": [
+          "163-com.png",
+          "sports-163-com.png"
+        ]
+      },
+      {
+        "sha256": "a730a25b125ffba4e1d02d182ba65125cf3b3d28e1ed836073702f5663b1475f",
+        "files": [
+          "creator-xiaohongshu.png",
+          "xiaohongshu-net-fix-nav-e0742c0d.png"
+        ]
+      },
+      {
+        "sha256": "aa6f798378c4647da41528ef92b93ede5ba60e9e7f71c6192bb9872281f671af",
+        "files": [
+          "out-w1-postgresql-org.png",
+          "out-w2-postgresql-org.png"
+        ]
+      },
+      {
+        "sha256": "aa95efc8f7a555a69d43c63944352f08c28d115aed62a04d54eff0397a460b24",
+        "files": [
+          "out-w2-cnki-net.png",
+          "out-w3-cnki-net.png"
+        ]
+      },
+      {
+        "sha256": "abb2595810412390ed94062747374888cf9cfc626ccfd69013f17a0d57283818",
+        "files": [
+          "campus-iguopin-com.png",
+          "iguopin-com.png"
+        ]
+      },
+      {
+        "sha256": "abe496a69a2a4477fdd315616caec6696a139bf7eede32347004ad6cd7253ebe",
+        "files": [
+          "coderabbit-ai.png",
+          "coderabbit.png"
+        ]
+      },
+      {
+        "sha256": "ac92e3d4825412928e627baba451feecfeb178a0bfea1f28cd32a6e8a52d1b03",
+        "files": [
+          "out-w1-midjourney-com.png",
+          "out-w3-midjourney-com.png"
+        ]
+      },
+      {
+        "sha256": "af48a9781c21882c63933b4e44dd00522b52c0c1d8fca9a178e17e05c1643b6d",
+        "files": [
+          "postman-com-a70224.png",
+          "postman-com.png"
+        ]
+      },
+      {
+        "sha256": "b2fb5ff10173289490f7ebb1fdc05e09d4103ea4869d51206778f0f0a78237e2",
+        "files": [
+          "xiaoyuzhoufm-com.png",
+          "xiaoyuzhoufm.png"
+        ]
+      },
+      {
+        "sha256": "b3114e4607296981cbf45606bd3dbc035affe250b2e4f65d541f8aae9cadcb0b",
+        "files": [
+          "freshhema-com.png",
+          "freshippo-com.png"
+        ]
+      },
+      {
+        "sha256": "b3488e800da516fa46da52f3e0903c2bfed139456c7245a809500945af207e4f",
+        "files": [
+          "a0f484f9.png",
+          "ubersuggest-com.png"
+        ]
+      },
+      {
+        "sha256": "b421b65d3e0b5d4b1311673a46833453a95433e52730a91312cdd2a5a392c234",
+        "files": [
+          "agriculture-ec-europa-eu.svg",
+          "intellectual-property-helpdesk-ec-europa-eu.svg"
+        ]
+      },
+      {
+        "sha256": "b4666f8394d600557017ed9f2dfd3049c709f09fe250ff5c45f668e0815828ae",
+        "files": [
+          "cc-163-com.png",
+          "ds-163-com.png"
+        ]
+      },
+      {
+        "sha256": "b4bf37711bac5a6810d188c6ab53b09295b65e8ccb8fa7635b59d2b5e187ad3b",
+        "files": [
+          "out-w2-dribbble-com.png",
+          "out-w3-dribbble-com.png"
+        ]
+      },
+      {
+        "sha256": "b4da2fb371e2bc30dc11f43884db174aa6e9406d0f7822ad9c63cde26ed22b0b",
+        "files": [
+          "strikingly-com.png",
+          "sxl-cn.png"
+        ]
+      },
+      {
+        "sha256": "b52d99ffdce457e895048399e70e0e99df6d6629a04cd7520853459bb9c6ff74",
+        "files": [
+          "elements-envato-com.svg",
+          "reshot-com.svg"
+        ]
+      },
+      {
+        "sha256": "b5915ed7c14b94d0c2a64cb6adf3d47fcee11c0f5e37dc172d2e74990bd8d16c",
+        "files": [
+          "fe9d263a.png",
+          "milvus-io.png"
+        ]
+      },
+      {
+        "sha256": "b69c7bb88c41b4f8dd2520e5501ef9e8e46a3e55628c908ac9c65e065391dc54",
+        "files": [
+          "final2-rf-figma-com.svg",
+          "out-w1-figma-com.svg"
+        ]
+      },
+      {
+        "sha256": "b6dd63874720b463711b206063f3377a757072d2adc1dcd64ded3a3033288b98",
+        "files": [
+          "final4-ad-weibo-com.png",
+          "final4-tui-weibo-com.png"
+        ]
+      },
+      {
+        "sha256": "b6e3efda29ebce85eba8c5c7e56597693c161cdd16ca2c41bd50bafd528366e2",
+        "files": [
+          "cloud-baidu-com.png",
+          "xiling-cloud.png"
+        ]
+      },
+      {
+        "sha256": "b71d4aa417cf381316546de8abeb5dc8f455eb74ff1c7c378ee45e84c954a053",
+        "files": [
+          "domoai-app.png",
+          "domoai.png"
+        ]
+      },
+      {
+        "sha256": "b879d630bb67cc4dbd6addbc3486cefc4356d72df0452a2d08ab3dfd7b3ac1a6",
+        "files": [
+          "heygen-com.png",
+          "heygen.png"
+        ]
+      },
+      {
+        "sha256": "b8dabe6f0b70329621ac75d690f902ed063dc013cd40ad1261fe874cbd3b9037",
+        "files": [
+          "gemhues-com.png",
+          "gemhues.png"
+        ]
+      },
+      {
+        "sha256": "b912882240c2f7ae161ca6cf1eba349f6cc4f76cb6dcb73adc904642638ab05d",
+        "files": [
+          "openrouter-ai.png",
+          "openrouter.png"
+        ]
+      },
+      {
+        "sha256": "b9501fd9d5b237faf9b72b8886cab5511e3e869daf89018036e250c5a13867df",
+        "files": [
+          "beautiful-ai.png",
+          "beautiful.png"
+        ]
+      },
+      {
+        "sha256": "ba725142cb537c8618e39445ef5b9fd10788c3b6d18420e62fbd87785b4af797",
+        "files": [
+          "html-spec-whatwg-org.svg",
+          "spec-whatwg-org.svg"
+        ]
+      },
+      {
+        "sha256": "bb01045d7bc869fec33c736f11a5a73e2a3b936a4eb3cf1a48104195649087b1",
+        "files": [
+          "khanacademy-org-ff8305.png",
+          "zh-khanacademy-org.png"
+        ]
+      },
+      {
+        "sha256": "bb334998b2f202d9bde04817d37c5c2aff0286f3397f4efcd24a520acf6719af",
+        "files": [
+          "39-net.png",
+          "sports-39-net.png"
+        ]
+      },
+      {
+        "sha256": "bbd8f48cd814b9a0af441eab0edb8e2d97c22a9ec68e00110057e6e620e551f4",
+        "files": [
+          "zhixi-com.png",
+          "zhixi.png"
+        ]
+      },
+      {
+        "sha256": "bc3678bd35b5e8ddd2fb6afd722fa3a502700289844908208da48724218da10d",
+        "files": [
+          "app-visily-ai.svg",
+          "visily-ai.svg"
+        ]
+      },
+      {
+        "sha256": "bcb9e6f7e9ad7aa271969189fcd7b5056c7f1585f01ba80c9f6633719bd60e26",
+        "files": [
+          "cn-chinadaily-com-cn.png",
+          "language-chinadaily-com-cn.png"
+        ]
+      },
+      {
+        "sha256": "bcbefa752920bcbe81d41de36fdd13a0e873b6803e336cc1c33fbda68e33ab73",
+        "files": [
+          "cfpa-org-cn.png",
+          "cfrd-org-cn.png"
+        ]
+      },
+      {
+        "sha256": "bd07f906af51902e570046e164ad4f8b568f6d6fcec0d768eecb63cabb722c2e",
+        "files": [
+          "replicate-com.png",
+          "replicate.png"
+        ]
+      },
+      {
+        "sha256": "bd087af2abae8eb4754dcfd31f2100f63deb7c757c8f4c9a0e44840abb5985a0",
+        "files": [
+          "aa3d3d97.png",
+          "coze-com.png"
+        ]
+      },
+      {
+        "sha256": "bd81e77a07433f481f28a737d18e7dc4a7abf40459aac4c97f7230c72da5d925",
+        "files": [
+          "brtrust-com.png",
+          "xgiants-com.png"
+        ]
+      },
+      {
+        "sha256": "be0a383ad58276f2fe392a166909407efe1a76113e23ad03a20a10f7988a225d",
+        "files": [
+          "final4-ieeexplore-ieee-org.png",
+          "ieee.png"
+        ]
+      },
+      {
+        "sha256": "be42a91590986b2c9cd316e97089087c566af5cfc621e972512a816f8cfa9efb",
+        "files": [
+          "1cec467e.png",
+          "qdrant-tech.png"
+        ]
+      },
+      {
+        "sha256": "bf27502b90285e54627f28ff99dcfd0496b92e1e10a29f1f1ba8b820bacf684d",
+        "files": [
+          "kimi.png",
+          "platform-kimi-com.png"
+        ]
+      },
+      {
+        "sha256": "c01485c55c7fcea1583aa5ae243dc08b7dbb76291f252d7f498cbe5b751fcfce",
+        "files": [
+          "whimsical-com.png",
+          "whimsical.png"
+        ]
+      },
+      {
+        "sha256": "c0836a448b8697b76b9c2fb37fb44b11861d59f8da6cb78a65d69e526b987cea",
+        "files": [
+          "shopify-com.png",
+          "ux-shopify-com.png"
+        ]
+      },
+      {
+        "sha256": "c1e78351ce133b28e919a69a29725f3e1f3a35a2ae3b70e307704ae2a9a2d006",
+        "files": [
+          "mp-weixin-qq-com.svg",
+          "open-weixin-qq-com.svg"
+        ]
+      },
+      {
+        "sha256": "c32e6cf1951e89d54fe78b0deec569cea971148425b05a0c0fcee966b7a64cdc",
+        "files": [
+          "final2-rf-udio-com.png",
+          "out-w3-udio-com.png"
+        ]
+      },
+      {
+        "sha256": "c3978d23d283fb1fb167fc5740ae3e8d932d0277d9df378bf82d51c1d4feb784",
+        "files": [
+          "9462dc26.png",
+          "trychroma-com.png"
+        ]
+      },
+      {
+        "sha256": "c3b25052d704c090ff5e1c269d72a3c0ade39a046986bf718ddf1f5b640b9d83",
+        "files": [
+          "humata-ai.png",
+          "humata.png"
+        ]
+      },
+      {
+        "sha256": "c516b8cd7d5f88f1b36c67af156320631816693c4886303a7574fb499cc8c81e",
+        "files": [
+          "f9386d59.png",
+          "researchrabbit-ai.png"
+        ]
+      },
+      {
+        "sha256": "c5f3aaa89efb62363dd29e6805ad37bc5e2c07ef13f88da86b94f7f4a2d69cea",
+        "files": [
+          "mubi-com-7ae3d0.png",
+          "mubi-com.png"
+        ]
+      },
+      {
+        "sha256": "c72b269f3f506cd2c89216bad9b6540d638843b5a000f101a7d2211ee91ba3be",
+        "files": [
+          "fanyi-youdao-com.png",
+          "fanyi-youdao.png"
+        ]
+      },
+      {
+        "sha256": "c74dcd8eef230a678af410511673458edda30f5c3bb0cf3ac678748830ce9c39",
+        "files": [
+          "airbnb-io-39705b.png",
+          "airbnb-io.png"
+        ]
+      },
+      {
+        "sha256": "c800451ea5d44b96c786012bfec1fea88a425996e4336f8edc7e1be663669c27",
+        "files": [
+          "bfa48a53.svg",
+          "toloka-ai.svg"
+        ]
+      },
+      {
+        "sha256": "c8a65645a2850992b802a41c3014687c3e881f9d4454da8a8b4ffeb56e9173f5",
+        "files": [
+          "zhidao-baidu-com.svg",
+          "ziyuan-baidu-com.svg"
+        ]
+      },
+      {
+        "sha256": "c968e0516f6f6ba58ce51057de220460ba16040ec80b18ffd03ccd11a6cd7b0f",
+        "files": [
+          "docs-jax-dev.png",
+          "jax-readthedocs-io.png"
+        ]
+      },
+      {
+        "sha256": "ca564cc803f0f77c6bd6c69c28127e553b9d89d4da7721e3ac70da6114e5841a",
+        "files": [
+          "webflow-com.png",
+          "webflow.png"
+        ]
+      },
+      {
+        "sha256": "ca8529b365102b3ce82df228c95692e1b176996212a5bcfab3d083c2dd89ea4b",
+        "files": [
+          "ai-tencent-com.png",
+          "yuanbao-tencent-com.png"
+        ]
+      },
+      {
+        "sha256": "cac0939fceabeecadfa861501d8e672585454e4a32b0128054cf4677a7545a55",
+        "files": [
+          "researchgate-net.png",
+          "researchgate.png"
+        ]
+      },
+      {
+        "sha256": "cb199dcde6fee59e70c6f57cdb52383c7f5f7290b2f65b5ed5e3a5ee12d4a42f",
+        "files": [
+          "coral-ai.png",
+          "developers-google-com.png"
+        ]
+      },
+      {
+        "sha256": "cb6250be6e2c4465156c27d994a272751ef3f7f1b84bad398af1073e43c6bae7",
+        "files": [
+          "agent-minimax.png",
+          "code-minimax.png"
+        ]
+      },
+      {
+        "sha256": "cc0afbc711dde7dd831debaacf12a1b6345a1aedbe5c8773198ab495fa05e1cf",
+        "files": [
+          "page-dingtalk-com.png",
+          "tmall-hk.png"
+        ]
+      },
+      {
+        "sha256": "ccd9ee55327f1702a7e9f92118d3b5f1c9168c9899c5cd6414612f4d1739bb42",
+        "files": [
+          "huemint-com.png",
+          "huemint.png"
+        ]
+      },
+      {
+        "sha256": "cce21a7dfc428ef1d307280a7ffe8cc3345a68ac1979c82f45311ba8f7c3dfca",
+        "files": [
+          "f11-npmjs-com-fix-nav-3312.png",
+          "out-w2-npmjs-com.png"
+        ]
+      },
+      {
+        "sha256": "cddee27a8379c7d3c54365eef9315be0a2816e6e83cf8d77dbb7912e31abfd78",
+        "files": [
+          "to-do-office-com.png",
+          "todo-microsoft-com.png"
+        ]
+      },
+      {
+        "sha256": "ce777d577385c63adda4482e1670da5dab46d6e8bc8ff6e97d0025884b68b393",
+        "files": [
+          "588ku-com.png",
+          "588ku.png"
+        ]
+      },
+      {
+        "sha256": "d030c8e6ca7df35efe61e16227620c9b4ee3ec94994b86c8d39a53b9ae107056",
+        "files": [
+          "8ba4ff24.png",
+          "theresanaiforthat-com.png"
+        ]
+      },
+      {
+        "sha256": "d31c8ccbee4e0f414664320ea756f89d5d60d545a61f8a57e9f812e0da2f8ef1",
+        "files": [
+          "veeam-com-2c74be.png",
+          "veeam-com.png"
+        ]
+      },
+      {
+        "sha256": "d47d0fcf61c3fbb460b9487e63be33cdafc1a3c7d270c4222c81e23eeba02bbd",
+        "files": [
+          "dev-meta-ai.png",
+          "meta.png"
+        ]
+      },
+      {
+        "sha256": "d483b9509f363a92413dd28fb8dd59fe6a9868014417c55062f91d48ae94b3d1",
+        "files": [
+          "creativemarket-com.png",
+          "designcuts-com.png"
+        ]
+      },
+      {
+        "sha256": "d538286058b3cc358f52f01cd0fc5bcefea32aec714d9ad47bfeeae489245fbe",
+        "files": [
+          "nhs-uk-07b76d.png",
+          "nhs-uk.png"
+        ]
+      },
+      {
+        "sha256": "d551b450113738c0d12eb842e5123076c7cea1f9f75ed5937995ad3724266971",
+        "files": [
+          "out-w2-live-douyin-com.png",
+          "out-w3-douyin-com.png"
+        ]
+      },
+      {
+        "sha256": "d8dbf1b548f1de0665b232809ff533e72a382f447598488dd07791c89291bf41",
+        "files": [
+          "qlik-com.png",
+          "talend-com.png"
+        ]
+      },
+      {
+        "sha256": "d98ac2ca18ba63480773f6c1503a482e7d4d1da9e711193f14a9f167f76c6522",
+        "files": [
+          "dol-gov-9030db.png",
+          "dol-gov.png"
+        ]
+      },
+      {
+        "sha256": "d99f08b7e4616fa19cabe2444989420894d79348fa044aac309af3c9c66e8602",
+        "files": [
+          "4d8c5304.svg",
+          "traefik-io.svg"
+        ]
+      },
+      {
+        "sha256": "d9cd3a5123916648e721b0ed5610734f680d74213a2152ca5c68a7ed18714a90",
+        "files": [
+          "sre-google-3c7b32.png",
+          "sre-google.png"
+        ]
+      },
+      {
+        "sha256": "d9e847a1e5d1e9d2f48f256e823d58226d11ec7a07f9117df9d4755df404d6e7",
+        "files": [
+          "book-sohu-com.png",
+          "women-sohu-com.png"
+        ]
+      },
+      {
+        "sha256": "d9fbe7107fde8c5be48c62b3e2c783388747f697a2fcbc7bef69e6ad99556199",
+        "files": [
+          "fenbi.png",
+          "out-w3-fenbi-com.png"
+        ]
+      },
+      {
+        "sha256": "da2a28521956a5c8f0dd703ed93a0a3067d8c1eae1647ecbfb2f9d17c42e2091",
+        "files": [
+          "feishu-2.png",
+          "feishu-3.png"
+        ]
+      },
+      {
+        "sha256": "dbde84a02313058c784ade0b895e472ddc01401e5473a98b67284050c98a5dc7",
+        "files": [
+          "8af3219b.svg",
+          "vals-ai.svg"
+        ]
+      },
+      {
+        "sha256": "dbfc34d9c799ac37171594bdd4d11196e9392c131c478a6ab46536f6e738fe2e",
+        "files": [
+          "560627d8.svg",
+          "ragflow-io.svg"
+        ]
+      },
+      {
+        "sha256": "dc9b448e526af5b60abdc40f2f6212adaa6a8f4a035e504610f2067a59f62ca4",
+        "files": [
+          "xiaoe-tech-com.png",
+          "xiaoe-tech.png"
+        ]
+      },
+      {
+        "sha256": "dce86173e3155bc9624a633ccf96dd25df3377caa198f839afbf84bdb0351e84",
+        "files": [
+          "fanyi-baidu-com.png",
+          "fanyi-baidu.png"
+        ]
+      },
+      {
+        "sha256": "dd6f9d880314111417e31929683022163568e81846504f73f5c322831c9f1ddc",
+        "files": [
+          "dropbox-com-44f709.png",
+          "dropbox-com.png"
+        ]
+      },
+      {
+        "sha256": "df9fa9658bc58b658322f2240f5b7f95934141c5e80ae5a07e1952a6a9ebd579",
+        "files": [
+          "crystalmark-info-2312bd.png",
+          "crystalmark-info.png"
+        ]
+      },
+      {
+        "sha256": "dfa45979332c4ef3bda746280327228b9cf68114f9a8dfb674f98743c6e20b1b",
+        "files": [
+          "cngold-org.png",
+          "forex-cngold-org.png"
+        ]
+      },
+      {
+        "sha256": "e028f369c59f3f39e2b8a92348227b6b4846be434f0f0b422cfd0444e346b778",
+        "files": [
+          "gcores-com-d2e919.png",
+          "gcores-com.png"
+        ]
+      },
+      {
+        "sha256": "e0b34d56b5676a35f583195ec90f3e7494be9364d26fc1bf7a25b0ce9c73b501",
+        "files": [
+          "ai-google-dev.svg",
+          "ai-google.svg"
+        ]
+      },
+      {
+        "sha256": "e205527f537d1d3813fb37a1343fdd1d7b9000d23b0e9b56b055b9e452f1c7eb",
+        "files": [
+          "kaoyan365-cn.png",
+          "offcn-com.png"
+        ]
+      },
+      {
+        "sha256": "e22e2853a921541c5fd1653497fb04f244a6de8257f9c09000b4d2f9ee2c452b",
+        "files": [
+          "finance-yahoo-com.png",
+          "search-yahoo-com.png"
+        ]
+      },
+      {
+        "sha256": "e36e15b03bce0d3a9c9b515a7c10069405fe9bd0b17fd574da15848a904c0654",
+        "files": [
+          "livenation-cn.png",
+          "livenation-com.png"
+        ]
+      },
+      {
+        "sha256": "e3d3ff41e90f08167b67e6d8abd5b5c75788a7c9db40c2dbd9f0b8b96911f775",
+        "files": [
+          "ec8f2937.png",
+          "secure-assrt-net.png"
+        ]
+      },
+      {
+        "sha256": "e42e1aaf435d7b6bcf8f5c47e51c860f5b7e5da2142fb1151d76f10cce283e63",
+        "files": [
+          "out-w2-bilibili-com.png",
+          "out-w3-bilibili-com.png"
+        ]
+      },
+      {
+        "sha256": "e82ac80c45f807ea8773a91392c333df301dea2e5483e9663977e792007e706d",
+        "files": [
+          "arena-ai.png",
+          "lmarena-ai.png"
+        ]
+      },
+      {
+        "sha256": "e8f5869d6aa8ea2c6ed6c793fa129dad081333e564213fffb531b9a316690c64",
+        "files": [
+          "adobe-2.png",
+          "adobe.png"
+        ]
+      },
+      {
+        "sha256": "ea98e0ffd49110b3a4398bc8a11a58a6fcb87dcfdb31fb213fd65cfef15cc56b",
+        "files": [
+          "seko-com.png",
+          "seko.png"
+        ]
+      },
+      {
+        "sha256": "ec5cba34312f4e948375864d29bbfcaaf782a120f9a4e7d75e1fdb359a031ff6",
+        "files": [
+          "freepik-2.png",
+          "magnific-com.png"
+        ]
+      },
+      {
+        "sha256": "ed7d255465243fbaaf3bba861c9d35cb3777baa66084c11219c2b048283d199c",
+        "files": [
+          "6912b648.png",
+          "figure-ai.png"
+        ]
+      },
+      {
+        "sha256": "ede24a1f7e43917e107319824741645b3a09836067e315c3e4e9f3569ef1860b",
+        "files": [
+          "aistudio-google-2.png",
+          "aistudio-google.png"
+        ]
+      },
+      {
+        "sha256": "ee2848b65cc192d276d2bd7e9ca3dc99f1b88f188117b17eb39b294804dbe17c",
+        "files": [
+          "d8c0b036.png",
+          "toolify-ai.png"
+        ]
+      },
+      {
+        "sha256": "ee6f1dcfefeff73a802a538d2f9c6c73156bfe758c514ff43d22d8f532cbffa6",
+        "files": [
+          "translate-google-com.png",
+          "translate-google.png"
+        ]
+      },
+      {
+        "sha256": "ee89884278c7d8ca698917cb85a23d4f813b009299e09616d1ca6cfe64851f08",
+        "files": [
+          "cnfund-cn.png",
+          "pmphmooc-com.png"
+        ]
+      },
+      {
+        "sha256": "ef933b3647125f8c6635f327eb4814b541a61bc0be66917e9c226c84a240e56e",
+        "files": [
+          "nvidia-cn.png",
+          "nvidia-com.png"
+        ]
+      },
+      {
+        "sha256": "f215a37fc1283afac4ae7f50d918645c4853da496853474d8d72779b8b61bd6d",
+        "files": [
+          "59d2d399.svg",
+          "labelstud-io.svg"
+        ]
+      },
+      {
+        "sha256": "f23a845bbc723bab9de0c3e86b06e1ccfc6abd38a2c2f89c132b5cd30b1b09fd",
+        "files": [
+          "58pic-com.png",
+          "58pic.png"
+        ]
+      },
+      {
+        "sha256": "f293f122bc4204c57bfd5bd25de8cc49976a277d267f42ee06e191379a35599f",
+        "files": [
+          "locofy-ai.png",
+          "locofy.png"
+        ]
+      },
+      {
+        "sha256": "f2e42046d7ed20c8eeefdfb2aeaf76e2485cb935af83419940e795b681cd7798",
+        "files": [
+          "out-w1-tiangong-cn.png",
+          "out-w3-tiangong-cn.png"
+        ]
+      },
+      {
+        "sha256": "f324180958360227590fcb346336c88cc5158c8db85779a5ca6aaea73cac25c7",
+        "files": [
+          "5118-com.png",
+          "5118.png"
+        ]
+      },
+      {
+        "sha256": "f455391bef67c981acb0c73e91fb7e0d14bef658807f3b2fb0630427227c48b1",
+        "files": [
+          "pytorch-org.png",
+          "pytorch.png"
+        ]
+      },
+      {
+        "sha256": "f4b8ae4fa127979117c81fbec36ae8a275e26b21f76aadd7eeb764fbc1a21df7",
+        "files": [
+          "tezign-com.png",
+          "tezign.png"
+        ]
+      },
+      {
+        "sha256": "f4ec0afc9d12a459acb9076f64af5af4398287bcb9c34f8efee24f34ecdbb0e4",
+        "files": [
+          "final4-cloud-tencent-com.png",
+          "tencent-cloud.png"
+        ]
+      },
+      {
+        "sha256": "f50ac5d7b4c5365039832298ef1cd98c98d3e507f67a9f61a010167f28dc1ba3",
+        "files": [
+          "705948c3.png",
+          "gymnasium-farama-org.png"
+        ]
+      },
+      {
+        "sha256": "f5e831beff8ee250a225aca79b4175eb12e49c1969ecdfe143efc26600adbb9e",
+        "files": [
+          "style3d-com.png",
+          "style3d.png"
+        ]
+      },
+      {
+        "sha256": "f68425538bd942f377ef793270c55435fa132f0a4e85288b0e3e04d9194ef461",
+        "files": [
+          "wandacinemas-com.png",
+          "wandafilm-com.png"
+        ]
+      },
+      {
+        "sha256": "f6957d43aa65a2b7124cc2c8d713b4c6e38935c2141501b4ca0eac00d3c93a0b",
+        "files": [
+          "out-w3-suning-com.png",
+          "suning.png"
+        ]
+      },
+      {
+        "sha256": "f6b50deb7d5d3d6b884812fc70abb1ab75dabd40e2a8c421fee8f48e6f583119",
+        "files": [
+          "aiseo-2.png",
+          "aiseo.png"
+        ]
+      },
+      {
+        "sha256": "f6f33e24e95846f9ae2582ab72c4eae7beec5ec52c13d767d9f342bf639dd3e6",
+        "files": [
+          "modelcontextprotocol-io.svg",
+          "spec-modelcontextprotocol-io.svg"
+        ]
+      },
+      {
+        "sha256": "f791766c62a7bcca60e50d44f1cc49d77871085a5eecff6a59cca13b0eed8517",
+        "files": [
+          "swr-vercel-app.png",
+          "vercel-com.png"
+        ]
+      },
+      {
+        "sha256": "f7c27126ef8d64908965f229a86dab8116728ab275c6671bb2ed95769e6d2609",
+        "files": [
+          "zhiwen-xfyun-cn.png",
+          "zhiwen-xfyun.png"
+        ]
+      },
+      {
+        "sha256": "f7c8df0edee056df4b43d67d268441bc13c2efc55ba2a58b9fe062de7d4e014a",
+        "files": [
+          "edrawmax-cn.svg",
+          "mm-edrawsoft-cn.svg"
+        ]
+      },
+      {
+        "sha256": "f7e37f19c3f947cda406d280575d36da569f49de720013c86b2005b412099f84",
+        "files": [
+          "cabi-org.png",
+          "plantwise-org.png"
+        ]
+      },
+      {
+        "sha256": "f9b24292abc9a8ec9b2ae827bcd50f80a4d882d75d9b069cd94f8dd255606407",
+        "files": [
+          "tukuppt-com.png",
+          "tukuppt.png"
+        ]
+      },
+      {
+        "sha256": "f9fb4715ef0b1bed455ca5eaed5961a910cd864302feb124d89a455b335d26e1",
+        "files": [
+          "out-w1-yiyan-baidu-com.png",
+          "out-w3-wenxin-baidu-com.png"
+        ]
+      },
+      {
+        "sha256": "faa0be4cab29a751cef8a9fbab35dd98e4a4d26169ba80ccc70a08372cc26cb1",
+        "files": [
+          "out-w1-poe-com.svg",
+          "out-w2-poe-com.svg"
+        ]
+      },
+      {
+        "sha256": "fc3c275f240d853ed886e27892a9c99d84015c4a7ef1334c8d1fd35fad0e920d",
+        "files": [
+          "kujiale-com.png",
+          "kujiale.png"
+        ]
+      },
+      {
+        "sha256": "fcfb7f446b9ca534553405ce441cb1f10d908eae424b4343570cd08b038b80c9",
+        "files": [
+          "hotpot-2.png",
+          "hotpot.png"
+        ]
+      },
+      {
+        "sha256": "fd52291795c008198922b8cb1f9111df67863ee357008015d1ee8d2f9e8dc318",
+        "files": [
+          "wenku-baidu-2.png",
+          "wenku-baidu.png"
+        ]
+      },
+      {
+        "sha256": "fe0753d2e3823bc1eb8a37943234fac63733b8c9e8abff0ca0402a6c7ddcd682",
+        "files": [
+          "codeium-com.svg",
+          "devin.svg"
+        ]
+      },
+      {
+        "sha256": "fe9801d58f7f48f03da21c5e6958dfdf0ea4688a3af7141071d4afb47a3052e5",
+        "files": [
+          "out-w1-edx-org.svg",
+          "out-w2-edx-org.svg"
+        ]
+      },
+      {
+        "sha256": "fead097fa6d8207ab1a47df6bf103674e6b14c7098829f83e14a14d8a12f9814",
+        "files": [
+          "aidemos-meta.png",
+          "audiobox-metademolab.png"
+        ]
+      },
+      {
+        "sha256": "fede28fb1471c2f72c497cfbd60bf05c88decf0132ef88599f99bb870b8e04f6",
+        "files": [
+          "ling-tbox.png",
+          "tbox.png"
+        ]
+      },
+      {
+        "sha256": "fee02038267cb67732982e47550c42bf0aaebfde568c1254c0224ca21e4c3578",
+        "files": [
+          "scispace-com.svg",
+          "typeset-io.svg"
+        ]
+      },
+      {
+        "sha256": "ff070204deaf616efc6691c7dc35aa65f2106cce1d27d0d4c1623577b0b33c6a",
+        "files": [
+          "69704ca9.png",
+          "zh-snipaste-com.png"
+        ]
+      },
+      {
+        "sha256": "ff2327e68f9a9f4d6a2b1fe7ef7a224a6e7efc345028b6a41f70da183414f5fa",
+        "files": [
+          "qodo-ai.png",
+          "qodo.png"
+        ]
+      },
+      {
+        "sha256": "ff92c4c9406fbfbf67f84b09a29748594784f920003a194d9e19f42c5f288922",
+        "files": [
+          "final4-shimo-im.png",
+          "shimo.png"
+        ]
+      }
+    ]
+  },
+  "updatedAt": "2026-12-18"
 }

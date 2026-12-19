@@ -1527,7 +1527,7 @@ export function SimilarSitesExplorer({
         <div className="rounded-xl border border-border/60 bg-muted/20 p-6 text-center space-y-2">
           <p className="text-sm font-medium text-foreground">当前筛选条件下暂无匹配站点</p>
           <p className="text-xs text-muted-foreground">尝试放宽「开源」「排除同品牌」「关键词」或「分类」过滤条件。</p>
-          <Button type="button" variant="outline" size="sm" onClick={resetFilters} className="mt-1 h-8 text-xs cursor-pointer">
+          <Button type="button" variant="outline" size="sm" onClick={resetFilters} className="mt-1 h-8 text-xs cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11">
             重置全部筛选
           </Button>
         </div>

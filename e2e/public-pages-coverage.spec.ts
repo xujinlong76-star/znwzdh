@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { postWithRateLimitRetry } from './helpers';
 
 // 深扫轮二（2026-12-10）E2E 覆盖缺口补齐：59 个既有 spec 对下列核心公共页
 // 零引用——/category/[slug]、/site/[id]、/tags/[slug]、/weather、/scenes、
@@ -22,32 +23,6 @@ function apiBase(): string {
 let seededCategoryId = '';
 let seededSiteId = '';
 let seededSiteTitle = '';
-
-// 同一分片内其它 spec 先耗尽了建站配额时，种子 POST 会吃 429（CI 实测
-// resetAfterSeconds≈49）。按服务端给的等待时长退避重试，而不是把限流
-// 当种子失败——限流是共享配额的正常状态，不是被测页面的故障。
-async function postWithRateLimitRetry(
-  req: APIRequestContext,
-  url: string,
-  data: Record<string, unknown>,
-): Promise<{ status: number; json: () => Promise<unknown>; text: () => Promise<string> }> {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const r = await req.post(url, { data });
-    if (r.status() !== 429) {
-      return { status: r.status(), json: () => r.json(), text: () => r.text() };
-    }
-    const body = (await r.json().catch(() => null)) as {
-      quota?: { retryAfterSeconds?: number; resetAfterSeconds?: number };
-    } | null;
-    const waitSec = Math.min(
-      70,
-      Math.max(5, body?.quota?.retryAfterSeconds ?? body?.quota?.resetAfterSeconds ?? 30),
-    );
-    await new Promise((resolve) => setTimeout(resolve, waitSec * 1000 + 1000));
-  }
-  const last = await req.post(url, { data });
-  return { status: last.status(), json: () => last.json(), text: () => last.text() };
-}
 
 async function seed(req: APIRequestContext): Promise<void> {
   const base = apiBase();

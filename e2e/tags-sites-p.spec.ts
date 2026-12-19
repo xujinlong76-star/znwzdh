@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { postWithRateLimitRetry } from './helpers';
 
 // 自播种（2026-12-13 补）：CI 全新库无现成标签，/tags 默认档只展示
 // count>=2 的核心标签且 1 站标签渲染为不可点 span——不播种则标签链接
@@ -9,29 +10,6 @@ const SEED_TAG = 'E2E标签云标签';
 
 function apiBase(): string {
   return `http://127.0.0.1:${Number(process.env.NAVHUB_API_PORT || 8787)}`;
-}
-
-async function postWithRateLimitRetry(
-  req: APIRequestContext,
-  url: string,
-  data: Record<string, unknown>,
-): Promise<{ status: number; json: () => Promise<unknown>; text: () => Promise<string> }> {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const r = await req.post(url, { data });
-    if (r.status() !== 429) {
-      return { status: r.status(), json: () => r.json(), text: () => r.text() };
-    }
-    const body = (await r.json().catch(() => null)) as {
-      quota?: { retryAfterSeconds?: number; resetAfterSeconds?: number };
-    } | null;
-    const waitSec = Math.min(
-      70,
-      Math.max(5, body?.quota?.retryAfterSeconds ?? body?.quota?.resetAfterSeconds ?? 30),
-    );
-    await new Promise((resolve) => setTimeout(resolve, waitSec * 1000 + 1000));
-  }
-  const last = await req.post(url, { data });
-  return { status: last.status(), json: () => last.json(), text: () => last.text() };
 }
 
 test.beforeAll(async ({ playwright }) => {

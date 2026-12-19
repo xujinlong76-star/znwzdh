@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T06:50:14.662Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T09:19:59.201Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -483,7 +483,7 @@
 | `apps/api/test/event-replay-dedup.test.ts` | 251 |
 | `apps/api/test/export-integrity.test.ts` | 66 |
 | `apps/api/test/facet-backfill.test.ts` | 117 |
-| `apps/api/test/facets-api.test.ts` | 149 |
+| `apps/api/test/facets-api.test.ts` | 153 |
 | `apps/api/test/facets-input-budget.test.ts` | 251 |
 | `apps/api/test/facets-search.test.ts` | 186 |
 | `apps/api/test/favorites-folder-ownership-api.test.ts` | 195 |
@@ -4602,7 +4602,7 @@
 | `packages/core/src/diy-layout/suggestion.ts` | 84 |
 | `packages/core/src/dynamic-tool-synthesizer.ts` | 649 |
 | `packages/core/src/ecosystem.ts` | 288 |
-| `packages/core/src/facets.ts` | 413 |
+| `packages/core/src/facets.ts` | 438 |
 | `packages/core/src/federated-recommendation.ts` | 156 |
 | `packages/core/src/file-store.ts` | 43 |
 | `packages/core/src/fusion.ts` | 223 |
@@ -4717,7 +4717,7 @@
 | `packages/core/test/diy-layout.test.ts` | 515 |
 | `packages/core/test/domain-coverage.test.ts` | 193 |
 | `packages/core/test/facet-filter.test.ts` | 142 |
-| `packages/core/test/facets-extra.test.ts` | 131 |
+| `packages/core/test/facets-extra.test.ts` | 167 |
 | `packages/core/test/federated-csprng.test.ts` | 64 |
 | `packages/core/test/file-store.test.ts` | 51 |
 | `packages/core/test/fixtures/search-eval-golden.json` | 524 |

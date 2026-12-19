@@ -459,3 +459,68 @@ describe("CI workflow cancellation safety", () => {
     expect(res.out).toContain("cancel-in-progress: false");
   });
 });
+
+/**
+ * 第 8 项（2026-12-16）：verify-gates 登记的每道门禁必须自带 if: always()。
+ * 2026-12-16 CI 健康核查发现 file-line-ratchet / boundaries / generated-consistency
+ * 三步没有 always()：首步一红就整步 skipped、当轮没有结论（只有撤防账事后点名）。
+ * docs-metrics / file-index / docs-index 已由 b469debb5 补上，本组把「全部登记门禁
+ * 都独立出结论」钉成可执行判据，新增门禁登进表后自动受管。
+ */
+describe("check-ci-gate 第 8 项：verify-gates 门禁独立出结论", () => {
+  const VG_GATES = ["file-line-ratchet", "boundaries", "generated-consistency"];
+
+  function source(): string {
+    return readFileSync(REAL_CI, "utf8").replace(/\r\n/g, "\n");
+  }
+
+  /** 删掉指定步骤的 if: always() 行（只动那一步，不碰别的作业） */
+  function withoutAlways(src: string, id: string): string {
+    const at = src.indexOf(`id: ${id}\n`);
+    expect(at, `夹具里找不到步骤：${id}`).toBeGreaterThan(-1);
+    const ifAt = src.indexOf("        if: always()\n", at);
+    expect(ifAt, `步骤 ${id} 没有 always()`).toBeGreaterThan(at);
+    expect(ifAt - at).toBeLessThan(50); // 必须紧邻该步骤，不能误删别处的 always
+    return src.slice(0, ifAt) + src.slice(ifAt + "        if: always()\n".length);
+  }
+
+  it("仓库现状：三道门禁各有 if: always() ⇒ 绿", () => {
+    const src = source();
+    for (const id of VG_GATES) expect(src).toContain(`id: ${id}\n        if: always()\n`);
+    const res = runGate(REAL_CI, GATE_TEST);
+    expect(res.status, res.out).toBe(0);
+  });
+
+  it("删掉 generated-consistency 的 always ⇒ 红：单道门禁用例证明判据不是靠另一道顶着", () => {
+    const weakened = withoutAlways(source(), "generated-consistency");
+    const res = runGate(writeFixture("ci-vg-no-consistency-always.yml", weakened), GATE_TEST);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("verify-gates");
+    expect(res.out).toContain("generated-consistency");
+    expect(res.out).toContain("if: always()");
+  });
+
+  it("三道门禁的 always 全删 ⇒ 红，且三个都被点名：覆盖面不漏报", () => {
+    let weakened = source();
+    for (const id of VG_GATES) weakened = withoutAlways(weakened, id);
+    const res = runGate(writeFixture("ci-vg-no-always.yml", weakened), GATE_TEST);
+    expect(res.status).not.toBe(0);
+    for (const id of VG_GATES) expect(res.out).toContain(id);
+  });
+
+  it("注释里写 always() 不算接线：只看代码行", () => {
+    // 把某一步的 always() 删掉，改为同步骤内一行注释提到 always —— 判据必须先剥注释
+    const src = source();
+    const at = src.indexOf("id: boundaries\n");
+    expect(at).toBeGreaterThan(-1);
+    const ifAt = src.indexOf("        if: always()\n", at);
+    expect(ifAt - at).toBeLessThan(50);
+    const commented =
+      src.slice(0, ifAt) +
+      "        # 条件应写 if: always()，这里故意只留注释\n" +
+      src.slice(ifAt + "        if: always()\n".length);
+    const res = runGate(writeFixture("ci-vg-comment-only-always.yml", commented), GATE_TEST);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("boundaries");
+  });
+});

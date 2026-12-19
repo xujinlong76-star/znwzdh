@@ -19,7 +19,16 @@ import { buildNavigationData } from "../src/storage.ts";
 
 let dir: string;
 let ctx: AppContext;
-let seedPopularity: { version: string; matchedById: number; matchedByUrl: number; matchedByLoose: number; changed: number; unmatched: number };
+let seedPopularity: {
+  version: string;
+  matchedById: number;
+  matchedByUrl: number;
+  matchedByLoose: number;
+  matchedByHost: number;
+  matchedByParent: number;
+  changed: number;
+  unmatched: number;
+};
 
 const popData = JSON.parse(readFileSync(new URL("../src/popularity-data.json", import.meta.url), "utf8")) as {
   version: string;
@@ -46,11 +55,14 @@ describe("知名度冷启动端到端", () => {
     expect(seedPopularity.version).toBe(popData.version);
     expect(seedPopularity.matchedById).toBe(1160); // 2026-12-16 删除污染条目 Magician，1161→1160
     expect(seedPopularity.matchedByUrl).toBe(426);
-    // 2026-12-16 宽松键兜底新行为：微博/Midjourney/PromptBase/36氪/XMind
-    // 5 站仅 www/scheme 形态差被救回，unmatched 5102→5097（断言按新行为改写）
+    // 2026-12-16 宽松键 + 同 host 中位条目 + 唯一父域回退：
+    // 44 站无分中救回 5（loose）+ 8（host）+ 4（parent）= 17 站；
+    // 消耗条目 5102→5075（22 host 条目；parent 的 4 条父域条目此前未被认领）。
+    // Python 官方文档不走 parent：python.org 唯一 entry 已被「Python」站 canonical 命中消耗。
     expect(seedPopularity.matchedByLoose).toBe(5);
-    // 全集版数据文件含 5097 条实况站条目，空库无此站 → unmatched 报告（非错误）
-    expect(seedPopularity.unmatched).toBe(5097);
+    expect(seedPopularity.matchedByHost).toBe(8);
+    expect(seedPopularity.matchedByParent).toBe(4);
+    expect(seedPopularity.unmatched).toBe(5075);
     expect(seedPopularity.changed).toBeGreaterThan(0);
     const rollbackPath = join(dir, `popularity-rollback-${popData.version}.json`);
     expect(existsSync(rollbackPath)).toBe(true);
@@ -67,7 +79,9 @@ describe("知名度冷启动端到端", () => {
     expect(exact.matchedById).toBe(1160);
     expect(exact.matchedByUrl).toBe(426);
     expect(exact.matchedByLoose).toBe(5);
-    expect(exact.unmatchedEntryIds).toHaveLength(5097);
+    expect(exact.matchedByHost).toBe(8);
+    expect(exact.matchedByParent).toBe(4);
+    expect(exact.unmatchedEntryIds).toHaveLength(5075);
     expect(exact.changed).toBe(0);
     expect(exact.rollback).toEqual([]);
   });

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T14:10:06.039Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T17:49:19.014Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,10 +14,10 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 645 | 642 | 3 |
+| `apps/api` | 648 | 645 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9663 | 3101 | 6562 |
+| `apps/web-overlay` | 9664 | 3102 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12030** | **5362** | **6667** |
+| **合计** | **12034** | **5366** | **6667** |
 
 ## `根级文件`
 
@@ -166,7 +166,7 @@
 | `apps/api/src/fs-file-store.ts` | 39 |
 | `apps/api/src/healing-proposals.ts` | 230 |
 | `apps/api/src/hotlist/refresh.ts` | 108 |
-| `apps/api/src/hotlist/sources.ts` | 375 |
+| `apps/api/src/hotlist/sources.ts` | 443 |
 | `apps/api/src/http-compression.ts` | 115 |
 | `apps/api/src/idempotency.ts` | 230 |
 | `apps/api/src/identity-signature.ts` | 387 |
@@ -212,7 +212,7 @@
 | `apps/api/src/llm-usage.ts` | 769 |
 | `apps/api/src/main.ts` | 184 |
 | `apps/api/src/metrics-counters.ts` | 212 |
-| `apps/api/src/metrics.ts` | 918 |
+| `apps/api/src/metrics.ts` | 921 |
 | `apps/api/src/migrate.ts` | 33 |
 | `apps/api/src/model-json.ts` | 161 |
 | `apps/api/src/navigation-shards.ts` | 343 |
@@ -350,7 +350,7 @@
 | `apps/api/src/server.ts` | 1274 |
 | `apps/api/src/site-decision.ts` | 360 |
 | `apps/api/src/site-probe.ts` | 271 |
-| `apps/api/src/stats-cache.ts` | 190 |
+| `apps/api/src/stats-cache.ts` | 212 |
 | `apps/api/src/storage.ts` | 1909 |
 | `apps/api/src/tap-sync-service.ts` | 331 |
 | `apps/api/src/trace-context.ts` | 61 |
@@ -473,7 +473,7 @@
 | `apps/api/test/drama-check.test.ts` | 539 |
 | `apps/api/test/drama-rankings.test.ts` | 664 |
 | `apps/api/test/drama-soduanju.test.ts` | 101 |
-| `apps/api/test/drama-trusted-hosts.test.ts` | 225 |
+| `apps/api/test/drama-trusted-hosts.test.ts` | 226 |
 | `apps/api/test/drama-unified-refresh.test.ts` | 572 |
 | `apps/api/test/drama-unified-route.test.ts` | 88 |
 | `apps/api/test/end-user-identity-plane.test.ts` | 329 |
@@ -496,6 +496,7 @@
 | `apps/api/test/fixtures/hotlist/baidu.json` | 220 |
 | `apps/api/test/fixtures/hotlist/bilibili.json` | 94 |
 | `apps/api/test/fixtures/hotlist/douyin.json` | 228 |
+| `apps/api/test/fixtures/hotlist/hackernews.json` | 80 |
 | `apps/api/test/fixtures/hotlist/toutiao.json` | 353 |
 | `apps/api/test/fixtures/hotlist/weibo.json` | 155 |
 | `apps/api/test/fixtures/hotlist/zhihu.json` | 1 |
@@ -520,10 +521,11 @@
 | `apps/api/test/health-threshold.test.ts` | 145 |
 | `apps/api/test/health-tls-unverified.test.ts` | 175 |
 | `apps/api/test/hot-brief-first-open.test.ts` | 176 |
-| `apps/api/test/hotlist-brief.test.ts` | 475 |
+| `apps/api/test/hotlist-brief.test.ts` | 479 |
+| `apps/api/test/hotlist-hackernews.test.ts` | 139 |
 | `apps/api/test/hotlist-refresh-task.test.ts` | 77 |
-| `apps/api/test/hotlist-refresh.test.ts` | 202 |
-| `apps/api/test/hotlist-sources.test.ts` | 200 |
+| `apps/api/test/hotlist-refresh.test.ts` | 203 |
+| `apps/api/test/hotlist-sources.test.ts` | 201 |
 | `apps/api/test/hotlist-summary.test.ts` | 159 |
 | `apps/api/test/http-compression.test.ts` | 86 |
 | `apps/api/test/hub-id-writeback.test.ts` | 143 |
@@ -575,8 +577,9 @@
 | `apps/api/test/me-watchlist-sync.test.ts` | 276 |
 | `apps/api/test/me-write-scope.test.ts` | 245 |
 | `apps/api/test/metadata-refetch-task.test.ts` | 158 |
-| `apps/api/test/metrics-format.test.ts` | 864 |
+| `apps/api/test/metrics-format.test.ts` | 865 |
 | `apps/api/test/metrics-hourly.test.ts` | 101 |
+| `apps/api/test/metrics-site-stats-resilience.test.ts` | 136 |
 | `apps/api/test/model-json.test.ts` | 50 |
 | `apps/api/test/navigation-manual-order.test.ts` | 124 |
 | `apps/api/test/navigation-shards.test.ts` | 424 |
@@ -3864,6 +3867,7 @@
 | `apps/web-overlay/test/video-transcript-sync.test.ts` | 63 |
 | `apps/web-overlay/test/video-type-contract.test.ts` | 108 |
 | `apps/web-overlay/test/video-voice-dispatch.test.ts` | 337 |
+| `apps/web-overlay/test/visual-image-radius-1216.test.ts` | 29 |
 | `apps/web-overlay/test/vm-error-boundary.test.ts` | 71 |
 | `apps/web-overlay/test/wallpaper-contrast-guard.test.ts` | 160 |
 | `apps/web-overlay/test/wanted-searches.test.ts` | 139 |
@@ -5173,8 +5177,8 @@
 | `scripts/check-file-line-ratchet.test.mjs` | 179 |
 | `scripts/check-first-screen-baseline.mjs` | 154 |
 | `scripts/check-frontend-typecheck.mjs` | 97 |
-| `scripts/check-gates-registry.mjs` | 135 |
-| `scripts/check-gates-registry.test.ts` | 204 |
+| `scripts/check-gates-registry.mjs` | 151 |
+| `scripts/check-gates-registry.test.ts` | 228 |
 | `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
 | `scripts/check-generated-consistency.mjs` | 462 |

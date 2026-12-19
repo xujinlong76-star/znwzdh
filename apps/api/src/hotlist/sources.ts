@@ -273,7 +273,7 @@ function cleanZhihuUrl(v: unknown): string {
  *（guardedFetch 已支持解压）。响应无正文/配图/简介字段，只有 title/link/
  * view_count/score 等——只取标题+链接+热度三项，title 带 HTML 实体需解，
  * link 只认 stackoverflow.com/questions/<id>/ 干净问题页，view_count 作热度
- * （官方 API 无「热度」概念，浏览量是可核验的唯一数值，如实登记不编造）。
+ *（官方 API 无「热度」概念，浏览量是可核验的唯一数值，如实登记不编造）。
  * 不产出 summary/thumbnailUrl，落库即 NULL（工单：不存简介配图）。 */
 
 function parseStackOverflow(json: unknown): HotlistItem[] {
@@ -285,6 +285,28 @@ function parseStackOverflow(json: unknown): HotlistItem[] {
         title: decodeHotTitle(cleanTitle(r.title)),
         url: cleanStackOverflowUrl(r.link),
         hotValue: toHotValue(r.view_count),
+        hotLabel: null,
+      };
+    }),
+  );
+}
+
+/* -------------------------------- V2EX ----------------------------------
+ *
+ * V2EX 官方 hot 接口（www.v2ex.com/api/topics/hot.json），2026-11-29
+ * 实测 200、返回数组（每条 node/title/url/replies/last_reply_by 等字段）。
+ * 官方接口不返回数值热度，回复数（replies）作热度口径如实登记；
+ * 链接由源站直给 topic 页，不拼造。 */
+
+function parseV2ex(json: unknown): HotlistItem[] {
+  const data = asArray(json);
+  return finish(
+    data.map((raw) => {
+      const r = asRecord(raw);
+      return {
+        title: cleanTitle(r.title),
+        url: cleanTitle(r.url),
+        hotValue: toHotValue(r.replies),
         hotLabel: null,
       };
     }),
@@ -421,6 +443,16 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     endpoint: "https://api.github.com/search/repositories?q=stars:%3E500+created:%3E2026-12-10&sort=stars&order=desc&per_page=20",
     headers: { "User-Agent": BROWSER_UA },
     parse: parseGithub,
+  },
+  {
+    id: "v2ex",
+    name: "V2EX 热榜",
+    homeUrl: "https://www.v2ex.com/hot",
+    basis: "V2EX 官方 hot 接口 www.v2ex.com/api/topics/hot.json，2026-11-29 实测 200、返回数组；官方接口无数值热度，回复数（replies）作热度口径",
+    covered: true,
+    endpoint: "https://www.v2ex.com/api/topics/hot.json",
+    headers: { "User-Agent": BROWSER_UA },
+    parse: parseV2ex,
   },
   {
     id: "kuaishou",

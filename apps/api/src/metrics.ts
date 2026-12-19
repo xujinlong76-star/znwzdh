@@ -9,7 +9,7 @@
 import type { AppContext } from "./context.ts";
 import { dbWriteGateSnapshot, WRITE_GATE_WAIT_BUCKETS_S } from "@navhub/store";
 import { snapshotCacheInfo } from "./storage.ts";
-import { cacheSnapshot, cachedSiteStats } from "./stats-cache.ts";
+import { cacheSnapshot, siteStatsForMetrics } from "./stats-cache.ts";
 import { setOutboundObserver } from "@navhub/ai";
 /**
  * 任务队列读数直接取自 JobRunner 的进程内登记表（P1-4）。
@@ -585,7 +585,7 @@ export async function renderMetrics(ctx: AppContext): Promise<string> {
   const mem = process.memoryUsage();
   const caps = ctx.capabilities;
   const embeddingReady = ctx.embedding ? ctx.embedding.ready() : false;
-  const stats = await cachedSiteStats(ctx);
+  const { value: stats, readable: statsReadable } = await siteStatsForMetrics(ctx);
   const planner = getSearchPlannerStats();
 
   out.push("# HELP navhub_build_info 构建与运行模式信息（值恒为 1）");
@@ -606,15 +606,18 @@ export async function renderMetrics(ctx: AppContext): Promise<string> {
   ]);
   gauge("navhub_embedding_ready", "embedding 模型是否已加载", embeddingReady ? 1 : 0);
 
-  // 数据规模
-  metric("navhub_sites", "站点数（按状态）", "gauge", [
-    `navhub_sites{status="active"} ${stats.sites}`,
-    `navhub_sites{status="broken"} ${stats.broken}`,
-    `navhub_sites{status="pending"} ${stats.pending}`,
-    `navhub_sites{status="trashed"} ${stats.trashed}`,
-  ]);
-  gauge("navhub_categories_total", "分类数", stats.categories);
-  gauge("navhub_tags_total", "标签数", stats.tags);
+  // 站点统计不可用不应中断本进程 HTTP/限流指标，也不能把未知值伪装成空库。
+  gauge("navhub_site_stats_readable", "站点统计本次是否可读（0=超时或异常；已有读数为上次快照）", statsReadable ? 1 : 0);
+  if (stats) {
+    metric("navhub_sites", "站点数（按状态）", "gauge", [
+      `navhub_sites{status="active"} ${stats.sites}`,
+      `navhub_sites{status="broken"} ${stats.broken}`,
+      `navhub_sites{status="pending"} ${stats.pending}`,
+      `navhub_sites{status="trashed"} ${stats.trashed}`,
+    ]);
+    gauge("navhub_categories_total", "分类数", stats.categories);
+    gauge("navhub_tags_total", "标签数", stats.tags);
+  }
 
   // 高频计数缓存（P1-5）：命中率突然掉到 0 通常意味着写入风暴或 TTL 被改小
   const cache = cacheSnapshot(ctx);

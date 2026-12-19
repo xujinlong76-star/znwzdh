@@ -23,7 +23,13 @@ import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 // 仅补 import，不涉及业务逻辑，未随本会话提交，归并行会话持有。
 import { safeHref } from '@/lib/safe-url'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
-import { matchCategory, resolveCategoryAliasRef } from '@/lib/seo/category-match'
+import {
+  categoryMissOrThin,
+  evaluateCategoryLoad,
+  matchCategory,
+  resolveCategoryAliasRef,
+  withFreshCategoryRetry,
+} from '@/lib/seo/category-match'
 import { maxReachableCategoryPage } from '@/lib/seo/category-pagination'
 import { categoryHref, categoryUrlKey } from '@/lib/seo/category-url'
 import { tagSlug } from '@/lib/seo/tag-slug'
@@ -240,50 +246,51 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
     loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 60),
     loadActiveCategoryCounts(60),
   ])
-  const evaluate = () => {
-    const category = matchCategory(categories, ref)
-    const sites = dedupeCategorySites(
-      (res?.hits ?? [])
-        .map((h) => h.site)
-        .filter((s): s is HubSite => Boolean(s))
-        .filter((s) => s.status === 'active'),
-    )
-    const degraded = res === null
-    // 首页看真实数量；第 2 页起只要能取到站点就说明达标（首页 ≥PAGE_SIZE+1 站）
-    const qualifies = degraded
-      ? true
-      : page === 1
-        ? sites.length >= MIN_SITES_FOR_CATEGORY_INDEX || Boolean(res?.hasMore)
-        : sites.length > 0
-    return { category, sites, degraded, qualifies }
-  }
-  let { category, sites, degraded, qualifies } = evaluate()
+  const evaluate = () =>
+    evaluateCategoryLoad({
+      categories,
+      ref,
+      sites: dedupeCategorySites(
+        (res?.hits ?? [])
+          .map((h) => h.site)
+          .filter((s): s is HubSite => Boolean(s))
+          .filter((s) => s.status === 'active'),
+      ),
+      degraded: res === null,
+      hasMore: Boolean(res?.hasMore),
+      page,
+      minSites: MIN_SITES_FOR_CATEGORY_INDEX,
+      match: matchCategory,
+    })
   // 负缓存自愈（2026-12-19 E2E 分片3 flake 家族实测，#907/#991/#993 同红）：
   // 分类表走 300s Data Cache、站点搜索走 60s；新分类/新站点若经中枢 API
   // 直写（不经 web 代理，HUB_CACHE_TAG 不失效），缓存快照里没有它，
   // 页面会在最长 300s 内把真实存在的分类判成不存在 → 404。判定为
   // 「不存在/未达标」时新鲜重取一次再判：只在未命中路径多一轮取数，
   // 真不存在仍照常 404（且结果被本函数 60s 缓存，探活成本有界）。
-  if (categories !== null && !degraded && (!category || !qualifies)) {
-    const [freshCategories, freshRes, freshRawCounts] = await Promise.all([
-      loadCategories(0),
-      loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 0),
-      loadActiveCategoryCounts(0),
-    ])
-    if (freshCategories !== null && freshRes !== null) {
+  const { category, sites, degraded, qualifies } = await withFreshCategoryRetry({
+    categoriesPresent: categories !== null,
+    first: evaluate(),
+    refetch: async () => {
+      const [freshCategories, freshRes, freshRawCounts] = await Promise.all([
+        loadCategories(0),
+        loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 0),
+        loadActiveCategoryCounts(0),
+      ])
+      if (freshCategories === null || freshRes === null) return null
       categories = freshCategories
       res = freshRes
       rawCounts = freshRawCounts
-      ;({ category, sites, degraded, qualifies } = evaluate())
-    }
-  }
+      return evaluate()
+    },
+  })
   // 门槛判定与展示计数都按子树聚合：原始计数按单个类目 GROUP BY，
   // 站点只挂叶子的新树里每个一级根都是 0。
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
   // 中枢可达但无此分类、或中枢版太薄（未达 5 站门槛）而整包有更全的版本：
   // 整包回落（见 loadCategoryPageFromDoc）。中枢不可达（degraded）时不回落——
   // 那是上游抖动，不是分类缺失。整包版仍按门槛判定（<5 站照样 404）。
-  if (categories !== null && !degraded && (!category || !qualifies)) {
+  if (categoryMissOrThin(categories !== null, { category, sites, degraded, qualifies })) {
     const fromDoc = await loadCategoryPageFromDoc(resolvedRef, page, categories, rawCounts)
     if (fromDoc) return fromDoc
   }

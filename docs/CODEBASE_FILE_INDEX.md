@@ -1951,7 +1951,7 @@
 | `apps/web-overlay/src/app/brief/hotlist-freshness.tsx` | 41 |
 | `apps/web-overlay/src/app/brief/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/brief/page.tsx` | 502 |
-| `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 856 |
+| `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 863 |
 | `apps/web-overlay/src/app/category/[slug]/error.tsx` | 19 |
 | `apps/web-overlay/src/app/category/[slug]/opengraph-image.tsx` | 76 |
 | `apps/web-overlay/src/app/category/[slug]/p/[n]/page.tsx` | 139 |
@@ -2868,7 +2868,7 @@
 | `apps/web-overlay/src/lib/search/omni-command-router.ts` | 162 |
 | `apps/web-overlay/src/lib/secure-random.ts` | 107 |
 | `apps/web-overlay/src/lib/selection.ts` | 70 |
-| `apps/web-overlay/src/lib/seo/category-match.ts` | 52 |
+| `apps/web-overlay/src/lib/seo/category-match.ts` | 105 |
 | `apps/web-overlay/src/lib/seo/category-pagination.ts` | 67 |
 | `apps/web-overlay/src/lib/seo/category-totals.ts` | 79 |
 | `apps/web-overlay/src/lib/seo/category-url.ts` | 84 |
@@ -3162,7 +3162,7 @@
 | `apps/web-overlay/test/category-count-unification.test.ts` | 157 |
 | `apps/web-overlay/test/category-density-menu-guard.test.ts` | 94 |
 | `apps/web-overlay/test/category-hero.test.ts` | 136 |
-| `apps/web-overlay/test/category-hub.test.ts` | 199 |
+| `apps/web-overlay/test/category-hub.test.ts` | 268 |
 | `apps/web-overlay/test/category-pagination.test.ts` | 97 |
 | `apps/web-overlay/test/category-pipeline.test.ts` | 185 |
 | `apps/web-overlay/test/category-registry-snapshot.test.ts` | 46 |

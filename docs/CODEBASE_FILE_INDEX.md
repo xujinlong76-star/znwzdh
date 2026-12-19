@@ -99,7 +99,7 @@
 | `.github/workflows/ci.yml` | 1511 |
 | `.github/workflows/codeql.yml` | 61 |
 | `.github/workflows/deploy-plan.yml` | 64 |
-| `.github/workflows/deploy.yml` | 410 |
+| `.github/workflows/deploy.yml` | 417 |
 | `.github/workflows/diy-layout-e2e.yml` | 141 |
 | `.github/workflows/health-probe.yml` | 85 |
 | `.github/workflows/indexnow.yml` | 138 |

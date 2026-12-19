@@ -10,8 +10,12 @@
  *   5. 队列条目缺理由 → 红；
  *   6. 真实仓库数据 → 绿（这条同时是 CI 里的常驻执法：有人往种子数据加
  *      无图标站，test 作业即红，不依赖 ci.yml 专用作业是否已接线）。
+ *   7. 同内容图标棘轮（2026-12-19 深测 N1：202 个文件同为 octocat 占位图
+ *      过了「文件存在」检查）：未登记同内容组 → 红；已登记组再添副本 → 红；
+ *      登记与实况一致 → 绿；登记陈旧（已换真图标未收紧基线）→ 红。
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -38,7 +42,7 @@ function run(root?: string) {
 type Site = { id: string; title: string; href: string; icon?: string };
 
 /** 在夹具根下铺最小仓库结构：navigation + seed-data + 基线 + public 图标目录 */
-function fixture(name: string, opts: { navSites: Site[]; seedSites?: { url: string; title: string; icon?: string }[]; baseline: object; publicFiles?: string[] }) {
+function fixture(name: string, opts: { navSites: Site[]; seedSites?: { url: string; title: string; icon?: string }[]; baseline: object; publicFiles?: (string | [string, string])[] }) {
   const root = join(dir, name);
   const navDir = join(root, "apps/web-overlay/src/navsphere/content");
   const apiDir = join(root, "apps/api/src");
@@ -53,8 +57,9 @@ function fixture(name: string, opts: { navSites: Site[]; seedSites?: { url: stri
   writeFileSync(join(apiDir, "seed-data.json"), JSON.stringify({ categories: [], sites: opts.seedSites ?? [], collections: [] }), "utf8");
   writeFileSync(join(scriptsDir, "icon-coverage-baseline.json"), JSON.stringify(opts.baseline), "utf8");
   for (const f of opts.publicFiles ?? []) {
-    mkdirSync(dirname(join(publicDir, f)), { recursive: true });
-    writeFileSync(join(publicDir, f), "x", "utf8");
+    const [name, content] = Array.isArray(f) ? f : [f, "x"];
+    mkdirSync(dirname(join(publicDir, name)), { recursive: true });
+    writeFileSync(join(publicDir, name), content, "utf8");
   }
   return root;
 }
@@ -144,5 +149,77 @@ describe("check-icon-coverage 坏夹具自测", () => {
     const r = run(root);
     expect(r.status).toBe(1);
     expect(r.out).toContain("未登记的无图标站");
+  });
+
+  const PLACEHOLDER = "octocat-placeholder-bytes";
+  const placeholderSha = createHash("sha256").update(PLACEHOLDER).digest("hex");
+
+  it("未登记的同内容图标组 → 红（回放 202 个 octocat 占位图旧错）", () => {
+    const root = fixture("dup-unregistered", {
+      navSites: [GOOD],
+      baseline: { maxMissing: 0, pendingQueue: [] },
+      publicFiles: [
+        ["brand-icons/a.png", PLACEHOLDER],
+        ["brand-icons/b.png", PLACEHOLDER],
+      ],
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("未登记的同内容图标组");
+  });
+
+  it("已登记组再添同内容副本 → 红（新增占位图不许借存量额度）", () => {
+    const root = fixture("dup-new-copy", {
+      navSites: [GOOD],
+      baseline: {
+        maxMissing: 0,
+        pendingQueue: [],
+        duplicateIcons: { maxDuplicateFiles: 2, groups: [{ sha256: placeholderSha, files: ["a.png", "b.png"] }] },
+      },
+      publicFiles: [
+        ["brand-icons/a.png", PLACEHOLDER],
+        ["brand-icons/b.png", PLACEHOLDER],
+        ["brand-icons/c.png", PLACEHOLDER],
+      ],
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("未登记的新增同内容图标");
+    expect(r.out).toContain("同内容图标回升");
+  });
+
+  it("同内容登记与实况一致 → 绿", () => {
+    const root = fixture("dup-registered", {
+      navSites: [GOOD],
+      baseline: {
+        maxMissing: 0,
+        pendingQueue: [],
+        duplicateIcons: { maxDuplicateFiles: 2, groups: [{ sha256: placeholderSha, files: ["a.png", "b.png"] }] },
+      },
+      publicFiles: [
+        ["brand-icons/a.png", PLACEHOLDER],
+        ["brand-icons/b.png", PLACEHOLDER],
+        ["brand-icons/unique.png", "unique-bytes"],
+      ],
+    });
+    expect(run(root).status).toBe(0);
+  });
+
+  it("同内容登记陈旧（已换真图标未收紧基线）→ 红", () => {
+    const root = fixture("dup-stale", {
+      navSites: [GOOD],
+      baseline: {
+        maxMissing: 0,
+        pendingQueue: [],
+        duplicateIcons: { maxDuplicateFiles: 2, groups: [{ sha256: placeholderSha, files: ["a.png", "b.png"] }] },
+      },
+      publicFiles: [
+        ["brand-icons/a.png", "real-icon-a"],
+        ["brand-icons/b.png", PLACEHOLDER],
+      ],
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("同内容登记陈旧");
   });
 });

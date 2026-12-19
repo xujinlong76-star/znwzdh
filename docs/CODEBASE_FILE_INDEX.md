@@ -3,14 +3,14 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T08:34:15.340Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T11:19:24.994Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
 
 | 区域 | 已跟踪文件 | 逐条列出 | 二进制资源（仅计数） |
 | :--- | ---: | ---: | ---: |
-| `根级文件` | 39 | 38 | 1 |
+| `根级文件` | 42 | 41 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 255 | 247 | 7 |
+| `docs` | 256 | 248 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12028** | **5360** | **6667** |
+| **合计** | **12032** | **5364** | **6667** |
 
 ## `根级文件`
 
@@ -65,14 +65,17 @@
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 119 |
+| `patch-child-process.mjs` | 11 |
 | `playwright.config.ts` | 326 |
 | `playwright.vm.config.ts` | 8 |
 | `pnpm-lock.yaml` | 11008 |
 | `pnpm-workspace.yaml` | 155 |
 | `quarantine.json` | 4 |
+| `run-wiki-guard.mjs` | 31 |
 | `tsconfig.base.json` | 64 |
 | `turbo.json` | 1 |
 | `vitest.config.ts` | 175 |
+| `vitest.wiki-guard.config.ts` | 10 |
 | `wiki.md` | 184 |
 
 ## `.devcontainer`
@@ -2608,7 +2611,7 @@
 | `apps/web-overlay/src/lib/dead-link.ts` | 112 |
 | `apps/web-overlay/src/lib/degrade.ts` | 113 |
 | `apps/web-overlay/src/lib/density-bootstrap.ts` | 58 |
-| `apps/web-overlay/src/lib/detail-gate.ts` | 488 |
+| `apps/web-overlay/src/lib/detail-gate.ts` | 501 |
 | `apps/web-overlay/src/lib/display-mode/migrate.ts` | 284 |
 | `apps/web-overlay/src/lib/display-mode/resolver.ts` | 148 |
 | `apps/web-overlay/src/lib/display-mode/types.ts` | 108 |
@@ -3227,7 +3230,7 @@
 | `apps/web-overlay/test/design-system.test.ts` | 153 |
 | `apps/web-overlay/test/desktop-deep-g-guard.test.ts` | 85 |
 | `apps/web-overlay/test/destructive-text-usage.test.ts` | 65 |
-| `apps/web-overlay/test/detail-gate.test.ts` | 319 |
+| `apps/web-overlay/test/detail-gate.test.ts` | 334 |
 | `apps/web-overlay/test/display-caliber.test.ts` | 89 |
 | `apps/web-overlay/test/displayed-counts-truth.test.ts` | 137 |
 | `apps/web-overlay/test/diy-drag.test.ts` | 216 |
@@ -3485,7 +3488,7 @@
 | `apps/web-overlay/test/normalize-tags.test.ts` | 111 |
 | `apps/web-overlay/test/not-found.test.ts` | 152 |
 | `apps/web-overlay/test/notification-badge.test.ts` | 20 |
-| `apps/web-overlay/test/notifications.test.ts` | 43 |
+| `apps/web-overlay/test/notifications.test.ts` | 51 |
 | `apps/web-overlay/test/number-dial-badge.test.ts` | 220 |
 | `apps/web-overlay/test/number-dial.test.ts` | 315 |
 | `apps/web-overlay/test/offline-banner.test.ts` | 133 |
@@ -4409,6 +4412,7 @@
 | `docs/strategy/strategy-dev-round-9.md` | 33 |
 | `docs/strategy/wool-space-research-20261216.md` | 460 |
 | `docs/upgrade-roadmap.html` | 183 |
+| `docs/wiki-truth.test.ts` | 128 |
 | `docs/wiki/01-architecture.md` | 249 |
 | `docs/wiki/02-api.md` | 563 |
 | `docs/wiki/03-web.md` | 263 |
@@ -5183,8 +5187,8 @@
 | `scripts/check-hooks-fresh.mjs` | 80 |
 | `scripts/check-hooks-fresh.test.ts` | 273 |
 | `scripts/check-hub-id.mjs` | 125 |
-| `scripts/check-icon-coverage.mjs` | 192 |
-| `scripts/check-icon-coverage.test.ts` | 148 |
+| `scripts/check-icon-coverage.mjs` | 282 |
+| `scripts/check-icon-coverage.test.ts` | 225 |
 | `scripts/check-import-boundaries.mjs` | 237 |
 | `scripts/check-import-boundaries.test.ts` | 114 |
 | `scripts/check-isr-routes.mjs` | 960 |
@@ -5338,7 +5342,7 @@
 | `scripts/health-probe.mjs` | 124 |
 | `scripts/html-budget.mjs` | 318 |
 | `scripts/html-budget.test.ts` | 115 |
-| `scripts/icon-coverage-baseline.json` | 1078 |
+| `scripts/icon-coverage-baseline.json` | 4902 |
 | `scripts/import-privacy-parity.test.ts` | 105 |
 | `scripts/indexnow-submit.mjs` | 67 |
 | `scripts/indexnow.mjs` | 194 |

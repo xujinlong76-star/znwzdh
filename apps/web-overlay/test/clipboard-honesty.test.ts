@@ -15,7 +15,10 @@
  *   2. 全仓不允许再出现「没人接住的 clipboard 写入」；
  *   3. 各个复制入口只有在 `result.ok` 时才显示成功；
  *   4. 只有白名单里的文件可以直接碰 `navigator.clipboard`（见文末
- *      RAW_CLIPBOARD_ALLOWLIST），其余一律走 `copyText`。
+ *      RAW_CLIPBOARD_ALLOWLIST），其余一律走 `copyText`；
+ *   5. `copyText` 的返回值不许丢弃：它的失败是 `{ ok: false }` 返回值、
+ *      不是 reject，裸调 `copyText(x)` 后无条件报「已复制」同样是凭空报喜
+ *      （2026-12-18 实测三处：星图弹窗、推测终端、离线归档阅读器）。
  *
  * 第 4 条是补上的：第 2 条只要求「有人接住」，于是下面几种写法都能溜过去，
  * 而它们在失败时对用户**毫无表示**：
@@ -180,6 +183,88 @@ describe("全仓：clipboard 写入不许无人接住", () => {
 
   it("没有 `void navigator.clipboard.writeText(...)` 这类写法", () => {
     expect(unawaitedClipboardWrites()).toEqual([]);
+  });
+});
+
+/**
+ * 找出「丢弃 copyText 返回值」的裸调：同行（最后一个 `=>` 之后）既没有
+ * await / return / 赋值，后三行窗口里也没有 `.then(`。
+ *
+ * `void copyText(...)` 与 `() => copyText(...)` 故意判 offender：前者是
+ * 显式丢弃，后者在 onClick 场景同样把结果丢掉；合法 helper 请写
+ * `return copyText(...)` 明示结果交给调用方处理。
+ * 残留小洞：`const p = copyText(...)` 后不处理 p 扫不出来，可接受——
+ * 至少结果被接住，代码审查时看得见。
+ */
+function discardedCopyTextResults(): { offenders: string[]; totalCalls: number; filesWithCalls: number } {
+  const offenders: string[] = [];
+  let totalCalls = 0;
+  let filesWithCalls = 0;
+  for (const rel of listSources(join(ROOT, "src"))) {
+    if (rel.endsWith("lib/clipboard.ts")) continue; // 封装层本身
+    const lines = stripComments(overlaySource(rel)).split(/\r?\n/);
+    let fileCalls = 0;
+    lines.forEach((line, i) => {
+      for (const match of line.matchAll(/\bcopyText\s*\(/g)) {
+        if (/^\s*import\b/.test(line)) continue;
+        fileCalls += 1;
+        totalCalls += 1;
+        const before = line.slice(0, match.index).split("=>").pop() ?? "";
+        if (/\b(await|return)\b/.test(before)) continue;
+        if (/(?<![=!<>+\-*/%&|^])=(?![=>])/.test(before)) continue;
+        const window = [line.slice(match.index), ...lines.slice(i + 1, i + 3)].join(" ");
+        if (/\.then\(/.test(window)) continue;
+        offenders.push(`${rel}:${i + 1} :: ${line.trim()}`);
+      }
+    });
+    if (fileCalls > 0) filesWithCalls += 1;
+  }
+  return { offenders, totalCalls, filesWithCalls };
+}
+
+describe("全仓：copyText 的返回值不许丢弃（失败是返回值，不是 reject）", () => {
+  it("扫描确实看到了大量 copyText 调用（否则空数组会假装通过）", () => {
+    const { totalCalls, filesWithCalls } = discardedCopyTextResults();
+    // 2026-12-18 实测：65 处调用、49 个文件（不含封装层）
+    expect(totalCalls).toBeGreaterThan(50);
+    expect(filesWithCalls).toBeGreaterThan(40);
+  });
+
+  it("没有裸调 copyText 后无条件报喜的写法", () => {
+    const { offenders } = discardedCopyTextResults();
+    expect(
+      offenders,
+      "这些地方丢弃了 copyText 的 { ok } 结果，失败时会静默假成功，请 await 并处理 !result.ok：\n" +
+        offenders.join("\n"),
+    ).toEqual([]);
+  });
+
+  it("星图弹窗 / 离线归档阅读器：先判失败、再报喜（顺序不可反）", () => {
+    const cases = [
+      { file: "src/components/graph/knowledge-star-map-modal.tsx", success: "已复制雷同对名称与 URL" },
+      { file: "src/components/reader/site-archive-reader-modal.tsx", success: "已复制纯文本 Markdown 内容" },
+    ];
+    for (const { file, success } of cases) {
+      const code = stripComments(overlaySource(file));
+      const guardAt = code.indexOf("const result = await copyText(");
+      const successAt = code.indexOf(success);
+      expect(guardAt, file).toBeGreaterThan(-1);
+      expect(successAt, file).toBeGreaterThan(guardAt);
+      expect(code.slice(guardAt, successAt), file).toContain("if (!result.ok)");
+      expect(code, file).toContain("copyFailureToast(result)");
+    }
+  });
+
+  it("推测终端：失败把原因显示出来，且不显示 ✓", () => {
+    const file = "src/components/modular/modules/speculative-terminal-widget.tsx";
+    const code = stripComments(overlaySource(file));
+    expect(code).toContain("const result = await copyText(output)");
+    expect(code).toContain("setCopyError(result.reason)");
+    const failure = code.indexOf("setCopyError(result.reason)");
+    expect(code.slice(Math.max(0, failure - 200), failure)).toContain("setCopied(false)");
+    const src = overlaySource(file);
+    expect(src).toContain("复制失败");
+    expect(src).toContain('role="status"');
   });
 });
 

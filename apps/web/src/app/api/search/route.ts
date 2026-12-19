@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { hubBaseUrl } from '@/lib/hub-base-url'
-import { sanitizeForwardedFor, upstreamTimeoutMs } from '@/lib/hub-proxy';
+import { forwardCorrelationHeaders, pickResponseHeaders, sanitizeForwardedFor, upstreamTimeoutMs } from '@/lib/hub-proxy';
 import { buildPinnedHubUrl, guardedFetch, hubGuardOptions, SsrfBlockedError } from '@/lib/ssrf-guard';
 import { searchResponseCache } from '@/lib/search-response-cache';
 
@@ -39,6 +39,8 @@ export async function GET(request: Request) {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const xff = sanitizeForwardedFor(request.headers.get('x-forwarded-for'));
   if (xff) headers['x-forwarded-for'] = xff;
+  // 请求关联头转发：中枢日志与响应 x-request-id 才能与客户端 trace 对账
+  forwardCorrelationHeaders(request.headers, headers);
 
   try {
     // SSRF 2026-11-25：查询串（用户可控）只进 URL 的 search 部分，host 钉死到
@@ -57,12 +59,18 @@ export async function GET(request: Request) {
         cache: 'no-store',
       },
     );
+    // 退避/关联头透传（此前错误与成功响应都只回 body，429 的 retry-after
+    // 与 x-request-id 在搜索入口被丢）；缓存策略维持本层口径，不透传中枢的
+    const resHeaders = { ...pickResponseHeaders(res.headers), 'cache-control': 'no-store' };
     if (!res.ok) {
-      return NextResponse.json({ error: 'Search failed', status: res.status }, { status: res.status });
+      return NextResponse.json(
+        { error: 'Search failed', status: res.status },
+        { status: res.status, headers: resHeaders },
+      );
     }
     const data = await res.json();
     searchResponseCache.set(queryString, data);
-    return NextResponse.json(data);
+    return NextResponse.json(data, { headers: resHeaders });
   } catch (error) {
     // SSRF 2026-11-25：重定向逃离钉死的 host，403 明说，不写成 502 上游故障。
     if (error instanceof SsrfBlockedError) {

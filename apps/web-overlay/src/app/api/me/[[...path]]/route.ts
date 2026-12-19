@@ -11,6 +11,8 @@ import {
   MAX_UPSTREAM_RESPONSE_BYTES,
   UpstreamBodyTooLargeError,
   decodeBody,
+  forwardCorrelationHeaders,
+  pickResponseHeaders,
   readBodyLimited,
 } from '@/lib/hub-proxy'
 
@@ -228,6 +230,8 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
   // 协商缓存（T18）：把浏览器的 If-None-Match 透传给中枢，304 才有发生的可能
   const ifNoneMatch = request.headers.get('if-none-match')
   if (ifNoneMatch) headers['if-none-match'] = ifNoneMatch
+  // 请求关联头转发：中枢日志与响应 x-request-id 才能与客户端 trace 对账
+  forwardCorrelationHeaders(request.headers, headers)
   if (rawBody !== undefined) headers['content-type'] = 'application/json'
 
   const secret = hubIdentitySecret()
@@ -401,17 +405,25 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
       }
       throw error
     }
+    // 退避/关联头与主转发同口径透传（pickResponseHeaders），缓存策略仍由本层定
+    const listHeaders = {
+      ...pickResponseHeaders(upstreamList.headers),
+      'cache-control': 'no-store',
+    }
     if (!upstreamList.ok) {
       return new NextResponse(listText || '{}', {
         status: upstreamList.status,
-        headers: { 'content-type': upstreamList.headers.get('content-type') ?? 'application/json', 'cache-control': 'no-store' },
+        headers: {
+          ...listHeaders,
+          'content-type': upstreamList.headers.get('content-type') ?? 'application/json',
+        },
       })
     }
     let body: Record<string, unknown> = {}
     try { body = JSON.parse(listText) as Record<string, unknown> } catch { body = {} }
     return NextResponse.json(
       { ...body, currentSidHash: sessionSid ? await hashSid(sessionSid) : null },
-      { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } },
+      { headers: { ...listHeaders, 'content-type': 'application/json' } },
     )
   }
 
@@ -441,14 +453,12 @@ async function forward(request: NextRequest, ctx: Ctx): Promise<Response> {
     // private, no-cache 取代一刀切的 no-store——浏览器可存但每次再验证，
     // 304 时省掉整份概览聚合与传输。未声明 etag 的响应维持 no-store 安全默认。
     const upstreamEtag = upstream.headers.get('etag')
+    // 退避/关联/下载头走统一白名单透传（此前手工只抄 etag/content-disposition，
+    // 429 的 retry-after 与 x-request-id 在 /api/me 入口被丢）；缓存策略仍由本层定
     const responseHeaders: Record<string, string> = {
+      ...pickResponseHeaders(upstream.headers),
       'content-type': contentType,
       'cache-control': upstreamEtag ? 'private, no-cache' : 'no-store',
-    }
-    if (upstreamEtag) responseHeaders['etag'] = upstreamEtag
-    const contentDisposition = upstream.headers.get('content-disposition')
-    if (contentDisposition) {
-      responseHeaders['content-disposition'] = contentDisposition
     }
     // 304 不能带 body：原样回传状态与 etag，浏览器用自己的缓存副本
     if (upstream.status === 304) {

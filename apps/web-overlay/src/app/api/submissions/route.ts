@@ -5,7 +5,7 @@ import { requireAdmin } from '@/lib/admin-guard'
 import { readServerSession } from '@/lib/auth-server-session'
 import { canonicalUserId } from '@/lib/me-identity'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
-import { sanitizeForwardedFor } from '@/lib/hub-proxy'
+import { forwardCorrelationHeaders, pickResponseHeaders, sanitizeForwardedFor } from '@/lib/hub-proxy'
 import { guardedFetch, hubGuardOptions } from '@/lib/ssrf-guard'
 import {
     SubmissionData,
@@ -76,6 +76,8 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
     if (xff) {
         headers['x-forwarded-for'] = xff
     }
+    // 请求关联头转发：中枢日志与响应 x-request-id 才能与客户端 trace 对账
+    forwardCorrelationHeaders(request.headers, headers)
     const session = await readServerSession()
     const sessionIdentity = canonicalUserId(session?.user)
     // 会话优先：已登录用户即使带 anon 头也按会话身份归属，避免改 anonId 读写他人。
@@ -102,20 +104,22 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
         }),
     })
     const body = ((await readJsonLimited(res).catch(() => { /* 上游非 JSON 响应按空 body 处理，状态码仍决定分支 */ return null })) ?? {}) as { message?: string; siteId?: string }
+    // 退避/关联头透传：投稿限流 429 的 retry-after 此前被本层重组响应丢弃
+    const resHeaders = { ...pickResponseHeaders(res.headers), 'cache-control': 'no-store' }
     if (res.status === 409) {
-        return NextResponse.json({ success: false, message: '该网址已存在' }, { status: 409 })
+        return NextResponse.json({ success: false, message: '该网址已存在' }, { status: 409, headers: resHeaders })
     }
     if (!res.ok) {
         return NextResponse.json(
             { success: false, message: body.message || '提交失败，请稍后重试' },
-            { status: res.status }
+            { status: res.status, headers: resHeaders }
         )
     }
     return NextResponse.json({
         success: true,
         message: '投稿已提交，等待审核',
         siteId: body.siteId,
-    })
+    }, { headers: resHeaders })
 }
 
 /** 投稿状态白名单（SSRF 2026-11-25）：status 进中枢查询串前先过白名单，未列入的值不进 URL。 */
@@ -144,7 +148,10 @@ async function getSubmissionsFromHub(status: string): Promise<NextResponse> {
             cache: 'no-store',
         })
         if (!res.ok) {
-            return NextResponse.json({ success: false, message: '获取投稿列表失败' }, { status: res.status })
+            return NextResponse.json(
+                { success: false, message: '获取投稿列表失败' },
+                { status: res.status, headers: { ...pickResponseHeaders(res.headers), 'cache-control': 'no-store' } },
+            )
         }
         const body = await res.json().catch(() => ({ ok: false }))
         if (!body.ok || !Array.isArray(body.submissions)) {

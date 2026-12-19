@@ -141,11 +141,13 @@ describe("知乎刷新层（官方接口 + fail-closed）", () => {
 });
 
 describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
-  it("HOTLIST_TRUSTED_HOSTS 恰为六个 covered 源 + 两短剧源的精确主机名", () => {
+  it("HOTLIST_TRUSTED_HOSTS 恰为七个 covered 源 + 两短剧源的精确主机名", () => {
     // 2026-12-10 R7 改写：短剧三任务与热榜共用同一取数入口，其主机
     // www.soduanju.com / www.zongyimi.com 已裁决纳入（修复前被拦致
     // 快照恒空）；断言仍钉死精确集合、无后缀放宽，详见
     // drama-trusted-hosts.test.ts。
+    // 2026-12-18 #893 新增虎嗅动态源（covered），endpoint 主机
+    // moment-api.huxiu.com 自动并入白名单，本处同步补入。
     expect([...HOTLIST_TRUSTED_HOSTS].sort()).toEqual(
       [
         "weibo.com",
@@ -156,6 +158,7 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
         "developer.zhihu.com",
         "www.soduanju.com",
         "www.zongyimi.com",
+        "moment-api.huxiu.com",
       ].sort(),
     );
   });

@@ -238,6 +238,31 @@ function cleanZhihuUrl(v: unknown): string {
   }
 }
 
+/* -------------------------------- 虎嗅 --------------------------------- */
+
+function parseHuxiu(json: unknown): HotlistItem[] {
+  const data = asRecord(asRecord(json).data);
+  const datalist = asArray(asRecord(data.moment_list).datalist);
+  return finish(
+    datalist.map((raw) => {
+      const r = asRecord(raw);
+      // 动态流条目无独立标题字段，正文 content 以 <br> 分隔，首段即标题
+      const content = cleanTitle(r.content);
+      const title = content.split("<br>")[0]?.trim() ?? "";
+      // object_id 为数字型动态 id，转字符串拼详情页链接
+      const objectId =
+        typeof r.object_id === "number" ? String(r.object_id) : cleanTitle(r.object_id);
+      return {
+        title,
+        url: objectId ? `https://www.huxiu.com/moment/${objectId}.html` : "",
+        // 动态流无数值热度字段，agree_num 为点赞数（多数条目为 0），如实取数不编造
+        hotValue: toHotValue(asRecord(r.count_info).agree_num),
+        hotLabel: null,
+      };
+    }),
+  );
+}
+
 /* ------------------------------ 源注册表 -------------------------------- */
 
 export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
@@ -321,6 +346,17 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     covered: false,
     uncoveredReason:
       "快手无官方公开热榜接口、无免登录取数路径：官网为前端渲染、GraphQL 需会话凭据，2026-11-11 实测连接失败；2026-11-12 复核仍无官方开放接口，只有付费第三方聚合（SandBase / TikHub / Scavio，按调用约 $0.001–0.002/次、需另购 key），未接入——暂未覆盖，等官方开放接口再补",
+  },
+  {
+    id: "huxiu",
+    name: "虎嗅动态",
+    homeUrl: "https://www.huxiu.com/moment/",
+    basis:
+      "虎嗅动态流公开接口 moment-api.huxiu.com/web-v3/moment/feed（动态流即其热榜形态），2026-12-17 实测 200、20 条；动态流无独立标题与数值热度字段，标题取正文 content 首段、url 由 object_id 拼详情页、hotValue 取 count_info.agree_num（点赞数，多数条目为 0，如实留 null 不编造）",
+    covered: true,
+    endpoint: "https://moment-api.huxiu.com/web-v3/moment/feed?platform=www",
+    headers: { "User-Agent": BROWSER_UA },
+    parse: parseHuxiu,
   },
 ];
 

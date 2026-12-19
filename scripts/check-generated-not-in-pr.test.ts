@@ -23,13 +23,18 @@ const SCRIPT = join(REPO_ROOT, "scripts/check-generated-not-in-pr.mjs");
 
 let dir: string;
 
-function runScript(env: Record<string, string>) {
+function runScript(env: Record<string, string | undefined>) {
+  // 值 undefined = 从子进程环境里删掉该键（不能只 delete 副本：
+  // 合并 process.env 会把 CI 注入的 GITHUB_EVENT_PATH 等加回来，
+  // 「非 PR 上下文」用例在 PR CI 里就测成了真实 PR diff）。
+  const merged: Record<string, string | undefined> = { ...process.env, ...env };
+  for (const k of Object.keys(env)) if (env[k] === undefined) delete merged[k];
   try {
     const out = execFileSync(process.execPath, [SCRIPT], {
       cwd: REPO_ROOT,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, ...env },
+      env: merged,
     });
     return { status: 0, out: String(out) };
   } catch (error) {
@@ -52,11 +57,11 @@ afterAll(() => {
 
 describe("check-generated-not-in-pr：上下文与跳过", () => {
   it("非 PR 上下文（无 NAVHUB_PR_FILES、无 GITHUB_EVENT_PATH）→ 跳过 exit 0", () => {
-    const env: Record<string, string> = { ...process.env as Record<string, string> };
-    delete (env as Record<string, string | undefined>).NAVHUB_PR_FILES;
-    delete (env as Record<string, string | undefined>).NAVHUB_PR_FILES_FILE;
-    delete (env as Record<string, string | undefined>).GITHUB_EVENT_PATH;
-    const r = runScript(env);
+    const r = runScript({
+      NAVHUB_PR_FILES: undefined,
+      NAVHUB_PR_FILES_FILE: undefined,
+      GITHUB_EVENT_PATH: undefined,
+    });
     expect(r.status).toBe(0);
     expect(r.out).toContain("跳过");
   });
@@ -64,10 +69,11 @@ describe("check-generated-not-in-pr：上下文与跳过", () => {
   it("GITHUB_EVENT_PATH 是 push 事件（无 pull_request）→ 跳过 exit 0", () => {
     const eventFile = join(dir, "push-event.json");
     writeFileSync(eventFile, JSON.stringify({ ref: "refs/heads/main" }), "utf8");
-    const env: Record<string, string> = { ...process.env as Record<string, string>, GITHUB_EVENT_PATH: eventFile };
-    delete (env as Record<string, string | undefined>).NAVHUB_PR_FILES;
-    delete (env as Record<string, string | undefined>).NAVHUB_PR_FILES_FILE;
-    const r = runScript(env);
+    const r = runScript({
+      NAVHUB_PR_FILES: undefined,
+      NAVHUB_PR_FILES_FILE: undefined,
+      GITHUB_EVENT_PATH: eventFile,
+    });
     expect(r.status).toBe(0);
     expect(r.out).toContain("跳过");
   });

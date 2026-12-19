@@ -155,6 +155,18 @@ describe('分类页结构', () => {
     expect(sitemap).toMatch(/cacheLife\(\{[^}]*revalidate: 300/)
   })
 
+  it('分类未命中/未达标先新鲜重取再判 404：300s 分类表缓存不得把新分类判没', () => {
+    // 2026-12-19 E2E 分片3 flake 家族（#907/#991/#993 同红）：种子经中枢
+    // API 直写不触发 HUB_CACHE_TAG 失效，loadCategories(300) 快照里没有
+    // 新分类，页面 60s 内恒 404。未命中路径必须 loadCategories(0) 重取。
+    const src = overlayFile(BOARD)
+    expect(src).toContain('loadCategories(300)')
+    expect(src).toContain('loadCategories(0)')
+    expect(src).toMatch(/!category \|\| !qualifies/)
+    // 重取只在中枢可达（非 degraded）时做，抖动仍走原降级口径
+    expect(src).toMatch(/categories !== null && !degraded && \(!category \|\| !qualifies\)/)
+  })
+
   it('根页列子分类（不是站点）：面包屑带父级 + ItemList 指向 /category/{slug}', () => {
     const src = overlayFile(BOARD)
     expect(src).toContain('isRootPage')

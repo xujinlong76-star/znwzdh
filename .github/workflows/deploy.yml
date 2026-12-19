@@ -1,0 +1,410 @@
+# ==============================================================================
+# NavHub (58q8.com) 生产部署（CD，安全改造版 2026-12-18，William 点选启用）
+#
+# 与原版（live-sync-1204 5232af9ba/baf396508）的关键差异：
+#   1. 删除 push live-sync-1204 自动部署。push main 只出增量计划（plan job，
+#      不部署、不碰 secrets）；真部署仅 workflow_dispatch 且显式
+#      dry_run=false，默认 dry-run 只出计划。
+#   2. 真部署 job 挂 environment: production——审批（required reviewers）
+#      与仅 main 分支策略在 GitHub 设置侧配置，见 docs/CI-CD-PIPELINE.md
+#      「安全启用步骤」；job 内再硬校验 ref 必须是 main。
+#   3. 基底门禁：仓库变量 BASELINE_CONFIRMED != true 或 DEPLOY_BASE_SHA
+#      未设/与 base_sha 入参不一致时，真部署直接 fail，只允许 dry-run。
+#   4. 部署身份：低权用户 navhub-deploy（拒绝 root）、forced-command
+#      入口限定 deploy/rollback/scp 上传三形态、host key 由
+#      DEPLOY_HOST_KEY secret 预置 pin（禁 ssh-keyscan TOFU）。
+#   5. 增量门禁：部署前跑 deploy-plan manifest（deletions 须显式确认、
+#      破坏性迁移守卫查 base..head 全 diff）+ 现网比对确认。
+#   6. 验收：/api/health 版本、58q8 首页完整页判据
+#      （体积 >500KB 且无降级横幅文案；180/1293 徽标不作降级判据）、
+#      核心路由、CSS chunk；失败自动回滚 + 建 Issue。
+# 构建仍在 GitHub-hosted runner 隔离完成，生产机不跑构建。
+# ==============================================================================
+name: Deploy Production (58q8.com)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'dry-run：只出增量计划不部署（真部署须显式改 false）'
+        required: true
+        default: true
+        type: boolean
+      base_sha:
+        description: '基底 SHA（现网已部署提交；真部署须与变量 DEPLOY_BASE_SHA 一致）'
+        required: false
+        type: string
+        default: ''
+      target:
+        description: '发布范围（auto 按 manifest 判断，或指定 both/web/api）'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - both
+          - web
+          - api
+      skip_tests:
+        description: '跳过构建前快速门禁（仅紧急热修；summary 会警告）'
+        required: true
+        default: false
+        type: boolean
+      allow_destructive_migration:
+        description: '显式放行破坏性迁移/既有迁移变更（须先备份）'
+        required: true
+        default: false
+        type: boolean
+      confirm_deletions:
+        description: '已逐条确认 manifest 中的 deletions'
+        required: true
+        default: false
+        type: boolean
+      confirm_live_compare:
+        description: '已按 manifest 与现网逐文件比对（保留他人生产改动）'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production-58q8
+  cancel-in-progress: false
+
+env:
+  NODE_OPTIONS: --max-old-space-size=4096
+
+jobs:
+  plan:
+    name: 增量计划与迁移守卫（不部署）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      target: ${{ steps.scope.outputs.target }}
+      base_sha: ${{ steps.scope.outputs.base_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - name: 判定 base/target 并生成 manifest
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_BASE: ${{ inputs.base_sha }}
+          INPUT_TARGET: ${{ inputs.target || 'auto' }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          VAR_BASE: ${{ vars.DEPLOY_BASE_SHA }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          base="$INPUT_BASE"
+          if [ -z "$base" ] && [ "$EVENT_NAME" = "push" ]; then base="$PUSH_BEFORE"; fi
+          if [ -z "$base" ]; then base="$VAR_BASE"; fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            base="$(git rev-parse HEAD~1)"
+            echo "::warning::未给 base_sha 且无 DEPLOY_BASE_SHA 变量，计划暂以 HEAD~1 为基底（真部署会被基底门禁阻断）"
+          fi
+          echo "base_sha=$base" >> "$GITHUB_OUTPUT"
+          node scripts/deploy-plan.mjs --base "$base" --head "$HEAD_SHA" --out deploy-manifest.json
+          target="$INPUT_TARGET"
+          if [ "$target" = "auto" ]; then
+            target=$(node -e "
+              const m = require('./deploy-manifest.json');
+              console.log(m.requires.web && m.requires.api ? 'both'
+                : m.requires.web ? 'web' : m.requires.api ? 'api' : 'both');
+            ")
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+          {
+            echo "## 增量部署计划（dry-run/计划，不部署）"
+            echo "- base: \`$base\` head: \`$HEAD_SHA\` target: $target"
+            node -e "
+              const m = require('./deploy-manifest.json');
+              console.log('- summary:', JSON.stringify(m.summary));
+              console.log('- requires:', JSON.stringify(m.requires));
+              for (const d of m.deletions) console.log('- DELETE manualConfirm:', d.path);
+            "
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 破坏性迁移守卫（base..head 全 diff）
+        env:
+          BASE_SHA: ${{ steps.scope.outputs.base_sha }}
+          HEAD_SHA: ${{ github.sha }}
+          ALLOW: ${{ inputs.allow_destructive_migration || false }}
+          REAL_DEPLOY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
+        run: |
+          set -euo pipefail
+          if [ "$ALLOW" = "true" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --allow
+          elif [ "$REAL_DEPLOY" = "true" ]; then
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
+          else
+            # 计划/dry-run 只报告不阻断：真部署时同一守卫会硬阻断。
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" \
+              || echo "::warning::计划检出破坏性迁移，真部署前须备份并显式 allow_destructive_migration" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 归档增量 manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: deploy-manifest-${{ github.sha }}
+          path: deploy-manifest.json
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    name: 云端构建与原子部署（手动 + 审批）
+    needs: plan
+    # 真部署唯一入口：手动触发且显式 dry_run=false。push 永不进此 job。
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: 基底与分支门禁（未定基底只允许 dry-run）
+        env:
+          BASELINE_CONFIRMED: ${{ vars.BASELINE_CONFIRMED }}
+          VAR_BASE: ${{ vars.DEPLOY_BASE_SHA }}
+          PLAN_BASE: ${{ needs.plan.outputs.base_sha }}
+          REF: ${{ github.ref }}
+          CONFIRM_DELETIONS: ${{ inputs.confirm_deletions }}
+          CONFIRM_LIVE: ${{ inputs.confirm_live_compare }}
+          SKIP_TESTS: ${{ inputs.skip_tests }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::真部署只允许 main 分支，当前 $REF"; exit 1
+          fi
+          if [ "$BASELINE_CONFIRMED" != "true" ]; then
+            echo "::error::基底未定（变量 BASELINE_CONFIRMED 未设为 true），真部署阻断；请先定基底，期间只跑 dry-run 计划。"; exit 1
+          fi
+          if [ -z "$VAR_BASE" ] || [ "$PLAN_BASE" != "$VAR_BASE" ]; then
+            echo "::error::base_sha（$PLAN_BASE）与已确认基底 DEPLOY_BASE_SHA（$VAR_BASE）不一致，阻断。"; exit 1
+          fi
+          if [ "$CONFIRM_LIVE" != "true" ]; then
+            echo "::error::未确认 manifest 与现网比对（confirm_live_compare），阻断。"; exit 1
+          fi
+          if [ "$SKIP_TESTS" = "true" ]; then
+            echo "::warning::skip_tests=true：本次跳过构建前快速门禁（仅紧急热修）" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "基底门禁通过：base=$VAR_BASE" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          dest: ~/setup-pnpm-${{ runner.name }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-
+
+      - name: manifest 复核（deletions 须显式确认）+ 现网版本比对
+        env:
+          BASE_SHA: ${{ needs.plan.outputs.base_sha }}
+          HEAD_SHA: ${{ github.sha }}
+          CONFIRM_DELETIONS: ${{ inputs.confirm_deletions }}
+        run: |
+          set -euo pipefail
+          node scripts/deploy-plan.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --out deploy-manifest.json
+          deletions=$(node -p "require('./deploy-manifest.json').summary.deletions")
+          if [ "$deletions" != "0" ] && [ "$CONFIRM_DELETIONS" != "true" ]; then
+            echo "::error::manifest 含 $deletions 条 deletions 未确认（confirm_deletions），阻断。"; exit 1
+          fi
+          # 现网比对（自动部分）：health 若暴露 build sha，须等于基底或目标，
+          # 否则说明现网与基底不一致（他人已部署/未入仓补丁），停下核对。
+          health=$(curl -fsS --max-time 10 "https://www.58q8.com/api/health" || true)
+          live_sha=$(printf '%s' "$health" | node -e "
+            let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
+              try{const j=JSON.parse(s);console.log(j.buildSha||j.sha||j.commit||'')}catch{console.log('')}
+            });")
+          if [ -n "$live_sha" ] && [ "$live_sha" != "$BASE_SHA" ] && [ "$live_sha" != "$HEAD_SHA" ]; then
+            echo "::error::现网 build sha=$live_sha 与基底/目标均不一致，阻断部署，先核对现网。"; exit 1
+          fi
+          echo "现网比对：health sha=${live_sha:-未暴露}（未暴露时以 confirm_live_compare 人工比对为准）" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 提取版本与 SHA 元数据
+        id: meta
+        run: |
+          ver=$(node -p "require('./package.json').version")
+          sha="${{ github.sha }}"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${sha:0:12}" >> "$GITHUB_OUTPUT"
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建前快速门禁（覆盖层同步 / 类型检查）
+        if: ${{ inputs.skip_tests != true }}
+        run: |
+          node scripts/vendor-web.mjs
+          node scripts/check-frontend-typecheck.mjs
+
+      - name: 隔离构建与特征指纹自检
+        run: |
+          node scripts/ci-build-release.mjs \
+            --target="${{ needs.plan.outputs.target }}" \
+            --out-dir=".release-dist" \
+            --skip-typecheck
+
+      - name: 检查部署密钥与配置 SSH（低权用户 + host key pin）
+        id: ssh_setup
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_HOST_KEY" ]; then
+            echo "::error::缺少 Environment 'production' Secrets（DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY / DEPLOY_HOST_KEY）。"
+            exit 1
+          fi
+          if [ "$DEPLOY_USER" = "root" ]; then
+            echo "::error::DEPLOY_USER 不得为 root，必须是低权部署用户 navhub-deploy。"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # host key 预置 pin：secret 内为完整 known_hosts 行，禁 keyscan TOFU。
+          printf '%s\n' "$DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: 上传产物并经 forced-command 入口原子部署
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          TARGET: ${{ needs.plan.outputs.target }}
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+          BUILD_SHA: ${{ steps.meta.outputs.sha }}
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          SSH_OPTS="-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts"
+          # scp -O 走旧协议，forced command 才能看到并白名单校验 scp -t 路径。
+          if [ "$TARGET" = "both" ] || [ "$TARGET" = "web" ]; then
+            scp -O $SSH_OPTS .release-dist/web-release.tar.gz "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/release-${SHORT_SHA}.tar.gz"
+          fi
+          if [ "$TARGET" = "both" ] || [ "$TARGET" = "api" ]; then
+            scp -O $SSH_OPTS .release-dist/api-main.mjs "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/api-main-${SHORT_SHA}.mjs"
+          fi
+          # 不再 scp 覆盖 ops 脚本：deploy-atomic.sh 在服务器上 root 所有，
+          # 部署密钥经入口只能触发 deploy/rollback，写不了特权脚本。
+          ssh $SSH_OPTS "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "deploy --target=${TARGET} --version=${APP_VERSION} --sha=${BUILD_SHA}"
+
+      - name: 生产验收（58q8 完整页判据 + 公网回读）
+        id: verify
+        env:
+          APP_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          sleep 4
+          ok=0
+          for i in $(seq 1 10); do
+            health=$(curl -fsS --max-time 8 "https://www.58q8.com/api/health" || true)
+            if echo "$health" | grep -q "\"version\":\"${APP_VERSION}\""; then
+              echo "✅ /api/health verified: $health"; ok=1; break
+            fi
+            sleep 3
+          done
+          if [ "$ok" != "1" ]; then
+            echo "❌ /api/health version check failed (expected $APP_VERSION): $health"; exit 1
+          fi
+
+          # 58q8 首页 200 + 完整页判据：体积 >500KB 且无降级横幅文案
+          # （180/1293 是完整页分类徽标，不作降级判据）。只开发 58q8。
+          check_home() {
+            url="$1"; min_bytes="$2"
+            body=$(mktemp)
+            code=$(curl -sS -o "$body" -w "%{http_code}" --max-time 20 "$url")
+            size=$(wc -c < "$body")
+            echo "GET $url -> HTTP $code, ${size}B"
+            if [ "$code" != "200" ] || [ "$size" -le "$min_bytes" ]; then
+              echo "❌ $url 未达完整页判据（code=$code size=$size min=$min_bytes）"; return 1
+            fi
+            if grep -qE '下方内容可能不完整|未取回最新数据|服务未启动或网络不可达' "$body"; then
+              echo "❌ $url 含降级横幅文案，判为降级页"; return 1
+            fi
+          }
+          check_home "https://www.58q8.com/" 500000
+
+          for path in "/marketplace" "/changelog" "/site/nav-13c7322f7903" "/api/similar?q=cp.baidu.com"; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "https://www.58q8.com${path}")
+            echo "GET https://www.58q8.com${path} -> HTTP $code"
+            if [ "$code" != "200" ]; then
+              echo "❌ Route check failed: $path returned $code"; exit 1
+            fi
+          done
+
+          apex_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://58q8.com/")
+          if [ "$apex_code" != "301" ] && [ "$apex_code" != "308" ]; then
+            echo "❌ Apex redirect check failed: https://58q8.com/ returned $apex_code"; exit 1
+          fi
+
+          for page in "/" "/marketplace"; do
+            html=$(curl -fsS --max-time 15 "https://www.58q8.com${page}")
+            chunks=$(echo "$html" | grep -oE '/_next/static/chunks/[^"'\'' ]+\.css' | sort -u || true)
+            for c in $chunks; do
+              ccode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://www.58q8.com${c}")
+              if [ "$ccode" != "200" ]; then
+                echo "❌ CSS chunk 404/error on ${page}: ${c} -> HTTP $ccode"; exit 1
+              fi
+            done
+          done
+
+          for p in "/" "/marketplace" "/changelog"; do
+            curl -sS -o /dev/null --max-time 15 "https://www.58q8.com${p}" || true
+          done
+          {
+            echo "## 部署验收通过"
+            echo "- version $APP_VERSION / sha ${{ steps.meta.outputs.sha }}"
+            echo "- 58q8 首页 200 + 完整页判据 + 核心路由 + CSS chunk 全过"
+            echo "- 部署后请把变量 DEPLOY_BASE_SHA 更新为本次 sha，作为下次基底"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 验收失败自动回滚
+        if: failure() && steps.ssh_setup.outcome == 'success'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f ~/.ssh/deploy_key ] && [ -n "$DEPLOY_HOST" ]; then
+            ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              "${DEPLOY_USER}@${DEPLOY_HOST}" "rollback" || true
+          fi
+          gh issue create \
+            --repo "${{ github.repository }}" \
+            --title "[CD 回滚告警] v${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.short_sha }}) 部署验收失败已自动回滚" \
+            --body "部署 Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true

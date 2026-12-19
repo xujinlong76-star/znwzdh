@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T04:49:50.095Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T05:06:46.889Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,10 +14,10 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 20 | 20 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 645 | 642 | 3 |
+| `apps/api` | 646 | 643 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9661 | 3099 | 6562 |
+| `apps/web-overlay` | 9665 | 3103 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 384 | 384 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12030** | **5362** | **6667** |
+| **合计** | **12035** | **5367** | **6667** |
 
 ## `根级文件`
 
@@ -231,7 +231,7 @@
 | `apps/api/src/routes/ai-config.ts` | 958 |
 | `apps/api/src/routes/ai-find.ts` | 230 |
 | `apps/api/src/routes/aliases.ts` | 33 |
-| `apps/api/src/routes/archive.ts` | 417 |
+| `apps/api/src/routes/archive.ts` | 441 |
 | `apps/api/src/routes/ask.ts` | 501 |
 | `apps/api/src/routes/assets.ts` | 465 |
 | `apps/api/src/routes/audit.ts` | 100 |
@@ -255,7 +255,7 @@
 | `apps/api/src/routes/errors.ts` | 93 |
 | `apps/api/src/routes/facets.ts` | 86 |
 | `apps/api/src/routes/favorites.ts` | 470 |
-| `apps/api/src/routes/graph.ts` | 343 |
+| `apps/api/src/routes/graph.ts` | 356 |
 | `apps/api/src/routes/health-audit.ts` | 577 |
 | `apps/api/src/routes/health.ts` | 140 |
 | `apps/api/src/routes/history.ts` | 125 |
@@ -372,6 +372,7 @@
 | `apps/api/test/api-version-alias.test.ts` | 99 |
 | `apps/api/test/api.test.ts` | 1926 |
 | `apps/api/test/archive-anon-guard.test.ts` | 89 |
+| `apps/api/test/archive-enrich-memoize.test.ts` | 63 |
 | `apps/api/test/archive-outbound-budget.test.ts` | 69 |
 | `apps/api/test/archive-row-cap.test.ts` | 70 |
 | `apps/api/test/array-caps.test.ts` | 144 |
@@ -504,7 +505,7 @@
 | `apps/api/test/fullscan-round35-jobs-fixes.test.ts` | 173 |
 | `apps/api/test/fullscan-round36-fixes.test.ts` | 186 |
 | `apps/api/test/fullscan-round37-health-dns.test.ts` | 96 |
-| `apps/api/test/graph-archive-api.test.ts` | 244 |
+| `apps/api/test/graph-archive-api.test.ts` | 320 |
 | `apps/api/test/hardening.test.ts` | 147 |
 | `apps/api/test/healing-proposals.test.ts` | 684 |
 | `apps/api/test/health-audit-api.test.ts` | 243 |
@@ -3086,6 +3087,7 @@
 | `apps/web-overlay/test/admin-auth-source-guard.test.ts` | 129 |
 | `apps/web-overlay/test/admin-brand-logo.test.ts` | 36 |
 | `apps/web-overlay/test/admin-category-impact.test.ts` | 188 |
+| `apps/web-overlay/test/admin-collection-back-link-touch.test.ts` | 52 |
 | `apps/web-overlay/test/admin-deep-1212.test.ts` | 84 |
 | `apps/web-overlay/test/admin-failure-visible.test.ts` | 45 |
 | `apps/web-overlay/test/admin-guard.test.ts` | 335 |
@@ -3356,6 +3358,7 @@
 | `apps/web-overlay/test/home-flight-shard.test.ts` | 208 |
 | `apps/web-overlay/test/home-payload.test.ts` | 78 |
 | `apps/web-overlay/test/home-quick-dock-default-tab.test.ts` | 183 |
+| `apps/web-overlay/test/home-return-link-touch.test.ts` | 56 |
 | `apps/web-overlay/test/home-seo-map-shape.test.ts` | 184 |
 | `apps/web-overlay/test/home-small-windows.test.ts` | 119 |
 | `apps/web-overlay/test/home-subcategory-collapse.test.ts` | 33 |
@@ -3392,6 +3395,7 @@
 | `apps/web-overlay/test/hub-session-fail-closed.test.ts` | 333 |
 | `apps/web-overlay/test/hub-timeout.test.ts` | 86 |
 | `apps/web-overlay/test/identity-ready.test.ts` | 101 |
+| `apps/web-overlay/test/image-square-corners.test.ts` | 133 |
 | `apps/web-overlay/test/import-dedup-report.test.ts` | 450 |
 | `apps/web-overlay/test/import-health-probe.test.ts` | 186 |
 | `apps/web-overlay/test/import-persist-failure.test.ts` | 251 |
@@ -3427,6 +3431,7 @@
 | `apps/web-overlay/test/marketplace-catalog.test.ts` | 59 |
 | `apps/web-overlay/test/marketplace-filters.test.ts` | 76 |
 | `apps/web-overlay/test/marketplace-installed-kind-icon.test.ts` | 70 |
+| `apps/web-overlay/test/marketplace-return-link-touch.test.ts` | 64 |
 | `apps/web-overlay/test/marketplace-visual.test.ts` | 117 |
 | `apps/web-overlay/test/me-account.test.ts` | 136 |
 | `apps/web-overlay/test/me-csrf.test.ts` | 279 |
@@ -3453,7 +3458,7 @@
 | `apps/web-overlay/test/mobile-a11y-1216.test.ts` | 88 |
 | `apps/web-overlay/test/mobile-fix-1212.test.ts` | 217 |
 | `apps/web-overlay/test/mobile-nav.test.ts` | 146 |
-| `apps/web-overlay/test/mobile-touch-targets.test.ts` | 487 |
+| `apps/web-overlay/test/mobile-touch-targets.test.ts` | 492 |
 | `apps/web-overlay/test/mock-hygiene.test.ts` | 133 |
 | `apps/web-overlay/test/modular-canvas-cls.test.ts` | 35 |
 | `apps/web-overlay/test/modular-grid-drag-golden.test.ts` | 89 |
@@ -5173,8 +5178,8 @@
 | `scripts/check-file-line-ratchet.test.mjs` | 179 |
 | `scripts/check-first-screen-baseline.mjs` | 154 |
 | `scripts/check-frontend-typecheck.mjs` | 97 |
-| `scripts/check-gates-registry.mjs` | 135 |
-| `scripts/check-gates-registry.test.ts` | 204 |
+| `scripts/check-gates-registry.mjs` | 144 |
+| `scripts/check-gates-registry.test.ts` | 268 |
 | `scripts/check-generated-all.mjs` | 242 |
 | `scripts/check-generated-all.test.ts` | 100 |
 | `scripts/check-generated-consistency.mjs` | 462 |
@@ -5318,10 +5323,10 @@
 | `scripts/flaky-summary.mjs` | 111 |
 | `scripts/flaky-summary.test.ts` | 97 |
 | `scripts/gates.json` | 432 |
-| `scripts/gen-docs-index.mjs` | 506 |
-| `scripts/gen-docs-index.test.ts` | 81 |
-| `scripts/gen-docs-metrics.mjs` | 341 |
-| `scripts/gen-docs-metrics.test.ts` | 147 |
+| `scripts/gen-docs-index.mjs` | 516 |
+| `scripts/gen-docs-index.test.ts` | 92 |
+| `scripts/gen-docs-metrics.mjs` | 352 |
+| `scripts/gen-docs-metrics.test.ts` | 158 |
 | `scripts/gen-file-index.mjs` | 150 |
 | `scripts/gen-hub-route-policy.mjs` | 150 |
 | `scripts/gen-indexnow-key.mjs` | 47 |
@@ -5360,7 +5365,7 @@
 | `scripts/lib/core-mirror.test.ts` | 302 |
 | `scripts/lib/failure-scope.mjs` | 195 |
 | `scripts/lib/failure-scope.test.ts` | 292 |
-| `scripts/lib/gates-registry.mjs` | 268 |
+| `scripts/lib/gates-registry.mjs` | 292 |
 | `scripts/lib/git-blobs.mjs` | 98 |
 | `scripts/lib/git-blobs.test.ts` | 61 |
 | `scripts/lib/hooks-fresh.mjs` | 196 |

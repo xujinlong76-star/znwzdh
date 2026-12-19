@@ -116,6 +116,8 @@ interface SimilarHubClientProps {
   initialReport?: HubSimilarSitesReport | null
   /** SSR 预拉取的精选种子列表 */
   initialSuggestions?: { totalActiveSites: number; items: HubSimilarSuggestion[] } | null
+  /** 页面 H1：/similar/[domain] 传入与 title 一致的专属标题（TDK/H1 语义一致） */
+  heading?: string
 }
 
 /**
@@ -129,6 +131,7 @@ export function SimilarHubClient({
   initialQuery,
   initialReport = null,
   initialSuggestions = null,
+  heading,
 }: SimilarHubClientProps = {}) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -427,7 +430,7 @@ export function SimilarHubClient({
           </div>
 
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-            一键发现任意网站的相似站点与平替
+            {heading ?? '一键发现任意网站的相似站点与平替'}
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             支持域名、网站名、自然语言约束（如「类似 Cursor 的免费国产平替」）甚至未收录冷门网址，5 大透明维度可实时调参并一键横评对比。

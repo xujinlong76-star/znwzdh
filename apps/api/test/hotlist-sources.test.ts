@@ -43,6 +43,7 @@ describe("热榜源注册表", () => {
       "bilibili",
       "zhihu",
       "stackoverflow",
+      "github",
       "kuaishou",
     ]);
     for (const def of HOTLIST_SOURCES) {
@@ -106,12 +107,30 @@ describe("逐源解析器（真实录制响应）", () => {
     expect(items[0]?.url).toContain("search.bilibili.com/all?keyword=");
   });
 
+  it("GitHub：官方 search API 解出仓库名、主页链接与 star 数作热度", () => {
+    const items = parseOf("github")(fixture("github.json"));
+    expect(items.length).toBeGreaterThanOrEqual(5);
+    expect(items[0]?.title).toBe("freefall");
+    expect(items[0]?.url).toBe("https://github.com/walidboulanouar/freefall");
+    expect(items[0]?.hotValue).toBe(17477);
+    expect(items.map((i) => i.rank)).toEqual(items.map((_, idx) => idx + 1));
+    // 无 description 的仓库不产出 summary 字段，其余条目与源站逐字一致
+    items.forEach((item, idx) => {
+      expect(item.title.length).toBeGreaterThan(0);
+      expect(item.url).toMatch(/^https:\/\/github\.com\//);
+    });
+    expect(items.find((i) => i.title === "hotd0g")?.summary).toBeUndefined();
+  });
+
   it("形状坏掉时抛错而不是产出空榜", () => {
     expect(() => parseOf("weibo")({})).toThrow();
     expect(() => parseOf("weibo")({ data: { realtime: "nope" } })).toThrow();
     expect(() => parseOf("bilibili")({ code: -404, data: {} })).toThrow();
     expect(() => parseOf("toutiao")({ data: [] })).toThrow();
     expect(() => parseOf("douyin")({ data: { word_list: [] } })).toThrow();
+    expect(() => parseOf("github")([])).toThrow();
+    expect(() => parseOf("github")({ items: "nope" })).toThrow();
+    expect(() => parseOf("github")({ total_count: 0, items: [] })).toThrow();
   });
 });
 

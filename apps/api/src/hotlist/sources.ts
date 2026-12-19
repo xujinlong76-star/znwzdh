@@ -291,6 +291,24 @@ function parseStackOverflow(json: unknown): HotlistItem[] {
   );
 }
 
+/* ------------------------------- GitHub 热门仓库 ------------------------------- */
+
+// GitHub search API 语义：q=stars:>500+created:>2026-12-10，sort=stars、order=desc、per_page=20
+function parseGithub(json: unknown): HotlistItem[] {
+  const data = asRecord(json);
+  const items = asArray(data.items);
+  return finish(
+    items.map((raw) => {
+      const item = asRecord(raw);
+      const title = cleanTitle(item.name);
+      const url = cleanTitle(item.html_url);
+      const hotValue = toHotValue(item.stargazers_count);
+      const summary = cleanTitle(item.description);
+      return { title, url, hotValue, hotLabel: null, summary: summary || undefined };
+    }),
+  );
+}
+
 /** 只保留 Stack Overflow 问题页干净链接，外域/非问题路径丢弃该条 */
 function cleanStackOverflowUrl(v: unknown): string {
   const raw = cleanTitle(v);
@@ -392,6 +410,17 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
       "https://api.stackexchange.com/2.3/questions?order=desc&sort=hot&site=stackoverflow&pagesize=50",
     headers: { Accept: "application/json" },
     parse: parseStackOverflow,
+  },
+  {
+    id: "github",
+    name: "GitHub 热门仓库",
+    homeUrl: "https://github.com/trending",
+    basis:
+      "GitHub 官方 search API（api.github.com/search/repositories，q=stars:>500+created:>2026-12-10、sort=stars、order=desc、per_page=20），2026-12-17 实测 200、total_count=26、items=20；hotValue 取 stargazers_count",
+    covered: true,
+    endpoint: "https://api.github.com/search/repositories?q=stars:%3E500+created:%3E2026-12-10&sort=stars&order=desc&per_page=20",
+    headers: { "User-Agent": BROWSER_UA },
+    parse: parseGithub,
   },
   {
     id: "kuaishou",

@@ -69,6 +69,10 @@ export async function generateMetadata({
     const canonical = `/marketplace/${encodeURIComponent(safeSlug)}`
     return {
       title: '插件详情与安装',
+      // noindex,follow 同 site/[id] 先例：'failed' 降级壳会被当正常 ISR
+      // 快照缓存，通用标题空页不得收录；'miss' 由存在性闸给真 404，
+      // 此标记无害。正常快照覆盖回来后 noindex 一起消失。
+      robots: { index: false, follow: true },
       description: '查看插件声明式清单明细、实时预览与一键安装',
       alternates: { canonical },
       ...(await pageShareMetadata({

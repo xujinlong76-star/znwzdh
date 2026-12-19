@@ -37,8 +37,11 @@ export async function generateMetadata({
 
   const canonical = `/marketplace/author/${encodeURIComponent(safeKey)}`
   if (probe.status === 'failed') {
+    // noindex,follow 同 site/[id] 先例：降级壳会被当正常 ISR 快照缓存，
+    // 通用标题空页不得收录，正常快照覆盖回来后 noindex 一起消失。
     return {
       title: '作者主页与插件作品',
+      robots: { index: false, follow: true },
       description: '查看作者在插件市场公开发布的全部插件与主页资料',
       alternates: { canonical },
       ...(await pageShareMetadata({

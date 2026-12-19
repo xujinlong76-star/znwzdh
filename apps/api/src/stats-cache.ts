@@ -55,6 +55,7 @@ export const STATS_NEGATIVE_TTL_MS = 1_000;
 interface Bucket {
   stats: Slot<SiteStats>;
   dashboard: Slot<DashboardOverview>;
+  metricsProbe: Promise<boolean> | null;
 }
 
 const buckets = new WeakMap<AppContext, Bucket>();
@@ -67,7 +68,7 @@ function emptySlot<T>(): Slot<T> {
 function bucketOf(ctx: AppContext): Bucket {
   let b = buckets.get(ctx);
   if (!b) {
-    b = { stats: emptySlot<SiteStats>(), dashboard: emptySlot<DashboardOverview>() };
+    b = { stats: emptySlot<SiteStats>(), dashboard: emptySlot<DashboardOverview>(), metricsProbe: null };
     buckets.set(ctx, b);
   }
   return b;
@@ -139,6 +140,27 @@ export async function cachedSiteStats(ctx: AppContext): Promise<SiteStats> {
     slot.inflight = null;
   });
   return slot.inflight;
+}
+
+/** Site counts are optional for a Prometheus scrape; share the DB read even if the caller stops waiting. */
+export async function siteStatsForMetrics(ctx: AppContext): Promise<{ value: SiteStats | null; readable: boolean }> {
+  const bucket = bucketOf(ctx);
+  bucket.metricsProbe ??= cachedSiteStats(ctx)
+    .then(() => true, () => false)
+    .finally(() => { bucket.metricsProbe = null; });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const read = await Promise.race([
+      bucket.metricsProbe,
+      new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), 250); }),
+    ]);
+    // A failed refresh can return the last known snapshot; it is useful, but not a healthy read.
+    const value = bucket.stats.entry?.value ?? null;
+    return { value, readable: read && value !== null && bucket.stats.failedAt === 0 };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 /**

@@ -431,7 +431,14 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
           data={siteWebPageLd(origin, {
             id: site.id,
             title: site.title,
-            description: site.description,
+            url: site.url,
+            // 与 meta description 同源（#848 嫁接）：siteMetaDescription
+            // 含分类与 toolFacts 事实，不用原始 site.description。
+            description: siteMetaDescription(
+              site,
+              context.category?.title ?? null,
+              decision?.toolFacts?.fields,
+            ),
             createdAt: site.createdAt,
             updatedAt: site.updatedAt,
           })}

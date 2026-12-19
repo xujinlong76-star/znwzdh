@@ -271,16 +271,18 @@ export function profilePageLd(
  * 绝不拿生成时刻冒充内容更新（Google byline 日期规范：不得写未来日期，
  * 日期必须描述页面本身的发布/更新）。
  */
-function isoDateOf(value: number | null | undefined): string | null {
+function isoDateOf(value: number | null | undefined, nowMs: number): string | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null
   const ms = value > 1e12 ? value : value * 1000
-  if (ms > Date.now() + 24 * 3600 * 1000) return null
+  if (ms > nowMs + 24 * 3600 * 1000) return null
   return new Date(ms).toISOString()
 }
 
 export interface SiteWebPageRef {
   id: string
   title: string
+  /** 站点官网地址（about.url）；只接受 http(s)，其余省略（#848 嫁接） */
+  url?: string | null
   description?: string | null
   /** 站点收录时间（中枢 createdAt，秒或毫秒） */
   createdAt?: number | null
@@ -298,15 +300,25 @@ export interface SiteWebPageRef {
  * 矛盾的日期。可见层由详情页档案区「收录时间/更新时间」同源渲染，
  * 与结构化日期保持一致（Google 要求可见日期与结构化日期一致）。
  * 不写 aggregateRating / offers / review（无评价与交易事实，见红线 2）。
+ * about 只声明站点名与官网（http(s) 才写，#848 嫁接），不把所有站点
+ * 都谎称 SoftwareApplication。nowMs 可注入：日期守卫不内嵌 Date.now()，
+ * ISR 渲染与单测都可传固定时刻，避免守卫随渲染时刻漂移。
  */
-export function siteWebPageLd(origin: string, site: SiteWebPageRef): Record<string, unknown> {
+export function siteWebPageLd(
+  origin: string,
+  site: SiteWebPageRef,
+  nowMs: number = Date.now(),
+): Record<string, unknown> {
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now()
   const id = (site?.id ?? '').trim()
   const name = (site?.title ?? '').trim()
   const desc = typeof site?.description === 'string' ? site.description.trim() : ''
-  const published = isoDateOf(site?.createdAt)
-  const modifiedRaw = isoDateOf(site?.updatedAt)
+  const published = isoDateOf(site?.createdAt, now)
+  const modifiedRaw = isoDateOf(site?.updatedAt, now)
   const modified = modifiedRaw && (!published || modifiedRaw >= published) ? modifiedRaw : null
   const url = id ? absUrl(origin, `/site/${encodeURIComponent(id)}`) : absUrl(origin, '/')
+  const siteUrl = typeof site?.url === 'string' ? site.url.trim() : ''
+  const aboutUrl = /^https?:\/\/\S+$/.test(siteUrl) ? siteUrl : undefined
   return {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -318,5 +330,10 @@ export function siteWebPageLd(origin: string, site: SiteWebPageRef): Record<stri
     isPartOf: { '@id': `${absUrl(origin, '/')}#website` },
     ...(published ? { datePublished: published } : {}),
     ...(modified ? { dateModified: modified } : {}),
+    about: {
+      '@type': 'Thing',
+      name: name || '站点详情',
+      ...(aboutUrl ? { url: aboutUrl } : {}),
+    },
   }
 }

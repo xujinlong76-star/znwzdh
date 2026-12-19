@@ -351,4 +351,25 @@ describe('siteWebPageLd', () => {
     expect(ld.name).toBe('站点详情')
     expect((ld.description as string).length).toBe(300)
   })
+
+  it('about Thing 声明站点名与官网，非 http(s) 官网不进 about.url（#848 嫁接）', () => {
+    const ld = siteWebPageLd(ORIGIN, { id: 'cursor', title: 'Cursor', url: 'https://cursor.com/' })
+    expect(ld.about).toEqual({ '@type': 'Thing', name: 'Cursor', url: 'https://cursor.com/' })
+    const bad = siteWebPageLd(ORIGIN, { id: 'x', title: 'X', url: 'javascript:alert(1)' })
+    expect((bad.about as Record<string, unknown>).url).toBeUndefined()
+    const none = siteWebPageLd(ORIGIN, { id: 'x', title: '  ' })
+    expect(none.about).toEqual({ '@type': 'Thing', name: '站点详情' })
+  })
+
+  it('nowMs 注入：未来守卫以注入时刻为准，不随渲染时刻漂移', () => {
+    const now = Date.UTC(2026, 0, 1)
+    const within = now + 12 * 3600 * 1000
+    const beyond = now + 48 * 3600 * 1000
+    expect(siteWebPageLd(ORIGIN, { id: 'x', title: 'X', updatedAt: within }, now).dateModified).toBe(
+      new Date(within).toISOString(),
+    )
+    expect(
+      siteWebPageLd(ORIGIN, { id: 'x', title: 'X', updatedAt: beyond }, now).dateModified,
+    ).toBeUndefined()
+  })
 })

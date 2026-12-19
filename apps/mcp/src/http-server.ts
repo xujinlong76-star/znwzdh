@@ -467,9 +467,17 @@ export function createMcpHttpServer(opts: McpHttpOptions): Server {
       try {
         return send(200, await handler(parsed.body, toolCtx));
       } catch (err) {
+        // 原始 err.message 可能含内部路径/上游地址/堆栈片段，不回调用方
+        // （CodeQL stack-trace-exposure）；详情只进服务端日志。权限类保持
+        // 403 语义，其余 400，文案统一分类化。
         const message = err instanceof Error ? err.message : String(err);
         const status = message.includes("权限") ? 403 : 400;
-        return send(status, { error: message });
+        console.error(
+          `[mcp] 兼容端点工具执行失败 name=${name.replace(/[\r\n]+/g, " ")} status=${status} err=${message.slice(0, 500).replace(/[\r\n]+/g, " ")}`,
+        );
+        return send(status, {
+          error: status === 403 ? "权限不足：当前 token 无权执行该工具" : "工具执行失败（详情见服务端日志）",
+        });
       }
     }
 

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T05:21:25.118Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T07:53:34.177Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -765,7 +765,7 @@
 | :--- | ---: |
 | `apps/mcp/package.json` | 19 |
 | `apps/mcp/src/egress-gates.ts` | 147 |
-| `apps/mcp/src/http-server.ts` | 596 |
+| `apps/mcp/src/http-server.ts` | 604 |
 | `apps/mcp/src/http.ts` | 82 |
 | `apps/mcp/src/stdio.ts` | 74 |
 | `apps/mcp/test/egress-gates.test.ts` | 58 |
@@ -1892,7 +1892,7 @@
 | `apps/web-overlay/src/app/api/navigation/export/route.ts` | 35 |
 | `apps/web-overlay/src/app/api/navigation/reorder/route.ts` | 78 |
 | `apps/web-overlay/src/app/api/navigation/restore/route.ts` | 109 |
-| `apps/web-overlay/src/app/api/navigation/route.ts` | 198 |
+| `apps/web-overlay/src/app/api/navigation/route.ts` | 201 |
 | `apps/web-overlay/src/app/api/og/video/route.ts` | 118 |
 | `apps/web-overlay/src/app/api/resource/check-references/route.ts` | 51 |
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
@@ -2827,7 +2827,7 @@
 | `apps/web-overlay/src/lib/plugins/url-audit-badge.ts` | 39 |
 | `apps/web-overlay/src/lib/prefetch.ts` | 200 |
 | `apps/web-overlay/src/lib/preview-count.ts` | 28 |
-| `apps/web-overlay/src/lib/probe-policy.ts` | 364 |
+| `apps/web-overlay/src/lib/probe-policy.ts` | 367 |
 | `apps/web-overlay/src/lib/profile-view.ts` | 65 |
 | `apps/web-overlay/src/lib/progressive-reveal.ts` | 80 |
 | `apps/web-overlay/src/lib/public-alias-redirects.ts` | 80 |
@@ -4631,7 +4631,7 @@
 | `packages/core/src/pricing.ts` | 118 |
 | `packages/core/src/probe-cache.ts` | 235 |
 | `packages/core/src/probe-metrics.ts` | 177 |
-| `packages/core/src/probe-policy.ts` | 358 |
+| `packages/core/src/probe-policy.ts` | 361 |
 | `packages/core/src/profile.ts` | 100 |
 | `packages/core/src/query-correction.ts` | 399 |
 | `packages/core/src/query-intent.ts` | 266 |
@@ -4884,7 +4884,7 @@
 | `packages/store/src/repository/discovery-candidates.ts` | 257 |
 | `packages/store/src/repository/drama-check.ts` | 105 |
 | `packages/store/src/repository/embeddings.ts` | 207 |
-| `packages/store/src/repository/events.ts` | 882 |
+| `packages/store/src/repository/events.ts` | 885 |
 | `packages/store/src/repository/favorite-ask-embeddings.ts` | 81 |
 | `packages/store/src/repository/favorites.ts` | 750 |
 | `packages/store/src/repository/healing-proposals.ts` | 238 |
@@ -5015,7 +5015,7 @@
 | `packages/store/test/notification-email-relay.test.ts` | 110 |
 | `packages/store/test/notification-outbox-user-data.test.ts` | 101 |
 | `packages/store/test/notification-outbox.test.ts` | 418 |
-| `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 341 |
+| `packages/store/test/p14a-outbox-audit-nplus1.test.ts` | 354 |
 | `packages/store/test/pg-deadlock-retry.test.ts` | 76 |
 | `packages/store/test/pg-dialect.e2e.test.ts` | 566 |
 | `packages/store/test/pg-guard.ts` | 31 |

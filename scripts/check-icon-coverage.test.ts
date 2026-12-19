@@ -12,7 +12,7 @@
  *      无图标站，test 作业即红，不依赖 ci.yml 专用作业是否已接线）。
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -144,5 +144,28 @@ describe("check-icon-coverage 坏夹具自测", () => {
     const r = run(root);
     expect(r.status).toBe(1);
     expect(r.out).toContain("未登记的无图标站");
+  });
+});
+
+function runUpdate(root: string): { status: number } {
+  try {
+    execFileSync(process.execPath, [SCRIPT, "--root", root, "--update"], { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    return { status: 0 };
+  } catch (error) {
+    const e = error as { status?: number };
+    return { status: e.status ?? -1 };
+  }
+}
+
+describe("基线确定性（C 项：去运行时间戳）", () => {
+  it("--update 两次逐字节一致，且 updatedAt 不写运行日期", async () => {
+    const root = fixture("determinism", { navSites: [GOOD], baseline: { maxMissing: 0, pendingQueue: [] } });
+    expect(runUpdate(root).status).toBe(0);
+    const first = readFileSync(join(root, "scripts", "icon-coverage-baseline.json"), "utf8");
+    await new Promise((r) => setTimeout(r, 1100));
+    expect(runUpdate(root).status).toBe(0);
+    const second = readFileSync(join(root, "scripts", "icon-coverage-baseline.json"), "utf8");
+    expect(second).toBe(first);
+    expect(first).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 });

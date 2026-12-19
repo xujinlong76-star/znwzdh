@@ -851,6 +851,13 @@
     },
     {
       "source": "navigation",
+      "id": "nav-36fec9ad3e59",
+      "title": "Cloudflare",
+      "url": "https://www.cloudflare.com/",
+      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
+    },
+    {
+      "source": "navigation",
       "id": "nav-f56b859aa3c8",
       "title": "CodePen",
       "url": "https://codepen.io/",
@@ -952,13 +959,6 @@
       "id": "nav-186e99992a26",
       "title": "Unsplash",
       "url": "https://unsplash.com",
-      "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-36fec9ad3e59",
-      "title": "Cloudflare",
-      "url": "https://www.cloudflare.com/",
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     },
     {
@@ -1074,5 +1074,5 @@
       "reason": "种子扩容波次新入站，未取得可用图标先行登记待取；补上图标后须移出队列"
     }
   ],
-  "updatedAt": "2026-12-06"
+  "updatedAt": "见 git 提交记录（本文件为确定性生成物，不写运行时钟）"
 }

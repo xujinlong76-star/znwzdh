@@ -63,6 +63,10 @@
       "source": "packages/core/src/display-mode/migrate.ts",
       "target": "apps/web-overlay/src/lib/display-mode/migrate.ts",
       "why": "旧版展示配置 → DisplayConfigV2 迁移（migrateDisplayConfig），纯函数，只依赖同目录 types.ts；前端 useDisplayMode 直接消费（ARCH-01）"
+    },
+    {
+      "name": "html-text",
+      "why": "stripHtmlTags 单遍状态机剥标签（CodeQL #138/#139），纯函数；core 事实源与 overlay 副本此前未登记被反向扫描报漂移（2026-12-17 修复登记）"
     }
   ],
   "adapter": [
@@ -76,6 +80,11 @@
       "source": "packages/core/src/diy-layout/",
       "target": "apps/web-overlay/src/lib/modular/diy-presets.ts",
       "why": "前端版是 diy-layout/ 下 8 个模块的聚合体（collapse/health/history/merge/ordering/presets/ranking/sanitize/suggestion），结构不同，需专门的聚合生成器"
+    },
+    {
+      "name": "html-metadata",
+      "target": "apps/web-overlay/src/lib/server/html-metadata.ts",
+      "why": "正文与 core 逐字一致、仅 stripHtmlTags 的 import 路径不同（core ./html-text.ts vs overlay ../html-text），无法 verbatim；双侧行为由 apps/web-overlay/test/html-metadata-context.test.ts 对照 core 与 overlay 两份实现守门，改 core 须同批手工同步 overlay（2026-12-17 登记）"
     }
   ],
   "external": [

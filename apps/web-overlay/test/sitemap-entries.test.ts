@@ -160,6 +160,20 @@ describe('collectionEntries', () => {
     ])
     expect(entries.map((e) => e.url)).toEqual([`${base}/collections/ai-coding`])
   })
+
+  it('空合集（siteCount=0）不进 sitemap，字段缺失不误杀', () => {
+    const entries = collectionEntries(base, [
+      { slug: 'empty', enabled: true, siteCount: 0 },
+      { slug: 'one-site', enabled: true, siteCount: 1 },
+      { slug: 'legacy', enabled: true },
+      { slug: 'null-count', enabled: true, siteCount: null },
+    ])
+    expect(entries.map((e) => e.url)).toEqual([
+      `${base}/collections/one-site`,
+      `${base}/collections/legacy`,
+      `${base}/collections/null-count`,
+    ])
+  })
 })
 
 describe('sceneEntries', () => {
@@ -183,6 +197,20 @@ describe('sceneEntries', () => {
     expect(entries[0]?.lastModified).toEqual(new Date(past))
     expect(entries[1]?.lastModified).toBeUndefined()
     expect(entries[2]?.lastModified).toBeUndefined()
+  })
+
+  it('零召回场景（siteCount=0）不进 sitemap，字段缺失不误杀', () => {
+    const entries = sceneEntries(base, [
+      { id: 'empty-scene', siteCount: 0 },
+      { id: 'real-scene', siteCount: 12 },
+      { id: 'legacy-scene' },
+      { id: 'null-scene', siteCount: null },
+    ])
+    expect(entries.map((e) => e.url)).toEqual([
+      `${base}/scenes/real-scene`,
+      `${base}/scenes/legacy-scene`,
+      `${base}/scenes/null-scene`,
+    ])
   })
 
   it('静态清单含 /scenes 索引页', () => {

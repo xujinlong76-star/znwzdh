@@ -99,7 +99,10 @@ export async function readJobs(ctx: AppContext) {
     const bucket = groups.find(item => item.key === key);
     const status = lane(row.status);
     if (!bucket || !status) return;
-    bucket[status]++;
+    if (status === "queued") bucket.queued++;
+    else if (status === "running") bucket.running++;
+    else if (status === "succeeded") bucket.succeeded++;
+    else bucket.failed++;
     const ms = numberOrNull(row.duration_ms);
     if (durations.length < 18 && (status === "succeeded" || status === "failed") && ms && inQueue) durations.push({ group: key, ms });
     if (status !== "failed" || failures.length >= 8) return;

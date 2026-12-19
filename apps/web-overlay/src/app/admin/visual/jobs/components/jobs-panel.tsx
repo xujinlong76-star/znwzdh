@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
+import { safeHref } from '@/lib/safe-url'
 import { VisualFrame } from '../../visual-frame'
 import { useVisualSnapshot } from '../../use-visual-snapshot'
 
@@ -60,7 +61,7 @@ export function JobsPanel() {
         <h2 className="font-semibold">失败下钻</h2>
         {d.failures.length
           ? <ul className="flex flex-wrap gap-2">{d.failures.map((failure, i) => <li key={failure.href + i}>
-            <Button variant="outline" asChild><Link href={failure.href}>查看{failure.label} {i + 1}</Link></Button>
+            <Button variant="outline" asChild><Link href={safeHref(failure.href)}>查看{failure.label} {i + 1}</Link></Button>
           </li>)}</ul>
           : <p className="text-sm text-muted-foreground">当前样本没有失败任务。</p>}
       </section>

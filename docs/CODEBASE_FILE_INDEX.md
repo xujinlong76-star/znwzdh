@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T04:02:28.358Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T04:13:58.185Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 645 | 642 | 3 |
 | `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9660 | 3098 | 6562 |
+| `apps/web-overlay` | 9661 | 3099 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 383 | 383 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12023** | **5355** | **6667** |
+| **合计** | **12024** | **5356** | **6667** |
 
 ## `根级文件`
 
@@ -61,7 +61,7 @@
 | `README.md` | 262 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
-| `coverage-thresholds.json` | 1038 |
+| `coverage-thresholds.json` | 1044 |
 | `docker-compose.yml` | 58 |
 | `lychee.toml` | 5 |
 | `package.json` | 119 |
@@ -306,7 +306,7 @@
 | `apps/api/src/routes/verify.ts` | 372 |
 | `apps/api/src/routes/video-bili-summary.ts` | 225 |
 | `apps/api/src/routes/videos.ts` | 438 |
-| `apps/api/src/routes/visual-read-model.ts` | 116 |
+| `apps/api/src/routes/visual-read-model.ts` | 119 |
 | `apps/api/src/routes/visual.ts` | 167 |
 | `apps/api/src/routes/wanted-searches.ts` | 68 |
 | `apps/api/src/routes/workspaces.ts` | 688 |
@@ -358,7 +358,7 @@
 | `apps/api/src/video-shards.ts` | 191 |
 | `apps/api/test/account-api.test.ts` | 770 |
 | `apps/api/test/admin-seed-guard.test.ts` | 210 |
-| `apps/api/test/admin-visual.test.ts` | 66 |
+| `apps/api/test/admin-visual.test.ts` | 67 |
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
 | `apps/api/test/ai-chat-coverage.test.ts` | 112 |
 | `apps/api/test/ai-chat.test.ts` | 216 |
@@ -1858,8 +1858,8 @@
 | `apps/web-overlay/src/app/admin/videos/page.tsx` | 361 |
 | `apps/web-overlay/src/app/admin/visual/health/components/health-panel.tsx` | 72 |
 | `apps/web-overlay/src/app/admin/visual/health/page.tsx` | 5 |
-| `apps/web-overlay/src/app/admin/visual/jobs/components/duration-chart.tsx` | 18 |
-| `apps/web-overlay/src/app/admin/visual/jobs/components/jobs-panel.tsx` | 69 |
+| `apps/web-overlay/src/app/admin/visual/jobs/components/duration-chart.tsx` | 20 |
+| `apps/web-overlay/src/app/admin/visual/jobs/components/jobs-panel.tsx` | 70 |
 | `apps/web-overlay/src/app/admin/visual/jobs/page.tsx` | 5 |
 | `apps/web-overlay/src/app/admin/visual/use-visual-snapshot.ts` | 74 |
 | `apps/web-overlay/src/app/admin/visual/visual-frame.tsx` | 43 |
@@ -2843,7 +2843,7 @@
 | `apps/web-overlay/src/lib/relative-time.ts` | 120 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 105 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
-| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4480 |
+| `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4559 |
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
@@ -3104,6 +3104,7 @@
 | `apps/web-overlay/test/admin-sortable-guard.test.ts` | 90 |
 | `apps/web-overlay/test/admin-tags.test.ts` | 55 |
 | `apps/web-overlay/test/admin-taxonomy-kinds.test.ts` | 47 |
+| `apps/web-overlay/test/admin-visual-behavior.test.ts` | 153 |
 | `apps/web-overlay/test/admin-visual-render.test.ts` | 62 |
 | `apps/web-overlay/test/ai-find-telemetry.test.ts` | 40 |
 | `apps/web-overlay/test/ai-plugin-studio-generation-error.test.ts` | 136 |
@@ -4636,13 +4637,13 @@
 | `packages/core/src/ranking.ts` | 271 |
 | `packages/core/src/relations.ts` | 164 |
 | `packages/core/src/rest-responses.ts` | 42 |
-| `packages/core/src/rest-responses/bindings.ts` | 424 |
+| `packages/core/src/rest-responses/bindings.ts` | 426 |
 | `packages/core/src/rest-responses/collections.ts` | 51 |
 | `packages/core/src/rest-responses/favorites.ts` | 349 |
 | `packages/core/src/rest-responses/me.ts` | 485 |
 | `packages/core/src/rest-responses/misc.ts` | 281 |
 | `packages/core/src/rest-responses/notifications.ts` | 76 |
-| `packages/core/src/rest-responses/ops.ts` | 191 |
+| `packages/core/src/rest-responses/ops.ts` | 239 |
 | `packages/core/src/rest-responses/plugin-lifecycle.ts` | 221 |
 | `packages/core/src/rest-responses/plugin-market.ts` | 170 |
 | `packages/core/src/rest-responses/public-read.ts` | 93 |

@@ -84,6 +84,18 @@
       "source": "packages/core/src/plugin-manifest.ts",
       "target": "apps/web-overlay/src/lib/plugins/plugin-manifest.ts",
       "why": "已有独立 parity 守门（apps/web-overlay/test/plugin-manifest-parity.test.ts），不重复造闸门"
+    },
+    {
+      "name": "html-text",
+      "source": "packages/core/src/html-text.ts",
+      "target": "apps/web-overlay/src/lib/html-text.ts",
+      "why": "已有独立 parity 测试（apps/web-overlay/test/plugin-similar-degrade.test.ts:162-164 字节钉住有意分叉：core 仅 re-export bookmark-parser.ts、overlay 为完整状态机），不重复造闸门"
+    },
+    {
+      "name": "html-metadata",
+      "source": "packages/core/src/html-metadata.ts",
+      "target": "apps/web-overlay/src/lib/server/html-metadata.ts",
+      "why": "已有独立 parity 测试（apps/web-overlay/test/plugin-similar-degrade.test.ts:162-164 字节钉住有意分叉：core import ./bookmark-parser.ts、overlay 位于 lib/server/ 且 import ../html-text），不重复造闸门"
     }
   ],
   "vendored": [

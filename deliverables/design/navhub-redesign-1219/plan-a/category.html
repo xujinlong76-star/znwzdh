@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案 A · 现代简约 — 分类页 — 山羊胡网 NavHub 视觉方案</title>
+<style>
+:root{
+  --bg:#f7f8fb; --surface:#ffffff; --ink:#0f172a; --ink-2:#334155; --muted:#64748b;
+  --line:#e6e9f0; --brand:#5b5bd6; --brand-ink:#ffffff; --brand-soft:#eeeefc;
+  --brand-2:#8b5cf6; --ok:#10b981; --warn:#f59e0b; --shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.05);
+  --radius:16px; --radius-sm:10px;
+  --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{text-decoration:none;color:inherit}
+.layout{display:flex;min-height:100vh}
+.side{width:232px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--line);padding:20px 14px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:6px 10px 18px}
+.logo-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--brand),var(--brand-2));display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px}
+.logo-name{font-weight:800;font-size:16px;letter-spacing:-.01em}
+.logo-sub{font-size:11px;color:var(--muted);margin-top:-2px}
+.nav-label{font-size:11px;color:var(--muted);letter-spacing:.08em;padding:14px 10px 6px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;font-size:14px;color:var(--ink-2);font-weight:500}
+.nav-item .ic{width:18px;height:18px;opacity:.7}
+.nav-item .cnt{margin-left:auto;font-size:12px;color:var(--muted);background:var(--bg);border-radius:99px;padding:1px 8px}
+.nav-item.active{background:var(--brand-soft);color:var(--brand);font-weight:700}
+.nav-item.active .cnt{background:#fff;color:var(--brand)}
+.side-foot{margin-top:18px;padding:12px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(247,248,251,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:14px 32px;display:flex;align-items:center;gap:16px}
+.search{flex:1;max-width:560px;display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow)}
+.search svg{width:17px;height:17px;color:var(--muted);flex-shrink:0}
+.search input{border:0;outline:0;flex:1;font-size:14px;background:transparent;color:var(--ink)}
+.search .k{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-family:ui-monospace,monospace}
+.content{padding:26px 32px 48px;max-width:1400px;width:100%}
+.crumb{font-size:13px;color:var(--muted);margin-bottom:18px}
+.crumb a{color:var(--muted)} .crumb .sep{margin:0 8px;opacity:.5} .crumb b{color:var(--ink);font-weight:600}
+.page-head{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px 28px;box-shadow:var(--shadow);margin-bottom:22px;display:flex;align-items:center;gap:18px}
+.page-head .ic{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,var(--brand),var(--brand-2));display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0}
+.page-head .ic svg{width:26px;height:26px}
+.page-head h1{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.page-head p{font-size:13.5px;color:var(--muted);margin-top:5px}
+.page-head .nums{margin-left:auto;display:flex;gap:30px;text-align:right}
+.page-head .nums b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.page-head .nums span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:20px}
+.pill{font-size:13px;font-weight:600;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:7px 16px}
+.pill.active{background:var(--brand);border-color:var(--brand);color:#fff}
+.pill .n{opacity:.65;margin-left:4px;font-variant-numeric:tabular-nums}
+.toolbar .right{margin-left:auto;font-size:13px;color:var(--muted)}
+.subs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.subs a{font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--brand-soft);border-radius:8px;padding:5px 12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.card{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--surface);transition:border-color .15s,box-shadow .15s,transform .15s;min-width:0}
+.card:hover{border-color:#c9c9f0;box-shadow:var(--shadow);transform:translateY(-1px)}
+.fav{width:38px;height:38px;flex-shrink:0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px;position:relative;overflow:hidden}
+.card .meta{min-width:0;flex:1}
+.card .name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .desc{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.card .tag{flex-shrink:0;font-size:11px;color:var(--muted);background:var(--bg);border-radius:6px;padding:2px 7px;font-family:ui-monospace,monospace;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dots{display:flex;gap:4px;margin-top:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.dot.on{background:var(--brand)}
+.pagefoot{text-align:center;margin-top:30px;font-size:13px;color:var(--muted)}
+.page-tag{position:fixed;right:18px;bottom:18px;background:var(--ink);color:#fff;font-size:11px;border-radius:8px;padding:5px 10px;letter-spacing:.06em;opacity:.85}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side">
+    <div class="logo">
+      <div class="logo-mark">山</div>
+      <div><div class="logo-name">山羊胡网</div><div class="logo-sub">NavHub · 网址导航</div></div>
+    </div>
+    <div class="nav-label">导航目录</div>
+    <a class="nav-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>全部导航</a>
+    <a class="nav-item active"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>AI 工具<span class="cnt">1,294</span></a>
+    <a class="nav-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>在线工具<span class="cnt">867</span></a>
+    <a class="nav-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7"/></svg>设计资源<span class="cnt">412</span></a>
+    <a class="nav-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>开发学习<span class="cnt">538</span></a>
+    <a class="nav-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>影音短剧<span class="cnt">356</span></a>
+    <a class="nav-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 012-2h13v18H6a2 2 0 01-2-2z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>办公效率<span class="cnt">291</span></a>
+    <a class="nav-item"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0112 6.5 5.5 5.5 0 0121.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg>生活福利<span class="cnt">204</span></a>
+    <div class="side-foot">已收录 4,824 个站点 · 19 个一级分类<br>每天更新，免费无广告</div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input placeholder="在 AI 工具中搜索…">
+        <span class="k">Ctrl K</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <div class="crumb"><a href="#">首页</a><span class="sep">/</span><b>AI 工具</b></div>
+
+      <div class="page-head">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></div>
+        <div>
+          <h1>AI 工具</h1>
+          <p>对话、写作、绘图、视频与模型服务，精选免费额度与平替方案</p>
+        </div>
+        <div class="nums">
+          <div><b>1,294</b><span>收录站点</span></div>
+          <div><b>3</b><span>子分类</span></div>
+          <div><b>128</b><span>页</span></div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button class="pill active">全部<span class="n">1,294</span></button>
+        <button class="pill">排序：精选</button>
+        <button class="pill">筛选：免费</button>
+        <span class="right">已收录 1,294 个站点 · 按精选度排序</span>
+      </div>
+
+      <div class="subs">
+        <a>对话助手</a><a>AI 写作</a><a>AI 绘图</a><a>AI 视频</a><a>模型 API</a><a>提示词库</a><a>AI 搜索</a><a>AI 编程</a>
+      </div>
+
+      <div class="grid">
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#7174f2,#af64f8)">C</span><span class="meta"><span class="name">ChatGPT</span><span class="desc">对话式 AI 助手</span></span><span class="tag">chat.openai.com</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#3b82f6,#06b6d4)">G</span><span class="meta"><span class="name">Gemini</span><span class="desc">多模态大模型</span></span><span class="tag">gemini.google.com</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#10b981,#14b8a6)">C</span><span class="meta"><span class="name">Claude</span><span class="desc">长上下文写作</span></span><span class="tag">claude.ai</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">K</span><span class="meta"><span class="name">Kimi</span><span class="desc">超长文本分析</span></span><span class="tag">kimi.com</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#ec4899,#966bf7)">M</span><span class="meta"><span class="name">Midjourney</span><span class="desc">AI 绘图</span></span><span class="tag">midjourney.com</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#06b6d4,#3b82f6)">即</span><span class="meta"><span class="name">即梦 AI</span><span class="desc">文生视频/图像</span></span><span class="tag">jimeng.cn</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#14b8a6,#0ea5e9)">D</span><span class="meta"><span class="name">DeepSeek</span><span class="desc">开源大模型</span></span><span class="tag">deepseek.com</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#f43f5e,#fb923c)">通</span><span class="meta"><span class="name">通义千问</span><span class="desc">全栈 AI 平台</span></span><span class="tag">tongyi.aliyun.com</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#966bf7,#ec4899)">文</span><span class="meta"><span class="name">文心一言</span><span class="desc">对话创作</span></span><span class="tag">yiyan.baidu.com</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#84cc16,#10b981)">S</span><span class="meta"><span class="name">Stability</span><span class="desc">SD 生图</span></span><span class="tag">stability.ai</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#7174f2,#af64f8)">R</span><span class="meta"><span class="name">Runway</span><span class="desc">AI 视频生成</span></span><span class="tag">runwayml.com</span></a>
+        <a class="card"><span class="fav" style="background:linear-gradient(135deg,#0ea5e9,#7174f2)">S</span><span class="meta"><span class="name">Suno</span><span class="desc">AI 音乐</span></span><span class="tag">suno.com</span></a>
+      </div>
+
+      <div class="pagefoot">
+        <div class="dots" style="justify-content:center;gap:8px"><span class="dot on" style="width:26px;border-radius:99px"></span><span class="dot on"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span></div>
+        <p style="margin-top:10px">第 1 页 / 共 128 页 · 每页 12 个站点</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="page-tag">方案 A · 现代简约 / 分类页</div>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方案 B · 信息密集 — 详情页 — 山羊胡网 NavHub 视觉方案</title>
+<style>
+:root{
+  --bg:#eef0f5; --surface:#ffffff; --ink:#111318; --ink-2:#3a4150; --muted:#6b7280;
+  --line:#dfe2ea; --brand:#1f5eff; --brand-soft:#e8f0ff;
+  --ok:#0fa968; --ok-soft:#e6f7ef; --warn:#d97706; --radius:10px;
+  --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{text-decoration:none;color:inherit}
+.topbar{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;padding:10px 24px;display:flex;align-items:center;gap:14px}
+.logo{display:flex;align-items:center;gap:9px}
+.logo-mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#1f5eff,#00b4d8);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px}
+.logo-name{font-weight:800;font-size:15.5px}
+.logo-sub{font-size:11px;color:var(--muted)}
+.search{flex:1;max-width:520px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;background:var(--bg)}
+.search svg{width:15px;height:15px;color:var(--muted)}
+.search input{border:0;outline:0;flex:1;font-size:13.5px;background:transparent}
+.top-nav{display:flex;gap:2px;margin-left:auto}
+.top-nav a{font-size:13px;font-weight:600;color:var(--ink-2);padding:7px 11px;border-radius:7px}
+.top-nav a.active{background:var(--brand-soft);color:var(--brand)}
+.crumb{font-size:12.5px;color:var(--muted);padding:12px 24px 0;max-width:1280px;margin:0 auto}
+.crumb a{color:var(--muted)} .crumb .sep{margin:0 7px;opacity:.5} .crumb b{color:var(--ink);font-weight:600}
+.wrap{max-width:1280px;margin:0 auto;padding:12px 24px 48px;display:grid;grid-template-columns:1fr 300px;gap:16px}
+.col-main{min-width:0;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.card h3{font-size:14px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card h3 .x{margin-left:auto;font-size:12px;font-weight:600;color:var(--brand)}
+.card h3 .line{flex:1;height:1px;background:var(--line)}
+.hero{display:grid;grid-template-columns:1fr 320px;gap:18px;align-items:start}
+.id{display:flex;gap:14px;align-items:flex-start}
+.fav-big{width:52px;height:52px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:23px;background:linear-gradient(135deg,#7174f2,#af64f8)}
+.id h1{font-size:21px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.health{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#065f46;background:var(--ok-soft);border:1px solid #b6ecd6;border-radius:99px;padding:2px 10px;font-family:ui-monospace,monospace}
+.health .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.urlrow{display:flex;align-items:center;gap:8px;margin-top:9px}
+.url{font-family:ui-monospace,monospace;font-size:13px;color:var(--brand);word-break:break-all}
+.btn-mini{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 9px;font-size:11.5px;color:var(--muted)}
+.desc{font-size:13.5px;color:var(--ink-2);margin-top:12px}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.kv .i{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fafbfe}
+.kv .i .k{font-size:11.5px;color:var(--muted)}
+.kv .i .v{font-size:13.5px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+.kv .i .v small{font-weight:500;color:var(--muted);font-size:11px;margin-left:3px}
+.cta{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn-pri{background:var(--brand);color:#fff;border-radius:8px;font-weight:800;font-size:14.5px;padding:11px 24px;display:inline-flex;align-items:center;gap:7px}
+.btn-pri svg{width:15px;height:15px}
+.btn-sec{background:var(--surface);color:var(--ink-2);border:1px solid var(--line);border-radius:8px;font-weight:700;font-size:13.5px;padding:11px 18px}
+.shot{border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#0f172a;position:relative;height:252px}
+.shot .mock{position:absolute;inset:0;background:
+  linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px),
+  linear-gradient(160deg,#1e293b,#0f172a);background-size:20px 20px,20px 20px,cover}
+.shot .bar{position:absolute;top:0;left:0;right:0;height:30px;background:rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:6px;padding:0 10px}
+.shot .bar i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}
+.shot .bar .addr{margin-left:6px;flex:1;height:16px;border-radius:5px;background:rgba(255,255,255,.07);font-style:normal;font-size:10.5px;display:flex;align-items:center;padding:0 8px;color:rgba(255,255,255,.45);font-family:ui-monospace,monospace}
+.shot .cap{position:absolute;bottom:0;left:0;right:0;background:rgba(15,23,42,.6);color:rgba(255,255,255,.72);font-size:11.5px;padding:7px 12px;display:flex;align-items:center;gap:6px}
+.shot .cap svg{width:12px;height:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line);background:#fafbfe}
+.tbl td{padding:9px 10px;border-bottom:1px solid #f1f3f7}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .k{color:var(--muted);width:120px}
+.tbl .v{font-weight:600}
+.tbl .v .sub{color:var(--muted);font-weight:500;font-size:11.5px;margin-left:6px}
+.bar-wrap{display:flex;align-items:center;gap:10px}
+.bar-track{flex:1;height:8px;border-radius:99px;background:#eef0f5;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,#1f5eff,#00b4d8);border-radius:99px}
+.bar-num{font-size:12px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;width:34px;text-align:right}
+.rel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.relcard{display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:8px}
+.relcard .fav{width:30px;height:30px;flex-shrink:0;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px}
+.relcard .name{font-size:13px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.relcard .tag{font-size:10.5px;color:var(--muted)}
+.notes li{list-style:none;font-size:13px;color:var(--ink-2);padding:8px 0;border-bottom:1px dashed #eef0f5;display:flex;gap:9px}
+.notes li:last-child{border-bottom:0}
+.notes .n-no{color:var(--brand);font-weight:800;font-family:ui-monospace,monospace;flex-shrink:0}
+.col-side{display:flex;flex-direction:column;gap:14px;align-self:flex-start;position:sticky;top:64px}
+.page-tag{position:fixed;right:18px;bottom:18px;background:var(--ink);color:#fff;font-size:11px;border-radius:8px;padding:5px 10px;letter-spacing:.06em;opacity:.85}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo"><div class="logo-mark">山</div><div><div class="logo-name">山羊胡网</div><div class="logo-sub">NavHub · 网址导航</div></div></div>
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input placeholder="搜索 4,824 个站点">
+  </div>
+  <nav class="top-nav">
+    <a>首页</a><a class="active">分类</a><a>影院</a><a>我的收藏</a><a>投稿</a>
+  </nav>
+</div>
+
+<div class="crumb"><a href="#">首页</a><span class="sep">/</span><a href="#">AI 工具</a><span class="sep">/</span><b>ChatGPT</b></div>
+
+<div class="wrap">
+  <div class="col-main">
+    <div class="card">
+      <div class="hero">
+        <div>
+          <div class="id">
+            <div class="fav-big">C</div>
+            <div>
+              <h1>ChatGPT <span class="health"><span class="dot"></span>在线 · 0.8s</span></h1>
+              <div class="urlrow">
+                <span class="url">https://chat.openai.com</span>
+                <button class="btn-mini">复制</button>
+                <button class="btn-mini">分享</button>
+              </div>
+            </div>
+          </div>
+          <p class="desc">OpenAI 的对话式 AI 助手，支持多轮对话、写作、编程与多模态输入，是目前最常用的通用 AI 入口之一。</p>
+          <div class="kv">
+            <div class="i"><div class="k">类型</div><div class="v">AI 对话</div></div>
+            <div class="i"><div class="k">价格</div><div class="v">免费 + 付费</div></div>
+            <div class="i"><div class="k">地区</div><div class="v">海外 · 需网络</div></div>
+            <div class="i"><div class="k">热度</div><div class="v">1,024<small>/ 日</small></div></div>
+            <div class="i"><div class="k">收藏</div><div class="v">8,214</div></div>
+            <div class="i"><div class="k">最近更新</div><div class="v">2026-12-18</div></div>
+          </div>
+          <div class="cta">
+            <a class="btn-pri" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M14 4h6v6M20 4l-9 9M12 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-6"/></svg>访问原站</a>
+            <a class="btn-sec" href="#">查看平替</a>
+            <a class="btn-sec" href="#">报错</a>
+          </div>
+        </div>
+        <div class="shot">
+          <div class="mock"></div>
+          <div class="bar"><i></i><i></i><i></i><span class="addr">chat.openai.com</span></div>
+          <div class="cap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M7 17c1-2.5 3-4 5-4s4 1.5 5 4"/></svg>站点预览 · 点击放大</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>状态与巡检 <span class="line"></span><span class="x">查看历史</span></h3>
+      <table class="tbl">
+        <tr><td class="k">最近巡检</td><td class="v">0.8s<span class="sub">响应良好 · 2026-12-19 23:40</span></td></tr>
+        <tr><td class="k">连续在线</td><td class="v">92 天<span class="sub">无中断</span></td></tr>
+        <tr><td class="k">7 日可用率</td><td class="v"><div class="bar-wrap"><div class="bar-track"><div class="bar-fill" style="width:99.2%"></div></div><span class="bar-num">99.2%</span></div></td></tr>
+        <tr><td class="k">收录排名</td><td class="v">AI 工具 #3<span class="sub">1,294 站中</span></td></tr>
+        <tr><td class="k">同类平替</td><td class="v">6 个<span class="sub">可对比</span></td></tr>
+        <tr><td class="k">语言</td><td class="v">英文<span class="sub">界面可中文</span></td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>同类平替推荐 <span class="line"></span><span class="x">全部 6 个</span></h3>
+      <div class="rel">
+        <a class="relcard"><span class="fav" style="background:linear-gradient(135deg,#3b82f6,#06b6d4)">G</span><span class="name">Gemini</span><span class="tag">免费 · 多模态</span></a>
+        <a class="relcard"><span class="fav" style="background:linear-gradient(135deg,#10b981,#14b8a6)">C</span><span class="name">Claude</span><span class="tag">长文写作</span></a>
+        <a class="relcard"><span class="fav" style="background:linear-gradient(135deg,#f59e0b,#ef4444)">K</span><span class="name">Kimi</span><span class="tag">国内直连</span></a>
+        <a class="relcard"><span class="fav" style="background:linear-gradient(135deg,#14b8a6,#0ea5e9)">D</span><span class="name">DeepSeek</span><span class="tag">开源 · 免费</span></a>
+        <a class="relcard"><span class="fav" style="background:linear-gradient(135deg,#f43f5e,#fb923c)">通</span><span class="name">通义千问</span><span class="tag">国内直连</span></a>
+        <a class="relcard"><span class="fav" style="background:linear-gradient(135deg,#966bf7,#ec4899)">文</span><span class="name">文心一言</span><span class="tag">百度生态</span></a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>使用备注 <span class="line"></span><span class="x">+ 添加</span></h3>
+      <ul class="notes">
+        <li><span class="n-no">01</span>免费版需注册，国内访问需科学上网；Plus 约 $20/月，含 GPT-4o 与更高限额。</li>
+        <li><span class="n-no">02</span>支持语音、图像与文件输入；长上下文适合代码与文档任务。</li>
+        <li><span class="n-no">03</span>与 Kimi、DeepSeek 相比更适合多模态；纯中文长文可选 Kimi 平替。</li>
+      </ul>
+    </div>
+  </div>
+
+  <aside class="col-side">
+    <div class="card">
+      <h3>快捷操作 <span class="line"></span></h3>
+      <div class="cta" style="margin-top:0;flex-direction:column;align-items:stretch">
+        <a class="btn-pri" style="justify-content:center" href="#">访问原站</a>
+        <a class="btn-sec" style="text-align:center" href="#">加入收藏</a>
+        <a class="btn-sec" style="text-align:center" href="#">反馈问题</a>
+      </div>
+    </div>
+    <div class="card">
+      <h3>所属分类 <span class="line"></span></h3>
+      <table class="tbl">
+        <tr><td class="v">AI 工具</td><td class="v" style="text-align:right">1,294</td></tr>
+        <tr><td class="v">对话助手</td><td class="v" style="text-align:right">342</td></tr>
+        <tr><td class="v">通用 AI</td><td class="v" style="text-align:right">188</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>相关标签 <span class="line"></span></h3>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <a style="font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-soft);border-radius:6px;padding:5px 10px">对话</a>
+        <a style="font-size:12px;font-weight:600;color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:5px 10px">GPT</a>
+        <a style="font-size:12px;font-weight:600;color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:5px 10px">多模态</a>
+        <a style="font-size:12px;font-weight:600;color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:5px 10px">海外</a>
+        <a style="font-size:12px;font-weight:600;color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:5px 10px">编程</a>
+        <a style="font-size:12px;font-weight:600;color:var(--ink-2);border:1px solid var(--line);border-radius:6px;padding:5px 10px">写作</a>
+      </div>
+    </div>
+  </aside>
+</div>
+<div class="page-tag">方案 B · 信息密集 / 详情页</div>
+</body>
+</html>

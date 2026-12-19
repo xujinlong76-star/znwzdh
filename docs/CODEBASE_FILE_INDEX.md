@@ -3576,7 +3576,7 @@
 | `apps/web-overlay/test/route-state-coverage.test.ts` | 390 |
 | `apps/web-overlay/test/route-titles.test.ts` | 312 |
 | `apps/web-overlay/test/rsc-boundary.test.ts` | 165 |
-| `apps/web-overlay/test/safe-callback.test.ts` | 30 |
+| `apps/web-overlay/test/safe-callback.test.ts` | 39 |
 | `apps/web-overlay/test/safe-url.test.ts` | 82 |
 | `apps/web-overlay/test/sanitize.test.ts` | 66 |
 | `apps/web-overlay/test/save-annotations.test.ts` | 476 |

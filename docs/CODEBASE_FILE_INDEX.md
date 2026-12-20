@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T03:23:45.002Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T03:37:08.413Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -170,7 +170,7 @@
 | `apps/api/src/healing-proposals.ts` | 230 |
 | `apps/api/src/hotlist/refresh.ts` | 108 |
 | `apps/api/src/hotlist/sources.ts` | 443 |
-| `apps/api/src/http-compression.ts` | 115 |
+| `apps/api/src/http-compression.ts` | 148 |
 | `apps/api/src/idempotency.ts` | 230 |
 | `apps/api/src/identity-signature.ts` | 387 |
 | `apps/api/src/index-plugin.ts` | 129 |
@@ -350,7 +350,7 @@
 | `apps/api/src/seed-plugins.ts` | 36 |
 | `apps/api/src/seed-retirements.ts` | 171 |
 | `apps/api/src/seed.ts` | 698 |
-| `apps/api/src/server.ts` | 1274 |
+| `apps/api/src/server.ts` | 1283 |
 | `apps/api/src/site-decision.ts` | 360 |
 | `apps/api/src/site-probe.ts` | 271 |
 | `apps/api/src/stats-cache.ts` | 212 |
@@ -530,7 +530,7 @@
 | `apps/api/test/hotlist-refresh.test.ts` | 203 |
 | `apps/api/test/hotlist-sources.test.ts` | 201 |
 | `apps/api/test/hotlist-summary.test.ts` | 159 |
-| `apps/api/test/http-compression.test.ts` | 86 |
+| `apps/api/test/http-compression.test.ts` | 170 |
 | `apps/api/test/hub-id-writeback.test.ts` | 143 |
 | `apps/api/test/hub-route-coverage.test.ts` | 95 |
 | `apps/api/test/identity-plane-extensions.test.ts` | 269 |
@@ -643,7 +643,7 @@
 | `apps/api/test/recipes-validation.test.ts` | 191 |
 | `apps/api/test/request-id-correlation.test.ts` | 95 |
 | `apps/api/test/rescan-1212-plugin-assets.test.ts` | 75 |
-| `apps/api/test/response-cache-headers.test.ts` | 383 |
+| `apps/api/test/response-cache-headers.test.ts` | 387 |
 | `apps/api/test/response-contracts.test.ts` | 1510 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
 | `apps/api/test/route-policy.test.ts` | 523 |
@@ -1929,7 +1929,7 @@
 | `apps/web-overlay/src/app/api/videos/health-sweep/route.ts` | 164 |
 | `apps/web-overlay/src/app/api/videos/history/route.ts` | 70 |
 | `apps/web-overlay/src/app/api/videos/resolve/route.ts` | 37 |
-| `apps/web-overlay/src/app/api/videos/route.ts` | 584 |
+| `apps/web-overlay/src/app/api/videos/route.ts` | 594 |
 | `apps/web-overlay/src/app/api/videos/seo-index/route.ts` | 227 |
 | `apps/web-overlay/src/app/api/videos/webhook-harvest/route.ts` | 224 |
 | `apps/web-overlay/src/app/api/weather/route.ts` | 647 |
@@ -3816,7 +3816,7 @@
 | `apps/web-overlay/test/video-ai-summary.test.ts` | 79 |
 | `apps/web-overlay/test/video-all-suite.test.ts` | 338 |
 | `apps/web-overlay/test/video-api-guards.test.ts` | 210 |
-| `apps/web-overlay/test/video-api-search-cover-sign.test.ts` | 124 |
+| `apps/web-overlay/test/video-api-search-cover-sign.test.ts` | 130 |
 | `apps/web-overlay/test/video-auto-harvest-trial.test.ts` | 310 |
 | `apps/web-overlay/test/video-autonomous-harvest-enhanced.test.ts` | 301 |
 | `apps/web-overlay/test/video-bilibili-hd-parser.test.ts` | 470 |

@@ -120,7 +120,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
     `/api/sites?status=active&limit=${SITE_LIMIT}&offset=0&view=sitemap`,
     0,
   )
-  if (first === null) return null
+  if (!Array.isArray(first) || first.length > SITE_LIMIT) return null
   if (first.length === 0) return []
   if (first.length < SITE_LIMIT) return first
 
@@ -129,7 +129,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
 
   while (offset < SITE_LIMIT * MAX_SITE_PAGES) {
     const batch = await Promise.all(
-      Array.from({ length: SITE_BATCH }, (_, i) =>
+      Array.from({ length: Math.min(SITE_BATCH, MAX_SITE_PAGES - offset / SITE_LIMIT) }, (_, i) =>
         hubGet<SiteRef[]>(
           `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset + i * SITE_LIMIT}&view=sitemap`,
           0,
@@ -200,7 +200,7 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     if (process.env.NEXT_PHASE === 'phase-production-build') {
       return staticEntries(origin)
     }
-    throw new Error(`sitemap: 数据源取数失败（${failed.join(', ')}），保留上次生成的版本`)
+    throw new Error(`sitemap: 数据源取数失败（${failed.join(', ')}），站点清单不完整/附属族缺失时不提交本次快照，保留上次生成的版本`)
   }
 
   return [

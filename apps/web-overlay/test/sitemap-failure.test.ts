@@ -65,4 +65,9 @@ describe('siteBatchOutcome', () => {
     })
     expect(siteBatchOutcome([null], 3).failed).toBe(true)
   })
+
+  it('非数组/超页大小的响应形状无效判整路失败', () => {
+    expect(siteBatchOutcome([{} as never], 3).failed).toBe(true)
+    expect(siteBatchOutcome([[1, 2, 3, 4]], 3).failed).toBe(true)
+  })
 })

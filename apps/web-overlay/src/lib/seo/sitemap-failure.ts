@@ -45,7 +45,8 @@ export function siteBatchOutcome<T>(
 ): SiteBatchOutcome<T> {
   const rows: T[] = []
   for (const page of batch) {
-    if (page === null) return { rows: [], done: false, failed: true }
+    // null/非数组/超页大小都是响应形状无效（main 已合入的站点清单守卫口径），判整路失败
+    if (!Array.isArray(page) || page.length > pageSize) return { rows: [], done: false, failed: true }
     if (page.length === 0) return { rows, done: true, failed: false }
     rows.push(...page)
     if (page.length < pageSize) return { rows, done: true, failed: false }

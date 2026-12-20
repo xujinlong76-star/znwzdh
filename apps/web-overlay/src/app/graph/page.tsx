@@ -73,7 +73,7 @@ export default function GraphPage() {
             <div>
               <dt className="font-medium">翠绿外环与 OS 徽标：开源项目</dt>
               <dd className="mt-1 leading-relaxed text-muted-foreground">
-                标记源码开放或可自托管的选择，便于优先评估开源方案。
+                只标记有开源标签（含开源免费 / Open Source 变体）或链接到开源仓库的项目；可自托管不等于开源，不混标。
               </dd>
             </div>
             <div>

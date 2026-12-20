@@ -4,6 +4,9 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { Breadcrumbs } from '@/components/breadcrumbs'
+import { JsonLd } from '@/components/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { collectionItemListLd } from '@/lib/seo/json-ld'
 import { CollectionBoard } from '@/components/collection-board'
 import type { HubCollection } from '@/lib/navhub-api/collections'
 
@@ -31,6 +34,12 @@ async function loadCollections(): Promise<HubCollection[] | null> {
 
 export default async function CollectionsPage() {
   const cols = await loadCollections()
+  // ItemList 的绝对 URL 只认配置口径 origin（NAVHUB_SITE_URL，生产为 www）；
+  // 缺失时不输出，不读请求头取 origin——那会把静态路由拖成动态渲染。
+  const origin = configuredSiteOrigin()
+  // 只列可见集：空专题（siteCount 明确为 0）不上公开列表（collection-board
+  // 同口径），ItemList 不给空壳详情页背书；siteCount 未知保留，防旧接口误杀。
+  const visibleCols = (cols ?? []).filter((c) => c.siteCount !== 0)
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
@@ -40,6 +49,15 @@ export default async function CollectionsPage() {
             { label: '合集', path: '/collections' },
           ]}
         />
+        {origin && visibleCols.length > 0 ? (
+          <JsonLd
+            data={collectionItemListLd(
+              origin,
+              visibleCols.map((c) => ({ slug: c.slug, title: c.title })),
+              '合集',
+            )}
+          />
+        ) : null}
         <CollectionBoard initialCollections={cols} />
       </div>
       <Footer />

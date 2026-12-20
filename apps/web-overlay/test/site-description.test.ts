@@ -7,6 +7,7 @@ import {
   categoryMetaDescription,
   categoryMetaTitle,
   homeMetaDescription,
+  homeMetaKeywords,
   hotMetaDescription,
   siteMetaDescription,
 } from '../src/lib/seo/site-description'
@@ -235,5 +236,24 @@ describe('siteMetaDescription 核验事实后缀（轮次27）', () => {
     ])
     expect(d.endsWith('核验事实（2026-12-16 核验）：需特殊网络环境。')).toBe(true)
     expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
+})
+
+describe('homeMetaKeywords 首页关键词合成', () => {
+  it('旧 5 词配置补齐长尾、剔技术自述词、上限 15', () => {
+    const k = homeMetaKeywords('网址导航,导航站,AI 导航,语义检索,书签', '山羊胡导航').split(',')
+    expect(k).toContain('山羊胡导航')
+    expect(k).toContain('网址大全')
+    expect(k).toContain('免费AI工具')
+    expect(k).toContain('网站平替推荐')
+    expect(k).not.toContain('语义检索')
+    expect(k.length).toBeLessThanOrEqual(15)
+    expect(new Set(k).size).toBe(k.length)
+  })
+
+  it('空配置仍有品牌+核心长尾；配置写满 ≥12 原样用', () => {
+    expect(homeMetaKeywords('', '山羊胡导航').split(',').length).toBeGreaterThanOrEqual(12)
+    const full = Array.from({ length: 13 }, (_, i) => `词${i}`).join(',')
+    expect(homeMetaKeywords(full, '山羊胡导航')).toBe(full)
   })
 })

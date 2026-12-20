@@ -189,3 +189,16 @@ describe('简报开场白字段名泄漏人话化（2026-12-12 复测）', () =>
     expect(humanizeBriefOpening(normal)).toBe(normal)
   })
 })
+
+describe('/brief 全空态枢纽出口（SEO 内链守卫）', () => {
+  // 2026-12-18：全空态只有一个操作按钮，无 /scenes、/similar、
+  // /sites、/hot 枢纽出口，爬虫与用户走进死胡同；组件内静态补齐，
+  // 与主按钮同址去重，本守卫防回归。
+  it('brief-empty-state 含四枢纽出口且与 actionHref 去重', () => {
+    const src = read('src/app/brief/brief-empty-state.tsx')
+    for (const h of ["'/scenes'", "'/similar'", "'/sites'", "'/hot'"]) {
+      expect(src).toContain(h)
+    }
+    expect(src).toContain('hub.href !== actionHref')
+  })
+})

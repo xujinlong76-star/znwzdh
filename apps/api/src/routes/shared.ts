@@ -109,6 +109,7 @@ export interface PaginationOptions {
   defaultLimit?: number;
   minLimit?: number;
   maxLimit?: number;
+  maxOffset?: number;
 }
 
 /**
@@ -129,8 +130,17 @@ export function parsePagination(
     maxLimit
   );
 
+  // offset 上界钳制：默认 100_000，与 jobs 通知投递的 zod 上限同口径
+  //（日志型列表可深翻排查；公开浏览面 10000 上限不走本 helper）。
+  // 无上界时 offset=1e21 会原样进 SQL OFFSET，PG bigint 溢出可致 500，
+  // SQLite 侧无界深扫，nextOffset 回显同步被污染。钳制不 400，与 limit
+  // 及负 offset 的既有语义一致；回显的是钳后值，诚实自洽。
+  const maxOffset = options.maxOffset ?? 100_000;
   const rawOffset = Number(q.offset);
-  const offset = Math.max(0, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0);
+  const offset = Math.min(
+    Math.max(0, Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0),
+    maxOffset
+  );
 
   return { limit, offset };
 }

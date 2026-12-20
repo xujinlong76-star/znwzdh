@@ -83,16 +83,19 @@ curl -fsS http://127.0.0.1:8787/api/health
 `/api/ready`，并由 `apps/api/test/security-readiness.test.ts` 的「部署探针一致性」逐文件断言
 （新增部署文件时把路径加进那个数组，否则等于开了个口子）。
 
-**CORS：默认 `*` 保留，但代价现在会说话。**
+**CORS：默认仅本地前端，`*` 只有显式配置才生效。**
 
-`NAVHUB_CORS_ORIGINS` 不设就是 `*`。没改成显式白名单是刻意的：收紧成空列表会让所有
-存量部署的浏览器请求立刻 403。但 `*` 有两笔实际代价，都要知道：
+`NAVHUB_CORS_ORIGINS` 不设（或空串）时默认 `http://localhost:3000,http://127.0.0.1:3000`；
+浏览器侧调用走 Next.js BFF 同源代理、不直连 :8787，本地开发不受影响。条目统一按序列化
+origin 归一化（尾斜杠/路径剥除、非法条目丢弃、去重），与 MCP 的
+`NAVHUB_MCP_ALLOWED_ORIGINS`（默认空 = 拒绝浏览器跨站）共用同一解析器
+（`apps/api/src/cors-origins.ts`）；两边默认值与 `*` 语义各自不变。显式设为 `*` 有两笔代价：
 
 1. 任意来源都能跨域读接口（公开读路由本来就是匿名可读的，这笔主要是别指望 CORS 挡 anything）；
 2. `*` 与 `credentials` 在浏览器侧互斥，服务端因此自动关掉凭据模式 ——
    带 cookie 的前端会出现「明明配了 CORS 还是不回凭据」，最难查的一类问题。
 
-`NODE_ENV=production` 且仍为 `*` 时启动日志会打一条警告（只警告，不阻断）。
+`NODE_ENV=production` 且显式为 `*` 时拒绝启动（config 层另有警告）。
 生产模板写法：`NAVHUB_CORS_ORIGINS=https://nav.example.com`（多个来源逗号分隔）。
 外部客户端（如自建脚本、MCP 客户端）直连中枢时，也需要在这里带上其来源。
 

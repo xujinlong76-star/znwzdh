@@ -112,10 +112,8 @@ async function validateAndSaveNavigationData(
 
   if (invalidItems.length > 0) {
     // 只列可疑项的 id，不打整包：这几个对象可能各自挂着上千条站点
-    // id 来自请求体，可能含 CRLF：净化换行，防伪造日志行（CodeQL log-injection）
-    const reported = invalidItems
-      .slice(0, MAX_REPORTED_IDS)
-      .map((item: NavigationItem) => String(item.id || '(无 id)').replace(/[\r\n]+/g, ' '))
+    // id 来自请求体，进日志前压成单行防伪造日志行（CodeQL js/log-injection #252）
+    const reported = invalidItems.slice(0, MAX_REPORTED_IDS).map((item: NavigationItem) => String(item.id || '(无 id)').replace(/[\r\n]+/g, ' '))
     console.error(
       `Invalid navigation items: ${invalidItems.length} 个类目结构不合法` +
         `（${reported.join(', ')}${invalidItems.length > reported.length ? ' …' : ''}）`,

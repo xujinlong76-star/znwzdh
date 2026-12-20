@@ -699,8 +699,8 @@ export function SiteDetailView({
         {/* 降级提示 */}
         {notice && <HubDegradedNotice notice={notice} onRetry={reload} />}
 
-        {/* 核心站点展板（对齐市场轮展板语言：market-hero + 光斑 + 水印图标） */}
-        <div data-visual-role="hero" className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-6 sm:p-8 shadow-xs space-y-6">
+        {/* 核心站点展板 */}
+        <div data-visual-role="hero" className="relative overflow-hidden rounded-2xl border border-border/70 glass-surface market-hero subtle-mesh p-5 sm:p-6 shadow-xs space-y-4">
           <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 w-64 h-64 bg-primary/10 rounded-full blur-3xl" />
           <div aria-hidden className="mt-0! pointer-events-none absolute -left-20 bottom-0 w-48 h-48 bg-sky-400/10 rounded-full blur-3xl" />
           <Globe
@@ -740,7 +740,7 @@ export function SiteDetailView({
                     type="button"
                     onClick={handleLivePing}
                     disabled={pinging}
-                    className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="inline-flex min-h-11 sm:min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono border border-border/70 bg-background/60 hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground cursor-pointer"
                     title="点击由浏览器向该站点发起实时轻量握手，测试您当前网络直连延迟"
                   >
                     {pinging ? (
@@ -891,7 +891,7 @@ export function SiteDetailView({
                   「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
                   （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
                   改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
-              <Button asChild size="sm" className="h-9 text-xs px-4 gap-1.5 shadow-xs font-semibold">
+              <Button asChild size="sm" className="min-h-11 sm:h-9 sm:min-h-0 text-xs px-4 gap-1.5 shadow-xs font-semibold">
                 <a
                   href={safeHref(site.url)}
                   target="_blank"
@@ -907,7 +907,7 @@ export function SiteDetailView({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyMarkdown}
-                className="h-9 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
+                className="min-h-11 sm:h-9 sm:min-h-0 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
                 title="复制为 Markdown 引用格式：[标题](网址) - 简介"
                 aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
               >
@@ -933,7 +933,7 @@ export function SiteDetailView({
                 variant="ghost"
                 size="sm"
                 onClick={() => openReportDialog()}
-                className="h-9 text-xs px-3 gap-1.5 font-medium cursor-pointer"
+                className="min-h-11 sm:h-9 sm:min-h-0 text-xs px-3 gap-1.5 font-medium cursor-pointer"
                 aria-label="报告本站信息有误"
               >
                 <Flag className="w-3.5 h-3.5 text-muted-foreground" />

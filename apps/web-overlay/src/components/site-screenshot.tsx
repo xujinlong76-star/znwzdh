@@ -37,7 +37,11 @@ export function SiteScreenshot({
       data-site-screenshot=""
       data-visual-role="screenshot"
       aria-label={shot ? `${title} 界面截图` : `${title} 暂无截图`}
-      className="relative overflow-hidden rounded-none border border-border/60 bg-background/60 aspect-[16/10] max-h-[320px] w-full"
+      className={
+        shot
+          ? 'relative overflow-hidden rounded-none border border-border/60 bg-background/60 aspect-[16/10] max-h-[320px] w-full'
+          : 'relative overflow-hidden rounded-none border border-border/70 bg-muted/30 px-4 py-3.5 w-full'
+      }
     >
       {shot ? (
         // 站点截图资产为站内静态图，不走优化器以免改写真实截图
@@ -48,13 +52,21 @@ export function SiteScreenshot({
           loading="lazy"
         />
       ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-          <span data-site-icon-frame="" className="w-10 h-10 rounded-none bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
-            <SiteFavicon title={title} url={url} icon={iconKey ?? undefined} />
-          </span>
-          <span className="inline-flex items-center gap-1 text-[11px]">
-            <ImageOff className="w-3.5 h-3.5" aria-hidden />
-            暂无截图
+        <div className="flex items-center justify-between gap-3 text-muted-foreground">
+          <div className="flex items-center gap-3 min-w-0">
+            <span data-site-icon-frame="" className="w-10 h-10 shrink-0 rounded-none bg-card border border-border/70 p-1 flex items-center justify-center overflow-hidden">
+              <SiteFavicon title={title} url={url} icon={iconKey ?? undefined} />
+            </span>
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+                <ImageOff className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden />
+                <span>暂无截图</span>
+              </p>
+              <p className="text-[11px] text-muted-foreground truncate">{url}</p>
+            </div>
+          </div>
+          <span className="hidden sm:inline-block shrink-0 text-[11px] text-muted-foreground">
+            截图同步后展示
           </span>
         </div>
       )}

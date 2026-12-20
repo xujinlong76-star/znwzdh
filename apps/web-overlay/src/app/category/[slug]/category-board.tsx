@@ -407,7 +407,7 @@ export async function CategoryBoard({
       <Container as="main" id="main-content">
         {/* 内栏 5xl→6xl（同行设计 P0-7）：列表型页宽屏两侧各约 448px 空白收窄，行卡 2 列行宽 508→约 564px；
             移动端纵距 py-6→py-3、space-y-6→space-y-3（P0-2），sm 起恢复原值。 */}
-        <div className="py-3 sm:py-10 max-w-6xl mx-auto space-y-3 sm:space-y-6">
+        <div className="py-3 sm:py-5 max-w-6xl mx-auto space-y-3">
           <Breadcrumbs
             jsonLd={indexable}
             items={[
@@ -426,7 +426,7 @@ export async function CategoryBoard({
               三段式「图标 + 分类名/简介 + 统计行」。容器与配色只引用站内既有 token
               （border/card/muted/foreground/muted-foreground），不新造色值。
               统计数字全部来自已算好的真实值，缺数时不写 0（规范 §二 降级口径）。 */}
-          <header data-visual-role="cat-header" className="space-y-3 rounded-2xl border border-border bg-card p-5 sm:p-6">
+          <header data-visual-role="cat-header" className="space-y-2 rounded-2xl border border-border bg-card p-3.5 sm:p-4">
             <div className="flex items-start gap-3">
               <span
                 aria-hidden
@@ -489,26 +489,26 @@ export async function CategoryBoard({
               </p>
             ) : null}
             {/* 移动端互链轨单行横滑（P0-2）：此前 flex-wrap 在 390 折成两行多占约 20px */}
-            <nav aria-label="站内目录" className="flex flex-nowrap items-center gap-3 overflow-x-auto text-xs pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible">
-              <Link href="/category" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
+            <nav aria-label="站内目录" className="flex flex-nowrap items-center gap-3 overflow-x-auto text-xs pt-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap sm:flex-wrap sm:overflow-visible">
+              <Link href="/category" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
                 全部分类
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href="/sites" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
+              <Link href="/sites" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
                 全部站点目录
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href="/tags" className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
+              <Link href="/tags" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
                 按标签浏览
               </Link>
               <span className="text-border" aria-hidden>
                 ·
               </span>
-              <Link href={MARKETPLACE_CATEGORIES_PATH} className="inline-flex min-h-6 items-center py-1 text-primary hover:underline">
+              <Link href={MARKETPLACE_CATEGORIES_PATH} className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
                 插件市场
               </Link>
             </nav>
@@ -517,7 +517,7 @@ export async function CategoryBoard({
           {/* 分类页此前没有任何搜索入口，却在「翻不到更后面」的提示里让用户
               「用页内搜索」——指着一个不存在的控件。这里挂全站搜索面板：
               分类翻页有深度上限，搜索是唯一能真正找到长尾站点的路径。 */}
-          <SearchPalette placeholder="没找到想要的？搜索全部站点（中文 / 拼音 / 语义）（按 / 快速搜索）" />
+          <SearchPalette placeholder="搜索全部站点（中文/拼音/语义）" />
 
           {origin && indexable ? (
             // 根页的结构化数据列**子分类页**（它是目录，不是终点）；
@@ -554,60 +554,58 @@ export async function CategoryBoard({
           ) : (
             /* 跨生态：精选技术视频推荐。移动端紧凑化（P0-2）：单行横排 + 减内边距，
                两张推广卡此前在 390 各占约 118px，是首屏 0 卡的主因之一；桌面保持原样。 */
-            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="hidden p-2 rounded-lg bg-primary/10 text-primary shrink-0 sm:block">
-                  <MonitorPlay className="w-4 h-4" />
+            <div data-visual-role="panel" className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
+              <div className="flex items-center gap-2 min-w-0">
+                <span data-site-icon-frame="" className="hidden p-1.5 rounded-none bg-primary/10 text-primary shrink-0 sm:block">
+                  <MonitorPlay className="w-3.5 h-3.5" />
                 </span>
-                <div className="min-w-0">
-                  <span className="font-semibold text-foreground block text-sm">想系统学习「{name}」？</span>
-                  <span className="text-muted-foreground text-xs block truncate">
-                    本站技术视频库收录高质量课程与实战，直达相关教学资源
+                <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                  <span className="font-semibold text-foreground text-xs sm:text-sm shrink-0">系统学习「{name}」</span>
+                  <span className="text-muted-foreground text-xs truncate">
+                    高质量课程与实战视频直达
                   </span>
                 </div>
               </div>
               <Link
                 href={`/videos?q=${encodeURIComponent(name)}`}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
+                className="inline-flex min-h-11 sm:min-h-0 items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
               >
-                <span>查看精选视频</span>
+                <span>精选视频</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
           )}
 
-          {/* P2-12：相关插件入口（在站点列表之上，不用拉到底部才看见）。
-              relatedPlugin 有值时给一条按分类名映射的市场搜索/kind 链接
-              （只映射已验证有命中的词）；无值时只给两个通用入口，不承诺结果数。 */}
+          {/* P2-12：相关插件入口（保持在站点列表之上以守住既有契约测试，同时压薄高度把站点卡片拉进首屏） */}
           <section
             data-testid="category-related-plugins"
+            data-visual-role="panel"
             aria-label="相关插件"
-            className="flex flex-row items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
+            className="flex flex-row items-center justify-between gap-2 px-3 py-2 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="min-w-0">
-                <span className="font-semibold text-foreground block text-sm truncate">
-                  「{name}」也可以一键安装
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                <span className="font-semibold text-foreground text-xs sm:text-sm truncate shrink-0">
+                  「{name}」一键安装
                 </span>
-                <span className="text-muted-foreground text-xs block truncate sm:whitespace-normal">
-                  插件市场有声明式网址包、工作台预设与主题扩展，无可执行代码
+                <span className="text-muted-foreground text-xs truncate">
+                  网址包与工作台预设（无可执行代码）
                 </span>
               </span>
             </div>
-            {/* 移动端首屏（P0-2）：动作列竖排贴右，卡高 94→~68；sm 起横排 */}
-            <div className="flex flex-col items-end gap-1 shrink-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <div className="flex flex-col items-end gap-1 shrink-0 sm:flex-row sm:items-center sm:gap-3">
               {relatedPlugin && href ? (
                 <Link
                   href={href}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors text-xs shadow-2xs"
+                  className="inline-flex min-h-11 sm:min-h-0 items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors text-xs shadow-2xs"
                 >
-                  <span>在插件市场搜「{relatedPlugin.queryLabel}」</span>
+                  <span>搜插件「{relatedPlugin.queryLabel}」</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               ) : null}
               <Link
                 href={MARKETPLACE_CATEGORIES_PATH}
-                className="text-primary hover:underline"
+                className="text-primary hover:underline inline-flex items-center min-h-11 sm:min-h-0 whitespace-nowrap"
               >
                 按分类浏览插件
               </Link>

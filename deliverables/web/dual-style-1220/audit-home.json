@@ -1,0 +1,179 @@
+[
+  {
+    "target": "home",
+    "style": "editorial",
+    "vp": "desktop",
+    "httpStatus": 200,
+    "fn": "home-editorial-desktop.png",
+    "a": {
+      "attr": "editorial",
+      "bodyBg": "rgb(250, 248, 245)",
+      "h1Text": "山羊胡导航",
+      "innerW": 1440,
+      "scrollW": 1430,
+      "overflowX": false,
+      "imgs": 28,
+      "broken": 0,
+      "brokenList": [],
+      "badR": 0,
+      "noShotCount": 0,
+      "ctaBottom": null,
+      "catFirstCardTop": null,
+      "smallTargetCount": 0,
+      "smallTargets": [],
+      "degraded": false,
+      "hasNewsInMain": false,
+      "hasReducedMotion": true,
+      "sidebarCats": [
+        "",
+        "",
+        "AI 工具 1019",
+        "",
+        "智能体与自动化 175",
+        "AI 写作办公 132",
+        "AI 视频生成 127",
+        "AI 编程助手 70",
+        "AI 图像编辑 86",
+        "AI 图像生成 88"
+      ]
+    },
+    "errors": []
+  },
+  {
+    "target": "home",
+    "style": "editorial",
+    "vp": "mobile",
+    "httpStatus": 200,
+    "fn": "home-editorial-mobile.png",
+    "a": {
+      "attr": "editorial",
+      "bodyBg": "rgb(250, 248, 245)",
+      "h1Text": "山羊胡导航",
+      "innerW": 390,
+      "scrollW": 390,
+      "overflowX": false,
+      "imgs": 5,
+      "broken": 0,
+      "brokenList": [],
+      "badR": 0,
+      "noShotCount": 0,
+      "ctaBottom": null,
+      "catFirstCardTop": null,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        {
+          "text": "切换工作区与快捷功能",
+          "w": 112,
+          "h": 32
+        },
+        {
+          "text": "收起「AI 工具」",
+          "w": 28,
+          "h": 28
+        }
+      ],
+      "degraded": false,
+      "hasNewsInMain": false,
+      "hasReducedMotion": true,
+      "sidebarCats": []
+    },
+    "errors": []
+  },
+  {
+    "target": "home",
+    "style": "atelier",
+    "vp": "desktop",
+    "httpStatus": 200,
+    "fn": "home-atelier-desktop.png",
+    "a": {
+      "attr": "atelier",
+      "bodyBg": "rgb(246, 247, 249)",
+      "h1Text": "山羊胡导航",
+      "innerW": 1440,
+      "scrollW": 1430,
+      "overflowX": false,
+      "imgs": 28,
+      "broken": 0,
+      "brokenList": [],
+      "badR": 0,
+      "noShotCount": 0,
+      "ctaBottom": null,
+      "catFirstCardTop": null,
+      "smallTargetCount": 0,
+      "smallTargets": [],
+      "degraded": false,
+      "hasNewsInMain": false,
+      "hasReducedMotion": true,
+      "sidebarCats": [
+        "",
+        "",
+        "AI 工具 1019",
+        "",
+        "智能体与自动化 175",
+        "AI 写作办公 132",
+        "AI 视频生成 127",
+        "AI 编程助手 70",
+        "AI 图像编辑 86",
+        "AI 图像生成 88"
+      ]
+    },
+    "errors": []
+  },
+  {
+    "target": "home",
+    "style": "atelier",
+    "vp": "mobile",
+    "httpStatus": 200,
+    "fn": "home-atelier-mobile.png",
+    "a": {
+      "attr": "atelier",
+      "bodyBg": "rgb(246, 247, 249)",
+      "h1Text": "山羊胡导航",
+      "innerW": 390,
+      "scrollW": 390,
+      "overflowX": false,
+      "imgs": 5,
+      "broken": 0,
+      "brokenList": [],
+      "badR": 0,
+      "noShotCount": 0,
+      "ctaBottom": null,
+      "catFirstCardTop": null,
+      "smallTargetCount": 2,
+      "smallTargets": [
+        {
+          "text": "切换工作区与快捷功能",
+          "w": 112,
+          "h": 32
+        },
+        {
+          "text": "收起「AI 工具」",
+          "w": 28,
+          "h": 28
+        }
+      ],
+      "degraded": false,
+      "hasNewsInMain": false,
+      "hasReducedMotion": true,
+      "sidebarCats": []
+    },
+    "errors": []
+  },
+  {
+    "ux": {
+      "switchOk": false,
+      "bgEd": "rgb(246, 247, 249)",
+      "bgAt": "rgb(246, 247, 249)",
+      "cls": 0,
+      "focusOutline": "3px none rgb(73, 84, 101)"
+    },
+    "search": {
+      "ok": true,
+      "hit": false
+    },
+    "zero": {
+      "ok": true,
+      "hasRecovery": false
+    }
+  }
+]

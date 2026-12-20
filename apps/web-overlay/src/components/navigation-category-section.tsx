@@ -1427,7 +1427,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <button
                                   type="button"
                                   aria-label={`分类内排序方式：${RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}，点击切换排序方式`}
-                                  className="relative inline-flex min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-mono font-medium text-emerald-800 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
+                                  className="relative inline-flex min-h-11 sm:min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-border-strong bg-secondary px-2.5 py-1 text-[11px] font-mono font-medium text-secondary-foreground before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                                 >
                                   <Sparkles className="h-2.5 w-2.5" />
                                   {/* 2026-12-01 移动端首屏：390px 下标题行会被这枚

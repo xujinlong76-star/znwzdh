@@ -9,12 +9,11 @@
  * decision 为 null（中枢取数失败）时整块只渲染能从站点字段真实推出的
  * 部分（适合谁），其余格子明说「暂时取不到」，不把故障说成无数据。
  */
-import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
+import { CircleDollarSign, Heart, LineChart, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
-import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import {
   ALT_ATTRIBUTION_KEY,
@@ -240,7 +239,7 @@ export function SiteDecisionKit({
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
+      <div className={shot ? 'grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5' : 'grid grid-cols-1 gap-2.5'}>
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Users className="w-3.5 h-3.5" aria-hidden />
@@ -266,27 +265,17 @@ export function SiteDecisionKit({
           )}
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col">
-          {shot ? (
-            // eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图
+        {shot ? (
+          <div data-site-screenshot="" className="rounded-none border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图 */}
             <img
               src={shot}
               alt={`${site.title} 界面截图`}
               className="w-full h-full object-cover"
               loading="lazy"
             />
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
-              <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
-                <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px]">
-                <ImageOff className="w-3.5 h-3.5" aria-hidden />
-                暂无截图
-              </span>
-            </div>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       {factRows.length > 0 && (
@@ -348,9 +337,9 @@ export function SiteDecisionKit({
       )}
 
       {faq.length > 0 && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+        <div className="rounded-xl border border-border/60 bg-background/60 px-4 py-3.5">
           <h2 className="text-sm font-semibold text-foreground">决策问答</h2>
-          <dl className="mt-2 space-y-2.5">
+          <dl className="mt-3 space-y-4">
             {faq.map((item) => (
               <div key={item.q}>
                 <dt className="text-xs font-medium text-foreground">{item.q}</dt>

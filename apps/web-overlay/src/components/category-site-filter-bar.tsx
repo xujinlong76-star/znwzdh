@@ -286,7 +286,7 @@ export function CategorySiteFilterBar({
             autoCorrect="off"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder={`在「${categoryName}」本页 ${totalCount} 个站点中即时筛选 (名称 / 描述 / 域名)...`}
+            placeholder={`在「${categoryName}」本页 ${totalCount} 站中筛选…`}
             className="w-full h-9 pl-9 pr-8 text-base sm:text-xs rounded-xl border border-border/80 bg-background/80 shadow-2xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-all"
           />
           {query && (
@@ -364,7 +364,7 @@ export function CategorySiteFilterBar({
             type="button"
             onClick={() => setMobileExpanded(true)}
             aria-expanded={false}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-0 shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-3 sm:px-2 py-1 text-xs sm:text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
           >
             筛选
             <ChevronDown className="h-3 w-3" aria-hidden />
@@ -429,7 +429,7 @@ export function CategorySiteFilterBar({
           type="button"
           onClick={() => setMobileExpanded(false)}
           aria-expanded={true}
-          className="inline-flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
+          className="inline-flex min-h-11 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
         >
           收起筛选
           <ChevronDown className="h-3 w-3 rotate-180" aria-hidden />

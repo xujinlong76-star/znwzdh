@@ -1,0 +1,30 @@
+{
+  "sw": {
+    "ok": true,
+    "a1": "editorial",
+    "ls1": "editorial",
+    "a2": "atelier",
+    "ls2": "atelier"
+  },
+  "pers": {
+    "attr": "atelier",
+    "ls": "atelier",
+    "bg": "rgb(246, 247, 249)"
+  },
+  "moreInfo": {
+    "opened": true,
+    "hasStyleToggle": true,
+    "hasBrief": true,
+    "hasHot": true
+  },
+  "sc": {
+    "path": "/search?q=Cursor",
+    "hasCursor": true,
+    "badR": 0
+  },
+  "sz": {
+    "path": "/search?q=zzznomatch998877",
+    "hasRecovery": true,
+    "snippet": "搜索站点 从站内全部收录站点中检索，支持中文、拼音与语义匹配；结果是可分享、可回退的固定链接。 搜索引擎 站内 Google 百度 Bing 搜狗 DuckDuckGo GitHub Perplexity 搜索关键词 搜索 支持 #标签、@分类 限定范围，-词 排除关键词；例如 #开源 react、@开发工具 编辑器、笔记 -广告。 多维筛选 （计数为全站分布） 付费模式 完全免费 461 免费增值 360 商业付费 523 开源免费 "
+  }
+}

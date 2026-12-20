@@ -1,0 +1,31 @@
+{
+  "sw": {
+    "ok": false,
+    "a1": "editorial",
+    "bg1": "rgb(250, 248, 245)",
+    "ls1": "editorial",
+    "a2": "atelier",
+    "bg2": "rgb(250, 248, 245)",
+    "ls2": "atelier"
+  },
+  "pers": {
+    "attr": null,
+    "ls": "atelier",
+    "bg": "rgba(0, 0, 0, 0)"
+  },
+  "hitRes": {
+    "activeTag": "BODY",
+    "val": null,
+    "hasCursorDesc": false,
+    "hasSearchResults": true
+  },
+  "zRes": {
+    "val": "zzznomatch998877",
+    "hasRecovery": false,
+    "snippet": ""
+  },
+  "moreMenu": {
+    "hasVisualToggleInMore": false,
+    "menuHasBrief": true
+  }
+}

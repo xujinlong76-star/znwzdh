@@ -44,4 +44,14 @@ describe('I4 收录策略', () => {
     expect(page).toContain('键盘漫游')
     expect(page).not.toMatch(/index:\s*false/)
   })
+
+  it('sitemap 静态页含 /similar 平替枢纽，不含查询变体', () => {
+    // /similar 无 ?q= 时可索引、canonical 自指（#884），是 P0 平替词簇
+    // 承接页，必须进 sitemap 被发现；?q= 变体 noindex，绝不进清单。
+    expect(STATIC_PATHS as readonly string[]).toContain('/similar')
+    for (const p of STATIC_PATHS) {
+      expect(p).not.toContain('?')
+      expect(p).not.toContain('/search')
+    }
+  })
 })

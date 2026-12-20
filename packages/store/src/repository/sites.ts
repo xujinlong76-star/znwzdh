@@ -1452,25 +1452,40 @@ export { fillSiteFacetIfAbsent, fillSiteFacetsIfAbsent, getSiteFacets, setSiteFa
  */
 export async function categoryRankOf(
   repo: Repository,
-  site: { id: string; categoryId: string; sort: number; trendScore?: number },
+  site: { id: string; categoryId: string; sort: number; weight?: number; trendScore?: number },
 ): Promise<{ rank: number; total: number } | null> {
   const categoryId = (site.categoryId ?? "").trim();
   if (!categoryId) return null;
-  const trend = typeof site.trendScore === "number" && Number.isFinite(site.trendScore) ? site.trendScore : 0;
+  // 排名不超总量（2026-12-18）：先确认站点本人在公开集合内，并以库内
+  // sort/weight/trend_score 为准（调用方传参可能陈旧）。旧实现不查成员、
+  // 且漏 weight 键：非集合站点算出 rank=total+1，同 sort 时与列表序不一致。
+  const selfRows = await repo.raw(
+    "SELECT sort, weight, trend_score FROM sites WHERE id = ? AND category_id = ?" +
+      " AND deleted_at IS NULL AND status = 'active' AND enabled = " +
+      repo.enabledLiteral,
+    [site.id, categoryId],
+  );
+  const self = (selfRows as Array<{ sort: unknown; weight: unknown; trend_score: unknown }>)[0];
+  if (!self) return null;
+  const sort = Number(self.sort ?? 0);
+  const weight = Number(self.weight ?? 0);
+  const trend = Number(self.trend_score ?? 0);
   const rows = await repo.raw(
     "SELECT COUNT(*) AS total," +
       " SUM(CASE WHEN (sort < ?)" +
-      " OR (sort = ? AND trend_score > ?)" +
-      " OR (sort = ? AND trend_score = ? AND id < ?) THEN 1 ELSE 0 END) AS before_count" +
+      " OR (sort = ? AND weight > ?)" +
+      " OR (sort = ? AND weight = ? AND trend_score > ?)" +
+      " OR (sort = ? AND weight = ? AND trend_score = ? AND id < ?) THEN 1 ELSE 0 END) AS before_count" +
       " FROM sites WHERE category_id = ? AND deleted_at IS NULL AND status = 'active' AND enabled = " +
-        repo.enabledLiteral,
-    [site.sort, site.sort, trend, site.sort, trend, site.id, categoryId],
+      repo.enabledLiteral,
+    [sort, sort, weight, sort, weight, trend, sort, weight, trend, site.id, categoryId],
   );
   const row = (rows as Array<{ total: unknown; before_count: unknown }>)[0];
   const total = Number(row?.total ?? 0);
   if (!Number.isFinite(total) || total <= 0) return null;
   const before = Number(row?.before_count ?? 0);
-  return { rank: (Number.isFinite(before) ? before : 0) + 1, total };
+  const rank = (Number.isFinite(before) ? before : 0) + 1;
+  return { rank: Math.min(rank, total), total };
 }
 
 /** 名次集合的公开列表全序（与 listSites 的 ORDER BY 逐项一致） */

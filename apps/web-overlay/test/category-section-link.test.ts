@@ -101,8 +101,8 @@ describe('升级第 3 条：分类区标题链到分类页', () => {
     expect(thin).toEqual(['reg-finance-and-investing:3'])
   })
 
-  it('categoryHref 兜底：无 slug 时退回 id，分类页按 id ∪ slug 匹配都能接住', () => {
-    expect(categoryHref({ id: 'reg-ai-tools' })).toBe('/category/reg-ai-tools')
+  it('categoryHref 兜底：无 slug 时 reg- id 剥前缀得规范 slug（2026-12-20 豆包深扫 P0：内链不走非规范形态靠 308 兜底）', () => {
+    expect(categoryHref({ id: 'reg-ai-tools' })).toBe('/category/ai-tools')
     expect(categoryHref({ id: 'reg-ai-tools', slug: 'ai-tools' })).toBe('/category/ai-tools')
   })
 

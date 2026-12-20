@@ -16,6 +16,12 @@ describe("关于/隐私/条款三页", () => {
     expect(html).toContain("关于山羊胡");
     expect(html).toContain('href="/category"');
     expect(html).toContain('href="/me/feedback"');
+    // P0 承接枢纽内链（2026-12-19 战略轮次65）：场景/平替两枢纽须从关于页主要入口可达，
+    // 锚文本描述目标页（Google 内链规范：可抓取 <a href> + 描述性锚文本）。
+    expect(html).toContain('href="/scenes"');
+    expect(html).toContain("按场景找工具");
+    expect(html).toContain('href="/similar"');
+    expect(html).toContain("找相似站与平替");
   });
 
   it("关于页：收录与排序原则（官方入口/付费隔离/核验时间）", () => {

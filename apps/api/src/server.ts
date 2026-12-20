@@ -738,10 +738,19 @@ export async function buildServer(ctx: AppContext) {
     }
 
     if (!policy.etag || typeof payload !== "string") return payload;
-    const etag = '"' + createHash("sha1").update(payload).digest("base64url") + '"';
+    // 弱校验 W/"…"：哈希按未压缩 payload 算，同一 ETag 要跨 gzip /
+    // identity（及下游 br）变体共用——语义等价、字节不同正是弱校验
+    // 的定义（RFC 9110 §8.8.1）；强 ETag 跨编码共用是声明与事实不
+    // 一致，共享缓存可能据此把一种编码的体当另一种复用。弱比较下
+    // 跨编码条件请求仍 304，存量客户端手里的旧强 ETag 也照样命中
+    // （比较时两边都剥 W/）。
+    const etag = 'W/"' + createHash("sha1").update(payload).digest("base64url") + '"';
     reply.header("etag", etag);
     const inm = String(req.headers["if-none-match"] ?? "");
-    const matched = inm.split(",").some((v) => v.trim().replace(/^W\//, "") === etag);
+    const opaque = etag.replace(/^W\//, "");
+    const matched = inm
+      .split(",")
+      .some((v) => v.trim() === "*" || v.trim().replace(/^W\//, "") === opaque);
     if (matched) {
       reply.code(304);
       // 304 不允许带 body；Fastify 不会自动清这两个头，残留会与空 body 冲突

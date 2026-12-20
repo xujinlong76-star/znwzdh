@@ -106,6 +106,11 @@ describe('/api/videos 搜索结果封面签名', () => {
     expect(res.headers.get('cache-control')).toContain('max-age=60')
     const etag = res.headers.get('etag')
     expect(etag).toBeTruthy()
+    // 压缩缓存声明一致（2026-12-20 P2）：Next 下游按 Accept-Encoding
+    // 出 br/gzip/identity 多变体，同一 ETag 跨编码只能是弱校验，
+    // 且 200/304 都必须 Vary: Accept-Encoding 供共享缓存分键。
+    expect(etag).toMatch(/^W\/".+"$/)
+    expect(String(res.headers.get('vary') ?? '').toLowerCase()).toContain('accept-encoding')
     const body = await res.json()
     const item = body.navigationItems[0].items[0]
     expect(item.videoConfig.chapters).toBeUndefined()
@@ -114,6 +119,7 @@ describe('/api/videos 搜索结果封面签名', () => {
     // ETag 命中 304 空体：目录未变不再传整包
     const hit = await GET(new Request('http://localhost/api/videos', { headers: { 'if-none-match': etag! } }))
     expect(hit.status).toBe(304)
+    expect(String(hit.headers.get('vary') ?? '').toLowerCase()).toContain('accept-encoding')
     expect(await hit.text()).toBe('')
     // full=1 向后兼容旧整包语义（章节/字幕原样），且不进公开缓存
     const full = await GET(new Request('http://localhost/api/videos?full=1'))

@@ -49,6 +49,20 @@ export const SCRYPT_DEFAULTS = {
   maxmem: 128 * 16_384 * 8 * 2 /* p */ * 2 /* 余量 */,
 } as const;
 
+/** 单次校验允许的 scrypt 资源上界；存储哈希参数视为不可信输入。 */
+export const MAX_SCRYPT_MAXMEM_BYTES = 128 * 1024 * 1024;
+const MIN_SCRYPT_MAXMEM_BYTES = 32 * 1024 * 1024;
+
+function isSafeScryptParams(N: number, r: number, p: number, keylen: number, maxmem: number): boolean {
+  if (!Number.isSafeInteger(N) || N < 1_024 || N > 16_384 || (N & (N - 1)) !== 0) return false;
+  if (!Number.isSafeInteger(r) || r < 1 || r > 8) return false;
+  if (!Number.isSafeInteger(p) || p < 1 || p > 4) return false;
+  if (!Number.isSafeInteger(keylen) || keylen < 16 || keylen > 128) return false;
+  if (!Number.isSafeInteger(maxmem) || maxmem < MIN_SCRYPT_MAXMEM_BYTES || maxmem > MAX_SCRYPT_MAXMEM_BYTES) return false;
+  // 约束验证阶段计算出的 maxmem（128*N*r*p*2）不超过硬上限。
+  return 128 * N * r * p * 2 <= MAX_SCRYPT_MAXMEM_BYTES;
+}
+
 export interface PasswordPolicy {
   /** 最小长度 */
   minLength: number;
@@ -132,9 +146,12 @@ export function validatePassword(password: string, policy: PasswordPolicy = PASS
 /** 生成自描述的 scrypt 哈希串 */
 export async function hashPassword(
   password: string,
-  params: Partial<typeof SCRYPT_DEFAULTS> = {},
+  params: { N?: number; r?: number; p?: number; keylen?: number; maxmem?: number } = {},
 ): Promise<string> {
   const p = { ...SCRYPT_DEFAULTS, ...params };
+  if (!isSafeScryptParams(p.N, p.r, p.p, p.keylen, p.maxmem)) {
+    throw new RangeError("scrypt 参数超出安全资源上限");
+  }
   const salt = randomBytes(16);
   const derived = await scryptAsync(password, salt, p.keylen, { N: p.N, r: p.r, p: p.p, maxmem: p.maxmem });
   return [
@@ -158,14 +175,14 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const N = Number(parts[1]);
   const r = Number(parts[2]);
   const p = Number(parts[3]);
-  if (!Number.isFinite(N) || !Number.isFinite(r) || !Number.isFinite(p)) return false;
+  if (!isSafeScryptParams(N, r, p, 64, 128 * N * r * p * 2)) return false;
   // noUncheckedIndexedAccess：parts[4]/parts[5] 可能是 undefined，必须先收窄再进 Buffer.from
   const saltRaw = parts[4];
   const expectedRaw = parts[5];
   if (typeof saltRaw !== "string" || typeof expectedRaw !== "string") return false;
   const salt = Buffer.from(saltRaw, "base64");
   const expected = Buffer.from(expectedRaw, "base64");
-  if (salt.length === 0 || expected.length === 0) return false;
+  if (salt.length < 8 || salt.length > 64 || expected.length < 16 || expected.length > 128) return false;
   try {
     const derived = await scryptAsync(password, salt, expected.length, {
       N,
@@ -174,7 +191,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
       // maxmem 必须随 p 放大：p=2 的哈希约需 128*N*r*p 字节；旧公式
       // 128*N*r*2 对 p=2 零余量，换 Node 版本/分配器可能直接抛错，
       // 表现为 p=2 新哈希无法登录。留 2 倍余量。
-      maxmem: 128 * N * r * p * 2,
+      maxmem: Math.min(MAX_SCRYPT_MAXMEM_BYTES, 128 * N * r * p * 2),
     });
     return derived.length === expected.length && timingSafeEqual(derived, expected);
   } catch {

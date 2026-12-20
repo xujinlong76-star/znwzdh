@@ -184,7 +184,9 @@ if (argv.includes("--update")) {
       maxDuplicateFiles: duplicateFileCount,
       groups: duplicateGroups,
     },
-    updatedAt: new Date().toISOString().slice(0, 10),
+    // 2026-12-17：去运行时间戳——同输入两次 --update 必须逐字节一致（并行会话重生成不冲突）。
+    // 追溯看 git log。
+    updatedAt: "见 git 提交记录（本文件为确定性生成物，不写运行时钟）",
   };
   writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + "\n", "utf8");
   console.log(`${P}已刷新基线：无图标 ${missing.length} 站（maxMissing=${missing.length}）；同内容图标 ${duplicateFileCount} 个文件 / ${duplicateGroups.length} 组（maxDuplicateFiles=${duplicateFileCount}）`);

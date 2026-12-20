@@ -40,20 +40,34 @@ declare global {
 
 let apiPromise: Promise<YtApi> | null = null
 
+/** API 脚本加载超时：不可达网络下脚本会挂起不报错（2026-12-18
+ *  播放器 unavailable），超时后落明确错误态（去原站/重试），
+ *  不让用户对着黑框无限等。 */
+const API_LOAD_TIMEOUT_MS = 10_000
+
 function loadYoutubeApi(): Promise<YtApi> {
   if (window.YT?.Player) return Promise.resolve(window.YT)
   if (apiPromise) return apiPromise
   apiPromise = new Promise<YtApi>((resolve, reject) => {
     const prev = window.onYouTubeIframeAPIReady
+    const timer = setTimeout(() => {
+      apiPromise = null
+      reject(new Error('YouTube IFrame API 加载超时'))
+    }, API_LOAD_TIMEOUT_MS)
     window.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timer)
       prev?.()
       if (window.YT?.Player) resolve(window.YT)
-      else reject(new Error('YouTube IFrame API 未就绪'))
+      else {
+        apiPromise = null
+        reject(new Error('YouTube IFrame API 未就绪'))
+      }
     }
     const script = document.createElement('script')
     script.src = 'https://www.youtube.com/iframe_api'
     script.async = true
     script.onerror = () => {
+      clearTimeout(timer)
       apiPromise = null
       reject(new Error('YouTube IFrame API 加载失败'))
     }

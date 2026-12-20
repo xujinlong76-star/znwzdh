@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T04:26:36.515Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T04:28:30.527Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -28,9 +28,9 @@
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 393 | 393 | 0 |
+| `scripts` | 394 | 394 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12067** | **5399** | **6667** |
+| **合计** | **12068** | **5400** | **6667** |
 
 ## `根级文件`
 
@@ -144,7 +144,7 @@
 | `apps/api/src/category-align-data.json` | 13079 |
 | `apps/api/src/client-errors.ts` | 152 |
 | `apps/api/src/config.ts` | 956 |
-| `apps/api/src/context.ts` | 271 |
+| `apps/api/src/context.ts` | 287 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/cors-origins.ts` | 50 |
 | `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
@@ -4832,10 +4832,10 @@
 | `packages/mcp/src/handlers/jobs.ts` | 87 |
 | `packages/mcp/src/handlers/plugins.ts` | 210 |
 | `packages/mcp/src/handlers/shared.ts` | 223 |
-| `packages/mcp/src/handlers/sites.ts` | 371 |
+| `packages/mcp/src/handlers/sites.ts` | 376 |
 | `packages/mcp/src/handlers/state-sync.ts` | 106 |
 | `packages/mcp/src/handlers/user-center.ts` | 212 |
-| `packages/mcp/src/host-context.ts` | 44 |
+| `packages/mcp/src/host-context.ts` | 55 |
 | `packages/mcp/src/mcp-server.ts` | 58 |
 | `packages/mcp/src/tools.ts` | 164 |
 | `packages/mcp/test/compare-sites.test.ts` | 352 |
@@ -5367,6 +5367,7 @@
 | `scripts/generate-rest-contract-types.mjs` | 93 |
 | `scripts/generate-rest-contract-types.test.ts` | 112 |
 | `scripts/generate-web-mirror.mjs` | 166 |
+| `scripts/guard-mcp-enrich-governance.mjs` | 25 |
 | `scripts/guard-patches/duration-includes-queue.json` | 17 |
 | `scripts/guard-recipes.json` | 66 |
 | `scripts/guard-recipes.test.ts` | 132 |

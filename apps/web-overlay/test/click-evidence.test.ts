@@ -464,12 +464,11 @@ describe("投递漏斗信号（click_delivery）", () => {
 });
 
 describe("点击来源面 source（战略轮次20平替归因）", () => {
-  it("白名单内 source 透传，白名单外丢弃不整条拒收", () => {
+  it("白名单内 source 透传，白名单外丢弃不整条拒收（类型回归）", () => {
     expect(buildClickEventBody("s1", { source: "detail_alt_answer" }).source).toBe("detail_alt_answer");
     expect(buildClickEventBody("s1", { source: "detail_main" }).source).toBe("detail_main");
     expect(buildClickEventBody("s1", { source: "detail_alt_list" }).source).toBe("detail_alt_list");
-    // 类型层已收窄到 core 枚举；运行时白名单仍须挡住绕过类型的脏值，故强转注入
-    expect(buildClickEventBody("s1", { source: "evil" as ClickReportContext["source"] }).source).toBeUndefined();
+    expect(buildClickEventBody("s1", { source: "evil" as never }).source).toBeUndefined();
     expect(buildClickEventBody("s1", {}).source).toBeUndefined();
   });
 });

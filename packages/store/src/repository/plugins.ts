@@ -19,6 +19,7 @@ import {
   type SitePackPayload,
 } from "@navhub/core";
 import { emitNotification } from "./notifications.ts";
+import { auditStrict } from "./events.ts";
 import { computeManifestChecksum, pluginListOrder, trendingWindowJoin } from "./plugin-helpers.ts";
 import { slugify } from "./dialect.ts";
 import { containsLike } from "../sql-like.ts";
@@ -921,32 +922,21 @@ export async function submitPluginVersion(
 
 /** 编辑精选开关（管理台；featured 仅对 published 列表生效） */
 export async function setPluginFeatured(
-  repo: Repository,
-  slug: string,
-  featured: boolean,
-  rank: number,
-  actor?: PluginActor,
+  repo: Repository, slug: string, featured: boolean, rank: number, actor?: PluginActor,
 ): Promise<PluginRecord> {
-  const existing = await getPluginBySlug(repo, slug);
-  if (!existing) throw new Error(`插件不存在：${slug}`);
-  const truthy = repo.db.dialect === "pg" ? featured : featured ? 1 : 0;
-  await repo.run("UPDATE plugins SET featured = ?, featured_rank = ?, updated_at = ? WHERE slug = ?", [
-    truthy,
-    Math.max(0, Math.min(9999, Math.trunc(rank))),
-    Date.now(),
-    slug,
-  ]);
-  const updated = await getPluginBySlug(repo, slug);
-  if (!updated) throw new Error("更新精选后无法读回");
-  await repo.audit({
-    actor: actor?.actor ?? "admin",
-    actorKind: actor?.actorKind ?? "admin",
-    action: "plugin.featured",
-    target: slug,
-    diff: { featured, rank },
-    ip: actor?.ip,
+  return repo.withTransaction(async () => {
+    const existing = await getPluginBySlug(repo, slug);
+    if (!existing) throw new Error(`插件不存在：${slug}`);
+    const truthy = repo.db.dialect === "pg" ? featured : featured ? 1 : 0;
+    await repo.run("UPDATE plugins SET featured = ?, featured_rank = ?, updated_at = ? WHERE slug = ?", [
+      truthy, Math.max(0, Math.min(9999, Math.trunc(rank))), Date.now(), slug,
+    ]);
+    const updated = await getPluginBySlug(repo, slug);
+    if (!updated) throw new Error("更新精选后无法读回");
+    await auditStrict(repo, { actor: actor?.actor ?? "admin", actorKind: actor?.actorKind ?? "admin",
+      action: "plugin.featured", target: slug, diff: { featured, rank }, ip: actor?.ip });
+    return updated;
   });
-  return updated;
 }
 
 /**
@@ -2761,33 +2751,19 @@ export async function listPluginReviewsForAdmin(
   };
 }
 
-/** 隐藏/恢复评价；隐藏后立即退出公开列表与评分聚合 */
-export async function moderatePluginReview(
-  repo: Repository,
-  reviewId: string,
-  action: "hide" | "restore",
-  note: string | null,
-  actor?: PluginActor,
-): Promise<PluginReviewRecord> {
-  const row = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
-  if (!row) throw new Error("评价不存在");
-  const status = action === "hide" ? "hidden" : "visible";
-  const now = Date.now();
-  await repo.run(
-    "UPDATE plugin_reviews SET status = ?, moderation_note = ?, moderated_at = ?, moderated_by = ?, updated_at = ? WHERE id = ?",
-    [status, note?.trim().slice(0, 500) || null, now, actor?.actor ?? "admin", now, reviewId],
-  );
-  const updated = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
-  if (!updated) throw new Error("更新评价后无法读回");
-  await repo.audit({
-    actor: actor?.actor ?? "admin",
-    actorKind: actor?.actorKind ?? "admin",
-    action: `plugin.review.${action}`,
-    target: `${row.plugin_id}:${reviewId}`,
-    diff: { from: row.status ?? "visible", to: status, note: note ?? null },
-    ip: actor?.ip,
+/** 隐藏/恢复评价；状态更新与严格审计在同一事务中提交。 */
+export async function moderatePluginReview(repo: Repository, reviewId: string, action: "hide" | "restore", note: string | null, actor?: PluginActor): Promise<PluginReviewRecord> {
+  return repo.withTransaction(async () => {
+    const row = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
+    if (!row) throw new Error("评价不存在");
+    const previousStatus = String(row.status ?? "visible"), status = action === "hide" ? "hidden" : "visible", now = Date.now();
+    const changed = await repo.runCount("UPDATE plugin_reviews SET status = ?, moderation_note = ?, moderated_at = ?, moderated_by = ?, updated_at = ? WHERE id = ? AND status = ?", [status, note?.trim().slice(0, 500) || null, now, actor?.actor ?? "admin", now, reviewId, previousStatus]);
+    if (changed !== 1) throw new Error("评价状态已变化，请刷新后重试");
+    const updated = (await repo.raw("SELECT * FROM plugin_reviews WHERE id = ? LIMIT 1", [reviewId]))[0];
+    if (!updated) throw new Error("更新评价后无法读回");
+    await auditStrict(repo, { actor: actor?.actor ?? "admin", actorKind: actor?.actorKind ?? "user", action: `plugin.review.${action}`, target: `${row.plugin_id}:${reviewId}`, diff: { from: previousStatus, to: status, note: note ?? null }, ip: actor?.ip });
+    return rowToPluginReview(updated);
   });
-  return rowToPluginReview(updated);
 }
 
 /** 公开举报：只累计计数并写事件，不自动隐藏（避免恶意举报一键下架） */

@@ -105,7 +105,7 @@ describe("快照读缓存", () => {
     const res = await app.inject({ method: "GET", url: "/api/storage?path=" + encodeURIComponent(NAV) });
     expect(res.statusCode).toBe(200);
     expect(String(res.headers["cache-control"] ?? "")).toContain("no-cache");
-    expect(String(res.headers["etag"] ?? "")).toMatch(/^".+"$/);
+    expect(String(res.headers["etag"] ?? "")).toMatch(/^W\/".+"$/);
 
     const etag = String(res.headers["etag"]);
     const second = await app.inject({

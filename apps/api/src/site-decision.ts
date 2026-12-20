@@ -243,13 +243,17 @@ function pricingOf(facets: Record<string, string[]>): SiteDecision["pricing"] {
 function rankWithPercentile(
   rank: { rank: number; total: number } | null,
 ): SiteDecision["categoryRank"] {
-  if (!rank) return null;
+  if (!rank || !Number.isFinite(rank.rank) || !Number.isFinite(rank.total)) return null;
+  const total = Math.floor(rank.total);
+  if (total <= 0) return null;
+  // 排名不超总量：集合错位时钳制（与 web lib/site-counts 同公式）。
+  const clampedRank = Math.min(Math.max(1, Math.floor(rank.rank)), total);
   return {
-    rank: rank.rank,
-    total: rank.total,
+    rank: clampedRank,
+    total,
     percentile:
-      rank.total >= PERCENTILE_MIN_TOTAL
-        ? Math.round(((rank.total - rank.rank) / rank.total) * 1000) / 10
+      total >= PERCENTILE_MIN_TOTAL
+        ? Math.min(100, Math.max(0, Math.round(((total - clampedRank) / total) * 1000) / 10))
         : null,
   };
 }

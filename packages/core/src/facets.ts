@@ -13,7 +13,7 @@
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
   Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
 }
-export type BuiltinFacetKey = "pricing" | "platform" | "form" | "language" | "scene";
+export type BuiltinFacetKey = "pricing" | "platform" | "form" | "language" | "scene" | "feature" | "access";
 export type FacetKey = BuiltinFacetKey | (string & {});
 
 export interface FacetOption {
@@ -150,6 +150,31 @@ export const CONTROLLED_FACETS: FacetDefinition[] = [
       { value: "content", label: "内容创作", labelEn: "Content", description: "写作、自媒体、笔记与排版" },
       { value: "productivity", label: "效率办公", labelEn: "Productivity", description: "协作、日程、文档与自动化" },
       { value: "ops", label: "运维与云原生", labelEn: "DevOps & Cloud", description: "容器、监控、网络与安全" },
+    ],
+  },
+  {
+    // facet 契约冻结（William 2026-12-18 拍板）：feature / access 两维。
+    // 数据与 label 口径见 deliverables/product/facet-labels.md:24-26/41-42；
+    // 存储层 site_facets 已存在这两键的历史行（feature.no_login / access.cn_direct / proxy_required），
+    // 本处只补契约定义，migration 归一 lang→language 由存储线另行处理。
+    key: "feature",
+    label: "常见特性",
+    labelEn: "Common Features",
+    description: "站点具备的免登录、免注册等使用特性",
+    multiselect: true,
+    options: [
+      { value: "no_login", label: "免注册", labelEn: "No Login Required", description: "无需注册账号即可直接使用核心功能" },
+    ],
+  },
+  {
+    key: "access",
+    label: "网络可达",
+    labelEn: "Network Access",
+    description: "站点从当前网络环境的可达性与代理需求",
+    multiselect: false,
+    options: [
+      { value: "cn_direct", label: "国内直连", labelEn: "Direct in CN", description: "国内网络可直接访问，无需代理" },
+      { value: "proxy_required", label: "需代理", labelEn: "Proxy Required", description: "通常需要海外网络环境或代理才能访问" },
     ],
   },
 ];

@@ -88,7 +88,7 @@ export function PublicNavPreviewCard({
         </p>
       </div>
 
-      {/* 站点骨架：两列迷你行，色点 + 站名 + 域名 */}
+      {/* 站点骨架：两列迷你行，中性 Globe 图标 + 站名 + 域名（不用字母替代） */}
       <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 px-3.5 py-3">
         {sites.map((site) => (
           <li key={site.domain} className="flex min-w-0 items-center gap-1.5">
@@ -97,7 +97,7 @@ export function PublicNavPreviewCard({
               className="flex size-5 shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white"
               style={{ backgroundColor: site.color }}
             >
-              {site.name.slice(0, 1)}
+              <Globe className="size-3" strokeWidth={2.5} />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-xs font-medium leading-tight">{site.name}</span>

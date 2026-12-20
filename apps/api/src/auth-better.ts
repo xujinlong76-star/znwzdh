@@ -27,6 +27,7 @@ import { verifyPassword as legacyVerifyPassword } from "@navhub/core";
 import { betterAuthSchema, type Repository } from "@navhub/store";
 import type { AppContext } from "./context.ts";
 import { secureEqual } from "./auth.ts";
+import { normalizeOriginEntry } from "./cors-origins.ts";
 
 /** 旧格式自描述前缀：scrypt$N$r$p$saltB64$hashB64（N=16384 r=8 p=1）。 */
 export const LEGACY_PREFIX = "scrypt$";
@@ -330,16 +331,11 @@ export function trustedAuthOrigins(config: {
     "http://127.0.0.1:*",
   ];
   const push = (value: string | undefined | null): void => {
-    if (!value) return;
-    const v = value.trim();
-    if (!v || v === "*") return;
-    try {
-      const origin = new URL(v).origin;
-      if (origin === "null") return;
-      if (!out.includes(origin)) out.push(origin);
-    } catch {
-      // 非法条目跳过，不阻断启动
-    }
+    // 与 CORS 白名单同一解析口径（cors-origins.ts）；`*` 不是源，过滤掉，
+    // 非法条目跳过，不阻断启动。
+    const origin = normalizeOriginEntry(value);
+    if (!origin || origin === "*") return;
+    if (!out.includes(origin)) out.push(origin);
   };
   push(config.publicUrl ?? undefined);
   for (const o of config.corsOrigins ?? []) push(o);

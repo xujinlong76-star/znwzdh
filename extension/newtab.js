@@ -7,7 +7,13 @@ const favoritesEl = document.getElementById("favorites");
 function card(site) {
   const a = document.createElement("a");
   a.className = "card";
-  a.href = site.url;
+  // 目录/收藏数据不可信：仅放行 http/https，javascript:/data:/file: 等渲染为不可点卡片
+  let safeUrl = null;
+  try {
+    const u = new URL(site.url);
+    if (u.protocol === "http:" || u.protocol === "https:") safeUrl = u.href;
+  } catch { /* 非法 URL 不可点 */ }
+  if (safeUrl) a.href = safeUrl;
   const b = document.createElement("b");
   b.textContent = site.title || site.url;
   const span = document.createElement("span");
@@ -17,17 +23,21 @@ function card(site) {
 }
 
 let timer = null;
+let searchSeq = 0;
 qEl.addEventListener("input", () => {
   clearTimeout(timer);
+  const seq = ++searchSeq;
   const q = qEl.value.trim();
   if (!q) { resultsEl.replaceChildren(); statusEl.textContent = ""; return; }
   timer = setTimeout(async () => {
     statusEl.textContent = "搜索中…";
     try {
       const sites = await searchSites(q);
+      if (seq !== searchSeq) return; // 旧响应不得覆盖新输入（含清空后回填）
       resultsEl.replaceChildren(...sites.map(card));
       statusEl.textContent = sites.length ? "" : "没有找到匹配工具，换个说法试试。";
     } catch {
+      if (seq !== searchSeq) return;
       statusEl.textContent = "搜索暂时不可用，请稍后再试。";
     }
   }, 250);

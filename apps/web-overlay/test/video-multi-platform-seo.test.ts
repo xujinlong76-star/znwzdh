@@ -354,5 +354,36 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(result.ok).toBe(false)
       expect(result.error).toContain('第 1 批')
     })
+
+    it('默认 keyLocation 指向运行时路由 /indexnow-key.txt，不用构建期 /{key}.txt', async () => {
+      const bodies: Array<{ host: string; key: string; keyLocation: string }> = []
+      const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return new Response(null, { status: 202 })
+      })
+      const result = await submitUrlsToIndexNow(['https://nav.example.com/videos/v/v0'], {
+        key: 'test-key-12345678',
+        siteOrigin: 'https://nav.example.com',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+      expect(result.ok).toBe(true)
+      expect(bodies).toHaveLength(1)
+      expect(bodies[0].keyLocation).toBe('https://nav.example.com/indexnow-key.txt')
+    })
+
+    it('显式 keyLocation 优先于默认运行时路由', async () => {
+      const bodies: Array<{ keyLocation: string }> = []
+      const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return new Response(null, { status: 202 })
+      })
+      await submitUrlsToIndexNow(['https://nav.example.com/videos/v/v0'], {
+        key: 'test-key-12345678',
+        siteOrigin: 'https://nav.example.com',
+        keyLocation: 'https://nav.example.com/custom-key.txt',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+      expect(bodies[0].keyLocation).toBe('https://nav.example.com/custom-key.txt')
+    })
   })
 })

@@ -14,6 +14,7 @@ import { FolderCardWithMergeHighlight } from '@/components/folder-card-with-merg
 import { useSiteSignals } from '@/lib/site-signals'
 import { CategoryInSituControls } from '@/components/category-in-situ-controls'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
+import { CategoryMenuDropdown } from '@/components/category-menu-dropdown'
 /**
  * 模块缩放手柄（Bundle 瘦身第三刀 a）：手柄本体约 20KB 代码，只在排版编辑态
  * 才渲染（非编辑态返回 null），平时不进 `/` 初始 chunk。`next/dynamic`
@@ -1756,13 +1757,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                             )}
                             style={!embeddedInBento && moduleHeightPx ? { maxHeight: `${moduleHeightPx}px` } : undefined}
                           >
-                            {/* 二级分类快速切换导航轨（仅在拥有多个子分类且未折叠时渲染）
-                                首屏瘦身：接入 HorizontalScrollFade（滚轮横滚、mask 渐隐、
-                                左右箭头），替代手写 overflow-x-auto + 生硬裁剪；tablist
-                                语义与 ←/→ 漫游经 role/onKeyDown 透传到滚动容器。 */}
+                            {/* 二级分类快速切换导航轨：左/右横滑 + 右端固定「全部 ▾」下拉面板（方案 A），DIY 编辑态隐藏 */}
                             {!isEditingLayout && subCats.length > 1 && (
+                              <div className="flex min-w-0 items-center gap-2">
                               <HorizontalScrollFade
                                 role="tablist"
+                                className="min-w-0 flex-1"
                                 ariaLabel={`${category.title} 子分类快速切换`}
                                 onKeyDown={(e) => {
                                   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
@@ -1845,7 +1845,30 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     </button>
                                   )
                                 })}
-                              </HorizontalScrollFade>
+                                </HorizontalScrollFade>
+                                <CategoryMenuDropdown
+                                  items={[
+                                    { id: '__all__', label: '全部', count: totalCount, group: category.title },
+                                    ...(sortedDirectItems.length > 0
+                                      ? [{ id: '__direct__', label: '精选直属', count: sortedDirectItems.length, group: category.title }]
+                                      : []),
+                                    ...subCats
+                                      .filter((sub) => sub.items && sub.items.length > 0)
+                                      .map((sub) => ({
+                                        id: sub.id,
+                                        label: sub.title,
+                                        count: sub.items?.length || 0,
+                                        group: category.title,
+                                      })),
+                                  ]}
+                                  activeId={selectedSubCatId ?? '__all__'}
+                                  onSelect={(id) => handleSelectSubCat(id === '__all__' ? null : id)}
+                                  triggerLabel="全部"
+                                  ariaLabel={`展开「${category.title}」全部子分类`}
+                                  panelTitle={`${category.title} · 子分类`}
+                                  hidden={isEditingLayout}
+                                />
+                              </div>
                             )}
 
                             {/* 筛选零匹配友好空态 */}

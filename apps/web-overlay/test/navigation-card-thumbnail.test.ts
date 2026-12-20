@@ -269,7 +269,8 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
     expect(cardSrc).toContain("'h-full w-full rounded-none object-contain'")
     expect(cardSrc).toContain("'h-full w-full rounded-none object-cover'")
     expect(cardSrc).toContain("thumbnail.kind !== 'favicon' && 'p-0'")
-    expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,2.5rem)]')
+    // 2026-12-20 卡片图标放大：默认 40px(2.5rem) → 48px(3rem)，不删断言、按新行为改写。
+    expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,3rem)]')
   })
 
   it('缩略图是装饰性的，不进读屏、不抢点击（外链覆盖层仍是唯一入口）', () => {

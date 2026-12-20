@@ -1,0 +1,288 @@
+{
+  "report": [
+    {
+      "label": "home-editorial-390",
+      "route": "/",
+      "style": "editorial",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "imgs": 4,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": {
+          "w": 48,
+          "h": 48
+        },
+        "titleFs": "16px",
+        "descFs": "14px",
+        "quickJumpVisible": true,
+        "brandCount": 1,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 4
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-390",
+      "route": "/",
+      "style": "atelier",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "imgs": 4,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": {
+          "w": 48,
+          "h": 48
+        },
+        "titleFs": "16px",
+        "descFs": "14px",
+        "quickJumpVisible": true,
+        "brandCount": 1,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 4
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-768",
+      "route": "/",
+      "style": "editorial",
+      "viewport": "768x1024",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "ovf": false,
+        "scrollW": 758,
+        "innerW": 768,
+        "imgs": 22,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": {
+          "w": 48,
+          "h": 48
+        },
+        "titleFs": "16px",
+        "descFs": "14px",
+        "quickJumpVisible": true,
+        "brandCount": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 4
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-1366",
+      "route": "/",
+      "style": "editorial",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "imgs": 24,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": {
+          "w": 48,
+          "h": 48
+        },
+        "titleFs": "16px",
+        "descFs": "14px",
+        "quickJumpVisible": false,
+        "brandCount": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 3
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-1366",
+      "route": "/",
+      "style": "atelier",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "imgs": 24,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": {
+          "w": 48,
+          "h": 48
+        },
+        "titleFs": "16px",
+        "descFs": "14px",
+        "quickJumpVisible": false,
+        "brandCount": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 3
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-1920",
+      "route": "/",
+      "style": "editorial",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "ovf": false,
+        "scrollW": 1910,
+        "innerW": 1920,
+        "imgs": 32,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": {
+          "w": 48,
+          "h": 48
+        },
+        "titleFs": "16px",
+        "descFs": "14px",
+        "quickJumpVisible": false,
+        "brandCount": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 3
+      },
+      "errs": []
+    },
+    {
+      "label": "category-editorial-1366",
+      "route": "/category/ai-tools",
+      "style": "editorial",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": null,
+        "titleFs": null,
+        "descFs": null,
+        "quickJumpVisible": false,
+        "brandCount": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 0
+      },
+      "errs": []
+    },
+    {
+      "label": "category-atelier-390",
+      "route": "/category/ai-tools",
+      "style": "atelier",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": null,
+        "titleFs": null,
+        "descFs": null,
+        "quickJumpVisible": false,
+        "brandCount": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 0
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-editorial-1366",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "editorial",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": null,
+        "titleFs": null,
+        "descFs": null,
+        "quickJumpVisible": false,
+        "brandCount": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 0
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-atelier-390",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "atelier",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "iconBoxRect": null,
+        "titleFs": null,
+        "descFs": null,
+        "quickJumpVisible": false,
+        "brandCount": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "allMenuTriggers": 0
+      },
+      "errs": []
+    }
+  ],
+  "menuTest": {
+    "ok": true,
+    "expanded": "true",
+    "itemCount": 18
+  },
+  "escClosed": true
+}

@@ -17,27 +17,40 @@ html[data-visual-style] [data-custom-size] {
   border-radius: 0 !important;
 }
 
-/* 详情页全直角红线（2026-12-20 William/Muse 终审裁定）：
-   双风格（editorial 与 atelier）下详情页全部卡片、面板、按钮、标签、输入框与媒体框
-   一律 0px 直角（仅保留 8px/12px 状态圆点与转圈 loader）；atelier 仍通过冷灰画布 + 钴蓝
-   主色 + 柔和阴影维持鲜明风格差异。 */
-html[data-visual-style] [data-page-scope="site-detail"] :is(
+/* 全站直角红线（2026-12-20 William/Muse 令：不只详情页，全站卡片/面板/按钮/标签/表单/下拉
+   与图片图标一律 0px 直角；仅保留 <=12px 状态圆点与转圈 loader）。
+   双风格人格靠配色与层次区分：editorial 暖象牙纸+墨线+朱红；atelier 冷灰底+钴蓝+柔和阴影。 */
+html[data-visual-style] :is(
+  img,
+  [data-site-icon-frame],
+  [data-site-screenshot],
+  [data-custom-size]
+) {
+  border-radius: 0 !important;
+}
+
+html[data-visual-style] :is(
   .rounded,
   [class*="rounded-2xl"],
   [class*="rounded-xl"],
   [class*="rounded-lg"],
   [class*="rounded-md"],
   [class*="rounded-sm"],
-  [data-visual-role="hero"],
-  [data-visual-role="panel"],
   [data-visual-role="card"],
+  [data-visual-role="panel"],
+  [data-visual-role="hero"],
+  [data-visual-role="cat-header"],
+  [data-visual-role="cat-item"],
   [data-visual-role="screenshot"],
-  [data-site-icon-frame],
-  button,
-  a,
+  [data-navhub-site-id],
+  form[role="search"],
+  [role="menu"],
+  [role="dialog"],
+  button.rounded-full,
+  a.rounded-full,
   span.rounded-full,
   div.rounded-full
-):not(.w-2):not(.h-2):not(.w-1\.5):not(.w-3):not(.animate-spin) {
+):not(.w-2):not(.h-2):not(.w-1\.5):not(.w-3):not(.h-3):not(.animate-spin) {
   border-radius: 0 !important;
 }
 
@@ -190,8 +203,8 @@ html[data-visual-style] #quick-access-tray button[aria-label*="快捷坞模式"]
   background: hsl(var(--secondary));
 }
 
-/* 清晰统一的键盘 focus-visible 轮廓 */
-html[data-visual-style] :is(a, button, input, select, textarea):focus-visible {
+/* 清晰统一的键盘 focus-visible 轮廓（覆盖首页、搜索、目录、市场、分类、详情） */
+html[data-visual-style] :is(a, button, input, select, textarea, [role="tab"], [role="menuitem"], [role="option"], [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
 }
@@ -261,15 +274,15 @@ html[data-visual-style="editorial"] footer {
   background: hsl(var(--background));
 }
 
-/* ---- 方案 A「清朗工坊」柔和现代分层（仅图片/图标保持 0px 直角） ---- */
+/* ---- 方案 A「清朗工坊」色彩与轻投影分层（全站同样遵循 0px 直角红线） ---- */
 html[data-visual-style="atelier"] [data-visual-role="card"],
 html[data-visual-style="atelier"] [data-navhub-site-id],
 html[data-visual-style="atelier"] [data-visual-role="cat-header"],
 html[data-visual-style="atelier"] [data-visual-role="cat-item"],
 html[data-visual-style="atelier"] [data-visual-role="hero"],
 html[data-visual-style="atelier"] [data-visual-role="panel"] {
-  border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.045);
+  border-radius: 0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.055);
 }
 
 html[data-visual-style="atelier"] [data-visual-role="card"]:hover,

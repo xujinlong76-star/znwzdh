@@ -61,7 +61,10 @@ import {
   normalizeSettings,
   type FeatureKey,
 } from '@/lib/site-settings'
-import { readLocalHiddenHomeModules } from '@/lib/personal-home-modules'
+import {
+  readLocalHiddenHomeModules,
+  subscribeLocalHiddenHomeModules,
+} from '@/lib/personal-home-modules'
 import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
 import { Button } from '@/registry/new-york/ui/button'
@@ -362,7 +365,9 @@ export function NavigationContent({
   // 个人设置优先于全站默认。水合后再读本机值，避免 SSR/CSR 首帧不一致。
   const [personalHidden, setPersonalHidden] = useState<ReadonlySet<FeatureKey>>(new Set())
   useEffect(() => {
-    setPersonalHidden(new Set(readLocalHiddenHomeModules()))
+    const reread = () => setPersonalHidden(new Set(readLocalHiddenHomeModules()))
+    reread()
+    return subscribeLocalHiddenHomeModules(reread)
   }, [])
   const sectionOn = useCallback(
     (key: FeatureKey) => homeControl.features[key] && !personalHidden.has(key),
@@ -1984,10 +1989,12 @@ export function NavigationContent({
         )}
 
         {/* 吸顶分类快捷直达导航轨（聚焦单分类时自动收起，避免与聚焦导航条重复占高） */}
-        {viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
+        {/* 快跳条档位：手机(<640px) + 平板(640–1023px) 可用；桌面 lg+ 由常驻侧栏承接；DIY 编辑态隐藏 */}
+        {!isEditingLayout && viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
           <div data-feature-id="mod:workspace-bar" className="relative">
             <CategoryQuickJumpBar
-              className="hidden sm:block lg:hidden"
+              className="block lg:hidden"
+              isEditingLayout={isEditingLayout}
               categories={sortedCategories.map((cat) => ({
                 id: cat.id,
                 title: cat.title,

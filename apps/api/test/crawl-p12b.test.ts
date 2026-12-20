@@ -295,6 +295,20 @@ describe("评测入口与 crawl_moderate shadow", () => {
     expect(metrics.sampleSize).toBe(res.json().sampleSize);
   });
 
+  it("moderation-run 审计失败时回滚新任务入队", async () => {
+    const original = ctx.repo.auditStrict.bind(ctx.repo);
+    ctx.repo.auditStrict = async () => { throw new Error("audit unavailable"); };
+    let failed;
+    try {
+      failed = await call("POST", "/api/admin/crawl/moderation-run", "operator", {});
+    } finally {
+      ctx.repo.auditStrict = original;
+    }
+    expect(failed!.statusCode).toBe(500);
+    const jobs = await ctx.repo.raw("SELECT id FROM jobs WHERE kind='crawl_moderate'");
+    expect(jobs).toHaveLength(0);
+  });
+
   it("moderation-run 入队 crawl_moderate 并回 202 回执", async () => {
     const res = await call("POST", "/api/admin/crawl/moderation-run", "operator", {});
     expect(res.statusCode).toBe(202);

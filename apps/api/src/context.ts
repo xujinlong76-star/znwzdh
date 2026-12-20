@@ -12,10 +12,12 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createEmbeddingService, type EmbeddingService } from "@navhub/ai";
-import { createMailTransport, type MailTransport } from "@navhub/ai";
+import { createMailTransport, type MailTransport, type ChatOptions, type ChatResult } from "@navhub/ai";
 import { Repository, SearchEngine, SqliteFtsStore, SqliteVecStore, openDb, type Db, type FullTextStore, type PluginOps, type VectorStore } from "@navhub/store";
 import type { AppConfig } from "./config.ts";
-import { refreshLlmCapability } from "./llm-config.ts";
+import { refreshLlmCapability, resolveLlm, type ResolvedLlm as ApiResolvedLlm } from "./llm-config.ts";
+import { createEnrichLlmCall } from "./llm-usage.ts";
+import type { ResolvedLlm as McpResolvedLlm, LlmConfig as McpLlmConfig } from "@navhub/core";
 import { searchPluginsSemantic } from "./plugins-search.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { removePluginIndex } from "./index-plugin.ts";
@@ -53,6 +55,13 @@ export interface AppContext {
    * 把 mode 放宽成 string，等于没有约束。现在两侧共享一份声明。
    */
   pluginOps: PluginOps;
+  /** MCP 宿主钩子：LLM 解析（不装配时 MCP 富化永远走启发式）。 */
+  resolveLlm?: (identity?: string | null) => Promise<McpResolvedLlm>;
+  /** MCP 宿主钩子：富化调用网关（统一 callLlm 治理层）。 */
+  enrichLlmCall?: (
+    resolved: McpResolvedLlm,
+    identity?: string | null,
+  ) => (provider: McpLlmConfig, opts: ChatOptions) => Promise<ChatResult>;
   close(): Promise<void>;
 }
 
@@ -248,6 +257,13 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
       // 插件语义检索：转发到 plugins-search 的同名实现
       searchPluginsSemantic: (query, limit) => searchPluginsSemantic(context, { q: query, limit }),
     },
+    // MCP 宿主钩子：LLM 解析与富化调用网关（与 REST 共用同一份 callLlm 治理层）
+    resolveLlm: async (identity) => (await resolveLlm(context, identity)) as unknown as McpResolvedLlm,
+    enrichLlmCall: (resolved, identity) =>
+      createEnrichLlmCall(context, resolved as unknown as ApiResolvedLlm, identity, "enrich") as unknown as (
+        provider: McpLlmConfig,
+        opts: ChatOptions,
+      ) => Promise<ChatResult>,
     // 关闭上下文：先刷 LinUCB 状态，再关数据库与 embedding
     async close() {
       try {

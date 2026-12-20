@@ -22,6 +22,7 @@ import {
   saveCrawlAiModerationPolicy,
   CrawlModerationPolicyInputSchema,
 } from "../crawl-moderation-policy.ts";
+import { enqueueCrawlModerationJob } from "../crawl-moderation-enqueue.ts";
 import { sendError } from "../error-envelope.ts";
 import { buildCrawlObservability, loadCrawlObservabilityRows, summarizeAiModeration } from "./crawl-overview.ts";
 
@@ -988,9 +989,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   });
 
   app.post("/api/admin/crawl/moderation-run", {config:{scope:"admin",rateLimit:{max:10,timeWindow:"1 minute"}}}, async(req,reply)=>{
-    const actor=String(req.auth.actor??"admin");
-    const jobId=await ctx.repo.enqueueJobIfAbsent("crawl_moderate",{trigger:"manual",actor});
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_run_enqueue",target:jobId??"already-queued",diff:{}});
+    const jobId=await enqueueCrawlModerationJob(ctx,{actor:String(req.auth.actor??"admin"),actorKind:req.auth.kind,ip:req.ip});
     reply.code(202);
     return {ok:true,jobId,queued:jobId!==null};
   });

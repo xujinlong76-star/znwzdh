@@ -378,7 +378,20 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/admin/plugins/seed-sync",
     { config: { scope: "admin" } },
     async (req, reply) => {
-      const jobId = await ctx.repo.enqueueJobIfAbsent("plugin_seed_sync", {});
+      const jobId = await ctx.repo.withTransaction(async () => {
+        const createdId = await ctx.repo.enqueueJobIfAbsent("plugin_seed_sync", {});
+        if (createdId) {
+          await ctx.repo.auditStrict({
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "plugin.seed_sync_queued",
+            target: "catalog",
+            diff: { jobId: createdId },
+            ip: req.ip,
+          });
+        }
+        return createdId;
+      });
       let deduplicated = false;
       let id = jobId;
       if (!id) {
@@ -394,20 +407,6 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 正常情况下到不了：enqueueJobIfAbsent 回 null 当且仅当已有在途任务
         reply.code(500);
         return { error: "ENQUEUE_FAILED", message: "种子同步任务入队失败，未执行任何写入" };
-      }
-      if (!deduplicated) {
-        void ctx.repo
-          .audit({
-            actor: req.auth.actor,
-            actorKind: req.auth.kind,
-            action: "plugin.seed_sync_queued",
-            target: "catalog",
-            diff: { jobId: id },
-            ip: req.ip,
-          })
-          .catch(() => {
-            // 审计/遥测类写库失败即丢弃。
-          });
       }
       // Runner 关闭（NAVHUB_JOBS_ENABLED=0）时入队任务无人认领：请求内跑完
       // 再回 202，状态端点直接给终态（去重命中的 pending 任务同理）

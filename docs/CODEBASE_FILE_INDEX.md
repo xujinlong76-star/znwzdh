@@ -10,18 +10,6 @@
 
 | 区域 | 已跟踪文件 | 逐条列出 | 二进制资源（仅计数） |
 | :--- | ---: | ---: | ---: |
-| `apps/web-overlay/src/app/site/[id]/page.tsx` | 468 |
-| `apps/web-overlay/src/components/site-detail-view.tsx` | 1772 |
-| `apps/web-overlay/src/lib/seo/json-ld.ts` | 366 |
-| `apps/web-overlay/src/lib/seo/metadata.ts` | 155 |
-| `apps/web-overlay/src/lib/seo/site-dates.ts` | 68 |
-| `apps/web-overlay/test/json-ld.test.ts` | 381 |
-| `apps/web-overlay/test/share-brand-og.test.ts` | 142 |
-| `apps/web-overlay/test/site-dates.test.ts` | 71 |
-| `apps/web-overlay/test/u424-p1-timezone.test.ts` | 226 |
-| `docs/docs-index.json` | 1822 |
-| `docs/metrics.json` | 63 |
-| `docs/strategy/seo-site-webpage-datemodified-20261218.md` | 22 |
 | `根级文件` | 42 | 41 | 1 |
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 22 | 22 | 0 |
@@ -73,8 +61,11 @@
 | `README.md` | 262 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
+| `apps/web-overlay/src/lib/seo/site-dates.ts` | 68 |
+| `apps/web-overlay/test/site-dates.test.ts` | 71 |
 | `coverage-thresholds.json` | 1044 |
 | `docker-compose.yml` | 58 |
+| `docs/strategy/seo-site-webpage-datemodified-20261218.md` | 22 |
 | `lychee.toml` | 5 |
 | `package.json` | 119 |
 | `patch-child-process.mjs` | 11 |
@@ -2124,7 +2115,7 @@
 | `apps/web-overlay/src/app/site/[id]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/site/[id]/layout.tsx` | 9 |
 | `apps/web-overlay/src/app/site/[id]/opengraph-image.tsx` | 71 |
-| `apps/web-overlay/src/app/site/[id]/page.tsx` | 438 |
+| `apps/web-overlay/src/app/site/[id]/page.tsx` | 468 |
 | `apps/web-overlay/src/app/sitemap.ts` | 205 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
@@ -2424,7 +2415,7 @@
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 418 |
 | `apps/web-overlay/src/components/site-decision-kit.tsx` | 389 |
-| `apps/web-overlay/src/components/site-detail-view.tsx` | 1775 |
+| `apps/web-overlay/src/components/site-detail-view.tsx` | 1772 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 51 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 2021 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 664 |
@@ -2900,8 +2891,8 @@
 | `apps/web-overlay/src/lib/seo/category-url.ts` | 86 |
 | `apps/web-overlay/src/lib/seo/doc-category.ts` | 96 |
 | `apps/web-overlay/src/lib/seo/feed.ts` | 112 |
-| `apps/web-overlay/src/lib/seo/json-ld.ts` | 301 |
-| `apps/web-overlay/src/lib/seo/metadata.ts` | 146 |
+| `apps/web-overlay/src/lib/seo/json-ld.ts` | 366 |
+| `apps/web-overlay/src/lib/seo/metadata.ts` | 155 |
 | `apps/web-overlay/src/lib/seo/og-card.tsx` | 141 |
 | `apps/web-overlay/src/lib/seo/og-text.ts` | 69 |
 | `apps/web-overlay/src/lib/seo/origin.ts` | 89 |
@@ -3447,7 +3438,7 @@
 | `apps/web-overlay/test/install-state.test.ts` | 51 |
 | `apps/web-overlay/test/jobs-honesty.test.ts` | 244 |
 | `apps/web-overlay/test/json-ld-safety.test.ts` | 57 |
-| `apps/web-overlay/test/json-ld.test.ts` | 304 |
+| `apps/web-overlay/test/json-ld.test.ts` | 381 |
 | `apps/web-overlay/test/keyboard-activation.test.ts` | 397 |
 | `apps/web-overlay/test/knn-detail-link-guard.test.ts` | 65 |
 | `apps/web-overlay/test/label-association.test.ts` | 231 |
@@ -3701,7 +3692,7 @@
 | `apps/web-overlay/test/seo-tags-index-itemlist.test.ts` | 51 |
 | `apps/web-overlay/test/seo-videos-index-itemlist.test.ts` | 131 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |
-| `apps/web-overlay/test/share-brand-og.test.ts` | 132 |
+| `apps/web-overlay/test/share-brand-og.test.ts` | 142 |
 | `apps/web-overlay/test/shared-js-floor-guard.test.ts` | 122 |
 | `apps/web-overlay/test/shortlink-invalid-notice.test.ts` | 96 |
 | `apps/web-overlay/test/shortlink-target.test.ts` | 58 |
@@ -3853,7 +3844,7 @@
 | `apps/web-overlay/test/tw-variant-guard.test.ts` | 42 |
 | `apps/web-overlay/test/u155-diy-entry-guard.test.ts` | 183 |
 | `apps/web-overlay/test/u424-p0-timezone.test.ts` | 130 |
-| `apps/web-overlay/test/u424-p1-timezone.test.ts` | 225 |
+| `apps/web-overlay/test/u424-p1-timezone.test.ts` | 226 |
 | `apps/web-overlay/test/undo-bar-state.test.ts` | 67 |
 | `apps/web-overlay/test/undo-stack.test.ts` | 377 |
 | `apps/web-overlay/test/url-health-jobs-pages.test.ts` | 71 |
@@ -4375,7 +4366,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1816 |
+| `docs/docs-index.json` | 1822 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |

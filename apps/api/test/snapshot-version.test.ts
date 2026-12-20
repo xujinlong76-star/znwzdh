@@ -292,7 +292,7 @@ describe("压缩与 ETag 的钩子顺序", () => {
     expect(first.statusCode).toBe(200);
     expect(String(first.headers["content-encoding"] ?? "")).toContain("gzip");
     const etag = String(first.headers["etag"] ?? "");
-    expect(etag, "压缩后的响应必须照样带 ETag").toMatch(/^".+"$/);
+    expect(etag, "压缩后的响应必须照样带 ETag").toMatch(/^W\/".+"$/);
     expect(String(first.headers["vary"] ?? "").toLowerCase()).toContain("accept-encoding");
 
     const second = await app.inject({

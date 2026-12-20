@@ -9,7 +9,7 @@
  * 布局改了场景不跟变——对话框顶部一句话写明白。
  */
 import React from 'react'
-import { Check, Pencil, RefreshCw, Star, Trash2 } from 'lucide-react'
+import { Check, Layers, Pencil, RefreshCw, Star, Trash2 } from 'lucide-react'
 import { Button } from '@/registry/new-york/ui/button'
 import {
   Dialog,
@@ -291,7 +291,7 @@ export function SceneManagerDialog({
                   <li key={scene.id} className="rounded-lg border border-border/60 p-3">
                     <div className="flex items-center gap-2">
                       <span className="shrink-0 text-base leading-none" aria-hidden>
-                        {scene.icon ?? scene.name.slice(0, 1)}
+                        {scene.icon ?? <Layers className="h-4 w-4" aria-hidden />}
                       </span>
                       {renamingId === scene.id ? (
                         <span className="flex min-w-0 flex-1 gap-2">

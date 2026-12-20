@@ -102,8 +102,8 @@ describe("收录型页面的 canonical", () => {
       ["src/app/terms/page.tsx", "/terms"],
     ] as const) {
       const src = overlayFile(file);
-      expect(src, `${file} 应经 pageShareMetadata 产出 og:url`).toContain(
-        `pageShareMetadata({ url: '${url}'`,
+      expect(src, `${file} 应经 pageShareMetadata 产出 og:url`).toMatch(
+        new RegExp(`pageShareMetadata\\(\\{\\s*url: '${url}'`),
       );
       expect(src, `${file} 不应手写 openGraph 整体替换根布局字段`).not.toMatch(/openGraph\s*:/);
     }

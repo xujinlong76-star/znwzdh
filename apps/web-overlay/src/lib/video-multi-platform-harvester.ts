@@ -124,7 +124,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   // 1. Bilibili（BV 号强标识优先；bvid/aid 双通道 + 域名兜底）
   {
     platform: 'bilibili',
-    patterns: [/(BV[a-zA-Z0-9]{10})/i, /\/av(\d+)/i, /bilibili\.com|b23\.tv/i],
+    patterns: [/(BV[a-zA-Z0-9]{10})/i, /\/av(\d+)/i, /^(?:https?:\/\/)?(?:[^\/]+\.)?(?:bilibili\.com|b23\.tv)(?:\/|$)/i],
     // 从 B 站链接解析视频标识：BV 号优先，av 号次之，拼规范链接
     build: (_match, url) => {
       const bvidMatch = url.match(/(BV[a-zA-Z0-9]{10})/i)
@@ -145,7 +145,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   {
     platform: 'youtube',
     patterns: [
-      /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i,
+      /^(?:https?:\/\/)?(?:(?:www\.|m\.)?youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i,
     ],
     // 从 YouTube 链接取视频 id，拼标准 watch 链接
     build: (match) => ({
@@ -157,7 +157,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   // 3. Vimeo
   {
     platform: 'vimeo',
-    patterns: [/(?:vimeo\.com\/(?:video\/|channels\/[^\/]+\/)?|player\.vimeo\.com\/video\/)(\d{6,12})/i],
+    patterns: [/^(?:https?:\/\/)?(?:(?:www\.)?vimeo\.com\/(?:video\/|channels\/[^\/]+\/)?|player\.vimeo\.com\/video\/)(\d{6,12})/i],
     // 从 Vimeo 链接取视频 id，拼标准播放链接
     build: (match) => ({
       platform: 'vimeo',
@@ -168,7 +168,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   // 4. TED Talks
   {
     platform: 'ted',
-    patterns: [/ted\.com\/talks\/([a-zA-Z0-9_-]+)/i],
+    patterns: [/^(?:https?:\/\/)?(?:www\.)?ted\.com\/talks\/([a-zA-Z0-9_-]+)/i],
     // 从 TED 链接取演讲 slug，拼标准演讲链接
     build: (match) => ({
       platform: 'ted',
@@ -179,7 +179,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   // 5. Dailymotion
   {
     platform: 'dailymotion',
-    patterns: [/(?:dailymotion\.com\/(?:video|embed\/video)\/|dai\.ly\/)([a-zA-Z0-9]+)/i],
+    patterns: [/^(?:https?:\/\/)?(?:(?:www\.)?dailymotion\.com\/(?:video|embed\/video)\/|dai\.ly\/)([a-zA-Z0-9]+)/i],
     // 从 Dailymotion 链接取视频 id，拼标准播放链接
     build: (match) => ({
       platform: 'dailymotion',

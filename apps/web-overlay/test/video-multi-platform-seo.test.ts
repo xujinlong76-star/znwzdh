@@ -72,6 +72,24 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       })
     })
 
+    it('仿冒域名不得被认成官方平台（CodeQL missing-regexp-anchor #326 同族）', () => {
+      for (const url of [
+        'https://badvimeo.com/76979871',
+        'https://vimeo.com.evil.com/76979871',
+        'https://evil.com/vimeo.com/76979871',
+        'https://nott ted.com/talks/abc'.replace(' ', ''),
+        'https://ted.com.evil.com/talks/abc',
+        'https://notyoutube.com/watch?v=dQw4w9WgXcQ',
+        'https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ',
+        'https://notdailymotion.com/video/x8abcde',
+      ]) {
+        expect(detectVideoPlatform(url)?.platform).toBe('custom')
+      }
+      // 裸域名与 www 子域仍可识别
+      expect(detectVideoPlatform('vimeo.com/76979871')?.platform).toBe('vimeo')
+      expect(detectVideoPlatform('https://www.vimeo.com/76979871')?.platform).toBe('vimeo')
+    })
+
     it('注册表包含完整的 7 个平台能力声明', () => {
       // 2026-11-13 B 组 #27：抖音 / 快手 / 西瓜 / 小红书 / 腾讯 / 优酷 6 个平台下线，13 → 7
       expect(Object.keys(VIDEO_PLATFORM_REGISTRY)).toHaveLength(7)

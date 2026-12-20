@@ -364,8 +364,12 @@ describe("archive 公开聚合端点的缓存策略", () => {
       headers: { "accept-encoding": "gzip" },
     });
     expect(gz.statusCode).toBe(200);
-    // ETag 按未压缩 payload 算：同快照不同编码，ETag 必须一致（钩子 :736 哈希的是
-    // onSend 收到的未压缩 payload；即使压缩钩子生效，ETag 仍基于未压缩体）。
+    // ETag 按未压缩 payload 算：同快照不同编码语义等价、字节不同，
+    // 只能用弱校验 W/"…" 共用（RFC 9110 §8.8.1：强 ETag 必须随
+    // 表示字节变化，gzip/identity 共用强 ETag 是声明与事实不一致，
+    // 共享缓存据此可能把一种编码的体当另一种复用）。弱校验下跨
+    // 编码条件请求仍 304（弱比较），效率不丢。
+    expect(String(plain.headers["etag"])).toMatch(/^W\/".+"$/);
     expect(gz.headers["etag"]).toBe(plain.headers["etag"]);
     // 注：压缩钩子是否生效取决于测试 app 是否注册 registerCompression（main.ts:42
     // 才注册，inject 测试链可能未走），故不断言 vary/accept-encoding——那依赖压缩

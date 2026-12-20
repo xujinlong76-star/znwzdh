@@ -71,6 +71,15 @@ interface AdminLayoutClientProps {
 
 const menuItems = [
   {
+    title: "运维可视化",
+    href: "/admin/visual/health",
+    icon: HeartPulse,
+    subItems: [
+      { title: "系统健康", href: "/admin/visual/health" },
+      { title: "任务流水线", href: "/admin/visual/jobs" }
+    ]
+  },
+  {
     title: "仪表盘",
     href: "/admin",
     icon: LayoutDashboard

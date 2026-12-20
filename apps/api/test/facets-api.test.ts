@@ -59,7 +59,11 @@ describe("Facets API & Filtering", () => {
     const body = res.json();
     expect(body.ok).toBe(true);
     expect(Array.isArray(body.definitions)).toBe(true);
-    expect(body.definitions.length).toBe(5);
+    // facet 契约冻结（2026-12-18 拍板）新增 feature/access 两维：5 → 7。
+    expect(body.definitions.length).toBe(7);
+    expect(body.definitions.map((d: any) => d.key)).toEqual(
+      expect.arrayContaining(["feature", "access"]),
+    );
 
     const pricing = body.facets.find((f: any) => f.key === "pricing");
     expect(pricing).toBeDefined();

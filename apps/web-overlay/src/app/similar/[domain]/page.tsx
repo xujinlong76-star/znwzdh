@@ -68,6 +68,10 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical },
+    // 零命中（无报告/空结果/哨兵参数）是薄壳：任意域名都能拼出这个 URL，
+    // 可索引会制造无限薄页空间。与 /similar?q= 变体、site 降级壳同口径
+    // noindex,follow；有真实命中时保持可索引，恢复命中后标记自动消失。
+    ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ title, description, url: canonical })),
   }
 }
@@ -91,10 +95,6 @@ export default async function SimilarDomainPage({
 
   const displayName = report?.target?.site.title ?? decoded
   const topItems = (report?.items ?? []).slice(0, 10)
-  const cnOrFreeNames = topItems
-    .filter((i) => i.decision?.cnDirect || i.isOpenSource || i.decision?.pricing === 'free')
-    .slice(0, 4)
-    .map((i) => i.site.title)
 
   const itemListLd =
     origin && topItems.length > 0
@@ -114,43 +114,10 @@ export default async function SimilarDomainPage({
         }
       : null
 
-  const faqLd =
-    origin && topItems.length > 0
-      ? {
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          mainEntity: [
-            {
-              '@type': 'Question',
-              name: `与 ${displayName} 最相似的替代网站有哪些？`,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: `根据标签特异性、语义内容、分类亲缘、产品定位与图谱受众 5 维综合评分，与 ${displayName} 最相似的站点包括 ${topItems
-                  .slice(0, 5)
-                  .map((i) => `${i.site.title}（相似度 ${i.similarityPercent}%）`)
-                  .join('、')}。`,
-              },
-            },
-            ...(cnOrFreeNames.length > 0
-              ? [
-                  {
-                    '@type': 'Question',
-                    name: `有没有免费、开源或国内直连的 ${displayName} 平替？`,
-                    acceptedAnswer: {
-                      '@type': 'Answer',
-                      text: `在当前推荐列表中，你可以优先关注 ${cnOrFreeNames.join('、')}，并可在页面内一键勾选「国内直连」「免费/开源」进行精准过滤与横评对比。`,
-                    },
-                  },
-                ]
-              : []),
-          ],
-        }
-      : null
 
   return (
     <Container as="main" id="main-content">
       {itemListLd ? <JsonLd data={itemListLd} /> : null}
-      {faqLd ? <JsonLd data={faqLd} /> : null}
       <div className="py-6 sm:py-10 max-w-5xl mx-auto space-y-6">
         <Breadcrumbs
           items={[
@@ -164,7 +131,11 @@ export default async function SimilarDomainPage({
             <div className="h-64 rounded-3xl border border-border/70 bg-card/50 animate-pulse" />
           }
         >
-          <SimilarHubClient initialQuery={decoded} initialReport={report} />
+          <SimilarHubClient
+            initialQuery={decoded}
+            initialReport={report}
+            heading={`${displayName} 类似网站与平替推荐`}
+          />
         </Suspense>
       </div>
       <Footer />

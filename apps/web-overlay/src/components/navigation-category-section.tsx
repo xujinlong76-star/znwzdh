@@ -1844,7 +1844,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       )}
                                     >
                                       <span>{sub.title}</span>
-                                      <span className={cn("text-[10px] font-mono", isCurrent ? "text-primary-foreground" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
+                                      <span className={cn("text-[11px] font-mono tabular-nums", isCurrent ? "text-primary-foreground" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
                                     </button>
                                   )
                                 })}

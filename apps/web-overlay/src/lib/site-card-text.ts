@@ -54,7 +54,7 @@ export function stripTemplateDescriptionTail(raw?: string | null): string {
       break
     }
   }
-  return text.replace(/[，,、；;\s]+$/, '').trim()
+  return text.replace(/^是(?=\s*AI)/i, '').replace(/[，,、；;\s]+$/, '').trim()
 }
 
 /** 卡片简介统一入口：优先去模板后的真实简介；空简介诚实退回域名（不再重复标签） */

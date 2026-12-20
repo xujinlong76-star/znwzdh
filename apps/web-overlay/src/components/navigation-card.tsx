@@ -1435,9 +1435,9 @@ export function SiteCardBody({
                 )}
 
                 {/* 标签栏：仅在确有标签或信号时渲染，不预留空高，最多 3 个标签 */}
-                {/* 四态统一底部信息行（2026-12-20 Muse 终审）：始终贴底展示真实域名 + 标签/信号，消除下半空 35-45% */}
-                {(displayDomain || (effectiveCardElements.showTags && item.tags && item.tags.length > 0) || hasSignalMeta) && (
-                  <div className="nav-site-tags mt-2 pt-1.5 border-t border-border/50 flex items-center justify-between gap-1.5 flex-wrap text-xs text-muted-foreground">
+                {/* 四态统一底部信息行（2026-12-20 Muse 终审）：标签+域名紧跟简介避免被价格徽标挤成两行；定价+排名独立沉底对齐 */}
+                {(displayDomain || (effectiveCardElements.showTags && item.tags && item.tags.length > 0)) && (
+                  <div className="nav-site-tags flex items-center justify-between gap-1.5 flex-wrap text-xs text-muted-foreground">
                     <span className="flex items-center gap-1 flex-wrap min-w-0">
                       {effectiveCardElements.showTags && item.tags?.slice(0, 3).map((tag) => (
                         <Link
@@ -1448,22 +1448,26 @@ export function SiteCardBody({
                           draggable={false}
                           data-card-action
                           className={cn(
-                            'inline-flex items-center text-[10px] px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground font-mono hover:bg-primary/10 hover:text-primary transition-colors',
+                            'inline-flex items-center text-[11px] px-1.5 py-0 rounded-full bg-muted/70 text-muted-foreground font-mono hover:bg-primary/10 hover:text-primary transition-colors leading-4',
                             isEditingLayout ? 'pointer-events-none' : 'pointer-events-auto',
                           )}
                         >
                           #{tag}
                         </Link>
                       ))}
-                      {signalMetaNode}
                     </span>
                     {displayDomain ? (
-                      <span className="shrink-0 max-w-[130px] truncate font-mono text-[10px] text-muted-foreground" title={displayDomain}>
+                      <span className="shrink-0 max-w-[128px] truncate font-mono text-[11px] text-muted-foreground leading-4" title={displayDomain}>
                         {displayDomain}
                       </span>
                     ) : null}
                   </div>
                 )}
+                {signalMetaNode ? (
+                  <div className="nav-site-signal mt-auto pt-1 border-t border-border/50 flex items-center gap-1.5 flex-wrap text-[11px] leading-4 text-muted-foreground">
+                    {signalMetaNode}
+                  </div>
+                ) : null}
               </>
             }
             actionBar={

@@ -94,7 +94,7 @@ const DESC: Record<SiteCardVariant, string> = {
   // P0-4 卡高吸收（2026-12-02）：13px 描述使临界描述折 2 行（+20px），
   // 描述上边距 4→0、标题 leading-tight、标签区收紧，2 行卡压回 ≤108px。
   // 2026-12-20 卡片写满打磨：简介 13→14px（text-sm）、2 行→3 行、颜色加深为 text-foreground
-  grid: 'nav-site-desc text-sm leading-5 text-foreground line-clamp-3 mt-0.5',
+  grid: 'nav-site-desc text-sm leading-[19px] text-foreground line-clamp-3 mt-0.5',
   row: 'nav-site-desc block text-xs text-muted-foreground truncate',
   compact: 'nav-site-desc block text-xs text-muted-foreground truncate',
 }
@@ -277,19 +277,23 @@ export function SiteCard({
       titleNode
     )
     const contentInner = (
-      <div className="flex flex-1 items-start gap-3">
-        {iconNode}
-        {/* 操作簇 absolute 浮右上角：有 actions 时文本列预留右内边距，
-            仅宽卡预留；窄容器将操作簇排成独立一行，避免标题被挤到只剩几个字（与上游 2026-12-18 口径合并）。 */}
-        <div className={cn('min-w-0 flex-1 flex flex-col self-stretch', actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
-          {titleRow}
-          {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
-          {meta ? (
-            <div className="mt-auto pt-1 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
-              {meta}
+      <div className="flex flex-1 flex-col gap-1.5">
+        <div className="flex items-start gap-2.5">
+          {iconNode}
+          {/* 2026-12-20 Muse 终审：仅标题行预留右上角操作簇右内边距（保留窄容器令牌），
+              释放简介与底部标签/排名行到卡片全宽，避免 173px 窄列反复折行把卡撑至 203px。 */}
+          <div className="min-w-0 flex-1">
+            <div className={cn(actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
+              {titleRow}
             </div>
-          ) : null}
+            {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
+          </div>
         </div>
+        {meta ? (
+          <div className="mt-auto flex flex-col gap-1 text-xs text-muted-foreground font-mono">
+            {meta}
+          </div>
+        ) : null}
       </div>
     )
     return (

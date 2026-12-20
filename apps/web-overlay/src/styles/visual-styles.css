@@ -497,6 +497,12 @@ html[data-visual-style] .nav-card-actionbar {
   background: hsl(var(--secondary));
   border-top: 2px solid hsl(var(--primary));
 }
+@media (pointer: fine) {
+  html[data-visual-style] .nav-card-actionbar {
+    /* 紧凑卡底部标签+信号双行高约 55px：桌面覆盖层底栏抬至 58px 完整覆盖，0px 标签碎边 */
+    min-height: 58px;
+  }
+}
 
 /* 避免 CJK 简介末尾单字孤行折行（如「微/软」「腾/讯」「管/理」） */
 html[data-visual-style] .nav-site-desc {

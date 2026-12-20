@@ -408,7 +408,7 @@ export async function CategoryBoard({
       <Container as="main" id="main-content">
         {/* 内栏 5xl→6xl（同行设计 P0-7）：列表型页宽屏两侧各约 448px 空白收窄，行卡 2 列行宽 508→约 564px；
             移动端纵距 py-6→py-3、space-y-6→space-y-3（P0-2），sm 起恢复原值。 */}
-        <div className="py-2 sm:py-3 max-w-6xl mx-auto space-y-2">
+        <div className="py-1.5 sm:py-2 max-w-6xl mx-auto space-y-1.5">
           <Breadcrumbs
             jsonLd={indexable}
             items={[
@@ -427,7 +427,7 @@ export async function CategoryBoard({
               三段式「图标 + 分类名/简介 + 统计行」。容器与配色只引用站内既有 token
               （border/card/muted/foreground/muted-foreground），不新造色值。
               统计数字全部来自已算好的真实值，缺数时不写 0（规范 §二 降级口径）。 */}
-          <header data-visual-role="cat-header" className="space-y-1.5 rounded-2xl border border-border bg-card p-3 sm:p-3.5">
+          <header data-visual-role="cat-header" className="space-y-1 rounded-2xl border border-border bg-card p-2.5 sm:p-3">
             <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 <span
@@ -605,20 +605,20 @@ export async function CategoryBoard({
 
           {/* 根分类专属：子分类快捷直达轨（移动端右侧渐隐防裁字） */}
           {isRootPage && related.length > 0 && (
-            <div className="space-y-1.5 pt-0.5">
+            <div className="space-y-1 pt-0">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground">包含子分类目录 ({related.length})</span>
-                <Link href="/category" className="inline-flex min-h-6 items-center py-0.5 text-xs text-primary hover:underline">查看全部分类</Link>
+                <Link href="/category" className="inline-flex min-h-6 items-center py-0 text-xs text-primary hover:underline">查看全部分类</Link>
               </div>
-              <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 pr-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pr-0">
+              <div className="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 pr-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pr-0">
                 {related.map((sub) => (
                   <Link
                     key={sub.id}
                     href={categoryHref(sub)}
-                    className="px-2.5 py-1 rounded-lg border border-border/70 bg-muted/30 text-xs text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors flex items-center gap-1.5"
+                    className="px-2 py-0.5 rounded-lg border border-border/70 bg-muted/30 text-[11px] text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors flex items-center gap-1"
                   >
                     <span>{categoryDisplayName(sub, categories ?? [])}</span>
-                    <span className="text-[10px] font-mono text-muted-foreground">
+                    <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
                       ({counts?.get(sub.id) ?? 0})
                     </span>
                   </Link>

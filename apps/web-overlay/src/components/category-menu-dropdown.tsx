@@ -137,18 +137,23 @@ export function CategoryMenuDropdown({
           data-category-menu-panel=""
           aria-label={panelTitle}
           onKeyDown={handlePanelKeyDown}
-          className="absolute right-0 top-[calc(100%+6px)] z-50 flex w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(65vh,424px)] flex-col overflow-hidden rounded-none border border-border-strong bg-popover text-popover-foreground shadow-xl"
+          className="absolute right-0 top-[calc(100%+6px)] z-50 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-none border border-border-strong bg-popover text-popover-foreground shadow-xl"
         >
           <div className="shrink-0 flex items-center justify-between border-b border-border bg-popover px-3 py-2">
             <span className="text-xs font-bold text-foreground">{panelTitle}</span>
             <span className="text-xs font-mono tabular-nums text-muted-foreground">{items.length} 项</span>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pt-2 pb-4 space-y-3 scroll-pb-4">
-            {groups.map((grp) => (
-              <div key={grp.title ?? '__all__'}>
+          {/* 固定整数行可视窗（2026-12-20 Muse 终审：每行固定 h-11=44px、gap-1=4px，
+              8px 顶距 + 24px 组标题 + 7*44 + 6*4 = 364px，静息态恰好露出完整 7 行、0px 裁切第 8 行）。 */}
+          <div
+            data-category-menu-scroll=""
+            className="h-[364px] max-h-[calc(60vh-84px)] min-h-[220px] overflow-y-auto overscroll-contain px-2.5 pt-2 pb-0 space-y-2 scroll-pb-2"
+          >
+            {groups.map((grp, grpIdx) => (
+              <div key={grp.title ?? '__all__'} className={grpIdx === groups.length - 1 ? 'pb-2' : undefined}>
                 {grp.title ? (
-                  <div className="px-1 pb-1 text-xs font-semibold text-muted-foreground">{grp.title}</div>
+                  <div className="flex h-6 items-center px-1 pb-1 text-xs font-semibold text-muted-foreground">{grp.title}</div>
                 ) : null}
                 <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                   {grp.entries.map(({ item, flatIndex }) => {
@@ -168,7 +173,7 @@ export function CategoryMenuDropdown({
                           triggerRef.current?.focus()
                         }}
                         className={cn(
-                          'flex min-h-11 w-full items-center justify-between gap-2 rounded-none border px-2.5 py-2 text-left text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'flex h-11 w-full items-center justify-between gap-2 rounded-none border px-2.5 text-left text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           isActive
                             ? 'border-primary bg-primary text-primary-foreground font-semibold'
                             : 'border-border bg-background text-foreground hover:border-primary hover:bg-accent',
@@ -195,7 +200,12 @@ export function CategoryMenuDropdown({
               </div>
             ))}
           </div>
-          <div aria-hidden className="pointer-events-none shrink-0 -mt-5 h-5 bg-gradient-to-t from-popover via-popover/75 to-transparent" />
+          {items.length > 7 ? (
+            <div className="shrink-0 flex items-center justify-between border-t border-border bg-secondary px-3 py-1.5 text-[11px] text-muted-foreground">
+              <span>可上下滚动查看全部</span>
+              <span className="font-mono tabular-nums text-foreground">共 {items.length} 项</span>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

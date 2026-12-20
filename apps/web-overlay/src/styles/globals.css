@@ -435,10 +435,10 @@
        越验收线（≤108/≤112）；内边距再降 12 → 10px 吸收一行描述增量，
        与卡内边距微调合计把 2 行卡压回 ~107px，1 行卡 ~87px。 */
     --density-factor: 1;
-    --density-card-padding: 0.625rem;
-    --density-grid-gap: 0.75rem;
+    --density-card-padding: 0.5rem;
+    --density-grid-gap: 0.625rem;
     --density-icon-size: 3rem;
-    --density-item-gap: 0.625rem;
+    --density-item-gap: 0.5rem;
   }
 
   .dark {

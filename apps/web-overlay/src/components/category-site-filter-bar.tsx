@@ -269,7 +269,7 @@ export function CategorySiteFilterBar({
   const hasQuickPills = subcategories.length > 0 || topTags.length > 0
 
   return (
-    <div data-visual-role="cat-filter" className="space-y-2 pt-1 pb-1 sm:space-y-3 sm:pt-2">
+    <div data-visual-role="cat-filter" className="space-y-1.5 pt-0 pb-0.5 sm:space-y-1.5 sm:pt-0.5">
       {/* 搜索与统计栏 */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         <div className="relative flex-1">

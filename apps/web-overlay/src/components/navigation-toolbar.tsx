@@ -347,7 +347,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
       className={cn(
         embedded
           ? "relative bg-transparent px-3 sm:px-6 md:px-8 border-b border-border/40"
-          : "sticky top-0 bg-background/85 dark:bg-background/80 backdrop-blur-md z-30 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40 shadow-2xs"
+          : "sticky top-0 bg-background/85 dark:bg-background/80 backdrop-blur-md z-30 px-2.5 sm:px-6 pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40 shadow-2xs"
       )}
     >
       <div className="flex min-h-14 flex-wrap max-sm:flex-nowrap items-center justify-between gap-x-1 gap-y-1 py-1 sm:h-auto sm:min-h-14 sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
@@ -698,7 +698,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   }
                 }}
                 className={cn(
-                  'relative flex h-11 min-w-11 w-auto flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 transition-colors shrink-0 sm:flex-row sm:gap-1.5 sm:px-2.5',
+                  'relative flex h-11 min-w-11 w-auto flex-row items-center justify-center gap-1 rounded-lg px-2 transition-colors shrink-0 sm:gap-1.5 sm:px-2.5',
                   isEditingLayout
                     ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-semibold'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
@@ -706,8 +706,8 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                 title={isEditingLayout ? '退出 DIY 排版编辑模式 (Esc / Ctrl+E)' : '一键进入 DIY 自由排版工坊 (Ctrl+E)'}
                 aria-label={isEditingLayout ? '退出 DIY 排版编辑模式' : 'DIY 排版：进入自由排版工坊'}
               >
-                <SlidersHorizontal className="h-4 w-4 shrink-0" />
-                <span className="text-center text-[10px] leading-none whitespace-nowrap tracking-tight sm:text-xs sm:tracking-normal">
+                <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                <span className="text-center text-xs font-medium leading-none whitespace-nowrap">
                   {isEditingLayout ? '退出 DIY' : 'DIY 排版'}
                 </span>
               </Button>

@@ -21,9 +21,9 @@ import { createPluginShortLink, trackPluginEvent } from '@/lib/navhub-api/govern
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB_APP_VERSION, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
+import { marketplaceKindHref } from '@/lib/plugins/marketplace-categories'
 import { DETAIL_TABS, sumBundleDetailItems, type DetailTab } from './detail-shared'
 import { PluginDetailHeader } from './detail-header'
-
 // P2-5：tab 面板与弹窗只在客户端按需加载，不进首屏 chunk（占位定高防 CLS）
 const DetailTabPanels = dynamic(() => import('./detail-tab-panels').then((m) => m.DetailTabPanels), {
   ssr: false, loading: () => <div aria-busy="true" className="h-64 rounded-2xl border border-border/40 bg-muted/20"><span className="sr-only">正在加载详情内容</span></div>,
@@ -500,7 +500,7 @@ export default function PluginDetailView({
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
             <div className="space-y-3 max-w-2xl min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge
+                <Link href={marketplaceKindHref(plugin.kind)} aria-label={`查看全部${pluginKindLabel(plugin.kind)}插件`} className="rounded-full hover:opacity-80"><Badge
                   variant="outline"
                   className={cn(
                     'text-xs font-medium px-2.5 py-0.5 border-border/60',
@@ -512,7 +512,7 @@ export default function PluginDetailView({
                   )}
                 >
                   {pluginKindLabel(plugin.kind)}
-                </Badge>
+                </Badge></Link>
                 <span className="text-xs font-mono text-muted-foreground px-2 py-0.5 rounded-md bg-muted/50 border border-border/30">
                   v{plugin.version}
                 </span><PluginDetailUpdated updatedAt={plugin.updatedAt} />

@@ -22,13 +22,10 @@
  */
 
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 
 /** 中枢基址：与 lib/server/hub.ts 同一份 env 取值口径。 */
-const HUB_BASE = (
-  process.env.NAVHUB_STORAGE_BASE_URL ??
-  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-  'http://localhost:8787'
-).replace(/\/+$/, '')
+const HUB_BASE = hubBaseUrl()
 
 /** 内部限流豁免凭据（可选）—— 与 lib/server/hub.ts 同源同口径。 */
 const INTERNAL_TOKEN = (process.env.NAVHUB_INTERNAL_TOKEN ?? '').trim()

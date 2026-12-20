@@ -21,7 +21,7 @@ import { scenesIndexDescription } from '@/lib/seo/scene-meta'
  * 入口：数据全部来自中枢只读接口 GET /api/scenes，与首页场景区、AI 找站
  * 同源同口径，页面上的计数都是接口按真实召回算出来的，不写死。
  *
- * 中枢不可达时降级为说明壳并 noindex：不拿空清单冒充完整索引页。
+ * 中枢不可达或返回空清单时降级为说明壳并 noindex：不拿空清单冒充完整索引页。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -34,11 +34,15 @@ const FALLBACK_DESCRIPTION = '把一件事按先后顺序拆成几步，每一�
 /**
  * 场景包索引页元信息：描述含场景数与站点总数。
  *
- * 数据来源：loadScenes；取不到时不收录（robots noindex）。
+ * 数据来源：loadScenes；取不到或为空清单时不收录（robots noindex）。
+ * 空数组同样是降级：中枢返回 [] 或条目全被 normalize 过滤时 loadScenes
+ * 返回 [] 而非 null，此前仍下发可索引 metadata 与 0 计数描述——与
+ * /sites、/marketplace 降级口径一致，本页在 sitemap 静态清单内，
+ * 不拿空壳冒充完整索引页。恢复非空后标记自动消失，canonical 不变。
  */
 export async function generateMetadata(): Promise<Metadata> {
   const scenes = await loadScenes(300)
-  if (!scenes) {
+  if (!scenes || scenes.length === 0) {
     return {
       title: INDEX_TITLE,
       description: FALLBACK_DESCRIPTION,
@@ -66,6 +70,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function ScenesIndexPage() {
   const scenes = await loadScenes(300)
+  const hasScenes = scenes !== null && scenes.length > 0
   const origin = configuredSiteOrigin()
 
   return (
@@ -74,13 +79,13 @@ export default async function ScenesIndexPage() {
       <Container as="main" id="main-content">
       <div className="space-y-5 py-4 sm:space-y-6 sm:py-8">
         <Breadcrumbs
-          jsonLd={Boolean(scenes)}
+          jsonLd={hasScenes}
           items={[
             { label: '首页', path: '/' },
             { label: '场景包', path: CANONICAL },
           ]}
         />
-        {origin && scenes ? (
+        {origin && scenes && scenes.length > 0 ? (
           <JsonLd
             data={{
               '@context': 'https://schema.org',
@@ -106,7 +111,7 @@ export default async function ScenesIndexPage() {
           </p>
         </header>
 
-        {scenes ? (
+        {scenes && scenes.length > 0 ? (
           <ScenesExplorer scenes={scenes} />
         ) : (
           <div className="rounded-2xl border border-border bg-card p-5">

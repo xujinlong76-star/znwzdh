@@ -145,7 +145,7 @@ export const PLATFORM_URL_RULES: PlatformUrlRule[] = [
   {
     platform: 'youtube',
     patterns: [
-      /^(?:https?:\/\/)?(?:(?:www\.|m\.)?youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i,
+      /^(?:(?:https?:)?\/\/)?(?:(?:[^\/]+\.)?youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i,
     ],
     // 从 YouTube 链接取视频 id，拼标准 watch 链接
     build: (match) => ({

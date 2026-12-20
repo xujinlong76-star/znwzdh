@@ -88,6 +88,9 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       // 裸域名与 www 子域仍可识别
       expect(detectVideoPlatform('vimeo.com/76979871')?.platform).toBe('vimeo')
       expect(detectVideoPlatform('https://www.vimeo.com/76979871')?.platform).toBe('vimeo')
+      // YouTube 官方子域与协议相对链接不得被锚定误伤（每小时维护 23:28 复核）
+      expect(detectVideoPlatform('https://music.youtube.com/watch?v=dQw4w9WgXcQ')?.platform).toBe('youtube')
+      expect(detectVideoPlatform('//www.youtube.com/watch?v=dQw4w9WgXcQ')?.platform).toBe('youtube')
     })
 
     it('注册表包含完整的 7 个平台能力声明', () => {

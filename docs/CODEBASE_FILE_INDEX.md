@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 265 | 257 | 7 |
+| `docs` | 266 | 258 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 395 | 395 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12106** | **5438** | **6667** |
+| **合计** | **12107** | **5439** | **6667** |
 
 ## `根级文件`
 
@@ -4437,6 +4437,7 @@
 | `docs/strategy/seo-similar-hub-canonical-20261218.md` | 30 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
+| `docs/strategy/strategy-dev-round-106.md` | 36 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |
 | `docs/strategy/strategy-dev-round-12.md` | 32 |
 | `docs/strategy/strategy-dev-round-13.md` | 33 |

@@ -143,7 +143,6 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
           jsonLd={ok}
           items={[
             { label: '首页', path: '/' },
-            { label: '公开导航页', path: canonical },
             { label: name, path: canonical },
           ]}
         />

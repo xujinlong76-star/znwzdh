@@ -44,7 +44,11 @@ export function SiteSignalMeta({
   }
   const rankText = rankSignalText(signal.categoryRank)
   if (rankText) {
-    parts.push(<span key="r">{rankText}</span>)
+    parts.push(
+      <span key="r" className="whitespace-nowrap truncate max-w-full">
+        {rankText}
+      </span>,
+    )
   }
   if (parts.length === 0) return null
   return <>{parts}</>

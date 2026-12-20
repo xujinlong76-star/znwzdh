@@ -501,6 +501,7 @@ export const Sidebar = memo(function Sidebar({
   return (
     <TooltipProvider>
     <div
+      data-visual-role="sidebar"
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
       style={
         !onClose
@@ -535,7 +536,7 @@ export const Sidebar = memo(function Sidebar({
           style={{ touchAction: 'none' }}
           title="左右拖拉调整侧边导航栏宽度（双击或回车恢复默认 256px；方向键 ±16px）"
           className={cn(
-            "hidden md:flex absolute inset-y-0 -right-1.5 w-3 z-30 cursor-col-resize items-center justify-center select-none transition-opacity focus-visible:opacity-100",
+            "hidden lg:flex absolute inset-y-0 -right-1.5 w-3 z-30 cursor-col-resize items-center justify-center select-none transition-opacity focus-visible:opacity-100",
             isResizingSidebar ? "opacity-100" : "opacity-0 group-hover/sidebar:opacity-100 hover:opacity-100"
           )}
         >
@@ -559,7 +560,7 @@ export const Sidebar = memo(function Sidebar({
               onClick={toggleCollapsed}
               aria-expanded={!collapsed}
               aria-label={collapsed ? '展开完整侧边栏' : '收起侧边栏为仅显示图标'}
-              className="hidden md:flex absolute top-1/2 -right-3 -translate-y-1/2 z-40 h-11 w-6 items-center justify-center bg-transparent text-muted-foreground transition-colors duration-150 hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+              className="hidden lg:flex absolute top-1/2 -right-3 -translate-y-1/2 z-40 h-11 w-6 items-center justify-center bg-transparent text-muted-foreground transition-colors duration-150 hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
             >
               {collapsed ? (
                 <ChevronRight className="h-4 w-4 stroke-[2]" aria-hidden />
@@ -606,6 +607,7 @@ export const Sidebar = memo(function Sidebar({
             alt={siteInfo.basic.title}
             width={24}
             height={24}
+            data-brand-mark=""
             className="h-6 w-6 rounded-md object-contain shrink-0"
             onError={() => setFailedLogoSrc(configuredLogo)}
           />
@@ -719,6 +721,7 @@ export const Sidebar = memo(function Sidebar({
               return (
             <div key={category.id} className="py-0">
               <div
+                data-sidebar-active={isActive ? 'true' : undefined}
                 className={cn(
                   "group relative flex min-w-0 items-center rounded-xl transition-all duration-150",
                   isActive

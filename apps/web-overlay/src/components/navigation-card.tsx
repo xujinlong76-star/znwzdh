@@ -1055,7 +1055,7 @@ export function SiteCardBody({
           tabIndex: -1,
           title: item.title,
           draggable: false,
-          className: cn('line-clamp-1 leading-snug min-w-0', isEditingLayout && 'pointer-events-none'),
+          className: cn('line-clamp-2 leading-snug min-w-0', isEditingLayout && 'pointer-events-none'),
         }}
         titleExtra={
           healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
@@ -1248,9 +1248,11 @@ export function SiteCardBody({
     return (
       <Tooltip>
         <TooltipTrigger asChild>{richCard}</TooltipTrigger>
-        <TooltipContent side="bottom" align="center" className="max-w-[280px] max-h-40 overflow-y-auto text-xs">
-          <p>{item.description || item.title}</p>
-        </TooltipContent>
+        {item.description && item.description.length > 44 ? (
+          <TooltipContent side="top" align="center" sideOffset={8} className="max-w-[300px] max-h-40 overflow-y-auto text-xs bg-popover text-popover-foreground border border-border-strong shadow-md">
+            <p>{item.description}</p>
+          </TooltipContent>
+        ) : null}
       </Tooltip>
     )
   }
@@ -1353,7 +1355,7 @@ export function SiteCardBody({
               tabIndex: -1,
               title: item.title,
               draggable: false,
-              className: cn('line-clamp-1 leading-snug min-w-0', isEditingLayout && 'pointer-events-none'),
+              className: cn('line-clamp-2 leading-snug min-w-0', isEditingLayout && 'pointer-events-none'),
             }}
             titleExtra={
               healthState && effectiveCardElements.showHealth && showHealthBadgeOnCard(healthState) ? (
@@ -1601,14 +1603,14 @@ export function SiteCardBody({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{standardSiteCard}</TooltipTrigger>
-      {engaged ? (
+      {engaged && item.description && item.description.length > 44 ? (
         <TooltipContent
-          side="bottom"
+          side="top"
           align="center"
           sideOffset={8}
-          className="max-w-[280px] max-h-40 overflow-y-auto text-xs sm:text-sm"
+          className="max-w-[300px] max-h-40 overflow-y-auto text-xs sm:text-sm bg-popover text-popover-foreground border border-border-strong shadow-md"
         >
-          <p>{item.description || item.title}</p>
+          <p>{item.description}</p>
         </TooltipContent>
       ) : null}
     </Tooltip>

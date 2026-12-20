@@ -142,6 +142,7 @@ export function CategoryQuickJumpBar({
           ref={scrollContainerRef}
           className="min-w-0 flex-1"
           scrollClassName="flex items-center gap-1.5 scroll-smooth py-0.5 px-1 w-full"
+          fadeWidth={56}
           prevAriaLabel="向左滚动分类"
           nextAriaLabel="向右滚动分类"
         >

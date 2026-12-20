@@ -442,8 +442,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       return explicitCols[bentoInnerCols] || explicitCols[3]
     }
     if (embeddedInBento && normalizedCardMode === 'standard') {
-      // Phase 2 & 3 模块 A：按当前 Bento 区块容器真实宽度自适应（<420px 1列、420–680px 2列、>680px 3–4列）+ grid-flow-dense 紧凑填缝
-      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[960px]:grid-cols-4 gap-3'
+      // Phase 2 & 3 模块 A：按当前 Bento 区块容器真实宽度自适应（<420px 1列、420–859px 2列、860–1119px 3列、>=1120px 4列）+ grid-flow-dense 紧凑填缝
+      // 2026-12-20：将 3 列阈值由 680px 提高到 860px（对齐 responsive-grid.ts @4xl=896px），让 768px 平板保持舒展 2 列避免长英文标题/中文简介被挤成半句。
+      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[860px]:grid-cols-3 @[1120px]:grid-cols-4 gap-3'
     }
     if (normalizedCardMode === 'standard' && effectiveBentoColSpan > 9) {
       return `${CARD_GRID} grid-flow-dense`
@@ -1779,6 +1780,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 }}
                                 scrollClassName="flex items-center gap-1.5 pb-0.5 pt-0 text-xs"
                                 showArrows
+                                fadeWidth={56}
                                 prevAriaLabel={`向左滚动${category.title}子分类`}
                                 nextAriaLabel={`向右滚动${category.title}子分类`}
                               >

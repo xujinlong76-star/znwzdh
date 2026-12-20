@@ -137,7 +137,7 @@ export function CategoryMenuDropdown({
           data-category-menu-panel=""
           aria-label={panelTitle}
           onKeyDown={handlePanelKeyDown}
-          className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(65vh,420px)] overflow-y-auto rounded-none border border-border-strong bg-popover p-2.5 text-popover-foreground shadow-xl"
+          className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(65vh,440px)] overflow-y-auto scroll-pb-3 rounded-none border border-border-strong bg-popover p-2.5 pb-3 text-popover-foreground shadow-xl"
         >
           <div className="mb-2 flex items-center justify-between border-b border-border pb-1.5 px-1">
             <span className="text-xs font-bold text-foreground">{panelTitle}</span>

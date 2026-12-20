@@ -70,12 +70,12 @@ export const STATIC_PATHS = [
   '/collections',
   '/category',
   '/graph',
+  // 平替枢纽：可索引、canonical 自指（?q= 变体 noindex 在页面层），
+  // P0 平替词簇承接页，此前不在 sitemap 只能靠内链被发现（#884 登记跟进）。
+  '/similar',
   '/sites',
   '/videos',
   '/scenes',
-  // 平替词簇承接页：无参页可索引（canonical 自指、站内有入链），
-  // ?q= 变体 noindex 归一至此（#844，2026-12-17）；此前不在 sitemap。
-  '/similar',
   '/about',
   '/privacy',
   '/terms',

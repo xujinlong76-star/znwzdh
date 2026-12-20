@@ -509,7 +509,19 @@ export async function CategoryBoard({
                 ·
               </span>
               <Link href={MARKETPLACE_CATEGORIES_PATH} className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
-                插件市场
+                插件分类
+              </Link>
+              <span className="text-border" aria-hidden>
+                ·
+              </span>
+              <Link href="/scenes" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
+                场景工作流
+              </Link>
+              <span className="text-border" aria-hidden>
+                ·
+              </span>
+              <Link href="/similar" className="inline-flex min-h-11 sm:min-h-6 items-center py-1 text-primary hover:underline">
+                平替与相似工具
               </Link>
             </nav>
           </header>
@@ -589,7 +601,7 @@ export async function CategoryBoard({
                   「{name}」一键安装
                 </span>
                 <span className="text-muted-foreground text-xs truncate">
-                  网址包与工作台预设（无可执行代码）
+                  插件市场 · 网址包与工作台预设（无可执行代码）
                 </span>
               </span>
             </div>

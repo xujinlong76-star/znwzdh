@@ -18,7 +18,18 @@
  *  - 已有 `content-encoding` 的响应（上游/下游任一环节已压过，重复压会直接损坏）；
  *  - 流式 payload（Buffer/string 之外的 Readable）：钩子里拿不到完整体，
  *    交给 Node 自己处理；
- *  - 304/204 与 HEAD：没有实体，压缩无意义。
+ *  - 304/204 与 HEAD：没有实体，压缩无意义（但 Vary 声明照旧，见下）；
+ *  - `Cache-Control: no-transform`：声明明文禁止变换，压了就是声明
+ *    与事实不一致（SSE 的 no-cache, no-transform 同理）；
+ *  - 206 部分内容：Content-Range 按 identity 字节计，gzip 后区间失效。
+ *
+ * 缓存声明一致性（2026-12-20 P2）：同一 URL 的表示随 Accept-Encoding
+ * 变化（gzip / identity 两变体），`Vary: accept-encoding` 就必须出现
+ * 在**每个**可压缩变体上——identity、小体、gzip;q=0、HEAD、304 都
+ * 一样。此前只在压缩成功后才写 Vary，共享缓存（s-maxage 公开聚合
+ * 端点）先存到无 Vary 的 identity 变体时无从分键，会把未压缩体复用
+ * 给所有编码的请求，两变体的 Cache-Control/Vary 声明互相矛盾。
+ * 304 无 content-type（缓存钩子已剥），按「对应 200 会带 Vary」补齐。
  */
 import { gzip } from "node:zlib";
 import { promisify } from "node:util";
@@ -69,6 +80,19 @@ function acceptsGzip(header: string | undefined): boolean {
   return wildcard !== null && wildcard > 0;
 }
 
+/** Vary 累加 accept-encoding（不覆盖 CORS 的 Origin / 路由的身份头声明） */
+function appendVaryAcceptEncoding(reply: { getHeader(name: string): unknown; header(name: string, value: string): unknown }): void {
+  const vary = String(reply.getHeader("vary") ?? "").trim();
+  if (!/\baccept-encoding\b/i.test(vary)) {
+    reply.header("vary", vary ? `${vary}, accept-encoding` : "accept-encoding");
+  }
+}
+
+/** Cache-Control 是否声明 no-transform（响应或请求任一声明都禁止变换） */
+function hasNoTransform(value: unknown): boolean {
+  return /(?:^|,)\s*no-transform\b/i.test(String(value ?? ""));
+}
+
 /**
  * 注册 gzip 压缩钩子。
  *
@@ -77,15 +101,29 @@ function acceptsGzip(header: string | undefined): boolean {
  */
 export function registerCompression(app: FastifyInstance): void {
   app.addHook("onSend", async (req, reply, payload) => {
+    if (reply.statusCode === 204) return payload;
+    // 304：实体已剥、content-type 已去、payload 为 null，但对应 200
+    // 的 Vary 声明必须原样带上（RFC 9110 §15.4.5），否则缓存拿 304
+    // 新鲜化时分不清编码。须在 payload 类型判断之前处理。
+    if (reply.statusCode === 304) {
+      appendVaryAcceptEncoding(reply);
+      return payload;
+    }
     // 只处理能拿到完整实体的响应
     if (typeof payload !== "string" && !Buffer.isBuffer(payload)) return payload;
+    if (!isCompressibleType(String(reply.getHeader("content-type") ?? ""))) return payload;
+    // no-transform：表示永不随编码变化，不压缩、也不声明 Vary。
+    if (hasNoTransform(reply.getHeader("cache-control")) || hasNoTransform(req.headers["cache-control"])) {
+      return payload;
+    }
+    // 先声明、后决定压不压：identity/小体/q=0/HEAD/已编码变体与
+    // gzip 变体同 Cache-Control、同 Vary，共享缓存才能按编码分键。
+    appendVaryAcceptEncoding(reply);
     if (req.method === "HEAD") return payload;
-    if (reply.statusCode === 204 || reply.statusCode === 304) return payload;
-
+    // 206：Content-Range 按 identity 字节计，压缩会让区间与实体对不上。
+    if (reply.statusCode === 206 || reply.getHeader("content-range")) return payload;
     // 已编码（例如上游代理压过）就不再动，否则会二次压缩损坏内容
     if (reply.getHeader("content-encoding")) return payload;
-
-    if (!isCompressibleType(String(reply.getHeader("content-type") ?? ""))) return payload;
     if (!acceptsGzip(req.headers["accept-encoding"] as string | undefined)) return payload;
 
     const body = Buffer.isBuffer(payload) ? payload : Buffer.from(payload, "utf8");
@@ -102,12 +140,7 @@ export function registerCompression(app: FastifyInstance): void {
     if (compressed.length >= body.length) return payload;
 
     reply.header("content-encoding", "gzip");
-    // Vary 必须累加而不是覆盖：CORS 钩子已经写了 `Vary: Origin`，
-    // 覆盖掉会让共享缓存把「A 源的响应」复用给「B 源」。
-    const vary = String(reply.getHeader("vary") ?? "").trim();
-    if (!/\baccept-encoding\b/i.test(vary)) {
-      reply.header("vary", vary ? `${vary}, accept-encoding` : "accept-encoding");
-    }
+    // Vary 已在上方统一声明（所有变体一致），这里不再重复写。
     // 长度由 Fastify 按新 payload 重新计算；残留旧值会让客户端读少/读多字节
     reply.removeHeader("content-length");
     return compressed;

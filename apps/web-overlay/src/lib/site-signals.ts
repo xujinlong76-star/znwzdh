@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react'
 import { anonHeaders, hubUrl } from './navhub-api/core';
 import { getAnonId } from './identity'
 import type { SiteDecisionBatchResponse } from './rest-contracts.generated'
+import { clampRank, rankPercentile } from './site-counts'
 
 export type SiteCardSignal = SiteDecisionBatchResponse['signals'][string]
 
@@ -185,8 +186,11 @@ export function signalHealthDisplay(
 
 /** 排序位文案：分位只在服务端给了（分类总数>=10）时才拼；编辑排序口径（A-11） */
 export function rankSignalText(rank: SiteCardSignal['categoryRank']): string | null {
-  if (!rank) return null
-  const base = `本分类排序第 ${rank.rank} 位`
-  if (rank.percentile === null) return base
-  return `${base} · 排在 ${rank.percentile.toFixed(1)}% 之前`
+  // 排名不超总量 + 分位唯一公式（与详情页 rankDisplay 同源）。
+  const clamped = clampRank(rank)
+  if (!clamped) return null
+  const base = `本分类排序第 ${clamped.rank} 位`
+  const percentile = rankPercentile(clamped.rank, clamped.total)
+  if (percentile === null) return base
+  return `${base} · 排在 ${percentile.toFixed(1)}% 之前`
 }

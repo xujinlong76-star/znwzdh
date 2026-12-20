@@ -3,8 +3,8 @@ import { cacheLife } from 'next/cache'
  * 首页影院区首张海报的服务端读取（升级第 1 条：影院区 LCP）。
  *
  * 只在服务端用（本目录是服务端取数约定，客户端不要 import——node:fs 在
- * 浏览器 bundle 里不存在）。首张海报是 data URI（约 40KB），只把这一张当
- * prop 传下去，首张 <img> 直接进 SSR HTML；其余 5 张图留在客户端懒加载，
+ * 浏览器 bundle 里不存在）。首张海报是独立 WebP 的同源 URL，只把这一张的元数据当
+ * prop 传下去，首张 <img> 可直接渲染；其余 5 张图留在客户端懒加载，
  * 不进 RSC payload（整份 JSON 约 216KB，全传会把首页 flight 撑大）。
  *
  * 读不到 / 解析失败 / 形状不对一律返回 null，调用方退化为客户端 fetch

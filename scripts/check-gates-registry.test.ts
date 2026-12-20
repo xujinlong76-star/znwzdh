@@ -76,7 +76,7 @@ describe("门禁清单：现状与双向对照", () => {
     expect(res.out).toMatch(/pre-commit \d+ 枚/);
     expect(res.out).toMatch(/pre-push 外层 \d+ 枚 \+ 内层 \d+ 枚/);
     expect(res.out).toMatch(/CI \d+ 个作业/);
-    expect(res.out).toContain("登记的测试文件全部存在");
+    expect(res.out).toContain("登记的测试文件全部存在且有断言");
     expect(res.out).toMatch(/\d+ 枚无专属测试，已声明理由/);
   });
 
@@ -89,6 +89,30 @@ describe("门禁清单：现状与双向对照", () => {
     expect(res.status, res.out).toBe(1);
     expect(res.out).toContain("门禁「syntax」登记的测试文件不存在");
     expect(res.out).toContain("does-not-exist.test.ts");
+  });
+
+  it("登记的测试文件存在但没有断言 ⇒ 红（空文件/只有注释也算有测试是伪绿）", () => {
+    const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
+    const target = registry.gates.find((g: { name: string }) => g.name === "syntax");
+    // 落一个真实存在、但只有注释没有任何 it/test 断言的文件；用绝对路径规避 REPO_ROOT 解析
+    const empty = writeFixture("empty-gate.test.ts", "// TODO: 还没写断言\n");
+    target.test = empty;
+    const path = writeFixture("registry-empty-test.json", JSON.stringify(registry, null, 2));
+    const res = run({ registry: path });
+    expect(res.status, res.out).toBe(1);
+    expect(res.out).toContain("没有断言");
+    expect(res.out).toContain("empty-gate.test.ts");
+  });
+
+  it("只有 describe 没有 it 的测试文件也算伪绿 ⇒ 红", () => {
+    const registry = JSON.parse(readFileSync(REAL_REGISTRY, "utf8"));
+    const target = registry.gates.find((g: { name: string }) => g.name === "syntax");
+    const noIt = writeFixture("describe-only.test.ts", 'describe("syntax", () => {\n  // 忘了写 it\n});\n');
+    target.test = noIt;
+    const path = writeFixture("registry-describe-only.json", JSON.stringify(registry, null, 2));
+    const res = run({ registry: path });
+    expect(res.status, res.out).toBe(1);
+    expect(res.out).toContain("没有断言");
   });
 
   it("既没有 test 也没有 whyNoTest ⇒ rc 2（裸门禁不许入库）", () => {

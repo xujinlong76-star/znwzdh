@@ -4,6 +4,7 @@ import { safeFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 import type { SiteOfflineArchive } from "@navhub/core";
 import { siteVisibleToCaller } from "./shared.ts";
+import { isPubliclyVisibleSite } from "../storage.ts";
 import { OutboundBudget } from "../outbound-budget.ts";
 
 /**
@@ -104,6 +105,9 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     {
       config: {
         scope: "public",
+        // 快照体积远大于 rank 推荐结果：30s + ETag（条件请求命中 304），
+        // 与同域 rank 端点的 60s 档对齐但更短；未发布站点在 handler 里 404 + no-store。
+        cache: { maxAge: 30, etag: true },
         rateLimit: { max: process.env.NODE_ENV === "test" ? 10_000 : 60, timeWindow: "1 minute" },
       },
     },
@@ -114,6 +118,14 @@ export const archiveRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
     const site = await ctx.repo.getSite(id);
     if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
       return sendError(reply, 404, "NOT_FOUND", "Site not found");
+    }
+    // 未发布站（admin/static 经 canSeeUnpublishedSites 可见）不享缓存额度：
+    // 快照响应无身份字段（publicArchiveView 白名单 12 字段），admin 的 200 与
+    // 匿名 404 是同一 URL 的不同响应，浏览器私有缓存按 URL 复用会让匿名会话
+    // 30s 内命中 admin 的未发布站快照。仅 public 可见才给缓存额度，
+    // 未发布站显式 no-store（钩子尊重显式 Cache-Control 不覆盖）。
+    if (!isPubliclyVisibleSite(site)) {
+      reply.header("cache-control", "no-store");
     }
     const existing = await ctx.repo.getLatestSiteArchive(id);
 

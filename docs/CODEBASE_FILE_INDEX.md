@@ -14,9 +14,8 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 22 | 22 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 652 | 649 | 3 |
+| `apps/api` | 651 | 648 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
-| `apps/mcp` | 7 | 7 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9708 | 3146 | 6562 |
 | `data` | 3 | 3 | 0 |
@@ -29,9 +28,9 @@
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 395 | 396 | -1 |
+| `scripts` | 395 | 395 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12107** | **5440** | **6666** |
+| **合计** | **12106** | **5438** | **6667** |
 
 ## `根级文件`
 
@@ -150,7 +149,6 @@
 | `apps/api/src/cors-origins.ts` | 50 |
 | `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
-| `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
 | `apps/api/src/crawl-moderation-run.ts` | 393 |
 | `apps/api/src/crawl-source-parser.ts` | 121 |
 | `apps/api/src/crawl/crawl-parse.ts` | 230 |
@@ -370,7 +368,7 @@
 | `apps/api/test/ai-category-gate.test.ts` | 52 |
 | `apps/api/test/ai-chat-coverage.test.ts` | 112 |
 | `apps/api/test/ai-chat.test.ts` | 216 |
-| `apps/api/test/ai-config-api.test.ts` | 872 |
+| `apps/api/test/ai-config-api.test.ts` | 775 |
 | `apps/api/test/ai-config.test.ts` | 259 |
 | `apps/api/test/ai-find-coverage.test.ts` | 152 |
 | `apps/api/test/ai-find-term-affinity.test.ts` | 95 |
@@ -4933,9 +4931,8 @@
 | `packages/store/src/plugin-ops.ts` | 47 |
 | `packages/store/src/plugin-taps-schema.ts` | 47 |
 | `packages/store/src/plugin-taps-table.ts` | 28 |
-| `packages/store/src/repository.ts` | 2790 |
+| `packages/store/src/repository.ts` | 2800 |
 | `packages/store/src/repository/analytics.ts` | 265 |
-| `packages/store/src/repository/analytics.ts` | 211 |
 | `packages/store/src/repository/auth-tokens.ts` | 181 |
 | `packages/store/src/repository/backup-platform.ts` | 669 |
 | `packages/store/src/repository/behavior.ts` | 106 |

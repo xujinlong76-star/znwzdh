@@ -33,6 +33,15 @@ describe('公开别名重定向', () => {
     ['/login', '/auth/signin'],
     ['/diy', '/custom'],
     ['/categories', '/category'],
+    // 单数/直觉别名配置层双保险（轮次51，与 proxy 运行时同口径）
+    ['/tag', '/tags'],
+    ['/tag/:slug', '/tags/:slug'],
+    ['/collection', '/collections'],
+    ['/collection/:slug', '/collections/:slug'],
+    ['/scene', '/scenes'],
+    ['/scene/:slug', '/scenes/:slug'],
+    ['/feed', '/feed.xml'],
+    ['/rss', '/feed.xml'],
   ])('%s 永久重定向到 %s', (source, destination) => {
     const pattern = new RegExp(
       `source:\\s*"${escapeRegExp(source)}"[\\s\\S]{0,200}?destination:\\s*"${escapeRegExp(destination)}"[\\s\\S]{0,120}?permanent:\\s*true`,
@@ -64,6 +73,15 @@ describe('公开别名运行时判定（proxy 层）', () => {
     ['/preferences', '/me/settings'],
     ['/me/favorites', '/favorites'],
     ['/me/preferences', '/me/settings'],
+    // 单数/直觉别名（轮次51）：规范路由是复数形，单数拼法一跳收口
+    ['/tag', '/tags'],
+    ['/tag/ai-tools', '/tags/ai-tools'],
+    ['/collection', '/collections'],
+    ['/collection/short-video', '/collections/short-video'],
+    ['/scene', '/scenes'],
+    ['/scene/edit-video', '/scenes/edit-video'],
+    ['/feed', '/feed.xml'],
+    ['/rss', '/feed.xml'],
     // 分类 id 形（reg-{slug}）与旧 slug 形归一到规范 slug，不留双 200
     ['/category/reg-ai-tools', '/category/ai-tools'],
     ['/category/reg-ai-tools/p/2', '/category/ai-tools/p/2'],
@@ -85,6 +103,16 @@ describe('公开别名运行时判定（proxy 层）', () => {
     '/admin',
     '/pluginsx',
     '/login-help',
+    // 规范复数形与真实 feed 不得被单数别名误伤（防前缀误命中/自环）
+    '/tags',
+    '/tags/ai-tools',
+    '/collections',
+    '/collections/short-video',
+    '/scenes',
+    '/scenes/edit-video',
+    '/feed.xml',
+    '/tagx',
+    '/scenery',
   ])('%s 不是别名，不跳转', (pathname) => {
     expect(resolvePublicAliasRedirect(pathname)).toBeNull()
   })

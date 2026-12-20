@@ -17,8 +17,15 @@ import Link from 'next/link'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Button } from '@/registry/new-york/ui/button'
 
+const HUB_LINKS = [
+  { href: '/scenes', label: '逛场景包' },
+  { href: '/similar', label: '找平替' },
+  { href: '/sites', label: '全部网站' },
+  { href: '/hot', label: '看热度榜' },
+] as const
+
 /**
- * 简报空态：标题、原因、下一步与一个操作按钮。
+ * 简报空态：标题、原因、下一步与操作按钮与枢纽出口。
  */
 export default function BriefEmptyState({
   title,
@@ -46,9 +53,25 @@ export default function BriefEmptyState({
         </>
       }
       action={
-        <Button asChild size="sm" variant="outline" className="text-xs">
-          <Link href={actionHref}>{actionLabel}</Link>
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button asChild size="sm" variant="outline" className="text-xs">
+            <Link href={actionHref}>{actionLabel}</Link>
+          </Button>
+          {/* 枢纽出口（SEO 内链）：全空态只有一个操作按钮时，
+              爬虫与用户都走进死胡同；补场景包/平替/全部网站/热度榜，
+              与主按钮同址的自动去重，不重复渲染。 */}
+          {HUB_LINKS.filter((hub) => hub.href !== actionHref).map((hub) => (
+            <Button
+              key={hub.href}
+              asChild
+              size="sm"
+              variant="outline"
+              className="text-xs"
+            >
+              <Link href={hub.href}>{hub.label}</Link>
+            </Button>
+          ))}
+        </div>
       }
     />
   )

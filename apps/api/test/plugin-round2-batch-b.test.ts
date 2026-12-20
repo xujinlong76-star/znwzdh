@@ -265,9 +265,10 @@ describe("B 批：管理与信任修复", () => {
 
     // 列表：我的评价 installedNow=false（已卸载），他人的=true
     const list = await app.inject({ method: "GET", url: "/api/plugins/b-review-pack/reviews" });
-    const items = (JSON.parse(list.body) as { items: { identity: string; installedNow: boolean }[] }).items;
-    expect(items.find((i) => i.identity === INSTALLER)?.installedNow).toBe(false);
-    expect(items.find((i) => i.identity === OTHER)?.installedNow).toBe(true);
+    const items = (JSON.parse(list.body) as { items: { title: string; installedNow: boolean; identity?: string }[] }).items;
+    expect(items.find((i) => i.title === "改后")?.installedNow).toBe(false);
+    expect(items.find((i) => i.title === "不错")?.installedNow).toBe(true);
+    expect(items.every((i) => i.identity === undefined)).toBe(true);
 
     // 本人删除：200，之后读不到
     const deleted = await app.inject({

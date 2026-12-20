@@ -353,7 +353,7 @@ test.describe('插件市场：卸载 / 停用 / 回滚端到端', () => {
       rollbackDialog.getByRole('button', { name: '回滚', exact: true }),
       page.getByText(/已回滚到 v1\.0\.0/),
     );
-    await expect(page.getByText(/已回滚到 v1\.0\.0/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('undo-bar').getByText('已回滚到 v1.0.0')).toBeVisible({ timeout: 15_000 });
 
     // 回滚后版本归属翻转：v1 行变「重装此版本」（已安装），v2 行变「安装此版本」，
     // 「回滚到此版本」不再出现（已装已是最低版本，无更低目标可滚）

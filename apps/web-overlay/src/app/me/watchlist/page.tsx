@@ -854,7 +854,7 @@ export default function WatchlistPage() {
               加进来之后，看到第几集随手记，到更新日这里会提醒你。
             </p>
             <Link
-              href="/category/duanju"
+              href="/category/short-drama"
               className="mt-4 inline-flex items-center gap-1 rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
             >
               去短剧专区

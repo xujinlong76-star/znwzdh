@@ -9,31 +9,25 @@
     "packages/mcp/src",
     "packages/store/src"
   ],
-  "generatedAt": "2026-12-08T22:24:09+08:00",
-  "total": 304,
+  "generatedAt": "见 git 提交记录（本文件为确定性生成物，不写运行时钟）",
+  "total": 274,
   "files": {
-    "apps/api/src/ai-plugin-auditor.ts": 2,
+    "apps/api/src/ai-plugin-auditor.ts": 1,
     "apps/api/src/baseline.ts": 2,
     "apps/api/src/context.ts": 1,
     "apps/api/src/plugins-search.ts": 1,
-    "apps/api/src/routes/agents.ts": 1,
-    "apps/api/src/routes/ai-config.ts": 2,
-    "apps/api/src/routes/backup.ts": 2,
-    "apps/api/src/routes/graph.ts": 6,
+    "apps/api/src/routes/ai-config.ts": 1,
+    "apps/api/src/routes/graph.ts": 2,
     "apps/api/src/routes/plugin-presentation.ts": 2,
-    "apps/api/src/routes/plugins/p1-market-browse.ts": 3,
     "apps/api/src/routes/plugins/p2-detail-and-tools.ts": 1,
     "apps/api/src/routes/plugins/p4-publish-and-engage.ts": 8,
-    "apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts": 6,
+    "apps/api/src/routes/plugins/p5-shortlinks-and-taps.ts": 1,
     "apps/api/src/routes/recipes.ts": 7,
     "apps/api/src/routes/shared.ts": 2,
-    "apps/api/src/routes/visual.ts": 5,
-    "apps/api/src/seed.ts": 1,
     "apps/api/src/storage.ts": 4,
-    "apps/api/src/vision.ts": 1,
     "apps/web-overlay/src/app/admin/collections/page.tsx": 1,
     "apps/web-overlay/src/app/admin/plugins/page.tsx": 1,
-    "apps/web-overlay/src/app/api/submissions/[number]/route.ts": 4,
+    "apps/web-overlay/src/app/api/submissions/[number]/route.ts": 3,
     "apps/web-overlay/src/app/api/submissions/route.ts": 1,
     "apps/web-overlay/src/app/api/videos/bili-parse/route.ts": 3,
     "apps/web-overlay/src/app/api/videos/harvest/route.ts": 1,
@@ -66,11 +60,11 @@
     "apps/web-overlay/src/components/plugins/plugin-install-modal.tsx": 1,
     "apps/web-overlay/src/components/plugins/plugin-review-section.tsx": 3,
     "apps/web-overlay/src/components/plugins/plugin-taps-modal.tsx": 2,
+    "apps/web-overlay/src/components/plugins/plugin-url-health/panel-toolbar.tsx": 1,
     "apps/web-overlay/src/components/plugins/plugin-version-timeline.tsx": 2,
     "apps/web-overlay/src/components/reader/site-archive-reader-modal.tsx": 5,
     "apps/web-overlay/src/components/search-bar.tsx": 2,
     "apps/web-overlay/src/components/site-detail-view.tsx": 1,
-    "apps/web-overlay/src/components/speed-dial-dock.tsx": 2,
     "apps/web-overlay/src/components/tools/geek-micro-tools.tsx": 1,
     "apps/web-overlay/src/components/user-center/local-data-manager.tsx": 5,
     "apps/web-overlay/src/components/video-auto-harvest-dialog.tsx": 11,
@@ -94,7 +88,6 @@
     "apps/web-overlay/src/lib/navhub-api/health.ts": 11,
     "apps/web-overlay/src/lib/navhub-api/plugins.ts": 13,
     "apps/web-overlay/src/lib/navhub-api/workspaces.ts": 11,
-    "apps/web-overlay/src/lib/offline-video-cache.ts": 2,
     "apps/web-overlay/src/lib/platform.ts": 1,
     "apps/web-overlay/src/lib/video-autonomous-ai-harvester.ts": 3,
     "apps/web-overlay/src/lib/video-document-pip.ts": 1,
@@ -112,8 +105,7 @@
     "packages/store/src/migrations/category-audit-20261202.ts": 4,
     "packages/store/src/migrations/scene-generated.ts": 2,
     "packages/store/src/repository/maintenance.ts": 2,
-    "packages/store/src/site-dedupe.ts": 5,
-    "apps/web-overlay/src/components/plugins/plugin-url-health/panel-toolbar.tsx": 1
+    "packages/store/src/site-dedupe.ts": 5
   },
   "changelog": [
     {
@@ -133,6 +125,11 @@
       "commit": "R3-107",
       "total": 367,
       "reason": "加 generatedAt/changelog 注记（R3-107/N11）；总数未变"
+    },
+    {
+      "date": "2026-12-16",
+      "total": "304→274",
+      "reason": "去运行时间戳重出（确定性生成物，同输入逐字节可复现）；总数 304→274 为 main 源码 any 已减少的棘轮收紧，非静默抬基线"
     }
   ]
 }

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T05:12:21.362Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T17:54:54.730Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -1904,7 +1904,7 @@
 | `apps/web-overlay/src/app/api/navigation/export/route.ts` | 35 |
 | `apps/web-overlay/src/app/api/navigation/reorder/route.ts` | 78 |
 | `apps/web-overlay/src/app/api/navigation/restore/route.ts` | 109 |
-| `apps/web-overlay/src/app/api/navigation/route.ts` | 199 |
+| `apps/web-overlay/src/app/api/navigation/route.ts` | 200 |
 | `apps/web-overlay/src/app/api/og/video/route.ts` | 118 |
 | `apps/web-overlay/src/app/api/resource/check-references/route.ts` | 51 |
 | `apps/web-overlay/src/app/api/resource/route.ts` | 355 |
@@ -3505,7 +3505,7 @@
 | `apps/web-overlay/test/navigation-endpoints.test.ts` | 47 |
 | `apps/web-overlay/test/navigation-home-api.test.ts` | 243 |
 | `apps/web-overlay/test/navigation-restore-csrf.test.ts` | 134 |
-| `apps/web-overlay/test/navigation-save-log.test.ts` | 238 |
+| `apps/web-overlay/test/navigation-save-log.test.ts` | 252 |
 | `apps/web-overlay/test/nested-interactive.test.ts` | 307 |
 | `apps/web-overlay/test/normalize-tags.test.ts` | 111 |
 | `apps/web-overlay/test/not-found-title.test.ts` | 55 |

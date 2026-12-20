@@ -123,7 +123,7 @@ NAVHUB_MCP_TOKEN=xxx docker compose --profile mcp up -d
 | `NAVHUB_LOG_LEVEL` | `info`（测试时 `silent`） | |
 | `NAVHUB_TRUST_PROXY` | 关闭（见说明） | 默认不信任 `X-Forwarded-For`（防公网直连伪造 XFF 绕过限流）。`1`/`true` 信任整条链，但 `req.ip` 取的是**客户端自报的最左值**，换个伪造值就换个限流桶；反代后推荐给可信网段列表（proxy-addr 语法，如 `"loopback, 172.16.0.0/12"`）。数字不是跳数：`2` 会让 XFF 整段失效，配置层直接报错 |
 | `NAVHUB_NAVIGATION_MAX_SITES` | `8000` | `navigation.json` 单文件快照站点数上限，超限返回 HTTP 413 |
-| `NAVHUB_CORS_ORIGINS` | `*` | 逗号分隔。`*` 时服务端自动关掉 `credentials`（浏览器禁止两者并存）；生产请显式列前端域名，`NODE_ENV=production` 且仍为 `*` 时启动打警告。详见 [11-operations.md §2.4](./11-operations.md) |
+| `NAVHUB_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | 逗号分隔，条目归一化为序列化 origin（非法丢弃）。`*` 只有显式配置才生效：服务端自动关掉 `credentials`（浏览器禁止两者并存），`NODE_ENV=production` 且为 `*` 时拒绝启动；生产请显式列前端域名。详见 [11-operations.md §2.4](./11-operations.md) |
 | `NAVHUB_JOBS_ENABLED` | 开启（`=0`/`false` 关闭） | 任务队列开关 |
 | `NAVHUB_JOBS_INTERVAL_MS` | `30000`（<1000 视为非法回退） | 任务轮询间隔（毫秒），见 [02-api.md §5.2](./02-api.md) |
 | `NAVHUB_SEED_ON_START` | `1` | Docker entrypoint 自动播种 |

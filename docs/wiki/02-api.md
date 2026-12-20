@@ -94,7 +94,7 @@ export interface AppContext {
 | `logger.level` | `NAVHUB_LOG_LEVEL`，测试时 `silent` | |
 | `bodyLimit` | 4 MB | |
 | `trustProxy` | 默认**关闭**（`NAVHUB_TRUST_PROXY=0`/未设）；`1`/`true` 信任整条链；其它字符串按 proxy-addr 网段列表 | 前端 `/api/hub/*` 代理透传 `X-Forwarded-For`；完全不信任会退化成整站共享一个限流桶。`1` 取的是客户端自报的最左值（可伪造绕限流），反代后应写网段列表如 `"loopback, 172.16.0.0/12"` |
-| CORS | `NAVHUB_CORS_ORIGINS`（默认 `*`），`credentials: true` | |
+| CORS | `NAVHUB_CORS_ORIGINS`（默认 `http://localhost:3000,http://127.0.0.1:3000`，仅本地前端），显式 `*` 时 `credentials` 自动关闭、生产拒绝启动 | 条目按序列化 origin 归一化（尾斜杠/路径剥除、非法丢弃），与 MCP `NAVHUB_MCP_ALLOWED_ORIGINS` 同一解析器（`apps/api/src/cors-origins.ts`）；MCP 侧默认空 = 拒绝浏览器跨站 |
 | 全局限流 | 300 次/分钟 | 路由级可覆盖 |
 
 > **安全提示**：若中枢**直接**暴露公网（不经自家代理），必须设 `NAVHUB_TRUST_PROXY=0`，否则客户端可伪造 XFF 绕过限流。

@@ -1823,7 +1823,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
                                   </button>
                                 )}
-                                {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
+                                {subCats.filter((sub) => isEditingLayout || (sub.items && countCountableItems(sub.items) > 0)).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
                                   const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
                                   return (
@@ -1856,11 +1856,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       ? [{ id: '__direct__', label: '精选直属', count: sortedDirectItems.length, group: category.title }]
                                       : []),
                                     ...subCats
-                                      .filter((sub) => sub.items && sub.items.length > 0)
+                                      .filter((sub) => sub.items && countCountableItems(sub.items) > 0)
                                       .map((sub) => ({
                                         id: sub.id,
                                         label: sub.title,
-                                        count: sub.items?.length || 0,
+                                        count: sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0),
                                         group: category.title,
                                       })),
                                   ]}

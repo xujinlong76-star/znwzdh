@@ -35,6 +35,7 @@ import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealth
 import { SiteSignalMeta } from '@/components/site-signal-meta'
 import type { SiteCardSignal } from '@/lib/site-signals' 
 import { tagSlug } from '@/lib/seo/tag-slug'
+import { extractDisplayDomain, formatCardDescription } from '@/lib/site-card-text'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { NumberDialBadge } from '@/components/number-dial-badge'
 import { resolveBatchKeyboardAction } from '@/lib/batch-keyboard'
@@ -580,20 +581,9 @@ export function SiteCardBody({
       </Button>
     ) : null
 
-  // 无简介时的诚实补位：仅拼接真实域名与最多 2 个真实标签，绝不编造文案。
-  const descWithFallback = (() => {
-    const raw = item.description?.trim()
-    if (raw) return raw
-    const parts: string[] = []
-    try {
-      const host = new URL(item.href).hostname.replace(/^www\./, '')
-      if (host) parts.push(host)
-    } catch {
-      /* 非法 URL 不拼域名 */
-    }
-    if (item.tags && item.tags.length > 0) parts.push(...item.tags.slice(0, 2))
-    return parts.join(' · ') || '\u00A0'
-  })()
+  // 2026-12-20 Muse 终审：去除高频复读模板尾缀，空简介诚实退回真实域名（不复读标签）。
+  const displayDomain = extractDisplayDomain(item.href)
+  const descWithFallback = formatCardDescription(item.description, item.href)
 
   // 「只看失效」开关（03 §7）：打开时只留失效侧卡片，其余整卡不渲染、不占位。
   // 放在全部 Hook 调用之后、各形态返回之前：Hook 顺序不受开关影响。
@@ -1152,20 +1142,21 @@ export function SiteCardBody({
         }
         actionBar={
           isEditingLayout ? undefined : (
-            <div className="nav-card-actionbar absolute bottom-0 left-0 right-0 z-10 flex items-center gap-1 px-2 py-1 bg-secondary border-t border-border-strong transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto">
-              <span className="flex flex-1 items-center gap-1">
+            <div className="nav-card-actionbar absolute bottom-0 left-0 right-0 z-10 flex items-center gap-0.5 px-1.5 py-0.5 bg-secondary border-t-2 border-primary shadow-sm transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto">
+              <span className="flex flex-1 items-center gap-0.5">
                 {renderDragControls('h-11 w-11 rounded-none')}
                 <Button
                   type="button"
                   tabIndex={-1}
                   variant="ghost"
-                  size="icon"
-                  className="hidden sm:inline-flex h-11 min-w-11 flex-1 rounded-none transition-colors text-muted-foreground hover:text-destructive-text hover:bg-destructive/15"
-                  title="🙈 隐藏此站点（移入回收站，可按 Ctrl+Z 撤销或随时还原）"
+                  size="sm"
+                  className="hidden sm:inline-flex h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none transition-colors text-foreground hover:text-destructive-text hover:bg-destructive/15"
+                  title="隐藏此站点（移入回收站，可按 Ctrl+Z 撤销或随时还原）"
                   aria-label={`隐藏站点：${item.title}`}
                   onClick={handlePruneSite}
                 >
-                  <EyeOff className="w-4 h-4" />
+                  <EyeOff className="w-3 h-3 shrink-0" />
+                  <span className="whitespace-nowrap">隐藏</span>
                 </Button>
                 {onTogglePinInCategory && (
                   <Button
@@ -1174,24 +1165,24 @@ export function SiteCardBody({
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      'h-11 min-w-11 flex-1 px-2 gap-1 text-xs font-medium rounded-none transition-colors',
+                      'h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none transition-colors',
                       isPinnedInCategory ? 'text-pinned bg-pinned/10' : 'text-foreground hover:text-pinned',
                     )}
                     title={isPinnedInCategory ? '取消分类内置顶' : '置顶在当前分类首位'}
                     aria-label={isPinnedInCategory ? `取消分类内置顶：${item.title}` : `置顶在当前分类首位：${item.title}`}
                     onClick={handleCategoryPin}
                   >
-                    <ArrowUpToLine className={cn('w-3.5 h-3.5 shrink-0', isPinnedInCategory && 'fill-pinned')} />
-                    <span className="whitespace-nowrap">{isPinnedInCategory ? '已置顶' : '置顶'}</span>
+                    <ArrowUpToLine className={cn('w-3 h-3 shrink-0', isPinnedInCategory && 'fill-pinned')} />
+                    <span className="whitespace-nowrap">{isPinnedInCategory ? '已顶' : '置顶'}</span>
                   </Button>
                 )}
-                {detailAction('h-11 min-w-11 flex-1 rounded-none')}
+                {detailAction('h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none')}
                 <Button
                   tabIndex={-1}
                   data-card-action=""
                   variant="ghost"
                   size="sm"
-                  className="h-11 min-w-11 flex-1 px-2 gap-1 text-xs font-medium rounded-none text-foreground hover:bg-accent"
+                  className="h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none text-foreground hover:bg-accent"
                   title="速览与行动"
                   aria-label={`速览与行动：${item.title}`}
                   onClick={(e) => {
@@ -1200,32 +1191,34 @@ export function SiteCardBody({
                     onPeek?.(item)
                   }}
                 >
-                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  <Eye className="w-3 h-3 shrink-0" />
                   <span className="whitespace-nowrap">速览</span>
                 </Button>
                 <Button
                   tabIndex={-1}
                   data-card-action=""
                   variant="ghost"
-                  size="icon"
-                  className="hidden sm:inline-flex h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-success hover:bg-success/10 transition-colors"
-                  title="📌 固定到工作台"
+                  size="sm"
+                  className="hidden sm:inline-flex h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none text-foreground hover:text-success-foreground hover:bg-success/10 transition-colors"
+                  title="固定到工作台"
                   aria-label={`固定到工作台：${item.title}`}
                   onClick={handleWorkbenchPin}
                 >
-                  <Pin className="w-4 h-4" />
+                  <Pin className="w-3 h-3 shrink-0" />
+                  <span className="whitespace-nowrap">钉坞</span>
                 </Button>
                 <Button
                   tabIndex={-1}
                   data-card-action=""
                   variant="ghost"
-                  size="icon"
-                  className="hidden sm:inline-flex h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                  size="sm"
+                  className="hidden sm:inline-flex h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none text-foreground hover:bg-accent transition-colors"
                   title="复制网址链接"
                   aria-label={`复制链接：${item.title}`}
                   onClick={handleCopyLink}
                 >
-                  <Copy className="w-4 h-4" />
+                  <Copy className="w-3 h-3 shrink-0" />
+                  <span className="whitespace-nowrap">复制</span>
                 </Button>
               </span>
             </div>
@@ -1442,25 +1435,33 @@ export function SiteCardBody({
                 )}
 
                 {/* 标签栏：仅在确有标签或信号时渲染，不预留空高，最多 3 个标签 */}
-                {((effectiveCardElements.showTags && item.tags && item.tags.length > 0) || hasSignalMeta) && (
-                  <div className="nav-site-tags pt-1.5 flex items-center gap-1 flex-wrap text-xs text-muted-foreground">
-                    {effectiveCardElements.showTags && item.tags?.slice(0, 3).map((tag) => (
-                      <Link
-                        key={tag}
-                        href={'/tags/' + encodeURIComponent(tagSlug(tag))}
-                        onClick={handleTagClick}
-                        tabIndex={-1}
-                        draggable={false}
-                        data-card-action
-                        className={cn(
-                          'inline-flex items-center text-[10px] px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground font-mono hover:bg-primary/10 hover:text-primary transition-colors',
-                          isEditingLayout ? 'pointer-events-none' : 'pointer-events-auto',
-                        )}
-                      >
-                        #{tag}
-                      </Link>
-                    ))}
-                    {signalMetaNode}
+                {/* 四态统一底部信息行（2026-12-20 Muse 终审）：始终贴底展示真实域名 + 标签/信号，消除下半空 35-45% */}
+                {(displayDomain || (effectiveCardElements.showTags && item.tags && item.tags.length > 0) || hasSignalMeta) && (
+                  <div className="nav-site-tags mt-2 pt-1.5 border-t border-border/50 flex items-center justify-between gap-1.5 flex-wrap text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1 flex-wrap min-w-0">
+                      {effectiveCardElements.showTags && item.tags?.slice(0, 3).map((tag) => (
+                        <Link
+                          key={tag}
+                          href={'/tags/' + encodeURIComponent(tagSlug(tag))}
+                          onClick={handleTagClick}
+                          tabIndex={-1}
+                          draggable={false}
+                          data-card-action
+                          className={cn(
+                            'inline-flex items-center text-[10px] px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground font-mono hover:bg-primary/10 hover:text-primary transition-colors',
+                            isEditingLayout ? 'pointer-events-none' : 'pointer-events-auto',
+                          )}
+                        >
+                          #{tag}
+                        </Link>
+                      ))}
+                      {signalMetaNode}
+                    </span>
+                    {displayDomain ? (
+                      <span className="shrink-0 max-w-[130px] truncate font-mono text-[10px] text-muted-foreground" title={displayDomain}>
+                        {displayDomain}
+                      </span>
+                    ) : null}
                   </div>
                 )}
               </>
@@ -1468,26 +1469,27 @@ export function SiteCardBody({
             actionBar={
               isEditingLayout || (!engaged && !isCoarsePointer) ? undefined : (
               <div
-                className="nav-card-actionbar flex items-center gap-1 px-2 py-1 bg-secondary border-t border-border-strong transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
+                className="nav-card-actionbar flex items-center gap-0.5 px-1.5 py-0.5 bg-secondary border-t-2 border-primary shadow-sm transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
               >
-                <span className="flex flex-1 items-center gap-1">
+                <span className="flex flex-1 items-center gap-0.5">
                 {renderDragControls('h-11 w-11 rounded-none')}
                 <Button
                   type="button"
                   tabIndex={-1}
                   variant="ghost"
-                  size="icon"
+                  size="sm"
                   className={cn(
-                    "h-11 min-w-11 flex-1 rounded-none transition-colors",
+                    "h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none transition-colors",
                     isEditingLayout
                       ? "text-destructive-text hover:text-destructive-text hover:bg-destructive/15"
-                      : "hidden sm:inline-flex text-muted-foreground hover:text-destructive-text hover:bg-destructive/15"
+                      : "hidden sm:inline-flex text-foreground hover:text-destructive-text hover:bg-destructive/15"
                   )}
-                  title="🙈 隐藏此站点（移入回收站，可按 Ctrl+Z 撤销或随时还原）"
+                  title="隐藏此站点（移入回收站，可按 Ctrl+Z 撤销或随时还原）"
                   aria-label={`隐藏站点：${item.title}`}
                   onClick={handlePruneSite}
                 >
-                  <EyeOff className="w-4 h-4" />
+                  <EyeOff className="w-3 h-3 shrink-0" />
+                  <span className="whitespace-nowrap">隐藏</span>
                 </Button>
                 {isEditingLayout && (
                   <Button
@@ -1499,7 +1501,7 @@ export function SiteCardBody({
                       "h-11 min-w-11 flex-1 rounded-none transition-colors",
                       isSpeedDialPinned ? "text-pinned bg-pinned/15" : "text-muted-foreground hover:text-pinned"
                     )}
-                    title={isSpeedDialPinned ? "从首屏速览坞取消固定" : "📌 钉入首屏速览坞"}
+                    title={isSpeedDialPinned ? "从首屏速览坞取消固定" : "钉入首屏速览坞"}
                     aria-label={isSpeedDialPinned ? `从速览坞取消固定：${item.title}` : `钉入速览坞：${item.title}`}
                     onClick={handleToggleSpeedDial}
                   >
@@ -1513,24 +1515,24 @@ export function SiteCardBody({
                     variant="ghost"
                     size="sm"
                     className={cn(
-                      "h-11 min-w-11 flex-1 px-2 gap-1 text-xs font-medium rounded-none transition-colors",
+                      "h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none transition-colors",
                       isPinnedInCategory ? "text-pinned bg-pinned/10" : "text-foreground hover:text-pinned"
                     )}
                     title={isPinnedInCategory ? "取消分类内置顶" : "置顶在当前分类首位"}
                     aria-label={isPinnedInCategory ? `取消分类内置顶：${item.title}` : `置顶在当前分类首位：${item.title}`}
                     onClick={handleCategoryPin}
                   >
-                    <ArrowUpToLine className={cn("w-3.5 h-3.5 shrink-0", isPinnedInCategory && "fill-pinned")} />
-                    <span className="whitespace-nowrap">{isPinnedInCategory ? '已置顶' : '置顶'}</span>
+                    <ArrowUpToLine className={cn("w-3 h-3 shrink-0", isPinnedInCategory && "fill-pinned")} />
+                    <span className="whitespace-nowrap">{isPinnedInCategory ? '已顶' : '置顶'}</span>
                   </Button>
                 )}
-                {detailAction('h-11 min-w-11 flex-1 rounded-none')}
+                {detailAction('h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none')}
                 <Button
-                    tabIndex={-1}
-                    data-card-action=""
+                  tabIndex={-1}
+                  data-card-action=""
                   variant="ghost"
                   size="sm"
-                  className="h-11 min-w-11 flex-1 px-2 gap-1 text-xs font-medium rounded-none text-foreground hover:bg-accent"
+                  className="h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none text-foreground hover:bg-accent"
                   title="按空格键或点击速览详情与行动"
                   aria-label={`速览与行动：${item.title}`}
                   onClick={(e) => {
@@ -1539,32 +1541,34 @@ export function SiteCardBody({
                     onPeek?.(item)
                   }}
                 >
-                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                  <Eye className="w-3 h-3 shrink-0" />
                   <span className="whitespace-nowrap">速览</span>
-                </Button>
-                <Button
-                    tabIndex={-1}
-                    data-card-action=""
-                  variant="ghost"
-                  size="icon"
-                  className="hidden sm:inline-flex h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-success hover:bg-success/10 transition-colors"
-                  title="📌 固定到模块化工作台快捷启动坞"
-                  aria-label={`固定到工作台：${item.title}`}
-                  onClick={handleWorkbenchPin}
-                >
-                  <Pin className="w-4 h-4" />
                 </Button>
                 <Button
                   tabIndex={-1}
                   data-card-action=""
                   variant="ghost"
-                  size="icon"
-                  className="hidden sm:inline-flex h-11 min-w-11 flex-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                  size="sm"
+                  className="hidden sm:inline-flex h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none text-foreground hover:text-success-foreground hover:bg-success/10 transition-colors"
+                  title="固定到模块化工作台快捷启动坞"
+                  aria-label={`固定到工作台：${item.title}`}
+                  onClick={handleWorkbenchPin}
+                >
+                  <Pin className="w-3 h-3 shrink-0" />
+                  <span className="whitespace-nowrap">钉坞</span>
+                </Button>
+                <Button
+                  tabIndex={-1}
+                  data-card-action=""
+                  variant="ghost"
+                  size="sm"
+                  className="hidden sm:inline-flex h-11 min-w-0 flex-1 px-1 gap-0.5 text-[11px] font-semibold rounded-none text-foreground hover:bg-accent transition-colors"
                   title="复制网址链接"
                   aria-label={`复制链接：${item.title}`}
                   onClick={handleCopyLink}
                 >
-                  <Copy className="w-4 h-4" />
+                  <Copy className="w-3 h-3 shrink-0" />
+                  <span className="whitespace-nowrap">复制</span>
                 </Button>
                 </span>
               </div>

@@ -350,24 +350,41 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           : "sticky top-0 bg-background/85 dark:bg-background/80 backdrop-blur-md z-30 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40 shadow-2xs"
       )}
     >
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1 sm:h-auto sm:min-h-14 sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
+      <div className="flex min-h-14 flex-wrap max-sm:flex-nowrap items-center justify-between gap-x-1 gap-y-1 py-1 sm:h-auto sm:min-h-14 sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
         <div
           className={cn(
             'flex items-center gap-1.5 transition-all duration-300 ease-out',
             mobileSearchOpen
               ? 'min-w-0 flex-1 sm:min-w-[260px] sm:max-w-[880px]'
-              : 'shrink-0 max-sm:w-full max-sm:justify-between sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
+              : 'shrink-0 max-sm:w-auto sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
           )}
         >
-          {/* 移动端唯一可见品牌主标题（2026-12-20 合并去除胶囊行重复标题；桌面侧栏自带 h1，此处仅 sm:hidden） */}
+          {/* 移动端唯一可见品牌主标题（2026-12-20 Muse 终审：改为 58q8 短标+原色 Logo，与菜单/搜索/DIY 合并单行） */}
           {!mobileSearchOpen ? (
             <span
-              role="heading"
-              aria-level={1}
-              className="max-w-[140px] truncate text-base font-bold tracking-tight text-foreground sm:hidden"
-              title={siteConfig.basic.title || '山羊胡网'}
+              className="inline-flex items-center gap-1.5 shrink-0 lg:hidden"
+              title={siteConfig.basic.title || '58q8'}
             >
-              {(siteConfig.basic.title || '山羊胡网').replace(/网址|大全/g, '').slice(0, 6) || '山羊胡网'}
+              {/* eslint-disable-next-line @next/next/no-img-element -- 静态矢量品牌标原色直出，避免额外 Image 配置 */}
+              <img
+                src={siteConfig.appearance?.logo || '/logo.svg'}
+                alt="58q8"
+                width={22}
+                height={22}
+                data-brand-mark=""
+                className="h-[22px] w-[22px] shrink-0 object-contain rounded-none"
+              />
+              <span
+                role="heading"
+                aria-level={1}
+                className="whitespace-nowrap text-base font-bold tracking-tight text-foreground"
+              >
+                {(() => {
+                  const t = (siteConfig.basic.title || '58q8').trim()
+                  if (/山羊胡/.test(t)) return '58q8'
+                  return t.replace(/网址|大全/g, '').slice(0, 6) || '58q8'
+                })()}
+              </span>
             </span>
           ) : null}
           {/* 移动端搜索图标钮：幽灵无框，避免厚重直角大方框突兀；保持 h-10 w-10 类名兼顾布局守卫，窄屏热区 >=44px */}
@@ -408,7 +425,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             7×44 + 6×2 = 320px ≤ 336px（360 档内容宽），全可见零溢出；桌面端仅保留 7 组核心控台。 */}
         <div
           className={cn(
-            'max-sm:w-full min-[480px]:max-sm:w-auto sm:shrink-0',
+            'max-sm:w-auto max-sm:shrink-0 sm:shrink-0',
             mobileSearchOpen && 'max-sm:hidden',
           )}
         >

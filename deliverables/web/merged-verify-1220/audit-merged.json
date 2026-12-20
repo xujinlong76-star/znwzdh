@@ -1,0 +1,484 @@
+{
+  "report": [
+    {
+      "label": "home-editorial-1366",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": 3,
+        "bodyBg": "rgb(244, 239, 231)",
+        "cardBorderTop": "1px solid rgba(44, 39, 33, 0.38)",
+        "iconBg": "rgb(244, 239, 231)",
+        "logoF": "none",
+        "imgs": 20,
+        "broken": 1,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": {
+          "w": 88,
+          "h": 44,
+          "lines": 1
+        },
+        "sbTog": true,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-1366",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": 3,
+        "bodyBg": "rgb(233, 239, 246)",
+        "cardBorderTop": "2px solid rgb(36, 89, 235)",
+        "iconBg": "rgb(233, 239, 246)",
+        "logoF": "hue-rotate(222deg) saturate(1.08) brightness(0.96)",
+        "imgs": 20,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": {
+          "w": 88,
+          "h": 44,
+          "lines": 1
+        },
+        "sbTog": true,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-dark-1366",
+      "route": "/",
+      "style": "editorial",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": 3,
+        "bodyBg": "rgb(20, 18, 15)",
+        "cardBorderTop": "1px solid rgb(59, 53, 43)",
+        "iconBg": "rgb(20, 18, 15)",
+        "logoF": "none",
+        "imgs": 20,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": {
+          "w": 88,
+          "h": 44,
+          "lines": 1
+        },
+        "sbTog": true,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-dark-1366",
+      "route": "/",
+      "style": "atelier",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": 3,
+        "bodyBg": "rgb(10, 16, 30)",
+        "cardBorderTop": "2px solid rgb(92, 157, 255)",
+        "iconBg": "rgb(10, 16, 30)",
+        "logoF": "hue-rotate(218deg) saturate(1.15) brightness(1.18)",
+        "imgs": 20,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": {
+          "w": 88,
+          "h": 44,
+          "lines": 1
+        },
+        "sbTog": true,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-768",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "768x1024",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 758,
+        "innerW": 768,
+        "gridCols": 2,
+        "bodyBg": "rgb(244, 239, 231)",
+        "cardBorderTop": "1px solid rgba(44, 39, 33, 0.38)",
+        "iconBg": "rgb(244, 239, 231)",
+        "logoF": "none",
+        "imgs": 17,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": {
+          "w": 88,
+          "h": 44,
+          "lines": 1
+        },
+        "sbTog": false,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-390",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "gridCols": 1,
+        "bodyBg": "rgb(244, 239, 231)",
+        "cardBorderTop": "1px solid rgba(44, 39, 33, 0.38)",
+        "iconBg": "rgb(244, 239, 231)",
+        "logoF": "none",
+        "imgs": 4,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": {
+          "w": 49,
+          "h": 44,
+          "lines": 1
+        },
+        "sbTog": false,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-390",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "gridCols": 1,
+        "bodyBg": "rgb(233, 239, 246)",
+        "cardBorderTop": "2px solid rgb(36, 89, 235)",
+        "iconBg": "rgb(233, 239, 246)",
+        "logoF": "hue-rotate(222deg) saturate(1.08) brightness(0.96)",
+        "imgs": 4,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": {
+          "w": 49,
+          "h": 44,
+          "lines": 1
+        },
+        "sbTog": false,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "category-editorial-1366",
+      "route": "/category/ai-tools",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": null,
+        "bodyBg": "rgb(244, 239, 231)",
+        "cardBorderTop": null,
+        "iconBg": "rgb(244, 239, 231)",
+        "logoF": null,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": null,
+        "sbTog": false,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [
+          {
+            "t": "全部分类",
+            "h": 24,
+            "href": "/category"
+          },
+          {
+            "t": "全部站点目录",
+            "h": 24,
+            "href": "/sites"
+          },
+          {
+            "t": "按标签浏览",
+            "h": 24,
+            "href": "/tags"
+          },
+          {
+            "t": "插件分类",
+            "h": 24,
+            "href": "/marketplace/categories"
+          },
+          {
+            "t": "场景工作流",
+            "h": 24,
+            "href": "/scenes"
+          },
+          {
+            "t": "平替与相似工具",
+            "h": 24,
+            "href": "/similar"
+          }
+        ],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "category-atelier-390",
+      "route": "/category/ai-tools",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "gridCols": null,
+        "bodyBg": "rgb(233, 239, 246)",
+        "cardBorderTop": null,
+        "iconBg": "rgb(233, 239, 246)",
+        "logoF": null,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": null,
+        "sbTog": false,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [
+          {
+            "t": "全部分类",
+            "h": 44,
+            "href": "/category"
+          },
+          {
+            "t": "全部站点目录",
+            "h": 44,
+            "href": "/sites"
+          },
+          {
+            "t": "按标签浏览",
+            "h": 44,
+            "href": "/tags"
+          },
+          {
+            "t": "插件分类",
+            "h": 44,
+            "href": "/marketplace/categories"
+          },
+          {
+            "t": "场景工作流",
+            "h": 44,
+            "href": "/scenes"
+          },
+          {
+            "t": "平替与相似工具",
+            "h": 44,
+            "href": "/similar"
+          }
+        ],
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-editorial-1366",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": null,
+        "bodyBg": "rgb(244, 239, 231)",
+        "cardBorderTop": null,
+        "iconBg": "rgb(244, 239, 231)",
+        "logoF": null,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": null,
+        "sbTog": false,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 1,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-editorial-dark-1366",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "editorial",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": null,
+        "bodyBg": "rgb(20, 18, 15)",
+        "cardBorderTop": null,
+        "iconBg": "rgb(20, 18, 15)",
+        "logoF": null,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": null,
+        "sbTog": false,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 1,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-atelier-390",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "gridCols": null,
+        "bodyBg": "rgb(233, 239, 246)",
+        "cardBorderTop": null,
+        "iconBg": "rgb(233, 239, 246)",
+        "logoF": null,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "diyBtn": null,
+        "sbTog": false,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "catNavLinks": [],
+        "noShotCount": 1,
+        "loadingSearch": false
+      },
+      "errs": []
+    }
+  ],
+  "menuCheck": {
+    "ok": true,
+    "h": 440,
+    "btnBg": "rgb(233, 227, 216)",
+    "items": 18
+  }
+}

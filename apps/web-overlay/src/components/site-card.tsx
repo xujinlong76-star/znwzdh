@@ -277,15 +277,15 @@ export function SiteCard({
       titleNode
     )
     const contentInner = (
-      <div className="flex items-start gap-3">
+      <div className="flex flex-1 items-start gap-3">
         {iconNode}
         {/* 操作簇 absolute 浮右上角：有 actions 时文本列预留右内边距，
             仅宽卡预留；窄容器将操作簇排成独立一行，避免标题被挤到只剩几个字（与上游 2026-12-18 口径合并）。 */}
-        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
+        <div className={cn('min-w-0 flex-1 flex flex-col self-stretch', actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
           {titleRow}
           {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
           {meta ? (
-            <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
+            <div className="mt-auto pt-1 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
               {meta}
             </div>
           ) : null}
@@ -297,9 +297,9 @@ export function SiteCard({
         {renderOverlayAnchor('rounded-xl')}
         {banner ? <div className="pointer-events-none relative z-10">{banner}</div> : null}
         {hasOverlay ? (
-          <div className="relative z-10 pointer-events-none">{contentInner}</div>
+          <div className="relative z-10 pointer-events-none flex flex-1 flex-col">{contentInner}</div>
         ) : href ? (
-          <Link href={safeHref(href)} onClick={onTitleClick} className={LINK.grid}>
+          <Link href={safeHref(href)} onClick={onTitleClick} className={cn(LINK.grid, 'flex flex-col')}>
             {contentInner}
           </Link>
         ) : (
@@ -308,7 +308,7 @@ export function SiteCard({
         {/* 底部通栏操作区（位置由组件统一）：覆盖层式贴底全宽，容器不吞点击，
             按钮可见性/pointer-events 规则由调用方内容自管（悬浮渐隐或触屏常显）。 */}
         {actionBar ? (
-          <div className="pointer-events-none relative z-10 mt-2 -mx-[var(--density-card-padding,0.625rem)] -mb-[var(--density-card-padding,0.625rem)]">{actionBar}</div>
+          <div className="pointer-events-none relative z-10 mt-2 -mx-[var(--density-card-padding,0.625rem)] -mb-[var(--density-card-padding,0.625rem)] pointer-fine:absolute pointer-fine:inset-x-0 pointer-fine:bottom-0 pointer-fine:z-20 pointer-fine:m-0">{actionBar}</div>
         ) : null}
         {decorations ? (
           <div className="pointer-events-none absolute inset-0 z-10">{decorations}</div>

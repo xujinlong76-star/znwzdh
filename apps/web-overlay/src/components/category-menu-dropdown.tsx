@@ -137,14 +137,14 @@ export function CategoryMenuDropdown({
           data-category-menu-panel=""
           aria-label={panelTitle}
           onKeyDown={handlePanelKeyDown}
-          className="absolute right-0 top-[calc(100%+6px)] z-50 w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(65vh,440px)] overflow-y-auto scroll-pb-3 rounded-none border border-border-strong bg-popover p-2.5 pb-3 text-popover-foreground shadow-xl"
+          className="absolute right-0 top-[calc(100%+6px)] z-50 flex w-[min(24rem,calc(100vw-1.5rem))] max-h-[min(65vh,424px)] flex-col overflow-hidden rounded-none border border-border-strong bg-popover text-popover-foreground shadow-xl"
         >
-          <div className="mb-2 flex items-center justify-between border-b border-border pb-1.5 px-1">
+          <div className="shrink-0 flex items-center justify-between border-b border-border bg-popover px-3 py-2">
             <span className="text-xs font-bold text-foreground">{panelTitle}</span>
-            <span className="text-xs font-mono text-muted-foreground">{items.length} 项</span>
+            <span className="text-xs font-mono tabular-nums text-muted-foreground">{items.length} 项</span>
           </div>
 
-          <div className="space-y-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pt-2 pb-4 space-y-3 scroll-pb-4">
             {groups.map((grp) => (
               <div key={grp.title ?? '__all__'}>
                 {grp.title ? (
@@ -195,6 +195,7 @@ export function CategoryMenuDropdown({
               </div>
             ))}
           </div>
+          <div aria-hidden className="pointer-events-none shrink-0 -mt-5 h-5 bg-gradient-to-t from-popover via-popover/75 to-transparent" />
         </div>
       ) : null}
     </div>

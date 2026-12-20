@@ -1,0 +1,871 @@
+{
+  "report": [
+    {
+      "label": "home-editorial-390",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "gridCols": 1,
+        "headerH": 58,
+        "sameRowHeader": true,
+        "brandTexts": [
+          "58q8"
+        ],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 5,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 104,
+            "gapBottom": 11
+          },
+          {
+            "h": 144,
+            "gapBottom": 11
+          },
+          {
+            "h": 104,
+            "gapBottom": 11
+          },
+          {
+            "h": 144,
+            "gapBottom": 11
+          },
+          {
+            "h": 104,
+            "gapBottom": 11
+          },
+          {
+            "h": 104,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-390",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "gridCols": 1,
+        "headerH": 59,
+        "sameRowHeader": true,
+        "brandTexts": [
+          "58q8"
+        ],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 4,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 147,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 147,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 147,
+            "gapBottom": 11
+          },
+          {
+            "h": 147,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-768",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "768x1024",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 758,
+        "innerW": 768,
+        "gridCols": 2,
+        "headerH": 58,
+        "sameRowHeader": null,
+        "brandTexts": [],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 15,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-1366",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": 3,
+        "headerH": 58,
+        "sameRowHeader": null,
+        "brandTexts": [
+          "58q8"
+        ],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 17,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-1366",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": 3,
+        "headerH": 59,
+        "sameRowHeader": null,
+        "brandTexts": [
+          "58q8"
+        ],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 17,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-dark-1366",
+      "route": "/",
+      "style": "editorial",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": 3,
+        "headerH": 58,
+        "sameRowHeader": null,
+        "brandTexts": [
+          "58q8"
+        ],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 17,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          },
+          {
+            "h": 166,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-dark-1366",
+      "route": "/",
+      "style": "atelier",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": 3,
+        "headerH": 59,
+        "sameRowHeader": null,
+        "brandTexts": [
+          "58q8"
+        ],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 17,
+        "broken": 1,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 145,
+            "gapBottom": 11
+          },
+          {
+            "h": 145,
+            "gapBottom": 11
+          },
+          {
+            "h": 145,
+            "gapBottom": 11
+          },
+          {
+            "h": 145,
+            "gapBottom": 11
+          },
+          {
+            "h": 145,
+            "gapBottom": 11
+          },
+          {
+            "h": 145,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-1920",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1910,
+        "innerW": 1920,
+        "gridCols": 4,
+        "headerH": 58,
+        "sameRowHeader": null,
+        "brandTexts": [
+          "58q8"
+        ],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 32,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 144,
+            "gapBottom": 11
+          },
+          {
+            "h": 144,
+            "gapBottom": 11
+          },
+          {
+            "h": 144,
+            "gapBottom": 11
+          },
+          {
+            "h": 144,
+            "gapBottom": 11
+          },
+          {
+            "h": 124,
+            "gapBottom": 11
+          },
+          {
+            "h": 124,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-1920",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1910,
+        "innerW": 1920,
+        "gridCols": 4,
+        "headerH": 59,
+        "sameRowHeader": null,
+        "brandTexts": [
+          "58q8"
+        ],
+        "hasOldBrand": true,
+        "logoFilters": [
+          "none",
+          "none"
+        ],
+        "templateLeaks": 0,
+        "imgs": 28,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          },
+          {
+            "h": 167,
+            "gapBottom": 11
+          }
+        ],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "category-editorial-1366",
+      "route": "/category/ai-tools",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": null,
+        "headerH": 156,
+        "sameRowHeader": null,
+        "brandTexts": [],
+        "hasOldBrand": true,
+        "logoFilters": [],
+        "templateLeaks": 9,
+        "imgs": 8,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [],
+        "catVisibleCards": 6,
+        "catFirstTop": 539,
+        "counts": {
+          "aiTotal": "1020",
+          "aiCoding": "71",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "category-atelier-390",
+      "route": "/category/ai-tools",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "gridCols": null,
+        "headerH": 236,
+        "sameRowHeader": null,
+        "brandTexts": [],
+        "hasOldBrand": true,
+        "logoFilters": [],
+        "templateLeaks": 9,
+        "imgs": 4,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [],
+        "catVisibleCards": 4,
+        "catFirstTop": 598,
+        "counts": {
+          "aiTotal": "1020",
+          "aiCoding": "71",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        },
+        "noShotCount": 0,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-editorial-1366",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": null,
+        "headerH": null,
+        "sameRowHeader": null,
+        "brandTexts": [],
+        "hasOldBrand": true,
+        "logoFilters": [],
+        "templateLeaks": 0,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": null,
+          "aiAudio": null,
+          "aiMusic": null
+        },
+        "noShotCount": 1,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-editorial-dark-1366",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "editorial",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "gridCols": null,
+        "headerH": null,
+        "sameRowHeader": null,
+        "brandTexts": [],
+        "hasOldBrand": true,
+        "logoFilters": [],
+        "templateLeaks": 0,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "48",
+          "aiAudio": null,
+          "aiMusic": null
+        },
+        "noShotCount": 1,
+        "loadingSearch": false
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-atelier-390",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "gridCols": null,
+        "headerH": null,
+        "sameRowHeader": null,
+        "brandTexts": [],
+        "hasOldBrand": true,
+        "logoFilters": [],
+        "templateLeaks": 0,
+        "imgs": 2,
+        "broken": 0,
+        "badRImg": 0,
+        "badRCard": 0,
+        "badRCat": 0,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "cardFillStats": [],
+        "catVisibleCards": 0,
+        "catFirstTop": null,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "48",
+          "aiAudio": null,
+          "aiMusic": null
+        },
+        "noShotCount": 1,
+        "loadingSearch": false
+      },
+      "errs": []
+    }
+  ],
+  "menuCheck": {
+    "ok": true,
+    "h": 424,
+    "scrollClientH": 389,
+    "scrollH": 472,
+    "itemCount": 18,
+    "sampleCounts": [
+      "全部 1019",
+      "AI 编程助手 70",
+      "AI 音频语音 60",
+      "AI 音乐生成 20"
+    ]
+  },
+  "hoverCheck": {
+    "visible": true,
+    "labels": [
+      "隐藏",
+      "置顶",
+      "详情",
+      "速览",
+      "钉坞",
+      "复制"
+    ],
+    "text": "隐藏 置顶 详情 速览 钉坞 复制"
+  }
+}

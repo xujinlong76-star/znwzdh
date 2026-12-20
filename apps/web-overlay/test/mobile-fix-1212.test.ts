@@ -192,7 +192,7 @@ describe("视觉层复测修复渲染守卫（2026-12-12 线 C）", () => {
 });
 
 describe("顶栏品牌短名渲染守卫（2026-12-12 线 C）", () => {
-  it("移动端品牌去网址/大全，不截成「山羊胡网…」", () => {
+  it("移动端品牌收敛为 58q8 短标，不截成「山羊胡网…」", () => {
     const html = renderToString(
       createElement(
         ThemeProvider,
@@ -211,7 +211,9 @@ describe("顶栏品牌短名渲染守卫（2026-12-12 线 C）", () => {
         }),
       ),
     );
-    expect(html).toContain("山羊胡导航");
+    // 2026-12-20 Muse 终审：品牌展示文案统一由「山羊胡导航」换为「58q8」，按新行为改写断言不删守卫。
+    expect(html).toContain("58q8");
+    expect(html).not.toContain("山羊胡导航");
     expect(html).not.toContain("max-w-[76px]");
   });
 });

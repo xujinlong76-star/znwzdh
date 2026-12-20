@@ -2135,7 +2135,7 @@ export function NavigationContent({
           {viewMode === 'workbench' ? (
             <div className="space-y-6">
               {/* 移动端品牌主标题（P2-5：常规目录融合在 HomeCapsuleRow 单行顶栏，工作台模式由此承接） */}
-              <p role="heading" aria-level={1} className="md:hidden text-lg font-bold tracking-tight text-foreground">山羊胡导航</p>
+              <p role="heading" aria-level={1} className="md:hidden text-lg font-bold tracking-tight text-foreground">58q8</p>
               <div className="flex items-center justify-between pb-1">
                 <div>
                   <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">

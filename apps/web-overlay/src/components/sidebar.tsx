@@ -104,13 +104,12 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
  */
 function shortBrandName(full: string): string {
   const name = (full || '').trim()
+  if (!name) return '58q8'
+  // 2026-12-20 Muse 终审：默认站标主文案收敛为简洁「58q8」，全称仍由 title/aria-label 完整保留。
+  if (/山羊胡/.test(name)) return '58q8'
   if (name.length <= 6) return name
-  // 只削「网址」「大全」这类冗余修饰，**保留「导航」**——
-  // 上一版正则 /(网址)?导航(大全)?$/ 会把「导航」一起吃掉，
-  // 结果「山羊胡网址导航大全」变成光秃秃的「山羊胡」（实测宽度只剩 41px）。
   const trimmed = name.replace(/网址/g, '').replace(/大全/g, '').trim()
   if (!trimmed) return name
-  // 仍超过 6 字时按字面截断，保证在 210px 侧栏内不出现省略号
   return trimmed.length > 6 ? trimmed.slice(0, 6) : trimmed
 }
 

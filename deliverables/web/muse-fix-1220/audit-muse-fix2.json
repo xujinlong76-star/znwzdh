@@ -1,0 +1,122 @@
+{
+  "updated": [
+    {
+      "label": "home-editorial-390",
+      "a": {
+        "ovf": false,
+        "badR": 0,
+        "brandTexts": [
+          "58q8"
+        ],
+        "tplLeak": 0,
+        "hasSignals": true,
+        "catChildDirCount": null,
+        "catVis": 0,
+        "catFirstTop": null
+      }
+    },
+    {
+      "label": "home-editorial-768",
+      "a": {
+        "ovf": false,
+        "badR": 0,
+        "brandTexts": [
+          "58q8"
+        ],
+        "tplLeak": 0,
+        "hasSignals": true,
+        "catChildDirCount": null,
+        "catVis": 0,
+        "catFirstTop": null
+      }
+    },
+    {
+      "label": "home-editorial-1366",
+      "a": {
+        "ovf": false,
+        "badR": 0,
+        "brandTexts": [
+          "58q8"
+        ],
+        "tplLeak": 0,
+        "hasSignals": true,
+        "catChildDirCount": null,
+        "catVis": 0,
+        "catFirstTop": null
+      }
+    },
+    {
+      "label": "home-atelier-dark-1366",
+      "a": {
+        "ovf": false,
+        "badR": 0,
+        "brandTexts": [
+          "58q8"
+        ],
+        "tplLeak": 0,
+        "hasSignals": true,
+        "catChildDirCount": null,
+        "catVis": 0,
+        "catFirstTop": null
+      }
+    },
+    {
+      "label": "home-editorial-1920",
+      "a": {
+        "ovf": false,
+        "badR": 0,
+        "brandTexts": [
+          "58q8"
+        ],
+        "tplLeak": 0,
+        "hasSignals": true,
+        "catChildDirCount": null,
+        "catVis": 0,
+        "catFirstTop": null
+      }
+    },
+    {
+      "label": "category-editorial-1366",
+      "a": {
+        "ovf": false,
+        "badR": 0,
+        "brandTexts": [],
+        "tplLeak": 0,
+        "hasSignals": false,
+        "catChildDirCount": 16,
+        "catVis": 6,
+        "catFirstTop": 539
+      }
+    },
+    {
+      "label": "category-atelier-390",
+      "a": {
+        "ovf": false,
+        "badR": 0,
+        "brandTexts": [],
+        "tplLeak": 0,
+        "hasSignals": false,
+        "catChildDirCount": 16,
+        "catVis": 4,
+        "catFirstTop": 598
+      }
+    }
+  ],
+  "hoverReflow": {
+    "x": 456.6640625,
+    "y": 384.828125,
+    "hBefore": 166,
+    "row2TopBefore": 482,
+    "hAfter": 166,
+    "row2TopAfter": 481,
+    "barLabels": [
+      "隐藏",
+      "置顶",
+      "详情",
+      "速览",
+      "钉坞",
+      "复制"
+    ],
+    "row2ShiftPx": -1
+  }
+}

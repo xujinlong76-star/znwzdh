@@ -336,14 +336,7 @@ html[data-visual-style="editorial"] footer {
 /* ==========================================================================
    方案 A「清朗工坊」视觉人格：冷蓝制图底 + 悬浮层次阴影 + 钴蓝标色 + 等宽数值
    ========================================================================== */
-/* 品牌羊角标同步钴蓝（#E03131 0° -> #2553EB ~222°），仅 atelier 生效 */
-html[data-visual-style="atelier"] [data-brand-mark] {
-  filter: hue-rotate(222deg) saturate(1.08) brightness(0.96);
-}
-
-.dark[data-visual-style="atelier"] [data-brand-mark] {
-  filter: hue-rotate(218deg) saturate(1.15) brightness(1.18);
-}
+/* 2026-12-20 Muse 终审：去除品牌标 hue-rotate 滤镜，全站双风格统一保留原始品牌色 */
 
 /* 顶栏 2.5px 钴蓝工程色带 + 清晰分层阴影 */
 html[data-visual-style="atelier"] header.sticky,
@@ -499,10 +492,30 @@ html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"]:focus-visible
   color: hsl(var(--primary-foreground));
 }
 
-/* ---- 横向滚动条右侧轻渐隐（避免快捷坞/子分类生硬切字） ---- */
-html[data-visual-style] #quick-access-tray .overflow-x-auto {
-  -webkit-mask-image: linear-gradient(to right, #000 90%, transparent);
-  mask-image: linear-gradient(to right, #000 90%, transparent);
+/* ---- 悬停底横条明显化（全带字 + 高对比主色顶边） ---- */
+html[data-visual-style] .nav-card-actionbar {
+  background: hsl(var(--secondary));
+  border-top: 2px solid hsl(var(--primary));
+}
+
+/* 避免 CJK 简介末尾单字孤行折行（如「微/软」「腾/讯」「管/理」） */
+html[data-visual-style] .nav-site-desc {
+  text-wrap: pretty;
+}
+
+/* ---- 横向滚动条右侧轻渐隐（避免快捷坞/子分类/分类目录带生硬切字） ---- */
+html[data-visual-style] #quick-access-tray .overflow-x-auto,
+html[data-visual-style] [aria-label*="子分类快速切换"] .overflow-x-auto,
+html[data-visual-style] nav[aria-label="分类快捷直达"] .overflow-x-auto {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent 100%);
+}
+@media (max-width: 640px) {
+  html[data-visual-style] nav[aria-label="站内目录"] {
+    -webkit-mask-image: linear-gradient(to right, #000 84%, transparent);
+    mask-image: linear-gradient(to right, #000 84%, transparent);
+    padding-right: 1.25rem;
+  }
 }
 
 /* ---- 触屏与 390px 移动端 >=44px 防误触基线 ---- */

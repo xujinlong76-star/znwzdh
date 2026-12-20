@@ -40,7 +40,11 @@ import {
  * 索引口径（方案 §3.1 / §4）：
  * - 聚合站点 < MIN_SITES_FOR_CATEGORY_INDEX 的分类直接 404，不生成 noindex 空页；
  * - 第 1 页默认可索引并进 sitemap；页 ≥2 保留但 `noindex,follow`，canonical 自指；
- * - 中枢失败时不 404、不 noindex：降级渲染，等上游恢复。
+ * - 中枢失败时不 404：降级渲染等上游恢复，但 metadata 带
+ *   `noindex,follow`——降级壳标题泛化、站点数为 0，正文层已判定
+ *   不可索引（category-board 的 indexable），metadata 层同口径，
+ *   不让爬虫在故障窗口把空壳版收进索引（与 #863 深分页、#873
+ *   列表页降级口径一致）；恢复后正常态自动回到可索引。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -125,6 +129,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       // 降级时不指动态卡：分类表/计数没取到，卡片只能出通用构图
       ...(data.degraded ? {} : { imageUrl: ogImageUrl(canonical), imageAlt: `「${name}」分类 · 山羊胡` }),
     })),
+    // 降级壳 noindex,follow：与正文 indexable 判定同源（见文件头索引口径）
+    ...(data.degraded ? { robots: { index: false, follow: true } } : {}),
   }
 }
 

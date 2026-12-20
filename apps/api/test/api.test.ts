@@ -285,7 +285,7 @@ describe("检索接口", () => {
     expect(b1.hits.length).toBe(3);
     expect(b1.offset).toBe(0);
     expect(b1.hasMore).toBe(true);
-    expect(b1.items).toEqual(b1.hits);   // items 兼容字段同步
+    expect("items" in b1).toBe(false);   // items 重复别名已删，只下发 hits（search-payload-slim 守卫）
 
     const joined = [...b1.hits, ...b2.hits].map((h: any) => h.siteId);
     const fullIds = bf.hits.map((h: any) => h.siteId);

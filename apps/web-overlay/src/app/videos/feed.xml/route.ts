@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { enrichVideoItemSeo, generateVideoRssFeed } from '@/lib/video-seo'
-import { siteOrigin } from '@/lib/seo/origin'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -35,11 +35,11 @@ export async function GET() {
       }
     }
 
-    // origin 口径与 sitemap.xml 完全一致：只认 NAVHUB_SITE_URL（siteOrigin）。
+    // origin 口径与 sitemap.xml 完全一致：只认 NAVHUB_SITE_URL（configuredSiteOrigin，不读请求头）。
     // 此前裸读 request.headers 的 Host——读 headers 本身会把路由钉死为动态
     // （ƒ，ISR 永不生效），且 Host 可伪造、又带着 s-maxage 长缓存，等于把
     // 投毒结果放大。未配置时同 sitemap 返回 503，不用请求头兜底。
-    const siteUrl = await siteOrigin()
+    const siteUrl = configuredSiteOrigin()
     if (!siteUrl) {
       return new Response('feed origin unavailable', {
         status: 503,

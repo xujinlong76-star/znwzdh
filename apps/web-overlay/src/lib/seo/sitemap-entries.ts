@@ -63,6 +63,9 @@ export interface CategoryRef {
 export const STATIC_PATHS = [
   '/',
   '/marketplace',
+  // 插件分类枢纽：可索引、canonical 自指（全空才 noindex），插件族条目按保留字
+  // 排除 categories，此前不在静态清单只能靠内链被发现，两头落空。
+  '/marketplace/categories',
   '/hot',
   '/brief',
   '/drama',

@@ -184,7 +184,7 @@ describe("零结果救援：/videos 搜索框", () => {
 
   it("相关分类按收录量取前 5 个一级分类", () => {
     expect(src).toContain(".slice(0, 5)");
-    expect(src).toContain("(cat.items?.length ?? 0)");
+    expect(src).toContain("countCategorySites(cat)"); // #942 计数单一源后口径
   });
 
   it("清空搜索回全部列表的出口仍在", () => {

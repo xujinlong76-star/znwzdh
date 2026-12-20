@@ -288,6 +288,35 @@ describe("pickResponseHeaders", () => {
       expect(FORWARD_REQUEST_HEADERS).toContain(header);
     }
   });
+
+  // 2026-12-20 P1：中枢 429 的 Retry-After / x-ratelimit-* 与每响应的
+  // x-request-id 此前被白名单丢弃——客户端拿到 429 不知道等多久，
+  // 报错也拿不到能与中枢日志对账的请求 id。退避/关联/下载文件名头须透传。
+  it("forwards backoff, correlation and download headers from the hub", () => {
+    const upstream = new Headers({
+      "content-type": "application/json",
+      "retry-after": "42",
+      "x-request-id": "req-abc-123",
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "0",
+      "x-ratelimit-reset": "42",
+      "content-disposition": 'attachment; filename="navhub-export.json"',
+    });
+
+    const headers = pickResponseHeaders(upstream);
+    expect(headers["retry-after"]).toBe("42");
+    expect(headers["x-request-id"]).toBe("req-abc-123");
+    expect(headers["x-ratelimit-limit"]).toBe("60");
+    expect(headers["x-ratelimit-remaining"]).toBe("0");
+    expect(headers["x-ratelimit-reset"]).toBe("42");
+    expect(headers["content-disposition"]).toBe('attachment; filename="navhub-export.json"');
+  });
+
+  it("forwards client correlation headers so hub logs join the client trace", () => {
+    for (const header of ["x-request-id", "traceparent"]) {
+      expect(FORWARD_REQUEST_HEADERS).toContain(header);
+    }
+  });
 });
 
 describe("sanitizeForwardedFor", () => {

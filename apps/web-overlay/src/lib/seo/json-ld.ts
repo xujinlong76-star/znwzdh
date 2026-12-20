@@ -173,6 +173,43 @@ export function categoryItemListLd(
 }
 
 /**
+ * 合集索引页的 ItemList：列的是**合集详情页**，不是站点。
+ *
+ * /collections 的结构身份是目录（与 /category 总览同形）：详情页已有
+ * ItemList 列站点，索引层缺清单时发现链在总览层断一截。`itemListLd`
+ * 的 URL 模板写死 `/site/{id}`，所以这里单独一份。slug 去重（同一
+ * 合集重复出现只列一次），空 slug/title 剔除，position 连续编号。
+ * 调用方负责只喂可见集（siteCount !== 0），本函数不判空合集。
+ */
+export function collectionItemListLd(
+  origin: string,
+  collections: Array<{ slug: string; title: string }>,
+  name = '合集',
+): Record<string, unknown> {
+  const seen = new Set<string>()
+  const items = (collections ?? [])
+    .map((c) => ({ slug: (c?.slug ?? '').trim(), title: (c?.title ?? '').trim() }))
+    .filter((c) => {
+      if (!c.slug || !c.title || seen.has(c.slug)) return false
+      seen.add(c.slug)
+      return true
+    })
+    .slice(0, MAX_ITEM_LIST)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name,
+    numberOfItems: items.length,
+    itemListElement: items.map((c, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: c.title,
+      url: absUrl(origin, `/collections/${encodeURIComponent(c.slug)}`),
+    })),
+  }
+}
+
+/**
  * ItemList schema（目录页用）。
  * URL 走 `/site/{id}`，与 sitemap-entries.siteEntries 同一编码规则。
  */

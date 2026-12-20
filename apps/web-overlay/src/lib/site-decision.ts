@@ -8,6 +8,7 @@
  * 「暂无…」，绝不猜测、不写营销话术。
  */
 import { readSessionRaw, removeSessionRaw } from './browser-storage'
+import { clampRank, rankPercentile } from './site-counts'
 
 export interface SiteToolFactField {
   field: string
@@ -183,12 +184,14 @@ export interface RankableSite {
   id: string
   categoryId: string
   sort?: number
+  weight?: number
   trendScore?: number
 }
 
 /**
  * 分类内名次（与中枢 categoryRankOf 同口径）：同分类内按
- * （sort ASC, trend_score DESC, id ASC）排序——即公开列表的展示顺序。
+ * （sort ASC, weight DESC, trend_score DESC, id ASC）排序——即公开列表
+ * 的展示顺序（旧本地公式漏 weight，与详情页名次不一致）。
  * 目录页服务端已有全量清单，直接本地算，零额外请求。
  */
 export function computeCategoryRanks(
@@ -205,6 +208,7 @@ export function computeCategoryRanks(
     const sorted = [...list].sort(
       (a, b) =>
         (a.sort ?? 0) - (b.sort ?? 0) ||
+        (b.weight ?? 0) - (a.weight ?? 0) ||
         (b.trendScore ?? 0) - (a.trendScore ?? 0) ||
         (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     )
@@ -217,12 +221,15 @@ export function computeCategoryRanks(
 export function rankDisplay(
   rank: SiteDecision['categoryRank'],
 ): { text: string; percentileText: string | null } | null {
-  if (!rank) return null
+  // 排名不超总量：集合错位时钳制 rank 并按唯一公式重算分位。
+  const clamped = clampRank(rank)
+  if (!clamped) return null
   // A-11：名次是编辑排序（sort/weight/trend_score）位置，不是受欢迎度竞赛；
   // 文案用「排序第 X 位」并标明口径，不用「超过 X%」的竞赛措辞。
-  const base = `本分类排序第 ${rank.rank} 位 · 共 ${rank.total} 站`
-  if (rank.percentile === null) return { text: base, percentileText: null }
-  const pct = `排在 ${rank.percentile.toFixed(1)}% 的站点之前（编辑排序）`
+  const base = `本分类排序第 ${clamped.rank} 位 · 共 ${clamped.total} 站`
+  const percentile = rankPercentile(clamped.rank, clamped.total)
+  if (percentile === null) return { text: base, percentileText: null }
+  const pct = `排在 ${percentile.toFixed(1)}% 的站点之前（编辑排序）`
   return { text: `${base} · ${pct}`, percentileText: pct }
 }
 

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T18:03:26.947Z（--check 比对时忽略本行）
+> 生成时间：2026-12-19T22:20:34.840Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,8 +14,8 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 22 | 22 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 648 | 645 | 3 |
-| `apps/mcp` | 7 | 7 | 0 |
+| `apps/api` | 650 | 647 | 3 |
+| `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9664 | 3102 | 6562 |
 | `data` | 3 | 3 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 390 | 390 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12044** | **5376** | **6667** |
+| **合计** | **12047** | **5379** | **6667** |
 
 ## `根级文件`
 
@@ -136,16 +136,17 @@
 | `apps/api/src/ask-retrieval.ts` | 477 |
 | `apps/api/src/ask.ts` | 406 |
 | `apps/api/src/audit-queue-service.ts` | 479 |
-| `apps/api/src/auth-better.ts` | 699 |
+| `apps/api/src/auth-better.ts` | 695 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 649 |
 | `apps/api/src/brief/brief.ts` | 503 |
 | `apps/api/src/candidate-probe.ts` | 442 |
 | `apps/api/src/category-align-data.json` | 13079 |
 | `apps/api/src/client-errors.ts` | 152 |
-| `apps/api/src/config.ts` | 955 |
+| `apps/api/src/config.ts` | 956 |
 | `apps/api/src/context.ts` | 271 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
+| `apps/api/src/cors-origins.ts` | 50 |
 | `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
 | `apps/api/src/crawl-moderation-policy.ts` | 92 |
 | `apps/api/src/crawl-moderation-run.ts` | 393 |
@@ -174,7 +175,7 @@
 | `apps/api/src/identity-signature.ts` | 387 |
 | `apps/api/src/index-plugin.ts` | 129 |
 | `apps/api/src/index-site.ts` | 86 |
-| `apps/api/src/index.ts` | 15 |
+| `apps/api/src/index.ts` | 16 |
 | `apps/api/src/internal-traffic.ts` | 47 |
 | `apps/api/src/jobs.ts` | 2803 |
 | `apps/api/src/jobs/active-runner.ts` | 29 |
@@ -220,7 +221,7 @@
 | `apps/api/src/navigation-shards.ts` | 343 |
 | `apps/api/src/newsletter.ts` | 185 |
 | `apps/api/src/notifications.ts` | 2 |
-| `apps/api/src/openapi.ts` | 379 |
+| `apps/api/src/openapi.ts` | 393 |
 | `apps/api/src/outbound-budget.ts` | 104 |
 | `apps/api/src/plugin-audit.ts` | 427 |
 | `apps/api/src/plugin-seed-sync.ts` | 195 |
@@ -595,6 +596,7 @@
 | `apps/api/test/notification-delivery-api.test.ts` | 113 |
 | `apps/api/test/numeric-env-nan.test.ts` | 31 |
 | `apps/api/test/observability-metrics.test.ts` | 218 |
+| `apps/api/test/openapi-cors-origins.test.ts` | 124 |
 | `apps/api/test/origin-public-url.test.ts` | 85 |
 | `apps/api/test/outbound-budget.test.ts` | 72 |
 | `apps/api/test/p0-4-public-writes.test.ts` | 161 |
@@ -773,9 +775,10 @@
 | :--- | ---: |
 | `apps/mcp/package.json` | 19 |
 | `apps/mcp/src/egress-gates.ts` | 147 |
-| `apps/mcp/src/http-server.ts` | 596 |
+| `apps/mcp/src/http-server.ts` | 604 |
 | `apps/mcp/src/http.ts` | 82 |
 | `apps/mcp/src/stdio.ts` | 74 |
+| `apps/mcp/test/cors-origins.test.ts` | 33 |
 | `apps/mcp/test/egress-gates.test.ts` | 58 |
 | `apps/mcp/tsconfig.json` | 9 |
 
@@ -4428,7 +4431,7 @@
 | `docs/wiki/08-scripts-docker.md` | 124 |
 | `docs/wiki/09-run-and-test.md` | 468 |
 | `docs/wiki/10-bento-diy-and-advanced-algorithms.md` | 177 |
-| `docs/wiki/11-operations.md` | 433 |
+| `docs/wiki/11-operations.md` | 436 |
 | `docs/wiki/12-user-center.md` | 97 |
 | `docs/wiki/README.md` | 56 |
 

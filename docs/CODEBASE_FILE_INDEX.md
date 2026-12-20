@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T05:12:21.362Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T16:31:14.871Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -15,7 +15,6 @@
 | `.github` | 22 | 22 | 0 |
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 652 | 649 | 3 |
-| `apps/api/test/restore-staging-read.test.ts` | 35 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 22 | 22 | 0 |
 | `apps/web-overlay` | 9708 | 3146 | 6562 |
@@ -646,6 +645,7 @@
 | `apps/api/test/rescan-1212-plugin-assets.test.ts` | 75 |
 | `apps/api/test/response-cache-headers.test.ts` | 387 |
 | `apps/api/test/response-contracts.test.ts` | 1510 |
+| `apps/api/test/restore-staging-read.test.ts` | 35 |
 | `apps/api/test/retention-admin.test.ts` | 226 |
 | `apps/api/test/route-policy.test.ts` | 523 |
 | `apps/api/test/route-scope-gate.test.ts` | 89 |

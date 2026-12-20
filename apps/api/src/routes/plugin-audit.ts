@@ -1618,14 +1618,14 @@ export const pluginAuditRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         /**
          * 对外只给分类化文案。旧实现把 err.message 原样拼进 overview，
          * 而上游错误常含请求 URL、模型名、配额端点 —— 属于不该出现在前端的信息。
-         * 原始文本写服务端日志，便于排障时对照。
+         * 原始文本写服务端日志（slug/err 压单行防伪造日志行，CodeQL #251）。
          */
         const errKind = isQuotaErr
           ? "上游配额/频控"
           : rawErr.toLowerCase().includes("timeout")
             ? "上游超时"
             : "上游返回异常"
-        console.warn(`[plugin-audit] ai-heal 降级 slug=${slug} kind=${errKind} err=${rawErr.slice(0, 200)}`)
+        console.warn(`[plugin-audit] ai-heal 降级 slug=${slug.replace(/[\r\n]+/g, " ")} kind=${errKind} err=${rawErr.slice(0, 200).replace(/[\r\n]+/g, " ")}`)
         return {
           ok: true,
           slug,

@@ -29,82 +29,434 @@
  *      gen-file-index.mjs 的 build() 在两个计数循环里都跳过
  *      docs/CODEBASE_FILE_INDEX.md（自引用会让 --check 永不稳定），
  *      但 section total 与合计 total 仍把它计入（git ls-files 有它）。
+ *   5. 迁移源码闭包 manifest（P0-14）：从 schema-migrations.ts 出发
+ *      收集相对 import 闭包 + 守卫文件，SHA-256 与
+ *      packages/store/migration-source-manifest.json 逐项比对；
+ *      路径安全（P0-34-A）：规范化后必须落在仓库根目录内，拒绝
+ *      ../ 穿越、绝对路径、文件/目录符号链接（含指向仓库外部者），
+ *      并以 realpath 复核真实路径边界；边界判断走 path.relative，
+ *      相似根目录前缀（如 /repo-evil 对 /repo）不误判为内部。
  *
  * 用法：node scripts/check-generated-consistency.mjs
+ *       node scripts/check-generated-consistency.mjs --write-migration-manifest
  */
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import {
+  closeSync,
+  constants,
+  existsSync,
+  fstatSync,
+  ftruncateSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TEST_FILE_RE = /\.(test|spec)\.(ts|tsx|mjs)$/;
 
-const problems = [];
-const notes = [];
+const MIGRATION_ENTRY = "packages/store/src/migrations/schema-migrations.ts";
+const MIGRATION_MANIFEST = "packages/store/migration-source-manifest.json";
+const MIGRATION_GUARD_FILES = [
+  ".github/workflows/ci.yml",
+  "packages/store/test/schema-migrations.test.ts",
+  "scripts/check-generated-consistency.mjs",
+  "package.json",
+  "pnpm-lock.yaml",
+];
 
-function check(label, values) {
-  const uniq = [...new Set(values.map((v) => String(v)))];
-  if (uniq.length === 1) {
-    console.log(`[generated-consistency] ✓ ${label}: ${uniq[0]}`);
-  } else {
-    const msg = `${label} 不一致：${values.join(" vs ")}`;
-    console.log(`[generated-consistency] ✗ ${msg}`);
-    problems.push(msg);
+/**
+ * 候选路径是否落在根目录内。用 path.relative 判断而非字符串前缀：
+ * /repo-evil 对根 /repo 的 relative 是 ../repo-evil，不会因共享
+ * 字符串前缀被误判为内部。root 与 candidate 均应先 realpath/resolve。
+ */
+export function isPathInsideRoot(root, candidate) {
+  const rel = relative(root, candidate);
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel));
+}
+
+function assertNoSymlinkComponents(rootReal, absolute) {
+  const rel = relative(rootReal, absolute);
+  if (rel === "") return;
+  let current = rootReal;
+  for (const segment of rel.split(sep)) {
+    current = join(current, segment);
+    const stat = lstatSync(current);
+    if (stat.isSymbolicLink()) {
+      throw new Error("拒绝符号链接路径（文件或目录链接均不允许）：" + relative(rootReal, current).split(sep).join("/"));
+    }
   }
 }
 
-const metrics = JSON.parse(readFileSync(join(ROOT, "docs", "metrics.json"), "utf8"));
-const docsIndex = JSON.parse(readFileSync(join(ROOT, "docs", "docs-index.json"), "utf8"));
-const fileIndexText = readFileSync(join(ROOT, "docs", "CODEBASE_FILE_INDEX.md"), "utf8");
-
-// FILE_INDEX 逐条列出行：只数总览表之后的 `## <区域>` 节里的行，
-// 总览表的区域行（`根级文件`、`.github`、…）不是文件，不能计入。
-const lines = fileIndexText.split(/\r?\n/);
-const firstSection = lines.findIndex((l) => /^## `/.test(l));
-const rowRe = /^\| `([^`]+)` \| (\d+) \|/;
-const listed = [];
-for (let i = Math.max(firstSection, 0); i < lines.length; i += 1) {
-  const m = rowRe.exec(lines[i]);
-  if (m) listed.push(m[1]);
+/**
+ * 把仓库相对路径解析为可安全读取的绝对路径：
+ * 拒绝绝对路径与 .. 段，规范化后查根目录边界，逐段拒绝符号链接，
+ * 最后以 realpath 复核真实路径仍在根内。
+ */
+export function resolveRepoFile(root, relPath) {
+  if (typeof relPath !== "string" || relPath.length === 0) {
+    throw new Error("仓库相对路径为空");
+  }
+  if (isAbsolute(relPath) || /^[a-zA-Z]:[\\/]/.test(relPath) || relPath.startsWith("\\\\")) {
+    throw new Error("拒绝绝对路径：" + relPath);
+  }
+  const segments = relPath.split(/[\\/]+/).filter((s) => s !== "" && s !== ".");
+  if (segments.includes("..")) {
+    throw new Error("拒绝路径穿越（.. 段）：" + relPath);
+  }
+  const rootReal = realpathSync(root);
+  const absolute = resolve(rootReal, ...segments);
+  if (!isPathInsideRoot(rootReal, absolute) || absolute === rootReal) {
+    throw new Error("路径超出仓库根目录边界：" + relPath);
+  }
+  assertNoSymlinkComponents(rootReal, absolute);
+  const real = realpathSync(absolute);
+  if (!isPathInsideRoot(rootReal, real)) {
+    throw new Error("真实路径超出仓库根目录边界：" + relPath);
+  }
+  return real;
 }
-const totalMatch = /\| \*\*合计\*\* \| \*\*(\d+)\*\* \| \*\*(\d+)\*\* \| \*\*(\d+)\*\* \|/.exec(fileIndexText);
-if (!totalMatch) {
-  problems.push("FILE_INDEX 未找到合计行（| **合计** | **total** | **listed** | **binary** |）");
-} else {
-  const [, total, listedN, binaryN] = totalMatch.map(Number);
-  check("FILE_INDEX 合计 total == listed + binary + 1（+1 是 FILE_INDEX 自身，见头注释）", [total, listedN + binaryN + 1]);
-  check("FILE_INDEX 合计 listed == 逐条列出行数", [listedN, listed.length]);
+
+/**
+ * 安全读取仓库内文件：先 resolveRepoFile 做边界/symlink/realpath 检查，
+ * 再以 O_NOFOLLOW 打开文件描述符读取，关掉检查与读取之间被 symlink
+ * 替换的 TOCTOU 窗口；打开后再经 /proc/self/fd 复核真实路径边界
+ * （Linux；无 /proc 时跳过此复核，O_NOFOLLOW 仍生效）。
+ */
+/**
+ * 打开后复核 fd 实际指向：普通文件 + （Linux）/proc/self/fd 真实路径
+ * 仍在仓库根内。非 Linux 无 /proc 时无法做打开后复核——此时只有
+ * 打开前检查与 O_NOFOLLOW（只护最终组件），不宣称完整 TOCTOU 防护；
+ * 本脚本的 CI 与生产环境均为 Linux。
+ */
+function assertFdInsideRoot(
+  fd,
+  root,
+  relPath,
+  { procFdDir = "/proc/self/fd", failClosed = false, realpath = realpathSync } = {},
+) {
+  if (!fstatSync(fd).isFile()) throw new Error("不是普通文件：" + relPath);
+  let fdReal;
   try {
-    const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })
-      .split("\n")
-      .filter(Boolean).length;
-    check("FILE_INDEX 合计 total == git ls-files 计数", [total, tracked]);
-  } catch {
-    notes.push("git ls-files 不可用，跳过合计 total 与 git 计数的交叉比对（CI 有 git，会比对）");
+    fdReal = realpath(procFdDir + "/" + fd);
+  } catch (error) {
+    if (failClosed) {
+      throw new Error("无法复核打开后的文件描述符真实路径，拒绝写入（失败关闭）：" + relPath, { cause: error });
+    }
+    return; // 读取端非 Linux 兼容策略；写入端必须 failClosed
+  }
+  if (!isPathInsideRoot(realpath(root), fdReal)) {
+    throw new Error("真实路径超出仓库根目录边界：" + relPath);
   }
 }
 
-check("docsMd（metrics.docsMd / docs-index.counts.docsMdDisk / docs-index.docs 条目数）", [
-  metrics.docsMd,
-  docsIndex.counts.docsMdDisk,
-  docsIndex.docs.length,
-]);
-check("testFiles（metrics.testFiles / FILE_INDEX 逐条列出的测试文件行数）", [
-  metrics.testFiles,
-  listed.filter((p) => TEST_FILE_RE.test(p)).length,
-]);
-check("check 脚本数（metrics.scriptsIndex.topLevelCheckMjs / docs-index.counts.scriptsCheckMjs / docs-index.scripts.checkMjs 条目数）", [
-  metrics.scriptsIndex.topLevelCheckMjs,
-  docsIndex.counts.scriptsCheckMjs,
-  docsIndex.scripts.checkMjs.length,
-]);
-
-for (const n of notes) console.log(`[generated-consistency] 注：${n}`);
-if (problems.length) {
-  console.error("[generated-consistency] ❌ 跨生成物不一致（各自 --check 仍可能全绿）：");
-  for (const p of problems) console.error(`  - ${p}`);
-  console.error("  修法：重生成漂移的那份生成物（gen-docs-metrics / gen-docs-index / gen-file-index），不要只改数字。");
-  process.exit(1);
+export function readRepoFileSync(root, relPath) {
+  const absolute = resolveRepoFile(root, relPath);
+  const fd = openSync(absolute, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    assertFdInsideRoot(fd, root, relPath);
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
 }
-console.log("[generated-consistency] ✅ 三份生成物公共口径一致。");
+
+/**
+ * 安全写入仓库内文件（manifest 写入端与读取端对称，失败关闭）：
+ * 1) 打开前逐段拒绝 symlink；
+ * 2) 打开父目录描述符并经 /proc/self/fd 复核其真实路径在仓库内，
+ *    之后经目录 fd 定位最终文件，不再依赖可被替换的目录路径；
+ * 3) O_NOFOLLOW 打开最终文件（不带 O_TRUNC），fstat + /proc/self/fd
+ *    复核通过后才 ftruncate 并写入——任何检查失败都不会先截断目标。
+ * 非 Linux（无 /proc/self/fd）无法提供等价保障：写入失败关闭，
+ * 不降级为只依赖 O_NOFOLLOW。options 仅供竞态回归测试注入。
+ */
+export function writeRepoFileSync(root, relPath, content, options = {}) {
+  const procFdDir = options.procFdDir ?? "/proc/self/fd";
+  if (!existsSync(procFdDir)) {
+    throw new Error("无 /proc/self/fd，无法安全验证写入目标，拒绝写入（失败关闭）：" + relPath);
+  }
+  const realpath = options.realpathSync ?? realpathSync;
+  const rootReal = realpath(root);
+  if (isAbsolute(relPath) || /^[a-zA-Z]:[\\/]/.test(relPath) || relPath.startsWith("\\\\")) {
+    throw new Error("拒绝绝对路径：" + relPath);
+  }
+  const segments = relPath.split(/[\\/]+/).filter((seg) => seg !== "" && seg !== ".");
+  if (segments.includes("..")) throw new Error("拒绝路径穿越（.. 段）：" + relPath);
+  const absolute = resolve(rootReal, ...segments);
+  if (!isPathInsideRoot(rootReal, absolute) || absolute === rootReal) {
+    throw new Error("路径超出仓库根目录边界：" + relPath);
+  }
+  if (existsSync(absolute)) {
+    assertNoSymlinkComponents(rootReal, absolute);
+  } else {
+    assertNoSymlinkComponents(rootReal, dirname(absolute));
+  }
+  options.beforeOpen?.();
+  let dirFd;
+  try {
+    dirFd = openSync(
+      dirname(absolute),
+      constants.O_RDONLY | (constants.O_DIRECTORY ?? 0) | (constants.O_NOFOLLOW ?? 0),
+    );
+  } catch {
+    throw new Error("父目录无法安全打开（符号链接或非目录）：" + relPath);
+  }
+  try {
+    let dirReal;
+    try {
+      dirReal = realpath(procFdDir + "/" + dirFd);
+    } catch (error) {
+      throw new Error("无法复核父目录描述符真实路径，拒绝写入（失败关闭）：" + relPath, { cause: error });
+    }
+    if (!isPathInsideRoot(rootReal, dirReal) || dirReal !== dirname(absolute)) {
+      throw new Error("父目录真实路径超出仓库根目录边界：" + relPath);
+    }
+    let fd;
+    try {
+      fd = openSync(
+        procFdDir + "/" + dirFd + "/" + segments[segments.length - 1],
+        constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0),
+        0o644,
+      );
+    } catch (error) {
+      throw new Error("无法经目录描述符安全打开目标文件，拒绝写入（失败关闭）：" + relPath, { cause: error });
+    }
+    try {
+      assertFdInsideRoot(fd, root, relPath, {
+        procFdDir,
+        failClosed: true,
+        realpath,
+      });
+      ftruncateSync(fd, 0);
+      writeFileSync(fd, content, "utf8");
+    } finally {
+      closeSync(fd);
+    }
+  } finally {
+    closeSync(dirFd);
+  }
+}
+
+function migrationModuleSpecifiers(source) {
+  const found = [];
+  const staticImport = /^\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s*)?["']([^"']+)["']/gm;
+  const dynamicImport = /\b(?:import|require)\s*\(\s*["']([^"']+)["']\s*\)/g;
+  for (const match of source.matchAll(staticImport)) found.push(match[1]);
+  for (const match of source.matchAll(dynamicImport)) found.push(match[1]);
+  return [...new Set(found)];
+}
+
+export function resolveMigrationImport(importer, specifier, root = ROOT) {
+  if (isAbsolute(specifier) || /^[a-zA-Z]:[\\/]/.test(specifier) || specifier.startsWith("\\\\")) {
+    throw new Error("拒绝绝对路径 import：" + importer + " -> " + specifier);
+  }
+  if (!specifier.startsWith(".")) return null;
+  const rootReal = realpathSync(root);
+  // importer 本身必须是仓库内真实文件（拒绝经符号链接的 importer）
+  resolveRepoFile(root, importer);
+  const base = resolve(rootReal, dirname(importer), specifier);
+  if (!isPathInsideRoot(rootReal, base)) {
+    throw new Error("拒绝路径穿越 import（超出仓库根目录）：" + importer + " -> " + specifier);
+  }
+  const candidates = /\.[cm]?[jt]sx?$|\.json$/i.test(base)
+    ? [base]
+    : [
+        base + ".ts",
+        base + ".tsx",
+        base + ".mts",
+        base + ".cts",
+        base + ".js",
+        base + ".mjs",
+        base + ".json",
+        join(base, "index.ts"),
+        join(base, "index.tsx"),
+      ];
+  for (const candidate of candidates) {
+    if (!isPathInsideRoot(rootReal, candidate)) {
+      throw new Error("拒绝路径穿越 import（超出仓库根目录）：" + importer + " -> " + specifier);
+    }
+    let stat;
+    try {
+      stat = lstatSync(candidate);
+    } catch {
+      continue;
+    }
+    // 候选存在即须过符号链接与真实路径检查：链接（无论指向内外）一律拒绝，
+    // 不能因候选是链接就跳到下一个候选掩盖问题。
+    assertNoSymlinkComponents(rootReal, candidate);
+    if (!stat.isFile()) continue;
+    const real = realpathSync(candidate);
+    if (!isPathInsideRoot(rootReal, real)) {
+      throw new Error("拒绝指向仓库外部的链接 import：" + importer + " -> " + specifier);
+    }
+    return relative(rootReal, real).split(sep).join("/");
+  }
+  throw new Error("迁移源码依赖无法解析：" + importer + " -> " + specifier);
+}
+
+export function collectMigrationSourceFiles(root = ROOT, entry = MIGRATION_ENTRY) {
+  const pending = [entry];
+  const visited = new Set();
+  while (pending.length > 0) {
+    const path = pending.pop();
+    if (visited.has(path)) continue;
+    resolveRepoFile(root, path);
+    visited.add(path);
+    const source = readRepoFileSync(root, path).toString("utf8");
+    for (const specifier of migrationModuleSpecifiers(source)) {
+      const resolved = resolveMigrationImport(path, specifier, root);
+      if (resolved && !visited.has(resolved)) pending.push(resolved);
+    }
+  }
+  return [...visited].sort();
+}
+
+function collectBuiltinMigrationVersions(root = ROOT) {
+  const source = readRepoFileSync(root, MIGRATION_ENTRY).toString("utf8");
+  const start = source.indexOf("export const BUILTIN_MIGRATIONS");
+  if (start < 0) throw new Error("未找到 BUILTIN_MIGRATIONS 声明");
+  const assignment = source.indexOf("= [", start);
+  const open = assignment < 0 ? -1 : assignment + 2;
+  const close = source.indexOf("\n];", open);
+  if (open < 0 || close < 0) throw new Error("BUILTIN_MIGRATIONS 数组边界无法解析");
+  const body = source.slice(open + 1, close);
+  const versions = [...body.matchAll(/^\s+version:\s*"([^"]+)"\s*,?\s*$/gm)].map((match) => match[1]);
+  if (versions.length === 0 || new Set(versions).size !== versions.length) {
+    throw new Error("内置迁移版本为空或重复：" + versions.length);
+  }
+  return versions;
+}
+
+export function hashManifestFiles(paths, root = ROOT) {
+  return Object.fromEntries(paths.map((path) => {
+    const content = readRepoFileSync(root, path);
+    return [path, createHash("sha256").update(content).digest("hex")];
+  }));
+}
+
+function checkMigrationSourceManifest(problems) {
+  const sourceFiles = collectMigrationSourceFiles();
+  const missingGuards = MIGRATION_GUARD_FILES.filter((path) => !existsSync(join(ROOT, path)));
+  if (missingGuards.length) throw new Error("迁移 manifest 守卫文件缺失：" + missingGuards.join(", "));
+  const manifest = {
+    schemaVersion: 1,
+    algorithm: "sha256",
+    entrypoint: MIGRATION_ENTRY,
+    migrationVersions: collectBuiltinMigrationVersions(),
+    sourceFiles: hashManifestFiles(sourceFiles),
+    guardFiles: hashManifestFiles([...MIGRATION_GUARD_FILES].sort()),
+  };
+  const expected = JSON.stringify(manifest, null, 2) + "\n";
+  const rootReal = realpathSync(ROOT);
+  const manifestAbsolute = resolve(rootReal, MIGRATION_MANIFEST);
+  if (!isPathInsideRoot(rootReal, manifestAbsolute)) {
+    throw new Error("manifest 路径超出仓库根目录边界：" + MIGRATION_MANIFEST);
+  }
+  if (existsSync(manifestAbsolute)) {
+    // 已存在的 manifest 若是符号链接，读写都拒绝（防写穿到仓库外）
+    assertNoSymlinkComponents(rootReal, manifestAbsolute);
+  } else {
+    assertNoSymlinkComponents(rootReal, dirname(manifestAbsolute));
+  }
+  if (process.argv.includes("--write-migration-manifest")) {
+    writeRepoFileSync(ROOT, MIGRATION_MANIFEST, expected);
+    console.log("[generated-consistency] 已写入迁移源码 manifest：" + sourceFiles.length + " 个依赖文件 / " + manifest.migrationVersions.length + " 条迁移");
+    return;
+  }
+  if (!existsSync(manifestAbsolute) || readRepoFileSync(ROOT, MIGRATION_MANIFEST).toString("utf8") !== expected) {
+    const message = "数据库迁移源码闭包 manifest 漂移：迁移实现、依赖文件、版本清单或守卫文件已变化；先审阅变更，再运行 node scripts/check-generated-consistency.mjs --write-migration-manifest 更新。";
+    console.error("[generated-consistency] ✗ " + message);
+    problems.push(message);
+    return;
+  }
+  console.log("[generated-consistency] ✓ migration source manifest：" + sourceFiles.length + " 个依赖文件 / " + manifest.migrationVersions.length + " 条迁移");
+}
+
+function main() {
+  const problems = [];
+  const notes = [];
+
+  try {
+    checkMigrationSourceManifest(problems);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[generated-consistency] ✗ migration source manifest 生成失败：" + message);
+    problems.push(message);
+  }
+
+  function check(label, values) {
+    const uniq = [...new Set(values.map((v) => String(v)))];
+    if (uniq.length === 1) {
+      console.log(`[generated-consistency] ✓ ${label}: ${uniq[0]}`);
+    } else {
+      const msg = `${label} 不一致：${values.join(" vs ")}`;
+      console.log(`[generated-consistency] ✗ ${msg}`);
+      problems.push(msg);
+    }
+  }
+
+  const metrics = JSON.parse(readFileSync(join(ROOT, "docs", "metrics.json"), "utf8"));
+  const docsIndex = JSON.parse(readFileSync(join(ROOT, "docs", "docs-index.json"), "utf8"));
+  const fileIndexText = readFileSync(join(ROOT, "docs", "CODEBASE_FILE_INDEX.md"), "utf8");
+
+  // FILE_INDEX 逐条列出行：只数总览表之后的 `## <区域>` 节里的行，
+  // 总览表的区域行（`根级文件`、`.github`、…）不是文件，不能计入。
+  const lines = fileIndexText.split(/\r?\n/);
+  const firstSection = lines.findIndex((l) => /^## `/.test(l));
+  const rowRe = /^\| `([^`]+)` \| (\d+) \|/;
+  const listed = [];
+  for (let i = Math.max(firstSection, 0); i < lines.length; i += 1) {
+    const m = rowRe.exec(lines[i]);
+    if (m) listed.push(m[1]);
+  }
+  const totalMatch = /\| \*\*合计\*\* \| \*\*(\d+)\*\* \| \*\*(\d+)\*\* \| \*\*(\d+)\*\* \|/.exec(fileIndexText);
+  if (!totalMatch) {
+    problems.push("FILE_INDEX 未找到合计行（| **合计** | **total** | **listed** | **binary** |）");
+  } else {
+    const [, total, listedN, binaryN] = totalMatch.map(Number);
+    check("FILE_INDEX 合计 total == listed + binary + 1（+1 是 FILE_INDEX 自身，见头注释）", [total, listedN + binaryN + 1]);
+    check("FILE_INDEX 合计 listed == 逐条列出行数", [listedN, listed.length]);
+    try {
+      const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })
+        .split("\n")
+        .filter(Boolean).length;
+      check("FILE_INDEX 合计 total == git ls-files 计数", [total, tracked]);
+    } catch {
+      notes.push("git ls-files 不可用，跳过合计 total 与 git 计数的交叉比对（CI 有 git，会比对）");
+    }
+  }
+
+  check("docsMd（metrics.docsMd / docs-index.counts.docsMdDisk / docs-index.docs 条目数）", [
+    metrics.docsMd,
+    docsIndex.counts.docsMdDisk,
+    docsIndex.docs.length,
+  ]);
+  check("testFiles（metrics.testFiles / FILE_INDEX 逐条列出的测试文件行数）", [
+    metrics.testFiles,
+    listed.filter((p) => TEST_FILE_RE.test(p)).length,
+  ]);
+  check("check 脚本数（metrics.scriptsIndex.topLevelCheckMjs / docs-index.counts.scriptsCheckMjs / docs-index.scripts.checkMjs 条目数）", [
+    metrics.scriptsIndex.topLevelCheckMjs,
+    docsIndex.counts.scriptsCheckMjs,
+    docsIndex.scripts.checkMjs.length,
+  ]);
+
+  for (const n of notes) console.log(`[generated-consistency] 注：${n}`);
+  if (problems.length) {
+    console.error("[generated-consistency] ❌ 跨生成物不一致（各自 --check 仍可能全绿）：");
+    for (const p of problems) console.error(`  - ${p}`);
+    console.error("  修法：重生成漂移的那份生成物（gen-docs-metrics / gen-docs-index / gen-file-index），不要只改数字。");
+    process.exit(1);
+  }
+  console.log("[generated-consistency] ✅ 三份生成物公共口径一致。");
+}
+
+const isMain =
+  process.argv[1] !== undefined && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+if (isMain) main();

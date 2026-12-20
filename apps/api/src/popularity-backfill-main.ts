@@ -117,7 +117,7 @@ if (restoreIdx !== -1) {
   };
   const applied = await ctx.repo.applyPopularityScores(popData.entries);
   console.info(
-    `[popularity] version=${popData.version} id命中=${applied.matchedById} url命中=${applied.matchedByUrl} changed=${applied.changed} 未匹配=${applied.unmatchedEntryIds.length}`,
+    `[popularity] version=${popData.version} id命中=${applied.matchedById} url命中=${applied.matchedByUrl} 宽松键命中=${applied.matchedByLoose} changed=${applied.changed} 未匹配=${applied.unmatchedEntryIds.length}`,
   );
   if (applied.unmatchedEntryIds.length > 0) {
     console.warn(`[popularity] 未匹配条目：${applied.unmatchedEntryIds.join("、")}`);

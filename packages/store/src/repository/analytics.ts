@@ -90,12 +90,61 @@ export interface SuggestableTopQueriesOptions {
  * 可推荐热榜：给前端「示例/大家都在搜」用，与 `topQueries`（管理后台看真实次数分布）
  * **故意不同口径**。改这里不会影响 `stats.ts:68/:231` 的运维榜，反向亦然。
  */
+type SuggestBoard = Array<{ query: string; count: number; identities: number }>;
+
+/**
+ * 热榜/零结果聚合的进程内缓存（2026-12-16 首页降级事故）。
+ *
+ * 事故链：零命中搜索每次都跑 180 天 suggestableTopQueries + zeroResultQueries
+ * 两条全窗口 GROUP BY（同步驱动串行阻塞 API 事件循环），搜索流量一高队列
+ * 无界增长，存储读排队超时，首页回退构建期基线（175/1018 兜底）。热榜是
+ * 附加信息，60 秒陈旧完全可接受；缓存后每分钟至多各算一次。
+ *
+ * before 语义不破：只在「缓存上界不晚于本次 before、且相差 <60 秒」时命中
+ * ——历史快照读（before 早于缓存上界）与远期上界读都绕过缓存真实计算；
+ * 本次请求自己刚写的行在缓存窗口内至多 60 秒后才可能进榜，且路由层仍
+ * 排除本次 q、门槛仍要求 ≥2 身份，不构成自我灌榜。
+ * 按 repo 实例隔离（WeakMap）：测试多库同进程不串话。
+ */
+const ANALYTICS_CACHE_TTL_MS = 60_000;
+interface AnalyticsCacheEntry<T> { value: T; upper: number; computedAt: number }
+const analyticsCache = new WeakMap<object, Map<string, AnalyticsCacheEntry<unknown>>>();
+
+function analyticsCacheGet<T>(repo: Repository, key: string, before: number | undefined): T | null {
+  const entry = analyticsCache.get(repo)?.get(key) as AnalyticsCacheEntry<T> | undefined;
+  if (!entry) return null;
+  const now = Date.now();
+  if (now - entry.computedAt >= ANALYTICS_CACHE_TTL_MS) return null;
+  if (before !== undefined && (before < entry.upper || before - entry.upper >= ANALYTICS_CACHE_TTL_MS)) return null;
+  return entry.value;
+}
+
+function analyticsCacheSet<T>(repo: Repository, key: string, value: T, upper: number): void {
+  let perRepo = analyticsCache.get(repo);
+  if (!perRepo) { perRepo = new Map(); analyticsCache.set(repo, perRepo); }
+  perRepo.set(key, { value, upper, computedAt: Date.now() });
+}
+
 export async function suggestableTopQueries(
   repo: Repository,
   days = 30,
   limit = 20,
   opts: SuggestableTopQueriesOptions = {},
-): Promise<Array<{ query: string; count: number; identities: number }>> {
+): Promise<SuggestBoard> {
+  const key = `suggest:${days}:${limit}`;
+  const cached = analyticsCacheGet<SuggestBoard>(repo, key, opts.before);
+  if (cached) return cached;
+  const board = await computeSuggestableTopQueries(repo, days, limit, opts);
+  analyticsCacheSet(repo, key, board, opts.before ?? Date.now() + 1);
+  return board;
+}
+
+async function computeSuggestableTopQueries(
+  repo: Repository,
+  days = 30,
+  limit = 20,
+  opts: SuggestableTopQueriesOptions = {},
+): Promise<SuggestBoard> {
   const since = Date.now() - days * 86_400_000;
   const upper = opts.before ?? Date.now() + 1;
   const fetchSize = Math.min(SUGGEST_OVERFETCH_CAP, Math.max(SUGGEST_OVERFETCH_MIN, limit * 10));
@@ -143,6 +192,9 @@ export async function suggestableTopQueries(
 
 // 近 N 天零结果查询 Top：按次数倒序，附最后出现时间
 export async function zeroResultQueries(repo: Repository, days = 30, limit = 20): Promise<Array<{ query: string; count: number; lastAt: number }>> {
+  const key = `zero:${days}:${limit}`;
+  const cached = analyticsCacheGet<Array<{ query: string; count: number; lastAt: number }>>(repo, key, undefined);
+  if (cached) return cached;
   const since = Date.now() - days * 86_400_000;
   const rows = await repo.raw(
     "SELECT query, COUNT(*) AS cnt, MAX(created_at) AS lastat FROM events " +
@@ -150,7 +202,9 @@ export async function zeroResultQueries(repo: Repository, days = 30, limit = 20)
       "GROUP BY query ORDER BY cnt DESC LIMIT ?",
     [since, limit],
   );
-  return rows.map((r) => ({ query: String(r.query), count: Number(r.cnt ?? 0), lastAt: Number(r.lastat ?? 0) }));
+  const board = rows.map((r) => ({ query: String(r.query), count: Number(r.cnt ?? 0), lastAt: Number(r.lastat ?? 0) }));
+  analyticsCacheSet(repo, key, board, Date.now() + 1);
+  return board;
 }
 
 /**

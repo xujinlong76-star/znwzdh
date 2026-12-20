@@ -27,6 +27,7 @@
  * **任何人**都拿不到明细（零豁免默认）。监控探活只依赖匿名面 ok/status。
  */
 import { NextResponse } from 'next/server'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { hubGetProbe, type HubProbe } from '@/lib/server/hub'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -150,11 +151,7 @@ export async function GET(request: Request) {
   let hub = cachedHubView
   if (!hub || Date.now() - cachedHubViewAt > HUB_CACHE_TTL_MS) {
     const started = Date.now()
-    const base = (
-      process.env.NAVHUB_STORAGE_BASE_URL ??
-      (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-      'http://localhost:8787'
-    ).replace(/\/+$/, '')
+    const base = hubBaseUrl()
     const result = await hubGetProbe<HubHealthBody>('/api/health', 0, HUB_PROBE_TIMEOUT_MS)
     hub = viewFromProbe(result, Date.now() - started, base)
     cachedHubView = hub

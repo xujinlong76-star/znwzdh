@@ -3,6 +3,7 @@ import { NavigationContent } from "@/components/navigation-content";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
+import { homeCacheLife } from "@/lib/server/home-cache-life";
 import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { Metadata } from "next/types";
@@ -18,8 +19,9 @@ import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
-import { homeMetaDescription } from "@/lib/seo/site-description";
+import { homeMetaDescription, homeMetaKeywords } from "@/lib/seo/site-description";
 import { descendantSiteCounts, sumCategoryCounts } from "@/lib/seo/category-totals";
+import { isCountableSiteItem } from "@/lib/site-counts";
 import { categoryUrlKey, isHiddenCategory } from "@/lib/seo/category-url";
 import {
   categoryDisplayName,
@@ -67,15 +69,17 @@ const SITE_PATH = "src/navsphere/content/site.json";
 
 async function loadFeaturedPlugins() {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
   // 200 但 items 非数组（部署错位/中枢改壳）按取不到降级 null：
   // HomePluginSpotlight 对 items 做 .slice，对象形状会让首页 SSR 整页抛错。
-  return res && Array.isArray(res.items)
+  const result = res && Array.isArray(res.items)
     ? res.items.filter((item) => item && typeof item.id === "string" && typeof item.slug === "string" && typeof item.name === "string" && typeof item.kind === "string")
         .slice(0, 6).map(({ id, slug, name, kind }) => ({ id, slug, name, kind }))
     : null
+  // 精选仍按 #955 只下发摘要；取数失败短命，不缓存分钟级空结果。
+  cacheLife(homeCacheLife(result === null))
+  return result
 }
 
 const getData = cache(async () => {
@@ -88,9 +92,8 @@ async function loadHomeData() {
   // 写后秒级生效靠写路径的 revalidateTag（/api/hub 代理）与中枢写库
   // 完成后的 /api/revalidate 主动失效；60s 窗口只是无失效时的兜底。
   // 曾被 Cache Components 试点改到 300 致直写收敛超窗（2026-12-09
-  // 门槛①复现）；也勿再缩小——15s 时构建期预渲染会撞动态数据
-  // bailout（同轮实证），收敛问题走失效路径解决，不靠缩窗口。
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  // 门槛①复现）；正常结果也勿再缩小——15s 时构建期预渲染会撞动态数据
+  // bailout（同轮实证），降级结果单独分档，收敛问题走失效路径解决。
   cacheTag(HUB_CACHE_TAG)
   // U-36：导航改读中枢派生的分片（index + 按分类分片），不再读 2MB 整包；
   // 拼装树在渲染字段上与整包逐字等值（见 navigation-catalog-read.test.ts）。
@@ -107,6 +110,8 @@ async function loadHomeData() {
     getFileContentFresh(SITE_PATH),
   ]);
   const repaired = await repairCatalogWithDoc(navigationLoad);
+  // 降级兜底短命（home-cache-life），正常结果守 30/60/600 契约。
+  cacheLife(homeCacheLife(repaired.degraded))
   // F3（SPEC §3.1）：`degraded` 只在这里并入返回对象，不改 data-loader 的返回类型
   // （避免一个布尔值引发下游连锁改签名）；其余 `getData()` 调用点只解构 `siteData`，
   // 多出的字段对它们无影响。
@@ -227,7 +232,6 @@ function homeInitialSsrCategories(): number {
  */
 async function loadDirectoryLinks() {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const [categories, rawCounts] = await Promise.all([
     loadCategories(300),
@@ -236,6 +240,8 @@ async function loadDirectoryLinks() {
     loadActiveCategoryCounts(60),
   ])
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
+  // 取数失败导致的空目录带不得长缓存。
+  cacheLife(homeCacheLife(!categories || !counts))
   if (!categories || !counts) return [];
   // 存量脏行的 sort 可能是 0 或缺失：视为「没排过序」沉到末尾，而不是抢首位
   const rank = (c: (typeof categories)[number]) => (c.sort && c.sort > 0 ? c.sort : Number.MAX_SAFE_INTEGER);
@@ -272,15 +278,19 @@ function searchEngineVerification(): Metadata['verification'] | undefined {
   const baidu = process.env.BAIDU_SITE_VERIFICATION?.trim();
   const so360 = process.env.SITE_VERIFICATION_360?.trim();
   const sogou = process.env.SOGOU_SITE_VERIFICATION?.trim();
+  const yandex = process.env.YANDEX_SITE_VERIFICATION?.trim();
+  const bytedance = process.env.BYTEDANCE_SITE_VERIFICATION?.trim();
 
   const other: Record<string, string> = {};
   if (bing) other["msvalidate.01"] = bing;
   if (baidu) other["baidu-site-verification"] = baidu;
   if (so360) other["360-site-verification"] = so360;
   if (sogou) other["sogou_site_verification"] = sogou;
+  if (bytedance) other["bytedance-verification-code"] = bytedance;
 
   const verification: NonNullable<Metadata['verification']> = {};
   if (google) verification.google = google;
+  if (yandex) verification.yandex = yandex;
   if (Object.keys(other).length > 0) verification.other = other;
   return Object.keys(verification).length > 0 ? verification : undefined;
 }
@@ -344,7 +354,8 @@ async function loadHomeSeo() {
           ...(c.items ?? []),
           ...(c.subCategories ?? []).flatMap((s) => s.items ?? []),
         ])
-        .filter((s) => s.enabled !== false)
+        // 计数单一源：精选数与收录数同为 active 口径，不再含 broken/pending。
+        .filter((s) => isCountableSiteItem(s))
       const totalCollected = sumCategoryCounts(rawCounts)
       const curatedNavigable = navItems.length
       description = homeMetaDescription({
@@ -387,7 +398,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: seo.title,
       description: seo.description,
     })),
-    keywords: siteData.basic.keywords,
+    keywords: homeMetaKeywords(siteData.basic.keywords, seo.brand),
     icons: {
       icon: siteData.appearance.favicon,
     },

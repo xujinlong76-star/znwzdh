@@ -5,6 +5,7 @@
  * 保证两条入口的检索与写入行为完全一致。
  */
 export * from "./config.ts";
+export * from "./cors-origins.ts";
 export * from "./context.ts";
 export * from "./llm-config.ts";
 export * from "./server.ts";

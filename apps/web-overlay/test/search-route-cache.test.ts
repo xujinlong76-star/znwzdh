@@ -119,7 +119,15 @@ describe("搜索路由真执行：缓存命中/不缓存错误/三态错误码",
   });
 
   function okResponse(body: unknown) {
-    return { response: { ok: true, status: 200, json: async () => body } };
+    // mock 须与真 Response 同形：路由会读 res.headers 透传关联头
+    return {
+      response: {
+        ok: true,
+        status: 200,
+        headers: new Headers({ "x-request-id": "search-req-1220" }),
+        json: async () => body,
+      },
+    };
   }
 
   it("首次回源并写缓存，第二次同查询串 HIT 且不再回源", async () => {
@@ -129,6 +137,8 @@ describe("搜索路由真执行：缓存命中/不缓存错误/三态错误码",
     const first = await GET(req());
     expect(first.status).toBe(200);
     expect(first.headers.get("x-search-cache")).toBeNull();
+    // 上游 x-request-id 透传（2026-12-20 P1：代理曾丢关联头）
+    expect(first.headers.get("x-request-id")).toBe("search-req-1220");
     expect(await first.json()).toEqual({ hits: [{ id: "r178-a" }] });
     expect(mocks.guardedFetch).toHaveBeenCalledTimes(1);
     // 不跟随重定向：guardedFetch 选项必须带 maxRedirects: 0
@@ -143,11 +153,19 @@ describe("搜索路由真执行：缓存命中/不缓存错误/三态错误码",
   it("非 200 不进缓存：同查询串第二次仍回源", async () => {
     const { GET } = await import("@/app/api/search/route");
     mocks.guardedFetch.mockResolvedValue({
-      response: { ok: false, status: 503, json: async () => ({}) },
+      response: {
+        ok: false,
+        status: 503,
+        headers: new Headers({ "retry-after": "7", "x-request-id": "search-err-1220" }),
+        json: async () => ({}),
+      },
     });
     const req = () => new Request("http://localhost/api/search?q=r178-no-cache-err");
     const first = await GET(req());
     expect(first.status).toBe(503);
+    // 上游退避/关联头透传（2026-12-20 P1）
+    expect(first.headers.get("retry-after")).toBe("7");
+    expect(first.headers.get("x-request-id")).toBe("search-err-1220");
     expect(await first.json()).toEqual({ error: "Search failed", status: 503 });
     const second = await GET(req());
     expect(second.status).toBe(503);

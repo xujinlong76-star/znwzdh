@@ -5,9 +5,12 @@ import { ScrollToTop } from '@/components/ScrollToTop'
 import { getProcessedData } from '@/lib/data-loader'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
-import { applyVideoTotalCounts } from '@/lib/video-count'
+import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { JsonLd } from '@/components/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { generateVideoItemListSchema } from '@/lib/video-seo'
 import type { NavigationData } from '@/types/navigation'
 
 /**
@@ -52,7 +55,12 @@ const getData = cache(async () => {
 
 // 视频教程中心页元信息：可索引（库里是真实内容，2026-10-31 改判）。
 export async function generateMetadata(): Promise<Metadata> {
-  const { siteData } = await getData()
+  const { siteData, navigationData } = await getData()
+  // 空目录/降级壳不收录（#844，承接 /brief、/scenes 与 #873 列表页口径）：
+  // 目录读空时页面只剩空壳，无条件 index:true 会把薄页喂给索引；有真实
+  // 可见视频才 index:true。计数走 countVisibleVideos 全站唯一可见口径，
+  // 与页面 totalCount 同源，不另算一套。
+  const hasVideos = countVisibleVideos(navigationData.navigationItems ?? []) > 0
 
   return {
     // 只写页面名：根 layout 的 title.template 会统一追加站点名
@@ -66,7 +74,7 @@ export async function generateMetadata(): Promise<Metadata> {
     //   原先判据「内容是占位、链接指向第三方视频站」都不成立，故改判为可索引；
     //   sitemap 静态清单（lib/seo/sitemap-entries.ts 的 STATIC_PATHS）与本行的
     //   robots 必须同口径，两边都已改，不留「一边 sitemap 一边 noindex」的打架状态。
-    robots: { index: true, follow: true },
+    robots: { index: hasVideos, follow: true },
     ...(await pageShareMetadata({
       url: '/videos',
       title: '视频教程中心',
@@ -105,8 +113,31 @@ export default async function VideosPage() {
     })),
   }
 
+  // ItemList JSON-LD（2026-12-18，#844 SEO 切片）：索引页此前无任何
+  // 结构化数据，视频详情的发现链在总览层断一截。只列首屏可见集
+  // （initialNavigationData，每组前 10）展平去重后的条目，helper 内
+  // 再按详情页 robots 口径过滤 indexable=false/broken/disabled 并截 50。
+  // origin 只认 configuredSiteOrigin()（NAVHUB_SITE_URL 口径），禁用
+  // 读 headers 的 siteOrigin 防静态路由变动态；origin 缺失或可见集
+  // 为空不输出，绝不落 helper 的假域默认值。
+  const origin = configuredSiteOrigin()
+  const seenVideoIds = new Set<string>()
+  const visibleVideos = initialNavigationData.navigationItems
+    .flatMap(category => [
+      ...(category.items || []),
+      ...(category.subCategories || []).flatMap(sub => sub.items || []),
+    ])
+    .filter(item => {
+      if (!item.id || seenVideoIds.has(item.id)) return false
+      seenVideoIds.add(item.id)
+      return true
+    })
+
   return (
     <>
+      {origin && visibleVideos.length > 0 ? (
+        <JsonLd data={generateVideoItemListSchema(visibleVideos, origin, '视频教程中心')} />
+      ) : null}
       <VideoContentLazy navigationData={initialNavigationData} siteData={siteData} />
       <ScrollToTop />
     </>

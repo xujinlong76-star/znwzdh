@@ -14,6 +14,7 @@ import {
   type SceneUsage,
 } from '@/lib/scene-usage'
 import { safeHref } from '@/lib/safe-url'
+import { categoryHref } from '@/lib/seo/category-url'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { aiFindModeOf, aiFindOutcomeOf, trackAiFindQuery } from '@/lib/ai-find-telemetry'
 
@@ -401,7 +402,7 @@ export function AiFinderPanel({ initialQuery, onFindSimilar }: AiFinderPanelProp
               {result.categorySuggestions.map((c) => (
                 <a
                   key={c.id}
-                  href={`/category/${c.slug || c.id}`}
+                  href={categoryHref(c)}
                   className="inline-flex min-h-10 items-center rounded-full bg-primary/10 px-3.5 text-sm font-medium text-primary"
                 >
                   去「{c.title}」分类看看

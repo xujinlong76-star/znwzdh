@@ -8,12 +8,6 @@ import type { FastifyReply } from "fastify";
 import { isAdminScope, notFound, requestIdentityOf, identityTrusted } from "./shared.ts";
 import type { AppContext } from "../context.ts";
 
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
-
 /**
  * 转义 XML 特殊字符（徽章 SVG 用）。
  * @param unsafe 原始文本
@@ -214,10 +208,11 @@ export function publicPlugin<T extends object>(
     } catch {}
     // 显式降级（非静默）：审核备注不是合法 JSON：按「无审核信息」处理
   }
-  const base: Record<string, unknown> = {};
+  const baseEntries: Array<[string, unknown]> = [];
   for (const field of PUBLIC_PLUGIN_FIELDS) {
-    if (field in plugin) base[field] = plugin[field];
+    if (field in plugin) baseEntries.push([field, plugin[field]]);
   }
+  const base = Object.fromEntries(baseEntries) as Record<string, unknown>;
   // reviewNote 是内部审核备注（驳回理由 / AI 研判原文）：非 ownerView
   // 一律置 null（内容不外泄、契约形状保留，fullscan 白名单口径；
   // rescan 的「剥离字段」与此等价，整合时统一为 null 保契约）。
@@ -258,10 +253,13 @@ export function publicPluginReview<T extends object>(
   opts: { ownView?: boolean } = {},
 ): Record<string, unknown> {
   const review = reviewInput as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
+  // 写侧 __proto__ 安全：先收集 entries 再 Object.fromEntries 建 own 属性，
+  // 避免普通赋值对 __proto__ 只触发原型 setter、数据静默丢失（#878 残值注释）。
+  const entries: Array<[string, unknown]> = [];
   for (const field of PUBLIC_PLUGIN_REVIEW_FIELDS) {
-    if (field in review) setOwnRecordValue(out, field, review[field]);
+    if (field in review) entries.push([field, review[field]]);
   }
+  const out = Object.fromEntries(entries) as Record<string, unknown>;
   // 本人视图（myReview）保留 status：作者要知道自己的评价被隐藏；
   // identity/治理备注仍不外发（本人也不需要经公开接口回读）。
   if (opts.ownView && "status" in review) out.status = review.status;

@@ -471,7 +471,7 @@ scope 列 `?` = 注册未声明（白名单用户域，handler 内把关，见�
 | 方法 | 路径 | scope(注册声明) |
 |---|---|---|
 | GET | `/api/admin/plugin-reviews` | read |
-| PATCH | `/api/admin/plugin-reviews/:id` | write |
+| PATCH | `/api/admin/plugin-reviews/:id` | admin |
 | GET | `/api/admin/plugins` | read |
 | GET | `/api/admin/plugins/funnel` | read |
 | GET | `/api/admin/plugins/governance` | read |
@@ -480,7 +480,7 @@ scope 列 `?` = 注册未声明（白名单用户域，handler 内把关，见�
 | POST | `/api/admin/plugins/seed-sync` | admin |
 | GET | `/api/admin/plugins/seed-sync/status/:jobId` | admin |
 | GET | `/api/plugins` | public |
-| PATCH | `/api/plugins/:slug/featured` | write |
+| PATCH | `/api/plugins/:slug/featured` | admin |
 | GET | `/api/plugins/author/:key` | public |
 | GET | `/api/plugins/mine` | public |
 | GET | `/api/plugins/search` | public |

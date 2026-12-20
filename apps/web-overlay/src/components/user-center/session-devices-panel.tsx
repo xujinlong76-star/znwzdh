@@ -190,7 +190,8 @@ export function SessionDevicesPanel() {
                   size="sm"
                   variant={confirming ? 'destructive' : 'outline'}
                   className="w-full shrink-0 text-xs sm:w-auto"
-                  disabled={busyToken === d.token}
+                  disabled={busyToken === d.token || isCurrent}
+                  title={isCurrent ? '当前设备请用退出登录' : undefined}
                   onClick={() => {
                     if (!confirming) {
                       setConfirmToken(d.token)
@@ -204,7 +205,7 @@ export function SessionDevicesPanel() {
                   ) : (
                     <LogOut className="mr-1.5 h-3.5 w-3.5" />
                   )}
-                  {confirming ? '确认踢出' : '踢出'}
+                  {isCurrent ? '当前设备请用退出登录' : confirming ? '确认踢出' : '踢出'}
                 </Button>
               </li>
             )

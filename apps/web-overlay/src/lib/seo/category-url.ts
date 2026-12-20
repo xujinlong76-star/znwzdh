@@ -45,7 +45,9 @@ export function categoryUrlKey(category: CategoryUrlRef): string {
  * 由 `next.config.js` 的 redirect 兜到这一形态。
  */
 export function categoryHref(category: CategoryUrlRef | string, page = 1): string {
-  const key = typeof category === 'string' ? category : categoryUrlKey(category)
+  // 字符串入参同样归一：调用方传 reg-{slug} id 形或历史 slug 时，
+  // 发出的内链也必须是规范形态，不能靠分类页 308 兜底。
+  const key = typeof category === 'string' ? resolveCategoryAliasRef(category) : categoryUrlKey(category)
   const base = `/category/${encodeURIComponent(key)}`
   return page > 1 ? `${base}/p/${page}` : base
 }

@@ -51,7 +51,7 @@ const CSP_DIRECTIVES = [
   // 'strict-dynamic'：PPR 静态壳实测证伪，见 src/lib/csp-policy.ts），
   // 本清单是其非 script-src 部分的逐字同源（守卫见
   // test/security-headers.test.ts 与 src/lib/csp-policy.ts）。
-  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com",
   // style 拆分：elem 保留 unsafe-inline（组件库运行时注入 <style>，如 chart.tsx；
   // 样式注入面远小于脚本），attr 单独成策（React 行内 style 属性，nonce 管不到属性）；
   // style-src 本体留作不支持 elem/attr 拆分的旧浏览器回落。

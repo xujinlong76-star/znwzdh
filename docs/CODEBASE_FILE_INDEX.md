@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T03:53:00.014Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T03:53:28.995Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 651 | 648 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9669 | 3107 | 6562 |
+| `apps/web-overlay` | 9670 | 3108 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 391 | 391 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12054** | **5386** | **6667** |
+| **合计** | **12055** | **5387** | **6667** |
 
 ## `根级文件`
 
@@ -2132,7 +2132,7 @@
 | `apps/web-overlay/src/app/videos/feed.xml/route.ts` | 62 |
 | `apps/web-overlay/src/app/videos/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/videos/page.tsx` | 114 |
-| `apps/web-overlay/src/app/videos/player/page.tsx` | 149 |
+| `apps/web-overlay/src/app/videos/player/page.tsx` | 153 |
 | `apps/web-overlay/src/app/videos/player/video-player-lazy.tsx` | 48 |
 | `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 58 |
 | `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 544 |
@@ -2501,7 +2501,7 @@
 | `apps/web-overlay/src/components/video-code-sandbox.tsx` | 270 |
 | `apps/web-overlay/src/components/video-concept-graph-dialog.tsx` | 189 |
 | `apps/web-overlay/src/components/video-confusion-radar.tsx` | 108 |
-| `apps/web-overlay/src/components/video-content.tsx` | 1755 |
+| `apps/web-overlay/src/components/video-content.tsx` | 1757 |
 | `apps/web-overlay/src/components/video-embed-facade.tsx` | 103 |
 | `apps/web-overlay/src/components/video-flashcard-deck.tsx` | 173 |
 | `apps/web-overlay/src/components/video-karaoke-subtitles.tsx` | 136 |
@@ -2513,7 +2513,7 @@
 | `apps/web-overlay/src/components/video-offline-manager.tsx` | 198 |
 | `apps/web-overlay/src/components/video-pip-window-renderer.tsx` | 62 |
 | `apps/web-overlay/src/components/video-player-control-bar.tsx` | 470 |
-| `apps/web-overlay/src/components/video-player-page.tsx` | 1829 |
+| `apps/web-overlay/src/components/video-player-page.tsx` | 1833 |
 | `apps/web-overlay/src/components/video-player-side-panel.tsx` | 479 |
 | `apps/web-overlay/src/components/video-playlist-tree.tsx` | 163 |
 | `apps/web-overlay/src/components/video-pomodoro-overlay.tsx` | 148 |
@@ -2531,7 +2531,7 @@
 | `apps/web-overlay/src/components/workspace/workspace-switcher-menu.tsx` | 278 |
 | `apps/web-overlay/src/components/workspace/workspace-switcher.tsx` | 146 |
 | `apps/web-overlay/src/components/xiaomaomao-loader.tsx` | 75 |
-| `apps/web-overlay/src/components/youtube-embed-player.tsx` | 174 |
+| `apps/web-overlay/src/components/youtube-embed-player.tsx` | 188 |
 | `apps/web-overlay/src/config/levelConfigs.json` | 194 |
 | `apps/web-overlay/src/config/userCenterNav.ts` | 70 |
 | `apps/web-overlay/src/contexts/VideoPlayerContext.tsx` | 327 |
@@ -2608,7 +2608,7 @@
 | `apps/web-overlay/src/lib/csp-nonce-client.ts` | 23 |
 | `apps/web-overlay/src/lib/csp-nonce-hook.ts` | 15 |
 | `apps/web-overlay/src/lib/csp-nonce.ts` | 17 |
-| `apps/web-overlay/src/lib/csp-policy.ts` | 143 |
+| `apps/web-overlay/src/lib/csp-policy.ts` | 147 |
 | `apps/web-overlay/src/lib/csp-report.ts` | 177 |
 | `apps/web-overlay/src/lib/csp-script-hashes.ts` | 37 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
@@ -3865,6 +3865,7 @@
 | `apps/web-overlay/test/video-player-page-bundle-guard.test.ts` | 126 |
 | `apps/web-overlay/test/video-player-poster-proxy-guard.test.ts` | 57 |
 | `apps/web-overlay/test/video-player-props-guard.test.ts` | 78 |
+| `apps/web-overlay/test/video-player-unavailable-1218.test.ts` | 75 |
 | `apps/web-overlay/test/video-player-url-params.test.ts` | 325 |
 | `apps/web-overlay/test/video-quiz-deleted.test.ts` | 66 |
 | `apps/web-overlay/test/video-remediation.test.ts` | 94 |

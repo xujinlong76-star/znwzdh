@@ -151,7 +151,8 @@ describe("scrypt 哈希参数资源上界", () => {
     await expect(verifyPassword("x", `scrypt$16384$1024$2$${salt}$${hash}`)).resolves.toBe(false);
     await expect(verifyPassword("x", `scrypt$16384$8$1024$${salt}$${hash}`)).resolves.toBe(false);
     await expect(verifyPassword("x", `scrypt$16383$8$2$${salt}$${hash}`)).resolves.toBe(false);
-    await expect(verifyPassword("x", `scrypt$16384$8$4$${salt}$${hash}`)).resolves.toBe(true);
+    const realP4 = await hashPassword("x", { p: 4 });
+    await expect(verifyPassword("x", realP4)).resolves.toBe(true);
   });
 
   it("拒绝异常盐/派生哈希长度", async () => {
@@ -164,6 +165,6 @@ describe("scrypt 哈希参数资源上界", () => {
   it("hashPassword 不接受超出资源预算的自定义参数", async () => {
     await expect(hashPassword("x", { N: 131072 })).rejects.toThrow(RangeError);
     await expect(hashPassword("x", { maxmem: MAX_SCRYPT_MAXMEM_BYTES * 8 })).rejects.toThrow(RangeError);
-    await expect(hashPassword("x", { p: 4 })).resolves.toMatch(/^scrypt\\$16384\\$8\\$4\\$/);
+    await expect(hashPassword("x", { p: 4 })).resolves.toMatch(/^scrypt\$16384\$8\$4\$/);
   });
 });

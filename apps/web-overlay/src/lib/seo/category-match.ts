@@ -10,7 +10,12 @@ export function resolveCategoryAliasRef(ref: string): string {
   // 与中枢同口径大小写不敏感：大写 slug 外链（/category/AI-CHAT）此前页面 404、
   // 中枢却能解析。slug/id 均为小写形态，归一不影响 uuid。
   const normalized = ref.trim().toLowerCase()
-  return (Object.hasOwn(CATEGORY_SLUG_ALIASES, normalized) ? CATEGORY_SLUG_ALIASES[normalized] : undefined) ?? normalized
+  // 注册表 id 是 reg-{slug} 形、整包分类只有 id 没有 slug：内链若退回 id，
+  // 首页 64 条分类链全走 /category/reg-* 非规范形态（2026-12-20 豆包深扫
+  // P0 实测，靠 308 跳转兜底、权重与抓取预算白白损耗）。剥 reg- 前缀得
+  // slug 再走别名表，内链与 canonical 同形；reg- 本身不是任何现行 slug。
+  const bare = normalized.startsWith('reg-') ? normalized.slice(4) : normalized
+  return (Object.hasOwn(CATEGORY_SLUG_ALIASES, bare) ? CATEGORY_SLUG_ALIASES[bare] : undefined) ?? bare
 }
 
 /**

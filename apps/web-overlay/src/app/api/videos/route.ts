@@ -196,21 +196,31 @@ const DEFAULT_PAGE_LIMIT = 10
 const MAX_PAGE_LIMIT = 500
 
 // FNV-1a 内容哈希作 ETag：目录未变时 304 省下整包传输（9.7MB 级问题的另一半）。
+// 弱校验 W/"…"：哈希按未压缩文本算，同一 ETag 跨 Next 下游 br/gzip/
+// identity 变体共用——语义等价、字节不同只能弱校验（RFC 9110 §8.8.1），
+// 强 ETag 跨编码共用会让共享缓存把一种编码的体当另一种复用。
 function etagOf(text: string): string {
   let h = 0x811c9dc5
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i)
     h = Math.imul(h, 0x01000193)
   }
-  return '"' + (h >>> 0).toString(16) + '-' + text.length.toString(16) + '"'
+  return 'W/"' + (h >>> 0).toString(16) + '-' + text.length.toString(16) + '"'
 }
 
 /** 带 ETag/Cache-Control 的 JSON 响应；If-None-Match 命中回 304 空体。 */
 function cachedJson(request: Request, body: unknown, headers: Record<string, string> = {}): Response {
   const text = JSON.stringify(body)
   const etag = etagOf(text)
-  const all = { ...headers, 'Cache-Control': PUBLIC_CACHE_CONTROL, ETag: etag }
-  if (request.headers.get('if-none-match') === etag) {
+  // Vary: Accept-Encoding 与 Cache-Control/ETag 同批声明（200/304 一致）：
+  // 表示随下游压缩编码变化，共享缓存必须按编码分键，不能只靠 Next
+  // 压缩中间件在部分变体上补声明。
+  const all = { ...headers, 'Cache-Control': PUBLIC_CACHE_CONTROL, ETag: etag, Vary: 'Accept-Encoding' }
+  // 弱比较：存量客户端手里的旧强 ETag（无 W/）同样命中 304。
+  const inm = request.headers.get('if-none-match') ?? ''
+  const opaque = etag.replace(/^W\//, '')
+  const matched = inm.split(',').some((v) => v.trim() === '*' || v.trim().replace(/^W\//, '') === opaque)
+  if (matched) {
     return new Response(null, { status: 304, headers: all })
   }
   return new Response(text, { headers: { ...all, 'Content-Type': 'application/json' } })

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T03:53:54.106Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T03:54:25.376Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 651 | 648 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9672 | 3110 | 6562 |
+| `apps/web-overlay` | 9673 | 3111 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 391 | 391 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12057** | **5389** | **6667** |
+| **合计** | **12058** | **5390** | **6667** |
 
 ## `根级文件`
 
@@ -1959,7 +1959,7 @@
 | `apps/web-overlay/src/app/brief/error.tsx` | 14 |
 | `apps/web-overlay/src/app/brief/hotlist-freshness.tsx` | 41 |
 | `apps/web-overlay/src/app/brief/loading.tsx` | 6 |
-| `apps/web-overlay/src/app/brief/page.tsx` | 502 |
+| `apps/web-overlay/src/app/brief/page.tsx` | 521 |
 | `apps/web-overlay/src/app/category/[slug]/category-board.tsx` | 833 |
 | `apps/web-overlay/src/app/category/[slug]/error.tsx` | 19 |
 | `apps/web-overlay/src/app/category/[slug]/opengraph-image.tsx` | 76 |
@@ -2221,10 +2221,10 @@
 | `apps/web-overlay/src/components/drama-calendar-section.tsx` | 289 |
 | `apps/web-overlay/src/components/drama-category-banner-lazy.tsx` | 23 |
 | `apps/web-overlay/src/components/drama-category-banner.tsx` | 159 |
-| `apps/web-overlay/src/components/drama-content.tsx` | 743 |
-| `apps/web-overlay/src/components/drama-rankings-section.tsx` | 296 |
+| `apps/web-overlay/src/components/drama-content.tsx` | 745 |
+| `apps/web-overlay/src/components/drama-rankings-section.tsx` | 331 |
 | `apps/web-overlay/src/components/drama-retry-button.tsx` | 18 |
-| `apps/web-overlay/src/components/ecosystem-graph.tsx` | 1494 |
+| `apps/web-overlay/src/components/ecosystem-graph.tsx` | 1495 |
 | `apps/web-overlay/src/components/elder-mode-toggle.tsx` | 59 |
 | `apps/web-overlay/src/components/favorite-button.tsx` | 74 |
 | `apps/web-overlay/src/components/favorites/conflict-drawer.tsx` | 214 |
@@ -2424,7 +2424,7 @@
 | `apps/web-overlay/src/components/snapshot-panel.tsx` | 563 |
 | `apps/web-overlay/src/components/speculative-intent-card.tsx` | 123 |
 | `apps/web-overlay/src/components/submission-form.tsx` | 528 |
-| `apps/web-overlay/src/components/tag-cloud.tsx` | 433 |
+| `apps/web-overlay/src/components/tag-cloud.tsx` | 434 |
 | `apps/web-overlay/src/components/tag-results-board.tsx` | 375 |
 | `apps/web-overlay/src/components/tech-comparison-card.tsx` | 200 |
 | `apps/web-overlay/src/components/theme-provider.tsx` | 157 |
@@ -2629,7 +2629,7 @@
 | `apps/web-overlay/src/lib/drama-featured.ts` | 194 |
 | `apps/web-overlay/src/lib/drama-search.ts` | 131 |
 | `apps/web-overlay/src/lib/drama-sites.ts` | 198 |
-| `apps/web-overlay/src/lib/drama-unified.ts` | 367 |
+| `apps/web-overlay/src/lib/drama-unified.ts` | 417 |
 | `apps/web-overlay/src/lib/drama-watch-migration.ts` | 87 |
 | `apps/web-overlay/src/lib/drama-watch-stats.ts` | 115 |
 | `apps/web-overlay/src/lib/elder-mode.ts` | 168 |
@@ -2663,13 +2663,13 @@
 | `apps/web-overlay/src/lib/featured-collections.ts` | 309 |
 | `apps/web-overlay/src/lib/fetch-timeout.ts` | 28 |
 | `apps/web-overlay/src/lib/font-size.ts` | 63 |
-| `apps/web-overlay/src/lib/format-hot-value.ts` | 38 |
+| `apps/web-overlay/src/lib/format-hot-value.ts` | 63 |
 | `apps/web-overlay/src/lib/format-relative-time.ts` | 51 |
 | `apps/web-overlay/src/lib/github.ts` | 618 |
 | `apps/web-overlay/src/lib/graph-category.ts` | 97 |
 | `apps/web-overlay/src/lib/graph-cluster.ts` | 669 |
 | `apps/web-overlay/src/lib/graph-nav.ts` | 128 |
-| `apps/web-overlay/src/lib/graph-polish.ts` | 292 |
+| `apps/web-overlay/src/lib/graph-polish.ts` | 322 |
 | `apps/web-overlay/src/lib/grid-column-observer.ts` | 183 |
 | `apps/web-overlay/src/lib/half-screen-dock.ts` | 63 |
 | `apps/web-overlay/src/lib/handoff-sync.ts` | 234 |
@@ -2853,7 +2853,7 @@
 | `apps/web-overlay/src/lib/recent-search-fetch.ts` | 74 |
 | `apps/web-overlay/src/lib/recent-search.ts` | 66 |
 | `apps/web-overlay/src/lib/recovery-links.ts` | 48 |
-| `apps/web-overlay/src/lib/relative-time.ts` | 120 |
+| `apps/web-overlay/src/lib/relative-time.ts` | 144 |
 | `apps/web-overlay/src/lib/resource-references.ts` | 105 |
 | `apps/web-overlay/src/lib/responsive-grid.ts` | 99 |
 | `apps/web-overlay/src/lib/rest-contracts.generated.ts` | 4515 |
@@ -2947,7 +2947,7 @@
 | `apps/web-overlay/src/lib/stream-budget.ts` | 166 |
 | `apps/web-overlay/src/lib/submit-category-options.ts` | 35 |
 | `apps/web-overlay/src/lib/submit-prefill.ts` | 109 |
-| `apps/web-overlay/src/lib/tag-cloud-payload.ts` | 73 |
+| `apps/web-overlay/src/lib/tag-cloud-payload.ts` | 111 |
 | `apps/web-overlay/src/lib/tag-hygiene.ts` | 360 |
 | `apps/web-overlay/src/lib/telemetry-contract.ts` | 44 |
 | `apps/web-overlay/src/lib/telemetry-status.ts` | 77 |
@@ -3235,6 +3235,7 @@
 | `apps/web-overlay/test/data-loader-hub-id.test.ts` | 76 |
 | `apps/web-overlay/test/data-loader-tags.test.ts` | 64 |
 | `apps/web-overlay/test/data-management.test.ts` | 320 |
+| `apps/web-overlay/test/data-normalize-1218.test.ts` | 157 |
 | `apps/web-overlay/test/date-format.test.ts` | 38 |
 | `apps/web-overlay/test/daypart-hydration.test.ts` | 176 |
 | `apps/web-overlay/test/dead-link.test.ts` | 252 |

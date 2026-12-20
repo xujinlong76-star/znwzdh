@@ -125,3 +125,29 @@ describe('A2 历史 slug 别名归一（2026-12-12 全站实测：9 个一级分
     expect(categoryUrlKey({ id: 'x', slug: 'some-new-slug' })).toBe('some-new-slug')
   })
 })
+
+describe('reg- 注册表 id 内链归一（2026-12-20 豆包深扫 P0）', () => {
+  // 整包 navigation.json 分类只有 id=reg-{slug}、没有 slug 字段，
+  // 此前 categoryUrlKey 退回 id，首页 64 条分类内链全走
+  // /category/reg-* 非规范形态，靠分类页 308 跳转兜底。
+  it('无 slug 的 reg- id 剥前缀得规范 slug', () => {
+    expect(categoryUrlKey({ id: 'reg-ai-tools' })).toBe('ai-tools')
+    expect(categoryHref({ id: 'reg-banking' })).toBe('/category/banking')
+  })
+
+  it('字符串入参传 reg- id 形也归一，不靠 308 兜底', () => {
+    expect(categoryHref('reg-ai-tools')).toBe('/category/ai-tools')
+    expect(categoryHref('reg-ai-tools', 2)).toBe('/category/ai-tools/p/2')
+  })
+
+  it('reg- 前缀与历史 slug 别名叠加归一到现行 slug', () => {
+    expect(categoryUrlKey({ id: 'reg-design-creative' })).toBe('design-and-creative')
+    expect(categoryHref('reg-duanju')).toBe('/category/short-drama')
+  })
+
+  it('非 reg- 的历史 id 不受影响，reg- 入参仍跳规范形', () => {
+    expect(categoryUrlKey({ id: 'cat-ai' })).toBe('cat-ai')
+    expect(categoryAliasRedirect('reg-ai-tools', { id: 'reg-ai-tools' })).toBe('/category/ai-tools')
+    expect(categoryAliasRedirect('ai-tools', { id: 'reg-ai-tools' })).toBeNull()
+  })
+})

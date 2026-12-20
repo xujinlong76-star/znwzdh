@@ -62,6 +62,8 @@ export const FavoriteButton = memo(function FavoriteButton({
             title: nowFaved
               ? `已收藏${site.title ? '：' + site.title : ''}`
               : `已取消收藏${site.title ? '：' + site.title : ''}`,
+            // 取消收藏只是移入收藏回收站（30 天可恢复），不是删站——说清免误导
+            description: nowFaved ? undefined : '已移入收藏回收站，30 天内可恢复；站点本身未删除。',
           })
         })
       }}

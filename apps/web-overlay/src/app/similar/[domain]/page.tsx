@@ -164,7 +164,11 @@ export default async function SimilarDomainPage({
             <div className="h-64 rounded-3xl border border-border/70 bg-card/50 animate-pulse" />
           }
         >
-          <SimilarHubClient initialQuery={decoded} initialReport={report} />
+          <SimilarHubClient
+            initialQuery={decoded}
+            initialReport={report}
+            heading={`${displayName} 类似网站与平替推荐`}
+          />
         </Suspense>
       </div>
       <Footer />

@@ -2099,7 +2099,7 @@
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 177 |
 | `apps/web-overlay/src/app/search/search-results.tsx` | 1242 |
-| `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 173 |
+| `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 177 |
 | `apps/web-overlay/src/app/similar/error.tsx` | 8 |
 | `apps/web-overlay/src/app/similar/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/similar/page.tsx` | 58 |
@@ -2400,7 +2400,7 @@
 | `apps/web-overlay/src/components/shell-background.tsx` | 80 |
 | `apps/web-overlay/src/components/sidebar.tsx` | 939 |
 | `apps/web-overlay/src/components/similar-compare-dialog.tsx` | 306 |
-| `apps/web-overlay/src/components/similar-hub-client.tsx` | 1010 |
+| `apps/web-overlay/src/components/similar-hub-client.tsx` | 1009 |
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 1997 |
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 414 |
@@ -2886,7 +2886,7 @@
 | `apps/web-overlay/src/lib/seo/origin.ts` | 89 |
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 13 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
-| `apps/web-overlay/src/lib/seo/site-description.ts` | 232 |
+| `apps/web-overlay/src/lib/seo/site-description.ts` | 275 |
 | `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 251 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
@@ -3660,7 +3660,7 @@
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 464 |
 | `apps/web-overlay/test/site-decision-kit.test.ts` | 349 |
-| `apps/web-overlay/test/site-description.test.ts` | 239 |
+| `apps/web-overlay/test/site-description.test.ts` | 259 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
 | `apps/web-overlay/test/site-detail-performance.test.ts` | 75 |
 | `apps/web-overlay/test/site-detail-report.test.ts` | 165 |

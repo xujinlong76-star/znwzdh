@@ -1186,7 +1186,7 @@ export function SiteDetailView({
               <button
                 type="button"
                 onClick={scrollToRelated}
-                className="inline-block min-h-6 py-0.5 text-primary hover:underline"
+                className="inline-block min-h-6 py-0.5 relative text-primary hover:underline cursor-pointer after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-['']"
                 title="去相关站点区勾选同类站点，横向对比（不用登录）"
               >
                 可横向对比

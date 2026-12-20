@@ -403,10 +403,14 @@ describe('P1 #10 触控目标：热榜页', () => {
     expect(count(src, 'min-h-11 text-xs sm:text-sm gap-1.5 rounded-lg')).toBe(3)
     expect(src).toContain('<DensityToggle className="border border-border/40" />')
     expect(src).not.toContain('h-8.5 w-8.5')
-    // 机制断言：新窗口直达钮用 pointer-coarse 触控档（视觉 32px、触屏 44px），
-    // 不钉旧「恒 44px」字面量——pointer-coarse:min-h-11/pointer-coarse:min-w-11
-    // 是全站惯例（navigation-content / filter-bar 同款），e2cc56f6e 重构后生效
-    expect(src).toContain('pointer-coarse:min-h-11 pointer-coarse:min-w-11')
+    // 机制断言：新窗口直达钮恒 44px（min-h-11 min-w-11，32px 图标居中）。
+    // 2026-12-20 对齐（W640）：verify 线该钮走「恒 44px」档（e2cc56f6e 重构
+    // 口径）而非 pointer-coarse 档；钉该 <a> 开标签，避免文件别处同串造成假绿。
+    const directTitle = src.indexOf('title="新窗口直达"')
+    expect(directTitle, '未找到「新窗口直达」按钮').toBeGreaterThanOrEqual(0)
+    // 该 <a> 开标签属性跨多行（<a 后是换行），取 title 属性前 400 字符窗口（含 className 行）
+    const directTag = src.slice(Math.max(0, directTitle - 400), directTitle)
+    expect(directTag, '新窗口直达钮缺 min-h-11 min-w-11（触控目标退回 <44px）').toContain('min-h-11 min-w-11')
     // UX #2：底部「站内详情」小字链已删（标题本身改为站内详情内链），
     // 其 'inline-flex min-h-11 items-center text-xs text-primary' 断言随之移除，不再是触屏目标。
   })

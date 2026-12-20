@@ -264,7 +264,8 @@ describe("apps/web 镜像的环境缺失分类（未 vendor 的检出）", () =>
       expect(res.out).toContain("环境缺失");
       expect(res.out).not.toContain("登记的测试文件不存在");
     }
-
+  });
+});
 
 describe("生成物两接线点：步骤级接线坐标登记（check:generated / generated-consistency）", () => {
   // gates.json 的 when=ci 门禁按**作业**登记（validateRegistry 禁止 ci 门禁带 script），

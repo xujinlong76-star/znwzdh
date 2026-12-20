@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-19T07:00:04.822Z",
+  "generatedAt": "2026-12-20T05:12:20.340Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 236,
+    "docsMdDisk": 246,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 66
+    "scriptsCheckMjs": 68
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -108,6 +108,12 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
+    },
+    {
+      "path": "CI-CD-PIPELINE.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
     },
     {
       "path": "CI-DOCKER-SMOKE-RUNBOOK.md",
@@ -1154,7 +1160,31 @@
       "status": "historical"
     },
     {
+      "path": "strategy/seo-category-degraded-noindex-20261218.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/seo-compare-public-metadata-20261218.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/seo-keyword-opportunities.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/seo-page-segment-trim-20261218.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/seo-similar-hub-canonical-20261218.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1322,13 +1352,43 @@
       "status": "historical"
     },
     {
+      "path": "strategy/strategy-dev-round-46.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/strategy-dev-round-5.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
     },
     {
+      "path": "strategy/strategy-dev-round-51.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-52.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-54.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/strategy-dev-round-6.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-65.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1742,6 +1802,14 @@
       {
         "file": "check-file-line-ratchet.test.mjs",
         "purpose": "文件行数棘轮判据自检（vitest）：回放存量巨石回增与新文件超阈值两种真实旧错形态断言判红，防放宽阈值或 --update-baseline 抬高基线"
+      },
+      {
+        "file": "check-destructive-migrations.mjs",
+        "purpose": "破坏性迁移守卫（2026-12-18 安全改造）：查 base..head 全 diff 新增行 DROP/TRUNCATE/ALTER...DROP 与既有迁移改/删/重命名，deploy.yml 真部署硬阻断、放行仅 dispatch 显式"
+      },
+      {
+        "file": "check-destructive-migrations.test.mjs",
+        "purpose": "破坏性迁移守卫单测（vitest）：复刻旧内联逻辑逐条证明其漏检（改既有迁移/DROP INDEX/TRUNCATE/ALTER DROP CONSTRAINT/删迁移）而新守卫会红"
       }
     ]
   }

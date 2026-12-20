@@ -11,6 +11,7 @@ import { AUTHOR_KEY_RE, loadPluginAuthor } from '@/lib/server/plugin-author'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { profilePageLd } from '@/lib/seo/json-ld'
+import { authorItemListLd } from '@/lib/plugins/author-itemlist'
 import { JsonLd } from '@/components/json-ld'
 import AuthorPluginsView from './author-plugins-view'
 
@@ -37,10 +38,13 @@ export async function generateMetadata({
 
   const canonical = `/marketplace/author/${encodeURIComponent(safeKey)}`
   if (probe.status === 'failed') {
+    // 降级壳（通用标题、无作者数据）不进索引，与详情页降级口径统一
+    // （#869）；follow 保留内链权重，恢复后正常态自动可索引。
     return {
       title: '作者主页与插件作品',
       description: '查看作者在插件市场公开发布的全部插件与主页资料',
       alternates: { canonical },
+      robots: { index: false, follow: true },
       ...(await pageShareMetadata({
         url: canonical,
         title: '作者主页与插件作品',
@@ -94,9 +98,15 @@ async function PluginAuthorBody({ params }: { params: Promise<{ key: string }> }
         })
       : null
 
+  const itemListLd =
+    probe.status === 'ok' && origin
+      ? authorItemListLd(origin, probe.data.author, probe.data.items)
+      : null
+
   return (
     <>
       {ld ? <JsonLd data={ld} /> : null}
+      {itemListLd ? <JsonLd data={itemListLd} /> : null}
       <AuthorPluginsView
         ownerKey={safeKey}
         initialData={probe.status === 'ok' ? probe.data : null}

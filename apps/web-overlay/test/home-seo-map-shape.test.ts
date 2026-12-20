@@ -21,6 +21,8 @@ afterAll(() => {
 const state = vi.hoisted(() => ({
   /** 首页 site.json 的 description；<60 字才进合成分支 */
   description: '短描述',
+  featured: null as unknown,
+  featuredCalls: 0,
   /** 分类计数：**Map**，与 categories.ts:84 的真实返回类型一致 */
   counts: new Map<string, number>(),
   /** 分类树：一个根类 + 一个子类 */
@@ -46,7 +48,7 @@ vi.mock('@/lib/data-loader', () => ({
       },
       appearance: { favicon: '/favicon.ico' },
     },
-    navigationData: { navigationItems: [{ items: [{ id: 'n1', title: 'A', enabled: true }] }] },
+    navigationData: { navigationItems: [{ id: 'root', title: 'Root', items: [{ id: 'n1', title: 'A', enabled: true }] }], replacementHistory: [{ internal: 'history-marker'.repeat(10_000) }] },
   }),
 }))
 
@@ -67,7 +69,7 @@ vi.mock('next/cache', () => ({
   revalidatePath: () => {},
   unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
 }))
-vi.mock('@/lib/server/hub', () => ({ hubGet: async () => null }))
+vi.mock('@/lib/server/hub', () => ({ hubGet: async () => { state.featuredCalls++; return state.featured } }))
 vi.mock('@/lib/github', () => ({
   getFileContent: async () => JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
   // page.tsx 的 loadHomeData 走新鲜读（fresh）；桩同口径返回同一站点配置
@@ -101,6 +103,8 @@ async function runGenerateMetadata() {
 
 beforeEach(() => {
   state.description = '短描述'
+  state.featured = null
+  state.featuredCalls = 0
   state.counts = new Map<string, number>([
     ['c-root', 120],
     ['c-sub', 30],
@@ -136,5 +140,45 @@ describe('首页 SEO 合成：Map 形状不崩且求和正确（W307 P0）', () 
     state.counts = new Map<string, number>()
     const meta = await runGenerateMetadata()
     expect(String(meta.description ?? '')).toContain('足够长')
+  })
+})
+
+describe('首页性能回归：真实页面 props 与独立读取', () => {
+  it('路由参数未完成时就启动精选读取；只序列化六条卡片摘要，不带运维历史', async () => {
+    state.featured = { items: Array.from({ length: 7 }, (_, i) => ({
+      id: `p-${i}`, slug: `slug-${i}`, name: `插件 ${i}`, kind: 'site-pack',
+      manifest: { payload: { sites: 'manifest-marker'.repeat(10_000) } },
+    })) }
+    const { default: HomePage } = await import('../src/app/page')
+    let release!: (value: { mode?: string }) => void
+    const params = new Promise<{ mode?: string }>((resolve) => { release = resolve })
+    const pending = HomePage({ params })
+    const callsBeforeParams = state.featuredCalls
+    release({})
+    const page = await pending
+    expect(callsBeforeParams).toBe(1)
+    const props = page.props.children[0].props
+    expect(props.pluginItems).toEqual(Array.from({ length: 6 }, (_, i) => ({
+      id: `p-${i}`, slug: `slug-${i}`, name: `插件 ${i}`, kind: 'site-pack',
+    })))
+    expect(props.navigationData.navigationItems[0].items[0].id).toBe('n1')
+    const serialized = JSON.stringify(props)
+    expect(serialized).not.toContain('manifest-marker')
+    expect(serialized).not.toContain('history-marker')
+    expect(Buffer.byteLength(serialized)).toBeLessThan(4096)
+  })
+
+  it('数组中的脏记录不阻断首页，保留有效摘要', async () => {
+    state.featured = { items: [null, {}, { id: 'ok', slug: 'slug', name: '正常', kind: 'theme' }] }
+    const { default: HomePage } = await import('../src/app/page')
+    const page = await HomePage({})
+    expect(page.props.children[0].props.pluginItems).toEqual([{ id: 'ok', slug: 'slug', name: '正常', kind: 'theme' }])
+  })
+
+  it('非数组精选响应仍降级为 null', async () => {
+    state.featured = { items: {} }
+    const { default: HomePage } = await import('../src/app/page')
+    const page = await HomePage({})
+    expect(page.props.children[0].props.pluginItems).toBeNull()
   })
 })

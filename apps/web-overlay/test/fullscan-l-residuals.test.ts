@@ -1240,7 +1240,6 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'api:openapi.ts :: schemas[item.name] =',
       'api:openapi.ts :: schemas[key] =',
       'api:routes/compare-share.ts :: projected[field] =',
-      'api:routes/plugin-presentation.ts :: base[field] =',
       'core:backup-envelope.ts :: counts[key] =',
       'core:diy-layout/sanitize.ts :: out[k.slice(0, 128)] =',
       'core:health-sentinel.ts :: freqMap[char] =',

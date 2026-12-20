@@ -8,15 +8,12 @@
  * 代理 `/api/auth/*`，`/api/hub/*` 走运行时 route 转发。服务端应当直接访问中枢。
  */
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { hubIdentitySecret, identitySignatureHeaders } from '@/lib/identity-signature'
 import { buildHubUrl } from '@/lib/ssrf-guard'
 import { decodeBody, MAX_UPSTREAM_RESPONSE_BYTES, readResponseLimited } from '@/lib/hub-proxy'
 
-const HUB_BASE = (
-  process.env.NAVHUB_STORAGE_BASE_URL ??
-  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-  'http://localhost:8787'
-).replace(/\/+$/, '')
+const HUB_BASE = hubBaseUrl()
 
 /**
  * 内部限流豁免凭据（可选）—— 只有这一层「服务端直连中枢」可以用它。

@@ -45,4 +45,28 @@ describe('marketplace catalog route', () => {
     expect(renderToStaticMarkup(await MarketplaceCatalog(props))).toContain('目录暂时无法加载')
     await expect(generateMetadata(props)).resolves.toMatchObject({ robots: { index: false, follow: true } })
   })
+
+  it('gives the empty catalog hub exits instead of a dead end', async () => {
+    hubGet.mockResolvedValue({ items: [], total: 0 })
+    const html = renderToStaticMarkup(await MarketplaceCatalog(params('1')))
+    expect(html).toContain('暂时没有公开发布的插件。')
+    expect(html).toContain('href="/scenes"')
+    expect(html).toContain('按场景找工具')
+    expect(html).toContain('href="/similar"')
+    expect(html).toContain('找相似站与平替')
+    expect(html).toContain('href="/collections"')
+    expect(html).toContain('浏览专题合集')
+    expect(html).not.toContain('<script')
+  })
+
+  it('keeps the retry link and adds hub exits when the catalog fails to load', async () => {
+    hubGet.mockResolvedValue(null)
+    const html = renderToStaticMarkup(await MarketplaceCatalog(params('3')))
+    expect(html).toContain('目录暂时无法加载')
+    expect(html).toContain('<a href="/marketplace/categories/all/3"')
+    expect(html).toContain('重试本页')
+    expect(html).toContain('href="/scenes"')
+    expect(html).toContain('href="/similar"')
+    expect(html).toContain('href="/collections"')
+  })
 })

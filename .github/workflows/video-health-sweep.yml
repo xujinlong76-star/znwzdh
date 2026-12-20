@@ -76,8 +76,8 @@ jobs:
             exit 1
           fi
           # P0：正式采集/巡检只允许指向当前生产域名；变量错误时 fail-closed。
-          if [ "${SITE%/}" != "https://58q8.com" ]; then
-            echo "::error::vars.NAVHUB_SITE_URL 必须设置为 https://58q8.com（当前值不会被输出）"
+          if [ "${SITE%/}" != "https://www.58q8.com" ]; then
+            echo "::error::vars.NAVHUB_SITE_URL 必须设置为 https://www.58q8.com（规范域名；apex 已 301 跳 www，POST 跟重定向会失败）（当前值不会被输出）"
             exit 1
           fi
           if [ -z "${CRON:-}" ]; then

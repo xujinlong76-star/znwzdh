@@ -274,7 +274,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
           {posters.map((p, i) => (
             <Link
               key={p.key}
-              href="/category/duanju"
+              href="/category/short-drama"
               className="group relative w-36 shrink-0 overflow-hidden rounded-2xl sm:w-44"
               title={`${p.title} · 去短剧专区`}
             >
@@ -286,7 +286,7 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
             </Link>
           ))}
           {posters.length === 0 && (
-            <Link href="/category/duanju" className="flex aspect-[440/784] w-36 shrink-0 flex-col justify-end rounded-2xl bg-gradient-to-br from-rose-900 via-zinc-900 to-zinc-950 p-3 sm:w-44">
+            <Link href="/category/short-drama" className="flex aspect-[440/784] w-36 shrink-0 flex-col justify-end rounded-2xl bg-gradient-to-br from-rose-900 via-zinc-900 to-zinc-950 p-3 sm:w-44">
               <span className="text-sm font-semibold">短剧专区</span>
               <span className="mt-1 text-xs text-zinc-400">红果、DramaWave 等免费短剧都在这</span>
             </Link>

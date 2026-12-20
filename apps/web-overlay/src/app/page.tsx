@@ -19,7 +19,7 @@ import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
-import { homeMetaDescription } from "@/lib/seo/site-description";
+import { homeMetaDescription, homeMetaKeywords } from "@/lib/seo/site-description";
 import { descendantSiteCounts, sumCategoryCounts } from "@/lib/seo/category-totals";
 import { categoryUrlKey, isHiddenCategory } from "@/lib/seo/category-url";
 import {
@@ -277,15 +277,19 @@ function searchEngineVerification(): Metadata['verification'] | undefined {
   const baidu = process.env.BAIDU_SITE_VERIFICATION?.trim();
   const so360 = process.env.SITE_VERIFICATION_360?.trim();
   const sogou = process.env.SOGOU_SITE_VERIFICATION?.trim();
+  const yandex = process.env.YANDEX_SITE_VERIFICATION?.trim();
+  const bytedance = process.env.BYTEDANCE_SITE_VERIFICATION?.trim();
 
   const other: Record<string, string> = {};
   if (bing) other["msvalidate.01"] = bing;
   if (baidu) other["baidu-site-verification"] = baidu;
   if (so360) other["360-site-verification"] = so360;
   if (sogou) other["sogou_site_verification"] = sogou;
+  if (bytedance) other["bytedance-verification-code"] = bytedance;
 
   const verification: NonNullable<Metadata['verification']> = {};
   if (google) verification.google = google;
+  if (yandex) verification.yandex = yandex;
   if (Object.keys(other).length > 0) verification.other = other;
   return Object.keys(verification).length > 0 ? verification : undefined;
 }
@@ -392,7 +396,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: seo.title,
       description: seo.description,
     })),
-    keywords: siteData.basic.keywords,
+    keywords: homeMetaKeywords(siteData.basic.keywords, seo.brand),
     icons: {
       icon: siteData.appearance.favicon,
     },

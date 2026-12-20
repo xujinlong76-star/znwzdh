@@ -38,6 +38,7 @@ import { parsePageSegment } from '@/lib/seo/page-segment'
 import { isTagSynonymAlias } from '@/lib/seo/tag-taxonomy'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { VIDEOS_IDMAP_PATH, VIDEOS_INDEX_PATH } from '@/lib/video-catalog-paths'
+import { VIEW_MODE_IDS } from '@/lib/modular/card-display-modes'
 import baselineNavigation from '@/navsphere/content/navigation.json'
 import type { NavigationData } from '@/types/navigation'
 
@@ -141,6 +142,18 @@ export function planDetailGate(pathname: string): DetailGatePlan {
   if (head === 'videos' && segments.length === 3 && a === 'v') {
     const id = safeDecodeParam(b)
     return id ? { kind: 'video', id } : { kind: 'notfound' }
+  }
+  // 首页展示模式变体（/vm/[mode]）：合法值只有 VIEW_MODE_IDS 的非
+  // standard 模式（generateStaticParams 同口径，cookie 重写也只产出
+  // 这些值）。页面守卫在 Suspense 内流式判定，非法 mode 先出壳刷
+  // 200、notFound 改不了状态码（线上实测 /vm/bogus-mode、
+  // /vm/standard 均软 404）；语法层在此直接判真 404，与页面守卫
+  // 逐字同口径（含 mini-chip 历史别名不放行）。/vm 与 /vm/a/b 无
+  // 匹配路由，Next 自己回真 404，不在此拦。
+  if (head === 'vm' && segments.length === 2) {
+    return a !== 'standard' && (VIEW_MODE_IDS as readonly string[]).includes(a)
+      ? { kind: 'pass' }
+      : { kind: 'notfound' }
   }
   return { kind: 'pass' }
 }

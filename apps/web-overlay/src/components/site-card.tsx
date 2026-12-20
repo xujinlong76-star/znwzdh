@@ -70,7 +70,10 @@ const ICON_WRAP: Record<SiteCardVariant, string> = {
 }
 
 const TITLE: Record<SiteCardVariant, string> = {
-  grid: 'block text-sm font-semibold leading-tight tracking-tight text-foreground group-hover:text-link transition-colors truncate pr-8',
+  // 标题不再自带 pr-8：文本列在有 actions 时已预留 pr-20/sm:pr-24，
+  // 双重预留会把标题提前约 32px 截断（2026-12-18 排版 P2）。
+  // 窄容器（<=260px）改两行换行，避免名称被挤成省略号（#973）。
+  grid: 'block text-sm font-semibold leading-tight tracking-tight text-foreground group-hover:text-link transition-colors truncate @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2',
   row: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
   compact: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
 }
@@ -81,7 +84,7 @@ const TITLE: Record<SiteCardVariant, string> = {
  * 站内详情目的地，hover 用 primary + 下划线把它和「整卡外站」区分开。
  */
 const TITLE_INNER_LINK =
-  'block min-h-6 py-0.5 text-sm font-semibold leading-tight tracking-tight text-foreground truncate pr-8 pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4'
+  'block min-h-6 py-0.5 text-sm font-semibold leading-tight tracking-tight text-foreground truncate pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4 @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2'
 
 const DESC: Record<SiteCardVariant, string> = {
   // nav-site-desc：展示分层字段钩子（E2E 按它数简介；display-mode.css 按
@@ -261,7 +264,7 @@ export function SiteCard({
         <span className={cn(TITLE_INNER_LINK, 'pointer-events-none', titleClassName)}>{title}</span>
       )
     ) : (
-      <div className={cn(TITLE.grid, titleClassName)}>{title}</div>
+      <div className={cn(TITLE.grid, titleClassName)} title={title}>{title}</div>
     )
     // 标题右侧附加槽（健康徽标等）：默认不传时保持原 DOM 结构不变
     const titleRow = titleExtra ? (
@@ -276,8 +279,8 @@ export function SiteCard({
       <div className="flex items-start gap-2.5">
         {iconNode}
         {/* 操作簇 absolute 浮右上角：有 actions 时文本列预留右内边距，
-            标题/描述不钻到外链/星标图标底下（2026-12-12 手机端 /hot 实测遮挡） */}
-        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24' : undefined)}>
+            仅宽卡预留；窄容器将操作簇排成独立一行，避免标题被挤到只剩几个字。 */}
+        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
           {titleRow}
           {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
           {meta ? (
@@ -311,8 +314,9 @@ export function SiteCard({
         ) : null}
         {actions ? (
           <div
+            data-site-card-action-rail=""
             className={cn(
-              'absolute top-2 right-2 flex items-center gap-1 transition-opacity',
+              'absolute top-2 right-2 flex items-center gap-1 transition-opacity @max-[260px]:relative @max-[260px]:top-auto @max-[260px]:right-auto @max-[260px]:order-first @max-[260px]:self-end @max-[260px]:mb-1 @max-[260px]:opacity-100 @max-[260px]:pointer-events-auto',
               actionsAlwaysVisible
                 ? 'opacity-100'
                 : // 触屏（pointer: coarse）没有 hover：只靠 sm:group-hover 会让收藏/置顶
@@ -337,7 +341,7 @@ export function SiteCard({
           <Link href={safeHref(href)} onClick={onTitleClick} className={LINK.row}>
             {iconNode}
             <span className="min-w-0 flex-1">
-              <span className={cn(TITLE.row, titleClassName)}>{title}</span>
+              <span className={cn(TITLE.row, titleClassName)} title={title}>{title}</span>
               {description ? <span className={DESC.row}>{description}</span> : null}
               {meta ? <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{meta}</span> : null}
             </span>
@@ -346,7 +350,7 @@ export function SiteCard({
           <span className="flex items-center gap-3 min-w-0 flex-1 py-0.5">
             {iconNode}
             <span className="min-w-0 flex-1">
-              <span className={cn(TITLE.row, titleClassName)}>{title}</span>
+              <span className={cn(TITLE.row, titleClassName)} title={title}>{title}</span>
               {description ? <span className={DESC.row}>{description}</span> : null}
               {meta ? <span className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">{meta}</span> : null}
             </span>
@@ -377,7 +381,7 @@ export function SiteCard({
               {title}
             </Link>
           ) : (
-            <span className={cn(TITLE.compact, titleClassName)}>{title}</span>
+            <span className={cn(TITLE.compact, titleClassName)} title={title}>{title}</span>
           )}
           {/* 简介（2026-11-30 追加，William 定性：渲染层给 compact 补简介，
               与 resolver 的 list descLines 1 对齐）：单行内联、truncate
@@ -398,12 +402,12 @@ export function SiteCard({
       {href ? (
         <Link href={safeHref(href)} onClick={onTitleClick} className={LINK.compact}>
           {iconNode}
-          <span className={cn(TITLE.compact, titleClassName)}>{title}</span>
+          <span className={cn(TITLE.compact, titleClassName)} title={title}>{title}</span>
         </Link>
       ) : (
         <span className="flex items-center gap-2 min-w-0 flex-1">
           {iconNode}
-          <span className={cn(TITLE.compact, titleClassName)}>{title}</span>
+          <span className={cn(TITLE.compact, titleClassName)} title={title}>{title}</span>
         </span>
       )}
       {description ? <span className={cn(DESC.compact, 'min-w-0 flex-1')}>{description}</span> : null}

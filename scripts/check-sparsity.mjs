@@ -64,7 +64,7 @@ async function check() {
 
   const searchResp = await fetch("http://127.0.0.1:8787/api/search?q=&status=active&categoryId=reg-market-regulation&limit=6").then((r) => r.json());
   console.log(`\n=== 分类详情页 Search API 权重排行抽样 [reg-market-regulation 市场监管] ===`);
-  for (const row of (searchResp?.items || []).slice(0, 6)) {
+  for (const row of (searchResp?.hits || []).slice(0, 6)) {
     const s = row.site || row;
     console.log(`  [weight=${s.weight} | sort=${s.sort}] ${s.title} (${s.url})`);
   }

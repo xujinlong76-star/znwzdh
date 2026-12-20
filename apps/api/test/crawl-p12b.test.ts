@@ -228,6 +228,60 @@ describe("金标 claim 与双标流程", () => {
   });
 });
 
+describe("金标写入与审计原子性", () => {
+  it("标注审计失败时回滚标注与 assignment 完成状态", async () => {
+    const created = await call("POST", "/api/admin/crawl/moderation-gold-cases", "operator", {
+      sourceFingerprint: "d".repeat(64), title: "审计回滚样本", sanitizedExcerpt: "用于验证严格审计失败时事务回滚",
+    });
+    expect(created.statusCode).toBe(201);
+    const id = String(created.json().id);
+    expect((await call("POST", `/api/admin/crawl/moderation-gold-cases/${id}/claim`, "annotator-a", {})).statusCode).toBe(200);
+
+    const original = ctx.repo.auditStrict.bind(ctx.repo);
+    ctx.repo.auditStrict = async () => { throw new Error("audit unavailable"); };
+    let failed;
+    try {
+      failed = await call("POST", `/api/admin/crawl/moderation-gold-cases/${id}/annotations`, "annotator-a",
+        { label: "approve", risk: false, evidence: "审计写入失败必须回滚标注状态" });
+    } finally {
+      ctx.repo.auditStrict = original;
+    }
+    expect(failed!.statusCode).toBe(500);
+    const annotations = await ctx.repo.raw("SELECT id FROM crawl_moderation_gold_annotations WHERE case_id=?", [id]);
+    const assignment = await ctx.repo.raw("SELECT status FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id='annotator-a'", [id]);
+    const goldCase = await ctx.repo.raw("SELECT status FROM crawl_moderation_gold_cases WHERE id=?", [id]);
+    expect(annotations).toHaveLength(0);
+    expect(assignment[0]?.status).toBe("claimed");
+    expect(goldCase[0]?.status).toBe("pending");
+  });
+
+  it("仲裁审计失败时回滚 gold_ready 状态", async () => {
+    const created = await call("POST", "/api/admin/crawl/moderation-gold-cases", "operator", {
+      sourceFingerprint: "e".repeat(64), title: "仲裁审计回滚样本",
+    });
+    const id = String(created.json().id);
+    for (const who of ["annotator-a", "annotator-b"]) {
+      expect((await call("POST", `/api/admin/crawl/moderation-gold-cases/${id}/claim`, who, {})).statusCode).toBe(200);
+      const result = await call("POST", `/api/admin/crawl/moderation-gold-cases/${id}/annotations`, who,
+        { label: who === "annotator-a" ? "approve" : "reject", risk: who === "annotator-a", evidence: "独立标注证据足以触发仲裁流程" });
+      expect(result.statusCode).toBe(200);
+    }
+    const original = ctx.repo.auditStrict.bind(ctx.repo);
+    ctx.repo.auditStrict = async () => { throw new Error("audit unavailable"); };
+    let failed;
+    try {
+      failed = await call("POST", `/api/admin/crawl/moderation-gold-cases/${id}/adjudicate`, "annotator-c",
+        { label: "reject", risk: true, reason: "仲裁审计失败时不应提交最终标签" });
+    } finally {
+      ctx.repo.auditStrict = original;
+    }
+    expect(failed!.statusCode).toBe(500);
+    const row = await ctx.repo.raw("SELECT status,final_label FROM crawl_moderation_gold_cases WHERE id=?", [id]);
+    expect(row[0]?.status).toBe("needs_adjudication");
+    expect(row[0]?.final_label).toBeNull();
+  });
+});
+
 describe("评测入口与 crawl_moderate shadow", () => {
   it("evaluate 跑通并落 model_evaluations 行", async () => {
     const res = await call("POST", "/api/admin/crawl/moderation-evaluate", "operator", { limit: 20 });
@@ -239,6 +293,20 @@ describe("评测入口与 crawl_moderate shadow", () => {
     expect(rows.length).toBeGreaterThanOrEqual(1);
     const metrics = JSON.parse(String(rows[0]!.metrics_json)) as Record<string, unknown>;
     expect(metrics.sampleSize).toBe(res.json().sampleSize);
+  });
+
+  it("moderation-run 审计失败时回滚新任务入队", async () => {
+    const original = ctx.repo.auditStrict.bind(ctx.repo);
+    ctx.repo.auditStrict = async () => { throw new Error("audit unavailable"); };
+    let failed;
+    try {
+      failed = await call("POST", "/api/admin/crawl/moderation-run", "operator", {});
+    } finally {
+      ctx.repo.auditStrict = original;
+    }
+    expect(failed!.statusCode).toBe(500);
+    const jobs = await ctx.repo.raw("SELECT id FROM jobs WHERE kind='crawl_moderate'");
+    expect(jobs).toHaveLength(0);
   });
 
   it("moderation-run 入队 crawl_moderate 并回 202 回执", async () => {

@@ -240,4 +240,15 @@ describe('接线：站内分类页相关插件入口（P2-12）', () => {
   it('页头目录带也有插件市场入口', () => {
     expect(board).toContain('插件市场')
   })
+
+  it('页头目录带锚文本与目标一致，并给 P0 枢纽静态内链（战略轮次52）', () => {
+    // 「插件市场」锚此前链 /marketplace/categories，与同页下方
+    // 「按分类浏览插件」同目标异锚；页头锚纠偏为「插件分类」。
+    expect(board).toMatch(/href=\{MARKETPLACE_CATEGORIES_PATH\}[^>]*>\s*插件分类/)
+    expect(board).not.toMatch(/href=\{MARKETPLACE_CATEGORIES_PATH\}[^>]*>\s*插件市场/)
+    // /scenes、/similar 此前静态入口多在交互面板/下拉（关闭态不进
+    // 初始 DOM）；分类页页头目录带补真实 Link + 描述性锚文本。
+    expect(board).toMatch(/href="\/scenes"[^>]*>\s*场景工作流/)
+    expect(board).toMatch(/href="\/similar"[^>]*>\s*平替与相似工具/)
+  })
 })

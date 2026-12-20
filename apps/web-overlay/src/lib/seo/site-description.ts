@@ -135,6 +135,49 @@ export function homeMetaDescription(input: {
 }
 
 /**
+ * 首页 keywords 合成（2026-12-20 SEO 流量恢复）：后台配置只有 5 个词且含
+ * 「语义检索」这类用户不搜的技术自述词。按真实搜索意图补齐：品牌词 +
+ * 主词（网址导航/网址大全）+ 品类长尾（AI工具导航/免费AI工具/在线工具大全/
+ * 短剧网站/效率工具/学习网站）+ 差异化长尾（网站平替/相似网站推荐）。
+ * 每个词都有站内真实页面对应（分类/topic/similar/hot），不堆砌：
+ * 配置词优先保留、去重、上限 15 个；配置已认真写满（≥12 个）时原样用。
+ */
+export const HOME_KEYWORDS_CORE = [
+  '网址导航',
+  '网址大全',
+  'AI工具导航',
+  'AI工具大全',
+  '免费AI工具',
+  '在线工具大全',
+  '实用网站推荐',
+  '热门网站排行榜',
+  '短剧网站大全',
+  '效率办公工具',
+  '学习考试网站',
+  '网站平替推荐',
+  '相似网站推荐',
+] as const
+
+export function homeMetaKeywords(configured: string | null | undefined, brand: string): string {
+  const fromConfig = (configured ?? '')
+    .split(/[,，]/)
+    .map((k) => k.trim())
+    .filter(Boolean)
+  if (fromConfig.length >= 12) return fromConfig.slice(0, 15).join(',')
+  const merged: string[] = []
+  const push = (k: string) => {
+    const v = k.trim()
+    if (v && !merged.includes(v)) merged.push(v)
+  }
+  if (brand.trim()) push(brand.trim())
+  // 核心长尾优先于配置旧词，避免上限截断差异化词（平替/相似）
+  for (const k of HOME_KEYWORDS_CORE) push(k)
+  // 配置里的技术自述词不进搜索口径，其余保留
+  for (const k of fromConfig) if (k !== '语义检索') push(k)
+  return merged.slice(0, 15).join(',')
+}
+
+/**
  * /hot 榜单页 description 合成：条目数全部来自页面服务端实算取数
  * （/api/rank/trending 与 /api/plugins 的真实返回长度），中枢不可达时退回
  * 静态文案，不拿空榜单冒充「热榜」。

@@ -18,6 +18,7 @@
 // 构建期即内联的基线数据（NavSphere 自带），用作中枢不可用时的兜底。
 // 注意：这是「内容兜底」而不是「配置兜底」—— 正常情况下数据来自中枢。
 import baselineNavigation from "@/navsphere/content/navigation.json";
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import baselineSite from "@/navsphere/content/site.json";
 import baselineVideos from "@/navsphere/content/videos.json";
 // resource-metadata.json 也必须有基线：调用方会执行 `metadata.metadata.unshift(...)`，
@@ -76,9 +77,7 @@ function httpAdapterConfig(revalidateS: number) {
     http: {
       // 服务端渲染走容器内地址；可在部署时用 NAVHUB_STORAGE_BASE_URL 覆盖
       baseUrl:
-        process.env.NAVHUB_STORAGE_BASE_URL ??
-        (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-        "http://localhost:8787",
+        hubBaseUrl(),
       token:
         process.env.NAVHUB_STORAGE_TOKEN ||
         process.env.NAVHUB_ADMIN_TOKEN ||

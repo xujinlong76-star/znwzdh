@@ -22,9 +22,11 @@
  * SSRF 钉死 host + 重定向复验复用 @/lib/ssrf-guard。
  */
 import { NextResponse } from 'next/server'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import {
   createDeadline,
   decodeBody,
+  forwardCorrelationHeaders,
   isNullBodyStatus,
   isTextContentType,
   MAX_UPSTREAM_RESPONSE_BYTES,
@@ -43,11 +45,7 @@ import {
 
 /** 运行时读中枢地址（每次调用都读，测试可改 env；与 /api/hub 代理同一口径）。 */
 function hubBase(): string {
-  return (
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-    'http://localhost:8787'
-  ).replace(/\/$/, '')
+  return hubBaseUrl()
 }
 
 /**
@@ -77,6 +75,8 @@ export async function proxyHubRead(
     if (ifNoneMatch) headers['if-none-match'] = ifNoneMatch
     const xff = sanitizeForwardedFor(request.headers.get('x-forwarded-for'))
     if (xff) headers['x-forwarded-for'] = xff
+    // 请求关联头转发：中枢日志与响应 x-request-id 才能与客户端 trace 对账
+    forwardCorrelationHeaders(request.headers, headers)
     const { response: upstream } = await guardedFetch(
       target,
       {

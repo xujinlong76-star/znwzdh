@@ -1,6 +1,6 @@
 'use client'
 
-import { signInWithGithub, signInWithPassword } from '@/lib/auth-client'
+import { getCurrentSession, signInWithGithub, signInWithPassword } from '@/lib/auth-client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -42,7 +42,23 @@ function SignInContent() {
   const [errorAction, setErrorAction] = useState<'resend-verification' | 'forgot-password' | null>(null)
   const [isResending, setIsResending] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
-  const [availableProviders, setAvailableProviders] = useState<string[]>([])
+  // null = providers 探针未返回：先预留标签栏高度，返回后不跳版（2026-12-18）
+  const [availableProviders, setAvailableProviders] = useState<string[] | null>(null)
+
+  // 已登录用户进登录页直接回跳（2026-12-18：此前已登录仍停在登录表单）。
+  // callbackUrl 已过同源白名单；若它本身指向 auth 页则回首页防循环。
+  useEffect(() => {
+    let cancelled = false
+    getCurrentSession()
+      .then((session) => {
+        if (cancelled || !session) return
+        const target = callbackUrl.startsWith('/auth/') ? '/' : callbackUrl
+        router.replace(target)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+    // 只在挂载时探一次会话
+  }, [])
 
   // 检测可用的登录方式
   useEffect(() => {
@@ -169,7 +185,7 @@ function SignInContent() {
     }
   }
 
-  const { hasGithub, brandCopy, tabsGridClass } = signinGithubPresentation(availableProviders)
+  const { hasGithub, brandCopy, tabsGridClass } = signinGithubPresentation(availableProviders ?? [])
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
@@ -179,7 +195,7 @@ function SignInContent() {
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />
         <div className="relative z-20 flex items-center text-lg font-medium">
           <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-80">
-            <div className="relative w-8 h-8 overflow-hidden rounded-lg border border-white/20 shadow-md">
+            <div className="relative w-8 h-8 overflow-hidden rounded-none border border-white/20 shadow-md">
               <img
                 src="/icons/icon-192.png"
                 alt="山羊胡 Logo"
@@ -204,7 +220,7 @@ function SignInContent() {
           <h2 className="text-3xl font-extrabold tracking-tight text-zinc-100">
             收藏、同步与个性化推荐
           </h2>
-          <p className="text-sm text-zinc-400 leading-relaxed">
+          <p className="min-h-10 text-sm text-zinc-400 leading-relaxed">
             {brandCopy}
           </p>
         </div>
@@ -225,7 +241,7 @@ function SignInContent() {
         <div className="mx-auto flex w-full max-w-[390px] flex-col justify-center space-y-6">
           {/* 移动端展示 Logo */}
           <div className="flex lg:hidden flex-col items-center gap-2 mb-2 text-center">
-            <div className="relative w-10 h-10 overflow-hidden rounded-xl border border-border shadow-md">
+            <div className="relative w-10 h-10 overflow-hidden rounded-none border border-border shadow-md">
               <img
                 src="/icons/icon-192.png"
                 alt="Logo"
@@ -282,9 +298,13 @@ function SignInContent() {
               )}
 
               <Tabs defaultValue="credentials" className="w-full">
+                {availableProviders === null ? (
+                  // providers 未知时占位同高，避免标签栏出现时表单下跳
+                  <div aria-hidden className="mb-4 h-11 rounded-lg bg-muted/50" />
+                ) : null}
                 {/* GitHub 入口只在 providers 探针确认已配置时出现：
                     未配置时整页不展示 GitHub 标签，也不向用户暴露内部配置细节。 */}
-                <TabsList className={`grid w-full ${tabsGridClass} mb-4`}>
+                <TabsList className={`grid w-full ${tabsGridClass} mb-4 ${availableProviders === null ? 'hidden' : ''}`}>
                   <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
                     账号密码

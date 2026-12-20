@@ -84,8 +84,14 @@ describe("health_check 任务", () => {
    * 因此这里断言两段行为：第 1 次只记录不判死，第 2 次才置 broken。
    */
   it("SSRF 目标：首次失败只记录，连续 2 次才判 broken，任务不失败", async () => {
-    const site = await ctx.repo.createSite({ url: "http://127.0.0.1:9/", title: "内网站", categoryId: "rc" });
-    const runner = new JobRunner(ctx);
+    // canary 返回公网地址，测试目标稳定解析到 loopback；guard 拦截发生在连接前。
+    const dnsResolver = {
+      async lookup(host: string): Promise<Array<{ address: string }>> {
+        return [{ address: host === "example.com" ? "8.8.8.8" : "127.0.0.1" }];
+      },
+    };
+    const site = await ctx.repo.createSite({ url: "http://ssrf-blocked.example.test/", title: "内网站", categoryId: "rc" });
+    const runner = new JobRunner(ctx, { healthCheckDnsResolver: dnsResolver });
 
     const runOnce = async (expectedProcessed = 1) => {
       await ctx.repo.enqueueJob("health_check", { siteId: site.id });

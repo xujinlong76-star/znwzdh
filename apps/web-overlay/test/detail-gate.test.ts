@@ -31,6 +31,21 @@ describe("planDetailGate：路径分诊与语法闸", () => {
     expect(planDetailGate("/hot")).toEqual({ kind: "pass" });
   });
 
+  it("展示模式变体：非法 mode 与 standard 直接 404，合法变体放行", () => {
+    // 页面守卫在 Suspense 内流式判定，非法 mode 是软 404（线上实测
+    // /vm/bogus-mode、/vm/standard 均 200）；语法闸须与页面守卫同口径：
+    // 只有 VIEW_MODE_IDS 的非 standard 模式放行，mini-chip 别名不放行。
+    expect(planDetailGate("/vm/bogus-mode")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/vm/standard")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/vm/mini-chip")).toEqual({ kind: "notfound" });
+    expect(planDetailGate("/vm/compact")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/vm/bento")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/vm/minimal")).toEqual({ kind: "pass" });
+    // 无匹配路由的形态由 Next 自己回真 404，闸不拦
+    expect(planDetailGate("/vm")).toEqual({ kind: "pass" });
+    expect(planDetailGate("/vm/compact/extra")).toEqual({ kind: "pass" });
+  });
+
   it("分页段语法非法直接 404，合法放行给页面跳转归一", () => {
     expect(planDetailGate("/sites/p/abc")).toEqual({ kind: "notfound" });
     expect(planDetailGate("/sites/p/0")).toEqual({ kind: "notfound" });

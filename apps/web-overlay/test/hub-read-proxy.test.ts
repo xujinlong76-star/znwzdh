@@ -36,6 +36,17 @@ const server: Server = createServer((req, res) => {
       res.end();
       return;
     }
+    if (url.searchParams.get("limited") === "1") {
+      // 中枢限流形态：429 + Retry-After/x-ratelimit-* + x-request-id（回显请求关联头）
+      json(429, { error: "请求过于频繁，请稍后再试" }, {
+        "Retry-After": "42",
+        "X-Request-Id": String(req.headers["x-request-id"] ?? "hub-generated-id"),
+        "X-RateLimit-Limit": "60",
+        "X-RateLimit-Remaining": "0",
+        "X-RateLimit-Reset": "42",
+      });
+      return;
+    }
     json(200, { sites: [{ id: "s1", title: "站一" }], query: url.searchParams.toString() }, { "Cache-Control": "max-age=60", ETag: '"v1"' });
     return;
   }
@@ -171,6 +182,29 @@ describe("proxyHubRead", () => {
     expect(res.status).toBe(200);
     expect(lastRequest?.headers["authorization"]).toBeUndefined();
     expect(lastRequest?.headers["x-forwarded-for"]).toBe("1.2.3.4");
+  });
+
+  // 2026-12-20 P1：429 退避头与请求关联头此前在代理层被丢弃。
+  it("上游 429：Retry-After/x-ratelimit-*/x-request-id 透传，关联头转发到中枢", async () => {
+    const res = await proxyHubRead(
+      new Request("http://localhost:3000/api/sites?limited=1", {
+        headers: {
+          "x-request-id": "client-req-1220",
+          traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+        },
+      }),
+      ["sites"],
+    );
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("42");
+    expect(res.headers.get("x-request-id")).toBe("client-req-1220");
+    expect(res.headers.get("x-ratelimit-limit")).toBe("60");
+    expect(res.headers.get("x-ratelimit-remaining")).toBe("0");
+    expect(res.headers.get("x-ratelimit-reset")).toBe("42");
+    expect(lastRequest?.headers["x-request-id"]).toBe("client-req-1220");
+    expect(lastRequest?.headers["traceparent"]).toBe(
+      "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+    );
   });
 
   it("中枢连不上 → 502 hub_upstream_unavailable", async () => {

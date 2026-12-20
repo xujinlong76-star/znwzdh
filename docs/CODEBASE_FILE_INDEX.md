@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-19T23:50:40.648Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T01:24:14.151Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2229,7 +2229,7 @@
 | `apps/web-overlay/src/components/filter-bar.tsx` | 101 |
 | `apps/web-overlay/src/components/folder-card-with-merge-highlight.tsx` | 54 |
 | `apps/web-overlay/src/components/font-size-toggle.tsx` | 94 |
-| `apps/web-overlay/src/components/footer.tsx` | 139 |
+| `apps/web-overlay/src/components/footer.tsx` | 137 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
 | `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 1002 |
@@ -3089,7 +3089,7 @@
 | `apps/web-overlay/test/a05-home-search-form.test.ts` | 24 |
 | `apps/web-overlay/test/a10-count-consistency.test.ts` | 46 |
 | `apps/web-overlay/test/a11-health-rank-wording.test.ts` | 49 |
-| `apps/web-overlay/test/a11y-contrast.test.ts` | 553 |
+| `apps/web-overlay/test/a11y-contrast.test.ts` | 554 |
 | `apps/web-overlay/test/a11y-token-contrast.test.ts` | 875 |
 | `apps/web-overlay/test/a13-directory-pinyin.test.ts` | 38 |
 | `apps/web-overlay/test/a14-favorite-touch.test.ts` | 32 |
@@ -3641,7 +3641,7 @@
 | `apps/web-overlay/test/security-headers.test.ts` | 374 |
 | `apps/web-overlay/test/self-signed-cert.ts` | 162 |
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 201 |
-| `apps/web-overlay/test/seo-internal-links.test.ts` | 40 |
+| `apps/web-overlay/test/seo-internal-links.test.ts` | 44 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 105 |
 | `apps/web-overlay/test/seo-observability.test.ts` | 85 |
 | `apps/web-overlay/test/session-governance-http.test.ts` | 144 |

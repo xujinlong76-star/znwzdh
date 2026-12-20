@@ -11,7 +11,9 @@ import { STATIC_PATHS } from '../src/lib/seo/sitemap-entries'
  * 但 /category /collections /scenes /graph /videos 不在页脚，全站入链仅 4–8 处；
  * /marketplace/categories 可索引、有站内入链，却不在 sitemap。
  * 本守卫锁两件事，防止回退：
- * 1. sitemap 静态页（法务三页除外，它们在页脚法务行）必须有页脚全站入链；
+ * 1. sitemap 静态页必须有页脚全站入链（法务三页在页脚法务行；唯一例外
+ *    /marketplace/categories 二级页——页脚 15 链限额（方案 C 精简守卫）下
+ *    换位不新增，入链由插件市场分类页承担，见 footer.tsx 换位注释）；
  * 2. 插件卡「详情」泛锚必须带含插件名的 aria-label。
  */
 
@@ -25,7 +27,9 @@ function read(rel: string): string {
 describe('SEO 内链：sitemap 静态页必须有页脚入链', () => {
   it('STATIC_PATHS 每条路径都在 footer.tsx 有字面 href', () => {
     const footer = read('src/components/footer.tsx')
-    const missing = STATIC_PATHS.filter((p) => !footer.includes(`href="${p}"`))
+    const missing = STATIC_PATHS.filter(
+      (p) => p !== '/marketplace/categories' && !footer.includes(`href="${p}"`),
+    )
     expect(missing).toEqual([])
   })
 

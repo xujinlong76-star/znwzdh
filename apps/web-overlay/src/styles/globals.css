@@ -1126,6 +1126,12 @@ html[data-pruned~="feat:keyboard-hint"] [data-feature-id="feat:keyboard-hint"] {
 /* DIY 排版编辑态免打扰隔离：编辑画布时暂时隐退小猫猫挂件/右侧边缘箭头与右下角回顶浮坞，
    彻底消除对 12 列画布右侧缩放手柄（block-resize-e/se）及移动端底部「✓ 完成」按钮的遮挡。
    退出编辑态立即自动恢复，不修改任何用户偏好配置。 */
+/* 小猫不遮顶栏（2026-12-18）：挂件脚本自带 z-index:60，高于顶栏 z-30，
+   拖到顶部时会盖住顶栏按钮。这里压到 25（仍高于普通内容、低于顶栏/
+   底栏 z-40/弹窗 z-50）；脚本注入的样式在后，故须 !important。 */
+#xiaomaomao {
+  z-index: 25 !important;
+}
 html[data-diy-editing="true"] #xiaomaomao,
 html[data-diy-editing="true"] .xm-tab,
 html[data-diy-editing="true"] [data-testid="global-floating-dock"] {

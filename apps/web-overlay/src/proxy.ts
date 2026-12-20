@@ -70,16 +70,18 @@ async function fetchAdminUser(req: NextRequest): Promise<AdminUserLike | null> {
  */
 async function guardAdmin(req: NextRequest): Promise<NextResponse> {
   const user = await fetchAdminUser(req)
+  // 回跳地址只带站内相对路径（pathname + search）：不能用 req.url，它含 origin，
+  // 线上未登录访问 /admin 时会把内部地址 localhost:3000 暴露进 Location 与登录页
+  // （2026-12-20 修复）。登录页 normalizeCallbackUrl 也只接受同源相对路径。
+  const callbackUrl = `${req.nextUrl.pathname}${req.nextUrl.search}`
 
   if (!user) {
-    const callbackUrl = req.url
     return NextResponse.redirect(
       new URL(`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`, req.url),
     )
   }
 
   if (!isAdminAccessAllowed(user)) {
-    const callbackUrl = req.url
     return NextResponse.redirect(
       new URL(
         `/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}&error=AccessDenied`,

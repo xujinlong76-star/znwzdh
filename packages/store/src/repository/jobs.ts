@@ -646,17 +646,19 @@ export async function settleCancellingJob(
   return rows.length > 0;
 }
 
-// 重试任务：仅 failed / cancelled 可重试（attempts 清零）；其他状态返回原记录
-export async function retryJob(repo: Repository, id: string): Promise<JobRecord | null> {
+export async function retryJobWithResult(repo: Repository, id: string): Promise<{ job: JobRecord | null; retried: boolean }> {
   const now = Date.now();
-  // 只有失败/已取消的终态可以重试。pending 重试会把 attempts 清零（等于白送重试次数）；
-  // running 重试会让同一任务被两个 Worker 同时执行；done 重试则静默抹掉历史结果。
   const rows = await repo.raw(
     "UPDATE jobs SET status = 'pending', attempts = 0, error = NULL, run_token = NULL, next_run_at = NULL, updated_at = ? WHERE id = ? AND status IN ('failed', 'cancelled') RETURNING *",
     [now, id],
   );
-  if (rows[0]) return rowToJob(rows[0]);
-  return repo.getJob(id);
+  if (rows[0]) return { job: rowToJob(rows[0]), retried: true };
+  return { job: await repo.getJob(id), retried: false };
+}
+
+// 兼容原调用面；路由必须使用 retryJobWithResult 判断本次 CAS 是否命中。
+export async function retryJob(repo: Repository, id: string): Promise<JobRecord | null> {
+  return (await retryJobWithResult(repo, id)).job;
 }
 
 /** 清理 N 天前的终态任务（done / failed / cancelled）；借住的 kv 行排除在外，返回 { pruned }，pruned 为清理数。 */
@@ -861,7 +863,12 @@ export class JobsDelegations extends PluginTapsDelegations {
     return settleCancellingJob(this, id, terminal, opts);
   }
 
-/** 重试一个失败 / 已取消的任务；其他状态原样返回该任务，仅不存在的 id 返回 null。 */
+/** 显式暴露 CAS 是否命中，防止并发竞争后误报重试成功。 */
+  async retryJobWithResult(this: Repository, id: string): Promise<{ job: JobRecord | null; retried: boolean }> {
+    return retryJobWithResult(this, id);
+  }
+
+  /** 兼容原调用面；新路由使用 retryJobWithResult。 */
   async retryJob(this: Repository, id: string): Promise<JobRecord | null> {
     return retryJob(this, id);
   }

@@ -28,6 +28,10 @@
  *  - img-src 含 blob:：marketplace 详情校验允许 blob: 预览图。
  *  - script-src 含 GA 精确域名：GA 外链脚本 enforce 下须可加载；
  *    只加精确域名，绝不加 https: 通配。
+ *  - script-src 含 YouTube 精确域名（2026-12-18 播放器 unavailable
+ *    根因）：/videos 播放器走 IFrame API，动态插入
+ *    https://www.youtube.com/iframe_api 脚本；未放行时脚本被 CSP
+ *    拦下、YouTube 视频恒不可播。只加 www.youtube.com 精确域名。
  *  - connect-src：同源 API/SSE + GA（googletagmanager 下发、google-analytics
  *    与 region1 区域端点收 beacon）+ PostHog 成长埋点直发端点。
  *    PostHog 端点与 NEXT_PUBLIC_POSTHOG_HOST 同源（构建期注入同一 env），
@@ -77,8 +81,8 @@ export function buildCspDirectives(nonce?: string, options: CspPolicyOptions = {
   // 哈希只放行逐字一致的那几段编译期常量脚本；'self' 放行同源 chunk
   // （strict-dynamic 与 PPR 静态壳不兼容，实测证伪见文件头注释）。
   const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com`
-    : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com"
+    ? `script-src 'self' 'nonce-${nonce}' ${PREPAINT_SCRIPT_HASHES.map((h) => `'${h}'`).join(' ')} https://www.googletagmanager.com https://www.youtube.com`
+    : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com"
   return [
     "default-src 'self'",
     scriptSrc,

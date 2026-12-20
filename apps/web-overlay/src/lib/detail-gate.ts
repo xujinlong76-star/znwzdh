@@ -20,6 +20,7 @@
  * IO 层只负责把 hub 响应翻译成判定输入。
  */
 import { AUTHOR_KEY_RE } from '@/lib/plugins/author-key'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import {
   marketplaceCatalogIsMissing,
   marketplaceCatalogQuery,
@@ -268,11 +269,7 @@ export function decideVideoGate(input: VideoGateInput): GateVerdict {
 // ---------------------------------------------------------------------------
 
 function apiBase(): string {
-  return (
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    process.env.NAVHUB_API_BASE_URL ??
-    'http://127.0.0.1:8787'
-  ).replace(/\/+$/, '')
+  return hubBaseUrl()
 }
 
 function hubHeaders(): Record<string, string> {

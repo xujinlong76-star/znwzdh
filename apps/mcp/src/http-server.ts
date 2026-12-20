@@ -34,7 +34,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { randomUUID, timingSafeEqual, createHash } from "node:crypto";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { AppContext } from "@navhub/api";
-import { scopeSatisfies, hashToken, parseScopes } from "@navhub/api";
+import {
+  scopeSatisfies,
+  hashToken,
+  parseScopes,
+  normalizeOriginAllowlist,
+  parseOriginAllowlist,
+} from "@navhub/api";
 import { createHandlers } from "@navhub/mcp/handlers";
 import { createMcpServer } from "@navhub/mcp/mcp-server";
 import { TOOL_DEFS, type McpScope, type ToolContext } from "@navhub/mcp";
@@ -158,7 +164,9 @@ function isInitialize(body: unknown): boolean {
 export function createMcpHttpServer(opts: McpHttpOptions): Server {
   const token = opts.token ?? "";
   const allowInsecure = opts.allowInsecure === true;
-  const allowedOrigins = opts.allowedOrigins ?? [];
+  // 与 API NAVHUB_CORS_ORIGINS 同一解析口径（@navhub/api cors-origins）；
+  // 默认值/语义不变：空 = 拒绝一切带 Origin 的浏览器请求，`*` 只是字面条目。
+  const allowedOrigins = normalizeOriginAllowlist(opts.allowedOrigins ?? []);
   // ADR-0008 门三：静态引导 token 默认只读，要写权限须显式配置 scopes。
   const scopes = opts.scopes ?? (["read"] as McpScope[]);
   const actor = opts.actor ?? "mcp:http";
@@ -586,7 +594,7 @@ export function mcpHttpOptionsFromEnv(ctx: AppContext): McpHttpOptions {
     ctx,
     token: process.env.NAVHUB_MCP_TOKEN ?? "",
     allowInsecure: process.env.NAVHUB_MCP_ALLOW_INSECURE === "true",
-    allowedOrigins: (process.env.NAVHUB_MCP_ALLOWED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    allowedOrigins: parseOriginAllowlist(process.env.NAVHUB_MCP_ALLOWED_ORIGINS),
     scopes,
     actor: process.env.NAVHUB_MCP_ACTOR ?? "mcp:http",
     maxSessions: envInt("NAVHUB_MCP_MAX_SESSIONS", DEFAULT_MAX_SESSIONS),

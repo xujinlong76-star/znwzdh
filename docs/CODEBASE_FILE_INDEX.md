@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T05:12:21.362Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T06:58:24.714Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,16 +21,16 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 265 | 257 | 7 |
+| `docs` | 266 | 258 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 265 | 265 | 0 |
-| `scripts` | 395 | 395 | 0 |
+| `scripts` | 396 | 396 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12106** | **5438** | **6667** |
+| **合计** | **12108** | **5440** | **6667** |
 
 ## `根级文件`
 
@@ -1931,7 +1931,7 @@
 | `apps/web-overlay/src/app/api/videos/history/route.ts` | 70 |
 | `apps/web-overlay/src/app/api/videos/resolve/route.ts` | 37 |
 | `apps/web-overlay/src/app/api/videos/route.ts` | 594 |
-| `apps/web-overlay/src/app/api/videos/seo-index/route.ts` | 227 |
+| `apps/web-overlay/src/app/api/videos/seo-index/route.ts` | 229 |
 | `apps/web-overlay/src/app/api/videos/webhook-harvest/route.ts` | 224 |
 | `apps/web-overlay/src/app/api/weather/route.ts` | 647 |
 | `apps/web-overlay/src/app/api/weather/search/route.ts` | 321 |
@@ -4363,7 +4363,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1816 |
+| `docs/docs-index.json` | 1822 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4429,6 +4429,7 @@
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
 | `docs/specs/SPEC-首页首屏载荷-2026-12-18.md` | 23 |
 | `docs/strategy/competitor-learning-ledger.md` | 327 |
+| `docs/strategy/fixall-20261220-1447.md` | 12 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
 | `docs/strategy/seo-category-degraded-noindex-20261218.md` | 41 |
 | `docs/strategy/seo-compare-public-metadata-20261218.md` | 30 |
@@ -5517,6 +5518,7 @@
 | `scripts/self-healing-agent.mjs` | 278 |
 | `scripts/seo-audit.mjs` | 346 |
 | `scripts/seo-audit.test.ts` | 178 |
+| `scripts/seo-index-indexnow-filter.test.mjs` | 33 |
 | `scripts/seo-scale-bench.mts` | 133 |
 | `scripts/seo-short-descriptions.mjs` | 101 |
 | `scripts/source-refs.test.ts` | 69 |

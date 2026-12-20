@@ -144,6 +144,10 @@ export function CollectionBoard({
             <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
               由站长人工策划的主题合集：{loading ? '…' : `${visibleCols.length} 个专题`}，每个专题都给出挑选理由与上手顺序，持续更新。
             </p>
+            <nav aria-label="工具发现入口" className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <Link href="/scenes" className="text-primary underline-offset-4 hover:underline">场景工作流找工具</Link>
+              <Link href="/similar" className="text-primary underline-offset-4 hover:underline">找平替工具</Link>
+            </nav>
           </div>
           <div className="mt-5 pt-4 border-t border-border/50 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-500/25 bg-violet-500/5 text-xs text-violet-700 dark:text-violet-400">
@@ -226,9 +230,9 @@ export function CollectionBoard({
         <section aria-label="今日首映" className="relative overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-br from-violet-500/10 via-transparent to-sky-500/10 p-4 sm:p-6">
           <p className="text-xs font-semibold tracking-widest text-violet-600 dark:text-violet-300">今日首映 · {issueLabel(hero.editorial)}</p>
           <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start">
-            <div className="flex -space-x-2" aria-label="合集封面：收录站点图标拼贴">
+            <div className="flex shrink-0 gap-1.5" aria-label="合集封面：收录站点图标拼贴">
               {coverSiteUrls(hero.editorial).slice(0, 6).map((url) => (
-                <SiteFavicon key={url} title={url} url={url} className="size-9 rounded-lg border border-border/60 bg-surface shadow-xs" />
+                <SiteFavicon key={url} title={url} url={url} className="size-9 shrink-0 rounded-none border border-border/60 bg-surface p-1 shadow-xs" />
               ))}
             </div>
             <div className="min-w-0 flex-1">
@@ -246,9 +250,9 @@ export function CollectionBoard({
           <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1">
             {featured.map(({ editorial, collection }) => (
               <Link key={collection.slug} href={"/collections/" + encodeURIComponent(collection.slug)} className="group w-56 max-w-[80vw] shrink-0 snap-start rounded-2xl border border-border/70 bg-surface p-3 shadow-xs transition hover:-translate-y-0.5">
-                <div className="flex -space-x-1.5" aria-label="合集封面：收录站点图标拼贴">
+                <div className="flex shrink-0 gap-1" aria-label="合集封面：收录站点图标拼贴">
                   {coverSiteUrls(editorial).slice(0, 4).map((url) => (
-                    <SiteFavicon key={url} title={url} url={url} className="size-7 rounded-md border border-border/60 bg-surface" />
+                    <SiteFavicon key={url} title={url} url={url} className="size-7 shrink-0 rounded-none border border-border/60 bg-surface p-0.5" />
                   ))}
                 </div>
                 <p className="mt-2 text-sm font-semibold">{collection.title}</p>

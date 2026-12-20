@@ -18,7 +18,7 @@ let currentTab = null;
 })();
 
 document.getElementById("open").addEventListener("click", () => {
-  chrome.tabs.create({ url: "https://58q8.com" });
+  chrome.tabs.create({ url: "https://www.58q8.com" });
 });
 
 document.getElementById("fav").addEventListener("click", async () => {

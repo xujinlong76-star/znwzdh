@@ -28,7 +28,7 @@
     },
     "scripts": {
       "files": 352,
-      "lines": 80769
+      "lines": 80812
     }
   },
   "scriptsIndex": {
@@ -58,6 +58,6 @@
     "steps": 155,
     "lines": 1512
   },
-  "docsMd": 246,
+  "docsMd": 247,
   "node": "v24.22.1"
 }

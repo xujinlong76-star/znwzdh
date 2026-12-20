@@ -17,7 +17,7 @@
  *
  * 用法：
  *   node scripts/deploy-pack.mjs pack [--repo <根>] [--stage <目录>]
- *   node scripts/deploy-pack.mjs verify --url https://58q8.com
+ *   node scripts/deploy-pack.mjs verify --url https://www.58q8.com
  *   node scripts/deploy-pack.mjs verify-public --dir apps/web/public
  */
 import { cpSync, existsSync, readdirSync, rmSync, statSync } from "node:fs";
@@ -149,7 +149,7 @@ async function main(argv) {
     const stageDir = path.resolve(opt("--stage", path.join(repoRoot, "deploy-stage")));
     const r = packDeploy({ repoRoot, stageDir });
     console.log(`打包完成：${r.webStage}（public 全量 ${r.publicFiles} 文件，源 ${r.publicSrc}）`);
-    console.log("部署后务必校验：node scripts/deploy-pack.mjs verify --url https://58q8.com");
+    console.log("部署后务必校验：node scripts/deploy-pack.mjs verify --url https://www.58q8.com");
     return 0;
   }
   if (cmd === "verify") {

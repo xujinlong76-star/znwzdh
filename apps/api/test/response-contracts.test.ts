@@ -417,7 +417,7 @@ describe("真实响应满足契约", () => {
     expect(body.hits.length).toBeGreaterThan(0);
     // 命中上必须挂站点详情（前端直接渲染 hit.site 的标题/图标）
     expect(body.hits[0].site?.id).toBeTruthy();
-    expect(body.items.length).toBe(body.hits.length);
+    expect("items" in body).toBe(false); // items 重复别名已删，只下发 hits
   });
 
   it("POST /api/search", async () => {

@@ -62,6 +62,20 @@ async function getSeedSyncStatus(jobId: string): Promise<{ statusCode: number; b
 }
 
 describe("POST /api/admin/plugins/seed-sync 异步入队", () => {
+  it("审计失败时回滚种子同步任务入队", async () => {
+    const original = ctx.repo.auditStrict.bind(ctx.repo);
+    ctx.repo.auditStrict = async () => { throw new Error("audit unavailable"); };
+    let failed;
+    try {
+      failed = await postSeedSync();
+    } finally {
+      ctx.repo.auditStrict = original;
+    }
+    expect(failed!.statusCode).toBe(500);
+    const rows = await ctx.repo.raw("SELECT id FROM jobs WHERE kind='plugin_seed_sync'");
+    expect(rows).toHaveLength(0);
+  });
+
   it("返回 202 + jobId + statusUrl，请求内不再同步执行", async () => {
     const { statusCode, body } = await postSeedSync();
     expect(statusCode).toBe(202);

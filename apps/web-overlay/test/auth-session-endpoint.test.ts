@@ -6,8 +6,9 @@
  * 客户端语义本身是对的（故障 ≠ 匿名），坏的是端点没有按契约回答。
  *
  * 实现已换代：认证宿主迁到 apps/api 的 better-auth（ADR-0012），Web 侧
- * [...nextauth]/route.ts 做透明转发，并把旧 `/session` 映射到 better-auth
- * 的 `/get-session`、响应体换回 next-auth 形状 `{ user, expires } | null`。
+ * [...nextauth]/route.ts 做透明转发；`/session` 与服务端同源走
+ * auth-nh/session（2026-12-18 登录态分裂修复：get-session 不带 provider，
+ * 客户端/服务端 canonical 身份不一致），响应体换回 `{ user, expires } | null`。
  * 本文件改用真实转发处理器 + 上游 fetch 替身钉住同一份契约：
  *  - 未登录 GET /api/auth/session → 200 + 字面量 null（「没有会话」的正常回答）；
  *  - 已登录 → 200 + { user: {id,name,email}, expires }（白名单字段，不带治理列）；
@@ -41,12 +42,12 @@ afterEach(() => {
 })
 
 describe('/api/auth/session 契约：未登录是 200 + null，不是故障', () => {
-  it('未登录 GET session 返回 200 且正文为字面量 null（经 get-session 映射）', async () => {
-    const seen = stubUpstream(() => new Response('null', { status: 200, headers: { 'content-type': 'application/json' } }))
+  it('未登录 GET session 返回 200 且正文为字面量 null（auth-nh 401 转 null）', async () => {
+    const seen = stubUpstream(() => new Response('{"error":"未授权"}', { status: 401, headers: { 'content-type': 'application/json' } }))
     const res = await GET(new NextRequest('http://localhost/api/auth/session'), ctx('session'))
     expect(res.status).toBe(200)
     expect(await res.text()).toBe('null')
-    expect(seen[0]).toContain('/api/auth/get-session')
+    expect(seen[0]).toContain('/api/auth-nh/session')
   })
 
   it('已登录返回 next-auth 形状：只带白名单用户字段与 expires', async () => {
@@ -54,8 +55,8 @@ describe('/api/auth/session 契约：未登录是 200 + null，不是故障', ()
       () =>
         new Response(
           JSON.stringify({
-            session: { expiresAt: '2030-01-01T00:00:00.000Z' },
-            user: { id: 'u1', name: '测试用户', email: 'u@example.com', passwordVersion: 3 },
+            userId: 'u1', name: '测试用户', email: 'u@example.com',
+            provider: 'credential', sid: 's', passwordVersion: 3,
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         ),
@@ -63,8 +64,8 @@ describe('/api/auth/session 契约：未登录是 200 + null，不是故障', ()
     const res = await GET(new NextRequest('http://localhost/api/auth/session'), ctx('session'))
     expect(res.status).toBe(200)
     const body = (await res.json()) as { user: Record<string, unknown>; expires: string }
-    expect(body.user).toEqual({ id: 'u1', name: '测试用户', email: 'u@example.com' })
-    expect(body.expires).toBe('2030-01-01T00:00:00.000Z')
+    expect(body.user).toEqual({ id: 'u1', name: '测试用户', email: 'u@example.com', provider: 'credential' })
+    expect(body.expires).toBeNull()
   })
 
   it('上游不可达时回 503 而不是 500（依赖不可用）', async () => {

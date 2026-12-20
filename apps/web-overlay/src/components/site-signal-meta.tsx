@@ -44,7 +44,12 @@ export function SiteSignalMeta({
   }
   const rankText = rankSignalText(signal.categoryRank)
   if (rankText) {
-    parts.push(<span key="r">{rankText}</span>)
+    // 排名徽标整段不折行（人工测试：窄卡上「第 X 位」被拆行）。
+    parts.push(
+      <span key="r" className="whitespace-nowrap">
+        {rankText}
+      </span>,
+    )
   }
   if (parts.length === 0) return null
   return <>{parts}</>

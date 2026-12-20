@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T04:03:57.738Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T04:06:40.839Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2862,7 +2862,7 @@
 | `apps/web-overlay/src/lib/resurface-visits.ts` | 99 |
 | `apps/web-overlay/src/lib/resurface.ts` | 212 |
 | `apps/web-overlay/src/lib/route-prefetch.ts` | 538 |
-| `apps/web-overlay/src/lib/safe-callback.ts` | 34 |
+| `apps/web-overlay/src/lib/safe-callback.ts` | 38 |
 | `apps/web-overlay/src/lib/safe-url.ts` | 252 |
 | `apps/web-overlay/src/lib/sanitize.ts` | 68 |
 | `apps/web-overlay/src/lib/save-annotations.ts` | 462 |
@@ -3613,7 +3613,7 @@
 | `apps/web-overlay/test/route-state-coverage.test.ts` | 390 |
 | `apps/web-overlay/test/route-titles.test.ts` | 312 |
 | `apps/web-overlay/test/rsc-boundary.test.ts` | 165 |
-| `apps/web-overlay/test/safe-callback.test.ts` | 30 |
+| `apps/web-overlay/test/safe-callback.test.ts` | 39 |
 | `apps/web-overlay/test/safe-url.test.ts` | 82 |
 | `apps/web-overlay/test/sanitize.test.ts` | 66 |
 | `apps/web-overlay/test/save-annotations.test.ts` | 476 |

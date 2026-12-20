@@ -1,10 +1,11 @@
-import { Suspense } from 'react'
+import { Suspense, cache } from 'react'
 import { VideoPlayerPageLazy } from './video-player-lazy'
 import { Metadata } from 'next/types'
 import { getProcessedData } from '@/lib/data-loader'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
+import { signIcon } from '@/lib/media-proxy'
 
 /**
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
@@ -15,7 +16,10 @@ import { loadVideoCatalog } from '@/lib/video-catalog-read'
 const SITE_PATH = 'src/navsphere/content/site.json'
 
 // 取播放器页数据：视频目录 + 站点配置并行取。
-async function getData() {
+// cache 合并同请求内 generateMetadata 与正文的两次读取（与 /videos
+// 列表页同口径）：此前各读一次，目录降级/撕裂时元数据标题与正文
+// 可不一致（标题空/通用标题，2026-12-18 P1）。
+const getData = cache(async () => {
     const [catalog, siteRaw] = await Promise.all([
         // 与 /videos 列表页同走分片目录读：整包读 videos.json（7MB+）
         // 在静态/缓存上下文里取不到会退到构建期基线，基线不含刚写入的
@@ -27,7 +31,7 @@ async function getData() {
     ])
     const videosRaw = catalog.data
     return getProcessedData(videosRaw as never, siteRaw as never)
-}
+})
 
 /**
  * 服务端按 ?id= 定位目标视频与所属分类：只下发这一条完整条目（含 videoConfig），
@@ -79,7 +83,9 @@ export async function generateMetadata({
 
     return {
         // 只写页面名：根 layout 的 title.template 会统一追加站点名
-        title: initialVideo ? initialVideo.title : notFound ? '视频找不到了' : '视频播放器',
+        // 元信息不用 icon，无需 signIcon 预签（预签在 VideoPlayerBody 下发前做）
+        // 标题 trim 后为空（数据缺标题）回退通用名，绝不下发空标题
+        title: initialVideo?.title?.trim() ? initialVideo.title.trim() : notFound ? '视频找不到了' : '视频播放器',
         description: initialVideo?.description?.trim()
             ? initialVideo.description.trim().slice(0, 160)
             : '视频播放中心',
@@ -115,7 +121,8 @@ async function VideoPlayerBody({
 }) {
     const { navigationData, siteData } = await getData()
     const requestedId = (await searchParams)?.id
-    const { initialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
+    const { initialVideo: rawInitialVideo, initialCategoryId, initialSubCategoryId, notFound } = locateInitial(navigationData, requestedId)
+    const initialVideo = rawInitialVideo ? signIcon(rawInitialVideo) : null
     const faviconUrl = siteData?.appearance?.favicon ?? ''
 
     // 单一地标：找不到与正常播放互斥分支共用同一个 main（跳过链接恒有落点）

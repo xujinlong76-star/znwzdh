@@ -7,6 +7,7 @@ import {
   hashToken,
   isCommonWeakPassword,
   SCRYPT_DEFAULTS,
+  MAX_SCRYPT_MAXMEM_BYTES,
   validatePassword,
   verifyPassword,
 } from "../src/password.ts";
@@ -140,19 +141,30 @@ describe("R53 常见弱口令拒绝列表", () => {
   });
 });
 
-describe("verifyPassword scrypt 参数上界（防存储串驱动 OOM）", () => {
+
+describe("scrypt 哈希参数资源上界", () => {
   const salt = Buffer.alloc(16, 1).toString("base64");
   const hash = Buffer.alloc(64, 2).toString("base64");
-  it("天文 N/r/p 直接拒绝，不进 scrypt", async () => {
+
+  it("verifyPassword 在进入 crypto.scrypt 前拒绝超大 N/r/p 与非法 N", async () => {
     await expect(verifyPassword("x", `scrypt$1073741824$8$2$${salt}$${hash}`)).resolves.toBe(false);
     await expect(verifyPassword("x", `scrypt$16384$1024$2$${salt}$${hash}`)).resolves.toBe(false);
     await expect(verifyPassword("x", `scrypt$16384$8$1024$${salt}$${hash}`)).resolves.toBe(false);
-  });
-  it("非 2 的幂 N 与异常盐/哈希长度拒绝", async () => {
     await expect(verifyPassword("x", `scrypt$16383$8$2$${salt}$${hash}`)).resolves.toBe(false);
+    const realP4 = await hashPassword("x", { p: 4 });
+    await expect(verifyPassword("x", realP4)).resolves.toBe(true);
+  });
+
+  it("拒绝异常盐/派生哈希长度", async () => {
     const tinySalt = Buffer.alloc(2, 1).toString("base64");
-    await expect(verifyPassword("x", `scrypt$16384$8$2$${tinySalt}$${hash}`)).resolves.toBe(false);
     const hugeHash = Buffer.alloc(4096, 2).toString("base64");
+    await expect(verifyPassword("x", `scrypt$16384$8$2$${tinySalt}$${hash}`)).resolves.toBe(false);
     await expect(verifyPassword("x", `scrypt$16384$8$2$${salt}$${hugeHash}`)).resolves.toBe(false);
+  });
+
+  it("hashPassword 不接受超出资源预算的自定义参数", async () => {
+    await expect(hashPassword("x", { N: 131072 })).rejects.toThrow(RangeError);
+    await expect(hashPassword("x", { maxmem: MAX_SCRYPT_MAXMEM_BYTES * 8 })).rejects.toThrow(RangeError);
+    await expect(hashPassword("x", { p: 4 })).resolves.toMatch(/^scrypt\$16384\$8\$4\$/);
   });
 });

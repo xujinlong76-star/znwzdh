@@ -53,6 +53,39 @@ test.describe('认证全流程', () => {
     await expect(page.getByRole('link', { name: /已有账号？返回登录/ })).toBeVisible();
   });
 
+  test('注册页：慢速加载时不接受会丢失的输入，就绪后控件可触达', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let releaseScripts!: () => void;
+    const scriptsMayLoad = new Promise<void>((resolve) => { releaseScripts = resolve; });
+    await page.route('**/_next/**', async (route) => {
+      if (route.request().resourceType() === 'script') await scriptsMayLoad;
+      await route.continue();
+    });
+    const username = page.getByLabel('用户名');
+    const email = page.getByLabel('邮箱');
+    const password = page.getByLabel('密码', { exact: true });
+    const submit = page.locator('form button[type="submit"]');
+    try {
+      await page.goto('/auth/signup', { waitUntil: 'commit' });
+      await expect(username).toBeVisible();
+      await expect(username).toBeDisabled();
+      await expect(email).toBeDisabled();
+      await expect(password).toBeDisabled();
+      await expect(submit).toBeDisabled();
+    } finally {
+      releaseScripts();
+    }
+    await expect(username).toBeEnabled();
+    await expect(submit).toBeEnabled();
+    await username.fill('navhub-e2e');
+    await email.fill('navhub-e2e@example.com');
+    await password.fill('navhub-local-test');
+    await expect(username).toHaveValue('navhub-e2e');
+    for (const control of [username, email, password, submit]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    }
+  });
+
   test('注册页：非法邮箱格式不提交（浏览器原生校验拦截）', async ({ page }) => {
     await page.goto('/auth/signup');
     await page.getByLabel('用户名').fill('e2e-user');

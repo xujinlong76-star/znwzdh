@@ -86,6 +86,15 @@ describe("分页参数钳位：负数 / NaN / 小数不得穿透", () => {
     expect(parsePagination({ limit: "2.7" }).limit).toBe(2);
     expect(parsePagination({ limit: 9999 }).limit).toBe(200);
     expect(parsePagination({ limit: 10, offset: "-3" }).offset).toBe(0);
+    // offset 上界：边界不误伤、超界钳到 100_000（与 jobs zod 上限同口径），
+    // 超大有限数不得原样进 SQL OFFSET；既有 NaN/小数语义锁住防回归。
+    expect(parsePagination({ offset: 100_000 }).offset).toBe(100_000);
+    expect(parsePagination({ offset: 100_001 }).offset).toBe(100_000);
+    expect(parsePagination({ offset: "999999999999" }).offset).toBe(100_000);
+    expect(parsePagination({ offset: 1e21 }).offset).toBe(100_000);
+    expect(parsePagination({ offset: "abc" }).offset).toBe(0);
+    expect(parsePagination({ offset: "2.7" }).offset).toBe(2);
+    expect(parsePagination({ offset: 9999 }, { maxOffset: 5000 }).offset).toBe(5000);
   });
 
   it("parseIntParam 同一套语义（供 maxNeighbors 这类单值参数复用）", () => {

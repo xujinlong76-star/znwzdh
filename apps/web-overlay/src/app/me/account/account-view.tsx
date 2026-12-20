@@ -29,6 +29,17 @@ import {
 import { Activity, AlertTriangle, CheckCircle2, CircleDashed, Edit3, KeyRound, Loader2, ShieldCheck, User, XCircle } from 'lucide-react'
 
 /**
+ * 身份标识脱敏（2026-12-18：账号页此前明文展示完整 UUID，截图/投屏即泄漏）。
+ * 只留首尾各 4 位供本人核对，中间打码；短标识整段打码。
+ */
+export function maskIdentity(identity: string | null | undefined): string {
+  if (!identity) return '—'
+  const trimmed = identity.trim()
+  if (trimmed.length <= 8) return '••••'
+  return `${trimmed.slice(0, 4)}••••${trimmed.slice(-4)}`
+}
+
+/**
  * U-261 自检 toast 结算（纯函数，便于单测三档分支）。
  *
  * 云端未核验的合成行（id 'cloud-unavailable'，status 'unknown'）只进明细
@@ -357,8 +368,8 @@ export function AccountView() {
             <dl className="mt-3 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">当前身份</dt>
-                <dd className="min-w-0 truncate font-mono text-[11px]" title={overview.identity}>
-                  {overview.identity}
+                <dd className="min-w-0 truncate font-mono text-[11px]" title="身份标识已脱敏展示">
+                  {maskIdentity(overview.identity)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">

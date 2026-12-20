@@ -61,11 +61,8 @@
 | `README.md` | 262 |
 | `REPAIR_REPORT.md` | 57 |
 | `SECURITY.md` | 33 |
-| `apps/web-overlay/src/lib/seo/site-dates.ts` | 68 |
-| `apps/web-overlay/test/site-dates.test.ts` | 71 |
 | `coverage-thresholds.json` | 1044 |
 | `docker-compose.yml` | 58 |
-| `docs/strategy/seo-site-webpage-datemodified-20261218.md` | 22 |
 | `lychee.toml` | 5 |
 | `package.json` | 119 |
 | `patch-child-process.mjs` | 11 |
@@ -2898,6 +2895,7 @@
 | `apps/web-overlay/src/lib/seo/origin.ts` | 89 |
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 15 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
+| `apps/web-overlay/src/lib/seo/site-dates.ts` | 68 |
 | `apps/web-overlay/src/lib/seo/site-description.ts` | 275 |
 | `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 254 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
@@ -3707,6 +3705,7 @@
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 482 |
+| `apps/web-overlay/test/site-dates.test.ts` | 71 |
 | `apps/web-overlay/test/site-decision-kit.test.ts` | 349 |
 | `apps/web-overlay/test/site-description.test.ts` | 259 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
@@ -4438,6 +4437,7 @@
 | `docs/strategy/seo-keyword-opportunities.md` | 66 |
 | `docs/strategy/seo-page-segment-trim-20261218.md` | 44 |
 | `docs/strategy/seo-similar-hub-canonical-20261218.md` | 30 |
+| `docs/strategy/seo-site-webpage-datemodified-20261218.md` | 22 |
 | `docs/strategy/strategy-dev-line3-exec-20261216.md` | 65 |
 | `docs/strategy/strategy-dev-round-10.md` | 32 |
 | `docs/strategy/strategy-dev-round-11.md` | 32 |

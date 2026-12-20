@@ -459,6 +459,7 @@ describe("Prometheus 指标格式", () => {
       navhub_search_semantic_skipped_total counter
       navhub_search_suggestions_degraded_total counter
       navhub_search_write_failures_total counter
+      navhub_site_stats_readable gauge
       navhub_sites gauge
       navhub_snapshot_build_seconds_total counter
       navhub_snapshot_builds_total counter

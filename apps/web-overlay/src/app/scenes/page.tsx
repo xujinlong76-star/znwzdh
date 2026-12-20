@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
+import { GlobalTopBar } from '@/components/global-top-bar'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
@@ -68,7 +69,9 @@ export default async function ScenesIndexPage() {
   const origin = configuredSiteOrigin()
 
   return (
-    <Container as="main" id="main-content">
+    <>
+      <GlobalTopBar />
+      <Container as="main" id="main-content">
       <div className="space-y-5 py-4 sm:space-y-6 sm:py-8">
         <Breadcrumbs
           jsonLd={Boolean(scenes)}
@@ -111,16 +114,37 @@ export default async function ScenesIndexPage() {
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               站内数据服务暂时不可用，场景清单没能取到。你可以先回首页，用 AI 找站说一句话找网站，或从分类里慢慢逛。
             </p>
-            <Link
-              href="/"
-              className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-            >
-              回首页找站
-            </Link>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                href="/"
+                className="inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                回首页找站
+              </Link>
+              <Link
+                href="/category"
+                className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+              >
+                按分类逛
+              </Link>
+              <Link
+                href="/similar"
+                className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+              >
+                找平替
+              </Link>
+              <Link
+                href="/sites"
+                className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+              >
+                全部网站
+              </Link>
+            </div>
           </div>
         )}
       </div>
-      <Footer />
-    </Container>
+        <Footer />
+      </Container>
+    </>
   )
 }

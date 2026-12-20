@@ -87,7 +87,7 @@ describe('首页极简结构与小窗懒加载边界', () => {
     // 仅 DIY 编辑态由导航中心懒加载挂载（见下），pluginItems 数据仍透传
     expect(src).not.toContain('<HomePluginSpotlight')
     expect(src).not.toContain('pluginSpotlight={')
-    expect(src).toContain('pluginItems={featuredRes ? featuredRes.items : null}')
+    expect(src).toContain('pluginItems={featuredItems}')
     const nav = readOverlay('src/components/navigation-content.tsx')
     expect(nav).toContain('isEditingLayout ? <PluginSpotlightContent items={pluginItems} /> : null')
     expect(nav).toContain('todayContent={<TodayZoneContent />}')

@@ -139,6 +139,12 @@ describe('格子归一化与差异判定', () => {
       maintenance: cell('可达'),
       note: cell(null),
       migration: cell(null),
+      // 战略轮次26 核验五格：未命中为空，行差异同样只比值
+      freeQuota: cell(null),
+      cnAvailability: cell(null),
+      commercialUse: cell(null),
+      chineseSupport: cell(null),
+      watermarkExport: cell(null),
     }
     const items = [
       { siteId: 'a', title: 'A', url: 'https://a.example', ...base },
@@ -489,6 +495,11 @@ describe('U-7 公开维度与空值文案', () => {
     expect(publicKeys).toEqual([
       'pricing',
       'price',
+      'freeQuota',
+      'cnAvailability',
+      'commercialUse',
+      'chineseSupport',
+      'watermarkExport',
       'rank',
       'favorites',
       'platform',

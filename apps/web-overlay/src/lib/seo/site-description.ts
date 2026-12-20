@@ -14,9 +14,18 @@ export const SITE_DESCRIPTION_MAX = 160
 export function siteMetaDescription(
   site: Pick<HubSite, 'title' | 'description' | 'tags'>,
   categoryName: string | null,
+  factFields?: MetaFactField[] | null,
 ): string {
   const raw = (site.description ?? '').trim()
-  if (raw.length >= SITE_DESCRIPTION_MIN) return raw.slice(0, SITE_DESCRIPTION_MAX)
+  // 核验事实后缀（轮次27）：预留后缀长度截断正文，保证后缀完整不被切半句；
+  // 后缀本身过长（>90）时放弃后缀，宁缺勿挤掉站点本身是干什么的。
+  const factRaw = verifiedFactMetaSuffix(factFields)
+  const factSuffix = factRaw.length > 0 && factRaw.length <= 90 ? factRaw : ''
+  if (raw.length >= SITE_DESCRIPTION_MIN) {
+    if (!factSuffix) return raw.slice(0, SITE_DESCRIPTION_MAX)
+    const body = raw.slice(0, SITE_DESCRIPTION_MAX - factSuffix.length - 1).replace(/[。？！.!?]?$/, '。')
+    return `${body}${factSuffix}`
+  }
 
   const category = categoryName?.trim() || '导航'
   const tags = (site.tags ?? [])
@@ -29,9 +38,9 @@ export function siteMetaDescription(
   // 原句已带句末标点时不重复加「。」。
   if (raw.length > 0) {
     const sep = /[。？！.!?]$/.test(raw) ? '' : '。'
-    return `${raw}${sep}${suffix}`.slice(0, SITE_DESCRIPTION_MAX)
+    return `${raw}${sep}${suffix}${factSuffix}`.slice(0, SITE_DESCRIPTION_MAX)
   }
-  return `${site.title}：${suffix}`.slice(0, SITE_DESCRIPTION_MAX)
+  return `${site.title}：${suffix}${factSuffix}`.slice(0, SITE_DESCRIPTION_MAX)
 }
 
 /**
@@ -126,6 +135,49 @@ export function homeMetaDescription(input: {
 }
 
 /**
+ * 首页 keywords 合成（2026-12-20 SEO 流量恢复）：后台配置只有 5 个词且含
+ * 「语义检索」这类用户不搜的技术自述词。按真实搜索意图补齐：品牌词 +
+ * 主词（网址导航/网址大全）+ 品类长尾（AI工具导航/免费AI工具/在线工具大全/
+ * 短剧网站/效率工具/学习网站）+ 差异化长尾（网站平替/相似网站推荐）。
+ * 每个词都有站内真实页面对应（分类/topic/similar/hot），不堆砌：
+ * 配置词优先保留、去重、上限 15 个；配置已认真写满（≥12 个）时原样用。
+ */
+export const HOME_KEYWORDS_CORE = [
+  '网址导航',
+  '网址大全',
+  'AI工具导航',
+  'AI工具大全',
+  '免费AI工具',
+  '在线工具大全',
+  '实用网站推荐',
+  '热门网站排行榜',
+  '短剧网站大全',
+  '效率办公工具',
+  '学习考试网站',
+  '网站平替推荐',
+  '相似网站推荐',
+] as const
+
+export function homeMetaKeywords(configured: string | null | undefined, brand: string): string {
+  const fromConfig = (configured ?? '')
+    .split(/[,，]/)
+    .map((k) => k.trim())
+    .filter(Boolean)
+  if (fromConfig.length >= 12) return fromConfig.slice(0, 15).join(',')
+  const merged: string[] = []
+  const push = (k: string) => {
+    const v = k.trim()
+    if (v && !merged.includes(v)) merged.push(v)
+  }
+  if (brand.trim()) push(brand.trim())
+  // 核心长尾优先于配置旧词，避免上限截断差异化词（平替/相似）
+  for (const k of HOME_KEYWORDS_CORE) push(k)
+  // 配置里的技术自述词不进搜索口径，其余保留
+  for (const k of fromConfig) if (k !== '语义检索') push(k)
+  return merged.slice(0, 15).join(',')
+}
+
+/**
  * /hot 榜单页 description 合成：条目数全部来自页面服务端实算取数
  * （/api/rank/trending 与 /api/plugins 的真实返回长度），中枢不可达时退回
  * 静态文案，不拿空榜单冒充「热榜」。
@@ -154,4 +206,70 @@ export function briefMetaDescription(input: {
   if (hotPicks <= 0) return '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
   const newPart = newSites > 0 ? `、站内新收录 ${newSites} 个站点` : ''
   return `小猫猫每日简报：全网热榜精选 ${hotPicks} 条${newPart}与在追短剧提醒，一页看完今天值得看的。`
+}
+
+/** 核验事实信封的最小结构（与 lib/site-decision SiteToolFactField 同形，结构化传入避免 seo 层反向依赖） */
+export interface MetaFactField {
+  field: string
+  status: string
+  value: unknown
+  verifiedAt: string | null
+  stale: boolean
+}
+
+const META_CN_LABELS: Record<string, string> = {
+  direct: '国内可直连',
+  needs_proxy: '需特殊网络环境',
+  blocked: '国内不可用',
+}
+
+const META_COMMERCIAL_LABELS: Record<string, string> = {
+  allowed: '可商用（须合官方条款）',
+  paid_only: '付费后可商用',
+  not_allowed: '不可商用',
+  separate_license: '需单独授权',
+}
+
+/**
+ * 详情摘要核验事实后缀（战略轮次27）：只用 verified 且未 stale 的字段，
+ * 优先级 国内可用 > 商用 > 免费额度 > 起价，最多三项，带最近核验日期。
+ * pending/unavailable/stale 一律不进摘要——摘要是搜索与 AI 摘引的第一层，
+ * 把未核验或已过期事实写进去等于用品牌背书猜测。无合格字段回空串。
+ */
+export function verifiedFactMetaSuffix(fields: MetaFactField[] | null | undefined): string {
+  if (!Array.isArray(fields)) return ''
+  const fresh = new Map<string, MetaFactField>()
+  for (const f of fields) {
+    if (f && f.status === 'verified' && !f.stale && typeof f.field === 'string') {
+      fresh.set(f.field, f)
+    }
+  }
+  const parts: string[] = []
+  const cn = fresh.get('cnAvailability')
+  if (cn && typeof cn.value === 'string' && META_CN_LABELS[cn.value]) {
+    parts.push(META_CN_LABELS[cn.value])
+  }
+  const com = fresh.get('commercialUse')
+  if (com && typeof com.value === 'string' && META_COMMERCIAL_LABELS[com.value]) {
+    parts.push(META_COMMERCIAL_LABELS[com.value])
+  }
+  const free = fresh.get('freeQuota')
+  if (free && typeof free.value === 'string' && free.value.trim()) {
+    parts.push(`免费额度：${free.value.trim().slice(0, 28)}`)
+  }
+  const price = fresh.get('startingPrice')
+  if (parts.length < 3 && price && price.value && typeof price.value === 'object') {
+    const p = price.value as { amountMinor?: unknown; currency?: unknown; period?: unknown }
+    if (typeof p.amountMinor === 'number' && typeof p.currency === 'string' && p.currency) {
+      const period = p.period === 'month' ? '/月' : p.period === 'year' ? '/年' : ''
+      parts.push(`${p.currency} ${p.amountMinor / 100}${period} 起`)
+    }
+  }
+  if (parts.length === 0) return ''
+  const dates = [...fresh.values()]
+    .map((f) => (typeof f.verifiedAt === 'string' ? f.verifiedAt.slice(0, 10) : ''))
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+  const datePart = dates.length > 0 ? `（${dates[dates.length - 1]} 核验）` : '（已核验）'
+  return `核验事实${datePart}：${parts.slice(0, 3).join('；')}。`
 }

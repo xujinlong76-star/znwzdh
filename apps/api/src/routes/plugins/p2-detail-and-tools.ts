@@ -161,7 +161,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return badRequest(reply, "单次最多支持检测 30 个 URL");
       }
 
-      const tasks = rawUrls.map(async (item) => {
+      const tasks = rawUrls.map((item) => async () => {
         const urlStr = typeof item === "string" ? item.trim() : "";
         if (!urlStr) {
           return { url: urlStr, ok: false, status: 0, error: "URL 为空" };
@@ -208,9 +208,9 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
        * 背压，总耗时上限仍在 30/5 × 3.5s 的可接受区间。
        */
       const FETCH_CONCURRENCY = 5;
-      const results: Awaited<(typeof tasks)[number]>[] = [];
+      const results: Awaited<ReturnType<(typeof tasks)[number]>>[] = [];
       for (let i = 0; i < tasks.length; i += FETCH_CONCURRENCY) {
-        results.push(...(await Promise.all(tasks.slice(i, i + FETCH_CONCURRENCY))));
+        results.push(...(await Promise.all(tasks.slice(i, i + FETCH_CONCURRENCY).map((t) => t()))));
       }
       const okCount = results.filter((r) => r.ok).length;
       return {

@@ -6,7 +6,11 @@
  * 本模块把分数写进 sites.popularity_* 三列，供 S2/S5/S6 排序键消费。
  *
  * 契约：
- *   - 匹配：site id 优先，规范化 URL（canonicalizeUrl）次之；
+ *   - 匹配：site id 优先，规范化 URL（canonicalizeUrl）次之，宽松键
+ *     （siteDedupeKey：剥 www、scheme 不敏感）兜底——2026-12-16 实测
+ *     navigation.json 49 站无分中 5 站（微博/Midjourney/PromptBase/36氪/
+ *     XMind）与条目仅 www/scheme 形态差；宽松键同键多站歧义时跳过不猜，
+ *     条目计入 unmatched；
  *   - 只更新 popularity_score / popularity_source / popularity_pin 三列，
  *     不动 title/url/category/sort 等任何其他字段；
  *   - 幂等可重放：值已一致的行不写（changed 只数真变化的行），重放 changed=0；
@@ -17,7 +21,7 @@
  *     data_version，快照缓存随之失效——不裸 SQL、不手工改版本号。
  */
 import type { Repository } from "../repository.ts";
-import { canonicalizeUrl } from "@navhub/core";
+import { canonicalizeUrl, siteDedupeKey } from "@navhub/core";
 
 export interface PopularityEntry {
   id: string;
@@ -39,6 +43,8 @@ export interface PopularityRollbackRow {
 export interface PopularityApplyResult {
   matchedById: number;
   matchedByUrl: number;
+  /** 宽松键（siteDedupeKey）兜底命中数；歧义跳过不计 */
+  matchedByLoose: number;
   /** 真正写了的行数（值已一致的行不计） */
   changed: number;
   /** 数据文件里没匹配上任何库内站的条目 id */
@@ -62,7 +68,7 @@ function normalizeEntry(e: PopularityEntry): { score: number; source: string | n
   return { score, source, pin: e.pin === true };
 }
 
-/** 批量写回站点热度分：按 id 优先、规范化 URL 次之匹配；只写变化行；返回改动结果。 */
+/** 批量写回站点热度分：按 id、规范化 URL、宽松键三级匹配；只写变化行；返回改动结果。 */
 export async function applyPopularityScores(
   repo: Repository,
   entries: PopularityEntry[],
@@ -72,6 +78,7 @@ export async function applyPopularityScores(
   )) as Array<Record<string, unknown>>;
   const byId = new Map<string, CurrentRow>();
   const byCanonicalUrl = new Map<string, CurrentRow>();
+  const byLooseKey = new Map<string, CurrentRow[]>();
   for (const r of rows) {
     const cur: CurrentRow = {
       id: String(r.id),
@@ -83,11 +90,18 @@ export async function applyPopularityScores(
     byId.set(cur.id, cur);
     const key = canonicalizeUrl(cur.url);
     if (key && !byCanonicalUrl.has(key)) byCanonicalUrl.set(key, cur);
+    const loose = siteDedupeKey(cur.url);
+    if (loose) {
+      const group = byLooseKey.get(loose) ?? [];
+      group.push(cur);
+      byLooseKey.set(loose, group);
+    }
   }
 
   const result: PopularityApplyResult = {
     matchedById: 0,
     matchedByUrl: 0,
+    matchedByLoose: 0,
     changed: 0,
     unmatchedEntryIds: [],
     rollback: [],
@@ -96,7 +110,7 @@ export async function applyPopularityScores(
   const claimed = new Set<string>();
   for (const entry of entries) {
     let cur = byId.get(entry.id);
-    let via: "id" | "url" = "id";
+    let via: "id" | "url" | "loose" = "id";
     if (!cur || claimed.has(cur.id)) {
       const key = canonicalizeUrl(entry.url ?? "");
       const byUrl = key ? byCanonicalUrl.get(key) : undefined;
@@ -104,7 +118,16 @@ export async function applyPopularityScores(
         cur = byUrl;
         via = "url";
       } else {
-        cur = undefined;
+        // 宽松键兜底：剥 www、scheme 不敏感；未认领候选恰为 1 才命中，
+        // 同键多站歧义跳过不猜（条目计入 unmatched 报告）。
+        const loose = siteDedupeKey(entry.url ?? "");
+        const candidates = (loose ? byLooseKey.get(loose) ?? [] : []).filter((c) => !claimed.has(c.id));
+        if (candidates.length === 1) {
+          cur = candidates[0];
+          via = "loose";
+        } else {
+          cur = undefined;
+        }
       }
     }
     if (!cur) {
@@ -113,7 +136,8 @@ export async function applyPopularityScores(
     }
     claimed.add(cur.id);
     if (via === "id") result.matchedById++;
-    else result.matchedByUrl++;
+    else if (via === "url") result.matchedByUrl++;
+    else result.matchedByLoose++;
     const next = normalizeEntry(entry);
     if (cur.score !== next.score || cur.source !== next.source || cur.pin !== next.pin) {
       updates.push({ cur, next });

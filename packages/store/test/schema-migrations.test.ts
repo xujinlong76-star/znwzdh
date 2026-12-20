@@ -8,6 +8,7 @@ import {
   runVersionedMigrations,
   BUILTIN_MIGRATIONS,
   computeMigrationChecksum,
+  verifyMigrationLedger,
   rollbackMigration,
   MIGRATION_ROLLBACKS,
   type RegisteredMigration,
@@ -277,6 +278,47 @@ describe("版本化数据库迁移台账（DB-01）", () => {
     } finally {
       await fresh.close();
     }
+  });
+
+  it("未知的 16 位 hex 不因格式正确而获得历史豁免", async () => {
+    const fresh = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    try {
+      const mig = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
+      const forged = "deadbeefcafebabe";
+      fresh.sqlite!.prepare("UPDATE _schema_migrations SET checksum = ? WHERE version = ?").run(forged, mig.version);
+      await expect(runVersionedMigrations(fresh, { migrations: [mig] })).rejects.toThrow(/checksum 不一致/);
+      const unchanged = (await getMigrationLedger(fresh)).find((r) => r.version === mig.version);
+      expect(unchanged?.checksum).toBe(forged);
+    } finally {
+      await fresh.close();
+    }
+  });
+
+  it("PostgreSQL 台账同样拒绝仅格式匹配的伪造 16 位 hex", async () => {
+    const migration = BUILTIN_MIGRATIONS.find((m) => m.version === "20261202_category_tree_restructure")!;
+    const forged = "deadbeefcafebabe";
+    const fakePgDb = {
+      dialect: "pg",
+      pg: {
+        query: async (sql: string) => {
+          if (sql.startsWith("SELECT version, name, applied_at, checksum")) {
+            return {
+              rows: [{
+                version: migration.version,
+                name: migration.name,
+                applied_at: 0,
+                checksum: forged,
+              }],
+            };
+          }
+          return { rows: [] };
+        },
+      },
+    } as unknown as Db;
+    const mismatches = await verifyMigrationLedger(fakePgDb, [migration]);
+    expect(mismatches).toEqual([
+      expect.objectContaining({ version: migration.version, stored: forged }),
+    ]);
   });
 
   it("DS-06：回滚登记只开放已证明安全的版本，未登记的拒绝", async () => {

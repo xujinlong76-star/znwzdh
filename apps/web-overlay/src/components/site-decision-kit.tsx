@@ -16,7 +16,11 @@ import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
+import { useIsFavorite } from '@/hooks/useFavorites'
+import { useState } from 'react'
 import {
+  ALT_ATTRIBUTION_KEY,
+  buildAlternativeDirectAnswer,
   buildDecisionFaq,
   buildSuitabilityLine,
   platformLabelsOf,
@@ -25,10 +29,19 @@ import {
   rankDisplay,
   toolFactRows,
   trendDisplay,
+  type AlternativeCandidate,
   type SiteDecision,
 } from '@/lib/site-decision'
 import type { HubSite } from '@/lib/navhub-api/types'
 import { buildFactReportDetail } from '@/lib/site-report'
+import { writeSessionJson } from '@/lib/browser-storage'
+
+/** 平替内链点击写跨页归因（轮次20）：目标页主出站消费一次；无 siteId 不写 */
+function rememberAltAttribution(siteId: string | null | undefined, source: 'detail_alt_answer' | 'detail_alt_list') {
+  if (!siteId) return
+  // 存储不可用时 writeSessionJson 返回 false，放弃归因不阻断导航
+  writeSessionJson(ALT_ATTRIBUTION_KEY, { targetSiteId: siteId, source, at: Date.now() })
+}
 
 function KitCell({
   icon,
@@ -80,11 +93,18 @@ export function SiteDecisionKit({
   decision: SiteDecision | null
   categoryTitle: string | null
   /** 真实替代关系（relations 的 alternative），无则空数组 */
-  alternatives: Array<{ title: string; href: string | null }>
+  alternatives: AlternativeCandidate[]
   /** 核验事实纠错入口：传入预填详情，由详情页打开既有纠错弹窗；不传则不渲染 */
   onReportFact?: (detail: string) => void
 }) {
   const cspNonce = useCspNonce()
+  // 收藏后站内收藏数即时刷新：服务端 favoritesCount 是 SSR 快照，
+  // 本地收藏态变化时按相对首帧的增减乐观修正（不编造绝对数）。
+  const isFavorite = useIsFavorite(site.id)
+  const [initialFavorite] = useState(isFavorite)
+  const displayFavoritesCount = decision
+    ? Math.max(0, decision.favoritesCount + (isFavorite === initialFavorite ? 0 : isFavorite ? 1 : -1))
+    : 0
   const pricing = pricingDisplay(decision?.pricing ?? null)
   const rank = rankDisplay(decision?.categoryRank ?? null)
   // 健康格与趋势/FAQ 必须同一份最新数据：decision.health 是最新巡检，
@@ -109,6 +129,11 @@ export function SiteDecisionKit({
   const factRows = toolFactRows(decision?.toolFacts)
   const popularity = popularityDisplay(decision?.popularity)
   const shot = screenshotSrc(decision?.screenshotKey ?? site.screenshotKey ?? null)
+  const directAnswer = buildAlternativeDirectAnswer({
+    title: site.title,
+    ownFacts: decision?.toolFacts,
+    alternatives,
+  })
   const faq = decision
     ? buildDecisionFaq(decision, {
         title: site.title,
@@ -166,15 +191,15 @@ export function SiteDecisionKit({
           label="收藏"
           value={
             decision
-              ? decision.favoritesCount > 0
-                ? `${decision.favoritesCount} 人收藏`
+              ? displayFavoritesCount > 0
+                ? `${displayFavoritesCount} 人收藏`
                 : '暂无用户收藏'
               : '暂时取不到'
           }
           sub={
             decision && decision.visitCount > 0 ? `站内访问 ${decision.visitCount} 次` : null
           }
-          muted={!decision || decision.favoritesCount === 0}
+          muted={!decision || displayFavoritesCount === 0}
         />
       </div>
 
@@ -183,6 +208,44 @@ export function SiteDecisionKit({
           <span className="text-[11px] text-muted-foreground">全网知名度</span>
           <span className="text-sm font-medium text-foreground">{popularity.value}</span>
           <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+        </div>
+      )}
+
+      {directAnswer && (
+        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+          <h2 className="text-sm font-semibold text-foreground">
+            {site.title} 的首选平替：
+            {directAnswer.topHref ? (
+              <a href={safeHref(directAnswer.topHref)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(directAnswer.topSiteId, 'detail_alt_answer')}>
+                {directAnswer.topTitle}
+              </a>
+            ) : (
+              directAnswer.topTitle
+            )}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-foreground">
+            {directAnswer.reasons.join('；')}。{directAnswer.notFor}。
+          </p>
+          {directAnswer.runnersUp.length > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              次选：
+              {directAnswer.runnersUp.map((r, i) => (
+                <span key={r.title}>
+                  {i > 0 ? '、' : ''}
+                  {r.href ? (
+                    <a href={safeHref(r.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(r.siteId, 'detail_alt_answer')}>{r.title}</a>
+                  ) : (
+                    r.title
+                  )}
+                </span>
+              ))}
+            </p>
+          )}
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            {directAnswer.basis}
+            {directAnswer.verifiedAt ? `核验于 ${directAnswer.verifiedAt}，据官网。` : ''}
+            <a href="/about#trust" className="text-primary hover:underline">排序与付费隔离规则</a>
+          </p>
         </div>
       )}
 
@@ -200,7 +263,7 @@ export function SiteDecisionKit({
                 <span key={a.title}>
                   {i > 0 ? '、' : ''}
                   {a.href ? (
-                    <a href={safeHref(a.href)} className="text-primary hover:underline">
+                    <a href={safeHref(a.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(a.siteId, 'detail_alt_list')}>
                       {a.title}
                     </a>
                   ) : (
@@ -222,7 +285,7 @@ export function SiteDecisionKit({
               loading="lazy"
             />
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
+            <div role="img" aria-label={`${site.title} 暂无截图`} className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
               <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
                 <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
               </span>

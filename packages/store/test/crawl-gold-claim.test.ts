@@ -6,6 +6,7 @@ import {
   createCrawlModerationGoldCase,
   annotateCrawlModerationGoldCase,
   getCrawlModerationGoldCase,
+  adjudicateCrawlModerationGoldCase,
 } from "../src/repository/crawl-ai-moderation.ts";
 
 /**
@@ -70,6 +71,35 @@ describe("金标 claim 领取", () => {
     expect(status).toBe("gold_ready");
     expect((await getCrawlModerationGoldCase(repo, "case-1"))!.status).toBe("gold_ready");
     expect((await claimCrawlModerationGoldCase(repo, { id: "as-3", caseId: "case-1", annotatorId: "carol", now: NOW })).kind).toBe("closed");
+  });
+
+
+  it("领取与严格审计必须原子提交：审计失败不留下 assignment", async () => {
+    const internals = repo as unknown as { run: (sql: string, params: unknown[]) => Promise<void> };
+    const originalRun = internals.run.bind(repo);
+    internals.run = async (sql: string, params: unknown[]) => {
+      if (sql.includes("audit_logs")) throw new Error("gold audit unavailable");
+      return originalRun(sql, params);
+    };
+    await expect(claimCrawlModerationGoldCase(repo, {
+      id: "as-audit", caseId: "case-1", annotatorId: "alice", now: NOW,
+      audit: { actor: "alice", actorKind: "session" },
+    })).rejects.toThrow("gold audit unavailable");
+    const assignments = await repo.raw("SELECT id FROM crawl_moderation_gold_assignments WHERE case_id=?", ["case-1"]);
+    expect(assignments).toHaveLength(0);
+    internals.run = originalRun;
+  });
+
+  it("并发仲裁采用 CAS：同一待仲裁样本只能有一个裁决成功", async () => {
+    await repo.run("UPDATE crawl_moderation_gold_cases SET status='needs_adjudication' WHERE id='case-1'");
+    const results = await Promise.all([
+      adjudicateCrawlModerationGoldCase(repo, { caseId: "case-1", adjudicatorId: "judge-a", label: "approve", risk: false, reason: "复核两份独立标注证据后作出裁决" }),
+      adjudicateCrawlModerationGoldCase(repo, { caseId: "case-1", adjudicatorId: "judge-b", label: "reject", risk: true, reason: "复核两份独立标注证据后作出裁决" }),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const row = await getCrawlModerationGoldCase(repo, "case-1");
+    expect(row?.status).toBe("gold_ready");
+    expect(["judge-a", "judge-b"]).toContain(row?.adjudicator_id);
   });
 
   it("标注占用的 slot 不被回收：alice 标完后 carol 只能领 slot 2", async () => {

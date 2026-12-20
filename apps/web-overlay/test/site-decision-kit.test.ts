@@ -10,6 +10,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  buildAlternativeDirectAnswer,
+  parseAltAttribution,
+  resolveAltAttribution,
   buildDecisionFaq,
   buildSuitabilityLine,
   computeCategoryRanks,
@@ -286,5 +289,61 @@ describe('popularityDisplay 全网知名度文案（战略轮次14）', () => {
     expect(none!.sub).toContain('数据已过期')
     expect(popularityDisplay(null)).toBeNull()
     expect(popularityDisplay(undefined)).toBeNull()
+  })
+})
+
+describe('buildAlternativeDirectAnswer 平替直答双核验硬门（战略轮次19）', () => {
+  const mk = (fields: Array<Record<string, unknown>>): SiteToolFacts => ({
+    level: 'basic',
+    fields: fields.map((f) => ({
+      field: 'freeQuota', status: 'verified', value: '每日免费积分',
+      verifiedAt: '2026-12-17', sourceUrl: 'https://example.com', note: null, stale: false, ...f,
+    })) as SiteToolFacts['fields'],
+  })
+  const own = mk([{ field: 'cnAvailability', value: 'direct' }])
+  const altFacts = mk([
+    {},
+    { field: 'cnAvailability', value: 'direct' },
+    { field: 'commercialUse', value: 'paid_only' },
+  ])
+  it('双边核验合格才给首选+次选，理由只拼已核验字段', () => {
+    const ans = buildAlternativeDirectAnswer({
+      title: '原工具', ownFacts: own,
+      alternatives: [
+        { title: '平替甲', href: '/site/a', toolFacts: altFacts },
+        { title: '平替乙', href: '/site/b', toolFacts: altFacts },
+      ],
+    })
+    expect(ans!.topTitle).toBe('平替甲')
+    expect(ans!.reasons.join()).toContain('国内可直连')
+    expect(ans!.notFor).toContain('只用免费档且需要商用')
+    expect(ans!.runnersUp).toEqual([{ title: '平替乙', href: '/site/b', siteId: null }])
+    expect(ans!.basis).toContain('与付费/联盟无关')
+  })
+  it('本站未核验或平替字段不齐/过期一律回 null，不下首选结论', () => {
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: null,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: altFacts }] })).toBeNull()
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: own,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: mk([{ field: 'cnAvailability', value: 'direct' }]) }] })).toBeNull()
+    const stale = mk([{}, { field: 'cnAvailability', value: 'direct', stale: true },
+      { field: 'commercialUse', value: 'allowed' }])
+    expect(buildAlternativeDirectAnswer({ title: '原工具', ownFacts: own,
+      alternatives: [{ title: '平替甲', href: null, toolFacts: stale }] })).toBeNull()
+  })
+})
+
+describe('平替跨页归因（战略轮次20）', () => {
+  const attr = { targetSiteId: 'alt-1', source: 'detail_alt_answer' as const, at: 1_000_000 }
+  it('目标匹配且未过期才归因', () => {
+    expect(resolveAltAttribution(attr, 'alt-1', 1_000_000 + 60_000)).toBe('detail_alt_answer')
+    expect(resolveAltAttribution(attr, 'other', 1_000_000 + 60_000)).toBeNull()
+    expect(resolveAltAttribution(attr, 'alt-1', 1_000_000 + 31 * 60_000)).toBeNull()
+    expect(resolveAltAttribution(null, 'alt-1', 1_000_000)).toBeNull()
+  })
+  it('脏数据 parse 回 null', () => {
+    expect(parseAltAttribution(null)).toBeNull()
+    expect(parseAltAttribution('not-json')).toBeNull()
+    expect(parseAltAttribution(JSON.stringify({ targetSiteId: 'x', source: 'evil', at: 1 }))).toBeNull()
+    expect(parseAltAttribution(JSON.stringify(attr))).toEqual(attr)
   })
 })

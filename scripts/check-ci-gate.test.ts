@@ -448,18 +448,6 @@ describe("CI workflow cancellation safety", () => {
   });
 });
 
-
-describe("CI workflow cancellation safety", () => {
-  it("keeps in-progress runs alive so the required always() aggregate can report failures", () => {
-    const source = readFileSync(REAL_CI, "utf8");
-    expect(source).toContain("cancel-in-progress: false");
-    const weakened = source.replace("cancel-in-progress: false", "cancel-in-progress: true");
-    const res = runGate(writeFixture("ci-cancel-in-progress.yml", weakened), GATE_TEST);
-    expect(res.status).not.toBe(0);
-    expect(res.out).toContain("cancel-in-progress: false");
-  });
-});
-
 /**
  * 第 8 项（2026-12-16）：verify-gates 登记的每道门禁必须自带 if: always()。
  * 2026-12-16 CI 健康核查发现 file-line-ratchet / boundaries / generated-consistency

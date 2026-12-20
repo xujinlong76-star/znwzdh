@@ -16,15 +16,27 @@ describe("关于/隐私/条款三页", () => {
     expect(html).toContain("关于山羊胡");
     expect(html).toContain('href="/category"');
     expect(html).toContain('href="/me/feedback"');
+    // P0 承接枢纽内链（2026-12-19 战略轮次65）：场景/平替两枢纽须从关于页主要入口可达，
+    // 锚文本描述目标页（Google 内链规范：可抓取 <a href> + 描述性锚文本）。
+    expect(html).toContain('href="/scenes"');
+    expect(html).toContain("按场景找工具");
+    expect(html).toContain('href="/similar"');
+    expect(html).toContain("找相似站与平替");
   });
 
   it("关于页：收录与排序原则（官方入口/付费隔离/核验时间）", () => {
     const html = renderToString(createElement(AboutPage));
-    expect(html).toContain("收录与排序原则");
+    expect(html).toContain("收录、排序与付费隔离规则");
+    expect(html).toContain('id="trust"');
+    expect(html).toContain("不买评分与平替首选");
+    expect(html).toContain("逐项回官方页面核对");
     expect(html).toContain("只指向官方入口");
-    expect(html).toContain("付费不决定自然排序");
+    expect(html).toContain("付费不买自然排序位置");
     expect(html).toContain("不与自然条目混排");
     expect(html).toContain("待核验");
+    expect(html).toContain("核验覆盖（截至 2026-12-17）");
+    expect(html).toContain("已逐项回官网核验 27 个工具");
+    expect(html).toContain("不展示中位价等类目统计");
   });
 
   it("隐私页：账号/收藏加密/本机数据/遥测口径", () => {

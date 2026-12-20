@@ -226,11 +226,11 @@ describe('resolveFavorites', () => {
   })
 })
 
-describe('真实 navigation.json 端到端（本基底 1635 站）', () => {
+describe('真实 navigation.json 端到端（本基底 1636 站）', () => {
   it('旧 Remove.bg 收藏按真实数据解析到 Pixlr', () => {
     const nav = overlayJson('src/navsphere/content/navigation.json')
     const entries = flattenNavigationItems(nav)
-    expect(entries.length).toBe(1635)
+    expect(entries.length).toBe(1636)
     const index = buildLiveIndex(entries)
     const resolved = resolveFavorite(OLD_REMOVE_BG(), index)
     expect(resolved).toMatchObject({

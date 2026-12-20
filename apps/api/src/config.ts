@@ -12,6 +12,7 @@
 
 import { randomBytes } from "node:crypto";
 import type { McpHostConfig } from "@navhub/core";
+import { normalizeOriginAllowlist, parseOriginAllowlist } from "./cors-origins.ts";
 
 export type NavHubMode = "lite" | "standard";
 
@@ -672,6 +673,17 @@ export function assertSecurityConstraints(
     }
   }
 
+  // 私网出站开关生产守卫（2026-12-16 安全审计）：NAVHUB_ALLOW_PRIVATE_NETWORKS
+  // / NAVHUB_SCREENSHOT_ALLOW_PRIVATE 在公网部署下等于匿名内网 SSRF
+  // （prefill/archive/check-urls 等公开路由传播该开关）。NAS 内网场景
+  // publicUrl 为回环时放行；公网 publicUrl 一律拒绝启动，防误带上公网。
+  if (isProd && !isLocalPublic && (config.fetch?.allowPrivateNetworks || config.screenshotAllowPrivate)) {
+    throw new Error(
+      "生产环境公网部署禁止开启私网出站：请关闭 NAVHUB_ALLOW_PRIVATE_NETWORKS 与 NAVHUB_SCREENSHOT_ALLOW_PRIVATE；" +
+        "确为内网部署请把 NAVHUB_PUBLIC_URL 设为回环地址。",
+    );
+  }
+
   // 4. CORS 显式通配仍需告警。
   //
   // 默认值已收紧为本地前端（http://localhost:3000 / http://127.0.0.1:3000）：
@@ -841,13 +853,11 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
       userAgent: env("NAVHUB_USER_AGENT", "NavHubBot/0.1"),
     },
 
-    corsOrigins: env(
-      "NAVHUB_CORS_ORIGINS",
-      "http://localhost:3000,http://127.0.0.1:3000"
-    )
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
+    // 唯一解析口径见 cors-origins.ts（与 MCP NAVHUB_MCP_ALLOWED_ORIGINS、
+    // better-auth 受信源共用）；未配/空串回退本地前端两源，默认值不变。
+    corsOrigins: parseOriginAllowlist(
+      env("NAVHUB_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"),
+    ),
 
     trustProxy: trustProxyMode(),
 
@@ -902,6 +912,8 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
   const finalConfig: AppConfig = {
     ...base,
     ...overrides,
+    // overrides 注入同样过唯一解析口径，不留第二条原样保留的入口。
+    corsOrigins: normalizeOriginAllowlist(overrides.corsOrigins ?? base.corsOrigins),
     embedding: { ...base.embedding, ...(overrides.embedding ?? {}) },
     llm: { ...base.llm, ...(overrides.llm ?? {}) },
     fetch: { ...base.fetch, ...(overrides.fetch ?? {}) },

@@ -24,6 +24,11 @@ import { getBrowserStorage, readRaw, removeRaw, writeRaw, writeRawOrThrow } from
 export const COMPARE_DIMENSIONS = [
   { key: 'pricing', label: '计费方式' },
   { key: 'price', label: '价格（数值）' },
+  { key: 'freeQuota', label: '免费额度（核验）' },
+  { key: 'cnAvailability', label: '国内可用（核验）' },
+  { key: 'commercialUse', label: '商用授权（核验）' },
+  { key: 'chineseSupport', label: '中文支持（核验）' },
+  { key: 'watermarkExport', label: '水印/导出（核验）' },
   { key: 'rank', label: '分类内名次' },
   { key: 'favorites', label: '收藏量' },
   { key: 'platform', label: '支持平台' },
@@ -96,6 +101,11 @@ export interface ComparisonItem {
   maintenance: ComparisonCell
   note: ComparisonCell
   migration: ComparisonCell
+  freeQuota: ComparisonCell
+  cnAvailability: ComparisonCell
+  commercialUse: ComparisonCell
+  chineseSupport: ComparisonCell
+  watermarkExport: ComparisonCell
 }
 
 // 字符串是否为已定义的对照维度 key
@@ -255,6 +265,11 @@ export function normalizeComparisonItem(raw: unknown): ComparisonItem | null {
     maintenance: cell('maintenance'),
     note: cell('note'),
     migration: cell('migration'),
+    freeQuota: cell('freeQuota'),
+    cnAvailability: cell('cnAvailability'),
+    commercialUse: cell('commercialUse'),
+    chineseSupport: cell('chineseSupport'),
+    watermarkExport: cell('watermarkExport'),
   }
 }
 

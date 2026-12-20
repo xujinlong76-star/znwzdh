@@ -1,10 +1,23 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { pageShareMetadata } from '@/lib/seo/metadata'
+import { GlobalTopBar } from '@/components/global-top-bar'
 
-export const metadata: Metadata = {
-  title: '关于',
-  description: '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集，帮你更快找到好网站。',
+// 关于页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '关于'
+  const description = '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集；收录与排序原则、付费隔离与核验方法公开可查。'
+  return {
+    title,
+    description,
+    alternates: { canonical: '/about' },
+    ...(await pageShareMetadata({
+      url: '/about',
+      title,
+      description,
+    })),
+  }
 }
 
 /**
@@ -14,6 +27,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <>
+      <GlobalTopBar />
       <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <h1 className="text-2xl font-extrabold tracking-tight">关于山羊胡</h1>
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-muted-foreground">
@@ -24,6 +38,8 @@ export default function AboutPage() {
           <p>主要入口：</p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li><Link href="/category" className="text-primary hover:underline">分类目录</Link>：按主题浏览收录站点</li>
+            <li><Link href="/scenes" className="text-primary hover:underline">按场景找工具</Link>：按任务场景选 AI 工具与工作流</li>
+            <li><Link href="/similar" className="text-primary hover:underline">找相似站与平替</Link>：为常用工具找可替代的同类站点</li>
             <li><Link href="/hot" className="text-primary hover:underline">热榜</Link>与<Link href="/brief" className="text-primary hover:underline">今日简报</Link>：看看大家最近在用什么</li>
             <li><Link href="/collections" className="text-primary hover:underline">精选合集</Link>：人工策划的主题专题</li>
             <li><Link href="/drama" className="text-primary hover:underline">短剧专区</Link>：短剧平台入口与追剧清单</li>
@@ -35,22 +51,37 @@ export default function AboutPage() {
             发现信息有误或有任何建议，欢迎通过
             <Link href="/me/feedback" className="text-primary hover:underline">站内反馈</Link>告诉我们。
           </p>
-          <h2 className="pt-2 text-base font-bold text-foreground">收录与排序原则</h2>
+          <h2 id="trust" className="scroll-mt-20 pt-2 text-base font-bold text-foreground">收录、排序与付费隔离规则</h2>
+          <p>
+            这一节是本站可被核查的承诺：只写已经做到、且你能在页面上验证的规则。
+            规则变更会在此更新并注明日期（本版 2026-12-17）。
+          </p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
               只指向官方入口：收录以产品或服务的官方地址为准绳，不收录镜像站、共享账号与账号分享类站点；
               发现非官方入口请通过站内反馈告诉我们，核实后会修正或下线。
             </li>
             <li>
-              付费不决定自然排序：分类、搜索与榜单的自然结果按相关性与使用数据排列，不出售自然排名；
-              如出现推广内容，会明确标注并与自然结果分开呈现，不与自然条目混排。
+              排序因素只有类别、没有买卖：分类、搜索与榜单的自然结果按相关性与使用数据排列，
+              具体权重不公开（防刷量），但付费永远不在因素之列。
             </li>
             <li>
-              核验信息带时间：价格、免费额度、地区可用性与商用条件等决策信息标注核验时间与来源，
-              未核验的明示「待核验」，不以抓取或更新时间冒充核验时间；信息可能变化，最终以官方页面为准。
+              付费隔离三句：付费不买自然排序位置，不买评分与平替首选，不买核验结论；
+              如出现推广内容，会显著标注「广告」并与自然结果分开呈现，不与自然条目混排。
             </li>
             <li>
-              纠错闭环：投稿与反馈经核实后修正条目并更新核验时间；无法核实的信息不写入目录冒充事实。
+              核验方法：价格、免费额度、地区可用性与商用条件等决策信息逐项回官方页面核对，
+              标注核验日期与来源；未核验的明示「待核验」，不以抓取或更新时间冒充核验时间，
+              过期信息降级呈现。信息可能变化，最终以官方页面为准。
+            </li>
+            <li>
+              核验覆盖（截至 2026-12-17）：已逐项回官网核验 27 个工具的价格、免费额度与商用条件，
+              以短视频创作相关工具优先；覆盖不足的类目不展示中位价等类目统计，避免小样本误导，
+              未覆盖工具的决策信息一律明示「待核验」。
+            </li>
+            <li>
+              纠错闭环：详情页核验信息可逐行纠错，也可走站内反馈；经核实后修正条目并更新核验时间，
+              无法核实的信息不写入目录冒充事实。
             </li>
           </ul>
           <p>

@@ -25,6 +25,25 @@ import type { AppContext } from "../context.ts";
  */
 const SEARCH_VARY = ["x-navhub-anon-id", "x-navhub-user-id", "authorization", "cookie"];
 
+/**
+ * 搜索命中站点对象的公开形态：剥掉巡检内部字段 `health.error` /
+ * `health.redirectTo`。
+ *
+ * 与 web 侧 data-loader.ts 的公开载荷白名单同口径（2026-12-12 深测登记）：
+ * error 是 BOT_BLOCKED 等判定长文、redirectTo 是巡检跟随到的最终地址，
+ * 都是巡检内部事实；搜索 UI 消费方只读 ok/httpStatus/latencyMs/
+ * lastCheckedAt（及 site-health 的 consecutiveFailures），无人读这两串。
+ * 此前命中站点原样透传，等于把内部诊断串下发给每个访客，还白占载荷。
+ * 只剥这两键、其余字段原样保留，避免误伤展示层对站点对象的其它消费；
+ * 详情/对比等其它端点的站点形态不在本函数范围内，不受影响。
+ */
+function publicSearchSite<T extends { health?: object }>(site: T | null): T | null {
+  const health = site?.health as Record<string, unknown> | undefined;
+  if (!site || !health || (!("error" in health) && !("redirectTo" in health))) return site;
+  const { error: _error, redirectTo: _redirectTo, ...publicHealth } = health;
+  return { ...site, health: publicHealth };
+}
+
 // 注册搜索路由：GET /api/search（公开，限流 + 缓存）
 export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -247,7 +266,7 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const siteMap = await ctx.repo.getSitesByIds(siteIds);
     const hits = result.hits.map((h) => ({
       ...h,
-      site: siteMap.get(h.siteId) ?? null,
+      site: publicSearchSite(siteMap.get(h.siteId) ?? null),
     }));
 
     const q = input.q.trim();
@@ -270,7 +289,10 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // （如 q=e）对 target_url 做 LIKE '%e%' 会全表命中、返回无关 alternative，
       // 比无结果更伤信任，故仍返回空。长度 ≥2 行为不变。
       if (q.length >= 2 || (q.length === 1 && /[\u4e00-\u9fff]/.test(q))) {
-        relationHits = await ctx.repo.findRelationsByQuery(q, 3).catch(() => []);
+        relationHits = (await ctx.repo.findRelationsByQuery(q, 3).catch(() => [])).map((rel) => ({
+          ...rel,
+          sourceSite: publicSearchSite(rel.sourceSite ?? null),
+        }));
       }
       // 聚合前序高频命中的标签，为用户提供跨主题快速筛选与相关标签探索
       if (hits.length > 0) {
@@ -340,10 +362,13 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
         await ctx.repo.recordSearch(identity, q, result.hits.length + (result.hasMore ? 1 : 0)).catch(() => recordSearchWriteFailure("history"));
       }
     }
+    // 只下发 hits 一份命中数组。此前另带逐字节相同的 items 兼容别名，
+    // 响应约半数体积是重复数据（limit=100 时序列化/传输白付一遍）；
+    // 2026-12-18 实查 web-overlay/extension/MCP 全部读 hits、无真实
+    // 消费者读 items（守卫：test/search-payload-slim.test.ts）。
     return {
       ...result,
       hits,
-      items: hits,
       ...(result.hits.length === 0 && q && isFirstPage ? { suggestions, popular } : {}),
       ...(suggestionsDegraded ? { suggestionsDegraded: true } : {}),
       ...(relationHits.length > 0 ? { relationHits } : {}),

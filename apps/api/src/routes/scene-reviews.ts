@@ -41,9 +41,20 @@ export const sceneReviewRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async 
         return { error: "INVALID_REQUEST", message: "decision 只能是 approved / rejected" };
       }
       const { id } = req.params as { id: string };
-      const row = await reviewSubmission(ctx.repo, id, parsed.data.decision);
-      if (!row) return notFound(reply, `投稿不存在：${id}`);
-      return { ok: true, submission: row };
+      const result = await reviewSubmission(ctx.repo, id, parsed.data.decision, {
+        actor: req.auth.actor,
+        actorKind: req.auth.kind,
+        ip: req.ip,
+      });
+      if (result.status === "not_found") return notFound(reply, `投稿不存在：${id}`);
+      if (result.status === "conflict") {
+        reply.code(409);
+        return {
+          error: "REVIEW_STATE_CONFLICT",
+          message: `投稿当前状态为 ${result.submission.status}，仅 pending 投稿可复核`,
+        };
+      }
+      return { ok: true, submission: result.submission };
     },
   );
 };

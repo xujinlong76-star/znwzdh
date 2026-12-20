@@ -160,35 +160,48 @@ describe("health_check 的停手边界", () => {
     await drainClaimable();
     await ctx.repo.createCategory({ id: "hc-cat", title: "巡检类目" });
 
-    // 不可达地址：抓取必失败但很快返回，靠站点数量而不是单次耗时铺开时间窗
+    // 以注入 DNS 把站点稳定解析到受保护地址；首批查询由 gate 暂停，
+    // 确保 abort 发生在真实巡检窗口内，而不是任务刚变 running 的竞态点。
     for (let i = 0; i < 40; i++) {
       await ctx.repo.createSite({
-        url: "http://127.0.0.1:9/abort-" + i,
+        url: "http://abort-" + i + ".example.test/",
         title: "顺延站点 " + i,
         categoryId: "hc-cat",
       });
     }
 
     const jobId = await ctx.repo.enqueueJob("health_check", { limit: 40 });
+    let releaseDns!: () => void;
+    const dnsGate = new Promise<void>((resolve) => { releaseDns = resolve; });
+    let notifyFirstSiteLookup!: () => void;
+    const firstSiteLookup = new Promise<void>((resolve) => { notifyFirstSiteLookup = resolve; });
+    let notified = false;
+    const dnsResolver = {
+      async lookup(host: string): Promise<Array<{ address: string }>> {
+        if (host === "example.com") return [{ address: "8.8.8.8" }];
+        if (!notified) {
+          notified = true;
+          notifyFirstSiteLookup();
+        }
+        await dnsGate;
+        return [{ address: "127.0.0.1" }];
+      },
+    };
 
-    // 预算给足：deadlineAt 远在未来，不可能成为停手原因
-    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 600_000 } });
+    // 预算给足：deadlineAt 远在未来，不可能成为停手原因。
+    // 自定义解析器的 canary 返回公网地址；实际站点解析到私网后由 SSRF guard 拒绝，
+    // 不发起任何外网请求。
+    const runner = new JobRunner(ctx, {
+      budgetOverrides: { health_check: 600_000 },
+      healthCheckDnsResolver: dnsResolver,
+    });
     const running = runner.tick();
 
-    // 与 reindex 不同，这里可以用 setTimeout 轮询：guardedFetch 走真实网络 I/O，
-    // 每两次抓取之间都有宏任务让出，轮询不会被整个 handler 挤到后面。
-    const deadline = Date.now() + 30_000;
-    let aborted = false;
-    while (Date.now() < deadline) {
-      const row = (await ctx.repo.raw("SELECT status FROM jobs WHERE id = ?", [jobId]))[0];
-      if (String(row?.status ?? "") === "running") {
-        aborted = requestJobAbort(jobId, "cancelled");
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1));
-    }
-    // 确实命中了本进程的执行体，否则测的是「没人理它」
+    // 等到第一条真实站点 DNS 查询挂在 gate 上，再请求协作式停手。
+    await firstSiteLookup;
+    const aborted = requestJobAbort(jobId, "cancelled");
     expect(aborted).toBe(true);
+    releaseDns();
 
     await running;
 

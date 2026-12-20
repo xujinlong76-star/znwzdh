@@ -61,6 +61,7 @@ import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCountableItems } from '@/lib/site-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
 import { CARD_GRID } from '@/lib/responsive-grid'
@@ -1427,7 +1428,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <button
                                   type="button"
                                   aria-label={`分类内排序方式：${RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}，点击切换排序方式`}
-                                  className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-mono font-medium text-emerald-800 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
+                                  className="relative inline-flex min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-mono font-medium text-emerald-800 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
                                 >
                                   <Sparkles className="h-2.5 w-2.5" />
                                   {/* 2026-12-01 移动端首屏：390px 下标题行会被这枚
@@ -1475,7 +1476,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <button
                                   type="button"
                                   onClick={handleCopyCategoryLink}
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                                  className="relative inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                                   aria-label={`复制「${category.title}」分类的直达链接`}
                                 >
                                   <Link2 className="w-3.5 h-3.5" />
@@ -1490,7 +1491,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <Link
                                   href={`/graph?category=${encodeURIComponent(category.id)}`}
                                   prefetch={false}
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-all hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                  className="relative inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                   aria-label={`查看「${category.title}」的技术生态图谱`}
                                 >
                                   <Network className="w-3.5 h-3.5" />
@@ -1507,7 +1508,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               <button
                                 type="button"
                                 onClick={() => setIsFilterOpen(true)}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden cursor-pointer"
+                                className="relative inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors before:absolute before:-inset-2 before:content-[''] hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden cursor-pointer"
                                 aria-label={`在「${category.title}」内快速筛选`}
                               >
                                 <Search className="w-3.5 h-3.5" />
@@ -1822,7 +1823,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 )}
                                 {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
-                                  const subItemCount = sub.items?.length || 0
+                                  const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
                                   return (
                                     <button
                                       key={sub.id}
@@ -1941,7 +1942,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                           {subCategory.title}
                                         </h3>
                                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
-                                          {subCategory.items?.length || 0}
+                                          {subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0)}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">

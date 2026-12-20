@@ -77,7 +77,7 @@ export interface ParseResult {
 }
 
 // 转义 HTML 特殊字符（& < > " '），用于收藏导出文件里拼接用户文案防注入
-function escapeHtml(str: string): string {
+export function escapeHtml(str: string): string {
   if (!str) return ''
   return str
     .replace(/&/g, '&amp;')

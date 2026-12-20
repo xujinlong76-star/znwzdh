@@ -22,6 +22,7 @@ import {
   saveCrawlAiModerationPolicy,
   CrawlModerationPolicyInputSchema,
 } from "../crawl-moderation-policy.ts";
+import { enqueueCrawlModerationJob } from "../crawl-moderation-enqueue.ts";
 import { sendError } from "../error-envelope.ts";
 import { buildCrawlObservability, loadCrawlObservabilityRows, summarizeAiModeration } from "./crawl-overview.ts";
 
@@ -492,9 +493,9 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
           const id = randomUUID();
           await createCrawlModerationGoldCase(ctx.repo, {
             id, sourceFingerprint, sourceCandidateId: candidate.id, title, description,
-            category: candidate.categoryId ?? undefined, sanitizedExcerpt,
-            createdBy: actor,
+            category: candidate.categoryId ?? undefined, sanitizedExcerpt, createdBy: actor,
           });
+          await ctx.repo.auditStrict({ ip: req.ip, actor, actorKind: req.auth.kind, action: "crawl.moderation_gold_import_candidate", target: id, diff: { candidateId: candidate.id, sourceFingerprint } });
           return { id, created: true };
         });
       } catch (error) {
@@ -505,13 +506,6 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
         );
         if (!existing[0]) throw error;
         result = { id: String(existing[0].id), created: false };
-      }
-      if (result.created) {
-        await ctx.repo.audit({
-          ip: req.ip, actor, actorKind: req.auth.kind,
-          action: "crawl.moderation_gold_import_candidate", target: result.id,
-          diff: { candidateId: candidate.id, sourceFingerprint },
-        });
       }
       reply.code(result.created ? 201 : 200);
       return { ok: true, id: result.id, status: result.created ? "pending" : "already_exists", created: result.created };
@@ -539,8 +533,10 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       category:safeGoldText(parsed.data.category,80),sanitizedExcerpt:safeGoldText(parsed.data.sanitizedExcerpt,3000)};}
     catch(error){return sendError(reply, 400, undefined, error instanceof Error ? error.message : "脱敏校验失败");}
     const actor=String(req.auth.actor??"admin"),id=randomUUID(),now=Date.now();
-    await createCrawlModerationGoldCase(ctx.repo,{id,sourceFingerprint:parsed.data.sourceFingerprint,...safe,createdBy:actor,createdAt:now});
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_case_create",target:id,diff:{sourceFingerprint:parsed.data.sourceFingerprint}});
+    await ctx.repo.withTransaction(async()=>{
+      await createCrawlModerationGoldCase(ctx.repo,{id,sourceFingerprint:parsed.data.sourceFingerprint,...safe,createdBy:actor,createdAt:now});
+      await ctx.repo.auditStrict({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_case_create",target:id,diff:{sourceFingerprint:parsed.data.sourceFingerprint}});
+    });
     reply.code(201);return {ok:true,id,status:"pending"};
   });
 
@@ -570,7 +566,10 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       );
       for(const candidate of candidates){
         const mine=await ctx.repo.raw("SELECT id,slot,lease_expires_at FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' AND lease_expires_at>? LIMIT 1",[String(candidate.id),actor,now]);
-        if(mine[0])return {kind:"ok" as const,id:String(mine[0].id),caseId:String(candidate.id),slot:Number(mine[0].slot),expiresAt:Number(mine[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        if(mine[0]){
+          await ctx.repo.auditStrict({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_task_claim",target:String(candidate.id), diff:{assignmentId:String(mine[0].id),slot:Number(mine[0].slot),expiresAt:Number(mine[0].lease_expires_at),reused:true}});
+          return {kind:"ok" as const,id:String(mine[0].id),caseId:String(candidate.id),slot:Number(mine[0].slot),expiresAt:Number(mine[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        }
         const occupied=await ctx.repo.raw("SELECT slot FROM crawl_moderation_gold_assignments WHERE case_id=? AND status='claimed' AND lease_expires_at>? ORDER BY slot",[String(candidate.id),now]);
         const used=new Set(occupied.map(row=>Number(row.slot)));
         const slot=[1,2].find(value=>!used.has(value));
@@ -578,12 +577,14 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
         const id=randomUUID();
         await ctx.repo.run("INSERT INTO crawl_moderation_gold_assignments (id,case_id,annotator_id,slot,status,lease_expires_at,created_at,claimed_at) VALUES (?,?,?,?,'claimed',?,?,?) ON CONFLICT DO NOTHING",[id,String(candidate.id),actor,slot,expiresAt,now,now]);
         const active=await ctx.repo.raw("SELECT id,slot,lease_expires_at FROM crawl_moderation_gold_assignments WHERE case_id=? AND annotator_id=? AND status='claimed' AND lease_expires_at>? LIMIT 1",[String(candidate.id),actor,now]);
-        if(active[0])return {kind:"ok" as const,id:String(active[0].id),caseId:String(candidate.id),slot:Number(active[0].slot),expiresAt:Number(active[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        if(active[0]){
+          await ctx.repo.auditStrict({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_task_claim",target:String(candidate.id), diff:{assignmentId:String(active[0].id),slot:Number(active[0].slot),expiresAt:Number(active[0].lease_expires_at),reused:false}});
+          return {kind:"ok" as const,id:String(active[0].id),caseId:String(candidate.id),slot:Number(active[0].slot),expiresAt:Number(active[0].lease_expires_at),title:candidate.title==null?null:String(candidate.title),description:candidate.description==null?null:String(candidate.description),category:candidate.category==null?null:String(candidate.category),sanitizedExcerpt:candidate.sanitized_excerpt==null?null:String(candidate.sanitized_excerpt)};
+        }
       }
       return {kind:"empty" as const};
     });
     if(result.kind==="empty"){return sendError(reply, 404, undefined, "当前没有可领取的标注任务");}
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_task_claim",target:result.caseId,diff:{assignmentId:result.id,slot:result.slot,expiresAt:result.expiresAt}});
     return {ok:true,assignmentId:result.id,case:{id:result.caseId,title:result.title,description:result.description,category:result.category,sanitizedExcerpt:result.sanitizedExcerpt},slot:result.slot,expiresAt:result.expiresAt};
   });
 
@@ -603,14 +604,13 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     const params=z.object({id:z.string().uuid()}).safeParse(req.params??{});
     if(!params.success){reply.code(400);return {ok:false,error:"样本 ID 无效"};}
     const actor=String(req.auth.actor??"admin");
-    const result=await claimCrawlModerationGoldCase(ctx.repo,{id:randomUUID(),caseId:params.data.id,annotatorId:actor});
+    const result=await claimCrawlModerationGoldCase(ctx.repo,{id:randomUUID(),caseId:params.data.id,annotatorId:actor,
+      audit:{actor,actorKind:req.auth.kind,ip:req.ip}});
     if(result.kind==="missing"){reply.code(404);return {ok:false,error:"金标样本不存在"};}
     if(result.kind==="closed"){reply.code(409);return {ok:false,error:"该样本已完成双标或等待仲裁",status:result.status};}
     if(result.kind==="duplicate"){reply.code(409);return {ok:false,error:"同一管理员不能对同一样本重复标注"};}
     if(result.kind==="full"){reply.code(409);return {ok:false,error:"该样本两个标注槽位均已被领取"};}
     const current=await getCrawlModerationGoldCase(ctx.repo,params.data.id);
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_claim",target:params.data.id,
-      diff:{slot:result.assignment.slot,leaseExpiresAt:result.assignment.leaseExpiresAt,reused:result.kind==="already_claimed"}});
     return {ok:true,assignment:{id:result.assignment.id,slot:result.assignment.slot,leaseExpiresAt:result.assignment.leaseExpiresAt},
       case: current ? {id:String(current.id),title:current.title==null?null:String(current.title),
         description:current.description==null?null:String(current.description),
@@ -636,14 +636,13 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       const status=await annotateCrawlModerationGoldCase(ctx.repo,{id:randomUUID(),caseId:params.data.id,annotatorId:actor,
         label:body.data.label,risk:body.data.risk,evidence:body.data.evidence});
       await ctx.repo.run("UPDATE crawl_moderation_gold_assignments SET status='completed',completed_at=? WHERE id=? AND status='claimed'",[Date.now(),String(assignment[0].id)]);
+      await ctx.repo.auditStrict({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_annotate",target:params.data.id, diff:{label:body.data.label,risk:body.data.risk,status}});
       return {kind:"ok" as const,status};
     });
     if(result.kind==="not_claimed"){return sendError(reply, 409, undefined, "请先领取该样本的有效标注任务，任务过期后需要重新领取");}
     if(result.kind==="missing"){return sendError(reply, 404, undefined, "金标样本不存在");}
     if(result.kind==="duplicate"){return sendError(reply, 409, undefined, "同一管理员不能对同一样本重复标注");}
     if(result.kind==="closed"){return sendError(reply, 409, undefined, "该样本已完成双标或等待仲裁");}
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_annotate",target:params.data.id,
-      diff:{label:body.data.label,risk:body.data.risk,status:result.status}});
     return {ok:true,status:result.status};
   });
 
@@ -656,11 +655,13 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
     if(annotations.some(row=>String(row.annotator_id)===actor)){
       return sendError(reply, 403, undefined, "仲裁人必须独立于该样本的两位标注员");
     }
-    const adjudicated=await ctx.repo.withTransaction(()=>adjudicateCrawlModerationGoldCase(ctx.repo,{
-      caseId:params.data.id,adjudicatorId:actor,label:body.data.label,risk:body.data.risk,reason:body.data.reason}));
+    const adjudicated=await ctx.repo.withTransaction(async()=>{
+      const changed=await adjudicateCrawlModerationGoldCase(ctx.repo,{
+        caseId:params.data.id,adjudicatorId:actor,label:body.data.label,risk:body.data.risk,reason:body.data.reason});
+      if(changed) await ctx.repo.auditStrict({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_adjudicate",target:params.data.id, diff:{label:body.data.label,risk:body.data.risk,reason:body.data.reason}});
+      return changed;
+    });
     if(!adjudicated){return sendError(reply, 409, undefined, "样本不存在或当前状态不允许仲裁");}
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_gold_adjudicate",target:params.data.id,
-      diff:{label:body.data.label,risk:body.data.risk,reason:body.data.reason}});
     return {ok:true,status:"gold_ready"};
   });
 
@@ -988,9 +989,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   });
 
   app.post("/api/admin/crawl/moderation-run", {config:{scope:"admin",rateLimit:{max:10,timeWindow:"1 minute"}}}, async(req,reply)=>{
-    const actor=String(req.auth.actor??"admin");
-    const jobId=await ctx.repo.enqueueJobIfAbsent("crawl_moderate",{trigger:"manual",actor});
-    await ctx.repo.audit({ip:req.ip,actor,actorKind:req.auth.kind,action:"crawl.moderation_run_enqueue",target:jobId??"already-queued",diff:{}});
+    const jobId=await enqueueCrawlModerationJob(ctx,{actor:String(req.auth.actor??"admin"),actorKind:req.auth.kind,ip:req.ip});
     reply.code(202);
     return {ok:true,jobId,queued:jobId!==null};
   });

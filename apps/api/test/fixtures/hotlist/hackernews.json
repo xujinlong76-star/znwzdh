@@ -1,0 +1,80 @@
+{
+  "exhaustive": {
+    "nbHits": true,
+    "typo": true
+  },
+  "exhaustiveNbHits": true,
+  "exhaustiveTypo": true,
+  "hits": [
+    {
+      "objectID": "50906571",
+      "title": "Researcher releases iOS zero-day after no response from Apple",
+      "url": "https://github.com/lostfnm/hotd0g",
+      "points": 2434,
+      "created_at": "2026-12-15T16:03:32Z"
+    },
+    {
+      "objectID": "50909348",
+      "title": "OpenPilot 1.0",
+      "url": "https://blog.comma.ai/openpilot1.0/",
+      "points": 1047,
+      "created_at": "2026-12-15T19:14:36Z"
+    },
+    {
+      "objectID": "50912948",
+      "title": "Rtings discovers TV firmware mentioning their name, used to cheat during testing [video]",
+      "url": "https://www.youtube.com/watch?v=1Lka-hNXP74",
+      "points": 931,
+      "created_at": "2026-12-16T00:26:59Z"
+    },
+    {
+      "objectID": "50915069",
+      "title": "I figured out how to handle cell phones in my classroom",
+      "url": "https://jaywamsted.substack.com/p/i-dont-want-to-brag-but-i-solved",
+      "points": 575,
+      "created_at": "2026-12-16T04:54:00Z"
+    },
+    {
+      "objectID": "50911482",
+      "title": "Gemini Decision 2",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2/",
+      "points": 558,
+      "created_at": "2026-12-15T22:07:20Z"
+    },
+    {
+      "objectID": "50914441",
+      "title": "AI attack tools are making margin calls on tech debt",
+      "url": "https://krebsonsecurity.com/2026/12/ai-attack-tools-are-making-margin-calls-on-tech-debt/",
+      "points": 406,
+      "created_at": "2026-12-16T03:26:39Z"
+    },
+    {
+      "objectID": "50910525",
+      "title": "Privacy and Security Notice: Health100 Personal Health Records Privacy Policy",
+      "url": "https://www.health100.com/phr_privacy_policy",
+      "points": 396,
+      "created_at": "2026-12-15T20:48:44Z"
+    },
+    {
+      "objectID": "50917360",
+      "title": "Volumetric clouds in WebGL 2, rendered in real time in the browser",
+      "url": "https://cloud-lab-lovis.vercel.app",
+      "points": 349,
+      "created_at": "2026-12-16T10:14:21Z"
+    }
+  ],
+  "hitsPerPage": 50,
+  "nbHits": 30,
+  "nbPages": 1,
+  "page": 0,
+  "params": "tags=front_page&hitsPerPage=50&advancedSyntax=true&analyticsTags=backend",
+  "processingTimeMS": 1,
+  "processingTimingsMS": {
+    "_request": {
+      "roundTrip": 23
+    },
+    "total": 1
+  },
+  "query": "",
+  "serverTimeMS": 1
+}

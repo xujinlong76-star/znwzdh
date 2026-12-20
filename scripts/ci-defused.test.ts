@@ -318,6 +318,19 @@ describe("撤防账：接线（对真实 ci.yml 的作业片段派生夹具）",
     expect(lib.defusedWiringProblems(weakened, entryOf("test-web")).join("\n")).toContain("条件不是 always()");
   });
 
+  it("verify-gates 任一道门禁摘掉 always() ⇒ 红并点名：互不依赖的门禁不许被上游红整步跳过", () => {
+    // 2026-12-18 PR #936/#939-945 同红实证：file-index 红 ⇒ generated-consistency
+    // skipped；ratchet 红 ⇒ boundaries skipped。一轮只暴露第一道红。
+    const block = jobBlock("verify-gates");
+    const weakened = block.replace(
+      "        id: boundaries\n        if: always()\n",
+      "        id: boundaries\n",
+    );
+    expect(weakened).not.toBe(block);
+    const text = lib.defusedWiringProblems(weakened, entryOf("verify-gates")).join("\n");
+    expect(text).toContain("boundaries 没有 if: always()");
+  });
+
   it("注释里写 always() / toJSON(steps) 不算接线：判定只看代码行", () => {
     // 与「遥测判定先剥 YAML 注释」同一条铁律：注释里解释口径时常提到这些字样，
     // 若判定看注释，删掉真的 if/env 两行还会「绿」
@@ -1343,7 +1356,7 @@ describe("接线期望（defusedWiring）：谁本该有账", () => {
   it("GitHub 渲染后的作业名（矩阵已代入）能对上作业 key；对不上要返回 null", () => {
     const wiring = lib.defusedWiring(realCi);
     expect(lib.matchDefusedWiring(wiring, "测试（SQLite 默认方言，分片 2/3）")?.key).toBe("test-sqlite");
-    expect(lib.matchDefusedWiring(wiring, "浏览器 E2E 自动化测试（Playwright，分片 1/4）")?.key).toBe("test-e2e");
+    expect(lib.matchDefusedWiring(wiring, "浏览器 E2E 自动化测试（Playwright，分片 1/8）")?.key).toBe("test-e2e");
     expect(lib.matchDefusedWiring(wiring, "CI 整体通过 (All Checks Passed)")?.key).toBe("ci-passed");
     // 用 key 也能命中（夹具与本地自测给的是作业 key 而不是显示名）
     expect(lib.matchDefusedWiring(wiring, "test-web")?.key).toBe("test-web");

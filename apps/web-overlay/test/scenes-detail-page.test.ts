@@ -230,3 +230,35 @@ describe('(c) 非法 id：解码失败 → notFound()', () => {
     await expectNotFound(() => Page({ params: params('%E0%A4%A') }))
   })
 })
+
+describe('(d) SSR 枢纽内链：平替/分类/目录/图谱出口（#844）', () => {
+  const HUB = [
+    ['/similar', '按工具找平替与替代方案'],
+    ['/category', '按分类浏览 AI 工具'],
+    ['/sites', '浏览全部收录工具'],
+    ['/graph', '平替图谱：看同类工具的替代关系'],
+  ] as const
+
+  it('正常渲染含四条枢纽内链与任务锚文本', async () => {
+    sceneState.detail = { status: 'ok', data: { scene: sceneFixture(), degraded: null } }
+    sceneState.summaries = []
+    const Page = await loadPage()
+    const el = await (Page as unknown as (p: unknown) => Promise<ReactElement>)({ params: params('make-ppt') })
+    const html = renderToStaticMarkup(el)
+    expect(html).toContain('aria-label="选型入口"')
+    for (const [href, anchor] of HUB) {
+      expect(html).toContain(`href="${href}"`)
+      expect(html).toContain(anchor)
+    }
+  })
+
+  it('降级壳同样含枢纽内链（nav 在 scene 条件之外）', async () => {
+    sceneState.detail = { status: 'unavailable' }
+    sceneState.summaries = null
+    const Page = await loadPage()
+    const el = await (Page as unknown as (p: unknown) => Promise<ReactElement>)({ params: params('make-ppt') })
+    const html = renderToStaticMarkup(el)
+    expect(html).toContain('这个场景暂时加载不出来')
+    for (const [href] of HUB) expect(html).toContain(`href="${href}"`)
+  })
+})

@@ -2,13 +2,21 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { GlobalTopBar } from '@/components/global-top-bar'
 
+// 服务条款页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
 export async function generateMetadata(): Promise<Metadata> {
+  const title = '服务条款'
+  const description = '服务内容、账号、投稿与插件、第三方站点责任说明。'
   return {
-    title: '服务条款',
-    description: '服务内容、账号、投稿与插件、第三方站点责任说明。',
+    title,
+    description,
     alternates: { canonical: '/terms' },
-    ...(await pageShareMetadata({ url: '/terms', title: '服务条款', description: '服务内容、账号、投稿与插件、第三方站点责任说明。' })),
+    ...(await pageShareMetadata({
+      url: '/terms',
+      title,
+      description,
+    })),
   }
 }
 
@@ -19,6 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function TermsPage() {
   return (
     <>
+      <GlobalTopBar />
       <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <h1 className="text-2xl font-extrabold tracking-tight">服务条款</h1>
         <div className="mt-6 space-y-6 text-sm leading-relaxed text-muted-foreground">

@@ -2,13 +2,21 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { GlobalTopBar } from '@/components/global-top-bar'
 
+// 隐私政策页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
 export async function generateMetadata(): Promise<Metadata> {
+  const title = '隐私政策'
+  const description = '账号、收藏加密、本机数据、搜索与遥测、Cookie 与第三方链接说明。'
   return {
-    title: '隐私政策',
-    description: '账号、收藏加密、本机数据、搜索与遥测、Cookie 与第三方链接说明。',
+    title,
+    description,
     alternates: { canonical: '/privacy' },
-    ...(await pageShareMetadata({ url: '/privacy', title: '隐私政策', description: '账号、收藏加密、本机数据、搜索与遥测、Cookie 与第三方链接说明。' })),
+    ...(await pageShareMetadata({
+      url: '/privacy',
+      title,
+      description,
+    })),
   }
 }
 
@@ -20,6 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function PrivacyPage() {
   return (
     <>
+      <GlobalTopBar />
       <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <h1 className="text-2xl font-extrabold tracking-tight">隐私政策</h1>
         <div className="mt-6 space-y-6 text-sm leading-relaxed text-muted-foreground">

@@ -1,0 +1,64 @@
+# 增量部署计划（手动入口，只出计划不部署）
+#
+# 用途：给定 base/head 两 SHA，生成增量部署 manifest（变更文件分类、
+# 删除单列人工确认、web/api/migration 需求标记），作为宝塔增量同步前
+# 的核对清单。本工作流不连接服务器、不引用任何 secrets、不执行部署。
+# 生产部署走宝塔增量同步 + 现网比对 + 双域名 200 门禁 + 自动回滚 +
+# 公网回读（设计见 docs/CI-CD-PIPELINE.md），禁整树覆盖、禁服务器构建。
+name: deploy-plan
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: 基底 SHA（现网已部署的提交，必填）
+        required: true
+        type: string
+      head_sha:
+        description: 目标 SHA（留空 = 本次触发的 github.sha）
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: deploy-plan-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: 生成增量部署计划
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: 生成 manifest
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+          HEAD_SHA: ${{ inputs.head_sha || github.sha }}
+        run: >-
+          node scripts/deploy-plan.mjs
+          --base "$BASE_SHA" --head "$HEAD_SHA"
+          --out deploy-manifest.json
+      - name: 摘要（删除项须人工确认）
+        run: |
+          node -e "
+            const m = require('./deploy-manifest.json');
+            console.log(JSON.stringify(m.summary));
+            console.log('requires', JSON.stringify(m.requires));
+            for (const d of m.deletions) console.log('DELETE manualConfirm:', d.path);
+          "
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: deploy-manifest
+          path: deploy-manifest.json
+          if-no-files-found: error
+          retention-days: 7

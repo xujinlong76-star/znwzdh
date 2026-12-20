@@ -180,3 +180,18 @@ describe("探针词形状闸（2026-12-12 大家在搜混入测试词）", () =>
     expect(suggestQueryRejection("AI 绘画")).toBeNull();
   });
 });
+
+describe("热榜聚合缓存（2026-12-16 首页降级事故）", () => {
+  it("60 秒内重复读走缓存：新写入不立刻进榜，before 历史快照仍绕过缓存", async () => {
+    const repo = await freshRepo();
+    await seed(repo, "缓存热词", "person-a", 2);
+    await seed(repo, "缓存热词", "person-b", 2);
+    const first = await repo.suggestableTopQueries(30, 10);
+    expect(first[0]).toMatchObject({ query: "缓存热词", count: 4 });
+    await seed(repo, "缓存热词", "person-c", 3);
+    const second = await repo.suggestableTopQueries(30, 10);
+    expect(second[0]).toMatchObject({ query: "缓存热词", count: 4 });
+    // 历史上界读必须绕过缓存、看到真实快照（空榜）
+    expect(await repo.suggestableTopQueries(30, 10, { before: 1 })).toEqual([]);
+  });
+});

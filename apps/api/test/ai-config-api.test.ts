@@ -4,7 +4,7 @@
  * 说明：与 ai-config.test.ts 互为补充；本文件聚焦「加密落库、密钥更新语义、
  * SSRF、能力位、身份隔离与真实解析链」，不依赖任何外部网络。
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -676,6 +676,28 @@ describe("用户级配置（个人设置）", () => {
       expect(generated.json().ok).toBe(true);
       expect(generated.json().manifest.kind).toBe("theme");
       expect(generated.json().manifest.name).toBe("AI 测试主题");
+
+      // 分类和站点参考只是辅助数据：两路查询失败时，仍应生成合法清单。
+      // 单次拒绝与恢复限定在此请求，避免污染共享测试 context。
+      const categories = vi.spyOn(ctx.repo, "listCategories").mockRejectedValueOnce(new Error("分类读取失败"));
+      const sites = vi.spyOn(ctx.repo, "listSites").mockRejectedValueOnce(new Error("站点读取失败"));
+      try {
+        const degraded = await app.inject({
+          method: "POST",
+          url: endpoint,
+          headers: pluginIdentity,
+          payload: { prompt: "生成一个紫色主题插件", kind: "theme" },
+        });
+        expect(categories).toHaveBeenCalledTimes(1);
+        expect(sites).toHaveBeenCalledTimes(1);
+        expect(degraded.statusCode).toBe(200);
+        expect(degraded.json().ok).toBe(true);
+        expect(degraded.json().manifest.kind).toBe("theme");
+        expect(degraded.json().manifest.name).toBe("AI 测试主题");
+      } finally {
+        sites.mockRestore();
+        categories.mockRestore();
+      }
     } finally {
       ctx.config.llm.fetchImpl = originalFetch;
     }
@@ -686,13 +708,21 @@ describe("用户级配置（个人设置）", () => {
     expect(catalogLines.length).toBeGreaterThan(0);
     expect(catalogLines.some((line) => line.includes("配置字段"))).toBe(true);
 
-    const invalid = await app.inject({
+    // Fastify 的真实限流桶按 IP，而不是 anonId；本文件前面的画布用例
+    // 已使用共享注入 IP 的额度。用独立的文档保留 IP 隔离本用例，
+    // 同时验证生产的每分钟 5 次限制仍然生效，不禁用限流。
+    const hit = () => app.inject({
       method: "POST",
       url: "/api/user/ai/canvas/generate",
+      remoteAddress: "192.0.2.42",
       headers: { "x-navhub-anon-id": "anon-test-canvas-generate" },
       payload: {},
     });
-    expect(invalid.statusCode).toBe(400);
+    for (let i = 0; i < 5; i++) {
+      const invalid = await hit();
+      expect(invalid.statusCode, `第 ${i + 1} 次无效参数请求`).toBe(400);
+    }
+    expect((await hit()).statusCode).toBe(429);
   });
 
   it("管理端模型单价簿可读取并原子替换（含规范化去重）", async () => {

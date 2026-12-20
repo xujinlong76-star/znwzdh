@@ -27,6 +27,7 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { getApiToken, hubUrl } from '@/lib/navhub-api/core';
+import { categoryHref } from '@/lib/seo/category-url'
 import {
   SCENE_PAGE_SIZE,
   loadSceneUsage,
@@ -429,7 +430,7 @@ export function SearchPaletteAiTab({
               {result.categorySuggestions.map((c) => (
                 <Link
                   key={c.id}
-                  href={`/category/${c.slug || c.id}`}
+                  href={categoryHref(c)}
                   onClick={onClosePanel}
                   className="inline-flex h-7 items-center rounded-full bg-primary/10 px-3 text-xs font-medium text-primary hover:bg-primary/20"
                 >

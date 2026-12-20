@@ -230,7 +230,10 @@ function writeBaseline(path, counts, { reason } = {}) {
   const body = {
     $comment: '按文件基线的显式 any 棘轮。只允许减少；新增文件/回增会被 node scripts/check-no-explicit-any.mjs 拦下。',
     scopes: SCAN_DIRS,
-    generatedAt: new Date().toISOString(),
+    // 2026-12-17：去运行时间戳——基线是确定性生成物，同输入必须逐字节可复现。
+    // 旧实现写 new Date().toISOString()，两份并行会话各自重生成即冲突；改为固定字面量，
+    // 追溯看 git log / changelog 事件链（changelog 的 date 只在总数变动时记，属审计事件链，保留）。
+    generatedAt: "见 git 提交记录（本文件为确定性生成物，不写运行时钟）",
     total,
     files,
     changelog,

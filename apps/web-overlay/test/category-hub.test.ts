@@ -92,6 +92,15 @@ describe('分类页结构', () => {
     expect(board).toMatch(/indexable\s*=\s*requested\s*===\s*1/)
   })
 
+  it('第 1 页降级壳 metadata 带 noindex,follow，正常态可索引', () => {
+    // 正文层 indexable = requested===1 && !degraded 已判定降级不可索引，
+    // metadata 层必须同口径：降级时 robots index:false，正常态不输出 robots。
+    // 与 #863 深分页、#873 列表页降级口径一致，防故障窗口空壳进索引。
+    const page = overlayFile(ROUTE)
+    expect(page).toContain('...(data.degraded ? { robots: { index: false, follow: true } } : {})')
+    expect(page).not.toContain('不 404、不 noindex')
+  })
+
   it('分页查询只取 active 站点，避免 broken 占 offset 名额导致漏站/误判', () => {
     const src = overlayFile('src/lib/server/categories.ts')
     expect(src).toContain('/api/search?q=&status=active&categoryId=')

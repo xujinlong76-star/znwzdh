@@ -269,6 +269,20 @@ export function buildOpenApiDoc(routes: RouteEntry[]): Record<string, unknown> {
       content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
     });
     errorResponses["500"] = errorOf("服务端内部错误（响应体为统一错误信封）");
+    // 429：全局按 IP 限流（server.ts @fastify/rate-limit，仅内部流量豁免）
+    // 覆盖全部路由，路由级 rateLimit / LLM 配额 / 出站预算更严——每个
+    // operation 都可能回 429。此前漏声明，照文档生成的客户端把限流当
+    // 未知分支；响应体为统一错误包络（quota/retryable），等待秒数在
+    // Retry-After 头与包络 quota.retryAfterSeconds 同值下发（B9）。
+    errorResponses["429"] = {
+      ...errorOf("请求过于频繁（全局/路由级限流或配额用尽；按 Retry-After 退避重试）"),
+      headers: {
+        "Retry-After": {
+          description: "建议等待秒数（与包络 quota.retryAfterSeconds 同值）",
+          schema: { type: "integer", minimum: 1 },
+        },
+      },
+    };
     if (r.scope !== "public") {
       errorResponses["401"] = errorOf("缺少/无效 Bearer token（NAVHUB_AUTH_REQUIRED 开启时）");
       errorResponses["403"] = errorOf("token scope 不足（需要 " + r.scope + "）");

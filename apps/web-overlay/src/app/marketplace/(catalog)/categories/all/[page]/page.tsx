@@ -43,6 +43,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
+// 空态/失败态共用的 P0 枢纽出口（#844）：目录无插件或上游失败时，
+// 除原句/重试外再给场景/平替/合集三个承接枢纽，避免可抓取分页成死路。
+function CatalogHubNav() {
+  return (
+    <nav aria-label="工具发现入口" className="flex flex-wrap gap-4 text-sm">
+      <Link href="/scenes" prefetch={false} className="text-primary underline">按场景找工具</Link>
+      <Link href="/similar" prefetch={false} className="text-primary underline">找相似站与平替</Link>
+      <Link href="/collections" prefetch={false} className="text-primary underline">浏览专题合集</Link>
+    </nav>
+  )
+}
+
 export default async function MarketplaceCatalog({ params }: Props) {
   const { page, catalog } = await resolveCatalog(params)
   return (
@@ -74,9 +86,15 @@ export default async function MarketplaceCatalog({ params }: Props) {
           </nav>
         </>
       ) : catalog.status === 'empty' ? (
-        <p>暂时没有公开发布的插件。</p>
+        <>
+          <p>暂时没有公开发布的插件。</p>
+          <CatalogHubNav />
+        </>
       ) : (
-        <p>目录暂时无法加载。<a href={marketplaceCatalogHref(page)} className="text-primary underline">重试本页</a></p>
+        <>
+          <p>目录暂时无法加载。<a href={marketplaceCatalogHref(page)} className="text-primary underline">重试本页</a></p>
+          <CatalogHubNav />
+        </>
       )}
     </main>
   )

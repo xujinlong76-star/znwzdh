@@ -1,4 +1,5 @@
 import { fetchWithTimeout } from '@/lib/outbound-fetch'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { NextResponse, type NextRequest } from 'next/server'
 import { readResponseLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
 
@@ -26,11 +27,7 @@ import { readResponseLimited, UpstreamBodyTooLargeError } from '@/lib/hub-proxy'
 
 /** api 基址：与既有 BFF 同一份 env 取值口径（不新增变量）。 */
 function apiBase(): string {
-  return (
-    process.env.NAVHUB_STORAGE_BASE_URL ??
-    process.env.NAVHUB_API_BASE_URL ??
-    'http://127.0.0.1:8787'
-  ).replace(/\/+$/, '')
+  return hubBaseUrl()
 }
 
 /**
@@ -123,33 +120,39 @@ async function forward(
 type RouteContext = { params: Promise<{ nextauth: string[] }> }
 
 /**
- * next-auth → better-auth 会话端点映射（2026-12-03 补，P2 遗留）。
+ * 客户端会话端点映射（2026-12-03 补，2026-12-18 与服务端同源）。
  *
- * 对外路径承诺「零变化」，但实现换成了 better-auth：它只有 `/api/auth/get-session`，
- * 没有 next-auth 的 `/api/auth/session`。原样转发的结果是 404，而 404 会被
- * `lib/client-session.ts` 判成 `kind:'http'`（未登录 ≠ 故障），`SessionSync` 于是
- * **保留** localStorage 里的陈旧身份 → unread-count 带着无效身份去轮询 → 401。
+ * 对外路径承诺「零变化」：浏览器只打 `/api/auth/session`。
+ * 此前映射到 better-auth `/api/auth/get-session`，但那份响应不带
+ * provider，客户端 canonicalUserId 只能猜 `github:<uuid>`，与服务端
+ * `/api/auth-nh/session` 派生的 `credentials:<uuid>` 不一致——
+ * SessionSync 每页重同步、同步一失败就按匿名广播，/me 已登录而
+ * /favorites、/me/history、/me/settings 匿名（登录态分裂）。
  *
- * 所以这里补一张最小映射：路径换名 + 响应体换回 next-auth 形状
- * `{ user, expires } | null`。只映射读会话这一个动词（next-auth 也没有别的动词）。
- * 未登录的合法回答仍是 200 + 字面量 `null`，客户端已按此实现（见 client-session.ts）。
+ * 现在客户端与服务端读**同一个** auth-nh/session（同一验签+治理+
+ * provider），响应体换回 next-auth 形状 `{ user, expires } | null`，
+ * user 白名单含 provider。未登录时 auth-nh 回 401，这里转成合法回答
+ * 200 + 字面量 `null`（客户端已按此实现，见 client-session.ts）；
+ * 上游真故障（非 401 的非 2xx / 不可达）仍按故障透传，不谎称匿名。
  */
 const LEGACY_SESSION_PATH = 'session'
-const BETTER_SESSION_PATH = 'get-session'
 
-/** better-auth `{ session, user } | null` → next-auth `{ user, expires } | null`。 */
+/** auth-nh `{ userId, email, name, provider, …治理 }` → `{ user, expires } | null`。 */
 function toLegacySessionPayload(payload: unknown): unknown {
   if (!payload || typeof payload !== 'object') return null
-  const { user, session } = payload as { user?: unknown; session?: { expiresAt?: unknown } | null }
-  if (!user || typeof user !== 'object') return null
-  // 白名单挑字段，不整包转交：better-auth 的 user 还带 passwordVersion 等治理列，
-  // 那些字段只应在 api 侧（会话治理端点）出现，不该出现在浏览器可读的响应里。
-  const raw = user as Record<string, unknown>
-  if (typeof raw.id !== 'string' || raw.id === '') return null
-  const picked: Record<string, unknown> = { id: raw.id }
-  for (const key of ['name', 'email', 'image'] as const) {
-    if (typeof raw[key] === 'string') picked[key] = raw[key]
+  const raw = payload as Record<string, unknown>
+  // 兼容旧 get-session 形状 { session, user }（上游回退时不至于全站掉线）
+  const nested = raw.user && typeof raw.user === 'object' ? (raw.user as Record<string, unknown>) : null
+  const id = typeof raw.userId === 'string' ? raw.userId : nested?.id
+  if (typeof id !== 'string' || id === '') return null
+  // 白名单挑字段，不整包转交：sid/passwordVersion 等治理列只应在
+  // 服务端出现，不该进浏览器可读的响应。
+  const picked: Record<string, unknown> = { id }
+  for (const key of ['name', 'email', 'image', 'provider'] as const) {
+    const value = raw[key] ?? nested?.[key]
+    if (typeof value === 'string' && value) picked[key] = value
   }
+  const session = raw.session as { expiresAt?: unknown } | null | undefined
   const rawExpires = session?.expiresAt
   const expires =
     typeof rawExpires === 'string'
@@ -160,17 +163,24 @@ function toLegacySessionPayload(payload: unknown): unknown {
   return { user: picked, expires }
 }
 
-/** 把 catch-all 段拼回 api 的 `/api/auth/<rest>`；旧 `/session` 换成 better-auth 的 `/get-session`。 */
+/** 把 catch-all 段拼回 api 的 `/api/auth/<rest>`；`/session` 与服务端同源走 auth-nh。 */
 async function handler(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const { nextauth } = await ctx.params
   const rest = Array.isArray(nextauth) ? nextauth.join('/') : ''
   const search = req.nextUrl.search ?? ''
   const isLegacySession = req.method.toUpperCase() === 'GET' && rest === LEGACY_SESSION_PATH
-  const upstreamPath = isLegacySession
-    ? '/api/auth/' + BETTER_SESSION_PATH + search
-    : '/api/auth/' + rest + search
+  const upstreamPath = isLegacySession ? '/api/auth-nh/session' + search : '/api/auth/' + rest + search
   try {
-    return await forward(req, upstreamPath, isLegacySession ? toLegacySessionPayload : undefined)
+    const res = await forward(req, upstreamPath, isLegacySession ? toLegacySessionPayload : undefined)
+    // auth-nh 未登录回 401；客户端契约里「没有会话」是 200 + null，
+    // 非 2xx 会被判成故障并保留陈旧身份。只转 401，其余故障原样透传。
+    if (isLegacySession && res.status === 401) {
+      return new Response('null', {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+      })
+    }
+    return res
   } catch (err) {
     // 上游不可达：给 503 而不是 500——这是依赖不可用，不是本服务的 bug。
     // R30：detail 只回固定文案；err.message 可能含内网地址与端口

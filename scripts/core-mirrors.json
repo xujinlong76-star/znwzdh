@@ -72,6 +72,16 @@
       "why": "前端版额外持有 LAYOUT_SYNC_CHANNEL 与 readSlotClocks(localStorage) 这一层浏览器存储适配，属有意分叉"
     },
     {
+      "name": "html-text",
+      "target": "apps/web-overlay/src/lib/html-text.ts",
+      "why": "core 侧是 bookmark-parser 的转出垫片，前端版是 stripHtmlTags 独立实现（无 .ts 后缀 import 约束不同），属有意分叉，需人工复核语义一致"
+    },
+    {
+      "name": "html-metadata",
+      "target": "apps/web-overlay/src/lib/server/html-metadata.ts",
+      "why": "两侧正文一致，仅 stripHtmlTags import 路径不同（core ./bookmark-parser.ts / 前端 ../html-text），属有意分叉"
+    },
+    {
       "name": "diy-presets",
       "source": "packages/core/src/diy-layout/",
       "target": "apps/web-overlay/src/lib/modular/diy-presets.ts",

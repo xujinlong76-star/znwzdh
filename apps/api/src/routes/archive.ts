@@ -127,11 +127,15 @@ export function enrichArchiveForClient(archive: SiteOfflineArchive) {
  * 调用方显式传 `?slim=1` 时顶层仅保留标量元数据，只从嵌套 archive 读大字段。
  */
 function archiveGetResponse(enriched: ReturnType<typeof enrichArchiveForClient>, slim: boolean) {
-  const { htmlContent: _html, plainText: _plain, ...scalar } = enriched;
+  // 匿名面字段白名单必须在 slim 之前收口（2026-12-20 P0 修复）：slim 只负责去掉
+  // 顶层重复的 htmlContent/plainText，不能绕过 publicArchiveView 把内部列
+  // （id/sourceIp/internalNote 等）透传给匿名调用方；嵌套 archive 与顶层都只取 safe。
+  const safe = publicArchiveView(enriched);
+  const { htmlContent: _html, plainText: _plain, ...scalar } = safe;
   return {
     ok: true,
-    archive: enriched,
-    ...(slim ? scalar : enriched),
+    archive: safe,
+    ...(slim ? scalar : safe),
   };
 }
 

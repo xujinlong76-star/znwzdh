@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T03:51:31.554Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T03:53:00.014Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2236,7 +2236,7 @@
 | `apps/web-overlay/src/components/footer.tsx` | 130 |
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
-| `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 1002 |
+| `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 1007 |
 | `apps/web-overlay/src/components/half-screen-dock.tsx` | 145 |
 | `apps/web-overlay/src/components/handoff-card-with-cloud.tsx` | 52 |
 | `apps/web-overlay/src/components/handoff-card.tsx` | 301 |
@@ -2295,7 +2295,7 @@
 | `apps/web-overlay/src/components/modular/modules/quick-search-widget.tsx` | 251 |
 | `apps/web-overlay/src/components/modular/modules/quick-tools-widget.tsx` | 230 |
 | `apps/web-overlay/src/components/modular/modules/rss-feed-widget.tsx` | 299 |
-| `apps/web-overlay/src/components/modular/modules/speculative-terminal-widget.tsx` | 126 |
+| `apps/web-overlay/src/components/modular/modules/speculative-terminal-widget.tsx` | 140 |
 | `apps/web-overlay/src/components/modular/modules/trending-widget.tsx` | 263 |
 | `apps/web-overlay/src/components/modular/modules/weather-widget.tsx` | 447 |
 | `apps/web-overlay/src/components/modular/template-modal.tsx` | 95 |
@@ -2366,7 +2366,7 @@
 | `apps/web-overlay/src/components/public-page-manager.tsx` | 382 |
 | `apps/web-overlay/src/components/pwa-register.tsx` | 135 |
 | `apps/web-overlay/src/components/quick-tools-drawer.tsx` | 629 |
-| `apps/web-overlay/src/components/reader/site-archive-reader-modal.tsx` | 447 |
+| `apps/web-overlay/src/components/reader/site-archive-reader-modal.tsx` | 453 |
 | `apps/web-overlay/src/components/related-tags.tsx` | 62 |
 | `apps/web-overlay/src/components/resurface-row.tsx` | 100 |
 | `apps/web-overlay/src/components/route-error.tsx` | 108 |
@@ -3189,7 +3189,7 @@
 | `apps/web-overlay/test/click-evidence.test.ts` | 474 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
 | `apps/web-overlay/test/client-hardcoded-credentials.test.ts` | 99 |
-| `apps/web-overlay/test/clipboard-honesty.test.ts` | 358 |
+| `apps/web-overlay/test/clipboard-honesty.test.ts` | 443 |
 | `apps/web-overlay/test/collection-detail.test.ts` | 101 |
 | `apps/web-overlay/test/command-palette-gaps.test.ts` | 164 |
 | `apps/web-overlay/test/compare-logic.test.ts` | 603 |

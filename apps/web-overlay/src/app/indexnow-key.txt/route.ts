@@ -22,8 +22,14 @@ const KEY_PATTERN = /^[A-Za-z0-9-]{8,128}$/
  * @returns 合法密钥，缺失或格式不对返回 null
  */
 export function readIndexNowKey(): string | null {
-  const key = process.env.NAVHUB_INDEXNOW_KEY?.trim()
-  return key && KEY_PATTERN.test(key) ? key : null
+  // 与推送端（video-seo.ts / seo-index 路由 / scripts/indexnow.mjs）同口径：
+  // NAVHUB_INDEXNOW_KEY 优先，兼容别名 INDEXNOW_KEY 回退。只配别名时推送端
+  // 有 key 而本路由 404，会让引擎校验失败、整批提交被 403。
+  for (const raw of [process.env.NAVHUB_INDEXNOW_KEY, process.env.INDEXNOW_KEY]) {
+    const key = raw?.trim()
+    if (key && KEY_PATTERN.test(key)) return key
+  }
+  return null
 }
 
 /**

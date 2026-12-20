@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T04:01:56.094Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T04:03:57.738Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 651 | 648 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9675 | 3113 | 6562 |
+| `apps/web-overlay` | 9677 | 3115 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 391 | 391 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12060** | **5392** | **6667** |
+| **合计** | **12062** | **5394** | **6667** |
 
 ## `根级文件`
 
@@ -2074,7 +2074,8 @@
 | `apps/web-overlay/src/app/me/workspaces/create-workspace-dialog.tsx` | 91 |
 | `apps/web-overlay/src/app/me/workspaces/layout.tsx` | 17 |
 | `apps/web-overlay/src/app/me/workspaces/page.tsx` | 590 |
-| `apps/web-overlay/src/app/not-found.tsx` | 25 |
+| `apps/web-overlay/src/app/not-found-client.tsx` | 25 |
+| `apps/web-overlay/src/app/not-found.tsx` | 16 |
 | `apps/web-overlay/src/app/offline/error.tsx` | 17 |
 | `apps/web-overlay/src/app/offline/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/offline/page.tsx` | 67 |
@@ -3502,6 +3503,7 @@
 | `apps/web-overlay/test/navigation-save-log.test.ts` | 238 |
 | `apps/web-overlay/test/nested-interactive.test.ts` | 307 |
 | `apps/web-overlay/test/normalize-tags.test.ts` | 111 |
+| `apps/web-overlay/test/not-found-title.test.ts` | 55 |
 | `apps/web-overlay/test/not-found.test.ts` | 152 |
 | `apps/web-overlay/test/notification-badge.test.ts` | 20 |
 | `apps/web-overlay/test/notifications.test.ts` | 51 |

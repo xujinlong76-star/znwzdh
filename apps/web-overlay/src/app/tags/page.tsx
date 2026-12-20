@@ -8,6 +8,9 @@ import { buildTagCloudPayload, type TagCloudPayload } from '@/lib/tag-cloud-payl
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { TagCloud } from '@/components/tag-cloud'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { JsonLd } from '@/components/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { absUrl, MAX_ITEM_LIST } from '@/lib/seo/json-ld'
 
 /**
  * 标题与描述（2026-10-21 从 layout 迁来）。
@@ -69,6 +72,15 @@ async function loadTags(): Promise<TagCloudPayload | null> {
 
 export default async function TagsPage() {
   const payload = await loadTags()
+  // ItemList 的绝对 URL 只认配置口径 origin（NAVHUB_SITE_URL，生产为 www）；
+  // 缺失时不输出，不读请求头取 origin——那会把静态路由拖成动态渲染。
+  const origin = configuredSiteOrigin()
+  // 只列核心档（count>=2，与 SSR 可见内链同源）按引用站点数降序取前
+  // MAX_ITEM_LIST：长尾单站标签不进清单（其详情页本就弱索引），全量列
+  // 会让 JSON-LD 膨胀成页面体积大头；降级/空数据时不输出空清单。
+  const itemListTags = [...(payload?.tags ?? [])]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, MAX_ITEM_LIST)
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
@@ -78,6 +90,22 @@ export default async function TagsPage() {
             { label: '标签云', path: '/tags' },
           ]}
         />
+        {origin && itemListTags.length > 0 ? (
+          <JsonLd
+            data={{
+              '@context': 'https://schema.org',
+              '@type': 'ItemList',
+              name: '标签总览',
+              numberOfItems: itemListTags.length,
+              itemListElement: itemListTags.map((tag, i) => ({
+                '@type': 'ListItem',
+                position: i + 1,
+                name: tag.name,
+                url: absUrl(origin, `/tags/${encodeURIComponent(tag.slug)}`),
+              })),
+            }}
+          />
+        ) : null}
         <TagCloud initialTags={payload?.tags ?? null} initialSummary={payload?.summary ?? null} />
       </div>
       <Footer />

@@ -25,25 +25,11 @@ import { recordOfflineVisit } from '@/lib/offline-recent'
 import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
 import { type HubSite } from '@/lib/navhub-api/types';
 import { countUniqueRankPlugins, hotEmptyDescription, rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
-import {
-  RANK_DOMAINS,
-  curatedBadge,
-  filterByDomain,
-  filterPluginsByDomain,
-  parseDomain,
-  resolveHeatMode,
-  sortCurated,
-  type RankDomain,
-} from '@/lib/rank-mode'
+import { RANK_DOMAINS, curatedBadge, filterByDomain, filterPluginsByDomain, parseDomain, resolveHeatMode, sortCurated, type RankDomain } from '@/lib/rank-mode'
 import { filterAllRankGroups, shouldMergeInstallRanks } from '@/lib/plugins/rank-eligibility'
 import { freshnessClass, freshnessLabel, freshnessLevel } from '@/lib/rank-freshness'
 import { filterDisplayTags, normalizeTag } from '@/lib/tag-hygiene'
-import {
-  PLUGIN_KIND_CLASS,
-  PLUGIN_KIND_LABEL,
-  inferPluginKind,
-  pluginHighlight,
-} from '@/lib/plugins/plugin-kind'
+import { PLUGIN_KIND_CLASS, PLUGIN_KIND_LABEL, inferPluginKind, pluginHighlight } from '@/lib/plugins/plugin-kind'
 import { formatAbsoluteTime } from '@/lib/format-relative-time'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { getIdentity } from '@/lib/identity'
@@ -57,6 +43,7 @@ import { Button } from '@/registry/new-york/ui/button'
 import { DensityToggle } from '@/components/density-toggle'
 import { SiteFavicon } from '@/components/site-favicon'
 import { EmptyState } from '@/components/ui/empty-state'
+import { HotEmptyHubLinks } from './hot-empty-hub-links'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { normalizeSearchQuery } from '@/lib/search-page'
@@ -260,6 +247,12 @@ export default function HotView({
     () => countUniqueRankPlugins(filteredPluginRankings),
     [filteredPluginRankings],
   )
+  // 插件计数=列表行数（四榜行数和）：徽标/分母与用户数得到的行数一致，
+  // 不再报去重插件数（旧口径徽标 15 条、列表四榜行数却更多）。
+  const countPluginRows = (g: PluginRankGroups) =>
+    g.trending.length + g.popular.length + g.rating.length + g.fresh.length
+  const domainPluginRows = countPluginRows(domainPluginRankings)
+  const filteredPluginRows = countPluginRows(filteredPluginRankings)
   // 本机榜单筛选的查询也要进搜索历史（计数取当前 tab 的匹配数）
   useLocalSearchRecorder(
     filterQuery,
@@ -684,7 +677,8 @@ export default function HotView({
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-amber-500/25 bg-amber-500/5 text-xs text-amber-700 dark:text-amber-400">
                 <Flame className="w-3 h-3" />
-                热度榜 {loading ? '—' : trending.length} 条
+                {/* 计数=当前领域列表数（旧口径报全域数，选领域后与列表不符） */}
+                热度榜 {loading ? '—' : domainTrending.length} 条
               </span>
               {/* 2026-11-21 时效分级：旧实现无差别中性灰，导致"今日热榜"配"4 天前重算"
                   毫无警示。现按 <6h / 6-24h / >24h 三档分级，超 24h 用琥珀色明示已过期。 */}
@@ -700,11 +694,11 @@ export default function HotView({
               )}
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-emerald-500/25 bg-emerald-500/5 text-xs text-emerald-700 dark:text-emerald-400">
                 <Sparkles className="w-3 h-3" />
-                新品 {loading ? '—' : fresh.length} 条
+                新品 {loading ? '—' : domainFresh.length} 条
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-violet-500/25 bg-violet-500/5 text-xs text-violet-700 dark:text-violet-400">
                 <Puzzle className="w-3 h-3" />
-                插件排行 {loading ? '—' : pluginTotal} 条
+                插件排行 {loading ? '—' : domainPluginRows} 条
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/60 bg-background/60 text-xs text-muted-foreground">
                 <TrendingUp className="w-3 h-3" />
@@ -739,11 +733,11 @@ export default function HotView({
             meta={
               <span className="font-mono">
                 {tab === 'trending' ? (
-                  <>显示 <strong className="font-semibold text-foreground">{filteredTrending.length}</strong> / {trending.length} 个站点</>
+                  <>显示 <strong className="font-semibold text-foreground">{filteredTrending.length}</strong> / {domainTrending.length} 个站点</>
                 ) : tab === 'new' ? (
-                  <>显示 <strong className="font-semibold text-foreground">{filteredFresh.length}</strong> / {fresh.length} 个站点</>
+                  <>显示 <strong className="font-semibold text-foreground">{filteredFresh.length}</strong> / {domainFresh.length} 个站点</>
                 ) : (
-                  <>显示 <strong className="font-semibold text-foreground">{filteredPluginTotal}</strong> / {pluginTotal} 个插件</>
+                  <>显示 <strong className="font-semibold text-foreground">{filteredPluginRows}</strong> / {domainPluginRows} 个插件</>
                 )}
               </span>
             }
@@ -825,9 +819,12 @@ export default function HotView({
                   title={notice ? '本次未能取回榜单数据' : '暂无访问量数据'}
                   description="访问量统计尚未积累，当前不生成排名；可先浏览全部站点，或稍后再来看看。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/">去主页浏览全部站点</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/">去主页浏览全部站点</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredTrending.length === 0 ? (
@@ -860,9 +857,12 @@ export default function HotView({
                   title={notice ? '本次未能取回新入库数据' : '暂无新入库数据'}
                   description="新入库站点会在收录完成后出现在这里；也可以先回主页或标签云逛逛。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/tags">浏览标签云</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/tags">浏览标签云</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredFresh.length === 0 ? (
@@ -905,9 +905,12 @@ export default function HotView({
                   title={pluginDegraded ? '本次未能取回插件排行' : '暂无插件排行数据'}
                   description="插件市场还没有可排行的插件；也可以先去市场看看全部插件。"
                   action={
-                    <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
-                      <Link href="/marketplace">去插件市场</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button asChild size="sm" variant="outline" className="text-xs min-h-11">
+                        <Link href="/marketplace">去插件市场</Link>
+                      </Button>
+                      <HotEmptyHubLinks />
+                    </div>
                   }
                 />
               ) : filteredPluginTotal === 0 ? (
@@ -950,7 +953,7 @@ export default function HotView({
               <Puzzle className="w-3.5 h-3.5 shrink-0 text-violet-600 dark:text-violet-400" />
               <span className="truncate">
                 插件市场已有{' '}
-                <strong className="font-semibold text-foreground">{pluginTotal}</strong>{' '}
+                <strong className="font-semibold text-foreground">{domainPluginRows}</strong>{' '}
                 条排行记录（飙升 / 安装 / 口碑 / 新作）
               </span>
             </span>

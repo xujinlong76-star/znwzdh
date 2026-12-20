@@ -7,6 +7,7 @@
  *  3. 搜索命中：搜「PPT」「简历」这类词要真能筛到，空查询返回全部。
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 
 import {
   LEGACY_GROUP_BY_ID,
@@ -120,3 +121,24 @@ describe('A3 分组脏值与原型键不得进渲染层（/scenes 渲染崩溃�
     expect(groupOfScene({ id: '__proto__' })).toBe('life')
   })
 })
+
+describe("/scenes 索引空态/降级态枢纽出口（SEO 内链守卫）", () => {
+  // 2026-12-18：降级态文案说「从分类里慢慢逛」却只有回首页一链，
+  // 真空态纯文本零链接——爬虫与用户都走进死胡同。两处补齐
+  // /category、/similar、/sites 枢纽出口，本守卫防回归。
+  const read = (rel: string) =>
+    readFileSync(new URL(rel, import.meta.url), "utf8");
+  const hubs = ['href="/"', 'href="/category"', 'href="/similar"', 'href="/sites"'];
+
+  it("降级态（中枢不可达）含四枢纽出口", () => {
+    const src = read("../src/app/scenes/page.tsx");
+    const block = src.slice(src.indexOf("场景包暂时加载不出来"), src.indexOf("场景包暂时加载不出来") + 1600);
+    for (const h of hubs) expect(block).toContain(h);
+  });
+
+  it("真空态（清单为空）含四枢纽出口", () => {
+    const src = read("../src/components/scenes/scenes-explorer.tsx");
+    const block = src.slice(src.indexOf("场景包还没准备好"), src.indexOf("场景包还没准备好") + 1600);
+    for (const h of hubs) expect(block).toContain(h);
+  });
+});

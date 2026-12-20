@@ -52,7 +52,7 @@ export interface NavigationContentProps {
    */
   cinemaInitial?: CinemaInitialData
   /** 插件精选微胶囊与小窗数据 */
-  pluginItems?: HubPluginItem[] | null
+  pluginItems?: Pick<HubPluginItem, "id" | "slug" | "name" | "kind">[] | null
   /* todayBadge（考试数据源）随 #619 删除；pluginSpotlight 槽位与方案 C「去插件精选」冲突不引入，DIY 内 PluginSpotlightContent 保留。 */
   /**
    * 新增，可选：服务端导航目录处于降级态（loadNavigationCatalog().degraded）。

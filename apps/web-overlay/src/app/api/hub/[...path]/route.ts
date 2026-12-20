@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { revalidateTag } from 'next/cache'
 import { verifyAdminSession } from '@/lib/auth'
 import { readServerSession } from '@/lib/auth-server-session'
@@ -53,11 +54,7 @@ import { decideHubRequest } from '@/lib/hub-route-policy'
  * HTTP 语义（超时 / 缓存头 / 空体状态码）的判定在 @/lib/hub-proxy，那里有单测。
  */
 
-const HUB_BASE = (
-  process.env.NAVHUB_STORAGE_BASE_URL ??
-  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-  'http://localhost:8787'
-).replace(/\/$/, '')
+const HUB_BASE = hubBaseUrl()
 
 /** body 上限 ~1MB，防止代理被大体拖死 */
 const MAX_BODY_BYTES = 1024 * 1024

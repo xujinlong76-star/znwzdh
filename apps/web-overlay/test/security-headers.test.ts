@@ -347,9 +347,42 @@ describe("COOP 可关：性能审计构建用", () => {
   });
 });
 
-describe("HSTS 只在明确 https 时下发", () => {  it("无 NAVHUB_PUBLIC_URL 时不下发（http 自托管不会被强制升级）", async () => {
+describe("HSTS 下发口径（2026-12-18 深测 N1 修订）", () => {
+  // 行为变更原因（不是「改断言凑绿」）：旧口径「只在 NAVHUB_HSTS=1 或
+  // NAVHUB_PUBLIC_URL=https 时下发」在宝塔生产构建上两个 env 都没设，
+  // 应用层 HTML 响应实测无 HSTS（nginx 侧有、Next 侧没有）。生产构建
+  // 默认下发、显式 http 公开地址或 NAVHUB_HSTS=0 才关，http 自托管仍有
+  // 明确逃生门；非生产（dev/test）维持旧口径不下发。
+  it("非生产且无 NAVHUB_PUBLIC_URL 时不下发（dev 不被强制升级）", async () => {
     delete process.env.NAVHUB_HSTS;
     delete process.env.NAVHUB_PUBLIC_URL;
+    (process.env as Record<string, string>).NODE_ENV = "development";
+    const headers = await loadHeaders();
+    expect(find(headers, "Strict-Transport-Security")).toBeUndefined();
+  });
+
+  it("生产构建默认下发（env 全缺也不裸奔，与 nginx 口径一致）", async () => {
+    delete process.env.NAVHUB_HSTS;
+    delete process.env.NAVHUB_PUBLIC_URL;
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    const headers = await loadHeaders();
+    expect(find(headers, "Strict-Transport-Security")?.value).toBe(
+      "max-age=31536000; includeSubDomains",
+    );
+  });
+
+  it("生产 + NAVHUB_HSTS=0 显式关闭（http 自托管逃生门）", async () => {
+    process.env.NAVHUB_HSTS = "0";
+    delete process.env.NAVHUB_PUBLIC_URL;
+    (process.env as Record<string, string>).NODE_ENV = "production";
+    const headers = await loadHeaders();
+    expect(find(headers, "Strict-Transport-Security")).toBeUndefined();
+  });
+
+  it("生产 + 显式 http 公开地址不下发（明确 http 形态不强制升级）", async () => {
+    delete process.env.NAVHUB_HSTS;
+    process.env.NAVHUB_PUBLIC_URL = "http://nav.example.com";
+    (process.env as Record<string, string>).NODE_ENV = "production";
     const headers = await loadHeaders();
     expect(find(headers, "Strict-Transport-Security")).toBeUndefined();
   });

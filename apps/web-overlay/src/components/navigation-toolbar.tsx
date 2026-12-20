@@ -355,28 +355,30 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             'flex items-center gap-1.5 transition-all duration-300 ease-out',
             mobileSearchOpen
               ? 'min-w-0 flex-1 sm:min-w-[260px] sm:max-w-[880px]'
-              : 'shrink-0 sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
+              : 'shrink-0 max-sm:w-full max-sm:justify-between sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
           )}
         >
-          {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏此前无品牌露出） */}
+          {/* 移动端唯一可见品牌主标题（2026-12-20 合并去除胶囊行重复标题；桌面侧栏自带 h1，此处仅 sm:hidden） */}
           {!mobileSearchOpen ? (
             <span
-              className="max-w-[96px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
+              role="heading"
+              aria-level={1}
+              className="max-w-[140px] truncate text-base font-bold tracking-tight text-foreground sm:hidden"
               title={siteConfig.basic.title || '山羊胡网'}
             >
               {(siteConfig.basic.title || '山羊胡网').replace(/网址|大全/g, '').slice(0, 6) || '山羊胡网'}
             </span>
           ) : null}
-          {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}
+          {/* 移动端搜索图标钮：幽灵无框，避免厚重直角大方框突兀；保持 h-10 w-10 类名兼顾布局守卫，窄屏热区 >=44px */}
           {!mobileSearchOpen ? (
             <button
               type="button"
               onClick={openMobileSearch}
               aria-label="打开搜索"
               aria-expanded={false}
-              className="inline-flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
+              className="inline-flex h-10 w-10 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-none border-0 bg-transparent text-foreground/80 transition-colors hover:bg-muted/60 hover:text-foreground sm:hidden cursor-pointer"
             >
-              <Search className="h-4.5 w-4.5" aria-hidden />
+              <Search className="h-5 w-5" aria-hidden />
             </button>
           ) : null}
           <div className={cn('min-w-0 flex-1', mobileSearchOpen ? 'block' : 'hidden sm:block')}>

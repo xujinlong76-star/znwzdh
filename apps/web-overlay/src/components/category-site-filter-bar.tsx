@@ -286,7 +286,7 @@ export function CategorySiteFilterBar({
             autoCorrect="off"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder={`在「${categoryName}」本页 ${totalCount} 站中筛选…`}
+            placeholder={`在「${categoryName}」本页 ${totalCount} 个站点中筛选…`}
             className="w-full h-9 pl-9 pr-8 text-base sm:text-xs rounded-xl border border-border/80 bg-background/80 shadow-2xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-all"
           />
           {query && (

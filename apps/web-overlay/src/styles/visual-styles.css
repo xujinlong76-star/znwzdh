@@ -17,6 +17,30 @@ html[data-visual-style] [data-custom-size] {
   border-radius: 0 !important;
 }
 
+/* 详情页全直角红线（2026-12-20 William/Muse 终审裁定）：
+   双风格（editorial 与 atelier）下详情页全部卡片、面板、按钮、标签、输入框与媒体框
+   一律 0px 直角（仅保留 8px/12px 状态圆点与转圈 loader）；atelier 仍通过冷灰画布 + 钴蓝
+   主色 + 柔和阴影维持鲜明风格差异。 */
+html[data-visual-style] [data-page-scope="site-detail"] :is(
+  .rounded,
+  [class*="rounded-2xl"],
+  [class*="rounded-xl"],
+  [class*="rounded-lg"],
+  [class*="rounded-md"],
+  [class*="rounded-sm"],
+  [data-visual-role="hero"],
+  [data-visual-role="panel"],
+  [data-visual-role="card"],
+  [data-visual-role="screenshot"],
+  [data-site-icon-frame],
+  button,
+  a,
+  span.rounded-full,
+  div.rounded-full
+):not(.w-2):not(.h-2):not(.w-1\.5):not(.w-3):not(.animate-spin) {
+  border-radius: 0 !important;
+}
+
 /* 自设尺寸保护：绝不强制覆盖 inline/custom width 或 height，仅防窄屏横向溢出 */
 html[data-visual-style] [data-custom-size] {
   max-width: 100%;

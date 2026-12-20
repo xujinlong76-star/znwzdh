@@ -1,11 +1,9 @@
 /**
- * 视觉成品度 · 图片圆角残留守卫（2026-12-16）。
+ * 视觉成品度 · 图片/横幅直角红线守卫（2026-12-20 改写，原 2026-12-16 圆角守卫）。
  *
- * 走查发现：rich 卡片横幅（navigation-card.tsx -> CardThumbnailVisual）的
- * boxClassName 只有 "h-28 w-full shrink-0"，无圆角；卡片根 overflow-hidden
- * 的裁剪圆角只在非编辑态生效，编辑态 overflow-visible! 时横幅四角露出直角，
- * 且 banner 自身作为独立色块/图片条应有圆角。修复只加圆角类，不改 William
- * 定性/既定的 h-28 高度与整宽尺寸（保留自定义尺寸）。
+ * 原因：William 与 Muse 于 2026-12-20 终审裁定全站图片、图标与横幅容器一律
+ * 直角（0px / rounded-none），消除与直角红线的冲突；同时保留既定 h-28 整宽
+ * 尺寸，不压扁自定义图片/横幅宽高。断言随新行为改写，不删守卫。
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -18,12 +16,13 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HERE, '..', '..', 'web-overlay')
 const readOverlay = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
-describe('照片/图片圆角残留：rich 卡片横幅', () => {
-  it('banner box 保留 h-28 w-full shrink-0 且带圆角', () => {
+describe('照片/图片直角红线：rich 卡片横幅', () => {
+  it('banner box 保留 h-28 w-full shrink-0 且为 0px 直角（rounded-none）', () => {
     const src = readOverlay('src/components/navigation-card.tsx')
     // 保留既定横幅尺寸（h-28 = 112px 高度 / 整宽）
     expect(src).toContain('h-28 w-full shrink-0')
-    // 圆角：横幅容器带 rounded-xl（与卡片 rounded-xl 同档）
-    expect(src).toMatch(/boxClassName="h-28 w-full shrink-0 rounded-xl"/)
+    // 2026-12-20 新行为：横幅容器统一直角 rounded-none，禁止回退 rounded-xl
+    expect(src).toMatch(/boxClassName="h-28 w-full shrink-0 rounded-none"/)
+    expect(src).not.toContain('boxClassName="h-28 w-full shrink-0 rounded-xl"')
   })
 })

@@ -247,7 +247,8 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
   })
 
   it('rich 横幅固定高度、图片懒加载，加载失败有首字母回落（无布局偏移）', () => {
-    expect(cardSrc).toContain('boxClassName="h-28 w-full shrink-0 rounded-xl"')
+    // 2026-12-20 终审直角红线：rich 横幅容器同步改 rounded-none（保留 h-28 w-full 尺寸），不删断言。
+    expect(cardSrc).toContain('boxClassName="h-28 w-full shrink-0 rounded-none"')
     expect(cardSrc).toContain('loading="lazy"')
     expect(cardSrc).toContain('decoding="async"')
     expect(cardSrc).toContain('onError={() => setImgFailed(true)}')

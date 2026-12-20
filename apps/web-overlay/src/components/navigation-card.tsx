@@ -1014,7 +1014,7 @@ export function SiteCardBody({
             <CardThumbnailVisual
               thumbnail={thumbnail}
               title={item.title}
-              boxClassName="h-28 w-full shrink-0 rounded-xl"
+              boxClassName="h-28 w-full shrink-0 rounded-none"
               imgClassName="h-11 w-11 object-contain drop-shadow-sm"
               monogramClassName="text-3xl"
               imgWidth={56}

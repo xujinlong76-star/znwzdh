@@ -1,0 +1,202 @@
+[
+  {
+    "page": "detail",
+    "style": "editorial",
+    "vp": "desktop",
+    "httpStatus": 200,
+    "fn": "detail-editorial-desktop.png",
+    "a": {
+      "hasScope": true,
+      "attr": "editorial",
+      "bodyBg": "rgb(250, 248, 245)",
+      "ovf": false,
+      "scrollW": 1430,
+      "innerW": 1440,
+      "imgs": 19,
+      "broken": 17,
+      "badRadiusCount": 0,
+      "badRadius": []
+    },
+    "errors": []
+  },
+  {
+    "page": "detail",
+    "style": "editorial",
+    "vp": "mobile",
+    "httpStatus": 200,
+    "fn": "detail-editorial-mobile.png",
+    "a": {
+      "hasScope": true,
+      "attr": "editorial",
+      "bodyBg": "rgb(250, 248, 245)",
+      "ovf": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "imgs": 19,
+      "broken": 17,
+      "badRadiusCount": 0,
+      "badRadius": []
+    },
+    "errors": []
+  },
+  {
+    "page": "detail",
+    "style": "atelier",
+    "vp": "desktop",
+    "httpStatus": 200,
+    "fn": "detail-atelier-desktop.png",
+    "a": {
+      "hasScope": true,
+      "attr": "atelier",
+      "bodyBg": "rgb(246, 247, 249)",
+      "ovf": false,
+      "scrollW": 1430,
+      "innerW": 1440,
+      "imgs": 19,
+      "broken": 17,
+      "badRadiusCount": 0,
+      "badRadius": []
+    },
+    "errors": []
+  },
+  {
+    "page": "detail",
+    "style": "atelier",
+    "vp": "mobile",
+    "httpStatus": 200,
+    "fn": "detail-atelier-mobile.png",
+    "a": {
+      "hasScope": true,
+      "attr": "atelier",
+      "bodyBg": "rgb(246, 247, 249)",
+      "ovf": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "imgs": 19,
+      "broken": 17,
+      "badRadiusCount": 0,
+      "badRadius": []
+    },
+    "errors": []
+  },
+  {
+    "page": "home",
+    "style": "editorial",
+    "vp": "mobile",
+    "httpStatus": 200,
+    "fn": "home-editorial-mobile.png",
+    "a": {
+      "attr": "editorial",
+      "bodyBg": "rgb(250, 248, 245)",
+      "ovf": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "visibleBrandCount": 1,
+      "searchBtn": {
+        "w": 44,
+        "h": 44,
+        "border": "0px",
+        "bg": "rgba(0, 0, 0, 0)",
+        "br": "0px"
+      },
+      "smallBtnCount": 0,
+      "smallBtns": [],
+      "checkedBtns": [
+        {
+          "label": "打开搜索",
+          "w": 44,
+          "h": 44
+        },
+        {
+          "label": "切换工作区与快捷功能",
+          "w": 116,
+          "h": 44
+        },
+        {
+          "label": "快捷坞：极速置顶、常用与全部快捷站点",
+          "w": 80,
+          "h": 44
+        },
+        {
+          "label": "收起「AI 工具」",
+          "w": 44,
+          "h": 44
+        },
+        {
+          "label": "收起「后端与云」",
+          "w": 44,
+          "h": 44
+        },
+        {
+          "label": "收起「开发者资源」",
+          "w": 44,
+          "h": 44
+        }
+      ],
+      "imgs": 4,
+      "broken": 0,
+      "badRImg": 0
+    },
+    "errors": []
+  },
+  {
+    "page": "home",
+    "style": "atelier",
+    "vp": "mobile",
+    "httpStatus": 200,
+    "fn": "home-atelier-mobile.png",
+    "a": {
+      "attr": "atelier",
+      "bodyBg": "rgb(246, 247, 249)",
+      "ovf": false,
+      "scrollW": 390,
+      "innerW": 390,
+      "visibleBrandCount": 1,
+      "searchBtn": {
+        "w": 44,
+        "h": 44,
+        "border": "0px",
+        "bg": "rgba(0, 0, 0, 0)",
+        "br": "0px"
+      },
+      "smallBtnCount": 0,
+      "smallBtns": [],
+      "checkedBtns": [
+        {
+          "label": "打开搜索",
+          "w": 44,
+          "h": 44
+        },
+        {
+          "label": "切换工作区与快捷功能",
+          "w": 116,
+          "h": 44
+        },
+        {
+          "label": "快捷坞：极速置顶、常用与全部快捷站点",
+          "w": 80,
+          "h": 44
+        },
+        {
+          "label": "收起「AI 工具」",
+          "w": 44,
+          "h": 44
+        },
+        {
+          "label": "收起「后端与云」",
+          "w": 44,
+          "h": 44
+        },
+        {
+          "label": "收起「开发者资源」",
+          "w": 44,
+          "h": 44
+        }
+      ],
+      "imgs": 4,
+      "broken": 0,
+      "badRImg": 0
+    },
+    "errors": []
+  }
+]

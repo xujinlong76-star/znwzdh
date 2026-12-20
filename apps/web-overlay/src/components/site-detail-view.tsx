@@ -692,7 +692,7 @@ export function SiteDetailView({
 
   return (
     <Container as="main" id="main-content">
-      <div className="py-6 sm:py-10 max-w-4xl mx-auto space-y-8">
+      <div data-page-scope="site-detail" className="py-6 sm:py-10 max-w-4xl mx-auto space-y-8">
         {/* 面包屑：服务端渲染（可见 DOM 与 BreadcrumbList 同源） */}
         {breadcrumb}
 

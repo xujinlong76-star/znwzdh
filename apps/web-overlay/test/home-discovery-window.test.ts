@@ -104,12 +104,18 @@ describe('首页「站内搜索 × AI 找站 × 找相似」三合一唯一搜�
     const toolbar = readOverlay('src/components/navigation-toolbar.tsx')
     expect(toolbar).toContain('sm:grid-cols-2')
     expect(toolbar).toContain('<AppearanceQuickPopover')
+    // 2026-12-20 去重修复：移动端唯一可见品牌主标题收敛在顶栏，不再在胶囊行重复渲染「山羊胡导航」
+    expect(toolbar).toContain('role="heading"')
+    expect(toolbar).toContain('aria-level={1}')
+    expect(toolbar).toContain('山羊胡')
 
     const sidebar = readOverlay('src/components/sidebar.tsx')
     expect(sidebar).not.toContain('aria-label="探索与专题"')
 
     const capsuleRow = readOverlay('src/components/home-capsule-row.tsx')
-    expect(capsuleRow).toContain('role="heading" aria-level={1}')
-    expect(capsuleRow).toContain('山羊胡导航')
+    // 剔除文件头历史 JSDoc 注释后断言渲染体不再重复输出移动端品牌标题
+    const capsuleCode = capsuleRow.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    expect(capsuleCode).not.toContain('山羊胡导航')
+    expect(capsuleCode).not.toContain('role="heading" aria-level={1}')
   })
 })

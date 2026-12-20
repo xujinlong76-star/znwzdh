@@ -1378,8 +1378,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               <button
                                 type="button"
                                 onClick={() => toggleCollapseCategory(category.id)}
-                                /* 视觉 28px，::before 扩 44px 触摸热区——视觉变小不拿可用性换。 */
-                                className="relative -ml-1 flex h-7 w-7 items-center justify-center rounded-md p-0 text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
+                                /* 移动端真实点击区 44×44px（清零 <44px 按钮）；桌面 sm+ 收回紧凑 28px 并保留 ::before 热区。 */
+                                className="relative -ml-1 flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-md p-0 text-muted-foreground transition-all sm:before:absolute sm:before:-inset-2 sm:before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
                                 title={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
                                 aria-label={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
                                 aria-expanded={!isCollapsed}

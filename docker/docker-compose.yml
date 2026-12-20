@@ -271,8 +271,9 @@ services:
       # 构建身份：/api/health 回显 build.sha/version，API 与 Web 同值核对部署版本。
       NAVHUB_BUILD_SHA: ${NAVHUB_BUILD_SHA:-}
       NAVHUB_VERSION: ${NAVHUB_VERSION:-}
-      # HSTS 运行时同值透传（next.config.js 读 NAVHUB_HSTS=1 或 NAVHUB_PUBLIC_URL
-      # 为 https 时下发 Strict-Transport-Security）；与 build.args 同设，重建才固化。
+      # HSTS 运行时同值透传（next.config.js 生产构建默认下发
+      # Strict-Transport-Security，NAVHUB_HSTS=0 或显式 http 公开 URL 关闭）；
+      # 与 build.args 同设，重建才固化。
       NAVHUB_HSTS: ${NAVHUB_HSTS:-}
       NAVHUB_PUBLIC_URL: ${NAVHUB_PUBLIC_URL:-}
       # IndexNow key 托管路由运行时读同名变量；rewrite 映射在构建期生成，两处同值。

@@ -162,7 +162,9 @@ const nextConfig = {
   },
   // 安全响应头：Docker 自托管走 `next start`，vercel.json 里的头在那种形态下不生效，
   // 因此把头下沉到应用本身，任何部署形态都一致。
-  // HSTS 只在明确 https 时下发（http 自托管一旦下发就会被浏览器强制升级）；
+  // HSTS 生产构建默认下发（2026-12-18 深测 N1：旧「明确 https 才下发」口径
+  // 在宝塔生产构建 env 全缺时应用层无 HSTS）；NAVHUB_HSTS=0 或显式 http
+  // 公开地址关闭（http 自托管一旦下发就会被浏览器强制升级）；
   // CSP 默认 enforce + nonce 路线默认开（2026-12-07 拍板，§6.1 实测证据见
   // docs/CSP-ROLLOUT.md §7）；逃生门 NAVHUB_CSP_REPORT_ONLY=1 / NAVHUB_CSP=off。
   async headers() {
@@ -197,10 +199,19 @@ const nextConfig = {
       { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
     ];
     // HSTS（R24）：统一为 max-age=31536000; includeSubDomains，与中枢
-    // apps/api/src/server.ts 的取值对齐；http-only 的自托管一旦下发就会被浏览器
-    // 强制升级，因此只在明确 https 时开启。preload 暂不加：提交后难以快速撤销，
-    // 且要求全部子域都支持 https——自托管部署形态各异，评估结论见 W3 笔记。
-    const hsts = process.env.NAVHUB_HSTS === "1" || (process.env.NAVHUB_PUBLIC_URL || "").startsWith("https://");
+    // apps/api/src/server.ts 及生产 nginx 的取值对齐。2026-12-18 深测 N1：
+    // 旧口径「NAVHUB_HSTS=1 或 NAVHUB_PUBLIC_URL=https 才下发」在宝塔生产
+    // 构建上两个 env 都没设，应用层 HTML 响应实测无 HSTS（nginx 侧有）。
+    // 改为生产构建默认下发；逃生门保留两条：NAVHUB_HSTS=0 显式关闭、
+    // NAVHUB_PUBLIC_URL 显式 http://（明确 http-only 自托管不强制升级）。
+    // NAVHUB_HSTS=1 仍可强制开（非生产亦开）。preload 暂不加：提交后难以
+    // 快速撤销，且要求全部子域都支持 https——自托管部署形态各异，见 W3 笔记。
+    const publicUrl = process.env.NAVHUB_PUBLIC_URL || "";
+    const hsts =
+      process.env.NAVHUB_HSTS === "1" ||
+      (process.env.NAVHUB_HSTS !== "0" &&
+        !publicUrl.startsWith("http://") &&
+        (publicUrl.startsWith("https://") || process.env.NODE_ENV === "production"));
     if (hsts) {
       hosts.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
     }

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T03:46:55.072Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T03:48:42.676Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -787,7 +787,7 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `apps/web/UPSTREAM.md` | 15 |
-| `apps/web/next.config.js` | 445 |
+| `apps/web/next.config.js` | 456 |
 | `apps/web/package.json` | 82 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web/src/app/api/search/route.ts` | 93 |
@@ -815,7 +815,7 @@
 | :--- | ---: |
 | `apps/web-overlay/UPSTREAM.md` | 15 |
 | `apps/web-overlay/eslint.config.mjs` | 111 |
-| `apps/web-overlay/next.config.js` | 445 |
+| `apps/web-overlay/next.config.js` | 456 |
 | `apps/web-overlay/package.json` | 82 |
 | `apps/web-overlay/postcss.config.js` | 6 |
 | `apps/web-overlay/public/.well-known/security.txt` | 4 |
@@ -3162,7 +3162,7 @@
 | `apps/web-overlay/test/brief-timeline.test.ts` | 189 |
 | `apps/web-overlay/test/browser-storage-layer.test.ts` | 492 |
 | `apps/web-overlay/test/bug-hunt-g-render.test.ts` | 84 |
-| `apps/web-overlay/test/canonical-coverage.test.ts` | 99 |
+| `apps/web-overlay/test/canonical-coverage.test.ts` | 116 |
 | `apps/web-overlay/test/card-keyboard-access-guard.test.ts` | 77 |
 | `apps/web-overlay/test/card-single-tab-stop.test.ts` | 119 |
 | `apps/web-overlay/test/card-site-detail-link.test.ts` | 99 |
@@ -3645,7 +3645,7 @@
 | `apps/web-overlay/test/search-zero-result-rescue.test.ts` | 295 |
 | `apps/web-overlay/test/section-state.test.ts` | 69 |
 | `apps/web-overlay/test/secure-random.test.ts` | 129 |
-| `apps/web-overlay/test/security-headers.test.ts` | 374 |
+| `apps/web-overlay/test/security-headers.test.ts` | 407 |
 | `apps/web-overlay/test/self-signed-cert.ts` | 162 |
 | `apps/web-overlay/test/seo-index-loop.test.ts` | 200 |
 | `apps/web-overlay/test/seo-invariants.test.ts` | 105 |
@@ -4181,7 +4181,7 @@
 | `docker/Dockerfile.web` | 117 |
 | `docker/Dockerfile.web.slim` | 94 |
 | `docker/docker-compose.standard.yml` | 151 |
-| `docker/docker-compose.yml` | 435 |
+| `docker/docker-compose.yml` | 436 |
 | `docker/entrypoint-web-standalone.sh` | 15 |
 | `docker/entrypoint-web.sh` | 29 |
 | `docker/entrypoint.sh` | 57 |

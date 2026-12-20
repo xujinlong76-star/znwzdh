@@ -207,8 +207,8 @@ test.describe('搜索结果卡一键收藏（AC-F2/F3/F4）', () => {
     // 站点：先查 /api/search 是否已经能搜到，能就跳过建站（幂等）
     const probe = await req.get(`${base}/api/search?q=${encodeURIComponent('E2E 收藏可达性')}&limit=5`);
     if (probe.ok()) {
-      const found = (await probe.json()) as { items?: Array<{ site?: { url?: string } }> } | Array<{ url?: string }>;
-      const items = Array.isArray(found) ? found : (found.items ?? []);
+      const found = (await probe.json()) as { hits?: Array<{ site?: { url?: string } }> } | Array<{ url?: string }>;
+      const items = Array.isArray(found) ? found : (found.hits ?? []);
       if (items.some((i) => (i as { url?: string }).url === SITE_URL || (i as { site?: { url?: string } }).site?.url === SITE_URL)) {
         seeded = true;
         return;

@@ -24,7 +24,7 @@ describe('通知页实际 markRead 回调', () => {
   it.each([
     [503, { ok: false }],
     [401, { ok: false }],
-    [200, { ok: true, marked: false }],
+    [200, { ok: false, marked: false }],
   ])('HTTP %s 未确认标读时保留未读并反馈失败', async (status, body) => {
     const page = markReadHarness(Response.json(body, { status }))
     await page.markRead('n1')
@@ -37,6 +37,14 @@ describe('通知页实际 markRead 回调', () => {
     const page = markReadHarness(Response.json({ ok: true, marked: true }))
     await page.markRead('n1')
     expect(page.snapshot().unread).toBe(0)
+    expect(page.snapshot().items[0].readAt).toEqual(expect.any(Number))
+    expect(page.toast).not.toHaveBeenCalled()
+  })
+
+  it('幂等已读（200 marked:false）不误报失败、染灰且不重复扣未读', async () => {
+    const page = markReadHarness(Response.json({ ok: true, marked: false }))
+    await page.markRead('n1')
+    expect(page.snapshot().unread).toBe(1)
     expect(page.snapshot().items[0].readAt).toEqual(expect.any(Number))
     expect(page.toast).not.toHaveBeenCalled()
   })

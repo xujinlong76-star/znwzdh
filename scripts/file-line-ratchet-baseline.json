@@ -158,7 +158,7 @@
       "batch": "2026-12-14 收紧 1258→1249；原批次：未排期"
     },
     "apps/web-overlay/src/app/search/search-results.tsx": {
-      "lines": 1242,
+      "lines": 1238,
       "batch": "2026-12-14 重钉 1218→1242（+24）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期"
     },
     "apps/api/src/server.ts": {

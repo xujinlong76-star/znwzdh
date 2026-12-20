@@ -256,7 +256,9 @@ export function topSearchHotkeyMatches(
 export function spotlightModalHotkeyMatches(event: KeyboardEvent, mode: SpotlightShortcutMode): boolean {
   const key = typeof event.key === 'string' ? event.key : ''
   const modShiftK = (event.metaKey || event.ctrlKey) && event.shiftKey && key.toLowerCase() === 'k'
-  const slash = key === '/' && !isEditableTarget(event.target)
+  // Shift+/ 是「?」（快捷键指南的键）：部分布局/环境 e.key 仍为 '/'，
+  // 不排除 shiftKey 会把 ? 抢成搜索呼出（2026-12-16 实测）。
+  const slash = key === '/' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && !isEditableTarget(event.target)
   if (modShiftK) return mode === 'mod+k' || mode === 'both'
   if (slash) return mode === 'slash' || mode === 'both'
   return false

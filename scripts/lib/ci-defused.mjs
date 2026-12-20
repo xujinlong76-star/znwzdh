@@ -372,7 +372,11 @@ export const DEFUSED_GATES = [
   {
     job: "verify-gates",
     reporterStepId: "defused-gates",
-    // R-06：无 pnpm install（五步皆纯 node 脚本，零依赖）；行数棘轮 2026-12-14 接线。
+    // R-06：无 pnpm install（六步皆纯 node 脚本，零依赖、互不依赖）；行数棘轮 2026-12-14 接线。
+    // independentGates：每道门禁都必须带 if: always()——2026-12-18 实证（PR #936/#939-945
+    // 同红）：file-index 一红，排最后的 generated-consistency 整步 skipped；ratchet 一红，
+    // boundaries 也 skipped。一轮 CI 只暴露第一道红，其余红要等下一轮才看得见。
+    independentGates: true,
     env: [],
     gates: [
       { id: "file-line-ratchet", label: "文件行数棘轮（check-file-line-ratchet）" },
@@ -658,6 +662,23 @@ export function defusedWiringProblems(jobBlock, entry) {
         `${entry.job}: ${gate.id} 在作业里带 continue-on-error，登记表却当它是硬门禁——` +
           "它红了不判红也不挡路，请补 soft: true（否则读数会把被吞掉的退出码讲成门禁判红）",
       );
+    }
+  }
+
+  // 互不依赖的门禁作业（independentGates，如 verify-gates 六道纯 node 检查）：
+  // 每道都必须带 always()，否则排在第一道红后面的门禁整步 skipped，
+  // 一轮 CI 只暴露一道红（2026-12-18 PR #936/#939-945 同红实证）。
+  // 有 install / 构建前置的作业不适用：前置红了后面跑也只会噪声失败。
+  if (entry.independentGates) {
+    for (const gate of entry.gates ?? []) {
+      const at = indexOf(gate.id);
+      if (at < 0) continue; // 「找不到 id」上面那条已经报了
+      if (!/if:\s*(?:\$\{\{\s*)?always\(\)/.test(steps[at])) {
+        problems.push(
+          `${entry.job}: ${gate.id} 没有 if: always()——本作业门禁互不依赖，` +
+            "上游一道红就会把它整步 skipped，这轮 CI 看不见它红不红",
+        );
+      }
     }
   }
   return problems;

@@ -679,7 +679,7 @@ export function DramaContent({
                 : "这个题材暂无收录"
               : `没找到叫「${query.trim()}」的剧`}
             。换个题材或剧名试试，或去
-            <Link href="/category/duanju" className="underline">
+            <Link href="/category/short-drama" className="underline">
               短剧分类
             </Link>
             看看。
@@ -689,7 +689,7 @@ export function DramaContent({
             {unifiedItems.length === 0 ? (
               <p className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
                 首批热门剧正在整理，稍后上新。先逛逛上面的平台入口，或去
-                <Link href="/category/duanju" className="underline">
+                <Link href="/category/short-drama" className="underline">
                   短剧分类
                 </Link>
                 看看。

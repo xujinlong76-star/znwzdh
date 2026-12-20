@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T05:12:21.362Z（--check 比对时忽略本行）
+> 生成时间：2026-12-20T16:40:50.586Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,10 +14,10 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 22 | 22 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 651 | 648 | 3 |
+| `apps/api` | 652 | 649 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9708 | 3146 | 6562 |
+| `apps/web-overlay` | 9714 | 3152 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -27,10 +27,10 @@
 | `packages/ai` | 54 | 54 | 0 |
 | `packages/core` | 220 | 220 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
-| `packages/store` | 265 | 265 | 0 |
+| `packages/store` | 266 | 266 | 0 |
 | `scripts` | 395 | 395 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12106** | **5438** | **6667** |
+| **合计** | **12114** | **5446** | **6667** |
 
 ## `根级文件`
 
@@ -350,7 +350,8 @@
 | `apps/api/src/seed-plugins.ts` | 36 |
 | `apps/api/src/seed-retirements.ts` | 171 |
 | `apps/api/src/seed.ts` | 698 |
-| `apps/api/src/server.ts` | 1283 |
+| `apps/api/src/server-cors-guard.ts` | 16 |
+| `apps/api/src/server.ts` | 1270 |
 | `apps/api/src/site-decision.ts` | 364 |
 | `apps/api/src/site-probe.ts` | 271 |
 | `apps/api/src/stats-cache.ts` | 212 |
@@ -2226,7 +2227,8 @@
 | `apps/web-overlay/src/components/drama-content.tsx` | 745 |
 | `apps/web-overlay/src/components/drama-rankings-section.tsx` | 331 |
 | `apps/web-overlay/src/components/drama-retry-button.tsx` | 18 |
-| `apps/web-overlay/src/components/ecosystem-graph.tsx` | 1495 |
+| `apps/web-overlay/src/components/ecosystem-graph-meta.ts` | 8 |
+| `apps/web-overlay/src/components/ecosystem-graph.tsx` | 1489 |
 | `apps/web-overlay/src/components/elder-mode-toggle.tsx` | 59 |
 | `apps/web-overlay/src/components/favorite-button.tsx` | 74 |
 | `apps/web-overlay/src/components/favorites/conflict-drawer.tsx` | 214 |
@@ -2239,7 +2241,8 @@
 | `apps/web-overlay/src/components/global-floating-dock.tsx` | 78 |
 | `apps/web-overlay/src/components/global-top-bar.tsx` | 55 |
 | `apps/web-overlay/src/components/global-undo-runtime.tsx` | 16 |
-| `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 1007 |
+| `apps/web-overlay/src/components/graph/knowledge-star-map-modal-meta.ts` | 13 |
+| `apps/web-overlay/src/components/graph/knowledge-star-map-modal.tsx` | 996 |
 | `apps/web-overlay/src/components/half-screen-dock.tsx` | 145 |
 | `apps/web-overlay/src/components/handoff-card-with-cloud.tsx` | 52 |
 | `apps/web-overlay/src/components/handoff-card.tsx` | 301 |
@@ -2250,7 +2253,8 @@
 | `apps/web-overlay/src/components/home-diy-backup-dialog.tsx` | 1130 |
 | `apps/web-overlay/src/components/home-diy-create-category-dialog.tsx` | 75 |
 | `apps/web-overlay/src/components/home-diy-outline-dialog.tsx` | 1097 |
-| `apps/web-overlay/src/components/home-diy-toolbar.tsx` | 1160 |
+| `apps/web-overlay/src/components/home-diy-toolbar-meta.ts` | 26 |
+| `apps/web-overlay/src/components/home-diy-toolbar.tsx` | 1138 |
 | `apps/web-overlay/src/components/home-diy-trigger.tsx` | 163 |
 | `apps/web-overlay/src/components/home-drama-cinema.tsx` | 369 |
 | `apps/web-overlay/src/components/home-plugin-spotlight.tsx` | 64 |
@@ -2308,7 +2312,8 @@
 | `apps/web-overlay/src/components/nav-icon.tsx` | 70 |
 | `apps/web-overlay/src/components/navigation-card-variants.tsx` | 1401 |
 | `apps/web-overlay/src/components/navigation-card.tsx` | 1704 |
-| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2055 |
+| `apps/web-overlay/src/components/navigation-category-section-meta.ts` | 38 |
+| `apps/web-overlay/src/components/navigation-category-section.tsx` | 2020 |
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 165 |
 | `apps/web-overlay/src/components/navigation-content-sidebar.tsx` | 81 |
 | `apps/web-overlay/src/components/navigation-content-support.tsx` | 164 |
@@ -2504,7 +2509,8 @@
 | `apps/web-overlay/src/components/video-code-sandbox.tsx` | 270 |
 | `apps/web-overlay/src/components/video-concept-graph-dialog.tsx` | 189 |
 | `apps/web-overlay/src/components/video-confusion-radar.tsx` | 108 |
-| `apps/web-overlay/src/components/video-content.tsx` | 1757 |
+| `apps/web-overlay/src/components/video-content-meta.ts` | 14 |
+| `apps/web-overlay/src/components/video-content.tsx` | 1745 |
 | `apps/web-overlay/src/components/video-embed-facade.tsx` | 103 |
 | `apps/web-overlay/src/components/video-flashcard-deck.tsx` | 173 |
 | `apps/web-overlay/src/components/video-karaoke-subtitles.tsx` | 136 |
@@ -2516,7 +2522,8 @@
 | `apps/web-overlay/src/components/video-offline-manager.tsx` | 198 |
 | `apps/web-overlay/src/components/video-pip-window-renderer.tsx` | 62 |
 | `apps/web-overlay/src/components/video-player-control-bar.tsx` | 470 |
-| `apps/web-overlay/src/components/video-player-page.tsx` | 1833 |
+| `apps/web-overlay/src/components/video-player-page-meta.ts` | 22 |
+| `apps/web-overlay/src/components/video-player-page.tsx` | 1815 |
 | `apps/web-overlay/src/components/video-player-side-panel.tsx` | 479 |
 | `apps/web-overlay/src/components/video-playlist-tree.tsx` | 163 |
 | `apps/web-overlay/src/components/video-pomodoro-overlay.tsx` | 148 |
@@ -4984,8 +4991,9 @@
 | `packages/store/src/repository/site-prices.ts` | 191 |
 | `packages/store/src/repository/site-relations.ts` | 276 |
 | `packages/store/src/repository/site-tags-facets.ts` | 154 |
+| `packages/store/src/repository/site-url-conflict-error.ts` | 27 |
 | `packages/store/src/repository/sites-batch.ts` | 149 |
-| `packages/store/src/repository/sites.ts` | 1912 |
+| `packages/store/src/repository/sites.ts` | 1888 |
 | `packages/store/src/repository/stats.ts` | 32 |
 | `packages/store/src/repository/submission-reviews.ts` | 87 |
 | `packages/store/src/repository/system.ts` | 82 |

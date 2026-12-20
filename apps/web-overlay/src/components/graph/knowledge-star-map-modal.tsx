@@ -38,18 +38,7 @@ import { Input } from '@/registry/new-york/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { copyText, copyFailureToast } from '@/lib/clipboard'
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
-
-interface KnowledgeStarMapModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
-
-type ActiveTab = 'star-map' | 'path-finder' | 'dedup-audit'
+import { setOwnRecordValue, type ActiveTab, type KnowledgeStarMapModalProps } from './knowledge-star-map-modal-meta'
 
 /**
  * 知识星图弹窗：星图、演进路径与语义查重三页签，支持缩放平移与触屏拖拽。

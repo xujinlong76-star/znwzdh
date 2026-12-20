@@ -119,6 +119,8 @@ import { similarRoutes } from "./routes/similar.ts";
 import { crawlSourcesRoutes } from "./routes/crawl-sources.ts";
 import { crawlOperationsRoutes } from "./routes/crawl-operations.ts";
 import { authBetterRoutes } from "./routes/auth-better.ts";
+import { assertProductionCors } from "./server-cors-guard.ts";
+export { assertProductionCors };
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -139,21 +141,6 @@ const AUTH_SUCCESS_AUDIT_AT = new Map<string, number>();
 /** 开放模式警告只在进程里打一次：测试里反复 buildServer 不应刷屏。 */
 let OPEN_MODE_WARNED = false;
 
-/**
- * R31：生产 CORS 只列站点源，禁止 *（* 时浏览器本就禁凭据，且等于向任意
- * 来源开放跨域读；config.ts 只警告，这里在装配期直接拒绝启动）。
- */
-export function assertProductionCors(
-  corsOrigins: readonly string[],
-  nodeEnv: string = process.env.NODE_ENV ?? "",
-): void {
-  if (nodeEnv === "production" && corsOrigins.includes("*")) {
-    throw new Error(
-      "生产环境 NAVHUB_CORS_ORIGINS 不得为 *：请显式列出站点源（例如 NAVHUB_CORS_ORIGINS=https://nav.example.com），" +
-        "浏览器侧调用一律走 Next.js BFF 同源代理，不直连 :8787。",
-    );
-  }
-}
 
 /**
  * R25（2026-12-05 安全审计）：路由 scope 缺省即 public 是 fail-open 默认。

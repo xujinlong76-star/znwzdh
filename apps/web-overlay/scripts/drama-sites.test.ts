@@ -50,9 +50,10 @@ const NAV_WITH_AI = [
       {
         items: [
           { id: 't1', title: 'T1', href: 'https://t1.example.com' },
-          // broken 的站分类页仍保留并标失效，横幅计数须计入，否则与分类页对不上
+          // broken/pending 是巡检中间态，展示总数不计（2026-12-18 计数单一源 active 口径）
           { id: 't2', title: 'T2', href: 'https://t2.example.com', status: 'broken' },
           { id: 't3', title: 'T3', href: 'https://t3.example.com', enabled: false },
+          { id: 't5', title: 'T5', href: 'https://t5.example.com', status: 'pending' },
         ],
       },
       { items: [{ id: 't4', title: 'T4', href: 'https://t4.example.com' }] },
@@ -61,8 +62,8 @@ const NAV_WITH_AI = [
 ]
 
 describe('countCategorySites', () => {
-  it('递归数子分类下的站：broken 计入，enabled=false 剔除', () => {
-    expect(countCategorySites(NAV_WITH_AI, 'reg-ai-tools', 'AI 工具')).toBe(3)
+  it('递归数子分类下的站：只数 active 在架，broken/pending/enabled=false 剔除', () => {
+    expect(countCategorySites(NAV_WITH_AI, 'reg-ai-tools', 'AI 工具')).toBe(2)
   })
 
   it('按标题也能找到分类；找不到或数据非法时返回 null（不拿 0 顶替）', () => {

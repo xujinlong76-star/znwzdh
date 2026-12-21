@@ -64,7 +64,7 @@ test.describe('认证全流程', () => {
     const username = page.getByLabel('用户名');
     const email = page.getByLabel('邮箱');
     const password = page.getByLabel('密码', { exact: true });
-    const submit = page.getByRole('button', { name: '注册', exact: true });
+    const submit = page.getByRole('button', { name: /^(注册|正在准备表单…)$/ });
     try {
       await page.goto('/auth/signup', { waitUntil: 'commit' });
       await expect(username).toBeVisible();

@@ -22,7 +22,7 @@
     "build": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@navhub/core": "workspace:*",
     "@navhub/store": "workspace:*",
     "@navhub/ai": "workspace:*",

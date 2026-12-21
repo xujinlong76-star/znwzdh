@@ -22,7 +22,7 @@
     "@navhub/store": "workspace:*",
     "@fastify/cors": "11.4.3",
     "@fastify/rate-limit": "11.3.0",
-    "fastify": "5.12.9",
+    "fastify": "5.12.10",
     "sqlite-vec": "0.1.9",
     "better-sqlite3": "13.2.0",
     "better-auth": "1.7.30",
@@ -31,7 +31,7 @@
   "devDependencies": {
     "eslint": "10.15.0",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.75.0"
+    "typescript-eslint": "8.76.0"
   },
   "exports": {
     ".": {

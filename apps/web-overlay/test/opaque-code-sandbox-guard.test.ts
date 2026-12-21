@@ -273,9 +273,10 @@ describe('F：判据本身有效', () => {
 
   it('CSP 指令读取得到真值，取不到时如实为空而不是蒙混', () => {
     // §6.1 策略补全（2026-12-07）后真值：script-src 加 GA 精确域名、
-    // img-src 加 blob:（marketplace 预览图）；断言按新策略改写，判据意图不变。
+    // img-src 加 blob:（marketplace 预览图）；2026-12-18 再加 YouTube
+    // IFrame API 精确域名（www.youtube.com/iframe_api），仍无通配/unsafe-eval。
     expect(cspDirective('script-src')).toBe(
-      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.youtube.com",
     )
     expect(cspDirective('img-src')).toBe("img-src 'self' data: blob: https:")
     expect(cspDirective('no-such-src')).toBe('')

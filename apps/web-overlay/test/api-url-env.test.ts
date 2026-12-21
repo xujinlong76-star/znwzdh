@@ -2,7 +2,8 @@
  * NEXT_PUBLIC_API_URL 命名雷（2026-12-14）：中枢地址是服务端专用配置，
  * NEXT_PUBLIC_ 前缀一旦被 client 代码引用会被构建期内联进浏览器包
  * （内网 http://api:8787 泄露 + 浏览器直连内网）。新名 NAVHUB_API_URL
- * 优先，旧名仅作兼容回落；Docker 构建期只设新名。
+ * 优先，旧名仅作兼容回落；Docker 构建期只设新名。2026-12-18 起全部
+ * 调用方统一走 hubBaseUrl() 中央解析，本守卫改守中央键序 + 调用方不直读。
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -26,13 +27,17 @@ const CODE_FILES = [
 ];
 
 describe("NAVHUB_API_URL 优先、旧名回落", () => {
-  it("全部引用点新名在旧名之前", () => {
+  it("中央 hubBaseUrl 键序新名在旧名之前，调用方不直读 env", () => {
+    const central = read("apps/web-overlay/src/lib/hub-base-url.ts");
+    const navhub = central.indexOf("'NAVHUB_API_URL'");
+    const legacy = central.indexOf("'NEXT_PUBLIC_API_URL'");
+    expect(navhub).toBeGreaterThanOrEqual(0);
+    expect(legacy).toBeGreaterThan(navhub);
     for (const f of CODE_FILES) {
       const src = read(f);
-      const navhub = src.indexOf("process.env.NAVHUB_API_URL");
-      const legacy = src.indexOf("process.env.NEXT_PUBLIC_API_URL");
-      expect(navhub, f).toBeGreaterThanOrEqual(0);
-      expect(legacy, f).toBeGreaterThan(navhub);
+      expect(src, f).toContain("hubBaseUrl");
+      expect(src, f).not.toContain("process.env.NAVHUB_API_URL");
+      expect(src, f).not.toContain("process.env.NEXT_PUBLIC_API_URL");
     }
   });
 

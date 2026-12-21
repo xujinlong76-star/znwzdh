@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   SITE_DESCRIPTION_MAX,
   briefMetaDescription,
+  clampMetaDescription,
   categoryMetaDescription,
   categoryMetaTitle,
   homeMetaDescription,
@@ -255,5 +256,24 @@ describe('homeMetaKeywords 首页关键词合成', () => {
     expect(homeMetaKeywords('', '山羊胡导航').split(',').length).toBeGreaterThanOrEqual(12)
     const full = Array.from({ length: 13 }, (_, i) => `词${i}`).join(',')
     expect(homeMetaKeywords(full, '山羊胡导航')).toBe(full)
+  })
+})
+
+describe('clampMetaDescription', () => {
+  it('正常文案 trim 后原样使用', () => {
+    expect(clampMetaDescription('  一段正常描述。  ', '兜底')).toBe('一段正常描述。')
+  })
+
+  it('超长截到 160，与详情/分类页同口径', () => {
+    expect(clampMetaDescription('长'.repeat(300), '兜底')).toHaveLength(SITE_DESCRIPTION_MAX)
+    expect(clampMetaDescription('短', '兜'.repeat(300))).toBe('短')
+  })
+
+  it('空/纯空白/null/undefined 退回真实字段兜底，绝不产出空 description', () => {
+    for (const raw of ['', '   ', null, undefined]) {
+      expect(clampMetaDescription(raw, '「示例」收录了 3 个站点。')).toBe('「示例」收录了 3 个站点。')
+    }
+    // 兜底本身超长同样截断
+    expect(clampMetaDescription('  ', '兜'.repeat(300))).toHaveLength(SITE_DESCRIPTION_MAX)
   })
 })

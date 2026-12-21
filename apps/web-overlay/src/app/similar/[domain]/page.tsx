@@ -10,6 +10,7 @@ import { lookupSimilarSitesServer } from '@/lib/server/similar-fallback'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { clampMetaDescription } from '@/lib/seo/site-description'
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache + hub Data Cache）。
 
@@ -59,9 +60,12 @@ export async function generateMetadata({
     .slice(0, 4)
     .map((i) => i.site.title)
     .join('、')
-  const description = topNames
-    ? `基于 5 维白盒相似度算法，精选与「${displayName}」最相似的替代网站，包括 ${topNames} 等 ${count} 个高分平替，支持国内直连、开源免费筛选与即时横评对比。`
-    : `基于标签特异性、语义内容、分类亲缘、产品定位与图谱受众 5 大维度，为你推荐与「${displayName}」最相似的网站与平替方案。`
+  // 合成文案含目标站名+4 个平替名，长标题叠加可超 160：统一截断收口。
+  const description = clampMetaDescription(
+    topNames
+      ? `基于 5 维白盒相似度算法，精选与「${displayName}」最相似的替代网站，包括 ${topNames} 等 ${count} 个高分平替，支持国内直连、开源免费筛选与即时横评对比。`
+      : `基于标签特异性、语义内容、分类亲缘、产品定位与图谱受众 5 大维度，为你推荐与「${displayName}」最相似的网站与平替方案。`,
+  )
 
   const canonical = `/similar/${encodeURIComponent(decoded)}`
   return {

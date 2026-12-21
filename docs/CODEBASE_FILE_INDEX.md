@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T05:12:21.362Z（--check 比对时忽略本行）
+> 生成时间：2026-12-21T22:34:50.945Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2090,7 +2090,7 @@
 | `apps/web-overlay/src/app/privacy/page.tsx` | 87 |
 | `apps/web-overlay/src/app/providers.tsx` | 61 |
 | `apps/web-overlay/src/app/pub/[slug]/error.tsx` | 17 |
-| `apps/web-overlay/src/app/pub/[slug]/page.tsx` | 217 |
+| `apps/web-overlay/src/app/pub/[slug]/page.tsx` | 221 |
 | `apps/web-overlay/src/app/pub/[slug]/public-page-copy-link.tsx` | 33 |
 | `apps/web-overlay/src/app/pub/compare/[slug]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/pub/compare/[slug]/page.tsx` | 259 |
@@ -2105,7 +2105,7 @@
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 177 |
 | `apps/web-overlay/src/app/search/search-results.tsx` | 1238 |
-| `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 144 |
+| `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 148 |
 | `apps/web-overlay/src/app/similar/error.tsx` | 8 |
 | `apps/web-overlay/src/app/similar/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/similar/page.tsx` | 102 |
@@ -2137,7 +2137,7 @@
 | `apps/web-overlay/src/app/videos/player/page.tsx` | 153 |
 | `apps/web-overlay/src/app/videos/player/video-player-lazy.tsx` | 48 |
 | `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 58 |
-| `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 544 |
+| `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 546 |
 | `apps/web-overlay/src/app/videos/video-content-lazy.tsx` | 43 |
 | `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 66 |
 | `apps/web-overlay/src/app/vm/error.tsx` | 97 |
@@ -2895,7 +2895,7 @@
 | `apps/web-overlay/src/lib/seo/origin.ts` | 89 |
 | `apps/web-overlay/src/lib/seo/page-segment.ts` | 15 |
 | `apps/web-overlay/src/lib/seo/scene-meta.ts` | 75 |
-| `apps/web-overlay/src/lib/seo/site-description.ts` | 275 |
+| `apps/web-overlay/src/lib/seo/site-description.ts` | 292 |
 | `apps/web-overlay/src/lib/seo/sitemap-entries.ts` | 254 |
 | `apps/web-overlay/src/lib/seo/tag-slug.ts` | 24 |
 | `apps/web-overlay/src/lib/seo/tag-taxonomy.json` | 111 |
@@ -3705,7 +3705,7 @@
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 482 |
 | `apps/web-overlay/test/site-decision-kit.test.ts` | 349 |
-| `apps/web-overlay/test/site-description.test.ts` | 259 |
+| `apps/web-overlay/test/site-description.test.ts` | 279 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 166 |
 | `apps/web-overlay/test/site-detail-performance.test.ts` | 75 |
 | `apps/web-overlay/test/site-detail-report.test.ts` | 165 |
@@ -4363,7 +4363,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1816 |
+| `docs/docs-index.json` | 1822 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |

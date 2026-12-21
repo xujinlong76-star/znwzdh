@@ -1,6 +1,7 @@
 // 自 home-diy-toolbar.tsx 抽出（file-line-ratchet 巨型文件止增殖）：纯常量/类型/纯函数，行为不变。
 import type { AccentColor } from '@/lib/modular/use-home-diy'
 import type { UserSceneWorkspaceFilter } from '@/lib/modular/user-scenes'
+import type { CategoryNode } from '@/lib/modular/category-combine'
 
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -11,7 +12,7 @@ export function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value:
 export interface HomeDIYToolbarProps {
   allCategoryIds: string[]
   categoryTitleMap: Record<string, string>
-  categories?: any[]
+  categories?: CategoryNode[]
   raised?: boolean
   /** 当前首页工作区筛选（navigation-content 的 activeWorkspace 原样透传） */
   activeWorkspace?: UserSceneWorkspaceFilter

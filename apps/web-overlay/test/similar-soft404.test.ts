@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 
-import { decideSimilarGate, planDetailGate } from '../src/lib/detail-gate'
+import {
+  decideSimilarGate,
+  gateDetailRequest,
+  planDetailGate,
+} from '../src/lib/detail-gate'
 
 /**
  * /similar/[domain] 软 404 守卫（2026-12-22 深扫 P1）。
@@ -67,5 +71,119 @@ describe('/similar/[domain] 软404：页面与 metadata 兜底', () => {
     const page = read('../src/app/similar/[domain]/page.tsx')
     expect(page).toContain("'__cc-prerender__'")
     expect(page).toContain('generateStaticParams')
+  })
+})
+
+/**
+ * IO 层（gateSimilar 经 gateDetailRequest 分发）：stub 全局 fetch 模拟
+ * hub lookup，钉住「只缓存确认判定、fail-open 不缓存、60s TTL、
+ * 512 上限淘汰最旧」——纯判定表覆盖不到的缓存/异常路径。
+ * 每用例用唯一域名，避免模块级缓存跨用例串扰（isolate:false）。
+ */
+describe('/similar/[domain] 软404：gateSimilar IO 与缓存', () => {
+  type FetchHandler = (url: string) => Promise<{ status: number; text: () => Promise<string> }>
+  const jsonRes = (status: number, body: unknown) => ({
+    status,
+    text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
+  })
+
+  let handler: FetchHandler = async () => jsonRes(200, { items: [] })
+  const fetchMock = vi.fn((input: unknown) => handler(String(input)))
+  vi.stubGlobal('fetch', fetchMock)
+  afterAll(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const callsFor = (domain: string) =>
+    fetchMock.mock.calls.filter(([u]) => String(u).includes(encodeURIComponent(domain))).length
+
+  it('lookup 成功零命中 → notfound，且只问 limit=1 并编码域名', async () => {
+    handler = async () => jsonRes(200, { items: [] })
+    await expect(gateDetailRequest('/similar/zero-hit-1222.example')).resolves.toBe('notfound')
+    const url = String(fetchMock.mock.calls.at(-1)?.[0])
+    expect(url).toContain('/api/similar/lookup?q=zero-hit-1222.example&limit=1')
+  })
+
+  it('有命中 → pass；60s 内同域名走缓存，不重复打 hub', async () => {
+    handler = async () => jsonRes(200, { items: [{ site: { title: 'x' } }] })
+    await expect(gateDetailRequest('/similar/has-hit-1222.example')).resolves.toBe('pass')
+    // 上游随后变零命中，缓存期内仍回确认过的 pass 且不再发请求
+    handler = async () => jsonRes(200, { items: [] })
+    await expect(gateDetailRequest('/similar/has-hit-1222.example')).resolves.toBe('pass')
+    expect(callsFor('has-hit-1222.example')).toBe(1)
+  })
+
+  it('确认零命中同样缓存（爬虫重复探测不重复付实抓成本）', async () => {
+    handler = async () => jsonRes(200, { items: [] })
+    await expect(gateDetailRequest('/similar/zero-cached-1222.example')).resolves.toBe('notfound')
+    handler = async () => jsonRes(200, { items: [{}] })
+    await expect(gateDetailRequest('/similar/zero-cached-1222.example')).resolves.toBe('notfound')
+    expect(callsFor('zero-cached-1222.example')).toBe(1)
+  })
+
+  it('TTL 过期后重新判定（60s 边界内缓存、过期重打 hub）', async () => {
+    const nowSpy = vi.spyOn(Date, 'now')
+    try {
+      const t0 = 1_800_000_000_000
+      nowSpy.mockReturnValue(t0)
+      handler = async () => jsonRes(200, { items: [{}] })
+      await expect(gateDetailRequest('/similar/ttl-1222.example')).resolves.toBe('pass')
+      handler = async () => jsonRes(200, { items: [] })
+      nowSpy.mockReturnValue(t0 + 59_999)
+      await expect(gateDetailRequest('/similar/ttl-1222.example')).resolves.toBe('pass')
+      expect(callsFor('ttl-1222.example')).toBe(1)
+      nowSpy.mockReturnValue(t0 + 60_001)
+      await expect(gateDetailRequest('/similar/ttl-1222.example')).resolves.toBe('notfound')
+      expect(callsFor('ttl-1222.example')).toBe(2)
+    } finally {
+      nowSpy.mockRestore()
+    }
+  })
+
+  it('hub 非 200 / 形状异常 / 非 JSON → fail-open，且不缓存（恢复后立即真判定）', async () => {
+    for (const [domain, body] of [
+      ['err500-1222.example', jsonRes(500, { items: [] })],
+      ['badshape-1222.example', jsonRes(200, { items: 'nope' })],
+      ['nullbody-1222.example', jsonRes(200, 'null')],
+      ['notjson-1222.example', jsonRes(200, '<html>oops</html>')],
+    ] as const) {
+      handler = async () => body
+      await expect(gateDetailRequest('/similar/' + domain)).resolves.toBe('pass')
+      // fail-open 不进缓存：hub 恢复且确认零命中时必须回到 notfound
+      handler = async () => jsonRes(200, { items: [] })
+      await expect(gateDetailRequest('/similar/' + domain)).resolves.toBe('notfound')
+      expect(callsFor(domain)).toBe(2)
+    }
+  })
+
+  it('传输失败重试一次仍失败 → fail-open 不缓存', async () => {
+    handler = async () => {
+      throw new Error('network down')
+    }
+    await expect(gateDetailRequest('/similar/down-1222.example')).resolves.toBe('pass')
+    expect(callsFor('down-1222.example')).toBe(2) // hubFetch 传输重试一次
+    handler = async () => jsonRes(200, { items: [] })
+    await expect(gateDetailRequest('/similar/down-1222.example')).resolves.toBe('notfound')
+    expect(callsFor('down-1222.example')).toBe(3)
+  })
+
+  it('哨兵与坏编码不打 hub（分发层直接定）', async () => {
+    const before = fetchMock.mock.calls.length
+    await expect(gateDetailRequest('/similar/__cc-prerender__')).resolves.toBe('pass')
+    await expect(gateDetailRequest('/similar/%E0%A4%A')).resolves.toBe('notfound')
+    expect(fetchMock.mock.calls.length).toBe(before)
+  })
+
+  it('缓存上限 512：超限淘汰最旧，最新判定仍命中缓存', async () => {
+    handler = async () => jsonRes(200, { items: [{}] })
+    // 填 520 个唯一域名必然越过 512 上限（此前用例至多占个位数），
+    // 最早填入者必被淘汰、最后填入者必仍在缓存。
+    for (let i = 0; i < 520; i++) {
+      await expect(gateDetailRequest(`/similar/evict-${i}-1222.example`)).resolves.toBe('pass')
+    }
+    await expect(gateDetailRequest('/similar/evict-519-1222.example')).resolves.toBe('pass')
+    expect(callsFor('evict-519-1222.example')).toBe(1)
+    await expect(gateDetailRequest('/similar/evict-0-1222.example')).resolves.toBe('pass')
+    expect(callsFor('evict-0-1222.example')).toBe(2)
   })
 })

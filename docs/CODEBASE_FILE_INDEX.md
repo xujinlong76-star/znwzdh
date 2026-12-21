@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 265 | 257 | 7 |
+| `docs` | 266 | 258 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 395 | 395 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12106** | **5438** | **6667** |
+| **合计** | **12107** | **5439** | **6667** |
 
 ## `根级文件`
 
@@ -4428,7 +4428,8 @@
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
 | `docs/specs/SPEC-首页首屏载荷-2026-12-18.md` | 23 |
-| `docs/strategy/competitor-learning-ledger.md` | 327 |
+| `docs/strategy/competitor-learning-ledger.md` | 332 |
+| `docs/strategy/strategy-round136-20261222-0228.md` | 31 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
 | `docs/strategy/seo-category-degraded-noindex-20261218.md` | 41 |
 | `docs/strategy/seo-compare-public-metadata-20261218.md` | 30 |

@@ -109,7 +109,7 @@ function gitDirtySet() {
  * @returns 豁免数组原文、数组体与豁免路径列表；找不到数组时抛错
  */
 export function parseExemptions(testSrc) {
-  const m = testSrc.match(/const WIP_HOT_EXEMPT: string\[\] = \[([\s\S]*?)\n\];/);
+  const m = testSrc.match(/const WIP_HOT_EXEMPT: string\[\]\s*=\s*\[([\s\S]*?)\]\s*;/);
   if (!m) throw new Error("未找到 WIP_HOT_EXEMPT 数组");
   const entries = [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]);
   return { block: m[0], body: m[1], entries };
@@ -164,6 +164,9 @@ if (selfTest) {
     [t1.total === 5, "计数=5，实为 " + t1.total],
     [transform("text-destructive-foreground").total === 0, "不得误伤 destructive-foreground"],
     [parseExemptions('const WIP_HOT_EXEMPT: string[] = [\n  "a/b.tsx", // c\n];').entries[0] === "a/b.tsx", "豁免解析"],
+    [parseExemptions('const WIP_HOT_EXEMPT: string[] = [];').entries.length === 0, "单行空豁免解析"],
+    [parseExemptions('const WIP_HOT_EXEMPT: string[] = [\n  ];').entries.length === 0, "多行空豁免解析"],
+    [(() => { try { parseExemptions('const NOT_EXEMPT = [];'); return false; } catch { return true; } })(), "缺声明仍抛错"],
   ];
   let bad = 0;
   for (const [ok, name] of checks) {

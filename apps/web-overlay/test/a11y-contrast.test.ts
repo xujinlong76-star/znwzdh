@@ -407,7 +407,19 @@ describe('rose/sky 残留 32 处：正文小字 -600→-700 配 dark:-400', () =
   })
 
   it('市场详情链接/发布引导/离线徽章/导入器/插件卡片/安装弹窗：S4–S12', () => {
-    expect(detailPanels).toContain('text-[11px] text-sky-700 dark:text-sky-400 hover:underline truncate block')
+    const detailLinks = detailPanels
+      .split('\n')
+      .filter((l) => l.includes('hover:underline') && l.includes('truncate'))
+    expect(detailLinks.length).toBeGreaterThan(0)
+    for (const line of detailLinks) {
+      expect(line).toContain('text-[11px]')
+      expect(line).toContain('hover:underline')
+      expect(line).toContain('truncate')
+      expect(line).toContain('block')
+      const usesToken = /\btext-sky-info-foreground\b/.test(line)
+      const usesEquivalent = line.includes('text-sky-700') && line.includes('dark:text-sky-400')
+      expect(usesToken || usesEquivalent).toBe(true)
+    }
     expect(detailPanels).not.toContain('text-sky-600')
     expect(publishSteps).toContain('flex items-center gap-2 text-sky-700 dark:text-sky-400 font-semibold text-xs')
     expect(publishSteps).not.toContain('text-sky-600')

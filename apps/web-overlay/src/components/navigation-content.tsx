@@ -1764,6 +1764,7 @@ export function NavigationContent({
       <NavigationSidebar
         sidebarNavigationData={sidebarNavigationData}
         siteData={siteData}
+        activeCounts={pillCounts}
         focusedCategoryId={focusedCategoryId}
         focusedSubCategoryId={focusedSubCategoryId}
         onSelectCategory={handleSelectSidebarCategory}

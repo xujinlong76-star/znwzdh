@@ -18,7 +18,7 @@ import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import { useIsFavorite } from '@/hooks/useFavorites'
 import { useState } from 'react'
 import { TrustBadges } from '@/components/trust-badge'
-import { isInternalTrustAnomalyRepo } from '@/lib/trust-badge'
+import { isInternalTrustAnomalyRepo, resolveTrustBadges } from '@/lib/trust-badge'
 import {
   ALT_ATTRIBUTION_KEY,
   buildAlternativeDirectAnswer,
@@ -164,26 +164,30 @@ export function SiteDecisionKit({
 
   const verifiedFactCount = factRows.filter((r) => r.verified && !r.stale).length
   const blockedAnomalyRepo = isInternalTrustAnomalyRepo(site.url)
+  const trustBadgeInput = {
+    url: site.url,
+    health: decision
+      ? {
+          ok: decision.health.ok,
+          trend: decision.health.trend,
+          freshness: decision.health.freshness,
+          lastCheckedAt: decision.health.lastCheckedAt,
+        }
+      : null,
+    popularity: decision?.popularity ?? null,
+    verifiedFactCount,
+    includeFactsCount: true,
+  }
+  const hasPopularityBadge = resolveTrustBadges(trustBadgeInput).some((b) => b.kind === 'popularity')
 
   return (
     <section aria-label="决策摘要" className="space-y-4">
-      <TrustBadges
-        size="detail"
-        input={{
-          url: site.url,
-          health: decision
-            ? {
-                ok: decision.health.ok,
-                trend: decision.health.trend,
-                freshness: decision.health.freshness,
-                lastCheckedAt: decision.health.lastCheckedAt,
-              }
-            : null,
-          popularity: decision?.popularity ?? null,
-          verifiedFactCount,
-          includeFactsCount: true,
-        }}
-      />
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <TrustBadges size="detail" input={trustBadgeInput} />
+        {hasPopularityBadge && popularity ? (
+          <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+        ) : null}
+      </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <KitCell
           icon={<CircleDollarSign className="w-3.5 h-3.5" aria-hidden />}
@@ -229,7 +233,7 @@ export function SiteDecisionKit({
         />
       </div>
 
-      {popularity && !blockedAnomalyRepo && (
+      {popularity && !blockedAnomalyRepo && !hasPopularityBadge && (
         <div className="rounded-none border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="text-[11px] text-muted-foreground">全网知名度</span>
           <span className="text-sm font-medium text-foreground">{popularity.value}</span>

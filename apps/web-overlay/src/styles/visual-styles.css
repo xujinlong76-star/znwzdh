@@ -520,8 +520,14 @@ html[data-visual-style] .nav-card-actionbar {
 }
 @media (pointer: fine) {
   html[data-visual-style] .nav-card-actionbar {
-    /* 紧凑卡底部标签+信号双行高约 55px：桌面覆盖层底栏抬至 58px 完整覆盖，0px 标签碎边 */
+    /* 悬停操作栏固定 58px 贴底覆盖；同时淡出底层标签/信任徽标/排名行，彻底消除双行+徽标超出栏高的半截露边（0px 回流） */
     min-height: 58px;
+  }
+  html[data-visual-style] .group\/card:hover .nav-site-tags,
+  html[data-visual-style] .group\/card:hover .nav-site-signal,
+  html[data-visual-style] .group\/card:focus-within .nav-site-tags,
+  html[data-visual-style] .group\/card:focus-within .nav-site-signal {
+    opacity: 0;
   }
 }
 

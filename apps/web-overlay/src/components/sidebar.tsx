@@ -78,6 +78,8 @@ import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
   navigationData: NavigationData
   siteInfo: SiteConfig
+  /** 中枢 active 在架口径计数（与目录带 / 分类页同源，缺失时回退树计数） */
+  activeCounts?: ReadonlyMap<string, number>
   onClose?: () => void
   /** 品牌标题是否渲染为 h1。默认 true；移动抽屉传 false，保证同一页面
       DOM 内恰好一个 h1（复核 2026-11-20 首屏瘦身第 1 项）。 */
@@ -121,6 +123,7 @@ export const Sidebar = memo(function Sidebar({
   className,
   navigationData,
   siteInfo,
+  activeCounts,
   onClose,
   brandAsHeading = true,
   focusedCategoryId = null,
@@ -673,7 +676,8 @@ export const Sidebar = memo(function Sidebar({
                   (!sub.items || sub.items.length > 0) &&
                   (bypassMaskTemporarily || !isSubcategoryHidden(sub.id))
               );
-              const totalSiteCount = countCategorySites(category);
+              const activeOverride = activeCounts?.get(category.id)
+              const totalSiteCount = activeOverride !== undefined && activeOverride > 0 ? activeOverride : countCategorySites(category);
               const isActive = (focusedCategoryId ?? activeCategoryId) === category.id;
               const isExpanded = Boolean(Object.hasOwn(expandedCategories, category.id) && expandedCategories[category.id]);
 

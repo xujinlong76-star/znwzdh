@@ -73,9 +73,9 @@ export function SiteSignalMeta({
   }
   const rankText = rankSignalText(signal.categoryRank)
   if (rankText) {
-    // 排名徽标整段不折行（人工测试：窄卡上「第 X 位」被拆行）；超宽时截断不换行。
+    // 排名徽标独占一行且整段不折行（2026-12-21 Muse 终审：短名次卡偶发与上方徽章同行不齐）。
     parts.push(
-      <span key="r" className="whitespace-nowrap truncate max-w-full">
+      <span key="r" className="basis-full whitespace-nowrap truncate max-w-full leading-4">
         {rankText}
       </span>,
     )

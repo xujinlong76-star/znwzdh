@@ -7,6 +7,8 @@ import type { OverlayBehavior } from '@/components/ui/overlay'
 export interface NavigationSidebarProps {
   sidebarNavigationData: NavigationData
   siteData: SiteConfig
+  /** 中枢 active 在架口径计数（与目录带 / 分类页同源） */
+  activeCounts?: ReadonlyMap<string, number>
   focusedCategoryId: string | null
   focusedSubCategoryId: string | null
   onSelectCategory: (categoryId: string | null, subCategoryId?: string | null) => void
@@ -24,6 +26,7 @@ export interface NavigationSidebarProps {
 export function NavigationSidebar({
   sidebarNavigationData,
   siteData,
+  activeCounts,
   focusedCategoryId,
   focusedSubCategoryId,
   onSelectCategory,
@@ -39,6 +42,7 @@ export function NavigationSidebar({
         <Sidebar
           navigationData={sidebarNavigationData}
           siteInfo={siteData}
+          activeCounts={activeCounts}
           focusedCategoryId={focusedCategoryId}
           focusedSubCategoryId={focusedSubCategoryId}
           onSelectCategory={onSelectCategory}
@@ -67,6 +71,7 @@ export function NavigationSidebar({
             <Sidebar
               navigationData={sidebarNavigationData}
               siteInfo={siteData}
+              activeCounts={activeCounts}
               brandAsHeading={false}
               focusedCategoryId={focusedCategoryId}
               focusedSubCategoryId={focusedSubCategoryId}

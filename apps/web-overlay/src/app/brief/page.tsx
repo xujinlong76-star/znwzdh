@@ -111,8 +111,14 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
         {hotLabel ? <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{hotLabel}</span> : null}
         {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
       </a>
+      {/* rel=nofollow：每行一个唯一 /search?q=<新闻标题> URL，/brief 一页
+          200+ 个；/search 为 noindex,follow，follow 只会让爬虫逐个抓取
+          无收录价值的搜索结果页、烧抓取预算（fixall 2026-12-22 05:47
+          实测：线上 /brief 205 个此类链接，批量抓取触发 /search 429）。
+          用户点击行为不变。 */}
       <Link
         href={`/search?q=${encodeURIComponent(item.title)}`}
+        rel="nofollow"
         aria-label={`站内搜「${item.title}」`}
         title={`站内搜「${item.title}」`}
         className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-link"

@@ -8,6 +8,7 @@ import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 import { matchesSiteTag } from '@/lib/category-tag-match'
 import { searchHref } from '@/lib/search-page'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
+import { useCategorySignalsState } from '@/components/category-card-trust-badges'
 
 interface CategorySubcategoryOption {
   id: string
@@ -54,11 +55,14 @@ export function CategorySiteFilterBar({
   subcategories = [],
   isDrama = false,
 }: CategorySiteFilterBarProps) {
+  const { status: signalsStatus, retry: retrySignals } = useCategorySignalsState()
   const [query, setQuery] = useState('')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string | null>(null)
   const [trustedOnly, setTrustedOnly] = useState(false)
   const [matchedCount, setMatchedCount] = useState(totalCount)
+  const trustedPending = trustedOnly && (signalsStatus === 'loading' || signalsStatus === 'idle')
+  const trustedError = trustedOnly && signalsStatus === 'error'
   // 本页排序（服务端分页 60/页，前端只能排当前页，口径在控件旁明示）
   const [sortMode, setSortMode] = useState<'default' | 'trend' | 'visits'>('default')
   // 移动端（<640）筛选默认折叠为单行横滑 pill 条（同行设计 P0-2）：
@@ -113,7 +117,9 @@ export function CategorySiteFilterBar({
         // 「Go」命中「Google」，且与芯片上的精确计数对不上。
         const matchTag = !tag || matchesSiteTag(tags, tag)
         const matchSub = !subId || categoryId === subId
-        const matchTrusted = !newTrustedOnly || item.querySelector('[data-trust-badge]') !== null
+        // 时序保护：信号尚未就绪或取数失败时，不把「有信任依据」误判为 0 匹配清空列表
+        const trustFilterEffective = newTrustedOnly && signalsStatus === 'ready'
+        const matchTrusted = !trustFilterEffective || item.querySelector('[data-trust-badge]') !== null
 
         if (matchQuery && matchTag && matchSub && matchTrusted) {
           item.style.display = ''
@@ -129,14 +135,26 @@ export function CategorySiteFilterBar({
       // 重置筛选（q/tag/sub 全空）时恢复。
       const paginationEl = document.getElementById('category-pagination')
       if (paginationEl) {
-        paginationEl.style.display = q || tag || subId || newTrustedOnly ? 'none' : ''
+        paginationEl.style.display = q || tag || subId || (newTrustedOnly && signalsStatus === 'ready') ? 'none' : ''
       }
       const emptyEl = document.getElementById('category-filter-empty')
       if (emptyEl) {
-        emptyEl.style.display = count === 0 ? 'block' : 'none'
+        emptyEl.style.display = count === 0 && !(newTrustedOnly && signalsStatus !== 'ready') ? 'block' : 'none'
       }
     })
   }
+
+  // 当信号由 loading/idle 进入 ready 或 error 时，若用户已提前点击「有信任依据」，自动重筛对齐真实 DOM
+  useEffect(() => {
+    if (!trustedOnly) return
+    if (signalsStatus === 'ready' || signalsStatus === 'error') {
+      const raf = window.requestAnimationFrame(() => {
+        applyFilter(query, selectedTag, selectedSubcategoryId, trustedOnly)
+      })
+      return () => window.cancelAnimationFrame(raf)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signalsStatus, trustedOnly])
 
   // 查询词变化时重筛
   const handleQueryChange = (val: string) => {
@@ -302,7 +320,7 @@ export function CategorySiteFilterBar({
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
             placeholder={`在「${categoryName}」本页 ${totalCount} 个站点中筛选…`}
-            className="w-full h-9 pl-9 pr-8 text-base sm:text-xs rounded-none border border-border/80 bg-background/80 shadow-2xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-all"
+            className="w-full h-11 sm:h-9 pl-9 pr-8 text-base sm:text-xs rounded-none border border-border/80 bg-background/80 shadow-2xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-all [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
@@ -326,15 +344,16 @@ export function CategorySiteFilterBar({
             type="button"
             onClick={handleTrustedToggle}
             aria-pressed={trustedOnly}
+            aria-busy={trustedPending || undefined}
             className={cn(
-              'inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-none border px-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'inline-flex min-h-11 sm:min-h-8 shrink-0 items-center whitespace-nowrap rounded-none border px-2.5 sm:px-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               trustedOnly
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'border-border/70 bg-background/80 text-foreground hover:border-primary hover:text-primary',
             )}
             title="仅显示已具备真实存活或公开排名依据的站点"
           >
-            有信任依据
+            {trustedPending ? '有信任依据（加载中…）' : '有信任依据'}
           </button>
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
             <span className="sr-only">本页排序</span>
@@ -343,7 +362,7 @@ export function CategorySiteFilterBar({
               onChange={(e) => handleSortChange(e.target.value as 'default' | 'trend' | 'visits')}
               title="仅排当前这一页（服务端分页，全量排序另单跟踪）"
               aria-label="本页排序"
-              className="h-8 rounded-none border border-border/70 bg-background/80 px-1.5 text-xs text-foreground cursor-pointer"
+              className="h-11 sm:h-8 rounded-none border border-border/70 bg-background/80 px-1.5 text-base sm:text-xs text-foreground cursor-pointer"
             >
               <option value="default">站内综合</option>
               <option value="trend">趋势热度</option>
@@ -362,6 +381,23 @@ export function CategorySiteFilterBar({
         </div>
       </div>
 
+      {trustedPending ? (
+        <div role="status" aria-live="polite" data-testid="trust-filter-loading" className="rounded-none border border-border/70 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+          正在加载信任信号，就绪后自动筛选「有信任依据」站点…
+        </div>
+      ) : null}
+      {trustedError ? (
+        <div role="alert" data-testid="trust-filter-error" className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-destructive/40 bg-destructive/15 px-3 py-1.5 text-xs text-destructive-text">
+          <span>信任信号暂时取不到，已保留显示全部站点（不误判为空列表）。</span>
+          <button
+            type="button"
+            onClick={retrySignals}
+            className="inline-flex min-h-11 sm:min-h-7 items-center rounded-none border border-destructive/40 bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted cursor-pointer"
+          >
+            重试
+          </button>
+        </div>
+      ) : null}
       {/* 移动端折叠态（P0-2）：单行横滑 pill 条（分区+标签快选合并横滑）+ 展开钮，高 ≤40px。
           无快选 pill 时只留展开钮（全局检索出口在展开态里，移动端不许够不着）。 */}
       {showCollapsedBar && (hasQuickPills || categorySlug) ? (
@@ -474,7 +510,7 @@ export function CategorySiteFilterBar({
         className="p-6 rounded-none border border-dashed border-border/80 bg-muted/20 text-center space-y-3"
       >
         <p className="text-xs text-muted-foreground">
-          在「{categoryName}」当前页未找到与「{query || selectedTag}」匹配的站点
+          在「{categoryName}」当前页未找到与「{query || selectedTag || (trustedOnly ? '有信任依据' : '')}」匹配的站点
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
           {query && (

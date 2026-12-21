@@ -182,10 +182,10 @@ export function SiteDecisionKit({
 
   return (
     <section aria-label="决策摘要" className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <TrustBadges size="detail" input={trustBadgeInput} />
+      <div className="flex flex-wrap min-[1536px]:flex-nowrap items-center gap-x-2.5 gap-y-1">
+        <TrustBadges size="detail" input={trustBadgeInput} className="shrink-0" />
         {hasPopularityBadge && popularity ? (
-          <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+          <span className="text-[11px] text-muted-foreground min-[1536px]:whitespace-nowrap">{popularity.sub}</span>
         ) : null}
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">

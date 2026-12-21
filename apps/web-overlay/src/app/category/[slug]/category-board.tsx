@@ -452,12 +452,15 @@ export async function CategoryBoard({
               </div>
               {/* 统计行移至右半填充原空置区域，桌面端与标题同行压缩一整行纵向高度 */}
               <dl className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground lg:justify-end">
-                <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
+                <div className="inline-flex items-center gap-1 rounded-none border border-border/50 bg-muted/30 px-2.5 py-1">
                   <dt className="text-muted-foreground">收录</dt>
                   <dd className="font-mono font-semibold text-foreground">
                     {degraded ? '暂不可用' : totalInCategory}
                   </dd>
                   <span className="text-muted-foreground">站</span>
+                  {!degraded && totalInCategory > sites.length ? (
+                    <span className="text-[11px] text-muted-foreground">（本页 {sites.length}）</span>
+                  ) : null}
                 </div>
                 {topTags.length > 0 ? (
                   <div className="inline-flex items-center gap-1 rounded-full border border-border/50 bg-muted/30 px-2.5 py-1">
@@ -633,20 +636,19 @@ export async function CategoryBoard({
               /api/search 从不返回 total（core 的 SearchResult 注释明言
               「叫 total 会误导，故用布尔」），恒为 null，FilterBar 里
               「本分类共 X 个，跨页请用全局检索」分支是死代码。 */}
-          {sites.length > 0 && (
-            <CategorySiteFilterBar
-              totalCount={sites.length}
-              categoryName={name}
-              topTags={topTags}
-              categorySlug={category ? categoryUrlKey(category) : null}
-              totalAcrossPages={totalInCategory}
-              subcategories={inPageSubcategories}
-              isDrama={isDramaZone}
-            />
-          )}
-
-          <CategorySignalsProvider siteIds={sites.map((s) => s.id)}>
-          <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {/* 共享单个 CategorySignalsProvider 给筛选条与列表，确保先点「有信任依据」也能区分加载中/就绪/失败 */}
+          {sites.length > 0 ? (
+            <CategorySignalsProvider siteIds={sites.map((s) => s.id)}>
+              <CategorySiteFilterBar
+                totalCount={sites.length}
+                categoryName={name}
+                topTags={topTags}
+                categorySlug={category ? categoryUrlKey(category) : null}
+                totalAcrossPages={totalInCategory}
+                subcategories={inPageSubcategories}
+                isDrama={isDramaZone}
+              />
+              <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {sites.map((site, siteIndex) => (
               <li
                 key={site.id}
@@ -722,6 +724,9 @@ export async function CategoryBoard({
             ))}
           </ul>
           </CategorySignalsProvider>
+          ) : (
+            <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2" />
+          )}
 
           {sites.length === 0 ? (
             <p className="text-sm text-muted-foreground">本页暂无可展示的站点。</p>

@@ -53,7 +53,9 @@ describe('浅色模式对比度', () => {
     // 方案 C（2026-12-12）页脚精简：DIY 徽章与插件市场强调色一并移除，
     // 全部链接统一 muted-foreground（nav 级）+ hover 前景色，不再有单独强调色。
     // 旧教训仍适用：emerald-600（3.62:1）/ rose-600（4.48:1）等低于 AA 4.5:1 的强调色禁回。
-    const unified = 'inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground'
+    // 2026-12-21 深扫1221：移动端触控升级为 min-h-11(44px)，桌面保持 min-h-9(36px)，全站 0px 直角（rounded-none），
+    // AA 对比度约束不变（仍禁回 emerald-600 / rose-600 等低对比强调色）。
+    const unified = 'inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground'
     expect(custom).toContain(unified)
     expect(custom).not.toContain('text-emerald-600')
     expect(market).toContain(unified)

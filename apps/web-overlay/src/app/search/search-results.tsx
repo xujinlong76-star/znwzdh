@@ -525,7 +525,7 @@ function EmptyResults({
                 href={safeHref(engine.url)}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-all shadow-2xs ${engine.color}`}
+                className={`inline-flex min-h-11 sm:min-h-8 items-center gap-1 px-3 py-1 rounded-none text-xs border border-border bg-card text-foreground transition-all shadow-2xs ${engine.color}`}
               >
                 <span>{engine.name}</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />

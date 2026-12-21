@@ -90,6 +90,12 @@ export function SitesDirectoryFilterableGrid({
   failed,
 }: SitesDirectoryFilterableGridProps) {
   const [filterQuery, setFilterQuery] = useState('')
+  // 支持 /sites?q=关键词 直达预填（客户端读取，兼容 Cache Components 不破坏静态路由签名）
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const initialQ = new URLSearchParams(window.location.search).get('q')?.trim() ?? ''
+    if (initialQ) setFilterQuery(initialQ)
+  }, [])
   const [pinyinState, setPinyinState] = useState<{
     source: SearchableSite[]
     keys: Map<string, PinyinKeys>

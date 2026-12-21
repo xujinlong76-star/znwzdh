@@ -51,39 +51,39 @@ export function Footer({ siteInfo }: FooterProps) {
         {/* 方案 C（2026-12-12）：页脚 18 链接精简为 3 列核心入口，其余入口收进顶栏「更多」与探索/实验室。
             合并 main（#621）后法务三页（关于/隐私/条款）须在页脚可达，作导航底部一行并入，不回退精简结构。 */}
         <nav aria-label="页脚导航" className="flex flex-col gap-2 text-xs text-muted-foreground">
-         <div className="grid grid-cols-3 gap-x-6 gap-y-2">
+         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2">
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">核心入口</p>
             <ul className="flex flex-col">
-              <li><Link href="/" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">主页</Link></li>
-              <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">用户中心</Link></li>
-              <li><Link href="/favorites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">我的收藏</Link></li>
-              <li><Link href="/hot" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">热榜</Link></li>
+              <li><Link href="/" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">主页</Link></li>
+              <li><Link href="/me" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">用户中心</Link></li>
+              <li><Link href="/favorites" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">我的收藏</Link></li>
+              <li><Link href="/hot" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">热榜</Link></li>
             </ul>
           </div>
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">探索</p>
             <ul className="flex flex-col">
-              <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
-              <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
-              <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
-              <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
+              <li><Link href="/brief" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
+              <li><Link href="/drama" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
+              <li><Link href="/tags" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
+              <li><Link href="/sites" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
             </ul>
           </div>
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">工具</p>
             <ul className="flex flex-col">
-              <li><Link href="/marketplace" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">插件市场</Link></li>
-              <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
-              <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
-              <li><Link href="/custom" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">模块化工作台</Link></li>
+              <li><Link href="/marketplace" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">插件市场</Link></li>
+              <li><Link href="/import" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
+              <li><Link href="/submit" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
+              <li><Link href="/custom" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">模块化工作台</Link></li>
             </ul>
           </div>
          </div>
           <ul className="flex flex-wrap items-center gap-x-1">
-            <li><Link href="/about" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">关于</Link></li>
-            <li><Link href="/privacy" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">隐私政策</Link></li>
-            <li><Link href="/terms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">服务条款</Link></li>
+            <li><Link href="/about" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">关于</Link></li>
+            <li><Link href="/privacy" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">隐私政策</Link></li>
+            <li><Link href="/terms" className="inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground">服务条款</Link></li>
           </ul>
         </nav>
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：

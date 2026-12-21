@@ -35,45 +35,47 @@ const BATCH_LIMIT = 200
 
 /** 模块级缓存：同一站点在首页多分类/目录筛选间复用，不重复请求 */
 const cache = new Map<string, SiteCardSignal>()
-const inflight = new Map<string, Promise<void>>()
+const inflight = new Map<string, Promise<boolean>>()
 
-async function fetchChunk(ids: string[]): Promise<void> {
+export type SiteSignalsStatus = 'idle' | 'loading' | 'ready' | 'error'
+
+async function fetchChunk(ids: string[]): Promise<boolean> {
   const res = await fetch(hubUrl('/api/sites/decision-batch'), {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...anonHeaders(getAnonId()) },
     body: JSON.stringify({ ids }),
   })
-  if (!res.ok) return
+  if (!res.ok) return false
   const body = (await res.json().catch(() => {
-    // 响应体不是合法 JSON 时按无信号处理：与下方 body 为空的回落同路
+    // 响应体不是合法 JSON 时按取数失败处理
     return null
   })) as SiteDecisionBatchResponse | null
-  if (!body || typeof body !== 'object' || !body.signals) return
+  if (!body || typeof body !== 'object' || !body.signals) return false
   for (const [id, signal] of Object.entries(body.signals)) {
     cache.set(id, signal)
   }
+  return true
 }
 
 /**
- * 批量取信号（去重 + 分片 200 + 在途合并）。取数失败静默：卡片照常
- * 渲染、只是没有信号行，不把中枢抖动放大成页面错误。
+ * 批量取信号（去重 + 分片 200 + 在途合并）。返回是否全部成功，
+ * 调用方据此区分「加载中 / 就绪 / 失败」，避免把未返回误判为「0 条匹配」。
  */
-export async function fetchSiteSignals(ids: string[]): Promise<void> {
+export async function fetchSiteSignals(ids: string[]): Promise<boolean> {
   const missing = [...new Set(ids.filter(Boolean))].filter((id) => !cache.has(id))
-  if (missing.length === 0) return
+  if (missing.length === 0) return true
   const chunks: string[][] = []
   for (let i = 0; i < missing.length; i += BATCH_LIMIT) {
     chunks.push(missing.slice(i, i + BATCH_LIMIT))
   }
-  await Promise.all(
+  const results = await Promise.all(
     chunks.map((chunk) => {
       const key = chunk.join(',')
       let p = inflight.get(key)
       if (!p) {
         p = fetchChunk(chunk)
           .catch(() => {
-            // 取数失败静默：卡片照常渲染、只是没有信号行（见函数头注释）
-            return undefined
+            return false
           })
           .finally(() => inflight.delete(key))
         inflight.set(key, p)
@@ -81,6 +83,7 @@ export async function fetchSiteSignals(ids: string[]): Promise<void> {
       return p
     }),
   )
+  return results.every(Boolean)
 }
 
 function snapshot(ids: string[]): Map<string, SiteCardSignal> {
@@ -93,17 +96,16 @@ function snapshot(ids: string[]): Map<string, SiteCardSignal> {
 }
 
 /**
- * 信号 hook：enabled 为 false 时不取数（首页分类区用视口可见性门控，
- * 避免首屏为屏外分类发请求）。seed 为服务端已下发的信号（/sites
- * 当前页），先渲染 seed、取数回来后以批量结果为准（口径一致，
- * 批量结果多了巡检趋势）。
+ * 带加载/就绪/失败状态的批量信号 hook（供分类页筛选时序保护使用）：
+ * 区分 loading / ready / error，避免信号未到时点击「有信任依据」误现空列表。
  */
-export function useSiteSignals(
+export function useSiteSignalsWithStatus(
   ids: string[],
   options: { enabled?: boolean; seed?: Record<string, SiteCardSignal> } = {},
-): Map<string, SiteCardSignal> {
+): { signals: Map<string, SiteCardSignal>; status: SiteSignalsStatus; retry: () => void } {
   const enabled = options.enabled ?? true
   const seed = options.seed
+  const [reloadTick, setReloadTick] = useState(0)
   const [signals, setSignals] = useState<Map<string, SiteCardSignal>>(() => {
     const out = snapshot(ids)
     if (seed) {
@@ -113,16 +115,28 @@ export function useSiteSignals(
     }
     return out
   })
+  const [status, setStatus] = useState<SiteSignalsStatus>(() => {
+    if (!enabled || ids.length === 0) return 'idle'
+    return ids.every((id) => cache.has(id)) ? 'ready' : 'loading'
+  })
   const idsKey = ids.join(',')
 
   useEffect(() => {
-    if (!enabled || ids.length === 0) return
+    if (!enabled || ids.length === 0) {
+      setStatus('idle')
+      return
+    }
+    if (ids.every((id) => cache.has(id))) {
+      setSignals(snapshot(ids))
+      setStatus('ready')
+      return
+    }
     let cancelled = false
-    void fetchSiteSignals(ids).then(() => {
+    setStatus('loading')
+    void fetchSiteSignals(ids).then((ok) => {
       if (cancelled) return
       setSignals((prev) => {
         const next = snapshot(ids)
-        // seed 中批量未返回的（不可见等）保留 seed 展示，不闪退
         if (seed) {
           for (const [id, s] of Object.entries(seed)) {
             if (!next.has(id) && prev.has(id)) next.set(id, s)
@@ -130,15 +144,29 @@ export function useSiteSignals(
         }
         return next
       })
+      setStatus(ok ? 'ready' : 'error')
     })
     return () => {
       cancelled = true
     }
-    // idsKey 是 ids 的内容指纹；seed 只作首帧种子，不参与重取
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, idsKey])
+  }, [enabled, idsKey, reloadTick])
 
-  return signals
+  const retry = () => setReloadTick((n) => n + 1)
+  return { signals, status, retry }
+}
+
+/**
+ * 信号 hook：enabled 为 false 时不取数（首页分类区用视口可见性门控，
+ * 避免首屏为屏外分类发请求）。seed 为服务端已下发的信号（/sites
+ * 当前页），先渲染 seed、取数回来后以批量结果为准（口径一致，
+ * 批量结果多了巡检趋势）。
+ */
+export function useSiteSignals(
+  ids: string[],
+  options: { enabled?: boolean; seed?: Record<string, SiteCardSignal> } = {},
+): Map<string, SiteCardSignal> {
+  return useSiteSignalsWithStatus(ids, options).signals
 }
 
 export interface SignalHealthDisplay {

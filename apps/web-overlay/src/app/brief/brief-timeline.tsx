@@ -107,7 +107,7 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
               <a
                 href={safeHref(pick.url)}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="nofollow noopener noreferrer"
                 className="min-w-0 flex-1 truncate text-link hover:underline"
               >
                 {pick.title}

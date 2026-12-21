@@ -3847,7 +3847,7 @@
 | `apps/web-overlay/test/url-health-jobs-pages.test.ts` | 71 |
 | `apps/web-overlay/test/url-host-allowlist.test.ts` | 76 |
 | `apps/web-overlay/test/url-host.test.ts` | 123 |
-| `apps/web-overlay/test/url-hygiene.test.ts` | 582 |
+| `apps/web-overlay/test/url-hygiene.test.ts` | 603 |
 | `apps/web-overlay/test/use-home-diy-io-lazy-guard.test.ts` | 52 |
 | `apps/web-overlay/test/user-preferences.test.ts` | 537 |
 | `apps/web-overlay/test/user-scenes.test.ts` | 349 |

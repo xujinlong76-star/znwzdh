@@ -102,7 +102,7 @@ describe('UX #9 追剧弹窗与简报页小字对比度', () => {
   })
 
   it('简报热度标签：浅色 orange-700（悬停态也不跌破）/ 深色 orange-400，≥4.5:1', () => {
-    const line = brief.split('\n').find((l) => l.includes('hotLabel'))
+    const line = brief.split('\n').find((l) => l.includes('hotLabel') && l.includes('text-orange'))
     expect(line).toBeTruthy()
     expect(line).toContain('text-orange-700 dark:text-orange-400')
     expect(line).not.toContain('text-orange-600')

@@ -55,7 +55,7 @@ function SignInContent() {
         const target = callbackUrl.startsWith('/auth/') ? '/' : callbackUrl
         router.replace(target)
       })
-      .catch(() => {})
+      .catch(() => { /* 会话探测失败即按未登录处理，留在登录页即可 */ })
     return () => { cancelled = true }
     // 只在挂载时探一次会话
   }, [])

@@ -13,24 +13,20 @@
       "theme": "light",
       "viewport": "390x844",
       "httpStatus": 200,
-      "bytes": 77768,
+      "bytes": 77706,
       "a": {
         "attr": "editorial",
         "ovf": false,
         "scrollW": 390,
         "innerW": 390,
-        "cols": 1,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 21,
-        "trustByKind": {
-          "popularity": 21
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": 1233,
+        "sectionAiTotal": 1233,
+        "allPillAiTotal": 1233,
         "catAiTotal": null,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -42,22 +38,20 @@
       "theme": "light",
       "viewport": "390x844",
       "httpStatus": 200,
-      "bytes": 83425,
+      "bytes": 79944,
       "a": {
         "attr": "atelier",
         "ovf": false,
         "scrollW": 390,
         "innerW": 390,
-        "cols": 1,
         "badR": 0,
         "brk": 0,
-        "trustBadgeCount": 0,
-        "trustByKind": {},
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
-        "sidebarAiTotal": null,
+        "trustBadgeCount": 21,
+        "sidebarAiTotal": 1233,
+        "sectionAiTotal": 1233,
+        "allPillAiTotal": 1233,
         "catAiTotal": null,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -69,24 +63,20 @@
       "theme": "light",
       "viewport": "768x1024",
       "httpStatus": 200,
-      "bytes": 155559,
+      "bytes": 155492,
       "a": {
         "attr": "editorial",
         "ovf": false,
         "scrollW": 758,
         "innerW": 768,
-        "cols": 2,
         "badR": 0,
         "brk": 0,
-        "trustBadgeCount": 93,
-        "trustByKind": {
-          "popularity": 93
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
+        "trustBadgeCount": 21,
         "sidebarAiTotal": 1233,
+        "sectionAiTotal": 1233,
+        "allPillAiTotal": 1233,
         "catAiTotal": null,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -98,24 +88,20 @@
       "theme": "light",
       "viewport": "768x1024",
       "httpStatus": 200,
-      "bytes": 161891,
+      "bytes": 161702,
       "a": {
         "attr": "atelier",
         "ovf": false,
         "scrollW": 758,
         "innerW": 768,
-        "cols": 2,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 21,
-        "trustByKind": {
-          "popularity": 21
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": 1233,
+        "sectionAiTotal": 1233,
+        "allPillAiTotal": 1233,
         "catAiTotal": null,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -127,24 +113,20 @@
       "theme": "light",
       "viewport": "1440x900",
       "httpStatus": 200,
-      "bytes": 210258,
+      "bytes": 210283,
       "a": {
         "attr": "editorial",
         "ovf": false,
         "scrollW": 1430,
         "innerW": 1440,
-        "cols": 4,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 21,
-        "trustByKind": {
-          "popularity": 21
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": 1233,
+        "sectionAiTotal": 1233,
+        "allPillAiTotal": 1233,
         "catAiTotal": null,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -156,24 +138,20 @@
       "theme": "light",
       "viewport": "1440x900",
       "httpStatus": 200,
-      "bytes": 220205,
+      "bytes": 220142,
       "a": {
         "attr": "atelier",
         "ovf": false,
         "scrollW": 1430,
         "innerW": 1440,
-        "cols": 4,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 21,
-        "trustByKind": {
-          "popularity": 21
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": 1233,
+        "sectionAiTotal": 1233,
+        "allPillAiTotal": 1233,
         "catAiTotal": null,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -185,25 +163,20 @@
       "theme": "light",
       "viewport": "1920x1080",
       "httpStatus": 200,
-      "bytes": 295076,
+      "bytes": 292680,
       "a": {
         "attr": "editorial",
         "ovf": false,
         "scrollW": 1910,
         "innerW": 1920,
-        "cols": 4,
         "badR": 0,
         "brk": 0,
-        "trustBadgeCount": 130,
-        "trustByKind": {
-          "popularity": 122,
-          "alive": 8
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
+        "trustBadgeCount": 21,
         "sidebarAiTotal": 1233,
+        "sectionAiTotal": 1233,
+        "allPillAiTotal": 1233,
         "catAiTotal": null,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -215,25 +188,20 @@
       "theme": "light",
       "viewport": "1920x1080",
       "httpStatus": 200,
-      "bytes": 311398,
+      "bytes": 309007,
       "a": {
         "attr": "atelier",
         "ovf": false,
         "scrollW": 1910,
         "innerW": 1920,
-        "cols": 4,
         "badR": 0,
         "brk": 0,
-        "trustBadgeCount": 51,
-        "trustByKind": {
-          "popularity": 45,
-          "alive": 6
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
+        "trustBadgeCount": 154,
         "sidebarAiTotal": 1233,
+        "sectionAiTotal": 1233,
+        "allPillAiTotal": 1233,
         "catAiTotal": null,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -251,19 +219,14 @@
         "ovf": false,
         "scrollW": 390,
         "innerW": 390,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 61,
-        "trustByKind": {
-          "popularity": 60,
-          "alive": 1
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 1233,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -281,19 +244,14 @@
         "ovf": false,
         "scrollW": 390,
         "innerW": 390,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 61,
-        "trustByKind": {
-          "popularity": 60,
-          "alive": 1
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 1233,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -311,19 +269,14 @@
         "ovf": false,
         "scrollW": 758,
         "innerW": 768,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 61,
-        "trustByKind": {
-          "popularity": 60,
-          "alive": 1
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 1233,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -341,19 +294,14 @@
         "ovf": false,
         "scrollW": 758,
         "innerW": 768,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 61,
-        "trustByKind": {
-          "popularity": 60,
-          "alive": 1
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 1233,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -371,19 +319,14 @@
         "ovf": false,
         "scrollW": 1430,
         "innerW": 1440,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 61,
-        "trustByKind": {
-          "popularity": 60,
-          "alive": 1
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 1233,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -401,19 +344,14 @@
         "ovf": false,
         "scrollW": 1430,
         "innerW": 1440,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 61,
-        "trustByKind": {
-          "popularity": 60,
-          "alive": 1
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 1233,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -431,19 +369,14 @@
         "ovf": false,
         "scrollW": 1910,
         "innerW": 1920,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 61,
-        "trustByKind": {
-          "popularity": 60,
-          "alive": 1
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 1233,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -461,19 +394,14 @@
         "ovf": false,
         "scrollW": 1910,
         "innerW": 1920,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 61,
-        "trustByKind": {
-          "popularity": 60,
-          "alive": 1
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 1233,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -491,18 +419,14 @@
         "ovf": false,
         "scrollW": 1430,
         "innerW": 1440,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 22,
-        "trustByKind": {
-          "popularity": 22
-        },
-        "popLabelMatches": 0,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": 35,
+        "popLabelMatches": 0,
         "anomalyLeak": false
       },
       "errs": []
@@ -514,24 +438,20 @@
       "theme": "light",
       "viewport": "390x844",
       "httpStatus": 200,
-      "bytes": 41322,
+      "bytes": 38934,
       "a": {
         "attr": "editorial",
         "ovf": false,
         "scrollW": 390,
         "innerW": 390,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 1,
-        "trustByKind": {
-          "popularity": 1
-        },
-        "popLabelMatches": 1,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": null,
+        "popLabelMatches": 1,
         "anomalyLeak": false
       },
       "errs": []
@@ -549,18 +469,14 @@
         "ovf": false,
         "scrollW": 390,
         "innerW": 390,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 1,
-        "trustByKind": {
-          "popularity": 1
-        },
-        "popLabelMatches": 1,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": null,
+        "popLabelMatches": 1,
         "anomalyLeak": false
       },
       "errs": []
@@ -578,18 +494,14 @@
         "ovf": false,
         "scrollW": 758,
         "innerW": 768,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 1,
-        "trustByKind": {
-          "popularity": 1
-        },
-        "popLabelMatches": 1,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": null,
+        "popLabelMatches": 1,
         "anomalyLeak": false
       },
       "errs": []
@@ -607,18 +519,14 @@
         "ovf": false,
         "scrollW": 758,
         "innerW": 768,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 1,
-        "trustByKind": {
-          "popularity": 1
-        },
-        "popLabelMatches": 1,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": null,
+        "popLabelMatches": 1,
         "anomalyLeak": false
       },
       "errs": []
@@ -636,18 +544,14 @@
         "ovf": false,
         "scrollW": 1430,
         "innerW": 1440,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 1,
-        "trustByKind": {
-          "popularity": 1
-        },
-        "popLabelMatches": 1,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": null,
+        "popLabelMatches": 1,
         "anomalyLeak": false
       },
       "errs": []
@@ -665,18 +569,14 @@
         "ovf": false,
         "scrollW": 1430,
         "innerW": 1440,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 1,
-        "trustByKind": {
-          "popularity": 1
-        },
-        "popLabelMatches": 1,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": null,
+        "popLabelMatches": 1,
         "anomalyLeak": false
       },
       "errs": []
@@ -694,18 +594,14 @@
         "ovf": false,
         "scrollW": 1910,
         "innerW": 1920,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 1,
-        "trustByKind": {
-          "popularity": 1
-        },
-        "popLabelMatches": 1,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": null,
+        "popLabelMatches": 1,
         "anomalyLeak": false
       },
       "errs": []
@@ -723,63 +619,51 @@
         "ovf": false,
         "scrollW": 1910,
         "innerW": 1920,
-        "cols": null,
         "badR": 0,
         "brk": 0,
         "trustBadgeCount": 1,
-        "trustByKind": {
-          "popularity": 1
-        },
-        "popLabelMatches": 1,
-        "rankCount": 0,
-        "rankAllOwnRow": null,
         "sidebarAiTotal": null,
+        "sectionAiTotal": null,
+        "allPillAiTotal": null,
         "catAiTotal": null,
+        "popLabelMatches": 1,
         "anomalyLeak": false
       },
       "errs": []
     }
   ],
-  "ddTop": {
-    "boxH": 316,
-    "boxBottom": 702,
-    "vpH": 1080,
-    "scrollH": 612,
-    "totalItems": 23,
-    "sliced": 0
-  },
-  "ddBottom": {
-    "lastBottomGap": 8,
-    "lastText": "AI PPT 37",
-    "lastClipped": false
-  },
-  "hover": {
-    "x": 494.25,
-    "y": 463.5,
-    "hBefore": 159,
-    "hAfter": 159,
-    "barH": 58,
-    "tagsOpacity": "0",
-    "sigOpacity": "0",
-    "cleanHide": true,
-    "labels": [
-      "隐藏",
-      "置顶",
-      "详情",
-      "速览",
-      "钉坞",
-      "复制"
-    ]
-  },
   "catFilterCheck": {
     "route": "/category/ai-ppt",
-    "total": 35,
-    "domTrusted": 22,
-    "visAfter": 22,
-    "strictlyFiltered": true,
-    "statusText": "",
-    "visReset": 35,
-    "visEmpty": 35,
-    "visAfterReset": 35
+    "inputPlaceholder": "在「AI PPT」本页 35 个站点中筛选…",
+    "trusted": {
+      "total": 35,
+      "domTrusted": 22,
+      "visAfter": 22,
+      "trustedOk": true,
+      "statusText": "本页显示 22 / 35 个站点"
+    },
+    "keywordMatch": {
+      "value": "Gamma",
+      "total": 35,
+      "visKw": 1,
+      "matchedTitles": [
+        "gamma"
+      ],
+      "kwOk": true,
+      "statusText": "本页显示 1 / 35 个站点"
+    },
+    "keywordEmpty": {
+      "value": "zzznonexistent999",
+      "visEmpty": 0,
+      "emptyVisible": true,
+      "emptyOk": true,
+      "statusText": "本页显示 0 / 35 个站点"
+    },
+    "reset": {
+      "foundResetBtn": true,
+      "inputAfterReset": "",
+      "visAfterReset": 35,
+      "resetOk": true
+    }
   }
 }

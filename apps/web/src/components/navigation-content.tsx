@@ -1591,6 +1591,7 @@ export function NavigationContent({
           cardsPerGroup={cardsPerGroup}
           dialDigitById={mounted ? dialMap.digitById : undefined}
           siteTitleById={siteTitleById}
+          activeTotalCount={pillCounts.get(category.id)}
           embeddedInBento
           bentoBlock={block}
           bentoBreakpoint={meta.breakpoint}
@@ -2000,7 +2001,7 @@ export function NavigationContent({
               categories={sortedCategories.map((cat) => ({
                 id: cat.id,
                 title: cat.title,
-                count: countCategorySites(cat),
+                count: pillCounts.get(cat.id) ?? countCategorySites(cat),
               }))}
               isAllCollapsed={sortedCategories.length > 0 && sortedCategories.every((cat) => collapsedCategoryIds.includes(cat.id))}
               onToggleAllCollapsed={() => {
@@ -2211,6 +2212,7 @@ export function NavigationContent({
                         onSubCategoryChange={handleFocusedSubCategoryChange}
                         dialDigitById={mounted ? dialMap.digitById : undefined}
                         siteTitleById={siteTitleById}
+                        activeTotalCount={pillCounts.get(focusedCategory.id)}
                       />
                     </div>
                   )

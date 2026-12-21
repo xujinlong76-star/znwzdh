@@ -120,6 +120,8 @@ export interface NavigationCategorySectionProps {
   siteTitleById?: ReadonlyMap<string, string>
   /** 点击左侧分类进入直达聚焦视图时，直接完整展示该分类全部子分类与全部站点（不截断折叠） */
   showCompleteContent?: boolean
+  /** 中枢 active 在架口径总数（与侧栏 / 目录带 / 分类页同源，缺失时回退树计数） */
+  activeTotalCount?: number
   /** 点击左侧二级分类直达时，默认选中并完整展示对应子分类 */
   initialSelectedSubCatId?: string | null
   /** 子分类标签切换回调（用于同步顶部聚焦面包屑与左侧栏激活态） */
@@ -231,6 +233,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   dialDigitById,
   siteTitleById,
   showCompleteContent = false,
+  activeTotalCount,
   initialSelectedSubCatId = null,
   onSubCategoryChange,
   embeddedInBento = false,
@@ -503,7 +506,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   useEffect(() => {
     setRankingNowMs(Date.now())
   }, [])
-  const totalCount = countCategorySites(category)
+  const totalCount =
+    !isCustom && activeTotalCount !== undefined && activeTotalCount > 0
+      ? activeTotalCount
+      : countCategorySites(category)
   /**
    * 标题是否链到分类页（升级第 3 条）：
    * - 自建分类只活在本机，中枢没有它的分类页，链过去必 404；

@@ -20,6 +20,7 @@ import type { RelatedTag } from '@/lib/navhub-api/catalog'
 import { MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { isTagSynonymAlias, resolveCanonicalTagSlug } from '@/lib/seo/tag-taxonomy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { tagMetaDescription } from '@/lib/seo/site-description'
 import { ogImageUrl } from '@/lib/seo/og-text'
 
 /**
@@ -131,8 +132,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const indexable = res === null || sites.length >= MIN_SITES_FOR_TAG_INDEX
   const canonical = `/tags/${encodeURIComponent(canonicalSlug)}`
   const title = `「${name}」相关站点`
-  const description =
-    tagRes?.tag?.description ?? `「${name}」标签下的站点列表，按收录顺序排列，可进入详情查看简介、分类与标签。`
+  // 空字符串/过短描述走统一合成（旧 `??` 会让空字符串产出空 description）；
+  // sites 上限 100，hasMore 时计数写「100+」不冒充总数。
+  const description = tagMetaDescription({
+    name,
+    rawDescription: tagRes?.tag?.description,
+    total: sites.length,
+    hasMore: res?.hasMore,
+    topSiteTitles: sites.slice(0, 3).map((s) => s.title),
+  })
   return {
     title,
     description,

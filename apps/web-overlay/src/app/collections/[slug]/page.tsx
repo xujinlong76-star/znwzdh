@@ -17,6 +17,7 @@ import { safeDecodeParam } from '@/lib/server/route-params'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { collectionMetaDescription } from '@/lib/seo/site-description'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import type { HubCollection, HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import CollectionDetailView from './collection-detail-view'
@@ -93,9 +94,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     }
   }
   const col = probe.data.collection
-  const description =
-    col.description ||
-    `「${col.title}」合集收录的站点，按策划顺序排列，可进入详情查看简介、分类与标签。`
+  // 短描述保留原句并补真实收录数/代表站点，超长截 160（与分类/标签同口径）
+  const description = collectionMetaDescription({
+    title: col.title,
+    rawDescription: col.description,
+    total: probe.data.sites.length,
+    topSiteTitles: probe.data.sites.slice(0, 3).map((s) => s.title),
+  })
   return {
     title: col.title,
     description,

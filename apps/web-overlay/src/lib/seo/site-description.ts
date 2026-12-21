@@ -96,6 +96,68 @@ export function categoryMetaDescription(input: {
 }
 
 /**
+ * 标签 / 合集列表页 meta description（2026-12-22 每小时维护审计补齐）：
+ * 与 categoryMetaDescription 同一范式——自带描述够长（≥30）原样截 160；
+ * 空字符串、过短或缺失时保留原句（≥8 字）并拼真实字段（收录数 / 代表
+ * 站点），绝不留白。旧口径标签页用 `??` 使空字符串产出空 description，
+ * 合集页短描述（如 15 字）原样输出、超长不截断，均与详情/分类口径分叉。
+ * 收录数只在调用方拿到真实计数时传入；hasMore 时写「N+」不冒充总数。
+ */
+function listMetaDescription(input: {
+  composed: string
+  rawDescription?: string | null
+}): string {
+  const raw = (input.rawDescription ?? '').trim()
+  if (raw.length >= CATEGORY_DESCRIPTION_MIN) return raw.slice(0, SITE_DESCRIPTION_MAX)
+  if (raw.length < 8) return input.composed.slice(0, SITE_DESCRIPTION_MAX)
+  const sep = /[。？！.!?]$/.test(raw) ? '' : '。'
+  return `${raw}${sep}${input.composed}`.slice(0, SITE_DESCRIPTION_MAX)
+}
+
+function topTitles(titles?: string[]): string[] {
+  return (titles ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3)
+}
+
+export function tagMetaDescription(input: {
+  name: string
+  rawDescription?: string | null
+  total?: number
+  hasMore?: boolean
+  topSiteTitles?: string[]
+}): string {
+  const name = (input.name ?? '').trim() || '标签'
+  const tops = topTitles(input.topSiteTitles)
+  const count =
+    typeof input.total === 'number' && input.total > 0
+      ? `收录 ${input.total}${input.hasMore ? '+' : ''} 个站点`
+      : '下的站点列表'
+  const composed =
+    `「${name}」标签${count}，按收录顺序排列` +
+    (tops.length > 0 ? `，含 ${tops.join('、')} 等站点` : '') +
+    '，可进入详情查看简介、分类与标签。'
+  return listMetaDescription({ composed, rawDescription: input.rawDescription })
+}
+
+export function collectionMetaDescription(input: {
+  title: string
+  rawDescription?: string | null
+  total?: number
+  topSiteTitles?: string[]
+}): string {
+  const title = (input.title ?? '').trim() || '合集'
+  const tops = topTitles(input.topSiteTitles)
+  const count =
+    typeof input.total === 'number' && input.total > 0
+      ? `收录 ${input.total} 个站点`
+      : '收录的站点'
+  const composed =
+    `「${title}」合集${count}，按策划顺序排列` +
+    (tops.length > 0 ? `，含 ${tops.join('、')} 等站点` : '') +
+    '，可进入详情查看简介、分类与标签。'
+  return listMetaDescription({ composed, rawDescription: input.rawDescription })
+}
+
+/**
  * 首页 description 双口径合成（2026-12-02 W292 裁定校正，取代 W287 取数源）。
  *
  * 对外叙事数字一律双口径显式化，两个数各自真实、各自标注口径：

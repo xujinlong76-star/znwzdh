@@ -15,7 +15,8 @@ import { buildSiteFeedXml, escapeXml } from "@/lib/seo/feed";
  *      或裸 `&` 就让整份 feed 解析失败；
  *   2. item 链接与站内链接同源（/site/{encodeURIComponent(id)}）；
  *   3. /feed.xml 路由不挂在页面布局上，输出正确的 Content-Type 并走缓存；
- *   4. 首页声明 feed 自动发现（alternates.types），验证 meta 由 env 驱动。
+ *   4. feed 自动发现全站一份（根布局显式 link；子页 alternates 浅合并会冲掉
+ *      根布局 types，首页 types 与根布局并存会重复），验证 meta 由 env 驱动。
  */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -102,9 +103,13 @@ describe("路由与入口接线", () => {
     expect(src).toContain("site.status === 'active'");
   });
 
-  it("首页声明 feed 自动发现，验证 meta 由环境变量驱动", () => {
+  it("feed 自动发现全站一份（根布局 link），验证 meta 由环境变量驱动", () => {
+    const layout = overlayFile("src/app/layout.tsx");
+    expect(layout).toContain('<link rel="alternate" type="application/rss+xml"');
+    expect(layout).toContain('href="/feed.xml"');
     const src = overlayFile("src/app/page.tsx");
-    expect(src).toContain("'application/rss+xml': '/feed.xml'");
+    // 首页不再声明 types，避免与根布局 link 重复输出两条 alternate
+    expect(src).not.toContain("'application/rss+xml': '/feed.xml'");
     expect(src).toContain("GOOGLE_SITE_VERIFICATION");
     expect(src).toContain("BING_SITE_VERIFICATION");
     expect(src).toContain("BAIDU_SITE_VERIFICATION");

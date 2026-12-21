@@ -803,7 +803,7 @@ export function SiteDetailView({
                         : '复制链接'
                   }
                   className={cn(
-                    'text-muted-foreground hover:text-foreground p-2.5 rounded-md hover:bg-muted transition-colors',
+                    'inline-flex min-h-11 min-w-11 items-center justify-center text-muted-foreground hover:text-foreground rounded-none hover:bg-muted transition-colors',
                     copyFeedback.state === 'failed' && 'text-destructive-text hover:text-destructive-text',
                   )}
                 >
@@ -891,7 +891,7 @@ export function SiteDetailView({
                   「信息有误」被父级 overflow-hidden 裁到 483px 之外，点都点不到
                   （实测 right=483 > 390，见 ui-simulation-2026-12-01 P2-2）。
                   改成可换行后，四个按钮最坏情况下折成两三行，全部可见可点。 */}
-              <Button asChild size="sm" className="min-h-11 sm:h-9 sm:min-h-0 text-xs px-4 gap-1.5 shadow-xs font-semibold">
+              <Button asChild size="sm" className="min-h-11 text-xs px-4 gap-1.5 shadow-xs font-semibold rounded-none">
                 <a
                   href={safeHref(site.url)}
                   target="_blank"
@@ -907,7 +907,7 @@ export function SiteDetailView({
                 variant="outline"
                 size="sm"
                 onClick={handleCopyMarkdown}
-                className="min-h-11 sm:h-9 sm:min-h-0 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer"
+                className="min-h-11 text-xs px-3 gap-1.5 font-medium shadow-2xs cursor-pointer rounded-none"
                 title="复制为 Markdown 引用格式：[标题](网址) - 简介"
                 aria-label={mdCopyFeedback.state === 'copied' ? '已复制 Markdown 引用' : '复制 Markdown 引用'}
               >
@@ -933,7 +933,7 @@ export function SiteDetailView({
                 variant="ghost"
                 size="sm"
                 onClick={() => openReportDialog()}
-                className="min-h-11 sm:h-9 sm:min-h-0 text-xs px-3 gap-1.5 font-medium cursor-pointer"
+                className="min-h-11 text-xs px-3 gap-1.5 font-medium cursor-pointer rounded-none"
                 aria-label="报告本站信息有误"
               >
                 <Flag className="w-3.5 h-3.5 text-muted-foreground" />
@@ -1281,7 +1281,7 @@ export function SiteDetailView({
                               ? '已加入对比，点击取消'
                               : '加入对比（不用登录）'
                           }
-                          className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
+                          className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-none bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
                         >
                           {comparePicked.includes(alt.targetSiteId) ? (
                             <CheckSquare className="w-4 h-4 text-primary" />
@@ -1370,7 +1370,7 @@ export function SiteDetailView({
                             ? '已加入对比，点击取消'
                             : '加入对比（不用登录）'
                         }
-                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
+                        className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-none bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer"
                       >
                         {comparePicked.includes(alt.id) ? (
                           <CheckSquare className="w-4 h-4 text-primary" />
@@ -1573,7 +1573,7 @@ export function SiteDetailView({
                         title={
                           comparePicked.includes(s.id) ? '已加入对比，点击取消' : '加入对比（不用登录）'
                         }
-                        className="p-1 rounded-md bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
+                        className="inline-flex min-h-11 min-w-11 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-none bg-background/90 border border-border/80 shadow-xs hover:border-primary transition-colors cursor-pointer shrink-0"
                       >
                         {comparePicked.includes(s.id) ? (
                           <CheckSquare className="w-4 h-4 text-primary" />

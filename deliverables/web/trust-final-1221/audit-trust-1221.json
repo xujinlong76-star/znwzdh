@@ -1,0 +1,1083 @@
+{
+  "report": [
+    {
+      "label": "home-editorial-390",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "cols": 1,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 82,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": true
+        },
+        "headerH": 58,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 3,
+        "spotlightInfo": {
+          "h": 119,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-390",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "cols": 1,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 82,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": true
+        },
+        "headerH": 59,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 3,
+        "spotlightInfo": {
+          "h": 119,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-768",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "768x1024",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 758,
+        "innerW": 768,
+        "cols": 2,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 88,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": true
+        },
+        "headerH": 58,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 8,
+        "spotlightInfo": {
+          "h": 166,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-1366",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "cols": 3,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 88,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": null
+        },
+        "headerH": 58,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 9,
+        "spotlightInfo": {
+          "h": 120,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-1366",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "cols": 3,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 88,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": null
+        },
+        "headerH": 59,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 9,
+        "spotlightInfo": {
+          "h": 120,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-dark-1366",
+      "route": "/",
+      "style": "editorial",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "cols": 3,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 88,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": null
+        },
+        "headerH": 58,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 9,
+        "spotlightInfo": {
+          "h": 120,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 119,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-dark-1366",
+      "route": "/",
+      "style": "atelier",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "cols": 3,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 88,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": null
+        },
+        "headerH": 59,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 9,
+        "spotlightInfo": {
+          "h": 120,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 120,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-editorial-1920",
+      "route": "/",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1910,
+        "innerW": 1920,
+        "cols": 4,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 88,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": null
+        },
+        "headerH": 58,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 20,
+        "spotlightInfo": {
+          "h": 184,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 137,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-1920",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1910,
+        "innerW": 1920,
+        "cols": 4,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 88,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": null
+        },
+        "headerH": 59,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 20,
+        "spotlightInfo": {
+          "h": 184,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true
+        },
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 138,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": "1019",
+          "aiCoding": "70",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "category-editorial-1366",
+      "route": "/category/ai-tools",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": 148,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [],
+        "catFirstTop": 484,
+        "catFullVis": 8,
+        "catAnyVis": 8,
+        "counts": {
+          "aiTotal": "1020",
+          "aiCoding": "71",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "category-atelier-390",
+      "route": "/category/ai-tools",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": 228,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 0,
+        "trustBadgesSample": [],
+        "detailCtaH": null,
+        "fill": [],
+        "catFirstTop": 559,
+        "catFullVis": 4,
+        "catAnyVis": 4,
+        "counts": {
+          "aiTotal": "1020",
+          "aiCoding": "71",
+          "aiAudio": "60",
+          "aiMusic": "20"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-editorial-1366",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": null,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 1,
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "全球网站排名 Top 1千 档"
+          }
+        ],
+        "detailCtaH": 44,
+        "fill": [],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": null,
+          "aiAudio": null,
+          "aiMusic": null
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-editorial-dark-1366",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "editorial",
+      "theme": "dark",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "a": {
+        "attr": "editorial",
+        "isDark": true,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": null,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 1,
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "全球网站排名 Top 1千 档"
+          }
+        ],
+        "detailCtaH": 44,
+        "fill": [],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "48",
+          "aiAudio": null,
+          "aiMusic": null
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-atelier-390",
+      "route": "/site/nav-94e2b6dc31b5",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "390x844",
+      "httpStatus": 200,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 390,
+        "innerW": 390,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": null,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 1,
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "全球网站排名 Top 1千 档"
+          }
+        ],
+        "detailCtaH": 44,
+        "fill": [],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "48",
+          "aiAudio": null,
+          "aiMusic": null
+        }
+      },
+      "errs": []
+    }
+  ],
+  "ddTop": {
+    "boxH": 316,
+    "boxBottom": 748,
+    "vpH": 768,
+    "scrollH": 468,
+    "totalItems": 18,
+    "fullVisible": 12,
+    "sliced": 0
+  },
+  "ddBottom": {
+    "lastBottomGap": 8,
+    "lastText": "向量库与 RAG 3",
+    "lastClipped": false
+  },
+  "hover": {
+    "x": 456.6640625,
+    "y": 489.5,
+    "hBefore": 119,
+    "hAfter": 119,
+    "barH": 58,
+    "coversTagsCleanly": true,
+    "labels": [
+      "隐藏",
+      "置顶",
+      "详情",
+      "速览",
+      "钉坞",
+      "复制"
+    ]
+  }
+}

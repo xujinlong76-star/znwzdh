@@ -11,6 +11,7 @@ import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
 import { HomeQuickDock } from '@/components/home-quick-dock'
+import { HomeEditorialSpotlight } from '@/components/home-editorial-spotlight'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
@@ -2116,6 +2117,21 @@ export function NavigationContent({
             <div className="mb-0 sm:mb-2">
               {renderHomeQuickToolsRow()}
             </div>
+          ) : null}
+          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
+            <HomeEditorialSpotlight
+              sourceLabel={sortedCategories[0]?.title ?? '精选推荐'}
+              featuredSites={
+                sortedCategories[0]
+                  ? (sortedCategories[0].subCategories ?? [])
+                      .slice(1)
+                      .map((sc) => (sc.items ?? []).find((it) => it && it.enabled !== false))
+                      .filter((it): it is NavigationSubItem => Boolean(it))
+                      .slice(0, 4)
+                  : []
+              }
+              recentVisits={mounted ? recentVisits : []}
+            />
           ) : null}
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />

@@ -373,9 +373,11 @@ export function SiteCardBody({
    * 时不渲染任何徽标位、不占位、不写“检测中”——与移除前的无徽标视觉一致。
    */
   const healthState = siteHealthState(item.health)
-  const hasSignalMeta = Boolean(signal && (signal.pricing || signal.categoryRank))
+  const hasSignalMeta = Boolean(
+    signal && (signal.pricing || signal.categoryRank || (signal.health.ok === true && signal.health.trend === 'stable')),
+  )
   const signalMetaNode = hasSignalMeta ? (
-    <SiteSignalMeta signal={signal!} includeHealth={false} />
+    <SiteSignalMeta signal={signal!} includeHealth={false} url={item.href} />
   ) : null
 
   /**

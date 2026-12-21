@@ -8,6 +8,7 @@
  * 避免同一张卡两个健康结论打架。
  */
 import { rankSignalText, signalHealthDisplay, type SiteCardSignal } from '@/lib/site-signals'
+import { TrustBadges } from '@/components/trust-badge'
 
 function signalDotClass(tone: 'ok' | 'warn' | 'error'): string {
   if (tone === 'error') return 'bg-destructive'
@@ -18,9 +19,11 @@ function signalDotClass(tone: 'ok' | 'warn' | 'error'): string {
 export function SiteSignalMeta({
   signal,
   includeHealth = true,
+  url,
 }: {
   signal: SiteCardSignal
   includeHealth?: boolean
+  url?: string | null
 }) {
   const parts: React.ReactNode[] = []
   const health = includeHealth ? signalHealthDisplay(signal.health) : null
@@ -31,12 +34,28 @@ export function SiteSignalMeta({
         {health.label}
       </span>,
     )
+  } else if (signal.health.ok === true && signal.health.trend === 'stable') {
+    // 卡片级真实存活徽标（单7/单8）：仅稳定可达正证据才渲染，无证据/异常不渲染占位。
+    parts.push(
+      <TrustBadges
+        key="tb"
+        size="card"
+        input={{
+          url,
+          health: {
+            ok: signal.health.ok,
+            trend: signal.health.trend,
+            lastCheckedAt: signal.health.lastCheckedAt,
+          },
+        }}
+      />,
+    )
   }
   if (signal.pricing) {
     parts.push(
       <span
         key="p"
-        className="inline-flex items-center rounded-md bg-secondary/80 border border-border/60 px-1.5 py-px text-[10px] font-medium text-secondary-foreground"
+        className="inline-flex items-center rounded-none bg-secondary/80 border border-border/60 px-1.5 py-px text-[11px] font-medium text-secondary-foreground"
       >
         {signal.pricing.label}
       </span>,

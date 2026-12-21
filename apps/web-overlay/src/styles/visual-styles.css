@@ -467,10 +467,31 @@ html[data-visual-style] [data-site-icon-frame] {
   filter: brightness(0.92);
 }
 
-/* 小猫挂件右缘唤醒钮从页面正中（top:50%，压住卡片星标与正文）下移至右下角低干扰停靠，仍保持 >=44px 触控可达 */
+/* 深色模式下快捷坞（如 GitHub Copilot 黑章鱼猫）与导览卡图标框统一柔和衬底，详情页大标柔化白框 */
+.dark[data-visual-style] #quick-access-tray img {
+  background: #D8DEE9;
+  padding: 2px;
+}
+.dark[data-visual-style="editorial"] [data-visual-role="spotlight-card"] [data-site-icon-frame] {
+  background: #D4CFC4;
+  border-color: hsl(var(--border));
+}
+.dark[data-visual-style="atelier"] [data-visual-role="spotlight-card"] [data-site-icon-frame] {
+  background: #C9D4E3;
+  border-color: hsl(var(--border));
+}
+.dark[data-visual-style] [data-page-scope="site-detail"] [data-site-icon-frame] {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+}
+.dark[data-visual-style] [data-page-scope="site-detail"] [data-site-icon-frame] img {
+  filter: brightness(0.88);
+}
+
+/* 小猫挂件右缘唤醒钮：桌面端停靠右下低干扰位置；窄屏 <640px 隐藏避免压住卡片右下角内容 */
 html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"] {
   top: auto !important;
-  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)) !important;
+  bottom: 4.5rem !important;
   transform: none !important;
   min-height: 44px !important;
   border-radius: 0 !important;
@@ -480,9 +501,9 @@ html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"]:hover,
 html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"]:focus-visible {
   opacity: 1;
 }
-@media (min-width: 768px) {
+@media (max-width: 639px) {
   html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"] {
-    bottom: 4.5rem !important;
+    display: none !important;
   }
 }
 
@@ -507,6 +528,36 @@ html[data-visual-style] .nav-card-actionbar {
 /* 避免 CJK 简介末尾单字孤行折行（如「微/软」「腾/讯」「管/理」） */
 html[data-visual-style] .nav-site-desc {
   text-wrap: pretty;
+}
+
+/* ---- 首屏编辑感导览带与信任徽标：双风格一致且全站 0px 直角 ---- */
+html[data-visual-style="editorial"] [data-testid="home-editorial-spotlight"] {
+  border-color: hsl(var(--border-strong) / 0.45);
+  border-top: 2px solid hsl(var(--foreground));
+  background: hsl(var(--card));
+}
+html[data-visual-style="atelier"] [data-testid="home-editorial-spotlight"] {
+  border-color: hsl(var(--border));
+  border-top: 2.5px solid hsl(var(--primary));
+  background: hsl(var(--card));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px -4px rgba(15, 23, 42, 0.07);
+}
+html[data-visual-style="editorial"] [data-visual-role="spotlight-card"] {
+  border-color: hsl(var(--border-strong) / 0.35);
+}
+html[data-visual-style="editorial"] [data-visual-role="spotlight-card"]:hover {
+  border-color: hsl(var(--primary));
+}
+html[data-visual-style="atelier"] [data-visual-role="spotlight-card"]:hover {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 4px 12px -4px rgba(37, 83, 235, 0.16);
+}
+
+/* 1920px（>=1536px）强制导览带 4 列与主网格严格对齐，防止第 4 张卡折到第二行 */
+@media (min-width: 1536px) {
+  html[data-visual-style] [data-testid="home-curated-shelf"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
 }
 
 /* ---- 横向滚动条右侧轻渐隐（避免快捷坞/子分类/分类目录带生硬切字） ---- */

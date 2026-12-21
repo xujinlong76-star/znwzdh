@@ -144,11 +144,11 @@ export function CategoryMenuDropdown({
             <span className="text-xs font-mono tabular-nums text-muted-foreground">{items.length} 项</span>
           </div>
 
-          {/* 固定整数行可视窗（2026-12-20 Muse 终审：每行固定 h-11=44px、gap-1=4px，
-              8px 顶距 + 24px 组标题 + 7*44 + 6*4 = 364px，静息态恰好露出完整 7 行、0px 裁切第 8 行）。 */}
+          {/* 固定整数行可视窗（2026-12-21：8px 顶距 + 24px 组标题 + 6*44 + 5*4 = 316px，
+              在 1366×768 视口内完整呈现 6 整行不越底边、0px 裁切第 7 行；其余通过内滚抵达末项）。 */}
           <div
             data-category-menu-scroll=""
-            className="h-[364px] max-h-[calc(60vh-84px)] min-h-[220px] overflow-y-auto overscroll-contain px-2.5 pt-2 pb-0 space-y-2 scroll-pb-2"
+            className="h-[316px] max-h-[calc(55vh-80px)] min-h-[220px] overflow-y-auto overscroll-contain px-2.5 pt-2 pb-0 space-y-2 scroll-pb-2"
           >
             {groups.map((grp, grpIdx) => (
               <div key={grp.title ?? '__all__'} className={grpIdx === groups.length - 1 ? 'pb-2' : undefined}>

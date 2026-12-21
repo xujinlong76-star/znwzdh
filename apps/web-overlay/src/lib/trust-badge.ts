@@ -38,6 +38,8 @@ export interface TrustBadgeInput {
   verifiedFactCount?: number
   /** true = 详情页展示（含核验字段计数）；false = 卡片紧凑档 */
   includeFactsCount?: boolean
+  /** true = 卡片紧凑档（T1仅收stable、T3仅收T1..T5且用短标签、不渲染T6/单次灰标） */
+  compact?: boolean
 }
 
 /**
@@ -79,6 +81,14 @@ function formatCheckedDate(ms?: number | null): string | null {
   }
 }
 
+const CARD_POPULARITY_SHORT_LABELS: Readonly<Record<string, string>> = {
+  T1_top100: 'Top 100 档',
+  T2_top1k: 'Top 1千 档',
+  T3_top10k: 'Top 1万 档',
+  T4_top100k: 'Top 10万 档',
+  T5_top1m: 'Top 100万 档',
+}
+
 /**
  * 解析可对外展示的真实信任徽标列表。
  * 无真实正向证据时返回空数组（调用方必须不渲染任何占位节点）。
@@ -86,6 +96,7 @@ function formatCheckedDate(ms?: number | null): string | null {
 export function resolveTrustBadges(input: TrustBadgeInput): TrustBadgeItem[] {
   const out: TrustBadgeItem[] = []
   const anomaly = isInternalTrustAnomalyRepo(input.url)
+  const compact = input.compact === true
 
   // T1 存活证据：仅当最新巡检 ok === true 且未过期（stale/unchecked 不给正向标）
   const h = input.health
@@ -99,7 +110,7 @@ export function resolveTrustBadges(input: TrustBadgeInput): TrustBadgeItem[] {
         title: `连续巡检可达${dateSuffix}`,
         tone: 'ok',
       })
-    } else if (h.trend !== 'down' && h.trend !== 'flaky') {
+    } else if (!compact && h.trend !== 'down' && h.trend !== 'flaky') {
       out.push({
         kind: 'alive',
         label: '可访问',
@@ -110,6 +121,7 @@ export function resolveTrustBadges(input: TrustBadgeInput): TrustBadgeItem[] {
   }
 
   // T3 知名度证据：三仓内部异常标记一律拦截不发徽标；T0 / stale / 缺日期一律不发
+  // 卡片紧凑档额外收紧：只发 T1_top100..T5_top1m（长尾 T6_beyond1m 不占卡面），文案取短档
   const p = input.popularity
   if (
     !anomaly &&
@@ -122,12 +134,16 @@ export function resolveTrustBadges(input: TrustBadgeInput): TrustBadgeItem[] {
     typeof p.dataDate === 'string' &&
     p.dataDate.trim().length > 0
   ) {
-    out.push({
-      kind: 'popularity',
-      label: p.bandLabel.trim(),
-      title: `多源公开排名合成 · 数据 ${p.dataDate.trim()} · 非访问量估算`,
-      tone: 'ok',
-    })
+    const compactLabel = compact ? CARD_POPULARITY_SHORT_LABELS[p.tier] : undefined
+    if (!compact || compactLabel) {
+      const fullBand = p.bandLabel.trim()
+      out.push({
+        kind: 'popularity',
+        label: compactLabel ?? fullBand,
+        title: `${fullBand} · 多源公开排名合成 · 数据 ${p.dataDate.trim()} · 非访问量估算`,
+        tone: 'ok',
+      })
+    }
   }
 
   // 详情页核验深度：仅在有真实已核验且未过期字段时展示

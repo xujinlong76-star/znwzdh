@@ -8,7 +8,27 @@
  * 避免同一张卡两个健康结论打架。
  */
 import { rankSignalText, signalHealthDisplay, type SiteCardSignal } from '@/lib/site-signals'
+import { resolveTrustBadges, type TrustBadgeInput } from '@/lib/trust-badge'
 import { TrustBadges } from '@/components/trust-badge'
+
+export function buildCardTrustBadgeInput(signal: SiteCardSignal, url?: string | null): TrustBadgeInput {
+  return {
+    url,
+    compact: true,
+    health: {
+      ok: signal.health.ok,
+      trend: signal.health.trend,
+      freshness: signal.health.freshness,
+      lastCheckedAt: signal.health.lastCheckedAt,
+    },
+    popularity: signal.popularity ?? null,
+  }
+}
+
+export function hasCardTrustBadgeSignal(signal: SiteCardSignal | null | undefined, url?: string | null): boolean {
+  if (!signal) return false
+  return resolveTrustBadges(buildCardTrustBadgeInput(signal, url)).length > 0
+}
 
 function signalDotClass(tone: 'ok' | 'warn' | 'error'): string {
   if (tone === 'error') return 'bg-destructive'
@@ -34,22 +54,12 @@ export function SiteSignalMeta({
         {health.label}
       </span>,
     )
-  } else if (signal.health.ok === true && signal.health.trend === 'stable') {
-    // 卡片级真实存活徽标（单7/单8）：仅稳定可达正证据才渲染，无证据/异常不渲染占位。
-    parts.push(
-      <TrustBadges
-        key="tb"
-        size="card"
-        input={{
-          url,
-          health: {
-            ok: signal.health.ok,
-            trend: signal.health.trend,
-            lastCheckedAt: signal.health.lastCheckedAt,
-          },
-        }}
-      />,
-    )
+  } else {
+    const trustInput = buildCardTrustBadgeInput(signal, url)
+    if (resolveTrustBadges(trustInput).length > 0) {
+      // 卡片级真实信任徽标（单7/单8）：仅稳定可达（未过期）与 T1..T5 真实多源排名上卡，三仓异常拦截，无证据不渲染。
+      parts.push(<TrustBadges key="tb" size="card" input={trustInput} />)
+    }
   }
   if (signal.pricing) {
     parts.push(

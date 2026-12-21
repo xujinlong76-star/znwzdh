@@ -328,7 +328,7 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
   };
 }
 
-/** 卡片信号（批量端点）：只含卡面三信号，口径与单站决策逐字一致 */
+/** 卡片信号（批量端点）：含卡面价格/名次/健康趋势及多源知名度档位，口径与单站决策逐字一致 */
 export interface SiteCardSignal {
   pricing: SiteDecision["pricing"];
   categoryRank: SiteDecision["categoryRank"];
@@ -336,6 +336,7 @@ export interface SiteCardSignal {
     SiteDecision["health"],
     "ok" | "lastCheckedAt" | "checkedAgeMs" | "freshness" | "checks" | "okRate" | "trend"
   >;
+  popularity: SiteDecision["popularity"];
 }
 
 /**
@@ -358,6 +359,7 @@ export async function resolveSiteCardSignalsBatch(
       pricing: pricingOf(site.facets ?? {}),
       categoryRank: rankWithPercentile(ranks.get(site.id) ?? null),
       health: healthSummary(site, checksById.get(site.id) ?? []),
+      popularity: popularityOf(site),
     });
   }
   return out;

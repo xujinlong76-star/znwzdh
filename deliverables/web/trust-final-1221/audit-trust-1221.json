@@ -1,4 +1,9 @@
 {
+  "detailSite": {
+    "id": "385c18b1-aa13-4a5c-a18c-be3fb3f9b51d",
+    "title": "Cursor",
+    "url": "https://cursor.com"
+  },
   "report": [
     {
       "label": "home-editorial-390",
@@ -7,6 +12,7 @@
       "theme": "light",
       "viewport": "390x844",
       "httpStatus": 200,
+      "bytes": 77475,
       "a": {
         "attr": "editorial",
         "isDark": false,
@@ -42,39 +48,77 @@
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 124,
+        "trustByKind": {
+          "popularity": 124
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 141,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 141,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -83,10 +127,10 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -98,6 +142,7 @@
       "theme": "light",
       "viewport": "390x844",
       "httpStatus": 200,
+      "bytes": 80130,
       "a": {
         "attr": "atelier",
         "isDark": false,
@@ -133,39 +178,77 @@
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 93,
+        "trustByKind": {
+          "popularity": 93
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 120,
+            "h": 142,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 120,
+            "h": 142,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -174,10 +257,10 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -189,6 +272,7 @@
       "theme": "light",
       "viewport": "768x1024",
       "httpStatus": 200,
+      "bytes": 155658,
       "a": {
         "attr": "editorial",
         "isDark": false,
@@ -218,45 +302,83 @@
         "smallBtnCount": 0,
         "smallBtns": [],
         "tagOverlapCount": 0,
-        "homeAboveFold": 8,
+        "homeAboveFold": 6,
         "spotlightInfo": {
           "h": 166,
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 21,
+        "trustByKind": {
+          "popularity": 21
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -265,10 +387,140 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "home-atelier-768",
+      "route": "/",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "768x1024",
+      "httpStatus": 200,
+      "bytes": 160902,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 758,
+        "innerW": 768,
+        "cols": 2,
+        "badR": 0,
+        "brk": 0,
+        "brand": [
+          "58q8"
+        ],
+        "logoF": [
+          "none",
+          "none"
+        ],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": {
+          "w": 88,
+          "h": 44,
+          "flexDir": "row",
+          "lines": 1,
+          "sameRowAsBrand": true
+        },
+        "headerH": 59,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 6,
+        "spotlightInfo": {
+          "h": 166,
+          "curatedCards": 4,
+          "hasSearch": true,
+          "hasFav": true,
+          "hasCompare": true,
+          "hasRecentBar": false
+        },
+        "trustBadgeCount": 21,
+        "trustByKind": {
+          "popularity": 21
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
+        "detailCtaH": null,
+        "fill": [
+          {
+            "h": 160,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 160,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 160,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 160,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 160,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          },
+          {
+            "h": 160,
+            "tagsToSigGap": 4,
+            "sigToBottom": 9
+          }
+        ],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -280,6 +532,7 @@
       "theme": "light",
       "viewport": "1366x768",
       "httpStatus": 200,
+      "bytes": 182328,
       "a": {
         "attr": "editorial",
         "isDark": false,
@@ -309,45 +562,83 @@
         "smallBtnCount": 0,
         "smallBtns": [],
         "tagOverlapCount": 0,
-        "homeAboveFold": 9,
+        "homeAboveFold": 6,
         "spotlightInfo": {
           "h": 120,
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 21,
+        "trustByKind": {
+          "popularity": 21
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -356,10 +647,10 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -371,6 +662,7 @@
       "theme": "light",
       "viewport": "1366x768",
       "httpStatus": 200,
+      "bytes": 187886,
       "a": {
         "attr": "atelier",
         "isDark": false,
@@ -400,45 +692,83 @@
         "smallBtnCount": 0,
         "smallBtns": [],
         "tagOverlapCount": 0,
-        "homeAboveFold": 9,
+        "homeAboveFold": 6,
         "spotlightInfo": {
           "h": 120,
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 21,
+        "trustByKind": {
+          "popularity": 21
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -447,10 +777,10 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -462,6 +792,7 @@
       "theme": "dark",
       "viewport": "1366x768",
       "httpStatus": 200,
+      "bytes": 183558,
       "a": {
         "attr": "editorial",
         "isDark": true,
@@ -491,45 +822,83 @@
         "smallBtnCount": 0,
         "smallBtns": [],
         "tagOverlapCount": 0,
-        "homeAboveFold": 9,
+        "homeAboveFold": 6,
         "spotlightInfo": {
           "h": 120,
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 93,
+        "trustByKind": {
+          "popularity": 93
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 119,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -538,10 +907,10 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -553,6 +922,7 @@
       "theme": "dark",
       "viewport": "1366x768",
       "httpStatus": 200,
+      "bytes": 194910,
       "a": {
         "attr": "atelier",
         "isDark": true,
@@ -582,45 +952,83 @@
         "smallBtnCount": 0,
         "smallBtns": [],
         "tagOverlapCount": 0,
-        "homeAboveFold": 9,
+        "homeAboveFold": 6,
         "spotlightInfo": {
           "h": 120,
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 21,
+        "trustByKind": {
+          "popularity": 21
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 120,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -629,10 +1037,10 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -644,6 +1052,7 @@
       "theme": "light",
       "viewport": "1920x1080",
       "httpStatus": 200,
+      "bytes": 304675,
       "a": {
         "attr": "editorial",
         "isDark": false,
@@ -675,43 +1084,82 @@
         "tagOverlapCount": 0,
         "homeAboveFold": 20,
         "spotlightInfo": {
-          "h": 184,
+          "h": 120,
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 51,
+        "trustByKind": {
+          "popularity": 45,
+          "alive": 6
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 159,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 141,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 137,
+            "h": 141,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -720,10 +1168,10 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -735,6 +1183,7 @@
       "theme": "light",
       "viewport": "1920x1080",
       "httpStatus": 200,
+      "bytes": 319900,
       "a": {
         "attr": "atelier",
         "isDark": false,
@@ -764,45 +1213,84 @@
         "smallBtnCount": 0,
         "smallBtns": [],
         "tagOverlapCount": 0,
-        "homeAboveFold": 20,
+        "homeAboveFold": 16,
         "spotlightInfo": {
-          "h": 184,
+          "h": 120,
           "curatedCards": 4,
           "hasSearch": true,
           "hasFav": true,
-          "hasCompare": true
+          "hasCompare": true,
+          "hasRecentBar": false
         },
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 51,
+        "trustByKind": {
+          "popularity": 45,
+          "alive": 6
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1万 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 160,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 142,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           },
           {
-            "h": 138,
+            "h": 142,
             "tagsToSigGap": 4,
             "sigToBottom": 9
           }
@@ -811,10 +1299,10 @@
         "catFullVis": 0,
         "catAnyVis": 0,
         "counts": {
-          "aiTotal": "1019",
-          "aiCoding": "70",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "74",
+          "aiAudio": "81",
+          "aiMusic": "30"
         }
       },
       "errs": []
@@ -826,6 +1314,7 @@
       "theme": "light",
       "viewport": "1366x768",
       "httpStatus": 200,
+      "bytes": 121103,
       "a": {
         "attr": "editorial",
         "isDark": false,
@@ -846,18 +1335,56 @@
         "tagOverlapCount": 0,
         "homeAboveFold": 0,
         "spotlightInfo": null,
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 61,
+        "trustByKind": {
+          "popularity": 60,
+          "alive": 1
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 100 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [],
-        "catFirstTop": 484,
-        "catFullVis": 8,
+        "catFirstTop": 510,
+        "catFullVis": 6,
         "catAnyVis": 8,
         "counts": {
-          "aiTotal": "1020",
-          "aiCoding": "71",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "69",
+          "aiAudio": "79",
+          "aiMusic": "26"
         }
       },
       "errs": []
@@ -869,6 +1396,7 @@
       "theme": "light",
       "viewport": "390x844",
       "httpStatus": 200,
+      "bytes": 62490,
       "a": {
         "attr": "atelier",
         "isDark": false,
@@ -889,29 +1417,232 @@
         "tagOverlapCount": 0,
         "homeAboveFold": 0,
         "spotlightInfo": null,
-        "trustBadgeCount": 0,
-        "trustBadgesSample": [],
+        "trustBadgeCount": 61,
+        "trustByKind": {
+          "popularity": 60,
+          "alive": 1
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 100 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          }
+        ],
+        "anomalyLeak": false,
         "detailCtaH": null,
         "fill": [],
         "catFirstTop": 559,
         "catFullVis": 4,
         "catAnyVis": 4,
         "counts": {
-          "aiTotal": "1020",
-          "aiCoding": "71",
-          "aiAudio": "60",
-          "aiMusic": "20"
+          "aiTotal": null,
+          "aiCoding": "69",
+          "aiAudio": "79",
+          "aiMusic": "26"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "category-atelier-768",
+      "route": "/category/ai-tools",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "768x1024",
+      "httpStatus": 200,
+      "bytes": 135263,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 758,
+        "innerW": 768,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": 204,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 61,
+        "trustByKind": {
+          "popularity": 60,
+          "alive": 1
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 100 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          }
+        ],
+        "anomalyLeak": false,
+        "detailCtaH": null,
+        "fill": [],
+        "catFirstTop": 593,
+        "catFullVis": 12,
+        "catAnyVis": 12,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "69",
+          "aiAudio": "79",
+          "aiMusic": "26"
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "category-editorial-1920",
+      "route": "/category/ai-tools",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "bytes": 168523,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1910,
+        "innerW": 1920,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": 148,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 61,
+        "trustByKind": {
+          "popularity": 60,
+          "alive": 1
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "Top 100 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          },
+          {
+            "kind": "popularity",
+            "text": "Top 1千 档"
+          }
+        ],
+        "anomalyLeak": false,
+        "detailCtaH": null,
+        "fill": [],
+        "catFirstTop": 510,
+        "catFullVis": 16,
+        "catAnyVis": 16,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "69",
+          "aiAudio": "79",
+          "aiMusic": "26"
         }
       },
       "errs": []
     },
     {
       "label": "detail-editorial-1366",
-      "route": "/site/nav-94e2b6dc31b5",
+      "route": "/site/385c18b1-aa13-4a5c-a18c-be3fb3f9b51d",
       "style": "editorial",
       "theme": "light",
       "viewport": "1366x768",
       "httpStatus": 200,
+      "bytes": 67590,
       "a": {
         "attr": "editorial",
         "isDark": false,
@@ -933,12 +1664,16 @@
         "homeAboveFold": 0,
         "spotlightInfo": null,
         "trustBadgeCount": 1,
+        "trustByKind": {
+          "popularity": 1
+        },
         "trustBadgesSample": [
           {
             "kind": "popularity",
             "text": "全球网站排名 Top 1千 档"
           }
         ],
+        "anomalyLeak": false,
         "detailCtaH": 44,
         "fill": [],
         "catFirstTop": null,
@@ -954,12 +1689,66 @@
       "errs": []
     },
     {
+      "label": "detail-atelier-1366",
+      "route": "/site/385c18b1-aa13-4a5c-a18c-be3fb3f9b51d",
+      "style": "atelier",
+      "theme": "light",
+      "viewport": "1366x768",
+      "httpStatus": 200,
+      "bytes": 67375,
+      "a": {
+        "attr": "atelier",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1356,
+        "innerW": 1366,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": null,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 1,
+        "trustByKind": {
+          "popularity": 1
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "全球网站排名 Top 1千 档"
+          }
+        ],
+        "anomalyLeak": false,
+        "detailCtaH": 44,
+        "fill": [],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "66",
+          "aiAudio": null,
+          "aiMusic": null
+        }
+      },
+      "errs": []
+    },
+    {
       "label": "detail-editorial-dark-1366",
-      "route": "/site/nav-94e2b6dc31b5",
+      "route": "/site/385c18b1-aa13-4a5c-a18c-be3fb3f9b51d",
       "style": "editorial",
       "theme": "dark",
       "viewport": "1366x768",
       "httpStatus": 200,
+      "bytes": 66625,
       "a": {
         "attr": "editorial",
         "isDark": true,
@@ -981,12 +1770,16 @@
         "homeAboveFold": 0,
         "spotlightInfo": null,
         "trustBadgeCount": 1,
+        "trustByKind": {
+          "popularity": 1
+        },
         "trustBadgesSample": [
           {
             "kind": "popularity",
             "text": "全球网站排名 Top 1千 档"
           }
         ],
+        "anomalyLeak": false,
         "detailCtaH": 44,
         "fill": [],
         "catFirstTop": null,
@@ -994,7 +1787,7 @@
         "catAnyVis": 0,
         "counts": {
           "aiTotal": null,
-          "aiCoding": "48",
+          "aiCoding": "66",
           "aiAudio": null,
           "aiMusic": null
         }
@@ -1003,11 +1796,12 @@
     },
     {
       "label": "detail-atelier-390",
-      "route": "/site/nav-94e2b6dc31b5",
+      "route": "/site/385c18b1-aa13-4a5c-a18c-be3fb3f9b51d",
       "style": "atelier",
       "theme": "light",
       "viewport": "390x844",
       "httpStatus": 200,
+      "bytes": 41241,
       "a": {
         "attr": "atelier",
         "isDark": false,
@@ -1029,12 +1823,16 @@
         "homeAboveFold": 0,
         "spotlightInfo": null,
         "trustBadgeCount": 1,
+        "trustByKind": {
+          "popularity": 1
+        },
         "trustBadgesSample": [
           {
             "kind": "popularity",
             "text": "全球网站排名 Top 1千 档"
           }
         ],
+        "anomalyLeak": false,
         "detailCtaH": 44,
         "fill": [],
         "catFirstTop": null,
@@ -1042,7 +1840,60 @@
         "catAnyVis": 0,
         "counts": {
           "aiTotal": null,
-          "aiCoding": "48",
+          "aiCoding": "66",
+          "aiAudio": null,
+          "aiMusic": null
+        }
+      },
+      "errs": []
+    },
+    {
+      "label": "detail-editorial-1920",
+      "route": "/site/385c18b1-aa13-4a5c-a18c-be3fb3f9b51d",
+      "style": "editorial",
+      "theme": "light",
+      "viewport": "1920x1080",
+      "httpStatus": 200,
+      "bytes": 99633,
+      "a": {
+        "attr": "editorial",
+        "isDark": false,
+        "ovf": false,
+        "scrollW": 1910,
+        "innerW": 1920,
+        "cols": null,
+        "badR": 0,
+        "brk": 0,
+        "brand": [],
+        "logoF": [],
+        "tplLeak": 0,
+        "hasNewsLeak": false,
+        "diyInfo": null,
+        "headerH": null,
+        "smallBtnCount": 0,
+        "smallBtns": [],
+        "tagOverlapCount": 0,
+        "homeAboveFold": 0,
+        "spotlightInfo": null,
+        "trustBadgeCount": 1,
+        "trustByKind": {
+          "popularity": 1
+        },
+        "trustBadgesSample": [
+          {
+            "kind": "popularity",
+            "text": "全球网站排名 Top 1千 档"
+          }
+        ],
+        "anomalyLeak": false,
+        "detailCtaH": 44,
+        "fill": [],
+        "catFirstTop": null,
+        "catFullVis": 0,
+        "catAnyVis": 0,
+        "counts": {
+          "aiTotal": null,
+          "aiCoding": "66",
           "aiAudio": null,
           "aiMusic": null
         }
@@ -1054,23 +1905,23 @@
     "boxH": 316,
     "boxBottom": 748,
     "vpH": 768,
-    "scrollH": 468,
-    "totalItems": 18,
+    "scrollH": 612,
+    "totalItems": 23,
     "fullVisible": 12,
     "sliced": 0
   },
   "ddBottom": {
     "lastBottomGap": 8,
-    "lastText": "向量库与 RAG 3",
+    "lastText": "AI PPT 37",
     "lastClipped": false
   },
   "hover": {
     "x": 456.6640625,
-    "y": 489.5,
-    "hBefore": 119,
-    "hAfter": 119,
+    "y": 509.5,
+    "hBefore": 159,
+    "hAfter": 159,
     "barH": 58,
-    "coversTagsCleanly": true,
+    "coversTagsCleanly": false,
     "labels": [
       "隐藏",
       "置顶",
@@ -1079,5 +1930,11 @@
       "钉坞",
       "复制"
     ]
+  },
+  "catFilterCheck": {
+    "ok": true,
+    "total": 60,
+    "visAfter": 60,
+    "visReset": 60
   }
 }

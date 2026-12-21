@@ -37,6 +37,13 @@ interface BatchSignal {
     okRate: number | null;
     trend: "stable" | "flaky" | "down" | null;
   };
+  popularity: {
+    tier: string;
+    bandLabel: string;
+    dataDate: string;
+    stale: boolean;
+    basis: string;
+  } | null;
 }
 
 beforeAll(async () => {
@@ -185,5 +192,6 @@ describe("POST /api/sites/decision-batch", () => {
     expect(b.health.checks).toBe(s.health.checks);
     expect(b.health.okRate).toBeCloseTo(s.health.okRate ?? -1, 5);
     expect(b.health.trend).toBe(s.health.trend);
+    expect(b.popularity).toEqual(s.popularity);
   });
 });

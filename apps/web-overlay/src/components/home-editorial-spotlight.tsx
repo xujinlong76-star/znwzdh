@@ -12,6 +12,7 @@
 import Link from 'next/link'
 import { ArrowRight, Bookmark, Clock, GitCompareArrows, Search } from 'lucide-react'
 import { SiteFavicon } from '@/components/site-favicon'
+import { useFavoriteCount } from '@/hooks/useFavorites'
 import { extractDisplayDomain, stripTemplateDescriptionTail } from '@/lib/site-card-text'
 import { safeHref } from '@/lib/safe-url'
 import type { RecentVisit } from '@/lib/offline-recent'
@@ -40,6 +41,8 @@ export function HomeEditorialSpotlight({
 }: HomeEditorialSpotlightProps) {
   const picks = featuredSites.filter((s) => s && s.id && s.title && s.href && s.enabled !== false).slice(0, 4)
   const recents = recentVisits.filter((r) => r && r.id && r.title && r.href).slice(0, 3)
+  const favCount = useFavoriteCount()
+  const favLabel = favCount > 0 ? `收藏 (${favCount})` : '收藏'
 
   const focusGlobalSearch = () => {
     if (typeof window !== 'undefined') {
@@ -72,10 +75,10 @@ export function HomeEditorialSpotlight({
           </button>
           <Link
             href="/favorites"
-            className="inline-flex h-11 lg:hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-none border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:text-primary"
+            className="inline-flex h-11 lg:hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-none border border-border px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Bookmark className="h-3 w-3 shrink-0" aria-hidden />
-            <span>收藏</span>
+            <span>{favLabel}</span>
           </Link>
           <Link
             href="/compare"
@@ -106,36 +109,44 @@ export function HomeEditorialSpotlight({
         <div className="hidden lg:flex shrink-0 items-center gap-1.5 text-xs">
           <Link
             href="/favorites"
-            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-none border border-border px-2.5 font-medium text-foreground transition-colors hover:border-primary hover:text-primary"
+            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-none border border-border px-2.5 font-medium text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Bookmark className="h-3 w-3 shrink-0" aria-hidden />
-            <span>收藏</span>
+            <span>{favLabel}</span>
           </Link>
           <Link
             href="/compare"
-            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-none border border-border px-2.5 font-medium text-foreground transition-colors hover:border-primary hover:text-primary"
+            className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-none border border-border px-2.5 font-medium text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <GitCompareArrows className="h-3 w-3 shrink-0" aria-hidden />
             <span>对比</span>
           </Link>
-          {recents.length > 0 ? (
-            <div className="hidden xl:flex items-center gap-1 border-l border-border pl-2">
-              <Clock className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="text-[11px] text-muted-foreground whitespace-nowrap">最近</span>
-              {recents.map((r) => (
-                <Link
-                  key={r.id}
-                  href={`/site/${encodeURIComponent(r.id)}`}
-                  title={`最近访问：${r.title}`}
-                  className="inline-flex h-7 max-w-[100px] items-center truncate rounded-none border border-border bg-background px-1.5 text-[11px] text-foreground transition-colors hover:border-primary hover:text-primary"
-                >
-                  {r.title}
-                </Link>
-              ))}
-            </div>
-          ) : null}
         </div>
       </div>
+
+      {/* 真实最近访问回访带：仅在存在真实 localStorage 记录时渲染（390/768/1366/1920 全视口可达，绝不造假历史） */}
+      {recents.length > 0 ? (
+        <div
+          data-testid="home-recent-visits"
+          aria-label="最近访问回访"
+          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pt-1 border-t border-border/50 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground whitespace-nowrap">
+            <Clock className="h-3 w-3 shrink-0" aria-hidden />
+            <span>最近访问</span>
+          </span>
+          {recents.map((r) => (
+            <Link
+              key={r.id}
+              href={`/site/${encodeURIComponent(r.id)}`}
+              title={`最近访问：${r.title}`}
+              className="inline-flex h-11 sm:h-7 max-w-[160px] shrink-0 items-center truncate rounded-none border border-border bg-background px-2 text-xs text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {r.title}
+            </Link>
+          ))}
+        </div>
+      ) : null}
 
       {/* Row 2：桌面端跨子分类精选导览卡（3 列 / 1536+ 4 列与主网格对齐，去重不撞第 1 排） */}
       {picks.length > 0 ? (

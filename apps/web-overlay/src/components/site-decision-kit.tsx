@@ -58,7 +58,7 @@ function KitCell({
   muted?: boolean
 }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0">
+    <div className="rounded-none border border-border/60 bg-background/60 px-3 py-2.5 min-w-0">
       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         {icon}
         <span>{label}</span>
@@ -149,11 +149,16 @@ export function SiteDecisionKit({
     : (healthState?.label ?? '暂时取不到')
   const healthStaleNote =
     decision?.health.freshness === 'stale' ? '巡检已过期，结果仅供参考' : null
+  const healthAgeDays =
+    decision?.health.freshness === 'fresh' && typeof decision.health.checkedAgeMs === 'number' && Number.isFinite(decision.health.checkedAgeMs)
+      ? Math.max(0, Math.floor(decision.health.checkedAgeMs / 86_400_000))
+      : null
+  const healthAgeSuffix = healthAgeDays !== null ? (healthAgeDays === 0 ? ' · 今日巡检' : ` · ${healthAgeDays} 天前巡检`) : ''
   const healthSub = decision
     ? (healthStaleNote ??
-      trend ??
+      (trend ? `${trend}${healthAgeSuffix}` : null) ??
       (decision.health.lastCheckedAt
-        ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
+        ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}${healthAgeSuffix}`
         : '暂无巡检记录'))
     : '决策数据暂时取不到'
 
@@ -225,7 +230,7 @@ export function SiteDecisionKit({
       </div>
 
       {popularity && !blockedAnomalyRepo && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <div className="rounded-none border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="text-[11px] text-muted-foreground">全网知名度</span>
           <span className="text-sm font-medium text-foreground">{popularity.value}</span>
           <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
@@ -233,7 +238,7 @@ export function SiteDecisionKit({
       )}
 
       {directAnswer && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+        <div className="rounded-none border border-border/60 bg-background/60 px-3.5 py-3">
           <h2 className="text-sm font-semibold text-foreground">
             {site.title} 的首选平替：
             {directAnswer.topHref ? (
@@ -271,7 +276,7 @@ export function SiteDecisionKit({
       )}
 
       <div className={shot ? 'grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5' : 'grid grid-cols-1 gap-2.5'}>
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">
+        <div className="rounded-none border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">
           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
             <Users className="w-3.5 h-3.5" aria-hidden />
             <span>适合谁</span>
@@ -310,7 +315,7 @@ export function SiteDecisionKit({
       </div>
 
       {factRows.length > 0 && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
+        <div className="rounded-none border border-border/60 bg-background/60 px-3.5 py-3">
           <h2 className="text-sm font-semibold text-foreground">核验事实</h2>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。
@@ -368,7 +373,7 @@ export function SiteDecisionKit({
       )}
 
       {faq.length > 0 && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-4 py-3.5">
+        <div className="rounded-none border border-border/60 bg-background/60 px-4 py-3.5">
           <h2 className="text-sm font-semibold text-foreground">决策问答</h2>
           <dl className="mt-3 space-y-4">
             {faq.map((item) => (

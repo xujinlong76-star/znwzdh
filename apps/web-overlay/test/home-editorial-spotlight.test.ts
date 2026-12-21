@@ -36,6 +36,8 @@ describe('HomeEditorialSpotlight（同行优点 1-8 融合）', () => {
     expect(html).toContain('href="/compare"')
     expect(html).toContain('Cursor')
     expect(html).toContain('LangGraph')
+    expect(html).toContain('data-testid="home-recent-visits"')
+    expect(html).not.toContain('hidden xl:flex')
     expect(html).not.toContain('文案生成与内容处理')
     expect(html).not.toContain('AI快讯')
     expect(html).not.toContain('rounded-full')
@@ -49,6 +51,7 @@ describe('HomeEditorialSpotlight（同行优点 1-8 融合）', () => {
       }),
     )
     expect(html).not.toContain('data-testid="home-curated-shelf"')
+    expect(html).not.toContain('data-testid="home-recent-visits"')
     expect(html).not.toContain('最近访问')
   })
 })

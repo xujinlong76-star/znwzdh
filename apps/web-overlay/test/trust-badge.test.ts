@@ -84,4 +84,42 @@ describe('信任徽标真实证据与内部异常拦截（单7/单8 冻结口径
     expect(html).toContain('rounded-none')
     expect(html).not.toContain('rounded-full')
   })
+
+  it('卡片紧凑档：T1..T5 短标签真实上卡、T6/单次灰标/stale/三仓异常一律不上卡', () => {
+    const ranked = resolveTrustBadges({
+      url: 'https://cursor.com',
+      compact: true,
+      health: { ok: true, trend: null, freshness: 'fresh', lastCheckedAt: Date.parse('2026-12-20T00:00:00Z') },
+      popularity: { tier: 'T2_top1k', bandLabel: '全球网站排名 Top 1千 档', dataDate: '2026-12-03', stale: false },
+    })
+    expect(ranked).toHaveLength(1)
+    expect(ranked[0].kind).toBe('popularity')
+    expect(ranked[0].label).toBe('Top 1千 档')
+    expect(ranked[0].title).toContain('全球网站排名 Top 1千 档')
+    expect(ranked[0].title).toContain('2026-12-03')
+
+    const longTail = resolveTrustBadges({
+      url: 'https://small.example.com',
+      compact: true,
+      health: { ok: true, trend: null, freshness: 'fresh' },
+      popularity: { tier: 'T6_beyond1m', bandLabel: '全球网站排名 100万名外', dataDate: '2026-12-03', stale: false },
+    })
+    expect(longTail).toEqual([])
+
+    const staleStable = resolveTrustBadges({
+      url: 'https://old.example.com',
+      compact: true,
+      health: { ok: true, trend: 'stable', freshness: 'stale' },
+      popularity: { tier: 'T3_top10k', bandLabel: '全球网站排名 Top 1万 档', dataDate: '2026-01-01', stale: true },
+    })
+    expect(staleStable).toEqual([])
+
+    const blockedRepo = resolveTrustBadges({
+      url: 'https://github.com/farion1231/cc-switch',
+      compact: true,
+      health: { ok: true, trend: null, freshness: 'fresh' },
+      popularity: { tier: 'T3_top10k', bandLabel: '全球网站排名 Top 1万 档', dataDate: '2026-12-03', stale: false },
+    })
+    expect(blockedRepo).toEqual([])
+  })
 })

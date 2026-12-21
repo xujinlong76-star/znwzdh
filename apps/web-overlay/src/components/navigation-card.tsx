@@ -32,7 +32,7 @@ import { safeHref } from '@/lib/safe-url'
 import { SiteCard } from '@/components/site-card'
 import { buildDeadLinkWaybackUrl } from '@/lib/dead-link'
 import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealthState, siteHealthTitle, type SiteHealthState } from '@/lib/site-health'
-import { SiteSignalMeta } from '@/components/site-signal-meta'
+import { hasCardTrustBadgeSignal, SiteSignalMeta } from '@/components/site-signal-meta'
 import type { SiteCardSignal } from '@/lib/site-signals' 
 import { tagSlug } from '@/lib/seo/tag-slug'
 import { extractDisplayDomain, formatCardDescription } from '@/lib/site-card-text'
@@ -374,7 +374,7 @@ export function SiteCardBody({
    */
   const healthState = siteHealthState(item.health)
   const hasSignalMeta = Boolean(
-    signal && (signal.pricing || signal.categoryRank || (signal.health.ok === true && signal.health.trend === 'stable')),
+    signal && (signal.pricing || signal.categoryRank || hasCardTrustBadgeSignal(signal, item.href)),
   )
   const signalMetaNode = hasSignalMeta ? (
     <SiteSignalMeta signal={signal!} includeHealth={false} url={item.href} />

@@ -9,6 +9,7 @@ import { SiteFavicon } from '@/components/site-favicon'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { SearchPaletteLazy as SearchPalette } from '@/components/search-palette-lazy'
 import { CategorySiteFilterBar } from '@/components/category-site-filter-bar'
+import { CategoryCardTrustBadge, CategorySignalsProvider } from '@/components/category-card-trust-badges'
 import { DramaCategoryBannerLazy } from '@/components/drama-category-banner-lazy'
 import { WatchlistAddButtonLazy } from '@/components/watchlist-add-button-lazy'
 import { ExternalLink, MonitorPlay, ArrowRight, Layers } from 'lucide-react'
@@ -556,7 +557,7 @@ export async function CategoryBoard({
                 platformCount={platformDramaCount}
               />
             ) : (
-              <div data-visual-role="panel" className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
+              <div data-visual-role="panel" className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-none border border-primary/20 bg-primary/5 text-xs text-foreground">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span data-site-icon-frame="" className="hidden p-1 rounded-none bg-primary/10 text-primary shrink-0 sm:block">
                     <MonitorPlay className="w-3.5 h-3.5" />
@@ -565,7 +566,7 @@ export async function CategoryBoard({
                 </div>
                 <Link
                   href={`/videos?q=${encodeURIComponent(name)}`}
-                  className="inline-flex min-h-11 sm:min-h-7 items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
+                  className="inline-flex min-h-11 sm:min-h-7 items-center justify-center gap-1 px-2.5 py-1 rounded-none bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
                 >
                   <span>精选视频</span>
                   <ArrowRight className="w-3 h-3" />
@@ -577,7 +578,7 @@ export async function CategoryBoard({
               data-testid="category-related-plugins"
               data-visual-role="panel"
               aria-label="相关插件"
-              className="flex flex-row items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground"
+              className="flex flex-row items-center justify-between gap-2 px-2.5 py-1.5 rounded-none border border-primary/20 bg-primary/5 text-xs text-foreground"
             >
               <span className="min-w-0 truncate">
                 <span className="font-semibold text-foreground">「{name}」一键安装</span>
@@ -587,7 +588,7 @@ export async function CategoryBoard({
                 {relatedPlugin && href ? (
                   <Link
                     href={href}
-                    className="inline-flex min-h-11 sm:min-h-7 items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors text-xs shadow-2xs"
+                    className="inline-flex min-h-11 sm:min-h-7 items-center justify-center gap-1 px-2.5 py-1 rounded-none bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors text-xs shadow-2xs"
                   >
                     <span>搜插件「{relatedPlugin.queryLabel}」</span>
                     <ArrowRight className="w-3 h-3" />
@@ -644,6 +645,7 @@ export async function CategoryBoard({
             />
           )}
 
+          <CategorySignalsProvider siteIds={sites.map((s) => s.id)}>
           <ul id="category-sites-list" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {sites.map((site, siteIndex) => (
               <li
@@ -658,7 +660,7 @@ export async function CategoryBoard({
                 data-url={(site.url || '').toLowerCase()}
                 data-tags={(site.tags || []).join(TAG_ATTR_SEPARATOR).toLowerCase()}
               >
-                <div data-visual-role="cat-item" className="group relative flex items-center justify-between gap-2 rounded-xl border border-border/70 p-2.5 hover:bg-muted/40 transition-colors">
+                <div data-visual-role="cat-item" className="group relative flex items-center justify-between gap-2 rounded-none border border-border/70 p-2.5 hover:bg-muted/40 transition-colors">
                   <Link
                     href={`/site/${encodeURIComponent(site.id)}`}
                     className="flex items-center gap-3 min-w-0 flex-1 py-0.5"
@@ -674,15 +676,16 @@ export async function CategoryBoard({
                       />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 min-w-0">
+                      <span className="flex flex-wrap items-center gap-1.5 min-w-0">
                         <span className="text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors">
                           {site.title}
                         </span>
                         {isDramaZone && site.tags?.includes('免费') ? (
-                          <span className="shrink-0 px-1.5 py-0.2 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">
+                          <span className="shrink-0 px-1.5 py-0.2 rounded-none bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">
                             免费看
                           </span>
                         ) : null}
+                        <CategoryCardTrustBadge siteId={site.id} url={site.url} />
                       </span>
                       {site.description ? (
                         <span className="block text-xs text-muted-foreground truncate">{stripTemplateDescriptionTail(site.description)}</span>
@@ -709,7 +712,7 @@ export async function CategoryBoard({
                       rel={externalRel}
                       linkTitle={`新窗口直达 ${site.title} 官网`}
                       ariaLabel={`新窗口直达 ${site.title} 官网`}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
+                      className="p-1.5 rounded-none text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
                     </SiteOutboundLink>
@@ -718,6 +721,7 @@ export async function CategoryBoard({
               </li>
             ))}
           </ul>
+          </CategorySignalsProvider>
 
           {sites.length === 0 ? (
             <p className="text-sm text-muted-foreground">本页暂无可展示的站点。</p>

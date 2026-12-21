@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T05:12:21.362Z（--check 比对时忽略本行）
+> 生成时间：2026-12-21T21:03:21.682Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 651 | 648 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9708 | 3146 | 6562 |
+| `apps/web-overlay` | 9709 | 3147 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 395 | 395 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12106** | **5438** | **6667** |
+| **合计** | **12107** | **5439** | **6667** |
 
 ## `根级文件`
 
@@ -2105,7 +2105,7 @@
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 177 |
 | `apps/web-overlay/src/app/search/search-results.tsx` | 1238 |
-| `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 144 |
+| `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 154 |
 | `apps/web-overlay/src/app/similar/error.tsx` | 8 |
 | `apps/web-overlay/src/app/similar/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/similar/page.tsx` | 102 |
@@ -2623,7 +2623,7 @@
 | `apps/web-overlay/src/lib/dead-link.ts` | 112 |
 | `apps/web-overlay/src/lib/degrade.ts` | 113 |
 | `apps/web-overlay/src/lib/density-bootstrap.ts` | 58 |
-| `apps/web-overlay/src/lib/detail-gate.ts` | 498 |
+| `apps/web-overlay/src/lib/detail-gate.ts` | 559 |
 | `apps/web-overlay/src/lib/display-mode/migrate.ts` | 284 |
 | `apps/web-overlay/src/lib/display-mode/resolver.ts` | 148 |
 | `apps/web-overlay/src/lib/display-mode/types.ts` | 108 |
@@ -3429,7 +3429,7 @@
 | `apps/web-overlay/test/import-vault-sync-client.test.ts` | 127 |
 | `apps/web-overlay/test/import-wizard-guard.test.ts` | 431 |
 | `apps/web-overlay/test/import-workbench.test.ts` | 358 |
-| `apps/web-overlay/test/indexation-policy.test.ts` | 98 |
+| `apps/web-overlay/test/indexation-policy.test.ts` | 102 |
 | `apps/web-overlay/test/indexnow-key-route.test.ts` | 46 |
 | `apps/web-overlay/test/install-prompt.test.ts` | 48 |
 | `apps/web-overlay/test/install-state.test.ts` | 51 |
@@ -3699,6 +3699,7 @@
 | `apps/web-overlay/test/signin-github-presentation.test.ts` | 83 |
 | `apps/web-overlay/test/silent-catch.test.ts` | 266 |
 | `apps/web-overlay/test/similar-distribution.test.ts` | 33 |
+| `apps/web-overlay/test/similar-soft404.test.ts` | 71 |
 | `apps/web-overlay/test/site-alternative-honesty.test.ts` | 212 |
 | `apps/web-overlay/test/site-asset-route.test.ts` | 43 |
 | `apps/web-overlay/test/site-assets.test.ts` | 286 |

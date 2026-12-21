@@ -111,7 +111,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       robots: { index: false, follow: true },
     }
   }
-  const count = probe.data.snapshot.items.length
+  // 站点数以归一后条目为准（与正文 items 同口径）：快照条目全部
+  // 失效/畸形时正文只剩空态，原始条数会让描述与正文矛盾。
+  const count = probe.data.snapshot.items
+    .map((item) => normalizeComparisonItem(item))
+    .filter((item) => item !== null).length
   const frozen = formatFrozenDate(probe.data.snapshot.createdAt)
   // 标题用对比项真实站名（此前全站每张分享页同题「对照表分享」，搜索
   // 结果与分享卡都无法区分）；取不到站名才回通用题。分享卡走
@@ -131,6 +135,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title,
     description,
     alternates: { canonical },
+    // ok 态归一后 0 站点与 failed 降级壳同口径 noindex,follow：
+    // 只剩空态的薄页不得收录，条目恢复后自动消失。
+    ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: canonical, title, description })),
   }
 }

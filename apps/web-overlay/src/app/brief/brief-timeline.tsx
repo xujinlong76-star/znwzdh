@@ -63,6 +63,9 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
           {/* AC-D1：日期直接取 daily_briefs.date 原值，不做时区换算 */}
           <time dateTime={day.date}>{day.date}</time>
         </h3>
+        <Link href={`/brief/${day.date}`} className="text-[11px] font-medium text-link hover:underline">
+          看这一天详情
+        </Link>
         {/* 计数由数组长度实算；为 0 时整段不渲染（AC-M2） */}
         {newCount > 0 || pickCount > 0 ? (
           <p className="text-[11px] text-muted-foreground">

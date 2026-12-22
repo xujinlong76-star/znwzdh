@@ -477,3 +477,25 @@ describe("briefGreeting 问候语时段（Asia/Shanghai）", () => {
     expect(briefGreeting(new Date("2026-12-12T11:00:00Z"))).toBe("晚上好");
   });
 });
+
+describe("当日简报滞后自愈（2026-12-22）", () => {
+  it("当日版生成超过 6 小时后首次被读到时重组，不冻结一整天", async () => {
+    const today = briefDateKey(Date.now());
+    const cutoff = briefRegenerateCutoffMs(today);
+    await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [today]);
+    await ctx.repo.upsertDailyBrief({
+      date: today,
+      generatedAt: cutoff + 3_600_000,
+      opening: "哨兵滞后版开场白",
+      openingMode: "template",
+      payload: JSON.stringify({ date: today, hotPicks: [], newSitesScope: "recent", newSites: [] }),
+    });
+    const brief = await getOrGenerateTodayBrief(ctx, {
+      now: new Date(cutoff + 3_600_000 + 6 * 3_600_000 + 60_000),
+      openingCaller: async () => null,
+    });
+    expect(brief.opening).not.toBe("哨兵滞后版开场白");
+    expect(brief.generatedAt).toBeGreaterThan(cutoff + 3_600_000);
+    expect(brief.payload.hotPicks.length).toBeGreaterThanOrEqual(20);
+  });
+});

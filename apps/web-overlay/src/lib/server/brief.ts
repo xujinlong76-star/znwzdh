@@ -156,6 +156,15 @@ export async function loadBriefToday(revalidate = 300): Promise<HubBrief | null>
 }
 
 /**
+ * 按日期取某一天的简报详情（GET /api/brief/today?date=YYYY-MM-DD）。
+ * 往期不存在时中枢如实 404，hubGet 返回 null，详情页据此 notFound，
+ * 不拿今日版冒充往期。日期合法性由调用方先校验。
+ */
+export async function loadBriefByDate(date: string, revalidate = 300): Promise<HubBrief | null> {
+  return hubGet<HubBrief>(`/api/brief/today?date=${encodeURIComponent(date)}`, revalidate)
+}
+
+/**
  * Cache Components 试点（/brief）：'use cache' 分档缓存版取数。
  *
  * 与上方 fetch Data Cache 版的差别只有缓存层：这里单层 'use cache'

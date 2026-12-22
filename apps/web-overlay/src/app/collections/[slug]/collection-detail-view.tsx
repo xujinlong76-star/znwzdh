@@ -298,7 +298,7 @@ const markSiteVisited = (siteId: string) => {
     const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <!-- This is an automatically generated file. -->
 <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-<TITLE>${escapeHtml(collection.title)} - 山羊胡专题书签</TITLE>
+<TITLE>${escapeHtml(collection.title)} - 58q8专题书签</TITLE>
 <H1>${escapeHtml(collection.title)}</H1>
 <DL><p>
     <DT><H3 ADD_DATE="${now}" LAST_MODIFIED="${now}">${escapeHtml(collection.title)}</H3>

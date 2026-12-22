@@ -70,7 +70,7 @@ export function PublicNavPreviewCard({
         </span>
         <span className="flex min-w-0 flex-1 items-center gap-1 truncate rounded-md bg-background px-2 py-1 text-[11px] text-muted-foreground">
           <Lock className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">shanyanghu.com/pub/{slug}</span>
+          <span className="truncate">58q8.com/pub/{slug}</span>
         </span>
         <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
           只读公开页

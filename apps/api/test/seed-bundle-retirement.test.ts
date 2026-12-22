@@ -28,7 +28,7 @@ const ACTOR = { actor: "seed", actorKind: "system" };
 
 async function createSeedPlugin(slug: string, manifest: PluginManifest): Promise<void> {
   await ctx.repo.createPlugin(
-    { manifest, author: "山羊胡官方", authorKind: "seed", ownerIdentity: "seed", source: "seed", status: "published", slug },
+    { manifest, author: "58q8官方", authorKind: "seed", ownerIdentity: "seed", source: "seed", status: "published", slug },
     ACTOR,
   );
 }

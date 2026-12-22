@@ -47,7 +47,10 @@ jobs:
 
       # 站点地址是公开值，走 vars（与 ci.yml 口径一致）；key 是敏感值，走 Secrets。
       # 缺任一项就优雅跳过：站点未正式上线 / 未配 key 时不应让定时任务变红，
-      # 更不应提交一批会被 403 的 URL。
+      # 更不应提交一批会被 403 的 URL。但跳过必须可见（2026-12-21 实测：
+      # 仓库 secrets 只有 CRON_SECRET、缺 NAVHUB_INDEXNOW_KEY，周任务连周
+      # success 实际 0 提交，绿灯掩盖了收录回路未通）——warning + 摘要显式
+      # 标注，不改退出码。
       - name: 检查配置（无 key 优雅跳过）
         id: config
         env:
@@ -56,7 +59,12 @@ jobs:
         run: |
           if [ -z "${SITE:-}" ] || [ -z "${KEY:-}" ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "⏭️ 跳过 IndexNow：缺少 vars.NAVHUB_SITE_URL 或 secrets.NAVHUB_INDEXNOW_KEY（未配置时优雅跳过，不报错）"
+            echo "::warning title=IndexNow 未提交::缺少 vars.NAVHUB_SITE_URL 或 secrets.NAVHUB_INDEXNOW_KEY，本次 0 提交（优雅跳过不报错，但收录推送未发生）。请在仓库 Settings → Secrets 配置 NAVHUB_INDEXNOW_KEY（与站点 /indexnow-key.txt 同值）。"
+            {
+              echo "## IndexNow：本次未提交（0 条）"
+              echo ""
+              echo "缺少 \`vars.NAVHUB_SITE_URL\` 或 \`secrets.NAVHUB_INDEXNOW_KEY\`，优雅跳过、退出码不变，但**收录推送未发生**，success 不等于已提交。"
+            } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "✅ IndexNow 配置齐全，准备提交"

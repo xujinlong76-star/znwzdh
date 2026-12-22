@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { loadBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 import { MeLayoutChrome } from '@/components/user-center/me-layout-chrome'
 
 /**
@@ -15,17 +15,17 @@ import { MeLayoutChrome } from '@/components/user-center/me-layout-chrome'
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export async function generateMetadata(): Promise<Metadata> {
-  const title = '用户中心'
-  const description = '账号、收藏、搜索历史、个性化偏好与数据管理'
+  // title 用 { default, template } 而不是裸字符串：根 layout 的
+  // title.template 向孙级传递时会被中间层字符串 title 截断
+  // （collections/layout 头注释有 2026-10-21 实测），裸字符串会让
+  // /me/* 子页全部拿不到品牌后缀。品牌名经 loadBrandName 同源取数。
+  const brand = await loadBrandName()
   return {
-    title,
-    description,
+    title: { default: '用户中心', template: '%s - ' + brand },
+    description: '账号、收藏、搜索历史、个性化偏好与数据管理',
     robots: { index: false, follow: true },
-    // 分享卡（#844）：此前无 openGraph/twitter，整块继承根层通用卡
-    // （og:url 缺失、og:title 为全站名），与本页不一致。经工厂补
-    // 自指 og:url + 同源 title/description；robots noindex 不动、
-    // 不写 canonical（照 #909/#914/#916/#918 口径）。
-    ...(await pageShareMetadata({ url: '/me', title, description })),
+    // 分享卡 og:url 自指（#920）；noindex 页不写 canonical。
+    ...(await pageShareMetadata({ url: '/me', title: '用户中心', description: '账号、收藏、搜索历史、个性化偏好与数据管理' })),
   }
 }
 

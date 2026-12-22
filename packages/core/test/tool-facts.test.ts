@@ -12,10 +12,11 @@ import {
   summarizeToolFacts,
   toolVerificationLevel,
   validateToolFactRecord,
+  isValidToolFactDate,
   type ToolFactRecord,
 } from "../src/tool-facts.ts";
 
-const NOW = new Date("2026-12-17T12:00:00Z");
+const NOW = new Date("2026-12-21T12:00:00Z");
 
 function clone(r: ToolFactRecord): ToolFactRecord {
   return JSON.parse(JSON.stringify(r)) as ToolFactRecord;
@@ -24,9 +25,34 @@ function clone(r: ToolFactRecord): ToolFactRecord {
 describe("tool-facts 信封校验", () => {
   it("种子数据全部通过校验", () => {
     for (const r of CURATED_TOOL_FACTS) expect(validateToolFactRecord(r, NOW)).toEqual([]);
-    expect(CURATED_TOOL_FACTS.length).toBe(27);
+    expect(CURATED_TOOL_FACTS.length).toBe(30);
   });
 
+
+  it("轮次19全球工具扩容：ElevenLabs/Suno/Canva 一手证据，未核字段保持 pending", () => {
+    for (const key of ["elevenlabs.io", "suno.com", "canva.com"]) expect(findCuratedToolFacts(key), key).not.toBeNull();
+    expect(findCuratedToolFacts("elevenlabs.io")!.chineseSupport.status).toBe("verified");
+    expect(findCuratedToolFacts("elevenlabs.io")!.cnAvailability.status).toBe("pending");
+    expect(findCuratedToolFacts("suno.com")!.commercialUse.value).toBe("paid_only");
+    expect(findCuratedToolFacts("suno.com")!.chineseSupport.status).toBe("pending");
+    expect(findCuratedToolFacts("canva.com")!.commercialUse.status).toBe("pending");
+    expect(findCuratedToolFacts("canva.com")!.startingPrice.value?.basis).toContain("促销");
+  });
+
+  it("日期校验拒绝 Date 自动归一化的无效日历日期", () => {
+    expect(isValidToolFactDate("2026-12-17")).toBe(true);
+    expect(isValidToolFactDate("2026-02-31")).toBe(false);
+    const r = clone(CURATED_TOOL_FACTS[0]);
+    r.freeQuota.verifiedAt = "2026-02-31";
+    expect(validateToolFactRecord(r, NOW).some((e) => e.includes("真实日历日期"))).toBe(true);
+    expect(isToolFactStale("freeQuota", r.freeQuota, NOW)).toBe(true);
+  });
+
+  it("TTL 恰好到期即降级，避免边界多保留一天", () => {
+    const fact = { value: "x", status: "verified" as const, sourceUrl: "https://example.com", sourceType: "official_help" as const, verifiedAt: "2026-12-17" };
+    expect(isToolFactStale("freeQuota", fact, new Date("2027-01-15T23:59:59.999Z"))).toBe(false);
+    expect(isToolFactStale("freeQuota", fact, new Date("2027-01-16T00:00:00.000Z"))).toBe(true);
+  });
 
   it("轮次10扩容：key 唯一、冲突字段 pending 不填值、地区不冒充直连", () => {
     const keys = CURATED_TOOL_FACTS.map((r) => r.key);
@@ -109,13 +135,13 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
     const promo = CURATED_TOOL_FACTS.filter((r) => r.startingPrice.value?.promo);
     expect(promo.map((r) => r.key).sort()).toEqual(["jimeng.jianying.com", "vidu.com"]);
     for (const r of promo) {
-      // 核验 2026-12-16：6 天后未过期，8 天后 stale（常规价此时仍新鲜）
-      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-22T00:00:00Z"))).toBe(false);
-      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-24T00:00:00Z"))).toBe(true);
+      // 核验 2026-12-21（轮次114 官网续核）：6 天后未过期，8 天后 stale（常规价此时仍新鲜）
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-27T00:00:00Z"))).toBe(false);
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-29T00:00:00Z"))).toBe(true);
     }
     const regular = CURATED_TOOL_FACTS.find((r) => r.key === "opus.pro")!;
     expect(regular.startingPrice.value?.promo).toBeUndefined();
-    expect(isToolFactStale("startingPrice", regular.startingPrice, new Date("2026-12-24T00:00:00Z"))).toBe(false);
+    expect(isToolFactStale("startingPrice", regular.startingPrice, new Date("2026-12-29T00:00:00Z"))).toBe(false);
   });
 
   it("verified 且未过期才命中；pending/stale 不命中", () => {
@@ -128,21 +154,21 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
   });
 
   it("未入表工具返回 null，不编造", () => {
-    expect(findCuratedToolFacts("elevenlabs.io")).toBeNull();
+    expect(findCuratedToolFacts("not-in-directory.example")).toBeNull();
   });
 });
 
 describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
-  it("27 条分布：地区七条直连有据，核验日期如实", () => {
+  it("30 条分布：地区七条直连有据，核验日期如实", () => {
     const sum = summarizeToolFacts(CURATED_TOOL_FACTS, NOW);
-    expect(sum.records).toBe(27);
+    expect(sum.records).toBe(30);
     const cn = sum.fields.find((f) => f.field === "cnAvailability")!;
-    expect(cn.pending).toBe(20);
+    expect(cn.pending).toBe(23);
     expect(cn.verifiedFresh).toBe(7);
     for (const f of sum.fields)
-      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(27);
+      expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(30);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");
-    expect(sum.newestVerifiedAt).toBe("2026-12-17");
+    expect(sum.newestVerifiedAt).toBe("2026-12-21");
     expect(sum.staleRecordKeys).toEqual([]);
   });
 
@@ -151,7 +177,7 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     const price = sum.fields.find((f) => f.field === "startingPrice")!;
     expect(price.verifiedFresh).toBe(0);
     expect(price.verifiedStale).toBeGreaterThan(0);
-    expect(sum.staleRecordKeys.length).toBe(27);
+    expect(sum.staleRecordKeys.length).toBe(30);
   });
 
   it("空集不编造日期", () => {

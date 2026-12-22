@@ -341,3 +341,8 @@
 - P0 五簇 13/25：平替 4（独立 alternatives 页型+免费/SMB/AI 分段，suggested alternatives 考虑 sponsorship 扣分）、对比 4（vs 结构化强、Fit% 黑箱、AI 摘要无来源）、免费商用 3（/s/free/ 切面+pricing 逐档较完整，无商用授权核验/source/verifiedAt）、场景 2（类目×功能×人群切面可学，无中文工作流场景）、国内直连 0（Shortlist 反要求 U.S. market presence，robots 封 Bytespider/DeepSeekBot）。
 - 核验：评论侧强（30+ 人工 QA、20+ control checks、激励披露，自报未审计）；产品事实无逐字段 source/verifiedAt/TTL/探活，模板陈旧反例（免费页列 iOS14/MacOS Big Sur、Numbers $0.01），弱于 tool-facts。商业化一手：sponsored 可排第一、线索资格售卖，费率未查到不推断。SEO：切面页（改「哪些产品出现」）主动索引、排序参数 robots 禁索引、sitemap 按页型拆12子索引，可学。
 - 可迁移：场景×约束切面页矩阵（入选门槛+verifiedAt 明示）、alternatives/pricing/vs 三页型分工填 tool-facts 核验字段、付费影响三层披露结构做核验方法页。不学付费置顶/线索售卖/搬运星级/Fit% 黑箱/模板陈旧不降级。开发价值门不过（队列约330、瓶颈验收/部署），只交深研，部署收录回路打通后再评场景切面最小实验。详见 strategy-round147-20261222-1328.md。复查2027-01-22。
+
+### 轮次148（2026-12-22）SoftwareSuggest × 平替/对比页型与方法页可学，PPC优先排序与表述冲突不学
+- 印度英文B2B软件发现/评论/对比站（2014、Ahmedabad），规模自报互斥（50k+条目/1500+类目/1M+月流量）C级不采信，官方流量无、第三方估算互斥（约24万–36万/月）不采用。P0五簇13/25：平替4、对比4、免费商用2、场景2、国内直连1。
+- 核验：评论侧制度文本强（双徽章/人工审核/利益冲突三查）但激励评论+Assisted Reviews打折；产品事实厂商自述、无逐字段source/verifiedAt/TTL/探活，弱于tool-facts。商业化一手：Premium Listing明示压非付费、方法页自述各页型PPC产品优先，与评论指南「金钱不影响排序」直接冲突；套餐$4,000–$15,000、PPC/MQL线索售卖，意向数据一手未查到不推断。SEO：sitemap按页型拆27片、类目×切面扩页可学；robots禁comparestatic却收录compare、reviwe拼写进sitemap、free页混高价产品、测试条目进Leaders Matrix为反面样本。
+- 可迁移：页型三角互链+平替入选逻辑公开、free切面纯度闸（已核验字段才进）、定价last-updated升级逐字段、徽章分层、方法论页公开且与实现一致。不学PPC优先/线索售卖/激励评论/大而全扩张/GEO叙事。开发价值门不过（队列334、runner offline、瓶颈验收/部署），只交深研。详见 strategy-round148-20261222-1428.md。复查2027-01-22。

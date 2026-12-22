@@ -13,6 +13,7 @@ import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
+import { parseIntParam } from "./shared.ts";
 
 export const SITE_REPORT_KINDS = [
   "wrong-description",
@@ -191,8 +192,10 @@ export const siteReportRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       if (!["open", "in_progress", "resolved", "rejected", "all"].includes(requested)) {
         return { ...sendError(reply, 400, undefined, "无效的状态筛选"), success: false };
       }
-      const limit = Math.min(Math.max(Number(q.limit ?? 50) || 50, 1), 200);
-      const offset = Math.max(Number(q.offset ?? 0) || 0, 0);
+      // 小数/Infinity 不得直达 SQL LIMIT/OFFSET（datatype mismatch 500）；
+      // offset 另钳上界 100_000，与 parsePagination 同口径（#844）。
+      const limit = parseIntParam(q.limit, 50, 1, 200);
+      const offset = parseIntParam(q.offset, 0, 0, 100_000);
       const where = requested === "all" ? "" : "WHERE status = ?";
       const params = requested === "all" ? [] : [requested];
       const totalRows = await ctx.repo.raw(

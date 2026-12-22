@@ -15,7 +15,7 @@ import { loadSceneDetail } from '@/lib/server/scenes'
 
 export const size = OG_IMAGE_SIZE
 export const contentType = OG_IMAGE_CONTENT_TYPE
-export const alt = '山羊胡场景包分享卡片'
+export const alt = '58q8场景包分享卡片'
 
 /**
  * 场景包详情 OG 分享图（1200×630）。

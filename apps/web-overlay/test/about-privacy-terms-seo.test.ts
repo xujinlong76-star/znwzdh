@@ -20,9 +20,9 @@ vi.mock("next/cache", () => ({
 }));
 
 vi.mock("@/lib/github", () => ({
-  getFileContent: vi.fn(async () => ({ basic: { title: "山羊胡导航" } })),
+  getFileContent: vi.fn(async () => ({ basic: { title: "58q8导航" } })),
   getFileContentWithStatus: vi.fn(async () => ({
-    data: { basic: { title: "山羊胡导航" } },
+    data: { basic: { title: "58q8导航" } },
     degraded: false,
   })),
 }));
@@ -96,7 +96,7 @@ describe("about / privacy / terms 三页 SEO 元数据", () => {
     expect(loose.openGraph).toMatchObject({
       type: "website",
       locale: "zh_CN",
-      siteName: "山羊胡导航",
+      siteName: "58q8导航",
     });
     expect(loose.openGraph?.title).toBeTruthy();
     expect(loose.openGraph?.description).toBeTruthy();

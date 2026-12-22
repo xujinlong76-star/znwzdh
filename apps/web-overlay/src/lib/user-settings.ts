@@ -162,7 +162,7 @@ export const DEFAULT_USER_SETTINGS: UserSettingsModel = {
 }
 
 export const SEARCH_ENGINE_OPTIONS = [
-  { value: 'internal', label: '站内聚合搜索 (山羊胡)' },
+  { value: 'internal', label: '站内聚合搜索 (58q8)' },
   { value: 'google', label: 'Google 谷歌' },
   { value: 'baidu', label: '百度 Baidu' },
   { value: 'bing', label: 'Bing 必应' },

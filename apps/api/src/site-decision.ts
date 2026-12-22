@@ -90,20 +90,31 @@ export interface TrustBadge {
   evidence: string;
 }
 
+/** popularity 出信任徽标的强排名档（Top 100万内）；T6/T0/未知档一律不出 */
+const POPULARITY_BADGE_TIERS = new Set(["T1_top100", "T2_top1k", "T3_top10k", "T4_top100k", "T5_top1m"]);
+
 /** 信任徽标派生（纯函数）：每枚都指得回真实字段；全0/过期/无证据一律不出徽标 */
 export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">): TrustBadge[] {
   const out: TrustBadge[] = [];
   if (d.health.ok === true && d.health.freshness === "fresh" && d.health.lastCheckedAt) {
     out.push({ kind: "health_fresh", label: "近期巡检可达", evidence: `lastCheckedAt=${new Date(d.health.lastCheckedAt).toISOString()}` });
   }
-  if (d.health.trend === "stable" && d.health.checks >= TREND_MIN_CHECKS && d.health.okRate !== null) {
+  // health_stable 同样须当前可达且巡检新鲜：陈旧巡检（stale）或当前已宕（ok=false）
+  // 时历史 stable 不得出徽标，否则与宕机/过期状态并列误导。
+  if (d.health.ok === true && d.health.freshness === "fresh" && d.health.trend === "stable" && d.health.checks >= TREND_MIN_CHECKS && d.health.okRate !== null) {
     out.push({ kind: "health_stable", label: "巡检稳定", evidence: `checks=${d.health.checks} okRate=${d.health.okRate}` });
   }
-  const verified = (d.toolFacts?.fields ?? []).filter((f) => f.status === "verified" && !f.stale);
+  // verified 须带可解析的 verifiedAt：无核验日期不算已核验（纵深防御，
+  // 不只靠种子 validateToolFactRecord 守卫）。
+  const verified = (d.toolFacts?.fields ?? []).filter(
+    (f) => f.status === "verified" && !f.stale && f.verifiedAt !== null && Number.isFinite(Date.parse(f.verifiedAt)),
+  );
   if (verified.length > 0) {
     out.push({ kind: "verified_facts", label: `${verified.length} 项事实已核验`, evidence: verified.map((f) => f.field).join(",") });
   }
-  if (d.popularity && d.popularity.tier !== "T0_no_evidence" && !d.popularity.stale) {
+  // popularity 徽标口径：仅强排名档 T1–T5（全球 Top 100万内）且数据未过期；
+  // T6「100万名外」是弱排名、T0 无证据，均不出信任徽标（知名度块仍照常展示档位）。
+  if (d.popularity && POPULARITY_BADGE_TIERS.has(d.popularity.tier) && !d.popularity.stale) {
     out.push({ kind: "popularity", label: d.popularity.bandLabel, evidence: `dataDate=${d.popularity.dataDate}` });
   }
   if (d.favoritesCount > 0) {

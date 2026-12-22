@@ -51,6 +51,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: base.title,
     description: base.description,
+    // 变体与首页同内容：透传首页 canonical('/')/og/twitter 归并信号，
+    // 否则 10 个 /vm/* 直达 URL 无 canonical 与首页竞争同一批关键词。
+    // 只用 canonical 归并，不叠 noindex（两者是冲突信号）。
+    alternates: base.alternates,
+    openGraph: base.openGraph,
+    twitter: base.twitter,
   };
 }
 

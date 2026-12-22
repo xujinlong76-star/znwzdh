@@ -112,7 +112,7 @@ export function SpeculativeTerminalWidget() {
         </div>
 
         {copyError && (
-          <p role="status" className="text-[11px] text-red-600 dark:text-red-400">
+          <p role="status" className="text-[11px] text-destructive-text">
             复制失败：{copyError}。可以手动选中结果再按 Ctrl/Cmd+C。
           </p>
         )}

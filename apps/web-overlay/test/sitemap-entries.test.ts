@@ -160,6 +160,18 @@ describe('collectionEntries', () => {
     ])
     expect(entries.map((e) => e.url)).toEqual([`${base}/collections/ai-coding`])
   })
+
+  it('siteCount 明确为 0 的空合集不进 sitemap，未知保留（与列表页 visibleCols 同口径）', () => {
+    const entries = collectionEntries(base, [
+      { slug: 'empty', enabled: true, siteCount: 0 },
+      { slug: 'unknown', enabled: true },
+      { slug: 'full', enabled: true, siteCount: 3 },
+    ])
+    expect(entries.map((e) => e.url)).toEqual([
+      `${base}/collections/unknown`,
+      `${base}/collections/full`,
+    ])
+  })
 })
 
 describe('sceneEntries', () => {
@@ -185,8 +197,21 @@ describe('sceneEntries', () => {
     expect(entries[2]?.lastModified).toBeUndefined()
   })
 
+  it('siteCount 明确为 0 的空场景不进 sitemap，未知保留（详情页同口径 noindex）', () => {
+    const entries = sceneEntries(base, [
+      { id: 'empty', siteCount: 0 },
+      { id: 'unknown' },
+      { id: 'full', siteCount: 5 },
+    ])
+    expect(entries.map((e) => e.url)).toEqual([`${base}/scenes/unknown`, `${base}/scenes/full`])
+  })
+
   it('静态清单含 /scenes 索引页', () => {
     expect(STATIC_PATHS).toContain('/scenes')
+  })
+
+  it('静态清单含 /marketplace/categories 插件分类枢纽（插件族保留字排除它）', () => {
+    expect(STATIC_PATHS).toContain('/marketplace/categories')
   })
 
   it('静态清单不再含已删除的 /exam 与 /algorithms', () => {

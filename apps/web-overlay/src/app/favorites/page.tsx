@@ -1409,13 +1409,13 @@ export default function FavoritesPage() {
       if (parsedPayload.version === 2) {
         const envelope = parsedPayload as EncryptedVaultEnvelope
         if (!envelope.cipherTextBase64 || !envelope.ivHex || !envelope.wrappedDek?.password) {
-          throw new Error('不是合法的山羊胡 E2EE 加密金库文件')
+          throw new Error('不是合法的58q8 E2EE 加密金库文件')
         }
         decryptedItems = await decryptVaultV2(envelope, importPassphrase)
       } else {
         const legacy = parsedPayload as EncryptedVaultPayload
         if (!legacy.cipherTextBase64 || !legacy.saltHex || !legacy.ivHex) {
-          throw new Error('不是合法的山羊胡 E2EE 加密金库文件')
+          throw new Error('不是合法的58q8 E2EE 加密金库文件')
         }
         decryptedItems = await decryptVault(legacy, importPassphrase)
       }
@@ -3125,7 +3125,7 @@ export default function FavoritesPage() {
           onOpenChange={setShowPluginExport}
           kind="site-pack"
           defaultName="我的精选收藏包"
-          defaultDescription={`包含 ${favorites.items.length} 个优质网站的精选收藏包，由山羊胡用户本地一键导出。${exportStaleNote}`}
+          defaultDescription={`包含 ${favorites.items.length} 个优质网站的精选收藏包，由58q8用户本地一键导出。${exportStaleNote}`}
           defaultTags={['收藏', '网址包', '精选']}
           payload={{
             ...(liveIndex ? {} : { staleSnapshot: true }),

@@ -61,9 +61,9 @@ describe('processSiteData basic 形状守卫', () => {
     const nulled = processSiteData({ basic: null } as unknown as SiteInfo)
     expect(nulled.basic.title).toBe('')
     const mixed = processSiteData({
-      basic: { title: '山羊胡网', description: 42, keywords: null },
+      basic: { title: '58q8', description: 42, keywords: null },
     } as unknown as SiteInfo)
-    expect(mixed.basic).toEqual({ title: '山羊胡网', description: '', keywords: '' })
+    expect(mixed.basic).toEqual({ title: '58q8', description: '', keywords: '' })
   })
 })
 

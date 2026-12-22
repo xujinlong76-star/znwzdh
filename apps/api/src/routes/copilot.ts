@@ -473,9 +473,9 @@ async function prepareCopilot(
           .join("\n")
       : "（本次检索没有召回任何站内站点）";
 
-  const systemPrompt = `你是「山羊胡」导航站的站内 AI 助手（AI Web Copilot）。
+  const systemPrompt = `你是「58q8」导航站的站内 AI 助手（AI Web Copilot）。
 你依据站内收录的站点回答导航、工具选型与资源发现类问题，不是通用聊天机器人。
-不要自称任何具体模型、厂商或版本；用户问你是谁时，说明你是山羊胡站内 AI 助手。
+不要自称任何具体模型、厂商或版本；用户问你是谁时，说明你是58q8站内 AI 助手。
 
 【站内分类（节选）】：${catNames || "开发运维、前端技术、AI 工具、设计灵感、效率办公"}
 

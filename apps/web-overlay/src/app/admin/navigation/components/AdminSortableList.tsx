@@ -9,6 +9,12 @@ import {
 } from '@dnd-kit/react'
 import { useSortable } from '@dnd-kit/react/sortable'
 import { cn } from '@/lib/utils'
+// dnd-kit 0.5.3 的 DragDropProvider Props 用 React 18 PropsWithChildren，
+// 与本项目 React 19 的 JSX children 校验冲突（children 属性被判不存在）；
+// 仅此处的类型适配，运行时行为不变。
+const DndProvider = DragDropProvider as unknown as React.ComponentType<
+  React.ComponentProps<typeof DragDropProvider> & { children: ReactNode }
+>
 
 /**
  * 管理端单列排序列表（§4.2：pangea 迁移到 @dnd-kit 单栈）。
@@ -143,7 +149,7 @@ export function AdminSortableList<T>({
   )
 
   return (
-    <DragDropProvider sensors={sensors} onDragEnd={handleDragEnd}>
+    <DndProvider sensors={sensors} onDragEnd={handleDragEnd}>
       <div className={className}>
         {items.map((item, index) => (
           <AdminSortableRow
@@ -157,6 +163,6 @@ export function AdminSortableList<T>({
           />
         ))}
       </div>
-    </DragDropProvider>
+    </DndProvider>
   )
 }

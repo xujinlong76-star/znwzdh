@@ -26,9 +26,19 @@
  * 「已修复」删掉（删掉后下一轮再红就变成「新增」，别名也一起没了）。所以标记 flaky 的
  * 条目在 --update 时即使本轮未出现也保留，lastSeen 不刷新（绿轮不是它还活着的证据）。
  * 确认修复后手工删条目——删除是人的判断，不是一次绿轮的副作用。
+ *
+ * Schema v2（2026-12-17 P0-34-A Agent 5）：docs/ci-red-ledger.json 旧账
+ * id=`spec:line`、signature=短标签（seed-race 等），与 diff 的
+ * identity=`file :: case` + 错误首行永不命中，22 条旧账从未真正对上过账。
+ * v2 强制 id=file::case、file/case/firstSeen/lastSeen 齐全，validate 拒绝
+ * 旧 schema。旧账迁移时真实错误首行已不可考（junit artifact 已过期），
+ * signature 保留旧标签并标 signatureState:"legacy-unverified"——identity
+ * 命中时按已知处理但显式标注未核验，绝不冒充真指纹；到期（2026-12-24）
+ * 后过期覆盖全部条目，--strict-ttl 全量催收，处置只能是拿真实 junit
+ * --update 重建真账或确认已修后删账，不许续期旧标签。
  */
 
-export const LEDGER_VERSION = 1;
+export const LEDGER_VERSION = 2;
 
 /** ISO 日期（只到天）：台账跨时区比较用字符串序即可 */
 export function isoDate(date = new Date()) {
@@ -92,23 +102,45 @@ export function emptyLedger(now = new Date()) {
 export function validateLedger(ledger) {
   const problems = [];
   if (!ledger || typeof ledger !== "object") return ["台账不是对象"];
-  if (ledger.version !== LEDGER_VERSION) problems.push(`version 应为 ${LEDGER_VERSION}，实际 ${ledger.version}`);
+  if (ledger.version !== LEDGER_VERSION) {
+    problems.push(
+      `version 应为 ${LEDGER_VERSION}，实际 ${ledger.version}（旧 schema 已拒绝：id 须为 file :: case、signature 须为错误首行或标 legacy-unverified，见 lib 头注迁移口径）`,
+    );
+  }
   if (!Array.isArray(ledger.entries)) problems.push("entries 不是数组");
   else {
+    const seen = new Set();
     for (const [i, e] of ledger.entries.entries()) {
-      if (!e || typeof e !== "object") problems.push(`entries[${i}] 不是对象`);
-      else if (!e.id || !e.signature || !e.owner || !e.expiresAt) {
-        problems.push(`entries[${i}] 缺 id/signature/owner/expiresAt（台账条目必须可追责、会过期）`);
-      } else {
-        if (e.signatureAliases !== undefined) {
-          if (!Array.isArray(e.signatureAliases)) problems.push(`entries[${i}] 的 signatureAliases 不是数组`);
-          else if (e.signatureAliases.some((a) => typeof a !== "string" || a.trim() === "")) {
-            problems.push(`entries[${i}] 的 signatureAliases 含空值（别名必须是确切字符串，不能放通配）`);
-          }
+      if (!e || typeof e !== "object") {
+        problems.push(`entries[${i}] 不是对象`);
+        continue;
+      }
+      const missing = ["id", "file", "case", "signature", "owner", "firstSeen", "lastSeen", "expiresAt"].filter(
+        (k) => typeof e[k] !== "string" || e[k].trim() === "",
+      );
+      if (missing.length > 0) {
+        problems.push(`entries[${i}] 缺 ${missing.join("/")}（v2 条目必须可追责、会过期、能与 junit identity 对上）`);
+        continue;
+      }
+      if (e.id !== `${e.file} :: ${e.case}`) {
+        problems.push(`entries[${i}] id 与 file :: case 不一致（旧 schema 的 spec:line 形状永不命中）：${e.id}`);
+      }
+      if (seen.has(e.id)) problems.push(`entries[${i}] id 重复：${e.id}`);
+      seen.add(e.id);
+      for (const k of ["firstSeen", "lastSeen", "expiresAt"]) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(e[k])) problems.push(`entries[${i}] ${k} 不是 YYYY-MM-DD：${e[k]}`);
+      }
+      if (e.signatureState !== undefined && e.signatureState !== "legacy-unverified" && e.signatureState !== "verified") {
+        problems.push(`entries[${i}] signatureState 非法（verified / legacy-unverified）：${e.signatureState}`);
+      }
+      if (e.signatureAliases !== undefined) {
+        if (!Array.isArray(e.signatureAliases)) problems.push(`entries[${i}] 的 signatureAliases 不是数组`);
+        else if (e.signatureAliases.some((a) => typeof a !== "string" || a.trim() === "")) {
+          problems.push(`entries[${i}] 的 signatureAliases 含空值（别名必须是确切字符串，不能放通配）`);
         }
-        if (e.flaky !== undefined && typeof e.flaky !== "boolean") {
-          problems.push(`entries[${i}] 的 flaky 必须是布尔（抖动账决定 --update 是否保留条目）`);
-        }
+      }
+      if (e.flaky !== undefined && typeof e.flaky !== "boolean") {
+        problems.push(`entries[${i}] 的 flaky 必须是布尔（抖动账决定 --update 是否保留条目）`);
       }
     }
   }
@@ -139,6 +171,12 @@ export function diffLedger(ledger, failures, { now = new Date(), includeFixed = 
       introduced.push({ ...f, id, signature, reason: "台账里没有这条红" });
       continue;
     }
+    if (entry.signatureState === "legacy-unverified") {
+      // 旧账签名是短标签、真实错误首行已不可考：identity 命中按已知处理，
+      // 但显式标注未核验（render 点名），到期后过期全量催收，不冒充真指纹。
+      persisted.push({ ...f, id, signature, entry, matchedLegacy: true });
+      continue;
+    }
     if (entry.signature !== signature) {
       // 别名与真实指纹走同一套归一化（首行/压平空白）：从 CI 日志整段复制的消息
       // 带缩进或堆栈时不会静默匹配不上。
@@ -165,9 +203,26 @@ export function diffLedger(ledger, failures, { now = new Date(), includeFixed = 
       }))
     : [];
 
-  const expired = persisted
-    .filter((x) => x.entry.expiresAt && x.entry.expiresAt < today)
-    .map((x) => ({ ...x, overdueDays: daysBetween(x.entry.expiresAt, today) }));
+  // 过期覆盖全部条目，不只本轮仍红的 persisted：单分片看不到其它分片的红，
+  // 只催 persisted 会让过期账在没跑到它的分片上静默躺着（旧账 22 条
+  // 2026-12-24 到期即全量催收）。本轮命中的带 failure 上下文，未命中的
+  // 以条目本身呈现。
+  const persistedById = new Map(persisted.map((x) => [x.id, x]));
+  const expired = entries
+    .filter((e) => e.expiresAt && e.expiresAt < today)
+    .map((e) => {
+      const hit = persistedById.get(e.id);
+      return hit
+        ? { ...hit, overdueDays: daysBetween(e.expiresAt, today) }
+        : {
+            id: e.id,
+            file: e.file,
+            case: e.case,
+            signature: e.signature,
+            entry: e,
+            overdueDays: daysBetween(e.expiresAt, today),
+          };
+    });
 
   return { introduced, changed, persisted, fixed, expired };
 }
@@ -208,6 +263,13 @@ export function updateLedger(ledger, failures, { now = new Date(), ttlDays = 14,
     const aliases = Array.isArray(old?.signatureAliases) ? old.signatureAliases.map((a) => signatureOf(a)) : [];
     // 别名命中只续命：主指纹与别名都保持不变，否则主指纹会被抖动值带跑，
     // 下一轮又换一个数字就再报一次换因。
+    if (old && old.signatureState === "legacy-unverified") {
+      // 旧账在本轮真实红了：以真实错误首行升级为 verified 真账，
+      // 保留 firstSeen 与旧账溯源字段，TTL 不续（到期处置不因升级顺延）。
+      const { signatureState, ...rest } = old;
+      entries.push({ ...rest, signature, message: f.message, lastSeen: today, signatureState: "verified" });
+      continue;
+    }
     if (old && (old.signature === signature || aliases.includes(signature))) {
       entries.push({ ...old, lastSeen: today, message: f.message });
       continue;
@@ -218,6 +280,7 @@ export function updateLedger(ledger, failures, { now = new Date(), ttlDays = 14,
       file: f.file,
       case: f.case,
       signature,
+      signatureState: "verified",
       message: f.message,
       owner,
       firstSeen: today,
@@ -264,7 +327,12 @@ export function renderLedger(diff, { label = "CI 红灯台账", max = 20, ledger
   const bad = diff.introduced.length + diff.changed.length;
   const mark = bad > 0 ? "❌" : "✅";
   const aliasHits = diff.persisted.filter((x) => x.matchedAlias).length;
-  const known = aliasHits > 0 ? `已知 ${diff.persisted.length}（其中 ${aliasHits} 条按别名命中）` : `已知 ${diff.persisted.length}`;
+  const legacyHits = diff.persisted.filter((x) => x.matchedLegacy).length;
+  const knownParts = [
+    aliasHits > 0 ? `${aliasHits} 条按别名命中` : "",
+    legacyHits > 0 ? `${legacyHits} 条旧账未核验签名命中（到期须重建真账或删账）` : "",
+  ].filter(Boolean);
+  const known = knownParts.length > 0 ? `已知 ${diff.persisted.length}（其中 ${knownParts.join("，")}）` : `已知 ${diff.persisted.length}`;
   const src = ledgerPath ? `（对照 ${ledgerPath}）` : "";
   const lines = [
     `### ${mark} ${label}${src} — 新增 ${diff.introduced.length}，换因 ${diff.changed.length}，${known}，过期 ${diff.expired.length}`,

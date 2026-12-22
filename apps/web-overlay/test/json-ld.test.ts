@@ -10,7 +10,7 @@ import {
   jsonLdScript,
   organizationLd,
   profilePageLd,
-  siteWebPageLd,
+  siteDetailWebPageLd,
   softwareApplicationLd,
   webSiteLd,
 } from '../src/lib/seo/json-ld'
@@ -82,15 +82,15 @@ describe('webSiteLd', () => {  it('输出最小合法 WebSite（含 name/url/inL
     expect(ld2.description).toBeUndefined()
   })
 
-  it('name 为空时回退山羊胡，不输出空 name', () => {
+  it('name 为空时回退58q8，不输出空 name', () => {
     const ld = webSiteLd(ORIGIN, '   ') as Record<string, unknown>
-    expect(ld.name).toBe('山羊胡')
+    expect(ld.name).toBe('58q8')
   })
 
-  it('山羊胡系主名带 alternateName 消歧与 @id/publisher 互链（轮次31）', () => {
-    const ld = webSiteLd(ORIGIN, '山羊胡导航') as Record<string, unknown>
+  it('58q8系主名带 alternateName 消歧与 @id/publisher 互链（轮次31）', () => {
+    const ld = webSiteLd(ORIGIN, '58q8导航') as Record<string, unknown>
     expect(ld['@id']).toBe(`${ORIGIN}/#website`)
-    expect(ld.alternateName).toEqual(['山羊胡', '58q8.com'])
+    expect(ld.alternateName).toEqual(['58q8', '58q8.com'])
     expect((ld.publisher as Record<string, unknown>)['@id']).toBe(`${ORIGIN}/#organization`)
     const other = webSiteLd(ORIGIN, 'NavHub') as Record<string, unknown>
     expect(other.alternateName).toBeUndefined()
@@ -117,7 +117,7 @@ describe('organizationLd', () => {
 
   it('description 超长截断、空值省略；name 空回退', () => {
     const ld = organizationLd(ORIGIN, '  ', '/icons/icon-512.png', 'x'.repeat(500)) as Record<string, unknown>
-    expect(ld.name).toBe('山羊胡')
+    expect(ld.name).toBe('58q8')
     expect((ld.description as string).length).toBe(300)
     const ld2 = organizationLd(ORIGIN, 'NavHub', '/icons/icon-512.png', '  ') as Record<string, unknown>
     expect(ld2.description).toBeUndefined()
@@ -242,9 +242,9 @@ describe('softwareApplicationLd', () => {
     expect(ld2.description).toBeUndefined()
   })
 
-  it('name 为空回退山羊胡插件，slug 为空省略 url', () => {
+  it('name 为空回退58q8插件，slug 为空省略 url', () => {
     const ld = softwareApplicationLd(ORIGIN, { slug: '', name: '  ' }) as Record<string, unknown>
-    expect(ld.name).toBe('山羊胡插件')
+    expect(ld.name).toBe('58q8插件')
     expect(ld.url).toBeUndefined()
   })
 })
@@ -276,7 +276,7 @@ describe('profilePageLd', () => {
   it('name 为空回退默认作者名，description 超长截断', () => {
     const ld = profilePageLd(ORIGIN, { name: '  ', path: '/x', description: 'y'.repeat(500) })
     const person = ld.mainEntity as Record<string, unknown>
-    expect(person.name).toBe('山羊胡插件作者')
+    expect(person.name).toBe('58q8插件作者')
     expect((person.description as string).length).toBe(300)
   })
 })
@@ -304,78 +304,55 @@ describe('jsonLdScript', () => {
   })
 })
 
-describe('siteWebPageLd', () => {
-  const created = Date.UTC(2025, 0, 2, 3, 4, 5)
-  const updated = Date.UTC(2026, 5, 6, 7, 8, 9)
-  // 固定注入时刻（#901）：nowMs 必填后测试不读真实时钟，未来守卫可复现
-  const NOW = Date.UTC(2026, 6, 1)
+describe('siteDetailWebPageLd', () => {
+  const base = { id: 'abc 123', title: 'Cursor', url: 'https://cursor.com/', description: 'AI 编程助手' }
 
-  it('输出 WebPage 主实体，日期取真实时间戳（ISO 8601）', () => {
-    const ld = siteWebPageLd(ORIGIN, {
-      id: 'cursor',
-      title: 'Cursor',
-      description: 'AI 编程助手',
-      createdAt: created,
-      updatedAt: updated,
-    }, NOW)
+  it('输出 WebPage 实体：url/@id/isPartOf 与详情页 canonical 同口径', () => {
+    const ld = siteDetailWebPageLd(ORIGIN, base) as Record<string, unknown>
     expect(ld['@type']).toBe('WebPage')
-    expect(ld.url).toBe(`${ORIGIN}/site/cursor`)
-    expect(ld['@id']).toBe(`${ORIGIN}/site/cursor#webpage`)
-    expect(ld.datePublished).toBe(new Date(created).toISOString())
-    expect(ld.dateModified).toBe(new Date(updated).toISOString())
-    expect(ld.isPartOf).toEqual({ '@id': `${ORIGIN}/#website` })
+    expect(ld.url).toBe(`${ORIGIN}/site/abc%20123`)
+    expect(ld['@id']).toBe(`${ORIGIN}/site/abc%20123#webpage`)
+    expect((ld.isPartOf as Record<string, unknown>)['@id']).toBe(`${ORIGIN}/#website`)
+    expect(ld.inLanguage).toBe('zh-CN')
+    const about = ld.about as Record<string, unknown>
+    expect(about.name).toBe('Cursor')
+    expect(about.url).toBe('https://cursor.com/')
     expect(ld.aggregateRating).toBeUndefined()
   })
 
-  it('秒级时间戳与 sitemap lastModified 同口径兼容', () => {
-    const ld = siteWebPageLd(ORIGIN, { id: 'x', title: 'X', updatedAt: Math.floor(updated / 1000) }, NOW)
-    expect(ld.dateModified).toBe(new Date(Math.floor(updated / 1000) * 1000).toISOString())
+  it('真实时间戳写 datePublished/dateModified（毫秒与秒级都兼容）', () => {
+    const created = Date.UTC(2025, 0, 2, 3, 4, 5)
+    const updated = Date.UTC(2026, 5, 6, 7, 8, 9)
+    const ld = siteDetailWebPageLd(ORIGIN, { ...base, createdAt: created, updatedAt: updated / 1000 })
+    expect(ld.datePublished).toBe(new Date(created).toISOString())
+    expect(ld.dateModified).toBe(new Date(updated).toISOString())
   })
 
-  it('非法/未来时间戳省略日期，不拿生成时刻冒充更新', () => {
-    const future = NOW + 7 * 24 * 3600 * 1000
+  it('非法/未来/缺失时间戳不写日期，绝不拿渲染时刻冒充', () => {
+    const future = Date.now() + 7 * 24 * 3600 * 1000
     for (const bad of [undefined, null, 0, -1, Number.NaN, future]) {
-      const ld = siteWebPageLd(ORIGIN, { id: 'x', title: 'X', createdAt: bad, updatedAt: bad }, NOW)
+      const ld = siteDetailWebPageLd(ORIGIN, { ...base, createdAt: bad, updatedAt: bad })
       expect(ld.datePublished).toBeUndefined()
       expect(ld.dateModified).toBeUndefined()
     }
   })
 
-  it('updatedAt 早于 createdAt 的脏行省略 dateModified', () => {
-    const ld = siteWebPageLd(ORIGIN, { id: 'x', title: 'X', createdAt: updated, updatedAt: created }, NOW)
-    expect(ld.datePublished).toBe(new Date(updated).toISOString())
+  it('updatedAt 早于 createdAt 的脏数据只保留 datePublished', () => {
+    const ld = siteDetailWebPageLd(ORIGIN, {
+      ...base,
+      createdAt: Date.UTC(2026, 0, 1),
+      updatedAt: Date.UTC(2025, 0, 1),
+    })
+    expect(ld.datePublished).toBe(new Date(Date.UTC(2026, 0, 1)).toISOString())
     expect(ld.dateModified).toBeUndefined()
   })
 
-  it('id 编码、标题回退、描述截断', () => {
-    const ld = siteWebPageLd(ORIGIN, { id: 'a b', title: '  ', description: 'y'.repeat(500) }, NOW)
-    expect(ld.url).toBe(`${ORIGIN}/site/a%20b`)
+  it('非 http(s) 官网不进 about.url，空标题回退、description 截断', () => {
+    const ld = siteDetailWebPageLd(ORIGIN, {
+      id: 'x', title: '  ', url: 'javascript:alert(1)', description: 'z'.repeat(500),
+    }) as Record<string, unknown>
     expect(ld.name).toBe('站点详情')
+    expect((ld.about as Record<string, unknown>).url).toBeUndefined()
     expect((ld.description as string).length).toBe(300)
-  })
-
-  it('about Thing 声明站点名与官网，非 http(s) 官网不进 about.url（#848 嫁接）', () => {
-    const ld = siteWebPageLd(ORIGIN, { id: 'cursor', title: 'Cursor', url: 'https://cursor.com/' }, NOW)
-    expect(ld.about).toEqual({ '@type': 'Thing', name: 'Cursor', url: 'https://cursor.com/' })
-    const bad = siteWebPageLd(ORIGIN, { id: 'x', title: 'X', url: 'javascript:alert(1)' }, NOW)
-    expect((bad.about as Record<string, unknown>).url).toBeUndefined()
-    const none = siteWebPageLd(ORIGIN, { id: 'x', title: '  ' }, NOW)
-    expect(none.about).toEqual({ '@type': 'Thing', name: '站点详情' })
-  })
-
-  it('nowMs 注入：未来守卫以注入时刻为准，不随渲染时刻漂移', () => {
-    const now = Date.UTC(2026, 0, 1)
-    const within = now + 12 * 3600 * 1000
-    const beyond = now + 48 * 3600 * 1000
-    expect(siteWebPageLd(ORIGIN, { id: 'x', title: 'X', updatedAt: within }, now).dateModified).toBe(
-      new Date(within).toISOString(),
-    )
-    expect(
-      siteWebPageLd(ORIGIN, { id: 'x', title: 'X', updatedAt: beyond }, now).dateModified,
-    ).toBeUndefined()
-    // nowMs 非法：日期省略，绝不回退读真实时钟
-    const badNow = siteWebPageLd(ORIGIN, { id: 'x', title: 'X', createdAt: created, updatedAt: updated }, Number.NaN)
-    expect(badNow.datePublished).toBeUndefined()
-    expect(badNow.dateModified).toBeUndefined()
   })
 })

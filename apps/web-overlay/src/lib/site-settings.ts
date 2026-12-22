@@ -339,7 +339,7 @@ export function hasPatchContent(patch: SiteSettingsPatch): boolean {
  * 展示层辅助：配置缺席时必须有兜底，否则首页渲染期抛错
  * ------------------------------------------------------------------ */
 
-export const BRAND_FALLBACK = '山羊胡'
+export const BRAND_FALLBACK = '58q8'
 
 /** 公告是否应在当前时刻展示：开关开、有文案、且落在定时窗口内（窗口缺省 = 不限时） */
 export function isAnnouncementVisible(

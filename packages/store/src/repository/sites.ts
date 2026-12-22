@@ -32,8 +32,10 @@ import { chunkList, inPredicate, SQL_IN_CHUNK } from "../sql-in.ts";
 import {
   buildKeysetPredicate,
   parseKeysetCursor,
-  type KeysetKey,
+  SITE_KEYSET_KEYS,
 } from "../keyset.ts";
+/** 站点 keyset 键表已迁 keyset.ts；转出保持 repository.ts 既有导入口径。 */
+export { SITE_KEYSET_KEYS, siteKeysetValues } from "../keyset.ts";
 
 /** created_at 写入归一已随关系簇抽分迁至 dialect.ts；转出保持既有导入口径。 */
 export { normalizeCreatedAt };
@@ -50,26 +52,6 @@ export {
   getSiteKnowledgeGraph,
   findRelationsByQuery,
 } from "./site-relations.ts";
-
-/**
- * 列表排序键（M12 keyset）：必须与 listSites 的 ORDER BY 逐项一致
- * （popularity_score DESC, sort ASC, trend_score DESC, id ASC），含 id 决胜键。
- * 游标必须复现 ORDER BY 的全序，否则跨页会丢行；分片回退路径的 JS 归并
- * 同样按这四键排序（见下方 ranked.sort 与游标定位）。
- *
- * 2026-12-01 方案 A：知名度压过手工序成为第一键（sort 只做决胜/兜底）。
- * weight 退出键表：它与 trend_score 同源（health.ts setTrendScores 双写），
- * 两键同排等于热度双计（01 机制报告 §1.3）。
- */
-export const SITE_KEYSET_KEYS: KeysetKey[] = [
-  { column: "s.popularity_score", direction: "DESC" },
-  { column: "s.sort", direction: "ASC" },
-  { column: "s.trend_score", direction: "DESC" },
-  { column: "s.id", direction: "ASC" },
-];
-
-/** 取一行的 keyset 键值：路由层据此给末行编 nextCursor（见 encodeKeysetCursor）。 */
-export function siteKeysetValues(site: Site): [number, number, number, string] { return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id]; }
 
 /**
  * 按过滤条件列站点：支持类目 / 状态 / 来源 / 分面过滤；默认 limit 100、上限 1000。
@@ -1293,7 +1275,7 @@ export async function reviveSitesFromSnapshot(repo: Repository, rows: SnapshotSi
     const index = buildIndexFields({ title: row.title, description: row.description, url: row.url, tags: [] });
     await repo.run(
       `UPDATE sites SET url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = NULL,
-         icon_key = ?, status = 'active', enabled = ?, sort = ?, featured = 0, source = 'navsphere',
+         icon_key = ?, status = 'active', enabled = ?, sort = ?, featured = ${repo.db.dialect === "pg" ? "FALSE" : "0"}, source = 'navsphere',
          fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, metadata = NULL, deleted_at = NULL, updated_at = ?
        WHERE id = ? AND deleted_at IS NOT NULL`,
       [

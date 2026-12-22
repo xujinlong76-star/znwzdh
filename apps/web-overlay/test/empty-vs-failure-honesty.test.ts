@@ -69,7 +69,7 @@ describe('/sites 站点目录：失败 ≠ 截断 ≠ 空', () => {
     const headerAt = src.lastIndexOf('failed', truncatedAt)
     expect(headerAt).toBeGreaterThan(-1)
     const headerBlock = src.slice(headerAt, truncatedAt)
-    expect(headerBlock).toContain('目录数据这次没能从山羊胡中枢取回')
+    expect(headerBlock).toContain('目录数据这次没能从58q8中枢取回')
     expect(headerBlock).not.toContain('共收录')
     expect(src).toContain('已列出前')
   })

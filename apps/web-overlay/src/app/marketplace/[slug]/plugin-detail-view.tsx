@@ -471,7 +471,7 @@ export default function PluginDetailView({
               <h4 className="font-bold">⚠️ 该插件已被隔离体检 (Quarantined)</h4>
               <p className="text-xs mt-1 text-destructive-text leading-relaxed">
                 因累计收到多次社区用户违规举报，管理员已将该插件隔离，暂停普通访客一键安装。
-                山羊胡管理员审核确认安全后将恢复上架。
+                58q8管理员审核确认安全后将恢复上架。
               </p>
             </div>
           </div>
@@ -795,6 +795,13 @@ export default function PluginDetailView({
                   ) : (
                     <button
                       type="button"
+                      // 可访问名钉死：hover 时可见文案在「已安装 (点击管理/卸载)」/
+                      // 「卸载该插件」间翻转（group-hover），无 aria-label 时读屏与
+                      // 自动化定位的名字随指针位置漂移——窄视口安装弹窗关闭后指针
+                      // 正压在此按钮上，名字恒为「卸载该插件」（E2E plugin-market
+                      // mobile-narrow 确定性红，#1159/#1165 两轮实证）。卡片侧同款
+                      // 按钮已有稳定 aria-label（plugin-card.tsx），此处对齐。
+                      aria-label="已安装 (点击管理/卸载)"
                       onClick={() => {
                         setModalMode('uninstall')
                         setInstallModalOpen(true)

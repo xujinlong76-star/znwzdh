@@ -190,13 +190,13 @@ export async function sendVerificationMail(
   const text = [
     `${username} 你好：`,
     "",
-    "欢迎注册山羊胡。请点击下面的链接完成邮箱验证：",
+    "欢迎注册58q8。请点击下面的链接完成邮箱验证：",
     link,
     "",
     "链接 24 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。",
   ].join("\n");
-  const html = `<p>${username} 你好，</p><p>欢迎注册山羊胡。请点击下面的链接完成邮箱验证：</p><p><a href="${link}">${link}</a></p><p>链接 24 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。</p>`;
-  const result = await mail.sendMail({ to: email, subject: "【山羊胡】请验证你的邮箱", text, html });
+  const html = `<p>${username} 你好，</p><p>欢迎注册58q8。请点击下面的链接完成邮箱验证：</p><p><a href="${link}">${link}</a></p><p>链接 24 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。</p>`;
+  const result = await mail.sendMail({ to: email, subject: "【58q8】请验证你的邮箱", text, html });
   if (!result.ok) {
     await ctx.repo.audit({
       actor: "system",
@@ -218,13 +218,13 @@ async function sendResetMail(
   const text = [
     "你好：",
     "",
-    "我们收到了重置山羊胡账号密码的请求。请点击下面的链接设置新密码：",
+    "我们收到了重置58q8账号密码的请求。请点击下面的链接设置新密码：",
     link,
     "",
     "链接 1 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件，你的密码不会改变。",
   ].join("\n");
-  const html = `<p>你好，</p><p>我们收到了重置山羊胡账号密码的请求。请点击下面的链接设置新密码：</p><p><a href="${link}">${link}</a></p><p>链接 1 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。</p>`;
-  const result = await mail.sendMail({ to: email, subject: "【山羊胡】重置你的账号密码", text, html });
+  const html = `<p>你好，</p><p>我们收到了重置58q8账号密码的请求。请点击下面的链接设置新密码：</p><p><a href="${link}">${link}</a></p><p>链接 1 小时内有效，且只能使用一次。若这不是你本人的操作，请忽略本邮件。</p>`;
+  const result = await mail.sendMail({ to: email, subject: "【58q8】重置你的账号密码", text, html });
   if (!result.ok) {
     await ctx.repo.audit({
       actor: "system",

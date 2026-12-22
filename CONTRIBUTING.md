@@ -1,7 +1,7 @@
 # 参与贡献（CONTRIBUTING）
 
 山羊胡网（NavHub）是 AI 原生开发者网址导航与知识工作台，生产站
-<https://58q8.com>，源码在本仓库。欢迎外部贡献：报 bug、提功能建议、
+<https://www.58q8.com>，源码在本仓库。欢迎外部贡献：报 bug、提功能建议、
 修文档、交代码都可以。本文只写仓库里真实存在的流程；更细的审查标准见
 [`docs/CODE-REVIEW.md`](docs/CODE-REVIEW.md)，仓库内协作约定见
 [`AGENTS.md`](AGENTS.md)。

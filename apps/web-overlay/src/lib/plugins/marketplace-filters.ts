@@ -30,6 +30,22 @@ export type MarketplaceSort = (typeof MARKETPLACE_SORTS)[number]
 
 export const DEFAULT_MARKETPLACE_SORT: MarketplaceSort = 'trending'
 
+/** kind 的中文标签（板面下拉 / 筛选胶囊 / 页面 title 共用同一份）。
+ * 深测 1217：title 此前直接拼原始 kind，?kind=workspace-preset 显示
+ * 「插件市场 · workspace-preset」；标签表收敛到这里防三处 drift。 */
+export const MARKETPLACE_KIND_LABELS: Record<MarketplaceKind, string> = {
+  'site-pack': '网站包',
+  'workspace-preset': '工作台预设',
+  theme: '主题',
+  'search-pack': '搜索引擎包',
+  bundle: '组合包',
+}
+
+/** kind → 中文标签；未知 kind 回退原始值（不编标签）。 */
+export function marketplaceKindLabel(kind: string): string {
+  return includes(MARKETPLACE_KINDS, kind) ? MARKETPLACE_KIND_LABELS[kind] : kind
+}
+
 /** 计数型排序（安装 / 星标 / 评分 / 飙升）。任一排序的键全 0 时只剩 created_at
  * 倒序兜底，与「最新发布」同序——是现状，不是数据分化；页面须如实注明，
  * 不得编假数据让排序看起来分化。 */
@@ -98,6 +114,45 @@ export function isCountSortDegenerate(
   items: readonly { installCount: number; starCount: number; reviewCount?: number; reportCount?: number }[],
 ): boolean {
   return countSortDegenerateKind(sort, items) !== null
+}
+
+const SORT_LABELS: Record<MarketplaceSort, string> = {
+  trending: '🔥 7天飙升榜',
+  new: '最新发布',
+  popular: '安装最多',
+  stars: '星标最多',
+  rating: '评分最高',
+  updated: '最近更新',
+}
+
+const DEGENERATE_SORT_LABELS: Partial<Record<MarketplaceSort, string>> = {
+  trending: '最新发布（暂无飙升数据）',
+  popular: '最新发布（暂无安装）',
+  stars: '最新发布（暂无星标）',
+  rating: '最新发布（暂无评价）',
+}
+
+const DEGENERATE_KIND_BY_SORT: Partial<Record<MarketplaceSort, CountSortDegenerateKind>> = {
+  trending: 'trending',
+  popular: 'install',
+  stars: 'star',
+  rating: 'review',
+}
+
+/**
+ * 排序下拉标签（假榜诚实化）：计数全 0 退化时排序实际等同最新发布，
+ * 标签本身须改口——只在下方小字注明、下拉仍叫「7天飙升榜」，
+ * 等于宣称一个不存在的榜。退化种类与排序不匹配时不改口（判定只对
+ * 当前排序成立，不得把子集结论套到别的排序上）。
+ */
+export function marketplaceSortLabel(
+  sort: MarketplaceSort,
+  degenerateKind: CountSortDegenerateKind | null,
+): string {
+  if (degenerateKind && DEGENERATE_KIND_BY_SORT[sort] === degenerateKind) {
+    return DEGENERATE_SORT_LABELS[sort] ?? SORT_LABELS[sort]
+  }
+  return SORT_LABELS[sort]
 }
 
 export interface MarketplaceFilterState {

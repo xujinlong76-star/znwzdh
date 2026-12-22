@@ -89,7 +89,7 @@ function ResetPasswordInner() {
           <h1 className="sr-only">设置新密码</h1>
           <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">设置新密码</CardTitle>
           <CardDescription className="text-center text-xs sm:text-sm">
-            为你的山羊胡账号设置一个新密码
+            为你的58q8账号设置一个新密码
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-0">

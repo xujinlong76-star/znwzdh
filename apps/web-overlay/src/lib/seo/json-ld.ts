@@ -50,10 +50,10 @@ export function absUrl(origin: string, path: string): string {
   return p ? `${base}/${p}` : `${base}/`
 }
 
-/** 山羊胡系别名消歧：主名之外的常用名进 alternateName；非山羊胡系名称不声明别名。 */
+/** 58q8系别名消歧：主名之外的常用名进 alternateName；非58q8系名称不声明别名。 */
 function brandAlternateNames(name: string): string[] {
-  if (!name.includes('山羊胡')) return []
-  return ['山羊胡导航', '山羊胡', '58q8.com'].filter((alias) => alias !== name)
+  if (!name.includes('58q8')) return []
+  return ['58q8导航', '58q8', '58q8.com'].filter((alias) => alias !== name)
 }
 
 /**
@@ -71,7 +71,7 @@ export function webSiteLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const target = (searchTargetTemplate ?? '').trim()
-  const entityName = cleanName || '山羊胡'
+  const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
@@ -111,7 +111,7 @@ export function organizationLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const logo = (logoPath ?? '').trim() || '/icons/icon-512.png'
-  const entityName = cleanName || '山羊胡'
+  const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
@@ -271,7 +271,7 @@ export function softwareApplicationLd(origin: string, plugin: PluginRef): Record
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: name || '山羊胡插件',
+    name: name || '58q8插件',
     ...(desc ? { description: desc.slice(0, 300) } : {}),
     applicationCategory: 'WebApplication',
     ...(slug ? { url: absUrl(origin, `/marketplace/${encodeURIComponent(slug)}`) } : {}),
@@ -297,69 +297,76 @@ export function profilePageLd(
     inLanguage: 'zh-CN',
     mainEntity: {
       '@type': 'Person',
-      name: name || '山羊胡插件作者',
+      name: name || '58q8插件作者',
       ...(path ? { url: absUrl(origin, path) } : {}),
       ...(desc ? { description: desc.slice(0, 300) } : {}),
     },
   }
 }
 
-export interface SiteWebPageRef {
+export interface SiteDetailRef {
   id: string
   title: string
-  /** 站点官网地址（about.url）；只接受 http(s)，其余省略（#848 嫁接） */
+  /** 站点官网地址（about.url）；只接受 http(s)，其余省略 */
   url?: string | null
   description?: string | null
-  /** 站点收录时间（中枢 createdAt，秒或毫秒） */
+  /** 契约时间戳（秒或毫秒）；非法/未来值不写日期，见 isoDateOrUndefined */
   createdAt?: number | null
-  /** 站点条目更新时间（中枢 updatedAt，秒或毫秒；与 sitemap lastModified 同源） */
   updatedAt?: number | null
 }
 
 /**
- * 站点详情页的 WebPage 主实体。
- *
- * 此前详情页只有 BreadcrumbList + FAQPage，没有声明页面本身的实体与
- * 发布/更新日期（#844 登记缺口）：搜索引擎只能从 sitemap lastmod 猜
- * 新鲜度。datePublished/dateModified 只取中枢真实时间戳，非法/未来
- * 省略；updatedAt 早于 createdAt 的脏行省略 dateModified，不写自相
- * 矛盾的日期。可见层由详情页档案区「收录时间/更新时间」同源渲染，
- * 与结构化日期保持一致（Google 要求可见日期与结构化日期一致）。
- * 不写 aggregateRating / offers / review（无评价与交易事实，见红线 2）。
- * about 只声明站点名与官网（http(s) 才写，#848 嫁接），不把所有站点
- * 都谎称 SoftwareApplication。nowMs 必填注入（#901 ISR 红根因：旧默认值 Date.now() 在预渲染
- * /site/[id] 时被 Cache Components 判 unstable value）：服务端经
- * metadata.loadNowMs（'use cache'）取时钟，单测传固定时刻；nowMs 非法
- * 时日期省略，绝不回退读真实时钟。
+ * 契约时间戳 → ISO 字符串。口径与 sitemap-entries.toDate 逐字一致
+ * （秒/毫秒兼容、未来 24h 外不写）：sitemap lastModified 与详情页
+ * dateModified 必须同源同判据，否则同一站点两处更新时间互相矛盾。
+ * 不直接 import toDate：本文件被客户端组件（site-decision-kit）引用，
+ * 拉进 sitemap-entries 会把分类 URL 依赖拖进客户端包。
  */
-export function siteWebPageLd(
-  origin: string,
-  site: SiteWebPageRef,
-  nowMs: number,
-): Record<string, unknown> {
+function isoDateOrUndefined(value: number | null | undefined, nowMs?: number): string | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined
+  const ms = value > 1e12 ? value : value * 1000 // 兼容秒级与毫秒级
+  if (ms > (nowMs ?? Date.now()) + 24 * 3600 * 1000) return undefined
+  return new Date(ms).toISOString()
+}
+
+/**
+ * 站点详情页的 WebPage。
+ *
+ * 此前详情页只有 BreadcrumbList + FAQPage，页面自身没有实体，
+ * 更新时间只出现在 sitemap lastModified 里、页内结构化数据缺席——
+ * 爬虫拿不到「这一页何时更新」的页内证据（#844 缺口）。
+ *
+ * 日期只写真实契约时间戳：createdAt→datePublished、updatedAt→
+ * dateModified，非法/未来值省略（绝不拿渲染时刻冒充更新时间）；
+ * updatedAt 早于 createdAt 的脏数据只保留 datePublished，
+ * 不输出自相矛盾的日期对。about 只声明站点名与官网（http(s) 才写），
+ * 不写 aggregateRating（红线 2）、不把所有站点都谎称 SoftwareApplication。
+ */
+export function siteDetailWebPageLd(origin: string, site: SiteDetailRef, nowMs?: number): Record<string, unknown> {
   const id = (site?.id ?? '').trim()
-  const name = (site?.title ?? '').trim()
+  const name = (site?.title ?? '').trim() || '站点详情'
   const desc = typeof site?.description === 'string' ? site.description.trim() : ''
-  const published = siteIsoDate(site?.createdAt, nowMs)
-  const modifiedRaw = siteIsoDate(site?.updatedAt, nowMs)
-  const modified = modifiedRaw && (!published || modifiedRaw >= published) ? modifiedRaw : null
-  const url = id ? absUrl(origin, `/site/${encodeURIComponent(id)}`) : absUrl(origin, '/')
+  const pageUrl = absUrl(origin, `/site/${encodeURIComponent(id)}`)
+  const datePublished = isoDateOrUndefined(site?.createdAt, nowMs)
+  const rawModified = isoDateOrUndefined(site?.updatedAt, nowMs)
+  const dateModified =
+    rawModified && (!datePublished || rawModified >= datePublished) ? rawModified : undefined
   const siteUrl = typeof site?.url === 'string' ? site.url.trim() : ''
   const aboutUrl = /^https?:\/\/\S+$/.test(siteUrl) ? siteUrl : undefined
   return {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    '@id': `${url}#webpage`,
-    url,
-    name: name || '站点详情',
+    '@id': `${pageUrl}#webpage`,
+    url: pageUrl,
+    name,
     ...(desc ? { description: desc.slice(0, 300) } : {}),
     inLanguage: 'zh-CN',
     isPartOf: { '@id': `${absUrl(origin, '/')}#website` },
-    ...(published ? { datePublished: published } : {}),
-    ...(modified ? { dateModified: modified } : {}),
+    ...(datePublished ? { datePublished } : {}),
+    ...(dateModified ? { dateModified } : {}),
     about: {
       '@type': 'Thing',
-      name: name || '站点详情',
+      name,
       ...(aboutUrl ? { url: aboutUrl } : {}),
     },
   }

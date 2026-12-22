@@ -21,6 +21,7 @@ import {
   generateVideoRssFeed,
   generateVideoSitemapXml,
 } from "../src/lib/video-seo";
+import { marketplaceKindLabel } from "../src/lib/plugins/marketplace-filters";
 import type { NavigationSubItem } from "../src/types/navigation";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -605,7 +606,11 @@ describe('fullscan 第 14 轮 N1–N9 残留清零', () => {
     expect(panel).not.toMatch(/slug in prev/)
     expect(panel).not.toMatch(/REASON_LABELS\[[^\]]+\] \|\|/)
     const market = src('src/components/plugin-market-board.tsx')
-    expect(market).toContain('Object.hasOwn(KIND_LABELS, kind)')
+    // The board delegates to the shared label helper; inherited object keys must not resolve to labels.
+    expect(market).toContain('marketplaceKindLabel(kind)')
+    for (const kind of ['__proto__', 'constructor', 'toString']) {
+      expect(marketplaceKindLabel(kind)).toBe(kind)
+    }
     expect(market).not.toMatch(/KIND_LABELS\[kind\] \?\?/)
     const feed = src('src/lib/modular/feed-parse.ts')
     expect(feed).toContain('Object.hasOwn(NAMED_ENTITIES,')

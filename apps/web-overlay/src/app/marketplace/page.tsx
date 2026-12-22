@@ -21,7 +21,7 @@ import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { marketplaceItemListLd } from '@/lib/plugins/marketplace-itemlist'
 import { JsonLd } from '@/components/json-ld'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
-import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
+import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, marketSeedLimitForView, planMarketSeedBlocks } from '@/lib/market-seed-plan'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**

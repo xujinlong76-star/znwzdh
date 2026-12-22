@@ -70,7 +70,7 @@ import {
   type TrashSource,
 } from '@/lib/favorites-trash'
 import { onStorageChange, readRaw, readRawOrThrow, removeRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
-import { clearRestoreAt, readRestoreAtOverrides, setRestoreAt } from './favorites-restore-at'
+import { __resetRestoreAtForTests, clearRestoreAt, readRestoreAtOverrides, setRestoreAt } from './favorites-restore-at'
 export { __resetRestoreAtForTests, readRestoreAtOverrides } from './favorites-restore-at'
 
 
@@ -584,7 +584,7 @@ export function __resetFavoritesForTests(): void {
   try {
     if (typeof window !== 'undefined') {
       removeRaw(DIRTY_KEY)
-      removeRaw(RESTORE_AT_KEY)
+      __resetRestoreAtForTests()
     }
   } catch {
     // 忽略

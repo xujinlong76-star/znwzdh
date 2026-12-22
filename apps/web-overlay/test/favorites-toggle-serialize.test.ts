@@ -77,7 +77,7 @@ describe("E6：收藏连点云端写串行化", () => {
     expect(sent.filter((s) => s.startsWith("DELETE"))).toEqual([]);
     expect(sent.filter((s) => s.startsWith("POST"))).toHaveLength(1);
 
-    releasePost?.();
+    (releasePost as (() => void) | null)?.();
     await expect(first).resolves.toBe(true);
     await expect(second).resolves.toBe(false);
     const writes = sent.filter((s) => s.startsWith("POST") || s.startsWith("DELETE"));
@@ -116,7 +116,7 @@ describe("E6：收藏连点云端写串行化", () => {
     const b = mod.toggleFavoriteSite({ siteId: "nav-bbb", title: "B", href: "https://example.com/b" });
     // B 不等 A 的 POST，先完成
     await expect(b).resolves.toBe(true);
-    releaseFirst?.();
+    (releaseFirst as (() => void) | null)?.();
     await expect(a).resolves.toBe(true);
   });
 });

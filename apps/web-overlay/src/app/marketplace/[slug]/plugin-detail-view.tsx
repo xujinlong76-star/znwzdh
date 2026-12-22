@@ -13,6 +13,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { Footer } from '@/components/footer'
+import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
 import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
 import { fetchPluginDetail, starPlugin, unstarPlugin, type HubPluginItem } from '@/lib/navhub-api/plugins';

@@ -104,7 +104,7 @@ describe("normalizeFacets", () => {
 describe("分面推导（A15 强信号）", () => {
   it("language：中文站名/.cn/中文标签 → zh，弱信号不猜", async () => {
     const { deriveLanguageFacets } = await import("../src/facets.ts");
-    expect(deriveLanguageFacets({ url: "https://example.com", title: "山羊胡导航" })).toEqual(["zh"]);
+    expect(deriveLanguageFacets({ url: "https://example.com", title: "58q8导航" })).toEqual(["zh"]);
     expect(deriveLanguageFacets({ url: "https://tool.example.cn", title: "Tool" })).toEqual(["zh"]);
     expect(deriveLanguageFacets({ url: "https://example.com", title: "Tool", tags: ["汉化"] })).toEqual(["zh"]);
     expect(deriveLanguageFacets({ url: "https://example.com", title: "Tool", tags: ["English"] })).toEqual(["en"]);

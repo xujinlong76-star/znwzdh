@@ -17,7 +17,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { GET } from '../src/app/api/auth/[...nextauth]/route'
 import { hubBaseUrl } from '../src/lib/hub-base-url'
@@ -59,10 +59,10 @@ describe('上游地址统一解析（hub-base-url）', () => {
     const root = join(__dirname, '..', 'src')
     const offenders: string[] = []
     const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const p = join(dir, name)
-        if (statSync(p).isDirectory()) walk(p)
-        else if (/\.(ts|tsx)$/.test(name) && !p.endsWith('hub-base-url.ts')) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, entry.name)
+        if (entry.isDirectory()) walk(p)
+        else if (/\.(ts|tsx)$/.test(entry.name) && !p.endsWith('hub-base-url.ts')) {
           const text = readFileSync(p, 'utf8')
           if (/process\.env\.NAVHUB_(STORAGE_BASE_URL|API_BASE_URL|API_URL)/.test(text)) {
             offenders.push(p.slice(root.length + 1))

@@ -72,14 +72,32 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       })
     })
 
-    it('Vimeo 主机锚定：仿冒主机不误判', () => {
+    it('仿冒域名不得被认成官方平台（CodeQL missing-regexp-anchor #326 同族）', () => {
       for (const url of [
+        'https://badvimeo.com/76979871',
+        'https://vimeo.com.evil.com/76979871',
+        'https://evil.com/vimeo.com/76979871',
+        'https://nott ted.com/talks/abc'.replace(' ', ''),
+        'https://ted.com.evil.com/talks/abc',
+        'https://notyoutube.com/watch?v=dQw4w9WgXcQ',
+        'https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ',
+        'https://notdailymotion.com/video/x8abcde',
+      ]) {
+        expect(detectVideoPlatform(url)?.platform).toBe('custom')
+      }
+      // 裸域名与 www 子域仍可识别
+      expect(detectVideoPlatform('vimeo.com/76979871')?.platform).toBe('vimeo')
+      expect(detectVideoPlatform('https://www.vimeo.com/76979871')?.platform).toBe('vimeo')
+      // YouTube 官方子域与协议相对链接不得被锚定误伤（每小时维护 23:28 复核）
+      expect(detectVideoPlatform('https://music.youtube.com/watch?v=dQw4w9WgXcQ')?.platform).toBe('youtube')
+      expect(detectVideoPlatform('//www.youtube.com/watch?v=dQw4w9WgXcQ')?.platform).toBe('youtube')
+    })
+
+    it('Vimeo 主机锚定：仿冒主机不误判', () => {
         'https://notvimeo.com/76979871',
         'https://evil.example.com/vimeo.com/76979871',
         'https://vimeo.com.evil.example.com/76979871',
-      ]) {
         expect(detectVideoPlatform(url)?.platform).not.toBe('vimeo')
-      }
       expect(detectVideoPlatform('https://player.vimeo.com/video/76979871')).toMatchObject({
         platform: 'vimeo',
         externalId: '76979871',

@@ -110,7 +110,7 @@ function VerifyEmailInner() {
           <h1 className="sr-only">邮箱验证</h1>
           <CardTitle className="text-xl sm:text-2xl text-center font-bold tracking-tight">邮箱验证</CardTitle>
           <CardDescription className="text-center text-xs sm:text-sm">
-            验证你的邮箱以激活山羊胡账号
+            验证你的邮箱以激活58q8账号
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-0">

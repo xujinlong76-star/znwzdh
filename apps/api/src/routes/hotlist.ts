@@ -154,12 +154,25 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
       if (requestedDate && requestedDate !== today) {
         const stored = await ctx.repo.getDailyBrief(requestedDate);
         if (!stored) return notFound(reply, `这一天还没有简报：${requestedDate}`);
+        // 往期 payload 损坏（半写/手工改库/迁移残留）时裸 JSON.parse 会让该日
+        // 永久 500；与历史时间线同口径降级为空摘要。往期是当天快照，
+        // 不照搬今日分支的重组自愈——重组等于伪造历史。
+        let payload: BriefPayload;
+        try {
+          payload = JSON.parse(stored.payload) as BriefPayload;
+          if (!payload || !Array.isArray(payload.hotPicks) || !Array.isArray(payload.newSites)) {
+            throw new Error("payload 形状损坏");
+          }
+        } catch {
+          console.warn("[brief] 往期简报 payload 损坏，按空摘要返回", { date: requestedDate });
+          payload = { date: stored.date, hotPicks: [], newSitesScope: "recent", newSites: [] };
+        }
         brief = {
           date: stored.date,
           generatedAt: stored.generatedAt,
           opening: stored.opening,
           openingMode: stored.openingMode,
-          payload: JSON.parse(stored.payload) as BriefPayload,
+          payload,
         };
       } else {
         const key = `brief:${today}`;

@@ -279,10 +279,23 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                         <AlertDescription className={result.success ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive-text'}>
                             {result.message}
                             {result.success && result.receipt && (
-                                <span className="block mt-1">
-                                    投稿回执编号：<strong>#{result.receipt.number}</strong>
-                                    （{new Date(result.receipt.submittedAt).toLocaleString('zh-CN')} 提交，状态：等待审核）
-                                    。请保存回执，审核结果可在「用户中心 → 收录反馈」查看。
+                                <span className="block mt-1 space-y-1">
+                                    <span className="block">
+                                        投稿回执编号：<strong>#{result.receipt.number}</strong>
+                                        （{new Date(result.receipt.submittedAt).toLocaleString('zh-CN')} 提交，状态：等待审核）
+                                    </span>
+                                    <span className="flex items-center gap-2">
+                                        <span>查询凭据：</span>
+                                        <code className="break-all select-all">{result.receipt.siteId}</code>
+                                        <button
+                                            type="button"
+                                            className="underline font-semibold shrink-0"
+                                            onClick={() => { void navigator.clipboard.writeText(result.receipt!.siteId) }}
+                                        >
+                                            复制
+                                        </button>
+                                    </span>
+                                    <span className="block">请保存查询凭据，在本页下方「凭回执查投稿状态」粘贴即可查审核结果。</span>
                                 </span>
                             )}
                             {result.issueUrl && (

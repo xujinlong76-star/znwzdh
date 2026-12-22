@@ -36,7 +36,7 @@ import {
 import { Button } from "@/registry/new-york/ui/button"
 import { cn } from '@/lib/utils'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
-import { formatDuration, resolvePlaybackPlatform } from '@/lib/video-format'
+import { formatDuration } from '@/lib/video-format'
 import {
   NEXT_VIDEO_PROGRESS_HIGH,
   buildNextVideoCandidates,

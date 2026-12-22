@@ -237,13 +237,13 @@ describe("标题里不许再出现品牌名（根 layout 是唯一来源）", ()
     expect(appFile("page.tsx")!).toContain("siteData.basic.title");
   });
 
-  it("任何字面量 title / description 都不含品牌名（NavHub / NavSphere / 山羊胡 / Shanyanghu）", () => {
+  it("任何字面量 title / description 都不含品牌名（NavHub / NavSphere / 58q8 / 58q8）", () => {
     const offenders = literals
       .flatMap((s) => [
         { file: s.file, field: "title", value: s.title },
         { file: s.file, field: "description", value: s.description },
       ])
-      .filter((x) => typeof x.value === "string" && /NavHub|NavSphere|山羊胡|Shanyanghu/i.test(x.value))
+      .filter((x) => typeof x.value === "string" && /NavHub|NavSphere|58q8|58q8/i.test(x.value))
       .map((x) => `${x.file} :: ${x.field} = ${x.value}`);
     expect(offenders).toEqual([]);
   });
@@ -308,5 +308,41 @@ describe("每个路由都有自己的标题", () => {
       .filter((route) => !own.has(route))
       .filter((route) => !route.startsWith("admin/"));
     expect(noOwnTitle).toEqual([]);
+  });
+});
+
+describe("auth 五页分享卡 og:url 守卫（#844）", () => {
+  // 五页此前只有 title/description/robots，根 layout OG 无 url，
+  // 分享卡缺 og:url（靠继承凑齐、静默漂移），与 #914 六页同病。
+  // 口径照 #909/#914：经 pageShareMetadata 自指 og:url、robots 仍
+  // noindex,follow、不新增 canonical（noindex 页 canonical 是冲突信号）。
+  const PAGES: Array<[string, string]> = [
+    ["auth/signin/layout.tsx", "/auth/signin"],
+    ["auth/signup/layout.tsx", "/auth/signup"],
+    ["auth/forgot-password/layout.tsx", "/auth/forgot-password"],
+    ["auth/reset-password/layout.tsx", "/auth/reset-password"],
+    ["auth/verify-email/layout.tsx", "/auth/verify-email"],
+  ];
+
+  it("五页都经工厂补分享卡且 og:url 自指本页", () => {
+    for (const [rel, url] of PAGES) {
+      const src = appFile(rel);
+      expect(src, rel + " 不存在").not.toBeNull();
+      expect(src!, rel + " 未接入 pageShareMetadata").toContain("pageShareMetadata({");
+      expect(src!, rel + " og:url 未自指 " + url).toMatch(
+        new RegExp("pageShareMetadata\\(\\{ url: ['\"]" + url + "['\"]"),
+      );
+      expect(src!, rel + " 不应裸写 openGraph 对象").not.toMatch(/^\s*openGraph:\s*\{/m);
+    }
+  });
+
+  it("五页 robots 仍为 noindex,follow 且不新增 canonical", () => {
+    for (const [rel] of PAGES) {
+      const src = appFile(rel)!;
+      expect(src, rel + " robots 口径漂移").toContain(
+        "robots: { index: false, follow: true }",
+      );
+      expect(src, rel + " 不应新增 canonical").not.toMatch(/canonical\s*:/);
+    }
   });
 });

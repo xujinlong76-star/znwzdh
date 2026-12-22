@@ -247,7 +247,7 @@ describe("P1-5 冷备覆盖扩展与恢复语义", () => {
   it("旧 v1.0 包仍可恢复（兼容）", async () => {
     const legacy = JSON.stringify({
       version: "1.0",
-      generator: "山羊胡 2026 Sovereign Backup Engine",
+      generator: "58q8 2026 Sovereign Backup Engine",
       exportedAt: Date.now(),
       categories: [{ id: "legacy-cat", title: "旧包类目", slug: "legacy-cat", sort: 0 }],
       sites: [{ id: "legacy-site", title: "旧包站", url: "https://legacy.example.com", categoryId: "legacy-cat", tags: [], enabled: true }],

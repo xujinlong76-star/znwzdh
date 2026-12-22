@@ -59,7 +59,7 @@ export const BACKUP_PBKDF2_MAX_ITERATIONS = 2_000_000;
 export const BACKUP_PBKDF2_MIN_ITERATIONS = 100_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12; // AES-GCM 标准 IV 长度
-const GENERATOR = "山羊胡 2026 Sovereign Backup Engine";
+const GENERATOR = "58q8 2026 Sovereign Backup Engine";
 
 export type BackupIntegrity = "verified" | "unverified-legacy";
 

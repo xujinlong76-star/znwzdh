@@ -18,6 +18,7 @@ import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
+import { collectionMetaDescription } from '@/lib/seo/site-description'
 import type { HubCollection, HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import CollectionDetailView from './collection-detail-view'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
@@ -81,10 +82,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (probe.status === 'miss') notFound()
   const canonical = `/collections/${encodeURIComponent(safeSlug)}`
   if (probe.status === 'failed') {
-    // 降级：不编造合集名，用通用标题（与改版前一致）
+    // 降级：不编造合集名，用通用标题（与改版前一致）。
+    // noindex, follow 与 site/[id] 降级分支同口径：中枢抖动时这份通用标题
+    // 薄壳会被 ISR 当正常快照落盘，本族又进 sitemap——不盖章，爬虫在缓存
+    // 窗口内拿到的是可索引空页；下一 revalidate 周期正常快照覆盖，章随之消失。
     return {
       title: '合集详情',
       description: '该合集收录的站点',
+      robots: 'noindex, follow',
       alternates: { canonical },
       ...(await pageShareMetadata({
         url: canonical,
@@ -94,19 +99,28 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     }
   }
   const col = probe.data.collection
-  const description =
-    col.description ||
-    `「${col.title}」合集收录的站点，按策划顺序排列，可进入详情查看简介、分类与标签。`
+  // 空合集（sites 全量清单为空）是薄壳：索引页已明示「空专题不上公开
+  // 列表、不给空壳详情页背书」，详情页同口径 noindex,follow——外链/内链
+  // 直达也不进索引；补站后下一 revalidate 周期标记自动消失。
+  const isEmptyCollection = (probe.data.sites ?? []).length === 0
+  // 短描述保留原句并补真实收录数/代表站点，超长截 160（#1215）
+  const description = collectionMetaDescription({
+    title: col.title,
+    rawDescription: col.description,
+    total: (probe.data.sites ?? []).length,
+    topSiteTitles: (probe.data.sites ?? []).slice(0, 3).map((s) => s.title),
+  })
   return {
     title: clampMetaTitle(col.title),
     description,
+    ...(isEmptyCollection ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,
       title: clampMetaTitle(col.title),
       description,
       imageUrl: ogImageUrl(canonical),
-      imageAlt: `${col.title} · 山羊胡专题`,
+      imageAlt: `${col.title} · 58q8专题`,
     })),
   }
 }

@@ -6,6 +6,7 @@ import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { signIcon } from '@/lib/media-proxy'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
@@ -82,16 +83,31 @@ export async function generateMetadata({
     const requestedId = (await searchParams)?.id
     const { initialVideo, notFound } = locateInitial(navigationData, requestedId)
 
+    // 只写页面名：根 layout 的 title.template 会统一追加站点名
+    // 元信息不用 icon，无需 signIcon 预签（预签在 VideoPlayerBody 下发前做）
+    // 标题 trim 后为空（数据缺标题）回退通用名，绝不下发空标题
+    const title = initialVideo?.title?.trim() ? initialVideo.title.trim() : notFound ? '视频找不到了' : '视频播放器'
+    const description = initialVideo?.description?.trim()
+        ? initialVideo.description.trim().slice(0, 160)
+        : '视频播放中心'
+
     return {
-        // 只写页面名：根 layout 的 title.template 会统一追加站点名
-        // 元信息不用 icon，无需 signIcon 预签（预签在 VideoPlayerBody 下发前做）
-        // 标题 trim 后为空（数据缺标题）回退通用名，绝不下发空标题
-        title: clampMetaTitle(initialVideo?.title?.trim() ? initialVideo.title.trim() : notFound ? '视频找不到了' : '视频播放器'),
-        description: initialVideo?.description?.trim()
-            ? initialVideo.description.trim().slice(0, 160)
-            : '视频播放中心',
+        title: clampMetaTitle(title),
+        description,
         keywords: 'Bilibili, YouTube, Videos, Player',
         robots: { index: false, follow: true },
+        // 分享卡（战略轮次48，#844）：此前无 openGraph/twitter，微信/X 等
+        // 只能猜标题乱抓图。经工厂补齐 og/twitter 同源标题描述+默认大图。
+        // 口径：noindex 页不写跨页 canonical（与 noindex 冲突信号，Google
+        // 口径见轮次48报告），og:url 自指被分享的 player 地址；可索引
+        // 详情页仍是 /videos/v/[id]，收录分工不变。
+        ...(await pageShareMetadata({
+            url: requestedId
+                ? `/videos/player?id=${encodeURIComponent(requestedId)}`
+                : '/videos/player',
+            title,
+            description,
+        })),
         icons: {
             icon: siteData.appearance.favicon,
         },

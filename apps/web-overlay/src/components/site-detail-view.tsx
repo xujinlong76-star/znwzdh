@@ -77,12 +77,13 @@ import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
 import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
-import { buildDeadLinkWaybackUrl, isDetailDeadLink } from '@/lib/dead-link'
+import { brokenSiteNotice, buildDeadLinkWaybackUrl, isDetailDeadLink } from '@/lib/dead-link'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { SaveAnnotationPanel } from '@/components/save-annotation-panel'
 import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
+import { similarTopicHref } from '@/lib/similar-helpers'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { useToast } from '@/components/ui/use-toast'
 import {
@@ -524,6 +525,7 @@ export function SiteDetailView({
   }
 
   const alternatives = relations.filter((r) => r.relationType === 'alternative')
+  const similarHref = similarTopicHref(site.url) // 平替专题页 SSR 内链（孤儿页修复，#844）
   const ecosystemRelations = relations.filter((r) =>
     ['complementary', 'ecosystem', 'part_of'].includes(r.relationType),
   )
@@ -646,6 +648,17 @@ export function SiteDetailView({
   const sourceLabel = siteSourceLabel(site.source)
 
   const isDeadLink = isDetailDeadLink({ status: site.status, healthState, livePingReachable: livePing ? livePing.reachable : null })
+  // broken 明示（2026-12-23 拍板保留收录）：只由服务端下发的 status/health
+  // 判定，initialSite 直出进 SSR HTML，不等本机测速/客户端拉取；巡检证据
+  // 缺失时 evidence=null，横幅只说已标记失效、不编日期。
+  const brokenNotice = brokenSiteNotice({
+    status: site.status,
+    health: site.health,
+    // 承接文案按实际存在性分级：关系平替或兜底平替确有才宣称平替，
+    // 同类候选确有才宣称同类承接（分类链接本身不算同类站点存在）
+    hasAlternatives: alternatives.length > 0 || alternativesFallback.length > 0,
+    hasRelated: relatedCandidates.length > 0,
+  })
   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
   // 用户看到的是收录时样子的页面，而不是站下线/改版后的最新快照。
   // 没有收录时间时回落到 `*`（最新快照）。
@@ -820,11 +833,8 @@ export function SiteDetailView({
                 </button>
               </div>
 
-              {site.description && (
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  {site.description}
-                </p>
-              )}
+              {site.description && <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{site.description}</p>}
+              {similarHref && <p className="text-xs"><Link href={similarHref} className="text-primary hover:underline">{site.title} 平替与相似网站</Link></p>}
 
               {/* 正交分面属性胶囊 (Phase 2) */}
               {facetChips.length > 0 && (
@@ -1064,7 +1074,16 @@ export function SiteDetailView({
           <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
             <div className="flex items-center gap-2.5 min-w-0">
               <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
-              <span>当前站点巡检或本机测速不可达，建议调取历史网页快照，或查阅下方的对标平替与生态方案。</span>
+              {brokenNotice ? (
+                <span>
+                  <strong>{brokenNotice.headline}。</strong>
+                  本站已将其标记为失效
+                  {brokenNotice.evidence ? `（${brokenNotice.evidence}）` : ''}
+                  ，原站链接可能无法打开。{brokenNotice.carryover}
+                </span>
+              ) : (
+                <span>当前站点巡检或本机测速不可达，建议调取历史网页快照，或查阅下方的对标平替与生态方案。</span>
+              )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Button
@@ -1078,7 +1097,7 @@ export function SiteDetailView({
                   <ExternalLink className="w-3 h-3 ml-1" />
                 </a>
               </Button>
-              {alternatives.length > 0 && (
+              {alternatives.length > 0 ? (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -1091,7 +1110,31 @@ export function SiteDetailView({
                 >
                   <span>查看平替方案 ({alternatives.length})</span>
                 </Button>
-              )}
+              ) : brokenNotice && alternativesFallback.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    const el = document.getElementById('alternatives-section')
+                    el?.scrollIntoView({ behavior: 'smooth' })
+                  }}
+                  className="h-8 text-xs font-medium cursor-pointer"
+                >
+                  <span>查看平替方案 ({alternativesFallback.length})</span>
+                </Button>
+              ) : brokenNotice && hasRelatedSection ? (
+                // 无标注平替时突出 SSR 同类区承接，不让失效页成为孤页
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onClick={scrollToRelated}
+                  className="h-8 text-xs font-medium cursor-pointer"
+                >
+                  <span>查看同类可用站点</span>
+                </Button>
+              ) : null}
             </div>
           </div>
         )}
@@ -1319,7 +1362,7 @@ export function SiteDetailView({
         {/* 死链替代回退：站点非 active 且 relations 没有平替时，用 /api/rank/alternatives 补替代。
             此前死链站点若没有关系标注，详情页就是一个死链孤页——用户点出去打不开，也没有替代可走。 */}
         {alternatives.length === 0 && alternativesFallback.length > 0 && (site.status !== 'active' || healthState?.state === 'dead') && (
-          <div className="space-y-3.5">
+          <div id="alternatives-section" className="space-y-3.5 scroll-m-16">
             <div className="flex items-center justify-between">
               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
                 <GitFork className="w-4 h-4 text-amber-500" />

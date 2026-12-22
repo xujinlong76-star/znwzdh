@@ -9,6 +9,7 @@ export const instant = false
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { AUTHOR_KEY_RE, loadPluginAuthor } from '@/lib/server/plugin-author'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { ogImageUrl } from '@/lib/seo/og-text'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { profilePageLd } from '@/lib/seo/json-ld'
 import { authorItemListLd } from '@/lib/plugins/author-itemlist'
@@ -62,7 +63,16 @@ export async function generateMetadata({
     description,
     alternates: { canonical },
     // og/twitter 走工厂：补齐根层默认的 siteName/locale/images/type
-    ...(await pageShareMetadata({ url: canonical, title, description })),
+    ...(await pageShareMetadata({
+      url: canonical,
+      title,
+      description,
+      // 本路由有 opengraph-image.tsx，但 Next 的优先级是 Metadata API 覆盖文件
+      // 约定——不显式写 imageUrl，og:image 会退回工厂默认图，动态卡成死路由
+      // （与 marketplace/[slug] 同口径）；降级分支不指图，避免假信息卡。
+      imageUrl: ogImageUrl(canonical),
+      imageAlt: `${data.author} · 58q8插件市场`,
+    })),
   }
 }
 

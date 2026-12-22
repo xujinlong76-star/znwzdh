@@ -4,12 +4,15 @@ import { describe, expect, it } from 'vitest'
 import {
   SITE_DESCRIPTION_MAX,
   briefMetaDescription,
+  clampMetaDescription,
   categoryMetaDescription,
   categoryMetaTitle,
+  collectionMetaDescription,
   homeMetaDescription,
   homeMetaKeywords,
   hotMetaDescription,
   siteMetaDescription,
+  tagMetaDescription,
 } from '../src/lib/seo/site-description'
 
 const site = (overrides: Partial<{ title: string; description: string | null; tags: string[] }> = {}) => ({
@@ -163,7 +166,7 @@ describe('categoryMetaTitle 双口径（2026-12-02 W287）', () => {
 describe('homeMetaDescription 双口径显式化', () => {
   it('两口径数字均 >0：收录报在架口径，精选以「其中」拼（A-10）', () => {
     const d = homeMetaDescription({
-      brand: '山羊胡',
+      brand: '58q8',
       rawDescription: '短',
       totalCollected: 6312,
       curatedNavigable: 4824,
@@ -185,11 +188,36 @@ describe('homeMetaDescription 双口径显式化', () => {
   })
   it('任一口径 <=0 时退回原文案，绝不编数字', () => {
     expect(
-      homeMetaDescription({ brand: '山羊胡', rawDescription: '原文案', totalCollected: 0, curatedNavigable: 100, rootCount: 1 }),
+      homeMetaDescription({ brand: '58q8', rawDescription: '原文案', totalCollected: 0, curatedNavigable: 100, rootCount: 1 }),
     ).toBe('原文案')
     expect(
-      homeMetaDescription({ brand: '山羊胡', rawDescription: '原文案', totalCollected: 100, curatedNavigable: 0, rootCount: 1 }),
+      homeMetaDescription({ brand: '58q8', rawDescription: '原文案', totalCollected: 100, curatedNavigable: 0, rootCount: 1 }),
     ).toBe('原文案')
+  })
+  it('退回原文案同样守 160 上限，合成文案也不超上限', () => {
+    expect(
+      homeMetaDescription({ brand: '58q8', rawDescription: '长'.repeat(300), totalCollected: 0, curatedNavigable: 0, rootCount: 0 }),
+    ).toHaveLength(SITE_DESCRIPTION_MAX)
+    const composed = homeMetaDescription({
+      brand: '山'.repeat(80),
+      rawDescription: '短',
+      totalCollected: 123456,
+      curatedNavigable: 12345,
+      rootCount: 99,
+    })
+    expect(composed.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
+  it('原文案为空且计数取不到：品牌通用兜底不留空、不编数字', () => {
+    const d = homeMetaDescription({
+      brand: '58q8',
+      rawDescription: '   ',
+      totalCollected: 0,
+      curatedNavigable: 0,
+      rootCount: 0,
+    })
+    expect(d.startsWith('58q8网址导航')).toBe(true)
+    expect(d.replace('58q8','')).not.toMatch(/\d/) // 品牌名本身含数字，只查计数数字
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
   })
 })
 
@@ -241,8 +269,8 @@ describe('siteMetaDescription 核验事实后缀（轮次27）', () => {
 
 describe('homeMetaKeywords 首页关键词合成', () => {
   it('旧 5 词配置补齐长尾、剔技术自述词、上限 15', () => {
-    const k = homeMetaKeywords('网址导航,导航站,AI 导航,语义检索,书签', '山羊胡导航').split(',')
-    expect(k).toContain('山羊胡导航')
+    const k = homeMetaKeywords('网址导航,导航站,AI 导航,语义检索,书签', '58q8导航').split(',')
+    expect(k).toContain('58q8导航')
     expect(k).toContain('网址大全')
     expect(k).toContain('免费AI工具')
     expect(k).toContain('网站平替推荐')
@@ -252,8 +280,73 @@ describe('homeMetaKeywords 首页关键词合成', () => {
   })
 
   it('空配置仍有品牌+核心长尾；配置写满 ≥12 原样用', () => {
-    expect(homeMetaKeywords('', '山羊胡导航').split(',').length).toBeGreaterThanOrEqual(12)
+    expect(homeMetaKeywords('', '58q8导航').split(',').length).toBeGreaterThanOrEqual(12)
     const full = Array.from({ length: 13 }, (_, i) => `词${i}`).join(',')
-    expect(homeMetaKeywords(full, '山羊胡导航')).toBe(full)
+    expect(homeMetaKeywords(full, '58q8导航')).toBe(full)
+  })
+})
+
+describe('clampMetaDescription', () => {
+  it('正常文案 trim 后原样使用', () => {
+    expect(clampMetaDescription('  一段正常描述。  ', '兜底')).toBe('一段正常描述。')
+  })
+
+  it('超长截到 160，与详情/分类页同口径', () => {
+    expect(clampMetaDescription('长'.repeat(300), '兜底')).toHaveLength(SITE_DESCRIPTION_MAX)
+    expect(clampMetaDescription('短', '兜'.repeat(300))).toBe('短')
+  })
+
+  it('空/纯空白/null/undefined 退回真实字段兜底，绝不产出空 description', () => {
+    for (const raw of ['', '   ', null, undefined]) {
+      expect(clampMetaDescription(raw, '「示例」收录了 3 个站点。')).toBe('「示例」收录了 3 个站点。')
+    }
+    // 兜底本身超长同样截断
+    expect(clampMetaDescription('  ', '兜'.repeat(300))).toHaveLength(SITE_DESCRIPTION_MAX)
+  })
+})
+
+describe('tagMetaDescription / collectionMetaDescription（2026-12-22 维护审计）', () => {
+  it('标签空字符串描述不再产出空 description，拼真实收录数与代表站点', () => {
+    const d = tagMetaDescription({
+      name: 'AI绘画',
+      rawDescription: '',
+      total: 42,
+      topSiteTitles: ['Midjourney', '即梦', '可灵'],
+    })
+    expect(d).toContain('「AI绘画」标签收录 42 个站点')
+    expect(d).toContain('Midjourney、即梦、可灵')
+    expect(d.length).toBeGreaterThanOrEqual(30)
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
+
+  it('标签 hasMore 时计数写 N+ 不冒充总数；无计数退回列表模板', () => {
+    expect(tagMetaDescription({ name: '工具', rawDescription: null, total: 100, hasMore: true })).toContain(
+      '收录 100+ 个站点',
+    )
+    expect(tagMetaDescription({ name: '工具', rawDescription: undefined })).toContain('「工具」标签下的站点列表')
+  })
+
+  it('短描述保留原句开头扩展，够长原样用，超长截 160', () => {
+    const short = tagMetaDescription({ name: '配音', rawDescription: 'AI 配音工具合集', total: 5 })
+    expect(short.startsWith('AI 配音工具合集。「配音」标签收录 5 个站点')).toBe(true)
+    const long = '这是一个足够长的标签描述，介绍了该标签下站点的用途、适用人群与挑选方法，长度超过三十字。'
+    expect(tagMetaDescription({ name: '配音', rawDescription: long, total: 5 })).toBe(long)
+    expect(
+      collectionMetaDescription({ title: '专题', rawDescription: '长'.repeat(200), total: 3 }),
+    ).toHaveLength(SITE_DESCRIPTION_MAX)
+  })
+
+  it('合集短描述补收录数与代表站点，空描述不留白', () => {
+    const d = collectionMetaDescription({
+      title: '短视频创作',
+      rawDescription: '短视频创作工具精选',
+      total: 12,
+      topSiteTitles: ['剪映', '必剪'],
+    })
+    expect(d.startsWith('短视频创作工具精选。「短视频创作」合集收录 12 个站点')).toBe(true)
+    expect(d).toContain('剪映、必剪')
+    expect(collectionMetaDescription({ title: '短视频创作', rawDescription: '  ' })).toContain(
+      '「短视频创作」合集收录的站点',
+    )
   })
 })

@@ -21,6 +21,7 @@ import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
+import { clampMetaDescription } from '@/lib/seo/site-description'
 import { safeHref } from '@/lib/safe-url'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import type { PublicPageDetail } from '@/lib/public-pages'
@@ -103,12 +104,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
   const page = probe.data.page
   const count = probe.data.items.length
-  const description =
-    page.description || `「${page.title}」收录了 ${count} 个站点，不用登录就能看，按发布者整理顺序排列。`
+  // 发布者自填 description 直用无上限：统一 160 截断 + 纯空白退回真实条数合成。
+  const description = clampMetaDescription(
+    page.description,
+    `「${page.title}」收录了 ${count} 个站点，不用登录就能看，按发布者整理顺序排列。`,
+  )
   return {
     title: clampMetaTitle(page.title),
     description,
     alternates: { canonical },
+    // ok 态空清单（站点事后下架/删除，实时解析为 0 条）与 failed 降级壳
+    // 同口径 noindex,follow：只剩标题的薄页不得收录，条目恢复后自动消失。
+    ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({
       url: canonical,
       title: clampMetaTitle(page.title),

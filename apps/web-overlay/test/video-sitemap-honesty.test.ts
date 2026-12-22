@@ -97,13 +97,15 @@ describe('视频 sitemap 诚实性', () => {
   it('route 无语义合并残留：origin 只认配置、空目录守卫在生成层', () => {
     // 2026-12-23 01:13 两次 unlock 语义合并把 GET 拼坏：items 未定义、
     // const siteUrl 重复声明、siteOrigin() 不存在，main 编译必红。
-    const src = readFileSync(
-      new URL('../src/app/videos/sitemap.xml/route.ts', import.meta.url),
-      'utf8',
-    )
-    expect(src).not.toContain('siteOrigin()')
-    expect(src.match(/const siteUrl/g)).toHaveLength(1)
-    expect(src).toContain('configuredSiteOrigin()')
-    expect(src).toContain("throw new Error('video catalog empty')")
+    for (const route of ['sitemap.xml', 'feed.xml']) {
+      const src = readFileSync(
+        new URL(`../src/app/videos/${route}/route.ts`, import.meta.url),
+        'utf8',
+      )
+      expect(src).not.toContain('siteOrigin()')
+      expect(src.match(/const siteUrl/g)).toHaveLength(1)
+      expect(src).toContain('configuredSiteOrigin()')
+      expect(src).toContain("throw new Error('video catalog empty')")
+    }
   })
 })

@@ -2797,7 +2797,7 @@
 | `apps/web-overlay/src/lib/navhub-api/health.ts` | 395 |
 | `apps/web-overlay/src/lib/navhub-api/history.ts` | 218 |
 | `apps/web-overlay/src/lib/navhub-api/plugins.ts` | 922 |
-| `apps/web-overlay/src/lib/navhub-api/search.ts` | 387 |
+| `apps/web-overlay/src/lib/navhub-api/search.ts` | 393 |
 | `apps/web-overlay/src/lib/navhub-api/similar.ts` | 242 |
 | `apps/web-overlay/src/lib/navhub-api/types.ts` | 290 |
 | `apps/web-overlay/src/lib/navhub-api/vault.ts` | 308 |
@@ -3209,7 +3209,7 @@
 | `apps/web-overlay/test/character-status-consistency-1218.test.ts` | 53 |
 | `apps/web-overlay/test/ci-gate.test.ts` | 180 |
 | `apps/web-overlay/test/cinema-header-wrap-guard.test.ts` | 75 |
-| `apps/web-overlay/test/click-evidence.test.ts` | 474 |
+| `apps/web-overlay/test/click-evidence.test.ts` | 475 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
 | `apps/web-overlay/test/client-hardcoded-credentials.test.ts` | 99 |
 | `apps/web-overlay/test/clipboard-honesty.test.ts` | 443 |

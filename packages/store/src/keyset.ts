@@ -29,6 +29,7 @@
  * **逐项一致**（含决胜键 id），否则游标页边界会丢行或重行——各 listing 函数
  * 的注释里标了自己的键表。
  */
+import type { Site } from "@navhub/core";
 export type KeysetDirection = "ASC" | "DESC";
 
 /** 全仓合法的 keyset 排序键（逐字登记；新增键须同步登记并配测试）。 */
@@ -154,3 +155,24 @@ export function parseKeysetCursor(cursor: unknown, expectedKeys: number): Keyset
   }
   return values;
 }
+
+/**
+ * 站点列表排序键（M12 keyset）：必须与 listSites 的 ORDER BY 逐项一致
+ * （popularity_score DESC, sort ASC, trend_score DESC, id ASC），含 id 决胜键。
+ * 游标必须复现 ORDER BY 的全序，否则跨页会丢行；分片回退路径的 JS 归并
+ * 同样按这四键排序（见 sites.ts ranked.sort 与游标定位）。
+ *
+ * 2026-12-01 方案 A：知名度压过手工序成为第一键（sort 只做决胜/兜底）。
+ * weight 退出键表：它与 trend_score 同源（health.ts setTrendScores 双写），
+ * 两键同排等于热度双计（01 机制报告 §1.3）。
+ * 自 repository/sites.ts 抽出（文件行数棘轮），键与顺序逐字不变。
+ */
+export const SITE_KEYSET_KEYS: KeysetKey[] = [
+  { column: "s.popularity_score", direction: "DESC" },
+  { column: "s.sort", direction: "ASC" },
+  { column: "s.trend_score", direction: "DESC" },
+  { column: "s.id", direction: "ASC" },
+];
+
+/** 取一行的 keyset 键值：路由层据此给末行编 nextCursor（见 encodeKeysetCursor）。 */
+export function siteKeysetValues(site: Site): [number, number, number, string] { return [site.popularityScore ?? 0, site.sort, site.trendScore ?? 0, site.id]; }

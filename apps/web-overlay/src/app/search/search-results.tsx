@@ -5,6 +5,7 @@ import { Footer } from '@/components/footer'
 import { SiteFavicon } from '@/components/site-favicon'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { isSafeHttpUrl, safeHref } from '@/lib/safe-url'
+import { buildZeroResultEngines } from '@/lib/zero-result-engines'
 import {
   SEARCH_QUERY_MAX_LENGTH,
   describeSelectedFacets,
@@ -511,21 +512,18 @@ function EmptyResults({
         <div className="space-y-2 border-t border-border/60 pt-3">
           <p className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
             <Globe className="h-3.5 w-3.5 text-primary" />
-            全网穿透搜索：直接去外部开发者引擎查找 “{q}”
+            {hasPlugins
+              ? `全网穿透搜索：站点暂无匹配，也可以直接去外部引擎查找 “${q}”（按任务意图排序）`
+              : `全网穿透搜索：当前条件下没有找到站点，直接去外部引擎查找 “${q}”（按任务意图排序）`}
           </p>
           <div className="flex flex-wrap gap-2">
-            {[
-              { name: 'Google 开发者搜索', url: `https://www.google.com/search?q=${encodeURIComponent(q)}`, color: 'hover:border-blue-500/50 hover:bg-blue-500/10' },
-              { name: 'GitHub 仓库代码', url: `https://github.com/search?q=${encodeURIComponent(q)}&type=repositories`, color: 'hover:border-purple-500/50 hover:bg-purple-500/10' },
-              { name: 'Devv 开发者专搜', url: `https://devv.ai/search?q=${encodeURIComponent(q)}`, color: 'hover:border-emerald-500/50 hover:bg-emerald-500/10' },
-              { name: 'Bilibili 技术视频', url: `https://search.bilibili.com/all?keyword=${encodeURIComponent(q)}`, color: 'hover:border-sky-500/50 hover:bg-sky-500/10' },
-            ].map((engine) => (
+            {buildZeroResultEngines(q).map((engine) => (
               <a
-                key={engine.name}
+                key={engine.id}
                 href={safeHref(engine.url)}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className={`inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-all shadow-2xs ${engine.color}`}
+                className="inline-flex min-h-11 items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-colors shadow-2xs hover:bg-accent"
               >
                 <span>{engine.name}</span>
                 <ExternalLink className="h-3 w-3 opacity-60" />

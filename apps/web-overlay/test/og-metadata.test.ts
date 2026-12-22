@@ -36,9 +36,29 @@ const MIGRATED = [
   "marketplace/author/[key]/page.tsx",
   "submit/page.tsx",
   "sites/page.tsx",
+  "sites/p/[n]/page.tsx",
   "site/[id]/page.tsx",
   "tags/page.tsx",
   "tags/[slug]/page.tsx",
+  // 2026-12-22 fixall 补齐：以下 16 个文件早已接入 pageShareMetadata，
+  // 却不在守卫清单内（about/brief/privacy/terms 还是 sitemap 静态页），
+  // 裸写 openGraph 回潮时守卫抓不到。清单与实际使用者的差集由下方
+  // 自动发现断言锁死，新页面接入未登记即红。
+  "about/page.tsx",
+  "admin/layout.tsx",
+  "brief/page.tsx",
+  "marketplace/(catalog)/categories/all/[page]/page.tsx",
+  "marketplace/[slug]/preview/page.tsx",
+  "marketplace/categories/page.tsx",
+  "privacy/page.tsx",
+  "pub/[slug]/page.tsx",
+  "pub/compare/[slug]/page.tsx",
+  "scenes/page.tsx",
+  "scenes/[id]/page.tsx",
+  "similar/page.tsx",
+  "similar/[domain]/page.tsx",
+  "terms/page.tsx",
+  "videos/v/[id]/page.tsx",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -76,6 +96,26 @@ describe("分享元信息（G1）", () => {
       expect(src, rel + " 未接入 pageShareMetadata").toContain("pageShareMetadata({");
       expect(src, rel + " 仍有裸 openGraph 字面量").not.toMatch(/^\s*openGraph:\s*\{/m);
     }
+  });
+
+  it("MIGRATED 清单覆盖全部 pageShareMetadata 使用者，不许再漂移", () => {
+    const appDir = resolve(OVERLAY, "src/app");
+    const users = walk(appDir)
+      .filter((f) => readFileSync(f, "utf8").includes("pageShareMetadata({"))
+      .map((f) => f.slice(appDir.length + 1).split("\\").join("/"))
+      .sort();
+    const missing = users.filter((u) => !MIGRATED.includes(u));
+    expect(
+      missing,
+      "这些文件已接入 pageShareMetadata 但未登记进 MIGRATED 守卫清单：" +
+        missing.join(", "),
+    ).toEqual([]);
+    const stale = MIGRATED.filter((m) => !users.includes(m));
+    expect(
+      stale,
+      "MIGRATED 清单里有已不再使用 pageShareMetadata 的过期条目：" +
+        stale.join(", "),
+    ).toEqual([]);
   });
 
   it("根布局默认 OG 是 1200×630 大图卡，Twitter 升级为 summary_large_image", () => {

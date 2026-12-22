@@ -326,6 +326,17 @@ describe("GET /api/admin/crawl/moderation-decisions（审核账本）", () => {
     const res = await call("GET", "/api/admin/crawl/moderation-decisions?limit=0");
     expect(res.statusCode).toBe(400);
   });
+
+  it("risks/reasons 脏 JSON 行降级为空数组，不整表 500", async () => {
+    await ctx.repo.run(
+      "INSERT INTO crawl_ai_moderation_decisions (id,candidate_id,decision_source,mode,status,risks_json,reasons_json,created_at) VALUES (?,?,?,?,?,?,?,?)",
+      ["decision-dirty-json", ids.candA, "ai", "shadow", "completed", "{broken", '"not-array"', now + 1],
+    );
+    const res = await call("GET", `/api/admin/crawl/moderation-decisions?candidateId=${ids.candA}`);
+    expect(res.statusCode).toBe(200);
+    const dirty = (res.json().items as Array<Record<string, unknown>>).find((r) => r.id === "decision-dirty-json")!;
+    expect(dirty).toMatchObject({ risks: [], reasons: [] });
+  });
 });
 
 describe("POST /api/admin/crawl/moderation-gold-cases/sample-from-candidates（分层抽样建金标）", () => {
@@ -594,6 +605,17 @@ describe("GET /api/admin/crawl/moderation-model-evaluations（评测记录）", 
     const providers = await call("GET", "/api/admin/crawl/moderation-model-evaluations/providers");
     expect(providers.statusCode).toBe(200);
     expect(Array.isArray(providers.json().items)).toBe(true);
+  });
+
+  it("metrics 脏 JSON 行降级为 null，不整表 500", async () => {
+    await ctx.repo.run(
+      "INSERT INTO crawl_moderation_model_evaluations (id,model,dataset_version,sample_size,metrics_json,created_by,created_at) VALUES (?,?,?,?,?,?,?)",
+      ["eval-dirty-json", "eval-model-dirty", "ds-dirty", 1, "{broken", "seed", now + 1],
+    );
+    const res = await call("GET", "/api/admin/crawl/moderation-model-evaluations");
+    expect(res.statusCode).toBe(200);
+    const dirty = (res.json().items as Array<Record<string, unknown>>).find((i) => i.id === "eval-dirty-json")!;
+    expect(dirty.metrics).toBeNull();
   });
 });
 

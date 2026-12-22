@@ -361,7 +361,17 @@ for (const vp of ACTIVE_VIEWPORTS) {
         }
 
         // 滚到底：浮坞不得压住页脚版权文本
-        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+        // fixall 2026-12-21：单次 scrollTo 后异步内容（如 /hot 精选视频卡）
+        // 还会长高、把页脚推下折叠线，固定浮坞便压住本应在真底部高于浮坞的
+        // 页脚链接（夜间全量 run 50611148607 截图定性：版权区还在折叠线下）。
+        // 循环滚动至真正到底再量矩形，零重叠断言不变。
+        await page.evaluate(async () => {
+          for (let i = 0; i < 10; i++) {
+            window.scrollTo(0, document.documentElement.scrollHeight)
+            await new Promise((r) => setTimeout(r, 200))
+            if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2) break
+          }
+        })
         await page.waitForTimeout(300)
 
         const dockBottom = await rectOf(page, '[data-testid="global-floating-dock"]')

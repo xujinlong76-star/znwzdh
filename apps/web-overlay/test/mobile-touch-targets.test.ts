@@ -407,6 +407,22 @@ describe('P1 #10 触控目标：热榜页', () => {
   })
 })
 
+
+describe('P1 #10 触控目标：geek-micro-tools 极客微工具', () => {
+  it('微型复制/刷新按钮在粗指针下具备 44px 触控热区', () => {
+    const src = read('src/components/tools/geek-micro-tools.tsx')
+    // 只审计自身带 h-5/h-6 小尺寸类的 <Button> 开标签，防止「文件别处有 pointer-coarse」假绿
+    const smallButtons = src
+      .split(/\r?\n/)
+      .filter((line) => line.includes('<Button') && /className="[^"]*\bh-(?:5|6)\b/.test(line))
+    expect(smallButtons.length, 'geek-micro-tools 应有 14 个 h-5/h-6 小按钮').toBeGreaterThanOrEqual(14)
+    for (const tag of smallButtons) {
+      expect(tag, `触控目标未扩到 44px: ${tag.trim().slice(0, 80)}`).toContain('pointer-coarse:min-h-11')
+      expect(tag, `触控目标未扩到 44px: ${tag.trim().slice(0, 80)}`).toContain('pointer-coarse:min-w-11')
+    }
+  })
+})
+
 describe('P1 #10 跟进：wayback-resolver 的 isPotentialBrokenHttpCode 不删', () => {
   it('仍在 overlay 镜像里导出——事实源在 packages/core，且 core 单测在用', () => {
     // 父轮 grep 称它在 overlay src 无调用方，属实；但它不是死代码：

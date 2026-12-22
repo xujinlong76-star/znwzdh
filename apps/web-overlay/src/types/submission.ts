@@ -35,6 +35,13 @@ export interface SubmissionResponse {
     status?: string
     /** 已存在站点的 id（可链到站内详情页 /site/[id]） */
     siteId?: string
+    /** 投稿回执（提交成功时）：编号展示，siteId 凭回执查状态 */
+    receipt?: {
+        number: number
+        siteId: string
+        status: 'pending' | 'approved' | 'rejected'
+        submittedAt: number
+    }
 }
 
 // Issue 标签

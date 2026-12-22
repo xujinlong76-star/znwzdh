@@ -42,6 +42,7 @@ import { countCategoryVisibleVideos, countSubCategoryVisibleVideos, countVisible
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
 import { useActionAbortSignal } from '@/lib/use-abort-signal'
+import { PLATFORM_FILTER_OPTIONS, SORT_OPTIONS } from './video-content-meta'
 
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -54,19 +55,6 @@ interface VideoContentProps {
     siteData: SiteConfig
 }
 
-const PLATFORM_FILTER_OPTIONS: Array<{ id: 'all' | 'bilibili' | 'youtube'; label: string; shortLabel: string }> = [
-    { id: 'all', label: '全部平台', shortLabel: '全部' },
-    { id: 'bilibili', label: '哔哩哔哩 (Bilibili)', shortLabel: 'B站' },
-    { id: 'youtube', label: 'YouTube (海外精选)', shortLabel: 'YouTube' },
-]
-
-const SORT_OPTIONS: Array<{ id: 'default' | 'views' | 'latest' | 'duration_desc' | 'duration_asc'; label: string }> = [
-    { id: 'default', label: '综合推荐' },
-    { id: 'views', label: '播放量最高' },
-    { id: 'latest', label: '最新发布/收录' },
-    { id: 'duration_desc', label: '长视频/系统课优先' },
-    { id: 'duration_asc', label: '短平快/速查优先' },
-]
 
 /**
  * 视频内容页：视频列表、分类筛选、搜索、排序与播放器。
@@ -74,8 +62,6 @@ const SORT_OPTIONS: Array<{ id: 'default' | 'views' | 'latest' | 'duration_desc'
  * @param siteData 站点数据
  * @returns 视频内容页
  */
-
-
 export function VideoContent({ navigationData: initialData, siteData }: VideoContentProps) {
     const router = useRouter()
     const [navigationData, setNavigationData] = useState<NavigationData>(initialData)

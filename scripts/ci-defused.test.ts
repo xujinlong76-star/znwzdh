@@ -185,7 +185,8 @@ describe("撤防账：读数（findDefused）", () => {
       shard: 2,
     });
     expect(res.defused).toEqual([]);
-    expect(res.notApplicable.map((d) => d.id)).toEqual(["quarantine-e2e"]);
+    // 2026-12-17 P0-34-A Agent 5：quarantine-list/check 同为分片 1 限定
+    expect(res.notApplicable.map((d) => d.id)).toEqual(["quarantine-e2e", "quarantine-list", "quarantine-check"]);
     expect(res.blocker).toBeNull();
     expect(res.ran).toContain("e2e");
   });

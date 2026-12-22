@@ -26,7 +26,7 @@ export function Footer({ siteInfo }: FooterProps) {
   // 会滞留旧年（58q8 巡检实测 ©2025）。SSR 先用站点视图年份占位，
   // 挂载后校正为本机年份，suppressHydrationWarning 已在渲染处声明。
   const currentYear = useCurrentYear(site?.currentYear)
-  const title = site?.brand || siteInfo?.basic?.title || '山羊胡'
+  const title = site?.brand || siteInfo?.basic?.title || '58q8'
   const footerText = site?.footerText
   const icp = site?.icp
 
@@ -50,32 +50,44 @@ export function Footer({ siteInfo }: FooterProps) {
         {/* 方案 C（2026-12-12）：页脚 18 链接精简为 3 列核心入口，其余入口收进顶栏「更多」与探索/实验室。
             合并 main（#621）后法务三页（关于/隐私/条款）须在页脚可达，作导航底部一行并入，不回退精简结构。 */}
         <nav aria-label="页脚导航" className="flex flex-col gap-2 text-xs text-muted-foreground">
+        {/* SEO 内链换位（#844/#856，2026-12-20）：页脚 15 链限额（方案 C 精简守卫
+            homepage-slim/mobile-touch-targets）不突破，换位不新增——sitemap 静态页
+            /category /collections /scenes /graph /videos 此前页脚无入链（全站入链
+            仅 4–8 处，2026-12-17 量化）入页脚；/me /favorites /import /submit
+            /custom 让位（顶栏/移动底栏/命令面板均有入口，mobile-nav 锁五入口）。
+            /marketplace/categories 入 sitemap 但不占页脚位，入链由插件市场
+            分类页承担。锚文本用页面主题词而非泛词。 */}
          <div className="grid grid-cols-3 gap-x-6 gap-y-2">
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">核心入口</p>
             <ul className="flex flex-col">
               <li><Link href="/" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">主页</Link></li>
-              <li><Link href="/me" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">用户中心</Link></li>
-              <li><Link href="/favorites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">我的收藏</Link></li>
               <li><Link href="/hot" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">热榜</Link></li>
+              <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
+              <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
             </ul>
           </div>
           <div>
             <p className="px-2.5 pb-1 font-semibold text-foreground">探索</p>
             <ul className="flex flex-col">
+              <li><Link href="/category" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">工具分类总览</Link></li>
+              <li><Link href="/collections" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">工具合集</Link></li>
+              <li><Link href="/scenes" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">场景工作流</Link></li>
+              <li><Link href="/graph" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">工具平替图谱</Link></li>
+              <li><Link href="/videos" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">视频库</Link></li>
               <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
               <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
               <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
               <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
+              <li><Link href="/cn-direct" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">国内直连工具</Link></li>
             </ul>
           </div>
           <div>
-            <p className="px-2.5 pb-1 font-semibold text-foreground">工具</p>
+            <p className="px-2.5 pb-1 font-semibold text-foreground">更多</p>
             <ul className="flex flex-col">
+              <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
+              <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
               <li><Link href="/marketplace" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">插件市场</Link></li>
-              <li><Link href="/import" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">导入书签</Link></li>
-              <li><Link href="/submit" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">网站投稿</Link></li>
-              <li><Link href="/custom" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">模块化工作台</Link></li>
             </ul>
           </div>
          </div>
@@ -88,14 +100,14 @@ export function Footer({ siteInfo }: FooterProps) {
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：
             本块在 md 起右对齐、贴容器右缘，而小猫猫挂件固定在
             right:24px / bottom:24px。1024×768 实测挂件左下角 (958,608)
-            与版权文字「山羊胡网址导航大全」右端 (1008,657) 相交，正好压住
+            与版权文字「58q8网址导航大全」右端 (1008,657) 相交，正好压住
             「大全」二字；1280/1440 只是侥幸没撞上，用户一拖动猫就会再撞。
             这里给右缘留出挂件宽度 + 呼吸位（约 96px），仅在 ≥md 生效
             （窄屏页脚是居中单列，不贴右缘，无需避让）。 */}
         <div className="flex min-w-0 flex-col items-center gap-1 md:min-w-[18rem] md:shrink-0 md:items-end md:pr-24 lg:pr-28">
           {/* 2026-11-21 品牌版权区改两行结构。
               原实现把「© 年份 品牌名 · AI-Native Cognitive Navigation」塞进一个 <p>，
-              宽屏下容器宽度不足时被自动折行，正好把品牌名劈成「山羊胡网址导航」
+              宽屏下容器宽度不足时被自动折行，正好把品牌名劈成「58q8网址导航」
               与「大全」两段（汉字可在任意字间断行），观感很生硬。
               现在拆成两个独立行：品牌名整行 whitespace-nowrap 保证不被劈开，
               英文副标题独立成行、浅灰等宽小字——信息层级也更清楚。 */}

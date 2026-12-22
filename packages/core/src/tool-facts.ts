@@ -1,6 +1,6 @@
 /**
- * 工具事实层（战略轮次2，2026-12-16）：价格/免费额度/地区/中文/商用/水印
- * 的逐字段核验信封。设计依据 maintenance/strategy-dev-line2-design-20261216.md
+ * 工具事实层（战略轮次2及轮次38扩容，2026-12-17）：价格/免费额度/地区/中文/商用/水印
+ * 的逐字段核验信封。当前 30 条记录均以官网一手证据为准，未核字段保持 pending。设计依据 maintenance/strategy-dev-line2-design-20261216.md
  * 与轮次2价值门：小样本实验，覆盖量被复核产能封顶。
  *
  * 铁律：
@@ -84,6 +84,13 @@ export const TOOL_FACT_FIELDS = Object.keys(TOOL_FACT_TTL_DAYS) as Array<
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** 严格校验真实日历日期，拒绝 Date 自动归一化的 2026-02-31。 */
+export function isValidToolFactDate(value: string | null | undefined): value is string {
+  if (typeof value !== "string" || !DATE_RE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 export function validateToolFactRecord(
   record: ToolFactRecord,
   now: Date = new Date(),
@@ -101,11 +108,16 @@ export function validateToolFactRecord(
         errors.push(`${field}: verified 必须有 value`);
       if (!fact.sourceUrl || !fact.sourceUrl.startsWith("https://"))
         errors.push(`${field}: verified 必须有 https sourceUrl`);
-      if (!fact.verifiedAt || !DATE_RE.test(fact.verifiedAt))
-        errors.push(`${field}: verified 必须有 verifiedAt(YYYY-MM-DD)`);
-      else if (new Date(`${fact.verifiedAt}T00:00:00Z`).getTime() > now.getTime())
+      if (!isValidToolFactDate(fact.verifiedAt))
+        errors.push(`${field}: verified 必须有真实日历日期 verifiedAt(YYYY-MM-DD)`);
+      else if (new Date(`${fact.verifiedAt}T00:00:00.000Z`).getTime() > now.getTime())
         errors.push(`${field}: verifiedAt 不能在未来`);
       if (!fact.sourceType) errors.push(`${field}: verified 必须有 sourceType`);
+      // 轮次36：国内可用性结论必须写明证据层级与核验范围（官方渠道/
+      // 国内站销售/实测等），禁止裸「直连」标签——首页可达≠可注册/
+      // 可支付，证据范围不明即误标（见 docs/strategy 轮次36）。
+      if (field === "cnAvailability" && !fact.note?.trim())
+        errors.push("cnAvailability: verified 必须有 note 写明证据层级与核验范围");
     } else if (fact.value !== null && fact.value !== undefined) {
       errors.push(`${field}: ${fact.status} 时 value 必须为 null（未知不填值）`);
     }
@@ -130,15 +142,16 @@ export function isToolFactStale(
   fact: ToolFact<unknown>,
   now: Date = new Date(),
 ): boolean {
-  if (fact.status !== "verified" || !fact.verifiedAt) return false;
+  if (fact.status !== "verified") return false;
+  if (!isValidToolFactDate(fact.verifiedAt)) return true;
   const isPromoPrice =
     field === "startingPrice" &&
     typeof fact.value === "object" &&
     fact.value !== null &&
     (fact.value as StartingPrice).promo === true;
   const ttl = isPromoPrice ? PROMO_PRICE_TTL_DAYS : (TOOL_FACT_TTL_DAYS[field] ?? 30);
-  const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00Z`).getTime();
-  return ageMs > ttl * 24 * 60 * 60 * 1000;
+  const ageMs = now.getTime() - new Date(`${fact.verifiedAt}T00:00:00.000Z`).getTime();
+  return ageMs >= ttl * 24 * 60 * 60 * 1000;
 }
 
 export type ToolVerificationLevel = "deep" | "basic" | "unverified";
@@ -293,7 +306,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     name: "Vidu",
     pricingModel: { value: "订阅+积分：免费版/标准版/专业版/旗舰版，积分仅付费用户可购、不可兑换会员/转赠/提现", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "证据为 vidu.com 定价页；vidu.cn 国内站口径未核，不混用" },
     freeQuota: { value: "免费版 $0/月：Q4 模型 540P 消耗 2 积分/秒、免费创建 10 个主体；登录赠送积分数额官网未明示", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    startingPrice: { value: { amountMinor: 825, currency: "USD", period: "month", basis: "标准版限时活动价 $8.25/月（划线 $10）、按年支付 $99、800 积分/月；下单前以结算页为准", promo: true }, status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 825, currency: "USD", period: "month", basis: "标准版限时活动价 $8.25/月（划线 $10）、按年支付 $99、800 积分/月；下单前以结算页为准", promo: true }, status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-21" },
     cnAvailability: pending("官网未声明可用地区清单，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "定价页付费档权益列「生成内容可商用」；免费版是否含商用官网未明示。据官网、以原文为准" },
     chineseSupport: { value: "官网有 /zh/ 中文定价页", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },

@@ -217,7 +217,6 @@ export const ALLOW_LIST: AllowListEntry[] = [
   { file: "jobs.ts", reason: AUDIT_REASON },
   { file: "jobs/tasks/audit-scrub.task.ts", reason: AUDIT_REASON },
   { file: "jobs.ts", reason: BEST_EFFORT_REASON },
-  { file: "jobs.ts", reason: LOOKUP_REASON },
   { file: "jobs.ts", reason: DEDUP_REASON },
   { file: "plugins-search.ts", reason: BEST_EFFORT_REASON },
   { file: "routes/account.ts", reason: AUDIT_REASON },

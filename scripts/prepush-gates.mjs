@@ -53,7 +53,7 @@
  *     因为「每次提交都等 70 秒」会逼人绕过；pre-push 频率低得多，且这枚只在
  *     本次推送涉及前端路径时跑（见 isFrontendPath），纯后端/文档推送零成本。
  *     判据读 HEAD 物化树：临时 worktree 检出 HEAD、链接 node_modules、
- *     跑 mirror 物化 apps/web、再跑 check-frontend-typecheck——判的正是要推出去的
+ *     跑 vendor-web 物化完整 apps/web、再跑 check-frontend-typecheck——判的正是要推出去的
  *     内容，别人的未提交改动进不了视野（与 core 镜像同族）。node/tsc/脚本缺失
  *     一律 fail-closed 报错拦截，不静默放行；逃生口只有 --no-verify /
  *     NAVHUB_SKIP_PREPUSH=1（跳过全部 pre-push 门禁，输出里明示）。
@@ -104,6 +104,7 @@ const FRONTEND_PATH_FILES = new Set([
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   "scripts/generate-web-mirror.mjs",
+  "scripts/vendor-web.mjs",
   "scripts/check-frontend-typecheck.mjs",
 ]);
 
@@ -393,6 +394,13 @@ function removeLink(path) {
   rmdirSync(path);
 }
 
+/** 临时 HEAD 树必须装配固定上游底座后才能检查；任一步失败立即抛出。 */
+export function runFrontendTypecheckInTree(root, run = execFileSync) {
+  run(process.execPath, ["scripts/vendor-web.mjs"], { cwd: root, stdio: "inherit" });
+  console.log("[pre-push-gates] 跑前端 tsc（check-frontend-typecheck，阈值 0）…");
+  run(process.execPath, ["scripts/check-frontend-typecheck.mjs"], { cwd: root, stdio: "inherit" });
+}
+
 /**
  * 前端类型门禁（W308 P0 落地，2026-12-02 升级判据）：把 HEAD 物化到临时 worktree 再判。
  *
@@ -407,12 +415,12 @@ function removeLink(path) {
  * 为什么物化而不是直接在工作区跑：推送出去的是提交，工作区常有别人未提交的
  * 半成品——在工作区跑会冤枉人（假红）或放过人（半成品恰好把错误盖住）。
  * 物化树 = 正要推出去的内容，与 core 镜像 / 测试镜像配对同一口径。
- * apps/web 在仓库里是生成物（新克隆里连 tsconfig 都没有），所以先跑 mirror
- * 把 overlay 物化进 apps/web，再跑 check-frontend-typecheck（与 CI 的
- * vendor+tsc 口径一致到「判的是 overlay 事实源」这一层）。
+ * apps/web 在仓库里是生成物（新克隆里连 tsconfig 都没有），所以必须先跑 vendor-web
+ * 从固定上游 ref 重建底座并覆写 overlay，再跑与 CI 同口径的 check-frontend-typecheck。
+ * 只 mirror overlay 会缺上游模块（如 ui/table），在干净 HEAD 物化树产生 TS2307 假红。
  *
- * fail-closed：typescript / mirror 脚本 / tsc 脚本缺失、worktree 建不起来、
- * mirror 失败，一律抛错拦截并说明原因——「检查没跑成」绝不伪装成通过。
+ * fail-closed：typescript / vendor 脚本 / tsc 脚本缺失、worktree 建不起来、
+ * vendor 失败，一律抛错拦截并说明原因——「检查没跑成」绝不伪装成通过。
  * 逃生口只有 git push --no-verify / NAVHUB_SKIP_PREPUSH=1（跳过全部
  * pre-push 门禁），修复提示里明示。
  */
@@ -422,7 +430,7 @@ function runFrontendTypecheckGate() {
   if (!existsSync(tscBin)) {
     throw new Error("找不到 typescript（" + tscBin + "）：请先 pnpm install；前端 tsc 闸门不做静默跳过");
   }
-  for (const script of ["scripts/generate-web-mirror.mjs", "scripts/check-frontend-typecheck.mjs"]) {
+  for (const script of ["scripts/vendor-web.mjs", "scripts/check-frontend-typecheck.mjs"]) {
     if (!existsSync(join(root, script))) {
       throw new Error("找不到 " + script + "：检查口径脚本缺失，前端 tsc 闸门不做静默跳过");
     }
@@ -459,11 +467,9 @@ function runFrontendTypecheckGate() {
       symlinkSync(src, dst, "junction");
       links.push(dst);
     }
-    console.log("[pre-push-gates] 物化树已链接 " + links.length + " 个 node_modules，跑 mirror 物化 apps/web…");
-    execFileSync(process.execPath, ["scripts/generate-web-mirror.mjs"], { cwd: tmp, stdio: "inherit" });
-    console.log("[pre-push-gates] 跑前端 tsc（check-frontend-typecheck，阈值 0）…");
-    execFileSync(process.execPath, ["scripts/check-frontend-typecheck.mjs"], { cwd: tmp, stdio: "inherit" });
-    console.log("[pre-push-gates] 前端 tsc 通过（物化+mirror+tsc 共 " + ((Date.now() - startedAt) / 1000).toFixed(1) + "s）");
+    console.log("[pre-push-gates] 物化树已链接 " + links.length + " 个 node_modules，按固定 ref vendor 重建 apps/web…");
+    runFrontendTypecheckInTree(tmp);
+    console.log("[pre-push-gates] 前端 tsc 通过（物化+vendor+tsc 共 " + ((Date.now() - startedAt) / 1000).toFixed(1) + "s）");
   } finally {
     for (const link of links) {
       try {
@@ -584,7 +590,7 @@ const FIX_HINTS = {
   "pg-suite":
     "修复：静态部分按输出补——新 e2e 套件登记进 scripts/run-pg-suite.mjs、runRollup 调用点显式传 dialect、JobRunner 复用模块实现；要跑真 PG 则设置 NAVHUB_TEST_DATABASE_URL（docker run -p 5432 -e POSTGRES_USER=navhub -e POSTGRES_PASSWORD=navhub -e POSTGRES_DB=navhub_test pgvector/pgvector:pg17）",
   "frontend-typecheck":
-    "修复：按上面 tsc 错误逐条修（本地复现：node scripts/generate-web-mirror.mjs && node scripts/check-frontend-typecheck.mjs --list）。确需绕过时用 git push --no-verify（会跳过全部 pre-push 门禁），请在提交信息或 PR 里写明原因——2026-12-02 的首页 500 正是这类错误绕过检查直推 main 的结果",
+    "修复：按上面 tsc 错误逐条修（本地复现：node scripts/vendor-web.mjs && node scripts/check-frontend-typecheck.mjs --list）。确需绕过时用 git push --no-verify（会跳过全部 pre-push 门禁），请在提交信息或 PR 里写明原因——2026-12-02 的首页 500 正是这类错误绕过检查直推 main 的结果",
 };
 
 /**

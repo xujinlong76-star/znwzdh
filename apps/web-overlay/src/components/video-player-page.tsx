@@ -11,8 +11,6 @@ import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
 import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import {
   chapterStartSec,
-  type NavigationItem,
-  type NavigationCategory,
   type NavigationSubItem,
   type VideoChapter,
   type VideoMirrorSource,
@@ -38,7 +36,7 @@ import {
 import { Button } from "@/registry/new-york/ui/button"
 import { cn } from '@/lib/utils'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
-import { formatDuration } from '@/lib/video-format'
+import { formatDuration, resolvePlaybackPlatform } from '@/lib/video-format'
 import {
   NEXT_VIDEO_PROGRESS_HIGH,
   buildNextVideoCandidates,
@@ -99,6 +97,7 @@ import { copyText } from '@/lib/clipboard'
 import { VideoPlayerSidePanel, type VideoPlayerTab } from '@/components/video-player-side-panel'
 import { VideoPlayerControlBar } from '@/components/video-player-control-bar'
 import { VideoPlaylistTree, type PlaylistIndexItem, type PlaylistIndexCategory } from '@/components/video-playlist-tree'
+import { resolvePlaybackPlatform, type PlaybackSnapshot } from './video-player-page-meta'
 
 /**
  * 按需加载面：这些组件只在对应 tab 激活或弹窗 open 后才真正渲染，
@@ -134,25 +133,6 @@ interface VideoPlayerPageProps {
     initialSubCategoryId?: string
 }
 
-/**
- * 断点续播写路径的当前视频快照（Batch 3 第 9 项 A 组）。
- * hasPlayhead 只有收到过真实播放头时才为 true（Bilibili 直连 / mp4 原生
- * <video>）；YouTube 与通用 iframe 取不到播放头，恒为 false，flush 直接
- * 跳过——只记「打开过 + 打开时间」（open 写入负责），不断点秒数。
- */
-interface PlaybackSnapshot {
-    video: NavigationSubItem
-    sec: number
-    durationSec: number
-    platform: 'bilibili' | 'youtube' | 'other'
-    hasPlayhead: boolean
-}
-
-/** 播放历史只为 bilibili/youtube/other 建模，其余平台（含 custom）统一落到 'other'。 */
-function resolvePlaybackPlatform(video: NavigationSubItem): 'bilibili' | 'youtube' | 'other' {
-    const type = video.videoConfig?.type
-    return type === 'bilibili' || type === 'youtube' ? type : 'other'
-}
 
 /**
  * 视频播放器页：播放器本体、播放列表、字幕、笔记与弹幕。

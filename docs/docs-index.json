@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-22T12:31:08.495Z",
+  "generatedAt": "2026-12-22T12:40:04.355Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 312,
+    "docsMdDisk": 314,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
@@ -1490,6 +1490,12 @@
       "status": "historical"
     },
     {
+      "path": "strategy/maintenance-20261222-2028.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/scene-completion-funnel-20261221.md",
       "tracked": false,
       "source": "disk-extra",
@@ -1803,6 +1809,12 @@
     },
     {
       "path": "strategy/strategy-round152-20261222-1828.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round154-20261222-2028.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"

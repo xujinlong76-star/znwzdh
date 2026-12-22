@@ -13,13 +13,16 @@ import {
 import {
   HOVER_PREFETCH_DELAY_MS,
   IDLE_PREFETCH_FALLBACK_MS,
+  MAX_POINTER_PREFETCH_TARGETS,
   SCENE_SWITCHED_EVENT,
   buildRecentCandidates,
   buildSceneLandingCandidate,
   getSharedRoutePrefetchSession,
+  hasRoutePrefetchBudget,
   isRoutePrefetchNetworkAllowed,
   pickIdlePrefetchCandidate,
   toInternalRouteHref,
+  takePointerPrefetchTargets,
   tryClaimRoutePrefetch,
   type PrefetchConnectionLike,
 } from '@/lib/route-prefetch'
@@ -195,8 +198,14 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
 
         // 仅当速度达到阈值且非停滞时扫描周围 <a> 标签
         if (vector.speed >= 0.15) {
-          // A0 外站预连接：达到上限时跳过本段扫描，0 开销 0 强制重排
-          if (connectedOriginsRef.current.size < MAX_PRECONNECTS) {
+          const connection = getConnection()
+          const online = navigator.onLine
+          // A0 外站预连接：网络不允许或预算用尽时，先跳过 DOM 扫描。
+          if (
+            online &&
+            connectedOriginsRef.current.size < MAX_PRECONNECTS &&
+            determinePrefetchStrategy(connection) !== 'none'
+          ) {
             // 认领 data-prefetch-target（Batch 3 第 8 项 P2）：navigation-card
             // 的三处外站卡片链接带该标记——旧推测预取组件删后留下的死标记，
             // 现由本扫描正式认领为优先预连接目标。标记链接先扫、其余 http
@@ -205,24 +214,12 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
             const markedLinks = document.querySelectorAll<HTMLAnchorElement>(
               'a[data-prefetch-target="true"]',
             )
-            const httpLinks = document.querySelectorAll<HTMLAnchorElement>('a[href^="http"]')
-            const orderedLinks: HTMLAnchorElement[] = []
-            const seenLinks = new Set<HTMLAnchorElement>()
-            for (const a of Array.from(markedLinks)) {
-              if (!seenLinks.has(a)) {
-                seenLinks.add(a)
-                orderedLinks.push(a)
-              }
-            }
-            for (const a of Array.from(httpLinks)) {
-              if (!seenLinks.has(a)) {
-                seenLinks.add(a)
-                orderedLinks.push(a)
-              }
-            }
-            // 限制只检测视口附近前 12 个链接，杜绝几百个 DOM 元素的 getBoundingClientRect 触发重排
-            const maxCheck = Math.min(orderedLinks.length, 12)
-            for (let i = 0; i < maxCheck; i++) {
+            const orderedLinks = takePointerPrefetchTargets(
+              markedLinks,
+              () => document.querySelectorAll<HTMLAnchorElement>('a[href^="http"]'),
+            )
+            // 已经是限额内的候选，避免每 60ms 复制、遍历页面上的全部外链。
+            for (let i = 0; i < orderedLinks.length; i++) {
               const a = orderedLinks[i]
               if (!a) continue
 
@@ -249,28 +246,34 @@ export function PredictivePrefetchProvider({ children }: { children: React.React
           }
 
           // A1 触发器②：轨迹指向站内卡片 → 150ms 悬停计时（不与 A0 叠加）。
-          const internalLinks = document.querySelectorAll<HTMLAnchorElement>(
-            'a[href^="/"]:not([href^="//"])',
-          )
-          const maxInternalCheck = Math.min(internalLinks.length, 12)
-          for (let i = 0; i < maxInternalCheck; i++) {
-            const a = internalLinks[i]
-            if (!a) continue
-            const rect = a.getBoundingClientRect()
-            if (rect.bottom < 0 || rect.top > window.innerHeight) continue
-            if (
-              isHeadingTowardsRect(
-                { x: currentPoint.x, y: currentPoint.y },
-                vector,
-                { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
-                220,
-                0.15,
-              )
-            ) {
-              const internal = internalHrefOf(a)
-              if (internal) {
-                armHoverPrefetch(internal)
-                break; // 单次运动周期预测单目标
+          // A1 网络与会话预算先判：避免高速指针移动时反复查全页 DOM。
+          if (
+            isRoutePrefetchNetworkAllowed(connection, online) &&
+            hasRoutePrefetchBudget(getSharedRoutePrefetchSession())
+          ) {
+            const internalLinks = document.querySelectorAll<HTMLAnchorElement>(
+              'a[href^="/"]:not([href^="//"])',
+            )
+            const maxInternalCheck = Math.min(internalLinks.length, MAX_POINTER_PREFETCH_TARGETS)
+            for (let i = 0; i < maxInternalCheck; i++) {
+              const a = internalLinks[i]
+              if (!a) continue
+              const rect = a.getBoundingClientRect()
+              if (rect.bottom < 0 || rect.top > window.innerHeight) continue
+              if (
+                isHeadingTowardsRect(
+                  { x: currentPoint.x, y: currentPoint.y },
+                  vector,
+                  { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+                  220,
+                  0.15,
+                )
+              ) {
+                const internal = internalHrefOf(a)
+                if (internal) {
+                  armHoverPrefetch(internal)
+                  break; // 单次运动周期预测单目标
+                }
               }
             }
           }

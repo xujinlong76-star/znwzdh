@@ -359,9 +359,14 @@ async function readLimitedText(res: Response, maxBytes: number): Promise<string>
 
 /** 3. 自动识别渠道并发送 Webhook 通知 */
 function detectProvider(url: string): WebhookProvider {
-  if (/qyapi\.weixin\.qq\.com/i.test(url)) return 'wecom';
-  if (/oapi\.dingtalk\.com/i.test(url)) return 'dingtalk';
-  if (/open\.feishu\.cn|open\.larksuite\.com/i.test(url)) return 'feishu';
+  // 按 hostname 精确匹配，不用子串正则：qyapi.weixin.qq.com.evil.com /
+  // evil.com/qyapi.weixin.qq.com 这类仿冒地址不得被认成官方渠道
+  // （CodeQL js/regex/missing-regexp-anchor #331/#332）。
+  let host = '';
+  try { host = new URL(url).hostname.toLowerCase(); } catch { return 'generic'; }
+  if (host === 'qyapi.weixin.qq.com') return 'wecom';
+  if (host === 'oapi.dingtalk.com') return 'dingtalk';
+  if (host === 'open.feishu.cn' || host === 'open.larksuite.com') return 'feishu';
   return 'generic';
 }
 

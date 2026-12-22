@@ -16,6 +16,9 @@ import {
 } from '@/lib/plugins/marketplace-filters'
 import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { marketplaceItemListLd } from '@/lib/plugins/marketplace-itemlist'
+import { JsonLd } from '@/components/json-ld'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
 import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
 
@@ -205,8 +208,18 @@ async function MarketplaceBody({
       }
     : null
 
+  // ItemList 只在默认可索引视图输出：筛选/星标/短链失效视图已 noindex，
+  // 给它们结构化清单等于背书不该收录的 URL（与 /hot 默认视图口径一致）。
+  // origin 只认配置口径（NAVHUB_SITE_URL，生产 www），缺失不输出、不读请求头。
+  const origin = configuredSiteOrigin()
+  const itemListLd =
+    !hasFilter && !showShortlinkInvalid && origin && list
+      ? marketplaceItemListLd(origin, list.items)
+      : null
+
   return (
     <Container as="main" id="main-content">
+      {itemListLd ? <JsonLd data={itemListLd} /> : null}
       <div className="py-6 sm:py-10 space-y-6">
         {showShortlinkInvalid && (
           <div

@@ -39,6 +39,13 @@
  *
  * 用法：node scripts/check-generated-consistency.mjs
  *       node scripts/check-generated-consistency.mjs --write-migration-manifest
+ *       node scripts/check-generated-consistency.mjs --source-only
+ *         只查不依赖三件套的源侧一致性（迁移 manifest + check 脚本登记
+ *         vs scripts/ 实物），供 PR 阶段用：方案 B2 下 PR 禁带三件套、
+ *         三件套 --check 豁免，但 manifest/登记漂移必须在 PR 阶段判红，
+ *         否则合并后 regen job 才爆（2026-12-22 #1019 合入后实测：
+ *         ci.yml 守卫哈希漂移 + 新 check 脚本未登记，regen 两轮重生成
+ *         后 consistency 仍红、回推未执行）。
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -51,6 +58,7 @@ import {
   lstatSync,
   openSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   writeFileSync,
 } from "node:fs";
@@ -378,9 +386,40 @@ function checkMigrationSourceManifest(problems) {
   console.log("[generated-consistency] ✓ migration source manifest：" + sourceFiles.length + " 个依赖文件 / " + manifest.migrationVersions.length + " 条迁移");
 }
 
+/**
+ * check 脚本登记 vs 实物（源侧，不依赖三件套）：gen-docs-index.mjs 的
+ * CHECK_SCRIPTS 清单必须与 scripts/ 下 check-*.mjs 实物逐一对应。
+ * 此前 gen-docs-index --check 对此只告警不判红，PR 阶段又豁免三件套
+ * 检查，新增 check 脚本漏登记要等合并后 regen 才以 69 vs 68 爆出。
+ */
+export function checkScriptRegistry(problems, root = ROOT) {
+  const indexSource = readFileSync(join(root, "scripts", "gen-docs-index.mjs"), "utf8");
+  const registered = [...indexSource.matchAll(/^\s*\["(check-[^"]+\.mjs)",/gm)].map((m) => m[1]);
+  const live = readdirSync(join(root, "scripts"))
+    .filter((n) => n.startsWith("check-") && n.endsWith(".mjs"))
+    .sort();
+  const regSet = new Set(registered);
+  const liveSet = new Set(live);
+  const unregistered = live.filter((n) => !regSet.has(n));
+  const missing = registered.filter((n) => !liveSet.has(n));
+  const dupes = registered.filter((n, i) => registered.indexOf(n) !== i);
+  if (unregistered.length === 0 && missing.length === 0 && dupes.length === 0) {
+    console.log("[generated-consistency] ✓ check 脚本登记 == scripts/ 实物：" + live.length);
+    return;
+  }
+  const parts = [];
+  if (unregistered.length) parts.push("未登记：" + unregistered.join(", "));
+  if (missing.length) parts.push("登记但实物缺失：" + missing.join(", "));
+  if (dupes.length) parts.push("重复登记：" + [...new Set(dupes)].join(", "));
+  const message = "check 脚本登记与实物不一致（登记 " + registered.length + " / 实物 " + live.length + "）：" + parts.join("；") + "。把缺的补进 scripts/gen-docs-index.mjs 的 CHECK_SCRIPTS（写真实用途）。";
+  console.error("[generated-consistency] ✗ " + message);
+  problems.push(message);
+}
+
 function main() {
   const problems = [];
   const notes = [];
+  const sourceOnly = process.argv.includes("--source-only");
 
   try {
     checkMigrationSourceManifest(problems);
@@ -388,6 +427,24 @@ function main() {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[generated-consistency] ✗ migration source manifest 生成失败：" + message);
     problems.push(message);
+  }
+
+  try {
+    checkScriptRegistry(problems);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[generated-consistency] ✗ check 脚本登记校验失败：" + message);
+    problems.push(message);
+  }
+
+  if (sourceOnly) {
+    if (problems.length) {
+      console.error("[generated-consistency] ❌ 源侧一致性未通过（--source-only，PR 阶段口径）：");
+      for (const p of problems) console.error(`  - ${p}`);
+      process.exit(1);
+    }
+    console.log("[generated-consistency] ✅ 源侧一致性通过（--source-only：manifest + check 脚本登记；三件套口径合并后由 regen 统一重出）。");
+    return;
   }
 
   function check(label, values) {

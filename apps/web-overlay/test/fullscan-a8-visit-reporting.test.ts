@@ -128,6 +128,7 @@ describe("A8 访问历史：全仓出站扫描（第 36 轮 F-N5 升级）", () 
     { file: "src/components/ecosystem-graph.tsx", snippet: "db_", reason: "图谱样本节点无收录 id；动态 db_ 节点剥前缀上报（handler 内判定）" },
     { file: "src/components/graph/knowledge-star-map-modal.tsx", snippet: "site_", reason: "图谱样本节点无收录 id；site_ 节点剥前缀上报（handler 内判定）" },
     { file: "src/app/brief/brief-timeline.tsx", snippet: "pick.url", reason: "简报精选外链无收录 siteId" },
+    { file: "src/app/brief/[date]/page.tsx", snippet: "pick.url", reason: "简报详情热榜外链无收录 siteId" },
     { file: "src/app/brief/page.tsx", snippet: "homeUrl", reason: "简报来源主页链接无收录 siteId" },
     { file: "src/components/home-brief-strip.tsx", snippet: "pick.url", reason: "简报精选外链无收录 siteId" },
     { file: "src/components/announcement-bar.tsx", snippet: "href={href}", reason: "公告链接（站内/外部运营链接）无收录 siteId" },

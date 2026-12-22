@@ -530,3 +530,22 @@ describe("静态/ISR 渲染上下文里的 dynamic-usage 错误（2026-12-05 E2E
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("Data Cache 读有界等待（中枢黑洞不绑架首页 TTFB）", () => {
+  it("缓存读 fetch 永不结算时按 timeoutMs 抛连接级错误并跳闸", async () => {
+    spyConsole();
+    // 中枢黑洞：连接建立但永不回包。缓存读不带 AbortSignal，
+    // 没有 race 有界等待时 read 会无限挂住。
+    const fetchImpl = vi.fn().mockImplementation(() => new Promise<Response>(() => {}));
+    const adapter = createHttpAdapter({
+      baseUrl: BASE,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      timeoutMs: 20,
+      revalidateS: 60,
+    });
+    await expect(adapter.read("site.json")).rejects.toThrowError(StorageError);
+    // 超时走连接级故障分类：冷静期内第二次读快速失败、不再发连接。
+    await expect(adapter.read("site.json")).rejects.toThrowError(StorageError);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

@@ -113,4 +113,11 @@ describe("收录型页面的 canonical", () => {
     const home = overlayFile("src/app/page.tsx");
     expect(home).toContain("canonical: '/'");
   });
+
+  it("/vm/[mode] 首页变体透传首页 canonical/og/twitter，不与首页竞争", () => {
+    const vm = overlayFile("src/app/vm/[mode]/page.tsx");
+    expect(vm).toContain("alternates: base.alternates");
+    expect(vm).toContain("openGraph: base.openGraph");
+    expect(vm).toContain("twitter: base.twitter");
+  });
 });

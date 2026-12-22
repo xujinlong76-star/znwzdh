@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
  *
  * site.json 是 vendor 落下来的上游基线，basic.title 实测为
  * 'NavSphere导航'。根 layout 经 normalizeBrandName 收敛为全站口径，
- * 但 collections/layout 曾直用 `basic?.title ?? '山羊胡'`，合集索引与
+ * 但 collections/layout 曾直用 `basic?.title ?? '58q8'`，合集索引与
  * 详情标题后缀渲染成「- NavSphere导航」，与全站分裂；basic.title 为
  * 空字符串时 template 还会退化成 '%s - '。
  *

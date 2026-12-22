@@ -147,7 +147,7 @@ export async function streamCopilotChat(
   })
 
   if (!res.ok) {
-    throw httpError(res.status, (await serverMessage(res)) || '山羊胡中枢返回 HTTP ' + res.status)
+    throw httpError(res.status, (await serverMessage(res)) || '58q8中枢返回 HTTP ' + res.status)
   }
 
   const contentType = res.headers.get('content-type') ?? ''

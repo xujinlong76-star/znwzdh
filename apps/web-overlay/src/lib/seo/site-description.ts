@@ -4,6 +4,23 @@ export const SITE_DESCRIPTION_MIN = 20
 export const SITE_DESCRIPTION_MAX = 160
 
 /**
+ * 通用 meta description 收口（2026-12-22 每小时维护）：原始字段直用型页面
+ * （视频详情 seoDescription/item.description、公开页 page.description、
+ * 相似页合成文案）此前无 160 上限，超长会被搜索引擎截断成半句；纯空白
+ * 字段是 truthy，还会产出空 description 顶掉分享卡兜底。与
+ * siteMetaDescription/categoryMetaDescription 同口径：trim 后非空才用，
+ * 空/纯空白退回调用方给的真实字段合成兜底，统一截 SITE_DESCRIPTION_MAX。
+ */
+export function clampMetaDescription(
+  raw: string | null | undefined,
+  fallback = '',
+): string {
+  const text = (raw ?? '').trim()
+  const chosen = text || fallback.trim()
+  return chosen.slice(0, SITE_DESCRIPTION_MAX)
+}
+
+/**
  * 站点详情 meta description：原始描述够长就直接用；短于 20 字时**保留原句
  * 开头**、只补分类/标签等真实字段扩展到可读长度（与 categoryMetaDescription
  * 同一范式）。旧版整句丢弃换模板，导致 201/298 站（67.4%）的搜索摘要与分享
@@ -179,7 +196,18 @@ export function homeMetaDescription(input: {
   rootCount: number
 }): string {
   const { brand, rawDescription, totalCollected, curatedNavigable, rootCount } = input
-  if (totalCollected <= 0 || curatedNavigable <= 0) return rawDescription
+  const raw = (rawDescription ?? '').trim()
+  if (totalCollected <= 0 || curatedNavigable <= 0) {
+    // 退回原文案同样守 160 上限（与 site/category 同口径）；原文案为空时
+    // 用品牌通用文案兜底，首页 description 绝不留空（空 description 会让
+    // 搜索引擎自行摘句、分享卡无摘要）。通用文案不含数字，不编造计数。
+    if (raw) return raw.slice(0, SITE_DESCRIPTION_MAX)
+    const name = (brand ?? '').trim() || '本站'
+    return `${name}网址导航：按大类与场景包整理 AI 工具、热门短剧、效率办公、学习考试与设计创作网站，输入一句需求即可找到顺手的网站。`.slice(
+      0,
+      SITE_DESCRIPTION_MAX,
+    )
+  }
   const roots = rootCount > 0 ? `按 ${rootCount} 个大类` : '按使用场景'
   // A-10：精选是目录口径（含在途收录），可能大于在架收录数；此时拼「精选 N」
   // 会读成子集大于全集的字面矛盾。只有精选 < 收录时才拼「其中精选」，
@@ -193,7 +221,7 @@ export function homeMetaDescription(input: {
   return (
     `${brand}收录 ${totalCollected} 个网站（当前在架）${curatedPart}，${roots}与场景包整理；` +
     `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作，输入一句需求即可找到顺手的网站。`
-  )
+  ).slice(0, SITE_DESCRIPTION_MAX)
 }
 
 /**

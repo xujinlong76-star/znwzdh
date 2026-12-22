@@ -69,7 +69,7 @@ afterAll(async () => {
 function v1Pack(sites: any[], categories: any[] = []): any {
   return {
     version: "1.0",
-    generator: "山羊胡 2026 Sovereign Backup Engine",
+    generator: "58q8 2026 Sovereign Backup Engine",
     exportedAt: Date.now(),
     categories,
     sites,
@@ -95,7 +95,7 @@ function sealV2(payload: { categories: any[]; sites: any[] }): any {
   };
   return {
     schemaVersion: 2,
-    generator: "山羊胡 2026 Sovereign Backup Engine",
+    generator: "58q8 2026 Sovereign Backup Engine",
     exportedAt: Date.now(),
     counts: { categories: payload.categories.length, sites: payload.sites.length },
     payloadSha256: createHash("sha256").update(canonical(payload)).digest("hex"),

@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { pageShareMetadata } from "@/lib/seo/metadata"
 import Link from "next/link"
 import { ArrowLeft, CloudOff, WifiOff } from "lucide-react"
 import { OfflineContent } from "@/components/offline-content"
@@ -9,10 +10,19 @@ import { OfflineContent } from "@/components/offline-content"
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
-export const metadata: Metadata = {
-  title: "离线阅读",
-  description: "断网时也能打开最近访问的站点",
-  robots: { index: false, follow: true },
+export async function generateMetadata(): Promise<Metadata> {
+  const title = "离线阅读"
+  const description = "断网时也能打开最近访问的站点"
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    // 分享卡（#844）：此前无 openGraph/twitter，根 layout OG 无 url，
+    // 分享卡缺 og:url。经工厂补齐同源 title/description + 自指 og:url；
+    // robots noindex 不动、不写 canonical（noindex 页 canonical 是冲突
+    // 信号，照 #909 /videos/player 口径）。
+    ...(await pageShareMetadata({ url: "/offline", title, description })),
+  }
 }
 
 // 离线阅读页：展示本机快照里保存的站点，断网时仍可查看。
@@ -47,7 +57,7 @@ export default function OfflinePage() {
             <span>离线阅读</span>
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
-            最近在山羊胡打开过的站点会保存在本机。断网时这里仍可查看。
+            最近在58q8打开过的站点会保存在本机。断网时这里仍可查看。
           </p>
           <div className="mt-4 pt-3.5 border-t border-border/50 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-sky-500/25 bg-sky-500/5 text-xs text-sky-700 dark:text-sky-400">

@@ -100,19 +100,31 @@ jobs:
       - name: 判定是否纯文档变更
         id: detect
         env:
+          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
             echo "非 PR 事件：全量 CI"
             exit 0
           fi
           # PR merge ref 的两个父提交均已由 checkout fetch-depth: 0 拉取；
           # 用本地 git diff 读取文件清单，不额外申请 pull-requests: read 权限。
-          files=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          # --no-renames：跨类型重命名（如代码改名为 .md）两侧路径都参与
+          # 分类，避免只看到新名被误判纯文档；diff 出错立即失败且不输出
+          # docs_only，绝不把「读不到变更面」当成纯文档或全量放行。
+          if ! files=$(git diff --no-ext-diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" --); then
+            echo "::error::git diff 读取 PR 变更文件失败，拒绝判定 docs_only"
+            exit 1
+          fi
           echo "变更文件："
           echo "$files"
+          if [ -z "$files" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "docs_only=false（空变更面按全量 CI）"
+            exit 0
+          fi
           docs_only=true
           while IFS= read -r f; do
             [ -z "$f" ] && continue
@@ -1550,49 +1562,90 @@ jobs:
   ci-passed:
     timeout-minutes: 10
     name: CI 整体通过 (All Checks Passed)
-    runs-on: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && fromJSON('["self-hosted", "Linux", "X64", "znwzdh-ci-linux"]') || 'ubuntu-26.04' }}
+    # 汇总只读上游结果、不 checkout 不执行 PR 代码，固定 GitHub 托管
+    # runner，避免与重任务争用自托管 runner 排队（push/main 同样托管）。
+    runs-on: ubuntu-26.04
+    permissions: {}
     needs: [changes, test-sqlite, test-postgres, test-web, check-web-overlay, check-isr-live, test-e2e, test-responsive-pr, docker-smoke, audit, coverage, mcp-http-smoke, verify-gates]
     if: always()
     steps:
       - name: 评估检查结果
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          RESULT_CHANGES: ${{ needs.changes.result }}
+          RESULT_TEST_SQLITE: ${{ needs.test-sqlite.result }}
+          RESULT_TEST_POSTGRES: ${{ needs.test-postgres.result }}
+          RESULT_TEST_WEB: ${{ needs.test-web.result }}
+          RESULT_CHECK_WEB_OVERLAY: ${{ needs.check-web-overlay.result }}
+          RESULT_CHECK_ISR_LIVE: ${{ needs.check-isr-live.result }}
+          RESULT_TEST_E2E: ${{ needs.test-e2e.result }}
+          RESULT_TEST_RESPONSIVE_PR: ${{ needs.test-responsive-pr.result }}
+          RESULT_DOCKER_SMOKE: ${{ needs.docker-smoke.result }}
+          RESULT_AUDIT: ${{ needs.audit.result }}
+          RESULT_COVERAGE: ${{ needs.coverage.result }}
+          RESULT_MCP_HTTP_SMOKE: ${{ needs.mcp-http-smoke.result }}
+          RESULT_VERIFY_GATES: ${{ needs.verify-gates.result }}
         run: |
-          # docs-only PR：重作业 skipped 是路径过滤的预期结果，只认
-          # changes + verify-gates 成功；非 docs-only 仍要求全 success。
-          if [ "${{ needs.changes.outputs.docs_only }}" = "true" ]; then
-            if [ "${{ needs.changes.result }}" != "success" ] || \
-               [ "${{ needs.verify-gates.result }}" != "success" ]; then
-              echo "docs-only CI 未通过：changes=${{ needs.changes.result }} verify-gates=${{ needs.verify-gates.result }}"
+          # 严格判定：只有确证的成功组合才 exit 0。失败、取消、缺失、
+          # 异常或未经允许的跳过一律 exit 1；「未发现失败」不等于全成功。
+          require() {
+            if [ "$3" != "$2" ]; then
+              echo "::error::CI 汇总拒绝：$1 期望 $2，实际 ${3:-<缺失>}"
               exit 1
             fi
-            echo "🎉 docs-only PR：路径过滤跳过重作业，门禁接线通过！"
-            exit 0
-          fi
-          if [ "${{ needs.changes.result }}" != "success" ] || \
-             [ "${{ needs.test-sqlite.result }}" != "success" ] || \
-             [ "${{ needs.test-postgres.result }}" != "success" ] || \
-             [ "${{ needs.test-web.result }}" != "success" ] || \
-             [ "${{ needs.check-web-overlay.result }}" != "success" ] || \
-             [ "${{ needs.check-isr-live.result }}" != "success" ] || \
-             [ "${{ needs.test-e2e.result }}" != "success" ] || \
-             [ "${{ needs.test-responsive-pr.result }}" != "success" ] || \
-             [ "${{ needs.docker-smoke.result }}" != "success" ] || \
-             [ "${{ needs.audit.result }}" != "success" ] || \
-             [ "${{ needs.coverage.result }}" != "success" ] || \
-             [ "${{ needs.mcp-http-smoke.result }}" != "success" ] || \
-             [ "${{ needs.verify-gates.result }}" != "success" ]; then
-            echo "CI 检查未全部通过！"
-            echo "SQLite:   ${{ needs.test-sqlite.result }}"
-            echo "PG:       ${{ needs.test-postgres.result }}"
-            echo "Web:      ${{ needs.test-web.result }}"
-            echo "Overlay:  ${{ needs.check-web-overlay.result }}"
-            echo "ISR live: ${{ needs.check-isr-live.result }}"
-            echo "E2E:      ${{ needs.test-e2e.result }}"
-            echo "Responsive(PR): ${{ needs.test-responsive-pr.result }}"
-            echo "Docker:   ${{ needs.docker-smoke.result }}"
-            echo "Audit:    ${{ needs.audit.result }}"
-            echo "Coverage: ${{ needs.coverage.result }}"
-            echo "MCP HTTP: ${{ needs.mcp-http-smoke.result }}"
-            echo "Verify gates: ${{ needs.verify-gates.result }}"
-            exit 1
-          fi
-          echo "🎉 所有 CI 检查均已顺利通过！"
+          }
+          require_all_success() {
+            require changes success "${RESULT_CHANGES-}"
+            require test-sqlite success "${RESULT_TEST_SQLITE-}"
+            require test-postgres success "${RESULT_TEST_POSTGRES-}"
+            require test-web success "${RESULT_TEST_WEB-}"
+            require check-web-overlay success "${RESULT_CHECK_WEB_OVERLAY-}"
+            require check-isr-live success "${RESULT_CHECK_ISR_LIVE-}"
+            require test-e2e success "${RESULT_TEST_E2E-}"
+            require test-responsive-pr success "${RESULT_TEST_RESPONSIVE_PR-}"
+            require docker-smoke success "${RESULT_DOCKER_SMOKE-}"
+            require audit success "${RESULT_AUDIT-}"
+            require coverage success "${RESULT_COVERAGE-}"
+            require mcp-http-smoke success "${RESULT_MCP_HTTP_SMOKE-}"
+            require verify-gates success "${RESULT_VERIFY_GATES-}"
+          }
+          case "${EVENT_NAME-}" in
+            push|workflow_dispatch)
+              require docs_only false "${DOCS_ONLY-}"
+              require_all_success
+              ;;
+            pull_request)
+              case "${DOCS_ONLY-}" in
+                false)
+                  require_all_success
+                  ;;
+                true)
+                  # 纯文档 PR：changes 与 verify-gates 必须 success，
+                  # 其余 11 项必须确为 skipped，任一偏离即拒绝。
+                  require changes success "${RESULT_CHANGES-}"
+                  require verify-gates success "${RESULT_VERIFY_GATES-}"
+                  require test-sqlite skipped "${RESULT_TEST_SQLITE-}"
+                  require test-postgres skipped "${RESULT_TEST_POSTGRES-}"
+                  require test-web skipped "${RESULT_TEST_WEB-}"
+                  require check-web-overlay skipped "${RESULT_CHECK_WEB_OVERLAY-}"
+                  require check-isr-live skipped "${RESULT_CHECK_ISR_LIVE-}"
+                  require test-e2e skipped "${RESULT_TEST_E2E-}"
+                  require test-responsive-pr skipped "${RESULT_TEST_RESPONSIVE_PR-}"
+                  require docker-smoke skipped "${RESULT_DOCKER_SMOKE-}"
+                  require audit skipped "${RESULT_AUDIT-}"
+                  require coverage skipped "${RESULT_COVERAGE-}"
+                  require mcp-http-smoke skipped "${RESULT_MCP_HTTP_SMOKE-}"
+                  ;;
+                *)
+                  echo "::error::CI 汇总拒绝：docs_only 分类未知：${DOCS_ONLY:-<缺失>}"
+                  exit 1
+                  ;;
+              esac
+              ;;
+            *)
+              echo "::error::CI 汇总拒绝：事件未知：${EVENT_NAME:-<缺失>}"
+              exit 1
+              ;;
+          esac
+          echo "🎉 CI 汇总通过（event=${EVENT_NAME} docs_only=${DOCS_ONLY}）"

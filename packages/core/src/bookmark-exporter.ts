@@ -16,7 +16,7 @@ export interface NavHubColdBackup {
    * 校验端对 1.1 包做 stats 计数一致性校验（截断包拒绝）。
    */
   version: "1.0" | "1.1";
-  generator: "山羊胡 2026 Sovereign Backup Engine";
+  generator: "58q8 2026 Sovereign Backup Engine";
   exportedAt: number;
   categories: Array<{
     id: string;
@@ -331,7 +331,7 @@ export function exportNavHubBackup(categories: Category[], sites: Site[], domain
   const payload = buildColdBackupPayload(categories, sites, domains);
   const backup: NavHubColdBackup = {
     version: "1.1",
-    generator: "山羊胡 2026 Sovereign Backup Engine",
+    generator: "58q8 2026 Sovereign Backup Engine",
     exportedAt: Date.now(),
     categories: payload.categories,
     sites: payload.sites,

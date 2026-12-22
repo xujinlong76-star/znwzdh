@@ -172,7 +172,7 @@ describe("CI 合并门禁", () => {
     const source = readFileSync(CI_FILE, "utf8");
     const job = source.slice(source.indexOf("  changes:"), source.indexOf("  test-sqlite:"));
     expect(job).toContain("fetch-depth: 0");
-    expect(job).toContain('git diff --name-only "$BASE_SHA" "$HEAD_SHA"');
+    expect(job).toContain('git diff --no-ext-diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" --');
     expect(job).not.toContain("gh api");
     expect(job).not.toContain("GH_TOKEN");
   });

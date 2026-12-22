@@ -96,7 +96,9 @@ describe('展示数字 == 实算（双口径显式化）', () => {
     // SQL 判据原文必须在注释里可追（防只写漂亮话却没有真实口径）
     expect(desc).toMatch(/deleted_at IS NULL/)
     expect(desc).toMatch(/status='active'|status = 'active'/)
-    expect(desc, '任一口径 <=0 必须退回原文案，绝不编数字').toMatch(/totalCollected <= 0 \|\| curatedNavigable <= 0\) return rawDescription/)
+    // <=0 退回原文案（守 160 上限）；原文案为空时品牌通用兜底且不含数字
+    expect(desc, '任一口径 <=0 必须退回原文案，绝不编数字').toMatch(/totalCollected <= 0 \|\| curatedNavigable <= 0/)
+    expect(desc, '<=0 分支必须退回截断后的原文案').toMatch(/if \(raw\) return raw\.slice\(0, SITE_DESCRIPTION_MAX\)/)
     // (c) 反向禁硬编码：合成模板的数字位置只能是插值，不得出现字面量数字
     expect(desc).toMatch(/收录 \$\{totalCollected\} 个网站/)
     expect(desc).toMatch(/精选 \$\{curatedNavigable\} 个常用入口/)

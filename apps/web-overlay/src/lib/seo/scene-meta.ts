@@ -1,4 +1,5 @@
 import { SITE_DESCRIPTION_MAX } from './site-description'
+import { clampMetaTitle } from './meta-title'
 
 /**
  * 场景落地页的 title/description 合成（SEO_PLAN §二「场景包」行）。
@@ -23,8 +24,8 @@ export function sceneStepHead(label: string): string {
 export function sceneMetaTitle(title: string): string {
   const t = (title ?? '').trim()
   if (!t) return '场景包全流程'
-  if (/(大全|导航|流程)$/.test(t)) return t
-  return `${t}的网站与全流程`
+  if (/(大全|导航|流程)$/.test(t)) return clampMetaTitle(t)
+  return clampMetaTitle(`${t}的网站与全流程`)
 }
 
 interface SceneMetaInput {

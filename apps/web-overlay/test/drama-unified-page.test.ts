@@ -205,7 +205,7 @@ describe("/drama 页（统一 JSON）：P1-5/P1-6/文案收敛/P2-4", () => {
   it("口径说明全页只剩徽章一处：旧分散文案删除，徽章悬停文案只出现一次", () => {
     watchlistState.entries = [];
     const html = render();
-    expect(html).toContain("数据口径 · 快照 2026-11-30");
+    expect(html).toMatch(/数据口径 · (今日快照（2026-11-30）|昨日快照（2026-11-30）|快照为 \d+ 天前（2026-11-30）|快照 2026-11-30)/);
     // 徽章 title 里的完整口径：每句只出现一次（不在各区重复）。
     expect(html.match(/数字缺失留空/g)?.length).toBe(1);
     expect(html.match(/档期为平台预计/g)?.length).toBe(1);

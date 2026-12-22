@@ -35,13 +35,13 @@ describe('isWriteMethod', () => {
 describe('trustedOriginsFromEnv', () => {
   it('默认只含本站 NAVHUB_SITE_URL，非法条目丢弃', () => {
     const origins = trustedOriginsFromEnv({
-      NAVHUB_SITE_URL: 'https://www.shanyanghu.com/',
+      NAVHUB_SITE_URL: 'https://www.58q8.com/',
       NAVHUB_TRUSTED_ORIGINS: 'https://a.example.com, not-a-url, https://b.example.com:8443',
     })
     expect(origins).toEqual([
       'https://a.example.com',
       'https://b.example.com:8443',
-      'https://www.shanyanghu.com',
+      'https://www.58q8.com',
     ])
   })
 

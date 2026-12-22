@@ -24,7 +24,8 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
-import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins'
+import { fetchMarketplaceCards } from '@/lib/navhub-api/plugins'
+import type { MarketplaceCard } from '@/lib/plugins/marketplace-card'
 import { getIdentity } from '@/lib/identity'
 import { useLatestAbortController } from '@/lib/use-abort-signal'
 import { PluginCard } from '@/components/plugins/plugin-card'
@@ -32,8 +33,8 @@ import { MarketplaceLoadError } from '@/components/marketplace-load-error'
 import { applyMarketplaceListLoad, mergeSilentSync, shouldSilentSyncFirstLoad, type MarketplaceFilterSet, type MarketplaceListSnapshot } from '@/lib/plugins/marketplace-load-state'
 import dynamic from 'next/dynamic'
 
-const PluginInstallModal = dynamic(
-  () => import('@/components/plugins/plugin-install-modal').then((m) => m.PluginInstallModal),
+const MarketplaceInstallDialog = dynamic(
+  () => import('@/components/plugins/marketplace-install-dialog').then((m) => m.MarketplaceInstallDialog),
   { ssr: false }
 )
 const PluginTapsModal = dynamic(
@@ -55,6 +56,8 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   buildMarketplaceQuery,
   countSortDegenerateKind,
+  marketplaceSortLabel,
+  marketplaceKindLabel,
   parseMarketplaceFilters,
   type CountSortDegenerateKind,
   type MarketplaceSort,
@@ -139,14 +142,6 @@ export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceS
   return 'all'
 }
 
-const KIND_LABELS: Record<string, string> = {
-  'site-pack': '网站包',
-  'workspace-preset': '工作台预设',
-  theme: '主题',
-  'search-pack': '搜索引擎包',
-  bundle: '组合包',
-}
-
 // 热门标签：种子目录真实存在的标签（R2A-2）。旧 7 枚是写死文案，在种子里
 // 根本不存在，点开全部返回 0；现每枚都命中真实插件，点击走 q='#tag' 的真实标签查询（R2A-1）。
 // 标签云与 0 结果空态共用同一份，避免两处各写一套 drift。
@@ -154,17 +149,19 @@ const HOT_TAGS = ['主题', '组合包', '深色', '工作台', '搜索', 'AI', 
 
 interface PluginMarketBoardProps {
   /** 服务端取的默认视图主列表；null = 服务端没取到，挂载后由既有 effect 客户端取数 */
-  initialItems: HubPluginItem[] | null
+  initialItems: MarketplaceCard[] | null
   initialTotal: number
   /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框，禁用 JS
    * 也能看到当前筛选；同时是非受控输入的 defaultValue，避免水合前后不一致 */
   initialQ?: string
+  /** 服务端地址栏初始类型/排序/星标，SSR 首帧选中态与 URL 一致（深测 1217） */
+  initialKind?: string; initialSort?: MarketplaceSort; initialStarred?: boolean
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
-  initialFeatured: HubPluginItem[] | null
+  initialFeatured: MarketplaceCard[] | null
   initialRankings: {
-    popular: HubPluginItem[]
-    rating: HubPluginItem[]
-    fresh: HubPluginItem[]
+    popular: MarketplaceCard[]
+    rating: MarketplaceCard[]
+    fresh: MarketplaceCard[]
   } | null
 }
 
@@ -184,12 +181,15 @@ export function PluginMarketBoard({
   initialFeatured,
   initialRankings,
   initialQ = '',
+  initialKind = '',
+  initialSort = DEFAULT_MARKETPLACE_SORT,
+  initialStarred = false,
 }: PluginMarketBoardProps) {
   const router = useRouter()
   const identity = useMemo(() => getIdentity(), [])
   // 列表三态（loading / error / empty）共用一份快照：取数失败时不写空兜底
   // （见 applyMarketplaceListLoad），首屏失败改立 loadFailed，由失败态接管列表区。
-  const [list, setList] = useState<MarketplaceListSnapshot<HubPluginItem>>({
+  const [list, setList] = useState<MarketplaceListSnapshot<MarketplaceCard>>({
     items: initialItems ?? [],
     total: initialTotal,
     loadFailed: false,
@@ -201,11 +201,11 @@ export function PluginMarketBoard({
   // （2026-12-12 实测 77 个一页全出无分页）。筛选变化时在 load 入口重置。
   const [visibleCount, setVisibleCount] = useState(24)
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
-  const [kind, setKind] = useState('')
-  const [sort, setSort] = useState<MarketplaceSort>(DEFAULT_MARKETPLACE_SORT)
+  const [kind, setKind] = useState(initialKind)
+  const [sort, setSort] = useState<MarketplaceSort>(initialSort)
   // 星标筛选（F-2）：只看调用方已星标的插件，走 /api/plugins?starred=true，
   // 与地址栏 ?starred=1 双向同步；无身份时服务端返回空页，不退回全量。
-  const [starredOnly, setStarredOnly] = useState(false)
+  const [starredOnly, setStarredOnly] = useState(initialStarred)
   const [qInput, setQInput] = useState(initialQ)
   // 搜索框是非受控输入（defaultValue + ref）：受控输入在水合时会把水合前
   // 用户已敲进框里的文字按 state（''）抹掉，回车也因处理器尚未挂载而丢失，
@@ -243,9 +243,9 @@ export function PluginMarketBoard({
   // 快照本身已含服务端新值，不覆盖、不挡跨端改动。
   // 每条补丁附带 patchSeq 按 slug 记世代；合并只写回 starred/starCount/
   // installed/installedVersion/installCount 五个补丁字段，其余字段留快照新值。
-  const patchedItemsRef = useRef(new Map<string, { item: HubPluginItem; seq: number }>())
+  const patchedItemsRef = useRef(new Map<string, { item: MarketplaceCard; seq: number }>())
   const patchSeqRef = useRef(0)
-  const overlayPatched = useCallback((items: HubPluginItem[], patchSeqAtIssue: number): HubPluginItem[] => {
+  const overlayPatched = useCallback((items: MarketplaceCard[], patchSeqAtIssue: number): MarketplaceCard[] => {
     if (patchSeqAtIssue === patchSeqRef.current) return items
     const patched = patchedItemsRef.current
     if (patched.size === 0) return items
@@ -259,28 +259,23 @@ export function PluginMarketBoard({
     })
     return changed ? next : items
   }, [])
-  const [installTarget, setInstallTarget] = useState<HubPluginItem | null>(null)
-  const [installMode, setInstallMode] = useState<'install' | 'uninstall' | 'upgrade'>('install')
-
+  const [installSelection, setInstallSelection] = useState<{ card: MarketplaceCard; mode: 'install' | 'uninstall' | 'upgrade' } | null>(null)
   const handleOpenInstallModal = useCallback(
-    (plugin: HubPluginItem, mode: 'install' | 'uninstall' | 'upgrade' = 'install') => {
-      setInstallTarget(plugin)
-      setInstallMode(mode)
-    },
+    (card: MarketplaceCard, mode: 'install' | 'uninstall' | 'upgrade' = 'install') => setInstallSelection({ card, mode }),
     [],
   )
   const [tapsModalOpen, setTapsModalOpen] = useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
-  const [featured, setFeatured] = useState<HubPluginItem[]>(initialFeatured ?? [])
+  const [featured, setFeatured] = useState<MarketplaceCard[]>(initialFeatured ?? [])
   const [rankings, setRankings] = useState<{
-    popular: HubPluginItem[]
-    rating: HubPluginItem[]
-    fresh: HubPluginItem[]
+    popular: MarketplaceCard[]
+    rating: MarketplaceCard[]
+    fresh: MarketplaceCard[]
   }>(initialRankings ?? { popular: [], rating: [], fresh: [] })
 
   // 0 结果空态的相关插件（K18）：有筛选且 0 命中时取 3 个热门插件作下一步；
   // 取数失败静默为空，不挡主空态。
-  const [related, setRelated] = useState<HubPluginItem[]>([])
+  const [related, setRelated] = useState<MarketplaceCard[]>([])
 
   // 首帧筛选快照（地址栏解析值）：首载静默同步只在筛选未变时成立，
   // 用户抢在首载 effect 前改了筛选就必须走替换加载（见
@@ -365,7 +360,7 @@ export function PluginMarketBoard({
         failed = true
         if (!silent) setNotice(describeDegrade(error, '插件市场'))
       }
-      const res = await fetchPlugins(
+      const res = await fetchMarketplaceCards(
         {
           kind: kind || undefined,
           q: q || undefined,
@@ -446,7 +441,7 @@ export function PluginMarketBoard({
     setSearchInput('')
   }, [setSearchInput])
 
-  const patchItem = useCallback((updated: HubPluginItem) => {
+  const patchItem = useCallback((updated: MarketplaceCard) => {
     // 记下补丁并递增世代：在途 load() 的旧快照落地时凭此识别、不得覆盖。
     patchSeqRef.current += 1
     patchedItemsRef.current.set(updated.slug, { item: updated, seq: patchSeqRef.current })
@@ -459,6 +454,8 @@ export function PluginMarketBoard({
   }, [])
 
   const hasFilter = Boolean(q || kind || starredOnly)
+  // 空态含非默认排序（深测 1217）；hasFilter 不扩，它还管榜单显隐与退化注明
+  const hasFilterOrSort = hasFilter || sort !== DEFAULT_MARKETPLACE_SORT
 
   // 计数型排序退化判定：只说当前列表里该排序自己的键——:3001 实测安装 2 次、星标 2 次、
   // 只有评价为 0，旧文案「安装量、星标与评价均为 0」在筛选视图里是假话；
@@ -488,10 +485,10 @@ export function PluginMarketBoard({
     const ctrl = new AbortController()
     const patchSeqAtIssue = patchSeqRef.current
     void Promise.all([
-      fetchPlugins({ featured: true, sort: 'featured', limit: 6 }, undefined, ctrl.signal),
-      fetchPlugins({ sort: 'popular', limit: 5 }, undefined, ctrl.signal),
-      fetchPlugins({ sort: 'rating', limit: 5 }, undefined, ctrl.signal),
-      fetchPlugins({ sort: 'new', limit: 5 }, undefined, ctrl.signal),
+      fetchMarketplaceCards({ featured: true, sort: 'featured', limit: 6 }, undefined, ctrl.signal),
+      fetchMarketplaceCards({ sort: 'popular', limit: 5 }, undefined, ctrl.signal),
+      fetchMarketplaceCards({ sort: 'rating', limit: 5 }, undefined, ctrl.signal),
+      fetchMarketplaceCards({ sort: 'new', limit: 5 }, undefined, ctrl.signal),
     ]).then(([f, popular, rating, fresh]) => {
       if (ctrl.signal.aborted) return
       // 精选卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
@@ -512,7 +509,7 @@ export function PluginMarketBoard({
     }
     const ctrl = new AbortController()
     const patchSeqAtIssue = patchSeqRef.current
-    void fetchPlugins({ sort: 'popular', limit: 3 }, undefined, ctrl.signal)
+    void fetchMarketplaceCards({ sort: 'popular', limit: 3 }, undefined, ctrl.signal)
       .then((res) => {
         // 相关卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
         if (!ctrl.signal.aborted) setRelated(overlayPatched(res.items.slice(0, 3), patchSeqAtIssue))
@@ -539,19 +536,19 @@ export function PluginMarketBoard({
       key: 'popular' as const,
       title: '安装榜',
       icon: TrendingUp,
-      metric: (p: HubPluginItem) => rankingMetric('popular', p),
+      metric: (p: MarketplaceCard) => rankingMetric('popular', p),
     },
     {
       key: 'rating' as const,
       title: '口碑榜',
       icon: Star,
-      metric: (p: HubPluginItem) => rankingMetric('rating', p),
+      metric: (p: MarketplaceCard) => rankingMetric('rating', p),
     },
     {
       key: 'fresh' as const,
       title: '新作榜',
       icon: Sparkles,
-      metric: (p: HubPluginItem) => rankingMetric('fresh', p),
+      metric: (p: MarketplaceCard) => rankingMetric('fresh', p),
     },
   ]
 
@@ -694,7 +691,7 @@ export function PluginMarketBoard({
                       : 'bg-background/70 hover:bg-background text-muted-foreground hover:text-foreground border border-border/60 hover:border-border hover:-translate-y-px'
                   }`}
                 >
-                  {topic.title}
+                  {topic.id === 'trending' && sort === 'trending' && sortDegenerateKind === 'trending' ? '🕒 最新发布（暂无飙升数据）' : topic.title}
                 </button>
               )
             })}
@@ -724,12 +721,12 @@ export function PluginMarketBoard({
             value={sort}
             onChange={(e) => setSort(e.target.value as MarketplaceSort)}
           >
-            <option value="trending">🔥 7天飙升榜</option>
-            <option value="new">最新发布</option>
-            <option value="popular">安装最多</option>
-            <option value="stars">星标最多</option>
-            <option value="rating">评分最高</option>
-            <option value="updated">最近更新</option>
+            <option value="trending">{marketplaceSortLabel('trending', sort === 'trending' ? sortDegenerateKind : null)}</option>
+            <option value="new">{marketplaceSortLabel('new', sort === 'new' ? sortDegenerateKind : null)}</option>
+            <option value="popular">{marketplaceSortLabel('popular', sort === 'popular' ? sortDegenerateKind : null)}</option>
+            <option value="stars">{marketplaceSortLabel('stars', sort === 'stars' ? sortDegenerateKind : null)}</option>
+            <option value="rating">{marketplaceSortLabel('rating', sort === 'rating' ? sortDegenerateKind : null)}</option>
+            <option value="updated">{marketplaceSortLabel('updated', sort === 'updated' ? sortDegenerateKind : null)}</option>
           </select>
           <button
             type="button"
@@ -883,9 +880,9 @@ export function PluginMarketBoard({
                 type="button"
                 onClick={() => setKind('')}
                 className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-background/70 px-2.5 py-1 text-muted-foreground hover:text-foreground hover:bg-background transition-colors"
-                aria-label={`移除类型筛选 ${(Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined) ?? kind}`}
+                aria-label={`移除类型筛选 ${marketplaceKindLabel(kind)}`}
               >
-                类型：{(Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : undefined) ?? kind}
+                类型：{marketplaceKindLabel(kind)}
                 <X className="w-3 h-3" />
               </button>
             )}
@@ -996,7 +993,7 @@ export function PluginMarketBoard({
               <p className="text-sm text-muted-foreground">
                 {starredOnly && list.items.length === 0
                   ? '你还没有星标任何插件'
-                  : hasFilter
+                  : hasFilterOrSort
                     ? '没有匹配的插件，换个筛选条件试试'
                     : '市场还空着——发布第一个插件，分享你的网址收藏或工作台布局'}
               </p>
@@ -1038,7 +1035,7 @@ export function PluginMarketBoard({
                 </>
               )}
               <div className="flex items-center justify-center gap-2">
-                {hasFilter && !starredOnly && (
+                {hasFilterOrSort && !starredOnly && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -1123,25 +1120,20 @@ export function PluginMarketBoard({
         )}
 
         {/* 安装确认弹窗：卡片快捷安装统一走这里（预演范围 + 客户端消费 payload） */}
-        <PluginInstallModal
-          plugin={installTarget}
-          mode={installMode}
-          identity={identity}
-          open={Boolean(installTarget)}
-          onOpenChange={(next) => {
-            if (!next) {
-              setInstallTarget(null)
-              setInstallMode('install')
-            }
-          }}
-          onSuccess={reload}
-          onApplyPreset={(preset, mode) => {
-            // 列表页不挂载工作台状态机：暂存并由 /custom 画布消费（携带用户选择的模式）
-            if (installTarget) {
-              stageWorkspacePreset(installTarget.slug, installTarget.name, preset, mode)
-            }
-          }}
-        />
+        {installSelection && (
+          <MarketplaceInstallDialog
+            key={`${installSelection.card.slug}:${installSelection.mode}:${identity ?? ''}`}
+            card={installSelection.card}
+            mode={installSelection.mode}
+            identity={identity}
+            onOpenChange={(next) => { if (!next) setInstallSelection(null) }}
+            onSuccess={reload}
+            onApplyPreset={(preset, mode) => {
+              // 列表页不挂载工作台状态机：暂存并由 /custom 画布消费（携带用户选择的模式）
+              stageWorkspacePreset(installSelection.card.slug, installSelection.card.name, preset, mode)
+            }}
+          />
+        )}
 
         {/* 远程插件市场 Taps 订阅中心 */}
         <PluginTapsModal

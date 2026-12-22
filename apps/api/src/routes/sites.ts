@@ -23,7 +23,7 @@ import { enrichLlmOf, llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm, createEnrichLlmCall, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
-import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCursorPaginationDeprecated, requestIdentityOf, identityTrusted } from "./shared.ts";
+import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCursorPaginationDeprecated, parseIntParam, requestIdentityOf, identityTrusted } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
@@ -170,7 +170,8 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   app.get("/api/sites/:id/health-history", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const q = (req.query ?? {}) as Record<string, unknown>;
-    const limit = Math.min(Math.max(Number(q.limit) || 30, 1), 90);
+    // 小数/Infinity 不得直达 SQL LIMIT（datatype mismatch 500，#844）：走 parseIntParam 统一口径。
+    const limit = parseIntParam(q.limit, 30, 1, 90);
     const site = await findVisibleSite(req, id);
     if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
     const recent = await ctx.repo.recentHealthChecks(site.id, limit);

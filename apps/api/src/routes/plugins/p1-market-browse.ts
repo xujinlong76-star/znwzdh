@@ -58,7 +58,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rawSearch = typeof q.q === "string" ? q.q.trim() : undefined;
       const sort = (typeof q.sort === "string" ? q.sort.trim() : "") || "new";
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(String(q.limit), 10) || 24)) : 24;
-      const offset = q.offset ? Math.max(0, parseInt(String(q.offset), 10) || 0) : 0;
+      // offset 上界 100_000 与 shared.ts parsePagination 同口径：无上界时 1e21 进 SQL OFFSET 可致 500
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(String(q.offset), 10) || 0)) : 0;
       const featured = q.featured === "true" ? true : q.featured === "false" ? false : undefined;
       const ownerKey = ((typeof q.ownerKey === "string" ? q.ownerKey : typeof q.author === "string" ? q.author : "") ?? "").trim() || undefined;
       // R2A-1：搜索框占位符教的 #标签 现在是真的——q 里的 #xxx 解析为标签过滤
@@ -157,7 +158,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!identity) return badRequest(reply, "缺少用户身份标识 (identity/anonId)");
       const q = req.query as Record<string, string | undefined>;
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       // stats 是全量聚合（状态计数与安装/星标/remix 合计一次 SQL 算全）：
       // 修前前端只能对当页 items 求和，作者插件 >100 时计数恒偏小。
       const [res, stats] = await Promise.all([
@@ -189,7 +190,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!/^[a-f0-9]{8,64}$/i.test(key)) return badRequest(reply, "作者 key 格式不合法");
       const q = req.query as Record<string, string | undefined>;
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       // stats 改走服务端聚合：修前对 listPluginsByOwnerKey(key, { limit: 100 })
       // 的 items 求和，作者插件 >100 时安装/星标恒偏小（total 本身正确）。
       const [res, stats, profile] = await Promise.all([
@@ -254,7 +255,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const search = q.q?.trim();
       const sort = q.sort?.trim() || "new";
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       const featured = q.featured === "true" ? true : q.featured === "false" ? false : undefined;
       // 待审新版本筛选（C-2）：只看已上架插件里挂了 pendingVersion 的行
       const hasPendingVersion = q.hasPendingVersion === "true" ? true : undefined;
@@ -451,7 +452,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (req, _reply) => {
       const q = req.query as Record<string, string | undefined>;
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 30)) : 30;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       const status = q.status === "visible" || q.status === "hidden" ? q.status : undefined;
       const res = await ctx.repo.listPluginReviewsForAdmin({ status, limit, offset });
       return { ...res, limit, offset };

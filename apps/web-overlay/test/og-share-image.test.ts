@@ -88,6 +88,8 @@ describe("逐页分享图路由", () => {
     ["src/app/marketplace/[slug]/opengraph-image.tsx", "PLUGIN MARKETPLACE"],
     ["src/app/marketplace/author/[key]/opengraph-image.tsx", "PLUGIN AUTHOR"],
     ["src/app/similar/[domain]/opengraph-image.tsx", "SIMILAR SITES"],
+    ["src/app/scenes/[id]/opengraph-image.tsx", "SCENE PACKS"],
+    ["src/app/pub/[slug]/opengraph-image.tsx", "PUBLIC NAV PAGE"],
   ];
 
   for (const [rel, section] of ROUTES) {
@@ -125,6 +127,8 @@ describe("og:image 与 canonical 同源", () => {
     "src/app/marketplace/[slug]/page.tsx",
     "src/app/marketplace/author/[key]/page.tsx",
     "src/app/similar/[domain]/page.tsx",
+    "src/app/scenes/[id]/page.tsx",
+    "src/app/pub/[slug]/page.tsx",
   ];
 
   for (const rel of PAGES) {

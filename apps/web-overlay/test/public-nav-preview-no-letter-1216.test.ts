@@ -33,7 +33,7 @@ describe('公开导航预览卡：站点图标不用字母替代', () => {
     const spans = iconSpans(html)
     // 真实渲染为 >G</span>（无注释分隔符）；图标 span 的纯文本不得是单个字母
     for (const s of spans) {
-      const text = s.replace(/<[^>]*>/g, '').trim()
+      const text = [...s.matchAll(/>([^<]+)</g)].map((m) => m[1]).join('').trim()
       expect(text, s.slice(0, 120)).not.toMatch(/^[A-Za-z]$/)
     }
   })

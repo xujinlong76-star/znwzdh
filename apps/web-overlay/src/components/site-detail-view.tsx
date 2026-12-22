@@ -83,6 +83,7 @@ import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { SaveAnnotationPanel } from '@/components/save-annotation-panel'
 import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
+import { similarTopicHref } from '@/lib/similar-helpers'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { useToast } from '@/components/ui/use-toast'
 import {
@@ -524,6 +525,7 @@ export function SiteDetailView({
   }
 
   const alternatives = relations.filter((r) => r.relationType === 'alternative')
+  const similarHref = similarTopicHref(site.url) // 平替专题页 SSR 内链（孤儿页修复，#844）
   const ecosystemRelations = relations.filter((r) =>
     ['complementary', 'ecosystem', 'part_of'].includes(r.relationType),
   )
@@ -820,11 +822,8 @@ export function SiteDetailView({
                 </button>
               </div>
 
-              {site.description && (
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                  {site.description}
-                </p>
-              )}
+              {site.description && <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">{site.description}</p>}
+              {similarHref && <p className="text-xs"><Link href={similarHref} className="text-primary hover:underline">{site.title} 平替与相似网站</Link></p>}
 
               {/* 正交分面属性胶囊 (Phase 2) */}
               {facetChips.length > 0 && (

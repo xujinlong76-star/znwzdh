@@ -51,6 +51,12 @@ import { createCustomSiteId } from '@/lib/modular/custom-site-input'
 import { isSafeSiteHref } from '@/lib/modular/diy-presets'
 import { toast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
+// dnd-kit 0.5.3 的 DragDropProvider Props 用 React 18 PropsWithChildren，
+// 与本项目 React 19 的 JSX children 校验冲突（children 属性被判不存在）；
+// 仅此处的类型适配，运行时行为不变。
+const DndProvider = DragDropProvider as unknown as React.ComponentType<
+  React.ComponentProps<typeof DragDropProvider> & { children: ReactNode }
+>
 import {
   MERGE_HOVER_DELAY_MS,
   buildDragAnnouncement,
@@ -807,7 +813,7 @@ export function DiyDragProvider({
   }, [setActiveDragLayer])
 
   return (
-    <DragDropProvider
+    <DndProvider
       sensors={sensors}
       plugins={(defaults) => withoutAccessibilityPlugin(defaults)}
       onDragStart={handleDragStart}
@@ -870,7 +876,7 @@ export function DiyDragProvider({
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>
-    </DragDropProvider>
+    </DndProvider>
   )
 }
 

@@ -345,9 +345,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const categoryName = categoryNameOf(categories, site.categoryId)
   const title = `${site.title} · ${categoryName ?? '站点详情'}`
   const description = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
+  // 收录口径与 sitemap 同源（sitemap 只收 status=active）：pending 未审核、
+  // archived 已归档的详情页此前成功分支不看 status，外链/内链直达即可被
+  // 索引，与 sitemap/相关站点（只链 active）口径不一致。两态补
+  // noindex,follow，状态回到 active 后标记自动消失。broken 详情有平替
+  // 承接价值、口径待拍板，本轮不改。
+  const isNonIndexableStatus = site.status === 'pending' || site.status === 'archived'
   return {
     title,
     description,
+    ...(isNonIndexableStatus ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,

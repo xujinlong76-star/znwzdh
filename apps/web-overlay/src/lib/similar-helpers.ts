@@ -84,6 +84,20 @@ export function formatDisplayTarget(rawUrl: string): string {
 }
 
 /**
+ * 本站平替专题页站内路径：仅当展示目标是纯域名（无路径段）时成立，
+ * 与枢纽页「专题页」链同口径（`similar-hub-client.tsx`）。
+ * 详情页 SSR 内链靠它给 `/similar/[domain]` 长尾页一条爬虫可达路径——
+ * sitemap 只收枢纽 `/similar`，此前该族页面是事实孤儿页（#844）。
+ * @param rawUrl 站点原始链接
+ * @returns `/similar/<domain>`；目标带路径或无域名形态时返回 null（不渲染死链）
+ */
+export function similarTopicHref(rawUrl: string): string | null {
+  const target = formatDisplayTarget(rawUrl)
+  if (!target.includes('.') || target.includes('/')) return null
+  return `/similar/${encodeURIComponent(target)}`
+}
+
+/**
  * 按新权重向量重算相似度：各信号分加权平均后校准为 15–99 的百分比，同品牌扣 10 分（最低 20）。
  * @param breakdown 各信号的原始分（分类/语义/标签/图谱/分面）
  * @param weights 各信号的权重

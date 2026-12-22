@@ -38,6 +38,7 @@ import { sendError } from "../error-envelope.ts";
 import { verifyIdentityHeaders } from "../identity-signature.ts";
 import { invalidateProfileThrottle, refreshUserProfile } from "../profile-service.ts";
 import { buildVerifyUrl, sendVerificationMail, VERIFY_TTL_MS } from "./account.ts";
+import { isAccountSecurityRoute } from "./me-account-security.ts";
 import { recordUserCenterMetric } from "../user-center-metrics.ts";
 import { ADMIN_NOTIFICATION_IDENTITY } from "../notifications.ts";
 
@@ -118,18 +119,6 @@ const settingsPatchSchema = z
       message: "至少要提供一个待修改的设置项（如 personalizationEnabled 或 favoriteSignalCutoff 等）",
     },
   );
-
-/**
- * 账号安全类路由（security-audit-a-1213 P1-1）：令牌签发/吊销、改密、
- * 注销、踢会话。个人令牌身份调用一律 403（插件级 onRequest 拦截）；
- * PATCH /api/me/profile 的邮箱字段在 handler 内单独拦截。
- */
-function isAccountSecurityRoute(method: string, path: string): boolean {
-  if (method === "POST" && (path === "/api/me/tokens" || path === "/api/me/password")) return true;
-  if (method === "DELETE" && path === "/api/me") return true;
-  if (method === "DELETE" && /^\/api\/me\/(tokens|sessions)\/[^/]+$/.test(path)) return true;
-  return false;
-}
 
 // 注册我的路由：设置、画像、令牌、通知、会话与书签导出（登录用户域）
 export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {

@@ -18,6 +18,7 @@ import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
+import { collectionMetaDescription } from '@/lib/seo/site-description'
 import type { HubCollection, HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import CollectionDetailView from './collection-detail-view'
 

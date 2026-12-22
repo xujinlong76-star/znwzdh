@@ -210,10 +210,12 @@ export async function generateMetadata({
   const vc = item.videoConfig
   const canonical = `/videos/v/${encodeURIComponent(item.id)}`
   const title = vc?.seoTitle || `${item.title} · ${categoryTitle}精选视频`
-  const description =
-    vc?.seoDescription ||
-    item.description ||
-    `${item.title}（${categoryTitle}精选视频课程，支持章节跳转与字幕检索）。`
+  // 160 上限 + 纯空白兜底统一走 clampMetaDescription（与详情/分类页同口径）：
+  // seoDescription/item.description 直用时超长被搜索引擎截半句、纯空白产出空摘要。
+  const description = clampMetaDescription(
+    vc?.seoDescription?.trim() ? vc.seoDescription : item.description,
+    `${item.title}（${categoryTitle}精选视频课程，支持章节跳转与字幕检索）。`,
+  )
   const isIndexable = vc?.indexable !== false && vc?.healthStatus !== 'broken' && item.enabled !== false
 
   return {

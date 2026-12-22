@@ -46,3 +46,8 @@
 - 本轮修复：① #831 门禁红归因=file-index 漂移（唯一失败步），已按分支 head 实测行数重出索引推送 `459b6423`；② #829 同类漂移（CI 未跑先修）推送 `76284428`；③ apps/web-overlay 深挖（子代理）6 条 finding，修 4 条开 PR #835 `396aab7e`：合集书签导出未转义 XSS（medium）、侧边栏 /algorithms 死链、视频沙箱日志无上限、插件 homepage 未过 safeHref。入队：overlay↔apps/web 跟踪镜像 5 文件漂移且 CI vendor 后比对查不出（medium-low，需 mirror 同步+CI 前置校验，workflows 属 high 只开 PR）、小猫猫 widget safeCardUrl 弱于 safeHref（low，只有 min.js 在仓）、health 内部 token `===` 比较（low）。
 - #811 红 5 项、#794 红 2 项门禁步同为 file-index 漂移（旧分支），正解是 rebase 到新 main 后重生成，与维护/战略轮次协调，不在旧基点上打补丁。ready dirty 簇更新：#826 #798 #796 #792 #791 #790 #789 #788 #786 #775 #771 #767 #764（13 个）。
 - 深挖轮换：已挖 scripts/ai/core/api/store（第1轮）、apps/web-overlay（第2轮）；下一轮 docker/workflows（high，只读报告+开 PR 等用户）。
+
+### 2026-12-23 00:17 CST（fixall）
+- 实测：main 轮内前移（开轮 187151d7 → e93ebc59，merge-all 清仓中）；open PR 71（draft 10）；open issue 4（#844/#752/#720/#202）；CodeQL open 11（#831/#829 覆盖 7，#345/#349/#351/#352 已于 6aebe4611 修入 main、告警待 CodeQL 在新 main 跑完关闭——轮内 CodeQL/CI 因连续合并 pending 替换未完成，如实标未完成）；dependabot 告警 0。
+- 线上：www 首页 200/814296B/TTFB 1.60s（载荷仍超 600KB 预算，用户项部署后复测）；/api/health 200；apex 301→www 正常；robots/sitemap 200（旧部署 b3c421dc 口径）。
+- 本轮修复（#844 认领）：apex 裸域残留收口——marketplace/publish 模板、quick-tools-drawer 与 palette-actions curl 示例、public/.well-known/security.txt 的 Contact/Canonical 改 www（#1110 扩展、#1106 health-probe 不重复）；新增守卫测试 apex-canonical-guard.test.ts 扫 src+public 防回潮。本地定向 vitest 1/1 过、变异注入 apex 即红已验。

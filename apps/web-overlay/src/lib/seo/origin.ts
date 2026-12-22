@@ -62,12 +62,49 @@ export function normalizeConfiguredOrigin(value: string | null | undefined): str
 }
 
 /**
+ * 主机名是否非公网（localhost / 回环 / 私网 / 链路本地 / 未指定地址）。
+ *
+ * 生产环境把 NAVHUB_SITE_URL 配成这类地址，canonical/sitemap/OG 会整站
+ * 指向本机或内网，搜索引擎无法收录且属静默降级——siteOrigin /
+ * configuredSiteOrigin 在生产环境对此直接抛错（fail-loud），而不是
+ * 照常产出错误 origin。开发环境与 CI/e2e（NAVHUB_E2E_PROD=1 或 CI）
+ * 豁免：e2e 生产服务器本就以 http://localhost:<port> 注入该变量。
+ */
+export function isNonPublicHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (host === 'localhost' || host.endsWith('.localhost')) return true
+  if (host === '::1' || host === '::') return true
+  if (/^(?:fc|fd)[0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host)) return true
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (!v4) return false
+  const [a, b] = [Number(v4[1]), Number(v4[2])]
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254) ||
+    (a === 100 && b >= 64 && b <= 127)
+  )
+}
+
+function assertPublicConfiguredOrigin(origin: string): string {
+  if (process.env.NODE_ENV !== 'production') return origin
+  if (process.env.NAVHUB_E2E_PROD === '1' || process.env.CI) return origin
+  if (!isNonPublicHostname(new URL(origin).hostname)) return origin
+  throw new Error(
+    `NAVHUB_SITE_URL 指向非公网地址 ${origin}：生产环境的 canonical/sitemap/OG 不能指向 localhost/内网，请改成公网域名`,
+  )
+}
+
+/**
  * 解析本站公开 origin：优先用 NAVHUB_SITE_URL 配置，非法配置生产环境直接抛错、开发环境降级为请求头推导。
  * @returns 配置或请求头推导出的 origin；请求头不可用时返回 null
  */
 export async function siteOrigin(): Promise<string | null> {
   const configured = normalizeConfiguredOrigin(process.env.NAVHUB_SITE_URL)
-  if (configured) return configured
+  if (configured) return assertPublicConfiguredOrigin(configured)
   // 配了但格式非法时不要悄悄回落到请求头：Host 可由客户端伪造，
   // canonical 指向攻击者域名比配置错误更危险。生产环境直接失败，
   // 开发环境降级为请求头推导但留日志。
@@ -85,5 +122,6 @@ export async function siteOrigin(): Promise<string | null> {
 
 /** 同步版本：给不能 await 的地方（如 route handler 的常量初始化）用。 */
 export function configuredSiteOrigin(): string | null {
-  return normalizeConfiguredOrigin(process.env.NAVHUB_SITE_URL)
+  const configured = normalizeConfiguredOrigin(process.env.NAVHUB_SITE_URL)
+  return configured ? assertPublicConfiguredOrigin(configured) : null
 }

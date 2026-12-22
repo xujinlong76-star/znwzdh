@@ -331,6 +331,7 @@ HEAD /api/storage/list
 HEAD /api/storage/version
 HEAD /api/submissions
 HEAD /api/submissions/feedback
+HEAD /api/submissions/receipt/{siteId}
 HEAD /api/tags
 HEAD /api/tags/resolve
 HEAD /api/tags/{id}/related

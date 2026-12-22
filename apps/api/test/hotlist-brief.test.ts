@@ -332,6 +332,31 @@ describe("每日简报组版", () => {
     expect(res.json().date).toBe(pastKey);
     expect(res.json().isToday).toBe(false);
   });
+
+  it("往期 payload 损坏（坏 JSON/null/缺字段）降级空摘要，不裸抛 500", async () => {
+    const cases: Array<[string, string]> = [
+      ["2019-01-01", "{broken"],
+      ["2019-01-02", "null"],
+      ["2019-01-03", "{}"],
+    ];
+    for (const [date, payload] of cases) {
+      await ctx.repo.upsertDailyBrief({
+        date,
+        generatedAt: Date.now(),
+        opening: `损坏行开场白 ${date}`,
+        openingMode: "template",
+        payload,
+      });
+      const res = await app.inject({ method: "GET", url: `/api/brief/today?date=${date}` });
+      expect(res.statusCode, date).toBe(200);
+      const body = res.json();
+      expect(body.date).toBe(date);
+      expect(body.opening).toBe(`损坏行开场白 ${date}`);
+      expect(body.hotPicks).toEqual([]);
+      expect(body.newSites).toEqual([]);
+      expect(body.newSitesScope).toBe("recent");
+    }
+  });
 });
 
 describe("正点版任务语义", () => {

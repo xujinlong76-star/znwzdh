@@ -29,7 +29,7 @@ import { test, expect, devices } from '@playwright/test';
 test.use({ ...devices['Pixel 7'] });
 
 const MOBILE_ROUTES: Array<{ path: string; heading: RegExp }> = [
-  // 移动端首页的 h1 是短标题「58q8导航」，不是桌面版的「58q8址导航大全」——
+  // 移动端首页的 h1 是短标题「58q8导航」，不是桌面版的「58q8网址导航大全」——
   // 断言放宽到品牌名，避免响应式文案差异把测试打红
   { path: '/', heading: /58q8/ },
   { path: '/category', heading: /分类总览/ },

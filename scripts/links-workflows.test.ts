@@ -150,7 +150,7 @@ describe("links-weekly.yml：每周全量（§6.2）", () => {
       "--timeout 30",
       "-X head,get",
       "--suggest --archive wayback",
-      "--user-agent 'Mozilla/5.0 (compatible; 58q8-LinkCheck/1.0; +https://www.58q8.com)'",
+      "--user-agent 'Mozilla/5.0 (compatible; ShanYangHu-LinkCheck/1.0; +https://www.shanyanghu.com)'",
       "--github-token ${{ secrets.GITHUB_TOKEN }}",
       "--format json --output lychee/out.json",
       "--exclude '^https?://(www\\.)?linkedin\\.com'",

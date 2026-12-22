@@ -212,8 +212,8 @@ describe('homeMetaDescription 双口径显式化', () => {
       curatedNavigable: 0,
       rootCount: 0,
     })
-    expect(d.startsWith('58q8址导航')).toBe(true)
-    expect(d).not.toMatch(/\d/)
+    expect(d.startsWith('58q8网址导航')).toBe(true)
+    expect(d.replace('58q8','')).not.toMatch(/\d/) // 品牌名本身含数字，只查计数数字
     expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
   })
 })

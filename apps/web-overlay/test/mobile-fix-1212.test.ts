@@ -198,7 +198,7 @@ describe("顶栏品牌短名渲染守卫（2026-12-12 线 C）", () => {
         ThemeProvider,
         null,
         createElement(NavigationToolbar, {
-          siteConfig: { basic: { title: "58q8址导航大全" }, appearance: {}, navigation: {} } as never,
+          siteConfig: { basic: { title: "58q8网址导航大全" }, appearance: {}, navigation: {} } as never,
           onToggleSidebar: () => {},
           isSidebarOpen: false,
           onOpenTools: () => {},

@@ -527,8 +527,14 @@ jobs:
       # （见下面「限流豁免集成检查」步骤里记的实测教训）。两侧同值是这套豁免的前提。
       - name: 生成一次性密钥（会话 + 中枢内部凭据）
         run: |
-          node -e "console.log('AUTH_SECRET=' + require('crypto').randomBytes(32).toString('hex'))" >> "$GITHUB_ENV"
-          node -e "console.log('NAVHUB_INTERNAL_TOKEN=' + require('crypto').randomBytes(32).toString('hex'))" >> "$GITHUB_ENV"
+          auth_secret="$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")"
+          internal_token="$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")"
+          # These are short-lived credentials, but subsequent Actions step logs include
+          # their environment values. Register both with the runner masker before export.
+          echo "::add-mask::$auth_secret"
+          echo "::add-mask::$internal_token"
+          echo "AUTH_SECRET=$auth_secret" >> "$GITHUB_ENV"
+          echo "NAVHUB_INTERNAL_TOKEN=$internal_token" >> "$GITHUB_ENV"
       # 中枢必须在 build **之前**起来。两条实测证据（2026-10-23 本地同构复现）：
       # 1) `/sitemap.xml` 在产物里是 `compute: "static"` + `initialRevalidateSeconds: 300`
       #    —— 构建期没有中枢，烤出来的就是 9 条纯静态条目的快照（`/site/*` 为 0）；

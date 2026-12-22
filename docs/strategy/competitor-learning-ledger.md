@@ -335,3 +335,9 @@
 - 英文B2B软件marketplace，自报949类目/109,851 apps，规模口径站内互斥C级不采信；官方流量A级缺失、第三方估算C级互斥（4.1万–13.8万/月）不采用。P0五簇10/25：平替4（产品页内嵌+vs入口，付费位污染）、对比4（双栏字段齐整、空字段页拉低）、免费商用2（逐档定价含免费额度，无商用核验/专题页）、国内直连0（robots封百度/搜狗）、中文场景0。
 - 核验：无source/verifiedAt/TTL/探活/方法披露，Serchen Index公式未披露，弱于tool-facts；反例：Salesforce与Salesforce UK同列、Trustpilot双Spotlight重复、对比页整段空字段、Freshsales免费档自相矛盾。商业化一手：Premium官方明示sit above standard listings+进竞品页+移除自家页竞品推荐，付费改排序已披露；线索/佣金未披露不推断，会员价官方未公开。SEO：robots区分search/ai-train、sitemap按页型/字母拆分可学；lastmod全同戳为反面样本。
 - 可迁移：类目导语+相关类目内链、逐档定价+FAQ+优缺点模板、平替→vs内链漏斗。不学付费置顶/付费移除竞品/价格黑箱/无来源指数分/大而全扩张。本轮事件：#1019已合入main bf6edba6，regen触发但红于一致性漂移（迁移manifest+check脚本69 vs 68），修复等克隆执行放行。详见 strategy-round146-20261222-1228.md。复查2027-01-22。
+
+### 轮次147（2026-12-22）Capterra × 切面页矩阵/三页型分工可学，sponsored 排第一与线索售卖不学
+- 英文 B2B 软件 marketplace/评论站；重要纠正：已不在 Gartner 旗下，G2 于 2026-01-29 宣布收购 Capterra/Software Advice/GetApp、2026-02-05 交割，四站同属 G2 Digital Markets 共用 listing/评论池（轮次137/139 归属口径据此更新）。规模自报站内互斥（评论 2M vs 2.5M）C 级不采信，官方流量无、第三方估算跨度近40倍不采用。
+- P0 五簇 13/25：平替 4（独立 alternatives 页型+免费/SMB/AI 分段，suggested alternatives 考虑 sponsorship 扣分）、对比 4（vs 结构化强、Fit% 黑箱、AI 摘要无来源）、免费商用 3（/s/free/ 切面+pricing 逐档较完整，无商用授权核验/source/verifiedAt）、场景 2（类目×功能×人群切面可学，无中文工作流场景）、国内直连 0（Shortlist 反要求 U.S. market presence，robots 封 Bytespider/DeepSeekBot）。
+- 核验：评论侧强（30+ 人工 QA、20+ control checks、激励披露，自报未审计）；产品事实无逐字段 source/verifiedAt/TTL/探活，模板陈旧反例（免费页列 iOS14/MacOS Big Sur、Numbers $0.01），弱于 tool-facts。商业化一手：sponsored 可排第一、线索资格售卖，费率未查到不推断。SEO：切面页（改「哪些产品出现」）主动索引、排序参数 robots 禁索引、sitemap 按页型拆12子索引，可学。
+- 可迁移：场景×约束切面页矩阵（入选门槛+verifiedAt 明示）、alternatives/pricing/vs 三页型分工填 tool-facts 核验字段、付费影响三层披露结构做核验方法页。不学付费置顶/线索售卖/搬运星级/Fit% 黑箱/模板陈旧不降级。开发价值门不过（队列约330、瓶颈验收/部署），只交深研，部署收录回路打通后再评场景切面最小实验。详见 strategy-round147-20261222-1328.md。复查2027-01-22。

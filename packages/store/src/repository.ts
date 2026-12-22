@@ -1758,6 +1758,11 @@ async revokeAllSessions(userId: string): Promise<number> {
     return submissionReviewsRepo.listSubmissionFeedback(this, identity, limit);
   }
 
+  /** 凭回执（siteId）查单条投稿状态；非投稿/未知返回 null */
+  async getSubmissionReceipt(siteId: string): Promise<submissionReviewsRepo.SubmissionFeedbackItem | null> {
+    return submissionReviewsRepo.getSubmissionReceipt(this, siteId);
+  }
+
   /* ------------------------- 身份合并 / 用户中心 ------------------------- */
 
   /** 解析旧 anonId 到合并后的 canonical userId */

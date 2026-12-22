@@ -80,6 +80,7 @@ async function loadRootMetadataInputs(): Promise<{
   shareImage: string | undefined
   favicon: string | undefined
   appleTouchIcon: string | undefined
+  themeColor: string | undefined
 }> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
@@ -90,6 +91,7 @@ async function loadRootMetadataInputs(): Promise<{
     shareImage: settings.basic.ogImage,
     favicon: settings.appearance.favicon,
     appleTouchIcon: settings.appearance.appleTouchIcon,
+    themeColor: settings.appearance.themeColor,
   }
 }
 
@@ -153,16 +155,22 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** PWA 主题色（与 manifest.theme_color 一致；Next 15 的 viewport 导出） */
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  maximumScale: 5,
-  viewportFit: 'cover',
-  interactiveWidget: 'resizes-visual',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#090d16' },
-  ],
+export async function generateViewport(): Promise<Viewport> {
+  const { themeColor } = await loadRootMetadataInputs()
+  return {
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 5,
+    viewportFit: 'cover',
+    interactiveWidget: 'resizes-visual',
+    themeColor: [
+      // 浅色档与 manifest.theme_color 同源（后台 appearance.themeColor，
+      // 未配置时同为 #ffffff）；此前 meta 写死 #ffffff、manifest 默认
+      // #378ADD，注释称一致实际分裂（2026-12-22 维护轮实测）。
+      { media: '(prefers-color-scheme: light)', color: themeColor ?? '#ffffff' },
+      { media: '(prefers-color-scheme: dark)', color: '#090d16' },
+    ],
+  }
 }
 
 /**

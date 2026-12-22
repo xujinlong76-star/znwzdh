@@ -214,8 +214,9 @@ function calibratePercent(rawScore: number, hasStrongSignal: boolean): number {
   return Math.max(15, Math.min(99, Math.round(boosted * 100)))
 }
 
-// 加载并缓存全站快照（分类 + 前 6000 个存活站点）：TTL 内复用，在途请求合并为一份
-async function loadCatalogSnapshot(): Promise<SnapshotCache> {
+// 加载并缓存全站快照（分类 + 前 6000 个存活站点）：TTL 内复用，在途请求合并为一份。
+// 导出仅供完整性守卫测试（test/similar-snapshot-completeness.test.ts）。
+export async function loadCatalogSnapshot(): Promise<SnapshotCache> {
   // 单调时钟算快照 TTL（时长比较与墙钟等价；Cache Components 预渲染路径
   // 不允许 Date.now() 这类 unstable value，performance.now() 可用）。
   const now = performance.now()
@@ -246,6 +247,14 @@ async function loadCatalogSnapshot(): Promise<SnapshotCache> {
       sites,
       categories: Array.isArray(categories) ? categories : [],
     }
+    // 完整性闸：hubGet 对超时/非 2xx/非法 JSON 一律返回 null，任一页或分类
+    // 失败时这份快照就是残缺的。残缺快照绝不入缓存、更不覆盖上一份完整
+    // 快照——否则缺页的约 1000 个站点会在整个 TTL 内从平替计算中消失，
+    // 目标站落在缺页时零命中下发 noindex 并被页面缓存放大。已有完整旧
+    // 快照就继续用它（loadedAt 不刷新，下个请求仍重试刷新）；冷启动无旧
+    // 快照时只返回本次部分结果、不写缓存，下个请求立即重试。
+    const complete = Array.isArray(categories) && pages.every((page) => Array.isArray(page))
+    if (!complete) return cachedSnapshot ?? snap
     cachedSnapshot = snap
     return snap
   })()

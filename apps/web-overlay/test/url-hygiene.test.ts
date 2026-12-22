@@ -500,26 +500,27 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
       "href={buildDeadLinkWaybackUrl(href)}",
     ],
   },
+  // ---- 本地写死的站内路径常量（简报空态 / 相似枢纽 / 全局顶栏，取值全是站内路径）----
   {
     file: "src/app/brief/brief-empty-state.tsx",
     kind: "href",
     expr: "hub.href",
-    why: "简报空态枢纽出口是同文件 HUB_LINKS 常量表（站内路径）",
-    evidence: ["const HUB_LINKS", "href: '/scenes'"],
+    why: "简报全空态的枢纽出口来自同文件 HUB_LINKS 常量表（as const，href 取值全是写死的 /scenes、/similar、/sites、/hot 站内路径），不是外部数据",
+    evidence: ["const HUB_LINKS = [", "{ href: '/scenes', label: '逛场景包' }"],
   },
   {
     file: "src/app/similar/page.tsx",
     kind: "href",
     expr: "link.href",
-    why: "相似页 SSR 内链枢纽是同文件 HUB_LINKS 常量表（站内路径）",
-    evidence: ["const HUB_LINKS", "href: '/category'"],
+    why: "相似枢纽页的 SSR 内链来自同文件 HUB_LINKS 常量表（as const，href 取值全是写死的 /scenes、/category、/sites、/graph、/hot 站内路径），不是外部数据",
+    evidence: ["const HUB_LINKS = [", "{ href: '/scenes', label: '按场景找能办完一件事的网站流程' }"],
   },
   {
     file: "src/components/global-top-bar.tsx",
     kind: "href",
     expr: "link.href",
-    why: "全局顶栏主导航是同文件 NAV_LINKS 常量表（站内路径）",
-    evidence: ["const NAV_LINKS", "href: '/collections'"],
+    why: "全局顶栏主导航来自同文件 NAV_LINKS 常量表（as const，href 取值全是写死的 /category、/collections、/scenes、/hot、/marketplace 站内路径），不是外部数据",
+    evidence: ["const NAV_LINKS = [", "{ href: '/category', label: '分类' }"],
   },
 ];
 

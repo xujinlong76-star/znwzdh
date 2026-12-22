@@ -48,7 +48,8 @@ describe('浅色模式对比度', () => {
 
   it('页脚强调色与版权行都达到 AA', () => {
     const footer = overlayFile('src/components/footer.tsx')
-    const custom = footer.split('\n').find((l) => l.includes('href="/custom"'))
+    // /custom 已于 #856 页脚换位让位（顶栏有入口），改锁同为探索列的 /graph 行
+    const custom = footer.split('\n').find((l) => l.includes('href="/graph"'))
     const market = footer.split('\n').find((l) => l.includes('href="/marketplace"'))
     // 方案 C（2026-12-12）页脚精简：DIY 徽章与插件市场强调色一并移除，
     // 全部链接统一 muted-foreground（nav 级）+ hover 前景色，不再有单独强调色。
@@ -102,7 +103,10 @@ describe('UX #9 追剧弹窗与简报页小字对比度', () => {
   })
 
   it('简报热度标签：浅色 orange-700（悬停态也不跌破）/ 深色 orange-400，≥4.5:1', () => {
-    const line = brief.split('\n').find((l) => l.includes('hotLabel') && l.includes('text-orange'))
+    // 锚定渲染行：brief/page.tsx 里 `const hotLabel = localizeHotLabel(...)`
+    // 在渲染行之前，裸找 'hotLabel' 会先命中该赋值行（无类名）而误红；
+    // 色值断言不变，渲染行色值改回 orange-600 仍会被下方断言抓住。
+    const line = brief.split('\n').find((l) => l.includes('{hotLabel ? <span'))
     expect(line).toBeTruthy()
     expect(line).toContain('text-orange-700 dark:text-orange-400')
     expect(line).not.toContain('text-orange-600')

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   SITE_DESCRIPTION_MAX,
   briefMetaDescription,
+  clampMetaDescription,
   categoryMetaDescription,
   categoryMetaTitle,
   homeMetaDescription,
@@ -163,7 +164,7 @@ describe('categoryMetaTitle 双口径（2026-12-02 W287）', () => {
 describe('homeMetaDescription 双口径显式化', () => {
   it('两口径数字均 >0：收录报在架口径，精选以「其中」拼（A-10）', () => {
     const d = homeMetaDescription({
-      brand: '山羊胡',
+      brand: '58q8',
       rawDescription: '短',
       totalCollected: 6312,
       curatedNavigable: 4824,
@@ -185,11 +186,36 @@ describe('homeMetaDescription 双口径显式化', () => {
   })
   it('任一口径 <=0 时退回原文案，绝不编数字', () => {
     expect(
-      homeMetaDescription({ brand: '山羊胡', rawDescription: '原文案', totalCollected: 0, curatedNavigable: 100, rootCount: 1 }),
+      homeMetaDescription({ brand: '58q8', rawDescription: '原文案', totalCollected: 0, curatedNavigable: 100, rootCount: 1 }),
     ).toBe('原文案')
     expect(
-      homeMetaDescription({ brand: '山羊胡', rawDescription: '原文案', totalCollected: 100, curatedNavigable: 0, rootCount: 1 }),
+      homeMetaDescription({ brand: '58q8', rawDescription: '原文案', totalCollected: 100, curatedNavigable: 0, rootCount: 1 }),
     ).toBe('原文案')
+  })
+  it('退回原文案同样守 160 上限，合成文案也不超上限', () => {
+    expect(
+      homeMetaDescription({ brand: '58q8', rawDescription: '长'.repeat(300), totalCollected: 0, curatedNavigable: 0, rootCount: 0 }),
+    ).toHaveLength(SITE_DESCRIPTION_MAX)
+    const composed = homeMetaDescription({
+      brand: '山'.repeat(80),
+      rawDescription: '短',
+      totalCollected: 123456,
+      curatedNavigable: 12345,
+      rootCount: 99,
+    })
+    expect(composed.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
+  it('原文案为空且计数取不到：品牌通用兜底不留空、不编数字', () => {
+    const d = homeMetaDescription({
+      brand: '58q8',
+      rawDescription: '   ',
+      totalCollected: 0,
+      curatedNavigable: 0,
+      rootCount: 0,
+    })
+    expect(d.startsWith('58q8网址导航')).toBe(true)
+    expect(d.replace('58q8','')).not.toMatch(/\d/) // 品牌名本身含数字，只查计数数字
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
   })
 })
 
@@ -241,8 +267,8 @@ describe('siteMetaDescription 核验事实后缀（轮次27）', () => {
 
 describe('homeMetaKeywords 首页关键词合成', () => {
   it('旧 5 词配置补齐长尾、剔技术自述词、上限 15', () => {
-    const k = homeMetaKeywords('网址导航,导航站,AI 导航,语义检索,书签', '山羊胡导航').split(',')
-    expect(k).toContain('山羊胡导航')
+    const k = homeMetaKeywords('网址导航,导航站,AI 导航,语义检索,书签', '58q8导航').split(',')
+    expect(k).toContain('58q8导航')
     expect(k).toContain('网址大全')
     expect(k).toContain('免费AI工具')
     expect(k).toContain('网站平替推荐')
@@ -252,8 +278,27 @@ describe('homeMetaKeywords 首页关键词合成', () => {
   })
 
   it('空配置仍有品牌+核心长尾；配置写满 ≥12 原样用', () => {
-    expect(homeMetaKeywords('', '山羊胡导航').split(',').length).toBeGreaterThanOrEqual(12)
+    expect(homeMetaKeywords('', '58q8导航').split(',').length).toBeGreaterThanOrEqual(12)
     const full = Array.from({ length: 13 }, (_, i) => `词${i}`).join(',')
-    expect(homeMetaKeywords(full, '山羊胡导航')).toBe(full)
+    expect(homeMetaKeywords(full, '58q8导航')).toBe(full)
+  })
+})
+
+describe('clampMetaDescription', () => {
+  it('正常文案 trim 后原样使用', () => {
+    expect(clampMetaDescription('  一段正常描述。  ', '兜底')).toBe('一段正常描述。')
+  })
+
+  it('超长截到 160，与详情/分类页同口径', () => {
+    expect(clampMetaDescription('长'.repeat(300), '兜底')).toHaveLength(SITE_DESCRIPTION_MAX)
+    expect(clampMetaDescription('短', '兜'.repeat(300))).toBe('短')
+  })
+
+  it('空/纯空白/null/undefined 退回真实字段兜底，绝不产出空 description', () => {
+    for (const raw of ['', '   ', null, undefined]) {
+      expect(clampMetaDescription(raw, '「示例」收录了 3 个站点。')).toBe('「示例」收录了 3 个站点。')
+    }
+    // 兜底本身超长同样截断
+    expect(clampMetaDescription('  ', '兜'.repeat(300))).toHaveLength(SITE_DESCRIPTION_MAX)
   })
 })

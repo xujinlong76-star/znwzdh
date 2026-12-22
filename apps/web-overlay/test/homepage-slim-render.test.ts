@@ -14,7 +14,7 @@ import type { SiteConfig } from '../src/types/site'
  * （首页正文无快讯，胶囊仅今日中心小窗内且取数后才出现）。
  */
 const siteInfo: SiteConfig = {
-  basic: { title: '山羊胡网址导航大全', description: '导航', keywords: '导航' },
+  basic: { title: '58q8网址导航大全', description: '导航', keywords: '导航' },
   appearance: { logo: '', favicon: '', theme: 'system' },
   navigation: { linkTarget: '_blank' },
 }

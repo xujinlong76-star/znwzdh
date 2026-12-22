@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
       ${safeAuthor}
     </text>` : ''}
     <text x="76" y="48" fill="#71717a" font-family="system-ui, -apple-system, sans-serif" font-size="14">
-      山羊胡网 · 视频分享
+      58q8 · 视频分享
     </text>
   </g>
 

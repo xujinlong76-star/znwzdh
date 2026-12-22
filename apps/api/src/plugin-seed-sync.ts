@@ -109,7 +109,7 @@ export async function runPluginSeedSync(
         const created = await ctx.repo.createPlugin(
           {
             manifest: validated.manifest,
-            author: validated.manifest.author ?? "山羊胡官方",
+            author: validated.manifest.author ?? "58q8官方",
             authorKind: "seed",
             ownerIdentity: "seed",
             source: "seed",

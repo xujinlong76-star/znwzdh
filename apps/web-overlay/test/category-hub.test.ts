@@ -3,6 +3,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { categoryDisplayName, type HubCategory } from '../src/lib/server/categories'
+import {
+  categoryMissOrThin,
+  evaluateCategoryLoad,
+  withFreshCategoryRetry,
+} from '../src/lib/seo/category-match'
 
 /**
  * 分类 hub 的结构锁（2026-10-21，2026-10-22 补 slug 路由与新树层级口径）。
@@ -164,6 +169,19 @@ describe('分类页结构', () => {
     expect(sitemap).toMatch(/cacheLife\(\{[^}]*revalidate: 300/)
   })
 
+  it('分类未命中/未达标先新鲜重取再判 404：300s 分类表缓存不得把新分类判没', () => {
+    // 2026-12-19 E2E 分片3 flake 家族（#907/#991/#993 同红）：种子经中枢
+    // API 直写不触发 HUB_CACHE_TAG 失效，loadCategories(300) 快照里没有
+    // 新分类，页面 60s 内恒 404。未命中路径必须 loadCategories(0) 重取。
+    const src = overlayFile(BOARD)
+    expect(src).toContain('loadCategories(300)')
+    expect(src).toContain('loadCategories(0)')
+    // 判定与重取编排在 category-match 纯函数里（行为单测见文末 describe）；
+    // 重取只在中枢可达（非 degraded）时做，抖动仍走原降级口径
+    expect(src).toContain('withFreshCategoryRetry')
+    expect(src).toContain('evaluateCategoryLoad')
+  })
+
   it('根页列子分类（不是站点）：面包屑带父级 + ItemList 指向 /category/{slug}', () => {
     const src = overlayFile(BOARD)
     expect(src).toContain('isRootPage')
@@ -192,5 +210,68 @@ describe('categoryDisplayName', () => {
 
   it('不同名分类保持原样', () => {
     expect(categoryDisplayName(cats[4]!, cats)).toBe('设计')
+  })
+})
+
+describe('分类负缓存自愈判定（纯函数行为）', () => {
+  const match = (cats: string[] | null, ref: string) => cats?.find((c) => c === ref) ?? null
+  const base = {
+    categories: ['ai-chat'],
+    ref: 'ai-chat',
+    degraded: false,
+    hasMore: false,
+    page: 1,
+    minSites: 5,
+    match,
+  }
+
+  it('首页达标/未达标/hasMore 三分支', () => {
+    expect(evaluateCategoryLoad({ ...base, sites: [1, 2, 3, 4, 5] }).qualifies).toBe(true)
+    expect(evaluateCategoryLoad({ ...base, sites: [1, 2] }).qualifies).toBe(false)
+    expect(evaluateCategoryLoad({ ...base, sites: [1, 2], hasMore: true }).qualifies).toBe(true)
+  })
+
+  it('第 2 页只要有站即达标，空页不达标；degraded 不判薄', () => {
+    expect(evaluateCategoryLoad({ ...base, page: 2, sites: [1] }).qualifies).toBe(true)
+    expect(evaluateCategoryLoad({ ...base, page: 2, sites: [] }).qualifies).toBe(false)
+    const down = evaluateCategoryLoad({ ...base, degraded: true, sites: [] })
+    expect(down.qualifies).toBe(true)
+    expect(categoryMissOrThin(true, down)).toBe(false)
+  })
+
+  it('未命中或未达标且分类表可达才算 miss/thin', () => {
+    const miss = evaluateCategoryLoad({ ...base, ref: 'new-cat', sites: [1, 2, 3, 4, 5] })
+    expect(miss.category).toBeNull()
+    expect(categoryMissOrThin(true, miss)).toBe(true)
+    expect(categoryMissOrThin(false, miss)).toBe(false)
+    const hit = evaluateCategoryLoad({ ...base, sites: [1, 2, 3, 4, 5] })
+    expect(categoryMissOrThin(true, hit)).toBe(false)
+  })
+
+  it('首判达标不重取；未命中重取成功换新判；重取失败保留首判', async () => {
+    const hit = evaluateCategoryLoad({ ...base, sites: [1, 2, 3, 4, 5] })
+    let calls = 0
+    const refetchHit = async () => {
+      calls += 1
+      return hit
+    }
+    expect(
+      await withFreshCategoryRetry({ categoriesPresent: true, first: hit, refetch: refetchHit }),
+    ).toBe(hit)
+    expect(calls).toBe(0)
+
+    const miss = evaluateCategoryLoad({ ...base, ref: 'new-cat', sites: [] })
+    const fresh = evaluateCategoryLoad({
+      ...base,
+      categories: ['new-cat'],
+      ref: 'new-cat',
+      sites: [1, 2, 3, 4, 5],
+    })
+    expect(
+      await withFreshCategoryRetry({ categoriesPresent: true, first: miss, refetch: async () => fresh }),
+    ).toBe(fresh)
+    expect(
+      await withFreshCategoryRetry({ categoriesPresent: true, first: miss, refetch: async () => null }),
+    ).toBe(miss)
   })
 })

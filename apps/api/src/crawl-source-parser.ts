@@ -63,6 +63,26 @@ export function parsePageItem(body: string, url: string): CrawlDiscoveredItem {
 }
 
 
+/** robots.txt 通配符匹配：分段顺序扫描，避免远端规则触发正则灾难性回溯。 */
+export function robotsPatternMatches(pattern: string, path: string, anchored: boolean): boolean {
+  const segments = pattern.split("*");
+  const first = segments[0] ?? "";
+  if (!path.startsWith(first)) return false;
+  let pos = first.length;
+  for (let i = 1; i < segments.length; i++) {
+    const segment = segments[i] ?? "";
+    if (segment === "") continue;
+    const isLast = i === segments.length - 1;
+    if (anchored && isLast) return path.endsWith(segment) && path.length - segment.length >= pos;
+    const found = path.indexOf(segment, pos);
+    if (found < 0) return false;
+    pos = found + segment.length;
+  }
+  if (anchored && segments.length === 1) return path.length === first.length;
+  return true;
+}
+
+
 /**
  * 按 robots.txt 的 User-agent 分组与最长路径匹配规则判定是否允许抓取。
  * Allow/Disallow 同长度时 Allow 优先；空 Disallow 不构成限制。
@@ -103,15 +123,11 @@ export function isRobotsAllowed(robotsTxt: string, targetUrl: string, userAgent 
     ? specificGroups
     : groups.filter((group) => group.agents.includes("*"));
   const rules = matching.flatMap((group) => group.rules);
-  const regexMeta = new Set(["\\", "^", "$", "+", "?", "(", ")", "|", "[", "]", "{", "}", "."]);
   let best: Rule | null = null;
   for (const rule of rules) {
     const anchored = rule.path.endsWith("$");
     const pattern = anchored ? rule.path.slice(0, -1) : rule.path;
-    const source = [...pattern].map((char) =>
-      char === "*" ? ".*" : regexMeta.has(char) ? "\\" + char : char
-    ).join("");
-    if (!new RegExp("^" + source + (anchored ? "$" : "")).test(path)) continue;
+    if (!robotsPatternMatches(pattern, path, anchored)) continue;
     const specificity = rule.path.replace(/[*$]/g, "").length;
     const bestSpecificity = best ? best.path.replace(/[*$]/g, "").length : -1;
     if (!best || specificity > bestSpecificity ||

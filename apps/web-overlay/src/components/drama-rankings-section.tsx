@@ -117,7 +117,7 @@ function RankingRow({
         aria-label={`第 ${position} 名`}
         className={
           top3
-            ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+            ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-pinned/15 text-sm font-bold text-pinned-foreground"
             : "flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
         }
       >
@@ -127,7 +127,7 @@ function RankingRow({
         <p className="flex flex-wrap items-center gap-2">
           {titleNode}
           {watching && (
-            <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-400">
+            <span className="shrink-0 rounded-full bg-scene-media/10 px-2 py-0.5 text-[11px] font-medium text-scene-media-foreground">
               在追
             </span>
           )}
@@ -138,7 +138,7 @@ function RankingRow({
           )}
           {drama.chart?.isPeakMetric === true && (
             <span
-              className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              className="shrink-0 rounded-full bg-pinned/15 px-2 py-0.5 text-[11px] font-medium text-pinned-foreground"
               title="这是源站历史峰值、不是当日热度，数字待源站复核"
             >
               历史峰值·待复核

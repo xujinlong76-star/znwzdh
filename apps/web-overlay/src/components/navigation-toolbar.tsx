@@ -503,7 +503,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link href="/collections" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <Layers className="h-4 w-4 text-violet-500 shrink-0" />
+                        <Layers className="h-4 w-4 text-scene-ai shrink-0" />
                         <span className="font-medium text-foreground">精选专题合集</span>
                       </Link>
                     </DropdownMenuItem>
@@ -522,7 +522,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </DropdownMenuLabel>
                     <DropdownMenuItem asChild>
                       <Link href="/drama" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <Clapperboard className="h-4 w-4 text-rose-500 shrink-0" />
+                        <Clapperboard className="h-4 w-4 text-scene-media shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">短剧专区</span>
                           <span className="truncate text-[11px] text-muted-foreground">热门短剧与追剧清单</span>
@@ -531,7 +531,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link href="/brief" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <Newspaper className="h-4 w-4 text-sky-500 shrink-0" />
+                        <Newspaper className="h-4 w-4 text-sky-info shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">今日简报</span>
                           <span className="truncate text-[11px] text-muted-foreground">全网热点与新收录一页读完</span>
@@ -540,7 +540,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link href="/marketplace" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <Store className="h-4 w-4 text-rose-500 shrink-0" />
+                        <Store className="h-4 w-4 text-scene-media shrink-0" />
                         <div className="min-w-0 flex flex-col">
                           <span className="font-medium text-foreground">插件市场</span>
                           <span className="truncate text-[11px] text-muted-foreground">社区网址包与扩展</span>
@@ -549,13 +549,13 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link href="/custom" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <LayoutGrid className="h-4 w-4 text-emerald-500 shrink-0" />
+                        <LayoutGrid className="h-4 w-4 text-success shrink-0" />
                         <span className="font-medium text-foreground">模块化工作台</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link href="/videos" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <MonitorPlay className="h-4 w-4 text-blue-500 shrink-0" />
+                        <MonitorPlay className="h-4 w-4 text-info shrink-0" />
                         <span className="font-medium text-foreground">视频教程导航</span>
                       </Link>
                     </DropdownMenuItem>
@@ -568,7 +568,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                 <div className="grid grid-cols-2 gap-1">
                   {onOpenTodayCenter ? (
                     <DropdownMenuItem onClick={() => onOpenTodayCenter()} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                      <CalendarDays className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                      <CalendarDays className="h-3.5 w-3.5 text-sky-info shrink-0" />
                       <span className="font-medium text-foreground truncate">今日与效率</span>
                     </DropdownMenuItem>
                   ) : null}
@@ -583,42 +583,42 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem onClick={() => onOpenTools()} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                    <Wrench className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                    <Wrench className="h-3.5 w-3.5 text-success shrink-0" />
                     <span className="font-medium text-foreground truncate">微工具箱 (T)</span>
                   </DropdownMenuItem>
                   {onOpenWidgetBox ? (
                     <DropdownMenuItem onClick={() => onOpenWidgetBox()} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                      <Puzzle className="h-3.5 w-3.5 text-violet-500 shrink-0" />
+                      <Puzzle className="h-3.5 w-3.5 text-scene-ai shrink-0" />
                       <span className="font-medium text-foreground truncate">桌面小组件盒</span>
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuItem onClick={() => onOpenShortcuts()} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                    <HelpCircle className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                    <HelpCircle className="h-3.5 w-3.5 text-sky-info shrink-0" />
                     <span className="font-medium text-foreground truncate">快捷键指南 (?)</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/import" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                      <Upload className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                      <Upload className="h-3.5 w-3.5 text-success shrink-0" />
                       <span className="font-medium text-foreground truncate">导入浏览器书签</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/submit" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                      <Send className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                      <Send className="h-3.5 w-3.5 text-pinned shrink-0" />
                       <span className="font-medium text-foreground truncate">投稿收录网站</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/me/settings#profile" className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                      <Sparkles className="h-3.5 w-3.5 text-violet-500 shrink-0" />
+                      <Sparkles className="h-3.5 w-3.5 text-scene-ai shrink-0" />
                       <span className="font-medium text-foreground truncate">个性化偏好</span>
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')} className="flex items-center gap-2 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
                     {resolvedTheme === 'dark' ? (
-                      <Moon className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
+                      <Moon className="h-3.5 w-3.5 text-category shrink-0" />
                     ) : (
-                      <Sun className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                      <Sun className="h-3.5 w-3.5 text-pinned shrink-0" />
                     )}
                     <span className="font-medium text-foreground truncate">切换深色 / 浅色</span>
                   </DropdownMenuItem>

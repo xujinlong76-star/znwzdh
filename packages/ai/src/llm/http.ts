@@ -200,8 +200,22 @@ export function llmTransportError(err: unknown): LlmError {
   return new LlmError("network", "模型请求失败：" + (err instanceof Error ? err.message : String(err)));
 }
 
-/** safeFetch 守卫参数：LLM 总时限沿用调用方预算，DNS 解析单独限时。 */
-export function llmGuardOptions(init: RequestInit, allowPrivateNetwork: boolean, stream: boolean, timeoutMs?: number) {
+/**
+ * safeFetch/safeFetchStream 的守卫参数（纯函数，便于单测断言）。
+ *
+ * timeoutMs 必须由调用方把钳制后的请求预算传进来：safeFetch 默认
+ * DEFAULT_GUARD.timeoutMs=10s 是给抓站用的总时限，而 LLM 非流式调用的
+ * 预算是 20s 默认 / 思考态 60s 下限（resolveRequestTimeout）。不传的话
+ * 底层 10s 先于调用方 gate signal 触发，响应超过 10s 的模型调用必超时。
+ * 流式不设总时限（timeoutMs 省略 → safeFetchStream 以 0 表示仅 signal
+ * 控制），但 DNS 解析单独钳 10s，避免把请求预算误当 DNS 超时。
+ */
+export function llmGuardOptions(
+  init: RequestInit,
+  allowPrivateNetwork: boolean,
+  stream: boolean,
+  timeoutMs?: number,
+) {
   return {
     method: init.method,
     headers: Object.fromEntries(new Headers(init.headers).entries()),

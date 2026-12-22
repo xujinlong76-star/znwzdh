@@ -305,22 +305,28 @@ describe("Next-Gen 5.0: 2. 动态工具合成与 SSRF 沙箱执行 (Dynamic Tool
   });
 });
 
-
-describe("createGuardedApiExecutor 响应限长（流式计数，超限取消）", () => {
-  it("分块响应累计超限时拒绝并取消 reader", async () => {
+describe("createGuardedApiExecutor 响应限长（流式计数，超限 cancel）", () => {
+  it("分块响应累计超 maxResponseBytes 时拒绝并取消 reader，不先全量缓冲", async () => {
     let cancelled = false;
     const chunk = new Uint8Array(64).fill(97);
     const stream = new ReadableStream<Uint8Array>({
-      pull(controller) { controller.enqueue(chunk); },
-      cancel() { cancelled = true; },
+      pull(controller) {
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
     });
-    const mockFetch = async () => new Response(stream, { status: 200, headers: { "Content-Type": "text/plain" } });
+    const mockFetch = async () =>
+      new Response(stream, { status: 200, headers: { "Content-Type": "text/plain" } });
     const executor = createGuardedApiExecutor({
       fetchFn: mockFetch as unknown as typeof fetch,
       allowedHosts: ["example.com"],
       maxResponseBytes: 100,
     });
-    await expect(executor("https://api.example.com/big")).rejects.toThrow("Response payload exceeded threshold");
+    await expect(executor("https://api.example.com/big")).rejects.toThrow(
+      "Response payload exceeded threshold",
+    );
     expect(cancelled).toBe(true);
   });
 });

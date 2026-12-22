@@ -126,7 +126,7 @@ describe('buffer-utils：Base64 编码', () => {
   it('字节与 UTF-8 字符串编码正确', () => {
     expect(uint8ArrayToBase64(new Uint8Array([]))).toBe('')
     expect(uint8ArrayToBase64(new Uint8Array([104, 105]))).toBe('aGk=')
-    expect(stringToBase64('山羊胡')).toBe(Buffer.from('山羊胡', 'utf8').toString('base64'))
+    expect(stringToBase64('58q8')).toBe(Buffer.from('58q8', 'utf8').toString('base64'))
     expect(stringToBase64('')).toBe('')
   })
 })

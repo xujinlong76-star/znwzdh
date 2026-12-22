@@ -370,7 +370,9 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
         setOwnRecordValue(responseHeaders, key.toLowerCase(), val);
       });
 
-      // 边读边计数：不能先 arrayBuffer() 全量缓冲再检查，否则 maxBytes 无法保护内存。
+      // 读取响应体并控制尺寸：边读边计数，超限立即 cancel。
+      // 先 arrayBuffer() 全量缓冲再比大小会让 maxBytes 形同虚设——
+      // 慢速大响应/解压炸弹能在超时窗口内把内存吃满。
       const chunks: Uint8Array[] = [];
       let total = 0;
       if (res.body) {
@@ -382,20 +384,22 @@ export function createGuardedApiExecutor(options: GuardOptions = {}) {
           total += value.byteLength;
           if (total > maxBytes) {
             await reader.cancel().catch(() => undefined);
-            throw new Error(`Response payload exceeded threshold: ${total} > ${maxBytes} bytes`);
+            throw new Error(
+              `Response payload exceeded threshold: ${total} > ${maxBytes} bytes`
+            );
           }
           chunks.push(value);
         }
       }
-      const bytes = new Uint8Array(total);
+      const merged = new Uint8Array(total);
       let offset = 0;
       for (const chunk of chunks) {
-        bytes.set(chunk, offset);
+        merged.set(chunk, offset);
         offset += chunk.byteLength;
       }
 
       const decoder = new TextDecoder('utf-8');
-      const text = decoder.decode(bytes);
+      const text = decoder.decode(merged);
 
       let data: unknown = text;
       const contentType = responseHeaders['content-type'] || '';

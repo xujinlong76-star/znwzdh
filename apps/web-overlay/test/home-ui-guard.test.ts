@@ -144,7 +144,8 @@ describe('站点卡片：单外链 + 整卡热区', () => {
     // 属「钉字面量」缺陷——P0-4（2026-12-02，已入库）把相对行高换成固定 20px
     // （leading-relaxed 1.625×13=21.13px → leading-[20px]，两行省 2.25px 且恒为 40px），
     // 截断能力与等高语义都没丢，断言却假红。改为机制断言：仍要求「两行截断」与
-    // 「显式行高」同处一个类串，但不锁死行高取值（固定 px 与相对值都算）。
+    // 「显式行高」同处一个类串，但不锁死行高取值（固定 px、relaxed 与
+    // 标题窄容器两行截断用的 leading-tight 等具名行高都算显式行高）。
     // 先剥注释：类串仅存在于注释里（真实用法已删）时必须判红，不能被注释里的同名串顶上。
     const clampClassList = (stripCommentsOnly(siteCardSrc).match(/['"`][^'"`\n]*line-clamp-2[^'"`\n]*['"`]/g) ?? []).map(
       (s) => s.slice(1, -1),
@@ -152,7 +153,7 @@ describe('站点卡片：单外链 + 整卡热区', () => {
     expect(clampClassList.length, '简介必须保留 line-clamp-2 两行截断').toBeGreaterThanOrEqual(1)
     for (const cls of clampClassList) {
       expect(cls, `含 line-clamp-2 的类串缺显式行高（相邻卡会不等高）：${cls}`).toMatch(
-        /(^|\s)leading-(\[[^\]]+\]|relaxed)(\s|$)/,
+        /(^|\s)leading-(\[[^\]]+\]|none|tight|snug|normal|relaxed|loose)(\s|$)/,
       )
     }
     expect(siteCardSrc).toContain('truncate')

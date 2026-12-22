@@ -20,9 +20,9 @@ export function GlobalTopBar() {
   return (
     <header className="sticky top-0 z-30 border-b border-border/40 bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-3 px-3 sm:px-6">
-        <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2" aria-label="山羊胡首页">
+        <Link href="/" className="flex min-w-0 shrink-0 items-center gap-2" aria-label="58q8首页">
           <img src="/icons/icon-192.png" alt="" width={28} height={28} className="h-7 w-7 rounded-none object-contain" />
-          <span className="truncate text-sm font-bold tracking-tight text-foreground">山羊胡</span>
+          <span className="truncate text-sm font-bold tracking-tight text-foreground">58q8</span>
         </Link>
         <nav aria-label="主导航" className="hidden items-center gap-1 md:flex">
           {NAV_LINKS.map((link) => (

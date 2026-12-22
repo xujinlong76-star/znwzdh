@@ -247,20 +247,19 @@ describe("timeoutSignal：配置时长不直达定时器", () => {
   });
 });
 
-
-describe("llmGuardOptions 超时预算透传", () => {
-  it("非流式使用调用方预算，DNS 单独限 10 秒", () => {
-    const options = llmGuardOptions({ method: "POST" }, false, false, 60_000);
-    expect(options.timeoutMs).toBe(60_000);
-    expect(options.dnsTimeoutMs).toBe(10_000);
+describe("llmGuardOptions 超时透传（safeFetch 10s 默认不得截断 LLM 预算）", () => {
+  it("非流式：调用方预算原样进 safeFetch timeoutMs，DNS 单独钳 10s", () => {
+    const o = llmGuardOptions({ method: "POST" }, false, false, 60_000);
+    expect(o.timeoutMs).toBe(60_000);
+    expect(o.dnsTimeoutMs).toBe(10_000);
   });
-  it("非流式无有效预算时回退守卫默认值", () => {
+  it("非流式未传预算时回退守卫默认 10s", () => {
     expect(llmGuardOptions({ method: "POST" }, false, false).timeoutMs).toBe(10_000);
     expect(llmGuardOptions({ method: "POST" }, false, false, 0).timeoutMs).toBe(10_000);
   });
-  it("流式不设置总时限，但 DNS 仍独立限时", () => {
-    const options = llmGuardOptions({ method: "POST" }, false, true, 60_000);
-    expect("timeoutMs" in options).toBe(false);
-    expect(options.dnsTimeoutMs).toBe(10_000);
+  it("流式不设总时限（仅 signal 控制），DNS 仍钳 10s", () => {
+    const o = llmGuardOptions({ method: "POST" }, false, true, 60_000);
+    expect("timeoutMs" in o).toBe(false);
+    expect(o.dnsTimeoutMs).toBe(10_000);
   });
 });

@@ -163,7 +163,7 @@ describe("视觉层复测修复渲染守卫（2026-12-12 线 C）", () => {
     const html = renderToString(
       createElement(NavigationSidebar, {
         sidebarNavigationData: { navigationItems: [] } as never,
-        siteData: { basic: { title: "山羊胡导航" }, appearance: {}, navigation: {} } as never,
+        siteData: { basic: { title: "58q8导航" }, appearance: {}, navigation: {} } as never,
         focusedCategoryId: null,
         focusedSubCategoryId: null,
         onSelectCategory: () => {},
@@ -192,13 +192,13 @@ describe("视觉层复测修复渲染守卫（2026-12-12 线 C）", () => {
 });
 
 describe("顶栏品牌短名渲染守卫（2026-12-12 线 C）", () => {
-  it("移动端品牌去网址/大全，不截成「山羊胡网…」", () => {
+  it("移动端品牌去网址/大全，不截成「58q8…」", () => {
     const html = renderToString(
       createElement(
         ThemeProvider,
         null,
         createElement(NavigationToolbar, {
-          siteConfig: { basic: { title: "山羊胡网址导航大全" }, appearance: {}, navigation: {} } as never,
+          siteConfig: { basic: { title: "58q8网址导航大全" }, appearance: {}, navigation: {} } as never,
           onToggleSidebar: () => {},
           isSidebarOpen: false,
           onOpenTools: () => {},
@@ -211,7 +211,7 @@ describe("顶栏品牌短名渲染守卫（2026-12-12 线 C）", () => {
         }),
       ),
     );
-    expect(html).toContain("山羊胡导航");
+    expect(html).toContain("58q8导航");
     expect(html).not.toContain("max-w-[76px]");
   });
 });

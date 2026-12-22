@@ -14,10 +14,14 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import type { HubPluginItem } from '@/lib/navhub-api/plugins';
+import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { marketplaceItemListLd } from '@/lib/plugins/marketplace-itemlist'
+import { JsonLd } from '@/components/json-ld'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
 import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 插件市场首页（服务端取数 + 客户端岛渲染）。
@@ -37,12 +41,12 @@ import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from 
  * 无筛选时才取精选与三榜（与岛内 effect 同款条件）：避免筛选视图带无关推荐。
  */
 
-type HubPluginsResponse = { items: HubPluginItem[]; total: number }
+type HubPluginsResponse = { items: MarketplaceCard[]; total: number }
 
 type RankGroups = {
-  popular: HubPluginItem[]
-  rating: HubPluginItem[]
-  fresh: HubPluginItem[]
+  popular: MarketplaceCard[]
+  rating: MarketplaceCard[]
+  fresh: MarketplaceCard[]
 }
 
 /**
@@ -117,12 +121,26 @@ export async function generateMetadata({
     state.sort !== DEFAULT_MARKETPLACE_SORT ||
     shortlinkInvalid
   // 星标是 per-identity 视图：不进 canonical（也不被索引），只保留通用筛选
+  // 默认视图与正文同源取数（同 query、60s Data Cache 与正文首块共享）：
+  // 取数失败或目录为空时页面只剩空壳，下发 noindex,follow——与 /sites、
+  // /brief、/scenes、/videos 降级口径一致，不拿空壳冒充完整目录进索引
+  // （本页在 sitemap 静态清单内）。筛选视图本就 noindex，不额外取数。
+  // 不用 connection()：详情页注释已证伪其在 metadata 内的用法。
+  // 恢复后标记自动消失；非空目录保持可索引、canonical 不变。
+  const degraded = filtered
+    ? false
+    : await hubGet<HubPluginsResponse>(
+        `/api/plugins?sort=${DEFAULT_MARKETPLACE_SORT}&limit=${MARKET_LIST_PAGE_SIZE}`,
+        60,
+      ).then((list) => list === null || list.items.length === 0)
   const canonical = `/marketplace${buildMarketplaceQuery({ ...state, starred: false })}`
-  const title = state.q
-    ? `插件市场 · 搜索「${state.q}」`
-    : state.kind
-      ? `插件市场 · ${state.kind}`
-      : '插件市场'
+  const title = clampMetaTitle(
+    state.q
+      ? `插件市场 · 搜索「${state.q}」`
+      : state.kind
+        ? `插件市场 · ${state.kind}`
+        : '插件市场',
+  )
   const description = state.q
     ? `在插件市场搜索「${state.q}」的结果，包含网址包、工作台预设与主题扩展。`
     : '声明式网址包、工作台预设与个性化配色主题扩展中心'
@@ -131,7 +149,7 @@ export async function generateMetadata({
     description,
     alternates: { canonical },
     ...(await pageShareMetadata({ url: canonical, title, description })),
-    ...(filtered ? { robots: { index: false, follow: true } } : {}),
+    ...(filtered || degraded ? { robots: { index: false, follow: true } } : {}),
   }
 }
 
@@ -177,6 +195,7 @@ async function MarketplaceBody({
   if (kind) listQuery.set('kind', kind)
   if (q) listQuery.set('q', q)
   listQuery.set('sort', sort)
+  listQuery.set('view', 'card')
   // 全量种子：分页式「加载更多」是客户端追加，
   // 第二页起的插件卡片没有 SSR 入链（Batch E 实测 40/64 孤岛，见页头注释）。
   // API 单页上限 100，必须按 offset 取到 total；「加载更多」按钮在
@@ -190,23 +209,33 @@ async function MarketplaceBody({
     ...(hasFilter
       ? [null, null, null, null]
       : [
-          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5', 60),
-          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?featured=true&sort=featured&limit=6&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=popular&limit=5&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=rating&limit=5&view=card', 60),
+          hubGet<HubPluginsResponse>('/api/plugins?sort=new&limit=5&view=card', 60),
         ]),
   ])
 
   const rankings: RankGroups | null = popularRes && ratingRes && freshRes
     ? {
-        popular: popularRes.items,
-        rating: ratingRes.items,
-        fresh: freshRes.items,
+        popular: popularRes.items.map(projectMarketplaceCard),
+        rating: ratingRes.items.map(projectMarketplaceCard),
+        fresh: freshRes.items.map(projectMarketplaceCard),
       }
     : null
 
+  // ItemList 只在默认可索引视图输出：筛选/星标/短链失效视图已 noindex，
+  // 给它们结构化清单等于背书不该收录的 URL（与 /hot 默认视图口径一致）。
+  // origin 只认配置口径（NAVHUB_SITE_URL，生产 www），缺失不输出、不读请求头。
+  const origin = configuredSiteOrigin()
+  const itemListLd =
+    !hasFilter && !showShortlinkInvalid && origin && list
+      ? marketplaceItemListLd(origin, list.items)
+      : null
+
   return (
     <Container as="main" id="main-content">
+      {itemListLd ? <JsonLd data={itemListLd} /> : null}
       <div className="py-6 sm:py-10 space-y-6">
         {showShortlinkInvalid && (
           <div
@@ -223,9 +252,9 @@ async function MarketplaceBody({
           </div>
         )}
         <PluginMarketBoard
-          initialItems={list ? list.items : null}
+          initialItems={list ? list.items.map(projectMarketplaceCard) : null}
           initialTotal={list?.total ?? 0}
-          initialFeatured={featuredRes ? featuredRes.items : null}
+          initialFeatured={featuredRes ? featuredRes.items.map(projectMarketplaceCard) : null}
           initialRankings={rankings}
           initialQ={q}
         />

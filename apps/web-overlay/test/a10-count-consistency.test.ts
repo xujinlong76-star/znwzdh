@@ -17,7 +17,7 @@ const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8')
 describe('A-10 计数口径', () => {
   it('meta：精选大于收录时不拼子集措辞', () => {
     const desc = homeMetaDescription({
-      brand: '山羊胡',
+      brand: '58q8',
       rawDescription: '',
       totalCollected: 6640,
       curatedNavigable: 6676,
@@ -29,7 +29,7 @@ describe('A-10 计数口径', () => {
 
   it('meta：精选小于收录时可拼「其中精选」', () => {
     const desc = homeMetaDescription({
-      brand: '山羊胡',
+      brand: '58q8',
       rawDescription: '',
       totalCollected: 6640,
       curatedNavigable: 1200,

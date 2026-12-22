@@ -179,7 +179,7 @@ describe("v1 兼容", () => {
   it("旧 v1 包可恢复且申报 integrity=unverified-legacy", async () => {
     const pack = {
       version: "1.0",
-      generator: "山羊胡 2026 Sovereign Backup Engine",
+      generator: "58q8 2026 Sovereign Backup Engine",
       exportedAt: Date.now(),
       categories: [],
       sites: [
@@ -218,7 +218,7 @@ describe("v1 兼容", () => {
   it("v1 包 stats 与数组不一致（截断伪装）→ 400 counts_mismatch", async () => {
     const pack = {
       version: "1.0",
-      generator: "山羊胡 2026 Sovereign Backup Engine",
+      generator: "58q8 2026 Sovereign Backup Engine",
       exportedAt: Date.now(),
       categories: [],
       sites: [
@@ -275,7 +275,7 @@ describe("前端包装形态 { backup }：恢复页实际发出的请求体", ()
   it("v1 旧包经包装体预演：unverified-legacy，新站点计入 wouldRestore", async () => {
     const pack = {
       version: "1.0",
-      generator: "山羊胡 2026 Sovereign Backup Engine",
+      generator: "58q8 2026 Sovereign Backup Engine",
       exportedAt: Date.now(),
       categories: [],
       sites: [
@@ -320,7 +320,7 @@ describe("前端包装形态 { backup }：恢复页实际发出的请求体", ()
     };
     return {
       schemaVersion: 2,
-      generator: "山羊胡 2026 Sovereign Backup Engine",
+      generator: "58q8 2026 Sovereign Backup Engine",
       exportedAt: Date.now(),
       counts: { categories: payload.categories.length, sites: payload.sites.length },
       payloadSha256: createHash("sha256").update(canonical(payload)).digest("hex"),
@@ -423,7 +423,7 @@ describe("前端包装形态 { backup }：恢复页实际发出的请求体", ()
     await ctx.repo.run("DELETE FROM jobs WHERE kind = 'backup_restore'");
     const pack = {
       version: "1.0",
-      generator: "山羊胡 2026 Sovereign Backup Engine",
+      generator: "58q8 2026 Sovereign Backup Engine",
       exportedAt: Date.now(),
       categories: [{ id: "v1w-async-cat", title: "v1 包装异步分类", slug: "v1-wrapper-async" }],
       sites: [

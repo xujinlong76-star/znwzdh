@@ -29,20 +29,21 @@ describe('/hot 热度重算时间戳接线', () => {
     expect(page).toContain("hubGetWithRetry<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0, 3000, 0)")
     expect(page).toContain('recomputedAt: trendingRes?.recomputedAt ?? null')
     // P2-10 起 HotView 多了插件排行两个 prop，JSX 随之换行；U-239+U-240
-    // 又加 initialTab / initialFilterQuery 两个首帧初值 prop；透传本身不变
+    // 又加 initialTab / initialFilterQuery 两个首帧初值 prop；透传本身不变。
+    // 后加 JsonLd 后 HotView 进了 fragment 包裹，缩进 6→8 空格，props 不变
     expect(page).toContain(
       `<HotView
-      initialTrending={trending}
-      initialFresh={fresh}
-      recomputedAt={recomputedAt}
-      degraded={degraded}
-      initialPluginRankings={pluginRankings}
-      pluginDegraded={pluginDegraded}
-      initialTab={initialTab}
-      initialFilterQuery={initialFilterQuery}
-      initialDomain={initialDomain}
-      categoryNames={categoryNames}
-    />`,
+        initialTrending={trending}
+        initialFresh={fresh}
+        recomputedAt={recomputedAt}
+        degraded={degraded}
+        initialPluginRankings={pluginRankings}
+        pluginDegraded={pluginDegraded}
+        initialTab={initialTab}
+        initialFilterQuery={initialFilterQuery}
+        initialDomain={initialDomain}
+        categoryNames={categoryNames}
+      />`,
     )
   })
 

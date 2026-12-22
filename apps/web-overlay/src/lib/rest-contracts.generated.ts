@@ -3294,6 +3294,12 @@ export interface SubmissionCreateResponse {
   ok: true;
   message: string;
   siteId: string;
+  receipt: {
+    number: number;
+    siteId: string;
+    status: "pending";
+    submittedAt: number;
+  };
 }
 
 /**
@@ -3328,6 +3334,23 @@ export interface SubmissionFeedbackResponse {
     reason: string;
     reviewedAt: number | null;
   })[];
+}
+
+/**
+ * GET /api/submissions/receipt/{siteId}
+ */
+export interface SubmissionReceiptResponse {
+  ok: true;
+  receipt: {
+    number: number;
+    siteId: string;
+    title: string;
+    url: string;
+    status: "pending" | "approved" | "rejected";
+    reason: string;
+    submittedAt: number;
+    reviewedAt: number | null;
+  };
 }
 
 /**
@@ -4395,6 +4418,7 @@ export interface RestContractRoutes {
   "GET /api/sites/{id}/verify": SiteVerifyStatusResponse;
   "GET /api/storage/list": StorageAssetListResponse;
   "GET /api/submissions/feedback": SubmissionFeedbackResponse;
+  "GET /api/submissions/receipt/{siteId}": SubmissionReceiptResponse;
   "GET /api/tags": TagListResponse;
   "GET /api/tags/resolve": ResolveTagResponse;
   "GET /api/tags/{id}/related": RelatedTagsResponse;

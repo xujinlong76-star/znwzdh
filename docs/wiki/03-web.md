@@ -216,7 +216,7 @@ function hubUrl(path: string): string {
 
 | 部分 | 位置 | 说明 |
 | --- | --- | --- |
-| Manifest | [manifest.ts](../../apps/web-overlay/src/app/manifest.ts) | **静态值**（不走中枢配置）——manifest 被浏览器缓存且参与安装提示，动态化收益低、风险高（中枢不可用时安装元信息会丢）。`standalone` + 主题色 `#378ADD` + 快捷方式（热度榜/标签云/我的收藏） |
+| Manifest | [manifest.ts](../../apps/web-overlay/src/app/manifest.ts) | 名称/描述/品牌色/图标跟随后台站点设置（`readSiteSettings`，中枢不可达时归一化默认值）。`standalone` + 主题色默认 `#ffffff`（与 layout 浅色 meta theme-color 同源，后台 `appearance.themeColor` 配置时两处一起跟随）+ 快捷方式（场景工作流/热度榜/标签云/我的收藏/离线阅读） |
 | Service Worker | `public/sw.js` | 导航 **network-first** 离线回退；**API 不走缓存**；静态资源 SWR |
 | **更新提示** | [pwa-register.tsx](../../apps/web-overlay/src/components/pwa-register.tsx) | 监听 `updatefound` → `installed` 且**当前页已被旧 SW 控制**（`navigator.serviceWorker.controller` 存在）才提示「有新版本可用」（刷新/稍后浮条）——首次安装时 `controller` 为 null，**不提示**（首次访问不该被要求刷新）。点「刷新」→ `location.reload()`；`controllerchange` 自动刷新用 `updatePromptedRef` + `sessionStorage('pwa-reloaded')` 双闸门，**避免首次 `clients.claim()` 误触发刷新**与多标签页重复刷新 |
 | 图标 | `scripts/gen-pwa-icons.mjs` | 从 SVG 栅格化生成 192 / 512 / maskable / apple-touch-icon |

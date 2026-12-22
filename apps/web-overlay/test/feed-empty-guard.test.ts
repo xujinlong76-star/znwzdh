@@ -31,17 +31,23 @@ describe("feed 空降级守卫", () => {
     expect(src).toContain("'retry-after': '300'");
   });
 
-  it("视频 sitemap：空目录回 503，不生成空 sitemap 长缓存", () => {
+  it("视频 sitemap：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
     const src = overlayFile("src/app/videos/sitemap.xml/route.ts");
-    expect(src).toContain("if (items.length === 0)");
+    expect(src).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
     expect(src).toContain("video catalog temporarily unavailable");
-    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("const sitemap = generateVideoSitemapXml"));
+    // 抛错点必须在 buildVideoSitemapXml（'use cache'）内，空结果才不进缓存；
+    // 且在生成器调用之前，空 sitemap 根本不生成
+    expect(src.indexOf("items.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
+    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("return generateVideoSitemapXml"));
+    expect(src).toContain("'retry-after': '300'");
   });
 
-  it("视频 feed：空目录回 503，不生成空 feed 长缓存", () => {
+  it("视频 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
     const src = overlayFile("src/app/videos/feed.xml/route.ts");
-    expect(src).toContain("if (items.length === 0)");
+    expect(src).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
     expect(src).toContain("video catalog temporarily unavailable");
-    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("const feed = generateVideoRssFeed"));
+    expect(src.indexOf("items.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
+    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("return generateVideoRssFeed"));
+    expect(src).toContain("'retry-after': '300'");
   });
 });

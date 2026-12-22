@@ -95,7 +95,13 @@ export function expandGlobs(patterns) {
       continue;
     }
     const dir = dirname(pattern);
-    const re = new RegExp("^" + pattern.split("/").pop().replace(/\./g, "\\.").replace(/\*/g, ".*") + "$");
+    // 通配只认 *：其余正则元字符全部转义（CodeQL js/regex-injection +
+    // js/incomplete-sanitization #355/#354——旧版只转义 . 与 *，参数里的
+    // + ? ( ) [ ] { } ^ $ | \ 会被当正则语法，文件名含这些字符即误匹配）
+    const base = pattern.split("/").pop() ?? "";
+    const re = new RegExp(
+      "^" + base.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$",
+    );
     const hits = existsSync(dir) ? readdirSync(dir).filter((name) => re.test(name)).map((name) => join(dir, name)) : [];
     if (hits.length === 0) missing.push(pattern);
     else files.push(...hits);
@@ -146,11 +152,15 @@ function main() {
 
   // 1) 隔离台账（单一事实源 e2e/QUARANTINE.md）到期校验
   let quarantineEntries = [];
-  if (!existsSync(opts.quarantine)) {
+  let ledgerText;
+  try {
+    ledgerText = readFileSync(opts.quarantine, "utf8");
+  } catch (err) {
+    if (err?.code !== "ENOENT") throw err;
     console.error(`❌ 隔离台账不存在：${opts.quarantine}（单一事实源缺失，不当作 0 条）`);
     process.exit(2);
   }
-  const parsedLedger = parseQuarantineLedger(readFileSync(opts.quarantine, "utf8"));
+  const parsedLedger = parseQuarantineLedger(ledgerText);
   quarantineEntries = parsedLedger.entries;
   for (const p of parsedLedger.problems) problems.push(`隔离台账形状问题：${p}`);
   const expired = expiredQuarantine(quarantineEntries, now);
@@ -194,7 +204,14 @@ function main() {
 
   // 3) 更新历史（CI 以 artifact 保存 ≥90 天，不自动回写仓库）
   const historyPath = resolve(opts.history);
-  const history = existsSync(historyPath) ? JSON.parse(readFileSync(historyPath, "utf8")) : { version: 1, runs: [], tests: {} };
+  // 直接读、ENOENT 当空历史（CodeQL js/file-system-race #356：
+  // existsSync 检查与 readFileSync 之间文件可被换掉）
+  let history = { version: 1, runs: [], tests: {} };
+  try {
+    history = JSON.parse(readFileSync(historyPath, "utf8"));
+  } catch (err) {
+    if (err?.code !== "ENOENT") throw err;
+  }
   const next = updateHistory(history, {
     at: now,
     files: scannedFiles,

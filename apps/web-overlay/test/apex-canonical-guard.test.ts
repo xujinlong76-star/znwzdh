@@ -11,7 +11,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const APEX = 'https://58q8.com'
+// 边界正则而非子串包含（CodeQL js/incomplete-url-substring-sanitization
+// #353）：apex 后跟词字符/连字符是另一个域名不算残留；跟 / . 引号空白
+// 或行尾才是裸域字面量（含 58q8.com.evil 形态同样命中）
+const APEX_RE = /https:\/\/58q8\.com(?![\w-])/
 const TEXT_EXT = /\.(ts|tsx|js|jsx|mjs|json|txt|md|xml|webmanifest)$/
 
 function scan(dir: string, offenders: string[], counter: { files: number }) {
@@ -20,7 +23,7 @@ function scan(dir: string, offenders: string[], counter: { files: number }) {
     if (entry.isDirectory()) scan(p, offenders, counter)
     else if (TEXT_EXT.test(entry.name)) {
       counter.files += 1
-      if (readFileSync(p, 'utf8').includes(APEX)) offenders.push(p)
+      if (APEX_RE.test(readFileSync(p, 'utf8'))) offenders.push(p)
     }
   }
 }

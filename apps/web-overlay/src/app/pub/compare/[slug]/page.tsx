@@ -109,6 +109,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description: '别人分享的对照表：冻结在某一天的只读对照，内容不再更新。',
       alternates: { canonical },
       robots: { index: false, follow: true },
+      // 降级分支同样补分享卡：分享页恰恰最需要 og:url/标题，
+      // 根布局 openGraph 无 url，漏了工厂卡片退回站点级。
+      ...(await pageShareMetadata({
+        url: canonical,
+        title: '对照表分享',
+        description: '别人分享的对照表：冻结在某一天的只读对照，内容不再更新。',
+      })),
     }
   }
   const count = probe.data.snapshot.items.length
@@ -116,7 +123,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // 标题用对比项真实站名（此前全站每张分享页同题「对照表分享」，搜索
   // 结果与分享卡都无法区分）；取不到站名才回通用题。分享卡走
   // pageShareMetadata 工厂补 og:url/twitter（根布局 openGraph 无 url，
-  // 此前本页分享卡漏网）。降级态分支不在本切片范围。
+  // 此前本页分享卡漏网）。降级态分支已于 2026-12-22 同口径补齐。
   const names = probe.data.snapshot.items
     .map((item) => normalizeComparisonItem(item)?.title.trim())
     .filter((name): name is string => Boolean(name))

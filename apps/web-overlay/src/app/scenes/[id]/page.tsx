@@ -70,10 +70,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (probe.status === 'miss') notFound()
   if (probe.status !== 'ok') {
     // 取数失败：通用元数据（标题与索引页区分），不从 URL 段编造场景名/计数
+    const canonical = sceneCanonical(safeId)
+    const title = '场景包详情'
+    const description = '按步骤把一件事办完的网站流程：每一步都给能直接打开的网站。'
     return {
-      title: '场景包详情',
-      description: '按步骤把一件事办完的网站流程：每一步都给能直接打开的网站。',
-      alternates: { canonical: sceneCanonical(safeId) },
+      title,
+      description,
+      alternates: { canonical },
+      // 降级分支同样补分享卡（根布局 openGraph 无 url/title）；不指
+      // 动态卡——场景名/计数没取到，默认品牌卡更诚实（同 tags 口径）。
+      ...(await pageShareMetadata({ url: canonical, title, description })),
     }
   }
   const scene = probe.data.scene

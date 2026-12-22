@@ -351,8 +351,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     ? `【已失效】${site.title} · ${categoryName ?? '站点详情'}`
     : `${site.title} · ${categoryName ?? '站点详情'}`
   const baseDescription = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
+  // metadata 层不加载平替/同类关系，拿不到实际存在性：summary 落无承接档，
+  // 不在摘要里宣称「可用平替」（横幅层按实际存在性分级，见 site-detail-view）
   const description = brokenNotice
-    ? `该站点已失效，本页保留存档信息与可用平替。${baseDescription}`.slice(0, 160)
+    ? `${brokenNotice.summary}${baseDescription}`.slice(0, 160)
     : baseDescription
   // 收录口径与 sitemap 同源（sitemap 只收 status=active）：pending 未审核、
   // archived 已归档的详情页此前成功分支不看 status，外链/内链直达即可被

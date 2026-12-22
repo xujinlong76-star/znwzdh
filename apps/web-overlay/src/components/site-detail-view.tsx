@@ -651,7 +651,14 @@ export function SiteDetailView({
   // broken 明示（2026-12-23 拍板保留收录）：只由服务端下发的 status/health
   // 判定，initialSite 直出进 SSR HTML，不等本机测速/客户端拉取；巡检证据
   // 缺失时 evidence=null，横幅只说已标记失效、不编日期。
-  const brokenNotice = brokenSiteNotice({ status: site.status, health: site.health })
+  const brokenNotice = brokenSiteNotice({
+    status: site.status,
+    health: site.health,
+    // 承接文案按实际存在性分级：关系平替或兜底平替确有才宣称平替，
+    // 同类候选确有才宣称同类承接（分类链接本身不算同类站点存在）
+    hasAlternatives: alternatives.length > 0 || alternativesFallback.length > 0,
+    hasRelated: relatedCandidates.length > 0,
+  })
   // 死链恢复的 Wayback 链接定向到「收录时刻」最近的快照（research #4）：
   // 用户看到的是收录时样子的页面，而不是站下线/改版后的最新快照。
   // 没有收录时间时回落到 `*`（最新快照）。
@@ -1072,7 +1079,7 @@ export function SiteDetailView({
                   <strong>{brokenNotice.headline}。</strong>
                   本站已将其标记为失效
                   {brokenNotice.evidence ? `（${brokenNotice.evidence}）` : ''}
-                  ，原站链接可能无法打开。本页保留收录信息，下方平替与同类站点仍可正常使用。
+                  ，原站链接可能无法打开。{brokenNotice.carryover}
                 </span>
               ) : (
                 <span>当前站点巡检或本机测速不可达，建议调取历史网页快照，或查阅下方的对标平替与生态方案。</span>

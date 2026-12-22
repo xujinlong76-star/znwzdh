@@ -111,10 +111,25 @@ export function isDetailDeadLink(input: {
   return input.livePingReachable === false;
 }
 
-/** broken 明示文案：标题恒定，证据只拼真实巡检字段、缺失为 null。 */
+/** broken 明示文案：标题恒定，证据/承接文案按真实巡检与实际存在性分级。 */
 export interface BrokenSiteNotice {
   headline: string;
   evidence: string | null;
+  /** metadata 摘要前缀：只有确有平替才宣称「可用平替」。 */
+  summary: string;
+  /** 横幅承接句：按平替/同类实际存在分级，无承接时只指历史快照。 */
+  carryover: string;
+}
+
+/** 失效语义状态码（与 site-health isDeadLinkStatus 同口径）：404/410/451/5xx。 */
+function isBrokenEvidenceStatus(httpStatus: number | null | undefined): boolean {
+  if (typeof httpStatus !== "number" || !Number.isFinite(httpStatus)) return false;
+  return (
+    httpStatus === 404 ||
+    httpStatus === 410 ||
+    httpStatus === 451 ||
+    (httpStatus >= 500 && httpStatus <= 599)
+  );
 }
 
 /**
@@ -123,30 +138,60 @@ export interface BrokenSiteNotice {
  *
  * 只认库内 status=broken 这一已定性标记——巡检 dead 档但 status 仍
  * active 的站走 isDetailDeadLink 的既有横幅，不在此升级为「已失效」
- * 定性。证据只用 health 的真实字段：lastCheckedAt 有值才写巡检日期，
- * httpStatus 有值才写状态码，两者皆缺 evidence=null，调用方只说
- * 「已标记为失效」，不编日期、不编原因。
+ * 定性。
+ *
+ * 证据分级：只在 httpStatus 为失效语义（404/410/451/5xx）或已巡检
+ * （lastCheckedAt 有值）且 ok=false 时呈现。200 是正常响应、401/403/429
+ * 是反爬/登录墙/限流，都不作失效证据——ok=false 时只写「巡检未通过」、
+ * 不把这类状态码写进证据；只有巡检日期而无失效语义时 evidence=null，
+ * 日期本身不是失效证据。未巡检时 ok=false 是列默认值（site-health
+ * 单一状态源），不得读成巡检失败。证据缺失时调用方只说「已标记为
+ * 失效」，不编日期、不编原因。
+ *
+ * 文案分级：hasAlternatives / hasRelated 必须是调用方实测的实际存在性
+ * （关系平替/兜底平替、同类候选），缺省按不存在处理——无平替不宣称
+ * 「可用平替」，无同类不宣称同类承接，metadata 层拿不到存在性时
+ * 自然落到无承接档。
  */
 export function brokenSiteNotice(input: {
   status?: string | null | undefined;
   health?: {
+    ok?: boolean | null | undefined;
     lastCheckedAt?: number | null | undefined;
     httpStatus?: number | null | undefined;
   } | null | undefined;
+  hasAlternatives?: boolean | undefined;
+  hasRelated?: boolean | undefined;
 }): BrokenSiteNotice | null {
   if (input.status !== "broken") return null;
-  const parts: string[] = [];
   const checkedAt = input.health?.lastCheckedAt;
-  if (typeof checkedAt === "number" && Number.isFinite(checkedAt) && checkedAt > 0) {
-    const day = new Date(checkedAt).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" });
-    parts.push(`最近一次巡检于 ${day} 完成`);
-  }
+  const checked =
+    typeof checkedAt === "number" && Number.isFinite(checkedAt) && checkedAt > 0
+      ? checkedAt
+      : null;
   const httpStatus = input.health?.httpStatus;
-  if (typeof httpStatus === "number" && Number.isFinite(httpStatus) && httpStatus > 0) {
-    parts.push(`返回 HTTP ${httpStatus}`);
+  const deadStatus = isBrokenEvidenceStatus(httpStatus);
+  const checkedFailure = checked !== null && input.health?.ok === false;
+  let evidence: string | null = null;
+  if (deadStatus || checkedFailure) {
+    const parts: string[] = [];
+    if (checked !== null) {
+      const day = new Date(checked).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" });
+      parts.push(`最近一次巡检于 ${day} 完成`);
+    }
+    // 只有失效语义状态码进证据；ok=false + 200/403 等只报巡检未通过
+    parts.push(deadStatus ? `返回 HTTP ${httpStatus}` : "巡检未通过");
+    evidence = parts.join("，");
   }
-  return {
-    headline: "该站点已失效",
-    evidence: parts.length > 0 ? parts.join("，") : null,
-  };
+  const summary = input.hasAlternatives
+    ? "该站点已失效，本页保留存档信息与可用平替。"
+    : input.hasRelated
+      ? "该站点已失效，本页保留存档信息与同类站点。"
+      : "该站点已失效，本页保留存档信息。";
+  const carryover = input.hasAlternatives
+    ? "本页保留收录信息，下方平替仍可正常使用。"
+    : input.hasRelated
+      ? "本页保留收录信息，下方同类站点仍可正常使用。"
+      : "本页保留收录信息，可查看历史网页快照。";
+  return { headline: "该站点已失效", evidence, summary, carryover };
 }

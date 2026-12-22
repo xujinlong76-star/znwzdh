@@ -146,6 +146,8 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
     // www.soduanju.com / www.zongyimi.com 已裁决纳入（修复前被拦致
     // 快照恒空）；断言仍钉死精确集合、无后缀放宽，详见
     // drama-trusted-hosts.test.ts。
+    // 2026-12-18 #893 新增虎嗅动态源（covered），endpoint 主机
+    // moment-api.huxiu.com 自动并入白名单，本处同步补入。
     expect([...HOTLIST_TRUSTED_HOSTS].sort()).toEqual(
       [
         "weibo.com",
@@ -157,6 +159,7 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
         "hn.algolia.com",
         "www.soduanju.com",
         "www.zongyimi.com",
+        "moment-api.huxiu.com",
       ].sort(),
     );
   });

@@ -593,6 +593,7 @@ jobs:
         id: isr-build
         env:
           NAVHUB_SITE_URL: http://localhost:${{ steps.isr-ports.outputs.web_port }}
+          NAVHUB_E2E_PROD: '1'
       # 把构建期烤出的 sitemap/robots 快照连同路由缓存一起删掉，逼第一次请求走
       # 真·运行时渲染（读活着的中枢），而不是吃 300s 的旧快照。
       # 只删 `.body`/`.meta` 这一对文件：`server/app/sitemap.xml/` 是同名的**目录**
@@ -615,6 +616,7 @@ jobs:
           echo $! > "$RUNNER_TEMP/web.pid"
         env:
           NAVHUB_SITE_URL: http://localhost:${{ steps.isr-ports.outputs.web_port }}
+          NAVHUB_E2E_PROD: '1'
       - name: ISR 线上抽查
         id: isr-live
         # 就绪判据要盯「中枢喂进来的条目」（/site/{id}），不是任意 <loc>：

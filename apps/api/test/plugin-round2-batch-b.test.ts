@@ -265,6 +265,8 @@ describe("B 批：管理与信任修复", () => {
 
     // 列表：我的评价 installedNow=false（已卸载），他人的=true
     const list = await app.inject({ method: "GET", url: "/api/plugins/b-review-pack/reviews" });
+    // 公开评价白名单刻意不返回 identity（防匿名身份被收割）；用评价标题关联夹具，
+    // 同时验证「已卸载」与「仍安装」徽章都按当前安装状态计算。
     const items = (JSON.parse(list.body) as { items: { title: string; installedNow: boolean; identity?: string }[] }).items;
     expect(items.find((i) => i.title === "改后")?.installedNow).toBe(false);
     expect(items.find((i) => i.title === "不错")?.installedNow).toBe(true);

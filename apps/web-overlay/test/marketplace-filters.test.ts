@@ -4,6 +4,7 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   countSortDegenerateKind,
   isCountSortDegenerate,
+  marketplaceSortLabel,
 } from '../src/lib/plugins/marketplace-filters'
 
 /**
@@ -72,5 +73,21 @@ describe('isCountSortDegenerate（排序退化注明）', () => {
 
   it('DEFAULT_MARKETPLACE_SORT 是 trending，首屏默认即计数型排序', () => {
     expect(DEFAULT_MARKETPLACE_SORT).toBe('trending')
+  })
+
+  it('退化时排序标签诚实化：无数据不叫飙升榜/星标最多（假榜诚实化）', () => {
+    // 旧行为：全 0 时下拉仍写「🔥 7天飙升榜」，只有下方小字注明退化，
+    // 标题本身仍在宣称一个不存在的榜。标签须随退化改口。
+    expect(marketplaceSortLabel('trending', 'trending')).toBe('最新发布（暂无飙升数据）')
+    expect(marketplaceSortLabel('stars', 'star')).toBe('最新发布（暂无星标）')
+    expect(marketplaceSortLabel('popular', 'install')).toBe('最新发布（暂无安装）')
+    expect(marketplaceSortLabel('rating', 'review')).toBe('最新发布（暂无评价）')
+  })
+
+  it('未退化时标签不变，退化种类与排序不匹配时不改口', () => {
+    expect(marketplaceSortLabel('trending', null)).toBe('🔥 7天飙升榜')
+    expect(marketplaceSortLabel('stars', null)).toBe('星标最多')
+    expect(marketplaceSortLabel('new', null)).toBe('最新发布')
+    expect(marketplaceSortLabel('trending', 'star')).toBe('🔥 7天飙升榜')
   })
 })

@@ -1,4 +1,4 @@
-import { stripHtmlTags } from "./bookmark-parser.ts";
+import { stripHtmlTags } from "./html-text.ts";
 
 type HtmlMetadataTag = {
   name: string;

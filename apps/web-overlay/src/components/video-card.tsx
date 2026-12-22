@@ -305,8 +305,10 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                     <button
                         type="button"
                         onClick={handleToggleWatchLater}
+                        aria-label={`${inWatchLater ? '移出稍后再看' : '稍后再看'}：${item.title}`}
+                        aria-pressed={inWatchLater}
                         title={inWatchLater ? '已加入稍后再看' : '稍后再看'}
-                        className={`p-2.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
+                        className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg backdrop-blur-md transition-all duration-200 ${
                             inWatchLater
                                 ? 'bg-primary text-primary-foreground shadow-md'
                                 : 'bg-black/60 text-white/80 hover:bg-black/85 hover:text-white'
@@ -317,8 +319,10 @@ export const VideoCard = React.memo(function VideoCard({ item, priority = false 
                     <button
                         type="button"
                         onClick={handleSaveOffline}
+                        aria-label={`${isSavedOffline ? '已在离线清单' : '保存到离线清单'}：${item.title}`}
+                        aria-pressed={isSavedOffline}
                         title={isSavedOffline ? '已在离线清单' : '保存到离线清单'}
-                        className={`p-2.5 rounded-lg backdrop-blur-md transition-all duration-200 ${
+                        className={`min-h-11 min-w-11 flex items-center justify-center rounded-lg backdrop-blur-md transition-all duration-200 ${
                             isSavedOffline
                                 ? 'bg-emerald-600 text-white shadow-md'
                                 : 'bg-black/60 text-white/80 hover:bg-black/85 hover:text-white'

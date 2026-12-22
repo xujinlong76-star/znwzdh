@@ -445,7 +445,7 @@ describe("AI 自然语言插件生成与修饰端点 (POST /api/user/ai/plugin/g
         manifestVersion: 1,
         kind: "site-pack",
         name: "AI 创意插件",
-        description: "由 AI 规划生成的山羊胡声明式插件",
+        description: "由 AI 规划生成的58q8声明式插件",
         version: "1.0.0",
         author: "developer-test-01",
         license: "MIT",

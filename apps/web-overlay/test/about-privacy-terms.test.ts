@@ -13,7 +13,7 @@ import { Footer } from "../src/components/footer";
 describe("关于/隐私/条款三页", () => {
   it("关于页：定位与主要入口", () => {
     const html = renderToString(createElement(AboutPage));
-    expect(html).toContain("关于山羊胡");
+    expect(html).toContain("关于58q8");
     expect(html).toContain('href="/category"');
     expect(html).toContain('href="/me/feedback"');
     // P0 承接枢纽内链（2026-12-19 战略轮次65）：场景/平替两枢纽须从关于页主要入口可达，

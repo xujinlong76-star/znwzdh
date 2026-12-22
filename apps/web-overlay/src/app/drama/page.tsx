@@ -21,6 +21,7 @@ import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 import { JsonLd } from "@/components/json-ld";
 import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { itemListLd } from "@/lib/seo/json-ld";
+import { pageShareMetadata } from "@/lib/seo/metadata";
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
@@ -74,8 +75,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "短剧专区",
     description,
-    alternates: { canonical: '/drama' },
-    ...(await pageShareMetadata({ url: "/drama", title: "短剧专区", description })),
+    alternates: { canonical: "/drama" },
+    ...(await pageShareMetadata({
+      url: "/drama",
+      title: "短剧专区",
+      description,
+    })),
   };
 }
 

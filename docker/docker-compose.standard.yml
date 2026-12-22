@@ -55,7 +55,7 @@ services:
       # 必须与 lite 的 api 分开：`api` 服务没有 profile，`--profile standard` 会把它
       # 一起带起来，两个容器抢同一个宿主机 8787 → 后启动的那个直接
       # "port is already allocated"，standard 这条路径开箱就是坏的。
-      - "${NAVHUB_STANDARD_PORT:-8788}:8787"
+      - "127.0.0.1:${NAVHUB_STANDARD_PORT:-8788}:8787"
     volumes:
       - navhub-data:/data
       # 密钥分离（A14）：与 lite api 同口径，secret 落独立卷
@@ -91,6 +91,8 @@ services:
       NAVHUB_LLM_JSON_MODE: ${NAVHUB_LLM_JSON_MODE:-}
       NAVHUB_LLM_THINKING: ${NAVHUB_LLM_THINKING:-}
       NAVHUB_LLM_ALLOW_PRIVATE: ${NAVHUB_LLM_ALLOW_PRIVATE:-}
+      # 插件同步内联任务硬预算（与 api 服务同口径，默认 300000）。
+      NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS: ${NAVHUB_PLUGIN_SYNC_INLINE_TIMEOUT_MS:-}
       NAVHUB_LLM_COST_PER_1K_TOKENS: ${NAVHUB_LLM_COST_PER_1K_TOKENS:-}
       NAVHUB_LLM_QUOTA_IDENTITY_CALLS: ${NAVHUB_LLM_QUOTA_IDENTITY_CALLS:-}
       NAVHUB_LLM_QUOTA_IDENTITY_TOKENS: ${NAVHUB_LLM_QUOTA_IDENTITY_TOKENS:-}

@@ -19,7 +19,7 @@ import type { HubSite } from '@/lib/navhub-api/types';
 
 export const size = OG_IMAGE_SIZE
 export const contentType = OG_IMAGE_CONTENT_TYPE
-export const alt = '山羊胡站点分享卡片'
+export const alt = '58q8站点分享卡片'
 
 // 取站点详情拼 OG 卡片数据：站点 + 所属分类标签。
 async function loadCardData(id: string) {
@@ -56,12 +56,12 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ id:
       brand,
       sectionLabel: 'SITE DIRECTORY',
       kindPill: data?.categoryPill ?? 'SITE',
-      hero: hero || 'Shanyanghu',
+      hero: hero || '58q8',
       subline: site && hero !== host && host ? host : null,
       metaLine: site
         ? tagCount > 0
-          ? `${tagCount} tags curated on Shanyanghu`
-          : 'Curated entry on Shanyanghu'
+          ? `${tagCount} tags curated on 58q8`
+          : 'Curated entry on 58q8'
         : 'curated links & categories',
       footnote: 'Reviewed, categorized and cross-linked',
       cta: 'Visit site',

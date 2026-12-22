@@ -602,7 +602,7 @@ export function toDeclarativeLayoutPack(
       id: preset.id,
       name: preset.name,
       description: preset.description,
-      author: '山羊胡导航 · 新手预设包',
+      author: '58q8导航 · 新手预设包',
       tags: ['新手预设', preset.scene, 'Bento'],
       createdAt: new Date(options.createdAt ?? Date.now()).toISOString(),
       stats: {

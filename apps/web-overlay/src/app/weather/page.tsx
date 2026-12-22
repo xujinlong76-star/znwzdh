@@ -16,7 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
     title: '天气',
     description,
     alternates: { canonical: '/weather' },
-    ...(await pageShareMetadata({ url: '/weather', title: '天气', description })),
+    ...(await pageShareMetadata({
+      url: '/weather',
+      title: '天气',
+      description,
+    })),
   }
 }
 

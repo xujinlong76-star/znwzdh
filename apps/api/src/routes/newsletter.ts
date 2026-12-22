@@ -51,10 +51,10 @@ function page(title: string, body: string): string {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<meta name="robots" content="noindex">` +
-    `<title>${title} · 山羊胡导航</title></head>` +
+    `<title>${title} · 58q8导航</title></head>` +
     `<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.7">` +
     `<h1 style="font-size:1.25rem">${title}</h1>${body}` +
-    `<p><a href="/">回到山羊胡导航</a></p></body></html>`;
+    `<p><a href="/">回到58q8导航</a></p></body></html>`;
 }
 
 /** 中间页：表单 POST 回同一路径，隐藏域带邮箱与令牌（不进 URL 历史之外的新位置）。 */
@@ -113,9 +113,9 @@ export const newsletterRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         // 只向订阅者本人发确认信；投递失败不回滚 pending，用户可重新订阅重发
         await ctx.mail.sendMail({
           to: email,
-          subject: "确认订阅山羊胡导航快讯",
+          subject: "确认订阅58q8导航快讯",
           text:
-            `你（或有人用这个邮箱）订阅了山羊胡导航快讯。\n\n` +
+            `你（或有人用这个邮箱）订阅了58q8导航快讯。\n\n` +
             `打开链接并点击按钮确认订阅（48 小时内有效）：\n${link}\n\n` +
             `如果不是你本人操作，忽略这封邮件即可，不会收到任何快讯；` +
             `也可以打开 ${reject} 明确拒绝。`,
@@ -142,7 +142,7 @@ export const newsletterRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       }
       return reply
         .type("text/html")
-        .send(confirmPage("确认订阅", "点击下面的按钮，确认订阅山羊胡导航快讯。", "/api/newsletter/confirm", email, parsed.data.token, "确认订阅"));
+        .send(confirmPage("确认订阅", "点击下面的按钮，确认订阅58q8导航快讯。", "/api/newsletter/confirm", email, parsed.data.token, "确认订阅"));
     },
   );
 
@@ -166,14 +166,14 @@ export const newsletterRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       const unsub = `${base()}/api/newsletter/unsubscribe?email=${encodeURIComponent(email)}&token=${encodeURIComponent(outcome.unsubscribeToken)}`;
       await ctx.mail.sendMail({
         to: email,
-        subject: "已订阅山羊胡导航快讯",
+        subject: "已订阅58q8导航快讯",
         text:
           `订阅已确认。快讯上线后会发到这个邮箱，每封底部都有退订链接。\n\n` +
           `随时退订：${unsub}\n`,
       });
       return reply
         .type("text/html")
-        .send(page("订阅成功", "<p>已确认订阅山羊胡导航快讯。退订链接已发到你的邮箱，随时可退。</p>"));
+        .send(page("订阅成功", "<p>已确认订阅58q8导航快讯。退订链接已发到你的邮箱，随时可退。</p>"));
     },
   );
 
@@ -188,7 +188,7 @@ export const newsletterRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
       }
       return reply
         .type("text/html")
-        .send(confirmPage("退订快讯", "点击下面的按钮，退订山羊胡导航快讯。", "/api/newsletter/unsubscribe", email, parsed.data.token, "确认退订"));
+        .send(confirmPage("退订快讯", "点击下面的按钮，退订58q8导航快讯。", "/api/newsletter/unsubscribe", email, parsed.data.token, "确认退订"));
     },
   );
 
@@ -206,7 +206,7 @@ export const newsletterRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
         return reply.code(400).type("text/html").send(page("退订失败", "<p>链接无效或已退订。</p>"));
       }
       if (wantsJson) return { ok: true };
-      return reply.type("text/html").send(page("已退订", "<p>你已退订山羊胡导航快讯，不会再收到快讯邮件。</p>"));
+      return reply.type("text/html").send(page("已退订", "<p>你已退订58q8导航快讯，不会再收到快讯邮件。</p>"));
     },
   );
 

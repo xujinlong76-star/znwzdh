@@ -14,7 +14,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
 import { SceneProgressBar, SceneStartBeacon, SceneStepToggle } from '@/components/scenes/scene-progress'
-import { SceneOutboundTracker } from '@/components/scenes/scene-outbound-tracker'
+import { SceneFunnelTracker, SceneOutboundTracker } from '@/components/scenes/scene-outbound-tracker'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
@@ -70,10 +70,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   if (probe.status === 'miss') notFound()
   if (probe.status !== 'ok') {
     // 取数失败：通用元数据（标题与索引页区分），不从 URL 段编造场景名/计数
+    const canonical = sceneCanonical(safeId)
+    const title = '场景包详情'
+    const description = '按步骤把一件事办完的网站流程：每一步都给能直接打开的网站。'
     return {
-      title: '场景包详情',
-      description: '按步骤把一件事办完的网站流程：每一步都给能直接打开的网站。',
-      alternates: { canonical: sceneCanonical(safeId) },
+      title,
+      description,
+      alternates: { canonical },
+      // 降级分支同样补分享卡（根布局 openGraph 无 url/title）；不指
+      // 动态卡——场景名/计数没取到，默认品牌卡更诚实（同 tags 口径）。
+      ...(await pageShareMetadata({ url: canonical, title, description })),
     }
   }
   const scene = probe.data.scene
@@ -87,12 +93,18 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     stepLabels: scene.steps.map((s) => s.label),
     topSiteTitles: scene.steps.flatMap((s) => s.sites.map((x) => x.title)).slice(0, 3),
   })
+  // ok 态降级/空场景同样不进索引（#844）：degraded 为部分检索失败、
+  // steps/siteCount 为 0 为空壳，正文已渲染降级提示，metadata 此前
+  // 只看 generated，真实标题的半成品快照会被 ISR 缓存并收录；与
+  // failed 降级壳（#869）同口径 noindex,follow，恢复完整后自动消失。
+  const degradedOrEmpty =
+    Boolean(probe.data.degraded) || scene.steps.length === 0 || scene.siteCount === 0
   return {
     title,
     description,
     alternates: { canonical },
     // 用户生成清单不进搜索索引：内容随原话变化、站点为实时召回，索引价值低且易变
-    ...(scene.generated ? { robots: { index: false, follow: true } } : {}),
+    ...(scene.generated || degradedOrEmpty ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: canonical, title, description, imageUrl: ogImageUrl(canonical) })),
   }
 }
@@ -243,12 +255,14 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                             首选推荐
                           </span>
                         ) : null}
+                        <SceneFunnelTracker kind="scene_tool_select" sceneId={scene.id} stepIndex={stepIndex} siteId={site.siteId}>
                         <Link
                           href={`/site/${site.siteId}`}
                           className="text-base font-semibold text-foreground underline-offset-4 hover:underline"
                         >
                           {site.title}
                         </Link>
+                        </SceneFunnelTracker>
                         {/* 卡片只渲染 reason 其一：reason 已含简介（有本步用途时为「用途——简介」），
                             不再另渲 description，否则同一段简介在卡片里出现两次。 */}
                         <p className="mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">{site.reason}</p>
@@ -336,10 +350,10 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
         <nav aria-label="选型入口" className="border-t border-border/60 pt-5">
           <h2 className="text-lg font-semibold text-foreground">从场景继续选型</h2>
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            <li><Link href="/similar" className="text-primary underline-offset-4 hover:underline">按工具找平替与替代方案</Link></li>
+            <li>{scene ? (<SceneFunnelTracker kind="scene_compare_view" sceneId={scene.id} code="similar"><Link href="/similar" className="text-primary underline-offset-4 hover:underline">按工具找平替与替代方案</Link></SceneFunnelTracker>) : (<Link href="/similar" className="text-primary underline-offset-4 hover:underline">按工具找平替与替代方案</Link>)}</li>
             <li><Link href="/category" className="text-primary underline-offset-4 hover:underline">按分类浏览 AI 工具</Link></li>
             <li><Link href="/sites" className="text-primary underline-offset-4 hover:underline">浏览全部收录工具</Link></li>
-            <li><Link href="/graph" className="text-primary underline-offset-4 hover:underline">平替图谱：看同类工具的替代关系</Link></li>
+            <li>{scene ? (<SceneFunnelTracker kind="scene_compare_view" sceneId={scene.id} code="graph"><Link href="/graph" className="text-primary underline-offset-4 hover:underline">平替图谱：看同类工具的替代关系</Link></SceneFunnelTracker>) : (<Link href="/graph" className="text-primary underline-offset-4 hover:underline">平替图谱：看同类工具的替代关系</Link>)}</li>
           </ul>
         </nav>
       </div>

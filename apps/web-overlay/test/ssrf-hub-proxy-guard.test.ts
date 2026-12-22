@@ -459,6 +459,15 @@ describe('源码级调用关系：七处 sink 走守卫出口', () => {
     expect(HUB_LIB).not.toMatch(/\bfetch\s*\(\s*`\$\{HUB_BASE\}\$\{path\}`/)
   })
 
+  it('hub 路由：SSE 内层头超时 + 带 Authorization 跳过搜索缓存', () => {
+    // 内层 guardedFetch 计时器只覆盖响应头等待，否则 SSE 推流到
+    // timeoutMs 被内层掐断（外层 deadline.clear 管不到内层）。
+    expect(HUB_ROUTE).toContain('headerTimeoutOnly: true')
+    // Authorization 原样转发中枢可致个性化结果，缓存键不含 token，
+    // 带该头的搜索请求必须跳过短时缓存读/写防跨身份串话。
+    expect(HUB_ROUTE).toContain("!headers['authorization']")
+  })
+
   it('bili-stream：路由内联白名单补齐，流式仍走手动 fetch、不走 safeFetch', () => {
     expect(BILI_ROUTE).toContain('isAllowedBiliStreamHostInline(')
     expect(BILI_ROUTE).toContain('BILI_STREAM_ALLOWED_SUFFIXES')

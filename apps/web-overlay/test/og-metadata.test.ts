@@ -39,6 +39,8 @@ const MIGRATED = [
   "site/[id]/page.tsx",
   "tags/page.tsx",
   "tags/[slug]/page.tsx",
+  "drama/page.tsx",
+  "weather/page.tsx",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

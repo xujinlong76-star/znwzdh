@@ -81,4 +81,41 @@ describe("GET /api/search 返回相关高频标签 (relatedTags)", () => {
     expect(reactTag).toBeDefined();
     expect(reactTag.count).toBe(2);
   });
+
+  it("空白标签与无标签站不进 relatedTags（聚合跳过两侧）", async () => {
+    const cats = await ctx.repo.listCategories();
+    const catId = cats[0]?.id;
+    await ctx.repo.createSite({
+      url: "https://covprobe-blank.test",
+      title: "Covprobe 空白标签站",
+      description: "Covprobe 覆盖率探针",
+      categoryId: catId,
+      tags: ["  ", "Covprobe"],
+      status: "active",
+    });
+    await ctx.repo.createSite({
+      url: "https://covprobe-notag.test",
+      title: "Covprobe 无标签站",
+      description: "Covprobe 覆盖率探针",
+      categoryId: catId,
+      status: "active",
+    });
+    const res = await app.inject({ method: "GET", url: "/api/search?q=Covprobe" });
+    expect(res.statusCode).toBe(200);
+    const json = res.json();
+    expect(json.hits.length).toBeGreaterThanOrEqual(2);
+    const names = (json.relatedTags ?? []).map((t: { name: string }) => t.name);
+    expect(names.every((n: string) => n.trim().length > 0)).toBe(true);
+  });
+
+  it("带身份且 hasMore 时历史计数走 +1 侧（limit=1）", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/search?q=React&limit=1&anonId=cov-probe-anon-1517",
+    });
+    expect(res.statusCode).toBe(200);
+    const json = res.json();
+    expect(json.hits.length).toBe(1);
+    expect(json.hasMore).toBe(true);
+  });
 });

@@ -52,14 +52,6 @@ async function mcpPost(body: unknown, token: string, sessionId?: string) {
   return fetch(base + "/mcp", { method: "POST", headers, body: JSON.stringify(body) });
 }
 
-async function compatPost(name: string, token: string, body: unknown = {}) {
-  return fetch(base + "/tools/" + name, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-    body: JSON.stringify(body),
-  });
-}
-
 async function newSession(token: string): Promise<string> {
   const res = await mcpPost(INIT, token);
   expect(res.status).toBe(200);
@@ -68,6 +60,19 @@ async function newSession(token: string): Promise<string> {
 
 async function toolCall(sessionId: string, id: number, name: string, args: unknown = {}, token = STATIC_TOKEN) {
   return mcpPost({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }, token, sessionId);
+}
+
+/**
+ * 配额是 60s 固定窗口（egress-gates DEFAULT_WINDOW_MS，窗口按 epoch 整分钟对齐）。
+ * 跑满配额的用例若跨分钟边界，计数中途清零、永远打不出 429（CI 实证 flaky：
+ * 兼容端点期望 429 得 200）。窗口剩余不足 minRemainingMs 时等到下一窗口再跑，
+ * 保证整组调用落在同一窗口内；断言口径不变。
+ */
+async function waitForFreshWindow(minRemainingMs = 15_000): Promise<void> {
+  const remaining = 60_000 - (Date.now() % 60_000);
+  if (remaining < minRemainingMs) {
+    await new Promise((r) => setTimeout(r, remaining + 50));
+  }
 }
 
 async function auditCount(actor: string): Promise<number> {
@@ -107,6 +112,7 @@ describe("门一 · per-token 配额（标准通道）", () => {
     // initialize / tools/list 不计数
     await mcpPost({ jsonrpc: "2.0", id: 100, method: "tools/list" }, STATIC_TOKEN, sid);
     const before = await auditCount("mcp:egress-test");
+    await waitForFreshWindow();
     // 用 get_stats（read，不写库）跑满配额
     let last429: Response | null = null;
     for (let i = 1; i <= LOW_LIMIT + 1; i += 1) {
@@ -127,16 +133,32 @@ describe("门一 · per-token 配额（标准通道）", () => {
 
 describe("门一 · per-token 配额（兼容端点）", () => {
   it("POST /tools/<name> 同样第 N+1 次 429（防绕道）", async () => {
-    // 新 actor 用另一个静态 server? 兼容端点与标准通道共用同一 actor 配额，
-    // 上一条已用满窗口——直接验证兼容端点此时被 429 拦住（说明同门覆盖）。
-    const res = await compatPost("get_stats", STATIC_TOKEN, {});
-    expect(res.status).toBe(429);
-    const body = (await res.json()) as any;
-    expect(body.error).toBe("MCP_QUOTA_EXCEEDED");
-    expect(body.retryAfterSeconds).toBeGreaterThanOrEqual(1);
-    expect(res.headers.get("retry-after")).toMatch(/^\d+$/);
-    // eslint-disable-next-line no-console
-    console.log("@@POC@@ QUOTA_COMPAT 429=true retryAfter=" + body.retryAfterSeconds);
+    // 自备独立 actor/server 跑满配额，不依赖上一条测试在同一 60s 窗口内耗尽
+    // （跨分钟边界计数清零会得 200，CI 实证 flaky）；独立跑满更严：
+    // 前 LOW_LIMIT 次放行、第 LOW_LIMIT+1 次必须 429，证明兼容端点同门覆盖。
+    const s = createMcpHttpServer({ ctx, token: "compat-quota-token", scopes: ["read"], actor: "mcp:compat-quota", rateLimit: LOW_LIMIT });
+    const b = await listen(s);
+    try {
+      await waitForFreshWindow();
+      let res: Response | null = null;
+      for (let i = 1; i <= LOW_LIMIT + 1; i += 1) {
+        res = await fetch(b + "/tools/get_stats", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer compat-quota-token" },
+          body: JSON.stringify({}),
+        });
+        if (i <= LOW_LIMIT) expect(res.status).toBe(200);
+      }
+      expect(res!.status).toBe(429);
+      const body = (await res!.json()) as any;
+      expect(body.error).toBe("MCP_QUOTA_EXCEEDED");
+      expect(body.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+      expect(res!.headers.get("retry-after")).toMatch(/^\d+$/);
+      // eslint-disable-next-line no-console
+      console.log("@@POC@@ QUOTA_COMPAT 429=true retryAfter=" + body.retryAfterSeconds);
+    } finally {
+      await new Promise<void>((r) => s.close(() => r()));
+    }
   });
 });
 

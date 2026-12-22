@@ -20,6 +20,8 @@ export type RecoveryIcon =
   | 'graph'
   | 'favorites'
   | 'marketplace'
+  | 'scenes'
+  | 'similar'
 
 export interface RecoveryLink {
   /** 站内绝对路径 */
@@ -41,6 +43,12 @@ export const RECOVERY_LINKS: readonly RecoveryLink[] = [
   // 详情页自己的「插件未上架或不存在」态到不了——服务端 notFound() 先接走，
   // 用户只能从这里回市场；放进全局恢复路径，404 页按数据渲染即带上它。
   { href: '/marketplace', label: '返回插件市场', description: '回到插件市场，浏览全部插件或直接搜索', icon: 'marketplace' },
+  // P0 词簇承接页（场景 / 平替）此前不在恢复出口里：/scenes 已进 sitemap，
+  // /similar 的站内入口却只有工具栏与搜索对话框等客户端岛。404 的服务端
+  // HTML（框架页 + proxy 真 404 共用本数据）是爬虫与落地用户都能抓到的
+  // 可抓取内链，死链落地时也正是最需要「换个入口继续找」的时刻。
+  { href: '/scenes', label: '场景工作流', description: '按场景找能办完一件事的网站流程，照着步骤走', icon: 'scenes' },
+  { href: '/similar', label: '找平替', description: '输入网址或工具名，找最相似的替代网站', icon: 'similar' },
   { href: '/tags', label: '标签云', description: '按技术标签下钻，适合描述不了需求的时候', icon: 'tags' },
   { href: '/collections', label: '精选专题', description: '按主题成组浏览（地域 / 路线图 / 技术栈）', icon: 'collections' },
   { href: '/graph', label: '技术生态图谱', description: '看技术之间的关联与替代关系', icon: 'graph' },

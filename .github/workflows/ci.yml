@@ -1421,6 +1421,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # PR 不带生成物闸要算 base...head diff，浅克隆取不到 base。
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -1439,20 +1441,36 @@ jobs:
         run: node scripts/check-import-boundaries.mjs
       - name: 文档数字一致性
         id: docs-metrics
-        if: always()
+        # 方案 B2（#1019 扩围）：PR 阶段豁免三件套 --check——PR 禁带生成物，
+        # 三件套与 PR 树不一致是预期状态，合并后由 regen-generated-docs job 统一重出；
+        # push main 时照常判（regen 落地前 main 红是信号，regen 提交后转绿）。
+        if: ${{ always() && github.event_name != 'pull_request' }}
         run: node scripts/gen-docs-metrics.mjs --check
       - name: 文档文件索引一致性
         id: file-index
-        if: always()
+        # 方案 B2（#1019 扩围）：PR 阶段豁免三件套 --check——PR 禁带生成物，
+        # 三件套与 PR 树不一致是预期状态，合并后由 regen-generated-docs job 统一重出；
+        # push main 时照常判（regen 落地前 main 红是信号，regen 提交后转绿）。
+        if: ${{ always() && github.event_name != 'pull_request' }}
         run: node scripts/gen-file-index.mjs --check
       - name: 文档索引一致性
         id: docs-index
-        if: always()
+        # 方案 B2（#1019 扩围）：PR 阶段豁免三件套 --check——PR 禁带生成物，
+        # 三件套与 PR 树不一致是预期状态，合并后由 regen-generated-docs job 统一重出；
+        # push main 时照常判（regen 落地前 main 红是信号，regen 提交后转绿）。
+        if: ${{ always() && github.event_name != 'pull_request' }}
         run: node scripts/gen-docs-index.mjs --check
       - name: 跨生成物一致性
         id: generated-consistency
-        if: always()
+        # 同上：PR 阶段豁免（与三件套 --check 同口径），push main 照常判；always() 与 #1040 六门禁不跳过口径一致。
+        if: ${{ always() && github.event_name != 'pull_request' }}
         run: node scripts/check-generated-consistency.mjs
+      - name: PR 不带文档生成物
+        id: pr-generated-artifacts
+        # 方案 B2 PR 侧闸（#1019）：三件套进 PR diff 必与并行 PR 冲突，判红；
+        # 与上方 PR 豁免同批生效，缺一即互斥判红。只在 PR 事件跑。
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        run: node scripts/check-generated-not-in-pr.mjs
       - name: 撤防账（没跑成的门禁要点名）
         id: defused-gates
         if: ${{ always() }}

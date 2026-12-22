@@ -70,6 +70,7 @@ describe("白名单含两短剧主机且只放宽精确主机", () => {
         "hn.algolia.com",
         "www.soduanju.com",
         "www.zongyimi.com",
+        "moment-api.huxiu.com",
       ].sort(),
     );
   });

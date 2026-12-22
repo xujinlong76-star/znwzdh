@@ -51,12 +51,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: base.title,
     description: base.description,
-    // 变体是首页的展示模式副本（#844，2026-12-17）：canonical 恒回指 `/`
-    // 收敛权重。此前只透传 title/description，/vm/* 可被直达抓取成
-    // 首页近重复页。**不加 noindex**：本变体经 proxy 透明重写服务于
-    // 带 Cookie 的 `/` 请求，noindex 会随 HTML 落到首页 URL 上；
-    // 爬虫无 Cookie 只见标准首页，canonical 已足够归一。
-    alternates: { canonical: "/" },
+    // 变体与首页同内容：透传首页 canonical('/')/og/twitter 归并信号，
+    // 否则 10 个 /vm/* 直达 URL 无 canonical 与首页竞争同一批关键词。
+    // 只用 canonical 归并，不叠 noindex（两者是冲突信号）。
+    alternates: base.alternates,
+    openGraph: base.openGraph,
+    twitter: base.twitter,
   };
 }
 

@@ -157,7 +157,8 @@ describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
     const paths = parseStaticPaths()
     // 2026-12-11 删除批：/algorithms、/exam、/exam/guokao-checklist 随功能删除；
     // 2026-12-12 新增 /about、/privacy、/terms。基线 18 − 3 = 15；
-    // 2026-12-17 新增 /similar（#844 平替承接页）。基线 15 + 1 = 16；
+    // 2026-12-22 基线订正 15 → 16：STATIC_PATHS 已有意新增 /similar
+    // （平替枢纽可索引、canonical 自指，#884 登记跟进），此前基线未同步。
     // sitemap 不得再收录已删页面。
     expect(paths).toHaveLength(16)
     const missing = paths.filter((p) => !fs.existsSync(pageFileFor(p)))

@@ -51,12 +51,16 @@ describe('I4 收录策略', () => {
     ).toBe(1)
   })
 
-  it('/similar/[domain] 零命中薄壳 noindex,follow，有命中保持可索引', () => {
-    // 任意域名都能拼出 /similar/<domain>；无报告/零命中时仍可索引会制造
-    // 无限薄页 URL 空间（与 /similar?q= 变体、site 降级壳口径不一致）。
+  it('/similar/[domain] 零命中真 404，有命中保持可索引', () => {
+    // 任意域名都能拼出 /similar/<domain>；旧口径零命中只 noindex 仍回
+    // 200 薄壳，是无限软 404 空间（2026-12-22 深扫 P1）。新口径零命中
+    // notFound（真状态码由 proxy 存在性闸承担，见 similar-soft404 守卫），
+    // 不再需要 noindex 薄壳标记；本断言随新行为改写，守卫意图不变：
+    // 零命中不得成为可索引薄页。
     const page = read('../src/app/similar/[domain]/page.tsx')
-    expect(page).toContain('count === 0 ? { robots: { index: false, follow: true } } : {}')
-    // canonical 仍自指：noindex 挡收录，canonical 收敛别名变体，两者不冲突
+    expect(page).toContain('report.items.length === 0) notFound()')
+    expect(page).not.toContain('count === 0 ? { robots:')
+    // canonical 仍自指：收敛别名变体，有命中时保持可索引
     expect(page).toContain('alternates: { canonical }')
   })
 

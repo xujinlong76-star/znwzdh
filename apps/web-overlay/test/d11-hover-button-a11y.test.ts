@@ -29,4 +29,14 @@ describe('D-11 悬停图标按钮可达性', () => {
     expect(src.split('min-h-11 min-w-11').length - 1).toBeGreaterThanOrEqual(2)
     expect(src).not.toContain('opacity-0 group-hover:opacity-100 p-0.5')
   })
+
+  it('video-card 稍后再看/离线清单图标按钮：aria-label+aria-pressed+44px 触控区', () => {
+    const src = read('src/components/video-card.tsx')
+    // 纯图标按钮只有 title 时读屏无可靠名称、开关状态不可见
+    expect(src).toContain('aria-pressed={inWatchLater}')
+    expect(src).toContain('aria-pressed={isSavedOffline}')
+    expect(src).toContain("aria-label={`${inWatchLater ? '移出稍后再看' : '稍后再看'}：${item.title}`}")
+    expect(src).toContain("aria-label={`${isSavedOffline ? '已在离线清单' : '保存到离线清单'}：${item.title}`}")
+    expect(src.split('min-h-11 min-w-11').length - 1).toBeGreaterThanOrEqual(2)
+  })
 })

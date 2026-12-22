@@ -26,14 +26,22 @@ const CODE_FILES = [
 ];
 
 describe("NAVHUB_API_URL 优先、旧名回落", () => {
-  it("全部引用点新名在旧名之前", () => {
+  it("全部引用点走 hubBaseUrl 唯一入口，不再直读 env", () => {
+    // 2026-12-18 上游地址统一解析（lib/hub-base-url）：12 个引用点已全迁
+    // hubBaseUrl()，各自手写回落链已删；旧锚点（文件内新名在旧名之前）
+    // 随之失效。意图不变且更严：引用点不许直读任一名字，优先级只在
+    // 唯一入口一处钉住——新名在旧名之前。
     for (const f of CODE_FILES) {
       const src = read(f);
-      const navhub = src.indexOf("process.env.NAVHUB_API_URL");
-      const legacy = src.indexOf("process.env.NEXT_PUBLIC_API_URL");
-      expect(navhub, f).toBeGreaterThanOrEqual(0);
-      expect(legacy, f).toBeGreaterThan(navhub);
+      expect(src, f).toContain("hubBaseUrl()");
+      expect(src, f).not.toContain("process.env.NAVHUB_API_URL");
+      expect(src, f).not.toContain("process.env.NEXT_PUBLIC_API_URL");
     }
+    const hubBase = read("apps/web-overlay/src/lib/hub-base-url.ts");
+    const navhub = hubBase.indexOf("'NAVHUB_API_URL'");
+    const legacy = hubBase.indexOf("'NEXT_PUBLIC_API_URL'");
+    expect(navhub).toBeGreaterThanOrEqual(0);
+    expect(legacy).toBeGreaterThan(navhub);
   });
 
   it("Docker 构建期只设新名；slim 补 CSP nonce ARG 与 web 对齐", () => {

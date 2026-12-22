@@ -326,6 +326,11 @@
 - 三方案：不做 / 改进现有（详情死链判定统一，本轮）/ 新建墓园+集成系统（否）。
 - 决策：统一判定**立即开发**；墓园页（触发=dead存量盘点+头部查询证据）、集成筛选（触发=场景渠道兼容实验使用率）**延后观察**；付费卖排名/隐藏替代品/强制回链**明确不做（永久）**。复查2027-01-17。
 
+### 轮次152（2026-12-22）DiscoverCRM × 对比枢纽/排序口径明示可学，Featured不披露与线索售卖不学
+- 英文CRM垂直选型站（Converted Media Ltd，英国，1–10人），自报30+并排对比/北美加拿大厂商全覆盖C级不采信，官方流量无、第三方仅定性Small不采用。P0五簇9.5/25：对比3（筛选式对比器维度标准化，vs页少且2017陈旧）、场景3（best+场景榜+字母序明示，榜单2017–2021未更新）、免费商用2（free文写额度无商用license区分、价格文2018过期）、平替1.5（无alternatives页型、仅Compare Similar+关停事件清单）、国内直连0。
+- 核验：产品/厂商双档案、规模分档/托管筛选维度可学；逐字段source/verifiedAt/TTL/探活全缺，厂商自助提交档案，条款as is免责不保证准确时效，弱于tool-facts。商业化一手：对比页Featured（NetSuite/Salesforce/Creatio）与付费关系不披露（付费排名未证实）、高意向线索按条售卖（21数据点）、白皮书/PDF留资墙，与意向售卖不做冲突只作反例。
+- SEO：对比枢纽承接comparison/pricing/features、场景榜承接best长尾、买家指南承接选型中段、关停页承接迁移意图可学；sitemap单文件408条扁平.html、死产品（SAP Anywhere/Base/Infusionsoft）仍索引为反面样本。开发价值门不过（队列345、瓶颈验收/部署/runner），只交深研。详见 strategy-round152-20261222-1828.md。复查2027-01-22。
+
 ### 轮次146（2026-12-22）Serchen × 类目导语/平替→vs漏斗可学，付费置顶与无来源指数分不学
 - 英文B2B软件marketplace，自报949类目/109,851 apps，规模口径站内互斥C级不采信；官方流量A级缺失、第三方估算C级互斥（4.1万–13.8万/月）不采用。P0五簇10/25：平替4（产品页内嵌+vs入口，付费位污染）、对比4（双栏字段齐整、空字段页拉低）、免费商用2（逐档定价含免费额度，无商用核验/专题页）、国内直连0（robots封百度/搜狗）、中文场景0。
 - 核验：无source/verifiedAt/TTL/探活/方法披露，Serchen Index公式未披露，弱于tool-facts；反例：Salesforce与Salesforce UK同列、Trustpilot双Spotlight重复、对比页整段空字段、Freshsales免费档自相矛盾。商业化一手：Premium官方明示sit above standard listings+进竞品页+移除自家页竞品推荐，付费改排序已披露；线索/佣金未披露不推断，会员价官方未公开。SEO：robots区分search/ai-train、sitemap按页型/字母拆分可学；lastmod全同戳为反面样本。

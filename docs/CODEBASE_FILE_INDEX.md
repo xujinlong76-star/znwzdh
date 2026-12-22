@@ -3383,7 +3383,7 @@
 | `apps/web-overlay/test/home-diy-vault-conflict-guard.test.ts` | 205 |
 | `apps/web-overlay/test/home-diy-vault-delete-guard.test.ts` | 140 |
 | `apps/web-overlay/test/home-diy-vault-telemetry-guard.test.ts` | 536 |
-| `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 261 |
+| `apps/web-overlay/test/home-drama-cinema-ssr.test.ts` | 269 |
 | `apps/web-overlay/test/home-flight-shard.test.ts` | 208 |
 | `apps/web-overlay/test/home-payload.test.ts` | 78 |
 | `apps/web-overlay/test/home-quick-dock-default-tab.test.ts` | 183 |

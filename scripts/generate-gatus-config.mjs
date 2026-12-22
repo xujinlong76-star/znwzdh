@@ -39,7 +39,7 @@ export const INTERVAL = "1h";
 export const TIMEOUT = "10s";
 export const SLOW_TIMEOUT = "30s";
 export const CONCURRENCY = 3;
-export const SITE_TITLE = "山羊胡网";
+export const SITE_TITLE = "58q8";
 
 export const STRICT_HTTPS_CONDITIONS = [
   "[STATUS] < 400",

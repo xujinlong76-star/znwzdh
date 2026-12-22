@@ -6,7 +6,7 @@
  * 供定时 workflow / cron / 外部监控把失败升级成 issue 或通知。
  *
  * 用法：
- *   node scripts/health-probe.mjs [--url https://58q8.com/api/health]
+ *   node scripts/health-probe.mjs [--url https://www.58q8.com/api/health]
  *     [--retries 3] [--timeout-ms 10000] [--interval-ms 5000] [--allow-degraded]
  *     [--expect-build-sha <7-40位提交 SHA>]
  * 退出码：0 健康；1 不健康（HTTP 非 200 / ok!=true / status=degraded 且未放行 / build SHA 不匹配）；2 参数错误。
@@ -29,7 +29,7 @@ export function evaluateHealth({ httpStatus, body }, { allowDegraded = false, ex
 
 export function parseArgs(argv) {
   const args = {
-    url: process.env.HEALTH_PROBE_URL ?? "https://58q8.com/api/health",
+    url: process.env.HEALTH_PROBE_URL ?? "https://www.58q8.com/api/health",
     retries: 3,
     timeoutMs: 10_000,
     intervalMs: 5_000,

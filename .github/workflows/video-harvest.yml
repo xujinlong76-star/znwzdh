@@ -85,6 +85,8 @@ jobs:
             --max-time 540 || echo '000')
 
           echo "HTTP $code"
+          # 供失败升级摘要按实际状态归因（不再写死历史故障码）
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           cat /tmp/harvest.json || true
 
           if [ "$code" != "200" ]; then
@@ -115,18 +117,40 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           '
 
-      # CI-38：失败升级（止血版）。最近 8 次 schedule 全部 failure（2026-12-04 起，
-      # 最新 run 47967167322 死于 HTTP 301），此前无任何升级路径。失败时写 job summary
-      # 点名首查项（NAVHUB_SITE_URL secret 是否指向当前部署域名；CRON_SECRET 是否一致）。
-      # secret 值本身只能由有 Settings 权限的人在页面上改，代码侧不自动处理、不重试。
+      # CI-38：失败升级。摘要按 Trigger harvest 步实际 HTTP 状态归因，不写死历史
+      # 故障码（旧文案写死「死于 HTTP 301」，而 2026-12-21 实测终局已是 401
+      # invalid cron secret，误导排查顺序）。secret 值只能由有 Settings 权限的人改，
+      # 代码侧不自动处理、不重试。
       - name: Failure escalation (job summary)
         if: failure()
+        env:
+          HARVEST_CODE: ${{ steps.harvest.outputs.code }}
         run: |
           {
             echo "### 视频采集失败升级（CI-38）"
             echo ""
-            echo "- 最近多次 schedule 运行均失败，最新一次死于 HTTP 301（见 Trigger harvest 步）。"
-            echo "- 首查：仓库变量 NAVHUB_SITE_URL 是否为 https://www.58q8.com（apex 已 301 跳 www，POST 不跟重定向）。"
-            echo "- 次查：CRON_SECRET 是否与服务端一致（未配置时服务端 fail-closed 返回 503）。"
+            case "${HARVEST_CODE:-}" in
+              401|403)
+                echo "- 本次采集端点返回 HTTP ${HARVEST_CODE}（鉴权失败）。"
+                echo "- 首查：GitHub secrets.CRON_SECRET 是否与服务端 CRON_SECRET 同值（不一致时服务端返回 invalid cron secret）。"
+                echo "- 对齐同值后手动 workflow_dispatch 验证一次，再观察下一次 schedule。"
+                ;;
+              503)
+                echo "- 本次采集端点返回 HTTP 503（服务端 fail-closed）。"
+                echo "- 首查：服务端 CRON_SECRET 是否已配置（未配置时服务端拒绝执行）。"
+                ;;
+              301|302|307|308)
+                echo "- 本次采集端点返回 HTTP ${HARVEST_CODE}（重定向，POST 不跟随）。"
+                echo "- 首查：仓库变量 NAVHUB_SITE_URL 是否为 https://www.58q8.com（apex 已 301 跳 www）。"
+                ;;
+              "")
+                echo "- 本次未拿到采集端点 HTTP 状态（可能死于 Validate config 或网络层）。"
+                echo "- 首查：Validate config 步输出（NAVHUB_SITE_URL 必须为 https://www.58q8.com、secrets.CRON_SECRET 必须已配置）。"
+                ;;
+              *)
+                echo "- 本次采集端点返回 HTTP ${HARVEST_CODE}（见 Trigger harvest 步响应体）。"
+                echo "- 首查：服务端日志与 /api/health；次查 CRON_SECRET 是否与服务端一致。"
+                ;;
+            esac
             echo "- secret 值本身只能由有 Settings 权限的人在页面上改，代码侧不做自动处理。"
           } >> "$GITHUB_STEP_SUMMARY"

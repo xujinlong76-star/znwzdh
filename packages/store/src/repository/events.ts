@@ -650,6 +650,25 @@ export interface SceneEventSummary {
   outbound: number;
   /** scene_favorite 次数 */
   favorites: number;
+  /** scene_tool_select 次数（完成漏斗第 2 步：点步内工具标题进详情） */
+  toolSelects: number;
+  /** scene_compare_view 次数（完成漏斗第 3 步：点平替/图谱入口，code 区分） */
+  compareViews: number;
+  /**
+   * 场景完成漏斗四步（2026-12-21）：进入 starts → 选工具 toolSelects →
+   * 看对比/平替 compareViews → 完成发现 completions（= ETD 去重数）。
+   * rateOfStart = 该步次数 / starts（分母为 0 时 null，不编造）；
+   * dropFromPrev = 1 - 该步/上一步（上一步为 0 时 null）。四步非严格嵌套
+   * （可跳过中间步直接出站），dropFromPrev 为负表示跳步多于按序，读数时
+   * 以 rateOfStart 为主、dropFromPrev 只定位相对流失最大的相邻段。
+   * 完成率 = completions / starts，与 etdPerStart 同值。
+   */
+  completionFunnel: Array<{
+    stage: "enter" | "select_tool" | "compare" | "complete";
+    count: number;
+    rateOfStart: number | null;
+    dropFromPrev: number | null;
+  }>;
   /**
    * 有效工具发现次数 ETD（北极星）：outbound + favorite 按
    * 身份（identity，缺失用 sessionId，再缺失按事件计）× 场景 × 站点去重，
@@ -666,7 +685,11 @@ export interface SceneEventSummary {
     stepDone: number;
     outbound: number;
     favorites: number;
+    toolSelects: number;
+    compareViews: number;
     effectiveToolDiscoveries: number;
+    /** 该场景完成率 = ETD / starts；starts 为 0 时 null */
+    completionRate: number | null;
   }>;
   /** 步骤完成分布（stepIndex -> 次数），看用户卡在哪一步 */
   stepFunnel: Array<{ stepIndex: number; count: number }>;
@@ -685,7 +708,7 @@ export async function sceneEventSummary(
   const windowDays = Math.min(Math.max(Math.round(days) || 1, 1), 90);
   const since = Date.now() - windowDays * 24 * 60 * 60 * 1000;
   const rows = await repo.raw(
-    "SELECT kind, site_id, identity, meta FROM events WHERE kind IN ('scene_start', 'scene_step_done', 'scene_outbound', 'scene_favorite') AND created_at >= ? ORDER BY id DESC LIMIT ?",
+    "SELECT kind, site_id, identity, meta FROM events WHERE kind IN ('scene_start', 'scene_step_done', 'scene_outbound', 'scene_favorite', 'scene_tool_select', 'scene_compare_view') AND created_at >= ? ORDER BY id DESC LIMIT ?",
     [since, SCENE_EVENT_READ_CAP + 1],
   );
   const truncated = rows.length > SCENE_EVENT_READ_CAP;
@@ -695,9 +718,11 @@ export async function sceneEventSummary(
   let stepDone = 0;
   let outbound = 0;
   let favorites = 0;
+  let toolSelects = 0;
+  let compareViews = 0;
   const etdKeys = new Set<string>();
   let etdAnonymous = 0;
-  const perScene = new Map<string, { starts: number; stepDone: number; outbound: number; favorites: number; etd: Set<string>; etdAnon: number }>();
+  const perScene = new Map<string, { starts: number; stepDone: number; outbound: number; favorites: number; toolSelects: number; compareViews: number; etd: Set<string>; etdAnon: number }>();
   const funnel = new Map<number, number>();
 
   for (const row of scanned) {
@@ -717,7 +742,7 @@ export async function sceneEventSummary(
     const sceneId = typeof meta.sceneId === "string" && meta.sceneId ? meta.sceneId : "(unknown)";
     let bucket = perScene.get(sceneId);
     if (!bucket) {
-      bucket = { starts: 0, stepDone: 0, outbound: 0, favorites: 0, etd: new Set(), etdAnon: 0 };
+      bucket = { starts: 0, stepDone: 0, outbound: 0, favorites: 0, toolSelects: 0, compareViews: 0, etd: new Set(), etdAnon: 0 };
       perScene.set(sceneId, bucket);
     }
     if (kind === "scene_start") { starts += 1; bucket.starts += 1; continue; }
@@ -727,6 +752,8 @@ export async function sceneEventSummary(
       if (Number.isInteger(idx) && idx >= 0 && idx <= 31) funnel.set(idx, (funnel.get(idx) ?? 0) + 1);
       continue;
     }
+    if (kind === "scene_tool_select") { toolSelects += 1; bucket.toolSelects += 1; continue; }
+    if (kind === "scene_compare_view") { compareViews += 1; bucket.compareViews += 1; continue; }
     if (kind === "scene_outbound") { outbound += 1; bucket.outbound += 1; }
     else if (kind === "scene_favorite") { favorites += 1; bucket.favorites += 1; }
     else continue;
@@ -746,6 +773,19 @@ export async function sceneEventSummary(
   }
 
   const effectiveToolDiscoveries = etdKeys.size + etdAnonymous;
+  const round3 = (n: number) => Math.round(n * 1000) / 1000;
+  const stageCounts: Array<{ stage: "enter" | "select_tool" | "compare" | "complete"; count: number }> = [
+    { stage: "enter", count: starts },
+    { stage: "select_tool", count: toolSelects },
+    { stage: "compare", count: compareViews },
+    { stage: "complete", count: effectiveToolDiscoveries },
+  ];
+  const completionFunnel = stageCounts.map((s, i) => ({
+    stage: s.stage,
+    count: s.count,
+    rateOfStart: starts > 0 ? round3(s.count / starts) : null,
+    dropFromPrev: i === 0 || stageCounts[i - 1].count === 0 ? null : round3(1 - s.count / stageCounts[i - 1].count),
+  }));
   return {
     windowDays,
     scanned: scanned.length,
@@ -754,6 +794,9 @@ export async function sceneEventSummary(
     stepDone,
     outbound,
     favorites,
+    toolSelects,
+    compareViews,
+    completionFunnel,
     effectiveToolDiscoveries,
     stepDonePerStart: starts > 0 ? Math.round((stepDone / starts) * 1000) / 1000 : null,
     etdPerStart: starts > 0 ? Math.round((effectiveToolDiscoveries / starts) * 1000) / 1000 : null,
@@ -764,7 +807,10 @@ export async function sceneEventSummary(
         stepDone: b.stepDone,
         outbound: b.outbound,
         favorites: b.favorites,
+        toolSelects: b.toolSelects,
+        compareViews: b.compareViews,
         effectiveToolDiscoveries: b.etd.size + b.etdAnon,
+        completionRate: b.starts > 0 ? Math.round(((b.etd.size + b.etdAnon) / b.starts) * 1000) / 1000 : null,
       }))
       .sort((a, b) => b.effectiveToolDiscoveries - a.effectiveToolDiscoveries || b.starts - a.starts)
       .slice(0, 12),

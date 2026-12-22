@@ -86,7 +86,7 @@ describe("中枢：全库检索替代静态切片", () => {
   it("系统提示词不再冒充固定模型，且明确「只能推荐候选」", () => {
     expect(route).not.toMatch(/你是 Agnes 3\.0 Flash/);
     const prompt = blockAround(route, "const systemPrompt = `", 1600);
-    expect(prompt).toMatch(/山羊胡/);
+    expect(prompt).toMatch(/58q8/);
     expect(prompt).toMatch(/候选站点/);
     expect(prompt).toMatch(/不得编造/);
   });

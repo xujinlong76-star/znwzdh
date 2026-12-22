@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { extractHtmlPageMetadata as extractCoreHtmlPageMetadata } from "@navhub/core/html-metadata";
+import { extractHtmlPageMetadata as extractOverlayHtmlPageMetadata } from "../src/lib/server/html-metadata";
 import { extractServerHtmlMetadata } from "../src/lib/server/similar-fallback-helpers";
 
 describe("Overlay HTML metadata 上下文隔离", () => {
@@ -38,4 +40,26 @@ describe("Overlay HTML metadata 上下文隔离", () => {
     const html = '<html><head><template><plaintext><meta name=description content=fake></template><meta name=description content=also-fake></head></html>';
     expect(extractServerHtmlMetadata(html).description).toBeNull();
   });
+
+  it("preserves safe title text before an unterminated tag and discards its tail", () => {
+    expect(extractServerHtmlMetadata("<title>before <b</title>")).toEqual({ title: "before", description: null });
+  });
+
+  it("Core 与 Overlay parser 对恶意及损坏 HTML 保持行为一致", () => {
+    const inputs = [
+      "<title>before <b</title>",
+      '<title>Safe &lt;script&gt;alert(1)&lt;/script&gt; title</title><meta name="description" content="Safe &lt;img src=x onerror=alert(1)&gt; text">',
+      '<!DOCTYPE html><!-- <meta name=description content=comment> --><html><head><template><meta name=description content=template></template><meta name=description content=real></head><body><meta name=description content=body></body></html>',
+      '<meta name=description content="first > value" content="second"><script><meta name=description content=fake></script>',
+    ];
+    for (const html of inputs) {
+      expect(extractOverlayHtmlPageMetadata(html)).toEqual(extractCoreHtmlPageMetadata(html));
+    }
+  });
+
+  it("single-decodes entities and strips encoded markup from title and description", () => {
+    expect(extractServerHtmlMetadata(
+      '<title>Safe &lt;script&gt;alert(1)&lt;/script&gt; title</title><meta name="description" content="Safe &lt;img src=x onerror=alert(1)&gt; text">',
+    )).toEqual({ title: "Safe alert(1) title", description: "Safe text" });
+  })
 });

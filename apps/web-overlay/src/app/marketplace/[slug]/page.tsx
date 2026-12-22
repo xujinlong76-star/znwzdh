@@ -12,6 +12,7 @@ import { hubGet } from '@/lib/server/hub'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import PluginDetailView from './plugin-detail-view'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 插件详情服务端入口。
@@ -74,6 +75,11 @@ export async function generateMetadata({
       // 此标记无害。正常快照覆盖回来后 noindex 一起消失。
       robots: { index: false, follow: true },
       description: '查看插件声明式清单明细、实时预览与一键安装',
+      // noindex, follow 与 site/[id] 降级分支同口径：'failed' 时这份通用标题
+      // 薄壳会被 ISR 当正常快照落盘，本族又进 sitemap——不盖章，爬虫在缓存
+      // 窗口内拿到的是可索引空页；下一周期正常快照覆盖，章随之消失。
+      // 'miss' 的真 404 由 proxy 闸承担，带章无害。
+      robots: 'noindex, follow',
       alternates: { canonical },
       ...(await pageShareMetadata({
         url: canonical,
@@ -85,7 +91,7 @@ export async function generateMetadata({
 
   const canonical = `/marketplace/${encodeURIComponent(safeSlug)}`
   const plugin = probe.data.plugin
-  const title = `「${plugin.name}」· 插件市场`
+  const title = clampMetaTitle(`「${plugin.name}」· 插件市场`)
   const description = (plugin.description || '查看插件声明式清单明细、实时预览与一键安装').slice(0, 160)
   return {
     title,
@@ -99,7 +105,7 @@ export async function generateMetadata({
       // 约定——不显式写 imageUrl，og:image 会退回工厂默认的 /og-default.png，
       // 动态卡变成永远没人请求的死路由（2026-10-22 实测）。
       imageUrl: ogImageUrl(canonical),
-      imageAlt: `${plugin.name} · 山羊胡插件市场`,
+      imageAlt: `${plugin.name} · 58q8插件市场`,
     })),
   }
 }

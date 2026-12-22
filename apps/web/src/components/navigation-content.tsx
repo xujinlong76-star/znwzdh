@@ -61,7 +61,10 @@ import {
   normalizeSettings,
   type FeatureKey,
 } from '@/lib/site-settings'
-import { readLocalHiddenHomeModules } from '@/lib/personal-home-modules'
+import {
+  readLocalHiddenHomeModules,
+  subscribeLocalHiddenHomeModules,
+} from '@/lib/personal-home-modules'
 import { CategoryQuickJumpBar } from '@/components/category-quick-jump-bar'
 
 import { Button } from '@/registry/new-york/ui/button'
@@ -362,7 +365,9 @@ export function NavigationContent({
   // 个人设置优先于全站默认。水合后再读本机值，避免 SSR/CSR 首帧不一致。
   const [personalHidden, setPersonalHidden] = useState<ReadonlySet<FeatureKey>>(new Set())
   useEffect(() => {
-    setPersonalHidden(new Set(readLocalHiddenHomeModules()))
+    const reread = () => setPersonalHidden(new Set(readLocalHiddenHomeModules()))
+    reread()
+    return subscribeLocalHiddenHomeModules(reread)
   }, [])
   const sectionOn = useCallback(
     (key: FeatureKey) => homeControl.features[key] && !personalHidden.has(key),
@@ -1206,7 +1211,7 @@ export function NavigationContent({
     }
     try {
       const md = batchExportSitesToMarkdown(selectedSites, {
-        categoryTitle: `山羊胡批量导读书签 (${count}项)`,
+        categoryTitle: `58q8批量导读书签 (${count}项)`,
       })
       const result = await copyText(md)
       if (!result.ok) throw new Error(result.reason)
@@ -1231,7 +1236,7 @@ export function NavigationContent({
       return
     }
     const md = batchExportSitesToMarkdown(selectedSites, {
-      categoryTitle: `山羊胡批量导读书签 (${count}项)`,
+      categoryTitle: `58q8批量导读书签 (${count}项)`,
     })
     const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -2128,7 +2133,7 @@ export function NavigationContent({
           {viewMode === 'workbench' ? (
             <div className="space-y-6">
               {/* 移动端品牌主标题（P2-5：常规目录融合在 HomeCapsuleRow 单行顶栏，工作台模式由此承接） */}
-              <p role="heading" aria-level={1} className="md:hidden text-lg font-bold tracking-tight text-foreground">山羊胡导航</p>
+              <p role="heading" aria-level={1} className="md:hidden text-lg font-bold tracking-tight text-foreground">58q8导航</p>
               <div className="flex items-center justify-between pb-1">
                 <div>
                   <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">

@@ -103,3 +103,38 @@ describe('sitemap 取数约束', () => {
     expect(sitemap).toContain('tagEntries')
   })
 })
+
+describe('marketplace 私密四页分享卡 og:url 守卫（#844）', () => {
+  // 四页此前只有 title/description/robots，整块继承父层 /marketplace
+  // 的 OG（og:url/og:title 都是父页），分享卡与本页不一致。
+  // 口径照 #909/#914/#916：经 pageShareMetadata 自指 og:url、robots
+  // 仍 noindex,follow、不新增 canonical/alternates。
+  const PAGES: Array<[string, string]> = [
+    ['marketplace/mine/layout.tsx', '/marketplace/mine'],
+    ['marketplace/publish/layout.tsx', '/marketplace/publish'],
+    ['marketplace/installed/layout.tsx', '/marketplace/installed'],
+    ['marketplace/import/layout.tsx', '/marketplace/import'],
+  ]
+
+  it('四页都经工厂补分享卡且 og:url 自指本页', () => {
+    for (const [rel, url] of PAGES) {
+      const src = appFile(rel)
+      expect(src, rel + ' 不存在').not.toBe('')
+      expect(src, rel + ' 未接入 pageShareMetadata').toContain('pageShareMetadata({')
+      expect(src, rel + ' og:url 未自指 ' + url).toMatch(
+        new RegExp("pageShareMetadata\\(\\{ url: ['\"]" + url + "['\"]"),
+      )
+      expect(src, rel + ' 不应裸写 openGraph 对象').not.toMatch(/^\s*openGraph:\s*\{/m)
+    }
+  })
+
+  it('四页 robots 仍为 noindex,follow 且不新增 alternates', () => {
+    for (const [rel] of PAGES) {
+      const src = appFile(rel)
+      expect(src, rel + ' robots 口径漂移').toContain(
+        'robots: { index: false, follow: true }',
+      )
+      expect(src, rel + ' 不应新增 alternates').not.toContain('alternates')
+    }
+  })
+})

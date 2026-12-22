@@ -79,7 +79,7 @@ const known = [
   },
 ];
 
-const ledgerOf = (entries: object[]) => ({ version: 1, updatedAt: "2026-10-29", entries });
+const ledgerOf = (entries: object[]) => ({ version: 2, updatedAt: "2026-10-29", entries });
 
 describe("指纹：identity 与 signature 两层", () => {
   it("signature 取首行、压平空白；只改堆栈不会变", () => {
@@ -254,10 +254,40 @@ describe("signatureAliases：只放行登记过的抖动指纹", () => {
 });
 
 describe("validateLedger：坏账必须报", () => {
-  it("缺 owner/expiresAt 的条目不算合法台账", () => {
-    expect(validateLedger({ version: 1, entries: [{ id: "x", signature: "s" }] }).join()).toContain("owner");
-    expect(validateLedger({ version: 2, entries: [] }).join()).toContain("version");
-    expect(validateLedger({ version: 1, entries: [] })).toEqual([]);
+  it("缺 owner/expiresAt 的条目不算合法台账；旧 schema（v1 / spec:line）被拒绝", () => {
+    expect(validateLedger({ version: 2, entries: [{ id: "x", signature: "s" }] }).join()).toContain("owner");
+    expect(validateLedger({ version: 1, entries: [] }).join()).toContain("version");
+    expect(validateLedger({ version: 2, entries: [] })).toEqual([]);
+    // P0-34-A Agent 5：旧账形状 id=spec:line、signature=短标签永不命中，必须拒绝
+    const legacyShape = validateLedger({
+      version: 2,
+      entries: [{ id: "display-mode.spec.ts:453", signature: "seed-race", owner: "x", expiresAt: "2026-12-24" }],
+    }).join();
+    expect(legacyShape).toContain("file/case/firstSeen/lastSeen");
+  });
+
+  it("legacy-unverified 旧账：identity 命中标注未核验；过期覆盖全部条目（不只本轮命中的）", () => {
+    const legacy = {
+      id: "a.spec.ts :: 旧账用例",
+      file: "a.spec.ts",
+      case: "旧账用例",
+      signature: "seed-race",
+      signatureState: "legacy-unverified",
+      owner: "x",
+      firstSeen: "2026-12-10",
+      lastSeen: "2026-12-10",
+      expiresAt: "2026-12-24",
+    };
+    const other = { ...known[0], expiresAt: "2026-12-24" };
+    const diff = diffLedger(ledgerOf([legacy, other]), [{ classname: "a.spec.ts", name: "旧账用例", message: "Error: boom" }], {
+      now: new Date("2026-12-25T00:00:00Z"),
+    });
+    expect(diff.persisted).toHaveLength(1);
+    expect((diff.persisted[0] as any).matchedLegacy).toBe(true);
+    expect(diff.introduced).toHaveLength(0);
+    // 两条都过期：本轮只命中一条，过期仍报全部 2 条
+    expect(diff.expired).toHaveLength(2);
+    expect(renderLedger(diff)).toContain("旧账未核验签名");
   });
 });
 

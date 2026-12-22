@@ -39,7 +39,7 @@ describe('PublicNavPreviewCard', () => {
     const html = renderToString(createElement(PublicNavPreviewCard))
     expect(html).toContain('你的专属技术栈导航')
     expect(visibleText(html)).toContain('12 个精选站点')
-    expect(visibleText(html)).toContain('shanyanghu.com/pub/your-name')
+    expect(visibleText(html)).toContain('58q8.com/pub/your-name')
     expect(html).toContain('只读公开页')
     expect(html).toContain('随收藏实时更新')
     for (const name of ['GitHub', 'Figma', 'Vercel', 'MDN Web Docs', 'Stack Overflow', 'Notion']) {
@@ -53,7 +53,7 @@ describe('PublicNavPreviewCard', () => {
     )
     expect(html).toContain('设计师工具箱')
     expect(visibleText(html)).toContain('3 个精选站点')
-    expect(visibleText(html)).toContain('shanyanghu.com/pub/design')
+    expect(visibleText(html)).toContain('58q8.com/pub/design')
     expect(html).toContain('GitHub')
     expect(html).not.toContain('Notion')
   })

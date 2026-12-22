@@ -33,7 +33,7 @@ import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
 import { EXPORT_DOMAIN_LIMITS, EXPORT_FAVORITES_LIMIT, EXPORT_HISTORY_LIMIT, EXPORT_SCHEMA_VERSION, HISTORY_IMPORT_CAP, InvalidKeysetCursorError, mapSyncErrorCode, type SyncPageRequest, type UserDataImportPayload } from "@navhub/store";
 
 import type { AppContext } from "../context.ts";
-import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, userDomainWriteAllowed, isSafeAvatarUrl, isPersonalTokenIdentity, resolveTokenExpiry } from "./shared.ts";
+import { requestIdentityOf, identityTrusted, markCursorPaginationDeprecated, parseIntParam, userDomainWriteAllowed, isSafeAvatarUrl, isPersonalTokenIdentity, resolveTokenExpiry } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 import { verifyIdentityHeaders } from "../identity-signature.ts";
 import { invalidateProfileThrottle, refreshUserProfile } from "../profile-service.ts";
@@ -1292,7 +1292,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       const query = z
         .object({
           limit: z.coerce.number().int().min(1).transform((v) => Math.min(v, 50)).optional().catch(undefined),
-          offset: z.coerce.number().int().min(0).optional().catch(undefined),
+          offset: z.coerce.number().int().min(0).transform((v) => Math.min(v, 100_000)).optional().catch(undefined),
           // Keyset 游标（M12）：传了就走 WHERE id > (?) 谓词，不再 OFFSET。
           // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
           cursor: z.string().max(4096).optional(),
@@ -1517,7 +1517,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
     const query = z
       .object({
         limit: z.coerce.number().int().min(1).transform((v) => Math.min(v, 50)).optional().catch(undefined),
-        offset: z.coerce.number().int().min(0).optional().catch(undefined),
+        offset: z.coerce.number().int().min(0).transform((v) => Math.min(v, 100_000)).optional().catch(undefined),
         unread: z.enum(["1", "true", "0", "false"]).transform((v) => v === "1" || v === "true").optional().catch(undefined),
         // Keyset 游标（M12）：传了就走 WHERE (created_at,id) 谓词，不再 OFFSET。
         // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
@@ -1638,7 +1638,8 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       if (!identity) { return sendError(reply, 401, undefined, "缺少登录身份"); }
       const canonical = await ctx.repo.resolveIdentity(identity);
       const q = (req.query ?? {}) as Record<string, string>;
-      const limit = Math.min(Math.max(Number(q.limit ?? 20) || 20, 1), 100);
+      // 小数/Infinity 不得直达 SQL LIMIT（datatype mismatch 500，#844）。
+      const limit = parseIntParam(q.limit, 20, 1, 100);
       const page = await ctx.repo.listAuditLogs({ actor: canonical, limit });
       recordUserCenterMetric("dataSovereignty.activityRead");
       return {

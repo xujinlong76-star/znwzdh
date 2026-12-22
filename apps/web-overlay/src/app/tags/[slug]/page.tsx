@@ -18,6 +18,7 @@ import { TagResultsBoard } from '@/components/tag-results-board'
 import { RelatedTags } from '@/components/related-tags'
 import type { RelatedTag } from '@/lib/navhub-api/catalog'
 import { MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 import { isTagSynonymAlias, resolveCanonicalTagSlug } from '@/lib/seo/tag-taxonomy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { tagMetaDescription } from '@/lib/seo/site-description'
@@ -134,7 +135,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // 临时标成 noindex；只有确认了真实存活数才降档。
   const indexable = res === null || sites.length >= MIN_SITES_FOR_TAG_INDEX
   const canonical = `/tags/${encodeURIComponent(canonicalSlug)}`
-  const title = `「${name}」相关站点`
+  const title = clampMetaTitle(`「${name}」相关站点`)
   // 空字符串/过短描述走统一合成（旧 `??` 会让空字符串产出空 description）；
   // sites 上限 100，hasMore 时计数写「100+」不冒充总数。
   const description = tagMetaDescription({

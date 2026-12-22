@@ -7,6 +7,7 @@ import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { signIcon } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
@@ -91,7 +92,7 @@ export async function generateMetadata({
         : '视频播放中心'
 
     return {
-        title,
+        title: clampMetaTitle(title),
         description,
         keywords: 'Bilibili, YouTube, Videos, Player',
         robots: { index: false, follow: true },

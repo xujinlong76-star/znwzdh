@@ -26,6 +26,7 @@ import { safeHref } from '@/lib/safe-url'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import type { PublicPageDetail } from '@/lib/public-pages'
 import PublicPageCopyLink from './public-page-copy-link'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 公开导航页（/pub/{slug}，服务端渲染 + 按需 ISR，Batch 3 第 6 项）。
@@ -109,7 +110,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     `「${page.title}」收录了 ${count} 个站点，不用登录就能看，按发布者整理顺序排列。`,
   )
   return {
-    title: page.title,
+    title: clampMetaTitle(page.title),
     description,
     alternates: { canonical },
     // ok 态空清单（站点事后下架/删除，实时解析为 0 条）与 failed 降级壳
@@ -117,7 +118,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({
       url: canonical,
-      title: page.title,
+      title: clampMetaTitle(page.title),
       description,
       imageUrl: ogImageUrl(canonical),
       imageAlt: `${page.title} · 公开导航页`,

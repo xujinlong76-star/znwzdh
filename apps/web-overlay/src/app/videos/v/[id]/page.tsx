@@ -27,6 +27,7 @@ import { getRelatedVideos } from '@/lib/video-recommendation'
 import { VideoEmbedFacade } from '@/components/video-embed-facade'
 import { VideoAiSummary } from '@/components/video-ai-summary'
 import { chapterStartSec, type NavigationData, type NavigationSubItem } from '@/types/navigation'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 视频独立 SEO 索引落地页（/videos/v/[id]）
@@ -210,7 +211,7 @@ export async function generateMetadata({
   const { item, categoryTitle } = ctx
   const vc = item.videoConfig
   const canonical = `/videos/v/${encodeURIComponent(item.id)}`
-  const title = vc?.seoTitle || `${item.title} · ${categoryTitle}精选视频`
+  const title = clampMetaTitle(vc?.seoTitle || `${item.title} · ${categoryTitle}精选视频`)
   // 160 上限 + 纯空白兜底统一走 clampMetaDescription（与详情/分类页同口径）：
   // seoDescription/item.description 直用时超长被搜索引擎截半句、纯空白产出空摘要。
   const description = clampMetaDescription(

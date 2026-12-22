@@ -34,6 +34,7 @@ import {
   mergeRelatedCandidates,
   type HubCategory,
 } from '@/lib/server/categories'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 站点详情页服务端壳：存在性判定 + 首屏数据 + 页面级元信息。
@@ -347,9 +348,11 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // broken 口径已拍板（2026-12-23）：保留收录、不加 noindex，靠平替承接；
   // 代价是标题/摘要必须明示已失效，搜索结果里不能把死站装成活站。
   const brokenNotice = brokenSiteNotice({ status: site.status, health: site.health })
-  const title = brokenNotice
-    ? `【已失效】${site.title} · ${categoryName ?? '站点详情'}`
-    : `${site.title} · ${categoryName ?? '站点详情'}`
+  const title = clampMetaTitle(
+    brokenNotice
+      ? `【已失效】${site.title} · ${categoryName ?? '站点详情'}`
+      : `${site.title} · ${categoryName ?? '站点详情'}`,
+  )
   const baseDescription = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
   // metadata 层不加载平替/同类关系，拿不到实际存在性：summary 落无承接档，
   // 不在摘要里宣称「可用平替」（横幅层按实际存在性分级，见 site-detail-view）

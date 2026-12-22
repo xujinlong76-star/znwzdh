@@ -29,6 +29,7 @@ import {
   type ComparisonItem,
   type CompareDimensionKey,
 } from '@/lib/compare'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 分享的对照表公开页（/pub/compare/{slug}，服务端渲染 + 按需 ISR，
@@ -131,12 +132,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const names = probe.data.snapshot.items
     .map((item) => normalizeComparisonItem(item)?.title.trim())
     .filter((name): name is string => Boolean(name))
-  const title =
+  const title = clampMetaTitle(
     names.length >= 2
       ? `${names[0]} vs ${names[1]}${count > 2 ? ` 等 ${count} 个站点` : ''}对照表`
       : names.length === 1
         ? `${names[0]} 对照表`
-        : '对照表分享'
+        : '对照表分享',
+  )
   const description = `冻结于 ${frozen} 的对照表，共 ${count} 个站点，只读，不再更新。`
   return {
     title,

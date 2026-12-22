@@ -21,6 +21,7 @@ import { ogImageUrl } from '@/lib/seo/og-text'
 import { collectionMetaDescription } from '@/lib/seo/site-description'
 import type { HubCollection, HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import CollectionDetailView from './collection-detail-view'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 精选专题详情页（服务端取数 + 客户端岛）。
@@ -110,13 +111,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     topSiteTitles: (probe.data.sites ?? []).slice(0, 3).map((s) => s.title),
   })
   return {
-    title: col.title,
+    title: clampMetaTitle(col.title),
     description,
     ...(isEmptyCollection ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,
-      title: col.title,
+      title: clampMetaTitle(col.title),
       description,
       imageUrl: ogImageUrl(canonical),
       imageAlt: `${col.title} · 58q8专题`,

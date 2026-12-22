@@ -12,6 +12,7 @@ import { hubGet } from '@/lib/server/hub'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import PluginDetailView from './plugin-detail-view'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 插件详情服务端入口。
@@ -86,7 +87,7 @@ export async function generateMetadata({
 
   const canonical = `/marketplace/${encodeURIComponent(safeSlug)}`
   const plugin = probe.data.plugin
-  const title = `「${plugin.name}」· 插件市场`
+  const title = clampMetaTitle(`「${plugin.name}」· 插件市场`)
   const description = (plugin.description || '查看插件声明式清单明细、实时预览与一键安装').slice(0, 160)
   return {
     title,

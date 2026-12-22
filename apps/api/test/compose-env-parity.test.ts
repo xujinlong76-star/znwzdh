@@ -134,6 +134,17 @@ const SECURITY_KEYS_BY_SERVICE: Record<string, string[]> = {
     "NAVHUB_HSTS",
     "NAVHUB_PUBLIC_URL",
     "NAVHUB_INDEXNOW_KEY",
+    // IndexNow 旧别名：web seo-index 路由与旧脚本回退读它，只填旧名时
+    // 不透传等于没配（#844）。
+    "INDEXNOW_KEY",
+    // 搜索引擎站点验证五家（#844 收录数据回路）：首页 generateMetadata
+    // 按非空输出 meta，.env.example 已登记；不透传则宿主 .env 填值后
+    // 容器读不到，站长验证必然失败。360 的变量名是 SITE_VERIFICATION_360。
+    "GOOGLE_SITE_VERIFICATION",
+    "BING_SITE_VERIFICATION",
+    "BAIDU_SITE_VERIFICATION",
+    "SITE_VERIFICATION_360",
+    "SOGOU_SITE_VERIFICATION",
   ],
 };
 
@@ -185,8 +196,10 @@ describe("docker compose 安全变量透传契约", () => {
 
   it("compose 里活跃透传的安全变量在 .env.example 必须有文档", () => {
     const example = readFileSync(ENV_EXAMPLE, "utf8");
+    // 登记面含非 NAVHUB_ 前缀变量（站长验证五家、INDEXNOW_KEY 等），
+    // 正则须覆盖全部大写变量名，否则已登记变量会被误判为缺文档。
     const documented = new Set(
-      [...example.matchAll(/^#?\s*(NAVHUB_[A-Z0-9_]+)=/gm)].map((m) => m[1])
+      [...example.matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1])
     );
     for (const keys of Object.values(SECURITY_KEYS_BY_SERVICE)) {
       for (const key of keys) {

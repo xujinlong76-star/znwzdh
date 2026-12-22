@@ -17,8 +17,8 @@
 | 移动端 | viewport 完整（device-width/cover/interactiveWidget）；响应式 PR 档 390+1366 门禁+夜间 6 视口；PWA manifest | lang=zh-CN；移动实机未测（部署后用户手机复测为既定项） | CWV 无真实用户数据（无 CrUX/GSC 接入） |
 | hreflang | 无（纯中文单语站，og:locale zh_CN） | 无 | 与定位一致，非缺口；国际化若启动再建 |
 | llms.txt | main 代码**未找到 llms 路由/文件**（grep 仅 popularity-data.json 命中）；台账轮次27 判 llms.txt 专项明确不做 | 线上 `/llms.txt` **200 且有完整内容**（旧部署产物，含收录数与入口清单） | ⚠️ **部署回归风险**：重部署 main 后 llms.txt 可能消失或内容过期；虽判不做 GEO 手段，但存量文件消失前应有意决策（保留静态版或明确下线），勿无声丢失 |
-| IndexNow / SEO 周检 | workflow 已建：IndexNow 周一全站提交（无 key 优雅跳过）、SEO 周二体检+载荷预算；应用内 video-harvest 亦有推送链（workflow 注释） | 是否已配置 key/站点变量**未验证**（secrets 不可读） | 待用户/部署时核对 vars.NAVHUB_SITE_URL 与 NAVHUB_INDEXNOW_KEY |
-| 站长验证 | 代码未见 google/baidu/msvalidate 验证 meta（layout grep 无）；GA_ID 经白名单注入（layout 注释） | 首页 HTML 无 gtag/验证标签命中（实测 grep 0） | GSC/百度站长未接入（用户事项，台账多轮确认）；GA 是否配置未验证 |
+| IndexNow / SEO 周检 | workflow 已建：IndexNow 周一全站提交（无 key 优雅跳过）、SEO 周二体检+载荷预算；应用内 video-harvest 亦有推送链（workflow 注释） | **2026-12-22 复测**：线上 `GET /indexnow-key.txt` 200（32 位 key，生产 env 已配）；但仓库 secrets 仅 `CRON_SECRET`、无 `NAVHUB_INDEXNOW_KEY`，周 workflow 仍 0 提交空转（#1108 跳过可见化在途）；vars `NAVHUB_SITE_URL=https://www.58q8.com` 已对齐 | 用户项：把生产同值 key 填入仓库 secret `NAVHUB_INDEXNOW_KEY` 后手动 dispatch 验证（key 值不进文档） |
+| 站长验证 | **2026-12-22 更正**：验证 meta 通道在首页 `apps/web-overlay/src/app/page.tsx` `searchEngineVerification()`（非 layout），7 家 env（Google/Bing/百度/360/搜狗/Yandex/字节，`.env.example` 已登记，空值不输出）；GA_ID 经白名单注入（layout） | **2026-12-22 复测**：线上首页已有 google/msvalidate/baidu/360 四家验证 meta（生产 env 已配）；搜狗/Yandex/字节未配（可选）；无 gtag（GA_ID 未配） | 验证标签已就位≠站长后台已认领/已提交 sitemap，后台状态仍待用户确认；GA 配置为用户项 |
 
 ## 2. 关键词库结构（复用 seo-keyword-opportunities.md，2026-12-16/17 台账）
 
@@ -35,9 +35,9 @@
 
 | 数据源 | 状态 | 影响 | 待办（归属） |
 |---|---|---|---|
-| Google Search Console | **未连接**（无验证标签实测） | 无收录/查询/CTR/CWV 真实数据，SEO 实验无读数 | 用户账号验证+提交 sitemap（用户项） |
-| 百度站长平台 | **未连接**（台账轮次31：站点属性提交属用户事项） | 中文搜索主战场无数据 | 用户提交（用户项） |
-| Bing Webmaster / IndexNow key | 未验证是否配置 | IndexNow 周提交可能一直在跳过 | 部署时核对 vars/secrets（用户+部署） |
+| Google Search Console | **验证标签已上线**（2026-12-22 线上首页实测 google-site-verification 存在）；后台是否已认领/提交 sitemap 未确认 | 无收录/查询/CTR/CWV 真实数据，SEO 实验无读数 | 用户确认 GSC 后台认领状态+提交 sitemap（用户项） |
+| 百度站长平台 | **验证标签已上线**（2026-12-22 线上首页实测 baidu-site-verification 存在，另有 Bing/360 标签）；后台认领状态未确认 | 中文搜索主战场无数据 | 用户确认百度/Bing/360 站长后台认领+提交 sitemap（用户项） |
+| Bing Webmaster / IndexNow key | 生产 env 已配 key（线上 `/indexnow-key.txt` 200，2026-12-22 实测）；仓库 secret `NAVHUB_INDEXNOW_KEY` 缺失 | IndexNow 周提交一直 0 提交空转 | 用户把生产同值 key 填入仓库 secret 后手动 dispatch（用户项，#1108 在途） |
 | Similarweb / Ahrefs / Semrush | **无付费账号**，竞品流量靠公开估算页多源交叉 | 竞品流量只能给区间，关键词量级缺失 | 维持公开估算纪律；是否采购用户决策 |
 | 站内分析（GA/Plausible/Umami） | 代码有 GA_ID 注入位，线上未检出 gtag；自有 telemetry 事件体系已建（见指标基线） | 无 PV/UV/渠道口径；产品事件有、流量分母缺 | 部署后确认 GA 配置或以自有事件+服务端日志建分母 |
 | AI 答案引用监测 | 无（固定问句探针已设计未启动，待部署） | GEO 效果不可测 | 部署后启动月度探针（战略轮次） |

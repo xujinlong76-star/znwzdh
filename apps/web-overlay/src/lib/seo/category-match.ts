@@ -55,3 +55,56 @@ export function matchCategory<T extends { id: string; slug?: string | null; enab
     null
   )
 }
+
+/** 分类页一次取数的判定结果（负缓存自愈与整包回落共用同一口径） */
+export interface CategoryEvaluation<C, S> {
+  category: C | null
+  sites: S[]
+  degraded: boolean
+  qualifies: boolean
+}
+
+/**
+ * 判定一次分类取数是否命中且达标（纯函数，分支由单测锁定）。
+ * 首页看真实数量；第 2 页起只要能取到站点就说明达标（首页 ≥PAGE_SIZE+1 站）；
+ * 中枢不可达（degraded）时 qualifies=true，不把上游抖动判成薄分类。
+ */
+export function evaluateCategoryLoad<C, S>(input: {
+  categories: C[] | null
+  ref: string
+  sites: S[]
+  degraded: boolean
+  hasMore: boolean
+  page: number
+  minSites: number
+  match: (categories: C[] | null, ref: string) => C | null
+}): CategoryEvaluation<C, S> {
+  const category = input.match(input.categories, input.ref)
+  const qualifies = input.degraded
+    ? true
+    : input.page === 1
+      ? input.sites.length >= input.minSites || input.hasMore
+      : input.sites.length > 0
+  return { category, sites: input.sites, degraded: input.degraded, qualifies }
+}
+
+/** 未命中/未达标且中枢可达时才值得新鲜重取（负缓存自愈）或整包回落 */
+export function categoryMissOrThin<C, S>(
+  categoriesPresent: boolean,
+  evaluation: CategoryEvaluation<C, S>,
+): boolean {
+  return categoriesPresent && !evaluation.degraded && (!evaluation.category || !evaluation.qualifies)
+}
+
+/**
+ * 负缓存自愈编排：首判未命中/未达标时新鲜重取一次再判；
+ * 重取失败（null）保留首判，真不存在仍照常 404（探活成本有界）。
+ */
+export async function withFreshCategoryRetry<C, S>(input: {
+  categoriesPresent: boolean
+  first: CategoryEvaluation<C, S>
+  refetch: () => Promise<CategoryEvaluation<C, S> | null>
+}): Promise<CategoryEvaluation<C, S>> {
+  if (!categoryMissOrThin(input.categoriesPresent, input.first)) return input.first
+  return (await input.refetch()) ?? input.first
+}

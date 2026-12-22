@@ -93,12 +93,18 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     stepLabels: scene.steps.map((s) => s.label),
     topSiteTitles: scene.steps.flatMap((s) => s.sites.map((x) => x.title)).slice(0, 3),
   })
+  // ok 态降级/空场景同样不进索引（#844）：degraded 为部分检索失败、
+  // steps/siteCount 为 0 为空壳，正文已渲染降级提示，metadata 此前
+  // 只看 generated，真实标题的半成品快照会被 ISR 缓存并收录；与
+  // failed 降级壳（#869）同口径 noindex,follow，恢复完整后自动消失。
+  const degradedOrEmpty =
+    Boolean(probe.data.degraded) || scene.steps.length === 0 || scene.siteCount === 0
   return {
     title,
     description,
     alternates: { canonical },
     // 用户生成清单不进搜索索引：内容随原话变化、站点为实时召回，索引价值低且易变
-    ...(scene.generated ? { robots: { index: false, follow: true } } : {}),
+    ...(scene.generated || degradedOrEmpty ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: canonical, title, description, imageUrl: ogImageUrl(canonical) })),
   }
 }

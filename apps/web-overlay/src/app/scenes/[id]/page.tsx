@@ -14,7 +14,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
 import { SceneProgressBar, SceneStartBeacon, SceneStepToggle } from '@/components/scenes/scene-progress'
-import { SceneOutboundTracker } from '@/components/scenes/scene-outbound-tracker'
+import { SceneFunnelTracker, SceneOutboundTracker } from '@/components/scenes/scene-outbound-tracker'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
@@ -243,12 +243,14 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                             首选推荐
                           </span>
                         ) : null}
+                        <SceneFunnelTracker kind="scene_tool_select" sceneId={scene.id} stepIndex={stepIndex} siteId={site.siteId}>
                         <Link
                           href={`/site/${site.siteId}`}
                           className="text-base font-semibold text-foreground underline-offset-4 hover:underline"
                         >
                           {site.title}
                         </Link>
+                        </SceneFunnelTracker>
                         {/* 卡片只渲染 reason 其一：reason 已含简介（有本步用途时为「用途——简介」），
                             不再另渲 description，否则同一段简介在卡片里出现两次。 */}
                         <p className="mt-1 flex-1 text-sm leading-relaxed text-muted-foreground">{site.reason}</p>
@@ -336,10 +338,10 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
         <nav aria-label="选型入口" className="border-t border-border/60 pt-5">
           <h2 className="text-lg font-semibold text-foreground">从场景继续选型</h2>
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            <li><Link href="/similar" className="text-primary underline-offset-4 hover:underline">按工具找平替与替代方案</Link></li>
+            <li>{scene ? (<SceneFunnelTracker kind="scene_compare_view" sceneId={scene.id} code="similar"><Link href="/similar" className="text-primary underline-offset-4 hover:underline">按工具找平替与替代方案</Link></SceneFunnelTracker>) : (<Link href="/similar" className="text-primary underline-offset-4 hover:underline">按工具找平替与替代方案</Link>)}</li>
             <li><Link href="/category" className="text-primary underline-offset-4 hover:underline">按分类浏览 AI 工具</Link></li>
             <li><Link href="/sites" className="text-primary underline-offset-4 hover:underline">浏览全部收录工具</Link></li>
-            <li><Link href="/graph" className="text-primary underline-offset-4 hover:underline">平替图谱：看同类工具的替代关系</Link></li>
+            <li>{scene ? (<SceneFunnelTracker kind="scene_compare_view" sceneId={scene.id} code="graph"><Link href="/graph" className="text-primary underline-offset-4 hover:underline">平替图谱：看同类工具的替代关系</Link></SceneFunnelTracker>) : (<Link href="/graph" className="text-primary underline-offset-4 hover:underline">平替图谱：看同类工具的替代关系</Link>)}</li>
           </ul>
         </nav>
       </div>

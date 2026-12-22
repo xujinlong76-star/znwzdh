@@ -46,7 +46,7 @@ export const linkHealthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (
     const limitRaw = Number(query.limit);
     const offsetRaw = Number(query.offset);
     const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(5000, Math.floor(limitRaw)) : 1000;
-    const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.floor(offsetRaw) : 0;
+    const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.min(100_000, Math.floor(offsetRaw)) : 0;
 
     // 坏站清单与总数走仓储 SQL（listUnhealthySites/countUnhealthySites）：
     // 连续失败读持久列 consecutive_failures，不再逐站 recentHealthChecks 数历史

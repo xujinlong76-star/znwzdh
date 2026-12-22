@@ -24,10 +24,16 @@ import { absUrl, MAX_ITEM_LIST } from '@/lib/seo/json-ld'
  * 替换根层默认值，运行时审计实测丢了 og:image/type/site_name/locale。
  */
 export async function generateMetadata(): Promise<Metadata> {
+  // 与页面同取数（'use cache' 同档共享）：取不到或无标签时页面是降级壳，
+  // noindex,follow 不收录空壳（与 /brief、/scenes 同口径）。
+  const payload = await loadTags()
   return {
     title: '标签总览',
     description: '按标签浏览全部站点，找到同一主题下的其它资源',
     alternates: { canonical: '/tags' },
+    ...(!payload || payload.tags.length === 0
+      ? { robots: { index: false, follow: true } }
+      : {}),
     ...(await pageShareMetadata({
       url: '/tags',
       title: '标签总览',

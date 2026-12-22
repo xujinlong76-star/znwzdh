@@ -75,6 +75,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const description = '按步骤把一件事办完的网站流程：每一步都给能直接打开的网站。'
     return {
       title,
+      robots: { index: false, follow: true },
       description,
       alternates: { canonical },
       // 降级分支同样补分享卡（根布局 openGraph 无 url/title）；不指

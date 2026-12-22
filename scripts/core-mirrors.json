@@ -74,12 +74,12 @@
     {
       "name": "html-text",
       "target": "apps/web-overlay/src/lib/html-text.ts",
-      "why": "core 侧是 bookmark-parser 的转出垫片，前端版是 stripHtmlTags 独立实现（无 .ts 后缀 import 约束不同），属有意分叉，需人工复核语义一致"
+      "why": "core 事实源 stripHtmlTags 单遍状态机（CodeQL #138/#139）与前端副本实现形态不同（import 约束/行数不同），属有意分叉，需人工复核语义一致（#850 登记口径保留 adapter，不冒充 verbatim）"
     },
     {
       "name": "html-metadata",
       "target": "apps/web-overlay/src/lib/server/html-metadata.ts",
-      "why": "两侧正文一致，仅 stripHtmlTags import 路径不同（core ./bookmark-parser.ts / 前端 ../html-text），属有意分叉"
+      "why": "正文与 core 逐字一致、仅 stripHtmlTags 的 import 路径不同（core ./html-text.ts vs overlay ../html-text），无法 verbatim；双侧行为由 apps/web-overlay/test/html-metadata-context.test.ts 对照 core 与 overlay 两份实现守门，改 core 须同批手工同步 overlay（2026-12-17 登记）"
     },
     {
       "name": "diy-presets",

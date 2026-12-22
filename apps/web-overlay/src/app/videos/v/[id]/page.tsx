@@ -14,6 +14,7 @@ import { jsonLdScript } from '@/lib/seo/json-ld'
 import { getCspNonce } from '@/lib/csp-nonce'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { clampMetaDescription } from '@/lib/seo/site-description'
 import {
   buildVideoEmbedUrlForSeo,
   enrichVideoItemSeo,

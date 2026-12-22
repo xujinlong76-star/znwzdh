@@ -42,7 +42,7 @@ const listQuerySchema = z.object({
   platform: z.string().min(1).max(40).optional(),
   healthStatus: z.enum(["healthy", "outdated", "broken", "unverified"]).optional(),
   limit: z.coerce.number().int().min(1).max(MAX_LIMIT).optional(),
-  offset: z.coerce.number().int().min(0).optional(),
+  offset: z.coerce.number().int().min(0).max(100_000).optional(),
   // Keyset 游标（M12）：只在 db 读路径生效，走 WHERE (category_id,sort,id)
   // 谓词，不再 OFFSET；KV 文档回落路径仍用 offset 切片（内存数组，无扫表）。
   // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。

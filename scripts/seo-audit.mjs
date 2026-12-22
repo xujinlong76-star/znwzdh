@@ -21,7 +21,7 @@
  *   - JSON-LD 可解析、声明 schema.org、@type 齐全、列表 position 连续、无 aggregateRating；
  *   - 站内链接闭环：首页 → /category/，站点详情 → 其他 /site/，分类页 → /site/；
  *   - /feed.xml 返回 RSS 且 Content-Type 正确；
- *   - 伪造的站点详情 URL 必须真 404（软 404 回归检查）。
+ *   - 伪造的详情 URL 逐族必须真 404（软 404 回归检查，探针表见 lib buildSoft404Probes）。
  *
  * `--all` 对 dev 只用于冒烟：dev 的 20 条超时已证明它不适合当全量门禁。
  *
@@ -35,6 +35,7 @@
 import {
   analyzeHtml,
   auditPageDetailed,
+  buildSoft404Probes,
   normalizeUrl,
   parseSitemapLocs,
   pickSample,
@@ -199,15 +200,37 @@ try {
 }
 
 if (!skip404) {
-  const probe = `${base}/site/seo-audit-missing-${Date.now()}`;
-  try {
-    const res = await fetchText(probe);
-    if (res.status !== 404) issue("软 404", `${probe} 返回 ${res.status}（期望 404）`);
-    else log("✓ 伪造站点详情返回真 404");
-    report.results.push({ url: probe, status: res.status, kind: "404-probe" });
-  } catch (error) {
-    issue("软 404", `探测请求失败：${error.message}`);
+  const probes = buildSoft404Probes(Date.now());
+  const outcomes = await Promise.all(
+    probes.map(async (probe) => {
+      const url = `${base}${probe.path}`;
+      try {
+        const res = await fetchText(url);
+        return { probe, url, status: res.status };
+      } catch (error) {
+        return { probe, url, status: null, error };
+      }
+    }),
+  );
+  let probeFailures = 0;
+  for (const { probe, url, status, error } of outcomes) {
+    if (error) {
+      probeFailures++;
+      issue("软 404", `${probe.family} 探测请求失败：${error.message}`);
+      continue;
+    }
+    report.results.push({ url, status, kind: "404-probe", family: probe.family });
+    if (status !== 404) {
+      probeFailures++;
+      issue(
+        "软 404",
+        probe.layer === "syntax"
+          ? `${url} 返回 ${status}（语法层恒 404，期望 404，真回归）`
+          : `${url} 返回 ${status}（期望 404；若中枢降级 fail-open 亦会如此，先查中枢健康再判闸失效）`,
+      );
+    }
   }
+  if (probeFailures === 0) log(`✓ 伪造详情逐族返回真 404（${probes.length} 族）`);
 }
 
 /* ------------------------------ sitemap 抽样 ------------------------------ */

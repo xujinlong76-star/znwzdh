@@ -105,7 +105,7 @@
     "backfill:popularity": "node apps/api/src/popularity-backfill-main.ts"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
     "esbuild": ">=0.28.1",
@@ -113,7 +113,7 @@
     "turbo": "^2.11.14",
     "typescript": "7.1.2",
     "typescript7": "npm:typescript@7.0.2",
-    "vitest": "5.1.0",
+    "vitest": "5.1.2",
     "zx": "^8.8.5"
   }
 }

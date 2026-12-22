@@ -31,8 +31,20 @@ describe('marketplace catalog route', () => {
     expect(html).not.toContain('<script')
     await expect(generateMetadata(props)).resolves.toMatchObject({
       alternates: { canonical: '/marketplace/categories/all/3' },
+      // 深分页 noindex,follow（与分类深分页同口径），follow 保长尾详情发现
+      robots: { index: false, follow: true },
     })
     expect(hubGet).toHaveBeenCalledWith('/api/plugins?sort=new&limit=24&offset=48', 60)
+  })
+
+  it('keeps page 1 indexable while deep pages are noindex,follow', async () => {
+    hubGet.mockResolvedValue({
+      items: [{ slug: 'first-tool', name: 'First tool', description: 'A plugin' }],
+      total: 77,
+    })
+    const meta = await generateMetadata(params('1'))
+    expect(meta.alternates).toEqual({ canonical: '/marketplace/categories/all/1' })
+    expect(meta.robots).toBeUndefined()
   })
 
   it('uses notFound on invalid and confirmed out-of-range pages, but not on upstream failures', async () => {

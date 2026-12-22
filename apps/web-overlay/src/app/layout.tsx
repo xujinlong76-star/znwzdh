@@ -80,6 +80,7 @@ async function loadRootMetadataInputs(): Promise<{
   shareImage: string | undefined
   favicon: string | undefined
   appleTouchIcon: string | undefined
+  themeColor: string | undefined
 }> {
   'use cache'
   cacheLife({ stale: 30, revalidate: 60, expire: 600 })
@@ -90,6 +91,7 @@ async function loadRootMetadataInputs(): Promise<{
     shareImage: settings.basic.ogImage,
     favicon: settings.appearance.favicon,
     appleTouchIcon: settings.appearance.appleTouchIcon,
+    themeColor: settings.appearance.themeColor,
   }
 }
 
@@ -153,16 +155,22 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** PWA 主题色（与 manifest.theme_color 一致；Next 15 的 viewport 导出） */
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  maximumScale: 5,
-  viewportFit: 'cover',
-  interactiveWidget: 'resizes-visual',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#090d16' },
-  ],
+export async function generateViewport(): Promise<Viewport> {
+  const { themeColor } = await loadRootMetadataInputs()
+  return {
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 5,
+    viewportFit: 'cover',
+    interactiveWidget: 'resizes-visual',
+    themeColor: [
+      // 浅色档与 manifest.theme_color 同源（后台 appearance.themeColor，
+      // 未配置时同为 #ffffff）；此前 meta 写死 #ffffff、manifest 默认
+      // #378ADD，注释称一致实际分裂（2026-12-22 维护轮实测）。
+      { media: '(prefers-color-scheme: light)', color: themeColor ?? '#ffffff' },
+      { media: '(prefers-color-scheme: dark)', color: '#090d16' },
+    ],
+  }
 }
 
 /**
@@ -312,6 +320,12 @@ export default async function RootLayout({
         {/* iOS 桌面图标（apple-touch-icon）：用显式 link 而不是 metadata.icons.apple——
             实测 Next 15.5 只渲染 appleWebApp 的 meta 而不渲染该 link */}
         <link rel="apple-touch-icon" href={settings.appearance.appleTouchIcon || '/icons/apple-touch-icon.png'} />
+        {/* RSS 自动发现全站一份：此前只在首页 alternates.types 声明，/hot、/tags 等
+            子页无 alternate，聚合器从子页落地发现不了 feed。不能改走根布局
+            alternates.types——Next 元数据浅合并，子页 alternates:{canonical} 会整替
+            根布局 alternates（全仓 42 处），types 仍被冲掉；显式 link 由 React
+            提升到 head（同 apple-touch-icon 先例），与各页 canonical 互不干扰。 */}
+        <link rel="alternate" type="application/rss+xml" title={siteView.brand} href="/feed.xml" />
         {/* GA preconnect 只在 GA 真正启用时建立：未配置 GA_ID 的部署不该为每个访客
             多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。
             GA 与 dev SW 清理脚本本体在 CspNonceScripts（动态洞）里下发。 */}

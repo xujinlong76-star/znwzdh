@@ -1,6 +1,6 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-22T12:31:08.544Z",
+  "generatedAt": "2026-12-22T12:40:04.408Z",
   "source": {
     "apps/api/src": {
       "files": 234,
@@ -58,6 +58,6 @@
     "steps": 156,
     "lines": 1547
   },
-  "docsMd": 312,
+  "docsMd": 314,
   "node": "v24.24.0"
 }

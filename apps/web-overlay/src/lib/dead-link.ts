@@ -110,3 +110,43 @@ export function isDetailDeadLink(input: {
   if (isDeadLinkHealth(input.healthState)) return true;
   return input.livePingReachable === false;
 }
+
+/** broken 明示文案：标题恒定，证据只拼真实巡检字段、缺失为 null。 */
+export interface BrokenSiteNotice {
+  headline: string;
+  evidence: string | null;
+}
+
+/**
+ * broken 失效站明示判定（2026-12-23 拍板：保留收录、不加 noindex，
+ * 与 pending/archived 的 noindex 分工；代价是页面必须明说已失效）。
+ *
+ * 只认库内 status=broken 这一已定性标记——巡检 dead 档但 status 仍
+ * active 的站走 isDetailDeadLink 的既有横幅，不在此升级为「已失效」
+ * 定性。证据只用 health 的真实字段：lastCheckedAt 有值才写巡检日期，
+ * httpStatus 有值才写状态码，两者皆缺 evidence=null，调用方只说
+ * 「已标记为失效」，不编日期、不编原因。
+ */
+export function brokenSiteNotice(input: {
+  status?: string | null | undefined;
+  health?: {
+    lastCheckedAt?: number | null | undefined;
+    httpStatus?: number | null | undefined;
+  } | null | undefined;
+}): BrokenSiteNotice | null {
+  if (input.status !== "broken") return null;
+  const parts: string[] = [];
+  const checkedAt = input.health?.lastCheckedAt;
+  if (typeof checkedAt === "number" && Number.isFinite(checkedAt) && checkedAt > 0) {
+    const day = new Date(checkedAt).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" });
+    parts.push(`最近一次巡检于 ${day} 完成`);
+  }
+  const httpStatus = input.health?.httpStatus;
+  if (typeof httpStatus === "number" && Number.isFinite(httpStatus) && httpStatus > 0) {
+    parts.push(`返回 HTTP ${httpStatus}`);
+  }
+  return {
+    headline: "该站点已失效",
+    evidence: parts.length > 0 ? parts.join("，") : null,
+  };
+}

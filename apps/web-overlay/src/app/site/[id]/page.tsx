@@ -21,6 +21,7 @@ import { JsonLd } from '@/components/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { siteMetaDescription } from '@/lib/seo/site-description'
+import { brokenSiteNotice } from '@/lib/dead-link'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
@@ -343,13 +344,21 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
    * 取不到分类时退回原后缀，绝不编造分类名。
    */
   const categoryName = categoryNameOf(categories, site.categoryId)
-  const title = `${site.title} · ${categoryName ?? '站点详情'}`
-  const description = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
+  // broken 口径已拍板（2026-12-23）：保留收录、不加 noindex，靠平替承接；
+  // 代价是标题/摘要必须明示已失效，搜索结果里不能把死站装成活站。
+  const brokenNotice = brokenSiteNotice({ status: site.status, health: site.health })
+  const title = brokenNotice
+    ? `【已失效】${site.title} · ${categoryName ?? '站点详情'}`
+    : `${site.title} · ${categoryName ?? '站点详情'}`
+  const baseDescription = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
+  const description = brokenNotice
+    ? `该站点已失效，本页保留存档信息与可用平替。${baseDescription}`.slice(0, 160)
+    : baseDescription
   // 收录口径与 sitemap 同源（sitemap 只收 status=active）：pending 未审核、
   // archived 已归档的详情页此前成功分支不看 status，外链/内链直达即可被
   // 索引，与 sitemap/相关站点（只链 active）口径不一致。两态补
-  // noindex,follow，状态回到 active 后标记自动消失。broken 详情有平替
-  // 承接价值、口径待拍板，本轮不改。
+  // noindex,follow，状态回到 active 后标记自动消失。broken 按上行拍板
+  // 保留 index，不进此谓词。
   const isNonIndexableStatus = site.status === 'pending' || site.status === 'archived'
   return {
     title,

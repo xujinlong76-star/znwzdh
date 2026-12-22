@@ -275,7 +275,7 @@ function RankingsBody({
   return (
     <div>
       {snapshotAge?.stale ? (
-        <p role="status" className="mt-2 rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200">
+        <p role="status" className="mt-2 rounded-xl border border-dashed border-pinned/40 bg-pinned/10 px-3 py-2 text-xs text-pinned-foreground">
           {snapshotAge.label}，热度为快照当日数值。
         </p>
       ) : null}

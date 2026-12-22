@@ -961,7 +961,11 @@ jobs:
         id: e2e-playwright
         run: |
           sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
-          pnpm exec playwright install --with-deps chromium
+          # 2026-12-22 main CI 实测：自托管 runner 的 apt 源（清华镜像）经代理 403，
+          # --with-deps 的 apt 阶段判红导致 E2E/响应式整步没跑成（撤防账点名）。
+          # 回退只装浏览器本体：系统依赖已在 runner 上则测试照常真跑；
+          # 依赖真缺失时浏览器启动失败、测试步照样判红，不掩盖、不降门禁。
+          pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }
       - name: 执行 Playwright E2E 测试
         id: e2e
         run: |
@@ -1334,7 +1338,11 @@ jobs:
       - name: 安装 Playwright Chromium
         run: |
           sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
-          pnpm exec playwright install --with-deps chromium
+          # 2026-12-22 main CI 实测：自托管 runner 的 apt 源（清华镜像）经代理 403，
+          # --with-deps 的 apt 阶段判红导致 E2E/响应式整步没跑成（撤防账点名）。
+          # 回退只装浏览器本体：系统依赖已在 runner 上则测试照常真跑；
+          # 依赖真缺失时浏览器启动失败、测试步照样判红，不掩盖、不降门禁。
+          pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }
       - name: 执行响应式矩阵（PR 档）
         run: pnpm test:responsive:pr --reporter=list
       - name: 上传失败现场
@@ -1421,6 +1429,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          # PR 不带生成物闸要算 base...head diff，浅克隆取不到 base。
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
@@ -1439,20 +1449,45 @@ jobs:
         run: node scripts/check-import-boundaries.mjs
       - name: 文档数字一致性
         id: docs-metrics
-        if: always()
+        # 方案 B2（#1019 扩围）：PR 阶段豁免三件套 --check——PR 禁带生成物，
+        # 三件套与 PR 树不一致是预期状态，合并后由 regen-generated-docs job 统一重出；
+        # push main 时照常判（regen 落地前 main 红是信号，regen 提交后转绿）。
+        if: ${{ always() && github.event_name != 'pull_request' }}
         run: node scripts/gen-docs-metrics.mjs --check
       - name: 文档文件索引一致性
         id: file-index
-        if: always()
+        # 方案 B2（#1019 扩围）：PR 阶段豁免三件套 --check——PR 禁带生成物，
+        # 三件套与 PR 树不一致是预期状态，合并后由 regen-generated-docs job 统一重出；
+        # push main 时照常判（regen 落地前 main 红是信号，regen 提交后转绿）。
+        if: ${{ always() && github.event_name != 'pull_request' }}
         run: node scripts/gen-file-index.mjs --check
       - name: 文档索引一致性
         id: docs-index
-        if: always()
+        # 方案 B2（#1019 扩围）：PR 阶段豁免三件套 --check——PR 禁带生成物，
+        # 三件套与 PR 树不一致是预期状态，合并后由 regen-generated-docs job 统一重出；
+        # push main 时照常判（regen 落地前 main 红是信号，regen 提交后转绿）。
+        if: ${{ always() && github.event_name != 'pull_request' }}
         run: node scripts/gen-docs-index.mjs --check
       - name: 跨生成物一致性
         id: generated-consistency
-        if: always()
-        run: node scripts/check-generated-consistency.mjs
+        # 方案 B2 修正（2026-12-22 #1019 合入后 regen 实测）：三件套口径
+        # PR 阶段仍豁免（PR 禁带三件套），但迁移 manifest 与 check 脚本
+        # 登记是源侧一致性、不依赖三件套，PR 阶段必须判——否则改 ci.yml
+        # 守卫/新增 check 脚本漏登记要等合并后 regen job 才爆。PR 事件跑
+        # --source-only，push main 跑全量；always() 与 #1040 口径一致。
+        if: ${{ always() }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node scripts/check-generated-consistency.mjs --source-only
+          else
+            node scripts/check-generated-consistency.mjs
+          fi
+      - name: PR 不带文档生成物
+        id: pr-generated-artifacts
+        # 方案 B2 PR 侧闸（#1019）：三件套进 PR diff 必与并行 PR 冲突，判红；
+        # 与上方 PR 豁免同批生效，缺一即互斥判红。只在 PR 事件跑。
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        run: node scripts/check-generated-not-in-pr.mjs
       - name: 撤防账（没跑成的门禁要点名）
         id: defused-gates
         if: ${{ always() }}

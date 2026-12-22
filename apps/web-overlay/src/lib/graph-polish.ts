@@ -320,3 +320,12 @@ export function resolveIsOpenSource(input: {
     return false
   }
 }
+
+/** 图谱四分类的填充/文字/底色与中文名（自 ecosystem-graph.tsx 抽出，值不变）。 */
+export const GRAPH_CATEGORY_COLORS = {
+  dev: { fill: '#3b82f6', text: '#bfdbfe', bg: 'rgba(59, 130, 246, 0.15)', name: '研发全栈' },
+  design: { fill: '#ec4899', text: '#fbcfe8', bg: 'rgba(236, 72, 153, 0.15)', name: 'UI & 设计' },
+  // 2026-11-22：AI 分类改用紫色，翠绿让位给「开源」形状通道（外环 + OS 徽标）
+  ai: { fill: '#8b5cf6', text: '#ddd6fe', bg: 'rgba(139, 92, 246, 0.15)', name: 'AI 实验室' },
+  efficiency: { fill: '#f59e0b', text: '#fde68a', bg: 'rgba(245, 158, 11, 0.15)', name: '效率创作' },
+}

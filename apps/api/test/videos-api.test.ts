@@ -194,6 +194,11 @@ describe("切到 db 模式后以关系表为事实源", () => {
     expect(body.items).toHaveLength(2);
   });
 
+  it("offset 超上界 → 400（防无界 OFFSET 扫表）", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/videos?offset=100001" });
+    expect(res.statusCode).toBe(400);
+  });
+
   it("筛选：platform 与 healthStatus 同时生效，total 与筛选口径一致", async () => {
     const res = await app.inject({ method: "GET", url: "/api/videos?platform=youtube" });
     const body = res.json();

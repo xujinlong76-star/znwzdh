@@ -275,7 +275,7 @@ describe("rewrap 密钥轮换", () => {
 describe("v1 兼容", () => {
   const v1 = {
     version: "1.0",
-    generator: "山羊胡 2026 Sovereign Backup Engine",
+    generator: "58q8 2026 Sovereign Backup Engine",
     exportedAt: 1700000000000,
     categories: PAYLOAD.categories,
     sites: PAYLOAD.sites,

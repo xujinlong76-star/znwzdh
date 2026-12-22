@@ -1,15 +1,15 @@
 /**
  * P3-3（2026-11-18）：种子插件官网覆盖率防回归。
  *
- * 背景：42 条种子插件作者全是「山羊胡官方」（站内原创），移植类主题 4 条
+ * 背景：42 条种子插件作者全是「58q8官方」（站内原创），移植类主题 4 条
  * 早有上游官网（Nord / Gruvbox / Catppuccin / Dracula），其余 38 条
  * 无第三方官网可填。本轮给其中 33 条（主题 10 + 预设 8 + 组合包 15）
- * 补了作者官网 https://www.shanyanghu.com/（2026-11-18 curl 实测 200，
- * 返回山羊胡网真实首页），覆盖率 4/42 → 37/42。
+ * 补了作者官网 https://www.58q8.com/（2026-11-18 curl 实测 200，
+ * 返回58q8真实首页），覆盖率 4/42 → 37/42。
  *
  * 尾巴（2026-11-18）：剩余 5 条搜索包（cn / academic / dev / ai-deep /
  * code-search）已补同一作者官网（P3-1/P3-2 提交落地后补，curl 复核
- * https://www.shanyanghu.com/ 200、0 跳转），覆盖率 37/42 → 42/42，
+ * https://www.58q8.com/ 200、0 跳转），覆盖率 37/42 → 42/42，
  * 豁免清单随之撤掉——此后任一 42 条种子缺 homepage 即红灯。
  *
  * 截图与捐赠链接本轮 0 条：站内无真实官方截图文件、作者无公开捐赠
@@ -25,7 +25,7 @@ import {
 import { seedPluginDefs } from "../src/seed-plugins.ts";
 
 /** 作者官网：唯一真实、可达的站内原创插件主页（curl 200 已验证） */
-const SITE_HOMEPAGE = "https://www.shanyanghu.com/";
+const SITE_HOMEPAGE = "https://www.58q8.com/";
 
 function collectValidated(): { slug: string; manifest: PluginManifest }[] {
   const items: { slug: string; manifest: PluginManifest }[] = [];

@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type HubPluginItem, starPlugin, unstarPlugin, installPlugin, uninstallPlugin } from '@/lib/navhub-api/plugins';
+import { starPlugin, unstarPlugin, installPlugin, uninstallPlugin } from '@/lib/navhub-api/plugins';
+import type { MarketplaceCard } from '@/lib/plugins/marketplace-card'
 import { createPluginShortLink, trackPluginEvent } from '@/lib/navhub-api/governance';
 import { pluginKindLabel, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
@@ -41,11 +42,11 @@ import { failureDescription, failureToastOptions } from '@/lib/failure-guidance'
 import { pushPluginUndo } from '@/lib/plugin-undo'
 import { cn } from '@/lib/utils'
 
-interface PluginCardProps {
-  plugin: HubPluginItem
+interface PluginCardProps<T extends MarketplaceCard> {
+  plugin: T
   identity?: string
-  onStatusChange?: (updated: HubPluginItem) => void
-  onOpenInstallModal?: (plugin: HubPluginItem, mode: 'install' | 'uninstall' | 'upgrade') => void
+  onStatusChange?: (updated: T) => void
+  onOpenInstallModal?: (plugin: T, mode: 'install' | 'uninstall' | 'upgrade') => void
 }
 
 /**
@@ -87,12 +88,12 @@ export function AuthorVerifiedBadge({ className }: { className?: string }) {
  * @param onOpenInstallModal 打开安装弹窗的回调
  * @returns 一张插件卡片
  */
-export function PluginCard({
+export function PluginCard<T extends MarketplaceCard>({
   plugin,
   identity,
   onStatusChange,
   onOpenInstallModal,
-}: PluginCardProps) {
+}: PluginCardProps<T>) {
   const router = useRouter()
   const [starred, setStarred] = useState(Boolean(plugin.starred))
   const [starCount, setStarCount] = useState(plugin.starCount || 0)
@@ -684,6 +685,8 @@ export function PluginCard({
           </button>
           <Link
             href={`/marketplace/${encodeURIComponent(plugin.slug)}`}
+            aria-label={`查看插件「${plugin.name}」详情`}
+            title={`查看插件「${plugin.name}」详情`}
             className="h-8 px-2.5 inline-flex items-center text-xs whitespace-nowrap text-muted-foreground hover:text-foreground font-medium rounded-lg hover:bg-muted/60 transition-colors"
           >
             详情

@@ -135,7 +135,7 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     expect(naive).toHaveLength(1);
   });
 
-  it("登记表唯一合计仍是 51（改登记表要连带改这里的期望）", () => {
+  it("登记表唯一合计仍是 52（改登记表要连带改这里的期望）", () => {
     // 2026-11-06：26 → 29。增量为三处，逐一说明，避免「数字对不上就随手改大」：
     //   +1 coverage 作业的 2 道（vitest-coverage / coverage-threshold）→ +2
     //   +1 test-e2e 的 quarantine-e2e（E2E 隔离用例取证，不阻塞但必须进读数）→ +1
@@ -152,9 +152,9 @@ describe("撤防账厚度棘轮：写侧报的道数必须等于登记表期望"
     // file-index / docs-index）⇒ 41。
     // 2026-12-16：42 → 45。第260轮撤防登记表补 web-sites-budget / web-html-budget /
     // generated-consistency 三门禁（test-web 10 → 12、verify-gates 5 → 6）。
-    // 2026-12-17 P0-34-A Agent 5：45 → 51（test-e2e 补登记 flaky-summary /
+    // 2026-12-17 P0-34-A Agent 5：45 → 52（#1019 pr-generated-artifacts +1，test-e2e 补登记 flaky-summary /
     // e2e-red-ledger / test-telemetry / quarantine-list / quarantine-check +5，
     // verify-gates 新增 quarantine-ledger +1）。
-    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(51);
+    expect(DEFUSED_GATES.reduce((s, e) => s + (e.gates ?? []).length, 0)).toBe(52);
   });
 });

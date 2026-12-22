@@ -8,7 +8,7 @@
  * 两份旧门禁都看不见（2026-12-14 成熟度评估 E 线实测）。
  *
  * 用法：
- *   node scripts/check-page-payload-budget.mjs --base-url=https://58q8.com
+ *   node scripts/check-page-payload-budget.mjs --base-url=https://www.58q8.com
  *   node scripts/check-page-payload-budget.mjs --dir=<落盘目录>   # 文件名见预算表 file 字段
  *   追加 --json 输出机器可读结果；--budget=<path> 覆盖预算表（测试用）。
  *

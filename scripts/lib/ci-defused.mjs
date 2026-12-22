@@ -397,6 +397,11 @@ export const DEFUSED_GATES = [
         note: "2026-12-16 补登记：步骤已接线但漏登撤防表，skipped 时账上无它（check-ci-gate 判红）",
       },
       {
+        id: "pr-generated-artifacts",
+        label: "PR 不带文档生成物（check-generated-not-in-pr）",
+        note: "方案 B2（#1019 扩围）：只在 pull_request 事件跑；三件套 --check 四步在 PR 事件豁免 skipped 是预期，撤防账照点名不掩盖",
+      },
+      {
         id: "quarantine-ledger",
         label: "E2E 隔离台账（check-quarantine --strict）",
         note: "2026-12-17 P0-34-A Agent 5 接线：此前只进治理聚合器、不进 CI",

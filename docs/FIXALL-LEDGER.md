@@ -51,3 +51,10 @@
 - 实测：main 轮内前移（开轮 187151d7 → e93ebc59，merge-all 清仓中）；open PR 71（draft 10）；open issue 4（#844/#752/#720/#202）；CodeQL open 11（#831/#829 覆盖 7，#345/#349/#351/#352 已于 6aebe4611 修入 main、告警待 CodeQL 在新 main 跑完关闭——轮内 CodeQL/CI 因连续合并 pending 替换未完成，如实标未完成）；dependabot 告警 0。
 - 线上：www 首页 200/814296B/TTFB 1.60s（载荷仍超 600KB 预算，用户项部署后复测）；/api/health 200；apex 301→www 正常；robots/sitemap 200（旧部署 b3c421dc 口径）。
 - 本轮修复（#844 认领）：apex 裸域残留收口——marketplace/publish 模板、quick-tools-drawer 与 palette-actions curl 示例、public/.well-known/security.txt 的 Contact/Canonical 改 www（#1110 扩展、#1106 health-probe 不重复）；新增守卫测试 apex-canonical-guard.test.ts 扫 src+public 防回潮。本地定向 vitest 1/1 过、变异注入 apex 即红已验。
+
+## 2026-12-23 02:47 CST fixall 周期
+- main `7a77f510ced7417101c76f957ddfa088646bd6b2`；open PR 16（draft 10）、issue 4；CodeQL 11、dependabot 0；runner 1/4 online，main CI 无成功终局。
+- 队列余量=硬例外（#1020/#826 巨型树、#553 DO NOT MERGE、#690 探针）+仲裁对（#864/#854 dirty）+draft 10，无普通可合单。
+- CodeQL 11 条逐条核 main 原文：#331/#332/#326/#351/#345/#252/#294 修复已在 main，告警未关因重扫未跑完；#341/#262 代码已移位待重扫；#352/#349 test 文件。
+- 线上旧部署 b3c421dc 不变；首页 814,296B TTFB 1.87s；sitemap 7,640 URL 无重复全 www。
+- 报告 docs/strategy/fixall-20261223-0247.md，PR 回链 #844。本地测试未运行（克隆执行被安全检查拦截）。

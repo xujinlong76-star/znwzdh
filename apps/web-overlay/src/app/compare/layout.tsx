@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * /compare 的共享布局。
@@ -22,12 +23,23 @@ import type { Metadata } from 'next'
 // 「给它 revalidate」补一份自愈周期即可。生产配了 NAVHUB_SITE_URL 时行为不变。
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
-export const metadata: Metadata = {
-  title: '横向对比',
-  description:
-    '并排对照 2–4 个 AI 工具与网站：免费额度、国内可用、商用、中文支持与水印等核验字段逐格对照，缺失写“暂无”，不排名、不打分。',
-  robots: { index: false, follow: true },
-  alternates: { canonical: '/compare' },
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '横向对比'
+  const description =
+    '并排对照 2–4 个 AI 工具与网站：免费额度、国内可用、商用、中文支持与水印等核验字段逐格对照，缺失写“暂无”，不排名、不打分。'
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    alternates: { canonical: '/compare' },
+    // 分享卡经工厂产出 og:url/og:title（此前整块继承根布局，og:url 缺失、
+    // og:title 落全站口径；同族 noindex 页已逐页补齐，唯本页漏网，#844）。
+    ...(await pageShareMetadata({
+      url: '/compare',
+      title,
+      description,
+    })),
+  }
 }
 
 /**

@@ -102,7 +102,7 @@ export async function listScreenshotDueSites(
             c.attempts, c.failures, c.captured_at, c.last_attempt_at
        FROM sites s
        LEFT JOIN screenshot_captures c ON c.site_id = s.id
-      WHERE s.status = 'active' AND s.enabled = 1 AND s.deleted_at IS NULL
+      WHERE s.status = 'active' AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL
         AND (s.screenshot_key IS NULL OR c.captured_at IS NULL OR c.captured_at < ?)
       ORDER BY COALESCE(c.last_attempt_at, 0) ASC, s.id ASC`,
     [staleBefore],
@@ -186,7 +186,7 @@ export async function screenshotStats(
     repo.raw(
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN screenshot_key IS NOT NULL THEN 1 ELSE 0 END) AS with_key
-         FROM sites WHERE status = 'active' AND enabled = 1 AND deleted_at IS NULL`,
+         FROM sites WHERE status = 'active' AND enabled = ${repo.enabledLiteral} AND deleted_at IS NULL`,
       [],
     ),
     repo.raw(

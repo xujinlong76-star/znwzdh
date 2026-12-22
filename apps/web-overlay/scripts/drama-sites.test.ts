@@ -50,10 +50,10 @@ const NAV_WITH_AI = [
       {
         items: [
           { id: 't1', title: 'T1', href: 'https://t1.example.com' },
-          // broken/pending 是巡检中间态，展示总数不计（2026-12-18 计数单一源 active 口径）
+          // 2026-12-18 计数单一源取代 A10 双口径：broken 不计入任何展示总数
+          // （lib/site-counts.isCountableSiteItem，active 在架口径）
           { id: 't2', title: 'T2', href: 'https://t2.example.com', status: 'broken' },
           { id: 't3', title: 'T3', href: 'https://t3.example.com', enabled: false },
-          { id: 't5', title: 'T5', href: 'https://t5.example.com', status: 'pending' },
         ],
       },
       { items: [{ id: 't4', title: 'T4', href: 'https://t4.example.com' }] },
@@ -62,7 +62,8 @@ const NAV_WITH_AI = [
 ]
 
 describe('countCategorySites', () => {
-  it('递归数子分类下的站：只数 active 在架，broken/pending/enabled=false 剔除', () => {
+  it('递归数子分类下的站：broken 与 enabled=false 均剔除（计数单一源）', () => {
+    // t1（无 status 旧快照）+ t4 计入；t2 broken、t3 enabled=false 不计
     expect(countCategorySites(NAV_WITH_AI, 'reg-ai-tools', 'AI 工具')).toBe(2)
   })
 

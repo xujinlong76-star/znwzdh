@@ -35,7 +35,9 @@ import {
  * - `n === 1` 永久回指 `/category/{slug}`，同一内容不留两个 URL；
  * - 页 ≥2 `noindex, follow` + canonical 自指（不回指第 1 页），
  *   否则第 2 页的站点永远不会被单独收录；
- * - 中枢失败（degraded）时保持可索引：不因一次抖动把整批分页降档。
+ * - 中枢失败（degraded）时同样 noindex（2026-12-17 修正，#844）：本页
+ *   正常态本就 noindex，降级时去掉 noindex 不是「防降档」而是把空壳
+ *   分页在故障期新放进索引，与本口径及 JSON-LD 的 p≥2 不可索引矛盾。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -112,7 +114,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             imageAlt: `「${name}」分类 · 山羊胡`,
           }),
     })),
-    ...(!data.degraded ? { robots: { index: false, follow: true } } : {}),
+    robots: { index: false, follow: true },
   }
 }
 

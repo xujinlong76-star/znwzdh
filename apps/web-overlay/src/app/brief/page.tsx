@@ -64,35 +64,44 @@ export async function generateMetadata(): Promise<Metadata> {
   // （PR #615 E2E 两作业实证）。运行时语义不变：成功进缓存、失败不进。
   await connection()
   const brief = await loadBriefTodayCached()
-  // 过期（超 48 小时新鲜窗口）或双空的简报与取不到同口径 noindex：
-  // 正文已把过期简报标为「最近一期存档、不冒充今日」，metadata 若仍
-  // 可索引且标题称「今天」，搜索引擎收录的正是正文否认的口径；
-  // hotPicks/newSites 双空则是薄壳，不进索引。新鲜且有内容才可索引。
-  if (!brief || !isBriefFresh(brief.date) || (brief.hotPicks.length === 0 && brief.newSites.length === 0)) {
+  const briefHasItems = brief !== null && brief.hotPicks.length + brief.newSites.length > 0
+  if (brief && briefHasItems && isBriefFresh(brief.date)) {
+    // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
+    const description = briefMetaDescription({
+      hotPicks: brief.hotPicks.length,
+      newSites: brief.newSites.length,
+    })
     return {
-      title: '每日简报',
-      description: FALLBACK_DESCRIPTION,
+      title: TITLE,
+      description,
       alternates: { canonical: '/brief' },
-      robots: { index: false, follow: true },
-      // 降级分支同样补分享卡：根布局 openGraph 无 url/title，漏了工厂
-      // 分享出去 og:url 缺失、卡片标题退回站点级（与正常分支同口径）。
-      ...(await pageShareMetadata({
-        url: '/brief',
-        title: '每日简报',
-        description: FALLBACK_DESCRIPTION,
-      })),
+      ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
     }
   }
-  // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
-  const description = briefMetaDescription({
-    hotPicks: brief.hotPicks.length,
-    newSites: brief.newSites.length,
-  })
+  // 无新鲜简报时正文仍渲染全网热榜（每小时更新）：热榜有真实条目即
+  // 可索引，描述只报热榜真实条数，不冒充简报/新收录已生成。
+  const hotlist = await loadHotlistCached()
+  const hotlistItems = (hotlist?.sources ?? []).reduce((sum, source) => sum + source.items.length, 0)
+  if (hotlistItems > 0) {
+    const description = `全网热榜（微博/百度/头条/抖音/B站/知乎）每小时更新，当前共 ${hotlistItems} 条，一页看完今天值得看的。`
+    return {
+      title: TITLE,
+      description,
+      alternates: { canonical: '/brief' },
+      ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
+    }
+  }
   return {
-    title: TITLE,
-    description,
+    title: brief ? `每日简报（${brief.date} 存档）` : '每日简报',
+    description: FALLBACK_DESCRIPTION,
     alternates: { canonical: '/brief' },
-    ...(await pageShareMetadata({ url: '/brief', title: TITLE, description })),
+    robots: { index: false, follow: true },
+    // 降级分支同样补分享卡（main 口径）：og:url 自指、标题与本页一致。
+    ...(await pageShareMetadata({
+      url: '/brief',
+      title: brief ? `每日简报（${brief.date} 存档）` : '每日简报',
+      description: FALLBACK_DESCRIPTION,
+    })),
   }
 }
 

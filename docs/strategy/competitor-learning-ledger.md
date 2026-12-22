@@ -456,3 +456,5 @@
 - usefuturestack.com 社区驱动 AI 工具目录（2026 新站，与 futurestack.ai 房地产 CRM 等同名者消歧）；9 英文职业角色+定价徽章+upvote，工具数自报 500+/950+/1,500+ 口径矛盾，月访客 50k+ 自报未验证、官方流量缺失估算未取得标无，普遍 0 reviews 信号空壳。P0：国内直连 0.5/5、平替 3/5、免费商用 3.5/5、对比 2.5/5、中文场景 1/5——差异化空位确认。
 - 核验：详情有 Pricing last checked+官方链接、额度/过期/商用常写清，但无逐事实 verifiedAt/来源/expiresAt/方法论页，旧定价表待核。商业化 Featured $49/周+priority 跳队+badge 队列与 zero pay-to-rank 宣称有张力，投票周榜/付费位/回链交换已判不做只记录。SEO 页型齐全但角色/类目重叠薄页、博客自排第一。
 - 可迁移：last checked 外显元件、定价摘要字段清单（额度/周期/过期/商用/水印/出处）、角色页呈现换中文场景、平替 FAQ 升级差异维度。开发价值门不过（队列 198、瓶颈验收/部署），只交深研。详见 strategy-round118-20261221-0728.md。复查2027-01-21。
+
+- 2026-12-21 轮121 ai-bot.cn 复测：首页 749KB/TTFB 1.31s、无 canonical/无 JSON-LD、robots 按 UA 封 AI 爬虫、sitemap 5,068 条；流量仅 HypeStat 单源估算（2026-12-16），无官方数据。详见 strategy-round121-20261221-1028.md。

@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T05:12:21.362Z（--check 比对时忽略本行）
+> 生成时间：2026-12-22T02:18:16.836Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 651 | 648 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 22 | 22 | 0 |
-| `apps/web-overlay` | 9708 | 3146 | 6562 |
+| `apps/web-overlay` | 9710 | 3148 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 325 | 240 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 265 | 265 | 0 |
 | `scripts` | 395 | 395 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12106** | **5438** | **6667** |
+| **合计** | **12108** | **5440** | **6667** |
 
 ## `根级文件`
 
@@ -2104,7 +2104,7 @@
 | `apps/web-overlay/src/app/search/error.tsx` | 17 |
 | `apps/web-overlay/src/app/search/loading.tsx` | 11 |
 | `apps/web-overlay/src/app/search/page.tsx` | 177 |
-| `apps/web-overlay/src/app/search/search-results.tsx` | 1238 |
+| `apps/web-overlay/src/app/search/search-results.tsx` | 1234 |
 | `apps/web-overlay/src/app/similar/[domain]/page.tsx` | 144 |
 | `apps/web-overlay/src/app/similar/error.tsx` | 8 |
 | `apps/web-overlay/src/app/similar/loading.tsx` | 6 |
@@ -2116,7 +2116,7 @@
 | `apps/web-overlay/src/app/sitemap.ts` | 205 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
-| `apps/web-overlay/src/app/sites/page.tsx` | 58 |
+| `apps/web-overlay/src/app/sites/page.tsx` | 69 |
 | `apps/web-overlay/src/app/sites/sites-directory.tsx` | 361 |
 | `apps/web-overlay/src/app/submit/error.tsx` | 17 |
 | `apps/web-overlay/src/app/submit/loading.tsx` | 10 |
@@ -3044,6 +3044,7 @@
 | `apps/web-overlay/src/lib/workspaces.ts` | 32 |
 | `apps/web-overlay/src/lib/xiaomaomao-pref.ts` | 74 |
 | `apps/web-overlay/src/lib/youtube-embeddable.ts` | 32 |
+| `apps/web-overlay/src/lib/zero-result-engines.ts` | 64 |
 | `apps/web-overlay/src/navsphere/content/drama-featured.json` | 270 |
 | `apps/web-overlay/src/navsphere/content/navigation-default.json` | 22273 |
 | `apps/web-overlay/src/navsphere/content/navigation.json` | 22286 |
@@ -3958,6 +3959,7 @@
 | `apps/web-overlay/test/xiaomaomao-widget-video-chain-p0p1.test.ts` | 324 |
 | `apps/web-overlay/test/xiaomaomao-widget-video-default.test.ts` | 174 |
 | `apps/web-overlay/test/youtube-embeddable.test.ts` | 46 |
+| `apps/web-overlay/test/zero-result-multi-engine.test.ts` | 67 |
 | `apps/web-overlay/tsconfig.json` | 84 |
 | `apps/web-overlay/upstream-baseline.json` | 21 |
 

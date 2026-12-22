@@ -55,6 +55,7 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isAiPrefilling, setIsAiPrefilling] = useState(false)
     const [result, setResult] = useState<SubmissionResponse | null>(null)
+    const [copyState, setCopyState] = useState<'idle' | 'done' | 'failed'>('idle')
     // AI 识别增强态：图标预览、分类置信度/备选、查重预告（URL 防抖自动识别链路）
     const [aiEnhance, setAiEnhance] = useState<{
         icon: string
@@ -278,6 +279,30 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                         )}
                         <AlertDescription className={result.success ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive-text'}>
                             {result.message}
+                            {result.success && result.receipt && (
+                                <span className="block mt-1 space-y-1">
+                                    <span className="block">
+                                        投稿回执编号：<strong>#{result.receipt.number}</strong>
+                                        （{new Date(result.receipt.submittedAt).toLocaleString('zh-CN')} 提交，状态：等待审核）
+                                    </span>
+                                    <span className="flex items-center gap-2">
+                                        <span>查询凭据：</span>
+                                        <code className="break-all select-all">{result.receipt.siteId}</code>
+                                        <button
+                                            type="button"
+                                            className="underline font-semibold shrink-0"
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(result.receipt!.siteId)
+                                                    .then(() => setCopyState('done'))
+                                                    .catch(() => setCopyState('failed'))
+                                            }}
+                                        >
+                                            {copyState === 'done' ? '已复制' : copyState === 'failed' ? '复制失败，请手动选中复制' : '复制'}
+                                        </button>
+                                    </span>
+                                    <span className="block">请保存查询凭据，在本页下方「凭回执查投稿状态」粘贴即可查审核结果。</span>
+                                </span>
+                            )}
                             {result.issueUrl && (
                                 <a
                                     href={safeHref(result.issueUrl)}

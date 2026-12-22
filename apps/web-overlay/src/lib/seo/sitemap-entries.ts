@@ -37,6 +37,8 @@ export interface CollectionRef {
   slug: string
   enabled?: boolean | null
   updatedAt?: number | null
+  /** 合集内站点数；接口运行时带此字段，明确为 0 时不进 sitemap（与列表页 visibleCols 同口径） */
+  siteCount?: number | null
 }
 
 export interface CategoryRef {
@@ -215,7 +217,7 @@ export function collectionEntries(origin: string, collections: CollectionRef[]):
   const out: MetadataRoute.Sitemap = []
   for (const c of collections ?? []) {
     const slug = typeof c?.slug === 'string' ? c.slug.trim() : ''
-    if (!slug || c?.enabled === false || seen.has(slug)) continue
+    if (!slug || c?.enabled === false || c?.siteCount === 0 || seen.has(slug)) continue
     seen.add(slug)
     const lastModified = toDate(c.updatedAt)
     out.push({
@@ -231,6 +233,8 @@ export interface SceneRef {
   id: string
   /** 页面所含站点最近更新时间（毫秒戳）；接口按真实召回算，无站点时缺省 */
   updatedAt?: number | null
+  /** 场景内站点数；明确为 0 时详情页 noindex（#1126 口径），sitemap 同步不提交，未知保留 */
+  siteCount?: number | null
 }
 
 /**
@@ -242,7 +246,7 @@ export function sceneEntries(origin: string, scenes: SceneRef[]): MetadataRoute.
   const out: MetadataRoute.Sitemap = []
   for (const s of scenes ?? []) {
     const id = typeof s?.id === 'string' ? s.id.trim() : ''
-    if (!id || seen.has(id)) continue
+    if (!id || s?.siteCount === 0 || seen.has(id)) continue
     seen.add(id)
     const lastModified = toDate(s.updatedAt)
     out.push({

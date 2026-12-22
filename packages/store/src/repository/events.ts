@@ -780,12 +780,15 @@ export async function sceneEventSummary(
     { stage: "compare", count: compareViews },
     { stage: "complete", count: effectiveToolDiscoveries },
   ];
-  const completionFunnel = stageCounts.map((s, i) => ({
-    stage: s.stage,
-    count: s.count,
-    rateOfStart: starts > 0 ? round3(s.count / starts) : null,
-    dropFromPrev: i === 0 || stageCounts[i - 1].count === 0 ? null : round3(1 - s.count / stageCounts[i - 1].count),
-  }));
+  const completionFunnel = stageCounts.map((s, i) => {
+    const prevCount = i === 0 ? 0 : (stageCounts[i - 1]?.count ?? 0);
+    return {
+      stage: s.stage,
+      count: s.count,
+      rateOfStart: starts > 0 ? round3(s.count / starts) : null,
+      dropFromPrev: prevCount === 0 ? null : round3(1 - s.count / prevCount),
+    };
+  });
   return {
     windowDays,
     scanned: scanned.length,

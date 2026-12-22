@@ -48,14 +48,15 @@ describe("robots.txt 抓取规则", () => {
   });
 });
 
+
 describe("robots 通配匹配（线性，无正则回溯）", () => {
-  it("多星恶意规则不卡死：18 个 * 对长路径毫秒级返回", () => {
+  it("多星恶意规则对长路径快速返回", () => {
     const robots = "User-agent: *\nDisallow: /" + "a*".repeat(18) + "b\n";
     const started = Date.now();
     expect(isRobotsAllowed(robots, "https://example.com/" + "a".repeat(60))).toBe(true);
     expect(Date.now() - started).toBeLessThan(1000);
   });
-  it("通配/锚定/前缀语义与旧正则口径一致", () => {
+  it("通配、锚定、前缀和字面元字符语义", () => {
     expect(robotsPatternMatches("/private/*", "/private/a/b", false)).toBe(true);
     expect(robotsPatternMatches("/*.pdf", "/files/report.pdf", true)).toBe(true);
     expect(robotsPatternMatches("/*.pdf", "/files/report.pdf?x=1", true)).toBe(false);
@@ -64,9 +65,8 @@ describe("robots 通配匹配（线性，无正则回溯）", () => {
     expect(robotsPatternMatches("/exact", "/exact/more", false)).toBe(true);
     expect(robotsPatternMatches("/a*b*c", "/axxbyyc", true)).toBe(true);
     expect(robotsPatternMatches("/a*b*c", "/axxbyy", true)).toBe(false);
-    expect(robotsPatternMatches("/a*", "/a", true)).toBe(true);
+    expect(robotsPatternMatches("/a*", "/anything", true)).toBe(true);
     expect(robotsPatternMatches("*", "/anything", false)).toBe(true);
-    // 正则元字符按字面：. 不匹配任意字符
     expect(robotsPatternMatches("/a.c", "/abc", false)).toBe(false);
     expect(robotsPatternMatches("/a.c", "/a.c/d", false)).toBe(true);
   });

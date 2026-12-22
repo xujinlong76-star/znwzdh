@@ -236,6 +236,6 @@ describe("模型路径：提示词带候选、回复链接过校验", () => {
     expect(capturedPrompt).toContain(TARGET_URL);
     expect(capturedPrompt).toContain("候选站点");
     expect(capturedSystem).not.toContain("Agnes");
-    expect(capturedSystem).toContain("山羊胡");
+    expect(capturedSystem).toContain("58q8");
   });
 });

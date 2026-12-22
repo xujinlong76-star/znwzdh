@@ -18,7 +18,7 @@ import type { HubSite } from '@/lib/navhub-api/types';
 
 export const size = OG_IMAGE_SIZE
 export const contentType = OG_IMAGE_CONTENT_TYPE
-export const alt = '山羊胡专题分享卡片'
+export const alt = '58q8专题分享卡片'
 
 const KIND_EN: Record<string, string> = {
   topic: 'TOPIC',
@@ -56,11 +56,11 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
       brand,
       sectionLabel: 'CURATED COLLECTION',
       kindPill: kind,
-      hero: asciiHero || (data ? `${data.count} SITES` : 'Shanyanghu'),
+      hero: asciiHero || (data ? `${data.count} SITES` : '58q8'),
       metaLine: data
         ? asciiHero
           ? `${data.count} hand-picked sites in this collection`
-          : 'a curated collection on Shanyanghu'
+          : 'a curated collection on 58q8'
         : 'hand-picked site collections',
       footnote: 'Editorially curated, ordered by hand',
       cta: 'View collection',

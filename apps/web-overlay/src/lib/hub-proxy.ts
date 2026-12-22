@@ -387,10 +387,10 @@ export function forwardCorrelationHeaders(
   source: Headers,
   target: Record<string, string>,
 ): Record<string, string> {
-  for (const name of ['x-request-id', 'traceparent'] as const) {
-    const value = source.get(name)
-    if (value) target[name] = value
-  }
+  const requestId = source.get('x-request-id')
+  if (requestId) target['x-request-id'] = requestId
+  const traceparent = source.get('traceparent')
+  if (traceparent) target['traceparent'] = traceparent
   return target
 }
 
@@ -433,7 +433,7 @@ export function isWriteMethod(method: string | null | undefined): boolean {
 
 /**
  * 从环境变量收可信源（除本次请求自身源之外的放行列表）：
- *   - `NAVHUB_TRUSTED_ORIGINS`：逗号分隔的完整 origin（如 `https://www.shanyanghu.com`），
+ *   - `NAVHUB_TRUSTED_ORIGINS`：逗号分隔的完整 origin（如 `https://www.58q8.com`），
  *     用于多域名部署；非法条目直接丢弃，不报错、不放行。
  *   - `NAVHUB_SITE_URL`：本站 canonical origin（与 sitemap/OG 同源取值），
  *     覆盖「反代改写 Host 导致请求源与公网源不一致」的部署。

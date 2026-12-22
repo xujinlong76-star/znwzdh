@@ -59,7 +59,6 @@ import { toast } from '@/components/ui/use-toast'
 import { describeCorruptFavorites } from '@/lib/favorites-storage'
 import { cn } from '@/lib/utils'
 import { captureCurrentSceneState } from '@/components/scene-switcher'
-import { ACCENT_COLORS } from '@/lib/modular/accent-colors'
 import {
   broadcastUserScenesChanged,
   browserUserSceneStorage,

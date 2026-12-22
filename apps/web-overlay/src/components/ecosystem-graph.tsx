@@ -26,7 +26,6 @@ import {
 } from '@/lib/graph-category'
 import {
   capsuleTextWidth,
-  GRAPH_CATEGORY_COLORS as CATEGORY_COLORS,
   computeGraphFit,
   computeNodeDegrees,
   edgeCapsuleText,

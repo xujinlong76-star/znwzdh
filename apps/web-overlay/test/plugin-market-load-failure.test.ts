@@ -185,10 +185,10 @@ describe('A5 describeDegrade：网络层英文一律翻成中文', () => {
   })
 
   it('502 / 503 服务端中文原因原样透出、可重试', () => {
-    const err = Object.assign(new Error('山羊胡中枢暂时不可用，请稍后再试'), { status: 503 })
+    const err = Object.assign(new Error('58q8中枢暂时不可用，请稍后再试'), { status: 503 })
     const notice = describeDegrade(err, '插件市场')
     expect(notice.retryable).toBe(true)
-    expect(notice.message).toBe('山羊胡中枢暂时不可用，请稍后再试')
+    expect(notice.message).toBe('58q8中枢暂时不可用，请稍后再试')
   })
 
   it('404 / 401 不可重试（重试按钮不该出现），且文案仍是中文', () => {

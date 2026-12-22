@@ -34,7 +34,7 @@ export default function TermsPage() {
           <section className="space-y-2">
             <h2 className="text-base font-bold text-foreground">服务内容</h2>
             <p>
-              山羊胡提供网址导航目录、搜索、热榜、简报、合集与插件市场等服务。
+              58q8提供网址导航目录、搜索、热榜、简报、合集与插件市场等服务。
               目录中的站点为第三方网站，其内容、可用性与服务质量由各站点运营者负责，
               本站不作保证；收录不代表本站对该站点的背书。
             </p>

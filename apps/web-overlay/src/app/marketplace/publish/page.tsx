@@ -203,7 +203,7 @@ export default function PluginPublishPage() {
             categories: [{ title: '常用工具' }],
             sites: [
               {
-                title: '山羊胡',
+                title: '58q8',
                 url: 'https://www.58q8.com',
                 description: '现代极客私有化导航中枢',
                 category: '常用工具',
@@ -303,7 +303,7 @@ export default function PluginPublishPage() {
       } else if (Array.isArray(parsedPayload.engines)) {
         for (const e of parsedPayload.engines) {
           if (typeof e.searchUrl === 'string' && e.searchUrl.trim()) {
-            urls.push(e.searchUrl.replace('{q}', '山羊胡').trim())
+            urls.push(e.searchUrl.replace('{q}', '58q8').trim())
           }
         }
       }

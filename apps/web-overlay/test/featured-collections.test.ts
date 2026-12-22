@@ -381,7 +381,7 @@ describe("第 7 笔：改造设计速查工具箱、开源替代、编辑精选"
     if (!design || !oss || !picks) return;
     expect(design.title).toBe("设计速查工具箱");
     expect(design.valueProposition).toBe("配色图标字体，一站备齐");
-    expect(design.curator).toBe("山羊胡网编辑部");
+    expect(design.curator).toBe("58q8编辑部");
     expect(design.issueNo).toBe(1);
     expect(coverSiteUrls(design).length).toBe(6);
     expect(coverSiteUrls(design)).toContain("https://www.photopea.com");

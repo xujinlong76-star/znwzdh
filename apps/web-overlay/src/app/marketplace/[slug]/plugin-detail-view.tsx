@@ -795,6 +795,13 @@ export default function PluginDetailView({
                   ) : (
                     <button
                       type="button"
+                      // 可访问名钉死：hover 时可见文案在「已安装 (点击管理/卸载)」/
+                      // 「卸载该插件」间翻转（group-hover），无 aria-label 时读屏与
+                      // 自动化定位的名字随指针位置漂移——窄视口安装弹窗关闭后指针
+                      // 正压在此按钮上，名字恒为「卸载该插件」（E2E plugin-market
+                      // mobile-narrow 确定性红，#1159/#1165 两轮实证）。卡片侧同款
+                      // 按钮已有稳定 aria-label（plugin-card.tsx），此处对齐。
+                      aria-label="已安装 (点击管理/卸载)"
                       onClick={() => {
                         setModalMode('uninstall')
                         setInstallModalOpen(true)

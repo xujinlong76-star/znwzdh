@@ -21,10 +21,20 @@ import { getBrowserStorage, readRaw, readSessionRaw, writeRaw, writeSessionRaw }
 
 export const SCENE_TELEMETRY_KINDS = [
   'scene_start',
+  'scene_tool_select',
+  'scene_compare_view',
   'scene_step_done',
   'scene_outbound',
   'scene_favorite',
 ] as const satisfies readonly TelemetryEventKind[]
+
+/**
+ * 场景完成漏斗四步（2026-12-21，事件字典见
+ * docs/strategy/scene-completion-funnel-20261221.md）：
+ * 1 进入场景 scene_start（分母）；2 选工具 scene_tool_select（点步内工具标题）；
+ * 3 看对比/平替 scene_compare_view（code=similar|graph）；4 完成发现
+ * scene_outbound / scene_favorite（服务端 ETD 去重）。scene_step_done 是
+ * 工作流进度信号，不进四步完成率分子。只带匿名场景/步骤/工具标识。 */
 
 export type SceneTelemetryKind = (typeof SCENE_TELEMETRY_KINDS)[number]
 
@@ -114,7 +124,7 @@ function sceneSessionId(): string | undefined {
 export function trackSceneEvent(
   kind: SceneTelemetryKind,
   sceneId: string,
-  extra?: { stepIndex?: number; siteId?: string },
+  extra?: { stepIndex?: number; siteId?: string; code?: 'similar' | 'graph' },
 ): void {
   if (typeof window === 'undefined') return
   let identity: string | undefined
@@ -129,6 +139,7 @@ export function trackSceneEvent(
     sceneId: sceneId.slice(0, 64),
     ...(extra?.stepIndex !== undefined ? { stepIndex: extra.stepIndex } : {}),
     ...(extra?.siteId ? { siteId: extra.siteId.slice(0, 128) } : {}),
+    ...(extra?.code ? { code: extra.code } : {}),
     ...(identity ? { anonId: identity } : {}),
     ...(sessionId ? { sessionId } : {}),
   })

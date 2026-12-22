@@ -31,6 +31,14 @@ export const instant = false
 
 // 站点目录首页元信息（第 1 页标题与描述）。
 export async function generateMetadata(): Promise<Metadata> {
+  // 与页面同源取数（connection() 先行，同 p/[n] metadata 先例，构建期
+  // 不预渲染取数）：取数失败或目录为空时页面只剩空壳，下发
+  // noindex,follow——与 /brief、/scenes、/videos 及 #873 列表页降级
+  // 口径一致，不拿空壳冒充完整目录进索引（本页在 sitemap 静态清单内）。
+  // truncated 但非空仍是真实目录内容，保持可索引。恢复后标记自动消失。
+  await connection()
+  const data = await loadSitesPage()
+  const degraded = data.failed || data.all.length === 0
   const canonical = sitesPageHref(1)
   const title = sitesPageTitle(1)
   const description = sitesPageDescription(1)
@@ -43,6 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: { canonical },
     // og:url 与 canonical 同值
     ...(await pageShareMetadata({ url: canonical, title, description })),
+    ...(degraded ? { robots: { index: false, follow: true } } : {}),
   }
 }
 

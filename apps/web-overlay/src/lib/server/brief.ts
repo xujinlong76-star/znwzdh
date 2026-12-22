@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from 'next/cache'
-import { hubGet, hubGetWithRetry } from './hub'
+import { hubGet, hubGetProbe, hubGetWithRetry, type HubProbe } from './hub'
 import { HUB_CACHE_TAG } from './hub-cache'
 import { formatShanghaiClock } from '../relative-time'
 
@@ -157,11 +157,13 @@ export async function loadBriefToday(revalidate = 300): Promise<HubBrief | null>
 
 /**
  * 按日期取某一天的简报详情（GET /api/brief/today?date=YYYY-MM-DD）。
- * 往期不存在时中枢如实 404，hubGet 返回 null，详情页据此 notFound，
- * 不拿今日版冒充往期。日期合法性由调用方先校验。
+ * 三态探针：往期不存在（中枢确认 404）= miss，详情页据此 notFound，
+ * 不拿今日版冒充往期；中枢故障/抖动 = failed，详情页走错误边界，
+ * 不把故障伪装成 404（hubGet 会把两者都折叠成 null）。日期合法性
+ * 由调用方先校验。
  */
-export async function loadBriefByDate(date: string, revalidate = 300): Promise<HubBrief | null> {
-  return hubGet<HubBrief>(`/api/brief/today?date=${encodeURIComponent(date)}`, revalidate)
+export async function loadBriefByDate(date: string, revalidate = 300): Promise<HubProbe<HubBrief>> {
+  return hubGetProbe<HubBrief>(`/api/brief/today?date=${encodeURIComponent(date)}`, revalidate)
 }
 
 /**

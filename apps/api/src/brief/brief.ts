@@ -492,6 +492,29 @@ export async function getOrGenerateTodayBrief(
     // 滞后自愈：当日版超过最大年龄（任务漏跑/清晨版冻结全天）时重组，
     // 不等次日任务；未来 generatedAt（时钟漂移）不触发，避免反复重生成。
     if (existing.generatedAt <= now.getTime() && now.getTime() - existing.generatedAt > BRIEF_MAX_AGE_MS) {
+      // 空素材保护：热榜素材恰全过期/为空时新组版 hotPicks 为空，
+      // 旧版有精选则保留旧版，不用空版覆盖丰版（也不白打模型开场白）。
+      // 素材恢复后下一次读到仍超龄，会正常重组。payload 损坏时不走
+      // 此保护，落到下方损坏自愈重组。
+      let existingPayload: BriefPayload | null = null;
+      try {
+        const parsed = JSON.parse(existing.payload) as BriefPayload;
+        if (parsed && Array.isArray(parsed.hotPicks)) existingPayload = parsed;
+      } catch {
+        existingPayload = null;
+      }
+      if (existingPayload && existingPayload.hotPicks.length > 0) {
+        const peek = await assembleBriefPayload(ctx, now);
+        if (peek.hotPicks.length === 0) {
+          return {
+            date: existing.date,
+            generatedAt: existing.generatedAt,
+            opening: existing.opening,
+            openingMode: existing.openingMode,
+            payload: existingPayload,
+          };
+        }
+      }
       return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
     }
     let payload: BriefPayload;

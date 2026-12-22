@@ -37,6 +37,8 @@ export async function generateMetadata({
   params: Promise<{ date: string }>
 }): Promise<Metadata> {
   const { date } = await params
+  // 垃圾日期不生成 title/canonical，直接 404（与页面同口径）
+  if (!isRealDateKey(date)) notFound()
   return {
     title: `${date} 每日简报`,
     description: `${date} 的每日简报详情：当天的全网热榜精选与站内新收录全量条目。`,
@@ -54,8 +56,12 @@ export default async function BriefDetailPage({
   const { date } = await params
   if (!isRealDateKey(date)) notFound()
   await connection()
-  const brief = await loadBriefByDate(date)
-  if (!brief || brief.date !== date) notFound()
+  const probe = await loadBriefByDate(date)
+  // 中枢确认不存在才 404；中枢故障走错误边界，不伪装成 404
+  if (probe.status === 'miss') notFound()
+  if (probe.status === 'failed') throw new Error('brief-detail-unavailable')
+  const brief = probe.data
+  if (brief.date !== date) notFound()
 
   return (
     <Container as="main" id="main-content">
@@ -96,7 +102,7 @@ export default async function BriefDetailPage({
         {brief.hotPicks.length > 0 ? (
           <section aria-label="热榜精选">
             <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
-              <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 热榜精选（{brief.hotPicks.length} 条）
+              <Flame className="h-5 w-5 text-pinned" aria-hidden /> 热榜精选（{brief.hotPicks.length} 条）
             </h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[...new Set(brief.hotPicks.map((p) => p.source))].map((sourceId) => {
@@ -120,7 +126,7 @@ export default async function BriefDetailPage({
                             >
                               <span className="min-w-0 flex-1 truncate text-sm">{pick.title}</span>
                               {hotLabel ? (
-                                <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{hotLabel}</span>
+                                <span className="shrink-0 text-[10px] text-pinned-foreground">{hotLabel}</span>
                               ) : null}
                               {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
                               <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />

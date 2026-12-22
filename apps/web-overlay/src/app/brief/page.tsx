@@ -104,7 +104,7 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
       <a
         href={safeHref(item.url)}
         target="_blank"
-        rel="noopener noreferrer"
+        rel="nofollow noopener noreferrer"
         className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1 py-1 hover:bg-accent transition-colors"
       >
         <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
@@ -149,7 +149,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
         <a
           href={safeHref(source.homeUrl)}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="nofollow noopener noreferrer"
           className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
           完整榜单 <ExternalLink className="h-3 w-3" aria-hidden />
@@ -169,7 +169,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
           <a
             href={safeHref(source.homeUrl)}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="nofollow noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-1 text-xs text-link hover:underline"
           >
             去{source.name}看实时热搜
@@ -188,7 +188,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
           <a
             href={safeHref(source.homeUrl)}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="nofollow noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-1 text-xs text-link hover:underline"
           >
             {hotlistSourceEmptyCopy(source).actionLabel}
@@ -467,7 +467,7 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
                     <a
                       href={safeHref(source.homeUrl)}
                       target="_blank"
-                      rel="noopener noreferrer"
+                      rel="nofollow noopener noreferrer"
                       className="inline-flex min-h-11 items-center gap-1 text-link hover:underline"
                     >
                       官方榜单 <ExternalLink className="h-3 w-3" aria-hidden />
@@ -506,7 +506,7 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
             {hotlist.uncovered.map((u) => (
               <li key={u.id}>
                 {u.name}：{u.reason}（可先去
-                <a href={safeHref(u.homeUrl)} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">
+                <a href={safeHref(u.homeUrl)} target="_blank" rel="nofollow noopener noreferrer" className="text-link hover:underline">
                   官方热榜页
                 </a>
                 看）

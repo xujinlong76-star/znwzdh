@@ -532,7 +532,18 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
     reply.code(201);
-    return { ok: true, message: "投稿已提交，等待审核。审核结果与原因说明将在「用户中心 → 收录反馈」展示", siteId: site.id };
+    return {
+      ok: true,
+      message: "投稿已提交，等待审核。审核结果与原因说明将在「用户中心 → 收录反馈」展示",
+      siteId: site.id,
+      // 投稿回执：编号供展示/对账，siteId 是凭回执查状态的不可猜凭据。
+      receipt: {
+        number: submissionNumber(site.id),
+        siteId: site.id,
+        status: "pending" as const,
+        submittedAt: site.createdAt,
+      },
+    };
   });
 
   /* --------------------- 投稿审核（收编中枢） --------------------- */
@@ -725,6 +736,30 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
     const canonical = await ctx.repo.resolveIdentity(identity);
     const items = await ctx.repo.listSubmissionFeedback(canonical, 100);
     return { ok: true, items };
+  });
+
+  /**
+   * 凭回执查投稿状态（回执闭环）：无身份也可查，凭据是提交时返回的 siteId。
+   * 只认 source=submission；未知/非投稿统一 404，不外泄站点存在性。
+   * 限流防枚举（siteId 为 UUID，枚举本就不可行，限流再兜一层）。
+   */
+  app.get("/api/submissions/receipt/:siteId", { config: { scope: "public", cache: { maxAge: 0 }, rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const { siteId } = req.params as { siteId: string };
+    const item = await ctx.repo.getSubmissionReceipt(siteId);
+    if (!item) { return { ...sendError(reply, 404, undefined, "回执不存在"), success: false }; }
+    return {
+      ok: true,
+      receipt: {
+        number: submissionNumber(item.siteId),
+        siteId: item.siteId,
+        title: item.title,
+        url: item.url,
+        status: item.status,
+        reason: item.reason,
+        submittedAt: item.submittedAt,
+        reviewedAt: item.reviewedAt,
+      },
+    };
   });
 
 };

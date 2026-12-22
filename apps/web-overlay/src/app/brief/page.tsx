@@ -29,10 +29,10 @@ import {
   type HubHotlist,
   type HubHotlistSource,
 } from '@/lib/server/brief'
-import { formatHotValue } from '@/lib/format-hot-value'
+import { formatHotValue, localizeHotLabel } from '@/lib/format-hot-value'
 import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { isBriefFresh } from '@/lib/homepage-slim'
-import { formatFreshness, formatFullTimestamp, formatHotlistSubline, STALE_ESCALATION_MS } from '@/lib/relative-time'
+import { formatFreshness, formatFullTimestamp, formatHotlistSubline, isHotlistCacheExpired, STALE_ESCALATION_MS } from '@/lib/relative-time'
 import BriefWatch from './brief-watch'
 import BriefResurface from './brief-resurface'
 import HotlistFreshness from './hotlist-freshness'
@@ -47,7 +47,7 @@ import { BriefTimeline } from './brief-timeline'
  * 今日提醒（客户端岛按登录身份补）、今日重温（客户端岛按本机收藏现算）、
  * 今日热榜精选、全网热榜（多源并列）、站内新收录。全部数据来自中枢的缓存管道（热榜每小时抓取、简报按天
  * 组版落库），本页不现算、不现抓；中枢不可达时降级为说明壳并 noindex，
- * 不拿空榜单冒充内容。metadata 收录口径与正文三态同源（见 generateMetadata）。
+ * 不拿空榜单冒充内容。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -56,14 +56,7 @@ const TITLE = '每日简报 - 今天值得看的，都在这一页'
 const DESCRIPTION = '小猫猫每日简报：全网热榜精选（微博/百度/头条/抖音/B站/知乎）、站内新收录与在追短剧提醒，一页看完今天值得看的。'
 const FALLBACK_DESCRIPTION = '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
 
-/**
- * 每日简报元数据：收录口径与正文渲染同源（战略轮次42，#844）。
- * 正文三态：新鲜简报（48h 内且有条目）／无新鲜简报但全网热榜有条目／
- * 只剩过期存档或降级壳。前两态有真实当前内容，可索引；第三态
- * noindex,follow——过期存档标题带日期，不拿「今天」冒充（正文已打
- * 存档横幅，metadata 不与之矛盾）；/brief 在 sitemap STATIC_PATHS 内，
- * 可索引态与 sitemap 信号一致，降级态 noindex 与降级壳先例统一。
- */
+/** 每日简报元数据：标题与描述取自今日简报（真实条目数）；取不到用默认描述。 */
 export async function generateMetadata(): Promise<Metadata> {
   // 构建期中枢不可达（CI/镜像构建均无中枢进程）：数据段一律推迟到请求时
   // 渲染，'use cache' 在运行时填充。否则缓存加载器按「失败抛错不进缓存」
@@ -103,11 +96,18 @@ export async function generateMetadata(): Promise<Metadata> {
     description: FALLBACK_DESCRIPTION,
     alternates: { canonical: '/brief' },
     robots: { index: false, follow: true },
+    // 降级分支同样补分享卡（main 口径）：og:url 自指、标题与本页一致。
+    ...(await pageShareMetadata({
+      url: '/brief',
+      title: brief ? `每日简报（${brief.date} 存档）` : '每日简报',
+      description: FALLBACK_DESCRIPTION,
+    })),
   }
 }
 
 function HotRow({ item }: { item: HubBriefHotPick }) {
   const hot = formatHotValue(item.hotValue)
+  const hotLabel = localizeHotLabel(item.hotLabel)
   return (
     // 标题外链与站内搜是两个并列的独立链接：站内搜绝不嵌进标题 <a> 里，
     // 标题仍是直达原平台的主链路，搜按钮只做站内跳转（同页，不开新标签）。
@@ -120,15 +120,21 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
       <a
         href={safeHref(item.url)}
         target="_blank"
-        rel="noopener noreferrer"
+        rel="nofollow noopener noreferrer"
         className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1 py-1 hover:bg-accent transition-colors"
       >
         <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
-        {item.hotLabel ? <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{item.hotLabel}</span> : null}
+        {hotLabel ? <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{hotLabel}</span> : null}
         {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
       </a>
+      {/* rel=nofollow：每行一个唯一 /search?q=<新闻标题> URL，/brief 一页
+          200+ 个；/search 为 noindex,follow，follow 只会让爬虫逐个抓取
+          无收录价值的搜索结果页、烧抓取预算（fixall 2026-12-22 05:47
+          实测：线上 /brief 205 个此类链接，批量抓取触发 /search 429）。
+          用户点击行为不变。 */}
       <Link
         href={`/search?q=${encodeURIComponent(item.title)}`}
+        rel="nofollow"
         aria-label={`站内搜「${item.title}」`}
         title={`站内搜「${item.title}」`}
         className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-link"
@@ -149,6 +155,9 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
   // 副行文案是本站抓取时刻的相对时间（非平台更新时间）；首帧由 SSR 算出，
   // 客户端小岛每 60 秒按同一 fetchedAt 重算，不发请求。
   const subline = formatHotlistSubline(source.status, source.fetchedAt)
+  // 过期旧缓存（≥48h）不再整列展示：828 小时前的知乎榜单挂在「全网
+  // 热榜」里会被误读成今日榜单；只报失败、上次成功时间与官方入口。
+  const cacheExpired = isHotlistCacheExpired(source.status, source.fetchedAt)
   return (
     <section aria-label={source.name} className="min-w-0 rounded-xl border bg-card p-4">
       <header className="mb-2 flex items-baseline justify-between gap-2">
@@ -156,7 +165,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
         <a
           href={safeHref(source.homeUrl)}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="nofollow noopener noreferrer"
           className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
           完整榜单 <ExternalLink className="h-3 w-3" aria-hidden />
@@ -168,7 +177,22 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
         clock={clock}
         ssrText={subline}
       />
-      {source.items.length > 0 ? (
+      {cacheExpired ? (
+        <div className="py-4 text-center space-y-2">
+          <p className="text-xs text-muted-foreground">
+            本站抓取持续失败，上次成功{clock ? ` ${clock}` : '时间未知'}；旧榜单已过期，不再展示，避免误读成今日热榜。
+          </p>
+          <a
+            href={safeHref(source.homeUrl)}
+            target="_blank"
+            rel="nofollow noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-1 text-xs text-link hover:underline"
+          >
+            去{source.name}看实时热搜
+            <ExternalLink className="h-3 w-3" aria-hidden />
+          </a>
+        </div>
+      ) : source.items.length > 0 ? (
         <ol className="space-y-0.5">
           {source.items.slice(0, 30).map((item) => (
             <HotRow key={`${source.id}-${item.rank}`} item={{ ...item, source: source.id, sourceName: source.name, fetchedAt: source.fetchedAt ?? 0 }} />
@@ -180,7 +204,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
           <a
             href={safeHref(source.homeUrl)}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="nofollow noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-1 text-xs text-link hover:underline"
           >
             {hotlistSourceEmptyCopy(source).actionLabel}
@@ -459,7 +483,7 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
                     <a
                       href={safeHref(source.homeUrl)}
                       target="_blank"
-                      rel="noopener noreferrer"
+                      rel="nofollow noopener noreferrer"
                       className="inline-flex min-h-11 items-center gap-1 text-link hover:underline"
                     >
                       官方榜单 <ExternalLink className="h-3 w-3" aria-hidden />
@@ -498,7 +522,7 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
             {hotlist.uncovered.map((u) => (
               <li key={u.id}>
                 {u.name}：{u.reason}（可先去
-                <a href={safeHref(u.homeUrl)} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">
+                <a href={safeHref(u.homeUrl)} target="_blank" rel="nofollow noopener noreferrer" className="text-link hover:underline">
                   官方热榜页
                 </a>
                 看）

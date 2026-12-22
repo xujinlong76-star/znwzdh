@@ -46,10 +46,10 @@ export function absUrl(origin: string, path: string): string {
   return p ? `${base}/${p}` : `${base}/`
 }
 
-/** 山羊胡系别名消歧：主名之外的常用名进 alternateName；非山羊胡系名称不声明别名。 */
+/** 58q8系别名消歧：主名之外的常用名进 alternateName；非58q8系名称不声明别名。 */
 function brandAlternateNames(name: string): string[] {
-  if (!name.includes('山羊胡')) return []
-  return ['山羊胡导航', '山羊胡', '58q8.com'].filter((alias) => alias !== name)
+  if (!name.includes('58q8')) return []
+  return ['58q8导航', '58q8', '58q8.com'].filter((alias) => alias !== name)
 }
 
 /**
@@ -67,7 +67,7 @@ export function webSiteLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const target = (searchTargetTemplate ?? '').trim()
-  const entityName = cleanName || '山羊胡'
+  const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
@@ -107,7 +107,7 @@ export function organizationLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const logo = (logoPath ?? '').trim() || '/icons/icon-512.png'
-  const entityName = cleanName || '山羊胡'
+  const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
@@ -173,6 +173,43 @@ export function categoryItemListLd(
 }
 
 /**
+ * 合集索引页的 ItemList：列的是**合集详情页**，不是站点。
+ *
+ * /collections 的结构身份是目录（与 /category 总览同形）：详情页已有
+ * ItemList 列站点，索引层缺清单时发现链在总览层断一截。`itemListLd`
+ * 的 URL 模板写死 `/site/{id}`，所以这里单独一份。slug 去重（同一
+ * 合集重复出现只列一次），空 slug/title 剔除，position 连续编号。
+ * 调用方负责只喂可见集（siteCount !== 0），本函数不判空合集。
+ */
+export function collectionItemListLd(
+  origin: string,
+  collections: Array<{ slug: string; title: string }>,
+  name = '合集',
+): Record<string, unknown> {
+  const seen = new Set<string>()
+  const items = (collections ?? [])
+    .map((c) => ({ slug: (c?.slug ?? '').trim(), title: (c?.title ?? '').trim() }))
+    .filter((c) => {
+      if (!c.slug || !c.title || seen.has(c.slug)) return false
+      seen.add(c.slug)
+      return true
+    })
+    .slice(0, MAX_ITEM_LIST)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name,
+    numberOfItems: items.length,
+    itemListElement: items.map((c, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: c.title,
+      url: absUrl(origin, `/collections/${encodeURIComponent(c.slug)}`),
+    })),
+  }
+}
+
+/**
  * ItemList schema（目录页用）。
  * URL 走 `/site/{id}`，与 sitemap-entries.siteEntries 同一编码规则。
  */
@@ -230,7 +267,7 @@ export function softwareApplicationLd(origin: string, plugin: PluginRef): Record
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: name || '山羊胡插件',
+    name: name || '58q8插件',
     ...(desc ? { description: desc.slice(0, 300) } : {}),
     applicationCategory: 'WebApplication',
     ...(slug ? { url: absUrl(origin, `/marketplace/${encodeURIComponent(slug)}`) } : {}),
@@ -256,9 +293,77 @@ export function profilePageLd(
     inLanguage: 'zh-CN',
     mainEntity: {
       '@type': 'Person',
-      name: name || '山羊胡插件作者',
+      name: name || '58q8插件作者',
       ...(path ? { url: absUrl(origin, path) } : {}),
       ...(desc ? { description: desc.slice(0, 300) } : {}),
+    },
+  }
+}
+
+export interface SiteDetailRef {
+  id: string
+  title: string
+  /** 站点官网地址（about.url）；只接受 http(s)，其余省略 */
+  url?: string | null
+  description?: string | null
+  /** 契约时间戳（秒或毫秒）；非法/未来值不写日期，见 isoDateOrUndefined */
+  createdAt?: number | null
+  updatedAt?: number | null
+}
+
+/**
+ * 契约时间戳 → ISO 字符串。口径与 sitemap-entries.toDate 逐字一致
+ * （秒/毫秒兼容、未来 24h 外不写）：sitemap lastModified 与详情页
+ * dateModified 必须同源同判据，否则同一站点两处更新时间互相矛盾。
+ * 不直接 import toDate：本文件被客户端组件（site-decision-kit）引用，
+ * 拉进 sitemap-entries 会把分类 URL 依赖拖进客户端包。
+ */
+function isoDateOrUndefined(value: number | null | undefined): string | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined
+  const ms = value > 1e12 ? value : value * 1000 // 兼容秒级与毫秒级
+  if (ms > Date.now() + 24 * 3600 * 1000) return undefined
+  return new Date(ms).toISOString()
+}
+
+/**
+ * 站点详情页的 WebPage。
+ *
+ * 此前详情页只有 BreadcrumbList + FAQPage，页面自身没有实体，
+ * 更新时间只出现在 sitemap lastModified 里、页内结构化数据缺席——
+ * 爬虫拿不到「这一页何时更新」的页内证据（#844 缺口）。
+ *
+ * 日期只写真实契约时间戳：createdAt→datePublished、updatedAt→
+ * dateModified，非法/未来值省略（绝不拿渲染时刻冒充更新时间）；
+ * updatedAt 早于 createdAt 的脏数据只保留 datePublished，
+ * 不输出自相矛盾的日期对。about 只声明站点名与官网（http(s) 才写），
+ * 不写 aggregateRating（红线 2）、不把所有站点都谎称 SoftwareApplication。
+ */
+export function siteDetailWebPageLd(origin: string, site: SiteDetailRef): Record<string, unknown> {
+  const id = (site?.id ?? '').trim()
+  const name = (site?.title ?? '').trim() || '站点详情'
+  const desc = typeof site?.description === 'string' ? site.description.trim() : ''
+  const pageUrl = absUrl(origin, `/site/${encodeURIComponent(id)}`)
+  const datePublished = isoDateOrUndefined(site?.createdAt)
+  const rawModified = isoDateOrUndefined(site?.updatedAt)
+  const dateModified =
+    rawModified && (!datePublished || rawModified >= datePublished) ? rawModified : undefined
+  const siteUrl = typeof site?.url === 'string' ? site.url.trim() : ''
+  const aboutUrl = /^https?:\/\/\S+$/.test(siteUrl) ? siteUrl : undefined
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${pageUrl}#webpage`,
+    url: pageUrl,
+    name,
+    ...(desc ? { description: desc.slice(0, 300) } : {}),
+    inLanguage: 'zh-CN',
+    isPartOf: { '@id': `${absUrl(origin, '/')}#website` },
+    ...(datePublished ? { datePublished } : {}),
+    ...(dateModified ? { dateModified } : {}),
+    about: {
+      '@type': 'Thing',
+      name,
+      ...(aboutUrl ? { url: aboutUrl } : {}),
     },
   }
 }

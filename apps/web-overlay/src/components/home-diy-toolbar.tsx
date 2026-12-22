@@ -37,7 +37,6 @@ import {
   getHomeDiySelectionSnapshot,
   useHomeDIY,
   setHomeDiyPreview,
-  type AccentColor,
 } from '@/lib/modular/use-home-diy'
 import {
   CARD_DISPLAY_MODE_OPTIONS,
@@ -60,6 +59,7 @@ import { toast } from '@/components/ui/use-toast'
 import { describeCorruptFavorites } from '@/lib/favorites-storage'
 import { cn } from '@/lib/utils'
 import { captureCurrentSceneState } from '@/components/scene-switcher'
+import { ACCENT_COLORS } from '@/lib/modular/accent-colors'
 import {
   broadcastUserScenesChanged,
   browserUserSceneStorage,
@@ -84,14 +84,6 @@ interface HomeDIYToolbarProps {
   activeWorkspace?: UserSceneWorkspaceFilter
 }
 
-const ACCENT_COLORS: { id: AccentColor; name: string; class: string }[] = [
-  { id: 'default', name: '经典极客', class: 'bg-zinc-800 dark:bg-zinc-200' },
-  { id: 'violet', name: '赛博紫', class: 'bg-violet-500' },
-  { id: 'emerald', name: '翡翠绿', class: 'bg-emerald-500' },
-  { id: 'amber', name: '琥珀金', class: 'bg-amber-500' },
-  { id: 'rose', name: '玫瑰红', class: 'bg-rose-500' },
-]
-
 /**
  * DIY 工具栏：编排模式开关、预设、备份、智能调优与审美滑杆等全部 DIY 入口。
  * @param allCategoryIds 全部分类 id
@@ -100,8 +92,6 @@ const ACCENT_COLORS: { id: AccentColor; name: string; class: string }[] = [
  * @param activeWorkspace 当前场景
  * @returns DIY 工具栏
  */
-
-
 export function HomeDIYToolbar({
   allCategoryIds,
   categoryTitleMap,
@@ -329,7 +319,13 @@ export function HomeDIYToolbar({
           activeEl.tagName === 'TEXTAREA' ||
           activeEl.tagName === 'SELECT' ||
           (activeEl as HTMLElement).isContentEditable)
-      if (isInput) return
+      // DIY 工具栏内的输入框（快捷指令）按 Esc 也应退出编排：此前 isInput
+      // 一律 return，焦点在工具栏输入框时 Esc 永远退不出（2026-12-18）。
+      const inDiyHud = Boolean(
+        activeEl && (activeEl as HTMLElement).closest?.('[data-diy-hud="true"]'),
+      )
+      if (isInput && !inDiyHud) return
+      if (isInput && inDiyHud && e.key !== 'Escape') return
 
       // 对话框 / 菜单打开时 Esc 归它们：Radix 对话框的 Esc 是「关闭对话框」，
       // 下拉菜单的 Esc 是「收起菜单」；这里不拦，工具栏会顺手退出编排。

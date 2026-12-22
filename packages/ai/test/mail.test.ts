@@ -158,15 +158,15 @@ describe("LogMailTransport（未配置 SMTP 的降级路径）", () => {
     const link = `https://example.com/auth/verify-email?token=${token}`;
     await t.sendMail({
       to: "a@b.com",
-      subject: "【山羊胡】请验证你的邮箱",
-      text: `欢迎注册山羊胡。请点击下面的链接完成邮箱验证：\n${link}`,
+      subject: "【58q8】请验证你的邮箱",
+      text: `欢迎注册58q8。请点击下面的链接完成邮箱验证：\n${link}`,
     });
     const logged = logSpy.mock.calls[0]![0] as string;
     expect(logged).toContain("[REDACTED]");
     expect(logged).not.toContain(token);
     expect(logged).not.toContain("verify-email?token=");
     expect(logged).toContain("to=a@b.com");
-    expect(logged).toContain("欢迎注册山羊胡");
+    expect(logged).toContain("欢迎注册58q8");
   });
 
   it("html 里的重置链接同样脱敏", async () => {
@@ -175,7 +175,7 @@ describe("LogMailTransport（未配置 SMTP 的降级路径）", () => {
     const link = `https://example.com/auth/reset-password?token=${token}`;
     await t.sendMail({
       to: "a@b.com",
-      subject: "【山羊胡】重置你的账号密码",
+      subject: "【58q8】重置你的账号密码",
       text: "请点击下面的链接设置新密码",
       html: `<p><a href="${link}">${link}</a></p>`,
     });
@@ -260,7 +260,7 @@ describe("SmtpMailTransport（mock nodemailer）", () => {
     const t = new SmtpMailTransport(BASE);
     const token = "Ab3xK9mQ2vZ8rT5wY7uJ4hN6sD1fG0pL3aB9cE7dF2gH5";
     const link = `https://example.com/auth/verify-email?token=${token}`;
-    await t.sendMail({ to: "a@b.com", subject: "【山羊胡】请验证你的邮箱", text: `请点击：\n${link}` });
+    await t.sendMail({ to: "a@b.com", subject: "【58q8】请验证你的邮箱", text: `请点击：\n${link}` });
     expect(mockSendMail).toHaveBeenCalledWith(
       expect.objectContaining({ text: expect.stringContaining(link) }),
     );

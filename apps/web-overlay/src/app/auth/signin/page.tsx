@@ -1,6 +1,6 @@
 'use client'
 
-import { signInWithGithub, signInWithPassword } from '@/lib/auth-client'
+import { getCurrentSession, signInWithGithub, signInWithPassword } from '@/lib/auth-client'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -42,7 +42,23 @@ function SignInContent() {
   const [errorAction, setErrorAction] = useState<'resend-verification' | 'forgot-password' | null>(null)
   const [isResending, setIsResending] = useState(false)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
-  const [availableProviders, setAvailableProviders] = useState<string[]>([])
+  // null = providers 探针未返回：先预留标签栏高度，返回后不跳版（2026-12-18）
+  const [availableProviders, setAvailableProviders] = useState<string[] | null>(null)
+
+  // 已登录用户进登录页直接回跳（2026-12-18：此前已登录仍停在登录表单）。
+  // callbackUrl 已过同源白名单；若它本身指向 auth 页则回首页防循环。
+  useEffect(() => {
+    let cancelled = false
+    getCurrentSession()
+      .then((session) => {
+        if (cancelled || !session) return
+        const target = callbackUrl.startsWith('/auth/') ? '/' : callbackUrl
+        router.replace(target)
+      })
+      .catch(() => { /* 会话探测失败即按未登录处理，留在登录页即可 */ })
+    return () => { cancelled = true }
+    // 只在挂载时探一次会话
+  }, [])
 
   // 检测可用的登录方式
   useEffect(() => {
@@ -60,6 +76,9 @@ function SignInContent() {
   useEffect(() => {
     if (!urlError) return
     setErrorMessage(describeSignInFailure({ error: urlError }).message)
+    // account_not_linked 等需要下一步动作（重发验证邮件）时一并渲染按钮，
+    // 否则用户只看到提示却无路可走（2026-12-18）。
+    setErrorAction(describeSignInFailure({ error: urlError }).action ?? null)
   }, [urlError])
 
   // 注册成功后跳回登录页：给出「已注册，请验证邮箱」的提示
@@ -169,26 +188,26 @@ function SignInContent() {
     }
   }
 
-  const { hasGithub, brandCopy, tabsGridClass } = signinGithubPresentation(availableProviders)
+  const { hasGithub, brandCopy, tabsGridClass } = signinGithubPresentation(availableProviders ?? [])
 
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2 bg-background">
-      <h1 className="sr-only">登录山羊胡</h1>
+      <h1 className="sr-only">登录58q8</h1>
       {/* 左侧品牌展示 */}
       <div className="relative hidden h-full flex-col bg-muted p-10 text-white dark:border-r lg:flex select-none">
         <div className="absolute inset-0 bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950" />
         <div className="relative z-20 flex items-center text-lg font-medium">
           <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-80">
-            <div className="relative w-8 h-8 overflow-hidden rounded-lg border border-white/20 shadow-md">
+            <div className="relative w-8 h-8 overflow-hidden rounded-none border border-white/20 shadow-md">
               <img
                 src="/icons/icon-192.png"
-                alt="山羊胡 Logo"
+                alt="58q8 Logo"
                 className="object-cover w-full h-full"
               />
             </div>
             <div className="flex flex-col">
               <span className="text-xl font-bold leading-none tracking-tight text-white">
-                山羊胡
+                58q8
               </span>
               <span className="text-[11px] text-zinc-400 mt-0.5 tracking-wider uppercase font-semibold">
                 Control Center
@@ -204,7 +223,7 @@ function SignInContent() {
           <h2 className="text-3xl font-extrabold tracking-tight text-zinc-100">
             收藏、同步与个性化推荐
           </h2>
-          <p className="text-sm text-zinc-400 leading-relaxed">
+          <p className="min-h-10 text-sm text-zinc-400 leading-relaxed">
             {brandCopy}
           </p>
         </div>
@@ -212,7 +231,7 @@ function SignInContent() {
           {/* 年份由客户端时钟计算：客户端组件在 SSR 与 hydrate 各算一次，
               跨年边界（或时区差）会得到不同文本 → 水合文本不一致告警。
               年份是装饰性内容，单点抑制即可（改为挂载后计算会闪一下）。 */}
-          <span suppressHydrationWarning>&copy; {currentYear ?? ''} 山羊胡 Team</span>
+          <span suppressHydrationWarning>&copy; {currentYear ?? ''} 58q8 Team</span>
           <Link href="/" className="inline-flex min-h-11 items-center gap-1 px-2 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页
@@ -225,21 +244,21 @@ function SignInContent() {
         <div className="mx-auto flex w-full max-w-[390px] flex-col justify-center space-y-6">
           {/* 移动端展示 Logo */}
           <div className="flex lg:hidden flex-col items-center gap-2 mb-2 text-center">
-            <div className="relative w-10 h-10 overflow-hidden rounded-xl border border-border shadow-md">
+            <div className="relative w-10 h-10 overflow-hidden rounded-none border border-border shadow-md">
               <img
                 src="/icons/icon-192.png"
                 alt="Logo"
                 className="object-cover w-full h-full"
               />
             </div>
-            <span className="text-xl font-bold tracking-tight">山羊胡</span>
+            <span className="text-xl font-bold tracking-tight">58q8</span>
           </div>
 
           <Card className="border-border/70 shadow-lg backdrop-blur-sm">
             <CardHeader className="space-y-1 pb-4">
               {/* 页级 h1（DS1204-A2）：CardTitle 渲染 h3，登录页此前无 h1 */}
               <h1 className="text-xl sm:text-2xl text-center font-bold leading-none tracking-tight">
-                登录山羊胡
+                登录58q8
               </h1>
               <CardDescription className="text-center text-xs sm:text-sm">
                 输入账号和密码继续
@@ -282,9 +301,13 @@ function SignInContent() {
               )}
 
               <Tabs defaultValue="credentials" className="w-full">
+                {availableProviders === null ? (
+                  // providers 未知时占位同高，避免标签栏出现时表单下跳
+                  <div aria-hidden className="mb-4 h-11 rounded-lg bg-muted/50" />
+                ) : null}
                 {/* GitHub 入口只在 providers 探针确认已配置时出现：
                     未配置时整页不展示 GitHub 标签，也不向用户暴露内部配置细节。 */}
-                <TabsList className={`grid w-full ${tabsGridClass} mb-4`}>
+                <TabsList className={`grid w-full ${tabsGridClass} mb-4 ${availableProviders === null ? 'hidden' : ''}`}>
                   <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
                     账号密码

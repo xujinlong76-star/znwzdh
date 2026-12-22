@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
  *
  * 口径：只覆盖渲染 + 客户端校验 + 错误分支，不创建真实账号、不发邮件。
  * 文案锚点均取自页面源码（2026-12-08，main be564fec）：
- * - signin：h1「登录山羊胡」，Tabs「账号密码」（GitHub 账号 tab 仅在 providers
+ * - signin：h1「登录58q8」，Tabs「账号密码」（GitHub 账号 tab 仅在 providers
  *   探针确认已配置时出现，CI 未配置故不断言），字段「邮箱 / 密码」，
  *   提交「登 录」；错凭证文案来自 lib/signin-failure.ts 的
  *   PASSWORD_MISMATCH：「邮箱或密码不匹配。请重新输入。」
@@ -24,7 +24,7 @@ import { expect, test } from '@playwright/test';
 test.describe('认证全流程', () => {
   test('登录页渲染：账号密码通道与表单字段', async ({ page }) => {
     await page.goto('/auth/signin');
-    await expect(page.getByRole('heading', { name: '登录山羊胡' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: '登录58q8' }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('tab', { name: '账号密码' })).toBeVisible();
     await expect(page.getByLabel('邮箱')).toBeVisible();
     await expect(page.getByLabel('密码', { exact: true })).toBeVisible();
@@ -51,6 +51,39 @@ test.describe('认证全流程', () => {
     await expect(page.getByLabel('密码')).toBeVisible();
     await expect(page.getByRole('button', { name: '注册', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: /已有账号？返回登录/ })).toBeVisible();
+  });
+
+  test('注册页：慢速加载时不接受会丢失的输入，就绪后控件可触达', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    let releaseScripts!: () => void;
+    const scriptsMayLoad = new Promise<void>((resolve) => { releaseScripts = resolve; });
+    await page.route('**/_next/**', async (route) => {
+      if (route.request().resourceType() === 'script') await scriptsMayLoad;
+      await route.continue();
+    });
+    const username = page.getByLabel('用户名');
+    const email = page.getByLabel('邮箱');
+    const password = page.getByLabel('密码', { exact: true });
+    const submit = page.getByRole('button', { name: /^(注册|正在准备表单…)$/ });
+    try {
+      await page.goto('/auth/signup', { waitUntil: 'commit' });
+      await expect(username).toBeVisible();
+      await expect(username).toBeDisabled();
+      await expect(email).toBeDisabled();
+      await expect(password).toBeDisabled();
+      await expect(submit).toBeDisabled();
+    } finally {
+      releaseScripts();
+    }
+    await expect(username).toBeEnabled();
+    await expect(submit).toBeEnabled();
+    await username.fill('navhub-e2e');
+    await email.fill('navhub-e2e@example.com');
+    await password.fill('navhub-local-test');
+    await expect(username).toHaveValue('navhub-e2e');
+    for (const control of [username, email, password, submit]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(43.5);
+    }
   });
 
   test('注册页：非法邮箱格式不提交（浏览器原生校验拦截）', async ({ page }) => {
@@ -116,7 +149,7 @@ test.describe('认证全流程', () => {
     await expect(page.getByRole('heading', { name: '创建账号' }).first()).toBeVisible();
     await page.getByRole('link', { name: /已有账号？返回登录/ }).click();
     await expect(page).toHaveURL(/\/auth\/signin/);
-    await expect(page.getByRole('heading', { name: '登录山羊胡' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: '登录58q8' }).first()).toBeVisible();
     await page.getByRole('link', { name: '忘记密码' }).click();
     await expect(page).toHaveURL(/\/auth\/forgot-password/);
     await expect(page.getByRole('heading', { name: '重置密码' }).first()).toBeVisible();

@@ -23,7 +23,9 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     display: 'standalone',
     orientation: 'any',
     background_color: '#ffffff',
-    theme_color: settings.appearance.themeColor ?? '#378ADD',
+    // 默认与 layout 浅色 meta theme-color / background_color 同为 #ffffff；
+    // 后台配置 appearance.themeColor 时两处同源跟随（generateViewport）。
+    theme_color: settings.appearance.themeColor ?? '#ffffff',
     lang: 'zh-CN',
     categories: ['navigation', 'productivity', 'utilities'],
     icons: [
@@ -32,6 +34,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       { src: settings.appearance.pwaMaskable512 || '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
+      { name: '场景工作流', url: '/scenes' },
       { name: '热度榜', url: '/hot' },
       { name: '标签云', url: '/tags' },
       { name: '我的收藏', url: '/favorites' },

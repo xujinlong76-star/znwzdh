@@ -80,6 +80,47 @@ export interface SiteDecision {
   toolFacts: SiteToolFacts | null;
   /** 全网知名度档位（五源合成排名分档）；未命中数据文件 null，不冒充人气 */
   popularity: SitePopularity | null;
+  /** 信任徽标：仅真实信号派生，无信号为空数组，绝不凑数/放宽口径 */
+  trustBadges: TrustBadge[];
+}
+
+export interface TrustBadge {
+  kind: "health_fresh" | "health_stable" | "verified_facts" | "popularity" | "favorites";
+  label: string;
+  evidence: string;
+}
+
+/** popularity 出信任徽标的强排名档（Top 100万内）；T6/T0/未知档一律不出 */
+const POPULARITY_BADGE_TIERS = new Set(["T1_top100", "T2_top1k", "T3_top10k", "T4_top100k", "T5_top1m"]);
+
+/** 信任徽标派生（纯函数）：每枚都指得回真实字段；全0/过期/无证据一律不出徽标 */
+export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">): TrustBadge[] {
+  const out: TrustBadge[] = [];
+  if (d.health.ok === true && d.health.freshness === "fresh" && d.health.lastCheckedAt) {
+    out.push({ kind: "health_fresh", label: "近期巡检可达", evidence: `lastCheckedAt=${new Date(d.health.lastCheckedAt).toISOString()}` });
+  }
+  // health_stable 同样须当前可达且巡检新鲜：陈旧巡检（stale）或当前已宕（ok=false）
+  // 时历史 stable 不得出徽标，否则与宕机/过期状态并列误导。
+  if (d.health.ok === true && d.health.freshness === "fresh" && d.health.trend === "stable" && d.health.checks >= TREND_MIN_CHECKS && d.health.okRate !== null) {
+    out.push({ kind: "health_stable", label: "巡检稳定", evidence: `checks=${d.health.checks} okRate=${d.health.okRate}` });
+  }
+  // verified 须带可解析的 verifiedAt：无核验日期不算已核验（纵深防御，
+  // 不只靠种子 validateToolFactRecord 守卫）。
+  const verified = (d.toolFacts?.fields ?? []).filter(
+    (f) => f.status === "verified" && !f.stale && f.verifiedAt !== null && Number.isFinite(Date.parse(f.verifiedAt)),
+  );
+  if (verified.length > 0) {
+    out.push({ kind: "verified_facts", label: `${verified.length} 项事实已核验`, evidence: verified.map((f) => f.field).join(",") });
+  }
+  // popularity 徽标口径：仅强排名档 T1–T5（全球 Top 100万内）且数据未过期；
+  // T6「100万名外」是弱排名、T0 无证据，均不出信任徽标（知名度块仍照常展示档位）。
+  if (d.popularity && POPULARITY_BADGE_TIERS.has(d.popularity.tier) && !d.popularity.stale) {
+    out.push({ kind: "popularity", label: d.popularity.bandLabel, evidence: `dataDate=${d.popularity.dataDate}` });
+  }
+  if (d.favoritesCount > 0) {
+    out.push({ kind: "favorites", label: `${d.favoritesCount} 位用户收藏`, evidence: "favorites table count" });
+  }
+  return out;
 }
 
 /** 全网知名度透传形：只给档位与数据日期，不给精确分、不冒充访问量 */
@@ -243,13 +284,17 @@ function pricingOf(facets: Record<string, string[]>): SiteDecision["pricing"] {
 function rankWithPercentile(
   rank: { rank: number; total: number } | null,
 ): SiteDecision["categoryRank"] {
-  if (!rank) return null;
+  if (!rank || !Number.isFinite(rank.rank) || !Number.isFinite(rank.total)) return null;
+  const total = Math.floor(rank.total);
+  if (total <= 0) return null;
+  // 排名不超总量：集合错位时钳制（与 web lib/site-counts 同公式）。
+  const clampedRank = Math.min(Math.max(1, Math.floor(rank.rank)), total);
   return {
-    rank: rank.rank,
-    total: rank.total,
+    rank: clampedRank,
+    total,
     percentile:
-      rank.total >= PERCENTILE_MIN_TOTAL
-        ? Math.round(((rank.total - rank.rank) / rank.total) * 1000) / 10
+      total >= PERCENTILE_MIN_TOTAL
+        ? Math.min(100, Math.max(0, Math.round(((total - clampedRank) / total) * 1000) / 10))
         : null,
   };
 }
@@ -302,7 +347,7 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
   const categoryRank = rankWithPercentile(rank);
   const summary = healthSummary(site, checks);
 
-  return {
+  const base = {
     pricing,
     categoryRank,
     favoritesCount,
@@ -322,6 +367,7 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
     toolFacts: toolFactsOf(site),
     popularity: popularityOf(site),
   };
+  return { ...base, trustBadges: trustBadgesOf(base) };
 }
 
 /** 卡片信号（批量端点）：只含卡面三信号，口径与单站决策逐字一致 */

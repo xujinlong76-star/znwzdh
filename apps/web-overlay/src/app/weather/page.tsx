@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { WeatherPage } from './weather-page'
+import { GlobalTopBar } from '@/components/global-top-bar'
+import { pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * 独立天气页（`/weather`）。
@@ -9,13 +11,25 @@ import { WeatherPage } from './weather-page'
  * 数据由客户端调服务端 /api/weather 取（服务端代理 Open-Meteo），首屏骨架先出。
  */
 export async function generateMetadata(): Promise<Metadata> {
+  const description = '实时天气、24 小时逐小时预报、7 日预报与空气质量，数据来自 Open-Meteo。'
   return {
     title: '天气',
-    description: '实时天气、24 小时逐小时预报、7 日预报与空气质量，数据来自 Open-Meteo。',
+    description,
+    alternates: { canonical: '/weather' },
+    ...(await pageShareMetadata({
+      url: '/weather',
+      title: '天气',
+      description,
+    })),
   }
 }
 
 // 天气路由页：渲染天气视图。
 export default function WeatherRoutePage() {
-  return <WeatherPage />
+  return (
+    <>
+      <GlobalTopBar />
+      <WeatherPage />
+    </>
+  )
 }

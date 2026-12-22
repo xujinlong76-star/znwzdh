@@ -4,6 +4,23 @@ export const SITE_DESCRIPTION_MIN = 20
 export const SITE_DESCRIPTION_MAX = 160
 
 /**
+ * 通用 meta description 收口（2026-12-22 每小时维护）：原始字段直用型页面
+ * （视频详情 seoDescription/item.description、公开页 page.description、
+ * 相似页合成文案）此前无 160 上限，超长会被搜索引擎截断成半句；纯空白
+ * 字段是 truthy，还会产出空 description 顶掉分享卡兜底。与
+ * siteMetaDescription/categoryMetaDescription 同口径：trim 后非空才用，
+ * 空/纯空白退回调用方给的真实字段合成兜底，统一截 SITE_DESCRIPTION_MAX。
+ */
+export function clampMetaDescription(
+  raw: string | null | undefined,
+  fallback = '',
+): string {
+  const text = (raw ?? '').trim()
+  const chosen = text || fallback.trim()
+  return chosen.slice(0, SITE_DESCRIPTION_MAX)
+}
+
+/**
  * 站点详情 meta description：原始描述够长就直接用；短于 20 字时**保留原句
  * 开头**、只补分类/标签等真实字段扩展到可读长度（与 categoryMetaDescription
  * 同一范式）。旧版整句丢弃换模板，导致 201/298 站（67.4%）的搜索摘要与分享
@@ -96,6 +113,68 @@ export function categoryMetaDescription(input: {
 }
 
 /**
+ * 标签 / 合集列表页 meta description（2026-12-22 每小时维护审计补齐）：
+ * 与 categoryMetaDescription 同一范式——自带描述够长（≥30）原样截 160；
+ * 空字符串、过短或缺失时保留原句（≥8 字）并拼真实字段（收录数 / 代表
+ * 站点），绝不留白。旧口径标签页用 `??` 使空字符串产出空 description，
+ * 合集页短描述（如 15 字）原样输出、超长不截断，均与详情/分类口径分叉。
+ * 收录数只在调用方拿到真实计数时传入；hasMore 时写「N+」不冒充总数。
+ */
+function listMetaDescription(input: {
+  composed: string
+  rawDescription?: string | null
+}): string {
+  const raw = (input.rawDescription ?? '').trim()
+  if (raw.length >= CATEGORY_DESCRIPTION_MIN) return raw.slice(0, SITE_DESCRIPTION_MAX)
+  if (raw.length < 8) return input.composed.slice(0, SITE_DESCRIPTION_MAX)
+  const sep = /[。？！.!?]$/.test(raw) ? '' : '。'
+  return `${raw}${sep}${input.composed}`.slice(0, SITE_DESCRIPTION_MAX)
+}
+
+function topTitles(titles?: string[]): string[] {
+  return (titles ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3)
+}
+
+export function tagMetaDescription(input: {
+  name: string
+  rawDescription?: string | null
+  total?: number
+  hasMore?: boolean
+  topSiteTitles?: string[]
+}): string {
+  const name = (input.name ?? '').trim() || '标签'
+  const tops = topTitles(input.topSiteTitles)
+  const count =
+    typeof input.total === 'number' && input.total > 0
+      ? `收录 ${input.total}${input.hasMore ? '+' : ''} 个站点`
+      : '下的站点列表'
+  const composed =
+    `「${name}」标签${count}，按收录顺序排列` +
+    (tops.length > 0 ? `，含 ${tops.join('、')} 等站点` : '') +
+    '，可进入详情查看简介、分类与标签。'
+  return listMetaDescription({ composed, rawDescription: input.rawDescription })
+}
+
+export function collectionMetaDescription(input: {
+  title: string
+  rawDescription?: string | null
+  total?: number
+  topSiteTitles?: string[]
+}): string {
+  const title = (input.title ?? '').trim() || '合集'
+  const tops = topTitles(input.topSiteTitles)
+  const count =
+    typeof input.total === 'number' && input.total > 0
+      ? `收录 ${input.total} 个站点`
+      : '收录的站点'
+  const composed =
+    `「${title}」合集${count}，按策划顺序排列` +
+    (tops.length > 0 ? `，含 ${tops.join('、')} 等站点` : '') +
+    '，可进入详情查看简介、分类与标签。'
+  return listMetaDescription({ composed, rawDescription: input.rawDescription })
+}
+
+/**
  * 首页 description 双口径合成（2026-12-02 W292 裁定校正，取代 W287 取数源）。
  *
  * 对外叙事数字一律双口径显式化，两个数各自真实、各自标注口径：
@@ -117,7 +196,18 @@ export function homeMetaDescription(input: {
   rootCount: number
 }): string {
   const { brand, rawDescription, totalCollected, curatedNavigable, rootCount } = input
-  if (totalCollected <= 0 || curatedNavigable <= 0) return rawDescription
+  const raw = (rawDescription ?? '').trim()
+  if (totalCollected <= 0 || curatedNavigable <= 0) {
+    // 退回原文案同样守 160 上限（与 site/category 同口径）；原文案为空时
+    // 用品牌通用文案兜底，首页 description 绝不留空（空 description 会让
+    // 搜索引擎自行摘句、分享卡无摘要）。通用文案不含数字，不编造计数。
+    if (raw) return raw.slice(0, SITE_DESCRIPTION_MAX)
+    const name = (brand ?? '').trim() || '本站'
+    return `${name}网址导航：按大类与场景包整理 AI 工具、热门短剧、效率办公、学习考试与设计创作网站，输入一句需求即可找到顺手的网站。`.slice(
+      0,
+      SITE_DESCRIPTION_MAX,
+    )
+  }
   const roots = rootCount > 0 ? `按 ${rootCount} 个大类` : '按使用场景'
   // A-10：精选是目录口径（含在途收录），可能大于在架收录数；此时拼「精选 N」
   // 会读成子集大于全集的字面矛盾。只有精选 < 收录时才拼「其中精选」，
@@ -131,7 +221,50 @@ export function homeMetaDescription(input: {
   return (
     `${brand}收录 ${totalCollected} 个网站（当前在架）${curatedPart}，${roots}与场景包整理；` +
     `覆盖 AI 工具、热门短剧、效率办公、学习考试与设计创作，输入一句需求即可找到顺手的网站。`
-  )
+  ).slice(0, SITE_DESCRIPTION_MAX)
+}
+
+/**
+ * 首页 keywords 合成（2026-12-20 SEO 流量恢复）：后台配置只有 5 个词且含
+ * 「语义检索」这类用户不搜的技术自述词。按真实搜索意图补齐：品牌词 +
+ * 主词（网址导航/网址大全）+ 品类长尾（AI工具导航/免费AI工具/在线工具大全/
+ * 短剧网站/效率工具/学习网站）+ 差异化长尾（网站平替/相似网站推荐）。
+ * 每个词都有站内真实页面对应（分类/topic/similar/hot），不堆砌：
+ * 配置词优先保留、去重、上限 15 个；配置已认真写满（≥12 个）时原样用。
+ */
+export const HOME_KEYWORDS_CORE = [
+  '网址导航',
+  '网址大全',
+  'AI工具导航',
+  'AI工具大全',
+  '免费AI工具',
+  '在线工具大全',
+  '实用网站推荐',
+  '热门网站排行榜',
+  '短剧网站大全',
+  '效率办公工具',
+  '学习考试网站',
+  '网站平替推荐',
+  '相似网站推荐',
+] as const
+
+export function homeMetaKeywords(configured: string | null | undefined, brand: string): string {
+  const fromConfig = (configured ?? '')
+    .split(/[,，]/)
+    .map((k) => k.trim())
+    .filter(Boolean)
+  if (fromConfig.length >= 12) return fromConfig.slice(0, 15).join(',')
+  const merged: string[] = []
+  const push = (k: string) => {
+    const v = k.trim()
+    if (v && !merged.includes(v)) merged.push(v)
+  }
+  if (brand.trim()) push(brand.trim())
+  // 核心长尾优先于配置旧词，避免上限截断差异化词（平替/相似）
+  for (const k of HOME_KEYWORDS_CORE) push(k)
+  // 配置里的技术自述词不进搜索口径，其余保留
+  for (const k of fromConfig) if (k !== '语义检索') push(k)
+  return merged.slice(0, 15).join(',')
 }
 
 /**

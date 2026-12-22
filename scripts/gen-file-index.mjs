@@ -66,7 +66,7 @@ function build() {
     a === "根级文件" ? -1 : b === "根级文件" ? 1 : a.localeCompare(b));
   let listed = 0, binary = 0;
   const lines = [];
-  lines.push("# 山羊胡网 — 全量代码文件索引（生成物）");
+  lines.push("# 58q8 — 全量代码文件索引（生成物）");
   lines.push("");
   lines.push("> 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。");
   lines.push("> 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。");
@@ -130,7 +130,18 @@ if (check) {
   if (normalize(current) === normalize(generated)) {
     console.log("[file-index] ✅ 索引与已跟踪文件集一致");
   } else {
+    const currentLines = normalize(current).split("\n");
+    const generatedLines = normalize(generated).split("\n");
+    const maxLines = Math.max(currentLines.length, generatedLines.length);
+    const firstDiff = Array.from({ length: maxLines }, (_, i) => i).find(
+      (i) => currentLines[i] !== generatedLines[i],
+    );
     console.error("[file-index] ❌ 索引漂移：请运行 node scripts/gen-file-index.mjs 重出并同批提交");
+    if (firstDiff !== undefined) {
+      console.error(`[file-index] 首个差异行 ${firstDiff + 1}`);
+      console.error(`[file-index] 当前：${JSON.stringify(currentLines[firstDiff] ?? "<missing>")}`);
+      console.error(`[file-index] 生成：${JSON.stringify(generatedLines[firstDiff] ?? "<missing>")}`);
+    }
     process.exit(1);
   }
 } else {

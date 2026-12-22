@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 import { Metadata } from 'next'
+import Link from 'next/link'
 import { EcosystemGraph } from '@/components/ecosystem-graph'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { Container } from '@/components/ui/container'
@@ -73,7 +74,7 @@ export default function GraphPage() {
             <div>
               <dt className="font-medium">翠绿外环与 OS 徽标：开源项目</dt>
               <dd className="mt-1 leading-relaxed text-muted-foreground">
-                标记源码开放或可自托管的选择，便于优先评估开源方案。
+                只标记有开源标签（含开源免费 / Open Source 变体）或链接到开源仓库的项目；可自托管不等于开源，不混标。
               </dd>
             </div>
             <div>
@@ -101,6 +102,38 @@ export default function GraphPage() {
               </dd>
             </div>
           </dl>
+          {/* SSR 内链枢纽：图谱为客户端渲染，爬虫与落地用户此前无法从本页
+              流向平替/对比/场景承接页。锚文本用任务词，目标均为站内现有路由。 */}
+          <nav aria-label="平替与选型入口" className="mt-10 border-t border-border/60 pt-6">
+            <h3 className="text-base font-semibold tracking-tight">从图谱继续选型</h3>
+            <ul className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <li>
+                <Link href="/similar" className="text-primary underline-offset-4 hover:underline">
+                  按工具找平替与替代方案
+                </Link>
+              </li>
+              <li>
+                <Link href="/compare" className="text-primary underline-offset-4 hover:underline">
+                  工具对比：免费额度与商用核验
+                </Link>
+              </li>
+              <li>
+                <Link href="/scenes" className="text-primary underline-offset-4 hover:underline">
+                  按场景选工具与工作流
+                </Link>
+              </li>
+              <li>
+                <Link href="/sites" className="text-primary underline-offset-4 hover:underline">
+                  浏览全部收录工具
+                </Link>
+              </li>
+              <li>
+                <Link href="/category" className="text-primary underline-offset-4 hover:underline">
+                  按分类浏览 AI 工具
+                </Link>
+              </li>
+            </ul>
+          </nav>
         </Container>
       </section>
     </>

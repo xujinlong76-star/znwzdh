@@ -37,12 +37,8 @@ import { useOverlayBehavior } from '@/components/ui/overlay'
 import { Input } from '@/registry/new-york/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { copyText } from '@/lib/clipboard'
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
+import { copyText, copyFailureToast } from '@/lib/clipboard'
+import { setOwnRecordValue } from '@/lib/set-own-record-value'
 
 interface KnowledgeStarMapModalProps {
   open: boolean
@@ -57,8 +53,6 @@ type ActiveTab = 'star-map' | 'path-finder' | 'dedup-audit'
  * @param onOpenChange 开关回调
  * @returns 星图弹窗
  */
-
-
 export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapModalProps) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('star-map')
   const [, setLoading] = useState(false)
@@ -961,8 +955,13 @@ export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapMo
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  onClick={() => {
-                                    copyText(`${titleA} (${urlA}) & ${titleB} (${urlB})`)
+                                  onClick={async () => {
+                                    const result = await copyText(`${titleA} (${urlA}) & ${titleB} (${urlB})`)
+                                    if (!result.ok) {
+                                      const failure = copyFailureToast(result)
+                                      toast.error(failure.title, { description: failure.description })
+                                      return
+                                    }
                                     toast.success('已复制雷同对名称与 URL')
                                   }}
                                   className="h-7 text-xs rounded-lg"

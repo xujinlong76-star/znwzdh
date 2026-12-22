@@ -67,6 +67,41 @@ function cleanTitle(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/**
+ * 单遍解 HTML 实体（HN / Stack Exchange 标题可能带 &quot; &#39; &lt; 等）：
+ * 一次正则 + 查表替换，不回扫替换结果，避免链式 replace 的双重解码。
+ * 数字实体解析失败原样保留。
+ */
+const HOT_TITLE_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+};
+function decodeHotTitle(s: string): string {
+  return s.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (match, token: string) => {
+    if (token[0] === "#") {
+      const code = token[1] === "x" || token[1] === "X"
+        ? Number.parseInt(token.slice(2), 16)
+        : Number.parseInt(token.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    }
+    return HOT_TITLE_ENTITIES[token.toLowerCase()] ?? match;
+  });
+}
+
+/** 链接校验：只认 http(s) 绝对 URL，原样保留（HN 的 query 含视频 id 等内容，不可洗）；Ask HN 无 url（null）→ 丢弃 */
+function cleanHttpUrl(v: unknown): string {
+  const raw = cleanTitle(v);
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    return raw;
+  } catch {
+    return "";
+  }
+}
+
 // 取热度值：字符串转数字，正数取整，否则返回 null
 function toHotValue(v: unknown): number | null {
   const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
@@ -238,7 +273,54 @@ function cleanZhihuUrl(v: unknown): string {
   }
 }
 
+/* -------------------------------- 虎嗅 --------------------------------- */
+
+function parseHuxiu(json: unknown): HotlistItem[] {
+  const data = asRecord(asRecord(json).data);
+  const datalist = asArray(asRecord(data.moment_list).datalist);
+  return finish(
+    datalist.map((raw) => {
+      const r = asRecord(raw);
+      // 动态流条目无独立标题字段，正文 content 以 <br> 分隔，首段即标题
+      const content = cleanTitle(r.content);
+      const title = content.split("<br>")[0]?.trim() ?? "";
+      // object_id 为数字型动态 id，转字符串拼详情页链接
+      const objectId =
+        typeof r.object_id === "number" ? String(r.object_id) : cleanTitle(r.object_id);
+      return {
+        title,
+        url: objectId ? `https://www.huxiu.com/moment/${objectId}.html` : "",
+        // 动态流无数值热度字段，agree_num 为点赞数（多数条目为 0），如实取数不编造
+        hotValue: toHotValue(asRecord(r.count_info).agree_num),
+        hotLabel: null,
+      };
+    }),
+  );
+}
+
 /* ------------------------------ 源注册表 -------------------------------- */
+
+/* ---------------------------- Hacker News ----------------------------
+ * HN 官方合作的 Algolia 搜索 API（hn.algolia.com/api/v1/search?tags=front_page）：
+ * 匿名无鉴权、单请求、官方公开，2026-12-17 实测 200/30 条（补「0 个英文源」缺口）。
+ * 只取 title/url/points 三字段（标题解实体、链接只认 http(s) 绝对 URL、points 作热度），
+ * 不产出 summary/thumbnailUrl（落库即 NULL，工单：不存简介配图）。
+ * Ask HN 无 url（null）的条目由 finish 丢弃；形状坏抛错，刷新链路标 failed 保留旧榜。 */
+
+function parseHackerNews(json: unknown): HotlistItem[] {
+  const hits = asArray(asRecord(json).hits);
+  return finish(
+    hits.map((raw) => {
+      const r = asRecord(raw);
+      return {
+        title: decodeHotTitle(cleanTitle(r.title)),
+        url: cleanHttpUrl(r.url),
+        hotValue: toHotValue(r.points),
+        hotLabel: null,
+      };
+    }),
+  );
+}
 
 export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
   {
@@ -314,6 +396,17 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     parse: parseZhihu,
   },
   {
+    id: "hackernews",
+    name: "Hacker News",
+    homeUrl: "https://news.ycombinator.com/",
+    basis:
+      "HN 官方合作 Algolia 搜索 API hn.algolia.com/api/v1/search?tags=front_page，匿名无鉴权、单请求、官方公开，2026-12-17 实测 200/30 条；补英文源缺口；无数值热度用 points（可核验）；只取标题+链接+热度，不存简介配图",
+    covered: true,
+    endpoint: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=50",
+    headers: { Accept: "application/json" },
+    parse: parseHackerNews,
+  },
+  {
     id: "kuaishou",
     name: "快手热榜",
     homeUrl: "https://www.kuaishou.com/?isHome=1",
@@ -321,6 +414,17 @@ export const HOTLIST_SOURCES: readonly HotlistSourceDef[] = [
     covered: false,
     uncoveredReason:
       "快手无官方公开热榜接口、无免登录取数路径：官网为前端渲染、GraphQL 需会话凭据，2026-11-11 实测连接失败；2026-11-12 复核仍无官方开放接口，只有付费第三方聚合（SandBase / TikHub / Scavio，按调用约 $0.001–0.002/次、需另购 key），未接入——暂未覆盖，等官方开放接口再补",
+  },
+  {
+    id: "huxiu",
+    name: "虎嗅动态",
+    homeUrl: "https://www.huxiu.com/moment/",
+    basis:
+      "虎嗅动态流公开接口 moment-api.huxiu.com/web-v3/moment/feed（动态流即其热榜形态），2026-12-17 实测 200、20 条；动态流无独立标题与数值热度字段，标题取正文 content 首段、url 由 object_id 拼详情页、hotValue 取 count_info.agree_num（点赞数，多数条目为 0，如实留 null 不编造）",
+    covered: true,
+    endpoint: "https://moment-api.huxiu.com/web-v3/moment/feed?platform=www",
+    headers: { "User-Agent": BROWSER_UA },
+    parse: parseHuxiu,
   },
 ];
 

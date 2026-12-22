@@ -21,9 +21,9 @@ import { createPluginShortLink, trackPluginEvent } from '@/lib/navhub-api/govern
 import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB_APP_VERSION, resolvePluginDescription } from '@/lib/plugins/plugin-manifest'
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
+import { marketplaceKindHref } from '@/lib/plugins/marketplace-categories'
 import { DETAIL_TABS, sumBundleDetailItems, type DetailTab } from './detail-shared'
 import { PluginDetailHeader } from './detail-header'
-
 // P2-5：tab 面板与弹窗只在客户端按需加载，不进首屏 chunk（占位定高防 CLS）
 const DetailTabPanels = dynamic(() => import('./detail-tab-panels').then((m) => m.DetailTabPanels), {
   ssr: false, loading: () => <div aria-busy="true" className="h-64 rounded-2xl border border-border/40 bg-muted/20"><span className="sr-only">正在加载详情内容</span></div>,
@@ -471,7 +471,7 @@ export default function PluginDetailView({
               <h4 className="font-bold">⚠️ 该插件已被隔离体检 (Quarantined)</h4>
               <p className="text-xs mt-1 text-destructive-text leading-relaxed">
                 因累计收到多次社区用户违规举报，管理员已将该插件隔离，暂停普通访客一键安装。
-                山羊胡管理员审核确认安全后将恢复上架。
+                58q8管理员审核确认安全后将恢复上架。
               </p>
             </div>
           </div>
@@ -500,7 +500,7 @@ export default function PluginDetailView({
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
             <div className="space-y-3 max-w-2xl min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge
+                <Link href={marketplaceKindHref(plugin.kind)} aria-label={`查看全部${pluginKindLabel(plugin.kind)}插件`} className="rounded-full hover:opacity-80"><Badge
                   variant="outline"
                   className={cn(
                     'text-xs font-medium px-2.5 py-0.5 border-border/60',
@@ -512,7 +512,7 @@ export default function PluginDetailView({
                   )}
                 >
                   {pluginKindLabel(plugin.kind)}
-                </Badge>
+                </Badge></Link>
                 <span className="text-xs font-mono text-muted-foreground px-2 py-0.5 rounded-md bg-muted/50 border border-border/30">
                   v{plugin.version}
                 </span><PluginDetailUpdated updatedAt={plugin.updatedAt} />
@@ -795,6 +795,13 @@ export default function PluginDetailView({
                   ) : (
                     <button
                       type="button"
+                      // 可访问名钉死：hover 时可见文案在「已安装 (点击管理/卸载)」/
+                      // 「卸载该插件」间翻转（group-hover），无 aria-label 时读屏与
+                      // 自动化定位的名字随指针位置漂移——窄视口安装弹窗关闭后指针
+                      // 正压在此按钮上，名字恒为「卸载该插件」（E2E plugin-market
+                      // mobile-narrow 确定性红，#1159/#1165 两轮实证）。卡片侧同款
+                      // 按钮已有稳定 aria-label（plugin-card.tsx），此处对齐。
+                      aria-label="已安装 (点击管理/卸载)"
                       onClick={() => {
                         setModalMode('uninstall')
                         setInstallModalOpen(true)

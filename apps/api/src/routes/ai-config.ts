@@ -39,6 +39,20 @@ import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 import { parseModelJson } from "../model-json.ts";
 
+export function buildWidgetCatalogPromptLines(): string[] {
+  return Object.values(BUILTIN_WIDGET_CATALOG).map((meta) => {
+    const span = `建议 colSpan ${meta.minColSpan}~${meta.maxColSpan}、rowSpan ${meta.minRowSpan}~${meta.maxRowSpan}`;
+    const schema = meta.configSchema ?? [];
+    if (schema.length === 0) {
+      return `  - ${meta.type}：${meta.title}。${meta.description}${span}，无需配置（config 传 {}）。`;
+    }
+    const config = schema
+      .map((item) => `${item.key}（${item.label}${item.description ? `：${item.description}` : ""}）`)
+      .join("；");
+    return `  - ${meta.type}：${meta.title}。${meta.description}${span}，配置字段 ${config}。`;
+  });
+}
+
 // 注册 AI 配置路由：系统 / 用户 LLM 配置、价格、画布生成等（admin 与用户域）
 export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
@@ -89,7 +103,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return sendError(reply, 400, undefined, "参数无效", body.error.issues);
     }
     try {
-      const config = await saveSystemLlmConfig(ctx, body.data, req.auth.actor, req.ip);
+      const config = await saveSystemLlmConfig(ctx, body.data, req.auth.actor, req.ip, req.auth.kind);
       return { config };
     } catch (err) {
       return replyLlmError(reply, err);
@@ -97,7 +111,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
   });
 
   app.post("/api/admin/ai/config/reset", { config: { scope: "admin" } }, async (req) => {
-    const config = await resetSystemLlmConfig(ctx, req.auth.actor, req.ip);
+    const config = await resetSystemLlmConfig(ctx, req.auth.actor, req.ip, req.auth.kind);
     return { config };
   });
 
@@ -122,7 +136,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         return sendError(reply, 400, undefined, "参数无效", body.error.issues);
       }
       try {
-        const config = await rotateSystemLlmKey(ctx, body.data, req.auth.actor, req.ip);
+        const config = await rotateSystemLlmKey(ctx, body.data, req.auth.actor, req.ip, req.auth.kind);
         return { config };
       } catch (err) {
         return replyLlmError(reply, err);
@@ -343,13 +357,9 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       });
     }
     const items = [...normalized.values()];
-    const saved = await ctx.repo.replaceLlmModelPrices(items);
-    await ctx.repo.audit({
+    await ctx.repo.replaceLlmModelPrices(items, {
       actor: req.auth.actor,
-      action: "ai.prices.update",
-      target: "llm_model_prices",
-      // 审计只记规模与模型名，价格本身不是敏感信息但全量快照会快速膨胀
-      diff: { count: saved, models: items.slice(0, 50).map((i) => i.model) },
+      actorKind: req.auth.kind,
       ip: req.ip,
     });
     return { prices: await ctx.repo.listLlmModelPrices() };
@@ -472,7 +482,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
 
       // 组装消息：安全注入系统角色指引（客户端无法伪造 system 角色）
       const systemPromptParts = [
-        "你是一名高效的个人生产力与导航专家（山羊胡 Web Copilot）。你的任务是协助用户管理收藏、规划工作台、推荐优质技术工具与回答日常问题。",
+        "你是一名高效的个人生产力与导航专家（58q8 Web Copilot）。你的任务是协助用户管理收藏、规划工作台、推荐优质技术工具与回答日常问题。",
         "请使用条理清晰、友好且专业的中文回答，重要链接和工具名称请加粗或使用 Markdown 格式。",
       ];
       if (body.data.context?.categories?.length) {
@@ -542,19 +552,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * 卡片会被静默丢掉——用户只看到「AI 生成的排版比规划的少几张」，没有任何错误线索。
    * 现在非法类型与每一处被改动的字段都进 issues 台账，由前端如实展示。
    */
-  function widgetCatalogPromptLines(): string[] {
-    return Object.values(BUILTIN_WIDGET_CATALOG).map((meta) => {
-      const span = `建议 colSpan ${meta.minColSpan}~${meta.maxColSpan}、rowSpan ${meta.minRowSpan}~${meta.maxRowSpan}`;
-      const schema = meta.configSchema ?? [];
-      if (schema.length === 0) {
-        return `  - ${meta.type}：${meta.title}。${meta.description}${span}，无需配置（config 传 {}）。`;
-      }
-      const config = schema
-        .map((item) => `${item.key}（${item.label}${item.description ? `：${item.description}` : ""}）`)
-        .join("；");
-      return `  - ${meta.type}：${meta.title}。${meta.description}${span}，配置字段 ${config}。`;
-    });
-  }
+
 
 /**
    * 调模型并解析 JSON 对象：先走容错解析（围栏/思考混入/尾随逗号/截断补齐，
@@ -646,7 +644,7 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         "用户希望根据自然语言需求规划一个「模块化工作台画布（Modular Canvas）」。",
         "工作台采用 12 列栅格系统（桌面端），每行宽度总和应尽量配比为 12 或填满视窗。",
         "支持的微组件类型（type）清单如下，type 必须逐字取自下划线标识，不要自创或翻译：",
-        ...widgetCatalogPromptLines(),
+        ...buildWidgetCatalogPromptLines(),
         "",
         knownCategories.length > 0
           ? `custom-category 卡片的 config.categoryId 请从以下中枢类目标识中挑选（均为叶子类目，留空则自动选站点最多的类目）：${knownCategories.join("、")}`
@@ -815,10 +813,10 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         "你是一名顶级导航生态架构师与插件设计师。",
         isIncremental
           ? "【增量修饰微调模式】：用户提供了一份已有的插件清单 (existingManifest)，本次任务是在保持该清单合理结构的基础上，根据用户的修改指令进行针对性增量修改或扩充（例如添加新站点、修改主题强调色、调整版本号、修改名称描述等）。"
-          : "【全新插件规划模式】：用户希望根据自然语言需求规划并生成一份 100% 声明式的山羊胡插件清单 (PluginManifest)。",
+          : "【全新插件规划模式】：用户希望根据自然语言需求规划并生成一份 100% 声明式的58q8插件清单 (PluginManifest)。",
         `目标插件类型 (kind)：${body.data.kind === "auto" ? "由你根据用户意图判断最合适的类型（site-pack / theme / search-pack / workspace-preset / bundle），并在 manifest.kind 中指定" : body.data.kind}`,
         "",
-        "【山羊胡声明式规范约束】：",
+        "【58q8声明式规范约束】：",
         "1. 顶级结构必须为：",
         "{",
         '  "rationale": "简要设计理念与规划理由（1-2句话）",',
@@ -885,10 +883,10 @@ export const aiConfigRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
           rawManifest.version = "1.0.0";
         }
         if (typeof rawManifest.description !== "string" || !rawManifest.description.trim()) {
-          rawManifest.description = "由 AI 规划生成的山羊胡声明式插件";
+          rawManifest.description = "由 AI 规划生成的58q8声明式插件";
         }
         if (typeof rawManifest.author !== "string" || !rawManifest.author.trim()) {
-          rawManifest.author = identity !== "anonymous" ? identity : "山羊胡创作者";
+          rawManifest.author = identity !== "anonymous" ? identity : "58q8创作者";
         }
         if (typeof rawManifest.license !== "string" || !rawManifest.license.trim()) {
           rawManifest.license = "MIT";

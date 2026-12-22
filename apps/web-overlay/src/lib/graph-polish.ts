@@ -268,6 +268,32 @@ export function shouldShowEdgeCapsule(input: EdgeCapsuleVisibilityInput): boolea
  * 判定口径：URL 命中 GitHub/GitLab/Codeberg 等代码托管域名即视为开源；
  * 站点自带 openSource 标记优先（显式数据胜过启发式）。
  */
+/**
+ * 开源标签归一判定（2026-12-18 人工测试 P2）：此前只认精确「开源」，
+ * 「开源免费 / Open Source / open-source」漏标。自托管/免费单独出现
+ * 不等于开源（闭源也可自托管），不冒充。
+ */
+const OPEN_SOURCE_TAG_KEYS: ReadonlySet<string> = new Set([
+  '开源',
+  '开源免费',
+  'opensource',
+])
+
+export function isOpenSourceTags(
+  tags: readonly unknown[] | null | undefined,
+): boolean {
+  if (!Array.isArray(tags)) return false
+  return tags.some((t) => {
+    const key = String(t ?? '')
+      .trim()
+      .replace(/^#+/, '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s\-_/]+/g, '')
+    return OPEN_SOURCE_TAG_KEYS.has(key)
+  })
+}
+
 export function resolveIsOpenSource(input: {
   url?: string
   openSource?: boolean
@@ -278,15 +304,28 @@ export function resolveIsOpenSource(input: {
   try {
     const u = new URL(raw)
     const host = u.hostname.replace(/^www\./, '')
-    return (
+    const isCodeHost =
       host === 'github.com' ||
       host === 'gitlab.com' ||
       host === 'codeberg.org' ||
       host === 'bitbucket.org' ||
       host.startsWith('github.') ||
       host.startsWith('gitlab.')
-    )
+    if (!isCodeHost) return false
+    // 代码托管主机本身/组织页不等于开源项目（GitHub 本身曾被标 OS）：
+    // 须是仓库路径（owner/repo 两段）才算开源项目链接。
+    const segments = u.pathname.split('/').filter(Boolean)
+    return segments.length >= 2
   } catch {
     return false
   }
+}
+
+/** 图谱四分类的填充/文字/底色与中文名（自 ecosystem-graph.tsx 抽出，值不变）。 */
+export const GRAPH_CATEGORY_COLORS = {
+  dev: { fill: '#3b82f6', text: '#bfdbfe', bg: 'rgba(59, 130, 246, 0.15)', name: '研发全栈' },
+  design: { fill: '#ec4899', text: '#fbcfe8', bg: 'rgba(236, 72, 153, 0.15)', name: 'UI & 设计' },
+  // 2026-11-22：AI 分类改用紫色，翠绿让位给「开源」形状通道（外环 + OS 徽标）
+  ai: { fill: '#8b5cf6', text: '#ddd6fe', bg: 'rgba(139, 92, 246, 0.15)', name: 'AI 实验室' },
+  efficiency: { fill: '#f59e0b', text: '#fde68a', bg: 'rgba(245, 158, 11, 0.15)', name: '效率创作' },
 }

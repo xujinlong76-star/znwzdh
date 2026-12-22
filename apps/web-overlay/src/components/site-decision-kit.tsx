@@ -16,6 +16,8 @@ import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
 import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
+import { useIsFavorite } from '@/hooks/useFavorites'
+import { useState } from 'react'
 import {
   ALT_ATTRIBUTION_KEY,
   buildAlternativeDirectAnswer,
@@ -96,6 +98,13 @@ export function SiteDecisionKit({
   onReportFact?: (detail: string) => void
 }) {
   const cspNonce = useCspNonce()
+  // 收藏后站内收藏数即时刷新：服务端 favoritesCount 是 SSR 快照，
+  // 本地收藏态变化时按相对首帧的增减乐观修正（不编造绝对数）。
+  const isFavorite = useIsFavorite(site.id)
+  const [initialFavorite] = useState(isFavorite)
+  const displayFavoritesCount = decision
+    ? Math.max(0, decision.favoritesCount + (isFavorite === initialFavorite ? 0 : isFavorite ? 1 : -1))
+    : 0
   const pricing = pricingDisplay(decision?.pricing ?? null)
   const rank = rankDisplay(decision?.categoryRank ?? null)
   // 健康格与趋势/FAQ 必须同一份最新数据：decision.health 是最新巡检，
@@ -182,17 +191,25 @@ export function SiteDecisionKit({
           label="收藏"
           value={
             decision
-              ? decision.favoritesCount > 0
-                ? `${decision.favoritesCount} 人收藏`
+              ? displayFavoritesCount > 0
+                ? `${displayFavoritesCount} 人收藏`
                 : '暂无用户收藏'
               : '暂时取不到'
           }
           sub={
             decision && decision.visitCount > 0 ? `站内访问 ${decision.visitCount} 次` : null
           }
-          muted={!decision || decision.favoritesCount === 0}
+          muted={!decision || displayFavoritesCount === 0}
         />
       </div>
+
+      {(decision?.trustBadges?.length ?? 0) > 0 && (
+        <ul aria-label="信任徽标" className="flex flex-wrap gap-1.5">
+          {decision!.trustBadges!.map((b) => (
+            <li key={b.kind} title={b.evidence} className="rounded-full border border-border/60 bg-muted/30 px-2.5 py-0.5 text-[11px] text-foreground">{b.label}</li>
+          ))}
+        </ul>
+      )}
 
       {popularity && (
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -276,7 +293,7 @@ export function SiteDecisionKit({
               loading="lazy"
             />
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
+            <div role="img" aria-label={`${site.title} 暂无截图`} className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
               <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
                 <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
               </span>

@@ -71,6 +71,15 @@ interface AdminLayoutClientProps {
 
 const menuItems = [
   {
+    title: "运维可视化",
+    href: "/admin/visual/health",
+    icon: HeartPulse,
+    subItems: [
+      { title: "系统健康", href: "/admin/visual/health" },
+      { title: "任务流水线", href: "/admin/visual/jobs" }
+    ]
+  },
+  {
     title: "仪表盘",
     href: "/admin",
     icon: LayoutDashboard
@@ -449,7 +458,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
                     <img src={brandLogo} alt="Logo" className="object-cover" />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-sm font-bold leading-none">山羊胡</span>
+                    <span className="text-sm font-bold leading-none">58q8</span>
                     <span className="text-xs text-muted-foreground mt-1">管理控制台</span>
                   </div>
                 </SheetTitle>
@@ -467,7 +476,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
             <div className="relative w-6 h-6 overflow-hidden rounded-md">
               <img src={brandLogo} alt="Logo" className="object-cover" />
             </div>
-            <span className="text-xs sm:text-sm font-bold tracking-tight">山羊胡控制台</span>
+            <span className="text-xs sm:text-sm font-bold tracking-tight">58q8控制台</span>
           </Link>
         </div>
 
@@ -534,7 +543,7 @@ export function AdminLayoutClient({ children, brandLogo, user }: AdminLayoutClie
                     {!isSidebarCollapsed && (
                       <div className="flex flex-col">
                         <span className="text-base font-bold leading-none tracking-tight">
-                          山羊胡
+                          58q8
                         </span>
                         <span className="text-xs text-muted-foreground mt-1">
                           管理控制台

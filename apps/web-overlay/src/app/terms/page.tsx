@@ -1,10 +1,23 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { pageShareMetadata } from '@/lib/seo/metadata'
+import { GlobalTopBar } from '@/components/global-top-bar'
 
-export const metadata: Metadata = {
-  title: '服务条款',
-  description: '服务内容、账号、投稿与插件、第三方站点责任说明。',
+// 服务条款页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '服务条款'
+  const description = '服务内容、账号、投稿与插件、第三方站点责任说明。'
+  return {
+    title,
+    description,
+    alternates: { canonical: '/terms' },
+    ...(await pageShareMetadata({
+      url: '/terms',
+      title,
+      description,
+    })),
+  }
 }
 
 /**
@@ -14,13 +27,14 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <>
+      <GlobalTopBar />
       <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <h1 className="text-2xl font-extrabold tracking-tight">服务条款</h1>
         <div className="mt-6 space-y-6 text-sm leading-relaxed text-muted-foreground">
           <section className="space-y-2">
             <h2 className="text-base font-bold text-foreground">服务内容</h2>
             <p>
-              山羊胡提供网址导航目录、搜索、热榜、简报、合集与插件市场等服务。
+              58q8提供网址导航目录、搜索、热榜、简报、合集与插件市场等服务。
               目录中的站点为第三方网站，其内容、可用性与服务质量由各站点运营者负责，
               本站不作保证；收录不代表本站对该站点的背书。
             </p>

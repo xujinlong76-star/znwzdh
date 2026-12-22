@@ -117,50 +117,6 @@ export interface SearchResponse {
       [key: string]: unknown;
     } | null;
   })[];
-  items: ({
-    siteId: string;
-    score: number;
-    contributions: Record<string, {
-      rank: number;
-      value: number;
-    }>;
-    site: {
-      id: string;
-      url: string;
-      title: string;
-      categoryId: string;
-      tags: string[];
-      status: "active" | "pending" | "broken" | "archived";
-      enabled: boolean;
-      sort: number;
-      weight: number;
-      health: {
-        ok: boolean;
-        httpStatus?: number | null;
-        latencyMs?: number | null;
-        redirectTo?: string | null;
-        error?: string | null;
-        lastCheckedAt?: number | null;
-      };
-      createdAt: number;
-      updatedAt: number;
-      titleEn?: string | null;
-      description?: string | null;
-      descriptionEn?: string | null;
-      iconKey?: string | null;
-      screenshotKey?: string | null;
-      subCategoryId?: string | null;
-      featured?: boolean;
-      source?: string | null;
-      visitCount?: number;
-      lastVisitedAt?: number | null;
-      trendScore?: number;
-      deletedAt?: number | null;
-      workspaces?: string[];
-      facets?: Record<string, string[]>;
-      [key: string]: unknown;
-    } | null;
-  })[];
   channelsUsed: string[];
   semanticAvailable: boolean;
   tookMs: number;
@@ -3338,6 +3294,12 @@ export interface SubmissionCreateResponse {
   ok: true;
   message: string;
   siteId: string;
+  receipt: {
+    number: number;
+    siteId: string;
+    status: "pending";
+    submittedAt: number;
+  };
 }
 
 /**
@@ -3372,6 +3334,23 @@ export interface SubmissionFeedbackResponse {
     reason: string;
     reviewedAt: number | null;
   })[];
+}
+
+/**
+ * GET /api/submissions/receipt/{siteId}
+ */
+export interface SubmissionReceiptResponse {
+  ok: true;
+  receipt: {
+    number: number;
+    siteId: string;
+    title: string;
+    url: string;
+    status: "pending" | "approved" | "rejected";
+    reason: string;
+    submittedAt: number;
+    reviewedAt: number | null;
+  };
 }
 
 /**
@@ -3549,6 +3528,83 @@ export interface LinkHealthOverviewResponse {
     errorKind: string;
     [key: string]: unknown;
   })[];
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/admin/visual/health
+ */
+export interface AdminVisualHealthResponse {
+  sampledAt: number;
+  engine: "SQLite" | "PostgreSQL";
+  db: {
+    state: "ok" | "issue" | "unknown";
+    note: string;
+    latencyMs: number | null;
+    errorRate: number | null;
+    [key: string]: unknown;
+  };
+  hot: {
+    state: "ok" | "issue" | "unknown";
+    note: string;
+    latencyMs: number | null;
+    errorRate: number | null;
+    [key: string]: unknown;
+  };
+  crawl: {
+    state: "ok" | "issue" | "unknown";
+    note: string;
+    latencyMs: number | null;
+    errorRate: number | null;
+    [key: string]: unknown;
+  };
+  ai: {
+    state: "ok" | "issue" | "unknown";
+    note: string;
+    latencyMs: number | null;
+    errorRate: number | null;
+    [key: string]: unknown;
+  };
+  audit: {
+    totalLive: number;
+    activeCount: number;
+    brokenCount: number;
+    lastPatrolAt: number | null;
+    [key: string]: unknown;
+  } | null;
+  [key: string]: unknown;
+}
+
+/**
+ * GET /api/admin/visual/jobs
+ */
+export interface AdminVisualJobsResponse {
+  sampledAt: number;
+  sample: {
+    jobs: number;
+    crawl: number | null;
+    [key: string]: unknown;
+  };
+  capped: boolean;
+  groups: {
+    key: string;
+    label: string;
+    queued: number;
+    running: number;
+    succeeded: number;
+    failed: number;
+    [key: string]: unknown;
+  }[];
+  durations: {
+    group: string;
+    ms: number;
+    [key: string]: unknown;
+  }[];
+  failures: {
+    label: string;
+    href: string;
+    [key: string]: unknown;
+  }[];
   [key: string]: unknown;
 }
 
@@ -4308,6 +4364,8 @@ export interface RestContractRoutes {
   "GET /api/admin/screenshots/due": ScreenshotDueResponse;
   "GET /api/admin/screenshots/stats": ScreenshotStatsResponse;
   "GET /api/admin/site-reports": SiteReportsListResponse;
+  "GET /api/admin/visual/health": AdminVisualHealthResponse;
+  "GET /api/admin/visual/jobs": AdminVisualJobsResponse;
   "GET /api/ask/status": AskStatusResponse;
   "GET /api/auth-nh/session": AuthSessionResponse;
   "GET /api/brief/history": BriefHistoryResponse;
@@ -4360,6 +4418,7 @@ export interface RestContractRoutes {
   "GET /api/sites/{id}/verify": SiteVerifyStatusResponse;
   "GET /api/storage/list": StorageAssetListResponse;
   "GET /api/submissions/feedback": SubmissionFeedbackResponse;
+  "GET /api/submissions/receipt/{siteId}": SubmissionReceiptResponse;
   "GET /api/tags": TagListResponse;
   "GET /api/tags/resolve": ResolveTagResponse;
   "GET /api/tags/{id}/related": RelatedTagsResponse;

@@ -26,13 +26,21 @@ function overlayFile(rel: string): string {
 }
 
 describe("搜索引擎验证与度量接线", () => {
-  it("首页读取三家验证变量，并映射到正确的 meta 名", () => {
+  it("首页读取各家验证变量，并映射到正确的 meta 名", () => {
     const src = overlayFile("src/app/page.tsx");
     expect(src).toContain("GOOGLE_SITE_VERIFICATION");
     expect(src).toContain("BING_SITE_VERIFICATION");
     expect(src).toContain("BAIDU_SITE_VERIFICATION");
+    expect(src).toContain("SITE_VERIFICATION_360");
+    expect(src).toContain("SOGOU_SITE_VERIFICATION");
+    expect(src).toContain("YANDEX_SITE_VERIFICATION");
+    expect(src).toContain("BYTEDANCE_SITE_VERIFICATION");
     expect(src).toContain('other["msvalidate.01"]');
     expect(src).toContain('other["baidu-site-verification"]');
+    expect(src).toContain('other["360-site-verification"]');
+    expect(src).toContain('other["sogou_site_verification"]');
+    expect(src).toContain("verification.yandex");
+    expect(src).toContain('other["bytedance-verification-code"]');
     // 空字符串必须走「不输出」分支
     expect(src).toContain("?.trim()");
   });
@@ -64,6 +72,10 @@ describe("搜索引擎验证与度量接线", () => {
       "GOOGLE_SITE_VERIFICATION",
       "BING_SITE_VERIFICATION",
       "BAIDU_SITE_VERIFICATION",
+      "SITE_VERIFICATION_360",
+      "SOGOU_SITE_VERIFICATION",
+      "YANDEX_SITE_VERIFICATION",
+      "BYTEDANCE_SITE_VERIFICATION",
       "INDEXNOW_KEY",
       "NEXT_PUBLIC_RUM",
     ]) {

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Container } from '@/components/ui/container'
+import { GlobalTopBar } from '@/components/global-top-bar'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
@@ -20,7 +21,7 @@ import { scenesIndexDescription } from '@/lib/seo/scene-meta'
  * 入口：数据全部来自中枢只读接口 GET /api/scenes，与首页场景区、AI 找站
  * 同源同口径，页面上的计数都是接口按真实召回算出来的，不写死。
  *
- * 中枢不可达时降级为说明壳并 noindex：不拿空清单冒充完整索引页。
+ * 中枢不可达或返回空清单时降级为说明壳并 noindex：不拿空清单冒充完整索引页。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -33,16 +34,26 @@ const FALLBACK_DESCRIPTION = '把一件事按先后顺序拆成几步，每一�
 /**
  * 场景包索引页元信息：描述含场景数与站点总数。
  *
- * 数据来源：loadScenes；取不到时不收录（robots noindex）。
+ * 数据来源：loadScenes；取不到或为空清单时不收录（robots noindex）。
+ * 空数组同样是降级：中枢返回 [] 或条目全被 normalize 过滤时 loadScenes
+ * 返回 [] 而非 null，此前仍下发可索引 metadata 与 0 计数描述——与
+ * /sites、/marketplace 降级口径一致，本页在 sitemap 静态清单内，
+ * 不拿空壳冒充完整索引页。恢复非空后标记自动消失，canonical 不变。
  */
 export async function generateMetadata(): Promise<Metadata> {
   const scenes = await loadScenes(300)
-  if (!scenes) {
+  if (!scenes || scenes.length === 0) {
     return {
       title: INDEX_TITLE,
       description: FALLBACK_DESCRIPTION,
       alternates: { canonical: CANONICAL },
       robots: { index: false, follow: true },
+      // 降级分支同样补分享卡（根布局 openGraph 无 url/title）。
+      ...(await pageShareMetadata({
+        url: CANONICAL,
+        title: INDEX_TITLE,
+        description: FALLBACK_DESCRIPTION,
+      })),
     }
   }
   const description = scenesIndexDescription({
@@ -65,19 +76,22 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function ScenesIndexPage() {
   const scenes = await loadScenes(300)
+  const hasScenes = scenes !== null && scenes.length > 0
   const origin = configuredSiteOrigin()
 
   return (
-    <Container as="main" id="main-content">
+    <>
+      <GlobalTopBar />
+      <Container as="main" id="main-content">
       <div className="space-y-5 py-4 sm:space-y-6 sm:py-8">
         <Breadcrumbs
-          jsonLd={Boolean(scenes)}
+          jsonLd={hasScenes}
           items={[
             { label: '首页', path: '/' },
             { label: '场景包', path: CANONICAL },
           ]}
         />
-        {origin && scenes ? (
+        {origin && scenes && scenes.length > 0 ? (
           <JsonLd
             data={{
               '@context': 'https://schema.org',
@@ -103,7 +117,7 @@ export default async function ScenesIndexPage() {
           </p>
         </header>
 
-        {scenes ? (
+        {scenes && scenes.length > 0 ? (
           <ScenesExplorer scenes={scenes} />
         ) : (
           <div className="rounded-2xl border border-border bg-card p-5">
@@ -111,16 +125,37 @@ export default async function ScenesIndexPage() {
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
               站内数据服务暂时不可用，场景清单没能取到。你可以先回首页，用 AI 找站说一句话找网站，或从分类里慢慢逛。
             </p>
-            <Link
-              href="/"
-              className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
-            >
-              回首页找站
-            </Link>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link
+                href="/"
+                className="inline-flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                回首页找站
+              </Link>
+              <Link
+                href="/category"
+                className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+              >
+                按分类逛
+              </Link>
+              <Link
+                href="/similar"
+                className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+              >
+                找平替
+              </Link>
+              <Link
+                href="/sites"
+                className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-sm font-medium text-foreground hover:border-primary/40"
+              >
+                全部网站
+              </Link>
+            </div>
           </div>
         )}
       </div>
-      <Footer />
-    </Container>
+        <Footer />
+      </Container>
+    </>
   )
 }

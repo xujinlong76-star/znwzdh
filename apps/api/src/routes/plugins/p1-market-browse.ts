@@ -58,7 +58,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rawSearch = typeof q.q === "string" ? q.q.trim() : undefined;
       const sort = (typeof q.sort === "string" ? q.sort.trim() : "") || "new";
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(String(q.limit), 10) || 24)) : 24;
-      const offset = q.offset ? Math.max(0, parseInt(String(q.offset), 10) || 0) : 0;
+      // offset 上界 100_000 与 shared.ts parsePagination 同口径：无上界时 1e21 进 SQL OFFSET 可致 500
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(String(q.offset), 10) || 0)) : 0;
       const featured = q.featured === "true" ? true : q.featured === "false" ? false : undefined;
       const ownerKey = ((typeof q.ownerKey === "string" ? q.ownerKey : typeof q.author === "string" ? q.author : "") ?? "").trim() || undefined;
       // R2A-1：搜索框占位符教的 #标签 现在是真的——q 里的 #xxx 解析为标签过滤
@@ -121,6 +122,8 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
        * 只有「复制 JSON 清单」这类外部工具场景需要，
        * 它们显式带 `?manifest=1` 即可拿回全量——默认精简、按需完整。
        */
+      // Only the market board opts in. Legacy consumers and manifest export retain their contract.
+      const cardView = q.view === "card";
       const includeManifest = q.manifest === "1" || q.manifest === "true";
       const items = res.items.map((plugin) => {
         const item: Record<string, unknown> = {
@@ -131,7 +134,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         item.installed = Boolean(installed);
         item.installedVersion = installed ? installed.version : null;
         item.starred = starredIds.has(plugin.id);
-        if (!includeManifest && plugin.kind === "site-pack") delete item.manifest;
+        if (cardView || (!includeManifest && plugin.kind === "site-pack")) delete item.manifest;
         return item;
       });
 
@@ -157,7 +160,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!identity) return badRequest(reply, "缺少用户身份标识 (identity/anonId)");
       const q = req.query as Record<string, string | undefined>;
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       // stats 是全量聚合（状态计数与安装/星标/remix 合计一次 SQL 算全）：
       // 修前前端只能对当页 items 求和，作者插件 >100 时计数恒偏小。
       const [res, stats] = await Promise.all([
@@ -189,7 +192,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       if (!/^[a-f0-9]{8,64}$/i.test(key)) return badRequest(reply, "作者 key 格式不合法");
       const q = req.query as Record<string, string | undefined>;
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       // stats 改走服务端聚合：修前对 listPluginsByOwnerKey(key, { limit: 100 })
       // 的 items 求和，作者插件 >100 时安装/星标恒偏小（total 本身正确）。
       const [res, stats, profile] = await Promise.all([
@@ -254,7 +257,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const search = q.q?.trim();
       const sort = q.sort?.trim() || "new";
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 24)) : 24;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       const featured = q.featured === "true" ? true : q.featured === "false" ? false : undefined;
       // 待审新版本筛选（C-2）：只看已上架插件里挂了 pendingVersion 的行
       const hasPendingVersion = q.hasPendingVersion === "true" ? true : undefined;
@@ -378,7 +381,20 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     "/api/admin/plugins/seed-sync",
     { config: { scope: "admin" } },
     async (req, reply) => {
-      const jobId = await ctx.repo.enqueueJobIfAbsent("plugin_seed_sync", {});
+      const jobId = await ctx.repo.withTransaction(async () => {
+        const createdId = await ctx.repo.enqueueJobIfAbsent("plugin_seed_sync", {});
+        if (createdId) {
+          await ctx.repo.auditStrict({
+            actor: req.auth.actor,
+            actorKind: req.auth.kind,
+            action: "plugin.seed_sync_queued",
+            target: "catalog",
+            diff: { jobId: createdId },
+            ip: req.ip,
+          });
+        }
+        return createdId;
+      });
       let deduplicated = false;
       let id = jobId;
       if (!id) {
@@ -394,20 +410,6 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
         // 正常情况下到不了：enqueueJobIfAbsent 回 null 当且仅当已有在途任务
         reply.code(500);
         return { error: "ENQUEUE_FAILED", message: "种子同步任务入队失败，未执行任何写入" };
-      }
-      if (!deduplicated) {
-        void ctx.repo
-          .audit({
-            actor: req.auth.actor || "admin",
-            actorKind: "admin",
-            action: "plugin.seed_sync_queued",
-            target: "catalog",
-            diff: { jobId: id },
-            ip: req.ip,
-          })
-          .catch(() => {
-            // 审计/遥测类写库失败即丢弃。
-          });
       }
       // Runner 关闭（NAVHUB_JOBS_ENABLED=0）时入队任务无人认领：请求内跑完
       // 再回 202，状态端点直接给终态（去重命中的 pending 任务同理）
@@ -452,7 +454,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
     async (req, _reply) => {
       const q = req.query as Record<string, string | undefined>;
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 30)) : 30;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       const status = q.status === "visible" || q.status === "hidden" ? q.status : undefined;
       const res = await ctx.repo.listPluginReviewsForAdmin({ status, limit, offset });
       return { ...res, limit, offset };
@@ -462,7 +464,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 隐藏/恢复评价（管理台）；隐藏后立即退出公开列表与评分统计 */
   app.patch(
     "/api/admin/plugin-reviews/:id",
-    { config: { scope: "write" } },
+    { config: { scope: "admin" } },
     async (req, reply) => {
       const id = (req.params as { id: string }).id;
       const body = (req.body ?? {}) as { action?: string; note?: string };
@@ -474,11 +476,17 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
           id,
           body.action,
           typeof body.note === "string" ? body.note : null,
-          { actor: req.auth.actor || "admin", actorKind: "admin", ip: req.ip },
+          { actor: req.auth.actor, actorKind: req.auth.kind, ip: req.ip },
         );
         return { ok: true, review };
       } catch (err) {
-        return notFound(reply, err instanceof Error ? err.message : "评价不存在");
+        if (err instanceof Error && err.message.includes("状态已变化")) {
+          reply.code(409);
+          return { error: "REVIEW_STATE_CONFLICT", message: err.message };
+        }
+        if (err instanceof Error && err.message === "评价不存在") return notFound(reply, err.message);
+        reply.code(500);
+        return { error: "REVIEW_MODERATION_FAILED", message: "审核操作未完成，状态与审计记录均未提交" };
       }
     }
   );
@@ -486,7 +494,7 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
   /** 编辑精选开关（管理台） */
   app.patch(
     "/api/plugins/:slug/featured",
-    { config: { scope: "write" } },
+    { config: { scope: "admin" } },
     async (req, reply) => {
       const slug = safeDecodeParam((req.params as { slug: string }).slug);
       const body = (req.body ?? {}) as { featured?: unknown; rank?: unknown };
@@ -494,13 +502,15 @@ export const pluginRoutesPart1: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const rank = typeof body.rank === "number" && Number.isFinite(body.rank) ? body.rank : 0;
       try {
         const plugin = await ctx.repo.setPluginFeatured(slug, body.featured, rank, {
-          actor: req.auth.actor || "admin",
-          actorKind: "admin",
+          actor: req.auth.actor,
+          actorKind: req.auth.kind,
           ip: req.ip,
         });
         return { ok: true, plugin: publicPlugin(plugin) };
       } catch (err) {
-        return notFound(reply, err instanceof Error ? err.message : "插件不存在");
+        if (err instanceof Error && err.message.startsWith("插件不存在")) return notFound(reply, err.message);
+        reply.code(500);
+        return { error: "PLUGIN_FEATURED_UPDATE_FAILED", message: "精选状态更新失败，状态与审计记录均未提交" };
       }
     }
   );

@@ -40,10 +40,35 @@ export const FORWARD_REQUEST_HEADERS = [
   'x-user-id',
   'x-navhub-anon-id',
   'x-anon-id',
+  // 请求关联头：中枢 onRequest 认 x-request-id（截 128 字符）并回传同值、
+  // traceparent 进日志子字段；不转发则客户端 trace 与中枢日志永远对不上账
+  'x-request-id',
+  'traceparent',
 ] as const
 
-/** 可以回传给浏览器的响应头白名单（中枢会给出缓存/校验语义） */
-export const FORWARD_RESPONSE_HEADERS = ['content-type', 'cache-control', 'etag', 'vary'] as const
+/**
+ * 可以回传给浏览器的响应头白名单。
+ * 除缓存/校验语义外，必须含退避与关联头（2026-12-20 P1）：中枢 429/202
+ * 下发的 retry-after 与 x-ratelimit-* 是客户端唯一的退避依据，每响应都带的
+ * x-request-id 是与中枢日志对账的钥匙——此前白名单只有缓存类四头，
+ * 经代理的 429 到了浏览器只剩状态码、报错也无 id 可查。
+ * content-disposition 同理：下载类响应（备份/导出）的文件名靠它，
+ * /api/me 此前已手工透传、/api/hub 却丢弃，两入口口径须一致。
+ * 不透传 location：中枢给的是中枢路径（/api/backup/...），经 /api/hub
+ * 隧道后该路径在 Web 层不存在，原样回传只会把调用方领去 404。
+ */
+export const FORWARD_RESPONSE_HEADERS = [
+  'content-type',
+  'cache-control',
+  'etag',
+  'vary',
+  'retry-after',
+  'x-request-id',
+  'x-ratelimit-limit',
+  'x-ratelimit-remaining',
+  'x-ratelimit-reset',
+  'content-disposition',
+] as const
 
 /** 代理不带缓存头时的兜底值：宁可少缓存，也不要启发式缓存管理面数据 */
 export const DEFAULT_RESPONSE_CACHE_CONTROL = 'no-store'
@@ -352,6 +377,23 @@ export function pickResponseHeaders(upstream: Headers): Record<string, string> {
   return out
 }
 
+/**
+ * 把客户端请求关联头（x-request-id / traceparent）抄进上游请求头。
+ * 手工组装请求头的代理入口（公开只读、/api/me、/api/search）共用这一份，
+ * 与 /api/hub 的 FORWARD_REQUEST_HEADERS 白名单同口径，避免各入口各抄一份
+ * 再漏掉某个头（2026-12-20 P1 同型问题正是三处手工组装各丢各的）。
+ */
+export function forwardCorrelationHeaders(
+  source: Headers,
+  target: Record<string, string>,
+): Record<string, string> {
+  const requestId = source.get('x-request-id')
+  if (requestId) target['x-request-id'] = requestId
+  const traceparent = source.get('traceparent')
+  if (traceparent) target['traceparent'] = traceparent
+  return target
+}
+
 // ---------------------------------------------------------------------------
 // CSRF：写请求的集中式 Origin / Referer 校验（R06，2026-12-05 安全审计 W3）。
 //
@@ -391,7 +433,7 @@ export function isWriteMethod(method: string | null | undefined): boolean {
 
 /**
  * 从环境变量收可信源（除本次请求自身源之外的放行列表）：
- *   - `NAVHUB_TRUSTED_ORIGINS`：逗号分隔的完整 origin（如 `https://www.shanyanghu.com`），
+ *   - `NAVHUB_TRUSTED_ORIGINS`：逗号分隔的完整 origin（如 `https://www.58q8.com`），
  *     用于多域名部署；非法条目直接丢弃，不报错、不放行。
  *   - `NAVHUB_SITE_URL`：本站 canonical origin（与 sitemap/OG 同源取值），
  *     覆盖「反代改写 Host 导致请求源与公网源不一致」的部署。

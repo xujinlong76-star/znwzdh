@@ -1,10 +1,23 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { pageShareMetadata } from '@/lib/seo/metadata'
+import { GlobalTopBar } from '@/components/global-top-bar'
 
-export const metadata: Metadata = {
-  title: '关于',
-  description: '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集；收录与排序原则、付费隔离与核验方法公开可查。',
+// 关于页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
+export async function generateMetadata(): Promise<Metadata> {
+  const title = '关于'
+  const description = '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集；收录与排序原则、付费隔离与核验方法公开可查。'
+  return {
+    title,
+    description,
+    alternates: { canonical: '/about' },
+    ...(await pageShareMetadata({
+      url: '/about',
+      title,
+      description,
+    })),
+  }
 }
 
 /**
@@ -14,16 +27,19 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <>
+      <GlobalTopBar />
       <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-extrabold tracking-tight">关于山羊胡</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight">关于58q8</h1>
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-muted-foreground">
           <p>
-            山羊胡是一个网址导航目录，收录并整理各类网站与在线工具，按分类、标签与专题组织，
+            58q8是一个网址导航目录，收录并整理各类网站与在线工具，按分类、标签与专题组织，
             帮你更快找到值得用的站点。
           </p>
           <p>主要入口：</p>
           <ul className="list-disc space-y-1.5 pl-5">
             <li><Link href="/category" className="text-primary hover:underline">分类目录</Link>：按主题浏览收录站点</li>
+            <li><Link href="/scenes" className="text-primary hover:underline">按场景找工具</Link>：按任务场景选 AI 工具与工作流</li>
+            <li><Link href="/similar" className="text-primary hover:underline">找相似站与平替</Link>：为常用工具找可替代的同类站点</li>
             <li><Link href="/hot" className="text-primary hover:underline">热榜</Link>与<Link href="/brief" className="text-primary hover:underline">今日简报</Link>：看看大家最近在用什么</li>
             <li><Link href="/collections" className="text-primary hover:underline">精选合集</Link>：人工策划的主题专题</li>
             <li><Link href="/drama" className="text-primary hover:underline">短剧专区</Link>：短剧平台入口与追剧清单</li>

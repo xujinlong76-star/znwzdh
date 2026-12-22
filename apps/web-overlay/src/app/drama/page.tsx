@@ -17,6 +17,10 @@ import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 import { hubGet } from "@/lib/server/hub";
 import type { DramaUnifiedResponse } from "@/lib/drama-unified";
+import { JsonLd } from "@/components/json-ld";
+import { configuredSiteOrigin } from "@/lib/seo/origin";
+import { itemListLd } from "@/lib/seo/json-ld";
+import { pageShareMetadata } from "@/lib/seo/metadata";
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
@@ -65,10 +69,17 @@ export async function generateMetadata(): Promise<Metadata> {
   // （2026-11-30 短剧重构 P1-1，与 DramaContent 页头计数同口径）。
   const { sites } = await getDramaData();
   const audienceCount = sites.filter((s) => s.group !== "creators").length;
+  const description =
+    `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播。`;
   return {
     title: "短剧专区",
-    description:
-      `短剧平台入口与热门剧追剧清单：红果、抖音、快手等 ${audienceCount} 个平台；部分平台的短剧只在 App 内播。`,
+    description,
+    alternates: { canonical: "/drama" },
+    ...(await pageShareMetadata({
+      url: "/drama",
+      title: "短剧专区",
+      description,
+    })),
   };
 }
 
@@ -85,8 +96,22 @@ export default async function DramaPage() {
     "/api/drama/unified",
     300,
   ).catch(() => { /* 快照取不到可吞：客户端再取/诚实空态，不冒充当日数据 */ return null; });
+  // ItemList 只列观众入口（与 generateMetadata 平台数同口径，创作者入口
+  // 不混入）；origin 只认配置口径（NAVHUB_SITE_URL，生产为 www），
+  // 缺失/空榜不输出空清单；不读请求头取 origin，避免拖成动态渲染。
+  const origin = configuredSiteOrigin();
+  const audienceSites = sites.filter((s) => s.group !== "creators");
   return (
     <>
+      {origin && audienceSites.length > 0 ? (
+        <JsonLd
+          data={itemListLd(
+            origin,
+            audienceSites.map((s) => ({ id: s.id, title: s.title })),
+            "短剧平台",
+          )}
+        />
+      ) : null}
       <Container className="pt-4 sm:pt-6">
         <Breadcrumbs
           items={[

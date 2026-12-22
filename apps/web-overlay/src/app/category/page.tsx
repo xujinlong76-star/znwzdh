@@ -4,9 +4,12 @@ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { PageShell, PageHeader } from '@/components/page-shell'
 import { Footer } from '@/components/footer'
 import { Breadcrumbs } from '@/components/breadcrumbs'
+import { JsonLd } from '@/components/json-ld'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { categoryItemListLd } from '@/lib/seo/json-ld'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
-import { categoryHref, isHiddenCategory } from '@/lib/seo/category-url'
+import { categoryHref, categoryUrlKey, isHiddenCategory } from '@/lib/seo/category-url'
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 import {
   categoryDisplayName,
@@ -83,12 +86,18 @@ function buildGroups(categories: HubCategory[], counts: Map<string, number>): Ca
  * 分类总览元数据：仅列收录站点达标的分类。
  */
 export async function generateMetadata(): Promise<Metadata> {
+  // 与页面同取数（'use cache' 同档共享）：分类/计数取不到或无达标分组时
+  // 页面只剩「暂时不可用」空壳，noindex,follow 不收录（与 /brief 同口径）。
+  const [categories, rawCounts] = await loadCategoryIndexData()
+  const counts = descendantSiteCounts(categories ?? [], rawCounts)
+  const hasGroups = Boolean(categories && counts && buildGroups(categories, counts).length > 0)
   const title = '分类总览'
   const description = `按分类浏览全部站点：一级分类分组、子分类可展开。仅列出收录站点不少于 ${MIN_SITES_FOR_CATEGORY_INDEX} 个的分类，避免薄内容空页。`
   return {
     title,
     description,
     alternates: { canonical: '/category' },
+    ...(!hasGroups ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: '/category', title, description })),
   }
 }
@@ -111,6 +120,9 @@ export default async function CategoryIndexPage() {
   const counts = descendantSiteCounts(categories ?? [], rawCounts)
   const groups = categories && counts ? buildGroups(categories, counts) : []
   const leafTotal = groups.reduce((n, g) => n + g.leaves.length, 0)
+  // ItemList 的绝对 URL 只认配置口径 origin（NAVHUB_SITE_URL，生产为 www）；
+  // 缺失时不输出，不读请求头取 origin——那会把静态路由拖成动态渲染。
+  const origin = configuredSiteOrigin()
 
   const formattedGroups: FormattedCategoryGroup[] = groups.map(({ root, rootCount, leaves }) => ({
     id: root.id,
@@ -135,6 +147,21 @@ export default async function CategoryIndexPage() {
             { label: '分类总览', path: '/category' },
           ]}
         />
+        {origin && groups.length > 0 ? (
+          // 总览页的结构身份是目录：ItemList 只列一级根（与可见 DOM 同源同序），
+          // 叶子由根页的 ItemList 继续列，形成 /category→根→叶→站点 发现链；
+          // 叶子全列会超 MAX_ITEM_LIST 截断失真。降级/空分组时不输出空清单。
+          <JsonLd
+            data={categoryItemListLd(
+              origin,
+              groups.map(({ root }) => ({
+                slug: categoryUrlKey(root),
+                title: categoryDisplayName(root, categories ?? []),
+              })),
+              '分类总览',
+            )}
+          />
+        ) : null}
         <PageHeader
           title="分类总览"
           description={

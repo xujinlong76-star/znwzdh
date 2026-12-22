@@ -11,6 +11,7 @@ import { hubSessionRevoked } from '@/lib/server/hub-session-check'
 import { AdminLayoutClient } from './AdminLayoutClient'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { Metadata } from 'next'
+import { normalizeBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * 管理后台元数据：标题模板为“%s · 管理后台”，favicon 取自站点设置。
@@ -23,11 +24,15 @@ export async function generateMetadata(): Promise<Metadata> {
   const icon = settings.appearance.favicon || '/icons/icon-192.png'
   return {
     // 管理后台的标题用**嵌套模板**：子页面只写自己的名字（如「审计日志」），
-    // 这里拼「· 管理后台」，最外层再由根 layout 追加站点名。
+    // 这里拼「· 管理后台 - 站点名」。注意根 layout 的 title.template
+    // 不会再向孙级追加（中间层 template 即最近一层、只生效一层，
+    // collections/layout 头注释有 2026-10-21 实测），品牌后缀必须
+    // 在本层模板里自带；品牌名与根 layout 同源（settings.basic.title
+    // 经 normalizeBrandName 收敛）。
     // 原来的 'NavSphere Admin' 既和站点品牌（NavHub）不一致，又让十几个后台页面共用一个标题。
     title: {
       default: '管理后台',
-      template: '%s · 管理后台',
+      template: '%s · 管理后台 - ' + normalizeBrandName(settings.basic.title),
     },
     description: '管理后台：站点、分类、标签、资源、审计与运维',
     // 后台必须自行退出索引（2026-11-06 深扫 F-4）。
@@ -36,6 +41,18 @@ export async function generateMetadata(): Promise<Metadata> {
     // 出现在 SERP。必须同时下发 noindex。项目内 auth / me / favorites / preferences
     // 四个 layout 都已有这一行，这里是遗漏（22 个后台页共用一个 layout）。
     robots: { index: false, follow: true },
+    // 分享卡（#844）：此前无 openGraph/twitter，整块继承根层通用卡
+    // （og:url 缺失、og:title 为全站名）。经 pageShareMetadata 工厂补
+    // og:url=/admin 与后台标题/描述；robots noindex 不动、不写
+    // canonical（noindex 页 canonical 是冲突信号，照 #909/#914 口径）。
+    // 诚实口径：后台 35 个 client 子页无自有 metadata，整棵后台共用
+    // 这一张卡（og:url 指向 /admin），非逐页自指；逐页自指需给子页
+    // 逐个加 layout，超出本切片。
+    ...(await pageShareMetadata({
+      url: '/admin',
+      title: '管理后台',
+      description: '管理后台：站点、分类、标签、资源、审计与运维',
+    })),
     icons: {
       icon,
       shortcut: icon,

@@ -15,6 +15,7 @@ import { AlertTriangle, Globe, MonitorPlay, ArrowRight } from 'lucide-react'
 import { SitesDirectoryFilterableGrid } from '@/components/sites-directory-filterable-grid'
 import type { SearchableSite } from '@/components/sites-directory-filterable-grid'
 import { computeCategoryRanks, PRICING_LABELS } from '@/lib/site-decision'
+import { rankPercentile } from '@/lib/site-counts'
 import type { SiteCardSignal } from '@/lib/site-signals'
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -79,8 +80,8 @@ function directorySignals(items: HubSite[], all: HubSite[]): Record<string, Site
         ? {
             rank: rank.rank,
             total: rank.total,
-            percentile:
-              rank.total >= 10 ? Math.round(((rank.total - rank.rank) / rank.total) * 1000) / 10 : null,
+            // 分位唯一公式（lib/site-counts），与详情页/批量信号同源。
+            percentile: rankPercentile(rank.rank, rank.total),
           }
         : null,
       health: {
@@ -222,7 +223,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             failed
               ? // 「没取回」和「库里没东西」是两件事：写成一个，用户就以为站点被删了。
                 // 这里不报「共收录 N 个」，也不假装是取数上限截断。
-                `目录数据这次没能从山羊胡中枢取回${
+                `目录数据这次没能从58q8中枢取回${
                   all.length > 0 ? `，只列出已经取回的 ${all.length} 个站点` : ''
                 }。这不代表站点被删除或下架——稍后重新加载本页即可，也可以先按分类或标签浏览。`
               : truncated
@@ -235,6 +236,8 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             { href: '/category', label: '按分类浏览' },
             { href: '/tags', label: '按标签浏览全部站点' },
             { href: '/collections', label: '精选专题合集' },
+            { href: '/scenes', label: '场景工作流找工具' },
+            { href: '/similar', label: '找平替工具' },
           ]}
         />
 

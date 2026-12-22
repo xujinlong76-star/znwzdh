@@ -903,9 +903,9 @@ function snapshotSiteChanged(existing: SiteRow, row: ReturnType<typeof snapshotS
 export const DEFAULT_SITE_CONFIG = {
   basic: {
     // 留「导航」作类目描述词：seo-audit 的 <title> ≥4 字符底线与 e2e 标题断言都依赖它
-    title: "山羊胡导航",
+    title: "58q8导航",
     description: "AI 原生的网址导航 —— 支持中文语义检索、拼音与关键词混合召回",
-    keywords: "网址导航,导航站,AI 导航,语义检索,书签",
+    keywords: "58q8导航,网址导航,网址大全,AI工具导航,AI工具大全,免费AI工具,在线工具大全,实用网站推荐,热门网站排行榜,短剧网站大全,效率办公工具,学习考试网站,网站平替推荐,相似网站推荐",
   },
   appearance: {
     // Phase 2 批 E：/assets/images/alogo.webp 与 favicon.webp 从未进过仓库

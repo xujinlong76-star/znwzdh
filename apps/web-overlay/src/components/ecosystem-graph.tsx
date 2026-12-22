@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { safeWindowOpen } from '@/lib/safe-url'
 import { getIdentity } from '@/lib/identity'
 import { reportClick } from '@/lib/navhub-api/search'
+import { isCountableSiteItem } from '@/lib/site-counts'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { Button } from '@/registry/new-york/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -25,12 +26,14 @@ import {
 } from '@/lib/graph-category'
 import {
   capsuleTextWidth,
+  GRAPH_CATEGORY_COLORS as CATEGORY_COLORS,
   computeGraphFit,
   computeNodeDegrees,
   edgeCapsuleText,
   graphContentBox,
   nodeRadiusForDegree,
   truncateGraphLabel,
+  isOpenSourceTags,
   resolveIsOpenSource,
   shouldShowEdgeCapsule,
 } from '@/lib/graph-polish'
@@ -70,7 +73,7 @@ const DEFAULT_NODES: GraphNode[] = [
   { id: 'copilot', title: 'GitHub Copilot', url: 'https://github.com/features/copilot', category: 'ai', description: '微软官方 AI 编程助手' },
   { id: 'continue', title: 'Continue.dev', url: 'https://continue.dev', category: 'ai', description: '开源本地大模型代码助手', openSource: true },
   { id: 'claude', title: 'Claude', url: 'https://claude.ai', category: 'ai', description: 'Anthropic 旗舰推理与长文本模型' },
-  { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com', category: 'ai', description: '高性价比国产推理大模型', openSource: true },
+  { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com', category: 'ai', description: '高性价比国产推理大模型' },
   { id: 'ollama', title: 'Ollama', url: 'https://ollama.com', category: 'ai', description: '本地轻量离线大模型运行框架', openSource: true },
   { id: 'vllm', title: 'vLLM', url: 'https://github.com/vllm-project/vllm', category: 'ai', description: '高吞吐量大模型推理引擎', openSource: true },
 
@@ -124,14 +127,6 @@ const DEFAULT_EDGES: GraphEdge[] = [
   { source: 'deepseek', target: 'ollama', type: 'ecosystem', label: '本地运行' },
   { source: 'cursor', target: 'github', type: 'ecosystem', label: '代码协作' },
 ]
-
-const CATEGORY_COLORS = {
-  dev: { fill: '#3b82f6', text: '#bfdbfe', bg: 'rgba(59, 130, 246, 0.15)', name: '研发全栈' },
-  design: { fill: '#ec4899', text: '#fbcfe8', bg: 'rgba(236, 72, 153, 0.15)', name: 'UI & 设计' },
-  // 2026-11-22：AI 分类改用紫色，翠绿让位给「开源」形状通道（外环 + OS 徽标）
-  ai: { fill: '#8b5cf6', text: '#ddd6fe', bg: 'rgba(139, 92, 246, 0.15)', name: 'AI 实验室' },
-  efficiency: { fill: '#f59e0b', text: '#fde68a', bg: 'rgba(245, 158, 11, 0.15)', name: '效率创作' },
-}
 
 /** 从 /api/home/navigation 展平后的站点：抽样母体 + 全站检索池，取到后常驻 */
 interface FlatSite {
@@ -343,7 +338,9 @@ export function EcosystemGraph() {
           // 把一类目的原始站点展平成图谱节点（跳过禁用、无链接或无标题项）
           const pushItems = (items: any[] | undefined, catId: string) => {
             for (const it of items || []) {
-              if (!it || it.enabled === false || !it.href || !it.title) continue
+              // 计数单一源：图谱母体只含 active 在架站，与 /sites 总数同口径
+              // （旧口径含 broken+pending，图谱报 6832 vs /sites 6779）。
+              if (!it || !isCountableSiteItem(it) || !it.href || !it.title) continue
               flat.push({
                 id: String(it.id),
                 title: String(it.title),
@@ -469,7 +466,7 @@ export function EcosystemGraph() {
         url: s.href,
         category: inferGraphBucket(s),
         description: String(s.description || s.href),
-        openSource: (s.tags || []).some((t) => String(t).toLowerCase() === '开源'),
+        openSource: isOpenSourceTags(s.tags),
       })
     }
 
@@ -885,8 +882,8 @@ export function EcosystemGraph() {
           行内超宽时组内横向滚动、不换行，画布始终占满剩余视口高度 */}
       <div className="border-b border-border/60 glass-surface subtle-mesh z-20 shadow-xs">
         {/* 第 1 行：返回 + 标题/徽章 + 场景胶囊（分类域里也展示，点场景即切回全局场景） */}
-        <div className="flex items-center gap-3 px-3 sm:px-6 pt-2 pb-1.5">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 sm:px-6 pt-2 pb-1.5 max-w-full">
+          <div className="flex items-center gap-3 min-w-0 max-w-full flex-1 basis-64">
             <Button asChild variant="ghost" size="sm" className="gap-1.5 text-xs h-8 border border-border/50 hover:bg-background/80 shrink-0">
               <Link href="/">
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -948,7 +945,7 @@ export function EcosystemGraph() {
           {/* 场景胶囊：全部 / 研发全栈 / UI & 设计 / AI 实验室 / 效率创作。
               分类域里也展示（旧实现只在全局展示，?category= 进来就看不到，等于功能缺失）；
               点场景即重新抽样该场景子集，分类域里点场景先切回全局。 */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x p-1 rounded-xl bg-muted/40 border border-border/50 min-w-0 flex-1" role="group" aria-label="场景切换">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x p-1 rounded-xl bg-muted/40 border border-border/50 min-w-0 max-w-full flex-1 basis-56" role="group" aria-label="场景切换">
             {(['all', 'dev', 'design', 'ai', 'efficiency'] as const).map((cat) => (
               <Button
                 key={cat}
@@ -965,8 +962,8 @@ export function EcosystemGraph() {
         </div>
 
         {/* 第 2 行：图例过滤器 + 本次生态簇 + 换一批 + 搜索 + 缩放 */}
-        <div className="flex flex-wrap items-center gap-2 px-3 sm:px-6 pb-2 pt-0.5">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2 px-3 sm:px-6 pb-2 pt-0.5 max-w-full">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar min-w-0 max-w-full flex-1 basis-60">
             {/* 图例升级为可点击过滤器：再点一次取消 */}
             <div className="flex items-center gap-1 shrink-0" role="group" aria-label="图例过滤">
               {([
@@ -1025,7 +1022,7 @@ export function EcosystemGraph() {
           </Button>
 
           {/* 全站检索：搜全部收录站点，选中后进入平替雷达 */}
-          <div className="relative order-last w-full min-w-0 sm:order-none sm:w-40 md:w-48 sm:shrink-0">
+          <div className="relative order-last w-full min-w-0 max-w-full sm:order-none sm:w-40 md:w-48 sm:shrink">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-muted-foreground" />
             <Input aria-label="搜索图谱节点"
               placeholder="搜索图谱节点..."

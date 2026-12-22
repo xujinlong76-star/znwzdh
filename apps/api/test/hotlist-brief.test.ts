@@ -47,6 +47,7 @@ const FIXTURE_BY_HOST: Array<[string, string]> = [
   ["toutiao.com", "toutiao.json"],
   ["douyin.com", "douyin.json"],
   ["api.bilibili.com", "bilibili.json"],
+  ["hn.algolia.com", "hackernews.json"],
 ];
 
 function fakeFetch(failHost?: string): HotlistFetch {
@@ -182,7 +183,7 @@ beforeAll(async () => {
   // 前置刷新进 beforeAll（见文件头约束 0）：第一个 it 不再是全文件的
   // 隐式前置——单跑、乱序时后面的 it 仍有完整的 fixture 缓存可用。
   const seeded = await refreshHotlist(ctx, { fetchImpl: fakeFetch() });
-  expect(seeded.okCount).toBe(5);
+  expect(seeded.okCount).toBe(6);
 });
 
 afterAll(async () => {
@@ -194,7 +195,7 @@ afterAll(async () => {
 describe("热榜刷新与缓存降级", () => {
   it("五源真实榜单入库，/api/hotlist 全量下发并带未覆盖登记", async () => {
     const summary = await refreshHotlist(ctx, { fetchImpl: fakeFetch() });
-    expect(summary.okCount).toBe(5);
+    expect(summary.okCount).toBe(6);
 
     const res = await app.inject({ method: "GET", url: "/api/hotlist" });
     expect(res.statusCode).toBe(200);
@@ -208,6 +209,9 @@ describe("热榜刷新与缓存降级", () => {
       expect(source.items.length, `${id} 应有条目`).toBeGreaterThanOrEqual(5);
       expect(source.fetchedAt).toBeGreaterThan(0);
     }
+    const hn = byId.get("hackernews") as { status: string; items: unknown[] };
+    expect(hn.status, "hackernews 应为 ok").toBe("ok");
+    expect(hn.items.length, "hackernews 应有条目").toBeGreaterThanOrEqual(5);
     const uncovered = body.uncovered as Array<{ id: string; reason: string }>;
     expect(uncovered.map((u) => u.id)).toEqual(["kuaishou"]);
     expect(uncovered[0]?.reason).toContain("无官方公开");
@@ -219,7 +223,7 @@ describe("热榜刷新与缓存降级", () => {
 
     const summary = await refreshHotlist(ctx, { fetchImpl: fakeFetch("weibo.com") });
     expect(summary.entries.find((e) => e.source === "weibo")?.ok).toBe(false);
-    expect(summary.okCount).toBe(4);
+    expect(summary.okCount).toBe(5);
 
     const after = await ctx.repo.listHotlistEntries("weibo");
     expect(after.map((i) => i.title)).toEqual(before.map((i) => i.title));
@@ -327,6 +331,31 @@ describe("每日简报组版", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().date).toBe(pastKey);
     expect(res.json().isToday).toBe(false);
+  });
+
+  it("往期 payload 损坏（坏 JSON/null/缺字段）降级空摘要，不裸抛 500", async () => {
+    const cases: Array<[string, string]> = [
+      ["2019-01-01", "{broken"],
+      ["2019-01-02", "null"],
+      ["2019-01-03", "{}"],
+    ];
+    for (const [date, payload] of cases) {
+      await ctx.repo.upsertDailyBrief({
+        date,
+        generatedAt: Date.now(),
+        opening: `损坏行开场白 ${date}`,
+        openingMode: "template",
+        payload,
+      });
+      const res = await app.inject({ method: "GET", url: `/api/brief/today?date=${date}` });
+      expect(res.statusCode, date).toBe(200);
+      const body = res.json();
+      expect(body.date).toBe(date);
+      expect(body.opening).toBe(`损坏行开场白 ${date}`);
+      expect(body.hotPicks).toEqual([]);
+      expect(body.newSites).toEqual([]);
+      expect(body.newSitesScope).toBe("recent");
+    }
   });
 });
 
@@ -471,5 +500,66 @@ describe("briefGreeting 问候语时段（Asia/Shanghai）", () => {
     expect(briefGreeting(new Date("2026-12-12T01:00:00Z"))).toBe("早上好");
     expect(briefGreeting(new Date("2026-12-12T06:31:00Z"))).toBe("下午好");
     expect(briefGreeting(new Date("2026-12-12T11:00:00Z"))).toBe("晚上好");
+  });
+});
+
+describe("当日简报滞后自愈（2026-12-22）", () => {
+  it("当日版生成超过 6 小时后首次被读到时重组，不冻结一整天", async () => {
+    const today = briefDateKey(Date.now());
+    const cutoff = briefRegenerateCutoffMs(today);
+    await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [today]);
+    await ctx.repo.upsertDailyBrief({
+      date: today,
+      generatedAt: cutoff + 3_600_000,
+      opening: "哨兵滞后版开场白",
+      openingMode: "template",
+      payload: JSON.stringify({ date: today, hotPicks: [], newSitesScope: "recent", newSites: [] }),
+    });
+    const brief = await getOrGenerateTodayBrief(ctx, {
+      // now 必须 ≥ 真实时间：种子 fetchedAt 是真实 Date.now()，钉死在
+      // cutoff+7h01 时下午真实种子成「未来时间戳」被新鲜度门全过滤，
+      // 上午绿下午必红（时钟炸弹）。与凌晨自愈例同写法取 max。
+      now: new Date(Math.max(cutoff + 3_600_000 + 6 * 3_600_000 + 60_000, Date.now())),
+      openingCaller: async () => null,
+    });
+    expect(brief.opening).not.toBe("哨兵滞后版开场白");
+    expect(brief.generatedAt).toBeGreaterThan(cutoff + 3_600_000);
+    expect(brief.payload.hotPicks.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it("超 6 小时但新素材为空时保留旧丰版，不用空精选覆盖", async () => {
+    // 把 now 推到种子 fetchedAt 48 小时新鲜度门之外：新组版 hotPicks 必空。
+    // 旧版有精选时不得被空版覆盖（中枢热榜全过期/素材恰空的自愈副作用）。
+    const nowMs = Date.now() + 49 * 3_600_000;
+    const date = briefDateKey(nowMs);
+    const richPick = {
+      source: "weibo",
+      sourceName: "微博热搜",
+      rank: 1,
+      title: "哨兵丰版条目",
+      url: "https://s.weibo.com/weibo?q=x",
+      hotValue: 1000,
+      hotLabel: null,
+      fetchedAt: nowMs - 7 * 3_600_000,
+    };
+    await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [date]);
+    try {
+      await ctx.repo.upsertDailyBrief({
+        date,
+        generatedAt: nowMs - 7 * 3_600_000,
+        opening: "哨兵丰版开场白",
+        openingMode: "template",
+        payload: JSON.stringify({ date, hotPicks: [richPick], newSitesScope: "recent", newSites: [] }),
+      });
+      const brief = await getOrGenerateTodayBrief(ctx, {
+        now: new Date(nowMs),
+        openingCaller: async () => null,
+      });
+      expect(brief.opening).toBe("哨兵丰版开场白");
+      expect(brief.generatedAt).toBe(nowMs - 7 * 3_600_000);
+      expect(brief.payload.hotPicks).toHaveLength(1);
+    } finally {
+      await ctx.repo.run("DELETE FROM daily_briefs WHERE date = ?", [date]);
+    }
   });
 });

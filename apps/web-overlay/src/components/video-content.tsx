@@ -42,12 +42,7 @@ import { countCategoryVisibleVideos, countSubCategoryVisibleVideos, countVisible
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
 import { useActionAbortSignal } from '@/lib/use-abort-signal'
-
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
+import { setOwnRecordValue } from '@/lib/set-own-record-value'
 
 interface VideoContentProps {
     navigationData: NavigationData
@@ -74,8 +69,6 @@ const SORT_OPTIONS: Array<{ id: 'default' | 'views' | 'latest' | 'duration_desc'
  * @param siteData 站点数据
  * @returns 视频内容页
  */
-
-
 export function VideoContent({ navigationData: initialData, siteData }: VideoContentProps) {
     const router = useRouter()
     const [navigationData, setNavigationData] = useState<NavigationData>(initialData)
@@ -844,9 +837,11 @@ const INITIAL_VISIBLE_CATEGORIES = 2
             </div>
 
             <main id="main-content" className="min-w-0 flex-1">
-                <div className="sticky top-0 bg-background/80 backdrop-blur-md z-30 px-3 sm:px-6 h-14 border-b border-border/50 flex items-center">
-                    <div className="flex items-center gap-3 w-full">
-                        <div className="flex-1 max-w-xl">
+                {/* z-40 高于内容卡片层（卡内徽标 z-20/展板 z-10），搜索下拉不被遮挡；
+                    移动端抽屉 z-50 仍在其上。搜索容器 min-w-0 防右侧按钮挤压输入框。 */}
+                <div className="sticky top-0 bg-background/80 backdrop-blur-md z-40 px-3 sm:px-6 h-14 border-b border-border/50 flex items-center">
+                    <div className="flex items-center gap-3 w-full min-w-0">
+                        <div className="min-w-0 flex-1 max-w-xl">
                             <SearchBar
                                 navigationData={navigationData}
                                 onSearch={handleSearch}

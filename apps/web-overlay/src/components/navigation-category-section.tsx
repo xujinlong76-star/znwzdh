@@ -50,7 +50,6 @@ import {
   expandInlineSiteIds,
   resolveBlockItemNodes,
   type BlockItemNode,
-  type FolderItemNode,
   type LayoutBlock,
   type SiteCardSpan,
   type WorkspaceBreakpointKey,
@@ -61,6 +60,7 @@ import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCountableItems } from '@/lib/site-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
 import { CARD_GRID } from '@/lib/responsive-grid'
@@ -161,7 +161,6 @@ export interface NavigationCategorySectionProps {
  */
 const MANY_SUBCATEGORIES_THRESHOLD = 8
 
-
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
@@ -174,7 +173,6 @@ function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enab
   const first = subs.find((sub) => (sub.items?.length ?? 0) > 0 && sub.enabled !== false)
   return first ? first.id : null
 }
-
 
 /**
  * 分类内排序方式切换（P0-B，2026-11-26）：三种模式全是已有排序，不编造：
@@ -209,7 +207,6 @@ export function sortCategoryItemsByMode<T extends { id: string }>(
   if (mode === 'frequent') return sortItemsByVisitFrequency(items, visitStats, pinnedItemIds)
   return sortCategoryItemsWithPinned(items, pinnedItemIds)
 }
-
 
 export const NavigationCategorySection = memo(function NavigationCategorySection({
   category,
@@ -1822,7 +1819,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 )}
                                 {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
-                                  const subItemCount = sub.items?.length || 0
+                                  const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
                                   return (
                                     <button
                                       key={sub.id}
@@ -1941,7 +1938,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                           {subCategory.title}
                                         </h3>
                                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
-                                          {subCategory.items?.length || 0}
+                                          {subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0)}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">

@@ -9,8 +9,8 @@ export const aiDeepSearchPack: SeedPluginDef = {
     "name": "AI 深度研究、前沿模型与实测榜单搜索引擎包",
     "description": "36 个前沿 AI 模型、深度研究引擎、模型目录与实测榜单一次装齐：在主搜索框用 !ppx、!felo、!gsp、!sci、!kimi、!deepseek、!qwen 等前缀直接向对话模型、学术引用网络、前沿预印本、模型/数据集目录、云端推理平台与实测榜单发起定向检索。",
     "icon": "🔬",
-    "author": "山羊胡官方",
-    "homepage": "https://www.shanyanghu.com/",
+    "author": "58q8官方",
+    "homepage": "https://www.58q8.com/",
     "license": "MIT",
     "version": "1.1.0",
     "tags": [

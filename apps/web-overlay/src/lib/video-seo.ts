@@ -176,7 +176,10 @@ export function buildCleanSeoMeta(
   }
 
   const seoKeywords = extractVideoSeoKeywords(item, categoryTitle)
-  const indexable = item.enabled !== false && config?.healthStatus !== 'broken'
+  // 显式 indexable=false 是运营/治理的收录决定，enrich 只补元数据、不覆写它；
+  // 否则详情页 noindex 口径与 sitemap/RSS/audit 互相矛盾（seo-index 路由按 !==false 过滤）。
+  const indexable =
+    item.enabled !== false && config?.healthStatus !== 'broken' && config?.indexable !== false
 
   return {
     seoSlug,
@@ -317,7 +320,7 @@ export function generateVideoObjectSchema(
     'contentUrl': item.href,
     'url': canonicalVideoUrl,
     'inLanguage': 'zh-CN',
-    'isFamilyFriendly': true,
+    // isFamilyFriendly 无来源字段支撑，不硬编码 true 冒充审核结论
     'keywords': keywords.join(', '),
     // 作者缺失时省略，不编造「技术导师」
     ...(config?.author
@@ -414,7 +417,9 @@ export function generateVideoItemListSchema(
 ): Record<string, unknown> {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
   const validItems = items
-    .filter(it => it.enabled !== false && it.videoConfig && it.videoConfig.healthStatus !== 'broken')
+    // 与详情页 robots 同口径（v/[id]/page.tsx）：运营显式 indexable=false
+    // 的条目不得进索引页 ItemList；空 id/title 剔除，防拼出 /videos/v/ 空链。
+    .filter(it => it.id?.trim() && it.title?.trim() && it.enabled !== false && it.videoConfig && it.videoConfig.indexable !== false && it.videoConfig.healthStatus !== 'broken')
     .slice(0, 50)
 
   return {
@@ -446,7 +451,13 @@ export function generateVideoSitemapXml(
 
   for (const item of items) {
     if (!item.videoConfig) continue
-    if (item.enabled === false || item.videoConfig.healthStatus === 'broken') continue
+    // 与详情页 robots 口径一致：noindex 的视频不进 sitemap
+    if (
+      item.enabled === false ||
+      item.videoConfig.healthStatus === 'broken' ||
+      item.videoConfig.indexable === false
+    )
+      continue
 
     const config = item.videoConfig
     const loc = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
@@ -487,16 +498,14 @@ export function generateVideoSitemapXml(
     if (pubDate !== null) {
       xml += `      <video:publication_date>${pubDate}</video:publication_date>\n`
     }
-    xml += `      <video:family_friendly>yes</video:family_friendly>\n`
+    // family_friendly 无来源字段支撑，不硬编码 yes
     xml += `      <video:live>no</video:live>\n`
     xml += `      <video:platform relationship="allow">web mobile tv</video:platform>\n`
     if (config.stats?.views && config.stats.views > 0) {
       xml += `      <video:view_count>${Math.floor(config.stats.views)}</video:view_count>\n`
     }
-    if (typeof config.qualityScore === 'number' && config.qualityScore > 0) {
-      const rating = Math.min(5.0, Math.max(1.0, Number((config.qualityScore / 20).toFixed(1))))
-      xml += `      <video:rating>${rating.toFixed(1)}</video:rating>\n`
-    }
+    // video:rating 是用户评分语义；qualityScore 是内部启发式分（仓内注释自认
+    // 不可信），除以 20 冒充 1-5 星评分会误导搜索引擎，不输出。
     for (const tag of tags) {
       if (tag && tag.trim()) {
         xml += `      <video:tag>${escapeXml(tag.trim())}</video:tag>\n`
@@ -532,7 +541,12 @@ export function generateVideoRssFeed(
 
   for (const item of items) {
     if (!item.videoConfig) continue
-    if (item.enabled === false || item.videoConfig.healthStatus === 'broken') continue
+    if (
+      item.enabled === false ||
+      item.videoConfig.healthStatus === 'broken' ||
+      item.videoConfig.indexable === false
+    )
+      continue
 
     const config = item.videoConfig
     const parsedPubDate = config.publishedAt ? new Date(config.publishedAt) : null
@@ -587,7 +601,7 @@ export function auditVideoSeoReadiness(items: NavigationSubItem[]): VideoSeoAudi
     const platform = cfg.type || 'custom'
     setOwnRecordValue(platformBreakdown, platform, ((Object.hasOwn(platformBreakdown, platform) ? platformBreakdown[platform] : undefined) || 0) + 1)
 
-    if (item.enabled === false || cfg.healthStatus === 'broken') {
+    if (item.enabled === false || cfg.healthStatus === 'broken' || cfg.indexable === false) {
       excludedBrokenOrDisabled++
       continue
     }
@@ -733,7 +747,11 @@ export async function submitUrlsToIndexNow(
         body: JSON.stringify({
           host,
           key,
-          keyLocation: options.keyLocation || `https://${host}/${key}.txt`,
+          // 默认指向运行时路由 /indexnow-key.txt（读 env、改 key 重启即生效），
+          // 与 scripts/indexnow-submit.mjs、scripts/indexnow.mjs 口径统一；
+          // 旧默认 /{key}.txt 依赖 next.config 构建期 rewrite，key 未作
+          // build-arg 注入或轮换后引擎校验必失败。
+          keyLocation: options.keyLocation || `https://${host}/indexnow-key.txt`,
           urlList: batch,
         }),
         signal: AbortSignal.timeout(8000),

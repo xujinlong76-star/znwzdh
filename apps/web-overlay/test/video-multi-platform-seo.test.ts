@@ -72,6 +72,27 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       })
     })
 
+    it('仿冒域名不得被认成官方平台（CodeQL missing-regexp-anchor #326 同族）', () => {
+      for (const url of [
+        'https://badvimeo.com/76979871',
+        'https://vimeo.com.evil.com/76979871',
+        'https://evil.com/vimeo.com/76979871',
+        'https://nott ted.com/talks/abc'.replace(' ', ''),
+        'https://ted.com.evil.com/talks/abc',
+        'https://notyoutube.com/watch?v=dQw4w9WgXcQ',
+        'https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ',
+        'https://notdailymotion.com/video/x8abcde',
+      ]) {
+        expect(detectVideoPlatform(url)?.platform).toBe('custom')
+      }
+      // 裸域名与 www 子域仍可识别
+      expect(detectVideoPlatform('vimeo.com/76979871')?.platform).toBe('vimeo')
+      expect(detectVideoPlatform('https://www.vimeo.com/76979871')?.platform).toBe('vimeo')
+      // YouTube 官方子域与协议相对链接不得被锚定误伤（每小时维护 23:28 复核）
+      expect(detectVideoPlatform('https://music.youtube.com/watch?v=dQw4w9WgXcQ')?.platform).toBe('youtube')
+      expect(detectVideoPlatform('//www.youtube.com/watch?v=dQw4w9WgXcQ')?.platform).toBe('youtube')
+    })
+
     it('注册表包含完整的 7 个平台能力声明', () => {
       // 2026-11-13 B 组 #27：抖音 / 快手 / 西瓜 / 小红书 / 腾讯 / 优酷 6 个平台下线，13 → 7
       expect(Object.keys(VIDEO_PLATFORM_REGISTRY)).toHaveLength(7)
@@ -353,6 +374,37 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
       expect(result.submitted).toBe(200)
       expect(result.ok).toBe(false)
       expect(result.error).toContain('第 1 批')
+    })
+
+    it('默认 keyLocation 指向运行时路由 /indexnow-key.txt，不用构建期 /{key}.txt', async () => {
+      const bodies: Array<{ host: string; key: string; keyLocation: string }> = []
+      const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return new Response(null, { status: 202 })
+      })
+      const result = await submitUrlsToIndexNow(['https://nav.example.com/videos/v/v0'], {
+        key: 'test-key-12345678',
+        siteOrigin: 'https://nav.example.com',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+      expect(result.ok).toBe(true)
+      expect(bodies).toHaveLength(1)
+      expect(bodies[0].keyLocation).toBe('https://nav.example.com/indexnow-key.txt')
+    })
+
+    it('显式 keyLocation 优先于默认运行时路由', async () => {
+      const bodies: Array<{ keyLocation: string }> = []
+      const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)))
+        return new Response(null, { status: 202 })
+      })
+      await submitUrlsToIndexNow(['https://nav.example.com/videos/v/v0'], {
+        key: 'test-key-12345678',
+        siteOrigin: 'https://nav.example.com',
+        keyLocation: 'https://nav.example.com/custom-key.txt',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+      })
+      expect(bodies[0].keyLocation).toBe('https://nav.example.com/custom-key.txt')
     })
   })
 })

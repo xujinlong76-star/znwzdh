@@ -94,17 +94,33 @@ async function main(argv) {
 
   const { problems, summary } = reviewGates({ registry, hookSource, workflowSource, prepushIds });
 
-  // 登记的测试文件必须真实存在：写一条指向不存在文件的 test，比不写更糟——
-  // 清单会显示「它有测试」，而实际上没有任何东西在验证这枚门禁。
+  // 登记的测试文件必须真实存在、且含真实断言：写一条指向空文件的 test，
+  // 比不写更糟——清单会显示「它有测试」，而实际上没有任何东西在验证这枚门禁。
+  // 2026-12-17：只查 existsSync 会放过空文件/只有注释/只有 describe 无 it 的伪测试，
+  // 这些形状都让 registry 报「登记的测试文件全部存在」而覆盖为零。
   const missingTests = [];
+  const emptyTests = [];
+  const ASSERT_RE = /\b(?:it|test)\s*\(/;
   for (const gate of registry.gates) {
     for (const test of testFilesOf(gate)) {
-      if (!existsSync(resolve(REPO_ROOT, test))) {
+      const abs = resolve(REPO_ROOT, test);
+      if (!existsSync(abs)) {
         missingTests.push(`门禁「${gate.name}」登记的测试文件不存在：${test}`);
+        continue;
+      }
+      let text = "";
+      try {
+        text = readFileSync(abs, "utf8");
+      } catch {
+        // 存在但读不了：按空文件处理，同样不能算「有测试」
+      }
+      if (!ASSERT_RE.test(text)) {
+        emptyTests.push(`门禁「${gate.name}」登记的测试文件没有断言（it/test）：${test}`);
       }
     }
   }
   problems.push(...missingTests);
+  problems.push(...emptyTests);
 
   if (problems.length > 0) {
     console.error(`${P}❌ 门禁清单与接线不一致：`);
@@ -116,7 +132,7 @@ async function main(argv) {
   console.log(
     `${P}✅ 门禁清单一致：pre-commit ${summary.staged} 枚、pre-push 外层 ${summary.prepushOuter} 枚 + 内层 ${summary.prepushInner} 枚、` +
       `CI ${summary.ci} 个作业（阻塞 ${summary.ciBlocking} / 手动豁免 ${summary.ciManual}）；` +
-      `登记的测试文件全部存在` +
+      `登记的测试文件全部存在且有断言` +
       (summary.noTest > 0 ? `（${summary.noTest} 枚无专属测试，已声明理由）` : "") +
       "。",
   );

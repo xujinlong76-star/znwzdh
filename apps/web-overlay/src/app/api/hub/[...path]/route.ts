@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { hubBaseUrl } from '@/lib/hub-base-url'
 import { revalidateTag } from 'next/cache'
 import { verifyAdminSession } from '@/lib/auth'
 import { readServerSession } from '@/lib/auth-server-session'
@@ -53,11 +54,7 @@ import { decideHubRequest } from '@/lib/hub-route-policy'
  * HTTP 语义（超时 / 缓存头 / 空体状态码）的判定在 @/lib/hub-proxy，那里有单测。
  */
 
-const HUB_BASE = (
-  process.env.NAVHUB_STORAGE_BASE_URL ??
-  (process.env.NAVHUB_API_URL ?? process.env.NEXT_PUBLIC_API_URL) ??
-  'http://localhost:8787'
-).replace(/\/$/, '')
+const HUB_BASE = hubBaseUrl()
 
 /** body 上限 ~1MB，防止代理被大体拖死 */
 const MAX_BODY_BYTES = 1024 * 1024
@@ -527,8 +524,8 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
           error: timedOut
             ? // 说清楚是「代理等到 120 秒主动掐断」而不是「中枢无响应」：
               // 前者告诉用户这次确实算了很久、可以重试，后者会把慢说成坏。
-              `山羊胡中枢响应超时（代理等待 ${Math.round(timeoutMs / 1000)} 秒后中断，不是中枢坏了）`
-            : '山羊胡中枢不可用',
+              `58q8中枢响应超时（代理等待 ${Math.round(timeoutMs / 1000)} 秒后中断，不是中枢坏了）`
+            : '58q8中枢不可用',
           code: timedOut ? 'hub_upstream_timeout' : 'hub_upstream_unavailable',
           retryable: true,
           timeoutMs,

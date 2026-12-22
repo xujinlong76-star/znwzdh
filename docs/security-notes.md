@@ -49,7 +49,7 @@
 
 - [ ] `NAVHUB_ADMIN_IDS` 生产必配（白名单 fail-closed 的最后一道保险）
 - [ ] `NAVHUB_SESSION_SECRET` / `AUTH_SECRET` 生产必配（>=32 随机；容器部署由 entrypoint 自举）
-- [ ] `NAVHUB_CORS_ORIGINS` 生产收紧为前端域名（默认 `*`）
+- [ ] `NAVHUB_CORS_ORIGINS` 生产收紧为前端域名（默认仅本地前端两源；显式 `*` 生产拒绝启动）
 - [ ] `NAVHUB_AUTH_REQUIRED=true` + 引导 token 流程创建正式凭据
 - [ ] `NAVHUB_MCP_TOKEN` / `NAVHUB_STORAGE_TOKEN` 生产必改（http 适配器写接口）
 - [ ] 定期 `pnpm audit --audit-level high`（CI audit job 转硬门禁的进度见 ci.yml）

@@ -70,6 +70,8 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { sidebarShortTitle } from '@/lib/sidebar-titles'
 import { partitionSidebarCategories } from '@/lib/homepage-slim'
+import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCountableItems } from '@/lib/site-counts'
 import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
 
 
@@ -92,9 +94,9 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
 /**
  * 侧栏品牌短名（2026-11-21）。
  *
- * 210px 侧栏里放不下「山羊胡网址导航大全」这类长全称（实测 truncate 成
- * 「山羊胡网址导航...」）。这里把可识别的长尾后缀（网址导航大全 / 导航大全 /
- * 网址导航 / 大全）去掉，得到「山羊胡导航」这样的干练主标；全称仍通过
+ * 210px 侧栏里放不下「58q8网址导航大全」这类长全称（实测 truncate 成
+ * 「58q8网址导航...」）。这里把可识别的长尾后缀（网址导航大全 / 导航大全 /
+ * 网址导航 / 大全）去掉，得到「58q8导航」这样的干练主标；全称仍通过
  * Link 的 title / aria-label 完整保留，悬停与读屏都能拿到。
  *
  * 只在「确实过长」时才裁剪（> 6 个字符），短品牌名原样返回，避免把
@@ -105,7 +107,7 @@ function shortBrandName(full: string): string {
   if (name.length <= 6) return name
   // 只削「网址」「大全」这类冗余修饰，**保留「导航」**——
   // 上一版正则 /(网址)?导航(大全)?$/ 会把「导航」一起吃掉，
-  // 结果「山羊胡网址导航大全」变成光秃秃的「山羊胡」（实测宽度只剩 41px）。
+  // 结果「58q8网址导航大全」变成光秃秃的「58q8」（实测宽度只剩 41px）。
   const trimmed = name.replace(/网址/g, '').replace(/大全/g, '').trim()
   if (!trimmed) return name
   // 仍超过 6 字时按字面截断，保证在 210px 侧栏内不出现省略号
@@ -488,9 +490,8 @@ export const Sidebar = memo(function Sidebar({
     if (!bypassMaskTemporarily && (hiddenCategoryIds.includes(category.id) || isCategoryHidden(category.id))) {
       return false
     }
-    const directCount = category.items?.length || 0
-    const subCount = category.subCategories?.reduce((acc, sub) => acc + (sub.items?.length || 0), 0) || 0
-    if (category.title === '未分类' && directCount + subCount === 0) return false
+    // 计数单一源：侧栏计数走 active 口径（含索引占位 totalCount）。
+    if (category.title === '未分类' && countCategorySites(category) === 0) return false
     return true
   })
   const { primary: primaryCategories, explore: exploreCategories } =
@@ -579,11 +580,11 @@ export const Sidebar = memo(function Sidebar({
           collapsed ? "justify-center px-2" : "justify-between px-3.5 gap-2"
         )}
       >
-        {/* 2026-11-21 修品牌名截断（「山羊胡网址导航...」）：
+        {/* 2026-11-21 修品牌名截断（「58q8网址导航...」）：
             210px 侧栏里 图标 24px + gap 6px + 28px 边距 = 58px，剩约 150px。
-            「山羊胡网址导航大全」9 个汉字按 14px 需 ~126px，但字重 700 + 字间距
+            「58q8网址导航大全」9 个汉字按 14px 需 ~126px，但字重 700 + 字间距
             实际溢出，于是 truncate 成省略号。
-            解法（采用需求给的第二方案）：主标收成短名「山羊胡导航」，副标
+            解法（采用需求给的第二方案）：主标收成短名「58q8导航」，副标
             保留 AI-Native Hub；全称挂 title + aria-label，悬停即可看到。 */}
         <Link
           href="/"
@@ -671,9 +672,7 @@ export const Sidebar = memo(function Sidebar({
                   (!sub.items || sub.items.length > 0) &&
                   (bypassMaskTemporarily || !isSubcategoryHidden(sub.id))
               );
-              const directCount = category.items?.length || 0;
-              const subTotalCount = visibleSubCategories.reduce((acc, sub) => acc + (sub.items?.length || 0), 0);
-              const totalSiteCount = directCount + subTotalCount;
+              const totalSiteCount = countCategorySites(category);
               const isActive = (focusedCategoryId ?? activeCategoryId) === category.id;
               const isExpanded = Boolean(Object.hasOwn(expandedCategories, category.id) && expandedCategories[category.id]);
 
@@ -813,7 +812,7 @@ export const Sidebar = memo(function Sidebar({
                     className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden"
                   >
                     {visibleSubCategories.map((subCategory) => {
-                      const subCount = subCategory.items?.length || 0;
+                      const subCount = subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0);
                       const isSubActive = focusedCategoryId === category.id && focusedSubCategoryId === subCategory.id;
                       return (
                         <Button
@@ -877,6 +876,7 @@ export const Sidebar = memo(function Sidebar({
                     {exploreExpanded && exploreCategories.map(renderSidebarCategory)}
                     {exploreExpanded && !collapsed && (
                       <div className="ml-4 space-y-0.5 border-l border-border/60 py-1 pl-2.5">
+                        <Link href="/scenes" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">场景工作流</Link>
                         <Link href="/videos" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">视频墙</Link>
                         <Link href="/graph" className="flex h-7 items-center rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">生态图谱</Link>
                       </div>

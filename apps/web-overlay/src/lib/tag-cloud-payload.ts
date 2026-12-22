@@ -14,6 +14,8 @@
  * 瘦身，部署错位不回退到大载荷。
  */
 
+import { canonicalizeTagName, normalizeTagKey } from './seo/tag-taxonomy'
+
 export interface TagCloudRow {
   /** 渲染 key：slug 全站唯一，不再下发 36 位 UUID */
   id: string
@@ -53,15 +55,58 @@ function slimRow(entry: unknown): TagCloudRow | null {
 }
 
 /**
+ * 标签归一去重（2026-12-18 人工测试 P2）：同义词/大小写/连字符变体
+ * （AI视频/视频生成、react/React、ai-编程/AI编程）此前在标签云里
+ * 各占一行。按规范词典（seo/tag-taxonomy 单一事实源）归一合并：
+ * 展示规范名、计数相加（归类次数口径）；slug 必须保留 DB 真实 slug
+ * （合并组取计数最高行）：按规范名重算会给拉丁/中文相邻名插入连字符
+ * （E2E标签云标签→e2e-标签云标签），与 DB slug 不等、详情页精确
+ * 匹配查不到站点而 404（2026-12-21 E2E tags-sites 确定性同红实证）。
+ * 按计数降序、规范名升序。
+ */
+export function dedupeTagCloudRows(rows: readonly TagCloudRow[]): TagCloudRow[] {
+  const merged = new Map<string, TagCloudRow>()
+  const bestCount = new Map<string, number>()
+  for (const row of rows) {
+    const name = canonicalizeTagName(row.name) || row.name.trim()
+    const key = normalizeTagKey(name)
+    if (!key) continue
+    const existing = merged.get(key)
+    if (existing) {
+      existing.count += row.count
+      // slug 保留 DB 真实值：合并组取计数最高行的 slug，绝不按规范名重算。
+      if (row.count > (bestCount.get(key) ?? 0)) {
+        bestCount.set(key, row.count)
+        existing.slug = row.slug
+        existing.id = row.slug
+      }
+      // 词典未收的品牌大小写（react/React）：优先带大写的展示名，
+      // 避免先到的小写变体把规范名定死（只改展示名，不动 slug）。
+      if (/^[a-z0-9 ]+$/.test(existing.name) && /[A-Z]/.test(name)) {
+        existing.name = name
+      }
+    } else {
+      bestCount.set(key, row.count)
+      merged.set(key, { id: row.slug, name, slug: row.slug, count: row.count })
+    }
+  }
+  return [...merged.values()].sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'),
+  )
+}
+
+/**
  * 全量标签行 -> 首屏载荷。非数组（中枢故障/形状错位）返回 null，
  * 调用方走既有降级（客户端重试），不把坏形状塞进 SSR。
  */
 export function buildTagCloudPayload(value: unknown): TagCloudPayload | null {
   if (!Array.isArray(value)) return null
-  const rows = value.flatMap((entry) => {
-    const row = slimRow(entry)
-    return row ? [row] : []
-  })
+  const rows = dedupeTagCloudRows(
+    value.flatMap((entry) => {
+      const row = slimRow(entry)
+      return row ? [row] : []
+    }),
+  )
   const summary: TagCloudSummary = {
     total: rows.length,
     multiTags: rows.filter((t) => t.count >= TAG_CLOUD_LINK_MIN).length,

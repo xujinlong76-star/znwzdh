@@ -2,7 +2,7 @@
 import { useSiteViewModel } from '@/components/site-view-context'
 import { useCurrentYear } from '@/lib/use-current-year'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -53,6 +53,10 @@ function SignUpInner() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  // 静态外壳可以先于客户端事件处理器出现；在慢速移动端抢先输入会在水合时
+  // 被受控字段的空状态盖掉。等 React 已接管再开放输入与提交。
+  const [isReady, setIsReady] = useState(false)
+  useEffect(() => setIsReady(true), [])
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
@@ -108,10 +112,10 @@ function SignUpInner() {
         <div className="relative z-20 flex items-center text-lg font-medium">
           <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-80">
             <div className="relative w-8 h-8 overflow-hidden rounded-lg border border-white/20 shadow-md">
-              <img src="/icons/icon-192.png" alt="山羊胡 Logo" className="object-cover w-full h-full" />
+              <img src="/icons/icon-192.png" alt="58q8 Logo" className="object-cover w-full h-full" />
             </div>
             <div className="flex flex-col">
-              <span className="text-xl font-bold leading-none tracking-tight text-white">山羊胡</span>
+              <span className="text-xl font-bold leading-none tracking-tight text-white">58q8</span>
               <span className="text-[11px] text-zinc-400 mt-0.5 tracking-wider uppercase font-semibold">
                 Control Center
               </span>
@@ -123,13 +127,13 @@ function SignUpInner() {
             <UserPlus className="w-3.5 h-3.5" />
             <span>创建你的账号</span>
           </div>
-          <h2 className="text-3xl font-extrabold tracking-tight text-zinc-100">加入山羊胡</h2>
+          <h2 className="text-3xl font-extrabold tracking-tight text-zinc-100">加入58q8</h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
             注册后可云端同步收藏、个性化推荐与多端数据。验证邮箱后即可获得完整体验。
           </p>
         </div>
         <div className="relative z-20 mt-auto pt-6 border-t border-white/10 flex items-center justify-between text-xs text-zinc-400">
-          <span suppressHydrationWarning>&copy; {currentYear ?? ''} 山羊胡 Team</span>
+          <span suppressHydrationWarning>&copy; {currentYear ?? ''} 58q8 Team</span>
           <Link href="/" className="inline-flex min-h-11 items-center gap-1 px-2 hover:text-white transition-colors">
             <ArrowLeft className="w-3 h-3" />
             返回前台首页
@@ -170,7 +174,7 @@ function SignUpInner() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-3">
+              <form onSubmit={handleSubmit} aria-busy={!isReady || isLoading} className="space-y-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="username" className="text-xs font-medium flex items-center gap-1.5">
                     <User className="w-3.5 h-3.5 text-muted-foreground" />
@@ -183,8 +187,8 @@ function SignUpInner() {
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    disabled={isLoading}
-                    className="h-9 text-xs"
+                    disabled={!isReady || isLoading}
+                    className="h-11 text-base"
                     autoComplete="username"
                   />
                 </div>
@@ -201,8 +205,8 @@ function SignUpInner() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    disabled={isLoading}
-                    className="h-9 text-xs"
+                    disabled={!isReady || isLoading}
+                    className="h-11 text-base"
                     autoComplete="email"
                   />
                 </div>
@@ -220,14 +224,14 @@ function SignUpInner() {
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    disabled={isLoading}
-                    className="h-9 text-xs"
+                    disabled={!isReady || isLoading}
+                    className="h-11 text-base"
                     autoComplete="new-password"
                   />
                 </div>
 
-                <Button type="submit" className="w-full h-9 text-xs font-medium" disabled={isLoading}>
-                  {isLoading ? (
+                <Button type="submit" className="w-full h-11 text-sm font-medium" disabled={!isReady || isLoading}>
+                  {!isReady ? '正在准备表单…' : isLoading ? (
                     <>
                       <Icons.spinner className="mr-2 h-3.5 w-3.5 animate-spin" />
                       注册中...

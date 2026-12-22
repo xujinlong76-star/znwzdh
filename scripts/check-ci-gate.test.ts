@@ -15,7 +15,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -327,7 +327,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // file-index / docs-index）⇒ 41。
     // 2026-12-11 扩展删除：gate-extensions 步骤保留并改为 check-extensions
     // 断言已删扩展不回潮，登记表同步补登（±0）⇒ 41。
-    expect(res.out).toContain("撤防账已接线（10 个作业 / 45 道门禁");
+    expect(res.out).toContain("撤防账已接线（10 个作业 / 46 道门禁");
     expect(source().split("run: node scripts/ci-defused-gates.mjs").length - 1).toBe(10);
   });
 
@@ -391,7 +391,7 @@ describe("check-ci-gate 第 7 项：撤防账接线", () => {
     // 上一轮只有 test-web 的 web-budget 被点名过；这轮把同样口径套到新接的 4 个作业上，
     // 挑 check-isr-live 的 isr-hub（中枢启动）——它是 env 准备步骤，不是门禁：
     // 删掉 id 后 `toJSON(steps)` 里没这个键，撤防账就再也说不出「预览站没起来」这句话。
-    const weakened = editStep("nohup node apps/api/src/main.ts > /tmp/hub.log", (step) =>
+    const weakened = editStep('nohup node apps/api/src/main.ts > "$RUNNER_TEMP/hub.log"', (step) =>
       step.filter((l) => !/^ {8}id: isr-hub$/.test(l)),
     );
     expect(weakened).not.toContain("id: isr-hub");
@@ -448,14 +448,139 @@ describe("CI workflow cancellation safety", () => {
   });
 });
 
+/**
+ * Playwright --with-deps 回退守卫（2026-12-22，PR #1269 复核 ISSUE-1/2）。
+ *
+ * 自托管 runner 的 apt 源经代理 403 时，`playwright install --with-deps` 的 apt 阶段
+ * 判红、E2E/响应式整步没跑成；回退只装浏览器本体让测试照常真跑，依赖真缺失时
+ * 浏览器启动失败、测试步照样判红。这条回退若被顺手删掉，403 一回来整步又没跑；
+ * 若被改成 `|| true`，浏览器没装上也判绿——真假绿。两种退化都必须当场红，
+ * 且回退触发时必须发 ::warning:: 注解，不能静默藏在日志里。
+ *
+ * 扫描面是 .github/workflows/ 全部 *.yml/*.yaml：以后任何 workflow 新增
+ * --with-deps 安装点而没带同型回退，同样被拦，不靠人记得来登记。
+ */
+describe("Playwright --with-deps 回退守卫", () => {
+  const WORKFLOWS_DIR = join(REPO_ROOT, ".github/workflows");
 
-describe("CI workflow cancellation safety", () => {
-  it("keeps in-progress runs alive so the required always() aggregate can report failures", () => {
-    const source = readFileSync(REAL_CI, "utf8");
-    expect(source).toContain("cancel-in-progress: false");
-    const weakened = source.replace("cancel-in-progress: false", "cancel-in-progress: true");
-    const res = runGate(writeFixture("ci-cancel-in-progress.yml", weakened), GATE_TEST);
+  /** 找出 source 里所有违规的 --with-deps 安装行（注释行不算，续行先拼接） */
+  function violations(source: string): string[] {
+    const joined = source.replace(/\\\r?\n[ \t]*/g, " ");
+    const bad: string[] = [];
+    for (const raw of joined.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line.startsWith("#")) continue;
+      if (!line.includes("playwright install") || !line.includes("--with-deps")) continue;
+      const fallback = line.slice(line.indexOf("--with-deps"));
+      const ok =
+        /\|\|\s*\{\s*echo "::warning::[^"]*";\s*pnpm exec playwright install chromium;\s*\}/.test(
+          fallback,
+        ) && !/\|\|\s*true\b/.test(line);
+      if (!ok) bad.push(line);
+    }
+    return bad;
+  }
+
+  function installLines(source: string): number {
+    return source
+      .replace(/\\\r?\n[ \t]*/g, " ")
+      .split(/\r?\n/)
+      .filter(
+        (l) =>
+          !l.trim().startsWith("#") &&
+          l.includes("playwright install") &&
+          l.includes("--with-deps"),
+      ).length;
+  }
+
+  it("全仓 workflow 的 --with-deps 安装行都带 ::warning:: 回退且无 || true", () => {
+    const files = readdirSync(WORKFLOWS_DIR).filter((f) => /\.ya?ml$/.test(f));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const source = readFileSync(join(WORKFLOWS_DIR, file), "utf8");
+      expect(violations(source), `${file} 有 --with-deps 安装行缺回退/带 || true`).toEqual([]);
+    }
+  });
+
+  it("已知 4 处安装点都在（ci.yml×2、diy-layout-e2e.yml、responsive-nightly.yml）", () => {
+    const count = (file: string) =>
+      installLines(readFileSync(join(WORKFLOWS_DIR, file), "utf8"));
+    expect(count("ci.yml")).toBe(2);
+    expect(count("diy-layout-e2e.yml")).toBe(1);
+    expect(count("responsive-nightly.yml")).toBe(1);
+  });
+
+  it("变异证伪：删回退、改 || true、回退无 warning 都被抓，合规行不误报", () => {
+    const good =
+      'pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }';
+    expect(violations(good)).toEqual([]);
+    expect(violations("pnpm exec playwright install --with-deps chromium")).toHaveLength(1);
+    expect(
+      violations("pnpm exec playwright install --with-deps chromium || true"),
+    ).toHaveLength(1);
+    expect(
+      violations(
+        "pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium",
+      ),
+    ).toHaveLength(1);
+    // 注释里提到 --with-deps 不算安装点
+    expect(violations("# playwright install --with-deps 说明")).toEqual([]);
+  });
+});
+ * 第 8 项（2026-12-16）：verify-gates 登记的每道门禁必须自带 if: always()。
+ * 2026-12-16 CI 健康核查发现 file-line-ratchet / boundaries / generated-consistency
+ * 三步没有 always()：首步一红就整步 skipped、当轮没有结论（只有撤防账事后点名）。
+ * docs-metrics / file-index / docs-index 已由 b469debb5 补上，本组把「全部登记门禁
+ * 都独立出结论」钉成可执行判据，新增门禁登进表后自动受管。
+describe("check-ci-gate 第 8 项：verify-gates 门禁独立出结论", () => {
+  const VG_GATES = ["file-line-ratchet", "boundaries", "generated-consistency"];
+
+  function source(): string {
+    return readFileSync(REAL_CI, "utf8").replace(/\r\n/g, "\n");
+
+  /** 删掉指定步骤的 if: always() 行（只动那一步，不碰别的作业） */
+  function withoutAlways(src: string, id: string): string {
+    const at = src.indexOf(`id: ${id}\n`);
+    expect(at, `夹具里找不到步骤：${id}`).toBeGreaterThan(-1);
+    const ifAt = src.indexOf("        if: always()\n", at);
+    expect(ifAt, `步骤 ${id} 没有 always()`).toBeGreaterThan(at);
+    expect(ifAt - at).toBeLessThan(50); // 必须紧邻该步骤，不能误删别处的 always
+    return src.slice(0, ifAt) + src.slice(ifAt + "        if: always()\n".length);
+
+  it("仓库现状：三道门禁各有 if: always() ⇒ 绿", () => {
+    const src = source();
+    for (const id of VG_GATES) expect(src).toContain(`id: ${id}\n        if: always()\n`);
+    const res = runGate(REAL_CI, GATE_TEST);
+    expect(res.status, res.out).toBe(0);
+
+  it("删掉 generated-consistency 的 always ⇒ 红：单道门禁用例证明判据不是靠另一道顶着", () => {
+    const weakened = withoutAlways(source(), "generated-consistency");
+    const res = runGate(writeFixture("ci-vg-no-consistency-always.yml", weakened), GATE_TEST);
     expect(res.status).not.toBe(0);
-    expect(res.out).toContain("cancel-in-progress: false");
+    expect(res.out).toContain("verify-gates");
+    expect(res.out).toContain("generated-consistency");
+    expect(res.out).toContain("if: always()");
+
+  it("三道门禁的 always 全删 ⇒ 红，且三个都被点名：覆盖面不漏报", () => {
+    let weakened = source();
+    for (const id of VG_GATES) weakened = withoutAlways(weakened, id);
+    const res = runGate(writeFixture("ci-vg-no-always.yml", weakened), GATE_TEST);
+    expect(res.status).not.toBe(0);
+    for (const id of VG_GATES) expect(res.out).toContain(id);
+
+  it("注释里写 always() 不算接线：只看代码行", () => {
+    // 把某一步的 always() 删掉，改为同步骤内一行注释提到 always —— 判据必须先剥注释
+    const src = source();
+    const at = src.indexOf("id: boundaries\n");
+    expect(at).toBeGreaterThan(-1);
+    const ifAt = src.indexOf("        if: always()\n", at);
+    expect(ifAt - at).toBeLessThan(50);
+    const commented =
+      src.slice(0, ifAt) +
+      "        # 条件应写 if: always()，这里故意只留注释\n" +
+      src.slice(ifAt + "        if: always()\n".length);
+    const res = runGate(writeFixture("ci-vg-comment-only-always.yml", commented), GATE_TEST);
+    expect(res.status).not.toBe(0);
+    expect(res.out).toContain("boundaries");
   });
 });

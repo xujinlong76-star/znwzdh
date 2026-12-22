@@ -103,19 +103,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const canonical = shareCanonical(safeSlug)
   if (probe.status === 'failed') {
     // 降级壳（通用标题、无快照数据）noindex,follow，与详情页降级口径
-    // 统一（#869）；恢复后正常态自动可索引。
-    return {
+    // 统一（#869）；恢复后正常态自动可索引。标题/描述抽共享对象同源，
+    // 页面元信息与分享卡不各写一份字面量（守卫锁写死通用题只许一处）。
+    const fallback = {
       title: '对照表分享',
       description: '别人分享的对照表：冻结在某一天的只读对照，内容不再更新。',
+    }
+    return {
+      ...fallback,
       alternates: { canonical },
       robots: { index: false, follow: true },
       // 降级分支同样补分享卡：分享页恰恰最需要 og:url/标题，
       // 根布局 openGraph 无 url，漏了工厂卡片退回站点级。
-      ...(await pageShareMetadata({
-        url: canonical,
-        title: '对照表分享',
-        description: '别人分享的对照表：冻结在某一天的只读对照，内容不再更新。',
-      })),
+      ...(await pageShareMetadata({ url: canonical, ...fallback })),
     }
   }
   const count = probe.data.snapshot.items.length

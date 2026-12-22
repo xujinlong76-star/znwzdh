@@ -104,7 +104,9 @@ describe('UX #9 追剧弹窗与简报页小字对比度', () => {
   })
 
   it('简报热度标签：浅色 orange-700（悬停态也不跌破）/ 深色 orange-400，≥4.5:1', () => {
-    const line = brief.split('\n').find((l) => l.includes('hotLabel'))
+    // 锚定 JSX 渲染行（含 <span）：brief/page.tsx 前面有 `const hotLabel = localizeHotLabel(...)`，
+    // 裸 `includes('hotLabel')` 会误命中变量声明行而漏检真实样式。
+    const line = brief.split('\n').find((l) => l.includes('hotLabel') && l.includes('<span'))
     expect(line).toBeTruthy()
     expect(line).toContain('text-orange-700 dark:text-orange-400')
     expect(line).not.toContain('text-orange-600')
@@ -523,8 +525,10 @@ describe('rose/sky 第二档 21 处：管理后台/纯图标/大字 -600→-700 
     // navigation-card.tsx 的 renderDragControls/actionBar 条件），语义等价。
     // 断不变量：三档各有一个“隐藏此站点”按钮，且 hover 均为 destructive。
     expect(navCard).toContain('"text-destructive-text hover:text-destructive-text hover:bg-destructive/15"')
+    // 2026-12-22 语义化改写：悬停底栏精简去掉了其中一档 title 里的 🙈 emoji，
+    // 改为可选匹配 `(?:🙈 )?`，不变量不变（三档各一个隐藏按钮且 hover 均为 destructive-text）。
     const hideButtons = [
-      ...navCard.matchAll(/<Button[\s\S]{0,900}?title="🙈 隐藏此站点[^"]*"[\s\S]{0,900}?>/g),
+      ...navCard.matchAll(/<Button[\s\S]{0,900}?title="(?:🙈 )?隐藏此站点[^"]*"[\s\S]{0,900}?>/g),
     ]
     expect(hideButtons).toHaveLength(3)
     for (const b of hideButtons) expect(b[0]).toContain('hover:text-destructive-text')

@@ -211,4 +211,15 @@ describe('源码守卫（接线与诚实文案）', () => {
     // 分页逻辑与 canonical 口径不动：只改网格这一个调用点。
     expect(dirSrc).toContain('SitesDirectoryFilterableGrid')
   })
+
+  it('筛选态隐藏服务端分页导航，清空或卸载后恢复（与分类页一致）', () => {
+    expect(dirSrc).not.toBeNull()
+    expect(gridSrc).not.toBeNull()
+    const navMatch = dirSrc!.match(/<nav\b[^>]*id="sites-pagination"[^>]*>/)
+    expect(navMatch, 'sites-directory 分页 nav 缺少 id="sites-pagination"').not.toBeNull()
+    expect(navMatch![0]).toContain('aria-label="站点目录分页"')
+    const effectIdx = gridSrc!.indexOf("getElementById('sites-pagination')")
+    expect(effectIdx, 'grid 缺少隐藏 #sites-pagination 的副作用').toBeGreaterThan(-1)
+    expect(gridSrc!.slice(effectIdx, effectIdx + 260)).toContain("isFiltering ? 'none' : ''")
+  })
 })

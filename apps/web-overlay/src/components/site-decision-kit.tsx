@@ -183,9 +183,11 @@ export function SiteDecisionKit({
   return (
     <section aria-label="决策摘要" className="space-y-4">
       <div className="flex flex-wrap min-[1536px]:flex-nowrap items-center gap-x-2.5 gap-y-1">
-        <TrustBadges size="detail" input={trustBadgeInput} className="shrink-0" />
+        <TrustBadges size="detail" input={trustBadgeInput} className="min-w-0 max-w-full min-[1536px]:shrink-0" />
         {hasPopularityBadge && popularity ? (
-          <span className="text-[11px] text-muted-foreground min-[1536px]:whitespace-nowrap">{popularity.sub}</span>
+          <span className="basis-full min-[1536px]:basis-auto text-[11px] leading-snug text-muted-foreground min-[1536px]:whitespace-nowrap">
+            {popularity.sub}
+          </span>
         ) : null}
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">

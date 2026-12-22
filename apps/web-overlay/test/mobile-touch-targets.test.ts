@@ -168,14 +168,23 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
-  it('navigation-toolbar：方案 C 收缩后 44×44 直接按钮 5 处 + DIY 钮加宽 h-11 w-12，零 h-9 w-9 回退', () => {
+  it('navigation-toolbar：方案 C 收缩后 44×44 直接按钮 5 处 + DIY 钮 ≥44px（带文字自适应宽），零 h-9 w-9 回退', () => {
     const src = read('src/components/navigation-toolbar.tsx')
     // 方案 C（2026-12-12）：顶栏只留用户中心 + DIY 排版 + 更多（⋯），
     // 今日/热榜/多选/主题/字号/展示模式全部收进「更多」下拉；
-    // #641 多平台实测把 DIY 钮加宽为 h-11 w-12（48px 宽、仍 44px 高），
-    // 故 h-11 w-11 由 6 处变 5 处（与 touch-target-baseline 同值）。
+    // #641 把 DIY 钮加宽为 h-11 w-12，双风格打磨进一步升级为带文字的
+    // h-11 min-w-11 w-auto（高 44px、最小宽 44px，触控面积只增不减），
+    // 故 h-11 w-11 仍为 5 处；锚定 diy-toggle-btn 的 <Button 开标签断言不退化。
     expect(count(src, 'h-11 w-11')).toBe(5)
-    expect(src).toContain('h-11 w-12')
+    const diyMarker = src.indexOf('data-testid="diy-toggle-btn"')
+    expect(diyMarker, '缺少 data-testid="diy-toggle-btn"').toBeGreaterThan(-1)
+    const diyStart = src.lastIndexOf('<Button', diyMarker)
+    const diyEnd = src.indexOf('title={isEditingLayout', diyMarker)
+    expect(diyStart).toBeGreaterThan(-1)
+    expect(diyEnd).toBeGreaterThan(diyStart)
+    const diyTag = src.slice(diyStart, diyEnd)
+    expect(diyTag).toContain('h-11')
+    expect(diyTag).toContain('min-w-11')
     expect(src).not.toContain('h-9 w-9')
     // 全选入口随多选收进下拉菜单项，不再是行内 h-9 文本按钮
     expect(src).toContain('onClick={() => onSelectAllVisible()}')
@@ -262,15 +271,23 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
 
   it('navigation-category-section：折叠/复制/图谱/筛选/子分类页签 44px', () => {
     const src = read('src/components/navigation-category-section.tsx')
-    // 2026-11-21：折叠钮视觉 28px（h-7 w-7），::before 扩 44px 触摸热区
-    expect(src).toContain('relative -ml-1 flex h-7 w-7 items-center justify-center')
+    // 2026-12-22 语义化改写：折叠钮已升级为移动端真实 44×44px（h-11 w-11）、
+    // 桌面 sm+ 收回紧凑 28px 并保留 ::before 扩区（sm:h-7 sm:w-7 + sm:before:absolute），
+    // 锚定 toggleCollapseCategory(category.id) 的 <button 开标签校验不回退。
+    const foldMarker = src.indexOf('onClick={() => toggleCollapseCategory(category.id)}')
+    expect(foldMarker, '缺少 toggleCollapseCategory 折叠按钮').toBeGreaterThan(-1)
+    const foldStart = src.lastIndexOf('<button', foldMarker)
+    const foldEnd = src.indexOf('aria-controls={categoryContentId}', foldMarker)
+    expect(foldStart).toBeGreaterThan(-1)
+    expect(foldEnd).toBeGreaterThan(foldStart)
+    const foldTag = src.slice(foldStart, foldEnd)
+    expect(foldTag).toContain('h-11 w-11')
+    expect(foldTag).toContain('sm:h-7 sm:w-7')
+    expect(foldTag).toContain('sm:before:absolute')
     expect(src).toContain('before:absolute')
     // 复制/图谱等按钮收口后视觉变小，触摸热区由 ::before 扩 44px
-    expect(src).toContain('before:absolute')
     expect(src).toContain('inline-flex min-h-11 items-center')
     expect(src).toContain('min-h-11')
-    // 子分类 chip 收口后触摸热区改走 before:absolute，旧的 after:-inset-3.5 已移除
-    expect(src).toContain('before:absolute')
     // 3 -> 4（2026-11-21 首屏线 f43e7d8d）：子分类条接 HorizontalScrollFade 时
     // 在条尾补了一个「全部」页签（与条首的「全部」同为 44px 的 min-h-11 样式），
     // 横滚到底也能一点回全部；其余 3 个是直达页签与逐子分类页签。计数跟随新行为改写，

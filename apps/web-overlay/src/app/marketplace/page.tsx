@@ -120,6 +120,18 @@ export async function generateMetadata({
     state.sort !== DEFAULT_MARKETPLACE_SORT ||
     shortlinkInvalid
   // 星标是 per-identity 视图：不进 canonical（也不被索引），只保留通用筛选
+  // 默认视图与正文同源取数（同 query、60s Data Cache 与正文首块共享）：
+  // 取数失败或目录为空时页面只剩空壳，下发 noindex,follow——与 /sites、
+  // /brief、/scenes、/videos 降级口径一致，不拿空壳冒充完整目录进索引
+  // （本页在 sitemap 静态清单内）。筛选视图本就 noindex，不额外取数。
+  // 不用 connection()：详情页注释已证伪其在 metadata 内的用法。
+  // 恢复后标记自动消失；非空目录保持可索引、canonical 不变。
+  const degraded = filtered
+    ? false
+    : await hubGet<HubPluginsResponse>(
+        `/api/plugins?sort=${DEFAULT_MARKETPLACE_SORT}&limit=${MARKET_LIST_PAGE_SIZE}`,
+        60,
+      ).then((list) => list === null || list.items.length === 0)
   const canonical = `/marketplace${buildMarketplaceQuery({ ...state, starred: false })}`
   const title = state.q
     ? `插件市场 · 搜索「${state.q}」`
@@ -134,7 +146,7 @@ export async function generateMetadata({
     description,
     alternates: { canonical },
     ...(await pageShareMetadata({ url: canonical, title, description })),
-    ...(filtered ? { robots: { index: false, follow: true } } : {}),
+    ...(filtered || degraded ? { robots: { index: false, follow: true } } : {}),
   }
 }
 

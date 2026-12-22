@@ -24,6 +24,7 @@ describe('/site/[id] pending/archived noindex', () => {
       "site.status === 'pending' || site.status === 'archived'",
     )
     expect(metadata).not.toContain("site.status === 'broken'")
+    expect(metadata).not.toContain("site.status === 'active'")
   })
 
   it('不可索引态下发 noindex,follow', () => {

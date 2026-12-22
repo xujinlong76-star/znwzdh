@@ -15,6 +15,7 @@ import { SimilarHubClient } from '@/components/similar-hub-client'
 import { lookupSimilarSitesServer } from '@/lib/server/similar-fallback'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { ogImageUrl } from '@/lib/seo/og-text'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache + hub Data Cache）。
@@ -78,7 +79,16 @@ export async function generateMetadata({
     alternates: { canonical },
     // 零命中已在上方 notFound，不再需要 noindex 薄壳标记；走到这里
     // 必有真实命中，保持可索引。
-    ...(await pageShareMetadata({ title, description, url: canonical })),
+    ...(await pageShareMetadata({
+      title,
+      description,
+      url: canonical,
+      // 逐页分享卡（同目录 opengraph-image.tsx）：只在有真实命中时指图，
+      // 零命中已 notFound 不会走到这里，count>0 守卫保留防假命中数。
+      ...(count > 0
+        ? { imageUrl: ogImageUrl(canonical), imageAlt: `${displayName} 平替推荐 · 山羊胡` }
+        : {}),
+    })),
   }
 }
 

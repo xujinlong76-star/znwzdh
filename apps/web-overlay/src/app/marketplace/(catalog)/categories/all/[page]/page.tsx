@@ -38,7 +38,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical },
-    ...(catalog.status === 'ok' ? {} : { robots: { index: false, follow: true } }),
+    // 深分页（page≥2）与分类 /category/[slug]/p/[n] 同口径 noindex,follow：
+    // 目录页只是长尾详情的发现通道（follow 保留内链传导），第 2 页起是
+    // 薄列表页，不与第 1 页争收录；空态/失败态同样不收录。
+    ...(page === 1 && catalog.status === 'ok'
+      ? {}
+      : { robots: { index: false, follow: true } }),
     ...(await pageShareMetadata({ url: canonical, title, description })),
   }
 }

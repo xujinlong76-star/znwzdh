@@ -118,7 +118,7 @@ export default function BriefWatch() {
         <ul className="space-y-1.5">
           {due.map((item) => (
             <li key={item.key} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-              <a href={safeHref(item.playUrl)} target="_blank" rel="noopener noreferrer" className="font-medium hover:text-primary">
+              <a href={safeHref(item.playUrl)} target="_blank" rel="nofollow noopener noreferrer" className="font-medium hover:text-primary">
                 {item.title}
               </a>
               <span className="text-xs text-muted-foreground">
@@ -132,7 +132,7 @@ export default function BriefWatch() {
         <ul className="mt-1.5 space-y-1.5">
           {check.map((item) => (
             <li key={item.key} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-              <a href={safeHref(item.playUrl)} target="_blank" rel="noopener noreferrer" className="font-medium hover:text-primary">
+              <a href={safeHref(item.playUrl)} target="_blank" rel="nofollow noopener noreferrer" className="font-medium hover:text-primary">
                 {item.title}
               </a>
               <span className="text-xs text-muted-foreground">{item.platformTitle} · 还没标注更新节奏，去看看有没有更新</span>

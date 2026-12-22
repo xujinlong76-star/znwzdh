@@ -42,12 +42,7 @@ import { countCategoryVisibleVideos, countSubCategoryVisibleVideos, countVisible
 import { getWatchLaterList, PLAYLIST_UPDATE_EVENT } from '@/lib/user-playlists'
 import { hasAdminAccess } from '@/lib/client-auto-auth'
 import { useActionAbortSignal } from '@/lib/use-abort-signal'
-
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
+import { setOwnRecordValue } from '@/lib/set-own-record-value'
 
 interface VideoContentProps {
     navigationData: NavigationData
@@ -74,8 +69,6 @@ const SORT_OPTIONS: Array<{ id: 'default' | 'views' | 'latest' | 'duration_desc'
  * @param siteData 站点数据
  * @returns 视频内容页
  */
-
-
 export function VideoContent({ navigationData: initialData, siteData }: VideoContentProps) {
     const router = useRouter()
     const [navigationData, setNavigationData] = useState<NavigationData>(initialData)

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_REQUEST_TIMEOUT_MS, timeoutSignal } from "../src/llm/http.ts";
+import { MAX_REQUEST_TIMEOUT_MS, llmGuardOptions, timeoutSignal } from "../src/llm/http.ts";
 import {
   LlmError,
   THINKING_TIMEOUT_FLOOR_MS,
@@ -244,5 +244,22 @@ describe("timeoutSignal：配置时长不直达定时器", () => {
     expect(httpSrc).toContain("flooredTimeoutMs > MAX_REQUEST_TIMEOUT_MS ? MAX_REQUEST_TIMEOUT_MS : flooredTimeoutMs");
     expect(httpSrc).not.toMatch(/if \(boundedTimeoutMs > MAX_REQUEST_TIMEOUT_MS\) boundedTimeoutMs =/);
     expect(httpSrc).not.toMatch(/Math\.min\(MAX_REQUEST_TIMEOUT_MS/);
+  });
+});
+
+describe("llmGuardOptions 超时透传（safeFetch 10s 默认不得截断 LLM 预算）", () => {
+  it("非流式：调用方预算原样进 safeFetch timeoutMs，DNS 单独钳 10s", () => {
+    const o = llmGuardOptions({ method: "POST" }, false, false, 60_000);
+    expect(o.timeoutMs).toBe(60_000);
+    expect(o.dnsTimeoutMs).toBe(10_000);
+  });
+  it("非流式未传预算时回退守卫默认 10s", () => {
+    expect(llmGuardOptions({ method: "POST" }, false, false).timeoutMs).toBe(10_000);
+    expect(llmGuardOptions({ method: "POST" }, false, false, 0).timeoutMs).toBe(10_000);
+  });
+  it("流式不设总时限（仅 signal 控制），DNS 仍钳 10s", () => {
+    const o = llmGuardOptions({ method: "POST" }, false, true, 60_000);
+    expect("timeoutMs" in o).toBe(false);
+    expect(o.dnsTimeoutMs).toBe(10_000);
   });
 });

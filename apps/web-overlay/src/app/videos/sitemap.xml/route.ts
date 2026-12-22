@@ -35,6 +35,15 @@ export async function GET() {
     // origin 只能来自 NAVHUB_SITE_URL（经 normalizeConfiguredOrigin 收敛）；
     // 裸读 Host 头 + s-maxage=3600 会让一次投毒把整份 sitemap 缓存成攻击者域名。
     // 未配置时与 feed.xml 同口径返回 503，不用可伪造的请求头兜底。
+    // 空目录必然是上游取数失败（视频目录正常数千条）：503 可重试，
+    // 不把「全站无视频」版 sitemap 以 s-maxage=3600 缓存给爬虫/聚合器
+    if (items.length === 0) {
+      return new Response('video catalog temporarily unavailable', {
+        status: 503,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },
+      })
+    }
+
     const siteUrl = await siteOrigin()
     if (!siteUrl) {
       return new Response('sitemap origin unavailable', {

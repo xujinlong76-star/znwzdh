@@ -73,7 +73,7 @@ const TITLE: Record<SiteCardVariant, string> = {
   // 标题不再自带 pr-8：文本列在有 actions 时已预留 pr-20/sm:pr-24，
   // 双重预留会把标题提前约 32px 截断（2026-12-18 排版 P2）。
   // 窄容器（<=260px）改两行换行，避免名称被挤成省略号（#973）。
-  grid: 'block text-sm font-semibold leading-tight tracking-tight text-foreground group-hover:text-link transition-colors truncate @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2',
+  grid: 'block text-sm font-semibold leading-[1.25] tracking-tight text-foreground group-hover:text-link transition-colors truncate @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2',
   row: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
   compact: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
 }
@@ -84,7 +84,7 @@ const TITLE: Record<SiteCardVariant, string> = {
  * 站内详情目的地，hover 用 primary + 下划线把它和「整卡外站」区分开。
  */
 const TITLE_INNER_LINK =
-  'block min-h-6 py-0.5 text-sm font-semibold leading-tight tracking-tight text-foreground truncate pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4 @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2'
+  'block min-h-6 py-0.5 text-sm font-semibold leading-[1.25] tracking-tight text-foreground truncate pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4 @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2'
 
 const DESC: Record<SiteCardVariant, string> = {
   // nav-site-desc：展示分层字段钩子（E2E 按它数简介；display-mode.css 按

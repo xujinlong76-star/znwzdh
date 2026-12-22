@@ -203,6 +203,14 @@ export function SiteDecisionKit({
         />
       </div>
 
+      {(decision?.trustBadges?.length ?? 0) > 0 && (
+        <ul aria-label="信任徽标" className="flex flex-wrap gap-1.5">
+          {decision!.trustBadges!.map((b) => (
+            <li key={b.kind} title={b.evidence} className="rounded-full border border-border/60 bg-muted/30 px-2.5 py-0.5 text-[11px] text-foreground">{b.label}</li>
+          ))}
+        </ul>
+      )}
+
       {popularity && (
         <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className="text-[11px] text-muted-foreground">全网知名度</span>

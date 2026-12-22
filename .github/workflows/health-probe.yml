@@ -40,7 +40,7 @@ jobs:
           HEALTH_PROBE_URL: ${{ vars.HEALTH_PROBE_URL }}
         run: |
           set +e
-          node scripts/health-probe.mjs --url "${HEALTH_PROBE_URL:-https://58q8.com/api/health}" --retries 3 | tee /tmp/health-probe.json
+          node scripts/health-probe.mjs --url "${HEALTH_PROBE_URL:-https://www.58q8.com/api/health}" --retries 3 | tee /tmp/health-probe.json
           echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Check harvest freshness

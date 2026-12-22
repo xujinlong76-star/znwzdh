@@ -10,6 +10,7 @@ import { lookupSimilarSitesServer } from '@/lib/server/similar-fallback'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { canonicalSimilarDomainParam } from '@/lib/similar-helpers'
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache + hub Data Cache）。
 
@@ -63,7 +64,8 @@ export async function generateMetadata({
     ? `基于 5 维白盒相似度算法，精选与「${displayName}」最相似的替代网站，包括 ${topNames} 等 ${count} 个高分平替，支持国内直连、开源免费筛选与即时横评对比。`
     : `基于标签特异性、语义内容、分类亲缘、产品定位与图谱受众 5 大维度，为你推荐与「${displayName}」最相似的网站与平替方案。`
 
-  const canonical = `/similar/${encodeURIComponent(decoded)}`
+  // canonical 走归一化键：大小写/www/协议/尾斜杠变体收敛到同一 URL，不各自自指
+  const canonical = `/similar/${encodeURIComponent(canonicalSimilarDomainParam(decoded))}`
   return {
     title,
     description,
@@ -102,7 +104,7 @@ export default async function SimilarDomainPage({
           '@context': 'https://schema.org',
           '@type': 'ItemList',
           name: `与 ${displayName} 最相似的网站与平替排行榜`,
-          url: `${origin}/similar/${encodeURIComponent(decoded)}`,
+          url: `${origin}/similar/${encodeURIComponent(canonicalSimilarDomainParam(decoded))}`,
           numberOfItems: topItems.length,
           itemListElement: topItems.map((item, idx) => ({
             '@type': 'ListItem',
@@ -123,7 +125,7 @@ export default async function SimilarDomainPage({
           items={[
             { label: '首页', path: '/' },
             { label: '相似网站发现', path: '/similar' },
-            { label: `${displayName} 相似站`, path: `/similar/${encodeURIComponent(decoded)}` },
+            { label: `${displayName} 相似站`, path: `/similar/${encodeURIComponent(canonicalSimilarDomainParam(decoded))}` },
           ]}
         />
         <Suspense

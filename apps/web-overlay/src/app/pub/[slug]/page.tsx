@@ -108,6 +108,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: page.title,
     description,
     alternates: { canonical },
+    // ok 态空清单（站点事后下架/删除，实时解析为 0 条）与 failed 降级壳
+    // 同口径 noindex,follow：只剩标题的薄页不得收录，条目恢复后自动消失。
+    ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({
       url: canonical,
       title: page.title,

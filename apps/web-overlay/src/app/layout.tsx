@@ -320,6 +320,12 @@ export default async function RootLayout({
         {/* iOS 桌面图标（apple-touch-icon）：用显式 link 而不是 metadata.icons.apple——
             实测 Next 15.5 只渲染 appleWebApp 的 meta 而不渲染该 link */}
         <link rel="apple-touch-icon" href={settings.appearance.appleTouchIcon || '/icons/apple-touch-icon.png'} />
+        {/* RSS 自动发现全站一份：此前只在首页 alternates.types 声明，/hot、/tags 等
+            子页无 alternate，聚合器从子页落地发现不了 feed。不能改走根布局
+            alternates.types——Next 元数据浅合并，子页 alternates:{canonical} 会整替
+            根布局 alternates（全仓 42 处），types 仍被冲掉；显式 link 由 React
+            提升到 head（同 apple-touch-icon 先例），与各页 canonical 互不干扰。 */}
+        <link rel="alternate" type="application/rss+xml" title={siteView.brand} href="/feed.xml" />
         {/* GA preconnect 只在 GA 真正启用时建立：未配置 GA_ID 的部署不该为每个访客
             多开一条到 googletagmanager.com 的 DNS/TLS 连接（隐私 + 首屏开销）。
             GA 与 dev SW 清理脚本本体在 CspNonceScripts（动态洞）里下发。 */}

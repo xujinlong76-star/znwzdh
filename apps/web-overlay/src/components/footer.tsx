@@ -26,7 +26,7 @@ export function Footer({ siteInfo }: FooterProps) {
   // 会滞留旧年（58q8 巡检实测 ©2025）。SSR 先用站点视图年份占位，
   // 挂载后校正为本机年份，suppressHydrationWarning 已在渲染处声明。
   const currentYear = useCurrentYear(site?.currentYear)
-  const title = site?.brand || siteInfo?.basic?.title || '山羊胡'
+  const title = site?.brand || siteInfo?.basic?.title || '58q8'
   const footerText = site?.footerText
   const icp = site?.icp
 
@@ -95,14 +95,14 @@ export function Footer({ siteInfo }: FooterProps) {
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：
             本块在 md 起右对齐、贴容器右缘，而小猫猫挂件固定在
             right:24px / bottom:24px。1024×768 实测挂件左下角 (958,608)
-            与版权文字「山羊胡网址导航大全」右端 (1008,657) 相交，正好压住
+            与版权文字「58q8网址导航大全」右端 (1008,657) 相交，正好压住
             「大全」二字；1280/1440 只是侥幸没撞上，用户一拖动猫就会再撞。
             这里给右缘留出挂件宽度 + 呼吸位（约 96px），仅在 ≥md 生效
             （窄屏页脚是居中单列，不贴右缘，无需避让）。 */}
         <div className="flex min-w-0 flex-col items-center gap-1 md:min-w-[18rem] md:shrink-0 md:items-end md:pr-24 lg:pr-28">
           {/* 2026-11-21 品牌版权区改两行结构。
               原实现把「© 年份 品牌名 · AI-Native Cognitive Navigation」塞进一个 <p>，
-              宽屏下容器宽度不足时被自动折行，正好把品牌名劈成「山羊胡网址导航」
+              宽屏下容器宽度不足时被自动折行，正好把品牌名劈成「58q8网址导航」
               与「大全」两段（汉字可在任意字间断行），观感很生硬。
               现在拆成两个独立行：品牌名整行 whitespace-nowrap 保证不被劈开，
               英文副标题独立成行、浅灰等宽小字——信息层级也更清楚。 */}

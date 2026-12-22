@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page, catalog } = await resolveCatalog(params)
   const canonical = marketplaceCatalogHref(page)
   const title = `全部插件目录 · 第 ${page} 页`
-  const description = `按发布时间浏览山羊胡插件市场的公开插件，第 ${page} 页。`
+  const description = `按发布时间浏览58q8插件市场的公开插件，第 ${page} 页。`
   return {
     title,
     description,

@@ -142,7 +142,7 @@ export async function generateMetadata(): Promise<Metadata> {
     appleWebApp: {
       capable: true,
       statusBarStyle: 'default',
-      // 原来是硬编码 '山羊胡'：后台改品牌名后 iOS「添加到主屏幕」仍是旧名
+      // 原来是硬编码 '58q8'：后台改品牌名后 iOS「添加到主屏幕」仍是旧名
       title: siteName,
     },
     icons: {

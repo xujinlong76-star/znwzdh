@@ -111,7 +111,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         ? {}
         : {
             imageUrl: ogImageUrl(categoryHref(urlKey, 1)),
-            imageAlt: `「${name}」分类 · 山羊胡`,
+            imageAlt: `「${name}」分类 · 58q8`,
           }),
     })),
     robots: { index: false, follow: true },

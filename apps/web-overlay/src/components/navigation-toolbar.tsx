@@ -362,9 +362,9 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           {!mobileSearchOpen ? (
             <span
               className="max-w-[96px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
-              title={siteConfig.basic.title || '山羊胡网'}
+              title={siteConfig.basic.title || '58q8'}
             >
-              {(siteConfig.basic.title || '山羊胡网').replace(/网址|大全/g, '').slice(0, 6) || '山羊胡网'}
+              {(siteConfig.basic.title || '58q8').replace(/网址|大全/g, '').slice(0, 6) || '58q8'}
             </span>
           ) : null}
           {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}
@@ -380,7 +380,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             </button>
           ) : null}
           <div className={cn('min-w-0 flex-1', mobileSearchOpen ? 'block' : 'hidden sm:block')}>
-            {/* 山羊胡三合一融合检索引擎（全站检索 × AI 找站 × 找相似） */}
+            {/* 58q8三合一融合检索引擎（全站检索 × AI 找站 × 找相似） */}
             <LazySearchPalette
               siteConfig={siteConfig}
               placeholder="搜索站点、标签或拼音…"

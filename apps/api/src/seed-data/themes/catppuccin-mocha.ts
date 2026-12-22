@@ -12,7 +12,7 @@ export const catppuccinMocha: SeedPluginDef = {
     name: "Catppuccin Mocha 极客主题",
     description: "经典 Catppuccin Mocha 极客深色调色盘（21 项变量全覆盖）：以温润舒缓的暗紫黑为底，搭配摩卡淡紫与粉桃强调色，色彩平衡柔和且层次分明，专为长时间专注编码设计。",
     icon: "☕",
-    author: "山羊胡官方",
+    author: "58q8官方",
     homepage: "https://github.com/catppuccin/catppuccin",
     license: "MIT",
     version: "1.1.0",

@@ -46,10 +46,10 @@ export function absUrl(origin: string, path: string): string {
   return p ? `${base}/${p}` : `${base}/`
 }
 
-/** 山羊胡系别名消歧：主名之外的常用名进 alternateName；非山羊胡系名称不声明别名。 */
+/** 58q8系别名消歧：主名之外的常用名进 alternateName；非58q8系名称不声明别名。 */
 function brandAlternateNames(name: string): string[] {
-  if (!name.includes('山羊胡')) return []
-  return ['山羊胡导航', '山羊胡', '58q8.com'].filter((alias) => alias !== name)
+  if (!name.includes('58q8')) return []
+  return ['58q8导航', '58q8', '58q8.com'].filter((alias) => alias !== name)
 }
 
 /**
@@ -67,7 +67,7 @@ export function webSiteLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const target = (searchTargetTemplate ?? '').trim()
-  const entityName = cleanName || '山羊胡'
+  const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
@@ -107,7 +107,7 @@ export function organizationLd(
   const cleanName = (name ?? '').trim()
   const cleanDesc = typeof description === 'string' ? description.trim() : ''
   const logo = (logoPath ?? '').trim() || '/icons/icon-512.png'
-  const entityName = cleanName || '山羊胡'
+  const entityName = cleanName || '58q8'
   const alternateName = brandAlternateNames(entityName)
   return {
     '@context': 'https://schema.org',
@@ -267,7 +267,7 @@ export function softwareApplicationLd(origin: string, plugin: PluginRef): Record
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: name || '山羊胡插件',
+    name: name || '58q8插件',
     ...(desc ? { description: desc.slice(0, 300) } : {}),
     applicationCategory: 'WebApplication',
     ...(slug ? { url: absUrl(origin, `/marketplace/${encodeURIComponent(slug)}`) } : {}),
@@ -293,7 +293,7 @@ export function profilePageLd(
     inLanguage: 'zh-CN',
     mainEntity: {
       '@type': 'Person',
-      name: name || '山羊胡插件作者',
+      name: name || '58q8插件作者',
       ...(path ? { url: absUrl(origin, path) } : {}),
       ...(desc ? { description: desc.slice(0, 300) } : {}),
     },

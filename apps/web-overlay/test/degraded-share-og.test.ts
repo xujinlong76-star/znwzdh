@@ -49,9 +49,9 @@ vi.mock("next/navigation", () => ({
 // pageShareMetadata 工厂经 loadBrandName/readSiteSettings 读 @/lib/github，
 // 与 about-privacy-terms-seo.test.ts 同口径桩读口、走真实工厂。
 vi.mock("@/lib/github", () => ({
-  getFileContent: vi.fn(async () => ({ basic: { title: "山羊胡导航" } })),
+  getFileContent: vi.fn(async () => ({ basic: { title: "58q8导航" } })),
   getFileContentWithStatus: vi.fn(async () => ({
-    data: { basic: { title: "山羊胡导航" } },
+    data: { basic: { title: "58q8导航" } },
     degraded: false,
   })),
 }));

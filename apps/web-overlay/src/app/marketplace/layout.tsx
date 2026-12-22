@@ -26,7 +26,7 @@ const SITE_PATH = 'src/navsphere/content/site.json'
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
-  const siteName = site?.basic?.title ?? '山羊胡'
+  const siteName = site?.basic?.title ?? '58q8'
   const title = '插件市场'
   const description = '声明式网址包、工作台预设与个性化配色主题扩展中心'
   return {

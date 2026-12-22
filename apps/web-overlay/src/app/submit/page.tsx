@@ -39,7 +39,7 @@ async function getData() {
 // 变体不另开索引面。
 const SUBMIT_TITLE = '网站投稿收录'
 const SUBMIT_DESCRIPTION =
-    '把优质网站、AI 工具与开发者工具投稿到山羊胡导航：填写完整网址、核心特色与所属分类，管理员审核通过后收录进站，未通过不公开展示。'
+    '把优质网站、AI 工具与开发者工具投稿到58q8导航：填写完整网址、核心特色与所属分类，管理员审核通过后收录进站，未通过不公开展示。'
 
 export async function generateMetadata(): Promise<Metadata> {
     return {

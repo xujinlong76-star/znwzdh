@@ -92,7 +92,7 @@ export async function generateMetadata({
       // 逐页分享卡（同目录 opengraph-image.tsx）：只在有真实命中时指图，
       // 零命中已 notFound 不会走到这里，count>0 守卫保留防假命中数。
       ...(count > 0
-        ? { imageUrl: ogImageUrl(canonical), imageAlt: `${displayName} 平替推荐 · 山羊胡` }
+        ? { imageUrl: ogImageUrl(canonical), imageAlt: `${displayName} 平替推荐 · 58q8` }
         : {}),
     })),
   }

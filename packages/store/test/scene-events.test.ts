@@ -25,6 +25,9 @@ describe("sceneEventSummary 场景漏斗与 ETD", () => {
     const s = await sceneEventSummary(repo, 7);
     expect(s.starts).toBe(0);
     expect(s.effectiveToolDiscoveries).toBe(0);
+    expect(s.toolSelects).toBe(0);
+    expect(s.compareViews).toBe(0);
+    expect(s.completionFunnel.map((x) => x.rateOfStart)).toEqual([null, null, null, null]);
     expect(s.stepDonePerStart).toBeNull();
     expect(s.etdPerStart).toBeNull();
     expect(s.byScene).toEqual([]);
@@ -63,5 +66,27 @@ describe("sceneEventSummary 场景漏斗与 ETD", () => {
     const top = s.byScene.find((x) => x.sceneId === "edit-video");
     expect(top?.starts).toBe(2);
     expect(top?.effectiveToolDiscoveries).toBe(4);
+  });
+
+  it("完成漏斗四步按顺序记录：进入→选工具→看平替→完成发现", async () => {
+    const meta = { sceneId: "edit-video", identity: "u1" };
+    await repo.recordEvent("scene_start", { meta });
+    await repo.recordEvent("scene_start", { meta: { sceneId: "edit-video", identity: "u2" } });
+    await repo.recordEvent("scene_tool_select", { siteId: "site-a", meta: { ...meta, stepIndex: 0 } });
+    await repo.recordEvent("scene_compare_view", { meta: { ...meta, code: "similar" } });
+    await repo.recordEvent("scene_outbound", { siteId: "site-a", meta: { ...meta, stepIndex: 0 } });
+    const s = await sceneEventSummary(repo, 7);
+    expect(s.toolSelects).toBe(1);
+    expect(s.compareViews).toBe(1);
+    expect(s.completionFunnel).toEqual([
+      { stage: "enter", count: 2, rateOfStart: 1, dropFromPrev: null },
+      { stage: "select_tool", count: 1, rateOfStart: 0.5, dropFromPrev: 0.5 },
+      { stage: "compare", count: 1, rateOfStart: 0.5, dropFromPrev: 0 },
+      { stage: "complete", count: 1, rateOfStart: 0.5, dropFromPrev: 0 },
+    ]);
+    const top = s.byScene.find((x) => x.sceneId === "edit-video");
+    expect(top?.toolSelects).toBe(1);
+    expect(top?.compareViews).toBe(1);
+    expect(top?.completionRate).toBe(0.5);
   });
 });

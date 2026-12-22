@@ -171,6 +171,14 @@ describe("GET /api/admin/link-health 清单口径", () => {
     expect(fractional.json().offset).toBe(1);
     expect(fractional.json().items[0].siteId).toBe(ids.failing);
   });
+
+  it("offset 超上界钳到 100000（防无界 OFFSET 扫表，旧逻辑会原样回 999999）", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/admin/link-health?offset=999999" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().offset).toBe(100_000);
+    expect(res.json().items).toHaveLength(0);
+    expect(res.json().total).toBe(2);
+  });
 });
 
 describe("POST /api/admin/link-health/visibility 处置闭环", () => {

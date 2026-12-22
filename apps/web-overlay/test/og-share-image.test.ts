@@ -87,13 +87,14 @@ describe("逐页分享图路由", () => {
     ["src/app/collections/[slug]/opengraph-image.tsx", "CURATED COLLECTION"],
     ["src/app/marketplace/[slug]/opengraph-image.tsx", "PLUGIN MARKETPLACE"],
     ["src/app/marketplace/author/[key]/opengraph-image.tsx", "PLUGIN AUTHOR"],
+    ["src/app/similar/[domain]/opengraph-image.tsx", "SIMILAR SITES"],
   ];
 
   for (const [rel, section] of ROUTES) {
     it(`${rel}：导出尺寸/类型/alt 并走统一构图`, () => {
       const src = overlayFile(rel);
       expect(src, rel + " 缺 ImageResponse").toContain("new ImageResponse(");
-      expect(src, rel + " 缺 ogShareCard（五张卡共用一套构图）").toContain("ogShareCard({");
+      expect(src, rel + " 缺 ogShareCard（各卡共用一套构图）").toContain("ogShareCard({");
       expect(src).toContain("export const size = OG_IMAGE_SIZE");
       expect(src).toContain("export const contentType = OG_IMAGE_CONTENT_TYPE");
       expect(src).toContain("export const alt");
@@ -123,6 +124,7 @@ describe("og:image 与 canonical 同源", () => {
     "src/app/collections/[slug]/page.tsx",
     "src/app/marketplace/[slug]/page.tsx",
     "src/app/marketplace/author/[key]/page.tsx",
+    "src/app/similar/[domain]/page.tsx",
   ];
 
   for (const rel of PAGES) {

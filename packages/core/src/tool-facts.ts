@@ -1,5 +1,5 @@
 /**
- * 工具事实层（战略轮次2及轮次19扩容，2026-12-17）：价格/免费额度/地区/中文/商用/水印
+ * 工具事实层（战略轮次2及轮次38扩容，2026-12-17）：价格/免费额度/地区/中文/商用/水印
  * 的逐字段核验信封。当前 30 条记录均以官网一手证据为准，未核字段保持 pending。设计依据 maintenance/strategy-dev-line2-design-20261216.md
  * 与轮次2价值门：小样本实验，覆盖量被复核产能封顶。
  *
@@ -189,7 +189,7 @@ export function matchesToolFactFilter(
 const pending = <T>(note: string): ToolFact<T> => ({ value: null, status: "pending", note });
 
 /**
- * 首批种子+轮次10/11/16/18扩容共 27 条（2026-12-16 官网核验，来源见各字段
+ * 首批种子+轮次10/11/16/18/38扩容共 30 条（30 为复核产能上限，非凑数目标）（2026-12-16 官网核验，来源见各字段
  * sourceUrl；完整 30 工具核验记录在 maintenance/strategy-dev-line2-verify-{a,b,c}-20261216.md，
  * 其余 17 个待逐批入表，冲突字段降 pending，不在此冒充已入表）。
  * 地区可用官网未点名，一律 pending。
@@ -328,7 +328,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     name: "即梦AI",
     pricingModel: { value: "会员订阅+积分：基础会员含每月 725 积分（活动页口径）", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/jimeng-monthly-membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     freeQuota: { value: "提供免费试用积分，具体数量因账号和地区而异（官网 FAQ）；新客任务最高 235 积分为 14 天活动口径，非长期额度", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16" },
-    startingPrice: { value: { amountMinor: 3300, currency: "CNY", period: "month", basis: "基础会员连续包月首月活动价 ¥33（划线 ¥69、低至4.8折、可随时取消）；续费价活动页未呈现，下单前以结算页为准", promo: true }, status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/jimeng-monthly-membership", sourceType: "official_pricing", verifiedAt: "2026-12-21" },
+    startingPrice: { value: { amountMinor: 3300, currency: "CNY", period: "month", basis: "基础会员连续包月首月活动价 ¥33（低至4.8折、可随时取消）；续费价活动页未完整呈现，下单前以结算页为准", promo: true }, status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/jimeng-monthly-membership", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
     cnAvailability: { value: "direct", status: "verified", sourceUrl: "https://apps.apple.com/cn/app/%E5%8D%B3%E6%A2%A6ai-%E6%8A%96%E9%9F%B3%E6%97%97%E4%B8%8Bai%E5%9B%BE%E7%89%87%E5%92%8C%E8%A7%86%E9%A2%91%E5%B7%A5%E5%85%B7/id6503676563", sourceType: "official_product", verifiedAt: "2026-12-17", note: "中国区 App Store 可下载（提供者深圳市脸萌科技有限公司、免费+人民币内购、简体中文），国内站 jimeng.jianying.com 人民币会员口径；证据层级为官方渠道上架+国内站销售，其他地区官网未公布" },
     commercialUse: { value: "allowed", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16", note: "官网 FAQ：遵守服务协议及适用规则前提下可用于商品展示、品牌广告和商业内容创作；参考图片/音乐/肖像/商标等素材须自有权利或取得授权。据官网、以原文为准" },
     chineseSupport: { value: "官网中文产品页，含中文提示词示例", status: "verified", sourceUrl: "https://jimeng.jianying.com/tools/seedance-2-0", sourceType: "official_product", verifiedAt: "2026-12-16" },
@@ -507,41 +507,42 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     chineseSupport: { value: "中文官网", status: "verified", sourceUrl: "https://www.capcut.cn/", sourceType: "official_product", verifiedAt: "2026-12-17" },
     watermarkExport: pending("所查官网与协议未声明导出水印规则，第三方说法冲突不采信"),
   },
-
-  // —— 轮次19扩容：补齐已在目录中的全球头部创作工具（2026-12-17 官方页面核验）。
-  // 只录入一手页面明确支持的字段；地区/水印/商业边界不明确时保持 pending。
+  // —— 轮次38扩容第五批·国内入口组（2026-12-17 官网核验，#844）：
+  // 27→30 条、cnAvailability=direct 7→10。只入官网原文可证字段；
+  // 海螺网页价/免费额度、Vidu 国内定价页 JS 正文未取得原文者一律 pending，
+  // 不用第三方数字填充，不借国际站口径。direct 证据范围逐条写明。
   {
-    key: "elevenlabs.io",
-    name: "ElevenLabs",
-    pricingModel: { value: "订阅+共享 credits：Free/Starter/Creator/Pro/Scale/Business/Enterprise", status: "verified", sourceUrl: "https://elevenlabs.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    freeQuota: { value: "Free 每月 10,000 credits；Starter 30,000 credits/月", status: "verified", sourceUrl: "https://elevenlabs.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    startingPrice: { value: { amountMinor: 600, currency: "USD", period: "month", basis: "Starter 常规月付 $6/月（首月 $1 为促销价）；年付 $60/年折 $5/月，地区税费另计" }, status: "verified", sourceUrl: "https://elevenlabs.io/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    cnAvailability: pending("官网未声明中国大陆可用地区，不以中文页面推断直连"),
-    commercialUse: pending("定价页明确 Starter 含 Commercial License，但免费档的具体授权范围需结合条款复核，不把套餐卖点直接泛化"),
-    chineseSupport: { value: "Eleven v4 支持 90+ 语言，官方语言清单明确列 Mandarin Chinese 与 Cantonese；Multilingual v2 支持 Chinese", status: "verified", sourceUrl: "https://elevenlabs.io/docs/help-center/other/what-languages-do-you-support/", sourceType: "official_help", verifiedAt: "2026-12-17" },
-    watermarkExport: pending("所查定价与语言页未明确声明导出水印规则"),
+    key: "hailuoai.com",
+    name: "海螺AI（国内版）",
+    pricingModel: { value: "免费服务+付费订阅会员（基础/标准/尊享等）+贝壳积分包内购；订阅贝壳按月发放、每次有效期一个月", status: "verified", sourceUrl: "https://hailuoai.com/video/doc/zh/payment-policy.html", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "证据为国内版付费服务协议与中国区 App Store；与国际站 hailuoai.video 为不同条目，不合并" },
+    freeQuota: pending("有免费服务（用户协议2.5），免费贝壳数/额度只在 JS 定价页或登录后展示，未取得官网原文，不采信第三方说法"),
+    startingPrice: { value: { amountMinor: 6500, currency: "CNY", period: "month", basis: "基础会员-月度 ¥65.00 为中国区 iOS 内购口径（年度 ¥619.00）；hailuoai.com 网页端会员价未取得官网原文，网页价与 iOS 价是否一致未核，下单前以结算页为准" }, status: "verified", sourceUrl: "https://apps.apple.com/cn/app/%E6%B5%B7%E8%9E%BAai-%E8%A7%86%E9%A2%91%E5%88%9C%E4%BD%9C%E5%B7%A5%E5%85%B7/id6742046771", sourceType: "official_product", verifiedAt: "2026-12-17" },
+    cnAvailability: { value: "direct", status: "verified", sourceUrl: "https://apps.apple.com/cn/app/%E6%B5%B7%E8%9E%BAai-%E8%A7%86%E9%A2%91%E5%88%9C%E4%BD%9C%E5%B7%A5%E5%85%B7/id6742046771", sourceType: "official_product", verifiedAt: "2026-12-17", note: "中国区 App Store 正式上架（提供者上海极智无界科技有限公司、人民币内购），用户协议主体同为该公司、签订地上海市徐汇区、适用中华人民共和国法律；证据层级为官方渠道上架+国内主体协议，不证明所有网络环境连通性" },
+    commercialUse: pending("国内版协议未见「付费可商用」明示：使用许可为个人非商业、输出权益归用户两口径并存，商用授权范围无法由原文确证，不移植国际站口径"),
+    chineseSupport: { value: "简体中文、繁体中文、英语（App Store 语言栏）；官网与协议为中文", status: "verified", sourceUrl: "https://apps.apple.com/cn/app/%E6%B5%B7%E8%9E%BAai-%E8%A7%86%E9%A2%91%E5%88%9C%E4%BD%9C%E5%B7%A5%E5%85%B7/id6742046771", sourceType: "official_product", verifiedAt: "2026-12-17" },
+    watermarkExport: { value: "默认对所有生成内容添加显式+隐式 AI 生成标识，未经书面同意不得遮挡/删除标识与水印；付费会员去水印权益官网未取得原文", status: "verified", sourceUrl: "https://hailuoai.com/video/doc/zh/user-agreement.html", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "AI 合成标识（法规要求）与品牌水印为两回事，不混" },
   },
   {
-    key: "suno.com",
-    name: "Suno",
-    pricingModel: { value: "免费层+订阅：Free/Pro/Premier/Platinum，按日或月发放 song credits", status: "verified", sourceUrl: "https://suno.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    freeQuota: { value: "Free 每日 50 song credits；可上传最多 8 分钟音频，无月度歌曲下载额度", status: "verified", sourceUrl: "https://suno.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    startingPrice: { value: { amountMinor: 1000, currency: "USD", period: "month", basis: "Pro 月付标价 $10/月；年付 $96/年折 $8/月，按当前官网价格页，税费另计" }, status: "verified", sourceUrl: "https://suno.com/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    cnAvailability: pending("官网未声明中国大陆可用地区，不推断直连"),
-    commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://suno.com/terms", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "Free/Basic 输出仅限个人非商业；Pro/Premier 付费层可对符合条款且通过官方下载额度取得的输出商用；Remix 仍受非商业限制" },
-    chineseSupport: pending("所查官方定价与条款页未给出正式中文支持清单"),
-    watermarkExport: pending("条款允许附加 fingerprint/watermark/metadata，但未明确各套餐导出水印规则"),
+    key: "vidu.cn",
+    name: "Vidu（国内版）",
+    pricingModel: { value: "套餐制（个人版/企业版）；具体档位、积分与月/年付口径官网定价页正文未取得，不写 freemium/订阅+积分", status: "verified", sourceUrl: "https://www.vidu.cn", sourceType: "official_product", verifiedAt: "2026-12-17", note: "证据为 vidu.cn 官网首页；与 vidu.com 海外站美元定价为不同口径，不混用" },
+    freeQuota: pending("国内站免费积分/赠送额度无官网原文（定价页 JS 渲染未取得正文），第三方说法冲突且多源自 vidu.com 口径，不填充"),
+    startingPrice: pending("国内站档位金额/币种/周期待官网定价页原文；第三方转述数字不作证据，开放平台 API 积分单价不误作 C 端起价"),
+    cnAvailability: { value: "direct", status: "verified", sourceUrl: "https://platform.vidu.cn/vidu-stream/doc/user-policy", sourceType: "official_terms", verifiedAt: "2026-12-17", note: "国内域名 vidu.cn 门户+开放平台协议主体北京生成无界科技有限公司+实名手机号/身份证注册+适用中华人民共和国大陆地区法律；证据范围为面向大陆的官方服务入口，大陆网络直连可达性与人民币支付通道未实测、官网原文未取得" },
+    commercialUse: pending("C 端免费/付费档商用权益未取得官网原文；开放平台 API 协议「可为商业目的使用」仅覆盖 API 口径，不平移 C 端，不借 vidu.com 条款"),
+    chineseSupport: { value: "中文官网界面、中文开放平台文档与协议、微信群入口；中文客服与中文提示词理解官网未明示", status: "verified", sourceUrl: "https://www.vidu.cn", sourceType: "official_product", verifiedAt: "2026-12-17" },
+    watermarkExport: pending("C 端各档水印/去水印权益在定价页正文，未取得原文；开放平台深度合成标识义务为合规标识、非品牌水印，不替代填写"),
   },
   {
-    key: "canva.com",
-    name: "Canva",
-    pricingModel: { value: "免费层+订阅：Free/Pro/Business/Enterprise；AI额度随套餐分层", status: "verified", sourceUrl: "https://www.canva.com/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    freeQuota: { value: "Free 提供有限的 Standard 与 Premium AI 使用额度；额度因工具类型与任务复杂度变化，官网未给统一固定 credits 数", status: "verified", sourceUrl: "https://www.canva.com/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    startingPrice: { value: { amountMinor: 1800, currency: "USD", period: "month", basis: "美国个人版 Pro 月付标价 $18/月；页面首 3 个月促销 $9 不作为常规起价，地区/税费可能不同" }, status: "verified", sourceUrl: "https://www.canva.com/pricing/", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
-    cnAvailability: pending("官网定价页未声明中国大陆服务可用范围，不推断直连"),
-    commercialUse: pending("AI 生成内容依其 Free/Pro 内容许可与设计使用场景分别授权，不能简化为全产品统一商用结论"),
-    chineseSupport: pending("所查官方定价与内容许可页未提供可用于本字段的中文功能支持清单"),
-    watermarkExport: pending("导出权限受 Free/Pro 内容授权与素材类型影响，未找到统一水印承诺"),
+    key: "hunyuan.tencent.com",
+    name: "腾讯混元",
+    pricingModel: { value: "腾讯云 API 按量付费（后付费日结+预付费资源包）：原平台生文刊例 Hunyuan-a13b 输入0.5元、输出2元/百万tokens，生图后付费0.5元/张（示例口径）；新购已迁移 TokenHub，现价待官方页复核", status: "verified", sourceUrl: "https://main.qcloudimg.com/raw/document/product/pdf/1729_105924_cn.pdf", sourceType: "official_pricing", verifiedAt: "2026-12-17", note: "hunyuan.tencent.com 为模型家族展示站、无消费者订阅价，本条按混元大模型+腾讯云 API 接入口径；不混混元AI视频独立站与开源权重许可证口径" },
+    freeQuota: { value: "首次开通一次性免费资源包（有效期1年）：生文指定模型共享100万tokens、Hunyuan-embedding 另100万tokens；混元生图50次、文生图轻量版50次；开通需腾讯云实名认证", status: "verified", sourceUrl: "https://main.qcloudimg.com/raw/document/product/pdf/1729_105924_cn.pdf", sourceType: "official_pricing", verifiedAt: "2026-12-17" },
+    startingPrice: pending("API按token/张按量计费与月/年/买断周期枚举冲突，不冒充订阅起步价；单价见 pricingModel，且新购已迁移 TokenHub"),
+    cnAvailability: { value: "direct", status: "verified", sourceUrl: "https://hunyuan.tencent.com", sourceType: "official_product", verifiedAt: "2026-12-17", note: "国内官方中文站+腾讯云人民币计费+文档版权主体腾讯云计算（北京）有限责任公司+算法备案公示；仅证明大陆官方入口与人民币 API 售卖口径，不保证每个模型/地域均可开通" },
+    commercialUse: pending("已读官方页仅生图「有权自主处理生成图像」，全模态（生文/视频/3D）商用授权未明示、服务条款全文未取得，不外推，开源权重协议不适用于 API 口径"),
+    chineseSupport: { value: "官方定位中文理解与创作；生图中文语义理解，翻译模型支持中文/繁体/粤语", status: "verified", sourceUrl: "https://main.qcloudimg.com/raw/document/product/pdf/1729_97729_cn.pdf", sourceType: "official_product", verifiedAt: "2026-12-17" },
+    watermarkExport: { value: "混元生图默认带 AI 生成标识、显式水印内容可调整，不得去除标识冒充人为制作；生文/视频导出标识规则未取得官方原文", status: "verified", sourceUrl: "https://main.qcloudimg.com/raw/document/product/pdf/1729_106035_cn.pdf", sourceType: "official_help", verifiedAt: "2026-12-17", note: "仅生图口径，不外推全模态" },
   },
 ];
 

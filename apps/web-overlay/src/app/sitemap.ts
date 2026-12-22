@@ -6,8 +6,10 @@ import { hubGet } from '@/lib/server/hub'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
+import { selectCnDirect } from '@/lib/cn-direct'
 import {
   categoryEntries,
+  cnDirectEntries,
   collectionEntries,
   countCategorySites,
   sceneEntries,

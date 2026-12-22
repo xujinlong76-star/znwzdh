@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { loadBrandName } from '@/lib/seo/metadata'
+import { loadBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 
 /**
@@ -23,6 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: '我的收藏', template: '%s · 我的收藏 - ' + brand },
     description: '你收藏的站点',
     robots: { index: false, follow: true },
+    // 分享卡 og:url 自指（#917）；noindex 页不写 canonical。文案静态通用，不回显收藏内容。
+    ...(await pageShareMetadata({ url: '/favorites', title: '我的收藏', description: '你收藏的站点' })),
   }
 }
 

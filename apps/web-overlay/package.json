@@ -45,7 +45,7 @@
     "isomorphic-dompurify": "^4.10.0",
     "lucide-react": "^1.90.0",
     "lunar-javascript": "1.7.9",
-    "next": "16.5.1",
+    "next": "16.5.3",
     "next-themes": "^0.4.6",
     "pinyin-pro": "^3.29.5",
     "react": "19.3.1",
@@ -73,7 +73,7 @@
     "postcss": "8.5.35",
     "shadcn": "^4.24.1",
     "tailwindcss": "4.3.5",
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   },
   "//pnpm": "pnpm 11 起不再读 package.json 的 pnpm 字段（会打印 ignored 警告）。本项目的 overrides 与 allowBuilds 已迁到同目录 pnpm-workspace.yaml——Docker 里 apps/web 是独立安装的，读不到仓库根的配置。",
   "browser": {

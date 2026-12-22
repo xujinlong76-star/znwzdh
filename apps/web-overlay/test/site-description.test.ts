@@ -191,6 +191,31 @@ describe('homeMetaDescription 双口径显式化', () => {
       homeMetaDescription({ brand: '山羊胡', rawDescription: '原文案', totalCollected: 100, curatedNavigable: 0, rootCount: 1 }),
     ).toBe('原文案')
   })
+  it('退回原文案同样守 160 上限，合成文案也不超上限', () => {
+    expect(
+      homeMetaDescription({ brand: '山羊胡', rawDescription: '长'.repeat(300), totalCollected: 0, curatedNavigable: 0, rootCount: 0 }),
+    ).toHaveLength(SITE_DESCRIPTION_MAX)
+    const composed = homeMetaDescription({
+      brand: '山'.repeat(80),
+      rawDescription: '短',
+      totalCollected: 123456,
+      curatedNavigable: 12345,
+      rootCount: 99,
+    })
+    expect(composed.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
+  it('原文案为空且计数取不到：品牌通用兜底不留空、不编数字', () => {
+    const d = homeMetaDescription({
+      brand: '山羊胡',
+      rawDescription: '   ',
+      totalCollected: 0,
+      curatedNavigable: 0,
+      rootCount: 0,
+    })
+    expect(d.startsWith('山羊胡网址导航')).toBe(true)
+    expect(d).not.toMatch(/\d/)
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
 })
 
 describe('hotMetaDescription / briefMetaDescription 实算条目数', () => {

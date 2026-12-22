@@ -253,6 +253,8 @@ export function publicPluginReview<T extends object>(
   opts: { ownView?: boolean } = {},
 ): Record<string, unknown> {
   const review = reviewInput as Record<string, unknown>;
+  // 写侧 __proto__ 安全：先收集 entries 再 Object.fromEntries 建 own 属性，
+  // 避免普通赋值对 __proto__ 只触发原型 setter、数据静默丢失（#878 残值注释）。
   const entries: Array<[string, unknown]> = [];
   for (const field of PUBLIC_PLUGIN_REVIEW_FIELDS) {
     if (field in review) entries.push([field, review[field]]);

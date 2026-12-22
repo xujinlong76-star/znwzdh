@@ -5,13 +5,13 @@ import { siteOrigin } from '@/lib/seo/origin'
 import { hubGet } from '@/lib/server/hub'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
-import { failedSitemapSources, siteBatchOutcome } from '@/lib/seo/sitemap-failure'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
 import {
   categoryEntries,
   collectionEntries,
   countCategorySites,
   sceneEntries,
+  similarEntries,
   siteEntries,
   staticEntries,
   tagEntries,
@@ -39,15 +39,10 @@ import {
  *    站点列表的取数 TTL 同样收到 300s，保证「条目」与「计数」同频（仍有
  *    300s 窗口，但已从小时级降到分钟级）。
  *
- * 4. 取数失败即抛错（2026-11-11 全线失败起，2026-12-18 扩到任一路）：
- *    实测教训：中枢抖动期生成的降级版会被缓存 300s，爬虫在窗口内抓到
- *    会以为消失的那族页面不存在；而生成抛错时 SWR 继续供上次的好版本并
- *    后台重试，严格优于把降级版钉死。旧判据只在四路内容数据全部失败时
- *    抛，任一路单独失败时整族 URL 静默消失（站点路失败还会连带分类计数
- *    全 0、分类页被门槛过滤，一次失败丢两族）；插件/场景路更无失败信号。
- *    现判据：六路（站点/标签/分类/合集/场景/插件）任一返回失败信号
- *    （null）即抛；空数组是合法空数据（首部署空库）照常输出。分页中途
- *    失败同样判整路失败，不再当正常结束静默截断。
+ * 活跃站点是主清单：任何必需站点页取数失败，都拒绝缓存不完整快照；
+ * 构建期尚无预览中枢时保留静态占位。运行期再验证失败让旧的好快照继续服务
+ * （若没有可用旧快照，让错误可见，不能返回一张表面正常却缺掉大部分链接的地图）。
+ * 其他附属族保留原有容错，真实空库仍是合法状态。
  */
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
@@ -63,8 +58,7 @@ const MAX_SITE_PAGES = 20
  * 插件列表直连中枢，不再通过公开域名自取 /api/hub/plugins：
  * 自取依赖对外 origin 与 route 转发，且 origin 解析失败时整份 sitemap 直接为空。
  */
-/** 返回 null 表示取数失败，与「取到空数组」严格区分（文件头第 4 条）。 */
-async function loadPublishedPlugins(): Promise<SitemapPluginRef[] | null> {
+async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
   const rows: SitemapPluginRef[] = []
   let fetched = 0
 
@@ -74,7 +68,7 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[] | null> {
       `/api/plugins?limit=${PAGE_SIZE}&offset=${offset}&sort=updated`,
       0,
     )
-    if (!body) return null
+    if (!body) break
 
     const items = Array.isArray(body.items) ? body.items : []
     fetched += items.length
@@ -105,15 +99,13 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[] | null> {
  * 改成每页 1000（`/api/sites` 的 limit 上限）后只需 5 页，再按 4 路并发取，
  * 首屏与缓存命中的往返次数都明显下降。
  *
- * 停止条件仍以「某页不满」为准：并发批次里遇到第一个短页就丢弃该批次的后续结果，
- * 保证不把空页/越界页拼进 sitemap。取到 MAX_SITE_PAGES × SITE_LIMIT 仍未结束时
- * 截断，防止异常数据把响应拖死。
+ * 真实短页才标志列表结束：忽略该页后已并发发出的推测请求。
+ * 短页之前的失败不能当作结束，否则只缓存前缀。请求数严格受 MAX_SITE_PAGES 限制。
  */
 const SITE_BATCH = 4
 
 /**
- * 返回 null 表示**取数失败**（首page 或分页中途任一页失败），与「取到
- * 空数组」（库里真没站点）严格区分（文件头第 4 条）。
+ * 任一必需页缺失或响应形状无效返回 null；与真实空列表 [] 严格分开。
  */
 async function loadActiveSites(): Promise<SiteRef[] | null> {
   const first = await hubGet<SiteRef[]>(
@@ -137,10 +129,16 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
       ),
     )
 
-    const outcome = siteBatchOutcome(batch, SITE_LIMIT)
-    if (outcome.failed) return null
-    out.push(...outcome.rows)
-    if (outcome.done) break
+    let done = false
+    for (const rows of batch) {
+      if (!Array.isArray(rows) || rows.length > SITE_LIMIT) return null
+      out.push(...rows)
+      if (rows.length < SITE_LIMIT) {
+        done = true
+        break
+      }
+    }
+    if (done) break
     offset += SITE_LIMIT * SITE_BATCH
   }
 
@@ -151,7 +149,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
  * 全站 sitemap：静态页 + 站点/标签/分类/合集/场景/插件/作者。
  *
  * 数据来源：六路并行取数（插件、站点、标签、分类、合集、场景）；
- * 任一路取数失败时抛错，保留上次生成的好版本。
+ * 必需的活跃站点清单失败时抛错，不缓存不完整快照。
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // origin 在缓存作用域外解析：siteOrigin 的请求头兜底会读 headers()，
@@ -165,15 +163,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
  * Cache Components 形态：整份清单一个 'use cache' 条目，300s 后台刷新
  * （与迁移前 ISR revalidate=300 同频）。内部 hubGet 不再叠 fetch Data Cache
  * （传 0），单层缓存避免双轨不一致；写侧 revalidateTag(HUB_CACHE_TAG) 仍可
- * 主动失效。任一路失败时抛错：填充失败不入缓存，旧条目继续供数（文件头
- * 第 4 条的防降级语义在 SWR 下保持）。
+ * 主动失效。站点清单失败时抛错，避免用缺条目的快照替换上次的好版本。
  */
 async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
   'use cache'
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
 
-  // 并行取六路数据；任何一路失败都返回 null（空数组是合法空数据）。
+  // 站点库存是关键源；附属族仍按原口径容错。
   const [plugins, sites, tags, categories, collections, scenePayload] = await Promise.all([
     loadPublishedPlugins(),
     loadActiveSites(),
@@ -183,28 +180,17 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 0),
   ])
 
-  // 任一路取数失败：抛错让 SWR 保留上次的好版本（文件头第 4 条），
-  // 不把缺族的降级清单缓存下来冒充全站地图。
-  // 例外：生产构建期预渲染没有「上次的好版本」，抛错会直接杀掉整个
-  // build（round19 ISR 抽查实证：CI 自建预览时中枢未就绪）。构建期
-  // 先产出静态页清单占位，cacheLife 300s 后运行时后台刷新自愈补全。
-  const failed = failedSitemapSources({
-    sites,
-    tags,
-    categories,
-    collections,
-    scenes: scenePayload,
-    plugins,
-  })
-  if (failed.length > 0) {
-    if (process.env.NEXT_PHASE === 'phase-production-build') {
-      return staticEntries(origin)
-    }
-    throw new Error(`sitemap: 数据源取数失败（${failed.join(', ')}），站点清单不完整/附属族缺失时不提交本次快照，保留上次生成的版本`)
+  // 无中枢的构建允许静态占位；运行期不能用缺失的站点快照替换好版本。
+  if (sites === null) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') return staticEntries(origin)
+    throw new Error('sitemap: 活跃站点清单不完整，不提交本次快照')
   }
 
   return [
     ...staticEntries(origin),
+    // 平替详情页精选种子：恢复线上已提交的 5 条 /similar/{domain}，
+    // 不扩围批量提交（口径见 sitemap-entries.ts SIMILAR_SEED_DOMAINS）。
+    ...similarEntries(origin),
     ...siteEntries(origin, sites ?? []),
     ...tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX),
     // 根页也要进 sitemap：新树里它是一级导航入口，站点数来自子树聚合。
@@ -212,12 +198,12 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     ...categoryEntries(
       origin,
       categories ?? [],
-      descendantSiteCounts(categories ?? [], countCategorySites(sites ?? [])),
+      descendantSiteCounts(categories ?? [], countCategorySites(sites)),
       MIN_SITES_FOR_CATEGORY_INDEX,
     ),
     ...collectionEntries(origin, collections ?? []),
     ...sceneEntries(origin, scenePayload?.scenes ?? []),
-    ...pluginSitemapEntries(origin, plugins ?? []),
-    ...authorSitemapEntries(origin, plugins ?? []),
+    ...pluginSitemapEntries(origin, plugins),
+    ...authorSitemapEntries(origin, plugins),
   ]
 }

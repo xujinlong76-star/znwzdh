@@ -80,10 +80,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (probe.status === 'miss') notFound()
   const canonical = `/collections/${encodeURIComponent(safeSlug)}`
   if (probe.status === 'failed') {
-    // 降级：不编造合集名，用通用标题（与改版前一致）
+    // 降级：不编造合集名，用通用标题（与改版前一致）。
+    // noindex, follow 与 site/[id] 降级分支同口径：中枢抖动时这份通用标题
+    // 薄壳会被 ISR 当正常快照落盘，本族又进 sitemap——不盖章，爬虫在缓存
+    // 窗口内拿到的是可索引空页；下一 revalidate 周期正常快照覆盖，章随之消失。
     return {
       title: '合集详情',
       description: '该合集收录的站点',
+      robots: 'noindex, follow',
       alternates: { canonical },
       ...(await pageShareMetadata({
         url: canonical,

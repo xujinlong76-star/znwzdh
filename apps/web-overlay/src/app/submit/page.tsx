@@ -2,6 +2,7 @@ import { Metadata } from 'next/types'
 import { Suspense } from 'react'
 import { Container } from '@/components/ui/container'
 import { SubmissionForm } from '@/components/submission-form'
+import { SubmissionReceiptLookup } from '@/components/submission-receipt-lookup'
 import { getFileContent } from '@/lib/github'
 import { ClipboardList } from 'lucide-react'
 import type { NavigationData } from '@/types/navigation'
@@ -110,6 +111,9 @@ async function SubmitBody({
                     initialTitle={prefill.initialTitle}
                     initialUrl={prefill.initialUrl}
                 />
+
+                {/* 回执查询入口：匿名投稿人凭保存的查询凭据查状态 */}
+                <SubmissionReceiptLookup />
 
                 {/* 投稿说明 */}
                 <div className="p-4 sm:p-6 rounded-2xl border border-border/60 bg-muted/20 space-y-3.5 text-xs shadow-2xs">

@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-20T05:12:20.340Z",
+  "generatedAt": "2026-12-22T11:18:19.246Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 247,
+    "docsMdDisk": 249,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 68
+    "scriptsCheckMjs": 69
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -1160,6 +1160,18 @@
       "status": "historical"
     },
     {
+      "path": "strategy/maintenance-20261222-1228-regen-source-only.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1828.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/seo-category-degraded-noindex-20261218.md",
       "tracked": false,
       "source": "disk-extra",
@@ -1412,6 +1424,12 @@
       "status": "historical"
     },
     {
+      "path": "strategy/strategy-round114-20261221-0328.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/wool-space-research-20261216.md",
       "tracked": false,
       "source": "disk-extra",
@@ -1494,12 +1512,6 @@
       "tracked": true,
       "source": "git-tracked",
       "status": "current"
-    },
-    {
-      "path": "strategy/strategy-dev-round-47.md",
-      "tracked": false,
-      "source": "disk-extra",
-      "status": "historical"
     }
   ],
   "deliverables": {
@@ -1791,7 +1803,11 @@
       },
       {
         "file": "check-generated-consistency.mjs",
-        "purpose": "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红"
+        "purpose": "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红；--source-only 只查迁移 manifest 与 check 脚本登记（PR 阶段用，不依赖三件套）"
+      },
+      {
+        "file": "check-generated-not-in-pr.mjs",
+        "purpose": "PR 阶段禁带文档生成物三件套（方案 B2 PR 侧闸，#1019）：pull_request diff 含 docs/CODEBASE_FILE_INDEX.md / docs/docs-index.json / docs/metrics.json 任一精确路径即判红，合并后由 regen-generated-docs 统一重出；非 PR 上下文跳过"
       },
       {
         "file": "check-extensions.mjs",

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { loadBrandName } from '@/lib/seo/metadata'
+import { loadBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 import { MeLayoutChrome } from '@/components/user-center/me-layout-chrome'
 
 /**
@@ -24,6 +24,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: '用户中心', template: '%s - ' + brand },
     description: '账号、收藏、搜索历史、个性化偏好与数据管理',
     robots: { index: false, follow: true },
+    // 分享卡 og:url 自指（#920）；noindex 页不写 canonical。
+    ...(await pageShareMetadata({ url: '/me', title: '用户中心', description: '账号、收藏、搜索历史、个性化偏好与数据管理' })),
   }
 }
 

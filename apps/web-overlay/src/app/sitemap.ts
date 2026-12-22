@@ -207,5 +207,7 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     ...sceneEntries(origin, scenePayload?.scenes ?? []),
     ...pluginSitemapEntries(origin, plugins),
     ...authorSitemapEntries(origin, plugins),
+    // 国内直连承接页条件收录：证据达门槛才提交，降级时与页面 noindex 同频摘除。
+    ...cnDirectEntries(origin, selectCnDirect()),
   ]
 }

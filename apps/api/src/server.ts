@@ -121,9 +121,6 @@ import { similarRoutes } from "./routes/similar.ts";
 import { crawlSourcesRoutes } from "./routes/crawl-sources.ts";
 import { crawlOperationsRoutes } from "./routes/crawl-operations.ts";
 import { authBetterRoutes } from "./routes/auth-better.ts";
-import { assertProductionCors } from "./server-cors-guard.ts";
-export { assertProductionCors };
-
 declare module "fastify" {
   interface FastifyInstance {
     /** 注册期 onRoute 收集的完整路由表（只读快照，与 /api/openapi.json 同源） */

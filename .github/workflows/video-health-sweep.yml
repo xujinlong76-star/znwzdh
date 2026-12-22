@@ -6,7 +6,7 @@ name: video-health-sweep
 #   B 站下架的视频会一直挂在库里，用户点开才发现是死链。
 #
 # 前置配置（仓库 Settings → Secrets and variables → Actions）：
-#   NAVHUB_SITE_URL  variable，站点根地址，例如 https://www.58q8.com（不带尾斜杠）
+#   NAVHUB_SITE_URL  variable，站点根地址，例如 https://www.shanyanghu.com（不带尾斜杠）
 #   CRON_SECRET      secret，与服务端 CRON_SECRET 一致；未配置时服务端会 fail-closed 返回 503
 #
 # 时间选周日 03:17（UTC）：抄 video-harvest.yml 的错峰写法（整点最拥堵），跑在
@@ -16,7 +16,7 @@ name: video-health-sweep
 #   调度默认 dryRun=true，只出报告不写库。人工看过至少一轮报告、确认死链判定
 #   可信后，把下面的 SCHEDULED_DRY_RUN 改为 'false' 再跑真实写回；autoPrune
 #   （自动删确认失效的条目）在人工复核过至少一轮真实报告之前不得开。
-#   站点尚未上线时调度调不通（58q8.com 还没跑本站应用）；接线先合，
+#   站点尚未上线时调度调不通（shanyanghu.com 还没跑本站应用）；接线先合，
 #   首轮真实扫查等上线后。上线前可手动 dispatch 对本地/预发布实例验证通路。
 #
 # 已知局限（循环只能重试，不能覆盖全库）：

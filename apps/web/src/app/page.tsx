@@ -19,7 +19,11 @@ import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
-import { homeMetaDescription, homeMetaKeywords } from "@/lib/seo/site-description";
+import {
+  homeMetaDescription,
+  homeMetaKeywords,
+  SITE_DESCRIPTION_MAX,
+} from "@/lib/seo/site-description";
 import { descendantSiteCounts, sumCategoryCounts } from "@/lib/seo/category-totals";
 import { isCountableSiteItem } from "@/lib/site-counts";
 import { categoryUrlKey, isHiddenCategory } from "@/lib/seo/category-url";
@@ -367,7 +371,21 @@ async function loadHomeSeo() {
       })
     }
   }
-  return { title, description, brand };
+  // 收口：后台文案 ≥60 字原样用、计数取不到退原文案两条路径此前都无
+  // 160 上限，超长会被搜索引擎截半句；文案为空且计数取不到时还会产出
+  // 空 description。统一在此截 SITE_DESCRIPTION_MAX，空时走
+  // homeMetaDescription 的品牌通用兜底（无数字，不编造计数）。
+  const finalDescription = (
+    description.trim() ||
+    homeMetaDescription({
+      brand,
+      rawDescription: "",
+      totalCollected: 0,
+      curatedNavigable: 0,
+      rootCount: 0,
+    })
+  ).slice(0, SITE_DESCRIPTION_MAX);
+  return { title, description: finalDescription, brand };
 }
 
 /**

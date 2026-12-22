@@ -8,6 +8,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { indexSite } from "../index-site.ts";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
+import { parseIntParam } from "./shared.ts";
 
 // 注册回收站路由：回收站列表、恢复与彻底删除（登录用户）
 export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -18,7 +19,8 @@ export const trashRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, 
   /** 回收站列表（软删站点，倒序） */
   app.get("/api/trash", { config: { scope: "read" } }, async (req) => {
     const q = (req.query ?? {}) as Record<string, string>;
-    const limit = Math.min(Math.max(Number(q.limit) || 100, 1), 500);
+    // 小数/Infinity 不得直达 SQL LIMIT（datatype mismatch 500，#844）。
+    const limit = parseIntParam(q.limit, 100, 1, 500);
     return { items: await ctx.repo.listDeletedSites(limit) };
   });
 

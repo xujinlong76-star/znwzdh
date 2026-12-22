@@ -1,12 +1,14 @@
 import type { Metadata } from 'next'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { loadBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 
 /**
  * 标题层：`page.tsx` 是客户端组件（'use client'），无法导出 metadata，
  * 因此由这一层 server layout 提供。
  *
- * 标题只写页面名 —— 站点名由根 layout 的 title.template 统一追加。
+ * 标题模板在本层自带品牌后缀：根 layout 的 title.template 向孙级
+ * 传递时会被中间层字符串 title 截断（collections/layout 头注释有
+ * 2026-10-21 实测），指望根模板追加会让子页只剩光杆标题。
  */
 // 自愈周期（ISR 3600s）：本页是静态外壳（数据都在客户端）。缺 NAVHUB_SITE_URL 的
 // 构建会把 http://localhost:3000 兜底地址（canonical/og:url/og:image/JSON-LD）烤进
@@ -15,18 +17,14 @@ import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 export async function generateMetadata(): Promise<Metadata> {
-  const title = '我的收藏'
-  const description = '你收藏的站点'
+  const brand = await loadBrandName()
   return {
-    title,
-    description,
+    // 子页标题较泛（已移出/好久没打开/收藏回收站），模板补区名+品牌。
+    title: { default: '我的收藏', template: '%s · 我的收藏 - ' + brand },
+    description: '你收藏的站点',
     robots: { index: false, follow: true },
-    // 分享卡（#844）：此前无 openGraph/twitter，根 layout OG 无 url，
-    // 分享卡缺 og:url。经工厂补齐同源 title/description + 自指 og:url；
-    // robots noindex 不动、不写 canonical（noindex 页 canonical 是冲突
-    // 信号，照 #909/#914/#916 口径）。文案为静态通用文案，绝不回显
-    // 用户收藏的工具名/数量/用户名（分享卡会被平台按 og:url 缓存）。
-    ...(await pageShareMetadata({ url: '/favorites', title, description })),
+    // 分享卡 og:url 自指（#917）；noindex 页不写 canonical。文案静态通用，不回显收藏内容。
+    ...(await pageShareMetadata({ url: '/favorites', title: '我的收藏', description: '你收藏的站点' })),
   }
 }
 

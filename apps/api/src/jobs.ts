@@ -16,12 +16,12 @@
 
 import { EventEmitter } from "node:events";
 import { randomUUID } from "node:crypto";
-import { readFile, stat, unlink } from "node:fs/promises";
+import { unlink } from "node:fs/promises";
 import { canonicalizeUrl, siteDedupeKey, CONSECUTIVE_FAILURES_THRESHOLD, planPatrol } from "@navhub/core";
 import type { DnsResolverLike } from "@navhub/ai";
 import { chunkList, expireStaleDiscoveryCandidates } from "@navhub/store";
 import type { AppContext } from "./context.ts";
-import { assertRestoreStagingPath } from "./restore-staging.ts";
+import { assertRestoreStagingPath, readRestoreStagingPlan } from "./restore-staging.ts";
 import { runMcpAuditReconciliation } from "./jobs/tasks/mcp-audit-reconciliation.task.ts";
 import { runPluginAuditJob } from "./audit-queue-service.ts";
 import { runCrawlFetch } from "./jobs/tasks/crawl-fetch.task.ts";
@@ -320,15 +320,6 @@ export function jobEnqueueScope(kind: JobKind, payload: unknown): "write" | "adm
   }
   return "write";
 }
-
-/**
- * staging 文件的读取上限。
- *
- * 端点自己的 body limit 是 16MB（5 万站点约 9.3MB），正常 staging 远小于此；
- * 任务侧直接 `readFile` 前先看大小，挡的是「路径指到了别的大文件」——那种情况
- * 会先把整个文件读进内存才在 JSON.parse 失败，等于一次自伤的 OOM。
- */
-const RESTORE_STAGING_MAX_BYTES = 64 * 1024 * 1024;
 
 /**
  * SQLite 独立租约的有效期（不是「任务预算」）：崩溃后最多等这么久，别的实例就能接管。
@@ -2154,23 +2145,8 @@ export class JobRunner {
     // 只读 staging 目录内的文件：入队来源不止端点，payload 里的路径不可信。
     // 校验放在 try 外，越界路径要报自己的错，不能被当成「文件已被清理」。
     const stagingFile = assertRestoreStagingPath(stagingPath);
-    const stagingInfo = await stat(stagingFile).catch(() => {
-      // 可选读取：读不到按缺省值处理，调用方已处理空值。
-      return null;
-    });
-    if (stagingInfo && stagingInfo.size > RESTORE_STAGING_MAX_BYTES) {
-      throw new Error(
-        `backup_restore staging 文件超过上限（${stagingInfo.size} > ${RESTORE_STAGING_MAX_BYTES} 字节），拒绝读取`,
-      );
-    }
 
-    let plan: StagedPlan;
-    try {
-      plan = JSON.parse(await readFile(stagingFile, "utf8")) as StagedPlan;
-    } catch (err) {
-      // 文件不在 = 已被处理过或过期清理；明确失败，不要当成功（否则 status 会谎报完成）
-      throw new Error("读取恢复 staging 失败（可能已被处理或过期）：" + String((err as Error)?.message ?? "unknown"));
-    }
+    const plan = await readRestoreStagingPlan<StagedPlan>(stagingFile);
 
     const categories = plan.categories ?? [];
     const sites = plan.sites ?? [];

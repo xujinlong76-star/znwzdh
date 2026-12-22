@@ -116,6 +116,45 @@ export function isCountSortDegenerate(
   return countSortDegenerateKind(sort, items) !== null
 }
 
+const SORT_LABELS: Record<MarketplaceSort, string> = {
+  trending: '🔥 7天飙升榜',
+  new: '最新发布',
+  popular: '安装最多',
+  stars: '星标最多',
+  rating: '评分最高',
+  updated: '最近更新',
+}
+
+const DEGENERATE_SORT_LABELS: Partial<Record<MarketplaceSort, string>> = {
+  trending: '最新发布（暂无飙升数据）',
+  popular: '最新发布（暂无安装）',
+  stars: '最新发布（暂无星标）',
+  rating: '最新发布（暂无评价）',
+}
+
+const DEGENERATE_KIND_BY_SORT: Partial<Record<MarketplaceSort, CountSortDegenerateKind>> = {
+  trending: 'trending',
+  popular: 'install',
+  stars: 'star',
+  rating: 'review',
+}
+
+/**
+ * 排序下拉标签（假榜诚实化）：计数全 0 退化时排序实际等同最新发布，
+ * 标签本身须改口——只在下方小字注明、下拉仍叫「7天飙升榜」，
+ * 等于宣称一个不存在的榜。退化种类与排序不匹配时不改口（判定只对
+ * 当前排序成立，不得把子集结论套到别的排序上）。
+ */
+export function marketplaceSortLabel(
+  sort: MarketplaceSort,
+  degenerateKind: CountSortDegenerateKind | null,
+): string {
+  if (degenerateKind && DEGENERATE_KIND_BY_SORT[sort] === degenerateKind) {
+    return DEGENERATE_SORT_LABELS[sort] ?? SORT_LABELS[sort]
+  }
+  return SORT_LABELS[sort]
+}
+
 export interface MarketplaceFilterState {
   kind: string
   sort: MarketplaceSort

@@ -22,7 +22,7 @@
     "build": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@navhub/core": "workspace:*",
     "@navhub/store": "workspace:*",
     "@navhub/ai": "workspace:*",
@@ -31,6 +31,6 @@
   "//devDependencies:@navhub/api": "仅测试用：packages/mcp/test/*.test.ts 用 createContext/loadConfig 搭真实 AppContext 做工具端到端；运行时无反向依赖（src 只 import @navhub/store/@navhub/ai/@navhub/core，见 src/host-context.ts McpHostContext 注入；边界门禁 no-reverse-dependency 亦禁 packages→@navhub/api）。",
   "devDependencies": {
     "@navhub/api": "workspace:*",
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   }
 }

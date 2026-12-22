@@ -29,6 +29,7 @@ import {
   type ComparisonItem,
   type CompareDimensionKey,
 } from '@/lib/compare'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 分享的对照表公开页（/pub/compare/{slug}，服务端渲染 + 按需 ISR，
@@ -103,34 +104,49 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const canonical = shareCanonical(safeSlug)
   if (probe.status === 'failed') {
     // 降级壳（通用标题、无快照数据）noindex,follow，与详情页降级口径
-    // 统一（#869）；恢复后正常态自动可索引。
-    return {
+    // 统一（#869）；恢复后正常态自动可索引。标题/描述抽共享对象同源，
+    // 页面元信息与分享卡不各写一份字面量（守卫锁写死通用题只许一处）。
+    const fallback = {
       title: '对照表分享',
       description: '别人分享的对照表：冻结在某一天的只读对照，内容不再更新。',
+    }
+    return {
+      ...fallback,
       alternates: { canonical },
       robots: { index: false, follow: true },
+      // 降级分支同样补分享卡：分享页恰恰最需要 og:url/标题，
+      // 根布局 openGraph 无 url，漏了工厂卡片退回站点级。
+      ...(await pageShareMetadata({ url: canonical, ...fallback })),
     }
   }
-  const count = probe.data.snapshot.items.length
+  // 站点数以归一后条目为准（与正文 items 同口径）：快照条目全部
+  // 失效/畸形时正文只剩空态，原始条数会让描述与正文矛盾。
+  const count = probe.data.snapshot.items
+    .map((item) => normalizeComparisonItem(item))
+    .filter((item) => item !== null).length
   const frozen = formatFrozenDate(probe.data.snapshot.createdAt)
   // 标题用对比项真实站名（此前全站每张分享页同题「对照表分享」，搜索
   // 结果与分享卡都无法区分）；取不到站名才回通用题。分享卡走
   // pageShareMetadata 工厂补 og:url/twitter（根布局 openGraph 无 url，
-  // 此前本页分享卡漏网）。降级态分支不在本切片范围。
+  // 此前本页分享卡漏网）。降级态分支已于 2026-12-22 同口径补齐。
   const names = probe.data.snapshot.items
     .map((item) => normalizeComparisonItem(item)?.title.trim())
     .filter((name): name is string => Boolean(name))
-  const title =
+  const title = clampMetaTitle(
     names.length >= 2
       ? `${names[0]} vs ${names[1]}${count > 2 ? ` 等 ${count} 个站点` : ''}对照表`
       : names.length === 1
         ? `${names[0]} 对照表`
-        : '对照表分享'
+        : '对照表分享',
+  )
   const description = `冻结于 ${frozen} 的对照表，共 ${count} 个站点，只读，不再更新。`
   return {
     title,
     description,
     alternates: { canonical },
+    // ok 态归一后 0 站点与 failed 降级壳同口径 noindex,follow：
+    // 只剩空态的薄页不得收录，条目恢复后自动消失。
+    ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
     ...(await pageShareMetadata({ url: canonical, title, description })),
   }
 }

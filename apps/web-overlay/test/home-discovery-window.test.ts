@@ -110,6 +110,6 @@ describe('首页「站内搜索 × AI 找站 × 找相似」三合一唯一搜�
 
     const capsuleRow = readOverlay('src/components/home-capsule-row.tsx')
     expect(capsuleRow).toContain('role="heading" aria-level={1}')
-    expect(capsuleRow).toContain('山羊胡导航')
+    expect(capsuleRow).toContain('58q8导航')
   })
 })

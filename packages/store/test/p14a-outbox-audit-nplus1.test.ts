@@ -185,6 +185,19 @@ describe("P1-4A 审计脱敏", () => {
     expect(diff).toContain("正常标题");
   });
 
+  it("diff 含 __proto__ 键时不改原型、不丢键（CodeQL remote-property-injection）", async () => {
+    const diff = JSON.parse('{"__proto__":{"polluted":true},"constructor":"x","title":"正常"}') as unknown;
+    await repo.audit({ actor: "admin", action: "proto.key", target: "t", diff });
+    const row = (await repo.raw(
+      "SELECT diff FROM audit_logs WHERE action = 'proto.key' ORDER BY id DESC LIMIT 1",
+    ))[0];
+    const stored = String(row.diff);
+    expect(stored).toContain('"__proto__"');
+    expect(stored).toContain('"polluted":true');
+    expect(stored).toContain('"constructor":"x"');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
   it("存量 scrub：dry-run 只计数，apply 先归档原 diff 再改写", async () => {
     // 绕过 audit() 直接写一行历史明文（模拟旧代码落库）
     await repo.run(

@@ -326,6 +326,22 @@
 - 三方案：不做 / 改进现有（详情死链判定统一，本轮）/ 新建墓园+集成系统（否）。
 - 决策：统一判定**立即开发**；墓园页（触发=dead存量盘点+头部查询证据）、集成筛选（触发=场景渠道兼容实验使用率）**延后观察**；付费卖排名/隐藏替代品/强制回链**明确不做（永久）**。复查2027-01-17。
 
+### 轮次152（2026-12-22）DiscoverCRM × 对比枢纽/排序口径明示可学，Featured不披露与线索售卖不学
+- 英文CRM垂直选型站（Converted Media Ltd，英国，1–10人），自报30+并排对比/北美加拿大厂商全覆盖C级不采信，官方流量无、第三方仅定性Small不采用。P0五簇9.5/25：对比3（筛选式对比器维度标准化，vs页少且2017陈旧）、场景3（best+场景榜+字母序明示，榜单2017–2021未更新）、免费商用2（free文写额度无商用license区分、价格文2018过期）、平替1.5（无alternatives页型、仅Compare Similar+关停事件清单）、国内直连0。
+- 核验：产品/厂商双档案、规模分档/托管筛选维度可学；逐字段source/verifiedAt/TTL/探活全缺，厂商自助提交档案，条款as is免责不保证准确时效，弱于tool-facts。商业化一手：对比页Featured（NetSuite/Salesforce/Creatio）与付费关系不披露（付费排名未证实）、高意向线索按条售卖（21数据点）、白皮书/PDF留资墙，与意向售卖不做冲突只作反例。
+- SEO：对比枢纽承接comparison/pricing/features、场景榜承接best长尾、买家指南承接选型中段、关停页承接迁移意图可学；sitemap单文件408条扁平.html、死产品（SAP Anywhere/Base/Infusionsoft）仍索引为反面样本。开发价值门不过（队列345、瓶颈验收/部署/runner），只交深研。详见 strategy-round152-20261222-1828.md。复查2027-01-22。
+
+### 轮次146（2026-12-22）Serchen × 类目导语/平替→vs漏斗可学，付费置顶与无来源指数分不学
+- 英文B2B软件marketplace，自报949类目/109,851 apps，规模口径站内互斥C级不采信；官方流量A级缺失、第三方估算C级互斥（4.1万–13.8万/月）不采用。P0五簇10/25：平替4（产品页内嵌+vs入口，付费位污染）、对比4（双栏字段齐整、空字段页拉低）、免费商用2（逐档定价含免费额度，无商用核验/专题页）、国内直连0（robots封百度/搜狗）、中文场景0。
+- 核验：无source/verifiedAt/TTL/探活/方法披露，Serchen Index公式未披露，弱于tool-facts；反例：Salesforce与Salesforce UK同列、Trustpilot双Spotlight重复、对比页整段空字段、Freshsales免费档自相矛盾。商业化一手：Premium官方明示sit above standard listings+进竞品页+移除自家页竞品推荐，付费改排序已披露；线索/佣金未披露不推断，会员价官方未公开。SEO：robots区分search/ai-train、sitemap按页型/字母拆分可学；lastmod全同戳为反面样本。
+- 可迁移：类目导语+相关类目内链、逐档定价+FAQ+优缺点模板、平替→vs内链漏斗。不学付费置顶/付费移除竞品/价格黑箱/无来源指数分/大而全扩张。本轮事件：#1019已合入main bf6edba6，regen触发但红于一致性漂移（迁移manifest+check脚本69 vs 68），修复等克隆执行放行。详见 strategy-round146-20261222-1228.md。复查2027-01-22。
+
+### 轮次147（2026-12-22）Capterra × 切面页矩阵/三页型分工可学，sponsored 排第一与线索售卖不学
+- 英文 B2B 软件 marketplace/评论站；重要纠正：已不在 Gartner 旗下，G2 于 2026-01-29 宣布收购 Capterra/Software Advice/GetApp、2026-02-05 交割，四站同属 G2 Digital Markets 共用 listing/评论池（轮次137/139 归属口径据此更新）。规模自报站内互斥（评论 2M vs 2.5M）C 级不采信，官方流量无、第三方估算跨度近40倍不采用。
+- P0 五簇 13/25：平替 4（独立 alternatives 页型+免费/SMB/AI 分段，suggested alternatives 考虑 sponsorship 扣分）、对比 4（vs 结构化强、Fit% 黑箱、AI 摘要无来源）、免费商用 3（/s/free/ 切面+pricing 逐档较完整，无商用授权核验/source/verifiedAt）、场景 2（类目×功能×人群切面可学，无中文工作流场景）、国内直连 0（Shortlist 反要求 U.S. market presence，robots 封 Bytespider/DeepSeekBot）。
+- 核验：评论侧强（30+ 人工 QA、20+ control checks、激励披露，自报未审计）；产品事实无逐字段 source/verifiedAt/TTL/探活，模板陈旧反例（免费页列 iOS14/MacOS Big Sur、Numbers $0.01），弱于 tool-facts。商业化一手：sponsored 可排第一、线索资格售卖，费率未查到不推断。SEO：切面页（改「哪些产品出现」）主动索引、排序参数 robots 禁索引、sitemap 按页型拆12子索引，可学。
+- 可迁移：场景×约束切面页矩阵（入选门槛+verifiedAt 明示）、alternatives/pricing/vs 三页型分工填 tool-facts 核验字段、付费影响三层披露结构做核验方法页。不学付费置顶/线索售卖/搬运星级/Fit% 黑箱/模板陈旧不降级。开发价值门不过（队列约330、瓶颈验收/部署），只交深研，部署收录回路打通后再评场景切面最小实验。详见 strategy-round147-20261222-1328.md。复查2027-01-22。
+
 ### 轮次148（2026-12-22）SoftwareSuggest × 平替/对比页型与方法页可学，PPC优先排序与表述冲突不学
 - 印度英文B2B软件发现/评论/对比站（2014、Ahmedabad），规模自报互斥（50k+条目/1500+类目/1M+月流量）C级不采信，官方流量无、第三方估算互斥（约24万–36万/月）不采用。P0五簇13/25：平替4、对比4、免费商用2、场景2、国内直连1。
 - 核验：评论侧制度文本强（双徽章/人工审核/利益冲突三查）但激励评论+Assisted Reviews打折；产品事实厂商自述、无逐字段source/verifiedAt/TTL/探活，弱于tool-facts。商业化一手：Premium Listing明示压非付费、方法页自述各页型PPC产品优先，与评论指南「金钱不影响排序」直接冲突；套餐$4,000–$15,000、PPC/MQL线索售卖，意向数据一手未查到不推断。SEO：sitemap按页型拆27片、类目×切面扩页可学；robots禁comparestatic却收录compare、reviwe拼写进sitemap、free页混高价产品、测试条目进Leaders Matrix为反面样本。

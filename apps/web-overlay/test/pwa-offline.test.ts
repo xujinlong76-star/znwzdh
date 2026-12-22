@@ -41,7 +41,7 @@ describe("PWA: 离线阅读接线", () => {
     expect(sw).not.toContain("navhub-v6")
   })
 
-  it("SW v7 的 SHELL 覆盖 9 条 HTML 路由（不含 /search、不含 /me/* 子页）", () => {
+  it("SW v7 的 SHELL 覆盖 8 条 HTML 路由（与 OFFLINE_SHELL_ROUTES 一致，不含已删除的 /algorithms）", () => {
     const sw = overlaySource("public/sw.js")
     const shellBlock = sw.match(/const SHELL = \[([\s\S]*?)\]/)
     expect(shellBlock).not.toBeNull()
@@ -50,6 +50,11 @@ describe("PWA: 离线阅读接线", () => {
       expect(shell).toContain(route)
     }
     expect(shell).not.toContain("'/search'")
+    // /algorithms 已随算法实验室删除（2026-12-11）：lib 白名单已删，sw.js 不得再预缓存死路由
+    expect(shell).not.toContain("'/algorithms'")
+    // 精确路由集防漂移：SHELL 里 HTML 路由必须与 lib 白名单逐条一致
+    const htmlRoutes = [...shell.matchAll(/'(\/[^']*)'/g)].map((m) => m[1]).filter((p) => !/\.[a-z]+$/.test(p))
+    expect(htmlRoutes).toEqual(["/", "/offline", "/favorites", "/me", "/videos", "/scenes", "/hot", "/tags"])
     expect(shell).not.toContain("'/me/history'")
     expect(shell).not.toContain("'/me/data'")
     // 图标与 manifest 行保留

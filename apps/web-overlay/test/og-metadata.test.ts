@@ -25,6 +25,7 @@ const MIGRATED = [
   "graph/page.tsx",
   "hot/page.tsx",
   "videos/page.tsx",
+  "videos/player/page.tsx",
   "category/page.tsx",
   "category/[slug]/page.tsx",
   "category/[slug]/p/[n]/page.tsx",
@@ -39,6 +40,10 @@ const MIGRATED = [
   "site/[id]/page.tsx",
   "tags/page.tsx",
   "tags/[slug]/page.tsx",
+  "drama/page.tsx",
+  "weather/page.tsx",
+  // fixall 2026-12-22 10:17：/compare 分享卡补 og:url（noindex 页漏网，#844）
+  "compare/layout.tsx",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

@@ -13,7 +13,7 @@ import { SceneDetailResponse, SceneListResponse } from "./scene.ts";
 import { SearchHistoryPageResponse } from "./search-history.ts";
 import { SearchHotwordsResponse, SearchResponse } from "./search.ts";
 import { HealthResponse, SiteListResponse, SitePayload } from "./site.ts";
-import { ShortlinkCreateResponse, SiteReportCreateResponse, SiteReportReviewResponse, SiteReportsListResponse, SubmissionCreateResponse } from "./submissions.ts";
+import { ShortlinkCreateResponse, SiteReportCreateResponse, SiteReportReviewResponse, SiteReportsListResponse, SubmissionCreateResponse, SubmissionReceiptResponse } from "./submissions.ts";
 import { TaxonomyAuditResponse, TaxonomyBatchResponse, TaxonomyProposalMutationResponse } from "./taxonomy-admin.ts";
 import { CategoryCountsResponse, CategoryListResponse, CategoryPageResponse, CategoryPayload, TagListResponse } from "./taxonomy.ts";
 import { VideoDetailResponse, VideoListResponse } from "./videos.ts";
@@ -299,6 +299,7 @@ export const RESPONSE_SCHEMA_BINDINGS: Record<string, ResponseSchemaBinding> = {
   "POST /api/submissions": { schema: SubmissionCreateResponse, name: "SubmissionCreateResponse", status: "201" },
   "PATCH /api/submissions/{number}": { schema: SubmissionReviewResponse, name: "SubmissionReviewResponse" },
   "GET /api/submissions/feedback": { schema: SubmissionFeedbackResponse, name: "SubmissionFeedbackResponse" },
+  "GET /api/submissions/receipt/{siteId}": { schema: SubmissionReceiptResponse, name: "SubmissionReceiptResponse" },
   /* 站点纠错上报与复核（升级第 10 条） */
   "POST /api/sites/{id}/reports": { schema: SiteReportCreateResponse, name: "SiteReportCreateResponse", status: "201" },
   "GET /api/admin/site-reports": { schema: SiteReportsListResponse, name: "SiteReportsListResponse" },

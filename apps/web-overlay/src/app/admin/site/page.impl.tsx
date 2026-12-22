@@ -537,7 +537,7 @@ export default function SiteSettings() {
         {!degraded && missing && (
           <div className="rounded-xl border border-border/60 bg-muted/30 p-3 text-sm text-muted-foreground">
             中枢可达，但还没有站点配置记录：下方是空表单，<strong>保存即创建</strong>。
-            没填写的字段继续使用内置默认值（品牌名「山羊胡」、图标 /icons/icon-192.png）。
+            没填写的字段继续使用内置默认值（品牌名「58q8」、图标 /icons/icon-192.png）。
           </div>
         )}
         {banner && (

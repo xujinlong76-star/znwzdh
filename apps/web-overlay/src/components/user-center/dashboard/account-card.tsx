@@ -130,7 +130,7 @@ export function AccountCard({
     }
 
     const payload = {
-      appName: '山羊胡网址导航大全 (AI-Native Hub)',
+      appName: '58q8址导航大全 (AI-Native Hub)',
       format: 'navhub-local-full-backup',
       version: 1,
       schemaVersion: '5.0',

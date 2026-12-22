@@ -111,7 +111,7 @@ export function PluginAuditModal({ open, onOpenChange, plugin }: PluginAuditModa
         description={
           risky
             ? `插件「${plugin.name}」的审计报告存在风险项，安装前请仔细甄别`
-            : `插件「${plugin.name}」已通过山羊胡全自动代码沙盒与合规性审查`
+            : `插件「${plugin.name}」已通过58q8全自动代码沙盒与合规性审查`
         }
       >
 

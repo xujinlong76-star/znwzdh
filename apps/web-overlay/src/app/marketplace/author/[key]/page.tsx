@@ -70,7 +70,7 @@ export async function generateMetadata({
       // 约定——不显式写 imageUrl，og:image 会退回工厂默认图，动态卡成死路由
       // （与 marketplace/[slug] 同口径）；降级分支不指图，避免假信息卡。
       imageUrl: ogImageUrl(canonical),
-      imageAlt: `${data.author} · 山羊胡插件市场`,
+      imageAlt: `${data.author} · 58q8插件市场`,
     })),
   }
 }

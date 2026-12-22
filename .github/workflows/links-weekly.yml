@@ -96,7 +96,7 @@ jobs:
             --host-concurrency 2 --host-request-interval 500ms \
             --max-retries 2 --retry-wait-time 5 --timeout 30 \
             -X head,get --suggest --archive wayback \
-            --user-agent 'Mozilla/5.0 (compatible; ShanYangHu-LinkCheck/1.0; +https://www.shanyanghu.com)' \
+            --user-agent 'Mozilla/5.0 (compatible; 58q8-LinkCheck/1.0; +https://www.58q8.com)' \
             --github-token ${{ secrets.GITHUB_TOKEN }} \
             --format json --output lychee/out.json \
             --exclude '^https?://(www\.)?linkedin\.com' \

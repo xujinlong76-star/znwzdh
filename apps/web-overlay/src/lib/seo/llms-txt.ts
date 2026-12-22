@@ -28,7 +28,7 @@ export const LLMS_ENTRIES: ReadonlyArray<{
   { path: '/videos', label: 'AI 实战视频', note: 'AI 工具实操演示与教程合集' },
   { path: '/marketplace', label: '插件与网址包市场', note: '行业网址包、主题与多引擎搜索包' },
   { path: '/brief', label: '每日简报', note: 'AI 工具与行业动态简报' },
-  { path: '/about', label: '关于山羊胡导航', note: '站点定位与核验方法说明' },
+  { path: '/about', label: '关于58q8导航', note: '站点定位与核验方法说明' },
 ]
 
 /**
@@ -40,7 +40,7 @@ export const LLMS_ENTRIES: ReadonlyArray<{
 export function buildLlmsTxt(origin: string): string {
   const base = origin.replace(/\/+$/, '')
   const lines = [
-    '# 山羊胡导航',
+    '# 58q8导航',
     '',
     '> AI 工具选型与工作流平台：面向中文内容创作者与小微企业，提供工具发现、平替对比与核验信息（免费额度、商用许可、国内可用性均标注核验日期与证据范围）。',
     '',

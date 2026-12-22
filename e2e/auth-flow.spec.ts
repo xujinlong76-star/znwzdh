@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
  *
  * 口径：只覆盖渲染 + 客户端校验 + 错误分支，不创建真实账号、不发邮件。
  * 文案锚点均取自页面源码（2026-12-08，main be564fec）：
- * - signin：h1「登录山羊胡」，Tabs「账号密码」（GitHub 账号 tab 仅在 providers
+ * - signin：h1「登录58q8」，Tabs「账号密码」（GitHub 账号 tab 仅在 providers
  *   探针确认已配置时出现，CI 未配置故不断言），字段「邮箱 / 密码」，
  *   提交「登 录」；错凭证文案来自 lib/signin-failure.ts 的
  *   PASSWORD_MISMATCH：「邮箱或密码不匹配。请重新输入。」
@@ -24,7 +24,7 @@ import { expect, test } from '@playwright/test';
 test.describe('认证全流程', () => {
   test('登录页渲染：账号密码通道与表单字段', async ({ page }) => {
     await page.goto('/auth/signin');
-    await expect(page.getByRole('heading', { name: '登录山羊胡' }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: '登录58q8' }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('tab', { name: '账号密码' })).toBeVisible();
     await expect(page.getByLabel('邮箱')).toBeVisible();
     await expect(page.getByLabel('密码', { exact: true })).toBeVisible();
@@ -149,7 +149,7 @@ test.describe('认证全流程', () => {
     await expect(page.getByRole('heading', { name: '创建账号' }).first()).toBeVisible();
     await page.getByRole('link', { name: /已有账号？返回登录/ }).click();
     await expect(page).toHaveURL(/\/auth\/signin/);
-    await expect(page.getByRole('heading', { name: '登录山羊胡' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: '登录58q8' }).first()).toBeVisible();
     await page.getByRole('link', { name: '忘记密码' }).click();
     await expect(page).toHaveURL(/\/auth\/forgot-password/);
     await expect(page.getByRole('heading', { name: '重置密码' }).first()).toBeVisible();

@@ -404,11 +404,9 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: seo.title },
     description: seo.description,
     // canonical 只写相对路径，交给 metadataBase 解析成绝对地址；
-    // RSS 用 alternates.types 声明，聚合器与浏览器扩展据此自动发现 feed
-    alternates: {
-      canonical: '/',
-      types: { 'application/rss+xml': '/feed.xml' },
-    },
+    // RSS 自动发现已上移根布局显式 link（全站一份）；此处再声明 types 会与
+    // 根布局重复输出两条 alternate，故只留 canonical。
+    alternates: { canonical: '/' },
     // 页面级 share 元信息必须整体走 helper：裸写 openGraph 会把根布局的
     // type/siteName/locale/images 整体顶掉（Next 不深合并）
     ...(await pageShareMetadata({

@@ -21,7 +21,7 @@ import type { HubSimilarSitesReport } from '@/lib/navhub-api/similar'
 
 export const size = OG_IMAGE_SIZE
 export const contentType = OG_IMAGE_CONTENT_TYPE
-export const alt = '山羊胡平替推荐分享卡片'
+export const alt = '58q8平替推荐分享卡片'
 
 /**
  * 平替详情 OG 分享图（1200×630）。

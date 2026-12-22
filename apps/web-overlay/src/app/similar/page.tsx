@@ -26,7 +26,7 @@ export async function generateMetadata({
   const rawQ = Array.isArray(sp.q) ? sp.q[0] : sp.q
   const q = typeof rawQ === 'string' ? rawQ.trim().slice(0, 60) : ''
 
-  // 注意：根 layout 已配 title.template = '%s - 山羊胡网址导航大全'，此处不再重复拼接站名后缀
+  // 注意：根 layout 已配 title.template = '%s - 58q8址导航大全'，此处不再重复拼接站名后缀
   const title = q ? `与 ${q} 最相似的网站与平替` : '相似网站发现与竞品平替分析'
   const description = q
     ? `基于标签特异性、BGE 语义向量、分类亲缘与图谱受众 5 大维度，为你实时挖掘与「${q}」最相似的网站与高质量平替方案。`

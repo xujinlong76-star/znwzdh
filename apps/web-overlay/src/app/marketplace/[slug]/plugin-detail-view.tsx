@@ -471,7 +471,7 @@ export default function PluginDetailView({
               <h4 className="font-bold">⚠️ 该插件已被隔离体检 (Quarantined)</h4>
               <p className="text-xs mt-1 text-destructive-text leading-relaxed">
                 因累计收到多次社区用户违规举报，管理员已将该插件隔离，暂停普通访客一键安装。
-                山羊胡管理员审核确认安全后将恢复上架。
+                58q8管理员审核确认安全后将恢复上架。
               </p>
             </div>
           </div>

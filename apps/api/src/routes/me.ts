@@ -1011,7 +1011,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       // 备份比当前服务新：明确拒绝并告知行动（升级），而不是按 zod 报错堆崩一脸
       const backupVersion = parsed.data.schemaVersion ?? 1;
       if (backupVersion > EXPORT_SCHEMA_VERSION) {
-        return sendError(reply, 400, undefined, `备份格式版本较新（v${backupVersion}），当前服务只支持 v${EXPORT_SCHEMA_VERSION}；请先升级山羊胡再导入这份备份。`);
+        return sendError(reply, 400, undefined, `备份格式版本较新（v${backupVersion}），当前服务只支持 v${EXPORT_SCHEMA_VERSION}；请先升级58q8再导入这份备份。`);
       }
 
       // 设置先过 settingsPatchSchema：校验结果（补丁或错误）交给 store 恢复

@@ -127,7 +127,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title,
       description,
       // 降级时不指动态卡：分类表/计数没取到，卡片只能出通用构图
-      ...(data.degraded ? {} : { imageUrl: ogImageUrl(canonical), imageAlt: `「${name}」分类 · 山羊胡` }),
+      ...(data.degraded ? {} : { imageUrl: ogImageUrl(canonical), imageAlt: `「${name}」分类 · 58q8` }),
     })),
     // 降级壳 noindex,follow：与正文 indexable 判定同源（见文件头索引口径）
     ...(data.degraded ? { robots: { index: false, follow: true } } : {}),

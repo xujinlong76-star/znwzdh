@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-20T05:12:21.362Z（--check 比对时忽略本行）
+> 生成时间：2026-12-22T04:01:54.008Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.1 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -281,7 +281,7 @@
 | `apps/api/src/routes/plugin-overlap.ts` | 135 |
 | `apps/api/src/routes/plugin-presentation.ts` | 265 |
 | `apps/api/src/routes/plugins.ts` | 38 |
-| `apps/api/src/routes/plugins/p1-market-browse.ts` | 514 |
+| `apps/api/src/routes/plugins/p1-market-browse.ts` | 515 |
 | `apps/api/src/routes/plugins/p2-detail-and-tools.ts` | 429 |
 | `apps/api/src/routes/plugins/p3-versions-and-reviews.ts` | 676 |
 | `apps/api/src/routes/plugins/p4-publish-and-engage.ts` | 842 |
@@ -3519,7 +3519,7 @@
 | `apps/web-overlay/test/offline-shell.test.ts` | 280 |
 | `apps/web-overlay/test/offline-video-unify.test.ts` | 66 |
 | `apps/web-overlay/test/og-metadata.test.ts` | 104 |
-| `apps/web-overlay/test/og-share-image.test.ts` | 154 |
+| `apps/web-overlay/test/og-share-image.test.ts` | 158 |
 | `apps/web-overlay/test/omni-command-router.test.ts` | 128 |
 | `apps/web-overlay/test/omnibar-extensions.test.ts` | 247 |
 | `apps/web-overlay/test/onboarding-replay.test.ts` | 119 |
@@ -4363,7 +4363,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 1816 |
+| `docs/docs-index.json` | 1822 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |

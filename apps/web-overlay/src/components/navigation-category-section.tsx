@@ -50,7 +50,6 @@ import {
   expandInlineSiteIds,
   resolveBlockItemNodes,
   type BlockItemNode,
-  type FolderItemNode,
   type LayoutBlock,
   type SiteCardSpan,
   type WorkspaceBreakpointKey,
@@ -162,7 +161,6 @@ export interface NavigationCategorySectionProps {
  */
 const MANY_SUBCATEGORIES_THRESHOLD = 8
 
-
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
 function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
@@ -175,7 +173,6 @@ function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enab
   const first = subs.find((sub) => (sub.items?.length ?? 0) > 0 && sub.enabled !== false)
   return first ? first.id : null
 }
-
 
 /**
  * 分类内排序方式切换（P0-B，2026-11-26）：三种模式全是已有排序，不编造：
@@ -210,7 +207,6 @@ export function sortCategoryItemsByMode<T extends { id: string }>(
   if (mode === 'frequent') return sortItemsByVisitFrequency(items, visitStats, pinnedItemIds)
   return sortCategoryItemsWithPinned(items, pinnedItemIds)
 }
-
 
 export const NavigationCategorySection = memo(function NavigationCategorySection({
   category,

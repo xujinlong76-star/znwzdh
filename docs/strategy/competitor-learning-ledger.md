@@ -513,3 +513,8 @@
 - 英文 B2B SaaS 发现/对比站，自报规模口径互斥不采信；分类/产品/pricing/平替/多产品对比程序化 URL，robots/sitemap 一手文本未取得标缺失。P0：平替强、对比强，免费额度商用中弱（Free 标记有、无额度/商用字段且有自相矛盾样本），国内直连与中文场景弱。核验亮点=来源标签 Vendor-Submitted/SW-Researched+定价更新日期免责，但仅定价单字段且样本陈旧，无逐字段 verifiedAt/来源/TTL/探活；SW Score 为人气分非事实核验。付费档含 Sponsored Badge/Top Alternative/First Placement，自报前三赞助位占 90% 点击。流量官方缺失标无，C 级估算互斥不采用。
 - 可迁移：来源标签前置、定价日期免责升级逐字段核验、平替 Top10+Similar+FAQ 结构、免费平替子意图补额度/商用字段。不学付费置顶、人气分、陈旧定价挂新年份。开发价值门不过（队列 265、瓶颈验收/部署），只交深研。详见 strategy-round133-20261221-2328.md。复查2027-01-21。
 - tool-facts 续核第三批 1 页（Wan 国际站定价页）预检：JS 渲染抓取无文本、不判死链，续核须浏览器通道；第三方近读口径一致（Free 签到积分、Pro $10/$5、Premium $40/$20），一源 Pro 月付 $6.50 冲突待官网裁决。三批 51 页预检收官无死链，对象待 #854/#871 裁决。
+
+### 轮次132（2026-12-21）Capterra 增量 × 与 G2 同池非独立样本，逐字段核验空白再确认
+- 分类/筛选意图页（/s/free/ 等）/产品/alternatives/对比程序化 URL；sitemap 按页面型拆分且 feature-filters 单独入 sitemap、排序参数 robots 封堵；alternatives 一页多子榜（free/budget/SMB/为何切换/功能覆盖 x/11）承接多意图。P0：平替强、对比强，免费额度商用中弱（Free 标记有、无额度/商用结构化字段），国内直连与中文场景弱。评论核验强，产品事实 vendor-maintained 无逐字段 verifiedAt/来源/TTL；Shortlist 24 月滚动窗口+方法公开可学。sponsored 付费可排前有标识、官方称不影响榜单报告，未审计排序不下结论；收购后与 G2 同一 listing/评论池非独立样本。流量官方缺失标无，C 级估算月访约259万只取量级。
+- 可迁移：sitemap 分型+精选筛选页提交、alternatives 多子榜填已核验字段、滚动窗口淘汰、方法公开。不学付费排前、规模偏置。开发价值门不过（队列 260、瓶颈验收/部署），只交深研。详见 strategy-round132-20261221-2228.md。复查2027-01-21。
+- tool-facts 续核第二批 19 工具包 35 个证据页预检：29/35 直接 200，5 页持续 403（D-ID 帮助/Magnific 文档/PixVerse app/Runway 帮助两页，疑反爬）、Krea 定价 curl 超时但抓取存活，6 页续核须浏览器通道；无死链，对象待 #854/#871 裁决。

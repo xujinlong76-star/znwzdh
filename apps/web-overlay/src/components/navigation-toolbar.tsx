@@ -509,7 +509,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
                       <Link href="/tags" className="flex items-center gap-2.5 px-2 py-1.5 text-xs rounded-md cursor-pointer hover:bg-accent">
-                        <Tags className="h-4 w-4 text-indigo-500 shrink-0" />
+                        <Tags className="h-4 w-4 text-category shrink-0" />
                         <span className="font-medium text-foreground">全景标签云</span>
                       </Link>
                     </DropdownMenuItem>

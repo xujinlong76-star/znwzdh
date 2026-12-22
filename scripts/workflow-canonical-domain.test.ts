@@ -44,3 +44,45 @@ describe("health-probe 默认探活地址规范域名", () => {
     expect(script).not.toContain("https://58q8.com/api/health");
   });
 });
+describe("apex 残留默认地址（2026-12-21 维护轮）", () => {
+  // apex 已 301 跳 www：扩展收藏 POST 打 apex 会被 301 降为 GET 且重定向目标
+  // www 不在 host_permissions 内，写入必坏；security.txt Canonical 与示例
+  // curl 同理须直指 www 规范域名，不得回退 apex。
+  const FILES = [
+    "extension/shared.js",
+    "extension/manifest.json",
+    "extension/popup.js",
+    "extension/README.md",
+    "apps/web-overlay/public/.well-known/security.txt",
+    "apps/web-overlay/src/components/quick-tools-drawer.tsx",
+    "apps/web-overlay/src/lib/palette-actions.ts",
+    "apps/web-overlay/src/app/marketplace/publish/page.tsx",
+    "scripts/deploy-pack.mjs",
+    "scripts/check-page-payload-budget.mjs",
+    "CONTRIBUTING.md",
+  ];
+
+  for (const rel of FILES) {
+    it(`${rel} 不得出现 apex 地址`, () => {
+      const source = readFileSync(join(REPO_ROOT, rel), "utf8");
+      expect(source).not.toContain("https://58q8.com");
+    });
+  }
+
+  it("扩展 host_permissions 只给 www 规范域名", () => {
+    const manifest = JSON.parse(
+      readFileSync(join(REPO_ROOT, "extension/manifest.json"), "utf8"),
+    ) as { host_permissions?: string[] };
+    expect(manifest.host_permissions).toEqual(["https://www.58q8.com/*"]);
+  });
+
+  it("security.txt Canonical 指向 www", () => {
+    const source = readFileSync(
+      join(REPO_ROOT, "apps/web-overlay/public/.well-known/security.txt"),
+      "utf8",
+    );
+    expect(source).toContain(
+      "Canonical: https://www.58q8.com/.well-known/security.txt",
+    );
+  });
+});

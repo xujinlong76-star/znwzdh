@@ -2,7 +2,7 @@
 // 身份口径与站内一致：x-navhub-anon-id 头；登录用户可在选项里填个人令牌走 Bearer。
 // 必须走 /api/hub/* 代理出口：裸 /api/* 在 web 源上无对应路由（站内同口径），
 // 且代理会给匿名身份签名，收藏端点才认这个身份。
-const API_BASE = "https://58q8.com/api/hub";
+const API_BASE = "https://www.58q8.com/api/hub";
 
 // 匿名身份前缀必须与站内/代理同口径：/api/hub/* 只认 anon-[A-Za-z0-9_-]{8,64}
 // （apps/web-overlay/src/lib/hub-identity-guard.ts 的 ANON_PATTERN）。用别的前缀

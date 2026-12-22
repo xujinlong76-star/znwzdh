@@ -120,6 +120,20 @@ describe('tags：同义词/大小写/连字符变体归一去重', () => {
     expect(payload?.tags[0]?.count).toBe(10)
   })
 
+  it('slug 保留 DB 真实值，不按规范名重算（拉丁/中文相邻名内链不 404）', () => {
+    const rows = dedupeTagCloudRows([
+      { id: 'x', name: 'E2E标签云标签', slug: 'e2e标签云标签', count: 3 },
+      { id: 'y', name: 'AI编程', slug: 'ai编程', count: 8 },
+      { id: 'z', name: 'ai-编程', slug: 'ai-编程', count: 2 },
+    ])
+    const e2e = rows.find((r) => r.count === 3)
+    expect(e2e?.slug).toBe('e2e标签云标签')
+    expect(e2e?.id).toBe('e2e标签云标签')
+    const merged = rows.find((r) => r.count === 10)
+    // 合并组取计数最高行的 DB slug
+    expect(merged?.slug).toBe('ai编程')
+  })
+
   it('客户端标签云取数同样归一（不只 SSR）', () => {
     const cloud = read('apps/web-overlay/src/components/tag-cloud.tsx')
     expect(cloud).toContain('dedupeTagCloudRows')

@@ -74,6 +74,13 @@ export async function generateMetadata(): Promise<Metadata> {
       description: FALLBACK_DESCRIPTION,
       alternates: { canonical: '/brief' },
       robots: { index: false, follow: true },
+      // 降级分支同样补分享卡：根布局 openGraph 无 url/title，漏了工厂
+      // 分享出去 og:url 缺失、卡片标题退回站点级（与正常分支同口径）。
+      ...(await pageShareMetadata({
+        url: '/brief',
+        title: '每日简报',
+        description: FALLBACK_DESCRIPTION,
+      })),
     }
   }
   // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
@@ -104,15 +111,21 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
       <a
         href={safeHref(item.url)}
         target="_blank"
-        rel="noopener noreferrer"
+        rel="nofollow noopener noreferrer"
         className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1 py-1 hover:bg-accent transition-colors"
       >
         <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
         {hotLabel ? <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{hotLabel}</span> : null}
         {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
       </a>
+      {/* rel=nofollow：每行一个唯一 /search?q=<新闻标题> URL，/brief 一页
+          200+ 个；/search 为 noindex,follow，follow 只会让爬虫逐个抓取
+          无收录价值的搜索结果页、烧抓取预算（fixall 2026-12-22 05:47
+          实测：线上 /brief 205 个此类链接，批量抓取触发 /search 429）。
+          用户点击行为不变。 */}
       <Link
         href={`/search?q=${encodeURIComponent(item.title)}`}
+        rel="nofollow"
         aria-label={`站内搜「${item.title}」`}
         title={`站内搜「${item.title}」`}
         className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-link"
@@ -143,7 +156,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
         <a
           href={safeHref(source.homeUrl)}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="nofollow noopener noreferrer"
           className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
           完整榜单 <ExternalLink className="h-3 w-3" aria-hidden />
@@ -163,7 +176,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
           <a
             href={safeHref(source.homeUrl)}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="nofollow noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-1 text-xs text-link hover:underline"
           >
             去{source.name}看实时热搜
@@ -182,7 +195,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
           <a
             href={safeHref(source.homeUrl)}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="nofollow noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-1 text-xs text-link hover:underline"
           >
             {hotlistSourceEmptyCopy(source).actionLabel}
@@ -461,7 +474,7 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
                     <a
                       href={safeHref(source.homeUrl)}
                       target="_blank"
-                      rel="noopener noreferrer"
+                      rel="nofollow noopener noreferrer"
                       className="inline-flex min-h-11 items-center gap-1 text-link hover:underline"
                     >
                       官方榜单 <ExternalLink className="h-3 w-3" aria-hidden />
@@ -500,7 +513,7 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
             {hotlist.uncovered.map((u) => (
               <li key={u.id}>
                 {u.name}：{u.reason}（可先去
-                <a href={safeHref(u.homeUrl)} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">
+                <a href={safeHref(u.homeUrl)} target="_blank" rel="nofollow noopener noreferrer" className="text-link hover:underline">
                   官方热榜页
                 </a>
                 看）

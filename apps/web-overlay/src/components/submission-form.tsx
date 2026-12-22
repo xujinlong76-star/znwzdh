@@ -278,6 +278,13 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                         )}
                         <AlertDescription className={result.success ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive-text'}>
                             {result.message}
+                            {result.success && result.receipt && (
+                                <span className="block mt-1">
+                                    投稿回执编号：<strong>#{result.receipt.number}</strong>
+                                    （{new Date(result.receipt.submittedAt).toLocaleString('zh-CN')} 提交，状态：等待审核）
+                                    。请保存回执，审核结果可在「用户中心 → 收录反馈」查看。
+                                </span>
+                            )}
                             {result.issueUrl && (
                                 <a
                                     href={safeHref(result.issueUrl)}

@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test'
-import { clickUntilVisible, signInAsAdmin } from './helpers'
+import { clickUntilVisible, postWithRateLimitRetry, signInAsAdmin } from './helpers'
 
 /**
  * Quicklinks 跨设备同步真实旅程（契约扩展守卫）：
@@ -61,10 +61,10 @@ async function seedSite(req: APIRequestContext): Promise<void> {
     expect(r.status(), `建叶类目失败: ${await r.text()}`).toBe(201)
     leaf = await r.json()
   }
-  const siteRes = await req.post(`${base}/api/sites`, {
-    data: { url: SITE_URL, title: SITE_TITLE, description: 'E2E Quicklinks 同步种子站点', categoryId: leaf!.id },
+  const siteRes = await postWithRateLimitRetry(req, `${base}/api/sites`, {
+    url: SITE_URL, title: SITE_TITLE, description: 'E2E Quicklinks 同步种子站点', categoryId: leaf!.id,
   })
-  expect([201, 409], `建站点失败: ${await siteRes.text()}`).toContain(siteRes.status())
+  expect([201, 409], `建站点失败: ${await siteRes.text()}`).toContain(siteRes.status)
 }
 
 async function signIn(initialPage: Page): Promise<Page> {

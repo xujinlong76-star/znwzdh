@@ -48,7 +48,8 @@ describe('浅色模式对比度', () => {
 
   it('页脚强调色与版权行都达到 AA', () => {
     const footer = overlayFile('src/components/footer.tsx')
-    const custom = footer.split('\n').find((l) => l.includes('href="/custom"'))
+    // /custom 已于 #856 页脚换位让位（顶栏有入口），改锁同为探索列的 /graph 行
+    const custom = footer.split('\n').find((l) => l.includes('href="/graph"'))
     const market = footer.split('\n').find((l) => l.includes('href="/marketplace"'))
     // 方案 C（2026-12-12）页脚精简：DIY 徽章与插件市场强调色一并移除，
     // 全部链接统一 muted-foreground（nav 级）+ hover 前景色，不再有单独强调色。

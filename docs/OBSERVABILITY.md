@@ -190,7 +190,7 @@ pnpm exec vitest run apps/api/test/metrics-format.test.ts
    并以退出码 1 结束。`status=degraded` 默认判失败，`--allow-degraded` 可放行。
 
    ```bash
-   node scripts/health-probe.mjs --url https://58q8.com/api/health
+   node scripts/health-probe.mjs --url https://www.58q8.com/api/health
    ```
 
 2. **定时探活 workflow**（单独 PR 排队，属 workflow 高风险面）：定时跑探活脚本，

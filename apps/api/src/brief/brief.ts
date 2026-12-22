@@ -462,6 +462,14 @@ export async function generateDailyBrief(
   return { ...record, payload };
 }
 
+/**
+ * 当日版最大年龄（2026-12-22 滞后修复）：05:00 正点版若全天冻结，
+ * 晚间看到的仍是清晨热榜快照，与「滞后」投诉同型。超过 6 小时后
+ * 首次被读到即重组一版（热榜每小时刷新，素材已更新多轮）；
+ * 6 小时内直读缓存，不反复重生成、不增加模型调用频次到小时级。
+ */
+export const BRIEF_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
 /** 读今天的简报；没有就现生成一份（首访/任务未跑时不让页面开天窗） */
 export async function getOrGenerateTodayBrief(
   ctx: AppContext,
@@ -479,6 +487,34 @@ export async function getOrGenerateTodayBrief(
     // 落点不是 05:00）。05:00 后生成的版全天直读，不反复重生成。
     const cutoff = briefRegenerateCutoffMs(date);
     if (existing.generatedAt < cutoff && now.getTime() >= cutoff) {
+      return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
+    }
+    // 滞后自愈：当日版超过最大年龄（任务漏跑/清晨版冻结全天）时重组，
+    // 不等次日任务；未来 generatedAt（时钟漂移）不触发，避免反复重生成。
+    if (existing.generatedAt <= now.getTime() && now.getTime() - existing.generatedAt > BRIEF_MAX_AGE_MS) {
+      // 空素材保护：热榜素材恰全过期/为空时新组版 hotPicks 为空，
+      // 旧版有精选则保留旧版，不用空版覆盖丰版（也不白打模型开场白）。
+      // 素材恢复后下一次读到仍超龄，会正常重组。payload 损坏时不走
+      // 此保护，落到下方损坏自愈重组。
+      let existingPayload: BriefPayload | null = null;
+      try {
+        const parsed = JSON.parse(existing.payload) as BriefPayload;
+        if (parsed && Array.isArray(parsed.hotPicks)) existingPayload = parsed;
+      } catch {
+        existingPayload = null;
+      }
+      if (existingPayload && existingPayload.hotPicks.length > 0) {
+        const peek = await assembleBriefPayload(ctx, now);
+        if (peek.hotPicks.length === 0) {
+          return {
+            date: existing.date,
+            generatedAt: existing.generatedAt,
+            opening: existing.opening,
+            openingMode: existing.openingMode,
+            payload: existingPayload,
+          };
+        }
+      }
       return generateDailyBrief(ctx, { now, openingCaller: opts.openingCaller, openingDeadlineMs });
     }
     let payload: BriefPayload;

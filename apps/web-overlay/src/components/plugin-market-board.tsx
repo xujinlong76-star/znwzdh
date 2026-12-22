@@ -56,6 +56,7 @@ import {
   DEFAULT_MARKETPLACE_SORT,
   buildMarketplaceQuery,
   countSortDegenerateKind,
+  marketplaceSortLabel,
   parseMarketplaceFilters,
   type CountSortDegenerateKind,
   type MarketplaceSort,
@@ -690,7 +691,7 @@ export function PluginMarketBoard({
                       : 'bg-background/70 hover:bg-background text-muted-foreground hover:text-foreground border border-border/60 hover:border-border hover:-translate-y-px'
                   }`}
                 >
-                  {topic.title}
+                  {topic.id === 'trending' && sort === 'trending' && sortDegenerateKind === 'trending' ? '🕒 最新发布（暂无飙升数据）' : topic.title}
                 </button>
               )
             })}
@@ -720,12 +721,12 @@ export function PluginMarketBoard({
             value={sort}
             onChange={(e) => setSort(e.target.value as MarketplaceSort)}
           >
-            <option value="trending">🔥 7天飙升榜</option>
-            <option value="new">最新发布</option>
-            <option value="popular">安装最多</option>
-            <option value="stars">星标最多</option>
-            <option value="rating">评分最高</option>
-            <option value="updated">最近更新</option>
+            <option value="trending">{marketplaceSortLabel('trending', sort === 'trending' ? sortDegenerateKind : null)}</option>
+            <option value="new">{marketplaceSortLabel('new', sort === 'new' ? sortDegenerateKind : null)}</option>
+            <option value="popular">{marketplaceSortLabel('popular', sort === 'popular' ? sortDegenerateKind : null)}</option>
+            <option value="stars">{marketplaceSortLabel('stars', sort === 'stars' ? sortDegenerateKind : null)}</option>
+            <option value="rating">{marketplaceSortLabel('rating', sort === 'rating' ? sortDegenerateKind : null)}</option>
+            <option value="updated">{marketplaceSortLabel('updated', sort === 'updated' ? sortDegenerateKind : null)}</option>
           </select>
           <button
             type="button"

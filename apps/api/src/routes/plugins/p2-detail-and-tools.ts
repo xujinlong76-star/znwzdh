@@ -327,7 +327,7 @@ export const pluginRoutesPart2: FastifyPluginAsync<{ ctx: AppContext }> = async 
       const slug = safeDecodeParam(rawSlug);
       const q = req.query as Record<string, string | undefined>;
       const metric = q.metric?.toLowerCase().trim() || "version";
-      const customLabel = q.label?.trim() || "山羊胡";
+      const customLabel = q.label?.trim() || "58q8";
 
       reply.header("Content-Type", "image/svg+xml; charset=utf-8");
 

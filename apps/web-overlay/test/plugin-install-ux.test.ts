@@ -98,6 +98,12 @@ describe("插件卡片与市场弹窗：已安装插件的卸载/管理联动", 
 describe("插件详情：分享深链只对未安装用户自动弹窗", () => {
   const view = detailFamily()
 
+  it("已安装按钮可访问名不随 hover 翻转（aria-label 钉死，与卡片侧同口径）", () => {
+    // hover 可见文案在「已安装 (点击管理/卸载)」/「卸载该插件」间翻转；
+    // 无 aria-label 时窄视口指针压按钮即改名，E2E mobile-narrow 确定性红
+    expect(view).toContain('aria-label="已安装 (点击管理/卸载)"')
+  })
+
   it("等客户端带身份刷新完成后再决定是否弹窗（SSR 首屏没有 installed）", () => {
     expect(view).toContain("detailSynced")
     expect(view).toContain("if (!detailSynced || loading || !plugin")

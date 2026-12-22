@@ -517,7 +517,7 @@ export default function SubCategoryVideoItemsPage() {
                                         asChild
                                         title="查看独立 SEO 落地页 (/videos/v/[id])"
                                     >
-                                        <Link href={`/videos/v/${encodeURIComponent(item.id)}`} target="_blank" rel="noopener noreferrer">
+                                        <Link href={`/videos/v/${encodeURIComponent(item.id)}`} target="_blank" rel="noopener noreferrer" aria-label="查看独立 SEO 落地页">
                                             <FileText className="h-4 w-4" />
                                         </Link>
                                     </Button>
@@ -530,7 +530,7 @@ export default function SubCategoryVideoItemsPage() {
                                             asChild
                                             title="前往原站播放"
                                         >
-                                            <a href={safeHref(item.href)} target="_blank" rel="noopener noreferrer">
+                                            <a href={safeHref(item.href)} target="_blank" rel="noopener noreferrer" aria-label="前往原站播放">
                                                 <ExternalLink className="h-4 w-4" />
                                             </a>
                                         </Button>

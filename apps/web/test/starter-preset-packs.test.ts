@@ -292,11 +292,11 @@ describe('转换层：Bento → WorkspaceLayoutV2 + CustomCategory', () => {
 
   it('直达前缀注册时补 ! 且 nav 按当前域名补全，命中即直达', () => {
     const pack = loadPresets().find((p) => p.id === 'preset-ai-explorer')!
-    const engines = buildPresetSearchEngines(pack, 'https://www.shanyanghu.com')
+    const engines = buildPresetSearchEngines(pack, 'https://www.58q8.com')
     expect(engines.every((e) => e.prefix.startsWith('!'))).toBe(true)
     expect(engines.every((e) => e.searchUrl.includes('{q}'))).toBe(true)
     const nav = engines.find((e) => e.prefix === '!nav')!
-    expect(nav.searchUrl).toBe('https://www.shanyanghu.com/search?q={q}')
+    expect(nav.searchUrl).toBe('https://www.58q8.com/search?q={q}')
     const hit = matchSearchShortcut('!hf diffusion models', engines)
     expect(hit.matched).toBe(true)
     expect(hit.directUrl).toBe('https://huggingface.co/search/full-text?q=diffusion%20models')
@@ -335,8 +335,8 @@ function installBrowser(): FakeBrowser {
       hash: '',
       pathname: '/custom',
       search: '',
-      origin: 'https://www.shanyanghu.com',
-      href: 'https://www.shanyanghu.com/custom',
+      origin: 'https://www.58q8.com',
+      href: 'https://www.58q8.com/custom',
     },
     history: { replaceState: () => {} },
   }

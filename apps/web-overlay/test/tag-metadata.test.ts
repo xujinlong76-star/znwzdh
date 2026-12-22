@@ -52,7 +52,7 @@ describe("标签段 metadata 归属（Next title.template 截断修复的结构�
   it("/tags/[slug]/page.tsx 的标题与描述都来自运行时数据（resolve 通道）", () => {
     const src = overlayFile("src/app/tags/[slug]/page.tsx");
     // 标题是模板字符串表达式而非字面量（重构后先赋给 title 常量再返回）
-    expect(src).toMatch(/title:\s*`「\$\{name\}」相关站点`|const\s+title\s*=\s*`「\$\{name\}」相关站点`/);
+    expect(src).toMatch(/title:\s*`「\$\{name\}」相关站点`|const\s+title\s*=\s*clampMetaTitle\(`「\$\{name\}」相关站点`\)/);
     // description 优先用标签自身描述，缺失才兜底
     expect(src).toMatch(/description:\s*[\s\S]*?tagRes\?\.tag\?\.description\s*\?\?/);
     expect(src).toContain("/api/tags/resolve?q=");

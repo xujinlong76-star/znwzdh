@@ -46,14 +46,15 @@ function repoSource(rel: string): string {
   return readFileSync(p, 'utf8')
 }
 
-/** P1 清单 overlay 37 文件 47 处（ask 1 / preferences 2 / compare 页 1 / compare.ts 1 / site-detail 2 / 其余各 1–4）。 */
+/** P1 清单 overlay 38 文件 47 处（ask 1 / preferences 2 / compare 页 1 / compare.ts 1 / site-detail 1 + site-dates 1（#901 formatArchiveDay 迁出，总处数不变）/ 其余各 1–4）。 */
 const P1_OVERLAY: Array<[string, number]> = [
   ['src/app/ask/ask-view.tsx', 1],
   // 2026-12-11 双设置面合并：原 preferences/page.tsx 的 2 处时区调用随画像分区迁入此文件。
   ['src/components/user-center/preference-profile-section.tsx', 2],
   ['src/app/pub/compare/[slug]/page.tsx', 1],
   ['src/lib/compare.ts', 1],
-  ['src/components/site-detail-view.tsx', 2],
+  ['src/components/site-detail-view.tsx', 1],
+  ['src/lib/seo/site-dates.ts', 1],
   ['src/components/snapshot-panel.tsx', 1],
   ['src/lib/modular/diy-snapshots.ts', 1],
   ['src/components/user-center/local-data-manager.tsx', 2],

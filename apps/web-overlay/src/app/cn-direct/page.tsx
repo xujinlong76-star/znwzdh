@@ -25,7 +25,7 @@ import { CN_AVAILABILITY_TTL_DAYS, type CnDirectSnapshotEntry } from '@/lib/cn-d
  * 「国内直连 / 国内可用」承接页（/cn-direct，服务端渲染，SEO B 线）。
  *
  * 价值门（2026-12-17 拍板留痕见 docs/strategy/seo-cn-direct-landing-20261217.md）：
- * tool-facts 27 条中 7 条 cnAvailability=direct 且证据齐全（官网一手来源 +
+ * tool-facts 30 条中 10 条 cnAvailability=direct 且证据齐全（官网一手来源 +
  * 核验日期 + 证据范围 note），另有价格/免费额度/商用等已核验字段可撑
  * 独有内容，不是把目录换个标题的薄页。旧部署的 /topic 国内直连页在
  * main 无此路由，本页不照抄旧页，数据只认 tool-facts 快照。

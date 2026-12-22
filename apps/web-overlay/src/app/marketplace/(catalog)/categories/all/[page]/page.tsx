@@ -33,12 +33,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page, catalog } = await resolveCatalog(params)
   const canonical = marketplaceCatalogHref(page)
   const title = `全部插件目录 · 第 ${page} 页`
-  const description = `按发布时间浏览山羊胡插件市场的公开插件，第 ${page} 页。`
+  const description = `按发布时间浏览58q8插件市场的公开插件，第 ${page} 页。`
   return {
     title,
     description,
     alternates: { canonical },
-    ...(catalog.status === 'ok' ? {} : { robots: { index: false, follow: true } }),
+    // 深分页（page≥2）与分类 /category/[slug]/p/[n] 同口径 noindex,follow：
+    // 目录页只是长尾详情的发现通道（follow 保留内链传导），第 2 页起是
+    // 薄列表页，不与第 1 页争收录；空态/失败态同样不收录。
+    ...(page === 1 && catalog.status === 'ok'
+      ? {}
+      : { robots: { index: false, follow: true } }),
     ...(await pageShareMetadata({ url: canonical, title, description })),
   }
 }

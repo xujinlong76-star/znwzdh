@@ -50,3 +50,15 @@
 - 扩核验优先序：pending 中官网有 supported countries/地区清单页的海外工具，
   以及国内版独立入口（如海螺AI国内版）单独立条目核验，不混国际站口径。
 - PR 保持未合并等用户验收（#844 回链）；部署与站长平台提交为用户事项。
+
+## 整合更新（2026-12-17，基于 main 9a295695d）
+- 整合 #864 国内三项（海螺AI国内版、Vidu国内版、腾讯混元）：
+  tool-facts 27→30 条（30 为复核产能上限）、direct 7→10、pending 20。
+  三项商用均为 pending；海螺免费额度、Vidu 额度/起价/水印、混元
+  API 起步价 pending，不写成事实、不借国际站/第三方口径。
+- 整合 #861 日期真实性/TTL 逻辑：严格日历日期校验（拒绝
+  2026-02-31）、verified 日期缺失/非法按 stale、TTL 恰好到期即降级。
+  不叠加 #861 的 ElevenLabs/Suno/Canva 全球三项，维持 30 条上限。
+- cn-direct 快照重生成为 30 条/10 direct；页面 title/description/
+  直答数字由选择结果合成，自动更新为 10 款/30 款样本。noindex 与
+  sitemap 条件同频不变（新鲜 direct <5 降级）。

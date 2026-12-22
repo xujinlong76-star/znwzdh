@@ -13,6 +13,7 @@ import {
   collectionEntries,
   countCategorySites,
   sceneEntries,
+  similarEntries,
   siteEntries,
   staticEntries,
   tagEntries,
@@ -189,9 +190,10 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticEntries(origin),
-    // 国内直连承接页条件收录：新鲜证据达门槛才提交，与页面 noindex 同频。
-    ...cnDirectEntries(origin, selectCnDirect()),
-    ...siteEntries(origin, sites),
+    // 平替详情页精选种子：恢复线上已提交的 5 条 /similar/{domain}，
+    // 不扩围批量提交（口径见 sitemap-entries.ts SIMILAR_SEED_DOMAINS）。
+    ...similarEntries(origin),
+    ...siteEntries(origin, sites ?? []),
     ...tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX),
     // 根页也要进 sitemap：新树里它是一级导航入口，站点数来自子树聚合。
     // 直接把 countCategorySites 的原始计数喂进去，18 个根会全被门槛挡掉。

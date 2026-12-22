@@ -1771,7 +1771,13 @@ export class SearchEngine {
   }
 
   /**
-   * 类目含后代（anchor 物化路径前缀展开）。
+   * 类目含后代（parentId 树展开，与计数侧 descendantSiteCounts 单一源）。
+   *
+   * R4（2026-12-22）：旧实现按 anchor 物化路径前缀展开，生产库 62 个类目
+   * anchor 与 parentId 树不一致（旧 slug 路径/未回填），计数把这些叶子
+   * 算入、分页却漏掉（ai-tools 标称 1276、分页 1215，差 61 =
+   * prompt-engineering 32 + inference-and-deployment 29）。anchor 只是
+   * 物化缓存，漂移不得改变可见集合；子树一律按 parent_id 递归，带环保护。
    *
    * 解析口径：**先 id，再 slug**（slug 全局唯一，见 categories_slug_idx）；
    * 两者都未命中才退回「标题 / SKOS altLabel」，且要求**唯一**命中。
@@ -1801,7 +1807,6 @@ export class SearchEngine {
     }
 
     const ids = new Set<string>([target?.id ? String(target.id) : norm]);
-    const anchor = target?.anchor;
     // 未解析到（歧义/不存在）也缓存：这是「每次都要重跑 3 条查询仍得到空」的最坏路径，
     // 缓存它才挡得住扫描式调用。缩短到 60s 由调用方 invalidateCategoryTree() 兜底。
     const remember = () => {
@@ -1811,16 +1816,33 @@ export class SearchEngine {
       }
       this.categoryTreeCache.set(norm, { at: Date.now(), ids });
     };
-    if (!anchor) {
+    if (!target?.id) {
       remember();
       return ids;
     }
 
-    const descendants = await this.rawRows(
-      `SELECT id AS categoryid FROM categories WHERE anchor LIKE ?`,
-      [anchor + "/%"],
-    ) as unknown as Array<{ categoryid?: string }>;
-    for (const d of descendants) if (d.categoryid) ids.add(d.categoryid);
+    // parent_id 全表只有数百行且结果进 TTL 缓存；BFS 带环保护，
+    // 脏环只让那一支少算，不会死循环（与 descendantSiteCounts 同口径）。
+    const rows = (await this.rawRows(
+      `SELECT id, parent_id AS parentid FROM categories`,
+      [],
+    )) as unknown as Array<{ id?: string; parentid?: string | null }>;
+    const children = new Map<string, string[]>();
+    for (const row of rows) {
+      if (!row.id || !row.parentid) continue;
+      const siblings = children.get(row.parentid);
+      if (siblings) siblings.push(row.id);
+      else children.set(row.parentid, [row.id]);
+    }
+    const queue = [String(target.id)];
+    while (queue.length > 0) {
+      const current = queue.pop() as string;
+      for (const child of children.get(current) ?? []) {
+        if (ids.has(child)) continue;
+        ids.add(child);
+        queue.push(child);
+      }
+    }
     remember();
     return ids;
   }

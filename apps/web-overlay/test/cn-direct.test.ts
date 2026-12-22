@@ -88,10 +88,10 @@ describe("cn-direct 快照与 @navhub/core 一致", () => {
 });
 
 describe("selectCnDirect 筛选口径", () => {
-  it("2026-12-17 实测：27 条样本、7 direct、20 pending、达收录门槛", () => {
+  it("2026-12-17 整合实测：30 条样本、10 direct、20 pending、达收录门槛", () => {
     const selection = selectCnDirect(CN_DIRECT_SNAPSHOT, NOW);
-    expect(selection.total).toBe(27);
-    expect(selection.direct).toHaveLength(7);
+    expect(selection.total).toBe(30);
+    expect(selection.direct).toHaveLength(10);
     expect(selection.pending).toHaveLength(20);
     expect(selection.staleDirect).toHaveLength(0);
     expect(selection.indexable).toBe(true);
@@ -101,6 +101,30 @@ describe("selectCnDirect 筛选口径", () => {
       expect(hasDirectEvidence(entry)).toBe(true);
       expect(entry.cnAvailability.note?.trim().length).toBeGreaterThan(0);
     }
+  });
+
+  it("整合三项国内入口入选 direct，pending 字段不写成事实", () => {
+    const keys = CN_DIRECT_SNAPSHOT.map((e) => e.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    const selection = selectCnDirect(CN_DIRECT_SNAPSHOT, NOW);
+    for (const key of ["hailuoai.com", "vidu.cn", "hunyuan.tencent.com"]) {
+      const entry = selection.direct.find((e) => e.key === key);
+      expect(entry, key).toBeDefined();
+      expect(entry!.commercialUse?.status, key).toBe("pending");
+      expect(entry!.commercialUse?.value, key).toBeNull();
+    }
+    const hailuo = selection.direct.find((e) => e.key === "hailuoai.com")!;
+    expect(hailuo.freeQuota?.status).toBe("pending");
+    expect(startingPriceLabel(hailuo)).toContain("iOS 内购口径");
+    const vidu = selection.direct.find((e) => e.key === "vidu.cn")!;
+    expect(vidu.startingPrice?.status).toBe("pending");
+    expect(startingPriceLabel(vidu)).toBeNull();
+    const hunyuan = selection.direct.find((e) => e.key === "hunyuan.tencent.com")!;
+    expect(hunyuan.startingPrice?.status).toBe("pending");
+    expect(startingPriceLabel(hunyuan)).toBeNull();
+    // 全球三项不叠加，维持 30 条上限
+    for (const key of ["elevenlabs.io", "suno.com", "canva.com"])
+      expect(keys).not.toContain(key);
   });
 
   it("verified direct 无证据范围 note 被挡下（不依赖 #845 合并）", () => {
@@ -137,7 +161,7 @@ describe("selectCnDirect 筛选口径", () => {
     const later = new Date("2027-02-01T00:00:00Z"); // 核验后 46 天 > TTL 30
     const selection = selectCnDirect(CN_DIRECT_SNAPSHOT, later);
     expect(selection.direct).toHaveLength(0);
-    expect(selection.staleDirect).toHaveLength(7);
+    expect(selection.staleDirect).toHaveLength(10);
     expect(selection.indexable).toBe(false);
     expect(cnDirectTitle(selection)).toContain("待复核");
     expect(cnDirectDirectAnswer(selection)).toContain("暂不给出");
@@ -152,8 +176,8 @@ describe("selectCnDirect 筛选口径", () => {
 
   it("title/description/直答带真实条数与样本范围，不写大全断言", () => {
     const selection = selectCnDirect(CN_DIRECT_SNAPSHOT, NOW);
-    expect(cnDirectTitle(selection)).toContain("7 款");
-    expect(cnDirectDescription(selection)).toContain("27 款");
+    expect(cnDirectTitle(selection)).toContain("10 款");
+    expect(cnDirectDescription(selection)).toContain("30 款");
     expect(cnDirectDescription(selection)).toContain("2026-12-17");
     expect(cnDirectDirectAnswer(selection)).toContain("不推断");
     for (const text of [
@@ -204,6 +228,11 @@ describe("cn-direct 页面守卫", () => {
     expect(page).toContain("'@type': 'ItemList'");
     expect(page).not.toContain("aggregateRating");
     expect(page).not.toContain("ratingValue");
+  });
+
+  it("未达门槛自动 noindex，与 sitemap 条件同频", () => {
+    expect(page).toContain("robots: { index: false, follow: true }");
+    expect(page).toContain("selection.indexable");
   });
 
   it("内链：场景/对比/目录/首页齐全", () => {

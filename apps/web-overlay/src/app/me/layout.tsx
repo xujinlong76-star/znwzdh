@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { loadBrandName } from '@/lib/seo/metadata'
 import { MeLayoutChrome } from '@/components/user-center/me-layout-chrome'
 
 /**
@@ -13,10 +14,17 @@ import { MeLayoutChrome } from '@/components/user-center/me-layout-chrome'
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
-export const metadata: Metadata = {
-  title: '用户中心',
-  description: '账号、收藏、搜索历史、个性化偏好与数据管理',
-  robots: { index: false, follow: true },
+export async function generateMetadata(): Promise<Metadata> {
+  // title 用 { default, template } 而不是裸字符串：根 layout 的
+  // title.template 向孙级传递时会被中间层字符串 title 截断
+  // （collections/layout 头注释有 2026-10-21 实测），裸字符串会让
+  // /me/* 子页全部拿不到品牌后缀。品牌名经 loadBrandName 同源取数。
+  const brand = await loadBrandName()
+  return {
+    title: { default: '用户中心', template: '%s - ' + brand },
+    description: '账号、收藏、搜索历史、个性化偏好与数据管理',
+    robots: { index: false, follow: true },
+  }
 }
 
 // 用户中心布局：顶部粘性子导航 + 子页面内容。

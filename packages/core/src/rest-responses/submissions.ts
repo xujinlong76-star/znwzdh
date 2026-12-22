@@ -8,6 +8,28 @@ export const SubmissionCreateResponse = z.object({
   ok: z.literal(true),
   message: z.string(),
   siteId: z.string(),
+  /** 投稿回执：编号展示，siteId 凭回执查状态 */
+  receipt: z.object({
+    number: z.number().int().positive(),
+    siteId: z.string(),
+    status: z.literal("pending"),
+    submittedAt: z.number(),
+  }),
+});
+
+/** GET /api/submissions/receipt/{siteId}：凭回执查投稿状态 */
+export const SubmissionReceiptResponse = z.object({
+  ok: z.literal(true),
+  receipt: z.object({
+    number: z.number().int().positive(),
+    siteId: z.string(),
+    title: z.string(),
+    url: z.string(),
+    status: z.enum(["pending", "approved", "rejected"]),
+    reason: z.string(),
+    submittedAt: z.number(),
+    reviewedAt: z.number().nullable(),
+  }),
 });
 
 export const ShortlinkCreateResponse = z.object({

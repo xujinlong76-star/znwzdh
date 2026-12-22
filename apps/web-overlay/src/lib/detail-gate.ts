@@ -56,6 +56,7 @@ export type DetailGatePlan =
   | { kind: 'marketplace-catalog'; page: number }
   | { kind: 'tags'; slug: string }
   | { kind: 'video'; id: string }
+  | { kind: 'similar'; domain: string }
 
 /**
  * 路径分诊：语法层能定的直接定（坏编码/坏页码/坏作者 key/offset
@@ -155,6 +156,18 @@ export function planDetailGate(pathname: string): DetailGatePlan {
     return a !== 'standard' && (VIEW_MODE_IDS as readonly string[]).includes(a)
       ? { kind: 'pass' }
       : { kind: 'notfound' }
+  }
+  // 相似站详情（/similar/[domain]）：任意域名都能拼出这个 URL，旧口径
+  // 零命中只 noindex、页面 200 薄壳，是无限软 404 空间。存在性由 hub
+  // lookup 的 items 是否为空判定（与页面 notFound 口径逐字一致）：
+  // 有命中放行 200 可索引，确认零命中真 404。构建哨兵不进判定——
+  // 它只在构建期预渲染一份 404 壳供校验，真实请求不会带这个参数。
+  if (head === 'similar' && segments.length === 2) {
+    const domain = safeDecodeParam(a)
+    if (!domain) return { kind: 'notfound' }
+    return domain === '__cc-prerender__'
+      ? { kind: 'pass' }
+      : { kind: 'similar', domain }
   }
   return { kind: 'pass' }
 }
@@ -262,6 +275,19 @@ export function decideVideoGate(input: VideoGateInput): GateVerdict {
   if (input.mode === 'doc') return 'pass'
   if (!input.idmapOk || !input.versionsMatch) return 'pass'
   return input.found ? 'pass' : 'notfound'
+}
+
+export interface SimilarGateInput {
+  /** hub lookup 是否成功返回合法报告（失败时页面降级渲染，不 404） */
+  lookupOk: boolean
+  /** 报告命中条数（与页面 items.length 同口径） */
+  itemCount: number
+}
+
+/** 相似站判定：lookup 成功且零命中才拦；有命中或取数失败一律放行 */
+export function decideSimilarGate(input: SimilarGateInput): GateVerdict {
+  if (!input.lookupOk) return 'pass'
+  return input.itemCount > 0 ? 'pass' : 'notfound'
 }
 
 // ---------------------------------------------------------------------------
@@ -469,6 +495,39 @@ async function gateVideo(id: string): Promise<GateVerdict> {
   })
 }
 
+// 相似站判定缓存：lookup 对未收录域名会实抓外站（上限 3.2s），爬虫
+// 对同一域名重复探测时不重复付这笔成本。只缓存 hub 确认过的判定
+// （lookupOk），fail-open 不缓存，故障恢复后立即回到真判定。
+const SIMILAR_GATE_TTL_MS = 60_000
+const SIMILAR_GATE_CACHE_MAX = 512
+const similarGateCache = new Map<string, { at: number; verdict: GateVerdict }>()
+
+async function gateSimilar(domain: string): Promise<GateVerdict> {
+  const cached = similarGateCache.get(domain)
+  if (cached && Date.now() - cached.at < SIMILAR_GATE_TTL_MS) return cached.verdict
+
+  // limit=1 只问「有没有命中」；超时给足外站实抓上限（3.2s）+ 计算余量，
+  // 超时即 fail-open（hubFetch 传输失败重试一次后仍失败才放行）。
+  const res = await hubFetch(
+    '/api/similar/lookup?q=' + encodeURIComponent(domain) + '&limit=1',
+    5000,
+  )
+  const body = asRecord(res.data)
+  const lookupOk = res.status === 200 && body !== null && Array.isArray(body.items)
+  const verdict = decideSimilarGate({
+    lookupOk,
+    itemCount: lookupOk ? (body!.items as unknown[]).length : 0,
+  })
+  if (lookupOk) {
+    if (similarGateCache.size >= SIMILAR_GATE_CACHE_MAX) {
+      const oldest = similarGateCache.keys().next().value
+      if (oldest !== undefined) similarGateCache.delete(oldest)
+    }
+    similarGateCache.set(domain, { at: Date.now(), verdict })
+  }
+  return verdict
+}
+
 /**
  * proxy 入口：对公开详情路径做存在性判定。
  * 返回 'notfound' 时 proxy 回真 404；其余放行给页面渲染/跳转/降级。
@@ -494,5 +553,7 @@ export async function gateDetailRequest(pathname: string): Promise<GateVerdict> 
       return gateTags(plan.slug)
     case 'video':
       return gateVideo(plan.id)
+    case 'similar':
+      return gateSimilar(plan.domain)
   }
 }

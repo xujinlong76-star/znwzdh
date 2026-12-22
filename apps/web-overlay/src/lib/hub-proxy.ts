@@ -387,10 +387,10 @@ export function forwardCorrelationHeaders(
   source: Headers,
   target: Record<string, string>,
 ): Record<string, string> {
-  for (const name of ['x-request-id', 'traceparent'] as const) {
-    const value = source.get(name)
-    if (value) target[name] = value
-  }
+  const requestId = source.get('x-request-id')
+  if (requestId) target['x-request-id'] = requestId
+  const traceparent = source.get('traceparent')
+  if (traceparent) target['traceparent'] = traceparent
   return target
 }
 

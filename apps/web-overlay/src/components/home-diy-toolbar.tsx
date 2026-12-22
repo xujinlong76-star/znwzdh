@@ -37,7 +37,6 @@ import {
   getHomeDiySelectionSnapshot,
   useHomeDIY,
   setHomeDiyPreview,
-  type AccentColor,
 } from '@/lib/modular/use-home-diy'
 import {
   CARD_DISPLAY_MODE_OPTIONS,
@@ -60,6 +59,7 @@ import { toast } from '@/components/ui/use-toast'
 import { describeCorruptFavorites } from '@/lib/favorites-storage'
 import { cn } from '@/lib/utils'
 import { captureCurrentSceneState } from '@/components/scene-switcher'
+import { ACCENT_COLORS } from '@/lib/modular/accent-colors'
 import {
   broadcastUserScenesChanged,
   browserUserSceneStorage,
@@ -84,14 +84,6 @@ interface HomeDIYToolbarProps {
   activeWorkspace?: UserSceneWorkspaceFilter
 }
 
-const ACCENT_COLORS: { id: AccentColor; name: string; class: string }[] = [
-  { id: 'default', name: '经典极客', class: 'bg-zinc-800 dark:bg-zinc-200' },
-  { id: 'violet', name: '赛博紫', class: 'bg-violet-500' },
-  { id: 'emerald', name: '翡翠绿', class: 'bg-emerald-500' },
-  { id: 'amber', name: '琥珀金', class: 'bg-amber-500' },
-  { id: 'rose', name: '玫瑰红', class: 'bg-rose-500' },
-]
-
 /**
  * DIY 工具栏：编排模式开关、预设、备份、智能调优与审美滑杆等全部 DIY 入口。
  * @param allCategoryIds 全部分类 id
@@ -100,8 +92,6 @@ const ACCENT_COLORS: { id: AccentColor; name: string; class: string }[] = [
  * @param activeWorkspace 当前场景
  * @returns DIY 工具栏
  */
-
-
 export function HomeDIYToolbar({
   allCategoryIds,
   categoryTitleMap,

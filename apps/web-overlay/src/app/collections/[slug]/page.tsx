@@ -97,12 +97,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     }
   }
   const col = probe.data.collection
+  // 空合集（sites 全量清单为空）是薄壳：索引页已明示「空专题不上公开
+  // 列表、不给空壳详情页背书」，详情页同口径 noindex,follow——外链/内链
+  // 直达也不进索引；补站后下一 revalidate 周期标记自动消失。
+  const isEmptyCollection = (probe.data.sites ?? []).length === 0
   const description =
     col.description ||
     `「${col.title}」合集收录的站点，按策划顺序排列，可进入详情查看简介、分类与标签。`
   return {
     title: col.title,
     description,
+    ...(isEmptyCollection ? { robots: { index: false, follow: true } } : {}),
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,

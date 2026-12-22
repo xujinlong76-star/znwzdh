@@ -21,6 +21,7 @@ import { MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { isTagSynonymAlias, resolveCanonicalTagSlug } from '@/lib/seo/tag-taxonomy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 标签结果页（服务端取数 + 客户端岛渲染）。
@@ -130,7 +131,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // 临时标成 noindex；只有确认了真实存活数才降档。
   const indexable = res === null || sites.length >= MIN_SITES_FOR_TAG_INDEX
   const canonical = `/tags/${encodeURIComponent(canonicalSlug)}`
-  const title = `「${name}」相关站点`
+  const title = clampMetaTitle(`「${name}」相关站点`)
   const description =
     tagRes?.tag?.description ?? `「${name}」标签下的站点列表，按收录顺序排列，可进入详情查看简介、分类与标签。`
   return {

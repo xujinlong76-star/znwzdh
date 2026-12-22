@@ -20,6 +20,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import type { HubCollection, HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import CollectionDetailView from './collection-detail-view'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 精选专题详情页（服务端取数 + 客户端岛）。
@@ -97,12 +98,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     col.description ||
     `「${col.title}」合集收录的站点，按策划顺序排列，可进入详情查看简介、分类与标签。`
   return {
-    title: col.title,
+    title: clampMetaTitle(col.title),
     description,
     alternates: { canonical },
     ...(await pageShareMetadata({
       url: canonical,
-      title: col.title,
+      title: clampMetaTitle(col.title),
       description,
       imageUrl: ogImageUrl(canonical),
       imageAlt: `${col.title} · 山羊胡专题`,

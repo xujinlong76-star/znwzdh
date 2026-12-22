@@ -31,6 +31,7 @@ import {
   mergeRelatedCandidates,
   type HubCategory,
 } from '@/lib/server/categories'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 站点详情页服务端壳：存在性判定 + 首屏数据 + 页面级元信息。
@@ -341,7 +342,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
    * 取不到分类时退回原后缀，绝不编造分类名。
    */
   const categoryName = categoryNameOf(categories, site.categoryId)
-  const title = `${site.title} · ${categoryName ?? '站点详情'}`
+  const title = clampMetaTitle(`${site.title} · ${categoryName ?? '站点详情'}`)
   const description = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
   return {
     title,

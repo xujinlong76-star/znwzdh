@@ -26,6 +26,7 @@ import { getRelatedVideos } from '@/lib/video-recommendation'
 import { VideoEmbedFacade } from '@/components/video-embed-facade'
 import { VideoAiSummary } from '@/components/video-ai-summary'
 import { chapterStartSec, type NavigationData, type NavigationSubItem } from '@/types/navigation'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 视频独立 SEO 索引落地页（/videos/v/[id]）
@@ -209,7 +210,7 @@ export async function generateMetadata({
   const { item, categoryTitle } = ctx
   const vc = item.videoConfig
   const canonical = `/videos/v/${encodeURIComponent(item.id)}`
-  const title = vc?.seoTitle || `${item.title} · ${categoryTitle}精选视频`
+  const title = clampMetaTitle(vc?.seoTitle || `${item.title} · ${categoryTitle}精选视频`)
   const description =
     vc?.seoDescription ||
     item.description ||

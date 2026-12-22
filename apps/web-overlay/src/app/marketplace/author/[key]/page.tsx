@@ -14,6 +14,7 @@ import { profilePageLd } from '@/lib/seo/json-ld'
 import { authorItemListLd } from '@/lib/plugins/author-itemlist'
 import { JsonLd } from '@/components/json-ld'
 import AuthorPluginsView from './author-plugins-view'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 公开作者页的服务端入口。
@@ -54,7 +55,7 @@ export async function generateMetadata({
   }
 
   const data = probe.data
-  const title = `「${data.author}」的插件主页`
+  const title = clampMetaTitle(`「${data.author}」的插件主页`)
   const description = `${data.author} 在插件市场发布 ${data.stats.plugins} 个插件，累计 ${data.stats.installs} 次安装。查看全部作品与更新记录。`
   return {
     title,

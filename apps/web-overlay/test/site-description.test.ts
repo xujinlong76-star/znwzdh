@@ -133,7 +133,7 @@ describe('短描述治理入口', () => {
     expect(page).toContain("await loadSiteMetadataData(safeId)")
     expect(page).toMatch(/Promise\.all\(\[\s*hubGet<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => \{[^}]*return null \}\),?\s*\]\)/)
     expect(page).not.toMatch(/loadSiteCategoryName/)
-    expect(page).toMatch(/title = `\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/)
+    expect(page).toMatch(/title = clampMetaTitle\(`\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`\)/)
   })
 
   it('后台新增/编辑站点提供 160 字上限与「待补全」提示', () => {

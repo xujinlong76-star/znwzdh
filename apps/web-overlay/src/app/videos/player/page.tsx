@@ -6,6 +6,7 @@ import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 import { getFileContent } from '@/lib/github'
 import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { signIcon } from '@/lib/media-proxy'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * NavHub 改动：同 /videos —— 数据改为从中枢异步读取，不可用时回退到构建期基线。
@@ -85,7 +86,7 @@ export async function generateMetadata({
         // 只写页面名：根 layout 的 title.template 会统一追加站点名
         // 元信息不用 icon，无需 signIcon 预签（预签在 VideoPlayerBody 下发前做）
         // 标题 trim 后为空（数据缺标题）回退通用名，绝不下发空标题
-        title: initialVideo?.title?.trim() ? initialVideo.title.trim() : notFound ? '视频找不到了' : '视频播放器',
+        title: clampMetaTitle(initialVideo?.title?.trim() ? initialVideo.title.trim() : notFound ? '视频找不到了' : '视频播放器'),
         description: initialVideo?.description?.trim()
             ? initialVideo.description.trim().slice(0, 160)
             : '视频播放中心',

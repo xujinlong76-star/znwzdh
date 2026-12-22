@@ -10,6 +10,7 @@ import { lookupSimilarSitesServer } from '@/lib/server/similar-fallback'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache + hub Data Cache）。
 
@@ -51,10 +52,11 @@ export async function generateMetadata({
   const displayName = report?.target?.site.title ?? decoded
   const count = report?.items.length ?? 0
 
-  const title =
+  const title = clampMetaTitle(
     count > 0
       ? `${displayName} 类似网站与平替推荐（Top ${count}）`
-      : `与 ${displayName} 最相似的网站与平替推荐`
+      : `与 ${displayName} 最相似的网站与平替推荐`,
+  )
   const topNames = (report?.items ?? [])
     .slice(0, 4)
     .map((i) => i.site.title)

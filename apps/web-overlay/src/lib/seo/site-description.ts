@@ -1,4 +1,5 @@
 import type { HubSite } from '@/lib/navhub-api/types';
+import { clampMetaTitle } from './meta-title'
 
 export const SITE_DESCRIPTION_MIN = 20
 export const SITE_DESCRIPTION_MAX = 160
@@ -55,14 +56,14 @@ export function siteMetaDescription(
 export function categoryMetaTitle(name: string, total?: number, year?: number): string {
   const n = (name ?? '').trim()
   if (!n) return '分类网站大全'
-  if (/(大全|导航)$/.test(n)) return n
+  if (/(大全|导航)$/.test(n)) return clampMetaTitle(n)
   // 双口径裁定（2026-12-02 W287）：total 必须是 categoryPageTotal 实算真值、
   // year 取运行时当前年——两数都真实才拼数字；任一缺失退回无数字模板，
   // 绝不拿估算或写死年份冒充「最新」。
   if (typeof total === 'number' && total > 0 && typeof year === 'number' && year > 0) {
-    return `${total} 个${n}网站大全（${year}年最新）`
+    return clampMetaTitle(`${total} 个${n}网站大全（${year}年最新）`)
   }
-  return `${n}网站大全`
+  return clampMetaTitle(`${n}网站大全`)
 }
 
 /** 分类自带描述达到这个长度视为编辑认真写过，原样用 */

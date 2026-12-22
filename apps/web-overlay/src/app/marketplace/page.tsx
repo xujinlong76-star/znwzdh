@@ -18,6 +18,7 @@ import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
 import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
+import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
  * 插件市场首页（服务端取数 + 客户端岛渲染）。
@@ -118,11 +119,13 @@ export async function generateMetadata({
     shortlinkInvalid
   // 星标是 per-identity 视图：不进 canonical（也不被索引），只保留通用筛选
   const canonical = `/marketplace${buildMarketplaceQuery({ ...state, starred: false })}`
-  const title = state.q
-    ? `插件市场 · 搜索「${state.q}」`
-    : state.kind
-      ? `插件市场 · ${state.kind}`
-      : '插件市场'
+  const title = clampMetaTitle(
+    state.q
+      ? `插件市场 · 搜索「${state.q}」`
+      : state.kind
+        ? `插件市场 · ${state.kind}`
+        : '插件市场',
+  )
   const description = state.q
     ? `在插件市场搜索「${state.q}」的结果，包含网址包、工作台预设与主题扩展。`
     : '声明式网址包、工作台预设与个性化配色主题扩展中心'

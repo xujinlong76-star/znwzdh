@@ -421,7 +421,7 @@ export function deriveFormFacets(input: FacetSignalInput): string[] {
  */
 export const SCENE_BY_ROOT_CATEGORY_SLUG: Readonly<Record<string, string>> = {
   "ai-tools": "ai",
-  "backend-cloud": "ops",
+  "backend-and-cloud": "ops",
   "developer-resources": "dev",
   "frontend-development": "dev",
   "design-and-creative": "design",

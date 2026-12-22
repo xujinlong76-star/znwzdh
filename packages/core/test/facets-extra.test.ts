@@ -124,7 +124,8 @@ describe("分面推导（A15 强信号）", () => {
   it("scene：按一级类目 slug 映射，无对应场景留空", async () => {
     const { deriveSceneFacet } = await import("../src/facets.ts");
     expect(deriveSceneFacet("ai-tools")).toEqual(["ai"]);
-    expect(deriveSceneFacet("backend-cloud")).toEqual(["ops"]);
+    expect(deriveSceneFacet("backend-and-cloud")).toEqual(["ops"]);
+    expect(deriveSceneFacet("backend-cloud")).toEqual([]);
     expect(deriveSceneFacet("frontend-development")).toEqual(["dev"]);
     expect(deriveSceneFacet("learning-growth")).toEqual([]);
     expect(deriveSceneFacet("constructor")).toEqual([]);

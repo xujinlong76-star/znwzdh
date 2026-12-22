@@ -74,6 +74,13 @@ export async function generateMetadata(): Promise<Metadata> {
       description: FALLBACK_DESCRIPTION,
       alternates: { canonical: '/brief' },
       robots: { index: false, follow: true },
+      // 降级分支同样补分享卡：根布局 openGraph 无 url/title，漏了工厂
+      // 分享出去 og:url 缺失、卡片标题退回站点级（与正常分支同口径）。
+      ...(await pageShareMetadata({
+        url: '/brief',
+        title: '每日简报',
+        description: FALLBACK_DESCRIPTION,
+      })),
     }
   }
   // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）

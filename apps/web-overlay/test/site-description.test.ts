@@ -7,10 +7,12 @@ import {
   clampMetaDescription,
   categoryMetaDescription,
   categoryMetaTitle,
+  collectionMetaDescription,
   homeMetaDescription,
   homeMetaKeywords,
   hotMetaDescription,
   siteMetaDescription,
+  tagMetaDescription,
 } from '../src/lib/seo/site-description'
 
 const site = (overrides: Partial<{ title: string; description: string | null; tags: string[] }> = {}) => ({
@@ -300,5 +302,51 @@ describe('clampMetaDescription', () => {
     }
     // 兜底本身超长同样截断
     expect(clampMetaDescription('  ', '兜'.repeat(300))).toHaveLength(SITE_DESCRIPTION_MAX)
+  })
+})
+
+describe('tagMetaDescription / collectionMetaDescription（2026-12-22 维护审计）', () => {
+  it('标签空字符串描述不再产出空 description，拼真实收录数与代表站点', () => {
+    const d = tagMetaDescription({
+      name: 'AI绘画',
+      rawDescription: '',
+      total: 42,
+      topSiteTitles: ['Midjourney', '即梦', '可灵'],
+    })
+    expect(d).toContain('「AI绘画」标签收录 42 个站点')
+    expect(d).toContain('Midjourney、即梦、可灵')
+    expect(d.length).toBeGreaterThanOrEqual(30)
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
+
+  it('标签 hasMore 时计数写 N+ 不冒充总数；无计数退回列表模板', () => {
+    expect(tagMetaDescription({ name: '工具', rawDescription: null, total: 100, hasMore: true })).toContain(
+      '收录 100+ 个站点',
+    )
+    expect(tagMetaDescription({ name: '工具', rawDescription: undefined })).toContain('「工具」标签下的站点列表')
+  })
+
+  it('短描述保留原句开头扩展，够长原样用，超长截 160', () => {
+    const short = tagMetaDescription({ name: '配音', rawDescription: 'AI 配音工具合集', total: 5 })
+    expect(short.startsWith('AI 配音工具合集。「配音」标签收录 5 个站点')).toBe(true)
+    const long = '这是一个足够长的标签描述，介绍了该标签下站点的用途、适用人群与挑选方法，长度超过三十字。'
+    expect(tagMetaDescription({ name: '配音', rawDescription: long, total: 5 })).toBe(long)
+    expect(
+      collectionMetaDescription({ title: '专题', rawDescription: '长'.repeat(200), total: 3 }),
+    ).toHaveLength(SITE_DESCRIPTION_MAX)
+  })
+
+  it('合集短描述补收录数与代表站点，空描述不留白', () => {
+    const d = collectionMetaDescription({
+      title: '短视频创作',
+      rawDescription: '短视频创作工具精选',
+      total: 12,
+      topSiteTitles: ['剪映', '必剪'],
+    })
+    expect(d.startsWith('短视频创作工具精选。「短视频创作」合集收录 12 个站点')).toBe(true)
+    expect(d).toContain('剪映、必剪')
+    expect(collectionMetaDescription({ title: '短视频创作', rawDescription: '  ' })).toContain(
+      '「短视频创作」合集收录的站点',
+    )
   })
 })

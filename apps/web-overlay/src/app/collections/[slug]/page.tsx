@@ -101,9 +101,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // 列表、不给空壳详情页背书」，详情页同口径 noindex,follow——外链/内链
   // 直达也不进索引；补站后下一 revalidate 周期标记自动消失。
   const isEmptyCollection = (probe.data.sites ?? []).length === 0
-  const description =
-    col.description ||
-    `「${col.title}」合集收录的站点，按策划顺序排列，可进入详情查看简介、分类与标签。`
+  // 短描述保留原句并补真实收录数/代表站点，超长截 160（#1215）
+  const description = collectionMetaDescription({
+    title: col.title,
+    rawDescription: col.description,
+    total: (probe.data.sites ?? []).length,
+    topSiteTitles: (probe.data.sites ?? []).slice(0, 3).map((s) => s.title),
+  })
   return {
     title: col.title,
     description,

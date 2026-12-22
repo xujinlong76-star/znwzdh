@@ -210,6 +210,10 @@ describe('sceneEntries', () => {
     expect(STATIC_PATHS).toContain('/scenes')
   })
 
+  it('静态清单含 /marketplace/categories 插件分类枢纽（插件族保留字排除它）', () => {
+    expect(STATIC_PATHS).toContain('/marketplace/categories')
+  })
+
   it('静态清单不再含已删除的 /exam 与 /algorithms', () => {
     expect(STATIC_PATHS).not.toContain('/exam')
     expect(STATIC_PATHS).not.toContain('/algorithms')

@@ -166,7 +166,7 @@ describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
     expect(missing).toEqual([])
   })
 
-  it('16 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
+  it('17 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
     const violations: string[] = []
     for (const p of parseStaticPaths()) {
       const file = pageFileFor(p)

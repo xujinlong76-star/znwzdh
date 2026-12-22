@@ -4,7 +4,7 @@ import { loadVideoCatalog } from '@/lib/video-catalog-read'
 import { VIDEOS_INDEX_PATH } from '@/lib/video-catalog-paths'
 import { storageTag } from '@/lib/storage-adapter'
 import { enrichVideoItemSeo, generateVideoRssFeed } from '@/lib/video-seo'
-import { siteOrigin } from '@/lib/seo/origin'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 import type { NavigationData, NavigationSubItem } from '@/types/navigation'
 
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
@@ -31,6 +31,24 @@ export async function GET() {
 
     // origin 在缓存作用域外解析后以参数传入（请求头兜底不许进缓存作用域）。
     const siteUrl = await siteOrigin()
+    // 走分片读（loadVideoCatalog），理由同 sitemap.xml/route.ts
+    const rawData = (await loadVideoCatalog()).data as NavigationData
+    const items: NavigationSubItem[] = []
+
+    for (const cat of rawData?.navigationItems || []) {
+      if (cat.items) {
+        for (const it of cat.items) items.push(enrichVideoItemSeo(it, cat.title))
+      }
+      if (cat.subCategories) {
+        for (const sub of cat.subCategories) {
+          if (sub.items) {
+            for (const it of sub.items) items.push(enrichVideoItemSeo(it, `${cat.title} ${sub.title}`))
+          }
+        }
+      }
+
+    // origin 口径与 sitemap.xml 完全一致：只认 NAVHUB_SITE_URL（configuredSiteOrigin，不读请求头）。
+    const siteUrl = configuredSiteOrigin()
     if (!siteUrl) {
       return new Response('feed origin unavailable', {
         status: 503,

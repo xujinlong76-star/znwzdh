@@ -80,6 +80,36 @@ export interface SiteDecision {
   toolFacts: SiteToolFacts | null;
   /** 全网知名度档位（五源合成排名分档）；未命中数据文件 null，不冒充人气 */
   popularity: SitePopularity | null;
+  /** 信任徽标：仅真实信号派生，无信号为空数组，绝不凑数/放宽口径 */
+  trustBadges: TrustBadge[];
+}
+
+export interface TrustBadge {
+  kind: "health_fresh" | "health_stable" | "verified_facts" | "popularity" | "favorites";
+  label: string;
+  evidence: string;
+}
+
+/** 信任徽标派生（纯函数）：每枚都指得回真实字段；全0/过期/无证据一律不出徽标 */
+export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">): TrustBadge[] {
+  const out: TrustBadge[] = [];
+  if (d.health.ok === true && d.health.freshness === "fresh" && d.health.lastCheckedAt) {
+    out.push({ kind: "health_fresh", label: "近期巡检可达", evidence: `lastCheckedAt=${new Date(d.health.lastCheckedAt).toISOString()}` });
+  }
+  if (d.health.trend === "stable" && d.health.checks >= TREND_MIN_CHECKS && d.health.okRate !== null) {
+    out.push({ kind: "health_stable", label: "巡检稳定", evidence: `checks=${d.health.checks} okRate=${d.health.okRate}` });
+  }
+  const verified = (d.toolFacts?.fields ?? []).filter((f) => f.status === "verified" && !f.stale);
+  if (verified.length > 0) {
+    out.push({ kind: "verified_facts", label: `${verified.length} 项事实已核验`, evidence: verified.map((f) => f.field).join(",") });
+  }
+  if (d.popularity && d.popularity.tier !== "T0_no_evidence" && !d.popularity.stale) {
+    out.push({ kind: "popularity", label: d.popularity.bandLabel, evidence: `dataDate=${d.popularity.dataDate}` });
+  }
+  if (d.favoritesCount > 0) {
+    out.push({ kind: "favorites", label: `${d.favoritesCount} 位用户收藏`, evidence: "favorites table count" });
+  }
+  return out;
 }
 
 /** 全网知名度透传形：只给档位与数据日期，不给精确分、不冒充访问量 */
@@ -306,7 +336,7 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
   const categoryRank = rankWithPercentile(rank);
   const summary = healthSummary(site, checks);
 
-  return {
+  const base = {
     pricing,
     categoryRank,
     favoritesCount,
@@ -326,6 +356,7 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
     toolFacts: toolFactsOf(site),
     popularity: popularityOf(site),
   };
+  return { ...base, trustBadges: trustBadgesOf(base) };
 }
 
 /** 卡片信号（批量端点）：只含卡面三信号，口径与单站决策逐字一致 */

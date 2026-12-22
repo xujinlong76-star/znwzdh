@@ -273,7 +273,7 @@
     "apps/web-overlay/src/components/view-mode-toggle.tsx": 6,
     "apps/web-overlay/src/components/watchlist-add-button.tsx": 20,
     "apps/web-overlay/src/components/workspace-filter.tsx": 6,
-    "apps/web-overlay/src/lib/accent-colors.ts": 4,
+    "apps/web-overlay/src/lib/modular/accent-colors.ts": 4,
     "apps/web-overlay/src/lib/bili-engine-options.ts": 18,
     "apps/web-overlay/src/lib/enrich-review.ts": 12,
     "apps/web-overlay/src/lib/favorites-sync.ts": 28,

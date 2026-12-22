@@ -46,6 +46,7 @@ import {
   type ClusterEdge,
   type GraphCluster,
 } from '@/lib/graph-cluster'
+import { CATEGORY_COLORS } from './ecosystem-graph-meta'
 
 export interface GraphNode {
   id: string
@@ -127,6 +128,7 @@ const DEFAULT_EDGES: GraphEdge[] = [
   { source: 'deepseek', target: 'ollama', type: 'ecosystem', label: '本地运行' },
   { source: 'cursor', target: 'github', type: 'ecosystem', label: '代码协作' },
 ]
+
 
 /** 从 /api/home/navigation 展平后的站点：抽样母体 + 全站检索池，取到后常驻 */
 interface FlatSite {

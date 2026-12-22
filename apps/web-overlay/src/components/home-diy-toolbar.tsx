@@ -67,22 +67,8 @@ import {
   defaultSceneName,
   loadUserScenes,
   saveUserScenes,
-  type UserSceneWorkspaceFilter,
 } from '@/lib/modular/user-scenes'
-/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
- * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
-function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
-  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
-}
-
-interface HomeDIYToolbarProps {
-  allCategoryIds: string[]
-  categoryTitleMap: Record<string, string>
-  categories?: any[]
-  raised?: boolean
-  /** 当前首页工作区筛选（navigation-content 的 activeWorkspace 原样透传） */
-  activeWorkspace?: UserSceneWorkspaceFilter
-}
+import { ACCENT_COLORS, setOwnRecordValue, type HomeDIYToolbarProps } from './home-diy-toolbar-meta'
 
 /**
  * DIY 工具栏：编排模式开关、预设、备份、智能调优与审美滑杆等全部 DIY 入口。
@@ -169,7 +155,7 @@ export function HomeDIYToolbar({
     const targetCats =
       categories && categories.length > 0
         ? categories
-        : allCategoryIds.map((id) => ({ id, title: (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id, items: [] }))
+        : allCategoryIds.map((id) => ({ id, title: (Object.hasOwn(categoryTitleMap, id) ? categoryTitleMap[id] : undefined) || id, items: [], subCategories: [] }))
     return evaluateLayoutErgonomics(targetCats, {
       pinnedCategoryIds,
       hiddenCategoryIds,

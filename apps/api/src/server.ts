@@ -121,6 +121,8 @@ import { similarRoutes } from "./routes/similar.ts";
 import { crawlSourcesRoutes } from "./routes/crawl-sources.ts";
 import { crawlOperationsRoutes } from "./routes/crawl-operations.ts";
 import { authBetterRoutes } from "./routes/auth-better.ts";
+import { assertProductionCors } from "./server-cors-guard.ts";
+export { assertProductionCors };
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -140,6 +142,7 @@ const AUTH_SUCCESS_AUDIT_AT = new Map<string, number>();
 
 /** 开放模式警告只在进程里打一次：测试里反复 buildServer 不应刷屏。 */
 let OPEN_MODE_WARNED = false;
+
 
 /**
  * R25（2026-12-05 安全审计）：路由 scope 缺省即 public 是 fail-open 默认。

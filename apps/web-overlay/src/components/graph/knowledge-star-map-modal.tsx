@@ -38,14 +38,7 @@ import { Input } from '@/registry/new-york/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { copyText, copyFailureToast } from '@/lib/clipboard'
-import { setOwnRecordValue } from '@/lib/set-own-record-value'
-
-interface KnowledgeStarMapModalProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
-
-type ActiveTab = 'star-map' | 'path-finder' | 'dedup-audit'
+import { setOwnRecordValue, type ActiveTab, type KnowledgeStarMapModalProps } from './knowledge-star-map-modal-meta'
 
 /**
  * 知识星图弹窗：星图、演进路径与语义查重三页签，支持缩放平移与触屏拖拽。

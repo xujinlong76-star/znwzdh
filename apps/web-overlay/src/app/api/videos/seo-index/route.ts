@@ -179,13 +179,15 @@ export async function POST(request: Request) {
     } else {
       try {
         const freshData = await readVideoLibrary()
-        const urlList: string[] = [`${siteOrigin}/videos/sitemap.xml`]
+        // 只推可索引落地页：indexable=false 是运营决定 noindex（详情页 robots 同口径），
+        // 主动推 IndexNow 与收录决定相悖；sitemap.xml 本身不是落地页，不进 urlList。
+        const urlList: string[] = []
         for (const cat of freshData.navigationItems || []) {
           for (const it of [
             ...(cat.items || []),
             ...(cat.subCategories || []).flatMap((s) => s.items || []),
           ]) {
-            if (it.enabled !== false && it.videoConfig?.healthStatus !== 'broken') {
+            if (it.id?.trim() && it.enabled !== false && it.videoConfig?.indexable !== false && it.videoConfig?.healthStatus !== 'broken') {
               urlList.push(`${siteOrigin}/videos/v/${encodeURIComponent(it.id)}`)
             }
           }

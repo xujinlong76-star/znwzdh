@@ -73,10 +73,11 @@ export interface ClickReportContext {
   /** 页面停留秒数（由调用方在离开时补报时使用） */
   dwellSeconds?: number
   /**
-   * 点击来源归因（与 core 契约 source 枚举同词表）：搜索/AI 引用/AI 找站，
-   * 及详情页主出站/平替列表/平替直答跨页归因。没有 detail_*，平替直答
-   * 实验的停损读数（总出站/主出站/平替出站）无法拆分。运行时仍过
-   * CLICK_SOURCES 白名单，白名单外的值不带，防服务端整条拒收。
+   * 点击来源归因（与 core 契约 source 枚举同词表，见
+   * packages/core/src/contracts/telemetry.ts）：搜索 / Copilot 引用 /
+   * AI 找站推荐卡片，以及详情页主出站 / 平替列表 / 平替直答跨页归因。
+   * 没有详情页三值，平替直答实验的停损读数（总出站/主出站/平替出站）
+   * 无法拆分；白名单外的值在 buildClickEventBody 里丢弃，防服务端整条拒收。
    */
   source?: 'search' | 'copilot_citation' | 'ai_find' | 'detail_main' | 'detail_alt_list' | 'detail_alt_answer'
   /**

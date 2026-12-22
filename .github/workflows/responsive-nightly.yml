@@ -55,7 +55,7 @@ jobs:
           # --with-deps 的 apt 阶段判红导致 E2E/响应式整步没跑成（撤防账点名）。
           # 回退只装浏览器本体：系统依赖已在 runner 上则测试照常真跑；
           # 依赖真缺失时浏览器启动失败、测试步照样判红，不掩盖、不降门禁。
-          pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
+          pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }
       - name: 执行响应式矩阵（全量 6 视口）
         run: pnpm test:responsive:nightly --reporter=list
       - name: 上传失败现场

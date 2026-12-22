@@ -15,7 +15,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -445,5 +445,85 @@ describe("CI workflow cancellation safety", () => {
     const res = runGate(writeFixture("ci-cancel-in-progress.yml", weakened), GATE_TEST);
     expect(res.status).not.toBe(0);
     expect(res.out).toContain("cancel-in-progress: false");
+  });
+});
+
+/**
+ * Playwright --with-deps 回退守卫（2026-12-22，PR #1269 复核 ISSUE-1/2）。
+ *
+ * 自托管 runner 的 apt 源经代理 403 时，`playwright install --with-deps` 的 apt 阶段
+ * 判红、E2E/响应式整步没跑成；回退只装浏览器本体让测试照常真跑，依赖真缺失时
+ * 浏览器启动失败、测试步照样判红。这条回退若被顺手删掉，403 一回来整步又没跑；
+ * 若被改成 `|| true`，浏览器没装上也判绿——真假绿。两种退化都必须当场红，
+ * 且回退触发时必须发 ::warning:: 注解，不能静默藏在日志里。
+ *
+ * 扫描面是 .github/workflows/ 全部 *.yml/*.yaml：以后任何 workflow 新增
+ * --with-deps 安装点而没带同型回退，同样被拦，不靠人记得来登记。
+ */
+describe("Playwright --with-deps 回退守卫", () => {
+  const WORKFLOWS_DIR = join(REPO_ROOT, ".github/workflows");
+
+  /** 找出 source 里所有违规的 --with-deps 安装行（注释行不算，续行先拼接） */
+  function violations(source: string): string[] {
+    const joined = source.replace(/\\\r?\n[ \t]*/g, " ");
+    const bad: string[] = [];
+    for (const raw of joined.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line.startsWith("#")) continue;
+      if (!line.includes("playwright install") || !line.includes("--with-deps")) continue;
+      const fallback = line.slice(line.indexOf("--with-deps"));
+      const ok =
+        /\|\|\s*\{\s*echo "::warning::[^"]*";\s*pnpm exec playwright install chromium;\s*\}/.test(
+          fallback,
+        ) && !/\|\|\s*true\b/.test(line);
+      if (!ok) bad.push(line);
+    }
+    return bad;
+  }
+
+  function installLines(source: string): number {
+    return source
+      .replace(/\\\r?\n[ \t]*/g, " ")
+      .split(/\r?\n/)
+      .filter(
+        (l) =>
+          !l.trim().startsWith("#") &&
+          l.includes("playwright install") &&
+          l.includes("--with-deps"),
+      ).length;
+  }
+
+  it("全仓 workflow 的 --with-deps 安装行都带 ::warning:: 回退且无 || true", () => {
+    const files = readdirSync(WORKFLOWS_DIR).filter((f) => /\.ya?ml$/.test(f));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const source = readFileSync(join(WORKFLOWS_DIR, file), "utf8");
+      expect(violations(source), `${file} 有 --with-deps 安装行缺回退/带 || true`).toEqual([]);
+    }
+  });
+
+  it("已知 4 处安装点都在（ci.yml×2、diy-layout-e2e.yml、responsive-nightly.yml）", () => {
+    const count = (file: string) =>
+      installLines(readFileSync(join(WORKFLOWS_DIR, file), "utf8"));
+    expect(count("ci.yml")).toBe(2);
+    expect(count("diy-layout-e2e.yml")).toBe(1);
+    expect(count("responsive-nightly.yml")).toBe(1);
+  });
+
+  it("变异证伪：删回退、改 || true、回退无 warning 都被抓，合规行不误报", () => {
+    const good =
+      'pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }';
+    expect(violations(good)).toEqual([]);
+    expect(violations("pnpm exec playwright install --with-deps chromium")).toHaveLength(1);
+    expect(
+      violations("pnpm exec playwright install --with-deps chromium || true"),
+    ).toHaveLength(1);
+    expect(
+      violations(
+        "pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium",
+      ),
+    ).toHaveLength(1);
+    // 注释里提到 --with-deps 不算安装点
+    expect(violations("# playwright install --with-deps 说明")).toEqual([]);
   });
 });

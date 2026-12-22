@@ -4,11 +4,21 @@
 // 且代理会给匿名身份签名，收藏端点才认这个身份。
 const API_BASE = "https://58q8.com/api/hub";
 
+// 匿名身份前缀必须与站内/代理同口径：/api/hub/* 只认 anon-[A-Za-z0-9_-]{8,64}
+// （apps/web-overlay/src/lib/hub-identity-guard.ts 的 ANON_PATTERN）。用别的前缀
+// （v0.1 曾用 ext-）每个请求都会被裁决 rejected → 403，搜索/收藏/验真全部失败。
+const ANON_ID_RE = /^anon-[A-Za-z0-9_-]{8,64}$/;
+
+function newAnonId() {
+  return "anon-" + crypto.randomUUID();
+}
+
 async function identityHeaders() {
   const got = await chrome.storage.local.get(["anonId", "apiToken"]);
   let anonId = got.anonId;
-  if (!anonId) {
-    anonId = "ext-" + crypto.randomUUID();
+  // v0.1 已在本地存过 ext-* 身份：直接复用仍会 403，这里顺带迁移成合法 anon-
+  if (typeof anonId !== "string" || !ANON_ID_RE.test(anonId)) {
+    anonId = newAnonId();
     await chrome.storage.local.set({ anonId });
   }
   const headers = { "x-navhub-anon-id": anonId };

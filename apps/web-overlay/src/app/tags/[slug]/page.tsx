@@ -21,6 +21,9 @@ import { MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { isTagSynonymAlias, resolveCanonicalTagSlug } from '@/lib/seo/tag-taxonomy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
+import { JsonLd } from '@/components/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { itemListLd } from '@/lib/seo/json-ld'
 
 /**
  * 标签结果页（服务端取数 + 客户端岛渲染）。
@@ -173,6 +176,13 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
   if (res !== null && sites.length === 0) notFound()
   const indexable = res === null || sites.length >= MIN_SITES_FOR_TAG_INDEX
   const name = tagRes?.tag?.name ?? safeSlug
+  // ItemList 与面包屑同门控：可索引标签页才输出结构化站点清单（与
+  // collections/[slug]、scenes/[id] 同形，此前唯独标签页缺）。降级
+  // （res === null）时 indexable 为 true 但 sites 为空，必须挡空清单；
+  // origin 走 configuredSiteOrigin（headers() 会让动态段详情页 500，
+  // 见 components/breadcrumbs.tsx）。numberOfItems 只报实际列出数，
+  // hasMore 时不冒充总数。
+  const origin = configuredSiteOrigin()
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
@@ -184,6 +194,15 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
             { label: name, path: `/tags/${encodeURIComponent(canonicalSlug)}` },
           ]}
         />
+        {origin && indexable && sites.length > 0 ? (
+          <JsonLd
+            data={itemListLd(
+              origin,
+              sites.map((site) => ({ id: site.id, title: site.title })),
+              `「${name}」相关站点`,
+            )}
+          />
+        ) : null}
         <TagResultsBoard
           slug={canonicalSlug}
           initialSites={sites}

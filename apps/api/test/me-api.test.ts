@@ -175,6 +175,13 @@ describe("/api/me/visits（T23 访问历史）", () => {
     const res = await app.inject({ method: "GET", url: "/api/me/visits" });
     expect(res.statusCode).toBe(401);
   });
+
+  it("offset 超上界钳到 100000（nextOffset 不越界，旧逻辑会回 999999）", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/me/visits?offset=999999", headers: userHeaders() });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items).toHaveLength(0);
+    expect(res.json().nextOffset).toBe(100_000);
+  });
 });
 
 describe("/api/me/sessions（T8 会话治理）", () => {
@@ -436,6 +443,13 @@ describe("/api/me/notifications（T13 站内通知）", () => {
   it("列表未受信 401", async () => {
     const res = await app.inject({ method: "GET", url: "/api/me/notifications" });
     expect(res.statusCode).toBe(401);
+  });
+
+  it("offset 超上界钳到 100000（nextOffset 不越界，旧逻辑会回 999999）", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/me/notifications?offset=999999", headers: userHeaders() });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items).toHaveLength(0);
+    expect(res.json().nextOffset).toBe(100_000);
   });
 });
 

@@ -163,6 +163,7 @@ export const BACKUP_INVENTORY: readonly BackupInventoryEntry[] = [
   NEVER("_schema_migrations", MACHINE),
   NEVER("_better_auth_backfill_log", MACHINE),
   NEVER("migration_failures", MACHINE),
+  NEVER("_site_facets_lang_v2_provenance", "语言分面迁移来源记录，随原库物理快照与迁移台账一起保留；逻辑备份只恢复业务分面，不伪造回滚历史"),
 
   // ---- 身份/凭据 ----
   NEVER("users", CREDENTIAL),

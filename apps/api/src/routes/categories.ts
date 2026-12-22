@@ -154,7 +154,8 @@ export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
    * 停用影响预览（只读）：这个类目一旦 enabled=false，会牵动多少下级与站点。
    *
    * 计数口径与类目页同源：
-   * - 树来自 `listCategories()`，子树用物化路径 `anchor` 前缀聚合；
+   * - 树来自 `listCategories()`，子树按 parentId 递归（R4：anchor 存量漂移
+   *   不得改变子树集合，与 search 展开、计数聚合单一源）；
    * - 站点数来自 `categorySiteCounts()`（单主指针、active + enabled、未删），
    *   与 `/category/{slug}` 页面的达标计数一致（search 的 categoryId 过滤会展开后代）。
    *
@@ -173,10 +174,26 @@ export const categoryRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       ctx.repo.categorySiteCounts(),
     ]);
     const siteCount = new Map(counts.map((row) => [row.categoryId, row.sites] as const));
-    // 判定某分类是否在锚点子树内（锚点相等或以前缀开头）
-    const inSubtree = (anchor: string) =>
-      anchor === category.anchor || anchor.startsWith(category.anchor + "/");
-    const subtree = all.filter((c) => inSubtree(c.anchor));
+    // 子树按 parentId 递归（带环保护），不用 anchor 前缀：存量 anchor 漂移
+    // 会让影响预览少算下级与站点（R4，与 search/计数同源）。
+    const children = new Map<string, string[]>();
+    for (const c of all) {
+      if (!c.parentId) continue;
+      const siblings = children.get(c.parentId);
+      if (siblings) siblings.push(c.id);
+      else children.set(c.parentId, [c.id]);
+    }
+    const subtreeIds = new Set<string>([category.id]);
+    const queue = [category.id];
+    while (queue.length > 0) {
+      const current = queue.pop() as string;
+      for (const child of children.get(current) ?? []) {
+        if (subtreeIds.has(child)) continue;
+        subtreeIds.add(child);
+        queue.push(child);
+      }
+    }
+    const subtree = all.filter((c) => subtreeIds.has(c.id));
     return {
       category: {
         id: category.id,

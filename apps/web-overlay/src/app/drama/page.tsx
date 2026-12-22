@@ -16,6 +16,7 @@ import { collectDramaSites, type DramaSite } from "@/lib/drama-sites";
 import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 import { hubGet } from "@/lib/server/hub";
+import { pageShareMetadata } from "@/lib/seo/metadata";
 import type { DramaUnifiedResponse } from "@/lib/drama-unified";
 import { JsonLd } from "@/components/json-ld";
 import { configuredSiteOrigin } from "@/lib/seo/origin";

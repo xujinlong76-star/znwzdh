@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-20T08:34:32.000Z",
+  "generatedAt": "2026-12-22T12:40:04.355Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 247,
+    "docsMdDisk": 314,
     "docsMdGitTracked": 87,
     "docsMdUntrackedAdr": 7,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
-    "scriptsCheckMjs": 68
+    "scriptsCheckMjs": 69
   },
   "notes": [
     "任务书给的 docs/ 87 份 = git 已跟踪口径（GIT_TRACKED_DOCS 常量，2026-11-06 git ls-files 实测）；本索引以磁盘全量为登记口径，逐份标注 tracked，不伪造 87。",
@@ -179,6 +179,12 @@
       "path": "DEV-PLAN-2026-10-19-NEXT.md",
       "tracked": true,
       "source": "git-tracked",
+      "status": "proposal"
+    },
+    {
+      "path": "DIVERGENCE-INTEGRATION-PLAN-2026-12-17.md",
+      "tracked": false,
+      "source": "disk-extra",
       "status": "proposal"
     },
     {
@@ -1154,7 +1160,343 @@
       "status": "historical"
     },
     {
+      "path": "strategy/fixall-20261220-1417.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-0247.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-1717.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-1917-common-cluster-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-1947-scheduled-failures-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-2017-nightly-attribution.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-2047-gate-mechanism.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-2117-acceptance-head-seo-basics.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-2147-p0-landing-indexability.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-2217-soft404-redirect-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-2247-hub-index-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-2317-detail-families-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261221-2347-outbound-rel-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0017-lang-hreflang-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0047-meta-canonical-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0117-og-jsonld-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0147-robots-crawl-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0317-webmaster-verification-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0347-perf-transport-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0417-online-only-routes-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0447-image-seo-cls-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0547-internal-links.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0617-outbound-rel.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0647-similar-sitemap.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0717-queue-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0747-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0847-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-0917-sw-shell.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1047-crawl-json-offset.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1217-degraded-share-og.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1347-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1417-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1447-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1517-acceptance-head.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1717.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1817-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1847-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1917-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261222-1947-cycle.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/line4-short-video-workflow-metrics-20261216.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261221-2228-site-detail-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261221-2328-asset-delivery-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-0028-image-seo-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-0128-homepage-payload-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-0228-icon-manifest-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-0328-url-normalization-404-audit.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-0428-favorites-toggle-serialize.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1228-regen-source-only.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1328-drama-weather-share.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1428.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1528.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1628.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1728.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1828.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-1928.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261222-2028.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/scene-completion-funnel-20261221.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1197,6 +1539,12 @@
     },
     {
       "path": "strategy/strategy-dev-round-10.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-101.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1382,6 +1730,36 @@
       "status": "historical"
     },
     {
+      "path": "strategy/strategy-dev-round-55.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-56.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-57.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-58.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-59.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/strategy-dev-round-6.md",
       "tracked": false,
       "source": "disk-extra",
@@ -1394,7 +1772,19 @@
       "status": "historical"
     },
     {
+      "path": "strategy/strategy-dev-round-69.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
       "path": "strategy/strategy-dev-round-7.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-dev-round-70.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1412,7 +1802,19 @@
       "status": "historical"
     },
     {
-      "path": "strategy/strategy-round98-20261220-1128.md",
+      "path": "strategy/strategy-round114-20261221-0328.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round152-20261222-1828.md",
+      "tracked": false,
+      "source": "disk-extra",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round154-20261222-2028.md",
       "tracked": false,
       "source": "disk-extra",
       "status": "historical"
@@ -1791,7 +2193,11 @@
       },
       {
         "file": "check-generated-consistency.mjs",
-        "purpose": "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红"
+        "purpose": "跨生成物一致性校验（GOV-28/R3-97）：只读比对 metrics.json / docs-index.json / FILE_INDEX 三者的公共口径（docsMd、testFiles、check 脚本数、FILE_INDEX 合计），各自 --check 全绿但互相矛盾时判红；--source-only 只查迁移 manifest 与 check 脚本登记（PR 阶段用，不依赖三件套）"
+      },
+      {
+        "file": "check-generated-not-in-pr.mjs",
+        "purpose": "PR 阶段禁带文档生成物三件套（方案 B2 PR 侧闸，#1019）：pull_request diff 含 docs/CODEBASE_FILE_INDEX.md / docs/docs-index.json / docs/metrics.json 任一精确路径即判红，合并后由 regen-generated-docs 统一重出；非 PR 上下文跳过"
       },
       {
         "file": "check-extensions.mjs",

@@ -18,7 +18,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs'
 import { siteDetailWebPageLd, type Crumb } from '@/lib/seo/json-ld'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { JsonLd } from '@/components/json-ld'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { loadNowMs, pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { siteMetaDescription } from '@/lib/seo/site-description'
 import { brokenSiteNotice } from '@/lib/dead-link'
@@ -444,6 +444,8 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   // 绝不读 headers 把详情页拖出 ISR）；取数失败（site=null）不输出，
   // 降级壳是 noindex，给它盖结构化数据只会污染索引信号。
   const origin = configuredSiteOrigin()
+  // 日期守卫时钟：'use cache' 注入，预渲染不直读 Date.now()（#901 ISR 红）
+  const serverNowMs = await loadNowMs()
   const webPageLd =
     site && origin
       ? siteDetailWebPageLd(origin, {
@@ -453,7 +455,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
           description: siteMetaDescription(site, context.category?.title ?? null, decision?.toolFacts?.fields),
           createdAt: site.createdAt,
           updatedAt: site.updatedAt,
-        })
+        }, serverNowMs)
       : null
 
   // key 按站点重置：同路由客户端切站时 React 保留组件 state，

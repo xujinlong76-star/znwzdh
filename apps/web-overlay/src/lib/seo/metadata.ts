@@ -51,6 +51,15 @@ export async function loadCurrentYear(): Promise<number> {
   return new Date().getFullYear()
 }
 
+/** 当前时刻毫秒（'use cache' 1 小时一档）：给日期守卫注入 nowMs
+ * （lib/seo/site-dates）。预渲染绝不直读 Date.now()（Cache Components
+ * 判 unstable value，#901 ISR 红）；1 小时精度对 24h 容忍窗足够。 */
+export async function loadNowMs(): Promise<number> {
+  'use cache'
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
+  return Date.now()
+}
+
 export async function loadBrandName(): Promise<string> {
   // Cache Components：元数据链上的品牌读走 'use cache' 一档（60s + 标签），
   // 使 generateMetadata 可预渲染；后台改品牌经 revalidateTag 立即失效。

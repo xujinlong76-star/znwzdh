@@ -16,6 +16,10 @@
  *    直接 JSON.stringify 拼进 `<script>`，一个 `</script>` 就能越狱脚本上下文。
  */
 
+// 日期守卫（秒/毫秒归一、未来省略）唯一口径在 lib/seo/site-dates，
+// 与详情页可见「更新时间」行同源；本文件绝不内嵌 Date.now()。
+import { siteIsoDate } from './site-dates'
+
 export interface Crumb {
   label: string
   /** 站内路径，如 '/sites'；由 absUrl 拼 origin */
@@ -318,10 +322,10 @@ export interface SiteDetailRef {
  * 不直接 import toDate：本文件被客户端组件（site-decision-kit）引用，
  * 拉进 sitemap-entries 会把分类 URL 依赖拖进客户端包。
  */
-function isoDateOrUndefined(value: number | null | undefined): string | undefined {
+function isoDateOrUndefined(value: number | null | undefined, nowMs?: number): string | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined
   const ms = value > 1e12 ? value : value * 1000 // 兼容秒级与毫秒级
-  if (ms > Date.now() + 24 * 3600 * 1000) return undefined
+  if (ms > (nowMs ?? Date.now()) + 24 * 3600 * 1000) return undefined
   return new Date(ms).toISOString()
 }
 
@@ -338,13 +342,13 @@ function isoDateOrUndefined(value: number | null | undefined): string | undefine
  * 不输出自相矛盾的日期对。about 只声明站点名与官网（http(s) 才写），
  * 不写 aggregateRating（红线 2）、不把所有站点都谎称 SoftwareApplication。
  */
-export function siteDetailWebPageLd(origin: string, site: SiteDetailRef): Record<string, unknown> {
+export function siteDetailWebPageLd(origin: string, site: SiteDetailRef, nowMs?: number): Record<string, unknown> {
   const id = (site?.id ?? '').trim()
   const name = (site?.title ?? '').trim() || '站点详情'
   const desc = typeof site?.description === 'string' ? site.description.trim() : ''
   const pageUrl = absUrl(origin, `/site/${encodeURIComponent(id)}`)
-  const datePublished = isoDateOrUndefined(site?.createdAt)
-  const rawModified = isoDateOrUndefined(site?.updatedAt)
+  const datePublished = isoDateOrUndefined(site?.createdAt, nowMs)
+  const rawModified = isoDateOrUndefined(site?.updatedAt, nowMs)
   const dateModified =
     rawModified && (!datePublished || rawModified >= datePublished) ? rawModified : undefined
   const siteUrl = typeof site?.url === 'string' ? site.url.trim() : ''

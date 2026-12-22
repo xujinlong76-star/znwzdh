@@ -25,33 +25,7 @@ import {
 import { enqueueCrawlModerationJob } from "../crawl-moderation-enqueue.ts";
 import { sendError } from "../error-envelope.ts";
 import { buildCrawlObservability, loadCrawlObservabilityRows, summarizeAiModeration } from "./crawl-overview.ts";
-
-/** 存量 JSON 列脏行降级：损坏/非预期形态不让整个管理端列表 500（同简报 payload 口径）。
- * 降级必须可观测：打 warn 只记字段上下文，绝不打印脏数据内容本身。 */
-export function parseStoredJsonArray(value: unknown, field = "unknown"): unknown[] {
-  try {
-    const parsed = JSON.parse(String(value ?? "[]")) as unknown;
-    if (Array.isArray(parsed)) return parsed;
-    console.warn("[crawl-operations] stored JSON degraded to [] (non-array)", { field });
-    return [];
-  } catch {
-    console.warn("[crawl-operations] stored JSON degraded to [] (unparseable)", { field });
-    return [];
-  }
-}
-export function parseStoredJsonObject<T extends Record<string, unknown>>(value: unknown, field = "unknown"): T | null {
-  if (value == null || value === "") return null;
-  try {
-    const parsed = JSON.parse(String(value)) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as T;
-    console.warn("[crawl-operations] stored JSON degraded to null (non-object)", { field });
-    return null;
-  } catch {
-    console.warn("[crawl-operations] stored JSON degraded to null (unparseable)", { field });
-    return null;
-  }
-}
-
+import { parseStoredJsonArray, parseStoredJsonObject } from "./crawl-stored-json.ts";
 /** 对正式金标集做稳定抽样：相同数据集重复运行时选中相同样本。 */
 export function selectGoldEvaluationSample<T extends Record<string, unknown>>(rows: readonly T[], limit = 20): T[] {
   const bounded = Math.max(1, Math.min(20, Math.floor(limit)));

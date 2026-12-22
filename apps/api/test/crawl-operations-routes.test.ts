@@ -16,7 +16,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { parseStoredJsonArray, parseStoredJsonObject } from "../src/routes/crawl-operations.ts";
+import { parseStoredJsonArray, parseStoredJsonObject } from "../src/routes/crawl-stored-json.ts";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";

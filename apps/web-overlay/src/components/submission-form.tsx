@@ -55,6 +55,7 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isAiPrefilling, setIsAiPrefilling] = useState(false)
     const [result, setResult] = useState<SubmissionResponse | null>(null)
+    const [copyState, setCopyState] = useState<'idle' | 'done' | 'failed'>('idle')
     // AI 识别增强态：图标预览、分类置信度/备选、查重预告（URL 防抖自动识别链路）
     const [aiEnhance, setAiEnhance] = useState<{
         icon: string
@@ -290,9 +291,13 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                                         <button
                                             type="button"
                                             className="underline font-semibold shrink-0"
-                                            onClick={() => { void navigator.clipboard.writeText(result.receipt!.siteId) }}
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(result.receipt!.siteId)
+                                                    .then(() => setCopyState('done'))
+                                                    .catch(() => setCopyState('failed'))
+                                            }}
                                         >
-                                            复制
+                                            {copyState === 'done' ? '已复制' : copyState === 'failed' ? '复制失败，请手动选中复制' : '复制'}
                                         </button>
                                     </span>
                                     <span className="block">请保存查询凭据，在本页下方「凭回执查投稿状态」粘贴即可查审核结果。</span>

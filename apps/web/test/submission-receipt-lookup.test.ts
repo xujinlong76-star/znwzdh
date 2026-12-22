@@ -33,6 +33,20 @@ describe('投稿回执闭环：凭据可复制 + www 查询入口', () => {
     expect(bff).toContain('no-store')
   })
 
+  it('BFF 转发净化 XFF，中枢限流按真实 IP 分桶不全站共桶', () => {
+    const bff = overlaySource('src/app/api/submissions/receipt/[siteId]/route.ts')
+    expect(bff).toContain('sanitizeForwardedFor')
+    expect(bff).toContain("request.headers.get('x-forwarded-for')")
+    expect(bff).toContain("'x-forwarded-for'")
+  })
+
+  it('复制按钮有成功/失败反馈，不静默失败', () => {
+    const form = overlaySource('src/components/submission-form.tsx')
+    expect(form).toContain('已复制')
+    expect(form).toContain('复制失败')
+    expect(form).toMatch(/clipboard\.writeText\([^)]*\)\s*\.then|\.catch\(/)
+  })
+
   it('查询组件凭 siteId 查状态，含 rejected 原因展示，挂在投稿页', () => {
     const lookup = overlaySource('src/components/submission-receipt-lookup.tsx')
     expect(lookup).toContain('/api/submissions/receipt/')

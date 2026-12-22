@@ -23,7 +23,9 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     display: 'standalone',
     orientation: 'any',
     background_color: '#ffffff',
-    theme_color: settings.appearance.themeColor ?? '#378ADD',
+    // 默认与 layout 浅色 meta theme-color / background_color 同为 #ffffff；
+    // 后台配置 appearance.themeColor 时两处同源跟随（generateViewport）。
+    theme_color: settings.appearance.themeColor ?? '#ffffff',
     lang: 'zh-CN',
     categories: ['navigation', 'productivity', 'utilities'],
     icons: [

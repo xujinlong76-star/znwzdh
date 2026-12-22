@@ -462,6 +462,38 @@ export async function restoreBaselineWithRetry(req: APIRequestContext): Promise<
 }
 
 /**
+ * 种子 POST 限流重试（共享实现，2026-12-19 维护轮次）。
+ * 同一分片内其它 spec 先耗尽建站配额时，种子 POST 会吃 429 RATE_LIMITED
+ * （CI 实测 quota limit 30、retryAfterSeconds 3–5，#911 分片3 四用例连环红）。
+ * 限流是共享配额的正常状态、不是被测页面故障：按服务端给的等待时长退避
+ * 重试（有界 6 次），最终响应原样返回由调用方断言，不断言放宽。
+ * 原 public-pages-coverage / tags-sites-p 两份本地副本收敛到此。
+ */
+export async function postWithRateLimitRetry(
+  req: APIRequestContext,
+  url: string,
+  data: Record<string, unknown>,
+): Promise<{ status: number; json: () => Promise<unknown>; text: () => Promise<string> }> {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const r = await req.post(url, { data });
+    if (r.status() !== 429) {
+      return { status: r.status(), json: () => r.json(), text: () => r.text() };
+    }
+    const body = (await r.json().catch(() => null)) as {
+      retryAfterSeconds?: number;
+      quota?: { retryAfterSeconds?: number; resetAfterSeconds?: number };
+    } | null;
+    const waitSec = Math.min(
+      70,
+      Math.max(2, body?.quota?.retryAfterSeconds ?? body?.quota?.resetAfterSeconds ?? body?.retryAfterSeconds ?? 15),
+    );
+    await new Promise((resolve) => setTimeout(resolve, waitSec * 1000 + 1000));
+  }
+  const last = await req.post(url, { data });
+  return { status: last.status(), json: () => last.json(), text: () => last.text() };
+}
+
+/**
  * 管理员表单登录（SEC-02）：登录页一键进入旁路已删除（旁路须把口令打进客户端包）。
  * 口令只从用例进程 env 取（playwright.config.ts：CI secret / 本地 env，未提供时
  * 每轮随机生成并与服务端播种共用同一值）；口令只在表单内填写、不进客户端包。

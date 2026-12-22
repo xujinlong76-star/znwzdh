@@ -81,6 +81,22 @@ describe("GET /api/sites/:id/health-history", () => {
     expect(res.json().checks.length).toBeLessThanOrEqual(90);
   });
 
+  it("小数/Infinity limit 取整钳制，不裸抛 SQL datatype mismatch 500", async () => {
+    // fixall 2026-12-22 10:17（#844）：此前 Math.min(Math.max(Number(x)||30,1),90)
+    // 不取整，limit=30.5 绑进 LIMIT 在 SQLite 抛 datatype mismatch → 500。
+    for (const bad of ["2.5", "Infinity", "-3", "abc"]) {
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/sites/site-test-1/health-history?limit=${bad}`,
+      });
+      expect(res.statusCode, `limit=${bad}`).toBe(200);
+      expect(Array.isArray(res.json().checks)).toBe(true);
+    }
+    // 2.5 取整为 2：只回最近 2 条
+    const res = await app.inject({ method: "GET", url: "/api/sites/site-test-1/health-history?limit=2.5" });
+    expect(res.json().checks.length).toBe(2);
+  });
+
   it("站点不存在返回 404", async () => {
     const res = await app.inject({ method: "GET", url: "/api/sites/no-such-site/health-history" });
     expect(res.statusCode).toBe(404);

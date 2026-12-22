@@ -343,7 +343,7 @@ export default function RestoreBackupPage() {
           const categoryCount = Number(counts.categories)
           const siteCount = Number(counts.sites)
           if (!Number.isInteger(categoryCount) || !Number.isInteger(siteCount)) {
-            throw new Error('信封计数头不完整，可能不是山羊胡冷备包')
+            throw new Error('信封计数头不完整，可能不是58q8冷备包')
           }
           setBackup({
             raw: parsed,
@@ -356,7 +356,7 @@ export default function RestoreBackupPage() {
         } else if (parsed.version === '1.0') {
           if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.sites)) {
             // 与服务端同一条判据：缺数组就是错的包，别让它走到预演
-            throw new Error('缺少 categories 或 sites 数组，可能不是山羊胡冷备包')
+            throw new Error('缺少 categories 或 sites 数组，可能不是58q8冷备包')
           }
           setBackup({
             raw: parsed,
@@ -367,7 +367,7 @@ export default function RestoreBackupPage() {
             siteCount: parsed.sites.length,
           })
         } else {
-          throw new Error('无法识别的备份版本，可能不是山羊胡冷备包')
+          throw new Error('无法识别的备份版本，可能不是58q8冷备包')
         }
       } catch (err) {
         setParseError(err instanceof Error ? err.message : '文件读取失败')

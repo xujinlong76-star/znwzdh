@@ -6,7 +6,7 @@
  * - 桌面端（md+）：彻底移除与顶栏/DIY 弹窗重复的运营胶囊（插件精选、向导与设首页），
  *   回归纯粹的「5 大工作区角色切换 + 时段推荐」，紧凑到在 xl (1280px+) 即可与高频直达坞
  *   HomeQuickDock 并排单行，直接再省一整行 ~48px 首屏高度；
- * - 移动端（<md）：将独立的「山羊胡导航」标题行与「全部探索 / 更多」胶囊行融合成
+ * - 移动端（<md）：将独立的「58q8导航」标题行与「全部探索 / 更多」胶囊行融合成
  *   单行紧致顶栏（左品牌标题 role="heading" aria-level={1}，右工作区与快捷下拉），
  *   立省 ~48px 首屏垂直空间，且全页仍严格维持单 h1 SEO 契约；
  * - 三个按需小窗（短剧 / 插件 / AI 找站）仍走 dynamic({ ssr: false })，不进首屏包。
@@ -177,7 +177,7 @@ export function HomeCapsuleRow({
       {/* P2-5 移动端首屏瘦身融合（<md）：品牌主标题与工作区/快捷下拉合为单行，立省 ~48px */}
       <div className="flex min-w-0 items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
         <p role="heading" aria-level={1} className="min-w-0 flex-1 truncate text-base font-bold tracking-tight text-foreground">
-          山羊胡导航
+          58q8导航
         </p>
         <div className="flex shrink-0 items-center gap-1.5">
         <DropdownMenu>

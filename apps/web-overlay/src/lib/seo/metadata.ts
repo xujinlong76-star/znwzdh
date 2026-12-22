@@ -20,13 +20,13 @@ export const DEFAULT_OG_IMAGE = {
   url: '/og-default.png',
   width: 1200,
   height: 630,
-  alt: '山羊胡',
+  alt: '58q8',
 } as const
 
 const SITE_PATH = 'src/navsphere/content/site.json'
 
 /** 中枢/后台没配品牌名时用的口径统一值 */
-export const FALLBACK_BRAND = '山羊胡'
+export const FALLBACK_BRAND = '58q8'
 
 /**
  * 品牌名收敛：上游基线数据里的 `NavSphere导航` 不接受。
@@ -49,6 +49,15 @@ export async function loadCurrentYear(): Promise<number> {
   'use cache'
   cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
   return new Date().getFullYear()
+}
+
+/** 当前时刻毫秒（'use cache' 1 小时一档）：给日期守卫注入 nowMs
+ * （lib/seo/site-dates）。预渲染绝不直读 Date.now()（Cache Components
+ * 判 unstable value，#901 ISR 红）；1 小时精度对 24h 容忍窗足够。 */
+export async function loadNowMs(): Promise<number> {
+  'use cache'
+  cacheLife({ stale: 3600, revalidate: 3600, expire: 86400 })
+  return Date.now()
 }
 
 export async function loadBrandName(): Promise<string> {

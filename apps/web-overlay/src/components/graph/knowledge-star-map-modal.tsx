@@ -46,8 +46,6 @@ import { setOwnRecordValue, type ActiveTab, type KnowledgeStarMapModalProps } fr
  * @param onOpenChange 开关回调
  * @returns 星图弹窗
  */
-
-
 export function KnowledgeStarMapModal({ open, onOpenChange }: KnowledgeStarMapModalProps) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('star-map')
   const [, setLoading] = useState(false)

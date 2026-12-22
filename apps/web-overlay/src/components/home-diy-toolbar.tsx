@@ -37,7 +37,6 @@ import {
   getHomeDiySelectionSnapshot,
   useHomeDIY,
   setHomeDiyPreview,
-  type AccentColor,
 } from '@/lib/modular/use-home-diy'
 import {
   CARD_DISPLAY_MODE_OPTIONS,
@@ -60,6 +59,7 @@ import { toast } from '@/components/ui/use-toast'
 import { describeCorruptFavorites } from '@/lib/favorites-storage'
 import { cn } from '@/lib/utils'
 import { captureCurrentSceneState } from '@/components/scene-switcher'
+import { ACCENT_COLORS } from '@/lib/modular/accent-colors'
 import {
   broadcastUserScenesChanged,
   browserUserSceneStorage,
@@ -78,8 +78,6 @@ import { ACCENT_COLORS, setOwnRecordValue, type HomeDIYToolbarProps } from './ho
  * @param activeWorkspace 当前场景
  * @returns DIY 工具栏
  */
-
-
 export function HomeDIYToolbar({
   allCategoryIds,
   categoryTitleMap,

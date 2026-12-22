@@ -23,7 +23,9 @@ import type { AppContext } from "./context.ts";
 import { assertIdentitySecurity } from "./security-readiness.ts";
 import { INTERNAL_TOKEN_HEADER, isInternalTraffic } from "./internal-traffic.ts";
 import { buildOpenApiDoc, renderDocsHtml, type RouteEntry } from "./openapi.ts";
-import { normalizeOriginAllowlist, normalizeOriginEntry } from "./cors-origins.ts";
+import { assertProductionCors, normalizeOriginAllowlist, normalizeOriginEntry } from "./cors-origins.ts";
+/** 启动期守卫转出：既有测试/调用方仍从 server.ts 导入（实现已迁 cors-origins.ts）。 */
+export { assertProductionCors };
 import { installOutboundObserver, recordHttpMetric } from "./metrics.ts";
 import { parseTraceparent } from "./trace-context.ts";
 import { invalidateSnapshotCache } from "./storage.ts";

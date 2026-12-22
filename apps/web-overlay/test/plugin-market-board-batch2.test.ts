@@ -129,7 +129,7 @@ function renderBoardHtml(): string {
   )
 }
 
-function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = ''): string {
+function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = '', initialKind = ''): string {
   return renderToString(
     createElement(PluginMarketBoard, {
       initialItems: items,
@@ -137,6 +137,7 @@ function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = '
       initialFeatured: null,
       initialRankings: null,
       initialQ,
+      initialKind,
     }),
   )
 }
@@ -183,11 +184,10 @@ describe('P2-13 类型筛选器：网站包与其它 kind 都在', () => {
     expect(html).toContain('value="bundle"')
   })
 
-  it('类型本身仍保留在契约与 KIND_LABELS 里（只做隐藏，不删类型）', () => {
-    const src = overlayFile('src/components/plugin-market-board.tsx')
-    expect(src).toContain("'site-pack': '网站包'")
-    const filters = overlayFile('src/lib/plugins/marketplace-filters.ts')
-    expect(filters).toContain("'site-pack'")
+  it('从 URL 打开网站包筛选时，激活胶囊用中文标签而不是 slug', () => {
+    const html = renderBoardHtmlWith([], 0, '', 'site-pack')
+    expect(html).toContain('aria-label="移除类型筛选 网站包"')
+    expect(html).not.toContain('aria-label="移除类型筛选 site-pack"')
   })
 })
 

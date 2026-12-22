@@ -108,7 +108,7 @@ export function ThemeTryoutRibbon() {
           size="sm"
           className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hidden md:inline-flex"
         >
-          <Link href={`/marketplace/${encodeURIComponent(tryout.slug)}`}>
+          <Link href={`/marketplace/${encodeURIComponent(tryout.slug)}`} aria-label={`查看主题「${tryout.name}」详情`} title={`查看主题「${tryout.name}」详情`}>
             详情
             <ExternalLink className="h-3 w-3 ml-1" />
           </Link>

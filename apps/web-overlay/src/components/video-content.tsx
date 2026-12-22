@@ -62,8 +62,6 @@ interface VideoContentProps {
  * @param siteData 站点数据
  * @returns 视频内容页
  */
-
-
 export function VideoContent({ navigationData: initialData, siteData }: VideoContentProps) {
     const router = useRouter()
     const [navigationData, setNavigationData] = useState<NavigationData>(initialData)

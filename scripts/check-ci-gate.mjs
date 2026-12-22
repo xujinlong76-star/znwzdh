@@ -41,11 +41,15 @@
  *     且排在读数步骤之前；门禁形状的步骤必须有 id 并登进表（否则它被跳过时报不出名字）。
  *     这一项只钉**接线**，不判运行结果：把「有门禁没跑成」变成第二处红，
  *     等于把刚压下去的级联红请回来。
+ *   - **verify-gates 的独立结论**（2026-12-16 第 8 项）：撤防账登记在 verify-gates
+ *     下的每道门禁步骤都必须自带 `if: always()`。否则首步一红，后续门禁按默认
+ *     条件整步 skipped、当轮没有结论，只有撤防账事后点名。覆盖面取自撤防登记表：
+ *     docs-metrics / file-index / docs-index 已于 b469debb5 补上，此项钉住全部登记门禁。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseWorkflow, cascadeProblems, readerJobCoverageProblems, stripYamlCommentLines } from "./lib/ci-workflow.mjs";
+import { parseWorkflow, cascadeProblems, readerJobCoverageProblems, splitJobSteps, stripYamlCommentLines } from "./lib/ci-workflow.mjs";
 import {
   DEFUSED_GATES,
   FRONTEND_TYPECHECK_AUTHORITY,
@@ -224,6 +228,25 @@ for (const job of jobs) {
   );
 }
 
+// 第 8 项（2026-12-16）：verify-gates 下登记的每道门禁步骤必须自带 if: always()。
+// 默认条件下前一步一红，后续门禁整步 skipped、当轮没有结论，只有撤防账事后点名——
+// 「当轮无结论」与「判过且全绿」在作业结论里同形。覆盖面取自撤防登记表（env 除外），
+// 与第 7 项共用同一份登记，新增门禁只要登进表就自动受此项管辖。
+const vgEntry = defusedEntryFor("verify-gates");
+const vgJob = jobs.find((j) => j.name === "verify-gates");
+if (vgEntry && vgJob) {
+  const vgSteps = splitJobSteps(stripYamlCommentLines(vgJob.block));
+  for (const gate of vgEntry.gates ?? []) {
+    const step = vgSteps.find((s) => new RegExp(`^\\s*id:\\s*${gate.id}\\s*$`, "m").test(s));
+    if (!step) continue; // 第 7 项已报「登记表里的 id 在作业里找不到」
+    if (!/if:\s*(?:\$\{\{\s*)?always\(\)/.test(step)) {
+      problems.push(
+        `verify-gates: 门禁步骤 ${gate.id}（${gate.label}）没有 if: always()——` +
+        "上游一步红就整步 skipped、当轮没有结论，只有撤防账事后点名",
+      );
+    }
+  }
+}
 if (problems.length > 0) {
   console.error("❌ CI 合并门禁校验失败：");
   for (const p of problems) console.error("   - " + p);

@@ -40,7 +40,7 @@ export function notFoundHtml(missingPath: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, follow">
-<title>页面未找到 · 山羊胡导航</title>
+<title>页面未找到 · 58q8导航</title>
 <style>
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }

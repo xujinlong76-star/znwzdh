@@ -11,8 +11,6 @@ import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
 import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import {
   chapterStartSec,
-  type NavigationItem,
-  type NavigationCategory,
   type NavigationSubItem,
   type VideoChapter,
   type VideoMirrorSource,
@@ -38,7 +36,7 @@ import {
 import { Button } from "@/registry/new-york/ui/button"
 import { cn } from '@/lib/utils'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
-import { formatDuration } from '@/lib/video-format'
+import { formatDuration, resolvePlaybackPlatform } from '@/lib/video-format'
 import {
   NEXT_VIDEO_PROGRESS_HIGH,
   buildNextVideoCandidates,

@@ -59,6 +59,8 @@ export interface SiteDecision {
     stale: boolean
     basis: string
   } | null
+  /** 信任徽标（服务端真实信号派生）；缺失/空数组不渲染，绝不凑数 */
+  trustBadges?: Array<{ kind: string; label: string; evidence: string }>
 }
 
 /**

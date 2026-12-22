@@ -11,8 +11,6 @@ import { buildVideoEmbedUrlForSeo } from '@/lib/video-seo'
 import { VIDEO_PLATFORM_REGISTRY, lookupVideoPlatform } from '@/lib/video-platform-registry'
 import {
   chapterStartSec,
-  type NavigationItem,
-  type NavigationCategory,
   type NavigationSubItem,
   type VideoChapter,
   type VideoMirrorSource,
@@ -38,7 +36,7 @@ import {
 import { Button } from "@/registry/new-york/ui/button"
 import { cn } from '@/lib/utils'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
-import { formatDuration } from '@/lib/video-format'
+import { formatDuration, resolvePlaybackPlatform } from '@/lib/video-format'
 import {
   NEXT_VIDEO_PROGRESS_HIGH,
   buildNextVideoCandidates,
@@ -146,12 +144,6 @@ interface PlaybackSnapshot {
     durationSec: number
     platform: 'bilibili' | 'youtube' | 'other'
     hasPlayhead: boolean
-}
-
-/** 播放历史只为 bilibili/youtube/other 建模，其余平台（含 custom）统一落到 'other'。 */
-function resolvePlaybackPlatform(video: NavigationSubItem): 'bilibili' | 'youtube' | 'other' {
-    const type = video.videoConfig?.type
-    return type === 'bilibili' || type === 'youtube' ? type : 'other'
 }
 
 /**

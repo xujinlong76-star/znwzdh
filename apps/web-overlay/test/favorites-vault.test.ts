@@ -309,7 +309,7 @@ describe('源码守卫：7 处导出都先回填再序列化', () => {
 
   it('F3：网址包文案与 payload 双标注 stale', () => {
     const src = overlaySource('src/app/favorites/page.tsx')
-    expect(src).toContain('`包含 ${favorites.items.length} 个优质网站的精选收藏包，由山羊胡用户本地一键导出。${exportStaleNote}`')
+    expect(src).toContain('`包含 ${favorites.items.length} 个优质网站的精选收藏包，由58q8用户本地一键导出。${exportStaleNote}`')
     expect(src).toContain('...(liveIndex ? {} : { staleSnapshot: true })')
     expect(src).toContain('resolvedForExport(favorites.items).map((item) => ({')
   })

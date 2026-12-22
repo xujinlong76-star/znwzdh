@@ -160,7 +160,7 @@ export function describeCrash(error: unknown, digest?: string): CrashInfo {
 
 /** 拼出一段可直接粘贴到反馈里的诊断文本（不含任何隐私数据） */
 export function crashReportText(info: CrashInfo): string {
-  const lines = ['[山羊胡崩溃反馈]', '类型：' + info.badge, '说明：' + info.title]
+  const lines = ['[58q8崩溃反馈]', '类型：' + info.badge, '说明：' + info.title]
   lines.push('指纹：' + info.fingerprint)
   lines.push('错误名：' + info.errorName)
   if (info.digest) lines.push('编号：' + info.digest)

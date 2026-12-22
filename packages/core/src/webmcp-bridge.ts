@@ -233,7 +233,7 @@ export class WebMcpBridge {
     this.registerTool(
       {
         name: 'navhub_system_info',
-        description: 'Returns 山羊胡 runtime architecture capabilities',
+        description: 'Returns 58q8 runtime architecture capabilities',
         inputSchema: {
           type: 'object',
           properties: {},

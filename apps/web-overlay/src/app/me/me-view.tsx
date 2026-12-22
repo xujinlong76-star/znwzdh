@@ -217,7 +217,7 @@ function SettingsSummary({
   // label-content-name-mismatch；同一 label 既渲染可见文案、也拼进 aria-label。
   const currentSearchEngineLabel =
     SEARCH_ENGINE_OPTIONS.find((opt) => opt.value === settings.defaultSearchEngine)?.label ??
-    '站内聚合搜索 (山羊胡)'
+    '站内聚合搜索 (58q8)'
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border/70 bg-card/75 p-4 shadow-xs sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,11 +1,14 @@
 import type { Metadata } from 'next'
+import { loadBrandName } from '@/lib/seo/metadata'
 import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 
 /**
  * 标题层：`page.tsx` 是客户端组件（'use client'），无法导出 metadata，
  * 因此由这一层 server layout 提供。
  *
- * 标题只写页面名 —— 站点名由根 layout 的 title.template 统一追加。
+ * 标题模板在本层自带品牌后缀：根 layout 的 title.template 向孙级
+ * 传递时会被中间层字符串 title 截断（collections/layout 头注释有
+ * 2026-10-21 实测），指望根模板追加会让子页只剩光杆标题。
  */
 // 自愈周期（ISR 3600s）：本页是静态外壳（数据都在客户端）。缺 NAVHUB_SITE_URL 的
 // 构建会把 http://localhost:3000 兜底地址（canonical/og:url/og:image/JSON-LD）烤进
@@ -13,10 +16,14 @@ import { AppUserCenterShell } from '@/components/user-center/user-center-shell'
 // 补一份自愈周期即可。生产配置了 NAVHUB_SITE_URL 时地址本就正确，行为不变。
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
-export const metadata: Metadata = {
-  title: '我的收藏',
-  description: '你收藏的站点',
-  robots: { index: false, follow: true },
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await loadBrandName()
+  return {
+    // 子页标题较泛（已移出/好久没打开/收藏回收站），模板补区名+品牌。
+    title: { default: '我的收藏', template: '%s · 我的收藏 - ' + brand },
+    description: '你收藏的站点',
+    robots: { index: false, follow: true },
+  }
 }
 
 /**

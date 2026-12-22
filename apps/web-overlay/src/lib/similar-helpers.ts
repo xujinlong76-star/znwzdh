@@ -56,6 +56,44 @@ const GENERIC_ROOT_PATH_RE =
   /^\/(?:(?:zh|en|cn|jp|ja|ko|tw|hk|zh-cn|zh-hans|zh-hant|en-us|home|index(?:\.html?)?)?\/?)?$/i
 
 /**
+ * 把 /similar/[domain] 路由参数归一化为 canonical 键。
+ *
+ * 查询层（normalizeTargetPathKey）已小写、去 www、去协议匹配，
+ * 但 canonical 此前用原始参数：/similar/ChatGPT.com、
+ * /similar/www.chatgpt.com、/similar/https%3A%2F%2Fchatgpt.com%2F
+ * 同内容各自自指，重复页稀释平替长尾词权重。
+ * 域名型参数（带协议、www. 前缀或含点）归一化为去 www 小写
+ * 主机+路径键；名称型查询（如站名）保持原样，不强行域名化。
+ * @param raw 解码后的路由参数
+ * @returns canonical 键；空值返回空串
+ */
+export function canonicalSimilarDomainParam(raw: string): string {
+  const trimmed = (raw || '').trim()
+  if (!trimmed) return ''
+  const domainLike = /^https?:\/\//i.test(trimmed) || /^www\./i.test(trimmed) || trimmed.includes('.')
+  if (!domainLike) return trimmed
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+    const u = new URL(withProto)
+    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/\.$/, '')
+    if (!host) return trimmed
+    const path = (u.pathname || '/')
+      .toLowerCase()
+      .replace(/\.(html?|php|aspx?)$/i, '')
+      .replace(/\/+$/, '')
+    if (!path || GENERIC_ROOT_PATH_RE.test(`${path}/`)) return host
+    return `${host}${path}`
+  } catch {
+    return trimmed
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/^www\./, '')
+      .split(/[?#]/)[0]
+      .replace(/\/+$/, '') || trimmed
+  }
+}
+
+/**
  * 把站点链接格式化为展示用的目标串：去 www 的主机加最多两段路径（去语言前缀与文件后缀），超长截断。
  * @param rawUrl 原始链接（可缺协议）
  * @returns 展示用目标串；空值返回空串，解析失败时手工剥协议与查询串

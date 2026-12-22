@@ -279,7 +279,7 @@ export async function buildLogicalEnvelope(ctx: AppContext, now: number): Promis
   const envelope: LogicalEnvelope = {
     schemaVersion: 2,
     exportedAt: now,
-    generator: "山羊胡 scheduled_backup 双产出（P1-5 线C）",
+    generator: "58q8 scheduled_backup 双产出（P1-5 线C）",
     counts: { categories: payload.categories.length, sites: payload.sites.length },
     payloadSha256: createHash("sha256").update(stableStringify(payload)).digest("hex"),
     encryption: null,

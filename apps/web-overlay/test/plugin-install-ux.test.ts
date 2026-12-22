@@ -77,9 +77,10 @@ describe("插件卡片与市场弹窗：已安装插件的卸载/管理联动", 
   })
 
   it("市场首页弹窗消费卡片传递的 installMode，支持卸载与升级模式", () => {
-    expect(page).toContain("const [installMode, setInstallMode] = useState")
-    expect(page).toContain("mode={installMode}")
-    expect(page).toContain("handleOpenInstallModal")
+    expect(page).toContain("setInstallSelection({ card, mode })")
+    expect(page).toContain("<MarketplaceInstallDialog")
+    expect(page).toContain("mode={installSelection.mode}")
+    expect(page).toContain("onOpenInstallModal={handleOpenInstallModal}")
   })
 
 
@@ -96,6 +97,12 @@ describe("插件卡片与市场弹窗：已安装插件的卸载/管理联动", 
 
 describe("插件详情：分享深链只对未安装用户自动弹窗", () => {
   const view = detailFamily()
+
+  it("已安装按钮可访问名不随 hover 翻转（aria-label 钉死，与卡片侧同口径）", () => {
+    // hover 可见文案在「已安装 (点击管理/卸载)」/「卸载该插件」间翻转；
+    // 无 aria-label 时窄视口指针压按钮即改名，E2E mobile-narrow 确定性红
+    expect(view).toContain('aria-label="已安装 (点击管理/卸载)"')
+  })
 
   it("等客户端带身份刷新完成后再决定是否弹窗（SSR 首屏没有 installed）", () => {
     expect(view).toContain("detailSynced")
@@ -201,7 +208,10 @@ describe("插件卡片：父级刷新后本地安装态必须跟 prop 走", () =
   it("列表请求必须带匿名身份头，否则服务端标不出 installed、重取也拿不到已装态", () => {
     // fetchPlugins 与 fetchInstalledPlugins / fetchPluginDetail 同口径
     expect(api).toContain("anonHeaders(effectiveIdentity)")
-    const fetchPluginsBlock = api.slice(api.indexOf("export async function fetchPlugins"))
+    const fetchPluginsBlock = api.slice(
+      api.indexOf("async function fetchPluginList"),
+      api.indexOf("export function fetchPlugins"),
+    )
     expect(fetchPluginsBlock).toContain("anonHeaders(effectiveIdentity)")
     expect(fetchPluginsBlock).toContain("getIdentity()")
   })

@@ -421,10 +421,16 @@
    "why": "门禁接线作业（依赖边界 + 文档数字/索引一致性 + 撤防账）：ci-passed 聚合它，红了必须拦合并；#487（a508c5dd）把它接进 ci-passed.needs 时清单未登记，导致 check-gates-registry 常驻红"
   },
   {
-   "name": "warm-pnpm-store",
+   "name": "pr-generated-artifacts",
    "when": "ci",
-   "job": "warm-pnpm-store",
+   "job": "verify-gates",
    "blocks": true,
+   "test": "scripts/check-generated-not-in-pr.test.ts",
+   "why": "PR 阶段禁带 docs/CODEBASE_FILE_INDEX.md / docs/docs-index.json / docs/metrics.json：三份状态快照型生成物进 PR 必与并行 PR 冲突（21cbd6c3f 实测 3 份全 CONFLICT），根治走方案 B2（#1019 扩围同批：PR 不带生成物 + ci.yml verify-gates 三件套 --check/一致性四步 PR 事件豁免 + regen-generated-docs workflow 合并后统一重出回推 main，缺一即互斥判红）；脚本在 PR 上下文按 pull_request diff 判，本地/main 推送跳过；经 check-governance 接入（verify 层），CI 侧 verify-gates pr-generated-artifacts 步登记"
+  },
+  {
+   "name": "warm-pnpm-store",
+   "job": "warm-pnpm-store",
    "test": "scripts/ci-pnpm-cache.test.ts",
    "why": "统一 CI 依赖缓存预热：hosted 官方源先取得锁定包，单写者发布 store；非 docs-only 任务红或跳过必须由 ci-passed 阻断，所有安装作业依然执行完整 frozen install"
   },

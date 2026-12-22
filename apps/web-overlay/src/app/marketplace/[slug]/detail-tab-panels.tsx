@@ -101,7 +101,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
     handleCopyRaw,
     onChanged,
   } = props
-  const [testSearchQuery, setTestSearchQuery] = useState('山羊胡')
+  const [testSearchQuery, setTestSearchQuery] = useState('58q8')
   // P2-6：只渲染白名单通过的公网 https 截图（其余静默丢弃，不占位、不报错）
   const screenshots = (plugin.manifest?.screenshots ?? []).filter(isSafeScreenshotUrl)
   return (
@@ -410,7 +410,7 @@ export function DetailTabPanels(props: DetailTabPanelsProps) {
                           </code>
                           <button
                             type="button"
-                            onClick={() => safeWindowOpen(eng.searchUrl.replace('{q}', encodeURIComponent(testSearchQuery || '山羊胡')))}
+                            onClick={() => safeWindowOpen(eng.searchUrl.replace('{q}', encodeURIComponent(testSearchQuery || '58q8')))}
                             className="text-xs text-primary hover:underline flex items-center gap-1 shrink-0 font-medium"
                           >
                             测试直达 <ExternalLink className="w-3 h-3" />

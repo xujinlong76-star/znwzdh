@@ -94,19 +94,25 @@ jobs:
       - name: Install Playwright Chromium & system deps
         run: |
           sudo grep -rl 'packages.microsoft.com' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
-          pnpm exec playwright install --with-deps chromium
+          # 2026-12-22 main CI 实测：自托管 runner 的 apt 源（清华镜像）经代理 403，
+          # --with-deps 的 apt 阶段判红导致 E2E/响应式整步没跑成（撤防账点名）。
+          # 回退只装浏览器本体：系统依赖已在 runner 上则测试照常真跑；
+          # 依赖真缺失时浏览器启动失败、测试步照样判红，不掩盖、不降门禁。
+          pnpm exec playwright install --with-deps chromium || { echo "::warning::playwright --with-deps 失败，回退只装浏览器（系统依赖可能缺失）"; pnpm exec playwright install chromium; }
+
+      # 一次性随机密钥（同 ci.yml 口径）：PR 触发的构建/测试进程不得接触真实
+      # 仓库 secret——同仓分支代码与依赖生命周期脚本可读 env，日志掩码挡不住外带。
+      - name: Generate ephemeral AUTH_SECRET
+        run: node -e "console.log('AUTH_SECRET=' + require('crypto').randomBytes(32).toString('hex'))" >> "$GITHUB_ENV"
 
       # 生产构建比 dev server 更稳定，避免 HMR 干扰拖拽坐标与 CLS 断言
       - name: Build web application
         run: pnpm --filter navsphere build
         env:
           NODE_ENV: production
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
 
       - name: Run DIY Layout Playwright tests
         id: e2e
-        env:
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
         run: |
           PHASE_FILTER="${{ inputs.phase || 'all' }}"
           GREP_ARGS=""

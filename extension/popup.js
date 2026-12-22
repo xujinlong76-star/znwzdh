@@ -10,15 +10,15 @@ let currentTab = null;
   try {
     const matched = await verifyHost(host);
     msg.textContent = matched.length
-      ? `「${matched[0].title}」已收录于山羊胡目录，域名与收录官网一致。`
-      : "该域名未在山羊胡目录收录，请自行核对是否为官网，谨防仿冒。";
+      ? `「${matched[0].title}」已收录于58q8目录，域名与收录官网一致。`
+      : "该域名未在58q8目录收录，请自行核对是否为官网，谨防仿冒。";
   } catch {
     msg.textContent = "验真查询暂时不可用。";
   }
 })();
 
 document.getElementById("open").addEventListener("click", () => {
-  chrome.tabs.create({ url: "https://58q8.com" });
+  chrome.tabs.create({ url: "https://www.58q8.com" });
 });
 
 document.getElementById("fav").addEventListener("click", async () => {

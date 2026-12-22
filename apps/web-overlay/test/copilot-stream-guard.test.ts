@@ -198,14 +198,14 @@ describe("event-stream 分支：逐段回调、done 为权威终稿", () => {
 
   it("跨块拆开的多字节字符不产生替代符（逐段输出最常见的是半个汉字）", async () => {
     const parts: Uint8Array[] = [];
-    const bytes = enc.encode(frame({ type: "delta", text: "山羊胡" }) + frame({ type: "done", ok: true, reply: "山羊胡" }));
+    const bytes = enc.encode(frame({ type: "delta", text: "58q8" }) + frame({ type: "done", ok: true, reply: "58q8" }));
     for (let i = 0; i < bytes.length; i += 2) parts.push(bytes.slice(i, i + 2));
     let text = "";
     vi.stubGlobal("fetch", vi.fn(async () => sseResponse(parts)));
     const out = await streamCopilotChat("a", undefined, { onDelta: (t) => (text += t) });
-    expect(text).toBe("山羊胡");
+    expect(text).toBe("58q8");
     expect(text).not.toContain("\uFFFD");
-    expect(out.final.reply).toBe("山羊胡");
+    expect(out.final.reply).toBe("58q8");
   });
 
   it("done 之后立刻收流，不等服务端关连接（否则逐段输出白跑一半）", async () => {
@@ -360,7 +360,7 @@ describe("降级不开流：按 content-type 分流回一次性 JSON", () => {
     );
     const err = await rejection(streamCopilotChat("a"));
     expect(err.name).not.toBe("SyntaxError");
-    expect(err.message).toBe("山羊胡中枢返回 HTTP 502");
+    expect(err.message).toBe("58q8中枢返回 HTTP 502");
     expect(err.status).toBe(502);
   });
 });

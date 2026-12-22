@@ -1,7 +1,7 @@
 /**
  * 404 页标题守卫：框架 404（app/not-found.tsx）必须有自己的标题，
  * 不能回退成纯站名；与 proxy 闸 lib/not-found-html.ts 的
- * 「页面未找到 · 山羊胡导航」同口径。
+ * 「页面未找到 · 58q8导航」同口径。
  *
  * metadata 只能在服务端组件导出，所以 not-found.tsx 是服务端壳，
  * 客户端 hooks 逻辑在同目录 not-found-client.tsx（'use client'）。
@@ -30,7 +30,7 @@ describe("404 页标题（not-found metadata）", () => {
     expect(src).toMatch(/export\s+const\s+metadata\b/);
     expect(src).toMatch(/title:\s*['"]页面未找到['"]/);
     // 标题里不拼站名，站名由根 layout 的 title.template 统一追加
-    expect(src).not.toMatch(/title:\s*['"][^'"]*(山羊胡|NavHub|NavSphere)/);
+    expect(src).not.toMatch(/title:\s*['"][^'"]*(58q8|NavHub|NavSphere)/);
   });
 
   it("not-found.tsx 只渲染客户端件 NotFoundClient", () => {
@@ -50,6 +50,6 @@ describe("404 页标题（not-found metadata）", () => {
 
   it("与 proxy 闸 not-found-html.ts 的标题文案一致", () => {
     const html = readFileSync(join(LIB, "not-found-html.ts"), "utf8");
-    expect(html).toContain("<title>页面未找到 · 山羊胡导航</title>");
+    expect(html).toContain("<title>页面未找到 · 58q8导航</title>");
   });
 });

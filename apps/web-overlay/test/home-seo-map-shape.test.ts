@@ -42,7 +42,7 @@ vi.mock('@/lib/data-loader', () => ({
     siteData: {
       // generateMetadata 还读 keywords / appearance.favicon（page.tsx:325-327），补齐形状
       basic: {
-        title: '山羊胡网',
+        title: '58q8',
         description: state.description,
         keywords: '导航',
       },
@@ -71,11 +71,11 @@ vi.mock('next/cache', () => ({
 }))
 vi.mock('@/lib/server/hub', () => ({ hubGet: async () => { state.featuredCalls++; return state.featured } }))
 vi.mock('@/lib/github', () => ({
-  getFileContent: async () => JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+  getFileContent: async () => JSON.stringify({ basic: { title: '58q8', description: '短描述' } }),
   // page.tsx 的 loadHomeData 走新鲜读（fresh）；桩同口径返回同一站点配置
-  getFileContentFresh: async () => JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+  getFileContentFresh: async () => JSON.stringify({ basic: { title: '58q8', description: '短描述' } }),
   getFileContentFreshWithStatus: async () => ({
-    data: JSON.stringify({ basic: { title: '山羊胡网', description: '短描述' } }),
+    data: JSON.stringify({ basic: { title: '58q8', description: '短描述' } }),
     degraded: false,
   }),
 }))

@@ -409,7 +409,7 @@ async function gh(path, { token, method = "GET", body = null }) {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,
       "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "ShanYangHu-LinkCheck/1.0",
+      "User-Agent": "58q8-LinkCheck/1.0",
     },
     body: body ? JSON.stringify(body) : null,
   });
@@ -430,7 +430,7 @@ async function listOpenIssues(repo, token) {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${token}`,
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "ShanYangHu-LinkCheck/1.0",
+        "User-Agent": "58q8-LinkCheck/1.0",
       },
     });
     if (!res.ok) throw new Error(`GitHub API 列 issue 失败：${res.status}`);

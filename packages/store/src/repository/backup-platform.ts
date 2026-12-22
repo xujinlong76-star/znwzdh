@@ -620,7 +620,7 @@ export async function restoreBackupCategories(
     existingIds.add(cat.id);
     created++;
     if (cat.enabled === false) {
-      await repo.run("UPDATE categories SET enabled = 0 WHERE id = ?", [cat.id]);
+      await repo.run(`UPDATE categories SET enabled = ${repo.db.dialect === "pg" ? "FALSE" : "0"} WHERE id = ?`, [cat.id]);
     }
   }
   return created;

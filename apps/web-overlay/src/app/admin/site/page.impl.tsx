@@ -537,7 +537,7 @@ export default function SiteSettings() {
         {!degraded && missing && (
           <div className="rounded-xl border border-border/60 bg-muted/30 p-3 text-sm text-muted-foreground">
             中枢可达，但还没有站点配置记录：下方是空表单，<strong>保存即创建</strong>。
-            没填写的字段继续使用内置默认值（品牌名「山羊胡」、图标 /icons/icon-192.png）。
+            没填写的字段继续使用内置默认值（品牌名「58q8」、图标 /icons/icon-192.png）。
           </div>
         )}
         {banner && (
@@ -710,7 +710,7 @@ export default function SiteSettings() {
                             <FormControl>
                               <Input type="color" className="h-10 w-14 p-1" value={field.value || "#378add"} onChange={(e) => field.onChange(e.target.value)} />
                             </FormControl>
-                            <Input placeholder="#378ADD" className="w-32" {...field} />
+                            <Input placeholder="#ffffff" className="w-32" {...field} />
                           </div>
                           <FormDescription>写入 PWA 安装清单的 theme_color（手机/桌面「添加到主屏幕」的状态栏色）</FormDescription>
                           <FormMessage />

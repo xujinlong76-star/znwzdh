@@ -210,10 +210,12 @@ export async function generateMetadata({
   const vc = item.videoConfig
   const canonical = `/videos/v/${encodeURIComponent(item.id)}`
   const title = vc?.seoTitle || `${item.title} · ${categoryTitle}精选视频`
-  const description =
-    vc?.seoDescription ||
-    item.description ||
-    `${item.title}（${categoryTitle}精选视频课程，支持章节跳转与字幕检索）。`
+  // 160 上限 + 纯空白兜底统一走 clampMetaDescription（与详情/分类页同口径）：
+  // seoDescription/item.description 直用时超长被搜索引擎截半句、纯空白产出空摘要。
+  const description = clampMetaDescription(
+    vc?.seoDescription?.trim() ? vc.seoDescription : item.description,
+    `${item.title}（${categoryTitle}精选视频课程，支持章节跳转与字幕检索）。`,
+  )
   const isIndexable = vc?.indexable !== false && vc?.healthStatus !== 'broken' && item.enabled !== false
 
   return {
@@ -250,26 +252,32 @@ export default async function VideoSeoDetailPage({
   const { item, categoryId, categoryTitle, subCategoryTitle, relatedItems } = ctx
   const vc = item.videoConfig!
   const platformMeta = lookupVideoPlatform(vc.type)
-  const siteUrl = configuredSiteOrigin() || 'https://nav.example.com'
+  // origin 未配置时不回退假域名：JSON-LD 宁可不输出，也不把 canonical 级
+  // 结构化数据指向假域名（与 sitemap route 503 口径一致）。
+  const siteUrl = configuredSiteOrigin()
   const rawEmbedUrl = buildVideoEmbedUrlForSeo(vc)
   const embedUrl = safeSrc(rawEmbedUrl)
 
-  const videoSchema = generateVideoObjectSchema(item, siteUrl)
-  const breadcrumbSchema = generateVideoBreadcrumbSchema(item, categoryTitle, categoryId, siteUrl)
-
-  const jsonLdPayload = {
-    '@context': 'https://schema.org',
-    '@graph': [videoSchema, breadcrumbSchema].filter(Boolean),
-  }
+  const jsonLdPayload = siteUrl
+    ? {
+        '@context': 'https://schema.org',
+        '@graph': [
+          generateVideoObjectSchema(item, siteUrl),
+          generateVideoBreadcrumbSchema(item, categoryTitle, categoryId, siteUrl),
+        ].filter(Boolean),
+      }
+    : null
   const nonce = await getCspNonce()
 
   return (
     <main id="main-content" className="min-h-screen bg-slate-950 text-slate-100 py-8 px-4 sm:px-6 lg:px-8">
-      <script
-        type="application/ld+json"
-        nonce={nonce}
-        dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLdPayload) }}
-      />
+      {jsonLdPayload ? (
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLdPayload) }}
+        />
+      ) : null}
 
       <div className="max-w-5xl mx-auto space-y-8">
         {/* 语义化面包屑导航 */}

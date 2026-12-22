@@ -27,7 +27,7 @@ describe('sceneMetaTitle', () => {
     expect(sceneMetaTitle('做 PPT')).toBe('做 PPT的网站与全流程')
     expect(sceneMetaTitle('做短剧')).toBe('做短剧的网站与全流程')
     const t = sceneMetaTitle('考公考研')
-    expect(t).not.toMatch(/最好|第一|必备|山羊胡/)
+    expect(t).not.toMatch(/最好|第一|必备|58q8/)
   })
   it('已是成稿形态的标题不重复拼', () => {
     expect(sceneMetaTitle('短剧网站大全')).toBe('短剧网站大全')

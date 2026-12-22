@@ -325,3 +325,9 @@
 - 知识/反证：工具死亡率约7.2%硬停服（单一样本普查）、约一半退役探活发现不了、收购≠停服；迁移需求脉冲型；集成证据全B2B不可平移中文创作者，Zapier集成页约占自然流量2%估算；空壳墓碑页软404+scaled content风险。
 - 三方案：不做 / 改进现有（详情死链判定统一，本轮）/ 新建墓园+集成系统（否）。
 - 决策：统一判定**立即开发**；墓园页（触发=dead存量盘点+头部查询证据）、集成筛选（触发=场景渠道兼容实验使用率）**延后观察**；付费卖排名/隐藏替代品/强制回链**明确不做（永久）**。复查2027-01-17。
+
+### 轮次147（2026-12-22）Capterra × 切面页矩阵/三页型分工可学，sponsored 排第一与线索售卖不学
+- 英文 B2B 软件 marketplace/评论站；重要纠正：已不在 Gartner 旗下，G2 于 2026-01-29 宣布收购 Capterra/Software Advice/GetApp、2026-02-05 交割，四站同属 G2 Digital Markets 共用 listing/评论池（轮次137/139 归属口径据此更新）。规模自报站内互斥（评论 2M vs 2.5M）C 级不采信，官方流量无、第三方估算跨度近40倍不采用。
+- P0 五簇 13/25：平替 4（独立 alternatives 页型+免费/SMB/AI 分段，suggested alternatives 考虑 sponsorship 扣分）、对比 4（vs 结构化强、Fit% 黑箱、AI 摘要无来源）、免费商用 3（/s/free/ 切面+pricing 逐档较完整，无商用授权核验/source/verifiedAt）、场景 2（类目×功能×人群切面可学，无中文工作流场景）、国内直连 0（Shortlist 反要求 U.S. market presence，robots 封 Bytespider/DeepSeekBot）。
+- 核验：评论侧强（30+ 人工 QA、20+ control checks、激励披露，自报未审计）；产品事实无逐字段 source/verifiedAt/TTL/探活，模板陈旧反例（免费页列 iOS14/MacOS Big Sur、Numbers $0.01），弱于 tool-facts。商业化一手：sponsored 可排第一、线索资格售卖，费率未查到不推断。SEO：切面页（改「哪些产品出现」）主动索引、排序参数 robots 禁索引、sitemap 按页型拆12子索引，可学。
+- 可迁移：场景×约束切面页矩阵（入选门槛+verifiedAt 明示）、alternatives/pricing/vs 三页型分工填 tool-facts 核验字段、付费影响三层披露结构做核验方法页。不学付费置顶/线索售卖/搬运星级/Fit% 黑箱/模板陈旧不降级。开发价值门不过（队列约330、瓶颈验收/部署），只交深研，部署收录回路打通后再评场景切面最小实验。详见 strategy-round147-20261222-1328.md。复查2027-01-22。

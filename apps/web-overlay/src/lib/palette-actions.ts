@@ -404,7 +404,7 @@ export const ZERO_RTT_TOOLS: readonly PaletteToolEntry[] = [
     label: 'Curl 转 Fetch',
     description: '填入示例命令，即时生成 Fetch 代码',
     keywords: 'Curl 转 Fetch 请求 代码 curl fetch 工具',
-    sampleQuery: 'curl "https://58q8.com/api/search?q=ai"',
+    sampleQuery: 'curl "https://www.58q8.com/api/search?q=ai"',
     types: ['curl_to_fetch'],
   },
   {

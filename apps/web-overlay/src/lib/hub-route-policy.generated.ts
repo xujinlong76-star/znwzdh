@@ -398,6 +398,7 @@ export const HUB_ROUTES: readonly HubRouteEntry[] = [
   { method: "PATCH", path: "/api/submissions/:number", scope: "admin" },
   { method: "GET", path: "/api/submissions/feedback", scope: "public" },
   { method: "POST", path: "/api/submissions/prefill", scope: "public" },
+  { method: "GET", path: "/api/submissions/receipt/:siteId", scope: "public" },
   { method: "GET", path: "/api/tags", scope: "public" },
   { method: "DELETE", path: "/api/tags/:id", scope: "write" },
   { method: "PATCH", path: "/api/tags/:id", scope: "write" },

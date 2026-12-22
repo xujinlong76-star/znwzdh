@@ -57,6 +57,12 @@ export const EVENT_KINDS = [
   // 场景工作流漏斗（2026-12-16 战略落地）：启动=分母、步骤完成/出站/收藏=分子，
   // 有效工具发现次数 ETD = scene_outbound + scene_favorite（7 天按身份去重，见 sceneEventSummary）
   "scene_start", "scene_step_done", "scene_outbound", "scene_favorite",
+  // 场景完成漏斗四步（2026-12-21）：进入 scene_start → 选工具 scene_tool_select
+  //（点场景步内工具标题进详情）→ 看对比/平替 scene_compare_view（code=similar|graph，
+  // 从场景页点平替/图谱入口）→ 完成发现 scene_outbound/scene_favorite（ETD 去重）。
+  // 只带 sceneId/stepIndex/siteId/code，不带查询原文与个人内容；字典见
+  // docs/strategy/scene-completion-funnel-20261221.md。
+  "scene_tool_select", "scene_compare_view",
   // AI 找站漏斗（2026-12-16 战略轮次9）：ai_find_query=分母（outcome 记成败、
   // code 记 mode ai/local/none，不带查询原文）；分子复用 click + source=ai_find 归因，
   // 不另设出站 kind，避免与 visit_count 联动重复计数。

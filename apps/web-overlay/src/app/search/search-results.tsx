@@ -512,7 +512,9 @@ function EmptyResults({
         <div className="space-y-2 border-t border-border/60 pt-3">
           <p className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
             <Globe className="h-3.5 w-3.5 text-primary" />
-            全网穿透搜索：站内没有，直接去外部引擎查找 “{q}”（按任务意图排序）
+            {hasPlugins
+              ? `全网穿透搜索：站点暂无匹配，也可以直接去外部引擎查找 “${q}”（按任务意图排序）`
+              : `全网穿透搜索：当前条件下没有找到站点，直接去外部引擎查找 “${q}”（按任务意图排序）`}
           </p>
           <div className="flex flex-wrap gap-2">
             {buildZeroResultEngines(q).map((engine) => (

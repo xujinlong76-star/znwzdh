@@ -22,7 +22,7 @@ import { pluginDetailHref } from '@/lib/plugins/detail-href'
 interface PluginAuditModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  plugin: HubPluginItem
+  plugin: Pick<HubPluginItem, 'slug' | 'name' | 'status' | 'aiAudit'>
 }
 
 const TONE_BADGE_CLASS: Record<AuditLevelTone, string> = {

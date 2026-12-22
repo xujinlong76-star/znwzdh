@@ -23,7 +23,6 @@ if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.
     '/offline',
     '/favorites',
     '/me',
-    '/algorithms',
     '/videos',
     '/scenes',
     '/hot',

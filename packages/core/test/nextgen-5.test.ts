@@ -304,3 +304,29 @@ describe("Next-Gen 5.0: 2. 动态工具合成与 SSRF 沙箱执行 (Dynamic Tool
     expect(specs[1]?.url).toBe("https://petstore.swagger.io/v2/pet/findByStatus");
   });
 });
+
+describe("createGuardedApiExecutor 响应限长（流式计数，超限 cancel）", () => {
+  it("分块响应累计超 maxResponseBytes 时拒绝并取消 reader，不先全量缓冲", async () => {
+    let cancelled = false;
+    const chunk = new Uint8Array(64).fill(97);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const mockFetch = async () =>
+      new Response(stream, { status: 200, headers: { "Content-Type": "text/plain" } });
+    const executor = createGuardedApiExecutor({
+      fetchFn: mockFetch as unknown as typeof fetch,
+      allowedHosts: ["example.com"],
+      maxResponseBytes: 100,
+    });
+    await expect(executor("https://api.example.com/big")).rejects.toThrow(
+      "Response payload exceeded threshold",
+    );
+    expect(cancelled).toBe(true);
+  });
+});

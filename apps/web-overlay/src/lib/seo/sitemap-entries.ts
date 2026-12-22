@@ -252,3 +252,49 @@ export function sceneEntries(origin: string, scenes: SceneRef[]): MetadataRoute.
   }
   return out
 }
+
+/**
+ * 平替详情页精选种子（/similar/{domain}）：P0 平替词簇长尾承接页。
+ *
+ * 线上旧部署 sitemap 长期在册这 5 条（2026-12-22 06:47 实测完整态
+ * 7,642 条中 similar 族 6 条 = 枢纽 + 本表 5 条），main 重写 sitemap 时
+ * 只保留了枢纽 /similar，详情页种子丢失——部署后这 5 个已提交 URL 将
+ * 失去 sitemap 发现通道，只剩内链（#1112 已补详情页 SSR 内链）。
+ * 本表恢复已提交种子，不扩围：任意域名都能拼出 /similar/{domain}，
+ * 零命中页靠页面层 noindex 兜底；把全部站点域名批量提交等于制造
+ * 数千张机器生成的平替薄页，扩围须先有命中数/质量门数据再议。
+ * 种子增删须有实测依据（页面有真实命中、可索引），不凭感觉加词。
+ */
+export const SIMILAR_SEED_DOMAINS = [
+  'cursor.com',
+  'midjourney.com',
+  'notion.so',
+  'chatgpt.com',
+  'deepseek.com',
+] as const
+
+/** 域名形状校验：小写主机名（可含连字符与多级子域），拒绝 scheme/路径/空白/端口 */
+const DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/
+
+/**
+ * 生成 sitemap 的平替详情页入口：去重、跳过非法域名。
+ * @param origin 站点根地址
+ * @param domains 精选域名清单，默认取 SIMILAR_SEED_DOMAINS
+ * @returns 平替详情页的 sitemap 条目
+ */
+export function similarEntries(
+  origin: string,
+  domains: readonly string[] = SIMILAR_SEED_DOMAINS,
+): MetadataRoute.Sitemap {
+  const seen = new Set<string>()
+  const out: MetadataRoute.Sitemap = []
+  for (const raw of domains ?? []) {
+    const domain = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+    if (!domain || !DOMAIN_RE.test(domain) || seen.has(domain)) continue
+    seen.add(domain)
+    out.push({
+      url: `${normOrigin(origin)}/similar/${encodeURIComponent(domain)}`,
+    })
+  }
+  return out
+}

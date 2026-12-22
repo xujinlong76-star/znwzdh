@@ -48,6 +48,12 @@ export async function generateMetadata(): Promise<Metadata> {
       description: FALLBACK_DESCRIPTION,
       alternates: { canonical: CANONICAL },
       robots: { index: false, follow: true },
+      // 降级分支同样补分享卡（根布局 openGraph 无 url/title）。
+      ...(await pageShareMetadata({
+        url: CANONICAL,
+        title: INDEX_TITLE,
+        description: FALLBACK_DESCRIPTION,
+      })),
     }
   }
   const description = scenesIndexDescription({

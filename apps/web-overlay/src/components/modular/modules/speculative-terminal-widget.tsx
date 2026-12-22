@@ -69,10 +69,10 @@ export function SpeculativeTerminalWidget() {
     <div className="h-full flex flex-col justify-between p-3 select-none">
       <div className="flex items-center justify-between text-xs text-muted-foreground border-b border-border/40 pb-2">
         <div className="flex items-center gap-1.5 font-medium truncate">
-          <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          <Zap className="w-3.5 h-3.5 text-pinned shrink-0" />
           <span className="truncate">0-RTT 意图即时推断终端</span>
         </div>
-        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 truncate max-w-[130px]">
+        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pinned/10 text-pinned-foreground border border-pinned/20 truncate max-w-[130px]">
           {badgeText}
         </span>
       </div>
@@ -89,7 +89,7 @@ export function SpeculativeTerminalWidget() {
                 ? '算式 / #HEX / 192.168.1.0/24 / 16 GB...'
                 : '算式（意图推断已关闭，用户中心可开启）...'
             }
-            className="w-full text-base sm:text-xs font-mono px-2.5 py-1.5 rounded-lg border border-border/70 bg-background outline-none pr-7 focus:border-amber-500/50"
+            className="w-full text-base sm:text-xs font-mono px-2.5 py-1.5 rounded-lg border border-border/70 bg-background outline-none pr-7 focus:border-pinned/50"
           />
           <CornerDownLeft className="w-3.5 h-3.5 text-muted-foreground absolute right-2 top-1/2 -translate-y-1/2 opacity-60" />
         </div>
@@ -97,7 +97,7 @@ export function SpeculativeTerminalWidget() {
         <div className="bg-muted/40 p-2.5 rounded-lg border border-border/50 flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground font-mono shrink-0">结果:</span>
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="text-xs sm:text-sm font-mono font-bold text-amber-700 dark:text-amber-400 truncate">
+            <span className="text-xs sm:text-sm font-mono font-bold text-pinned-foreground truncate">
               {output || '0'}
             </span>
             <button
@@ -106,13 +106,13 @@ export function SpeculativeTerminalWidget() {
               title="复制结果"
               className="p-2.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
             >
-              {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+              {copied ? <Check className="w-3 h-3 text-success" /> : <Copy className="w-3 h-3" />}
             </button>
           </div>
         </div>
 
         {copyError && (
-          <p role="status" className="text-[11px] text-red-600 dark:text-red-400">
+          <p role="status" className="text-[11px] text-destructive-text">
             复制失败：{copyError}。可以手动选中结果再按 Ctrl/Cmd+C。
           </p>
         )}

@@ -56,6 +56,39 @@ export async function recordSubmissionReview(
  * 汇报随之消失——投稿都没了，汇报也就没有可指的对象。
  * order：先「审核中」后「已审」，各自按提交时间倒序（最新提交/最新汇报在前）。
  */
+/**
+ * 凭回执查单条投稿状态（投稿回执闭环）。
+ *
+ * 回执凭据就是 siteId（UUID 不可猜）；只认 source=submission 的站点，
+ * 普通站点与未知 id 一律返回 null，调用方统一 404 不外泄存在性。
+ * 不查 submission_owners：匿名/无身份投稿者也能凭回执查状态。
+ */
+export async function getSubmissionReceipt(
+  repo: Repository,
+  siteId: string,
+): Promise<SubmissionFeedbackItem | null> {
+  const rows = await repo.raw(
+    `SELECT s.id AS site_id, s.title AS title, s.url AS url, s.created_at AS submitted_at,
+            r.review_status AS review_status, r.reason AS reason, r.reviewed_at AS reviewed_at
+       FROM sites s
+       LEFT JOIN submission_reviews r ON r.site_id = s.id
+      WHERE s.id = ? AND s.source = 'submission' AND s.deleted_at IS NULL
+      LIMIT 1`,
+    [siteId],
+  );
+  const row = rows[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return {
+    siteId: String(row.site_id),
+    title: String(row.title ?? ""),
+    url: String(row.url ?? ""),
+    submittedAt: Number(row.submitted_at ?? 0),
+    status: row.review_status === "approved" ? "approved" : row.review_status === "rejected" ? "rejected" : "pending",
+    reason: String(row.reason ?? ""),
+    reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
+  };
+}
+
 export async function listSubmissionFeedback(
   repo: Repository,
   identity: string,

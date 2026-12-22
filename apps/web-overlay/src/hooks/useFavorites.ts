@@ -418,6 +418,31 @@ export function getFavoritesStorageBlocked(): string | null {
  * 登录路径多一次幂等 DELETE，无害（服务端 remove 在不存在的行上也会
  * 落墓碑，但两次都是同一删除意图，不产生新的清理墓碑问题）。
  */
+/**
+ * 同一站点云端 toggle 写串行链（连点竞态，台账 E6）。
+ *
+ * 本地态在点击时同步翻转、顺序天然正确；但云端 add/remove 是两个独立
+ * 请求，连点两次（收藏→取消）时后发的 DELETE 可能先于 POST 落地，
+ * 云端留下一行本地已取消的收藏，下次同步把它复活。按 canonicalId
+ * 把云端写排成一条链，前一个请求 settle 后才发下一个，顺序与点击
+ * 顺序一致。不同站点互不阻塞。链尾自动清理，不留内存残留。
+ */
+const cloudToggleChains = new Map<string, Promise<void>>()
+
+function enqueueCloudToggle(canonicalId: string, op: () => Promise<void>): Promise<void> {
+  const prev = cloudToggleChains.get(canonicalId) ?? Promise.resolve()
+  const run = prev.then(op, op)
+  const tail = run.then(
+    () => {},
+    () => {},
+  )
+  cloudToggleChains.set(canonicalId, tail)
+  void tail.then(() => {
+    if (cloudToggleChains.get(canonicalId) === tail) cloudToggleChains.delete(canonicalId)
+  })
+  return run
+}
+
 async function removeFavoriteBothIds(identity: string, storedId: string): Promise<void> {
   await removeFavorite(identity, storedId)
   const canonicalId = resolveMovedSiteIdById(storedId)
@@ -448,7 +473,7 @@ export async function toggleFavoriteSite(
     if (entry) pushGlobalUndo(entry)
     markDirty([storedId])
     const identity = getIdentity()
-    if (identity) await removeFavoriteBothIds(identity, storedId)
+    if (identity) await enqueueCloudToggle(canonicalId, () => removeFavoriteBothIds(identity, storedId))
     return !existed
   }
   const next = [fresh, ...current]
@@ -460,7 +485,9 @@ export async function toggleFavoriteSite(
     // S0：云端写 canonical id——旧 id（如 remove.bg）只留在本地行里，
     // 绝不以 add 推回云端（推回会复活云端旧行）；本地行本身不动，
     // 归一由同步合并层负责。remove 仍按已存行真实 id，不动。
-    await addFavorite(identity, canonicalId)
+    await enqueueCloudToggle(canonicalId, async () => {
+      await addFavorite(identity, canonicalId)
+    })
   }
   return !existed
 }
@@ -1128,7 +1155,7 @@ export function useFavorites(): FavoritesApi {
       if (entry) pushGlobalUndo(entry)
       markDirty([storedId])
       const identity = getIdentity()
-      if (identity) await removeFavoriteBothIds(identity, storedId)
+      if (identity) await enqueueCloudToggle(canonicalId, () => removeFavoriteBothIds(identity, storedId))
       return !existed
     }
     const next = [fresh, ...current]
@@ -1143,7 +1170,9 @@ export function useFavorites(): FavoritesApi {
     // S0：云端写 canonical id（与 toggleFavoriteSite 同理），本地行与脏标记仍用原始 id。
     const identity = getIdentity()
     if (identity) {
-      await addFavorite(identity, canonicalId)
+      await enqueueCloudToggle(canonicalId, async () => {
+        await addFavorite(identity, canonicalId)
+      })
     }
     return !existed
   }, [persist])

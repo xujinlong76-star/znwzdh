@@ -710,7 +710,7 @@ export default function SiteSettings() {
                             <FormControl>
                               <Input type="color" className="h-10 w-14 p-1" value={field.value || "#378add"} onChange={(e) => field.onChange(e.target.value)} />
                             </FormControl>
-                            <Input placeholder="#378ADD" className="w-32" {...field} />
+                            <Input placeholder="#ffffff" className="w-32" {...field} />
                           </div>
                           <FormDescription>写入 PWA 安装清单的 theme_color（手机/桌面「添加到主屏幕」的状态栏色）</FormDescription>
                           <FormMessage />

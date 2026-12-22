@@ -26,16 +26,30 @@ import { enqueueCrawlModerationJob } from "../crawl-moderation-enqueue.ts";
 import { sendError } from "../error-envelope.ts";
 import { buildCrawlObservability, loadCrawlObservabilityRows, summarizeAiModeration } from "./crawl-overview.ts";
 
-/** 存量 JSON 列脏行降级：损坏/非预期形态不让整个管理端列表 500（同简报 payload 口径）。 */
-export function parseStoredJsonArray(value: unknown): unknown[] {
-  try { const parsed = JSON.parse(String(value ?? "[]")) as unknown; return Array.isArray(parsed) ? parsed : []; }
-  catch { return []; }
+/** 存量 JSON 列脏行降级：损坏/非预期形态不让整个管理端列表 500（同简报 payload 口径）。
+ * 降级必须可观测：打 warn 只记字段上下文，绝不打印脏数据内容本身。 */
+export function parseStoredJsonArray(value: unknown, field = "unknown"): unknown[] {
+  try {
+    const parsed = JSON.parse(String(value ?? "[]")) as unknown;
+    if (Array.isArray(parsed)) return parsed;
+    console.warn("[crawl-operations] stored JSON degraded to [] (non-array)", { field });
+    return [];
+  } catch {
+    console.warn("[crawl-operations] stored JSON degraded to [] (unparseable)", { field });
+    return [];
+  }
 }
-export function parseStoredJsonObject<T extends Record<string, unknown>>(value: unknown): T | null {
+export function parseStoredJsonObject<T extends Record<string, unknown>>(value: unknown, field = "unknown"): T | null {
   if (value == null || value === "") return null;
-  try { const parsed = JSON.parse(String(value)) as unknown;
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as T : null; }
-  catch { return null; }
+  try {
+    const parsed = JSON.parse(String(value)) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as T;
+    console.warn("[crawl-operations] stored JSON degraded to null (non-object)", { field });
+    return null;
+  } catch {
+    console.warn("[crawl-operations] stored JSON degraded to null (unparseable)", { field });
+    return null;
+  }
 }
 
 /** 对正式金标集做稳定抽样：相同数据集重复运行时选中相同样本。 */
@@ -306,8 +320,8 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       status: String(row.status), verdict: row.verdict == null ? null : String(row.verdict),
       confidence: row.confidence == null ? null : Number(row.confidence),
       qualityScore: row.quality_score == null ? null : Number(row.quality_score),
-      risks: parseStoredJsonArray(row.risks_json),
-      reasons: parseStoredJsonArray(row.reasons_json),
+      risks: parseStoredJsonArray(row.risks_json, "risks_json"),
+      reasons: parseStoredJsonArray(row.reasons_json, "reasons_json"),
       model: row.model == null ? null : String(row.model),
       policyVersion: row.policy_version == null ? null : String(row.policy_version),
       actor: row.actor == null ? null : String(row.actor), createdAt: Number(row.created_at),
@@ -726,7 +740,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
   app.get("/api/admin/crawl/moderation-model-evaluations", {config:{scope:"admin",cache:{maxAge:0}}}, async()=>{
     const rows=await ctx.repo.raw("SELECT id,model,dataset_version,sample_size,metrics_json,created_by,created_at FROM crawl_moderation_model_evaluations ORDER BY created_at DESC,id DESC LIMIT 50");
     return {ok:true,items:rows.map(row=>({id:String(row.id),model:String(row.model),datasetVersion:String(row.dataset_version),
-      sampleSize:Number(row.sample_size),metrics:parseStoredJsonObject(row.metrics_json),createdBy:String(row.created_by),createdAt:Number(row.created_at)}))};
+      sampleSize:Number(row.sample_size),metrics:parseStoredJsonObject(row.metrics_json, "metrics_json"),createdBy:String(row.created_by),createdAt:Number(row.created_at)}))};
   });
 
   app.get("/api/admin/crawl/moderation-model-evaluations/providers", { config: { scope: "admin", cache: { maxAge: 0 } } }, async () => {
@@ -824,7 +838,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       // 比较版本必须覆盖完整 gold_ready 数据集，而非仅覆盖本次抽样的 1–20 条。
       const model = [...actualModels][0] ?? provider.model;
       const previousRows = await ctx.repo.raw("SELECT metrics_json FROM crawl_moderation_model_evaluations WHERE model=? AND dataset_version=? ORDER BY created_at DESC,id DESC LIMIT 1",[model,datasetVersion]);
-      const previous = parseStoredJsonObject<{exactMatchRate?:number|null;riskDetection?:{recall?:number|null}}>(previousRows[0]?.metrics_json);
+      const previous = parseStoredJsonObject<{exactMatchRate?:number|null;riskDetection?:{recall?:number|null}}>(previousRows[0]?.metrics_json, "metrics_json:previous-auto");
       const alerts: Array<{severity:"warning"|"critical";code:string;message:string}> = [];
       if (metrics.exactMatchRate !== null && metrics.exactMatchRate < 0.9) alerts.push({severity:"warning",code:"low_exact_match",message:"标签精确匹配率低于 90%，建议保持 Shadow 并检查错分样本"});
       if (metrics.riskDetection.positiveSupport === 0) alerts.push({severity:"warning",code:"risk_support_missing",message:"当前评测样本没有风险正样本，风险召回率无法评估"});
@@ -961,7 +975,7 @@ export const crawlOperationsRoutes: FastifyPluginAsync<{ ctx: AppContext }> = as
       assignments:assignments.map(item=>({annotatorId:String(item.annotator_id??""),slot:Number(item.slot??0),status:String(item.status??""),createdAt:Number(item.created_at??0),claimedAt:Number(item.claimed_at??0),completedAt:Number(item.completed_at??0),leaseExpiresAt:Number(item.lease_expires_at??0)}))
     })).join("\n")).digest("hex");
     const previousRows=await ctx.repo.raw("SELECT metrics_json FROM crawl_moderation_model_evaluations WHERE model=? AND dataset_version=? ORDER BY created_at DESC,id DESC LIMIT 1",[body.data.model,datasetVersion]);
-    const previous=parseStoredJsonObject<{exactMatchRate?:number|null;riskDetection?:{recall?:number|null}}>(previousRows[0]?.metrics_json);
+    const previous=parseStoredJsonObject<{exactMatchRate?:number|null;riskDetection?:{recall?:number|null}}>(previousRows[0]?.metrics_json, "metrics_json:previous-manual");
     const alerts:Array<{severity:"warning"|"critical";code:string;message:string}>=[];
     if(metrics.exactMatchRate!==null&&metrics.exactMatchRate<0.9)alerts.push({severity:"warning",code:"low_exact_match",message:"标签精确匹配率低于 90%，建议保持 Shadow 并检查错分样本"});
     if(metrics.riskDetection.positiveSupport===0)alerts.push({severity:"warning",code:"risk_support_missing",message:"当前金标集没有正向风险样本，风险召回率无法评估"});

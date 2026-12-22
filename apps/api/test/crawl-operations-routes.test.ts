@@ -15,7 +15,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { parseStoredJsonArray, parseStoredJsonObject } from "../src/routes/crawl-operations.ts";
 import { buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
@@ -619,6 +620,27 @@ describe("GET /api/admin/crawl/moderation-model-evaluations（评测记录）", 
   });
 });
 
+describe("parseStoredJsonArray/Object 脏行降级可观测性", () => {
+  it("降级打 warn 且只记字段上下文、不打印脏数据内容；auto/manual previous 共用此解析", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect(parseStoredJsonArray("{broken-secret", "risks_json")).toEqual([]);
+      expect(parseStoredJsonArray('"not-array"', "reasons_json")).toEqual([]);
+      // auto previous 与 manual previous 都走 parseStoredJsonObject(metrics_json)
+      expect(parseStoredJsonObject("{broken-secret", "metrics_json:previous")).toBeNull();
+      expect(parseStoredJsonObject("[1,2]", "metrics_json:previous")).toBeNull();
+      expect(parseStoredJsonObject(null, "metrics_json:previous")).toBeNull();
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(warn).toHaveBeenCalledTimes(4);
+      expect(logged).toContain("risks_json");
+      expect(logged).toContain("metrics_json:previous");
+      expect(logged).not.toContain("broken-secret");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe("POST /api/admin/crawl/moderation-model-evaluations/auto（自动评测）", () => {
   it("limit 越界 → 400；lite 下无可用模型 → 409", async () => {
     const bad = await call("POST", "/api/admin/crawl/moderation-model-evaluations/auto", { limit: 0 });
@@ -656,6 +678,26 @@ describe("POST /api/admin/crawl/moderation-model-evaluations（提交模型评�
     expect(ok.json().readiness.observed.doubleAnnotatedCases).toBe(2);
     expect(ok.json().readiness.observed.realSourceCases).toBe(1);
     expect(ok.json().readiness.observed.adjudicatedCases).toBe(0);
+  });
+
+  it("previous 脏 metrics 降级为无上轮对比，不 500（旧裸 JSON.parse 会抛错整请求失败）", async () => {
+    const ready = await call("GET", "/api/admin/crawl/moderation-gold-cases?status=gold_ready&limit=100");
+    const items = ready.json().items as Array<{ id: string; finalLabel: string; finalRisk: boolean | null }>;
+    const full = items.map((row) => ({ id: row.id, actual: row.finalLabel, actualRisk: Boolean(row.finalRisk) }));
+    const first = await call("POST", "/api/admin/crawl/moderation-model-evaluations", { model: "dirty-previous-model", predictions: full });
+    expect(first.statusCode).toBe(200);
+    const datasetVersion = first.json().datasetVersion as string;
+    expect(datasetVersion).toBeTruthy();
+    // 同 model+dataset_version 的最新一行写脏 metrics，令其成为下轮 previous
+    await ctx.repo.run(
+      "INSERT INTO crawl_moderation_model_evaluations (id,model,dataset_version,sample_size,metrics_json,created_by,created_at) VALUES (?,?,?,?,?,?,?)",
+      ["eval-dirty-previous", "dirty-previous-model", datasetVersion, 1, "{broken", "seed", Date.now() + 100_000],
+    );
+    const second = await call("POST", "/api/admin/crawl/moderation-model-evaluations", { model: "dirty-previous-model", predictions: full });
+    expect(second.statusCode).toBe(200);
+    const codes = (second.json().alerts as Array<{ code: string }>).map((a) => a.code);
+    expect(codes).not.toContain("exact_match_regression");
+    expect(codes).not.toContain("risk_recall_regression");
   });
 });
 

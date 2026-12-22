@@ -37,6 +37,8 @@ export interface CollectionRef {
   slug: string
   enabled?: boolean | null
   updatedAt?: number | null
+  /** 合集内站点数；接口运行时带此字段，明确为 0 时不进 sitemap（与列表页 visibleCols 同口径） */
+  siteCount?: number | null
 }
 
 export interface CategoryRef {
@@ -63,6 +65,9 @@ export interface CategoryRef {
 export const STATIC_PATHS = [
   '/',
   '/marketplace',
+  // 插件分类浏览：页面可索引（canonical 自指、无 noindex）、站内有入链
+  // （首页 spotlight + 分类页），此前不在 sitemap（#844 量化发现的 sitemap 孤儿）。
+  '/marketplace/categories',
   '/hot',
   '/brief',
   '/drama',
@@ -215,7 +220,7 @@ export function collectionEntries(origin: string, collections: CollectionRef[]):
   const out: MetadataRoute.Sitemap = []
   for (const c of collections ?? []) {
     const slug = typeof c?.slug === 'string' ? c.slug.trim() : ''
-    if (!slug || c?.enabled === false || seen.has(slug)) continue
+    if (!slug || c?.enabled === false || c?.siteCount === 0 || seen.has(slug)) continue
     seen.add(slug)
     const lastModified = toDate(c.updatedAt)
     out.push({
@@ -231,6 +236,8 @@ export interface SceneRef {
   id: string
   /** 页面所含站点最近更新时间（毫秒戳）；接口按真实召回算，无站点时缺省 */
   updatedAt?: number | null
+  /** 场景内站点数；明确为 0 时详情页 noindex（#1126 口径），sitemap 同步不提交，未知保留 */
+  siteCount?: number | null
 }
 
 /**
@@ -242,7 +249,7 @@ export function sceneEntries(origin: string, scenes: SceneRef[]): MetadataRoute.
   const out: MetadataRoute.Sitemap = []
   for (const s of scenes ?? []) {
     const id = typeof s?.id === 'string' ? s.id.trim() : ''
-    if (!id || seen.has(id)) continue
+    if (!id || s?.siteCount === 0 || seen.has(id)) continue
     seen.add(id)
     const lastModified = toDate(s.updatedAt)
     out.push({
@@ -254,16 +261,59 @@ export function sceneEntries(origin: string, scenes: SceneRef[]): MetadataRoute.
 }
 
 /**
+ * 平替详情页精选种子（/similar/{domain}）：P0 平替词簇长尾承接页。
+ *
+ * 线上旧部署 sitemap 长期在册这 5 条（2026-12-22 06:47 实测完整态
+ * 7,642 条中 similar 族 6 条 = 枢纽 + 本表 5 条），main 重写 sitemap 时
+ * 只保留了枢纽 /similar，详情页种子丢失——部署后这 5 个已提交 URL 将
+ * 失去 sitemap 发现通道，只剩内链（#1112 已补详情页 SSR 内链）。
+ * 本表恢复已提交种子，不扩围：任意域名都能拼出 /similar/{domain}，
+ * 零命中页靠页面层 noindex 兜底；把全部站点域名批量提交等于制造
+ * 数千张机器生成的平替薄页，扩围须先有命中数/质量门数据再议。
+ * 种子增删须有实测依据（页面有真实命中、可索引），不凭感觉加词。
+ */
+export const SIMILAR_SEED_DOMAINS = [
+  'cursor.com',
+  'midjourney.com',
+  'notion.so',
+  'chatgpt.com',
+  'deepseek.com',
+] as const
+
+/** 域名形状校验：小写主机名（可含连字符与多级子域），拒绝 scheme/路径/空白/端口 */
+const DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/
+
+/**
+ * 生成 sitemap 的平替详情页入口：去重、跳过非法域名。
+ * @param origin 站点根地址
+ * @param domains 精选域名清单，默认取 SIMILAR_SEED_DOMAINS
+ * @returns 平替详情页的 sitemap 条目
+ */
+export function similarEntries(
+  origin: string,
+  domains: readonly string[] = SIMILAR_SEED_DOMAINS,
+): MetadataRoute.Sitemap {
+  const seen = new Set<string>()
+  const out: MetadataRoute.Sitemap = []
+  for (const raw of domains ?? []) {
+    const domain = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+    if (!domain || !DOMAIN_RE.test(domain) || seen.has(domain)) continue
+    seen.add(domain)
+    out.push({
+      url: `${normOrigin(origin)}/similar/${encodeURIComponent(domain)}`,
+    })
+  }
+  return out
+}
+
+/**
  * 国内直连承接页条目（/cn-direct）：条件收录，不进 STATIC_PATHS。
  * 只有新鲜 direct 证据达到收录门槛（lib/cn-direct.ts 的 indexable）
  * 才提交；证据过期降级时页面同步 noindex，sitemap 必须同频摘除，
  * 不能把已降级的薄页继续喂给爬虫。lastModified 用 direct 条目最晚
  * 核验日期（真实内容时间），不拿生成时刻冒充。
- */
 export function cnDirectEntries(
-  origin: string,
   selection: { indexable: boolean; newestVerifiedAt: string | null },
-): MetadataRoute.Sitemap {
   if (!selection.indexable) return []
   const lastModified =
     selection.newestVerifiedAt && /^\d{4}-\d{2}-\d{2}$/.test(selection.newestVerifiedAt)

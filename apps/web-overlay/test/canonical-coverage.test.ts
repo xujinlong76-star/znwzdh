@@ -33,6 +33,13 @@ const SELF_CANONICAL = [
   { file: "src/app/category/page.tsx", snippet: "canonical: '/category'" },
   { file: "src/app/collections/layout.tsx", snippet: "canonical: '/collections'" },
   { file: "src/app/tags/page.tsx", snippet: "canonical: '/tags'" },
+  // 静态信息页（2026-12-17 fixall 补齐）：about/privacy/terms/drama/weather
+  // 此前无 canonical/og:url，裸域与 www 双 200 时会被拆成两个 URL 竞争。
+  { file: "src/app/about/page.tsx", snippet: "canonical: '/about'" },
+  { file: "src/app/privacy/page.tsx", snippet: "canonical: '/privacy'" },
+  { file: "src/app/terms/page.tsx", snippet: "canonical: '/terms'" },
+  { file: "src/app/drama/page.tsx", snippet: "canonical: '/drama'" },
+  { file: "src/app/weather/page.tsx", snippet: "canonical: '/weather'" },
   { file: "src/app/sites/page.tsx", snippet: "const canonical = sitesPageHref(1)" },
   { file: "src/app/tags/[slug]/page.tsx", snippet: "const canonical = `/tags/${encodeURIComponent(canonicalSlug)}`" },
   {
@@ -112,5 +119,12 @@ describe("收录型页面的 canonical", () => {
   it("首页 canonical 为 '/'（唯一允许的根路径）", () => {
     const home = overlayFile("src/app/page.tsx");
     expect(home).toContain("canonical: '/'");
+  });
+
+  it("/vm/[mode] 首页变体透传首页 canonical/og/twitter，不与首页竞争", () => {
+    const vm = overlayFile("src/app/vm/[mode]/page.tsx");
+    expect(vm).toContain("alternates: base.alternates");
+    expect(vm).toContain("openGraph: base.openGraph");
+    expect(vm).toContain("twitter: base.twitter");
   });
 });

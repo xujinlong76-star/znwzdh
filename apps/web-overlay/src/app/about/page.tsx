@@ -29,10 +29,10 @@ export default function AboutPage() {
     <>
       <GlobalTopBar />
       <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
-        <h1 className="text-2xl font-extrabold tracking-tight">关于山羊胡</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight">关于58q8</h1>
         <div className="mt-6 space-y-4 text-sm leading-relaxed text-muted-foreground">
           <p>
-            山羊胡是一个网址导航目录，收录并整理各类网站与在线工具，按分类、标签与专题组织，
+            58q8是一个网址导航目录，收录并整理各类网站与在线工具，按分类、标签与专题组织，
             帮你更快找到值得用的站点。
           </p>
           <p>主要入口：</p>

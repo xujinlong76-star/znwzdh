@@ -137,8 +137,8 @@ export async function proxyHubRead(
     return NextResponse.json(
       {
         error: timedOut
-          ? `山羊胡中枢响应超时（代理等待 ${Math.round(timeoutMs / 1000)} 秒后中断，不是中枢坏了）`
-          : '山羊胡中枢不可用',
+          ? `58q8中枢响应超时（代理等待 ${Math.round(timeoutMs / 1000)} 秒后中断，不是中枢坏了）`
+          : '58q8中枢不可用',
         code: timedOut ? 'hub_upstream_timeout' : 'hub_upstream_unavailable',
         retryable: true,
         timeoutMs,

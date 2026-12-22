@@ -426,7 +426,7 @@ export function AdminDashboardClient() {
     if (!data) return
     const report = {
       exportedAt: new Date().toISOString(),
-      system: '山羊胡 Observability Snapshot',
+      system: '58q8 Observability Snapshot',
       overview: data.overview,
       metrics24h: data.metrics24h,
       traffic: data.runtime,
@@ -578,7 +578,7 @@ export function AdminDashboardClient() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                山羊胡全链路运行态势 · 实时吞吐、站点健康与自动化自愈网格
+                58q8全链路运行态势 · 实时吞吐、站点健康与自动化自愈网格
               </p>
             </div>
           </div>

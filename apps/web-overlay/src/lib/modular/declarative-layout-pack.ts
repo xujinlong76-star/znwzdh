@@ -137,7 +137,7 @@ export function buildDeclarativeLayoutPackV2(params: {
     meta: {
       id: params.id?.trim() || `pack_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       name: params.name.trim().slice(0, 60) || '我的自由排版方案',
-      description: (params.description || '').trim().slice(0, 300) || '由山羊胡导航 DIY 排版工坊打包导出',
+      description: (params.description || '').trim().slice(0, 300) || '由58q8导航 DIY 排版工坊打包导出',
       ...(params.author?.trim() ? { author: params.author.trim().slice(0, 48) } : {}),
       tags: tags.length > 0 ? tags : ['自定义布局', 'Bento'],
       createdAt: new Date().toISOString(),

@@ -25,6 +25,7 @@ const MIGRATED = [
   "graph/page.tsx",
   "hot/page.tsx",
   "videos/page.tsx",
+  "videos/player/page.tsx",
   "category/page.tsx",
   "category/[slug]/page.tsx",
   "category/[slug]/p/[n]/page.tsx",
@@ -36,9 +37,33 @@ const MIGRATED = [
   "marketplace/author/[key]/page.tsx",
   "submit/page.tsx",
   "sites/page.tsx",
+  "sites/p/[n]/page.tsx",
   "site/[id]/page.tsx",
   "tags/page.tsx",
   "tags/[slug]/page.tsx",
+  "drama/page.tsx",
+  "weather/page.tsx",
+  // fixall 2026-12-22 10:17：/compare 分享卡补 og:url（noindex 页漏网，#844）
+  "compare/layout.tsx",
+  // 2026-12-22 fixall 补齐：以下 16 个文件早已接入 pageShareMetadata，
+  // 却不在守卫清单内（about/brief/privacy/terms 还是 sitemap 静态页），
+  // 裸写 openGraph 回潮时守卫抓不到。清单与实际使用者的差集由下方
+  // 自动发现断言锁死，新页面接入未登记即红。
+  "about/page.tsx",
+  "admin/layout.tsx",
+  "brief/page.tsx",
+  "marketplace/(catalog)/categories/all/[page]/page.tsx",
+  "marketplace/[slug]/preview/page.tsx",
+  "marketplace/categories/page.tsx",
+  "privacy/page.tsx",
+  "pub/[slug]/page.tsx",
+  "pub/compare/[slug]/page.tsx",
+  "scenes/page.tsx",
+  "scenes/[id]/page.tsx",
+  "similar/page.tsx",
+  "similar/[domain]/page.tsx",
+  "terms/page.tsx",
+  "videos/v/[id]/page.tsx",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -78,6 +103,26 @@ describe("分享元信息（G1）", () => {
     }
   });
 
+  it("MIGRATED 清单覆盖全部 pageShareMetadata 使用者，不许再漂移", () => {
+    const appDir = resolve(OVERLAY, "src/app");
+    const users = walk(appDir)
+      .filter((f) => readFileSync(f, "utf8").includes("pageShareMetadata({"))
+      .map((f) => f.slice(appDir.length + 1).split("\\").join("/"))
+      .sort();
+    const missing = users.filter((u) => !MIGRATED.includes(u));
+    expect(
+      missing,
+      "这些文件已接入 pageShareMetadata 但未登记进 MIGRATED 守卫清单：" +
+        missing.join(", "),
+    ).toEqual([]);
+    const stale = MIGRATED.filter((m) => !users.includes(m));
+    expect(
+      stale,
+      "MIGRATED 清单里有已不再使用 pageShareMetadata 的过期条目：" +
+        stale.join(", "),
+    ).toEqual([]);
+  });
+
   it("根布局默认 OG 是 1200×630 大图卡，Twitter 升级为 summary_large_image", () => {
     const src = overlayFile("src/app/layout.tsx");
     expect(src).toContain("DEFAULT_OG_IMAGE");
@@ -100,5 +145,39 @@ describe("分享元信息（G1）", () => {
       }
     }
     expect(offenders, "这些调用缺 title/description：" + offenders.join(", ")).toEqual([]);
+  });
+});
+
+describe("favorites 四页分享卡 og:url 守卫（#844）", () => {
+  // 四页此前只有 title/description/robots，根 layout OG 无 url，分享卡
+  // 缺 og:url，与 #909/#914/#916 同病。口径一致：经 pageShareMetadata
+  // 自指 og:url、robots 仍 noindex,follow、不新增 canonical；文案静态
+  // 通用、零回显用户收藏（工具名/数量/用户名不得进分享卡）。
+  const PAGES: Array<[string, string]> = [
+    ["favorites/layout.tsx", "/favorites"],
+    ["favorites/shelved/layout.tsx", "/favorites/shelved"],
+    ["favorites/stale/layout.tsx", "/favorites/stale"],
+    ["favorites/trash/layout.tsx", "/favorites/trash"],
+  ];
+
+  it("四页都经工厂补分享卡且 og:url 自指本页", () => {
+    for (const [rel, url] of PAGES) {
+      const src = overlayFile("src/app/" + rel);
+      expect(src, rel + " 未接入 pageShareMetadata").toContain("pageShareMetadata({");
+      expect(src, rel + " og:url 未自指 " + url).toMatch(
+        new RegExp("pageShareMetadata\\(\\{ url: ['\"]" + url + "['\"]"),
+      );
+      expect(src, rel + " 不应裸写 openGraph 对象").not.toMatch(/^\s*openGraph:\s*\{/m);
+    }
+  });
+
+  it("四页 robots 仍为 noindex,follow 且不新增 canonical", () => {
+    for (const [rel] of PAGES) {
+      const src = overlayFile("src/app/" + rel);
+      expect(src, rel + " robots 口径漂移").toContain(
+        "robots: { index: false, follow: true }",
+      );
+      expect(src, rel + " 不应新增 canonical").not.toMatch(/canonical\s*:/);
+    }
   });
 });

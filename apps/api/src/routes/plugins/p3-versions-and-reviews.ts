@@ -143,7 +143,7 @@ export const pluginRoutesPart3: FastifyPluginAsync<{ ctx: AppContext }> = async 
       }
 
       const limit = q.limit ? Math.min(100, Math.max(1, parseInt(q.limit, 10) || 20)) : 20;
-      const offset = q.offset ? Math.max(0, parseInt(q.offset, 10) || 0) : 0;
+      const offset = q.offset ? Math.min(100_000, Math.max(0, parseInt(q.offset, 10) || 0)) : 0;
       // 排序（P2-3）：helpful/newest/highest/lowest；非法值回落 newest（与 limit/offset 的
       // 宽容解析同口径，不 400）。非 newest 排序走 offset 翻页，游标不适用（见存储层）。
       const sort = normalizePluginReviewSort(q.sort);

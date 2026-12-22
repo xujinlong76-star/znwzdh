@@ -113,6 +113,11 @@ export function validateToolFactRecord(
       else if (new Date(`${fact.verifiedAt}T00:00:00.000Z`).getTime() > now.getTime())
         errors.push(`${field}: verifiedAt 不能在未来`);
       if (!fact.sourceType) errors.push(`${field}: verified 必须有 sourceType`);
+      // 轮次36：国内可用性结论必须写明证据层级与核验范围（官方渠道/
+      // 国内站销售/实测等），禁止裸「直连」标签——首页可达≠可注册/
+      // 可支付，证据范围不明即误标（见 docs/strategy 轮次36）。
+      if (field === "cnAvailability" && !fact.note?.trim())
+        errors.push("cnAvailability: verified 必须有 note 写明证据层级与核验范围");
     } else if (fact.value !== null && fact.value !== undefined) {
       errors.push(`${field}: ${fact.status} 时 value 必须为 null（未知不填值）`);
     }
@@ -301,7 +306,7 @@ export const CURATED_TOOL_FACTS: ToolFactRecord[] = [
     name: "Vidu",
     pricingModel: { value: "订阅+积分：免费版/标准版/专业版/旗舰版，积分仅付费用户可购、不可兑换会员/转赠/提现", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "证据为 vidu.com 定价页；vidu.cn 国内站口径未核，不混用" },
     freeQuota: { value: "免费版 $0/月：Q4 模型 540P 消耗 2 积分/秒、免费创建 10 个主体；登录赠送积分数额官网未明示", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
-    startingPrice: { value: { amountMinor: 825, currency: "USD", period: "month", basis: "标准版限时活动价 $8.25/月（划线 $10）、按年支付 $99、800 积分/月；下单前以结算页为准", promo: true }, status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },
+    startingPrice: { value: { amountMinor: 825, currency: "USD", period: "month", basis: "标准版限时活动价 $8.25/月（划线 $10）、按年支付 $99、800 积分/月；下单前以结算页为准", promo: true }, status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-21" },
     cnAvailability: pending("官网未声明可用地区清单，不推断直连"),
     commercialUse: { value: "paid_only", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16", note: "定价页付费档权益列「生成内容可商用」；免费版是否含商用官网未明示。据官网、以原文为准" },
     chineseSupport: { value: "官网有 /zh/ 中文定价页", status: "verified", sourceUrl: "https://www.vidu.com/zh/pricing", sourceType: "official_pricing", verifiedAt: "2026-12-16" },

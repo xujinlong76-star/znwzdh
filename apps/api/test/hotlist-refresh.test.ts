@@ -146,6 +146,8 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
     // www.soduanju.com / www.zongyimi.com 已裁决纳入（修复前被拦致
     // 快照恒空）；断言仍钉死精确集合、无后缀放宽，详见
     // drama-trusted-hosts.test.ts。
+    // 2026-12-18 #893 新增虎嗅动态源（covered），endpoint 主机
+    // moment-api.huxiu.com 自动并入白名单，本处同步补入。
     expect([...HOTLIST_TRUSTED_HOSTS].sort()).toEqual(
       [
         "weibo.com",
@@ -157,14 +159,26 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
         "hn.algolia.com",
         "www.soduanju.com",
         "www.zongyimi.com",
+        "moment-api.huxiu.com",
       ].sort(),
     );
   });
 
   it("白名单主机解析到被禁段时仍能取数入库（桩原生 HTTPS 请求，不碰外网）", async () => {
     // 本机网关把 weibo.com 解析到 198.18.246.9，无白名单时 guardedFetch
-    // 会在 resolveAndCheck 抛 SsrfBlockedError；白名单命中则跳过 DNS 校验。
+    // 会在 resolveAndCheck 抛 SsrfBlockedError。R67 后白名单仍做真实 DNS
+    // 解析、仅豁免 198.18/15 一段；不注入解析器时 CI 合成 DNS 把
+    // weibo.com 解析到 2001:2::/48 照样 fail-closed（main CI run
+    // 50584717048 本例 entry.ok=false）。注入确定的合成段解析结果
+    // （同 drama-trusted-hosts.test.ts 先例），HTTPS 仍由下方桩拦截。
     const def = hotlistSourceById("weibo")!;
+    const fetchConfig = ctx.config.fetch as typeof ctx.config.fetch & {
+      dnsResolver?: { lookup(host: string): Promise<Array<{ address: string }>> };
+    };
+    const previousDnsResolver = fetchConfig.dnsResolver;
+    fetchConfig.dnsResolver = {
+      lookup: async () => [{ address: "198.18.246.9" }],
+    };
     const fetchImpl = makeGuardedHotlistFetch(ctx);
     let calledUrl = "";
     const requestSpy = vi.spyOn(https, "request").mockImplementation(((options: Record<string, unknown>, callback: (res: unknown) => void) => {
@@ -198,6 +212,8 @@ describe("makeGuardedHotlistFetch 白名单（U-284）", () => {
       expect(states.find((s) => s.source === "weibo")?.status).toBe("ok");
     } finally {
       requestSpy.mockRestore();
+      if (previousDnsResolver) fetchConfig.dnsResolver = previousDnsResolver;
+      else delete fetchConfig.dnsResolver;
     }
   });
 });

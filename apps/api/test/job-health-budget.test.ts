@@ -13,6 +13,20 @@ import { join } from "node:path";
 
 const hoisted = vi.hoisted(() => ({ delayMs: 0, calls: 0 }));
 
+/**
+ * 金丝雀解析器桩：JobRunner 固定传 patrolDns:true，handler 启动先用注入
+ * 解析器解析 example.com 自检。测试只 mock 了 guardedFetch，不注入时
+ * 金丝雀走真实 8.8.8.8/系统解析——CI 合成 DNS 把公网主机解析到
+ * 2001:2::/48 被 fail-closed，整轮抛错、无 health_check 事件（main CI
+ * run 50584717048 本文件 3 例同因）。注入确定公网结果（同 jobs.test.ts
+ * / job-abort-boundary.test.ts 先例），抓取仍由上方 mock 完全拦截。
+ */
+const healthCheckDnsResolver = {
+  async lookup(): Promise<Array<{ address: string }>> {
+    return [{ address: "8.8.8.8" }];
+  },
+};
+
 vi.mock("@navhub/ai", async (importOriginal) => {
   const mod = (await importOriginal()) as Record<string, unknown>;
   return {
@@ -103,7 +117,7 @@ describe("health_check 协作式预算", () => {
     process.env.NAVHUB_HEALTH_POOL = "1";
     hoisted.delayMs = 800;
     hoisted.calls = 0;
-    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 8_000 } });
+    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 8_000 }, healthCheckDnsResolver });
 
     await ctx.repo.enqueueJob("health_check", { limit: 12 });
     const result = await runner.tick();
@@ -133,7 +147,7 @@ describe("health_check 协作式预算", () => {
     delete process.env.NAVHUB_HEALTH_POOL;
     hoisted.delayMs = 400;
     hoisted.calls = 0;
-    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 20_000 } });
+    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 20_000 }, healthCheckDnsResolver });
     try {
       await ctx.repo.enqueueJob("health_check", { limit: 12 });
       expect((await runner.tick()).processed).toBe(1);
@@ -154,7 +168,7 @@ describe("health_check 协作式预算", () => {
   it("不设预算（override 0）：整批巡完，deferred=0", async () => {
     hoisted.delayMs = 0;
     hoisted.calls = 0;
-    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 0 } });
+    const runner = new JobRunner(ctx, { budgetOverrides: { health_check: 0 }, healthCheckDnsResolver });
 
     await ctx.repo.enqueueJob("health_check", { limit: 12 });
     expect((await runner.tick()).processed).toBe(1);

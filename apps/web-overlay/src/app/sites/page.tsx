@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
+import { redirect } from 'next/navigation'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { normalizeSearchQuery } from '@/lib/search-page'
 import { sitesPageDescription, sitesPageHref, sitesPageTitle, SitesDirectory, loadSitesPage } from './sites-directory'
 
 /**
@@ -29,6 +31,14 @@ export const instant = false
 
 // 站点目录首页元信息（第 1 页标题与描述）。
 export async function generateMetadata(): Promise<Metadata> {
+  // 与页面同源取数（connection() 先行，同 p/[n] metadata 先例，构建期
+  // 不预渲染取数）：取数失败或目录为空时页面只剩空壳，下发
+  // noindex,follow——与 /brief、/scenes、/videos 及 #873 列表页降级
+  // 口径一致，不拿空壳冒充完整目录进索引（本页在 sitemap 静态清单内）。
+  // truncated 但非空仍是真实目录内容，保持可索引。恢复后标记自动消失。
+  await connection()
+  const data = await loadSitesPage()
+  const degraded = data.failed || data.all.length === 0
   const canonical = sitesPageHref(1)
   const title = sitesPageTitle(1)
   const description = sitesPageDescription(1)
@@ -41,6 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: { canonical },
     // og:url 与 canonical 同值
     ...(await pageShareMetadata({ url: canonical, title, description })),
+    ...(degraded ? { robots: { index: false, follow: true } } : {}),
   }
 }
 
@@ -49,7 +60,16 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * 数据来源：loadSitesPage（全量目录）。
  */
-export default async function SitesDirectoryPage() {
+export default async function SitesDirectoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  // FIX-QUEUE #6：/sites?q= 此前直接忽略搜索词，用户带词进来看到全量
+  // 目录以为搜过了。带词一律去任务搜索页（零结果有多引擎出口），
+  // 无词才渲染目录第 1 页，索引口径不变。
+  const q = normalizeSearchQuery((await searchParams).q)
+  if (q) redirect(`/search?q=${encodeURIComponent(q)}`)
   // 页面级动态 opt-in（见文件头 A-01 续注释）：构建期不预渲染本页，
   // 避免取数失败的抛错把无中枢环境的生产构建打红。
   await connection()

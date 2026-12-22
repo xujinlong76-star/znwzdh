@@ -15,7 +15,7 @@ import {
   type ToolFactRecord,
 } from "../src/tool-facts.ts";
 
-const NOW = new Date("2026-12-17T12:00:00Z");
+const NOW = new Date("2026-12-21T12:00:00Z");
 
 function clone(r: ToolFactRecord): ToolFactRecord {
   return JSON.parse(JSON.stringify(r)) as ToolFactRecord;
@@ -109,13 +109,13 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
     const promo = CURATED_TOOL_FACTS.filter((r) => r.startingPrice.value?.promo);
     expect(promo.map((r) => r.key).sort()).toEqual(["jimeng.jianying.com", "vidu.com"]);
     for (const r of promo) {
-      // 核验 2026-12-16：6 天后未过期，8 天后 stale（常规价此时仍新鲜）
-      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-22T00:00:00Z"))).toBe(false);
-      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-24T00:00:00Z"))).toBe(true);
+      // 核验 2026-12-21（轮次114 官网续核）：6 天后未过期，8 天后 stale（常规价此时仍新鲜）
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-27T00:00:00Z"))).toBe(false);
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-29T00:00:00Z"))).toBe(true);
     }
     const regular = CURATED_TOOL_FACTS.find((r) => r.key === "opus.pro")!;
     expect(regular.startingPrice.value?.promo).toBeUndefined();
-    expect(isToolFactStale("startingPrice", regular.startingPrice, new Date("2026-12-24T00:00:00Z"))).toBe(false);
+    expect(isToolFactStale("startingPrice", regular.startingPrice, new Date("2026-12-29T00:00:00Z"))).toBe(false);
   });
 
   it("verified 且未过期才命中；pending/stale 不命中", () => {
@@ -142,7 +142,7 @@ describe("tool-facts 聚合摘要（轮次15保鲜监测）", () => {
     for (const f of sum.fields)
       expect(f.verifiedFresh + f.verifiedStale + f.pending + f.unavailable).toBe(27);
     expect(sum.oldestVerifiedAt).toBe("2026-12-16");
-    expect(sum.newestVerifiedAt).toBe("2026-12-17");
+    expect(sum.newestVerifiedAt).toBe("2026-12-21");
     expect(sum.staleRecordKeys).toEqual([]);
   });
 

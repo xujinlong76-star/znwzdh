@@ -1470,9 +1470,18 @@ jobs:
         run: node scripts/gen-docs-index.mjs --check
       - name: 跨生成物一致性
         id: generated-consistency
-        # 同上：PR 阶段豁免（与三件套 --check 同口径），push main 照常判；always() 与 #1040 六门禁不跳过口径一致。
-        if: ${{ always() && github.event_name != 'pull_request' }}
-        run: node scripts/check-generated-consistency.mjs
+        # 方案 B2 修正（2026-12-22 #1019 合入后 regen 实测）：三件套口径
+        # PR 阶段仍豁免（PR 禁带三件套），但迁移 manifest 与 check 脚本
+        # 登记是源侧一致性、不依赖三件套，PR 阶段必须判——否则改 ci.yml
+        # 守卫/新增 check 脚本漏登记要等合并后 regen job 才爆。PR 事件跑
+        # --source-only，push main 跑全量；always() 与 #1040 口径一致。
+        if: ${{ always() }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            node scripts/check-generated-consistency.mjs --source-only
+          else
+            node scripts/check-generated-consistency.mjs
+          fi
       - name: PR 不带文档生成物
         id: pr-generated-artifacts
         # 方案 B2 PR 侧闸（#1019）：三件套进 PR diff 必与并行 PR 冲突，判红；

@@ -69,10 +69,10 @@
     "packages/store/src/site-dedupe.ts": "3d3886d3b4bf5fbae4fff329071930042497a60652c156f2ac579b07a6e7cc5b"
   },
   "guardFiles": {
-    ".github/workflows/ci.yml": "841c3ab1ac7241380665fe9afa808d6ff3978aff91bf534ed7211a6eb5f1e649",
+    ".github/workflows/ci.yml": "c754cf68ff4cf5d42d84e4c3f9d98db63f3302cd8f160123edd1526450140c6e",
     "package.json": "477947acc599225994ba2dc04ff42640525feba02038c911a859108e11ea1922",
     "packages/store/test/schema-migrations.test.ts": "6e61310977bbf5e2e7514f14039496c969cc3fbe8c82908e3394d13684fe78b3",
     "pnpm-lock.yaml": "6b111090ec057551bc17edf7bfc0ee4455a7ad293cd90c88627e73e763e0c5ac",
-    "scripts/check-generated-consistency.mjs": "4fb24845b5e001747c6b7d2315d7084f4f8ad9407a1ebd4743e23c79b4df0aef"
+    "scripts/check-generated-consistency.mjs": "a257acc38765c41356f61495640ab93b6fe61b7e33e1127ded03070af396ccac"
   }
 }

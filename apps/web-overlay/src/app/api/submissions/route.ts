@@ -103,7 +103,7 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
             submitterNote: data.submitterNote || null,
         }),
     })
-    const body = ((await readJsonLimited(res).catch(() => { /* 上游非 JSON 响应按空 body 处理，状态码仍决定分支 */ return null })) ?? {}) as { message?: string; siteId?: string }
+    const body = ((await readJsonLimited(res).catch(() => { /* 上游非 JSON 响应按空 body 处理，状态码仍决定分支 */ return null })) ?? {}) as { message?: string; siteId?: string; receipt?: unknown }
     // 退避/关联头透传：投稿限流 429 的 retry-after 此前被本层重组响应丢弃
     const resHeaders = { ...pickResponseHeaders(res.headers), 'cache-control': 'no-store' }
     if (res.status === 409) {
@@ -119,6 +119,8 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
         success: true,
         message: '投稿已提交，等待审核',
         siteId: body.siteId,
+        // 回执透传：表单展示编号，投稿人凭 siteId 查状态（中枢 receipt 端点）
+        receipt: body.receipt ?? null,
     }, { headers: resHeaders })
 }
 

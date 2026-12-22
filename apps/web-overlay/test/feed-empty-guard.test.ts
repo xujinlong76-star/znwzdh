@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/**
+ * feed / 视频 sitemap 空降级守卫（2026-12-18，#844 SEO sitemap 质量）。
+ *
+ * 背景：顶层 /feed.xml 取数失败时产出空 feed，且被 'use cache' + s-maxage
+ * 缓存一小时；视频 sitemap/feed 同样不查空，空目录也回 200 长缓存。
+ * 上游抖动时爬虫/聚合器会抓到「全站无内容」版。主 sitemap 已立防降级
+ * 纪律（四路全失败抛错保旧版），这三处与之对齐：空集回 503 可重试。
+ */
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+function overlayFile(rel: string): string {
+  const candidates = [resolve(HERE, "..", rel), resolve(HERE, "..", "..", "web-overlay", rel)];
+  const hit = candidates.find((p) => p.replace(/\\/g, "/").includes("/web-overlay/") && existsSync(p));
+  if (!hit) throw new Error("无法定位 overlay 文件 " + rel + "（候选：" + candidates.join(" | ") + "）");
+  return readFileSync(hit, "utf8");
+}
+
+describe("feed 空降级守卫", () => {
+  it("顶层 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
+    const src = overlayFile("src/app/feed.xml/route.ts");
+    expect(src).toContain("if (sites.length === 0) throw new Error(");
+    expect(src).toContain("feed temporarily unavailable");
+    // 抛错点必须在 buildFeedXml（'use cache'）内，空结果才不进缓存
+    expect(src.indexOf("sites.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
+    expect(src).toContain("'retry-after': '300'");
+  });
+
+  it("视频 sitemap：空目录回 503，不生成空 sitemap 长缓存", () => {
+    const src = overlayFile("src/app/videos/sitemap.xml/route.ts");
+    expect(src).toContain("if (items.length === 0)");
+    expect(src).toContain("video catalog temporarily unavailable");
+    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("const sitemap = generateVideoSitemapXml"));
+  });
+
+  it("视频 feed：空目录回 503，不生成空 feed 长缓存", () => {
+    const src = overlayFile("src/app/videos/feed.xml/route.ts");
+    expect(src).toContain("if (items.length === 0)");
+    expect(src).toContain("video catalog temporarily unavailable");
+    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("const feed = generateVideoRssFeed"));
+  });
+});

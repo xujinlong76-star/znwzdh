@@ -108,6 +108,52 @@ update_env_version() {
   mv -f "$tmp_env" "$PROD_ENV"
 }
 
+# 版本指纹快照/恢复（2026-12-24 CD 回滚 #1433 实测缺陷）：部署把
+# NAVHUB_BUILD_SHA/版本写进 prod.env，回滚若只恢复 .next 与 main.mjs，
+# /api/health 会继续报新版 SHA，误导部署验收与 SEO postdeploy 判定。
+# 部署开始先快照三指纹键，--rollback 时恢复（原本缺失的键删除）。
+ENV_VERSION_KEYS=(NAVHUB_BUILD_SHA NAVHUB_APP_VERSION NAVHUB_VERSION)
+ENV_VERSION_SNAPSHOT="$ROOT/rollback/env-version.prev"
+
+snapshot_env_version() {
+  [[ -f "$PROD_ENV" ]] || return 0
+  mkdir -p "$ROOT/rollback"
+  local tmp_snapshot key
+  tmp_snapshot=$(mktemp)
+  for key in "${ENV_VERSION_KEYS[@]}"; do
+    grep -E "^${key}=" "$PROD_ENV" | tail -n 1 >> "$tmp_snapshot" || true
+  done
+  chmod 600 "$tmp_snapshot"
+  mv -f "$tmp_snapshot" "$ENV_VERSION_SNAPSHOT"
+}
+
+restore_env_version() {
+  [[ -f "$PROD_ENV" && -f "$ENV_VERSION_SNAPSHOT" ]] || return 0
+  local tmp_env key value
+  tmp_env=$(mktemp)
+  cp "$PROD_ENV" "$tmp_env"
+  for key in "${ENV_VERSION_KEYS[@]}"; do
+    if grep -q "^${key}=" "$ENV_VERSION_SNAPSHOT"; then
+      value=$(grep -E "^${key}=" "$ENV_VERSION_SNAPSHOT" | tail -n 1 | cut -d= -f2-)
+      # 只恢复形态合法的指纹值（SHA/版本号字符集），防快照被污染时注入任意 env。
+      if [[ "$value" =~ ^[0-9A-Za-z.-]+$ ]]; then
+        if grep -q "^${key}=" "$tmp_env"; then
+          sed -i "s|^${key}=.*|${key}=${value}|" "$tmp_env"
+        else
+          printf '%s=%s\n' "$key" "$value" >> "$tmp_env"
+        fi
+      else
+        sed -i "/^${key}=/d" "$tmp_env"
+      fi
+    else
+      sed -i "/^${key}=/d" "$tmp_env"
+    fi
+  done
+  chmod 600 "$tmp_env"
+  mv -f "$tmp_env" "$PROD_ENV"
+  echo "[deploy-atomic] Restored env version fingerprint from $ENV_VERSION_SNAPSHOT"
+}
+
 if [[ "$MODE" == "logs" ]]; then
   echo "[deploy-atomic] === api container logs (tail 200, pre-rollback) ==="
   cd "$ROOT"
@@ -134,6 +180,7 @@ if [[ "$MODE" == "rollback" ]]; then
     mv -f "$API_ROOT/main.mjs.stage" "$API_ROOT/main.mjs"
     echo "[deploy-atomic] Restored api/main.mjs from main.mjs.bak-prev"
   fi
+  restore_env_version
   cd "$ROOT"
   docker compose up -d --force-recreate --no-deps api web
   purge_nginx_cache
@@ -147,6 +194,9 @@ check_baseline
 if [[ -x "$ROOT/ops/rollback-point.sh" ]]; then
   "$ROOT/ops/rollback-point.sh"
 fi
+
+# 快照部署前版本指纹，供 --rollback 恢复（见 snapshot_env_version 注释）
+snapshot_env_version
 
 SERVICES=()
 

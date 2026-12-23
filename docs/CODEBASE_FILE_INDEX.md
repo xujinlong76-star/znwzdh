@@ -3513,7 +3513,6 @@
 | `apps/web-overlay/test/link-pack.test.ts` | 415 |
 | `apps/web-overlay/test/list-degrade.test.ts` | 187 |
 | `apps/web-overlay/test/list-degraded-noindex.test.ts` | 49 |
-| `apps/web-overlay/test/listener-lifecycle-guard.test.ts` | 119 |
 | `apps/web-overlay/test/llm-daily-cost-chart.test.ts` | 121 |
 | `apps/web-overlay/test/local-search-record-bundle-guard.test.ts` | 96 |
 | `apps/web-overlay/test/local-search-record.test.ts` | 87 |

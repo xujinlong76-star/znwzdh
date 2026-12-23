@@ -272,7 +272,9 @@ describe('sitemap 分类条目必须走后代聚合（W289 回归钉子）', () 
     const source = overlayFile('src/app/sitemap.ts')
     expect(source).toContain('categoryEntries(')
     // 第三参必须是 descendantSiteCounts(categories, countCategorySites(...))
-    expect(source).toMatch(/descendantSiteCounts\(\s*categories\s*\?\?\s*\[\]\s*,\s*countCategorySites\(/)
+    // 2026-12-23 sitemap 500 修复后 categories 先经 Array.isArray 形状守卫
+    // 归一为数组（畸形上游按空族），调用处不再写 categories ?? []。
+    expect(source).toMatch(/descendantSiteCounts\(\s*categories\s*,\s*countCategorySites\(/)
   })
 })
 

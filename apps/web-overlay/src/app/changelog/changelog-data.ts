@@ -30,6 +30,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-23',
     entries: [
+      { title: '修复文档自动重生成每推必红：审阅后同步迁移源码闭包 manifest（dialect.ts 哈希）', status: '进行中', evidence: '分支 fix/regen-manifest-1223' },
       { title: '主 sitemap 冷生成间歇 500 修复：取数长超时+站点页重试+附属族形状守卫', status: '进行中', evidence: '分支 fix/sitemap-500-timeout-1223' },
       { title: '英文入口 /en 上线准备：英文介绍页、双向 hreflang、sitemap/页脚登记（INT 波次）', status: '进行中', evidence: '分支 feat/i18n-en-entry-1223' },
       { title: 'v1.6.0 正式部署上线：生产切换新版并公网回读通过', status: '已上线', evidence: 'Deploy #287 · a010d5bf' },

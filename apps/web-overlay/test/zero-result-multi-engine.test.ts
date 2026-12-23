@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { normalizeSearchQuery } from '../src/lib/search-page'
+import { normalizeSearchQuery, sitesQueryRedirectTarget } from '../src/lib/search-page'
 import { buildZeroResultEngines, classifyTaskIntent } from '../src/lib/zero-result-engines'
 
 const root = join(__dirname, '..')
@@ -83,11 +83,14 @@ describe('零结果多引擎表', () => {
 })
 
 describe('/sites?q= 不再忽略搜索词', () => {
-  it('sites 页读 searchParams.q 并跳 /search 带词', () => {
-    const src = read('src/app/sites/page.tsx')
-    expect(src).toContain('searchParams')
-    expect(src).toContain('normalizeSearchQuery')
-    expect(src).toContain("redirect(`/search?q=${encodeURIComponent(q)}`)")
+  it('proxy 层读 q 并跳 /search 带词（页面签名读 searchParams 会破 ISR 门禁）', () => {
+    expect(sitesQueryRedirectTarget('/sites', '免费 绘图')).toBe(
+      `/search?q=${encodeURIComponent('免费 绘图')}`,
+    )
+    expect(sitesQueryRedirectTarget('/other', '免费 绘图')).toBeNull()
+    const proxy = read('src/proxy.ts')
+    expect(proxy).toContain('sitesQueryRedirectTarget(')
+    expect(proxy).toContain("req.nextUrl.searchParams.get('q')")
   })
 
   it('空白 q 归一为空串且跳转有守卫（不跳转）', () => {
@@ -96,8 +99,8 @@ describe('/sites?q= 不再忽略搜索词', () => {
     expect(normalizeSearchQuery('   ')).toBe('')
     expect(normalizeSearchQuery('')).toBe('')
     expect(normalizeSearchQuery(undefined)).toBe('')
-    const src = read('src/app/sites/page.tsx')
-    expect(src).toContain('if (q) redirect(')
+    expect(sitesQueryRedirectTarget('/sites', '   ')).toBeNull()
+    expect(sitesQueryRedirectTarget('/sites', undefined)).toBeNull()
   })
 })
 

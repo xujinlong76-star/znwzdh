@@ -47,7 +47,7 @@ describe('简报页源码守卫', () => {
 
   it('所有外链都过 safeHref，且带 noopener', () => {
     expect(page).toContain("import { safeHref } from '@/lib/safe-url'")
-    expect(page).toContain('rel="noopener noreferrer"')
+    expect(page).toMatch(/rel="(nofollow )?noopener noreferrer"/)
     // 不许出现未经 safeHref 的裸 href={...} 直绑外部地址变量
     expect(page).not.toMatch(/href=\{item\.url\}/)
     expect(page).not.toMatch(/href=\{pick\.url\}/)

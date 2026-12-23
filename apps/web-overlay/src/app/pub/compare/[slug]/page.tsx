@@ -116,7 +116,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       robots: { index: false, follow: true },
       // 降级分支同样补分享卡：分享页恰恰最需要 og:url/标题，
       // 根布局 openGraph 无 url，漏了工厂卡片退回站点级。
-      ...(await pageShareMetadata({ url: canonical, ...fallback })),
+      ...(await pageShareMetadata({ url: canonical, title: fallback.title, description: fallback.description })),
     }
   }
   // 站点数以归一后条目为准（与正文 items 同口径）：快照条目全部

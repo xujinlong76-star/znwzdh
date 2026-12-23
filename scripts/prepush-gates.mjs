@@ -426,7 +426,7 @@ export function runFrontendTypecheckInTree(root, run = execFileSync) {
  */
 function runFrontendTypecheckGate() {
   const root = resolve(".");
-  const tscBin = join(root, "node_modules", "typescript", "bin", "tsc");
+  const tscBin = join(root, "node_modules", "typescript7", "bin", "tsc");
   if (!existsSync(tscBin)) {
     throw new Error("找不到 typescript（" + tscBin + "）：请先 pnpm install；前端 tsc 闸门不做静默跳过");
   }

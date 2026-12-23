@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T10:34:10.510Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T10:48:37.600Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 664 | 661 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9800 | 3238 | 6562 |
+| `apps/web-overlay` | 9803 | 3241 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 416 | 416 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12559** | **5891** | **6667** |
+| **合计** | **12562** | **5894** | **6667** |
 
 ## `根级文件`
 
@@ -2168,7 +2168,8 @@
 | `apps/web-overlay/src/app/videos/page.tsx` | 145 |
 | `apps/web-overlay/src/app/videos/player/page.tsx` | 170 |
 | `apps/web-overlay/src/app/videos/player/video-player-lazy.tsx` | 48 |
-| `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 89 |
+| `apps/web-overlay/src/app/videos/sitemap.xml/route.ts` | 44 |
+| `apps/web-overlay/src/app/videos/sitemap/[shard]/route.ts` | 56 |
 | `apps/web-overlay/src/app/videos/v/[id]/page.tsx` | 554 |
 | `apps/web-overlay/src/app/videos/video-content-lazy.tsx` | 43 |
 | `apps/web-overlay/src/app/vm/[mode]/page.tsx` | 72 |
@@ -3071,7 +3072,8 @@
 | `apps/web-overlay/src/lib/video-recommendation.ts` | 255 |
 | `apps/web-overlay/src/lib/video-scoring.ts` | 140 |
 | `apps/web-overlay/src/lib/video-search-index.ts` | 337 |
-| `apps/web-overlay/src/lib/video-seo.ts` | 782 |
+| `apps/web-overlay/src/lib/video-seo.ts` | 854 |
+| `apps/web-overlay/src/lib/video-sitemap-server.ts` | 72 |
 | `apps/web-overlay/src/lib/video-slide-detector.ts` | 178 |
 | `apps/web-overlay/src/lib/video-spaced-repetition.ts` | 125 |
 | `apps/web-overlay/src/lib/video-subcategory-router.ts` | 439 |
@@ -3389,7 +3391,7 @@
 | `apps/web-overlay/test/favorites-vault.test.ts` | 316 |
 | `apps/web-overlay/test/feature-mask-store.test.ts` | 222 |
 | `apps/web-overlay/test/featured-collections.test.ts` | 406 |
-| `apps/web-overlay/test/feed-empty-guard.test.ts` | 65 |
+| `apps/web-overlay/test/feed-empty-guard.test.ts` | 74 |
 | `apps/web-overlay/test/feed-parse.test.ts` | 215 |
 | `apps/web-overlay/test/feed.test.ts` | 121 |
 | `apps/web-overlay/test/field-names.test.ts` | 251 |
@@ -4015,15 +4017,16 @@
 | `apps/web-overlay/test/video-search-fullcatalog.test.ts` | 56 |
 | `apps/web-overlay/test/video-shrink-confirm.test.ts` | 232 |
 | `apps/web-overlay/test/video-shrink-parity.test.ts` | 160 |
-| `apps/web-overlay/test/video-sitemap-honesty.test.ts` | 111 |
-| `apps/web-overlay/test/video-sitemap-origin-guard.test.ts` | 22 |
+| `apps/web-overlay/test/video-sitemap-honesty.test.ts` | 122 |
+| `apps/web-overlay/test/video-sitemap-origin-guard.test.ts` | 24 |
 | `apps/web-overlay/test/video-subcategory-router.test.ts` | 163 |
 | `apps/web-overlay/test/video-super-evolution.test.ts` | 342 |
 | `apps/web-overlay/test/video-topics-consistency.test.ts` | 68 |
 | `apps/web-overlay/test/video-transcript-sync.test.ts` | 63 |
 | `apps/web-overlay/test/video-type-contract.test.ts` | 108 |
 | `apps/web-overlay/test/video-voice-dispatch.test.ts` | 337 |
-| `apps/web-overlay/test/videos-sitemap-cache.test.ts` | 58 |
+| `apps/web-overlay/test/videos-sitemap-cache.test.ts` | 93 |
+| `apps/web-overlay/test/videos-sitemap-sharding.test.ts` | 121 |
 | `apps/web-overlay/test/visual-image-radius-1216.test.ts` | 29 |
 | `apps/web-overlay/test/vm-error-boundary.test.ts` | 71 |
 | `apps/web-overlay/test/wallpaper-contrast-guard.test.ts` | 160 |

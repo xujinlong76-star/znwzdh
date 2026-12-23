@@ -42,16 +42,23 @@ describe('/similar/[domain] 软404：proxy 存在性闸分诊', () => {
 
 describe('/similar/[domain] 软404：lookup 判定', () => {
   it('lookup 成功且零命中 → 真 404', () => {
-    expect(decideSimilarGate({ lookupOk: true, itemCount: 0 })).toBe('notfound')
+    expect(decideSimilarGate({ lookupOk: true, itemCount: 0, hasTarget: true })).toBe('notfound')
   })
 
-  it('有命中 → 放行 200 可索引', () => {
-    expect(decideSimilarGate({ lookupOk: true, itemCount: 1 })).toBe('pass')
-    expect(decideSimilarGate({ lookupOk: true, itemCount: 24 })).toBe('pass')
+  it('有命中且目标站在库 → 放行 200 可索引（平替页）', () => {
+    expect(decideSimilarGate({ lookupOk: true, itemCount: 1, hasTarget: true })).toBe('pass')
+    expect(decideSimilarGate({ lookupOk: true, itemCount: 24, hasTarget: true })).toBe('pass')
+  })
+
+  it('不存在域名：topic-discovery 泛化命中 target=null → 真 404（2026-12-23 深测 N2）', () => {
+    // /similar/nonexistent-domain-xyz.example 曾回 200 并拼「13 款替代」标题：
+    // lookup 对未收录域名走主题发现，items>0 但 target=null，不是真实体。
+    expect(decideSimilarGate({ lookupOk: true, itemCount: 13, hasTarget: false })).toBe('notfound')
+    expect(decideSimilarGate({ lookupOk: true, itemCount: 0, hasTarget: false })).toBe('notfound')
   })
 
   it('lookup 失败/形状异常 → fail-open 放行给页面降级', () => {
-    expect(decideSimilarGate({ lookupOk: false, itemCount: 0 })).toBe('pass')
+    expect(decideSimilarGate({ lookupOk: false, itemCount: 0, hasTarget: false })).toBe('pass')
   })
 })
 
@@ -65,6 +72,8 @@ describe('/similar/[domain] 软404：页面与 metadata 兜底', () => {
     // generateMetadata 与页面体两处同口径（与 category/collections 一致）
     expect(page.match(/notFound\(\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
     expect(page).toMatch(/items\.length === 0/)
+    // 不存在域名 target=null（topic-discovery）同口径真 404，不拼平替标题
+    expect(page).toMatch(/!report\.target/)
   })
 
   it('哨兵仍由 generateStaticParams 预渲染（构建不 500）', () => {
@@ -105,7 +114,7 @@ describe('/similar/[domain] 软404：gateSimilar IO 与缓存', () => {
   })
 
   it('有命中 → pass；60s 内同域名走缓存，不重复打 hub', async () => {
-    handler = async () => jsonRes(200, { items: [{ site: { title: 'x' } }] })
+    handler = async () => jsonRes(200, { items: [{ site: { title: 'x' } }], target: { site: { title: 't' } } })
     await expect(gateDetailRequest('/similar/has-hit-1222.example')).resolves.toBe('pass')
     // 上游随后变零命中，缓存期内仍回确认过的 pass 且不再发请求
     handler = async () => jsonRes(200, { items: [] })
@@ -116,9 +125,17 @@ describe('/similar/[domain] 软404：gateSimilar IO 与缓存', () => {
   it('确认零命中同样缓存（爬虫重复探测不重复付实抓成本）', async () => {
     handler = async () => jsonRes(200, { items: [] })
     await expect(gateDetailRequest('/similar/zero-cached-1222.example')).resolves.toBe('notfound')
-    handler = async () => jsonRes(200, { items: [{}] })
+    handler = async () => jsonRes(200, { items: [{}], target: { site: {} } })
     await expect(gateDetailRequest('/similar/zero-cached-1222.example')).resolves.toBe('notfound')
     expect(callsFor('zero-cached-1222.example')).toBe(1)
+  })
+
+  it('不存在域名 items>0 但 target=null → notfound（不生成可索引平替页）', async () => {
+    handler = async () =>
+      jsonRes(200, { items: Array.from({ length: 13 }, () => ({})), target: null, matchType: 'topic-discovery' })
+    await expect(
+      gateDetailRequest('/similar/nonexistent-domain-xyz.example'),
+    ).resolves.toBe('notfound')
   })
 
   it('TTL 过期后重新判定（60s 边界内缓存、过期重打 hub）', async () => {
@@ -126,7 +143,7 @@ describe('/similar/[domain] 软404：gateSimilar IO 与缓存', () => {
     try {
       const t0 = 1_800_000_000_000
       nowSpy.mockReturnValue(t0)
-      handler = async () => jsonRes(200, { items: [{}] })
+      handler = async () => jsonRes(200, { items: [{}], target: { site: {} } })
       await expect(gateDetailRequest('/similar/ttl-1222.example')).resolves.toBe('pass')
       handler = async () => jsonRes(200, { items: [] })
       nowSpy.mockReturnValue(t0 + 59_999)
@@ -175,7 +192,7 @@ describe('/similar/[domain] 软404：gateSimilar IO 与缓存', () => {
   })
 
   it('缓存上限 512：超限淘汰最旧，最新判定仍命中缓存', async () => {
-    handler = async () => jsonRes(200, { items: [{}] })
+    handler = async () => jsonRes(200, { items: [{}], target: { site: {} } })
     // 填 520 个唯一域名必然越过 512 上限（此前用例至多占个位数），
     // 最早填入者必被淘汰、最后填入者必仍在缓存。
     for (let i = 0; i < 520; i++) {

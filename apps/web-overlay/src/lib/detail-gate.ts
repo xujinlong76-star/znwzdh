@@ -282,12 +282,16 @@ export interface SimilarGateInput {
   lookupOk: boolean
   /** 报告命中条数（与页面 items.length 同口径） */
   itemCount: number
+  /** 目标站是否在库（report.target 非空）；未收录域名走 topic-discovery
+   *  泛化命中时 target=null，items>0 也不是真实体（2026-12-23 深测 N2） */
+  hasTarget: boolean
 }
 
-/** 相似站判定：lookup 成功且零命中才拦；有命中或取数失败一律放行 */
+/** 相似站判定：lookup 成功且（零命中或目标站不在库）→ 真 404；
+ *  在库目标站有平替命中放行 200；取数失败 fail-open 放行 */
 export function decideSimilarGate(input: SimilarGateInput): GateVerdict {
   if (!input.lookupOk) return 'pass'
-  return input.itemCount > 0 ? 'pass' : 'notfound'
+  return input.hasTarget && input.itemCount > 0 ? 'pass' : 'notfound'
 }
 
 // ---------------------------------------------------------------------------
@@ -517,6 +521,7 @@ async function gateSimilar(domain: string): Promise<GateVerdict> {
   const verdict = decideSimilarGate({
     lookupOk,
     itemCount: lookupOk ? (body!.items as unknown[]).length : 0,
+    hasTarget: lookupOk ? body!.target != null : false,
   })
   if (lookupOk) {
     if (similarGateCache.size >= SIMILAR_GATE_CACHE_MAX) {

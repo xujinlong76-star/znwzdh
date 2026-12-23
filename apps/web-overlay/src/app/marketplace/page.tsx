@@ -265,7 +265,7 @@ async function MarketplaceBody({
           <div
             data-testid="shortlink-invalid-notice"
             role="alert"
-            className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3"
+            className="flex items-start gap-3 rounded-lg border border-pinned/40 bg-pinned/5 p-3"
           >
             <div>
               <p className="text-sm font-medium">{SHORTLINK_INVALID_NOTICE.title}</p>
@@ -279,7 +279,7 @@ async function MarketplaceBody({
           <div
             data-testid="invalid-kind-notice"
             role="alert"
-            className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3"
+            className="flex items-start gap-3 rounded-lg border border-pinned/40 bg-pinned/5 p-3"
           >
             <div>
               <p className="text-sm font-medium">没有这个插件类型</p>

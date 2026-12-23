@@ -116,7 +116,9 @@ interface SimilarHubClientProps {
   initialReport?: HubSimilarSitesReport | null
   /** SSR 预拉取的精选种子列表 */
   initialSuggestions?: { totalActiveSites: number; items: HubSimilarSuggestion[] } | null
-  heading?: string // 页面 H1：/similar/[domain] 传入与 title 一致的专属标题（TDK/H1 语义一致）
+  heading?: string // 页面标题：/similar/[domain] 传入与 title 一致的专属标题（TDK/H1 语义一致）
+  /** 标题层级：默认 h1（/similar/[domain] 唯一 H1）；/similar 枢纽页已有 SSR H1，传 h2 防双 H1 */
+  headingLevel?: 'h1' | 'h2'
 }
 
 /**
@@ -127,8 +129,9 @@ interface SimilarHubClientProps {
 export function SimilarHubClient({
   initialQuery,
   initialReport = null,
-  initialSuggestions = null, heading,
+  initialSuggestions = null, heading, headingLevel = 'h1',
 }: SimilarHubClientProps = {}) {
+  const HeadingTag = headingLevel
   const router = useRouter()
   const searchParams = useSearchParams()
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
@@ -425,9 +428,9 @@ export function SimilarHubClient({
             </span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+          <HeadingTag className="text-2xl sm:text-4xl font-extrabold tracking-tight text-foreground">
             {heading ?? '一键发现任意网站的相似站点与平替'}
-          </h1>
+          </HeadingTag>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             支持域名、网站名、自然语言约束（如「类似 Cursor 的免费国产平替」）甚至未收录冷门网址，5 大透明维度可实时调参并一键横评对比。
           </p>

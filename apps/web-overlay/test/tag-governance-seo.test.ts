@@ -144,9 +144,11 @@ describe("标签页 SEO 防薄页与规范 URL", () => {
   it("索引门槛为 3，页面与 sitemap 共用同一个常量", () => {
     const thresholds = overlayFile("src/lib/seo/thresholds.ts");
     expect(thresholds).toMatch(/export const MIN_SITES_FOR_TAG_INDEX = 3\b/);
-    expect(overlayFile("src/app/sitemap.ts")).toContain(
-      "tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX)",
-    );
+    const sitemap = overlayFile("src/app/sitemap.ts");
+    // tags 先经形状守卫归一（非数组按空族容错，比 `tags ?? []` 更强：
+    // 上游回错误对象时也不会把整份 sitemap 抛成 500），再喂同一门槛常量。
+    expect(sitemap).toContain("const tags = Array.isArray(tagsRaw) ? tagsRaw : []");
+    expect(sitemap).toContain("tagEntries(origin, tags, MIN_SITES_FOR_TAG_INDEX)");
     expect(overlayFile("src/lib/seo/sitemap-entries.ts")).toContain("count < minSites");
   });
 

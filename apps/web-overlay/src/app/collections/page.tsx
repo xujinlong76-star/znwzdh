@@ -4,6 +4,7 @@ import { Footer } from '@/components/footer'
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { JsonLd } from '@/components/json-ld'
 import { collectionItemListLd } from '@/lib/seo/json-ld'
@@ -51,9 +52,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function loadCollections(): Promise<HubCollection[] | null> {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  return hubGet<HubCollection[]>('/api/collections', 0)
+  const cols = await hubGet<HubCollection[]>('/api/collections', 0)
+  // 失败结果短命（与首页 homeCacheLife 同口径），不把 noindex 降级壳长缓存。
+  cacheLife(homeCacheLife(cols === null))
+  return cols
 }
 
 export default async function CollectionsPage() {

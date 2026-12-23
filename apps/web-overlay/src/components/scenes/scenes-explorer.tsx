@@ -74,6 +74,8 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
     return map
   }, [queryMatched, favoriteIds])
 
+  // favoriteIds 必须进依赖：收藏页取消收藏（或跨标签页同步）时列表要即时收起，
+  // 否则计数已归零、卡片还挂在「我的收藏」里（#844 每小时维护 2026-12-23）。
   const visible = useMemo(() => {
     const filtered = queryMatched.filter((s) =>
       group === 'all' ? true : group === 'fav' ? favoriteIds.includes(s.id) : groupOfScene(s) === group,
@@ -92,7 +94,7 @@ export function ScenesExplorer({ scenes }: { scenes: HubSceneSummary[] }) {
       return a.i - b.i
     })
     return indexed.map((x) => x.s)
-  }, [queryMatched, group, sort])
+  }, [queryMatched, group, sort, favoriteIds])
 
   return (
     <div className="space-y-4">

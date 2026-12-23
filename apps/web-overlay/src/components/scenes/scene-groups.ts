@@ -116,3 +116,40 @@ export function matchesSceneQuery(scene: Pick<HubSceneSummary, 'id' | 'group' | 
 function normalizeQuery(input: string): string {
   return input.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 }
+
+/**
+ * 详情页「其他场景」同级内链挑选（#844 SEO 内链，2026-12-24）。
+ *
+ * 旧口径恒取清单前 8 个：24 个场景里只有前 9 个能从详情页拿到同级
+ * 内链，其余 15 个只剩 /scenes 索引一条入口，且推荐与当前场景分组
+ * 无关（做 PPT 的页推追剧、学英语）。新口径：同组优先（相关性），
+ * 不足 limit 时其余场景按当前场景在清单中的位置轮转补位——确定性
+ * 排序（SSR/ISR 快照稳定），且每个场景都能被多张详情页链到。
+ * 当前场景不在清单（生成场景/清单降级）时只做轮转，不编造分组。
+ */
+export function pickSceneSiblings<T extends Pick<HubSceneSummary, 'id' | 'group'>>(
+  summaries: readonly T[],
+  currentId: string,
+  limit = 8,
+): T[] {
+  if (limit <= 0) return []
+  const currentIndex = summaries.findIndex((s) => s.id === currentId)
+  const current = currentIndex >= 0 ? summaries[currentIndex] : undefined
+  const currentGroup = current ? groupOfScene(current) : null
+  const seen = new Set<string>([currentId])
+  const picked: T[] = []
+  const take = (s: T) => {
+    if (picked.length >= limit || seen.has(s.id)) return
+    seen.add(s.id)
+    picked.push(s)
+  }
+  if (currentGroup) {
+    for (const s of summaries) if (groupOfScene(s) === currentGroup) take(s)
+  }
+  // 轮转补位：从当前场景的下一位起环绕清单，尾部场景不再永远陪跑
+  const start = currentIndex >= 0 ? currentIndex + 1 : 0
+  for (let i = 0; i < summaries.length; i++) {
+    take(summaries[(start + i) % summaries.length]!)
+  }
+  return picked
+}

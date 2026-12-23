@@ -16,7 +16,7 @@ import { SceneFavoriteButton } from '@/components/scenes/scene-actions'
 import { SceneProgressBar, SceneStartBeacon, SceneStepToggle } from '@/components/scenes/scene-progress'
 import { SceneFunnelTracker, SceneOutboundTracker } from '@/components/scenes/scene-outbound-tracker'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
-import { costLabel, groupOfScene, groupTitle, levelLabel } from '@/components/scenes/scene-groups'
+import { costLabel, groupOfScene, groupTitle, levelLabel, pickSceneSiblings } from '@/components/scenes/scene-groups'
 import { sceneGroupStyle } from '@/components/scenes/scene-visual'
 import { loadSceneDetail, loadScenes, type HubSceneDetail } from '@/lib/server/scenes'
 import { sceneFactBadges } from '@/lib/site-decision'
@@ -128,7 +128,9 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
   const scene: HubSceneDetail | null = ok ? probe.data.scene : null
   const degraded = ok ? probe.data.degraded : null
   const summaries = ok ? await loadScenes(300) : null
-  const siblings = (summaries ?? []).filter((s) => s.id !== safeId).slice(0, 8)
+  // 同组优先 + 轮转补位（pickSceneSiblings）：恒取前 8 会让尾部 15 个
+  // 场景从详情页拿不到同级内链，推荐也与当前分组无关（#844）。
+  const siblings = pickSceneSiblings(summaries ?? [], safeId, 8)
   const allSites = scene ? scene.steps.flatMap((s) => s.sites) : []
 
   return (

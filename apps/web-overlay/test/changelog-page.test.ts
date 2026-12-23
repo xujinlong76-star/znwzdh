@@ -177,9 +177,9 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
   describe('STATIC_PATHS 与收录闭环（AC-C19）', () => {
     const paths = parseStaticPaths(read(SITEMAP))
 
-    it("STATIC_PATHS 含 '/changelog'（现 18 条）", () => {
+    it("STATIC_PATHS 含 '/changelog'（现 19 条）", () => {
       expect(paths).toContain('/changelog')
-      expect(paths).toHaveLength(18) // 2026-12-23 sitemap 基线已增至 18
+      expect(paths).toHaveLength(19) // 2026-12-23 #1383 英文入口 /en 登记后增至 19
     })
 
     it('每条 STATIC_PATH 都有对应 page.tsx', () => {

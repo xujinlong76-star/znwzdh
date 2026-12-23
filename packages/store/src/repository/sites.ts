@@ -12,6 +12,8 @@ import {
   FACET_MISSING_VALUE,
   FACET_UNKNOWN_VALUE,
   isFacetMissingBucketValue,
+  isLegacySceneFallback,
+  normalizeSceneValues,
   type FacetGroupSummary,
   type FacetOptionCount,
   type SiteOfflineArchive,
@@ -746,8 +748,8 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
     await repo.setSiteTags(id, input.tags ?? []);
     if (input.facets !== undefined) {
       await repo.setSiteFacets(id, input.facets);
-    } else if (input.workspaces?.length) {
-      await repo.setSiteFacets(id, { scene: input.workspaces });
+    } else if (input.workspaces?.length && !isLegacySceneFallback(input.workspaces)) {
+      await repo.setSiteFacets(id, { scene: normalizeSceneValues(input.workspaces) });
     } else {
       await repo.setSiteFacets(id, {});
     }
@@ -772,8 +774,8 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
   if (input.tags?.length) await repo.setSiteTags(id, input.tags);
   if (input.facets !== undefined) {
     await repo.setSiteFacets(id, input.facets);
-  } else if (input.workspaces?.length) {
-    await repo.setSiteFacets(id, { scene: input.workspaces });
+  } else if (input.workspaces?.length && !isLegacySceneFallback(input.workspaces)) {
+    await repo.setSiteFacets(id, { scene: normalizeSceneValues(input.workspaces) });
   }
   if (input.relations !== undefined) {
     await repo.setSiteRelations(id, input.relations);
@@ -1395,7 +1397,7 @@ export async function reorderSites(repo: Repository, order: Array<{ id: string; 
 }
 
 // 标签与分面维护实现已抽到 site-tags-facets.ts（ARCH-07 冻结止血），此处转出保持 sitesRepo 命名空间不变。
-export { fillSiteFacetIfAbsent, fillSiteFacetsIfAbsent, getSiteFacets, setSiteFacets, setSiteTags, upsertTag } from "./site-tags-facets.ts";
+export { fillSiteFacetIfAbsent, fillSiteFacetsIfAbsent, getSiteFacets, replaceSiteFacetValues, setSiteFacets, setSiteTags, upsertTag } from "./site-tags-facets.ts";
 
 /**
  * 站点在本分类公开列表中的名次（详情页决策数据 U-4/U-8）。

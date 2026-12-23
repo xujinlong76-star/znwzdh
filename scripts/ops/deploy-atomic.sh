@@ -30,6 +30,7 @@ BUILD_SHA=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --rollback) MODE="rollback"; shift ;;
+    --logs) MODE="logs"; shift ;;
     --target=*) TARGET="${1#*=}"; shift ;;
     --web-tar=*) WEB_TAR="${1#*=}"; shift ;;
     --api-file=*) API_FILE="${1#*=}"; shift ;;
@@ -106,6 +107,13 @@ update_env_version() {
   chmod 600 "$tmp_env"
   mv -f "$tmp_env" "$PROD_ENV"
 }
+
+if [[ "$MODE" == "logs" ]]; then
+  echo "[deploy-atomic] === api container logs (tail 200, pre-rollback) ==="
+  cd "$ROOT"
+  docker compose logs --tail=200 api 2>&1 || true
+  exit 0
+fi
 
 if [[ "$MODE" == "rollback" ]]; then
   echo "[deploy-atomic] === Rolling back to latest rollback snapshot ==="

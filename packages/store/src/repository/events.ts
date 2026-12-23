@@ -198,14 +198,18 @@ export function redactAuditDiff(value: unknown): unknown {
     if (seen.has(node)) return "[circular]";
     seen.add(node);
     if (Array.isArray(node)) return node.map((item) => walk(item, depth + 1));
-    // 无原型对象：diff 里出现 __proto__ 键时普通赋值会改掉 out 的原型且键消失
-    // （CodeQL remote-property-injection）；create(null) 让它成为普通自有键，
-    // JSON.stringify 照常输出，审计记录不丢字段、也不污染原型。
-    const out: Record<string, unknown> = Object.create(null);
-    for (const [key, item] of Object.entries(node as Record<string, unknown>)) {
-      out[key] = isSensitiveAuditKey(key) && item != null && item !== "" ? "***" : walk(item, depth + 1);
-    }
-    return out;
+    // 经 Map + Object.fromEntries 建对象，不做 out[key]= 动态属性赋值：
+    // diff 里出现 __proto__ 键时 fromEntries 按 CreateDataProperty 落为普通
+    // 自有键（不改原型、不丢字段，JSON.stringify 照常输出），同时避开
+    // CodeQL js/remote-property-injection 对动态键赋值的 sink（#294；
+    // 此前 Object.create(null) 写法代码面安全但扫描仍报，2026-12-23 实测）。
+    const entries = Object.entries(node as Record<string, unknown>).map(
+      ([key, item]): [string, unknown] => [
+        key,
+        isSensitiveAuditKey(key) && item != null && item !== "" ? "***" : walk(item, depth + 1),
+      ],
+    );
+    return Object.fromEntries(entries);
   };
   return walk(value, 0);
 }

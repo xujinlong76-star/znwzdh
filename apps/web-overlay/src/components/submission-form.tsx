@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { safeHref } from '@/lib/safe-url'
+import { copyText } from '@/lib/clipboard'
 import { getAnonId, getIdentity } from '@/lib/identity'
 import { anonHeaders } from '@/lib/navhub-api/core';
 import { Button } from "@/registry/new-york/ui/button"
@@ -202,6 +203,8 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
         e.preventDefault()
         setIsSubmitting(true)
         setResult(null)
+        // 新一轮投稿的回执凭据还没复制过：不重置会继承上一条的「已复制」假成功
+        setCopyState('idle')
 
         try {
             const response = await fetch('/api/submissions', {
@@ -291,10 +294,12 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                                         <button
                                             type="button"
                                             className="underline font-semibold shrink-0"
-                                            onClick={() => {
-                                                navigator.clipboard.writeText(result.receipt!.siteId)
-                                                    .then(() => setCopyState('done'))
-                                                    .catch(() => setCopyState('failed'))
+                                            onClick={async () => {
+                                                // 走统一 copyText：非安全上下文下 Clipboard API 不存在，
+                                                // 直调会同步抛 TypeError、catch 接不住且按钮无反馈；
+                                                // copyText 永不抛、带超时与 execCommand 兜底，如实回报。
+                                                const copied = await copyText(result.receipt!.siteId)
+                                                setCopyState(copied.ok ? 'done' : 'failed')
                                             }}
                                         >
                                             {copyState === 'done' ? '已复制' : copyState === 'failed' ? '复制失败，请手动选中复制' : '复制'}

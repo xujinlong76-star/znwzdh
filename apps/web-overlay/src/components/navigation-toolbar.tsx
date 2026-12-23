@@ -8,6 +8,7 @@
  *   4. 外观与阅读聚合浮层（🎨 深浅主题 / 字号 / 高对比 / 长辈模式 / 密度），移动端保留一键 AA 字号与 DIY 排版。
  */
 import { memo, useEffect, useRef, useState } from 'react'
+import { sanitizeBrandText } from '@/lib/brand'
 import Link from 'next/link'
 import { Button } from '@/registry/new-york/ui/button'
 import {
@@ -362,9 +363,9 @@ export const NavigationToolbar = memo(function NavigationToolbar({
           {!mobileSearchOpen ? (
             <span
               className="max-w-[96px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
-              title={siteConfig.basic.title || '58q8'}
+              title={sanitizeBrandText(siteConfig.basic.title || '58q8')}
             >
-              {(siteConfig.basic.title || '58q8').replace(/网址|大全/g, '').slice(0, 6) || '58q8'}
+              {sanitizeBrandText(siteConfig.basic.title || '58q8').replace(/网址|大全/g, '').slice(0, 6) || '58q8'}
             </span>
           ) : null}
           {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}

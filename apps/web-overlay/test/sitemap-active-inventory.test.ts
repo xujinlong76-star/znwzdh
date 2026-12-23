@@ -62,6 +62,37 @@ describe('sitemap：活跃站点库存必须完整，不能把上游错误当作
     expect((await sitemap()).map(row => row.url)).toContain('https://example.test/marketplace')
   })
 
+  // 2026-12-23 生产回归：部署后冷缓存生成 sitemap，站点页（limit=1000）
+  // 在慢中枢（单页公网实测 5–11s）+ 六路并行下超过 hubGet 默认 10s 超时，
+  // loadActiveSites 判 null 抛错，/sitemap.xml 间歇 500/0B（约 15s）。
+  it('站点页首次超时（null）重试一次成功，不整份 500', async () => {
+    let firstPageCalls = 0
+    mockSites(offset => {
+      if (offset === 0 && ++firstPageCalls === 1) return null
+      return siteRows(offset, 7)
+    })
+    expect((await sitemap()).filter(row => row.url.includes('/site/'))).toHaveLength(7)
+    expect(firstPageCalls).toBe(2)
+  })
+
+  it('sitemap 取数显式给长超时，不用页面默认 10s', async () => {
+    mockSites(offset => siteRows(offset, 7))
+    await sitemap()
+    const siteCalls = hubGet.mock.calls.filter(([path]) => String(path).startsWith('/api/sites?'))
+    expect(siteCalls.length).toBeGreaterThan(0)
+    for (const [, , timeoutMs] of siteCalls) expect(timeoutMs).toBeGreaterThanOrEqual(30_000)
+  })
+
+  it('附属族返回畸形对象（非数组）时不抛错，站点清单照常生成', async () => {
+    hubGet.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/sites?')) return siteRows(0, 7)
+      if (path.startsWith('/api/plugins?')) return { items: [], total: 0 }
+      if (path === '/api/scenes') return { scenes: { ok: false } }
+      return { ok: false, error: 'NOT_FOUND' }
+    })
+    expect((await sitemap()).filter(row => row.url.includes('/site/'))).toHaveLength(7)
+  })
+
   it('站点数量超过上限时严格限制分页，最后一批不请求 20000 之后的页', async () => {
     const offsets: number[] = []
     mockSites(offset => { offsets.push(offset); return siteRows(offset, 1000) })

@@ -46,7 +46,6 @@ export function VideoClipMakerDialog({
   const [endSec, setEndSec] = useState<number>(() => Math.min(sliderMax, currentSec + 20))
   const [includeSubs, setIncludeSubs] = useState<boolean>(true)
   const [isExporting, setIsExporting] = useState<boolean>(false)
-  const [, setDownloadUrl] = useState<string | null>(null)
 
   const validation = validateClipInterval(startSec, endSec)
 
@@ -62,13 +61,13 @@ export function VideoClipMakerDialog({
         includeWatermark: true,
         quality: '720p',
       })
-      setDownloadUrl(pkg.blobUrl)
-
-      // Auto trigger download
+      // Auto trigger download；click 后立即 revoke（仓内既有模式），
+      // 否则每次导出都泄漏一个 blob URL 直到页面关闭。
       const a = document.createElement('a')
       a.href = pkg.blobUrl
       a.download = pkg.filename
       a.click()
+      URL.revokeObjectURL(pkg.blobUrl)
     } finally {
       setIsExporting(false)
     }

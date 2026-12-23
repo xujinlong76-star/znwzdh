@@ -13,7 +13,7 @@
  */
 import { describe, expect, it, vi, beforeEach, afterAll, beforeAll } from "vitest";
 import { createServer, type Server } from "node:http";
-import { proxyHubRead } from "@/lib/hub-read-proxy";
+import { proxyHubRead, __resetHubReadCacheForTests } from "@/lib/hub-read-proxy";
 
 /* ---------------- 假中枢 ---------------- */
 
@@ -94,6 +94,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  __resetHubReadCacheForTests();
   lastRequest = null;
   delete process.env.NAVHUB_HUB_TIMEOUT_MS;
   vi.spyOn(console, "warn").mockImplementation(() => {});

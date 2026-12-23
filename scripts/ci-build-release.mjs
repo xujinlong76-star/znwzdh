@@ -138,6 +138,7 @@ function buildWeb(outDir, meta, skipTypecheck) {
     STORAGE_ADAPTER: 'http',
     NAVHUB_API_URL: 'http://127.0.0.1:8787',
     NAVHUB_HOME_CARDS_PER_GROUP: '4',
+    NAVHUB_HOME_INITIAL_SSR_CATEGORIES: '2',
     NAVHUB_PUBLIC_URL: process.env.NAVHUB_PUBLIC_URL || 'https://www.58q8.com',
     NAVHUB_HSTS: process.env.NAVHUB_HSTS || '1',
     NAVHUB_VERSION: meta.version,

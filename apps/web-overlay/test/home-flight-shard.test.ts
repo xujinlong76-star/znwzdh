@@ -179,9 +179,9 @@ describe("服务端分片接线（page.tsx + 路由）", () => {
     expect(src).toContain("已过期并执行");
   });
 
-  it("首屏 SSR 分类默认 3 个（A-12）：首屏只露 3 组，第 4 组走滚动按需取数", () => {
+  it("首屏 SSR 分类默认 2 个（2026-12-23 线①瘦身，原 A-12 默认 3）：第 3 组起走滚动按需取数", () => {
     const src = overlayFile("src/app/page.tsx");
-    expect(src).toContain("const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 3;");
+    expect(src).toContain("const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 2;");
   });
 
   it("按需取数路由支持 ?category=，不存在返回 404，且整包口径不变", () => {

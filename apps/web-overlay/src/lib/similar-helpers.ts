@@ -1,8 +1,8 @@
 /**
  * /similar 轻量客户端辅助函数（零服务端大表，最小打包体积）。
  */
-import type { HubSimilarDecisionAttributes, HubSimilarPricingTier, HubSimilarScenarioGroup, HubSimilarSignalBreakdown, HubSimilarSiteMatch } from '@/lib/navhub-api/similar';
-import type { HubSite } from '@/lib/navhub-api/types';
+import type { HubSimilarDecisionAttributes, HubSimilarPricingTier, HubSimilarScenarioGroup, HubSimilarSignalBreakdown } from '@/lib/navhub-api/similar';
+import type { SimilarMatchCard, SimilarSiteCard } from '@/lib/similar-report-card';
 
 export interface SimilarWeightVector {
   category: number
@@ -190,7 +190,7 @@ export function pricingTierLabel(pricing: HubSimilarPricingTier): string | null 
 
 /** 客户端轻量兜底（正常情况由 API 直接返回 decision） */
 export function deriveClientDecisionFallback(
-  site: HubSite,
+  site: SimilarSiteCard,
   isOpenSourceHint?: boolean,
 ): HubSimilarDecisionAttributes {
   const blob = `${site.title ?? ''} ${site.description ?? ''} ${(site.tags ?? []).join(' ')}`
@@ -217,7 +217,7 @@ export function deriveClientDecisionFallback(
  * @param item 相似推荐条目（含决策属性与标签）
  * @returns bestFor 适合人群与 caveat 注意事项
  */
-export function buildObjectiveFitHint(item: HubSimilarSiteMatch): { bestFor: string; caveat: string } {
+export function buildObjectiveFitHint(item: SimilarMatchCard): { bestFor: string; caveat: string } {
   const d = item.decision ?? deriveClientDecisionFallback(item.site, item.isOpenSource)
   const strengths: string[] = []
   if (d.pricing === 'open-source') strengths.push('偏好开源可控/自托管')

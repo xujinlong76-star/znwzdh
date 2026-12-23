@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { readSiteSettings } from '@/lib/site-config-source'
-import { BRAND_FALLBACK } from '@/lib/site-settings'
+import { normalizeBrandName, sanitizeBrandText } from '@/lib/brand'
 
 /**
  * PWA manifest。
@@ -11,13 +11,12 @@ import { BRAND_FALLBACK } from '@/lib/site-settings'
  */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await readSiteSettings()
-  const title = settings.basic.title.trim()
-  const brand = !title || /navsphere/i.test(title) ? BRAND_FALLBACK : title
+  const brand = normalizeBrandName(settings.basic.title)
   return {
     name: brand,
     short_name: brand.length > 12 ? brand.slice(0, 12) : brand,
     description:
-      settings.basic.description || 'AI 原生的网址导航 —— 支持中文语义检索、拼音与关键词混合召回',
+      sanitizeBrandText(settings.basic.description || '') || 'AI 原生的网址导航 —— 支持中文语义检索、拼音与关键词混合召回',
     start_url: '/',
     scope: '/',
     display: 'standalone',

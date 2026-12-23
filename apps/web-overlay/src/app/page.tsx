@@ -17,7 +17,7 @@ import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-ca
 import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
-import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
+import { normalizeBrandName, pageShareMetadata, sanitizeBrandText } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
 import {
   homeMetaDescription,
@@ -338,7 +338,11 @@ async function loadHomeSeo() {
   // 拼接基底用收敛后的品牌名而不是原文案：配置里若还是上游旧名
   // （NavSphere 系），normalizeBrandName 会给出站内统一品牌，原文案直接拼
   // 会把旧名带进全站最重要的 title（2026-11-11 沙盒构建实测）。
-  const title = titleLooksComplete ? rawTitle : `${brand} - 网址导航 | AI工具、短剧与在线工具大全`;
+  // 完整标题也不能原样透传：生产配置实测仍是旧品牌完整标题，
+  // 过 sanitizeBrandText 只换品牌、保留 SEO 后缀（2026-12-23）。
+  const title = titleLooksComplete
+    ? sanitizeBrandText(rawTitle)
+    : `${brand} - 网址导航 | AI工具、短剧与在线工具大全`;
 
   const rawDesc = (siteData.basic.description ?? "").trim();
   let description = rawDesc;
@@ -392,7 +396,7 @@ async function loadHomeSeo() {
       rootCount: 0,
     })
   ).slice(0, SITE_DESCRIPTION_MAX);
-  return { title, description: finalDescription, brand };
+  return { title, description: sanitizeBrandText(finalDescription), brand };
 }
 
 /**
@@ -421,7 +425,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: seo.title,
       description: seo.description,
     })),
-    keywords: homeMetaKeywords(siteData.basic.keywords, seo.brand),
+    keywords: sanitizeBrandText(homeMetaKeywords(siteData.basic.keywords, seo.brand)),
     icons: {
       icon: siteData.appearance.favicon,
     },

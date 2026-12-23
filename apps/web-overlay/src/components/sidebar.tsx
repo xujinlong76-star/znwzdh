@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import dynamic from 'next/dynamic'
 import { cn } from '@/lib/utils'
+import { sanitizeBrandText } from '@/lib/brand'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { Button } from '@/registry/new-york/ui/button'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
@@ -103,7 +104,7 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
  * 用户自定义的短站名也削掉。
  */
 function shortBrandName(full: string): string {
-  const name = (full || '').trim()
+  const name = sanitizeBrandText((full || '').trim())
   if (name.length <= 6) return name
   // 只削「网址」「大全」这类冗余修饰，**保留「导航」**——
   // 上一版正则 /(网址)?导航(大全)?$/ 会把「导航」一起吃掉，
@@ -588,8 +589,8 @@ export const Sidebar = memo(function Sidebar({
             保留 AI-Native Hub；全称挂 title + aria-label，悬停即可看到。 */}
         <Link
           href="/"
-          title={`${siteInfo.basic.title} AI-Native Hub`}
-          aria-label={`${siteInfo.basic.title} AI-Native Hub`}
+          title={`${sanitizeBrandText(siteInfo.basic.title)} AI-Native Hub`}
+          aria-label={`${sanitizeBrandText(siteInfo.basic.title)} AI-Native Hub`}
           onClick={(e) => {
             if (focusedCategoryId && onSelectCategory) {
               e.preventDefault()
@@ -604,7 +605,7 @@ export const Sidebar = memo(function Sidebar({
         >
           <Image
             src={brandLogoSrc}
-            alt={siteInfo.basic.title}
+            alt={sanitizeBrandText(siteInfo.basic.title)}
             width={24}
             height={24}
             className="h-6 w-6 rounded-md object-contain shrink-0"

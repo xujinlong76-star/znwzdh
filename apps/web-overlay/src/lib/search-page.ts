@@ -55,6 +55,19 @@ export function normalizeSearchQuery(raw: string | string[] | undefined): string
     .trim()
 }
 
+/**
+ * /sites?q= 带词跳转目标（FIX-QUEUE #6）：目录页此前忽略搜索词，用户带词
+ * 进来看到全量目录以为搜过了，带词一律去任务搜索页（零结果有多引擎出口）。
+ * 判定放 proxy 层而非页面签名：/sites 在 ISR 白名单内，页面读 searchParams
+ * 会让按需生成抛 DYNAMIC_SERVER_USAGE（check-isr-routes 硬门禁）。
+ * 无词、空白词或非 /sites 路径返回 null（放行渲染目录第 1 页）。
+ */
+export function sitesQueryRedirectTarget(pathname: string, rawQ: string | string[] | undefined): string | null {
+  if (pathname !== '/sites') return null
+  const q = normalizeSearchQuery(rawQ)
+  return q ? `/search?q=${encodeURIComponent(q)}` : null
+}
+
 /** 标签归一：同查询词的去控制字符/折叠空白；空串表示「没有标签筛选」 */
 export function normalizeSearchTag(raw: string | string[] | undefined): string | null {
   const tag = first(raw)

@@ -26,6 +26,7 @@ import {
   searchHref,
   searchMaxPage,
   searchPageWindow,
+  sitesQueryRedirectTarget,
 } from '../src/lib/search-page'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -416,5 +417,28 @@ describe('U-210：已选分面 chips 不依赖 /api/facets 分布', () => {
     expect(view).toContain('href={searchHref({ q, tag, category })}')
     expect(view).toContain('清空分面')
     expect(view).toContain('去掉分面「${chip.keyLabel}')
+  })
+})
+
+describe('sitesQueryRedirectTarget（FIX-QUEUE #6：/sites?q= 带词去搜索页）', () => {
+  it('带词跳 /search 并编码，归一化口径与 normalizeSearchQuery 一致', () => {
+    expect(sitesQueryRedirectTarget('/sites', '  开发  工具 ')).toBe(
+      `/search?q=${encodeURIComponent('开发 工具')}`,
+    )
+    expect(sitesQueryRedirectTarget('/sites', ['a+b', 'ignored'])).toBe('/search?q=a%2Bb')
+  })
+
+  it('无词/空白词放行渲染目录，非 /sites 路径不拦', () => {
+    expect(sitesQueryRedirectTarget('/sites', undefined)).toBeNull()
+    expect(sitesQueryRedirectTarget('/sites', '   ')).toBeNull()
+    expect(sitesQueryRedirectTarget('/sites/p/2', 'x')).toBeNull()
+    expect(sitesQueryRedirectTarget('/search', 'x')).toBeNull()
+  })
+
+  it('proxy 接线、/sites 页面签名不读 searchParams（ISR 门禁）', () => {
+    const proxy = overlaySource('src/proxy.ts')
+    expect(proxy).toContain('sitesQueryRedirectTarget(')
+    const page = overlaySource('src/app/sites/page.tsx')
+    expect(page).not.toContain('searchParams')
   })
 })

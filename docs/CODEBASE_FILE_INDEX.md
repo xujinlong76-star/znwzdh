@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T17:04:21.540Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T17:13:27.270Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 23 | 23 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 666 | 663 | 3 |
+| `apps/api` | 668 | 665 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
 | `apps/web-overlay` | 9815 | 3253 | 6562 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 419 | 419 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12584** | **5916** | **6667** |
+| **合计** | **12586** | **5918** | **6667** |
 
 ## `根级文件`
 
@@ -139,12 +139,13 @@
 | `apps/api/src/auth-better.ts` | 714 |
 | `apps/api/src/auth.ts` | 152 |
 | `apps/api/src/baseline.ts` | 649 |
+| `apps/api/src/boot.ts` | 101 |
 | `apps/api/src/brief/brief.ts` | 539 |
 | `apps/api/src/candidate-probe.ts` | 442 |
 | `apps/api/src/category-align-data.json` | 13079 |
 | `apps/api/src/client-errors.ts` | 152 |
 | `apps/api/src/config.ts` | 956 |
-| `apps/api/src/context.ts` | 287 |
+| `apps/api/src/context.ts` | 326 |
 | `apps/api/src/copilot-grounding.ts` | 96 |
 | `apps/api/src/cors-origins.ts` | 67 |
 | `apps/api/src/crawl-moderation-enqueue.ts` | 27 |
@@ -213,7 +214,7 @@
 | `apps/api/src/llm-prices.ts` | 47 |
 | `apps/api/src/llm-quota.ts` | 232 |
 | `apps/api/src/llm-usage.ts` | 769 |
-| `apps/api/src/main.ts` | 184 |
+| `apps/api/src/main.ts` | 224 |
 | `apps/api/src/metrics-counters.ts` | 212 |
 | `apps/api/src/metrics.ts` | 921 |
 | `apps/api/src/migrate.ts` | 33 |
@@ -418,6 +419,7 @@
 | `apps/api/test/backup-restore-job.test.ts` | 491 |
 | `apps/api/test/backup-scope.test.ts` | 79 |
 | `apps/api/test/baseline.test.ts` | 499 |
+| `apps/api/test/boot-timing.test.ts` | 124 |
 | `apps/api/test/brief-history-api.test.ts` | 125 |
 | `apps/api/test/bundle-config-guard.test.ts` | 51 |
 | `apps/api/test/candidate-probe-classify.test.ts` | 125 |

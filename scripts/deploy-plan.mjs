@@ -105,6 +105,47 @@ export function parseNameStatus(text) {
   return entries;
 }
 
+/**
+ * 解析 `git diff --name-status -z` 输出：字段 NUL 分隔、路径原样不转义。
+ * git 默认 core.quotepath=true 时非 ASCII 路径输出为带引号的八进制转义串
+ * （如 "apps/.../\351\246\226...test.ts"），含反斜杠会被 assertSafePath
+ * 拒绝，2026-12-23 Deploy run 51287514195 plan 作业因此失败；-z 模式
+ * 路径字节原样输出，中文文件名可正常解析。普通行：`M\0path\0`；
+ * 重命名/复制行：`R100\0old\0new\0`。
+ */
+export function parseNameStatusZ(text) {
+  const fields = String(text).split("\0");
+  const entries = [];
+  let i = 0;
+  while (i < fields.length) {
+    const token = fields[i];
+    i += 1;
+    if (!token) continue;
+    const status = token.trim().charAt(0);
+    if (status === "R" || status === "C") {
+      const oldPath = fields[i];
+      const newPath = fields[i + 1];
+      i += 2;
+      if (oldPath === undefined || newPath === undefined) {
+        throw new Error(`deploy-plan: 无法解析 -z 重命名行: ${token}`);
+      }
+      entries.push({
+        status,
+        path: assertSafePath(newPath),
+        oldPath: assertSafePath(oldPath),
+      });
+    } else {
+      const p = fields[i];
+      i += 1;
+      if (p === undefined) {
+        throw new Error(`deploy-plan: 无法解析 -z 行: ${token}`);
+      }
+      entries.push({ status, path: assertSafePath(p) });
+    }
+  }
+  return entries;
+}
+
 const MIGRATION_RE = /(drizzle|migrations?|schema)/i;
 
 /** 由变更条目组装 manifest（纯函数，不读 git、不写文件）。 */
@@ -181,15 +222,28 @@ export function main(argv = process.argv.slice(2)) {
   const base = assertSafeRef(args.base, "--base");
   const head = assertSafeRef(args.head, "--head");
   const repo = args.repo ? path.resolve(args.repo) : process.cwd();
+  // -z：路径原样 NUL 分隔，避免 core.quotepath 把中文文件名转义成
+  // 八进制串被路径守卫拒绝（Deploy run 51287514195 实错）；同时显式
+  // -c core.quotepath=false 双保险，任一层失效另一层仍给出原样路径。
   const diff = execFileSync(
     "git",
-    ["-C", repo, "diff", "--name-status", base, head],
+    [
+      "-C",
+      repo,
+      "-c",
+      "core.quotepath=false",
+      "diff",
+      "--name-status",
+      "-z",
+      base,
+      head,
+    ],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
   const manifest = buildManifest({
     base,
     head,
-    entries: parseNameStatus(diff),
+    entries: parseNameStatusZ(diff),
   });
   const json = `${JSON.stringify(manifest, null, 2)}\n`;
   if (args.out) {

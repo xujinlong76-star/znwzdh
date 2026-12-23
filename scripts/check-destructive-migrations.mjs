@@ -97,12 +97,24 @@ function assertSafeRef(ref, flag) {
   return ref;
 }
 
+/**
+ * 按部署 target 决定拦截范围：target=web 只部署 web 产物，不跑迁移、
+ * 不换 api，迁移 diff 只警告登记不拦截（2026-12-23 Deploy #263：
+ * base..head 跨度 9323 文件，web 部署被 api/migration 历史 diff 拦死）；
+ * target=api/both/auto（或未指定）含迁移面，仍硬拦。
+ */
+export function guardDecision(findings, target) {
+  if (!findings || findings.length === 0) return { block: false, warn: false };
+  if (target === "web") return { block: false, warn: true };
+  return { block: true, warn: false };
+}
+
 function parseArgs(argv) {
   const args = { allow: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--allow") args.allow = true;
-    else if (a === "--base" || a === "--head" || a === "--repo") {
+    else if (a === "--base" || a === "--head" || a === "--repo" || a === "--target") {
       args[a.slice(2)] = argv[i + 1];
       i += 1;
     } else {
@@ -126,11 +138,20 @@ export function main(argv = process.argv.slice(2)) {
     console.log(`check-destructive-migrations: OK（${base}..${head} 无破坏性迁移）`);
     return findings;
   }
+  const decision = guardDecision(findings, args.target);
+  const warnOnly = args.allow || decision.warn;
   for (const f of findings) {
     console.log(
-      `::${args.allow ? "warning" : "error"}::破坏性迁移 ${f.kind} ${f.path}` +
+      `::${warnOnly ? "warning" : "error"}::破坏性迁移 ${f.kind} ${f.path}` +
         (f.line ? ` :: ${f.line}` : ""),
     );
+  }
+  if (decision.warn && !args.allow) {
+    console.log(
+      "check-destructive-migrations: target=web 不跑迁移，以上仅警告登记；" +
+        "api/both 部署前仍须备份评估并显式 allow_destructive_migration。",
+    );
+    return findings;
   }
   if (!args.allow) {
     console.error(

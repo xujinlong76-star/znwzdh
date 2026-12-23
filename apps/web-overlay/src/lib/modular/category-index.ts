@@ -14,7 +14,7 @@
  * countCategorySites / estimateTruncatedSectionHeight 在条目无 items 时
  * 优先读 totalCount，保证占位块的数字与高度与真实分类一致。
  */
-import type { NavigationCategory, NavigationItem } from '@/types/navigation'
+import type { NavigationCategory, NavigationItem, NavigationSubItem } from '@/types/navigation'
 import { countCategorySites } from './category-counts'
 import { countCountableItems } from '../site-counts'
 
@@ -104,4 +104,61 @@ export function isCategoryIndexStub(
     if ((sub.items?.length ?? 0) > 0) return false
   }
   return true
+}
+
+/**
+ * 初始分类「预览裁剪」（2026-12-23 首页 HTML 2.0MB 瘦身）。
+ *
+ * 背景：flight 分片只裁到「前 2 个分类」，但这 2 个分类的全量站点
+ * （实测 1,912 站）仍整包进 flight，且 PPR shell+resume 双份序列化，
+ * 合计 1.58MB，占首页 HTML 2.0MB 的 79%；首屏每组只渲染
+ * cardsPerGroup（默认 4）/预览上限 16 张，其余记录纯属预载。
+ *
+ * 裁剪：直属组与每个子分类只留前 keepPerGroup 条（默认 16 =
+ * 各展示模式预览上限，首屏渲染一张不少），
+ * 真实总数写回 totalCount（分类与子分类同口径，countCategorySites
+ * 与展开按钮读它，数字不缩水）。被裁掉的记录在用户展开/筛选/聚焦
+ * 时经既有 GET /api/home/navigation?category= 取全量替换
+ * （navigation-content 的 loadCategory 对 partial 分类不短路）。
+ * keepPerGroup<=0 表示不裁剪（旧行为，env 回滚口）。
+ */
+export function trimInitialCategory(
+  category: NavigationItem,
+  keepPerGroup: number,
+): NavigationItem {
+  if (!Number.isFinite(keepPerGroup) || keepPerGroup <= 0) return category
+  const keep = Math.floor(keepPerGroup)
+  let trimmed = false
+  const trimItems = (items: NavigationSubItem[] | undefined) => {
+    if (Array.isArray(items) && items.length > keep) {
+      trimmed = true
+      return items.slice(0, keep)
+    }
+    return items
+  }
+  const items = trimItems(category.items)
+  const subCategories = (category.subCategories ?? []).map((sub) => ({
+    ...sub,
+    totalCount: countCountableItems(sub.items),
+    items: trimItems(sub.items),
+  }))
+  if (!trimmed) return category
+  return {
+    ...category,
+    previewTrimmed: true as const,
+    totalCount: countCategorySites(category),
+    items,
+    subCategories,
+  }
+}
+
+/**
+ * 判断分类是否为「预览裁剪」的 partial 态（previewTrimmed 标记，
+ * 不用条目数与 totalCount 比——两者口径不同会误判）。partial 不是 stub（有真实预览记录可渲染），
+ * 但展开/筛选/工作区等需要全量的动作必须先取数替换。
+ */
+export function isPartialCategory(
+  category: { previewTrimmed?: unknown } | undefined | null,
+): boolean {
+  return category?.previewTrimmed === true
 }

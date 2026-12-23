@@ -74,7 +74,9 @@ const SITE_PATH = "src/navsphere/content/site.json";
 async function loadFeaturedPlugins() {
   'use cache'
   cacheTag(HUB_CACHE_TAG)
-  const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+  // 精选区是可降级区块（取不到只留入口），却在首页 Promise.all 内阻塞整页
+  // SSR：显式 2s 上限，不让它用 hubGet 默认 10s 拖首屏 TTFB。
+  const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0, 2_000)
   // 200 但 items 非数组（部署错位/中枢改壳）按取不到降级 null：
   // HomePluginSpotlight 对 items 做 .slice，对象形状会让首页 SSR 整页抛错。
   const result = res && Array.isArray(res.items)

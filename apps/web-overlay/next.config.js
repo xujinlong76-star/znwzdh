@@ -413,6 +413,20 @@ const nextConfig = {
       { source: "/scene/:slug", destination: "/scenes/:slug", permanent: true },
       { source: "/feed", destination: "/feed.xml", permanent: true },
       { source: "/rss", destination: "/feed.xml", permanent: true },
+      // 旧部署独有页承接（2026-12-24 实测：/topic×4、/workspace×4 在
+      // 新部署全回 404，sitemap/首页内链已无引用，但旧收录/外链权重
+      // 还在旧 URL 上）。逐页 308 到语义最接近的现行枢纽页，不往首页
+      // 倾倒；与 proxy 运行时 lib/public-alias-redirects.ts 同口径，
+      // 守卫 test/public-alias-redirects.test.ts 同时盯两边。处置表见
+      // docs/strategy/seo-legacy-pages-20261224.md。
+      { source: "/topic/cn-direct-ai", destination: "/cn-direct", permanent: true },
+      { source: "/topic/open-source-ai", destination: "/tags/%E5%BC%80%E6%BA%90", permanent: true },
+      { source: "/topic/free-ai-tools", destination: "/tags/%E5%85%8D%E8%B4%B9%E9%A2%9D%E5%BA%A6", permanent: true },
+      { source: "/topic/efficiency-office", destination: "/category/ai-writing-office", permanent: true },
+      { source: "/workspace/efficiency", destination: "/scenes", permanent: true },
+      { source: "/workspace/dev", destination: "/category/developer-resources", permanent: true },
+      { source: "/workspace/design", destination: "/category/design-and-creative", permanent: true },
+      { source: "/workspace/ai", destination: "/category/ai-tools", permanent: true },
     ];
   },
   async rewrites() {

@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,6 +34,32 @@ describe("TS 7 类型检查门禁（scripts/typecheck.mjs）", () => {
     expect(pkg.scripts.typecheck).toBe("node scripts/typecheck.mjs");
     expect(pkg.devDependencies.typescript7).toBe("npm:typescript@7.1.2");
     expect(pkg.devDependencies.typescript).toBe("npm:@typescript/typescript6@6.0.2");
+  });
+
+  it("全仓 typescript 名下统一 TS6 API，native 7.1.2 只走别名（防 TS7 无 API 破坏工具链）", () => {
+    // TS 7.1.2 native 没有 JS compiler API：任何包把裸 7.1.2 放进 typescript 名下，
+    // 从该包解析 typescript 的工具（typescript-eslint peer <6.1、import ts 的脚本）
+    // 都会拿到无 API 的包而红。ai/core/mcp 曾如此（#1323），现与 api/store/web 对齐。
+    const manifests = [join(ROOT, "package.json")];
+    for (const parent of ["apps", "packages"]) {
+      for (const entry of readdirSync(join(ROOT, parent), { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const p = join(ROOT, parent, entry.name, "package.json");
+        if (existsSync(p)) manifests.push(p);
+      }
+    }
+    const offenders: string[] = [];
+    for (const p of manifests) {
+      const pkg = JSON.parse(readFileSync(p, "utf8"));
+      const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+      if (deps.typescript && deps.typescript !== "npm:@typescript/typescript6@6.0.2") {
+        offenders.push(`${pkg.name}: typescript=${deps.typescript}`);
+      }
+      if (deps["@typescript/native"] && deps["@typescript/native"] !== "npm:typescript@7.1.2") {
+        offenders.push(`${pkg.name}: @typescript/native=${deps["@typescript/native"]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
   it("verify 与 CI 复用同一门禁脚本；pre-commit 不再跑全量 typecheck（U-385）", () => {

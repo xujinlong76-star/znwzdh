@@ -60,6 +60,41 @@ if [[ "$MODE" == "deploy" ]]; then
   fi
 fi
 
+# 本地 readiness 等待（2026-12-24 战略轮185）：服务器版脚本已有 180s readiness
+# 门禁但仓库版没有，两版分叉；且 workflow 失败步经 forced-command 抓 `logs`
+# 被白名单拒绝（command denied），API boot 分段日志（[navhub-boot]）从未进
+# Actions 日志，readiness 超时只能盲目重试。本函数把门禁收回仓库版：
+# 超时先 dump 容器日志尾部再退出，失败证据随部署日志一并回传。
+# 超时可经 DEPLOY_READY_TIMEOUT_SEC 调整（默认 180，与现服务器口径一致）。
+dump_container_logs() {
+  echo "[deploy-atomic] === api container logs (tail 200, readiness timeout) ==="
+  docker compose logs --tail=200 api 2>&1 || true
+  echo "[deploy-atomic] === web container logs (tail 100, readiness timeout) ==="
+  docker compose logs --tail=100 web 2>&1 || true
+}
+
+wait_ready() {
+  local timeout_sec="${DEPLOY_READY_TIMEOUT_SEC:-180}"
+  local deadline=$(( $(date +%s) + timeout_sec ))
+  local svc url
+  for svc in "$@"; do
+    case "$svc" in
+      api) url="http://127.0.0.1:8787/api/ready" ;;
+      web) url="http://127.0.0.1:3000/api/health" ;;
+      *) continue ;;
+    esac
+    until curl -fsS --max-time 5 "$url" >/dev/null 2>&1; do
+      if [[ $(date +%s) -ge $deadline ]]; then
+        echo "[deploy-atomic] ERROR: Local readiness timeout for $svc ($url)" >&2
+        dump_container_logs
+        return 1
+      fi
+      sleep 3
+    done
+    echo "[deploy-atomic] Local readiness OK: $svc ($url)"
+  done
+}
+
 purge_nginx_cache() {
   if [[ -d "$NGINX_CACHE" ]]; then
     rm -rf "${NGINX_CACHE:?}"/*
@@ -183,6 +218,7 @@ if [[ "$MODE" == "rollback" ]]; then
   restore_env_version
   cd "$ROOT"
   docker compose up -d --force-recreate --no-deps api web
+  wait_ready api web
   purge_nginx_cache
   echo "[deploy-atomic] Rollback completed"
   exit 0
@@ -284,6 +320,7 @@ update_env_version
 cd "$ROOT"
 if [[ ${#SERVICES[@]} -gt 0 ]]; then
   docker compose up -d --force-recreate --no-deps "${SERVICES[@]}"
+  wait_ready "${SERVICES[@]}"
 fi
 purge_nginx_cache
 

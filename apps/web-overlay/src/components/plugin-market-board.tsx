@@ -154,10 +154,8 @@ interface PluginMarketBoardProps {
   /** 服务端从地址栏解析出的初始搜索词：SSR 首帧即写进搜索框，禁用 JS
    * 也能看到当前筛选；同时是非受控输入的 defaultValue，避免水合前后不一致 */
   initialQ?: string
-  /** 服务端地址栏初始类型/排序/星标，SSR 首帧选中态与 URL 一致（深测 1217） */
-  initialKind?: string; initialSort?: MarketplaceSort; initialStarred?: boolean
-  /** URL 无效 kind 原值（深测 1223 N3）：非空时空态显示、不取全量，用户改选类型后清除 */
-  initialInvalidKind?: string
+  /** 服务端地址栏初始类型/排序/星标，SSR 首帧选中态与 URL 一致（深测 1217）；initialInvalidKind 为 URL 无效 kind 原值（深测 1223 N3），非空时空态显示、不取全量 */
+  initialKind?: string; initialInvalidKind?: string; initialSort?: MarketplaceSort; initialStarred?: boolean
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: MarketplaceCard[] | null
   initialRankings: {
@@ -168,14 +166,8 @@ interface PluginMarketBoardProps {
 }
 
 /**
- * 插件市场主板：插件列表、类型与搜索筛选、星标筛选、三榜排行与加载更多。
- * 筛选只改写地址栏（replaceState），刷新后仍能还原条件；取数失败不写空兜底。
- * @param initialItems 服务端直出的首屏插件
- * @param initialTotal 插件总数
- * @param initialFeatured 精选插件
- * @param initialRankings 各榜单排行
- * @param initialQ 初始搜索词
- * @returns 插件市场整页
+ * 插件市场主板：列表、类型/搜索/星标筛选、三榜与加载更多；筛选只改写地址栏
+ * （replaceState）刷新可还原，取数失败不写空兜底。initial* 为服务端直出首屏数据。
  */
 export function PluginMarketBoard({
   initialItems,
@@ -183,10 +175,8 @@ export function PluginMarketBoard({
   initialFeatured,
   initialRankings,
   initialQ = '',
-  initialKind = '',
-  initialSort = DEFAULT_MARKETPLACE_SORT,
-  initialStarred = false,
-  initialInvalidKind = '',
+  initialKind = '', initialInvalidKind = '',
+  initialSort = DEFAULT_MARKETPLACE_SORT, initialStarred = false,
 }: PluginMarketBoardProps) {
   const router = useRouter()
   const identity = useMemo(() => getIdentity(), [])

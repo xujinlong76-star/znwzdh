@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T07:21:42.672Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T08:23:19.378Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -16,8 +16,8 @@
 | `.vscode` | 1 | 1 | 0 |
 | `apps/api` | 662 | 659 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
-| `apps/web` | 24 | 24 | 0 |
-| `apps/web-overlay` | 9793 | 3231 | 6562 |
+| `apps/web` | 25 | 25 | 0 |
+| `apps/web-overlay` | 9794 | 3232 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 414 | 414 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12533** | **5865** | **6667** |
+| **合计** | **12535** | **5867** | **6667** |
 
 ## `根级文件`
 
@@ -803,7 +803,7 @@
 | `apps/web/package.json` | 82 |
 | `apps/web/src/app/api/home/navigation/route.ts` | 256 |
 | `apps/web/src/app/api/search/route.ts` | 93 |
-| `apps/web/src/app/page.tsx` | 523 |
+| `apps/web/src/app/page.tsx` | 528 |
 | `apps/web/src/app/videos/page.tsx` | 145 |
 | `apps/web/src/components/navigation-content.tsx` | 2643 |
 | `apps/web/src/components/search-bar.tsx` | 586 |
@@ -816,6 +816,7 @@
 | `apps/web/test/alias-import-resolution.test.ts` | 128 |
 | `apps/web/test/favorites-triage.test.ts` | 410 |
 | `apps/web/test/home-flight-shard.test.ts` | 208 |
+| `apps/web/test/home-ssr-slim.test.ts` | 38 |
 | `apps/web/test/html-metadata-context.test.ts` | 65 |
 | `apps/web/test/me-data-prune-events-profile-copy.test.ts` | 78 |
 | `apps/web/test/navhub-api-barrel-zero.test.ts` | 39 |
@@ -2109,7 +2110,7 @@
 | `apps/web-overlay/src/app/pack/layout.tsx` | 36 |
 | `apps/web-overlay/src/app/pack/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/pack/page.tsx` | 411 |
-| `apps/web-overlay/src/app/page.tsx` | 525 |
+| `apps/web-overlay/src/app/page.tsx` | 530 |
 | `apps/web-overlay/src/app/privacy/error.tsx` | 14 |
 | `apps/web-overlay/src/app/privacy/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/privacy/page.tsx` | 87 |
@@ -3449,6 +3450,7 @@
 | `apps/web-overlay/test/home-quick-dock-default-tab.test.ts` | 183 |
 | `apps/web-overlay/test/home-seo-map-shape.test.ts` | 184 |
 | `apps/web-overlay/test/home-small-windows.test.ts` | 119 |
+| `apps/web-overlay/test/home-ssr-slim.test.ts` | 38 |
 | `apps/web-overlay/test/home-subcategory-collapse.test.ts` | 33 |
 | `apps/web-overlay/test/home-today-zone.test.ts` | 112 |
 | `apps/web-overlay/test/home-ui-guard.test.ts` | 182 |
@@ -4319,8 +4321,8 @@
 | 文件 | 行数 |
 | :--- | ---: |
 | `docker/Dockerfile.api` | 132 |
-| `docker/Dockerfile.web` | 117 |
-| `docker/Dockerfile.web.slim` | 94 |
+| `docker/Dockerfile.web` | 118 |
+| `docker/Dockerfile.web.slim` | 95 |
 | `docker/docker-compose.standard.yml` | 153 |
 | `docker/docker-compose.yml` | 453 |
 | `docker/entrypoint-web-standalone.sh` | 15 |
@@ -5715,7 +5717,7 @@
 | `scripts/check-web-config-parity.test.ts` | 48 |
 | `scripts/check-web-overlay-staged.test.ts` | 188 |
 | `scripts/check-web-overlay.mjs` | 312 |
-| `scripts/ci-build-release.mjs` | 277 |
+| `scripts/ci-build-release.mjs` | 278 |
 | `scripts/ci-defused-gates.mjs` | 216 |
 | `scripts/ci-defused-thickness.test.ts` | 160 |
 | `scripts/ci-defused.test.ts` | 1401 |

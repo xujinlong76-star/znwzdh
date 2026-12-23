@@ -39,6 +39,7 @@ import HotlistFreshness from './hotlist-freshness'
 import BriefTriage from './brief-triage'
 import DailyFocus from '@/components/daily-focus'
 import { BriefTimeline } from './brief-timeline'
+import { projectBriefHistory } from '@/lib/brief-history-projection'
 
 /**
  * 每日简报页（/brief，服务端渲染）。
@@ -543,5 +544,6 @@ async function BriefTimelineSection() {
     // 取数失败降级成 null（区块不渲染），不拖累今日版（AC-S3）
     return null
   })
-  return <BriefTimeline history={history} />
+  // 瘦身投影后再过 RSC 边界：14 天完整对象不进 flight（见 lib/brief-history-projection）
+  return <BriefTimeline history={history ? projectBriefHistory(history) : null} />
 }

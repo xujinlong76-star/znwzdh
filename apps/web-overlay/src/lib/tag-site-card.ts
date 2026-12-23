@@ -6,7 +6,7 @@ import type { HubSite } from './navhub-api/types'
  * /tags/[slug] 服务端取 100 条完整 HubSite（约 20 字段：titleEn/
  * descriptionEn/screenshotKey/categoryId/visitCount/trendScore/health/
  * source/facets/createdAt/updatedAt 等）原样经 props 进 RSC flight，
- * 与 SSR 卡片 HTML 重复一份；线上实测 /tags/开源 764,749B、
+ * 与 SSR 卡片 HTML 内容重复下发；线上实测 /tags/开源 764,749B、
  * /tags/免费额度 748,493B（2026-12-24 05:55 CST）。TagResultsBoard
  * 实际只读 id/title/url/description/iconKey/tags（筛选+卡片+收藏）
  * 与 status（重试回填时过滤 active），其余字段首屏不可见、不该付费。

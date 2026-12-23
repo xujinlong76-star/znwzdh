@@ -7,7 +7,7 @@ import { GlobalTopBar } from '@/components/global-top-bar'
 // 关于页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
 export async function generateMetadata(): Promise<Metadata> {
   const title = '关于'
-  const description = '网址导航目录：分类目录、搜索、热榜、每日简报与精选合集；收录与排序原则、付费隔离与核验方法公开可查。'
+  const description = '58q8导航是 AI 工具选型与网址导航目录：按分类、场景、标签与合集整理收录站点，提供搜索、热榜与每日简报；收录与排序原则、付费隔离与核验方法公开可查，付费不买排序与核验结论。'
   return {
     title,
     description,

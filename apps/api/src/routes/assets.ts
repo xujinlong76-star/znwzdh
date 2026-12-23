@@ -202,6 +202,28 @@ function generateFallbackSvg(monogram: string, seed: string): string {
 </svg>`;
 }
 
+/**
+ * 解析首页声明的图标（link rel=icon/apple-touch-icon）。
+ * 107 个字母兜底站多为声明图标不在根 /favicon.ico；只取位图候选
+ * （svg 仍被 SAFE_ICON_TYPES 拒绝，不进队列），apple-touch-icon 优先。
+ */
+export function parseDeclaredIconUrls(html: string, baseUrl: string): string[] {
+  const found: { url: string; rank: number }[] = [];
+  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
+    const tag = m[0];
+    const rel = /\brel\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1]?.toLowerCase() ?? "";
+    if (!/(^|\s)(shortcut\s+)?icon(\s|$)|apple-touch-icon/.test(rel)) continue;
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
+    if (!href || /\.svg(\?|$)/i.test(href)) continue;
+    try {
+      const url = new URL(href, baseUrl);
+      if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+      found.push({ url: url.toString(), rank: rel.includes("apple-touch") ? 0 : 1 });
+    } catch { /* 非法 href 跳过 */ }
+  }
+  return [...new Map(found.sort((a, b) => a.rank - b.rank).map((f) => [f.url, f.url])).values()].slice(0, 4);
+}
+
 // 注册资产路由：GET /api/assets/icon（图标代理与兜底 SVG，位图 MIME 白名单）
 export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) => {
   app.get(
@@ -352,6 +374,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
 
       const queue: string[] = [
         `https://${hostname}/favicon.ico`,
+        `https://${hostname}/apple-touch-icon.png`,
+        `https://${hostname}/favicon.png`,
         `http://${hostname}/favicon.ico`,
       ];
       const MAX_REDIRECT_HOPS = 3;
@@ -374,7 +398,8 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
          * 独立解析结果（TOCTOU），钉扎只靠注释声称。
          * safeFetch 用连接级 lookup 把校验 IP 钉到 socket，中间没有第二次解析。
          */
-        while (queue.length > 0) {
+        for (let phase = 0; phase < 2 && !iconBuffer; phase++) {
+        while (queue.length > 0 && !iconBuffer) {
           const pUrl = queue.shift()!;
           try {
             const result = await safeFetch(pUrl, {
@@ -411,6 +436,17 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
             // 其它异常同样只记录，不中断整轮探测。
             if (err instanceof SsrfBlockedError) break;
           }
+        }
+        // 阶段二：根路径全灭时抓首页声明图标再试（107 字母站主因）
+        if (phase === 0 && !iconBuffer) {
+          try {
+            const home = await safeFetch(`https://${hostname}/`, {
+              timeoutMs: 3500, maxRedirects: MAX_REDIRECT_HOPS, maxBytes: 256 * 1024,
+              headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36", Accept: "text/html" },
+            });
+            if (home.status === 200) queue.push(...parseDeclaredIconUrls(Buffer.from(home.body).toString("utf-8"), home.finalUrl || `https://${hostname}/`));
+          } catch { /* 首页不可达则走兜底 */ }
+        }
         }
       } finally {
         clearTimeout(timeout);

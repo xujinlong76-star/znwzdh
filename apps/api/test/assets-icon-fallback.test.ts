@@ -136,8 +136,14 @@ describe("GET /api/assets/icon 兜底路径", () => {
     // 「所有解析都指向目标主机、没被重定向带到别处」，次数交给基线比较。
     expect(probeLog.dns.length).toBeGreaterThanOrEqual(1);
     expect(new Set(probeLog.dns)).toEqual(new Set([host]));
-    // favicon.ico 的 https/http 两次探测
-    expect(probeLog.outbound).toEqual([`https://${host}/favicon.ico`, `http://${host}/favicon.ico`]);
+    // 根路径候选 + 首页声明图标探测（2026-12-23 补 107 字母站）
+    expect(probeLog.outbound).toEqual([
+      `https://${host}/favicon.ico`,
+      `https://${host}/apple-touch-icon.png`,
+      `https://${host}/favicon.png`,
+      `http://${host}/favicon.ico`,
+      `https://${host}/`,
+    ]);
 
     const etag = String(first.headers["etag"]);
     expect(etag).toMatch(/^W\/"svg_/);

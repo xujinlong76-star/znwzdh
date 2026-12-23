@@ -42,6 +42,22 @@ export function projectMarketplaceCard(item: MarketplaceCard): MarketplaceCard {
   }
 }
 
+/** Ranking rows render one line (name + metric); the full card fields never reach them. */
+export type MarketplaceRankRow = Pick<HubPluginItem,
+  'id' | 'slug' | 'name' | 'installCount' | 'ratingAvg' | 'reviewCount' | 'publishedAt'>
+
+export function projectMarketplaceRankRow(item: MarketplaceRankRow): MarketplaceRankRow {
+  return {
+    id: item.id,
+    slug: item.slug,
+    name: item.name,
+    installCount: item.installCount,
+    ratingAvg: item.ratingAvg,
+    reviewCount: item.reviewCount,
+    publishedAt: item.publishedAt,
+  }
+}
+
 /** The list cannot supply install/preview payloads; only a matching, complete detail can. */
 export function marketplaceInstallDetail(
   card: Pick<MarketplaceCard, 'slug' | 'kind'>,

@@ -21,13 +21,27 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, "utf8");
 }
 
+/** 取锚点之后的源码段；锚点缺失直接判红（indexOf 顺序断言在锚点缺失时 -1 恒真，是假绿）。 */
+function after(src: string, anchor: string): string {
+  const at = src.indexOf(anchor);
+  expect(at, `锚点缺失：${anchor}`).toBeGreaterThanOrEqual(0);
+  return src.slice(at);
+}
+
+/** 取锚点之前的源码段；锚点缺失直接判红。 */
+function before(src: string, anchor: string): string {
+  const at = src.indexOf(anchor);
+  expect(at, `锚点缺失：${anchor}`).toBeGreaterThanOrEqual(0);
+  return src.slice(0, at);
+}
+
 describe("feed 空降级守卫", () => {
   it("顶层 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
     const src = overlayFile("src/app/feed.xml/route.ts");
     expect(src).toContain("if (sites.length === 0) throw new Error(");
     expect(src).toContain("feed temporarily unavailable");
     // 抛错点必须在 buildFeedXml（'use cache'）内，空结果才不进缓存
-    expect(src.indexOf("sites.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
+    expect(after(src, "'use cache'")).toContain("sites.length === 0");
     expect(src).toContain("'retry-after': '300'");
   });
 
@@ -37,8 +51,7 @@ describe("feed 空降级守卫", () => {
     expect(src).toContain("video catalog temporarily unavailable");
     // 抛错点必须在 buildVideoSitemapXml（'use cache'）内，空结果才不进缓存；
     // 且在生成器调用之前，空 sitemap 根本不生成
-    expect(src.indexOf("items.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
-    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("return generateVideoSitemapXml"));
+    expect(before(after(src, "'use cache'"), "return generateVideoSitemapXml")).toContain("items.length === 0");
     expect(src).toContain("'retry-after': '300'");
   });
 
@@ -46,8 +59,7 @@ describe("feed 空降级守卫", () => {
     const src = overlayFile("src/app/videos/feed.xml/route.ts");
     expect(src).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
     expect(src).toContain("video catalog temporarily unavailable");
-    expect(src.indexOf("items.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
-    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("return generateVideoRssFeed"));
+    expect(before(after(src, "'use cache'"), "return generateVideoRssFeed")).toContain("items.length === 0");
     expect(src).toContain("'retry-after': '300'");
   });
 });

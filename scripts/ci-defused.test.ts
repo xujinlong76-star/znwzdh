@@ -92,13 +92,22 @@ function reporterStepBlock(block: string, job: string): string {
  */
 async function importPatchedLib(needle: string, replacement: string, tag: string) {
   const source = readFileSync(LIB, "utf8");
-  expect(source, `变异锚点找不到：${needle.slice(0, 48)}`).toContain(needle);
+  const traceSource = readFileSync(CI_DEFUSED_TRACE_LIB, "utf8");
+  // 读回逻辑抽到 ci-defused-trace.mjs 后，变异锚点可能在任一文件；两处都找不到才判锚点失效
+  expect(
+    source.includes(needle) || traceSource.includes(needle),
+    `变异锚点找不到：${needle.slice(0, 48)}`,
+  ).toBe(true);
   const folder = join(dir, `lib-${tag}`);
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "ci-workflow.mjs"), readFileSync(CI_WORKFLOW_LIB, "utf8"), "utf8");
-  writeFileSync(join(folder, "ci-defused-trace.mjs"), readFileSync(CI_DEFUSED_TRACE_LIB, "utf8"), "utf8");
+  writeFileSync(
+    join(folder, "ci-defused-trace.mjs"),
+    traceSource.includes(needle) ? traceSource.replace(needle, replacement) : traceSource,
+    "utf8",
+  );
   const path = join(folder, "ci-defused.mjs");
-  writeFileSync(path, source.replace(needle, replacement), "utf8");
+  writeFileSync(path, source.includes(needle) ? source.replace(needle, replacement) : source, "utf8");
   return (await import(pathToFileURL(path).href)) as typeof lib;
 }
 

@@ -527,11 +527,13 @@ describe("Playwright --with-deps 回退守卫", () => {
     expect(violations("# playwright install --with-deps 说明")).toEqual([]);
   });
 });
+/**
  * 第 8 项（2026-12-16）：verify-gates 登记的每道门禁必须自带 if: always()。
  * 2026-12-16 CI 健康核查发现 file-line-ratchet / boundaries / generated-consistency
  * 三步没有 always()：首步一红就整步 skipped、当轮没有结论（只有撤防账事后点名）。
  * docs-metrics / file-index / docs-index 已由 b469debb5 补上，本组把「全部登记门禁
  * 都独立出结论」钉成可执行判据，新增门禁登进表后自动受管。
+ */
 describe("check-ci-gate 第 8 项：verify-gates 门禁独立出结论", () => {
   const VG_GATES = ["file-line-ratchet", "boundaries", "generated-consistency"];
 

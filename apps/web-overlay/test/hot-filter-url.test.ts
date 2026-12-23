@@ -9,8 +9,9 @@
  *     + 写前比较 + 空值 delete('fq')，不留 ?fq= 残留；
  *  2. 挂载读回并入 syncFromUrl + 同一个 popstate，后退时 tab 与 fq 一起同步；
  *  3. 切页签 changeTab 全量保留参数，fq 自动保留，零改动；
- *  4. 清空路径（输入框 × + 三处空态「清空筛选条件」）零改动，走
- *     setFilterQuery('') 即自动 delete fq；
+ *  4. 清空路径：输入框 × 走 setFilterQuery('') 自动 delete fq；三处空态
+ *     「清空筛选条件」走 clearFilters，同时清筛选词与领域（领域致空、
+ *     无筛选词时只清词是死按钮），changeDomain('all') 同步删 ?domain=；
  *  5. page.tsx 从 searchParams 读 tab + fq 作首帧初值传入 HotView
  *     （initialTab / initialFilterQuery），深链首帧即正确，不闪切；
  *  6. fq 归一化复用 lib/search-page.ts 的 normalizeSearchQuery
@@ -90,19 +91,22 @@ describe("U-239：挂载读回 + popstate 同步 fq", () => {
   });
 });
 
-describe("U-239：清空路径零改动，清空后无 fq 残留", () => {
+describe("U-239：清空路径，清空后无 fq/domain 残留", () => {
   const src = overlaySource("src/app/hot/hot-view.tsx");
 
-  it("三处空态「清空筛选条件」都只 setFilterQuery('')（输入框 × 已收进 FilterBar）", () => {
+  it("三处空态「清空筛选条件」都走 clearFilters：同时清筛选词与领域", () => {
     expect(src.match(/清空筛选条件/g)).toHaveLength(3);
-    // 2026-11-25 阶段 B：输入框的清空钮收进 FilterBar 原语（清空 → onChange('')），
-    // hot-view 内只剩三处空态的 setFilterQuery('')。清空路径仍不直接操作 URL，
-    // 全文件仅一处 delete('fq')，且在写回 effect 里。
-    expect(src.match(/setFilterQuery\(''\)/g)).toHaveLength(3);
-    const clearSites = [...src.matchAll(/setFilterQuery\(''\)/g)].map((m) => m.index ?? 0);
-    for (const idx of clearSites) {
-      expect(src.slice(Math.max(0, idx - 200), idx)).not.toContain("delete('fq')");
-    }
+    // 领域致空、无筛选词时只 setFilterQuery('') 是死按钮（点击无反应），
+    // 故三处空态统一 onClick={clearFilters}；定义内清词 + changeDomain('all')
+    // （后者同步 delete ?domain=）。输入框 × 已收进 FilterBar（onChange('')）。
+    expect(src.match(/onClick=\{clearFilters\}/g)).toHaveLength(3);
+    expect(src).toContain("const clearFilters = () => {");
+    expect(src.match(/setFilterQuery\(''\)/g)).toHaveLength(1);
+    expect(src).toContain("changeDomain('all')");
+    // 清空路径仍不直接操作 fq：全文件仅一处 delete('fq')，在写回 effect 里。
+    expect(src.match(/params\.delete\('fq'\)/g)).toHaveLength(1);
+    const clearIdx = src.indexOf("setFilterQuery('')");
+    expect(src.slice(Math.max(0, clearIdx - 200), clearIdx)).not.toContain("delete('fq')");
   });
 });
 

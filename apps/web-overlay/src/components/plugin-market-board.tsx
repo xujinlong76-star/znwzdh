@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { fetchMarketplaceCards } from '@/lib/navhub-api/plugins'
-import type { MarketplaceCard } from '@/lib/plugins/marketplace-card'
+import { projectMarketplaceRankRow, type MarketplaceCard, type MarketplaceRankRow } from '@/lib/plugins/marketplace-card'
 import { getIdentity } from '@/lib/identity'
 import { useLatestAbortController } from '@/lib/use-abort-signal'
 import { PluginCard } from '@/components/plugins/plugin-card'
@@ -161,9 +161,9 @@ interface PluginMarketBoardProps {
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: MarketplaceCard[] | null
   initialRankings: {
-    popular: MarketplaceCard[]
-    rating: MarketplaceCard[]
-    fresh: MarketplaceCard[]
+    popular: MarketplaceRankRow[]
+    rating: MarketplaceRankRow[]
+    fresh: MarketplaceRankRow[]
   } | null
 }
 
@@ -272,9 +272,9 @@ export function PluginMarketBoard({
   const [studioOpen, setStudioOpen] = useState(false)
   const [featured, setFeatured] = useState<MarketplaceCard[]>(initialFeatured ?? [])
   const [rankings, setRankings] = useState<{
-    popular: MarketplaceCard[]
-    rating: MarketplaceCard[]
-    fresh: MarketplaceCard[]
+    popular: MarketplaceRankRow[]
+    rating: MarketplaceRankRow[]
+    fresh: MarketplaceRankRow[]
   }>(initialRankings ?? { popular: [], rating: [], fresh: [] })
 
   // 0 结果空态的相关插件（K18）：有筛选且 0 命中时取 3 个热门插件作下一步；
@@ -501,7 +501,7 @@ export function PluginMarketBoard({
       if (ctrl.signal.aborted) return
       // 精选卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
       setFeatured(overlayPatched(f.items, patchSeqAtIssue))
-      setRankings({ popular: popular.items, rating: rating.items, fresh: fresh.items })
+      setRankings({ popular: popular.items.map(projectMarketplaceRankRow), rating: rating.items.map(projectMarketplaceRankRow), fresh: fresh.items.map(projectMarketplaceRankRow) })
     })
     return () => {
       ctrl.abort()
@@ -544,19 +544,19 @@ export function PluginMarketBoard({
       key: 'popular' as const,
       title: '安装榜',
       icon: TrendingUp,
-      metric: (p: MarketplaceCard) => rankingMetric('popular', p),
+      metric: (p: MarketplaceRankRow) => rankingMetric('popular', p),
     },
     {
       key: 'rating' as const,
       title: '口碑榜',
       icon: Star,
-      metric: (p: MarketplaceCard) => rankingMetric('rating', p),
+      metric: (p: MarketplaceRankRow) => rankingMetric('rating', p),
     },
     {
       key: 'fresh' as const,
       title: '新作榜',
       icon: Sparkles,
-      metric: (p: MarketplaceCard) => rankingMetric('fresh', p),
+      metric: (p: MarketplaceRankRow) => rankingMetric('fresh', p),
     },
   ]
 

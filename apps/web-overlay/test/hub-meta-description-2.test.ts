@@ -25,7 +25,7 @@ const CASES: Array<{ rel: string; pattern: RegExp; min: number }> = [
   },
   {
     rel: "src/app/sites/sites-directory.tsx",
-    pattern: /\?\s*'([^']+)'/g,
+    pattern: /sitesPageDescription[\s\S]*?\?\s*'([^']+)'/g,
     min: 50,
   },
   {

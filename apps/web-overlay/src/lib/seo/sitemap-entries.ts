@@ -86,6 +86,8 @@ export const STATIC_PATHS = [
   '/videos',
   '/scenes',
   '/about',
+  // 英文入口（INT 波次）：/en 真实英文页，canonical 自指、hreflang 双向。
+  '/en',
   '/changelog',
   '/privacy',
   '/terms',

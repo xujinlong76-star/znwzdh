@@ -30,6 +30,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-23',
     entries: [
+      { title: '英文入口 /en 上线准备：英文介绍页、双向 hreflang、sitemap/页脚登记（INT 波次）', status: '进行中', evidence: '分支 feat/i18n-en-entry-1223' },
       { title: 'v1.6.0 正式部署上线：生产切换新版并公网回读通过', status: '已上线', evidence: 'Deploy #287 · a010d5bf' },
       { title: '更新日记全量历史恢复：从第一天起每次修改按日期/类型全量展示，里程碑与统计概览回归', status: '进行中', evidence: '本单 PR' },
       { title: '主 sitemap 补真实 lastmod（1636 条缺口分类处置）', status: '已合并未部署', evidence: 'PR #1374 · f72150f8' },

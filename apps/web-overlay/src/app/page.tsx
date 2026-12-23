@@ -433,8 +433,12 @@ export async function generateMetadata(): Promise<Metadata> {
     description: seo.description,
     // canonical 只写相对路径，交给 metadataBase 解析成绝对地址；
     // RSS 自动发现已上移根布局显式 link（全站一份）；此处再声明 types 会与
-    // 根布局重复输出两条 alternate，故只留 canonical。
-    alternates: { canonical: '/' },
+    // 根布局重复输出两条 alternate。languages 与 /en 英文入口双向 hreflang
+    // （INT 波次 2026-12-23），x-default 指中文首页。
+    alternates: {
+      canonical: '/',
+      languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
+    },
     // 页面级 share 元信息必须整体走 helper：裸写 openGraph 会把根布局的
     // type/siteName/locale/images 整体顶掉（Next 不深合并）
     ...(await pageShareMetadata({

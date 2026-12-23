@@ -19,7 +19,7 @@ import { createStoreAlertDeduper } from "./alert-dedupe.ts";
 import { reconcileVideoCatalogOnBoot } from "./video-catalog-boot.ts";
 import { ensureNavigationShardsFresh } from "./storage.ts";
 import { resolveSceneSummaries } from "./scene-resolve.ts";
-import { bootLog } from "./boot.ts";
+import { bootLog, runPostListenBoot, waitForBackground } from "./boot.ts";
 
 // 本地/容器启动时加载仓库根目录的 .env（Node 原生能力，零依赖）。
 // 注意：dev-all 以 apps/api 为 CWD 启动，默认的 loadEnvFile() 会找 apps/api/.env，
@@ -68,34 +68,35 @@ if (config.alertWebhook) {
 // P14-B：审计队列存量迁移与停机续跑清扫，必须在 Runner 开始认领之前完成。
 // 迁移失败不阻断启动（旧文件留底、下次启动重试），但要大声记日志——
 // 静默失败会让未终态审计任务无声消失。
-const auditStartedAt = Date.now();
-try {
-  const migrated = await migrateLegacyAuditQueue(ctx.repo);
-  if (migrated.renamedTo) {
-    console.info("[navhub-audit] 旧文件队列已迁移", migrated);
+// 冷启动异步化（2026-12-23）：本函数在 listen 后的后台串行链里执行
+// （见文件下方 runPostListenBoot），不再阻塞 readiness；顺序不变。
+async function runAuditMigration(): Promise<void> {
+  try {
+    const migrated = await migrateLegacyAuditQueue(ctx.repo);
+    if (migrated.renamedTo) {
+      console.info("[navhub-audit] 旧文件队列已迁移", migrated);
+    }
+    const requeued = await requeueShutdownCancelledAuditJobs(ctx.repo);
+    if (requeued > 0) {
+      console.info(`[navhub-audit] 停机中止的审计任务已重新排队续跑：${requeued} 个`);
+    }
+  } catch (err) {
+    console.error("[navhub-audit] 审计队列迁移/清扫失败，旧文件保留待下次启动重试", err);
   }
-  const requeued = await requeueShutdownCancelledAuditJobs(ctx.repo);
-  if (requeued > 0) {
-    console.info(`[navhub-audit] 停机中止的审计任务已重新排队续跑：${requeued} 个`);
-  }
-} catch (err) {
-  console.error("[navhub-audit] 审计队列迁移/清扫失败，旧文件保留待下次启动重试", err);
-} finally {
-  bootLog("audit", auditStartedAt);
 }
 
 // P14-C2：订阅源 Blob 存量迁移（system_states['plugins:taps'] → plugin_taps 表）。
 // 失败不阻断启动：Blob 留底，仓储首访还会再迁（ensurePluginTapsMigrated）。
-const tapsStartedAt = Date.now();
-try {
-  const tapMigration = await ctx.repo.migratePluginTapsBlob();
-  if (tapMigration.backupKey) {
-    console.info("[navhub-taps] 订阅源 Blob 已迁入 plugin_taps 表", tapMigration);
+// 同 audit：listen 后后台串行链执行。
+async function runTapsMigration(): Promise<void> {
+  try {
+    const tapMigration = await ctx.repo.migratePluginTapsBlob();
+    if (tapMigration.backupKey) {
+      console.info("[navhub-taps] 订阅源 Blob 已迁入 plugin_taps 表", tapMigration);
+    }
+  } catch (err) {
+    console.error("[navhub-taps] 订阅源存量迁移失败，Blob 保留待首访重试", err);
   }
-} catch (err) {
-  console.error("[navhub-taps] 订阅源存量迁移失败，Blob 保留待首访重试", err);
-} finally {
-  bootLog("taps", tapsStartedAt);
 }
 
 const runner = jobsEnabled
@@ -122,33 +123,38 @@ void ensureNavigationShardsFresh(ctx);
 // seed 已含同一收敛（seed.ts:382），这里重跑一次是无改动的 no-op。
 // 失败只告警、不阻断启动（与 entrypoint 同口径）；NAVHUB_SEED_ON_START=0
 // 可关闭。启动期并发写若撞锁会进告警分支，分类树可稍后手动 seed。
-const seedStartedAt = Date.now();
-if (process.env.NAVHUB_SEED_ON_START !== "0") {
-  await ctx.repo.seedCategoryRegistry().then(
-    (r) => {
-      if (r.moved > 0 || r.removedRoots.length > 0) {
-        console.info(
-          `[navhub] 启动分类树收敛：搬叶 ${r.moved} 片、删陈根 ${r.removedRoots.length} 个`,
+// 同 audit：listen 后后台串行链执行，Runner 在其后启动。
+async function runSeedCategoryRegistry(): Promise<void> {
+  if (process.env.NAVHUB_SEED_ON_START !== "0") {
+    await ctx.repo.seedCategoryRegistry().then(
+      (r) => {
+        if (r.moved > 0 || r.removedRoots.length > 0) {
+          console.info(
+            `[navhub] 启动分类树收敛：搬叶 ${r.moved} 片、删陈根 ${r.removedRoots.length} 个`,
+          );
+        }
+      },
+      (err) => {
+        console.warn(
+          "[navhub] 启动分类树收敛失败，继续启动（分类树可能为空，请手动跑 pnpm seed）：",
+          err,
         );
-      }
-    },
-    (err) => {
-      console.warn(
-        "[navhub] 启动分类树收敛失败，继续启动（分类树可能为空，请手动跑 pnpm seed）：",
-        err,
-      );
-    },
-  );
+      },
+    );
+  }
 }
 
-bootLog("seed", seedStartedAt);
+// listen 后后台串行链（audit→taps→seed→Runner 启动）的 promise，
+// listen 后赋值；停机时先等它 settle（带超时）再关 app/ctx，避免
+// 迁移/seed 写库中途被关连接。shuttingDown 防止链在停机后才启动 Runner。
+let backgroundChain: Promise<void> | null = null;
+let shuttingDown = false;
 
-// 分类注册表已收敛后再启动调度器，避免启动期 taxonomy_audit 与播种并发写分类树。
-if (runner) runner.start();
-
-// 优雅停机：停 Runner、等 in-flight 轮次、关服务与上下文后退出
+// 优雅停机：等后台链、停 Runner、等 in-flight 轮次、关服务与上下文后退出
 const shutdown = async (signal: string) => {
+  shuttingDown = true;
   app.log.info({ signal }, "正在关闭");
+  await waitForBackground(backgroundChain, 30_000);
   try {
     runner?.stop();
     // 优雅停机：等 in-flight 任务轮次完成再关连接（最多 30s）
@@ -163,6 +169,23 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 const listenStartedAt = Date.now();
 await app.listen({ port: config.port, host: config.host });
 bootLog("listen", listenStartedAt);
+
+// 冷启动异步化：audit/taps/seed/Runner 启动移到 listen 后后台串行链，
+// health/ready 先 200，不再被迁移与分类收敛拖到 readiness 超时。
+// 顺序与失败语义与原启动路径一致（失败只记日志、Runner 最后启动）。
+backgroundChain = runPostListenBoot({
+  audit: runAuditMigration,
+  taps: runTapsMigration,
+  seed: runSeedCategoryRegistry,
+  startRunner: () => {
+    // 分类注册表已收敛后再启动调度器，避免 taxonomy_audit 与播种并发写分类树；
+    // 停机已开始则不再启动（shutdown 正在等本链 settle）。
+    if (!shuttingDown && runner) runner.start();
+  },
+  onStepError: (step, err) => {
+    console.error(`[navhub-boot] 后台启动链 ${step} 步失败（不阻断服务）`, err);
+  },
+});
 
 // 场景包摘要启动预热：24 个场景 × 三步 × 检索词首次展开约 6–12s（SQLite 冷缓存），
 // 而 web 页面取数有 10s 超时。listen 后再异步预热，首个访问和预热共用同一个
@@ -186,7 +209,7 @@ console.info("  模式    " + config.mode);
 console.info("  语义检索 " + (ctx.capabilities.semantic ? "可用" : "不可用"));
 console.info("  全文检索 " + (ctx.capabilities.fts ? "可用" : "不可用"));
 console.info("  LLM 富化 " + (ctx.capabilities.llm ? "可用" : "不可用（降级为启发式）"));
-console.info("  任务队列 " + (runner ? "已启动（" + Math.round(runner.interval / 1000) + "s 轮询，单实例锁；失败指数退避重试 " + MAX_JOB_ATTEMPTS + " 次）" : "已关闭（NAVHUB_JOBS_ENABLED=0）"));
+console.info("  任务队列 " + (runner ? "后台启动中（audit/taps/seed 后启动，" + Math.round(runner.interval / 1000) + "s 轮询，单实例锁；失败指数退避重试 " + MAX_JOB_ATTEMPTS + " 次）" : "已关闭（NAVHUB_JOBS_ENABLED=0）"));
 console.info("  任务告警 " + (config.alertWebhook ? "webhook 已配置" : "未配置（仅 console.error）"));
 // 身份签名默认关闭，且关掉之后没有任何提示：收藏/历史/画像/私有草稿这些
 // 「按身份隔离」的数据，实际隔离强度只是一个可自报的字符串。横幅把它显式化。

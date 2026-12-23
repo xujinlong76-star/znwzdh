@@ -15,7 +15,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 // ssrf 能力从主入口导出（packages/ai/src/index.ts 有 export * from "./ssrf.ts"）
-import { isBlockedIp, safeFetch, SsrfBlockedError } from "@navhub/ai";
+import { isBlockedIp, safeFetch } from "@navhub/ai";
 import type { AppContext } from "../context.ts";
 import { sendError } from "../error-envelope.ts";
 
@@ -411,8 +411,10 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
                 Accept: "image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/vnd.microsoft.icon,image/avif",
               },
             });
-            // safeFetch 内部已逐跳校验并跟随重定向，这里只看最终结果
-            if (result.status >= 300 && result.status < 400) break;
+            // safeFetch 内部已逐跳校验并跟随重定向，这里只看最终结果。
+            // 单个候选失败（残余 3xx、软 404 的 200 text/html、MIME/magic
+            // 不符）只丢弃该候选、继续试队列下一个——此前一律 break，
+            // 声明列表首候选软 404 就整轮放弃（107 字母站零修复的次因）。
             if (result.status === 200) {
               // split(";")[0] 在 TS 的 noUncheckedIndexedAccess 下可能为 undefined，
               // 用 ?? "" 兜住（空串不会命中 MIME 白名单，行为安全）
@@ -420,21 +422,18 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
               if (SAFE_ICON_TYPES.test(ct)) {
                 const fetched = Buffer.from(result.body);
                 // R60：只验响应头不够——落盘前校验 magic bytes 与声明类型一致，
-                // 不一致则丢弃并走 SVG 兜底（不缓存、不回显）。
+                // 不一致则丢弃该候选（不缓存、不回显），继续试下一个。
                 if (iconBytesMatchDeclaredType(fetched, ct)) {
                   iconBuffer = fetched;
                   contentType = ct;
                   break;
                 }
-                break;
               }
-              // MIME 不在白名单（含 svg+xml）→ 不缓存不回显，直接丢弃
-              break;
+              // MIME 不在白名单（含 svg+xml）→ 不缓存不回显，丢弃该候选
             }
-          } catch (err) {
-            // 被 SSRF 防线拦下（含重定向到内网）→ 换下一个候选；
-            // 其它异常同样只记录，不中断整轮探测。
-            if (err instanceof SsrfBlockedError) break;
+          } catch {
+            // 被 SSRF 防线拦下（含重定向到内网、body_too_large）或网络异常
+            // 只废该候选，换下一个；队列有界（根 4 + 声明 ≤4），不会放大出站。
           }
         }
         // 阶段二：根路径全灭时抓首页声明图标再试（107 字母站主因）
@@ -442,7 +441,12 @@ export const assetRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app) 
           try {
             const home = await safeFetch(`https://${hostname}/`, {
               timeoutMs: 3500, maxRedirects: MAX_REDIRECT_HOPS, maxBytes: 256 * 1024,
-              headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36", Accept: "text/html" },
+              // 必须截断而非抛错：safeFetch 超 maxBytes 默认抛 body_too_large，
+              // 现代站首页 HTML 普遍 >256KB，#1362 漏传此项致二阶段在生产
+              // 整段被 catch 吞掉（107 站零修复主因；archive/similar 同款传法）。
+              // 声明 link 在 <head>，截断体足够解析。
+              truncateOnLimit: true,
+              headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36", Accept: "text/html", "Accept-Encoding": "gzip, deflate, br" },
             });
             if (home.status === 200) queue.push(...parseDeclaredIconUrls(Buffer.from(home.body).toString("utf-8"), home.finalUrl || `https://${hostname}/`));
           } catch { /* 首页不可达则走兜底 */ }

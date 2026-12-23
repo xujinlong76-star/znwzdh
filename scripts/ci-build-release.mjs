@@ -88,11 +88,13 @@ function verifyWebFingerprints(nextDir) {
   if (cssFiles.length === 0) throw new Error('No CSS chunks found in .next/static');
   if (jsFiles.length === 0) throw new Error('No JS chunks found in .next/static');
 
+  // 指纹须为现行客户端组件的真实标识（守卫 scripts/ci-build-fingerprint.test.mjs
+  // 校验每个 token 在 web 源码中存在）；旧清单四标识源码中从未存在，致 Deploy#272 误拦。
   const requiredTokens = [
-    '_nhp=',
-    'marketplace-manager-trigger',
-    'site-hero-decision-card',
-    'similar-algo-lab-toggle',
+    'site-card',
+    'global-floating-dock',
+    'plugin-market-item',
+    'focused-category-bar',
   ];
   const remaining = new Set(requiredTokens);
   for (const file of jsFiles) {

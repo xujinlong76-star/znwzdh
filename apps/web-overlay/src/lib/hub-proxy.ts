@@ -258,21 +258,28 @@ export function isLongRunningPath(path: string[] | string, method?: string): boo
   return segments.includes('ai')
 }
 
-/** 解析超时配置：非法/缺省时回落到默认值，不放大也不缩小到 0。长耗时端点自动放宽超时 */
+/**
+ * 解析超时配置：非法/缺省时回落到默认值，不放大也不缩小到 0。
+ *
+ * 两档**独立**：`NAVHUB_HUB_TIMEOUT_MS`（raw）只管默认档，
+ * 长耗时档只看 `NAVHUB_AI_TIMEOUT_MS`。此前 raw 显式值对所有路径优先，
+ * 而 docker-compose 默认注入 `NAVHUB_HUB_TIMEOUT_MS=30000`，
+ * 于是 120 秒长耗时档在 docker 部署下恒被 30 秒掐断（hub 韧性 F1）——
+ * copilot/ask/backup 等端点每次必 504，配置表面却看不出问题。
+ * 要收紧长耗时档请显式设 NAVHUB_AI_TIMEOUT_MS，不要指望 HUB 档连带。
+ */
 export function upstreamTimeoutMs(
   raw: string | undefined = process.env.NAVHUB_HUB_TIMEOUT_MS,
   path?: string[] | string,
   method?: string,
 ): number {
-  const n = Number(raw)
-  if (Number.isFinite(n) && n > 0) return n
-
   if (path !== undefined && isLongRunningPath(path, method)) {
     const aiTimeout = Number(process.env.NAVHUB_AI_TIMEOUT_MS)
     return Number.isFinite(aiTimeout) && aiTimeout > 0 ? aiTimeout : DEFAULT_AI_UPSTREAM_TIMEOUT_MS
   }
 
-  return DEFAULT_UPSTREAM_TIMEOUT_MS
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_UPSTREAM_TIMEOUT_MS
 }
 
 /**

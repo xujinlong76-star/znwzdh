@@ -24,6 +24,7 @@ import { Tag, Hash, LayoutGrid, MonitorPlay, ArrowRight, Search, X } from 'lucid
 import { reportClick, searchSites } from '@/lib/navhub-api/search';
 import { recordOfflineVisit } from '@/lib/offline-recent';
 import { type HubSite } from '@/lib/navhub-api/types';
+import { projectTagSiteCards, type TagSiteCard } from '@/lib/tag-site-card';
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { getIdentity } from '@/lib/identity'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
@@ -49,7 +50,7 @@ export function TagResultsBoard({
   tagDescription,
 }: {
   slug: string
-  initialSites: HubSite[]
+  initialSites: TagSiteCard[]
   degraded: boolean
   /**
    * 本标签收录超出单次取数上限（100）：页面列出的是前 100 个，不是全部。
@@ -59,7 +60,7 @@ export function TagResultsBoard({
   /** 标签自身描述（≥5 站标签已由 scripts/tag-descriptions.mjs 回填）；null 时 hero 用通用文案 */
   tagDescription?: string | null
 }) {
-  const [sites, setSites] = useState<HubSite[]>(initialSites)
+  const [sites, setSites] = useState<TagSiteCard[]>(initialSites)
   const [loading, setLoading] = useState(false)
   const [degraded, setDegraded] = useState(initialDegraded)
   const [truncated, setTruncated] = useState(initialTruncated)
@@ -94,10 +95,13 @@ export function TagResultsBoard({
     void searchSites({ q: '', tag: slug, limit: 100, status: 'active', identity }).then((res) => {
       if (cancelled) return
       // 与 SSR 的 loadTagPage 同口径：只保留 active，别让重试把 broken/pending 放上页面
+      // 重试回填同样过投影：岛内只有 TagSiteCard 一种形状（见 lib/tag-site-card）
       setSites(
-        res.hits
-          .map((h) => h.site)
-          .filter((s): s is HubSite => s !== null && s.status === 'active'),
+        projectTagSiteCards(
+          res.hits
+            .map((h) => h.site)
+            .filter((s): s is HubSite => s !== null && s.status === 'active'),
+        ),
       )
       setDegraded(Boolean(res.degraded))
       setTruncated(Boolean(res.hasMore))

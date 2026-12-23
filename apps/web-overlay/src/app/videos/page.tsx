@@ -9,6 +9,8 @@ import { applyVideoTotalCounts, countVisibleVideos } from '@/lib/video-count'
 import { withSignedVideoIcons } from '@/lib/media-proxy'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { JsonLd } from '@/components/json-ld'
+import { Breadcrumbs } from '@/components/breadcrumbs'
+import { Container } from '@/components/ui/container'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { generateVideoItemListSchema } from '@/lib/video-seo'
 import type { NavigationData } from '@/types/navigation'
@@ -138,6 +140,19 @@ export default async function VideosPage() {
       {origin && visibleVideos.length > 0 ? (
         <JsonLd data={generateVideoItemListSchema(visibleVideos, origin, '视频教程中心')} />
       ) : null}
+      {/* 面包屑（#844，2026-12-24）：本页此前只有 ItemList、无可见面包屑
+          与 BreadcrumbList，枢纽层足迹断档（/drama、/sites 等同级枢纽
+          均有）。服务端 Breadcrumbs 同源出可见 DOM + JSON-LD，照
+          /drama 同形包裹；降级空目录时页面 noindex，面包屑仍给用户
+          导航价值，JSON-LD 由组件按 origin 缺失自动降级不输出。 */}
+      <Container className="pt-4 sm:pt-6">
+        <Breadcrumbs
+          items={[
+            { label: '首页', path: '/' },
+            { label: '视频教程中心', path: '/videos' },
+          ]}
+        />
+      </Container>
       <VideoContentLazy navigationData={initialNavigationData} siteData={siteData} />
       <ScrollToTop />
     </>

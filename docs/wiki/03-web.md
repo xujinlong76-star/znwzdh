@@ -85,7 +85,7 @@ const HUB_BASE = (process.env.NAVHUB_STORAGE_BASE_URL
 | 空响应体 | 给 `{}`，避免前端 `JSON.parse` 炸裂 |
 | **空体状态码** | `304 / 204 / 205` 按 RFC **返回 null body**——带 body 构造 Response 会直接抛 `TypeError` |
 | **二进制响应** | 非文本 `content-type` 走 `arrayBuffer` 字节透传（`.text()` 会按 UTF-8 解码把内容解码坏） |
-| **上游超时** | `NAVHUB_HUB_TIMEOUT_MS`（默认 30000，毫秒）到点中止 → **504**；连不上 → **502** `{error: "NavHub 中枢不可用"}`。**SSE 例外**：拿到事件流响应头即解除定时器，否则看板推流会被掐断 |
+| **上游超时** | 分两档独立：默认档 `NAVHUB_HUB_TIMEOUT_MS`（默认 30000，毫秒）、长耗时档 `NAVHUB_AI_TIMEOUT_MS`（默认 120000，copilot/ask/backup 等），互不覆盖；到点中止 → **504**；连不上 → **502** `{error: "NavHub 中枢不可用"}`。**SSE 例外**：拿到事件流响应头即解除定时器，否则看板推流会被掐断 |
 | 方法 | GET / POST / PUT / PATCH / DELETE 全转发 |
 
 > 判定逻辑（超时、响应头白名单、空体状态码、文本/二进制）抽在 `@/lib/hub-proxy` 里并有 14 条单测，路由只留 I/O —— 因为路由 import 了 next-auth，在单测里拉起整套鉴权栈既慢又脆。

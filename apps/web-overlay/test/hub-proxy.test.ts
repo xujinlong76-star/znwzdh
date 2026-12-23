@@ -160,8 +160,24 @@ describe("upstreamTimeoutMs", () => {
     expect(upstreamTimeoutMs(undefined, ["ask"])).toBe(DEFAULT_AI_UPSTREAM_TIMEOUT_MS);
     expect(upstreamTimeoutMs(undefined, ["ask", "status"], "GET")).toBe(DEFAULT_UPSTREAM_TIMEOUT_MS);
     expect(upstreamTimeoutMs(undefined, ["ask", "status"])).toBe(DEFAULT_UPSTREAM_TIMEOUT_MS);
-    // 显式配置仍然优先
-    expect(upstreamTimeoutMs("8000", ["copilot", "chat"])).toBe(8000);
+    // 两档独立（hub 韧性 F1）：HUB 显式值只管默认档，不得杀死长耗时档。
+    // docker-compose 曾默认注入 NAVHUB_HUB_TIMEOUT_MS=30000，
+    // 旧逻辑下 copilot/backup 等 120 秒档在 docker 部署恒被 30 秒掐断。
+    expect(upstreamTimeoutMs("8000", ["copilot", "chat"])).toBe(DEFAULT_AI_UPSTREAM_TIMEOUT_MS);
+    expect(upstreamTimeoutMs("30000", ["backup", "export"])).toBe(DEFAULT_AI_UPSTREAM_TIMEOUT_MS);
+    expect(upstreamTimeoutMs("8000", ["sites", "detail"])).toBe(8000);
+    // 长耗时档只看 NAVHUB_AI_TIMEOUT_MS；非法值回落 120 秒默认
+    const prevAi = process.env.NAVHUB_AI_TIMEOUT_MS;
+    try {
+      process.env.NAVHUB_AI_TIMEOUT_MS = "45000";
+      expect(upstreamTimeoutMs("8000", ["copilot", "chat"])).toBe(45000);
+      expect(upstreamTimeoutMs(undefined, ["sites", "detail"])).toBe(DEFAULT_UPSTREAM_TIMEOUT_MS);
+      process.env.NAVHUB_AI_TIMEOUT_MS = "abc";
+      expect(upstreamTimeoutMs(undefined, ["copilot", "chat"])).toBe(DEFAULT_AI_UPSTREAM_TIMEOUT_MS);
+    } finally {
+      if (prevAi === undefined) delete process.env.NAVHUB_AI_TIMEOUT_MS;
+      else process.env.NAVHUB_AI_TIMEOUT_MS = prevAi;
+    }
   });
 
   it("代理把超时与连不上分开回报（前端据此说人话）", () => {

@@ -115,6 +115,8 @@ describe("listen 后后台串行链（提交2）", () => {
     const chainIdx = mainSrc.indexOf("runPostListenBoot(");
     expect(listenIdx).toBeGreaterThanOrEqual(0);
     expect(chainIdx).toBeGreaterThan(listenIdx);
+    // listen 期间收到停机信号则不再 kick 后台链（fresh 复核 ISSUE-2）
+    expect(mainSrc).toContain("backgroundChain = shuttingDown ? null : runPostListenBoot(");
     const runnerStarts = [...mainSrc.matchAll(/runner\.start\(\)/g)];
     expect(runnerStarts).toHaveLength(1);
     expect(runnerStarts[0].index!).toBeGreaterThan(listenIdx);

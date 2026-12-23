@@ -173,7 +173,8 @@ bootLog("listen", listenStartedAt);
 // 冷启动异步化：audit/taps/seed/Runner 启动移到 listen 后后台串行链，
 // health/ready 先 200，不再被迁移与分类收敛拖到 readiness 超时。
 // 顺序与失败语义与原启动路径一致（失败只记日志、Runner 最后启动）。
-backgroundChain = runPostListenBoot({
+// listen 期间已收到停机信号则不再 kick 后台链，避免关停后又启动迁移/seed。
+backgroundChain = shuttingDown ? null : runPostListenBoot({
   audit: runAuditMigration,
   taps: runTapsMigration,
   seed: runSeedCategoryRegistry,

@@ -89,7 +89,7 @@ export async function waitForBackground(
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
-      chain.catch(() => {}),
+      chain.catch(() => { /* 链本身永不 reject，此处只防停机等待被链异常打断 */ }),
       new Promise<void>((resolve) => {
         timer = setTimeout(resolve, timeoutMs);
         timer.unref?.();

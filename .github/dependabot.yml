@@ -18,6 +18,16 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    # typescript >=6 冻结（2026-12-23 fixall）：设计为双版本——门禁用 typescript7
+    # 别名（npm:typescript@7.0.2），lint/Next/工具锁 typescript 5.9.3
+    # （scripts/typecheck.test.ts 守卫）。#1136 把 typescript 升到 7.1.2 后
+    # typescript-eslint 报 does not support TS 7.0、notifications 测试的
+    # ts.transpileModule/ScriptTarget API 被移除，前端/SQLite/ISR/E2E 级联红。
+    # 解冻条件：typescript-eslint 支持 TS7 且 transpileModule 用法迁移完成，
+    # 走专门 TS7 迁移切片，不走 dependabot 自动单。
+    ignore:
+      - dependency-name: "typescript"
+        versions: [">=6.0.0"]
     groups:
       security:
         applies-to: security-updates

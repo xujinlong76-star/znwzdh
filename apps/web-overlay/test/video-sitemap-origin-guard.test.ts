@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest'
 describe('视频 sitemap/feed origin 只认配置', () => {
   it.each([
     'src/app/videos/sitemap.xml/route.ts',
+    // 2026-12-23 分片改造新增子片路由，同纪律纳入守卫
+    'src/app/videos/sitemap/[shard]/route.ts',
     'src/app/videos/feed.xml/route.ts',
   ])('%s 用 configuredSiteOrigin 且不读请求头兜底', (rel) => {
     const src = readFileSync(join(process.cwd(), 'apps/web-overlay', rel), 'utf8')

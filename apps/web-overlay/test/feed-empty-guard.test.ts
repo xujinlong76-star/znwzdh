@@ -46,13 +46,22 @@ describe("feed 空降级守卫", () => {
   });
 
   it("视频 sitemap：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
-    const src = overlayFile("src/app/videos/sitemap.xml/route.ts");
-    expect(src).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
-    expect(src).toContain("video catalog temporarily unavailable");
-    // 抛错点必须在 buildVideoSitemapXml（'use cache'）内，空结果才不进缓存；
-    // 且在生成器调用之前，空 sitemap 根本不生成
-    expect(before(after(src, "'use cache'"), "return generateVideoSitemapXml")).toContain("items.length === 0");
-    expect(src).toContain("'retry-after': '300'");
+    // 2026-12-23 分片改造：生成层移入 lib/video-sitemap-server.ts（index+子片共用），
+    // 空集抛错断言随之迁移到该文件，503 断言仍钉 index/子片两路由，意图不变。
+    const lib = overlayFile("src/lib/video-sitemap-server.ts");
+    expect(lib).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
+    // 抛错点必须在共用取数函数内、生成器调用之前，空 sitemap 根本不生成；
+    // 取数函数只被两个 'use cache' 生成函数调用，抛错不进缓存
+    expect(before(lib, "return generateVideoSitemapIndexXml")).toContain("items.length === 0");
+    expect(before(lib, "return generateVideoSitemapXml")).toContain("items.length === 0");
+    for (const route of [
+      "src/app/videos/sitemap.xml/route.ts",
+      "src/app/videos/sitemap/[shard]/route.ts",
+    ]) {
+      const src = overlayFile(route);
+      expect(src).toContain("video catalog temporarily unavailable");
+      expect(src).toContain("'retry-after': '300'");
+    }
   });
 
   it("视频 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {

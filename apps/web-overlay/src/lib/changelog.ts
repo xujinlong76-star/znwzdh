@@ -26,6 +26,8 @@ export interface ChangelogDay {
   version: string
   summary: string | null
   count: number
+  /** 分页切片时该日原始总条数（count 为本页实际渲染条数）；未分页时缺省 */
+  totalCount?: number
   counts: Record<ChangelogGroup, number>
   commits: ChangelogCommit[]
 }
@@ -317,6 +319,77 @@ export function filterChangelogScope(
   }
 }
 
+/**
+ * 每页渲染的提交行上限（2026-12-24 瘦身）。
+ * 为什么按「行」而不是按「天」：默认视图取最近 7 个活跃日，但清仓期单日
+ * 可达 563 条、7 日合计 1,833 条，全量行渲染 + RSC flight 重复把
+ * /changelog 撑到 2.30MB。按行分页后每页恒定 ≤250 行，
+ * 月归档 / 筛选 / 搜索同样受益，全部记录仍可经分页到达。
+ */
+export const CHANGELOG_PAGE_SIZE = 250
+
+/** 归一化 ?page= 参数（非法 / 小于 1 一律回退第 1 页） */
+export function normalizeChangelogPage(raw: string | undefined): number {
+  const n = Number.parseInt((raw ?? '').trim(), 10)
+  return Number.isFinite(n) && n >= 1 ? n : 1
+}
+
+export interface ChangelogPage {
+  days: ChangelogDay[]
+  page: number
+  totalPages: number
+  totalCommits: number
+  /** 本页第一条在全量中的序号（1 起）；无数据时为 0 */
+  shownFrom: number
+  /** 本页最后一条在全量中的序号；无数据时为 0 */
+  shownTo: number
+}
+
+/**
+ * 把已筛选的 days 按提交行分页：保持日期倒序与日内顺序，
+ * 跨页的同一天在两页各出现一次（count 为本页条数、totalCount 为当日总数，
+ * summary 只在该日首片出现，避免重复）。
+ * 页码越界钳制到最后一页，不报 404。
+ */
+export function paginateChangelogDays(
+  days: ChangelogDay[],
+  page: number,
+  pageSize: number = CHANGELOG_PAGE_SIZE,
+): ChangelogPage {
+  const totalCommits = days.reduce((n, d) => n + d.commits.length, 0)
+  const totalPages = Math.max(1, Math.ceil(totalCommits / pageSize))
+  const current = Math.min(Math.max(1, page), totalPages)
+  const start = (current - 1) * pageSize
+  const end = start + pageSize
+  const out: ChangelogDay[] = []
+  let offset = 0
+  for (const day of days) {
+    const dayStart = offset
+    offset += day.commits.length
+    if (offset <= start || dayStart >= end) continue
+    const from = Math.max(0, start - dayStart)
+    const commits = day.commits.slice(from, from + (end - Math.max(start, dayStart)))
+    const counts: Record<ChangelogGroup, number> = { feat: 0, fix: 0, perf: 0, security: 0, other: 0 }
+    for (const c of commits) counts[c.g] += 1
+    out.push({
+      ...day,
+      summary: from === 0 ? day.summary : null,
+      commits,
+      count: commits.length,
+      totalCount: day.commits.length,
+      counts,
+    })
+  }
+  return {
+    days: out,
+    page: current,
+    totalPages,
+    totalCommits,
+    shownFrom: totalCommits === 0 ? 0 : start + 1,
+    shownTo: Math.min(end, totalCommits),
+  }
+}
+
 /** 构造带版本/类型/关键词筛选参数的 /changelog 链接 */
 export function changelogFilterHref(opts: {
   month?: string | null
@@ -324,6 +397,7 @@ export function changelogFilterHref(opts: {
   version?: string | null
   group?: ChangelogGroupFilter
   q?: string
+  page?: number
 }): string {
   const params: string[] = []
   if (opts.month) params.push('month=' + encodeURIComponent(opts.month))
@@ -331,6 +405,7 @@ export function changelogFilterHref(opts: {
   if (opts.version) params.push('version=' + encodeURIComponent(opts.version))
   if (opts.group && opts.group !== 'all') params.push('group=' + opts.group)
   if (opts.q) params.push('q=' + encodeURIComponent(opts.q))
+  if (opts.page && opts.page > 1) params.push('page=' + opts.page)
   return params.length > 0 ? '/changelog?' + params.join('&') : '/changelog'
 }
 

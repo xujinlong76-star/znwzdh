@@ -4,6 +4,9 @@ import { Footer } from '@/components/footer'
 import { GlobalTopBar } from '@/components/global-top-bar'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { HreflangLinks } from '@/lib/seo/hreflang-links'
+import { JsonLd } from '@/components/json-ld'
+import { webPageLd } from '@/lib/seo/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
 import Script from 'next/script'
 
 /**
@@ -23,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
       canonical: '/en',
       languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
     },
-    ...(await pageShareMetadata({ url: '/en', title, description })),
+    ...(await pageShareMetadata({ url: '/en', title, description, locale: 'en_US' })),
   }
 }
 
@@ -39,9 +42,23 @@ const SECTIONS: ReadonlyArray<{ href: string; label: string; note: string }> = [
 ]
 
 export default function EnglishEntryPage() {
+  // origin 只读配置：缺 NAVHUB_SITE_URL 时不输出 JSON-LD（与首页同降级口径，
+  // 绝不把 localhost/相对地址烤进结构化数据）。
+  const origin = configuredSiteOrigin()
   return (
     <>
       <HreflangLinks />
+      {origin ? (
+        <JsonLd
+          data={webPageLd(origin, {
+            path: '/en',
+            name: '58q8 — AI Tools & Website Directory (English)',
+            description:
+              '58q8 is a curated directory of AI tools and useful websites, organized by category and task scenario, with verified pricing, free-tier and availability notes.',
+            inLanguage: 'en',
+          })}
+        />
+      ) : null}
       {/* 根布局 html lang 恒 zh-CN（全站共用根布局，无法按路由切换）；
           本页水合前把 documentElement.lang 改 en，main 同步标 lang=en，
           读屏/翻译按英文处理。SSR 首字节 html lang 仍 zh-CN 为已知残余。 */}

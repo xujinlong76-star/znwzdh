@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T09:51:12.064Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T10:15:22.341Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -28,9 +28,9 @@
 | `packages/core` | 222 | 222 | 0 |
 | `packages/mcp` | 34 | 34 | 0 |
 | `packages/store` | 272 | 272 | 0 |
-| `scripts` | 415 | 415 | 0 |
+| `scripts` | 416 | 416 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12557** | **5889** | **6667** |
+| **合计** | **12558** | **5890** | **6667** |
 
 ## `根级文件`
 
@@ -5738,7 +5738,8 @@
 | `scripts/check-web-config-parity.test.ts` | 48 |
 | `scripts/check-web-overlay-staged.test.ts` | 188 |
 | `scripts/check-web-overlay.mjs` | 312 |
-| `scripts/ci-build-release.mjs` | 278 |
+| `scripts/ci-build-fingerprint.test.mjs` | 23 |
+| `scripts/ci-build-release.mjs` | 280 |
 | `scripts/ci-defused-gates.mjs` | 216 |
 | `scripts/ci-defused-thickness.test.ts` | 160 |
 | `scripts/ci-defused.test.ts` | 1414 |

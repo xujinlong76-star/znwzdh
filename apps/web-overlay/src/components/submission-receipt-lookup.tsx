@@ -38,7 +38,7 @@ export function SubmissionReceiptLookup() {
         setReceipt(null)
         try {
             const res = await fetch('/api/submissions/receipt/' + encodeURIComponent(id), { cache: 'no-store' })
-            const body = (await res.json().catch(() => null)) as { receipt?: Receipt; message?: string } | null
+            const body = (await res.json().catch(() => { /* 非 JSON 响应按查询失败处理，理由见下方 setError */ return null })) as { receipt?: Receipt; message?: string } | null
             if (!res.ok || !body?.receipt) {
                 setError(res.status === 404 ? '回执不存在，请确认查询凭据完整无误' : (body?.message || '查询失败，请稍后重试'))
                 return

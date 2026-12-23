@@ -4,7 +4,7 @@
  *
  * 为什么单独装 `typescript7` 别名：
  *   - TS 7 native 没有 compiler API，typescript-eslint 的 peer 仍要求 <6.1；
- *   - 各包清单继续 pin typescript 5.9.3，lint / Next / 构建工具保持原样；
+ *   - 各包清单 typescript 名下放 @typescript/typescript6（TS6 API），lint / Next / 构建工具走该 API；
  *   - 门禁编译器与工具链编译器分离，才能在不牺牲 lint 的前提下拿到 native 提速。
  *
  * 用法：
@@ -77,4 +77,4 @@ if (failed > 0) {
   console.error(`[typecheck] 失败：${failed}/${packages.length} 个包（${seconds}s）`);
   process.exit(1);
 }
-console.log(`[typecheck] 通过：${packages.length} 个包（${seconds}s，TypeScript 7.0.2 native）`);
+console.log(`[typecheck] 通过：${packages.length} 个包（${seconds}s，TypeScript 7.1.2 native）`);

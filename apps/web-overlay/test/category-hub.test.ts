@@ -80,7 +80,7 @@ describe('分类页结构', () => {
     // 达标判定在 loadCategoryPage（category-board），页面只消费 qualifies
     const board = overlayFile(BOARD)
     expect(board).toContain('MIN_SITES_FOR_CATEGORY_INDEX')
-    expect(board).toMatch(/sites\.length\s*>=\s*MIN_SITES_FOR_CATEGORY_INDEX\s*\|\|\s*Boolean\(res\?\.hasMore\)/)
+    expect(board).toContain('dedupedSites.length >= MIN_SITES_FOR_CATEGORY_INDEX')
     expect(overlayFile(ROUTE)).toMatch(/!data\.category\s*\|\|\s*!data\.qualifies/)
   })
 

@@ -27,7 +27,8 @@ describe('dock-overlap 滚到底守卫（fixall 2026-12-21）', () => {
     const marker = '滚到底：浮坞不得压住页脚版权文本';
     const at = src.indexOf(marker);
     expect(at, 'dock-overlap 页脚段应在 responsive-matrix.spec.ts 内').toBeGreaterThan(-1);
-    const segment = src.slice(at, at + 1600);
+    // 窗口须覆盖到零重叠断言（footHits 收集段在标记后约 2.4k 字符处）
+    const segment = src.slice(at, at + 3200);
     expect(segment).toContain('for (let i = 0; i < 10; i++)');
     expect(segment).toContain('document.documentElement.scrollHeight');
     expect(segment).toContain('window.scrollY + window.innerHeight');

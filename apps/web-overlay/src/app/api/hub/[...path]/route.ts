@@ -376,8 +376,15 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   }
 
   // 面板搜索短时缓存：身份裁决之后、上游 fetch 之前查（见文件头注释）。
+  // 带 Authorization 的请求不进缓存：该头经白名单原样转发中枢，中枢可按
+  // token 个性化重排，而缓存键只有裁决身份 + 查询串——不同 Bearer 同身份
+  // 会在 20s 内串到彼此的结果。跳过读/写（searchCacheKey 为 null 时
+  // 下方 set 同样不执行），不把原始 token 拼进键里留内存。
   const searchCacheKey =
-    method === 'GET' && cleanPath.length === 1 && cleanPath[0] === 'search'
+    method === 'GET' &&
+    cleanPath.length === 1 &&
+    cleanPath[0] === 'search' &&
+    !headers['authorization']
       ? `${resolvedIdentity ?? 'anon-none'}\n${url.search}`
       : null
   if (searchCacheKey) {
@@ -420,6 +427,13 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       {
         ...hubGuardOptions(normalizedBase),
         timeoutMs,
+        // 内层计时器只覆盖响应头等待：SSE 长连接（ask/copilot/stats/jobs）
+        // 头到后还要推流数分钟，内层总超时会在 timeoutMs 到点掐断推流，
+        // 与 hub-proxy.ts「SSE 拿到响应头后必须解除定时器」契约矛盾——
+        // 此前只 clear 外层 deadline，内层这一路漏了。非流式响应的总超时
+        // 不因此放宽：外层 deadline signal 在 finally 前一直有效，慢体
+        // 到点仍被 upstreamSignal abort；流式才在下方 clear 外层。
+        headerTimeoutOnly: true,
         // 备份下载走流式透传、不进内存；上限只拦声明长度，512MB 覆盖全量备份体量。
         maxBytes: 512 * 1024 * 1024,
         signal: upstreamSignal,

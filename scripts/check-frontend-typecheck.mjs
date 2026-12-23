@@ -33,7 +33,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB = join(ROOT, "apps", "web");
-const TSC = join(ROOT, "node_modules", "typescript", "bin", "tsc");
+const TSC = join(ROOT, "node_modules", "typescript7", "bin", "tsc");
 const argv = process.argv.slice(2);
 const P = "[frontend-typecheck] ";
 

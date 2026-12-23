@@ -28,7 +28,9 @@ describe('/submit 收录口径', () => {
   it('面包屑走 Breadcrumbs 同源组件，无手写旧口径', () => {
     expect(page).toContain("import { Breadcrumbs } from '@/components/breadcrumbs'")
     expect(page).toContain("{ label: '网站投稿收录', path: '/submit' }")
-    expect(page).not.toContain('社区收录提案')
+    // 旧口径只许出现在解释为何删除的注释里；剥注释后正文不得再有
+    const codeOnly = page.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+    expect(codeOnly).not.toContain('社区收录提案')
   })
 
   it('保持可索引：不下发 noindex', () => {

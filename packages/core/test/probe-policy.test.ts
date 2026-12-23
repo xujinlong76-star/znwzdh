@@ -96,7 +96,7 @@ describe("异常口径：慢 ≠ 死", () => {
       expect(warn).toHaveBeenCalledTimes(1);
       const line = String(warn.mock.calls[0]?.[0] ?? "");
       expect(line).not.toMatch(/[\r\n]/);
-      expect(line).toContain("url=https://example.com/ 伪造行");
+      expect(line).toContain('url="https://example.com/\\r\\n伪造行"'); // 带引号+转义字面量，真实换行已被压掉（上一行 not.toMatch 锁死）
     } finally {
       warn.mockRestore();
     }

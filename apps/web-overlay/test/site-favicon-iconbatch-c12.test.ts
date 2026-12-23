@@ -247,7 +247,7 @@ describe('resolveSiteIcon（图标修复 C 类第 12 批）', () => {
     const dir = fileURLToPath(new URL('../public/brand-icons/', import.meta.url))
     // chinatax.png：967×217 宽版页眉标原样，不裁、不压方形、尺寸保持。
     expect(readPngDimensions(readFileSync(`${dir}chinatax.png`))).toEqual({ width: 967, height: 217 })
-    expect(statSync(`${dir}chinatax.png`).size).toBe(98842)
+    expect(statSync(`${dir}chinatax.png`).size).toBe(95184) // 2026-12-23 图标压缩合入后字节数更新，仍超 15KB 原样接线
     // forestry.jpg：58×53 JPEG 原样（源 .ico 内容实为 JPEG，按内容解码）。
     expect(readJpegDimensions(readFileSync(`${dir}forestry.jpg`))).toEqual({ width: 58, height: 53 })
     expect(statSync(`${dir}forestry.jpg`).size).toBe(21108)

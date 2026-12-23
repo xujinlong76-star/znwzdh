@@ -86,7 +86,8 @@ function overlayFile(rel: string): string {
 const CASES: Array<{ file: string; fallbackSnippet: string }> = [
   {
     file: "src/app/brief/page.tsx",
-    fallbackSnippet: "url: '/brief',\n        title: '每日简报',",
+    // 降级标题现为存档日期模板形态（与本页 title 同源），不再是写死通用题
+    fallbackSnippet: "url: '/brief',\n      title: brief ?",
   },
   {
     file: "src/app/scenes/page.tsx",
@@ -100,7 +101,7 @@ const CASES: Array<{ file: string; fallbackSnippet: string }> = [
     file: "src/app/pub/compare/[slug]/page.tsx",
     // 标题/描述抽共享 fallback 对象同源（seo-pub-compare-share 守卫锁
     // 写死通用题只许一处），工厂调用 spread 该对象。
-    fallbackSnippet: "pageShareMetadata({ url: canonical, ...fallback })",
+    fallbackSnippet: "pageShareMetadata({ url: canonical, title: fallback.title, description: fallback.description })",
   },
 ];
 

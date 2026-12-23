@@ -572,6 +572,7 @@
       "apps/api/src/routes/import-health.ts",
       "apps/api/src/routes/import-privacy-gate.ts",
       "apps/api/src/routes/me-scenes.ts",
+      "apps/api/src/routes/me-account-security.ts",
       "apps/api/src/routes/plugin-audit-jobs.ts",
       "apps/api/src/routes/plugin-idempotency.ts",
       "apps/api/src/routes/plugins/plugin-job-status.ts",
@@ -996,6 +997,7 @@
         "functions": 100.0,
         "branches": 50.0
       },
+      "apps/api/src/routes/me-account-security.ts": { "lines": 90, "functions": 90, "branches": 50 },
       "apps/api/src/routes/plugin-audit-jobs.ts": {
         "lines": 96.38,
         "functions": 100.0,

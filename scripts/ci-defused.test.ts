@@ -24,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LIB = join(REPO_ROOT, "scripts/lib/ci-defused.mjs");
 const CI_WORKFLOW_LIB = join(REPO_ROOT, "scripts/lib/ci-workflow.mjs");
+const CI_DEFUSED_TRACE_LIB = join(REPO_ROOT, "scripts/lib/ci-defused-trace.mjs");
 const CLI = join(REPO_ROOT, "scripts/ci-defused-gates.mjs");
 const REAL_CI = join(REPO_ROOT, ".github/workflows/ci.yml");
 
@@ -85,16 +86,28 @@ function reporterStepBlock(block: string, job: string): string {
 
 /**
  * 把 lib 源码原样复制进临时目录、打一个补丁再 import 回来——用来证明「每条判据都在
- * 真正起作用」。同目录再拷一份 ci-workflow.mjs，因为被测 lib 用相对路径 import 它。
+ * 真正起作用」。同目录再拷 ci-workflow.mjs 与 ci-defused-trace.mjs，因为被测 lib
+ * 用相对路径 import 它俩（漏拷 trace 时 17 条变异用例全以 Cannot find module 红，
+ * 不是判据失效——2026-12-23 #1323 实测）。
  */
 async function importPatchedLib(needle: string, replacement: string, tag: string) {
   const source = readFileSync(LIB, "utf8");
-  expect(source, `变异锚点找不到：${needle.slice(0, 48)}`).toContain(needle);
+  const traceSource = readFileSync(CI_DEFUSED_TRACE_LIB, "utf8");
+  // 读回逻辑抽到 ci-defused-trace.mjs 后，变异锚点可能在任一文件；两处都找不到才判锚点失效
+  expect(
+    source.includes(needle) || traceSource.includes(needle),
+    `变异锚点找不到：${needle.slice(0, 48)}`,
+  ).toBe(true);
   const folder = join(dir, `lib-${tag}`);
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "ci-workflow.mjs"), readFileSync(CI_WORKFLOW_LIB, "utf8"), "utf8");
+  writeFileSync(
+    join(folder, "ci-defused-trace.mjs"),
+    traceSource.includes(needle) ? traceSource.replace(needle, replacement) : traceSource,
+    "utf8",
+  );
   const path = join(folder, "ci-defused.mjs");
-  writeFileSync(path, source.replace(needle, replacement), "utf8");
+  writeFileSync(path, source.includes(needle) ? source.replace(needle, replacement) : source, "utf8");
   return (await import(pathToFileURL(path).href)) as typeof lib;
 }
 

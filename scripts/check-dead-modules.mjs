@@ -87,6 +87,10 @@ let BASELINE = [
   "apps/web-overlay/src/registry/new-york/ui/toggle.tsx",
   // --- 2026-12-12 合并登记（#598 子模块拆分后 barrel 仅测试面引用，结论见 BASELINE_NOTES）---
   "apps/web-overlay/src/lib/navhub-api.ts",
+  // --- 2026-12-23 fixall 登记（#1323 红簇）：三者均无 src 引用，结论见 BASELINE_NOTES ---
+  "apps/web-overlay/src/lib/modular/accent-colors.ts",
+  "apps/web-overlay/src/lib/seo/sitemap-failure.ts",
+  "apps/web-overlay/src/lib/set-own-record-value.ts",
 ];
 
 /**
@@ -118,6 +122,12 @@ let BASELINE = [
  *     （最后一个注意与**活跃**的 lib/notification-badge.ts 区分：前者是组件、后者是工具）
  */
 let BASELINE_NOTES = {
+  "apps/web-overlay/src/lib/seo/sitemap-failure.ts":
+    "keep（C 守卫测试面）：仅 test/sitemap-failure.test.ts import，src 无引用；删前须先处置该守卫测试（2026-12-23 fixall 登记）",
+  "apps/web-overlay/src/lib/modular/accent-colors.ts":
+    "delete 待处置：仅 docs 与 no-raw-palette-baseline.json 提及，无 src/测试引用；删除须同步 apps/web 镜像与 palette 基线（2026-12-23 fixall 登记）",
+  "apps/web-overlay/src/lib/set-own-record-value.ts":
+    "delete 待处置：仅 docs 提及，无 src/测试引用；删除须同步 apps/web 镜像（2026-12-23 fixall 登记）",
   "apps/web-overlay/src/lib/video-opaque-sandbox.ts":
     "keep（C 守卫测试面）：fullscan 删除生产消费方后仅 opaque-code-sandbox-guard/video-evolution 等测试 import 与读源码断言；沙盒实现保留待视频代码学习入口恢复，删了守卫先红（2026-12-12 fullscan 登记）",
   "apps/web-overlay/src/lib/navhub-api.ts":

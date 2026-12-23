@@ -106,7 +106,7 @@ describe("/pub/[slug] opengraph-image 路由", () => {
     const card = await render("导航页");
     expect(card.element.props).toMatchObject({
       hero: "0 SITES",
-      metaLine: "a shared navigation page on Shanyanghu",
+      metaLine: "a shared navigation page on 58q8",
     });
   });
 
@@ -133,7 +133,7 @@ describe("/pub/[slug] opengraph-image 路由", () => {
     mocks.hubGetProbe.mockResolvedValue({ status: "miss" });
     const card = await render("导航页");
     expect(card.element.props).toMatchObject({
-      hero: "Shanyanghu",
+      hero: "58q8",
       metaLine: "shared navigation pages",
     });
   });

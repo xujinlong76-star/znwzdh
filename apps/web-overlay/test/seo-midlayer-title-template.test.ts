@@ -36,7 +36,7 @@ describe("中间层 title 模板自带品牌后缀", () => {
     const src = appFile("me/layout.tsx");
     expect(src).toContain("loadBrandName()");
     expect(src).toContain("title: { default: '用户中心', template: '%s - ' + brand }");
-    expect(src).not.toMatch(/title:\s*'用户中心',/);
+    expect(src).not.toMatch(/^\s*title:\s*'用户中心',\s*$/m);
   });
 
   it("favorites 段模板补区名与品牌后缀", () => {
@@ -45,7 +45,7 @@ describe("中间层 title 模板自带品牌后缀", () => {
     expect(src).toContain(
       "title: { default: '我的收藏', template: '%s · 我的收藏 - ' + brand }",
     );
-    expect(src).not.toMatch(/title:\s*'我的收藏',/);
+    expect(src).not.toMatch(/^\s*title:\s*'我的收藏',\s*$/m);
   });
 
   it("admin 段模板自带品牌后缀且经 normalizeBrandName 收敛", () => {

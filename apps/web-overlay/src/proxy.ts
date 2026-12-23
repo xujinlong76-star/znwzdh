@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
 import { gateDetailRequest } from '@/lib/detail-gate'
 import { resolvePublicAliasRedirect } from '@/lib/public-alias-redirects'
+import { sitesQueryRedirectTarget } from '@/lib/search-page'
 import { notFoundHtml } from '@/lib/not-found-html'
 import {
   buildCspHeaderValue,
@@ -190,6 +191,20 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     const target = new URL(aliasTarget, req.nextUrl)
     target.search = req.nextUrl.search
     const response = NextResponse.redirect(target, 308)
+    if (csp) {
+      response.headers.set(csp.headerName, csp.headerValue)
+      response.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
+    }
+    return response
+  }
+  // /sites?q= 带词去任务搜索页（FIX-QUEUE #6，口径见 lib/search-page）：
+  // 必须在 proxy 做，/sites 页面签名读 searchParams 会破 ISR 门禁。
+  const sitesTarget = sitesQueryRedirectTarget(
+    req.nextUrl.pathname,
+    req.nextUrl.searchParams.get('q') ?? undefined,
+  )
+  if (sitesTarget) {
+    const response = NextResponse.redirect(new URL(sitesTarget, req.nextUrl))
     if (csp) {
       response.headers.set(csp.headerName, csp.headerValue)
       response.headers.set('Reporting-Endpoints', csp.reportingEndpoints)

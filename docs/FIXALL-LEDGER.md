@@ -58,3 +58,9 @@
 - CodeQL 11 条逐条核 main 原文：#331/#332/#326/#351/#345/#252/#294 修复已在 main，告警未关因重扫未跑完；#341/#262 代码已移位待重扫；#352/#349 test 文件。
 - 线上旧部署 b3c421dc 不变；首页 814,296B TTFB 1.87s；sitemap 7,640 URL 无重复全 www。
 - 报告 docs/strategy/fixall-20261223-0247.md，PR 回链 #844。本地测试未运行（克隆执行被安全检查拦截）。
+
+## 2026-12-23 04:17 CST fixall 周期
+- main `5a69aecf9b39c3d018094725989ea529a75e2244` 未变；open PR 15（draft 10，ready 仅巨型单 #826/#1020、#553 禁合、docs #1310/#1311）、issue 4；CodeQL 6、dependabot 0；runner 1/4 online，main CI pending≠通过，未部署。
+- 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
+- 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
+- 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。

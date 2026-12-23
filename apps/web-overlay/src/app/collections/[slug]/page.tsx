@@ -88,7 +88,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     // 窗口内拿到的是可索引空页；下一 revalidate 周期正常快照覆盖，章随之消失。
     return {
       title: '合集详情',
-      robots: { index: false, follow: true },
       description: '该合集收录的站点',
       robots: 'noindex, follow',
       alternates: { canonical },

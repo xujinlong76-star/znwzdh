@@ -239,14 +239,8 @@ export default function HotView({
   // 口碑/新品多榜，四榜长度相加会把「15/20」说成比真实插件数还多。
   // 分母走入榜资格口径（D2#10）：0 安装/0 评价被资格过滤的插件不计入总数，
   // 无筛选时显示 X/X，不再误以为有条目被藏。
-  const pluginTotal = useMemo(
-    () => countUniqueRankPlugins(eligiblePluginRankings),
-    [eligiblePluginRankings],
-  )
-  const filteredPluginTotal = useMemo(
-    () => countUniqueRankPlugins(filteredPluginRankings),
-    [filteredPluginRankings],
-  )
+  const pluginTotal = useMemo(() => countUniqueRankPlugins(eligiblePluginRankings), [eligiblePluginRankings])
+  const filteredPluginTotal = useMemo(() => countUniqueRankPlugins(filteredPluginRankings), [filteredPluginRankings])
   // 插件计数=列表行数（四榜行数和）：徽标/分母与用户数得到的行数一致，
   // 不再报去重插件数（旧口径徽标 15 条、列表四榜行数却更多）。
   const countPluginRows = (g: PluginRankGroups) =>

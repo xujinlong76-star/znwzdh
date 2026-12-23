@@ -60,8 +60,12 @@ export function visibleSiteUpdatedMs(
 /** 档案里的日期：缺失/非法时间戳返回 null，由调用方决定整行不渲染 */
 export function formatArchiveDay(ts: number | null | undefined): string | null {
   if (typeof ts !== 'number' || !Number.isFinite(ts) || ts <= 0) return null
+  // 超出 Date 可表示范围（>8.64e15）时 toLocaleDateString 不抛错、返回
+  // 'Invalid Date' 字符串——整行省略口径下必须先判无效再格式化。
+  const date = new Date(ts)
+  if (Number.isNaN(date.getTime())) return null
   try {
-    return new Date(ts).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
+    return date.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })
   } catch {
     return null
   }

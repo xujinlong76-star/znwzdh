@@ -141,7 +141,11 @@ function unconditionalNoindexLines(file: string): number[] {
   let m: RegExpExecArray | null = re.exec(code)
   while (m) {
     const at = m.index
-    const inside = ranges.some(([s, e]) => s < at && at < e)
+    // 早返回守卫同属条件态：同函数内先有 if (...) { ... return ... }，
+    // 其后的兜底 return 只在守卫不成立时到达（如 /brief 热榜为空才 noindex）。
+    const fnStart = Math.max(code.lastIndexOf('function ', at), code.lastIndexOf('export async function', at))
+    const guardBefore = fnStart >= 0 && /if\s*\([^)]*\)\s*\{[\s\S]*?\breturn\b/.test(code.slice(fnStart, at))
+    const inside = guardBefore || ranges.some(([s, e]) => s < at && at < e)
     if (!inside) {
       let line = 1
       for (let k = 0; k < at; k++) if (code[k] === '\n') line += 1
@@ -153,20 +157,21 @@ function unconditionalNoindexLines(file: string): number[] {
 }
 
 describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
-  it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 17 条基线）', () => {
+  it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 18 条基线）', () => {
     const paths = parseStaticPaths()
     // 2026-12-11 删除批：/algorithms、/exam、/exam/guokao-checklist 随功能删除；
     // 2026-12-12 新增 /about、/privacy、/terms。基线 18 − 3 = 15；
     // 2026-12-22 基线订正 15 → 16：STATIC_PATHS 已有意新增 /similar
     // （平替枢纽可索引、canonical 自指，#884 登记跟进），此前基线未同步。
     // 2026-12-17 新增 /marketplace/categories（#856），基线 16 + 1 = 17。
+    // 2026-12-23 新增 /changelog（更新日记入 sitemap 静态清单），基线 17 + 1 = 18。
     // sitemap 不得再收录已删页面。
-    expect(paths).toHaveLength(17)
+    expect(paths).toHaveLength(18)
     const missing = paths.filter((p) => !fs.existsSync(pageFileFor(p)))
     expect(missing).toEqual([])
   })
 
-  it('17 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
+  it('18 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
     const violations: string[] = []
     for (const p of parseStaticPaths()) {
       const file = pageFileFor(p)

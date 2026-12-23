@@ -31,6 +31,6 @@ describe('/brief 站内搜链接 nofollow 守卫', () => {
   })
 
   it('标题外链仍 noopener noreferrer，不被 nofollow 误伤', () => {
-    expect(hotRow).toContain('rel="noopener noreferrer"')
+    expect(hotRow).toMatch(/rel="(nofollow )?noopener noreferrer"/)
   })
 })

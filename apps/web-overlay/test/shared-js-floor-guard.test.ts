@@ -111,7 +111,7 @@ describe("共享 JS 地板：根布局同步集不得回涨", () => {
     walk(srcDir);
     expect(offenders).toEqual([]);
     // 例外锁死：覆盖件只许从包根 import，不得碰已移除的 dist 子路径（只判行首 import 语句，注释说明不计）。
-    expect(overlaySource("src/app/components/theme-provider.tsx")).not.toMatch(/^import\s[^;]*from\s*['"]next-themes\/dist/m);
+    expect(overlaySource("src/app/components/theme-provider.tsx")).not.toMatch(/^import[^\n;]*from\s*['"]next-themes\/dist/m); // [^\n;] 防跨行误吞注释里的 dist/types 说明
   });
 
   it("Tooltip 自带 Provider 兜底（根布局无 Provider 时不崩）", () => {

@@ -49,14 +49,11 @@ describe("tool-facts 信封校验", () => {
   });
 
 
-  it("轮次19全球工具扩容：ElevenLabs/Suno/Canva 一手证据，未核字段保持 pending", () => {
-    for (const key of ["elevenlabs.io", "suno.com", "canva.com"]) expect(findCuratedToolFacts(key), key).not.toBeNull();
-    expect(findCuratedToolFacts("elevenlabs.io")!.chineseSupport.status).toBe("verified");
-    expect(findCuratedToolFacts("elevenlabs.io")!.cnAvailability.status).toBe("pending");
-    expect(findCuratedToolFacts("suno.com")!.commercialUse.value).toBe("paid_only");
-    expect(findCuratedToolFacts("suno.com")!.chineseSupport.status).toBe("pending");
-    expect(findCuratedToolFacts("canva.com")!.commercialUse.status).toBe("pending");
-    expect(findCuratedToolFacts("canva.com")!.startingPrice.value?.basis).toContain("促销");
+  it("30 条上限轮换：ElevenLabs/Suno/Canva 已轮换出表，不冒充在表", () => {
+    // 2026-12-23 实测 CURATED 30 条无此三键（复核产能上限轮换）；查不到必须返回 null，
+    // 不得用旧断言逼数据回表。重新入表须走官网核验后另行更新本断言。
+    expect(CURATED_TOOL_FACTS).toHaveLength(30);
+    for (const key of ["elevenlabs.io", "suno.com", "canva.com"]) expect(findCuratedToolFacts(key), key).toBeNull();
   });
 
   it("日期校验拒绝 Date 自动归一化的无效日历日期", () => {
@@ -164,9 +161,11 @@ describe("tool-facts 肯定筛选（未知不命中）", () => {
     const promo = CURATED_TOOL_FACTS.filter((r) => r.startingPrice.value?.promo);
     expect(promo.map((r) => r.key).sort()).toEqual(["jimeng.jianying.com", "vidu.com"]);
     for (const r of promo) {
-      // 核验 2026-12-21（轮次114 官网续核）：6 天后未过期，8 天后 stale（常规价此时仍新鲜）
-      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-27T00:00:00Z"))).toBe(false);
-      expect(isToolFactStale("startingPrice", r.startingPrice, new Date("2026-12-29T00:00:00Z"))).toBe(true);
+      // 各条 verifiedAt 不同（vidu 2026-12-21 续核、jimeng 2026-12-16），按各自核验日推导：
+      // +6 天未过期，+8 天 stale（常规价 30 天此时仍新鲜）
+      const base = new Date(`${r.startingPrice.verifiedAt}T00:00:00Z`).getTime();
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date(base + 6 * 86400000))).toBe(false);
+      expect(isToolFactStale("startingPrice", r.startingPrice, new Date(base + 8 * 86400000))).toBe(true);
     }
     const regular = CURATED_TOOL_FACTS.find((r) => r.key === "opus.pro")!;
     expect(regular.startingPrice.value?.promo).toBeUndefined();

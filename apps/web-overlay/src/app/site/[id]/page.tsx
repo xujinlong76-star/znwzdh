@@ -9,7 +9,7 @@ export const instant = false
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import { hubGet } from '@/lib/server/hub'
+import { hubGet, hubGetWithRetry } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
@@ -280,7 +280,8 @@ async function loadSiteMetadataData(safeId: string) {
   cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
   const [site, categories, decision] = await Promise.all([
-    hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
+    // 全测实证：元数据取数单次失败即泛化标题「站点详情」而正文正常；重试一次再降级。
+    hubGetWithRetry<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
     loadCategories(3600),
     // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
     loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),

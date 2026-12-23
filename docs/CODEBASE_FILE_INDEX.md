@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T14:16:30.496Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T17:04:21.540Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 666 | 663 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9814 | 3252 | 6562 |
+| `apps/web-overlay` | 9815 | 3253 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 419 | 419 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12583** | **5915** | **6667** |
+| **合计** | **12584** | **5916** | **6667** |
 
 ## `根级文件`
 
@@ -1989,7 +1989,7 @@
 | `apps/web-overlay/src/app/category/[slug]/page.tsx` | 158 |
 | `apps/web-overlay/src/app/category/error.tsx` | 17 |
 | `apps/web-overlay/src/app/category/page.tsx` | 190 |
-| `apps/web-overlay/src/app/changelog/changelog-data.ts` | 89 |
+| `apps/web-overlay/src/app/changelog/changelog-data.ts` | 96 |
 | `apps/web-overlay/src/app/changelog/error.tsx` | 14 |
 | `apps/web-overlay/src/app/changelog/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/changelog/page.tsx` | 560 |
@@ -2015,10 +2015,10 @@
 | `apps/web-overlay/src/app/drama/error.tsx` | 14 |
 | `apps/web-overlay/src/app/drama/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/drama/page.tsx` | 131 |
-| `apps/web-overlay/src/app/en/page.tsx` | 98 |
+| `apps/web-overlay/src/app/en/page.tsx` | 103 |
 | `apps/web-overlay/src/app/error.tsx` | 161 |
 | `apps/web-overlay/src/app/favorites/error.tsx` | 17 |
-| `apps/web-overlay/src/app/favorites/layout.tsx` | 38 |
+| `apps/web-overlay/src/app/favorites/layout.tsx` | 44 |
 | `apps/web-overlay/src/app/favorites/loading.tsx` | 39 |
 | `apps/web-overlay/src/app/favorites/page.tsx` | 3199 |
 | `apps/web-overlay/src/app/favorites/shelved/layout.tsx` | 31 |
@@ -2054,7 +2054,7 @@
 | `apps/web-overlay/src/app/marketplace/[slug]/layout.tsx` | 74 |
 | `apps/web-overlay/src/app/marketplace/[slug]/opengraph-image.tsx` | 87 |
 | `apps/web-overlay/src/app/marketplace/[slug]/page.tsx` | 137 |
-| `apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx` | 1121 |
+| `apps/web-overlay/src/app/marketplace/[slug]/plugin-detail-view.tsx` | 1122 |
 | `apps/web-overlay/src/app/marketplace/[slug]/preview/page.tsx` | 85 |
 | `apps/web-overlay/src/app/marketplace/author/[key]/author-plugins-view.tsx` | 494 |
 | `apps/web-overlay/src/app/marketplace/author/[key]/layout.tsx` | 45 |
@@ -2147,7 +2147,7 @@
 | `apps/web-overlay/src/app/site/[id]/error.tsx` | 17 |
 | `apps/web-overlay/src/app/site/[id]/layout.tsx` | 9 |
 | `apps/web-overlay/src/app/site/[id]/opengraph-image.tsx` | 71 |
-| `apps/web-overlay/src/app/site/[id]/page.tsx` | 484 |
+| `apps/web-overlay/src/app/site/[id]/page.tsx` | 485 |
 | `apps/web-overlay/src/app/sitemap.ts` | 259 |
 | `apps/web-overlay/src/app/sites/error.tsx` | 18 |
 | `apps/web-overlay/src/app/sites/p/[n]/page.tsx` | 103 |
@@ -2376,7 +2376,7 @@
 | `apps/web-overlay/src/components/plugins/marketplace-install-dialog.tsx` | 83 |
 | `apps/web-overlay/src/components/plugins/marketplace-local-packs-section.tsx` | 113 |
 | `apps/web-overlay/src/components/plugins/plugin-audit-modal.tsx` | 227 |
-| `apps/web-overlay/src/components/plugins/plugin-card.tsx` | 741 |
+| `apps/web-overlay/src/components/plugins/plugin-card.tsx` | 742 |
 | `apps/web-overlay/src/components/plugins/plugin-detail-updated.tsx` | 8 |
 | `apps/web-overlay/src/components/plugins/plugin-diff-view.tsx` | 144 |
 | `apps/web-overlay/src/components/plugins/plugin-install-modal.tsx` | 1186 |
@@ -2945,7 +2945,7 @@
 | `apps/web-overlay/src/lib/seo/json-ld.ts` | 373 |
 | `apps/web-overlay/src/lib/seo/llms-txt.ts` | 58 |
 | `apps/web-overlay/src/lib/seo/meta-title.ts` | 26 |
-| `apps/web-overlay/src/lib/seo/metadata.ts` | 145 |
+| `apps/web-overlay/src/lib/seo/metadata.ts` | 147 |
 | `apps/web-overlay/src/lib/seo/og-card.tsx` | 141 |
 | `apps/web-overlay/src/lib/seo/og-text.ts` | 69 |
 | `apps/web-overlay/src/lib/seo/origin.ts` | 283 |
@@ -3423,6 +3423,7 @@
 | `apps/web-overlay/test/fullscan-round42-review.test.ts` | 39 |
 | `apps/web-overlay/test/fullscan-round43-review.test.ts` | 28 |
 | `apps/web-overlay/test/fullscan-round44-review.test.ts` | 21 |
+| `apps/web-overlay/test/fulltest-1223-fix1.test.ts` | 53 |
 | `apps/web-overlay/test/geek-micro-tools.test.ts` | 74 |
 | `apps/web-overlay/test/github-fallback.test.ts` | 104 |
 | `apps/web-overlay/test/github-fresh-read.test.ts` | 114 |
@@ -5419,7 +5420,7 @@
 | `packages/store/src/repository/notifications.ts` | 544 |
 | `packages/store/src/repository/plugin-helpers.ts` | 74 |
 | `packages/store/src/repository/plugin-taps.ts` | 378 |
-| `packages/store/src/repository/plugins.ts` | 3140 |
+| `packages/store/src/repository/plugins.ts` | 3148 |
 | `packages/store/src/repository/popularity.ts` | 177 |
 | `packages/store/src/repository/profiles.ts` | 62 |
 | `packages/store/src/repository/public-pages.ts` | 121 |

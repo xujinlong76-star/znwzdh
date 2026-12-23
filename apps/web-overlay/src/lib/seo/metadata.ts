@@ -96,6 +96,8 @@ export async function pageShareMetadata(input: {
   description?: string
   imageUrl?: string | null
   imageAlt?: string | null
+  /** og:locale，缺省 zh_CN；英文页传 en_US */
+  locale?: string
 }): Promise<PageShareMetadata> {
   // 品牌名与站点设置互不依赖，并行取（冷缓存时少一跳串行等待）
   const [siteName, settings] = await Promise.all([loadBrandName(), readSiteSettings()])
@@ -129,7 +131,7 @@ export async function pageShareMetadata(input: {
     openGraph: {
       type: 'website',
       siteName,
-      locale: 'zh_CN',
+      locale: input.locale ?? 'zh_CN',
       url: input.url,
       ...(input.title ? { title: input.title } : {}),
       ...(input.description ? { description: input.description } : {}),

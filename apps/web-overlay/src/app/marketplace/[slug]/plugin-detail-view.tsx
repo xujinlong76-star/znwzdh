@@ -11,7 +11,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
+import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { Button } from '@/components/ui/button'
 import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';

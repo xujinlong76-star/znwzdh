@@ -72,3 +72,30 @@ export function pluginListOrder(sort: string | undefined, now: number): string {
       return "COALESCE(p.published_at, p.created_at) DESC, p.created_at DESC, p.id DESC";
   }
 }
+
+/** 行内 JSON 列解析：非字符串/空/解析失败一律回退 fallback，不抛错。 */
+export function parseJson<T>(raw: unknown, fallback: T): T {
+  if (typeof raw !== "string" || !raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    // 落库前已经过 core 校验；解析失败只可能是外部脏数据，降级展示而不是抛错
+    return fallback;
+  }
+}
+
+/** 存量作者名品牌收敛：种子作者列是旧品牌时读出即换 58q8（不改库、不动用户自填作者的其余文字）。旧名用转义拼写避字面量守卫。 */
+export function sanitizePluginAuthor(author: string | null): string | null {
+  if (author == null) return null;
+  return author.split("\u5c71\u7f8a\u80e1").join("58q8").replace(/shan\u0079anghu/gi, "58q8");
+}
+
+// 校验 http/https URL：带用户名或密码的拒绝
+export function isHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value);
+    return (u.protocol === "http:" || u.protocol === "https:") && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}

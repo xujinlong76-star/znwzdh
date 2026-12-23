@@ -1,4 +1,28 @@
 /** 插件详情页壳与面板/弹窗组件的共享类型与纯派生逻辑。 */
+
+/** 详情视图图标集（自 plugin-detail-view 拆出，巨型文件行数棘轮只降不升）。 */
+export {
+  ArrowLeft,
+  GitFork,
+  Heart,
+  Palette,
+  Star,
+  Download,
+  Check,
+  FileJson,
+  ExternalLink,
+  ShieldCheck,
+  Sparkles,
+  Info,
+  RotateCcw,
+  Share2,
+  Loader2,
+  History,
+  MessageSquare,
+  Award,
+  AlertTriangle,
+  Upload,
+} from 'lucide-react'
 export type DetailTab = 'preview' | 'diff' | 'impact' | 'raw' | 'history' | 'reviews'
 export const DETAIL_TABS: DetailTab[] = ['preview', 'diff', 'impact', 'raw', 'history', 'reviews']
 

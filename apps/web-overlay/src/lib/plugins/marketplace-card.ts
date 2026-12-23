@@ -46,7 +46,7 @@ export function projectMarketplaceCard(item: MarketplaceCard): MarketplaceCard {
 export type MarketplaceRankRow = Pick<HubPluginItem,
   'id' | 'slug' | 'name' | 'installCount' | 'ratingAvg' | 'reviewCount' | 'publishedAt'>
 
-export function projectMarketplaceRankRow(item: MarketplaceRankRow): MarketplaceRankRow {
+export function projectMarketplaceRankRow(item: MarketplaceCard): MarketplaceRankRow {
   return {
     id: item.id,
     slug: item.slug,

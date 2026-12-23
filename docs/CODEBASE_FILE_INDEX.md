@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T07:18:05.395Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T07:20:50.436Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2460,7 +2460,7 @@
 | `apps/web-overlay/src/components/smart-collections-panel.tsx` | 340 |
 | `apps/web-overlay/src/components/snapshot-panel.tsx` | 563 |
 | `apps/web-overlay/src/components/speculative-intent-card.tsx` | 123 |
-| `apps/web-overlay/src/components/submission-form.tsx` | 553 |
+| `apps/web-overlay/src/components/submission-form.tsx` | 558 |
 | `apps/web-overlay/src/components/submission-receipt-lookup.tsx` | 86 |
 | `apps/web-overlay/src/components/tag-cloud.tsx` | 434 |
 | `apps/web-overlay/src/components/tag-results-board.tsx` | 397 |
@@ -3252,7 +3252,7 @@
 | `apps/web-overlay/test/click-evidence.test.ts` | 474 |
 | `apps/web-overlay/test/client-error-report.test.ts` | 88 |
 | `apps/web-overlay/test/client-hardcoded-credentials.test.ts` | 99 |
-| `apps/web-overlay/test/clipboard-honesty.test.ts` | 443 |
+| `apps/web-overlay/test/clipboard-honesty.test.ts` | 457 |
 | `apps/web-overlay/test/cn-direct.test.ts` | 243 |
 | `apps/web-overlay/test/collection-detail.test.ts` | 101 |
 | `apps/web-overlay/test/command-palette-gaps.test.ts` | 164 |

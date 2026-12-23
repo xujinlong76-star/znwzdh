@@ -31,17 +31,19 @@ describe('lib/video-sitemap-server.ts 生成层缓存（index+子片）', () => 
   const code = stripComments(read('lib/video-sitemap-server.ts'))
 
   it("index 与子片生成函数都带 'use cache' 且 cacheLife 与 s-maxage=3600 同档", () => {
-    expect([...code.matchAll(/'use cache'/g)]).toHaveLength(2)
+    // 2026-12-23 子片 502/504 修复：共享取数 loadEnrichedVideoItems 也独立进 'use cache'
+    // （共 3 层：共享 items + index XML + 子片 XML），避免 7 个分片各自重算全量目录。
+    expect([...code.matchAll(/'use cache'/g)]).toHaveLength(3)
     expect(
       [...code.matchAll(/cacheLife\(\{\s*stale:\s*300,\s*revalidate:\s*3600,\s*expire:\s*86400\s*\}\)/g)]
-    ).toHaveLength(2)
+    ).toHaveLength(3)
     for (const route of ['app/videos/sitemap.xml/route.ts', 'app/videos/sitemap/[shard]/route.ts']) {
       expect(read(route)).toContain('s-maxage=3600')
     }
   })
 
   it('cacheTag 挂视频索引存储标签，写侧失效能命中', () => {
-    expect([...code.matchAll(/cacheTag\(storageTag\(VIDEOS_INDEX_PATH\)\)/g)]).toHaveLength(2)
+    expect([...code.matchAll(/cacheTag\(storageTag\(VIDEOS_INDEX_PATH\)\)/g)]).toHaveLength(3)
   })
 
   it('生成器与取数只在缓存作用域内出现，路由不直接全量生成', () => {

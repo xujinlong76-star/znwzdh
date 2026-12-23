@@ -6,6 +6,8 @@ import {
   videoSitemapLastmod,
   videoSitemapShardCount,
 } from '../src/lib/video-seo'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import type { NavigationSubItem } from '../src/types/navigation'
 
 /**
@@ -117,5 +119,42 @@ describe('videos sitemap lastmod 真实性', () => {
       item.videoConfig = { ...item.videoConfig!, harvestedAt: bad, publishedAt: 'not-a-date' }
       expect(videoSitemapLastmod(item)).toBeNull()
     }
+  })
+
+  it('分片模式收录语义守恒：各子片 loc 并集 == 全量模式 loc 列表', () => {
+    const items = Array.from({ length: 2600 }, (_, i) => makeItem(i))
+    items[5].videoConfig = { ...items[5].videoConfig!, indexable: false }
+    items[7].enabled = false
+    const wholeLocs = [...generateVideoSitemapXml(items, 'https://www.58q8.com').matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (m) => m[1],
+    )
+    const partLocs: string[] = []
+    for (let shard = 0; shard < videoSitemapShardCount(items); shard++) {
+      for (const m of generateVideoSitemapXml(items, 'https://www.58q8.com', shard).matchAll(/<loc>([^<]+)<\/loc>/g)) {
+        partLocs.push(m[1])
+      }
+    }
+    expect(partLocs).toEqual(wholeLocs)
+  })
+})
+
+describe('videos sitemap 子片并发取数去重（2026-12-23 线上 502/504 修复）', () => {
+  // 线上实测：index 声明 7 片子片，并发抓 1/3/7.xml 时 1.xml 504、3/7.xml 502。
+  // 根因：loadEnrichedVideoItems（全量读目录 + enrich 6000+ 条）未进 'use cache'，
+  // 每个不同 shardIndex 的子片缓存 miss 时各自重算一遍全量取数与 enrich。
+  const code = readFileSync(join(import.meta.dirname, '..', 'src/lib/video-sitemap-server.ts'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+
+  it('共享取数函数自身带 \'use cache\' 且按无参调用（全站一份缓存、并发去重）', () => {
+    const fnMatch = /async function loadEnrichedVideoItems\s*\(\s*\)\s*(?::[^{]+)?\{([\s\S]*?)\n\}/.exec(code)
+    expect(fnMatch, 'loadEnrichedVideoItems 无参函数锚点必须存在').not.toBeNull()
+    const body = fnMatch![1]
+    expect(body).toContain("'use cache'")
+    expect(body).toMatch(/cacheLife\(\{\s*stale:\s*300,\s*revalidate:\s*3600,\s*expire:\s*86400\s*\}\)/)
+    expect(body).toMatch(/cacheTag\(storageTag\(VIDEOS_INDEX_PATH\)\)/)
+    expect((body.match(/loadVideoCatalog\(\)/g) ?? [])).toHaveLength(1)
+    // 外层 index 与子片只消费共享缓存，不再各自展开全量 enrich 循环
+    expect((code.match(/await loadEnrichedVideoItems\(\)/g) ?? [])).toHaveLength(2)
   })
 })

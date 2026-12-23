@@ -533,6 +533,44 @@ async function gateSimilar(domain: string): Promise<GateVerdict> {
   return verdict
 }
 
+// 探针判定缓存（2026-12-24 详情页 TTFB 治理）：probe 此前每请求
+// no-store 直打中枢，线上实测中枢单次往返约 1s，热页面 TTFB 也被
+// 探针吃掉大半（二次命中仍 1.2-1.4s、X-Cache MISS）。与 similar
+// 闸同口径：只缓存 hub 确认过的判定（200 放行 / 404 拦），
+// fail-open（超时/5xx）不缓存，故障恢复后立即回到真判定；
+// 60s 与页面数据缓存同档，站点删除后最迟一个窗口内仍由页面
+// probe 兜底 notFound，不把真 404 拖成长期软 404。
+// inflight 去重防爬虫并发扫同一 URL 时探针放大打中枢。
+const PROBE_GATE_TTL_MS = 60_000
+const PROBE_GATE_CACHE_MAX = 4096
+const probeGateCache = new Map<string, { at: number; verdict: GateVerdict }>()
+const probeGateInflight = new Map<string, Promise<GateVerdict>>()
+
+async function gateProbe(path: string): Promise<GateVerdict> {
+  const cached = probeGateCache.get(path)
+  if (cached && Date.now() - cached.at < PROBE_GATE_TTL_MS) return cached.verdict
+  const inflight = probeGateInflight.get(path)
+  if (inflight) return inflight
+  const task = (async (): Promise<GateVerdict> => {
+    const res = await hubFetch(path)
+    const verdict = decideProbeGate(res.status)
+    if (res.status === 200 || res.status === 404) {
+      if (probeGateCache.size >= PROBE_GATE_CACHE_MAX) {
+        const oldest = probeGateCache.keys().next().value
+        if (oldest !== undefined) probeGateCache.delete(oldest)
+      }
+      probeGateCache.set(path, { at: Date.now(), verdict })
+    }
+    return verdict
+  })()
+  probeGateInflight.set(path, task)
+  try {
+    return await task
+  } finally {
+    probeGateInflight.delete(path)
+  }
+}
+
 /**
  * proxy 入口：对公开详情路径做存在性判定。
  * 返回 'notfound' 时 proxy 回真 404；其余放行给页面渲染/跳转/降级。
@@ -544,10 +582,8 @@ export async function gateDetailRequest(pathname: string): Promise<GateVerdict> 
       return 'pass'
     case 'notfound':
       return 'notfound'
-    case 'probe': {
-      const res = await hubFetch(plan.path)
-      return decideProbeGate(res.status)
-    }
+    case 'probe':
+      return gateProbe(plan.path)
     case 'category':
       return gateCategory(plan.ref, plan.page)
     case 'marketplace-catalog': {

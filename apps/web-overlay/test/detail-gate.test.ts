@@ -332,3 +332,31 @@ describe("notFoundHtml：真 404 响应体", () => {
     expect(notFoundHtml("/site/nope")).not.toContain("分类页只对站点数达标");
   });
 });
+
+describe("gateProbe 判定缓存（2026-12-24 TTFB 治理）", () => {
+  it("hub 确认的判定 60s 内不重复探针；fail-open 不缓存", async () => {
+    const { gateDetailRequest } = await import("../src/lib/detail-gate");
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    let status = 200;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return new Response(status === 200 ? "{}" : "{}", { status });
+    }) as typeof fetch;
+    try {
+      expect(await gateDetailRequest("/site/ttfb-cache-probe-a")).toBe("pass");
+      expect(await gateDetailRequest("/site/ttfb-cache-probe-a")).toBe("pass");
+      expect(calls).toBe(1);
+      status = 404;
+      expect(await gateDetailRequest("/site/ttfb-cache-probe-b")).toBe("notfound");
+      expect(await gateDetailRequest("/site/ttfb-cache-probe-b")).toBe("notfound");
+      expect(calls).toBe(2);
+      status = 500;
+      expect(await gateDetailRequest("/site/ttfb-cache-probe-c")).toBe("pass");
+      expect(await gateDetailRequest("/site/ttfb-cache-probe-c")).toBe("pass");
+      expect(calls).toBe(4);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

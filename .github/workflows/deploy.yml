@@ -148,12 +148,12 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$ALLOW" = "true" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --allow
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --target "${{ steps.scope.outputs.target }}" --allow
           elif [ "$REAL_DEPLOY" = "true" ]; then
-            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --target "${{ steps.scope.outputs.target }}"
           else
             # 计划/dry-run 只报告不阻断：真部署时同一守卫会硬阻断。
-            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" \
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --target "${{ steps.scope.outputs.target }}" \
               || echo "::warning::计划检出破坏性迁移，真部署前须备份并显式 allow_destructive_migration" >> "$GITHUB_STEP_SUMMARY"
           fi
 

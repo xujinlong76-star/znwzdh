@@ -125,3 +125,19 @@ describe("parseUnifiedDiff", () => {
     expect(findDestructive(entries).length).toBeGreaterThan(0);
   });
 });
+
+import { guardDecision } from "./check-destructive-migrations.mjs";
+describe("guardDecision 按 target 范围拦截", () => {
+  const findings = [{ path: MIG, kind: "drop-object" }];
+  it("target=web 只警告登记不拦截", () => {
+    expect(guardDecision(findings, "web")).toEqual({ block: false, warn: true });
+  });
+  it("target=api/both/auto 硬拦", () => {
+    for (const t of ["api", "both", "auto", undefined]) {
+      expect(guardDecision(findings, t).block).toBe(true);
+    }
+  });
+  it("无 finding 不拦不警告", () => {
+    expect(guardDecision([], "both")).toEqual({ block: false, warn: false });
+  });
+});

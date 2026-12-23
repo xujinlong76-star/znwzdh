@@ -436,3 +436,40 @@ export function deriveSceneFacet(rootCategorySlug: string | null | undefined): s
     : undefined;
   return scene ? [scene] : [];
 }
+
+/** scene 受控值集（与 CONTROLLED_FACETS scene options 同口径）。 */
+export const SCENE_FACET_VALUES: ReadonlySet<string> = new Set([
+  "dev",
+  "design",
+  "ai",
+  "content",
+  "productivity",
+  "ops",
+]);
+
+/**
+ * 历史 workspaces 值 → scene 受控值归一：workspaces 词表用 efficiency，
+ * scene 词表用 productivity；未知值丢弃（原始枚举不直出、不落库）。
+ */
+export function normalizeSceneValues(values: readonly string[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of values ?? []) {
+    const v = raw.trim().toLowerCase();
+    const mapped = v === "efficiency" ? "productivity" : v;
+    if (SCENE_FACET_VALUES.has(mapped) && !out.includes(mapped)) out.push(mapped);
+  }
+  return out;
+}
+
+/**
+ * 旧兜底签名：getEnhancedSiteData 曾对一切未知站返回
+ * workspaces=["dev","efficiency"]，经快照写回落进 site_facets.scene /
+ * metadata.workspaces，致详情「应用场景」全标开发编程（2026-12-23 深扫）。
+ * 策划表无任何条目恰为该二元组，故精确命中即旧兜底污染，可安全清除/重导；
+ * 单个 ["dev"]（GitHub 策划）与三元组（Claude 等）不命中，不误伤。
+ */
+export function isLegacySceneFallback(values: readonly string[] | null | undefined): boolean {
+  if (!values) return false;
+  const set = new Set(values.map((v) => v.trim().toLowerCase()).filter(Boolean));
+  return set.size === 2 && set.has("dev") && set.has("efficiency");
+}

@@ -89,6 +89,9 @@ export const STATIC_PATHS = [
   // 英文入口（INT 波次）：/en 真实英文页，canonical 自指、hreflang 双向。
   '/en',
   '/changelog',
+  // 天气页：可索引（canonical 自指、无 noindex）、Open-Meteo 真实内容，
+  // 此前不在 sitemap 只能靠内链被发现（fixall 2026-12-23 路由全量核对）。
+  '/weather',
   '/privacy',
   '/terms',
 ] as const

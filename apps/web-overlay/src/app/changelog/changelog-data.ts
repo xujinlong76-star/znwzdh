@@ -30,6 +30,7 @@ export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
     date: '2026-12-23',
     entries: [
+      { title: '主 sitemap lastmod 补真实来源：站点 createdAt 回退、标签聚合、枢纽页成员聚合（1636 条缺口分类处置）', status: '进行中', evidence: '分支 fix/main-sitemap-lastmod-1223' },
       { title: '更新日记承接：/changelog 路由与数据源落入 main，此后每次完成的工作都在此记录', status: '进行中', evidence: '本单 PR' },
       { title: '后台站点自动抓取补依赖：抓取中改 URL，结束后自动补抓', status: '已合并未部署', evidence: 'PR #1338 · 0b7bb315' },
       { title: '战略轮170 Clutch 深研：核验三档与权重公开可学，付费定序不学', status: '已合并未部署', evidence: 'PR #1336 · a54044f7' },

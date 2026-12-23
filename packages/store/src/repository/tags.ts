@@ -38,10 +38,12 @@ export async function listTagsWithCounts(
   if (group && group.trim()) where.push("t.group_name = ?");
 
   let sql =
-    "SELECT t.id, t.name, t.slug, t.group_name, t.color, t.description, COALESCE(c.cnt, 0) AS cnt " +
+    "SELECT t.id, t.name, t.slug, t.group_name, t.color, t.description, t.created_at AS tag_created_at, COALESCE(c.cnt, 0) AS cnt, c.latest AS latest " +
     "FROM tags t " +
     "LEFT JOIN (" +
-    "SELECT st.tag_id AS tag_id, COUNT(*) AS cnt FROM site_tags st " +
+    // latest：标签页真实 lastmod——存活站点 updated_at（>0）否则 created_at 的最大值；
+    // 种子行 updated_at 常为 0，只取 updated_at 会把 471 条标签页继续留空。
+    "SELECT st.tag_id AS tag_id, COUNT(*) AS cnt, MAX(CASE WHEN s.updated_at > 0 THEN s.updated_at ELSE s.created_at END) AS latest FROM site_tags st " +
     "JOIN sites s ON s.id = st.site_id AND s.deleted_at IS NULL AND s.enabled = ? AND s.status = 'active' " +
     "GROUP BY st.tag_id" +
     ") c ON c.tag_id = t.id " +
@@ -78,6 +80,13 @@ export async function listTagsWithCounts(
     name: String(r.name),
     slug: String(r.slug),
     count: Number(r.cnt ?? 0),
+    // 无存活站点时回退标签自身真实 created_at；皆无/为 0 给 null（不造假日期）
+    updatedAt: (() => {
+      const latest = Number(r.latest ?? 0);
+      if (Number.isFinite(latest) && latest > 0) return latest;
+      const created = Number(r.tag_created_at ?? 0);
+      return Number.isFinite(created) && created > 0 ? created : null;
+    })(),
     group: String(r.group_name || "topic"),
     color: r.color ? String(r.color) : null,
     description: r.description ? String(r.description) : null,

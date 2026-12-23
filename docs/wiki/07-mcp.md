@@ -54,7 +54,7 @@ export const MAX_BATCH_ITEMS = 100;   // 批量写入硬上限
 
 | 工具 | scope | mutating | 输入参数 | 行为 |
 | --- | --- | --- | --- | --- |
-| `search_sites` | read | ✗ | `query`(必)、`limit`(1-50, 默认10)、`categoryId`、`tag` | 混合检索，返回 `matchedBy`（**每路召回的名次**）作为可解释依据 |
+| `search_sites` | read | ✗ | `query`(必)、`limit`(1-50, 默认10)、`categoryId`、`tag`、`facets`(对象或 JSON 字符串；按受控分面键过滤，最多 20 键/每键 200 值，键与值小写归一) | 混合检索，返回 `matchedBy`（**每路召回的名次**）作为可解释依据；`facets` 支持 `pricing`/`platform`/`form`/`language`/`scene`/`feature`/`access` 7 个受控键（`feature.no_login` 免注册；`access.cn_direct` 国内直连 / `access.proxy_required` 需代理） |
 | `get_site` | read | ✗ | `idOrUrl` | 按 id 或网址取详情 |
 | `list_categories` | read | ✗ | `includeCounts`(默认 true) | 类目列表 + 站点数 |
 | `get_stats` | read | ✗ | — | 统计 + `capabilities` |
@@ -77,7 +77,7 @@ export const MAX_BATCH_ITEMS = 100;   // 批量写入硬上限
 | `list_favorite_folders` | read | ✗ | — | **本人**收藏夹（id / 名称 / 条数）+ 未分夹条数；`list_favorites` / `search_favorites` 按夹过滤的前置 |
 | `list_search_history` | read | ✗ | `limit`(1-200, 默认20)、`offset` | **本人**最近搜索记录；仅个人令牌可用 |
 | `get_profile_summary` | read | ✗ | — | **本人**画像摘要；仅个人令牌可用 |
-| `list_facets` | read | ✗ | `categoryId`、`tag` | 受控分面定义与取值分布；检索前了解可筛维度 |
+| `list_facets` | read | ✗ | `categoryId`、`tag` | 受控分面定义与取值分布；检索前了解可筛维度。当前 7 个受控键：`pricing`(付费模式，单选)、`platform`(运行平台，多选)、`form`(产品形态，多选)、`language`(语言支持，多选)、`scene`(应用场景，多选)、`feature`(常见特性，多选；`no_login` 免注册)、`access`(网络可达，单选；`cn_direct` 国内直连 / `proxy_required` 需代理) |
 
 > **全部 42 个工具：只读 29 / 写 12 / admin 1（其中 run_job 为 admin 专属）**（由 `scope` + `mutating` 字段划分，以 `packages/core/src/mcp-schemas.ts` 的 `MCP_TOOL_DEFS` 与 `docs/metrics.json` 为准；下表只列核心 17 个 + 用户域/目录域 6 个，算法 / 发现 / 开发者类工具见 wiki 10）。
 

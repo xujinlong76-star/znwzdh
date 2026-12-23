@@ -203,6 +203,7 @@ scopes 支持过期（`expires_at` 过期即视为无效）；`last_used_at` 每
 | --- | --- | --- | --- |
 | GET | `/api/search` | 混合检索 | **限流 120/min**；`searchBody` zod 用 `coerce` 兼容 query string |
 | POST | `/api/search` | 同上（JSON 体） | 与 GET 共用 schema |
+| GET | `/api/facets` | 受控分面定义与取值分布（7 个受控分面） | 公开可读；`definitions` 来自 `CONTROLLED_FACETS`；可按 `categoryId`/`tag` 看分布 |
 
 **检索流程**（[runSearch](../../apps/api/src/server.ts#L103-L140)）：
 1. 解析身份 `userId` / `anonId` → 触发 `refreshUserProfile`（节流 60s，`void` 不阻塞）
@@ -216,22 +217,55 @@ scopes 支持过期（`expires_at` 过期即视为无效）；`last_used_at` 每
 
 > **设计要点**：个性化信号由**服务端**从身份解析，调用方只传身份不传信号——避免伪造与多端不一致；显式传 `personalize` 的调用方（测试/MCP）优先，保持向后兼容。
 
-**`searchBody` 参数**：`q`、`limit`(1-100)、`offset`(0-1000，分页)、`categoryId`、`tag`、`disableSemantic`、`disablePersonal`、`userId`、`anonId`、`personalize{topCategories,topTags,visitedSiteIds}`
+**`searchBody` 参数**：`q`、`limit`(1-100)、`offset`(0-1000，分页)、`categoryId`、`tag`、`disableSemantic`、`disablePersonal`、`userId`、`anonId`、`personalize{topCategories,topTags,visitedSiteIds}`、facets(对象或 JSON 字符串；按受控分面键过滤)
+
+**受控分面（CONTROLLED_FACETS，7 键）**
+
+`GET /api/facets` 返回 `{ ok: true, definitions, facets }`：`definitions` 为受控分面定义（当前 7 键），`facets` 为按 `categoryId`/`tag` 作用域的取值分布（含未标注桶）。当前受控词表（`packages/core/src/facets.ts`）如下：
+
+| 键 | 中文标签 | 选择方式 | 取值（value / 中文） |
+|---|---|---|---|
+| `pricing` | 付费模式 | 单选 | `free` 完全免费、`freemium` 免费增值、`paid` 商业付费、`open_source` 开源免费、`unknown` 未标注 |
+| `platform` | 运行平台 | 多选 | `web` Web 网页端、`ios` iOS / iPadOS、`android` Android、`macos` macOS、`windows` Windows、`linux` Linux、`extension` 浏览器插件 |
+| `form` | 产品形态 | 多选 | `saas` 在线 SaaS、`self_hosted` 自托管 / 私有部署、`cli` 命令行工具、`api` 开发者 API / SDK、`desktop` 独立桌面软件、`library` 代码库 / 框架 |
+| `language` | 语言支持 | 多选 | `zh` 中文友好、`en` 英文、`multilingual` 多国语言 |
+| `scene` | 应用场景 | 多选 | `dev` 开发编程、`design` 设计创意、`ai` AI 与智能、`content` 内容创作、`productivity` 效率办公、`ops` 运维与云原生、`watch-drama` 追短剧 |
+| `feature` | 常见特性 | 多选 | `no_login` 免注册 |
+| `access` | 网络可达 | 单选 | `cn_direct` 国内直连、`proxy_required` 需代理 |
+
+**分面过滤与写入**：`GET /api/sites?facets=...`、`GET/POST /api/search` 的 `facets`，以及 `PUT /api/sites/:id/facets` 的 `{ facets: { ... } }` 使用同一组预算常量与归一规则：最多 **20 个键**（`FACET_MAX_KEYS`）、每键最多 **200 个值**（`FACET_MAX_VALUES_PER_KEY`）、键名 ≤50 字符、单值 ≤100 字符、整段 JSON 串 ≤500,000 字符；键名与取值统一 `trim` + 小写（并去重）。查询/body 的 `facets` 对象形态按 `FacetFilterInput` 处理；`GET` 查询串可用整段 JSON 字符串（Fastify 默认 query parser 不解析 `facets[pricing]` 嵌套）。`GET /api/facets` 的 `definitions` 直接取自 `CONTROLLED_FACETS`，`facets` 取值分布由类目/标签作用域内 `site_facets` 聚合。
+
+**热榜（GET /api/hotlist）**
+
+`GET /api/hotlist` 返回热榜条目，以及 `sources`（已覆盖源）与 `uncovered`（未覆盖源）。当前来源覆盖：`weibo`、`baidu`、`toutiao`、`douyin`、`bilibili`、`zhihu`、`kuaishou`；新增来源：
+
+- `stackoverflow`：Stack Overflow 热门问题（`api.stackexchange.com/2.3/questions?sort=hot&site=stackoverflow`，`hotValue=view_count`）
+- `github`：GitHub 热门仓库（`api.github.com/search/repositories`，`stargazers_count` 作热度）
+- `v2ex`：V2EX 热榜（`www.v2ex.com/api/topics/hot.json`，`replies` 作热度）
+
+`/api/hot` 的 308 别名指向 `/api/hotlist`；`/api/brief`、`/api/drama` 分别指向 `/api/brief/today`、`/api/drama/unified`。
 
 ### 3.3 站点 CRUD
 
 | 方法 | 路径 | 功能 | 状态码 |
 | --- | --- | --- | --- |
-| GET | `/api/sites` | 列表（`categoryId` / `status` / `limit`） | 200 |
+| GET | `/api/sites` | 列表（`categoryId` / `status` / `limit` / `facets`） | 200 |
 | GET | `/api/sites/:id` | 详情，支持 id **或 URL**（URL 需 `encodeURIComponent`） | 200/404 |
 | POST | `/api/sites` | 创建 | 201；URL 重复 **409** |
 | PATCH | `/api/sites/:id` | 部分更新 | 200/404 |
 | DELETE | `/api/sites/:id` | 删除（**软删除** → 回收站，见 §3.14） | 204 |
 | POST | `/api/sites/bulk` | **批量操作**（`op: delete\|setCategory\|setStatus`，`ids` ≤200，**`dryRun` 默认 true**）：不存在的 id 计入 `plan.skip` 不整批失败；执行后落 `site.bulk` 汇总审计；`scope: admin`（操作集含删除，按最危险成员定级） | 200/400 |
+| GET | `/api/sites/:id/archive` | 站点快照（匿名可读，返回 `{ok, archive, ...}`；默认契约不变，显式 `?slim=1` 仅顶层去掉 `htmlContent`/`plainText`，嵌套 `archive` 仍完整；先过 `publicArchiveView` 12 字段白名单再瘦身；未发布按 404/不存在处理并 `no-store`；公开站响应默认 30s + ETag） | 200/404 |
 
 写操作统一模式：**zod 校验 → 去重 → 写库 → `indexSite()` 向量索引 → `repo.audit()` 审计**。
 
 > URL 形态查询实测：`/api/sites/https%3A%2F%2Fchatgpt.com` → 200；未编码的原始 URL 会被切成多段 → 404（HTTP 路由固有行为）。
+
+**知识星图 / 查重（graph / duplicates）**
+
+`GET /api/graph/mesh`（public）返回知识星图 Mesh，受 `listSites({ limit: 1000, status: "active" })` 硬上限约束；响应顶层新增 `truncated: boolean`，当 active 站点总数（`deleted_at IS NULL AND status='active'`）大于实际返回节点数时为 `true`，作为拓扑不完整信号（不抬上限、不动 `packages/core` 契约）；响应含 `stats.siteCount`，与 `sites.length` 同口径。
+
+`GET /api/sites/duplicates` 同样返回 `truncated`（`analyzeDuplicates` 的 pair 扫描截断标志）；是否在 wiki 一并文档化由 `@架构师` / `@后端` 确认。
 
 ### 3.4 类目管理
 
@@ -320,6 +354,10 @@ scopes 支持过期（`expires_at` 过期即视为无效）；`last_used_at` 每
 `/api/sites/auto` 的分类解析链：调用方指定 → 富化建议**唯一**匹配已有类目（标题或 SKOS altLabel）→ 否则落「未分类」并记一条 `category_gap` 提案。
 建议名不再自动建成类目：那是层级坍塌的入口（模型每次发挥就多一根一级根），改由人工在 `admin/taxonomy` 选定父级后采纳；重名歧义（实测「语言」×3）也走提案而不是静默挑一个。
 
+**插件公共展示（aiAudit 脱敏）**
+
+插件公共视图的 `aiAudit` 字段按 REST 契约收敛为 `aiAudit: { score: number; level: string; auditedAt: number } | null`：`level` 非字符串时回退 `"safe"`，`auditedAt` 非数字时回退 `0`。`reviewNote` 是内部审核备注（可能含 AI 研判 JSON / 驳回理由），公共视图置 `null`（仅 `ownerView` 可见原文）；公共响应不得透传非字符串 `level`、非数字 `auditedAt` 或原始审核对象，避免内部文本经 `aiAudit` 通道绕过脱敏外泄。
+
 ### 3.12 任务与事件
 
 | 方法 | 路径 | 功能 | 限流 |
@@ -406,7 +444,7 @@ scopes 支持过期（`expires_at` 过期即视为无效）；`last_used_at` 每
 
 | 档位 | `Cache-Control` | 覆盖路由 |
 | --- | --- | --- |
-| 声明了 `maxAge > 0` | `private, max-age=<秒>`（可选 ETag + 304） | `health`(15s)、`search`(20s, etag)、`sites` / `categories` / `tags` / `collections(+slug)` / `rank/trending` / `rank/new`（均 60s, etag） |
+| 声明了 `maxAge > 0` | `private, max-age=<秒>`（可选 ETag + 304） | `health`(15s)、`search`(20s, etag)、`sites` / `categories` / `tags` / `collections(+slug)` / `rank/trending` / `rank/new`（均 60s, etag）、`/api/sites/:id/archive`（30s, etag） |
 | **未声明策略的 GET** | `no-store` | 站点详情、收藏、审计、job、stats 等 |
 | **所有写操作（非 GET / 非 200）** | `no-store` | 一律 |
 
@@ -429,7 +467,7 @@ scopes 支持过期（`expires_at` 过期即视为无效）；`last_used_at` 每
 | --- | --- | --- | --- |
 | GET | `/api/openapi.json` | **OpenAPI 3.1** 文档（`maxAge: 60`；R28 起 read scope，网关侧需管理员会话，不匿名公开全量路由表） | read |
 | GET | `/api/docs` | 文档 HTML 视图（深色端点表格 + 鉴权标注，**不依赖外部 CDN**；同上 read scope） | read |
-| GET | `/api/brief` `/api/hot` `/api/drama` | 直觉别名 308 → `/api/brief/today` `/api/hotlist` `/api/drama/unified` | public |
+| GET | `/api/brief` `/api/hot` `/api/drama` | 直觉别名 308 → `/api/brief/today` `/api/hotlist`（见 §3.2「热榜（GET /api/hotlist）」）/ `/api/drama/unified` | public |
 | GET | `/api/news` | 快讯已退役（#619）410 墓碑，继任 `/api/brief/today` | public |
 | GET | `/api/mcp` | MCP 发现信息（工具调用走 POST JSON-RPC） | public |
 
@@ -492,7 +530,7 @@ VIDEOS_PATH           = "src/navsphere/content/videos.json"
 ### 4.4 NsItem 扩展字段
 
 NavSphere 站点项在 山羊胡侧扩展了 4.0 动态特性（见 [types.ts](../../packages/core/src/types.ts#L113-L151) 的 `Site`）：
-`tags[]`、`actions[]`（深链微动作）、`relations[]`（生态/替代品）、`liveMetrics`（GitHub Star / 版本 / license）、`workspaces[]`（场景工作台）、`health`。
+`tags[]`、`actions[]`（深链微动作）、`relations[]`（生态/替代品）、`liveMetrics`（GitHub Star / 版本 / license）、`workspaces[]`（场景工作台）、`health`、`popularityScore`（外部知名度分 0–100）、`popularitySource`（来源明细）、`popularityPin`（editorial pin）。
 
 ## 5. jobs.ts —— 任务队列
 
@@ -544,7 +582,7 @@ new JobRunner(ctx, { intervalMs = envInterval(), maxPerTick = 10, holder = "pid-
 
 ### 6.3 `runSeed()` —— 种子数据
 
-[seed.ts](../../apps/api/src/seed.ts#L49-L105)：读 `seed-data.json`（50 个真实中文站点）→ 按 URL 去重创建 → 写站点配置 → `withEmbeddings` 时生成向量（首次会下载 24MB 模型）。
+[seed.ts](../../apps/api/src/seed.ts#L49-L105)：读 `seed-data.json`（50 个真实中文站点）→ 按 URL 去重创建 → 写站点配置 → `withEmbeddings` 时生成向量（首次会下载 24MB 模型）。`SeedResult.popularity` 结果包含 `matchedByHost`、`matchedByParent`（与既有 `matchedById`/`matchedByUrl`/`matchedByLoose`/`changed`/`unmatched` 并列），日志同步输出 host/父域命中计数。
 
 ### 6.4 配置：`loadConfig()`
 

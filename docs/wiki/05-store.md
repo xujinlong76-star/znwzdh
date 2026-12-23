@@ -51,6 +51,7 @@
 | 归属 | `category_id`(NOT NULL)、`sub_category_id` |
 | 状态 | `status`（默认 `active`）、`enabled`、`sort`、`weight`、`featured`、`source` |
 | **行为统计** | `visit_count`、`last_visited_at`、`trend_score`（`recompute_rank` 重算，浏览排序第二键） |
+| **知名度** | `popularity_score`（REAL NOT NULL DEFAULT 0；0–100，0=未评估/无公开证据）、`popularity_source`（TEXT；NULL/空=未评估）、`popularity_pin`（BOOLEAN NOT NULL DEFAULT false，editorial pin） |
 | **检索线索（写入期预计算）** | `fts_tokens`（CJK 二元分词语料）、`pinyin_full`（如 `qidongjiaoben`）、`pinyin_initials`（如 `qdjb`） |
 | 健康度 | `http_status`、`health_ok`、`latency_ms`、`redirect_to`、`health_error`、`last_checked_at` |
 | **软删除（回收站）** | `deleted_at`（NULL=正常，非 NULL=删除时刻） |
@@ -179,6 +180,8 @@ export async function migrateColumns(db): Promise<string[]>   // 返回本次实
 | `healthCheckSeries(since, limit=5000)` | 取巡检历史原始行（`health_checks` 表）——**按天聚合交给 API 层的 JS**，避开 SQLite/PG 日期函数方言分支 |
 | `bumpVisit(siteId)` | `visit_count + 1`，更新 `last_visited_at`（热度原始信号） |
 | `setTrendScores(scores[])` | 批量写 `trend_score`（`recompute_rank` 任务用） |
+
+> 知名度批量写回与回滚是仓储模块导出函数（非 `Repository` 方法）：`applyPopularityScores(repo, entries)` 与 `restorePopularityScores(repo, rollback)`，见 `packages/store/src/repository/popularity.ts:72`、`:163`。
 
 ### 5.2 类目
 

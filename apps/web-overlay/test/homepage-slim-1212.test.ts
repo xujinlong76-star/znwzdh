@@ -85,13 +85,18 @@ describe('首页收缩方案 C（2026-12-12 William 点选）', () => {
     expect(strip).toContain('关闭今日简报')
   })
 
-  it('页脚精简为 3 列核心入口（合并 main 法务三链后共 15）', () => {
+  it('页脚精简为 3 列核心入口（17 链：sitemap 静态页 16 + /cn-direct）', () => {
     const footer = src('components/footer.tsx')
     expect(footer).toContain('grid-cols-3')
-    // main #621 新增关于/隐私/条款三页且要求页脚可达，精简结构保留、计数 12→15
-    for (const href of ['/about', '/privacy', '/terms']) expect(footer).toContain(`href="${href}"`)
-    const links = footer.match(/<Link href=/g) ?? []
-    expect(links.length).toBeLessThanOrEqual(15)
+    // main #621 新增关于/隐私/条款三页且要求页脚可达；/similar 入 sitemap 后
+    // STATIC_PATHS 16 条（除 /marketplace/categories）必须全进页脚
+    // （seo-internal-links 守卫），加条件收录页 /cn-direct 共 17 链下限，
+    // 旧 15 上限数学上已不可能。2026-12-23 对账删 3 条重复链、补 /similar，
+    // 19→17 全不重复；上限锁 17，防再叠加重复链。
+    for (const href of ['/about', '/privacy', '/terms', '/similar']) expect(footer).toContain(`href="${href}"`)
+    const links = footer.match(/<Link href="([^"]+)"/g) ?? []
+    expect(links.length).toBeLessThanOrEqual(17)
+    expect(new Set(links).size).toBe(links.length)
   })
 
   it('侧栏含探索/实验室二级聚合入口且保留文字标签', () => {

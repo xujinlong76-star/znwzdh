@@ -21,6 +21,7 @@ import { ogImageUrl } from '@/lib/seo/og-text'
 import { collectionMetaDescription } from '@/lib/seo/site-description'
 import type { HubCollection, HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import CollectionDetailView from './collection-detail-view'
+import { projectCollectionSiteCards } from '@/lib/collection-site-card'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
@@ -163,7 +164,7 @@ export default async function CollectionDetailPage({ params }: { params: Promise
             )}
           />
         ) : null}
-        <CollectionDetailView slug={safeSlug} initialCollection={collection} initialSites={sites} />
+        <CollectionDetailView slug={safeSlug} initialCollection={collection} initialSites={projectCollectionSiteCards(sites)} />
       </div>
       <Footer />
     </Container>

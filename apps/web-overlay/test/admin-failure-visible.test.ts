@@ -43,3 +43,20 @@ describe('D-10 移动子分类目标列表失败显形', () => {
     expect(page).toContain('重新加载')
   })
 })
+
+describe('站点列表自动抓取元信息不丢新 URL（effect 依赖守卫）', () => {
+  // 2026-12-23 每小时维护：添加/编辑站点自动抓取 effect 的依赖漏
+  // isFetching*Metadata。抓取 A 进行中把 URL 改成 B 时，effect 重跑
+  // 被 !isFetching 守卫挡下；抓取结束时依赖无变化、effect 不再重跑，
+  // B 永不自动抓取（名称/描述不填充），且无任何提示。依赖补齐后
+  // 抓取结束会重跑补抓；同 URL 已抓过由 lastFetched*Url 水位挡重复。
+  const page = read('app/admin/sitelist/page.tsx')
+
+  it('添加站点 effect 依赖包含 isFetchingAddMetadata', () => {
+    expect(page).toContain('[newSite.url, showAddDialog, isFetchingAddMetadata]')
+  })
+
+  it('编辑站点 effect 依赖包含 isFetchingEditMetadata', () => {
+    expect(page).toContain('[editSite.url, showEditDialog, editingSite, isFetchingEditMetadata]')
+  })
+})

@@ -161,6 +161,6 @@ describe('Template raw-text isolation and Core/Overlay parser parity', () => {
   it('Core and Overlay parser implementations stay in parity', () => {
     const core = readFileSync(resolve(HERE, '../../..', 'packages/core/src/html-metadata.ts'), 'utf8')
     const overlay = overlaySource('src/lib/server/html-metadata.ts')
-    expect(overlay).toBe(core.replace('from "./bookmark-parser.ts"', 'from "../html-text"'))
+    expect(overlay).toBe(core.replace('from "./bookmark-parser.ts"', 'from "../html-text"').replace('from "./html-text.ts"', 'from "../html-text"'))
   })
 })

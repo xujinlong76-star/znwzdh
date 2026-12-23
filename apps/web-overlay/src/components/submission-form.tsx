@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { safeHref } from '@/lib/safe-url'
+import { copyText } from '@/lib/clipboard'
 import { getAnonId, getIdentity } from '@/lib/identity'
 import { anonHeaders } from '@/lib/navhub-api/core';
 import { Button } from "@/registry/new-york/ui/button"
@@ -202,6 +203,7 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
         e.preventDefault()
         setIsSubmitting(true)
         setResult(null)
+        setCopyState('idle') // 新投稿重置复制态，防新凭据继承「已复制」假成功（同步 #1340）
 
         try {
             const response = await fetch('/api/submissions', {
@@ -291,10 +293,9 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                                         <button
                                             type="button"
                                             className="underline font-semibold shrink-0"
-                                            onClick={() => {
-                                                navigator.clipboard.writeText(result.receipt!.siteId)
-                                                    .then(() => setCopyState('done'))
-                                                    .catch(() => setCopyState('failed'))
+                                            onClick={async () => {
+                                                const copied = await copyText(result.receipt!.siteId)
+                                                setCopyState(copied.ok ? 'done' : 'failed')
                                             }}
                                         >
                                             {copyState === 'done' ? '已复制' : copyState === 'failed' ? '复制失败，请手动选中复制' : '复制'}

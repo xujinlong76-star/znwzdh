@@ -82,12 +82,12 @@ describe("统一 CI pnpm store 预热与恢复", () => {
     expect(workflow.needs).toContain("warm-pnpm-store");
     const aggregate = workflow.ciPassedBlock!;
     expect(aggregate).toContain("if: always()");
-    const docsBranch = aggregate.indexOf('if [ "${{ needs.changes.outputs.docs_only }}" = "true" ]; then');
-    const docsEnd = aggregate.indexOf("\n          fi", docsBranch);
-    const strict = aggregate.indexOf('[ "${{ needs.warm-pnpm-store.result }}" != "success" ] ||');
-    expect(docsBranch).toBeGreaterThanOrEqual(0);
-    expect(strict).toBeGreaterThan(docsEnd);
-    expect(aggregate.slice(strict)).toContain("exit 1");
+    // 聚合闸现行形态：结果经 env 注入，require() 逐项严格判定（失败/取消/缺失均 exit 1）；
+    // 非文档路径 require warm-pnpm-store success，纯文档路径 require skipped，二者缺一不可。
+    expect(aggregate).toContain("RESULT_WARM_PNPM_STORE: ${{ needs.warm-pnpm-store.result }}");
+    expect(aggregate).toContain('require warm-pnpm-store success "${RESULT_WARM_PNPM_STORE-}"');
+    expect(aggregate).toContain('require warm-pnpm-store skipped "${RESULT_WARM_PNPM_STORE-}"');
+    expect(aggregate).toContain("exit 1");
     const gates = JSON.parse(read("scripts/gates.json"));
     expect(gates.gates).toContainEqual(expect.objectContaining({ job: "warm-pnpm-store", when: "ci", blocks: true }));
   });

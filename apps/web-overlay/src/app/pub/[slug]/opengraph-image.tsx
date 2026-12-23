@@ -21,7 +21,7 @@ import type { PublicPageDetail } from '@/lib/public-pages'
 
 export const size = OG_IMAGE_SIZE
 export const contentType = OG_IMAGE_CONTENT_TYPE
-export const alt = '山羊胡公开导航页分享卡片'
+export const alt = '58q8 公开导航页分享卡片'
 
 // 取公开页分享卡数据：标题、slug 与条目数，取不到返回 null
 async function loadCardData(slug: string) {
@@ -54,11 +54,11 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
       brand,
       sectionLabel: 'PUBLIC NAV PAGE',
       kindPill: 'SHARED PAGE',
-      hero: asciiHero || (data ? `${data.count} SITES` : 'Shanyanghu'),
+      hero: asciiHero || (data ? `${data.count} SITES` : '58q8'),
       metaLine: data
         ? asciiHero
           ? `${data.count} sites on this shared page`
-          : 'a shared navigation page on Shanyanghu'
+          : 'a shared navigation page on 58q8'
         : 'shared navigation pages',
       footnote: 'Read-only, no sign-in needed',
       cta: 'View page',

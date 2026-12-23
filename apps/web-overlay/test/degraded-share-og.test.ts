@@ -101,7 +101,7 @@ const CASES: Array<{ file: string; fallbackSnippet: string }> = [
     file: "src/app/pub/compare/[slug]/page.tsx",
     // 标题/描述抽共享 fallback 对象同源（seo-pub-compare-share 守卫锁
     // 写死通用题只许一处），工厂调用 spread 该对象。
-    fallbackSnippet: "pageShareMetadata({ url: canonical, ...fallback })",
+    fallbackSnippet: "pageShareMetadata({ url: canonical, title: fallback.title, description: fallback.description })",
   },
 ];
 

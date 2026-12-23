@@ -569,6 +569,7 @@ describe("check-ci-gate 第 8 项：verify-gates 门禁独立出结论", () => {
     const res = runGate(writeFixture("ci-vg-no-always.yml", weakened), GATE_TEST);
     expect(res.status).not.toBe(0);
     for (const id of VG_GATES) expect(res.out).toContain(id);
+  });
 
   it("注释里写 always() 不算接线：只看代码行", () => {
     // 把某一步的 always() 删掉，改为同步骤内一行注释提到 always —— 判据必须先剥注释

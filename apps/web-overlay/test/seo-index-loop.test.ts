@@ -141,7 +141,11 @@ function unconditionalNoindexLines(file: string): number[] {
   let m: RegExpExecArray | null = re.exec(code)
   while (m) {
     const at = m.index
-    const inside = ranges.some(([s, e]) => s < at && at < e)
+    // 早返回守卫同属条件态：同函数内先有 if (...) { ... return ... }，
+    // 其后的兜底 return 只在守卫不成立时到达（如 /brief 热榜为空才 noindex）。
+    const fnStart = Math.max(code.lastIndexOf('function ', at), code.lastIndexOf('export async function', at))
+    const guardBefore = fnStart >= 0 && /if\s*\([^)]*\)\s*\{[\s\S]*?\breturn\b/.test(code.slice(fnStart, at))
+    const inside = guardBefore || ranges.some(([s, e]) => s < at && at < e)
     if (!inside) {
       let line = 1
       for (let k = 0; k < at; k++) if (code[k] === '\n') line += 1

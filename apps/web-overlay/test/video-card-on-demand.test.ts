@@ -27,6 +27,8 @@ function loadSource(rel: string): string {
   return readFileSync(hit, 'utf8')
 }
 const routeSource = loadSource('src/app/api/videos/route.ts')
+const projectionSource = loadSource('src/lib/video-card-projection.ts')
+const videosPageSource = loadSource('src/app/videos/page.tsx')
 const contentSource = loadSource('src/components/video-content.tsx')
 
 const ROUTE = '@/app/api/videos/route'
@@ -48,6 +50,7 @@ function makeItem(id: string, withPub = true) {
       durationSec: 600,
       author: 'UP-' + id,
       publishedAt: withPub ? '2026-03-27T00:00:00.000Z' : undefined,
+      subCategoryId: 'sub_llm',
       subCategoryTitle: '子分类',
       tags: ['vc-tag'],
       difficulty: 'medium',
@@ -181,13 +184,13 @@ describe('view=card 运行时契约', () => {
     expect(sub.status).toBeUndefined()
   })
 
-  it('videoConfig 只留 12 字段（含搜索排序质量/时效/置顶）、stats 只留 views；p/chapters/transcript 被丢弃', async () => {
+  it('videoConfig 只留 13 字段（含搜索排序质量/时效/置顶）、stats 只留 views；p/chapters/transcript 被丢弃', async () => {
     const { GET } = await import(ROUTE)
     const res = await GET(new Request('http://localhost/api/videos?view=card&categoryId=cat_ai_engineering'))
     const cat = (await res.json()).navigationItems[0]
     const vc = cat.items[0].videoConfig
     expect(Object.keys(vc).sort()).toEqual(
-      ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt', 'qualityScore', 'freshnessScore', 'pinned'].sort(),
+      ['type', 'sourceType', 'durationSec', 'author', 'stats', 'subCategoryId', 'subCategoryTitle', 'tags', 'difficulty', 'publishedAt', 'qualityScore', 'freshnessScore', 'pinned'].sort(),
     )
     expect(vc.stats).toEqual({ views: 12345 })
     expect(vc.p).toBeUndefined()
@@ -220,8 +223,8 @@ describe('view=card 源码守卫（顺序 / 去预取 / 按需）', () => {
   })
 
   it('投影不做 Date.parse、不给 publishedAt 默认值、stats 只取 views', () => {
-    const body = routeSource.slice(routeSource.indexOf('function projectCardItem'), routeSource.indexOf('function projectCardCategory'))
-    const whitelist = routeSource.slice(routeSource.indexOf('const CARD_VC_KEYS'), routeSource.indexOf('const CARD_CAT_TOP'))
+    const body = projectionSource.slice(projectionSource.indexOf('export function projectCardItem'), projectionSource.indexOf('export function projectCardCategory'))
+    const whitelist = projectionSource.slice(projectionSource.indexOf('const CARD_VC_KEYS'), projectionSource.indexOf('const CARD_CAT_TOP'))
     expect(body).not.toContain('Date.parse')
     expect(whitelist).toContain("'publishedAt'")
     expect(body).toContain('stats?.views')
@@ -256,5 +259,14 @@ describe('view=card 源码守卫（顺序 / 去预取 / 按需）', () => {
     expect(contentSource).toContain("fullCatalogLoadedRef.current && fullCatalogRef.current")
     expect(contentSource).toContain('加载中…')
     expect(contentSource).toContain('加载失败，重试')
+  })
+
+  it('/videos 首屏与 view=card 同走共享投影，JSON-LD 从投影前数据算', () => {
+    expect(routeSource).toContain("from '@/lib/video-card-projection'")
+    expect(videosPageSource).toContain("from '@/lib/video-card-projection'")
+    expect(videosPageSource).toContain('navigationItems: slicedNavigationData.navigationItems.map(projectCardCategory)')
+    // ItemList 过滤读 indexable/healthStatus（投影已丢弃），必须取投影前切片集
+    expect(videosPageSource).toContain('const visibleVideos = slicedNavigationData.navigationItems')
+    expect(projectionSource).toContain("'subCategoryId'")
   })
 })

@@ -11,6 +11,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { JsonLd } from '@/components/json-ld'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { generateVideoItemListSchema } from '@/lib/video-seo'
+import { projectCardCategory } from '@/lib/video-card-projection'
 import type { NavigationData } from '@/types/navigation'
 
 /**
@@ -101,7 +102,7 @@ export default async function VideosPage() {
   // totalCount 走 lib/video-count 的可见口径（58q8 ③）：与 /api/videos
   // 响应头、客户端概览计数同源，先补计数再切片，切片不影响总数。
   const counted = applyVideoTotalCounts(navigationData)
-  const initialNavigationData: NavigationData = {
+  const slicedNavigationData: NavigationData = {
     ...counted,
     navigationItems: counted.navigationItems.map(category => ({
       ...category,
@@ -112,17 +113,27 @@ export default async function VideosPage() {
       })),
     })),
   }
+  // 首屏与按需链路（/api/videos?view=card）同走卡片白名单投影（#844）：
+  // 此前只切片不投影，788 条完整视频对象（bvid/aid/cid/治理时间戳/stats
+  // 全字段等卡片不读字段）进 flight，/videos 1.70MB 为枢纽页第二大载荷。
+  // 签名已在 getData 内完成（withSignedVideoIcons），顺序纪律同 route：
+  // 先签名生成 mediaProxyIconUrl，再投影。ItemList JSON-LD 在下方从
+  // slicedNavigationData（投影前）算，indexable/healthStatus 过滤不变。
+  const initialNavigationData: NavigationData = {
+    ...slicedNavigationData,
+    navigationItems: slicedNavigationData.navigationItems.map(projectCardCategory),
+  }
 
   // ItemList JSON-LD（2026-12-18，#844 SEO 切片）：索引页此前无任何
   // 结构化数据，视频详情的发现链在总览层断一截。只列首屏可见集
-  // （initialNavigationData，每组前 10）展平去重后的条目，helper 内
+  // （slicedNavigationData，每组前 10）展平去重后的条目，helper 内
   // 再按详情页 robots 口径过滤 indexable=false/broken/disabled 并截 50。
   // origin 只认 configuredSiteOrigin()（NAVHUB_SITE_URL 口径），禁用
   // 读 headers 的 siteOrigin 防静态路由变动态；origin 缺失或可见集
   // 为空不输出，绝不落 helper 的假域默认值。
   const origin = configuredSiteOrigin()
   const seenVideoIds = new Set<string>()
-  const visibleVideos = initialNavigationData.navigationItems
+  const visibleVideos = slicedNavigationData.navigationItems
     .flatMap(category => [
       ...(category.items || []),
       ...(category.subCategories || []).flatMap(sub => sub.items || []),

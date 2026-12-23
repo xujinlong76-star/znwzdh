@@ -56,6 +56,14 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
   app.get("/api/sites", { config: { scope: "read", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
+    // page/pageSize 不静默忽略（2026-12-23 深测 N1）：本端点分页只认
+    // limit/offset（cursor 已废弃）。此前 page=99999 与 page=1 返回相同
+    // 前 N 条，调用方误以为翻页成功。明确 400 点名字段，不猜哪套生效。
+    for (const field of ["page", "pageSize"] as const) {
+      if (q[field] !== undefined) {
+        return badRequest(reply, `不支持 ${field} 参数：请改用 limit/offset 分页（如 ?limit=20&offset=20）`);
+      }
+    }
     if (q.ids !== undefined) {
       const rawIds = Array.isArray(q.ids) ? q.ids : [q.ids];
       const ids = [...new Set(rawIds.filter((id): id is string => typeof id === "string").map((id) => id.trim()).filter(Boolean))].slice(0, 100);

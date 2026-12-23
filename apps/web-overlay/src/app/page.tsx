@@ -18,7 +18,6 @@ import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
 import { normalizeBrandName, pageShareMetadata, sanitizeBrandText } from "@/lib/seo/metadata";
-import { HreflangLinks } from "@/lib/seo/hreflang-links";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
 import {
   homeMetaDescription,
@@ -522,7 +521,6 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
 
   return (
     <>
-      <HreflangLinks />
       {/* 插件精选区（M-01 要求「首页有可见区块」）2026-11-25 位置调整：从内容之前
           移到内容之后。实测它占首屏 桌面 174px / 移动 324px（38%），把第一张站卡挤到
           y=653；精选是「发现型」内容，排在找站结果之后更符合任务顺序。可见性不变。 */}

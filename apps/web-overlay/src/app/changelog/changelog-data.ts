@@ -28,6 +28,12 @@ export interface ChangelogDay {
 
 export const CHANGELOG_DAYS: ChangelogDay[] = [
   {
+    date: '2026-12-24',
+    entries: [
+      { title: 'hreflang 去重只保留 metadata 单一源，/en og:locale 改 en_US', status: '进行中', evidence: '分支 fix/hreflang-dedupe-1224' },
+    ],
+  },
+  {
     date: '2026-12-23',
     entries: [
       { title: '全站逐页测试修复：hreflang 双向显式声明、/en 语言标注、插件作者品牌收敛、详情标题取数重试、收藏页 SSR 标题', status: '进行中', evidence: '分支 fix/fulltest-1223' },

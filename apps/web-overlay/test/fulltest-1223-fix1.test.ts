@@ -9,13 +9,21 @@ const SRC = path.resolve(HERE, '..', 'src')
 const read = (p: string) => fs.readFileSync(path.join(SRC, p), 'utf8')
 
 describe('全测修复 fix/fulltest-1223', () => {
-  it('hreflang 显式 link 双向三条，首页与 /en 都挂', () => {
-    const comp = read('lib/seo/hreflang-links.tsx')
-    expect(comp).toContain('hrefLang="zh-CN"')
-    expect(comp).toContain('hrefLang="en"')
-    expect(comp).toContain('hrefLang="x-default"')
-    expect(read('app/page.tsx')).toContain('<HreflangLinks />')
-    expect(read('app/en/page.tsx')).toContain('<HreflangLinks />')
+  it('hreflang 单一源：只走 metadata alternates.languages，无显式组件重复', () => {
+    // 2026-12-24 公网实证：metadata 与显式 HreflangLinks 各渲染一套共 6 条。
+    // 守卫改断言单一源（旧断言要求显式组件存在，正是重复来源，按新行为改写）。
+    for (const f of ['app/page.tsx', 'app/en/page.tsx']) {
+      const src = read(f)
+      expect(src).not.toContain('HreflangLinks')
+      expect(src).toContain("languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' }")
+    }
+    expect(fs.existsSync(path.join(SRC, 'lib/seo/hreflang-links.tsx'))).toBe(false)
+  })
+  it('/en og:locale 为 en_US（经 pageShareMetadata locale 参数）', () => {
+    expect(read('app/en/page.tsx')).toContain("locale: 'en_US'")
+    const meta = read('lib/seo/metadata.ts')
+    expect(meta).toContain("locale?: string")
+    expect(meta).toContain("locale: input.locale ?? 'zh_CN'")
   })
   it('/en 标注英文语言', () => {
     const en = read('app/en/page.tsx')

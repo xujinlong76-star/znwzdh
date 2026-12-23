@@ -8,7 +8,7 @@ import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
-import { buildHomeCategoryIndex, type HomeCategoryIndex } from "@/lib/modular/category-index";
+import { buildHomeCategoryIndex, trimInitialCategory, type HomeCategoryIndex } from "@/lib/modular/category-index";
 import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import type { CinemaInitialData } from "@/components/home-drama-cinema";
@@ -219,6 +219,23 @@ function homeInitialSsrCategories(): number {
   if (!raw) return HOME_INITIAL_SSR_CATEGORIES_DEFAULT;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : HOME_INITIAL_SSR_CATEGORIES_DEFAULT;
+}
+
+/**
+ * 初始分类每组（直属/子分类）进 flight 的站点上限（预览裁剪，
+ * trimInitialCategory）。2026-12-23 实测：前 2 分类全量 1,912 站
+ * 双份序列化占首页 HTML 2.0MB 的 79%，首屏每组只渲染 4–16 张。
+ * 默认 16（=各展示模式预览上限，icon-wall 16/其余 ≤10；实测前 2
+ * 分类 1,912 站裁到 783 站，flight 约省 59%）；展开/筛选/聚焦时按需取全量替换。
+ * 环境变量 NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP 可调；0=不裁剪。
+ */
+const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 16;
+
+function homeInitialItemsPerGroup(): number {
+  const raw = process.env.NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP?.trim();
+  if (!raw) return HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT;
 }
 
 /**
@@ -489,8 +506,9 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // 影院首屏数据（cinemaInitial）已在上面用全量树算好，不受分片影响。
   const ssrCategoryLimit = homeInitialSsrCategories();
   const fullItems = navigationData?.navigationItems ?? [];
-  const initialItems =
-    ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems;
+  const initialItems = (
+    ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems
+  ).map((cat) => trimInitialCategory(cat, homeInitialItemsPerGroup()));
   const initialNavigationData = {
     navigationItems: initialItems,
     // 运维侧替换历史不参与首页渲染；无需随 flight 下发。

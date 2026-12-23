@@ -379,6 +379,9 @@ export interface NavigationItem {
   enabled?: boolean
   harvestPolicy?: VideoHarvestPolicy
   totalCount?: number
+  /** 首页 flight 预览裁剪标记（trimInitialCategory）：true=条目被裁过，
+   * 展开/筛选等需要全量时须先按需取数替换；全量数据恒无此字段。 */
+  previewTrimmed?: true
 }
 
 export interface NavigationData {

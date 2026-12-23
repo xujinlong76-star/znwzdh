@@ -138,6 +138,9 @@ export interface NavigationCategorySectionProps {
   onTrashBlock?: (blockId: string, title: string) => void
   /** Phase 2：紧凑大纲态（手动全景模式或拖动高区块时的视觉紧凑态） */
   isCompactOutline?: boolean
+  /** 预览裁剪 partial 分类需要全量时回调（展开/筛选/切子分类触发，
+   * 父级按需取数整类替换）；全量分类传了也不会被误触发取数。 */
+  onNeedFullCategory?: () => void
 }
 
 /**
@@ -203,6 +206,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   onQuickToggleWidth,
   onTrashBlock,
   isCompactOutline = false,
+  onNeedFullCategory,
 }: NavigationCategorySectionProps) {
   "use memo"
   const {
@@ -655,6 +659,17 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
   const isFilterActive = Boolean(filterKeyword.trim() || selectedTag)
 
+  // 预览裁剪 partial：用户展开任一组 / 启用筛选 / 切到非默认子分类时
+  // 需要全量数据，通知父级按需取数替换。默认选中子分类（多子类分类
+  // 的初始态）不触发，避免挂载即全量拉取把 flight 瘦身抵消。
+  const needsFullCategory =
+    Object.values(expandedGroups).some(Boolean) ||
+    isFilterActive ||
+    (selectedSubCatId !== null && selectedSubCatId !== (initialSelectedSubCatId ?? defaultSubCatId))
+  useEffect(() => {
+    if (needsFullCategory) onNeedFullCategory?.()
+  }, [needsFullCategory, onNeedFullCategory])
+
   const filteredDirectItems = useMemo(() => {
     if (!isFilterActive) return sortedDirectItems
     return sortedDirectItems.filter(matchesFilter)
@@ -677,6 +692,13 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     selectedSubCatId === '__direct__' ||
     (isEditingLayout && sortedDirectItems.length > 0)
 
+  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）。
+  const directTotalCount = category.previewTrimmed
+    ? Math.max(
+        sortedDirectItems.length,
+        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
+      )
+    : sortedDirectItems.length
   const directActive = forceFull || isFilterActive || Boolean(expandedGroups.__direct__)
   const directGroup = useMemo(() => {
     const all = filteredDirectItems
@@ -684,7 +706,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     return {
       items: count >= all.length ? all : all.slice(0, count),
       revealCount: count,
-      revealTotal: all.length,
+      revealTotal: Math.max(all.length, directTotalCount),
       revealing: directActive && count < all.length,
     }
   }, [filteredDirectItems, directActive, revealCountFor])
@@ -722,7 +744,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
           ...entry,
           items,
           revealCount,
-          revealTotal: all.length,
+          revealTotal: Math.max(all.length, entry.subCategory.totalCount ?? 0),
           revealing: expanded && revealCount < all.length,
           displayedIds,
           /**
@@ -1871,7 +1893,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   </button>
                                 )}
 
-                                {renderGroupToggle('__direct__', sortedDirectItems.length, { count: directGroup.revealCount, revealing: directGroup.revealing })}
+                                {renderGroupToggle('__direct__', directTotalCount, { count: directGroup.revealCount, revealing: directGroup.revealing })}
                               </div>
                             )}
 
@@ -1932,7 +1954,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                             title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
                                             className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
                                           >
-                                            <span>{isSubExpanded ? (revealing ? `收起（已显示 ${revealCount}/${revealTotal}）` : '收起') : `展开全部 ${sortedSubItems.length} 个`}</span>
+                                            <span>{isSubExpanded ? (revealing ? `收起（已显示 ${revealCount}/${revealTotal}）` : '收起') : `展开全部 ${Math.max(sortedSubItems.length, subCategory.totalCount ?? 0)} 个`}</span>
                                             <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', isSubExpanded && 'rotate-180')} />
                                           </button>
                                         )}

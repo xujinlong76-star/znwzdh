@@ -19,6 +19,8 @@ import {
   buildHomeCategoryIndex,
   categoryIndexToStub,
   isCategoryIndexStub,
+  isPartialCategory,
+  trimInitialCategory,
 } from "../src/lib/modular/category-index";
 import { filterNavigationData, getProcessedData, processNavigationData } from "../src/lib/data-loader";
 
@@ -204,5 +206,52 @@ describe("服务端分片接线（page.tsx + 路由）", () => {
     // 场景应用前先取齐
     const switcher = overlayFile("src/components/scene-switcher.tsx");
     expect(switcher).toContain("await ensureHomeCategoriesLoaded()");
+  });
+});
+
+describe("trimInitialCategory：初始分类预览裁剪（2026-12-23 首页 2.0MB 瘦身）", () => {
+  const big = {
+    id: "reg-ai-tools",
+    title: "AI 工具",
+    enabled: true,
+    items: Array.from({ length: 40 }, (_, i) => item("d" + i)),
+    subCategories: [
+      { id: "s1", title: "子一", items: Array.from({ length: 100 }, (_, i) => item("b" + i)) },
+      { id: "s2", title: "子二", items: [item("c1")] },
+    ],
+  };
+
+  it("每组裁到上限、总数写回 totalCount、打 previewTrimmed 标记", () => {
+    const trimmed = trimInitialCategory(big as never, 32);
+    expect(trimmed.items).toHaveLength(32);
+    expect(trimmed.subCategories?.[0].items).toHaveLength(32);
+    expect(trimmed.subCategories?.[1].items).toHaveLength(1);
+    expect(trimmed.totalCount).toBe(141);
+    expect(trimmed.subCategories?.[0].totalCount).toBe(100);
+    expect(isPartialCategory(trimmed)).toBe(true);
+    // 展示计数不因裁剪缩水
+    expect(countCategorySites(trimmed as never)).toBe(141);
+    // 序列化体积显著下降（flight 双份口径下收益翻倍）
+    expect(JSON.stringify(trimmed).length).toBeLessThan(JSON.stringify(big).length * 0.6);
+  });
+
+  it("未超限不裁剪不打标；keep<=0 为旧行为全量", () => {
+    const small = trimInitialCategory(categories[0] as never, 32);
+    expect(isPartialCategory(small)).toBe(false);
+    expect(small.totalCount).toBeUndefined();
+    const full = trimInitialCategory(big as never, 0);
+    expect(full.items).toHaveLength(40);
+    expect(isPartialCategory(full)).toBe(false);
+  });
+
+  it("接线：page.tsx 裁剪初始分类，客户端 partial 不短路取数", () => {
+    const page = overlayFile("src/app/page.tsx");
+    expect(page).toContain("trimInitialCategory(cat, homeInitialItemsPerGroup())");
+    expect(page).toContain("const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 16;");
+    const content = overlayFile("src/components/navigation-content.tsx");
+    expect(content).toContain("isPartialCategory(loaded)");
+    expect(content).toContain("onNeedFullCategory");
+    const section = overlayFile("src/components/navigation-category-section.tsx");
+    expect(section).toContain("needsFullCategory");
   });
 });

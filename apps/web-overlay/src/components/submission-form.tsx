@@ -203,7 +203,8 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
         e.preventDefault()
         setIsSubmitting(true)
         setResult(null)
-        setCopyState('idle') // 新投稿重置复制态，防新凭据继承「已复制」假成功（同步 #1340）
+        // 新一轮投稿的回执凭据还没复制过：不重置会继承上一条的「已复制」假成功
+        setCopyState('idle')
 
         try {
             const response = await fetch('/api/submissions', {
@@ -294,6 +295,9 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                                             type="button"
                                             className="underline font-semibold shrink-0"
                                             onClick={async () => {
+                                                // 走统一 copyText：非安全上下文下 Clipboard API 不存在，
+                                                // 直调会同步抛 TypeError、catch 接不住且按钮无反馈；
+                                                // copyText 永不抛、带超时与 execCommand 兜底，如实回报。
                                                 const copied = await copyText(result.receipt!.siteId)
                                                 setCopyState(copied.ok ? 'done' : 'failed')
                                             }}

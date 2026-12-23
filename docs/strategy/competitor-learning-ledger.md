@@ -640,3 +640,8 @@
 - 核验强在主体与评论：三步核验（登录身份→digital footprint→人工编辑审计，2025拒绝10%自报）、三档结果（Verified计分/无徽章不计分/拒绝）、激励礼品卡≤$100逐条披露、造假处罚梯度、权重公开到分项（ATD40=Reviews20+Market Presence10+Clients&Experience10、评论2年衰减）；弱在字段事实（价格无逐字段source/verifiedAt/TTL/探活）与电话访谈核验付费门控，弱于tool-facts字段层。
 - 商业化一手：Sponsorship/Featured各9档逐页竞价、12个月承诺，默认序Sponsors→Premier Verified→Verified（官方称不影响Rank只影响可见序）；Pay Per Lead $25/条起竞价；Audience意向数据$500/月售卖；Verified $499/年第三方多源转述（B级）。SEO：类目×城市组合海（分页深至2021、筛选参数页索引）、月份标题伪新鲜、FAQ模板复用为反面，resources信息词导流可学。
 - 可迁移：核验三档映射tool-facts（verified计分/unverified展示/rejected不展示）、激励披露逐条加注、权重公开到分项+默认有机序、字段TTL衰减标待续核、处罚梯度入规则页。不学付费定序与话术、线索竞价、意向售卖、核验分层付费、组合海伪新鲜、星级+自选邀评。开发价值门不过（瓶颈验收→部署→收录、#1323 4 failure），只交深研。详见 strategy-round170-20261223-1228.md。复查2027-01-23。
+
+### 轮次172（2026-12-23）CrowdReviews × 激励逐条标注/惩罚项公开可学，付费验证加分/伪新鲜/无评论高排名不学
+- 反 pay-for-play 评论排名站（CrowdReviews.com, LLC，未被 G2/Capterra 收购），规模自报转述 600+ 类目/60,000+ 公司 C 级不采信，官方流量缺失、第三方 C 级约两万次月访量级（mxverify 2026-11 约 19,600）不采用精确值。P0五簇7/25：平替3（alternatives 成体系但薄列表无差异/迁移）、对比2（类目榜对比表功能列大面积空）、免费商用1（Starting Price 只 Low/Medium）、场景1、国内直连0。
+- 核验强在主体与激励：LinkedIn 权重、客户>员工>未分类、逐条 Validated/激励标注、惩罚项公开、完整 profile 至少 5 条评论门槛；弱在权重不公开（算法历史停 2017）、双分数无换算、Unverified+No Client Reviews 仍高排名、评论数多口径互斥，逐字段 source/verifiedAt/TTL/探活全缺，弱于 tool-facts。商业化：不宣称卖名次，但付费验证带排名分优势（转述 15 分+负评 7 天窗）、徽章/outreach 参与度加分、$3/点击买访问与询价线索；意向售卖未检出，收费/假评指控未证实、监管处罚未检索到。
+- SEO：一簇一主页面+alternatives 回链闭环、sitemap 按页型分片可学；标题月份伪新鲜（Dec 2026 标题评论停 2023–2024）、sitemap 同秒 lastmod、功能页进 sitemap、招揽模板文案为反面样本。可迁移：激励逐条标注、惩罚与门槛公开（不可付费绕过）、主体权重映射证据等级、平替补差异才过薄页门。不学付费验证加分/买线索/伪新鲜/无评论高排名/双分数黑箱。开发价值门不过（瓶颈验收→部署→收录、#1323 6 failure），只交深研。详见 strategy-round172-20261223-1428.md。复查2027-01-23。

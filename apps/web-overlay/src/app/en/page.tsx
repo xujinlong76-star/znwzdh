@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { Footer } from '@/components/footer'
 import { GlobalTopBar } from '@/components/global-top-bar'
 import { pageShareMetadata } from '@/lib/seo/metadata'
+import { HreflangLinks } from '@/lib/seo/hreflang-links'
+import Script from 'next/script'
 
 /**
  * 英文入口 /en（INT 波次，2026-12-23）：此前公网 404。
@@ -39,8 +41,13 @@ const SECTIONS: ReadonlyArray<{ href: string; label: string; note: string }> = [
 export default function EnglishEntryPage() {
   return (
     <>
+      <HreflangLinks />
+      {/* 根布局 html lang 恒 zh-CN（全站共用根布局，无法按路由切换）；
+          本页水合前把 documentElement.lang 改 en，main 同步标 lang=en，
+          读屏/翻译按英文处理。SSR 首字节 html lang 仍 zh-CN 为已知残余。 */}
+      <Script id="en-html-lang" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: "document.documentElement.lang='en'" }} />
       <GlobalTopBar />
-      <main id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
+      <main lang="en" id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <p className="text-sm text-muted-foreground">
           <Link href="/" className="text-primary hover:underline">
             中文版

@@ -12,6 +12,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { sanitizeBrandText } from '@/lib/brand'
 import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
 import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
@@ -538,10 +539,10 @@ export default function PluginDetailView({
                         href={`/marketplace/author/${encodeURIComponent(plugin.ownerKey)}`}
                         className="text-foreground font-medium hover:text-primary hover:underline"
                       >
-                        {plugin.author}
+                        {sanitizeBrandText(plugin.author)}
                       </Link>
                     ) : (
-                      <strong className="text-foreground font-medium">{plugin.author}</strong>
+                      <strong className="text-foreground font-medium">{sanitizeBrandText(plugin.author)}</strong>
                     )}
                   </span>
                 )}

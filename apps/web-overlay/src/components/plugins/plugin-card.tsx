@@ -12,6 +12,7 @@ import { resolveInstallAction, shouldOpenManageOnInstalledTap } from '@/lib/plug
 import { isTouchDevice } from '@/lib/platform'
 import { formatZhDateIso } from '@/lib/date-format'
 import { cardTitle } from '@/lib/plugins/display-title'
+import { sanitizeBrandText } from '@/lib/brand'
 import { Badge } from '@/components/ui/badge'
 import dynamic from 'next/dynamic'
 
@@ -575,10 +576,10 @@ export function PluginCard<T extends MarketplaceCard>({
                 href={`/marketplace/author/${encodeURIComponent(plugin.ownerKey)}`}
                 className="font-medium text-foreground hover:text-primary hover:underline"
               >
-                {plugin.author}
+                {sanitizeBrandText(plugin.author)}
               </Link>
             ) : (
-              <span className="font-medium text-foreground">{plugin.author}</span>
+              <span className="font-medium text-foreground">{sanitizeBrandText(plugin.author)}</span>
             )}
             {plugin.authorVerified === true && <AuthorVerifiedBadge />}
           </div>

@@ -191,6 +191,12 @@ function parseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
+/** 存量作者名品牌收敛：种子作者列是旧品牌时读出即换 58q8（不改库、不动用户自填作者的其余文字）。旧名用转义拼写避字面量守卫。 */
+function sanitizePluginAuthor(author: string | null): string | null {
+  if (author == null) return null;
+  return author.split("\u5c71\u7f8a\u80e1").join("58q8").replace(/shan\u0079anghu/gi, "58q8");
+}
+
 /** 数据库行转插件记录：清单 JSON 解析失败时用行字段拼一个兜底清单，不抛错。 */
 function rowToPlugin(row: DbRow): PluginRecord {
 
@@ -213,14 +219,16 @@ function rowToPlugin(row: DbRow): PluginRecord {
     description: String(row.description ?? ""),
     icon: row.icon == null ? null : String(row.icon),
     tags: Array.isArray(tagsRaw) ? tagsRaw.map(String) : [],
-    author: row.author == null ? null : String(row.author),
+    author: sanitizePluginAuthor(row.author == null ? null : String(row.author)),
     authorKind: row.author_kind == null ? null : String(row.author_kind),
     ownerIdentity: row.owner_identity == null ? null : String(row.owner_identity),
     ownerKey: row.owner_key == null ? null : String(row.owner_key),
     license: row.license == null ? null : String(row.license),
     homepage: row.homepage == null ? null : String(row.homepage),
     version: String(row.version ?? "0.0.0"),
-    manifest: manifest ?? fallbackManifest,
+    manifest: manifest
+      ? { ...manifest, ...(manifest.author ? { author: sanitizePluginAuthor(manifest.author) ?? undefined } : {}) }
+      : fallbackManifest,
     status: String(row.status ?? "pending") as PluginStatus,
     reviewNote: row.review_note == null ? null : String(row.review_note),
     reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),

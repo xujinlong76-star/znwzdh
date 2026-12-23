@@ -11,7 +11,7 @@ import type { HubSite } from './navhub-api/types'
  * /similar/[domain] 服务端把整份报告经 props 下发：items 36 条 +
  * ecosystemItems 约 61 条 + target，每条 match 内嵌完整 HubSite
  * （descriptionEn/screenshotKey/visitCount/facets/relations/
- * createdAt 等约 20 字段），与 SSR 卡片 HTML 重复一份进 RSC
+ * createdAt 等约 20 字段），与 SSR 卡片 HTML 内容重复、再进 RSC
  * flight。线上实测 /similar/chatgpt.com 554,870B（脚本/flight
  * 274KB，未消费字段各出现 98 次）、/similar/notion.so 547,129B、
  * /similar/github.com 550,883B（2026-12-24 06:2x CST）。

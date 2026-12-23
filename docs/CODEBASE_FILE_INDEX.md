@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T08:23:19.378Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T08:24:04.526Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 662 | 659 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9794 | 3232 | 6562 |
+| `apps/web-overlay` | 9795 | 3233 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 414 | 414 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12535** | **5867** | **6667** |
+| **合计** | **12536** | **5868** | **6667** |
 
 ## `根级文件`
 
@@ -2729,7 +2729,7 @@
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
 | `apps/web-overlay/src/lib/hub-identity-guard.ts` | 75 |
 | `apps/web-overlay/src/lib/hub-proxy.ts` | 544 |
-| `apps/web-overlay/src/lib/hub-read-proxy.ts` | 151 |
+| `apps/web-overlay/src/lib/hub-read-proxy.ts` | 247 |
 | `apps/web-overlay/src/lib/hub-route-policy.generated.ts` | 450 |
 | `apps/web-overlay/src/lib/hub-route-policy.ts` | 117 |
 | `apps/web-overlay/src/lib/icons.ts` | 124 |
@@ -3479,7 +3479,8 @@
 | `apps/web-overlay/test/hub-internal-token.test.ts` | 139 |
 | `apps/web-overlay/test/hub-proxy.test.ts` | 358 |
 | `apps/web-overlay/test/hub-public-session-fallback.test.ts` | 158 |
-| `apps/web-overlay/test/hub-read-proxy.test.ts` | 232 |
+| `apps/web-overlay/test/hub-read-proxy-cache.test.ts` | 123 |
+| `apps/web-overlay/test/hub-read-proxy.test.ts` | 233 |
 | `apps/web-overlay/test/hub-retry-first-open.test.ts` | 87 |
 | `apps/web-overlay/test/hub-route-policy.test.ts` | 137 |
 | `apps/web-overlay/test/hub-session-fail-closed.test.ts` | 333 |

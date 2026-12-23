@@ -10,6 +10,7 @@ import {
   hasNoindex,
   normalizeOrigin,
   parseRobots,
+  parseSitemapIndex,
   summarize,
 } from "./lib/seo-postdeploy-check.mjs";
 
@@ -106,6 +107,26 @@ describe("seo-postdeploy-check 纯判定", () => {
     // video sitemap 的 thumbnail_loc 外链不算异 host
     const video = `<urlset><url><loc>${ORIGIN}/videos/v/1</loc><video:video><video:thumbnail_loc>https://i.ytimg.com/x.jpg</video:thumbnail_loc></video:video></url></urlset>`;
     expect(analyzeSitemap(video, ORIGIN).problems).toEqual([]);
+  });
+
+  it("sitemap index：识别分片形态，空 index/异 host/重复子片判硬问题", () => {
+    const index = `<?xml version="1.0"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+      <sitemap><loc>${ORIGIN}/videos/sitemap/1.xml</loc></sitemap>
+      <sitemap><loc>${ORIGIN}/videos/sitemap/2.xml</loc></sitemap>
+    </sitemapindex>`;
+    const parsed = parseSitemapIndex(index, ORIGIN);
+    expect(parsed.isIndex).toBe(true);
+    expect(parsed.shards).toEqual([`${ORIGIN}/videos/sitemap/1.xml`, `${ORIGIN}/videos/sitemap/2.xml`]);
+    expect(parsed.problems).toEqual([]);
+    // urlset 不是 index，调用方走原 analyzeSitemap 路径
+    expect(parseSitemapIndex(`<urlset><url><loc>${ORIGIN}/</loc></url></urlset>`, ORIGIN).isIndex).toBe(false);
+    expect(parseSitemapIndex("<sitemapindex></sitemapindex>", ORIGIN).problems.length).toBe(1);
+    const bad = `<sitemapindex>
+      <sitemap><loc>https://58q8.com/videos/sitemap/1.xml</loc></sitemap>
+      <sitemap><loc>${ORIGIN}/videos/sitemap/2.xml</loc></sitemap>
+      <sitemap><loc>${ORIGIN}/videos/sitemap/2.xml</loc></sitemap>
+    </sitemapindex>`;
+    expect(parseSitemapIndex(bad, ORIGIN).problems.length).toBe(2);
   });
 
   it("IndexNow key 路由：404 未配置、200 合法、200 HTML fallback 判坏且不回显", () => {

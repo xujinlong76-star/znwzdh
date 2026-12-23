@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { Footer } from '@/components/footer'
 import { GlobalTopBar } from '@/components/global-top-bar'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { HreflangLinks } from '@/lib/seo/hreflang-links'
 import Script from 'next/script'
 
 /**
@@ -23,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
       canonical: '/en',
       languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
     },
-    ...(await pageShareMetadata({ url: '/en', title, description })),
+    ...(await pageShareMetadata({ url: '/en', title, description, locale: 'en_US' })),
   }
 }
 
@@ -41,7 +40,6 @@ const SECTIONS: ReadonlyArray<{ href: string; label: string; note: string }> = [
 export default function EnglishEntryPage() {
   return (
     <>
-      <HreflangLinks />
       {/* 根布局 html lang 恒 zh-CN（全站共用根布局，无法按路由切换）；
           本页水合前把 documentElement.lang 改 en，main 同步标 lang=en，
           读屏/翻译按英文处理。SSR 首字节 html lang 仍 zh-CN 为已知残余。 */}

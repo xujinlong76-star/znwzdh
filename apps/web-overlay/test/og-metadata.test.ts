@@ -101,6 +101,8 @@ const MIGRATED = [
   "offline/page.tsx",
   "pack/layout.tsx",
   "search/page.tsx",
+  // 2026-12-23 fixall：/changelog 新页已接入 pageShareMetadata，登记防漂移。
+  "changelog/page.tsx",
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

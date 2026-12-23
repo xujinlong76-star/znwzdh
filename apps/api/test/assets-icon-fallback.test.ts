@@ -47,13 +47,25 @@ vi.mock("@navhub/ai", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@navhub/ai")>();
   return {
     ...actual,
-    safeFetch: async (rawUrl: string, options: { headers?: Record<string, string> } = {}) => {
+    safeFetch: async (
+      rawUrl: string,
+      options: { headers?: Record<string, string>; maxBytes?: number; truncateOnLimit?: boolean } = {},
+    ) => {
       const res = await fetch(rawUrl, { headers: options.headers });
+      let body = new Uint8Array(await res.arrayBuffer());
+      // 复刻生产 safeFetch 的体积语义（packages/ai/src/ssrf.ts）：超 maxBytes
+      // 默认抛 body_too_large，只有 truncateOnLimit:true 才返回截断体。
+      // 桩此前忽略这两项，#1362 首页抓取漏传 truncateOnLimit 在测试里假绿、
+      // 生产首页 HTML >256KB 时二阶段声明解析整段被吞（107 站零修复）。
+      if (options.maxBytes !== undefined && body.byteLength > options.maxBytes) {
+        if (!options.truncateOnLimit) throw new Error("body_too_large");
+        body = body.slice(0, options.maxBytes);
+      }
       return {
         ok: res.ok,
         status: res.status,
         headers: res.headers,
-        body: new Uint8Array(await res.arrayBuffer()),
+        body,
         finalUrl: rawUrl,
         pinnedIp: null,
         redirects: [],
@@ -100,6 +112,33 @@ beforeAll(async () => {
           status: 200,
           headers: { "content-type": "image/jpeg" },
         });
+      }
+      const url = new URL(String(input));
+      const png = () =>
+        new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        });
+      // 大首页站：根候选全 404，声明图标在 <head>，但首页 HTML >256KB。
+      if (url.hostname.includes("big-home")) {
+        if (url.pathname === "/declared.png") return png();
+        if (url.pathname === "/") {
+          const html = `<html><head><link rel="apple-touch-icon" href="/declared.png"></head><body>${"x".repeat(300 * 1024)}</body></html>`;
+          return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+        }
+        return new Response("not found", { status: 404 });
+      }
+      // 软 404 首候选站：声明列表第一个回 200 text/html，第二个才是真 PNG。
+      if (url.hostname.includes("soft-first")) {
+        if (url.pathname === "/real.png") return png();
+        if (url.pathname === "/soft.png") {
+          return new Response("<html>soft 404</html>", { status: 200, headers: { "content-type": "text/html" } });
+        }
+        if (url.pathname === "/") {
+          const html = `<html><head><link rel="icon" href="/soft.png"><link rel="icon" href="/real.png"></head></html>`;
+          return new Response(html, { status: 200, headers: { "content-type": "text/html" } });
+        }
+        return new Response("not found", { status: 404 });
       }
       return new Response("not found", { status: 404 });
     },
@@ -172,6 +211,20 @@ describe("GET /api/assets/icon 兜底路径", () => {
     expect(res.body.trim()).toMatch(/^<svg/);
     // 关键：回显的是本地生成的 SVG，不是上游那串 PNG 字节
     expect(res.body).not.toContain("PNG");
+  });
+
+  it("二阶段：首页 HTML >256KB 时截断解析声明图标，不整段吞掉（#1362 生产零修复根因）", async () => {
+    const host = `big-home-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const res = await icon(`https://${host}`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers["content-type"]).toContain("image/png");
+  });
+
+  it("二阶段：声明首候选软 404（200 text/html）时继续试下一个候选", async () => {
+    const host = `soft-first-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const res = await icon(`https://${host}`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers["content-type"]).toContain("image/png");
   });
 
   it("缺少 url/domain 参数时拒绝，不落到兜底 SVG", async () => {

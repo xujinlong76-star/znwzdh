@@ -126,6 +126,20 @@ describe('零结果区渲染接线', () => {
     expect(src).toContain('!failed && hits.length === 0 && unavailable.length === 0')
   })
 
+  it('Spotlight 零结果用同一八引擎表（旧错：浮层硬编码四引擎，搜狗/知乎/Devv/Bilibili 缺席且不分意图）', () => {
+    const src = read('src/components/search/spotlight-presentation.tsx')
+    expect(src).toContain("from '@/lib/zero-result-engines'")
+    const start = src.indexOf('buildZeroResultEngines(query.trim()).map')
+    expect(start).toBeGreaterThan(-1)
+    const anchor = src.slice(start, src.indexOf('</a>', start))
+    expect(anchor).toContain('target="_blank"')
+    expect(anchor).toContain('rel="noopener noreferrer nofollow"')
+    // 硬编码引擎地址只许留在 lib/zero-result-engines 一处
+    expect(src).not.toContain('google.com/search?q=')
+    expect(src).not.toContain('baidu.com/s?wd=')
+    expect(src).not.toContain('bing.com/search?q=')
+  })
+
   it('全网穿透文案不作「站内没有」过度断言，插件命中时限定为站点', () => {
     // 旧错（独立复核 ISSUE 1）：插件有命中/筛选零命中时同样渲染，
     // 「站内没有」与上方插件分区及标题限定口径自相矛盾。

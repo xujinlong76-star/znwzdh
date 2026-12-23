@@ -120,7 +120,9 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
             // 响应体不是 JSON（如 502 网关页）时按「无预填」处理，下面 res.ok 分支会兜底
             const data = await res.json().catch(() => { /* 解析失败即视为无数据，由 res.ok 判定 */ return null })
             if (seq !== prefillSeqRef.current || latestUrlRef.current !== targetUrl) return
-            if (res.ok && data?.success && data.prefill) {
+            // API 成功形状是 { ok: true, prefill }（无 success 字段）：判 success 恒假，
+            // AI 预填永远落不进表单（与收录反馈 ok+items 同型误判）。
+            if (res.ok && data?.ok && data.prefill) {
                 const p = data.prefill
                 setFormData((prev) => {
                     const nextCategory = p.category || prev.category

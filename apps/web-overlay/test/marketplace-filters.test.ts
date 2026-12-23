@@ -110,3 +110,42 @@ describe('marketplaceKindLabel（深测 1217：kind 标题显示原始 slug）',
     expect(marketplaceKindLabel('')).toBe('')
   })
 })
+
+describe('无效 kind 不静默回退全量（深测 1223 N3）', () => {
+  // 公网实测 ?kind=nonexistent-kind-xyz 返回 200 全量 79 条、无提示，
+  // 与无参一致——用户以为在看该类型，实际是全量。无效 kind 须被显式
+  // 保留为 invalidKind，页面据此出空态/提示，不冒充全量结果。
+  it('parse 保留无效 kind 于 invalidKind，kind 本身为空', async () => {
+    const { parseMarketplaceFilters } = await import('../src/lib/plugins/marketplace-filters')
+    const s = parseMarketplaceFilters('?kind=nonexistent-kind-xyz')
+    expect(s.kind).toBe('')
+    expect(s.invalidKind).toBe('nonexistent-kind-xyz')
+  })
+  it('合法 kind 与无 kind 时 invalidKind 为空', async () => {
+    const { parseMarketplaceFilters } = await import('../src/lib/plugins/marketplace-filters')
+    expect(parseMarketplaceFilters('?kind=site-pack').invalidKind).toBe('')
+    expect(parseMarketplaceFilters('').invalidKind).toBe('')
+    expect(parseMarketplaceFilters('?kind=').invalidKind).toBe('')
+  })
+  it('buildMarketplaceQuery 回写无效 kind，地址栏不被静默抹掉', async () => {
+    const { parseMarketplaceFilters, buildMarketplaceQuery } = await import(
+      '../src/lib/plugins/marketplace-filters'
+    )
+    const s = parseMarketplaceFilters('?kind=nonexistent-kind-xyz')
+    expect(buildMarketplaceQuery(s)).toContain('kind=nonexistent-kind-xyz')
+  })
+  it('页面与板面据 invalidKind 出提示且不取全量（源码守卫）', async () => {
+    const { readFileSync } = await import('node:fs')
+    const page = readFileSync(
+      new URL('../src/app/marketplace/page.tsx', import.meta.url),
+      'utf8',
+    )
+    const board = readFileSync(
+      new URL('../src/components/plugin-market-board.tsx', import.meta.url),
+      'utf8',
+    )
+    expect(page).toContain('invalid-kind-notice')
+    expect(page).toContain('initialInvalidKind')
+    expect(board).toContain('initialInvalidKind')
+  })
+})

@@ -58,11 +58,11 @@ export async function generateMetadata({
   const { domain } = await params
   const decoded = decodeDomainParam(domain)
   const report = decoded ? await loadSimilarReport(decoded, 24) : null
-  // 零命中（无报告/空结果/哨兵参数）是假实体：任意域名都能拼出这个
+  // 零命中或目标站不在库（无报告/target=null 的 topic-discovery 泛化命中/空结果/哨兵参数）是假实体：任意域名都能拼出这个
   // URL，旧口径只 noindex 仍回 200 薄壳且标题照常生成「平替推荐」，
   // 是无限软 404 空间。真状态码由 proxy 闸承担，这里同口径 notFound
   // 兜底；有真实命中保持可索引。
-  if (!report || report.items.length === 0) notFound()
+  if (!report || !report.target || report.items.length === 0) notFound()
   const displayName = report.target?.site.title ?? decoded
   const count = report.items.length
 
@@ -120,9 +120,10 @@ export default async function SimilarDomainPage({
     Promise.resolve(configuredSiteOrigin()),
   ])
 
-  // 与 generateMetadata、proxy 闸同口径：零命中真 404，不渲染薄壳。
+  // 与 generateMetadata、proxy 闸同口径：零命中或 target=null 真 404，不渲染薄壳；
+  // 在库域名保留平替排行。
   // 哨兵 __cc-prerender__ 在此预渲染 404 壳，构建不 500。
-  if (!report || report.items.length === 0) notFound()
+  if (!report || !report.target || report.items.length === 0) notFound()
 
   const displayName = report.target?.site.title ?? decoded
   const topItems = report.items.slice(0, 10)

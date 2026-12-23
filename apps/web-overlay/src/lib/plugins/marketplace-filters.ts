@@ -157,6 +157,10 @@ export function marketplaceSortLabel(
 
 export interface MarketplaceFilterState {
   kind: string
+  /** URL 里写了但不在 MARKETPLACE_KINDS 内的 kind 原值（深测 1223 N3）：
+   * 此前被静默丢弃、页面回退全量冒充筛选结果。非空时页面须出空态/提示，
+   * 不取全量；合法/缺省时为 ''。可选字段兼容既有字面量构造。 */
+  invalidKind?: string
   sort: MarketplaceSort
   q: string
   /** 只看已星标（per-identity 视图；无身份时为空） */
@@ -167,7 +171,7 @@ function includes<T extends string>(values: readonly T[], value: string): value 
   return (values as readonly string[]).includes(value)
 }
 
-/** 解析 URL 查询串；非法类型/排序回退到安全默认值，未知 kind 视为不过滤。 */
+/** 解析 URL 查询串；非法排序回退默认值，未知 kind 保留于 invalidKind 供页面明示（不静默回退全量）。 */
 export function parseMarketplaceFilters(search: string): MarketplaceFilterState {
   const params = new URLSearchParams(search)
   const rawKind = params.get('kind')?.trim() ?? ''
@@ -175,6 +179,7 @@ export function parseMarketplaceFilters(search: string): MarketplaceFilterState 
   const rawStarred = params.get('starred')?.trim() ?? ''
   return {
     kind: includes(MARKETPLACE_KINDS, rawKind) ? rawKind : '',
+    invalidKind: rawKind && !includes(MARKETPLACE_KINDS, rawKind) ? rawKind : '',
     q: params.get('q')?.trim() ?? '',
     sort: includes(MARKETPLACE_SORTS, rawSort) ? rawSort : DEFAULT_MARKETPLACE_SORT,
     starred: rawStarred === '1' || rawStarred === 'true',
@@ -188,6 +193,7 @@ export function parseMarketplaceFilters(search: string): MarketplaceFilterState 
 export function buildMarketplaceQuery(state: MarketplaceFilterState): string {
   const params = new URLSearchParams()
   if (state.kind) params.set('kind', state.kind)
+  else if (state.invalidKind) params.set('kind', state.invalidKind)
   if (state.q) params.set('q', state.q)
   if (state.sort !== DEFAULT_MARKETPLACE_SORT) params.set('sort', state.sort)
   if (state.starred) params.set('starred', '1')

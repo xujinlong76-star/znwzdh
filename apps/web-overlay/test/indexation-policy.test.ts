@@ -69,11 +69,11 @@ describe('I4 收录策略', () => {
     // 中枢抖动时会被当真实页收录（作者页还在 sitemap 里）。
     // 与 #869 详情页降级口径统一；每文件只许一处 index:false，
     // 锁住正常态不被顺手改成 noindex。
-    // compare 页另有一处条件态：ok 态 0 站点薄页 ...(count === 0 ? { robots: noindex } : {})，
-    // 有站点时自动消失，不是正常态误伤，故该文件允许 2 处且第二处必须是条件式。
+    // pub/compare 页另有一处条件态：ok 态 0 站点薄页 ...(count === 0 ? { robots: noindex } : {})，
+    // 有条目时自动消失，不是正常态误伤，故两文件允许 2 处且第二处必须是条件式。
     for (const [path, allowed] of [
       ['../src/app/marketplace/author/[key]/page.tsx', 1],
-      ['../src/app/pub/[slug]/page.tsx', 1],
+      ['../src/app/pub/[slug]/page.tsx', 2],
       ['../src/app/pub/compare/[slug]/page.tsx', 2],
     ] as const) {
       const page = read(path)

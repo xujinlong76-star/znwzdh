@@ -539,6 +539,7 @@ describe("check-ci-gate 第 8 项：verify-gates 门禁独立出结论", () => {
 
   function source(): string {
     return readFileSync(REAL_CI, "utf8").replace(/\r\n/g, "\n");
+  }
 
   /** 删掉指定步骤的 if: always() 行（只动那一步，不碰别的作业） */
   function withoutAlways(src: string, id: string): string {
@@ -548,12 +549,14 @@ describe("check-ci-gate 第 8 项：verify-gates 门禁独立出结论", () => {
     expect(ifAt, `步骤 ${id} 没有 always()`).toBeGreaterThan(at);
     expect(ifAt - at).toBeLessThan(50); // 必须紧邻该步骤，不能误删别处的 always
     return src.slice(0, ifAt) + src.slice(ifAt + "        if: always()\n".length);
+  }
 
   it("仓库现状：三道门禁各有 if: always() ⇒ 绿", () => {
     const src = source();
     for (const id of VG_GATES) expect(src).toContain(`id: ${id}\n        if: always()\n`);
     const res = runGate(REAL_CI, GATE_TEST);
     expect(res.status, res.out).toBe(0);
+  });
 
   it("删掉 generated-consistency 的 always ⇒ 红：单道门禁用例证明判据不是靠另一道顶着", () => {
     const weakened = withoutAlways(source(), "generated-consistency");
@@ -562,6 +565,7 @@ describe("check-ci-gate 第 8 项：verify-gates 门禁独立出结论", () => {
     expect(res.out).toContain("verify-gates");
     expect(res.out).toContain("generated-consistency");
     expect(res.out).toContain("if: always()");
+  });
 
   it("三道门禁的 always 全删 ⇒ 红，且三个都被点名：覆盖面不漏报", () => {
     let weakened = source();

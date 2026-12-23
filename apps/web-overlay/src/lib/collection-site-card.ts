@@ -6,7 +6,7 @@ import type { HubCollectionDetailSite } from './navhub-api/collections'
  * /collections/[slug] 服务端把完整 HubCollectionDetailSite（约 28
  * 字段：categoryId/tags/status/health/titleEn/descriptionEn/
  * screenshotKey/visitCount/trendScore/facets/时间戳等）原样经 props
- * 进 RSC flight，与 SSR 卡片 HTML 重复一份；线上实测
+ * 进 RSC flight，与 SSR 卡片 HTML 内容重复下发；线上实测
  * /collections/ai-coding 161,431B、/collections/editors-picks
  * 212,445B、/collections/agentic-ai 182,449B（2026-12-24 06:35
  * CST）。CollectionDetailView 实际只读 id/title/url/iconKey/

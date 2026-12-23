@@ -58,6 +58,7 @@ import { WantedActions } from '@/components/search/wanted-actions'
 import { searchHref } from '@/lib/search-page'
 import { submitPrefillHref } from '@/lib/submit-prefill'
 import { safeHref } from '@/lib/safe-url'
+import { buildZeroResultEngines } from '@/lib/zero-result-engines'
 import { OmnibarIntentCards } from '@/components/search/omnibar-extensions'
 import { SpotlightResults } from '@/components/search/spotlight-results'
 import { SiteFavicon } from '@/components/site-favicon'
@@ -685,42 +686,18 @@ export function SpotlightZeroResults({ c }: { c: SpotlightController }) {
                         <span>一键全网聚合搜索「{query.trim()}」：</span>
                       </div>
                       <div className="flex flex-wrap items-center justify-center gap-2">
-                        <a
-                          href={safeHref(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setOpen(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors inline-flex items-center gap-1"
-                        >
-                          <span className="font-semibold">Google</span>
-                        </a>
-                        <a
-                          href={safeHref(`https://github.com/search?q=${encodeURIComponent(query.trim())}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setOpen(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-neutral-500/10 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-500/20 border border-neutral-500/20 transition-colors inline-flex items-center gap-1"
-                        >
-                          <span className="font-semibold">GitHub</span>
-                        </a>
-                        <a
-                          href={safeHref(`https://www.baidu.com/s?wd=${encodeURIComponent(query.trim())}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setOpen(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition-colors inline-flex items-center gap-1"
-                        >
-                          <span className="font-semibold">百度</span>
-                        </a>
-                        <a
-                          href={safeHref(`https://www.bing.com/search?q=${encodeURIComponent(query.trim())}`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => setOpen(false)}
-                          className="text-xs px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/20 border border-cyan-500/20 transition-colors inline-flex items-center gap-1"
-                        >
-                          <span className="font-semibold">Bing</span>
-                        </a>
+                        {buildZeroResultEngines(query.trim()).map((engine) => (
+                          <a
+                            key={engine.id}
+                            href={safeHref(engine.url)}
+                            target="_blank"
+                            rel="noopener noreferrer nofollow"
+                            onClick={() => setOpen(false)}
+                            className="text-xs px-2.5 py-1 rounded-lg bg-muted/60 text-foreground hover:bg-muted border border-border transition-colors inline-flex items-center gap-1"
+                          >
+                            <span className="font-semibold">{engine.name}</span>
+                          </a>
+                        ))}
                       </div>
                     </div>
                   )}
@@ -915,42 +892,18 @@ export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
                     <span>全网聚合搜索「{query.trim()}」：</span>
                   </div>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <a
-                      href={safeHref(`https://www.google.com/search?q=${encodeURIComponent(query.trim())}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setOpen(false)}
-                      className="px-2 py-0.5 rounded text-[11px] bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-colors font-medium"
-                    >
-                      Google
-                    </a>
-                    <a
-                      href={safeHref(`https://github.com/search?q=${encodeURIComponent(query.trim())}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setOpen(false)}
-                      className="px-2 py-0.5 rounded text-[11px] bg-neutral-500/10 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-500/20 border border-neutral-500/20 transition-colors font-medium"
-                    >
-                      GitHub
-                    </a>
-                    <a
-                      href={safeHref(`https://www.baidu.com/s?wd=${encodeURIComponent(query.trim())}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setOpen(false)}
-                      className="px-2 py-0.5 rounded text-[11px] bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition-colors font-medium"
-                    >
-                      百度
-                    </a>
-                    <a
-                      href={safeHref(`https://www.bing.com/search?q=${encodeURIComponent(query.trim())}`)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => setOpen(false)}
-                      className="px-2 py-0.5 rounded text-[11px] bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 hover:bg-cyan-500/20 border border-cyan-500/20 transition-colors font-medium"
-                    >
-                      Bing
-                    </a>
+                    {buildZeroResultEngines(query.trim()).map((engine) => (
+                      <a
+                        key={engine.id}
+                        href={safeHref(engine.url)}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        onClick={() => setOpen(false)}
+                        className="px-2 py-0.5 rounded text-[11px] bg-muted/60 text-foreground hover:bg-muted border border-border transition-colors font-medium"
+                      >
+                        {engine.name}
+                      </a>
+                    ))}
                   </div>
                 </div>
               )}

@@ -338,10 +338,12 @@ jobs:
           set -euo pipefail
           sleep 4
           ok=0
-          # readiness 窗口 180s：2核/1.75G 冷启动串行初始化可超60s，短curl轮询防误杀回滚
+          # readiness 窗口 180s：2核/1.75G 冷启动串行初始化可超60s，轮询防误杀回滚；
+          # 单次 curl 须 >=60s（deploy-accept-gate 守卫）：冷启动期慢响应实测 15-25s+，
+          # 10s 超时轮询永远等不到成功响应即误判验收失败触发回滚
           deadline=$((SECONDS + 180))
           while [ "$SECONDS" -lt "$deadline" ]; do
-            health=$(curl -fsS --max-time 10 "https://www.58q8.com/api/health" || true)
+            health=$(curl -fsS --max-time 60 "https://www.58q8.com/api/health" || true)
             live_sha=$(printf '%s' "$health" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);console.log(j.build?.sha||j.buildSha||j.sha||'')}catch{console.log('')}});")
             if echo "$health" | grep -q "\"version\":\"${APP_VERSION}\"" && [ "$live_sha" = "$BUILD_SHA" ]; then
               echo "✅ /api/health verified: $health"; ok=1; break

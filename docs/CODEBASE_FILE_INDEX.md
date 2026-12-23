@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T09:40:58.777Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T09:51:12.064Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,11 +17,11 @@
 | `apps/api` | 663 | 660 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9798 | 3236 | 6562 |
+| `apps/web-overlay` | 9800 | 3238 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 573 | 565 | 7 |
+| `docs` | 578 | 570 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 415 | 415 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12550** | **5882** | **6667** |
+| **合计** | **12557** | **5889** | **6667** |
 
 ## `根级文件`
 
@@ -1855,7 +1855,7 @@
 | `apps/web-overlay/src/app/admin/plugin-health/jobs/page.tsx` | 255 |
 | `apps/web-overlay/src/app/admin/plugin-health/page.tsx` | 128 |
 | `apps/web-overlay/src/app/admin/plugins/page.tsx` | 1914 |
-| `apps/web-overlay/src/app/admin/resources/download/page.tsx` | 120 |
+| `apps/web-overlay/src/app/admin/resources/download/page.tsx` | 134 |
 | `apps/web-overlay/src/app/admin/resources/page.tsx` | 1030 |
 | `apps/web-overlay/src/app/admin/site-reports/page.tsx` | 286 |
 | `apps/web-overlay/src/app/admin/site/page.impl.tsx` | 1070 |
@@ -2538,7 +2538,7 @@
 | `apps/web-overlay/src/components/video-bilingual-tts-dialog.tsx` | 154 |
 | `apps/web-overlay/src/components/video-caption-import-dialog.tsx` | 198 |
 | `apps/web-overlay/src/components/video-card.tsx` | 337 |
-| `apps/web-overlay/src/components/video-clip-maker-dialog.tsx` | 170 |
+| `apps/web-overlay/src/components/video-clip-maker-dialog.tsx` | 169 |
 | `apps/web-overlay/src/components/video-code-diff-viewer.tsx` | 172 |
 | `apps/web-overlay/src/components/video-code-sandbox.tsx` | 270 |
 | `apps/web-overlay/src/components/video-concept-graph-dialog.tsx` | 189 |
@@ -3516,6 +3516,7 @@
 | `apps/web-overlay/test/link-pack.test.ts` | 416 |
 | `apps/web-overlay/test/list-degrade.test.ts` | 187 |
 | `apps/web-overlay/test/list-degraded-noindex.test.ts` | 49 |
+| `apps/web-overlay/test/listener-lifecycle-guard.test.ts` | 119 |
 | `apps/web-overlay/test/llm-daily-cost-chart.test.ts` | 121 |
 | `apps/web-overlay/test/local-search-record-bundle-guard.test.ts` | 96 |
 | `apps/web-overlay/test/local-search-record.test.ts` | 87 |
@@ -3587,6 +3588,7 @@
 | `apps/web-overlay/test/notifications.test.ts` | 52 |
 | `apps/web-overlay/test/number-dial-badge.test.ts` | 220 |
 | `apps/web-overlay/test/number-dial.test.ts` | 315 |
+| `apps/web-overlay/test/object-url-lifecycle.test.ts` | 113 |
 | `apps/web-overlay/test/offline-banner.test.ts` | 133 |
 | `apps/web-overlay/test/offline-recent.test.ts` | 337 |
 | `apps/web-overlay/test/offline-shell.test.ts` | 280 |
@@ -4474,7 +4476,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 3668 |
+| `docs/docs-index.json` | 3698 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4544,7 +4546,7 @@
 | `docs/specs/SPEC-资源体积门禁与cnki处置-2026-11-28.md` | 237 |
 | `docs/specs/SPEC-首访信任-2026-11-27.md` | 594 |
 | `docs/specs/SPEC-首页首屏载荷-2026-12-18.md` | 23 |
-| `docs/strategy/competitor-learning-ledger.md` | 647 |
+| `docs/strategy/competitor-learning-ledger.md` | 666 |
 | `docs/strategy/fixall-20261219-0817-arbitration.md` | 38 |
 | `docs/strategy/fixall-20261220-1317.md` | 38 |
 | `docs/strategy/fixall-20261220-1347.md` | 30 |
@@ -4666,6 +4668,7 @@
 | `docs/strategy/fixall-20261223-1547.md` | 7 |
 | `docs/strategy/fixall-20261223-1617.md` | 8 |
 | `docs/strategy/fixall-20261223-1647.md` | 7 |
+| `docs/strategy/fixall-20261223-1717.md` | 39 |
 | `docs/strategy/line4-short-video-workflow-metrics-20261216.md` | 43 |
 | `docs/strategy/maintenance-20261220-1328.md` | 13 |
 | `docs/strategy/maintenance-20261220-1528.md` | 9 |
@@ -4882,7 +4885,11 @@
 | `docs/strategy/strategy-round168-20261223-1028.md` | 27 |
 | `docs/strategy/strategy-round169-20261223-1128.md` | 52 |
 | `docs/strategy/strategy-round170-20261223-1228.md` | 53 |
+| `docs/strategy/strategy-round171-20261223-1328.md` | 53 |
 | `docs/strategy/strategy-round172-20261223-1428.md` | 52 |
+| `docs/strategy/strategy-round173-20261223-1528.md` | 53 |
+| `docs/strategy/strategy-round174-20261223-1628.md` | 53 |
+| `docs/strategy/strategy-round175-20261223-1728.md` | 50 |
 | `docs/strategy/strategy-round96-20261220-0928.md` | 26 |
 | `docs/strategy/strategy-round97-20261220-1028.md` | 31 |
 | `docs/strategy/strategy-round98-20261220-1128.md` | 31 |

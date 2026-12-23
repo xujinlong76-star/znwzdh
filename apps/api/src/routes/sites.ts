@@ -23,7 +23,7 @@ import { enrichLlmOf, llmProviderReadyAny, resolveLlm } from "../llm-config.ts";
 import { callLlm, createEnrichLlmCall, INTERACTIVE_LLM_BUDGET_MS } from "../llm-usage.ts";
 import { reserveLlmQuota, settleLlmQuota, replyQuotaBlocked } from "../llm-quota.ts";
 import { selectEnrichmentFields } from "../enrich-fields.ts";
-import { safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCursorPaginationDeprecated, parseIntParam, requestIdentityOf, identityTrusted } from "./shared.ts";
+import { parseStatusFilter, safeJsonParse, badRequest, canSeeUnpublishedSites, clampFacets, markCursorPaginationDeprecated, parseIntParam, requestIdentityOf, identityTrusted } from "./shared.ts";
 import { sendError } from "../error-envelope.ts";
 import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
@@ -34,16 +34,6 @@ import type { AppContext } from "../context.ts";
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
 
-  /**
-   * status 查询白名单：与 core 的 SiteStatus 取值保持一致。
-   * 此前 `status: q.status as never` 把任意字符串直接透进仓储过滤条件——既无意义
-   * 也绕过了类型约束，这里收敛为「命中白名单才生效，否则视为不过滤」。
-   */
-  const SITE_STATUS_FILTERS = ["active", "pending", "broken", "archived"] as const;
-  const parseStatusFilter = (v: unknown): (typeof SITE_STATUS_FILTERS)[number] | undefined =>
-    typeof v === "string" && (SITE_STATUS_FILTERS as readonly string[]).includes(v)
-      ? (v as (typeof SITE_STATUS_FILTERS)[number])
-      : undefined;
 
   /* ------------------------------ 站点 ------------------------------ */
 

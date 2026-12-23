@@ -51,7 +51,7 @@ import {
   AddSiteDialog, QuickToolsDrawer, HomeDIYToolbar, BatchOperationDock, DiyGridDragBoundary,
 } from './navigation-content-lazy'
 import {
-  EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback,
+  EAGER_CATEGORY_COUNT, resolveSubDropTarget, CategoryLoadingFallback, openRecoveryCenter,
   type DirectoryLink, type NavigationContentProps,
 } from './navigation-content-support'
 import { NavigationSidebar } from './navigation-content-sidebar'
@@ -125,8 +125,6 @@ import {
 } from '@/lib/home-batch-undo'
 import { buildBatchPinToast } from '@/lib/batch-pin-toast'
 import type { LocalFavorite } from '@/hooks/useFavorites'
-
-
 
 /**
  * 首页导航内容：分类区块、侧栏、顶栏、弹窗与批量操作的总装，承载全部首页交互。
@@ -685,14 +683,7 @@ export function NavigationContent({
     })
   }, [maskHiddenCategories, restoreFeature, unhideAllCategories, setActiveWorkspace, toast])
 
-  const handleOpenRecoveryCenter = useCallback(() => {
-    setIsEditingLayout(true)
-    setTimeout(() => {
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('navhub:open-recovery-center', { detail: { tab: 'trash' } }))
-      }
-    }, 80)
-  }, [setIsEditingLayout])
+  const handleOpenRecoveryCenter = useCallback(() => openRecoveryCenter(setIsEditingLayout), [setIsEditingLayout])
 
   // 全局 Ctrl/Cmd+Z 撤销监听：已收敛到 hooks/use-global-undo（Providers 里
   // 只挂一次）。这里不再挂 window keydown——旧监听与画布/排版的监听各

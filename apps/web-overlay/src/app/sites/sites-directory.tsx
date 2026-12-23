@@ -39,9 +39,11 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
  */
 
 /**
- * searchableSites 只需要六字段：filterSitesByQuery 读 title/url/description/tags，
- * 卡片渲染读 id/title/description/url/iconKey。整份 HubSite（relations/actions/
- * liveMetrics/health/facets…）序列化进 RSC flight 是 sites.html 4.6MB 的主因。
+ * searchableSites 与 initialSites 都只需要六字段：filterSitesByQuery 读
+ * title/url/description/tags，卡片渲染读 id/title/description/url/iconKey。
+ * 整份 HubSite（relations/actions/liveMetrics/health/facets…）序列化进 RSC
+ * flight 是 sites.html 4.6MB 的主因；当前页 60 条 initialSites 此前仍全量
+ * 下发（2026-12-24 实测线上 /sites 2.40MB、facets 字面量 60 处），一并投影。
  * 本地投影，不改契约、不改 HubSite 定义，条数不变（totalSites 仍用 all.length）。
  */
 
@@ -266,7 +268,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
           />
 
           <SitesDirectoryFilterableGrid
-            initialSites={items}
+            initialSites={projectSearchableSites(items)}
             searchableSites={projectSearchableSites(all)}
             signalsById={directorySignals(items, all)}
             totalPages={totalPages}

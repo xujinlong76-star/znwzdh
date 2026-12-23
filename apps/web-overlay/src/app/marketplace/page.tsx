@@ -15,7 +15,7 @@ import {
   marketplaceKindLabel,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
+import { projectMarketplaceCard, projectMarketplaceRankRow, type MarketplaceCard, type MarketplaceRankRow } from '@/lib/plugins/marketplace-card'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { marketplaceItemListLd } from '@/lib/plugins/marketplace-itemlist'
@@ -45,9 +45,9 @@ import { clampMetaTitle } from '@/lib/seo/meta-title'
 type HubPluginsResponse = { items: MarketplaceCard[]; total: number }
 
 type RankGroups = {
-  popular: MarketplaceCard[]
-  rating: MarketplaceCard[]
-  fresh: MarketplaceCard[]
+  popular: MarketplaceRankRow[]
+  rating: MarketplaceRankRow[]
+  fresh: MarketplaceRankRow[]
 }
 
 /**
@@ -242,9 +242,9 @@ async function MarketplaceBody({
 
   const rankings: RankGroups | null = popularRes && ratingRes && freshRes
     ? {
-        popular: popularRes.items.map(projectMarketplaceCard),
-        rating: ratingRes.items.map(projectMarketplaceCard),
-        fresh: freshRes.items.map(projectMarketplaceCard),
+        popular: popularRes.items.map(projectMarketplaceRankRow),
+        rating: ratingRes.items.map(projectMarketplaceRankRow),
+        fresh: freshRes.items.map(projectMarketplaceRankRow),
       }
     : null
 

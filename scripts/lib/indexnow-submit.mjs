@@ -56,6 +56,57 @@ export function parseSitemapLocs(xml) {
 }
 
 /**
+ * 判定 sitemap 根元素是 sitemap index（分片清单）还是 urlset。
+ *
+ * 2026-12-23 实测：/videos/sitemap.xml 已改为 sitemapindex（生产 7 个分片）。
+ * 推送脚本若直接对它 parseSitemapLocs，会把 7 个**分片 XML 文件地址**
+ * 当成页面 URL 提交给搜索引擎，同时丢掉全部视频详情页——收录面直接归零。
+ * 所以必须先识别，再展开。
+ * @param {string} xml sitemap 原文
+ * @returns {boolean} 是 sitemap index 返回 true
+ */
+export function isSitemapIndexXml(xml) {
+  return /<sitemapindex(?:\s|>)/i.test(String(xml ?? ''))
+}
+
+/**
+ * 从 sitemap index 里取子 sitemap 的绝对 URL：只保留与 origin 同 host
+ * 的 http(s) 条目（异 host 一律丢弃并计数——子 sitemap 指向外站时，
+ * 去请求它是把本机变成 SSRF 跳板）。
+ * @param {string} xml sitemapindex 原文
+ * @param {string} origin 站点 origin，如 https://www.58q8.com
+ * @returns {{ urls: string[], droppedForeign: number, droppedInvalid: number }}
+ */
+export function parseSitemapIndexChildUrls(xml, origin) {
+  const host = new URL(origin).host
+  const seen = new Set()
+  const urls = []
+  let droppedForeign = 0
+  let droppedInvalid = 0
+  for (const loc of parseSitemapLocs(xml)) {
+    let parsed
+    try {
+      parsed = new URL(loc)
+    } catch {
+      droppedInvalid += 1
+      continue
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      droppedInvalid += 1
+      continue
+    }
+    if (parsed.host !== host) {
+      droppedForeign += 1
+      continue
+    }
+    if (seen.has(parsed.href)) continue
+    seen.add(parsed.href)
+    urls.push(parsed.href)
+  }
+  return { urls, droppedForeign, droppedInvalid }
+}
+
+/**
  * 同 host 过滤 + 去重：只保留与 origin 同 host 的 http(s) URL。
  * 异 host / 非法 URL 不静默吞——计数返回，调用方必须打印，
  * 否则「sitemap 有 7,652 条、实际提交 0 条」会被绿灯掩盖。

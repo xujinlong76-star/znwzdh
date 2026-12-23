@@ -33,6 +33,7 @@ import {
   redactToken,
   summarizeBatches,
 } from "./lib/baidu-push.mjs";
+import { isSitemapIndexXml, parseSitemapIndexChildUrls } from "./lib/indexnow-submit.mjs";
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--") && !a.includes("=")));
@@ -103,9 +104,33 @@ if (urlsFile) {
       fail(`GET ${path} 失败：${e.message}`),
     );
     if (!ok) fail(`GET ${path} -> HTTP ${status}，sitemap 不可达时不推送（先修部署）`);
-    const found = parseSitemapLocs(text);
-    console.log(`${path}：${found.length} 条`);
-    locs.push(...found);
+    if (!isSitemapIndexXml(text)) {
+      const found = parseSitemapLocs(text);
+      console.log(`${path}：${found.length} 条`);
+      locs.push(...found);
+      continue;
+    }
+    // sitemap index（分片清单）：分片 XML 地址不是落地页，推了既没收录价值
+    // 又占配额；真正要推的是子片里的页面 URL——展开一层子片收集。
+    const { urls: children, droppedForeign, droppedInvalid } = parseSitemapIndexChildUrls(text, origin);
+    if (droppedForeign > 0 || droppedInvalid > 0) {
+      console.log(
+        `${path}：sitemap index 展开时丢弃异 host ${droppedForeign} 条、非法 ${droppedInvalid} 条`,
+      );
+    }
+    let count = 0;
+    for (const child of children) {
+      const childUrl = new URL(child);
+      const childPath = `${childUrl.pathname}${childUrl.search}`;
+      const childRes = await fetchText(`${origin}${childPath}`).catch((e) =>
+        fail(`GET ${childPath} 失败：${e.message}`),
+      );
+      if (!childRes.ok) fail(`GET ${childPath} -> HTTP ${childRes.status}，子片不可达时不推送（先修部署）`);
+      const found = parseSitemapLocs(childRes.text);
+      count += found.length;
+      locs.push(...found);
+    }
+    console.log(`${path}：sitemap index 展开 ${children.length} 个子片，共 ${count} 条`);
   }
 }
 

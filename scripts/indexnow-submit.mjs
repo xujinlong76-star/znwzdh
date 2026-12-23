@@ -18,7 +18,13 @@
  *   丢弃并显式计数，不让整批被拒、也不静默吞。
  * - 推送成功 ≠ 收录，读数以站长平台为准。
  */
-import { chunkUrls, filterSameHostUrls, parseSitemapLocs } from './lib/indexnow-submit.mjs'
+import {
+  chunkUrls,
+  filterSameHostUrls,
+  isSitemapIndexXml,
+  parseSitemapIndexChildUrls,
+  parseSitemapLocs,
+} from './lib/indexnow-submit.mjs'
 
 const origin = (process.env.NAVHUB_SITE_URL || '').trim().replace(/\/+$/, '')
 const key = (process.env.NAVHUB_INDEXNOW_KEY || '').trim()
@@ -35,15 +41,38 @@ if (!dryRun && !/^[A-Za-z0-9-]{8,128}$/.test(key)) {
 
 const SITEMAPS = ['/sitemap.xml', '/videos/sitemap.xml']
 const FETCH_TIMEOUT_MS = 30_000
+// sitemap index 只展开一层（index → 子片 urlset）；再嵌套视为异常结构，不追。
+const MAX_SITEMAP_INDEX_DEPTH = 1
 
 // 抓指定 sitemap 路径并返回其中全部 <loc> URL（只发本站 GET 请求，带超时）
-async function fetchLocs(path) {
+async function fetchLocs(path, depth = 0) {
   const res = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
   if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`)
-  return parseSitemapLocs(await res.text())
+  const text = await res.text()
+  if (!isSitemapIndexXml(text)) return parseSitemapLocs(text)
+  // sitemap index：分片 XML 地址本身不是页面 URL，不能提交；
+  // 必须展开子片，把子片里的页面 URL 收集出来。
+  if (depth >= MAX_SITEMAP_INDEX_DEPTH) return []
+  const { urls: children, droppedForeign, droppedInvalid } = parseSitemapIndexChildUrls(text, origin)
+  if (droppedForeign > 0 || droppedInvalid > 0) {
+    console.log(
+      `${path}：sitemap index 展开时丢弃异 host ${droppedForeign} 条、非法 ${droppedInvalid} 条` +
+        `（子 sitemap 必须与 ${origin} 同 host）`,
+    )
+  }
+  const nested = await Promise.all(
+    children.map((child) => {
+      const childUrl = new URL(child)
+      return fetchLocs(`${childUrl.pathname}${childUrl.search}`, depth + 1)
+    }),
+  )
+  return nested.flat()
 }
 
-const rawUrls = (await Promise.all(SITEMAPS.map(fetchLocs))).flat()
+// 注意：必须用箭头函数包一层——Array.prototype.map 会把数组下标当第二实参
+// 传给 fetchLocs 的 depth，导致第 2 个 sitemap（下标 1）直接被判成"已到展开深度"
+// 而被跳过（收录面归零的静默坑，守卫 scripts/sitemap-index-expand.test.mjs 覆盖）。
+const rawUrls = (await Promise.all(SITEMAPS.map((p) => fetchLocs(p)))).flat()
 const { urls, droppedForeign, droppedInvalid } = filterSameHostUrls(rawUrls, origin)
 // workflow 回执靠这一行解析提交数，口径 = 实际可提交条数（过滤后）
 console.log(`sitemap 共 ${urls.length} 条 URL`)

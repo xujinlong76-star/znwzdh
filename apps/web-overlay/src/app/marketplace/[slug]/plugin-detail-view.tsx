@@ -22,7 +22,7 @@ import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
 import { marketplaceKindHref } from '@/lib/plugins/marketplace-categories'
-import { DETAIL_TABS, sumBundleDetailItems, type DetailTab } from './detail-shared'
+import { DETAIL_TABS, sumBundleDetailItems, ArrowLeft, GitFork, Heart, Palette, Star, Download, Check, FileJson, ExternalLink, ShieldCheck, Sparkles, Info, RotateCcw, Share2, Loader2, History, MessageSquare, Award, AlertTriangle, Upload, type DetailTab } from './detail-shared'
 import { PluginDetailHeader } from './detail-header'
 import { DetailModals, DetailTabPanels } from './detail-lazy-panels'
 import { PluginUrlAuditBadge } from '@/components/plugins/plugin-url-audit-badge'
@@ -37,28 +37,6 @@ import { copyText } from '@/lib/clipboard'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { Badge } from '@/components/ui/badge'
-import {
-  ArrowLeft,
-  GitFork,
-  Heart,
-  Palette,
-  Star,
-  Download,
-  Check,
-  FileJson,
-  ExternalLink,
-  ShieldCheck,
-  Sparkles,
-  Info,
-  RotateCcw,
-  Share2,
-  Loader2,
-  History,
-  MessageSquare,
-  Award,
-  AlertTriangle,
-  Upload
-} from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'

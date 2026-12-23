@@ -179,3 +179,24 @@
 
 在上述步骤完成前：不要填 root 私钥、不要 Run 真部署；push main
 只会出计划，不会触碰生产。
+
+## 六、服务器 ops 脚本同步（2026-12-23 回滚告警 #1364/#1366/#1373 教训）
+
+真部署三次失败自动回滚，根因：服务器侧 `navhub-deploy-entry` 为旧版，
+未向 `deploy-atomic.sh` 传 `--web-tar`，atomic 收到空值在原子切换步
+报 `--web-tar not found: `。SSH/scp 与密钥本身均正常。仓库侧已给
+atomic 加缺省推导（按 `--sha` 推导固定包路径、仍过白名单校验）与
+早失败，但**服务器双脚本必须与仓库同批同步**，否则下次改参还会错位。
+
+用户在服务器执行（root，仓库最新 main 的两个文件）：
+
+```bash
+install -o root -g root -m 0755 scripts/ops/deploy-entry.sh /usr/local/bin/navhub-deploy-entry
+install -o root -g root -m 0755 scripts/ops/deploy-atomic.sh /www/wwwroot/www.58q8.com/ops/deploy-atomic.sh
+sha256sum /usr/local/bin/navhub-deploy-entry /www/wwwroot/www.58q8.com/ops/deploy-atomic.sh
+# 与仓库同名文件 sha256sum 逐一核对一致后，再触发真部署
+grep -c 'web-tar' /usr/local/bin/navhub-deploy-entry   # 须 >=1，旧版为 0 即本次根因
+```
+
+同步后重新 Run workflow 真部署；仍失败先看失败步日志原文再改，
+不要重复触发刷回滚告警。

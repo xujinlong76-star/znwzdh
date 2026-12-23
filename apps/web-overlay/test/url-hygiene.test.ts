@@ -522,6 +522,22 @@ const SANCTIONED: Array<{ file: string; kind: Hit["kind"]; expr: string; why: st
     why: "全局顶栏主导航来自同文件 NAV_LINKS 常量表（as const，href 取值全是写死的 /category、/collections、/scenes、/hot、/marketplace 站内路径），不是外部数据",
     evidence: ["const NAV_LINKS = [", "{ href: '/category', label: '分类' }"],
   },
+  {
+    file: "src/app/en/page.tsx",
+    kind: "href",
+    expr: "s.href",
+    why: "英文入口页的分区内链来自同文件 SECTIONS 常量表（ReadonlyArray，href 取值全是写死的 /category、/scenes、/similar 等站内路径），不是外部数据（与 brief/similar/global-top-bar 常量表同口径）",
+    evidence: ["const SECTIONS", "{ href: '/category', label: 'Categories'"],
+  },
+  {
+    file: "src/app/changelog/page.tsx",
+    kind: "href",
+    expr: "href",
+    why:
+      "版本里程碑卡片的 href 只由 lib/changelog.ts 的 changelogFilterHref 构造：输出恒以写死的 /changelog 为前缀，" +
+      "month/version/q 参数经 encodeURIComponent 编码，lang/group 为联合类型枚举，拼不出伪协议与站外地址，所以这个 href 位置不存在未过闸的外部数据。",
+    evidence: ["const href = isSelected", "changelogFilterHref({ lang, version: rel.version, group: selectedGroup, q: query })"],
+  },
 ];
 
 describe("渲染期 URL 卫生：外部可控地址一律过安全闸", () => {

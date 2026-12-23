@@ -65,7 +65,20 @@ export function resolveHeatMode(sites: readonly Pick<HubSite, 'visitCount' | 'tr
  *
  * 注意：这里**不**把 visit=1 展示成"1 次热度"——它只参与排序，不对外显示。
  */
-export function curatedScore(site: HubSite, now = Date.now()): number {
+/**
+ * 榜单排序/徽章/领域过滤实际读的字段面（结构类型）：完整 HubSite 与
+ * /hot 瘦身投影 HotSiteCard 都满足，签名不再绑死完整对象，
+ * 免得为了过类型把整站对象塞进 flight。
+ */
+export type RankSiteLike = Pick<
+  HubSite,
+  'title' | 'description' | 'tags' | 'categoryId' | 'createdAt' | 'visitCount' | 'trendScore'
+> & {
+  health?: { ok?: boolean } | null
+  liveMetrics?: { githubStars?: number }
+}
+
+export function curatedScore(site: RankSiteLike, now = Date.now()): number {
   let score = 0
   const tags = (site.tags ?? []).map((t) => String(t).toLowerCase())
   // 开源：跨类目的客观属性，是最可靠的质量信号
@@ -88,7 +101,7 @@ export function curatedScore(site: HubSite, now = Date.now()): number {
  * 冷启动态排序：精选权重降序，同分保持原序（稳定排序）。
  * 达标的实时态则由服务端 ORDER BY 决定，不经过这里。
  */
-export function sortCurated<T extends HubSite>(sites: readonly T[], now = Date.now()): T[] {
+export function sortCurated<T extends RankSiteLike>(sites: readonly T[], now = Date.now()): T[] {
   return [...sites].sort((a, b) => curatedScore(b, now) - curatedScore(a, now))
 }
 
@@ -98,7 +111,7 @@ export function sortCurated<T extends HubSite>(sites: readonly T[], now = Date.n
  * 只从**站点真实属性**里取，绝不编造：
  *   开源 / 编辑推荐 / 开放 API / 近期新收录 / 所属领域（首个标签）
  */
-export function curatedBadge(site: HubSite, now = Date.now()): string {
+export function curatedBadge(site: RankSiteLike, now = Date.now()): string {
   const tags = (site.tags ?? []).map((t) => String(t).toLowerCase())
   if (tags.includes('开源') || tags.includes('opensource')) return '开源'
   if (site.liveMetrics?.githubStars) return `★ ${site.liveMetrics.githubStars}`
@@ -159,7 +172,7 @@ export function parseDomain(raw: string | undefined | null): RankDomain {
  * 筛选看起来「不生效」）；分类 id 是最稳定的归位信号，必须进匹配面。
  * 'all' 直接返回原数组（不复制）。
  */
-export function filterByDomain<T extends HubSite>(sites: readonly T[], domain: RankDomain): T[] {
+export function filterByDomain<T extends RankSiteLike>(sites: readonly T[], domain: RankDomain): T[] {
   if (domain === 'all') return sites as T[]
   const def = RANK_DOMAINS.find((d) => d.id === domain)
   if (!def || def.keywords.length === 0) return sites as T[]

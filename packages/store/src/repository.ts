@@ -443,6 +443,11 @@ export class Repository extends JobsDelegations {
     return sitesRepo.fillSiteFacetsIfAbsent(this, siteId, facetKey, facetValues);
   }
 
+/** 单键替换分面值（存量污染治愈专用，其余键不动）。 */
+  async replaceSiteFacetValues(siteId: string, facetKey: string, facetValues: string[]): Promise<void> {
+    return sitesRepo.replaceSiteFacetValues(this, siteId, facetKey, facetValues);
+  }
+
 /** 取某站点的全部分面属性。 */
   async getSiteFacets(siteId: string): Promise<Record<string, string[]>> {
     return sitesRepo.getSiteFacets(this, siteId);

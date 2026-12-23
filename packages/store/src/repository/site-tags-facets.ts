@@ -136,6 +136,28 @@ export async function fillSiteFacetsIfAbsent(
   });
 }
 
+/**
+ * 单键替换分面值（只动该 facet_key，其余键不动；空数组=清掉该键）。
+ * 仅供存量污染治愈（如 scene 旧兜底签名重导）——人工标注保护由调用方
+ * 的签名判定负责，本函数不做推导、不猜值。
+ */
+export async function replaceSiteFacetValues(
+  repo: Repository,
+  siteId: string,
+  facetKey: string,
+  facetValues: string[],
+): Promise<void> {
+  const key = facetKey.trim().toLowerCase();
+  if (!key) return;
+  const values = [...new Set(facetValues.map((v) => v.trim().toLowerCase()).filter((v) => v && !isFacetMissingSentinel(v)))];
+  return repo.withTransaction(async () => {
+    await repo.run("DELETE FROM site_facets WHERE site_id = ? AND facet_key = ?", [siteId, key]);
+    for (const val of values) {
+      await repo.run("INSERT INTO site_facets (site_id, facet_key, facet_value) VALUES (?, ?, ?)", [siteId, key, val]);
+    }
+  });
+}
+
 // 取某站点的全部分面（facet_key → 取值列表）
 export async function getSiteFacets(repo: Repository, siteId: string): Promise<Record<string, string[]>> {
   const rows = await repo.raw(

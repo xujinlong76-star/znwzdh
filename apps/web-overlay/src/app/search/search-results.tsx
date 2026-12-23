@@ -326,6 +326,37 @@ export function ResultRow({
  * @param popular 热门词
  * @param recommended 零结果救援的今日热榜站点
  */
+/**
+ * 多引擎出口（八引擎，buildZeroResultEngines 单一来源）：零结果、
+ * 语义近似（无关键词命中）、检索失败三态共用——后两态此前没有出口，
+ * 用户被近邻结果/失败提示堵住（2026-12-23 守卫
+ * search-zero-engines-states.test.ts）。
+ */
+function EngineLinks({ q, heading }: { q: string; heading: string }) {
+  return (
+    <div className="space-y-2 border-t border-border/60 pt-3">
+      <p className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
+        <Globe className="h-3.5 w-3.5 text-primary" />
+        {heading}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {buildZeroResultEngines(q).map((engine) => (
+          <a
+            key={engine.id}
+            href={safeHref(engine.url)}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="inline-flex min-h-11 items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-colors shadow-2xs hover:bg-accent"
+          >
+            <span>{engine.name}</span>
+            <ExternalLink className="h-3 w-3 opacity-60" />
+          </a>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function EmptyResults({
   q,
   page,
@@ -509,28 +540,14 @@ function EmptyResults({
         </div>
       ) : null}
       {q ? (
-        <div className="space-y-2 border-t border-border/60 pt-3">
-          <p className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
-            <Globe className="h-3.5 w-3.5 text-primary" />
-            {hasPlugins
+        <EngineLinks
+          q={q}
+          heading={
+            hasPlugins
               ? `全网穿透搜索：站点暂无匹配，也可以直接去外部引擎查找 “${q}”（按任务意图排序）`
-              : `全网穿透搜索：当前条件下没有找到站点，直接去外部引擎查找 “${q}”（按任务意图排序）`}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {buildZeroResultEngines(q).map((engine) => (
-              <a
-                key={engine.id}
-                href={safeHref(engine.url)}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                className="inline-flex min-h-11 items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-colors shadow-2xs hover:bg-accent"
-              >
-                <span>{engine.name}</span>
-                <ExternalLink className="h-3 w-3 opacity-60" />
-              </a>
-            ))}
-          </div>
-        </div>
+              : `全网穿透搜索：当前条件下没有找到站点，直接去外部引擎查找 “${q}”（按任务意图排序）`
+          }
+        />
       ) : null}
       <nav aria-label="浏览入口" className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-xs">
         <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">按分类浏览</Link>
@@ -1137,6 +1154,8 @@ export function SearchResults({
               </div>
 
               {failed ? <FailedNotice q={q} page={page} tag={tag} category={category} facets={facets} /> : null}
+              {failed && q ? <EngineLinks q={q} heading={`检索服务没响应，也可以直接去外部引擎查找 “${q}”（按任务意图排序）`} /> : null}
+              {!failed && semanticOnly && q ? <EngineLinks q={q} heading={`站内无关键词命中（下方为语义近似），也可以直接去外部引擎查找 “${q}”（按任务意图排序）`} /> : null}
 
               {!failed && !filterRelaxed && inferred.length > 0 ? (
                 <p className="text-[11px] text-muted-foreground">

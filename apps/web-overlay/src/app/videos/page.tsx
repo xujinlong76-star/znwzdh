@@ -66,7 +66,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // 只写页面名：根 layout 的 title.template 会统一追加站点名
     title: '视频教程中心',
     // 点击行为是站内播放页播放或无播放配置时直达原站；弹窗版播放器已删除（F-15）
-    description: '按分类浏览收录的视频教程与精品课程，支持站内播放页播放或直达原站观看',
+    description: '按分类浏览本站收录的视频教程与精品课程：覆盖前端、后端、AI 与效率工具等主题，支持站内播放页播放，也可直达原站观看完整课程。',
     alternates: { canonical: '/videos' },
     // 收录口径（2026-10-28 复核 + 2026-10-31 改判）：
     //   库里是**真实内容**——video_categories 12 个类目（带 harvest_policy）、
@@ -78,7 +78,7 @@ export async function generateMetadata(): Promise<Metadata> {
     ...(await pageShareMetadata({
       url: '/videos',
       title: '视频教程中心',
-      description: '按分类浏览收录的视频教程与精品课程，支持站内播放页播放或直达原站观看',
+      description: '按分类浏览本站收录的视频教程与精品课程：覆盖前端、后端、AI 与效率工具等主题，支持站内播放页播放，也可直达原站观看完整课程。',
     })),
     keywords: 'Bilibili, YouTube, Videos',
     icons: {

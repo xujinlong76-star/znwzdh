@@ -437,30 +437,101 @@ export function generateVideoItemListSchema(
 }
 
 /**
+ * videos sitemap 子片大小：协议上限 50000 条/50MB，但 2026-12-23 公网直测
+ * 单文件 6063 条已 7.92MB/41.6s。取 1000 条/片，单片约 1.3MB，
+ * 生成与抓取都可控；/videos/sitemap.xml 改为 sitemap index 指向子片。
+ */
+export const VIDEO_SITEMAP_SHARD_SIZE = 1000
+
+/** 与详情页 robots 口径一致：noindex 的视频不进 sitemap，也不占分片名额。 */
+function isVideoSitemapIndexable(item: NavigationSubItem): boolean {
+  return (
+    !!item.videoConfig &&
+    item.enabled !== false &&
+    item.videoConfig.healthStatus !== 'broken' &&
+    item.videoConfig.indexable !== false
+  )
+}
+
+/**
+ * 单条视频的真实 lastmod：优先 harvestedAt（采集入库时间，详情页内容
+ * 自此存在），缺失回落 publishedAt（源站发布时间）；两者皆无/非法返回
+ * null 省略标签——不拿当前时间或探测时间造假，搜索引擎会因此忽略整表。
+ */
+export function videoSitemapLastmod(item: NavigationSubItem): string | null {
+  const config = item.videoConfig
+  if (!config) return null
+  for (const raw of [config.harvestedAt, config.publishedAt]) {
+    if (raw === undefined || raw === null || raw === '') continue
+    const parsed = new Date(raw)
+    const time = parsed.getTime()
+    if (Number.isFinite(time) && time > 0) return parsed.toISOString()
+  }
+  return null
+}
+
+/** 可索引条目需要的子片数（0 条为 0）。 */
+export function videoSitemapShardCount(items: NavigationSubItem[]): number {
+  const count = items.filter(isVideoSitemapIndexable).length
+  return Math.ceil(count / VIDEO_SITEMAP_SHARD_SIZE)
+}
+
+/**
+ * sitemap index：列全子片 /videos/sitemap/{n}.xml（1 起），
+ * 每片 lastmod 取片内条目真实 lastmod 的最大值，无真实时间则省略。
+ */
+export function generateVideoSitemapIndexXml(
+  items: NavigationSubItem[],
+  siteUrl: string = 'https://devops.example.com'
+): string {
+  const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
+  const indexable = items.filter(isVideoSitemapIndexable)
+  let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`
+  xml += `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`
+  for (let start = 0, shard = 1; start < indexable.length; start += VIDEO_SITEMAP_SHARD_SIZE, shard++) {
+    let maxLastmod: string | null = null
+    for (const item of indexable.slice(start, start + VIDEO_SITEMAP_SHARD_SIZE)) {
+      const lastmod = videoSitemapLastmod(item)
+      if (lastmod && (!maxLastmod || lastmod > maxLastmod)) maxLastmod = lastmod
+    }
+    xml += `  <sitemap>\n`
+    xml += `    <loc>${escapeXml(`${cleanSiteUrl}/videos/sitemap/${shard}.xml`)}</loc>\n`
+    if (maxLastmod) xml += `    <lastmod>${maxLastmod}</lastmod>\n`
+    xml += `  </sitemap>\n`
+  }
+  xml += `</sitemapindex>\n`
+  return xml
+}
+
+/**
  * Generates Google Video XML Sitemap content (`xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"`).
  * Automatically filters out broken or disabled videos to prevent Soft 404 indexing penalties.
+ * shardIndex（0 起）给定时只输出该子片（每片 VIDEO_SITEMAP_SHARD_SIZE 条
+ * 可索引条目）；不给则全量输出（既有调用方/测试口径不变）。
  */
 export function generateVideoSitemapXml(
   items: NavigationSubItem[],
-  siteUrl: string = 'https://devops.example.com'
+  siteUrl: string = 'https://devops.example.com',
+  shardIndex?: number
 ): string {
   const cleanSiteUrl = siteUrl.replace(/\/+$/, '')
   let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`
   xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n`
   xml += `        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">\n`
 
-  for (const item of items) {
-    if (!item.videoConfig) continue
-    // 与详情页 robots 口径一致：noindex 的视频不进 sitemap
-    if (
-      item.enabled === false ||
-      item.videoConfig.healthStatus === 'broken' ||
-      item.videoConfig.indexable === false
-    )
-      continue
+  const indexable = items.filter(isVideoSitemapIndexable)
+  const shardItems =
+    shardIndex === undefined
+      ? indexable
+      : indexable.slice(
+          shardIndex * VIDEO_SITEMAP_SHARD_SIZE,
+          (shardIndex + 1) * VIDEO_SITEMAP_SHARD_SIZE
+        )
 
-    const config = item.videoConfig
+  for (const item of shardItems) {
+    const config = item.videoConfig!
     const loc = `${cleanSiteUrl}/videos/v/${encodeURIComponent(item.id)}`
+    const lastmod = videoSitemapLastmod(item)
 
     let thumb = `${cleanSiteUrl}/og-default.png`
     if (item.icon) {
@@ -485,6 +556,7 @@ export function generateVideoSitemapXml(
 
     xml += `  <url>\n`
     xml += `    <loc>${escapeXml(loc)}</loc>\n`
+    if (lastmod) xml += `    <lastmod>${lastmod}</lastmod>\n`
     xml += `    <video:video>\n`
     xml += `      <video:thumbnail_loc>${escapeXml(thumb)}</video:thumbnail_loc>\n`
     xml += `      <video:title>${escapeXml(item.title)}</video:title>\n`

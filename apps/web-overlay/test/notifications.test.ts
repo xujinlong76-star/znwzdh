@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
-import ts from 'typescript'
+import { stripTypeScriptTypes } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
 
 function markReadHarness(response: Response) {
   const source = readFileSync(new URL('../src/app/me/notifications/page.tsx', import.meta.url), 'utf8')
   const callback = source.slice(source.indexOf('  const markRead = useCallback('), source.indexOf('  const markAll = useCallback('))
-  const compiled = ts.transpileModule(callback, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+  // TS7 无 JS API（transpileModule 已移除）：用 Node 内置类型剥离转译回调片段
+  const compiled = stripTypeScriptTypes(callback)
   let items = [{ id: 'n1', readAt: null as number | null }]
   let unread = 1
   const toast = vi.fn()

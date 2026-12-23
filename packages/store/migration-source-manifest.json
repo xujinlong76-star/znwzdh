@@ -71,9 +71,9 @@
   },
   "guardFiles": {
     ".github/workflows/ci.yml": "d17330214b312190e65708ef7f18f36f55232bb3021f6ea22c7e932e8d41c4ba",
-    "package.json": "9fa1a7473f7b4ee588c27b04452825b5d0924c8f4f247ae31c02b426da58fd59",
+    "package.json": "3e72f88c884f5c622323652746d44226ccb9fecd4e1b11af47bd1906258a1056",
     "packages/store/test/schema-migrations.test.ts": "cf6849bc8b3a604bbea5013a6b9b23ec235b70bad803a00553c05b57baba5194",
-    "pnpm-lock.yaml": "47bf00ef7c6b938e9c03a4b0dd4925ed20e6109a7cc0063db2f0c9924d628d70",
+    "pnpm-lock.yaml": "a6aeaef4c8c14dd3b0a1c1124fe0dfddea50cc5e4cf3987235e1731297631a1c",
     "scripts/check-generated-consistency.mjs": "a257acc38765c41356f61495640ab93b6fe61b7e33e1127ded03070af396ccac"
   }
 }

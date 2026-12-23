@@ -114,6 +114,13 @@ describe('投稿表单 AI 自动流守卫', () => {
     expect(successBlock).toContain('clearTimeout(autoTimerRef.current)')
   })
 
+  it('prefill 成功判定认 API 真形状 {ok,prefill}，不认不存在的 success（同型误判守卫）', () => {
+    // API 三个成功出口均回 { ok: true, prefill }（apps/api submissions.ts），
+    // 判 data.success 恒假会让 AI 预填永远落不进表单（与收录反馈 ok+items 同型）。
+    expect(form).toContain('res.ok && data?.ok && data.prefill')
+    expect(form).not.toContain('data?.success')
+  })
+
   it('细节纪律：查重/图标只认当前 URL、重复禁提交、手动触发掐防抖、识别先清旧态', () => {
     // checkedUrl 作用域：改 URL 后旧查重/图标不得误伤新地址
     expect(form).toContain('checkedUrl')

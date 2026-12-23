@@ -42,6 +42,14 @@ describe('公开别名重定向', () => {
     ['/scene/:slug', '/scenes/:slug'],
     ['/feed', '/feed.xml'],
     ['/rss', '/feed.xml'],
+    ['/topic/cn-direct-ai', '/cn-direct'],
+    ['/topic/open-source-ai', '/tags/%E5%BC%80%E6%BA%90'],
+    ['/topic/free-ai-tools', '/tags/%E5%85%8D%E8%B4%B9%E9%A2%9D%E5%BA%A6'],
+    ['/topic/efficiency-office', '/category/ai-writing-office'],
+    ['/workspace/efficiency', '/scenes'],
+    ['/workspace/dev', '/category/developer-resources'],
+    ['/workspace/design', '/category/design-and-creative'],
+    ['/workspace/ai', '/category/ai-tools'],
   ])('%s 永久重定向到 %s', (source, destination) => {
     const pattern = new RegExp(
       `source:\\s*"${escapeRegExp(source)}"[\\s\\S]{0,200}?destination:\\s*"${escapeRegExp(destination)}"[\\s\\S]{0,120}?permanent:\\s*true`,
@@ -82,6 +90,14 @@ describe('公开别名运行时判定（proxy 层）', () => {
     ['/scene/edit-video', '/scenes/edit-video'],
     ['/feed', '/feed.xml'],
     ['/rss', '/feed.xml'],
+    ['/topic/cn-direct-ai', '/cn-direct'],
+    ['/topic/open-source-ai', '/tags/%E5%BC%80%E6%BA%90'],
+    ['/topic/free-ai-tools', '/tags/%E5%85%8D%E8%B4%B9%E9%A2%9D%E5%BA%A6'],
+    ['/topic/efficiency-office', '/category/ai-writing-office'],
+    ['/workspace/efficiency', '/scenes'],
+    ['/workspace/dev', '/category/developer-resources'],
+    ['/workspace/design', '/category/design-and-creative'],
+    ['/workspace/ai', '/category/ai-tools'],
     // 分类 id 形（reg-{slug}）与旧 slug 形归一到规范 slug，不留双 200
     ['/category/reg-ai-tools', '/category/ai-tools'],
     ['/category/reg-ai-tools/p/2', '/category/ai-tools/p/2'],
@@ -113,6 +129,11 @@ describe('公开别名运行时判定（proxy 层）', () => {
     '/feed.xml',
     '/tagx',
     '/scenery',
+    '/cn-direct',
+    '/topicx',
+    '/workspacex',
+    '/topic/unknown-slug',
+    '/workspace/unknown-slug',
   ])('%s 不是别名，不跳转', (pathname) => {
     expect(resolvePublicAliasRedirect(pathname)).toBeNull()
   })

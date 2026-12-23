@@ -392,7 +392,8 @@ describe('接线守卫：入口与页面真的挂上了', () => {
 
   it('/pack 路由脚手架齐全：标题 layout + loading + error + Tailwind @source', () => {
     const layout = overlaySource('src/app/pack/layout.tsx')
-    expect(layout).toContain("title: '链接包'")
+    // const 抽取形态（分享卡工厂同源）与字面量等价
+    expect(layout).toContain("const title = '链接包'")
     expect(layout).toContain('description:')
     expect(layout).not.toMatch(/NavHub|NavSphere|58q8/)
     // loading / error 缺一个，route-state-coverage 就会点名 /pack；

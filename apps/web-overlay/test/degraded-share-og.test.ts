@@ -86,7 +86,8 @@ function overlayFile(rel: string): string {
 const CASES: Array<{ file: string; fallbackSnippet: string }> = [
   {
     file: "src/app/brief/page.tsx",
-    fallbackSnippet: "url: '/brief',\n        title: '每日简报',",
+    // 降级标题现为存档日期模板形态（与本页 title 同源），不再是写死通用题
+    fallbackSnippet: "url: '/brief',\n      title: brief ?",
   },
   {
     file: "src/app/scenes/page.tsx",

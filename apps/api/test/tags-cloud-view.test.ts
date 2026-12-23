@@ -2,7 +2,7 @@
  * /api/tags?view=cloud 瘦身视图（#683 标签云首屏瘦身）。
  *
  * 标签云/sitemap 只读 name/slug/count，全量行带 id/group/color/
- * description/aliases。view=cloud 只回三字段；默认视图形状不变，
+ * description/aliases。view=cloud 只回 name/slug/count/updatedAt 四字段（updatedAt 供 sitemap lastmod）；默认视图形状不变，
  * 管理端与既有契约不受影响。minCount/limit 与 view 组合仍生效。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -43,14 +43,17 @@ afterAll(async () => {
 });
 
 describe("GET /api/tags?view=cloud", () => {
-  it("只回 name/slug/count 三字段，值与默认视图一致", async () => {
+  it("只回 name/slug/count/updatedAt 四字段，值与默认视图一致", async () => {
     const full = (await app.inject({ method: "GET", url: "/api/tags?minCount=1" })).json();
     const cloudRes = await app.inject({ method: "GET", url: "/api/tags?minCount=1&view=cloud" });
     expect(cloudRes.statusCode).toBe(200);
     const cloud = cloudRes.json();
     expect(cloud).toHaveLength(full.length);
     for (const row of cloud) {
-      expect(Object.keys(row).sort()).toEqual(["count", "name", "slug"]);
+      expect(Object.keys(row).sort()).toEqual(["count", "name", "slug", "updatedAt"]);
+      // 真实聚合时间：标签下站点刚创建，updatedAt 必须是正数毫秒戳（sitemap lastmod 来源）
+      expect(typeof row.updatedAt).toBe("number");
+      expect(row.updatedAt).toBeGreaterThan(0);
     }
     const alpha = cloud.find((t: { name: string }) => t.name === "Alpha");
     const beta = cloud.find((t: { name: string }) => t.name === "Beta");
@@ -79,6 +82,6 @@ describe("GET /api/tags?view=cloud", () => {
     expect(filtered.map((t: { name: string }) => t.name)).toEqual(["Alpha"]);
     const limited = (await app.inject({ method: "GET", url: "/api/tags?minCount=1&limit=1&view=cloud" })).json();
     expect(limited).toHaveLength(1);
-    expect(Object.keys(limited[0]).sort()).toEqual(["count", "name", "slug"]);
+    expect(Object.keys(limited[0]).sort()).toEqual(["count", "name", "slug", "updatedAt"]);
   });
 });

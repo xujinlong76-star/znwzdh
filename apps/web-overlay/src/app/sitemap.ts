@@ -7,11 +7,13 @@ import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
 import { selectCnDirect } from '@/lib/cn-direct'
+import { CHANGELOG_DAYS } from './changelog/changelog-data'
 import {
   categoryEntries,
   cnDirectEntries,
   collectionEntries,
   countCategorySites,
+  maxTimestamp,
   sceneEntries,
   similarEntries,
   siteEntries,
@@ -188,8 +190,29 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     throw new Error('sitemap: 活跃站点清单不完整，不提交本次快照')
   }
 
+  // 枢纽页 lastmod 只取成员真实更新的最大值（live 2026-12-23：静态族整族缺
+  // lastmod）；无真实来源的静态页（/about /privacy /terms /hot /brief /drama
+  // /graph /videos /similar）不给，绝不拿生成时刻造假。/changelog 用数据源
+  // 最新真实日期。
+  const siteTs = maxTimestamp(sites.flatMap((s) => [s.updatedAt, s.createdAt]))
+  const pluginTs = maxTimestamp(plugins.flatMap((p) => [p.updatedAt, p.publishedAt]))
+  const hubLastModified: Record<string, number | string | null> = {
+    '/': siteTs,
+    '/sites': siteTs,
+    '/category': maxTimestamp([
+      ...(categories ?? []).map((c) => c.updatedAt),
+      siteTs,
+    ]),
+    '/tags': maxTimestamp((tags ?? []).map((t) => t.updatedAt)),
+    '/collections': maxTimestamp((collections ?? []).map((c) => c.updatedAt)),
+    '/scenes': maxTimestamp((scenePayload?.scenes ?? []).map((s) => s.updatedAt)),
+    '/marketplace': pluginTs,
+    '/marketplace/categories': pluginTs,
+    '/changelog': CHANGELOG_DAYS[0]?.date ?? null,
+  }
+
   return [
-    ...staticEntries(origin),
+    ...staticEntries(origin, hubLastModified),
     // 平替详情页精选种子：恢复线上已提交的 5 条 /similar/{domain}，
     // 不扩围批量提交（口径见 sitemap-entries.ts SIMILAR_SEED_DOMAINS）。
     ...similarEntries(origin),

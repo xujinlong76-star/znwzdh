@@ -372,6 +372,8 @@ export interface TagWithCount {
   name: string;
   slug: string;
   count: number;
+  /** 标签下存活站点最新真实更新（updated_at>0 取它、否则 created_at 的最大值）；无站点回退标签 created_at，皆无为 null。sitemap lastmod 用。 */
+  updatedAt?: number | null;
   group: string;
   color?: string | null;
   description?: string | null | undefined;

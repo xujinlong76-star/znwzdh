@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, Copy, ExternalLink, Link2, Scale } from 'lucide-react'
-import type { HubSimilarSiteMatch, HubSimilarTargetProfile } from '@/lib/navhub-api/similar';
+import type { SimilarMatchCard, SimilarTargetCard } from '@/lib/similar-report-card';
 import { SiteFavicon } from '@/components/site-favicon'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,8 +23,8 @@ import {
 interface SimilarCompareDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  target: HubSimilarTargetProfile | null
-  vsItems: HubSimilarSiteMatch[]
+  target: SimilarTargetCard | null
+  vsItems: SimilarMatchCard[]
   externalRel: string | undefined
   copiedAction: 'link' | 'markdown' | 'vs' | 'vs-link' | null
   onCopyVsShareLink: () => void

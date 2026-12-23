@@ -83,6 +83,9 @@ export const STATIC_PATHS = [
   // P0 平替词簇承接页，此前不在 sitemap 只能靠内链被发现（#884 登记跟进）。
   '/similar',
   '/sites',
+  // 投稿收录页：metadata 明确承接「网站投稿/工具收录」词簇、canonical 自指、
+  // 无 noindex，此前不在 sitemap 只能靠内链被发现（fixall 2026-12-23 孤儿核对）。
+  '/submit',
   '/videos',
   '/scenes',
   '/about',

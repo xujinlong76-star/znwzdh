@@ -29,10 +29,12 @@ import {
   chunkUrls,
   filterPushUrls,
   parsePushResponse,
-  parseSitemapLocs,
   redactToken,
   summarizeBatches,
 } from "./lib/baidu-push.mjs";
+// sitemap index 子片展开与 IndexNow 同一份实现（videos 分片 index，#1363），
+// 避免两条推送通道口径漂移：一边展开、一边只推子片文件本身。
+import { expandSitemapLocs } from "./lib/indexnow-submit.mjs";
 
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--") && !a.includes("=")));
@@ -98,12 +100,22 @@ if (urlsFile) {
 } else {
   const sitemaps = ["/sitemap.xml", "/videos/sitemap.xml"];
   locs = [];
-  for (const path of sitemaps) {
-    const { status, ok, text } = await fetchText(`${origin}${path}`).catch((e) =>
-      fail(`GET ${path} 失败：${e.message}`),
+  // 取一份 sitemap XML；videos 是分片 index，展开子片后才是落地页清单，
+  // 子片只跟随同源 URL。任一取数失败整轮停（不推半份清单冒充全量）。
+  const fetchSitemapXml = async (url) => {
+    const { status, ok, text } = await fetchText(url).catch((e) =>
+      fail(`GET ${url} 失败：${e.message}`),
     );
-    if (!ok) fail(`GET ${path} -> HTTP ${status}，sitemap 不可达时不推送（先修部署）`);
-    const found = parseSitemapLocs(text);
+    if (!ok) fail(`GET ${url} -> HTTP ${status}，sitemap 不可达时不推送（先修部署）`);
+    return text;
+  };
+  for (const path of sitemaps) {
+    const found = await expandSitemapLocs(await fetchSitemapXml(`${origin}${path}`), async (childUrl) => {
+      if (new URL(childUrl).origin !== origin) {
+        fail(`sitemap index 子片异源，拒绝跟随：${childUrl}（期望 ${origin}）`);
+      }
+      return fetchSitemapXml(childUrl);
+    }).catch((e) => fail(`展开 ${path} 失败：${e.message}`));
     console.log(`${path}：${found.length} 条`);
     locs.push(...found);
   }

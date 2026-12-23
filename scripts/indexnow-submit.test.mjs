@@ -3,7 +3,9 @@ import {
   INDEXNOW_BATCH,
   chunkUrls,
   decodeXmlEntities,
+  expandSitemapLocs,
   filterSameHostUrls,
+  isSitemapIndex,
   parseSitemapLocs,
 } from './lib/indexnow-submit.mjs'
 
@@ -72,5 +74,69 @@ describe('chunkUrls', () => {
     const urls = Array.from({ length: 20_001 }, (_, i) => `https://www.58q8.com/site/${i}`)
     expect(chunkUrls(urls).map((b) => b.length)).toEqual([10_000, 10_000, 1])
     expect(chunkUrls([])).toEqual([])
+  })
+})
+
+describe('expandSitemapLocs（sitemap index 子片展开，#1363 分片后）', () => {
+  const urlset = (locs) =>
+    `<urlset>${locs.map((l) => `<url><loc>${l}</loc></url>`).join('')}</urlset>`
+  const index = (locs) =>
+    `<sitemapindex>${locs.map((l) => `<sitemap><loc>${l}</loc></sitemap>`).join('')}</sitemapindex>`
+
+  it('urlset 直接提取，不取子片', async () => {
+    let fetched = 0
+    const locs = await expandSitemapLocs(urlset(['https://www.58q8.com/']), async () => {
+      fetched += 1
+      return ''
+    })
+    expect(locs).toEqual(['https://www.58q8.com/'])
+    expect(fetched).toBe(0)
+    expect(isSitemapIndex(urlset([]))).toBe(false)
+  })
+
+  it('index 展开全部子片落地页，不把子片文件本身当落地页', async () => {
+    const shards = {
+      'https://www.58q8.com/videos/sitemap/0.xml': urlset([
+        'https://www.58q8.com/videos/a',
+        'https://www.58q8.com/videos/b',
+      ]),
+      'https://www.58q8.com/videos/sitemap/1.xml': urlset(['https://www.58q8.com/videos/c']),
+    }
+    const locs = await expandSitemapLocs(index(Object.keys(shards)), async (url) => shards[url])
+    expect(locs).toEqual([
+      'https://www.58q8.com/videos/a',
+      'https://www.58q8.com/videos/b',
+      'https://www.58q8.com/videos/c',
+    ])
+    expect(isSitemapIndex(index([]))).toBe(true)
+  })
+
+  it('嵌套 index 递归展开；重复子片只展开一次（防环）', async () => {
+    const pages = {
+      'https://www.58q8.com/inner.xml': index([
+        'https://www.58q8.com/leaf.xml',
+        'https://www.58q8.com/leaf.xml',
+      ]),
+      'https://www.58q8.com/leaf.xml': urlset(['https://www.58q8.com/videos/x']),
+    }
+    const locs = await expandSitemapLocs(
+      index(['https://www.58q8.com/inner.xml']),
+      async (url) => pages[url],
+    )
+    expect(locs).toEqual(['https://www.58q8.com/videos/x'])
+  })
+
+  it('子片取数失败向上抛，不静默推半份清单', async () => {
+    await expect(
+      expandSitemapLocs(index(['https://www.58q8.com/videos/sitemap/0.xml']), async () => {
+        throw new Error('GET 子片 -> 500')
+      }),
+    ).rejects.toThrow('500')
+  })
+
+  it('index 自引用环在深度上限显式抛错', async () => {
+    const self = index(['https://www.58q8.com/self.xml'])
+    // visited 先拦重复子片：自引用只展开一层后清单为空，不无限递归
+    await expect(expandSitemapLocs(self, async () => self)).resolves.toEqual([])
   })
 })

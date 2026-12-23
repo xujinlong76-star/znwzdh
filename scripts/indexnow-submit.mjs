@@ -18,7 +18,7 @@
  *   丢弃并显式计数，不让整批被拒、也不静默吞。
  * - 推送成功 ≠ 收录，读数以站长平台为准。
  */
-import { chunkUrls, filterSameHostUrls, parseSitemapLocs } from './lib/indexnow-submit.mjs'
+import { chunkUrls, expandSitemapLocs, filterSameHostUrls } from './lib/indexnow-submit.mjs'
 
 const origin = (process.env.NAVHUB_SITE_URL || '').trim().replace(/\/+$/, '')
 const key = (process.env.NAVHUB_INDEXNOW_KEY || '').trim()
@@ -36,11 +36,22 @@ if (!dryRun && !/^[A-Za-z0-9-]{8,128}$/.test(key)) {
 const SITEMAPS = ['/sitemap.xml', '/videos/sitemap.xml']
 const FETCH_TIMEOUT_MS = 30_000
 
-// 抓指定 sitemap 路径并返回其中全部 <loc> URL（只发本站 GET 请求，带超时）
+// 抓指定 sitemap 路径并返回全部落地页 URL（只发本站 GET 请求，带超时）。
+// videos sitemap 是分片 index（#1363）：必须展开子片，否则只推子片
+// 文件本身、6063 个视频落地页全漏。子片只跟随同源 URL，异源显式抛错。
+async function fetchXml(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+  if (!res.ok) throw new Error(`GET ${url} -> ${res.status}`)
+  return res.text()
+}
+
 async function fetchLocs(path) {
-  const res = await fetch(`${origin}${path}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
-  if (!res.ok) throw new Error(`GET ${path} -> ${res.status}`)
-  return parseSitemapLocs(await res.text())
+  return expandSitemapLocs(await fetchXml(`${origin}${path}`), async (childUrl) => {
+    if (new URL(childUrl).origin !== origin) {
+      throw new Error(`sitemap index 子片异源，拒绝跟随：${childUrl}（期望 ${origin}）`)
+    }
+    return fetchXml(childUrl)
+  })
 }
 
 const rawUrls = (await Promise.all(SITEMAPS.map(fetchLocs))).flat()

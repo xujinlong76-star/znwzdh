@@ -121,7 +121,7 @@ it("插件 tab 为互斥视图（2026-11-21 移除 forceMount）", () => {
 
   it("重试时客户端重取四组（与服务端同口径）", () => {
     for (const sort of ["trending", "popular", "rating", "new"]) {
-      expect(src).toContain(`fetchPlugins({ sort: '${sort}', limit: 5 }`);
+      expect(src).toContain(`fetchMarketplaceCards({ sort: '${sort}', limit: 5 }`);
     }
   });
 });
@@ -131,7 +131,7 @@ describe("P2-10：trending 指标口径（marketplace-rankings）", () => {
     const src = overlaySource("src/lib/plugins/marketplace-rankings.ts");
     expect(src).toContain("'trending' | 'popular' | 'rating' | 'fresh'");
     for (const key of ["trending", "popular", "rating", "fresh"]) {
-      expect(src).toContain(`${key}: HubPluginItem[]`);
+      expect(src).toContain(`${key}: MarketplaceCard[]`);
     }
   });
 

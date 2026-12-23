@@ -24,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LIB = join(REPO_ROOT, "scripts/lib/ci-defused.mjs");
 const CI_WORKFLOW_LIB = join(REPO_ROOT, "scripts/lib/ci-workflow.mjs");
+const CI_DEFUSED_TRACE_LIB = join(REPO_ROOT, "scripts/lib/ci-defused-trace.mjs");
 const CLI = join(REPO_ROOT, "scripts/ci-defused-gates.mjs");
 const REAL_CI = join(REPO_ROOT, ".github/workflows/ci.yml");
 
@@ -85,7 +86,9 @@ function reporterStepBlock(block: string, job: string): string {
 
 /**
  * 把 lib 源码原样复制进临时目录、打一个补丁再 import 回来——用来证明「每条判据都在
- * 真正起作用」。同目录再拷一份 ci-workflow.mjs，因为被测 lib 用相对路径 import 它。
+ * 真正起作用」。同目录再拷 ci-workflow.mjs 与 ci-defused-trace.mjs，因为被测 lib
+ * 用相对路径 import 它俩（漏拷 trace 时 17 条变异用例全以 Cannot find module 红，
+ * 不是判据失效——2026-12-23 #1323 实测）。
  */
 async function importPatchedLib(needle: string, replacement: string, tag: string) {
   const source = readFileSync(LIB, "utf8");
@@ -93,6 +96,7 @@ async function importPatchedLib(needle: string, replacement: string, tag: string
   const folder = join(dir, `lib-${tag}`);
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "ci-workflow.mjs"), readFileSync(CI_WORKFLOW_LIB, "utf8"), "utf8");
+  writeFileSync(join(folder, "ci-defused-trace.mjs"), readFileSync(CI_DEFUSED_TRACE_LIB, "utf8"), "utf8");
   const path = join(folder, "ci-defused.mjs");
   writeFileSync(path, source.replace(needle, replacement), "utf8");
   return (await import(pathToFileURL(path).href)) as typeof lib;

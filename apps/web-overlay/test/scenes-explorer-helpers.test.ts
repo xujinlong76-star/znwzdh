@@ -142,3 +142,16 @@ describe("/scenes 索引空态/降级态枢纽出口（SEO 内链守卫）", () 
     for (const h of hubs) expect(block).toContain(h);
   });
 });
+
+describe("收藏页取消收藏即时收起（visible 依赖守卫）", () => {
+  // 2026-12-23 每小时维护：visible useMemo 依赖漏 favoriteIds，
+  // 「我的收藏」里取消收藏后计数归零、收藏 Tab 消失，但卡片仍挂在
+  // 列表里不收起；跨标签页 storage 同步同理。依赖补齐防回归。
+  it("visible useMemo 依赖包含 favoriteIds", () => {
+    const src = readFileSync(
+      new URL("../src/components/scenes/scenes-explorer.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(src).toContain("[queryMatched, group, sort, favoriteIds]");
+  });
+});

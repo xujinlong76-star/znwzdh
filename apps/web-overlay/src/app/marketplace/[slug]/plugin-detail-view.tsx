@@ -11,7 +11,6 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
 import { Footer } from '@/components/footer'
 import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'

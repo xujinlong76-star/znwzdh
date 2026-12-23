@@ -653,8 +653,8 @@ export function SiteCardBody({
             <div
               className={cn(
                 // 与标准卡图标盒同族（P0-5）：圆角 10、muted/40 底；常规档接密度变量，大卡档保留 52px
-                'flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border/50 bg-muted/40 p-1.5 shadow-2xs',
-                isLarge ? 'h-13 w-13' : 'h-[var(--density-icon-size,2.5rem)] w-[var(--density-icon-size,2.5rem)]',
+                'flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-border/50 bg-muted/40 p-1 shadow-2xs',
+                isLarge ? 'h-13 w-13' : 'h-[var(--density-icon-size,2.75rem)] w-[var(--density-icon-size,2.75rem)]',
               )}
             >
               <SiteFavicon

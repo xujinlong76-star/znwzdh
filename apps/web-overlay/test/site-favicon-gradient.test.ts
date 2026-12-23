@@ -89,3 +89,26 @@ describe('faviconDisplayTitle / monogram：title 误传 URL 不再出「H」占�
     expect(faviconDisplayTitle('', 'https://klingai.com/')).toBe('klingai')
   })
 })
+
+describe('SiteFavicon 高清与尺寸回退', () => {
+  it('图标容器不再固定 24px 属性，低清本地图标会尝试代理回源', () => {
+    const src = readFileSync(
+      fileURLToPath(new URL('../src/components/site-favicon.tsx', import.meta.url)),
+      'utf8',
+    )
+    expect(src).toContain('width={64}')
+    expect(src).toContain('height={64}')
+    expect(src).toContain("effectiveIcon.startsWith('/brand-icons/')")
+    expect(src).toContain('naturalWidth < 64')
+    expect(src).toContain('setQualityFallback')
+  })
+
+  it('密度档位提高默认和紧凑图标可见尺寸', () => {
+    const css = readFileSync(
+      fileURLToPath(new URL('../src/styles/globals.css', import.meta.url)),
+      'utf8',
+    )
+    expect(css).toContain('--density-icon-size: 2.75rem')
+    expect(css).toContain('--density-icon-size: 2.25rem')
+  })
+})

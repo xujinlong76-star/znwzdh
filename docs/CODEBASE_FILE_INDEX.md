@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-23T04:26:43.892Z（--check 比对时忽略本行）
+> 生成时间：2026-12-23T04:31:50.948Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -21,7 +21,7 @@
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
-| `docs` | 551 | 543 | 7 |
+| `docs` | 558 | 550 | 7 |
 | `e2e` | 71 | 62 | 9 |
 | `extension` | 10 | 10 | 0 |
 | `packages/ai` | 54 | 54 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 270 | 270 | 0 |
 | `scripts` | 413 | 413 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12510** | **5842** | **6667** |
+| **合计** | **12517** | **5849** | **6667** |
 
 ## `根级文件`
 
@@ -4460,7 +4460,7 @@
 | `docs/design/mobile-touch-interaction-spec-2026-12-02.md` | 66 |
 | `docs/design/quick-news-column-visual-spec-2026-12-04.md` | 104 |
 | `docs/design/w205-visual-review-2026-12-01.md` | 62 |
-| `docs/docs-index.json` | 3536 |
+| `docs/docs-index.json` | 3578 |
 | `docs/evolution-round-2026-11-20-1722-w7-u290.md` | 14 |
 | `docs/global-rd/chain-ai-search-mcp.md` | 105 |
 | `docs/global-rd/chain-api-db.md` | 863 |
@@ -4697,6 +4697,7 @@
 | `docs/strategy/maintenance-20261222-2128.md` | 56 |
 | `docs/strategy/maintenance-20261222-2228.md` | 44 |
 | `docs/strategy/maintenance-20261223-0028.md` | 61 |
+| `docs/strategy/maintenance-20261223-0328.md` | 93 |
 | `docs/strategy/maintenance-20261223-0428.md` | 72 |
 | `docs/strategy/maintenance-20261223-0528.md` | 69 |
 | `docs/strategy/maintenance-20261223-0928.md` | 64 |
@@ -4846,6 +4847,12 @@
 | `docs/strategy/strategy-round158-20261223-0028.md` | 38 |
 | `docs/strategy/strategy-round159-20261223-0128.md` | 35 |
 | `docs/strategy/strategy-round160-20261223-0228.md` | 53 |
+| `docs/strategy/strategy-round161-20261223-0328.md` | 48 |
+| `docs/strategy/strategy-round162-20261223-0428.md` | 23 |
+| `docs/strategy/strategy-round163-20261223-0528.md` | 61 |
+| `docs/strategy/strategy-round164-20261223-0628.md` | 53 |
+| `docs/strategy/strategy-round165-20261223-0728.md` | 53 |
+| `docs/strategy/strategy-round166-20261223-0828.md` | 51 |
 | `docs/strategy/strategy-round168-20261223-1028.md` | 27 |
 | `docs/strategy/strategy-round96-20261220-0928.md` | 26 |
 | `docs/strategy/strategy-round97-20261220-1028.md` | 31 |

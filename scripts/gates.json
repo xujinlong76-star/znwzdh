@@ -19,7 +19,7 @@
    "args": "--staged",
    "blocks": true,
    "test": [
-    "apps/web/test/overlay-drift-gate.test.ts",
+    "apps/web-overlay/test/overlay-drift-gate.test.ts",
     "scripts/lib/overlay-drift.test.ts"
    ],
    "why": "本次提交涉及的 overlay 文件必须与 apps/web 镜像对齐；全仓库判定交给 CI（别人的半成品不该挡住我的提交）"
@@ -85,7 +85,7 @@
     "scripts/check-ci-gate.test.ts",
     "scripts/lib/ci-workflow.test.ts",
     "scripts/ci-defused.test.ts",
-    "apps/web/test/ci-gate.test.ts"
+    "apps/web-overlay/test/ci-gate.test.ts"
    ],
    "why": "ci-passed 的聚合关系被改坏时，只有 CI 会红——而 CI 自己正是被改的那一方；读上游产物的收尾步骤还兼管级联红（一次根因只留一处红，2026-10-29 run40835496871；判据不限于 junit，test-web 的预算账同受管）。2026-10-30 起还核对登记表覆盖面：带 if-no-files-found: error 上传的阻塞作业没登记就直接红，不再等事故发现。第 7 项钉「撤防账」的接线：默认条件是「上一步红 ⇒ 后面每步 skipped」而 skipped 不判红，所以每个接入作业必须有 if: always() 的读数步骤、门禁形状的步骤必须有 id 并登进 scripts/lib/ci-defused.mjs（现状 10 作业 / 41 道门禁，2026-12-07 复核；2026-11-01 后端 lint 硬化后本仓合并门禁已无软门禁，登记表与 YAML 的 soft 标记由该判据双向核对；只拦接线，运行结果全绿也会留一条 ::notice + Step Summary 痕迹，否则「没接线」与「跑过且全绿」同形）"
   },
@@ -289,7 +289,7 @@
    "job": "test-sqlite",
    "blocks": true,
    "test": [
-    "apps/web/test/ci-gate.test.ts",
+    "apps/web-overlay/test/ci-gate.test.ts",
     "scripts/ci-red-ledger.test.ts"
    ],
    "why": "SQLite 全量测试（分片）；红灯台账在这里做跨轮对比"
@@ -334,7 +334,7 @@
    "when": "ci",
    "job": "test-web",
    "blocks": true,
-   "test": "apps/web/test/ci-gate.test.ts",
+   "test": "apps/web-overlay/test/ci-gate.test.ts",
    "why": "前端测试、lint、类型与构建口径的阻塞作业"
   },
   {
@@ -343,8 +343,8 @@
    "job": "check-web-overlay",
    "blocks": true,
    "test": [
-    "apps/web/test/ci-gate.test.ts",
-    "apps/web/test/overlay-drift-gate.test.ts"
+    "apps/web-overlay/test/ci-gate.test.ts",
+    "apps/web-overlay/test/overlay-drift-gate.test.ts"
    ],
    "why": "全仓库镜像对齐（本地只查暂存集）"
   },
@@ -353,7 +353,7 @@
    "when": "ci",
    "job": "check-isr-live",
    "blocks": true,
-   "test": "apps/web/test/ci-gate.test.ts",
+   "test": "apps/web-overlay/test/ci-gate.test.ts",
    "why": "ISR 降级壳与收录面实测，只有真起服务才能判定"
   },
   {
@@ -361,7 +361,7 @@
    "when": "ci",
    "job": "test-e2e",
    "blocks": true,
-   "test": "apps/web/test/ci-gate.test.ts",
+   "test": "apps/web-overlay/test/ci-gate.test.ts",
    "why": "Playwright 端到端；本地默认不跑（NAVHUB_PRECOMMIT_E2E=1 才跑暂存 spec）"
   },
   {
@@ -377,7 +377,7 @@
    "when": "ci",
    "job": "docker-smoke",
    "blocks": true,
-   "test": "apps/web/test/ci-gate.test.ts",
+   "test": "apps/web-overlay/test/ci-gate.test.ts",
    "why": "容器构建与启动冒烟"
   },
   {
@@ -385,7 +385,7 @@
    "when": "ci",
    "job": "audit",
    "blocks": true,
-   "test": "apps/web/test/ci-gate.test.ts",
+   "test": "apps/web-overlay/test/ci-gate.test.ts",
    "why": "依赖与安全审计"
   },
   {
@@ -401,7 +401,7 @@
    "when": "ci",
    "job": "coverage",
    "blocks": true,
-   "test": "apps/web/test/ci-gate.test.ts",
+   "test": "apps/web-overlay/test/ci-gate.test.ts",
    "why": "覆盖率门禁（2026-11-06 接线）：阈值 lines≥83.68% / functions≥84.35%（2026-11-06 全量实测 85.68/86.35 减 2pp 容差）；低于即红，收紧时只改 coverage-thresholds.json（独立 PR），ci.yml 里没有阈值参数"
   },
   {
@@ -430,7 +430,9 @@
   },
   {
    "name": "warm-pnpm-store",
+   "when": "ci",
    "job": "warm-pnpm-store",
+   "blocks": true,
    "test": "scripts/ci-pnpm-cache.test.ts",
    "why": "统一 CI 依赖缓存预热：hosted 官方源先取得锁定包，单写者发布 store；非 docs-only 任务红或跳过必须由 ci-passed 阻断，所有安装作业依然执行完整 frozen install"
   },
@@ -439,7 +441,7 @@
    "when": "ci",
    "job": "changes",
    "blocks": true,
-   "test": "apps/web/test/ci-gate.test.ts",
+   "test": "apps/web-overlay/test/ci-gate.test.ts",
    "why": "docs-only 路径过滤判定作业（#710）：重作业以 if 跳过纯文档 PR，ci-passed 聚合它且只在 docs_only 时接受 skipped；判定错了会让非文档 PR 跳过全套门禁，故必须登记为阻塞作业"
   }
  ]

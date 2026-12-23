@@ -8,6 +8,7 @@ import {
   overlapRatio,
   shouldMergeInstallRanks,
 } from '../src/lib/plugins/rank-eligibility'
+import type { MarketplaceCard } from '../src/lib/plugins/marketplace-card'
 
 /**
  * 插件四榜入榜资格回归（2026-11-21）。
@@ -19,13 +20,26 @@ import {
  * 这些不是文案问题，是**入榜资格**问题：0 安装的插件就不该出现在安装榜里。
  */
 
-const p = (over: Partial<{ id: string; installCount: number; reviewCount: number; publishedAt: string }> = {}) => ({
+// fixture 用真实 MarketplaceCard 结构（filterRankEligible 泛型化后 `as never`
+// 会使 T 推断为 never、返回 never[]，id/installCount 访问报 TS2339）。
+const p = (
+  over: Partial<{ id: string; installCount: number; reviewCount: number; publishedAt: number }> = {},
+): MarketplaceCard => ({
   id: over.id ?? 'p1',
+  slug: over.id ?? 'p1',
+  kind: 'site-pack',
   name: 'P',
+  description: '',
+  version: '1.0.0',
+  source: 'test',
+  status: 'published',
   installCount: over.installCount ?? 0,
+  starCount: 0,
+  reportCount: 0,
   reviewCount: over.reviewCount,
   publishedAt: over.publishedAt,
-} as never)
+  updatedAt: 0,
+})
 
 describe('filterRankEligible', () => {
   it('门槛常量', () => {

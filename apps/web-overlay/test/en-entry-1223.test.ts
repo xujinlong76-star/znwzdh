@@ -33,6 +33,23 @@ describe('/en 英文入口', () => {
     expect(home).toContain("en: '/en'")
   })
 
+  it('og:locale 英文口径 + /en JSON-LD inLanguage=en', () => {
+    const en = read('en/page.tsx')
+    expect(en).toContain("locale: 'en_US'")
+    expect(en).toContain('webPageLd')
+    expect(en).toContain("inLanguage: 'en'")
+    const meta = fs.readFileSync(
+      path.resolve(HERE, '..', 'src', 'lib', 'seo', 'metadata.ts'),
+      'utf8',
+    )
+    expect(meta).toContain('input.locale')
+  })
+
+  it('首页 canonical 绝对地址带尾斜杠（与 sitemap 口径一致）', () => {
+    const home = read('page.tsx')
+    expect(home).toContain('configuredSiteOrigin()}/`')
+  })
+
   it('只链真实分区，不链不存在的英文详情', () => {
     const src = read('en/page.tsx')
     const hrefs = [

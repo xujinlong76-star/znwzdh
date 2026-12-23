@@ -69,6 +69,7 @@ interface PageShareMetadata {
     type: 'website'
     siteName: string
     locale: string
+    alternateLocale?: string[]
     url: string
     title?: string
     description?: string
@@ -96,6 +97,9 @@ export async function pageShareMetadata(input: {
   description?: string
   imageUrl?: string | null
   imageAlt?: string | null
+  /** OG locale（下划线口径，如 en_US）；缺省 zh_CN。非中文页必须显式传，
+   * 否则 og:locale 与页面语言矛盾（/en 曾实测 zh_CN）。 */
+  locale?: string
 }): Promise<PageShareMetadata> {
   // 品牌名与站点设置互不依赖，并行取（冷缓存时少一跳串行等待）
   const [siteName, settings] = await Promise.all([loadBrandName(), readSiteSettings()])
@@ -129,7 +133,11 @@ export async function pageShareMetadata(input: {
     openGraph: {
       type: 'website',
       siteName,
-      locale: 'zh_CN',
+      locale: input.locale ?? 'zh_CN',
+      // 非默认语言页声明中文版为 alternateLocale，与 hreflang 双向互指同口径
+      ...(input.locale && input.locale !== 'zh_CN'
+        ? { alternateLocale: ['zh_CN'] }
+        : {}),
       url: input.url,
       ...(input.title ? { title: input.title } : {}),
       ...(input.description ? { description: input.description } : {}),

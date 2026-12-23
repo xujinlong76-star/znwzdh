@@ -437,7 +437,11 @@ export async function generateMetadata(): Promise<Metadata> {
     // 根布局重复输出两条 alternate。languages 与 /en 英文入口双向 hreflang
     // （INT 波次 2026-12-23），x-default 指中文首页。
     alternates: {
-      canonical: '/',
+      // 首页 canonical 写绝对地址带尾斜杠，与 sitemap 的 https://www.58q8.com/
+      // 及 hreflang zh-CN 目标逐字一致；相对 '/' 经 metadataBase 解析后
+      // 实测输出无斜杠（2026-12-24 线上），与 sitemap 口径分裂。
+      // 缺 origin 配置时退回相对 '/'（metadataBase 缺席的既有降级）。
+      canonical: configuredSiteOrigin() ? `${configuredSiteOrigin()}/` : '/',
       languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
     },
     // 页面级 share 元信息必须整体走 helper：裸写 openGraph 会把根布局的

@@ -126,6 +126,29 @@ export function organizationLd(
 }
 
 /**
+ * WebPage schema（单页，如英文入口 /en）。
+ * inLanguage 必须与页面实际语言一致；isPartOf 指回 WebSite 实体，
+ * 不新造 Organization，避免与首页实体分裂。
+ */
+export function webPageLd(
+  origin: string,
+  input: { path: string; name: string; description?: string | null; inLanguage: string },
+): Record<string, unknown> {
+  const url = absUrl(origin, input.path)
+  const cleanDesc = typeof input.description === 'string' ? input.description.trim() : ''
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    '@id': `${url}#webpage`,
+    url,
+    name: input.name.trim(),
+    inLanguage: input.inLanguage,
+    isPartOf: { '@id': `${absUrl(origin, '/')}#website` },
+    ...(cleanDesc ? { description: cleanDesc.slice(0, 300) } : {}),
+  }
+}
+
+/**
  * BreadcrumbList schema。
  * 过滤空 label / 空 path，position 重新连续编号——
  * Google 要求 position 从 1 开始连续递增，中间断档会被整条丢弃。

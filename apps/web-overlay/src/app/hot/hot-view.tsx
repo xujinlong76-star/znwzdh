@@ -317,6 +317,13 @@ export default function HotView({
     window.history.replaceState(window.history.state, '', target)
   }
 
+  // 空态清空按钮须同时清筛选词与领域：领域致空、无筛选词时
+  // 只清筛选词点击无反应（死按钮）；清领域同步删 ?domain= 参数。
+  const clearFilters = () => {
+    setFilterQuery('')
+    changeDomain('all')
+  }
+
   // 触发客户端重取榜单：递增 reloadToken。
   const reload = () => setReloadToken((n) => n + 1)
 
@@ -839,7 +846,7 @@ export default function HotView({
                       size="sm"
                       variant="outline"
                       className="text-xs min-h-11"
-                      onClick={() => setFilterQuery('')}
+                      onClick={clearFilters}
                     >
                       清空筛选条件
                     </Button>
@@ -877,7 +884,7 @@ export default function HotView({
                       size="sm"
                       variant="outline"
                       className="text-xs min-h-11"
-                      onClick={() => setFilterQuery('')}
+                      onClick={clearFilters}
                     >
                       清空筛选条件
                     </Button>
@@ -925,7 +932,7 @@ export default function HotView({
                       size="sm"
                       variant="outline"
                       className="text-xs min-h-11"
-                      onClick={() => setFilterQuery('')}
+                      onClick={clearFilters}
                     >
                       清空筛选条件
                     </Button>

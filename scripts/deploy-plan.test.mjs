@@ -103,6 +103,11 @@ describe("parseNameStatus + buildManifest", () => {
     }
   });
 
+  it("migration-source-manifest 哈希同步不误报 migration（#1397 真实误报）", () => {
+    const m = buildManifest({ base: "a", head: "b", entries: [{ status: "M", path: "packages/store/migration-source-manifest.json" }] });
+    expect(m.requires.migration).toBe(false);
+  });
+
   it("manifest 内出现穿越路径直接抛错，不产出计划", () => {
     expect(() =>
       buildManifest({

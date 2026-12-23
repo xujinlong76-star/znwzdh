@@ -146,7 +146,7 @@ export function parseNameStatusZ(text) {
   return entries;
 }
 
-const MIGRATION_RE = /(drizzle|migrations?|schema)/i;
+const MIGRATION_RE = /(^|\/)(drizzle|migrations?)\/|(^|\/)schema[^/]*\.(ts|sql)$/i;
 
 /** 由变更条目组装 manifest（纯函数，不读 git、不写文件）。 */
 export function buildManifest({ base, head, entries }) {

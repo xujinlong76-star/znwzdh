@@ -338,13 +338,15 @@ jobs:
           set -euo pipefail
           sleep 4
           ok=0
-          for i in $(seq 1 10); do
-            health=$(curl -fsS --max-time 60 "https://www.58q8.com/api/health" || true)
+          # readiness 窗口 180s：2核/1.75G 冷启动串行初始化可超60s，短curl轮询防误杀回滚
+          deadline=$((SECONDS + 180))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            health=$(curl -fsS --max-time 10 "https://www.58q8.com/api/health" || true)
             live_sha=$(printf '%s' "$health" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);console.log(j.build?.sha||j.buildSha||j.sha||'')}catch{console.log('')}});")
             if echo "$health" | grep -q "\"version\":\"${APP_VERSION}\"" && [ "$live_sha" = "$BUILD_SHA" ]; then
               echo "✅ /api/health verified: $health"; ok=1; break
             fi
-            sleep 3
+            sleep 5
           done
           if [ "$ok" != "1" ]; then
             echo "❌ /api/health check failed (expected version $APP_VERSION sha $BUILD_SHA): $health"; exit 1
@@ -419,6 +421,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f ~/.ssh/deploy_key ] && [ -n "$DEPLOY_HOST" ]; then
+            ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              "${DEPLOY_USER}@${DEPLOY_HOST}" "logs" || true
             ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile=~/.ssh/known_hosts \
               "${DEPLOY_USER}@${DEPLOY_HOST}" "rollback" || true

@@ -185,7 +185,9 @@ const DIRECTORY_CATEGORY_LINKS = 50;
  *
  * `NAVHUB_HOME_CARDS_PER_GROUP` 可覆盖；传 0 即恢复全量 SSR 的旧行为。
  */
-const HOME_CARDS_PER_GROUP_DEFAULT = 6;
+// 2026-12-23 线①瘦身：默认 6→4（2 核/1.75G、nonce 档每请求重渲染，
+// SSR 卡上限随分类 3→2 合计 198→100；env 设 6 可回滚、0=全量）。
+const HOME_CARDS_PER_GROUP_DEFAULT = 4;
 
 // 读环境变量定首页每组展示卡片数，非法值回默认。
 function homeCardsPerGroup(): number {
@@ -197,7 +199,7 @@ function homeCardsPerGroup(): number {
 }
 
 /**
- * 首页首屏服务端渲染的分类数上限（默认 3 个主分类，其余滚动按需取数/水合后呈现）。
+ * 首页首屏服务端渲染的分类数上限（默认 2 个主分类，其余滚动按需取数/水合后呈现）。
  * A-12（2026-12-11 量测）：6,603 站种子库下 flight 978KB 占 HTML 75%，
  * 首屏实际只露出 3 组卡片（2026-11-21 露出量测），第 4 组在折叠线以下，
  * 其全量记录进 flight 纯属预载——改走与第 5 组相同的 LazyMount 按需取数，
@@ -205,7 +207,9 @@ function homeCardsPerGroup(): number {
  * 4→3 瘦身亦为把完整响应压回截断点之下留余量（守卫 test/resume-shell-guard）。
  * 环境变量 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 可调；传 0 即全量 SSR。
  */
-const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 3;
+// 2026-12-23 线①瘦身：默认 3→2（第 3 类改滚动按需取数，与第 4 类同路；
+// 目录带内链与类目索引桩不变；env 设 3 可回滚、0=全量）。
+const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 2;
 
 // 读环境变量定首页首屏 SSR 分类数，非法值回默认。
 function homeInitialSsrCategories(): number {
@@ -321,9 +325,10 @@ const getHomeSeo = cache(async () => {
 
 async function loadHomeSeo() {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  const { siteData, navigationData } = await getData();
+  const { siteData, navigationData, degraded } = await getData();
+  // #880 形态补齐：降级时 SEO 兜底文案短命，不长缓存 600s。
+  cacheLife(homeCacheLife(degraded))
   const rawTitle = (siteData.basic.title ?? "").trim();
   const brand = normalizeBrandName(rawTitle || siteData.basic.title);
   const titleLooksComplete =

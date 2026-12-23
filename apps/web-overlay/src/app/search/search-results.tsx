@@ -1155,7 +1155,7 @@ export function SearchResults({
 
               {failed ? <FailedNotice q={q} page={page} tag={tag} category={category} facets={facets} /> : null}
               {failed && q ? <EngineLinks q={q} heading={`检索服务没响应，也可以直接去外部引擎查找 “${q}”（按任务意图排序）`} /> : null}
-              {!failed && semanticOnly && q ? <EngineLinks q={q} heading={`站内无关键词命中（上方为语义近似），也可以直接去外部引擎查找 “${q}”（按任务意图排序）`} /> : null}
+              {!failed && semanticOnly && q ? <EngineLinks q={q} heading={`站内无关键词命中（下方为语义近似），也可以直接去外部引擎查找 “${q}”（按任务意图排序）`} /> : null}
 
               {!failed && !filterRelaxed && inferred.length > 0 ? (
                 <p className="text-[11px] text-muted-foreground">

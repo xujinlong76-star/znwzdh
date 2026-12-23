@@ -22,6 +22,11 @@ describe('/search 多引擎出口三态', () => {
     expect(src).toMatch(/semanticOnly && q \? <EngineLinks/)
   })
 
+  it('语义态文案方向与版面一致：EngineLinks 在结果列表上方，近似结果在下方', () => {
+    expect(src).toContain('下方为语义近似')
+    expect(src).not.toContain('上方为语义近似')
+  })
+
   it('检索失败态给多引擎出口', () => {
     expect(src).toMatch(/failed && q \? <EngineLinks/)
   })

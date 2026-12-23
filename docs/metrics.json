@@ -1,14 +1,14 @@
 {
   "_note": "由 scripts/gen-docs-metrics.mjs 生成；--check 进 verify/CI 防漂移。文档引用数字请指向本文件，不要再手写。",
-  "generatedAt": "2026-12-23T07:08:28.329Z",
+  "generatedAt": "2026-12-23T07:18:05.180Z",
   "source": {
     "apps/api/src": {
       "files": 235,
       "lines": 70306
     },
     "apps/web-overlay/src": {
-      "files": 1304,
-      "lines": 321685
+      "files": 1306,
+      "lines": 321821
     },
     "packages/core/src": {
       "files": 124,
@@ -38,7 +38,7 @@
   },
   "restRoutes": 429,
   "bffRoutes": 68,
-  "pages": 110,
+  "pages": 111,
   "testFiles": 1819,
   "mcpTools": {
     "total": 42,

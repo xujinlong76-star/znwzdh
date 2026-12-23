@@ -278,11 +278,13 @@ export function getEnhancedSiteData(url: string, title?: string): EnhancedSiteDa
   if (lowerTitle.includes("代码") || lowerTitle.includes("开发") || lowerTitle.includes("api") || lowerTitle.includes("github") || lowerTitle.includes("git")) {
     guessedWorkspaces.push("dev");
   }
-  if (lowerTitle.includes("设计") || lowerTitle.includes("图") || lowerTitle.includes("icon") || lowerTitle.includes("ui") || lowerTitle.includes("颜色")) {
+  // 弱信号（图/icon/ui）不猜：地图、图库、图标站会被错标设计创意。
+  if (lowerTitle.includes("设计") || lowerTitle.includes("配色")) {
     guessedWorkspaces.push("design");
   }
 
-  return {
-    workspaces: guessedWorkspaces.length > 0 ? guessedWorkspaces : ["dev", "efficiency"],
-  };
+  // 无强信号不兜底：旧实现兜底 ["dev","efficiency"] 致一切未知站详情
+  // 「应用场景」全标开发编程（2026-12-23 深扫 s2）。场景留空走未标注，
+  // 由类目映射回填（deriveSceneFacet）或人工标注补齐，绝不猜。
+  return guessedWorkspaces.length > 0 ? { workspaces: guessedWorkspaces } : {};
 }

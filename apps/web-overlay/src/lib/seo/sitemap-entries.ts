@@ -82,6 +82,7 @@ export const STATIC_PATHS = [
   '/videos',
   '/scenes',
   '/about',
+  '/changelog',
   '/privacy',
   '/terms',
 ] as const

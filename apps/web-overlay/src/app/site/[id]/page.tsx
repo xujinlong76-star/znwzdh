@@ -91,14 +91,16 @@ const RELATED_LIMIT = 6
  */
 async function loadSite(id: string) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
   const safeId = safeDecodeParam(id)
   if (!safeId) return { safeId, probe: { status: 'failed' as const } }
   // revalidate 必须 >0：与 loadPluginDetailCached 同款——'use cache' 内探针 fetch
   // 不进 Data Cache 会被 Cache Components 判为运行时数据，整页永不进 ISR 缓存
-  // （线上抽查 no-store）。60s 与外层 cacheLife 一致。
-  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 60)
+  // （线上抽查 no-store）。300s 与外层 cacheLife 及元数据读同档：同一 URL
+  // 同一窗口只占一份 Data Cache 条目，冷生成不再为同一站点打两遍中枢
+  // （2026-12-24 TTFB 治理；写侧 revalidateTag 仍即时失效）。
+  const probe = await hubGetProbe<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300)
   // 这里**不要**试图用 `connection()` 把降级渲染标成不可缓存。
   // 实测（2026-10-23，无 origin 产物 + 中枢不可达）：本路由按需生成时
   // `await connection()` 直接抛 DYNAMIC_SERVER_USAGE → HTTP 500，
@@ -129,7 +131,8 @@ export type RelatedScope = 'similar' | 'category' | 'parent' | 'more'
  * 基于共享标签发现相似站点（优选相关性最高的站点推荐）。
  */
 async function loadSimilarSitesByTags(siteId: string): Promise<HubSite[]> {
-  const sites = await hubGet<HubSite[]>(`/api/sites/${encodeURIComponent(siteId)}/similar?limit=${RELATED_LIMIT}`, 300)
+  // 超时封顶 3s：相似推荐是次要区块，冷生成不按默认 10s 拖首字节
+  const sites = await hubGet<HubSite[]>(`/api/sites/${encodeURIComponent(siteId)}/similar?limit=${RELATED_LIMIT}`, 300, 3000)
   if (!Array.isArray(sites)) return []
   return sites.filter((s): s is HubSite => s !== null && s.id !== siteId && s.status === 'active')
 }
@@ -164,7 +167,7 @@ async function loadFallbackSites(excludeId: string): Promise<HubSite[]> {
  */
 async function loadSiteContext(site: HubSite) {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
   const categoryId = (site.categoryId ?? '').trim()
   const empty = {

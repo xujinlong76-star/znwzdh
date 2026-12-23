@@ -13,9 +13,13 @@ import type { HubSiteRelation, HubSiteRelationsPayload } from '@/lib/navhub-api/
  * 返回 [] = 确认无关系，不再重复请求。两者不可混同。
  */
 export async function loadSiteRelations(id: string): Promise<HubSiteRelation[] | null> {
+  // 超时封顶 3s（2026-12-24 TTFB 治理）：关系区是次要区块，
+  // 冷生成时不许按默认 10s 有界等待拖住首字节；超时回 null 走
+  // 既有客户端 useEffect 回退，中枢正常往返约 1s 不受影响。
   const body = await hubGet<HubSiteRelationsPayload>(
     `/api/sites/${encodeURIComponent(id)}/relations`,
-    60,
+    300,
+    3000,
   )
   if (!body || typeof body !== 'object' || !Array.isArray(body.all)) return null
   return body.all

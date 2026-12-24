@@ -19,8 +19,6 @@ import { removeFacetValue } from '@/lib/facet-editing'
 import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins';
 import type { HubSearchHit, HubSearchResult, HubSite } from '@/lib/navhub-api/types';
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
-import { Fragment } from 'react'
-import { highlightParts } from '@/lib/highlight'
 import { SearchFacetBar, type FacetGroup } from '@/components/search-facet-bar'
 import { SearchEngineSwitch } from '@/components/search/search-engine-switch'
 import { RecentSearchChips } from '@/components/search/recent-search-chips'

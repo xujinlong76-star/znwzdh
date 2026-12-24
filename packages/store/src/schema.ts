@@ -48,6 +48,8 @@ export const sites = sqliteTable("sites", {
   titleEn: text("title_en"),
   description: text("description"),
   descriptionEn: text("description_en"),
+  hoverDescription: text("hover_description"),
+  seoDescription: text("seo_description"),
   iconKey: text("icon_key"),
   screenshotKey: text("screenshot_key"),
   categoryId: text("category_id").notNull(),

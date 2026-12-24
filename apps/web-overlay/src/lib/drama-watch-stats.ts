@@ -5,10 +5,11 @@
  *   工具栏角标须立即反映；已完结的留着补看，不叫在追）。
  * - 本周看了 Y 集：本地进度日志里本周（周一 00:00 起）正向增量合计；
  *   日志只从本功能上线后才有数，上线前看过的不计入。
- * - 有新集 Z 部：服务端检查状态里最新集数大于“看到第几集”的在追剧数；
+ * - 记录超进度 Z 部：资料站记录的集数大于“看到第几集”的在追剧数
+ *   （资料站记录的是总集数、不是已播集数，不得断言已更新）；
  *   只在服务端确实有基线数据时才给数——没基线（匿名、或关注的剧都没
  *   有可查的检查）时返回 null，调用方整段不显示，不编 0。
- * “有新集”只数在追剧：已完结的剧最新集数再大也不是“新集”。
+ * “记录超进度”只数在追剧：已完结的剧记录集数再大也不贴角标。
  */
 import type { WatchEntry } from "./watchlist";
 import { dramaKeyFor, isReservedEntry } from "./watchlist";
@@ -17,7 +18,7 @@ import {
   type WatchProgressLogEntry,
 } from "./watch-progress-log";
 
-/** 一部剧的服务端新集检查状态（与 GET /api/me/drama-check-states 的 states[] 同形）。 */
+/** 一部剧的服务端集数检查状态（与 GET /api/me/drama-check-states 的 states[] 同形）。 */
 export interface DramaCheckState {
   dramaKey: string;
   latestEpisode: number | null;
@@ -30,12 +31,12 @@ export interface DramaWatchStats {
   tracking: number;
   /** 本周看了的集数（本地进度日志合计）。 */
   watchedThisWeek: number;
-  /** 有新集的部数；无服务端基线时为 null（不显示）。 */
+  /** 记录超进度的部数；无服务端基线时为 null（不显示）。 */
   hasNew: number | null;
 }
 
 /**
- * 计算追剧统计：在追部数（完结与预约态不算）、本周已看集数、有新集的在追部数（无检查数据时为 null）。
+ * 计算追剧统计：在追部数（完结与预约态不算）、本周已看集数、记录超进度的在追部数（无检查数据时为 null）。
  * @param entries 追剧条目
  * @param checkStates 各剧的最新检查状态
  * @param progressLog 观看进度日志
@@ -52,7 +53,7 @@ export function computeDramaWatchStats(
   // 工具栏角标要立即反映预约（2026-11-30 真机复核 ISSUE-1：预约后角标
   // 仍为 0 部，就是预约态被排除在 tracking 之外）。
   const trackingEntries = entries.filter((e) => e.cadence.kind !== "finished");
-  // 有新集只数有检查基线的在追剧：预约态不进新集检查、无基线，永不计入。
+  // 记录超进度只数有检查基线的在追剧：预约态不进集数检查、无基线，永不计入。
   const checkableEntries = trackingEntries.filter((e) => !isReservedEntry(e));
   const hasNew =
     checkStates.size === 0
@@ -73,7 +74,7 @@ export function computeDramaWatchStats(
 }
 
 /**
- * 取某条目的服务端新集检查状态：先按条目 key 查；P1-7 迁移后条目 key
+ * 取某条目的服务端集数检查状态：先按条目 key 查；P1-7 迁移后条目 key
  * 已是 dr_ id，而检查状态仍按旧平台键（platformSiteId::归一化剧名）
  * 索引——有平台时按平台 + 剧名回查旧键，查不到才返回 undefined。
  * 预约态（无平台）本来就没有检查基线，不回查。
@@ -88,18 +89,19 @@ export function dramaCheckStateFor(
   return checkStates.get(dramaKeyFor(entry.platformSiteId, entry.title));
 }
 
-/** 清单行“已更至第 X 集”文案：有基线才有数；无基线时调用方按 featured 检查决定是否写“未查到最新集数”。 */
+/** 清单行“资料站记录 X 集”文案：X 是资料站记录的总集数、不是已播集数；
+ * 有基线才有数，无基线时调用方按 featured 检查决定是否写“资料站未查到集数”。 */
 export function latestEpisodeText(
   state: DramaCheckState | undefined,
 ): string | null {
   if (state === undefined) return null;
-  if (state.latestEpisode === null) return "未查到最新集数";
-  return `已更至第 ${state.latestEpisode} 集`;
+  if (state.latestEpisode === null) return "资料站未查到集数";
+  return `资料站记录 ${state.latestEpisode} 集`;
 }
 
-/** 该行是否该贴“有新集”角标：只数在追剧（已完结不贴）。预约态永不贴：
- * 预约态不进新集检查、没有检查基线，latestEpisodeText(undefined) 本就是
- * null；这里再显式守一道，免得以后检查口径变化时把“未查到最新集数”
+/** 该行是否该贴“记录超进度”角标：只数在追剧（已完结不贴）。预约态永不贴：
+ * 预约态不进集数检查、没有检查基线，latestEpisodeText(undefined) 本就是
+ * null；这里再显式守一道，免得以后检查口径变化时把“资料站未查到集数”
  * 噪音带进预约行。 */
 export function hasNewEpisodes(
   entry: WatchEntry,

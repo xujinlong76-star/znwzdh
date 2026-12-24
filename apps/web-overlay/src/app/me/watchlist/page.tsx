@@ -10,10 +10,11 @@
  * 提醒的诚实边界：站内没有平台排播数据，节奏是用户自己标注的。待看区只说
  * 「按你标注的节奏，今天是更新日」；节奏未标注的剧只进「去看看」区，
  * 永远不写「已更新」。本期提醒只在站内（本页待看区），不做站外推送。
- * 例外（U-D3）：服务端每天为可查的剧查一次最新集数，有基线的行显示
- * 「已更至第 X 集」；X 大于“看到第几集”时贴「有新集」角标——这两个数
- * 都是服务端实查的，不是排播推断。无基线时只对 featured 里可查的剧写
- * 「未查到最新集数」，其余行不写。
+ * 例外（U-D3）：服务端每天为可查的剧查一次资料站记录的集数（总集数、
+ * 不是已播集数），有基线的行显示「资料站记录 X 集」；X 大于“看到第几集”
+ * 时贴「记录超进度」角标——只陈述记录与进度的大小，不冒充排播、
+ * 不断言已更新。无基线时只对 featured 里可查的剧写「资料站未查到集数」，
+ * 其余行不写。覆盖范围：精选连载剧自动查集，自己添加的剧不自动查。
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -216,7 +217,7 @@ function EntryRow({
   watchlist: ReturnType<typeof useWatchlist>
   /** 服务端新集检查状态（无基线为 undefined）。 */
   checkState: DramaCheckState | undefined
-  /** 该剧是否在 featured 里且可查（无基线时才写“未查到最新集数”）。 */
+  /** 该剧是否在 featured 里且可查（无基线时才写“资料站未查到集数”）。 */
   checkable: boolean
 }) {
   const latestText = latestEpisodeText(checkState)
@@ -233,7 +234,7 @@ function EntryRow({
           )}
           {hasNewEpisodes(entry, checkState) && (
             <span className="ml-2 rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-400">
-              有新集
+              记录超进度
             </span>
           )}
         </p>
@@ -241,7 +242,7 @@ function EntryRow({
           在{entry.platformTitle}看 · {cadenceLabel(entry.cadence)}
           {!entry.remind && ' · 提醒已关'}
           {latestText ? ` · ${latestText}` : ''}
-          {showUnknown ? ' · 未查到最新集数' : ''}
+          {showUnknown ? ' · 资料站未查到集数' : ''}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -367,7 +368,7 @@ export default function WatchlistPage() {
   const watchlist = useWatchlist()
   const identityReady = useIdentityReady()
   const checkStates = useDramaCheckStates()
-  // featured 里可查的剧（check.kind !== "none"）：无基线时才写“未查到最新集数”。
+  // featured 里可查的剧（check.kind !== "none"）：无基线时才写“资料站未查到集数”。
   const checkableFeaturedKeys = useMemo(
     () =>
       new Set(
@@ -506,6 +507,7 @@ export default function WatchlistPage() {
               记着你在追哪几部剧、看到第几集，按你标注的更新节奏到日子提醒你。
               和<Link href="/favorites" className="mx-1 underline underline-offset-2">收藏</Link>
               不一样：收藏是先存着，追剧是正在进行时。
+              精选连载剧会自动查资料站记录的集数；自己添加的剧按你标注的节奏提醒，不自动查集。
             </>
           }
           back={{ href: '/me', label: '返回用户中心' }}

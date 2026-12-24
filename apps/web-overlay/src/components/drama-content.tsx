@@ -56,7 +56,7 @@ import {
  * - 唯一数据源是 GET /api/drama/unified（构建时清洗产物，每日快照）；
  *   三路 live hooks（useDramaRankings / useDramaCalendar）保留作回退/调试，
  *   /drama 页不再使用；热门剧 featured.json 不再是剧目区来源（只留
- *   loadDramaFeatured 作“哪些剧有新集检查配置”的判定，统一 JSON 补齐
+ *   loadDramaFeatured 作“哪些剧有集数检查配置”的判定，统一 JSON 补齐
  *   检查信息后退役）。
  * - 平台区仍取导航站（站点收集结果由 page.tsx 传入）：
  *   平台入口不是三路 live 数据；统一 JSON 只给每平台补一个“快照中有 N 部剧”
@@ -72,10 +72,10 @@ import {
  *   reserved:: 键）按整标题匹配迁到 dr_ id，只换键、进度保留；新写入
  *   （榜单预约、热门剧追剧、日历预约）直接用 dr_ id 作键。
  * - 继续追（U-D8）：首页 selectContinueWatching 行原样搬过来 + 本地轻量
- *   统计（在追 X 部、本周看了 Y 集、有新集 Z 部）；未登录也一样算，不逼登录；
+ *   统计（在追 X 部、本周看了 Y 集、记录超进度 Z 部）；未登录也一样算，不逼登录；
  *   Z 只在服务端确实有检查基线时显示，匿名不编。
- * - 清单行“已更至第 X 集”（U-D3）：X 来自服务端检查基线；无基线时只对
- *   有检查配置的剧写“未查到最新集数”，其余行不写。
+ * - 清单行“资料站记录 X 集”（U-D3）：X 是资料站记录的总集数、不是已播
+ *   集数；无基线时只对有检查配置的剧写“资料站未查到集数”，其余行不写。
  */
 
 /** 导航文案里写了“需在……App 内观看”的平台，就是 App-only 平台。 */
@@ -295,7 +295,7 @@ export function DramaContent({
   const stats = showWatch
     ? computeDramaWatchStats(entries, checkStates.byKey, progressLog, now)
     : null;
-  // 有新集检查配置的剧（featured.json 的 check 配置，统一 JSON 补齐后退役）：
+  // 有集数检查配置的剧（featured.json 的 check 配置，统一 JSON 补齐后退役）：
   // 按 dr_ id 与归一化剧名双份记——已迁移的条目 key 是 dr_ id，未迁移的仍是旧键。
   const checkable = useMemo(() => {
     const ids = new Set<string>();
@@ -604,7 +604,7 @@ export function DramaContent({
           {stats && (
             <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
               在追 {stats.tracking} 部 · 本周看了 {stats.watchedThisWeek} 集
-              {stats.hasNew !== null ? ` · 有新集 ${stats.hasNew} 部` : ""}
+              {stats.hasNew !== null ? ` · 记录超进度 ${stats.hasNew} 部` : ""}
             </p>
           )}
           <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -633,7 +633,7 @@ export function DramaContent({
                     </a>
                     {hasNewEpisodes(entry, state) && (
                       <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-400">
-                        有新集
+                        记录超进度
                       </span>
                     )}
                   </p>
@@ -641,7 +641,7 @@ export function DramaContent({
                     {entry.platformTitle} ·{" "}
                     {entry.episode > 0 ? `看到第 ${entry.episode} 集` : "还没开始看"}
                     {latestText ? ` · ${latestText}` : ""}
-                    {showUnknown ? " · 未查到最新集数" : ""}
+                    {showUnknown ? " · 资料站未查到集数" : ""}
                     {progressMeta ? ` · ${progressMeta}` : ""}
                   </p>
                   <p className="mt-2">

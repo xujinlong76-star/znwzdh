@@ -136,6 +136,9 @@ export function WatchlistFields({
             ? '没关系：清单只帮你记着这部剧，想看时从清单一键过去看看有没有更新。'
             : '到更新日我们会在追剧清单里提醒你 —— 节奏是你标注的，平台临时改档时提醒可能不准。'}
         </p>
+        <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+          精选连载剧会自动查资料站集数；自己添加的剧只按你标注的节奏提醒。
+        </p>
       </fieldset>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-zinc-600 dark:text-zinc-300">
         <input

@@ -5,9 +5,13 @@
  * - 在追 X 部：节奏非“已完结”的条目数（含预约态；2026-11-30 真机复核
  *   ISSUE-1 改写：预约态此前不计入在追，工具栏角标预约后仍为 0 部）；
  * - 本周看了 Y 集：本地进度日志本周正向增量合计（周一 00:00 起）；
- * - 有新集 Z 部：服务端基线里最新集数大于“看到第几集”的在追剧数；
+ * - 记录超进度 Z 部：资料站记录的集数大于“看到第几集”的在追剧数
+ *   （资料站记录的是总集数、不是已播集数，文案不得断言已更新）；
  *   无基线时为 null（不显示），已完结的剧不计入。
  */
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   computeDramaWatchStats,
@@ -47,7 +51,7 @@ function state(dramaKey: string, latestEpisode: number | null): DramaCheckState 
 }
 
 describe("computeDramaWatchStats", () => {
-  it("在追只数非完结；有新集只数在追且基线大于已看集数", () => {
+  it("在追只数非完结；记录超进度只数在追且记录集数大于已看集数", () => {
     const entries = [
       entry({ title: "剧A", episode: 10, cadence: { kind: "daily" } }),
       entry({ title: "剧B", episode: 100, cadence: { kind: "daily" } }),
@@ -56,7 +60,7 @@ describe("computeDramaWatchStats", () => {
     const states = new Map<string, DramaCheckState>([
       ["nav-test::剧a", state("nav-test::剧a", 12)],
       ["nav-test::剧b", state("nav-test::剧b", 100)],
-      // 剧C 已完结：基线 200 大于已看 50，但不计入“有新集”。
+      // 剧C 已完结：记录 200 大于已看 50，但不计入“记录超进度”。
       ["nav-test::剧c", state("nav-test::剧c", 200)],
     ]);
     const stats = computeDramaWatchStats(entries, states, [], new Date("2026-11-17T12:00:00+08:00"));
@@ -75,7 +79,7 @@ describe("computeDramaWatchStats", () => {
     expect(stats.hasNew).toBeNull();
   });
 
-  it("基线等于已看集数时不算有新集", () => {
+  it("记录集数等于已看集数时不算记录超进度", () => {
     const entries = [entry({ title: "剧A", episode: 86 })];
     const states = new Map([["nav-test::剧a", state("nav-test::剧a", 86)]]);
     const stats = computeDramaWatchStats(entries, states, [], new Date("2026-11-17T12:00:00+08:00"));
@@ -84,13 +88,15 @@ describe("computeDramaWatchStats", () => {
 });
 
 describe("latestEpisodeText / hasNewEpisodes", () => {
-  it("有基线显示已更至第 X 集；基线 null 显示未查到最新集数；无基线返回 null", () => {
-    expect(latestEpisodeText(state("k", 86))).toBe("已更至第 86 集");
-    expect(latestEpisodeText(state("k", null))).toBe("未查到最新集数");
+  it("有记录显示资料站记录 X 集；记录 null 显示资料站未查到集数；无基线返回 null", () => {
+    // 步2改写（R7 不删断言）：latestEpisode 是资料站总集数、不是已播集数，
+    // 旧断言「已更至第 86 集」过度断言，按资料站口径改写（线84/117/122）。
+    expect(latestEpisodeText(state("k", 86))).toBe("资料站记录 86 集");
+    expect(latestEpisodeText(state("k", null))).toBe("资料站未查到集数");
     expect(latestEpisodeText(undefined)).toBeNull();
   });
 
-  it("已完结的剧不贴有新集角标", () => {
+  it("已完结的剧不贴记录超进度角标", () => {
     const finished = entry({ title: "剧C", episode: 50, cadence: { kind: "finished" } });
     expect(hasNewEpisodes(finished, state("nav-test::剧c", 200))).toBe(false);
     const active = entry({ title: "剧A", episode: 10 });
@@ -99,7 +105,7 @@ describe("latestEpisodeText / hasNewEpisodes", () => {
     expect(hasNewEpisodes(active, undefined)).toBe(false);
   });
 
-  it("预约态（U-377）：计入在追、不贴有新集角标——不进新集检查，无「未查到最新集数」噪音", () => {
+  it("预约态（U-377）：计入在追、不贴记录超进度角标——不进集数检查，无「资料站未查到集数」噪音", () => {
     const reserved: WatchEntry = {
       ...entry({ title: "待开播剧", episode: 0, cadence: { kind: "unknown" } }),
       key: "reserved::待开播剧",
@@ -110,10 +116,10 @@ describe("latestEpisodeText / hasNewEpisodes", () => {
     };
     const stats = computeDramaWatchStats([reserved], new Map(), [], new Date());
     // 2026-11-30 真机复核 ISSUE-1（R7 只改断言形状）：预约态计入在追——
-    // 工具栏“在追 X 部”须在预约后立即 +1；有新集仍不计预约态（无检查基线）。
+    // 工具栏“在追 X 部”须在预约后立即 +1；记录超进度仍不计预约态（无检查基线）。
     expect(stats.tracking).toBe(1);
     expect(stats.hasNew).toBeNull();
-    // 即使服务端误带一条基线，预约行也不贴角标、不显示已更集数
+    // 即使服务端误带一条基线，预约行也不贴角标、不显示记录集数
     expect(hasNewEpisodes(reserved, state(reserved.key, 99))).toBe(false);
     expect(latestEpisodeText(undefined)).toBeNull();
   });
@@ -166,5 +172,47 @@ describe("recordWatchProgress（localStorage 桩）", () => {
     expect(readWatchProgressLog()).toEqual([]);
     store.set(WATCH_PROGRESS_LOG_KEY, JSON.stringify([{ key: 1, at: "x" }]));
     expect(readWatchProgressLog()).toEqual([]);
+  });
+});
+
+describe("G2 前端文案诚实守卫（步2）", () => {
+  // latestEpisode 是资料站记录的总集数、不是已播集数（线84/117/122）：
+  // 用户可见文案只能说「资料站记录 N 集 / 记录超进度」，不得断言已更新。
+  // 源码层覆盖两消费面（清单页 + drama-content「继续追」区）与添加面
+  // 覆盖明示（线180 补强：正向断言防误删假绿）。
+  const HERE = dirname(fileURLToPath(import.meta.url));
+  /** overlay 与 apps/web 两份布局下都指向包根（照 admin-auth-source-guard 先例）。 */
+  const ROOT = resolve(HERE, "..");
+  const readSource = (rel: string) => readFileSync(resolve(ROOT, rel), "utf8");
+  const stripComments = (src: string) =>
+    src
+      .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+      .split(/\r?\n/)
+      .map((line) => (line.trim().startsWith("//") ? " ".repeat(line.length) : line))
+      .join("\n");
+
+  it("单元层：latestEpisodeText 只说资料站记录，不匹配已更新类断言", () => {
+    expect(latestEpisodeText(state("k", 86))).toContain("资料站记录 86 集");
+    expect(latestEpisodeText(state("k", 86))).not.toMatch(/已更至|已更新|更新至第/);
+    expect(latestEpisodeText(state("k", null))).toBe("资料站未查到集数");
+  });
+
+  it.each([
+    "src/app/me/watchlist/page.tsx",
+    "src/components/drama-content.tsx",
+  ])("双消费面源码层：%s 无旧断言且新文案在位", (rel) => {
+    const codeOnly = stripComments(readSource(rel));
+    for (const forbidden of ["已更至", "有新集", "未查到最新集数"]) {
+      expect(codeOnly, `旧断言「${forbidden}」仍在 ${rel} 可见文案里`).not.toContain(forbidden);
+    }
+    expect(codeOnly).toContain("记录超进度");
+    expect(codeOnly).toContain("资料站未查到集数");
+  });
+
+  it("覆盖明示正向断言：清单页页头与添加面均明示自动查集覆盖范围", () => {
+    const page = stripComments(readSource("src/app/me/watchlist/page.tsx"));
+    const addButton = stripComments(readSource("src/components/watchlist-add-button.tsx"));
+    expect(page).toContain("精选连载剧会自动查资料站记录的集数");
+    expect(addButton).toContain("精选连载剧会自动查资料站集数");
   });
 });

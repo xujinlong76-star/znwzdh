@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-24T00:21:39.401Z",
+  "generatedAt": "2026-12-24T00:24:20.783Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 571,
-    "docsMdGitTracked": 571,
+    "docsMdDisk": 574,
+    "docsMdGitTracked": 574,
     "docsMdUntrackedAdr": 0,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
@@ -1952,6 +1952,12 @@
       "status": "historical"
     },
     {
+      "path": "strategy/fixall-20261224-0047.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
       "path": "strategy/fixall-20261224-0317.md",
       "tracked": true,
       "source": "git-tracked",
@@ -1965,6 +1971,12 @@
     },
     {
       "path": "strategy/fixall-20261224-0447.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261224-0647.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "historical"
@@ -3333,6 +3345,12 @@
     },
     {
       "path": "strategy/strategy-round187-20261224-0528.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round188-20261224-0628.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "historical"

@@ -9,6 +9,7 @@
  */
 
 import { FAVORITES_STORAGE_KEY, corruptKeyFor, parseFavorites } from './favorites-storage'
+import { WATCHLIST_STORAGE_KEY } from './watchlist'
 import { ANON_ID_STORAGE_KEY } from './identity-keys'
 import { isAnonIdentity } from './hub-identity-guard'
 import {
@@ -550,12 +551,20 @@ export interface QuarantineCopy {
   savedAt: number | null
   /** 原文字符数（不是字节：localStorage 按 UTF-16 计） */
   chars: number
-  /** 收藏副本才有意义：这份原文是否还能解析成数组，能才允许一键恢复 */
+  /**
+   * 收藏/追剧副本才有意义：这份原文是否还能解析成数组。
+   * 收藏可据此一键并回；追剧暂无一键并回，界面只据此如实标注可解析、
+   * 可查看/下载对照，不承诺恢复动作（334 阻断 1）。
+   */
   restorable: boolean
 }
 
-/** 自检留档的那些 `.corrupt.<时间戳>` 副本。 */
-const QUARANTINE_BASE_KEYS = [FAVORITES_STORAGE_KEY, STORAGE_KEY]
+/**
+ * 自检/重置留档的那些 `.corrupt.<时间戳>` 副本。
+ * 追剧键必须在内：清本机追剧清单（resetLocal）把原文留到该键下，
+ * 文案承诺「可在数据页查看或删除」，不在此列就是看不见删不掉的假承诺。
+ */
+const QUARANTINE_BASE_KEYS = [FAVORITES_STORAGE_KEY, STORAGE_KEY, WATCHLIST_STORAGE_KEY]
 
 /**
  * 列出本机隔离副本（按时间倒序，最新的在前）。
@@ -577,8 +586,10 @@ export function listQuarantineCopies(store?: ByteStore): QuarantineCopy[] {
         baseKey,
         savedAt: Number.isFinite(stamp) && stamp > 0 ? stamp : null,
         chars: raw.length,
+        // 追剧清单与收藏共用同一解析器（useWatchlist.loadLocal 同口径）
         restorable:
-          baseKey === FAVORITES_STORAGE_KEY && !parseFavorites<unknown>(raw).corrupt,
+          (baseKey === FAVORITES_STORAGE_KEY || baseKey === WATCHLIST_STORAGE_KEY) &&
+          !parseFavorites<unknown>(raw).corrupt,
       })
     }
   } catch {

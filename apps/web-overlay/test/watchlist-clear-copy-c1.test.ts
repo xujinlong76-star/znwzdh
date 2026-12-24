@@ -7,6 +7,13 @@ import {
   WATCHLIST_CLEAR_TIERS,
   WATCHLIST_PRIVACY_ANCHOR,
 } from '../src/lib/watchlist-sync-copy'
+import { WATCHLIST_STORAGE_KEY } from '../src/lib/watchlist'
+import {
+  deleteQuarantineCopy,
+  listQuarantineCopies,
+  readQuarantineBytes,
+  type ByteStore,
+} from '../src/lib/user-settings'
 
 /**
  * 追剧 C1 文案守卫（209 单 C 前半 / 291 C1 派单包，2026-12-24）：
@@ -22,6 +29,29 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url))
 const readSrc = (rel: string) => readFileSync(join(here, '..', 'src', rel), 'utf8')
+
+/** 内存 ByteStore 替身（隔离区守卫用，不碰真 localStorage） */
+class FakeStore implements ByteStore {
+  private map = new Map<string, string>()
+  get length(): number {
+    return this.map.size
+  }
+  key(index: number): string | null {
+    return [...this.map.keys()][index] ?? null
+  }
+  getItem(key: string): string | null {
+    return this.map.has(key) ? (this.map.get(key) as string) : null
+  }
+  setItem(key: string, value: string): void {
+    this.map.set(key, value)
+  }
+  removeItem(key: string): void {
+    this.map.delete(key)
+  }
+  seed(key: string, value: string): void {
+    this.map.set(key, value)
+  }
+}
 
 describe('追剧清除文案四档不混', () => {
   it('四档齐全且顺序为本机→云端→全部个性化→注销', () => {
@@ -58,6 +88,57 @@ describe('追剧清除文案四档不混', () => {
     const account = WATCHLIST_CLEAR_TIERS.find((t) => t.id === 'account')!
     expect(account.title).toContain('注销')
     expect(account.body).toContain('账号')
+  })
+})
+
+/**
+ * 334 复核阻断回归守卫（360 修复线）：旧代码上必红——
+ *  1. 清本机档承诺隔离备份「可在数据页查看或删除」，但追剧键不在
+ *     QUARANTINE_BASE_KEYS，副本在数据页看不见、删不掉（假承诺）；
+ *  2. 清全部个性化档列收藏+追剧+偏好，却未明示这些域暂未开放
+ *     按域清理，去数据页清不全所列范围（路线超前）。
+ */
+describe('334 阻断：隔离备份出口与清全部档路线真实性', () => {
+  it('追剧隔离副本在数据页隔离区看得见、取得出、删得掉', () => {
+    const store = new FakeStore()
+    const raw = '[{"key":"a::剧","title":"剧"}]'
+    const copyKey = `${WATCHLIST_STORAGE_KEY}.corrupt.1700000000000`
+    store.seed(copyKey, raw)
+    const copies = listQuarantineCopies(store)
+    expect(copies.map((c) => c.key)).toContain(copyKey)
+    const copy = copies.find((c) => c.key === copyKey)!
+    expect(copy.baseKey).toBe(WATCHLIST_STORAGE_KEY)
+    // resetLocal 留的是可解析原文：restorable 须如实为 true（可解析），
+    // 但界面不得据此承诺一键并回收藏（见下一条标签/文案守卫）。
+    expect(copy.restorable).toBe(true)
+    expect(readQuarantineBytes(copyKey, store)).toBe(raw)
+    expect(deleteQuarantineCopy(copyKey, store)).toBe(true)
+    expect(store.getItem(copyKey)).toBeNull()
+    expect(listQuarantineCopies(store)).toEqual([])
+  })
+
+  it('隔离区给追剧副本真标签，且不承诺一键并回', () => {
+    const src = readSrc('components/user-center/quarantine-zone.tsx')
+    expect(src).toContain('WATCHLIST_STORAGE_KEY')
+    expect(src).toContain('本机追剧清单')
+    expect(src).toContain('暂不支持一键并回')
+  })
+
+  it('清本机档：备份出口承诺与未登录后果如实，不说「清掉就没有了」', () => {
+    const local = WATCHLIST_CLEAR_TIERS.find((t) => t.id === 'local')!
+    expect(local.body).toContain('隔离备份')
+    expect(local.body).toContain('数据页')
+    expect(local.body).not.toContain('清掉就没有了')
+    expect(local.body).toContain('删掉这份备份后无法找回')
+  })
+
+  it('清全部档：明示收藏/追剧/偏好暂未开放按域清理、数据页清不全', () => {
+    const all = WATCHLIST_CLEAR_TIERS.find((t) => t.id === 'all')!
+    expect(all.body).toContain('暂未开放')
+    expect(all.body).toContain('清不全')
+    for (const word of ['收藏', '追剧', '偏好']) {
+      expect(all.body).toContain(word)
+    }
   })
 })
 

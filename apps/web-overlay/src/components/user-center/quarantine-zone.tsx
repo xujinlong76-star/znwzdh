@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/use-toast'
 import { useFavorites } from '@/hooks/useFavorites'
 import { FAVORITES_STORAGE_KEY } from '@/lib/favorites-storage'
+import { WATCHLIST_STORAGE_KEY } from '@/lib/watchlist'
 import {
   USER_SETTINGS_STORAGE_KEY,
   deleteQuarantineCopy,
@@ -30,11 +31,21 @@ import { Archive, Download, Eye, FileWarning, Loader2, RotateCcw, Trash2, X } fr
 /** 内联预览的字符上限：原文可能是几 MB，直接塞进 DOM 会把页面卡死 */
 const PREVIEW_CHARS = 4000
 
-// 存储键转中文标签：本机收藏 / 偏好设置，未知返回原键
+// 存储键转中文标签：本机收藏 / 偏好设置 / 本机追剧清单，未知返回原键
 function baseKeyLabel(baseKey: string): string {
   if (baseKey === FAVORITES_STORAGE_KEY) return '本机收藏'
   if (baseKey === USER_SETTINGS_STORAGE_KEY) return '偏好设置'
+  if (baseKey === WATCHLIST_STORAGE_KEY) return '本机追剧清单'
   return baseKey
+}
+
+// 副本状态文案按来源分开说：只有收藏有一键并回，追剧可解析也只查看/下载/删除
+function copyStatusLabel(copy: QuarantineCopy): string {
+  if (!copy.restorable) return '仅存档：这份原文仍解析不出来，只能下载后人工处理'
+  if (copy.baseKey === WATCHLIST_STORAGE_KEY) {
+    return '可解析：这是追剧清单原文副本，可查看或下载对照，确认不要了可删除（暂不支持一键并回追剧清单）'
+  }
+  return '可解析：能直接并回本机收藏'
 }
 
 // 保存时间转中文日期时间（Asia/Shanghai），空值显示「时间未知」
@@ -191,8 +202,8 @@ export function QuarantineZone() {
         <span className="text-[11px] text-muted-foreground">{copies.length} 份原文副本 · 仅存于这台设备</span>
       </div>
       <p className="mt-2 max-w-prose text-xs leading-relaxed text-muted-foreground">
-        数据读不出来时，原文会整份留到这里的副本键下，主键不会被自动改写。可以先下载或展开对照，
-        确认能解析的收藏再并回当前列表。
+        数据读不出来时，原文会整份留到这里的副本键下，主键不会被自动改写；清除本机追剧清单时留下的隔离备份也在这里。
+        可以先下载或展开对照，确认能解析的收藏再并回当前列表，追剧备份可查看、下载或删除。
       </p>
 
       <ul className="mt-3 divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background/40">
@@ -212,7 +223,7 @@ export function QuarantineZone() {
                       <span className="break-all font-mono">{copy.key}</span>
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {copy.restorable ? '可解析：能直接并回本机收藏' : '仅存档：这份原文仍解析不出来，只能下载后人工处理'}
+                      {copyStatusLabel(copy)}
                     </p>
                   </div>
                 </div>

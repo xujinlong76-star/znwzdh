@@ -40,7 +40,7 @@
  * 替它撒谎说「已恢复」）。
  */
 import { buildWaybackSnapshotUrl } from "./wayback-resolver";
-import type { SiteHealthState } from "./site-health";
+import { siteHealthState, type SiteHealthInput, type SiteHealthState } from "./site-health";
 
 /**
  * 死链判定（2026-11-12 旧口径请回，见文件头；唯一改动是判定输入改为
@@ -111,6 +111,36 @@ export function isDetailDeadLink(input: {
   return input.livePingReachable === false;
 }
 
+/**
+ * 承接目标「可用」宣称门槛（149 §5）：carryover「下方平替仍可正常使用」
+ * 仅当至少一条平替/同类目标实测可用时才可宣称。可用 = status 明确
+ * active（broken/archived/pending/缺失一律剔除，不拿缺席当可用）且巡检
+ * 档 accessible 且 lastCheckedAt 在 7 天新鲜窗内（与 health_fresh 同窗；
+ * stale/未巡检/反爬/疑似/dead/未来时间戳都不冒充可用）。目标自身存活
+ * 未证实时文案降档为「下方列有…」，只给入口不给可用结论。
+ */
+export interface CarryoverTargetLike {
+  status?: string | null | undefined;
+  health?: SiteHealthInput | null | undefined;
+}
+
+export const CARRYOVER_FRESH_MS = 7 * 86_400_000;
+
+export function hasUsableCarryoverTarget(
+  targets: readonly CarryoverTargetLike[] | null | undefined,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!targets || !Number.isFinite(nowMs)) return false;
+  return targets.some((target) => {
+    if (target.status !== "active") return false;
+    const checkedAt = target.health?.lastCheckedAt;
+    if (typeof checkedAt !== "number" || !Number.isFinite(checkedAt) || checkedAt <= 0) return false;
+    const ageMs = nowMs - checkedAt;
+    if (ageMs < 0 || ageMs > CARRYOVER_FRESH_MS) return false;
+    return siteHealthState(target.health)?.state === "accessible";
+  });
+}
+
 /** broken 明示文案：标题恒定，证据/承接文案按真实巡检与实际存在性分级。 */
 export interface BrokenSiteNotice {
   headline: string;
@@ -151,7 +181,10 @@ function isBrokenEvidenceStatus(httpStatus: number | null | undefined): boolean 
  * 文案分级：hasAlternatives / hasRelated 必须是调用方实测的实际存在性
  * （关系平替/兜底平替、同类候选），缺省按不存在处理——无平替不宣称
  * 「可用平替」，无同类不宣称同类承接，metadata 层拿不到存在性时
- * 自然落到无承接档。
+ * 自然落到无承接档。存在性之上再分一档（149 §5）：alternativesUsable /
+ * relatedUsable 须由 hasUsableCarryoverTarget 实测目标存活后传入，缺省
+ * 按未证实处理——只有入口宣称（「平替入口/下方列有平替」），不写
+ * 「可用/仍可正常使用」。
  */
 export function brokenSiteNotice(input: {
   status?: string | null | undefined;
@@ -162,6 +195,10 @@ export function brokenSiteNotice(input: {
   } | null | undefined;
   hasAlternatives?: boolean | undefined;
   hasRelated?: boolean | undefined;
+  /** 至少一条平替目标实测可用（hasUsableCarryoverTarget）；缺省未证实。 */
+  alternativesUsable?: boolean | undefined;
+  /** 至少一条同类目标实测可用（hasUsableCarryoverTarget）；缺省未证实。 */
+  relatedUsable?: boolean | undefined;
 }): BrokenSiteNotice | null {
   if (input.status !== "broken") return null;
   const checkedAt = input.health?.lastCheckedAt;
@@ -183,15 +220,23 @@ export function brokenSiteNotice(input: {
     parts.push(deadStatus ? `返回 HTTP ${httpStatus}` : "巡检未通过");
     evidence = parts.join("，");
   }
-  const summary = input.hasAlternatives
-    ? "该站点已失效，本页保留存档信息与可用平替。"
-    : input.hasRelated
-      ? "该站点已失效，本页保留存档信息与同类站点。"
-      : "该站点已失效，本页保留存档信息。";
-  const carryover = input.hasAlternatives
-    ? "本页保留收录信息，下方平替仍可正常使用。"
-    : input.hasRelated
-      ? "本页保留收录信息，下方同类站点仍可正常使用。"
-      : "本页保留收录信息，可查看历史网页快照。";
+  const summary =
+    input.hasAlternatives && input.alternativesUsable
+      ? "该站点已失效，本页保留存档信息与可用平替。"
+      : input.hasAlternatives
+        ? "该站点已失效，本页保留存档信息与平替入口。"
+        : input.hasRelated
+          ? "该站点已失效，本页保留存档信息与同类站点。"
+          : "该站点已失效，本页保留存档信息。";
+  const carryover =
+    input.hasAlternatives && input.alternativesUsable
+      ? "本页保留收录信息，下方平替仍可正常使用。"
+      : input.hasAlternatives
+        ? "本页保留收录信息，下方列有平替，可逐个查看其当前状态。"
+        : input.hasRelated && input.relatedUsable
+          ? "本页保留收录信息，下方同类站点仍可正常使用。"
+          : input.hasRelated
+            ? "本页保留收录信息，下方列有同类站点，可逐个查看其当前状态。"
+            : "本页保留收录信息，可查看历史网页快照。";
   return { headline: "该站点已失效", evidence, summary, carryover };
 }

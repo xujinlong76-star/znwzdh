@@ -95,18 +95,20 @@ const altFacts = {
 }
 
 describe('单3 视觉打磨：圆角/底色/对比度统一与图片直角', () => {
-  it('.sl-card 圆角/边框/底色与相邻决策卡统一，.sl-card i 保 AA 对比度，img 保持直角', () => {
+  it('子站卡片圆角/边框/底色与相邻决策卡统一，::after 域名保 AA 对比度，img 保持直角', () => {
     const css = overlayFile('src/styles/globals.css')
-    const cardBlock = css.slice(css.indexOf('.sl-card {'), css.indexOf('}', css.indexOf('.sl-card {')))
+    const cardStart = css.indexOf('[data-sub-links-wall] > a {')
+    expect(cardStart).toBeGreaterThan(-1)
+    const cardBlock = css.slice(cardStart, css.indexOf('}', cardStart))
     expect(cardBlock).toContain('rounded-xl')
     expect(cardBlock).toContain('border-border/70')
     expect(cardBlock).toContain('bg-card')
 
-    const iIdx = css.indexOf('.sl-card i {')
-    expect(iIdx).toBeGreaterThan(-1)
-    const iBlock = css.slice(iIdx, css.indexOf('}', iIdx))
-    expect(iBlock).toContain('text-muted-foreground')
-    expect(iBlock).not.toContain('text-muted-foreground/80')
+    const afterIdx = css.indexOf('[data-sub-links-wall] > a::after {')
+    expect(afterIdx).toBeGreaterThan(-1)
+    const afterBlock = css.slice(afterIdx, css.indexOf('}', afterIdx))
+    expect(afterBlock).toContain('text-muted-foreground')
+    expect(afterBlock).not.toContain('text-muted-foreground/80')
 
     expect(css).toMatch(/(^|\n)img\s*\{\s*border-radius:\s*0\s*!important;\s*\}/)
   })

@@ -388,36 +388,45 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
     const effectiveTags = Array.from(new Set([...tags, ...(opts.tags ?? [])]));
 
     async function fetchOnce(cacheRevalidateS: number | null): Promise<Response> {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), effectiveTimeout);
-      try {
-        const pending = doFetch(url, {
+      if (cacheRevalidateS === null) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), effectiveTimeout);
+        try {
+          return await doFetch(url, {
+            ...init,
+            headers: headers(),
+            signal: controller.signal,
+            cache: "no-store" as const,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判运行时
+      // 数据；走 Data Cache 的读不带信号，只用有界 race 等待并在 finally
+      // 清除定时器（防止每次缓存读泄漏一个 15s/30s Timeout 句柄与闭包）。
+      const pending = Promise.resolve(
+        doFetch(url, {
           ...init,
           headers: headers(),
-          // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判运行时
-          // 数据；走 Data Cache 的读不带信号，实时读（no-store）保留超时信号。
-          ...(cacheRevalidateS !== null ? {} : { signal: controller.signal }),
-          ...(cacheRevalidateS !== null
-            ? { next: { revalidate: cacheRevalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) } }
-            : { cache: "no-store" as const }),
-        });
-        if (cacheRevalidateS === null) return await pending;
-        // 缓存读无信号可 abort：定时器只掐未挂上的 controller，中枢黑洞
-        // （TCP 连上不回包）时等待无界，首页 SSR/TTFB 被绑架、熔断也到不了。
-        // 与 hub.ts raceWithTimeout 同口径：race 只界定等多久，不取消底层
-        // fetch——它继续在后台填充 Data Cache，下一次请求即自愈；超时按
-        // 连接级故障抛给 call 的 catch，走既有熔断/构建期基线降级。
+          next: { revalidate: cacheRevalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) },
+        }),
+      );
+      // race 先超时时底层 fetch 可能稍后 reject；挂空 catch 防 unhandledRejection
+      void pending.catch(() => {});
+      let raceTimer: ReturnType<typeof setTimeout> | undefined;
+      try {
         return await Promise.race([
           pending,
           new Promise<never>((_resolve, reject) => {
-            setTimeout(
+            raceTimer = setTimeout(
               () => reject(new Error("中枢缓存读等待超时（" + effectiveTimeout + "ms）")),
               effectiveTimeout,
             );
           }),
         ]);
       } finally {
-        clearTimeout(timer);
+        if (raceTimer !== undefined) clearTimeout(raceTimer);
       }
     }
 

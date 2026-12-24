@@ -191,7 +191,7 @@ export interface HyperbolicAlternativeMatch {
 }
 
 /**
- * 在节点集合中推导 Top-K 最佳平替
+ * 在节点集合中推导 Top-K 同类替代候选（B 级打分排序，非 A 级对标平替宣称）
  */
 export function findTopAlternativesInHyperbolicSpace(
   queryNode: HyperbolicNode,

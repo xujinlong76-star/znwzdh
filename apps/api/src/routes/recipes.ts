@@ -566,7 +566,7 @@ ${candidateContext}
   });
 
   /**
-   * AI 自动自愈端点：对故障/失效站点诊断、提取 Wayback 快照并在同生态推荐最佳替代品
+   * AI 自动自愈端点：对故障/失效站点诊断、提取 Wayback 快照并推荐同类替代候选（非 A 级对标平替宣称）
    *
    * P1-2 线C 收敛：不再现算 runAutonomousHealing（通配 wayback URL 恒真、
    * peers 未探活、结果不落库），改走落库提案服务——broken 站当场生成/刷新

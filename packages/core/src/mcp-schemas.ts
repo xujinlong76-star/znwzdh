@@ -890,7 +890,7 @@ export const MCP_TOOL_DEFS: ToolDefinition[] = [
   },
   {
     name: "heal_broken_site",
-    description: "对故障/失效站点执行智能自愈诊断：分析失效根因，调用 Wayback 提取归档快照，并基于图谱推荐同生态健康替代品。",
+    description: "对故障/失效站点执行智能自愈诊断：分析失效根因，调用 Wayback 提取归档快照，并列出同分类 active 站点作为同类替代候选（未做新鲜巡检可用宣称，不冒充 A 级对标平替）。",
     scope: "write", inputSchema: HealBrokenSiteInput, mutating: true,
   },
   {
@@ -920,7 +920,7 @@ export const MCP_TOOL_DEFS: ToolDefinition[] = [
   },
   {
     name: "get_alternatives",
-    description: "在洛伦兹/庞加莱双曲空间中推导目标站点的最佳平替与同生态技术，返回双曲测地线距离、同分类判定与多维替代得分。适合回答「有什么能替代 X 的工具」。",
+    description: "为目标站点找同类替代候选（非 A 级策展对标平替）：语义向量可用时按双曲流形打分返回 B 级「同类替代」，不可用时按同分类/标签启发式返回 C 级「同类站点」，每条带 tier/claimLabel/healthGate 与替代得分（只排序、非相似度百分比）；broken 与巡检 dead 档目标剔除，healthGate.usableClaim 仅当目标 status=active 且 7 天内巡检 ok 时为 true，顶层 carryoverUsable 仅当至少一条可用时为 true。适合回答「有什么同类工具能替代 X」。",
     scope: "read", inputSchema: GetAlternativesInput, mutating: false,
   },
   {

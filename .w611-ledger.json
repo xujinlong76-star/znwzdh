@@ -1,0 +1,225 @@
+{
+  "picks": [
+    {
+      "group": "metrics-drop-node",
+      "sha": "5b31937a72fe42e0383549ee0b527b8bea6c81d6",
+      "source": "arch-metrics-node-1218",
+      "newHead": "0134c60f5",
+      "note": "generator drop-node change committed (1 deletion); 3 generated docs kept HEAD (will regen at end)",
+      "at": "2026-12-19T18:29:00Z"
+    },
+    {
+      "group": "consistency-guard",
+      "sha": "d3585b84f3834920fdc08f816c909920815a0615",
+      "source": "consistency-guard-1216",
+      "newHead": "cc5fb7d23",
+      "note": "union merge: HEAD path-safety describe (14) + source 4-criteria self-test (6). .mjs add NAVHUB_CONSISTENCY_ROOT test-isolation guard. 4-criteria 6/6 pass (RC=0). path-safety symlink cases EPERM on local (pre-existing env constraint, CI has privilege).",
+      "at": "2026-12-19T19:03:00Z"
+    },
+    {
+      "group": "classification-checklist",
+      "sha": "0c6dbc66f746c67a04c9bebc09f8cbe96065a53a",
+      "source": "classification-checklist-1217",
+      "newHead": "8faaaa1ba",
+      "note": "added new doc 分类存量治理-决策清单-1217.md (79 lines, read-only audit report). docs-index.json registration deferred to final regen.",
+      "at": "2026-12-19T11:18:07.822Z"
+    },
+    {
+      "group": "plugin-round2",
+      "sha": "d6d078e48b61e49666b0ff6a8bc89ee1bbf24842",
+      "source": "wt-archive-cache-main-1218",
+      "newHead": "8a7af6450",
+      "note": "union merge: locate reviews by id (source improvement) + keep HEAD identity===undefined security assertion. 7/7 passed (RC=0). Also regenerated docs-index.json (docsMdDisk 236->237).",
+      "at": "2026-12-19T11:27:00.750Z"
+    },
+    {
+      "group": "hotlist-github",
+      "sha": "adfe7e5ea4799026811fca54f2f3b8933f962664",
+      "source": "wt-github-hotlist",
+      "newHead": "9cfbf2f62",
+      "note": "union merge: keep HEAD Stack Overflow source + add GitHub trending source. Both parse functions + registry entries coexist. hotlist-sources.test.ts 12/12 passed (RC=0).",
+      "at": "2026-12-19T11:41:05.407Z"
+    },
+    {
+      "group": "hotlist-v2ex",
+      "sha": "b72e5de5d550c92184ecbd27d912680c5ddd23e1",
+      "source": "wt-v2ex-source-1219",
+      "newHead": "9c0806c9f",
+      "note": "union merge: keep HEAD StackOverflow+GitHub parse functions + add V2EX parse. Registry has all three entries. Test list includes all three. 14/14 passed (RC=0).",
+      "at": "2026-12-19T19:55:00Z"
+    },
+    {
+      "group": "cinema-ssr",
+      "sha": "3141dcf70229ede80f030a39526104fd7418389e",
+      "source": "cinema-ssr-1216",
+      "newHead": "5839f1a31",
+      "note": "comment-only conflict in cinema-media.ts: took source side (SSR correction: poster is RSC data prop, not SSR HTML img). Test file home-drama-cinema-ssr.test.ts not in vitest include patterns.",
+      "at": "2026-12-19T20:00:00Z"
+    },
+    {
+      "group": "archive-get-slim",
+      "sha": "b65d84adecb329056ac1bb8ab3fccf4836ad241e",
+      "source": "arch-get-slim-1216",
+      "newHead": "bd8223c47",
+      "note": "union merge: HEAD memoize (enrichArchiveForClient) + source archiveGetResponse (?slim=1). Regions 2&3 use source archiveGetResponse. archive-get-slim 2/2 + response-cache-headers 17/17 passed (RC=0).",
+      "at": "2026-12-19T20:05:00Z"
+    },
+    {
+      "group": "gates-recheck",
+      "sha": "7ac32093ca0b054cc996f88fa23b6988f15fe304",
+      "source": "arch-gates-recheck-1217",
+      "newHead": "154fedf19",
+      "note": "union merge: test.ts HEAD mirror-env-missing + source generated-wiring. gates.json: source side (updatedAt 2026-12-17), removed content-tag-data (test missing in verify). 23/23 passed (RC=0).",
+      "at": "2026-12-19T20:10:00Z"
+    },
+    {
+      "group": "touch-similar",
+      "sha": "9a66a056a30a0d9283b62cc98fb8258d91972ec4",
+      "source": "wt-touch-targets-1222",
+      "newHead": "28a914390",
+      "note": "union merge: HEAD auth-pages describe + source similar-sites-explorer describe. Fixed missing closing braces.",
+      "at": "2026-12-19T20:15:00Z"
+    },
+    {
+      "group": "touch-baseline",
+      "sha": "4bee80af8b6b47df5dad5e4163cd503dd84145bb",
+      "source": "navhub-touch-baseline",
+      "newHead": "92854bedb",
+      "note": "took HEAD side (pointer-coarse:min-h-11 newer than after:absolute). hot-view.tsx + theme-quick-toggle.tsx.",
+      "at": "2026-12-19T20:18:00Z"
+    },
+    {
+      "group": "touch-video-mindmap",
+      "sha": "20332e548fd0a01416db1539f84e5858d218a98d",
+      "source": "wt-touch-targets-1220",
+      "newHead": "abb5d9e80",
+      "note": "union merge: HEAD W441 describe + source video-mindmap describe.",
+      "at": "2026-12-19T20:22:00Z"
+    },
+    {
+      "group": "touch-residue",
+      "sha": "cd5bdb44b6fe0d1509f45e3e27e21c6416b96b03",
+      "source": "touch-1216",
+      "newHead": "df7f290de",
+      "note": "took HEAD side for 4 content conflicts. modify/delete: plugin-quick-view-drawer.tsx git rm (deleted in HEAD). Auto-merged: weather-page, navigation-category-section.",
+      "at": "2026-12-19T20:24:00Z"
+    },
+    {
+      "group": "popularity-44",
+      "sha": "db6097140f7b14fb44a83cede1503c00ee6a93e9",
+      "source": "popularity-44-1216",
+      "newHead": "35c2835ba",
+      "note": "took source side for all 5 files (45 conflict regions). Newer algorithm: host-match + parent-domain fallback. popularity-backfill 7/7 + seed-e2e 2/4 (2 skipped) passed.",
+      "at": "2026-12-19T20:28:00Z"
+    }
+  ],
+  "alreadyApplied": [
+    {
+      "group": "gen-docs-timestamp",
+      "sha": "e0b36be9edc70ad00fafa8552560d0220355f23b",
+      "source": "arch-docs-timestamp-1217",
+      "reason": "generatedAt headCommitTime 已在 HEAD（W597 pick 已带）"
+    },
+    {
+      "group": "gates-envfix",
+      "sha": "3ec174e9b04cd06d828c8b7f6ad8847ad352fb73",
+      "source": "arch-gates-envfix-1217",
+      "reason": "check-gates-registry 环境缺失处理已在 HEAD"
+    },
+    {
+      "group": "audit-exceptions",
+      "sha": "d33416d5bbe573098bce1dd61762966900d165fb",
+      "source": "audit-exceptions-test-1217",
+      "reason": "check-audit-exceptions.test.mjs 已在 HEAD（252行 vs 源251）"
+    },
+    {
+      "group": "generated-consistency-adr",
+      "sha": "d3d67b15b3a6e087c33f6e9f1cf893bc0cdc9641",
+      "source": "gen-consistency-strict-1216",
+      "reason": "check-generated-consistency.mjs 已含 GOV-28/R3-97（HEAD 已带）"
+    },
+    {
+      "group": "gen-docs-index-dynamic",
+      "sha": "13cd1ce54c64f83587eb8716bae4a44c8cbb1fc6",
+      "source": "gen-docs-index-dynamic-1216",
+      "reason": "gen-docs-index.mjs 已含 ls-files 动态算（HEAD 已带），冲突只在 docs-index.json（生成物）"
+    },
+    {
+      "group": "wiki-code-consistency",
+      "sha": "154d8b4f55498d2250a0149703f08183c77f9800",
+      "source": "wiki-code-consistency-1216",
+      "reason": "07-mcp.md 已含 42（HEAD 已带），冲突只在 wiki 数字"
+    },
+    {
+      "group": "file-index-refresh",
+      "sha": "ae32645d3b806ae26ce68eb189abe9a3a0f6a6af",
+      "source": "docs-fi-1216",
+      "reason": "05-store.md 已含 63 表数（HEAD 已带），冲突只在 wiki 数字"
+    },
+    {
+      "group": "touch-mobile-guard",
+      "sha": "53ba48f12501378a63222d05505d635dde9e9879",
+      "source": "wt-touch-targets-1217",
+      "reason": "mobile-touch-targets.test.ts 已含 hot-view pointer-coarse（HEAD 已带）"
+    },
+    {
+      "group": "touch-return",
+      "sha": "ae0e09431a72c76b786cd0249ba399ad79f3f496",
+      "source": "navhub-touch-return",
+      "reason": "a11y-contrast.test.ts 已含 S4-S12（HEAD 已带）"
+    },
+    {
+      "group": "angle-square",
+      "sha": "6ff9e1b1b58e3f58df3389aef21a13c2885d4ad4",
+      "source": "navhub-angle-baseline",
+      "reason": "image-square-corners.test.ts 已在 HEAD + 图片直角改动已带"
+    },
+    {
+      "group": "archive-enrich-memo",
+      "sha": "372800f92753aadbcb058393fb51b6340e691cb6",
+      "source": "wt-archive-enrich-memo-1217",
+      "reason": "archive.ts 已含 enrich memoize（HEAD 已带）"
+    },
+    {
+      "group": "mesh-truncation",
+      "sha": "db50e704dd66952e999e722b2aa8c31790ecc790",
+      "source": "mesh-truncation-1217",
+      "reason": "graph.ts 已含 truncated 信号 13 行（HEAD 已带）"
+    },
+    {
+      "group": "archive-cache",
+      "sha": "b72c676a32ed1f798c897a0dc2233f8c626808d0",
+      "source": "wt-agg-scan-1217",
+      "reason": "response-cache-headers.test.ts 已含 HEAD archive GET cache + ETag tests（cherry-pick 为空 no-op，17/17 pass RC=0）"
+    }
+  ],
+  "skipped": [
+    {
+      "group": "guard-falsify",
+      "sha": "d7a77ae2c0cffa8f2f1eb5cadef745ca1a330cc3",
+      "source": "guard-falsify-1217",
+      "reason": "covered-by-PR#1019: 守卫本体不在 verify 基线（PR#1019 未合 main），测试依赖该守卫脚本；只合测试会成孤儿，合脚本会与在途 PR#1019 重复。classification 判定「只留PR版」。"
+    },
+    {
+      "group": "checklist-link",
+      "sha": "97c0ebd8126fdc204677b836929520f707a8a0c2",
+      "source": "wt-docgen-1218",
+      "reason": "stale-doc: RELEASE-CHECKLIST-2026-12-19.md 是时点上线清单（基线 main 785a16e11），HEAD 主干没有此文件（deleted in HEAD）；改动是修断链 + 重出 FILE_INDEX（生成物）。时点清单已过时，不合入。"
+    },
+    {
+      "group": "touch-vs",
+      "sha": "062aee9459c8bf32ea9a4439ed8d9e87a09e8e1c",
+      "source": "navhub-touch-vs",
+      "reason": "stale-page: /vs/[pair]/page.tsx 已在 HEAD（main）删除（modify/delete，HEAD 无 app/vs/ 任何文件）。源分支基线较旧仍带该页面 + 触控扩区改动，合入会重新加回已删页面（复活已移除特性），不正确。跳过。",
+      "at": "2026-12-19T11:28:34.885Z"
+    },
+    {
+      "group": "enrich-topic-timeout",
+      "sha": "59d2fa08bfc92ef159c218c22650ade841d4953a",
+      "source": "graph-archive-1216",
+      "reason": "stale-page: apps/web-overlay/src/app/topic/[filter]/page.tsx 已在 HEAD（main）删除（modify/delete）。源分支基线较旧仍带该页面 + /topic 超时修复，合入会重新加回已删页面。跳过。",
+      "at": "2026-12-19T11:29:36.625Z"
+    }
+  ],
+  "conflicts": []
+}

@@ -64,3 +64,8 @@
 - 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
 - 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
 - 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。
+
+## 2026-12-24 18:17 CST fixall 周期
+- main `45f08ef312c5c1c57879274e4720afe88849afad`；open PR 108、issue 17；CodeQL 1、Dependabot 0；runner 4/4 online。main Regen 红（run 51559096554）、CI pending jobs=0 不算通过；Deploy run success 实为部署 job skipped，线上仍 aa2e2587、首页/sitemap 25s 超时。
+- 本轮修复（#844 认领 8029544976）：首页超时代码面审计定位分片读三段串行各等 15s（熔断按实例隔离）最坏 45s 才降级；storage 默认/fresh 两档共用熔断状态 + 守卫测试，黑洞时约 15s 内降级，版本撕裂救援路径不变。
+- 本地测试未运行（克隆执行被安全检查拦截）；报告 docs/strategy/fixall-20261224-1817.md，PR 回链 #844，未合并等逐单验收，不部署。

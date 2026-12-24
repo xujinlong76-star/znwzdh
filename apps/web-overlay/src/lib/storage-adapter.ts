@@ -108,8 +108,25 @@ export function resolveAdapterKind(env: Record<string, string | undefined> = pro
  * HTTP 适配器：把 path 映射到 NavHub 的 /api/storage
  * ------------------------------------------------------------------ */
 
+/**
+ * 连接熔断的共享状态（可选注入）。
+ *
+ * 同一中枢的多个适配器实例（github.ts 的默认缓存档 + fresh 实时档）
+ * 应共用一份：熔断按实例隔离时，中枢黑洞（TCP 连上不回包）下首页
+ * 分片读三段串行——fresh 分片等满 15s 超时跳闸、缓存分片重试因另一
+ * 实例未跳闸再等 15s、整包回落时冷静期已过再等 15s——降级基线要
+ * 45s 才渲染（2026-12-24 线上首页 25s 超时 0B 的代码面成因之一）。
+ * 共用后第一段跳闸，后两段在冷静期内快速失败，整页约 15s 内降级。
+ * 不注入时每实例独立（测试隔离与历史行为不变）。
+ */
+export interface StorageCooldownState {
+  unreachableUntil: number;
+}
+
 export interface HttpAdapterOptions {
   baseUrl: string;
+  /** 与同中枢其它实例共用的熔断状态；缺省每实例独立 */
+  cooldownState?: StorageCooldownState;
   /** 可选 Bearer token（中枢开启鉴权时需要） */
   token?: string | null;
   fetchImpl?: typeof fetch;
@@ -296,7 +313,8 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
   const tags = opts.tags ?? [];
 
   /**
-   * 连接熔断器（进程内，按适配器实例；0 = 未跳闸）。
+   * 连接熔断器（进程内；注入 cooldownState 时同中枢多实例共用，
+   * 否则按适配器实例隔离；0 = 未跳闸）。
    *
    * 解决的问题：中枢没启动时，原来的实现对每个请求都老老实实去连一次
    * localhost:8787，再在 getFileContent 的 catch 里刷一条 console.error。
@@ -311,14 +329,14 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
    *     输出一条 info，让「中枢回来了」在日志里可见。
    *   - 跳闸告警按冷静期窗口去重：每个窗口最多一条 warn，不是每个请求一条。
    */
-  let unreachableUntil = 0;
+  const cooldownState = opts.cooldownState ?? { unreachableUntil: 0 };
 
   /** 连接级故障：跳闸并抛出（告警按窗口去重） */
   function tripOnConnectionFailure(reason: string): never {
     // 单调时钟算冷静期（时长比较与墙钟等价；Cache Components 预渲染
     // 路径不允许 Date.now()，performance.now() 可用）。
     const now = performance.now();
-    if (now >= unreachableUntil) {
+    if (now >= cooldownState.unreachableUntil) {
       console.warn(
         cooldownMs > 0
           ? "[storage] 58q8中枢不可达（" +
@@ -335,13 +353,13 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
               "。连接熔断已关闭（cooldownMs=0），读取回退构建期基线（未启动中枢时此为预期状态，不是故障）。",
       );
     }
-    unreachableUntil = now + cooldownMs;
+    cooldownState.unreachableUntil = now + cooldownMs;
     throw new StorageError("58q8中枢不可达（" + base + "）：" + reason, undefined, true);
   }
 
   /** 冷静期内不发新连接，直接以连接级错误快速失败 */
   function throwIfCoolingDown(): void {
-    if (performance.now() < unreachableUntil) {
+    if (performance.now() < cooldownState.unreachableUntil) {
       throw new StorageError(
         "58q8中枢不可达（" + base + "，连接冷静期内，跳过连接尝试）",
         undefined,
@@ -352,8 +370,8 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
 
   /** 成功响应：复位熔断器；若此前处于故障态，输出一条恢复日志 */
   function noteSuccess(): void {
-    if (unreachableUntil !== 0) {
-      unreachableUntil = 0;
+    if (cooldownState.unreachableUntil !== 0) {
+      cooldownState.unreachableUntil = 0;
       console.info("[storage] 58q8中枢连接已恢复（" + base + "）");
     }
   }

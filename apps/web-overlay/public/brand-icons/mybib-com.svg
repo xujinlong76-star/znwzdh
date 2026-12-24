@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%">
+  <!-- Main Bookmark Body -->
+  <path d="M 12 8 H 36 L 52 24 V 56 L 32 44 L 12 56 Z" fill="#4285f4" />
+  
+  <!-- Folded Corner (Darker shade for depth) -->
+  <path d="M 36 8 V 24 H 52 Z" fill="#1967d2" />
+</svg>

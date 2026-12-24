@@ -1,0 +1,19 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  fill="none"
+  viewBox="0 0 16 16"
+>
+  <style>
+    #logo { fill: black; }
+    @media (prefers-color-scheme: dark) {
+      #logo { fill: white; }
+    }
+  </style>
+  <path
+    id="logo"
+    fill-rule="evenodd"
+    d="M15 1H1v3.704a3.294 3.294 0 0 1 0 6.589V15h14V1Z"
+    clip-rule="evenodd"
+  />
+</svg>
+

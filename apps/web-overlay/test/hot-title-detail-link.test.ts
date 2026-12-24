@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * /hot 标题链进站内详情（UX #2）：榜单卡片标题点按应进 `/site/{id}` 站内
+ * /hot 标题链进站内详情（UX #2）：榜单卡片标题点按应进 `/site/{slug}` 站内（slug 化后经 siteDetailPath 生成，无 slug 时回退 id）
  * 详情页，而不是新标签页直接跳外站；右上角图标按钮保留为唯一站外直达。
  * 与首页 navigation-card.tsx 的「标题内链」模型一致。
  *
@@ -17,8 +17,8 @@ const SRC = join(import.meta.dirname, '..', 'src', 'app', 'hot', 'hot-view.tsx')
 const code = readFileSync(SRC, 'utf8')
 
 describe('/hot 标题链进站内详情', () => {
-  it('标题锚点是站内详情内链 /site/{id}，不是外链', () => {
-    const idx = code.indexOf('href={`/site/${encodeURIComponent(site.id)}`}')
+  it('标题锚点是站内详情内链 siteDetailPath(site)，不是外链', () => {
+    const idx = code.indexOf('href={siteDetailPath(site)}')
     expect(idx).toBeGreaterThan(-1)
     const tag = code.slice(Math.max(0, idx - 200), code.indexOf('title={site.title}', idx))
     expect(tag).toContain('<SiteCard')

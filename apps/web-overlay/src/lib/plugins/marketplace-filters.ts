@@ -43,7 +43,12 @@ export const MARKETPLACE_KIND_LABELS: Record<MarketplaceKind, string> = {
 
 /** kind → 中文标签；未知 kind 回退原始值（不编标签）。 */
 export function marketplaceKindLabel(kind: string): string {
-  return includes(MARKETPLACE_KINDS, kind) ? MARKETPLACE_KIND_LABELS[kind] : kind
+  return isMarketplaceKind(kind) ? MARKETPLACE_KIND_LABELS[kind] : kind
+}
+
+/** 判断查询参数是否为受支持的插件类型；未知 kind 必须由调用方显式处理，不得静默当成不过滤。 */
+export function isMarketplaceKind(value: string): value is MarketplaceKind {
+  return includes(MARKETPLACE_KINDS, value)
 }
 
 /** 计数型排序（安装 / 星标 / 评分 / 飙升）。任一排序的键全 0 时只剩 created_at
@@ -174,7 +179,7 @@ export function parseMarketplaceFilters(search: string): MarketplaceFilterState 
   const rawSort = params.get('sort')?.trim() ?? ''
   const rawStarred = params.get('starred')?.trim() ?? ''
   return {
-    kind: includes(MARKETPLACE_KINDS, rawKind) ? rawKind : '',
+    kind: isMarketplaceKind(rawKind) ? rawKind : '',
     q: params.get('q')?.trim() ?? '',
     sort: includes(MARKETPLACE_SORTS, rawSort) ? rawSort : DEFAULT_MARKETPLACE_SORT,
     starred: rawStarred === '1' || rawStarred === 'true',

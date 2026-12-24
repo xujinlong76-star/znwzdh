@@ -12,6 +12,7 @@ import {
 import {
   buildMarketplaceQuery,
   DEFAULT_MARKETPLACE_SORT,
+  isMarketplaceKind,
   marketplaceKindLabel,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
@@ -21,8 +22,21 @@ import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { marketplaceItemListLd } from '@/lib/plugins/marketplace-itemlist'
 import { JsonLd } from '@/components/json-ld'
 import { marketplaceCatalogHref } from '@/lib/plugins/marketplace-catalog'
-import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, planMarketSeedBlocks } from '@/lib/market-seed-plan'
+import { capMarketSeedItems, MARKET_LIST_PAGE_SIZE, marketSeedLimitForView, planMarketSeedBlocks } from '@/lib/market-seed-plan'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
+
+/**
+ * 从查询参数中取出「显式传入但不在白名单」的 kind。
+ * 未知 kind 不能交给 parseMarketplaceFilters 静默清空：那会让带错参数的
+ * 用户回退看到全量市场（12-23 深测），默认视图还可能被收录。
+ */
+function invalidMarketplaceKind(
+  sp: Record<string, string | string[] | undefined>,
+): string | null {
+  const raw = sp.kind
+  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? ''
+  return value !== '' && !isMarketplaceKind(value) ? value : null
+}
 
 /**
  * 插件市场首页（服务端取数 + 客户端岛渲染）。
@@ -136,7 +150,9 @@ export async function generateMetadata({
   const sp = await searchParams
   const state = parseMarketplaceFilters(searchToString(sp))
   const shortlinkInvalid = isShortlinkInvalidNotice(sp)
+  const invalidKind = invalidMarketplaceKind(sp)
   const filtered =
+    invalidKind !== null ||
     Boolean(state.kind || state.q || state.starred) ||
     state.sort !== DEFAULT_MARKETPLACE_SORT ||
     shortlinkInvalid
@@ -155,13 +171,17 @@ export async function generateMetadata({
       ).then((list) => list === null || list.items.length === 0)
   const canonical = `/marketplace${buildMarketplaceQuery({ ...state, starred: false })}`
   const title = clampMetaTitle(
-    state.q
+    invalidKind !== null
+      ? '插件市场 · 类型无效'
+      : state.q
       ? `插件市场 · 搜索「${state.q}」`
       : state.kind
         ? `插件市场 · ${state.kind}`
         : '插件市场',
   )
-  const description = state.q
+  const description = invalidKind !== null
+    ? '请求的插件类型不存在，请返回插件市场浏览全部插件。'
+    : state.q
     ? `在插件市场搜索「${state.q}」的结果，包含网址包、工作台预设与主题扩展。`
     : '声明式网址包、工作台预设与个性化配色主题扩展中心'
   return {
@@ -199,12 +219,35 @@ export default function MarketplacePage({
   )
 }
 
-async function MarketplaceBody({
+export async function MarketplaceBody({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const sp = await searchParams
+  const invalidKind = invalidMarketplaceKind(sp)
+  if (invalidKind !== null) {
+    return (
+      <Container as="main" id="main-content">
+        <div className="py-6 sm:py-10">
+          <div
+            data-testid="marketplace-invalid-kind"
+            role="alert"
+            className="rounded-lg border border-border bg-muted/40 p-4 space-y-2"
+          >
+            <p className="text-sm font-medium">无效的插件类型：{invalidKind}</p>
+            <p className="text-sm text-muted-foreground">
+              目前支持的插件类型为网站包、工作台预设、主题、搜索引擎包与组合包。
+            </p>
+            <a href="/marketplace" className="inline-flex min-h-11 items-center text-sm text-primary underline">
+              返回插件市场浏览全部插件
+            </a>
+          </div>
+        </div>
+        <Footer />
+      </Container>
+    )
+  }
   const { kind, q, sort, starred } = parseMarketplaceFilters(searchToString(sp))
   const hasFilter = Boolean(q || kind || starred) || sort !== DEFAULT_MARKETPLACE_SORT
   // 短链打不开时 /s 处理器 302 到这里（?shortlink=invalid）：以前参数没人读，

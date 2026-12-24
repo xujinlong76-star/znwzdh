@@ -72,6 +72,9 @@ export const STATIC_PATHS = [
   // 插件分类浏览：页面可索引（canonical 自指、无 noindex）、站内有入链
   // （首页 spotlight + 分类页），此前不在 sitemap（#844 量化发现的 sitemap 孤儿）。
   '/marketplace/categories',
+  // 全部插件目录第 1 页：页面层明示第 1 页有意收录（page≥2 才 noindex）、
+  // canonical 自指、分类页有内链，此前不在 sitemap（每小时维护 2026-12-24 核对）。
+  '/marketplace/categories/all/1',
   '/hot',
   '/brief',
   '/drama',

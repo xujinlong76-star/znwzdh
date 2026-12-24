@@ -70,6 +70,8 @@ import {
   type TrashSource,
 } from '@/lib/favorites-trash'
 import { onStorageChange, readRaw, readRawOrThrow, removeRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
+import { epochResetNeeded, readSeenClearEpoch, writeSeenClearEpoch } from '@/lib/favorites-clear-epoch'
+import { clearOutbox, writeConflicts } from '@/lib/favorites-sync-outbox'
 import { __resetRestoreAtForTests, clearRestoreAt, readRestoreAtOverrides, setRestoreAt } from './favorites-restore-at'
 export { __resetRestoreAtForTests, readRestoreAtOverrides } from './favorites-restore-at'
 
@@ -1591,6 +1593,10 @@ export interface FavoritesSyncStatus {
   remoteRemoved: number
   /** U-371：最近一次同步被另一台设备的更新版本覆盖（LWW 跳过）的 op 数 */
   skipped?: number
+  /** clear_epoch：最近一次同步察觉其它设备已清除并完成重置收敛 */
+  epochReset?: boolean
+  /** clear_epoch：被整批拒绝、本机已丢弃的离线改动数 */
+  epochRejected?: number
   error?: string
 }
 
@@ -1619,6 +1625,8 @@ export function readSyncStatus(): FavoritesSyncStatus | null {
       pushed: Number(parsed.pushed) || 0,
       remoteRemoved: Number(parsed.remoteRemoved) || 0,
       skipped: typeof parsed.skipped === 'number' ? parsed.skipped : undefined,
+      epochReset: parsed.epochReset === true ? true : undefined,
+      epochRejected: typeof parsed.epochRejected === 'number' ? parsed.epochRejected : undefined,
       error: typeof parsed.error === 'string' ? parsed.error : undefined,
     }
   } catch {
@@ -1712,18 +1720,20 @@ async function syncBatchWithRetry(
   ops: FavoriteSyncOp[],
   since: number,
   onFail: (error: unknown) => void,
+  /** clear_epoch：本机已见清除代际，每次 sync 恒带（198 契约 5） */
+  clearEpoch?: number,
 ): Promise<HubFavoritesSyncPayload | null> {
   let retryable = false
   const mark = (error: unknown) => {
     onFail(error)
     retryable = describeDegrade(error, '云端收藏').retryable
   }
-  const first = await syncFavoritesBatch(ops, since, mark)
+  const first = await syncFavoritesBatch(ops, since, mark, clearEpoch)
   if (first) return first
   for (const delay of [300, 900]) {
     if (!retryable) return null
     await new Promise((resolve) => setTimeout(resolve, delay))
-    const retried = await syncFavoritesBatch(ops, since, mark)
+    const retried = await syncFavoritesBatch(ops, since, mark, clearEpoch)
     if (retried) return retried
   }
   return null
@@ -1938,6 +1948,16 @@ export interface CloudSyncResult {
   nextItems: LocalFavorite[] | null
   /** 本次同步中被「另一台设备」删除的条数（墓碑），用于给用户可见提示 */
   remoteRemoved: number
+  /**
+   * clear_epoch（198 契约 5）：本次同步察觉收藏已在其它设备清除，
+   * 本机已丢弃 outbox/脏集合/冲突队列并 cursor 归零全量重拉；
+   * nextItems/cloudFolders 是清除后云端全集，页面须明示通知用户。
+   */
+  epochReset?: boolean
+  /** clear_epoch：服务端当前清除代际（旧服务端不回时为 undefined） */
+  clearEpoch?: number
+  /** clear_epoch：因代际过期被整批拒绝、本机已丢弃的离线改动数 */
+  epochRejected?: number
 }
 
 /**
@@ -2127,11 +2147,16 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
     let appliedCount = 0
     let truncatedCount = 0
     const skippedIds: string[] = []
+    // clear_epoch（198 契约 5）：每次 sync 带已见代际；响应代际变大
+    // = 收藏已在其它设备清除，本批 ops 已被整批拒绝，须重置收敛。
+    const seenEpoch = readSeenClearEpoch(identity)
+    let responseEpoch: number | undefined
+    let epochRejectedCount = 0
 
     // 所有分片都用同一个 since：这样每片的响应都覆盖「自游标以来的全部变化」，
     // 不会因为逐片推进游标而漏掉「at 早于新游标」的条目（拼接后按 siteId 去重）。
     for (const chunk of chunks) {
-      const result = await syncBatchWithRetry(chunk, since, onFail)
+      const result = await syncBatchWithRetry(chunk, since, onFail, seenEpoch)
       if (!result) {
         writeSyncStatus({ at: Date.now(), ok: false, pushed: 0, remoteRemoved: 0, error: failure.message })
         return {
@@ -2161,11 +2186,15 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
       // （老桩 applied 只是增量条数，remove 批的 applied=0 是常态）。
       // 新服务端恒回 skippedSiteIds（可为空数组），该分支只兜底旧服务端。
       else if (typeof result.skipped === 'number' && result.skipped > 0) skippedIds.push(...chunk.map((o) => o.siteId))
+      if (typeof result.clearEpoch === 'number') responseEpoch = result.clearEpoch
+      if (typeof result.epochRejected === 'number') epochRejectedCount += result.epochRejected
+      // 代际已变：后续分片同样会被整批拒绝，不再逐片撞墙，直接进重置收敛
+      if (epochResetNeeded(seenEpoch, responseEpoch)) break
     }
 
     // 本机没有可推条目时仍需拉取：首拉（since=0）要全集，已有游标时要知道云端新增与墓碑
     if (chunks.length === 0) {
-      const pulled = await syncBatchWithRetry([], since, onFail)
+      const pulled = await syncBatchWithRetry([], since, onFail, seenEpoch)
       if (!pulled) {
         writeSyncStatus({ at: Date.now(), ok: false, pushed: 0, remoteRemoved: 0, error: failure.message })
         return {
@@ -2187,6 +2216,58 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
       version = pulled.version
       folders = pulled.folders
       truncatedCount += typeof pulled.truncatedNotes === 'number' ? pulled.truncatedNotes : 0
+      if (typeof pulled.clearEpoch === 'number') responseEpoch = pulled.clearEpoch
+      if (typeof pulled.epochRejected === 'number') epochRejectedCount += pulled.epochRejected
+    }
+
+    // clear_epoch 重置收敛（198 契约 5）：响应代际 > 已见 = 收藏已在
+    // 其它设备清除。丢弃 outbox/脏集合/冲突队列与撤销时刻覆盖，清本地
+    // 收藏与文件夹（nextItems/cloudFolders 只取清除后云端全集），
+    // cursor 归零全量拉，更新已见代际；绝不把本地旧条目自动重推。
+    if (epochResetNeeded(seenEpoch, responseEpoch)) {
+      const newEpoch = responseEpoch
+      clearRestoreAt([...readDirty(), ...local.map((f) => f.siteId)])
+      clearDirty()
+      await clearOutbox().catch(() => {})
+      await writeConflicts([]).catch(() => {})
+      try {
+        removeRaw(SYNC_CURSOR_PREFIX + identity)
+      } catch {
+        /* 游标清不掉时全量拉结果仍覆盖本地，下次同步自愈 */
+      }
+      // 全量拉（ops=[] + since=0 + 新代际）：拿到清除后云端全集与文件夹。
+      // 拉失败也先收敛到空并更新已见——本地旧条目绝不能因为一次拉取
+      // 失败就留下来，下次同步 since=0 全量拉会把云端全集补回来。
+      const full = await syncBatchWithRetry([], 0, onFail, newEpoch)
+      const fullAlive = full ? full.items.filter((item) => item.deletedAt == null) : []
+      const fullFolders = full ? full.folders : []
+      if (full && full.version > 0) writeSyncCursor(identity, full.version)
+      writeSeenClearEpoch(identity, newEpoch)
+      writeSyncStatus({
+        at: Date.now(),
+        ok: true,
+        pushed: ops.length,
+        remoteRemoved: 0,
+        epochReset: true,
+        epochRejected: epochRejectedCount,
+      })
+      return {
+        ok: true,
+        localCount: local.length,
+        pushed: ops.length,
+        applied: 0,
+        skipped: 0,
+        truncatedNotes: 0,
+        cloud: fullAlive,
+        cloudFolders: fullFolders,
+        retryable: false,
+        // 本地旧条目整体丢弃：nextItems 只由清除后云端全集构成
+        nextItems: mergeCloudFavorites([], fullAlive),
+        remoteRemoved: 0,
+        epochReset: true,
+        clearEpoch: newEpoch,
+        epochRejected: epochRejectedCount,
+      }
     }
 
     // 游标只在全部请求成功后推进一次（失败时保持原值，重试仍覆盖这段区间，幂等）
@@ -2329,10 +2410,16 @@ export async function syncFavoritesToCloud(): Promise<CloudSyncResult> {
       retryable: false,
       nextItems,
       remoteRemoved,
+      // clear_epoch：透传当前代际（与已见相等才走到这里；旧服务端为 undefined）
+      clearEpoch: responseEpoch,
+      epochRejected: epochRejectedCount,
     }
   }
 
   // D2#3 匿名传播：已删脏条目先补 DELETE（失败保留脏标记），现存脏条目 add 后补 PATCH；
+  // clear_epoch 口径：匿名身份按浏览器隔离、逐条端点属显式单条写放行
+  // （契约 6），本机清除时 clearCloud 同步清本地+队列；登录合并的
+  // 清除前匿名数据三选一确认归 128 接缝，不在此静默门控。
   // merge 前剔除未确认删除的云端行，离线删除不复活、备注不被旧值覆盖。
   const dirtyKeysByCanonical = new Map<string, string[]>()
   for (const siteId of readDirty()) { const c = resolveMovedSiteIdById(siteId); dirtyKeysByCanonical.set(c, [...(dirtyKeysByCanonical.get(c) ?? []), siteId]) }

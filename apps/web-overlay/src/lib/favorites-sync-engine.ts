@@ -28,6 +28,7 @@ import {
 } from './favorites-sync'
 import {
   appendMutation,
+  clearOutbox,
   readConflicts,
   readLastSyncedAt,
   readOutbox,
@@ -43,6 +44,16 @@ export interface PushResult {
   errorKind?: SyncErrorKind;
   /** 服务端检测到的冲突（若服务端做了三方判定） */
   conflicts?: SyncConflictItem[];
+  /**
+   * clear_epoch（198 契约 5）：响应代际大于本机已见——收藏已在其它
+   * 设备清除。引擎须整体丢弃 outbox 与冲突队列，绝不重推旧条目；
+   * 本地收藏/文件夹清理由 syncFavoritesToCloud 的重置收敛落地。
+   */
+  epochReset?: boolean;
+  /** clear_epoch：服务端当前代际 */
+  clearEpoch?: number;
+  /** clear_epoch：本批被整批拒绝的 op 数 */
+  epochRejected?: number;
 }
 
 interface SyncEngineOptions {
@@ -162,7 +173,20 @@ export function createFavoritesSyncEngine(opts: SyncEngineOptions): FavoritesSyn
     const batch = outbox.slice(0, 100)
     try {
       const result = await opts.push(batch)
-      if (result.ok) {
+      if (result.ok && result.epochReset) {
+        // clear_epoch 代际变化：整队（含未推的剩余批次）与冲突队列一并
+        // 丢弃——它们都是清除前代际的本机改动，重推即回灌复活。
+        // 不走冲突合并、不保留脏标记；本地条目清理由全量重拉落地。
+        await clearOutbox()
+        outbox = []
+        conflicts = []
+        await writeConflicts(conflicts)
+        lastSyncedAtMs = Date.now()
+        await writeLastSyncedAt(lastSyncedAtMs)
+        error = undefined
+        retryCount = 0
+        nextRetryAtMs = null
+      } else if (result.ok) {
         await removeMutations(batch.map((m) => m.mutationId))
         outbox = outbox.filter((m) => !batch.some((b) => b.mutationId === m.mutationId))
         if (result.conflicts && result.conflicts.length > 0) {

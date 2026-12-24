@@ -14,6 +14,7 @@
  *   423/密钥问题  → e2ee_locked
  */
 import { syncFavoritesBatch, type FavoriteSyncOp, type HubFavoritesSyncPayload } from './navhub-api/favorites';
+import { epochResetNeeded } from './favorites-clear-epoch'
 import type { OutboxMutation, SyncConflictItem, SyncErrorKind } from './favorites-sync'
 import type { PushResult } from './favorites-sync-engine'
 
@@ -73,6 +74,15 @@ interface FavoritesPushDeps {
   setSince: (v: number) => void;
   /** 把云端返回的 items 落到本地（含墓碑删除） */
   applyRemote: (payload: HubFavoritesSyncPayload) => Promise<void> | void;
+  /** clear_epoch：本机已见清除代际（198 契约 5，每次 sync 恒带） */
+  getClearEpoch?: () => number;
+  /**
+   * clear_epoch：响应代际变大时通知页面触发全量重置收敛
+   * （syncFavoritesToCloud 丢弃脏集合/清本地/cursor 归零全量拉）。
+   * 注意：此处不写已见 epoch——写了主同步链就察觉不到代际变化，
+   * 本地旧条目不会被清；已见代际只由重置收敛/清除动作落地。
+   */
+  onEpochReset?: (clearEpoch: number, epochRejected: number) => void;
 }
 
 /**
@@ -93,15 +103,24 @@ export function createFavoritesPush(deps: FavoritesPushDeps) {
     // 用对象包装而非 let 变量：TS 对「闭包里赋值的 let」会做控制流窄化，
     // 在 await 之后读到的是 never（编译器认为它没被赋值过）。
     const failureRef: { kind: SyncErrorKind | null } = { kind: null }
+    const seenEpoch = deps.getClearEpoch?.() ?? 0
     const payload = await syncFavoritesBatch(ops, deps.getSince(), (err) => {
       // degrade() 把失败吞成 null，这里捕获原因用于分型
       const status = (err as { status?: number })?.status ?? null
       const message = (err as { message?: string })?.message
       failureRef.kind = classifySyncError(status, message)
-    })
+    }, seenEpoch)
 
     if (!payload) {
       return { ok: false, errorKind: failureRef.kind ?? 'network_timeout' }
+    }
+
+    // clear_epoch 代际变化：本批 ops 已被服务端整批拒绝（epochRejected），
+    // 旧增量不应用、游标不推进——引擎丢弃整队，页面触发全量重置收敛。
+    if (epochResetNeeded(seenEpoch, payload.clearEpoch)) {
+      const epochRejected = typeof payload.epochRejected === 'number' ? payload.epochRejected : ops.length
+      deps.onEpochReset?.(payload.clearEpoch, epochRejected)
+      return { ok: true, epochReset: true, clearEpoch: payload.clearEpoch, epochRejected }
     }
 
     // 先应用远端（含墓碑删除），再回报成功

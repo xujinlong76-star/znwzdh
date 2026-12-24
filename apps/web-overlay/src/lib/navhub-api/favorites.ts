@@ -71,6 +71,14 @@ export interface HubFavoritesSyncPayload {
   truncatedNotes?: number
   /** 3c：本批 op 时间戳被服务端钳进 [now−30d, now+5min] 的条数（>0 说明本机时钟漂移） */
   clampedOps?: number
+  /**
+   * clear_epoch（198 契约 3）：服务端当前清除代际，恒带（含 pull-only）。
+   * 大于本机已见代际 = 收藏已在其它设备清除，本机必须丢弃队列全量重拉。
+   * 旧服务端不回此字段（undefined = 代际未知，按旧行为处理）。
+   */
+  clearEpoch?: number
+  /** clear_epoch：本批因代际过期被整批拒绝的 op 数（applied 不含它们） */
+  epochRejected?: number
   /** 3d 分页：服务端单页响应字段；syncFavoritesBatch 内部已循环拉完，合并回执恒为 false */
   hasMore?: boolean
   nextCursor?: string | null
@@ -139,6 +147,12 @@ export async function syncFavoritesBatch(
   ops: FavoriteSyncOp[],
   since: number,
   onDegraded?: DegradedHandler,
+  /**
+   * clear_epoch（198 契约 5）：本机已见清除代际，每次 sync 恒带。
+   * 不传 = 旧客户端语义（服务端视为 0）；新调用方必须传已见值，
+   * 否则账号清除过（epoch>0）时本批 ops 会被整批拒绝。
+   */
+  clearEpoch?: number,
 ): Promise<HubFavoritesSyncPayload | null> {
   return degrade<HubFavoritesSyncPayload | null>(
     null,
@@ -148,7 +162,13 @@ export async function syncFavoritesBatch(
           method: 'POST',
           signal: readSignal(undefined),
           headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ops: first ? ops : [], since, limit: SYNC_PAGE_LIMIT, ...(cursor ? { cursor } : {}) }),
+          body: JSON.stringify({
+            ops: first ? ops : [],
+            since,
+            limit: SYNC_PAGE_LIMIT,
+            ...(clearEpoch !== undefined ? { clearEpoch } : {}),
+            ...(cursor ? { cursor } : {}),
+          }),
         })
         if (!res.ok) {
           const detail = await hubServerMessage(res)
@@ -385,13 +405,27 @@ export async function updateFavoriteMeta(
   )
 }
 
-/** 清空云端收藏 */
-export async function clearCloudFavorites(identity: string, onDegraded?: DegradedHandler): Promise<boolean> {
-  return degrade(
-    false,
+/**
+ * 清空云端收藏（clear_epoch 触发点①）：服务端同事务 epoch+1 + 软删墓碑
+ * + 删文件夹，响应带新 clearEpoch。调用方必须把新代际写进已见 epoch，
+ * 否则本机下次 sync 会误判「其它设备清除」走重置通知。
+ * 失败返回 null；旧服务端不回 clearEpoch 时 clearEpoch 为 undefined。
+ */
+export async function clearCloudFavorites(
+  identity: string,
+  onDegraded?: DegradedHandler,
+): Promise<{ removed?: number; foldersRemoved?: number; clearEpoch?: number } | null> {
+  return degrade<{ removed?: number; foldersRemoved?: number; clearEpoch?: number } | null>(
+    null,
     async () => {
-      await sendJson('/api/favorites', 'DELETE', undefined, undefined, anonHeaders(identity))
-      return true
+      const data = await sendJson<{ removed?: number; foldersRemoved?: number; clearEpoch?: number }>(
+        '/api/favorites',
+        'DELETE',
+        undefined,
+        undefined,
+        anonHeaders(identity),
+      )
+      return data ?? {}
     },
     onDegraded,
   )

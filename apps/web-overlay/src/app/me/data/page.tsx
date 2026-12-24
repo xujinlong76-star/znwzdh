@@ -6,7 +6,7 @@
  * 所有动作均走 BFF `/api/me/*`（会话签名身份），不接受客户端自报 userId。
  * 解决三大痛点：
  *  1. 过去「只能导出 JSON，不能导入恢复」：新增 `/api/me/import` 备份文件上传与粘贴还原；
- *  2. 过去「想清部分数据只能整号删除」：新增 `/api/me/prune` 分域精细化清理（搜索历史/行为画像/金库/CRDT/AI配置）；
+ *  2. 过去「想清部分数据只能整号删除」：新增 `/api/me/prune` 分域精细化清理（收藏/搜索历史/行为画像/金库/CRDT/AI配置）；
  *  3. 过去「自检说原文已留档，但界面里没有任何地方能看到它」：新增 <QuarantineZone />，
  *     本机隔离副本在这里列出、展开对照、下载、并回收藏或显式删除。
  */
@@ -77,18 +77,26 @@ import {
   Upload,
   Zap,
 } from 'lucide-react'
-import { readSessionRaw, removeSessionRaw, writeSessionRaw, writeSessionRawOrThrow } from '@/lib/browser-storage'
+import { readSessionRaw, removeRaw, removeSessionRaw, writeRaw, writeSessionRaw, writeSessionRawOrThrow } from '@/lib/browser-storage'
+import { FAVORITES_PRUNE_COPY, writeSeenClearEpoch } from '@/lib/favorites-clear-epoch'
+import { getIdentity } from '@/lib/identity'
+import { clearOutbox, writeConflicts } from '@/lib/favorites-sync-outbox'
 
 
 type ViewState = 'loading' | 'anonymous' | 'ready' | 'deleted' | 'error'
 
-type PruneDomain = 'search_history' | 'events_profile' | 'vault' | 'crdt' | 'llm_config'
+type PruneDomain = 'favorites' | 'search_history' | 'events_profile' | 'vault' | 'crdt' | 'llm_config'
 
 const PRUNE_OPTIONS: ReadonlyArray<{
   id: PruneDomain
   label: string
   description: string
 }> = [
+  {
+    id: 'favorites',
+    label: '仅清空云端收藏与收藏夹',
+    description: FAVORITES_PRUNE_COPY,
+  },
   {
     id: 'search_history',
     label: '仅清空云端搜索历史',
@@ -467,12 +475,33 @@ export default function MeDataPage() {
           body: JSON.stringify({ domains: [domain] }),
           cache: 'no-store',
         })
-        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          error?: string
+          clearEpoch?: number
+        }
         if (!res.ok || !data.ok) {
           throw new Error(data.error || '清理失败')
         }
         setConfirmPruneDomain(null)
-        toast({ title: '所选数据域已成功清理', description: '你的收藏夹与其余账户数据完好无损。' })
+        if (domain === 'favorites') {
+          // clear_epoch：本机发起的清除写已见代际 + 丢弃待推队列/脏集合
+          // + cursor 归零，下次收藏同步全量拉清除后全集，旧条目不回灌。
+          const identity = getIdentity()
+          if (identity && typeof data.clearEpoch === 'number') {
+            writeSeenClearEpoch(identity, data.clearEpoch)
+            removeRaw('navhub.favorites.sync.v1.' + identity)
+          }
+          writeRaw('navhub.favorites.dirty.v1', '[]')
+          await clearOutbox().catch(() => {})
+          await writeConflicts([]).catch(() => {})
+          toast({
+            title: '云端收藏已清空',
+            description: '其它设备下次联网会自动变空，离线改动不会再传上来；本机收藏将在下次同步时与云端保持一致。',
+          })
+        } else {
+          toast({ title: '所选数据域已成功清理', description: '你的收藏夹与其余账户数据完好无损。' })
+        }
         void loadSummary()
       } catch (err) {
         setError(err instanceof Error ? err.message : '按域清理失败')

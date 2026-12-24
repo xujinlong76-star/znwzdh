@@ -340,6 +340,9 @@ export function HomeDramaCinema({ initial }: { initial?: CinemaInitialData }) {
           <p className="mt-3 border-t border-white/10 pt-2 text-[11px] leading-relaxed text-zinc-400">
             按站内编辑推荐顺序排列；全站真实热度统计还在积累中，暂不冒充播放量榜单。
           </p>
+          <p className="mt-2 text-[11px] leading-relaxed text-zinc-400">
+            平台入口为站内收录的外链，本站不播放视频，点开在原平台观看；海报为装饰图、非剧照。真榜单与档期见短剧专区，来源在专区页标注。
+          </p>
         </aside>
       </div>
 

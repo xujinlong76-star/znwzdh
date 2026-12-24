@@ -62,6 +62,13 @@ export interface UnifiedDrama {
   externalUrl?: string;
 }
 
+/** 来源标注一条（PR1，与 API 侧 sanitizeDramaSources 输出同形）。 */
+export interface DramaSourceAttribution {
+  kind: "rankings" | "calendar";
+  name: string;
+  url: string;
+}
+
 /** GET /api/drama/unified 的返回体（与 apps/api/src/routes/drama-unified.ts 同形）。 */
 export interface DramaUnifiedResponse {
   ok: true;
@@ -75,6 +82,11 @@ export interface DramaUnifiedResponse {
   total: number;
   items: UnifiedDrama[];
   error?: string;
+  /**
+   * 来源标注（恰 4 条：三榜 rankings + 预约榜 calendar）；旧快照
+   * 或 empty 时省略，前端经 resolveDramaSources 回落常量标注。
+   */
+  sources?: DramaSourceAttribution[];
 }
 
 /** 统一 JSON 的 dr_ 哈希 id 形状（scripts/adaptDramas.ts 的 makeStableId）。 */
@@ -105,6 +117,8 @@ export function projectDramaUnifiedInitial(
     snapshotDate: data.snapshotDate,
     total: data.total,
     ...(data.error !== undefined ? { error: data.error } : {}),
+    // 来源标注是页头真渲染内容，投影保留；缺失时省略不编造。
+    ...(data.sources !== undefined ? { sources: data.sources } : {}),
     items: data.items.map((item) => {
       const { monetization: _dropped, normalizedBaseTitle, ...rest } = item;
       return normalizedBaseTitle !== undefined &&

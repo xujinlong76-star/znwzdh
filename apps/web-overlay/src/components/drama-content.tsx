@@ -32,7 +32,14 @@ import {
   latestEpisodeText,
 } from "@/lib/drama-watch-stats";
 import { buildDramaMigration } from "@/lib/drama-watch-migration";
-import type { DramaUnifiedResponse } from "@/lib/drama-unified";
+import type {
+  DramaSourceAttribution,
+  DramaUnifiedResponse,
+} from "@/lib/drama-unified";
+import {
+  DRAMA_SOURCE_INDEX_URL,
+  resolveDramaSources,
+} from "@/lib/drama-sources";
 import {
   countUnifiedDramasForSite,
   dramaSnapshotAge,
@@ -105,6 +112,51 @@ function DramaSourceBadge({ snapshotDate }: { snapshotDate: string | null }) {
     >
       数据口径 · {age ? age.label : snapshotDate ? `快照 ${snapshotDate}` : "每日快照"}
     </span>
+  );
+}
+
+/**
+ * 页头可见来源行（PR1）：徽章 title 全文保留，本行把来源与版权
+ * 升级为常驻可见；failed/empty/loading 时 sources 传 undefined，
+ * 回落常量保标注不消失。外链一律 safeHref + noopener。
+ */
+function DramaSourceAttributionLine({
+  snapshotDate,
+  sources,
+}: {
+  snapshotDate: string | null;
+  sources?: DramaSourceAttribution[];
+}) {
+  const resolved = resolveDramaSources(sources);
+  return (
+    <div className="mt-3 max-w-3xl text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+      <p>
+        数据来源：榜单与开播档期来自
+        <a
+          href={safeHref(DRAMA_SOURCE_INDEX_URL)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          搜短剧
+        </a>
+        公开榜单与预约榜的每日快照{snapshotDate ? `（${snapshotDate}）` : ""}
+        ，仅供参考、以原站为准。本站不存储、不播放视频，点开剧名在原站查看；剧名与榜单信息版权归原权利方所有。
+      </p>
+      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+        {resolved.map((source) => (
+          <a
+            key={`${source.kind}-${source.url}`}
+            href={safeHref(source.url)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100"
+          >
+            {source.name}
+          </a>
+        ))}
+      </p>
+    </div>
   );
 }
 
@@ -424,6 +476,10 @@ export function DramaContent({
             {dueCount > 0 ? `今日待看 ${dueCount} 部 · 去追剧清单` : "我的追剧"}
           </Link>
         </p>
+        <DramaSourceAttributionLine
+          snapshotDate={snapshotDate}
+          sources={unified.kind === "ready" ? unified.data.sources : undefined}
+        />
       </header>
 
       {/* P1-6 置顶工具栏：搜剧 + 题材/形态筛选 + “我的追剧”角标（sticky 置顶）。 */}

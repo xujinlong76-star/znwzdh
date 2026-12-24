@@ -10,6 +10,8 @@ import {
   type DramaUnifiedResponse,
   type UnifiedDrama,
 } from "@/lib/drama-unified";
+import { safeHref } from "@/lib/safe-url";
+import { resolveDramaSources } from "@/lib/drama-sources";
 
 /**
  * 开播日历区块（/drama 内；2026-11-30 短剧重构 P2-4 切到统一 JSON，
@@ -130,6 +132,28 @@ export function DramaCalendarSection({
   );
 }
 
+/** 日历脚注（PR1）：档期来源可见标注，预约榜名链接源页。 */
+function CalendarSourceFootnote({ data }: { data: DramaUnifiedResponse }) {
+  const sources = resolveDramaSources(data.sources);
+  const calendarSource =
+    sources.find((s) => s.kind === "calendar") ?? sources[sources.length - 1];
+  return (
+    <p className="mt-4 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+      档期来源：搜短剧预约榜每日快照；预计日期以平台官方为准，改档/延期为快照记录。{" "}
+      {calendarSource ? (
+        <a
+          href={safeHref(calendarSource.url)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          {calendarSource.name}
+        </a>
+      ) : null}
+    </p>
+  );
+}
+
 function CalendarBody({ data, onRetry }: { data: DramaUnifiedResponse; onRetry: () => void }) {
   const calendar = useMemo(
     () => deriveUnifiedCalendar(data.items, data.snapshotDate),
@@ -144,6 +168,7 @@ function CalendarBody({ data, onRetry }: { data: DramaUnifiedResponse; onRetry: 
       <div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
         <p>开播日历暂无数据（本次快照为空），稍后再来。</p>
         <DramaRetryButton onRetry={onRetry} />
+        <CalendarSourceFootnote data={data} />
       </div>
     );
   }
@@ -284,6 +309,8 @@ function CalendarBody({ data, onRetry }: { data: DramaUnifiedResponse; onRetry: 
           </ul>
         </details>
       )}
+
+      <CalendarSourceFootnote data={data} />
     </div>
   );
 }

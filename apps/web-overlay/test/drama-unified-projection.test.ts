@@ -91,6 +91,25 @@ describe("projectDramaUnifiedInitial（/drama 首屏投影，#844）", () => {
     ).toEqual(["dr_2"]);
   });
 
+  it("sources 来源标注保留原样，缺失时不编造（PR1）", () => {
+    const sources = [
+      {
+        kind: "rankings" as const,
+        name: "搜短剧热播榜",
+        url: "https://www.soduanju.com/paihang/rebo.html",
+      },
+      {
+        kind: "calendar" as const,
+        name: "搜短剧预约榜",
+        url: "https://www.soduanju.com/paihang/yuyue.html",
+      },
+    ];
+    const projected = projectDramaUnifiedInitial({ ...snapshot([]), sources });
+    expect(projected.sources).toEqual(sources);
+    // 旧快照无 sources：投影省略，前端回落常量标注，不编造接口值。
+    expect(projectDramaUnifiedInitial(snapshot([])).sources).toBeUndefined();
+  });
+
   it("error 字段透传，空 items 不崩", () => {
     const projected = projectDramaUnifiedInitial({
       ...snapshot([]),

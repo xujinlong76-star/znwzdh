@@ -19,6 +19,7 @@ import {
   type UnifiedFormatFilter,
 } from "@/lib/drama-unified";
 import { localDateKey } from "@/lib/watchlist";
+import { resolveDramaSources } from "@/lib/drama-sources";
 
 /**
  * 真榜单区块（/drama 内，U-D1；2026-11-30 短剧重构 P2-4 切到统一 JSON）。
@@ -231,6 +232,42 @@ export function DramaRankingsSection({
   );
 }
 
+/**
+ * 榜单脚注（PR1）：来源可见标注，当前 tab 榜名链接对应源页
+ * （按 url 后缀匹配 sources，匹配不到按固定顺序回落）。
+ */
+function RankingsSourceFootnote({
+  data,
+  tab,
+}: {
+  data: DramaUnifiedResponse;
+  tab: RankingKind;
+}) {
+  const sources = resolveDramaSources(data.sources);
+  const suffix =
+    tab === "heat" ? "/rebo.html" : tab === "search" ? "/reso.html" : "/shoucang.html";
+  const fallbackIndex = tab === "heat" ? 0 : tab === "search" ? 1 : 2;
+  const currentSource =
+    sources.find((s) => s.kind === "rankings" && s.url.endsWith(suffix)) ??
+    sources[fallbackIndex] ??
+    sources[0];
+  return (
+    <p className="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+      榜单来源：搜短剧热播榜 / 热搜榜（收藏榜按快照内收藏数排序，非源站原榜）；热度为快照当日数值。{" "}
+      {currentSource ? (
+        <a
+          href={safeHref(currentSource.url)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100"
+        >
+          {currentSource.name}
+        </a>
+      ) : null}
+    </p>
+  );
+}
+
 // 榜单主体：按当前榜切换列表，榜单过期时标明上一日快照
 function RankingsBody({
   data,
@@ -261,6 +298,7 @@ function RankingsBody({
       <div className="mt-4 rounded-xl border border-dashed border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900 p-4 text-sm text-zinc-600 dark:text-zinc-400">
         <p>真榜单暂无数据（本次快照为空），稍后再来。</p>
         <DramaRetryButton onRetry={onRetry} />
+        <RankingsSourceFootnote data={data} tab={tab} />
       </div>
     );
   }
@@ -322,10 +360,10 @@ function RankingsBody({
           <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
             共 {list.length} 部
             {filtering ? `（搜索过滤后，原榜 ${rankings[tab].length} 部）` : ""}
-            {tab === "favorites" ? " · 按快照内收藏数排序，不是源站收藏榜原榜" : ""}
           </p>
         </>
       )}
+      <RankingsSourceFootnote data={data} tab={tab} />
     </div>
   );
 }

@@ -31,11 +31,14 @@ import {
   buildDramaCalendarView,
   DRAMA_CALENDAR_SNAPSHOT_KEY,
   shanghaiDateKey,
+  YUYUE_SOURCE_NAME,
+  YUYUE_URL,
   type DramaCalendarSnapshot,
 } from "../../drama/calendar.ts";
 import {
   buildDramaRankingsView,
   DRAMA_RANKINGS_SNAPSHOT_KEY,
+  RANKING_LISTS,
   type DramaRankingsSnapshot,
 } from "../../drama/ranking-lists.ts";
 import { loadDramaFeaturedForCheck } from "../../drama/featured.ts";
@@ -301,6 +304,17 @@ export async function handleDramaUnifiedRefresh(
       rankingsFetchedAt: rankingsAt,
       total: dramas.length,
       items: dramas,
+      // 来源标注（PR1）：恰 4 条，name=sourceName、顺序
+      // rebo→reso→shoucang→calendar，引现有常量零新字面量；
+      // 前端据此渲染可见来源，旧快照无此字段时前端回落常量。
+      sources: [
+        ...RANKING_LISTS.map((config) => ({
+          kind: "rankings" as const,
+          name: config.sourceName,
+          url: config.url,
+        })),
+        { kind: "calendar" as const, name: YUYUE_SOURCE_NAME, url: YUYUE_URL },
+      ],
     });
     summary = {
       ok: true,

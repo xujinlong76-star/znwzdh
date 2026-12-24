@@ -15,6 +15,8 @@ import { loadConfig } from "../src/config.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import {
   DRAMA_CALENDAR_SNAPSHOT_KEY,
+  YUYUE_SOURCE_NAME,
+  YUYUE_URL,
   type DramaCalendarSnapshot,
 } from "../src/drama/calendar.ts";
 import {
@@ -219,12 +221,23 @@ describe("drama_unified_refresh", () => {
       rankingsFetchedAt: number;
       total: number;
       items: Array<Record<string, unknown>>;
+      sources?: Array<{ kind: string; name: string; url: string }>;
     };
     expect(parsed.snapshotDate).toBe("2026-12-11");
     expect(parsed.generatedAt).toBe(new Date(NOW).toISOString());
     expect(parsed.calendarFetchedAt).toBe(NOW);
     expect(parsed.rankingsFetchedAt).toBe(NOW);
     expect(parsed.total).toBe(4);
+    // PR1：payload 带 sources 恰 4 条（name=sourceName，顺序
+    // rebo→reso→shoucang→calendar），引现有常量零新字面量。
+    expect(parsed.sources).toEqual([
+      ...RANKING_LISTS.map((c) => ({
+        kind: "rankings",
+        name: c.sourceName,
+        url: c.url,
+      })),
+      { kind: "calendar", name: YUYUE_SOURCE_NAME, url: YUYUE_URL },
+    ]);
     const byTitle = new Map(parsed.items.map((item) => [item.title, item]));
     expect(byTitle.get("榜单新剧")).toMatchObject({
       totalEpisodes: 60,

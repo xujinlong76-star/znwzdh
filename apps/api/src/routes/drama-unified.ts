@@ -36,6 +36,48 @@ interface UnifiedFile {
   rankingsFetchedAt?: unknown;
   total?: unknown;
   items?: unknown;
+  sources?: unknown;
+}
+
+export interface DramaSourceAttribution {
+  kind: "rankings" | "calendar";
+  name: string;
+  url: string;
+}
+
+/**
+ * 来源标注净化（PR1）：快照文件可被外部写入，sources 逐条校验——
+ * kind 只认 rankings/calendar，name/url 非空字符串，url 可解析且
+ * https 且 host=www.soduanju.com；不合规丢弃，上限 8 条，全丢弃
+ * 或旧快照缺失时返回 undefined（路由省略字段，前端回落常量，
+ * 不编造接口值）。
+ */
+export function sanitizeDramaSources(
+  raw: unknown,
+): DramaSourceAttribution[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: DramaSourceAttribution[] = [];
+  for (const entry of raw) {
+    if (out.length >= 8) break;
+    if (!entry || typeof entry !== "object") continue;
+    const { kind, name, url } = entry as Record<string, unknown>;
+    if (kind !== "rankings" && kind !== "calendar") continue;
+    if (typeof name !== "string" || typeof url !== "string") continue;
+    const trimmedName = name.trim();
+    const trimmedUrl = url.trim();
+    if (!trimmedName || !trimmedUrl) continue;
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmedUrl);
+    } catch {
+      continue;
+    }
+    if (parsed.protocol !== "https:" || parsed.hostname !== "www.soduanju.com") {
+      continue;
+    }
+    out.push({ kind, name: trimmedName, url: trimmedUrl });
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 /**
@@ -87,9 +129,11 @@ export const dramaUnifiedRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async
         const parsed = readUnifiedFile(filePath);
         if (!parsed) continue;
         const items = parsed.items as unknown[];
+        const sources = sanitizeDramaSources(parsed.sources);
         return {
           ok: true as const,
           status: "ok" as const,
+          ...(sources ? { sources } : {}),
           snapshotDate: typeof parsed.snapshotDate === "string" ? parsed.snapshotDate : null,
           generatedAt: typeof parsed.generatedAt === "string" ? parsed.generatedAt : null,
           calendarFetchedAt:

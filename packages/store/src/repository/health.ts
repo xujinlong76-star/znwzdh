@@ -1,14 +1,14 @@
 import type { Repository } from "../repository.ts";
 import { computeConsecutiveFailures, isBotBlockedHealthRecord } from "@navhub/core";
 
-/** 写回一次巡检结果：更新站点健康字段与连续失败计数，并插 health_checks 行；三写同事务。失败时按 markBroken 决定是否标 broken。 */
+/** 写回一次巡检结果：更新站点健康字段与连续失败计数，并插 health_checks 行；三写同事务。失败时仅 markBroken===true 才标 broken（存活硬门槛：broken 只认死亡证据链连续 ≥2，单次超时/5xx/404 只记疑似、永不自动升格；未传=不标，升格必须由巡检显式决定）。 */
 export async function updateSiteHealth(repo: Repository, siteId: string, health: {
     httpStatus: number | null
     ok: boolean
     latencyMs: number
     redirectTo: string | null
     error: string | null
-    /** 失败时是否把 status 置为 broken */
+    /** 失败时是否把 status 置为 broken；仅 true 标，未传/false 只记疑似不升格 */
     markBroken?: boolean | undefined
     currentStatus?: string
   }): Promise<void> {
@@ -40,7 +40,10 @@ export async function updateSiteHealth(repo: Repository, siteId: string, health:
     [
       health.httpStatus, health.ok, health.latencyMs, health.redirectTo, health.error, now,
       consecutiveFailures,
-      health.ok ? (health.currentStatus ?? "active") : (health.markBroken === false ? (health.currentStatus ?? "active") : "broken"),
+      // 默认翻转（线79 F3）：旧默认「失败未传 markBroken→broken」使 MCP
+      // 单次超时即标已失效，绕过阈值。现仅显式 markBroken===true 升格，
+      // 其余失败保持 currentStatus、只累疑似计数。
+      health.ok ? (health.currentStatus ?? "active") : (health.markBroken === true ? "broken" : (health.currentStatus ?? "active")),
       siteId,
     ],
   );

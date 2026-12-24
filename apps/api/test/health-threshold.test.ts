@@ -143,3 +143,35 @@ describe("sites.consecutive_failures 持久化（W1 §13 第 2 条 verdict ①�
     expect(await ctx.repo.getConsecutiveFailures("no-such-site")).toBe(0);
   });
 });
+
+describe("updateSiteHealth 默认不标 broken（线79 F3：MCP 单次超时误判）", () => {
+  it("失败未传 markBroken 只记疑似不升 broken；显式 markBroken:true 才升格", async () => {
+    const cat = await ctx.repo.createCategory({ id: "cat-liveness", title: "存活门槛分类", sort: 1, source: "api" } as never);
+    const site = await ctx.repo.createSite({ url: "https://example.com/liveness", title: "存活门槛", categoryId: cat.id } as never);
+    expect((await ctx.repo.getSite(site.id))!.status).toBe("active");
+
+    // MCP health_check 的旧调用形态：失败、不传 markBroken（单次超时）
+    await ctx.repo.updateSiteHealth(site.id, {
+      httpStatus: null, ok: false, latencyMs: 1200, redirectTo: null,
+      error: "timeout", currentStatus: "active",
+    });
+    expect((await ctx.repo.getSite(site.id))!.status).toBe("active");
+    expect(await ctx.repo.getConsecutiveFailures(site.id)).toBe(1);
+
+    // 疑似证据再累一次（5xx）仍不自动升格：broken 只认死亡证据链
+    // 连续 ≥2 后由巡检显式 markBroken:true，未传永远不标。
+    await ctx.repo.updateSiteHealth(site.id, {
+      httpStatus: 503, ok: false, latencyMs: 10, redirectTo: null,
+      error: "HTTP 503", currentStatus: "active",
+    });
+    expect((await ctx.repo.getSite(site.id))!.status).toBe("active");
+    expect(await ctx.repo.getConsecutiveFailures(site.id)).toBe(2);
+
+    // 正例防过度保守：巡检死亡证据链达阈值显式 markBroken:true 必须升格
+    await ctx.repo.updateSiteHealth(site.id, {
+      httpStatus: 404, ok: false, latencyMs: 10, redirectTo: null,
+      error: "HTTP 404", currentStatus: "active", markBroken: true,
+    });
+    expect((await ctx.repo.getSite(site.id))!.status).toBe("broken");
+  });
+});

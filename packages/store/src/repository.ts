@@ -824,7 +824,7 @@ async savedPluginEmbeddings(filter?: {
     latencyMs: number
     redirectTo: string | null
     error: string | null
-    /** 失败时是否把 status 置为 broken */
+    /** 失败时是否把 status 置为 broken；仅 true 标（死亡证据链达阈值时巡检显式传），未传只记疑似 */
     markBroken?: boolean | undefined
     currentStatus?: string
   }): Promise<void> {

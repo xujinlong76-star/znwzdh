@@ -302,6 +302,9 @@ export const siteHandlers = {
           httpStatus: res.status, ok, latencyMs: latency,
           redirectTo: res.redirects.at(-1) ?? null, error: reason,
           currentStatus: site.status,
+          // 存活硬门槛：MCP 单次探活永不标 broken（超时/5xx/404 只记
+          // 疑似计数），升格只认巡检死亡证据链连续 ≥2 显式决定。
+          markBroken: false,
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -309,6 +312,8 @@ export const siteHandlers = {
         await ctx.repo.updateSiteHealth(site.id, {
           httpStatus: null, ok: false, latencyMs: Date.now() - t0,
           redirectTo: null, error: message, currentStatus: site.status,
+          // 同上：单次超时/网络异常只记疑似，永不自动升 broken。
+          markBroken: false,
         });
       }
     }

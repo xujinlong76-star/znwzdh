@@ -710,23 +710,76 @@ function requestOnce(args: {
     const reqRef: { current?: http.ClientRequest } = {}
     const timerRef: { current?: ReturnType<typeof setTimeout> } = {}
     let incoming: http.IncomingMessage | undefined
+    let attachedSocket: NodeJS.EventEmitter | undefined
+    let cleanedUp = false
     let settled = false
 
-    // 清理本次请求的定时器与取消监听
+    // socket 级 error 监听必须在连接归还 keep-alive 池前摘除，否则复用第 11 次即触发
+    // MaxListenersExceededWarning，且闭包会持续驻留 incoming/req/headers 造成堆增长。
+    const onSocketError = (error: Error) => {
+      if (incoming) incoming.destroy(error)
+      else fail(error)
+    }
+    const onSocket = (socket: NodeJS.EventEmitter) => {
+      if (cleanedUp || attachedSocket === socket) return
+      if (attachedSocket) attachedSocket.removeListener('error', onSocketError)
+      attachedSocket = socket
+      socket.on('error', onSocketError)
+    }
+    // 清理本次请求的定时器与全部监听（幂等）
     const cleanup = () => {
-      if (timerRef.current) clearTimeout(timerRef.current)
+      if (cleanedUp) return
+      cleanedUp = true
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = undefined
+      }
       signal?.removeEventListener('abort', onAbort)
+      reqRef.current?.removeListener('socket', onSocket)
+      if (attachedSocket) {
+        attachedSocket.removeListener('error', onSocketError)
+        attachedSocket = undefined
+      }
+      if (incoming) {
+        incoming.removeListener('end', cleanup)
+        incoming.removeListener('close', cleanup)
+        incoming.removeListener('error', cleanup)
+      }
     }
     // 终结请求：只结算一次，标记后再销毁请求与响应流
     const terminate = (error: Error) => {
+      const sock = attachedSocket
+      const reqToDestroy = reqRef.current
+      const incomingToDestroy = incoming
       cleanup()
+      reqRef.current = undefined
+      incoming = undefined
       // 先标记 settled，再 destroy；否则同步触发的 aborted/error 会覆盖原始超时或体积错误。
       if (!settled) {
         settled = true
         rejectPromise(error)
       }
-      reqRef.current?.destroy(error)
-      incoming?.destroy(error)
+      // 摘除 onSocketError 后随即 destroy(error) 时，socket 可能暂时无 error 监听而触发
+      // 未捕获异常；仅在未关闭的 socket 上挂一次性吞错并在 close/error 先到者处双摘。
+      if (sock && !(sock as { closed?: boolean }).closed) {
+        let detached = false
+        const detachIgnore = () => {
+          if (detached) return
+          detached = true
+          sock.removeListener('error', ignoreDestroyError)
+          sock.removeListener('close', detachIgnore)
+        }
+        const ignoreDestroyError = () => {
+          detachIgnore()
+        }
+        sock.once('error', ignoreDestroyError)
+        sock.once('close', detachIgnore)
+        reqToDestroy?.destroy(error)
+        incomingToDestroy?.destroy(error)
+        return
+      }
+      reqToDestroy?.destroy(error)
+      incomingToDestroy?.destroy(error)
     }
     // 取消信号触发时按信号原因终结请求
     const onAbort = () => {
@@ -748,6 +801,8 @@ function requestOnce(args: {
       if (settled) return
       settled = true
       cleanup()
+      reqRef.current = undefined
+      incoming = undefined
       resolvePromise({
         kind: 'buffered',
         status: res.statusCode ?? 500,
@@ -834,13 +889,8 @@ function requestOnce(args: {
     reqRef.current = isHttps ? https.request(requestOptions, onResponse) : http.request(requestOptions, onResponse)
     const req = reqRef.current
     // socket 级 error 必须有监听：连接失败可能只发在 socket 上不转发 req，
-    // 无监听会以 unhandled 'error' 打崩进程（与权威层同口径）。
-    req.on('socket', (socket) => {
-      socket.on('error', (error) => {
-        if (incoming) incoming.destroy(error)
-        else fail(error)
-      })
-    })
+    // 无监听会以 unhandled 'error' 打崩进程（与权威层同口径）；归还池前由 cleanup 摘除。
+    req.on('socket', onSocket)
     req.on('error', (error) => {
       if (incoming) incoming.destroy(error)
       else fail(error)

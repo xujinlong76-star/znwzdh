@@ -40,6 +40,20 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# 缺省推导（2026-12-23 CD 回滚 #1364/#1366/#1373 根因）：服务器侧
+# deploy-entry 若为旧版、未传 --web-tar/--api-file，这里按已校验形态的
+# --sha 推导与 workflow 上传一致的固定路径，避免空值走到原子切换才失败。
+# 推导结果仍过下方白名单正则，不放宽任何路径校验。
+if [[ "$MODE" == "deploy" && "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+  short_sha="${BUILD_SHA:0:12}"
+  if [[ -z "$WEB_TAR" && ( "$TARGET" == "both" || "$TARGET" == "web" ) ]]; then
+    WEB_TAR="/tmp/release-${short_sha}.tar.gz"
+  fi
+  if [[ -z "$API_FILE" && ( "$TARGET" == "both" || "$TARGET" == "api" ) ]]; then
+    API_FILE="/tmp/api-main-${short_sha}.mjs"
+  fi
+fi
+
 # 参数二次校验：入口脚本已校验，这里防绕过入口直调时传入任意路径。
 if [[ "$MODE" == "deploy" ]]; then
   if [[ -n "$WEB_TAR" && ! "$WEB_TAR" =~ ^/tmp/release-[0-9a-f]{12}\.tar\.gz$ ]]; then
@@ -53,6 +67,13 @@ if [[ "$MODE" == "deploy" ]]; then
   fi
   if [[ -n "$APP_VERSION" && ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
     echo "[deploy-atomic] ERROR: --version rejected" >&2; exit 2
+  fi
+  # 必需包路径缺失时在动生产前早失败，不等回滚点建完才发现（同上根因）。
+  if [[ ( "$TARGET" == "both" || "$TARGET" == "web" ) && -z "$WEB_TAR" ]]; then
+    echo "[deploy-atomic] ERROR: --web-tar missing and cannot derive (need --sha=<40位hex>); check server deploy-entry.sh sync" >&2; exit 2
+  fi
+  if [[ ( "$TARGET" == "both" || "$TARGET" == "api" ) && -z "$API_FILE" ]]; then
+    echo "[deploy-atomic] ERROR: --api-file missing and cannot derive (need --sha=<40位hex>); check server deploy-entry.sh sync" >&2; exit 2
   fi
   if [[ ! -f "$ROOT/ops/.baseline-confirmed" ]]; then
     echo "[deploy-atomic] ERROR: baseline not confirmed ($ROOT/ops/.baseline-confirmed missing), deploy blocked" >&2

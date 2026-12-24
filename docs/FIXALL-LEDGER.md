@@ -64,3 +64,9 @@
 - 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
 - 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
 - 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。
+
+## 2026-12-23 19:17 CST fixall 周期
+- main `a010d5bf2a66909b129e4d0f553f11913575fb23`（#1372 合入）；open PR 22（ready 11/draft 11）、issue 7（新增 CD 回滚告警 #1364/#1366/#1373）；CodeQL open 1（#252，修复 PR #1360 在途）、dependabot 0；runner 1/4 online（Linux 3 台 offline）；main 头 CI pending/CodeQL queued/E2E in_progress，未终局不算通过。#1323 基线集成已于 17:19 合入。
+- 线上旧部署未变（回滚成功）：www 200/741,677B/TTFB 2.66s，apex 301→www，/api/hub/sites 200。流量无数据源标无。
+- 本轮修复（#844 已认领）：CD 三次回滚根因=服务器 deploy-entry 旧版未传 --web-tar，atomic 空值失败（run 51317266865 日志实证，SSH/scp/密钥正常）。scripts/ops/deploy-atomic.sh 加按 --sha 缺省推导+早失败（白名单校验不放宽），docs/CI-CD-PIPELINE.md 加服务器双脚本同步清单。本地 bash -n + 4 用例实测过（推导/早失败/坏路径拒绝/api 推导）。
+- 用户项：服务器同步 deploy-entry.sh + deploy-atomic.sh 并核 sha256（命令见 CI-CD-PIPELINE.md 第六节），同步后再触发真部署；PR 逐单验收不自动合并。

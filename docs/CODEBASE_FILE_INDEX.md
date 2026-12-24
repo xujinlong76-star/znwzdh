@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-24T00:24:21.039Z（--check 比对时忽略本行）
+> 生成时间：2026-12-24T00:28:54.634Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -166,7 +166,7 @@
 | `apps/api/src/drama/zongyimi.ts` | 46 |
 | `apps/api/src/enrich-fields.ts` | 113 |
 | `apps/api/src/error-envelope.ts` | 242 |
-| `apps/api/src/facet-backfill.ts` | 193 |
+| `apps/api/src/facet-backfill.ts` | 178 |
 | `apps/api/src/fs-file-store.ts` | 39 |
 | `apps/api/src/healing-proposals.ts` | 230 |
 | `apps/api/src/hotlist/refresh.ts` | 108 |
@@ -421,7 +421,7 @@
 | `apps/api/test/baseline.test.ts` | 499 |
 | `apps/api/test/boot-timing.test.ts` | 124 |
 | `apps/api/test/brief-history-api.test.ts` | 125 |
-| `apps/api/test/bundle-config-guard.test.ts` | 51 |
+| `apps/api/test/bundle-config-guard.test.ts` | 85 |
 | `apps/api/test/candidate-probe-classify.test.ts` | 125 |
 | `apps/api/test/candidate-probe-corporate.test.ts` | 96 |
 | `apps/api/test/candidate-probe.test.ts` | 185 |
@@ -5787,7 +5787,7 @@
 | `scripts/check-web-overlay-staged.test.ts` | 188 |
 | `scripts/check-web-overlay.mjs` | 312 |
 | `scripts/ci-build-fingerprint.test.mjs` | 23 |
-| `scripts/ci-build-release.mjs` | 280 |
+| `scripts/ci-build-release.mjs` | 321 |
 | `scripts/ci-defused-gates.mjs` | 216 |
 | `scripts/ci-defused-thickness.test.ts` | 160 |
 | `scripts/ci-defused.test.ts` | 1414 |

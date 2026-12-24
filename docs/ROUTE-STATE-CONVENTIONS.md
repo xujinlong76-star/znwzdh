@@ -9,13 +9,14 @@
 **凡是有服务端取数（`hubGet` / `loadXxx` / `force-dynamic` / ISR 冷缓存首访）的
 路由段，都要有 `loading.tsx`。** 它把服务端渲染等待期变成骨架占位，而不是整页空白。
 
-形态三选一，直接引 `components/route-skeleton.tsx`，**禁止在路由里手写骨架**：
+形态四选一，直接引 `components/route-skeleton.tsx`，**禁止在路由里手写骨架**：
 
 | 形态 | 页面形状 | 例 |
 |---|---|---|
 | `grid` | 卡片墙 | /category、/sites、/search、/marketplace、/tags |
 | `detail` | 左文右卡双栏 | /algorithms、/graph |
 | `list` | 单列行条 | /import、/submit、/custom、/offline |
+| `home` | 首页复合布局（侧栏+顶栏+胶囊行+卡区） | 首页页内 Suspense fallback、/vm 变体 loading |
 
 > **已知约束（软 404 回归锁）**：`/site/[id]` 与 `/collections` 系（含
 > `/collections/[slug]`）**不接 loading**——骨架屏边界会先流式刷 200，
@@ -42,8 +43,8 @@ export default function Loading() {
 
 - 静态客户端表单（`'use client'`、无服务端取数）——SSR 首字节即出内容，
   不存在白屏窗口（如 `auth/*`）；
-- 复合布局页，grid/detail/list 三形态都贴不上，且缓存命中后首字节即到
-  （如首页 `""`）；
+- 首页 `""`：不接根 `loading.tsx`（祖先段骨架覆盖全部子段，会给软 404
+  锁路由先刷 200），加载态由页内 Suspense + `home` 同构骨架承接；
 - **软 404 回归锁**（如 `site/[id]`、`collections`、`collections/[slug]`）——
   接 loading 会让 `notFound()` 沦为流式 200，见上方「已知约束」。
 
@@ -79,7 +80,8 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
 3. **残留豁免红灯**——接上边界后要同步删清单，清单与现状永远一致；
 4. 现行豁免只剩**加载面**（2026-11-08 收口后，错误面已无豁免）：
    - `auth/*`：静态客户端表单，无白屏窗口；失败态在表单内展示；
-   - `""`（首页）：复合布局贴不上三形态，ISR 60s 缓存命中首字节即到；
+   - `""`（首页）：不接根 loading（软 404 锁），页内 Suspense + `home`
+     同构骨架承接加载态（2026-12-24 流式先行字节）；
    - `site/[id]`、`collections`、`collections/[slug]`：**软 404 回归锁**，
      不接 loading（根因「骨架屏边界会先流式刷 200，notFound 就改不了
      状态码」；锁文件 `collection-detail.test.ts`、`site-detail-404.test.ts`、

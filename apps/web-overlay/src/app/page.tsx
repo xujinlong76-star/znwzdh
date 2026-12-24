@@ -1,5 +1,6 @@
-import { cache } from "react";
+import { cache, Suspense } from "react";
 import { NavigationContent } from "@/components/navigation-content";
+import { RouteSkeleton } from "@/components/route-skeleton";
 import { normalizeCardDisplayMode, type CanonicalCardDisplayMode } from "@/lib/modular/card-display-modes";
 import { cacheLife, cacheTag } from "next/cache";
 import { hubGet } from "@/lib/server/hub";
@@ -461,27 +462,31 @@ export async function generateMetadata(): Promise<Metadata> {
  * 本页 standard 变体。两条路径都不读 cookies()——首页得以保持 ISR（revalidate=60
  * 生效、不落 ƒ），Zero-CLS 与 ISR 契约（check-isr-routes.mjs 的 `/` 必须 ●）共存。
  */
-export default async function HomePage({ params }: { params?: Promise<{ mode?: string }> }) {
-  // WebSite 结构化数据：全站唯一入口页挂一份即可。
-  // SearchAction 已接入：/search 结果页上线且 ?q= 端点经 2026-11-11 生产实测
-  // 可达、结果真实（红线 1 的前置条件消失，见 lib/seo/json-ld.ts 文件头）。
-  // 不写 aggregateRating（没有评价体系）。
-  // origin 只读配置：首页带 revalidate，一旦回退到 headers() 就会在构建期落成 ƒ、
-  // 60s 缓存静默作废（缺配置的正确降级是「这份 JSON-LD 不输出」，地址保持相对）。
-  const origin = configuredSiteOrigin();
+/**
+ * 首页数据区：四路取数并行、全部结算后渲染 NavigationContent。
+ *
+ * 流式切分（2026-12-24，102 线零字节定性 / 108 线规格）：此前 HomePage
+ * 本体 async、五路 Promise.all 结算前不返回任何 JSX，根布局 children
+ * 又不在 Suspense 内——TTFB 等于排队 + 取数 + 全量渲染全部完成，
+ * 任一环堵住客户端就是零字节。现在数据区收进页内 Suspense（见下方
+ * 同步壳 HomePage），布局壳 + home 同构骨架先行刷出，数据区后填；
+ * getHomeSeo 只喂 JSON-LD、零客户端耦合，拆到 HomeJsonLd 独立边界，
+ * 不再占数据区关键路径。**禁止根 app/loading.tsx**：祖先段骨架会
+ * 覆盖全部子段，给软 404 锁路由先刷 200（route-skeleton.tsx 回归锁）。
+ */
+async function HomeDataSection({ params }: { params?: Promise<{ mode?: string }> }) {
   // 导航数据与目录带互不依赖：串行 await 等于在白送一个中枢往返的 TTFB，
   // 而首页是爬虫面第一入口（getData 内部已并行，loadDirectoryLinks 内部也已并行）。
   // 影院首张海报的读取同样独立，并进同一批（升级第 1 条：LCP）。
   // 展示模式：中间件已按 Cookie 把请求重写到 /vm/[mode] 变体（见文件头注释），
   // 这里把路由参数归一化为规范模式；直接命中本页（/）即 standard 变体。
-  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredItems, seo, routeParams] = await Promise.all([
+  const [{ navigationData, siteData, degraded }, directoryLinks, cinemaPoster, featuredItems, routeParams] = await Promise.all([
     getData(),
     loadDirectoryLinks(),
     getFirstDramaPoster(),
     // P2-12：首页插件精选区（与市场页同款取数口径：featured + sort=featured + limit=6）。
     // 取不到（中枢抖动）返回 null，精选区只留入口、不编假插件名。
     loadFeaturedPlugins(),
-    getHomeSeo(),
     params,
   ]);
   const initialCardDisplayMode: CanonicalCardDisplayMode = normalizeCardDisplayMode(routeParams?.mode);
@@ -520,37 +525,71 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   const categoryIndex: HomeCategoryIndex = buildHomeCategoryIndex(fullItems);
 
   return (
+    // 插件精选区（M-01 要求「首页有可见区块」）2026-11-25 位置调整：从内容之前
+    // 移到内容之后。实测它占首屏 桌面 174px / 移动 324px（38%），把第一张站卡挤到
+    // y=653；精选是「发现型」内容，排在找站结果之后更符合任务顺序。可见性不变。
+    <NavigationContent
+      navigationData={initialNavigationData}
+      categoryIndex={categoryIndex}
+      siteData={siteData}
+      directoryLinks={directoryLinks}
+      cardsPerGroup={homeCardsPerGroup()}
+      initialCategoryLimit={ssrCategoryLimit}
+      initialCardDisplayMode={initialCardDisplayMode}
+      cinemaInitial={cinemaInitial}
+      pluginItems={featuredItems}
+      degradedCatalog={degraded}
+    />
+  );
+}
+
+/**
+ * 首页 JSON-LD（WebSite + Organization）：与数据区零客户端耦合，
+ * 独立 Suspense 边界后填，不堵骨架先行与数据区到达。
+ *
+ * SearchAction 已接入：/search 结果页上线且 ?q= 端点经 2026-11-11 生产实测
+ * 可达、结果真实（红线 1 的前置条件消失，见 lib/seo/json-ld.ts 文件头）。
+ * 不写 aggregateRating（没有评价体系）。
+ * origin 只读配置：一旦回退到 headers() 就会把路由动态化（缺配置的
+ * 正确降级是「这份 JSON-LD 不输出」，地址保持相对）。
+ */
+async function HomeJsonLd() {
+  const origin = configuredSiteOrigin();
+  if (!origin) return null;
+  const seo = await getHomeSeo();
+  return (
     <>
-      {/* 插件精选区（M-01 要求「首页有可见区块」）2026-11-25 位置调整：从内容之前
-          移到内容之后。实测它占首屏 桌面 174px / 移动 324px（38%），把第一张站卡挤到
-          y=653；精选是「发现型」内容，排在找站结果之后更符合任务顺序。可见性不变。 */}
-      <NavigationContent
-        navigationData={initialNavigationData}
-        categoryIndex={categoryIndex}
-        siteData={siteData}
-        directoryLinks={directoryLinks}
-        cardsPerGroup={homeCardsPerGroup()}
-        initialCategoryLimit={ssrCategoryLimit}
-        initialCardDisplayMode={initialCardDisplayMode}
-        cinemaInitial={cinemaInitial}
-        pluginItems={featuredItems}
-        degradedCatalog={degraded}
+      <JsonLd
+        data={webSiteLd(
+          origin,
+          seo.brand,
+          seo.description,
+          `${origin.replace(/\/+$/, "")}/search?q={search_term_string}`,
+        )}
       />
-      {origin ? (
-        <>
-          <JsonLd
-            data={webSiteLd(
-              origin,
-              seo.brand,
-              seo.description,
-              `${origin.replace(/\/+$/, "")}/search?q={search_term_string}`,
-            )}
-          />
-          <JsonLd
-            data={organizationLd(origin, seo.brand, '/icons/icon-512.png', seo.description)}
-          />
-        </>
-      ) : null}
+      <JsonLd
+        data={organizationLd(origin, seo.brand, '/icons/icon-512.png', seo.description)}
+      />
+    </>
+  );
+}
+
+/**
+ * 首页同步壳：立即返回 JSX，让布局壳 + home 同构骨架作为先行字节
+ * 刷出，数据区与 JSON-LD 各自在页内 Suspense 边界内后填（流式）。
+ * 本函数不等待任何取数——这是先行字节的前提，守卫
+ * test/home-streaming-shell.test.ts 锁定。/vm/[mode] 重导出本组件，
+ * 同步返回后其 loading 边界通常不再触发，保留作慢路径兜底。
+ */
+export default function HomePage({ params }: { params?: Promise<{ mode?: string }> }) {
+  return (
+    <>
+      <Suspense fallback={<RouteSkeleton variant="home" />}>
+        <HomeDataSection params={params} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <HomeJsonLd />
+      </Suspense>
     </>
   );
 }

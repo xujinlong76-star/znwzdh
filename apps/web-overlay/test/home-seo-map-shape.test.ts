@@ -93,6 +93,7 @@ vi.mock('@/lib/seo/metadata', async () => {
 })
 vi.mock('@/components/json-ld', () => ({ JsonLd: () => null }))
 vi.mock('@/components/navigation-content', () => ({ NavigationContent: () => null }))
+vi.mock('@/components/route-skeleton', () => ({ RouteSkeleton: () => null }))
 vi.mock('@/components/home-plugin-spotlight', () => ({ HomePluginSpotlight: () => null }))
 vi.mock('@/components/home-drama-cinema', () => ({}))
 
@@ -144,20 +145,33 @@ describe('首页 SEO 合成：Map 形状不崩且求和正确（W307 P0）', () 
 })
 
 describe('首页性能回归：真实页面 props 与独立读取', () => {
+  // 2026-12-24 流式切分后 HomePage 是同步壳：数据区在页内 Suspense 的
+  // HomeDataSection 里。直调测试须先取壳、再调用数据区元素（等价于
+  // React 渲染 Suspense 子树），断言意图不变：精选读取与 params 并行
+  // 启动、props 只带六条摘要。断言按新行为改写，不删除。
+  async function renderDataSection(params?: Promise<{ mode?: string }>) {
+    const { default: HomePage } = await import('../src/app/page')
+    const shell = HomePage({ params }) as { props: { children: Array<{ props: { children: { type: (p: unknown) => Promise<{ props: Record<string, unknown> }>; props: unknown } } }> } }
+    const dataEl = shell.props.children[0].props.children
+    return dataEl.type(dataEl.props)
+  }
+
   it('路由参数未完成时就启动精选读取；只序列化六条卡片摘要，不带运维历史', async () => {
     state.featured = { items: Array.from({ length: 7 }, (_, i) => ({
       id: `p-${i}`, slug: `slug-${i}`, name: `插件 ${i}`, kind: 'site-pack',
       manifest: { payload: { sites: 'manifest-marker'.repeat(10_000) } },
     })) }
-    const { default: HomePage } = await import('../src/app/page')
     let release!: (value: { mode?: string }) => void
     const params = new Promise<{ mode?: string }>((resolve) => { release = resolve })
-    const pending = HomePage({ params })
+    const pending = renderDataSection(params)
+    // 等数据区真正启动（import + 同步壳 + 调用 HomeDataSection）再读计数：
+    // 精选读取应在 params 释放前就已发出（Promise.all 并行）。
+    await vi.waitFor(() => expect(state.featuredCalls).toBe(1))
     const callsBeforeParams = state.featuredCalls
     release({})
     const page = await pending
     expect(callsBeforeParams).toBe(1)
-    const props = page.props.children[0].props
+    const props = page.props as { pluginItems: unknown; navigationData: { navigationItems: Array<{ items: Array<{ id: string }> }> } }
     expect(props.pluginItems).toEqual(Array.from({ length: 6 }, (_, i) => ({
       id: `p-${i}`, slug: `slug-${i}`, name: `插件 ${i}`, kind: 'site-pack',
     })))
@@ -170,15 +184,13 @@ describe('首页性能回归：真实页面 props 与独立读取', () => {
 
   it('数组中的脏记录不阻断首页，保留有效摘要', async () => {
     state.featured = { items: [null, {}, { id: 'ok', slug: 'slug', name: '正常', kind: 'theme' }] }
-    const { default: HomePage } = await import('../src/app/page')
-    const page = await HomePage({})
-    expect(page.props.children[0].props.pluginItems).toEqual([{ id: 'ok', slug: 'slug', name: '正常', kind: 'theme' }])
+    const page = await renderDataSection()
+    expect(page.props.pluginItems).toEqual([{ id: 'ok', slug: 'slug', name: '正常', kind: 'theme' }])
   })
 
   it('非数组精选响应仍降级为 null', async () => {
     state.featured = { items: {} }
-    const { default: HomePage } = await import('../src/app/page')
-    const page = await HomePage({})
-    expect(page.props.children[0].props.pluginItems).toBeNull()
+    const page = await renderDataSection()
+    expect(page.props.pluginItems).toBeNull()
   })
 })

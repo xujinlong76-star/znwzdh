@@ -226,7 +226,7 @@ const STATE_EXEMPT: Record<string, { loading?: string; error?: string }> = {
   // ── 首页 ────────────────────────────────────────────────────────────
   "": {
     loading:
-      "首页是复合布局（hero 轮展 + 目录分组 + DIY 展区），grid/detail/list 三形态都贴不上——形状错位的骨架比没有更糟（N11 教训）；且路由已是 ISR revalidate=60，缓存命中后首字节即到。错误面由 app/error.tsx 自身承担（根段没有比它更局部的边界）。",
+      "首页不接根 loading.tsx（祖先段骨架覆盖全部子段，会给软 404 锁路由先刷 200）；加载态由页内 Suspense + RouteSkeleton home 同构骨架承接（app/page.tsx 同步壳，2026-12-24 流式先行字节）。旧理由「三形态贴不上 + ISR 缓存命中首字节即到」已失效：home 形态已补齐复合布局，且 nonce 档每请求现渲、无整页 HTML 缓存（102 线定性）。错误面由 app/error.tsx 自身承担（根段没有比它更局部的边界）。",
   },
   // ── auth/*：静态客户端表单（'use client'，无服务端取数）─────────────
   "auth/forgot-password": {

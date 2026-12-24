@@ -46,6 +46,16 @@
  *         否则合并后 regen job 才爆（2026-12-22 #1019 合入后实测：
  *         ci.yml 守卫哈希漂移 + 新 check 脚本未登记，regen 两轮重生成
  *         后 consistency 仍红、回推未执行）。
+ *       node scripts/check-generated-consistency.mjs --generated-only
+ *         只查三件套交叉口径（docsMd/testFiles/check 数/FILE_INDEX
+ *         合计），跳过源侧（manifest + 登记），供 regen job 回推
+ *         门槛用：源侧漂移由 PR 侧 --source-only 与 main CI 全量
+ *         判红 + regen 告警，不再连带堵死三件套重出（2026-12-25：
+ *         manifest 漂移致 regen 连败、生成物滞后 7.5h 且不自愈，
+ *         bot 只许提交三件套、结构上无权修源侧）。
+ *       --source-only 与 --generated-only 互斥；--generated-only 与
+ *       --write-migration-manifest 互斥（写 manifest 是源侧动作，
+ *       generated-only 跳过源侧会静默不写，故直接报错）。
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -416,25 +426,53 @@ export function checkScriptRegistry(problems, root = ROOT) {
   problems.push(message);
 }
 
+/**
+ * 模式解析（守卫单测覆盖）：full = 源侧 + 三件套交叉全量；
+ * source-only = 只查源侧（PR 阶段）；generated-only = 只查三件套
+ * 交叉（regen 回推门槛）。互斥组合抛错，不静默取一。
+ */
+export function parseConsistencyMode(argv) {
+  const source = argv.includes("--source-only");
+  const generated = argv.includes("--generated-only");
+  if (source && generated) {
+    throw new Error("--source-only 与 --generated-only 互斥：一次只能查一侧，全量请不带 flag");
+  }
+  if (generated && argv.includes("--write-migration-manifest")) {
+    throw new Error(
+      "--generated-only 与 --write-migration-manifest 互斥：写 manifest 是源侧动作，generated-only 跳过源侧会静默不写；更新 manifest 请单独跑 --write-migration-manifest（可带 --source-only）",
+    );
+  }
+  return source ? "source-only" : generated ? "generated-only" : "full";
+}
+
 function main() {
   const problems = [];
   const notes = [];
-  const sourceOnly = process.argv.includes("--source-only");
-
+  let mode;
   try {
-    checkMigrationSourceManifest(problems);
+    mode = parseConsistencyMode(process.argv);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("[generated-consistency] ✗ migration source manifest 生成失败：" + message);
-    problems.push(message);
+    console.error("[generated-consistency] ❌ " + (error instanceof Error ? error.message : String(error)));
+    process.exit(1);
   }
+  const sourceOnly = mode === "source-only";
 
-  try {
-    checkScriptRegistry(problems);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("[generated-consistency] ✗ check 脚本登记校验失败：" + message);
-    problems.push(message);
+  if (mode !== "generated-only") {
+    try {
+      checkMigrationSourceManifest(problems);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("[generated-consistency] ✗ migration source manifest 生成失败：" + message);
+      problems.push(message);
+    }
+
+    try {
+      checkScriptRegistry(problems);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error("[generated-consistency] ✗ check 脚本登记校验失败：" + message);
+      problems.push(message);
+    }
   }
 
   if (sourceOnly) {
@@ -511,7 +549,11 @@ function main() {
     console.error("  修法：重生成漂移的那份生成物（gen-docs-metrics / gen-docs-index / gen-file-index），不要只改数字。");
     process.exit(1);
   }
-  console.log("[generated-consistency] ✅ 三份生成物公共口径一致。");
+  if (mode === "generated-only") {
+    console.log("[generated-consistency] ✅ 三份生成物公共口径一致（--generated-only：未查源侧 manifest/登记，源侧由 PR 侧 --source-only 与 main CI 全量判红）。");
+  } else {
+    console.log("[generated-consistency] ✅ 三份生成物公共口径一致。");
+  }
 }
 
 const isMain =

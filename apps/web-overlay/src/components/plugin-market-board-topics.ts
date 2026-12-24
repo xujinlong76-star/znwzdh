@@ -39,27 +39,3 @@ export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceS
 
   return 'all'
 }
-
-export function resolveActiveTopicId(kind: string, q: string, sort: MarketplaceSort): string {
-  if (q) {
-    const qTopic = TOPIC_COLLECTIONS.find((t) => 'q' in t && t.q === q)
-    if (qTopic && (!('kind' in qTopic) || qTopic.kind === kind)) {
-      return qTopic.id
-    }
-    return ''
-  }
-
-  if (kind) {
-    const kindTopic = TOPIC_COLLECTIONS.find((t) => 'kind' in t && t.kind === kind && !('q' in t))
-    if (kindTopic) {
-      return kindTopic.id
-    }
-    return ''
-  }
-
-  if (sort === 'trending') {
-    return 'trending'
-  }
-
-  return 'all'
-}

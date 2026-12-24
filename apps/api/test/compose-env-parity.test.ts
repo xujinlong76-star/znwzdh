@@ -145,6 +145,10 @@ const SECURITY_KEYS_BY_SERVICE: Record<string, string[]> = {
     "BAIDU_SITE_VERIFICATION",
     "SITE_VERIFICATION_360",
     "SOGOU_SITE_VERIFICATION",
+    // GA4 衡量 ID（#844 收录数据回路）：web layout 读 process.env.GA_ID
+    // 白名单校验后注入 gtag，.env.example 已登记；不透传则宿主 .env
+    // 填了 GA_ID 容器也读不到，线上永远无 GA 代码且无任何报错。
+    "GA_ID",
   ],
 };
 
@@ -177,6 +181,13 @@ describe("docker compose 安全变量透传契约", () => {
       expect(envBlocks.get(service)?.get("NAVHUB_INTERNAL_TOKEN"), `${service} 未透传豁免凭据`)
         .toBe("${NAVHUB_INTERNAL_TOKEN:-}");
     }
+  });
+
+  it("GA_ID 只给 web 且空值透传：写死衡量 ID 会把所有部署的流量记到同一个账号", () => {
+    expect(envBlocks.get("web")?.get("GA_ID")).toBe("${GA_ID:-}");
+    // api 侧不读 GA_ID，透传过去只会扩大暴露面。
+    expect(envBlocks.get("api")?.has("GA_ID")).toBe(false);
+    expect(envBlocks.get("api-standard")?.has("GA_ID")).toBe(false);
   });
 
   it("凭据类变量不得内置默认值（升级改造方案 P0-1）", () => {

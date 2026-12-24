@@ -81,7 +81,16 @@ export interface HubSite {
   source?: ContractSite['source']
   facets?: ContractSite['facets']
   relations?: HubSiteRelation[]
-  actions?: Array<{ id: string; label: string; urlTemplate: string; placeholder?: string; icon?: string }>
+  actions?: Array<{
+    id: string
+    label: string
+    urlTemplate: string
+    placeholder?: string
+    icon?: string
+    group?: string
+    description?: string
+    popularity?: number
+  }>
   liveMetrics?: { githubStars?: number; latestVersion?: string; openSource?: boolean; license?: string; latencyMs?: number }
   createdAt?: ContractSite['createdAt']
   updatedAt?: ContractSite['updatedAt']

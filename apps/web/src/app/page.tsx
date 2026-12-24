@@ -479,13 +479,13 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
           <JsonLd
             data={webSiteLd(
               origin,
-              siteData.basic.title,
+              seo.brand,
               seo.description,
               `${origin.replace(/\/+$/, "")}/search?q={search_term_string}`,
             )}
           />
           <JsonLd
-            data={organizationLd(origin, siteData.basic.title, '/icons/icon-512.png', seo.description)}
+            data={organizationLd(origin, seo.brand, '/icons/icon-512.png', seo.description)}
           />
         </>
       ) : null}

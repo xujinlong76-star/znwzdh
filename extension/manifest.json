@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "山羊胡导航",
+  "version": "0.1.0",
+  "description": "新标签页工作台：快捷到达、工具搜索、收藏同步与站点验真提示。",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://58q8.com/*"],
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "action": { "default_popup": "popup.html", "default_title": "山羊胡导航" },
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html"
+}

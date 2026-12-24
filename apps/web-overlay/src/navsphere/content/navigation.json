@@ -8653,6 +8653,7 @@
               "title": "Hugging Face",
               "href": "https://huggingface.co",
               "description": "开源模型与数据集社区，模型下载与在线推理",
+              "hoverDescription": "被称为“AI界的GitHub”，托管海量开源模型与数据集，提供Spaces在线演示与Transformers等开源库。适合AI研究者与工程师获取模型做微调部署，也适合在线体验Demo。社区托管与下载基本免费，企业级服务为付费方案；模型协议各异需注意许可证。",
               "icon": "https://huggingface.co/favicon.ico",
               "enabled": true,
               "tags": [
@@ -9474,6 +9475,7 @@
               "title": "ChatGPT",
               "href": "https://chatgpt.com",
               "description": "OpenAI 的对话式 AI 助手",
+              "hoverDescription": "OpenAI 的对话式AI入口，支持问答、写作、翻译、代码与多模态输入，并开放GPTs与API生态。适合内容创作、学习辅导与开发集成。注册账号后可用免费额度，Plus等订阅提供更强模型与更高限额；中国大陆注册与网络可用性以官方最新政策为准。",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -13401,6 +13403,7 @@
               "title": "Docker Hub",
               "href": "https://hub.docker.com",
               "description": "容器镜像仓库，镜像拉取与发布",
+              "hoverDescription": "Docker生态的公共镜像仓库，汇集官方与社区镜像，支持私有仓库与自动化构建，是容器默认拉取源。适合后端、运维与AI工程师获取基础镜像。公共镜像拉取免费，拉取有速率限制，付费提升配额；使用第三方镜像务必核验来源可信度。",
               "icon": "https://hub.docker.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -13984,6 +13987,7 @@
               "title": "GitHub",
               "href": "https://github.com",
               "description": "全球最大的代码托管与开发者协作平台",
+              "hoverDescription": "基于Git的代码仓库托管，提供Issue跟踪、Pull Request协作、Actions持续集成与开源项目生态。适合程序员托管代码、参与开源与招聘展示。公开与私有仓库均有免费额度，团队与企业功能为付费计划。",
               "icon": "https://github.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14012,6 +14016,7 @@
               "title": "Gitee 码云",
               "href": "https://gitee.com",
               "description": "国内代码托管平台，访问速度快",
+              "hoverDescription": "基于Git的国内代码托管站，提供仓库管理、PR协作、issue跟踪、CI流水线与开源项目广场，承载众多国产开源与高校实践，访问快。适合个人与企业托管代码、参与国产开源。免费版有仓库与容量限制，企业版按席位付费；复用前先核对LICENSE。",
               "icon": "https://gitee.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14081,6 +14086,7 @@
               "title": "GitLab",
               "href": "https://about.gitlab.com/",
               "description": "一体化的源代码管理与DevOps平台",
+              "hoverDescription": "基于Git的托管服务，内置CI/CD、评审、议题与安全扫描，支持SaaS与私有部署。适合需要一体化DevOps的团队与个人。免费版有限制，付费按席位计费；自建需自担运维，开源/企业版权益有差异。",
               "icon": "https://gitlab.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14131,6 +14137,7 @@
               "title": "牛客网",
               "href": "https://www.nowcoder.com",
               "description": "IT技术求职与面试题库聚合平台",
+              "hoverDescription": "面向校招与实习的求职平台，汇集真题模拟、编程练习、AI模拟面试与大量面经分享，企业端承接在线笔试。适合应届生备战大厂笔面试。学生端基础功能免费，增值与会员以站内为准；面经时效不一，建议与招聘官网交叉核对。",
               "icon": "https://www.nowcoder.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14145,6 +14152,7 @@
               "title": "力扣 LeetCode",
               "href": "https://leetcode.cn",
               "description": "算法题库与在线编程练习",
+              "hoverDescription": "海量算法题库与在线判题环境，按难度与企业标签分类，提供竞赛、模拟面试与求职内推联动，是面试准备常用站。适合校招社招刷题与面试备考。基础题目免费，会员解锁部分真题与题解；多语言在线编辑运行，题解理性参考。",
               "icon": "https://leetcode.cn/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14280,6 +14288,7 @@
               "title": "MDN Web Docs",
               "href": "https://developer.mozilla.org",
               "description": "Web 技术权威文档，HTML/CSS/JS 参考",
+              "hoverDescription": "Mozilla主导、多浏览器厂商共建的Web开发文档，提供HTML、CSS、JavaScript与Web API参考及兼容性表格。适合前端开发者查API用法与浏览器支持情况。完全免费开放，无需注册即可阅读，社区协作更新内容；文档以英文为主并部分提供中文，学习资源入口对新手友好。",
               "icon": "https://developer.mozilla.org/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14331,6 +14340,7 @@
               "title": "Stack Overflow",
               "href": "https://stackoverflow.com",
               "description": "程序员问答社区，几乎所有报错都能找到答案",
+              "hoverDescription": "程序员提问与解答的技术问答站，以投票排序沉淀高质量答案，覆盖各语言框架与运维疑难，是报错检索的常用入口。适合开发者排查bug与学习最佳实践。提问回答免费但需注册 Reputation 体系解锁权限，商业版Teams面向企业收费；答案有时效性，注意答案发布日期。",
               "icon": "https://stackoverflow.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14345,6 +14355,7 @@
               "title": "掘金",
               "href": "https://juejin.cn",
               "description": "面向开发者的技术社区与资源平台",
+              "hoverDescription": "以前端、后端、移动开发话题见长的技术社区，配套课程、面试专栏与沸点互动，签约作者有激励计划。适合开发者读技术文章与输出分享。浏览与发文免费注册即可，部分课程与专栏为付费内容；技术内容有时效，实践请结合官方文档核验。",
               "icon": "https://juejin.cn/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14359,6 +14370,7 @@
               "title": "CSDN",
               "href": "https://www.csdn.net",
               "description": "国内最大的IT技术开发者社区",
+              "hoverDescription": "程序员技术博客、问答、资讯与课程平台，覆盖编程、人工智能、运维等话题，博客专家与付费专栏构成内容生态。适合开发者学习、查问题、写博客。浏览部分免费，发帖需注册；部分专栏与课程为付费内容，内容质量参差，建议结合官方文档交叉核对。",
               "icon": "https://www.csdn.net/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14563,6 +14575,7 @@
               "title": "npm",
               "href": "https://www.npmjs.com/",
               "description": "JavaScript 包管理器与依赖仓库",
+              "hoverDescription": "Node.js生态默认的包管理注册库，收录海量开源前端与后端模块，提供版本查询、依赖分析与私有包，是前端基础设施。适合开发者查包、发包与管依赖。公共包浏览安装免费，私有包按组织付费；引入依赖前核查维护状态，防供应链风险。",
               "icon": "https://npmjs.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -14893,6 +14906,7 @@
               "title": "Canva",
               "href": "https://www.canva.com",
               "description": "在线图形设计与海报制作",
+              "hoverDescription": "拖拽式在线设计工具，海量模板覆盖海报、PPT、社媒图、简历、视频剪辑，支持品牌套件与多人协作，提供中文界面。适合无设计基础的运营、学生与小团队快速出图。免费档可用基础模板与导出，Pro订阅解锁高级模板、透明背景等能力；素材版权以使用条款为准。",
               "icon": "https://www.canva.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -15463,6 +15477,7 @@
               "title": "Figma",
               "href": "https://www.figma.com/",
               "description": "在线 UI 设计与原型协作工具，多人实时编辑",
+              "hoverDescription": "多人实时在线的界面设计工具，矢量编辑、组件库、自动布局与原型交互齐备，Dev Mode辅助交付，是设计行业常用工具。适合UI/UX设计师与产研团队。免费版限项目与席位，专业/组织版按席位付费；文件在海外云端，涉密需评估合规。",
               "enabled": true,
               "tags": [
                 "免费额度",
@@ -15784,6 +15799,7 @@
               "title": "Pinterest",
               "href": "https://www.pinterest.com",
               "description": "视觉发现与灵感聚合平台",
+              "hoverDescription": "以瀑布流图片卡片为核心的灵感板社区，用户收藏Pin分享家居、穿搭、美食、设计，视觉搜索适合找灵感。适合设计师找参考与生活灵感采集。浏览需注册（部分可匿名），收藏需账号；基础免费，广告购物面向商家。",
               "icon": "https://www.pinterest.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -16224,6 +16240,7 @@
               "title": "Notion",
               "href": "https://www.notion.com",
               "description": "All-in-one 协作空间：笔记、文档、表格数据库与项目管理",
+              "hoverDescription": "笔记、Wiki、任务看板、数据库与AI助手一体的模块化工作区，页面可嵌套引用，模板丰富，支持多端同步。适合个人知识管理与小团队协作文档。个人免费额度充足，团队版按席位付费含AI分层；数据在海外云端，敏感资料合规需自评。",
               "icon": "https://www.notion.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -17651,6 +17668,7 @@
               "title": "WPS",
               "href": "https://www.wps.cn/",
               "description": "金山办公套件，文档、表格、演示与云协作",
+              "hoverDescription": "文字、表格、演示三大组件一体的办公套件，兼容Office格式，提供模板库、PDF编辑、云同步与多人协作，深度适配移动端。适合学生写论文与职场日常办公。个人版免费可用，超级会员与稻壳模板等增值服务为付费；企业协作为独立方案，详见金山文档页。",
               "icon": "/brand-icons/wps.png",
               "enabled": true,
               "tags": [
@@ -17709,6 +17727,7 @@
               "title": "DeepL",
               "href": "https://www.deepl.com/zh",
               "description": "机器翻译平台，文档与文本的高质量互译",
+              "hoverDescription": "神经网络翻译服务，欧洲语言互译口碑突出，支持文档翻译、术语表与写作润色，提供API。适合精翻文档、邮件润色与多语言内容处理。网页版有免费限额，Pro解除限制；API按字符计费；敏感文本需评估合规。",
               "icon": "/brand-icons/deepl.png",
               "enabled": true,
               "tags": [
@@ -17992,6 +18011,7 @@
               "title": "Coursera",
               "href": "https://www.coursera.org",
               "description": "国际名校在线课程平台",
+              "hoverDescription": "与高校及公司合作的MOOC平台，提供课程、专项与学位项目，旁听大多免费、证书付费。适合系统学习英语授课的专业技能。可免费选修部分课程，证书与学位付费；课程以英文为主并配字幕，获取证书需身份验证，中文学分互认以官方说明为准。",
               "icon": "https://coursera.org/favicon.ico",
               "enabled": true,
               "tags": [
@@ -18019,6 +18039,7 @@
               "title": "Khan Academy",
               "href": "https://www.khanacademy.org",
               "description": "全球免费教育资源平台",
+              "hoverDescription": "以数学、科学、经济与备考练习闻名的公益学习网站，讲解短视频配交互式练习与学习进度追踪，多语言覆盖部分学科，免费无广告。适合中小学生打基础与自学补课。所有学习内容免费，教师家长工具开放；注册保存进度，中文翻译不全；教材体系对应海外课标。",
               "icon": "https://www.khanacademy.org/favicon.ico",
               "enabled": true,
               "tags": [
@@ -18046,6 +18067,7 @@
               "title": "中国大学MOOC",
               "href": "https://www.icourse163.org",
               "description": "国内高校在线开放课程平台",
+              "hoverDescription": "网易与高教社合作的MOOC平台，汇聚北大浙大等高校的数千门公开课，覆盖计算机、经济、外语等学科，支持视频学习、作业测验与认证证书。适合大学生自学与职场人补课。旁听学习大多免费，部分认证证书付费；课程按学期开课，可等下期或看回放，以课程页为准。",
               "icon": "https://www.icourse163.org/favicon.ico",
               "enabled": true,
               "tags": [
@@ -18412,6 +18434,7 @@
               "title": "Internet Archive",
               "href": "https://archive.org",
               "description": "全球最大的公益数字图书馆，免费图书、影片、音乐与 Wayback Machine",
+              "hoverDescription": "收藏网页快照、书籍、影音与软件的数字档案库，Wayback Machine可查历史网页，开放图书馆可借阅扫描本，含公版影音。适合研究者取证、查旧网页与找免费资料。服务基本免费（借阅部分书籍需注册）；版权不一，商用前核对授权；学术引用需再验证。",
               "icon": "https://archive.org/favicon.ico",
               "enabled": true,
               "tags": [
@@ -18426,6 +18449,7 @@
               "title": "Project Gutenberg",
               "href": "https://www.gutenberg.org",
               "description": "公共领域电子书文库",
+              "hoverDescription": "数字图书馆项目，提供大量公版经典电子书，多为英文公版文学，格式含EPUB、Kindle与纯文本，下载无DRM限制。适合英语文学爱好者与学习者读原典。完全免费无需注册，下载即读；书目以英语为主、少量其他语种；不同国家版权年限不同，书籍可用性需按当地法律核对。",
               "icon": "https://www.gutenberg.org/favicon.ico",
               "enabled": true,
               "tags": [
@@ -18583,6 +18607,7 @@
               "title": "arXiv",
               "href": "https://arxiv.org",
               "description": "预印本论文库，AI 与计算机科学前沿",
+              "hoverDescription": "康奈尔大学运营的预印本网站，覆盖物理、数学、计算机科学等领域，论文在正式期刊评审前先行公开，可按分类订阅最新提交。适合科研人员、研究生追踪前沿与免费获取论文全文。阅读下载完全免费，投稿需符合学术资格背书规则；预印本未经同行评审，引用时应核对正式发表版本。",
               "icon": "https://arxiv.org/favicon.ico",
               "enabled": true,
               "tags": [
@@ -18610,6 +18635,7 @@
               "title": "维基百科",
               "href": "https://zh.wikipedia.org",
               "description": "自由的百科全书",
+              "hoverDescription": "Wikimedia基金会运营的多语言免费百科，条目由社区协作撰写，覆盖人物、历史、科学、地理等主题，引用来源可查证。适合快速了解概念与交叉核对事实。完全免费无广告，阅读无需注册，编辑条目建议注册账号；内容遵循中立观点方针，个别新事件条目可能滞后或有误，重要信息请再核实。",
               "icon": "https://zh.wikipedia.org/favicon.ico",
               "enabled": true,
               "tags": [
@@ -19290,6 +19316,7 @@
               "title": "百度搜索",
               "href": "https://www.baidu.com",
               "description": "百度综合搜索引擎，网页、资讯、地图与知识检索入口",
+              "hoverDescription": "以网页搜索起家，聚合资讯、百科、知道、网盘、学术搜索等服务，也提供翻译、地图入口。适合所有人查资料、找信息。打开首页输入关键词即可搜索，无需注册；百度知道、文库发帖互动需登录百度账号。文心一言等AI服务已独立入口，具体功能以站内为准。",
               "icon": "/brand-icons/baidu.png",
               "enabled": true,
               "tags": [
@@ -19378,6 +19405,7 @@
               "title": "腾讯集团",
               "href": "https://www.tencent.com/",
               "description": "腾讯控股集团官网，公司介绍、业务版图与投资者关系",
+              "hoverDescription": "从QQ与微信社交，到游戏（王者荣耀等）、影音、支付、云与企业服务，腾讯产品矩阵覆盖国民数字生活。官网提供产品导航、投资者信息与人才招聘入口。适合快速跳转各腾讯系产品或了解公司概况。绝大多数C端产品免费注册，游戏内购与会员为付费项。",
               "icon": "https://www.tencent.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -19406,6 +19434,7 @@
               "title": "网易集团",
               "href": "https://www.netease.com/",
               "description": "网易集团官网，门户、游戏、音乐与邮箱等业务入口",
+              "hoverDescription": "网易门户提供新闻与邮箱服务（163/126邮箱用户量大），网易云音乐以歌单与评论区社区见长，业务线还包括游戏、公开课、严选电商等。适合查资讯、用邮箱、听歌。门户与邮箱基础功能免费，云音乐部分版权内容需会员，注册与权益细则以各产品页为准。",
               "icon": "https://www.netease.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -19594,6 +19623,7 @@
               "title": "BOSS直聘",
               "href": "https://www.zhipin.com",
               "description": "主流招聘平台，和老板直接开聊，岗位多、反馈快",
+              "hoverDescription": "求职者与招聘方直接在线沟通的招聘平台，覆盖全职、兼职与校招，算法按岗位与简历画像推荐职位。适合找工作、招人的个人与企业。求职者注册沟通免费，企业端发布职位与增值权益为付费服务；简历隐私可设置屏蔽范围，注意甄别招聘方资质。",
               "icon": "https://www.zhipin.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -19695,6 +19725,7 @@
               "title": "LinkedIn",
               "href": "https://www.linkedin.com/",
               "description": "全球职场社交平台，职业档案与招聘连接",
+              "hoverDescription": "以职业档案为核心的社交网络，支持人脉连接、职位搜索与行业内容分享。适合职场人维护履历、找海外机会与拓展行业人脉。基础功能免费注册，Premium订阅解锁查看谁看过我等权益；注意其中国区产品形态已调整。",
               "icon": "/brand-icons/linkedin.png",
               "enabled": true,
               "tags": [
@@ -19884,6 +19915,7 @@
               "title": "起点中文网",
               "href": "https://www.qidian.com",
               "description": "阅文旗下老牌网文平台，玄幻、都市等原创小说的发源地",
+              "hoverDescription": "阅文集团旗下原创网文站点，玄幻、仙侠、都市、历史等品类齐全，众多影视动漫IP原著在此连载，支持按章节订阅与月票打赏。适合网文深度读者与追更用户。注册浏览免费，正文多为按章付费订阅，会员可获折扣，价格规则；作家签约投稿另有作家后台入口。",
               "icon": "https://www.qidian.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20004,6 +20036,7 @@
               "title": "YouTube",
               "href": "https://www.youtube.com/",
               "description": "全球视频平台，观看、上传与直播视频内容",
+              "hoverDescription": "长视频、Shorts与直播一体的平台，教程、音乐、纪录片、Vlog 内容海量，支持字幕与多语言。适合学习技能、追频道与看外文内容。观看免费含广告，上传与订阅需Google账号；Premium会员可去广告离线观看。中国大陆无法直接访问，请遵守相关网络法规。",
               "icon": "/brand-icons/youtube.png",
               "enabled": true,
               "tags": [
@@ -20017,6 +20050,7 @@
               "title": "哔哩哔哩",
               "href": "https://www.bilibili.com",
               "description": "国内视频社区，技术课程与学习资源丰富，学习内容需站内搜索",
+              "hoverDescription": "以ACG内容起家，覆盖知识、科技、生活、游戏等分区的中长视频社区，弹幕互动是特色，另有付费课程与大会员体系。适合追番、学习与兴趣创作。观看大部分免费，发布视频需注册，充电与会员为付费增值服务。创作激励等规则以官方帮助中心为准。",
               "icon": "https://bilibili.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20031,6 +20065,7 @@
               "title": "腾讯视频",
               "href": "https://v.qq.com",
               "description": "腾讯视频 App 内微短剧专区，前几集免费，会员解锁全集；短剧需在腾讯视频 App 内观看",
+              "hoverDescription": "剧集、电影、综艺、动漫、纪录片点播平台，依托腾讯生态拥有大量独播版权与国产动画内容，支持多端观看与投屏。适合追国产剧、看动漫综艺。基础观看免费但有广告，热门内容需VIP或SVIP会员；账号可用微信或QQ登录，片源版权随时间调整，以页面可播状态为准。",
               "icon": "https://v.qq.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20044,6 +20079,7 @@
               "title": "优酷",
               "href": "https://www.youku.com",
               "description": "优酷 App 内短剧专区，短剧库更新快，部分免费；短剧需在优酷 App 内观看",
+              "hoverDescription": "剧集、综艺、电影、动漫与体育赛事内容库，港剧与部分独播资源是特色，依托阿里生态与88VIP等权益联动。适合追剧与看赛事直播。观看基础免费带广告，热播内容需VIP会员；账号可用阿里系登录，内容版权随时间调整，以页面标注的可播状态为准。",
               "icon": "https://www.youku.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20056,6 +20092,7 @@
               "title": "爱奇艺",
               "href": "https://www.iqiyi.com",
               "description": "爱奇艺 App 内短剧专区，专业制作的高画质短剧，部分免费；短剧需在爱奇艺 App 内观看",
+              "hoverDescription": "剧集、电影、综艺、动漫的在线播放平台，自制内容与独播版权是主打，支持投屏与多端观看。适合追剧看综艺。基础观看免费但有广告，热门内容需黄金VIP等会员；学生优惠与联合会员活动以App页面为准，版权范围因地区而异。",
               "icon": "https://www.iqiyi.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20069,6 +20106,7 @@
               "title": "芒果TV",
               "href": "https://www.mgtv.com",
               "description": "芒果TV App 内短剧专区，青春甜宠短剧与综艺，免费 + VIP；短剧需在芒果TV App 内观看",
+              "hoverDescription": "以自制综艺与独播剧集见长的视频平台，依托湖南广电资源，音乐、婚恋、推理类综艺是其招牌内容，同时覆盖剧集与纪录片。适合综艺重度观众与追星人群。部分内容免费带广告，热播综艺与剧集需会员；国企控股，互动活动与直播玩法以App为准。",
               "icon": "https://www.mgtv.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20133,6 +20171,7 @@
               "title": "豆瓣",
               "href": "https://www.douban.com",
               "description": "书影音评分与评论社区",
+              "hoverDescription": "以图书、电影、音乐条目评分与短评长评见长，书影音标记、片单书单、小组讨论与同城活动构成文艺兴趣社区。适合选书选片、找同好交流。浏览条目免费，标记、评分、发帖需注册账号；豆瓣读书与豆瓣时间等含付费内容，会员豆茶等权益以站内说明为准，社区氛围管理较严格。",
               "icon": "https://douban.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20198,6 +20237,7 @@
               "title": "Spotify",
               "href": "https://open.spotify.com/",
               "description": "全球音乐流媒体平台，歌曲、播客与歌单",
+              "hoverDescription": "海量正版曲库与歌单推荐算法（发现周刊等）著称，支持播客、歌词显示与多端播放，社交分享完善。适合听歌、找新音乐与播客收听。提供免费带广告档与付费无广告Premium；曲库版权范围随地区与时间变化，部分功能需新版桌面端，中国大陆暂无正式服务。",
               "icon": "/brand-icons/open-spotify.png",
               "enabled": true,
               "tags": [
@@ -20226,6 +20266,7 @@
               "title": "QQ音乐",
               "href": "https://y.qq.com",
               "description": "腾讯音乐平台，曲库、MV 与听歌识曲服务",
+              "hoverDescription": "正版曲库与数字专辑售卖平台，覆盖华语流行、影视原声与大量版权曲库，提供歌单、MV、歌词海报、听歌识曲等功能，打通微信QQ社交收听。适合华语乐迷与追星用户。基础听歌免费，VIP与超级会员解锁付费歌曲和高音质；部分版权有独占差异，以曲目页标注为准。",
               "icon": "/brand-icons/y-qq.png",
               "enabled": true,
               "tags": [
@@ -20249,6 +20290,7 @@
               "title": "抖音",
               "href": "https://www.douyin.com",
               "description": "抖音站内短剧频道，爆款短剧首发多；短剧需在抖音 App 内观看",
+              "hoverDescription": "短视频刷看、直播、本地生活团购与电商带货一体的内容平台，算法推荐信息流。适合消遣娱乐、学习碎片知识与商家经营。网页版可刷视频，互动、发布与购物需登录并绑定手机号；创作工具另有剪映等配套App。商业推广规则以巨量引擎官方为准。",
               "icon": "https://www.douyin.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20262,6 +20304,7 @@
               "title": "快手",
               "href": "https://www.kuaishou.com",
               "description": "快手站内短剧频道；短剧需在快手 App 内观看",
+              "hoverDescription": "以真实记录普通人生活见长的短视频社区，下沉市场与老铁社交关系紧密，直播打赏、电商带货与本地生活业务并行，主站与极速版形态不同。适合消遣娱乐、看直播与关注草根创作者。网页版可刷视频，发布、评论与购物需注册登录；创作者激励与商家推广规则以官方文档与App页面为准。",
               "icon": "https://www.kuaishou.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20283,6 +20326,7 @@
               "title": "喜马拉雅",
               "href": "https://www.ximalaya.com/",
               "description": "中文音频平台，有声书、播客与电台内容",
+              "hoverDescription": "有声书、播客、评书、课程、儿童故事聚集的音频平台，通勤助眠场景使用率高，免费与付费并存，支持创作者上传与商业化分成。适合听书、听课与陪伴式收听。浏览收听大量免费，VIP会员解锁付费专辑；内容质量参差，儿童内容建议家长陪同筛选。",
               "icon": "/brand-icons/ximalaya.png",
               "enabled": true,
               "tags": [
@@ -20890,6 +20934,7 @@
               "title": "X",
               "href": "https://x.com/",
               "description": "全球社交平台，实时资讯与公众讨论",
+              "hoverDescription": "短推文、话题标签、新闻事件第一现场与名人账号聚集的公开社交网络，信息流与搜索适合追踪全球实时动态。适合关注国际新闻、科技圈与公共话题。浏览部分内容需登录，发帖必须注册；Premium订阅为付费，可解锁编辑帖子等特权；平台规则近年多次调整。",
               "icon": "/brand-icons/x.png",
               "enabled": true,
               "tags": [
@@ -20903,6 +20948,7 @@
               "title": "Discord",
               "href": "https://discord.com/",
               "description": "社区语音与文字社交平台，游戏与兴趣社群聚集地",
+              "hoverDescription": "以服务器为单位的社群空间，频道分层、语音开黑、屏幕共享与机器人插件生态成熟，被游戏玩家、学习社群与开源项目广泛采用。适合组队游戏、运营粉丝与项目社区。基础功能免费，Nitro订阅解锁表情与大文件上传；服务器由创建者自定规则，参与前先读公告。",
               "icon": "/brand-icons/discord.png",
               "enabled": true,
               "tags": [
@@ -20916,6 +20962,7 @@
               "title": "微博",
               "href": "https://www.weibo.com",
               "description": "国内主流社交媒体平台，热点资讯与名人动态",
+              "hoverDescription": "名人、媒体与机构发布动态的公开社交平台，热搜榜与超话社区是追星、看新闻、参与话题讨论的主要场景。适合追踪热点与娱乐资讯。浏览大部分免费，发布与互动需注册账号；内容以公开传播为主，注意隐私设置。商业推广与粉丝头条为付费功能。",
               "icon": "https://www.weibo.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20930,6 +20977,7 @@
               "title": "小红书",
               "href": "https://www.xiaohongshu.com",
               "description": "生活方式分享社区，攻略与测评",
+              "hoverDescription": "以图文笔记与短视频分享购物心得、旅行攻略、美妆穿搭的社区，搜索心智强，常作消费决策参考，电商与广告并行。适合查攻略、种草拔草与分享生活。浏览需登录，发布互动注册即可；笔记为UGC内容，广告与软文需自行辨别，商品活动规则以站内为准。",
               "icon": "https://xiaohongshu.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20944,6 +20992,7 @@
               "title": "知乎",
               "href": "https://www.zhihu.com",
               "description": "中文问答社区，深度讨论与经验分享",
+              "hoverDescription": "以问答为核心的内容社区，聚集各领域从业者分享经验与深度长文，另有圆桌、专栏、盐选付费内容。适合查专业观点、行业经验与科普解答。浏览部分免费，提问回答需注册；盐选会员为付费订阅，具体权益以站内为准。内容质量参差，建议交叉验证。",
               "icon": "https://zhihu.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -20972,6 +21021,7 @@
               "title": "微信",
               "href": "https://weixin.qq.com/",
               "description": "国民级聊天与支付工具，聊天与支付需在 App 内使用",
+              "hoverDescription": "即时通讯、朋友圈、公众号、小程序、视频号与微信支付一体的超级App，社交、办公、生活服务都在其中。适合几乎所有中国互联网用户。个人使用免费，注册需手机号；公众号与小程序面向开发者及运营者开放接入。网页端仅提供下载与平台介绍，核心功能在App内。",
               "enabled": true,
               "tags": [
                 "免费",
@@ -21106,6 +21156,7 @@
               "title": "高德地图",
               "href": "https://www.amap.com",
               "description": "地图导航与实时路况",
+              "hoverDescription": "驾车、公交、步行、骑行导航与打车聚合服务，提供路况、实时公交、周边搜索、景区地图与语音包等功能。适合自驾通勤、陌生城市出行与查地点。基础功能免费，打车为第三方运力聚合计费；开放平台面向开发者提供地图API，商用配额与计费规则见开放平台文档（具体以文档为准）。",
               "icon": "https://amap.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21134,6 +21185,7 @@
               "title": "携程旅行",
               "href": "https://www.ctrip.com",
               "description": "领先的在线旅行预订平台",
+              "hoverDescription": "机票、酒店、火车票、度假跟团、门票玩乐与商旅服务齐全的OTA平台，国内国际双线覆盖，含攻略社区与会员积分，境外业务以Trip.com品牌运营。适合出差与自由行预订。注册浏览免费，下单需实名与支付；价格浮动不列，会员见站内；退改政策因供应商而异，以订单页为准。",
               "icon": "https://www.ctrip.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21148,6 +21200,7 @@
               "title": "滴滴出行",
               "href": "https://www.didiglobal.com",
               "description": "领先的出行平台，提供打车、快车等",
+              "hoverDescription": "网约车叫车平台，覆盖快车、专车、出租车、顺风车、代驾与租车等业务，聚合/自营运力，支持预约、开票与企业用车。适合城市打车与代驾场景。注册需手机号，车费实时计算（不列价）；顺风车资质审核与安全功能以App说明为准；海外以独立App运营，可用性以当地为准。",
               "icon": "https://www.didiglobal.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21162,6 +21215,7 @@
               "title": "去哪儿",
               "href": "https://www.qunar.com/",
               "description": "在线旅游平台，机票、酒店与度假产品比价预订",
+              "hoverDescription": "以机票、酒店比价起家的OTA，聚合报价展示低价，覆盖火车票、门票、度假等品类，与携程同属一个集团但独立运营。适合预算敏感、爱比价的自由行用户。搜索免费，下单需注册并支付；比价结果中不同供应商退改规则差异大，务必看清订单页标注；会员优惠以站内活动为准，价格不列。",
               "icon": "/brand-icons/qunar.png",
               "enabled": true,
               "tags": [
@@ -21176,6 +21230,7 @@
               "title": "铁路 12306",
               "href": "https://www.12306.cn",
               "description": "火车票与高铁票官方购票平台",
+              "hoverDescription": "国铁集团官方售票网站与App，发售全国火车票，支持候补购票、电子客票、改签退票与重点旅客服务，是官方直连渠道。适合所有火车出行人群。注册与购票免服务费，票价按铁路部门公示执行；车票开售时间、退改签规则与候补机制以12306公告为准，第三方抢票非官方，谨慎甄别。",
               "icon": "https://12306.cn/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21227,6 +21282,7 @@
               "title": "淘宝",
               "href": "https://www.taobao.com",
               "description": "综合电商购物平台",
+              "hoverDescription": "覆盖服饰、数码、家居、食品等全品类的网购平台，个人卖家与品牌店铺并存，支持担保交易与退换货流程。适合日常购物与淘货比价。浏览商品无需登录，下单需注册淘宝账号并绑定支付方式；手机端功能更全。具体优惠活动以站内实时页面为准。",
               "icon": "https://taobao.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21241,6 +21297,7 @@
               "title": "京东",
               "href": "https://www.jd.com/",
               "description": "自营电商，数码家电配送快",
+              "hoverDescription": "以3C数码、家电自营起家，扩展至全品类零售，主打自建物流与快速配送，支持京东支付与PLUS会员体系。适合重视配送时效与售后保障的用户。浏览免费，下单需注册；自营与第三方商家在售后规则上有差异，以商品页标注为准。",
               "icon": "https://jd.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21255,6 +21312,7 @@
               "title": "1688",
               "href": "https://www.1688.com",
               "description": "阿里巴巴批发采购平台，工厂货源与一件代发",
+              "hoverDescription": "阿里巴巴旗下批发交易平台，主打工厂货源、一件代发与小B采购，覆盖工业品与消费品类目。适合电商卖家、微商、企业采购找货源。浏览与搜索免费，询价下单需注册账号；部分商家支持混批与样品单。批发价格与起订量由各商家自定，以商品页为准。",
               "icon": "https://www.1688.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21269,6 +21327,7 @@
               "title": "天猫",
               "href": "https://www.tmall.com",
               "description": "品牌官方旗舰店为主的 B2C 平台，正品保障",
+              "hoverDescription": "品牌官方旗舰店聚集地，覆盖数码家电、美妆、服饰、母婴等类目，主打正品保障与售后服务。适合追求品牌与售后确定性的消费者。与淘宝共用账号体系，浏览免费、下单需登录并绑定支付；大促期间优惠以站内规则为准。国际业务可关注天猫国际入口。",
               "icon": "https://tmall.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21283,6 +21342,7 @@
               "title": "拼多多",
               "href": "https://www.pinduoduo.com",
               "description": "主打社交电商与农产品补贴，提供高性价比商品。",
+              "hoverDescription": "以拼团模式起家的综合电商，覆盖农产品、日用百货、服饰数码等类目，主打厂家直供与百亿补贴等低价玩法，手机端体验完整、网页端以商家后台为主。适合价格敏感型日常采购与农产品上行消费。浏览无需登录，参团下单需注册并绑定支付方式；补贴商品与售后规则以站内页面实时标注为准。",
               "icon": "https://www.pinduoduo.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21311,6 +21371,7 @@
               "title": "唯品会",
               "href": "https://www.vip.com",
               "description": "品牌特卖电商，主打限时折扣与大牌直降",
+              "hoverDescription": "以“品牌直供+限时特卖”为核心的电商平台，主打服饰、美妆、母婴等品类的折扣清仓模式，支持自营物流与上门退换。适合追求品牌但预算有限、习惯比价换季的用户。浏览商品无需登录，下单需注册账号并绑定支付方式；会员（超级VIP等形态）提供额外折扣与免邮权益，活动价格以站内为准。",
               "icon": "https://www.vip.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21325,6 +21386,7 @@
               "title": "小米官网",
               "href": "https://www.xiaomi.com/",
               "description": "小米集团官网，手机、汽车与智能硬件产品与品牌介绍",
+              "hoverDescription": "小米官网商城销售手机、电视、笔记本、智能家居与生态链产品，另有社区、服务与以旧换新等支持入口。适合选购数码家电与查售后。浏览免费，下单需注册小米账号；部分生态链商品由合作方生产，参数与价格以商品页实时标注为准，社区互动需登录。",
               "icon": "https://www.xiaomi.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21339,6 +21401,7 @@
               "title": "华为",
               "href": "https://www.huawei.com/",
               "description": "华为集团官网，终端、云计算与通信设备产品与品牌介绍",
+              "hoverDescription": "华为企业与消费者业务统一门户：手机、PC、平板、穿戴设备商城，HarmonyOS与开发者文档，企业业务方案及售后支持入口。适合产品选购、开发者查资料与售后服务。商城下单需注册华为账号，开发者服务部分功能需实名认证；具体政策与服务范围以官网分栏说明为准。",
               "icon": "https://www.huawei.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21474,6 +21537,7 @@
               "title": "亚马逊",
               "href": "https://www.amazon.com",
               "description": "全球最大的电商平台：海淘购物，以及亚马逊全球开店卖家入口",
+              "hoverDescription": "全球最大的综合电商平台之一，覆盖实物与数字商品、海外购与跨境卖家服务，AWS云服务另有独立入口。适合海淘、英文原版书与跨境电商经营者。注册买家账号免费，Prime为付费会员；亚马逊中国国内电商业务已有调整，跨境服务以官网说明为准。",
               "icon": "https://www.amazon.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21525,6 +21589,7 @@
               "title": "美团",
               "href": "https://www.meituan.com",
               "description": "本地生活服务平台，外卖、到店、酒旅与票务",
+              "hoverDescription": "外卖点餐、到店团购、酒店民宿、买菜闪购、跑腿配送等本地生活场景全覆盖，商家端提供开店与经营工具。适合日常吃喝玩乐与应急采购。用户端注册免费，优惠券与会员（神会员等形态）为平台促销体系；具体活动与佣金规则以App实时页面为准，商家政策见美团商家中心。",
               "icon": "/brand-icons/meituan.png",
               "enabled": true,
               "tags": [
@@ -21539,6 +21604,7 @@
               "title": "大众点评",
               "href": "https://www.dianping.com",
               "description": "本地生活消费指南",
+              "hoverDescription": "餐厅、美发、休闲娱乐等商户的信息目录与用户点评库，提供评分、榜单与团购优惠入口，与美团账号体系打通。适合出门吃饭、消费前查口碑做决策。浏览点评大部分免费，发布评价与购买团购需注册登录；点评内容为UGC，参考价值需结合多方判断。",
               "icon": "https://www.dianping.com/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21715,6 +21781,7 @@
               "title": "中国政府网",
               "href": "https://www.gov.cn",
               "description": "国家及地方政务信息权威发布平台",
+              "hoverDescription": "发布国务院政策文件、政府工作报告、政策解读与要闻，聚合各部门地方政务入口，提供文件库检索与互动渠道，是查原文的第一手来源。适合需要权威政策依据的个人、研究者与企业。浏览与文件检索完全免费，互动留言需注册；引用以本网正式文本为准，地方细则另查属地网站。",
               "icon": "https://www.gov.cn/favicon.ico",
               "enabled": true,
               "tags": [
@@ -21785,6 +21852,7 @@
               "title": "国家政务服务平台",
               "href": "https://gjzwfw.www.gov.cn",
               "description": "全国一体化政务服务总入口，跨省通办与事项查询",
+              "hoverDescription": "打通各部门与地方政务系统的办事入口，提供社保、公积金、证照、出入境、资格资质等高频事项查询办理，支持统一认证。适合异地办事与线上跑手续的用户。基础查询与办理免费，部分事项需实名认证与人证核验；可办事项因地区而异，结果以主管部门为准。",
               "icon": "/brand-icons/gjzwfw-gov.png",
               "enabled": true,
               "tags": [
@@ -22152,6 +22220,7 @@
               "title": "东方财富",
               "href": "https://www.eastmoney.com",
               "description": "中文财经门户，行情、资讯、基金与社区",
+              "hoverDescription": "覆盖股票、基金、期货、债券的行情数据与财经新闻门户，旗下有天天基金与证券开户入口，股吧社区UGC活跃。适合股民、基民看行情做决策。行情资讯浏览免费，开户与交易需完成实名与风险测评；基金销售与券商业务由持牌子公司开展，投资有风险，数据接口等部分需订阅（以站内为准）。",
               "icon": "/brand-icons/eastmoney.png",
               "enabled": true,
               "tags": [
@@ -22167,6 +22236,7 @@
               "title": "同花顺",
               "href": "https://www.10jqka.com.cn",
               "description": "股票行情与交易软件，A 股数据与智能选股",
+              "hoverDescription": "老牌股票行情与选股工具厂商，提供沪深港美行情、Level-2数据、智能选股、问财自然语言选股与模拟炒股，覆盖PC与手机。适合需看盘工具的投资者。基础行情免费，Level-2与高级功能为付费订阅；含理财代销，风险自担，细节以官方页为准。",
               "icon": "/brand-icons/10jqka-com.png",
               "enabled": true,
               "tags": [
@@ -22191,6 +22261,7 @@
               "title": "支付宝",
               "href": "https://www.alipay.com/",
               "description": "国民级支付工具，支付与缴费需登录账号、建议使用 App",
+              "hoverDescription": "扫码支付、转账收款、水电缴费、社保公积金查询、出行购票等生活服务入口，同时提供理财频道与小程序生态。适合日常支付与办事。个人注册实名后免费使用基础功能，理财与信贷类产品有风险门槛，须在App内按指引开通并自行评估。网页端以商家与开放平台文档为主。",
               "icon": "https://www.alipay.com/favicon.ico",
               "enabled": true,
               "tags": [

@@ -60,6 +60,8 @@ export const SitePayload = z.looseObject({
   titleEn: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   descriptionEn: z.string().nullable().optional(),
+  hoverDescription: z.string().nullable().optional(),
+  seoDescription: z.string().nullable().optional(),
   iconKey: z.string().nullable().optional(),
   screenshotKey: z.string().nullable().optional(),
   subCategoryId: z.string().nullable().optional(),

@@ -1,0 +1,290 @@
+import type { MetadataRoute } from 'next'
+import { cacheLife, cacheTag } from 'next/cache'
+import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { hubGet } from '@/lib/server/hub'
+import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
+import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import {
+  SITEMAP_DEADLINE_MS,
+  createLastGoodStore,
+  raceSitemapDeadline,
+  sitemapRequestTimeoutMs,
+} from '@/lib/seo/sitemap-deadline'
+import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
+import { selectCnDirect } from '@/lib/cn-direct'
+import { CHANGELOG_DAYS } from '@/app/changelog/changelog-data'
+import {
+  categoryEntries,
+  cnDirectEntries,
+  collectionEntries,
+  countCategorySites,
+  maxTimestamp,
+  sceneEntries,
+  similarEntries,
+  staticEntries,
+  tagEntries,
+  type CategoryRef,
+  type CollectionRef,
+  type SceneRef,
+  type SiteRef,
+  type TagRef,
+} from '@/lib/seo/sitemap-entries'
+import {
+  assembleShards,
+  groupSiteEntries,
+  sitemapIndexXml,
+  sitemapShardXml,
+  type ShardGroup,
+} from '@/lib/seo/sitemap-shards'
+
+/**
+ * 主 sitemap 生成层（2026-12-24 分片改造 PR-A，照视频 sitemap 先例）：
+ * /sitemap.xml 输出 sitemap index，子片 /sitemap/{name}.xml 每片 ≤1000 条
+ * （core / sites-{rootSlug} / taxonomy / plugins，分片键与等价守卫见
+ * lib/seo/sitemap-shards.ts 与 test/sitemap-sharding.test.ts）。
+ * index 与子片共用同一取数路径，生成进 'use cache'（300s 后台刷新，
+ * 与迁移前 ISR revalidate=300 同频：健康巡检标 broken 后类目页按 active
+ * 计数 404，清单缓存太久会持续提交已 404 的类目 URL）；origin 由路由在
+ * 缓存外解析后以参数传入，请求头不进缓存作用域。
+ *
+ * 取数口径与旧单文件逐字一致：
+ * - 站点必须带 status=active（不带会把 broken 软 404 提交给搜索引擎）；
+ * - 标签按 MIN_SITES_FOR_TAG_INDEX 过滤，分类根用 descendantSiteCounts
+ *   后代聚合（站点只挂叶子，原始计数根恒为 0）；
+ * - 活跃站点是主清单：任一必需站点页取数失败抛错，不缓存不完整快照，
+ *   路由回 503 让旧片靠 SWR 继续服务；构建期无中枢保留静态占位；
+ * - 附属族容错，真实空库是合法状态。
+ */
+
+const PAGE_SIZE = 100
+/** 单次 sitemap 最多收录 5000 个插件，防止异常数据把响应拖到超时 */
+const MAX_PAGES = 50
+/** 站点分页上限：20 × 1000 = 20000 条，超出属于异常数据，避免无限循环 */
+const SITE_LIMIT = 1000
+const MAX_SITE_PAGES = 20
+/**
+ * sitemap 取数预算（2026-12-24 合流 main 的 deadline 修复）：整份生成共用
+ * 一个 deadline（18s），不用固定单请求超时。旧「30s + 站点页重试一次」
+ * 单页最坏 60.25s，公网冷生成 60s 超时 000/0B；现在六路取数（含串行
+ * 分页/分批）共吃同一截止时刻、冷路径不重试，超时/失败先回进程内
+ * last-good 旧清单（见 lib/seo/sitemap-deadline.ts），无旧清单才快失败。
+ */
+async function hubGetWithinDeadline<T>(path: string, deadlineAt: number): Promise<T | null> {
+  const timeoutMs = sitemapRequestTimeoutMs(deadlineAt, Date.now())
+  // 预算耗尽直接放弃：hubGet 传 0 是「关闭超时」，透传会把 deadline 击穿。
+  if (timeoutMs <= 0) return null
+  return hubGet<T>(path, 0, timeoutMs)
+}
+
+/**
+ * 插件列表直连中枢，不再通过公开域名自取 /api/hub/plugins：
+ * 自取依赖对外 origin 与 route 转发，且 origin 解析失败时整份 sitemap 直接为空。
+ */
+async function loadPublishedPlugins(deadlineAt: number): Promise<SitemapPluginRef[]> {
+  const rows: SitemapPluginRef[] = []
+  let fetched = 0
+
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const offset = page * PAGE_SIZE
+    const body = await hubGetWithinDeadline<{ items?: unknown; total?: unknown }>(
+      `/api/plugins?limit=${PAGE_SIZE}&offset=${offset}&sort=updated`,
+      deadlineAt,
+    )
+    if (!body) break
+
+    const items = Array.isArray(body.items) ? body.items : []
+    fetched += items.length
+
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue
+      const record = item as { slug?: unknown; ownerKey?: unknown; updatedAt?: unknown; publishedAt?: unknown }
+      rows.push({
+        slug: typeof record.slug === 'string' ? record.slug : '',
+        ownerKey: typeof record.ownerKey === 'string' ? record.ownerKey : null,
+        updatedAt: typeof record.updatedAt === 'number' ? record.updatedAt : null,
+        publishedAt: typeof record.publishedAt === 'number' ? record.publishedAt : null,
+      })
+    }
+
+    const total = typeof body.total === 'number' ? body.total : fetched
+    if (items.length < PAGE_SIZE || fetched >= total) break
+  }
+
+  return rows
+}
+
+/**
+ * 站点分页并发取（每页 1000、4 路并发）：真实短页才标志列表结束，
+ * 短页之前的失败不能当作结束，否则只缓存前缀。
+ */
+const SITE_BATCH = 4
+
+async function fetchSitePage(offset: number, deadlineAt: number): Promise<SiteRef[] | null> {
+  const path = `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset}&view=sitemap`
+  return hubGetWithinDeadline<SiteRef[]>(path, deadlineAt)
+}
+
+/** 任一必需页缺失或响应形状无效返回 null；与真实空列表 [] 严格分开。 */
+async function loadActiveSites(deadlineAt: number): Promise<SiteRef[] | null> {
+  const first = await fetchSitePage(0, deadlineAt)
+  if (!Array.isArray(first) || first.length > SITE_LIMIT) return null
+  if (first.length === 0) return []
+  if (first.length < SITE_LIMIT) return first
+
+  const out: SiteRef[] = [...first]
+  let offset = SITE_LIMIT
+
+  while (offset < SITE_LIMIT * MAX_SITE_PAGES) {
+    const batch = await Promise.all(
+      Array.from({ length: Math.min(SITE_BATCH, MAX_SITE_PAGES - offset / SITE_LIMIT) }, (_, i) =>
+        fetchSitePage(offset + i * SITE_LIMIT, deadlineAt),
+      ),
+    )
+
+    let done = false
+    for (const rows of batch) {
+      if (!Array.isArray(rows) || rows.length > SITE_LIMIT) return null
+      out.push(...rows)
+      if (rows.length < SITE_LIMIT) {
+        done = true
+        break
+      }
+    }
+    if (done) break
+    offset += SITE_LIMIT * SITE_BATCH
+  }
+
+  return out
+}
+
+/**
+ * 全站 sitemap 子片清单：core + sites-{root} + taxonomy + plugins。
+ * 条目集与旧单文件等价（守卫 test/sitemap-sharding.test.ts 并集断言）。
+ */
+async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
+  'use cache'
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 })
+  cacheTag(HUB_CACHE_TAG)
+
+  const deadlineAt = Date.now() + SITEMAP_DEADLINE_MS
+  const [plugins, sites, tagsRaw, categoriesRaw, collectionsRaw, scenePayload] = await Promise.all([
+    loadPublishedPlugins(deadlineAt),
+    loadActiveSites(deadlineAt),
+    hubGetWithinDeadline<TagRef[]>('/api/tags?view=cloud', deadlineAt),
+    hubGetWithinDeadline<CategoryRef[]>('/api/categories', deadlineAt),
+    hubGetWithinDeadline<CollectionRef[]>('/api/collections', deadlineAt),
+    hubGetWithinDeadline<{ scenes?: SceneRef[] }>('/api/scenes', deadlineAt),
+  ])
+
+  // 无中枢的构建允许静态占位（只进 core 片）；运行期不能用缺失的站点
+  // 快照替换好版本，抛错让路由回 503。
+  if (sites === null) {
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      return assembleShards([{ name: 'core', entries: staticEntries(origin) }])
+    }
+    throw new Error('sitemap: 活跃站点清单不完整，不提交本次快照')
+  }
+
+  const tags = Array.isArray(tagsRaw) ? tagsRaw : []
+  const categories = Array.isArray(categoriesRaw) ? categoriesRaw : []
+  const collections = Array.isArray(collectionsRaw) ? collectionsRaw : []
+  const scenes = Array.isArray(scenePayload?.scenes) ? scenePayload.scenes : []
+
+  // 枢纽页 lastmod 只取成员真实更新的最大值；无真实来源的静态页不给，
+  // 绝不拿生成时刻造假。/changelog 用数据源最新真实日期。
+  const siteTs = maxTimestamp(sites.flatMap((s) => [s?.updatedAt, s?.createdAt]))
+  const pluginTs = maxTimestamp(plugins.flatMap((p) => [p?.updatedAt, p?.publishedAt]))
+  const hubLastModified: Record<string, number | string | null> = {
+    '/': siteTs,
+    '/sites': siteTs,
+    '/category': maxTimestamp([...categories.map((c) => c?.updatedAt), siteTs]),
+    '/tags': maxTimestamp(tags.map((t) => t?.updatedAt)),
+    '/collections': maxTimestamp(collections.map((c) => c?.updatedAt)),
+    '/scenes': maxTimestamp(scenes.map((s) => s?.updatedAt)),
+    '/marketplace': pluginTs,
+    '/marketplace/categories': pluginTs,
+    '/changelog': CHANGELOG_DAYS[0]?.date ?? null,
+  }
+
+  return assembleShards([
+    {
+      name: 'core',
+      entries: [
+        ...staticEntries(origin, hubLastModified),
+        // 平替详情页精选种子 5 条，不扩围批量提交（口径见 sitemap-entries）。
+        ...similarEntries(origin),
+        // 国内直连承接页条件收录：证据达门槛才提交，与页面 noindex 同频。
+        ...cnDirectEntries(origin, selectCnDirect()),
+      ],
+    },
+    ...groupSiteEntries(origin, sites, categories),
+    {
+      name: 'taxonomy',
+      entries: [
+        ...tagEntries(origin, tags, MIN_SITES_FOR_TAG_INDEX),
+        // 根页计数必须是后代聚合，原始计数 18 个根全被门槛挡掉。
+        ...categoryEntries(
+          origin,
+          categories,
+          descendantSiteCounts(categories, countCategorySites(sites)),
+          MIN_SITES_FOR_CATEGORY_INDEX,
+        ),
+        ...collectionEntries(origin, collections),
+        ...sceneEntries(origin, scenes),
+      ],
+    },
+    {
+      name: 'plugins',
+      entries: [...pluginSitemapEntries(origin, plugins), ...authorSitemapEntries(origin, plugins)],
+    },
+  ])
+}
+
+/**
+ * 进程内 last-good 快照（按 origin）：上一份成功生成的子片清单。
+ * 'use cache' 重建超时/抛错先回旧清单，不让爬虫吃 60s 挂死或 503；
+ * 底层生成继续后台填充缓存自愈。重启后快照丢失则按 deadline 快失败。
+ */
+const lastGoodShards = createLastGoodStore<ShardGroup[]>()
+
+export async function buildSitemapShards(origin: string): Promise<ShardGroup[]> {
+  try {
+    const outcome = await raceSitemapDeadline(
+      buildSitemapShardsCached(origin),
+      SITEMAP_DEADLINE_MS + 1_000,
+    )
+    if (outcome.status === 'timeout') {
+      const stale = lastGoodShards.get(origin)
+      if (stale) return stale
+      throw new Error(`sitemap: 生成超过 ${SITEMAP_DEADLINE_MS}ms deadline 且无 last-good 快照`)
+    }
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      lastGoodShards.set(origin, outcome.value)
+    }
+    return outcome.value
+  } catch (error) {
+    const stale = lastGoodShards.get(origin)
+    if (stale) return stale
+    throw error
+  }
+}
+
+/** 扁平条目集（旧单文件等价面，供守卫与内部消费；对外走 index+子片）。 */
+export async function buildSitemapEntries(origin: string): Promise<MetadataRoute.Sitemap> {
+  const shards = await buildSitemapShards(origin)
+  return shards.flatMap((shard) => shard.entries)
+}
+
+export async function buildSitemapIndexXml(origin: string): Promise<string> {
+  return sitemapIndexXml(origin, await buildSitemapShards(origin))
+}
+
+/** 未知片名返回 null（路由回 404，不缓存空片）。 */
+export async function buildSitemapShardXml(
+  origin: string,
+  shardName: string,
+): Promise<string | null> {
+  const shards = await buildSitemapShards(origin)
+  const shard = shards.find((s) => s.name === shardName)
+  return shard ? sitemapShardXml(shard) : null
+}

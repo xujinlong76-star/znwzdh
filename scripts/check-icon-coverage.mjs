@@ -7,9 +7,16 @@
  * 没有任何自动检查，靠人工巡检。实况库图标清零（494→0）之后，必须有门禁防回升。
  *
  * 口径（仓库内可复现，不依赖实况库）：
- *   - 数据源：apps/web-overlay/src/navsphere/content/navigation.json（393 站）
- *     + apps/api/src/seed-data.json（143 站）。实况库的 6,689 站不在仓库内，
+ *   - 数据源：apps/web-overlay/src/navsphere/content/navigation.json
+ *     + apps/api/src/seed-data.json（主源）+ 同目录 navigation-default.json
+ *     （默认模板，第三源，2026-12-24 增量）。实况库的站不在仓库内，
  *     本门禁管的是「种子数据入库口径」：新站进种子数据必须带图标。
+ *   - 分源棘轮（2026-12-24）：maxMissing 只管主源（navigation+seed-data），
+ *     maxMissingDefault 单管 navigation-default，两源不许互相借额度
+ *     （主源补 1、default 涨 1 合计不变的假绿）；pendingQueue 三源共用，
+ *     以 source 区分。远程引用计数 maxRemote 只数主源（default 与主源
+ *     大面积重叠，计入会双算），只降不升——防回填时把本地引用改回
+ *     远程猜测式 favicon 充数。
  *   - 有图标 = icon 字段非空，且：
  *       · 本地引用（/brand-icons/... 等以 / 开头）：文件必须存在于
  *         apps/web-overlay/public 下（引用悬空 = 坏引用，单独判红）；
@@ -104,13 +111,13 @@ function readJson(path, label) {
   }
 }
 
-/** navigation.json：递归收集带 href 的站点条目（分类节点只有 icon 字形名，不是站点） */
-function navSites(nav) {
+/** navigation*.json：递归收集带 href 的站点条目（分类节点只有 icon 字形名，不是站点） */
+function navSites(nav, source = "navigation") {
   const out = [];
   const walk = (items) => {
     for (const it of items ?? []) {
       if (it && typeof it.href === "string" && it.href) {
-        out.push({ source: "navigation", id: String(it.id ?? it.href), title: String(it.title ?? ""), url: it.href, icon: it.icon, enabled: it.enabled !== false });
+        out.push({ source, id: String(it.id ?? it.href), title: String(it.title ?? ""), url: it.href, icon: it.icon, enabled: it.enabled !== false });
       }
       walk(it?.items);
       walk(it?.subCategories);
@@ -151,16 +158,24 @@ function classifyIcon(icon) {
 }
 
 const nav = readJson(resolve(ROOT, "apps/web-overlay/src/navsphere/content/navigation.json"), "navigation.json");
+const navDefault = readJson(resolve(ROOT, "apps/web-overlay/src/navsphere/content/navigation-default.json"), "navigation-default.json");
 const seed = readJson(resolve(ROOT, "apps/api/src/seed-data.json"), "seed-data.json");
-const sites = [...navSites(nav), ...seedSites(seed)].filter((s) => s.enabled);
+const mainSites = [...navSites(nav), ...seedSites(seed)].filter((s) => s.enabled);
+const defaultSites = navSites(navDefault, "navigation-default").filter((s) => s.enabled);
+const sites = [...mainSites, ...defaultSites];
 
 const missing = [];
 const broken = [];
+let remoteCount = 0;
 for (const s of sites) {
   const c = classifyIcon(s.icon);
   if (c.kind === "missing") missing.push(s);
   else if (c.kind === "broken") broken.push({ ...s, why: c.why });
+  // 远程计数只数主源：default 与 navigation 大面积重叠，计入会双算。
+  if (s.source !== "navigation-default" && typeof s.icon === "string" && /^https?:\/\//.test(s.icon.trim())) remoteCount += 1;
 }
+const missingMain = missing.filter((s) => s.source !== "navigation-default");
+const missingDefault = missing.filter((s) => s.source === "navigation-default");
 
 const keyOf = (s) => `${s.source}:${s.id}`;
 
@@ -171,14 +186,20 @@ if (argv.includes("--update")) {
   const prev = existsSync(BASELINE_PATH) ? readJson(BASELINE_PATH, "图标覆盖基线") : { pendingQueue: [] };
   const prevReasons = new Map((prev.pendingQueue ?? []).map((q) => [`${q.source}:${q.id}`, q.reason]));
   const baseline = {
-    _note: "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing 只降不升；pendingQueue 逐站登记无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
-    maxMissing: missing.length,
+    _note: "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing（主源 navigation+seed-data）与 maxMissingDefault（navigation-default）分源只降不升、不许互借额度；maxRemote（主源远程引用计数）只降不升；pendingQueue 逐站登记三源无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
+    maxMissing: missingMain.length,
+    maxMissingDefault: missingDefault.length,
+    maxRemote: remoteCount,
     pendingQueue: missing.map((s) => ({
       source: s.source,
       id: s.id,
       title: s.title,
       url: s.url,
-      reason: prevReasons.get(keyOf(s)) ?? "待取图标（新登记，理由待补）",
+      reason:
+        prevReasons.get(keyOf(s)) ??
+        (s.source === "navigation-default"
+          ? "navigation-default 默认模板存量无图标，与 navigation 同步回填待取；补上图标后须移出队列"
+          : "待取图标（新登记，理由待补）"),
     })),
     duplicateIcons: {
       maxDuplicateFiles: duplicateFileCount,
@@ -189,7 +210,7 @@ if (argv.includes("--update")) {
     updatedAt: "见 git 提交记录（本文件为确定性生成物，不写运行时钟）",
   };
   writeFileSync(BASELINE_PATH, JSON.stringify(baseline, null, 2) + "\n", "utf8");
-  console.log(`${P}已刷新基线：无图标 ${missing.length} 站（maxMissing=${missing.length}）；同内容图标 ${duplicateFileCount} 个文件 / ${duplicateGroups.length} 组（maxDuplicateFiles=${duplicateFileCount}）`);
+  console.log(`${P}已刷新基线：主源无图标 ${missingMain.length} 站（maxMissing=${missingMain.length}）、default 无图标 ${missingDefault.length} 站（maxMissingDefault=${missingDefault.length}）、主源远程引用 ${remoteCount}（maxRemote=${remoteCount}）；同内容图标 ${duplicateFileCount} 个文件 / ${duplicateGroups.length} 组（maxDuplicateFiles=${duplicateFileCount}）`);
   process.exit(0);
 }
 
@@ -218,8 +239,18 @@ for (const [k, q] of queue) {
     problems.push(`队列条目缺理由：${q.title ?? k}`);
   }
 }
-if (missing.length > baseline.maxMissing) {
-  problems.push(`字母兜底回升：无图标 ${missing.length} 站 > 基线 maxMissing ${baseline.maxMissing}（棘轮只降不升）`);
+// 分源棘轮：基线缺 maxMissingDefault / maxRemote 时按 0 处理（fail-closed，
+// 与 duplicateIcons 同口径——删字段立刻判红，不静默放行）。
+const maxMissingDefault = typeof baseline.maxMissingDefault === "number" ? baseline.maxMissingDefault : 0;
+const maxRemote = typeof baseline.maxRemote === "number" ? baseline.maxRemote : 0;
+if (missingMain.length > baseline.maxMissing) {
+  problems.push(`字母兜底回升：主源无图标 ${missingMain.length} 站 > 基线 maxMissing ${baseline.maxMissing}（棘轮只降不升）`);
+}
+if (missingDefault.length > maxMissingDefault) {
+  problems.push(`字母兜底回升（navigation-default）：无图标 ${missingDefault.length} 站 > 基线 maxMissingDefault ${maxMissingDefault}（分源棘轮只降不升，不许借主源额度）`);
+}
+if (remoteCount > maxRemote) {
+  problems.push(`远程图标引用回升：主源远程引用 ${remoteCount} > 基线 maxRemote ${maxRemote}（棘轮只降不升；新站图标转本地 brand-icons，不许用远程猜测式 favicon 充数）`);
 }
 
 // 同内容图标棘轮：基线缺 duplicateIcons 时按 0 登记处理（fail-closed，
@@ -259,11 +290,15 @@ if (duplicateFileCount > dupBaseline.maxDuplicateFiles) {
 
 if (argv.includes("--json")) {
   console.log(JSON.stringify({
-    total: sites.length,
-    withIcon: sites.length - missing.length - broken.length,
+    total: mainSites.length,
+    defaultTotal: defaultSites.length,
+    withIcon: mainSites.length - missingMain.length - broken.filter((b) => b.source !== "navigation-default").length,
     missing: missing.map((s) => ({ source: s.source, id: s.id, title: s.title, url: s.url })),
     broken: broken.map((s) => ({ source: s.source, id: s.id, title: s.title, url: s.url, why: s.why })),
     maxMissing: baseline.maxMissing,
+    maxMissingDefault,
+    remote: remoteCount,
+    maxRemote,
     duplicateIcons: {
       duplicateFiles: duplicateFileCount,
       groups: duplicateGroups.length,
@@ -279,6 +314,6 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `${P}✅ ${sites.length} 站：有图标 ${sites.length - missing.length}、无图标 ${missing.length}（基线 maxMissing=${baseline.maxMissing}，均已登记待取）、坏引用 0、同内容图标 ${duplicateFileCount} 个文件 / ${duplicateGroups.length} 组（基线 maxDuplicateFiles=${dupBaseline.maxDuplicateFiles}，均已登记）`,
+  `${P}✅ 主源 ${mainSites.length} 站：有图标 ${mainSites.length - missingMain.length}、无图标 ${missingMain.length}（基线 maxMissing=${baseline.maxMissing}，均已登记待取）；navigation-default ${defaultSites.length} 站无图标 ${missingDefault.length}（基线 maxMissingDefault=${maxMissingDefault}，均已登记待取）；主源远程引用 ${remoteCount}（基线 maxRemote=${maxRemote}）；坏引用 0、同内容图标 ${duplicateFileCount} 个文件 / ${duplicateGroups.length} 组（基线 maxDuplicateFiles=${dupBaseline.maxDuplicateFiles}，均已登记）`,
 );
 process.exit(0);

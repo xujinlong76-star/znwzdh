@@ -207,9 +207,12 @@ export async function alignSiteCategories(
 
   if (updates.length === 0) return result;
   result.rollback.rows = updates.map(({ site }) => ({ id: site.id, categoryId: site.categoryId }));
+  // 分类归属是对对外内容（详情面包屑/分类页成员），同事务 bump updated_at
+  // 推进 sitemap lastmod（写纪律见 site-updated-at-discipline.test.ts）。
+  const now = Date.now();
   await repo.withTransaction(async () => {
     for (const { site, targetId } of updates) {
-      await repo.run("UPDATE sites SET category_id = ? WHERE id = ?", [targetId, site.id]);
+      await repo.run("UPDATE sites SET category_id = ?, updated_at = ? WHERE id = ?", [targetId, now, site.id]);
     }
   });
   result.moved = updates.length;
@@ -219,9 +222,10 @@ export async function alignSiteCategories(
 /** 按回滚快照迁回原类目，并删除已空的新建类目（逆序：叶先于根）。 */
 export async function restoreSiteCategories(repo: Repository, snapshot: CategoryAlignSnapshot): Promise<number> {
   if (snapshot.rows.length > 0) {
+    const now = Date.now();
     await repo.withTransaction(async () => {
       for (const row of snapshot.rows) {
-        await repo.run("UPDATE sites SET category_id = ? WHERE id = ?", [row.categoryId, row.id]);
+        await repo.run("UPDATE sites SET category_id = ?, updated_at = ? WHERE id = ?", [row.categoryId, now, row.id]);
       }
     });
   }

@@ -144,8 +144,8 @@ describe("标签页 SEO 防薄页与规范 URL", () => {
   it("索引门槛为 3，页面与 sitemap 共用同一个常量", () => {
     const thresholds = overlayFile("src/lib/seo/thresholds.ts");
     expect(thresholds).toMatch(/export const MIN_SITES_FOR_TAG_INDEX = 3\b/);
-    expect(overlayFile("src/app/sitemap.ts")).toContain(
-      "tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX)",
+    expect(overlayFile("src/lib/seo/sitemap-server.ts")).toContain(
+      "tagEntries(origin, tags, MIN_SITES_FOR_TAG_INDEX)",
     );
     expect(overlayFile("src/lib/seo/sitemap-entries.ts")).toContain("count < minSites");
   });

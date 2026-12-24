@@ -79,6 +79,7 @@
     "eval:search": "node scripts/search-eval.mts",
     "prepare": "node scripts/install-git-hooks.mjs",
     "check:tags": "node scripts/check-tag-data.mjs --strict",
+    "check:icon-coverage": "node scripts/check-icon-coverage.mjs",
     "tags:normalize": "node scripts/normalize-tags.mjs --dry-run",
     "tags:normalize:apply": "node scripts/normalize-tags.mjs --apply",
     "check:root-hygiene": "node scripts/check-root-hygiene.mjs --strict",

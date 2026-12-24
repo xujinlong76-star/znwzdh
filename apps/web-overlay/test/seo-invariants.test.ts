@@ -92,11 +92,11 @@ describe('隐藏类目（未分类）', () => {
 
 describe('sitemap 取数约束', () => {
   it('站点条目必须带 status=active（否则会混入 broken 站点）', () => {
-    expect(appFile('sitemap.ts')).toContain('status=active')
+    expect(readFileSync(join(ROOT, 'src', 'lib', 'seo', 'sitemap-server.ts'), 'utf8')).toContain('status=active')
   })
 
   it('标签条目走阈值过滤，不提交薄标签', () => {
-    const sitemap = appFile('sitemap.ts')
+    const sitemap = readFileSync(join(ROOT, 'src', 'lib', 'seo', 'sitemap-server.ts'), 'utf8')
     // 阈值已按权威树分档：标签用 MIN_SITES_FOR_TAG_INDEX，分类用 MIN_SITES_FOR_CATEGORY_INDEX。
     // 这里钉标签那一路，避免有人为了「sitemap 好看」把它并回分类口径或写死数字。
     expect(sitemap).toContain('MIN_SITES_FOR_TAG_INDEX')

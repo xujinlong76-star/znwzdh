@@ -65,7 +65,7 @@ export async function readRequestSessionGovernance(
     })
 
     // fail-closed ②：401（无会话/验签失败/字段缺失/串号）与任何非 2xx 一律视为无法核验
-    if (!res.ok) return {}
+    if (!res.ok) { void res.body?.cancel().catch(() => {}); return {} }
 
     const data = (await res.json()) as RemoteGovernance
 

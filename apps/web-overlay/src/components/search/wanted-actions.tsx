@@ -152,21 +152,21 @@ export function WantedActions({
           type="button"
           onClick={handleSaveWanted}
           disabled={wanted === 'saving' || wantedSaved}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent disabled:opacity-70"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-70"
         >
-          {wantedSaved ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <BookmarkPlus className="h-3.5 w-3.5 text-primary" />}
+          {wantedSaved ? <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden /> : <BookmarkPlus className="h-3.5 w-3.5 text-primary" aria-hidden />}
           {wanted === 'saving' ? '正在保存…' : wantedSaved ? '已存为待找 ✓' : '存为待找'}
         </button>
         <button
           type="button"
           onClick={openCreateDialog}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <PlusCircle className="h-3.5 w-3.5 text-primary" />
+          <PlusCircle className="h-3.5 w-3.5 text-primary" aria-hidden />
           新建收藏
         </button>
         {wantedSaved ? (
-          <Link href="/me/wanted" className="inline-flex items-center gap-1 px-3 py-1.5 text-xs text-primary hover:underline">
+          <Link href="/me/wanted" className="inline-flex min-h-11 items-center gap-1 rounded-xl px-3 py-2 text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             查看我的待找
           </Link>
         ) : null}

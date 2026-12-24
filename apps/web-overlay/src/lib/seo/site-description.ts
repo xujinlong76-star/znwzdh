@@ -79,11 +79,18 @@ export function categoryMetaDescription(input: {
   total: number
   childNames?: string[]
   topSiteTitles?: string[]
+  degraded?: boolean
 }): string {
+  const name = (input.name ?? '').trim() || '分类'
+  // W795：降级态不得把「取不到」写成「收录 0 个网站」的确定性假信号
+  if (input.degraded) {
+    return name === '分类'
+      ? '分类数据暂时不可用，请稍后刷新重试。'
+      : `「${name}」分类数据暂时不可用，请稍后刷新重试。`
+  }
   const raw = (input.rawDescription ?? '').trim()
   if (raw.length >= CATEGORY_DESCRIPTION_MIN) return raw.slice(0, SITE_DESCRIPTION_MAX)
 
-  const name = (input.name ?? '').trim() || '分类'
   const children = (input.childNames ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 4)
   const tops = (input.topSiteTitles ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3)
   let composed = `「${name}」分类收录 ${input.total} 个网站`

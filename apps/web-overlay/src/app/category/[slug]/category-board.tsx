@@ -222,23 +222,19 @@ async function loadCategoryPageFromDoc(
   }
 }
 
-/**
- * 加载分类页数据：分类树、当前分类站点分页与子树计数。
- * 并行取数，中枢失败时降级。
- * @param ref 分类引用（slug 或 id）
- * @param page 页码
- * @returns 分类页数据（含是否达标收录门槛）
- */
-export async function loadCategoryPage(ref: string, page: number): Promise<CategoryPageData> {
-  'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
-  cacheTag(HUB_CACHE_TAG)
+class CategoryDegradedError extends Error {
+  constructor(public readonly data: CategoryPageData) {
+    super('category page degraded')
+  }
+}
 
+async function fetchCategoryPageData(ref: string, page: number): Promise<CategoryPageData> {
   const resolvedRef = resolveCategoryAliasRef(ref)
+  // 首开关键路径启用单次重试（hubGetWithRetry），吸收冷启动/瞬时抖动
   const [categories, res, rawCounts] = await Promise.all([
-    loadCategories(300),
-    loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 60),
-    loadActiveCategoryCounts(60),
+    loadCategories(300, true),
+    loadCategorySites(resolvedRef, PAGE_SIZE, (page - 1) * PAGE_SIZE, 60, true),
+    loadActiveCategoryCounts(60, true),
   ])
   // 门槛判定与展示计数都按子树聚合：原始计数按单个类目 GROUP BY，
   // 站点只挂叶子的新树里每个一级根都是 0。
@@ -250,7 +246,13 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
       .filter((s): s is HubSite => Boolean(s))
       .filter((s) => s.status === 'active'),
   )
-  const degraded = res === null
+  // 静默空壳防御（R4）：不仅 res===null 要降级，categories===null 或
+  // 「计数表明该页应有站点但返回 0 张卡」（如 p1/p2 间歇空壳）也必须判降级，
+  // 避免返回可索引的 200 空壳且无降级提示。
+  const expectedTotal = category && counts ? (counts.get(category.id) ?? 0) : 0
+  const emptyShellMismatch =
+    res !== null && sites.length === 0 && expectedTotal > (page - 1) * PAGE_SIZE
+  const degraded = res === null || categories === null || emptyShellMismatch
   // 首页看真实数量；第 2 页起只要能取到站点就说明达标（首页 ≥PAGE_SIZE+1 站）
   const qualifies = degraded
     ? true
@@ -265,6 +267,33 @@ export async function loadCategoryPage(ref: string, page: number): Promise<Categ
     if (fromDoc) return fromDoc
   }
   return { categories, category, res, sites, counts, degraded, qualifies }
+}
+
+async function loadCategoryPageCached(ref: string, page: number): Promise<CategoryPageData> {
+  'use cache'
+  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
+  cacheTag(HUB_CACHE_TAG)
+
+  const data = await fetchCategoryPageData(ref, page)
+  // 降级结果抛错绕过 'use cache' 落盘（与 /hot 同口径），避免瞬时故障污染缓存窗口
+  if (data.degraded) throw new CategoryDegradedError(data)
+  return data
+}
+
+/**
+ * 加载分类页数据：分类树、当前分类站点分页与子树计数。
+ * 并行取数（含单次重试），中枢失败或异常空壳时降级且不污染缓存。
+ * @param ref 分类引用（slug 或 id）
+ * @param page 页码
+ * @returns 分类页数据（含是否达标收录门槛）
+ */
+export async function loadCategoryPage(ref: string, page: number): Promise<CategoryPageData> {
+  try {
+    return await loadCategoryPageCached(ref, page)
+  } catch (err) {
+    if (err instanceof CategoryDegradedError) return err.data
+    throw err
+  }
 }
 
 // 取分类页显示名，取不到用“分类”

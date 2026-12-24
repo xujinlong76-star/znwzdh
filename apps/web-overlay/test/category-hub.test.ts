@@ -149,7 +149,8 @@ describe('分类页结构', () => {
       'src/app/category/[slug]/category-board.tsx',
       'src/app/site/[id]/page.tsx',
     ]) {
-      expect(overlayFile(rel), rel).toContain('loadActiveCategoryCounts(60)')
+      // R4/W795：允许详情页额外传单次重试参数 true（TTL 仍严格锁为 60s）
+      expect(overlayFile(rel), rel).toMatch(/loadActiveCategoryCounts\(60(?:,\s*true)?\)/)
     }
     const index = overlayFile('src/app/category/page.tsx')
     // Cache Components：段级 revalidate 已移除，页面缓存周期由数据层

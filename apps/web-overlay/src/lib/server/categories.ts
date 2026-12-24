@@ -1,4 +1,4 @@
-import { hubGet } from './hub'
+import { hubGet, hubGetWithRetry } from './hub'
 import type { HubSite } from '@/lib/navhub-api/types';
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
 
@@ -55,8 +55,10 @@ interface CategorySearchResult {
  * @param revalidate 缓存秒数，默认 300
  * @returns 分类列表；取不到返回 null
  */
-export async function loadCategories(revalidate = 300): Promise<HubCategory[] | null> {
-  const res = await hubGet<unknown>('/api/categories', revalidate)
+export async function loadCategories(revalidate = 300, retry = false): Promise<HubCategory[] | null> {
+  const res = retry
+    ? await hubGetWithRetry<unknown>('/api/categories', revalidate)
+    : await hubGet<unknown>('/api/categories', revalidate)
   // 200 但形状不对（部署版本错位/中枢改壳）按取数失败降级 null：
   // 调用方（首页目录带/分类页）都已按 null 降级，把对象塞过去会在
   // .filter/.some 上整页抛错（与 loadActiveCategoryCounts 同口径）。
@@ -76,15 +78,14 @@ export function loadCategorySites(
   limit = 60,
   offset = 0,
   revalidate = 60,
+  retry = false,
 ): Promise<CategorySearchResult | null> {
   // search 的 categoryId 过滤在 store 层已展开到后代（categoryWithDescendants），
   // 且按「id → slug → 唯一标题」顺序解析，所以类目页可以直接传 slug。
   // 必须显式限定 status=active：
   // 否则 broken/pending 也占分页名额，页面再过滤会让「存活 ≥N」误判、翻页漏站。
-  return hubGet<CategorySearchResult>(
-    `/api/search?q=&status=active&categoryId=${encodeURIComponent(idOrSlug)}&limit=${limit}&offset=${offset}`,
-    revalidate,
-  )
+  const path = `/api/search?q=&status=active&categoryId=${encodeURIComponent(idOrSlug)}&limit=${limit}&offset=${offset}`
+  return retry ? hubGetWithRetry<CategorySearchResult>(path, revalidate) : hubGet<CategorySearchResult>(path, revalidate)
 }
 
 /**
@@ -98,8 +99,10 @@ export function loadCategorySites(
  * 口径是**单个类目自身**：一级根恒为 0（站点只挂叶子），展示层级要的是
  * 子树合计，用 `descendantSiteCounts`（`@/lib/seo/category-totals`）聚合后再比门槛。
  */
-export async function loadActiveCategoryCounts(revalidate = 3600): Promise<Map<string, number> | null> {
-  const res = await hubGet<CategoryCountPayload>('/api/categories/counts', revalidate)
+export async function loadActiveCategoryCounts(revalidate = 3600, retry = false): Promise<Map<string, number> | null> {
+  const res = retry
+    ? await hubGetWithRetry<CategoryCountPayload>('/api/categories/counts', revalidate)
+    : await hubGet<CategoryCountPayload>('/api/categories/counts', revalidate)
   if (!res || !Array.isArray(res.counts)) return null
   const counts = new Map<string, number>()
   for (const row of res.counts) {

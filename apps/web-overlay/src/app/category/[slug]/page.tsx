@@ -103,7 +103,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // 旧模板「「X」工具与服务」对非工具分类是错位描述，且分类自带短描述
   // （十余字）撑不起摘要——合成规则与站点详情同源，只用真实字段。
   // title 数字=categoryPageTotal 实算真值、年份=运行时当前年（双口径裁定）
-  const title = categoryMetaTitle(name, categoryPageTotal(data), await yearPromise)
+  const title = categoryMetaTitle(name, data.degraded ? undefined : categoryPageTotal(data), await yearPromise)
   const childNames =
     data.category && data.categories
       ? data.categories
@@ -116,6 +116,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     total: categoryPageTotal(data),
     childNames,
     topSiteTitles: data.sites.map((s) => s.title),
+    degraded: data.degraded,
   })
 
   return {

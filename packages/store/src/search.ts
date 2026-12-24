@@ -1784,24 +1784,23 @@ export class SearchEngine {
     const norm = categoryId.trim();
     const cached = this.categoryTreeCache.get(norm);
     if (cached && Date.now() - cached.at < SearchEngine.CATEGORY_TREE_TTL_MS) return cached.ids;
-    const byId = (await this.rawRows(`SELECT id, anchor FROM categories WHERE id = ?`, [norm])) as unknown as Array<{ id?: string; anchor?: string }>;
+    const byId = (await this.rawRows(`SELECT id FROM categories WHERE id = ?`, [norm])) as unknown as Array<{ id?: string }>;
     let target = byId[0];
     if (!target) {
       // /category/{slug} 的读路径要把 slug 直接透给检索，否则前端得先换成 id 多一跳
       const slugNorm = norm.toLowerCase() === "duanju" ? "short-drama" : norm.toLowerCase();
-      const bySlug = (await this.rawRows(`SELECT id, anchor FROM categories WHERE slug = ? LIMIT 1`, [slugNorm])) as unknown as Array<{ id?: string; anchor?: string }>;
+      const bySlug = (await this.rawRows(`SELECT id FROM categories WHERE slug = ? LIMIT 1`, [slugNorm])) as unknown as Array<{ id?: string }>;
       target = bySlug[0];
     }
     if (!target) {
       const byName = (await this.rawRows(
-        `SELECT id, anchor FROM categories WHERE title = ? OR alt_labels LIKE ? ESCAPE '!' LIMIT 2`,
+        `SELECT id FROM categories WHERE title = ? OR alt_labels LIKE ? ESCAPE '!' LIMIT 2`,
         [norm, `%${escapeLike(JSON.stringify(norm))}%`],
-      )) as unknown as Array<{ id?: string; anchor?: string }>;
+      )) as unknown as Array<{ id?: string }>;
       if (byName.length === 1) target = byName[0];
     }
 
     const ids = new Set<string>([target?.id ? String(target.id) : norm]);
-    const anchor = target?.anchor;
     // 未解析到（歧义/不存在）也缓存：这是「每次都要重跑 3 条查询仍得到空」的最坏路径，
     // 缓存它才挡得住扫描式调用。缩短到 60s 由调用方 invalidateCategoryTree() 兜底。
     const remember = () => {
@@ -1811,16 +1810,39 @@ export class SearchEngine {
       }
       this.categoryTreeCache.set(norm, { at: Date.now(), ids });
     };
-    if (!anchor) {
+    if (!target?.id) {
       remember();
       return ids;
     }
 
-    const descendants = await this.rawRows(
-      `SELECT id AS categoryid FROM categories WHERE anchor LIKE ?`,
-      [anchor + "/%"],
-    ) as unknown as Array<{ categoryid?: string }>;
-    for (const d of descendants) if (d.categoryid) ids.add(d.categoryid);
+    // 与前端 descendantSiteCounts() 及 /api/categories/:id/impact 统一走 parent_id 树遍历（带环保护）。
+    // 历史库中存在 anchor 前缀未随迁树/创建同步的脏行（如 ai-tools/prompt-engineering、平铺 reg-*、
+    // 已迁走的 reg-news-and-media/* 与 reg-short-drama/*），继续用 `WHERE anchor LIKE anchor || '/%'`
+    // 会导致根页聚合计数与实际分页查询相差数十至数百站（R4：ai-tools 差 61，全库 8 个根类漂移）。
+    const allRows = (await this.rawRows(
+      `SELECT id, parent_id AS parentid FROM categories`,
+      [],
+    )) as unknown as Array<{ id?: string; parentid?: string | null }>;
+    const childrenByParent = new Map<string, string[]>();
+    for (const row of allRows) {
+      if (!row.id || !row.parentid) continue;
+      const pid = String(row.parentid);
+      const list = childrenByParent.get(pid);
+      if (list) list.push(String(row.id));
+      else childrenByParent.set(pid, [String(row.id)]);
+    }
+    const stack = [String(target.id)];
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      const children = childrenByParent.get(cur);
+      if (!children) continue;
+      for (const childId of children) {
+        if (!ids.has(childId)) {
+          ids.add(childId);
+          stack.push(childId);
+        }
+      }
+    }
     remember();
     return ids;
   }

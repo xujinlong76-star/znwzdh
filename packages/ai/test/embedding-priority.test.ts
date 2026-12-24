@@ -235,8 +235,10 @@ describe("createEmbeddingService 双优先级（服务级时序）", () => {
       return vecs;
     });
     await flushMicrotasks(40);
-    // 批次前 4 条已派发进推理（在途上限 4），其余还没被取走
-    expect(called).toEqual(["bg-1", "bg-2", "bg-3", "bg-4"]);
+    // 批次前 2 条已派发进推理（在途上限默认 2，线64 缺口一由 4 降为 2：
+    // 2 核机 4 路 ONNX 并发只会抢核；断言随新默认改写，意图不变——
+    // interactive 仍须先于排队中的 background 派发），其余排队/未取走
+    expect(called).toEqual(["bg-1", "bg-2"]);
 
     const live = svc.encode("live-query", { priority: "interactive" }).then((v) => {
       completed.push("live");
@@ -244,29 +246,30 @@ describe("createEmbeddingService 双优先级（服务级时序）", () => {
     });
     await flushMicrotasks(40);
     // 槽位全满：interactive 排队等待，不抢已在推理中的那一条
-    expect(called).toEqual(["bg-1", "bg-2", "bg-3", "bg-4"]);
+    expect(called).toEqual(["bg-1", "bg-2"]);
 
     gates.get("bg-1")!.resolve({ data: [0.1, 0.2] });
     await flushMicrotasks(40);
-    // 第一个槽位释放后，interactive 先于批次剩余项（bg-5…）被派发
-    expect(called).toEqual(["bg-1", "bg-2", "bg-3", "bg-4", "live-query"]);
+    // 第一个槽位释放后，interactive 先于排队中的 bg-3/bg-4 被派发
+    expect(called).toEqual(["bg-1", "bg-2", "live-query"]);
 
     gates.get("live-query")!.resolve({ data: [0.3, 0.4] });
     await flushMicrotasks(40);
     expect(completed).toEqual(["live"]);
-    // interactive 完成时，bg-5 刚派发、bg-6… 还没进推理
-    expect(called).toContain("bg-5");
-    expect(called).not.toContain("bg-6");
+    // interactive 完成时，bg-3 刚派发、bg-4… 还没进推理
+    expect(called).toContain("bg-3");
+    expect(called).not.toContain("bg-4");
 
-    // 放行其余批次项，批次按原序收尾
-    for (const t of ["bg-2", "bg-3", "bg-4", "bg-5"]) gates.get(t)!.resolve({ data: [0.5, 0.6] });
-    await flushMicrotasks(40);
-    for (const t of ["bg-6", "bg-7", "bg-8"]) gates.get(t)!.resolve({ data: [0.5, 0.6] });
+    // 放行其余批次项（新派发的逐轮放行），批次按原序收尾
+    for (let round = 0; round < 10; round++) {
+      for (const gate of gates.values()) gate.resolve({ data: [0.5, 0.6] });
+      await flushMicrotasks(40);
+    }
     const vecs = await batch;
     await live;
     expect(vecs).toHaveLength(8);
     expect(completed).toEqual(["live", "batch-done"]);
-    expect(called).toEqual(["bg-1", "bg-2", "bg-3", "bg-4", "live-query", "bg-5", "bg-6", "bg-7", "bg-8"]);
+    expect(called).toEqual(["bg-1", "bg-2", "live-query", "bg-3", "bg-4", "bg-5", "bg-6", "bg-7", "bg-8"]);
     await svc.close?.();
   });
 

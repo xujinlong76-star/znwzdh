@@ -91,6 +91,11 @@ const ALLOWED_LABEL_VALUES: Record<string, Set<string>> = {
   // 标签把基数撑爆」最现实的入口——所以在这里逐值锁死，新原因必须先登记。
   outcome: new Set(["ok", "http_error", "blocked", "network_error"]),
   reason: new Set([
+    // 语义降级原因（线64 缺口一，navhub_search_semantic_degraded_total）
+    "timeout",
+    "queue_full",
+    "circuit_open",
+    "error",
     "malformed",
     "protocol",
     "no-host",
@@ -456,6 +461,7 @@ describe("Prometheus 指标格式", () => {
       navhub_process_uptime_seconds gauge
       navhub_search_channel_avg_ms gauge
       navhub_search_planner_total counter
+      navhub_search_semantic_degraded_total counter
       navhub_search_semantic_skipped_total counter
       navhub_search_suggestions_degraded_total counter
       navhub_search_write_failures_total counter

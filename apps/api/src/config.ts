@@ -99,6 +99,12 @@ export interface AppConfig {
     allowRemote: boolean;
     /** allowRemote 时允许的下载主机名白名单（逗号分隔 env 解析） */
     allowedRemoteHosts: string[];
+    /** 调度器在途上限（默认 2，2 核机口径；NAVHUB_EMBED_MAX_INFLIGHT） */
+    maxInFlight: number;
+    /** interactive 排队上限（默认 16；NAVHUB_EMBED_INTERACTIVE_QUEUE_MAX） */
+    interactiveQueueMax: number;
+    /** background 排队上限（默认 64；NAVHUB_EMBED_BACKGROUND_QUEUE_MAX） */
+    backgroundQueueMax: number;
   };
   llm: {
     /** 展示名（管理端/健康检查用） */
@@ -224,6 +230,12 @@ export interface AppConfig {
   search: {
     /** 余弦相似度下限（0..1）；0 = 关闭闸门，保持旧行为 */
     semanticMinSimilarity: number;
+    /** 语义通道总预算 ms（默认 700；0=关闭 deadline+熔断回滚旧行为） */
+    semanticDeadlineMs: number;
+    /** embed 子预算 ms（默认 500；0=不设子预算） */
+    embedDeadlineMs: number;
+    /** 整请求软上限 ms（默认 1500；0=关闭） */
+    searchSoftDeadlineMs: number;
   };
   /**
    * 模型单价（人民币 / 1K token），供观测大盘估算花费。0 = 未配置。
@@ -825,6 +837,11 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
       allowRemote: bool("NAVHUB_EMBEDDING_ALLOW_REMOTE", false),
       allowedRemoteHosts: env("NAVHUB_EMBEDDING_ALLOWED_HOSTS", "")
         .split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+      // 调度器有界队列（线64 缺口一）：负数/0 钳到下限，避免误配把
+      // 语义通道整段关死；队列上限 0 是合法的「不排队」口径，保留。
+      maxInFlight: Math.max(1, Math.floor(num("NAVHUB_EMBED_MAX_INFLIGHT", 2))),
+      interactiveQueueMax: Math.max(0, Math.floor(num("NAVHUB_EMBED_INTERACTIVE_QUEUE_MAX", 16))),
+      backgroundQueueMax: Math.max(0, Math.floor(num("NAVHUB_EMBED_BACKGROUND_QUEUE_MAX", 64))),
     },
 
     llm: {
@@ -885,6 +902,11 @@ export function loadConfig(overrides: ConfigOverrides = {}): AppConfig {
     search: {
       // 越界值钳到 [0,1]：负数会被当成「关闭」（意外的宽松），>1 会剔除一切（语义通道静默失效）
       semanticMinSimilarity: Math.min(1, Math.max(0, num("NAVHUB_SEMANTIC_MIN_SIMILARITY", 0.4))),
+      // 语义 deadline 三档（线64 缺口一）：0 是显式关闭/回滚开关保留，
+      // 负数钳到 0（等同关闭，不产生负预算的未定义行为）。
+      semanticDeadlineMs: Math.max(0, Math.floor(num("NAVHUB_SEARCH_SEMANTIC_DEADLINE_MS", 700))),
+      embedDeadlineMs: Math.max(0, Math.floor(num("NAVHUB_SEARCH_EMBED_DEADLINE_MS", 500))),
+      searchSoftDeadlineMs: Math.max(0, Math.floor(num("NAVHUB_SEARCH_SOFT_DEADLINE_MS", 1_500))),
     },
 
     alertWebhook: process.env.NAVHUB_ALERT_WEBHOOK?.trim() || null,

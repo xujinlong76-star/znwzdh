@@ -661,9 +661,17 @@ export async function renderMetrics(ctx: AppContext): Promise<string> {
   metric("navhub_search_planner_total", "Query Planner 决策总数", "counter", [
     `navhub_search_planner_total{decision="early_exit"} ${planner.earlyExit}`,
     `navhub_search_planner_total{decision="full"} ${planner.full}`,
+    `navhub_search_planner_total{decision="circuit_open"} ${planner.circuitOpen}`,
   ]);
   metric("navhub_search_semantic_skipped_total", "语义通道未执行次数（planner 剪枝或显式禁用，≈省下的 embedding 推理）", "counter", [
     `navhub_search_semantic_skipped_total ${planner.semanticSkipped}`,
+  ]);
+  // 语义降级按原因全量暴露（含 0）：超时率/熔断次数是 deadline 调参依据
+  metric("navhub_search_semantic_degraded_total", "语义通道降级次数（按原因）", "counter", [
+    `navhub_search_semantic_degraded_total{reason="timeout"} ${planner.semanticDegraded.timeout}`,
+    `navhub_search_semantic_degraded_total{reason="queue_full"} ${planner.semanticDegraded["queue-full"]}`,
+    `navhub_search_semantic_degraded_total{reason="circuit_open"} ${planner.semanticDegraded["circuit-open"]}`,
+    `navhub_search_semantic_degraded_total{reason="error"} ${planner.semanticDegraded.error}`,
   ]);
   metric("navhub_search_channel_avg_ms", "检索各通道平均耗时（毫秒）", "gauge", [
     `navhub_search_channel_avg_ms{channel="exact"} ${planner.avgMs.exact}`,

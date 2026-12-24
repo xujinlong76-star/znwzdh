@@ -5227,7 +5227,7 @@
               "id": "nav-7e075a138cf4",
               "hubId": "nav-7e075a138cf4",
               "title": "Dream Machine",
-              "href": "https://dreammachine.com/",
+              "href": "https://lumalabs.ai/dream-machine",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
@@ -5300,7 +5300,7 @@
               "id": "nav-2b437ebe9957",
               "hubId": "nav-2b437ebe9957",
               "title": "JoyAI",
-              "href": "https://joyai.ai/",
+              "href": "https://joyai-labs.jd.com/",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
@@ -5385,13 +5385,13 @@
               "id": "nav-cdd3c7b39d73",
               "hubId": "nav-cdd3c7b39d73",
               "title": "RHTV",
-              "href": "https://rhtv.com/",
+              "href": "https://rhtv.runninghub.cn/projects",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
                 "AI视频"
               ],
-              "icon": "/brand-icons/runninghub.png"
+              "icon": "/brand-icons/rhtv-runninghub.ico"
             },
             {
               "id": "nav-a3fa1798374a",
@@ -5409,7 +5409,7 @@
               "id": "nav-c1f233ed46b8",
               "hubId": "nav-c1f233ed46b8",
               "title": "Showrunner",
-              "href": "https://showrunner.ai/",
+              "href": "https://www.showrunnerstudio.com/",
               "description": "提供文生视频与图生视频能力，快速产出创意短片",
               "enabled": true,
               "tags": [
@@ -5468,7 +5468,7 @@
               "id": "nav-94d172ee1670",
               "hubId": "nav-94d172ee1670",
               "title": "YOCO智能制课",
-              "href": "https://yoco.ai/",
+              "href": "https://www.yoco.me/",
               "description": "是AI视频生成工具，可把文字或图片变成动态视频内容",
               "enabled": true,
               "tags": [
@@ -5493,7 +5493,7 @@
               "id": "nav-d6730ab0b77f",
               "hubId": "nav-d6730ab0b77f",
               "title": "likli",
-              "href": "https://likli.ai/",
+              "href": "https://likli.net/",
               "description": "用AI生成视频画面，适合广告、短视频与动画创作",
               "enabled": true,
               "tags": [
@@ -7491,7 +7491,7 @@
               "id": "nav-2ef067a679e0",
               "hubId": "nav-2ef067a679e0",
               "title": "SkildArt",
-              "href": "https://skildart.com/",
+              "href": "https://www.skildart.cn/",
               "description": "面向电商卖家，用AI生成和美化商品展示图，省去棚拍成本",
               "enabled": true,
               "tags": [
@@ -7516,7 +7516,7 @@
               "id": "nav-0aea5fa596e1",
               "hubId": "nav-0aea5fa596e1",
               "title": "transpic",
-              "href": "https://transpic.com/",
+              "href": "https://transpic.ai/",
               "description": "用AI修复和增强图片画质，能处理老照片、模糊与噪点问题",
               "enabled": true,
               "tags": [
@@ -7580,7 +7580,7 @@
               "title": "Bing Image Creator",
               "href": "https://www.bing.com/images/create/ai-image-generator",
               "description": "是AI绘画生成工具，输入文字描述即可产出插画与图片作品",
-              "icon": "/brand-icons/bing-2.png",
+              "icon": "/brand-icons/bing-com-nav-34.svg",
               "enabled": true,
               "tags": [
                 "AI绘画"
@@ -8462,7 +8462,7 @@
               "id": "nav-c491ca2d4cde",
               "hubId": "nav-c491ca2d4cde",
               "title": "ArtarchStudio",
-              "href": "https://artarchstudio.com/",
+              "href": "https://www.artarch.ai/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8474,7 +8474,7 @@
               "id": "nav-b2f4b3fd138a",
               "hubId": "nav-b2f4b3fd138a",
               "title": "Artssy",
-              "href": "https://artssy.com/",
+              "href": "https://artiphoria.ai/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8522,7 +8522,7 @@
               "id": "nav-45772cfb06e3",
               "hubId": "nav-45772cfb06e3",
               "title": "Holopix AI",
-              "href": "https://holopix.ai/",
+              "href": "https://holopix.cn/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8545,7 +8545,7 @@
               "id": "nav-b0eb19c2daeb",
               "hubId": "nav-b0eb19c2daeb",
               "title": "MagicStudio",
-              "href": "https://magicstudio.ai/",
+              "href": "https://magicstudio.com/",
               "description": "提供AI文生图能力，可生成插画、海报与创意图片",
               "enabled": true,
               "tags": [
@@ -8581,7 +8581,7 @@
               "id": "nav-7397eec8c15c",
               "hubId": "nav-7397eec8c15c",
               "title": "PagePop Work",
-              "href": "https://pagepop.work/",
+              "href": "https://www.pagepop.ai/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8593,7 +8593,7 @@
               "id": "nav-4d7d493d661e",
               "hubId": "nav-4d7d493d661e",
               "title": "Prodia",
-              "href": "https://prodia.ai/",
+              "href": "https://prodia.com/",
               "description": "是AI绘画生成工具，输入文字描述即可产出插画与图片作品",
               "enabled": true,
               "tags": [
@@ -8630,7 +8630,7 @@
               "id": "nav-30d1ea85f64c",
               "hubId": "nav-30d1ea85f64c",
               "title": "Tavafa塔维法",
-              "href": "https://tavafa.ai/",
+              "href": "https://www.tavafa.com/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -8669,7 +8669,7 @@
               "id": "nav-1d622282114e",
               "hubId": "nav-1d622282114e",
               "title": "飞影数字人",
-              "href": "https://www.flyworks.cn/",
+              "href": "https://hifly.cc/",
               "description": "AI 图像生成工具，文本生成图片与风格创作",
               "enabled": true,
               "tags": [
@@ -10918,7 +10918,7 @@
               "id": "nav-456c4b83d95c",
               "hubId": "nav-456c4b83d95c",
               "title": "Flow Music",
-              "href": "https://flowmusic.ai/",
+              "href": "https://www.flowmusic.app/",
               "description": "提供AI生成音乐服务，可快速产出风格多样的曲目",
               "enabled": true,
               "tags": [
@@ -11032,7 +11032,7 @@
               "id": "nav-b909186f30d5",
               "hubId": "nav-b909186f30d5",
               "title": "气泡音扒谱",
-              "href": "https://bubbleloop.com/",
+              "href": "https://loop.qipaoyin.com/",
               "description": "提供AI语音合成与配音服务，可把文字转成自然的人声",
               "enabled": true,
               "tags": [
@@ -13094,7 +13094,7 @@
               "id": "nav-5160e3860c32",
               "hubId": "nav-5160e3860c32",
               "title": "Pavo",
-              "href": "https://pavo.co/",
+              "href": "https://app.pavo-ai.work/",
               "description": "面向短剧与漫剧创作，用AI辅助生成剧情视频内容",
               "enabled": true,
               "tags": [
@@ -15348,7 +15348,7 @@
               "id": "nav-261d14098fcf",
               "hubId": "nav-261d14098fcf",
               "title": "GemDesign",
-              "href": "https://gemdesign.ai/",
+              "href": "https://design.gemcoder.com/",
               "description": "在线设计工具，模板、素材与视觉创作",
               "enabled": true,
               "tags": [
@@ -15396,7 +15396,7 @@
               "id": "nav-3b7a7a364905",
               "hubId": "nav-3b7a7a364905",
               "title": "Pimento",
-              "href": "https://pimento.ai/",
+              "href": "https://pimento.design/",
               "description": "是AI设计工具，可辅助完成海报、品牌或界面等视觉设计工作",
               "enabled": true,
               "tags": [
@@ -15421,7 +15421,7 @@
               "id": "nav-22a82d1712d5",
               "hubId": "nav-22a82d1712d5",
               "title": "简单设计",
-              "href": "https://www.jiansheji.com/",
+              "href": "https://jiansheji.cn/",
               "description": "在线设计工具，模板、素材与视觉创作",
               "enabled": true,
               "tags": [
@@ -17832,7 +17832,7 @@
               "title": "必应翻译",
               "href": "https://www.bing.com/translator",
               "description": "微软的在线翻译服务，支持 170 多种语言的文本翻译",
-              "icon": "/brand-icons/bing-3.png",
+              "icon": "/brand-icons/bing-translator.svg",
               "enabled": true,
               "tags": [
                 "中文",
@@ -19242,7 +19242,7 @@
               "id": "nav-4d7cea10b5a3",
               "hubId": "nav-4d7cea10b5a3",
               "title": "Smodin AI Research Paper",
-              "href": "https://smodin.com/",
+              "href": "https://smodin.io/writer/research-paper",
               "description": "研究论文写作、Smodin",
               "enabled": true,
               "tags": [
@@ -19438,7 +19438,7 @@
               "title": "必应 Bing",
               "href": "https://www.bing.com/?mkt=zh-CN",
               "description": "微软必应搜索引擎，网页与图片检索，中文入口",
-              "icon": "/brand-icons/bing.png",
+              "icon": "/brand-icons/bing-official.ico",
               "enabled": true,
               "tags": [
                 "免费",

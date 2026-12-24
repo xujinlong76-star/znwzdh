@@ -18,7 +18,7 @@ const RECOVERED: Array<[id: string, title: string, icon: string]> = [
   ['nav-51f7e1072642', 'KroWork', '/brand-icons/krowork.svg'],
   ['nav-2b437ebe9957', 'JoyAI', '/brand-icons/joyai-labs.png'],
   ['nav-d0ef2e494d58', 'Lumina', '/brand-icons/byteplus.png'],
-  ['nav-cdd3c7b39d73', 'RHTV', '/brand-icons/runninghub.png'],
+  ['nav-cdd3c7b39d73', 'RHTV', '/brand-icons/rhtv-runninghub.ico'],
   ['nav-c1f233ed46b8', 'Showrunner', '/brand-icons/showrunner-studio.png'],
   ['nav-94d172ee1670', 'YOCO智能制课', '/brand-icons/yoco-me.png'],
   ['nav-d6730ab0b77f', 'likli', '/brand-icons/likli-net.png'],

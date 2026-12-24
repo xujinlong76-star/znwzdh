@@ -46,9 +46,12 @@ const LIGHT_CASES: Array<{ url: string; title: string }> = [
   { url: 'https://opendesign.ai/', title: 'Open Design' },
   { url: 'https://www.opendesign.ai/', title: 'Open Design' },
   { url: 'https://prodia.ai/', title: 'Prodia' },
+  { url: 'https://prodia.com/', title: 'Prodia' },
   { url: 'https://www.phind.com/', title: 'Phind' },
   { url: 'https://pavo.co/', title: 'Pavo' },
+  { url: 'https://app.pavo-ai.work/', title: 'Pavo' },
   { url: 'https://pimento.ai/', title: 'Pimento' },
+  { url: 'https://pimento.design/', title: 'Pimento' },
 ]
 
 const DARK_CASES: Array<{ url: string; title: string }> = [
@@ -100,7 +103,7 @@ describe('resolveLogoTile（深色底块统一处理）', () => {
     expect(LOGO_TILE_CLASSES.dark).toContain('p-0.5')
   })
 
-  it('map 只含点名清单的 14 站：Luma（自带白底）不在内；单16 追加 grok.com/opendesign.ai，单23 追加 prodia.ai/phind.com/pavo.co/pimento.ai', () => {
+  it('map 只含点名清单的 17 站：Luma（自带白底）不在内；单16 追加 grok.com/opendesign.ai，单23+单26 保留新旧域名白底块', () => {
     expect(Object.keys(LOGO_TILE_MAP).sort()).toEqual([
       'cnki.net',
       'geekpark.net',
@@ -109,10 +112,13 @@ describe('resolveLogoTile（深色底块统一处理）', () => {
       'notion.com',
       'ollama.com',
       'opendesign.ai',
+      'pavo-ai.work',
       'pavo.co',
       'phind.com',
       'pimento.ai',
+      'pimento.design',
       'prodia.ai',
+      'prodia.com',
       'radix-ui.com',
       'sourcehut.org',
       'tianyin.163.com',

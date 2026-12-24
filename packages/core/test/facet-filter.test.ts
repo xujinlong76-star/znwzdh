@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clampFacetFilter,
+  CONTROLLED_FACETS,
   FACET_MAX_JSON_LENGTH,
   FACET_MAX_KEYS,
   FACET_MAX_KEY_LENGTH,
@@ -47,8 +48,12 @@ describe("clampFacetFilter：归一化", () => {
     });
   });
 
-  it("接受纯量数字（转字符串）", () => {
-    expect(clampFacetFilter({ year: [2026, 2025] }).facets).toEqual({ year: ["2026", "2025"] });
+  it("接受纯量数字（转字符串后过白名单：非受控轴丢弃、不报错）", () => {
+    // 小步 5 前 year 原样透传；数字形态仍被接受（不回类型错误），
+    // 但 year 不是受控轴，白名单丢弃后折叠为不过滤。
+    const result = clampFacetFilter({ year: [2026, 2025] });
+    expect(result.error).toBeUndefined();
+    expect(result.facets).toEqual({});
   });
 
   it("接受整段 JSON 字符串（GET query 的可移植写法）", () => {
@@ -80,10 +85,12 @@ describe("clampFacetFilter：拒收（error 非空 ⇒ 调用方回 400 / 工具
     const exact: Record<string, string[]> = {};
     for (let i = 0; i < FACET_MAX_KEYS; i++) exact[`k${i}`] = ["v"];
     expect(clampFacetFilter(exact).error).toBeUndefined();
-    expect(Object.keys(clampFacetFilter(exact).facets ?? {})).toHaveLength(FACET_MAX_KEYS);
+    // 边界内不报错；k0..k19 非受控轴，白名单全丢弃（小步 5 前透传 20 键）
+    expect(clampFacetFilter(exact).facets).toEqual({});
   });
 
   it("键名长度超过预算", () => {
+    // 50 字符键预算内不报错（非受控轴随后被白名单丢弃）；51 字符仍回预算错误
     expect(clampFacetFilter({ ["k".repeat(FACET_MAX_KEY_LENGTH)]: ["v"] }).error).toBeUndefined();
     expect(clampFacetFilter({ ["k".repeat(FACET_MAX_KEY_LENGTH + 1)]: ["v"] }).error).toContain(
       String(FACET_MAX_KEY_LENGTH),
@@ -92,13 +99,16 @@ describe("clampFacetFilter：拒收（error 非空 ⇒ 调用方回 400 / 工具
 
   it("单键值数超过预算（去重前计数）", () => {
     const values = Array.from({ length: FACET_MAX_VALUES_PER_KEY }, (_, i) => `v${i}`);
+    // 200 值预算内不报错（非受控值随后被白名单丢弃）；201 值仍回预算错误
     expect(clampFacetFilter({ pricing: values }).error).toBeUndefined();
+    expect(clampFacetFilter({ pricing: values }).facets).toEqual({});
     expect(clampFacetFilter({ pricing: [...values, "v0"] }).error).toContain(
       String(FACET_MAX_VALUES_PER_KEY),
     );
   });
 
   it("取值长度超过预算", () => {
+    // 100 字符值预算内不报错（非受控值随后被白名单丢弃）；101 字符仍回预算错误
     expect(clampFacetFilter({ pricing: ["v".repeat(FACET_MAX_VALUE_LENGTH)] }).error).toBeUndefined();
     expect(clampFacetFilter({ pricing: ["v".repeat(FACET_MAX_VALUE_LENGTH + 1)] }).error).toContain(
       String(FACET_MAX_VALUE_LENGTH),
@@ -118,8 +128,9 @@ describe("clampFacetFilter：拒收（error 非空 ⇒ 调用方回 400 / 工具
     expect(json.length).toBeGreaterThan(400_000);
     const result = clampFacetFilter(json);
     expect(result.error).toBeUndefined();
-    expect(Object.keys(result.facets ?? {})).toHaveLength(FACET_MAX_KEYS);
-    expect(result.facets?.k0).toHaveLength(FACET_MAX_VALUES_PER_KEY);
+    // 满预算内容不因整段长度被拒（本用例的判据）；k0..k19 非受控轴，
+    // 白名单全丢弃（小步 5 前透传 20 键 × 200 值）
+    expect(result.facets).toEqual({});
 
     const huge = "x".repeat(FACET_MAX_JSON_LENGTH + 1);
     expect(clampFacetFilter(huge).error).toContain(String(FACET_MAX_JSON_LENGTH));
@@ -138,5 +149,71 @@ describe("clampFacetFilter：拒收（error 非空 ⇒ 调用方回 400 / 工具
       expect(result.error, JSON.stringify(bad)).toContain("pricing");
       expect(result.facets).toBeUndefined();
     }
+  });
+});
+
+describe("clampFacetFilter：受控词表白名单（分面爬取防御小步 5，API 侧）", () => {
+  it("未知轴 / 未知值 / 串轴值丢弃，合法受控组合原样保留", () => {
+    const result = clampFacetFilter({
+      xxx: ["yyy"],
+      pricing: ["free", "not_a_price", "web"],
+      platform: ["web", "carrier_pigeon"],
+      scene: ["watch-drama", "dev"],
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.facets).toEqual({
+      pricing: ["free"],
+      platform: ["web"],
+      scene: ["watch-drama", "dev"],
+    });
+  });
+
+  it("全捏造条件折叠为空过滤（不报错、不进检索），JSON 字符串形态同口径", () => {
+    expect(clampFacetFilter({ xxx: ["yyy"], pricing: ["nope"] })).toEqual({ facets: {} });
+    expect(clampFacetFilter('{"xxx":["yyy"]}')).toEqual({ facets: {} });
+  });
+
+  it("7 轴受控全量值 + 各轴未标注桶 __missing/unknown 全部保留（单一源 CONTROLLED_FACETS）", () => {
+    const input: Record<string, string[]> = {};
+    const expected: Record<string, string[]> = {};
+    for (const def of CONTROLLED_FACETS) {
+      const values = def.options.map((o) => o.value);
+      input[def.key] = [...values, "__missing"];
+      expected[def.key] = [...new Set([...values, "__missing", "unknown"])];
+      if (!values.includes("unknown")) input[def.key].push("unknown");
+    }
+    expect(clampFacetFilter(input).facets).toEqual(expected);
+  });
+
+  it("历史映射与小步 3 同口径：lang→language（与 language 合并去重）、scene efficiency→productivity，串轴不映射", () => {
+    expect(
+      clampFacetFilter({ lang: ["zh"], language: ["en", "zh"], scene: ["efficiency", "dev"] }).facets,
+    ).toEqual({ language: ["zh", "en"], scene: ["productivity", "dev"] });
+    // efficiency 只认 scene 轴、lang 的未知值仍丢弃
+    expect(clampFacetFilter({ pricing: ["efficiency"], lang: ["klingon"] }).facets).toEqual({});
+  });
+
+  it("预算先于白名单：未知轴/值超预算仍报错，不因会被丢弃而放行放大输入", () => {
+    const tooMany: Record<string, string[]> = {};
+    for (let i = 0; i <= FACET_MAX_KEYS; i++) tooMany[`k${i}`] = ["v"];
+    expect(clampFacetFilter(tooMany).error).toContain(String(FACET_MAX_KEYS));
+    const values = Array.from({ length: FACET_MAX_VALUES_PER_KEY + 1 }, (_, i) => `v${i}`);
+    expect(clampFacetFilter({ pricing: values }).error).toContain(String(FACET_MAX_VALUES_PER_KEY));
+    expect(
+      clampFacetFilter({ xxx: ["v".repeat(FACET_MAX_VALUE_LENGTH + 1)] }).error,
+    ).toContain(String(FACET_MAX_VALUE_LENGTH));
+  });
+
+  it("allowUncontrolled（管理台治理入口）：动态轴/非受控值/旧轴名原样保留，只过预算", () => {
+    const result = clampFacetFilter(
+      { custom_axis: ["anything"], pricing: ["not_a_price"], lang: ["zh"] },
+      { allowUncontrolled: true },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.facets).toEqual({
+      custom_axis: ["anything"],
+      pricing: ["not_a_price"],
+      lang: ["zh"],
+    });
   });
 });

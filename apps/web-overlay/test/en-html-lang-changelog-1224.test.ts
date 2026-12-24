@@ -44,18 +44,67 @@ describe('changelog 状态改实（部署 #340 head 7ded3c97 已上线）', () =
   const all = CHANGELOG_DAYS.flatMap((d) => d.entries)
   it('本批已上线项全部标已上线且证据含 Deploy #340', () => {
     const deployed = all.filter((e) =>
-      /hreflang 去重|全站逐页测试修复|图标二阶段|主 sitemap 冷生成|详情页场景错标|站点接口分页参数|主 sitemap 补真实 lastmod|主 sitemap lastmod 补真实来源/.test(e.title),
+      /hreflang 去重|全站逐页测试修复|图标二阶段|主 sitemap 冷生成|详情页场景错标|站点接口分页参数|主 sitemap 补真实 lastmod/.test(e.title),
     )
-    expect(deployed.length).toBeGreaterThanOrEqual(8)
+    // 2026-12-24 诚实化去重：删「主 sitemap lastmod 补真实来源」重复条目
+    // （与「主 sitemap 补真实 lastmod」同一工作两记），正则去该分支、
+    // 计数下限 >=8 改 >=7，断言按新行为改写不删除（R7）。
+    expect(deployed.length).toBeGreaterThanOrEqual(7)
     for (const e of deployed) {
       expect(e.status, e.title).toBe('已上线')
       expect(e.evidence ?? '', e.title).toContain('Deploy #340')
     }
   })
-  it('仅本收尾条目未上线（进行中），其余全已上线', () => {
+  it('部署回读收尾已上线；12-24 补录未上线项如实标注', () => {
+    // 2026-12-24 补录：收尾条目随 PR #1460 合入并已上线改实；
+    // 同日补录 30 条（已合并未部署 8 + 进行中 22）不得写成已上线；
+    // 诚实化修正再补 bumpVisit 进行中 1 条，计数改 31/8/23（R7 改写注释）。
+    const closing = all.find((e) => e.title.includes('部署回读收尾'))
+    expect(closing?.status).toBe('已上线')
+    expect(closing?.evidence ?? '').toContain('PR #1460')
     const pending = all.filter((e) => e.status !== '已上线')
-    expect(pending).toHaveLength(1)
-    expect(pending[0].title).toContain('部署回读收尾')
-    expect(pending[0].status).toBe('进行中')
+    expect(pending).toHaveLength(31)
+    expect(pending.filter((e) => e.status === '已合并未部署')).toHaveLength(8)
+    expect(pending.filter((e) => e.status === '进行中')).toHaveLength(23)
+  })
+})
+
+describe('changelog 诚实化守卫（2026-12-24 F1-F6）', () => {
+  const all = CHANGELOG_DAYS.flatMap((d) => d.entries)
+  it('欠录已合并项六条存在且标已合并未部署', () => {
+    for (const pr of ['#1516', '#1517', '#1518', '#1520', '#1522', '#1477']) {
+      const hit = all.filter((e) => (e.evidence ?? '').includes(`PR ${pr}`))
+      expect(hit.length, pr).toBeGreaterThanOrEqual(1)
+      expect(hit[0].status, pr).toBe('已合并未部署')
+    }
+  })
+  it('每条已上线证据含至少 7 位十六进制 SHA（含纯数字 SHA 形态）', () => {
+    for (const e of all.filter((x) => x.status === '已上线')) {
+      expect(e.evidence ?? '', e.title).toMatch(/[0-9a-f]{7,}/)
+    }
+  })
+  it('主 sitemap lastmod 条目恰 1 条（去重）', () => {
+    const hits = all.filter((e) => e.title.includes('主 sitemap') && e.title.includes('lastmod'))
+    expect(hits).toHaveLength(1)
+  })
+  it('深研/内部条目标 scope 内部，用户功能条目无 scope', () => {
+    const internalTitles = [
+      '战略轮170', '文件行数棘轮', '战略轮169', '战略轮167', '战略轮166',
+      '战略轮165', '战略轮164', '战略轮163', '战略轮162', '战略轮161',
+      '清仓收敛核验', '迁移 manifest 守卫', '战略轮168', 'CI 门禁登记',
+      '搜索页详情链测试断言', '云端 10 线程排满',
+    ]
+    for (const t of internalTitles) {
+      const hit = all.find((e) => e.title.includes(t))
+      expect(hit, t).toBeTruthy()
+      expect(hit?.scope, t).toBe('内部')
+    }
+    const en = all.find((e) => e.title.includes('英文入口 /en 落地'))
+    expect(en?.scope).toBeUndefined()
+  })
+  it('未上线条目证据非空', () => {
+    for (const e of all.filter((x) => x.status !== '已上线')) {
+      expect((e.evidence ?? '').length, e.title).toBeGreaterThan(0)
+    }
   })
 })

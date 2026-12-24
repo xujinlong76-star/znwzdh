@@ -47,13 +47,13 @@ describe('similarEntries（平替详情页精选种子）', () => {
     ])
   })
 
-  it('sitemap.ts 已接线 similarEntries（防写好不用）', () => {
+  it('sitemap-server.ts 已接线 similarEntries（防写好不用）', () => {
     const candidates = [
-      resolve(HERE, '..', 'src/app/sitemap.ts'),
-      resolve(HERE, '..', '..', 'web-overlay', 'src/app/sitemap.ts'),
+      resolve(HERE, '..', 'src/lib/seo/sitemap-server.ts'),
+      resolve(HERE, '..', '..', 'web-overlay', 'src/lib/seo/sitemap-server.ts'),
     ]
     const hit = candidates.find((q) => q.replace(/\\/g, '/').includes('/web-overlay/') && existsSync(q))
-    if (!hit) throw new Error('无法定位 sitemap.ts')
+    if (!hit) throw new Error('无法定位 sitemap-server.ts')
     const text = readFileSync(hit, 'utf8')
     expect(text).toContain('...similarEntries(origin)')
   })

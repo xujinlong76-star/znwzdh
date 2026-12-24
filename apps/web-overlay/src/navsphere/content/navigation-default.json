@@ -1911,7 +1911,8 @@
               "enabled": true,
               "tags": [
                 "智能体"
-              ]
+              ],
+              "icon": "/brand-icons/krowork.svg"
             },
             {
               "id": "nav-3dd6d38dd0ae",
@@ -5231,7 +5232,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/luma.png"
             },
             {
               "id": "nav-60ddd4a4ecb8",
@@ -5303,7 +5305,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/joyai-labs.png"
             },
             {
               "id": "nav-79714f911f8d",
@@ -5327,7 +5330,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/byteplus.png"
             },
             {
               "id": "nav-8b94171d99c6",
@@ -5386,7 +5390,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/runninghub.png"
             },
             {
               "id": "nav-a3fa1798374a",
@@ -5409,7 +5414,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/showrunner-studio.png"
             },
             {
               "id": "nav-2139dfe5b80c",
@@ -5468,7 +5474,8 @@
               "tags": [
                 "中文",
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/yoco-me.png"
             },
             {
               "id": "nav-9003ac8a2ba9",
@@ -5491,7 +5498,8 @@
               "enabled": true,
               "tags": [
                 "AI视频"
-              ]
+              ],
+              "icon": "/brand-icons/likli-net.png"
             },
             {
               "id": "nav-f2ddb3766d29",
@@ -6406,7 +6414,8 @@
               "enabled": true,
               "tags": [
                 "AI编程"
-              ]
+              ],
+              "icon": "/brand-icons/fitten-code.svg"
             },
             {
               "id": "nav-bd1cd5dbf0a0",
@@ -7487,7 +7496,8 @@
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/skildart-cn.svg"
             },
             {
               "id": "nav-66af611893f7",
@@ -7511,7 +7521,8 @@
               "enabled": true,
               "tags": [
                 "AI修图"
-              ]
+              ],
+              "icon": "/brand-icons/transpic-ai.png"
             },
             {
               "id": "nav-adcf79c03e79",
@@ -8456,7 +8467,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/artarch-ai.ico"
             },
             {
               "id": "nav-b2f4b3fd138a",
@@ -8467,7 +8479,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/artiphoria-ai.png"
             },
             {
               "id": "nav-f75f377eed4d",
@@ -8514,7 +8527,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/holopix-cn.png"
             },
             {
               "id": "nav-51b90898d5a0",
@@ -8536,7 +8550,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/magicstudio-com.svg"
             },
             {
               "id": "nav-febd35804696",
@@ -8571,7 +8586,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/pagepop-ai.png"
             },
             {
               "id": "nav-4d7d493d661e",
@@ -8582,7 +8598,8 @@
               "enabled": true,
               "tags": [
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/prodia-com.svg"
             },
             {
               "id": "nav-bcb5ede0f3e4",
@@ -8619,7 +8636,8 @@
               "tags": [
                 "中文",
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/tavafa-com.svg"
             },
             {
               "id": "nav-95344f2b2838",
@@ -8657,7 +8675,8 @@
               "tags": [
                 "中文",
                 "AI绘画"
-              ]
+              ],
+              "icon": "/brand-icons/flyworks-hifly.webp"
             }
           ]
         },
@@ -10889,7 +10908,8 @@
               "enabled": true,
               "tags": [
                 "AI语音"
-              ]
+              ],
+              "icon": "/brand-icons/flowmusic.png"
             },
             {
               "id": "nav-8c0db8974ab6",
@@ -11003,7 +11023,8 @@
               "tags": [
                 "中文",
                 "AI语音"
-              ]
+              ],
+              "icon": "/brand-icons/bubbleloop-qipaoyin.png"
             },
             {
               "id": "nav-6f810555df76",
@@ -11232,7 +11253,8 @@
               "enabled": true,
               "tags": [
                 "AI搜索"
-              ]
+              ],
+              "icon": "/brand-icons/phind.svg"
             },
             {
               "id": "nav-2206416e593c",
@@ -13062,7 +13084,8 @@
               "enabled": true,
               "tags": [
                 "AI短剧"
-              ]
+              ],
+              "icon": "/brand-icons/pavo-ai-work.svg"
             },
             {
               "id": "nav-ec655dc479f9",
@@ -15303,7 +15326,8 @@
               "enabled": true,
               "tags": [
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/gemdesign-gemcoder.png"
             },
             {
               "id": "nav-bc85248f8983",
@@ -15326,7 +15350,8 @@
               "enabled": true,
               "tags": [
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/canva.png"
             },
             {
               "id": "nav-969e6f5c3829",
@@ -15349,7 +15374,8 @@
               "enabled": true,
               "tags": [
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/pimento-design.ico"
             },
             {
               "id": "nav-579e0a362c94",
@@ -15374,7 +15400,8 @@
               "tags": [
                 "中文",
                 "在线设计"
-              ]
+              ],
+              "icon": "/brand-icons/jiansheji-cn.ico"
             }
           ]
         },
@@ -19181,7 +19208,8 @@
               "enabled": true,
               "tags": [
                 "论文写作"
-              ]
+              ],
+              "icon": "/brand-icons/smodin.png"
             },
             {
               "id": "nav-63bdb0036502",

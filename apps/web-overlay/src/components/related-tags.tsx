@@ -52,6 +52,7 @@ export function RelatedTags({
       </ul>
       <Link
         href={'/search?tag=' + encodeURIComponent(tagSlug)}
+        rel="nofollow"
         className="inline-flex min-h-6 items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground hover:underline underline-offset-2"
       >
         查看「{tagSlug}」下的全部站点

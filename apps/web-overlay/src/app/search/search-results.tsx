@@ -468,6 +468,7 @@ function EmptyResults({
           <div className="flex flex-wrap gap-1.5">
             <Link
               href={searchHref({ category: inferredCategory })}
+              rel="nofollow"
               className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
             >
               浏览「{inferredCategory}」分类的全部站点
@@ -564,6 +565,7 @@ function EmptyResults({
           <Link
             className="inline-flex min-h-6 items-center gap-1 py-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
             href={`/videos?q=${encodeURIComponent(q)}`}
+            rel="nofollow"
           >
             <MonitorPlay className="w-3.5 h-3.5" />
             <span>在视频库中搜索 “{q}”</span>
@@ -574,6 +576,7 @@ function EmptyResults({
           <Link
             className="inline-flex min-h-6 items-center gap-1 py-1 text-primary hover:underline font-medium"
             href={`/marketplace?q=${encodeURIComponent(q)}`}
+            rel="nofollow"
           >
             <Store className="w-3.5 h-3.5" />
             <span>在插件市场中搜索 “{q}”</span>
@@ -659,6 +662,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
         </h2>
         <Link
           href={`/marketplace?q=${encodeURIComponent(q)}`}
+          rel="nofollow"
           className="text-xs text-primary hover:underline"
         >
           查看全部插件结果 →
@@ -815,6 +819,7 @@ export function HotwordChips({ hotwords }: { hotwords: string[] }) {
           <Link
             key={item}
             href={searchHref({ q: item })}
+            rel="nofollow"
             className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent"
           >
             {item}
@@ -1017,6 +1022,7 @@ export function SearchResults({
               </div>
               <Link
                 href={`/videos?q=${encodeURIComponent(q)}`}
+                rel="nofollow"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-colors shadow-2xs self-start sm:self-auto"
               >
                 <span>前往视频库</span>

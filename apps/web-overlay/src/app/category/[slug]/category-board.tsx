@@ -611,6 +611,7 @@ export async function CategoryBoard({
               </div>
               <Link
                 href={`/videos?q=${encodeURIComponent(name)}`}
+                rel="nofollow"
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
               >
                 <span>查看精选视频</span>

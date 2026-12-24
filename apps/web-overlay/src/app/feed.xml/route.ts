@@ -5,6 +5,7 @@ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { siteOrigin } from '@/lib/seo/origin'
 import { normalizeBrandName } from '@/lib/seo/metadata'
 import { buildSiteFeedXml } from '@/lib/seo/feed'
+import { feedLastGood } from '@/lib/seo/feed-last-good'
 import type { HubSite } from '@/lib/navhub-api/types';
 
 /**
@@ -32,7 +33,15 @@ type SiteConfig = { basic?: { title?: string; description?: string } }
  * 无 origin 时返回 503 可重试。
  */
 export async function GET() {
-  const origin = await siteOrigin()
+  // origin 解析必须在 try 内：生产环境 NAVHUB_SITE_URL 非法/非公网时
+  // siteOrigin() 会抛错，裸奔在 try 外会把可重试的 503 变成 500
+  // （2026-12-25 代码审计，#844）。
+  let origin: string | null
+  try {
+    origin = await siteOrigin()
+  } catch {
+    origin = null
+  }
   if (!origin) {
     // 没有 origin 就拼不出绝对链接；给聚合器一个可重试的明确信号
     return new Response('feed origin unavailable', {
@@ -44,9 +53,20 @@ export async function GET() {
   let xml: string
   try {
     xml = await buildFeedXml(origin)
+    feedLastGood.set(origin, xml)
   } catch {
-    // 取数失败/空集：503 可重试，绝不把「全站无内容」版 feed 交给聚合器
-    // 并被 s-maxage 缓存一小时（与主 sitemap 四路全失败抛错保旧版同纪律）
+    // 取数失败/空集：先回 last-good 旧版 200（与主 sitemap 同纪律），
+    // 绝不把「全站无内容」版 feed 交给聚合器；无快照才 503 可重试。
+    // 旧版只给 300s s-maxage，中枢恢复后下一轮轮询即换新版。
+    const stale = feedLastGood.get(origin)
+    if (stale) {
+      return new Response(stale.xml, {
+        headers: {
+          'content-type': 'application/rss+xml; charset=utf-8',
+          'cache-control': 'public, s-maxage=300, stale-while-revalidate=86400',
+        },
+      })
+    }
     return new Response('feed temporarily unavailable', {
       status: 503,
       headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300' },

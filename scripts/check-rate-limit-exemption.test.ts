@@ -399,8 +399,10 @@ describe("CI 接线（源码级钉子）", () => {
  * 只认 limit/offset（apps/api/src/routes/sites.ts）。假前端后台再生的
  * fetch 若仍用旧参数，假中枢忽略 query 恒返 200，行为用例照样绿 ——
  * 口径漂移没有任何东西在看，所以这里按源码形状钉住本文件内的调用点。
- * 脚本本体同型一行归 #1465、ci.yml 抽干额度 curl 归 workflow scope
- * 补推，两处不在本钉子范围内（补推时按同法扩到 ci.yml）。
+ * 脚本本体同型一行归 #1465，不在本钉子范围内。ci.yml 抽干额度 curl
+ * 已按补丁 B 扩锁（338 线）：canonical 串钉死为 limit=1&offset=0，
+ * 补丁 A（workflow scope 网页补推改 ci.yml:850）未落时该例必红，
+ * A+B 须同批落地，A 落 B 未落或 B 落 A 未落期间都不建 PR。
  */
 describe("分页参数口径（源码级钉子）", () => {
   it("本文件内 /api/sites 调用只用 limit/offset，不用已被 API 400 的旧参数", () => {
@@ -412,6 +414,25 @@ describe("分页参数口径（源码级钉子）", () => {
         "limit",
         "offset",
       ]);
+    }
+  });
+
+  it("ci.yml 抽干额度 curl 钉死 canonical limit=1&offset=0，无同型残留", () => {
+    const ci = readFileSync(resolve(".github/workflows/ci.yml"), "utf8");
+    const calls = [...ci.matchAll(/\/api\/sites\?([A-Za-z]+)=[0-9]+&([A-Za-z]+)=[0-9]+/g)];
+    // ci.yml 里每个带 query 的 /api/sites 调用都必须被上面的形状捕获，
+    // 单参数（如只写 limit=1）或换序写法漏捕获即在此红，不许绕过钉子。
+    const queried = ci.split("/api/sites?").length - 1;
+    expect(queried, "ci.yml 里找不到带 query 的 /api/sites 调用（抽干 curl 被改没了？）").toBeGreaterThan(0);
+    expect(calls.length, "ci.yml 有 /api/sites 调用不符合两参数分页形状（同型残留或口径漂移）").toBe(queried);
+    for (const call of calls) {
+      expect([call[1], call[2]], `旧分页参数残留：${call[0]}（API 已明确 400）`).toEqual([
+        "limit",
+        "offset",
+      ]);
+      expect(call[0], `ci.yml 抽干 curl 偏离 canonical 串：${call[0]}`).toBe(
+        "/api/sites?limit=1&offset=0",
+      );
     }
   });
 });

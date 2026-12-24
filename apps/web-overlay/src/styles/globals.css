@@ -558,6 +558,14 @@
   }
 }
 
+/* 长辈模式简化导航（211 C 单）：纯装饰/激励元素带 data-elder-hide 标记，
+   开启时隐藏。刻意在 @layer 之外：未分层声明优先于 utilities 层的
+   display 工具类，标记元素带 flex/block 类时也确实隐藏。只藏装饰，
+   不藏功能入口（标记纪律见 elder-mode.test.ts 守卫）。 */
+[data-elder-mode="on"] [data-elder-hide] {
+  display: none;
+}
+
 /* 高对比模式 (High Contrast)：与长辈模式正交 —— 长辈模式只改尺寸
    （字号/间距/触控目标），本模式只改颜色 token；两者可叠加，各自只写
    自己那一维变量，互不覆盖对方（本块不含任何字号/间距/边框宽度声明）。

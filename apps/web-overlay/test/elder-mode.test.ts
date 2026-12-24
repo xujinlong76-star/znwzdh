@@ -374,3 +374,51 @@ describe("长辈模式 48px 全域触控目标（211 A 单守卫：旧 44px/仅 
     expect(fontSize.FONT_SIZE_PX.xlarge).toBe(20);
   });
 });
+
+describe("长辈模式入口收敛与简化导航真实现（211 C 单守卫：现状三入口+假注释必红）", () => {
+  const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
+  const count = (s: string, needle: string) => s.split(needle).length - 1;
+
+  it("入口 ≤2：保留外观快捷浮层（主）+ 命令面板 action，指南弹窗不再渲染重复开关", () => {
+    const quick = read("src/components/appearance-quick-popover.tsx");
+    const guide = read("src/components/home-windows/appearance-guide-dialog.tsx");
+    const palette = read("src/lib/palette-actions.ts");
+    const entries =
+      count(quick, "<ElderModeToggle") +
+      count(guide, "<ElderModeToggle") +
+      count(palette, "id: 'elder'");
+    expect(entries).toBeLessThanOrEqual(2);
+    // 主入口与命令面板入口必须都在（收敛不删功能）
+    expect(quick).toContain("<ElderModeToggle");
+    expect(palette).toContain("id: 'elder'");
+    // 指南弹窗只留文字指引、不再挂开关本体（含 import）
+    expect(guide).not.toContain("ElderModeToggle");
+    expect(guide).toContain("长辈适老模式");
+  });
+
+  it("状态播报不丢：开关 aria-pressed 保留，命令面板切换有 toast 播报（回归锁）", () => {
+    const toggle = read("src/components/elder-mode-toggle.tsx");
+    expect(toggle).toContain("aria-pressed={on}");
+    const controller = read("src/hooks/use-search-palette-controller.ts");
+    expect(controller).toContain("长辈模式已开启");
+    expect(controller).toContain("长辈模式已关闭");
+  });
+
+  it("假宣称清零：连胜条已删，elder 两文件与 README 不得再称隐藏它", () => {
+    const fake = "隐藏" + "连胜条";
+    expect(read("src/lib/elder-mode.ts")).not.toContain(fake);
+    expect(read("src/components/elder-mode-toggle.tsx")).not.toContain(fake);
+    const readme = readFileSync(join(ROOT, "..", "..", "README.md"), "utf8");
+    expect(readme).not.toContain(fake);
+  });
+
+  it("简化导航真实现：globals 有 data-elder-hide 隐藏规则且真装饰元素带标记", () => {
+    const globals = read("src/styles/globals.css");
+    const ruleIdx = globals.indexOf('[data-elder-mode="on"] [data-elder-hide]');
+    expect(ruleIdx).toBeGreaterThan(-1);
+    expect(globals.slice(ruleIdx, ruleIdx + 120)).toContain("display: none");
+    // 流光画布是纯装饰动效（aria-hidden + pointer-events-none，默认关闭）
+    const fluid = read("src/components/theme/fluid-glass-canvas.tsx");
+    expect(fluid).toContain("data-elder-hide");
+  });
+});

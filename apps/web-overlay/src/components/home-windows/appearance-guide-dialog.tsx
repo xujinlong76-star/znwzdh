@@ -2,7 +2,8 @@
 
 /**
  * 「外观、排版与新手向导」统一小窗口（A4）：
- * 将原先工具栏右侧堆叠的低频按钮（视图模式 / 密度 / 字号 / 长辈模式 / 皮肤 / DIY 开关）
+ * 将原先工具栏右侧堆叠的低频按钮（视图模式 / 密度 / 字号 / 皮肤 / DIY 开关；
+ * 长辈模式开关已收敛到外观快捷浮层 + 命令面板，本弹窗只留文字指引）
  * 与正文中大面积的 OnboardingCard + 顶部遮挡的 HomepageBanner 设首页引导统一收拢，
  * 用时点击弹出、用完关闭。
  */
@@ -20,7 +21,6 @@ import { Button } from '@/registry/new-york/ui/button'
 import { ViewModeToggle } from '@/components/view-mode-toggle'
 import { DensityToggle } from '@/components/density-toggle'
 import { FontSizeToggle } from '@/components/font-size-toggle'
-import { ElderModeToggle } from '@/components/elder-mode-toggle'
 import { HighContrastToggle } from '@/components/high-contrast-toggle'
 import { SceneSwitcher } from '@/components/scene-switcher'
 import { SkinPicker } from '@/components/skin-picker'
@@ -263,12 +263,15 @@ export function AppearanceGuideDialog({
                   <FontSizeToggle />
                 </div>
 
+                {/* 长辈模式入口收敛（211 C 单）：开关只留外观快捷浮层（主）与
+                    命令面板两处，本弹窗只留文字指引、不再渲染重复开关。 */}
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card/70 px-3 py-2">
                   <div>
                     <p className="text-xs font-semibold">长辈适老模式</p>
-                    <p className="text-[11px] text-muted-foreground">特大字 + 宽松间距</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      特大字 + 宽松间距 + 48px 触控目标，在顶栏「外观与阅读」浮层或命令面板开启
+                    </p>
                   </div>
-                  <ElderModeToggle />
                 </div>
 
                 <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card/70 px-3 py-2">

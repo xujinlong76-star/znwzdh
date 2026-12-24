@@ -17,7 +17,9 @@ import {
   loadChangelog,
   normalizeChangelogGroup,
   normalizeChangelogLang,
+  normalizeChangelogPage,
   normalizeChangelogQuery,
+  paginateChangelogDays,
   normalizeChangelogVersion,
   selectChangelogView,
   summarizeReleases,
@@ -35,8 +37,10 @@ import { CHANGELOG_DAYS } from './changelog-data'
  * 页面里不写任何快照数字；数据损坏时加载函数抛错让构建失败（fail loud），
  * 绝不静默渲染空列表。
  *
- * 体积控制（§3.9 冻结）：默认视图只 SSR 最近 7 个活跃日，
+ * 体积控制（§3.9 冻结 + 2026-12-24 瘦身）：默认视图只 SSR 最近 7 个活跃日，
  * 某月全量走服务端 ?month=YYYY-MM 整页导航；全量 days 永不一次进 HTML。
+ * 单日提交量暴涨后（7 日 1,833 条 → 2.30MB），所有视图再叠加按行分页
+ * （每页 ≤250 条，?page=N），归档与筛选结果经分页全量可达。
  * 零客户端组件、零图表库、零日期库——other 组折叠用原生 <details>。
  */
 
@@ -82,7 +86,11 @@ function DaySection({ day }: { day: ChangelogDay }) {
         <span className="inline-flex shrink-0 items-center rounded-full border border-border/80 bg-muted px-2 py-0.5 font-mono text-xs font-semibold tabular-nums whitespace-nowrap text-foreground">
           v{day.version}
         </span>
-        <span className="text-xs text-muted-foreground">{day.count} 条更新</span>
+        <span className="text-xs text-muted-foreground">
+          {day.totalCount && day.totalCount !== day.count
+            ? `本页 ${day.count} / 当日共 ${day.totalCount} 条更新`
+            : `${day.count} 条更新`}
+        </span>
       </div>
       {day.summary ? (
         <p className="mt-2 text-sm leading-relaxed text-foreground">{day.summary}</p>
@@ -202,6 +210,9 @@ async function ChangelogBody({
     : null
   const renderedDays = filteredScope ? filteredScope.days : baseDays
   const daysToRender = lang === 'all' ? renderedDays : renderedDays.map((day) => filterDayByLang(day, lang)).filter((day) => day.count > 0)
+  // 按行分页（2026-12-24 瘦身）：默认/月/筛选/语言视图统一每页 ≤250 条
+  const requestedPage = normalizeChangelogPage(typeof params.page === 'string' ? params.page : undefined)
+  const paged = paginateChangelogDays(daysToRender, requestedPage)
   const filteredTotal = lang === 'all' ? stats.totalCommits : file.days.reduce((n, day) => n + filterDayByLang(day, lang).count, 0)
   const monthRows = stats.months.slice().sort((a, b) => (a.month < b.month ? 1 : a.month > b.month ? -1 : 0))
 
@@ -508,17 +519,49 @@ async function ChangelogBody({
                 </span>
               ) : null}
             </div>
-            {daysToRender.length === 0 ? (
+            {paged.days.length === 0 ? (
               <p role="status" className="rounded-xl border border-border/80 bg-card p-4 text-sm text-muted-foreground">
                 当前筛选下没有更新记录
               </p>
             ) : (
-              daysToRender.map((day) => (
+              paged.days.map((day) => (
                 <DaySection key={day.date} day={day} />
               ))
             )}
           </section>
         )}
+
+        {paged.totalPages > 1 ? (
+          <nav aria-label="更新日志分页" className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+            {paged.page > 1 ? (
+              <Link
+                href={changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page - 1 })}
+                prefetch={false}
+                rel="prev"
+                className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"
+              >
+                ← 上一页（更新）
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span role="status" className="text-xs text-muted-foreground tabular-nums">
+              第 {paged.page} / {paged.totalPages} 页 · 显示第 {paged.shownFrom}–{paged.shownTo} 条 / 共 {paged.totalCommits} 条
+            </span>
+            {paged.page < paged.totalPages ? (
+              <Link
+                href={changelogFilterHref({ month: view.month, lang, version: selectedVersion, group: selectedGroup, q: query, page: paged.page + 1 })}
+                prefetch={false}
+                rel="next"
+                className="inline-flex min-h-11 items-center rounded-md border border-border/80 px-3 text-xs text-link transition-colors hover:bg-muted hover:underline"
+              >
+                下一页（更早）→
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        ) : null}
 
         {months.length > 0 ? (
           <nav aria-label="按月份查看更新日志" className="space-y-3 border-t border-border/60 pt-4">

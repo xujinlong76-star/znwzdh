@@ -311,4 +311,52 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
     })
   })
 
+  describe('按行分页瘦身（2026-12-24）', () => {
+    it('页面统一走 paginateChangelogDays 且分页导航保留筛选参数', () => {
+      const page = read(PAGE)
+      expect(page).toContain('paginateChangelogDays(daysToRender, requestedPage)')
+      expect(page).toContain('aria-label="更新日志分页"')
+      expect(page).toContain('rel="next"')
+      expect(page).toContain('rel="prev"')
+    })
+
+    it('paginateChangelogDays 按行切分、跨天不丢条、页码钳制', async () => {
+      const mod = await import('@/lib/changelog')
+      const mkDay = (date: string, n: number) => ({
+        date,
+        version: '0.1.0',
+        summary: '摘要' + date,
+        count: n,
+        counts: { feat: n, fix: 0, perf: 0, security: 0, other: 0 },
+        commits: Array.from({ length: n }, (_, i) => ({
+          s: date.replaceAll('-', '') + i,
+          t: '提交' + i,
+          g: 'feat' as const,
+        })),
+      })
+      const days = [mkDay('2026-12-23', 308), mkDay('2026-12-22', 563), mkDay('2026-12-21', 99)]
+      const p1 = mod.paginateChangelogDays(days, 1)
+      expect(p1.totalCommits).toBe(970)
+      expect(p1.totalPages).toBe(4)
+      expect(p1.days.reduce((n, d) => n + d.count, 0)).toBe(250)
+      expect(p1.days[0].totalCount).toBe(308)
+      expect(p1.shownFrom).toBe(1)
+      expect(p1.shownTo).toBe(250)
+      const p2 = mod.paginateChangelogDays(days, 2)
+      expect(p2.days[0].date).toBe('2026-12-23')
+      expect(p2.days[0].count).toBe(58)
+      expect(p2.days[0].summary).toBeNull()
+      const all = [1, 2, 3, 4].flatMap((pg) =>
+        mod.paginateChangelogDays(days, pg).days.flatMap((d) => d.commits.map((c) => c.s)),
+      )
+      expect(all.length).toBe(970)
+      expect(new Set(all).size).toBe(970)
+      expect(mod.paginateChangelogDays(days, 999).page).toBe(4)
+      expect(mod.normalizeChangelogPage('bogus')).toBe(1)
+      expect(mod.normalizeChangelogPage('3')).toBe(3)
+      expect(mod.changelogFilterHref({ page: 2 })).toBe('/changelog?page=2')
+      expect(mod.changelogFilterHref({ page: 1 })).toBe('/changelog')
+    })
+  })
+
 })

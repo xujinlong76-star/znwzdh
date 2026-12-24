@@ -35,6 +35,7 @@ import {
   type HubCategory,
 } from '@/lib/server/categories'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
+import { projectRelatedSiteCards } from '@/lib/related-site-card'
 
 /**
  * 站点详情页服务端壳：存在性判定 + 首屏数据 + 页面级元信息。
@@ -470,7 +471,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
         initialSite={site}
         initialDecision={decision}
         initialRelations={relations}
-        initialRelated={context.related}
+        initialRelated={projectRelatedSiteCards(context.related)}
         category={context.category}
         canLinkCategory={context.canLinkCategory}
         categoryCount={context.categoryCount}

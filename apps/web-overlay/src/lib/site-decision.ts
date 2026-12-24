@@ -312,15 +312,57 @@ export function platformLabelsOf(facets: Record<string, string[]> | undefined): 
   })
 }
 
+/** FAQ 脏输入过滤：占位符/待核/TODO 字样绝不进问答（模板未绑定字段的残留） */
+const FAQ_DIRTY_RE = /[{}]|待核|TODO|placeholder/i
+function cleanFaqText(value: string | null | undefined): string | null {
+  const v = (value ?? '').trim()
+  return v && !FAQ_DIRTY_RE.test(v) ? v : null
+}
+function cleanFaqList(values: string[] | undefined, cap: number): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of values ?? []) {
+    const v = cleanFaqText(raw)
+    if (v && !seen.has(v)) {
+      seen.add(v)
+      out.push(v)
+      if (out.length >= cap) break
+    }
+  }
+  return out
+}
+
+export interface DecisionFaqInput {
+  title: string
+  alternativeTitles?: string[]
+  /** 官网 URL（入口/域名问的数据源；非法或含占位符时该问不生成） */
+  url?: string | null
+  /** 子站/常用入口名单（actions 标签；无数据该问不生成） */
+  subLinkTitles?: string[]
+  categoryTitle?: string | null
+  categorySlug?: string | null
+  /** 站点分面（免注册/平台/语言/国内可达问的数据源；未标注不反推） */
+  facets?: Record<string, string[]>
+}
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  zh: '中文友好（具备原生或完整中文界面与文档）',
+  en: '主要界面或社区为英文',
+  multilingual: '多国语言（支持包括中文、英文在内的多语言切换）',
+}
+
 /**
- * 决策 FAQ：三问固定（收费/可用性/热度），有真实平替关系时加第四问
- * （平替名单）；答案全部由真实字段拼出，字段缺失时答案明说暂无信息。
- * 这是「决策正文」的问答形态——不写无依据的优缺点，不引用站外评价，
- * 平替的价格/地区/商用未核验前不下结论，只给名单与核验提醒。
+ * 决策 FAQ：三问固定（收费/可用性/热度），有真实平替关系时加平替问；
+ * PR-A 扩问（2026-12-24，千问 FAQ 模板落地）：保留模板问句（官网入口/
+ * 子站/免注册/国内可达/商用/平台/语言/分类），答案只由真实字段拼出
+ * （url 域名、actions 名单、facets 受控标注、已核验 toolFacts），
+ * 无数据源的问整问不生成，绝不留占位符/待核/编造金额排名；
+ * 总数封顶 7 问。这是「决策正文」的问答形态——不写无依据的优缺点，
+ * 不引用站外评价，平替未核验维度不下结论，只给名单与核验提醒。
  */
 export function buildDecisionFaq(
   decision: SiteDecision,
-  input: { title: string; alternativeTitles?: string[] },
+  input: DecisionFaqInput,
 ): DecisionFaqItem[] {
   const title = input.title
   const pricing = pricingDisplay(decision.pricing)
@@ -370,7 +412,87 @@ export function buildDecisionFaq(
     { q: `${title}现在能打开吗？`, a: healthAnswer },
     { q: `${title}有多少人用？`, a: heatAnswer },
   ]
-  const altTitles = (input.alternativeTitles ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 5)
+  const altTitles = cleanFaqList(input.alternativeTitles, 5)
+  // 扩问候选按价值排序，总数封顶 7（平替问预留一位）；无数据源不生成
+  const extras: DecisionFaqItem[] = []
+  const rawUrl = cleanFaqText(input.url)
+  if (rawUrl) {
+    try {
+      const parsed = new URL(rawUrl)
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        extras.push({
+          q: `${title}的官网入口是什么？`,
+          a: `${title}的官网域名是 ${parsed.hostname}，入口为 ${parsed.origin}${parsed.pathname === '/' ? '' : parsed.pathname}。请认准该域名，谨防仿冒站点。`,
+        })
+      }
+    } catch { /* 非法 URL 该问不生成 */ }
+  }
+  const subLinks = cleanFaqList(input.subLinkTitles, 50)
+  if (subLinks.length > 0) {
+    const shown = subLinks.slice(0, 8)
+    extras.push({
+      q: `${title}有哪些子站或常用入口？`,
+      a: `本站收录了 ${title} 的 ${subLinks.length} 个子站/常用入口，包括：${shown.join('、')}${subLinks.length > shown.length ? '等' : ''}。完整清单与直达链接见本页子站区。`,
+    })
+  }
+  const facets = input.facets ?? {}
+  const facetValues = (key: string) =>
+    (facets[key] ?? []).map((v) => v.trim().toLowerCase()).filter(Boolean)
+  if (facetValues('feature').includes('no_login')) {
+    extras.push({
+      q: `${title}需要注册吗？`,
+      a: `本站标注为免注册：无需注册账号即可直接使用核心功能。个别进阶功能是否需要账号，请以官网当前说明为准。`,
+    })
+  }
+  const cnFact = verifiedFact('cnAvailability')
+  const access = facetValues('access')
+  if (cnFact) {
+    extras.push({
+      q: `${title}在国内能直接打开吗？`,
+      a: `本站已核验（${cnFact.verifiedAt ?? '日期见详情'}，据官网）：${cnFact.valueText}。实际可达性随网络环境变化，请以官网当前说明为准。`,
+    })
+  } else if (access.includes('cn_direct')) {
+    extras.push({
+      q: `${title}在国内能直接打开吗？`,
+      a: `本站标注为国内直连：国内网络可直接访问，无需代理。实际可达性随网络环境变化。`,
+    })
+  } else if (access.includes('proxy_required')) {
+    extras.push({
+      q: `${title}在国内能直接打开吗？`,
+      a: `本站标注为需代理：通常需要海外网络环境或代理才能访问。`,
+    })
+  }
+  const commercialFact = verifiedFact('commercialUse')
+  if (commercialFact) {
+    extras.push({
+      q: `${title}可以商用吗？`,
+      a: `本站已核验（${commercialFact.verifiedAt ?? '日期见详情'}，据官网）：${commercialFact.valueText}。具体授权范围请以官网条款为准。`,
+    })
+  }
+  const platforms = platformLabelsOf(facets)
+  if (platforms.length > 0) {
+    extras.push({
+      q: `${title}支持哪些平台？`,
+      a: `本站标注的运行平台有：${platforms.join('、')}。`,
+    })
+  }
+  const language = facetValues('language').find((v) => Object.hasOwn(LANGUAGE_LABELS, v))
+  if (language) {
+    extras.push({
+      q: `${title}支持中文吗？`,
+      a: `本站的语言支持标注为：${LANGUAGE_LABELS[language]}。`,
+    })
+  }
+  const categoryTitle = cleanFaqText(input.categoryTitle)
+  if (categoryTitle) {
+    const slug = cleanFaqText(input.categorySlug)
+    extras.push({
+      q: `${title}属于哪个分类？`,
+      a: `${title}归在「${categoryTitle}」分类${slug && /^[a-z0-9-]+$/i.test(slug) ? `，可在本站分类页 /category/${slug} 查看同类站点` : ''}。`,
+    })
+  }
+  const extraCap = 7 - faq.length - (altTitles.length > 0 ? 1 : 0)
+  faq.push(...extras.slice(0, Math.max(0, extraCap)))
   if (altTitles.length > 0) {
     faq.push({
       q: `${title}有哪些平替？`,
@@ -378,6 +500,23 @@ export function buildDecisionFaq(
     })
   }
   return faq
+}
+
+/**
+ * FAQPage JSON-LD：与可见「决策问答」dl 由同一 faq 数组派生，
+ * 保证结构化数据与可见文案逐字一致（守卫四）；组件只调此函数，
+ * 不再手写 mainEntity，防两处漂移。
+ */
+export function faqPageJsonLd(faq: DecisionFaqItem[]): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  }
 }
 
 /**

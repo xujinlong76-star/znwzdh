@@ -9,13 +9,19 @@ export const instant = false
 import { cacheLife, cacheTag } from 'next/cache'
 import { hubGetProbe } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
-import { hubGet } from '@/lib/server/hub'
+import { hubGet, hubGetWithRetry } from '@/lib/server/hub'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
 import { loadSiteRelations } from '@/lib/server/site-relations'
 import { Breadcrumbs } from '@/components/breadcrumbs'
-import { siteDetailWebPageLd, type Crumb } from '@/lib/seo/json-ld'
+import { siteDetailWebPageLd, subLinksItemListLd, type Crumb } from '@/lib/seo/json-ld'
+import {
+  directSubLinks,
+  resolveSubLinkTemplate,
+  sortSubLinks,
+  SUB_LINK_TEMPLATE_TITLES,
+} from '@/lib/site-sub-links'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { JsonLd } from '@/components/json-ld'
 import { loadNowMs, pageShareMetadata } from '@/lib/seo/metadata'
@@ -35,6 +41,7 @@ import {
   type HubCategory,
 } from '@/lib/server/categories'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
+import { siteDetailKey, siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 站点详情页服务端壳：存在性判定 + 首屏数据 + 页面级元信息。
@@ -76,9 +83,9 @@ import { clampMetaTitle } from '@/lib/seo/meta-title'
  */
 export async function generateStaticParams() {
   // Cache Components 下 generateStaticParams 返回空数组会报错：取到数据时返回 1 个真实参数预渲染，未列路径仍请求时生成；取不到数据时返回哨兵参数（页面对不存在的条目走 notFound，预渲染出一份 404 壳供构建校验）。
-  const sites = await hubGet<Array<{ id: string }>>('/api/sites?status=active&limit=1', 3600)
+  const sites = await hubGet<Array<{ id: string; slug?: string | null }>>('/api/sites?status=active&limit=1', 3600)
   const first = sites?.find((s) => s?.id)
-  return [{ id: first?.id ?? '__cc-prerender__' }]
+  return [{ id: first ? siteDetailKey(first) : '__cc-prerender__' }]
 }
 
 const RELATED_LIMIT = 6
@@ -280,7 +287,8 @@ async function loadSiteMetadataData(safeId: string) {
   cacheLife({ stale: 30, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
   const [site, categories, decision] = await Promise.all([
-    hubGet<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
+    // 全测实证：元数据取数单次失败即泛化标题「站点详情」而正文正常；重试一次再降级。
+    hubGetWithRetry<HubSite>('/api/sites/' + encodeURIComponent(safeId), 300),
     loadCategories(3600),
     // 核验事实进摘要（轮次27）：与正文 decision 同源；失败回 null，摘要回退原文案。
     loadSiteDecision(safeId).catch(() => { /* 核验事实取数失败可吞：摘要回退原文案，不阻塞元数据 */ return null }),
@@ -310,7 +318,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   // 等于在缓存刚过期那一刻给每个详情页快照多压一个往返。
   const { site, categories, decision } = await loadSiteMetadataData(safeId)
 
-  const canonical = `/site/${encodeURIComponent(site && site.id ? site.id : safeId)}`
+  const canonical = site ? siteDetailPath(site) : `/site/${encodeURIComponent(safeId)}`
   if (!site) {
     // 降级：不编造站点名，保留通用标题与 canonical。
     //
@@ -403,8 +411,11 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   const { safeId, probe } = await loadSite(id)
   if (!safeId) notFound()
   if (probe.status === 'miss') notFound()
-  if (probe.status === 'ok' && probe.data.id && probe.data.id !== safeId) {
-    permanentRedirect(`/site/${encodeURIComponent(probe.data.id)}`)
+  // 规范形态 /site/{slug}：旧 UUID、合并别名 id、大小写变体一律单跳 301 到 slug；
+  // slug 缺失（回填前过渡行）退回 id 形态，与 canonical 同口径，不产生跳转环。
+  if (probe.status === 'ok' && probe.data.id) {
+    const canonicalKey = siteDetailKey(probe.data)
+    if (canonicalKey !== safeId) permanentRedirect(siteDetailPath(probe.data))
   }
 
   const site = probe.status === 'ok' ? probe.data : null
@@ -427,7 +438,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     site ? loadSiteRelations(site.id) : Promise.resolve(null),
   ])
 
-  const sitePath = `/site/${encodeURIComponent(safeId)}`
+  const sitePath = site ? siteDetailPath(site) : `/site/${encodeURIComponent(safeId)}`
   const crumbs: Crumb[] = [
     { label: '首页', path: '/' },
     { label: '全部站点', path: '/sites' },
@@ -450,6 +461,7 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     site && origin
       ? siteDetailWebPageLd(origin, {
           id: site.id,
+          slug: site.slug,
           title: site.title,
           url: site.url,
           description: siteMetaDescription(site, context.category?.title ?? null, decision?.toolFacts?.fields),
@@ -460,12 +472,24 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
 
   // key 按站点重置：同路由客户端切站时 React 保留组件 state，
   // 无 key 会把上一站正文/收藏/健康串到下一站。
+  // 子站快捷入口 ItemList：与可见区块同源同序（同一份 actions 过滤+排序），
+  // 无子站不输出；降级壳（site=null）不输出，同 webPageLd 口径。
+  const subLinks = site ? sortSubLinks(directSubLinks(site.actions)) : []
+  const subLinksLd =
+    site && subLinks.length > 0
+      ? subLinksItemListLd(
+          `${site.title} ${SUB_LINK_TEMPLATE_TITLES[resolveSubLinkTemplate({ siteUrl: site.url, categoryTitle: context.category?.title ?? null, tags: site.tags, links: subLinks })]}`,
+          subLinks,
+        )
+      : null
+
   return (
     <>
       {webPageLd ? <JsonLd data={webPageLd} /> : null}
+      {subLinksLd ? <JsonLd data={subLinksLd} /> : null}
       <SiteDetailView
-        key={safeId}
-        id={safeId}
+        key={site?.id ?? safeId}
+        id={site?.id ?? safeId}
         initialSite={site}
         initialDecision={decision}
         initialRelations={relations}

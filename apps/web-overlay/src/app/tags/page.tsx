@@ -4,6 +4,7 @@ import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
 import { hubGet } from '@/lib/server/hub'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
+import { homeCacheLife } from '@/lib/server/home-cache-life'
 import { buildTagCloudPayload, type TagCloudPayload } from '@/lib/tag-cloud-payload'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { TagCloud } from '@/components/tag-cloud'
@@ -68,12 +69,15 @@ async function loadTags(): Promise<TagCloudPayload | null> {
   // （2026-12-07 CI 镜像构建实测 /tags prerender 失败）；取数收进 'use cache'
   // 一档（60s + 中枢标签），与 sites 目录 loadSitesPage 同形。
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
   const tags = await hubGet<unknown>('/api/tags?minCount=1&view=cloud', 60)
   // 200 但形状不对（部署版本错位/中枢改壳）按取数失败处理，交给客户端岛
   // 降级重试；把对象直接塞给 TagCloud 会在 SSR 首帧 .filter 抛错整页崩。
-  return buildTagCloudPayload(tags)
+  const payload = buildTagCloudPayload(tags)
+  // 失败结果短命（与首页 homeCacheLife 同口径）：null 长缓存会把 noindex
+  // 降级壳钉住分钟级（2026-12-24 线上冷访 55KB noindex、热访恢复实测）。
+  cacheLife(homeCacheLife(payload === null))
+  return payload
 }
 
 export default async function TagsPage() {

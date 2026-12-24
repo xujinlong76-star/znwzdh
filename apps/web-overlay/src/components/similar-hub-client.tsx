@@ -29,7 +29,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { fetchSimilarSuggestions, lookupSimilarSites, type HubSimilarScenarioGroup, type HubSimilarSitesReport, type HubSimilarSuggestion } from '@/lib/navhub-api/similar'
+import { fetchSimilarSuggestions, lookupSimilarSites, type HubSimilarScenarioGroup, type HubSimilarSuggestion } from '@/lib/navhub-api/similar'
+import { projectSimilarReport, type SimilarReportCard } from '@/lib/similar-report-card'
 import {
   SimilarSitesExplorer,
   type SimilarInitialFilters,
@@ -47,7 +48,7 @@ import {
   SIMILAR_SCENARIO_TABS,
 } from '@/lib/similar-helpers'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
-
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 const RECENT_HISTORY_KEY = 'navhub.similar.history.v1'
 const MAX_HISTORY_ITEMS = 8
@@ -113,7 +114,7 @@ interface SimilarHubClientProps {
   /** pSEO 独立路径 /similar/[domain] 注入的初始查询词 */
   initialQuery?: string
   /** SSR 预拉取的相似报告（首屏零白屏） */
-  initialReport?: HubSimilarSitesReport | null
+  initialReport?: SimilarReportCard | null
   /** SSR 预拉取的精选种子列表 */
   initialSuggestions?: { totalActiveSites: number; items: HubSimilarSuggestion[] } | null
   heading?: string // 页面 H1：/similar/[domain] 传入与 title 一致的专属标题（TDK/H1 语义一致）
@@ -150,7 +151,7 @@ export function SimilarHubClient({
 
   const [inputValue, setInputValue] = useState(urlQuery)
   const [activeQuery, setActiveQuery] = useState(urlQuery)
-  const [report, setReport] = useState<HubSimilarSitesReport | null>(initialReport)
+  const [report, setReport] = useState<SimilarReportCard | null>(initialReport)
   const [loading, setLoading] = useState(Boolean(urlQuery && !initialReport))
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [suggestions, setSuggestions] = useState<HubSimilarSuggestion[]>(initialSuggestions?.items ?? [])
@@ -313,7 +314,7 @@ export function SimilarHubClient({
     lookupSimilarSites(activeQuery, { limit: 36 }, undefined, ctrl.signal)
       .then((data) => {
         if (ctrl.signal.aborted) return
-        setReport(data)
+        setReport(data ? projectSimilarReport(data) : null)
         if (!data) {
           setErrorMsg('相似站点分析服务暂时不可用，请稍后重试。')
           return
@@ -785,7 +786,7 @@ export function SimilarHubClient({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/site/${encodeURIComponent(report.target.site.id)}`}
+                  href={siteDetailPath(report.target.site)}
                   className="text-base font-bold text-foreground hover:text-primary hover:underline truncate"
                 >
                   {report.target.site.title}
@@ -804,7 +805,7 @@ export function SimilarHubClient({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1">
-              <Link href={`/site/${encodeURIComponent(report.target.site.id)}`}>
+              <Link href={siteDetailPath(report.target.site)}>
                 <span>查看完整档案</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>

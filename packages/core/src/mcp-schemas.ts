@@ -105,7 +105,7 @@ export const SearchSitesInput = z.object({
   limit: z.number().int().min(1).max(50).default(10).describe("返回条数上限"),
   categoryId: z.string().optional().describe("限定类目（含其子类目）"),
   tag: z.string().optional().describe("限定标签"),
-  facets: FacetFilterInput.optional().describe("限定分面属性（如 { pricing: ['free'], platform: ['web'] }）；最多 20 个键、每键 200 个值"),
+  facets: FacetFilterInput.optional().describe("限定分面属性（如 { pricing: ['free'], platform: ['web'] }）；只认受控词表（见 list_facets definitions），未知轴/值丢弃；最多 20 个键、每键 200 个值"),
 });
 
 export const GetSiteInput = z.object({

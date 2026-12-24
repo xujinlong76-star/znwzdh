@@ -23,7 +23,7 @@ import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog';
 import { reportClick } from '@/lib/navhub-api/search';
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
-import { type HubSite } from '@/lib/navhub-api/types';
+import { projectHotSites, type HotSiteCard } from '@/lib/hot-site-projection';
 import { countUniqueRankPlugins, hotEmptyDescription, rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import { RANK_DOMAINS, curatedBadge, filterByDomain, filterPluginsByDomain, parseDomain, resolveHeatMode, sortCurated, type RankDomain } from '@/lib/rank-mode'
 import { filterAllRankGroups, shouldMergeInstallRanks } from '@/lib/plugins/rank-eligibility'
@@ -47,6 +47,7 @@ import { HotEmptyHubLinks } from './hot-empty-hub-links'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { normalizeSearchQuery } from '@/lib/search-page'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 热榜客户端视图：趋势 / 新站 / 插件排行三页签，可筛选与重试。
@@ -67,8 +68,8 @@ export default function HotView({
   initialDomain = 'all',
   categoryNames = [],
 }: {
-  initialTrending?: HubSite[]
-  initialFresh?: HubSite[]
+  initialTrending?: HotSiteCard[]
+  initialFresh?: HotSiteCard[]
   /** 上次热度重算时刻（epoch 毫秒）；null = 尚无重算记录，不显示、不编造 */
   recomputedAt?: number | null
   degraded?: boolean
@@ -92,8 +93,8 @@ export default function HotView({
   categoryNames?: readonly string[]
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
-  const [trending, setTrending] = useState<HubSite[]>(initialTrending)
-  const [fresh, setFresh] = useState<HubSite[]>(initialFresh)
+  const [trending, setTrending] = useState<HotSiteCard[]>(initialTrending)
+  const [fresh, setFresh] = useState<HotSiteCard[]>(initialFresh)
   const [pluginRankings, setPluginRankings] = useState<PluginRankGroups>(initialPluginRankings)
   const [recomputedAt, setRecomputedAt] = useState<number | null>(initialRecomputedAt ?? null)
   const [loading, setLoading] = useState(false)
@@ -158,7 +159,7 @@ export default function HotView({
    * 大小写规范化（AI / MDN / Node.js），再取前 2 个——与首页卡片同一口径。
    */
   const cleanTagsOf = useMemo(() => {
-    return (site: HubSite): string[] =>
+    return (site: HotSiteCard): string[] =>
       filterDisplayTags(site.tags, categoryIndex, { maxTags: 2 })
   }, [categoryIndex])
 
@@ -353,10 +354,10 @@ export default function HotView({
       // 失败一路不覆盖旧榜（只亮 notice）；成功一路正常覆盖，哪怕取回 0 条
       // ——真空与故障空靠失败标记区分，不靠「空不空」猜。
       if (!failed.trending) {
-        setTrending(t.sites)
+        setTrending(projectHotSites(t.sites))
         if (t.recomputedAt != null) setRecomputedAt(t.recomputedAt)
       }
-      if (!failed.fresh) setFresh(f)
+      if (!failed.fresh) setFresh(projectHotSites(f))
       setPluginRankings((prev) => ({
         trending: failed.pt ? prev.trending : pt.items,
         popular: failed.pp ? prev.popular : pp.items,
@@ -379,7 +380,7 @@ export default function HotView({
    * 详情页挂载时不另外上报（site-detail-view.tsx 无 reportClick），
    * 这里是 /hot → 详情的唯一一次上报，不会重复计数。
    */
-  const handleSiteClick = (site: HubSite, position: number) => {
+  const handleSiteClick = (site: HotSiteCard, position: number) => {
     recordOfflineVisit({ id: site.id, title: site.title, href: site.url })
     reportClick(site.id, getIdentity(), { position })
   }
@@ -533,7 +534,7 @@ export default function HotView({
   }
 
   // 按统一网格渲染站点卡片列表。
-  const renderList = (sites: HubSite[]) => (
+  const renderList = (sites: HotSiteCard[]) => (
     <div
       className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 min-[1536px]:grid-cols-5! transition-all duration-200"
       style={{ gap: 'var(--density-grid-gap, 1rem)' }}
@@ -542,7 +543,7 @@ export default function HotView({
         <SiteCard
           key={site.id}
           variant="grid"
-          href={`/site/${encodeURIComponent(site.id)}`}
+          href={siteDetailPath(site)}
           onTitleClick={() => handleSiteClick(site, i + 1)}
           title={site.title}
           description={site.description}

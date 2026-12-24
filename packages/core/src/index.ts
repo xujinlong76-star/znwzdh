@@ -61,6 +61,7 @@ export * from "./search-eval.ts";
 export * from "./relations.ts";
 export * from "./taxonomy-governance.ts";
 export * from "./taxonomy-rules.ts";
+export * from "./site-slug.ts";
 export * from "./category-registry.ts";
 export * from "./query-intent.ts";
 export * from "./site-aliases.ts";
@@ -78,3 +79,4 @@ export * from "./similar-sites.ts";
 
 export * from "./llm-utils.ts";
 export * from "./site-locale.ts";
+export * from "./site-locale-label.ts";

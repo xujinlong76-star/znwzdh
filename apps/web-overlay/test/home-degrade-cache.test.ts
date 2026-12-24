@@ -43,3 +43,28 @@ describe("page.tsx 三处缓存按成败选寿命（无无条件长缓存）", (
     expect(src).toContain("homeCacheLife(result === null)");
   });
 });
+
+describe("枢纽页取数失败结果短命（2026-12-24 fixall）", () => {
+  // 线上实测：/hot 正文全量 555KB 却 noindex+兜底描述、/tags 冷访 55KB
+  // noindex 热访 691KB 恢复——'use cache' 无条件 30/60/600 把取数失败的
+  // null 降级结果长缓存，metadata 的 noindex 壳被钉住分钟级。四枢纽页
+  // 与首页同口径按成败选寿命，正常结果仍守 60s 契约。
+  it("/hot 榜单计数失败短命", () => {
+    expect(overlayFile("src/app/hot/page.tsx")).toContain("cacheLife(homeCacheLife(failed))");
+  });
+  it("/tags 标签云失败短命", () => {
+    expect(overlayFile("src/app/tags/page.tsx")).toContain(
+      "cacheLife(homeCacheLife(payload === null))",
+    );
+  });
+  it("/collections 合集列表失败短命", () => {
+    expect(overlayFile("src/app/collections/page.tsx")).toContain(
+      "cacheLife(homeCacheLife(cols === null))",
+    );
+  });
+  it("/category 分类总览失败短命", () => {
+    expect(overlayFile("src/app/category/page.tsx")).toContain(
+      "cacheLife(homeCacheLife(!data[0] || !data[1]))",
+    );
+  });
+});

@@ -10,6 +10,7 @@ import { safeHref } from '@/lib/safe-url'
 import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { formatHotValue, localizeHotLabel } from '@/lib/format-hot-value'
 import { formatClock, loadBriefByDate } from '@/lib/server/brief'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 某一天的简报详情（/brief/YYYY-MM-DD）。
@@ -158,7 +159,7 @@ export default async function BriefDetailPage({
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {brief.newSites.map((site) => (
                 <li key={site.id} className="rounded-xl border bg-card p-4">
-                  <Link href={`/site/${encodeURIComponent(site.id)}`} className="text-sm font-medium hover:text-link">
+                  <Link href={siteDetailPath(site)} className="text-sm font-medium hover:text-link">
                     {site.title}
                   </Link>
                   {site.description ? (

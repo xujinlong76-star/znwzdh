@@ -3,6 +3,8 @@
  * 2026-11-15：随 34 个 site-packs 卸载删掉 16 条平替边（目标站只在已删网址包里，冷启动种子解析不到）；figma/notion/tinypng/iconify 的 relations 暂空。
  */
 import type { SiteAction, SiteRelation, SiteLiveMetrics } from "./types.ts";
+import { GOOGLE_SUB_LINKS } from "./ecosystem-google.ts";
+import { BAIDU_SUB_LINKS, TAOBAO_SUB_LINKS, TMALL_SUB_LINKS } from "./ecosystem-batch1.ts";
 
 export interface EnhancedSiteData {
   actions?: SiteAction[];
@@ -185,6 +187,24 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
       // 而 events 里 `notion 平替` 恰恰要的是一次能比出多个候选的平替雷达。
     ],
   },
+
+  // --- 生态型大站样板（2026-12-24 详情页快捷入口，谷歌先行）---
+  // 键 google.com：种子 siteDomain=google.com，www 由归一逻辑剥掉，首页键只认 path=/；
+  // 生产库谷歌行 url 形态未实查（种子/navigation 均无谷歌主站行），若生产是 google.cn
+  // 需另加别名，见 PR 说明。actions 为验活子站全量（ecosystem-google.ts）。
+  "google.com": {
+    actions: GOOGLE_SUB_LINKS,
+  },
+  // --- 子站推广第一批（2026-12-24，验活种子见 ecosystem-batch1.ts）---
+  "baidu.com": {
+    actions: BAIDU_SUB_LINKS,
+  },
+  "taobao.com": {
+    actions: TAOBAO_SUB_LINKS,
+  },
+  "tmall.com": {
+    actions: TMALL_SUB_LINKS,
+  },
 };
 
 /**
@@ -278,11 +298,13 @@ export function getEnhancedSiteData(url: string, title?: string): EnhancedSiteDa
   if (lowerTitle.includes("代码") || lowerTitle.includes("开发") || lowerTitle.includes("api") || lowerTitle.includes("github") || lowerTitle.includes("git")) {
     guessedWorkspaces.push("dev");
   }
-  if (lowerTitle.includes("设计") || lowerTitle.includes("图") || lowerTitle.includes("icon") || lowerTitle.includes("ui") || lowerTitle.includes("颜色")) {
+  // 弱信号（图/icon/ui）不猜：地图、图库、图标站会被错标设计创意。
+  if (lowerTitle.includes("设计") || lowerTitle.includes("配色")) {
     guessedWorkspaces.push("design");
   }
 
-  return {
-    workspaces: guessedWorkspaces.length > 0 ? guessedWorkspaces : ["dev", "efficiency"],
-  };
+  // 无强信号不兜底：旧实现兜底 ["dev","efficiency"] 致一切未知站详情
+  // 「应用场景」全标开发编程（2026-12-23 深扫 s2）。场景留空走未标注，
+  // 由类目映射回填（deriveSceneFacet）或人工标注补齐，绝不猜。
+  return guessedWorkspaces.length > 0 ? { workspaces: guessedWorkspaces } : {};
 }

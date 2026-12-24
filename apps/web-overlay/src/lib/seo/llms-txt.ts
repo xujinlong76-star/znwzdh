@@ -30,6 +30,7 @@ export const LLMS_ENTRIES: ReadonlyArray<{
   { path: '/brief', label: '每日简报', note: 'AI 工具与行业动态简报' },
   { path: '/about', label: '关于58q8导航', note: '站点定位与核验方法说明' },
   { path: '/changelog', label: '更新日记', note: '每次完成工作的记录与状态' },
+  { path: '/en', label: 'English entry', note: 'English introduction to the 58q8 directory' },
 ]
 
 /**

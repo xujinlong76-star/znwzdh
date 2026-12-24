@@ -272,6 +272,55 @@ describe('sitemap 分类条目必须走后代聚合（W289 回归钉子）', () 
     const source = overlayFile('src/app/sitemap.ts')
     expect(source).toContain('categoryEntries(')
     // 第三参必须是 descendantSiteCounts(categories, countCategorySites(...))
-    expect(source).toMatch(/descendantSiteCounts\(\s*categories\s*\?\?\s*\[\]\s*,\s*countCategorySites\(/)
+    // 2026-12-23 sitemap 500 修复后 categories 先经 Array.isArray 形状守卫
+    // 归一为数组（畸形上游按空族），调用处不再写 categories ?? []。
+    expect(source).toMatch(/descendantSiteCounts\(\s*categories\s*,\s*countCategorySites\(/)
+  })
+})
+
+/**
+ * 主 sitemap lastmod 缺口守卫（2026-12-23 live 实测 1636/7640 缺 lastmod）：
+ * site 详情 1129（updatedAt 缺失/为 0 的种子行）、tags 472（tagEntries 从不写）、
+ * 静态枢纽页（成员聚合可得真实时间）。口径：只取真实字段
+ * （updatedAt → createdAt / 成员聚合最大值），皆无则省略，绝不造假日期。
+ */
+describe('主 sitemap lastmod 真实来源（2026-12-23 缺口）', () => {
+  it('siteEntries：updatedAt 缺失/为 0 时回退真实 createdAt，两者皆无才省略', () => {
+    const entries = siteEntries(base, [
+      { id: 'seed', updatedAt: 0, createdAt: 1_700_000_000_000 },
+      { id: 'null-upd', updatedAt: null, createdAt: 1_700_000_100 },
+      { id: 'both', updatedAt: 1_700_000_200_000, createdAt: 1_600_000_000_000 },
+      { id: 'none', updatedAt: 0, createdAt: 0 },
+    ])
+    expect(new Date(entries[0]!.lastModified!).getTime()).toBe(1_700_000_000_000)
+    expect(new Date(entries[1]!.lastModified!).getTime()).toBe(1_700_000_100 * 1000)
+    expect(new Date(entries[2]!.lastModified!).getTime()).toBe(1_700_000_200_000)
+    expect(entries[3]!.lastModified).toBeUndefined()
+  })
+
+  it('tagEntries：写接口给的真实 updatedAt（标签下站点最新更新），非法/缺失省略', () => {
+    const entries = tagEntries(base, [
+      { slug: 'ai', count: 10, updatedAt: 1_700_000_000_000 },
+      { slug: 'no-ts', count: 10 },
+      { slug: 'bad', count: 10, updatedAt: 0 },
+    ])
+    expect(new Date(entries[0]!.lastModified!).getTime()).toBe(1_700_000_000_000)
+    expect(entries[1]!.lastModified).toBeUndefined()
+    expect(entries[2]!.lastModified).toBeUndefined()
+  })
+
+  it('staticEntries：枢纽页只写调用方给的真实聚合时间，未给的静态页不造假', () => {
+    const entries = staticEntries(base, {
+      '/': 1_700_000_000_000,
+      '/changelog': '2026-12-23',
+      '/about': null,
+    })
+    const byPath = new Map(entries.map((e) => [e.url.slice(base.length), e]))
+    expect(new Date(byPath.get('/')!.lastModified!).getTime()).toBe(1_700_000_000_000)
+    expect(new Date(byPath.get('/changelog')!.lastModified!).toISOString()).toBe(
+      '2026-12-23T00:00:00.000Z',
+    )
+    expect(byPath.get('/about')!.lastModified).toBeUndefined()
+    expect(byPath.get('/privacy')!.lastModified).toBeUndefined()
   })
 })

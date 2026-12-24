@@ -27,6 +27,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import { safeHref } from '@/lib/safe-url'
 import { sceneMetaDescription, sceneMetaTitle } from '@/lib/seo/scene-meta'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 场景落地页（/scenes/{id}，服务端渲染 + 按需 ISR）。
@@ -258,7 +259,7 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
                         ) : null}
                         <SceneFunnelTracker kind="scene_tool_select" sceneId={scene.id} stepIndex={stepIndex} siteId={site.siteId}>
                         <Link
-                          href={`/site/${site.siteId}`}
+                          href={siteDetailPath({ id: site.siteId, slug: site.slug })}
                           className="text-base font-semibold text-foreground underline-offset-4 hover:underline"
                         >
                           {site.title}

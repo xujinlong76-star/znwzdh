@@ -66,7 +66,7 @@ export function SectionState({
   if (variant === 'loading') {
     return (
       <div className={cn('space-y-2', className)} aria-busy="true" aria-live="polite">
-        <span className="sr-only">{loadingLabel}</span>
+        <p data-ssr-loading-label className="text-sm text-muted-foreground">{loadingLabel}…</p>
         {Array.from({ length: rows }).map((_, i) => (
           <div
             key={i}

@@ -3,6 +3,9 @@ import { getFileContent } from '@/lib/github'
 import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { FALLBACK_BRAND, normalizeBrandName } from '@/lib/brand'
+
+export { FALLBACK_BRAND, normalizeBrandName, sanitizeBrandText } from '@/lib/brand'
 
 /**
  * 页面级分享元信息的唯一工厂。
@@ -25,24 +28,11 @@ export const DEFAULT_OG_IMAGE = {
 
 const SITE_PATH = 'src/navsphere/content/site.json'
 
-/** 中枢/后台没配品牌名时用的口径统一值 */
-export const FALLBACK_BRAND = '58q8'
-
 /**
- * 品牌名收敛：上游基线数据里的 `NavSphere导航` 不接受。
- *
- * `src/navsphere/content/site.json` 是 vendor 脚本从上游 tarball 落下来的**兜底基线**
- * （`getFileContent` 在中枢不可达时读它），它的 `basic.title` 就是上游品牌。
- * 于是同一套 title 模板会随中枢可达性产出两个后缀——实测一轮全量审计里
- * 263 页「- NavHub 导航」与 288 页「- NavSphere导航」并存，`og:site_name` 一起漂。
- * 中枢真配了 NavSphere 时同理：品牌名是产品事实，不该由一次取数抖动决定。
+ * 品牌名收敛实现已移至 lib/brand（纯函数，客户端组件共用）：
+ * 上游基线 NavSphere 与旧品牌配置值都在那里收敛为 58q8。
+ * 本文件只再导出，存量 import 路径不变。
  */
-export function normalizeBrandName(value: string | null | undefined): string {
-  const raw = value?.trim()
-  if (!raw) return FALLBACK_BRAND
-  if (/navsphere/i.test(raw)) return FALLBACK_BRAND
-  return raw
-}
 
 /** 当前年份（'use cache' 1 小时一档）：元数据/页脚共用，避免渲染期读时钟。 */
 export async function loadCurrentYear(): Promise<number> {
@@ -106,6 +96,8 @@ export async function pageShareMetadata(input: {
   description?: string
   imageUrl?: string | null
   imageAlt?: string | null
+  /** og:locale，缺省 zh_CN；英文页传 en_US */
+  locale?: string
 }): Promise<PageShareMetadata> {
   // 品牌名与站点设置互不依赖，并行取（冷缓存时少一跳串行等待）
   const [siteName, settings] = await Promise.all([loadBrandName(), readSiteSettings()])
@@ -139,7 +131,7 @@ export async function pageShareMetadata(input: {
     openGraph: {
       type: 'website',
       siteName,
-      locale: 'zh_CN',
+      locale: input.locale ?? 'zh_CN',
       url: input.url,
       ...(input.title ? { title: input.title } : {}),
       ...(input.description ? { description: input.description } : {}),

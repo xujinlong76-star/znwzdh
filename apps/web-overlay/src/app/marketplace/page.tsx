@@ -15,7 +15,7 @@ import {
   marketplaceKindLabel,
   parseMarketplaceFilters,
 } from '@/lib/plugins/marketplace-filters'
-import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
+import { projectMarketplaceCard, projectMarketplaceRankRow, type MarketplaceCard, type MarketplaceRankRow } from '@/lib/plugins/marketplace-card'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { marketplaceItemListLd } from '@/lib/plugins/marketplace-itemlist'
@@ -45,9 +45,9 @@ import { clampMetaTitle } from '@/lib/seo/meta-title'
 type HubPluginsResponse = { items: MarketplaceCard[]; total: number }
 
 type RankGroups = {
-  popular: MarketplaceCard[]
-  rating: MarketplaceCard[]
-  fresh: MarketplaceCard[]
+  popular: MarketplaceRankRow[]
+  rating: MarketplaceRankRow[]
+  fresh: MarketplaceRankRow[]
 }
 
 /**
@@ -137,7 +137,7 @@ export async function generateMetadata({
   const state = parseMarketplaceFilters(searchToString(sp))
   const shortlinkInvalid = isShortlinkInvalidNotice(sp)
   const filtered =
-    Boolean(state.kind || state.q || state.starred) ||
+    Boolean(state.kind || state.invalidKind || state.q || state.starred) ||
     state.sort !== DEFAULT_MARKETPLACE_SORT ||
     shortlinkInvalid
   // 星标是 per-identity 视图：不进 canonical（也不被索引），只保留通用筛选
@@ -153,6 +153,8 @@ export async function generateMetadata({
         `/api/plugins?sort=${DEFAULT_MARKETPLACE_SORT}&limit=${MARKET_LIST_PAGE_SIZE}`,
         60,
       ).then((list) => list === null || list.items.length === 0)
+  // 无效 kind 视图 noindex，canonical 指回干净市场页，不背书无效参数
+  state.invalidKind = ''
   const canonical = `/marketplace${buildMarketplaceQuery({ ...state, starred: false })}`
   const title = clampMetaTitle(
     state.q
@@ -205,8 +207,8 @@ async function MarketplaceBody({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const sp = await searchParams
-  const { kind, q, sort, starred } = parseMarketplaceFilters(searchToString(sp))
-  const hasFilter = Boolean(q || kind || starred) || sort !== DEFAULT_MARKETPLACE_SORT
+  const { kind, invalidKind, q, sort, starred } = parseMarketplaceFilters(searchToString(sp))
+  const hasFilter = Boolean(q || kind || invalidKind || starred) || sort !== DEFAULT_MARKETPLACE_SORT
   // 短链打不开时 /s 处理器 302 到这里（?shortlink=invalid）：以前参数没人读，
   // 用户被悄悄扔到通用页、没有任何解释。只认处理器实际发出的那一个值。
   const showShortlinkInvalid = isShortlinkInvalidNotice(sp)
@@ -227,7 +229,7 @@ async function MarketplaceBody({
   const [list, featuredRes, popularRes, ratingRes, freshRes] = await Promise.all([
     // 星标是 per-identity 数据：服务端没有浏览器身份，SSR 不取列表，
     // 交给岛挂载后带身份客户端取（initialItems=null 时走骨架 + 正常加载）。
-    starred ? Promise.resolve(null) : loadMarketPluginList(listQuery, seedLimit),
+    invalidKind ? Promise.resolve({ items: [], total: 0 }) : starred ? Promise.resolve(null) : loadMarketPluginList(listQuery, seedLimit),
     ...(hasFilter
       ? [null, null, null, null]
       : [
@@ -240,9 +242,9 @@ async function MarketplaceBody({
 
   const rankings: RankGroups | null = popularRes && ratingRes && freshRes
     ? {
-        popular: popularRes.items.map(projectMarketplaceCard),
-        rating: ratingRes.items.map(projectMarketplaceCard),
-        fresh: freshRes.items.map(projectMarketplaceCard),
+        popular: popularRes.items.map(projectMarketplaceRankRow),
+        rating: ratingRes.items.map(projectMarketplaceRankRow),
+        fresh: freshRes.items.map(projectMarketplaceRankRow),
       }
     : null
 
@@ -263,12 +265,27 @@ async function MarketplaceBody({
           <div
             data-testid="shortlink-invalid-notice"
             role="alert"
-            className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3"
+            className="flex items-start gap-3 rounded-lg border border-pinned/40 bg-pinned/5 p-3"
           >
             <div>
               <p className="text-sm font-medium">{SHORTLINK_INVALID_NOTICE.title}</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {SHORTLINK_INVALID_NOTICE.body}
+              </p>
+            </div>
+          </div>
+        )}
+        {invalidKind && (
+          <div
+            data-testid="invalid-kind-notice"
+            role="alert"
+            className="flex items-start gap-3 rounded-lg border border-pinned/40 bg-pinned/5 p-3"
+          >
+            <div>
+              <p className="text-sm font-medium">没有这个插件类型</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                筛选条件「{invalidKind}」不是有效的插件类型，已按空结果显示，没有退回全部插件。
+                可选类型：网站包、工作台预设、主题、搜索引擎包、组合包。
               </p>
             </div>
           </div>
@@ -280,6 +297,7 @@ async function MarketplaceBody({
           initialRankings={rankings}
           initialQ={q}
           initialKind={kind}
+          initialInvalidKind={invalidKind ?? ''}
           initialSort={sort}
           initialStarred={starred}
         />

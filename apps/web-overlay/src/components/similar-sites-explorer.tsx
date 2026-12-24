@@ -52,7 +52,8 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { fetchSiteSimilarInsights, type HubSimilarScopeFilter, type HubSimilarSiteMatch, type HubSimilarSitesReport, type HubSimilarSortBy } from '@/lib/navhub-api/similar'
+import { fetchSiteSimilarInsights, type HubSimilarScopeFilter, type HubSimilarSortBy } from '@/lib/navhub-api/similar'
+import { projectSimilarReport, type SimilarMatchCard, type SimilarReportCard } from '@/lib/similar-report-card'
 import { computeCategoryDistribution } from '@/lib/similar-distribution'
 import { SiteFavicon } from '@/components/site-favicon'
 import { FavoriteButton } from '@/components/favorite-button'
@@ -74,7 +75,7 @@ import {
   type SimilarWeightVector,
 } from '@/lib/similar-helpers'
 import { readRaw, writeRaw, writeRawOrThrow } from '@/lib/browser-storage'
-
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 const SimilarCompareDialog = dynamic(
   () => import('@/components/similar-compare-dialog').then((m) => m.SimilarCompareDialog),
@@ -236,7 +237,7 @@ const SORT_OPTIONS: Array<{ id: HubSimilarSortBy; label: string }> = [
 ]
 
 const BREAKDOWN_DIMS: Array<{
-  key: keyof HubSimilarSiteMatch['breakdown']
+  key: keyof SimilarMatchCard['breakdown']
   label: string
   color: string
 }> = [
@@ -271,7 +272,7 @@ interface SimilarSitesExplorerProps {
   siteTitle?: string
   siteUrl?: string
   /** `hub` 模式下由父组件传入实时查询报告 */
-  report?: HubSimilarSitesReport | null
+  report?: SimilarReportCard | null
   loading?: boolean
   /** 从 Hero 搜索栏预勾选的筛选偏好 */
   initialFilters?: SimilarInitialFilters
@@ -309,7 +310,7 @@ export function SimilarSitesExplorer({
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   const { toast } = useToast()
 
-  const [fetchedReport, setFetchedReport] = useState<HubSimilarSitesReport | null>(null)
+  const [fetchedReport, setFetchedReport] = useState<SimilarReportCard | null>(null)
   const [internalLoading, setInternalLoading] = useState(mode === 'embedded')
 
   // 双栏视图：同质平替 vs 上下游生态搭配
@@ -394,7 +395,7 @@ export function SimilarSitesExplorer({
 
     void fetchSiteSimilarInsights(siteId, { limit: 48 }, undefined, ctrl.signal).then((data) => {
       if (ctrl.signal.aborted) return
-      setFetchedReport(data)
+      setFetchedReport(data ? projectSimilarReport(data) : null)
       setInternalLoading(false)
     })
 
@@ -539,7 +540,7 @@ export function SimilarSitesExplorer({
   const vsItems = useMemo(() => {
     if (!report || vsIds.length === 0) return []
     const byId = new Map([...report.items, ...ecosystemItems].map((i) => [i.site.id, i]))
-    return vsIds.map((id) => byId.get(id)).filter((x): x is HubSimilarSiteMatch => Boolean(x))
+    return vsIds.map((id) => byId.get(id)).filter((x): x is SimilarMatchCard => Boolean(x))
   }, [report, ecosystemItems, vsIds])
 
   // 生态分类分布分段（Top 5 分类 + 其余汇总，占比归一见 lib/similar-distribution）
@@ -1593,7 +1594,7 @@ export function SimilarSitesExplorer({
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         {/* stretched-link：整卡可点进详情；卡内交互元素 relative z-10 防被拉伸层盖住 */}
                         <Link
-                          href={`/site/${encodeURIComponent(item.site.id)}`}
+                          href={siteDetailPath(item.site)}
                           className="text-sm sm:text-[15px] font-bold text-foreground hover:text-primary hover:underline truncate max-w-full after:absolute after:inset-0"
                         >
                           {item.site.title}

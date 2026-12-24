@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import {
   decideCategoryGate,
   decideProbeGate,
+  decideSiteGate,
   decideTagsGate,
   decideVideoGate,
   planDetailGate,
@@ -92,7 +93,7 @@ describe("planDetailGate：路径分诊与语法闸", () => {
   });
 
   it("probe 路径与页面 hubGetProbe 同源", () => {
-    expect(planDetailGate("/site/abc")).toEqual({ kind: "probe", path: "/api/sites/abc" });
+    expect(planDetailGate("/site/abc")).toEqual({ kind: "site", segment: "abc" });
     expect(planDetailGate("/collections/foo")).toEqual({
       kind: "probe",
       path: "/api/collections/foo",
@@ -330,5 +331,31 @@ describe("notFoundHtml：真 404 响应体", () => {
   it("分类路径附薄分类说明、其他路径不附", () => {
     expect(notFoundHtml("/category/nope")).toContain("分类总览");
     expect(notFoundHtml("/site/nope")).not.toContain("分类页只对站点数达标");
+  });
+});
+
+describe("decideSiteGate：旧 UUID 单跳 301 到 slug（2026-12-24 slug 化）", () => {
+  const uuid = "11111111-1111-4111-8111-111111111111";
+  it("UUID 段 + hub 回 slug → 301 目标为 slug 路径", () => {
+    expect(decideSiteGate(uuid, 200, { id: uuid, slug: "baidu" })).toEqual({
+      redirect: "/site/baidu",
+    });
+  });
+  it("slug 段本身放行；大小写变体归一到小写 slug", () => {
+    expect(decideSiteGate("baidu", 200, { slug: "baidu" })).toBe("pass");
+    expect(decideSiteGate("Baidu", 200, { slug: "baidu" })).toEqual({
+      redirect: "/site/baidu",
+    });
+  });
+  it("hub 404 判真 404；取数失败/slug 缺失 fail-open 放行", () => {
+    expect(decideSiteGate(uuid, 404, null)).toBe("notfound");
+    expect(decideSiteGate(uuid, null, null)).toBe("pass");
+    expect(decideSiteGate(uuid, 500, null)).toBe("pass");
+    expect(decideSiteGate(uuid, 200, { id: uuid })).toBe("pass");
+    expect(decideSiteGate(uuid, 200, { slug: null })).toBe("pass");
+  });
+  it("planDetailGate 把 /site/<段> 分诊为 site 判定", () => {
+    expect(planDetailGate("/site/" + uuid)).toEqual({ kind: "site", segment: uuid });
+    expect(planDetailGate("/site/baidu")).toEqual({ kind: "site", segment: "baidu" });
   });
 });

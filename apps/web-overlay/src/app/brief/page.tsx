@@ -39,6 +39,8 @@ import HotlistFreshness from './hotlist-freshness'
 import BriefTriage from './brief-triage'
 import DailyFocus from '@/components/daily-focus'
 import { BriefTimeline } from './brief-timeline'
+import { projectBriefHistory } from '@/lib/brief-history-projection'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 每日简报页（/brief，服务端渲染）。
@@ -394,7 +396,7 @@ async function BriefBody() {
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {brief.newSites.map((site) => (
               <li key={site.id} className="rounded-xl border bg-card p-4">
-                <Link href={`/site/${encodeURIComponent(site.id)}`} className="text-sm font-medium hover:text-link">
+                <Link href={siteDetailPath(site)} className="text-sm font-medium hover:text-link">
                   {site.title}
                 </Link>
                 {site.description ? (
@@ -543,5 +545,6 @@ async function BriefTimelineSection() {
     // 取数失败降级成 null（区块不渲染），不拖累今日版（AC-S3）
     return null
   })
-  return <BriefTimeline history={history} />
+  // 瘦身投影后再过 RSC 边界：14 天完整对象不进 flight（见 lib/brief-history-projection）
+  return <BriefTimeline history={history ? projectBriefHistory(history) : null} />
 }

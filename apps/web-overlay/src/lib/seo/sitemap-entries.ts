@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { categoryUrlKey, isHiddenCategory } from './category-url'
+import { siteDetailKey } from './site-url'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from './thresholds'
 
 /**
@@ -20,7 +21,11 @@ import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from './thresho
 
 export interface SiteRef {
   id: string
+  /** 详情 URL 标识；缺失（回填前过渡行）退 id，见 site-url.ts */
+  slug?: string | null
   updatedAt?: number | null
+  /** 真实创建时间；种子行 updatedAt 常为 0/null，lastmod 回退它（与插件 publishedAt 同口径） */
+  createdAt?: number | null
   /** 分类计数的双指针（建站时父级与子级都挂；计数只取主指针） */
   categoryId?: string | null
   subCategoryId?: string | null
@@ -31,6 +36,8 @@ export interface SiteRef {
 export interface TagRef {
   slug: string
   count?: number | null
+  /** 标签下存活站点最新真实更新时间（接口聚合；无站点时回退标签 created_at） */
+  updatedAt?: number | null
 }
 
 export interface CollectionRef {
@@ -82,6 +89,8 @@ export const STATIC_PATHS = [
   '/videos',
   '/scenes',
   '/about',
+  // 英文入口（INT 波次）：/en 真实英文页，canonical 自指、hreflang 双向。
+  '/en',
   '/changelog',
   '/privacy',
   '/terms',
@@ -100,16 +109,41 @@ export function toDate(value: number | null | undefined): Date | undefined {
   return new Date(ms)
 }
 
+/** 一组真实时间戳的最大值（毫秒归一后比较）；全非法返回 null。枢纽页聚合 lastmod 用。 */
+export function maxTimestamp(
+  values: Iterable<number | null | undefined>,
+): number | null {
+  let max: number | null = null
+  for (const v of values) {
+    const d = toDate(v)
+    if (d && (max === null || d.getTime() > max)) max = d.getTime()
+  }
+  return max
+}
+
 /**
  * 生成 sitemap 的静态入口。
  * @param origin 站点根地址
+ * @param lastModifiedByPath 枢纽页真实聚合时间（成员最新更新 / changelog 最新日期），
+ *   按路径给；未给或非法的静态页不写 lastModified，绝不拿生成时刻造假。
  * @returns 静态页的 sitemap 条目
  */
-export function staticEntries(origin: string): MetadataRoute.Sitemap {
+export function staticEntries(
+  origin: string,
+  lastModifiedByPath?: Record<string, number | string | null | undefined>,
+): MetadataRoute.Sitemap {
   const base = normOrigin(origin)
-  return STATIC_PATHS.map((p) => ({
-    url: `${base}${p}`,
-  }))
+  return STATIC_PATHS.map((p) => {
+    const raw = lastModifiedByPath?.[p]
+    const lastModified =
+      typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)
+        ? new Date(`${raw}T00:00:00Z`)
+        : toDate(typeof raw === 'number' ? raw : null)
+    return {
+      url: `${base}${p}`,
+      ...(lastModified && !Number.isNaN(lastModified.getTime()) ? { lastModified } : {}),
+    }
+  })
 }
 
 /**
@@ -125,9 +159,11 @@ export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sit
     const id = typeof s?.id === 'string' ? s.id.trim() : ''
     if (!id || s?.enabled === false || seen.has(id)) continue
     seen.add(id)
+    // updatedAt 缺失/为 0（种子行 live 实测 1129 条）回退真实 createdAt，皆无才省略
+    const lastModified = toDate(s.updatedAt) ?? toDate(s.createdAt)
     out.push({
-      url: `${normOrigin(origin)}/site/${encodeURIComponent(id)}`,
-      ...(toDate(s.updatedAt) ? { lastModified: toDate(s.updatedAt) } : {}),
+      url: `${normOrigin(origin)}/site/${encodeURIComponent(siteDetailKey(s))}`,
+      ...(lastModified ? { lastModified } : {}),
     })
   }
   return out
@@ -152,8 +188,10 @@ export function tagEntries(
     const count = typeof t?.count === 'number' ? t.count : 0
     if (!slug || count < minSites || seen.has(slug)) continue
     seen.add(slug)
+    const lastModified = toDate(t.updatedAt)
     out.push({
       url: `${normOrigin(origin)}/tags/${encodeURIComponent(slug)}`,
+      ...(lastModified ? { lastModified } : {}),
     })
   }
   return out

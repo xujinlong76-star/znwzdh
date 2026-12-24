@@ -19,6 +19,7 @@
 // 日期守卫（秒/毫秒归一、未来省略）唯一口径在 lib/seo/site-dates，
 // 与详情页可见「更新时间」行同源；本文件绝不内嵌 Date.now()。
 import { siteIsoDate } from './site-dates'
+import { siteDetailKey, siteDetailPath } from './site-url'
 
 export interface Crumb {
   label: string
@@ -28,6 +29,7 @@ export interface Crumb {
 
 interface ItemListSite {
   id: string
+  slug?: string | null
   title: string
 }
 
@@ -215,11 +217,11 @@ export function collectionItemListLd(
 
 /**
  * ItemList schema（目录页用）。
- * URL 走 `/site/{id}`，与 sitemap-entries.siteEntries 同一编码规则。
+ * URL 走规范 slug 形态，与 sitemap-entries.siteEntries 同一编码规则。
  */
 export function itemListLd(origin: string, sites: ItemListSite[], name = '站点目录'): Record<string, unknown> {
   const items = (sites ?? [])
-    .map((s) => ({ id: (s?.id ?? '').trim(), title: (s?.title ?? '').trim() }))
+    .map((s) => ({ id: (s?.id ?? '').trim(), slug: s?.slug ?? null, title: (s?.title ?? '').trim() }))
     .filter((s) => s.id && s.title)
     .slice(0, MAX_ITEM_LIST)
   return {
@@ -231,7 +233,37 @@ export function itemListLd(origin: string, sites: ItemListSite[], name = '站点
       '@type': 'ListItem',
       position: i + 1,
       name: s.title,
-      url: absUrl(origin, `/site/${encodeURIComponent(s.id)}`),
+      url: absUrl(origin, siteDetailPath(s)),
+    })),
+  }
+}
+
+/**
+ * 详情页子站快捷入口 ItemList（2026-12-24 推广第一批）。
+ * 与可见区块同源同序（调用方传 directSubLinks+sortSubLinks 后的同一份），
+ * 上限 MAX_ITEM_LIST、numberOfItems 写实际输出数；空清单返回 null 不输出。
+ * 不用 SiteNavigationElement：子站外链不是 58q8 的导航结构，套用属造假。
+ * 不写 aggregateRating（红线 2）。
+ */
+export function subLinksItemListLd(
+  name: string,
+  links: ReadonlyArray<{ label: string; urlTemplate: string }>,
+): Record<string, unknown> | null {
+  const items = (links ?? [])
+    .map((l) => ({ label: (l?.label ?? '').trim(), url: (l?.urlTemplate ?? '').trim() }))
+    .filter((l) => l.label && /^https?:\/\//i.test(l.url) && !l.url.includes('{q}'))
+    .slice(0, MAX_ITEM_LIST)
+  if (items.length === 0) return null
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: (name ?? '').trim() || '官网子站与快捷入口',
+    numberOfItems: items.length,
+    itemListElement: items.map((l, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: l.label,
+      url: l.url,
     })),
   }
 }
@@ -306,6 +338,7 @@ export function profilePageLd(
 
 export interface SiteDetailRef {
   id: string
+  slug?: string | null
   title: string
   /** 站点官网地址（about.url）；只接受 http(s)，其余省略 */
   url?: string | null
@@ -346,7 +379,7 @@ export function siteDetailWebPageLd(origin: string, site: SiteDetailRef, nowMs?:
   const id = (site?.id ?? '').trim()
   const name = (site?.title ?? '').trim() || '站点详情'
   const desc = typeof site?.description === 'string' ? site.description.trim() : ''
-  const pageUrl = absUrl(origin, `/site/${encodeURIComponent(id)}`)
+  const pageUrl = absUrl(origin, `/site/${encodeURIComponent(siteDetailKey({ id, slug: site?.slug }))}`)
   const datePublished = isoDateOrUndefined(site?.createdAt, nowMs)
   const rawModified = isoDateOrUndefined(site?.updatedAt, nowMs)
   const dateModified =

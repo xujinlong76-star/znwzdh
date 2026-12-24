@@ -7,11 +7,13 @@ import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
 import { selectCnDirect } from '@/lib/cn-direct'
+import { CHANGELOG_DAYS } from './changelog/changelog-data'
 import {
   categoryEntries,
   cnDirectEntries,
   collectionEntries,
   countCategorySites,
+  maxTimestamp,
   sceneEntries,
   similarEntries,
   siteEntries,
@@ -55,6 +57,15 @@ const MAX_PAGES = 50
 /** 站点分页上限：20 × 1000 = 20000 条，超出属于异常数据，避免无限循环 */
 const SITE_LIMIT = 1000
 const MAX_SITE_PAGES = 20
+/**
+ * sitemap 取数超时：不用 hubGet 页面默认 10s。
+ * 2026-12-23 生产回归：部署后冷缓存生成时，站点页（limit=1000，单页公网
+ * 实测 5–11s）与标签/分类/合集/场景/插件六路并行打慢中枢（API 容器 1 CPU），
+ * 任一必需页超 10s 即判清单不完整抛错，/sitemap.xml 间歇 500/0B（约 15s），
+ * 缓存热后又恢复 200。sitemap 是爬虫面后台生成、整份有 'use cache' 兜底，
+ * 等 30s 远好过整份 500；站点页再重试一次吸收瞬时超时。
+ */
+const SITEMAP_HUB_TIMEOUT_MS = 30_000
 
 /**
  * 插件列表直连中枢，不再通过公开域名自取 /api/hub/plugins：
@@ -69,6 +80,7 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
     const body = await hubGet<{ items?: unknown; total?: unknown }>(
       `/api/plugins?limit=${PAGE_SIZE}&offset=${offset}&sort=updated`,
       0,
+      SITEMAP_HUB_TIMEOUT_MS,
     )
     if (!body) break
 
@@ -107,13 +119,22 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
 const SITE_BATCH = 4
 
 /**
+ * 站点页取数：长超时 + 失败（null，多为超时）重试一次。
+ * 形状无效（非数组）不重试——那是契约问题，重打一枪也不会变好。
+ */
+async function fetchSitePage(offset: number): Promise<SiteRef[] | null> {
+  const path = `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset}&view=sitemap`
+  const first = await hubGet<SiteRef[]>(path, 0, SITEMAP_HUB_TIMEOUT_MS)
+  if (first !== null) return first
+  await new Promise((resolve) => setTimeout(resolve, 250))
+  return hubGet<SiteRef[]>(path, 0, SITEMAP_HUB_TIMEOUT_MS)
+}
+
+/**
  * 任一必需页缺失或响应形状无效返回 null；与真实空列表 [] 严格分开。
  */
 async function loadActiveSites(): Promise<SiteRef[] | null> {
-  const first = await hubGet<SiteRef[]>(
-    `/api/sites?status=active&limit=${SITE_LIMIT}&offset=0&view=sitemap`,
-    0,
-  )
+  const first = await fetchSitePage(0)
   if (!Array.isArray(first) || first.length > SITE_LIMIT) return null
   if (first.length === 0) return []
   if (first.length < SITE_LIMIT) return first
@@ -124,10 +145,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
   while (offset < SITE_LIMIT * MAX_SITE_PAGES) {
     const batch = await Promise.all(
       Array.from({ length: Math.min(SITE_BATCH, MAX_SITE_PAGES - offset / SITE_LIMIT) }, (_, i) =>
-        hubGet<SiteRef[]>(
-          `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset + i * SITE_LIMIT}&view=sitemap`,
-          0,
-        ),
+        fetchSitePage(offset + i * SITE_LIMIT),
       ),
     )
 
@@ -173,13 +191,13 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
   cacheTag(HUB_CACHE_TAG)
 
   // 站点库存是关键源；附属族仍按原口径容错。
-  const [plugins, sites, tags, categories, collections, scenePayload] = await Promise.all([
+  const [plugins, sites, tagsRaw, categoriesRaw, collectionsRaw, scenePayload] = await Promise.all([
     loadPublishedPlugins(),
     loadActiveSites(),
-    hubGet<TagRef[]>('/api/tags?view=cloud', 0),
-    hubGet<CategoryRef[]>('/api/categories', 0),
-    hubGet<CollectionRef[]>('/api/collections', 0),
-    hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 0),
+    hubGet<TagRef[]>('/api/tags?view=cloud', 0, SITEMAP_HUB_TIMEOUT_MS),
+    hubGet<CategoryRef[]>('/api/categories', 0, SITEMAP_HUB_TIMEOUT_MS),
+    hubGet<CollectionRef[]>('/api/collections', 0, SITEMAP_HUB_TIMEOUT_MS),
+    hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 0, SITEMAP_HUB_TIMEOUT_MS),
   ])
 
   // 无中枢的构建允许静态占位；运行期不能用缺失的站点快照替换好版本。
@@ -188,23 +206,51 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
     throw new Error('sitemap: 活跃站点清单不完整，不提交本次快照')
   }
 
+  // 附属族形状守卫：上游若回错误对象（非数组）按空族容错，绝不让
+  // (tags ?? []).map 这类调用把整份 sitemap 抛成 500（站点清单才是关键源）。
+  const tags = Array.isArray(tagsRaw) ? tagsRaw : []
+  const categories = Array.isArray(categoriesRaw) ? categoriesRaw : []
+  const collections = Array.isArray(collectionsRaw) ? collectionsRaw : []
+  const scenes = Array.isArray(scenePayload?.scenes) ? scenePayload.scenes : []
+
+  // 枢纽页 lastmod 只取成员真实更新的最大值（live 2026-12-23：静态族整族缺
+  // lastmod）；无真实来源的静态页（/about /privacy /terms /hot /brief /drama
+  // /graph /videos /similar）不给，绝不拿生成时刻造假。/changelog 用数据源
+  // 最新真实日期。
+  const siteTs = maxTimestamp(sites.flatMap((s) => [s?.updatedAt, s?.createdAt]))
+  const pluginTs = maxTimestamp(plugins.flatMap((p) => [p?.updatedAt, p?.publishedAt]))
+  const hubLastModified: Record<string, number | string | null> = {
+    '/': siteTs,
+    '/sites': siteTs,
+    '/category': maxTimestamp([
+      ...categories.map((c) => c?.updatedAt),
+      siteTs,
+    ]),
+    '/tags': maxTimestamp(tags.map((t) => t?.updatedAt)),
+    '/collections': maxTimestamp(collections.map((c) => c?.updatedAt)),
+    '/scenes': maxTimestamp(scenes.map((s) => s?.updatedAt)),
+    '/marketplace': pluginTs,
+    '/marketplace/categories': pluginTs,
+    '/changelog': CHANGELOG_DAYS[0]?.date ?? null,
+  }
+
   return [
-    ...staticEntries(origin),
+    ...staticEntries(origin, hubLastModified),
     // 平替详情页精选种子：恢复线上已提交的 5 条 /similar/{domain}，
     // 不扩围批量提交（口径见 sitemap-entries.ts SIMILAR_SEED_DOMAINS）。
     ...similarEntries(origin),
-    ...siteEntries(origin, sites ?? []),
-    ...tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX),
+    ...siteEntries(origin, sites),
+    ...tagEntries(origin, tags, MIN_SITES_FOR_TAG_INDEX),
     // 根页也要进 sitemap：新树里它是一级导航入口，站点数来自子树聚合。
     // 直接把 countCategorySites 的原始计数喂进去，18 个根会全被门槛挡掉。
     ...categoryEntries(
       origin,
-      categories ?? [],
-      descendantSiteCounts(categories ?? [], countCategorySites(sites)),
+      categories,
+      descendantSiteCounts(categories, countCategorySites(sites)),
       MIN_SITES_FOR_CATEGORY_INDEX,
     ),
-    ...collectionEntries(origin, collections ?? []),
-    ...sceneEntries(origin, scenePayload?.scenes ?? []),
+    ...collectionEntries(origin, collections),
+    ...sceneEntries(origin, scenes),
     ...pluginSitemapEntries(origin, plugins),
     ...authorSitemapEntries(origin, plugins),
     // 国内直连承接页条件收录：证据达门槛才提交，降级时与页面 noindex 同频摘除。

@@ -18,6 +18,13 @@ import type { Dialect } from "../driver.ts";
 
 export interface SiteInput {
   url: string;
+  /**
+   * 显式 slug（备份恢复保 URL 用）：空闲时原样保留，撞名确定性补 -2 不抛错；
+   * 缺省/非法时由 title/titleEn/url 派生。updateSite 不接受改 slug（冻结）。
+   */
+  slug?: string | null | undefined;
+  /** 英文名（仅供 slug 派生优先取用；title_en 列的写入仍走既有路径） */
+  titleEn?: string | null | undefined;
   title?: string | undefined;
   description?: string | null | undefined;
   categoryId: string;
@@ -372,6 +379,8 @@ export interface TagWithCount {
   name: string;
   slug: string;
   count: number;
+  /** 标签下存活站点最新真实更新（updated_at>0 取它、否则 created_at 的最大值）；无站点回退标签 created_at，皆无为 null。sitemap lastmod 用。 */
+  updatedAt?: number | null;
   group: string;
   color?: string | null;
   description?: string | null | undefined;

@@ -21,6 +21,7 @@ import type { ResolvedLlm as McpResolvedLlm, LlmConfig as McpLlmConfig } from "@
 import { searchPluginsSemantic } from "./plugins-search.ts";
 import { indexSitesBatch } from "./index-site.ts";
 import { removePluginIndex } from "./index-plugin.ts";
+import { bootLog } from "./boot.ts";
 
 export interface Capabilities {
   semantic: boolean;
@@ -87,12 +88,14 @@ export async function createContext(config: AppConfig): Promise<AppContext> {
       notes.push(`物理恢复暂存被拒绝：${restored.reason ?? "未知原因"}（已以当前库启动）`);
     }
   }
+  const openDbStartedAt = Date.now();
   const db = await openDb({
     dialect: config.mode === "lite" ? "sqlite" : "pg",
     sqlitePath: config.sqlitePath,
     databaseUrl: config.databaseUrl ?? undefined,
     skipOrphanCleanup: config.skipOrphanCleanup,
   });
+  bootLog("open-db", openDbStartedAt);
 
   const repo = new Repository(db);
 
@@ -102,6 +105,9 @@ export async function createContext(config: AppConfig): Promise<AppContext> {
   let fts: FullTextStore | null = null;
 
   if (config.mode === "lite") {
+    let vectorStageStartedAt = Date.now();
+    let sitesVectorLogged = false;
+    let pluginsVectorLogged = false;
     try {
       const sqliteVec: any = await import("sqlite-vec");
       sqliteVec.load(db.sqlite as never);
@@ -116,6 +122,9 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
         store.rebuildVectors(await repo.savedEmbeddings(vectorFilter));
       }
       vectors = store;
+      bootLog("sites-vector", vectorStageStartedAt);
+      sitesVectorLogged = true;
+      vectorStageStartedAt = Date.now();
       // 插件向量：同一数据库、独立 vec0 表；持久层 plugin_embeddings 为唯一事实源
       const pluginStore = new SqliteVecStore({ db: db.sqlite as never, gateDb: db, dim: config.embedding.dim, table: "plugins_vec" });
       pluginStore.init();
@@ -123,13 +132,19 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
         pluginStore.rebuildVectors(await repo.savedPluginEmbeddings(vectorFilter));
       }
       pluginVectors = pluginStore;
+      bootLog("plugins-vector", vectorStageStartedAt);
+      pluginsVectorLogged = true;
       notes.push("sqlite-vec 已加载，向量维度 " + config.embedding.dim);
     } catch (err) {
       notes.push("sqlite-vec 不可用，语义检索降级：" + msg(err));
       const { MemoryVectorStore } = await import("@navhub/store");
       vectors = new MemoryVectorStore(config.embedding.dim);
       pluginVectors = new MemoryVectorStore(config.embedding.dim);
+    } finally {
+      if (!sitesVectorLogged) bootLog("sites-vector", vectorStageStartedAt);
+      else if (!pluginsVectorLogged) bootLog("plugins-vector", vectorStageStartedAt);
     }
+    const ftsStartedAt = Date.now();
     try {
       const store = new SqliteFtsStore(db.sqlite as never);
       // 首次初始化虚拟表结构，但**不**每次启动都强制全表 DELETE+INSERT 重建：
@@ -154,8 +169,13 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
     } catch (err) {
       notes.push("FTS5 不可用，全文通道降级：" + msg(err));
       fts = null;
+    } finally {
+      bootLog("fts", ftsStartedAt);
     }
   } else {
+    let vectorStageStartedAt = Date.now();
+    let sitesVectorLogged = false;
+    let pluginsVectorLogged = false;
     try {
       const { PgVectorStore } = await import("@navhub/store");
       const store = new PgVectorStore({ db: db.pg as never, dim: config.embedding.dim });
@@ -168,19 +188,28 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
         await store.rebuildVectors(await repo.savedEmbeddings(vectorFilter));
       }
       vectors = store;
+      bootLog("sites-vector", vectorStageStartedAt);
+      sitesVectorLogged = true;
+      vectorStageStartedAt = Date.now();
       const pluginStore = new PgVectorStore({ db: db.pg as never, dim: config.embedding.dim, table: "plugins_vec" });
       await pluginStore.init();
       if (await pluginStore.rehydrateIndex(await repo.savedPluginEmbeddingIndex(vectorFilter))) {
         await pluginStore.rebuildVectors(await repo.savedPluginEmbeddings(vectorFilter));
       }
       pluginVectors = pluginStore;
+      bootLog("plugins-vector", vectorStageStartedAt);
+      pluginsVectorLogged = true;
       notes.push("pgvector (HNSW) 就绪");
     } catch (err) {
       notes.push("pgvector 不可用，语义检索降级：" + msg(err));
       const { MemoryVectorStore } = await import("@navhub/store");
       vectors = new MemoryVectorStore(config.embedding.dim);
       pluginVectors = new MemoryVectorStore(config.embedding.dim);
+    } finally {
+      if (!sitesVectorLogged) bootLog("sites-vector", vectorStageStartedAt);
+      else if (!pluginsVectorLogged) bootLog("plugins-vector", vectorStageStartedAt);
     }
+    const ftsStartedAt = Date.now();
     // standard 模式的全文通道：PostgreSQL tsvector（语料仍用 navhub 的 CJK 二元分词）
     try {
       const { PgFtsStore } = await import("@navhub/store");
@@ -191,6 +220,8 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
     } catch (err) {
       notes.push("PostgreSQL 全文索引不可用：" + msg(err));
       fts = null;
+    } finally {
+      bootLog("fts", ftsStartedAt);
     }
   }
 
@@ -226,10 +257,13 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
     { semanticMinSimilarity: config.search.semanticMinSimilarity },
   );
 
+  const linucbStartedAt = Date.now();
   try {
     await search.initLinUCB();
   } catch (err) {
     notes.push("LinUCB 初始化异常（使用默认权重）：" + msg(err));
+  } finally {
+    bootLog("linucb", linucbStartedAt);
   }
 
   const capabilities: Capabilities = {
@@ -277,7 +311,12 @@ const vectorFilter = { model: config.embedding.model, dim: config.embedding.dim 
   };
 
   // 系统级 LLM 配置（管理端写入）优先于环境变量；读取失败不阻断启动
-  await refreshLlmCapability(context);
+  const refreshLlmStartedAt = Date.now();
+  try {
+    await refreshLlmCapability(context);
+  } finally {
+    bootLog("refresh-llm", refreshLlmStartedAt);
+  }
   return context;
 }
 

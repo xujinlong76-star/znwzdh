@@ -157,7 +157,7 @@ function unconditionalNoindexLines(file: string): number[] {
 }
 
 describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
-  it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 18 条基线）', () => {
+  it('STATIC_PATHS 的每条路径都有对应 page.tsx（含 19 条基线）', () => {
     const paths = parseStaticPaths()
     // 2026-12-11 删除批：/algorithms、/exam、/exam/guokao-checklist 随功能删除；
     // 2026-12-12 新增 /about、/privacy、/terms。基线 18 − 3 = 15；
@@ -165,13 +165,14 @@ describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
     // （平替枢纽可索引、canonical 自指，#884 登记跟进），此前基线未同步。
     // 2026-12-17 新增 /marketplace/categories（#856），基线 16 + 1 = 17。
     // 2026-12-23 新增 /changelog（更新日记入 sitemap 静态清单），基线 17 + 1 = 18。
+    // 2026-12-23 新增 /en（英文入口，INT 波次），基线 18 + 1 = 19。
     // sitemap 不得再收录已删页面。
-    expect(paths).toHaveLength(18)
+    expect(paths).toHaveLength(19)
     const missing = paths.filter((p) => !fs.existsSync(pageFileFor(p)))
     expect(missing).toEqual([])
   })
 
-  it('18 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
+  it('19 页均无"顶层写死"的 robots.index:false（条件态降级不算）', () => {
     const violations: string[] = []
     for (const p of parseStaticPaths()) {
       const file = pageFileFor(p)

@@ -54,7 +54,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "GET /api/search": "混合检索（四路召回 + RRF）；limit/offset 分页",
   "POST /api/search": "混合检索（JSON 体，与 GET 共用 schema）",
   "GET /api/sites": "站点列表（categoryId/status/limit 过滤，含软删排除）",
-  "GET /api/sites/{id}": "站点详情，支持 id 或 URL（URL 须 encodeURIComponent）",
+  "GET /api/sites/{id}": "站点详情，支持 id、slug 或 URL（URL 须 encodeURIComponent）",
   "POST /api/sites": "创建站点（URL 重复 → 409）",
   "PATCH /api/sites/{id}": "部分更新站点",
   "DELETE /api/sites/{id}": "删除站点（**软删除** → 回收站，见 /api/trash）",

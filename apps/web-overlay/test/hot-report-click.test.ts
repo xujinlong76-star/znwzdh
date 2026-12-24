@@ -39,12 +39,13 @@ describe('/hot 点击上报接线', () => {
     expect(code).toContain("import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog'")
     expect(code).toContain("import { reportClick } from '@/lib/navhub-api/search'")
     expect(code).toContain("import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins'")
-    expect(code).toContain("import { type HubSite } from '@/lib/navhub-api/types'")
+    // 2026-12-24 实查：卡片类型改为投影 HotSiteCard，不再直引 HubSite
+    expect(code).toContain("import { projectHotSites, type HotSiteCard } from '@/lib/hot-site-projection';")
     expect(code).toContain("import { getIdentity } from '@/lib/identity'")
   })
 
   it('两处点击共用一个 handleSiteClick，位置取榜单名次 i + 1', () => {
-    expect(code).toContain('const handleSiteClick = (site: HubSite, position: number) => {')
+    expect(code).toContain('const handleSiteClick = (site: HotSiteCard, position: number) => {')
     expect(code).toContain('reportClick(site.id, getIdentity(), { position })')
     // 两处调用点：标题内链、直达按钮，各一次
     expect(code.match(/handleSiteClick\(site, i \+ 1\)/g)?.length).toBe(2)
@@ -57,7 +58,8 @@ describe('/hot 点击上报接线', () => {
       260,
       0,
     )
-    expect(tag).toContain('href={`/site/${encodeURIComponent(site.id)}`}')
+    // 2026-12-24 实查：详情内链统一走 siteDetailPath(site)（slug 优先）
+    expect(tag).toContain('href={siteDetailPath(site)}')
   })
 
   it('ExternalLink 直达按钮点击上报', () => {

@@ -40,11 +40,13 @@ export const tagRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, op
         group,
         limit,
       );
-      // view=cloud：标签云/ sitemap 只读 name/slug/count。全量行带
+      // view=cloud：标签云/ sitemap 只读 name/slug/count/updatedAt
+      // （updatedAt=标签下存活站点最新真实更新，供 sitemap lastmod；
+      // 此前标签页 471 条全缺 lastmod）。全量行带
       // id/group/color/description/aliases，线上实测 2,646 条 488,925 B，
       // 瘦身视图约 1/3。默认视图形状不变（契约/管理端不受影响）。
       if (q.view === "cloud") {
-        return rows.map((t) => ({ name: t.name, slug: t.slug, count: t.count }));
+        return rows.map((t) => ({ name: t.name, slug: t.slug, count: t.count, updatedAt: t.updatedAt ?? null }));
       }
       return rows;
     }

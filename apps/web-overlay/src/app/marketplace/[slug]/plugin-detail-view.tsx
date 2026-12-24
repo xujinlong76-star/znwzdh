@@ -12,6 +12,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { Footer } from '@/components/footer'
+import { sanitizeBrandText } from '@/lib/brand'
 import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
 import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
@@ -21,7 +22,7 @@ import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
 import { marketplaceKindHref } from '@/lib/plugins/marketplace-categories'
-import { DETAIL_TABS, sumBundleDetailItems, type DetailTab } from './detail-shared'
+import { DETAIL_TABS, sumBundleDetailItems, ArrowLeft, GitFork, Heart, Palette, Star, Download, Check, FileJson, ExternalLink, ShieldCheck, Sparkles, Info, RotateCcw, Share2, Loader2, History, MessageSquare, Award, AlertTriangle, Upload, type DetailTab } from './detail-shared'
 import { PluginDetailHeader } from './detail-header'
 import { DetailModals, DetailTabPanels } from './detail-lazy-panels'
 import { PluginUrlAuditBadge } from '@/components/plugins/plugin-url-audit-badge'
@@ -36,28 +37,6 @@ import { copyText } from '@/lib/clipboard'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { Badge } from '@/components/ui/badge'
-import {
-  ArrowLeft,
-  GitFork,
-  Heart,
-  Palette,
-  Star,
-  Download,
-  Check,
-  FileJson,
-  ExternalLink,
-  ShieldCheck,
-  Sparkles,
-  Info,
-  RotateCcw,
-  Share2,
-  Loader2,
-  History,
-  MessageSquare,
-  Award,
-  AlertTriangle,
-  Upload
-} from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -538,10 +517,10 @@ export default function PluginDetailView({
                         href={`/marketplace/author/${encodeURIComponent(plugin.ownerKey)}`}
                         className="text-foreground font-medium hover:text-primary hover:underline"
                       >
-                        {plugin.author}
+                        {sanitizeBrandText(plugin.author)}
                       </Link>
                     ) : (
-                      <strong className="text-foreground font-medium">{plugin.author}</strong>
+                      <strong className="text-foreground font-medium">{sanitizeBrandText(plugin.author)}</strong>
                     )}
                   </span>
                 )}

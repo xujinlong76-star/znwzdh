@@ -261,12 +261,20 @@ function toStepViews(scene: ScenePack, groups: SceneStepGroup[], categoryTitle: 
   });
 }
 
-// 取各步骤站点里最大的更新时间；无站点返回 null
+// 取各步骤站点里最大的更新时间；无站点返回 null。
+// 种子行 updatedAt 常为 0（live 6 条场景页因此缺 lastmod）：回退真实 createdAt，
+// 两者皆无/为 0 不计，绝不拿 0 或生成时刻造假。
 function maxUpdatedAt(groups: SceneStepGroup[]): number | null {
   let max: number | null = null;
   for (const g of groups) {
     for (const s of g.sites) {
-      if (typeof s.updatedAt === "number" && (max === null || s.updatedAt > max)) max = s.updatedAt;
+      const ts =
+        typeof s.updatedAt === "number" && s.updatedAt > 0
+          ? s.updatedAt
+          : typeof s.createdAt === "number" && s.createdAt > 0
+            ? s.createdAt
+            : null;
+      if (ts !== null && (max === null || ts > max)) max = ts;
     }
   }
   return max;

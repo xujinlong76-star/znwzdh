@@ -10,6 +10,7 @@
 #   2. scp -t /tmp/api-main-<12位hex>.mjs     （scp -O 上传 api 单文件）
 #   3. deploy --target=both|web|api --version=<semver> --sha=<40位hex>
 #   4. rollback
+#   5. logs（回滚前打印 api 容器日志尾部，只读）
 # deploy/rollback 经 sudoers 唯一放行行以 root 执行 root 所有的
 # deploy-atomic.sh（见 docs/CI-CD-PIPELINE.md 安全启用步骤）；
 # 部署密钥本身拿不到 shell、写不了 ops 脚本、碰不到其它路径。
@@ -56,6 +57,9 @@ case "$CMD" in
     ;;
   "rollback")
     exec sudo -n "$ATOMIC" --rollback
+    ;;
+  "logs")
+    exec sudo -n "$ATOMIC" --logs
     ;;
   *)
     echo "deploy-entry: command rejected" >&2

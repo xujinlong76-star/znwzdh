@@ -106,6 +106,12 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 类目 URL 标识（/category/{slug}）。可空：历史行由 migrateCategorySlugs 回填，
   // 回填失败时读路径退回 id，不影响可用性。
   { table: "categories", column: "slug", sqlite: "TEXT", pg: "TEXT" },
+  // 站点详情 URL 标识（/site/{slug}，2026-12-24 SEO slug 化）。可空：
+  // 存量行由 migrateSiteSlugs 回填（启动期幂等只补 NULL），回填前读路径退回 id。
+  { table: "sites", column: "slug", sqlite: "TEXT", pg: "TEXT" },
+  // 悬停/SEO 文案新字段（2026-12-24 方案A）：可空，缺失退回 description。
+  { table: "sites", column: "hover_description", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "seo_description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "visit_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "last_visited_at", sqlite: "INTEGER", pg: "BIGINT" },
   { table: "sites", column: "trend_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },
@@ -982,6 +988,29 @@ export async function migrateSitesSubCategoryIndex(db: MigrationDb): Promise<voi
   await execSql(db, SITES_SUB_CATEGORY_INDEX_DDL);
 }
 
+/**
+ * 分面汇总慢查询两条覆盖索引（2026-12-24 治慢 A 步，生产实测约 1410ms）。
+ *
+ * listFacetsSummary 主查询 GROUP BY LOWER(facet_key), LOWER(facet_value)：
+ * 现有 site_facets_key_val_idx(facet_key, facet_value) 键序对不上表达式，
+ * planner 只能全表扫 + 临时 B-tree；JOIN sites 又逐行回宽表判
+ * deleted_at/enabled。两条索引分别对症（合成 8000 站/42092 分面行：
+ * 中位 182ms → 110ms，EXPLAIN 免 GROUP BY 临时 B-tree；只加索引不改
+ * 查询，结果集逐字等价）。常量是唯一真相：driver.ts 新库 DDL 与本迁移
+ * 共用 site_facets 那条；sites_elig_cover_idx 含 deleted_at，老库在
+ * driver DDL 阶段还没有该列（见 driver.ts 注释），只能走迁移建。
+ */
+export const SITE_FACETS_LOWER_INDEX_DDL =
+  "CREATE INDEX IF NOT EXISTS site_facets_lower_key_val_site_idx ON site_facets(LOWER(facet_key), LOWER(facet_value), site_id)";
+export const SITES_ELIG_COVER_INDEX_DDL =
+  "CREATE INDEX IF NOT EXISTS sites_elig_cover_idx ON sites(id, deleted_at, enabled, category_id)";
+
+/** 补建分面汇总两条覆盖索引（存量库由版本 20261224_facet_summary_indexes 调用）。 */
+export async function migrateFacetSummaryIndexes(db: MigrationDb): Promise<void> {
+  await execSql(db, SITE_FACETS_LOWER_INDEX_DDL);
+  await execSql(db, SITES_ELIG_COVER_INDEX_DDL);
+}
+
 /** 补建 site_reports / submission_reviews（存量库追加过 DDL 的救场迁移）。 */
 export async function migrateSiteReportsAndReviews(db: MigrationDb): Promise<void> {
   for (const sqlText of SITE_REPORTS_AND_REVIEWS_DDL) await execSql(db, sqlText);
@@ -1533,6 +1562,8 @@ export async function migrateCategorySlugs(db: MigrationDb): Promise<number> {
   }
   return written;
 }
+
+export { migrateSiteSlugs, rollbackSiteSlugs } from "./migrations/site-slugs.ts";
 
 /**
  * 清理历史卸载遗留的无主插件类目 (Orphan Plugin Categories Cleanup)

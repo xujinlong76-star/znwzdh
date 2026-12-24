@@ -22,6 +22,7 @@ import {
   UpstreamBodyTooLargeError,
   createDeadline,
   decodeBody,
+  isHubStreamingPath,
   isLongRunningPath,
   isNullBodyStatus,
   isStreamingContentType,
@@ -108,6 +109,20 @@ describe("upstreamTimeoutMs", () => {
   // 判据曾经是 `path.includes('ai')`：放宽错了地方，也把真正的 LLM 入口留在 30 秒里。
   it("长耗时端点按路径段精确命中，不放子串", () => {
     expect(isLongRunningPath(["copilot", "chat"])).toBe(true);
+    // SSE 流式池标记（2026-12-24）：与 api 侧 setupSseStream 端点一一对应，
+    // 方法与段数都精确，普通同根端点不进流式池
+    expect(isHubStreamingPath(["ask"], "POST")).toBe(true);
+    expect(isHubStreamingPath(["ask"], "GET")).toBe(false);
+    expect(isHubStreamingPath(["ask", "status"], "GET")).toBe(false);
+    expect(isHubStreamingPath(["copilot", "chat"], "POST")).toBe(true);
+    expect(isHubStreamingPath(["copilot", "chat"], "GET")).toBe(false);
+    expect(isHubStreamingPath(["jobs", "stream"], "GET")).toBe(true);
+    expect(isHubStreamingPath(["jobs", "abc", "events"], "GET")).toBe(true);
+    expect(isHubStreamingPath(["jobs"], "GET")).toBe(false);
+    expect(isHubStreamingPath(["jobs", "abc"], "GET")).toBe(false);
+    expect(isHubStreamingPath(["admin", "dashboard", "stream"], "GET")).toBe(true);
+    expect(isHubStreamingPath(["admin", "dashboard", "overview"], "GET")).toBe(false);
+    expect(isHubStreamingPath(["search"], "GET")).toBe(false);
     expect(isLongRunningPath("copilot/chat")).toBe(true);
     // 问问我的收藏：只有 POST /api/ask（SSE 问答）走 120 秒 LLM 预算，留在默认 30 秒里会被代理 504 掐断；
     // GET /api/ask/status 是快接口，走默认 30 秒

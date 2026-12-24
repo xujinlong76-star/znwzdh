@@ -38,6 +38,8 @@ export interface NavHubColdBackup {
   }>;
   sites: Array<{
     id: string;
+    /** 详情 URL 标识（2026-12-24）：恢复时保 URL，旧包缺失则派生 */
+    slug?: string | null;
     title: string;
     url: string;
     description?: string | null | undefined;
@@ -295,6 +297,7 @@ export function buildColdBackupPayload(
       subCategoryId: s.subCategoryId ?? null,
       status: s.status,
       sort: s.sort,
+      slug: s.slug ?? null,
       titleEn: s.titleEn ?? null,
       descriptionEn: s.descriptionEn ?? null,
       screenshotKey: s.screenshotKey ?? null,

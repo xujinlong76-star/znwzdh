@@ -10,6 +10,7 @@ import { type HubSite } from '@/lib/navhub-api/types';
 import { safeHref } from '@/lib/safe-url'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { SiteFavicon } from '@/components/site-favicon'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 双曲平替雷达。
@@ -240,7 +241,7 @@ export function HyperbolicRadarWidget({ config }: { config?: Record<string, any>
               「{state.site.title}」已收录，但没有可比较的候选。
             </p>
             <p className="text-[10px] text-muted-foreground font-mono">{manifoldLabel(state.manifold, false)}</p>
-            <Link href={`/site/${state.site.id}`} className="text-xs text-primary hover:underline">
+            <Link href={siteDetailPath(state.site)} className="text-xs text-primary hover:underline">
               看该站点详情
             </Link>
           </div>

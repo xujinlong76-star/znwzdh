@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import dynamic from 'next/dynamic'
 import { cn } from '@/lib/utils'
+import { sanitizeBrandText } from '@/lib/brand'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { Button } from '@/registry/new-york/ui/button'
 import { ScrollArea } from '@/registry/new-york/ui/scroll-area'
@@ -103,7 +104,7 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
  * 用户自定义的短站名也削掉。
  */
 function shortBrandName(full: string): string {
-  const name = (full || '').trim()
+  const name = sanitizeBrandText((full || '').trim())
   if (name.length <= 6) return name
   // 只削「网址」「大全」这类冗余修饰，**保留「导航」**——
   // 上一版正则 /(网址)?导航(大全)?$/ 会把「导航」一起吃掉，
@@ -192,14 +193,14 @@ export const Sidebar = memo(function Sidebar({
   }
 
   // 渲染分类图标：无图标用默认图标，URL 图标用图片渲染
-  const renderIcon = (iconName?: string) => {
+  const renderIcon = (iconName?: string, title?: string) => {
     if (!iconName) return <NAV_ICON_FALLBACK className="h-4 w-4" />;
 
     if (isIconUrl(iconName)) {
       return (
         <Image
           src={iconName}
-          alt=""
+          alt={title ? `${title} 图标` : ''}
           width={16}
           height={16}
           className="h-4 w-4"
@@ -588,8 +589,8 @@ export const Sidebar = memo(function Sidebar({
             保留 AI-Native Hub；全称挂 title + aria-label，悬停即可看到。 */}
         <Link
           href="/"
-          title={`${siteInfo.basic.title} AI-Native Hub`}
-          aria-label={`${siteInfo.basic.title} AI-Native Hub`}
+          title={`${sanitizeBrandText(siteInfo.basic.title)} AI-Native Hub`}
+          aria-label={`${sanitizeBrandText(siteInfo.basic.title)} AI-Native Hub`}
           onClick={(e) => {
             if (focusedCategoryId && onSelectCategory) {
               e.preventDefault()
@@ -604,7 +605,7 @@ export const Sidebar = memo(function Sidebar({
         >
           <Image
             src={brandLogoSrc}
-            alt={siteInfo.basic.title}
+            alt={sanitizeBrandText(siteInfo.basic.title)}
             width={24}
             height={24}
             className="h-6 w-6 rounded-md object-contain shrink-0"
@@ -700,7 +701,7 @@ export const Sidebar = memo(function Sidebar({
                             className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-primary"
                           />
                         )}
-                        {renderIcon(category.icon)}
+                        {renderIcon(category.icon, category.title)}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="right" sideOffset={10} className="flex items-center gap-1.5">
@@ -749,7 +750,7 @@ export const Sidebar = memo(function Sidebar({
                         : "border-border/50 bg-muted/45 text-muted-foreground group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary"
                     )}
                   >
-                    {renderIcon(category.icon)}
+                    {renderIcon(category.icon, category.title)}
                   </span>
                   <span
                     className="truncate min-w-0 flex-1 text-left"

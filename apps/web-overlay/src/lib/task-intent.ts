@@ -36,6 +36,11 @@ export interface TaskTermMapping {
   term: string
   /** 真实类目 slug，须存在于 category-registry-snapshot。 */
   categorySlug: string
+  /**
+   * 类目展示标签（snapshot legacyTitles 中含任务词的最长项，evidence 注出处）。
+   * 单源进映射表：Spotlight 客户端为标签 import 整份 snapshot 会撑大全局 chunk。
+   */
+  categoryLabel: string
   /** 真实任务包 id（apps/api/src/ai-finder.ts SCENE_PACKS）。 */
   scenePackId: string
   /** 任务包标题（与 SCENE_PACKS title 一致，evidence 注出处）。 */
@@ -57,6 +62,7 @@ export const TASK_TERM_MAPPINGS: readonly TaskTermMapping[] = [
   {
     term: '考研',
     categorySlug: 'postgrad-and-study-abroad',
+    categoryLabel: '考研考公考编备考',
     scenePackId: 'exam-prep',
     scenePackTitle: '考公考研',
     scenePackSteps: ['第一步：查公告与报名', '第二步：学系统课程', '第三步：刷题与模考'],
@@ -66,6 +72,7 @@ export const TASK_TERM_MAPPINGS: readonly TaskTermMapping[] = [
   {
     term: '考公',
     categorySlug: 'postgrad-and-study-abroad',
+    categoryLabel: '考研考公考编备考',
     scenePackId: 'exam-prep',
     scenePackTitle: '考公考研',
     scenePackSteps: ['第一步：查公告与报名', '第二步：学系统课程', '第三步：刷题与模考'],
@@ -198,13 +205,30 @@ export function classifyTaskIntentV2(query: string): TaskIntentV2 {
 export interface TaskEntryCard {
   term: string
   categorySlug: string
+  categoryLabel: string
   scenePackId: string
   scenePackTitle: string
   steps: readonly string[]
 }
 
 /**
- * /search 任务入口卡判定（203 单 B）：仅有实查映射的任务词出卡；
+ * 精确本体判定（B/C 同口径）：标题与查询词恰等（trim+小写）才算本体；
+ * 中文子串命中（如「考研帮」）是 keyword 级，不抑制任务卡。
+ */
+export function hasExactTitleMatch(
+  query: string,
+  titles: Iterable<string | null | undefined>,
+): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return false
+  for (const title of titles) {
+    if (title?.trim().toLowerCase() === q) return true
+  }
+  return false
+}
+
+/**
+ * 任务入口卡判定（203 单 B /search、单 C Spotlight 同口径）：仅有实查映射的任务词出卡；
  * navigational（域名/URL）与已有精确名称命中时不出卡，不抢首条精确结果；
  * 无支撑词（含属性词）返回 null，不编造、不呈现过滤 chip。
  */
@@ -219,6 +243,7 @@ export function resolveTaskEntryCard(
   return {
     term: m.term,
     categorySlug: m.categorySlug,
+    categoryLabel: m.categoryLabel,
     scenePackId: m.scenePackId,
     scenePackTitle: m.scenePackTitle,
     steps: m.scenePackSteps,

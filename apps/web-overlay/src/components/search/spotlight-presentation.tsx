@@ -60,6 +60,9 @@ import { submitPrefillHref } from '@/lib/submit-prefill'
 import { safeHref } from '@/lib/safe-url'
 import { buildZeroResultEngines } from '@/lib/zero-result-engines'
 import { OmnibarIntentCards } from '@/components/search/omnibar-extensions'
+import { TaskEntryCard } from '@/components/search/task-entry-card'
+import { hasExactTitleMatch, resolveTaskEntryCard } from '@/lib/task-intent'
+import { categoryHref } from '@/lib/seo/category-url'
 import { SpotlightResults } from '@/components/search/spotlight-results'
 import { SiteFavicon } from '@/components/site-favicon'
 import { recordOfflineVisit } from '@/lib/offline-recent'
@@ -714,7 +717,20 @@ export function SpotlightZeroResults({ c }: { c: SpotlightController }) {
 }
 
 export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
-  const { router, setOpen, omni, query, setQuery, loading, pluginHits, videoHits, totalVideoCount, sitesUnavailable, semanticUnavailable, pluginUnavailable, pluginSemanticFallback, selectedIndex, setNocorrectQuery, rankedHits, didYouMean, correction, copiedId, setArchiveSite, setArchiveReaderOpen, preferences, matchedTools, inputRef, openSite, externalSearchHref, externalSearchName, isCommandMode, isAiMode, quicklinkMatch, quicklinkActive, quicklinkOffset, handleApplySuggestion, handleCopy, openQuicklink, displayHits, relatedStartIndex, optionIdOf } = c
+  const { router, setOpen, omni, query, setQuery, loading, hits, pluginHits, videoHits, totalVideoCount, sitesUnavailable, semanticUnavailable, pluginUnavailable, pluginSemanticFallback, selectedIndex, setNocorrectQuery, rankedHits, didYouMean, correction, copiedId, setArchiveSite, setArchiveReaderOpen, preferences, matchedTools, inputRef, openSite, externalSearchHref, externalSearchName, isCommandMode, isAiMode, quicklinkMatch, quicklinkActive, quicklinkOffset, handleApplySuggestion, handleCopy, openQuicklink, displayHits, relatedStartIndex, optionIdOf } = c
+  // 203 单 C：Spotlight 同任务入口卡（复用单 B 组件/纯函数，口径与 /search 一致）——
+  // 仅有实查映射的任务词出卡；navigational/标题恰等本体无卡（标题恰等按原始
+  // hits 判，与 B 同源 hasExactTitleMatch，中文子串命中不抑制）；检索失败不出卡
+  // 不掩盖失败态，快捷链接命中时不抢直达行，加载中不出卡防旧 hits 误判。
+  // 只在结果上方加卡：displayHits/related 分组原样不动，只调序不改召回、
+  // 展示集合恰等（related 口径与 omnibar rankSearchHits 一致，守卫对账
+  // groupSearchHitsForDisplay）；零结果时卡与下方引擎出口并列互不遮挡。
+  const taskCard =
+    !loading && !sitesUnavailable && !quicklinkActive && query.trim()
+      ? resolveTaskEntryCard(query, {
+          hasExactMatch: hasExactTitleMatch(query, hits.map((hit) => hit.site?.title)),
+        })
+      : null
   return (
     <>
           {/* C. 默认混合检索模式 */}
@@ -847,6 +863,21 @@ export function SpotlightSearchContent({ c }: { c: SpotlightController }) {
                   }}
                 />
               )}
+
+              {taskCard ? (
+                <div className="mx-3 my-2">
+                  <TaskEntryCard
+                    key={taskCard.term}
+                    term={taskCard.term}
+                    categoryLabel={taskCard.categoryLabel}
+                    categoryHref={categoryHref(taskCard.categorySlug)}
+                    scenePackTitle={taskCard.scenePackTitle}
+                    sceneHref={`/scenes/${encodeURIComponent(taskCard.scenePackId)}`}
+                    steps={taskCard.steps}
+                    onNavigate={() => setOpen(false)}
+                  />
+                </div>
+              ) : null}
 
               <SpotlightResults
                 displayHits={displayHits}

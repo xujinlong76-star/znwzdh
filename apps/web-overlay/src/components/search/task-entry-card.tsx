@@ -5,10 +5,10 @@ import { useState } from 'react'
 import { ArrowRight, X } from 'lucide-react'
 
 /**
- * /search 任务入口卡（203 单 B，客户端岛仅管关闭态）。
- * 数据由服务端 search-results 按 task-intent 映射传入（静态映射，零新请求）；
- * 关闭态仅会话内 useState，不落库——误判纠正出口。
- * 不呈现属性筛选 chip（121 标签校准未达 L2，203 §2.3 裁决）。
+ * 任务入口卡（203 单 B /search、单 C Spotlight 同卡，客户端岛仅管关闭态）。
+ * 数据按 task-intent 静态映射传入（零新请求）；关闭态仅会话内 useState，
+ * 不落库——误判纠正出口。不呈现属性筛选 chip（121 未达 L2，203 §2.3）。
+ * onNavigate：Spotlight 浮层点链接先关浮层；/search 页不传。
  */
 export function TaskEntryCard({
   term,
@@ -17,6 +17,7 @@ export function TaskEntryCard({
   scenePackTitle,
   sceneHref,
   steps,
+  onNavigate,
 }: {
   term: string
   categoryLabel: string
@@ -24,6 +25,7 @@ export function TaskEntryCard({
   scenePackTitle: string
   sceneHref: string
   steps: readonly string[]
+  onNavigate?: () => void
 }) {
   const [dismissed, setDismissed] = useState(false)
   if (dismissed) return null
@@ -58,12 +60,14 @@ export function TaskEntryCard({
       <div className="mt-2 flex flex-wrap gap-2">
         <Link
           href={categoryHref}
+          onClick={onNavigate}
           className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent"
         >
           进入「{categoryLabel}」分类
         </Link>
         <Link
           href={sceneHref}
+          onClick={onNavigate}
           className="inline-flex min-h-11 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent"
         >
           打开「{scenePackTitle}」任务包

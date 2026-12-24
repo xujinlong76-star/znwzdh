@@ -33,10 +33,9 @@ import { WantedActions } from '@/components/search/wanted-actions'
 import { FavoriteButton } from '@/components/favorite-button'
 import { siteDetailPath } from '@/lib/seo/site-url'
 import { groupSearchHitsForDisplay } from '@/lib/search-rerank'
-import { resolveTaskEntryCard } from '@/lib/task-intent'
+import { hasExactTitleMatch, resolveTaskEntryCard } from '@/lib/task-intent'
 import { TaskEntryCard } from '@/components/search/task-entry-card'
 import { categoryHref } from '@/lib/seo/category-url'
-import { CATEGORY_REGISTRY_SNAPSHOT } from '@/lib/category-registry-snapshot'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -914,17 +913,13 @@ export function SearchResults({
   const grouped = q ? groupSearchHitsForDisplay(hits, q) : null
   // 精确本体 = 标题与查询词恰等（中文子串命中如「考研帮」是 keyword 级，
   // 不抑制任务卡；只有本体站名恰等才算 navigational 不抢首条）。
-  const hasExactTitle = hits.some(
-    (hit) => hit.site?.title?.trim().toLowerCase() === q.trim().toLowerCase(),
-  )
+  const hasExactTitle = hasExactTitleMatch(q, hits.map((hit) => hit.site?.title))
   const taskCard = q && !failed
     ? resolveTaskEntryCard(q, { hasExactMatch: hasExactTitle })
     : null
-  const taskCategoryLabel = taskCard
-    ? (CATEGORY_REGISTRY_SNAPSHOT.find((e) => e.slug === taskCard.categorySlug)
-        ?.legacyTitles.filter((t) => t.includes(taskCard.term))
-        .sort((a, b) => b.length - a.length)[0] ?? `${taskCard.term}相关`)
-    : ''
+  // 类目标签单源在 task-intent 映射表（C 单 Spotlight 同卡共用，
+  // 值与原 snapshot legacyTitles 派生一致，守卫 task-search-spotlight-c 锁死）。
+  const taskCategoryLabel = taskCard ? taskCard.categoryLabel : ''
   // U-184：resultLabel 必须覆盖全部四类筛选态（q/tag/category/facets）——
   // 空态门（:839）开门后纯分类/纯分面态进入结果分支，若这里仍为空串，
   // 状态行模板「{resultLabel}：第 X 页 · 本页 N 条」会渲染首字孤冒号。门条件保证

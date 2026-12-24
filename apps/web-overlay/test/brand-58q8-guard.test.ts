@@ -40,6 +40,20 @@ const CHANGELOG_REL = "apps/web-overlay/src/navsphere/content/changelog.json";
 /** William 定则日：此前历史标题放行，含当日及以后不放行。 */
 const BRAND_CUTOFF = "2026-12-20";
 
+/** 严格 YYYY-MM-DD 且为真实日历日；空/畸形（如 2026-1-5、0000-99-99）一律不合规。 */
+function isValidDateString(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day <= daysInMonth;
+}
+
 /**
  * changelog 结构化日期闸：把定则日前 days[].commits[].t 抹掉后，
  * 剩余全文（定则日及以后标题、releases/stats/summary 等其他区）
@@ -54,8 +68,9 @@ function changelogViolations(data: unknown): string[] {
       for (const day of days) {
         if (!day || typeof day !== "object") continue;
         const d = day as { date?: unknown; commits?: unknown };
-        // YYYY-MM-DD 字典序即日期序；非字符串日期不豁免
-        if (typeof d.date !== "string" || d.date >= BRAND_CUTOFF) continue;
+        // 合规 YYYY-MM-DD 字典序即日期序；非字符串/空/畸形日期不豁免（fail-closed，
+        // 防畸形字符串字典序小于定则日被当历史标题抹掉）
+        if (!isValidDateString(d.date) || d.date >= BRAND_CUTOFF) continue;
         if (!Array.isArray(d.commits)) continue;
         for (const c of d.commits) {
           if (c && typeof c === "object") (c as { t?: unknown }).t = "";
@@ -132,5 +147,12 @@ describe("品牌词统一 58q8", () => {
       days: [{ date: "2026-12-19", summary: "山羊胡", commits: [{ t: "干净标题" }] }],
     };
     expect(changelogViolations(inSummary)).not.toEqual([]);
+  });
+
+  it("日期闸证伪⑤：空/畸形日期+旧品牌词标题判红（格式异常 fail-closed，不借字典序绕闸）", () => {
+    for (const date of ["", "2026-1-5", "0000-99-99", "2026-13-01", "2026-02-30", "not-a-date"]) {
+      const data = { days: [{ date, commits: [{ t: "山羊胡畸形日期标题" }] }] };
+      expect(changelogViolations(data), `date=${JSON.stringify(date)}`).not.toEqual([]);
+    }
   });
 });

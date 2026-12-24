@@ -1461,6 +1461,7 @@ export class JobRunner {
                 ? "数据保留执行完成（仅副作用真删，主阶段仍为预演）"
                 : "数据保留预演完成（未删除数据）",
             body: `任务 ${jobId} 已完成。详细统计请查看任务与数据保留记录。`,
+            link: "/admin/jobs",
           });
         }
         return changed;
@@ -1570,6 +1571,7 @@ export class JobRunner {
             kind: kind === "backup_restore" ? "backup_failed" : "job_failed",
             title: kind === "backup_restore" ? "备份恢复任务失败" : `自动化任务失败：${kind}`,
             body: `任务 ${jobId} 已停止自动重试。请到任务管理查看详情并决定是否重试。`,
+            link: "/admin/jobs",
           });
         }
         return changed;
@@ -1707,6 +1709,7 @@ export class JobRunner {
             body: reason === "lock_lost"
               ? `任务 ${jobId} 因 JobRunner 锁丢失而停止，已确认不会自动重试。请到任务管理查看详情并决定是否重试。`
               : `任务 ${jobId} 超出单次执行预算，已确认停止且不会自动重试。请到任务管理查看详情并决定是否重试。`,
+            link: "/admin/jobs",
           })
           .catch(() => {
             // 尽力而为的附带操作：失败不影响主流程。
@@ -2669,6 +2672,7 @@ export class JobRunner {
           kind: "backup_due",
           title: "该备份数据了",
           body: "你的收藏已经超过 30 天没有导出备份。到「用户中心 → 数据与隐私」一键导出 JSON 或加密金库，防患于未然。",
+          link: "/me/data",
         });
         reminded += 1;
       }

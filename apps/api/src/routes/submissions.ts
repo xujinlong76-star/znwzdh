@@ -22,6 +22,12 @@ import { sendError } from "../error-envelope.ts";
  * 额度拒绝的结构化信息，与 `LlmQuotaError.toResponseBody().quota` 同口径。
  * 降级响应必须说清「是额度用完」而不是让调用方猜成模型坏了。
  */
+// 通知体站名截断（PR1 人话化）：超长标题不撑爆通知列表，60 字 + 省略号。
+function notificationTitle(title: string): string {
+  const t = title.trim();
+  return t.length > 60 ? `${t.slice(0, 60)}…` : t;
+}
+
 function quotaInfo(error: LlmQuotaError) {
   return {
     scope: error.scope,
@@ -523,7 +529,8 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         idempotencyKey: `submission:${created.id}:pending`,
         kind: "submission_pending",
         title: "有新投稿待审核",
-        body: JSON.stringify({ siteId: created.id }),
+        body: `「${notificationTitle(created.title)}」（${created.url}）已提交，等待审核。`,
+        link: "/admin/submissions",
       });
       return created;
     });
@@ -695,7 +702,14 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
           idempotencyKey: `submission:${siteId}:review:${transitionId}`,
           kind: body.data.action === "approve" ? "submission_approved" : "submission_rejected",
           title: body.data.action === "approve" ? "投稿已通过" : "投稿未通过",
-          body: JSON.stringify({ siteId, reason: reviewReason }),
+          body: body.data.action === "approve"
+            ? (reviewReason.trim()
+              ? `「${notificationTitle(current.title)}」已收录。${reviewReason.trim()}`
+              : `「${notificationTitle(current.title)}」已收录，感谢投稿。`)
+            : (reviewReason.trim()
+              ? `「${notificationTitle(current.title)}」这次未通过收录。${reviewReason.trim()} 可修改后重新投稿。`
+              : `「${notificationTitle(current.title)}」这次未通过收录。可修改后重新投稿。`),
+          link: body.data.action === "approve" ? `/site/${siteId}` : "/me/feedback",
         });
       }
       return current;

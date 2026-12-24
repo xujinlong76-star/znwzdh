@@ -16,6 +16,7 @@ import { useIdentityReady } from '@/hooks/useIdentityReady'
 import { fetchInstalledPlugins } from '@/lib/navhub-api/plugins';
 import { buildPluginUpdateReminder, type PluginUpdateReminder } from '@/lib/plugins/plugin-updates'
 import { safeHref } from '@/lib/safe-url'
+import { notificationBodyText, notificationLinkLabel } from '@/lib/notification-display'
 import { Bell, CheckCheck, ExternalLink } from 'lucide-react'
 
 interface NotificationItem {
@@ -194,7 +195,7 @@ export default function NotificationsPage() {
         title="通知"
         icon={Bell}
         back={{ href: '/me', label: '用户中心' }}
-        description="同步失败、备份提醒、插件更新等站内消息。通知只发给你自己的身份，不含营销内容。"
+        description="投稿审核、追剧更新、待找命中、同步失败、备份提醒、插件更新等站内消息。通知只发给你自己的身份，不含营销内容。"
         actions={
           unread > 0 ? (
             <Button variant="outline" size="sm" className="w-full text-xs sm:w-auto" disabled={busy} onClick={() => void markAll()}>
@@ -274,17 +275,17 @@ export default function NotificationsPage() {
                       {n.title}
                     </span>
                   </span>
-                  {n.body && <span className="block text-[11px] leading-relaxed text-muted-foreground">{n.body}</span>}
+                  {n.body && <span className="block text-[11px] leading-relaxed text-muted-foreground">{notificationBodyText(n.body, n.kind)}</span>}
                   <span className="block text-[11px] tabular-nums text-muted-foreground">{formatTime(n.createdAt)}</span>
                 </button>
-                {/* C-4：审核通知带插件链接，点开直达详情/预览页，不再只剩一行人话 */}
+                {/* 通知 link 标签按 kind 映射（PR1），不再一律写死「查看插件」 */}
                 {n.link && (
                   <Link
                     href={safeHref(n.link)}
                     onClick={(e) => e.stopPropagation()}
                     className="ml-4 -mt-1 mb-3 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                   >
-                    查看插件
+                    {notificationLinkLabel(n.kind)}
                     <ExternalLink className="h-3 w-3" aria-hidden />
                   </Link>
                 )}

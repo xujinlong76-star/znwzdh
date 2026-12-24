@@ -151,7 +151,8 @@ export async function matchWantedSearches(
         idempotencyKey: `wanted:${wanted.id}:${site.id}`,
         kind: "wanted_site_found",
         title: `你待找的「${wanted.query}」已收录：${site.title}`,
-        body: site.url,
+        body: `你待找的站点已收录：点开查看「${site.title}」详情。`,
+        link: `/site/${site.id}`,
         channels: ["inapp"],
       });
       await repo.run(

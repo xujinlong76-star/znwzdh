@@ -98,15 +98,17 @@ describe("submission notification transactions", () => {
     const created = await submission(signed(ALIAS), { identity: OTHER, userId: OTHER, submitterNote: "private-submitter-note" });
     expect(created.statusCode).toBe(201);
     const id = created.json().siteId;
+    // PR1 人话化：通知体含站名不含 siteId，按站名定位（同插件 C-4 口径）。
+    const siteTitle = (await ctx.repo.getSite(id))!.title;
     expect(await ctx.repo.raw("SELECT identity FROM submission_owners WHERE site_id = ?", [id])).toEqual([{ identity: AUTHOR }]);
     expect(JSON.stringify(await ctx.repo.getSite(id))).not.toContain(AUTHOR);
-    const pending = (await outbox(ADMIN_NOTIFICATION_IDENTITY)).filter((n) => String(n.body).includes(id));
+    const pending = (await outbox(ADMIN_NOTIFICATION_IDENTITY)).filter((n) => String(n.body).includes(siteTitle));
     expect(pending).toHaveLength(1);
     expect(pending[0].kind).toBe("submission_pending");
     expect(await outbox(AUTHOR)).toHaveLength(0);
     expect((await reviewSite(id, "approve")).statusCode).toBe(200);
     expect((await reviewSite(id, "approve")).statusCode).toBe(200);
-    const notices = (await outbox(AUTHOR)).filter((n) => String(n.body).includes(id));
+    const notices = (await outbox(AUTHOR)).filter((n) => String(n.body).includes(siteTitle));
     expect(notices).toHaveLength(1);
     expect(notices[0].kind).toBe("submission_approved");
     expect(JSON.stringify([...pending, ...notices])).not.toContain("private-");
@@ -115,7 +117,7 @@ describe("submission notification transactions", () => {
     await ctx.repo.relayNotifications();
     const mine = await app.inject({ method: "GET", url: "/api/me/notifications", headers: signed(AUTHOR) });
     expect(mine.statusCode).toBe(200);
-    expect(mine.json().items.filter((n: { body: string }) => n.body.includes(id))).toHaveLength(1);
+    expect(mine.json().items.filter((n: { body: string }) => n.body.includes(siteTitle))).toHaveLength(1);
     const other = await app.inject({ method: "GET", url: "/api/me/notifications", headers: signed(OTHER) });
     expect(other.json().items).toHaveLength(0);
     const publicSite = await app.inject({ method: "GET", url: `/api/sites/${id}` });
@@ -134,8 +136,9 @@ describe("submission notification transactions", () => {
     const anonId = anonCreated.json().siteId;
     expect(await ctx.repo.raw("SELECT identity FROM submission_owners WHERE site_id = ?", [anonId])).toEqual([{ identity: anon }]);
     expect((await reviewSite(anonId, "reject")).statusCode).toBe(200);
-    expect((await outbox(anon)).filter((n) => String(n.body).includes(anonId))).toHaveLength(0);
-    expect((await outbox(AUTHOR)).filter((n) => String(n.body).includes(anonId))).toHaveLength(0);
+    const anonTitle = (await ctx.repo.getSite(anonId))!.title;
+    expect((await outbox(anon)).filter((n) => String(n.body).includes(anonTitle))).toHaveLength(0);
+    expect((await outbox(AUTHOR)).filter((n) => String(n.body).includes(anonTitle))).toHaveLength(0);
 
     for (const [headers, extra] of [
       [{}, {}],
@@ -146,7 +149,8 @@ describe("submission notification transactions", () => {
       const id = res.json().siteId;
       expect(await ctx.repo.raw("SELECT * FROM submission_owners WHERE site_id = ?", [id])).toHaveLength(0);
       expect((await reviewSite(id, "reject")).statusCode).toBe(200);
-      expect((await outbox(AUTHOR)).filter((n) => String(n.body).includes(id))).toHaveLength(0);
+      const unsignedTitle = (await ctx.repo.getSite(id))!.title;
+      expect((await outbox(AUTHOR)).filter((n) => String(n.body).includes(unsignedTitle))).toHaveLength(0);
     }
     expect((await submission({}, { identity: AUTHOR })).statusCode).toBe(401);
     expect((await submission({ "x-navhub-user-id": AUTHOR })).statusCode).toBe(401);
@@ -178,7 +182,8 @@ describe("submission notification transactions", () => {
     expect((await reviewSite(id, "reject")).statusCode).toBe(200);
     expect((await reviewSite(id, "reject")).statusCode).toBe(200);
     expect((await reviewSite(id, "approve")).statusCode).toBe(200);
-    const notices = (await outbox(AUTHOR)).filter((n) => String(n.body).includes(id));
+    const siteTitle = (await ctx.repo.getSite(id))!.title;
+    const notices = (await outbox(AUTHOR)).filter((n) => String(n.body).includes(siteTitle));
     expect(notices).toHaveLength(3);
     expect(new Set(notices.map((n) => n.id)).size).toBe(3);
   });
@@ -309,4 +314,37 @@ it("review scopes and reserved inbox boundaries cannot be bypassed by signed ide
   expect((await app.inject({ method: "GET", url: "/api/me/notifications", headers: signed(ADMIN_NOTIFICATION_IDENTITY) })).statusCode).toBe(403);
   expect((await app.inject({ method: "GET", url: "/api/admin/notifications", headers: signed(AUTHOR) })).statusCode).toBe(401);
   expect((await app.inject({ method: "GET", url: "/api/admin/notifications", headers: adminHeaders })).statusCode).toBe(200);
+});
+
+describe("G1 投稿通知人话 body + link（PR1）", () => {
+  it("pending/approved/rejected 三流 body 非 JSON、含站名、link 非空", async () => {
+    const approved = await submission(signed(AUTHOR), { title: "G1 通过站" });
+    expect(approved.statusCode).toBe(201);
+    const approvedId = approved.json().siteId;
+    const pending = (await outbox(ADMIN_NOTIFICATION_IDENTITY)).filter((n) => String(n.body).includes("G1 通过站"));
+    expect(pending).toHaveLength(1);
+    expect(pending[0].kind).toBe("submission_pending");
+    expect(String(pending[0].body)).not.toMatch(/^\s*\{/);
+    expect(String(pending[0].body)).toContain("等待审核");
+    expect(pending[0].link).toBe("/admin/submissions");
+
+    expect((await reviewSite(approvedId, "approve")).statusCode).toBe(200);
+    const okNotices = (await outbox(AUTHOR)).filter((n) => String(n.body).includes("G1 通过站"));
+    expect(okNotices).toHaveLength(1);
+    expect(okNotices[0].kind).toBe("submission_approved");
+    expect(String(okNotices[0].body)).not.toMatch(/^\s*\{/);
+    expect(String(okNotices[0].body)).toContain("已收录");
+    expect(okNotices[0].link).toBe(`/site/${approvedId}`);
+
+    const rejected = await submission(signed(AUTHOR), { title: "G1 驳回站" });
+    expect(rejected.statusCode).toBe(201);
+    const rejectedId = rejected.json().siteId;
+    expect((await reviewSite(rejectedId, "reject")).statusCode).toBe(200);
+    const noNotices = (await outbox(AUTHOR)).filter((n) => String(n.body).includes("G1 驳回站"));
+    expect(noNotices).toHaveLength(1);
+    expect(noNotices[0].kind).toBe("submission_rejected");
+    expect(String(noNotices[0].body)).not.toMatch(/^\s*\{/);
+    expect(String(noNotices[0].body)).toContain("未通过收录");
+    expect(noNotices[0].link).toBe("/me/feedback");
+  });
 });

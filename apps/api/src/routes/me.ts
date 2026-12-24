@@ -1740,6 +1740,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
               kind: "sync_failed",
               title: "收藏同步失败",
               body: "本机收藏暂时没能同步到云端（网络或服务波动）。你的收藏仍安全保存在本机，稍后会自动重试；也可打开收藏页手动重试。",
+              link: "/favorites",
             });
           }
         } catch { /* 通知是增强信息，不改变失败语义 */ }
@@ -1874,6 +1875,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
               kind: "sync_failed",
               title: "追剧同步失败",
               body: "本机追剧清单暂时没能同步到云端（网络或服务波动）。你的追剧记录仍安全保存在本机，稍后会自动重试。",
+              link: "/me/watchlist",
             });
           }
         } catch { /* 通知是增强信息，不改变失败语义 */ }

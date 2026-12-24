@@ -17,12 +17,15 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { hubGet, hubSend } from '@/lib/navhub-api/core';
 import { describeDegrade } from '@/lib/degrade'
+import { notificationBodyText, notificationLinkLabel } from '@/lib/notification-display'
+import { safeHref } from '@/lib/safe-url'
 
 interface AdminNotification {
   id: string
   kind: string
   title: string
   body: string | null
+  link?: string | null
   readAt: number | null
   createdAt: number
 }
@@ -279,7 +282,12 @@ export function NotificationDeliveryPanel() {
                       <span className={n.readAt === null ? 'font-semibold' : 'font-medium text-muted-foreground'}>{n.title}</span>
                       <span className="text-[11px] text-muted-foreground tabular-nums">{formatTime(n.createdAt)}</span>
                     </div>
-                    {n.body && <p className="break-words text-[11px] leading-relaxed text-muted-foreground">{n.body}</p>}
+                    {n.body && <p className="break-words text-[11px] leading-relaxed text-muted-foreground">{notificationBodyText(n.body, n.kind)}</p>}
+                    {n.link && (
+                      <a href={safeHref(n.link)} className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+                        {notificationLinkLabel(n.kind)}
+                      </a>
+                    )}
                     <p className="text-[10px] font-mono text-muted-foreground">{n.kind}</p>
                   </li>
                 ))}

@@ -18,7 +18,8 @@ const code = readFileSync(SRC, 'utf8')
 
 describe('/hot 标题链进站内详情', () => {
   it('标题锚点是站内详情内链 /site/{id}，不是外链', () => {
-    const idx = code.indexOf('href={`/site/${encodeURIComponent(site.id)}`}')
+    // 2026-12-24 实查：详情内链统一走 siteDetailPath(site)（slug 优先）
+    const idx = code.indexOf('href={siteDetailPath(site)}')
     expect(idx).toBeGreaterThan(-1)
     const tag = code.slice(Math.max(0, idx - 200), code.indexOf('title={site.title}', idx))
     expect(tag).toContain('<SiteCard')

@@ -110,7 +110,7 @@ function serveFakeWeb(apiBase: string, opts: WebOpts): Promise<{ base: string; c
     const backgroundRegen = (key: string) => {
       // 成功才把「上次产出时间」推进；失败时旧条目原样留着 —— 这就是 Next 的保旧行为，
       // 也正是要靠复探第二趟才看得见的区别。
-      fetch(`${apiBase}/api/sites?page=1&pageSize=1`, {
+      fetch(`${apiBase}/api/sites?limit=1&offset=0`, {
         headers: opts.isrSsrCarriesToken === false ? {} : { "x-navhub-internal-token": TOKEN },
       })
         .then((r) => {
@@ -389,5 +389,29 @@ describe("CI 接线（源码级钉子）", () => {
     expect(step).not.toContain('next/dist/bin/next start -p "$NAVHUB_ISR_WEB_PORT"');
     expect(step).toContain("apps/web/.next/server/route-cache");
     expect(step).toContain("apps/web/.next/cache/fetch-cache");
+  });
+});
+
+/**
+ * 分页参数口径钉子（2026-12-24，192 线登记的同型残留清理）。
+ *
+ * `GET /api/sites` 自 2026-12-23 深测 N1 起对旧分页参数明确返 400，
+ * 只认 limit/offset（apps/api/src/routes/sites.ts）。假前端后台再生的
+ * fetch 若仍用旧参数，假中枢忽略 query 恒返 200，行为用例照样绿 ——
+ * 口径漂移没有任何东西在看，所以这里按源码形状钉住本文件内的调用点。
+ * 脚本本体同型一行归 #1465、ci.yml 抽干额度 curl 归 workflow scope
+ * 补推，两处不在本钉子范围内（补推时按同法扩到 ci.yml）。
+ */
+describe("分页参数口径（源码级钉子）", () => {
+  it("本文件内 /api/sites 调用只用 limit/offset，不用已被 API 400 的旧参数", () => {
+    const self = readFileSync(resolve("scripts/check-rate-limit-exemption.test.ts"), "utf8");
+    const calls = [...self.matchAll(/\/api\/sites\?([A-Za-z]+)=[0-9]+&([A-Za-z]+)=[0-9]+/g)];
+    expect(calls.length, "本文件里找不到 /api/sites 分页调用（夹具被改没了？）").toBeGreaterThan(0);
+    for (const call of calls) {
+      expect([call[1], call[2]], `旧分页参数残留：${call[0]}（API 已明确 400）`).toEqual([
+        "limit",
+        "offset",
+      ]);
+    }
   });
 });

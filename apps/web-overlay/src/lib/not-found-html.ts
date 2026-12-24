@@ -54,6 +54,7 @@ export function notFoundHtml(missingPath: string): string {
   form { display: flex; gap: 8px; margin: 18px 0 6px; }
   input[type="search"] { flex: 1; min-width: 0; height: 42px; border: 1px solid #d5dae3; border-radius: 12px; padding: 0 14px; font-size: 14px; background: #fff; color: inherit; }
   button { height: 42px; border: 0; border-radius: 12px; padding: 0 18px; background: #3b5bdb; color: #fff; font-size: 14px; cursor: pointer; }
+  @media (max-width: 767px) { input[type="search"] { font-size: 16px; } }
   ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; }
   li a { display: block; border: 1px solid #e3e6ec; border-radius: 12px; padding: 10px 12px; text-decoration: none; color: inherit; }
   li a:hover { border-color: #b9c6f5; background: #f5f7ff; }

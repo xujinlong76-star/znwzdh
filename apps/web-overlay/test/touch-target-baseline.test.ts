@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { notFoundHtml } from "../src/lib/not-found-html";
 
 /**
  * F3 移动触控可读性与触达基线（2026-11-02）。
@@ -116,6 +117,14 @@ describe("顶栏触达尺寸（navigation-toolbar）", () => {
 });
 
 describe("无障碍细节（footer 分隔符与移动表单字号）", () => {
+  it("自包含真 404 页的搜索框在移动端至少 16px（防 iOS 聚焦缩放）", () => {
+    const html = notFoundHtml("/site/missing");
+    const mobileStyles = html.match(/@media \(max-width: 767px\)\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(mobileStyles, "真 404 HTML 应声明移动端搜索框字号规则").toMatch(
+      /input\[type="search"\][^{]*\{[^}]*font-size:\s*16px/,
+    );
+  });
+
   it("footer 用语义分组列表而非「·」分隔符（2026-11-21 改版）", () => {
     // 原实现 17 个链接 + 16 个「·」分隔符全塞进一个 flex-wrap，
     // 宽屏下自由折成 3 行、每行长度不均，视觉松垮。

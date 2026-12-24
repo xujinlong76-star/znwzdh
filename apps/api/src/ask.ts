@@ -16,6 +16,7 @@ import { sanitizeHistory, type ChatTurn } from "./ai-chat.ts";
 /** 问答候选：一条可引用的收藏（站点行 + 收藏备注/标签/时间）。 */
 export interface AskCandidate {
   siteId: string;
+  slug?: string | null;
   title: string;
   url: string;
   description: string | null;

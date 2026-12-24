@@ -9,10 +9,14 @@ import { canonicalUserId } from '@/lib/me-identity'
 /**
  * /search 的服务端取数。
  *
- * 不挂 Data Cache：中枢 /api/search 自身有 20s 响应缓存，这里再叠一层只会
- * 让刚点过的查询在页面上多停留一个窗口。失败返回 null，由页面把
- * 「检索服务没响应」与「零结果」分开渲染——把两者写成一个，用户会以为
- * 站点被删了。
+ * 缓存口径（2026-12-24 分面爬取防御小步 4② 订正）：中枢 /api/search 的
+ * 20s 只是 HTTP 响应头（private, max-age=20），不是服务端响应缓存——
+ * SSR 的 fetch 不吃浏览器私有缓存，此前每次 SSR 都真打中枢真算。现按
+ * 身份分档：无身份匿名主检索挂 60s Data Cache（归一化后的同组合重复
+ * 请求零中枢成本），带身份保持 revalidate=0 防跨用户串缓存。明示
+ * 副作用：匿名同词 60s 内重复搜不重复记 search 事件，热词微
+ * undercount。失败返回 null，由页面把「检索服务没响应」与「零结果」
+ * 分开渲染——把两者写成一个，用户会以为站点被删了。
  */
 interface SearchPageData {
   result: HubSearchResult | null
@@ -62,11 +66,12 @@ export async function loadSearchPage(
   // 只在第 1 页取——插件检索无分页，翻页再插一段插件分区会让分页语义错乱；
   // 无 q（纯标签/分类浏览）不取；取数失败（hubGet 返回 null）只隐藏分区。
   // 超时 5s（hubGet 默认 10s 太长，插件慢查询不得拖住整页首屏）；
-  // revalidate=0 不挂 Data Cache（中枢自有 20s 缓存，search.ts 头部口径）。
+  // 插件路 revalidate=0 不挂 Data Cache（小步 4② 只给主检索上缓存）。
   // A8：SSR 检索此前不带身份，中枢 recordSearch 因 identity 为空从不落库，
   // 登录用户的 /me/history 搜索记录恒为 0。主查询转发会话身份（签名头与
   // BFF 代理同口径）；身份读失败按匿名检索降级，不阻断结果页。
-  // 带身份的响应不进 Data Cache（本调用 revalidate=0），不会跨用户串缓存。
+  // 小步 4②：带身份主检索 revalidate=0 不进 Data Cache，防跨用户串
+  // 缓存；无身份匿名走 60s（副作用见文件头部：热词微 undercount）。
   let identityHeaders: Record<string, string> | undefined
   try {
     const session = await readServerSession()
@@ -86,7 +91,7 @@ export async function loadSearchPage(
   const [result, plugins] = await Promise.all([
     hubGet<HubSearchResult>(
       searchApiPath(q, page, tag, { category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect }),
-      0,
+      identityHeaders ? 0 : 60,
       10_000,
       identityHeaders,
     ),

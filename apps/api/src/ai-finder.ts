@@ -11,6 +11,7 @@ import { citationOfSite, type CopilotCitation } from "./copilot-grounding.ts";
 
 export interface FinderSite {
   siteId: string;
+  slug?: string | null;
   title: string;
   url: string;
   description: string | null;

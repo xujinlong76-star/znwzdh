@@ -10,6 +10,7 @@ import type { Site } from "@navhub/core";
 
 export interface CopilotCitation {
   siteId: string;
+  slug?: string | null;
   title: string;
   url: string;
   description: string | null;
@@ -20,9 +21,10 @@ export interface CopilotCitation {
  * @param site 站点行（只取 id / title / url / description）
  * @returns 引用对象
  */
-export function citationOfSite(site: Pick<Site, "id" | "title" | "url" | "description">): CopilotCitation {
+export function citationOfSite(site: Pick<Site, "id" | "slug" | "title" | "url" | "description">): CopilotCitation {
   return {
     siteId: site.id,
+    slug: site.slug ?? null,
     title: site.title,
     url: site.url,
     description: site.description ?? null,

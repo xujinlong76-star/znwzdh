@@ -180,6 +180,7 @@ export interface BriefHotPick {
 
 export interface BriefNewSite {
   id: string;
+  slug?: string | null;
   title: string;
   url: string;
   description: string | null;
@@ -267,6 +268,7 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
   // 新收录与站内榜同口径去重：历史重复行不该在简报里出现两次
   const mapped: BriefNewSite[] = dedupeRankedSites(newest).map((s) => ({
     id: s.id,
+    slug: s.slug ?? null,
     title: s.title,
     url: s.url,
     description: s.description ?? null,

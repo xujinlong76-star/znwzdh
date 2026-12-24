@@ -258,6 +258,35 @@ export function isLongRunningPath(path: string[] | string, method?: string): boo
   return segments.includes('ai')
 }
 
+/**
+ * 判断是否为 SSE 流式长连接路径（2026-12-24 连接池分池用）。
+ *
+ * hub 路由事前不知道响应 content-type（拿到响应头才知道），只能按路径段
+ * 白名单标记流式路走独立连接池，避免长流占满普通中枢池。清单与 api 侧
+ * setupSseStream 调用方一一对应（apps/api/src/routes/{ask,copilot,jobs,stats}.ts）：
+ * POST /api/ask、POST /api/copilot/chat、GET /api/jobs/stream、
+ * GET /api/jobs/:id/events、GET /api/admin/dashboard/stream。
+ * 新增 SSE 端点须同步登记此处；漏登记只是回落普通池（旧行为），不破安全。
+ * @param path 路径段数组（不含 api 前缀，与 hub 路由 cleanPath 同口径）
+ * @param method 请求方法
+ */
+export function isHubStreamingPath(path: string[], method: string): boolean {
+  const m = method.toUpperCase()
+  if (path.length === 1 && path[0] === 'ask') return m === 'POST'
+  if (path.length === 2 && path[0] === 'copilot' && path[1] === 'chat') return m === 'POST'
+  if (path.length === 2 && path[0] === 'jobs' && path[1] === 'stream') return m === 'GET'
+  if (path.length === 3 && path[0] === 'jobs' && path[2] === 'events') return m === 'GET'
+  if (
+    path.length === 3 &&
+    path[0] === 'admin' &&
+    path[1] === 'dashboard' &&
+    path[2] === 'stream'
+  ) {
+    return m === 'GET'
+  }
+  return false
+}
+
 /** 解析超时配置：非法/缺省时回落到默认值，不放大也不缩小到 0。长耗时端点自动放宽超时 */
 export function upstreamTimeoutMs(
   raw: string | undefined = process.env.NAVHUB_HUB_TIMEOUT_MS,

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { migrateColumns, migrateWorkspaceBlobs, cleanupOrphanPluginCategories } from "./migrate.ts";
+import { migrateColumns, migrateSiteSlugs, migrateWorkspaceBlobs, cleanupOrphanPluginCategories } from "./migrate.ts";
 import { runVersionedMigrations } from "./migrations/schema-migrations.ts";
 import { JOBS_TABLE_DDL_PG, JOBS_TABLE_DDL_SQLITE } from "./jobs-schema.ts";
 import { PLUGIN_TAPS_TABLE_DDL_PG, PLUGIN_TAPS_TABLE_DDL_SQLITE } from "./plugin-taps-schema.ts";
@@ -87,6 +87,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS categories_slug_idx ON categories(slug) WHERE 
 
 CREATE TABLE IF NOT EXISTS sites (
   id TEXT PRIMARY KEY,
+  slug TEXT,
   url TEXT NOT NULL,
   title TEXT NOT NULL,
   title_en TEXT,
@@ -170,6 +171,8 @@ CREATE TABLE IF NOT EXISTS site_facets (
   PRIMARY KEY (site_id, facet_key, facet_value)
 );
 CREATE INDEX IF NOT EXISTS site_facets_key_val_idx ON site_facets(facet_key, facet_value);
+-- 分面汇总 GROUP BY LOWER(facet_key), LOWER(facet_value) 的表达式覆盖索引（2026-12-24 治慢 A 步；存量库由迁移 20261224_facet_summary_indexes 补建，sites_elig_cover_idx 含 deleted_at 只能走迁移）
+CREATE INDEX IF NOT EXISTS site_facets_lower_key_val_site_idx ON site_facets(LOWER(facet_key), LOWER(facet_value), site_id);
 CREATE INDEX IF NOT EXISTS site_facets_site_idx ON site_facets(site_id);
 
 CREATE TABLE IF NOT EXISTS site_relations (
@@ -1046,6 +1049,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS categories_slug_idx ON categories(slug) WHERE 
 
 CREATE TABLE IF NOT EXISTS sites (
   id TEXT PRIMARY KEY,
+  slug TEXT,
   url TEXT NOT NULL,
   title TEXT NOT NULL,
   title_en TEXT,
@@ -1120,6 +1124,8 @@ CREATE TABLE IF NOT EXISTS site_facets (
   PRIMARY KEY (site_id, facet_key, facet_value)
 );
 CREATE INDEX IF NOT EXISTS site_facets_key_val_idx ON site_facets(facet_key, facet_value);
+-- 分面汇总 GROUP BY LOWER(facet_key), LOWER(facet_value) 的表达式覆盖索引（2026-12-24 治慢 A 步；存量库由迁移 20261224_facet_summary_indexes 补建，sites_elig_cover_idx 含 deleted_at 只能走迁移）
+CREATE INDEX IF NOT EXISTS site_facets_lower_key_val_site_idx ON site_facets(LOWER(facet_key), LOWER(facet_value), site_id);
 CREATE INDEX IF NOT EXISTS site_facets_site_idx ON site_facets(site_id);
 
 CREATE TABLE IF NOT EXISTS site_relations (
@@ -1999,6 +2005,9 @@ export async function openDb(config: {
     // 顺序不能反：存量重复会让 CREATE UNIQUE INDEX 失败，而那里是逐语句 try/catch，
     // 失败等于静默跳过索引 —— 看起来迁移成功，实际约束从未生效。
     await runVersionedMigrations(db);
+    // slug 空缺补齐（2026-12-24）：不走 createSite 的插入路径（快照/插件包/直插）
+    // 留下的 NULL 行在此补齐；无待补行时一条查询返回。只补 NULL、永不重写。
+    await migrateSiteSlugs(db);
     await migrateWorkspaceBlobs(db);
 
     await cleanupOrphanPluginCategories(db, { skip: config.skipOrphanCleanup });
@@ -2065,6 +2074,7 @@ export async function openDb(config: {
 
   // 同 sqlite 分支：dedupe 必须早于 users_email_unique_idx 的创建（在 migrateSiteIndexes 内）。
   await runVersionedMigrations(db);
+  await migrateSiteSlugs(db);
   await migrateWorkspaceBlobs(db);
 
 

@@ -56,6 +56,7 @@ const siteCoreShape = {
 export const SitePayload = z.looseObject({
   ...siteCoreShape,
   // 常用但不保证恒有值的字段：显式声明类型，便于生成的文档说明语义
+  slug: z.string().nullable().optional(),
   titleEn: z.string().nullable().optional(),
   description: z.string().nullable().optional(),
   descriptionEn: z.string().nullable().optional(),

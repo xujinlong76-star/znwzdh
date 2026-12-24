@@ -37,6 +37,7 @@ import { copyText } from '@/lib/clipboard'
 import { safeHref } from '@/lib/safe-url'
 import type { SiteCardSpan, SiteQuickLink } from '@/lib/modular/workspace-layout-v2'
 import { cn } from '@/lib/utils'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 export interface UseSiteItemControllerParams {
   item: NavigationSubItem
@@ -214,7 +215,7 @@ function useSiteItemControllerImpl({
   const healthState = siteHealthState(item.health)
   const topAlternative = item.relations?.find((r) => r.relationType === 'alternative')
   const hasSiteDetail = !item.id.startsWith('custom_site_')
-  const siteDetailHref = `/site/${encodeURIComponent(item.id)}`
+  const siteDetailHref = siteDetailPath(item)
 
   const dialKeyshortcuts = [
     'Space',

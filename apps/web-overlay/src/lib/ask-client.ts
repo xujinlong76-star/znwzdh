@@ -29,6 +29,7 @@ export interface AskStatus {
 
 export interface AskCitationCard {
   siteId: string
+  slug?: string | null
   title: string
   url: string
   description: string | null

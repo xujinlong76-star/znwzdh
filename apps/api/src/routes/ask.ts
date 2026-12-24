@@ -72,6 +72,7 @@ const askSchema = z.object({
 /** 引用卡片：只渲染服务端返回的引用表，不渲染模型原文里的任何链接。 */
 export interface AskCitationCard {
   siteId: string;
+  slug?: string | null;
   title: string;
   url: string;
   description: string | null;
@@ -85,6 +86,7 @@ export interface AskCitationCard {
 function cardOf(c: AskCandidate, referenceOnly = false): AskCitationCard {
   return {
     siteId: c.siteId,
+    slug: c.slug ?? null,
     title: c.title,
     url: c.url,
     description: c.description,

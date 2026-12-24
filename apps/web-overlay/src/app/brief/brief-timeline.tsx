@@ -10,6 +10,7 @@ import {
   type BriefTimelineHistory,
 } from '@/lib/brief-history-projection'
 import { humanizeBriefOpening } from '@/lib/brief-copy'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 历史简报时间线（/brief 页底部区块）。
@@ -98,7 +99,7 @@ function TimelineDay({ day }: { day: BriefTimelineDay }) {
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
             {day.newSites.map((site) => (
               <li key={site.id} className="min-w-0">
-                <Link href={`/site/${encodeURIComponent(site.id)}`} className="text-link hover:underline">
+                <Link href={siteDetailPath(site)} className="text-link hover:underline">
                   {site.title}
                 </Link>
               </li>

@@ -25,6 +25,7 @@ import type { HubSite } from '@/lib/navhub-api/types'
 
 export interface HotSiteCard {
   id: HubSite['id']
+  slug?: HubSite['slug']
   url: HubSite['url']
   title: HubSite['title']
   description?: HubSite['description']
@@ -41,6 +42,7 @@ export interface HotSiteCard {
 export function projectHotSite(site: HubSite): HotSiteCard {
   const card: HotSiteCard = {
     id: site.id,
+    slug: site.slug,
     url: site.url,
     title: site.title,
     description: site.description,

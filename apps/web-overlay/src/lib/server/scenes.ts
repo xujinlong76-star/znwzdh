@@ -11,6 +11,7 @@ import type { SiteToolFacts } from '../site-decision'
 
 interface HubSceneSite {
   siteId: string
+  slug?: string | null
   title: string
   url: string
   description: string | null

@@ -23,6 +23,8 @@ import {
   migrateSiteIndexes,
   migrateEventIdentity,
   migrateCategorySlugs,
+  migrateSiteSlugs,
+  rollbackSiteSlugs,
   migrateWorkspaceBlobs,
   migrateWantedSearches,
   migrateBetterAuthTables,
@@ -37,6 +39,7 @@ import {
   migrateSiteReportsAndReviews,
   migrateSitesPatrolIndex,
   migrateSitesSubCategoryIndex,
+  migrateFacetSummaryIndexes,
   withMigrationTransaction,
   recordMigrationFailure,
 } from "../migrate.ts";
@@ -782,6 +785,27 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
   },
   {
+    // 2026-12-24 SEO slug 化：sites.slug 回填（详情 URL /site/{uuid} → /site/{slug}）。
+    // 列由 COLUMN_ALTERS 补齐（每次启动 migrateColumns 无条件跑），本版本做
+    // 存量回填 + 部分唯一索引并记账；此后每次启动 migrateSiteSlugs 幂等补
+    // NULL 行（覆盖不走 createSite 的插入路径）。回滚见 MIGRATION_ROLLBACKS。
+    version: "20261224_site_slugs",
+    checksum: "v1_site_slugs",
+    name: "站点详情 slug 回填与唯一索引（/site/{slug}）",
+    up: async (db: Db) => {
+      await migrateSiteSlugs(db);
+    },
+  },
+  {
+    // 2026-12-24 治慢 A 步：分面汇总覆盖索引，守卫 facet-summary-index.test.ts。
+    version: "20261224_facet_summary_indexes",
+    checksum: "v1_facet_summary_indexes",
+    name: "分面汇总慢查询覆盖索引 site_facets_lower_key_val_site_idx + sites_elig_cover_idx",
+    up: async (db: Db) => {
+      await migrateFacetSummaryIndexes(db);
+    },
+  },
+  {
     version: LANG_TO_LANGUAGE_VERSION,
     checksum: "v2_lang_to_language_provenance",
     name: "S1 lang→language 分面归一（逐行来源记录）",
@@ -913,6 +937,10 @@ export const MIGRATION_ROLLBACKS: Record<
   "20261202_category_tree_restructure": {
     rollback: rollbackCategoryTreeRestructure,
     note: "反向迁移站点、47 叶搬回原根、删空新叶、补回 5 根行",
+  },
+  "20261224_site_slugs": {
+    rollback: rollbackSiteSlugs,
+    note: "清全部 sites.slug 并摘 sites_slug_idx（列保留）；先部署旧代码再回滚，否则下次启动重新回填",
   },
   [LANG_TO_LANGUAGE_VERSION]: {
     rollback: rollbackLangToLanguage,

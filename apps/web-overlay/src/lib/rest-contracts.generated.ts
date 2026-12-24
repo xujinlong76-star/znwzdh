@@ -100,6 +100,7 @@ export interface SearchResponse {
       };
       createdAt: number;
       updatedAt: number;
+      slug?: string | null;
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
@@ -170,6 +171,7 @@ export interface SearchResponse {
       };
       createdAt: number;
       updatedAt: number;
+      slug?: string | null;
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
@@ -224,6 +226,7 @@ export type SiteListResponse = ({
   };
   createdAt: number;
   updatedAt: number;
+  slug?: string | null;
   titleEn?: string | null;
   description?: string | null;
   descriptionEn?: string | null;
@@ -340,6 +343,7 @@ export interface RankTrendingResponse {
       };
       createdAt: number;
       updatedAt: number;
+      slug?: string | null;
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
@@ -391,6 +395,7 @@ export interface RankNewResponse {
       };
       createdAt: number;
       updatedAt: number;
+      slug?: string | null;
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
@@ -964,6 +969,7 @@ export interface SitePayload {
   };
   createdAt: number;
   updatedAt: number;
+  slug?: string | null;
   titleEn?: string | null;
   description?: string | null;
   descriptionEn?: string | null;
@@ -1171,6 +1177,7 @@ export interface FavoritesListResponse {
       };
       createdAt: number;
       updatedAt: number;
+      slug?: string | null;
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
@@ -2117,6 +2124,7 @@ export interface CollectionDetailResponse {
     };
     createdAt: number;
     updatedAt: number;
+    slug?: string | null;
     titleEn?: string | null;
     description?: string | null;
     descriptionEn?: string | null;
@@ -2797,6 +2805,7 @@ export interface FavoriteCreateResponse {
       };
       createdAt: number;
       updatedAt: number;
+      slug?: string | null;
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
@@ -2855,6 +2864,7 @@ export interface FavoriteUpdateResponse {
       };
       createdAt: number;
       updatedAt: number;
+      slug?: string | null;
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
@@ -3008,6 +3018,7 @@ export interface SiteBatchResponse {
     };
     createdAt: number;
     updatedAt: number;
+    slug?: string | null;
     titleEn?: string | null;
     description?: string | null;
     descriptionEn?: string | null;

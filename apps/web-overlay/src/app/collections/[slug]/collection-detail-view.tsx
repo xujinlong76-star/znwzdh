@@ -35,6 +35,7 @@ import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
 import { humanizeCollectionDescription } from '@/lib/public-copy'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 
 /**
@@ -784,7 +785,7 @@ ${items}
                                 {isCompleted ? '已掌握' : '标记已学'}
                               </Button>
                               <Link
-                                href={`/site/${encodeURIComponent(site.id)}`}
+                                href={siteDetailPath(site)}
                                 className="text-xs text-primary hover:underline underline-offset-4 px-2 py-1"
                               >
                                 站内详情
@@ -868,7 +869,7 @@ ${items}
                     {/* 站内详情内链：与 SSG 的 /site/{id} 一起进首屏 HTML */}
                     <div className="mt-2 flex justify-end">
                       <Link
-                        href={`/site/${encodeURIComponent(site.id)}`}
+                        href={siteDetailPath(site)}
                         className="text-xs text-primary hover:underline underline-offset-4"
                       >
                         站内详情

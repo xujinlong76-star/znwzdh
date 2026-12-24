@@ -22,7 +22,8 @@ describe('卡片标题站内详情内链', () => {
   // S2 迁移（2026-11-26）：标准档标题内链经 SiteCard href/titleLinkProps 传
   // （href={hasSiteDetail ? siteDetailHref : undefined} 形态），紧凑/富卡不变。
   it('三种密度都渲染 /site/{id} 标题内链', () => {
-    expect(code).toContain('const siteDetailHref = `/site/${encodeURIComponent(item.id)}`')
+    // 2026-12-24 slug 化：内链走 siteDetailPath（slug 优先、缺失退 id）
+    expect(code).toContain('const siteDetailHref = siteDetailPath(item)')
     // 3 处标题内链 + detailAction() 里 1 处共用操作入口。
     // W31：WIP 把标准/富卡/紧凑三档标题统一走 SiteCard 的 href 条件 prop，
     // 且多带一个编辑态守卫（编辑态不渲染内链），形态由

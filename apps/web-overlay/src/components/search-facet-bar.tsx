@@ -14,7 +14,9 @@ import { cn } from '@/lib/utils'
  * 用户找工具的真实需求恰恰是复合维度（如「开源 + Web + 自托管」），
  * 两级分类树无法表达——这是信息组织 MECE 破裂的直接解法。
  *
- * 全部用 <Link>：筛选态可分享、可回退、可被爬虫跟随。单选维度（pricing）
+ * 全部用 <Link rel="nofollow">：筛选态可分享、可回退；nofollow 断爬虫沿
+ * 分面组合链接图的扩散（2026-12-24 分面爬取防御小步 2），用户点击不受影响。
+ * 单选维度（pricing）
  * 点击即替换，多选维度（platform/form）点击即增删。
  *
  * 移动端（<640）默认折叠（同行设计 P0-2）：五组分面在 390 纵向堆约 300px，
@@ -122,6 +124,7 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
         <span className="flex items-center gap-2">
           {selectedCount > 0 ? (
             <Link
+              rel="nofollow"
               href={clearHref(base)}
               className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
             >
@@ -155,6 +158,7 @@ export function SearchFacetBar({ groups, q, tag, category, selected }: SearchFac
                   const active = picked.includes(opt.value)
                   return (
                     <Link
+                      rel="nofollow"
                       key={opt.value}
                       href={toggleHref(base, group.key, opt.value, multiselect)}
                       aria-current={active ? true : undefined}

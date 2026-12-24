@@ -94,6 +94,12 @@ export interface SiteAction {
   urlTemplate: string;
   placeholder?: string | undefined;
   icon?: string | undefined;
+  /** 官网子站快捷入口分组（2026-12-24 样板；无 {q} 的直达子站链接用） */
+  group?: string | undefined;
+  /** 子站一句话说明 */
+  description?: string | undefined;
+  /** 子站知名度分（越大越靠前；缺失=未评估，退化为策划序） */
+  popularity?: number | undefined;
 }
 
 export type SiteRelationType =
@@ -110,6 +116,8 @@ export interface SiteRelation {
   id?: string | undefined;
   sourceSiteId?: string | undefined;
   targetSiteId?: string | null | undefined;
+  /** 目标站 slug（详情内链 /site/{slug} 用；读时富化，不落关系表） */
+  targetSlug?: string | null | undefined;
   targetTitle: string;
   targetUrl: string;
   relationType: SiteRelationType;
@@ -130,6 +138,14 @@ export interface SiteLiveMetrics {
 
 export interface Site {
   id: Id;
+  /**
+   * URL 标识（/site/{slug}，全局唯一，含软删行）。
+   *
+   * 可空是过渡口径：存量行由启动期 migrateSiteSlugs 回填、新建即分配，
+   * 回填前 /site/{id} 的 UUID 形态继续可用并由路由 301 到 slug 形态。
+   * 落库后冻结：改名/改 URL 不重写（URL 是已发布资产）。
+   */
+  slug?: string | null;
   url: string;
   title: string;
   titleEn?: string | null;

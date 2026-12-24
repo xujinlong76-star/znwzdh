@@ -33,6 +33,13 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 
 export const SITE_CONTENT_PATH = 'src/navsphere/content/site.json'
 
+/**
+ * 工信部备案号代码默认值（2026-12-24 William 定，号码经 Gemini 研究确认）。
+ * 国内站点页脚必须展示备案号并链 beian.miit.gov.cn；生产 settings 无 footer
+ * 段时页脚曾整段不显示，故读侧归一化以此兜底，后台 footer.icp 自定义优先。
+ */
+export const DEFAULT_ICP = '京ICP备13037175号'
+
 /** 首页可被后台编排/开关的板块键（顺序与开关共用同一组键名） */
 export const HOME_SECTION_KEYS = ['aiFinder', 'dramaCinema', 'onboarding'] as const
 export type HomeSectionKey = (typeof HOME_SECTION_KEYS)[number]
@@ -218,7 +225,7 @@ export function normalizeSettings(raw: unknown): SiteSettings {
     ? appearance.themeColor.trim().toLowerCase()
     : undefined
   const footerText = text(footer.text, 200)
-  const footerIcp = text(footer.icp, 60)
+  const footerIcp = text(footer.icp, 60) ?? DEFAULT_ICP
   const tagline = text(basic.tagline, 120)
 
   const announcementSrc = (src.announcement ?? {}) as Record<string, unknown>

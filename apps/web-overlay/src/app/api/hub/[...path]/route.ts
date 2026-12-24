@@ -19,6 +19,7 @@ import {
   checkWriteOrigin,
   createDeadline,
   decodeBody,
+  isHubStreamingPath,
   isNullBodyStatus,
   isStreamingContentType,
   isTextContentType,
@@ -434,6 +435,9 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
         // 不因此放宽：外层 deadline signal 在 finally 前一直有效，慢体
         // 到点仍被 upstreamSignal abort；流式才在下方 clear 外层。
         headerTimeoutOnly: true,
+        // SSE 长流走独立连接池（2026-12-24）：事前按路径段白名单标记，
+        // 长流占满流式池也不饿死普通中枢请求。见 isHubStreamingPath。
+        hubStreamingPool: isHubStreamingPath(cleanPath, method),
         // 备份下载走流式透传、不进内存；上限只拦声明长度，512MB 覆盖全量备份体量。
         maxBytes: 512 * 1024 * 1024,
         signal: upstreamSignal,

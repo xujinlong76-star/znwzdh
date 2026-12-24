@@ -21,6 +21,7 @@ import { ogImageUrl } from '@/lib/seo/og-text'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { canonicalSimilarDomainParam } from '@/lib/similar-helpers'
 import { clampMetaDescription } from '@/lib/seo/site-description'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（use cache + hub Data Cache）。
 
@@ -141,7 +142,7 @@ export default async function SimilarDomainPage({
             '@type': 'ListItem',
             position: idx + 1,
             name: item.site.title,
-            url: `${origin}/site/${encodeURIComponent(item.site.id)}`,
+            url: `${origin}${siteDetailPath(item.site)}`,
             description: item.site.description ?? item.matchSummary ?? undefined,
           })),
         }

@@ -193,14 +193,14 @@ export const Sidebar = memo(function Sidebar({
   }
 
   // 渲染分类图标：无图标用默认图标，URL 图标用图片渲染
-  const renderIcon = (iconName?: string) => {
+  const renderIcon = (iconName?: string, title?: string) => {
     if (!iconName) return <NAV_ICON_FALLBACK className="h-4 w-4" />;
 
     if (isIconUrl(iconName)) {
       return (
         <Image
           src={iconName}
-          alt=""
+          alt={title ? `${title} 图标` : ''}
           width={16}
           height={16}
           className="h-4 w-4"
@@ -701,7 +701,7 @@ export const Sidebar = memo(function Sidebar({
                             className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-primary"
                           />
                         )}
-                        {renderIcon(category.icon)}
+                        {renderIcon(category.icon, category.title)}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="right" sideOffset={10} className="flex items-center gap-1.5">
@@ -750,7 +750,7 @@ export const Sidebar = memo(function Sidebar({
                         : "border-border/50 bg-muted/45 text-muted-foreground group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary"
                     )}
                   >
-                    {renderIcon(category.icon)}
+                    {renderIcon(category.icon, category.title)}
                   </span>
                   <span
                     className="truncate min-w-0 flex-1 text-left"

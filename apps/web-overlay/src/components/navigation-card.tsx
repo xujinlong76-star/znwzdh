@@ -54,7 +54,9 @@ import { useMediaQueryMatch } from '@/components/initial-view-mode-context'
  * 固定（横幅 h-28 / 标准卡大图标 w-12 h-12），图片懒加载、加载失败时
  * 回落为与图标管线同款的确定性渐变首字母徽标——盒子尺寸不变，所以
  * 图片无论成功、失败还是还在加载，卡片都不会发生布局偏移。
- * 图片本身是装饰性的（标题已是链接文本），aria-hidden，不进读屏。
+ * 图片对读屏是装饰性的（标题已是链接文本），外层 aria-hidden 不进读屏；
+ * alt 仍写真实站点名（与 SiteFavicon 同口径），服务图片搜索——此前
+ * alt="" 致首页 32/40 张品牌图标图无文本信号（SEO 审计 2026-12-24）。
  */
 function CardThumbnailVisual({
   thumbnail,
@@ -102,7 +104,7 @@ function CardThumbnailVisual({
       {!imgFailed ? (
         <img
           src={thumbnail.src}
-          alt=""
+          alt={title ? `${title} 图标` : '站点图标'}
           width={imgWidth}
           height={imgHeight}
           loading="lazy"

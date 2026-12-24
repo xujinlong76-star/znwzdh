@@ -61,7 +61,7 @@ function LaunchpadSquircleIcon({
       >
         <img
           src={thumbnail.src}
-          alt=""
+          alt={item.title ? `${item.title} 图标` : '站点图标'}
           width={48}
           height={48}
           loading="lazy"

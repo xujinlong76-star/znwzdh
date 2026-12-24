@@ -1,0 +1,61 @@
+# CodeQL 高级配置（2026-12-15 由 Default setup 切换）
+#
+# 切换原因：Default setup 串行化运行且不取消旧 run，同一 PR 多次 push
+# 会积压多个排队 run（实测排队 54–62 个中 CodeQL 占 55%+，见
+# 「等待另一个串行化运行」）。高级配置加 concurrency + cancel-in-progress，
+# 同 ref 新 run 自动取消旧 run，根治积压。
+# 扫描强度不降：config-file 指回 .github/codeql/codeql-config.yml
+# （security-extended + paths-ignore 原样沿用）。
+# 切换后须在 Settings > Code security 关闭 CodeQL Default setup，避免双跑。
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    - cron: '27 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      security-events: write
+      packages: read
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: javascript-typescript
+            build-mode: none
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          config-file: .github/codeql/codeql-config.yml
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"

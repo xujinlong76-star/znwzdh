@@ -1203,9 +1203,9 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
 
       const schema = z.object({
         domains: z
-          .array(z.enum(["search_history", "events_profile", "vault", "crdt", "llm_config"]))
+          .array(z.enum(["search_history", "events_profile", "vault", "crdt", "llm_config", "favorites"]))
           .min(1)
-          .max(5),
+          .max(6),
       });
 
       const parsed = schema.safeParse(req.body ?? {});
@@ -1214,6 +1214,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       }
 
       const pruned: Record<string, number> = {};
+      let clearEpoch: number | undefined;
       for (const domain of parsed.data.domains) {
         if (domain === "search_history") {
           pruned.search_history = await ctx.repo.runCount(
@@ -1235,6 +1236,14 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
             "DELETE FROM user_vault_sync WHERE user_id = ?",
             ["crdt:" + canonical],
           );
+        } else if (domain === "favorites") {
+          // 清除触发点②（198 契约 2）：与 DELETE /api/favorites 同一 store
+          // 函数，同事务 epoch+1 + 软删收藏 + 删文件夹 + 审计；「清全部
+          // 个性化」从此真清收藏，不再文案承诺与实况落差。
+          const cleared = await ctx.repo.clearFavorites(canonical, { ip: req.ip, via: "prune" });
+          pruned.favorites = cleared.removed;
+          pruned.favorite_folders = cleared.foldersRemoved;
+          clearEpoch = cleared.clearEpoch;
         } else if (domain === "llm_config") {
           pruned.llm_config = await ctx.repo.runCount(
             "DELETE FROM user_llm_configs WHERE identity = ?",
@@ -1254,7 +1263,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
       });
 
-      return { ok: true, identity: canonical, pruned };
+      return { ok: true, identity: canonical, pruned, ...(clearEpoch !== undefined ? { clearEpoch } : {}) };
     },
   );
 
@@ -1668,6 +1677,10 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           at: z.number().optional(),
         })).max(500),
         since: z.number().optional(),
+        // clear_epoch（198 契约 3/4）：可选，旧客户端不带视为 0；带旧代际
+        // 且 ops 非空整批拒绝（epochRejected），pull 照常。结构非法整批 400，
+        // 与 siteId 等结构字段同口径，不让脏代际静默降级成 0 绕过门控。
+        clearEpoch: z.number().int().min(0).max(1_000_000_000).optional(),
         // 3d 分页：传 limit 或 cursor 才进入分页模式；不传 = 旧协议全量返回
         limit: z.number().int().min(1).max(5000).optional(),
         cursor: z.string().max(4096).optional(),
@@ -1691,7 +1704,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         }
         return op;
       });
-      let applied: { applied: number; version: number; skippedSiteIds: string[]; clampedOps: number };
+      let applied: { applied: number; version: number; skippedSiteIds: string[]; clampedOps: number; clearEpoch: number; epochRejected: number };
       let slice: Awaited<ReturnType<typeof ctx.repo.listFavoritesSince>>;
       let folders: Awaited<ReturnType<typeof ctx.repo.listFavoriteFolders>>;
       let siteMap: Map<string, unknown>;
@@ -1700,7 +1713,7 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
           ? { limit: parsed.data.limit, cursor: parsed.data.cursor }
           : undefined;
       try {
-        applied = await ctx.repo.applyFavoriteOps(canonical, ops);
+        applied = await ctx.repo.applyFavoriteOps(canonical, ops, parsed.data.clearEpoch ?? 0);
         recordUserCenterMetric("favoritesSync.opsSubmitted", parsed.data.ops.length);
         [slice, folders] = await Promise.all([
           ctx.repo.listFavoritesSince(canonical, parsed.data.since ?? 0, page),
@@ -1758,6 +1771,11 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
         skippedSiteIds: applied.skippedSiteIds,
         // 3c：被钳进 [now−30d, now+5min] 的 op 数，客户端据此校时
         clampedOps: applied.clampedOps,
+        // 恒带当前代际（含 pull-only）：新客户端学习 epoch 的唯一通道；
+        // epochRejected>0 = 整批旧代际 ops 被拒、未应用，客户端须丢弃
+        // 本地队列并全量重拉（客户端②），不得自动重推。
+        clearEpoch: applied.clearEpoch,
+        epochRejected: applied.epochRejected,
         // 分页模式未拉完时 version 只报本页进度（slice.version），
         // 全量水位只在末页/旧协议回——否则客户端提前推进游标会漏页。
         version: page ? slice.version : Math.max(applied.version, slice.version),
@@ -1994,7 +2012,8 @@ export const meRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opt
       target: canonical,
       diff: counts,
     }).catch(() => { /* 审计写入失败不阻断主操作（与全站审计口径一致） */ return undefined; });
-    return { ok: true, deleted: counts };
+    // 注销触发点③：deleteUserData 内 epoch 墓碑 +1 保留，防同 identity 复用回灌。
+    return { ok: true, deleted: counts, clearEpoch: await ctx.repo.getClearEpoch(canonicalIdentity) };
   });
 
   app.post(

@@ -20,6 +20,7 @@ import { getSearchHistoryAll, type SearchHistoryItem } from "./history.ts";
 import type { UserSettingsRecord } from "./settings.ts";
 import type { UserLlmConfigRecord } from "./llm-config.ts";
 import { genericDeleteDomains } from "../data-inventory.ts";
+import { getClearEpoch, raiseClearEpochTo } from "./clear-epoch.ts";
 import { listWatchEntries } from "./watchlist.ts";
 import { listCustomSites, type CustomSiteRecord } from "./custom-sites.ts";
 import { listWantedSearches, type WantedSearchRecord } from "./wanted-searches.ts";
@@ -588,6 +589,11 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
         : await count("SELECT COUNT(*) AS c FROM users WHERE id = ? AND id LIKE '%:%'", [identity]),
     };
 
+    // clear_epoch 注销触发点（198 契约 2）：先读当前代际，通用删除会删掉
+    // user_sync_state 行，删后以 epoch+1 重建 favorites 墓碑行——同 identity
+    // 复用（重注册/OAuth 同 id）时旧设备旧 epoch ops 仍被拒，不回灌新账号。
+    // 墓碑行只含 identity+domain+epoch+时间戳，不含任何用户内容。
+    const epochBeforeDelete = await getClearEpoch(repo, identity);
     // 通用路径：清单里 disposition=delete 的表按 owner 列精确删除
     // revoked_users 为 retain（墓碑）：注销不删，旧 JWT 凭此拒绝重建会话，见 data-inventory.ts。
     // （收藏/收藏夹/历史/事件/画像/LLM 配置/设置/评价/会话/通知/令牌）。
@@ -695,6 +701,7 @@ export async function deleteUserData(repo: Repository, identity: string): Promis
       await repo.run("DELETE FROM users WHERE id = ? AND id LIKE '%:%'", [identity]);
     }
 
+    await raiseClearEpochTo(repo, identity, epochBeforeDelete + 1);
     return counts;
   });
 }

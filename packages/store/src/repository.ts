@@ -114,6 +114,7 @@ import * as wantedSearchesRepo from "./repository/wanted-searches.ts";
 import * as userDataRepo from "./repository/user-data.ts";
 import * as userDataImportRepo from "./repository/user-data-import.ts";
 import * as safetyRepo from "./repository/safety.ts";
+import * as clearEpochRepo from "./repository/clear-epoch.ts";
 import * as txRepo from "./repository/transaction.ts";
 export * from "./repository/records.ts";
 export { bindSqlite, normalizeTokenScopes, slugify, toPgSql } from "./repository/dialect.ts";
@@ -1152,9 +1153,14 @@ async savedPluginEmbeddings(filter?: {
     return favoritesRepo.updateFavorite(this, userId, siteId, patch);
   }
 
-/** 软删某用户的全部收藏，返回删除数。 */
-  async clearFavorites(userId: string): Promise<number> {
-    return favoritesRepo.clearFavorites(this, userId);
+/** 清空云端收藏：同事务 epoch+1 + 软删墓碑 + 删文件夹 + 审计（198①）。 */
+  async clearFavorites(userId: string, audit?: { ip?: string | undefined; via: string }): Promise<favoritesRepo.ClearFavoritesResult> {
+    return favoritesRepo.clearFavorites(this, userId, audit);
+  }
+
+  /** 收藏清除代际当前值（无行=0，从未清除）。 */
+  async getClearEpoch(identity: string): Promise<number> {
+    return clearEpochRepo.getClearEpoch(this, identity);
   }
 
   /** 收藏回收站：读某用户的墓碑列表（deleted_at 倒序，limit 默认 200） */
@@ -1196,8 +1202,8 @@ async savedPluginEmbeddings(filter?: {
   }
 
   /** 批量应用客户端收藏 ops（LWW + 事务；U-371：回传被跳过的 siteId；3c：回传被钳制的 op 数） */
-  async applyFavoriteOps(userId: string, ops: favoritesRepo.FavoriteOp[]): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number }> {
-    return favoritesRepo.applyFavoriteOps(this, userId, ops);
+  async applyFavoriteOps(userId: string, ops: favoritesRepo.FavoriteOp[], requestClearEpoch = 0): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number; clearEpoch: number; epochRejected: number }> {
+    return favoritesRepo.applyFavoriteOps(this, userId, ops, requestClearEpoch);
   }
 
   /* ------------------------- 追剧清单 ------------------------- */

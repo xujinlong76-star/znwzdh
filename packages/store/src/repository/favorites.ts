@@ -12,6 +12,7 @@ import {
 } from "./dialect.ts";
 import { chunkList, inPredicate } from "../sql-in.ts";
 import { clampOpTimestamp, fetchSyncPageRows, type SyncPageRequest } from "../sync-protocol.ts";
+import { bumpClearEpoch, getClearEpoch } from "./clear-epoch.ts";
 
 /**
  * 收藏同步（M1）：批量 ops + 版本游标 + 墓碑软删。
@@ -383,8 +384,20 @@ export async function applyFavoriteOps(
   repo: Repository,
   userId: string,
   ops: FavoriteOp[],
-): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number }> {
+  // 请求携带的清除代际；旧客户端不带 = 0（198 契约 4）。账号 epoch=0 时
+  // 行为与旧协议完全一致；epoch>0 后旧代际整批拒绝、pull 不受影响。
+  requestClearEpoch = 0,
+): Promise<{ applied: number; version: number; skippedSiteIds: string[]; clampedOps: number; clearEpoch: number; epochRejected: number }> {
   return repo.withTransaction(async () => {
+    // epoch 比对必须与应用 ops 同事务：清除与同步竞态先到者胜——清除后到
+    // 则墓碑盖掉刚同步的，同步后到则 epoch 不符全拒，绝不半批复活。
+    // 请求 epoch > 当前不可能发生（epoch 只由服务端递增），防御性按相等
+    // 处理正常 LWW，不为伪造的未来 epoch 开后门也不误伤。
+    const clearEpoch = await getClearEpoch(repo, userId);
+    if (ops.length > 0 && requestClearEpoch < clearEpoch) {
+      const version = await currentVersion(repo, userId, 0);
+      return { applied: 0, version, skippedSiteIds: [], clampedOps: 0, clearEpoch, epochRejected: ops.length };
+    }
     let applied = 0;
     let clampedOps = 0;
     const skippedSiteIds: string[] = [];
@@ -479,7 +492,7 @@ export async function applyFavoriteOps(
     }
 
     const version = await currentVersion(repo, userId, 0);
-    return { applied, version, skippedSiteIds, clampedOps };
+    return { applied, version, skippedSiteIds, clampedOps, clearEpoch, epochRejected: 0 };
   });
 }
 
@@ -603,13 +616,46 @@ export async function updateFavorite(
   return { ok: true, favorite: rowToFavorite(updated) };
 }
 
-/** 清空云端收藏（本地 localStorage 由前端自行处理）；软删墓碑供其它端同步删除 */
-export async function clearFavorites(repo: Repository, userId: string): Promise<number> {
-  const now = Date.now();
-  return repo.runCount(
-    "UPDATE favorites SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL",
-    [now, now, userId],
-  );
+export interface ClearFavoritesResult {
+  removed: number;
+  foldersRemoved: number;
+  clearEpoch: number;
+}
+
+/**
+ * 清空云端收藏（198 契约 2，三触发点共用）：同一事务内 epoch+1 + 收藏全
+ * 软删墓碑（供其它端增量同步删除、回收站 90 天可恢复单条）+ 文件夹物理删
+ * （文件夹名是个人数据，「已清除」后不留云端残留）+ 审计（auditStrict，
+ * 与清除原子提交）。本地 localStorage 由前端自行处理。
+ * 回收站清空（clearTrashedFavorites 物理删墓碑）不走这里、不递增 epoch：
+ * 条目此前已逐条删除，非全量清除语义（198 契约 2 明示决定）。
+ */
+export async function clearFavorites(
+  repo: Repository,
+  userId: string,
+  audit?: { ip?: string | undefined; via: string },
+): Promise<ClearFavoritesResult> {
+  return repo.withTransaction(async () => {
+    const now = Date.now();
+    const clearEpoch = await bumpClearEpoch(repo, userId, now);
+    const removed = await repo.runCount(
+      "UPDATE favorites SET deleted_at = ?, updated_at = ? WHERE user_id = ? AND deleted_at IS NULL",
+      [now, now, userId],
+    );
+    const foldersRemoved = await repo.runCount(
+      "DELETE FROM favorite_folders WHERE user_id = ?",
+      [userId],
+    );
+    await repo.auditStrict({
+      ip: audit?.ip,
+      actor: userId,
+      actorKind: "user",
+      action: "user.favorites_clear",
+      target: userId,
+      diff: { via: audit?.via ?? "clear", removed, foldersRemoved, clearEpoch },
+    });
+    return { removed, foldersRemoved, clearEpoch };
+  });
 }
 
 /* ------------------------- 收藏回收站（墓碑即回收站） ------------------------- */

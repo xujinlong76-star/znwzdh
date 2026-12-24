@@ -487,6 +487,7 @@ CREATE TABLE IF NOT EXISTS user_sync_state (
   last_failure_at INTEGER,
   last_error_code TEXT,
   updated_at INTEGER NOT NULL,
+  clear_epoch INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (identity, domain)
 );
 
@@ -1414,6 +1415,7 @@ CREATE TABLE IF NOT EXISTS user_sync_state (
   last_failure_at BIGINT,
   last_error_code TEXT,
   updated_at BIGINT NOT NULL,
+  clear_epoch INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (identity, domain)
 );
 

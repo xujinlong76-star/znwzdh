@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { USER_DATA_DOMAINS, type UserDataDomain } from "../data-inventory.ts";
 import { pluginOwnerKey } from "./plugins.ts";
 import { findUserByIdentity } from "./users.ts";
+import { getClearEpoch, raiseClearEpochTo } from "./clear-epoch.ts";
 
 // 转义 LIKE 前缀里的反斜杠 / % / 下划线
 function escapeLikePrefix(value: string): string {
@@ -357,6 +358,11 @@ export async function mergeIdentity(
       authorProfileMoved: false,
     };
 
+    // clear_epoch 合并取 max（198 §4）：dedupe-lww 按 updated_at 全字段覆盖
+    // 可能把目标 epoch 压低，先记两边代际、搬迁后抬回 max，防别名旧 epoch
+    // 绕过清除。注意：这只保代际单调，不解决「清除前匿名收藏静默并入」——
+    // 那是 198 契约 7 的三选一显式确认（客户端②/后续单），不在本单静默改语义。
+    const epochMax = Math.max(await getClearEpoch(repo, source), await getClearEpoch(repo, target));
     // 0) 通用搬迁器：清单里 move / dedupe-lww / drop 三类域按声明执行
     //    （收藏夹、历史、事件、通知、投稿归属、追剧、考试、自定义站点、
     //    公开页、场景投稿/收藏、同步水位、检查状态、快照/分享/价格、
@@ -371,6 +377,7 @@ export async function mergeIdentity(
       }
     }
 
+    if (epochMax > 0) await raiseClearEpochTo(repo, target, epochMax);
     // 1) 收藏（custom）：按 (user_id, site_id) 冲突时以 updated_at 决胜负
     //    （与考试域同口径）。源胜则 note/tags/folder 全带（旧实现 INSERT 不带
     //    tags 且冲突 DO NOTHING，源行字段全丢——P1-3 修复）；目标墓碑与源活行

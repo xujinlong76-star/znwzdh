@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-24T12:01:01.242Z（--check 比对时忽略本行）
+> 生成时间：2026-12-24T12:05:26.712Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -2457,9 +2457,9 @@
 | `apps/web-overlay/src/components/similar-sites-explorer.tsx` | 1998 |
 | `apps/web-overlay/src/components/site-card-edit-tier.tsx` | 346 |
 | `apps/web-overlay/src/components/site-card.tsx` | 418 |
-| `apps/web-overlay/src/components/site-decision-kit.tsx` | 397 |
+| `apps/web-overlay/src/components/site-decision-kit.tsx` | 398 |
 | `apps/web-overlay/src/components/site-detail-meta.ts` | 48 |
-| `apps/web-overlay/src/components/site-detail-view.tsx` | 1775 |
+| `apps/web-overlay/src/components/site-detail-view.tsx` | 1776 |
 | `apps/web-overlay/src/components/site-display-mode-switcher.tsx` | 51 |
 | `apps/web-overlay/src/components/site-favicon.tsx` | 2021 |
 | `apps/web-overlay/src/components/site-item-shell.tsx` | 665 |
@@ -3003,7 +3003,7 @@
 | `apps/web-overlay/src/lib/site-assets.ts` | 291 |
 | `apps/web-overlay/src/lib/site-config-source.ts` | 35 |
 | `apps/web-overlay/src/lib/site-counts.ts` | 61 |
-| `apps/web-overlay/src/lib/site-decision.ts` | 521 |
+| `apps/web-overlay/src/lib/site-decision.ts` | 660 |
 | `apps/web-overlay/src/lib/site-facets.ts` | 82 |
 | `apps/web-overlay/src/lib/site-health.ts` | 352 |
 | `apps/web-overlay/src/lib/site-ping.ts` | 93 |
@@ -3847,7 +3847,7 @@
 | `apps/web-overlay/test/site-card-edit-tier.test.ts` | 330 |
 | `apps/web-overlay/test/site-card.test.ts` | 483 |
 | `apps/web-overlay/test/site-dates.test.ts` | 71 |
-| `apps/web-overlay/test/site-decision-kit.test.ts` | 349 |
+| `apps/web-overlay/test/site-decision-kit.test.ts` | 455 |
 | `apps/web-overlay/test/site-description.test.ts` | 353 |
 | `apps/web-overlay/test/site-detail-404.test.ts` | 169 |
 | `apps/web-overlay/test/site-detail-performance.test.ts` | 75 |

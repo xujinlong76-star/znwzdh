@@ -234,7 +234,7 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'www-alipay-com': '/brand-icons/alipay.png',
   'www-aliyun-com': '/brand-icons/aliyun-com.png',
   'www-amap-com': '/brand-icons/amap.png',
-  'www-bing-com': '/brand-icons/bing-com.png',
+  'www-bing-com': '/brand-icons/sl-www-bing-com.svg',
   'www-cainiao-com': '/brand-icons/cainiao-com.png',
   'www-capcut-cn': '/brand-icons/capcut-cn.png',
   'www-coze-cn': '/brand-icons/coze.svg',

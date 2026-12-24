@@ -196,6 +196,14 @@ describe('buildDecisionFaq：答案指回真实字段，缺失就明说', () => 
     expect(none.some((f) => f.q.includes('平替'))).toBe(false)
     expect(none).toHaveLength(3)
   })
+
+  it('超过 50 条子站（如 Google 89 条）FAQ 不得截断为 50', () => {
+    const titles = Array.from({ length: 89 }, (_, i) => `入口${i + 1}`)
+    const faq = buildDecisionFaq(fullDecision, { title: 'Google', subLinkTitles: titles })
+    const sub = faq.find((f) => f.q === 'Google有哪些子站或常用入口？')
+    expect(sub?.a).toContain('89 个子站/常用入口')
+    expect(sub?.a).not.toContain('50 个子站/常用入口')
+  })
 })
 
 describe('toolFactRows 核验事实展示（战略轮次8）', () => {

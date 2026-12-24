@@ -427,7 +427,7 @@ export function buildDecisionFaq(
       }
     } catch { /* 非法 URL 该问不生成 */ }
   }
-  const subLinks = cleanFaqList(input.subLinkTitles, 50)
+  const subLinks = cleanFaqList(input.subLinkTitles, 200)
   if (subLinks.length > 0) {
     const shown = subLinks.slice(0, 8)
     extras.push({

@@ -13,7 +13,7 @@
  *   「可在线访问的网址」，见覆盖表文件头与 backfill 脚本同一口径）；
  * - 本服务失败不该拖垮调用方主流程：调用点各自 try/catch 只记日志。
  */
-import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, type PricingOverride, type PricingOverrides, type PricingValue } from "@navhub/core";
+import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, type PricingOverrides, type PricingValue } from "@navhub/core";
 import pricingOverridesJson from "../../../packages/core/src/pricing-overrides.json" with { type: "json" };
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，

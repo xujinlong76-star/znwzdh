@@ -361,12 +361,13 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       ? `【已失效】${site.title} · ${categoryName ?? '站点详情'}`
       : `${site.title} · ${categoryName ?? '站点详情'}`,
   )
-  const baseDescription = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)
   // metadata 层不加载平替/同类关系，拿不到实际存在性：summary 落无承接档，
-  // 不在摘要里宣称「可用平替」（横幅层按实际存在性分级，见 site-detail-view）
-  const description = brokenNotice
-    ? `${brokenNotice.summary}${baseDescription}`.slice(0, 160)
-    : baseDescription
+  // 不在摘要里宣称「可用平替」（横幅层按实际存在性分级，见 site-detail-view）。
+  // broken 前缀经 options 进函数内拼装：扩写整槽丢弃截断保前缀与本义句
+  // 完整，页面不再 slice 硬切（2026-12-24 description 扩写规格）。
+  const description = siteMetaDescription(site, categoryName, decision?.toolFacts?.fields, {
+    brokenSummary: brokenNotice ? brokenNotice.summary : null,
+  })
   // 收录口径与 sitemap 同源（sitemap 只收 status=active）：pending 未审核、
   // archived 已归档的详情页此前成功分支不看 status，外链/内链直达即可被
   // 索引，与 sitemap/相关站点（只链 active）口径不一致。两态补
@@ -455,6 +456,11 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
   // 绝不读 headers 把详情页拖出 ISR）；取数失败（site=null）不输出，
   // 降级壳是 noindex，给它盖结构化数据只会污染索引信号。
   const origin = configuredSiteOrigin()
+  // JSON-LD description 与 meta 同口径传 brokenSummary（2026-12-24 复核
+  // 存量不一致同批小修）：broken 站结构化数据摘要同样明示已失效。
+  const ldBrokenNotice = site
+    ? brokenSiteNotice({ status: site.status, health: site.health })
+    : null
   // 日期守卫时钟：'use cache' 注入，预渲染不直读 Date.now()（#901 ISR 红）
   const serverNowMs = await loadNowMs()
   const webPageLd =
@@ -464,7 +470,9 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
           slug: site.slug,
           title: site.title,
           url: site.url,
-          description: siteMetaDescription(site, context.category?.title ?? null, decision?.toolFacts?.fields),
+          description: siteMetaDescription(site, context.category?.title ?? null, decision?.toolFacts?.fields, {
+            brokenSummary: ldBrokenNotice ? ldBrokenNotice.summary : null,
+          }),
           createdAt: site.createdAt,
           updatedAt: site.updatedAt,
         }, serverNowMs)

@@ -13,6 +13,9 @@
  *   7. 同内容图标棘轮（2026-12-19 深测 N1：202 个文件同为 octocat 占位图
  *      过了「文件存在」检查）：未登记同内容组 → 红；已登记组再添副本 → 红；
  *      登记与实况一致 → 绿；登记陈旧（已换真图标未收紧基线）→ 红。
+ *   8. navigation-default 第三源 + 分源棘轮（2026-12-24 增量）：default
+ *      无图标未登记 → 红；已登记但超 maxMissingDefault → 红（不许借主源
+ *      额度）；主源远程引用超 maxRemote → 红。
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -41,8 +44,8 @@ function run(root?: string) {
 
 type Site = { id: string; title: string; href: string; icon?: string };
 
-/** 在夹具根下铺最小仓库结构：navigation + seed-data + 基线 + public 图标目录 */
-function fixture(name: string, opts: { navSites: Site[]; seedSites?: { url: string; title: string; icon?: string }[]; baseline: object; publicFiles?: (string | [string, string])[] }) {
+/** 在夹具根下铺最小仓库结构：navigation + navigation-default + seed-data + 基线 + public 图标目录 */
+function fixture(name: string, opts: { navSites: Site[]; defaultSites?: Site[]; seedSites?: { url: string; title: string; icon?: string }[]; baseline: object; publicFiles?: (string | [string, string])[] }) {
   const root = join(dir, name);
   const navDir = join(root, "apps/web-overlay/src/navsphere/content");
   const apiDir = join(root, "apps/api/src");
@@ -54,8 +57,15 @@ function fixture(name: string, opts: { navSites: Site[]; seedSites?: { url: stri
     JSON.stringify({ navigationItems: [{ id: "cat", title: "类", items: opts.navSites.map((s) => ({ enabled: true, ...s })) }] }),
     "utf8",
   );
+  writeFileSync(
+    join(navDir, "navigation-default.json"),
+    JSON.stringify({ navigationItems: [{ id: "cat", title: "类", items: (opts.defaultSites ?? []).map((s) => ({ enabled: true, ...s })) }] }),
+    "utf8",
+  );
   writeFileSync(join(apiDir, "seed-data.json"), JSON.stringify({ categories: [], sites: opts.seedSites ?? [], collections: [] }), "utf8");
-  writeFileSync(join(scriptsDir, "icon-coverage-baseline.json"), JSON.stringify(opts.baseline), "utf8");
+  // 旧夹具不写 maxMissingDefault/maxRemote：夹具层给宽松缺省（default 空源 0、
+  // 远程 100），新棘轮的判红由下方显式传值的用例覆盖；脚本本身缺字段按 0 fail-closed。
+  writeFileSync(join(scriptsDir, "icon-coverage-baseline.json"), JSON.stringify({ maxMissingDefault: 0, maxRemote: 100, ...opts.baseline }), "utf8");
   for (const f of opts.publicFiles ?? []) {
     const [name, content] = Array.isArray(f) ? f : [f, "x"];
     mkdirSync(dirname(join(publicDir, name)), { recursive: true });
@@ -138,6 +148,43 @@ describe("check-icon-coverage 坏夹具自测", () => {
     const r = run(root);
     expect(r.status).toBe(1);
     expect(r.out).toContain("缺理由");
+  });
+
+  it("navigation-default 无图标站未登记 → 红（第三源，2026-12-24）", () => {
+    const root = fixture("default-noicon", {
+      navSites: [GOOD],
+      defaultSites: [NOICON],
+      baseline: { maxMissing: 0, maxMissingDefault: 0, pendingQueue: [] },
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("未登记的无图标站");
+    expect(r.out).toContain("navigation-default");
+  });
+
+  it("default 已登记但超 maxMissingDefault → 红（分源棘轮不借主源额度）", () => {
+    const root = fixture("default-over-max", {
+      navSites: [GOOD],
+      defaultSites: [NOICON],
+      baseline: {
+        maxMissing: 10,
+        maxMissingDefault: 0,
+        pendingQueue: [{ source: "navigation-default", id: "nav-noicon", title: "无图标站", url: "https://noicon.example", reason: "默认模板待同步回填" }],
+      },
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("字母兜底回升（navigation-default）");
+  });
+
+  it("主源远程引用超 maxRemote → 红（远程猜测式 favicon 不许回升）", () => {
+    const root = fixture("remote-over-max", {
+      navSites: [GOOD, { id: "nav-remote2", title: "远程站2", href: "https://remote2.example", icon: "https://remote2.example/favicon.ico" }],
+      baseline: { maxMissing: 0, maxRemote: 1, pendingQueue: [] },
+    });
+    const r = run(root);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain("远程图标引用回升");
   });
 
   it("seed-data 无图标站同样拦截", () => {

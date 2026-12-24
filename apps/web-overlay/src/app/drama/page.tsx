@@ -17,7 +17,10 @@ import { getFileContent } from "@/lib/github";
 import baselineNavigation from "@/navsphere/content/navigation.json";
 import { hubGet } from "@/lib/server/hub";
 import { pageShareMetadata } from "@/lib/seo/metadata";
-import type { DramaUnifiedResponse } from "@/lib/drama-unified";
+import {
+  projectDramaUnifiedInitial,
+  type DramaUnifiedResponse,
+} from "@/lib/drama-unified";
 import { JsonLd } from "@/components/json-ld";
 import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { itemListLd } from "@/lib/seo/json-ld";
@@ -92,10 +95,14 @@ export default async function DramaPage() {
   // SSR 预取统一快照（每日快照，缓存 300s）：首屏真渲染热门剧，
   // 不再只出 39KB 空壳等客户端。取不到为 null，客户端再取/诚实空态，
   // 不拿假骨架或旧基线冒充当日数据。
-  const initialUnified = await hubGet<DramaUnifiedResponse>(
+  const unifiedSnapshot = await hubGet<DramaUnifiedResponse>(
     "/api/drama/unified",
     300,
   ).catch(() => { /* 快照取不到可吞：客户端再取/诚实空态，不冒充当日数据 */ return null; });
+  // 首屏只下发投影（剥零消费/可回落字段，见 projectDramaUnifiedInitial）
+  const initialUnified = unifiedSnapshot
+    ? projectDramaUnifiedInitial(unifiedSnapshot)
+    : null;
   // ItemList 只列观众入口（与 generateMetadata 平台数同口径，创作者入口
   // 不混入）；origin 只认配置口径（NAVHUB_SITE_URL，生产为 www），
   // 缺失/空榜不输出空清单；不读请求头取 origin，避免拖成动态渲染。

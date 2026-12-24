@@ -8,7 +8,11 @@
  *    /search 链接一律 `rel="nofollow"`。每页约 30 条 toggle 组合链接是
  *    爬虫组合爆炸（约 35 请求/秒洪峰）的生成点；nofollow 不影响用户点击、
  *    中键新开与复制链接，只断正规爬虫的链接图扩散。
- *    纯 q 热词、纯分类等非分面 /search 链接不在此列（防误伤内链）。
+ *    纯 q 热词、纯分类等非分面 /search 链接原不在此列（防误伤内链）；
+ *    2026-12-25 第五批（线379 brief/396 实施/430 裁定扩锁）口径更新：
+ *    robots 已整段 Disallow /search，全部 /search 参数链接（含纯 q 热词
+ *    C3、纯分类 C4）统一 rel=nofollow 作纵深防御+口径一致，枢纽链接
+ *    （/scenes、/hot、/tags/<slug> 等）仍 dofollow，由第五批守卫钉住。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -90,10 +94,15 @@ describe("小步2 分面链接 rel=nofollow 断爬取图", () => {
     for (const l of facetLinks) expect(hasNofollow(l.tag), l.tag).toBe(true);
   });
 
-  it("非分面 /search 链接不误伤：纯 q 热词 chip 不带 nofollow", () => {
+  // 2026-12-25 按第五批新口径改写（线430 裁定扩锁，断言不删、方向翻转）：
+  // 原断言「纯 q 热词 chip 不带 nofollow」源自分面批「非分面不误伤」口径；
+  // 线379 brief/396 实施已裁定 C3 纯 q 热词（及 C4 纯分类）统一加 nofollow
+  // ——robots 已整段禁抓 /search，此为纵深防御+口径一致，非省抓取预算；
+  // 枢纽 dofollow 反例由 search-param-link-nofollow-batch5-guard 守卫钉住。
+  it("非分面 /search 链接同口径：纯 q 热词 chip 带 nofollow（第五批）", () => {
     const links = linkTags("src/app/search/search-results.tsx");
     const hotword = links.filter((l) => /searchHref\(\{\s*q:\s*item\s*\}\)/.test(l.tag));
     expect(hotword.length).toBeGreaterThanOrEqual(1);
-    for (const l of hotword) expect(hasNofollow(l.tag), l.tag).toBe(false);
+    for (const l of hotword) expect(hasNofollow(l.tag), l.tag).toBe(true);
   });
 });

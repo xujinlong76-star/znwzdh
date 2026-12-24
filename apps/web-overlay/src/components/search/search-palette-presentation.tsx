@@ -1991,7 +1991,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                     ))}
                   </div>
                   <Link
-                    href={searchHref({ q: query })}
+                    rel="nofollow" href={searchHref({ q: query })}
                     onClick={() => setIsFocused(false)}
                     className="flex items-center justify-center gap-1 rounded-md py-1 text-xs text-primary/90 transition-colors hover:bg-primary/5 hover:text-primary shrink-0"
                   >

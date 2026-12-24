@@ -391,7 +391,7 @@ export function CategorySiteFilterBar({
             </span>
           </span>
           <Link
-            href={searchHref({ q: query.trim(), category: categorySlug })}
+            rel="nofollow" href={searchHref({ q: query.trim(), category: categorySlug })}
             className="inline-flex items-center gap-1 shrink-0 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
           >
             {query.trim() ? `在全部「${categoryName}」站点中搜索「${query.trim()}」` : `在全部「${categoryName}」站点中检索`}
@@ -450,7 +450,7 @@ export function CategorySiteFilterBar({
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
           {query && (
             <Link
-              href={`/search?q=${encodeURIComponent(query)}`}
+              rel="nofollow" href={`/search?q=${encodeURIComponent(query)}`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border/70 bg-background text-xs font-medium text-foreground hover:bg-muted transition-colors"
             >
               <Search className="w-3.5 h-3.5 text-primary" />

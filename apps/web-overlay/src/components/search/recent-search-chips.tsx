@@ -43,7 +43,7 @@ export function RecentSearchChipsList({ queries }: { queries: string[] }) {
         {queries.map((item) => (
           <Link
             key={item}
-            href={searchHref({ q: item })}
+            rel="nofollow" href={searchHref({ q: item })}
             className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent"
           >
             {item}

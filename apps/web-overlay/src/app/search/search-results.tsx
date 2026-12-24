@@ -467,7 +467,7 @@ function EmptyResults({
           <p className="text-xs text-muted-foreground">相关分类</p>
           <div className="flex flex-wrap gap-1.5">
             <Link
-              href={searchHref({ category: inferredCategory })}
+              rel="nofollow" href={searchHref({ category: inferredCategory })}
               className="inline-flex min-h-11 items-center rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary transition-colors hover:bg-primary/20"
             >
               浏览「{inferredCategory}」分类的全部站点
@@ -814,7 +814,7 @@ export function HotwordChips({ hotwords }: { hotwords: string[] }) {
         {hotwords.map((item) => (
           <Link
             key={item}
-            href={searchHref({ q: item })}
+            rel="nofollow" href={searchHref({ q: item })}
             className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent"
           >
             {item}

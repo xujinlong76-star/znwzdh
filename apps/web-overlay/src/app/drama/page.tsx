@@ -78,6 +78,12 @@ export async function generateMetadata(): Promise<Metadata> {
     title: "短剧专区",
     description,
     alternates: { canonical: "/drama" },
+    // 观众入口为 0（导航结构漂移/基线亦空）时页面只剩空壳与
+    // 「0 个平台」描述：noindex,follow 不收录（与 /scenes、/tags、
+    // /category 空壳同口径）；入口恢复后自动回到可索引。
+    ...(audienceCount === 0
+      ? { robots: { index: false, follow: true } }
+      : {}),
     ...(await pageShareMetadata({
       url: "/drama",
       title: "短剧专区",
@@ -121,6 +127,9 @@ export default async function DramaPage() {
       ) : null}
       <Container className="pt-4 sm:pt-6">
         <Breadcrumbs
+          // 空观众入口降级壳（metadata 已 noindex）同步关闭面包屑
+          // BreadcrumbList，不给不进索引的空壳留结构化数据（仿 /scenes）。
+          jsonLd={audienceSites.length > 0}
           items={[
             { label: "首页", path: "/" },
             { label: "短剧专区", path: "/drama" },

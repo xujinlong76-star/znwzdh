@@ -251,7 +251,9 @@ const metrics = {
     return { jobs, steps, lines: s.split(/\r?\n/).length };
   })(),
   docsMd: countFilesIn("docs", (n) => n.endsWith(".md")),
-  node: process.version,
+  // 不写 process.version：生成机 Node 版本是环境 churn（本机与 CI 版本
+  // 不同），进 diff 与 bot regen 互覆；运行时版本以 package.json
+  // engines 声明为准（2026-12-25 线16 方案 A）。
 };
 
 // 全仓测试文件数与 vitest 收集口径（vitest.config.ts 的 include）分开记，避免「654/641/936」混用。
@@ -314,12 +316,12 @@ if (argv.includes("--check")) {
   if (problems.length) {
     console.error("[docs-metrics] ❌ 文档数字需同步：");
     for (const p of problems) console.error("  - " + p);
-    console.error("  修法：node scripts/gen-docs-metrics.mjs（生成）后连同文档引用一起提交");
+    console.error("  修法：PR 阶段勿带三件套（方案 B2，合并后由 regen job 统一重出）；main 上出现此红说明 regen 未落地，查 regen-generated-docs workflow，勿本地 regen 提交");
     process.exit(1);
   }
   const grew = scale.filter(([k, a, b]) => b > a).map(([k, a, b]) => `${k} ${a}→${b}`);
   console.log("[docs-metrics] ✅ 数字在容差内：" + live.source["apps/api/src"].lines + " 行 api / " + live.restRoutes + " 路由 / " + live.testFiles + " 测试文件");
-  if (grew.length) console.log("[docs-metrics] 提示：以下计数较基线增长（正常演进，重跑生成即可刷新基线）：" + grew.join("、"));
+  if (grew.length) console.log("[docs-metrics] 提示：以下计数较基线增长（正常演进，合并后 regen job 刷新基线，PR 勿带三件套）：" + grew.join("、"));
   process.exit(0);
 }
 writeFileSync(OUT, text, "utf8");

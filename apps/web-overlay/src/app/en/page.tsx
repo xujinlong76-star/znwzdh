@@ -64,9 +64,9 @@ export default function EnglishEntryPage() {
           <JsonLd data={organizationLd(origin, '58q8', '/icons/icon-512.png', DESCRIPTION)} />
         </>
       ) : null}
-      {/* html lang 由根布局预绘脚本按 pathname 改 en（lib/html-lang-prepaint，
-          哈希已登记 CSP 白名单）；main 同步标 lang=en。SSR 首字节 html
-          lang 仍 zh-CN 为已知残余（根布局全站共用）。 */}
+      {/* nonce 档由 proxy.ts + 根布局在 SSR 首字节直出 <html lang="en">；
+          非 nonce 档保留根布局预绘脚本（lib/html-lang-prepaint，哈希已登记
+          CSP 白名单）在首绘前改 en。main 同步标 lang=en。 */}
       <GlobalTopBar />
       <main lang="en" id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <p className="text-sm text-muted-foreground">

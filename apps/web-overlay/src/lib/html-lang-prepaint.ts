@@ -13,3 +13,16 @@
  */
 export const HTML_LANG_PREPAINT_SCRIPT =
   "if(location.pathname==='/en'||location.pathname.indexOf('/en/')===0)document.documentElement.lang='en'"
+
+/** proxy → 根布局的内部请求头（仅 nonce 档读取，proxy 无条件覆写防客户端伪造）。 */
+export const HTML_LANG_HEADER = 'x-navhub-html-lang'
+
+/** 路由 → `<html lang>`：只认精确 `/en` 或 `/en/*`，其余一律 `zh-CN`。 */
+export function resolveHtmlLangForPath(pathname: string): 'zh-CN' | 'en' {
+  return pathname === '/en' || pathname.startsWith('/en/') ? 'en' : 'zh-CN'
+}
+
+/** 内部请求头值严格收敛：只接受精确 `'en'`，其余一律回落 `'zh-CN'`。 */
+export function resolveHtmlLangHeader(value: string | null | undefined): 'zh-CN' | 'en' {
+  return value === 'en' ? 'en' : 'zh-CN'
+}

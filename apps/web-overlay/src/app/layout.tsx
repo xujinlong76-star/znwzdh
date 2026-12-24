@@ -23,6 +23,7 @@ import {
   XiaomaomaoLoader,
 } from '@/components/shell-background'
 import { cacheLife, cacheTag } from 'next/cache'
+import { headers } from 'next/headers'
 import { connection } from 'next/server'
 
 // Cache Components 下 connection()（RootLayout 内，nonce 档才调用）
@@ -42,7 +43,11 @@ import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
 import { cspNonceEnabled } from '@/lib/csp-policy'
 import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
-import { HTML_LANG_PREPAINT_SCRIPT } from '@/lib/html-lang-prepaint'
+import {
+  HTML_LANG_HEADER,
+  HTML_LANG_PREPAINT_SCRIPT,
+  resolveHtmlLangHeader,
+} from '@/lib/html-lang-prepaint'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -267,7 +272,11 @@ export default async function RootLayout({
   // #419）。nonce 档下用 connection() 把路由切到按请求动态渲染，框架
   // 才能给自身内联脚本盖 nonce——这是 §7 已写明的代价（整页 HTML
   // 静态缓存让位于脚本信任收紧），只在 nonce 档付出，非 nonce 档零影响。
-  if (cspNonceEnabled(process.env)) await connection()
+  let htmlLang: 'zh-CN' | 'en' = 'zh-CN'
+  if (cspNonceEnabled(process.env)) {
+    await connection()
+    htmlLang = resolveHtmlLangHeader((await headers()).get(HTML_LANG_HEADER))
+  }
   // 站点设置里两个「以前能存不能生效」的字段：默认主题与链接打开方式。
   // generateMetadata 已经读同一份配置（进程内 2.5s 缓存 + Next Data Cache），
   // 这里不会多打一次中枢。
@@ -297,7 +306,7 @@ export default async function RootLayout({
   // Components 下被判 blocking 预渲染（2026-12-07 隔离栈实测）。
 
   return (
-    <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
+    <html lang={htmlLang} suppressHydrationWarning data-scroll-behavior="smooth">
       <body suppressHydrationWarning>
         {/* PPR 槽位一致性：不再手写 head 元素——Cache Components 下手动 head 与 Next 的元数据/脚本槽位管理冲突，
             是「Expected the resume to render <script>」类槽位不匹配的已知诱因（2026-12-12 首页截断事故：

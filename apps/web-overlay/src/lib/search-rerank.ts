@@ -128,3 +128,39 @@ export function rankSearchHits(hits: HubSearchHit[], query: string): RankedSearc
   const ordered = hasStrongMatch ? [...exact, ...keyword, ...related] : []
   return { exact, keyword, related, ordered, hasStrongMatch, visibleCount: visible.length }
 }
+
+export interface DisplayGroupedSearchHits {
+  exact: HubSearchHit[]
+  keyword: HubSearchHit[]
+  /** 语义相关推荐（无强匹配时全部命中在此，照常展示不吞） */
+  related: HubSearchHit[]
+  /** 现展示中的巡检打不开站点（rankSearchHits 会剔除，/search 不得吞） */
+  broken: HubSearchHit[]
+  /** exact → keyword → related → broken；与现展示集合恰等，只调序 */
+  ordered: HubSearchHit[]
+  hasStrongMatch: boolean
+}
+
+/**
+ * /search 页分组呈现（203 单 B）：借 rankSearchHits 的 exact>keyword>related
+ * 分组语义，但展示集合不变只调序——不得照搬 omnibar 的 ordered=[]
+ * （无强匹配即空）：/search 现展示 semanticOnly 结果并明示，吞掉即回退；
+ * broken 现展示（行内「巡检打不开」徽章）同样保留，单列 broken 组置尾。
+ * 现展示集合口径 = site 非空（search-results 现渲染口径）。
+ */
+export function groupSearchHitsForDisplay(
+  hits: HubSearchHit[],
+  query: string,
+): DisplayGroupedSearchHits {
+  const displayed = hits.filter((h) => h.site)
+  const ranked = rankSearchHits(displayed, query)
+  const broken = displayed.filter((h) => isBrokenSearchHit(h))
+  return {
+    exact: ranked.exact,
+    keyword: ranked.keyword,
+    related: ranked.related,
+    broken,
+    ordered: [...ranked.exact, ...ranked.keyword, ...ranked.related, ...broken],
+    hasStrongMatch: ranked.hasStrongMatch,
+  }
+}

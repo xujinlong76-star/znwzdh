@@ -38,6 +38,10 @@ export interface TaskTermMapping {
   categorySlug: string
   /** 真实任务包 id（apps/api/src/ai-finder.ts SCENE_PACKS）。 */
   scenePackId: string
+  /** 任务包标题（与 SCENE_PACKS title 一致，evidence 注出处）。 */
+  scenePackTitle: string
+  /** 任务包步骤标签（与 SCENE_PACKS steps[].label 一致，evidence 注出处）。 */
+  scenePackSteps: readonly string[]
   /** 实查证据出处（文件+行号口径，基底 main 7e06955）。 */
   evidence: string
 }
@@ -54,15 +58,19 @@ export const TASK_TERM_MAPPINGS: readonly TaskTermMapping[] = [
     term: '考研',
     categorySlug: 'postgrad-and-study-abroad',
     scenePackId: 'exam-prep',
+    scenePackTitle: '考公考研',
+    scenePackSteps: ['第一步：查公告与报名', '第二步：学系统课程', '第三步：刷题与模考'],
     evidence:
-      'category-registry-snapshot.ts:1118 slug postgrad-and-study-abroad（legacyTitles 含考研与出国留学/考研考公考编备考）；ai-finder.ts:416-417 SCENE_PACKS id=exam-prep「考公考研」',
+      'category-registry-snapshot.ts:1118 slug postgrad-and-study-abroad（legacyTitles 含考研与出国留学/考研考公考编备考）；ai-finder.ts:416-424 SCENE_PACKS id=exam-prep「考公考研」及三步 steps',
   },
   {
     term: '考公',
     categorySlug: 'postgrad-and-study-abroad',
     scenePackId: 'exam-prep',
+    scenePackTitle: '考公考研',
+    scenePackSteps: ['第一步：查公告与报名', '第二步：学系统课程', '第三步：刷题与模考'],
     evidence:
-      'category-registry-snapshot.ts:1118 slug postgrad-and-study-abroad（legacyTitles 含考研考公考编备考）；ai-finder.ts:416-417 SCENE_PACKS id=exam-prep「考公考研」',
+      'category-registry-snapshot.ts:1118 slug postgrad-and-study-abroad（legacyTitles 含考研考公考编备考）；ai-finder.ts:416-424 SCENE_PACKS id=exam-prep「考公考研」及三步 steps',
   },
 ]
 
@@ -185,4 +193,34 @@ export function classifyTaskIntentV2(query: string): TaskIntentV2 {
   if (isTaskSentenceQuery(q)) return { kind: 'task', mapping: null }
   if (hitsAny(q, ATTR_HINTS)) return { kind: 'transactional-attr', mapping: null }
   return { kind: 'general', mapping: null }
+}
+
+export interface TaskEntryCard {
+  term: string
+  categorySlug: string
+  scenePackId: string
+  scenePackTitle: string
+  steps: readonly string[]
+}
+
+/**
+ * /search 任务入口卡判定（203 单 B）：仅有实查映射的任务词出卡；
+ * navigational（域名/URL）与已有精确名称命中时不出卡，不抢首条精确结果；
+ * 无支撑词（含属性词）返回 null，不编造、不呈现过滤 chip。
+ */
+export function resolveTaskEntryCard(
+  query: string,
+  options: { hasExactMatch?: boolean } = {},
+): TaskEntryCard | null {
+  if (options.hasExactMatch) return null
+  const intent = classifyTaskIntentV2(query)
+  if (intent.kind !== 'topical' || !intent.mapping) return null
+  const m = intent.mapping
+  return {
+    term: m.term,
+    categorySlug: m.categorySlug,
+    scenePackId: m.scenePackId,
+    scenePackTitle: m.scenePackTitle,
+    steps: m.scenePackSteps,
+  }
 }

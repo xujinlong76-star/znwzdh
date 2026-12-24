@@ -32,6 +32,11 @@ import { WantedActions } from '@/components/search/wanted-actions'
 // （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
 import { FavoriteButton } from '@/components/favorite-button'
 import { siteDetailPath } from '@/lib/seo/site-url'
+import { groupSearchHitsForDisplay } from '@/lib/search-rerank'
+import { resolveTaskEntryCard } from '@/lib/task-intent'
+import { TaskEntryCard } from '@/components/search/task-entry-card'
+import { categoryHref } from '@/lib/seo/category-url'
+import { CATEGORY_REGISTRY_SNAPSHOT } from '@/lib/category-registry-snapshot'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -901,6 +906,25 @@ export function SearchResults({
   // 不依赖 facetGroups——/api/facets 取数失败时分面栏不渲染，已选分面仍可见、可清。
   const facetChips = describeSelectedFacets(facets)
   const fuzzy = result?.fallback === 'fuzzy'
+  // 203 单 B：/search 接 rankSearchHits 分组语义（exact>keyword>related），
+  // 展示集合不变只调序——semanticOnly 全进 related 照常展示（禁 omnibar
+  // ordered=[] 吞结果），broken 单列置尾不吞。空 q（标签/分类浏览）不分组，
+  // 保原序。任务入口卡仅有实查映射的任务词出，精确命中/navigational 无卡；
+  // 零结果时与 EngineLinks 并列互不遮挡，检索失败时不出卡不掩盖失败态。
+  const grouped = q ? groupSearchHitsForDisplay(hits, q) : null
+  // 精确本体 = 标题与查询词恰等（中文子串命中如「考研帮」是 keyword 级，
+  // 不抑制任务卡；只有本体站名恰等才算 navigational 不抢首条）。
+  const hasExactTitle = hits.some(
+    (hit) => hit.site?.title?.trim().toLowerCase() === q.trim().toLowerCase(),
+  )
+  const taskCard = q && !failed
+    ? resolveTaskEntryCard(q, { hasExactMatch: hasExactTitle })
+    : null
+  const taskCategoryLabel = taskCard
+    ? (CATEGORY_REGISTRY_SNAPSHOT.find((e) => e.slug === taskCard.categorySlug)
+        ?.legacyTitles.filter((t) => t.includes(taskCard.term))
+        .sort((a, b) => b.length - a.length)[0] ?? `${taskCard.term}相关`)
+    : ''
   // U-184：resultLabel 必须覆盖全部四类筛选态（q/tag/category/facets）——
   // 空态门（:839）开门后纯分类/纯分面态进入结果分支，若这里仍为空串，
   // 状态行模板「{resultLabel}：第 X 页 · 本页 N 条」会渲染首字孤冒号。门条件保证
@@ -1220,7 +1244,52 @@ export function SearchResults({
 
               {!failed && relations.length > 0 ? <RelationBand relations={relations} q={q} externalRel={externalRel} /> : null}
 
-              {!failed && hits.length > 0 ? (
+              {taskCard ? (
+                <TaskEntryCard
+                  term={taskCard.term}
+                  categoryLabel={taskCategoryLabel}
+                  categoryHref={categoryHref(taskCard.categorySlug)}
+                  scenePackTitle={taskCard.scenePackTitle}
+                  sceneHref={`/scenes/${encodeURIComponent(taskCard.scenePackId)}`}
+                  steps={taskCard.steps}
+                />
+              ) : null}
+
+              {!failed && hits.length > 0 && grouped ? (
+                <>
+                  {grouped.exact.length + grouped.keyword.length > 0 ? (
+                    <ul className="space-y-2">
+                      {[...grouped.exact, ...grouped.keyword].map((hit) => (
+                        <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} />
+                      ))}
+                    </ul>
+                  ) : null}
+                  {grouped.related.length > 0 ? (
+                    <section aria-label="语义相关推荐" className="space-y-2">
+                      <h2 className="pt-1 text-xs font-medium text-muted-foreground">
+                        语义相关推荐（语义近似，非关键词命中）
+                      </h2>
+                      <ul className="space-y-2">
+                        {grouped.related.map((hit) => (
+                          <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} />
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
+                  {grouped.broken.length > 0 ? (
+                    <section aria-label="巡检打不开的匹配站点" className="space-y-2">
+                      <h2 className="pt-1 text-xs font-medium text-muted-foreground">
+                        巡检打不开的匹配站点（{grouped.broken.length} 个）
+                      </h2>
+                      <ul className="space-y-2">
+                        {grouped.broken.map((hit) => (
+                          <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} />
+                        ))}
+                      </ul>
+                    </section>
+                  ) : null}
+                </>
+              ) : !failed && hits.length > 0 ? (
                 <ul className="space-y-2">
                   {hits.map((hit) => (hit.site ? <ResultRow key={hit.siteId} hit={hit} q={q} category={category} facets={facets} externalRel={externalRel} /> : null))}
                 </ul>

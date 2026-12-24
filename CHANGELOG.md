@@ -12,6 +12,19 @@
 
 ### 修复
 
+- **/videos 空目录不再输出 BreadcrumbList**（2026-12-24，PR #1429 复核项，#844）：
+  `generateMetadata` 早就按 `countVisibleVideos(...) > 0` 决定 `robots.index`（目录读空
+  即 noindex 降级壳），但 PR #1429 新挂的面包屑没传 `jsonLd`，吃的是
+  `Breadcrumbs` 的默认 `jsonLd = true`，空页照样输出 BreadcrumbList——给不进索引的
+  薄页喂结构化数据，也与 /sites 分页 ≥2、/tags 空态的「无索引不出 LD」口径不一致。
+  修法：`apps/web-overlay/src/app/videos/page.tsx:160` 显式传
+  `jsonLd={visibleVideos.length > 0}`，与同页 ItemList 层（同文件 `:140`）共用同一
+  可见集判据，两层 LD 同生同灭；可见面包屑照常渲染，空目录仍给用户留导航。
+  守卫：`apps/web-overlay/test/videos-empty-breadcrumb-jsonld.test.ts`（5 例，锁
+  「显式传 jsonLd」「不吃恒定常量」「与 ItemList 同源可见集」+ 2 条自检），旧码
+  2/5 红、修复后 5/5 绿；`jsonLd={true}` 变异实测 1 红，回滚后全绿。
+  **状态：PR 待复核合并，未部署。**
+
 ### 移除
 
 ### 安全

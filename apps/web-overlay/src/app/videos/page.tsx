@@ -143,14 +143,21 @@ export default async function VideosPage() {
       {/* 面包屑（#844，2026-12-24）：本页此前只有 ItemList、无可见面包屑
           与 BreadcrumbList，枢纽层足迹断档（/drama、/sites 等同级枢纽
           均有）。服务端 Breadcrumbs 同源出可见 DOM + JSON-LD，照
-          /drama 同形包裹；降级空目录时页面 noindex，面包屑仍给用户
-          导航价值，JSON-LD 由组件按 origin 缺失自动降级不输出。 */}
+          /drama 同形包裹。
+          jsonLd 必须跟着可见集走（复核项）：Breadcrumbs 的默认值是
+          `jsonLd = true`，只按 origin 降级；而本页 generateMetadata 用
+          countVisibleVideos > 0 决定 robots.index，目录读空时页面是
+          noindex 薄页，此时再输出 BreadcrumbList 就是给不进索引的页面喂
+          结构化数据（与 /sites 分页 ≥2、/tags 空态同口径）。所以这里显式
+          传和 ItemList 同一判据（visibleVideos），两层 LD 同生同灭；
+          可见面包屑本身照常渲染，空目录也给用户留导航。 */}
       <Container className="pt-4 sm:pt-6">
         <Breadcrumbs
           items={[
             { label: '首页', path: '/' },
             { label: '视频教程中心', path: '/videos' },
           ]}
+          jsonLd={visibleVideos.length > 0}
         />
       </Container>
       <VideoContentLazy navigationData={initialNavigationData} siteData={siteData} />

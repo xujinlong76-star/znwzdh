@@ -33,6 +33,8 @@ import { formatHotValue, localizeHotLabel } from '@/lib/format-hot-value'
 import { humanizeBriefOpening } from '@/lib/brief-copy'
 import { isBriefFresh } from '@/lib/homepage-slim'
 import { formatFreshness, formatFullTimestamp, formatHotlistSubline, hotlistSourceBadge, isHotlistCacheExpired, shouldFoldHotlistSource, STALE_ESCALATION_MS } from '@/lib/relative-time'
+import BriefRegionOrder from './brief-region-order'
+import { briefRegionDatasetAttrs } from '@/lib/brief-region-rank'
 import BriefWatch from './brief-watch'
 import BriefResurface from './brief-resurface'
 import HotlistFreshness from './hotlist-freshness'
@@ -182,7 +184,15 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
     </ol>
   )
   return (
-    <section aria-label={source.name} className="min-w-0 rounded-xl border bg-card p-4">
+    // data-brief-source-column + data-region-*：本国优先小岛（272 定版 A）
+    // 挂载后按国家偏好设 CSS order；SSR 恒载荷原序，region 缺席不输出
+    // 属性、按 unknown 档降级。只动 order，折叠/徽标零扰动。
+    <section
+      aria-label={source.name}
+      data-brief-source-column=""
+      {...briefRegionDatasetAttrs(source.region)}
+      className="min-w-0 rounded-xl border bg-card p-4"
+    >
       <header className="mb-2 flex items-baseline justify-between gap-2">
         <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
           <span className="truncate">{source.name}</span>
@@ -553,11 +563,14 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
               className="mb-3"
             />
           ) : null}
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {/* grid 子项 CSS order 即视觉重排（390 单列纵向同理，列宽/
+              min-w-0 链不变）；小岛无偏好时不设 order，恒注册原序 */}
+          <div id="brief-hotlist-sources" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {hotlist.sources.map((source) => (
               <SourceColumn key={source.id} source={source} />
             ))}
           </div>
+          <BriefRegionOrder containerId="brief-hotlist-sources" />
         </>
       )}
       {hotlist.uncovered.length > 0 ? (

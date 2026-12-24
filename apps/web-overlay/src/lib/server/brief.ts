@@ -20,6 +20,17 @@ interface HubHotlistItem {
   hotLabel: string | null
 }
 
+/**
+ * 热榜源地区登记事实（245 C 单：/api/hotlist 每源含 uncovered 下发
+ * region:{scope,countries}，数组序恒 GLOBAL 注册原序）。旧 api 未
+ * 合并 245 时缺席——可选字段，web 源列按 unknown 档降级保原序，
+ * 不假填 global。运行时 hubGet 泛型直透，本类型只补登记形态。
+ */
+export interface HubHotlistSourceRegion {
+  scope: 'local' | 'regional' | 'global' | 'unknown'
+  countries: string[]
+}
+
 export interface HubHotlistSource {
   id: string
   name: string
@@ -28,13 +39,20 @@ export interface HubHotlistSource {
   status: 'ok' | 'stale' | 'empty'
   fetchedAt: number | null
   items: HubHotlistItem[]
+  region?: HubHotlistSourceRegion
 }
 
 export interface HubHotlist {
   ok: true
   generatedAt: number | null
   sources: HubHotlistSource[]
-  uncovered: Array<{ id: string; name: string; homeUrl: string; reason: string }>
+  uncovered: Array<{
+    id: string
+    name: string
+    homeUrl: string
+    reason: string
+    region?: HubHotlistSourceRegion
+  }>
 }
 
 export interface HubBriefHotPick extends HubHotlistItem {

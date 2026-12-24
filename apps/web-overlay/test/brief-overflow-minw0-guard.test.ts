@@ -28,7 +28,10 @@ describe('/brief 360px 横向溢出守卫（grid item min-w-0）', () => {
 
   it('SourceColumn 的 section 含 min-w-0（全网热榜 grid item）', () => {
     expect(page.indexOf('function SourceColumn')).toBeGreaterThan(-1)
-    expect(sourceColumn).toContain('<section aria-label={source.name} className="min-w-0 rounded-xl border bg-card p-4">')
+    // 276 本国优先接线：section 增 data-brief-source-column/data-region-*
+    // 属性改多行形态，min-w-0 意图不变、断言随新形态改写（非删意图）
+    expect(sourceColumn).toContain('data-brief-source-column=""')
+    expect(sourceColumn).toContain('className="min-w-0 rounded-xl border bg-card p-4"')
   })
 
   it('热榜精选 grid item <div> 含 min-w-0', () => {

@@ -74,3 +74,58 @@ describe("GET /api/sites page/pageSize 不静默忽略", () => {
     expect(p2.map((s) => s.id)).not.toEqual(p1.map((s) => s.id));
   });
 });
+
+/**
+ * 鉴权顺序（2026-12-24 部署 #340 回读）：生产 AUTH_REQUIRED 下
+ * GET /api/sites scope=read，onRequest 鉴权先于 handler 参数校验，
+ * 未登录传 page 得 401 而非 400——这是预期顺序（先鉴权后校验，
+ * 不向未授权方暴露参数面），不是校验失效。带 read token 必须 400。
+ */
+describe("GET /api/sites 鉴权先于参数校验（生产口径）", () => {
+  let dir2: string;
+  let ctx2: AppContext;
+  let app2: Awaited<ReturnType<typeof buildServer>>;
+  let readAuth: { authorization: string };
+
+  beforeAll(async () => {
+    const { randomBytes } = await import("node:crypto");
+    const { hashToken } = await import("../src/auth.ts");
+    dir2 = mkdtempSync(join(tmpdir(), "navhub-sites-page-auth-"));
+    ctx2 = await createContext(
+      loadConfig({
+        mode: "lite",
+        sqlitePath: join(dir2, "api.db"),
+        authRequired: true,
+        embedding: { model: "x", endpoint: "x", dtype: "q8", cacheDir: join(dir2, "m"), dim: 512, enabled: false },
+        corsOrigins: ["*"],
+      }),
+    );
+    app2 = await buildServer(ctx2);
+    await app2.ready();
+    const raw = randomBytes(32).toString("base64url");
+    await ctx2.repo.createApiToken({ name: "sites-page-read", tokenHash: hashToken(raw), scopes: "read" });
+    readAuth = { authorization: "Bearer " + raw };
+  });
+
+  afterAll(async () => {
+    await app2.close();
+    await ctx2.close();
+    rmSync(dir2, { recursive: true, force: true });
+  });
+
+  it("未登录传 page → 401（鉴权先行，预期）", async () => {
+    const res = await app2.inject({ method: "GET", url: "/api/sites?page=1" });
+    expect(res.statusCode).toBe(401);
+  });
+
+  it("带 read token 传 page → 400 点名 page", async () => {
+    const res = await app2.inject({ method: "GET", url: "/api/sites?page=1", headers: readAuth });
+    expect(res.statusCode).toBe(400);
+    expect((res.json() as { message?: string }).message).toContain("page");
+  });
+
+  it("带 read token 正规 limit/offset → 200", async () => {
+    const res = await app2.inject({ method: "GET", url: "/api/sites?limit=2&offset=0", headers: readAuth });
+    expect(res.statusCode).toBe(200);
+  });
+});

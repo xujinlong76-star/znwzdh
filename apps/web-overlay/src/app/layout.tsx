@@ -42,6 +42,7 @@ import { buildThemePrepaintScript } from '@/lib/theme-bootstrap'
 import { getCspNonce } from '@/lib/csp-nonce'
 import { cspNonceEnabled } from '@/lib/csp-policy'
 import { PLUGIN_SHIELD_SCRIPT } from '@/lib/plugin-shield-script'
+import { HTML_LANG_PREPAINT_SCRIPT } from '@/lib/html-lang-prepaint'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -304,6 +305,8 @@ export default async function RootLayout({
             beforeInteractive（Next 注入 head 且保证水合前执行），link 由 React 自动提升到 head。 */}
         {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
             脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}
+        {/* 英文路由首绘前改 html lang=en（根布局恒 zh-CN，见 lib/html-lang-prepaint） */}
+        <Script id="html-lang-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: HTML_LANG_PREPAINT_SCRIPT }} />
         <Script id="theme-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
             等 DensityProvider 的 effect 再落就变成「先按默认档画一屏、水合后集体重排」。

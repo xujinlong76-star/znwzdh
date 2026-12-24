@@ -1,0 +1,14 @@
+{
+  "_note": "配置面登记基线（C-2）。scripts/check-env-surface.mjs 静态提取 apps/api/src/**/*.ts 的 process.env.NAVHUB_* 全集，与 .env.example / docker-compose.yml / AppConfig 做差集。设计原则：这是「防止新增未登记变量」的棘轮，不是「一次性把历史缺口全判红」的坏门禁——历史缺口曾登记在 knownUnregistered，只允许减少、不允许增加。2026-12-15 差集核销：历史 18 个 + 新增 6 个未登记变量已全部补进 .env.example，基线清零。",
+  "updatedAt": "2026-12-15",
+  "scan": [
+    "apps/api/src"
+  ],
+  "registeredIn": [
+    ".env.example",
+    "docker/docker-compose.yml",
+    "apps/api/src/config.ts"
+  ],
+  "knownUnregistered": [],
+  "_why": "2026-12-15 已清零：原 18 个历史未登记（NAVHUB_AUDIT_QUEUE_PATH 等）与棘轮外新增 6 个（NAVHUB_ACCOUNT_IP_RATE_LIMIT_MAX、NAVHUB_ALERT_WEBHOOK_ALLOW_LINK_LOCAL、NAVHUB_AUDIT_SCRUB_ARCHIVE_PATH、NAVHUB_BASELINE_NEW_SITES_SYNC、NAVHUB_DRAMA_UNIFIED_PATH、NAVHUB_E2E_DISABLE_NAV_DERIVE）均已补登记 .env.example。此后新增未登记变量直接判红，不再往基线里加。"
+}

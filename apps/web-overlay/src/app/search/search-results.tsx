@@ -19,8 +19,6 @@ import { removeFacetValue } from '@/lib/facet-editing'
 import type { HubPluginSearchResponse } from '@/lib/navhub-api/plugins';
 import type { HubSearchHit, HubSearchResult, HubSite } from '@/lib/navhub-api/types';
 import { pluginDetailHref } from '@/lib/plugins/detail-href'
-import { Fragment } from 'react'
-import { highlightParts } from '@/lib/highlight'
 import { SearchFacetBar, type FacetGroup } from '@/components/search-facet-bar'
 import { SearchEngineSwitch } from '@/components/search/search-engine-switch'
 import { RecentSearchChips } from '@/components/search/recent-search-chips'
@@ -31,7 +29,7 @@ import { WantedActions } from '@/components/search/wanted-actions'
 // 收藏星标：客户端岛。FavoriteButton 自身声明了客户端指令，本文件保持纯服务端组件
 // （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
 import { FavoriteButton } from '@/components/favorite-button'
-import { siteDetailPath } from '@/lib/seo/site-url'
+import { FailedNotice, Highlight } from './search-result-parts'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -86,44 +84,6 @@ function siteHost(url: string): string | null {
   }
 }
 
-/** 字面命中高亮：复用客户端同款 highlightParts（多词 / 正则转义 / 代理对安全） */
-function Highlight({ text, query }: { text: string; query: string }) {
-  const segments = highlightParts(text, query)
-  if (segments.length === 1 && !segments[0].hit) return <>{text}</>
-  return (
-    <>
-      {segments.map((seg, i) =>
-        seg.hit ? (
-          <mark key={i} className="rounded-sm bg-primary/15 px-0.5 text-foreground">
-            {seg.text}
-          </mark>
-        ) : (
-          <Fragment key={i}>{seg.text}</Fragment>
-        ),
-      )}
-    </>
-  )
-}
-
-// 检索服务无响应提示条：说明不是「没有收录」，并给重试入口。
-function FailedNotice({ q, page, tag, category, facets }: { q: string; page: number; tag: string | null; category?: string | null; facets?: Record<string, string[]> }) {
-  return (
-    <div
-      role="status"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-400"
-    >
-      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-      <span>检索服务本次没有响应（不是「没有收录这个站点」）。稍后重试，或先按分类 / 标签浏览。</span>
-      <Link
-        href={searchHref({ q, page, tag, category, facets })}
-        className="font-medium underline underline-offset-2 hover:no-underline"
-      >
-        重试
-      </Link>
-    </div>
-  )
-}
-
 // 相关替代与对标方案条带：展示与查询目标相关的站点。
 function RelationBand({
   relations,
@@ -153,7 +113,7 @@ function RelationBand({
               className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border/60 bg-card/80 px-2.5 py-2"
             >
               <Link
-                href={siteDetailPath(site)}
+                href={`/site/${encodeURIComponent(site.id)}`}
                 className="text-sm font-medium text-foreground hover:text-primary hover:underline"
               >
                 {site.title}
@@ -236,7 +196,7 @@ export function ResultRow({
             {/* P3-13：主次倒置修正——标题是站内详情（最显眼的主操作），
                 站外直达降为次级链接。原来标题本身是外链、详情反是 26px 小按钮。 */}
             <Link
-              href={siteDetailPath(site)}
+              href={`/site/${encodeURIComponent(site.id)}`}
               prefetch
               title={site.title}
               // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），

@@ -39,7 +39,6 @@ import {
 /** 站点 keyset 键表已迁 keyset.ts；转出保持 repository.ts 既有导入口径。 */
 export { SITE_KEYSET_KEYS, siteKeysetValues } from "../keyset.ts";
 import { SiteUrlConflictError } from "./site-url-conflict-error.ts";
-import { assignSiteSlugsBulk, reserveSiteSlug } from "./site-slug-assign.ts";
 export { SiteUrlConflictError };
 
 /** created_at 写入归一已随关系簇抽分迁至 dialect.ts；转出保持既有导入口径。 */
@@ -569,16 +568,6 @@ export async function getSite(repo: Repository, idOrUrl: string): Promise<Site |
     [idOrUrl],
   );
   if (byId[0]) return rowToSite(byId[0]);
-  // slug 路径（/site/{slug} 规范形态）：slug 恒小写 [a-z0-9-]，输入规范化后查；
-  // 排序兜底人工改库造出的重复 slug（唯一索引正常时至多一行）。
-  const slugKey = idOrUrl.trim().toLowerCase();
-  if (/^[a-z0-9][a-z0-9-]*$/.test(slugKey)) {
-    const bySlug = await repo.raw(
-      repo.selectSitesSql() + " WHERE s.slug = ? AND s.deleted_at IS NULL ORDER BY s.created_at ASC, s.id ASC LIMIT 1",
-      [slugKey],
-    );
-    if (bySlug[0]) return rowToSite(bySlug[0]);
-  }
   const byUrl = await repo.raw(
     repo.selectSitesSql() + " WHERE s.url = ? AND s.deleted_at IS NULL LIMIT 1",
     [idOrUrl],
@@ -741,15 +730,13 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
   // 这里直接"复活"该行：清 deleted_at 并覆盖内容，语义等价于重建。
   const deleted = await repo.getDeletedSite(id);
   if (deleted) {
-    // 复活保留旧 slug（URL 资产）；旧行 slug 为空才新分配
-    const slug = deleted.slug ?? (await reserveSiteSlug(repo, input, id));
     await repo.run(
-      `UPDATE sites SET slug = ?, url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = ?,
+      `UPDATE sites SET url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = ?,
          icon_key = ?, status = ?, enabled = ?, sort = ?, featured = ?, source = ?,
          fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, metadata = ?, deleted_at = NULL, updated_at = ?
        WHERE id = ?`,
       [
-        slug, input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
+        input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
         input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
         input.enabled === false ? 0 : 1, input.sort ?? 0, input.featured ? 1 : 0,
         input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -771,14 +758,13 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
     if (!revived) throw new Error("复活站点后无法读回");
     return revived;
   }
-  const slug = await reserveSiteSlug(repo, input, id);
   await repo.run(
     `INSERT INTO sites (
-       id, slug, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
+       id, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
        weight, featured, source, fts_tokens, pinyin_full, pinyin_initials, metadata, created_at, updated_at
-     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
-      id, slug, input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
+      id, input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
       input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
       input.enabled === false ? 0 : 1, input.sort ?? 0, 0, input.featured ? 1 : 0,
       input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -908,22 +894,21 @@ export async function insertSitesBulk(
    * 站点行：多值 INSERT。sites 表 20 列 → 每行 20 个绑定参数，
    * 40 行 = 800 参数，对 SQLite 老构建的 999 上限留出余量。
    */
-  const slugs = await assignSiteSlugsBulk(repo, kept);
   const SITE_INSERT_CHUNK = 40;
   for (let i = 0; i < kept.length; i += SITE_INSERT_CHUNK) {
     const slice = kept.slice(i, i + SITE_INSERT_CHUNK);
     const values: string[] = [];
     const params: unknown[] = [];
-    for (const [offset, input] of slice.entries()) {
+    for (const input of slice) {
       const index = buildIndexFields({
         title: input.title ?? input.url,
         description: input.description,
         url: input.url,
         tags: input.tags,
       });
-      values.push("(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      values.push("(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
       params.push(
-        input.id, slugs[i + offset], input.url, keyByInputId.get(input.id) ?? "", input.title ?? input.url, input.description ?? null, input.categoryId,
+        input.id, input.url, keyByInputId.get(input.id) ?? "", input.title ?? input.url, input.description ?? null, input.categoryId,
         input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
         input.enabled === false ? 0 : 1, input.sort ?? 0, 0, input.featured ? 1 : 0,
         input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -936,7 +921,7 @@ export async function insertSitesBulk(
     }
     await repo.run(
       `INSERT INTO sites (
-         id, slug, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
+         id, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
          weight, featured, source, fts_tokens, pinyin_full, pinyin_initials, metadata, created_at, updated_at
        ) VALUES ${values.join(",")}`,
       params,
@@ -986,9 +971,6 @@ export async function updateSite(repo: Repository, id: string, patch: SitePatch)
   // 后写者覆盖先写者（丢失更新）。
   const existing = await repo.getSite(id);
   if (!existing) return null;
-  // slug 冻结：patch.slug 一律忽略（改名/改 URL 不重写已发布 URL）；
-  // 存量行 slug 为空时借这次更新补齐（与启动回填同口径）。
-  const fillSlug = existing.slug ? null : await reserveSiteSlug(repo, { ...existing, url: patch.url ?? existing.url }, id);
 
   const title = patch.title ?? existing.title;
   const description = patch.description === undefined ? existing.description : patch.description;
@@ -1028,7 +1010,6 @@ export async function updateSite(repo: Repository, id: string, patch: SitePatch)
     assign("metadata", JSON.stringify(mergedMeta));
   }
 
-  if (fillSlug) assign("slug", fillSlug);
   params.push(id);
   await repo.run(`UPDATE sites SET ${sets.join(", ")} WHERE id = ?`, params);
   if (patch.tags !== undefined) await repo.setSiteTags(id, patch.tags);
@@ -1184,8 +1165,6 @@ export async function deleteSite(repo: Repository, id: string): Promise<boolean>
  */
 export interface SnapshotSiteWrite {
   id: string;
-  /** 快照携带的 slug：仅新建行采用（保 URL），存量行冻结不重写 */
-  slug?: string | null;
   url: string;
   title: string;
   description: string | null;
@@ -1852,42 +1831,4 @@ export async function saveSiteRadar(
 
 
 
-/**
- * 基于共享标签发现相似站点（详情页推荐增强）。
- *
- * 为什么基于标签而不是单纯同分类：
- * 1. 同一分类（如「开发工具」）可能有几十上百站点，单纯按分类取排序无法体现主题紧密性；
- * 2. 共享标签（如「React」+「状态管理」）具有极强的语义指向，两个站点重合标签越多，相似度越高；
- * 3. 纯 SQL 基于 site_tags 聚合，只计算存活站点（deleted_at IS NULL AND enabled AND status = 'active'），
- *    性能高且不依赖外部服务。若无共现标签或站点无标签，返回空数组由调用方回退至分类树。
- */
-export async function listSimilarSitesByTags(
-  repo: Repository,
-  siteId: string,
-  limit = 6,
-): Promise<Site[]> {
-  const cap = Math.max(1, Math.min(24, Math.trunc(limit)));
-  const rows = await repo.raw(
-    `SELECT s.id, COUNT(DISTINCT st2.tag_id) AS shared_tags_count
-       FROM site_tags st1
-       JOIN site_tags st2 ON st2.tag_id = st1.tag_id AND st2.site_id <> st1.site_id
-       JOIN sites s ON s.id = st2.site_id
-         AND s.deleted_at IS NULL AND s.enabled = ? AND s.status = 'active'
-      WHERE st1.site_id = ?
-      GROUP BY s.id
-     HAVING COUNT(DISTINCT st2.tag_id) >= 1
-      ORDER BY shared_tags_count DESC, s.sort ASC, s.created_at DESC
-      LIMIT ?`,
-    [true, siteId, cap],
-  );
-
-  if (!rows || rows.length === 0) return [];
-  const siteIds = rows.map((r) => String(r.id));
-  const sitesMap = await repo.getSitesByIds(siteIds);
-  const out: Site[] = [];
-  for (const id of siteIds) {
-    const s = sitesMap.get(id);
-    if (s && s.status === 'active') out.push(s);
-  }
-  return out;
-}
+export { listSimilarSitesByTags } from "./sites-similar.ts";

@@ -1,6 +1,8 @@
 import {
   buildFtsTokens,
   getEnhancedSiteData,
+  isLegacySceneFallback,
+  normalizeSceneValues,
   pinyinTraits,
   type Category,
   type Collection,
@@ -152,11 +154,14 @@ export function rowToSite(row: DbRow): Site {
   const enhanced = getEnhancedSiteData(String(row.url));
   return {
     id: String(row.id),
+    slug: strOrNull(row.slug),
     url: String(row.url),
     title: String(row.title),
     titleEn: strOrNull(row.title_en),
     description: strOrNull(row.description),
     descriptionEn: strOrNull(row.description_en),
+    hoverDescription: strOrNull(row.hover_description),
+    seoDescription: strOrNull(row.seo_description),
     iconKey: strOrNull(row.icon_key),
     screenshotKey: strOrNull(row.screenshot_key),
     // 未归类站点 category_id 为 NULL：直转 String 会得到字面量 "null" 污染契约
@@ -190,10 +195,13 @@ export function rowToSite(row: DbRow): Site {
     actions: Array.isArray(metaParsed.actions) ? (metaParsed.actions as Site["actions"]) : enhanced.actions,
     relations: Array.isArray(metaParsed.relations) ? (metaParsed.relations as Site["relations"]) : enhanced.relations,
     liveMetrics: metaParsed.liveMetrics ?? enhanced.liveMetrics,
-// workspaces：metadata 优先，缺失时用 URL 增强数据兜底
+// workspaces：metadata 优先，缺失时用 URL 增强数据兜底；
+// 旧兜底签名 [dev,efficiency] 是污染不是标注，读侧直接丢弃，
+// 免得快照写回把错标再落库一轮（存量由回填治愈清库）。
     workspaces: (() => {
       const ws = metaParsed.workspaces ?? enhanced.workspaces;
-      return Array.isArray(ws) ? (ws as Site["workspaces"]) : enhanced.workspaces;
+      if (!Array.isArray(ws) || isLegacySceneFallback(ws as string[])) return undefined;
+      return ws as Site["workspaces"];
     })(),
 // facets：facet_pairs 聚合串优先，否则读 metadata；scene 分面缺失时由 workspaces 补
     facets: (() => {
@@ -218,9 +226,13 @@ export function rowToSite(row: DbRow): Site {
           }
         }
       }
+      // scene 存量旧签名同样不直出（回填治愈前详情也不许再错标）；
+      // workspaces 注入须归一到 scene 受控词表（efficiency→productivity）。
+      if (isLegacySceneFallback(f.scene)) delete f.scene;
       const ws = metaParsed.workspaces ?? enhanced.workspaces;
-      if ((!f.scene || f.scene.length === 0) && Array.isArray(ws) && ws.length > 0) {
-        f.scene = [...ws];
+      if ((!f.scene || f.scene.length === 0) && Array.isArray(ws) && !isLegacySceneFallback(ws as string[])) {
+        const scene = normalizeSceneValues(ws as string[]);
+        if (scene.length > 0) f.scene = scene;
       }
       return f;
     })(),

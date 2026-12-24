@@ -200,7 +200,7 @@ describe('接线：首页插件精选区（P2-12）', () => {
     // 方案 C 后 plugin-spotlight-dialog 小窗无引用已删（本地包管理在
     // home-local-packs-strip / marketplace-local-packs-section 承接）
     const strip = overlayFile('src/components/home-plugin-spotlight.tsx')
-    expect(home).toContain("hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)")
+    expect(home).toContain("hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0, 2_000)")
     expect(home).toContain('pluginItems={featuredItems}')
     expect(strip).toContain('href="/marketplace"')
     expect(strip).toContain('MARKETPLACE_CATEGORIES_PATH')

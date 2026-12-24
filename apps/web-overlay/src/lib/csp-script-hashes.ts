@@ -10,7 +10,8 @@
  * 脚本（GA、Next 框架脚本、srcdoc 沙盒 harness）。
  *
  * 维护纪律：改任何预绘脚本字符串（theme-bootstrap / density-bootstrap
- * / font-size / elder-mode / high-contrast / plugin-shield-script）
+ * / font-size / elder-mode / high-contrast / plugin-shield-script /
+ * html-lang-prepaint）
  * 必须同步更新这里的哈希；test/csp-policy.test.ts 会从源码常量复算
  * 并逐项比对，漏改先红、不会静默放行错位。
  *
@@ -34,4 +35,6 @@ export const PREPAINT_SCRIPT_HASHES: readonly string[] = [
   'sha256-qnD1ivQuyGkvvHP8gDgFUoTMIrbW8UDtnG742o7jXMk=',
   // PLUGIN_SHIELD_SCRIPT
   'sha256-elisDVHwJcrkhFrNCoHAT9PObB5Nd/hbT7BByjTHBZs=',
+  // HTML_LANG_PREPAINT_SCRIPT
+  'sha256-HyolJL1MtFk6HoFVhP0a9+nAcfBs/PUKVQnpGuTP+2A=',
 ]

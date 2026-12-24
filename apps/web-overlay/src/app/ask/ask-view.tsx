@@ -40,6 +40,7 @@ import {
   type AskHistoryEntry,
   type AskStatus,
 } from '@/lib/ask-client'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 export const ASK_PRIVACY_NOTE =
   '你的收藏标题、描述与备注会随问题一起发给已配置的 AI 服务商生成答案；问题与答案默认只保存在这台设备上，不会同步到服务器。关闭 AI 或清空本机记录可随时停止。'
@@ -91,7 +92,7 @@ function CitationCard({
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="text-xs font-semibold text-muted-foreground">[{index + 1}]</span>
         <Link
-          href={`/site/${encodeURIComponent(card.siteId)}`}
+          href={siteDetailPath({ id: card.siteId, slug: card.slug })}
           className="text-sm font-medium hover:text-primary"
         >
           {card.title}

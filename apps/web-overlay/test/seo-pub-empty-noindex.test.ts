@@ -35,6 +35,6 @@ describe('/pub/[slug] ok 态空清单 noindex', () => {
 
   it('canonical 不变，有条目仍走真实标题', () => {
     expect(metadata).toContain('alternates: { canonical }')
-    expect(metadata).toContain('title: page.title')
+    expect(metadata).toContain('title: clampMetaTitle(page.title)')
   })
 })

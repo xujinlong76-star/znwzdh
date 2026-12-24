@@ -21,6 +21,7 @@ import { ogImageUrl } from '@/lib/seo/og-text'
 import { collectionMetaDescription } from '@/lib/seo/site-description'
 import type { HubCollection, HubCollectionDetailSite } from '@/lib/navhub-api/collections'
 import CollectionDetailView from './collection-detail-view'
+import { projectCollectionSiteCards } from '@/lib/collection-site-card'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
 
 /**
@@ -88,7 +89,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     // 窗口内拿到的是可索引空页；下一 revalidate 周期正常快照覆盖，章随之消失。
     return {
       title: '合集详情',
-      robots: { index: false, follow: true },
       description: '该合集收录的站点',
       robots: 'noindex, follow',
       alternates: { canonical },
@@ -164,7 +164,7 @@ export default async function CollectionDetailPage({ params }: { params: Promise
             )}
           />
         ) : null}
-        <CollectionDetailView slug={safeSlug} initialCollection={collection} initialSites={sites} />
+        <CollectionDetailView slug={safeSlug} initialCollection={collection} initialSites={projectCollectionSiteCards(sites)} />
       </div>
       <Footer />
     </Container>

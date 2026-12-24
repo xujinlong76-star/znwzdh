@@ -268,6 +268,43 @@ export interface FacetFilterResult {
   error?: string;
 }
 
+export interface FacetFilterOptions {
+  /**
+   * 管理台治理入口专用：保留动态扩展轴与非受控值（只过预算、不做白名单）。
+   * 唯一合法调用方是 `GET /api/sites` 在调用方具备管理特权时（见
+   * apps/api routes/sites.ts 与 shared.ts canSeeUnpublishedSites 同一判据）：
+   * 管理台分面页要按库里实际存在的动态轴/自定值取样例站点治理标注，
+   * 丢弃会让样例列表静默变成未过滤全量。公开检索（/api/search、MCP
+   * search_sites）与只读令牌绝不传此选项。
+   */
+  allowUncontrolled?: boolean;
+}
+
+/**
+ * 查询侧受控词表白名单（分面爬取防御小步 5，2026-12-24）：由
+ * CONTROLLED_FACETS 单一源派生，不另抄一份值表；额外只认与 web 小步 3
+ * （search-page.ts SEARCH_FACET_WHITELIST）同口径的历史项：
+ * scene 历史自由值 watch-drama、各轴未标注桶 __missing/unknown（A-13）。
+ */
+const FACET_QUERY_WHITELIST: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  CONTROLLED_FACETS.map((def) => [
+    def.key,
+    new Set([
+      ...def.options.map((o) => o.value),
+      FACET_MISSING_VALUE,
+      FACET_UNKNOWN_VALUE,
+      ...(def.key === "scene" ? ["watch-drama"] : []),
+    ]),
+  ]),
+);
+
+/** 历史轴名/值映射（与 web 小步 3 同口径，有实证才加）：lang 迁移前旧轴名、
+ * scene efficiency 是历史 workspaces 词表值（normalizeSceneValues 同映射）。 */
+const FACET_QUERY_KEY_ALIASES: Readonly<Record<string, string>> = { lang: "language" };
+const FACET_QUERY_VALUE_ALIASES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  scene: { efficiency: "productivity" },
+};
+
 /**
  * 归一化并校验 `facets` 条件（HTTP query/body 与 MCP 工具共用这一份实现）。
  *
@@ -284,8 +321,15 @@ export interface FacetFilterResult {
  *  - `{ pricing: "free,freemium" }`（query string 常见写法，逗号分隔）
  *  - `'{"pricing":["free"]}'`（整段 JSON 字符串；Fastify 默认 query parser
  *    不解析 `facets[pricing]` 这种方括号嵌套，JSON 串是可移植的写法）
+ *
+ * 预算校验之后再过受控词表白名单（小步 5）：未知轴/未知值/串轴值丢弃、
+ * 丢空的轴整轴去掉，全丢弃折叠为 `{}`（不过滤），捏造条件不再进
+ * `filterSiteIdsByFacets` 触发检索查询。预算必须先于白名单——超预算的
+ * 捏造输入仍回 error，不能因为「反正会被丢弃」就放行放大输入。
+ * 历史映射 lang→language、scene efficiency→productivity 与 web 小步 3
+ * 同口径；`allowUncontrolled` 仅供管理台治理入口（见 FacetFilterOptions）。
  */
-export function clampFacetFilter(input: unknown): FacetFilterResult {
+export function clampFacetFilter(input: unknown, options?: FacetFilterOptions): FacetFilterResult {
   if (input === undefined || input === null) return {};
   let source: unknown = input;
   if (typeof source === "string") {
@@ -339,7 +383,25 @@ export function clampFacetFilter(input: unknown): FacetFilterResult {
     if (values.length > FACET_MAX_VALUES_PER_KEY) {
       return { error: `facets.${key} 最多 ${FACET_MAX_VALUES_PER_KEY} 个值，收到 ${values.length} 个` };
     }
-    setOwnRecordValue(facets, key.toLowerCase(), [...new Set(values)]);
+    const normalizedKey = key.toLowerCase();
+    if (options?.allowUncontrolled) {
+      setOwnRecordValue(facets, normalizedKey, [...new Set(values)]);
+      continue;
+    }
+    const axis = Object.hasOwn(FACET_QUERY_KEY_ALIASES, normalizedKey)
+      ? (FACET_QUERY_KEY_ALIASES[normalizedKey] ?? normalizedKey)
+      : normalizedKey;
+    const allowed = FACET_QUERY_WHITELIST.get(axis);
+    if (!allowed) continue;
+    const valueAliases = FACET_QUERY_VALUE_ALIASES[axis];
+    const kept = values
+      .map((v) => (valueAliases && Object.hasOwn(valueAliases, v) ? (valueAliases[v] ?? v) : v))
+      .filter((v) => allowed.has(v));
+    if (kept.length === 0) continue;
+    // 同轴多次出现（大小写变体、lang 与 language 并存）合并去重，
+    // 轴内语义是 OR，覆盖写会静默丢掉先到的合法值。
+    const existing = facets[axis] ?? [];
+    setOwnRecordValue(facets, axis, [...new Set([...existing, ...kept])]);
   }
   return { facets };
 }
@@ -435,4 +497,41 @@ export function deriveSceneFacet(rootCategorySlug: string | null | undefined): s
     ? SCENE_BY_ROOT_CATEGORY_SLUG[rootCategorySlug]
     : undefined;
   return scene ? [scene] : [];
+}
+
+/** scene 受控值集（与 CONTROLLED_FACETS scene options 同口径）。 */
+export const SCENE_FACET_VALUES: ReadonlySet<string> = new Set([
+  "dev",
+  "design",
+  "ai",
+  "content",
+  "productivity",
+  "ops",
+]);
+
+/**
+ * 历史 workspaces 值 → scene 受控值归一：workspaces 词表用 efficiency，
+ * scene 词表用 productivity；未知值丢弃（原始枚举不直出、不落库）。
+ */
+export function normalizeSceneValues(values: readonly string[] | null | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of values ?? []) {
+    const v = raw.trim().toLowerCase();
+    const mapped = v === "efficiency" ? "productivity" : v;
+    if (SCENE_FACET_VALUES.has(mapped) && !out.includes(mapped)) out.push(mapped);
+  }
+  return out;
+}
+
+/**
+ * 旧兜底签名：getEnhancedSiteData 曾对一切未知站返回
+ * workspaces=["dev","efficiency"]，经快照写回落进 site_facets.scene /
+ * metadata.workspaces，致详情「应用场景」全标开发编程（2026-12-23 深扫）。
+ * 策划表无任何条目恰为该二元组，故精确命中即旧兜底污染，可安全清除/重导；
+ * 单个 ["dev"]（GitHub 策划）与三元组（Claude 等）不命中，不误伤。
+ */
+export function isLegacySceneFallback(values: readonly string[] | null | undefined): boolean {
+  if (!values) return false;
+  const set = new Set(values.map((v) => v.trim().toLowerCase()).filter(Boolean));
+  return set.size === 2 && set.has("dev") && set.has("efficiency");
 }

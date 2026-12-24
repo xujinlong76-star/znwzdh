@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { loadSearchPage } from '@/lib/server/search'
 import {
+  filterSearchFacetGroups,
   normalizeSearchCategory,
   normalizeSearchFacets,
   normalizeSearchPage,
@@ -129,6 +130,14 @@ async function SearchBody({ searchParams }: SearchPageProps) {
     redirect(searchHref({ q, page: overLimit, tag, category, facets, nocorrect }))
   }
   const hasFilter = q || tag || category || Object.keys(facets).length > 0
+  // 分面爬取防御小步 4①：原始 URL 带 f_ 参数、归一化后却无任何有效筛选
+  // （全是未知轴/未知值被白名单丢弃）且无 q/tag/category 时短路——不打
+  // /api/search 主检索、也不取热词，直出真实空态（result=null，不伪造
+  // 命中）；捏造组合 URL 由此折叠成同一廉价空态。无参正常浏览（取热词）
+  // 与合法筛选行为不变，q/tag/category 在场时不短路。分面分布仍取
+  // （60s Data Cache）保留分面栏供用户改选合法筛选。
+  const facetShortCircuit =
+    !hasFilter && Object.keys(sp).some((key) => key.startsWith('f_'))
 
   const [{ result, failed, unavailable, plugins }, facetGroups, trending, categories, hotwordsData] = await Promise.all([
     hasFilter
@@ -151,7 +160,8 @@ async function SearchBody({ searchParams }: SearchPageProps) {
     // W4-0622-1 收尾③：空搜索页的热词 chips（GET /api/search/hotwords，60s 缓存，
     // 与零结果页 popular 同口径）。只在无筛选时取——有筛选的页不渲染空态，
     // 取了也是浪费一次中枢往返；取数失败（null）时热词区整块不渲染。
-    hasFilter
+    // 小步 4① 短路态（捏造 f_ 参数）同样不取：空态不带热词 chips。
+    hasFilter || facetShortCircuit
       ? Promise.resolve(null)
       : hubGet<{ hotwords?: string[] }>('/api/search/hotwords', 60, 3000),
   ])
@@ -170,7 +180,9 @@ async function SearchBody({ searchParams }: SearchPageProps) {
       category={category}
       categoryName={categoryName}
       facets={facets}
-      facetGroups={facetGroups?.facets ?? null}
+      // 数据层按参数白名单过滤非受控轴/值：渲染出的可点选项点选后必生效，
+      // 不留死点击（/api/facets 会推出非受控候选与动态扩展轴）。
+      facetGroups={filterSearchFacetGroups(facetGroups?.facets ?? null)}
       result={result}
       failed={failed}
       unavailable={unavailable}

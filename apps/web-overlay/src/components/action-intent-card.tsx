@@ -18,12 +18,14 @@ import {
   X,
 } from 'lucide-react'
 import { copyText } from '@/lib/clipboard'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 export interface ActionIntentCardData {
   isActionable: boolean
   actionSummary: string
   primaryTool: {
     id: string
+    slug?: string | null
     title: string
     url: string
     whyBest: string
@@ -32,6 +34,7 @@ export interface ActionIntentCardData {
   proTip: string
   alternativeTool?: {
     id?: string
+    slug?: string | null
     title: string
     url: string
     reason: string
@@ -129,7 +132,7 @@ export function ActionIntentCard({ data }: ActionIntentCardProps) {
         <div className="flex items-center gap-1.5 flex-shrink-0">
           {data.primaryTool.id && (
             <Link
-              href={`/site/${encodeURIComponent(data.primaryTool.id)}`}
+              href={siteDetailPath(data.primaryTool)}
               className="inline-flex items-center justify-center gap-1 h-7.5 px-2.5 rounded-md text-xs font-medium border border-border/80 bg-background hover:bg-muted text-muted-foreground hover:text-foreground shadow-2xs transition-colors"
             >
               <Eye className="w-3 h-3" />
@@ -181,7 +184,7 @@ export function ActionIntentCard({ data }: ActionIntentCardProps) {
             <span>备选:</span>
             {data.alternativeTool.id ? (
               <Link
-                href={`/site/${encodeURIComponent(data.alternativeTool.id)}`}
+                href={siteDetailPath({ id: data.alternativeTool.id, slug: data.alternativeTool.slug })}
                 className="text-primary hover:underline font-medium flex items-center gap-0.5"
               >
                 {data.alternativeTool.title}

@@ -45,7 +45,11 @@ describe("auth 父层不截断根 layout 的 title.template", () => {
   it("五个子层各自有字符串 title 与 noindex", () => {
     for (const sub of SUBROUTES) {
       const src = appFile(`auth/${sub}/layout.tsx`);
-      expect(src, `auth/${sub}/layout.tsx 应有字符串 title`).toMatch(/title:\s*'[^']+'/);
+      // 两种等价形态：return 内 title: 'x' 字面量，或 const title = 'x'
+      // 抽取后简写（分享卡工厂同源）；无标题仍红。
+      expect(src, `auth/${sub}/layout.tsx 应有字符串 title`).toMatch(
+        /(title:\s*'[^']+'|const title = '[^']+')/,
+      );
       expect(src, `auth/${sub}/layout.tsx 应保持 noindex`).toContain(
         "robots: { index: false, follow: true }",
       );

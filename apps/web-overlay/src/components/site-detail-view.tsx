@@ -77,6 +77,7 @@ import { recordOfflineVisit } from '@/lib/offline-recent'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { HealthSparkline } from '@/components/site-health-sparkline'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
+import { SiteSubLinks } from '@/components/site-sub-links'
 import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { brokenSiteNotice, buildDeadLinkWaybackUrl, isDetailDeadLink } from '@/lib/dead-link'
@@ -85,6 +86,7 @@ import { cn } from '@/lib/utils'
 import { useSiteViewModel } from '@/components/site-view-context'
 import { SaveAnnotationPanel } from '@/components/save-annotation-panel'
 import { SimilarSitesExplorer } from '@/components/similar-sites-explorer'
+import { RELATION_TYPE_LABEL, safeHostname } from './site-detail-meta'
 import { similarTopicHref } from '@/lib/similar-helpers'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { useToast } from '@/components/ui/use-toast'
@@ -102,44 +104,7 @@ import {
   SITE_REPORT_KIND_LABELS,
   type SiteReportKind,
 } from '@/lib/site-report'
-
-const RELATION_TYPE_LABEL: Record<string, { label: string; color: string; bg: string }> = {
-  alternative: {
-    label: '对标平替',
-    color: 'text-amber-700 dark:text-amber-300',
-    bg: 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800',
-  },
-  complementary: {
-    label: '生态搭配',
-    color: 'text-indigo-700 dark:text-indigo-300',
-    bg: 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800',
-  },
-  ecosystem: {
-    label: '同技术生态',
-    color: 'text-blue-700 dark:text-blue-300',
-    bg: 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800',
-  },
-  part_of: {
-    label: '套件组件',
-    color: 'text-purple-700 dark:text-purple-300',
-    bg: 'bg-purple-50 dark:bg-purple-950/40 border-purple-200 dark:border-purple-800',
-  },
-  upstream: {
-    label: '核心依赖',
-    color: 'text-rose-700 dark:text-rose-300',
-    bg: 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800',
-  },
-  mirror: {
-    label: '镜像分流',
-    color: 'text-cyan-700 dark:text-cyan-300',
-    bg: 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-200 dark:border-cyan-800',
-  },
-  related: {
-    label: '关联项目',
-    color: 'text-gray-700 dark:text-gray-300',
-    bg: 'bg-gray-50 dark:bg-gray-950/40 border-gray-200 dark:border-gray-800',
-  },
-}
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 // 分面胶囊图标（标签与受控词表在 lib/site-facets，可单测）
 const FACET_ICONS: Record<string, LucideIcon> = {
@@ -148,15 +113,6 @@ const FACET_ICONS: Record<string, LucideIcon> = {
   form: Box,
   language: Globe,
   scene: Sparkles,
-}
-
-/** 域名：解析失败就原样返回，绝不因为脏 URL 把整页打挂 */
-function safeHostname(url: string): string {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
 }
 
 /**
@@ -948,16 +904,21 @@ export function SiteDetailView({
           </div>
         </div>
 
+        {/* 官网子站与快捷入口（2026-12-24 谷歌样板，只增不删）：展板后、决策套前；
+            无子站 actions 时组件不渲染，小站零影响 */}
+        <SiteSubLinks siteTitle={site.title} siteUrl={site.url} actions={site.actions} externalRel={externalRel} categoryTitle={category?.title ?? null} tags={site.tags} />
+
         {/* 首屏决策五件套（U-4/U-8）：价格/健康/名次/收藏/适合谁+截图，
             数据来自服务端下发的 initialDecision；替代来自真实 relations */}
         <SiteDecisionKit
           site={site}
           decision={initialDecision}
           categoryTitle={category?.title ?? null}
+          categorySlug={category?.slug ?? null}
           alternatives={relations
             .filter((r) => r.relationType === 'alternative')
             .map((r) => ({ title: r.targetTitle, siteId: r.targetSiteId ?? null,
-              href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
+              href: r.targetSiteId ? siteDetailPath({ id: r.targetSiteId, slug: r.targetSlug }) : null,
               note: r.note ?? null, toolFacts: r.targetToolFacts ?? null,
             }))}
           onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
@@ -1271,7 +1232,7 @@ export function SiteDetailView({
                       <div className="flex items-center gap-2">
                         {alt.targetSiteId ? (
                           <Link
-                            href={`/site/${alt.targetSiteId}`}
+                            href={siteDetailPath({ id: alt.targetSiteId, slug: alt.targetSlug })}
                             className="font-semibold text-sm hover:text-primary hover:underline truncate"
                           >
                             {alt.targetTitle}
@@ -1374,7 +1335,7 @@ export function SiteDetailView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Link
-                        href={`/site/${alt.id}`}
+                        href={siteDetailPath(alt)}
                         className="font-semibold text-sm hover:text-primary hover:underline truncate block"
                       >
                         {alt.title}
@@ -1459,7 +1420,7 @@ export function SiteDetailView({
                       </div>
                       <div className="font-semibold text-xs sm:text-sm truncate">
                         {eco.targetSiteId ? (
-                          <Link href={`/site/${eco.targetSiteId}`} className="hover:text-primary hover:underline">
+                          <Link href={siteDetailPath({ id: eco.targetSiteId, slug: eco.targetSlug })} className="hover:text-primary hover:underline">
                             {eco.targetTitle}
                           </Link>
                         ) : (
@@ -1573,7 +1534,7 @@ export function SiteDetailView({
                   >
                     <div className="flex items-center gap-2">
                       <Link
-                        href={`/site/${encodeURIComponent(s.id)}`}
+                        href={siteDetailPath(s)}
                         className="flex min-w-0 flex-1 items-center gap-3 group"
                       >
                         <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
@@ -1676,7 +1637,7 @@ export function SiteDetailView({
                 >
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/site/${encodeURIComponent(s.id)}`}
+                      href={siteDetailPath(s)}
                       className="flex min-w-0 flex-1 items-center gap-3 group"
                     >
                       <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">

@@ -20,11 +20,17 @@ describe('/brief 过期/空简报 noindex', () => {
   )
 
   it('metadata 以 isBriefFresh 判过期，与正文存档口径同源', () => {
-    expect(metadata).toContain('!isBriefFresh(brief.date)')
+    // 新鲜且有条目才走可索引简报分支；过期/双空落到热榜或降级分支。
+    expect(metadata).toContain('briefHasItems && isBriefFresh(brief.date)')
   })
 
   it('双空简报同降级分支（hotPicks 与 newSites 皆空）', () => {
-    expect(metadata).toContain('brief.hotPicks.length === 0 && brief.newSites.length === 0')
+    expect(metadata).toContain('brief.hotPicks.length + brief.newSites.length > 0')
+  })
+
+  it('无新鲜简报但热榜有条目：可索引且描述只报热榜、不冒充简报', () => {
+    expect(metadata).toContain('if (hotlistItems > 0)')
+    expect(metadata).toContain('当前共 ${hotlistItems} 条')
   })
 
   it('降级分支下发 noindex,follow 且 canonical 仍自指 /brief', () => {
@@ -33,7 +39,10 @@ describe('/brief 过期/空简报 noindex', () => {
   })
 
   it('新鲜分支不带 index:false（保持可索引）', () => {
-    const freshBranch = metadata.slice(metadata.indexOf('const description = briefMetaDescription'))
+    const freshBranch = metadata.slice(
+      metadata.indexOf('const description = briefMetaDescription'),
+      metadata.indexOf('const hotlist = await loadHotlistCached()'),
+    )
     expect(freshBranch).not.toMatch(/index:\s*false/)
   })
 })

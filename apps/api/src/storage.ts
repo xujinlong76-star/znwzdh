@@ -21,7 +21,7 @@ import { indexSitesBatch } from "./index-site.ts";
 import { loadVideoCatalogFromDb, resolveVideoStoreMode, syncReplacementHistorySafely, syncVideoCatalogSafely, VIDEO_REPLACEMENTS_PATH } from "./video-catalog.ts";
 import { deriveVideoShards } from "./video-shards.ts";
 import { notifyWebRevalidateDetached } from "./revalidate-notify.ts";
-import { deriveNavigationShards } from "./navigation-shards.ts";
+import { deriveNavigationShards } from "./navigation-shards.ts";import { deriveNavigationShards, NAVIGATION_SHARD_FORMAT_VERSION } from "./navigation-shards.ts";
 
 /** 外置替换审计文档的 basename（路径事实源在 video-catalog.ts，避免两处硬编码漂移） */
 const REPLACEMENTS_BASENAME = VIDEO_REPLACEMENTS_PATH.split("/").pop()!;
@@ -35,6 +35,8 @@ export const VIDEOS_PATH = "src/navsphere/content/videos.json";
 /** NavSphere 的站点项结构（= NavHub 的 site，扩展 4.0 动态特性） */
 interface NsItem {
   id: string;
+  /** 详情 URL 标识 /site/{slug}（2026-12-24）：首页卡片内链走 slug，缺省退 id */
+  slug?: string | undefined;
   title: string;
   href: string;
   description?: string | undefined;
@@ -352,6 +354,7 @@ function projectNavigation(
     const enhanced = getEnhancedSiteData(s.url, s.title);
     return {
       id: s.id,
+      slug: s.slug ?? undefined,
       title: s.title,
       href: s.url,
       description: s.description ?? undefined,
@@ -833,12 +836,14 @@ export async function ensureNavigationShardsFresh(
       }
       const existingIndex = (await readKv(ctx, pathToKey("src/navsphere/content/navigation-index.json"))) as {
         kind?: unknown;
+        formatVersion?: unknown;
         sourceVersion?: unknown;
       } | null;
       if (
         !opts.forceRebuildSnapshot &&
         existingIndex &&
         existingIndex.kind === "navhub-navigation-index" &&
+        existingIndex.formatVersion === NAVIGATION_SHARD_FORMAT_VERSION &&
         existingIndex.sourceVersion === version
       ) {
         return true;
@@ -871,6 +876,7 @@ function snapshotSiteWrite(item: NsItem, categoryId: string, sort: number) {
   const resolvedIcon = resolveSiteIcon(item.href, item.title, item.icon);
   return {
     id: item.id,
+    slug: item.slug ?? null,
     url: item.href,
     title: item.title ?? item.href,
     description: item.description ?? null,

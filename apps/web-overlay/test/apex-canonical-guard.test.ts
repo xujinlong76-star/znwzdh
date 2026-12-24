@@ -11,7 +11,20 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const APEX = 'https://58q8.com'
+// URL 解析判 hostname 而非子串/正则匹配（CodeQL
+// js/incomplete-url-substring-sanitization #353/#357）：提取文本中的
+// URL 后用 URL 解析，hostname 恰为 apex 才算残留。
+const URL_RE = /https?:\/\/[^\s"'`)<]+/g
+function hasApexUrl(text: string): boolean {
+  for (const m of text.matchAll(URL_RE)) {
+    try {
+      if (new URL(m[0]).hostname === '58q8.com') return true
+    } catch {
+      // 非法 URL 片段不是可复制的裸域地址，跳过
+    }
+  }
+  return false
+}
 const TEXT_EXT = /\.(ts|tsx|js|jsx|mjs|json|txt|md|xml|webmanifest)$/
 
 function scan(dir: string, offenders: string[], counter: { files: number }) {
@@ -20,7 +33,7 @@ function scan(dir: string, offenders: string[], counter: { files: number }) {
     if (entry.isDirectory()) scan(p, offenders, counter)
     else if (TEXT_EXT.test(entry.name)) {
       counter.files += 1
-      if (readFileSync(p, 'utf8').includes(APEX)) offenders.push(p)
+      if (hasApexUrl(readFileSync(p, 'utf8'))) offenders.push(p)
     }
   }
 }

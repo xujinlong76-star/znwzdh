@@ -21,33 +21,54 @@ function overlayFile(rel: string): string {
   return readFileSync(hit, "utf8");
 }
 
+/** 取锚点之后的源码段；锚点缺失直接判红（indexOf 顺序断言在锚点缺失时 -1 恒真，是假绿）。 */
+function after(src: string, anchor: string): string {
+  const at = src.indexOf(anchor);
+  expect(at, `锚点缺失：${anchor}`).toBeGreaterThanOrEqual(0);
+  return src.slice(at);
+}
+
+/** 取锚点之前的源码段；锚点缺失直接判红。 */
+function before(src: string, anchor: string): string {
+  const at = src.indexOf(anchor);
+  expect(at, `锚点缺失：${anchor}`).toBeGreaterThanOrEqual(0);
+  return src.slice(0, at);
+}
+
 describe("feed 空降级守卫", () => {
   it("顶层 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
     const src = overlayFile("src/app/feed.xml/route.ts");
     expect(src).toContain("if (sites.length === 0) throw new Error(");
     expect(src).toContain("feed temporarily unavailable");
     // 抛错点必须在 buildFeedXml（'use cache'）内，空结果才不进缓存
-    expect(src.indexOf("sites.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
+    expect(after(src, "'use cache'")).toContain("sites.length === 0");
     expect(src).toContain("'retry-after': '300'");
   });
 
   it("视频 sitemap：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
-    const src = overlayFile("src/app/videos/sitemap.xml/route.ts");
-    expect(src).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
-    expect(src).toContain("video catalog temporarily unavailable");
-    // 抛错点必须在 buildVideoSitemapXml（'use cache'）内，空结果才不进缓存；
-    // 且在生成器调用之前，空 sitemap 根本不生成
-    expect(src.indexOf("items.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
-    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("return generateVideoSitemapXml"));
-    expect(src).toContain("'retry-after': '300'");
+    // 2026-12-23 分片改造：生成层移入 lib/video-sitemap-server.ts（index+子片共用），
+    // 空集抛错断言随之迁移到该文件，503 断言仍钉 index/子片两路由，意图不变。
+    const lib = overlayFile("src/lib/video-sitemap-server.ts");
+    expect(lib).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
+    // 抛错点必须在共用取数函数内、生成器调用之前，空 sitemap 根本不生成；
+    // 取数函数只被两个 'use cache' 生成函数调用，抛错不进缓存
+    expect(before(lib, "return generateVideoSitemapIndexXml")).toContain("items.length === 0");
+    expect(before(lib, "return generateVideoSitemapXml")).toContain("items.length === 0");
+    for (const route of [
+      "src/app/videos/sitemap.xml/route.ts",
+      "src/app/videos/sitemap/[shard]/route.ts",
+    ]) {
+      const src = overlayFile(route);
+      expect(src).toContain("video catalog temporarily unavailable");
+      expect(src).toContain("'retry-after': '300'");
+    }
   });
 
   it("视频 feed：空集在缓存作用域内抛错，GET 层转 503+retry-after", () => {
     const src = overlayFile("src/app/videos/feed.xml/route.ts");
     expect(src).toMatch(/if \(items\.length === 0\) \{?\s*throw new Error\(/);
     expect(src).toContain("video catalog temporarily unavailable");
-    expect(src.indexOf("items.length === 0")).toBeGreaterThan(src.indexOf("'use cache'"));
-    expect(src.indexOf("items.length === 0")).toBeLessThan(src.indexOf("return generateVideoRssFeed"));
+    expect(before(after(src, "'use cache'"), "return generateVideoRssFeed")).toContain("items.length === 0");
     expect(src).toContain("'retry-after': '300'");
   });
 });

@@ -92,6 +92,7 @@ import { buildPillCounts, countCategorySites, estimateTruncatedSectionHeight } f
 import {
   categoryIndexToStub,
   isCategoryIndexStub,
+  isPartialCategory,
 } from '@/lib/modular/category-index'
 import {
   ensureHomeCategoriesLoaded,
@@ -396,7 +397,9 @@ export function NavigationContent({
   const loadCategory = useCallback(
     async (categoryId: string): Promise<NavigationItem | null> => {
       const loaded = loadedItemsById.get(categoryId)
-      if (loaded) return loaded
+      // 预览裁剪 partial 分类不在此短路：展开/筛选/聚焦要全量，
+      // 取回后整类替换（previewTrimmed 标记随之消失）。
+      if (loaded && !isPartialCategory(loaded)) return loaded
       const inflight = categoryInflightRef.current.get(categoryId)
       if (inflight) return inflight
       const promise = (async (): Promise<NavigationItem | null> => {
@@ -467,7 +470,10 @@ export function NavigationContent({
     if (!categoryIndex || categoryIndex.length === 0) return assemble(new Map())
     const missing = categoryIndex
       .map((entry) => entry.id)
-      .filter((id) => !loadedItemsById.has(id))
+      .filter((id) => {
+        const loaded = loadedItemsById.get(id)
+        return !loaded || isPartialCategory(loaded)
+      })
     if (missing.length === 0) return assemble(new Map())
     const fetched = await Promise.all(missing.map((id) => loadCategory(id)))
     const freshById = new Map(
@@ -1596,6 +1602,7 @@ export function NavigationContent({
           bentoTotalCols={meta.totalCols}
           isBlockSelected={selectedBlockId === block.id}
           onSelectBlock={setSelectedBlockId}
+          onNeedFullCategory={() => void loadCategory(category.id)}
           onQuickToggleWidth={isEditingLayout ? handleQuickToggleBlockWidth : undefined}
           onTrashBlock={isEditingLayout ? handleTrashCategoryBlock : undefined}
           isCompactOutline={Boolean(meta.isCompactOutline)}

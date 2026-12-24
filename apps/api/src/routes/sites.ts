@@ -56,6 +56,14 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
   // @deprecated 游标分页已废弃（仍可用）：请用 limit/offset 翻页。
   app.get("/api/sites", { config: { scope: "read", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
+    // page/pageSize 不静默忽略（2026-12-23 深测 N1）：本端点分页只认
+    // limit/offset（cursor 已废弃）。此前 page=99999 与 page=1 返回相同
+    // 前 N 条，调用方误以为翻页成功。明确 400 点名字段，不猜哪套生效。
+    for (const field of ["page", "pageSize"] as const) {
+      if (q[field] !== undefined) {
+        return badRequest(reply, `不支持 ${field} 参数：请改用 limit/offset 分页（如 ?limit=20&offset=20）`);
+      }
+    }
     if (q.ids !== undefined) {
       const rawIds = Array.isArray(q.ids) ? q.ids : [q.ids];
       const ids = [...new Set(rawIds.filter((id): id is string => typeof id === "string").map((id) => id.trim()).filter(Boolean))].slice(0, 100);
@@ -74,17 +82,22 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const offset = Math.min(Math.max(Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0, 0), 10000);
     const cursor = typeof q.cursor === "string" && q.cursor ? q.cursor : undefined;
     if (cursor) markCursorPaginationDeprecated(reply);
-    const facetFilter = clampFacets(q.facets);
-    if (facetFilter.error) return badRequest(reply, "参数无效", facetFilter.error);
-    const requestedStatus = parseStatusFilter(q.status);
     /**
      * 数据面最小化：只读集成方看不到 pending / archived。
      *
      * 待审与已归档是编辑工作面的中间态（可能还没上线、或已下架），
      * 不属于 read 令牌应有的可见范围。显式指定这两种状态时返回空集
      * 而不是报错：调用方无权知道它们是否存在，404/403 会反过来泄露存在性。
+     *
+     * 同一判据兼作分面白名单的内部/公开分界（小步 5）：管理特权调用方
+     * （管理台分面治理页经 BFF 管理员会话取样）保留动态轴/非受控值过滤，
+     * 否则治理样例静默变未过滤全量；只读令牌与匿名走受控词表白名单，
+     * 未知轴/值丢弃不进检索。/api/search 是公开面，恒白名单不走此分界。
      */
     const maySeeUnpublished = canSeeUnpublishedSites(ctx, req as never);
+    const facetFilter = clampFacets(q.facets, { allowUncontrolled: maySeeUnpublished });
+    if (facetFilter.error) return badRequest(reply, "参数无效", facetFilter.error);
+    const requestedStatus = parseStatusFilter(q.status);
     if (!maySeeUnpublished && requestedStatus && requestedStatus !== "active" && requestedStatus !== "broken") {
       return [];
     }
@@ -104,13 +117,17 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const page = hasMore ? sites.slice(0, limit) : sites;
     const last = hasMore ? page[page.length - 1] : undefined;
     if (last) reply.header("x-next-cursor", encodeKeysetCursor(siteKeysetValues(last)));
-    // view=sitemap：sitemap 生成只需 id/updatedAt/categoryId/subCategoryId/
-    // enabled 五字段。全字段行实测约 1.1KB/条，6,000+ 站分 7 页拉取是
+    // view=sitemap：sitemap 生成只需 id/updatedAt/createdAt/categoryId/
+    // subCategoryId/enabled 六字段（createdAt 是种子行 updatedAt=0 时的
+    // 真实 lastmod 回退，live 实测 1129 条详情页因此缺 lastmod）。
+    // 全字段行实测约 1.1KB/条，6,000+ 站分 7 页拉取是
     // sitemap 再生慢与中枢序列化的大头；瘦身视图约 1/8。默认视图不变。
     if (q.view === "sitemap") {
       return page.map((site) => ({
         id: site.id,
+        slug: site.slug ?? null,
         updatedAt: site.updatedAt,
+        createdAt: site.createdAt,
         categoryId: site.categoryId,
         subCategoryId: site.subCategoryId,
         enabled: site.enabled,

@@ -204,6 +204,11 @@ describe('源码守卫（接线与诚实文案）', () => {
     // /api/sites/search-index 按需拉取（具体新名字，不放宽成正则/not.toContain）。
     expect(dirSrc).toContain('initialSites={projectSearchableSites(items)}')
     expect(dirSrc).toContain('searchableSites={projectSearchableSites(items)}')
+    // 当前页 60 条只下发六字段投影（main #1431 安全护栏，保留防回退）：
+    // 整份 HubSite 进 flight 是载荷浪费，网格渲染只读 id/title/description/url/iconKey。
+    expect(dirSrc).not.toContain('initialSites={items}')
+    expect(gridSrc).toContain('initialSites: SearchableSite[]')
+    expect(gridSrc).not.toContain('initialSites: HubSite[]')
     // 投影函数体必须真的取六字段；改成 return all as never（全量透传）必须变红。
     expect(dirSrc).toContain('id: site.id')
     expect(dirSrc).toContain('iconKey: site.iconKey')

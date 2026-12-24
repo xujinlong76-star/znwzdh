@@ -4,6 +4,7 @@ import {
   buildManifest,
   classifyPath,
   parseNameStatus,
+  parseNameStatusZ,
 } from "./deploy-plan.mjs";
 
 /**
@@ -102,6 +103,11 @@ describe("parseNameStatus + buildManifest", () => {
     }
   });
 
+  it("migration-source-manifest 哈希同步不误报 migration（#1397 真实误报）", () => {
+    const m = buildManifest({ base: "a", head: "b", entries: [{ status: "M", path: "packages/store/migration-source-manifest.json" }] });
+    expect(m.requires.migration).toBe(false);
+  });
+
   it("manifest 内出现穿越路径直接抛错，不产出计划", () => {
     expect(() =>
       buildManifest({
@@ -119,5 +125,30 @@ describe("parseNameStatus + buildManifest", () => {
       entries: [{ status: "M", path: "docs/guide.md" }],
     });
     expect(m.requires).toEqual({ web: false, api: false, migration: false });
+  });
+});
+
+describe("parseNameStatusZ 中文路径（2026-12-23 Deploy run 51287514195 实错）", () => {
+  it("-z 输出中文文件名原样解析，不被八进制转义拒绝", () => {
+    // git 默认 core.quotepath=true 时中文路径输出为 "\351\246\226..." 引号八进制串，
+    // 含反斜杠被 assertSafePath 拒绝致 plan 失败；-z 模式路径原样 NUL 分隔。
+    const z =
+      "A\0apps/web-overlay/test/首访埋点守卫.test.ts\0" +
+      "M\0apps/web/src/app/page.tsx\0" +
+      "R100\0apps/api/src/旧.ts\0apps/api/src/新.ts\0" +
+      "D\0docs/旧文档.md\0";
+    const entries = parseNameStatusZ(z);
+    expect(entries).toEqual([
+      { status: "A", path: "apps/web-overlay/test/首访埋点守卫.test.ts" },
+      { status: "M", path: "apps/web/src/app/page.tsx" },
+      { status: "R", path: "apps/api/src/新.ts", oldPath: "apps/api/src/旧.ts" },
+      { status: "D", path: "docs/旧文档.md" },
+    ]);
+    const m = buildManifest({ base: "a", head: "b", entries });
+    expect(m.summary).toMatchObject({ total: 4, test: 1, production: 2, docs: 1, deletions: 1 });
+  });
+
+  it("空输出返回空数组", () => {
+    expect(parseNameStatusZ("")).toEqual([]);
   });
 });

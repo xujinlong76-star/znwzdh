@@ -4,8 +4,13 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { CalendarDays, ExternalLink } from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
-import type { HubBriefHistory, HubBriefHistoryDay } from '@/lib/server/brief'
+import {
+  projectBriefHistoryDay,
+  type BriefTimelineDay,
+  type BriefTimelineHistory,
+} from '@/lib/brief-history-projection'
 import { humanizeBriefOpening } from '@/lib/brief-copy'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 历史简报时间线（/brief 页底部区块）。
@@ -21,7 +26,8 @@ import { humanizeBriefOpening } from '@/lib/brief-copy'
  *
  * R1 红线（契约 §3）：措辞只用「每日 / 按天 / 最近 N 天」，
  * 禁止「实时 / 快讯 / 秒级 / 最新动态」等暗示高频更新的词。
- * R2：数字只能由数组长度实算，≤0 时不写（AC-M1/M2）。
+ * R2：数字只能由数组长度实算，≤0 时不写（AC-M1/M2）；实算在投影处
+ * （lib/brief-history-projection），本组件只收瘦身形状，完整对象不进 flight。
  */
 
 /** AC-S1 原文文案（契约 §5 与 PRD §4 同款，逐字使用） */
@@ -51,10 +57,10 @@ export function BriefTimelineSkeleton() {
 }
 
 /** 单日条目：日期头 + 新收录 + 热榜精选摘要 */
-function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
-  // R2：数字只用数组长度实算，≤0 不写（不出现「0 个」）
-  const newCount = day.newSites.length
-  const pickCount = day.hotPicks.length
+function TimelineDay({ day }: { day: BriefTimelineDay }) {
+  // R2：计数由投影时数组长度实算（lib/brief-history-projection），≤0 不写
+  const newCount = day.newSiteCount
+  const pickCount = day.hotPickCount
   return (
     <li id={`brief-${day.date}`} className="scroll-mt-20 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -91,9 +97,9 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
             {day.newSitesScope === 'today' ? '今日新收录' : '最近收录'}
           </p>
           <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-            {day.newSites.slice(0, 4).map((site) => (
+            {day.newSites.map((site) => (
               <li key={site.id} className="min-w-0">
-                <Link href={`/site/${encodeURIComponent(site.id)}`} className="text-link hover:underline">
+                <Link href={siteDetailPath(site)} className="text-link hover:underline">
                   {site.title}
                 </Link>
               </li>
@@ -104,7 +110,7 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
 
       {pickCount > 0 ? (
         <ul className="mt-2 space-y-1 text-xs">
-          {day.hotPicks.slice(0, 3).map((pick) => (
+          {day.hotPicks.map((pick) => (
             <li key={`${pick.source}-${pick.rank}`} className="flex items-start gap-1.5">
               <span className="shrink-0 font-mono text-muted-foreground">{pick.rank}</span>
               <a
@@ -128,9 +134,9 @@ function TimelineDay({ day }: { day: HubBriefHistoryDay }) {
  * 续拉合并：按 date 去重，保持倒序（服务端已倒序，合并只防重叠日）。
  */
 export function mergeHistoryDays(
-  existing: HubBriefHistoryDay[],
-  incoming: HubBriefHistoryDay[],
-): HubBriefHistoryDay[] {
+  existing: BriefTimelineDay[],
+  incoming: BriefTimelineDay[],
+): BriefTimelineDay[] {
   const seen = new Set(existing.map((d) => d.date))
   return [...existing, ...incoming.filter((d) => !seen.has(d.date))]
 }
@@ -144,8 +150,8 @@ export function mergeHistoryDays(
  * 「加载更早」经 BFF /api/brief/history 以 beforeDate 续拉（D-13）；
  * 失败显可重试错误，不把故障冒充「没有更早」。
  */
-export function BriefTimeline({ history }: { history: HubBriefHistory | null }) {
-  const [days, setDays] = useState<HubBriefHistoryDay[]>(history?.days ?? [])
+export function BriefTimeline({ history }: { history: BriefTimelineHistory | null }) {
+  const [days, setDays] = useState<BriefTimelineDay[]>(history?.days ?? [])
   const [hasMore, setHasMore] = useState(history?.hasMore ?? false)
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -159,11 +165,11 @@ export function BriefTimeline({ history }: { history: HubBriefHistory | null }) 
     setLoadError(null)
     try {
       const res = await fetch(`/api/brief/history?beforeDate=${encodeURIComponent(last.date)}&limit=14`)
-      const body = (await res.json().catch(() => { /* 非 JSON 响应按加载失败处理，下行统一报错 */ return null })) as HubBriefHistory | { error?: string; message?: string } | null
+      const body = (await res.json().catch(() => { /* 非 JSON 响应按加载失败处理，下行统一报错 */ return null })) as { days?: Parameters<typeof projectBriefHistoryDay>[0][]; hasMore?: boolean; error?: string; message?: string } | null
       if (!res.ok || !body || !('days' in body)) {
         throw new Error((body && 'message' in body && body.message) || (body && 'error' in body && body.error) || '加载失败，请稍后重试')
       }
-      setDays((prev) => mergeHistoryDays(prev, body.days ?? []))
+      setDays((prev) => mergeHistoryDays(prev, (body.days ?? []).map(projectBriefHistoryDay)))
       setHasMore(body.hasMore ?? false)
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : '加载失败，请稍后重试')

@@ -408,7 +408,7 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), effectiveTimeout);
       try {
-        return await doFetch(url, {
+        const pending = doFetch(url, {
           ...init,
           headers: headers(),
           // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判运行时
@@ -418,6 +418,21 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
             ? { next: { revalidate: cacheRevalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) } }
             : { cache: "no-store" as const }),
         });
+        if (cacheRevalidateS === null) return await pending;
+        // 缓存读无信号可 abort：定时器只掐未挂上的 controller，中枢黑洞
+        // （TCP 连上不回包）时等待无界，首页 SSR/TTFB 被绑架、熔断也到不了。
+        // 与 hub.ts raceWithTimeout 同口径：race 只界定等多久，不取消底层
+        // fetch——它继续在后台填充 Data Cache，下一次请求即自愈；超时按
+        // 连接级故障抛给 call 的 catch，走既有熔断/构建期基线降级。
+        return await Promise.race([
+          pending,
+          new Promise<never>((_resolve, reject) => {
+            setTimeout(
+              () => reject(new Error("中枢缓存读等待超时（" + effectiveTimeout + "ms）")),
+              effectiveTimeout,
+            );
+          }),
+        ]);
       } finally {
         clearTimeout(timer);
       }

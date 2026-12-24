@@ -179,11 +179,11 @@ describe('结构不合法：仍然拒收，但日志只给可定位的 id', () =
     expect(all).toContain('…')
     expect(all).not.toContain('cat-20') // 第 21 个只进计数，不铺 id
     expect(all).not.toContain(CANARY) // 描述属于内容，一律不进日志
-    // 上限含 JSON 转义引号：20 个 id 各 +2 引号（#252 转义口径），实测 435
+    // 上限含编码后长度（#252 百分号编码口径），实测 435
     expect(all.length).toBeLessThan(450)
   })
 
-  it('id 带换行伪造日志行时被 JSON 转义，不产生新日志行（CodeQL #252）', async () => {
+  it('id 带换行伪造日志行时被百分号编码，不产生新日志行（CodeQL #252）', async () => {
     const data = {
       navigationItems: [{ id: 'cat-x\nFAKE-LOG-LINE', items: [] }],
     }
@@ -191,9 +191,9 @@ describe('结构不合法：仍然拒收，但日志只给可定位的 id', () =
     expect(res.status).toBe(500)
     const all = [...logs, ...errors].join('\n')
     expect(all).toContain('1 个类目结构不合法')
-    // 原始换行不得出现在日志里；转义形态 \\n 才是可定位又不伪造的写法
+    // 原始换行不得出现在日志里；编码形态 %0A 才是可定位又不伪造的写法
     expect(all).not.toContain('\nFAKE-LOG-LINE')
-    expect(all).toContain('cat-x\\nFAKE-LOG-LINE')
+    expect(all).toContain('cat-x%0AFAKE-LOG-LINE')
   })
 })
 

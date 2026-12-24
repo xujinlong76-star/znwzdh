@@ -94,10 +94,13 @@ describe('多平台视频采集与搜索引擎收录 (SEO) 深度套件', () => 
     })
 
     it('Vimeo 主机锚定：仿冒主机不误判', () => {
+      for (const url of [
         'https://notvimeo.com/76979871',
         'https://evil.example.com/vimeo.com/76979871',
         'https://vimeo.com.evil.example.com/76979871',
+      ]) {
         expect(detectVideoPlatform(url)?.platform).not.toBe('vimeo')
+      }
       expect(detectVideoPlatform('https://player.vimeo.com/video/76979871')).toMatchObject({
         platform: 'vimeo',
         externalId: '76979871',

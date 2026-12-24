@@ -45,7 +45,8 @@ describe('分类页结构', () => {
     expect(page).toContain('safeDecodeParam')
     expect(page).toContain('notFound()')
     // 站点内链在主体视图里渲染（page.tsx 只是壳）
-    expect(board).toContain('/site/${encodeURIComponent(site.id)}')
+    // 2026-12-24 实查：详情内链统一走 siteDetailPath(site)（slug 优先）
+    expect(board).toContain('href={siteDetailPath(site)}')
   })
 
   it('H1 只渲染分类名，不再硬拼「工具」后缀', () => {
@@ -80,7 +81,7 @@ describe('分类页结构', () => {
     // 达标判定在 loadCategoryPage（category-board），页面只消费 qualifies
     const board = overlayFile(BOARD)
     expect(board).toContain('MIN_SITES_FOR_CATEGORY_INDEX')
-    expect(board).toMatch(/sites\.length\s*>=\s*MIN_SITES_FOR_CATEGORY_INDEX\s*\|\|\s*Boolean\(res\?\.hasMore\)/)
+    expect(board).toContain('dedupedSites.length >= MIN_SITES_FOR_CATEGORY_INDEX')
     expect(overlayFile(ROUTE)).toMatch(/!data\.category\s*\|\|\s*!data\.qualifies/)
   })
 

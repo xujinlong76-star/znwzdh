@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OVERLAY = join(ROOT, 'apps', 'web-overlay')
 const LIB = join(OVERLAY, 'src', 'lib')
-const TSC = join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc')
+const TSC = join(ROOT, 'node_modules', 'typescript7', 'bin', 'tsc')
 
 /** 不属于 `video-*` / `webhook-*` 命名，但同属这条链路的显式条目 */
 const SCOPE_EXTRA = [

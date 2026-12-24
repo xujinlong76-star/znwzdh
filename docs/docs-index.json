@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "description": "NavHub docs/ 文档索引的单一事实源（由 scripts/gen-docs-index.mjs 生成；--check 防漏登记）",
-  "generatedAt": "2026-12-23T01:41:29.278Z",
+  "generatedAt": "2026-12-24T12:05:26.481Z",
   "generator": "scripts/gen-docs-index.mjs",
   "counts": {
-    "docsMdDisk": 527,
-    "docsMdGitTracked": 527,
+    "docsMdDisk": 576,
+    "docsMdGitTracked": 576,
     "docsMdUntrackedAdr": 0,
     "deliverablesTopLevelDirs": 15,
     "deliverablesMdReports": 20,
@@ -771,6 +771,18 @@
     },
     {
       "path": "design/category-hero-og-spec-2026-12-02.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "design/changelog-ui-spec-2026-12-14.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "design/changelog-version-visual-spec-2026-12-14.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "historical"
@@ -1856,7 +1868,121 @@
       "status": "historical"
     },
     {
+      "path": "strategy/fixall-20261223-0417.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-0447.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-0517.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-0547.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
       "path": "strategy/fixall-20261223-0617.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-0647.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-0818-1323-ts7.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-0917.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-1347.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-1517.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-1547.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-1617.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-1647.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-1717.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261223-1817.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261224-0047.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261224-0317.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261224-0347.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261224-0447.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/fixall-20261224-0647.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "historical"
@@ -2192,6 +2318,12 @@
       "status": "historical"
     },
     {
+      "path": "strategy/maintenance-20261223-0328.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
       "path": "strategy/maintenance-20261223-0428.md",
       "tracked": true,
       "source": "git-tracked",
@@ -2199,6 +2331,48 @@
     },
     {
       "path": "strategy/maintenance-20261223-0528.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261223-0628.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261223-0928.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261223-1028.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261224-0228.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261224-0328.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261224-0428.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/maintenance-20261224-0528.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "historical"
@@ -3069,6 +3243,126 @@
     },
     {
       "path": "strategy/strategy-round160-20261223-0228.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round161-20261223-0328.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round162-20261223-0428.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round163-20261223-0528.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round164-20261223-0628.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round165-20261223-0728.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round166-20261223-0828.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round167-20261223-0928.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round168-20261223-1028.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round169-20261223-1128.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round170-20261223-1228.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round171-20261223-1328.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round172-20261223-1428.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round173-20261223-1528.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round174-20261223-1628.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round175-20261223-1728.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round176-20261223-1828.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round185-20261224-0328.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round186-20261224-0428.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round187-20261224-0528.md",
+      "tracked": true,
+      "source": "git-tracked",
+      "status": "historical"
+    },
+    {
+      "path": "strategy/strategy-round188-20261224-0628.md",
       "tracked": true,
       "source": "git-tracked",
       "status": "historical"

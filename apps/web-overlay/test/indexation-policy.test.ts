@@ -69,15 +69,18 @@ describe('I4 收录策略', () => {
     // 中枢抖动时会被当真实页收录（作者页还在 sitemap 里）。
     // 与 #869 详情页降级口径统一；每文件只许一处 index:false，
     // 锁住正常态不被顺手改成 noindex。
-    for (const path of [
-      '../src/app/marketplace/author/[key]/page.tsx',
-      '../src/app/pub/[slug]/page.tsx',
-      '../src/app/pub/compare/[slug]/page.tsx',
-    ]) {
+    // pub/compare 页另有一处条件态：ok 态 0 站点薄页 ...(count === 0 ? { robots: noindex } : {})，
+    // 有条目时自动消失，不是正常态误伤，故两文件允许 2 处且第二处必须是条件式。
+    for (const [path, allowed] of [
+      ['../src/app/marketplace/author/[key]/page.tsx', 1],
+      ['../src/app/pub/[slug]/page.tsx', 2],
+      ['../src/app/pub/compare/[slug]/page.tsx', 2],
+    ] as const) {
       const page = read(path)
       const failed = page.slice(page.indexOf("probe.status === 'failed'"))
       expect(failed).toMatch(/robots:\s*\{\s*index:\s*false,\s*follow:\s*true\s*\}/)
-      expect(page.match(/index:\s*false/g)).toHaveLength(1)
+      expect(page.match(/index:\s*false/g)).toHaveLength(allowed)
+      if (allowed === 2) expect(page).toMatch(/count === 0 \? \{ robots: \{ index: false, follow: true \} \} : \{\}/)
     }
   })
 
@@ -104,7 +107,8 @@ describe('I4 收录策略', () => {
 
   it('/vm 变体 canonical 回指首页且不带 noindex（重写服务于 /）', () => {
     const page = read('../src/app/vm/[mode]/page.tsx')
-    expect(page).toMatch(/alternates:\s*\{\s*canonical:\s*["']\/["']\s*\}/)
+    // 现行实现透传首页 metadata 的 alternates（canonical '/'），不在本文件写死字面量
+    expect(page).toMatch(/alternates:\s*base\.alternates/)
     expect(page).not.toMatch(/index:\s*false/)
   })
 

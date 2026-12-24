@@ -441,3 +441,17 @@ describe("这次补上的三处静默失败", () => {
     expect(hook).toContain("reason: result.reason");
   });
 });
+
+describe("投稿回执凭据复制（2026-12-23 维护轮）", () => {
+  it("submission-form 走 copyText 且新投稿重置 copyState（不继承上一条的「已复制」）", () => {
+    const code = stripComments(overlaySource("src/components/submission-form.tsx"));
+    expect(code).toContain("await copyText(result.receipt!.siteId)");
+    expect(code).not.toContain("navigator.clipboard");
+    // handleSubmit 开头必须把 copyState 打回 idle，否则第二次投稿的新凭据
+    // 会直接显示「已复制」，用户粘贴到的却是上一条凭据。
+    const submitAt = code.indexOf("const handleSubmit");
+    const resetAt = code.indexOf("setCopyState('idle')", submitAt);
+    expect(submitAt).toBeGreaterThan(-1);
+    expect(resetAt).toBeGreaterThan(submitAt);
+  });
+});

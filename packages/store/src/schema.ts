@@ -41,11 +41,15 @@ export const categories = sqliteTable("categories", {
 
 export const sites = sqliteTable("sites", {
   id: text("id").primaryKey(),
+  /** 详情 URL 标识（/site/{slug}）：可空，存量行由启动回填（见 migrateSiteSlugs），落库后冻结 */
+  slug: text("slug"),
   url: text("url").notNull(),
   title: text("title").notNull(),
   titleEn: text("title_en"),
   description: text("description"),
   descriptionEn: text("description_en"),
+  hoverDescription: text("hover_description"),
+  seoDescription: text("seo_description"),
   iconKey: text("icon_key"),
   screenshotKey: text("screenshot_key"),
   categoryId: text("category_id").notNull(),
@@ -109,6 +113,8 @@ export const sites = sqliteTable("sites", {
   updatedAt: integer("updated_at").notNull().$defaultFn(now),
 }, (t) => [
   uniqueIndex("sites_url_uniq_v2").on(t.url),
+  // sites_slug_idx 是部分唯一索引（WHERE slug IS NOT NULL，含软删行），
+  // 由 migrateSiteSlugs 在回填后创建，不在此声明（drizzle 声明无 DDL 背书会误导）。
   index("sites_category_idx").on(t.categoryId),
   // P0-3（2026-11-27）：category_id OR sub_category_id 的 OR 谓词里，sub_category_id
   // 此前无索引 → 仪表板分类分布与插件占用检查全表扫（117ms/次，随库线性恶化）。

@@ -994,7 +994,7 @@ export default function SiteListPage() {
     fetchSites()
   }, [])
 
-  // 监听添加站点URL变化，自动获取网站信息
+  // 监听添加站点URL变化，自动获取网站信息；isFetching 进依赖：抓取中改 URL 时本轮被守卫挡下，抓取结束须重跑补抓新 URL，否则永不自动填充
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       if (newSite.url &&
@@ -1010,9 +1010,9 @@ export default function SiteListPage() {
     }, 1000) // 延迟1秒执行，避免频繁请求
 
     return () => clearTimeout(timeoutId)
-  }, [newSite.url, showAddDialog])
+  }, [newSite.url, showAddDialog, isFetchingAddMetadata])
 
-  // 监听编辑站点URL变化，自动获取网站信息
+  // 监听编辑站点URL变化，自动获取网站信息；isFetching 进依赖同上（抓取中改 URL，结束后补抓）
   useEffect(() => {
     const timeoutId = setTimeout(() => {
       if (editSite.url &&
@@ -1031,7 +1031,7 @@ export default function SiteListPage() {
     }, 1000)
 
     return () => clearTimeout(timeoutId)
-  }, [editSite.url, showEditDialog, editingSite])
+  }, [editSite.url, showEditDialog, editingSite, isFetchingEditMetadata])
 
   // 弹窗组件的透传集合（见 sitelist-dialogs.tsx：标识符与页面同名）
   const onAddDialogOpenChange = (open: boolean) => {

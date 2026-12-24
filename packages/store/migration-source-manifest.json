@@ -40,12 +40,15 @@
     "20261214_legacy_token_expiry_backfill",
     "20261214_category_tree_leaf_moves_rerun",
     "20261214_site_indexes_appended_rerun",
-    "20261214_pg_epoch_ms_bigint"
+    "20261214_pg_epoch_ms_bigint",
+    "20261224_site_slugs",
+    "20261224_facet_summary_indexes",
+    "20261224_hover_seo_fields"
   ],
   "sourceFiles": {
-    "packages/store/src/driver.ts": "556766dca8488d5f683f9a6f45d55f8fa5d084f17e2060ea9938588a54e258f0",
+    "packages/store/src/driver.ts": "76dc90475d593df9ef3a57efeef7bf34122d7ee25c30b910a1a7581d52455cc4",
     "packages/store/src/jobs-schema.ts": "f70ed6aeb2247f4bcb0395bf77b84085d219aa472ff9dc4c13d8429b511e8d71",
-    "packages/store/src/migrate.ts": "eeadf35df9658c9b4d0298add66013e1e5bb4050c013d353d0f152f3d1a7da17",
+    "packages/store/src/migrate.ts": "1a36756eaad7a60a82b85eab487984be7ccce491533912c9ed3896ab94d842ae",
     "packages/store/src/migrations/category-audit-20261202-data.ts": "0523b9397427b75f01779fc7882493c2f7258d53240c46a051636065fc760ff7",
     "packages/store/src/migrations/category-audit-20261202.ts": "0223b9e4c3228ac0d0b7fef653b761893ec00546f0233d619fb2a7b4a46a7ea0",
     "packages/store/src/migrations/category-tree-restructure-data.ts": "a1bab31932d918dd93148c2a857cc914182d32554a569b228d362ee3f5849d38",
@@ -54,6 +57,7 @@
     "packages/store/src/migrations/drop-useless-20261211.ts": "f2c7dc49ff686a230a059296fcb7fa5403ddd0f1f2c8929b1d299e98fc127de2",
     "packages/store/src/migrations/events-null-site-idempotency.ts": "9bd1acf8e8d28880c4f48199478fdb235b8126e3061e641a17c62327af5613db",
     "packages/store/src/migrations/events-replay.ts": "06174929bfbc7f8fc941c80582ab5cf81f84f916a8839d9034a5d3fd313fa89a",
+    "packages/store/src/migrations/hover-seo-fields.ts": "8d3207ee7539b74a51d83986495f8f938d08b53bd9ee08394832da5ec7fc158c",
     "packages/store/src/migrations/jobs-indexes.ts": "c86dc81571ab71f37cabc05a549d5509364155651748dfa275a8cccb7cd7e908",
     "packages/store/src/migrations/lang-to-language.ts": "26eda344a95cb429a3828142a051f80b94fb989a0570cd6f9e50a4843a01669c",
     "packages/store/src/migrations/legacy-token-expiry.ts": "9b36f94aba55619d467e4e1b90a4d0a7a679e69faa89fb0bd6f1372446828781",
@@ -61,19 +65,20 @@
     "packages/store/src/migrations/scene-favorites.ts": "957f2ff8d0c99ba56326b4120efeba7c8238e3720cb5c1103ae15be77f5d2c4f",
     "packages/store/src/migrations/scene-generated.ts": "5a51b75fcca32b0b0cf919067978a726e430134715a42b23abd1b1c1ee316202",
     "packages/store/src/migrations/scene-submissions.ts": "1d66a58cb1e46b00c7a1efaa9811d5bfb3166e846d8214b85a786c750ac9f79a",
-    "packages/store/src/migrations/schema-migrations.ts": "4d4d6e28f5e7ff7161380943db0b952e1a521cb69ba6cd8553543594132cd28d",
+    "packages/store/src/migrations/schema-migrations.ts": "5e5432400829c9350ecca0d506da1d351978c0ccd5f6d39f401ab4d8efd25ff9",
     "packages/store/src/migrations/site-healing-proposals.ts": "28529a84aff0bd701a560141ec51b5957dd15e7a0336d267209b1e9dfcc75e5e",
+    "packages/store/src/migrations/site-slugs.ts": "975dd307db0fec704c93c0858faec13f0b2bce2e5e42d3904bd47f9708ebd0f6",
     "packages/store/src/plugin-taps-schema.ts": "8369be3606f389e233b4860586535ffb114bda0479b106af587e850ecf042258",
-    "packages/store/src/repository/dialect.ts": "c5794509a7ea90de225d6562c4a55f636af47c1569a37ede4ce8e8c076b47050",
-    "packages/store/src/repository/records.ts": "abe94f5d515ea9ff6dec9350ceb44a0b14bbb9a7a0922d96b47368a918742302",
+    "packages/store/src/repository/dialect.ts": "a3e9108723b5f062bebd0bc672e03a382c38a445fd54f0ea30138d97f15cd47f",
+    "packages/store/src/repository/records.ts": "c1458adf31d1efcb77e2937791e515b18046041c0f0e1777199df120efdcd6ee",
     "packages/store/src/site-dedupe-rules.ts": "ea687ab3f441f7e915568c1a01d54faf3a2732676b3962fcdd5ba10562e21a2b",
     "packages/store/src/site-dedupe.ts": "3d3886d3b4bf5fbae4fff329071930042497a60652c156f2ac579b07a6e7cc5b"
   },
   "guardFiles": {
-    ".github/workflows/ci.yml": "d17330214b312190e65708ef7f18f36f55232bb3021f6ea22c7e932e8d41c4ba",
-    "package.json": "477947acc599225994ba2dc04ff42640525feba02038c911a859108e11ea1922",
-    "packages/store/test/schema-migrations.test.ts": "cf6849bc8b3a604bbea5013a6b9b23ec235b70bad803a00553c05b57baba5194",
-    "pnpm-lock.yaml": "6b111090ec057551bc17edf7bfc0ee4455a7ad293cd90c88627e73e763e0c5ac",
+    ".github/workflows/ci.yml": "9af0ae37f17ed91176e1afa1c713fd36919bca5d4c34a81e15fefbac93f96f65",
+    "package.json": "b4bb5cd1f2e69e0af447f76e8e7b9c9ceb6e89d500696b7e388e1302e3cef00d",
+    "packages/store/test/schema-migrations.test.ts": "a35991c4429a424222f4e72a34d8e26d533eea8f33704b6e7cddc958e752e2c5",
+    "pnpm-lock.yaml": "3332be8cc06b58431be7e65e99dd27ae50f5f340ef2dea47a8ff6f0cd4b8d107",
     "scripts/check-generated-consistency.mjs": "a257acc38765c41356f61495640ab93b6fe61b7e33e1127ded03070af396ccac"
   }
 }

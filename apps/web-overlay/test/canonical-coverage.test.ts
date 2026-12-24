@@ -64,7 +64,8 @@ const SELF_CANONICAL = [
 describe("收录型页面的 canonical", () => {
   it.each(SELF_CANONICAL)("$file 输出 $snippet", ({ file, snippet }) => {
     const src = overlayFile(file);
-    expect(src).toContain(snippet);
+    // 引号风格不构成语义差异（drama 页用双引号），归一后比对。
+    expect(src.replace(/"/g, "'")).toContain(snippet);
     expect(src).toMatch(/alternates:\s*\{\s*canonical/);
   });
 

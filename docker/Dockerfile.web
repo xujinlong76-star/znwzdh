@@ -69,7 +69,8 @@ ARG NAVHUB_INDEXNOW_KEY=
 ENV NODE_ENV=production \
     STORAGE_ADAPTER=http \
     NAVHUB_API_URL=http://api:8787 \
-    NAVHUB_HOME_CARDS_PER_GROUP=4
+    NAVHUB_HOME_CARDS_PER_GROUP=4 \
+    NAVHUB_HOME_INITIAL_SSR_CATEGORIES=2
 
 # ---- 镜像链的类型 / lint 判定去了哪里（显式声明，不是遗漏）----
 # 本镜像只跑一条 pnpm build；next.config.js 的 typescript.ignoreBuildErrors=false

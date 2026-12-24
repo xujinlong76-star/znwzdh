@@ -23,6 +23,7 @@ export interface HubSiteRelation {
   id: string
   sourceSiteId: string
   targetSiteId?: string | null
+  targetSlug?: string | null
   targetTitle: string
   targetUrl: string
   relationType: 'alternative' | 'complementary' | 'ecosystem' | 'part_of' | 'upstream' | 'mirror' | 'related'
@@ -62,6 +63,7 @@ export type ContractSite = SitePayload
  */
 export interface HubSite {
   id: ContractSite['id']
+  slug?: ContractSite['slug']
   url: ContractSite['url']
   title: ContractSite['title']
   titleEn?: ContractSite['titleEn']
@@ -69,6 +71,8 @@ export interface HubSite {
   // UI 必须按「可能缺失」渲染，所以这里跟随契约而不是声称恒有值。
   description?: ContractSite['description']
   descriptionEn?: ContractSite['descriptionEn']
+  hoverDescription?: ContractSite['hoverDescription']
+  seoDescription?: ContractSite['seoDescription']
   iconKey?: ContractSite['iconKey']
   // 截图键不在 SitePayload 契约里：详情/决策接口会随站点对象带回，列表不带，UI 按可能缺失处理
   screenshotKey?: string | null
@@ -81,7 +85,16 @@ export interface HubSite {
   source?: ContractSite['source']
   facets?: ContractSite['facets']
   relations?: HubSiteRelation[]
-  actions?: Array<{ id: string; label: string; urlTemplate: string; placeholder?: string; icon?: string }>
+  actions?: Array<{
+    id: string
+    label: string
+    urlTemplate: string
+    placeholder?: string
+    icon?: string
+    group?: string
+    description?: string
+    popularity?: number
+  }>
   liveMetrics?: { githubStars?: number; latestVersion?: string; openSource?: boolean; license?: string; latencyMs?: number }
   createdAt?: ContractSite['createdAt']
   updatedAt?: ContractSite['updatedAt']

@@ -15,6 +15,7 @@ import { HUB_CACHE_TAG } from '@/lib/server/hub-cache'
 import { safeDecodeParam } from '@/lib/server/route-params'
 import type { HubSite } from '@/lib/navhub-api/types'
 import { TagResultsBoard } from '@/components/tag-results-board'
+import { projectTagSiteCards } from '@/lib/tag-site-card'
 import { RelatedTags } from '@/components/related-tags'
 import type { RelatedTag } from '@/lib/navhub-api/catalog'
 import { MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
@@ -214,7 +215,7 @@ export default async function TagDetailPage({ params }: { params: Promise<{ slug
         ) : null}
         <TagResultsBoard
           slug={canonicalSlug}
-          initialSites={sites}
+          initialSites={projectTagSiteCards(sites)}
           degraded={res === null}
           initialTruncated={Boolean(res?.hasMore)}
           tagDescription={tagRes?.tag?.description ?? null}

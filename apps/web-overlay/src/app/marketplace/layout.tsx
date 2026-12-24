@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { GlobalTopBar } from '@/components/global-top-bar'
 import { getFileContent } from '@/lib/github'
-import { pageShareMetadata } from '@/lib/seo/metadata'
+import { normalizeBrandName, pageShareMetadata } from '@/lib/seo/metadata'
 
 /**
  * title 为什么是 `{ default, template }` 而不是裸字符串：根 layout 的
@@ -26,7 +26,7 @@ const SITE_PATH = 'src/navsphere/content/site.json'
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getFileContent<{ basic?: { title?: string } }>(SITE_PATH)
-  const siteName = site?.basic?.title ?? '58q8'
+  const siteName = normalizeBrandName(site?.basic?.title)
   const title = '插件市场'
   const description = '声明式网址包、工作台预设与个性化配色主题扩展中心'
   return {

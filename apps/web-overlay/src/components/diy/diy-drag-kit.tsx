@@ -51,6 +51,7 @@ import { createCustomSiteId } from '@/lib/modular/custom-site-input'
 import { isSafeSiteHref } from '@/lib/modular/diy-presets'
 import { toast } from '@/components/ui/use-toast'
 import { cn } from '@/lib/utils'
+import { readSortableProjection } from './diy-drag-projection'
 // dnd-kit 0.5.3 的 DragDropProvider Props 用 React 18 PropsWithChildren，
 // 与本项目 React 19 的 JSX children 校验冲突（children 属性被判不存在）；
 // 仅此处的类型适配，运行时行为不变。
@@ -98,32 +99,6 @@ interface DiyDragProviderProps {
    * 与内置卡片处理可并存：先调外部，再调内置。
    */
   onDragEnd?: (event: DragEndEvent) => void
-}
-
-/**
- * 读取 @dnd-kit/react/sortable 乐观排序后挂在 operation.source 上的投影索引与分组。
- * 当 OptimisticSortingPlugin 在 dragOver 阶段把被拖卡片移到新位置后，
- * dragEnd 时的 event.operation.target 往往指向 source 自身；此时通过
- * initialIndex / index / initialGroup / group 可精准还原最终落位。
- */
-interface SortableProjection {
-  index: number
-  initialIndex: number
-  group?: string
-  initialGroup?: string
-}
-
-// 从未知原始数据读排序投影：字段类型不对返回 null
-function readSortableProjection(raw: unknown): SortableProjection | null {
-  if (!raw || typeof raw !== 'object') return null
-  const rec = raw as Record<string, unknown>
-  if (typeof rec.index !== 'number' || typeof rec.initialIndex !== 'number') return null
-  return {
-    index: rec.index,
-    initialIndex: rec.initialIndex,
-    group: rec.group != null ? String(rec.group) : undefined,
-    initialGroup: rec.initialGroup != null ? String(rec.initialGroup) : undefined,
-  }
 }
 
 /**

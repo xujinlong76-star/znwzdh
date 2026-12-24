@@ -24,6 +24,8 @@ export interface CountableCategory {
    * 避免总数与实际条目脱节。数据管线不写该字段，真实分类上它恒为 undefined。
    */
   totalCount?: number;
+  /** 预览裁剪标记（trimInitialCategory）：仅此时 totalCount 可覆盖实到条目计数。 */
+  previewTrimmed?: boolean;
 }
 
 /**
@@ -47,6 +49,12 @@ export function countCategorySites(category: CountableCategory | undefined): num
     (category.items?.length ?? 0) +
     (category.subCategories ?? []).reduce((acc, sub) => acc + (sub.items?.length ?? 0), 0);
   if (loaded === 0 && typeof category.totalCount === 'number') {
+    return category.totalCount;
+  }
+  // 预览裁剪 partial 态（trimInitialCategory）：实到条目少于真实总数，
+  // 展示计数认 totalCount，不因裁剪缩水。全量取回后 totalCount 不再
+  // 随数据下发，回到 items 实测口径。
+  if (category.previewTrimmed && typeof category.totalCount === 'number' && category.totalCount > direct + nested) {
     return category.totalCount;
   }
   // 混合态（不应出现，仅防御）：子分类只有 totalCount 时按它补齐。

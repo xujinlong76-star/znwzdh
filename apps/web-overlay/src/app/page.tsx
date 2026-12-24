@@ -8,7 +8,7 @@ import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
-import { buildHomeCategoryIndex, type HomeCategoryIndex } from "@/lib/modular/category-index";
+import { buildHomeCategoryIndex, trimInitialCategory, type HomeCategoryIndex } from "@/lib/modular/category-index";
 import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import { slimCinemaPoster } from "@/lib/server/cinema-payload";
@@ -18,7 +18,7 @@ import { loadNavigationCatalog, repairCatalogWithDoc } from "@/lib/navigation-ca
 import { configuredSiteOrigin } from "@/lib/seo/origin";
 import { webSiteLd, organizationLd } from "@/lib/seo/json-ld";
 import { JsonLd } from "@/components/json-ld";
-import { normalizeBrandName, pageShareMetadata } from "@/lib/seo/metadata";
+import { normalizeBrandName, pageShareMetadata, sanitizeBrandText } from "@/lib/seo/metadata";
 import { MIN_SITES_FOR_CATEGORY_INDEX } from "@/lib/seo/thresholds";
 import {
   homeMetaDescription,
@@ -75,7 +75,9 @@ const SITE_PATH = "src/navsphere/content/site.json";
 async function loadFeaturedPlugins() {
   'use cache'
   cacheTag(HUB_CACHE_TAG)
-  const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0)
+  // 精选区是可降级区块（取不到只留入口），却在首页 Promise.all 内阻塞整页
+  // SSR：显式 2s 上限，不让它用 hubGet 默认 10s 拖首屏 TTFB。
+  const res = await hubGet<{ items: HubPluginItem[]; total: number }>('/api/plugins?featured=true&sort=featured&limit=6', 0, 2_000)
   // 200 但 items 非数组（部署错位/中枢改壳）按取不到降级 null：
   // HomePluginSpotlight 对 items 做 .slice，对象形状会让首页 SSR 整页抛错。
   const result = res && Array.isArray(res.items)
@@ -186,7 +188,9 @@ const DIRECTORY_CATEGORY_LINKS = 50;
  *
  * `NAVHUB_HOME_CARDS_PER_GROUP` 可覆盖；传 0 即恢复全量 SSR 的旧行为。
  */
-const HOME_CARDS_PER_GROUP_DEFAULT = 6;
+// 2026-12-23 线①瘦身：默认 6→4（2 核/1.75G、nonce 档每请求重渲染，
+// SSR 卡上限随分类 3→2 合计 198→100；env 设 6 可回滚、0=全量）。
+const HOME_CARDS_PER_GROUP_DEFAULT = 4;
 
 // 读环境变量定首页每组展示卡片数，非法值回默认。
 function homeCardsPerGroup(): number {
@@ -198,7 +202,7 @@ function homeCardsPerGroup(): number {
 }
 
 /**
- * 首页首屏服务端渲染的分类数上限（默认 3 个主分类，其余滚动按需取数/水合后呈现）。
+ * 首页首屏服务端渲染的分类数上限（默认 2 个主分类，其余滚动按需取数/水合后呈现）。
  * A-12（2026-12-11 量测）：6,603 站种子库下 flight 978KB 占 HTML 75%，
  * 首屏实际只露出 3 组卡片（2026-11-21 露出量测），第 4 组在折叠线以下，
  * 其全量记录进 flight 纯属预载——改走与第 5 组相同的 LazyMount 按需取数，
@@ -206,7 +210,9 @@ function homeCardsPerGroup(): number {
  * 4→3 瘦身亦为把完整响应压回截断点之下留余量（守卫 test/resume-shell-guard）。
  * 环境变量 NAVHUB_HOME_INITIAL_SSR_CATEGORIES 可调；传 0 即全量 SSR。
  */
-const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 3;
+// 2026-12-23 线①瘦身：默认 3→2（第 3 类改滚动按需取数，与第 4 类同路；
+// 目录带内链与类目索引桩不变；env 设 3 可回滚、0=全量）。
+const HOME_INITIAL_SSR_CATEGORIES_DEFAULT = 2;
 
 // 读环境变量定首页首屏 SSR 分类数，非法值回默认。
 function homeInitialSsrCategories(): number {
@@ -214,6 +220,23 @@ function homeInitialSsrCategories(): number {
   if (!raw) return HOME_INITIAL_SSR_CATEGORIES_DEFAULT;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : HOME_INITIAL_SSR_CATEGORIES_DEFAULT;
+}
+
+/**
+ * 初始分类每组（直属/子分类）进 flight 的站点上限（预览裁剪，
+ * trimInitialCategory）。2026-12-23 实测：前 2 分类全量 1,912 站
+ * 双份序列化占首页 HTML 2.0MB 的 79%，首屏每组只渲染 4–16 张。
+ * 默认 16（=各展示模式预览上限，icon-wall 16/其余 ≤10；实测前 2
+ * 分类 1,912 站裁到 783 站，flight 约省 59%）；展开/筛选/聚焦时按需取全量替换。
+ * 环境变量 NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP 可调；0=不裁剪。
+ */
+const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 16;
+
+function homeInitialItemsPerGroup(): number {
+  const raw = process.env.NAVHUB_HOME_INITIAL_ITEMS_PER_GROUP?.trim();
+  if (!raw) return HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT;
 }
 
 /**
@@ -322,9 +345,10 @@ const getHomeSeo = cache(async () => {
 
 async function loadHomeSeo() {
   'use cache'
-  cacheLife({ stale: 30, revalidate: 60, expire: 600 })
   cacheTag(HUB_CACHE_TAG)
-  const { siteData, navigationData } = await getData();
+  const { siteData, navigationData, degraded } = await getData();
+  // #880 形态补齐：降级时 SEO 兜底文案短命，不长缓存 600s。
+  cacheLife(homeCacheLife(degraded))
   const rawTitle = (siteData.basic.title ?? "").trim();
   const brand = normalizeBrandName(rawTitle || siteData.basic.title);
   const titleLooksComplete =
@@ -332,7 +356,11 @@ async function loadHomeSeo() {
   // 拼接基底用收敛后的品牌名而不是原文案：配置里若还是上游旧名
   // （NavSphere 系），normalizeBrandName 会给出站内统一品牌，原文案直接拼
   // 会把旧名带进全站最重要的 title（2026-11-11 沙盒构建实测）。
-  const title = titleLooksComplete ? rawTitle : `${brand} - 网址导航 | AI工具、短剧与在线工具大全`;
+  // 完整标题也不能原样透传：生产配置实测仍是旧品牌完整标题，
+  // 过 sanitizeBrandText 只换品牌、保留 SEO 后缀（2026-12-23）。
+  const title = titleLooksComplete
+    ? sanitizeBrandText(rawTitle)
+    : `${brand} - 网址导航 | AI工具、短剧与在线工具大全`;
 
   const rawDesc = (siteData.basic.description ?? "").trim();
   let description = rawDesc;
@@ -386,7 +414,7 @@ async function loadHomeSeo() {
       rootCount: 0,
     })
   ).slice(0, SITE_DESCRIPTION_MAX);
-  return { title, description: finalDescription, brand };
+  return { title, description: sanitizeBrandText(finalDescription), brand };
 }
 
 /**
@@ -406,8 +434,12 @@ export async function generateMetadata(): Promise<Metadata> {
     description: seo.description,
     // canonical 只写相对路径，交给 metadataBase 解析成绝对地址；
     // RSS 自动发现已上移根布局显式 link（全站一份）；此处再声明 types 会与
-    // 根布局重复输出两条 alternate，故只留 canonical。
-    alternates: { canonical: '/' },
+    // 根布局重复输出两条 alternate。languages 与 /en 英文入口双向 hreflang
+    // （INT 波次 2026-12-23），x-default 指中文首页。
+    alternates: {
+      canonical: '/',
+      languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
+    },
     // 页面级 share 元信息必须整体走 helper：裸写 openGraph 会把根布局的
     // type/siteName/locale/images 整体顶掉（Next 不深合并）
     ...(await pageShareMetadata({
@@ -415,7 +447,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title: seo.title,
       description: seo.description,
     })),
-    keywords: homeMetaKeywords(siteData.basic.keywords, seo.brand),
+    keywords: sanitizeBrandText(homeMetaKeywords(siteData.basic.keywords, seo.brand)),
     icons: {
       icon: siteData.appearance.favicon,
     },
@@ -479,8 +511,9 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // 影院首屏数据（cinemaInitial）已在上面用全量树算好，不受分片影响。
   const ssrCategoryLimit = homeInitialSsrCategories();
   const fullItems = navigationData?.navigationItems ?? [];
-  const initialItems =
-    ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems;
+  const initialItems = (
+    ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems
+  ).map((cat) => trimInitialCategory(cat, homeInitialItemsPerGroup()));
   const initialNavigationData = {
     navigationItems: initialItems,
     // 运维侧替换历史不参与首页渲染；无需随 flight 下发。

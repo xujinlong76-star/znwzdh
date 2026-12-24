@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { fetchMarketplaceCards } from '@/lib/navhub-api/plugins'
-import type { MarketplaceCard } from '@/lib/plugins/marketplace-card'
+import { projectMarketplaceRankRow, type MarketplaceCard, type MarketplaceRankRow } from '@/lib/plugins/marketplace-card'
 import { getIdentity } from '@/lib/identity'
 import { useLatestAbortController } from '@/lib/use-abort-signal'
 import { PluginCard } from '@/components/plugins/plugin-card'
@@ -156,12 +156,14 @@ interface PluginMarketBoardProps {
   initialQ?: string
   /** 服务端地址栏初始类型/排序/星标，SSR 首帧选中态与 URL 一致（深测 1217） */
   initialKind?: string; initialSort?: MarketplaceSort; initialStarred?: boolean
+  /** URL 无效 kind 原值（深测 1223 N3）：非空时空态显示、不取全量，用户改选类型后清除 */
+  initialInvalidKind?: string
   /** 无筛选时的精选与三榜（服务端预取；null = 未取） */
   initialFeatured: MarketplaceCard[] | null
   initialRankings: {
-    popular: MarketplaceCard[]
-    rating: MarketplaceCard[]
-    fresh: MarketplaceCard[]
+    popular: MarketplaceRankRow[]
+    rating: MarketplaceRankRow[]
+    fresh: MarketplaceRankRow[]
   } | null
 }
 
@@ -184,6 +186,7 @@ export function PluginMarketBoard({
   initialKind = '',
   initialSort = DEFAULT_MARKETPLACE_SORT,
   initialStarred = false,
+  initialInvalidKind = '',
 }: PluginMarketBoardProps) {
   const router = useRouter()
   const identity = useMemo(() => getIdentity(), [])
@@ -202,6 +205,7 @@ export function PluginMarketBoard({
   const [visibleCount, setVisibleCount] = useState(24)
   const [notice, setNotice] = useState<DegradeNotice | null>(null)
   const [kind, setKind] = useState(initialKind)
+  const [invalidKind, setInvalidKind] = useState(initialInvalidKind)
   const [sort, setSort] = useState<MarketplaceSort>(initialSort)
   // 星标筛选（F-2）：只看调用方已星标的插件，走 /api/plugins?starred=true，
   // 与地址栏 ?starred=1 双向同步；无身份时服务端返回空页，不退回全量。
@@ -268,9 +272,9 @@ export function PluginMarketBoard({
   const [studioOpen, setStudioOpen] = useState(false)
   const [featured, setFeatured] = useState<MarketplaceCard[]>(initialFeatured ?? [])
   const [rankings, setRankings] = useState<{
-    popular: MarketplaceCard[]
-    rating: MarketplaceCard[]
-    fresh: MarketplaceCard[]
+    popular: MarketplaceRankRow[]
+    rating: MarketplaceRankRow[]
+    fresh: MarketplaceRankRow[]
   }>(initialRankings ?? { popular: [], rating: [], fresh: [] })
 
   // 0 结果空态的相关插件（K18）：有筛选且 0 命中时取 3 个热门插件作下一步；
@@ -306,6 +310,7 @@ export function PluginMarketBoard({
       // 地址栏把它覆盖掉，读晚了就再也拿不回来（实测：读在覆盖后恒为 ''）。
       const domValue = adoptDomValue ? (searchInputRef.current?.value.trim() ?? '') : ''
       setKind(parsed.kind)
+      setInvalidKind(parsed.invalidKind ?? '')
       setQ(parsed.q)
       setSearchInput(parsed.q)
       setSort(parsed.sort)
@@ -333,19 +338,21 @@ export function PluginMarketBoard({
     if (!filtersReady) return
     const next =
       window.location.pathname +
-      buildMarketplaceQuery({ kind, q, sort, starred: starredOnly }) +
+      buildMarketplaceQuery({ kind, invalidKind, q, sort, starred: starredOnly }) +
       window.location.hash
     const current = window.location.pathname + window.location.search + window.location.hash
     if (next !== current) {
       window.history.replaceState(window.history.state, '', next)
     }
-  }, [filtersReady, kind, q, sort, starredOnly])
+  }, [filtersReady, kind, invalidKind, q, sort, starredOnly])
 
   // 新一轮 load 先掐断上一轮在途请求，旧结果不许覆盖新一轮列表
   const nextLoadController = useLatestAbortController()
 
   const load = useCallback(
     async (offset: number, append: boolean, silent = false) => {
+      // 无效 kind：空态由页面提示承接，绝不取全量冒充筛选结果（深测 1223 N3）
+      if (invalidKind) { setList({ items: [], total: 0, loadFailed: false }); setLoading(false); return }
       const ctrl = nextLoadController()
       // 记下发出时的补丁世代：resolve 时若有卡片补丁晚于此次发出，旧快照不得覆盖已补丁条目（见 overlayPatched）
       const patchSeqAtIssue = patchSeqRef.current
@@ -398,7 +405,7 @@ export function PluginMarketBoard({
       })
       if (!silent) { if (append) setLoadingMore(false); else setLoading(false) }
     },
-    [kind, q, sort, starredOnly, overlayPatched, initialItems, nextLoadController],
+    [kind, invalidKind, q, sort, starredOnly, overlayPatched, initialItems, nextLoadController],
   )
 
   // 首帧用服务端数据，但 SSR 拿不到浏览器的匿名身份：挂载后静默重取一次
@@ -429,6 +436,7 @@ export function PluginMarketBoard({
   const reload = useCallback(() => setReloadToken((n) => n + 1), [])
 
   const resetFilters = useCallback(() => {
+    setInvalidKind('')
     setKind('')
     setQ('')
     setSearchInput('')
@@ -493,7 +501,7 @@ export function PluginMarketBoard({
       if (ctrl.signal.aborted) return
       // 精选卡片同样走 patchItem：切换后落地的旧快照不得覆盖已补丁条目。
       setFeatured(overlayPatched(f.items, patchSeqAtIssue))
-      setRankings({ popular: popular.items, rating: rating.items, fresh: fresh.items })
+      setRankings({ popular: popular.items.map(projectMarketplaceRankRow), rating: rating.items.map(projectMarketplaceRankRow), fresh: fresh.items.map(projectMarketplaceRankRow) })
     })
     return () => {
       ctrl.abort()
@@ -536,24 +544,25 @@ export function PluginMarketBoard({
       key: 'popular' as const,
       title: '安装榜',
       icon: TrendingUp,
-      metric: (p: MarketplaceCard) => rankingMetric('popular', p),
+      metric: (p: MarketplaceRankRow) => rankingMetric('popular', p),
     },
     {
       key: 'rating' as const,
       title: '口碑榜',
       icon: Star,
-      metric: (p: MarketplaceCard) => rankingMetric('rating', p),
+      metric: (p: MarketplaceRankRow) => rankingMetric('rating', p),
     },
     {
       key: 'fresh' as const,
       title: '新作榜',
       icon: Sparkles,
-      metric: (p: MarketplaceCard) => rankingMetric('fresh', p),
+      metric: (p: MarketplaceRankRow) => rankingMetric('fresh', p),
     },
   ]
 
   // 点专题胶囊：切到对应筛选并退出星标筛选，「全部插件」回到默认排序
   const handleTopicClick = (topic: typeof TOPIC_COLLECTIONS[number]) => {
+    setInvalidKind('')
     // 专题是通用视图：切专题即退出星标筛选
     setStarredOnly(false)
     if (topic.id === 'all') {
@@ -704,7 +713,7 @@ export function PluginMarketBoard({
             aria-label="按类型筛选"
             className="h-9 sm:h-8 py-1.5 leading-normal rounded-md border border-border-strong bg-background px-2 text-base sm:text-sm"
             value={kind}
-            onChange={(e) => setKind(e.target.value)}
+            onChange={(e) => { setInvalidKind(''); setKind(e.target.value) }}
           >
             <option value="">全部类型</option>
             {/* P2-13 曾因种子为 0 隐藏 site-pack；2026-12-12 手机端实测线上

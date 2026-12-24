@@ -17,8 +17,9 @@ const MeSettingsView = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-8" aria-busy="true" aria-label="正在加载设置">
-        <div className="h-8 w-40 animate-pulse rounded-lg bg-muted" />
+      <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-8" aria-busy="true">
+        <h1 className="text-xl font-extrabold tracking-tight">设置</h1>
+        <p className="text-sm text-muted-foreground">默认搜索引擎、卡片密度、主题外观与个性化偏好。正在加载设置…</p>
         <div className="h-48 animate-pulse rounded-2xl bg-muted/60" />
         <div className="h-48 animate-pulse rounded-2xl bg-muted/60" />
       </div>

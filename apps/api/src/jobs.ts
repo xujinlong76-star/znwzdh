@@ -2098,6 +2098,7 @@ export class JobRunner {
     interface StagedSite {
       id?: string;
       newId?: string;
+      slug?: string | null;
       url: string;
       title?: string;
       description?: string | null;
@@ -2321,6 +2322,7 @@ export class JobRunner {
           // 落库 id 由计划层分配（merge 为新 UUID，replace 保包内 id）；
           // 旧 staging 无 newId 时回退随机 UUID（merge 旧语义）
           id: site.newId ?? randomUUID(),
+          slug: site.slug ?? undefined,
           url: site.url,
           title: site.title,
           description: site.description ?? null,

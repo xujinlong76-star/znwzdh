@@ -111,16 +111,18 @@ describe('P1 #10 触控目标：搜索与页脚', () => {
     expect(src).toContain('className="mt-3 min-h-11"')
   })
 
-  it('footer：方案 C 3 列 12 核心 + 法务 3 链接与备案号链接触控尺寸', () => {
+  it('footer：3 列核心入口 + 法务 3 链接与备案号链接触控尺寸（共 19 链）', () => {
     const src = read('src/components/footer.tsx')
-    // 方案 C（2026-12-12）：18 链接精简为 3 列 × 4 = 12 个核心入口，
-    // 合并 main #621 后加法务一行 3 链（关于/隐私/条款）共 15，
-    // 每个链接 min-h-9(36px)，备案号 min-h-11(44px)——按新结构断言
+    // 方案 C（2026-12-12）精简结构；2026-12-24 对账：页脚 19 链
+    // = sitemap 静态页 17 条（STATIC_PATHS 18 条除 /marketplace/categories，
+    // seo-internal-links 守卫要求全进页脚，含新增 /changelog）
+    // + 条件收录页 /cn-direct + 英文入口 /en，全不重复。每个链接 min-h-9(36px)，
+    // 备案号 min-h-11(44px)。
     expect(src).toContain('aria-label="页脚导航"')
     expect(src).toContain('grid grid-cols-3')
     expect(count(src, '<ul')).toBe(4)
-    expect(count(src, 'min-h-9')).toBe(15)
-    expect(count(src, '<Link href=')).toBe(15)
+    expect(count(src, 'min-h-9')).toBe(19)
+    expect(count(src, '<Link href=')).toBe(19)
     expect(src).not.toContain('min-h-6')
     expect(src).toContain('https://beian.miit.gov.cn/')
   })

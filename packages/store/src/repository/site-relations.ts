@@ -80,6 +80,14 @@ export async function getDetailedSiteRelations(
 
   let outgoing = outRows.map(rowToSiteRelation);
   const incoming = inRows.map(rowToSiteRelation);
+  // 富化 targetSlug：详情页平替/生态内链走 /site/{slug}，不直拼 UUID。
+  const slugTargetIds = [...new Set([...outgoing, ...incoming].map((r) => r.targetSiteId).filter((v): v is string => Boolean(v)))];
+  if (slugTargetIds.length > 0) {
+    const byId = await repo.getSitesByIds(slugTargetIds);
+    for (const r of [...outgoing, ...incoming]) {
+      if (r.targetSiteId) r.targetSlug = byId.get(r.targetSiteId)?.slug ?? null;
+    }
+  }
 
   // 如果关系表尚无数据，兜底从现有 site.relations 补齐
   if (outgoing.length === 0) {
@@ -116,6 +124,7 @@ export async function getDetailedSiteRelations(
             id: r.id ? `inv-${r.id}` : undefined,
             sourceSiteId: siteId,
             targetSiteId: sourceSite.id,
+            targetSlug: sourceSite.slug ?? null,
             targetTitle: sourceSite.title,
             targetUrl: sourceSite.url,
             relationType: r.relationType,

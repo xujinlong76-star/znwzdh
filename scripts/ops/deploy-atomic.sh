@@ -30,6 +30,7 @@ BUILD_SHA=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --rollback) MODE="rollback"; shift ;;
+    --logs) MODE="logs"; shift ;;
     --target=*) TARGET="${1#*=}"; shift ;;
     --web-tar=*) WEB_TAR="${1#*=}"; shift ;;
     --api-file=*) API_FILE="${1#*=}"; shift ;;
@@ -58,6 +59,41 @@ if [[ "$MODE" == "deploy" ]]; then
     exit 1
   fi
 fi
+
+# 本地 readiness 等待（2026-12-24 战略轮185）：服务器版脚本已有 180s readiness
+# 门禁但仓库版没有，两版分叉；且 workflow 失败步经 forced-command 抓 `logs`
+# 被白名单拒绝（command denied），API boot 分段日志（[navhub-boot]）从未进
+# Actions 日志，readiness 超时只能盲目重试。本函数把门禁收回仓库版：
+# 超时先 dump 容器日志尾部再退出，失败证据随部署日志一并回传。
+# 超时可经 DEPLOY_READY_TIMEOUT_SEC 调整（默认 180，与现服务器口径一致）。
+dump_container_logs() {
+  echo "[deploy-atomic] === api container logs (tail 200, readiness timeout) ==="
+  docker compose logs --tail=200 api 2>&1 || true
+  echo "[deploy-atomic] === web container logs (tail 100, readiness timeout) ==="
+  docker compose logs --tail=100 web 2>&1 || true
+}
+
+wait_ready() {
+  local timeout_sec="${DEPLOY_READY_TIMEOUT_SEC:-180}"
+  local deadline=$(( $(date +%s) + timeout_sec ))
+  local svc url
+  for svc in "$@"; do
+    case "$svc" in
+      api) url="http://127.0.0.1:8787/api/ready" ;;
+      web) url="http://127.0.0.1:3000/api/health" ;;
+      *) continue ;;
+    esac
+    until curl -fsS --max-time 5 "$url" >/dev/null 2>&1; do
+      if [[ $(date +%s) -ge $deadline ]]; then
+        echo "[deploy-atomic] ERROR: Local readiness timeout for $svc ($url)" >&2
+        dump_container_logs
+        return 1
+      fi
+      sleep 3
+    done
+    echo "[deploy-atomic] Local readiness OK: $svc ($url)"
+  done
+}
 
 purge_nginx_cache() {
   if [[ -d "$NGINX_CACHE" ]]; then
@@ -107,6 +143,59 @@ update_env_version() {
   mv -f "$tmp_env" "$PROD_ENV"
 }
 
+# 版本指纹快照/恢复（2026-12-24 CD 回滚 #1433 实测缺陷）：部署把
+# NAVHUB_BUILD_SHA/版本写进 prod.env，回滚若只恢复 .next 与 main.mjs，
+# /api/health 会继续报新版 SHA，误导部署验收与 SEO postdeploy 判定。
+# 部署开始先快照三指纹键，--rollback 时恢复（原本缺失的键删除）。
+ENV_VERSION_KEYS=(NAVHUB_BUILD_SHA NAVHUB_APP_VERSION NAVHUB_VERSION)
+ENV_VERSION_SNAPSHOT="$ROOT/rollback/env-version.prev"
+
+snapshot_env_version() {
+  [[ -f "$PROD_ENV" ]] || return 0
+  mkdir -p "$ROOT/rollback"
+  local tmp_snapshot key
+  tmp_snapshot=$(mktemp)
+  for key in "${ENV_VERSION_KEYS[@]}"; do
+    grep -E "^${key}=" "$PROD_ENV" | tail -n 1 >> "$tmp_snapshot" || true
+  done
+  chmod 600 "$tmp_snapshot"
+  mv -f "$tmp_snapshot" "$ENV_VERSION_SNAPSHOT"
+}
+
+restore_env_version() {
+  [[ -f "$PROD_ENV" && -f "$ENV_VERSION_SNAPSHOT" ]] || return 0
+  local tmp_env key value
+  tmp_env=$(mktemp)
+  cp "$PROD_ENV" "$tmp_env"
+  for key in "${ENV_VERSION_KEYS[@]}"; do
+    if grep -q "^${key}=" "$ENV_VERSION_SNAPSHOT"; then
+      value=$(grep -E "^${key}=" "$ENV_VERSION_SNAPSHOT" | tail -n 1 | cut -d= -f2-)
+      # 只恢复形态合法的指纹值（SHA/版本号字符集），防快照被污染时注入任意 env。
+      if [[ "$value" =~ ^[0-9A-Za-z.-]+$ ]]; then
+        if grep -q "^${key}=" "$tmp_env"; then
+          sed -i "s|^${key}=.*|${key}=${value}|" "$tmp_env"
+        else
+          printf '%s=%s\n' "$key" "$value" >> "$tmp_env"
+        fi
+      else
+        sed -i "/^${key}=/d" "$tmp_env"
+      fi
+    else
+      sed -i "/^${key}=/d" "$tmp_env"
+    fi
+  done
+  chmod 600 "$tmp_env"
+  mv -f "$tmp_env" "$PROD_ENV"
+  echo "[deploy-atomic] Restored env version fingerprint from $ENV_VERSION_SNAPSHOT"
+}
+
+if [[ "$MODE" == "logs" ]]; then
+  echo "[deploy-atomic] === api container logs (tail 200, pre-rollback) ==="
+  cd "$ROOT"
+  docker compose logs --tail=200 api 2>&1 || true
+  exit 0
+fi
+
 if [[ "$MODE" == "rollback" ]]; then
   echo "[deploy-atomic] === Rolling back to latest rollback snapshot ==="
   LATEST_WEB=$(ls -1t "$ROOT"/rollback/next-*.tgz 2>/dev/null | head -n 1 || true)
@@ -126,8 +215,10 @@ if [[ "$MODE" == "rollback" ]]; then
     mv -f "$API_ROOT/main.mjs.stage" "$API_ROOT/main.mjs"
     echo "[deploy-atomic] Restored api/main.mjs from main.mjs.bak-prev"
   fi
+  restore_env_version
   cd "$ROOT"
   docker compose up -d --force-recreate --no-deps api web
+  wait_ready api web
   purge_nginx_cache
   echo "[deploy-atomic] Rollback completed"
   exit 0
@@ -139,6 +230,9 @@ check_baseline
 if [[ -x "$ROOT/ops/rollback-point.sh" ]]; then
   "$ROOT/ops/rollback-point.sh"
 fi
+
+# 快照部署前版本指纹，供 --rollback 恢复（见 snapshot_env_version 注释）
+snapshot_env_version
 
 SERVICES=()
 
@@ -226,6 +320,7 @@ update_env_version
 cd "$ROOT"
 if [[ ${#SERVICES[@]} -gt 0 ]]; then
   docker compose up -d --force-recreate --no-deps "${SERVICES[@]}"
+  wait_ready "${SERVICES[@]}"
 fi
 purge_nginx_cache
 

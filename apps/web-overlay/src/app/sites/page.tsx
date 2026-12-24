@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 import { connection } from 'next/server'
-import { redirect } from 'next/navigation'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { normalizeSearchQuery } from '@/lib/search-page'
 import { sitesPageDescription, sitesPageHref, sitesPageTitle, SitesDirectory, loadSitesPage } from './sites-directory'
 
 /**
@@ -60,16 +58,10 @@ export async function generateMetadata(): Promise<Metadata> {
  *
  * 数据来源：loadSitesPage（全量目录）。
  */
-export default async function SitesDirectoryPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}) {
-  // FIX-QUEUE #6：/sites?q= 此前直接忽略搜索词，用户带词进来看到全量
-  // 目录以为搜过了。带词一律去任务搜索页（零结果有多引擎出口），
-  // 无词才渲染目录第 1 页，索引口径不变。
-  const q = normalizeSearchQuery((await searchParams).q)
-  if (q) redirect(`/search?q=${encodeURIComponent(q)}`)
+export default async function SitesDirectoryPage() {
+  // FIX-QUEUE #6 的 /sites?q= 带词跳转在 proxy 层做（见 lib/search-page
+  // sitesQueryRedirectTarget）：本页在 ISR 白名单内，签名读查询参数
+  // 会被 check-isr-routes 判红且按需生成抛 DYNAMIC_SERVER_USAGE。
   // 页面级动态 opt-in（见文件头 A-01 续注释）：构建期不预渲染本页，
   // 避免取数失败的抛错把无中枢环境的生产构建打红。
   await connection()

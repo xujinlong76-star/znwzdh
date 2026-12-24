@@ -1,10 +1,10 @@
 {
- "version": "2026-12-03.9",
- "generatedAt": "2026-12-03T03:42:44+08:00",
- "source": "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md；2026-12-02 全集版覆盖种子站 + 实况库全集站，平台目录条目含 +platform_catalog 折扣）；.9（2026-12-03 数据质量整合收官）：以扩站三轮 .8（6,780 条，含三轮 348 新站）为基，合并补证线 50 站补证分（钉住源漏检 3 + 补充新版 1 + 历史版 46）、修正现行版登记错误 7 项（ACE-Step 目录折扣、微医/Wox/Roomote/SciSpace/Microsoft To Do 五站 URL 迁移重算、国家公务员局 tier 标签），移除回收站 25 站与 dispose3 下线站及非实况种子条目，URL 同步 dispose3 改址后实况（host 变化 68 站逐站重算，证据 urlfix2-scores.csv）",
+ "version": "2026-12-24.1",
+ "generatedAt": "2026-12-24T17:30:00+08:00",
+ "source": "popularity-scores.csv（Tranco/Majestic/Umbrella/CrUX/CommonCrawl 合成 composite_score，口径见 02-popularity-methodology.md；2026-12-02 全集版覆盖种子站 + 实况库全集站，平台目录条目含 +platform_catalog 折扣）；.9（2026-12-03 数据质量整合收官）：以扩站三轮 .8（6,780 条，含三轮 348 新站）为基，合并补证线 50 站补证分（钉住源漏检 3 + 补充新版 1 + 历史版 46）、修正现行版登记错误 7 项（ACE-Step 目录折扣、微医/Wox/Roomote/SciSpace/Microsoft To Do 五站 URL 迁移重算、国家公务员局 tier 标签），移除回收站 25 站与 dispose3 下线站及非实况种子条目，URL 同步 dispose3 改址后实况（host 变化 68 站逐站重算，证据 urlfix2-scores.csv）；2026-12-24.1 国内榜单补录（证据 verify-logs/famous-sites-1224/cn-top50.md）：补 P0 主站 11（微信主站基线已有、只提权）+ 华为/饿了么主站共 13 新站入 navigation.json 并配分，提权 13 站、降权中宏保险/B站分区/阿里云子产品/百度AI六连；分数口径 score=90-10*log10(Tranco 2026-12-24 top-1m 名次)，App-first 站人工保底，逐条 source 标注证据等级（tranco/manual）；新站未做 VM 直连验活，待电脑侧复核",
  "scoreScale": "0-100；score=0 且 source=no_public_rank_evidence@… = 已评估、无公开排名证据（叶内排尾）；source 为空仅表示数据文件未回填",
  "entryCounts": {
-  "seed": 1160,
+  "seed": 1173,
   "liveOnly": 5528
  },
  "pins": {
@@ -2553,9 +2553,9 @@
   {
    "id": "10dc859b-08db-407c-b944-fc628ef0e6a4",
    "url": "https://www.bilibili.com/v/knowledge/",
-   "score": 58.04,
-   "tier": "T2_top1k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 48.04,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;parent bilibili 68.04-20;evidence=manual+report"
   },
   {
    "id": "10e514e3-e8c2-4f20-a98a-5e0464130fe5",
@@ -5185,9 +5185,9 @@
   {
    "id": "20de7389-6186-4bb7-ae6d-65b731ff800c",
    "url": "https://www.manulife-sinochem.com",
-   "score": 63.87,
-   "tier": "T2_top1k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 38,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:manual-demotion;tranco#129 anomalous vs domestic fame (report cn-top50);evidence=manual+report"
   },
   {
    "id": "20fbd164-0c20-4e4d-8442-f3504aec6f54",
@@ -8218,9 +8218,9 @@
   {
    "id": "36d19157-23bb-4729-b89d-fcb7cad6b928",
    "url": "https://weixin.qq.com/",
-   "score": 41.6,
-   "tier": "T4_top100k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 66,
+   "tier": "T2_top1k",
+   "source": "cn-ranking-2026-12-24:manual-app-first-floor;parent=qq.com tranco#90;subdomain-no-independent-rank;evidence=manual+report-cn-top50"
   },
   {
    "id": "36d9bce7-5aae-4788-bc9a-14558ccd8473",
@@ -9179,9 +9179,9 @@
   {
    "id": "3cc882c4-3e96-4229-a4dd-56e362675fb2",
    "url": "https://y.qq.com",
-   "score": 33.79,
-   "tier": "T4_top100k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 54,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:manual-app-first-floor;parent=qq.com tranco#90;subdomain-no-independent-rank;evidence=manual+report-cn-top50"
   },
   {
    "id": "3ced104d-c973-40fe-b65a-1ee7e4914c00",
@@ -9438,9 +9438,9 @@
   {
    "id": "3e90bdda-a3c8-4f69-b5c6-e5a26c2025d2",
    "url": "https://www.tmall.com/",
-   "score": 49.23,
+   "score": 55.82,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:tranco-top1m#2618;score=90-10*log10(rank);evidence=tranco"
   },
   {
    "id": "3e932257-10b6-4d9a-9473-d67876d24e82",
@@ -10915,9 +10915,9 @@
   {
    "id": "48472524-31da-425b-a0f5-f47450e1dcb7",
    "url": "https://www.12306.cn",
-   "score": 43.8,
+   "score": 56,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:manual-app-first-floor;tranco#14979 formula=48.24 raised to app-first floor 56;spring-festival-essential;evidence=manual+report-cn-top50"
   },
   {
    "id": "484dd107-fc05-4a6c-9eaa-c66bb83d7350",
@@ -11966,7 +11966,7 @@
   {
    "id": "4fe957fa-5b86-49ee-bbc6-a726893a890f",
    "url": "https://agentgpt.reworkd.ai/zh",
-   "score": 0.0,
+   "score": 0,
    "tier": "T6_beyond1m",
    "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
   },
@@ -14557,9 +14557,9 @@
   {
    "id": "62cb71b8-08b6-4a28-b85a-f2b04f26bc11",
    "url": "https://www.alipay.com/",
-   "score": 53.3,
+   "score": 59.94,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:tranco-top1m#1013;score=90-10*log10(rank);evidence=tranco;app-first"
   },
   {
    "id": "62e27996-580f-4a00-beba-8fb44d554ed2",
@@ -15348,9 +15348,9 @@
   {
    "id": "675edde2-ea30-4588-8601-79e1ccad5668",
    "url": "https://www.aliyun.com/product/yunxiao",
-   "score": 57.81,
-   "tier": "T2_top1k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 47.81,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;parent aliyun 67.81-20;evidence=manual+report"
   },
   {
    "id": "676219e4-aaf5-4b62-98b1-00522f91706d",
@@ -15509,9 +15509,9 @@
   {
    "id": "6847f663-2041-4bcd-a966-00ca19f5296f",
    "url": "https://dujia.baidu.com",
-   "score": 56.25,
-   "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 46.25,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;bulk same-score 56.25 corrected -10;evidence=manual+report"
   },
   {
    "id": "6854cd2e-b466-4f29-bc66-d2bb780fb75c",
@@ -22119,9 +22119,9 @@
   {
    "id": "936fdd69-2897-4bf9-8b18-ebe10cbcdf60",
    "url": "https://www.bilibili.com/documentary",
-   "score": 58.04,
-   "tier": "T2_top1k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 48.04,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;parent bilibili 68.04-20;evidence=manual+report"
   },
   {
    "id": "937a0735-0a7e-4d71-8053-3f4c274dee81",
@@ -24303,9 +24303,9 @@
   {
    "id": "a2301256-c82a-4631-b1a2-a79457647ee5",
    "url": "https://ducut.baidu.com",
-   "score": 56.25,
-   "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 46.25,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;bulk same-score 56.25 corrected -10;evidence=manual+report"
   },
   {
    "id": "a23be086-460d-412a-a2d1-d8088f197599",
@@ -24380,9 +24380,9 @@
   {
    "id": "a2afefc7-45d3-4afe-90f5-8dadf06ed464",
    "url": "https://www.kuaishou.com/",
-   "score": 51.42,
+   "score": 55.92,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:tranco-top1m#2558;score=90-10*log10(rank);evidence=tranco;app-first"
   },
   {
    "id": "a2b0f64a-e422-4dca-a348-4ad9c615f28d",
@@ -26362,9 +26362,9 @@
   {
    "id": "af245b8a-c007-4f75-a5d2-401060ec6e53",
    "url": "https://www.meituan.com",
-   "score": 47.56,
+   "score": 56.62,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:tranco-top1m#2179;score=90-10*log10(rank);evidence=tranco;app-first"
   },
   {
    "id": "af38b762-fe4d-4595-bf9a-6b29c354bdcf",
@@ -28511,9 +28511,9 @@
   {
    "id": "bbb44538-ffe0-44a3-aae0-b44f80ae8af6",
    "url": "https://www.iqiyi.com",
-   "score": 52.71,
+   "score": 57.07,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:tranco-top1m#1964;score=90-10*log10(rank);evidence=tranco"
   },
   {
    "id": "bbc39d73-56ad-47dc-a753-6b79532f7001",
@@ -30205,9 +30205,9 @@
   {
    "id": "c8875638-1a62-44c5-bcb4-3494edb5a80b",
    "url": "https://music.163.com",
-   "score": 33.89,
-   "tier": "T4_top100k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 52,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:manual-app-first-floor;parent=163.com tranco#423;subdomain-no-independent-rank;evidence=manual+report-cn-top50"
   },
   {
    "id": "c8ad2913-d1f4-4841-97d2-08de04e94d05",
@@ -30352,9 +30352,9 @@
   {
    "id": "c9a1061d-5edf-4ae3-8b26-3ad2edbf2f9b",
    "url": "https://www.ctrip.com",
-   "score": 49.44,
+   "score": 53.8,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:tranco-top1m#4167;score=90-10*log10(rank);evidence=tranco"
   },
   {
    "id": "c9b5f12d-97be-44cc-a041-738c616696b5",
@@ -32039,9 +32039,9 @@
   {
    "id": "d46d2e72-3605-4e07-b1c6-a2cc1684e434",
    "url": "https://www.didiglobal.com/",
-   "score": 48.16,
+   "score": 56.83,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:tranco-top1m#2073;score=90-10*log10(rank);evidence=tranco;app-first"
   },
   {
    "id": "d483bd64-7434-4c6f-8e17-4c1fee04fba1",
@@ -32396,9 +32396,9 @@
   {
    "id": "d7121350-e714-4cc9-ab2f-ea19d982b9d1",
    "url": "https://www.huawei.com/cn",
-   "score": 46.74,
-   "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 63.18,
+   "tier": "T2_top1k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#481;score=90-10*log10(rank);evidence=tranco"
   },
   {
    "id": "d713b986-69ac-40aa-aaba-dcc9c79d40d6",
@@ -32746,9 +32746,9 @@
   {
    "id": "d9469021-f453-4fcc-957c-163bc1b5979e",
    "url": "https://www.pinduoduo.com",
-   "score": 46.85,
+   "score": 55.53,
    "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "source": "cn-ranking-2026-12-24:tranco-top1m#2799;score=90-10*log10(rank);evidence=tranco;app-first"
   },
   {
    "id": "d9499249-305f-4fe8-bee9-a5af6ae21360",
@@ -38158,9 +38158,9 @@
   {
    "id": "fcf636a4-08a3-4f25-9eca-607a2ee8efe5",
    "url": "https://www.aliyun.com/product/pts",
-   "score": 57.81,
-   "tier": "T2_top1k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 47.81,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;parent aliyun 67.81-20;evidence=manual+report"
   },
   {
    "id": "fcf77834-c33d-404f-9f0d-454874fd48d9",
@@ -40521,9 +40521,9 @@
   {
    "id": "nav-3bf8887798d1",
    "url": "https://comate.baidu.com",
-   "score": 56.25,
-   "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 46.25,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;bulk same-score 56.25 corrected -10;evidence=manual+report"
   },
   {
    "id": "nav-3caf982df0b4",
@@ -42104,9 +42104,9 @@
   {
    "id": "nav-6b71edfb6474",
    "url": "https://zuojia.baidu.com/",
-   "score": 56.25,
-   "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 46.25,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;bulk same-score 56.25 corrected -10;evidence=manual+report"
   },
   {
    "id": "nav-6b91fa26d063",
@@ -46267,9 +46267,9 @@
   {
    "id": "nav-eb70b92957d3",
    "url": "https://www.aliyun.com/product/bailian",
-   "score": 57.81,
-   "tier": "T2_top1k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 47.81,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;parent aliyun 67.81-20;evidence=manual+report"
   },
   {
    "id": "nav-eb7848d6387f",
@@ -46337,9 +46337,9 @@
   {
    "id": "nav-ecfc6e0b31d2",
    "url": "https://huixiang.baidu.com/",
-   "score": 56.25,
-   "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 46.25,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;bulk same-score 56.25 corrected -10;evidence=manual+report"
   },
   {
    "id": "nav-ed47cc41cb83",
@@ -46631,9 +46631,9 @@
   {
    "id": "nav-f8d199cd9b1f",
    "url": "https://ernie.baidu.com/",
-   "score": 56.25,
-   "tier": "T3_top10k",
-   "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+   "score": 46.25,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:subsite-demotion;bulk same-score 56.25 corrected -10;evidence=manual+report"
   },
   {
    "id": "nav-f908d8dbe2fb",
@@ -46865,6 +46865,97 @@
    "score": 47.83,
    "tier": "T3_top10k",
    "source": "tranco:N2V3W/Q2ZG4;majestic:2026-12-01;umbrella:2026-12-01;crux:202610;cc:cc-main-2026-sep-oct-nov"
+  },
+  {
+   "id": "nav-4418c7e8be69",
+   "url": "https://wx.qq.com/",
+   "score": 60,
+   "tier": "T2_top1k",
+   "source": "cn-ranking-2026-12-24:manual-app-first-floor;parent=qq.com tranco#90;subdomain-no-independent-rank;evidence=manual+report-cn-top50"
+  },
+  {
+   "id": "nav-1445d428550e",
+   "url": "https://www.tencent.com/",
+   "score": 61.84,
+   "tier": "T2_top1k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#655;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-9d1f5cefc269",
+   "url": "https://www.bytedance.com/",
+   "score": 56.43,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#2275;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-d9a859b36f88",
+   "url": "https://www.netease.com/",
+   "score": 64.41,
+   "tier": "T2_top1k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#362;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-aa6e181a2c43",
+   "url": "https://www.alibabagroup.com/",
+   "score": 46.04,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#24863;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-bf38641c5847",
+   "url": "https://www.antgroup.com/",
+   "score": 41.44,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#71821;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-2a432319b124",
+   "url": "https://www.xiaomi.com/",
+   "score": 66.25,
+   "tier": "T2_top1k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#237;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-42964ed5bfaf",
+   "url": "https://www.360.cn/",
+   "score": 61.21,
+   "tier": "T2_top1k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#757;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-acda4950d034",
+   "url": "https://www.10086.cn/",
+   "score": 54.9,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#3236;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-516bfd6fd958",
+   "url": "https://www.10010.com/",
+   "score": 48.79,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#13222;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-08dd00d3abeb",
+   "url": "https://www.189.cn/",
+   "score": 53.07,
+   "tier": "T3_top10k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#4936;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-8a8db9ae95eb",
+   "url": "https://www.huawei.com/",
+   "score": 63.18,
+   "tier": "T2_top1k",
+   "source": "cn-ranking-2026-12-24:tranco-top1m#481;score=90-10*log10(rank);evidence=tranco"
+  },
+  {
+   "id": "nav-4417d7a2a25d",
+   "url": "https://www.ele.me/",
+   "score": 54,
+   "tier": "T4_top100k",
+   "source": "cn-ranking-2026-12-24:manual-app-first-floor;tranco#10383 formula=49.83 raised to app-first floor 54;evidence=manual+report-cn-top50"
   }
  ]
 }

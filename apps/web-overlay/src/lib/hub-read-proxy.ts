@@ -20,6 +20,16 @@
  *
  * 超时 / 缓存头 / 空体判定复用 @/lib/hub-proxy（与 /api/hub 代理同一套）；
  * SSRF 钉死 host + 重定向复验复用 @/lib/ssrf-guard。
+ *
+ * 缓存与有界等待（2026-12-23 sites 链路超时优化）：线上实测中枢降级时
+ * /api/sites?limit=5 约 3.1s、limit=1000 约 7.8s、health 约 7.4s，此前每请求
+ * 无缓存直打中枢（fetch no-store），等满默认 30s 才 504 hub_upstream_timeout，
+ * 且重复请求持续放大中枢负载。现 200 文本响应进进程内缓存（公开读、无凭据
+ * 转发，缓存不跨权限面）：新鲜期直接命中；过期后只等有界窗口，超时先供
+ * stale、底层请求继续后台填充（与 #1316 精选区/storage 缓存读同口径，race
+ * 只界定等多久不取消底层）；上游超时/不可用/5xx 时 stale-if-error 兜底。
+ * 冷缓存无 stale 可供时保持原口径等满上游超时、如实 504/502，不造假数据；
+ * 4xx（404/429 等）永不以 stale 掩盖，404 还逐出缓存防已删站点复活。
  */
 import { NextResponse } from 'next/server'
 import { hubBaseUrl } from '@/lib/hub-base-url'
@@ -48,6 +58,47 @@ function hubBase(): string {
   return hubBaseUrl()
 }
 
+/** 新鲜期：中枢 /api/sites 自带 max-age=60，取其一半留刷新余量。env 可调（测试/运维）。 */
+function freshMs(): number {
+  const n = Number(process.env.NAVHUB_HUB_READ_FRESH_MS)
+  return Number.isFinite(n) && n > 0 ? n : 30_000
+}
+/** stale 最长可供时长：超过即视为不可信，回到如实 504/502。 */
+const STALE_MAX_MS = 600_000
+/** 有 stale 时前台只等这么久（#1316 精选区 2s 同档）：等不到先供 stale。 */
+function staleWaitMs(): number {
+  const n = Number(process.env.NAVHUB_HUB_READ_STALE_WAIT_MS)
+  return Number.isFinite(n) && n > 0 ? n : 2_500
+}
+/** 条目上限与单条字节上限：limit=1000 实测约 1.1MB，2MB 够装且封顶内存。 */
+const CACHE_MAX_ENTRIES = 64
+const CACHE_MAX_BODY_BYTES = 2 * 1024 * 1024
+
+type CachedRead = { status: number; headers: Record<string, string>; text: string; storedAt: number }
+const readCache = new Map<string, CachedRead>()
+
+export function __resetHubReadCacheForTests(): void {
+  readCache.clear()
+}
+
+function cacheStore(key: string, entry: CachedRead): void {
+  if (entry.text.length > CACHE_MAX_BODY_BYTES) return
+  readCache.delete(key)
+  readCache.set(key, entry)
+  while (readCache.size > CACHE_MAX_ENTRIES) {
+    const oldest = readCache.keys().next().value
+    if (oldest === undefined) break
+    readCache.delete(oldest)
+  }
+}
+
+function cachedResponse(entry: CachedRead, mark: 'hit' | 'stale' | 'stale-if-error'): Response {
+  const headers: Record<string, string> = { ...entry.headers, 'x-hub-cache': mark }
+  // stale 不许下游再缓存放大陈旧度；新鲜命中保留中枢 cache-control。
+  if (mark !== 'hit') headers['cache-control'] = 'no-store'
+  return new NextResponse(entry.text || '{}', { status: entry.status, headers })
+}
+
 /**
  * GET 代理到中枢同名公开读路由。
  * @param request 传入请求（取查询串、XFF、取消信号）
@@ -61,21 +112,41 @@ export async function proxyHubRead(
   const normalizedBase = base.endsWith('/api') ? base.slice(0, -4) : base
   const url = new URL(request.url)
   const timeoutMs = upstreamTimeoutMs(undefined, segments, 'GET')
+  const cacheKey = segments.join('/') + url.search
+  const cached = readCache.get(cacheKey)
+  const ageMs = cached ? Date.now() - cached.storedAt : Number.POSITIVE_INFINITY
+  const ifNoneMatch = request.headers.get('if-none-match')
+  // 新鲜命中直接供出、不打中枢；带条件请求的按 etag 就地判 304，
+  // etag 不符则必须回源（客户端手里是别的版本）。
+  if (cached && ageMs < freshMs()) {
+    if (!ifNoneMatch) return cachedResponse(cached, 'hit')
+    if (cached.headers.etag && cached.headers.etag === ifNoneMatch) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: { ...cached.headers, 'x-hub-cache': 'hit' },
+      })
+    }
+  }
+  const stale = cached && ageMs <= STALE_MAX_MS ? cached : undefined
   const deadline = createDeadline(timeoutMs)
   /**
-   * 客户端断开也要能掐断上游。`createDeadline` 只认自己的定时器，所以在这里
-   * 并一路 `request.signal`（与 /api/hub 代理同一做法）。
+   * 客户端断开也要能掐断上游——但有 stale 时例外：前台有界等待超时后供
+   * stale，底层请求要继续后台填充缓存（#1316 同口径），客户端随后断开
+   * 不该把填充也掐掉；它仍受 deadline/guardedFetch 总超时封顶。
    */
-  const upstreamSignal = AbortSignal.any([deadline.signal, request.signal])
-  try {
+  const upstreamSignal = stale
+    ? deadline.signal
+    : AbortSignal.any([deadline.signal, request.signal])
+
+  type UpstreamResult =
+    | { kind: 'response'; response: Response }
+    | { kind: 'text'; status: number; headers: Record<string, string>; text: string }
+  const pending: Promise<UpstreamResult> = (async () => {
     const target = buildPinnedHubUrl(normalizedBase, segments, url.search).toString()
     const headers: Record<string, string> = { Accept: 'application/json' }
-    // 条件请求透传：上游才能回 304 省掉重复传输（见 hub-proxy 的转发表）。
-    const ifNoneMatch = request.headers.get('if-none-match')
     if (ifNoneMatch) headers['if-none-match'] = ifNoneMatch
     const xff = sanitizeForwardedFor(request.headers.get('x-forwarded-for'))
     if (xff) headers['x-forwarded-for'] = xff
-    // 请求关联头转发：中枢日志与响应 x-request-id 才能与客户端 trace 对账
     forwardCorrelationHeaders(request.headers, headers)
     const { response: upstream } = await guardedFetch(
       target,
@@ -87,27 +158,56 @@ export async function proxyHubRead(
       },
       { method: 'GET', headers, cache: 'no-store' },
     )
-
     const responseHeaders = pickResponseHeaders(upstream.headers)
-
-    // 304/204/205 按 HTTP 规定不能带 body：给 '{}' 会直接抛 TypeError
     if (isNullBodyStatus(upstream.status)) {
-      return new NextResponse(null, { status: upstream.status, headers: responseHeaders })
+      return {
+        kind: 'response',
+        response: new NextResponse(null, { status: upstream.status, headers: responseHeaders }),
+      }
     }
-
     const contentType = upstream.headers.get('content-type') ?? 'application/json'
-    // 二进制响应按字节透传：走 .text() 会按 UTF-8 解码把内容解码坏
     if (!isTextContentType(contentType)) {
       const bytes = await readBodyLimited(upstream.body, MAX_UPSTREAM_RESPONSE_BYTES, upstream.headers)
-      return new Response(bytes as BodyInit, { status: upstream.status, headers: responseHeaders })
+      return {
+        kind: 'response',
+        response: new Response(bytes as BodyInit, { status: upstream.status, headers: responseHeaders }),
+      }
     }
-
     const bytes = await readBodyLimited(upstream.body, MAX_UPSTREAM_RESPONSE_BYTES, upstream.headers)
-    const text = decodeBody(bytes)
-    // 中枢返回空体时给 {}，避免前端 JSON.parse 炸裂
-    return new NextResponse(text || '{}', { status: upstream.status, headers: responseHeaders })
+    return { kind: 'text', status: upstream.status, headers: responseHeaders, text: decodeBody(bytes) }
+  })()
+  // 后台填充：无论前台等不等得到，200 落缓存、404 逐出；失败只记日志不抛
+  // （前台路径另行处理同一 pending 的结果，这里防 unhandled rejection）。
+  void pending.then(
+    (result) => {
+      if (result.kind !== 'text') return
+      if (result.status === 200) {
+        cacheStore(cacheKey, { status: 200, headers: result.headers, text: result.text, storedAt: Date.now() })
+      } else if (result.status === 404) {
+        readCache.delete(cacheKey)
+      }
+    },
+    () => {},
+  )
+
+  try {
+    let result: UpstreamResult
+    if (stale) {
+      const raced = await Promise.race([
+        pending,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), staleWaitMs())),
+      ])
+      if (raced === null) return cachedResponse(stale, 'stale')
+      result = raced
+    } else {
+      result = await pending
+    }
+    if (result.kind === 'response') return result.response
+    // 上游 5xx 且有 stale：供旧数据并明示，不把中枢故障透传成页面故障；
+    // 4xx 如实透传（404/429 是语义答案，stale 掩盖会说谎）。
+    if (result.status >= 500 && stale) return cachedResponse(stale, 'stale-if-error')
+    return new NextResponse(result.text || '{}', { status: result.status, headers: result.headers })
   } catch (error) {
-    // SSRF 2026-11-25：非法路径段或重定向逃离钉死的 host——不是上游故障，403 明说。
     if (error instanceof SsrfBlockedError) {
       return NextResponse.json(
         { error: '上游重定向目标不在允许范围内', code: 'hub_upstream_redirect_blocked' },
@@ -120,20 +220,14 @@ export async function proxyHubRead(
         { status: 502, headers: { 'cache-control': 'no-store' } },
       )
     }
-    /**
-     * 三态分不开就会说谎：合并信号后 `deadline.signal.aborted` 不再等价于「等到期限」——
-     * 用户按「停止」也会走到这里，此前一律记成 504 + console.error，
-     * 等于把一次正常取消写成一条上游故障（与 /api/hub 代理同一做法）。
-     */
     const clientGone = request.signal.aborted
-    if (clientGone) {
+    if (clientGone && !stale) {
       console.info('[hub-read-proxy] client closed before upstream answered:', segments.join('/'))
-      // 已经没有人接收这个响应体，不再拼 JSON，也不补 cookie
       return new NextResponse(null, { status: 499, headers: { 'cache-control': 'no-store' } })
     }
     const timedOut = deadline.signal.aborted
-    // 超时与"中枢没起来"要能分辨：前者是 504（外部依赖慢），后者是 502（连不上）
     console.error('[hub-read-proxy] upstream ' + (timedOut ? 'timeout' : 'unavailable') + ':', error)
+    if (stale) return cachedResponse(stale, 'stale-if-error')
     return NextResponse.json(
       {
         error: timedOut
@@ -146,6 +240,8 @@ export async function proxyHubRead(
       { status: timedOut ? 504 : 502, headers: { 'cache-control': 'no-store' } },
     )
   } finally {
-    deadline.clear()
+    // 有 stale 时 pending 可能还在后台填充：deadline 定时器不能清，
+    // 否则填充失去总超时封顶；它到期自清，guardedFetch 亦有 timeoutMs。
+    if (!stale) deadline.clear()
   }
 }

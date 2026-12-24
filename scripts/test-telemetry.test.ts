@@ -17,7 +17,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 // @ts-expect-error 纯 JS 脚本，无类型声明
-import { expiredQuarantine, flakeRate, parseJUnit, updateHistory } from "./test-telemetry.mjs";
+import { expandGlobs, expiredQuarantine, flakeRate, parseJUnit, updateHistory } from "./test-telemetry.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(ROOT, "scripts/test-telemetry.mjs");
@@ -209,5 +209,19 @@ describe("CLI", () => {
     expect(saved.runs[0].total).toBe(4);
     expect(saved.runs[0].flaky[0]).toMatchObject({ retries: 1, project: "desktop-chrome" });
     expect(saved.tests["toolbar-360-overflow.spec.ts › 工具栏 › 360px：多选按钮收进探索菜单"].flakes).toBe(1);
+  });
+});
+
+describe("expandGlobs（通配转义，CodeQL #354/#355）", () => {
+  it("文件名里的正则元字符按字面匹配，只有 * 是通配", () => {
+    const dir = tmp();
+    for (const name of ["a+b-1.xml", "ab-1.xml", "aab-1.xml", "x[1]-a.xml", "x1-a.xml", "junit-2.xml"]) {
+      writeFileSync(join(dir, name), "<testsuites></testsuites>", "utf8");
+    }
+    // 旧版只转义 . 与 *：a+b-.* 会误命中 ab-/aab-，x[1]-.* 会误命中 x1-
+    expect(expandGlobs([join(dir, "a+b-*.xml")]).files).toEqual([join(dir, "a+b-1.xml")]);
+    expect(expandGlobs([join(dir, "x[1]-*.xml")]).files).toEqual([join(dir, "x[1]-a.xml")]);
+    expect(expandGlobs([join(dir, "junit-*.xml")]).files).toEqual([join(dir, "junit-2.xml")]);
+    expect(expandGlobs([join(dir, "nope-*.xml")]).missing).toEqual([join(dir, "nope-*.xml")]);
   });
 });

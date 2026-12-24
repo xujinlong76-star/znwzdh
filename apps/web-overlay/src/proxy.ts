@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { NAV_VIEW_MODE_COOKIE, parseViewModeCookie } from '@/lib/modular/view-mode-cookie'
 import { gateDetailRequest } from '@/lib/detail-gate'
 import { resolvePublicAliasRedirect } from '@/lib/public-alias-redirects'
+import { sitesQueryRedirectTarget } from '@/lib/search-page'
 import { notFoundHtml } from '@/lib/not-found-html'
 import {
   buildCspHeaderValue,
@@ -196,6 +197,20 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     }
     return response
   }
+  // /sites?q= 带词去任务搜索页（FIX-QUEUE #6，口径见 lib/search-page）：
+  // 必须在 proxy 做，/sites 页面签名读 searchParams 会破 ISR 门禁。
+  const sitesTarget = sitesQueryRedirectTarget(
+    req.nextUrl.pathname,
+    req.nextUrl.searchParams.get('q') ?? undefined,
+  )
+  if (sitesTarget) {
+    const response = NextResponse.redirect(new URL(sitesTarget, req.nextUrl))
+    if (csp) {
+      response.headers.set(csp.headerName, csp.headerValue)
+      response.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
+    }
+    return response
+  }
   if (req.nextUrl.pathname === '/') {
     const target = resolveHomeViewModeTarget(req)
     if (target) {
@@ -221,6 +236,12 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
   // 404 响应体（不 rewrite 到路由：PPR 壳/路由缓存会把状态码冲回
   // 200，build11/build12 冷矩阵实测，见 lib/not-found-html.ts）。
   const verdict = await gateDetailRequest(req.nextUrl.pathname)
+  if (typeof verdict === 'object') {
+    // 旧 UUID → slug 单跳 301（页面 permanentRedirect 只有 308，见 detail-gate）
+    const target = new URL(verdict.redirect, req.url)
+    target.search = req.nextUrl.search
+    return NextResponse.redirect(target, 301)
+  }
   if (verdict === 'notfound') {
     const headers: Record<string, string> = {
       'content-type': 'text/html; charset=utf-8',

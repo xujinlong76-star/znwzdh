@@ -148,12 +148,12 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$ALLOW" = "true" ] && [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --allow
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --target "${{ steps.scope.outputs.target }}" --allow
           elif [ "$REAL_DEPLOY" = "true" ]; then
-            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --target "${{ steps.scope.outputs.target }}"
           else
             # 计划/dry-run 只报告不阻断：真部署时同一守卫会硬阻断。
-            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" \
+            node scripts/check-destructive-migrations.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --target "${{ steps.scope.outputs.target }}" \
               || echo "::warning::计划检出破坏性迁移，真部署前须备份并显式 allow_destructive_migration" >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -246,10 +246,10 @@ jobs:
           fi
           # 现网比对（自动部分）：health 若暴露 build sha，须等于基底或目标，
           # 否则说明现网与基底不一致（他人已部署/未入仓补丁），停下核对。
-          health=$(curl -fsS --max-time 10 "https://www.58q8.com/api/health" || true)
+          health=$(curl -fsS --max-time 60 "https://www.58q8.com/api/health" || true)
           live_sha=$(printf '%s' "$health" | node -e "
             let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{
-              try{const j=JSON.parse(s);console.log(j.buildSha||j.sha||j.commit||'')}catch{console.log('')}
+              try{const j=JSON.parse(s);console.log(j.build?.sha||j.buildSha||j.sha||j.commit||'')}catch{console.log('')}
             });")
           if [ -n "$live_sha" ] && [ "$live_sha" != "$BASE_SHA" ] && [ "$live_sha" != "$HEAD_SHA" ]; then
             echo "::error::现网 build sha=$live_sha 与基底/目标均不一致，阻断部署，先核对现网。"; exit 1
@@ -333,27 +333,40 @@ jobs:
         id: verify
         env:
           APP_VERSION: ${{ steps.meta.outputs.version }}
+          BUILD_SHA: ${{ steps.meta.outputs.sha }}
         run: |
           set -euo pipefail
           sleep 4
           ok=0
-          for i in $(seq 1 10); do
-            health=$(curl -fsS --max-time 8 "https://www.58q8.com/api/health" || true)
-            if echo "$health" | grep -q "\"version\":\"${APP_VERSION}\""; then
+          # readiness 窗口 180s：2核/1.75G 冷启动串行初始化可超60s，短curl轮询防误杀回滚
+          deadline=$((SECONDS + 180))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            health=$(curl -fsS --max-time 10 "https://www.58q8.com/api/health" || true)
+            live_sha=$(printf '%s' "$health" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);console.log(j.build?.sha||j.buildSha||j.sha||'')}catch{console.log('')}});")
+            if echo "$health" | grep -q "\"version\":\"${APP_VERSION}\"" && [ "$live_sha" = "$BUILD_SHA" ]; then
               echo "✅ /api/health verified: $health"; ok=1; break
             fi
-            sleep 3
+            sleep 5
           done
           if [ "$ok" != "1" ]; then
-            echo "❌ /api/health version check failed (expected $APP_VERSION): $health"; exit 1
+            echo "❌ /api/health check failed (expected version $APP_VERSION sha $BUILD_SHA): $health"; exit 1
           fi
 
           # 58q8 首页 200 + 完整页判据：体积 >500KB 且无降级横幅文案
           # （180/1293 是完整页分类徽标，不作降级判据）。只开发 58q8。
+          # 现网慢页实测 marketplace 15.5s/changelog 22.76s：60s 超时+3 次重试防误回滚
+          retry_check() {
+            local desc="$1"; shift
+            for attempt in 1 2 3; do
+              if "$@"; then return 0; fi
+              echo "重试 $desc（第 $attempt 次失败）"; sleep 5
+            done
+            echo "❌ $desc 重试 3 次仍失败"; return 1
+          }
           check_home() {
             url="$1"; min_bytes="$2"
             body=$(mktemp)
-            code=$(curl -sS -o "$body" -w "%{http_code}" --max-time 20 "$url")
+            code=$(curl -sS -o "$body" -w "%{http_code}" --max-time 60 "$url")
             size=$(wc -c < "$body")
             echo "GET $url -> HTTP $code, ${size}B"
             if [ "$code" != "200" ] || [ "$size" -le "$min_bytes" ]; then
@@ -363,26 +376,53 @@ jobs:
               echo "❌ $url 含降级横幅文案，判为降级页"; return 1
             fi
           }
-          check_home "https://www.58q8.com/" 500000
+          retry_check "首页完整页" check_home "https://www.58q8.com/" 500000
 
-          for path in "/marketplace" "/changelog" "/site/nav-13c7322f7903" "/api/similar?q=cp.baidu.com"; do
-            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 "https://www.58q8.com${path}")
-            echo "GET https://www.58q8.com${path} -> HTTP $code"
-            if [ "$code" != "200" ]; then
-              echo "❌ Route check failed: $path returned $code"; exit 1
-            fi
+          check_route() {
+            code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://www.58q8.com$1")
+            echo "GET https://www.58q8.com$1 -> HTTP $code"
+            [ "$code" = "200" ]
+          }
+          for path in "/marketplace" "/changelog" "/api/similar?q=cp.baidu.com"; do
+            retry_check "路由 $path" check_route "$path"
           done
 
-          apex_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://58q8.com/")
+          # #1476 详情页 slug 化后旧 ID 路径按设计单跳 301 到 slug 规范 URL，
+          # 不再返 200（run 51489486730/51506693992 验收仍按 200 判，连续两次
+          # 误杀真部署并自动回滚）。此处守 301 契约本身：状态码须 301、
+          # Location 须指向 /site/{slug}（非旧 ID 自身），跟随跳转须 200。
+          check_legacy_site_redirect() {
+            legacy="https://www.58q8.com/site/nav-13c7322f7903"
+            read -r code target <<EOF2
+          $(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 60 "$legacy")
+          EOF2
+            echo "GET $legacy -> HTTP $code, Location: ${target:-<none>}"
+            if [ "$code" != "301" ]; then
+              echo "❌ 旧详情路径应单跳 301 到 slug，实得 HTTP $code"; return 1
+            fi
+            case "$target" in
+              https://www.58q8.com/site/*) ;;
+              *) echo "❌ 旧详情路径 Location 未指向 slug 规范 URL：${target:-<none>}"; return 1 ;;
+            esac
+            if [ "$target" = "$legacy" ]; then
+              echo "❌ 旧详情路径 Location 指回自身，未 slug 化"; return 1
+            fi
+            tcode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "$target")
+            echo "GET $target -> HTTP $tcode"
+            [ "$tcode" = "200" ]
+          }
+          retry_check "旧详情路径 301→slug" check_legacy_site_redirect
+
+          apex_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://58q8.com/")
           if [ "$apex_code" != "301" ] && [ "$apex_code" != "308" ]; then
             echo "❌ Apex redirect check failed: https://58q8.com/ returned $apex_code"; exit 1
           fi
 
           for page in "/" "/marketplace"; do
-            html=$(curl -fsS --max-time 15 "https://www.58q8.com${page}")
+            html=$(curl -fsS --max-time 60 "https://www.58q8.com${page}")
             chunks=$(echo "$html" | grep -oE '/_next/static/chunks/[^"'\'' ]+\.css' | sort -u || true)
             for c in $chunks; do
-              ccode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://www.58q8.com${c}")
+              ccode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://www.58q8.com${c}")
               if [ "$ccode" != "200" ]; then
                 echo "❌ CSS chunk 404/error on ${page}: ${c} -> HTTP $ccode"; exit 1
               fi
@@ -390,7 +430,7 @@ jobs:
           done
 
           for p in "/" "/marketplace" "/changelog"; do
-            curl -sS -o /dev/null --max-time 15 "https://www.58q8.com${p}" || true
+            curl -sS -o /dev/null --max-time 60 "https://www.58q8.com${p}" || true
           done
           {
             echo "## 部署验收通过"
@@ -407,6 +447,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f ~/.ssh/deploy_key ] && [ -n "$DEPLOY_HOST" ]; then
+            ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts \
+              "${DEPLOY_USER}@${DEPLOY_HOST}" "logs" || true
             ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile=~/.ssh/known_hosts \
               "${DEPLOY_USER}@${DEPLOY_HOST}" "rollback" || true

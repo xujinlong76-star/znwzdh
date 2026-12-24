@@ -20,7 +20,7 @@ import {
 } from "@navhub/core";
 import { emitNotification } from "./notifications.ts";
 import { auditStrict } from "./events.ts";
-import { computeManifestChecksum, pluginListOrder, trendingWindowJoin } from "./plugin-helpers.ts";
+import { computeManifestChecksum, isHttpUrl, parseJson, pluginListOrder, sanitizePluginAuthor, trendingWindowJoin } from "./plugin-helpers.ts";
 import { slugify } from "./dialect.ts";
 import { containsLike } from "../sql-like.ts";
 import { buildKeysetPredicate, encodeKeysetCursor, parseKeysetCursor, type KeysetKey } from "../keyset.ts";
@@ -181,16 +181,6 @@ export interface PluginUninstallResult {
  * 行映射与 slug
  * ------------------------------------------------------------------ */
 
-function parseJson<T>(raw: unknown, fallback: T): T {
-  if (typeof raw !== "string" || !raw) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    // 落库前已经过 core 校验；解析失败只可能是外部脏数据，降级展示而不是抛错
-    return fallback;
-  }
-}
-
 /** 数据库行转插件记录：清单 JSON 解析失败时用行字段拼一个兜底清单，不抛错。 */
 function rowToPlugin(row: DbRow): PluginRecord {
 
@@ -213,14 +203,16 @@ function rowToPlugin(row: DbRow): PluginRecord {
     description: String(row.description ?? ""),
     icon: row.icon == null ? null : String(row.icon),
     tags: Array.isArray(tagsRaw) ? tagsRaw.map(String) : [],
-    author: row.author == null ? null : String(row.author),
+    author: sanitizePluginAuthor(row.author == null ? null : String(row.author)),
     authorKind: row.author_kind == null ? null : String(row.author_kind),
     ownerIdentity: row.owner_identity == null ? null : String(row.owner_identity),
     ownerKey: row.owner_key == null ? null : String(row.owner_key),
     license: row.license == null ? null : String(row.license),
     homepage: row.homepage == null ? null : String(row.homepage),
     version: String(row.version ?? "0.0.0"),
-    manifest: manifest ?? fallbackManifest,
+    manifest: manifest
+      ? { ...manifest, ...(manifest.author ? { author: sanitizePluginAuthor(manifest.author) ?? undefined } : {}) }
+      : fallbackManifest,
     status: String(row.status ?? "pending") as PluginStatus,
     reviewNote: row.review_note == null ? null : String(row.review_note),
     reviewedAt: row.reviewed_at == null ? null : Number(row.reviewed_at),
@@ -637,16 +629,6 @@ export async function getAuthorPluginStats(
     author: first?.author == null ? null : String(first.author),
     authorKind: first?.author_kind == null ? null : String(first.author_kind),
   };
-}
-
-// 校验 http/https URL：带用户名或密码的拒绝
-function isHttpUrl(value: string): boolean {
-  try {
-    const u = new URL(value);
-    return (u.protocol === "http:" || u.protocol === "https:") && !u.username && !u.password;
-  } catch {
-    return false;
-  }
 }
 
 /** 数据库行转插件作者资料记录。 */

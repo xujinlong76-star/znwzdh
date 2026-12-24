@@ -25,12 +25,21 @@ export type UnifiedMonetization = "ad_free" | "freemium" | "vip" | "unknown";
 export interface UnifiedDrama {
   id: string;
   title: string;
-  normalizedBaseTitle: string;
+  /**
+   * 归一化剧名（构建时已算好）。首屏投影在与 title 相同时省略
+   * （线上 174 条中 119 条相同），消费方一律经 baseTitleOf 取值，
+   * 缺省即 title——与全量下发分组结果一致。
+   */
+  normalizedBaseTitle?: string;
   season: number;
   format: UnifiedDramaFormat;
   totalEpisodes?: number;
   platforms: string[];
-  monetization: UnifiedMonetization;
+  /**
+   * 变现模式：中枢恒下发，但前端零消费（线上 174 条全为 unknown），
+   * 首屏投影剥离；可选以兼容全量/投影两种形状。
+   */
+  monetization?: UnifiedMonetization;
   genres: string[];
   chart?: {
     rank: number;
@@ -71,15 +80,51 @@ export interface DramaUnifiedResponse {
 /** 统一 JSON 的 dr_ 哈希 id 形状（scripts/adaptDramas.ts 的 makeStableId）。 */
 export const DRAMA_ID_PREFIX = "dr_";
 
+/** 归一化剧名取值：投影省略时回落 title（见 UnifiedDrama 注释）。 */
+export function baseTitleOf(drama: UnifiedDrama): string {
+  return drama.normalizedBaseTitle ?? drama.title;
+}
+
+/**
+ * /drama 首屏投影（fixall 2026-12-24 06:47，#844）：服务端把整份
+ * 快照经 props 下发，174 条 items 与 SSR 卡片 HTML 重复一份进
+ * flight（线上 /drama 581,937B）。只剥前端零消费/可无损回落的
+ * 字段：monetization（零消费、全 unknown）、与 title 相同的
+ * normalizedBaseTitle（119/174，baseTitleOf 回落）、顶层
+ * generatedAt/calendarFetchedAt/rankingsFetchedAt（零消费）。
+ * 其余字段（chart/schedule/genres/platforms/externalUrl 等）
+ * 都是卡片真渲染内容，保留。客户端重取走全量 API 不受影响，
+ * 两种形状经可选字段统一。
+ */
+export function projectDramaUnifiedInitial(
+  data: DramaUnifiedResponse,
+): DramaUnifiedResponse {
+  return {
+    ok: data.ok,
+    status: data.status,
+    snapshotDate: data.snapshotDate,
+    total: data.total,
+    ...(data.error !== undefined ? { error: data.error } : {}),
+    items: data.items.map((item) => {
+      const { monetization: _dropped, normalizedBaseTitle, ...rest } = item;
+      return normalizedBaseTitle !== undefined &&
+        normalizedBaseTitle !== item.title
+        ? { ...rest, normalizedBaseTitle }
+        : rest;
+    }),
+  };
+}
+
 /** 续季分组：按已有的 normalizedBaseTitle 聚组，组内按已有的 season 升序。 */
 export function groupSequels(
   items: readonly UnifiedDrama[],
 ): Map<string, UnifiedDrama[]> {
   const groups = new Map<string, UnifiedDrama[]>();
   for (const item of items) {
-    const list = groups.get(item.normalizedBaseTitle) ?? [];
+    const key = baseTitleOf(item);
+    const list = groups.get(key) ?? [];
     list.push(item);
-    groups.set(item.normalizedBaseTitle, list);
+    groups.set(key, list);
   }
   for (const list of groups.values()) {
     list.sort((a, b) => a.season - b.season || a.title.localeCompare(b.title, "zh-CN"));
@@ -92,7 +137,7 @@ export function sequelLinksFor(
   drama: UnifiedDrama,
   groups: ReadonlyMap<string, readonly UnifiedDrama[]>,
 ): UnifiedDrama[] {
-  return (groups.get(drama.normalizedBaseTitle) ?? []).filter(
+  return (groups.get(baseTitleOf(drama)) ?? []).filter(
     (d) => d.id !== drama.id,
   );
 }

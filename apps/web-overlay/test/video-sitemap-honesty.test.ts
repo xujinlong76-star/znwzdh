@@ -97,7 +97,9 @@ describe('视频 sitemap 诚实性', () => {
   it('route 无语义合并残留：origin 只认配置、空目录守卫在生成层', () => {
     // 2026-12-23 01:13 两次 unlock 语义合并把 GET 拼坏：items 未定义、
     // const siteUrl 重复声明、siteOrigin() 不存在，main 编译必红。
-    for (const route of ['sitemap.xml', 'feed.xml']) {
+    // 2026-12-23 分片改造：sitemap 生成层移入 lib/video-sitemap-server.ts，
+    // 空目录守卫随之迁移、子片路由纳入同查，意图不变。
+    for (const route of ['sitemap.xml', 'sitemap/[shard]', 'feed.xml']) {
       const src = readFileSync(
         new URL(`../src/app/videos/${route}/route.ts`, import.meta.url),
         'utf8',
@@ -105,7 +107,16 @@ describe('视频 sitemap 诚实性', () => {
       expect(src).not.toContain('siteOrigin()')
       expect(src.match(/const siteUrl/g)).toHaveLength(1)
       expect(src).toContain('configuredSiteOrigin()')
-      expect(src).toContain("throw new Error('video catalog empty')")
     }
+    const feed = readFileSync(
+      new URL('../src/app/videos/feed.xml/route.ts', import.meta.url),
+      'utf8',
+    )
+    expect(feed).toContain("throw new Error('video catalog empty')")
+    const sitemapServer = readFileSync(
+      new URL('../src/lib/video-sitemap-server.ts', import.meta.url),
+      'utf8',
+    )
+    expect(sitemapServer).toContain("throw new Error('video catalog empty')")
   })
 })

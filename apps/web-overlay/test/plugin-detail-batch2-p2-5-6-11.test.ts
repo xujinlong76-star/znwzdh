@@ -31,6 +31,7 @@ function overlaySource(rel: string): string {
 }
 
 const SHELL = 'src/app/marketplace/[slug]/plugin-detail-view.tsx'
+const LAZY = 'src/app/marketplace/[slug]/detail-lazy-panels.tsx'
 const PANELS = 'src/app/marketplace/[slug]/detail-tab-panels.tsx'
 
 describe('P2-5 详情页 tab 面板与弹窗懒加载', () => {
@@ -42,22 +43,26 @@ describe('P2-5 详情页 tab 面板与弹窗懒加载', () => {
   })
 
   it('经 next/dynamic 且仅在客户端加载', () => {
-    expect(shell).toContain("from 'next/dynamic'")
-    expect(shell).toContain("dynamic(() => import('./detail-tab-panels')")
-    expect(shell).toContain("dynamic(() => import('./detail-modals')")
-    expect(shell.match(/ssr: false/g)?.length).toBeGreaterThanOrEqual(2)
+    // dynamic 定义已抽到 detail-lazy-panels.tsx（file-line-ratchet 止增殖），壳只静态引入懒加载壳
+    const lazy = overlaySource(LAZY)
+    expect(shell).toContain("from './detail-lazy-panels'")
+    expect(lazy).toContain("from 'next/dynamic'")
+    expect(lazy).toContain("dynamic(() => import('./detail-tab-panels')")
+    expect(lazy).toContain("dynamic(() => import('./detail-modals')")
+    expect(lazy.match(/ssr: false/g)?.length).toBeGreaterThanOrEqual(2)
   })
 
   it('内容区占位定高+读屏播报；弹窗 fallback 为 null 不残留空盒', () => {
-    const loadings = [...shell.matchAll(/loading: \(\) =>/g)]
+    const lazy = overlaySource(LAZY)
+    const loadings = [...lazy.matchAll(/loading: \(\) =>/g)]
     expect(loadings.length).toBeGreaterThanOrEqual(2)
     // DetailTabPanels 是内容区：定高 + aria-busy + sr-only 防 CLS 与静默
-    const panelsBlock = shell.slice(loadings[0]!.index!, loadings[0]!.index! + 400)
+    const panelsBlock = lazy.slice(loadings[0]!.index!, loadings[0]!.index! + 400)
     expect(panelsBlock).toContain('aria-busy="true"')
     expect(panelsBlock).toContain('sr-only')
     expect(panelsBlock).toMatch(/h-64/)
     // DetailModals 初始关闭：fallback 必须 null，可见占位会在 chunk 慢时残留页底
-    expect(shell).toContain('loading: () => null')
+    expect(lazy).toContain('loading: () => null')
   })
 
   it('壳仍在瘦身下限内（< 1150 行）', () => {

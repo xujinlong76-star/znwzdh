@@ -22,10 +22,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
     const res = await fetchWithTimeout(hubBaseUrl() + '/api/submissions/receipt/' + encodeURIComponent(id), {
         headers,
-    }).catch(() => null)
+    }).catch(() => { /* 中枢不可达统一走下方 502，不外泄内部错误 */ return null })
     if (!res) {
         return NextResponse.json({ success: false, message: '查询失败，请稍后重试' }, { status: 502, headers: { 'cache-control': 'no-store' } })
     }
-    const body = ((await readJsonLimited(res).catch(() => null)) ?? {}) as Record<string, unknown>
+    const body = ((await readJsonLimited(res).catch(() => { /* 非 JSON 响应按空对象透传状态码 */ return null })) ?? {}) as Record<string, unknown>
     return NextResponse.json(body, { status: res.status, headers: { 'cache-control': 'no-store' } })
 }

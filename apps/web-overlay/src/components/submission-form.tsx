@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { safeHref } from '@/lib/safe-url'
+import { copyText } from '@/lib/clipboard'
 import { getAnonId, getIdentity } from '@/lib/identity'
 import { anonHeaders } from '@/lib/navhub-api/core';
 import { Button } from "@/registry/new-york/ui/button"
@@ -119,7 +120,9 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
             // 响应体不是 JSON（如 502 网关页）时按「无预填」处理，下面 res.ok 分支会兜底
             const data = await res.json().catch(() => { /* 解析失败即视为无数据，由 res.ok 判定 */ return null })
             if (seq !== prefillSeqRef.current || latestUrlRef.current !== targetUrl) return
-            if (res.ok && data?.success && data.prefill) {
+            // API 成功形状是 { ok: true, prefill }（无 success 字段）：判 success 恒假，
+            // AI 预填永远落不进表单（与收录反馈 ok+items 同型误判）。
+            if (res.ok && data?.ok && data.prefill) {
                 const p = data.prefill
                 setFormData((prev) => {
                     const nextCategory = p.category || prev.category
@@ -202,6 +205,8 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
         e.preventDefault()
         setIsSubmitting(true)
         setResult(null)
+        // 新一轮投稿的回执凭据还没复制过：不重置会继承上一条的「已复制」假成功
+        setCopyState('idle')
 
         try {
             const response = await fetch('/api/submissions', {
@@ -291,10 +296,12 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                                         <button
                                             type="button"
                                             className="underline font-semibold shrink-0"
-                                            onClick={() => {
-                                                navigator.clipboard.writeText(result.receipt!.siteId)
-                                                    .then(() => setCopyState('done'))
-                                                    .catch(() => setCopyState('failed'))
+                                            onClick={async () => {
+                                                // 走统一 copyText：非安全上下文下 Clipboard API 不存在，
+                                                // 直调会同步抛 TypeError、catch 接不住且按钮无反馈；
+                                                // copyText 永不抛、带超时与 execCommand 兜底，如实回报。
+                                                const copied = await copyText(result.receipt!.siteId)
+                                                setCopyState(copied.ok ? 'done' : 'failed')
                                             }}
                                         >
                                             {copyState === 'done' ? '已复制' : copyState === 'failed' ? '复制失败，请手动选中复制' : '复制'}

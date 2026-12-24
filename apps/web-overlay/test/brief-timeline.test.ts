@@ -30,20 +30,16 @@ async function loadTimeline() {
   return import('../src/app/brief/brief-timeline')
 }
 
-/** 契约 §1.3 的真实形状（字段名逐字取自冻结稿） */
+/** 投影后的瘦身形状（lib/brief-history-projection；完整契约形状见投影测试） */
 function day(overrides: Record<string, unknown> = {}) {
   return {
     date: '2026-12-01',
-    generatedAt: 1700000000000,
     opening: '今天的开场白',
-    openingMode: 'template' as const,
-    newSites: [
-      { id: 's1', title: '站点甲', url: 'https://a.example.com', description: null, createdAt: 1700000000000, addedOn: '2026-12-01' },
-    ],
+    newSiteCount: 1,
+    hotPickCount: 1,
+    newSites: [{ id: 's1', title: '站点甲' }],
     newSitesScope: 'today' as const,
-    hotPicks: [
-      { rank: 1, title: '热榜甲', url: 'https://h.example.com', hotValue: 100, hotLabel: '100万', source: 'weibo', sourceName: '微博', fetchedAt: 1700000000000 },
-    ],
+    hotPicks: [{ rank: 1, title: '热榜甲', url: 'https://h.example.com', source: 'weibo' }],
     ...overrides,
   }
 }
@@ -118,7 +114,7 @@ describe('AC-M1/M2：数字只能由数组长度实算，≤0 不写', () => {
     const one = await render({ ok: true, days: [day()], hasMore: false })
     const many = await render({
       ok: true,
-      days: [day({ newSites: [day().newSites[0], { ...day().newSites[0], id: 's2' }] })],
+      days: [day({ newSiteCount: 2, newSites: [day().newSites[0], { ...day().newSites[0], id: 's2' }] })],
       hasMore: false,
     })
     expect(one).not.toBe(many)
@@ -127,7 +123,7 @@ describe('AC-M1/M2：数字只能由数组长度实算，≤0 不写', () => {
   it('两个数组都为空时不输出任何数字串（不出现「0 个」）', async () => {
     const html = await render({
       ok: true,
-      days: [day({ newSites: [], hotPicks: [] })],
+      days: [day({ newSiteCount: 0, hotPickCount: 0, newSites: [], hotPicks: [] })],
       hasMore: false,
     })
     expect(html).not.toMatch(/新收录\s*0\s*个/)
@@ -185,5 +181,71 @@ describe('历史简报计数口径：recent 不冒充「新收录」', () => {
     expect(recentHtml).not.toContain('新收录 1 个')
     const todayHtml = await render({ ok: true, days: [day({ newSitesScope: 'today' })], hasMore: false })
     expect(todayHtml).toContain('新收录 1 个')
+  })
+})
+
+describe('瘦身投影：完整对象不进 flight（#844）', () => {
+  it('计数由数组长度实算、条目截断到渲染上限、冗余字段不保留', async () => {
+    const { projectBriefHistory } = await import('../src/lib/brief-history-projection')
+    const full = {
+      ok: true,
+      hasMore: true,
+      days: [
+        {
+          date: '2026-12-01',
+          generatedAt: 1700000000000,
+          opening: '开场白',
+          openingMode: 'template' as const,
+          newSitesScope: 'today' as const,
+          newSites: Array.from({ length: 6 }, (_, i) => ({
+            id: `s${i}`,
+            title: `站点${i}`,
+            url: 'https://a.example.com',
+            description: '描述',
+            createdAt: 1700000000000,
+            addedOn: '2026-12-01',
+          })),
+          hotPicks: Array.from({ length: 10 }, (_, i) => ({
+            rank: i + 1,
+            title: `热榜${i}`,
+            url: 'https://h.example.com',
+            hotValue: 100,
+            hotLabel: '100万',
+            source: 'weibo',
+            sourceName: '微博',
+            fetchedAt: 1700000000000,
+          })),
+        },
+      ],
+    }
+    const slim = projectBriefHistory(full)
+    expect(slim.hasMore).toBe(true)
+    expect(slim.days[0].newSiteCount).toBe(6)
+    expect(slim.days[0].hotPickCount).toBe(10)
+    expect(slim.days[0].newSites).toHaveLength(4)
+    expect(slim.days[0].hotPicks).toHaveLength(3)
+    const serialized = JSON.stringify(slim)
+    for (const dropped of ['sourceName', 'hotValue', 'hotLabel', 'fetchedAt', 'addedOn', 'generatedAt', 'openingMode', 'description']) {
+      expect(serialized).not.toContain(dropped)
+    }
+  })
+
+  it('page.tsx 投影后才传给客户端岛（守卫：改回直传完整 history 即变红）', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { dirname, resolve } = await import('node:path')
+    const { fileURLToPath } = await import('node:url')
+    const here = dirname(fileURLToPath(import.meta.url))
+    let src = ''
+    for (const rel of ['../src/app/brief/page.tsx', '../../web-overlay/src/app/brief/page.tsx']) {
+      try {
+        src = readFileSync(resolve(here, rel), 'utf8')
+        break
+      } catch {
+        // 继续尝试
+      }
+    }
+    expect(src, '找不到 brief/page.tsx').not.toBe('')
+    expect(src).toContain('projectBriefHistory(history)')
+    expect(src).not.toContain('<BriefTimeline history={history} />')
   })
 })

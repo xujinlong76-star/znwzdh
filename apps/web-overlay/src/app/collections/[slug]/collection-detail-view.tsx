@@ -16,6 +16,7 @@ import { FAVORITE_COLLECTIONS_KEY, SUBSCRIBED_COLLECTIONS_KEY, markVisited, pars
 import Link from 'next/link'
 import { FavoriteButton } from '@/components/favorite-button'
 import { fetchCollectionDetail, type HubCollection, type HubCollectionDetailSite } from '@/lib/navhub-api/collections'
+import { projectCollectionSiteCards, type CollectionSiteCard } from '@/lib/collection-site-card'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { describeDegrade, type DegradeNotice } from '@/lib/degrade'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
@@ -34,6 +35,7 @@ import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
 import { humanizeCollectionDescription } from '@/lib/public-copy'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 
 /**
@@ -47,13 +49,13 @@ export default function CollectionDetailView({
 }: {
   slug: string
   initialCollection?: HubCollection | null
-  initialSites?: HubCollectionDetailSite[]
+  initialSites?: CollectionSiteCard[]
 }) {
   const externalRel = externalLinkRelAttr(useSiteViewModel()?.externalLinkRel)
   const favorites = useFavorites()
   const { toast } = useToast()
   const [collection, setCollection] = useState<HubCollection | null>(initialCollection)
-  const [sites, setSites] = useState<HubCollectionDetailSite[]>(initialSites)
+  const [sites, setSites] = useState<CollectionSiteCard[]>(initialSites)
   const [loading, setLoading] = useState(!initialCollection)
   const [missing, setMissing] = useState(false)
   const [viewMode, setViewMode] = useState<'grid' | 'roadmap'>('grid')
@@ -208,7 +210,7 @@ const markSiteVisited = (siteId: string) => {
       if (!d && !failed) setMissing(true)
       else if (d) {
         setCollection(d.collection)
-        setSites(d.sites ?? [])
+        setSites(projectCollectionSiteCards(d.sites ?? []))
       }
       setLoading(false)
     })
@@ -783,7 +785,7 @@ ${items}
                                 {isCompleted ? '已掌握' : '标记已学'}
                               </Button>
                               <Link
-                                href={`/site/${encodeURIComponent(site.id)}`}
+                                href={siteDetailPath(site)}
                                 className="text-xs text-primary hover:underline underline-offset-4 px-2 py-1"
                               >
                                 站内详情
@@ -867,7 +869,7 @@ ${items}
                     {/* 站内详情内链：与 SSG 的 /site/{id} 一起进首屏 HTML */}
                     <div className="mt-2 flex justify-end">
                       <Link
-                        href={`/site/${encodeURIComponent(site.id)}`}
+                        href={siteDetailPath(site)}
                         className="text-xs text-primary hover:underline underline-offset-4"
                       >
                         站内详情

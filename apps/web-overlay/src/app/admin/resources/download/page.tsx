@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 // Cache Components：runtime 段配置已移除（仅支持 Node 运行时，即默认）。
 // 本文件为 overlay 影子：上游底座同名文件带 runtime='edge'，与 cacheComponents 不兼容，
 // 故由 overlay 以去段配置的副本接管（内容与上游 6ba74fab 一致，仅删该行）。
@@ -10,13 +10,23 @@ const FaviconDownloader: React.FC = () => {
     const [faviconUrl, setFaviconUrl] = useState('');
     const [showError, setShowError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    // 当前 blob URL 的所有权：重复获取/卸载时 revoke，防 blob 泄漏到页面关闭。
+    const faviconBlobRef = useRef('');
+
+    useEffect(() => () => {
+        if (faviconBlobRef.current) {
+            window.URL.revokeObjectURL(faviconBlobRef.current);
+            faviconBlobRef.current = '';
+        }
+    }, []);
 
     const handleFetch = async (method: 'direct' | 'html') => {
         setIsLoading(true);
         setShowError('');
+        const domain = encodeURIComponent(url.trim());
         const apiUrl = method === 'direct'
-            ? `/api/favicon?domain=${url}`
-            : `/api/favicon-im?domain=${url}`;
+            ? `/api/favicon?domain=${domain}`
+            : `/api/favicon-im?domain=${domain}`;
 
         try {
             console.log(`Fetching favicon ${method === 'direct' ? 'directly' : 'from HTML'}: ${apiUrl}`);
@@ -29,6 +39,10 @@ const FaviconDownloader: React.FC = () => {
 
             const blob = await response.blob();
             const blobUrl = window.URL.createObjectURL(blob);
+            if (faviconBlobRef.current) {
+                window.URL.revokeObjectURL(faviconBlobRef.current);
+            }
+            faviconBlobRef.current = blobUrl;
             setFaviconUrl(blobUrl);
         } catch (error: unknown) {
             console.error(`Error fetching favicon ${method}:`, error);

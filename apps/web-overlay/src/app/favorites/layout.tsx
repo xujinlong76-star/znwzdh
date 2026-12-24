@@ -34,5 +34,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function FavoritesLayout({ children }: { children: React.ReactNode }) {
   // /favorites 及其子路由（shelved/stale/trash）共用同一壳层顶栏：
   // 各页内原先自带的 <UserCenterNav /> 已随接入移除，见各 page.tsx。
-  return <AppUserCenterShell>{children}</AppUserCenterShell>
+  return (
+    <AppUserCenterShell>
+      {/* SSR 标题（2026-12-23 全测：/favorites 首字节无 h1，正文 h1 在客户端组件里） */}
+      <h1 className="sr-only">我的收藏</h1>
+      {children}
+    </AppUserCenterShell>
+  )
 }

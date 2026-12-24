@@ -60,11 +60,19 @@ describe('降级壳 noindex,follow（六类详情页）', () => {
   for (const { route, path, degradedTitle } of PAGES) {
     it(`${route} 降级分支带 noindex,follow`, () => {
       const page = read(path)
-      const titleAt = page.indexOf(`title: '${degradedTitle}'`)
+      // 标题两种等价形态：return 内字面量，或 const 抽取后简写（分享卡
+      // 工厂同源重构后 scenes 走后者）——语义同一，守卫都认。
+      const litAt = page.indexOf(`title: '${degradedTitle}'`)
+      const constAt = page.indexOf(`const title = '${degradedTitle}'`)
+      const titleAt = litAt > -1 ? litAt : constAt
       expect(titleAt, `${route} 应有降级通用标题`).toBeGreaterThan(-1)
-      // 降级 return 块内（标题后 600 字符内）必须盖章
+      // 降级 return 块内（标题后 600 字符内）必须盖章；robots 对象形
+      // 与字符串形 'noindex, follow' 都是 Next Metadata 合法等价形态
+      // （site/[id] 先例即字符串形），两种都认、缺章仍红。
       const block = page.slice(titleAt, titleAt + 600)
-      expect(block).toMatch(/robots:\s*\{\s*index:\s*false,\s*follow:\s*true\s*\}/)
+      expect(block).toMatch(
+        /robots:\s*(\{\s*index:\s*false,\s*follow:\s*true\s*\}|'noindex, follow')/,
+      )
     })
   }
 
@@ -86,10 +94,15 @@ describe('降级壳 noindex,follow（真执行 generateMetadata）', () => {
   for (const { route, load, arg, title } of cases) {
     it(`${route} probe failed 时 metadata 带 noindex,follow`, async () => {
       const page = await load()
-      await expect(page.generateMetadata(arg as never)).resolves.toMatchObject({
-        title,
-        robots: { index: false, follow: true },
-      })
+      const meta = (await page.generateMetadata(arg as never)) as {
+        title?: unknown
+        robots?: unknown
+      }
+      expect(meta.title).toBe(title)
+      // robots 字符串形与对象形等价（见静态段注释），归一后断言
+      const robots =
+        meta.robots === 'noindex, follow' ? { index: false, follow: true } : meta.robots
+      expect(robots).toEqual({ index: false, follow: true })
     })
   }
 })

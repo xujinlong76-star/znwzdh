@@ -15,6 +15,7 @@ import {
   SEARCH_QUERY_MAX_LENGTH,
   SEARCH_TAG_MAX_LENGTH,
   describeSelectedFacets,
+  filterSearchFacetGroups,
   inferredConditionLabels,
   normalizeSearchCategory,
   normalizeSearchFacets,
@@ -26,6 +27,7 @@ import {
   searchHref,
   searchMaxPage,
   searchPageWindow,
+  sitesQueryRedirectTarget,
 } from '../src/lib/search-page'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -164,7 +166,11 @@ describe('/search 页面契约', () => {
     expect(overlaySource('src/lib/server/search.ts')).toMatch(/hubGet<HubSearchResult>\(\s*searchApiPath\(/)
     const view = overlaySource('src/app/search/search-results.tsx')
     expect(view).not.toContain("'use client'")
-    expect(view).toContain('href={`/site/${encodeURIComponent(site.id)}`}')
+    // 2026-12-24 slug 化：详情内链走 siteDetailPath（slug 优先、缺失退 id），
+    // 不再直拼 /site/${encodeURIComponent(site.id)}；意图不变——结果行链到站点详情页
+    expect(view).toContain("import { siteDetailPath } from '@/lib/seo/site-url'")
+    expect(view).toContain('href={siteDetailPath(site)}')
+    expect(view).not.toContain('href={`/site/${encodeURIComponent(site.id)}`}')
   })
 
   it('整页只剩语义近似命中时如实标注（语义 KNN 对乱码也给最近邻）', () => {
@@ -290,8 +296,9 @@ describe('正交分面与分类作用域（URL 即状态）', () => {
       q: 'react',
     })
     expect(facets.pricing).toEqual(['open_source'])
-    expect(facets.platform).toEqual(['web', 'linux'])
-    expect(facets.form).toEqual(['self_hosted', 'saas'])
+    // 值按字母序归一（分面爬取防御小步 3）：同组合不同书写顺序折叠成同一形态
+    expect(facets.platform).toEqual(['linux', 'web'])
+    expect(facets.form).toEqual(['saas', 'self_hosted'])
     expect(normalizeSearchFacets({ f_platform: '__missing' })).toEqual({
       platform: ['__missing'],
     })
@@ -324,6 +331,161 @@ describe('正交分面与分类作用域（URL 即状态）', () => {
     expect(path).toContain('facets=')
     const params = new URLSearchParams(path.split('?')[1])
     expect(JSON.parse(params.get('facets')!)).toEqual({ pricing: ['open_source'] })
+  })
+})
+
+describe('分面爬取防御小步 3：参数白名单归一化', () => {
+  it('捏造轴与捏造值被丢弃，不再透传给中枢', () => {
+    expect(normalizeSearchFacets({ f_xxx: 'yyy', f_pricing: 'free,not_a_price' })).toEqual({
+      pricing: ['free'],
+    })
+    expect(normalizeSearchFacets({ f_xxx: 'yyy' })).toEqual({})
+    // 受控值串轴同样丢弃（web 是 platform 的值，不是 pricing 的）
+    expect(normalizeSearchFacets({ f_pricing: 'web', f_scene: 'free' })).toEqual({})
+  })
+
+  it('7 轴受控值全量保留（与 packages/core CONTROLLED_FACETS 同词表）', () => {
+    expect(
+      normalizeSearchFacets({
+        f_pricing: 'free,freemium,paid,open_source,unknown',
+        f_platform: 'web,ios,android,macos,windows,linux,extension',
+        f_form: 'saas,self_hosted,cli,api,desktop,library',
+        f_language: 'zh,en,multilingual',
+        f_scene: 'dev,design,ai,content,productivity,ops',
+        f_feature: 'no_login',
+        f_access: 'cn_direct,proxy_required',
+      }),
+    ).toEqual({
+      pricing: ['free', 'freemium', 'open_source', 'paid', 'unknown'],
+      platform: ['android', 'extension', 'ios', 'linux', 'macos', 'web', 'windows'],
+      form: ['api', 'cli', 'desktop', 'library', 'saas', 'self_hosted'],
+      language: ['en', 'multilingual', 'zh'],
+      scene: ['ai', 'content', 'design', 'dev', 'ops', 'productivity'],
+      feature: ['no_login'],
+      access: ['cn_direct', 'proxy_required'],
+    })
+  })
+
+  it('历史自由值 watch-drama 只在 scene 轴保留，__missing/unknown 桶各轴保留', () => {
+    expect(normalizeSearchFacets({ f_scene: 'watch-drama' })).toEqual({ scene: ['watch-drama'] })
+    expect(normalizeSearchFacets({ f_pricing: 'watch-drama' })).toEqual({})
+    expect(normalizeSearchFacets({ f_feature: '__missing', f_access: 'unknown' })).toEqual({
+      feature: ['__missing'],
+      access: ['unknown'],
+    })
+  })
+
+  it('乱序、重复、大小写与超量值归一化为同一形态', () => {
+    const a = normalizeSearchFacets({ f_platform: 'web,linux,WEB,web,linux' })
+    const b = normalizeSearchFacets({ f_platform: ['linux', 'web'] })
+    expect(a).toEqual({ platform: ['linux', 'web'] })
+    expect(a).toEqual(b)
+    // 超量捏造值不挤占合法值：合法值全保留、捏造值全丢弃
+    const flood = Array.from({ length: 50 }, (_, i) => 'junk' + i).join(',')
+    expect(normalizeSearchFacets({ f_platform: flood + ',web' })).toEqual({ platform: ['web'] })
+    // 轴输出顺序固定（受控词表序），与 URL 参数书写顺序无关
+    expect(Object.keys(normalizeSearchFacets({ f_access: 'cn_direct', f_pricing: 'free' }))).toEqual([
+      'pricing',
+      'access',
+    ])
+  })
+
+  it('历史映射：scene=efficiency→productivity、lang 轴→language（core 归一/迁移同口径）', () => {
+    // efficiency 是历史 workspaces 词表值（core normalizeSceneValues 同映射），
+    // lang 是迁移 lang-to-language 前的旧轴名；旧分享链接点选后须仍生效。
+    expect(normalizeSearchFacets({ f_scene: 'efficiency' })).toEqual({ scene: ['productivity'] })
+    expect(normalizeSearchFacets({ f_scene: 'efficiency,productivity' })).toEqual({
+      scene: ['productivity'],
+    })
+    expect(normalizeSearchFacets({ f_lang: 'zh,not_a_lang' })).toEqual({ language: ['zh'] })
+    expect(normalizeSearchFacets({ f_lang: 'en', f_language: 'zh' })).toEqual({
+      language: ['en', 'zh'],
+    })
+    // 映射只认原轴：efficiency 串到其它轴仍丢弃
+    expect(normalizeSearchFacets({ f_pricing: 'efficiency' })).toEqual({})
+  })
+})
+
+describe('分面选项数据层过滤：渲染出的可点选项点选后必生效（解死点击阻断）', () => {
+  // /api/facets（listFacetsSummary）会推出非受控值与动态扩展轴；分面栏全量渲染
+  // 时点这类选项会被参数白名单静默丢弃＝死点击。数据层先按同一白名单过滤。
+  const payload = [
+    {
+      key: 'pricing',
+      label: '付费模式',
+      options: [
+        { value: 'free', label: '完全免费', count: 10 },
+        { value: 'not_a_price', label: 'not_a_price', count: 3 },
+        { value: '__missing', label: '未标注', count: 5 },
+      ],
+    },
+    {
+      key: 'scene',
+      label: '应用场景',
+      options: [
+        { value: 'productivity', label: '效率办公', count: 7 },
+        { value: 'efficiency', label: 'efficiency', count: 2 },
+        { value: 'watch-drama', label: '追剧', count: 4 },
+      ],
+    },
+    {
+      key: 'lang',
+      label: 'lang',
+      options: [{ value: 'zh', label: 'zh', count: 9 }],
+    },
+    {
+      key: 'custom_axis',
+      label: 'custom_axis',
+      options: [{ value: 'whatever', label: 'whatever', count: 6 }],
+    },
+    {
+      key: 'feature',
+      label: '常见特性',
+      options: [
+        { value: 'no_login', label: '免注册', count: 8 },
+        { value: 'no_ads', label: 'no_ads', count: 1 },
+      ],
+    },
+  ]
+
+  it('非受控轴/值在数据层被过滤，只剩白名单内选项', () => {
+    const filtered = filterSearchFacetGroups(payload)
+    expect(filtered?.map((g) => [g.key, g.options.map((o) => o.value)])).toEqual([
+      ['pricing', ['free', '__missing']],
+      ['scene', ['productivity', 'watch-drama']],
+      ['feature', ['no_login']],
+    ])
+  })
+
+  it('每个保留选项经 normalizeSearchFacets 往返不丢（点选必生效）', () => {
+    for (const group of filterSearchFacetGroups(payload) ?? []) {
+      for (const opt of group.options) {
+        expect(normalizeSearchFacets({ ['f_' + group.key]: opt.value })).toEqual({
+          [group.key]: [opt.value],
+        })
+      }
+    }
+  })
+
+  it('取数失败 null 原样保留（整块不渲染语义不变），空数组返回空数组', () => {
+    expect(filterSearchFacetGroups(null)).toBeNull()
+    expect(filterSearchFacetGroups(undefined)).toBeNull()
+    expect(filterSearchFacetGroups([])).toEqual([])
+  })
+
+  it('page.tsx 数据层接线：facetGroups 过滤后才进 SearchResults', () => {
+    const searchPage = overlaySource('src/app/search/page.tsx')
+    expect(searchPage).toContain('filterSearchFacetGroups(facetGroups?.facets ?? null)')
+  })
+
+  it('feature/access 已选 chip 有中文标签，不露原始 key/值', () => {
+    expect(describeSelectedFacets({ feature: ['no_login'] })).toEqual([
+      { key: 'feature', keyLabel: '常见特性', value: 'no_login', valueLabel: '免注册' },
+    ])
+    expect(describeSelectedFacets({ access: ['cn_direct', 'proxy_required'] })).toEqual([
+      { key: 'access', keyLabel: '网络可达', value: 'cn_direct', valueLabel: '国内直连' },
+      { key: 'access', keyLabel: '网络可达', value: 'proxy_required', valueLabel: '需代理' },
+    ])
   })
 })
 
@@ -416,5 +578,28 @@ describe('U-210：已选分面 chips 不依赖 /api/facets 分布', () => {
     expect(view).toContain('href={searchHref({ q, tag, category })}')
     expect(view).toContain('清空分面')
     expect(view).toContain('去掉分面「${chip.keyLabel}')
+  })
+})
+
+describe('sitesQueryRedirectTarget（FIX-QUEUE #6：/sites?q= 带词去搜索页）', () => {
+  it('带词跳 /search 并编码，归一化口径与 normalizeSearchQuery 一致', () => {
+    expect(sitesQueryRedirectTarget('/sites', '  开发  工具 ')).toBe(
+      `/search?q=${encodeURIComponent('开发 工具')}`,
+    )
+    expect(sitesQueryRedirectTarget('/sites', ['a+b', 'ignored'])).toBe('/search?q=a%2Bb')
+  })
+
+  it('无词/空白词放行渲染目录，非 /sites 路径不拦', () => {
+    expect(sitesQueryRedirectTarget('/sites', undefined)).toBeNull()
+    expect(sitesQueryRedirectTarget('/sites', '   ')).toBeNull()
+    expect(sitesQueryRedirectTarget('/sites/p/2', 'x')).toBeNull()
+    expect(sitesQueryRedirectTarget('/search', 'x')).toBeNull()
+  })
+
+  it('proxy 接线、/sites 页面签名不读 searchParams（ISR 门禁）', () => {
+    const proxy = overlaySource('src/proxy.ts')
+    expect(proxy).toContain('sitesQueryRedirectTarget(')
+    const page = overlaySource('src/app/sites/page.tsx')
+    expect(page).not.toContain('searchParams')
   })
 })

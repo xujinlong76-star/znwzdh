@@ -11,9 +11,9 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
-import { Container } from '@/components/ui/container'
 import { Footer } from '@/components/footer'
+import { sanitizeBrandText } from '@/lib/brand'
+import { Container } from '@/components/ui/container'
 import { Button } from '@/components/ui/button'
 import { fetchPluginAudit, type HubPluginAuditReport } from '@/lib/navhub-api/ecosystem';
 import { fetchPluginDetail, starPlugin, unstarPlugin, type HubPluginItem } from '@/lib/navhub-api/plugins';
@@ -22,17 +22,9 @@ import { pluginKindLabel, PLUGIN_MANIFEST_FILE_SUFFIX, checkPluginCompat, NAVHUB
 import { auditLevelToneClasses } from '@/lib/plugins/audit-report-view'
 import { resolveInstallAction } from '@/lib/plugins/install-state'
 import { marketplaceKindHref } from '@/lib/plugins/marketplace-categories'
-import { DETAIL_TABS, sumBundleDetailItems, type DetailTab } from './detail-shared'
+import { DETAIL_TABS, sumBundleDetailItems, ArrowLeft, GitFork, Heart, Palette, Star, Download, Check, FileJson, ExternalLink, ShieldCheck, Sparkles, Info, RotateCcw, Share2, Loader2, History, MessageSquare, Award, AlertTriangle, Upload, type DetailTab } from './detail-shared'
 import { PluginDetailHeader } from './detail-header'
-// P2-5：tab 面板与弹窗只在客户端按需加载，不进首屏 chunk（占位定高防 CLS）
-const DetailTabPanels = dynamic(() => import('./detail-tab-panels').then((m) => m.DetailTabPanels), {
-  ssr: false, loading: () => <div aria-busy="true" className="h-64 rounded-2xl border border-border/40 bg-muted/20"><span className="sr-only">正在加载详情内容</span></div>,
-})
-// 弹窗初始关闭，fallback 必须为 null：可见占位盒会在 chunk 慢/失败时
-// 残留在页底成「正在加载」空盒（2026-12-12 手机端实测），与 board 三弹窗同口径。
-const DetailModals = dynamic(() => import('./detail-modals').then((m) => m.DetailModals), {
-  ssr: false, loading: () => null,
-})
+import { DetailModals, DetailTabPanels } from './detail-lazy-panels'
 import { PluginUrlAuditBadge } from '@/components/plugins/plugin-url-audit-badge'
 import { PluginDetailUpdated } from '@/components/plugins/plugin-detail-updated'
 import { PluginSimilar } from '@/components/plugins/plugin-similar'
@@ -45,28 +37,6 @@ import { copyText } from '@/lib/clipboard'
 import { failureToastOptions } from '@/lib/failure-guidance'
 import { useCopyFeedback } from '@/hooks/use-copy-feedback'
 import { Badge } from '@/components/ui/badge'
-import {
-  ArrowLeft,
-  GitFork,
-  Heart,
-  Palette,
-  Star,
-  Download,
-  Check,
-  FileJson,
-  ExternalLink,
-  ShieldCheck,
-  Sparkles,
-  Info,
-  RotateCcw,
-  Share2,
-  Loader2,
-  History,
-  MessageSquare,
-  Award,
-  AlertTriangle,
-  Upload
-} from 'lucide-react'
 import { safeHref } from '@/lib/safe-url'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -547,10 +517,10 @@ export default function PluginDetailView({
                         href={`/marketplace/author/${encodeURIComponent(plugin.ownerKey)}`}
                         className="text-foreground font-medium hover:text-primary hover:underline"
                       >
-                        {plugin.author}
+                        {sanitizeBrandText(plugin.author)}
                       </Link>
                     ) : (
-                      <strong className="text-foreground font-medium">{plugin.author}</strong>
+                      <strong className="text-foreground font-medium">{sanitizeBrandText(plugin.author)}</strong>
                     )}
                   </span>
                 )}

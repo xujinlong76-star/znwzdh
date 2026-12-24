@@ -13,10 +13,8 @@
  *   「可在线访问的网址」，见覆盖表文件头与 backfill 脚本同一口径）；
  * - 本服务失败不该拖垮调用方主流程：调用点各自 try/catch 只记日志。
  */
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, type PricingOverride, type PricingOverrides, type PricingValue } from "@navhub/core";
+import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, isLegacySceneFallback, type PricingOverride, type PricingOverrides, type PricingValue } from "@navhub/core";
+import pricingOverridesJson from "../../../packages/core/src/pricing-overrides.json" with { type: "json" };
 import type { AppContext } from "./context.ts";
 /** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
  * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
@@ -25,28 +23,15 @@ function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): vo
 }
 
 /**
- * 人工核实覆盖表：进程启动时读一次（core 零 IO，覆盖表由宿主注入）。
- * 寻址走 @navhub/core 包入口所在目录（pricing-overrides.json 与 core
- * 源码同目录），不依赖本文件所在位置——开发与生产都直跑 TS 源码，
- * 但包入口解析比相对路径更不怕将来构建形态变化。
- * 注意：不能 resolve "@navhub/core/package.json"，该包 exports 只开放
- * "." 子路径。读不到/解析失败时响亮失败：绝不静默降级为空表，否则回填
- * 会把应命中覆盖表的站写成 unknown，而 fill-if-absent 会让错误值永久粘住。
+ * 人工核实覆盖表：与 core 源码同目录的 pricing-overrides.json 直引导入，
+ * esbuild 打包进单文件 main.mjs（2026-12-24 both 部署 #333 教训：原
+ * require.resolve("@navhub/core") 运行时寻址在服务器单文件形态下
+ * MODULE_NOT_FOUND，顶层加载直接拖垮 api 启动；且 external 静态 import
+ * 同样在服务器缺包。覆盖表必须随 bundle 走，不依赖服务器文件布局）。
+ * 直引即编译期存在性保证，不再有静默降级为空表的路径——缺文件构建即红，
+ * 回填不会把应命中覆盖表的站写成 unknown 粘住。
  */
-
-
-function loadPricingOverrides(): PricingOverrides {
-  const coreRequire = createRequire(import.meta.url);
-  const coreEntry = coreRequire.resolve("@navhub/core");
-  const jsonPath = join(dirname(coreEntry), "pricing-overrides.json");
-  try {
-    return JSON.parse(readFileSync(jsonPath, "utf8")) as Record<string, PricingOverride>;
-  } catch (err) {
-    throw new Error(`pricing 覆盖表加载失败（${jsonPath}）：${(err as Error).message}；回填拒绝静默降级为空表`, { cause: err });
-  }
-}
-
-const PRICING_OVERRIDES = loadPricingOverrides();
+const PRICING_OVERRIDES = pricingOverridesJson as unknown as PricingOverrides;
 
 export interface FacetBackfillSite {
   id: string;
@@ -72,6 +57,8 @@ export interface FacetBackfillReport {
   filledForm: number;
   /** 本次新写入的 scene 行数（按一级类目映射）。 */
   filledScene: number;
+  /** 本次治愈的 scene 旧兜底签名站点数（重导/清除，人工标注不算）。 */
+  healedScene: number;
   /** 新写入 pricing 的值分布。 */
   byValue: Partial<Record<PricingValue, number>>;
   /** 新写入 pricing 的来源分布：override=人工核实表 / rule=强信号规则 / unknown=显式未标注。 */
@@ -96,6 +83,7 @@ export async function backfillDerivedFacets(
     filledLanguage: 0,
     filledForm: 0,
     filledScene: 0,
+    healedScene: 0,
     byValue: {},
     bySource: { override: 0, rule: 0, unknown: 0 },
   };
@@ -115,6 +103,26 @@ export async function backfillDerivedFacets(
     }
   } catch {
     // 类目树读不到时 scene 推导整体跳过（留空），不阻断 pricing/platform 回填
+  }
+  // scene 旧兜底签名存量：一条查询批量识别（读侧已藏签名，不能靠 facets 判断落库行）
+  const legacySceneSiteIds = new Set<string>();
+  try {
+    const rows = await ctx.repo.raw(
+      "SELECT site_id, facet_value FROM site_facets WHERE facet_key = 'scene' AND facet_value IN ('dev', 'efficiency')",
+    );
+    const bySite = new Map<string, string[]>();
+    for (const r of rows) {
+      const id = String(r.site_id);
+      bySite.set(id, [...(bySite.get(id) ?? []), String(r.facet_value)]);
+    }
+    // 签名须恰为二元组：还须确认该站 scene 无其它值（上面只查了两值）
+    for (const [id, vals] of bySite) {
+      if (!isLegacySceneFallback(vals)) continue;
+      const stored = await ctx.repo.getSiteFacets(id);
+      if (isLegacySceneFallback(stored.scene)) legacySceneSiteIds.add(id);
+    }
+  } catch {
+    // 查询失败时治愈整体跳过，不阻断其余回填
   }
   for (const site of sites) {
     const facets = site.facets ?? {};
@@ -147,8 +155,13 @@ export async function backfillDerivedFacets(
     if ((facets.form?.length ?? 0) === 0) {
       report.filledForm += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "form", deriveFormFacets(signal));
     }
-    if ((facets.scene?.length ?? 0) === 0) {
-      const rootSlug = site.categoryId ? rootSlugByCategoryId.get(site.categoryId) : undefined;
+    const rootSlug = site.categoryId ? rootSlugByCategoryId.get(site.categoryId) : undefined;
+    if (legacySceneSiteIds.has(site.id) || isLegacySceneFallback(facets.scene)) {
+      // 存量治愈：旧兜底 [dev,efficiency] 不是人工标注（策划表无此二元组），
+      // 按一级类目重导；无对应场景清掉留空，不硬凑。非签名值永不覆盖。
+      await ctx.repo.replaceSiteFacetValues(site.id, "scene", deriveSceneFacet(rootSlug));
+      report.healedScene += 1;
+    } else if ((facets.scene?.length ?? 0) === 0) {
       report.filledScene += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "scene", deriveSceneFacet(rootSlug));
     }
   }
@@ -160,6 +173,6 @@ export function formatFacetBackfillReport(report: FacetBackfillReport): string {
   return (
     `扫描 ${report.scanned} 站：补 pricing ${report.filledPricing} 条` +
     `（人工核实表 ${report.bySource.override} / 强信号规则 ${report.bySource.rule} / 未标注 ${report.bySource.unknown}），` +
-    `补 platform=web ${report.filledPlatform} 条，补 language ${report.filledLanguage} 条、form ${report.filledForm} 条、scene ${report.filledScene} 条，已有标注跳过 ${report.alreadyLabeled} 站`
+    `补 platform=web ${report.filledPlatform} 条，补 language ${report.filledLanguage} 条、form ${report.filledForm} 条、scene ${report.filledScene} 条，治愈 scene 旧兜底 ${report.healedScene} 站，已有标注跳过 ${report.alreadyLabeled} 站`
   );
 }

@@ -50,8 +50,13 @@ export function Footer({ siteInfo }: FooterProps) {
         {/* 方案 C（2026-12-12）：页脚 18 链接精简为 3 列核心入口，其余入口收进顶栏「更多」与探索/实验室。
             合并 main（#621）后法务三页（关于/隐私/条款）须在页脚可达，作导航底部一行并入，不回退精简结构。 */}
         <nav aria-label="页脚导航" className="flex flex-col gap-2 text-xs text-muted-foreground">
-        {/* SEO 内链换位（#844/#856，2026-12-20）：页脚 15 链限额（方案 C 精简守卫
-            homepage-slim/mobile-touch-targets）不突破，换位不新增——sitemap 静态页
+        {/* SEO 内链换位（#844/#856，2026-12-20；2026-12-23 对账）：页脚 18 链
+            = sitemap 静态页 17 条（STATIC_PATHS 除 /marketplace/categories 例外）
+            + 条件收录页 /cn-direct，全部不重复。此前语义合并叠加出 19 链且
+            /brief、/sites、/drama 各重复一次，P0 平替枢纽 /similar 反而缺位，
+            与 seo-internal-links 守卫矛盾；本轮换位补 /similar、删重复链净减 2。
+            15 链旧限额在 /similar 入 sitemap 后数学上已不可能（16 条静态页
+            必须全进页脚），守卫数字同步对齐 18（2026-12-23 /changelog 入 sitemap 静态清单后 +1，更新日记入页脚「更多」列）。sitemap 静态页
             /category /collections /scenes /graph /videos 此前页脚无入链（全站入链
             仅 4–8 处，2026-12-17 量化）入页脚；/me /favorites /import /submit
             /custom 让位（顶栏/移动底栏/命令面板均有入口，mobile-nav 锁五入口）。
@@ -75,9 +80,7 @@ export function Footer({ siteInfo }: FooterProps) {
               <li><Link href="/scenes" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">场景工作流</Link></li>
               <li><Link href="/graph" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">工具平替图谱</Link></li>
               <li><Link href="/videos" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">视频库</Link></li>
-              <li><Link href="/brief" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">今日简报</Link></li>
-              <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
-              <li><Link href="/sites" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">站点目录</Link></li>
+              <li><Link href="/similar" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">找平替工具</Link></li>
               <li><Link href="/cn-direct" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">国内直连工具</Link></li>
             </ul>
           </div>
@@ -87,6 +90,7 @@ export function Footer({ siteInfo }: FooterProps) {
               <li><Link href="/drama" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">短剧专区</Link></li>
               <li><Link href="/tags" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">标签云</Link></li>
               <li><Link href="/marketplace" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">插件市场</Link></li>
+              <li><Link href="/changelog" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">更新日记</Link></li>
             </ul>
           </div>
          </div>
@@ -94,6 +98,7 @@ export function Footer({ siteInfo }: FooterProps) {
             <li><Link href="/about" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">关于</Link></li>
             <li><Link href="/privacy" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">隐私政策</Link></li>
             <li><Link href="/terms" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">服务条款</Link></li>
+            <li><Link href="/en" className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground">English</Link></li>
           </ul>
         </nav>
         {/* 2026-11-21 修右侧悬浮挂件遮挡版权：

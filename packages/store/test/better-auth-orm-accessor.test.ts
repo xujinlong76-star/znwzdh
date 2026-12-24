@@ -50,7 +50,7 @@ describe("better-auth drizzleOrm 访问器", () => {
     // 故用源码级断言钉住「接口层精确类型 + 编译期守卫」确实存在；
     // 真正的类型错误由根 typecheck（扫描 src/repository.ts）保证。
     const fs = await import("node:fs");
-    const src = fs.readFileSync("packages/store/src/repository.ts", "utf8");
+    const src = fs.readFileSync("packages/store/src/repository.ts", "utf8") + fs.readFileSync("packages/store/src/repository-orm-handle.ts", "utf8"); // 精确类型已拆到 orm-handle 文件
     expect(src).toContain("BetterSQLite3Database<typeof betterAuthSchema>");
     expect(src).toContain("NodePgDatabase<typeof betterAuthSchema>");
     expect(src).toContain('IsAny<BetterAuthOrmHandle["orm"]> extends false');

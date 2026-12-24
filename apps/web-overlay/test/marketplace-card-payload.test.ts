@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import {
   marketplaceInstallDetail,
   projectMarketplaceCard,
+  projectMarketplaceRankRow,
   type MarketplaceCard,
 } from '../src/lib/plugins/marketplace-card'
 import type { HubPluginItem } from '../src/lib/navhub-api/types'
@@ -64,11 +65,23 @@ describe('marketplace card projection', () => {
     expect(marketplaceInstallDetail({ ...card, kind: 'bundle' }, { plugin: full('bundle', {}) })).toBeNull()
   })
 
+  it('projects ranking rows to the seven rendered fields only', () => {
+    const row = projectMarketplaceRankRow({ ...card, description: 'x'.repeat(5_000) })
+    expect(row).toEqual({
+      id: card.id, slug: card.slug, name: card.name, installCount: card.installCount,
+      ratingAvg: card.ratingAvg, reviewCount: card.reviewCount, publishedAt: card.publishedAt,
+    })
+    expect(JSON.stringify(row)).not.toContain('description')
+    const board = readFileSync(new URL('../src/components/plugin-market-board.tsx', import.meta.url), 'utf8')
+    expect(board.match(/\.map\(projectMarketplaceRankRow\)/g)).toHaveLength(3)
+  })
+
   it('uses lightweight requests and projection for the SSR list, spotlight, and each ranking', () => {
     const src = readFileSync(new URL('../src/app/marketplace/page.tsx', import.meta.url), 'utf8')
     expect(src).toContain("listQuery.set('view', 'card')")
     expect(src.match(/&view=card/g)).toHaveLength(4)
-    expect(src.match(/\.map\(projectMarketplaceCard\)/g)).toHaveLength(5)
+    expect(src.match(/\.map\(projectMarketplaceCard\)/g)).toHaveLength(2)
+    expect(src.match(/\.map\(projectMarketplaceRankRow\)/g)).toHaveLength(3)
     const board = readFileSync(new URL('../src/components/plugin-market-board.tsx', import.meta.url), 'utf8')
     expect(board).not.toMatch(/\bfetchPlugins\(/)
     expect(board.match(/\bfetchMarketplaceCards\(/g)).toHaveLength(6)

@@ -201,7 +201,7 @@ test.describe('插件市场 P3-5：import / mine / 作者页 / 详情 tab 切换
     await expect(
       page.getByText(`「${name}」已导入并上架，且已完成安装。`),
     ).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('link', { name: '查看详情' }).click();
+    await page.getByRole('link', { name: /查看插件.*详情/ }).click(); // aria-label 为「查看插件「name」详情」，可见文案「查看详情」不是 accessible name
     await expect(page).toHaveURL(new RegExp(`/marketplace/${slug}$`));
     await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(name);
     // 自动安装已落账：详情页即「已安装」态

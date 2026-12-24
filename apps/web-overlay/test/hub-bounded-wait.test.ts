@@ -65,4 +65,49 @@ describe('hubGet 缓存读：黑洞上游不得无限挂住', () => {
     const { hubGetProbe } = await loadHub()
     await expect(hubGetProbe('/api/sites/x', 60, 50)).resolves.toEqual({ status: 'failed' })
   })
+
+  // 2026-12-24：hubGetProbe 旧默认 timeoutMs=0 无界，详情/OG/插件/作者/
+  // 简报等调用方均未传值，中枢停滞时 RSC/ISR 无限挂住。默认须与 hubGet
+  // 同为 10s 有界；显式传 0 仍可关闭（health 3s/scenes 15s 不受影响）。
+  it('hubGetProbe 未传超时时默认 10s 有界（缓存读 race，不带 signal）', async () => {
+    vi.useFakeTimers()
+    try {
+      const inits: RequestInit[] = []
+      vi.stubGlobal('fetch', (_input: unknown, init?: RequestInit) => {
+        inits.push(init ?? {})
+        return new Promise(() => {})
+      })
+      const { hubGetProbe } = await loadHub()
+      const pending = hubGetProbe('/api/sites/x', 60)
+      await vi.advanceTimersByTimeAsync(10_000)
+      await expect(pending).resolves.toEqual({ status: 'failed' })
+      expect(inits[0]?.signal).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('hubGetProbe 未传超时时实时读带 AbortSignal；显式 0 关闭', async () => {
+    const inits: RequestInit[] = []
+    vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
+      inits.push(init ?? {})
+      return {
+        ok: true,
+        status: 200,
+        body: null,
+        arrayBuffer: async () => new TextEncoder().encode(JSON.stringify({ ok: 1 })).buffer,
+      } as unknown as Response
+    })
+    const { hubGetProbe } = await loadHub()
+    await expect(hubGetProbe('/api/compare/shares/x', 0)).resolves.toEqual({
+      status: 'ok',
+      data: { ok: 1 },
+    })
+    expect(inits[0]?.signal).toBeInstanceOf(AbortSignal)
+    await expect(hubGetProbe('/api/compare/shares/x', 0, 0)).resolves.toEqual({
+      status: 'ok',
+      data: { ok: 1 },
+    })
+    expect(inits[1]?.signal).toBeUndefined()
+  })
 })

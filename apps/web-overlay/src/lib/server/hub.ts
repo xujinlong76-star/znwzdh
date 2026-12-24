@@ -157,14 +157,15 @@ export type HubProbe<T> = { status: 'ok'; data: T } | { status: 'miss' } | { sta
  *
  * 口径与 navhub-api 的 isNotFound 对齐（客户端侧早有同样的三分法）。
  *
- * `timeoutMs > 0` 用于「探针」这类**必须在有界时间内有结论**的调用：中枢 TCP 连上
- * 但不回包时，没有超时的 fetch 会把探针一起挂死（运维看到的不是 degraded 而是无响应）。
- * 默认 0 = 不加超时，页面取数路径行为与历史逐字一致。
+ * `timeoutMs` 默认与 hubGet 同为 10s 有界（2026-12-24 修：旧默认 0 无界，
+ * 详情/OG/插件/作者/简报等十余调用方均未传值，中枢停滞时 RSC 与 ISR
+ * 再生无限挂住）；显式传 `timeoutMs <= 0` 才关闭，health/scenes 的
+ * 显式 3s/15s 不受影响。超时按 failed 降级，绝不误判 miss（软 404）。
  */
 export async function hubGetProbe<T>(
   path: string,
   revalidate = 0,
-  timeoutMs = 0,
+  timeoutMs = DEFAULT_READ_TIMEOUT_MS,
 ): Promise<HubProbe<T>> {
   try {
     const init: RequestInit & { next?: { revalidate: number; tags: string[] } } = {

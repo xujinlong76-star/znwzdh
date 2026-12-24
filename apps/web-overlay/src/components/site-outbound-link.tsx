@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { getIdentity } from '@/lib/identity'
 import { reportClick, type ClickReportContext } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
@@ -28,6 +28,8 @@ export function SiteOutboundLink({
   linkTitle,
   rel = 'noopener noreferrer',
   target = '_blank',
+  style,
+  tabIndex,
   children,
 }: {
   siteId?: string | null
@@ -41,6 +43,10 @@ export function SiteOutboundLink({
   rel?: string
   /** 外部链接打开方式偏好（useExternalLinkTarget）；缺省新窗口 */
   target?: string
+  /** 单 DOM 两态排布用（详情页子站区 CSS order）；缺省不输出 */
+  style?: CSSProperties
+  /** 视觉折叠时移出 Tab 序；缺省不输出 */
+  tabIndex?: number
   children: ReactNode
 }) {
   const safeTarget = safeHref(href, '')
@@ -59,6 +65,8 @@ export function SiteOutboundLink({
       className={className}
       aria-label={ariaLabel}
       title={linkTitle}
+      style={style}
+      tabIndex={tabIndex}
       onClick={handleClick}
       // 中键打开同样是真实访问（第 36 轮 F-N5-5）：auxclick 只认中键，
       // 右键菜单「在新标签页打开」浏览器不给事件，如实漏记不编造。

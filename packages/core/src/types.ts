@@ -94,6 +94,12 @@ export interface SiteAction {
   urlTemplate: string;
   placeholder?: string | undefined;
   icon?: string | undefined;
+  /** 官网子站快捷入口分组（2026-12-24 样板；无 {q} 的直达子站链接用） */
+  group?: string | undefined;
+  /** 子站一句话说明 */
+  description?: string | undefined;
+  /** 子站知名度分（越大越靠前；缺失=未评估，退化为策划序） */
+  popularity?: number | undefined;
 }
 
 export type SiteRelationType =

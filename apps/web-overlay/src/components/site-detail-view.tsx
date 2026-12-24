@@ -76,6 +76,7 @@ import { reportClick } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
+import { SiteSubLinks } from '@/components/site-sub-links'
 import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { brokenSiteNotice, buildDeadLinkWaybackUrl, isDetailDeadLink } from '@/lib/dead-link'
@@ -909,6 +910,10 @@ export function SiteDetailView({
             </div>
           </div>
         </div>
+
+        {/* 官网子站与快捷入口（2026-12-24 谷歌样板，只增不删）：展板后、决策套前；
+            无子站 actions 时组件不渲染，小站零影响 */}
+        <SiteSubLinks siteTitle={site.title} siteUrl={site.url} actions={site.actions} externalRel={externalRel} categoryTitle={category?.title ?? null} tags={site.tags} />
 
         {/* 首屏决策五件套（U-4/U-8）：价格/健康/名次/收藏/适合谁+截图，
             数据来自服务端下发的 initialDecision；替代来自真实 relations */}

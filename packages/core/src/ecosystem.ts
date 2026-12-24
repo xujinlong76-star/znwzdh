@@ -3,6 +3,7 @@
  * 2026-11-15：随 34 个 site-packs 卸载删掉 16 条平替边（目标站只在已删网址包里，冷启动种子解析不到）；figma/notion/tinypng/iconify 的 relations 暂空。
  */
 import type { SiteAction, SiteRelation, SiteLiveMetrics } from "./types.ts";
+import { GOOGLE_SUB_LINKS } from "./ecosystem-google.ts";
 
 export interface EnhancedSiteData {
   actions?: SiteAction[];
@@ -184,6 +185,14 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
       // 这两条是「点了能进站内详情页」的补集：AppFlowy / AFFiNE 库里还没收，
       // 而 events 里 `notion 平替` 恰恰要的是一次能比出多个候选的平替雷达。
     ],
+  },
+
+  // --- 生态型大站样板（2026-12-24 详情页快捷入口，谷歌先行）---
+  // 键 google.com：种子 siteDomain=google.com，www 由归一逻辑剥掉，首页键只认 path=/；
+  // 生产库谷歌行 url 形态未实查（种子/navigation 均无谷歌主站行），若生产是 google.cn
+  // 需另加别名，见 PR 说明。actions 为验活子站全量（ecosystem-google.ts）。
+  "google.com": {
+    actions: GOOGLE_SUB_LINKS,
   },
 };
 

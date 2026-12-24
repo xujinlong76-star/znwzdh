@@ -85,6 +85,19 @@ function serveFakeApi(opts: ApiOpts): Promise<{ base: string; close: () => Promi
         res.end('{"error":"rate limited"}');
         return;
       }
+      // 对齐真实契约（apps/api/src/routes/sites.ts:62-67，#1370 深测 N1）：
+      // /api/sites 只认 limit/offset，page/pageSize 任一存在即 400 点名字段。
+      // 校验在限流之后：不带凭据且额度耗尽的请求先吃 429、到不了这里，
+      // 带凭据穿过豁免后才撞 400——2026-12-24 ISR job 阶段2 400×60 正是此形。
+      // 假中枢此前对任何路径恒 200，夹具过期时单测失明、只有 CI 整 job 红。
+      const query = new URL(req.url ?? "/", "http://127.0.0.1").searchParams;
+      for (const field of ["page", "pageSize"] as const) {
+        if (query.has(field)) {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: `不支持 ${field} 参数：请改用 limit/offset 分页` }));
+          return;
+        }
+      }
       res.writeHead(200, { "content-type": "application/json" });
       res.end('{"items":[],"total":57}');
     });
@@ -110,7 +123,7 @@ function serveFakeWeb(apiBase: string, opts: WebOpts): Promise<{ base: string; c
     const backgroundRegen = (key: string) => {
       // 成功才把「上次产出时间」推进；失败时旧条目原样留着 —— 这就是 Next 的保旧行为，
       // 也正是要靠复探第二趟才看得见的区别。
-      fetch(`${apiBase}/api/sites?page=1&pageSize=1`, {
+      fetch(`${apiBase}/api/sites?limit=1`, {
         headers: opts.isrSsrCarriesToken === false ? {} : { "x-navhub-internal-token": TOKEN },
       })
         .then((r) => {

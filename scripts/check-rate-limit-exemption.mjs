@@ -53,7 +53,7 @@ async function main() {
   console.log(`· 中枢 ${opts.apiBase} / 前端 ${opts.webBase}，凭据长度 ${token.length}（值不进日志）`);
 
   const failures = [];
-  const publicPath = `${opts.apiBase}/api/sites?page=1&pageSize=1`;
+  const publicPath = `${opts.apiBase}/api/sites?limit=1`;
   const exemptHeaders = { [HEADER]: token };
 
   // ---- 阶段 1：空转守卫 ----

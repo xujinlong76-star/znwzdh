@@ -456,3 +456,38 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
     expect(component).not.toContain('aggregateRating')
   })
 })
+
+describe('181 ISSUES 修复守卫：sheet 焦点管理 + 触摸出站上报（2026-12-24 单212）', () => {
+  const component = readFileSync(
+    fileURLToPath(new URL('../src/components/site-sub-links.tsx', import.meta.url)),
+    'utf8',
+  )
+  const detail = readFileSync(
+    fileURLToPath(new URL('../src/components/site-detail-view.tsx', import.meta.url)),
+    'utf8',
+  )
+
+  it('aria-modal sheet 必须焦点移入、Tab 陷阱、关闭后焦点归还触发卡片', () => {
+    expect(component).toContain('aria-modal="true"')
+    // 对话框容器可编程聚焦且打开时移入焦点（读屏播报 aria-label）
+    expect(component).toMatch(/ref=\{sheetRef\}[\s\S]{0,300}tabIndex=\{-1\}/)
+    expect(component).toMatch(/sheetRef\.current\?\.focus\(\)/)
+    // Tab 在 sheet 内循环，不得走到遮罩后
+    expect(component).toMatch(/e\.key !== 'Tab'|e\.key === 'Tab'/)
+    expect(component).toContain('shiftKey')
+    // 触发卡片被记住，关闭（Esc/遮罩/按钮）后焦点归还
+    expect(component).toMatch(/sheetTriggerRef\.current = e\.currentTarget/)
+    expect(component).toMatch(/sheetTriggerRef\.current\?\.focus\(\)/)
+  })
+
+  it('触摸 sheet「前往官网」与桌面卡片同走 SiteOutboundLink 上报+最近访问', () => {
+    // 详情页把收录站 id 贯穿进来，否则 SiteOutboundLink 无 siteId 不上报（桌面亦漏）
+    expect(detail).toMatch(/<SiteSubLinks[^>]*siteId=\{site\.id\}/)
+    // 卡片与 sheet 两处出站都带 siteId（reportClick + recordOfflineVisit 在组件内）
+    expect(component.match(/siteId=\{siteId\}/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
+    expect(component.match(/<SiteOutboundLink/g)).toHaveLength(2)
+    // sheet 内不得再有裸 <a> 出站
+    expect(component).not.toMatch(/<a\s*\n\s*href=\{safeHref\(popup\.link\.urlTemplate\)\}/)
+    expect(component).toContain('前往官网')
+  })
+})

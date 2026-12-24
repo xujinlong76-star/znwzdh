@@ -383,9 +383,35 @@ jobs:
             echo "GET https://www.58q8.com$1 -> HTTP $code"
             [ "$code" = "200" ]
           }
-          for path in "/marketplace" "/changelog" "/site/nav-13c7322f7903" "/api/similar?q=cp.baidu.com"; do
+          for path in "/marketplace" "/changelog" "/api/similar?q=cp.baidu.com"; do
             retry_check "路由 $path" check_route "$path"
           done
+
+          # #1476 详情页 slug 化后旧 ID 路径按设计单跳 301 到 slug 规范 URL，
+          # 不再返 200（run 51489486730/51506693992 验收仍按 200 判，连续两次
+          # 误杀真部署并自动回滚）。此处守 301 契约本身：状态码须 301、
+          # Location 须指向 /site/{slug}（非旧 ID 自身），跟随跳转须 200。
+          check_legacy_site_redirect() {
+            legacy="https://www.58q8.com/site/nav-13c7322f7903"
+            read -r code target <<EOF2
+          $(curl -sS -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 60 "$legacy")
+          EOF2
+            echo "GET $legacy -> HTTP $code, Location: ${target:-<none>}"
+            if [ "$code" != "301" ]; then
+              echo "❌ 旧详情路径应单跳 301 到 slug，实得 HTTP $code"; return 1
+            fi
+            case "$target" in
+              https://www.58q8.com/site/*) ;;
+              *) echo "❌ 旧详情路径 Location 未指向 slug 规范 URL：${target:-<none>}"; return 1 ;;
+            esac
+            if [ "$target" = "$legacy" ]; then
+              echo "❌ 旧详情路径 Location 指回自身，未 slug 化"; return 1
+            fi
+            tcode=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "$target")
+            echo "GET $target -> HTTP $tcode"
+            [ "$tcode" = "200" ]
+          }
+          retry_check "旧详情路径 301→slug" check_legacy_site_redirect
 
           apex_code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 "https://58q8.com/")
           if [ "$apex_code" != "301" ] && [ "$apex_code" != "308" ]; then

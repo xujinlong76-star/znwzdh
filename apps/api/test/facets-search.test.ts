@@ -4,7 +4,7 @@
  * 这条测试要钉住三件事：
  * 1. 分面分布按作用域统计（分类内只给该分类可命中的选项）；
  * 2. 组合分面筛选真的收窄结果（不是全量返回）；
- * 3. 非法分面值不静默变成「不筛选」。
+ * 3. 未知轴/值按受控词表白名单丢弃（小步 5），合法组合零命中仍是零结果。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -127,12 +127,15 @@ describe("/api/search 分面筛选", () => {
     expect(hitIds(solo.json())).toEqual([saasToolId]);
   });
 
-  it("未知分面值 = 零结果（筛选真的生效，不是静默放行全量）", async () => {
+  it("未知分面值被白名单丢弃 = 不过滤（小步 5 语义反转）", async () => {
     const res = await app.inject({ method: "GET", url: "/api/search?q=&status=active&limit=50&facets=" + encodeURIComponent(JSON.stringify({ pricing: ["__nonexistent__"] })) });
-    // 中枢只 clamp 预算、不校验受控词表（值可以由业务自定义），所以正确行为是
-    // 「按这个值过滤 → 没人命中 → 空集」，而不是 400 或返回未筛选的全量。
+    // 小步 5 前：只 clamp 预算不校验词表，未知值进过滤 → 零结果，捏造组合
+    // 每条都触发一次分面查询（洪峰向量）。现口径与 web 小步 3 对齐：未知
+    // 轴/值在 clamp 层丢弃、不进检索，折叠为未过滤；合法受控组合的零命中
+    // 仍是零结果（上一用例交集为空），筛选真实性不靠未知值证明。
+    // 业务自定值须先入受控词表，或经管理台治理入口（/api/sites 管理特权）。
     expect(res.statusCode).toBe(200);
-    expect(hitIds(res.json())).toHaveLength(0);
+    expect(hitIds(res.json())).toHaveLength(2);
   });
 
   it("没有分面条件时返回全部（不误伤正常检索）", async () => {

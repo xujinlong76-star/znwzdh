@@ -140,8 +140,12 @@ describe("facets 入参预算", () => {
 });
 
 describe("facets 预算三处统一（存储写入 / 列表过滤 / 检索过滤）", () => {
-  it("17 个键：/api/sites 与 /api/search 同一份预算，都必须放行", async () => {
-    // 17 = 旧 /api/search 上限（16）之上、新统一上限（20）之内的第一个值
+  it("17 个键：预算内都放行；/api/sites 管理治理保留过滤，/api/search 白名单丢弃未知轴", async () => {
+    // 17 = 旧 /api/search 上限（16）之上、新统一上限（20）之内的第一个值。
+    // 小步 5 口径更新（原断言 search fallback:"filter"）：k0..k16 非受控轴，
+    // 公开检索侧白名单丢弃后等同未过滤（不触发分面查询、无放宽兜底）；
+    // 本测试 auth 关闭=开放模式管理特权，/api/sites 治理入口保留非受控
+    // 过滤，仍零命中。预算本身（17 键不 400）两端不变。
     const seventeen: Record<string, string[]> = {};
     for (let i = 0; i < 17; i++) seventeen[`k${i}`] = ["v"];
     const encoded = encodeURIComponent(JSON.stringify(seventeen));
@@ -150,11 +154,29 @@ describe("facets 预算三处统一（存储写入 / 列表过滤 / 检索过滤
     expect(list.statusCode).toBe(200);
     expect(list.json()).toHaveLength(0);
 
-    // 检索侧对「过滤后零结果」有放宽兜底（fallback:"filter"）：这里断言的是
-    // 条件被当成过滤器接受了（修复前是 400），而不是要求它返回零条。
     const search = await app.inject({ method: "GET", url: `/api/search?q=%E7%AB%99%E7%82%B9&facets=${encoded}` });
     expect(search.statusCode).toBe(200);
-    expect(search.json().fallback).toBe("filter");
+    expect(search.json().fallback).not.toBe("filter");
+    expect(search.json().hits.length).toBeGreaterThan(0);
+  });
+
+  it("小步 5：/api/search 捏造轴/值丢弃不进过滤，合法受控值仍过滤", async () => {
+    const forged = await app.inject({
+      method: "POST",
+      url: "/api/search",
+      payload: { q: "站点", facets: { xxx: ["yyy"], pricing: ["not_a_price"] } },
+    });
+    expect(forged.statusCode).toBe(200);
+    expect(forged.json().fallback).not.toBe("filter");
+    // 两站都在 = 捏造条件没有参与过滤（旧实现会零命中走放宽兜底）
+    expect(forged.json().hits.length).toBe(2);
+
+    const legit = await app.inject({
+      method: "POST",
+      url: "/api/search",
+      payload: { q: "站点", facets: { pricing: ["free"], xxx: ["yyy"] } },
+    });
+    expect(legit.json().hits.map((h: { site: { title: string } }) => h.site.title)).toEqual(["免费站点"]);
   });
 
   it("GET /api/search 的 JSON 字符串 facets 真的参与过滤（修复前被 zod 直接 400）", async () => {

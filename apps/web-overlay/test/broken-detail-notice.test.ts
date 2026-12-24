@@ -63,15 +63,22 @@ describe('brokenSiteNotice 纯判定', () => {
     })
     expect(noCode?.evidence).toContain('2026/12/20')
     expect(noCode?.evidence).toContain('巡检未通过')
-    // ok=false 但状态码是反爬/正常码：可呈现巡检未通过，绝不把 403/200 写成失效证据
-    for (const httpStatus of [403, 200]) {
-      const notice = brokenSiteNotice({
-        status: 'broken',
-        health: { lastCheckedAt: at, httpStatus, ok: false },
-      })
-      expect(notice?.evidence).toContain('巡检未通过')
-      expect(notice?.evidence).not.toContain(`HTTP ${httpStatus}`)
-    }
+    // ok=false + 200（正常码但内容层判失败）：可呈现巡检未通过，
+    // 绝不把 200 写成失效证据
+    const ok200 = brokenSiteNotice({
+      status: 'broken',
+      health: { lastCheckedAt: at, httpStatus: 200, ok: false },
+    })
+    expect(ok200?.evidence).toContain('巡检未通过')
+    expect(ok200?.evidence).not.toContain('HTTP 200')
+    // 断言改写（149 铁律①，159 线）：旧断言允许 ok=false+403 呈现
+    // 「巡检未通过」证据；bot-blocked 永不进失效证据，整条须为 null，
+    // 六码全覆盖见 liveness-verdict-close.test.ts
+    const bot403 = brokenSiteNotice({
+      status: 'broken',
+      health: { lastCheckedAt: at, httpStatus: 403, ok: false },
+    })
+    expect(bot403?.evidence).toBeNull()
   })
 
   it('文案分级：无平替不宣称可用平替，无同类不宣称同类承接', () => {

@@ -8,7 +8,7 @@
  * 4. 协作式限时退出（run.shouldStop()）与顺延。
  */
 
-import { auditPageHealth, BOT_BLOCKED_ERROR_PREFIX, classifyCorporateTerminalRedirect, classifyProbeStatus, classifyShutdownRedirect } from "@navhub/core";
+import { auditPageHealth, BOT_BLOCKED_ERROR_PREFIX, classifyCorporateTerminalRedirect, classifyProbeError, classifyProbeStatus, classifyShutdownRedirect, isHardBrokenEvidence } from "@navhub/core";
 import type { DnsResolverLike } from "@navhub/ai";
 import type { AppContext } from "../../context.ts";
 import {
@@ -306,9 +306,15 @@ export async function handleHealthCheck(
         const res = item.res;
         let healthy = res.status >= 200 && res.status < 400;
         let reason: string | null = null;
+        // 硬条件判定要带内容审计结论：只有高置信（≥0.9）软404/停放
+        // 才算硬证据（isHardBrokenEvidence），低置信只记疑似计数。
+        let auditStatus: string | undefined;
+        let auditConfidence: number | undefined;
 
         if (healthy && res.body) {
           const audit = auditPageHealth(site.url, res.body, undefined, undefined, { truncated: res.truncated });
+          auditStatus = audit.status;
+          auditConfidence = audit.confidence;
           if (audit.status === "SUSPICIOUS_PARKED" || audit.status === "SOFT_404") {
             healthy = false;
             reason = `伪健康识别: ${audit.reason}`;
@@ -367,7 +373,19 @@ export async function handleHealthCheck(
           // 仍按现有口径计入连续失败；但 error 写明两层都试过，避免复核时重走一遍。
           reason = `HTTP ${res.status}：服务端暂时不可用（第 1 层 ${item.layer1Status}，第 2 层桌面 UA 仍 ${res.status}），未能确认可用性（不等于站点已死）`;
         }
-        const willBreak = healthy ? false : await shouldBreak(ctx, site.id);
+        // 149 收口：连续≥2 只是必要条件，本次失败还须硬证据才标
+        // broken。bot-blocked 已在上面 continue；其余 4xx/408、
+        // corporate/停服终点（unverified，200 壳页）只进计数不标死，
+        // 与前端 siteHealthState 的 dead 硬条件同口径。
+        const hardEvidence =
+          !healthy &&
+          isHardBrokenEvidence({
+            httpStatus: res.status,
+            outcomeKind: outcome?.kind,
+            auditStatus,
+            auditConfidence,
+          });
+        const willBreak = hardEvidence ? await shouldBreak(ctx, site.id) : false;
         await ctx.repo.updateSiteHealth(site.id, {
           httpStatus: res.status,
           ok: healthy,
@@ -379,7 +397,16 @@ export async function handleHealthCheck(
         });
         await syncHealingProposalLifecycle(ctx, site, healthy, willBreak);
       } else {
-        const willBreak = await shouldBreak(ctx, site.id);
+        // 无响应异常同样过硬条件门：DNS 不解析/拒连/证书无效是
+        // dead 档硬证据；超时/断连是 unverified，只进计数不标
+        // broken（此前超时两次即 broken，与 probe-policy 分叉）。
+        const errorOutcome = classifyProbeError(item.error, {
+          elapsedMs: item.elapsedMs,
+          timeoutMs: ctx.config.fetch.timeoutMs,
+        });
+        const willBreak = isHardBrokenEvidence({ outcomeKind: errorOutcome.kind })
+          ? await shouldBreak(ctx, site.id)
+          : false;
         await ctx.repo.updateSiteHealth(site.id, {
           httpStatus: null,
           ok: false,

@@ -6,6 +6,7 @@
  * 综合利用 DOM 文本 Shannon 信息熵、停放关键词语义密度以及 64 位视觉感知哈希（pHash）汉明距离，
  * 精准识别“域名抢注停放广告”、“SPA 假 200 软 404”、“单页黑产劫持”。
  */
+import { isBotBlockedStatus } from "./probe-policy.ts";
 
 export const DOMAIN_PARKING_KEYWORDS = [
   'domain for sale',
@@ -501,7 +502,10 @@ function streakState(consecutiveFailures: number): ConsecutiveFailureState {
  * 纯转移函数：一次巡检结果如何改写连续失败计数（写路径与登记共用同一规则）。
  *
  * - 成功（ok === true 且 auditStatus 为空或 HEALTHY）→ 清零，state 'ok'。
- * - bot-blocked（botBlocked === true）→ 清零，state 'ok'（打断链，不计失败）。
+ * - bot-blocked（botBlocked === true，或 httpStatus 命中 probe-policy
+ *   六码 401/403/405/412/418/429）→ 清零，state 'ok'（打断链，不计
+ *   失败）。按状态码兜底是不依赖调用方标记：任一写路径漏传标记时，
+ *   反爬站也不会被计数推向 broken（149 铁律①）。
  * - 其余失败 → +1；计数达到阈值时 state 'confirmed-dead'，否则 'suspect'。
  * - state 只是“连续失败达到阈值”的 streak 状态；是否升为已失效还需满足
  *   §3.2 第 8 行的条件（状态码 / auditStatus + 置信度），由 siteHealthState
@@ -514,7 +518,11 @@ export function computeConsecutiveFailures(
 ): ConsecutiveFailureOutcome {
   const prev = Number.isFinite(previous) && previous > 0 ? Math.floor(previous) : 0;
   const success = result.ok && (result.auditStatus === undefined || result.auditStatus === 'HEALTHY');
-  if (success || result.botBlocked === true) {
+  if (
+    success ||
+    result.botBlocked === true ||
+    (typeof result.httpStatus === 'number' && isBotBlockedStatus(result.httpStatus))
+  ) {
     return { consecutiveFailures: 0, state: 'ok' };
   }
   const next = prev + 1;

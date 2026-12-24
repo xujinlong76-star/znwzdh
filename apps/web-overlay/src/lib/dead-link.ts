@@ -40,7 +40,7 @@
  * 替它撒谎说「已恢复」）。
  */
 import { buildWaybackSnapshotUrl } from "./wayback-resolver";
-import type { SiteHealthState } from "./site-health";
+import { isBotBlockStatus, type SiteHealthState } from "./site-health";
 
 /**
  * 死链判定（2026-11-12 旧口径请回，见文件头；唯一改动是判定输入改为
@@ -141,9 +141,12 @@ function isBrokenEvidenceStatus(httpStatus: number | null | undefined): boolean 
  * 定性。
  *
  * 证据分级：只在 httpStatus 为失效语义（404/410/451/5xx）或已巡检
- * （lastCheckedAt 有值）且 ok=false 时呈现。200 是正常响应、401/403/429
- * 是反爬/登录墙/限流，都不作失效证据——ok=false 时只写「巡检未通过」、
- * 不把这类状态码写进证据；只有巡检日期而无失效语义时 evidence=null，
+ * （lastCheckedAt 有值）且 ok=false 时呈现。5xx 只在此处（status 已
+ * broken）进证据，单次 5xx 永不单独定性。200 是正常响应、bot-blocked
+ * 六码（401/403/405/412/418/429）是反爬/登录墙/限流，都不作失效
+ * 证据——149 铁律①：最近一次巡检是 bot-blocked 时整条 evidence 为
+ * null，连「巡检未通过」也不写（那仍是拿反爬巡检当失效证据）；
+ * 只有巡检日期而无失效语义时 evidence=null，
  * 日期本身不是失效证据。未巡检时 ok=false 是列默认值（site-health
  * 单一状态源），不得读成巡检失败。证据缺失时调用方只说「已标记为
  * 失效」，不编日期、不编原因。
@@ -171,7 +174,8 @@ export function brokenSiteNotice(input: {
       : null;
   const httpStatus = input.health?.httpStatus;
   const deadStatus = isBrokenEvidenceStatus(httpStatus);
-  const checkedFailure = checked !== null && input.health?.ok === false;
+  const checkedFailure =
+    checked !== null && input.health?.ok === false && !isBotBlockStatus(httpStatus);
   let evidence: string | null = null;
   if (deadStatus || checkedFailure) {
     const parts: string[] = [];
@@ -179,7 +183,8 @@ export function brokenSiteNotice(input: {
       const day = new Date(checked).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" });
       parts.push(`最近一次巡检于 ${day} 完成`);
     }
-    // 只有失效语义状态码进证据；ok=false + 200/403 等只报巡检未通过
+    // 只有失效语义状态码进证据；ok=false + 200 等只报巡检未通过，
+    // bot-blocked 六码已被 checkedFailure 排除、整条不进证据
     parts.push(deadStatus ? `返回 HTTP ${httpStatus}` : "巡检未通过");
     evidence = parts.join("，");
   }

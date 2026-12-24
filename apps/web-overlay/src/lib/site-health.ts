@@ -205,12 +205,22 @@ export function siteHealthBadge(health: SiteHealthInput | null | undefined): Sit
 }
 
 /**
- * 401/403/429 = 对方站点拒绝「自动访问」的典型状态（反爬、登录墙、按 IP 限流），
- * 对真实用户的浏览器往往照常可用。详情页据此给出解释，避免把巡检失败
- * 读成「站点已下线」；这不改变 state 判定，只影响文案。
+ * 401/403/405/412/418/429 = 对方站点拒绝「自动访问」的典型状态
+ * （反爬、登录墙、按 IP 限流），对真实用户的浏览器往往照常可用。
+ * 与 core probe-policy 的 BOT_BLOCKED_STATUSES 六码同集（149 收口：
+ * 此前前端只有 401/403/429，405/412/418 被后端记 bot-blocked 清零
+ * 计数、前端却落「近期检测异常」，两边分叉）。详情页据此给出解释，
+ * 避免把巡检失败读成「站点已下线」。
  */
 export function isBotBlockStatus(httpStatus: number | null | undefined): boolean {
-  return httpStatus === 401 || httpStatus === 403 || httpStatus === 429
+  return (
+    httpStatus === 401 ||
+    httpStatus === 403 ||
+    httpStatus === 405 ||
+    httpStatus === 412 ||
+    httpStatus === 418 ||
+    httpStatus === 429
+  )
 }
 
 /**

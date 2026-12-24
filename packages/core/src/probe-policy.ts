@@ -67,6 +67,49 @@ export function isBotBlockedHealthRecord(error: string | null | undefined): bool
 /** 「页面确定不存在」的状态码。451 = 因法律原因不可用。 */
 export const CONFIRMED_GONE_STATUSES: readonly number[] = [404, 410, 451];
 
+/**
+ * 失效语义状态码：404/410/451 + 5xx。5xx 在内是因为连续两轮巡检
+ * （天级间隔、两层 UA 都试过）仍 5xx 已是持续不可用证据；单次 5xx
+ * 永不单独定性——定性还须连续失败计数达阈值（见 isHardBrokenEvidence
+ * 与 health-sentinel 的 CONSECUTIVE_FAILURES_THRESHOLD），且 5xx 只在
+ * status 已 broken 时才进失效证据文案（dead-link brokenSiteNotice）。
+ */
+export function isDeadSemanticStatus(status: number | null | undefined): boolean {
+  if (typeof status !== "number" || !Number.isFinite(status)) return false;
+  return CONFIRMED_GONE_STATUSES.includes(status) || (status >= 500 && status <= 599);
+}
+
+/**
+ * 本次失败是否满足升 broken 的「硬条件」（149 判定收口）：
+ * 连续失败 ≥2 只是必要条件，还须本次失败本身是硬证据——
+ *   - 失效语义状态码（404/410/451/5xx）；或
+ *   - 探活异常 dead 档（DNS 不解析/拒连/证书无效/重定向成环）；或
+ *   - 内容审计 SOFT_404/SUSPICIOUS_PARKED 且置信度 ≥0.9。
+ * bot-blocked（401/403/405/412/418/429）、其余 4xx、408、超时/断连
+ * （unverified）、corporate/停服公告终点（unverified）永远不是硬条件：
+ * 它们只进连续失败计数（bot-blocked 连计数都清零），永不单独把站
+ * 标 broken。此前 shouldBreak 只看计数，超时两次即 broken、与前端
+ * siteHealthState 的 dead 硬条件分叉，本函数是两边共用的收口。
+ */
+export function isHardBrokenEvidence(input: {
+  httpStatus?: number | null | undefined;
+  outcomeKind?: ProbeOutcomeKind | undefined;
+  auditStatus?: string | undefined;
+  auditConfidence?: number | undefined;
+}): boolean {
+  if (isBotBlockedStatus(input.httpStatus ?? Number.NaN)) return false;
+  if (input.outcomeKind === "blocked" || input.outcomeKind === "unverified") return false;
+  if (isDeadSemanticStatus(input.httpStatus)) return true;
+  if (input.outcomeKind === "dead" || input.outcomeKind === "server-error") return true;
+  if (
+    (input.auditStatus === "SOFT_404" || input.auditStatus === "SUSPICIOUS_PARKED") &&
+    (input.auditConfidence ?? 0) >= 0.9
+  ) {
+    return true;
+  }
+  return false;
+}
+
 // 该 HTTP 状态码是否属于机器人拦截（401/403/405/412/418/429）
 export function isBotBlockedStatus(status: number): boolean {
   return BOT_BLOCKED_STATUSES.includes(status);

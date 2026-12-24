@@ -129,7 +129,7 @@ function renderBoardHtml(): string {
   )
 }
 
-function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = '', initialKind = ''): string {
+function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = '', initialKind = '', initialInvalidKind = ''): string {
   return renderToString(
     createElement(PluginMarketBoard, {
       initialItems: items,
@@ -138,6 +138,7 @@ function renderBoardHtmlWith(items: HubPluginItem[], total: number, initialQ = '
       initialRankings: null,
       initialQ,
       initialKind,
+      initialInvalidKind,
     }),
   )
 }
@@ -269,6 +270,14 @@ describe('P3-9 排序退化提示：0 插件环境也有说明', () => {
   it('有筛选的 0 命中不显示退化说明：那是筛选无匹配，不是市场为空', () => {
     const html = renderBoardHtmlWith([], 0, '不存在的词')
     expect(html).toContain('没有匹配的插件')
+    expect(html).not.toContain('sort-degenerate-note')
+  })
+
+  it('无效 kind 空态不显示「市场还空着」（深测 1224 N2：市场实际有插件）', () => {
+    const html = renderBoardHtmlWith([], 0, '', '', 'nonexistent-kind-xyz')
+    expect(html).not.toContain('市场还空着')
+    expect(html).toContain('没有匹配的插件')
+    expect(html).toContain('empty-clear-filters')
     expect(html).not.toContain('sort-degenerate-note')
   })
 

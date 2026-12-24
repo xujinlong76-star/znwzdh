@@ -308,10 +308,17 @@ export function categoryPageUrlKey(data: CategoryPageData, safeRef: string): str
   return data.category ? categoryUrlKey(data.category) : safeRef
 }
 
-/** 子树聚合后的存活站点数；取不到计数时退回本页实际列出的条数 */
+/**
+ * 子树聚合后的存活站点数；取不到计数时退回本页实际列出的条数。
+ * 下限守卫（深测 1224 N1）：聚合计数按 parentId 树算，列表按中枢搜索展开，
+ * parent_id 漂移时两源会分叉（short-drama 聚合 13、实际渲染 32），
+ * title/页眉收录数小于正文渲染数即自相矛盾——total 永不低于已渲染条数。
+ * 聚合正常（计数 ≥ 渲染）时行为不变；真根治是修 parent_id 数据漂移。
+ */
 export function categoryPageTotal(data: CategoryPageData): number {
   const { category, counts, sites } = data
-  return (category && counts ? counts.get(category.id) : undefined) ?? sites.length
+  const aggregated = category && counts ? counts.get(category.id) : undefined
+  return Math.max(aggregated ?? 0, sites.length)
 }
 
 /**

@@ -81,6 +81,13 @@ describe('hero 收录数来自 categoryPageTotal（不写死）', () => {
     expect(mod.categoryPageTotal(data as never)).toBe(5)
   })
 
+  it('counts 小于本页实际渲染条数时 total 不得低于渲染数（深测 1224 N1：short-drama 标 13 渲染 32）', async () => {
+    const mod = await import('../src/app/category/[slug]/category-board')
+    // 生产实测形态：parent_id 漂移致子树聚合只算到 13，但列表实际渲染 32 条；
+    // title/页眉收录数若小于正文渲染数即自相矛盾，total 至少要覆盖已渲染条数。
+    expect(mod.categoryPageTotal(makeData({ count: 13, sites: 32 }) as never)).toBe(32)
+  })
+
   it('机制断言：换 counts 里的数字，total 跟着变', async () => {
     const mod = await import('../src/app/category/[slug]/category-board')
     expect(mod.categoryPageTotal(makeData({ count: 7 }) as never)).toBe(7)

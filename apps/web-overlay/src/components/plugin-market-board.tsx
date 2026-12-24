@@ -461,7 +461,9 @@ export function PluginMarketBoard({
     setRelated((prev) => prev.map((p) => (p.slug === updated.slug ? { ...p, ...updated } : p)))
   }, [])
 
-  const hasFilter = Boolean(q || kind || starredOnly)
+  // invalidKind 也是筛选（深测 1224 N2）：漏掉它时无效 kind 空态会落到
+  // 「市场还空着」文案，与市场实际有插件矛盾；口径与 marketplace/page.tsx 一致。
+  const hasFilter = Boolean(q || kind || invalidKind || starredOnly)
   // 空态含非默认排序（深测 1217）；hasFilter 不扩，它还管榜单显隐与退化注明
   const hasFilterOrSort = hasFilter || sort !== DEFAULT_MARKETPLACE_SORT
 

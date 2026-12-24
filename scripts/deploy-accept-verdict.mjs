@@ -165,6 +165,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--transfer-complete') args.transferComplete = true;
+    else if (a === '--transfer-incomplete') args.transferComplete = false;
     else if (a.startsWith('--')) args[a.slice(2)] = argv[++i];
   }
   return args;

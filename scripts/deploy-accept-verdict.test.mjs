@@ -174,4 +174,28 @@ describe('deploy accept verdict 分层判据', () => {
     expect(extractHomeMarkers('<p>下方内容可能不完整</p>').degradedBanner).toBe(true);
     expect(extractHomeMarkers('').title).toBe(false);
   });
+
+  it('CLI：--transfer-incomplete 显式声明未收完时即使耗时<超时也不误判完整', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    const cli = fileURLToPath(new URL('./deploy-accept-verdict.mjs', import.meta.url));
+    const res = spawnSync(
+      process.execPath,
+      [
+        cli,
+        '--expected-sha', NEW_SHA,
+        '--health-sha', NEW_SHA,
+        '--http-code', '200',
+        '--bytes', '14009',
+        '--elapsed-ms', '8000',
+        '--timeout-ms', '60000',
+        '--transfer-incomplete',
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(res.status).toBe(3);
+    const parsed = JSON.parse(res.stdout.trim());
+    expect(parsed.verdict).toBe('INCONCLUSIVE');
+    expect(parsed.rollback).toBe(false);
+  });
 });

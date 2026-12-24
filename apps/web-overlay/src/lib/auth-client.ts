@@ -172,7 +172,17 @@ export async function signInWithGithub(callbackUrl: string): Promise<void> {
  */
 export async function signOutCurrent(): Promise<AuthAttemptResult> {
   try {
-    await authClient.signOut()
+    const res = await authClient.signOut()
+    // better-auth client 以 { error } 报失败、不抛异常（见 toAttemptResult）：
+    // 只 catch 会把服务端 4xx/5xx 误报成功，绕过调用方「登出未完成不跳转」防线
+    if (res?.error) {
+      return {
+        ok: false,
+        error: res.error.message ?? 'sign-out failed',
+        code: res.error.code ?? null,
+        status: res.error.status,
+      }
+    }
     return { ok: true }
   } catch {
     // 网络/服务端异常：本地跳转仍由调用方决定，但必须让调用方知道登出没完成

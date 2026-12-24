@@ -1149,14 +1149,15 @@ img {
   border-radius: 0 !important;
 }
 
-/* 详情页官网子站快捷入口（2026-12-24 谷歌88样板 + 百度13同步，九类导航与悬停/点按说明弹窗）：
+/* 详情页官网子站快捷入口（2026-12-24 谷歌88样板 + 百度13同步 + 单3 视觉融合）：
    类串收敛进 CSS，SSR 增量预算 ≤30KB / DOM ≤400（连同谷歌全量 88 条均守住，见 site-sub-links.test.ts）。
-   直角、悬停明显、域名走 ::after 省节点、弹窗仅用语义 token 兼容深浅双风格。 */
+   圆角/边框/底色与相邻决策卡、收录档案、相似站统一为 rounded-xl + border-border/70 + bg-card，
+   图片继续保持直角、域名走 ::after 省节点且保 AA 对比度、wall 态按组大小自适应跨列收口右侧留白。 */
 .sl-nav {
   @apply flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0;
 }
 .sl-wall {
-  @apply grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4;
+  @apply grid grid-cols-2 gap-2.5 sm:grid-cols-6 lg:grid-cols-12;
 }
 .sl-top {
   @apply flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:snap-none sm:grid-cols-3 lg:grid-cols-4 sm:overflow-visible sm:pb-0;
@@ -1169,7 +1170,7 @@ img {
   @apply flex min-h-8 items-center gap-1.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary cursor-pointer;
 }
 .sl-pill {
-  @apply inline-flex min-h-9 sm:min-h-8 shrink-0 whitespace-nowrap items-center border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors cursor-pointer;
+  @apply inline-flex min-h-9 sm:min-h-8 shrink-0 whitespace-nowrap items-center rounded-full border border-border/70 bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors cursor-pointer;
   font-variant-numeric: tabular-nums;
 }
 .sl-pill:hover {
@@ -1182,7 +1183,7 @@ img {
   @apply border-primary bg-primary/10 font-semibold text-primary;
 }
 [data-sub-links-wall] > a {
-  @apply grid min-h-11 shrink-0 snap-start items-start gap-x-2.5 border border-border/70 bg-card p-3 shadow-2xs transition-all;
+  @apply grid min-h-11 shrink-0 snap-start items-start gap-x-2.5 rounded-xl border border-border/70 bg-card p-3 shadow-2xs transition-all;
   grid-template-columns: 36px minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
 }
@@ -1230,13 +1231,79 @@ img {
   content: attr(data-host);
   grid-column: 2;
   align-self: end;
-  @apply mt-1 block truncate font-mono text-[11px] font-normal text-muted-foreground/80;
+  @apply mt-1 block truncate font-mono text-[11px] font-normal text-muted-foreground;
+}
+/* 四类模板密度自适应（零额外 DOM / 零每卡 SSR 字节开销） */
+[data-sub-links-template="ecosystem"] [data-sub-links-wall] > a {
+  @apply p-3;
+}
+[data-sub-links-template="ecommerce"] [data-sub-links-wall] > a {
+  @apply px-3.5 py-3;
+}
+[data-sub-links-template="video"] [data-sub-links-wall] > a {
+  @apply p-3.5;
+}
+[data-sub-links-template="tool"] [data-sub-links-wall] > a {
+  @apply px-3 py-2.5;
+}
+/* wall 态按组内条目数自适应跨列：收口淘宝单条组/天猫 2+1 组右侧留白，限定在 wall 态防污染 Top 12 */
+[data-sub-links-state="wall"] .sl-g1 {
+  grid-column: 1 / -1;
+}
+[data-sub-links-state="wall"] .sl-g2,
+[data-sub-links-state="wall"] .sl-g3,
+[data-sub-links-state="wall"] .sl-g4 {
+  grid-column: span 1 / span 1;
+}
+@media (max-width: 639px) {
+  [data-sub-links-state="wall"] .sl-odd-last {
+    grid-column: span 2 / span 2;
+  }
+}
+@media (min-width: 640px) {
+  [data-sub-links-state="wall"] .sl-g1 {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 0.125rem 0.75rem;
+  }
+  [data-sub-links-state="wall"] .sl-g1 img {
+    grid-row: span 2;
+    align-self: center;
+  }
+  [data-sub-links-state="wall"] .sl-g1::after {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+    align-self: center;
+  }
+  [data-sub-links-state="wall"] .sl-g2 {
+    grid-column: span 3 / span 3;
+  }
+  [data-sub-links-state="wall"] .sl-g3,
+  [data-sub-links-state="wall"] .sl-g4 {
+    grid-column: span 2 / span 2;
+  }
+}
+@media (min-width: 1024px) {
+  [data-sub-links-state="wall"] .sl-g2 {
+    grid-column: span 6 / span 6;
+  }
+  [data-sub-links-state="wall"] .sl-g3 {
+    grid-column: span 4 / span 4;
+  }
+  [data-sub-links-state="wall"] .sl-g4 {
+    grid-column: span 3 / span 3;
+  }
+  [data-sub-links-template="video"][data-sub-links-state="wall"] .sl-g4 {
+    grid-column: span 4 / span 4;
+  }
 }
 .sl-popover {
   position: fixed;
   z-index: 60;
   width: min(300px, calc(100vw - 24px));
-  @apply border border-border-strong bg-popover p-3.5 text-popover-foreground shadow-xl;
+  @apply rounded-xl border border-border-strong bg-popover p-3.5 text-popover-foreground shadow-xl;
 }
 .dark .sl-popover {
   background-color: hsl(240 6% 12%);
@@ -1263,7 +1330,7 @@ img {
   max-width: 480px;
   border-bottom: 0;
   padding-bottom: max(16px, env(safe-area-inset-bottom));
-  @apply border border-border-strong border-b-0 border-x-0 sm:border-x bg-popover p-4 text-popover-foreground shadow-2xl;
+  @apply rounded-t-2xl border border-border-strong border-b-0 border-x-0 sm:border-x bg-popover p-4 text-popover-foreground shadow-2xl;
 }
 .dark .sl-sheet {
   background-color: hsl(240 6% 12%);

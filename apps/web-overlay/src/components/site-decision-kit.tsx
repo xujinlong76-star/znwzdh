@@ -58,7 +58,7 @@ function KitCell({
   muted?: boolean
 }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-background/60 px-3 py-2.5 min-w-0">
+    <div className="rounded-xl border border-border/70 bg-card px-3 py-2.5 shadow-2xs min-w-0">
       <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         {icon}
         <span>{label}</span>
@@ -166,8 +166,120 @@ export function SiteDecisionKit({
     : '决策数据暂时取不到'
 
   return (
-    <section aria-label="决策摘要" className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+    <section aria-label="决策摘要" className="space-y-3.5">
+      {/* 结论层（先结论后证据）：首选平替直答 → 适合谁+截图 → 真实信任徽标/全网知名度 */}
+      <div data-decision-layer="conclusion" className="space-y-2.5">
+        {directAnswer && (
+          <div className="rounded-xl border border-border/70 border-l-2 border-l-primary bg-card px-3.5 py-3 shadow-2xs">
+            <h2 className="text-sm font-semibold text-foreground">
+              {site.title} 的首选平替：
+              {directAnswer.topHref ? (
+                <a href={safeHref(directAnswer.topHref)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(directAnswer.topSiteId, 'detail_alt_answer')}>
+                  {directAnswer.topTitle}
+                </a>
+              ) : (
+                directAnswer.topTitle
+              )}
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-foreground">
+              {directAnswer.reasons.join('；')}。{directAnswer.notFor}。
+            </p>
+            {directAnswer.runnersUp.length > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                次选：
+                {directAnswer.runnersUp.map((r, i) => (
+                  <span key={r.title}>
+                    {i > 0 ? '、' : ''}
+                    {r.href ? (
+                      <a href={safeHref(r.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(r.siteId, 'detail_alt_answer')}>{r.title}</a>
+                    ) : (
+                      r.title
+                    )}
+                  </span>
+                ))}
+              </p>
+            )}
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {directAnswer.basis}
+              {directAnswer.verifiedAt ? `核验于 ${directAnswer.verifiedAt}，据官网。` : ''}
+              <a href="/about#trust" className="text-primary hover:underline">排序与付费隔离规则</a>
+            </p>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
+          <div className="rounded-xl border border-border/70 bg-card px-3.5 py-3 shadow-2xs min-w-0 flex flex-col justify-between gap-2.5">
+            <div>
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Users className="w-3.5 h-3.5" aria-hidden />
+                <span>适合谁</span>
+              </div>
+              <p className="mt-1 text-sm leading-relaxed text-foreground">{suitability}</p>
+              {alternatives.length > 0 && (
+                <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
+                  平替与同类替代：
+                  {alternatives.slice(0, 5).map((a, i) => (
+                    <span key={a.title}>
+                      {i > 0 ? '、' : ''}
+                      {a.href ? (
+                        <a href={safeHref(a.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(a.siteId, 'detail_alt_list')}>
+                          {a.title}
+                        </a>
+                      ) : (
+                        a.title
+                      )}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
+
+            {((decision?.trustBadges?.length ?? 0) > 0 || popularity) && (
+              <div className="pt-2 border-t border-border/50 space-y-1.5">
+                {(decision?.trustBadges?.length ?? 0) > 0 && (
+                  <ul aria-label="信任徽标" className="flex flex-wrap gap-1.5">
+                    {decision!.trustBadges!.map((b) => (
+                      <li key={b.kind} title={b.evidence} className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11px] text-foreground">{b.label}</li>
+                    ))}
+                  </ul>
+                )}
+                {popularity && (
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="text-[11px] text-muted-foreground">全网知名度</span>
+                    <span className="text-xs font-semibold text-foreground">{popularity.value}</span>
+                    <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-border/70 bg-card shadow-2xs overflow-hidden min-h-[120px] flex flex-col">
+            {shot ? (
+              // eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图
+              <img
+                src={shot}
+                alt={`${site.title} 界面截图`}
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
+            ) : (
+              <div role="img" aria-label={`${site.title} 暂无截图`} className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
+                <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
+                  <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px]">
+                  <ImageOff className="w-3.5 h-3.5" aria-hidden />
+                  暂无截图
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 指标快照层：价格 / 健康 / 分类展示名次 / 收藏 */}
+      <div data-decision-layer="metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <KitCell
           icon={<CircleDollarSign className="w-3.5 h-3.5" aria-hidden />}
           label="价格"
@@ -212,185 +324,87 @@ export function SiteDecisionKit({
         />
       </div>
 
-      {(decision?.trustBadges?.length ?? 0) > 0 && (
-        <ul aria-label="信任徽标" className="flex flex-wrap gap-1.5">
-          {decision!.trustBadges!.map((b) => (
-            <li key={b.kind} title={b.evidence} className="rounded-full border border-border/60 bg-muted/30 px-2.5 py-0.5 text-[11px] text-foreground">{b.label}</li>
-          ))}
-        </ul>
-      )}
-
-      {popularity && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-2.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="text-[11px] text-muted-foreground">全网知名度</span>
-          <span className="text-sm font-medium text-foreground">{popularity.value}</span>
-          <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
-        </div>
-      )}
-
-      {directAnswer && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            {site.title} 的首选平替：
-            {directAnswer.topHref ? (
-              <a href={safeHref(directAnswer.topHref)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(directAnswer.topSiteId, 'detail_alt_answer')}>
-                {directAnswer.topTitle}
-              </a>
-            ) : (
-              directAnswer.topTitle
-            )}
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-foreground">
-            {directAnswer.reasons.join('；')}。{directAnswer.notFor}。
-          </p>
-          {directAnswer.runnersUp.length > 0 && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              次选：
-              {directAnswer.runnersUp.map((r, i) => (
-                <span key={r.title}>
-                  {i > 0 ? '、' : ''}
-                  {r.href ? (
-                    <a href={safeHref(r.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(r.siteId, 'detail_alt_answer')}>{r.title}</a>
-                  ) : (
-                    r.title
-                  )}
-                </span>
-              ))}
-            </p>
-          )}
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            {directAnswer.basis}
-            {directAnswer.verifiedAt ? `核验于 ${directAnswer.verifiedAt}，据官网。` : ''}
-            <a href="/about#trust" className="text-primary hover:underline">排序与付费隔离规则</a>
-          </p>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3 min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <Users className="w-3.5 h-3.5" aria-hidden />
-            <span>适合谁</span>
-          </div>
-          <p className="mt-1 text-sm leading-relaxed text-foreground">{suitability}</p>
-          {alternatives.length > 0 && (
-            <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
-              平替与同类替代：
-              {alternatives.slice(0, 5).map((a, i) => (
-                <span key={a.title}>
-                  {i > 0 ? '、' : ''}
-                  {a.href ? (
-                    <a href={safeHref(a.href)} className="text-primary hover:underline" onClick={() => rememberAltAttribution(a.siteId, 'detail_alt_list')}>
-                      {a.title}
-                    </a>
-                  ) : (
-                    a.title
-                  )}
-                </span>
-              ))}
-            </p>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-border/60 bg-background/60 overflow-hidden min-h-[120px] flex flex-col">
-          {shot ? (
-            // eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图
-            <img
-              src={shot}
-              alt={`${site.title} 界面截图`}
-              className="w-full h-full object-cover"
-              loading="lazy"
-            />
-          ) : (
-            <div role="img" aria-label={`${site.title} 暂无截图`} className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
-              <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
-                <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px]">
-                <ImageOff className="w-3.5 h-3.5" aria-hidden />
-                暂无截图
-              </span>
+      {/* 证据层：逐字段核验事实 + 决策问答（含 FAQPage JSON-LD） */}
+      {(factRows.length > 0 || faq.length > 0) && (
+        <div data-decision-layer="evidence" className="space-y-2.5">
+          {factRows.length > 0 && (
+            <div className="rounded-xl border border-border/70 bg-card px-3.5 py-3 shadow-2xs">
+              <h2 className="text-sm font-semibold text-foreground">核验事实</h2>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。
+              </p>
+              <dl className="mt-2 space-y-1.5">
+                {factRows.map((row) => (
+                  <div key={row.field} className="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed">
+                    <dt className="shrink-0 font-medium text-foreground">{row.label}</dt>
+                    <dd className={row.verified ? 'text-foreground' : 'text-muted-foreground'}>
+                      {row.valueText}
+                      {row.verified && row.verifiedAt ? (
+                        <span className="text-muted-foreground">
+                          {' '}
+                          · 核验于 {row.verifiedAt}
+                          {row.stale ? ' · 已过期，待复核' : ''}
+                        </span>
+                      ) : null}
+                      {row.verified && row.sourceUrl ? (
+                        <>
+                          {' '}
+                          <a
+                            href={safeHref(row.sourceUrl)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline"
+                          >
+                            官方来源
+                          </a>
+                        </>
+                      ) : null}
+                      {row.note ? <span className="text-muted-foreground">（{row.note}）</span> : null}
+                      {onReportFact ? (
+                        <button
+                          type="button"
+                          className="ml-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                          aria-label={`报告${row.label}信息有误`}
+                          onClick={() =>
+                            onReportFact(
+                              buildFactReportDetail({
+                                label: row.label,
+                                valueText: row.valueText,
+                                verifiedAt: row.verifiedAt,
+                              }),
+                            )
+                          }
+                        >
+                          纠错
+                        </button>
+                      ) : null}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           )}
-        </div>
-      </div>
 
-      {factRows.length > 0 && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
-          <h2 className="text-sm font-semibold text-foreground">核验事实</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
-            逐字段据官网核验，带核验日期与来源；未核验明示「待核验」，过期标「待复核」。最终以官网当前说明为准。
-          </p>
-          <dl className="mt-2 space-y-1.5">
-            {factRows.map((row) => (
-              <div key={row.field} className="flex flex-wrap items-baseline gap-x-2 text-xs leading-relaxed">
-                <dt className="shrink-0 font-medium text-foreground">{row.label}</dt>
-                <dd className={row.verified ? 'text-foreground' : 'text-muted-foreground'}>
-                  {row.valueText}
-                  {row.verified && row.verifiedAt ? (
-                    <span className="text-muted-foreground">
-                      {' '}
-                      · 核验于 {row.verifiedAt}
-                      {row.stale ? ' · 已过期，待复核' : ''}
-                    </span>
-                  ) : null}
-                  {row.verified && row.sourceUrl ? (
-                    <>
-                      {' '}
-                      <a
-                        href={safeHref(row.sourceUrl)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline"
-                      >
-                        官方来源
-                      </a>
-                    </>
-                  ) : null}
-                  {row.note ? <span className="text-muted-foreground">（{row.note}）</span> : null}
-                  {onReportFact ? (
-                    <button
-                      type="button"
-                      className="ml-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
-                      aria-label={`报告${row.label}信息有误`}
-                      onClick={() =>
-                        onReportFact(
-                          buildFactReportDetail({
-                            label: row.label,
-                            valueText: row.valueText,
-                            verifiedAt: row.verifiedAt,
-                          }),
-                        )
-                      }
-                    >
-                      纠错
-                    </button>
-                  ) : null}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-
-      {faq.length > 0 && (
-        <div className="rounded-xl border border-border/60 bg-background/60 px-3.5 py-3">
-          <h2 className="text-sm font-semibold text-foreground">决策问答</h2>
-          <dl className="mt-2 space-y-2.5">
-            {faq.map((item) => (
-              <div key={item.q}>
-                <dt className="text-xs font-medium text-foreground">{item.q}</dt>
-                <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.a}</dd>
-              </div>
-            ))}
-          </dl>
-          <script
-            type="application/ld+json"
-            nonce={cspNonce}
-            dangerouslySetInnerHTML={{
-              __html: jsonLdScript(faqPageJsonLd(faq)),
-            }}
-          />
+          {faq.length > 0 && (
+            <div className="rounded-xl border border-border/70 bg-card px-3.5 py-3 shadow-2xs">
+              <h2 className="text-sm font-semibold text-foreground">决策问答</h2>
+              <dl className="mt-2 space-y-2.5">
+                {faq.map((item) => (
+                  <div key={item.q}>
+                    <dt className="text-xs font-medium text-foreground">{item.q}</dt>
+                    <dd className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.a}</dd>
+                  </div>
+                ))}
+              </dl>
+              <script
+                type="application/ld+json"
+                nonce={cspNonce}
+                dangerouslySetInnerHTML={{
+                  __html: jsonLdScript(faqPageJsonLd(faq)),
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
     </section>

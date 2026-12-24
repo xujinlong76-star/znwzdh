@@ -98,6 +98,8 @@ export interface SiteAction {
   group?: string | undefined;
   /** 子站一句话说明 */
   description?: string | undefined;
+  /** 子站详细功能与常见使用说明（供详情页悬停/聚焦/点按弹窗展示，不编造评分） */
+  usage?: string | undefined;
   /** 子站知名度分（越大越靠前；缺失=未评估，退化为策划序） */
   popularity?: number | undefined;
 }

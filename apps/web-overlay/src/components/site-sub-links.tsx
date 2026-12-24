@@ -1,27 +1,31 @@
 'use client'
 
 /**
- * 详情页官网子站快捷入口（2026-12-24 谷歌样板，只增不删；设计方案线C对齐）。
+ * 详情页官网子站快捷入口（2026-12-24 谷歌88样板 + 百度13同步，九类分类导航与悬停/点按说明弹窗）。
  *
  * 类型决定骨架（h2 文案/分组词表/默认态）、数据决定密度（Top 条长按知名度
- * 集中度 8–16）、知名度决定顺序。两态单 DOM：甲「知名 Top 条」与乙「分组
+ * 集中度 8–16）、使用情况决定分类与排序。两态单 DOM：甲「知名 Top 条」与乙「分组
  * 卡片墙」是同一份链接的两种排布（CSS order + 视觉收起），不重复输出链接；
- * 折叠不用 display:none 藏链接，链接全量进 SSR HTML。
- * 组数 ≥5 时乙态默认展开前 2 组（390 只展开第 1 组），余组折叠为标题行。
+ * 折叠不用 display:none 藏链接，链接与描述全量进 SSR HTML。
+ * 分类胶囊条只做定位导航，绝不过滤或隐藏其他分组；小站（S 档 ≤6）保留分组标题分类。
+ * 悬停/聚焦/移动端触摸点按共用单个说明弹窗（SSR 零重复链接、零假评分徽标）。
  * 无子站链接时整区不渲染，小站零影响。
  */
 
-import { useState, type CSSProperties } from 'react'
-import { ChevronDown, LayoutGrid } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { ChevronDown, ExternalLink, LayoutGrid, X } from 'lucide-react'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { safeHref } from '@/lib/safe-url'
 import { cn } from '@/lib/utils'
 import {
   directSubLinks,
   groupSubLinks,
+  resolveSubLinkIcon,
   resolveSubLinkTemplate,
   sortSubLinks,
+  subLinkCategoryPills,
   subLinksDensityTier,
+  subLinkProxyIconUrl,
   subLinksTopCount,
   subLinkTemplateDefaultExpanded,
   SUB_LINK_TEMPLATE_TITLES,
@@ -37,7 +41,40 @@ function hostOf(url: string): string {
   }
 }
 
-const VISUALLY_COLLAPSED = 'sl-collapsed'
+const VISUALLY_COLLAPSED = 'sl-c'
+const POPOVER_ID = 'sl-detail-popover'
+const POPOVER_MAX_WIDTH = 300
+const VIEWPORT_MARGIN = 12
+
+interface ActivePopup {
+  link: SiteSubLink
+  group: string
+  mode: 'popover' | 'sheet'
+  top: number
+  left: number
+  placement: 'top' | 'bottom'
+}
+
+function computePopoverPosition(
+  rect: DOMRect,
+  containerRect?: DOMRect | null,
+): { top: number; left: number; placement: 'top' | 'bottom' } {
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1366
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 768
+  const minLeft = Math.max(VIEWPORT_MARGIN, containerRect ? containerRect.left : VIEWPORT_MARGIN)
+  const maxRight = Math.min(vw - VIEWPORT_MARGIN, containerRect ? containerRect.right : vw - VIEWPORT_MARGIN)
+  const width = Math.min(POPOVER_MAX_WIDTH, Math.max(220, maxRight - minLeft))
+  // 靠近容器右缘时改为与卡片右缘对齐，防止最右列弹窗向右突出主容器边界
+  const desiredLeft = rect.left + width <= maxRight ? rect.left : rect.right - width
+  const left = Math.max(minLeft, Math.min(desiredLeft, maxRight - width))
+  const estimatedHeight = 200
+  const spaceBelow = vh - rect.bottom
+  const placeBelow = spaceBelow >= estimatedHeight || rect.top < estimatedHeight
+  const top = placeBelow
+    ? Math.min(rect.bottom + 8, vh - VIEWPORT_MARGIN - 120)
+    : Math.max(VIEWPORT_MARGIN, rect.top - 8)
+  return { top, left, placement: placeBelow ? 'bottom' : 'top' }
+}
 
 export function SiteSubLinks({
   siteTitle,
@@ -63,7 +100,11 @@ export function SiteSubLinks({
   const links = sortSubLinks(directSubLinks(actions))
   const resolvedTemplate = resolveSubLinkTemplate({ template, categoryTitle, tags, siteUrl, links })
   const groups = groupSubLinks(links, resolvedTemplate)
-  const foldableGroups = groups.length >= 5
+  const tier = subLinksDensityTier(links.length)
+  const foldableGroups = groups.length >= 5 && tier === 'L'
+  const showCategoryNav = groups.length >= 2 && tier !== 'S'
+  const pills = subLinkCategoryPills(groups)
+
   const [expanded, setExpanded] = useState(
     defaultExpanded ?? subLinkTemplateDefaultExpanded(resolvedTemplate),
   )
@@ -71,7 +112,63 @@ export function SiteSubLinks({
     () => new Set(groups.slice(0, foldableGroups ? 2 : groups.length).map((g) => g.group)),
   )
   const [touchedGroups, setTouchedGroups] = useState<ReadonlySet<string>>(new Set())
+  const [activeGroup, setActiveGroup] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [brokenIcons, setBrokenIcons] = useState<ReadonlySet<string>>(new Set())
+  const [popup, setPopup] = useState<ActivePopup | null>(null)
+
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const openTimerRef = useRef<number | null>(null)
+  const closeTimerRef = useRef<number | null>(null)
+  const pendingScrollSlugRef = useRef<string | null>(null)
+  const lastPointerTypeRef = useRef<string>('mouse')
+
+  const clearTimers = () => {
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    return () => clearTimers()
+  }, [])
+
+  useEffect(() => {
+    if (!popup) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        clearTimers()
+        setPopup(null)
+      }
+    }
+    const onScroll = () => {
+      if (popup.mode === 'popover') {
+        clearTimers()
+        setPopup(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true })
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [popup])
+
+  useEffect(() => {
+    if (!pendingScrollSlugRef.current || !expanded) return
+    const slug = pendingScrollSlugRef.current
+    pendingScrollSlugRef.current = null
+    window.requestAnimationFrame(() => {
+      document.getElementById(slug)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }, [expanded, openGroups])
+
   if (links.length === 0) return null
 
   const topCount = subLinksTopCount(links)
@@ -80,7 +177,6 @@ export function SiteSubLinks({
   const collapsible = links.length > topCount
   const title = SUB_LINK_TEMPLATE_TITLES[resolvedTemplate]
 
-  let sequence = 0
   const toggleGroup = (group: string) => {
     setTouchedGroups((prev) => new Set(prev).add(group))
     setOpenGroups((prev) => {
@@ -91,13 +187,100 @@ export function SiteSubLinks({
     })
   }
 
+  /** 分类胶囊只做定位导航：展开态切换 + 打开目标组 + 滚动到位，绝不过滤隐藏其他组 */
+  const navigateToCategory = (group: string, slug: string) => {
+    setActiveGroup(group)
+    setQuery('')
+    setPopup(null)
+    if (foldableGroups) {
+      setTouchedGroups((prev) => new Set(prev).add(group))
+      setOpenGroups((prev) => {
+        if (prev.has(group)) return prev
+        const next = new Set(prev)
+        next.add(group)
+        return next
+      })
+    }
+    if (!expanded) {
+      pendingScrollSlugRef.current = slug
+      setExpanded(true)
+      return
+    }
+    window.requestAnimationFrame(() => {
+      document.getElementById(slug)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
+  const scheduleOpenPopover = (el: HTMLElement, link: SiteSubLink, group: string, immediate: boolean) => {
+    clearTimers()
+    const open = () => {
+      const pos = computePopoverPosition(
+        el.getBoundingClientRect(),
+        sectionRef.current?.getBoundingClientRect(),
+      )
+      setPopup({ link, group, mode: 'popover', ...pos })
+    }
+    if (immediate) open()
+    else openTimerRef.current = window.setTimeout(open, 120)
+  }
+
+  const scheduleClosePopover = () => {
+    if (popup?.mode === 'sheet') return
+    if (openTimerRef.current !== null) {
+      window.clearTimeout(openTimerRef.current)
+      openTimerRef.current = null
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setPopup((prev) => (prev?.mode === 'popover' ? null : prev))
+    }, 120)
+  }
+
+  const handleCardPointerEnter = (e: PointerEvent<HTMLAnchorElement>, link: SiteSubLink, group: string) => {
+    if (e.pointerType === 'touch') return
+    scheduleOpenPopover(e.currentTarget, link, group, false)
+  }
+
+  const handleCardPointerLeave = (e: PointerEvent<HTMLAnchorElement>) => {
+    if (e.pointerType === 'touch') return
+    scheduleClosePopover()
+  }
+
+  const handleCardPointerDown = (e: PointerEvent<HTMLAnchorElement>) => {
+    lastPointerTypeRef.current = e.pointerType || 'mouse'
+  }
+
+  const handleCardClick = (e: React.MouseEvent<HTMLAnchorElement>, link: SiteSubLink, group: string) => {
+    const isCoarseTouch =
+      lastPointerTypeRef.current === 'touch' ||
+      (typeof window !== 'undefined' && window.matchMedia?.('(hover: none) and (pointer: coarse)').matches)
+    if (!isCoarseTouch) return
+    e.preventDefault()
+    clearTimers()
+    setPopup({ link, group, mode: 'sheet', top: 0, left: 0, placement: 'bottom' })
+  }
+
+  const iconSrcFor = (link: SiteSubLink): string => {
+    if (brokenIcons.has(link.id)) return subLinkProxyIconUrl(link.urlTemplate)
+    return resolveSubLinkIcon(link)
+  }
+
+  const handleIconError = (link: SiteSubLink) => {
+    const resolved = resolveSubLinkIcon(link)
+    if (resolved.startsWith('/brand-icons/') && !brokenIcons.has(link.id)) {
+      setBrokenIcons((prev) => new Set(prev).add(link.id))
+    }
+  }
+
+  let sequence = 0
+
   return (
     <section
+      ref={sectionRef}
       aria-label={`${siteTitle} ${title}`}
       data-sub-links
       data-sub-links-template={resolvedTemplate}
       data-sub-links-state={expanded ? 'wall' : 'top'}
-      className="space-y-3.5"
+      className="space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-bold text-foreground sm:text-base">
@@ -105,11 +288,29 @@ export function SiteSubLinks({
           <span>{title}</span>
         </h2>
         <span className="font-mono text-xs text-muted-foreground">
-          共 {links.length} 个 · 按知名度排序
+          共 {links.length} 个 · 按使用排序
         </span>
       </div>
 
-      {subLinksDensityTier(links.length) === 'L' && expanded && (
+      {showCategoryNav && (
+        <nav aria-label="子站分类导航" data-sub-links-nav className="sl-nav">
+          {pills.map((pill) => (
+            <button
+              key={pill.slug}
+              type="button"
+              data-sub-links-pill={pill.group}
+              data-count={pill.count}
+              aria-current={activeGroup === pill.group ? 'location' : undefined}
+              onClick={() => navigateToCategory(pill.group, pill.slug)}
+              className={cn('sl-pill', activeGroup === pill.group && 'sl-pill-active')}
+            >
+              {`${pill.group} ${pill.count}`}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {tier === 'L' && expanded && (
         <input
           type="search"
           value={query}
@@ -124,46 +325,44 @@ export function SiteSubLinks({
         data-sub-links-wall
         className={cn(
           'relative',
-          expanded
-            ? 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4'
-            : // 甲：390 横滑单行（露半个暗示可滑），桌面 6 列网格（Top12=2×6）
-              'flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:snap-none sm:grid-cols-6 sm:overflow-visible sm:pb-0',
+          expanded ? 'sl-wall' : 'sl-top',
         )}
       >
         {groups.map((group, groupIndex) => {
+          const groupSlug = pills[groupIndex]?.slug ?? `sl-group-${groupIndex}`
           const groupOpen = openGroups.has(group.group)
           const headerOrder = sequence++
           return [
             <h3
               key={`h-${group.group}`}
+              id={groupSlug}
               aria-hidden={!expanded || undefined}
               style={{ order: expanded ? headerOrder : 9999 } as CSSProperties}
               className={cn(
-                'col-span-full flex items-center gap-2 text-xs font-bold tracking-wide text-muted-foreground',
+                'sl-gh',
                 groupIndex > 0 && 'mt-1.5',
                 (!expanded ||
                   (query.trim() &&
                     !group.links.some((l) =>
-                      `${l.label} ${l.description ?? ''} ${l.group ?? ''} ${hostOf(l.urlTemplate)}`
+                      `${l.label} ${l.description ?? ''} ${l.usage ?? ''} ${l.group ?? ''} ${hostOf(l.urlTemplate)}`
                         .toLowerCase()
                         .includes(query.trim().toLowerCase()),
                     ))) &&
                   VISUALLY_COLLAPSED,
               )}
             >
-              <span className="inline-block h-3.5 w-1 shrink-0 bg-primary" aria-hidden />
               {foldableGroups ? (
                 <button
                   type="button"
                   aria-expanded={groupOpen}
                   tabIndex={expanded ? undefined : -1}
                   onClick={() => toggleGroup(group.group)}
-                  className="flex min-h-8 items-center gap-1.5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="sl-gb"
                 >
-                  {group.group} {group.links.length} 个 {groupOpen ? '▾' : '▸'}
+                  {`${group.group} ${group.links.length} 个 ${groupOpen ? '▾' : '▸'}`}
                 </button>
               ) : (
-                <>{group.group} {group.links.length} 个</>
+                `${group.group} ${group.links.length} 个`
               )}
             </h3>,
             ...group.links.map((link) => {
@@ -172,34 +371,47 @@ export function SiteSubLinks({
               const q = query.trim().toLowerCase()
               const matches =
                 !q ||
-                `${link.label} ${link.description ?? ''} ${link.group ?? ''} ${hostOf(link.urlTemplate)}`
+                `${link.label} ${link.description ?? ''} ${link.usage ?? ''} ${lGroupFallback(link.group, group.group)} ${hostOf(link.urlTemplate)}`
                   .toLowerCase()
                   .includes(q)
               const visible = expanded ? (q ? matches : groupOpen) : inTop
-              // 390 乙态只展开第 1 组：第 2 组未手动操作前在小屏视觉收起
               const mobileCollapsed =
                 expanded && groupIndex === 1 && foldableGroups && !touchedGroups.has(group.group)
+              const isActive = popup?.link.id === link.id
+              const cardClass = cn(
+                !visible && VISUALLY_COLLAPSED,
+                mobileCollapsed && 'sl-mc',
+              )
               return (
                 <SiteOutboundLink
                   key={link.id}
                   href={safeHref(link.urlTemplate)}
                   title={link.label}
                   rel={externalRel}
+                  dataHost={hostOf(link.urlTemplate)}
+                  ariaDescribedBy={isActive && popup?.mode === 'popover' ? POPOVER_ID : undefined}
                   style={(expanded || inTop ? { order: expanded ? cardOrder : rankOf.get(link.id) } : undefined) as CSSProperties}
-                  className={cn(
-                    'sl-card',
-                    !expanded && 'w-40 sm:w-auto',
-                    !visible && VISUALLY_COLLAPSED,
-                    mobileCollapsed && 'sl-mobile-collapsed',
-                  )}
+                  className={cardClass || undefined}
+                  onPointerEnter={(e) => handleCardPointerEnter(e, link, group.group)}
+                  onPointerLeave={handleCardPointerLeave}
+                  onPointerDown={handleCardPointerDown}
+                  onClick={(e) => handleCardClick(e, link, group.group)}
+                  onFocus={(e) => {
+                    if (lastPointerTypeRef.current === 'touch') return
+                    scheduleOpenPopover(e.currentTarget, link, group.group, true)
+                  }}
+                  onBlur={() => {
+                    if (popup?.mode === 'popover') scheduleClosePopover()
+                  }}
                 >
-                  {/* 紧凑图标：既有图标管线解析（本地品牌图/代理 favicon），
-                      不用 SiteFavicon 重标记，守 SSR 预算（§4.3） */}
-                  {/* 图标走既有代理管线（与 SiteFavicon 兜底同址），紧凑标记守 SSR 预算 */}
-                  <img src={`/api/hub/assets/icon?url=${encodeURIComponent(link.urlTemplate)}`} alt="" />
+                  <img
+                    src={iconSrcFor(link)}
+                    alt=""
+                    loading="lazy"
+                    onError={() => handleIconError(link)}
+                  />
                   <b>{link.label}</b>
                   <small>{link.description}</small>
-                  <i>{hostOf(link.urlTemplate)}</i>
                 </SiteOutboundLink>
               )
             }),
@@ -214,10 +426,145 @@ export function SiteSubLinks({
           onClick={() => setExpanded((v) => !v)}
           className="flex min-h-11 w-full items-center justify-center gap-1.5 border border-border/70 bg-muted/30 px-4 py-2.5 text-sm font-semibold text-foreground transition-all hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          {expanded ? `收起，只看知名 Top ${topCount}` : `展开全部 ${links.length} 个`}
+          {expanded ? `收起，只看常用 Top ${topCount}` : `展开全部 ${links.length} 个`}
           <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />
         </button>
       )}
+
+      {popup && popup.mode === 'popover' && (
+        <div
+          id={POPOVER_ID}
+          role="tooltip"
+          data-sub-links-popover
+          data-mode="popover"
+          data-placement={popup.placement}
+          style={{
+            top: `${popup.top}px`,
+            left: `${popup.left}px`,
+            transform: popup.placement === 'top' ? 'translateY(-100%)' : undefined,
+          }}
+          className="sl-popover"
+          onPointerEnter={clearTimers}
+          onPointerLeave={scheduleClosePopover}
+        >
+          <div className="flex items-start gap-2.5">
+            <img
+              src={iconSrcFor(popup.link)}
+              alt=""
+              className="sl-popover-icon"
+              onError={() => handleIconError(popup.link)}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <strong className="text-sm font-bold leading-snug text-popover-foreground">
+                  {popup.link.label}
+                </strong>
+                <span className="border border-border/70 bg-muted/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  {popup.group}
+                </span>
+              </div>
+              <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                {hostOf(popup.link.urlTemplate)}
+              </div>
+            </div>
+          </div>
+          {popup.link.description && (
+            <p className="mt-2.5 border-t border-border/60 pt-2 text-xs leading-relaxed text-popover-foreground">
+              {popup.link.description}
+            </p>
+          )}
+          {popup.link.usage && (
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              {popup.link.usage}
+            </p>
+          )}
+          <div className="mt-2.5 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+            <span>点击卡片直达官网</span>
+            <span>Esc 关闭</span>
+          </div>
+        </div>
+      )}
+
+      {popup && popup.mode === 'sheet' && (
+        <div
+          className="sl-backdrop"
+          onClick={() => setPopup(null)}
+        >
+          <div
+            id={POPOVER_ID}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${popup.link.label} 说明`}
+            data-sub-links-popover
+            data-mode="sheet"
+            className="sl-sheet"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <img
+                src={iconSrcFor(popup.link)}
+                alt=""
+                className="sl-popover-icon"
+                onError={() => handleIconError(popup.link)}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <strong className="text-base font-bold leading-snug text-popover-foreground">
+                    {popup.link.label}
+                  </strong>
+                  <span className="border border-border/70 bg-muted/70 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    {popup.group}
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
+                  {hostOf(popup.link.urlTemplate)}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="关闭说明"
+                onClick={() => setPopup(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center border border-border/70 text-muted-foreground hover:border-primary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {popup.link.description && (
+              <p className="mt-3 border-t border-border/60 pt-2.5 text-sm leading-relaxed text-popover-foreground">
+                {popup.link.description}
+              </p>
+            )}
+            {popup.link.usage && (
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                {popup.link.usage}
+              </p>
+            )}
+            <div className="mt-4 flex items-center gap-2">
+              <a
+                href={safeHref(popup.link.urlTemplate)}
+                target="_blank"
+                rel={externalRel}
+                onClick={() => setPopup(null)}
+                className="flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <span>前往官网</span>
+                <ExternalLink className="h-4 w-4" />
+              </a>
+              <button
+                type="button"
+                onClick={() => setPopup(null)}
+                className="flex min-h-11 items-center justify-center border border-border/70 px-4 py-2 text-sm font-medium text-foreground hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                关闭
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
+}
+
+function lGroupFallback(rawGroup: string | undefined, resolvedGroup: string): string {
+  return rawGroup ?? resolvedGroup
 }

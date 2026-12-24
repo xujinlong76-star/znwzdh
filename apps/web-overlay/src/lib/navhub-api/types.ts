@@ -91,6 +91,7 @@ export interface HubSite {
     icon?: string
     group?: string
     description?: string
+    usage?: string
     popularity?: number
   }>
   liveMetrics?: { githubStars?: number; latestVersion?: string; openSource?: boolean; license?: string; latencyMs?: number }

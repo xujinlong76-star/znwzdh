@@ -1,11 +1,15 @@
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   directSubLinks,
   groupSubLinks,
+  resolveSubLinkIcon,
   resolveSubLinkTemplate,
   sortSubLinks,
+  subLinkCategoryPills,
   subLinksDensityTier,
   subLinksTopCount,
   subLinkTemplateDefaultExpanded,
@@ -72,7 +76,16 @@ describe('groupSubLinks：分组卡片墙', () => {
     expect(groups.map((g) => g.group)).toEqual(['常用', '办公与创作', '更多'])
     expect(groups[1]!.links.map((l) => l.id)).toEqual(['c', 'a'])
     expect(SUB_LINK_GROUP_VOCAB.ecosystem).toEqual([
-      '常用', '办公与创作', 'AI', '开发与云', '广告与站长', '账号与安全', '更多',
+      '常用',
+      '办公与创作',
+      'AI与研究',
+      '生活出行与消费',
+      '娱乐媒体与社区',
+      '账号支付与设备',
+      '开发与云',
+      '商家广告与站长',
+      '公司与帮助',
+      '更多',
     ])
     expect(SUB_LINK_TEMPLATE_TITLES.ecosystem).toBe('旗下产品与服务')
   })
@@ -185,7 +198,7 @@ describe('性能预算（设计方案 §4.3：SSR 增量 ≤30KB、DOM ≤400 �
         id: `f${i}`,
         label: `子站${i}`,
         urlTemplate: `https://sub${i}.example.com/`,
-        group: ['常用', '办公与创作', 'AI', '开发与云', '广告与站长', '账号与安全'][i % 6],
+        group: ['常用', '办公与创作', 'AI与研究', '生活出行与消费', '开发与云', '商家广告与站长'][i % 6],
         description: '一句话定位说明',
         popularity: 90 - i,
       }),
@@ -265,5 +278,181 @@ describe('推广第一批（2026-12-24：百度/淘宝/天猫验活种子 + 人�
     expect(ld.itemListElement[0]).toMatchObject({ position: 1, name: '子站0', url: 'https://sub0.example.com/' })
     expect(JSON.stringify(ld)).not.toContain('aggregateRating')
     expect(subLinksItemListLd('空', [])).toBeNull()
+  })
+})
+
+describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 单D）', () => {
+  const component = readFileSync(
+    fileURLToPath(new URL('../src/components/site-sub-links.tsx', import.meta.url)),
+    'utf8',
+  )
+  const publicDir = fileURLToPath(new URL('../public', import.meta.url))
+
+  it('策展站谷歌88九类与百度13五类：更多=0、单组≤20、胶囊计数和=总数、说明与使用场景真实完整', async () => {
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+
+    const google = getEnhancedSiteData('https://www.google.com/').actions ?? []
+    expect(google).toHaveLength(88)
+    const googleGroups = groupSubLinks(google, 'ecosystem')
+    const googleCounts = Object.fromEntries(googleGroups.map((g) => [g.group, g.links.length]))
+    expect(googleCounts['更多'] ?? 0).toBe(0)
+    expect(googleCounts).toEqual({
+      常用: 8,
+      办公与创作: 16,
+      AI与研究: 9,
+      生活出行与消费: 8,
+      娱乐媒体与社区: 7,
+      账号支付与设备: 11,
+      开发与云: 14,
+      商家广告与站长: 11,
+      公司与帮助: 4,
+    })
+    for (const g of googleGroups) expect(g.links.length, g.group).toBeLessThanOrEqual(20)
+    const googlePills = subLinkCategoryPills(googleGroups)
+    expect(googlePills.map((p) => p.group)).toEqual(googleGroups.map((g) => g.group))
+    expect(googlePills.reduce((sum, p) => sum + p.count, 0)).toBe(88)
+
+    const baidu = getEnhancedSiteData('https://www.baidu.com/').actions ?? []
+    expect(baidu).toHaveLength(13)
+    const baiduGroups = groupSubLinks(baidu, 'ecosystem')
+    const baiduCounts = Object.fromEntries(baiduGroups.map((g) => [g.group, g.links.length]))
+    expect(baiduCounts['更多'] ?? 0).toBe(0)
+    expect(baiduCounts).toEqual({
+      常用: 6,
+      办公与创作: 2,
+      AI与研究: 2,
+      娱乐媒体与社区: 2,
+      开发与云: 1,
+    })
+    for (const g of baiduGroups) expect(g.links.length, g.group).toBeLessThanOrEqual(20)
+    const baiduPills = subLinkCategoryPills(baiduGroups)
+    expect(baiduPills.reduce((sum, p) => sum + p.count, 0)).toBe(13)
+
+    // 淘宝6/天猫3：更多同样=0
+    for (const url of ['https://www.taobao.com/', 'https://www.tmall.com/']) {
+      const actions = getEnhancedSiteData(url).actions ?? []
+      const groups = groupSubLinks(actions, 'ecommerce')
+      expect(groups.find((g) => g.group === '更多')?.links.length ?? 0, url).toBe(0)
+    }
+
+    // 全部 88+13 条均具备非空说明与使用说明（供 hover/focus/点按弹窗展示），不编造评分/徽标
+    for (const a of [...google, ...baidu]) {
+      expect(a.description?.trim(), a.id).toBeTruthy()
+      expect(a.usage?.trim(), a.id).toBeTruthy()
+      expect(a.popularity, a.id).toBeUndefined()
+    }
+  })
+
+  it('resolveSubLinkIcon：本地图标真实存在且无重复通用占位哈希，缺省走同源图标代理且禁用第三方', async () => {
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const google = getEnhancedSiteData('https://www.google.com/').actions ?? []
+    const baidu = getEnhancedSiteData('https://www.baidu.com/').actions ?? []
+    const taobao = getEnhancedSiteData('https://www.taobao.com/').actions ?? []
+    const tmall = getEnhancedSiteData('https://www.tmall.com/').actions ?? []
+
+    const hashOwner = new Map<string, string>()
+    for (const a of [...google, ...baidu, ...taobao, ...tmall]) {
+      const src = resolveSubLinkIcon(a)
+      expect(src, a.id).toBeTruthy()
+      expect(src, a.id).not.toContain('google.com/s2/favicons')
+      expect(src, a.id).not.toContain('icons.duckduckgo.com')
+      if (src.startsWith('/brand-icons/')) {
+        const fp = join(publicDir, src.slice(1))
+        expect(existsSync(fp), `${a.id} -> ${src}`).toBe(true)
+        const digest = createHash('sha256').update(readFileSync(fp)).digest('hex').slice(0, 12)
+        expect(hashOwner.has(digest), `${a.id} 与 ${hashOwner.get(digest)} 撞同一本地占位图标 ${src}`).toBe(false)
+        hashOwner.set(digest, a.id)
+      } else {
+        expect(src, a.id).toMatch(/^\/api\/hub\/assets\/icon\?(url|domain)=/)
+      }
+    }
+    // 禁止把第三方 favicon 服务透传出去
+    expect(resolveSubLinkIcon(link({ id: 'evil', icon: 'https://www.google.com/s2/favicons?domain=x.com' }))).toMatch(
+      /^\/api\/hub\/assets\/icon\?(url|domain)=/,
+    )
+  })
+
+  it('SSR 分类胶囊只导航不过滤、小站保留分组标题、单 DOM 且真实谷歌88/百度13不超预算', async () => {
+    const React = await import('react')
+    const { renderToString } = await import('react-dom/server')
+    const { SiteSubLinks } = await import('../src/components/site-sub-links')
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+
+    const google = getEnhancedSiteData('https://www.google.com/').actions ?? []
+    const gHtml = renderToString(
+      React.createElement(SiteSubLinks, {
+        siteTitle: 'Google',
+        siteUrl: 'https://www.google.com/',
+        actions: google,
+        externalRel: 'noopener noreferrer',
+      }),
+    )
+    expect(gHtml).toContain('data-sub-links-nav')
+    expect(gHtml).not.toContain('data-sub-links-pill="更多"')
+    const gPillCounts = [...gHtml.matchAll(/data-sub-links-pill="[^"]+"[^>]*data-count="(\d+)"/g)].map((m) =>
+      Number(m[1]),
+    )
+    expect(gPillCounts).toHaveLength(9)
+    expect(gPillCounts.reduce((a, b) => a + b, 0)).toBe(88)
+    expect(gHtml.match(/<a /g)).toHaveLength(88)
+    expect(new TextEncoder().encode(gHtml).length).toBeLessThanOrEqual(30 * 1024)
+    expect((gHtml.match(/<[a-z]/g) ?? []).length).toBeLessThanOrEqual(400)
+    expect(gHtml).not.toContain('aggregateRating')
+
+    const baidu = getEnhancedSiteData('https://www.baidu.com/').actions ?? []
+    const bHtml = renderToString(
+      React.createElement(SiteSubLinks, {
+        siteTitle: '百度',
+        siteUrl: 'https://www.baidu.com/',
+        actions: baidu,
+        externalRel: 'noopener noreferrer',
+      }),
+    )
+    expect(bHtml).toContain('data-sub-links-nav')
+    expect(bHtml).not.toContain('data-sub-links-pill="更多"')
+    const bPillCounts = [...bHtml.matchAll(/data-sub-links-pill="[^"]+"[^>]*data-count="(\d+)"/g)].map((m) =>
+      Number(m[1]),
+    )
+    expect(bPillCounts).toHaveLength(5)
+    expect(bPillCounts.reduce((a, b) => a + b, 0)).toBe(13)
+    expect(bHtml.match(/<a /g)).toHaveLength(13)
+    expect(new TextEncoder().encode(bHtml).length).toBeLessThanOrEqual(30 * 1024)
+    expect((bHtml.match(/<[a-z]/g) ?? []).length).toBeLessThanOrEqual(400)
+
+    // 小站（S 档 ≤6）不渲染胶囊条，保留分组标题分类
+    const taobao = getEnhancedSiteData('https://www.taobao.com/').actions ?? []
+    const tHtml = renderToString(
+      React.createElement(SiteSubLinks, {
+        siteTitle: '淘宝',
+        siteUrl: 'https://www.taobao.com/',
+        actions: taobao,
+        externalRel: 'noopener noreferrer',
+      }),
+    )
+    expect(tHtml).not.toContain('data-sub-links-nav')
+    expect(tHtml).toContain('<h3')
+    expect(tHtml.match(/<a /g)).toHaveLength(6)
+  })
+
+  it('交互守卫：hover/focus/点按共享单弹窗、Esc关闭、分类导航不隐藏其他分组', () => {
+    const outbound = readFileSync(
+      fileURLToPath(new URL('../src/components/site-outbound-link.tsx', import.meta.url)),
+      'utf8',
+    )
+    expect(component).toContain('data-sub-links-nav')
+    expect(component).toContain('onPointerEnter')
+    expect(component).toContain('onPointerLeave')
+    expect(component).toContain('onFocus')
+    expect(component).toContain('onBlur')
+    expect(component).toContain('Escape')
+    expect(component).toContain('ariaDescribedBy')
+    expect(outbound).toContain('aria-describedby={ariaDescribedBy}')
+    expect(component).toContain('data-sub-links-popover')
+    expect(component).toContain('scrollIntoView')
+    expect(component).toMatch(/pointerType\s*===\s*'touch'/)
+    // 禁止用胶囊状态过滤掉其他分组的链接
+    expect(component).not.toMatch(/groups\.filter\(/)
+    expect(component.match(/group\.links\.map/g)).toHaveLength(1)
+    expect(component).not.toContain('aggregateRating')
   })
 })

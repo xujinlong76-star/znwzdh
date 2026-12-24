@@ -181,7 +181,7 @@ export function CategoryIndexFilterableList({
             action={
               <>
                 <Button asChild size="sm" className="text-xs gap-1.5 bg-primary text-primary-foreground">
-                  <Link href={`/search?q=${encodeURIComponent(trimmedQuery)}`}>
+                  <Link href={`/search?q=${encodeURIComponent(trimmedQuery)}`} rel="nofollow">
                     <span>在全站搜索「{trimmedQuery}」</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>

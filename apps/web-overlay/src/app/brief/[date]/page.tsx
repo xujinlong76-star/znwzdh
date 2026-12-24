@@ -134,6 +134,7 @@ export default async function BriefDetailPage({
                             </a>
                             <Link
                               href={`/search?q=${encodeURIComponent(pick.title)}`}
+                              rel="nofollow"
                               aria-label={`站内搜「${pick.title}」`}
                               className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-link"
                             >

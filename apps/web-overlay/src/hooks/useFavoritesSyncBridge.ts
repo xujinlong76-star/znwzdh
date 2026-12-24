@@ -119,8 +119,11 @@ export function useFavoritesSyncBridge(
   const prevRef = useRef<readonly LocalFavorite[] | null>(null)
 
   useEffect(() => {
-    if (!enabled || !engine) return
-    if (prevRef.current === null) {
+    if (!engine) return
+    if (prevRef.current === null || !enabled) {
+      // 禁用期间只更新基线、不产生 op：clear_epoch 重置/清空云端时
+      // 本地条目整体消失是收敛动作，不是用户逐条删除——若把差异
+      // 入队，旧条目的 delete/add 会被重新推送（清除回灌的边门）。
       prevRef.current = items
       return
     }

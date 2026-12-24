@@ -8,6 +8,8 @@
  *
  * 纯函数化之后：输入同步结果，输出语气与文案。测试直接断言五种分支。
  */
+import { describeClearEpochResetNotice } from './favorites-clear-epoch'
+
 type SyncTone = 'syncing' | 'success' | 'error' | 'hidden'
 
 export interface SyncBannerInput {
@@ -23,6 +25,10 @@ export interface SyncBannerInput {
   truncatedNotes?: number
   cloudCount?: number | null
   remoteRemoved?: number
+  /** clear_epoch：本次同步察觉其它设备已清除并完成重置收敛（198 契约 5） */
+  epochReset?: boolean
+  /** clear_epoch：因代际过期被拒绝、本机已丢弃的离线改动数 */
+  epochRejected?: number
   error?: string
   /** 失败是否值得重试（5xx / 超时 / 登录过期）；404 之类按了也没用 */
   retryable?: boolean
@@ -39,6 +45,11 @@ export function describeSyncBanner(input: SyncBannerInput | null): SyncBanner {
   if (input.syncing) return { tone: 'syncing', text: '正在与云端同步收藏…' }
 
   if (input.ok) {
+    // clear_epoch 重置通知优先级最高：本地条目消失的原因必须明说，
+    // 不能让用户以为数据「自己没了」，也不能报成普通同步成功。
+    if (input.epochReset) {
+      return { tone: 'success', text: describeClearEpochResetNotice(input.epochRejected) }
+    }
     const cloud = typeof input.cloudCount === 'number' ? `（云端共 ${input.cloudCount} 条）` : ''
     // U-371：成功数按 applied 说，不许拿 pushed（提交数）冒充「已合并」。
     // 老调用方没传 applied 时回退 pushed，文案与以前一致。

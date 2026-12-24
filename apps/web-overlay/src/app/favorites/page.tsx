@@ -123,6 +123,13 @@ import {
 } from '@/lib/vault'
 import { StarredPluginsSection } from './starred-plugins-section'
 import { clearCloudFavorites, updateFavoriteMeta, type HubFavoriteFolder } from '@/lib/navhub-api/favorites'
+import {
+  FAVORITES_CLEAR_CLOUD_COPY,
+  describeClearEpochResetNotice,
+  readSeenClearEpoch,
+  writeSeenClearEpoch,
+} from '@/lib/favorites-clear-epoch'
+import { clearOutbox, writeConflicts } from '@/lib/favorites-sync-outbox'
 import { reportClick, searchSites } from '@/lib/navhub-api/search'
 import { getIdentity } from '@/lib/identity'
 import { recordOfflineVisit } from '@/lib/offline-recent'
@@ -595,6 +602,9 @@ export default function FavoritesPage() {
   const [vaultPasswordConfirm, setVaultPasswordConfirm] = useState('')
   const [importPassphrase, setImportPassphrase] = useState('')
   const [syncLast, setSyncLast] = useState<FavoritesSyncStatus | null>(null)
+  // clear_epoch 重置/清空云端期间抑制快照差异桥接：本地整体消失是收敛
+  // 动作而非逐条删除，差异入队会把旧条目重新推送（清除回灌边门）。
+  const [bridgeSuppressed, setBridgeSuppressed] = useState(false)
   const [importVaultPayload, setImportVaultPayload] = useState('')
   const [showPasswordText, setShowPasswordText] = useState(false)
   const [vaultLoading, setVaultLoading] = useState(false)
@@ -619,6 +629,17 @@ export default function FavoritesPage() {
       // nextItems 由 syncFavoritesToCloud 按「全量=覆盖 / 增量=逐行 upsert」算好：
       // 页面层不再自己跑 mergeCloudFavorites——增量结果做全量合并会删掉本地未推送的条目。
       if (!result.ok || !result.cloud || !result.cloudFolders || !result.nextItems) return false
+      if (result.epochReset) {
+        // clear_epoch：其它设备已清除——抑制桥接差异入队，明示通知，
+        // 本地只剩清除后云端全集（队列已在同步链内丢弃）。
+        setBridgeSuppressed(true)
+        setFolders(result.cloudFolders)
+        favorites.replaceAll(result.nextItems, { preserveDirty: true })
+        setSyncNote(describeClearEpochResetNotice(result.epochRejected))
+        setSyncStatus('success')
+        window.setTimeout(() => setBridgeSuppressed(false), 0)
+        return true
+      }
       setFolders(result.cloudFolders)
       favorites.replaceAll(result.nextItems, { preserveDirty: true })
       // 墓碑来自另一台设备的删除：必须说出来，否则用户会以为本地数据「自己消失」
@@ -664,6 +685,13 @@ export default function FavoritesPage() {
           // 这里只记录 version，实际条目合并交给 syncFavoritesToCloud
           void payload
         },
+        // clear_epoch：引擎推送恒带已见代际；代际变大时触发主同步链
+        // 做全量重置收敛（丢脏集合/清本地/cursor 归零/明示通知）。
+        // 推送时读当前身份（非挂载时快照）：登录/切换账号后代际按新身份取
+        getClearEpoch: () => readSeenClearEpoch(getIdentity()),
+        onEpochReset: () => {
+          void runCloudSync().then((result) => applyCloudResult(result))
+        },
       }),
     })
   }
@@ -678,7 +706,7 @@ export default function FavoritesPage() {
   }, [])
 
   // 2026-11-21：收藏变化 → Outbox 桥接（纯观察，不侵入 useFavorites）
-  useFavoritesSyncBridge(favorites.items, syncEngineRef.current, favorites.ready)
+  useFavoritesSyncBridge(favorites.items, syncEngineRef.current, favorites.ready && !bridgeSuppressed)
 
   /**
    * 离开提醒只在**有未确认的冲突裁决选择**时生效。
@@ -742,6 +770,8 @@ export default function FavoritesPage() {
           truncatedNotes: cloudResult.truncatedNotes,
           cloudCount: cloudResult.cloud ? cloudResult.cloud.length : null,
           remoteRemoved: cloudResult.remoteRemoved,
+          epochReset: cloudResult.epochReset,
+          epochRejected: cloudResult.epochRejected,
           error: cloudResult.error,
           retryable: cloudResult.retryable,
         }
@@ -838,20 +868,25 @@ export default function FavoritesPage() {
     }
     setConfirmClearCloud(false)
     setManageBusy(true)
-    const ok = await clearCloudFavorites(cloudIdentity)
+    const cleared = await clearCloudFavorites(cloudIdentity)
     setManageBusy(false)
-    if (!ok) {
+    if (!cleared) {
       setSyncNote('清空云端收藏失败：云端暂不可用，本地收藏未受影响')
       setSyncStatus('error')
       return
     }
-    // 云端清空后把本地文件夹恢复回来
+    setBridgeSuppressed(true)
     const restoreFolders = (restored: HubFavoriteFolder[]) => setFolders(restored)
     favorites.prepareClearRestore(folders, restoreFolders)
     favorites.clear()
+    // clear_epoch：新代际写进已见防误判；待推队列丢弃防旧条目回灌
+    if (typeof cleared.clearEpoch === 'number') writeSeenClearEpoch(cloudIdentity, cleared.clearEpoch)
+    await clearOutbox().catch(() => {})
+    await writeConflicts([]).catch(() => {})
     setFolders([])
     setActiveFolder('all')
-    setSyncNote('云端收藏已清空，本机缓存也已清除')
+    window.setTimeout(() => setBridgeSuppressed(false), 0)
+    setSyncNote('云端收藏已清空，本机缓存也已清除；其它设备下次联网会自动变空，离线改动不会再传上来')
     setSyncStatus('success')
   }, [cloudIdentity, confirmClearCloud, favorites, folders, manageBusy])
 
@@ -2226,7 +2261,7 @@ export default function FavoritesPage() {
               )}
               {cloudIdentity && (
                 <div className="mt-2 space-y-1.5 rounded-lg border border-border/60 p-2">
-                  <p className="text-[11px] text-muted-foreground">清空只影响云端收藏；本机缓存会一并清除</p>
+                  <p className="text-[11px] text-muted-foreground">{FAVORITES_CLEAR_CLOUD_COPY}</p>
                   <Button
                     size="sm"
                     variant="outline"

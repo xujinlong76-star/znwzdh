@@ -12,12 +12,21 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  BATCH_UPDATE_SNAPSHOT_STOP_MESSAGE,
   buildPluginUpdateReminder,
+  captureBatchUpdateSnapshot,
+  clearBatchUpdateSnapshot,
   getUpdatablePlugins,
   hasPluginUpdate,
+  loadBatchUpdateSnapshot,
+  persistBatchUpdateSnapshot,
+  planBatchRollback,
+  runBatchRollback,
   runBatchUpdate,
+  runGuardedBatchUpdate,
   summarizeBatchUpdate,
   type BatchUpdateResult,
+  type BatchUpdateSnapshotStorage,
 } from '../src/lib/plugins/plugin-updates.ts'
 
 const item = (slug: string, name: string, version: string, installedVersion: string) => ({
@@ -169,7 +178,8 @@ describe('已安装页「全部更新」接线', () => {
     expect(src).toContain('全部更新 (')
     expect(src).toContain('handleUpdateAll(updatableItems)')
     expect(src).toContain('upgradePluginOnce')
-    expect(src).toContain('runBatchUpdate(')
+    // 切片1：页面只许走带快照闸的 guarded 入口，不再直调 runBatchUpdate
+    expect(src).toContain('runGuardedBatchUpdate(')
   })
 
   it('批量进行态：按钮文案带进度、单点升级按钮同步禁用', () => {
@@ -179,8 +189,8 @@ describe('已安装页「全部更新」接线', () => {
   })
 
   it('回执横幅：失败只重试失败的（不整批重跑已成功的）', () => {
-    expect(src).toContain('summarizeBatchUpdate(result)')
-    expect(src).toContain('handleUpdateAll(receipt.failedItems)')
+    expect(src).toContain('summarizeBatchUpdate(guarded.result)')
+    expect(src).toContain('handleUpdateAll(receipt.failedItems, true)')
   })
 
   it('单点升级链路未变：仍走同一内核、仍邀评', () => {
@@ -228,5 +238,201 @@ describe('自动更新不要做（P2-4 第一步红线）', () => {
       expect(src).not.toContain('auto-update')
       expect(src).not.toContain('auto_update')
     }
+  })
+})
+
+/* 切片1（线128/175）：批量更新写前快照闸 + 整批按快照回滚。
+ * G1 快照失败零写入；G2 回滚复原且 disabled 仍 disabled；G3 源码顺序守卫。 */
+const snapItem = (
+  slug: string,
+  installedVersion: string,
+  extra: { disabled?: boolean; kind?: string; version?: string; name?: string } = {},
+) => ({
+  slug,
+  name: extra.name ?? slug.toUpperCase(),
+  version: extra.version ?? '2.0.0',
+  installedVersion,
+  disabled: extra.disabled ?? false,
+  kind: extra.kind ?? 'site-pack',
+})
+
+function memoryStorage(): BatchUpdateSnapshotStorage & { map: Map<string, string> } {
+  const map = new Map<string, string>()
+  return {
+    map,
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => void map.set(k, v),
+    removeItem: (k) => void map.delete(k),
+  }
+}
+const throwingStorage: BatchUpdateSnapshotStorage = {
+  getItem: () => { throw new Error('storage unavailable') },
+  setItem: () => { throw new Error('quota exceeded') },
+  removeItem: () => { throw new Error('storage unavailable') },
+}
+
+describe('G1 写前快照闸（抓不到/写不进一条不写）', () => {
+  it('capture：任一项缺 slug/installedVersion 返回 null，完整时字段齐全', () => {
+    expect(captureBatchUpdateSnapshot([snapItem('a', '1.0.0'), snapItem('b', '')])).toBeNull()
+    expect(captureBatchUpdateSnapshot([{ slug: '', installedVersion: '1.0.0' }])).toBeNull()
+    expect(captureBatchUpdateSnapshot([])).toBeNull()
+    const snap = captureBatchUpdateSnapshot(
+      [snapItem('a', '1.0.0', { disabled: true, kind: 'theme' })],
+      1234,
+    )
+    expect(snap?.createdAt).toBe(1234)
+    expect(snap?.items).toEqual([
+      { slug: 'a', installedVersion: '1.0.0', disabled: true, kind: 'theme' },
+    ])
+  })
+
+  it('persist：localStorage 主存 persisted=true；写抛错降级内存 persisted=false；两层都写不进 ok=false', () => {
+    const snap = captureBatchUpdateSnapshot([snapItem('a', '1.0.0')])!
+    const store = memoryStorage()
+    expect(persistBatchUpdateSnapshot(snap, store)).toEqual({ ok: true, persisted: true })
+    expect(loadBatchUpdateSnapshot(store)?.items[0].slug).toBe('a')
+    clearBatchUpdateSnapshot(store)
+    expect(loadBatchUpdateSnapshot(store)).toBeNull()
+
+    const mem = new Map<string, string>()
+    expect(persistBatchUpdateSnapshot(snap, throwingStorage, mem)).toEqual({
+      ok: true,
+      persisted: false,
+    })
+    expect(loadBatchUpdateSnapshot(throwingStorage, mem)?.id).toBe(snap.id)
+
+    const badMem = {
+      get: () => undefined,
+      set: () => { throw new Error('memory full') },
+      delete: () => false,
+    }
+    expect(persistBatchUpdateSnapshot(snap, throwingStorage, badMem).ok).toBe(false)
+    expect(persistBatchUpdateSnapshot(null, store).ok).toBe(false)
+  })
+
+  it('缺 installedVersion：upgradeOne 零调用、回停止文案', async () => {
+    let calls = 0
+    const guarded = await runGuardedBatchUpdate(
+      [snapItem('a', '1.0.0'), snapItem('b', '')],
+      async () => { calls += 1 },
+      { storage: memoryStorage() },
+    )
+    expect(calls).toBe(0)
+    expect(guarded.ok).toBe(false)
+    if (!guarded.ok) {
+      expect(guarded.message).toBe(BATCH_UPDATE_SNAPSHOT_STOP_MESSAGE)
+      expect(guarded.message).toContain('已停止批量更新，未改动任何插件')
+    }
+  })
+
+  it('存储两层都写不进：upgradeOne 零调用', async () => {
+    let calls = 0
+    const badMem = {
+      get: () => undefined,
+      set: () => { throw new Error('memory full') },
+      delete: () => false,
+    }
+    const guarded = await runGuardedBatchUpdate(
+      [snapItem('a', '1.0.0')],
+      async () => { calls += 1 },
+      { storage: throwingStorage, memory: badMem },
+    )
+    expect(calls).toBe(0)
+    expect(guarded.ok).toBe(false)
+  })
+
+  it('重试 preserveExistingSnapshot：不覆盖整批原快照', async () => {
+    const store = memoryStorage()
+    const first = await runGuardedBatchUpdate(
+      [snapItem('a', '1.0.0'), snapItem('b', '1.0.0')],
+      async () => undefined,
+      { storage: store },
+    )
+    expect(first.ok).toBe(true)
+    const retry = await runGuardedBatchUpdate([snapItem('b', '1.0.0')], async () => undefined, {
+      storage: store,
+      preserveExistingSnapshot: true,
+    })
+    expect(retry.ok).toBe(true)
+    expect(loadBatchUpdateSnapshot(store)?.items.map((i) => i.slug)).toEqual(['a', 'b'])
+  })
+})
+
+describe('G2 整批按快照回滚', () => {
+  it('必失败项不动、已升项复原、disabled 回滚后仍 disabled', async () => {
+    const state = new Map([
+      ['a', { version: '1.0.0', disabled: false }],
+      ['b', { version: '1.0.0', disabled: false }],
+      ['c', { version: '1.0.0', disabled: true }],
+    ])
+    const targets = [
+      snapItem('a', '1.0.0'),
+      snapItem('b', '1.0.0'),
+      snapItem('c', '1.0.0', { disabled: true, kind: 'theme' }),
+    ]
+    const guarded = await runGuardedBatchUpdate(
+      targets,
+      async (item) => {
+        if (item.slug === 'b') throw new Error('必失败')
+        state.get(item.slug)!.version = '2.0.0'
+      },
+      { storage: memoryStorage() },
+    )
+    expect(guarded.ok).toBe(true)
+    if (!guarded.ok) return
+    expect(guarded.result.succeeded.map((i) => i.slug)).toEqual(['a', 'c'])
+    expect(guarded.result.failed.map((f) => f.item.slug)).toEqual(['b'])
+
+    const plan = planBatchRollback(
+      guarded.snapshot,
+      [...state.entries()].map(([slug, s]) => ({ slug, version: s.version })),
+    )
+    // b 未升（当前=快照版）天然跳过；a/c 已升才回滚
+    expect(plan.map((i) => i.slug)).toEqual(['a', 'c'])
+    const rolled: string[] = []
+    const rb = await runBatchRollback(plan, async (snap) => {
+      rolled.push(snap.slug)
+      const cur = state.get(snap.slug)!
+      cur.version = snap.installedVersion
+      // disabled 项只回版本不启用
+      if (snap.disabled) cur.disabled = true
+    })
+    expect(rb.failed).toEqual([])
+    expect(rolled).toEqual(['a', 'c'])
+    expect(state.get('a')).toEqual({ version: '1.0.0', disabled: false })
+    expect(state.get('b')).toEqual({ version: '1.0.0', disabled: false })
+    expect(state.get('c')).toEqual({ version: '1.0.0', disabled: true })
+  })
+
+  it('回滚单项失败不掀翻整批、失败记名', async () => {
+    const snap = captureBatchUpdateSnapshot([snapItem('a', '1.0.0'), snapItem('b', '1.0.0')])!
+    const plan = planBatchRollback(snap, [
+      { slug: 'a', version: '2.0.0' },
+      { slug: 'b', version: '2.0.0' },
+    ])
+    const rb = await runBatchRollback(plan, async (s) => {
+      if (s.slug === 'a') throw new Error('回滚失败')
+    })
+    expect(rb.succeeded.map((i) => i.slug)).toEqual(['b'])
+    expect(rb.failed.map((f) => f.item.slug)).toEqual(['a'])
+  })
+})
+
+describe('G3 已安装页快照闸接线（源码顺序守卫）', () => {
+  const src = overlaySource('app/marketplace/installed/page.tsx')
+
+  it('handleUpdateAll 内快照闸在首个写调用 runBatchUpdate 之前，失败停止文案零写入', () => {
+    const start = src.indexOf('const handleUpdateAll')
+    expect(start).toBeGreaterThan(-1)
+    const body = src.slice(start, start + 4000)
+    const gateAt = body.indexOf('runGuardedBatchUpdate(')
+    expect(gateAt).toBeGreaterThan(-1)
+    // 页面不再直调 runBatchUpdate 绕过闸（执行器只经 guarded 入口）
+    expect(body).not.toContain('await runBatchUpdate(')
+    expect(src).toContain('BATCH_UPDATE_SNAPSHOT_STOP_MESSAGE')
+    expect(src).toContain('按快照回滚')
+    expect(src).toContain('rollbackPlugin(')
+    // 重试走同一 handleUpdateAll 且保留整批原快照
+    expect(src).toContain('preserveExistingSnapshot')
   })
 })

@@ -4,9 +4,11 @@
  */
 import { guardedFetch } from "@navhub/ai";
 import {
+  alternativeHealthGate,
   buildWaybackSaveUrl,
   buildWaybackSnapshotUrl,
   computeHyperbolicAlternativeScore,
+  isExcludedAlternativeTarget,
   lorentzDistance,
   normalizeTargetUrl,
   parseWaybackAvailabilityResponse,
@@ -37,11 +39,13 @@ export const discoveryHandlers = {
           const matches = await ctx.vectors.search(vec, Math.max(limit * 3, 24));
           const targetLorentz = poincareToLorentz(targetBall);
 
+          const now = Date.now();
           const scored = [];
           for (const m of matches) {
             if (m.siteId === targetSite.id) continue;
             const candSite = await ctx.repo.getSite(m.siteId);
-            if (!candSite || candSite.status === "broken") continue;
+            // broken 与巡检 dead 档目标一律剔除（与 rank 端点单源门槛，149 §5）
+            if (!candSite || isExcludedAlternativeTarget(candSite, now)) continue;
             const candVec = await ctx.repo.getEmbedding(m.siteId);
             // 缺向量的候选以前用「目标坐标 × 系数」造一个假邻近：它和自身的距离恒为 0，
             // 索引与 embeddings 表一旦漂移，那个站点就会出现在所有站点的「同类产品」首位。
@@ -56,13 +60,21 @@ export const discoveryHandlers = {
               geodesicDistance: Number(lDist.toFixed(4)),
               alternativeScore: altScore,
               sameCategory: candSite.categoryId === targetSite.categoryId,
+              // B 级向量兜底：只宣称「同类替代」，不冒充 A 级策展平替
+              tier: "B" as const,
+              claimLabel: "同类替代",
+              healthGate: alternativeHealthGate(candSite, now),
             });
           }
           scored.sort((a, b) => b.alternativeScore - a.alternativeScore);
+          const alternatives = scored.slice(0, limit);
           return ok({
             target: { id: targetSite.id, title: targetSite.title, url: targetSite.url },
             manifold: "lorentz-hyperboloid",
-            alternatives: scored.slice(0, limit),
+            semanticAvailable: true,
+            alternatives,
+            // carryover「仍可正常使用」须至少一条 active+fresh+ok 目标支撑
+            carryoverUsable: alternatives.some((h) => h.healthGate.usableClaim),
           });
         }
       }
@@ -70,11 +82,12 @@ export const discoveryHandlers = {
       // 向量不可用平滑降级
     }
 
-    // 启发式双曲特征投影兜底
+    // 启发式双曲特征投影兜底（无向量证据即 C 级同类承接：只宣称「同类站点」）
+    const now = Date.now();
     const allSites = await ctx.repo.listSites({ limit: 200 });
     const targetTags = new Set(targetSite.tags ?? []);
     const fallbackHits = allSites
-      .filter((s) => s.id !== targetSite.id && s.status !== "broken")
+      .filter((s) => s.id !== targetSite.id && !isExcludedAlternativeTarget(s, now))
       .map((cand) => {
         const candTags = new Set(cand.tags ?? []);
         let overlap = 0;
@@ -96,6 +109,9 @@ export const discoveryHandlers = {
           geodesicDistance: Number(lDist.toFixed(4)),
           alternativeScore: Number((altScore + catMatch * 0.15 + jaccard * 0.2).toFixed(4)),
           sameCategory: Boolean(catMatch),
+          tier: "C" as const,
+          claimLabel: "同类站点",
+          healthGate: alternativeHealthGate(cand, now),
         };
       })
       .sort((a, b) => b.alternativeScore - a.alternativeScore)
@@ -104,7 +120,9 @@ export const discoveryHandlers = {
     return ok({
       target: { id: targetSite.id, title: targetSite.title, url: targetSite.url },
       manifold: "poincare-heuristic",
+      semanticAvailable: false,
       alternatives: fallbackHits,
+      carryoverUsable: fallbackHits.some((h) => h.healthGate.usableClaim),
     });
   },
 

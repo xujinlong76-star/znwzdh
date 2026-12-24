@@ -18,6 +18,7 @@ export * from "./linucb.ts";
 export * from "./hyperbolic.ts";
 export * from "./health-sentinel.ts";
 export * from "./probe-policy.ts";
+export * from "./alternative-gate.ts";
 export * from "./health-state.ts";
 // 原子文件存储的注入缝：core 不依赖 node:fs，IO 由宿主注入（见 file-store.ts）
 export * from "./file-store.ts";

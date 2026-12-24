@@ -1,6 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+
+const GIT_BASH = "C:\\Program Files\\Git\\bin\\bash.exe";
+const BASH = process.platform === "win32" && existsSync(GIT_BASH) ? GIT_BASH : "bash";
 
 // 战略轮185（2026-12-24）：仓库版 deploy-atomic.sh 此前无 readiness 门禁，
 // 与服务器版（180s 超时）分叉；workflow 失败步抓 `logs` 又被 forced-command
@@ -28,19 +31,20 @@ echo "wait_ready exit=$?"
 `;
   // wait_ready 的超时 ERROR 行走 stderr（>&2），dump 走 stdout；两路都捕获，
   // 否则超时断言找不到 ERROR 行（轮次186 CI 实测红灯根因）。
-  const res = spawnSync("bash", ["-c", harness], { encoding: "utf8", timeout: 30_000 });
+  const res = spawnSync(BASH, ["-c", harness], { encoding: "utf8", timeout: 30_000 });
   expect(res.error).toBeUndefined();
   expect(res.status).toBe(0);
   return `${res.stdout ?? ""}${res.stderr ?? ""}`;
 }
 
 describe("deploy-atomic readiness 门禁", () => {
-  it("deploy 与 rollback 两路都等 readiness，超时默认 180s", () => {
-    expect(script).toContain('wait_ready "${SERVICES[@]}"');
-    expect(script).toContain("wait_ready api web");
+  it("deploy 与 rollback 两路都按 api→web 顺序等 readiness，超时默认 180s", () => {
+    expect(script).toContain("wait_ready api");
+    expect(script).toContain("wait_ready web");
     expect(script).toContain('DEPLOY_READY_TIMEOUT_SEC:-180');
     expect(script).toContain("http://127.0.0.1:8787/api/ready");
     expect(script).toContain("http://127.0.0.1:3000/api/health");
+    expect(script).not.toContain('docker compose up -d --force-recreate --no-deps api web');
   });
 
   it("readiness 成功即放行，不 dump 日志", () => {

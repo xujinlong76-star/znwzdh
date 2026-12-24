@@ -13,8 +13,8 @@ describe('deploy-atomic rollback env fingerprint', () => {
     expect(sh).toContain('restore_env_version()');
   });
   it('部署开始快照、更新指纹之前已留恢复点', () => {
-    const snapshotCall = sh.indexOf('\nsnapshot_env_version\n');
-    const updateCall = sh.indexOf('\nupdate_env_version\n');
+    const snapshotCall = sh.search(/^\s*snapshot_env_version\s*$/m);
+    const updateCall = sh.search(/^\s*update_env_version\s*$/m);
     expect(snapshotCall).toBeGreaterThan(-1);
     expect(updateCall).toBeGreaterThan(snapshotCall);
   });

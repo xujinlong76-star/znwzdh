@@ -1,0 +1,7 @@
+{
+  "_note": "渲染口径图标棘轮基线（scripts/check-icon-render-caliber.mjs）。proxy-dependent = 远程 raw favicon / 第三方图标服务引用，渲染层会拦截、靠 LOCAL_LOGO_MAP 或代理抓取才有图，不算真有图；它是无本地保证的上界，不是字母数。maxProxyDependentMain（主源 navigation+seed-data）与 maxProxyDependentDefault（navigation-default）分源只降不升、不许互借额度；maxRemoteDirect（主源+default 远程直连热链合计）只降不升。missing 棘轮归旧守卫 check-icon-coverage，本基线不重复执法；broken 直接判红无豁免。补图标转本地 brand-icons 后跑 --update 收紧，总数上升须在评审里说明。",
+  "maxProxyDependentMain": 499,
+  "maxProxyDependentDefault": 350,
+  "maxRemoteDirect": 0,
+  "updatedAt": "见 git 提交记录（本文件为确定性生成物，不写运行时钟）"
+}

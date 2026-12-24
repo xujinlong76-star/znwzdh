@@ -209,7 +209,7 @@ export function SitesDirectoryFilterableGrid({
             action={
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button asChild size="sm" className="text-xs gap-1.5 bg-primary text-primary-foreground">
-                  <Link href={`/search?q=${encodeURIComponent(filterQuery.trim())}`}>
+                  <Link href={`/search?q=${encodeURIComponent(filterQuery.trim())}`} rel="nofollow">
                     <span>
                       {fetchedOnly
                         ? '在全站搜索引擎中深度搜索'

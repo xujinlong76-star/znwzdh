@@ -311,7 +311,7 @@ export function TagResultsBoard({
                     清空标签内筛选
                   </Button>
                   <Button asChild size="sm" className="text-xs">
-                    <Link href={`/search?q=${encodeURIComponent(filterQuery)}`}>
+                    <Link href={`/search?q=${encodeURIComponent(filterQuery)}`} rel="nofollow">
                       <Search className="w-3.5 h-3.5 mr-1" />
                       <span>全站搜索 “{filterQuery}”</span>
                     </Link>
@@ -390,6 +390,7 @@ export function TagResultsBoard({
           本页最多列出 100 个站点，「{slug}」还有更多收录没有显示在这里。可以
           <Link
             href={`/search?tag=${encodeURIComponent(slug)}`}
+            rel="nofollow"
             className="underline underline-offset-2 hover:no-underline mx-1"
           >
             查看该标签下的全部站点（分页）

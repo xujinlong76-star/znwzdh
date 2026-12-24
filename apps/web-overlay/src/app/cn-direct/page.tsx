@@ -117,6 +117,7 @@ function DirectCard({ entry }: { entry: CnDirectSnapshotEntry }) {
       <div className="mt-4 flex flex-wrap gap-2 text-sm">
         <Link
           href={`/search?q=${encodeURIComponent(entry.name)}`}
+          rel="nofollow"
           className="inline-flex min-h-9 items-center rounded-xl border border-border px-3 font-medium text-foreground transition-colors hover:bg-muted"
         >
           站内查看 {entry.name}

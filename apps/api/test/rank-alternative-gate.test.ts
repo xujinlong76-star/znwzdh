@@ -85,6 +85,10 @@ beforeAll(async () => {
   await mk("stale", "过期巡检平替");
   await mk("unchecked", "未巡检平替");
   await mk("suspect", "单次404平替");
+  await mk("pendingfresh", "待审新鲜平替");
+  await mk("archivedfresh", "归档新鲜平替");
+  await mk("futurefresh", "未来时间戳平替");
+  await mk("bot5xx", "反爬5xx平替");
 
   await health(ids.fresh!, 200, true);
   // dead 档：连续两次失效语义、status 仍 active（未被标 broken 的窗口期）
@@ -97,10 +101,23 @@ beforeAll(async () => {
   await health(ids.stale!, 200, true);
   await ctx.repo.run("UPDATE sites SET last_checked_at = ? WHERE id = ?", [Date.now() - 8 * DAY, ids.stale]);
   await health(ids.suspect!, 404, false);
+  // 234 小项①：pending/archived 但巡检 fresh+ok——非 active 不得支撑可用宣称
+  await health(ids.pendingfresh!, 200, true);
+  await ctx.repo.updateSite(ids.pendingfresh!, { status: "pending" });
+  await health(ids.archivedfresh!, 200, true);
+  await ctx.repo.updateSite(ids.archivedfresh!, { status: "archived" });
+  // 234 小项①：未来时间戳（时钟漂移/脏数据）不得算 fresh
+  await health(ids.futurefresh!, 200, true);
+  await ctx.repo.run("UPDATE sites SET last_checked_at = ? WHERE id = ?", [Date.now() + DAY, ids.futurefresh]);
+  // 234 小项②：error=BOT_BLOCKED 且 httpStatus 5xx、连续失败>=2 的存量行
+  // （updateSiteHealth 对 bot-blocked 清零计数，故直接落存量形态）
+  await health(ids.bot5xx!, 503, false, "BOT_BLOCKED: 两层探活均被拒，需浏览器层复核");
+  await health(ids.bot5xx!, 503, false, "BOT_BLOCKED: 两层探活均被拒，需浏览器层复核");
+  await ctx.repo.run("UPDATE sites SET consecutive_failures = 2 WHERE id = ?", [ids.bot5xx]);
   // unchecked：不写任何巡检记录
 
   const dim = ctx.vectors.dim;
-  const slugs = ["target", "fresh", "dead404", "dead5xx", "broken", "bot", "stale", "unchecked", "suspect"];
+  const slugs = ["target", "fresh", "dead404", "dead5xx", "broken", "bot", "stale", "unchecked", "suspect", "pendingfresh", "archivedfresh", "futurefresh", "bot5xx"];
   const vectors = slugs.map((slug, i) => ({
     siteId: ids[slug]!,
     vector: vec(dim, { 0: 1 - i * 0.01, 1: 0.2 }),
@@ -173,6 +190,36 @@ describe("平替端点门槛（149 §5）", () => {
       expect(h.tier).toBe("C");
       expect(h.claimLabel).toBe("同类站点");
     }
+  });
+
+  it("234小项①：pending/archived 的 fresh+ok 目标不支撑 carryoverUsable", async () => {
+    // 唯一 active fresh 目标改过期后，pending/archived/future 皆不得冒充可用
+    await ctx.repo.run("UPDATE sites SET last_checked_at = ? WHERE id = ?", [Date.now() - 8 * DAY, ids.fresh]);
+    const res = await app.inject({ method: "GET", url: `/api/rank/alternatives/${ids.target}?limit=20` });
+    const body = res.json();
+    await ctx.repo.run("UPDATE sites SET last_checked_at = ? WHERE id = ?", [Date.now(), ids.fresh]);
+    const byId = new Map((body.hits as Hit[]).map((h) => [h.site.id, h]));
+    expect(byId.get(ids.pendingfresh!)?.healthGate?.usableClaim).toBe(false);
+    expect(byId.get(ids.pendingfresh!)?.healthGate?.state).not.toBe("fresh-accessible");
+    expect(byId.get(ids.archivedfresh!)?.healthGate?.usableClaim).toBe(false);
+    expect(byId.get(ids.archivedfresh!)?.healthGate?.state).not.toBe("fresh-accessible");
+    expect(body.carryoverUsable).toBe(false);
+  });
+
+  it("234小项①：未来时间戳不算 fresh，usableClaim=false", async () => {
+    const res = await app.inject({ method: "GET", url: `/api/rank/alternatives/${ids.target}?limit=20` });
+    const body = res.json();
+    const byId = new Map((body.hits as Hit[]).map((h) => [h.site.id, h]));
+    expect(byId.get(ids.futurefresh!)?.healthGate?.usableClaim).toBe(false);
+    expect(byId.get(ids.futurefresh!)?.healthGate?.state).not.toBe("fresh-accessible");
+  });
+
+  it("234小项②：BOT_BLOCKED+5xx+连续>=2 归 suspect-bot 不剔除，usableClaim=false", async () => {
+    const res = await app.inject({ method: "GET", url: `/api/rank/alternatives/${ids.target}?limit=20` });
+    const body = res.json();
+    const byId = new Map((body.hits as Hit[]).map((h) => [h.site.id, h]));
+    expect(byId.has(ids.bot5xx!)).toBe(true);
+    expect(byId.get(ids.bot5xx!)?.healthGate).toMatchObject({ state: "suspect-bot", usableClaim: false });
   });
 
   it("无 fresh 目标时 carryoverUsable=false，不冒充仍可正常使用", async () => {

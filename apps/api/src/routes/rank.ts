@@ -32,8 +32,9 @@ import { sendError } from "../error-envelope.ts";
  * 分支不在此复刻）。suspect-bot（巡检被拒）保留但标注、不写可用；
  * stale（>7 天）/未巡检/单次疑似保留但不冒充可用。carryover
  * 「仍可正常使用」宣称资格（carryoverUsable）仅当至少一条返回
- * 目标 fresh（<=7 天，与 site-decision 健康新鲜度 SLA 同口径）且
- * 巡检 ok 时成立。
+ * 目标 status=active、fresh（0<=age<=7 天，与前端
+ * hasUsableCarryoverTarget/site-decision 健康新鲜度 SLA 同口径，
+ * 未来时间戳不算 fresh）且巡检 ok 时成立。
  */
 const ALTERNATIVE_FRESH_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -72,16 +73,24 @@ function alternativeHealthState(site: AlternativeTargetLike, now: number): Alter
       ? health.lastCheckedAt
       : null;
   if (checkedAt === null) return "unchecked";
-  const consecutiveFailures = health?.consecutiveFailures ?? 1;
-  if (consecutiveFailures >= 2 && isDeadSemanticsStatus(health?.httpStatus)) return "dead";
+  // bot-blocked 永不进 dead 档（234 小项②）：判定前置于 dead——
+  // error=BOT_BLOCKED 且 httpStatus 为 5xx、连续>=2 时归 suspect-bot 保留，
+  // 不因 5xx 失效语义被剔除。
   if (
     isBotBlockedHealthRecord(health?.error) ||
     (typeof health?.httpStatus === "number" && isBotBlockedStatus(health.httpStatus))
   ) {
     return "suspect-bot";
   }
+  const consecutiveFailures = health?.consecutiveFailures ?? 1;
+  if (consecutiveFailures >= 2 && isDeadSemanticsStatus(health?.httpStatus)) return "dead";
   if (health?.ok !== true) return "suspect";
-  return now - checkedAt <= ALTERNATIVE_FRESH_MS ? "fresh-accessible" : "stale";
+  // 可用宣称与前端 hasUsableCarryoverTarget 同口径（234 小项①）：须
+  // status 明确 active（pending/archived 的 fresh+ok 不冒充可用）且
+  // 时间戳不在未来（age>=0，拒时钟漂移/脏数据恒真 fresh）。
+  const ageMs = now - checkedAt;
+  if (site.status !== "active" || ageMs < 0) return "suspect";
+  return ageMs <= ALTERNATIVE_FRESH_MS ? "fresh-accessible" : "stale";
 }
 
 function alternativeHealthGate(site: AlternativeTargetLike, now: number) {

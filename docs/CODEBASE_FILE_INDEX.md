@@ -2973,7 +2973,7 @@
 | `apps/web-overlay/src/lib/server/html-metadata.ts` | 327 |
 | `apps/web-overlay/src/lib/server/hub-cache.ts` | 29 |
 | `apps/web-overlay/src/lib/server/hub-session-check.ts` | 131 |
-| `apps/web-overlay/src/lib/server/hub.ts` | 213 |
+| `apps/web-overlay/src/lib/server/hub.ts` | 214 |
 | `apps/web-overlay/src/lib/server/me-overview.ts` | 94 |
 | `apps/web-overlay/src/lib/server/plugin-author.ts` | 21 |
 | `apps/web-overlay/src/lib/server/plugin-detail.ts` | 48 |
@@ -3501,7 +3501,7 @@
 | `apps/web-overlay/test/href-gates-1214.test.ts` | 64 |
 | `apps/web-overlay/test/html-metadata-context.test.ts` | 65 |
 | `apps/web-overlay/test/html-text.test.ts` | 48 |
-| `apps/web-overlay/test/hub-bounded-wait.test.ts` | 68 |
+| `apps/web-overlay/test/hub-bounded-wait.test.ts` | 113 |
 | `apps/web-overlay/test/hub-breadcrumbs.test.ts` | 166 |
 | `apps/web-overlay/test/hub-cache-revalidate.test.ts` | 132 |
 | `apps/web-overlay/test/hub-cancel-propagation.test.ts` | 137 |

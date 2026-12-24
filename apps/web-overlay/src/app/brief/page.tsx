@@ -11,7 +11,7 @@ import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { safeHref } from '@/lib/safe-url'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import { briefMetaDescription } from '@/lib/seo/site-description'
+import { briefHotlistMetaDescription, briefMetaDescription } from '@/lib/seo/site-description'
 import BriefEmptyState from './brief-empty-state'
 import {
   hotlistAllEmptyCopy,
@@ -55,7 +55,6 @@ import { siteDetailPath } from '@/lib/seo/site-url'
 // Cache Components：段级 revalidate 已移除，缓存分档由数据层承担（hubGet Data Cache / use cache）。
 
 const TITLE = '每日简报 - 今天值得看的，都在这一页'
-const DESCRIPTION = '小猫猫每日简报：全网热榜精选（微博/百度/头条/抖音/B站/知乎）、站内新收录与在追短剧提醒，一页看完今天值得看的。'
 const FALLBACK_DESCRIPTION = '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
 
 /** 每日简报元数据：标题与描述取自今日简报（真实条目数）；取不到用默认描述。 */
@@ -68,10 +67,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const brief = await loadBriefTodayCached()
   const briefHasItems = brief !== null && brief.hotPicks.length + brief.newSites.length > 0
   if (brief && briefHasItems && isBriefFresh(brief.date)) {
-    // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
+    // description 合成真实条目数 + 实际贡献精选的源名集（199 D 单：
+    // 源名由载荷生成、扩源自动跟随，不再硬编码源名单）
     const description = briefMetaDescription({
       hotPicks: brief.hotPicks.length,
       newSites: brief.newSites.length,
+      sourceNames: brief.hotPicks.map((pick) => pick.sourceName),
     })
     return {
       title: TITLE,
@@ -85,7 +86,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const hotlist = await loadHotlistCached()
   const hotlistItems = (hotlist?.sources ?? []).reduce((sum, source) => sum + source.items.length, 0)
   if (hotlistItems > 0) {
-    const description = `全网热榜（微博/百度/头条/抖音/B站/知乎）每小时更新，当前共 ${hotlistItems} 条，一页看完今天值得看的。`
+    // 源名集只取真有条目的源（empty 源不进描述冒充有数据），条数实算
+    const description = briefHotlistMetaDescription({
+      sourceNames: (hotlist?.sources ?? [])
+        .filter((source) => source.items.length > 0)
+        .map((source) => source.name),
+      totalItems: hotlistItems,
+    })
     return {
       title: TITLE,
       description,

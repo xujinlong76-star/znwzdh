@@ -30,7 +30,11 @@ describe('/brief 过期/空简报 noindex', () => {
 
   it('无新鲜简报但热榜有条目：可索引且描述只报热榜、不冒充简报', () => {
     expect(metadata).toContain('if (hotlistItems > 0)')
-    expect(metadata).toContain('当前共 ${hotlistItems} 条')
+    // 199 D 单：描述合成收口到 briefHotlistMetaDescription（源名集+
+    // 条数由载荷生成），断言随新行为改写、意图不变（只报热榜真实
+    // 条数）；文案形态由 brief-seo-dynamic-d.test.ts 锁定。
+    expect(metadata).toContain('briefHotlistMetaDescription({')
+    expect(metadata).toContain('totalItems: hotlistItems')
   })
 
   it('降级分支下发 noindex,follow 且 canonical 仍自指 /brief', () => {

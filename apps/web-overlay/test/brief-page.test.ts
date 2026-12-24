@@ -202,7 +202,11 @@ describe('简报页 metadata 收录口径与正文同源（战略轮次42，#844
   it('无新鲜简报但热榜有条目时可索引，描述只报热榜真实条数', () => {
     expect(meta).toContain('loadHotlistCached()')
     expect(meta).toContain('hotlistItems > 0')
-    expect(meta).toContain('当前共 ${hotlistItems} 条')
+    // 199 D 单：描述合成收口到 briefHotlistMetaDescription（源名集+
+    // 条数由载荷生成），断言随新行为改写、意图不变（只报热榜真实
+    // 条数）；文案形态由 brief-seo-dynamic-d.test.ts 锁定。
+    expect(meta).toContain('briefHotlistMetaDescription({')
+    expect(meta).toContain('totalItems: hotlistItems')
   })
 
   it('只剩过期存档或降级壳时 noindex，存档标题带日期不冒充今天', () => {

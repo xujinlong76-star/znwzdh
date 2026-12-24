@@ -385,18 +385,66 @@ export function hotMetaDescription(input: {
 }
 
 /**
+ * 简报描述的源名单槽（199 派单包 D / 139 §3.5 缺口4）：源名集一律由
+ * 实际载荷生成（精选取 hotPicks[].sourceName、热榜取有条目的
+ * sources[].name），扩源/减源后描述自动跟随，禁止再硬编码源名串
+ * （旧 page.tsx:58/:88 写死六源，扩源必漂移）。去重保序、剔空白；
+ * 源数过多时只展示前 BRIEF_SOURCE_NAMES_SHOWN 个并报真实源总数
+ * （「等 N 个源」），不硬切半句、不暗示未列源不存在；无源名返回
+ * 空串，调用方诚实降级为无括号文案，不编造源名单。
+ */
+export const BRIEF_SOURCE_NAMES_SHOWN = 8
+
+export function briefSourceNamesLabel(
+  sourceNames: readonly string[] | null | undefined,
+): string {
+  const names = [
+    ...new Set((sourceNames ?? []).map((name) => name.trim()).filter(Boolean)),
+  ]
+  if (names.length === 0) return ''
+  if (names.length <= BRIEF_SOURCE_NAMES_SHOWN) return `（${names.join('/')}）`
+  return `（${names.slice(0, BRIEF_SOURCE_NAMES_SHOWN).join('/')}等 ${names.length} 个源）`
+}
+
+/**
  * /brief 简报页 description 合成：条目数来自 loadBriefToday 的真实返回
- * （hotPicks/newSites 数组长度），中枢不可达（brief 为 null）时由调用方走
- * noindex 降级壳，本函数不参与。
+ * （hotPicks/newSites 数组长度），源名集来自 hotPicks 的 sourceName
+ * 实集；中枢不可达（brief 为 null）时由调用方走 noindex 降级壳，
+ * 本函数不参与。sourceNames 可选、向后兼容旧调用（缺省无源名槽）。
  */
 export function briefMetaDescription(input: {
   hotPicks: number
   newSites: number
+  sourceNames?: readonly string[] | null
 }): string {
   const { hotPicks, newSites } = input
   if (hotPicks <= 0) return '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
   const newPart = newSites > 0 ? `、站内新收录 ${newSites} 个站点` : ''
-  return `小猫猫每日简报：全网热榜精选 ${hotPicks} 条${newPart}与在追短剧提醒，一页看完今天值得看的。`
+  const sourcePart = briefSourceNamesLabel(input.sourceNames)
+  return `小猫猫每日简报：全网热榜精选${sourcePart} ${hotPicks} 条${newPart}与在追短剧提醒，一页看完今天值得看的。`.slice(
+    0,
+    SITE_DESCRIPTION_MAX,
+  )
+}
+
+/**
+ * /brief 无新鲜简报、仅热榜可索引分支的 description：源名集与总条数
+ * 均由 /api/hotlist 载荷实算（调用方只传有条目的源名与 items 总数），
+ * 不冒充简报/新收录已生成。totalItems<=0 时调用方走 noindex 降级壳，
+ * 本函数回通用文案兜底、不报假条数。
+ */
+export function briefHotlistMetaDescription(input: {
+  sourceNames?: readonly string[] | null
+  totalItems: number
+}): string {
+  if (input.totalItems <= 0) {
+    return '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
+  }
+  const sourcePart = briefSourceNamesLabel(input.sourceNames)
+  return `全网热榜${sourcePart}每小时更新，当前共 ${input.totalItems} 条，一页看完今天值得看的。`.slice(
+    0,
+    SITE_DESCRIPTION_MAX,
+  )
 }
 
 /** 核验事实信封的最小结构（与 lib/site-decision SiteToolFactField 同形，结构化传入避免 seo 层反向依赖） */

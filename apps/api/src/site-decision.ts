@@ -93,6 +93,14 @@ export interface TrustBadge {
 /** popularity 出信任徽标的强排名档（Top 100万内）；T6/T0/未知档一律不出 */
 const POPULARITY_BADGE_TIERS = new Set(["T1_top100", "T2_top1k", "T3_top10k", "T4_top100k", "T5_top1m"]);
 
+/** dataDate 须为真实存在的 YYYY-MM-DD（2026-13-40 之类回 false） */
+function isValidDataDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}
+
 /** 信任徽标派生（纯函数）：每枚都指得回真实字段；全0/过期/无证据一律不出徽标 */
 export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">): TrustBadge[] {
   const out: TrustBadge[] = [];
@@ -114,8 +122,20 @@ export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">): TrustBadge[
   }
   // popularity 徽标口径：仅强排名档 T1–T5（全球 Top 100万内）且数据未过期；
   // T6「100万名外」是弱排名、T0 无证据，均不出信任徽标（知名度块仍照常展示档位）。
-  if (d.popularity && POPULARITY_BADGE_TIERS.has(d.popularity.tier) && !d.popularity.stale) {
-    out.push({ kind: "popularity", label: d.popularity.bandLabel, evidence: `dataDate=${d.popularity.dataDate}` });
+  // 纵深防御（150 D2 守卫2/3）：文案须与 tier 的冻结档位文案逐字一致、dataDate
+  // 须为合法 YYYY-MM-DD、basis 须为公开排名合成口径——编造精确名次/访问量/星级
+  // 文案、无日期或来源口径不对，一律不出徽标，不只靠 popularityBandOf 上游守卫。
+  const pop = d.popularity;
+  if (
+    pop &&
+    POPULARITY_BADGE_TIERS.has(pop.tier) &&
+    !pop.stale &&
+    pop.basis === "public_rank_composite" &&
+    Object.hasOwn(POPULARITY_BAND_LABELS, pop.tier) &&
+    POPULARITY_BAND_LABELS[pop.tier] === pop.bandLabel &&
+    isValidDataDate(pop.dataDate)
+  ) {
+    out.push({ kind: "popularity", label: pop.bandLabel, evidence: `dataDate=${pop.dataDate}` });
   }
   if (d.favoritesCount > 0) {
     out.push({ kind: "favorites", label: `${d.favoritesCount} 位用户收藏`, evidence: "favorites table count" });

@@ -17,10 +17,6 @@
     "./html-text": {
       "types": "./src/html-text.ts",
       "default": "./src/html-text.ts"
-    },
-    "./facets": {
-      "types": "./src/facets.ts",
-      "default": "./src/facets.ts"
     }
   },
   "scripts": {

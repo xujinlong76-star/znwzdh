@@ -128,20 +128,47 @@ export function normalizeSearchCategory(raw: string | string[] | undefined): str
  * 分面 URL 形态：`f_<key>=a,b`（多值逗号分隔，值内部不含逗号——受控词表的值
  * 都是 `open_source` 这类标识符）。刻意不用 JSON：URL 要可读、可手改、可分享，
  * 且搜索引擎与日志都能看懂。
+ *
+ * 参数白名单（分面爬取防御小步 3，2026-12-24）：只认 7 轴受控值
+ * （与 packages/core/src/facets.ts CONTROLLED_FACETS 同词表；web 生产镜像
+ * 不依赖 @navhub/core，故同构一份，改词表两处同改、守卫用例钉住全量值）+
+ * scene 历史自由值 watch-drama（旧分享链接/chip 实证，见 FACET_VALUE_LABELS）
+ * + 各轴未标注桶 __missing/unknown（A-13）。未知轴/未知值/串轴值一律丢弃，
+ * 捏造的 f_xxx=yyy 不再透传中枢触发全量检索；合法组合语义不变。
+ * 值去重后字母序、轴按受控词表序输出，同组合不同书写顺序折叠成同一形态
+ * （为后续匿名缓存键归一打底）。不设轴数/总选中深度闸——上限是产品取舍，
+ * 待上线后看日志再定，不在此默默替用户决定。
  */
+const SEARCH_FACET_WHITELIST: Record<string, readonly string[]> = {
+  pricing: ['free', 'freemium', 'paid', 'open_source', 'unknown'],
+  platform: ['web', 'ios', 'android', 'macos', 'windows', 'linux', 'extension'],
+  form: ['saas', 'self_hosted', 'cli', 'api', 'desktop', 'library'],
+  language: ['zh', 'en', 'multilingual'],
+  scene: ['dev', 'design', 'ai', 'content', 'productivity', 'ops', 'watch-drama'],
+  feature: ['no_login'],
+  access: ['cn_direct', 'proxy_required'],
+}
+
 export function normalizeSearchFacets(
   sp: Record<string, string | string[] | undefined>,
 ): Record<string, string[]> {
-  const out: Record<string, string[]> = {}
+  // 先按小写轴名收原始值（同轴大小写变体合并），再按词表序逐轴过滤输出
+  const rawByKey = new Map<string, string[]>()
   for (const [rawKey, rawValue] of Object.entries(sp)) {
     if (!rawKey.startsWith('f_')) continue
     const key = rawKey.slice(2).trim().toLowerCase()
-    if (!/^[a-z0-9_]{1,32}$/.test(key)) continue
+    if (!Object.hasOwn(SEARCH_FACET_WHITELIST, key)) continue
     const values = (Array.isArray(rawValue) ? rawValue.join(',') : (rawValue ?? ''))
       .split(',')
       .map((v) => v.trim().toLowerCase())
-      .filter((v) => /^[a-z0-9_-]{1,32}$/.test(v))
-    const unique = [...new Set(values)].slice(0, 8)
+    rawByKey.set(key, [...(rawByKey.get(key) ?? []), ...values])
+  }
+  const out: Record<string, string[]> = {}
+  for (const [key, allowed] of Object.entries(SEARCH_FACET_WHITELIST)) {
+    const raw = rawByKey.get(key)
+    if (!raw) continue
+    const allowedSet = new Set([...allowed, '__missing', 'unknown'])
+    const unique = [...new Set(raw.filter((v) => allowedSet.has(v)))].sort()
     if (unique.length > 0) setOwnRecordValue(out, key, unique)
   }
   return out

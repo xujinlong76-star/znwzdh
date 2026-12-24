@@ -291,8 +291,9 @@ describe('正交分面与分类作用域（URL 即状态）', () => {
       q: 'react',
     })
     expect(facets.pricing).toEqual(['open_source'])
-    expect(facets.platform).toEqual(['web', 'linux'])
-    expect(facets.form).toEqual(['self_hosted', 'saas'])
+    // 值按字母序归一（分面爬取防御小步 3）：同组合不同书写顺序折叠成同一形态
+    expect(facets.platform).toEqual(['linux', 'web'])
+    expect(facets.form).toEqual(['saas', 'self_hosted'])
     expect(normalizeSearchFacets({ f_platform: '__missing' })).toEqual({
       platform: ['__missing'],
     })
@@ -325,6 +326,63 @@ describe('正交分面与分类作用域（URL 即状态）', () => {
     expect(path).toContain('facets=')
     const params = new URLSearchParams(path.split('?')[1])
     expect(JSON.parse(params.get('facets')!)).toEqual({ pricing: ['open_source'] })
+  })
+})
+
+describe('分面爬取防御小步 3：参数白名单归一化', () => {
+  it('捏造轴与捏造值被丢弃，不再透传给中枢', () => {
+    expect(normalizeSearchFacets({ f_xxx: 'yyy', f_pricing: 'free,not_a_price' })).toEqual({
+      pricing: ['free'],
+    })
+    expect(normalizeSearchFacets({ f_xxx: 'yyy' })).toEqual({})
+    // 受控值串轴同样丢弃（web 是 platform 的值，不是 pricing 的）
+    expect(normalizeSearchFacets({ f_pricing: 'web', f_scene: 'free' })).toEqual({})
+  })
+
+  it('7 轴受控值全量保留（与 packages/core CONTROLLED_FACETS 同词表）', () => {
+    expect(
+      normalizeSearchFacets({
+        f_pricing: 'free,freemium,paid,open_source,unknown',
+        f_platform: 'web,ios,android,macos,windows,linux,extension',
+        f_form: 'saas,self_hosted,cli,api,desktop,library',
+        f_language: 'zh,en,multilingual',
+        f_scene: 'dev,design,ai,content,productivity,ops',
+        f_feature: 'no_login',
+        f_access: 'cn_direct,proxy_required',
+      }),
+    ).toEqual({
+      pricing: ['free', 'freemium', 'open_source', 'paid', 'unknown'],
+      platform: ['android', 'extension', 'ios', 'linux', 'macos', 'web', 'windows'],
+      form: ['api', 'cli', 'desktop', 'library', 'saas', 'self_hosted'],
+      language: ['en', 'multilingual', 'zh'],
+      scene: ['ai', 'content', 'design', 'dev', 'ops', 'productivity'],
+      feature: ['no_login'],
+      access: ['cn_direct', 'proxy_required'],
+    })
+  })
+
+  it('历史自由值 watch-drama 只在 scene 轴保留，__missing/unknown 桶各轴保留', () => {
+    expect(normalizeSearchFacets({ f_scene: 'watch-drama' })).toEqual({ scene: ['watch-drama'] })
+    expect(normalizeSearchFacets({ f_pricing: 'watch-drama' })).toEqual({})
+    expect(normalizeSearchFacets({ f_feature: '__missing', f_access: 'unknown' })).toEqual({
+      feature: ['__missing'],
+      access: ['unknown'],
+    })
+  })
+
+  it('乱序、重复、大小写与超量值归一化为同一形态', () => {
+    const a = normalizeSearchFacets({ f_platform: 'web,linux,WEB,web,linux' })
+    const b = normalizeSearchFacets({ f_platform: ['linux', 'web'] })
+    expect(a).toEqual({ platform: ['linux', 'web'] })
+    expect(a).toEqual(b)
+    // 超量捏造值不挤占合法值：合法值全保留、捏造值全丢弃
+    const flood = Array.from({ length: 50 }, (_, i) => 'junk' + i).join(',')
+    expect(normalizeSearchFacets({ f_platform: flood + ',web' })).toEqual({ platform: ['web'] })
+    // 轴输出顺序固定（受控词表序），与 URL 参数书写顺序无关
+    expect(Object.keys(normalizeSearchFacets({ f_access: 'cn_direct', f_pricing: 'free' }))).toEqual([
+      'pricing',
+      'access',
+    ])
   })
 })
 

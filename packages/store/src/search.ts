@@ -44,13 +44,52 @@ export { ftsPhrase, pinyinMatchable, trigramEligible } from "./search-terms.ts";
 const EXCLUDED_TERM_SQL = "NOT (lower(title) LIKE ? ESCAPE '!' OR lower(coalesce(description,'')) LIKE ? ESCAPE '!' OR lower(url) LIKE ? ESCAPE '!')";
 const hasSearchFilter = (opt: SearchQuery) => Boolean(opt.categoryId || opt.tag || opt.tags?.length || (opt.facets && Object.keys(opt.facets).length > 0) || opt.excludedTerms?.length || opt.statuses?.length);
 
+/** deadline 超时错误（code 供 degradedReasonOf 分类，不靠 message 匹配） */
+class SemanticDeadlineError extends Error {
+  readonly code = "semantic_deadline_exceeded" as const;
+  constructor(ms: number) {
+    super(`语义通道超过 deadline ${ms}ms`);
+    this.name = "SemanticDeadlineError";
+  }
+}
+
+/**
+ * 给 promise 套 deadline：ms<=0 原样返回（关闭）；超时 reject
+ * SemanticDeadlineError。被抛弃的原 promise 不取消（ONNX 推理/SQL
+ * 无法真中断），其后续结果由调用方丢弃、抛错须由调用方 catch 兜底。
+ */
+function raceDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
+  if (ms <= 0) return promise;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new SemanticDeadlineError(ms)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+/** 把语义通道失败分类为降级原因（按错误 code，不解析 message） */
+function degradedReasonOf(err: unknown): SemanticDegradedReason {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (code === "embedding_queue_full") return "queue-full";
+  if (code === "embedding_queue_expired" || code === "semantic_deadline_exceeded") return "timeout";
+  return "error";
+}
+
 /** 混合检索引擎：exact/fts/pinyin/semantic 四路召回 + RRF 融合 + 个性化 rerank；coverage 乘子奖励多路共识。 */
 
 export interface SearchEngineDeps {
   db: Db;
   fts: FullTextStore | null;
   vectors: VectorStore | null;
-  embed?: ((text: string) => Promise<Float32Array>) | null;
+  /**
+   * 查询向量编码。opts.deadlineAt 为 embed 子预算截止时刻（epoch ms）：
+   * 实现方（embedding 调度器）应在派发推理前丢弃已过期任务；
+   * 队列满/排队过期以带 code 的错误拒绝（embedding_queue_full /
+   * embedding_queue_expired），引擎据此区分降级原因。
+   */
+  embed?: ((text: string, opts?: { deadlineAt?: number }) => Promise<Float32Array>) | null;
   weights?: FusionWeights;
   repo?: {
     getSystemState<T = unknown>(key: string): Promise<T | null>;
@@ -100,6 +139,42 @@ export interface SearchEngineOptions {
    */
   semanticOnlyMinSimilarity?: number;
   /**
+   * 语义通道总预算（ms，embed+KNN+postFilter 全含），默认 700。
+   * 超时降级为词法结果并透出 semanticDegraded="timeout"——旧行为无界
+   * await embed，embed 挂起则整请求挂到 BFF 30s 兜底（线64 缺口一）。
+   * 0 = 关闭 deadline 与熔断（回滚旧行为，离线评估/回归对比）。
+   * API 层按 NAVHUB_SEARCH_SEMANTIC_DEADLINE_MS 注入。
+   */
+  semanticDeadlineMs?: number;
+  /**
+   * embed 子预算（ms），默认 500（≤ semanticDeadlineMs 时生效口径取小者）。
+   * 截止时刻透传给 embed 实现做排队过期丢弃；已派发推理不可取消，
+   * 结果回来后引擎已超时则丢弃。0 = 不设子预算（只受总预算约束）。
+   */
+  embedDeadlineMs?: number;
+  /**
+   * 整请求软上限（ms），默认 1500：通道批（fts/pinyin/semantic 并行段）
+   * 超限以已完成通道结果融合返回，不再等慢通道。0 = 关闭。
+   * exact 不设 race（~1ms 且是主召回）；同步 SQL 无法真中断，race 只
+   * 保证请求不被拖住。API 层按 NAVHUB_SEARCH_SOFT_DEADLINE_MS 注入。
+   */
+  searchSoftDeadlineMs?: number;
+  /**
+   * 语义熔断参数（缺省：20 样本/60s 窗口、≥10 样本且失败率 >50% 打开
+   * 30s、半开单探针、探针失败翻倍封顶 120s）。仅测试/调参注入，
+   * 生产走默认。semanticDeadlineMs=0 时熔断一并关闭。
+   */
+  semanticCircuit?: {
+    windowSize?: number;
+    windowMs?: number;
+    minSamples?: number;
+    failureRatio?: number;
+    openMs?: number;
+    maxOpenMs?: number;
+  };
+  /** 时钟注入（熔断计时，测试用）；缺省 Date.now。deadline race 用真实定时器。 */
+  now?: () => number;
+  /**
    * W106 修正：刻意不提供实例级身份字段。
    *
    * SearchEngine 在 apps/api 是进程级单例，实例级身份会让 A 的反馈被落库成 B 的身份，
@@ -128,6 +203,26 @@ export interface ChannelTimings {
    * 两档都关闭时恒为 0。
    */
   semanticFiltered: number;
+  /**
+   * 语义通道降级原因：timeout（超总/子预算或排队过期）/ queue-full
+   * （调度队列满）/ circuit-open（熔断打开未调用）/ error（抛错）。
+   * 缺席 = 未降级（early-exit/disableSemantic 剪枝不是降级）。
+   * 降级结果只来自词法通道，响应透出 degradedChannels 且不进缓存。
+   */
+  semanticDegraded?: SemanticDegradedReason;
+}
+
+/** 语义通道降级原因（与 core SearchResult.channelTimings 同口径） */
+export type SemanticDegradedReason = "timeout" | "queue-full" | "circuit-open" | "error";
+
+/** 语义熔断状态（health 透出：熔断打开期报 degraded，不报未配置） */
+export interface SemanticCircuitState {
+  state: "closed" | "open" | "half-open";
+  /** 打开期截止时刻（epoch ms）；closed 时为 null */
+  openUntil: number | null;
+  /** 当前窗口样本数 / 失败数 */
+  samples: number;
+  failures: number;
 }
 
 /**
@@ -177,6 +272,22 @@ export class SearchEngine {
   private earlyExitExactHits: number;
   private semanticMinSimilarity: number;
   private semanticOnlyMinSimilarity: number;
+  private semanticDeadlineMs: number;
+  private embedDeadlineMs: number;
+  private searchSoftDeadlineMs: number;
+  private readonly nowFn: () => number;
+  // 语义熔断（进程级单例状态，与 lastTimings 同级）：滚动窗口 outcomes
+  // 只记真调用结果（熔断短路不记，否则打开期自证失败永不半开）。
+  private circuitOutcomes: Array<{ at: number; failed: boolean }> = [];
+  private circuitOpenUntil = 0;
+  private circuitOpenDurationMs: number;
+  private circuitProbeInFlight = false;
+  private readonly circuitWindowSize: number;
+  private readonly circuitWindowMs: number;
+  private readonly circuitMinSamples: number;
+  private readonly circuitFailureRatio: number;
+  private readonly circuitBaseOpenMs: number;
+  private readonly circuitMaxOpenMs: number;
   private linucbModel: LinUCBModel;
   private feedbackCount = 0;
   private savingPromise: Promise<void> | null = null;
@@ -197,6 +308,27 @@ export class SearchEngine {
     this.semanticOnlyMinSimilarity = Number.isFinite(strictGate)
       ? Math.min(1, Math.max(0, strictGate))
       : 0.55;
+    // deadline 类参数：非有限/负数回退默认，0 是显式关闭（回滚开关），不钳掉。
+    const deadlineOpt = (value: number | undefined, fallback: number) =>
+      value === undefined || !Number.isFinite(value) || value < 0 ? fallback : Math.floor(value);
+    this.semanticDeadlineMs = deadlineOpt(opts.semanticDeadlineMs, 700);
+    this.embedDeadlineMs = deadlineOpt(opts.embedDeadlineMs, 500);
+    this.searchSoftDeadlineMs = deadlineOpt(opts.searchSoftDeadlineMs, 1_500);
+    this.nowFn = opts.now ?? Date.now;
+    const circuit = opts.semanticCircuit ?? {};
+    this.circuitWindowSize = Math.max(1, Math.floor(circuit.windowSize ?? 20));
+    this.circuitWindowMs = Math.max(1, Math.floor(circuit.windowMs ?? 60_000));
+    this.circuitMinSamples = Math.max(1, Math.floor(circuit.minSamples ?? 10));
+    this.circuitFailureRatio =
+      circuit.failureRatio !== undefined && Number.isFinite(circuit.failureRatio)
+        ? Math.min(1, Math.max(0, circuit.failureRatio))
+        : 0.5;
+    this.circuitBaseOpenMs = Math.max(1, Math.floor(circuit.openMs ?? 30_000));
+    this.circuitMaxOpenMs = Math.max(
+      this.circuitBaseOpenMs,
+      Math.floor(circuit.maxOpenMs ?? 120_000),
+    );
+    this.circuitOpenDurationMs = this.circuitBaseOpenMs;
     this.linucbModel = createLinUCBModel(0.15);
     // 写失效订阅：sites/tags/categories 写 → 纠错词典/别名图标脏，懒重建+单飞；无订阅靠 TTL。
     this.deps.repo?.onSearchDataChanged?.((table) => {
@@ -215,6 +347,82 @@ export class SearchEngine {
   /** 最近一次 search() 的通道耗时明细；search 前为 null */
   getLastTimings(): ChannelTimings | null {
     return this.lastTimings;
+  }
+
+  /** 语义熔断当前状态（health 透出用；deadline 关闭时恒 closed） */
+  getSemanticCircuitState(): SemanticCircuitState {
+    this.pruneCircuitOutcomes(this.nowFn());
+    const failures = this.circuitOutcomes.filter((o) => o.failed).length;
+    const now = this.nowFn();
+    return {
+      state:
+        this.semanticDeadlineMs > 0 && now < this.circuitOpenUntil
+          ? "open"
+          : this.circuitProbeInFlight
+            ? "half-open"
+            : "closed",
+      openUntil: this.circuitOpenUntil > now ? this.circuitOpenUntil : null,
+      samples: this.circuitOutcomes.length,
+      failures,
+    };
+  }
+
+  private pruneCircuitOutcomes(now: number): void {
+    const cutoff = now - this.circuitWindowMs;
+    this.circuitOutcomes = this.circuitOutcomes
+      .filter((o) => o.at >= cutoff)
+      .slice(-this.circuitWindowSize);
+  }
+
+  /**
+   * 熔断闸门：返回 "run"（正常调用）/ "probe"（半开探针，独占）/
+   * "open"（打开期或探针已被占，本次短路降级）。
+   */
+  private circuitGate(): "run" | "probe" | "open" {
+    if (this.semanticDeadlineMs <= 0) return "run";
+    const now = this.nowFn();
+    if (now < this.circuitOpenUntil) return "open";
+    if (this.circuitOpenUntil > 0) {
+      // 打开期刚到期：半开，只放行一个探针，其余请求继续短路。
+      if (this.circuitProbeInFlight) return "open";
+      this.circuitProbeInFlight = true;
+      return "probe";
+    }
+    return "run";
+  }
+
+  /** 记录一次真调用结果并推进熔断状态机（短路降级不调用本函数）。 */
+  private recordSemanticOutcome(failed: boolean, wasProbe: boolean): void {
+    if (this.semanticDeadlineMs <= 0) return;
+    const now = this.nowFn();
+    if (wasProbe) {
+      this.circuitProbeInFlight = false;
+      if (!failed) {
+        // 探针成功：关闭并清窗口、时长重置，后续按新窗口重新评估。
+        this.circuitOpenUntil = 0;
+        this.circuitOpenDurationMs = this.circuitBaseOpenMs;
+        this.circuitOutcomes = [];
+      } else {
+        // 探针失败：再打开，时长翻倍封顶（30s→60s→120s）。
+        this.circuitOpenDurationMs = Math.min(
+          this.circuitMaxOpenMs,
+          this.circuitOpenDurationMs * 2,
+        );
+        this.circuitOpenUntil = now + this.circuitOpenDurationMs;
+      }
+      return;
+    }
+    this.pruneCircuitOutcomes(now);
+    this.circuitOutcomes.push({ at: now, failed });
+    this.circuitOutcomes = this.circuitOutcomes.slice(-this.circuitWindowSize);
+    // 已在打开期（并发在途请求陆续回来）只记样本、不延长打开期。
+    if (now < this.circuitOpenUntil) return;
+    const samples = this.circuitOutcomes.length;
+    const failures = this.circuitOutcomes.filter((o) => o.failed).length;
+    if (samples >= this.circuitMinSamples && failures / samples > this.circuitFailureRatio) {
+      this.circuitOpenDurationMs = this.circuitBaseOpenMs;
+      this.circuitOpenUntil = now + this.circuitOpenDurationMs;
+    }
   }
 
   /**
@@ -886,10 +1094,16 @@ export class SearchEngine {
       recall,
     );
     candidates = keepModeChannels(candidates);
+    /**
+     * mode="semantic" 且语义降级（超时/熔断/队列满）：诚实返回空结果 +
+     * degraded 标记，不走零结果放宽/纠错/建议——那会把「语义暂不可用」
+     * 冒充成「没搜到/你拼错了」，且每级放宽都再打一次已故障的 embed。
+     */
+    const degradedSemanticOnly = wantSemanticOnly && Boolean(timings.semanticDegraded);
 
     // ---- 零结果兜底（两级放宽） ----
     // 第 1 级：原查询带类目/标签/分面正向过滤 → 先怀疑是过滤器太窄，去掉正向过滤重试（负向排除关键词仍坚决保留）
-    if (candidates.length === 0 && hasFilter) {
+    if (candidates.length === 0 && hasFilter && !degradedSemanticOnly) {
       const widened = await this.runChannels(
         effectiveQuery,
         { ...effectiveOpt, categoryId: undefined, tag: undefined, tags: undefined, facets: undefined },
@@ -910,7 +1124,7 @@ export class SearchEngine {
       }
     }
     // 第 2 级：拼音从「前缀」放宽为「包含」、英文多词改逐词 OR。
-    if (candidates.length === 0) {
+    if (candidates.length === 0 && !degradedSemanticOnly) {
       const widened = await this.runChannels(effectiveQuery, effectiveOpt, true, expandedTerms, filterCache, recall);
       const widenedKept = keepModeChannels(widened.candidates);
       if (widenedKept.length > 0) {
@@ -965,7 +1179,7 @@ export class SearchEngine {
      * 抹掉——纠正与建议永远互斥，search-intelligence 的两条用例就是这么红的。
      * 快照只读触发条件，不改变纠正本身的跑法与重跑后的结果集。
      */
-    const suggestionNeeded = candidates.length === 0 || semanticOnly;
+    const suggestionNeeded = !degradedSemanticOnly && (candidates.length === 0 || semanticOnly);
 
     // 自动查询纠正（搜索容错纠错 · 第 5 项）：只在「本来就零结果 / 纯语义」
     // 时跑，原查询有词法命中绝不改写；纠正只跑一次，不递归纠正第二次。
@@ -979,7 +1193,7 @@ export class SearchEngine {
     // 别名（gh/bili 这类 2 字母简称）绕过最小长度门：core 内别名本就先于
     // 长度护栏判定，store 层若先卡长度，别名路径永远不可达。
     const aliasHit = resolveSiteAlias(effectiveQuery) ?? resolveSiteAliasesPerToken(effectiveQuery);
-    if ((candidates.length === 0 || semanticOnly) && !q.disableCorrection && (effectiveQuery.length >= suggestMinLen || aliasHit)) {
+    if (!degradedSemanticOnly && (candidates.length === 0 || semanticOnly) && !q.disableCorrection && (effectiveQuery.length >= suggestMinLen || aliasHit)) {
       try {
         await this.ensureCorrectionDictionary();
         const keys = this.correctionDict?.keys ?? [];
@@ -1097,7 +1311,12 @@ export class SearchEngine {
       ...(truncated ? { truncated: true } : {}),
       ...(fallback ? { fallback } : {}),
       ...(relaxedFacets ? { relaxedFacets } : {}),
-      ...(timings.skippedSemantic && !effectiveOpt.disableSemantic ? { planner: "early-exit" as const } : {}),
+      ...(timings.semanticDegraded === "circuit-open"
+        ? { planner: "circuit-open" as const }
+        : timings.skippedSemantic && !effectiveOpt.disableSemantic
+          ? { planner: "early-exit" as const }
+          : {}),
+      ...(timings.semanticDegraded ? { degradedChannels: ["semantic" as const] } : {}),
       channelTimings: timings,
       ...(hasInferredFacets && !literalFallback ? { inferredFacets: parsedIntent.inferredFacets } : {}),
       ...(parsedIntent.inferredTag && !literalFallback ? { inferredTag: parsedIntent.inferredTag } : {}),
@@ -1130,11 +1349,52 @@ export class SearchEngine {
     const t0 = Date.now();
     const exact = await this.channelExact(raw, opt, fuzzy, extraTerms, cache, recall);
     const exactMs = Date.now() - t0;
-    /** 按通道计时：返回 [通道结果, 该通道墙钟毫秒] */
-    const timed = async <T>(fn: () => Promise<T>): Promise<[T, number]> => {
-      const started = Date.now();
-      const value = await fn();
-      return [value, Date.now() - started];
+    /**
+     * 并行通道批 + 整请求软上限：每通道独立计时、结果落槽；
+     * 软上限（默认 1500ms）到期以已完成通道结果返回，未完成通道
+     * 按空结果计（语义未完成标 degraded=timeout）。被抛弃的通道
+     * 后续抛错只落槽不外抛，避免 unhandled rejection；软上限内
+     * 完成的通道抛错仍按旧行为向上抛（fts/pinyin 故障不静默）。
+     */
+    interface ChannelSlot {
+      value: SearchCandidate[];
+      ms: number;
+      done: boolean;
+      error?: unknown;
+    }
+    const runBatch = async (
+      jobs: Array<() => Promise<SearchCandidate[]>>,
+    ): Promise<ChannelSlot[]> => {
+      const batchStarted = Date.now();
+      const slots: ChannelSlot[] = jobs.map(() => ({ value: [], ms: 0, done: false }));
+      const pending = jobs.map(async (fn, i) => {
+        const started = Date.now();
+        try {
+          slots[i]!.value = await fn();
+        } catch (err) {
+          slots[i]!.error = err;
+        } finally {
+          slots[i]!.ms = Date.now() - started;
+          slots[i]!.done = true;
+        }
+      });
+      const all = Promise.all(pending);
+      if (this.searchSoftDeadlineMs > 0) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const cap = new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, this.searchSoftDeadlineMs);
+        });
+        await Promise.race([all, cap]).finally(() => {
+          if (timer) clearTimeout(timer);
+        });
+      } else {
+        await all;
+      }
+      for (const slot of slots) {
+        if (!slot.done) slot.ms = Date.now() - batchStarted;
+        else if (slot.error !== undefined) throw slot.error;
+      }
+      return slots;
     };
     // early-exit：精确命中足够强时，语义通道的 embedding 推理是纯浪费（首次 300ms+）。
     // mode="semantic" 时**不得**剪枝：用户明确只要语义结果，剪掉就一条不剩，
@@ -1146,34 +1406,48 @@ export class SearchEngine {
       this.earlyExitExactHits > 0 &&
       exact.length >= this.earlyExitExactHits
     ) {
-      const [[ftsHits, ftsMs], [pinyin, pinyinMs]] = await Promise.all([
-        timed(() => this.channelFts(raw, opt, extraTerms, cache, recall)),
-        timed(() => this.channelPinyin(raw, opt, false, cache, recall)),
-      ] as const);
+      const [ftsSlot, pinyinSlot] = await runBatch([
+        () => this.channelFts(raw, opt, extraTerms, cache, recall),
+        () => this.channelPinyin(raw, opt, false, cache, recall),
+      ]);
       return {
-        candidates: [...exact, ...ftsHits, ...pinyin],
-        timings: { exactMs, ftsMs, pinyinMs, semanticMs: 0, skippedSemantic: true, semanticFiltered: 0 },
+        candidates: [...exact, ...ftsSlot!.value, ...pinyinSlot!.value],
+        timings: {
+          exactMs,
+          ftsMs: ftsSlot!.ms,
+          pinyinMs: pinyinSlot!.ms,
+          semanticMs: 0,
+          skippedSemantic: true,
+          semanticFiltered: 0,
+        },
       };
     }
-    const semanticStats = { filtered: 0 };
-    const [[ftsHits, ftsMs], [pinyin, pinyinMs], [semantic, semanticMs]] = await Promise.all([
-      timed(() => this.channelFts(raw, opt, extraTerms, cache, recall)),
-      timed(() => this.channelPinyin(raw, opt, fuzzy, cache, recall)),
-      timed(() =>
+    const semanticStats: { filtered: number; degraded?: SemanticDegradedReason } = { filtered: 0 };
+    const [ftsSlot, pinyinSlot, semanticSlot] = await runBatch([
+      () => this.channelFts(raw, opt, extraTerms, cache, recall),
+      () => this.channelPinyin(raw, opt, fuzzy, cache, recall),
+      () =>
         opt.disableSemantic
           ? Promise.resolve<SearchCandidate[]>([])
           : this.channelSemantic(raw, opt, cache, recall, semanticStats),
-      ),
-    ] as const);
+    ]);
+    // 软上限到期语义仍未完成（总预算被关或异常慢）：按超时降级透出，
+    // 不冒充「语义无命中」。disableSemantic 时不标降级（用户主动关）。
+    if (!opt.disableSemantic && !semanticSlot!.done && !semanticStats.degraded) {
+      semanticStats.degraded = "timeout";
+    }
     return {
-      candidates: [...exact, ...ftsHits, ...pinyin, ...semantic],
+      candidates: [...exact, ...ftsSlot!.value, ...pinyinSlot!.value, ...semanticSlot!.value],
       timings: {
         exactMs,
-        ftsMs,
-        pinyinMs,
-        semanticMs: opt.disableSemantic ? 0 : semanticMs,
-        skippedSemantic: Boolean(opt.disableSemantic),
+        ftsMs: ftsSlot!.ms,
+        pinyinMs: pinyinSlot!.ms,
+        semanticMs: opt.disableSemantic ? 0 : semanticSlot!.ms,
+        skippedSemantic: Boolean(opt.disableSemantic) || semanticStats.degraded === "circuit-open",
         semanticFiltered: opt.disableSemantic ? 0 : semanticStats.filtered,
+        ...(semanticStats.degraded && !opt.disableSemantic
+          ? { semanticDegraded: semanticStats.degraded }
+          : {}),
       },
     };
   }
@@ -1503,18 +1777,43 @@ export class SearchEngine {
     return filtered.map((r, i) => ({ siteId: r.id, channel: "pinyin" as const, rank: i + 1 }));
   }
 
-  /** 通道 4：语义向量 */
+  /**
+   * 通道 4：语义向量（deadline + 熔断三层根治，线64 缺口一）。
+   *
+   * 降级哲学与旧 catch 一致（搜索必须仍然可用），但不再静默：
+   * 超时/队列满/熔断/抛错都写 stats.degraded 透出到响应，
+   * 且计入熔断窗口（熔断短路本身不计）。未配置 vectors/embed 不是
+   * 降级（semanticAvailable=false 已如实上报），直接返回空。
+   */
   private async channelSemantic(
     q: string,
     opt: SearchQuery,
     cache?: FilterCache,
     limit = this.perChannel,
-    stats?: { filtered: number },
+    stats?: { filtered: number; degraded?: SemanticDegradedReason },
   ): Promise<SearchCandidate[]> {
     if (!this.deps.vectors || !this.deps.embed) return [];
-    try {
-      const vec = await this.deps.embed(q);
-      let matches = await this.deps.vectors.search(vec, hasSearchFilter(opt) ? Math.min(limit * 4, 2000) : limit);
+    const gate = this.circuitGate();
+    if (gate === "open") {
+      if (stats) stats.degraded = "circuit-open";
+      return [];
+    }
+    const wasProbe = gate === "probe";
+    const embed = this.deps.embed;
+    const vectors = this.deps.vectors;
+    // embed 子预算截止时刻透传调度器做排队过期丢弃；子预算取
+    // embedDeadlineMs 与总预算的小者（总预算更紧时子预算不越界）。
+    // 总预算=0 是回滚开关：子预算一并关闭，不留半套 deadline。
+    const embedBudgetMs =
+      this.semanticDeadlineMs > 0 && this.embedDeadlineMs > 0
+        ? Math.min(this.embedDeadlineMs, this.semanticDeadlineMs)
+        : 0;
+    const work = (async (): Promise<SearchCandidate[]> => {
+      const vec = await raceDeadline(
+        embed(q, embedBudgetMs > 0 ? { deadlineAt: Date.now() + embedBudgetMs } : undefined),
+        embedBudgetMs,
+      );
+      let matches = await vectors.search(vec, hasSearchFilter(opt) ? Math.min(limit * 4, 2000) : limit);
       // 闸门只认 similarity（统一余弦口径）；过滤放在回表之前，省掉无谓的 SQL。
       // 阈值 0 表示关闭：旧行为连「近似正交」的命中也会进 RRF，靠覆盖率乘子兜底。
       if (this.semanticMinSimilarity > 0 && matches.length > 0) {
@@ -1544,8 +1843,19 @@ export class SearchEngine {
           rawScore: m.distance,
           similarity: m.similarity,
         }));
-    } catch {
-      // 模型不可用 / 维度不匹配时静默降级 —— 搜索必须仍然可用
+    })();
+    try {
+      // 总预算 race：embed 已有子预算，KNN/postFilter 慢同样不拖整请求。
+      // 被 race 抛弃的 work 后续抛错不得变成 unhandled rejection。
+      work.catch(() => {});
+      const result = await raceDeadline(work, this.semanticDeadlineMs);
+      this.recordSemanticOutcome(false, wasProbe);
+      return result;
+    } catch (err) {
+      // 模型不可用 / 超时 / 队列满时降级词法结果 —— 搜索必须仍然可用，
+      // 但降级原因如实透出（旧行为静默吞掉，前端与缓存都无从分辨）。
+      if (stats) stats.degraded = degradedReasonOf(err);
+      this.recordSemanticOutcome(true, wasProbe);
       return [];
     }
   }

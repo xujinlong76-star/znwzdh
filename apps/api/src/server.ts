@@ -694,6 +694,14 @@ export async function buildServer(ctx: AppContext) {
       }
       return payload;
     }
+    // handler 显式声明 no-store 时尊重它，不被路由级 maxAge 策略覆盖：
+    // 降级响应（如语义熔断期的词法搜索结果）不得进任何缓存，故障恢复后
+    // 不回放降级结果（线64 缺口一）。只认 no-store 这一档收紧声明，
+    // 放宽类显式声明（public/max-age）仍由路由策略统一裁定。
+    const explicitCacheControl = String(reply.getHeader("cache-control") ?? "");
+    if (/(^|,)\s*no-store\b/i.test(explicitCacheControl)) {
+      return payload;
+    }
     // private：避免共享代理（CDN/nginx）把不同用户/不同 token 的响应串在一起。
     // 但「不牺牲隔离性」只对共享缓存成立：浏览器私有缓存按 URL 复用，带身份头的那一路
     // 不改 URL ⇒ 必须靠下面的 vary 把身份字段纳入缓存键，否则同机两个用户互换个性化结果。

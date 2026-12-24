@@ -68,11 +68,17 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     } catch {
       navSnapshot = undefined;
     }
+    const semanticReady = Boolean(ctx.embedding && ctx.vectors && ctx.embedding.ready());
+    const circuit = ctx.search.getSemanticCircuitState();
     return {
       ok: true,
       build: buildInfo(),
       mode: ctx.config.mode,
-      capabilities: { ...ctx.capabilities, semantic: Boolean(ctx.embedding && ctx.vectors && ctx.embedding.ready()) },
+      capabilities: { ...ctx.capabilities, semantic: semanticReady },
+      // 熔断打开期报 degraded（语义暂不可用但已配置），不与「未配置」
+      // 的 unavailable 混同（线64 缺口一可观测面）。
+      semanticState: !semanticReady ? "unavailable" : circuit.state === "closed" ? "ready" : "degraded",
+      semanticCircuit: circuit,
       db: { ok: dbOk },
       stats,
       warnings,
@@ -113,12 +119,15 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     const safeDbError = dbError ? (dbError.includes("超时") ? dbError : "数据库连接失败") : null;
     const embeddingReady = ctx.embedding ? ctx.embedding.ready() : false;
     const semantic = Boolean(ctx.embedding && ctx.vectors && embeddingReady);
+    const circuit = ctx.search.getSemanticCircuitState();
     if (!dbOk) reply.code(503);
     return {
       ok: dbOk,
       mode: ctx.config.mode,
       db: { ok: dbOk, latencyMs: Date.now() - started, ...(safeDbError ? { error: safeDbError } : {}) },
       semantic,
+      semanticState: !semantic ? "unavailable" : circuit.state === "closed" ? "ready" : "degraded",
+      semanticCircuit: circuit,
       embeddingReady,
       fts: Boolean(ctx.fts),
       // 内存兜底向量库到达容量上限后为 true（检索仍可用但召回不完整）——

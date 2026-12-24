@@ -20,6 +20,12 @@ function cfg(search?: { semanticMinSimilarity: number }) {
 
 afterEach(() => {
   delete process.env.NAVHUB_SEMANTIC_MIN_SIMILARITY;
+  delete process.env.NAVHUB_SEARCH_SEMANTIC_DEADLINE_MS;
+  delete process.env.NAVHUB_SEARCH_EMBED_DEADLINE_MS;
+  delete process.env.NAVHUB_SEARCH_SOFT_DEADLINE_MS;
+  delete process.env.NAVHUB_EMBED_MAX_INFLIGHT;
+  delete process.env.NAVHUB_EMBED_INTERACTIVE_QUEUE_MAX;
+  delete process.env.NAVHUB_EMBED_BACKGROUND_QUEUE_MAX;
 });
 
 // mock 卫生兜底：isolate:false 下同 worker 的后续文件会看到本文件留下的
@@ -59,5 +65,27 @@ describe("NAVHUB_SEMANTIC_MIN_SIMILARITY", () => {
     // 回归：新增 search 段不能挤掉既有顶层配置
     expect(c.mode).toBe("lite");
     expect(c.embedding.model).toBeTruthy();
+  });
+});
+
+describe("语义 deadline / 调度队列配置（线64 缺口一）", () => {
+  it("默认值：semantic 700 / embed 500 / 软上限 1500；在途 2、队列 16/64", () => {
+    const c = cfg();
+    expect(c.search.semanticDeadlineMs).toBe(700);
+    expect(c.search.embedDeadlineMs).toBe(500);
+    expect(c.search.searchSoftDeadlineMs).toBe(1_500);
+    expect(c.embedding.maxInFlight).toBe(2);
+    expect(c.embedding.interactiveQueueMax).toBe(16);
+    expect(c.embedding.backgroundQueueMax).toBe(64);
+  });
+
+  it("环境变量覆盖；0 是显式关闭开关保留，负数钳到 0", () => {
+    process.env.NAVHUB_SEARCH_SEMANTIC_DEADLINE_MS = "0";
+    process.env.NAVHUB_SEARCH_EMBED_DEADLINE_MS = "-5";
+    process.env.NAVHUB_EMBED_MAX_INFLIGHT = "4";
+    const c = cfg();
+    expect(c.search.semanticDeadlineMs).toBe(0);
+    expect(c.search.embedDeadlineMs).toBe(0);
+    expect(c.embedding.maxInFlight).toBe(4);
   });
 });

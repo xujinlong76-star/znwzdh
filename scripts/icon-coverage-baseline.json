@@ -1,6 +1,6 @@
 {
   "_note": "图标覆盖棘轮基线（scripts/check-icon-coverage.mjs）。maxMissing（主源 navigation+seed-data）与 maxMissingDefault（navigation-default）分源只降不升、不许互借额度；maxRemote（主源远程引用计数）只降不升；pendingQueue 逐站登记三源无图标站与理由，站补上图标后必须移出（陈旧登记判红）。新站进种子数据必须带图标，确实取不到的先进队列并写明理由，总数上升须在评审里说明。duplicateIcons 登记 brand-icons 下字节相同的文件组（sha256 + 文件名清单），maxDuplicateFiles 只降不升；新增同内容文件未登记判红，换掉占位图后须跑 --update 收紧（陈旧登记判红）。",
-  "maxMissing": 37,
+  "maxMissing": 14,
   "maxMissingDefault": 37,
   "maxRemote": 499,
   "pendingQueue": [
@@ -10,20 +10,6 @@
       "title": "KroWork",
       "url": "https://krowork.com/",
       "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：200），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-7e075a138cf4",
-      "title": "Dream Machine",
-      "url": "https://dreammachine.com/",
-      "reason": "原落盘 f11 图为 GoDaddy 停放占位错图（sha 6862727e78a6），2026-12-25 严格TLS实探回 200/204 未取到真 favicon，待浏览器通道补采"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-2b437ebe9957",
-      "title": "JoyAI",
-      "url": "https://joyai.ai/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
     },
     {
       "source": "navigation",
@@ -41,38 +27,10 @@
     },
     {
       "source": "navigation",
-      "id": "nav-cdd3c7b39d73",
-      "title": "RHTV",
-      "url": "https://rhtv.com/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-c1f233ed46b8",
-      "title": "Showrunner",
-      "url": "https://showrunner.ai/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
       "id": "nav-be7fa9a764f1",
       "title": "Video Studio",
       "url": "https://videostudio.ai/",
       "reason": "原落盘 f11 图为 GoDaddy 停放占位错图（sha 6862727e78a6），2026-12-25 严格TLS实探回 200/204 未取到真 favicon，待浏览器通道补采"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-94d172ee1670",
-      "title": "YOCO智能制课",
-      "url": "https://yoco.ai/",
-      "reason": "原落盘 f11-yoco-ai-fix-nav-94d1.png 目检实为 GoDaddy 停放占位错图（非 Yoco 品牌标），已剔除待真源补采"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-d6730ab0b77f",
-      "title": "likli",
-      "url": "https://likli.ai/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
     },
     {
       "source": "navigation",
@@ -97,20 +55,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-2ef067a679e0",
-      "title": "SkildArt",
-      "url": "https://skildart.com/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-0aea5fa596e1",
-      "title": "transpic",
-      "url": "https://transpic.com/",
-      "reason": "原落盘 f11 图为 GoDaddy 停放占位错图（sha 6862727e78a6），2026-12-25 严格TLS实探回 200/204 未取到真 favicon，待浏览器通道补采"
-    },
-    {
-      "source": "navigation",
       "id": "nav-e86978221b1f",
       "title": "VoxCraft",
       "url": "https://voxcraft.ai/",
@@ -125,80 +69,10 @@
     },
     {
       "source": "navigation",
-      "id": "nav-c491ca2d4cde",
-      "title": "ArtarchStudio",
-      "url": "https://artarchstudio.com/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-b2f4b3fd138a",
-      "title": "Artssy",
-      "url": "https://artssy.com/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：UNABLE_TO_GET_ISSUER_CERT_LOCALLY），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-45772cfb06e3",
-      "title": "Holopix AI",
-      "url": "https://holopix.ai/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
       "id": "nav-51b90898d5a0",
       "title": "Kacha AI",
       "url": "https://kacha.com/",
       "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：200/204），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-b0eb19c2daeb",
-      "title": "MagicStudio",
-      "url": "https://magicstudio.ai/",
-      "reason": "原落盘 f11 图为 GoDaddy 停放占位错图（sha 6862727e78a6），2026-12-25 严格TLS实探回 200/204 未取到真 favicon，待浏览器通道补采"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-7397eec8c15c",
-      "title": "PagePop Work",
-      "url": "https://pagepop.work/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-4d7d493d661e",
-      "title": "Prodia",
-      "url": "https://prodia.ai/",
-      "reason": "原落盘图与 4 个无关 AI 站字节全同（sha c89562f5c206 疑通用模板标），2026-12-25 严格TLS实探回 403/404 未取到独立真标，待浏览器通道复核"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-30d1ea85f64c",
-      "title": "Tavafa塔维法",
-      "url": "https://tavafa.ai/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-1d622282114e",
-      "title": "飞影数字人",
-      "url": "https://www.flyworks.cn/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-456c4b83d95c",
-      "title": "Flow Music",
-      "url": "https://flowmusic.ai/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-b909186f30d5",
-      "title": "气泡音扒谱",
-      "url": "https://bubbleloop.com/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：403/404），待浏览器通道补采或核实存活"
     },
     {
       "source": "navigation",
@@ -209,13 +83,6 @@
     },
     {
       "source": "navigation",
-      "id": "nav-5160e3860c32",
-      "title": "Pavo",
-      "url": "https://pavo.co/",
-      "reason": "原落盘 f11 图为 GoDaddy 停放占位错图（sha 6862727e78a6），2026-12-25 严格TLS实探回 200/204 未取到真 favicon，待浏览器通道补采"
-    },
-    {
-      "source": "navigation",
       "id": "nav-f6d7965f4a11",
       "title": "AI设计神器",
       "url": "https://aidesign.ai/",
@@ -223,38 +90,10 @@
     },
     {
       "source": "navigation",
-      "id": "nav-261d14098fcf",
-      "title": "GemDesign",
-      "url": "https://gemdesign.ai/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
       "id": "nav-6de39f2ff3f5",
       "title": "Magic Design",
       "url": "https://www.magicdesign.com/",
       "reason": "原落盘图与 4 个无关 AI 站字节全同（sha c89562f5c206 疑通用模板标），2026-12-25 严格TLS实探回 403/404 未取到独立真标，待浏览器通道复核"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-3b7a7a364905",
-      "title": "Pimento",
-      "url": "https://pimento.ai/",
-      "reason": "原落盘图与 4 个无关 AI 站字节全同（sha c89562f5c206 疑通用模板标），2026-12-25 严格TLS实探回 403/404 未取到独立真标，待浏览器通道复核"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-22a82d1712d5",
-      "title": "简单设计",
-      "url": "https://www.jiansheji.com/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
-    },
-    {
-      "source": "navigation",
-      "id": "nav-4d7cea10b5a3",
-      "title": "Smodin AI Research Paper",
-      "url": "https://smodin.com/",
-      "reason": "2026-12-25 严格TLS实探未取到可用位图/SVG（状态：ECONNRESET），待浏览器通道补采或核实存活"
     },
     {
       "source": "navigation",

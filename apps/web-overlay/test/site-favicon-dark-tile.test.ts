@@ -45,6 +45,9 @@ const LIGHT_CASES: Array<{ url: string; title: string }> = [
   { url: 'https://geekpark.net', title: '极客公园' },
   { url: 'https://opendesign.ai/', title: 'Open Design' },
   { url: 'https://www.opendesign.ai/', title: 'Open Design' },
+  { url: 'https://prodia.com/', title: 'Prodia' },
+  { url: 'https://app.pavo-ai.work/', title: 'Pavo' },
+  { url: 'https://pimento.design/', title: 'Pimento' },
 ]
 
 const DARK_CASES: Array<{ url: string; title: string }> = [
@@ -105,6 +108,9 @@ describe('resolveLogoTile（深色底块统一处理）', () => {
       'notion.com',
       'ollama.com',
       'opendesign.ai',
+      'pavo-ai.work',
+      'pimento.design',
+      'prodia.com',
       'radix-ui.com',
       'sourcehut.org',
       'tianyin.163.com',

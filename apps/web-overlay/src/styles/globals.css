@@ -1219,7 +1219,7 @@ img {
   @apply border-primary bg-primary/10 font-semibold text-primary;
 }
 [data-sub-links-wall] > a {
-  @apply grid min-h-11 shrink-0 snap-start items-start gap-x-2.5 rounded-xl border border-border/70 bg-card p-3 shadow-2xs transition-all;
+  @apply grid min-h-11 shrink-0 snap-start items-start gap-x-2.5 rounded-xl border border-border/70 bg-card p-3 shadow-2xs transition-[border-color,background-color,box-shadow];
   grid-template-columns: 36px minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
 }

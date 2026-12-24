@@ -1517,6 +1517,11 @@ export const LOGO_TILE_MAP: Record<string, LogoTileTone> = {
   // Open Design 为 #26251E 深灰镂空矢量（暗色模式近隐身，给 light 固定白底）。
   'grok.com': 'dark',
   'opendesign.ai': 'light',
+  // 2026-12-25（单26 视觉复核）：迁至新官方域后 Prodia/Pavo/Pimento 仍为纯黑透明底标，
+  // 深色模式下隐身，固定给 light 白底块。
+  'prodia.com': 'light',
+  'pavo-ai.work': 'light',
+  'pimento.design': 'light',
 }
 
 /** 底块 class：主题无关固定底色 + 与 Cursor 芯片同款的内边距、描边与圆角。 */

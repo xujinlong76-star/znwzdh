@@ -56,6 +56,7 @@ import { migrateCategoryAudit20261202 } from "./category-audit-20261202.ts";
 import { migrateCategoryTreeRestructure, rollbackCategoryTreeRestructure } from "./category-tree-restructure.ts";
 import { migrateLegacyTokenExpiry } from "./legacy-token-expiry.ts";
 import { LANG_TO_LANGUAGE_VERSION, migrateLangToLanguage, rollbackLangToLanguage } from "./lang-to-language.ts";
+import { migrateHoverSeoFields, rollbackHoverSeoFields } from "./hover-seo-fields.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -806,6 +807,17 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
   },
   {
+    // 2026-12-24 悬停/SEO 文案方案A：hover_description/seo_description 两列
+    // 由 COLUMN_ALTERS 补齐，本版本按域名回填71已映射站文案（只填NULL）。
+    // 回滚见 MIGRATION_ROLLBACKS。
+    version: "20261224_hover_seo_fields",
+    checksum: "v1_hover_seo_fields",
+    name: "站点悬停/SEO文案字段回填（71站，只填NULL）",
+    up: async (db: Db) => {
+      await migrateHoverSeoFields(db);
+    },
+  },
+  {
     version: LANG_TO_LANGUAGE_VERSION,
     checksum: "v2_lang_to_language_provenance",
     name: "S1 lang→language 分面归一（逐行来源记录）",
@@ -941,6 +953,10 @@ export const MIGRATION_ROLLBACKS: Record<
   "20261224_site_slugs": {
     rollback: rollbackSiteSlugs,
     note: "清全部 sites.slug 并摘 sites_slug_idx（列保留）；先部署旧代码再回滚，否则下次启动重新回填",
+  },
+  "20261224_hover_seo_fields": {
+    rollback: rollbackHoverSeoFields,
+    note: "只清与本批71站文案逐字相等的 hover/seo 值（列保留）；编辑改过的值保留",
   },
   [LANG_TO_LANGUAGE_VERSION]: {
     rollback: rollbackLangToLanguage,

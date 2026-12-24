@@ -71,6 +71,8 @@ export interface HubSite {
   // UI 必须按「可能缺失」渲染，所以这里跟随契约而不是声称恒有值。
   description?: ContractSite['description']
   descriptionEn?: ContractSite['descriptionEn']
+  hoverDescription?: ContractSite['hoverDescription']
+  seoDescription?: ContractSite['seoDescription']
   iconKey?: ContractSite['iconKey']
   // 截图键不在 SitePayload 契约里：详情/决策接口会随站点对象带回，列表不带，UI 按可能缺失处理
   screenshotKey?: string | null

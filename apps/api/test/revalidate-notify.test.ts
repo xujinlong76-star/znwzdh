@@ -8,7 +8,7 @@
  *  ③ web 侧非 2xx 只返回 false，不抛错；
  *  ④ 网络异常/超时同样只返回 false —— 通知失败不能影响写入。
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   notifyWebRevalidate,
   resolveRevalidateUrl,
@@ -23,6 +23,8 @@ function jsonResponse(status: number) {
     headers: { 'content-type': 'application/json' },
   })
 }
+
+afterAll(() => { vi.resetModules() })
 
 describe('revalidate-notify', () => {
   beforeEach(() => {

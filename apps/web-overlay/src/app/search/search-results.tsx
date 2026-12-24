@@ -142,9 +142,9 @@ function RelationBand({
   return (
     <section
       aria-label="相关替代与对标方案"
-      className="space-y-2 rounded-xl border border-amber-500/25 bg-amber-500/5 p-3"
+      className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-3"
     >
-      <h2 className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+      <h2 className="flex items-center gap-1.5 text-xs font-semibold text-primary">
         <Sparkles className="h-3.5 w-3.5" aria-hidden />
         相关替代与对标
       </h2>
@@ -1059,9 +1059,9 @@ export function SearchResults({
 
           {q && (
             /* 移动端紧凑化（P0-2）：推广卡单行横排，不再把搜索结果顶出首屏 */
-            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 text-xs text-foreground">
+            <div className="flex items-center justify-between gap-2 p-2.5 sm:gap-3 sm:p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="hidden w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 sm:flex items-center justify-center shrink-0">
+                <div className="hidden w-8 h-8 rounded-lg bg-primary/10 text-primary sm:flex items-center justify-center shrink-0">
                   <MonitorPlay className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -1075,7 +1075,7 @@ export function SearchResults({
               </div>
               <Link
                 href={`/videos?q=${encodeURIComponent(q)}`}
-                className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-colors shadow-2xs self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:self-auto"
+                className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 font-medium text-xs shrink-0 transition-colors shadow-2xs self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:self-auto"
               >
                 <span>前往视频库</span>
                 <ArrowRight className="w-3.5 h-3.5" />

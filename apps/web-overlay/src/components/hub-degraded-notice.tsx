@@ -45,7 +45,7 @@ export function HubDegradedNotice({
           variant="outline"
           size="sm"
           onClick={onRetry}
-          className="h-7 gap-1.5 border-amber-500/40 text-xs text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
+          className="min-h-11 sm:min-h-7 h-auto sm:h-7 gap-1.5 border-amber-500/40 text-xs text-amber-700 hover:bg-amber-500/10 dark:text-amber-400"
         >
           <RotateCw className="w-3.5 h-3.5" />
           重试

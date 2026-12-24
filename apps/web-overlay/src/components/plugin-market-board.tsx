@@ -647,7 +647,7 @@ export function PluginMarketBoard({
                 onClick={() => setTapsModalOpen(true)}
                 title="扩展订阅源管理（类似 Homebrew Taps 第三方源）"
                 aria-label="订阅源（Taps 订阅源）"
-                className={`h-8 gap-1.5 text-xs justify-center shrink-0 border-indigo-500/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-500/10 ${HERO_BUTTON_FOCUS_VISIBLE}`}
+                className={`h-8 gap-1.5 text-xs justify-center shrink-0 border-primary/30 text-primary hover:bg-primary/10 ${HERO_BUTTON_FOCUS_VISIBLE}`}
               >
                 <Radio className="w-3.5 h-3.5" />
                 <span>Taps 订阅源</span>
@@ -667,7 +667,7 @@ export function PluginMarketBoard({
               <Button
                 size="sm"
                 onClick={() => setStudioOpen(true)}
-                className={`h-8 gap-1.5 text-xs justify-center shrink-0 bg-gradient-to-r from-primary to-violet-600 hover:from-primary/90 hover:to-violet-700 text-primary-foreground font-medium shadow-xs ${HERO_BUTTON_FOCUS_VISIBLE}`}
+                className={`h-8 gap-1.5 text-xs justify-center shrink-0 bg-primary hover:bg-primary/90 text-primary-foreground font-medium shadow-xs ${HERO_BUTTON_FOCUS_VISIBLE}`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>✨ AI 生成插件</span>

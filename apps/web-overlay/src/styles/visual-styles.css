@@ -438,6 +438,12 @@ html[data-visual-style="atelier"] :is(
   box-shadow: 0 0 0 1px hsl(var(--primary) / 0.65), 0 10px 24px -6px rgba(91, 155, 255, 0.28);
 }
 
+/* 清朗工坊：Tab 激活态齐平轨道、去外溢阴影（修复登录页 44px 页签溢出 36px 轨道观感） */
+html[data-visual-style="atelier"] [role="tablist"] button[role="tab"][aria-selected="true"] {
+  box-shadow: none !important;
+  border-color: hsl(var(--primary) / 0.35);
+}
+
 html[data-visual-style="atelier"] [data-visual-role="cat-header"] {
   border-top: 3px solid hsl(var(--primary));
 }

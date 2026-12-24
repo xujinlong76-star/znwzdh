@@ -912,7 +912,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         aria-expanded={expanded}
         data-group-toggle={key}
         title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
-        className="col-span-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 hover:bg-primary/5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
+        className="col-span-full inline-flex min-h-11 sm:min-h-0 items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 hover:bg-primary/5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-primary hover:border-primary/30 transition-all cursor-pointer"
       >
         <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', expanded && 'rotate-180')} />
         <span>{expanded ? (reveal?.revealing ? `收起（已显示 ${reveal.count}/${total}）` : '收起') : `展开全部 ${total} 个`}</span>
@@ -2010,7 +2010,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                             aria-expanded={isSubExpanded}
                                             data-group-toggle={subCategory.id}
                                             title={hasSubCatRail ? '键盘用户可用上方子分类切换查看该组全部站点' : undefined}
-                                            className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
+                                            className="inline-flex min-h-11 sm:min-h-0 items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium text-muted-foreground hover:text-primary bg-muted/30 hover:bg-primary/10 border border-border/50 hover:border-primary/30 transition-all cursor-pointer"
                                           >
                                             <span>{isSubExpanded ? (revealing ? `收起（已显示 ${revealCount}/${revealTotal}）` : '收起') : `展开全部 ${Math.max(sortedSubItems.length, subCategory.totalCount ?? 0)} 个`}</span>
                                             <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-200', isSubExpanded && 'rotate-180')} />

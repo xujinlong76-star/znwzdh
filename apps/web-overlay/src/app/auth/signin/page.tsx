@@ -307,7 +307,7 @@ function SignInContent() {
                 ) : null}
                 {/* GitHub 入口只在 providers 探针确认已配置时出现：
                     未配置时整页不展示 GitHub 标签，也不向用户暴露内部配置细节。 */}
-                <TabsList className={`grid w-full ${tabsGridClass} mb-4 ${availableProviders === null ? 'hidden' : ''}`}>
+                <TabsList className={`grid h-auto min-h-11 w-full p-1 ${tabsGridClass} mb-4 ${availableProviders === null ? 'hidden' : ''}`}>
                   <TabsTrigger value="credentials" className="min-h-11 text-xs">
                     <KeyRound className="w-3.5 h-3.5 mr-1.5" />
                     账号密码

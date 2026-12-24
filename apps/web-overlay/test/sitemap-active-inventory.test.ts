@@ -62,25 +62,33 @@ describe('sitemap：活跃站点库存必须完整，不能把上游错误当作
     expect((await sitemap()).map(row => row.url)).toContain('https://example.test/marketplace')
   })
 
-  // 2026-12-23 生产回归：部署后冷缓存生成 sitemap，站点页（limit=1000）
-  // 在慢中枢（单页公网实测 5–11s）+ 六路并行下超过 hubGet 默认 10s 超时，
-  // loadActiveSites 判 null 抛错，/sitemap.xml 间歇 500/0B（约 15s）。
-  it('站点页首次超时（null）重试一次成功，不整份 500', async () => {
+  // 2026-12-23 生产回归曾把单请求超时放到 30s + 站点页重试一次消间歇 500，
+  // 但单页最坏 30 + 0.25 + 30 = 60.25s，2026-12-24 公网冷生成 60s 超时
+  // 000/0B。2026-12-24 改整份 deadline 18s + 冷路径不重试：首次超时只打
+  // 一次，生成失败回进程内 last-good 旧清单（本文件前序成功用例已种下），
+  // 不整份 500、也不重打把爬虫拖过 60s。预算断言见 sitemap-deadline.test.ts。
+  it('站点页首次超时（null）不重试，回 last-good 旧清单不整份 500', async () => {
     let firstPageCalls = 0
     mockSites(offset => {
-      if (offset === 0 && ++firstPageCalls === 1) return null
-      return siteRows(offset, 7)
+      if (offset === 0) firstPageCalls += 1
+      return null
     })
-    expect((await sitemap()).filter(row => row.url.includes('/site/'))).toHaveLength(7)
-    expect(firstPageCalls).toBe(2)
+    const urls = (await sitemap()).map(row => row.url)
+    expect(firstPageCalls).toBe(1)
+    expect(urls).toContain('https://example.test/marketplace')
   })
 
-  it('sitemap 取数显式给长超时，不用页面默认 10s', async () => {
+  it('sitemap 取数超时被整份 deadline 剩余预算封顶，不再给固定 30s', async () => {
     mockSites(offset => siteRows(offset, 7))
     await sitemap()
     const siteCalls = hubGet.mock.calls.filter(([path]) => String(path).startsWith('/api/sites?'))
     expect(siteCalls.length).toBeGreaterThan(0)
-    for (const [, , timeoutMs] of siteCalls) expect(timeoutMs).toBeGreaterThanOrEqual(30_000)
+    for (const [, , timeoutMs] of siteCalls) {
+      // > 页面默认 10s（慢中枢单页实测 5–11s 仍给得起），
+      // ≤ deadline 18s - 预留 500ms（一次尝试最坏也破不了整份预算）。
+      expect(timeoutMs).toBeGreaterThan(10_000)
+      expect(timeoutMs).toBeLessThanOrEqual(17_500)
+    }
   })
 
   it('附属族返回畸形对象（非数组）时不抛错，站点清单照常生成', async () => {

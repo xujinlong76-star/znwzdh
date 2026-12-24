@@ -13,6 +13,7 @@ import { pageShareMetadata } from '@/lib/seo/metadata'
 import { ogImageUrl } from '@/lib/seo/og-text'
 import PluginDetailView from './plugin-detail-view'
 import { clampMetaTitle } from '@/lib/seo/meta-title'
+import { clampMetaDescription } from '@/lib/seo/site-description'
 
 /**
  * 插件详情服务端入口。
@@ -91,7 +92,13 @@ export async function generateMetadata({
   const canonical = `/marketplace/${encodeURIComponent(safeSlug)}`
   const plugin = probe.data.plugin
   const title = clampMetaTitle(`「${plugin.name}」· 插件市场`)
-  const description = (plugin.description || '查看插件声明式清单明细、实时预览与一键安装').slice(0, 160)
+  // 纯空白 description 是 truthy，裸 `||` 兜底顶不掉，会产出空白 meta/OG
+  // description；统一走 clampMetaDescription（trim+空白兜底+160 上限，
+  // 与 pub/videos/similar 同口径，#844）。
+  const description = clampMetaDescription(
+    plugin.description,
+    '查看插件声明式清单明细、实时预览与一键安装',
+  )
   return {
     title,
     description,

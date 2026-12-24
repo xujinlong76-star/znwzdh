@@ -87,3 +87,74 @@ describe("listSiteDuplicateInputs 瘦身取数等价性", () => {
     expect((await repo.listSiteDuplicateInputs(5000)).length).toBe(2);
   });
 });
+
+describe("listSiteSitemapRefs 瘦身取数等价性", () => {
+  let db: Db;
+  let repo: Repository;
+  let categoryId: string;
+  let subCategoryId: string;
+  let activeId: string;
+  let disabledId: string;
+  let brokenId: string;
+
+  beforeAll(async () => {
+    db = await openDb({ dialect: "sqlite", sqlitePath: ":memory:" });
+    repo = new Repository(db);
+    categoryId = (await repo.createCategory({ title: "sitemap 瘦身测试类目" })).id;
+    subCategoryId = (await repo.createCategory({ title: "sitemap 瘦身测试子类目", parentId: categoryId })).id;
+    const active = await repo.createSite({ url: "https://sitemap-ref-active.example/", title: "活跃站", categoryId, subCategoryId, sort: 1 });
+    activeId = active.id;
+    const disabled = await repo.createSite({ url: "https://sitemap-ref-disabled.example/", title: "禁用站", categoryId, enabled: false, sort: 2 });
+    disabledId = disabled.id;
+    const broken = await repo.createSite({ url: "https://sitemap-ref-broken.example/", title: "损坏站", categoryId, status: "broken", sort: 3 });
+    brokenId = broken.id;
+    await repo.createSite({ url: "https://sitemap-ref-pending.example/", title: "待审站", categoryId, status: "pending" });
+    await repo.createSite({ url: "https://sitemap-ref-archived.example/", title: "归档站", categoryId, status: "archived" });
+    const deleted = await repo.createSite({ url: "https://sitemap-ref-deleted.example/", title: "已删站", categoryId });
+    await repo.deleteSite(deleted.id);
+    // slug 为空的存量行：瘦身行须保持 null，与 rowToSite + 路由 map 口径一致
+    await repo.run("UPDATE sites SET slug = NULL WHERE id = ?", [disabledId]);
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  it("status=active 只回活跃未删行，字段集恰为 7 字段且与 listSites map 逐字段一致", async () => {
+    const { refs, nextCursorValues } = await repo.listSiteSitemapRefs({ status: "active", limit: 1000, offset: 0 });
+    expect(refs.map((r) => r.id)).toEqual([activeId, disabledId]);
+    expect(nextCursorValues).toBeNull();
+    for (const ref of refs) {
+      expect(Object.keys(ref).sort()).toEqual(["categoryId", "createdAt", "enabled", "id", "slug", "subCategoryId", "updatedAt"]);
+    }
+    expect(refs[0]).toMatchObject({ categoryId, subCategoryId, enabled: true });
+    expect(typeof refs[0]!.slug).toBe("string");
+    expect(refs[1]).toMatchObject({ slug: null, subCategoryId: null, enabled: false });
+
+    const listed = await repo.listSites({ status: "active", limit: 1000, offset: 0 });
+    expect(refs).toEqual(listed.map((site) => ({
+      id: site.id, slug: site.slug ?? null, updatedAt: site.updatedAt, createdAt: site.createdAt,
+      categoryId: site.categoryId, subCategoryId: site.subCategoryId, enabled: site.enabled,
+    })));
+  });
+
+  it("不传 status + excludeStatuses 时含 broken、不含 pending/archived/已删", async () => {
+    const { refs } = await repo.listSiteSitemapRefs({ excludeStatuses: ["pending", "archived"], limit: 1000 });
+    expect(refs.map((r) => r.id)).toEqual([activeId, disabledId, brokenId]);
+  });
+
+  it("分页：满页给 nextCursorValues，短页与空页为 null", async () => {
+    const first = await repo.listSiteSitemapRefs({ status: "active", limit: 1, offset: 0 });
+    expect(first.refs.map((r) => r.id)).toEqual([activeId]);
+    expect(first.nextCursorValues).toHaveLength(4);
+    expect(first.nextCursorValues![3]).toBe(activeId);
+
+    const second = await repo.listSiteSitemapRefs({ status: "active", limit: 1, offset: 1 });
+    expect(second.refs.map((r) => r.id)).toEqual([disabledId]);
+    expect(second.nextCursorValues).toBeNull();
+
+    const empty = await repo.listSiteSitemapRefs({ status: "active", limit: 10, offset: 100 });
+    expect(empty.refs).toEqual([]);
+    expect(empty.nextCursorValues).toBeNull();
+  });
+});

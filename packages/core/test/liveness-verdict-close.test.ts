@@ -5,7 +5,7 @@
  * 且无硬条件判定函数（shouldBreak 只看计数，超时两次即 broken）。
  */
 import { describe, expect, it } from "vitest";
-import { computeConsecutiveFailures } from "../src/health-sentinel.ts";
+import { auditPageHealth, computeConsecutiveFailures } from "../src/health-sentinel.ts";
 import {
   BOT_BLOCKED_STATUSES,
   classifyProbeStatus,
@@ -51,6 +51,36 @@ describe("硬条件（连续≥2 之外还须满足）", () => {
     expect(isHardBrokenEvidence({ auditStatus: "SUSPICIOUS_PARKED", auditConfidence: 0.95 })).toBe(true);
     expect(isHardBrokenEvidence({ auditStatus: "SOFT_404", auditConfidence: 0.75 })).toBe(false);
     expect(isHardBrokenEvidence({ auditStatus: "THIN_CONTENT", auditConfidence: 0.99 })).toBe(false);
+  });
+
+  it("SOFT_404 产出置信恰为 0.9 压边界：钉住产出值，下调即红（170 订正 159 误归）", () => {
+    // 159 曾称「SOFT_404 置信现行最高 0.75」系误归——0.75/0.4 是
+    // THIN_CONTENT；SOFT_404 唯一产出点（关键词路径）置信恰为 0.9，
+    // 满足 ≥0.9 硬条件但零余量。此断言钉死产出值：任何下调都会让
+    // 软404 静默失去 broken 资格，必须先在这里显式改口径。
+    const soft = auditPageHealth(
+      "https://soft404.example/",
+      "<html><head><title>404 not found</title></head><body><p>页面未找到，您访问的内容不存在。</p></body></html>",
+    );
+    expect(soft.status).toBe("SOFT_404");
+    expect(soft.confidence).toBe(0.9);
+    expect(isHardBrokenEvidence({ auditStatus: soft.status, auditConfidence: soft.confidence })).toBe(true);
+
+    const parkedKeyword = auditPageHealth(
+      "https://parked.example/",
+      "<html><body><p>domain for sale, buy this domain now</p></body></html>",
+    );
+    expect(parkedKeyword.status).toBe("SUSPICIOUS_PARKED");
+    expect(parkedKeyword.confidence).toBe(0.9);
+
+    // 低熵停放 0.7 与 THIN_CONTENT 0.75/0.4 永不达硬条件，只计数。
+    const parkedLow = auditPageHealth("https://parked-low.example/", "<html><body>" + "ab ".repeat(80) + "</body></html>");
+    expect(parkedLow.status).toBe("SUSPICIOUS_PARKED");
+    expect(parkedLow.confidence).toBe(0.7);
+    expect(isHardBrokenEvidence({ auditStatus: parkedLow.status, auditConfidence: parkedLow.confidence })).toBe(false);
+    const thin = auditPageHealth("https://thin.example/", "<html><body>hi</body></html>");
+    expect(thin.status).toBe("THIN_CONTENT");
+    expect(thin.confidence).toBe(0.75);
   });
 
   it("探活异常 dead 档（DNS/拒连/证书）是硬条件，unverified 不是", () => {

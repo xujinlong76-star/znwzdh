@@ -5,7 +5,17 @@
  */
 import { enrichUrl, guardedFetch } from "@navhub/ai";
 import { enrichLlmOf } from "@navhub/core";
-import { auditPageHealth, clampFacetFilter, resolveCategoryTitleSuggestion, UNCATEGORIZED_CATEGORY_ID, type Site } from "@navhub/core";
+import {
+  auditPageHealth,
+  clampFacetFilter,
+  classifyProbeError,
+  classifyProbeStatus,
+  CONSECUTIVE_FAILURES_THRESHOLD,
+  isHardBrokenEvidence,
+  resolveCategoryTitleSuggestion,
+  UNCATEGORIZED_CATEGORY_ID,
+  type Site,
+} from "@navhub/core";
 import {
   BatchImportInput,
   CreateSiteInput,
@@ -22,6 +32,29 @@ import {
   type ToolContext,
 } from "../tools.ts";
 import { fail, ok, type Handler, type HandlerDeps } from "./shared.ts";
+
+/**
+ * MCP 巡检升 broken 的双门（170 收口，与进程内 health-check.task 同口径）：
+ * 本次失败须是硬证据（isHardBrokenEvidence：失效语义码 / 异常 dead 档 /
+ * audit SOFT_404·SUSPICIOUS_PARKED 置信 ≥0.9），且持久连续失败计数
+ * 本次 +1 后达阈值（core CONSECUTIVE_FAILURES_THRESHOLD，环境变量
+ * NAVHUB_HEALTH_FAIL_THRESHOLD 可覆盖，与 api jobs 的 HEALTH_FAIL_THRESHOLD
+ * 同名同义）。bot-blocked/超时/其余 4xx/低置信停放永不标死，只计数
+ * （bot-blocked 连计数都清零，见 store updateSiteHealth）。
+ * 此前两处 updateSiteHealth 不传 markBroken，store 默认 ok=false 即
+ * broken，单次 403/超时即标死，违反 149 铁律①②。
+ * 读不到计数时保守不标（与 shouldBreak 同口径），等下一轮。
+ */
+async function willBreak(ctx: HandlerDeps["ctx"], siteId: string, hardEvidence: boolean): Promise<boolean> {
+  if (!hardEvidence) return false;
+  const threshold = Math.max(1, Number(process.env.NAVHUB_HEALTH_FAIL_THRESHOLD ?? CONSECUTIVE_FAILURES_THRESHOLD));
+  try {
+    const previous = await ctx.repo.getConsecutiveFailures(siteId);
+    return previous + 1 >= threshold;
+  } catch {
+    return false;
+  }
+}
 
 export const siteHandlers = {
 // 搜索站点：校验 read 权限与 facets 预算，直连检索引擎（不写行为事件、不进搜索历史）。
@@ -288,27 +321,52 @@ export const siteHandlers = {
         const latency = Date.now() - t0;
         let ok = res.status >= 200 && res.status < 400;
         let reason: string | null = null;
+        // 硬条件判定要带内容审计结论：只有高置信（≥0.9）软404/停放
+        // 才算硬证据，低置信只记疑似计数（与 health-check.task 同口径）。
+        let auditStatus: string | undefined;
+        let auditConfidence: number | undefined;
         if (ok && res.body) {
           const audit = auditPageHealth(site.url, res.body, undefined, undefined, { truncated: res.truncated });
+          auditStatus = audit.status;
+          auditConfidence = audit.confidence;
           if (audit.status === "SUSPICIOUS_PARKED" || audit.status === "SOFT_404") {
             ok = false;
             reason = "伪健康识别: " + audit.reason;
           }
         }
         results.push({ url: site.url, ok, status: res.status, latencyMs: latency, error: reason ?? undefined });
+        // 170 收口：markBroken 必须显式传双门结论——不传时 store 默认
+        // ok=false 即 broken，单次 403/超时就标死。健康恢复回 active
+        // 同样与巡检任务同口径（此前 broken 站经 MCP 永不恢复）。
+        const hardEvidence =
+          !ok &&
+          isHardBrokenEvidence({
+            httpStatus: res.status,
+            outcomeKind: classifyProbeStatus(res.status)?.kind,
+            auditStatus,
+            auditConfidence,
+          });
+        const markBroken = ok ? undefined : await willBreak(ctx, site.id, hardEvidence);
         // 走 Repository 抽象（而非直接写 SQLite）：health_checks 表 + sites 冗余列，
         // 两种方言都由仓储层消化——此前 PG 模式直接 fail，属于"能力分裂"。
         await ctx.repo.updateSiteHealth(site.id, {
           httpStatus: res.status, ok, latencyMs: latency,
           redirectTo: res.redirects.at(-1) ?? null, error: reason,
-          currentStatus: site.status,
+          currentStatus: ok && site.status === "broken" ? "active" : site.status,
+          markBroken,
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        results.push({ url: site.url, ok: false, status: null, latencyMs: Date.now() - t0, error: message });
+        const latency = Date.now() - t0;
+        results.push({ url: site.url, ok: false, status: null, latencyMs: latency, error: message });
+        // 无响应异常同样过硬条件门：DNS 不解析/拒连/证书无效是 dead
+        // 档硬证据（仍须连续达阈值）；超时/断连是 unverified，只计数。
+        const outcome = classifyProbeError(err, { elapsedMs: latency, timeoutMs: ctx.config.fetch.timeoutMs });
+        const markBroken = await willBreak(ctx, site.id, isHardBrokenEvidence({ outcomeKind: outcome.kind }));
         await ctx.repo.updateSiteHealth(site.id, {
-          httpStatus: null, ok: false, latencyMs: Date.now() - t0,
+          httpStatus: null, ok: false, latencyMs: latency,
           redirectTo: null, error: message, currentStatus: site.status,
+          markBroken,
         });
       }
     }

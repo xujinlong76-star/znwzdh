@@ -150,4 +150,13 @@ describe('站点品牌设置', () => {
       expect(siteSettingsPatchSchema.safeParse({ home: { order: ['dramaCinema', 'aiFinder'] } }).success).toBe(true)
     })
   })
+
+  it('备案号守卫：未配置时页脚默认显示京ICP备13037175号，后台自定义优先', () => {
+    // 国内站点页脚必须展示工信部备案号（2026-12-24 William 定，号码经 Gemini 研究确认）；
+    // 生产 settings 无 footer 段时曾整段不显示，故读侧归一化给代码默认值兜底。
+    expect(normalizeSettings({}).footer?.icp).toBe('京ICP备13037175号')
+    expect(normalizeSettings({ footer: {} }).footer?.icp).toBe('京ICP备13037175号')
+    expect(normalizeSettings({ footer: { icp: '  ' } }).footer?.icp).toBe('京ICP备13037175号')
+    expect(normalizeSettings({ footer: { icp: '京ICP备99999999号' } }).footer?.icp).toBe('京ICP备99999999号')
+  })
 })

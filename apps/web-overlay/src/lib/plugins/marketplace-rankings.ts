@@ -1,4 +1,4 @@
-import type { HubPluginItem } from '@/lib/navhub-api/plugins';
+import type { MarketplaceCard } from './marketplace-card';
 
 export type RankingGroupKey = 'trending' | 'popular' | 'rating' | 'fresh'
 
@@ -8,10 +8,10 @@ export type RankingGroupKey = 'trending' | 'popular' | 'rating' | 'fresh'
  * 与市场首页三榜一致（popular / rating / fresh）。
  */
 export type PluginRankGroups = {
-  trending: HubPluginItem[]
-  popular: HubPluginItem[]
-  rating: HubPluginItem[]
-  fresh: HubPluginItem[]
+  trending: MarketplaceCard[]
+  popular: MarketplaceCard[]
+  rating: MarketplaceCard[]
+  fresh: MarketplaceCard[]
 }
 
 /**
@@ -22,7 +22,7 @@ export type PluginRankGroups = {
  * 卡片上的“精选”徽章是 gated 的（仅 plugin.featured 时显示），榜单
  * 文案也必须守同一条线：没数据就说没数据。
  */
-export function rankingMetric(key: RankingGroupKey, p: Pick<HubPluginItem, 'installCount' | 'reviewCount' | 'ratingAvg' | 'publishedAt'>): string {
+export function rankingMetric(key: RankingGroupKey, p: Pick<MarketplaceCard, 'installCount' | 'reviewCount' | 'ratingAvg' | 'publishedAt'>): string {
   // 飙升分本身不对外展示：行内只报真实安装数，与 popular 同口径；
   // 顺序（飙升 vs 安装量）由取数时的 sort 决定，不由这里决定。
   if (key === 'popular' || key === 'trending') {

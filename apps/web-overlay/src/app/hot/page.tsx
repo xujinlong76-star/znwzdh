@@ -10,7 +10,7 @@ import { JsonLd } from '@/components/json-ld'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { itemListLd } from '@/lib/seo/json-ld'
 import { hubGetWithRetry } from '@/lib/server/hub'
-import type { HubPluginItem } from '@/lib/navhub-api/plugins'
+import { projectMarketplaceCard, type MarketplaceCard } from '@/lib/plugins/marketplace-card'
 import type { HubSite } from '@/lib/navhub-api/types'
 import type { PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import { pageShareMetadata } from '@/lib/seo/metadata'
@@ -38,7 +38,7 @@ async function getHotCounts(): Promise<{ siteEntries: number; pluginEntries: num
   cacheTag(HUB_CACHE_TAG)
   const [trending, plugins] = await Promise.all([
     hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/trending?limit=30', 0, 3000, 0),
-    hubGetWithRetry<HubPluginsResponse>('/api/plugins?sort=trending&limit=5', 0, 3000, 0),
+    hubGetWithRetry<HubPluginsResponse>('/api/plugins?sort=trending&limit=5&view=card', 0, 3000, 0),
   ])
   if (!trending || !Array.isArray(trending.hits)) return null
   return {
@@ -74,7 +74,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type RankHit = { site: HubSite }
 
-type HubPluginsResponse = { items: HubPluginItem[]; total: number }
+type HubPluginsResponse = { items: MarketplaceCard[]; total: number }
 
 /**
  * 插件排行取数口径与市场首页三榜 + 默认排序完全一致（P2-10）：
@@ -98,10 +98,10 @@ async function fetchHotRanks() {
     await Promise.all([
       hubGetWithRetry<{ hits: RankHit[]; recomputedAt?: number | null }>('/api/rank/trending?limit=30', 0, 3000, 0),
       hubGetWithRetry<{ hits: RankHit[] }>('/api/rank/new?limit=30', 0, 3000, 0),
-      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
-      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
-      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
-      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}`, 0, 3000, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=trending&limit=${PLUGIN_RANK_LIMIT}&view=card`, 0, 3000, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=popular&limit=${PLUGIN_RANK_LIMIT}&view=card`, 0, 3000, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=rating&limit=${PLUGIN_RANK_LIMIT}&view=card`, 0, 3000, 0),
+      hubGetWithRetry<HubPluginsResponse>(`/api/plugins?sort=new&limit=${PLUGIN_RANK_LIMIT}&view=card`, 0, 3000, 0),
     ])
   return { trendingRes, freshRes, pluginTrendingRes, pluginPopularRes, pluginRatingRes, pluginFreshRes }
 }
@@ -175,7 +175,9 @@ async function loadHot() {
 
   const pick = (res: { hits: RankHit[] } | null): HubSite[] =>
     (res?.hits ?? []).map((h) => h.site).filter((s): s is HubSite => Boolean(s))
-  const pickPlugins = (res: HubPluginsResponse | null): HubPluginItem[] => res?.items ?? []
+  // 边界投影：旧中枢忽略 view=card 时也不让 manifest.payload 进 flight（与 /marketplace 同口径）
+  const pickPlugins = (res: HubPluginsResponse | null): MarketplaceCard[] =>
+    (res?.items ?? []).map(projectMarketplaceCard)
   return {
     trending: pick(trendingRes),
     fresh: pick(freshRes),

@@ -9,7 +9,7 @@ import { collectionVisitProgress } from "../src/lib/featured-collection-activity
 import { countUniqueRankPlugins, hotEmptyDescription, type PluginRankGroups } from "../src/lib/plugins/marketplace-rankings";
 import { mergeAuthorRefresh } from "../src/lib/plugins/author-refresh";
 import { assertUpgradeLanded } from "../src/lib/plugins/upgrade-verify";
-import type { HubPluginItem } from "../src/lib/navhub-api/plugins";
+import type { MarketplaceCard } from "../src/lib/plugins/marketplace-card";
 
 describe("collectionVisitProgress（D2#8）", () => {
   it("分母恒为全合集条数，分子只数现成员交集", () => {
@@ -29,7 +29,7 @@ describe("collectionVisitProgress（D2#8）", () => {
   });
 });
 
-const item = (slug: string) => ({ slug }) as HubPluginItem;
+const item = (slug: string) => ({ slug }) as MarketplaceCard;
 
 describe("countUniqueRankPlugins（D2#10）", () => {
   it("四榜按 slug 去重，同一插件多榜只数一次", () => {

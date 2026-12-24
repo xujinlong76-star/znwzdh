@@ -35,10 +35,10 @@ export const MERGE_OVERLAP_RATIO = 0.8
  * - rating：reviewCount > 0（当前库无此字段时自然全部落空 → 空态，符合预期）
  * - fresh：只看上架时间，无需资格门槛
  */
-export function filterRankEligible(
+export function filterRankEligible<T extends Pick<HubPluginItem, 'installCount' | 'reviewCount'>>(
   key: RankingGroupKey,
-  items: readonly HubPluginItem[],
-): HubPluginItem[] {
+  items: readonly T[],
+): T[] {
   if (key === 'trending' || key === 'popular') {
     return items.filter((p) => Number(p.installCount ?? 0) >= MIN_INSTALLS_FOR_RANK)
   }
@@ -62,7 +62,7 @@ export function filterAllRankGroups(groups: PluginRankGroups): PluginRankGroups 
  * 两榜重合率（按插件 id 交集 / 较小榜长度）。
  * 任一为空时返回 0——空榜之间谈不上"重合"。
  */
-export function overlapRatio(a: readonly HubPluginItem[], b: readonly HubPluginItem[]): number {
+export function overlapRatio(a: readonly Pick<HubPluginItem, 'id'>[], b: readonly Pick<HubPluginItem, 'id'>[]): number {
   if (a.length === 0 || b.length === 0) return 0
   const set = new Set(a.map((p) => p.id))
   const shared = b.filter((p) => set.has(p.id)).length
@@ -77,8 +77,8 @@ export function overlapRatio(a: readonly HubPluginItem[], b: readonly HubPluginI
  * 合并成「热门装机 / 最新上架」双栏：信息量不减，还消除了重复感。
  */
 export function shouldMergeInstallRanks(
-  trending: readonly HubPluginItem[],
-  popular: readonly HubPluginItem[],
+  trending: readonly Pick<HubPluginItem, 'id'>[],
+  popular: readonly Pick<HubPluginItem, 'id'>[],
 ): boolean {
   if (trending.length === 0 && popular.length === 0) return false
   return overlapRatio(trending, popular) > MERGE_OVERLAP_RATIO

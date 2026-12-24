@@ -22,7 +22,8 @@ import { FavoriteButton } from '@/components/favorite-button'
 import { fetchNewSites, fetchTrendingMeta } from '@/lib/navhub-api/catalog';
 import { reportClick } from '@/lib/navhub-api/search';
 import { recordOfflineVisit } from '@/lib/offline-recent'
-import { fetchPlugins, type HubPluginItem } from '@/lib/navhub-api/plugins';
+import { fetchMarketplaceCards } from '@/lib/navhub-api/plugins';
+import type { MarketplaceCard } from '@/lib/plugins/marketplace-card';
 import { projectHotSites, type HotSiteCard } from '@/lib/hot-site-projection';
 import { countUniqueRankPlugins, hotEmptyDescription, rankingMetric, type PluginRankGroups } from '@/lib/plugins/marketplace-rankings'
 import { RANK_DOMAINS, curatedBadge, filterByDomain, filterPluginsByDomain, parseDomain, resolveHeatMode, sortCurated, type RankDomain } from '@/lib/rank-mode'
@@ -224,7 +225,7 @@ export default function HotView({
     if (!filterQuery.trim()) return domainPluginRankings
     const q = filterQuery.trim().toLowerCase()
     // 插件排行按名称 / 描述 / 标签匹配筛选词。
-    const match = (p: HubPluginItem) =>
+    const match = (p: MarketplaceCard) =>
       p.name.toLowerCase().includes(q) ||
       (p.description ?? '').toLowerCase().includes(q) ||
       (p.tags ?? []).some((t) => t.toLowerCase().includes(q))
@@ -344,10 +345,10 @@ export default function HotView({
       fetchTrendingMeta(30, markFailed('trending')),
       fetchNewSites(30, markFailed('fresh')),
       // 插件排行四组：与服务端 loadHot 同口径（sort + limit=5），失败降级为空数组
-      fetchPlugins({ sort: 'trending', limit: 5 }, markFailed('pt')),
-      fetchPlugins({ sort: 'popular', limit: 5 }, markFailed('pp')),
-      fetchPlugins({ sort: 'rating', limit: 5 }, markFailed('pr')),
-      fetchPlugins({ sort: 'new', limit: 5 }, markFailed('pf')),
+      fetchMarketplaceCards({ sort: 'trending', limit: 5 }, markFailed('pt')),
+      fetchMarketplaceCards({ sort: 'popular', limit: 5 }, markFailed('pp')),
+      fetchMarketplaceCards({ sort: 'rating', limit: 5 }, markFailed('pr')),
+      fetchMarketplaceCards({ sort: 'new', limit: 5 }, markFailed('pf')),
     ]).then(([t, f, pt, pp, pr, pf]) => {
       if (cancelled) return
       // 失败一路不覆盖旧榜（只亮 notice）；成功一路正常覆盖，哪怕取回 0 条
@@ -394,25 +395,25 @@ export default function HotView({
       key: 'trending' as const,
       title: '飙升榜',
       icon: Flame,
-      metric: (p: HubPluginItem) => rankingMetric('trending', p),
+      metric: (p: MarketplaceCard) => rankingMetric('trending', p),
     },
     {
       key: 'popular' as const,
       title: '安装榜',
       icon: TrendingUp,
-      metric: (p: HubPluginItem) => rankingMetric('popular', p),
+      metric: (p: MarketplaceCard) => rankingMetric('popular', p),
     },
     {
       key: 'rating' as const,
       title: '口碑榜',
       icon: Star,
-      metric: (p: HubPluginItem) => rankingMetric('rating', p),
+      metric: (p: MarketplaceCard) => rankingMetric('rating', p),
     },
     {
       key: 'fresh' as const,
       title: '新作榜',
       icon: Sparkles,
-      metric: (p: HubPluginItem) => rankingMetric('fresh', p),
+      metric: (p: MarketplaceCard) => rankingMetric('fresh', p),
     },
   ]
 

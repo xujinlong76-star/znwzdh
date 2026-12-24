@@ -98,7 +98,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
     <>
       {segments.map((seg, i) =>
         seg.hit ? (
-          <mark key={i} className="rounded-sm bg-primary/15 px-0.5 text-foreground">
+          <mark key={i} className="rounded-sm bg-primary/15 px-0 text-foreground">
             {seg.text}
           </mark>
         ) : (
@@ -1012,7 +1012,7 @@ export function SearchResults({
               )}
               <button
                 type="submit"
-                className="min-h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="h-11 sm:h-10 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 搜索
               </button>

@@ -26,7 +26,7 @@ export function SiteSignalMeta({
   const health = includeHealth ? signalHealthDisplay(signal.health) : null
   if (health) {
     parts.push(
-      <span key="h" className="inline-flex items-center gap-1">
+      <span key="h" className="inline-flex whitespace-nowrap shrink-0 items-center gap-1">
         <span className={`w-1.5 h-1.5 rounded-full ${signalDotClass(health.tone)}`} aria-hidden />
         {health.label}
       </span>,
@@ -36,7 +36,7 @@ export function SiteSignalMeta({
     parts.push(
       <span
         key="p"
-        className="inline-flex items-center rounded-md bg-secondary/80 border border-border/60 px-1.5 py-px text-[10px] font-medium text-secondary-foreground"
+        className="inline-flex whitespace-nowrap shrink-0 items-center rounded-md bg-secondary/80 border border-border/60 px-1.5 py-px text-[10px] font-medium text-secondary-foreground"
       >
         {signal.pricing.label}
       </span>,

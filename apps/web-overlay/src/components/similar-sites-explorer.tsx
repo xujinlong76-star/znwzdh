@@ -843,7 +843,7 @@ export function SimilarSitesExplorer({
             variant="outline"
             size="sm"
             onClick={handleExportMarkdown}
-            className="h-8 px-2.5 text-xs gap-1 cursor-pointer"
+            className="h-11 sm:h-8 px-2.5 text-xs gap-1 cursor-pointer"
             title="将当前筛选结果导出为 Markdown 竞品表格并复制到剪贴板"
           >
             {copiedAction === 'markdown' ? (
@@ -859,7 +859,7 @@ export function SimilarSitesExplorer({
             variant="outline"
             size="sm"
             onClick={handleCopyShareLink}
-            className="h-8 px-2.5 text-xs gap-1 cursor-pointer"
+            className="h-11 min-w-11 sm:h-8 sm:min-w-0 px-2.5 text-xs gap-1 cursor-pointer"
             title="复制当前相似站点分析页面的直达分享链接"
           >
             {copiedAction === 'link' ? (
@@ -871,7 +871,7 @@ export function SimilarSitesExplorer({
           </Button>
 
           {mode === 'embedded' && (
-            <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1">
+            <Button asChild variant="outline" size="sm" className="h-11 sm:h-8 text-xs gap-1">
               <Link href={`/similar?q=${encodeURIComponent(displayTargetHost)}`}>
                 <Compass className="h-3.5 w-3.5 text-primary" />
                 <span>全景发现</span>
@@ -891,7 +891,7 @@ export function SimilarSitesExplorer({
               aria-pressed={layout === 'ranked'}
               title="榜单详情视图（显示环形相似度仪表与 5 维拆解）"
               className={cn(
-                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex h-11 min-w-11 sm:h-7 sm:min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer',
                 layout === 'ranked'
                   ? 'bg-background text-foreground shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground',
@@ -906,7 +906,7 @@ export function SimilarSitesExplorer({
               aria-pressed={layout === 'grid'}
               title="紧凑双列网格视图"
               className={cn(
-                'inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer',
+                'inline-flex h-11 min-w-11 sm:h-7 sm:min-w-0 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors cursor-pointer',
                 layout === 'grid'
                   ? 'bg-background text-foreground shadow-2xs'
                   : 'text-muted-foreground hover:text-foreground',
@@ -986,6 +986,7 @@ export function SimilarSitesExplorer({
                 <button
                   key={seg.id}
                   type="button"
+                  data-chart-bar="true"
                   disabled={!selectable}
                   onClick={() =>
                     selectable &&
@@ -1846,7 +1847,7 @@ export function SimilarSitesExplorer({
                         aria-pressed={isPinned}
                         title={isPinned ? '已固定到工作台收藏池，点击取消' : '固定到模块化工作台 DIY (/custom)'}
                         className={cn(
-                          'inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors cursor-pointer',
+                          'inline-flex h-7 min-w-11 sm:min-w-0 items-center justify-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors cursor-pointer',
                           isPinned
                             ? 'border-primary bg-primary/15 text-primary'
                             : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',

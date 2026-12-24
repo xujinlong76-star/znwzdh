@@ -87,11 +87,11 @@ export function PromoBanner({
     <div
       role="note"
       className={cn(
-        'flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground',
+        'relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-primary/20 bg-primary/5 text-xs text-foreground',
         className,
       )}
     >
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0 pr-11 sm:pr-0">
         {icon ? <span className="p-2 rounded-lg bg-primary/10 text-primary shrink-0">{icon}</span> : null}
         <div className="min-w-0">
           <span className="font-semibold text-foreground block text-sm">{title}</span>
@@ -114,7 +114,7 @@ export function PromoBanner({
           onClick={dismiss}
           aria-label={`关闭此提示，${PROMO_MUTE_DAYS} 天内不再显示`}
           title={`${PROMO_MUTE_DAYS} 天内不再显示`}
-          className="inline-flex items-center justify-center h-7 w-7 pointer-coarse:h-11 pointer-coarse:w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-primary/10 transition-colors cursor-pointer"
+          className="absolute right-2.5 top-2.5 sm:static inline-flex items-center justify-center h-11 w-11 sm:h-7 sm:w-7 pointer-coarse:h-11 pointer-coarse:w-11 rounded-lg text-muted-foreground hover:text-foreground hover:bg-primary/10 transition-colors cursor-pointer"
         >
           <X className="w-3.5 h-3.5" aria-hidden />
         </button>

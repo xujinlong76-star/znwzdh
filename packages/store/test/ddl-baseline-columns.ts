@@ -1,0 +1,93 @@
+/**
+ * 基座列清单快照（2026-12-24 生成，基底 main 2ed8ed1c3dba008db3c13b511d89a733398b0d78）。
+ *
+ * 生成口径：parseDdl(DDL.sqlite) 全部列 − COLUMN_ALTERS 已登记列 − 已知未登记 12 列
+ * （sites.title_en / categories.title_en / sites.description_en / sites.icon_key /
+ * sites.screenshot_key / sites.http_status / sites.health_ok / sites.latency_ms /
+ * sites.redirect_to / sites.health_error / categories.description / categories.icon，
+ * 排除理由见 81 线列登记审计：启动显式读列与旧库缺列实证列不许进基座清单，必须登记）。
+ * 共 556 条（76 表）。
+ *
+ * 维护规则：本清单只许删不许加。列一旦登记 COLUMN_ALTERS 或从 DDL 删除，
+ * 守卫卫生判据会报过期逼删条目；清单冻结后新增列确需豁免的，
+ * 走 ddl-alignment-guard.test.ts 的 POST_BASELINE_EXEMPTIONS 并写明理由，
+ * 禁止往本清单塞条目。表与列均字典序，守卫校验排序与无重复。
+ */
+export const BASELINE_COLUMNS: Record<string, readonly string[]> = {
+  "account": ["access_token", "access_token_expires_at", "account_id", "created_at", "id", "id_token", "password", "provider_id", "refresh_token", "refresh_token_expires_at", "scope", "updated_at", "user_id"],
+  "api_tokens": ["created_at", "expires_at", "id", "last_used_at", "name", "scopes", "token_hash"],
+  "audit_logs": ["action", "actor", "actor_kind", "created_at", "diff", "id", "ip", "target"],
+  "categories": ["anchor", "created_at", "enabled", "id", "parent_id", "sort", "title", "updated_at"],
+  "category_remaps": ["batch_id", "created_at", "field", "id", "new_leaf_id", "old_deleted_at", "old_id", "old_parent_title", "old_title", "site_id", "strategy"],
+  "collection_items": ["collection_id", "note", "site_id", "sort"],
+  "collections": ["created_at", "description", "enabled", "icon", "id", "kind", "slug", "sort", "title", "updated_at"],
+  "comparison_snapshot_shares": ["created_at", "id", "owner_identity", "published_fields", "published_json", "slug", "snapshot_id", "status", "updated_at"],
+  "comparison_snapshots": ["created_at", "id", "owner_identity", "site_ids", "snapshot_json"],
+  "crawl_sources": ["created_at", "enabled", "id", "interval_ms", "kind", "last_error", "last_run_at", "last_status", "next_run_at", "priority", "updated_at", "url"],
+  "daily_briefs": ["date", "generated_at", "opening", "opening_mode", "payload"],
+  "data_version": ["id", "version"],
+  "drama_check_states": ["created_at", "drama_key", "last_checked_at", "last_error", "latest_episode", "updated_at", "user_id"],
+  "embeddings": ["dim", "model", "site_id", "updated_at", "vector"],
+  "events": ["category_id", "created_at", "id", "kind", "meta", "query", "site_id"],
+  "favorite_ask_embeddings": ["dim", "model", "site_id", "text_hash", "updated_at", "user_id", "vector"],
+  "favorite_folders": ["created_at", "id", "name", "sort", "user_id"],
+  "favorites": ["created_at", "folder_id", "id", "note", "site_id", "updated_at", "user_id"],
+  "health_checks": ["checked_at", "error", "http_status", "id", "latency_ms", "ok", "redirect_to", "site_id"],
+  "hotlist_entries": ["fetched_at", "hot_label", "hot_value", "rank", "source", "title", "url"],
+  "hotlist_sources": ["item_count", "last_attempt_at", "last_error", "last_ok_at", "source", "status"],
+  "idempotency": ["created_at", "key", "response"],
+  "identity_aliases": ["alias", "canonical", "created_at"],
+  "identity_merges": ["created_at", "id", "source", "stats", "status", "target"],
+  "jobs": ["attempts", "created_at", "error", "id", "kind", "payload", "status", "updated_at"],
+  "llm_model_prices": ["completion_per_1k_rmb", "model", "prompt_per_1k_rmb", "updated_at"],
+  "llm_quota_reservations": ["created_at", "expires_at", "id", "identity", "reserved_calls", "reserved_tokens", "source"],
+  "llm_usage": ["completion_tokens", "created_at", "error_code", "id", "identity", "latency_ms", "model", "ok", "prompt_tokens", "scenario", "source", "thinking"],
+  "notifications": ["body", "created_at", "id", "identity", "kind", "read_at", "title"],
+  "plugin_author_profiles": ["avatar", "bio", "created_at", "display_name", "donate_url", "links", "owner_key", "updated_at"],
+  "plugin_embeddings": ["dim", "model", "slug", "updated_at", "vector"],
+  "plugin_installs": ["identity", "installed_at", "meta", "plugin_id", "removed_at", "version"],
+  "plugin_reports": ["created_at", "identity", "ip", "plugin_id", "reason"],
+  "plugin_review_helpful_votes": ["created_at", "identity", "review_id"],
+  "plugin_review_reports": ["created_at", "identity", "ip", "reason", "review_id"],
+  "plugin_reviews": ["content", "created_at", "id", "identity", "installed_version", "plugin_id", "rating", "title", "updated_at"],
+  "plugin_stars": ["created_at", "identity", "plugin_id"],
+  "plugin_taps": ["created_at", "description", "enabled", "id", "last_synced_at", "name", "plugin_count", "sync_locked_until", "updated_at", "url", "url_normalized"],
+  "plugin_versions": ["changelog", "checksum", "created_at", "id", "manifest", "plugin_id", "published_at", "version"],
+  "plugins": ["author", "author_kind", "created_at", "description", "homepage", "icon", "id", "install_count", "kind", "license", "manifest", "name", "published_at", "report_count", "review_note", "reviewed_at", "slug", "source", "star_count", "status", "tags", "updated_at", "version"],
+  "public_pages": ["created_at", "description", "folder_id", "id", "owner_identity", "slug", "status", "title", "updated_at"],
+  "query_site_ctr": ["clicks", "impressions", "query_norm", "score", "searches", "site_id", "updated_at"],
+  "revoked_users": ["revoked_before", "user_id"],
+  "screenshot_captures": ["asset_key", "attempts", "bytes", "captured_at", "created_at", "error", "failures", "height", "last_attempt_at", "site_id", "status", "updated_at", "width"],
+  "search_history": ["created_at", "id", "query", "result_count", "user_id"],
+  "session": ["created_at", "expires_at", "id", "ip_address", "token", "updated_at", "user_agent", "user_id"],
+  "sessions": ["created_at", "expires_at", "token", "user_id"],
+  "short_links": ["clicks", "code", "created_at", "plugin_slug", "target"],
+  "site_archives": ["byte_size", "captured_at", "created_at", "excerpt", "html_content", "id", "read_time_minutes", "site_id", "tags", "title", "url"],
+  "site_facets": ["facet_key", "facet_value", "site_id"],
+  "site_id_aliases": ["canonical_site_id", "merged_at", "old_site_id", "old_title", "old_url", "reason"],
+  "site_prices": ["amount_minor", "created_at", "currency", "free_tier_limit", "id", "owner_identity", "period", "site_id", "source_type", "source_url", "updated_at", "verified_at"],
+  "site_radar": ["model", "payload", "site_id", "updated_at"],
+  "site_relations": ["confidence", "created_at", "id", "is_free_or_open_source", "note", "relation_type", "source_site_id", "target_site_id", "target_title", "target_url", "updated_at"],
+  "site_tags": ["site_id", "tag_id"],
+  "sites": ["category_id", "created_at", "enabled", "featured", "fts_tokens", "id", "pinyin_full", "pinyin_initials", "sort", "source", "status", "title", "updated_at", "url", "weight"],
+  "system_states": ["key", "updated_at", "value"],
+  "tag_aliases": ["alias", "created_at", "tag_id"],
+  "tags": ["created_at", "id", "name", "slug"],
+  "taxonomy_proposals": ["applied_at", "confidence", "created_at", "current_value", "id", "kind", "meta", "reason", "status", "suggested_value", "target_id", "target_title"],
+  "user": ["created_at", "email", "email_verified", "id", "image", "name", "updated_at"],
+  "user_custom_sites": ["created_at", "id", "note", "sort_order", "title", "updated_at", "url", "user_id"],
+  "user_import_vault_conflict_snapshots": ["created_at", "envelope", "id", "revision", "user_id"],
+  "user_import_vault_sync": ["deleted_at", "envelope", "envelope_version", "revision", "updated_at", "user_id"],
+  "user_llm_configs": ["created_at", "identity", "provider", "updated_at"],
+  "user_profiles": ["favorite_site_ids", "search_count", "top_categories", "top_tags", "updated_at", "user_id", "visited_site_ids"],
+  "user_settings": ["created_at", "favorite_signal_cutoff", "identity", "personalization_enabled", "updated_at"],
+  "user_sync_state": ["domain", "identity", "last_error_code", "last_failure_at", "last_success_at", "updated_at"],
+  "user_vault_sync": ["payload", "updated_at", "user_id", "version"],
+  "users": ["created_at", "id", "password_hash", "role", "username"],
+  "verification": ["created_at", "expires_at", "id", "identifier", "updated_at", "value"],
+  "video_categories": ["created_at", "description", "enabled", "harvest_policy", "icon", "id", "sort", "title", "updated_at"],
+  "video_items": ["author", "category_id", "created_at", "description", "duration_sec", "enabled", "external_id", "freshness_score", "health_status", "href", "icon", "id", "payload", "pinned", "platform", "published_at", "quality_score", "sort", "source_type", "title", "updated_at"],
+  "video_replacements": ["category_id", "category_title", "created_at", "id", "new_item", "old_item", "reason", "rolled_back", "score_diff", "trend_keyword"],
+  "wanted_searches": ["corrected_query", "created_at", "id", "identity", "notified_at", "notified_site_id", "query", "status"],
+  "watch_entries": ["cadence", "created_at", "deleted_at", "dismissed_on", "drama_key", "episode", "icon", "id", "last_progress_at", "platform_site_id", "platform_title", "play_url", "priority", "remind", "title", "updated_at", "user_id"],
+};

@@ -12,7 +12,15 @@
  *   4. COLUMN_ALTERS 每条登记必须双写 sqlite/pg 定义且表真实存在；
  *   5. scripts/ 里对真实库建表的表必须在双 DDL（或 migrate 建表）中有登记，
  *      脚本独有建表走 allowlist —— category_remaps 原仅 taxonomy-migrate
- *      脚本建表、双 DDL 缺失（#299 补表前状态）正是这类漂移的真实旧错。
+ *      脚本建表、双 DDL 缺失（#299 补表前状态）正是这类漂移的真实旧错；
+ *   6. DDL 列 → COLUMN_ALTERS 登记方向（2026-12-24，92 线规格）：当前 DDL 有、
+ *      未登记、又不在基座列清单快照（ddl-baseline-columns.ts）与豁免登记里的列
+ *      即红 —— 往双 DDL 加列不登记时存量库永远缺列（title_en 等 12 列旧错），
+ *      快照冻结后任何迟加列都不在清单内，效果等价于遍历提交历史判定迟加，
+ *      但不依赖 git 历史。范围边界：一期只覆盖 driver.ts 双 DDL 的列，
+ *      migrate.ts/migrations 内建表（约 20 表）的列迟加史未覆盖（二期另单）。
+ *      落地顺序：本守卫与 12 列登记同批或排其后合并，禁止先于登记单独合入
+ *      main 挂红（当前未登记态恰红 12 列为 R7 先红证据）。
  *
  * R7 证伪：文末 replay 用例把真实旧错状态喂给同一套 checker ——
  * category_remaps 无豁免时必须报 script-table 缺口、PG 侧删表/删列必须报
@@ -23,7 +31,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DDL } from "../src/driver.ts";
-import { COLUMN_ALTERS } from "../src/migrate.ts";
+import { COLUMN_ALTERS, type ColumnAlter } from "../src/migrate.ts";
+import { BASELINE_COLUMNS } from "./ddl-baseline-columns.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -323,6 +332,107 @@ export function findAlignmentProblems(input: AlignmentInput): string[] {
   return problems;
 }
 
+/**
+ * 基座清单冻结后新增列的豁免：每条必须写明为何存量库不需要 ALTER 补列
+ * （典型：整表新建的列由 CREATE TABLE IF NOT EXISTS 整表补齐、better-auth 上游列）。
+ * 不许往 BASELINE_COLUMNS 里加条目（生成物只缩不增），豁免走这里并在 PR 里自证；
+ * 卫生判据同 allowlist：缺理由 / 已登记 / 列不在 DDL / 与基座清单重复均变红。
+ */
+const POST_BASELINE_EXEMPTIONS: Record<string, AllowEntry> = {
+  // "表.列": { reason: "整表新建于 <PR/日期>，存量库由 CREATE TABLE IF NOT EXISTS 整表补齐" },
+};
+
+export interface UnregisteredColumnInput {
+  sqlite: ParsedDdl;
+  pg: ParsedDdl;
+  alters: readonly ColumnAlter[];
+  baseline: Record<string, readonly string[]>;
+  exemptions: Record<string, AllowEntry>;
+}
+
+/**
+ * DDL 列 → 登记方向判据（92 线规格三类 + 附带）：
+ * A 迟加列：DDL 有、未登记、不在基座清单与豁免 → 红并点名给修法；
+ * B 基座列：清单内放行，清单卫生（已登记/不在 DDL/重复/未排序）变红逼清理；
+ * C 启动显式读列不许进清单 —— 一期以清单生成时排除已知 12 列落实（见
+ *   ddl-baseline-columns.ts 头注释），二期静态扫描另单；
+ * 附带：登记类型对账（列在 DDL 中时登记定义归一化须与 DDL 签名一致）、
+ *   登记 NOT NULL 必须带 DEFAULT（否则 ALTER 在非空表上直接失败）、重复登记。
+ */
+export function findUnregisteredColumnProblems(input: UnregisteredColumnInput): string[] {
+  const problems: string[] = [];
+  const registered = new Set<string>();
+  for (const alter of input.alters) {
+    const key = `${alter.table}.${alter.column}`;
+    if (registered.has(key)) problems.push(`COLUMN_ALTERS 重复登记 ${key}`);
+    registered.add(key);
+    for (const [dialect, parsed, def] of [
+      ["sqlite", input.sqlite, alter.sqlite],
+      ["pg", input.pg, alter.pg],
+    ] as const) {
+      const sig = parseColumnSig(def);
+      if (sig.notNull && sig.defaultValue === null) {
+        problems.push(`登记 ${key}（${dialect}）NOT NULL 无 DEFAULT，ALTER 补列在非空表上会失败：${def}`);
+      }
+      const ddlSig = parsed.tables.get(alter.table)?.get(alter.column);
+      if (ddlSig && (sig.type !== ddlSig.type || sig.notNull !== ddlSig.notNull || sig.defaultValue !== ddlSig.defaultValue)) {
+        problems.push(
+          `登记 ${key}（${dialect}）定义与 DDL 签名不一致：登记=${def}，DDL 类型=${ddlSig.type} notNull=${ddlSig.notNull} default=${ddlSig.defaultValue}`,
+        );
+      }
+    }
+  }
+
+  const baselineKeys = new Set<string>();
+  const baselineTables = Object.keys(input.baseline);
+  if (JSON.stringify(baselineTables) !== JSON.stringify([...baselineTables].sort())) {
+    problems.push("基座清单表名未字典序排序");
+  }
+  for (const [t, cols] of Object.entries(input.baseline)) {
+    if (JSON.stringify(cols) !== JSON.stringify([...cols].sort())) {
+      problems.push(`基座清单 ${t} 列名未字典序排序`);
+    }
+    for (const c of cols) {
+      const key = `${t}.${c}`;
+      if (baselineKeys.has(key)) problems.push(`基座清单重复条目 ${key}`);
+      baselineKeys.add(key);
+      if (registered.has(key)) problems.push(`基座清单条目 ${key} 已过期：已登记 COLUMN_ALTERS，应删除清单条目`);
+      if (!input.sqlite.tables.get(t)?.has(c)) problems.push(`基座清单条目 ${key} 已过期：列不在当前 DDL，应删除清单条目`);
+    }
+  }
+
+  for (const [key, entry] of Object.entries(input.exemptions)) {
+    if (!entry.reason.trim()) problems.push(`列豁免 ${key} 缺理由`);
+    const [t, c] = key.split(".");
+    if (registered.has(key)) problems.push(`列豁免 ${key} 已过期：已登记 COLUMN_ALTERS，应删除豁免`);
+    if (!input.sqlite.tables.get(t)?.has(c)) problems.push(`列豁免 ${key} 已过期：列不在当前 DDL，应删除豁免`);
+    if (baselineKeys.has(key)) problems.push(`列豁免 ${key} 与基座清单重复，应只保留一处`);
+  }
+
+  for (const [t, cols] of input.sqlite.tables) {
+    for (const c of cols.keys()) {
+      const key = `${t}.${c}`;
+      if (!registered.has(key) && !baselineKeys.has(key) && !input.exemptions[key]) {
+        problems.push(
+          `列 ${key} 未登记 COLUMN_ALTERS 且不在基座清单/豁免：存量库将缺列，请在 migrate.ts COLUMN_ALTERS 登记双写定义，或按 POST_BASELINE_EXEMPTIONS 格式登记豁免并写明理由`,
+        );
+      }
+    }
+  }
+
+  return problems;
+}
+
+function realUnregisteredInput(): UnregisteredColumnInput {
+  return {
+    sqlite: parseDdl(DDL.sqlite),
+    pg: parseDdl(DDL.pg),
+    alters: COLUMN_ALTERS,
+    baseline: BASELINE_COLUMNS,
+    exemptions: POST_BASELINE_EXEMPTIONS,
+  };
+}
+
 function realInput(): AlignmentInput {
   return {
     sqlite: parseDdl(DDL.sqlite),
@@ -396,5 +506,63 @@ describe("双后端 DDL 对齐守卫", () => {
     pgTables2.set("sites", sites2);
     const drifted = findAlignmentProblems({ ...input, pg: { ...input.pg, tables: pgTables2 } });
     expect(drifted.some((p) => p.includes("列 sites.url 双 DDL 签名不一致"))).toBe(true);
+  });
+
+  it("DDL 列均已登记 COLUMN_ALTERS 或在基座清单/豁免内（迟加列守卫）", () => {
+    expect(findUnregisteredColumnProblems(realUnregisteredInput())).toEqual([]);
+  });
+
+  it("R7 replay：摘掉一条真实登记必须报该列未登记", () => {
+    const input = realUnregisteredInput();
+    const alters = input.alters.filter((a) => !(a.table === "sites" && a.column === "slug"));
+    const problems = findUnregisteredColumnProblems({ ...input, alters });
+    expect(problems.some((p) => p.includes("列 sites.slug 未登记 COLUMN_ALTERS"))).toBe(true);
+  });
+
+  it("R7 replay：往 DDL 注入一列假新列必须报红", () => {
+    const input = realUnregisteredInput();
+    const tables = new Map(input.sqlite.tables);
+    const sites = new Map(tables.get("sites"));
+    sites.set("fake_late_column", { type: "TEXT", notNull: false, primaryKey: false, unique: false, defaultValue: null, references: null });
+    tables.set("sites", sites);
+    const problems = findUnregisteredColumnProblems({ ...input, sqlite: { ...input.sqlite, tables } });
+    expect(problems.some((p) => p.includes("列 sites.fake_late_column 未登记 COLUMN_ALTERS"))).toBe(true);
+  });
+
+  it("R7 replay：基座清单塞一条已登记列必须报过期", () => {
+    const input = realUnregisteredInput();
+    const baseline = { ...input.baseline, sites: [...(input.baseline.sites ?? []), "slug"].sort() };
+    const problems = findUnregisteredColumnProblems({ ...input, baseline });
+    expect(problems.some((p) => p.includes("基座清单条目 sites.slug 已过期"))).toBe(true);
+  });
+
+  it("R7 replay：豁免缺理由必须报红", () => {
+    const input = realUnregisteredInput();
+    const problems = findUnregisteredColumnProblems({
+      ...input,
+      exemptions: { "sites.url": { reason: "" } },
+    });
+    expect(problems.some((p) => p.includes("列豁免 sites.url 缺理由"))).toBe(true);
+  });
+
+  it("R7 replay：登记类型与 DDL 不一致、NOT NULL 无默认、重复登记必须报红", () => {
+    const input = realUnregisteredInput();
+    const wrongType = input.alters.map((a) =>
+      a.table === "sites" && a.column === "slug" ? { ...a, sqlite: "INTEGER" } : a,
+    );
+    expect(
+      findUnregisteredColumnProblems({ ...input, alters: wrongType })
+        .some((p) => p.includes("登记 sites.slug（sqlite）定义与 DDL 签名不一致")),
+    ).toBe(true);
+
+    const noDefault = [...input.alters, { table: "sites", column: "url", sqlite: "TEXT NOT NULL", pg: "TEXT NOT NULL" }];
+    const problems = findUnregisteredColumnProblems({ ...input, alters: noDefault });
+    expect(problems.some((p) => p.includes("登记 sites.url（sqlite）NOT NULL 无 DEFAULT"))).toBe(true);
+
+    const dup = [...input.alters, input.alters[0]];
+    expect(
+      findUnregisteredColumnProblems({ ...input, alters: dup })
+        .some((p) => p.includes("COLUMN_ALTERS 重复登记")),
+    ).toBe(true);
   });
 });

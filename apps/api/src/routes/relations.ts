@@ -189,8 +189,13 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }
 
     // 图谱 alternative 边同步 A 级门槛：broken/dead（或已软删消失）的
-    // 站内目标边剔除并清孤儿节点；站外未知目标（ext- 节点）无存活
-    // 证据保留并标 unchecked。非 alternative 边不是平替宣称，不动。
+    // 站内目标边剔除并清孤儿节点。无 targetSiteId 的 ext- 边按节点 url
+    // 经 findSiteByUrl 解析（与 relations GET 无 id 行同口径：只认未软删
+    // 行）再判定——metadata 兜底行命中站内 dead/broken 时图谱与 GET
+    // 一致剔除，命中可用目标标真实 healthGate；解析不到（站外未知或
+    // 软删）无存活证据保留并标 unchecked，不另造「软删剔除」。ext- id
+    // 是截断 base64 不可解码，必须用节点 url 解析。非 alternative 边
+    // 不是平替宣称，不动。
     const now = Date.now();
     const altTargetIds = [
       ...new Set(
@@ -200,15 +205,35 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       ),
     ];
     const byId = altTargetIds.length > 0 ? await ctx.repo.getSitesByIds(altTargetIds) : new Map();
+    const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
+    const extUrls = [
+      ...new Set(
+        graph.edges
+          .filter((e) => e.relationType === "alternative" && e.target.startsWith("ext-"))
+          .map((e) => nodeById.get(e.target)?.url)
+          .filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const byUrl = new Map<string, AlternativeTargetSite>();
+    await Promise.all(
+      extUrls.map(async (url) => {
+        byUrl.set(url, await ctx.repo.findSiteByUrl(url).catch(() => null));
+      }),
+    );
     const edges = graph.edges.flatMap((edge) => {
       if (edge.relationType !== "alternative") return [edge];
       if (edge.target.startsWith("ext-")) {
+        const url = nodeById.get(edge.target)?.url;
+        const target = url ? byUrl.get(url) : null;
+        if (target && isExcludedAlternativeTarget(target, now)) return [];
         return [
           {
             ...edge,
             tier: "A" as const,
             claimLabel: "对标平替",
-            healthGate: { state: "unchecked" as const, usableClaim: false, lastCheckedAt: null },
+            healthGate: target
+              ? alternativeHealthGate(target, now)
+              : { state: "unchecked" as const, usableClaim: false, lastCheckedAt: null },
           },
         ];
       }

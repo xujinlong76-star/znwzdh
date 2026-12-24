@@ -71,6 +71,21 @@ beforeAll(async () => {
     return s;
   };
 
+  // ext- 源站须在目标站建站之前创建：写入时 targetUrl 解析不到站内目标，
+  // 关系行 target_site_id 为 NULL，图谱生成 ext- 节点（321 §4 旁路形态）。
+  // 目标站随后建站不会回填该行，图谱须按节点 url 解析判定。
+  // 目标 host 首字母须互异：store ext- id 是 base64url(targetUrl) 前 12
+  // 字符，只编码到 host 首字母，同首字母 ext 节点会碰撞合并（store 域
+  // 登记另单，本线不碰 store）；夹具用 d/f/b/x/z 五个首字母绕开碰撞。
+  await mk("relextsource", "图谱ext源站", {
+    relations: [
+      { targetTitle: "巡检已失效对标平替", targetUrl: "https://d-extdead.example.com", relationType: "alternative" },
+      { targetTitle: "新鲜可用对标平替", targetUrl: "https://f-extfresh.example.com", relationType: "alternative" },
+      { targetTitle: "疑似反爬对标平替", targetUrl: "https://b-extbot.example.com", relationType: "alternative" },
+      { targetTitle: "已软删对标平替", targetUrl: "https://x-extdeleted.example.com", relationType: "alternative" },
+      { targetTitle: "站外未知平替", targetUrl: "https://z-ext-external.example.org", relationType: "alternative" },
+    ],
+  });
   await mk("relsource", "平替源站");
   await mk("relfresh", "新鲜可用对标平替");
   await mk("reldead404", "巡检已失效对标平替");
@@ -87,6 +102,10 @@ beforeAll(async () => {
   await mk("relinvfresh", "反向指向源站的新鲜站");
   await mk("relbotonly", "只有反爬与过期平替的源站");
   await mk("reldeleted", "已软删对标平替");
+  await mk("d-extdead", "ext巡检已失效对标平替");
+  await mk("f-extfresh", "ext新鲜可用对标平替");
+  await mk("b-extbot", "ext疑似反爬对标平替");
+  await mk("x-extdeleted", "ext已软删对标平替");
   // metadata 兜底源站：关系表无行、site.relations 里挂一条无 targetSiteId
   // 的 alternative，targetUrl 精确命中巡检 dead 站——兜底路同样须剔除。
   await mk("relmetasource", "元数据兜底源站", {
@@ -99,6 +118,21 @@ beforeAll(async () => {
       {
         targetTitle: "新鲜可用对标平替",
         targetUrl: "https://relfresh.example.com",
+        relationType: "alternative",
+      },
+      {
+        targetTitle: "疑似反爬对标平替",
+        targetUrl: "https://relbot.example.com",
+        relationType: "alternative",
+      },
+      {
+        targetTitle: "已软删对标平替",
+        targetUrl: "https://reldeleted.example.com",
+        relationType: "alternative",
+      },
+      {
+        targetTitle: "站外未知平替",
+        targetUrl: "https://rel-meta-external.example.org",
         relationType: "alternative",
       },
     ],
@@ -125,6 +159,10 @@ beforeAll(async () => {
   await health(ids.relinvdead!, 404, false);
   await health(ids.relinvdead!, 404, false);
   await health(ids.relinvfresh!, 200, true);
+  await health(ids["d-extdead"]!, 404, false);
+  await health(ids["d-extdead"]!, 404, false);
+  await health(ids["f-extfresh"]!, 200, true);
+  await health(ids["b-extbot"]!, 403, false, "BOT_BLOCKED: 两层探活均被拒，需浏览器层复核");
   // relunchecked / relsource / relbotonly：不写巡检记录
 
   const alt = (slug: string, title: string) => ({
@@ -173,6 +211,7 @@ beforeAll(async () => {
 
   // 软删目标：关系行还在、目标站已进回收站，不得再作对标平替推荐
   await ctx.repo.deleteSite(ids.reldeleted!);
+  await ctx.repo.deleteSite(ids["x-extdeleted"]!);
 
   // 只有 bot + stale 平替的源站：carryoverUsable 必须为 false
   await ctx.repo.setSiteRelations(ids.relbotonly!, [
@@ -317,5 +356,56 @@ describe("A 级 relations 平替门槛（149 §5）", () => {
         (e) => e.relationType === "related" && e.target === ids.reldead404,
       ),
     ).toBe(true);
+  });
+
+  it("图谱 ext- alternative 边按节点 url 解析与 GET 同口径：dead 剔除、fresh 可用、bot 保留、软删/站外解析不到保留 unchecked", async () => {
+    // 同一无 id 行 GET 口径先钉住，图谱断言与之逐项一致
+    const getRes = await app.inject({ method: "GET", url: `/api/sites/${ids.relextsource}/relations` });
+    const getAltUrls = (getRes.json().all as Row[])
+      .filter((r) => r.relationType === "alternative")
+      .map((r) => r.targetUrl);
+    expect(getAltUrls).not.toContain("https://d-extdead.example.com");
+    expect(getAltUrls).toContain("https://f-extfresh.example.com");
+    expect(getAltUrls).toContain("https://x-extdeleted.example.com");
+    const res = await app.inject({ method: "GET", url: `/api/sites/${ids.relextsource}/graph?maxNeighbors=50` });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    type Node = { id: string; url?: string };
+    type Edge = {
+      target: string;
+      relationType: string;
+      tier?: string;
+      claimLabel?: string;
+      healthGate?: { state: string; usableClaim: boolean; lastCheckedAt: number | null };
+    };
+    const nodeById = new Map((body.nodes as Node[]).map((n) => [n.id, n]));
+    const altEdges = (body.edges as Edge[]).filter((e) => e.relationType === "alternative");
+    // 夹具确为 ext- 边（target_site_id 未回填），不是 id 边冒充覆盖
+    for (const e of altEdges) expect(e.target.startsWith("ext-")).toBe(true);
+    const edgeByUrl = new Map(altEdges.map((e) => [nodeById.get(e.target)?.url, e]));
+    // dead URL 的 ext- 边与节点 absent（与 GET 剔除同口径）
+    expect(edgeByUrl.has("https://d-extdead.example.com")).toBe(false);
+    expect((body.nodes as Node[]).map((n) => n.url)).not.toContain("https://d-extdead.example.com");
+    // fresh URL 边不再 unchecked：fresh-accessible 且 usableClaim=true
+    expect(edgeByUrl.get("https://f-extfresh.example.com")?.healthGate).toMatchObject({
+      state: "fresh-accessible",
+      usableClaim: true,
+    });
+    expect(edgeByUrl.get("https://f-extfresh.example.com")?.tier).toBe("A");
+    // bot URL 边保留 suspect-bot、usableClaim=false
+    expect(edgeByUrl.get("https://b-extbot.example.com")?.healthGate).toMatchObject({
+      state: "suspect-bot",
+      usableClaim: false,
+    });
+    // 软删目标 findSiteByUrl 解析不到、站外未知同样解析不到：与 GET 无 id 行
+    // 同口径保留 unchecked，不另造「软删剔除」
+    expect(edgeByUrl.get("https://x-extdeleted.example.com")?.healthGate).toMatchObject({
+      state: "unchecked",
+      usableClaim: false,
+    });
+    expect(edgeByUrl.get("https://z-ext-external.example.org")?.healthGate).toMatchObject({
+      state: "unchecked",
+      usableClaim: false,
+    });
   });
 });

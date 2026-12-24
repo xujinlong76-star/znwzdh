@@ -41,6 +41,21 @@ interface SnapshotCache {
   loadedAt: number
   sites: EnrichedHubSite[]
   categories: RawCategory[]
+  /** 分类与全部站点页都取到才为 true；残缺快照的零命中不可判真缺失 */
+  complete: boolean
+}
+
+/**
+ * 上游临时不可用：direct lookup 失败且本地快照残缺时，零命中分不清
+ * 「真缺失」与「数据没取到」。抛错而非回空报告——空报告会被详情页
+ * 'use cache' 钉住成真 404（Next 不缓存抛错的 use cache 结果，
+ * 与 brief.ts 同口径），恢复后下一次请求立即重读。
+ */
+export class SimilarLookupUnavailableError extends Error {
+  constructor() {
+    super('similar-lookup-unavailable')
+    this.name = 'SimilarLookupUnavailableError'
+  }
 }
 
 const SNAPSHOT_TTL_MS = 60_000
@@ -242,10 +257,12 @@ export async function loadCatalogSnapshot(): Promise<SnapshotCache> {
         sites.push(s)
       }
     }
+    const complete = Array.isArray(categories) && pages.every((page) => Array.isArray(page))
     const snap: SnapshotCache = {
       loadedAt: performance.now(),
       sites,
       categories: Array.isArray(categories) ? categories : [],
+      complete,
     }
     // 完整性闸：hubGet 对超时/非 2xx/非法 JSON 一律返回 null，任一页或分类
     // 失败时这份快照就是残缺的。残缺快照绝不入缓存、更不覆盖上一份完整
@@ -253,7 +270,6 @@ export async function loadCatalogSnapshot(): Promise<SnapshotCache> {
     // 目标站落在缺页时零命中下发 noindex 并被页面缓存放大。已有完整旧
     // 快照就继续用它（loadedAt 不刷新，下个请求仍重试刷新）；冷启动无旧
     // 快照时只返回本次部分结果、不写缓存，下个请求立即重试。
-    const complete = Array.isArray(categories) && pages.every((page) => Array.isArray(page))
     if (!complete) return cachedSnapshot ?? snap
     cachedSnapshot = snap
     return snap
@@ -893,6 +909,9 @@ export async function lookupSimilarSitesServer(
       resolved.matchType,
       q,
     )
+    if (rep.items.length === 0 && !snapshot.complete) {
+      throw new SimilarLookupUnavailableError()
+    }
     return { ...rep, appliedConstraints: parsedConstraints, externalPreview: null }
   }
 
@@ -931,6 +950,9 @@ export async function lookupSimilarSitesServer(
     }
   }
   const rep = computeLocalTopicReport(effectiveTopic, snapshot.sites, snapshot.categories, params)
+  if (rep.items.length === 0 && !snapshot.complete) {
+    throw new SimilarLookupUnavailableError()
+  }
   return { ...rep, query: q, appliedConstraints: parsedConstraints, externalPreview }
 }
 

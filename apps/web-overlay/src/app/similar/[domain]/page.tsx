@@ -31,6 +31,9 @@ async function loadSimilarReport(domain: string, limit: number) {
   'use cache'
   cacheLife({ stale: 300, revalidate: 3600, expire: 86400 })
   cacheTag(HUB_CACHE_TAG)
+  // 构建哨兵短路：上游临时失败时 lookup 抛 unavailable（不落真缺失），
+  // 哨兵若打上游会在无中枢的构建期把预渲染拖成 500；哨兵恒零命中 404 壳。
+  if (domain === '__cc-prerender__') return null
   return lookupSimilarSitesServer(domain, { limit })
 }
 

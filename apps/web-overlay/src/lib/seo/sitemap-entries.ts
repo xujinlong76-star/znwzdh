@@ -20,6 +20,8 @@ import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from './thresho
 
 export interface SiteRef {
   id: string
+  /** 站点 URL（view=sitemap 提供）；平替种子同源判定按域名匹配目标站 */
+  url?: string | null
   updatedAt?: number | null
   /** 分类计数的双指针（建站时父级与子级都挂；计数只取主指针） */
   categoryId?: string | null
@@ -280,22 +282,58 @@ export const SIMILAR_SEED_DOMAINS = [
 /** 域名形状校验：小写主机名（可含连字符与多级子域），拒绝 scheme/路径/空白/端口 */
 const DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/
 
+/** URL → 可注册域名（去 www/子域；com.cn 等双段后缀取三段），解析失败回空串 */
+function registrableDomainOf(url: string | null | undefined): string {
+  if (typeof url !== 'string' || !url.trim()) return ''
+  let host = ''
+  try {
+    host = new URL(url.trim()).hostname.toLowerCase().replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+  const parts = host.split('.').filter(Boolean)
+  if (parts.length <= 2) return host
+  const lastTwo = parts.slice(-2).join('.')
+  return /^(com|org|net|gov|edu|ac|co)\.[a-z]{2}$/.test(lastTwo)
+    ? parts.slice(-3).join('.')
+    : lastTwo
+}
+
 /**
  * 生成 sitemap 的平替详情页入口：去重、跳过非法域名。
+ *
+ * 传 sites（sitemap 已取的同一份活跃站点清单）时做同源资格判定，
+ * 不逐种子发 lookup 请求：目标站必须在册启用、且同主分类至少有
+ * 一个启用候选——同分类候选在详情本地报告里必然计分入围
+ * （categoryScore=1，校准分 ≥20），故入地图的种子详情必有内容
+ * 回 200 自 canonical；目标缺席/停用/同分类孤站的种子详情零命中
+ * 真 404，绝不提交。判定保守：靠标签/语义命中的种子会被漏掉，
+ * 漏提交可接受，提交死链不可接受。不传 sites 保留纯清单口径
+ * （仅供单测与无清单调用方，sitemap 接线必须传）。
  * @param origin 站点根地址
  * @param domains 精选域名清单，默认取 SIMILAR_SEED_DOMAINS
+ * @param sites 同一份活跃站点清单（view=sitemap 形状）
  * @returns 平替详情页的 sitemap 条目
  */
 export function similarEntries(
   origin: string,
   domains: readonly string[] = SIMILAR_SEED_DOMAINS,
+  sites?: readonly SiteRef[],
 ): MetadataRoute.Sitemap {
+  const eligible = (domain: string): boolean => {
+    if (!sites) return true
+    const enabled = sites.filter((s) => s && s.enabled !== false)
+    const target = enabled.find((s) => registrableDomainOf(s.url) === domain)
+    if (!target || !target.categoryId) return false
+    return enabled.some((s) => s.id !== target.id && s.categoryId === target.categoryId)
+  }
   const seen = new Set<string>()
   const out: MetadataRoute.Sitemap = []
   for (const raw of domains ?? []) {
     const domain = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
     if (!domain || !DOMAIN_RE.test(domain) || seen.has(domain)) continue
     seen.add(domain)
+    if (!eligible(domain)) continue
     out.push({
       url: `${normOrigin(origin)}/similar/${encodeURIComponent(domain)}`,
     })

@@ -12,6 +12,7 @@ import {
   countCategorySites,
   sceneEntries,
   similarEntries,
+  SIMILAR_SEED_DOMAINS,
   siteEntries,
   staticEntries,
   tagEntries,
@@ -188,9 +189,10 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
 
   return [
     ...staticEntries(origin),
-    // 平替详情页精选种子：恢复线上已提交的 5 条 /similar/{domain}，
-    // 不扩围批量提交（口径见 sitemap-entries.ts SIMILAR_SEED_DOMAINS）。
-    ...similarEntries(origin),
+    // 平替详情页精选种子：与详情同源判定——复用上面同一份活跃站点
+    // 清单，目标站在册且同分类有候选才提交（详情必 200 有内容），
+    // 不逐种子发 lookup 请求（口径见 sitemap-entries similarEntries）。
+    ...similarEntries(origin, SIMILAR_SEED_DOMAINS, sites),
     ...siteEntries(origin, sites),
     ...tagEntries(origin, tags ?? [], MIN_SITES_FOR_TAG_INDEX),
     // 根页也要进 sitemap：新树里它是一级导航入口，站点数来自子树聚合。

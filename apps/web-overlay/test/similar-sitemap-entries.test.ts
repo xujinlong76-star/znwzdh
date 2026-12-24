@@ -55,6 +55,6 @@ describe('similarEntries（平替详情页精选种子）', () => {
     const hit = candidates.find((q) => q.replace(/\\/g, '/').includes('/web-overlay/') && existsSync(q))
     if (!hit) throw new Error('无法定位 sitemap.ts')
     const text = readFileSync(hit, 'utf8')
-    expect(text).toContain('...similarEntries(origin)')
+    expect(text).toContain('...similarEntries(origin, SIMILAR_SEED_DOMAINS, sites)')
   })
 })

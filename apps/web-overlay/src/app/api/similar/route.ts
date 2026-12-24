@@ -3,6 +3,7 @@ import {
   getSimilarSuggestionsServer,
   getSiteSimilarInsightsServer,
   lookupSimilarSitesServer,
+  SimilarLookupUnavailableError,
 } from '@/lib/server/similar-fallback'
 import type { HubSimilarQueryParams, HubSimilarScopeFilter, HubSimilarSortBy } from '@/lib/navhub-api/similar';
 
@@ -61,7 +62,20 @@ export async function GET(req: NextRequest) {
   if (!q) {
     return NextResponse.json({ error: '请输入要查询的网址、域名或站点名称' }, { status: 400 })
   }
-  const report = await lookupSimilarSitesServer(q, params)
+  let report
+  try {
+    report = await lookupSimilarSitesServer(q, params)
+  } catch (err) {
+    // 上游临时失败不是真缺失：503 + no-store，恢复后立即重读，
+    // 绝不把抖动缓存成 404 空报告。
+    if (err instanceof SimilarLookupUnavailableError) {
+      return NextResponse.json(
+        { error: '相似站点服务暂时不可用' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+    throw err
+  }
   if (!report) {
     return NextResponse.json({ error: '暂未找到相似站点' }, { status: 404 })
   }

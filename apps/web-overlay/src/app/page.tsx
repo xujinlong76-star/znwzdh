@@ -8,7 +8,7 @@ import { HUB_CACHE_TAG } from "@/lib/server/hub-cache";
 import type { HubPluginItem } from '@/lib/navhub-api/plugins';
 import { Metadata } from "next/types";
 import { getProcessedData } from "@/lib/data-loader";
-import { buildHomeCategoryIndex, trimInitialCategory, type HomeCategoryIndex } from "@/lib/modular/category-index";
+import { buildHomeCategoryIndex, trimInitialCategoryForFirstScreen, type HomeCategoryIndex } from "@/lib/modular/category-index";
 import { collectDramaSites, countCategorySites } from "@/lib/drama-sites";
 import { getFirstDramaPoster } from "@/lib/server/cinema-media";
 import type { CinemaInitialData } from "@/components/home-drama-cinema";
@@ -510,9 +510,14 @@ export default async function HomePage({ params }: { params?: Promise<{ mode?: s
   // 影院首屏数据（cinemaInitial）已在上面用全量树算好，不受分片影响。
   const ssrCategoryLimit = homeInitialSsrCategories();
   const fullItems = navigationData?.navigationItems ?? [];
+  const itemsPerGroup = homeInitialItemsPerGroup();
   const initialItems = (
     ssrCategoryLimit > 0 ? fullItems.slice(0, ssrCategoryLimit) : fullItems
-  ).map((cat) => trimInitialCategory(cat, homeInitialItemsPerGroup()));
+  ).map((cat, idx) =>
+    trimInitialCategoryForFirstScreen(cat, itemsPerGroup, {
+      spotlightCount: idx === 0 ? 4 : 0,
+    }),
+  );
   const initialNavigationData = {
     navigationItems: initialItems,
     // 运维侧替换历史不参与首页渲染；无需随 flight 下发。

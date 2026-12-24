@@ -30,11 +30,14 @@ export function clampMetaDescription(
  * 第一」这类词。空描述时仍用站点名 + 真实字段兜底，绝不留白。
  */
 export function siteMetaDescription(
-  site: Pick<HubSite, 'title' | 'description' | 'tags'>,
+  site: Pick<HubSite, 'title' | 'description' | 'seoDescription' | 'tags'>,
   categoryName: string | null,
   factFields?: MetaFactField[] | null,
 ): string {
-  const raw = (site.description ?? '').trim()
+  // seoDescription 是详情 meta 专用文案（120–160字），优先于短 description；
+  // 缺失/空白退回 description 旧合成口径。
+  const seo = (site.seoDescription ?? '').trim()
+  const raw = seo || (site.description ?? '').trim()
   // 核验事实后缀（轮次27）：预留后缀长度截断正文，保证后缀完整不被切半句；
   // 后缀本身过长（>90）时放弃后缀，宁缺勿挤掉站点本身是干什么的。
   const factRaw = verifiedFactMetaSuffix(factFields)

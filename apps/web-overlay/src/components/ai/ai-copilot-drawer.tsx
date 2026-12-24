@@ -471,7 +471,7 @@ export function AiCopilotDrawer() {
               key={idx}
               href={safe}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="nofollow noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4 hover:text-primary/80 transition-colors"
             >
               <span>{title}</span>

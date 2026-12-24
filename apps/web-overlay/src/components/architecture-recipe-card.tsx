@@ -267,7 +267,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
                 <a
                   href={safeHref(layer.recommended.url)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="nofollow noopener noreferrer"
                   className="font-bold text-primary hover:underline flex items-center gap-1"
                 >
                   {layer.recommended.title}
@@ -288,7 +288,7 @@ export function ArchitectureRecipeCard({ recipe }: ArchitectureRecipeCardProps) 
                     key={alt.id}
                     href={safeHref(alt.url)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="nofollow noopener noreferrer"
                     className="hover:text-foreground underline decoration-dotted"
                   >
                     {alt.title}

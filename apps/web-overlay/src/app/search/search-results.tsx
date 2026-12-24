@@ -342,6 +342,9 @@ function EngineLinks({ q, heading }: { q: string; heading: string }) {
         <Globe className="h-3.5 w-3.5 text-primary" />
         {heading}
       </p>
+      <p className="text-[11px] text-muted-foreground">
+        点击后将在新窗口打开第三方搜索引擎，你的搜索词会发送给该引擎。
+      </p>
       <div className="flex flex-wrap gap-2">
         {buildZeroResultEngines(q).map((engine) => (
           <a
@@ -349,6 +352,7 @@ function EngineLinks({ q, heading }: { q: string; heading: string }) {
             href={safeHref(engine.url)}
             target="_blank"
             rel="noopener noreferrer nofollow"
+            aria-label={`${engine.name}，在新窗口打开`}
             className="inline-flex min-h-11 items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-colors shadow-2xs hover:bg-accent"
           >
             <span>{engine.name}</span>

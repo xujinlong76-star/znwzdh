@@ -230,7 +230,8 @@ describe('resolveSiteThumbnail：不安全 URL 一律拒绝', () => {
 })
 
 describe('navigation-card.tsx：视觉槽接线守则', () => {
-  const cardSrc = readSrc('src/components/navigation-card.tsx')
+  // CardThumbnailVisual 已拆到 navigation-card-parts.tsx（棘轮拆分），断言读两文件拼接
+  const cardSrc = readSrc('src/components/navigation-card.tsx') + readSrc('src/components/navigation-card-parts.tsx')
 
   it('卡片引用缩略图解析器，而不是自己拼 URL', () => {
     expect(cardSrc).toContain("from '@/lib/site-thumbnails'")

@@ -29,21 +29,11 @@ import { encodeKeysetCursor, siteKeysetValues } from "@navhub/store";
 import { isPubliclyVisibleSite } from "../storage.ts";
 import { resolveSiteCardSignalsBatch, resolveSiteDecision } from "../site-decision.ts";
 import type { AppContext } from "../context.ts";
+import { findVisibleSite, parseSiteStatusFilter } from "./sites-route-helpers.ts";
 
 // 注册站点路由：站点 CRUD、详情、搜索与可见性（读公开，写需 write）
 export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
   const ctx = opts.ctx;
-
-  /**
-   * status 查询白名单：与 core 的 SiteStatus 取值保持一致。
-   * 此前 `status: q.status as never` 把任意字符串直接透进仓储过滤条件——既无意义
-   * 也绕过了类型约束，这里收敛为「命中白名单才生效，否则视为不过滤」。
-   */
-  const SITE_STATUS_FILTERS = ["active", "pending", "broken", "archived"] as const;
-  const parseStatusFilter = (v: unknown): (typeof SITE_STATUS_FILTERS)[number] | undefined =>
-    typeof v === "string" && (SITE_STATUS_FILTERS as readonly string[]).includes(v)
-      ? (v as (typeof SITE_STATUS_FILTERS)[number])
-      : undefined;
 
   /* ------------------------------ 站点 ------------------------------ */
 
@@ -97,7 +87,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const maySeeUnpublished = canSeeUnpublishedSites(ctx, req as never);
     const facetFilter = clampFacets(q.facets, { allowUncontrolled: maySeeUnpublished });
     if (facetFilter.error) return badRequest(reply, "参数无效", facetFilter.error);
-    const requestedStatus = parseStatusFilter(q.status);
+    const requestedStatus = parseSiteStatusFilter(q.status);
     if (!maySeeUnpublished && requestedStatus && requestedStatus !== "active" && requestedStatus !== "broken") {
       return [];
     }
@@ -155,15 +145,6 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     return site;
   });
 
-    // 取可见站点：未公开站点仅对有权限者可见，否则返回 null
-  const findVisibleSite = async (req: unknown, id: string) => {
-    const site = await ctx.repo.getSite(id);
-    if (!site) return null;
-    if (!isPubliclyVisibleSite(site) && !canSeeUnpublishedSites(ctx, req as never)) {
-      return null;
-    }
-    return site;
-  };
 
   /**
    * 基于共享标签发现相似站点（详情页相似推荐增强）
@@ -172,7 +153,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const { id } = req.params as { id: string };
     const q = (req.query ?? {}) as Record<string, unknown>;
     const limit = Math.min(Math.max(Number(q.limit) || 6, 1), 24);
-    const site = await findVisibleSite(req, id);
+    const site = await findVisibleSite(ctx, req, id);
     if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
     return ctx.repo.listSimilarSitesByTags(site.id, limit);
   });
@@ -189,7 +170,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const q = (req.query ?? {}) as Record<string, unknown>;
     // 小数/Infinity 不得直达 SQL LIMIT（datatype mismatch 500，#844）：走 parseIntParam 统一口径。
     const limit = parseIntParam(q.limit, 30, 1, 90);
-    const site = await findVisibleSite(req, id);
+    const site = await findVisibleSite(ctx, req, id);
     if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
     const recent = await ctx.repo.recentHealthChecks(site.id, limit);
     // recentHealthChecks 返回新→旧；sparkline 需要旧→新，直接反转
@@ -204,7 +185,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
    */
   app.get("/api/sites/:id/decision", { config: { scope: "public", cache: { maxAge: 60, etag: true } } }, async (req, reply) => {
     const { id } = req.params as { id: string };
-    const site = await findVisibleSite(req, id);
+    const site = await findVisibleSite(ctx, req, id);
     if (!site) return sendError(reply, 404, "NOT_FOUND", "站点不存在");
     return resolveSiteDecision(ctx, site);
   });
@@ -259,7 +240,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     },
     async (req, reply) => {
     const { id } = req.params as { id: string };
-    const site = await findVisibleSite(req, id);
+    const site = await findVisibleSite(ctx, req, id);
     if (!site) {
       return sendError(reply, 404, undefined, "站点不存在");
     }
@@ -472,7 +453,7 @@ ${peerContext}
     },
     async (req, reply) => {
       const { id } = req.params as { id: string };
-      const site = await findVisibleSite(req, id);
+      const site = await findVisibleSite(ctx, req, id);
       if (!site) {
         return sendError(reply, 404, undefined, "站点不存在");
       }

@@ -55,6 +55,7 @@ import {
   type DirectoryLink, type NavigationContentProps,
 } from './navigation-content-support'
 import { NavigationSidebar } from './navigation-content-sidebar'
+import { useHomeToolbarActions } from './navigation-content-toolbar-actions'
 
 import { useOverlayBehavior } from '@/components/ui/overlay'
 import {
@@ -851,35 +852,13 @@ export function NavigationContent({
     syncWorkspaceToUrl(activeWorkspace)
   }, [activeWorkspace])
 
-  /**
-   * P0-2：工具栏 7 个打开/切换回调全部 useCallback 化——它们传给 memo 的
-   * NavigationToolbar（onOpenTools 与 HalfScreenDock 共用），内联写法每轮
-   * 新建身份会让工具栏 memo 恒失效。setX 均为 React 稳定 setter，空依赖即可。
-   * handleCloseSidebar 同理服务 memo 的 Sidebar（onClose）。
-   */
-  const handleToggleSidebar = useCallback(() => setIsSidebarOpen((open) => !open), [])
-  const handleCloseSidebar = useCallback(() => setIsSidebarOpen(false), [])
-  const handleOpenTools = useCallback(() => setIsToolsOpen(true), [])
-  const handleOpenShortcuts = useCallback(() => setIsShortcutsOpen(true), [])
-  const handleOpenTodayCenter = useCallback(() => {
-    setTodayTab('focus')
-    setTodayOpen(true)
-  }, [])
-  const handleOpenWidgetBox = useCallback(() => {
-    setTodayTab('widgets')
-    setTodayOpen(true)
-  }, [])
-  // F4′（SPEC §3.4 / AC-1.1d）：可选 tab 参数，缺省 'appearance' 保持旧行为；
-  // 外观浮层里的 CTA 传 'guide'，弹窗直接落在「新手向导与设首页」Tab。
-  const handleOpenAppearanceGuide = useCallback((tab: 'appearance' | 'guide' = 'appearance') => {
-    setAppearanceTab(tab)
-    setAppearanceOpen(true)
-  }, [])
-  const handleOpenAiFinder = useCallback((mode?: 'ai' | 'similar', initialQuery?: string) => {
-    setToolbarAiMode(mode ?? 'ai')
-    setToolbarAiQuery(initialQuery ?? '')
-    setToolbarAiOpen(true)
-  }, [])
+  const {
+    handleToggleSidebar, handleCloseSidebar, handleOpenTools, handleOpenShortcuts,
+    handleOpenTodayCenter, handleOpenWidgetBox, handleOpenAppearanceGuide, handleOpenAiFinder,
+  } = useHomeToolbarActions({
+    setIsSidebarOpen, setIsToolsOpen, setIsShortcutsOpen, setTodayTab, setTodayOpen,
+    setAppearanceTab, setAppearanceOpen, setToolbarAiMode, setToolbarAiQuery, setToolbarAiOpen,
+  })
 
   /**
    * P0-2：Sidebar 的 navigationData 对象字面量每轮新建会击穿 memo，

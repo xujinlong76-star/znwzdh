@@ -6,7 +6,7 @@
  *
  * 三方一致：
  *   packages/ai/src/ssrf.ts               → 引用 BLOCKED_PORTS_UNION（不再自维护字面量）
- *   apps/web-overlay/src/lib/ssrf-guard.ts → 数值副本必须与并集逐项相等
+ *   apps/web-overlay/src/lib/ssrf-ip.ts → 数值副本必须与并集逐项相等
  *   packages/core/src/ssrf-ports.ts       → KNOWN_PORT_DRIFT 必须为空（差异已归零）
  *
  * ⚠️ 本文件**不 import @navhub/core**：apps/web 的 tsconfig paths 只映射 `@/*`，
@@ -21,7 +21,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CORE_SSRF_PORTS = resolve(ROOT, "../../packages/core/src/ssrf-ports.ts");
 const AI_SRC = readFileSync(resolve(ROOT, "../../packages/ai/src/ssrf.ts"), "utf8");
-const WEB_SRC = readFileSync(resolve(ROOT, "src/lib/ssrf-guard.ts"), "utf8");
+const WEB_SRC = readFileSync(resolve(ROOT, "src/lib/ssrf-ip.ts"), "utf8"); // BLOCKED_PORTS 已拆到 ssrf-ip.ts（棘轮拆分）
 const CORE_SRC = readFileSync(CORE_SSRF_PORTS, "utf8");
 
 /** 从 core 源码里解析出 BLOCKED_PORTS_UNION 的数值数组（不 import，避免 tsc 解析问题） */

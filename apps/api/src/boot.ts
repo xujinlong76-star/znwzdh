@@ -7,9 +7,12 @@
  * 长段（>15s）每 15s 一行 event=progress、上限 12 行，区分慢与挂死。
  * listen 后链用独立前缀 [navhub-boot-post]，不计入 180s budget。
  *
- * 零泄密：只打段名/整数耗时/净化计数；err 只打错误类名或 code，
- * 不打堆栈/连接串/路径/查询内容。敏感计数键（password/secret/token 等）丢弃，
- * 计数值净化为 [A-Za-z0-9._:-]。耗时用单调时钟（performance.now），禁 Date.now。
+ * 零泄密：只打段名/整数耗时/计数；计数只收数值/布尔（字符串值一律丢弃，
+ * 不靠键黑名单），err.code 只收格式白名单（^[A-Z][A-Z0-9_]{1,31}$ 或 5 位
+ * SQLSTATE）否则回退错误类名，不打堆栈/连接串/路径/查询内容。
+ * cum 基线为 performance.timeOrigin（默认时钟 cum=performance.now() 本身，
+ * 含模块加载段，79 复核 A 项）；process_start 的 dur_ms 即入口→timer 创建
+ * 的已流逝（模块加载）并参与 slowest 比较。禁 Date.now。
  *
  * 段序即真实执行序：open_db（打开+PRAGMA+基础 DDL）→ migrations
  * （migrateColumns+版本化迁移+workspace blobs+orphan 清理，经 openDb
@@ -62,12 +65,19 @@ export function bootVerdict(cumMs: number): "ok" | "warn" | "critical" {
   return "ok";
 }
 
-export type BootCounts = Record<string, string | number | boolean>;
+/** 计数只收数值/布尔：字符串值运行时一律丢弃（79 复核 B2，防连接串/路径经任意键泄漏）。 */
+export type BootCounts = Record<string, number | boolean>;
 
 export interface BootTimerOptions {
   log?: (line: string) => void;
   /** 单调时钟（毫秒），测试注入假时钟 */
   now?: () => number;
+  /**
+   * now() 在进程原点（timeOrigin）时的读数，cum = now() - originNowMs。
+   * 默认时钟（performance.now）原点读数为 0，故 cum 含模块加载；
+   * 注入假时钟且未给 originNowMs 时以创建时刻为基线（post 链等局部计时）。
+   */
+  originNowMs?: number;
   heartbeatMs?: number;
   maxHeartbeats?: number;
   setIntervalFn?: (fn: () => void, ms: number) => ReturnType<typeof setInterval>;
@@ -98,30 +108,29 @@ export interface BootTimer {
 }
 
 const SENSITIVE_KEY = /password|secret|token|credential|api[_-]?key|authorization/i;
-
-function sanitizeValue(value: string | number | boolean): string {
-  if (typeof value === "number") return String(Math.trunc(value));
-  if (typeof value === "boolean") return value ? "1" : "0";
-  const cleaned = value.replace(/[^A-Za-z0-9._:-]/g, "_").slice(0, 64);
-  return cleaned.length > 0 ? cleaned : "_";
-}
+// err.code 格式白名单（79 复核 B1）：Node/SQLite 风格大写码或 5 位 SQLSTATE；
+// 连接串形态（如 postgres://user:<口令>@host）不匹配、回退类名，口令段不进日志。
+const ERR_CODE_RE = /^(?:[A-Z][A-Z0-9_]{1,31}|[0-9A-Z]{5})$/;
+const CLASS_NAME_RE = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/;
 
 function countsSuffix(counts?: BootCounts): string {
   if (!counts) return "";
   let out = "";
   for (const [key, value] of Object.entries(counts)) {
     if (!/^[a-z][a-z0-9_]*$/.test(key) || SENSITIVE_KEY.test(key)) continue;
-    out += ` ${key}=${sanitizeValue(value)}`;
+    // 只收数值/布尔：字符串（note/dsn/path/host 等任意键）与 NaN/Infinity 一律丢弃
+    if (typeof value === "number" && Number.isFinite(value)) out += ` ${key}=${Math.trunc(value)}`;
+    else if (typeof value === "boolean") out += ` ${key}=${value ? 1 : 0}`;
   }
   return out;
 }
 
 function errLabel(err: unknown): string {
-  const raw =
-    err instanceof Error
-      ? ((err as { code?: unknown }).code as string | undefined) || err.constructor?.name || err.name || "Error"
-      : "Error";
-  return sanitizeValue(String(raw));
+  if (!(err instanceof Error)) return "Error";
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === "string" && ERR_CODE_RE.test(code)) return code;
+  const name = err.constructor?.name || err.name || "Error";
+  return CLASS_NAME_RE.test(name) ? name : "Error";
 }
 
 export function createBootTimer(options: BootTimerOptions = {}): BootTimer {
@@ -132,13 +141,18 @@ export function createBootTimer(options: BootTimerOptions = {}): BootTimer {
   const setIntervalFn = options.setIntervalFn ?? ((fn, ms) => setInterval(fn, ms));
   const clearIntervalFn = options.clearIntervalFn ?? ((h) => clearInterval(h));
   const prefix = options.prefix ?? "[navhub-boot]";
-  const t0 = now();
+  // A 项：默认时钟 performance.now() 自 timeOrigin 计，基线 0 含模块加载；
+  // 注入时钟未给 originNowMs 时退回创建时刻基线（局部计时语义不变）。
+  const t0 = options.originNowMs ?? (options.now ? now() : 0);
   const records: BootRecord[] = [];
 
   const cumMs = () => Math.max(0, Math.round(now() - t0));
 
   function begin(phase: string): BootFinish {
-    const startedAt = now();
+    return beginAt(phase, now());
+  }
+
+  function beginAt(phase: string, startedAt: number): BootFinish {
     let heartbeats = 0;
     const handle = setIntervalFn(() => {
       if (heartbeats >= maxHeartbeats) return;
@@ -162,8 +176,9 @@ export function createBootTimer(options: BootTimerOptions = {}): BootTimer {
   return {
     records,
     start(counts) {
-      const finish = begin("process_start");
-      finish(true, { node: process.version.replace(/^v/, ""), ...counts });
+      // process_start 段 = 进程原点→此刻（模块加载+loadEnvFile），dur/cum 同为已流逝
+      const finish = beginAt("process_start", t0);
+      finish(true, { node_major: Number.parseInt(process.versions.node, 10) || 0, ...counts });
     },
     begin,
     async phase(phase, fn) {
@@ -185,9 +200,11 @@ export function createBootTimer(options: BootTimerOptions = {}): BootTimer {
     },
     summary() {
       const cum = cumMs();
-      const slowest = records
-        .filter((r) => r.phase !== "process_start")
-        .reduce<BootRecord | null>((acc, r) => (acc === null || r.durMs > acc.durMs ? r : acc), null);
+      // slowest 含 process_start：模块加载若最慢须如实归因（79 复核 A 项）
+      const slowest = records.reduce<BootRecord | null>(
+        (acc, r) => (acc === null || r.durMs > acc.durMs ? r : acc),
+        null,
+      );
       log(
         `${prefix} phase=summary event=end cum_ms=${cum} slowest=${slowest ? `${slowest.phase}:${slowest.durMs}` : "none:0"} budget_ms=${BOOT_BUDGET_MS} verdict=${bootVerdict(cum)}`,
       );
@@ -218,24 +235,28 @@ export async function runPostListenBoot(
   steps: PostListenBootSteps,
   options: BootTimerOptions = {},
 ): Promise<void> {
-  const timer = createBootTimer({ ...options, prefix: "[navhub-boot-post]" });
+  // post 链 cum 保持局部基线（链启动时刻），不与 boot budget 的进程基线混读
+  const timer = createBootTimer({
+    ...options,
+    prefix: "[navhub-boot-post]",
+    originNowMs: options.originNowMs ?? (options.now ? undefined : performance.now()),
+  });
   const finishAll = timer.begin("post_listen");
-  const run = async (name: "audit" | "taps" | "seed", fn: () => Promise<void>) => {
+  let allOk = true;
+  const run = async (name: "audit" | "taps" | "seed" | "runner", fn: () => Promise<void> | void) => {
     try {
       await timer.phase(name, fn);
     } catch (err) {
+      allOk = false;
       steps.onStepError?.(name, err);
     }
   };
   await run("audit", steps.audit);
   await run("taps", steps.taps);
   await run("seed", steps.seed);
-  try {
-    steps.startRunner();
-  } catch (err) {
-    steps.onStepError?.("runner", err);
-  }
-  finishAll(true);
+  await run("runner", steps.startRunner);
+  // C 项：任一步失败汇总行 ok=0，不再恒 ok=1 掩盖失败
+  finishAll(allOk);
 }
 
 /**

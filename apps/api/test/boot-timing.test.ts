@@ -172,8 +172,9 @@ describe("boot 分段日志规格（㊼ G1-G8，2026-12-24）", () => {
     const postIdx = lines.findIndex((l) => l.startsWith("[navhub-boot-post]"));
     expect(postIdx).toBeGreaterThan(summaryIdx);
     expect(phasesOf(lines.filter((l) => l.startsWith("[navhub-boot-post]")))).toEqual([
-      "audit", "taps", "seed", "post_listen",
+      "audit", "taps", "seed", "runner", "post_listen",
     ]);
+    expect(lines.some((l) => l.includes("phase=post_listen") && l.includes("ok=1"))).toBe(true);
   });
 });
 
@@ -242,5 +243,116 @@ describe("listen 后后台串行链（既有语义保持）", () => {
     const runnerStarts = [...mainSrc.matchAll(/runner\.start\(\)/g)];
     expect(runnerStarts).toHaveLength(1);
     expect(runnerStarts[0].index!).toBeGreaterThan(listenIdx);
+  });
+});
+
+describe("79 复核修复 A/B/C（2026-12-24，守卫先红后绿）", () => {
+  it("A cum 基线含模块加载：注入 origin 时 process_start dur/cum 记已流逝、summary cum 含之且 slowest 可为 process_start", async () => {
+    let now = 8_000; // 模拟 import 阶段已流逝 8s 后才 createBootTimer
+    const lines: string[] = [];
+    const timer = createBootTimer({ log: (l) => lines.push(l), now: () => now, originNowMs: 0 });
+    timer.start();
+    await timer.phase("open_db", async () => { now += 2_000; });
+    timer.summary();
+    expect(lines[0]).toContain("phase=process_start");
+    expect(lines[0]).toContain("dur_ms=8000");
+    expect(lines[0]).toContain("cum_ms=8000");
+    const summary = lines[lines.length - 1];
+    expect(summary).toContain("cum_ms=10000");
+    expect(summary).toContain("slowest=process_start:8000");
+  });
+
+  it("A 默认时钟以 performance.timeOrigin 为基线：process_start dur_ms == cum_ms 且 > 0", () => {
+    const lines: string[] = [];
+    const timer = createBootTimer({ log: (l) => lines.push(l) });
+    timer.start();
+    const dur = Number(/dur_ms=(\d+)/.exec(lines[0])![1]);
+    const cum = Number(/cum_ms=(\d+)/.exec(lines[0])![1]);
+    expect(cum).toBeGreaterThan(0);
+    expect(dur).toBe(cum);
+    // cum 与 performance.now()（自 timeOrigin 流逝）同量级，不是从创建时归零
+    expect(Math.abs(cum - performance.now())).toBeLessThan(5_000);
+  });
+
+  it("B1 err.code 连接串形态不泄口令：格式白名单外回退类名", async () => {
+    const lines: string[] = [];
+    const timer = createBootTimer({ log: (l) => lines.push(l) });
+    const err = new Error("connect failed FakePass123");
+    (err as { code?: unknown }).code = "postgres://user:FakePass123@dbhost:5432/prod";
+    await expect(timer.phase("open_db", async () => { throw err; })).rejects.toBe(err);
+    const line = lines.find((l) => l.includes("phase=open_db"))!;
+    expect(line).toContain("ok=0");
+    expect(line).toContain("err=Error");
+    expect(lines.join("\n")).not.toContain("FakePass123");
+    expect(lines.join("\n")).not.toContain("dbhost");
+    expect(lines.join("\n")).not.toContain("postgres");
+  });
+
+  it("B1 合法 code 保留（SQLITE_*/ERR_*/SQLSTATE），小写/超长/非字符串回退类名", async () => {
+    const cases: Array<[unknown, string]> = [
+      ["SQLITE_CANTOPEN", "err=SQLITE_CANTOPEN"],
+      ["ERR_MODULE_NOT_FOUND", "err=ERR_MODULE_NOT_FOUND"],
+      ["42P01", "err=42P01"],
+      ["23505", "err=23505"],
+      ["econnrefused", "err=Error"],
+      ["A".repeat(64), "err=Error"],
+      [5432, "err=Error"],
+    ];
+    for (const [code, expected] of cases) {
+      const lines: string[] = [];
+      const timer = createBootTimer({ log: (l) => lines.push(l) });
+      const err = new Error("boom");
+      (err as { code?: unknown }).code = code;
+      await expect(timer.phase("open_db", async () => { throw err; })).rejects.toBe(err);
+      expect(lines[0], `code=${String(code)}`).toContain(expected);
+    }
+  });
+
+  it("B2 计数只收数值/布尔：note/dsn/auth/passwd/path/host 等字符串值全丢弃", async () => {
+    const lines: string[] = [];
+    const timer = createBootTimer({ log: (l) => lines.push(l) });
+    timer.start();
+    await timer.phase("migrations", async (report) =>
+      report({
+        note: "FakePass123",
+        dsn: "postgres://user:FakePass123@dbhost/prod",
+        auth: "Bearer FakeToken123",
+        passwd: "FakePass123",
+        path: "/srv/data/navhub.db",
+        host: "db.internal",
+        version_str: "1.2.3",
+        rows: 42,
+        rebuilt: true,
+        bad_nan: Number.NaN,
+        bad_inf: Number.POSITIVE_INFINITY,
+      } as never),
+    );
+    const joined = lines.join("\n");
+    for (const leak of ["FakePass123", "FakeToken123", "dbhost", "db.internal", "navhub.db", "1.2.3", "note=", "dsn=", "auth=", "passwd=", "path=", "host=", "version_str=", "bad_nan=", "bad_inf="]) {
+      expect(joined, `不应打出 ${leak}`).not.toContain(leak);
+    }
+    expect(joined).toContain("rows=42");
+    expect(joined).toContain("rebuilt=1");
+    // node 版本改数值计数，不再打字符串 node=
+    expect(lines[0]).toMatch(/node_major=\d+/);
+    expect(lines[0]).not.toMatch(/ node=/);
+    for (const line of lines) expect(line).toMatch(LINE_RE);
+  });
+
+  it("C post_listen 任一步失败 ok=0、runner 有独立分段行", async () => {
+    const lines: string[] = [];
+    await runPostListenBoot(
+      {
+        audit: async () => { throw new Error("audit boom"); },
+        taps: async () => {},
+        seed: async () => {},
+        startRunner: () => { throw new Error("runner boom"); },
+      },
+      { log: (l) => lines.push(l) },
+    );
+    expect(phasesOf(lines)).toEqual(["audit", "taps", "seed", "runner", "post_listen"]);
+    expect(lines.some((l) => l.includes("phase=runner") && l.includes("ok=0"))).toBe(true);
+    expect(lines.some((l) => l.includes("phase=post_listen") && l.includes("ok=0"))).toBe(true);
+    expect(lines.join("\n")).not.toContain("boom");
   });
 });

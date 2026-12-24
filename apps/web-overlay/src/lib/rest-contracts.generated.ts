@@ -568,11 +568,12 @@ export interface SceneSubmissionsMineResponse {
 export interface HotlistResponse {
   ok: true;
   generatedAt: number | null;
+  oldestFetchedAt?: number | null;
   sources: ({
     id: string;
     name: string;
     homeUrl: string;
-    status: "ok" | "stale" | "empty";
+    status: "ok" | "stale" | "empty" | "expired";
     fetchedAt: number | null;
     items: ({
       rank: number;

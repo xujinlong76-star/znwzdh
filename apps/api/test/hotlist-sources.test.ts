@@ -34,7 +34,7 @@ afterAll(() => {
 });
 
 describe("热榜源注册表", () => {
-  it("八个主流源全部登记，七个可采集、一个如实登记未覆盖", () => {
+  it("九个源全部登记，八个可采集、一个如实登记未覆盖", () => {
     expect(HOTLIST_SOURCES.map((s) => s.id)).toEqual([
       "weibo",
       "baidu",
@@ -223,5 +223,53 @@ describe("知乎动态请求头与缺密钥", () => {
       if (prev === undefined) delete process.env.NAVHUB_ZHIHU_ACCESS_SECRET;
       else process.env.NAVHUB_ZHIHU_ACCESS_SECRET = prev;
     }
+  });
+});
+
+describe("G4 标题 200 码点截断 + hotLabel 32（线137 brief）", () => {
+  it("虎嗅 500 字首段只取首句，标题 ≤201 码点", () => {
+    const first = "虎嗅首句标题";
+    const content = `${first}。${"后".repeat(500)}<br>第二段`;
+    const items = parseOf("huxiu")({
+      data: { moment_list: { datalist: [{ content, object_id: 42, count_info: { agree_num: 3 } }] } },
+    });
+    expect(items).toHaveLength(1);
+    expect(items[0]?.title).toBe(`${first}。`);
+    expect(Array.from(items[0]?.title ?? "").length).toBeLessThanOrEqual(201);
+  });
+
+  it("任一源 300 字标题截 200 码点 + …，空白折叠/控制字符剥除", () => {
+    const long = `  ${"题".repeat(300)}  `;
+    const items = parseOf("weibo")({
+      data: { realtime: [{ word: long, num: 10, label_name: "沸" }] },
+    });
+    expect(Array.from(items[0]?.title ?? "").length).toBe(201);
+    expect(items[0]?.title.endsWith("…")).toBe(true);
+    const messy = parseOf("weibo")({
+      data: { realtime: [{ word: "甲\u0001  乙\n丙", num: 1, label_name: "" }] },
+    });
+    expect(messy[0]?.title).toBe("甲 乙 丙");
+  });
+
+  it("截断后同名去重只留一条（去重键为截断后标题）", () => {
+    const base = "同".repeat(250);
+    const items = parseOf("weibo")({
+      data: {
+        realtime: [
+          { word: `${base}甲`, num: 2, label_name: "" },
+          { word: `${base}乙`, num: 1, label_name: "" },
+          { word: "另一条", num: 1, label_name: "" },
+        ],
+      },
+    });
+    expect(items.map((i) => i.title)).toHaveLength(2);
+  });
+
+  it("hotLabel >32 码点截断 + …", () => {
+    const items = parseOf("weibo")({
+      data: { realtime: [{ word: "词条", num: 1, label_name: "标".repeat(40) }] },
+    });
+    expect(Array.from(items[0]?.hotLabel ?? "").length).toBe(33);
+    expect(items[0]?.hotLabel?.endsWith("…")).toBe(true);
   });
 });

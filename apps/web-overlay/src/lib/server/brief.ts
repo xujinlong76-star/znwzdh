@@ -24,15 +24,18 @@ export interface HubHotlistSource {
   id: string
   name: string
   homeUrl: string
-  /** ok = 最近一次抓取成功；stale = 抓取失败、下发上次缓存；empty = 还没抓到过 */
-  status: 'ok' | 'stale' | 'empty'
+  /** ok = 最近一次抓取成功；stale = 抓取失败、下发上次缓存；empty = 还没抓到过；expired = 缓存 ≥48h 已下架 */
+  status: 'ok' | 'stale' | 'empty' | 'expired'
   fetchedAt: number | null
   items: HubHotlistItem[]
 }
 
 export interface HubHotlist {
   ok: true
+  /** 未过期源 lastOkAt 的 max（全过期 null） */
   generatedAt: number | null
+  /** 全部源最旧抓取时刻（旧 API 无此字段时缺省） */
+  oldestFetchedAt?: number | null
   sources: HubHotlistSource[]
   uncovered: Array<{ id: string; name: string; homeUrl: string; reason: string }>
 }

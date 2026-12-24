@@ -17,6 +17,7 @@ import {
   hotlistAllEmptyCopy,
   hotlistAllStaleBannerCopy,
   hotlistEmptyVariant,
+  hotlistFetchFailedCopy,
   hotlistSourceEmptyCopy,
   hotlistSourceStatusLabel,
 } from '@/lib/empty-states'
@@ -83,7 +84,10 @@ export async function generateMetadata(): Promise<Metadata> {
   // 无新鲜简报时正文仍渲染全网热榜（每小时更新）：热榜有真实条目即
   // 可索引，描述只报热榜真实条数，不冒充简报/新收录已生成。
   const hotlist = await loadHotlistCached()
-  const hotlistItems = (hotlist?.sources ?? []).reduce((sum, source) => sum + source.items.length, 0)
+  // 条数只计未过期源（全过期走下方 FALLBACK + noindex，不拿旧榜条数冒充当前）
+  const hotlistItems = (hotlist?.sources ?? [])
+    .filter((source) => source.status !== 'expired' && !isHotlistCacheExpired(source.status, source.fetchedAt))
+    .reduce((sum, source) => sum + source.items.length, 0)
   if (hotlistItems > 0) {
     const description = `全网热榜（微博/百度/头条/抖音/B站/知乎）每小时更新，当前共 ${hotlistItems} 条，一页看完今天值得看的。`
     return {
@@ -182,7 +186,7 @@ function SourceColumn({ source }: { source: HubHotlistSource }) {
       {cacheExpired ? (
         <div className="py-4 text-center space-y-2">
           <p className="text-xs text-muted-foreground">
-            本站抓取持续失败，上次成功{clock ? ` ${clock}` : '时间未知'}；旧榜单已过期，不再展示，避免误读成今日热榜。
+            上次成功{clock ? ` ${clock}` : '时间未知'}；旧榜单已过期，不再展示，避免误读成今日热榜。
           </p>
           <a
             href={safeHref(source.homeUrl)}
@@ -298,8 +302,16 @@ async function BriefBody() {
   // 精选区要给过期源打标（fullscan-1211 ⑨：知乎抓取失败 655 小时的旧缓存
   // 在精选区无任何过期标识）：热榜源状态与精选同源，缓存读便宜，一并取。
   const hotlistForPicks = brief ? await loadHotlistCached() : null
+  // 打标扩为 stale ∪ expired ∪ ok>2h（刷新停滞的 ok 源精选同样是旧数据）
   const staleSourceIds = new Set(
-    (hotlistForPicks?.sources ?? []).filter((s) => s.status === 'stale').map((s) => s.id),
+    (hotlistForPicks?.sources ?? [])
+      .filter(
+        (s) =>
+          s.status === 'stale' ||
+          s.status === 'expired' ||
+          (s.status === 'ok' && s.fetchedAt !== null && Date.now() - s.fetchedAt >= STALE_ESCALATION_MS),
+      )
+      .map((s) => s.id),
   )
   if (!brief) {
     // 简报取不到时再看热榜：双双取不到才是降级壳（与迁移前口径一致）。
@@ -428,7 +440,26 @@ function BriefIslands() {
 
 async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = {}) {
   const hotlist = provided ?? (await loadHotlistCached())
-  if (!hotlist) return null
+  if (!hotlist) {
+    // 502 诚实段（线137 brief §1D）：简报本体在而热榜取不到时明示，
+    // 不再整段静默消失让用户误以为本站没有热榜。双双取不到仍走
+    // BriefBody 的「每日简报暂时不可用」降级壳（本段够不着）。
+    const failedCopy = hotlistFetchFailedCopy()
+    return (
+      <section aria-label="全网热榜" id="hotlist">
+        <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
+          <Flame className="h-5 w-5 text-orange-500" aria-hidden /> 全网热榜
+        </h2>
+        <BriefEmptyState
+          title={failedCopy.title}
+          why={failedCopy.why}
+          next={failedCopy.next}
+          actionHref={failedCopy.actionHref}
+          actionLabel={failedCopy.actionLabel}
+        />
+      </section>
+    )
+  }
   // 过期横幅要按「现在」算：io() 标记请求时读取（Cache Components 下
   // 同步读当前时间须在 Suspense 内 await io() 后进行）；数据本身来自
   // use cache，fetchedAt 标注保持真实，不冒充实时。
@@ -443,9 +474,16 @@ async function HotlistSection({ hotlist: provided }: { hotlist?: HubHotlist } = 
     if (s.fetchedAt === null) return min
     return min === null ? s.fetchedAt : Math.min(min, s.fetchedAt)
   }, null)
+  // 横幅条件放宽为 every-非新鲜（stale ∪ expired ∪ ok>2h 且最旧 >2h）：
+  // 刷新整体停滞时全源 ok 也在显示旧缓存，同样须明示。
   const showHotlistStaleBanner =
     hotlist.sources.length > 0 &&
-    hotlist.sources.every((s) => s.status === 'stale') &&
+    hotlist.sources.every(
+      (s) =>
+        s.status === 'stale' ||
+        s.status === 'expired' ||
+        (s.status === 'ok' && s.fetchedAt !== null && Date.now() - s.fetchedAt >= STALE_ESCALATION_MS),
+    ) &&
     oldestHotlistFetchedAt !== null &&
     Date.now() - oldestHotlistFetchedAt >= STALE_ESCALATION_MS
 

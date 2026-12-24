@@ -24,15 +24,23 @@ export const STALE_ESCALATION_MS = 2 * 60 * 60_000
  */
 export const HOTLIST_CACHE_EXPIRED_MS = 48 * 60 * 60_000
 
-/** stale 源缓存是否已过期到不应再展示条目（ok/empty/无时间不算）。 */
+/** 未来戳容忍：抓取时刻超前现在 >10min 视为时钟异常，按过期处理。 */
+export const HOTLIST_FUTURE_SKEW_MS = 10 * 60_000
+
+/**
+ * 源缓存是否已过期到不应再展示条目（线137 brief §1B 纯年龄复判）：
+ * 去 stale 门——刷新整体停滞时 status 仍是 ok，年龄 ≥48h 或未来戳
+ * >10min 一律过期，与 API 派生态同口径双层纵深。empty/无时间不算
+ * （本就无条目可展示，不编造过期）。
+ */
 export function isHotlistCacheExpired(
   status: HotlistSourceStatus,
   fetchedAt: number | null | undefined,
   now: number = Date.now(),
 ): boolean {
-  if (status !== 'stale') return false
+  if (status === 'empty') return false
   if (fetchedAt == null || !Number.isFinite(fetchedAt) || fetchedAt <= 0) return false
-  return now - fetchedAt >= HOTLIST_CACHE_EXPIRED_MS
+  return now - fetchedAt >= HOTLIST_CACHE_EXPIRED_MS || fetchedAt - now > HOTLIST_FUTURE_SKEW_MS
 }
 
 /**
@@ -107,7 +115,7 @@ export function formatFreshness(
   return `${Number(p.month)}月${Number(p.day)}日`
 }
 
-export type HotlistSourceStatus = 'ok' | 'stale' | 'empty'
+export type HotlistSourceStatus = 'ok' | 'stale' | 'empty' | 'expired'
 
 /**
  * /brief 全网热榜卡片副行文案（SSR 首帧与客户端小岛共用同一函数）。
@@ -125,14 +133,21 @@ export function formatHotlistSubline(
 ): string {
   const fresh = formatFreshness(fetchedAt, now)
   if (status === 'empty') return '暂无数据（等待本站首次抓取）'
+  // 过期文案统一（ok 停滞 / stale 失败 / API expired 派生态同口径）：
+  // 纯年龄复判，未来戳 >10min 亦过期，不冒充新鲜。
+  if (isHotlistCacheExpired(status, fetchedAt, now)) {
+    const ageMs = now - (fetchedAt ?? now)
+    if (ageMs < 0) return '抓取时间异常（在未来），旧缓存已过期不再展示'
+    const hours = Math.floor(ageMs / 3600_000)
+    const span = hours >= 72 ? `${Math.floor(hours / 24)} 天` : `${hours} 小时`
+    return status === 'stale'
+      ? `本站抓取已失败 ${span}，旧缓存已过期不再展示`
+      : `本站刷新已停滞 ${span}，旧缓存已过期不再展示`
+  }
+  if (status === 'expired') return '旧缓存已过期不再展示'
   if (status === 'stale') {
     if (fresh === null) return '本站抓取暂时失败，下面是时间未知的缓存'
     const ageMs = Math.max(0, now - (fetchedAt ?? 0))
-    if (ageMs >= HOTLIST_CACHE_EXPIRED_MS) {
-      const hours = Math.floor(ageMs / 3600_000)
-      const span = hours >= 72 ? `${Math.floor(hours / 24)} 天` : `${hours} 小时`
-      return `本站抓取已失败 ${span}，旧缓存已过期不再展示`
-    }
     if (ageMs >= STALE_ESCALATION_MS) {
       const hours = Math.floor(ageMs / 3600_000)
       return `本站抓取已失败 ${hours} 小时，下面是旧缓存`
@@ -140,5 +155,11 @@ export function formatHotlistSubline(
     return `本站抓取暂时失败，下面是 ${fresh} 的缓存`
   }
   if (fresh === null) return '暂无数据（等待本站首次抓取）'
+  // ok 但 2h–48h：刷新已停滞须明说，不只报「X 小时前更新」装新鲜
+  const okAgeMs = Math.max(0, now - (fetchedAt ?? now))
+  if (okAgeMs >= STALE_ESCALATION_MS) {
+    const hours = Math.floor(okAgeMs / 3600_000)
+    return `本站刷新已停滞 ${hours} 小时，下面是旧缓存`
+  }
   return `本站 ${fresh}更新`
 }

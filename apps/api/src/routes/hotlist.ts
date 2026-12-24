@@ -25,6 +25,21 @@ import { badRequest, identityTrusted, notFound, requestIdentityOf, resolveCanoni
 /** 同一天的并发首访只生成一次（落库后都走缓存） */
 const inflight = new Map<string, Promise<unknown>>();
 
+/**
+ * 48h 过期派生态（线137 brief §1A）：过期只看 fetchedAt 年龄不看 status
+ * ——刷新任务整体停滞时源状态仍是 ok，旧榜单照样冒充今日热榜。
+ * ≥48h 或未来戳 >10min（时钟异常）派生 expired 并清空 items 下发，
+ * 保留 fetchedAt/homeUrl 供前端明示与官方入口；fetchedAt 空/无效维持
+ * empty 不编造。前端 relative-time 同口径纯年龄复判（双层纵深）。
+ */
+const HOTLIST_EXPIRED_MS = 48 * 60 * 60_000;
+const HOTLIST_FUTURE_SKEW_MS = 10 * 60_000;
+
+function isHotlistExpired(fetchedAt: number | null, now: number): boolean {
+  if (fetchedAt == null || !Number.isFinite(fetchedAt) || fetchedAt <= 0) return false;
+  return now - fetchedAt >= HOTLIST_EXPIRED_MS || fetchedAt - now > HOTLIST_FUTURE_SKEW_MS;
+}
+
 /** YYYY-MM-DD 且为真实日历日期（2026-02-30 这类不存在的日期不算合法）。 */
 function isRealDateKey(value: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -65,30 +80,50 @@ export const hotlistRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
         list.push(entry);
         itemsBySource.set(entry.source, list);
       }
+      const now = Date.now();
       const sources = HOTLIST_SOURCES.filter((def) => def.covered).map((def) => {
         const state = stateById.get(def.id);
         const items = itemsBySource.get(def.id) ?? [];
         const fetchedAt = items[0]?.fetchedAt ?? state?.lastOkAt ?? null;
+        const expired = isHotlistExpired(fetchedAt, now);
         return {
           id: def.id,
           name: def.name,
           homeUrl: def.homeUrl,
-          // ok = 最近一次抓取成功；stale = 最近一次失败、下发的是上次缓存；empty = 还没抓到过
-          status: items.length === 0 ? ("empty" as const) : state?.status === "failed" ? ("stale" as const) : ("ok" as const),
+          // ok = 最近一次抓取成功；stale = 最近一次失败、下发的是上次缓存；
+          // empty = 还没抓到过；expired = 缓存 ≥48h/未来戳，条目已下架
+          status: expired
+            ? ("expired" as const)
+            : items.length === 0
+              ? ("empty" as const)
+              : state?.status === "failed"
+                ? ("stale" as const)
+                : ("ok" as const),
           fetchedAt,
-          items: items.map((item) => ({
-            rank: item.rank,
-            title: item.title,
-            url: item.url,
-            hotValue: item.hotValue,
-            hotLabel: item.hotLabel,
-          })),
+          items: expired
+            ? []
+            : items.map((item) => ({
+                rank: item.rank,
+                title: item.title,
+                url: item.url,
+                hotValue: item.hotValue,
+                hotLabel: item.hotLabel,
+              })),
         };
       });
-      const lastOkAts = states.map((s) => s.lastOkAt ?? 0).filter((n) => n > 0);
+      // generatedAt 只计未过期源的 lastOkAt（全过期 null，不拿旧时间冒充
+      // 最近成功）；oldestFetchedAt 为全部源最旧抓取时刻（字段只增）。
+      const freshLastOkAts = sources
+        .filter((s) => s.status !== "expired")
+        .map((s) => stateById.get(s.id)?.lastOkAt ?? 0)
+        .filter((n) => n > 0);
+      const fetchedAts = sources
+        .map((s) => s.fetchedAt)
+        .filter((n): n is number => n != null && Number.isFinite(n) && n > 0);
       return {
         ok: true,
-        generatedAt: lastOkAts.length > 0 ? Math.max(...lastOkAts) : null,
+        generatedAt: freshLastOkAts.length > 0 ? Math.max(...freshLastOkAts) : null,
+        oldestFetchedAt: fetchedAts.length > 0 ? Math.min(...fetchedAts) : null,
         sources,
         uncovered: HOTLIST_SOURCES.filter((def) => !def.covered).map((def) => ({
           id: def.id,

@@ -22,7 +22,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { hotlistEmptyVariant } from '../src/lib/empty-states'
+import { hotlistAllEmptyCopy, hotlistEmptyVariant } from '../src/lib/empty-states'
 import { humanizeBriefOpening } from '../src/lib/brief-copy'
 import { STALE_ESCALATION_MS, formatFreshness } from '../src/lib/relative-time'
 
@@ -158,11 +158,25 @@ describe('验收 5：中枢不可达 → 降级壳，不渲染任何空态（失
     expect(hotlistEmptyVariant(null)).toBeNull()
   })
 
-  it('全空态分支嵌在 hotlist 非空区内：中枢不可达时够不着它', () => {
-    // HotlistSection 开头 if (!hotlist) return null：热榜为空时整个区块
-    // 直接返回，全空态分支（hotlistCopy）在它之后才够得着。
-    expect(page.indexOf('if (!hotlist) return null')).toBeGreaterThan(-1)
-    expect(page.indexOf('if (!hotlist) return null')).toBeLessThan(page.indexOf('hotlistCopy ? ('))
+  it('G5 brief 有内容而 hotlist=null 时渲染诚实段，不再静默消失（线137 brief）', () => {
+    // 旧行为 HotlistSection 开头 if (!hotlist) return null：简报本体在、
+    // 热榜取不到时整段消失，用户误以为本站没有热榜。现口径渲染说明段。
+    expect(page).not.toContain('if (!hotlist) return null')
+    expect(scope).toContain('这次没能取回（服务暂时不可用），不是本站没有热榜')
+    expect(scope).toContain('稍后再来')
+    // 全空态分支仍在 hotlist 非空区内（hotlistCopy 判定在取数成功后）
+    expect(page.indexOf('hotlistCopy ? (')).toBeGreaterThan(-1)
+  })
+
+  it('G5 三态文案互斥：取数失败 null ≠ 全空 empty ≠ 全过期 expired', () => {
+    expect(hotlistEmptyVariant(null)).toBeNull()
+    expect(
+      hotlistEmptyVariant({ sources: [{ status: 'expired' as never, items: [] }, { status: 'expired' as never, items: [] }] }),
+    ).toBe('expired')
+    const expiredCopy = hotlistAllEmptyCopy('expired' as never)
+    expect(expiredCopy.title + expiredCopy.why).toContain('已过期')
+    expect(expiredCopy.why).not.toContain('没能取回')
+    expect(hotlistAllEmptyCopy('never-fetched').why).not.toContain('已过期')
   })
 
   it('降级壳里不出现六源状态列表与过期横幅的文案', () => {

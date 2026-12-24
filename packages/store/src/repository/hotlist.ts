@@ -20,6 +20,25 @@ import { rowToDailyBrief, rowToHotlistEntry, rowToHotlistSource } from "./dialec
  */
 
 /**
+ * 标题/hotLabel 码点上限（写入纵深，线137 brief §1C）：与采集层
+ * apps/api/src/hotlist/sources.ts 同名常量各一份，数值由 parity 守卫
+ * 钉住防漂移（G6）。任一写入路径绕过 finish() 时这里再截一次；
+ * summary 不截（口径待点选，不预设）。
+ */
+export const HOTLIST_TITLE_MAX_CODEPOINTS = 200;
+export const HOTLIST_LABEL_MAX_CODEPOINTS = 32;
+
+function truncateHotText(s: string, maxCodePoints: number): string {
+  const normalized = s
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const points = Array.from(normalized);
+  if (points.length <= maxCodePoints) return normalized;
+  return `${points.slice(0, maxCodePoints).join("")}…`;
+}
+
+/**
  * 一次成功抓取后整表替换该源的条目，并把源状态置 ok。
  *
  * 缩水守卫（F2-10）：部分解析成功（条目骤减）此前整表替换标 ok，
@@ -56,7 +75,16 @@ export async function replaceHotlistSource(
       await repo.run(
         `INSERT INTO hotlist_entries (source, rank, title, url, hot_value, hot_label, summary, fetched_at)
          VALUES (?,?,?,?,?,?,?,?)`,
-        [source, item.rank, item.title, item.url, item.hotValue, item.hotLabel, item.summary ?? null, fetchedAt],
+        [
+          source,
+          item.rank,
+          truncateHotText(item.title, HOTLIST_TITLE_MAX_CODEPOINTS),
+          item.url,
+          item.hotValue,
+          item.hotLabel ? truncateHotText(item.hotLabel, HOTLIST_LABEL_MAX_CODEPOINTS) || null : null,
+          item.summary ?? null,
+          fetchedAt,
+        ],
       );
     }
     await repo.run(

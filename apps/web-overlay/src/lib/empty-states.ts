@@ -63,11 +63,15 @@ export const DIY_EMPTY_COPY: EmptyStateCopy = {
   actionHref: '',
 }
 
-/** 热榜全空的两种成因：从没抓过 vs 抓过但失败且无缓存 */
-type HotlistEmptyVariant = 'never-fetched' | 'fetch-failed'
+/**
+ * 热榜全空的成因：从没抓过 vs 抓过但失败且无缓存 vs 全过期下架。
+ * 三态与「取数失败 null」互斥（线137 brief §1D）：null 是服务暂时
+ * 不可用走诚实段，empty 是还没抓到，expired 是旧榜单超 48h 已下架。
+ */
+type HotlistEmptyVariant = 'never-fetched' | 'fetch-failed' | 'expired'
 
 interface HotlistEmptySourceInput {
-  status: 'ok' | 'stale' | 'empty'
+  status: 'ok' | 'stale' | 'empty' | 'expired'
   items: readonly unknown[]
 }
 
@@ -88,11 +92,28 @@ export function hotlistEmptyVariant(
   if (!hotlist) return null
   if (hotlist.sources.length === 0) return 'never-fetched'
   if (hotlist.sources.some((s) => s.items.length > 0)) return null
-  return hotlist.sources.every((s) => s.status === 'empty') ? 'never-fetched' : 'fetch-failed'
+  if (hotlist.sources.every((s) => s.status === 'empty')) return 'never-fetched'
+  // 有过期源且无 stale：全过期下架（混 empty 是个别源从未抓到，不改判）
+  if (
+    hotlist.sources.some((s) => s.status === 'expired') &&
+    !hotlist.sources.some((s) => s.status === 'stale')
+  ) {
+    return 'expired'
+  }
+  return 'fetch-failed'
 }
 
 /** 热榜全空态的 What/Why/Next 文案（两种成因各一套，失败不说成「没数据」） */
 export function hotlistAllEmptyCopy(variant: HotlistEmptyVariant): EmptyStateCopy {
+  if (variant === 'expired') {
+    return {
+      title: '全网热榜旧缓存已过期',
+      why: '各平台榜单超过 48 小时没有刷新成功，旧条目已下架不再展示，避免误读成今日热榜——不是本站没有热榜。',
+      next: '先看站内热度榜，稍后再回来看看。',
+      actionLabel: '先看站内热度榜',
+      actionHref: '/hot',
+    }
+  }
   if (variant === 'fetch-failed') {
     return {
       title: '全网热榜这次没能取回数据',
@@ -113,12 +134,14 @@ export function hotlistAllEmptyCopy(variant: HotlistEmptyVariant): EmptyStateCop
 
 /** 单个热榜源的空体：为什么空 + 去源站看实时热搜的出口 */
 export function hotlistSourceEmptyCopy(source: {
-  status: 'ok' | 'stale' | 'empty'
+  status: 'ok' | 'stale' | 'empty' | 'expired'
   name: string
 }): { why: string; actionLabel: string } {
   return {
     why:
-      source.status === 'empty'
+      source.status === 'expired'
+        ? '旧榜单已过期不再展示，避免误读成今日热榜。'
+        : source.status === 'empty'
         ? '首次抓取按小时跑，跑完这里就有内容了。'
         : source.status === 'stale'
           // 路由口径（apps/api/src/routes/hotlist.ts）：stale 要求 items.length > 0，
@@ -136,7 +159,8 @@ export function hotlistSourceEmptyCopy(source: {
  * 本应有条目，全空态里出现即防御分支）；ok 按路由要求 items.length > 0、
  * 在全空态下不可达，兜底同样显示「暂无数据」（本行本就无条目可出）。
  */
-export function hotlistSourceStatusLabel(status: 'ok' | 'stale' | 'empty'): string {
+export function hotlistSourceStatusLabel(status: 'ok' | 'stale' | 'empty' | 'expired'): string {
+  if (status === 'expired') return '已过期'
   if (status === 'stale') return '抓取失败'
   return '暂无数据'
 }
@@ -203,5 +227,21 @@ export function hotlistAllStaleBannerCopy(
 ): string {
   const fresh = formatFreshness(generatedAt, now)
   const when = fresh === null ? '上次成功抓取时间未知' : `最近一次成功抓取是 ${fresh}`
-  return `全网热榜正在显示旧缓存：${when}，此后各平台抓取均失败。下面的榜单是旧内容，请以各源官方榜单或站内热度榜为准。`
+  return `全网热榜正在显示旧缓存：${when}，此后刷新已停滞或抓取失败。下面的榜单是旧内容，请以各源官方榜单或站内热度榜为准。`
+}
+
+/**
+ * 502 诚实段文案（线137 brief §1D）：简报本体在、热榜取数失败
+ * （hotlist=null）时明示，不再整段静默消失。与全空 empty、全过期
+ * expired 三态互斥：这是「服务暂时不可用」，不是没有热榜、也不是
+ * 旧缓存过期。失败不长缓存由 loadHotlistCached 抛错不进缓存保证。
+ */
+export function hotlistFetchFailedCopy(): EmptyStateCopy {
+  return {
+    title: '全网热榜这次没能取回',
+    why: '这次没能取回（服务暂时不可用），不是本站没有热榜。',
+    next: '稍后再来看看，先去站内热度榜。',
+    actionLabel: '先看站内热度榜',
+    actionHref: '/hot',
+  }
 }

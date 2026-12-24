@@ -108,14 +108,46 @@ function toHotValue(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
 }
 
-/** 条目收口：标题/链接缺一丢弃，同题去重，rank 按源站顺序重排（1 起） */
+/**
+ * 标题/hotLabel 码点上限（线137 brief §1C）：异常长标题（虎嗅整段正文等）
+ * 不得整段进榜单。仓储层 packages/store/src/repository/hotlist.ts 有同名
+ * 常量做写入纵深，两处数值由 parity 守卫钉住防漂移（G6）。
+ */
+export const HOTLIST_TITLE_MAX_CODEPOINTS = 200;
+export const HOTLIST_LABEL_MAX_CODEPOINTS = 32;
+
+/** 规范化：剥控制字符、空白折叠、去首尾空白（截断前先规范化）。 */
+function normalizeHotText(s: string): string {
+  return s
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** 按码点（Array.from 计，代理对不劈开）截断，超限尾加「…」。 */
+export function truncateHotText(s: string, maxCodePoints: number): string {
+  const normalized = normalizeHotText(s);
+  const points = Array.from(normalized);
+  if (points.length <= maxCodePoints) return normalized;
+  return `${points.slice(0, maxCodePoints).join("")}…`;
+}
+
+/**
+ * 条目收口：标题/链接缺一丢弃，同题去重，rank 按源站顺序重排（1 起）。
+ * 标题先规范化再截 200 码点、hotLabel 截 32 码点，去重键用截断后标题
+ * （截断后同名的两条只留一条）。summary 原样透传不动（口径待点选）。
+ */
 function finish(items: Array<Omit<HotlistItem, "rank">>, limit = 50): HotlistItem[] {
   const seen = new Set<string>();
   const out: HotlistItem[] = [];
   for (const item of items) {
-    if (!item.title || !item.url || seen.has(item.title)) continue;
-    seen.add(item.title);
-    out.push({ ...item, rank: out.length + 1 });
+    const title = truncateHotText(item.title, HOTLIST_TITLE_MAX_CODEPOINTS);
+    if (!title || !item.url || seen.has(title)) continue;
+    seen.add(title);
+    const hotLabel = item.hotLabel
+      ? truncateHotText(item.hotLabel, HOTLIST_LABEL_MAX_CODEPOINTS) || null
+      : null;
+    out.push({ ...item, title, hotLabel, rank: out.length + 1 });
     if (out.length >= limit) break;
   }
   if (out.length === 0) throw new Error("解析出 0 条有效条目（源站形状可能已变）");
@@ -281,9 +313,12 @@ function parseHuxiu(json: unknown): HotlistItem[] {
   return finish(
     datalist.map((raw) => {
       const r = asRecord(raw);
-      // 动态流条目无独立标题字段，正文 content 以 <br> 分隔，首段即标题
+      // 动态流条目无独立标题字段，正文 content 以 <br> 分隔；首段再切
+      // 首句作标题（整段正文当标题会撑爆榜单，线137 brief §1C），
+      // 之后进 finish() 统一规范化 + 200 码点截断。
       const content = cleanTitle(r.content);
-      const title = content.split("<br>")[0]?.trim() ?? "";
+      const firstSegment = content.split("<br>")[0]?.trim() ?? "";
+      const title = (firstSegment.match(/^[^。！？!?；;]+[。！？!?]?/)?.[0] ?? firstSegment).trim();
       // object_id 为数字型动态 id，转字符串拼详情页链接
       const objectId =
         typeof r.object_id === "number" ? String(r.object_id) : cleanTitle(r.object_id);

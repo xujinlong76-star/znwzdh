@@ -42,7 +42,9 @@ describe('brief：标签本地化 + 过期缓存不冒充榜单', () => {
     expect(HOTLIST_CACHE_EXPIRED_MS).toBe(48 * HOUR)
     expect(isHotlistCacheExpired('stale', NOW - 828 * HOUR, NOW)).toBe(true)
     expect(isHotlistCacheExpired('stale', NOW - 47 * HOUR, NOW)).toBe(false)
-    expect(isHotlistCacheExpired('ok', NOW - 828 * HOUR, NOW)).toBe(false)
+    // 线137 brief：过期改纯年龄复判，ok+828h（刷新停滞）同样过期——
+    // 旧断言 toBe(false) 正是「ok 永不过期」真实旧错，按新行为改写（R7）。
+    expect(isHotlistCacheExpired('ok', NOW - 828 * HOUR, NOW)).toBe(true)
     expect(isHotlistCacheExpired('stale', null, NOW)).toBe(false)
     const sub = formatHotlistSubline('stale', NOW - 828 * HOUR, NOW)
     expect(sub).toContain('34 天')

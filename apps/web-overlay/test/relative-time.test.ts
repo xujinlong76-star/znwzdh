@@ -21,6 +21,7 @@ import {
   formatFullTimestamp,
   formatHotlistSubline,
   formatShanghaiClock,
+  isHotlistCacheExpired,
 } from '../src/lib/relative-time'
 import HotlistFreshness from '../src/app/brief/hotlist-freshness'
 
@@ -164,5 +165,31 @@ describe('HotlistFreshness 小岛：hydration 首帧一致 + 60 秒 tick', () =>
     expect(src).toContain('useState(ssrText)')
     expect(src).not.toContain('router.refresh')
     expect(src).not.toContain('/api/hotlist')
+  })
+})
+
+describe('G1/G2 48h 过期纯年龄复判（线137 brief，旧错：ok 永不过期）', () => {
+  it('G1 ok+49h 过期，副行含「已过期」且不说下面是缓存', () => {
+    expect(isHotlistCacheExpired('ok', NOW - 49 * HOUR, NOW)).toBe(true)
+    const sub = formatHotlistSubline('ok', NOW - 49 * HOUR, NOW)
+    expect(sub).toContain('已过期')
+    expect(sub).not.toContain('下面是')
+  })
+  it('G2 ok+3h 副行明说刷新已停滞；边界 47h59m 不过期、48h 整过期', () => {
+    expect(formatHotlistSubline('ok', NOW - 3 * HOUR, NOW)).toContain('刷新已停滞')
+    expect(isHotlistCacheExpired('ok', NOW - (47 * HOUR + 59 * MIN), NOW)).toBe(false)
+    expect(isHotlistCacheExpired('ok', NOW - 48 * HOUR, NOW)).toBe(true)
+    expect(isHotlistCacheExpired('stale', NOW - 48 * HOUR, NOW)).toBe(true)
+  })
+  it('G2 未来戳 >10min 按过期（时钟异常不冒充新鲜），10min 内容忍', () => {
+    expect(isHotlistCacheExpired('ok', NOW + HOUR, NOW)).toBe(true)
+    expect(formatHotlistSubline('ok', NOW + HOUR, NOW)).toContain('已过期')
+    expect(isHotlistCacheExpired('ok', NOW + 5 * MIN, NOW)).toBe(false)
+  })
+  it('expired 态副行与 stale 过期统一含「已过期」；empty/无时间不过期', () => {
+    expect(isHotlistCacheExpired('expired' as never, NOW - 49 * HOUR, NOW)).toBe(true)
+    expect(formatHotlistSubline('expired' as never, NOW - 49 * HOUR, NOW)).toContain('已过期')
+    expect(isHotlistCacheExpired('empty', NOW - 49 * HOUR, NOW)).toBe(false)
+    expect(isHotlistCacheExpired('ok', null, NOW)).toBe(false)
   })
 })

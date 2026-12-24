@@ -47,18 +47,21 @@ const HotlistItemPayload = z.looseObject({
 
 /**
  * GET /api/hotlist：全源热榜缓存。
- * status 如实区分 ok / stale（最近一次失败、下发上次缓存）/ empty（还没抓到过），
- * fetchedAt 是该源缓存的真实抓取时间；uncovered 是逐源核查后登记的未覆盖源与原因。
+ * status 如实区分 ok / stale（最近一次失败、下发上次缓存）/ empty（还没抓到过）/
+ * expired（缓存 ≥48h 或未来戳，条目已下架只留 fetchedAt/homeUrl），
+ * fetchedAt 是该源缓存的真实抓取时间；generatedAt 只计未过期源（全过期 null），
+ * oldestFetchedAt 为全部源最旧抓取时刻；uncovered 是逐源核查后登记的未覆盖源与原因。
  */
 export const HotlistResponse = z.looseObject({
   ok: z.literal(true),
   generatedAt: z.number().nullable(),
+  oldestFetchedAt: z.number().nullable().optional(),
   sources: z.array(
     z.looseObject({
       id: z.string(),
       name: z.string(),
       homeUrl: z.string(),
-      status: z.enum(["ok", "stale", "empty"]),
+      status: z.enum(["ok", "stale", "empty", "expired"]),
       fetchedAt: z.number().nullable(),
       items: z.array(HotlistItemPayload),
     }),

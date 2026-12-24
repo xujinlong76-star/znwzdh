@@ -218,4 +218,48 @@ describe("标签完整性：合并重算 / 去重写入 / 大小写不敏感匹�
     // 清理，避免后续用例的计数被这批数据带偏
     for (let i = 0; i < 510; i++) await repo.purgeSite(`pushdown-${i}`);
   });
+
+  it("mergeTags 重算索引不碰站点 updated_at", async () => {
+    const site = await repo.createSite({
+      url: "https://merge.example.com/updated-at",
+      title: "合并回拨守卫站", description: "守卫", categoryId,
+      tags: ["守卫源标签甲"], status: "active",
+    });
+    await repo.createSite({
+      url: "https://merge.example.com/updated-at-target",
+      title: "合并回拨锚点站", description: "承载目标标签", categoryId,
+      tags: ["守卫目标标签甲"], status: "active",
+    });
+    const stale = Date.now() - 40 * 86_400_000;
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [stale, site.id]);
+    const before = (await repo.raw("SELECT pinyin_full FROM sites WHERE id = ?", [site.id]))[0]!;
+    const tags = await repo.listTagsWithCounts();
+    const source = tags.find((t) => t.name === "守卫源标签甲")!;
+    const target = tags.find((t) => t.name === "守卫目标标签甲")!;
+    expect((await repo.mergeTags(source.id, target.id)).moved).toBe(1);
+    const after = (await repo.raw(
+      "SELECT pinyin_full, updated_at FROM sites WHERE id = ?", [site.id],
+    ))[0]!;
+    expect(String(after.pinyin_full)).not.toBe(String(before.pinyin_full)); // 索引真的重算了
+    expect(Number(after.updated_at)).toBe(stale); // 旧代码此处 = 合并时刻，必红
+  });
+
+  it("deleteTag 重算索引不碰站点 updated_at", async () => {
+    const site = await repo.createSite({
+      url: "https://merge.example.com/delete-updated-at",
+      title: "删除回拨守卫站", description: "守卫", categoryId,
+      tags: ["守卫待删标签乙"], status: "active",
+    });
+    const stale = Date.now() - 40 * 86_400_000;
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [stale, site.id]);
+    const before = (await repo.raw("SELECT pinyin_full FROM sites WHERE id = ?", [site.id]))[0]!;
+    const tag = (await repo.listTagsWithCounts()).find((t) => t.name === "守卫待删标签乙")!;
+    expect((await repo.deleteTag(tag.id)).unbound).toBe(1);
+    const after = (await repo.raw(
+      "SELECT pinyin_full, updated_at FROM sites WHERE id = ?", [site.id],
+    ))[0]!;
+    expect(String(after.pinyin_full)).not.toBe(String(before.pinyin_full)); // 索引真的重算了
+    expect(Number(after.updated_at)).toBe(stale); // 旧代码此处 = 删除时刻，必红
+  });
+
 });

@@ -82,4 +82,27 @@ describe("reindexAllSiteSearch 防御式重算", () => {
     );
     expect(rows.every((r) => String(r.fts_tokens ?? "") === "")).toBe(true);
   });
+
+  it("reindexSiteSearch 不碰 updated_at：全量重建不顶 sitemap lastmod、不短路 refetch", async () => {
+    await repo.insertSitesBulk([
+      { id: "reindex-updated-at", url: "https://reindex-updated-at.example.com", title: "回拨守卫站", categoryId },
+    ], { hydrate: false });
+    const stale = Date.now() - 40 * 86_400_000; // 超 metadata-refetch 的 30 天超期线
+    // 清空索引 + 回拨时钟一步到位：重算必须真的写回三列，但不许顺手顶 updated_at
+    await repo.run(
+      "UPDATE sites SET fts_tokens = '', pinyin_full = '', pinyin_initials = '', updated_at = ? WHERE id = 'reindex-updated-at'",
+      [stale],
+    );
+    const n = await repo.reindexSiteSearch([
+      { id: "reindex-updated-at", title: "回拨守卫站", description: null, url: "https://reindex-updated-at.example.com" },
+    ]);
+    expect(n).toBe(1);
+    const rows = await repo.raw(
+      "SELECT fts_tokens, pinyin_full, updated_at FROM sites WHERE id = 'reindex-updated-at'",
+    );
+    expect(String(rows[0]?.fts_tokens ?? "")).not.toBe(""); // 索引真的重算了
+    expect(String(rows[0]?.pinyin_full ?? "")).not.toBe("");
+    expect(Number(rows[0]?.updated_at)).toBe(stale); // 旧代码此处 = 重算时刻，必红
+  });
+
 });

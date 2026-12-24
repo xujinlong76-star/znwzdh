@@ -474,7 +474,7 @@ export async function applyGovernance(dbPath, analysis) {
 
       // 6. 重算受影响站点的检索索引（fts_tokens / pinyin_*），与 store mergeTags 同口径
       const reindex = db.prepare(
-        'UPDATE sites SET fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, updated_at = ? WHERE id = ?',
+        'UPDATE sites SET fts_tokens = ?, pinyin_full = ?, pinyin_initials = ? WHERE id = ?',
       )
       for (const siteId of touchedSites) {
         const site = db.prepare('SELECT id, title, description, url FROM sites WHERE id = ?').get(siteId)
@@ -490,7 +490,6 @@ export async function applyGovernance(dbPath, analysis) {
           buildFtsTokens([String(site.title), site.description, String(site.url), ...tagRows]),
           pinyinTraits(corpus).full,
           pinyinTraits(String(site.title)).initials,
-          now,
           siteId,
         )
       }

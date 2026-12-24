@@ -147,11 +147,13 @@ export async function updateTag(
  * 搜旧标签名仍然命中这些站点——不报错、只是结果错，属于最难发现的静默不一致。
  * deleteTag 与 mergeTags 共用这一条路径，避免两处逻辑各自漂移
  * （历史上正是 mergeTags 漏了重算，合并后旧标签名仍能搜到）。
+ *
+ * **不碰 updated_at**：索引是派生列，顶它会把站点 sitemap lastmod 顶成今天
+ * 并短路 metadata-refetch 30 天判定（与 reindexSiteSearch / setTrendScores 同口径）。
  */
 async function reindexSites(repo: Repository, siteIds: string[]): Promise<void> {
   const unique = [...new Set(siteIds.map((id) => String(id)))].filter(Boolean);
   if (unique.length === 0) return;
-  const now = Date.now();
   // 分片：绑定参数有语句级上限（sqlite 999），合并一个热门标签可能牵动上千站点
   for (let i = 0; i < unique.length; i += REINDEX_CHUNK) {
     const slice = unique.slice(i, i + REINDEX_CHUNK);
@@ -181,8 +183,8 @@ async function reindexSites(repo: Repository, siteIds: string[]): Promise<void> 
         tags: tagsBySite.get(siteId) ?? [],
       });
       await repo.run(
-        "UPDATE sites SET fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, updated_at = ? WHERE id = ?",
-        [index.ftsTokens, index.pinyinFull, index.pinyinInitials, now, siteId],
+        "UPDATE sites SET fts_tokens = ?, pinyin_full = ?, pinyin_initials = ? WHERE id = ?",
+        [index.ftsTokens, index.pinyinFull, index.pinyinInitials, siteId],
       );
     }
   }

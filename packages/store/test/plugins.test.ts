@@ -557,6 +557,21 @@ describe("星标 / 举报 / 安装状态", () => {
     expect(audits.map((a) => a.action)).toContain("plugin.report");
   });
 
+  it("举报计数不碰 updated_at：举报不顶插件 sitemap lastmod", async () => {
+    const plugin = await repo.createPlugin({
+      manifest: manifestOf(sitePackRaw("举报回拨守卫", [{ url: "https://report-updated-at.example.com", title: "R" }])),
+      status: "published",
+    });
+    const stale = Date.now() - 40 * 86_400_000;
+    await repo.run("UPDATE plugins SET updated_at = ? WHERE id = ?", [stale, plugin.id]);
+    const result = await repo.reportPlugin(plugin.slug, { reason: "守卫举报", identity: "guard-reporter" });
+    expect(result.reportCount).toBe(1);
+    expect(result.deduplicated).toBe(false);
+    const rows = await repo.raw("SELECT report_count, updated_at FROM plugins WHERE id = ?", [plugin.id]);
+    expect(Number(rows[0].report_count)).toBe(1); // 计数真的 +1 了
+    expect(Number(rows[0].updated_at)).toBe(stale); // 旧代码此处 = 举报时刻，必红
+  });
+
   it("getPluginInstall 可回读安装状态（详情页按钮态）", async () => {
     const plugin = await repo.createPlugin({ manifest: manifestOf(sitePackRaw("回读演示", [{ url: "https://k.example.com", title: "K" }])), status: "published" });
     await repo.installPlugin(plugin.slug, "visitor-3");

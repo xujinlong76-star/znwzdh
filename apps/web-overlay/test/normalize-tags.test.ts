@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ACRONYM_CANON, TAG_SYNONYM_MAP, normalizeTagName } from '../../../scripts/normalize-tags.mjs'
 
@@ -107,5 +108,14 @@ describe('normalizeTagName', () => {
         expect(k).toBe(k.toLowerCase())
       }
     })
+  })
+})
+
+describe('normalize-tags 重算索引不碰 updated_at（与 store mergeTags 同口径）', () => {
+  it('reindex UPDATE 语句不含 updated_at', () => {
+    const src = readFileSync(new URL('../../../scripts/normalize-tags.mjs', import.meta.url), 'utf8')
+    const stmt = src.match(/UPDATE sites SET fts_tokens[^']*/)?.[0] ?? ''
+    expect(stmt).not.toBe('') // 语句还在，防改名后空断言
+    expect(stmt).not.toContain('updated_at') // 旧脚本此处含 updated_at，必红
   })
 })

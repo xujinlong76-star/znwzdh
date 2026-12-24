@@ -1068,7 +1068,7 @@ async function loadSiteTagSlugs(repo: Repository, ids: string[]): Promise<Map<st
   return out;
 }
 
-/** 单条语句最多承载多少行（3 个 CASE 列 × 2 参/行 + 1 个 updated_at + N 个 IN 参 ≤ 999）。 */
+/** 单条语句最多承载多少行（3 个 CASE 列 × 2 参/行 + N 个 IN 参 ≤ 999）。 */
 const SEARCH_INDEX_STMT_ROWS = 100;
 
 /**
@@ -1088,6 +1088,9 @@ const SEARCH_INDEX_STMT_ROWS = 100;
  * 不会凭索引重建造出不存在的站点。
  *
  * 调用方负责事务边界（一行分片要么整体可见、要么整体不可见）。
+ *
+ * **不碰 updated_at**：索引是派生列，顶它会把全站 sitemap lastmod 顶成今天
+ * 并短路 metadata-refetch 30 天判定（与 setTrendScores 同口径）。
  */
 export async function reindexSiteSearch(repo: Repository, rows: SiteSearchIndexInput[]): Promise<number> {
   if (rows.length === 0) return 0;
@@ -1095,8 +1098,6 @@ export async function reindexSiteSearch(repo: Repository, rows: SiteSearchIndexI
   const index = rows.map((r) =>
     buildIndexFields({ title: r.title, description: r.description, url: r.url, tags: tagsBySite.get(r.id) ?? [] }),
   );
-  const now = Date.now();
-
   let written = 0;
   for (let i = 0; i < rows.length; i += SEARCH_INDEX_STMT_ROWS) {
     const slice = rows.slice(i, i + SEARCH_INDEX_STMT_ROWS);
@@ -1119,9 +1120,7 @@ export async function reindexSiteSearch(repo: Repository, rows: SiteSearchIndexI
       caseColumn("fts_tokens", (j) => sliceIndex[j]!.ftsTokens),
       caseColumn("pinyin_full", (j) => sliceIndex[j]!.pinyinFull),
       caseColumn("pinyin_initials", (j) => sliceIndex[j]!.pinyinInitials),
-      "updated_at = ?",
     ];
-    params.push(now);
     const inList = slice.map(() => "?").join(",");
     for (const row of slice) params.push(row.id);
     await repo.run("UPDATE sites SET " + sets.join(", ") + " WHERE id IN (" + inList + ")", params);

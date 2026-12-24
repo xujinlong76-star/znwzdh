@@ -2116,10 +2116,8 @@ export async function reportPlugin(
     );
     if (inserted > 0) {
       isNewReport = true;
-      await repo.run("UPDATE plugins SET report_count = report_count + 1, updated_at = ? WHERE id = ?", [
-        now,
-        plugin.id,
-      ]);
+      // 计数不碰 updated_at——举报不是内容变更，顶它会让插件 sitemap lastmod 虚假新鲜（同 bumpVisit 口径）。
+      await repo.run("UPDATE plugins SET report_count = report_count + 1 WHERE id = ?", [plugin.id]);
     }
   });
   if (isNewReport) {

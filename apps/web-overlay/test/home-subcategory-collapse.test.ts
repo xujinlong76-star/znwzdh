@@ -10,12 +10,13 @@ import { resolve } from "node:path";
  * 其余子类收在切换条里。实测 AI 工具区块 4645→1179px，首页 DOM 15696→4409。
  */
 const src = readFileSync(resolve(__dirname, "../src/components/navigation-category-section.tsx"), "utf8");
+const meta = readFileSync(resolve(__dirname, "../src/components/navigation-category-section-meta.ts"), "utf8");
 
 describe("首页：子分类较多的分类默认只展开第一个子类", () => {
   it("阈值常量与 helper 存在，且判定只依赖 props（水合安全）", () => {
-    expect(src).toContain("const MANY_SUBCATEGORIES_THRESHOLD = 8");
-    expect(src).toContain("function defaultSubCatIdFor(");
-    const body = src.slice(src.indexOf("function defaultSubCatIdFor("), src.indexOf("function defaultSubCatIdFor(") + 700);
+    expect(meta).toContain("export const MANY_SUBCATEGORIES_THRESHOLD = 8");
+    expect(meta).toContain("export function defaultSubCatIdFor(");
+    const body = meta.slice(meta.indexOf("export function defaultSubCatIdFor("), meta.indexOf("export function defaultSubCatIdFor(") + 700);
     // 不读 mount / window / localStorage：服务端与客户端首帧结论必须一致
     expect(body).not.toMatch(/window\.|localStorage|mounted|useEffect/);
   });

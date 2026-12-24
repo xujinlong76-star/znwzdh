@@ -177,6 +177,57 @@ export function popularityDataWarning(generatedAt: string, now: Date = new Date(
   return now.getTime() - generatedMs > POPULARITY_DATA_WARN_MS;
 }
 
+/**
+ * 保鲜稳定前缀行（纯函数，线226 D6）：龄 ≤50 天回 null；>50 天
+ * popularity-data-warning: generatedAt=<iso> ageDays=<floor>（超50天须重建，
+ * 60天后徽标熄灭）；>60 天只打 popularity-data-stale: 一行替代 warning
+ * （互斥不双行）；非法/缺失日期 warning 不静默。恰 50/60 天不触发（> 语义）。
+ * /api/health warnings 与 scripts/check-popularity-freshness.mjs 同格式。
+ */
+export function popularityWarningLine(
+  generatedAt: string | null | undefined,
+  now: Date = new Date(),
+): string | null {
+  const generatedMs = typeof generatedAt === "string" ? Date.parse(generatedAt) : NaN;
+  if (!Number.isFinite(generatedMs)) {
+    return "popularity-data-warning: generatedAt=invalid ageDays=unknown（超50天须重建，60天后徽标熄灭）";
+  }
+  const ageMs = now.getTime() - generatedMs;
+  const ageDays = Math.max(0, Math.floor(ageMs / (24 * 60 * 60 * 1000)));
+  if (ageMs > POPULARITY_STALE_MS) {
+    return `popularity-data-stale: generatedAt=${generatedAt} ageDays=${ageDays}（popularity 数据已过期、徽标熄灭，须重建）`;
+  }
+  if (ageMs > POPULARITY_DATA_WARN_MS) {
+    return `popularity-data-warning: generatedAt=${generatedAt} ageDays=${ageDays}（超50天须重建，60天后徽标熄灭）`;
+  }
+  return null;
+}
+
+/**
+ * popularity 数据保鲜访问器：复用 loadPopularityTiers 缓存（进程内不失效，
+ * 数据更新靠 both 部署重启）。文件不可读/日期非法 → generatedAt=null、
+ * ageDays=null、warning=true 不静默；ageDays=floor((now-generatedAt)/86400000)。
+ */
+export function popularityDataFreshness(now: Date = new Date()): {
+  generatedAt: string | null;
+  ageDays: number | null;
+  warning: boolean;
+  stale: boolean;
+} {
+  const data = loadPopularityTiers();
+  const generatedMs = data ? Date.parse(data.generatedAt) : NaN;
+  if (!data || !Number.isFinite(generatedMs)) {
+    return { generatedAt: null, ageDays: null, warning: true, stale: false };
+  }
+  const ageMs = now.getTime() - generatedMs;
+  return {
+    generatedAt: data.generatedAt,
+    ageDays: Math.max(0, Math.floor(ageMs / (24 * 60 * 60 * 1000))),
+    warning: ageMs > POPULARITY_DATA_WARN_MS,
+    stale: ageMs > POPULARITY_STALE_MS,
+  };
+}
+
 /** 全网知名度透传形：只给档位与数据日期，不给精确分、不冒充访问量 */
 export interface SitePopularity {
   tier: string;

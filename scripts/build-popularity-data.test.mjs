@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildPopularityData, parseCsv } from "./build-popularity-data.mjs";
+import { EDITORIAL_PINS, buildPopularityData, parseCsv } from "./build-popularity-data.mjs";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /**
  * 知名度数据生成器校验测试（方案 A）：id 唯一、分数 0–100、种子覆盖完整、
@@ -113,5 +116,19 @@ describe("parseCsv", () => {
       ["a", "b,c", 'd"e'],
       ["1", "2", "3"],
     ]);
+  });
+});
+
+// pins 一致性（线248 提交3 D1 真 bug 修复）：脚本 EDITORIAL_PINS 曾 20 条全 nav- id，
+// 与现 json pins dict（10 UUID+10 nav-）分叉，regen 必报 pin 不存在+10 站丢 pin。
+// 源读比对防再漂移：两处逐字一致（id+标签）。
+describe("EDITORIAL_PINS 与 popularity-data.json pins dict 一致", () => {
+  it("20 条逐字一致", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const data = JSON.parse(readFileSync(resolve(here, "../apps/api/src/popularity-data.json"), "utf8"));
+    expect(Object.keys(EDITORIAL_PINS)).toHaveLength(20);
+    expect(EDITORIAL_PINS).toEqual(data.pins);
+    const pinnedIds = data.entries.filter((e) => e.pin).map((e) => e.id).sort();
+    expect(pinnedIds).toEqual(Object.keys(data.pins).sort());
   });
 });

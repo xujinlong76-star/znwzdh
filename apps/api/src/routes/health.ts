@@ -7,6 +7,7 @@ import type { FastifyPluginAsync } from "fastify";
 import { renderMetrics } from "../metrics.ts";
 import { snapshotCacheInfo } from "../storage.ts";
 import { cachedSiteStats } from "../stats-cache.ts";
+import { popularityDataFreshness, popularityWarningLine } from "../site-decision.ts";
 
 import type { AppContext } from "../context.ts";
 
@@ -47,6 +48,10 @@ export const healthRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
     if (stats?.sites === 0) {
       warnings.push("sites=0：库为空，/hot 与搜索将无结果（需跑种子）");
     }
+    // popularity 保鲜告警接线（线248 提交3）：数据龄 >50 天追加稳定前缀行，
+    // >60 天 stale 行替代；ok/status 语义不动，不加结构化字段。
+    const popularityLine = popularityWarningLine(popularityDataFreshness().generatedAt);
+    if (popularityLine) warnings.push(popularityLine);
     /**
      * 快照一致性判据（升级改造方案 P1-1）。
      *

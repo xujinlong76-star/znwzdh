@@ -5,10 +5,81 @@
  * 双向关联查询与局部自我中心图谱（Ego Knowledge Graph）API。
  */
 import type { FastifyPluginAsync } from "fastify";
-import { CONTROLLED_RELATION_TYPES, RelationsUpdateInput } from "@navhub/core";
+import { CONTROLLED_RELATION_TYPES, RelationsUpdateInput, type SiteRelation } from "@navhub/core";
 import type { AppContext } from "../context.ts";
 import { badRequest, notFound, parseIntParam, siteVisibleToCaller } from "./shared.ts";
 import { toolFactsOf } from "../site-decision.ts";
+import { alternativeHealthGate, isExcludedAlternativeTarget } from "../alternative-health-gate.ts";
+
+/**
+ * A 级平替目标门槛（149 规格 §5，2026-12-24 第273线）：relations
+ * alternative 是唯一可宣称「对标平替」的策展关系，目标存活门槛与
+ * B/C 兜底（/api/rank/alternatives）共用 alternative-health-gate
+ * 共享谓词，不另写一套——目标 status=broken 或巡检 dead 档一律剔除，
+ * bot-blocked 永不进 dead 档（suspect-bot 保留、usableClaim=false），
+ * usableClaim 仅 status=active + fresh(0<=age<=7 天) + 巡检 ok。
+ * 每行按其自身 target 判定：outgoing 看目标站，incoming 看被指向的
+ * 本站，all 里的反向推导行看推导后的目标站。非 alternative 关系
+ * 不是平替宣称，不剔除、不标 tier。无 targetSiteId 的行（metadata
+ * 兜底/站外策展）按 targetUrl 精确解析站内目标再判定；站外未知
+ * 目标无存活证据，保留但 healthGate=unchecked、usableClaim=false。
+ * targetSiteId 指向已软删/已消失的站内目标时剔除（目标已不在目录，
+ * 不得继续作对标平替推荐）。只加字段向后兼容；PUT 写回显不走本
+ * 门槛（运营须能看见自己刚写入的边，公开推荐面才剔除）。
+ */
+type GatedRelationRow = SiteRelation & {
+  tier?: "A";
+  claimLabel?: string;
+  healthGate?: ReturnType<typeof alternativeHealthGate>;
+};
+
+type AlternativeTargetSite = Awaited<ReturnType<AppContext["repo"]["findSiteByUrl"]>>;
+
+/** 一次解析全部 alternative 行的目标站（id 批量 + 无 id 行按 URL 精确解析）。 */
+async function resolveAlternativeTargets(
+  ctx: AppContext,
+  rows: SiteRelation[],
+): Promise<{ byId: Map<string, AlternativeTargetSite>; byUrl: Map<string, AlternativeTargetSite> }> {
+  const altRows = rows.filter((r) => r.relationType === "alternative");
+  const targetIds = [...new Set(altRows.map((r) => r.targetSiteId).filter((v): v is string => Boolean(v)))];
+  const byId = new Map<string, AlternativeTargetSite>(
+    targetIds.length > 0 ? await ctx.repo.getSitesByIds(targetIds) : [],
+  );
+  const unresolvedUrls = [...new Set(altRows.filter((r) => !r.targetSiteId).map((r) => r.targetUrl))];
+  const byUrl = new Map<string, AlternativeTargetSite>();
+  await Promise.all(
+    unresolvedUrls.map(async (url) => {
+      byUrl.set(url, await ctx.repo.findSiteByUrl(url).catch(() => null));
+    }),
+  );
+  return { byId, byUrl };
+}
+
+function gateAlternativeRelations(
+  rows: SiteRelation[],
+  targets: { byId: Map<string, AlternativeTargetSite>; byUrl: Map<string, AlternativeTargetSite> },
+  now: number,
+): GatedRelationRow[] {
+  const gated: GatedRelationRow[] = [];
+  for (const row of rows) {
+    if (row.relationType !== "alternative") {
+      gated.push(row);
+      continue;
+    }
+    const target = row.targetSiteId ? targets.byId.get(row.targetSiteId) : targets.byUrl.get(row.targetUrl);
+    if (row.targetSiteId && !target) continue;
+    if (target && isExcludedAlternativeTarget(target, now)) continue;
+    gated.push({
+      ...row,
+      tier: "A" as const,
+      claimLabel: "对标平替",
+      healthGate: target
+        ? alternativeHealthGate(target, now)
+        : { state: "unchecked" as const, usableClaim: false, lastCheckedAt: null },
+    });
+  }
+  return gated;
+}
 
 // 注册关系路由：关系类型、站点关系与关系图（读公开）
 export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, opts) => {
@@ -32,6 +103,16 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     }
 
     const detailed = await ctx.repo.getDetailedSiteRelations(id);
+    // A 级门槛先行（broken/dead alternative 目标剔除），再附核验事实。
+    const now = Date.now();
+    const targets = await resolveAlternativeTargets(ctx, [
+      ...detailed.outgoing,
+      ...detailed.incoming,
+      ...detailed.all,
+    ]);
+    const outgoing = gateAlternativeRelations(detailed.outgoing, targets, now);
+    const incoming = gateAlternativeRelations(detailed.incoming, targets, now);
+    const all = gateAlternativeRelations(detailed.all, targets, now);
     // 战略轮次19：平替直答实验——给每条关系附目标站核验事实（按 targetUrl
     // 命中 tool-facts，未命中为 null）。前端双核验门控后才显示首选平替，
     // 无核验不下结论；此处只透传事实信封，不做推荐判断。
@@ -40,10 +121,13 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     return {
       siteId: id,
       siteTitle: site.title,
-      outgoing: enrich(detailed.outgoing),
-      incoming: enrich(detailed.incoming),
-      all: enrich(detailed.all),
-      total: detailed.all.length,
+      outgoing: enrich(outgoing),
+      incoming: enrich(incoming),
+      all: enrich(all),
+      total: all.length,
+      // carryover「下方平替仍可正常使用」宣称资格：all 中至少一条保留
+      // alternative 目标 active+fresh+ok（与 rank 端点同字段同口径）。
+      carryoverUsable: all.some((r) => r.relationType === "alternative" && r.healthGate?.usableClaim),
     };
   });
 
@@ -99,6 +183,50 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       return notFound(reply, "站点不存在");
     }
 
-    return graph;
+    // 图谱 alternative 边同步 A 级门槛：broken/dead（或已软删消失）的
+    // 站内目标边剔除并清孤儿节点；站外未知目标（ext- 节点）无存活
+    // 证据保留并标 unchecked。非 alternative 边不是平替宣称，不动。
+    const now = Date.now();
+    const altTargetIds = [
+      ...new Set(
+        graph.edges
+          .filter((e) => e.relationType === "alternative" && !e.target.startsWith("ext-"))
+          .map((e) => e.target),
+      ),
+    ];
+    const byId = altTargetIds.length > 0 ? await ctx.repo.getSitesByIds(altTargetIds) : new Map();
+    const edges = graph.edges.flatMap((edge) => {
+      if (edge.relationType !== "alternative") return [edge];
+      if (edge.target.startsWith("ext-")) {
+        return [
+          {
+            ...edge,
+            tier: "A" as const,
+            claimLabel: "对标平替",
+            healthGate: { state: "unchecked" as const, usableClaim: false, lastCheckedAt: null },
+          },
+        ];
+      }
+      const target = byId.get(edge.target);
+      if (!target || isExcludedAlternativeTarget(target, now)) return [];
+      return [
+        {
+          ...edge,
+          tier: "A" as const,
+          claimLabel: "对标平替",
+          healthGate: alternativeHealthGate(target, now),
+        },
+      ];
+    });
+    const referenced = new Set<string>([graph.centerSiteId]);
+    for (const edge of edges) {
+      referenced.add(edge.source);
+      referenced.add(edge.target);
+    }
+    return {
+      ...graph,
+      nodes: graph.nodes.filter((n) => referenced.has(n.id)),
+      edges,
+    };
   });
 };

@@ -252,6 +252,7 @@ async function ChangelogBody({
                 {day.entries.map((entry) => (
                   <li key={`${entry.title}-${entry.evidence ?? ''}`} className="flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-xs font-medium ${entry.status === '已上线' ? 'border-success/25 bg-success/10 text-success-foreground' : 'border-border/80 bg-muted text-muted-foreground'}`}>{entry.status}</span>
+                    {entry.scope === '内部' ? <span className="inline-flex shrink-0 items-center rounded-md border border-border/80 bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">内部</span> : null}
                     <span className="min-w-0 break-words text-foreground">{entry.title}</span>
                     {entry.evidence ? <span className="font-mono text-xs text-muted-foreground">{entry.evidence}</span> : null}
                   </li>

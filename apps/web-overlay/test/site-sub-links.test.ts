@@ -475,6 +475,8 @@ describe('181 ISSUES 修复守卫：sheet 焦点管理 + 触摸出站上报（20
     // Tab 在 sheet 内循环，不得走到遮罩后
     expect(component).toMatch(/e\.key !== 'Tab'|e\.key === 'Tab'/)
     expect(component).toContain('shiftKey')
+    // 焦点落到 sheet 外（activeElement=body 等）时 Tab 必须被陷阱拉回 sheet 内（224 非阻断小瑕疵，229 补）
+    expect(component).toMatch(/!root\.contains\(active\)/)
     // 触发卡片被记住，关闭（Esc/遮罩/按钮）后焦点归还
     expect(component).toMatch(/sheetTriggerRef\.current = e\.currentTarget/)
     expect(component).toMatch(/sheetTriggerRef\.current\?\.focus\(\)/)

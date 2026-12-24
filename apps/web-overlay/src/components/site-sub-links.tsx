@@ -186,7 +186,12 @@ export function SiteSubLinks({
       const first = focusables[0]!
       const last = focusables[focusables.length - 1]!
       const active = document.activeElement
-      if (e.shiftKey && (active === first || active === root)) {
+      // 焦点落在 sheet 外（点非聚焦区后 activeElement=body 等）时拉回，
+      // 否则 Tab 会从遮罩后继续走、陷阱失效（224 非阻断小瑕疵）
+      if (!root.contains(active)) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      } else if (e.shiftKey && (active === first || active === root)) {
         e.preventDefault()
         last.focus()
       } else if (!e.shiftKey && active === last) {

@@ -124,7 +124,12 @@ describe("4-2 巡检队列：未知状态不得被候选池饿死", () => {
 
     const expectedBackfill = Math.round(100 * HEALTH_BACKFILL_SHARE);
     expect(selection.quota).toEqual({ backfill: expectedBackfill, refresh: 100 - expectedBackfill });
-    expect(selection.picked).toEqual({ backfill: expectedBackfill, refresh: 100 - expectedBackfill });
+    expect(selection.picked).toEqual({
+      backfill: expectedBackfill,
+      refresh: 100 - expectedBackfill,
+      priorityBroken: 0,
+      prioritySuspect: 0,
+    });
     expect(selection.depth).toEqual({ unchecked: 200, checked: 400 });
     expect(selection.targets).toHaveLength(100);
 

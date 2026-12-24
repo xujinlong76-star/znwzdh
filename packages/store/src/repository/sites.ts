@@ -285,19 +285,27 @@ export async function listUncheckedSites(repo: Repository, limit = 100): Promise
 }
 
 /**
- * 复核队列：已探测过的活跃站点，最久没查的排最前。
+ * 复核队列：已探测过的站点，broken/suspect 优先、其余最久没查的排最前。
  *
  * 与 {@link listUncheckedSites} 分开取数的理由：两条队列的预算要分别计量。
  * 合成一条 `ORDER BY CASE WHEN last_checked_at IS NULL THEN 0 ELSE 1 END, last_checked_at`
  * 虽然排序正确，但取数时无法按「本次给补探多少名额、给复核多少名额」切分，
  * 会把 4-2 的新鲜度 SLO（已探测样本超 7 天比例 ≤5%）变成不可观测的副作用。
+ *
+ * 优先档必须进 SQL 排序而不是只在内存里重排（149 §4）：取数上限就是本轮
+ * 名额，纯按陈旧取数时，刚失败的 suspect（last_checked_at 很新）根本进不了
+ * 候选池，内存重排救不回来——连续失败第二击会被健康陈旧站无限挤掉。
+ * 档位口径与 jobs.ts patrolTargets / check-health-coverage.mjs 一致：
+ * broken=0、非 broken 且 consecutive_failures ≥1（suspect）=1、其余=2。
  */
 export async function listStalestCheckedSites(repo: Repository, limit = 100): Promise<Site[]> {
   const rows = await repo.raw(
     SELECT_SITES_BASE_SQL +
       " WHERE s.deleted_at IS NULL AND s.enabled = " + repo.enabledLiteral +
       " AND s.last_checked_at IS NOT NULL" +
-      " ORDER BY s.last_checked_at ASC, s.id ASC LIMIT ?",
+      " ORDER BY CASE WHEN s.status = 'broken' THEN 0" +
+      " WHEN s.consecutive_failures >= 1 THEN 1 ELSE 2 END ASC," +
+      " s.last_checked_at ASC, s.id ASC LIMIT ?",
     [clampPatrolLimit(limit)],
   );
   return hydrateSites(repo, rows, { facets: false });

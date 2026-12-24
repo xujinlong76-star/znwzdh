@@ -164,8 +164,12 @@ export interface PatrolSelection {
   targets: SiteRow[];
   /** 本轮计划分配的名额 */
   quota: { backfill: number; refresh: number };
-  /** 实际选中的构成（队列不足时与 quota 不同） */
-  picked: { backfill: number; refresh: number };
+  /**
+   * 实际选中的构成（队列不足时与 quota 不同）。priorityBroken/prioritySuspect
+   * 是复核名额里优先复检站的计数（149 §4），随 picked 进巡检报告事件，
+   * 让「优先积压有没有被本轮吃掉」可观测；单站巡检等旧构造点可省略。
+   */
+  picked: { backfill: number; refresh: number; priorityBroken?: number; prioritySuspect?: number };
   /** 选站前的整库基数 */
   depth: { unchecked: number; checked: number };
 }
@@ -1766,6 +1770,12 @@ export class JobRunner {
 
     const backfill = unchecked.slice(0, backfillQuota);
     const byId = new Map(stalest.map((s) => [s.id, s]));
+    // 149 §4 优先复检：复核名额内 broken（确认恢复）> suspect（active 且
+    // 连续失败 ≥1，单次失败未定性、第二击不隔太久）> 其余按 planPatrol
+    // 风险序。只改预算分配顺序，不改判定口径；候选池取数已按同一档位
+    // 排序（listStalestCheckedSites），否则刚失败的 suspect 进不了池。
+    const priorityTier = (s: SiteRow): number =>
+      s.status === "broken" ? 0 : (s.health?.consecutiveFailures ?? 0) >= 1 ? 1 : 2;
     const refresh = planPatrol(
       stalest.map((s) => ({
         siteId: s.id,
@@ -1775,6 +1785,9 @@ export class JobRunner {
     )
       .map((entry) => byId.get(entry.siteId))
       .filter((s): s is SiteRow => Boolean(s))
+      .map((s, index) => ({ s, index }))
+      .sort((a, b) => priorityTier(a.s) - priorityTier(b.s) || a.index - b.index)
+      .map(({ s }) => s)
       .slice(0, quotaTotal - backfill.length);
 
     // 复核队列不够（新库/全部未探测）时把剩余名额让给补探；反之亦然。
@@ -1787,7 +1800,12 @@ export class JobRunner {
       // 补探排前面：时间预算触发 shouldStop() 时，先保证未知状态在下降。
       targets: [...backfill, ...refresh],
       quota: { backfill: backfillQuota, refresh: quotaTotal - backfillQuota },
-      picked: { backfill: backfill.length, refresh: refresh.length },
+      picked: {
+        backfill: backfill.length,
+        refresh: refresh.length,
+        priorityBroken: refresh.filter((s) => priorityTier(s) === 0).length,
+        prioritySuspect: refresh.filter((s) => priorityTier(s) === 1).length,
+      },
       depth,
     };
   }

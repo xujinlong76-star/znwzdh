@@ -100,6 +100,13 @@ if (!tableExists("sites")) {
   process.exit(2);
 }
 const hasHealthChecks = tableExists("health_checks");
+// 优先复检监控依赖的列（149 §4）：旧库/夹具缺列时降级为「不可用」，
+// 绝不假报零积压——没测到和测到零是两回事。
+const siteColumns = new Set(
+  db.prepare("PRAGMA table_info(sites)").all().map((r) => String(r.name)),
+);
+const hasPriorityColumns = siteColumns.has("consecutive_failures");
+const hasHealthError = siteColumns.has("health_error");
 
 // 查一行：无结果返回空对象
 const one = (sql, params = []) => db.prepare(sql).get(...params) ?? {};
@@ -134,6 +141,55 @@ const stale = Number(
   ).n ?? 0,
 );
 const staleRatePct = pct(stale, checked);
+const fresh = Math.max(0, checked - stale);
+const freshPct = pct(fresh, checked);
+
+// ------------------------------------ ④ broken/suspect 优先复检 + bot-blocked 占比
+/**
+ * 149 §4 监控口径：broken（确认恢复）与 suspect（active 且连续失败 ≥1、
+ * 单次失败未定性，第二击要快）优先复检，SLA 与新鲜度同为 7 天——
+ * 超过 7 天还没复检的优先站就是积压告警。bot-blocked（health_error 以
+ * BOT_BLOCKED: 前缀标记，probe-policy 同源）计数清零、不算 suspect、
+ * 永不判死，只监控占比：占比骤升先查巡检链/风控，不放宽判定。
+ */
+const priorityRow = hasPriorityColumns
+  ? one(
+      `SELECT
+         SUM(CASE WHEN status = 'broken' THEN 1 ELSE 0 END) AS broken,
+         SUM(CASE WHEN status <> 'broken' AND consecutive_failures >= 1 THEN 1 ELSE 0 END) AS suspect,
+         SUM(CASE WHEN status = 'broken' AND (last_checked_at IS NULL OR last_checked_at < ?) THEN 1 ELSE 0 END) AS overdue_broken,
+         SUM(CASE WHEN status <> 'broken' AND consecutive_failures >= 1 AND (last_checked_at IS NULL OR last_checked_at < ?) THEN 1 ELSE 0 END) AS overdue_suspect
+       FROM sites WHERE deleted_at IS NULL AND enabled = 1`,
+      [staleBefore, staleBefore],
+    )
+  : {};
+const priorityRecheck = hasPriorityColumns
+  ? {
+      available: true,
+      broken: Number(priorityRow.broken ?? 0),
+      suspect: Number(priorityRow.suspect ?? 0),
+      overdueBroken: Number(priorityRow.overdue_broken ?? 0),
+      overdueSuspect: Number(priorityRow.overdue_suspect ?? 0),
+      slaDays: SLO.freshnessWindowDays,
+    }
+  : { available: false, broken: null, suspect: null, overdueBroken: null, overdueSuspect: null, slaDays: SLO.freshnessWindowDays };
+priorityRecheck.backlog = priorityRecheck.available ? priorityRecheck.broken + priorityRecheck.suspect : null;
+priorityRecheck.overdue = priorityRecheck.available
+  ? priorityRecheck.overdueBroken + priorityRecheck.overdueSuspect
+  : null;
+
+const botBlockedCount = hasHealthError
+  ? Number(
+      one(
+        `SELECT COUNT(*) AS n FROM sites
+          WHERE deleted_at IS NULL AND enabled = 1 AND health_error LIKE 'BOT_BLOCKED:%'`,
+      ).n ?? 0,
+    )
+  : null;
+const botBlocked = {
+  count: botBlockedCount,
+  pctOfChecked: botBlockedCount === null ? null : pct(botBlockedCount, checked),
+};
 
 // ---------------------------------------------------- ② 单类目未探测占比
 const perCategory = all(
@@ -225,6 +281,44 @@ const freshnessFeasible = daysToRefreshAll !== null && daysToRefreshAll <= SLO.f
 const refreshNeededPerDay = checked > 0 ? Math.ceil(checked / SLO.freshnessWindowDays) : 0;
 /** 同时满足「7 天内轮完已探测」与「X 天内清空未探测」所需的日预算 */
 const budgetForBothSlo = refreshNeededPerDay + Math.ceil(unchecked / 90);
+/**
+ * 预算建议（149 §4）：在两条 SLO 预算之上，再给超 SLA 的优先复检积压
+ * 留一天清完的名额。**只建议、不自动改**——调高外呼量与被风控概率的
+ * 代价须人判断并记录（NAVHUB_HEALTH_LIMIT / NAVHUB_HEALTH_BACKFILL_SHARE
+ * 是运维旋钮，代码不擅自决定）。
+ */
+const recommendedDailyLimit = Math.max(
+  dailyBudget,
+  budgetForBothSlo + (priorityRecheck.overdue ?? 0),
+);
+priorityRecheck.daysToClearOverdueAtRefreshQuota =
+  priorityRecheck.overdue === null
+    ? null
+    : priorityRecheck.overdue === 0
+      ? 0
+      : refreshPerDay > 0
+        ? Math.ceil(priorityRecheck.overdue / refreshPerDay)
+        : null;
+
+/** 告警口径（只报不改）：优先积压超 SLA、新鲜占比跌破、新鲜度不可行 */
+const alerts = [];
+if (priorityRecheck.available && priorityRecheck.overdue > 0) {
+  alerts.push(
+    `优先复检积压：${priorityRecheck.overdue} 条 broken/suspect 超 ${SLO.freshnessWindowDays} 天未复检` +
+      `（broken ${priorityRecheck.overdueBroken} / suspect ${priorityRecheck.overdueSuspect}），` +
+      `按当前复核名额 ${refreshPerDay}/天约需 ${priorityRecheck.daysToClearOverdueAtRefreshQuota ?? "∞"} 天清完；` +
+      `先查巡检链是否在跑，预算调整须人判断（建议日预算 ≈${recommendedDailyLimit}，不自动改）`,
+  );
+}
+if (!priorityRecheck.available) {
+  alerts.push("优先复检监控不可用：sites 缺 consecutive_failures 列（旧库），积压未知、不得按零处理");
+}
+if (checked > 0 && !freshnessFeasible) {
+  alerts.push(
+    `新鲜度 SLA 不可行：已探测 ${checked} 条按复核 ${refreshPerDay}/天需 ${daysToRefreshAll ?? "∞"} 天轮完 > ${SLO.freshnessWindowDays} 天；` +
+      `不放宽 7 天口径凑数，预算调整须人判断（建议日预算 ≈${recommendedDailyLimit}，不自动改）`,
+  );
+}
 
 const metrics = {
   db: dbPath,
@@ -237,6 +331,11 @@ const metrics = {
   untestedRatePct: pct(unchecked, total),
   stale,
   staleRatePct,
+  fresh,
+  freshPct,
+  botBlocked,
+  priorityRecheck,
+  alerts,
   categories: {
     counted: bigCategories.length,
     small: smallCategories.length,
@@ -263,6 +362,9 @@ const metrics = {
     refreshNeededPerDay,
     budgetForBothSlo,
     freshnessFeasible,
+    /** 建议值只供人判断，autoApply 恒 false：代码永不擅自调预算 */
+    recommendedDailyLimit,
+    autoApply: false,
   },
 };
 
@@ -270,6 +372,11 @@ const sloProblems = [];
 if (checked > 0 && staleRatePct > SLO.staleRatePct) {
   sloProblems.push(
     `已探测样本里超过 ${SLO.freshnessWindowDays} 天的占 ${staleRatePct}% > ${SLO.staleRatePct}%（${stale}/${checked}）`,
+  );
+}
+if (priorityRecheck.available && priorityRecheck.overdue > 0) {
+  sloProblems.push(
+    `优先复检积压 ${priorityRecheck.overdue} 条超 ${SLO.freshnessWindowDays} 天未复检（broken ${priorityRecheck.overdueBroken} / suspect ${priorityRecheck.overdueSuspect}）`,
   );
 }
 if (worstCategory && worstCategory.uncheckedPct > SLO.categoryUncheckedPct) {
@@ -324,6 +431,15 @@ if (asJson) {
   console.log(
     `[health-coverage] 两条 SLO 同时满足需要 ≈${budgetForBothSlo}/天（复核 ${refreshNeededPerDay} + 补探 ${Math.ceil(unchecked / 90)}，后者按 90 天清空折算）`,
   );
+  console.log(
+    priorityRecheck.available
+      ? `[health-coverage] ④ 优先复检：broken ${priorityRecheck.broken} + suspect ${priorityRecheck.suspect} = 积压 ${priorityRecheck.backlog}，超 ${SLO.freshnessWindowDays} 天未复检 ${priorityRecheck.overdue}（broken ${priorityRecheck.overdueBroken} / suspect ${priorityRecheck.overdueSuspect}）｜新鲜占比 ${freshPct}%｜bot-blocked ${botBlocked.count ?? "未知"}（${botBlocked.pctOfChecked ?? "未知"}%）`
+      : `[health-coverage] ④ 优先复检：监控不可用（缺 consecutive_failures 列），积压未知`,
+  );
+  console.log(
+    `[health-coverage] 预算建议（须人判断、不自动改）：日预算 ≈${recommendedDailyLimit}（当前 ${dailyBudget}）`,
+  );
+  for (const a of alerts) console.log(`[health-coverage] 🚨 告警：${a}`);
   if (sloProblems.length) {
     for (const p of sloProblems) console.log(`[health-coverage] ⚠ SLO：${p}`);
   } else {

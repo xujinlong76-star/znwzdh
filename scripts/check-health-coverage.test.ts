@@ -58,6 +58,10 @@ interface SiteSeed {
   healthOk?: number | null;
   /** 只给 broken 站点用：倒序写入的巡检历史（true=成功） */
   history?: boolean[];
+  /** 连续失败次数（suspect 口径：active 且 ≥1） */
+  consecutiveFailures?: number;
+  /** health_error 原文（bot-blocked 以 BOT_BLOCKED: 前缀标记） */
+  healthError?: string | null;
 }
 
 function buildDb(sites: SiteSeed[]): string {
@@ -73,7 +77,9 @@ function buildDb(sites: SiteSeed[]): string {
       enabled INTEGER NOT NULL DEFAULT 1,
       deleted_at INTEGER,
       last_checked_at INTEGER,
-      health_ok INTEGER
+      health_ok INTEGER,
+      consecutive_failures INTEGER NOT NULL DEFAULT 0,
+      health_error TEXT
     );
     CREATE TABLE health_checks (
       site_id TEXT NOT NULL,
@@ -82,8 +88,8 @@ function buildDb(sites: SiteSeed[]): string {
     );
   `);
   const insertSite = db.prepare(
-    `INSERT INTO sites (id, url, category_id, status, enabled, deleted_at, last_checked_at, health_ok)
-     VALUES (?, ?, ?, ?, 1, NULL, ?, ?)`,
+    `INSERT INTO sites (id, url, category_id, status, enabled, deleted_at, last_checked_at, health_ok, consecutive_failures, health_error)
+     VALUES (?, ?, ?, ?, 1, NULL, ?, ?, ?, ?)`,
   );
   const insertCheck = db.prepare("INSERT INTO health_checks (site_id, checked_at, ok) VALUES (?, ?, ?)");
   const now = Date.now();
@@ -96,6 +102,8 @@ function buildDb(sites: SiteSeed[]): string {
       s.status ?? "active",
       s.lastCheckedAt,
       healthOk,
+      s.consecutiveFailures ?? 0,
+      s.healthError ?? null,
     );
     // history 按「最近在前」书写，写入时倒序转成时间递增
     if (s.history) {
@@ -264,5 +272,69 @@ describe("check-health-coverage：--check 只判不变量，--strict 才判 SLO"
     const res = run([`--db=${join(dir, "no-such.db")}`, "--check"]);
     expect(res.status).toBe(2);
     expect(res.out).toContain("找不到数据库");
+  });
+});
+
+describe("check-health-coverage：存活预算监控（149 §4，每日240+7天SLA+broken/suspect优先复检）", () => {
+  it("优先复检积压/新鲜占比/bot-blocked占比可复算，超SLA积压进告警且 --strict 判红", () => {
+    const now = Date.now();
+    const sites: SiteSeed[] = [
+      // broken：1 条超 7 天未复检（积压），1 条新鲜
+      { id: "broken-overdue", status: "broken", lastCheckedAt: now - 10 * DAY, healthOk: 0, consecutiveFailures: 2, history: [false, false] },
+      { id: "broken-fresh", status: "broken", lastCheckedAt: now - 1 * DAY, healthOk: 0, consecutiveFailures: 2, history: [false, false] },
+      // suspect：active 且连续失败 ≥1（单次失败未定性）；1 条超 SLA、1 条新鲜
+      { id: "suspect-overdue", lastCheckedAt: now - 9 * DAY, healthOk: 0, consecutiveFailures: 1 },
+      { id: "suspect-fresh", lastCheckedAt: now - 1 * DAY, healthOk: 0, consecutiveFailures: 1 },
+      // bot-blocked：计数清零、不算 suspect、不判死，只进占比监控
+      { id: "bot-blocked", lastCheckedAt: now - 1 * DAY, healthOk: 0, consecutiveFailures: 0, healthError: "BOT_BLOCKED:403" },
+      ...Array.from({ length: 5 }, (_, i) => ({ id: `ok-${i}`, lastCheckedAt: now - 1 * DAY })),
+    ];
+    const db = buildDb(sites);
+    const j = JSON.parse(run([`--db=${db}`, "--json"]).out);
+    expect(j.metrics.priorityRecheck).toMatchObject({
+      available: true, broken: 2, suspect: 2, backlog: 4,
+      overdueBroken: 1, overdueSuspect: 1, overdue: 2, slaDays: 7,
+    });
+    // 新鲜 = 已探测 10 条中 ≤7 天的 8 条
+    expect(j.metrics.fresh).toBe(8);
+    expect(j.metrics.freshPct).toBe(80);
+    expect(j.metrics.botBlocked).toEqual({ count: 1, pctOfChecked: 10 });
+    expect(j.metrics.alerts.join("\n")).toContain("优先复检");
+    // 预算建议只给人判断，绝不自动改预算
+    expect(j.metrics.budget.autoApply).toBe(false);
+    expect(j.metrics.budget.recommendedDailyLimit).toBeGreaterThanOrEqual(j.metrics.budget.dailyLimit);
+    // --check 只判不变量（降级有证据）仍绿；--strict 连优先复检 SLA 一起判红
+    expect(run([`--db=${db}`, "--check"]).status).toBe(0);
+    const strict = run([`--db=${db}`, "--check", "--strict"]);
+    expect(strict.status).toBe(1);
+    expect(strict.out).toContain("优先复检");
+  });
+
+  it("无超SLA优先积压 ⇒ 无优先复检告警", () => {
+    const now = Date.now();
+    const sites: SiteSeed[] = [
+      { id: "broken-fresh", status: "broken", lastCheckedAt: now - 1 * DAY, healthOk: 0, consecutiveFailures: 2, history: [false, false] },
+      ...Array.from({ length: 9 }, (_, i) => ({ id: `ok-${i}`, lastCheckedAt: now - 1 * DAY })),
+    ];
+    const j = JSON.parse(run([`--db=${buildDb(sites)}`, "--json"]).out);
+    expect(j.metrics.priorityRecheck.overdue).toBe(0);
+    expect(j.metrics.alerts.join("\n")).not.toContain("优先复检");
+  });
+
+  it("旧库缺 consecutive_failures/health_error 列 ⇒ 优先监控降级为不可用，不崩、不假报零积压", () => {
+    const path = join(dir, `fixture-legacy-${++seq}.db`);
+    const db = new Database(path);
+    db.exec(`CREATE TABLE sites (id TEXT PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+      category_id TEXT, status TEXT NOT NULL DEFAULT 'active', enabled INTEGER NOT NULL DEFAULT 1,
+      deleted_at INTEGER, last_checked_at INTEGER, health_ok INTEGER);
+      CREATE TABLE health_checks (site_id TEXT NOT NULL, checked_at INTEGER NOT NULL, ok INTEGER NOT NULL);`);
+    db.prepare("INSERT INTO sites (id, url, category_id, last_checked_at, health_ok) VALUES (?, ?, 'cat-a', ?, 1)")
+      .run("legacy", "https://legacy.example.com", Date.now() - DAY);
+    db.close();
+    const res = run([`--db=${path}`, "--json"]);
+    expect(res.status).toBe(0);
+    const j = JSON.parse(res.out);
+    expect(j.metrics.priorityRecheck.available).toBe(false);
+    expect(j.metrics.botBlocked.count).toBeNull();
   });
 });

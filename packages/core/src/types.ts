@@ -118,6 +118,12 @@ export interface SiteRelation {
   targetSiteId?: string | null | undefined;
   /** 目标站 slug（详情内链 /site/{slug} 用；读时富化，不落关系表） */
   targetSlug?: string | null | undefined;
+  /**
+   * 目标站存活事实（读时富化，不落关系表）：只下发 status/health 两字段，
+   * 供详情页平替承接文案按实测存活分级（169/201）；无 targetSiteId 或
+   * 目标已删为 null（未证实，前端保守降档，不冒充可用）。
+   */
+  site?: { status: SiteStatus; health?: SiteHealth | undefined } | null | undefined;
   targetTitle: string;
   targetUrl: string;
   relationType: SiteRelationType;

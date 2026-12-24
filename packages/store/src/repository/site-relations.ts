@@ -80,16 +80,9 @@ export async function getDetailedSiteRelations(
 
   let outgoing = outRows.map(rowToSiteRelation);
   const incoming = inRows.map(rowToSiteRelation);
-  // 富化 targetSlug：详情页平替/生态内链走 /site/{slug}，不直拼 UUID。
-  const slugTargetIds = [...new Set([...outgoing, ...incoming].map((r) => r.targetSiteId).filter((v): v is string => Boolean(v)))];
-  if (slugTargetIds.length > 0) {
-    const byId = await repo.getSitesByIds(slugTargetIds);
-    for (const r of [...outgoing, ...incoming]) {
-      if (r.targetSiteId) r.targetSlug = byId.get(r.targetSiteId)?.slug ?? null;
-    }
-  }
 
-  // 如果关系表尚无数据，兜底从现有 site.relations 补齐
+  // 如果关系表尚无数据，兜底从现有 site.relations 补齐（富化前补齐，
+  // 兜底行与表行共用同一次批量取数，零新增查询）
   if (outgoing.length === 0) {
     const site = await repo.getSite(siteId);
     if (site?.relations?.length) {
@@ -98,6 +91,17 @@ export async function getDetailedSiteRelations(
         sourceSiteId: siteId,
       }));
     }
+  }
+
+  // 富化 targetSlug（详情页平替/生态内链走 /site/{slug}，不直拼 UUID）与
+  // site 存活事实（201：只 status/health 两字段，供平替承接文案实测分级；
+  // 无 targetSiteId/目标已删 site=null 未证实）。复用同一次 getSitesByIds。
+  const targetIds = [...new Set([...outgoing, ...incoming].map((r) => r.targetSiteId).filter((v): v is string => Boolean(v)))];
+  const byId = targetIds.length > 0 ? await repo.getSitesByIds(targetIds) : new Map();
+  for (const r of [...outgoing, ...incoming]) {
+    const target = r.targetSiteId ? byId.get(r.targetSiteId) : undefined;
+    if (r.targetSiteId) r.targetSlug = target?.slug ?? null;
+    r.site = target ? { status: target.status, health: target.health } : null;
   }
 
   const seen = new Set<string>();
@@ -125,6 +129,7 @@ export async function getDetailedSiteRelations(
             sourceSiteId: siteId,
             targetSiteId: sourceSite.id,
             targetSlug: sourceSite.slug ?? null,
+            site: { status: sourceSite.status, health: sourceSite.health },
             targetTitle: sourceSite.title,
             targetUrl: sourceSite.url,
             relationType: r.relationType,

@@ -445,10 +445,25 @@ export const SiteActionSchema = z.object({
   icon: z.string().optional(),
 });
 
+export const SiteHealthSchema = z.object({
+  httpStatus: z.number().nullable().optional(),
+  ok: z.boolean(),
+  latencyMs: z.number().nullable().optional(),
+  redirectTo: z.string().nullable().optional(),
+  error: z.string().nullable().optional(),
+  lastCheckedAt: z.number().nullable().optional(),
+  consecutiveFailures: z.number().optional(),
+});
+
 export const SiteRelationSchema = z.object({
   id: z.string().optional(),
   sourceSiteId: z.string().optional(),
   targetSiteId: z.string().nullable().optional(),
+  // 读时富化的目标站存活事实（201）：只 status/health 两字段；null=无目标站/已删，未证实
+  site: z
+    .object({ status: SiteStatusSchema, health: SiteHealthSchema.optional() })
+    .nullable()
+    .optional(),
   targetTitle: z.string(),
   // 前端把关联站直接渲染成 <a href>（站点详情无 sink 兜底）：伪协议入库即存储型 XSS
   targetUrl: httpUrl(),

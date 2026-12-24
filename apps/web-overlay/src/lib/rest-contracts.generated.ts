@@ -3094,6 +3094,18 @@ export interface RelationsUpdateResponse {
     id?: string;
     sourceSiteId?: string;
     targetSiteId?: string | null;
+    site?: {
+      status: "active" | "pending" | "broken" | "archived";
+      health?: {
+        httpStatus?: number | null;
+        ok: boolean;
+        latencyMs?: number | null;
+        redirectTo?: string | null;
+        error?: string | null;
+        lastCheckedAt?: number | null;
+        consecutiveFailures?: number;
+      };
+    } | null;
     targetTitle: string;
     targetUrl: string;
     relationType: "alternative" | "ecosystem" | "complementary" | "part_of" | "upstream" | "mirror" | "related";

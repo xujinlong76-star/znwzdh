@@ -31,6 +31,7 @@ import { WantedActions } from '@/components/search/wanted-actions'
 // 收藏星标：客户端岛。FavoriteButton 自身声明了客户端指令，本文件保持纯服务端组件
 // （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
 import { FavoriteButton } from '@/components/favorite-button'
+import { FailedNotice, Highlight } from './search-result-parts'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -83,44 +84,6 @@ function siteHost(url: string): string | null {
   } catch {
     return null
   }
-}
-
-/** 字面命中高亮：复用客户端同款 highlightParts（多词 / 正则转义 / 代理对安全） */
-function Highlight({ text, query }: { text: string; query: string }) {
-  const segments = highlightParts(text, query)
-  if (segments.length === 1 && !segments[0].hit) return <>{text}</>
-  return (
-    <>
-      {segments.map((seg, i) =>
-        seg.hit ? (
-          <mark key={i} className="rounded-sm bg-primary/15 px-0.5 text-foreground">
-            {seg.text}
-          </mark>
-        ) : (
-          <Fragment key={i}>{seg.text}</Fragment>
-        ),
-      )}
-    </>
-  )
-}
-
-// 检索服务无响应提示条：说明不是「没有收录」，并给重试入口。
-function FailedNotice({ q, page, tag, category, facets }: { q: string; page: number; tag: string | null; category?: string | null; facets?: Record<string, string[]> }) {
-  return (
-    <div
-      role="status"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-400"
-    >
-      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-      <span>检索服务本次没有响应（不是「没有收录这个站点」）。稍后重试，或先按分类 / 标签浏览。</span>
-      <Link
-        href={searchHref({ q, page, tag, category, facets })}
-        className="font-medium underline underline-offset-2 hover:no-underline"
-      >
-        重试
-      </Link>
-    </div>
-  )
 }
 
 // 相关替代与对标方案条带：展示与查询目标相关的站点。

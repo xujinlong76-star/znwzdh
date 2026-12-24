@@ -131,19 +131,29 @@ export default async function SceneDetailPage({ params }: { params: Promise<{ id
   const summaries = ok ? await loadScenes(300) : null
   const siblings = (summaries ?? []).filter((s) => s.id !== safeId).slice(0, 8)
   const allSites = scene ? scene.steps.flatMap((s) => s.sites) : []
+  // 结构化数据与 metadata 同口径（#844）：generated/degraded/空场景
+  // 已 noindex，BreadcrumbList 与 ItemList 对不进索引的页面没有意义，
+  // 同步关闭；可见面包屑照常渲染。完整场景恢复后自动恢复输出。
+  const indexable =
+    ok &&
+    scene !== null &&
+    !scene.generated &&
+    !degraded &&
+    scene.steps.length > 0 &&
+    scene.siteCount > 0
 
   return (
     <Container as="main" id="main-content">
       <div className="space-y-5 py-4 sm:space-y-6 sm:py-8">
         <Breadcrumbs
-          jsonLd={ok}
+          jsonLd={indexable}
           items={[
             { label: '首页', path: '/' },
             { label: '场景包', path: '/scenes' },
             { label: scene?.title ?? '场景详情', path: sceneCanonical(safeId) },
           ]}
         />
-        {origin && scene ? (
+        {origin && scene && indexable ? (
           <JsonLd
             data={itemListLd(
               origin,

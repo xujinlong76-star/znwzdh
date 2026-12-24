@@ -1,0 +1,53 @@
+name: Bug 报告
+description: 报告功能缺陷或行为与文档不符的问题（安全漏洞请走私有通道，见 SECURITY.md）
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢报告。**安全漏洞请勿在此披露**，请使用仓库 Security 标签页的
+        Private Vulnerability Reporting 私有通道（见 SECURITY.md）。
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望发生什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 尽量给出最小复现：入口页面/接口、操作顺序、输入内容。
+      placeholder: |
+        1. 打开 …
+        2. 点击 …
+        3. 看到 …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响域
+      options:
+        - 生产站 58q8.com（线上问题）
+        - apps/api（后端中枢）
+        - apps/web-overlay（前端）
+        - packages（core / store / ai / mcp）
+        - Docker 部署
+        - 文档
+        - 不确定
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: 浏览器与版本、操作系统；本地部署请写 Node 版本、运行模式（lite / standard）、部署方式。
+      placeholder: "如 Chrome 131 / Windows 11；或 Node 24 / lite / docker compose"
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 证据
+      description: 报错信息、日志片段、截图说明等。粘贴前请脱敏，不要贴 token、密钥或个人数据。

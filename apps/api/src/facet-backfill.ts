@@ -1,0 +1,165 @@
+/**
+ * 分面回填服务（DEV_BACKLOG A3）：给缺失分面的站点补推导值。
+ *
+ * 接入点（都走既有通道，不另起机制）：
+ * 1. seed.ts runSeed 结尾——冷启动后整库补齐，docker 首次启动即有数据；
+ * 2. storage.ts writeNavigationData 的 post-commit 阶段——每次快照写回
+ *    （后台导入/编辑保存）后对全库 heal，新增站点自动获得标注。
+ *
+ * 纪律（与 packages/core/src/pricing.ts 同源）：
+ * - 只填空缺（fillSiteFacetIfAbsent），已有值——尤其管理员手标——永不覆盖；
+ * - pricing 每站必落一个值：人工核实覆盖表 > 强信号规则 > unknown 显式
+ *   「未标注」，绝不猜；platform 只补无条件真值 web（本站收录标准即
+ *   「可在线访问的网址」，见覆盖表文件头与 backfill 脚本同一口径）；
+ * - 本服务失败不该拖垮调用方主流程：调用点各自 try/catch 只记日志。
+ */
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { deriveFormFacets, deriveLanguageFacets, derivePricing, deriveSceneFacet, type PricingOverride, type PricingOverrides, type PricingValue } from "@navhub/core";
+import type { AppContext } from "./context.ts";
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 外部键为原型名时数据会静默丢失；defineProperty 恒建 own 属性。 */
+function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
+/**
+ * 人工核实覆盖表：进程启动时读一次（core 零 IO，覆盖表由宿主注入）。
+ * 寻址走 @navhub/core 包入口所在目录（pricing-overrides.json 与 core
+ * 源码同目录），不依赖本文件所在位置——开发与生产都直跑 TS 源码，
+ * 但包入口解析比相对路径更不怕将来构建形态变化。
+ * 注意：不能 resolve "@navhub/core/package.json"，该包 exports 只开放
+ * "." 子路径。读不到/解析失败时响亮失败：绝不静默降级为空表，否则回填
+ * 会把应命中覆盖表的站写成 unknown，而 fill-if-absent 会让错误值永久粘住。
+ */
+
+
+function loadPricingOverrides(): PricingOverrides {
+  const coreRequire = createRequire(import.meta.url);
+  const coreEntry = coreRequire.resolve("@navhub/core");
+  const jsonPath = join(dirname(coreEntry), "pricing-overrides.json");
+  try {
+    return JSON.parse(readFileSync(jsonPath, "utf8")) as Record<string, PricingOverride>;
+  } catch (err) {
+    throw new Error(`pricing 覆盖表加载失败（${jsonPath}）：${(err as Error).message}；回填拒绝静默降级为空表`, { cause: err });
+  }
+}
+
+const PRICING_OVERRIDES = loadPricingOverrides();
+
+export interface FacetBackfillSite {
+  id: string;
+  url: string;
+  categoryId?: string | null;
+  title?: string | null;
+  description?: string | null;
+  tags?: string[];
+  facets?: Record<string, string[]> | undefined;
+}
+
+export interface FacetBackfillReport {
+  scanned: number;
+  /** 本次新写入的 pricing 行数。 */
+  filledPricing: number;
+  /** 本次新写入的 platform=web 行数。 */
+  filledPlatform: number;
+  /** 已有 pricing、本次跳过的站点数（保护人工标注）。 */
+  alreadyLabeled: number;
+  /** 本次新写入的 language 行数（A15 强信号推导）。 */
+  filledLanguage: number;
+  /** 本次新写入的 form 行数。 */
+  filledForm: number;
+  /** 本次新写入的 scene 行数（按一级类目映射）。 */
+  filledScene: number;
+  /** 新写入 pricing 的值分布。 */
+  byValue: Partial<Record<PricingValue, number>>;
+  /** 新写入 pricing 的来源分布：override=人工核实表 / rule=强信号规则 / unknown=显式未标注。 */
+  bySource: { override: number; rule: number; unknown: number };
+}
+
+/**
+ * 回填站点派生分面：pricing 缺失时按核实表 / 规则推导补写，platform 缺失补 web；已有标注跳过。
+ * @param ctx 应用上下文
+ * @param sites 待回填站点
+ * @returns 扫描 / 补写 / 跳过统计与值分布
+ */
+export async function backfillDerivedFacets(
+  ctx: AppContext,
+  sites: FacetBackfillSite[],
+): Promise<FacetBackfillReport> {
+  const report: FacetBackfillReport = {
+    scanned: sites.length,
+    filledPricing: 0,
+    filledPlatform: 0,
+    alreadyLabeled: 0,
+    filledLanguage: 0,
+    filledForm: 0,
+    filledScene: 0,
+    byValue: {},
+    bySource: { override: 0, rule: 0, unknown: 0 },
+  };
+  // scene 推导需要「类目 → 一级 slug」：整树读一次建父链索引（类目数百级，成本可忽略）
+  const rootSlugByCategoryId = new Map<string, string>();
+  try {
+    const categories = await ctx.repo.listCategories();
+    const byId = new Map(categories.map((c) => [c.id, c] as const));
+    for (const c of categories) {
+      let cur: typeof c | undefined = c;
+      const seen = new Set<string>();
+      while (cur?.parentId && byId.has(cur.parentId) && !seen.has(cur.id)) {
+        seen.add(cur.id);
+        cur = byId.get(cur.parentId);
+      }
+      if (cur?.slug) rootSlugByCategoryId.set(c.id, cur.slug);
+    }
+  } catch {
+    // 类目树读不到时 scene 推导整体跳过（留空），不阻断 pricing/platform 回填
+  }
+  for (const site of sites) {
+    const facets = site.facets ?? {};
+    if ((facets.pricing?.length ?? 0) > 0) {
+      report.alreadyLabeled += 1;
+    } else {
+      const derived = derivePricing(
+        {
+          url: site.url,
+          title: site.title ?? undefined,
+          description: site.description ?? undefined,
+          tags: site.tags,
+        },
+        PRICING_OVERRIDES,
+      );
+      await ctx.repo.fillSiteFacetIfAbsent(site.id, "pricing", derived.value);
+      report.filledPricing += 1;
+      setOwnRecordValue(report.byValue, derived.value, ((Object.hasOwn(report.byValue, derived.value) ? report.byValue[derived.value] : undefined) ?? 0) + 1);
+      setOwnRecordValue(report.bySource, derived.source, ((Object.hasOwn(report.bySource, derived.source) ? report.bySource[derived.source] : undefined) ?? 0) + 1);
+    }
+    if ((facets.platform?.length ?? 0) === 0) {
+      await ctx.repo.fillSiteFacetIfAbsent(site.id, "platform", "web");
+      report.filledPlatform += 1;
+    }
+    // A15：language / form / scene 强信号推导（只填空缺，推导不出留空走未标注桶）
+    const signal = { url: site.url, title: site.title ?? undefined, tags: site.tags };
+    if ((facets.language?.length ?? 0) === 0) {
+      report.filledLanguage += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "language", deriveLanguageFacets(signal));
+    }
+    if ((facets.form?.length ?? 0) === 0) {
+      report.filledForm += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "form", deriveFormFacets(signal));
+    }
+    if ((facets.scene?.length ?? 0) === 0) {
+      const rootSlug = site.categoryId ? rootSlugByCategoryId.get(site.categoryId) : undefined;
+      report.filledScene += await ctx.repo.fillSiteFacetsIfAbsent(site.id, "scene", deriveSceneFacet(rootSlug));
+    }
+  }
+  return report;
+}
+
+/** 报告压成一行日志文本（seed / storage 两处调用点共用）。 */
+export function formatFacetBackfillReport(report: FacetBackfillReport): string {
+  return (
+    `扫描 ${report.scanned} 站：补 pricing ${report.filledPricing} 条` +
+    `（人工核实表 ${report.bySource.override} / 强信号规则 ${report.bySource.rule} / 未标注 ${report.bySource.unknown}），` +
+    `补 platform=web ${report.filledPlatform} 条，补 language ${report.filledLanguage} 条、form ${report.filledForm} 条、scene ${report.filledScene} 条，已有标注跳过 ${report.alreadyLabeled} 站`
+  );
+}

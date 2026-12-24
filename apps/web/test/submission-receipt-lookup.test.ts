@@ -22,7 +22,9 @@ describe('投稿回执闭环：凭据可复制 + www 查询入口', () => {
   it('表单成功态展示可复制 siteId 查询凭据，不只展示哈希编号', () => {
     const form = overlaySource('src/components/submission-form.tsx')
     expect(form).toContain('result.receipt.siteId')
-    expect(form).toContain('navigator.clipboard.writeText')
+    // 复制走统一 copyText（非安全上下文直调 Clipboard API 会同步抛错且无反馈，#1340）
+    expect(form).toContain('copyText(result.receipt!.siteId)')
+    expect(form).not.toContain('navigator.clipboard')
     expect(form).toContain('查询凭据')
   })
 
@@ -44,7 +46,9 @@ describe('投稿回执闭环：凭据可复制 + www 查询入口', () => {
     const form = overlaySource('src/components/submission-form.tsx')
     expect(form).toContain('已复制')
     expect(form).toContain('复制失败')
-    expect(form).toMatch(/clipboard\.writeText\([^)]*\)\s*\.then|\.catch\(/)
+    expect(form).toContain("setCopyState(copied.ok ? 'done' : 'failed')")
+    // 新投稿重置复制态，防新凭据继承「已复制」假成功
+    expect(form).toContain("setCopyState('idle')")
   })
 
   it('查询组件凭 siteId 查状态，含 rejected 原因展示，挂在投稿页', () => {

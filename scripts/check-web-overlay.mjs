@@ -25,6 +25,13 @@
  *   node scripts/check-web-overlay.mjs          # 只检查（全仓库）
  *   node scripts/check-web-overlay.mjs --staged # 只对「本次提交涉及的文件」判失败（pre-commit 用）
  *   node scripts/check-web-overlay.mjs --fix    # 检查 + 定点修复（overlay -> apps/web）+ 复查
+ *   node scripts/check-web-overlay.mjs --tracked # 已跟踪镜像预检（CI vendor 之前跑，见下）
+ *
+ * --tracked 为什么存在：CI 全量 check 排在 vendor 之后，vendor 先把 overlay
+ * 覆写进 apps/web，已提交的陈旧镜像在比对前已被覆盖——漂移结构性不可见
+ * （2026-12-24 三处真漂移一路假绿，见 lib/overlay-drift.mjs diffTrackedMirror）。
+ * 本模式只比 git 跟踪的 apps/web 文件与 overlay 同路径内容，全新检出即可跑、
+ * 不依赖 vendor，必须排在 vendor 步骤之前。
  *
  * --staged 为什么存在：pre-commit 钩子若跑全仓库判定，多会话并行时会被「别人正在编辑的文件」
  * 的漂移挡住提交（本仓库真实发生过：并发会话在改 overlay，本会话连续两次提交中止）。
@@ -50,6 +57,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   diffOverlay,
+  diffTrackedMirror,
   findOwnedOrphans,
   findUnbaselinedMirrorFiles,
   isExcluded,
@@ -62,6 +70,7 @@ const OVERLAY = join(ROOT, "apps", "web-overlay");
 const TARGET = join(ROOT, "apps", "web");
 const FIX = process.argv.includes("--fix");
 const STAGED = process.argv.includes("--staged");
+const TRACKED = process.argv.includes("--tracked");
 
 /**
  * `--staged` 模式：只把「本次提交涉及的文件」纳入判定范围（见头部注释）。
@@ -157,6 +166,49 @@ function diffHint(rel) {
 if (!existsSync(OVERLAY)) {
   console.error("[check] overlay 不存在：" + OVERLAY);
   process.exit(1);
+}
+
+// ---------- --tracked：已跟踪镜像预检（CI vendor 之前，堵覆写盲区） ----------
+if (TRACKED) {
+  let tracked;
+  try {
+    tracked = execFileSync("git", ["ls-files", "--", "apps/web"], { cwd: ROOT, encoding: "utf8" })
+      .split("\n").map((s) => s.trim()).filter(Boolean)
+      .map((f) => f.replace(/^apps\/web\//, "").replaceAll("\\", "/"));
+  } catch {
+    // 预检的全部意义是「vendor 覆写前先看已提交镜像」；拿不到 git 清单就
+    // 等于没验过，必须失败关闭，不能静默放行（Docker 上下文不跑本模式）。
+    console.error("[check] --tracked：git ls-files 失败，无法枚举已跟踪镜像，预检未执行（失败关闭）");
+    process.exit(1);
+  }
+  const readOrNull = (p) => (existsSync(p) ? readFileSync(p) : null);
+  const { checked, drifted, missingOverlay, missingWeb } = diffTrackedMirror(
+    tracked.map((rel) => ({
+      rel,
+      overlay: readOrNull(join(OVERLAY, rel)),
+      web: readOrNull(join(TARGET, rel)),
+    })),
+  );
+  for (const rel of missingOverlay) {
+    console.error("[check] 已跟踪镜像在 overlay 中缺失（vendor 会丢失）: " + rel);
+  }
+  for (const rel of missingWeb) {
+    console.error("[check] 已跟踪镜像文件在工作区缺失: " + rel);
+  }
+  for (const d of drifted) {
+    console.error("[check] 已跟踪镜像漂移: " + d.rel + "（" + d.kind + "）\n" + diffHint(d.rel));
+  }
+  const bad = drifted.length + missingOverlay.length + missingWeb.length;
+  if (bad > 0) {
+    console.error(
+      `[check] --tracked 失败：${checked} 个已跟踪镜像中 ${drifted.length} 个漂移、` +
+        `${missingOverlay.length} 个 overlay 缺失、${missingWeb.length} 个镜像缺失。` +
+        "修复：node scripts/check-web-overlay.mjs --fix 后把 apps/web 镜像一并提交",
+    );
+    process.exit(1);
+  }
+  console.log(`[check] OK（--tracked）：${checked} 个已跟踪镜像与 overlay 一致`);
+  process.exit(0);
 }
 
 // ---------- 正向：overlay -> web（严格） ----------

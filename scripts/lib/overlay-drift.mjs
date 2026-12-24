@@ -198,6 +198,23 @@ export function walkTree(dir, options = {}) {
  * @param {string[]} [args.docFiles=["README.md"]] 不参与镜像的文档
  * @param {Function} [args.readFile=readFileSync]
  */
+/**
+ * 比对一对同路径文件（overlay 版 vs 镜像版）。
+ * @returns {string|null} 一致返回 null；不一致返回漂移种类说明
+ */
+export function comparePair(rel, a, b) {
+  const binary = isBinary(a) || isBinary(b);
+  const left = binary ? null : normBuildInjectedConfig(rel, a);
+  const right = binary ? null : normBuildInjectedConfig(rel, b);
+  const same = binary ? sha256(a) === sha256(b) : (left ?? normText(a)) === (right ?? normText(b));
+  if (same) return null;
+  return binary
+    ? `二进制不一致（sha256 overlay=${sha256(a).slice(0, 12)}… web=${sha256(b).slice(0, 12)}…）`
+    : left === null
+      ? "文本内容漂移（已做 CRLF 归一，仍不一致）"
+      : "文本内容漂移（已归一构建生成项与空白，仍不一致）";
+}
+
 export function diffOverlay({ overlayDir, targetDir, docFiles = ["README.md"], readFile = readFileSync }) {
   const docSet = new Set(docFiles);
   const overlayFiles = walkTree(overlayDir).filter((rel) => !docSet.has(rel));
@@ -210,22 +227,8 @@ export function diffOverlay({ overlayDir, targetDir, docFiles = ["README.md"], r
       missing.push(rel);
       continue;
     }
-    const a = readFile(join(overlayDir, rel));
-    const b = readFile(targetPath);
-    const binary = isBinary(a) || isBinary(b);
-    const left = binary ? null : normBuildInjectedConfig(rel, a);
-    const right = binary ? null : normBuildInjectedConfig(rel, b);
-    const same = binary ? sha256(a) === sha256(b) : (left ?? normText(a)) === (right ?? normText(b));
-    if (!same) {
-      drifted.push({
-        rel,
-        kind: binary
-          ? `二进制不一致（sha256 overlay=${sha256(a).slice(0, 12)}… web=${sha256(b).slice(0, 12)}…）`
-          : left === null
-            ? "文本内容漂移（已做 CRLF 归一，仍不一致）"
-            : "文本内容漂移（已归一构建生成项与空白，仍不一致）",
-      });
-    }
+    const kind = comparePair(rel, readFile(join(overlayDir, rel)), readFile(targetPath));
+    if (kind) drifted.push({ rel, kind });
   }
 
   const overlaySet = new Set(overlayFiles);
@@ -233,6 +236,45 @@ export function diffOverlay({ overlayDir, targetDir, docFiles = ["README.md"], r
   const reverseCandidates = targetFiles.filter((rel) => !docSet.has(rel) && !overlaySet.has(rel));
 
   return { overlayFiles, missing, drifted, reverseCandidates };
+}
+
+/**
+ * 已跟踪镜像预检（vendor 之前跑，堵 CI 盲区）。
+ *
+ * 为什么需要它：CI 的 check-web-overlay 作业先跑 vendor-web.mjs 把 overlay 全量
+ * 覆写进 apps/web，再跑全量 check——已提交的陈旧镜像在比对前已被覆盖，漂移
+ * 永远比不出来（2026-12-24 实证：page.tsx / storage-adapter.ts /
+ * submission-receipt-lookup.test.ts 三处 overlay 新、镜像旧，5 笔 overlay-only
+ * 提交漏同步镜像，CI 一路假绿）。全新检出里 apps/web 只剩 git 跟踪的那批文件
+ * （其余是 gitignore 生成物），所以 vendor 之前只比这批已跟踪文件与 overlay
+ * 同路径内容，就能把「已提交镜像漂移」变成显式失败，且不误报生成物缺失。
+ *
+ * @param {Array<{rel: string, overlay: Buffer|null, web: Buffer|null}>} entries
+ *   rel 为相对 apps/web 的 posix 路径；overlay/web 为两侧内容，缺失为 null。
+ *   排除规则命中的（如 UPSTREAM.md，vendor 生成元数据）不参与判定。
+ * @returns {{checked: number, drifted: Array<{rel: string, kind: string}>,
+ *   missingOverlay: string[], missingWeb: string[]}}
+ */
+export function diffTrackedMirror(entries) {
+  const drifted = [];
+  const missingOverlay = [];
+  const missingWeb = [];
+  let checked = 0;
+  for (const { rel, overlay, web } of entries) {
+    if (!rel || isExcluded(rel)) continue;
+    checked += 1;
+    if (overlay === null) {
+      missingOverlay.push(rel);
+      continue;
+    }
+    if (web === null) {
+      missingWeb.push(rel);
+      continue;
+    }
+    const kind = comparePair(rel, overlay, web);
+    if (kind) drifted.push({ rel, kind });
+  }
+  return { checked, drifted, missingOverlay, missingWeb };
 }
 
 /**

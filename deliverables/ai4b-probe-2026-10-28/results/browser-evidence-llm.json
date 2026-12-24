@@ -1,0 +1,198 @@
+{
+  "mode": "llm",
+  "rows": [
+    {
+      "id": "G-0 登录态与 admin 代理前置成立",
+      "pass": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "id": "G0 报告里有待治愈站点",
+      "pass": true,
+      "detail": {
+        "brokenTitle": "AI4B 旧工具（已失效）"
+      }
+    },
+    {
+      "id": "G1.5 本轮实测结果已渲染（等异步响应落地）",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "G1 候选列表出现",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "id": "G2 实测读数出现在列表上",
+      "pass": true,
+      "detail": {
+        "probeLine": "实测读数：3 条参与 · 1 条可达 · 1 条实测不可用 · 1 条没测准"
+      }
+    },
+    {
+      "id": "G3 口径声明随读数渲染",
+      "pass": true,
+      "detail": {
+        "caveat": "可达性为「从本机网络实测」的即时快照：超时、被 WAF 挡住或 DNS 未解析不等于站点已死，反之实测通过也只证明这一刻能打开。档位为 unverified/suspicious/dead 的候选请人工复核后再采纳。"
+      }
+    },
+    {
+      "id": "G4 三条候选都带档位徽章",
+      "pass": true,
+      "detail": {
+        "badges": [
+          "实测可达",
+          "没测准",
+          "实测不可用"
+        ],
+        "titles": [
+          "AI4B 稳替（模型自述可用）",
+          "AI4B 慢站（模型自述可用）",
+          "AI4B 已下线官网"
+        ]
+      }
+    },
+    {
+      "id": "G5 每条候选带可点开的 URL 与实测依据",
+      "pass": true,
+      "detail": {
+        "hrefs": [
+          "https://ai4b-demo.example/ai-verified",
+          "https://ai4b-demo.example/ai-slow",
+          "https://ai4b-demo.example/ai-gone"
+        ]
+      }
+    },
+    {
+      "id": "S1 档位顺序=实测档位降序",
+      "pass": true,
+      "detail": {
+        "badges": [
+          "实测可达",
+          "没测准",
+          "实测不可用"
+        ]
+      }
+    },
+    {
+      "id": "S2 「实测不可用」禁止一键采纳",
+      "pass": true,
+      "detail": {
+        "title": "AI4B 已下线官网",
+        "notes": [
+          "实测确认不可用（死链、域名解析失败或指向内网地址），已禁止直接采纳。"
+        ]
+      }
+    },
+    {
+      "id": "S3 「没测准」仍可采纳但带人工复核提示",
+      "pass": true,
+      "detail": {
+        "notes": [
+          "超时或连接中断，只说明这次没测到，不代表站点已下线（慢 ≠ 死）。采纳前请人工复核。"
+        ]
+      }
+    },
+    {
+      "id": "S4 拦截理由写在卡片上而不是只变灰",
+      "pass": true,
+      "detail": {
+        "notes": [
+          "实测确认不可用（死链、域名解析失败或指向内网地址），已禁止直接采纳。"
+        ]
+      }
+    },
+    {
+      "id": "S5 可信度是分解值",
+      "pass": true,
+      "detail": {
+        "confidence": "可信度 95（可达性 100 · 内容 100 · 领域 75）"
+      }
+    },
+    {
+      "id": "N1 点击不可采纳候选不产生写库请求",
+      "pass": true,
+      "detail": {
+        "target": "AI4B 已下线官网",
+        "applyCalls": [
+          "POST http://127.0.0.1:3414/api/hub/admin/audit/apply"
+        ]
+      }
+    },
+    {
+      "id": "P1 实测可达候选仍可一键采纳",
+      "pass": true,
+      "detail": {
+        "applyCalls": [
+          "POST http://127.0.0.1:3414/api/hub/admin/audit/apply"
+        ]
+      }
+    },
+    {
+      "id": "P2 采纳后该条从待治愈列表消失",
+      "pass": true,
+      "detail": {
+        "stillThere": false
+      }
+    },
+    {
+      "id": "Z1 无 console error",
+      "pass": true,
+      "detail": {
+        "consoleErrors": []
+      }
+    },
+    {
+      "id": "Z2 浏览器没有替候选 URL 发过请求",
+      "pass": true,
+      "detail": {
+        "outboundCount": 0,
+        "outbound": []
+      }
+    }
+  ],
+  "cards": [
+    {
+      "title": "AI4B 稳替（模型自述可用）",
+      "href": "https://ai4b-demo.example/ai-verified",
+      "badge": "实测可达",
+      "disabled": false,
+      "notes": [],
+      "hasEvidence": true,
+      "evidence": "实测依据：缓存命中（1 分钟前实测）：内容检测通过",
+      "sourceLine": "可信度 95（可达性 100 · 内容 100 · 领域 75）"
+    },
+    {
+      "title": "AI4B 慢站（模型自述可用）",
+      "href": "https://ai4b-demo.example/ai-slow",
+      "badge": "没测准",
+      "disabled": false,
+      "notes": [
+        "超时或连接中断，只说明这次没测到，不代表站点已下线（慢 ≠ 死）。采纳前请人工复核。"
+      ],
+      "hasEvidence": true,
+      "evidence": "实测依据：缓存命中（1 分钟前实测）：2500ms 内未响应（慢 ≠ 死）",
+      "sourceLine": "可信度 15（可达性 0 · 内容 0 · 领域 75）"
+    },
+    {
+      "title": "AI4B 已下线官网",
+      "href": "https://ai4b-demo.example/ai-gone",
+      "badge": "实测不可用",
+      "disabled": true,
+      "notes": [
+        "实测确认不可用（死链、域名解析失败或指向内网地址），已禁止直接采纳。"
+      ],
+      "hasEvidence": true,
+      "evidence": "实测依据：缓存命中（1 分钟前实测）：HTTP 404：页面已不存在",
+      "sourceLine": "可信度 15（可达性 0 · 内容 0 · 领域 75）"
+    }
+  ],
+  "applyCalls": [
+    "POST http://127.0.0.1:3414/api/hub/admin/audit/apply"
+  ],
+  "outbound": [],
+  "consoleErrors": []
+}

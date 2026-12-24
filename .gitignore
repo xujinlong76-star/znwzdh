@@ -1,0 +1,152 @@
+node_modules/
+dist/
+.next/
+.turbo/
+out/
+*.log
+.env
+.env.*
+!.env.example
+# 本地数据目录：**逐个列出**，不用裸 `data/`。
+#
+# 裸 `data/` 按任意层级匹配，会把 `app/**/data/**` 这类**真实路由目录**静默吞掉：
+# 文件在本机存在、能跑，但永远不会进版本库，CI 与生产构建拿不到。
+# 已踩两次（/me/data 的 loading.tsx、/admin/data/restore 的 page.tsx），
+# 每次都靠「新文件 add 不了」才发现——属于最难自查的一类缺陷。
+#
+# 现在只忽略这两处运行期数据目录；仓库根与 apps/api 各一个。
+# 新增运行期数据目录时请显式加一条，而不是把规则改回去。
+# 短剧统一数据（P0-0/B1）：/data/ 原为整目录忽略，否定规则对子目录内文件无效，
+# 故改为 /data/*（只忽略 data 直属内容）再逐级放行 data/dist 下三个提交文件；
+# data/raw 与 data/dist 下其他文件仍被忽略。
+/data/*
+!/data/dist/
+/data/dist/*
+!/data/dist/dramas.unified.json
+!/data/dist/cleaning-report.json
+!/data/dist/inspection-brief.md
+/apps/api/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.research/
+.spike/
+.cache/
+coverage/
+test-results/
+playwright-report/
+# vitest 的 json reporter 产物（.vitest/json/output.json，单次 1MB+），属会话产物
+.vitest/
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.trae/
+
+# --- vendored 上游底座（apps/web）---
+# apps/web 是 NavSphere 的完整副本，通过 `node scripts/vendor-web.mjs` 拉取，
+# 不纳入版本管理：这样本仓库只保留 NavHub 自己的改动，也便于跟进上游更新。
+apps/web/*
+!apps/web/next.config.js
+!apps/web/package.json
+!apps/web/UPSTREAM.md
+!apps/web/src/
+
+apps/web/src/*
+!apps/web/src/lib/
+apps/web/src/lib/*
+!apps/web/src/lib/github.ts
+!apps/web/src/lib/storage-adapter.ts
+!apps/web/src/lib/plugins/
+apps/web/src/lib/plugins/*
+!apps/web/src/lib/plugins/plugin-manifest.ts
+
+# 2026-11-09 A-1：apps/web/test 是 apps/web-overlay/test 的生成物（vendor-web / mirror:web
+# 逐字节拷贝），不再跟踪。测试的事实源只有 apps/web-overlay/test/**；根 vitest.config.ts
+# 仍从 apps/web/test 运行（overlay 没有自己的 node_modules），所以本地改动测试后需先
+# `pnpm mirror:web`（或 vendor:web）把 overlay 同步进 apps/web 再跑。
+
+!apps/web/src/components/
+apps/web/src/components/*
+!apps/web/src/components/navigation-content.tsx
+!apps/web/src/components/search-bar.tsx
+
+!apps/web/src/app/
+apps/web/src/app/*
+!apps/web/src/app/page.tsx
+!apps/web/src/app/videos/
+apps/web/src/app/videos/*
+!apps/web/src/app/videos/page.tsx
+
+!apps/web/src/app/api/
+apps/web/src/app/api/*
+!apps/web/src/app/api/search/
+apps/web/src/app/api/search/*
+!apps/web/src/app/api/search/route.ts
+
+!apps/web/src/app/api/home/
+apps/web/src/app/api/home/*
+!apps/web/src/app/api/home/navigation/
+apps/web/src/app/api/home/navigation/*
+!apps/web/src/app/api/home/navigation/route.ts
+!apps/web/src/app/api/home/site/
+apps/web/src/app/api/home/site/*
+!apps/web/src/app/api/home/site/route.ts
+
+# vendor-web.mjs / sync-web-overlay.mjs 的中间产物（正常结束会被脚本自己删掉，失败残留时也不应进仓库）
+.vendor-ns*.tgz
+.vendor-stage/
+
+.workbuddy/
+.workbuddy-ai/
+
+# SEO 巡检临时产物与一次性调试脚本（非交付物，避免误入版本库）
+.seo-tmp/
+/parity-check.tmp.mjs
+
+# --- 本地 GUI 真人模式测试证据（会话产物，不入库）---
+gui-test-screenshots/
+
+# --- E2E/UI 走查截图（会话产物，同上口径）---
+# HEAD 的 deliverables/ 自建立以来就是 0 张截图：截图是过程证据，报告与工装才是交付物。
+# 一次全量走查能产出 100+ 张（实测 14.7MB），入库即永久膨胀；需要时按 REPORT 里的
+# 步骤重跑 harness 就能再产出。小体积的结论性截图（results/*.png）仍随各自目录入库。
+deliverables/**/shots/
+
+# --- E2E 会话凭据产物（含管理员 session-token，严禁入库）---
+storage-state.json
+*cookie-diff.txt
+
+# --- Playwright MCP 会话产物（页面快照与下载包，不入库）---
+.playwright-mcp/
+
+# --- 临时调试产物：脚本、导出、日志。不属于产品代码，新文件一律不入库 ---
+# 少量历史文件（tmp/run8*.cjs 等）已被跟踪，忽略规则只影响未跟踪文件，不会动它们
+/tmp/
+
+# 冷启动基线内容（A1）：只在 Docker 构建时由 Dockerfile.api 从 web-overlay
+# 内容目录拷入镜像，仓库里不留副本，防止与事实源分叉
+apps/api/seed-content/
+
+# 小猫猫挂件媒体包（二进制，不进仓库、部署时另放）：透明视频与 WebP/GIF 兜底
+apps/web-overlay/public/xiaomaomao/media/
+
+# --- 根目录临时探针与验证据（2026-11-21 保洁）---
+# 背景：一轮首屏调优过程中，根目录堆了 38 个一次性脚本（diag-*/measure-*/verify-*）
+# 与 4 份笔记，全部被误提交。已清理并归档（见 docs/audits/ 与 scripts/perf/）。
+# 下面的规则防止同类文件再被误提交；长期保留的探针请放 scripts/perf/。
+/tmp-probe-*.mjs
+/.probe-*
+/diag-*.mjs
+/measure-*.mjs
+/verify-*.mjs
+/shot-*.mjs
+/probe-*.mjs
+/*-notes.md
+/verify-evidence/
+/tmp-*.png
+/*-evidence/
+/*.shot.png
+# Gatus 配置产物（scripts/generate-gatus-config.mjs 默认输出 ./gatus-config.yaml）：
+# 方案 03 §5 写死“产物不入库”，现生成现核对；忽略规则防手滑 git add -A 提交
+gatus-config.yaml

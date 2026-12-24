@@ -1,0 +1,171 @@
+import { describe, it, expect } from 'vitest'
+import {
+  parseVoiceCommandIntent,
+  createVoiceCommander,
+} from '@/lib/video-voice-commander'
+import {
+  calculateNextSM2Schedule,
+  generateFlashcardsFromNotes,
+  filterDueFlashcards,
+} from '@/lib/video-spaced-repetition'
+import {
+  analyzeDanmakuSentiment,
+  clusterConfusionHotspots,
+} from '@/lib/video-danmaku-sentiment'
+
+
+describe('Proposal [2]: Voice Commander & Semantic Audio Intent Dispatch', () => {
+  it('parses relative and absolute seek intents accurately', () => {
+    const fastForward = parseVoiceCommandIntent('快进 30 秒')
+    expect(fastForward?.action).toBe('seek_relative')
+    expect(fastForward?.value).toBe(30)
+
+    const rewind = parseVoiceCommandIntent('后退 15 秒')
+    expect(rewind?.action).toBe('seek_relative')
+    expect(rewind?.value).toBe(-15)
+
+    const jump = parseVoiceCommandIntent('跳转到 05:30')
+    expect(jump?.action).toBe('seek_absolute')
+    expect(jump?.value).toBe(330)
+  })
+
+  it('parses playback state, rate, danmaku, and tab switching commands', () => {
+    expect(parseVoiceCommandIntent('暂停播放')?.action).toBe('pause')
+    expect(parseVoiceCommandIntent('继续播放')?.action).toBe('play')
+    expect(parseVoiceCommandIntent('1.5倍速')?.value).toBe(1.5)
+    expect(parseVoiceCommandIntent('关闭弹幕')?.action).toBe('toggle_danmaku')
+    expect(parseVoiceCommandIntent('打开知识脑图')?.targetTab).toBe('mindmap')
+    expect(parseVoiceCommandIntent('下一集')?.action).toBe('next_video')
+  })
+
+  it('parses volume, mute, and unmute intents', () => {
+    const volume = parseVoiceCommandIntent('音量 50%')
+    expect(volume?.action).toBe('volume_change')
+    expect(volume?.value).toBe(50)
+
+    expect(parseVoiceCommandIntent('静音')?.action).toBe('mute')
+    // 「取消静音」含「静音」，unmute 必须先判，不能落到 mute。
+    expect(parseVoiceCommandIntent('取消静音')?.action).toBe('unmute')
+
+    const louder = parseVoiceCommandIntent('大声点')
+    expect(louder?.action).toBe('volume_change')
+    expect(louder?.deltaVolume).toBe(0.1)
+
+    const quieter = parseVoiceCommandIntent('小声点')
+    expect(quieter?.action).toBe('volume_change')
+    expect(quieter?.deltaVolume).toBe(-0.1)
+  })
+
+  it('parses out-of-range chapter targets without swallowing them', () => {
+    const cmd = parseVoiceCommandIntent('跳到第 99 章')
+    expect(cmd?.action).toBe('seek_chapter')
+    // 越界在执行层拒绝，不在解析层吞掉。
+    expect(cmd?.targetChapter).toBe(99)
+  })
+
+  it('returns unknown for unrecognized input', () => {
+    expect(parseVoiceCommandIntent('今天天气怎么样')?.action).toBe('unknown')
+  })
+
+  it('manages listener state and simulated input dispatching', () => {
+    let receivedCommand: string | null = null
+    const commander = createVoiceCommander({
+      onCommand: (intent) => {
+        receivedCommand = intent.action
+      },
+    })
+
+    commander.simulateVoiceInput('两倍速')
+    expect(receivedCommand).toBe('speed')
+    expect(commander.isListening()).toBe(false)
+  })
+})
+
+
+describe('Proposal [4]: Spaced Repetition (SM-2) Flashcard Scheduler', () => {
+  it('updates review schedule via SuperMemo SM-2 algorithm correctly', () => {
+    const initialCard = {
+      id: 'c1',
+      question: 'What is CRDT?',
+      answer: 'Conflict-free Replicated Data Type',
+      sourceVideoId: 'v1',
+      createdAt: Date.now(),
+      nextReviewDate: Date.now(),
+      // 实现按 `easinessFactor ?? easeFactor ?? 2.5` 取种子值，两者给同值不影响行为；
+      // nextReviewTimestamp 是必填，缺了 tsc 直接红（TS2345）。
+      easinessFactor: 2.5,
+      nextReviewTimestamp: Date.now(),
+      intervalDays: 0,
+      easeFactor: 2.5,
+      repetitions: 0,
+    }
+
+    // First correct answer (grade 4 - Good)
+    const review1 = calculateNextSM2Schedule(initialCard, 4)
+    expect(review1.repetitions).toBe(1)
+    expect(review1.intervalDays).toBe(1)
+
+    // Second correct answer
+    const review2 = calculateNextSM2Schedule(review1, 5)
+    expect(review2.repetitions).toBe(2)
+    expect(review2.intervalDays).toBe(6)
+    expect(review2.easeFactor).toBeGreaterThanOrEqual(2.5)
+
+    // Fail review (grade 1 - Again)
+    const reviewFail = calculateNextSM2Schedule(review2, 1)
+    expect(reviewFail.repetitions).toBe(0)
+    expect(reviewFail.intervalDays).toBe(1)
+  })
+
+  it('generates flashcards from user study notes and quizzes', () => {
+    const notes = [
+      {
+        id: 'n1',
+        videoId: 'v1',
+        // videoTitle 在 VideoStudyNote 上是必填（抽卡时用它拼题面）
+        videoTitle: 'WebRTC 数据通道',
+        timeSec: 120,
+        screenshotUrl: '',
+        userNote: 'WebRTC data channel supports SCTP encapsulation.',
+        codeSnippet: 'const dc = pc.createDataChannel("chat")',
+        // VideoStudyNote.createdAt 是 ISO 字符串（抽卡时按 Date.parse 回读）
+        createdAt: new Date().toISOString(),
+      },
+    ]
+
+    const cards = generateFlashcardsFromNotes(notes)
+    expect(cards).toHaveLength(1)
+    expect(cards[0].question).toContain('⏱️ 02:00 知识卡')
+    expect(cards[0].answer).toContain('SCTP encapsulation')
+
+    const dueCards = filterDueFlashcards(cards)
+    expect(dueCards).toHaveLength(1)
+  })
+})
+
+describe('Proposal [5]: Danmaku Sentiment & Confusion Stumbling Block Radar', () => {
+  it('analyzes danmaku sentiment polarity and tags', () => {
+    const qDanmaku = analyzeDanmakuSentiment('这里为什么会报错啊？完全看不懂')
+    expect(qDanmaku.category).toBe('blocked')
+    expect(qDanmaku.score).toBeLessThan(0)
+
+    const praiseDanmaku = analyzeDanmakuSentiment('讲得太透彻了，学到了！')
+    expect(praiseDanmaku.category).toBe('applause')
+    expect(praiseDanmaku.score).toBeGreaterThan(0)
+  })
+
+  it('clusters timeline confusion hotspots and proposes diagnostic recommendations', () => {
+    const danmakus = [
+      { id: 'd1', timeSec: 100, text: '报错 404 怎么办' },
+      { id: 'd2', timeSec: 105, text: '这里卡住了，求指点' },
+      { id: 'd3', timeSec: 110, text: '看不懂这段代码' },
+      { id: 'd4', timeSec: 600, text: '前排打卡' },
+    ]
+
+    const hotspots = clusterConfusionHotspots(danmakus, 30)
+    expect(hotspots.length).toBeGreaterThan(0)
+    expect(hotspots[0].confusionCount).toBe(3)
+    expect(hotspots[0].diagnosticAdvice).toBeDefined()
+  })
+})
+

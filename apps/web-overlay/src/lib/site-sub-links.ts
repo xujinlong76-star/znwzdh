@@ -110,7 +110,8 @@ export const SUB_LINK_GROUP_VOCAB: Record<SiteSubLinkTemplate, readonly string[]
  * 禁用第三方 favicon 服务（google.com/s2/favicons、icons.duckduckgo.com）。
  */
 export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
-  // Google（27 个唯一真实品牌图标；已剔除 1291B/1339B 通用登录/G 重复图）
+  // Google（65/89 个经 SHA-256 去重与双底目检核验的官方专属本地品牌图标；
+  // 2026-12-25 单22 新增 38 条含 Gemini，已剔除通用 G 标与 Cloud/Store 错图；Top12 12/12）
   'www-youtube-com': '/brand-icons/youtube-com.png',
   'translate-google-com': '/brand-icons/translate-google-com.png',
   'play-google-com': '/brand-icons/play-google-com.png',
@@ -138,7 +139,45 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'deepmind-google': '/brand-icons/deepmind-google.svg',
   'ai-google': '/brand-icons/ai-google.svg',
   'music-youtube-com': '/brand-icons/music-youtube-com.png',
-  // 百度（8 个唯一真实品牌图标；已剔除 2554B/1067B 通用熊掌重复图）
+  'about-google': '/brand-icons/sl-about-google.png',
+  'admob-google-com': '/brand-icons/sl-admob-google-com.png',
+  'adsense-google-com': '/brand-icons/sl-adsense-google-com.svg',
+  'artsandculture-google-com': '/brand-icons/sl-artsandculture-google-com.png',
+  'calendar-google-com': '/brand-icons/sl-calendar-google-com.svg',
+  'chat-google-com': '/brand-icons/sl-chat-google-com.svg',
+  'classroom-google-com': '/brand-icons/sl-classroom-google-com.svg',
+  'colab-research-google-com': '/brand-icons/sl-colab-research-google-com.ico',
+  'docs-google-com': '/brand-icons/sl-docs-google-com.svg',
+  'drive-google-com': '/brand-icons/sl-drive-google-com.svg',
+  'earth-google-com': '/brand-icons/sl-earth-google-com.ico',
+  'forms-google-com': '/brand-icons/sl-forms-google-com.svg',
+  'gemini-google-com': '/brand-icons/gemini.svg',
+  'keep-google-com': '/brand-icons/sl-keep-google-com.svg',
+  'mail-google-com': '/brand-icons/sl-mail-google-com.svg',
+  'maps-google-com': '/brand-icons/sl-maps-google-com.png',
+  'messages-google-com': '/brand-icons/sl-messages-google-com.svg',
+  'one-google-com': '/brand-icons/sl-one-google-com.png',
+  'pay-google-com': '/brand-icons/sl-pay-google-com.svg',
+  'photos-google-com': '/brand-icons/sl-photos-google-com.svg',
+  'play-google-com-console': '/brand-icons/sl-play-google-com-console.png',
+  'search-google-com-search-console': '/brand-icons/sl-search-google-com-search-console.png',
+  'sheets-google-com': '/brand-icons/sl-sheets-google-com.svg',
+  'slides-google-com': '/brand-icons/sl-slides-google-com.svg',
+  'store-google-com': '/brand-icons/sl-store-google-com.png',
+  'studio-youtube-com': '/brand-icons/sl-studio-youtube-com.svg',
+  'tagmanager-google-com': '/brand-icons/sl-tagmanager-google-com.svg',
+  'tasks-google-com': '/brand-icons/sl-tasks-google-com.svg',
+  'www-android-com': '/brand-icons/sl-www-android-com.png',
+  'www-appsheet-com': '/brand-icons/sl-www-appsheet-com.png',
+  'www-blogger-com': '/brand-icons/sl-www-blogger-com.png',
+  'www-fitbit-com': '/brand-icons/sl-www-fitbit-com.svg',
+  'www-google-com-chrome': '/brand-icons/sl-www-google-com-chrome.png',
+  'www-google-com-shopping': '/brand-icons/sl-www-google-com-shopping.png',
+  'www-google-com-travel-hotels': '/brand-icons/sl-www-google-com-travel-hotels.png',
+  'www-google-com-travel': '/brand-icons/sl-www-google-com-travel.png',
+  'www-waze-com': '/brand-icons/sl-www-waze-com.ico',
+  'www-youtubekids-com': '/brand-icons/sl-www-youtubekids-com.png',
+  // 百度（10/13 个唯一真实品牌图标；单22 新增百科 114px / 学术 48px，剔除通用熊掌）
   'zhidao-baidu-com': '/brand-icons/zhidao-baidu-com.svg',
   'pan-baidu-com': '/brand-icons/pan-baidu-com.png',
   'map-baidu-com': '/brand-icons/baidumap.png',
@@ -147,6 +186,8 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'news-baidu-com': '/brand-icons/news-baidu-com.png',
   'yiyan-baidu-com': '/brand-icons/wenxin.png',
   'cloud-baidu-com': '/brand-icons/cloud-baidu-com.png',
+  'baike-baidu-com': '/brand-icons/sl-baike-baidu-com.png',
+  'xueshu-baidu-com': '/brand-icons/sl-xueshu-baidu-com.ico',
   // 淘宝直播（唯一官方图标）
   'live-taobao-com': '/brand-icons/live-taobao-com.png',
 }

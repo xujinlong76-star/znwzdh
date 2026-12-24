@@ -4,9 +4,10 @@
  * 顺序即使用频率与知名度策划序（Top12 保持高频核心产品；各组内常用排前不常用排后），
  * 不另编 popularity 分。
  * 分组按 2026-12-24 九类受控词表映射（更多=0，单组≤20）：
- * 常用 8 / 办公与创作 16 / AI与研究 9 / 生活出行与消费 8 / 娱乐媒体与社区 7 /
- * 账号支付与设备 11 / 开发与云 14 / 商家广告与站长 11 / 公司与帮助 4（合计 88）。
- * 注：Gemini 因 VM 出口被断未入种子，待电脑侧复核补（归 AI与研究），样板注明缺口不编造。
+ * 常用 8 / 办公与创作 16 / AI与研究 10 / 生活出行与消费 8 / 娱乐媒体与社区 7 /
+ * 账号支付与设备 11 / 开发与云 14 / 商家广告与站长 11 / 公司与帮助 4（合计 89）。
+ * 注：Gemini（单22 补入，归 AI与研究）图标复用已落盘官方 /brand-icons/gemini.svg；
+ * 本机出口对 gemini.google.com 首页探针超时，线上可达性待生产侧/用户侧复核。
  * 每条 usage 仅描述真实产品功能与常见使用场景，不含虚构数据/评分/徽标。
  * 正式一期迁 sub_links 表种子时本文件数据直迁，组件不返工。
  */
@@ -43,7 +44,8 @@ export const GOOGLE_SUB_LINKS: SiteAction[] = [
   { id: "vids-google-com", label: "Google Vids", urlTemplate: "https://vids.google.com/", group: "办公与创作", description: "AI辅助视频制作", usage: "面向办公场景的协作视频工具，可基于文档或模板生成演示、培训与汇报视频。" },
   { id: "admin-google-com", label: "Google Admin 管理控制台", urlTemplate: "https://admin.google.com/", group: "办公与创作", description: "Workspace 组织管理后台", usage: "管理员用于管理企业成员账号、域名验证、应用权限与安全合规策略。" },
 
-  // AI与研究（9 条）
+  // AI与研究（10 条，单22 补入 Gemini）
+  { id: "gemini-google-com", label: "Gemini", urlTemplate: "https://gemini.google.com/", group: "AI与研究", description: "谷歌 AI 对话与多模态助手", usage: "进行对话问答、写作润色、代码辅助、图片与文档多模态理解，并与 Google Workspace 联动。" },
   { id: "aistudio-google-com", label: "Google AI Studio", urlTemplate: "https://aistudio.google.com/", group: "AI与研究", description: "Gemini模型调试与API密钥", usage: "在浏览器中调试 Gemini 提示词与多模态输入，并申请和管理开发者 API 密钥。" },
   { id: "notebooklm-google-com", label: "NotebookLM", urlTemplate: "https://notebooklm.google.com/", group: "AI与研究", description: "基于资料的AI笔记与问答", usage: "上传文档、网页或音频作为参考源，基于所选资料生成摘要、问答与学习笔记。" },
   { id: "scholar-google-com", label: "Google Scholar 学术", urlTemplate: "https://scholar.google.com/", group: "AI与研究", description: "学术文献检索", usage: "检索论文、学位论文、书籍与引用关系，支持生成引用格式与追踪作者发文。" },

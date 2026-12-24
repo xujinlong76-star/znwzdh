@@ -288,18 +288,22 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
   )
   const publicDir = fileURLToPath(new URL('../public', import.meta.url))
 
-  it('策展站谷歌88九类与百度13五类：更多=0、单组≤20、胶囊计数和=总数、说明与使用场景真实完整', async () => {
+  it('策展站谷歌89（含Gemini）九类与百度13五类：更多=0、单组≤20、胶囊计数和=总数、说明与使用场景真实完整', async () => {
     const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
 
     const google = getEnhancedSiteData('https://www.google.com/').actions ?? []
-    expect(google).toHaveLength(88)
+    expect(google).toHaveLength(89)
+    const gemini = google.find((a) => a.id === 'gemini-google-com')
+    expect(gemini).toBeDefined()
+    expect(gemini?.group).toBe('AI与研究')
+    expect(gemini?.urlTemplate).toBe('https://gemini.google.com/')
     const googleGroups = groupSubLinks(google, 'ecosystem')
     const googleCounts = Object.fromEntries(googleGroups.map((g) => [g.group, g.links.length]))
     expect(googleCounts['更多'] ?? 0).toBe(0)
     expect(googleCounts).toEqual({
       常用: 8,
       办公与创作: 16,
-      AI与研究: 9,
+      AI与研究: 10,
       生活出行与消费: 8,
       娱乐媒体与社区: 7,
       账号支付与设备: 11,
@@ -310,7 +314,7 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
     for (const g of googleGroups) expect(g.links.length, g.group).toBeLessThanOrEqual(20)
     const googlePills = subLinkCategoryPills(googleGroups)
     expect(googlePills.map((p) => p.group)).toEqual(googleGroups.map((g) => g.group))
-    expect(googlePills.reduce((sum, p) => sum + p.count, 0)).toBe(88)
+    expect(googlePills.reduce((sum, p) => sum + p.count, 0)).toBe(89)
 
     const baidu = getEnhancedSiteData('https://www.baidu.com/').actions ?? []
     expect(baidu).toHaveLength(13)
@@ -370,6 +374,15 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
     expect(resolveSubLinkIcon(link({ id: 'evil', icon: 'https://www.google.com/s2/favicons?domain=x.com' }))).toMatch(
       /^\/api\/hub\/assets\/icon\?(url|domain)=/,
     )
+    // 单22 覆盖率棘轮：Google 27/88 → 65/89（Top12 100% 本地真标），Baidu 8/13 → 10/13
+    const googleLocal = google.filter((a) => resolveSubLinkIcon(a).startsWith('/brand-icons/'))
+    const baiduLocal = baidu.filter((a) => resolveSubLinkIcon(a).startsWith('/brand-icons/'))
+    expect(googleLocal.length).toBeGreaterThanOrEqual(65)
+    expect(baiduLocal.length).toBeGreaterThanOrEqual(10)
+    for (const topCard of google.slice(0, 12)) {
+      expect(resolveSubLinkIcon(topCard), `Top12 ${topCard.id}`).toMatch(/^\/brand-icons\//)
+    }
+    expect(resolveSubLinkIcon(google.find((a) => a.id === 'gemini-google-com')!)).toBe('/brand-icons/gemini.svg')
   })
 
   it('SSR 分类胶囊只导航不过滤、小站保留分组标题、单 DOM 且真实谷歌88/百度13不超预算', async () => {
@@ -393,8 +406,8 @@ describe('九类分类导航、真实图标与悬停说明守卫（2026-12-24 �
       Number(m[1]),
     )
     expect(gPillCounts).toHaveLength(9)
-    expect(gPillCounts.reduce((a, b) => a + b, 0)).toBe(88)
-    expect(gHtml.match(/<a /g)).toHaveLength(88)
+    expect(gPillCounts.reduce((a, b) => a + b, 0)).toBe(89)
+    expect(gHtml.match(/<a /g)).toHaveLength(89)
     expect(new TextEncoder().encode(gHtml).length).toBeLessThanOrEqual(30 * 1024)
     expect((gHtml.match(/<[a-z]/g) ?? []).length).toBeLessThanOrEqual(400)
     expect(gHtml).not.toContain('aggregateRating')

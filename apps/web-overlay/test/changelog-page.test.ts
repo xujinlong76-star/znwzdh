@@ -359,4 +359,72 @@ describe('更新日志页面与入口（SPEC-更新日志 §3.9）', () => {
     })
   })
 
+  // 富排版守卫（2026-12-24，52 号复核 ISSUES-1）：12-23 /changelog 曾退回约 92KB
+  // 简单版（统计卡/里程碑/筛选/搜索全丢），而当时守卫对这些区块零断言、删光仍全绿。
+  // 本组锁四锚点（id + aria-labelledby 配对）+ 搜索框 + 五组标签，任一区块被删/
+  // 简化即变红；已按 R7 在简单版形态（四区块缺失）上证伪会红后才合入。
+  describe('富排版区块守卫（统计卡/里程碑/筛选/搜索/日记，防简单版回归）', () => {
+    const page = read(PAGE)
+    const code = stripComments(page)
+
+    it('四锚点齐全且 id 与 aria-labelledby 各恰一处配对', () => {
+      for (const anchor of [
+        'changelog-diary-heading',
+        'changelog-stats-heading',
+        'changelog-releases-heading',
+        'changelog-filter-heading',
+      ]) {
+        expect(code.match(new RegExp(`id="${anchor}"`, 'g')) ?? [], `${anchor} id 缺失或重复`).toHaveLength(1)
+        expect(
+          code.match(new RegExp(`aria-labelledby="${anchor}"`, 'g')) ?? [],
+          `${anchor} aria-labelledby 缺失或重复`,
+        ).toHaveLength(1)
+      }
+    })
+
+    it('更新日记置顶区块在位（标题 + CHANGELOG_DAYS 逐日渲染）', () => {
+      expect(code).toContain('更新日记（每次完成的工作）')
+      expect(code).toContain('CHANGELOG_DAYS.map(')
+    })
+
+    it('统计卡区块在位（总提交数/活跃天数/起止日期/当前版本 + 五组计数）', () => {
+      expect(code).toContain('开发统计总览')
+      for (const label of ['总提交数', '活跃天数', '起止日期', '当前版本']) {
+        expect(code, `统计卡缺「${label}」`).toContain(`label="${label}"`)
+      }
+      // 总数必须数据驱动（stats.totalCommits），写死快照数字即简单版同型回归
+      expect(code).toContain('value={String(stats.totalCommits)}')
+      expect(code).toContain('GROUP_LABELS[group]')
+      expect(code).toContain('String(stats.groups[group])')
+    })
+
+    it('版本里程碑区块在位（summarizeReleases 驱动、可点筛选）', () => {
+      expect(code).toContain('版本里程碑（SemVer')
+      expect(code).toContain('summarizeReleases(file)')
+      expect(code).toContain('releases.map(')
+    })
+
+    it('类型筛选 + 关键词搜索在位（五组入口 + type=search + filterChangelogScope）', () => {
+      expect(code).toContain('aria-label="按变更类型筛选更新日志"')
+      expect(code).toContain('全部类型')
+      expect(code).toContain('GROUP_LABELS[g]')
+      expect(code.match(/type="search"/g) ?? []).toHaveLength(1)
+      expect(code).toContain('搜索更新日志关键词或 commit sha')
+      expect(code).toContain('name="q"')
+      expect(code).toContain('filterChangelogScope(file,')
+    })
+
+    it('五组标签真值齐全（新增/修复/优化/安全/其他，顺序冻结）', async () => {
+      const mod = await import('@/lib/changelog')
+      expect([...mod.GROUP_ORDER]).toEqual(['feat', 'fix', 'perf', 'security', 'other'])
+      expect(mod.GROUP_ORDER.map((g) => mod.GROUP_LABELS[g])).toEqual([
+        '新增',
+        '修复',
+        '优化',
+        '安全',
+        '其他',
+      ])
+    })
+  })
+
 })

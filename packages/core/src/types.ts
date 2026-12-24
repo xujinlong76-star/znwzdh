@@ -151,6 +151,10 @@ export interface Site {
   titleEn?: string | null;
   description?: string | null;
   descriptionEn?: string | null;
+  /** 卡片悬停/速览长说明（2026-12-24 方案A）；可空，缺失退回 description */
+  hoverDescription?: string | null;
+  /** 详情页 meta 专用说明（120–160字）；可空，缺失退回 description 合成 */
+  seoDescription?: string | null;
   iconKey?: string | null;
   /**
    * 历史图标直链字段：旧数据/导入 JSON 可能带 `icon`（完整 URL），

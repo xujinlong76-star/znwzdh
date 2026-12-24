@@ -144,7 +144,7 @@ let OPEN_MODE_WARNED = false;
 /**
  * R25（2026-12-05 安全审计）：路由 scope 缺省即 public 是 fail-open 默认。
  * 本文件选「启动时对未显式声明 scope 的非白名单路由抛错」而非「默认改 read」：
- * 57 条未声明路由逐条核过——用户域路由靠 handler 里的 identityTrusted /
+ * 54 条未声明路由逐条核过——用户域路由靠 handler 里的 identityTrusted /
  * userDomainWriteAllowed 把关（改 read 会把鉴权模式下的匿名访客整片 401，
  * 包括 /api/search、/api/favorites、/api/me 这些公开产品面），公开读路由
  * （/api/search、/api/rank/*、/api/health）与匿名设计路由（投稿、事件上报）
@@ -153,9 +153,11 @@ let OPEN_MODE_WARNED = false;
  * 让新增路由漏写 scope 时启动即失败（白名单只认方法+路径精确匹配，
  * 前缀匹配会放过新路由，故不用前缀）。
  *
- * 白名单条目 = 审计时逐条确认的 57 条未声明路由（2026-12-05，见
- * security-fix-2026-12-05-w2.md）：分组注释写清每条「为什么可以匿名」。
- * 新增路由必须显式声明 scope；旧路由补声明后可从白名单移除（只减不增）。
+ * 白名单条目 = 审计时逐条确认的未声明路由（2026-12-05 共 57 条，见
+ * security-fix-2026-12-05-w2.md；2026-12-25 金库同步 3 条已显式声明
+ * scope 后移除，现 54 条）：分组注释写清每条「为什么可以匿名」。
+ * 新增路由必须显式声明 scope；旧路由补声明后必须从白名单移除（只减
+ * 不增，assertAllowlistFresh 在启动期双向执行，残留即拒启动）。
  */
 const SCOPE_DEFAULT_ALLOWLIST: ReadonlySet<string> = new Set([
   // 收藏：handler 内 identityTrusted + userDomainWriteAllowed 双闸
@@ -224,10 +226,6 @@ const SCOPE_DEFAULT_ALLOWLIST: ReadonlySet<string> = new Set([
   "POST /api/submissions",
   // 事件上报：匿名点击上报是产品设计（带身份时 handler 内核对 identityTrusted）
   "POST /api/events",
-  // 金库同步：handler 内 identityTrusted + userDomainWriteAllowed 双闸
-  "GET /api/vault/sync",
-  "PUT /api/vault/sync",
-  "DELETE /api/vault/sync",
 ]);
 
 /**
@@ -246,6 +244,45 @@ export function assertExplicitScopes(routeEntries: readonly RouteEntry[]): void 
         `或确认其公开属性后登记进 server.ts 的 SCOPE_DEFAULT_ALLOWLIST。`,
     );
   }
+}
+
+/**
+ * 启动期白名单新鲜度闸门（R25 双向）：白名单每条必须仍对应一条未显式声明
+ * scope 的真实路由。旧路由补上显式声明或被删除后忘了删白名单条目，条目就
+ * 成了过期残留——「只减不增」此前只有注释、没有执行，残留会永久掩盖口径
+ * 漂移（下次有人删显式声明时，白名单会静默把路由放回隐式 public）。
+ * 故残留即拒绝启动并逐条点名。
+ *
+ * 只允许在完整路由表处调用（buildServer 装配完成点）：合成局部清单必然
+ * 缺条目，拿局部表判残留会把全部白名单误报。assertExplicitScopes 因此
+ * 保持单向、与本函数分开，局部清单单测不受影响。
+ * 多方法数组注册在 onRoute 里是逗号拼接（"GET,HEAD"），须展开逐方法对账；
+ * HEAD 是 GET 的自动孪生，不单独算一条真实路由，故跳过。
+ */
+export function assertAllowlistFresh(
+  routeEntries: readonly RouteEntry[],
+  allowlist: ReadonlySet<string> = SCOPE_DEFAULT_ALLOWLIST,
+): void {
+  const undeclared = new Set<string>();
+  const explicit = new Set<string>();
+  for (const entry of routeEntries) {
+    for (const rawMethod of entry.method.split(",")) {
+      const method = rawMethod.trim().toUpperCase();
+      if (!method || method === "HEAD") continue;
+      const key = `${method} ${entry.url}`;
+      if (entry.scopeExplicit) explicit.add(key);
+      else undeclared.add(key);
+    }
+  }
+  const stale = [...allowlist].filter((key) => !undeclared.has(key));
+  if (stale.length === 0) return;
+  const detail = stale
+    .map((key) => `${key}（${explicit.has(key) ? "已显式声明 scope" : "路由不存在"}）`)
+    .join("、");
+  throw new Error(
+    `SCOPE_DEFAULT_ALLOWLIST 有 ${stale.length} 条过期残留：${detail}。` +
+      `白名单只减不增：请从 server.ts 的 SCOPE_DEFAULT_ALLOWLIST 删除这些条目。`,
+  );
 }
 
 /**
@@ -1259,7 +1296,10 @@ export async function buildServer(ctx: AppContext) {
 
   // R25：路由表装配完成后再验显式 scope 闸门（onRoute 阶段只验拼写）。
   // 注意：测试里 buildServer 返回后注册的探针路由不受此闸约束（只覆盖发版路由表）。
+  // 双向：未声明且不在白名单拒启动（assertExplicitScopes），白名单条目已
+  // 显式/已删的残留同样拒启动（assertAllowlistFresh，仅完整表可判）。
   assertExplicitScopes(routeEntries);
+  assertAllowlistFresh(routeEntries);
 
   // 路由表只读快照：授权测试据此派生「用户域私有读面」清单，
   // 新增私有读路由自动进入 401/200 矩阵，不再依赖人手同步 URL 列表。

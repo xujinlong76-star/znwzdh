@@ -7,7 +7,7 @@
  * 已显式声明 / 白名单）从未被执行。本文件直接单测这两个纯函数，不启动服务。
  */
 import { describe, expect, it } from "vitest";
-import { assertExplicitScopes, assertProductionCors } from "../src/server.ts";
+import { assertAllowlistFresh, assertExplicitScopes, assertProductionCors } from "../src/server.ts";
 import type { RouteEntry } from "../src/openapi.ts";
 
 function entry(partial: Partial<RouteEntry> & { method: string; url: string }): RouteEntry {
@@ -55,7 +55,7 @@ describe("assertExplicitScopes（R25：未声明 scope 的路由拒绝启动）"
     ).not.toThrow();
   });
 
-  it("白名单内的未声明路由跳过（GET /api/health 等 57 条）", () => {
+  it("白名单内的未声明路由跳过（GET /api/health 等 54 条）", () => {
     expect(() =>
       assertExplicitScopes([
         entry({ method: "GET", url: "/api/health" }),
@@ -84,5 +84,100 @@ describe("assertExplicitScopes（R25：未声明 scope 的路由拒绝启动）"
     expect(() =>
       assertExplicitScopes([entry({ method: "POST", url: "/api/health" })]),
     ).toThrow(/未显式声明 scope/);
+  });
+});
+
+describe("assertAllowlistFresh（R25 双向：白名单残留拒绝启动）", () => {
+  // 合成完整表 + 注入的合成白名单：真实白名单的完整表对账在
+  // hub-route-coverage.test.ts 用真实 routeInventory 做，两处独立判据。
+  const allowlist = new Set(["GET /api/health", "POST /api/events"]);
+
+  it("白名单每条都仍对应未声明路由 → 放行", () => {
+    expect(() =>
+      assertAllowlistFresh(
+        [
+          entry({ method: "GET", url: "/api/health" }),
+          entry({ method: "POST", url: "/api/events" }),
+          entry({ method: "GET", url: "/api/search", scopeExplicit: true }),
+        ],
+        allowlist,
+      ),
+    ).not.toThrow();
+  });
+
+  it("条目已显式声明 scope（补声明忘删条目）→ 抛错点名", () => {
+    expect(() =>
+      assertAllowlistFresh(
+        [
+          entry({ method: "GET", url: "/api/health", scopeExplicit: true }),
+          entry({ method: "POST", url: "/api/events" }),
+        ],
+        allowlist,
+      ),
+    ).toThrow(/GET \/api\/health（已显式声明 scope）/);
+  });
+
+  it("条目对应路由已删除 → 抛错点名", () => {
+    expect(() =>
+      assertAllowlistFresh([entry({ method: "GET", url: "/api/health" })], allowlist),
+    ).toThrow(/POST \/api\/events（路由不存在）/);
+  });
+
+  it("多条残留一次全部点名（不只报第一条）", () => {
+    let message = "";
+    try {
+      assertAllowlistFresh(
+        [
+          entry({ method: "GET", url: "/api/vault/sync", scopeExplicit: true }),
+          entry({ method: "PUT", url: "/api/vault/sync", scopeExplicit: true }),
+          entry({ method: "DELETE", url: "/api/vault/sync", scopeExplicit: true }),
+        ],
+        new Set(["GET /api/vault/sync", "PUT /api/vault/sync", "DELETE /api/vault/sync"]),
+      );
+    } catch (err) {
+      message = err instanceof Error ? err.message : String(err);
+    }
+    expect(message).toContain("3 条过期残留");
+    expect(message).toContain("GET /api/vault/sync");
+    expect(message).toContain("PUT /api/vault/sync");
+    expect(message).toContain("DELETE /api/vault/sync");
+  });
+
+  it("HEAD 孪生不误报、也不单独满足白名单条目", () => {
+    expect(() =>
+      assertAllowlistFresh(
+        [
+          entry({ method: "GET", url: "/api/health" }),
+          entry({ method: "HEAD", url: "/api/health" }),
+          entry({ method: "POST", url: "/api/events" }),
+        ],
+        allowlist,
+      ),
+    ).not.toThrow();
+    // 只有 HEAD 孪生、GET 本体已删 → 仍是残留
+    expect(() =>
+      assertAllowlistFresh(
+        [
+          entry({ method: "HEAD", url: "/api/health" }),
+          entry({ method: "POST", url: "/api/events" }),
+        ],
+        allowlist,
+      ),
+    ).toThrow(/GET \/api\/health（路由不存在）/);
+  });
+
+  it("多方法逗号拼接展开逐方法对账", () => {
+    expect(() =>
+      assertAllowlistFresh(
+        [entry({ method: "GET,HEAD", url: "/api/health" }), entry({ method: "POST", url: "/api/events" })],
+        allowlist,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertAllowlistFresh(
+        [entry({ method: "PUT,DELETE", url: "/api/thing" })],
+        new Set(["PUT /api/thing", "DELETE /api/thing"]),
+      ),
+    ).not.toThrow();
   });
 });

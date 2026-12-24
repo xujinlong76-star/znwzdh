@@ -21,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildServer } from "../src/server.ts";
+import { assertAllowlistFresh, buildServer } from "../src/server.ts";
 import { createContext, type AppContext } from "../src/context.ts";
 import { loadConfig } from "../src/config.ts";
 
@@ -91,5 +91,11 @@ describe("网关策略表覆盖真实路由全集", () => {
     const inventory = inventoryEntries();
     const stale = [...generatedEntries().keys()].filter((key) => !inventory.has(key));
     expect(stale, "生成物残留（路由已删但策略表没重新生成）").toEqual([]);
+  });
+
+  it("SCOPE_DEFAULT_ALLOWLIST 没有过期残留（真实完整表对账）", () => {
+    // 与 buildServer 启动闸门同一判据、独立入口再对账一遍：白名单每条
+    // 必须仍对应一条未显式声明 scope 的真实路由（只减不增）。
+    expect(() => assertAllowlistFresh(app.routeInventory)).not.toThrow();
   });
 });

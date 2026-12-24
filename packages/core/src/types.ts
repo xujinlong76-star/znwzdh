@@ -7,6 +7,7 @@
  * 2. NavHub 的内部模型（`Site` / `Category`）比该契约更丰富（拼音、向量、健康度等），
  *    因此需要一个**双向映射层**（见 toNavSphereData / fromNavSphereData）。
  */
+import type { AlternativeHealthState } from "./alternative-gate.ts";
 
 export type Id = string;
 
@@ -128,6 +129,18 @@ export interface SiteRelation {
   confidence?: number | undefined;
   createdAt?: number | undefined;
   updatedAt?: number | undefined;
+  /**
+   * 平替宣称分级（读时富化，不落关系表）：仅公开推荐面（relations GET /
+   * 图谱 / 导航 public 投影）对保留的 alternative 边标 tier="A" +
+   * claimLabel="对标平替" + healthGate（core alternative-gate 单源判定，
+   * usableClaim 仅 active+fresh+巡检 ok）；非 alternative 边与 raw/写回面
+   * 不带这三字段，缺省即「未做平替宣称」，消费方不得自行补标。
+   */
+  tier?: "A" | undefined;
+  claimLabel?: string | undefined;
+  healthGate?:
+    | { state: AlternativeHealthState; usableClaim: boolean; lastCheckedAt: number | null }
+    | undefined;
 }
 
 export interface SiteLiveMetrics {

@@ -14,7 +14,7 @@
  * 本模块实现服务端一侧：以 path 为键，读写等价的 JSON 结构。
  */
 import type { AppContext } from "./context.ts";
-import { compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
+import { alternativeHealthGate, canonicalizeUrl, compareSitesByManualRank, compareSitesByPopularityRank, getEnhancedSiteData, isExcludedAlternativeTarget, resolveSiteIcon, type SiteAction, type SiteRelation, type SiteLiveMetrics, type SiteHealth } from "@navhub/core";
 import { countVideoItems, slugify } from "@navhub/store";
 import { backfillDerivedFacets, formatFacetBackfillReport } from "./facet-backfill.ts";
 import { indexSitesBatch } from "./index-site.ts";
@@ -320,10 +320,76 @@ export function isPubliclyVisibleSite(s: { enabled: boolean; status: string }): 
 }
 
 /**
+ * 导航 public 投影的平替门槛（321 单 B，2026-12-24）：卡片「平替」徽标
+ * 取 relations 第一条 alternative，此前 public 投影原样透传，目标
+ * broken/dead/软删的失效条占位、后面可用平替轮不到。这里与 relations
+ * GET 同步同一 core 单源谓词（@navhub/core alternative-gate，只 import
+ * 不复制判据）：alternative 边目标 broken 或巡检 dead 档剔除（前端自动
+ * 顺延下一条），targetSiteId 解析不到（软删/消失，listAllSites 只含未
+ * 软删行）同剔；保留边标 tier=A/claimLabel/healthGate，bot-blocked
+ * suspect-bot 与 pending/archived/未来戳/stale/unchecked/单次失败保留
+ * usableClaim=false，usableClaim 仅 active+fresh(0<=age<=7天)+巡检 ok。
+ * 无 targetSiteId 按 targetUrl 解析，与 relations GET 的 findSiteByUrl
+ * 同口径（原样/canonical/尾斜杠/www 有无 7 种变体、只认未软删行）：
+ * 变体由 targetUrl 生成、按存量 url 原文精确命中，不反向放宽；站外
+ * 未知与软删 URL 解析不到保留 unchecked。非 alternative 边不是平替
+ * 宣称，不剔不标 A、原样透传。
+ *
+ * 解析表必须用入参全量 sites：public 的 visibleSites 已滤掉
+ * broken/pending/archived 目标，用之会把 broken 目标解析不到、误判
+ * 站外未知保留。now 取快照构建时刻（public 投影随快照缓存，age 判定
+ * 以构建时为准）。raw 视图绝不走本函数——raw 是管理端读改写面，
+ * 快照缺项会被写回当成用户删除，逐字节不变是红线。
+ */
+function gatePublicRelations(
+  relations: SiteRelation[],
+  byId: Map<string, { status: string; health?: SiteHealth }>,
+  byExactUrl: Map<string, { status: string; health?: SiteHealth }>,
+  now: number,
+): SiteRelation[] {
+  const gated: SiteRelation[] = [];
+  for (const row of relations) {
+    if (row.relationType !== "alternative") {
+      gated.push(row);
+      continue;
+    }
+    let target: { status: string; health?: SiteHealth } | undefined;
+    if (row.targetSiteId) {
+      target = byId.get(row.targetSiteId);
+      if (!target) continue;
+    } else {
+      const canonical = canonicalizeUrl(row.targetUrl);
+      const alt = canonical.endsWith("/") ? canonical.slice(0, -1) : canonical + "/";
+      const withWww = canonical.replace(/^(https?:\/\/)(?!www\.)/i, "$1www.");
+      const withWwwAlt = withWww.endsWith("/") ? withWww.slice(0, -1) : withWww + "/";
+      const withoutWww = canonical.replace(/^(https?:\/\/)www\./i, "$1");
+      const withoutWwwAlt = withoutWww.endsWith("/") ? withoutWww.slice(0, -1) : withoutWww + "/";
+      for (const variant of [row.targetUrl, canonical, alt, withWww, withWwwAlt, withoutWww, withoutWwwAlt]) {
+        target = byExactUrl.get(variant);
+        if (target) break;
+      }
+    }
+    if (target && isExcludedAlternativeTarget(target, now)) continue;
+    gated.push({
+      ...row,
+      tier: "A" as const,
+      claimLabel: "对标平替",
+      healthGate: target
+        ? alternativeHealthGate(target, now)
+        : { state: "unchecked" as const, usableClaim: false, lastCheckedAt: null },
+    });
+  }
+  return gated;
+}
+
+/**
  * 投影：把行集组装成导航树。
  *
- * `view="public"` 只做过滤，不改字段 —— 前台渲染消费 actions/relations/
- * liveMetrics/workspaces/health，裁剪字段会让公开快照与站内渲染出现两套数据。
+ * `view="public"` 做可见性过滤，并对 relations 的 alternative 边过
+ * 平替健康门槛（gatePublicRelations，只剔失效边 + 加 tier/healthGate，
+ * 其余字段不改）—— 前台渲染消费 actions/relations/liveMetrics/
+ * workspaces/health，裁剪字段会让公开快照与站内渲染出现两套数据。
+ * `view="raw"` 全量原样投影，逐字节不变（管理端读改写红线）。
  */
 function projectNavigation(
   sites: Awaited<ReturnType<AppContext["repo"]["listAllSites"]>>,
@@ -349,8 +415,21 @@ function projectNavigation(
     if (list) list.push(s); else byCategory.set(s.categoryId, [s]);
   }
 
+  // public 平替门槛的解析表用全量 sites（见 gatePublicRelations 说明）；
+  // raw 不建表、不触 relations，保证逐字节不变。now=快照构建时刻。
+  const gateNow = Date.now();
+  const siteById = new Map<string, (typeof sites)[number]>();
+  const siteByExactUrl = new Map<string, (typeof sites)[number]>();
+  if (publicOnly) {
+    for (const s of sites) {
+      siteById.set(s.id, s);
+      if (!siteByExactUrl.has(s.url)) siteByExactUrl.set(s.url, s);
+    }
+  }
+
   const toItem = (s: (typeof visibleSites)[number], tags: string[]): NsItem => {
     const enhanced = getEnhancedSiteData(s.url, s.title);
+    const rawRelations = s.relations ?? enhanced.relations;
     return {
       id: s.id,
       slug: s.slug ?? undefined,
@@ -370,7 +449,12 @@ function projectNavigation(
       trendScore: s.trendScore,
       tags: s.tags ?? tags,
       actions: s.actions ?? enhanced.actions,
-      relations: s.relations ?? enhanced.relations,
+      // public 过平替门槛（无 relations 时保持 undefined 不造空数组）；
+      // raw 原样透传同一引用，逐字节不变。
+      relations:
+        publicOnly && rawRelations
+          ? gatePublicRelations(rawRelations, siteById, siteByExactUrl, gateNow)
+          : rawRelations,
       liveMetrics: s.liveMetrics ?? enhanced.liveMetrics,
       workspaces: s.workspaces ?? enhanced.workspaces,
       health: s.health,

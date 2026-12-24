@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Footer } from '@/components/footer'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { GlobalTopBar } from '@/components/global-top-bar'
+import { WATCHLIST_PRIVACY_ANCHOR } from '@/lib/watchlist-sync-copy'
 
 // 隐私政策页元信息：自指 canonical + 统一分享卡（og/twitter），照 /submit 的 pageShareMetadata 写法。
 export async function generateMetadata(): Promise<Metadata> {
@@ -44,6 +45,14 @@ export default function PrivacyPage() {
             <p>
               登录后云端同步的收藏采用端到端加密（E2EE）：收藏内容在你的设备上加密后才上传，
               服务端只保存密文。
+            </p>
+          </section>
+          <section className="space-y-2">
+            <h2 className="text-base font-bold text-foreground">追剧清单与同步</h2>
+            <p>{WATCHLIST_PRIVACY_ANCHOR}</p>
+            <p>
+              未登录时追剧清单仅本机保存，不上传服务器。清除范围分四档（本机 / 云端追剧 /
+              全部个性化 / 注销），在追剧清单页与数据页分别说明，不混为一谈。
             </p>
           </section>
           <section className="space-y-2">

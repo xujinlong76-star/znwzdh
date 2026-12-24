@@ -84,5 +84,54 @@ export function shouldOfferWatchlistRetry(input: WatchSyncBannerInput | null): b
 
 /** 未登录提示（沿用 B15 收藏页的诚实口径）：只存本机 / 怎么丢 / 登录能同步，三件实事 */
 export function describeAnonymousWatchlistNote(): string {
-  return '未登录：追剧清单只保存在这台设备的浏览器里，清除浏览器数据或换设备会丢失。登录后可同步到云端，换设备也能接着追。'
+  return '未登录（仅本机保存）：追剧清单只保存在这台设备的浏览器里，清除浏览器数据或换设备会丢失。登录后可同步到云端，换设备也能接着追。'
 }
+
+/**
+ * 追剧隐私锚点（209 单 C / 291 C1）：/privacy、/me/data、/me/watchlist
+ * 三处同文，靠共用本常量由构造保证，不许各页手抄改字。
+ * 只写可从代码核实的事实：watch_entries 为服务端明文字段（剧名/平台/
+ * 用户手动记录的集数/节奏/时间），与收藏 E2EE 金库二分；个人数据导出
+ * 含 watchEntries（me.ts 导出载荷实证）。集数只说是用户手动记录，
+ * 不断言平台播出进度（禁断言集数红线）。
+ */
+export const WATCHLIST_PRIVACY_ANCHOR =
+  '追剧清单同步说明：登录后，追剧清单以服务端明文字段保存（剧名、平台、你手动记录的集数、更新节奏与相关时间），服务端能看到这些字段；这与收藏的端到端加密（E2EE）金库不同，追剧清单不在金库里。导出个人数据时，追剧清单包含在 watchEntries 字段中。'
+
+export type WatchlistClearTierId = 'local' | 'cloud' | 'all' | 'account'
+
+export interface WatchlistClearTier {
+  id: WatchlistClearTierId
+  title: string
+  body: string
+}
+
+/**
+ * 清除四档文案（209 单 C）：四种范围最容易被用户混为一谈，必须分开说清
+ * 后果——清本机下次同步会拉回、清云端其它设备变空且离线改动不再上传、
+ * 清全部个性化逐项列明、注销连账号一起删。文案只承诺已实证的行为：
+ * 云端清除的客户端防回灌接线（单 C2）完成前，清单页该入口置灰明示
+ * 暂未开放，不拿文案冒充已生效功能。
+ */
+export const WATCHLIST_CLEAR_TIERS: ReadonlyArray<WatchlistClearTier> = [
+  {
+    id: 'local',
+    title: '清除本机追剧清单',
+    body: '只清这台设备浏览器里的追剧清单（原数据会留一份本机隔离备份，可在数据页查看或删除）。已登录同步的，云端清单还在，下次同步会把云端清单拉回本机；未登录的清掉就没有了。',
+  },
+  {
+    id: 'cloud',
+    title: '清除云端追剧清单',
+    body: '清掉云端保存的追剧清单：其它设备下次联网同步后清单会变空，离线期间的改动不再上传。清除前请先导出个人数据备份，清掉后无法恢复。',
+  },
+  {
+    id: 'all',
+    title: '清除全部个性化数据',
+    body: '范围比清追剧大得多：收藏、追剧、搜索与浏览历史、个性化画像、偏好设置都属于要清的范围。目前没有一键全清按钮，需在数据页按域逐项清理确认；只想清追剧时不要动这一档。',
+  },
+  {
+    id: 'account',
+    title: '注销账号',
+    body: '删除账号本身与全部云端个人数据，邮箱与密码一并删除，旧密码无法再登录；重新注册是全新的空账号。只想清数据、保留账号时不要注销。',
+  },
+]

@@ -78,6 +78,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { readSessionRaw, removeSessionRaw, writeSessionRaw, writeSessionRawOrThrow } from '@/lib/browser-storage'
+import { WATCHLIST_PRIVACY_ANCHOR } from '@/lib/watchlist-sync-copy'
 
 
 type ViewState = 'loading' | 'anonymous' | 'ready' | 'deleted' | 'error'
@@ -792,6 +793,7 @@ export default function MeDataPage() {
             </div>
             <ul className="mt-3 list-inside list-disc space-y-1.5 text-xs leading-relaxed text-muted-foreground marker:text-muted-foreground">
               <li className="break-words">收藏与文件夹：全量删除后不可恢复，本机收藏缓存也会清空。</li>
+              <li className="break-words">{WATCHLIST_PRIVACY_ANCHOR}</li>
               <li className="break-words">搜索历史与行为事件：画像会随之清空，之后按新行为重新积累。</li>
               <li className="break-words">LLM 配置：个人模型密钥（加密存储）一并删除，系统回退到全局配置。</li>
               <li className="break-words">插件安装与星标：安装记录清除，已安装的插件页面不受影响。</li>

@@ -64,6 +64,8 @@ import {
   describeAnonymousWatchlistNote,
   describeWatchlistSyncBanner,
   shouldOfferWatchlistRetry,
+  WATCHLIST_CLEAR_TIERS,
+  WATCHLIST_PRIVACY_ANCHOR,
   type WatchSyncBannerInput,
 } from '@/lib/watchlist-sync-copy'
 
@@ -861,6 +863,62 @@ export default function WatchlistPage() {
             </Link>
           </div>
         )}
+
+        {/* 清除四档（209 单 C1）：范围与后果分开说清，防把清本机误当清云端。
+            清本机接 resetLocal 真动作（留隔离备份）；云端清除的客户端防回灌
+            接线（C2）完成前置灰明示暂未开放，不做假按钮；全部个性化与注销
+            跳数据页按域/危险区真实入口。 */}
+        <section aria-label="追剧清单数据与清除" className="mt-10 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
+          <h2 className="text-base font-bold">追剧清单数据与清除</h2>
+          <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">{WATCHLIST_PRIVACY_ANCHOR}</p>
+          <ul className="mt-4 space-y-4">
+            {WATCHLIST_CLEAR_TIERS.map((tier) => (
+              <li key={tier.id} className="border-t border-zinc-100 pt-3 first:border-t-0 first:pt-0 dark:border-zinc-800">
+                <h3 className="text-sm font-semibold">{tier.title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">{tier.body}</p>
+                {tier.id === 'local' && (
+                  <button
+                    type="button"
+                    disabled={!watchlist.ready || watchlist.entries.length === 0}
+                    className="mt-2 rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700"
+                    onClick={() => {
+                      if (!window.confirm('清除这台设备浏览器里的追剧清单？原数据会留一份本机隔离备份。已登录同步的，下次同步会把云端清单拉回。')) return
+                      const { backedUp } = watchlist.resetLocal()
+                      window.alert(backedUp ? '本机追剧清单已清除，原数据已备份到本机隔离区。' : '本机追剧清单已清除（隔离备份未能写入，存储空间可能已满）。')
+                    }}
+                  >
+                    清除本机清单
+                  </button>
+                )}
+                {tier.id === 'cloud' && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                      className="cursor-not-allowed rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium opacity-50 dark:border-zinc-700"
+                    >
+                      清除云端清单（暂未开放）
+                    </button>
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                      防离线设备回灌的客户端接线完成前暂未开放，避免清掉后又被带回；现在可先
+                      <Link href="/me/data#export-section" className="mx-0.5 underline underline-offset-2">导出备份</Link>
+                      。
+                    </span>
+                  </div>
+                )}
+                {(tier.id === 'all' || tier.id === 'account') && (
+                  <Link
+                    href="/me/data"
+                    className="mt-2 inline-block rounded-full border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
+                  >
+                    去数据页处理
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       </Container>
       <Footer />
     </>

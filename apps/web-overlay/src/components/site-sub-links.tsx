@@ -331,7 +331,8 @@ export function SiteSubLinks({
         {groups.map((group, groupIndex) => {
           const groupSlug = pills[groupIndex]?.slug ?? `sl-group-${groupIndex}`
           const groupOpen = openGroups.has(group.group)
-          const headerOrder = sequence++
+          const headerOrder = sequence
+          sequence += 1
           return [
             <h3
               key={`h-${group.group}`}
@@ -366,7 +367,8 @@ export function SiteSubLinks({
               )}
             </h3>,
             ...group.links.map((link) => {
-              const cardOrder = sequence++
+              const cardOrder = sequence
+              sequence += 1
               const inTop = topIds.has(link.id)
               const q = query.trim().toLowerCase()
               const matches =

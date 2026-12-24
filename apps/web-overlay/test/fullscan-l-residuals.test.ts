@@ -1188,6 +1188,11 @@ describe('fullscan 第 19 轮 F1–F15 残留清零', () => {
       'ov:lib/growth.ts :: counts[k as GrowthFeature] =',
       'ov:lib/growth.ts :: day.counts[kind] =',
       'ov:lib/growth.ts :: profile.features[kind] =',
+      // changelog 五组闭合枚举：g 来自 GROUP_ORDER 常量或加载期已校验
+      // （lib/changelog.ts 校验 commit.g ∈ GROUP_ORDER，未知分组抛错）
+      'ov:lib/changelog.ts :: counts[g] =',
+      'ov:lib/changelog.ts :: counts[g] +=',
+      'ov:lib/changelog.ts :: counts[c.g] +=',
       'ov:lib/import-dedup-report.ts :: counts[verdict] ++',
       'ov:lib/import-health-probe.ts :: counts[bucket] +=',
       'ov:lib/linucb.ts :: out[channel] =',

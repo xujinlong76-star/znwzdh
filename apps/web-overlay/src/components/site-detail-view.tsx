@@ -56,6 +56,7 @@ import { fetchSite, fetchSimilar, fetchSimilarByTags } from '@/lib/navhub-api/ca
 import { buildFacetChips, siteSourceLabel } from '@/lib/site-facets'
 import { fetchSiteRelations, fetchSiteCollections, fetchSiteHealthHistory, fetchSiteAlternatives, type HubCollection, type HealthCheckPoint } from '@/lib/navhub-api/collections'
 import type { HubSite, HubSiteRelation } from '@/lib/navhub-api/types'
+import type { RelatedSiteCard } from '@/lib/related-site-card'
 import { useFavorites } from '@/hooks/useFavorites'
 import {
   buildCompareHref,
@@ -175,7 +176,7 @@ export function SiteDetailView({
   initialDecision?: SiteDecision | null
   initialRelations?: HubSiteRelation[] | null // 服务端预载平替区进 SSR；null=失败回退拉取
   /** 同分类站点（服务端下发，SSR 输出 /site 内链） */
-  initialRelated?: HubSite[]
+  initialRelated?: RelatedSiteCard[]
   category?: { id: string; slug: string; title: string } | null
   /** 分类站点数达标才链分类页——薄分类路由是 404 */
   canLinkCategory?: boolean

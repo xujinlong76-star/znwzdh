@@ -4,7 +4,7 @@
  * 由 server.ts 单体按域拆分而来（升级改造方案 P1-3，行为与原实现逐字节一致）。
  */
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
-import { MAX_SEARCH_QUERY_LENGTH } from "@navhub/core";
+import { MAX_SEARCH_QUERY_LENGTH, alternativeHealthGate, isExcludedAlternativeTarget } from "@navhub/core";
 import { slugify } from "@navhub/store";
 import { recordSearchChannels, recordSearchSuggestionsDegraded, recordSearchWriteFailure } from "../metrics.ts";
 import { refreshUserProfile } from "../profile-service.ts";
@@ -289,10 +289,28 @@ export const searchRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app,
       // （如 q=e）对 target_url 做 LIKE '%e%' 会全表命中、返回无关 alternative，
       // 比无结果更伤信任，故仍返回空。长度 ≥2 行为不变。
       if (q.length >= 2 || (q.length === 1 && /[\u4e00-\u9fff]/.test(q))) {
-        relationHits = (await ctx.repo.findRelationsByQuery(q, 3).catch(() => [])).map((rel) => ({
-          ...rel,
-          sourceSite: publicSearchSite(rel.sourceSite ?? null),
-        }));
+        // C 旁路门槛（321 §3.1 C / 364 C 单）：被推荐的是 sourceSite
+        // （前端「互为对标」直达来源站），此前直透传不查 status/health，
+        // broken/巡检 dead 来源站照样被推荐。超取 12 条按 sourceSite 过
+        // @navhub/core 单源门槛（broken/dead 剔，bot suspect-bot 保留，
+        // usableClaim 仅 active+fresh+ok）再 slice(0,3) 补足召回；非
+        // alternative 行被推荐的仍是 sourceSite，同判剔除但不标 A。
+        // 判定必须在 publicSearchSite 剥 health.error 之前用原始
+        // sourceSite——BOT_BLOCKED error 是 suspect-bot 判定输入，剥后
+        // 判会把反爬站误杀成 dead。软删/enabled 已由 store 挡；
+        // sourceSite 解析不到（消失）同剔，不推荐无存活证据的来源。
+        const now = Date.now();
+        relationHits = (await ctx.repo.findRelationsByQuery(q, 12).catch(() => []))
+          .filter((rel) => rel.sourceSite && !isExcludedAlternativeTarget(rel.sourceSite, now))
+          .slice(0, 3)
+          .map((rel) => ({
+            ...rel,
+            ...(rel.relationType === "alternative"
+              ? { tier: "A" as const, claimLabel: "对标平替" }
+              : {}),
+            healthGate: alternativeHealthGate(rel.sourceSite!, now),
+            sourceSite: publicSearchSite(rel.sourceSite ?? null),
+          }));
       }
       // 聚合前序高频命中的标签，为用户提供跨主题快速筛选与相关标签探索
       if (hits.length > 0) {

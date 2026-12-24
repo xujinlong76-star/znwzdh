@@ -1,0 +1,47 @@
+/**
+ * NEXT_PUBLIC_API_URL 命名雷（2026-12-14）：中枢地址是服务端专用配置，
+ * NEXT_PUBLIC_ 前缀一旦被 client 代码引用会被构建期内联进浏览器包
+ * （内网 http://api:8787 泄露 + 浏览器直连内网）。新名 NAVHUB_API_URL
+ * 优先，旧名仅作兼容回落；Docker 构建期只设新名。
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const read = (rel: string) =>
+  readFileSync(new URL("../../../" + rel, import.meta.url), "utf8");
+
+const CODE_FILES = [
+  "apps/web-overlay/src/app/api/health/route.ts",
+  "apps/web-overlay/src/app/api/hub/[...path]/route.ts",
+  "apps/web-overlay/src/app/api/me/[[...path]]/route.ts",
+  "apps/web-overlay/src/app/api/search/route.ts",
+  "apps/web-overlay/src/app/api/submissions/[number]/route.ts",
+  "apps/web-overlay/src/app/api/submissions/route.ts",
+  "apps/web-overlay/src/app/s/[code]/route.ts",
+  "apps/web-overlay/src/lib/server/hub-session-check.ts",
+  "apps/web-overlay/src/lib/server/me-overview.ts",
+  "apps/web-overlay/src/lib/server/hub.ts",
+  "apps/web-overlay/src/lib/github.ts",
+  "apps/web-overlay/src/lib/hub-read-proxy.ts",
+];
+
+describe("NAVHUB_API_URL 优先、旧名回落", () => {
+  it("全部引用点新名在旧名之前", () => {
+    for (const f of CODE_FILES) {
+      const src = read(f);
+      const navhub = src.indexOf("process.env.NAVHUB_API_URL");
+      const legacy = src.indexOf("process.env.NEXT_PUBLIC_API_URL");
+      expect(navhub, f).toBeGreaterThanOrEqual(0);
+      expect(legacy, f).toBeGreaterThan(navhub);
+    }
+  });
+
+  it("Docker 构建期只设新名；slim 补 CSP nonce ARG 与 web 对齐", () => {
+    for (const f of ["docker/Dockerfile.web", "docker/Dockerfile.web.slim"]) {
+      const src = read(f);
+      expect(src, f).toContain("NAVHUB_API_URL=http://api:8787");
+      expect(src, f).not.toContain("NEXT_PUBLIC_API_URL=http://api:8787");
+      expect(src, f).toContain("ARG NAVHUB_CSP_NONCE=");
+    }
+  });
+});

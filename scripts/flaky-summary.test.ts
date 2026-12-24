@@ -1,0 +1,97 @@
+/**
+ * `scripts/flaky-summary.mjs` 的测试（2026-12-14 成熟度线 6）。
+ *
+ * 背景：CI retries=1 转绿的 flaky 用例此前不进任何清单，flake 家族
+ * 只能人工认。这份账的职责是把转绿用例名搬进 Step Summary + warning
+ * 注解。测试钉三件事：
+ *  · 识别口径认真实产物形态（转绿 = passed + test-failed 附件痕迹；
+ *    真失败/跳过/干净通过都不误报）；
+ *  · 渲染不打散 markdown 表格；
+ *  · 产物缺失显式失败；ci.yml 真接线（脚本存在但没被跑等于没有账）。
+ */
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { parseFlaky, renderFlakySummary } from "./flaky-summary.mjs";
+
+const SCRIPT = "scripts/flaky-summary.mjs";
+const DIRS: string[] = [];
+
+function tempDir(): string {
+  const d = mkdtempSync(join(tmpdir(), "navhub-flaky-summary-"));
+  DIRS.push(d);
+  return d;
+}
+
+afterAll(() => {
+  for (const d of DIRS) rmSync(d, { recursive: true, force: true });
+});
+
+/** 与 CI run 49179947466 junit-e2e-2 同构：转绿/真失败/跳过/干净通过各一 */
+const REAL_SHAPE = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+<testsuite name="toolbar-360-overflow.spec.ts" tests="4" failures="0" errors="1" skipped="1">
+<testcase name="工具栏 › 360px：多选按钮收进探索菜单" classname="toolbar-360-overflow.spec.ts" time="77.2">
+<system-out><![CDATA[
+[[ATTACHMENT|test-results/toolbar-360-overflow-工具栏-desktop-chrome/test-failed-1.png]]
+[[ATTACHMENT|test-results/toolbar-360-overflow-工具栏-desktop-chrome-retry1/trace.zip]]
+]]></system-out>
+</testcase>
+<testcase name="真失败用例" classname="diy-phase1-upgrade.spec.ts" time="60">
+<error message="Test timeout">stack</error>
+<system-out><![CDATA[[[ATTACHMENT|test-results/x/test-failed-1.png]]]]></system-out>
+</testcase>
+<testcase name="跳过用例" classname="a.spec.ts" time="0"><skipped /></testcase>
+<testcase name="干净通过" classname="b.spec.ts" time="1.2">
+<system-out><![CDATA[[toolbar360] ok]]></system-out>
+</testcase>
+</testsuite>
+</testsuites>
+`;
+
+describe("flaky 识别口径", () => {
+  it("只认 retries 转绿：passed + 首跑失败附件痕迹", () => {
+    expect(parseFlaky(REAL_SHAPE)).toEqual([
+      { classname: "toolbar-360-overflow.spec.ts", name: "工具栏 › 360px：多选按钮收进探索菜单" },
+    ]);
+  });
+
+  it("无 flaky 时空清单，渲染明说首跑全绿", () => {
+    expect(parseFlaky("<testsuites></testsuites>")).toEqual([]);
+    expect(renderFlakySummary([], "junit-e2e-1.xml")).toContain("无 flaky");
+  });
+
+  it("渲染转义竖线不打散表格", () => {
+    const md = renderFlakySummary([{ classname: "a|b.spec.ts", name: "x|y" }], "junit.xml");
+    expect(md).toContain("a\\|b.spec.ts");
+    const md2 = renderFlakySummary([{ classname: "a\\b|c.spec.ts", name: "x" }], "junit.xml");
+    expect(md2).toContain("a\\\\b\\|c.spec.ts");
+    expect(md).toContain("1 条");
+  });
+});
+
+describe("CLI 与 CI 接线", () => {
+  it("产物缺失显式失败（遥测链路断了必须看得见）", () => {
+    const res = spawnSync(process.execPath, [SCRIPT, join(tempDir(), "missing.xml")], {
+      encoding: "utf8",
+    });
+    expect(res.status).toBe(1);
+    expect(`${res.stdout}${res.stderr}`).toContain("产物缺失");
+  });
+
+  it("转绿用例进 warning 注解且退出码 0（可见性不判红）", () => {
+    const file = join(tempDir(), "junit-e2e-2.xml");
+    writeFileSync(file, REAL_SHAPE);
+    const res = spawnSync(process.execPath, [SCRIPT, file], { encoding: "utf8" });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain("::warning title=Flaky 转绿::toolbar-360-overflow.spec.ts");
+    expect(res.stdout).toContain("flaky=1");
+  });
+
+  it("ci.yml E2E 作业真跑 flaky-summary（与 junit 同锚点条件）", () => {
+    const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+    expect(ci).toContain("node scripts/flaky-summary.mjs junit-e2e-${{ matrix.shard }}.xml");
+  });
+});

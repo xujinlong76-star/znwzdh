@@ -319,7 +319,7 @@ describe('B1：插件取数失败不得影响站点结果', () => {
 
 /* ---------- B2/B3：loadSearchPage 取数接线 ---------- */
 
-describe('loadSearchPage：插件请求与站点查询并行、只第 1 页、有超时、不新增缓存', () => {
+describe('loadSearchPage：插件请求与站点查询并行、只第 1 页、有超时、匿名主检索 60s 缓存（小步4②）', () => {
   beforeEach(() => {
     mockHubGet.mockReset()
   })
@@ -344,10 +344,10 @@ describe('loadSearchPage：插件请求与站点查询并行、只第 1 页、�
     const pending = loadSearchPage('ai', 1)
     // A8 后主查询前先读会话身份（await），等微任务排空后两路应同时发出；
     // 两路都还是 pending：已同时发出，不是串行 await。
-    // 主查询显式传 (path, 0, 10_000, identityHeaders)，匿名时身份头为 undefined；
+    // 主查询显式传 (path, revalidate, 10_000, identityHeaders)，匿名 revalidate=60（小步4②）、身份头 undefined；
     // 插件路显式传 (path, 0, 5000)。
     await vi.waitFor(() => expect(mockHubGet).toHaveBeenCalledTimes(2))
-    expect(mockHubGet).toHaveBeenCalledWith(expect.stringContaining('/api/search?q=ai'), 0, 10_000, undefined)
+    expect(mockHubGet).toHaveBeenCalledWith(expect.stringContaining('/api/search?q=ai'), 60, 10_000, undefined)
     expect(mockHubGet).toHaveBeenCalledWith('/api/plugins/search?q=ai&limit=5', 0, 5000)
     main.resolve({ hits: [] })
     plugin.resolve(pluginResponse([pluginItem({ slug: 'a', name: 'A' })]))

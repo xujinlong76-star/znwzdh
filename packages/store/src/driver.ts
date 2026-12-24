@@ -171,6 +171,8 @@ CREATE TABLE IF NOT EXISTS site_facets (
   PRIMARY KEY (site_id, facet_key, facet_value)
 );
 CREATE INDEX IF NOT EXISTS site_facets_key_val_idx ON site_facets(facet_key, facet_value);
+-- 分面汇总 GROUP BY LOWER(facet_key), LOWER(facet_value) 的表达式覆盖索引（2026-12-24 治慢 A 步；存量库由迁移 20261224_facet_summary_indexes 补建，sites_elig_cover_idx 含 deleted_at 只能走迁移）
+CREATE INDEX IF NOT EXISTS site_facets_lower_key_val_site_idx ON site_facets(LOWER(facet_key), LOWER(facet_value), site_id);
 CREATE INDEX IF NOT EXISTS site_facets_site_idx ON site_facets(site_id);
 
 CREATE TABLE IF NOT EXISTS site_relations (
@@ -1122,6 +1124,8 @@ CREATE TABLE IF NOT EXISTS site_facets (
   PRIMARY KEY (site_id, facet_key, facet_value)
 );
 CREATE INDEX IF NOT EXISTS site_facets_key_val_idx ON site_facets(facet_key, facet_value);
+-- 分面汇总 GROUP BY LOWER(facet_key), LOWER(facet_value) 的表达式覆盖索引（2026-12-24 治慢 A 步；存量库由迁移 20261224_facet_summary_indexes 补建，sites_elig_cover_idx 含 deleted_at 只能走迁移）
+CREATE INDEX IF NOT EXISTS site_facets_lower_key_val_site_idx ON site_facets(LOWER(facet_key), LOWER(facet_value), site_id);
 CREATE INDEX IF NOT EXISTS site_facets_site_idx ON site_facets(site_id);
 
 CREATE TABLE IF NOT EXISTS site_relations (

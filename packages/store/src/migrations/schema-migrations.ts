@@ -39,6 +39,7 @@ import {
   migrateSiteReportsAndReviews,
   migrateSitesPatrolIndex,
   migrateSitesSubCategoryIndex,
+  migrateFacetSummaryIndexes,
   withMigrationTransaction,
   recordMigrationFailure,
 } from "../migrate.ts";
@@ -793,6 +794,15 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     name: "站点详情 slug 回填与唯一索引（/site/{slug}）",
     up: async (db: Db) => {
       await migrateSiteSlugs(db);
+    },
+  },
+  {
+    // 2026-12-24 治慢 A 步：分面汇总覆盖索引，守卫 facet-summary-index.test.ts。
+    version: "20261224_facet_summary_indexes",
+    checksum: "v1_facet_summary_indexes",
+    name: "分面汇总慢查询覆盖索引 site_facets_lower_key_val_site_idx + sites_elig_cover_idx",
+    up: async (db: Db) => {
+      await migrateFacetSummaryIndexes(db);
     },
   },
   {

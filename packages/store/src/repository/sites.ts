@@ -1638,13 +1638,30 @@ export async function listFacetsSummary(
   }
 
   const whereSql = wheres.join(" AND ");
+  // 治慢 A 步（2026-12-24，生产实测约 1410ms）：无类目/标签过滤时，
+  // SQLite planner 默认从 sites_patrol_idx 驱动（eligible 站逐个查分面
+  // PK + GROUP BY 临时 B-tree），新建的表达式覆盖索引
+  // site_facets_lower_key_val_site_idx 根本不被选用（真实 schema 合成
+  // 8000 站/38000 分面行 EXPLAIN 实证）。CROSS JOIN 是 SQLite 的连接序
+  // 栅栏：强制 site_facets 先行顺序扫表达式索引（免 GROUP BY 临时
+  // B-tree），sites 资格判定走 sites_elig_cover_idx 覆盖索引不回宽表；
+  // 同量级交错量测中位 109ms → 74ms，结果集逐字等价。
+  // 有过滤时不用栅栏：类目/标签选择性高，sites 驱动本就是好计划
+  //（合成类目过滤主查询约 1.5ms，强制全扫分面反而约 23ms）。
+  // PG 上 CROSS JOIN + WHERE 等值连接语义与 JOIN ON 相同，planner
+  // 自行选型（表达式索引同样可用）。
+  const facetJoin =
+    !filter.categoryId && !filter.tag
+      ? "FROM site_facets sf CROSS JOIN sites s"
+      : "FROM site_facets sf JOIN sites s ON s.id = sf.site_id";
+  const facetJoinWhere =
+    !filter.categoryId && !filter.tag ? `s.id = sf.site_id AND ${whereSql}` : whereSql;
   const sqlText = `
     SELECT LOWER(sf.facet_key) AS facet_key, LOWER(sf.facet_value) AS facet_value,
            COUNT(DISTINCT s.id) AS cnt
-      FROM site_facets sf
-      JOIN sites s ON s.id = sf.site_id
+      ${facetJoin}
       ${tagJoin}
-     WHERE ${whereSql}
+     WHERE ${facetJoinWhere}
      GROUP BY LOWER(sf.facet_key), LOWER(sf.facet_value)
      ORDER BY facet_key ASC, cnt DESC
   `;
@@ -1671,10 +1688,9 @@ export async function listFacetsSummary(
 
   const coveredRows = (await repo.raw(
     `SELECT LOWER(sf.facet_key) AS facet_key, COUNT(DISTINCT s.id) AS cnt
-       FROM site_facets sf
-       JOIN sites s ON s.id = sf.site_id
+       ${facetJoin}
        ${tagJoin}
-      WHERE ${whereSql}
+      WHERE ${facetJoinWhere}
         AND LOWER(sf.facet_value) NOT IN (?, ?)
       GROUP BY LOWER(sf.facet_key)`,
     [...params, FACET_UNKNOWN_VALUE, FACET_MISSING_VALUE],

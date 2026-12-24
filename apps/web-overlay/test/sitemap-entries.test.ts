@@ -53,6 +53,39 @@ describe('countCategorySites', () => {
     expect(counts.has('child')).toBe(false)
     expect(counts.size).toBe(1)
   })
+
+  it('broken/pending 不凑分类达标数：4 active+1 broken+1 pending 计数=4 且不收录，再加 1 active 才达标', () => {
+    // 线350 S1a（305§3）：旧实现只滤 enabled，broken/pending 会把薄类凑到
+    // MIN_SITES_FOR_CATEGORY_INDEX(=5)，sitemap 提交实际 404 的分类页。
+    const thin = [
+      { id: 'a1', categoryId: 'thin', status: 'active' },
+      { id: 'a2', categoryId: 'thin', status: 'active' },
+      { id: 'a3', categoryId: 'thin', status: 'active' },
+      { id: 'a4', categoryId: 'thin', status: 'active' },
+      { id: 'b1', categoryId: 'thin', status: 'broken' },
+      { id: 'p1', categoryId: 'thin', status: 'pending' },
+    ]
+    const counts = countCategorySites(thin)
+    expect(counts.get('thin')).toBe(4)
+    expect(categoryEntries(base, [{ id: 'thin' }], counts)).toHaveLength(0)
+
+    const reached = countCategorySites([...thin, { id: 'a5', categoryId: 'thin', status: 'active' }])
+    expect(reached.get('thin')).toBe(5)
+    expect(categoryEntries(base, [{ id: 'thin' }], reached).map((e) => e.url)).toEqual([
+      `${base}/category/thin`,
+    ])
+  })
+
+  it('status 缺失/null/active 计入，enabled=false 不计（旧数据无 status 不丢真实站点）', () => {
+    const counts = countCategorySites([
+      { id: 'a', categoryId: 'c' },
+      { id: 'b', categoryId: 'c', status: null },
+      { id: 'd', categoryId: 'c', status: 'active' },
+      { id: 'e', categoryId: 'c', status: 'active', enabled: false },
+      { id: 'f', categoryId: 'c', status: 'archived' },
+    ])
+    expect(counts.get('c')).toBe(3)
+  })
 })
 
 describe('categoryEntries', () => {
@@ -125,6 +158,22 @@ describe('siteEntries', () => {
     expect(new Date(ok!.lastModified!).getTime()).toBe(1_700_000_000_000)
     expect(new Date(seconds!.lastModified!).getTime()).toBe(1_700_000_000 * 1000)
     expect(bad!.lastModified).toBeUndefined()
+  })
+
+  it('broken/pending/archived 不产详情 URL，status 缺失照常产（线350 S1b 软404 防御）', () => {
+    const entries = siteEntries(base, [
+      { id: 'ok-active', status: 'active' },
+      { id: 'ok-legacy' },
+      { id: 'ok-null', status: null },
+      { id: 'bad-broken', status: 'broken' },
+      { id: 'bad-pending', status: 'pending' },
+      { id: 'bad-archived', status: 'archived' },
+    ])
+    expect(entries.map((e) => e.url)).toEqual([
+      `${base}/site/ok-active`,
+      `${base}/site/ok-legacy`,
+      `${base}/site/ok-null`,
+    ])
   })
 
   it('未来时间戳不写 lastModified（防止脏数据把页面写成刚更新）', () => {

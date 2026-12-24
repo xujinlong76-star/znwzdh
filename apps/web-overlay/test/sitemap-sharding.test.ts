@@ -53,6 +53,20 @@ describe('sitemap 分片：站点按一级分类根分组', () => {
     expect(union).toEqual(siteEntries(ORIGIN, sites).map((e) => e.url).sort())
   })
 
+  it('同 id broken 首条不占用 seenIds 挡住后续 active 条（线350 S1c，与 siteEntries 同口径）', () => {
+    const groups = groupSiteEntries(
+      ORIGIN,
+      [
+        { id: 'dup', slug: 'dup-broken', categoryId: 'leaf-chat', status: 'broken' },
+        { id: 'dup', slug: 'dup-active', categoryId: 'leaf-chat', status: 'active' },
+        { id: 'pend', slug: 'pend', categoryId: 'leaf-chat', status: 'pending' },
+      ],
+      categories,
+    )
+    const urls = groups.flatMap((g) => g.entries.map((e) => e.url))
+    expect(urls).toEqual([`${ORIGIN}/site/dup-active`])
+  })
+
   it('parentId 成环不栈溢出，落 uncategorized', () => {
     const cyclic: CategoryRef[] = [
       { id: 'x', slug: 'x', parentId: 'y' },

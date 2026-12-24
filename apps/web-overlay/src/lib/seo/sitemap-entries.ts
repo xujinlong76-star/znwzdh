@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { categoryUrlKey, isHiddenCategory } from './category-url'
 import { siteDetailKey } from './site-url'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from './thresholds'
+import { isCountableSiteItem } from '../site-counts'
 
 /**
  * sitemap 条目纯函数。
@@ -31,6 +32,12 @@ export interface SiteRef {
   subCategoryId?: string | null
   /** 停用站点与 search 一样不对外可见，不能进 sitemap，也不能凑分类达标数 */
   enabled?: boolean | null
+  /**
+   * 在架状态（active/broken/pending/archived）；API view=sitemap 投影带此字段。
+   * 缺失/null 视为在架（旧数据），非 active 不进 sitemap、不凑达标数，
+   * 口径与 isCountableSiteItem 单一源一致（线350 甲法）。
+   */
+  status?: string | null
 }
 
 export interface TagRef {
@@ -157,7 +164,8 @@ export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sit
   const out: MetadataRoute.Sitemap = []
   for (const s of sites ?? []) {
     const id = typeof s?.id === 'string' ? s.id.trim() : ''
-    if (!id || s?.enabled === false || seen.has(id)) continue
+    // broken/pending/archived 详情是软404，不提交搜索引擎（与计数同口径）
+    if (!id || !isCountableSiteItem(s) || seen.has(id)) continue
     seen.add(id)
     // updatedAt 缺失/为 0（种子行 live 实测 1129 条）回退真实 createdAt，皆无才省略
     const lastModified = toDate(s.updatedAt) ?? toDate(s.createdAt)
@@ -201,9 +209,9 @@ export function tagEntries(
 export function countCategorySites(sites: SiteRef[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const site of sites ?? []) {
-    // 停用站点在 search 里不可见，不能凑分类达标数；否则 sitemap 会提交
-    // 一个实际 404 的分类页。
-    if (site?.enabled === false) continue
+    // 停用/broken/pending 站点在 search 里不可见，不能凑分类达标数；
+    // 否则 sitemap 会提交一个实际 404 的分类页。
+    if (!isCountableSiteItem(site)) continue
     // 单主指针：副指针（subCategoryId）在浏览侧不可见，计入会让一级根的
     // 子树合计重复计算同根副指针站点（如 jobs-and-career 11 → 13），
     // 产出指向 404 的 sitemap 条目。

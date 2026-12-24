@@ -248,3 +248,27 @@ describe("站点详情与书签导出：同一可见性口径（P1-2）", () => 
     expect(body).not.toContain("https://archived.example.com");
   });
 });
+
+describe("view=sitemap 投影带 status（线350 S1d 甲法真修复）", () => {
+  it("瘦身行含 status 且值真实：函数层 isCountableSiteItem 防御不再潜伏", async () => {
+    // 旧投影只回七字段剥掉 status，web 侧 countCategorySites/siteEntries
+    // 拿到恒 undefined → broken 照计入/照产 URL，防御不生效（线305订正1）。
+    const active = await appC.inject({
+      method: "GET",
+      url: "/api/sites?status=active&view=sitemap&limit=100",
+    });
+    expect(active.statusCode).toBe(200);
+    const activeRows = active.json() as Array<Record<string, unknown>>;
+    expect(activeRows).toHaveLength(1);
+    expect(activeRows[0]!.status).toBe("active");
+    expect(activeRows[0]!.id).toBe(idsC.activeId);
+
+    const pending = await appC.inject({
+      method: "GET",
+      url: "/api/sites?status=pending&view=sitemap&limit=100",
+    });
+    const pendingRows = pending.json() as Array<Record<string, unknown>>;
+    expect(pendingRows).toHaveLength(1);
+    expect(pendingRows[0]!.status).toBe("pending");
+  });
+});

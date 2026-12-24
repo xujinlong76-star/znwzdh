@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next'
 import { categoryUrlKey } from './category-url'
 import { siteEntries, type CategoryRef, type SiteRef } from './sitemap-entries'
+import { isCountableSiteItem } from '../site-counts'
 
 /**
  * 主 sitemap 分片纯函数（2026-12-24 PR-A，照视频 sitemap 2026-12-23 先例）。
@@ -64,7 +65,8 @@ export function groupSiteEntries(
   const grouped = new Map<string, SiteRef[]>()
   for (const site of sites ?? []) {
     const id = typeof site?.id === 'string' ? site.id.trim() : ''
-    if (!id || site?.enabled === false || seenIds.has(id)) continue
+    // 与 siteEntries 同口径：broken 首条不占用 seenIds 挡住同 id 后续 active 条
+    if (!id || !isCountableSiteItem(site) || seenIds.has(id)) continue
     seenIds.add(id)
     const name = rootNameOf(site)
     const bucket = grouped.get(name)

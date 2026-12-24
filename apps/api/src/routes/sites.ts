@@ -117,11 +117,14 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
     const page = hasMore ? sites.slice(0, limit) : sites;
     const last = hasMore ? page[page.length - 1] : undefined;
     if (last) reply.header("x-next-cursor", encodeKeysetCursor(siteKeysetValues(last)));
-    // view=sitemap：sitemap 生成只需 id/updatedAt/createdAt/categoryId/
-    // subCategoryId/enabled 六字段（createdAt 是种子行 updatedAt=0 时的
-    // 真实 lastmod 回退，live 实测 1129 条详情页因此缺 lastmod）。
+    // view=sitemap：sitemap 生成只需 id/slug/updatedAt/createdAt/categoryId/
+    // subCategoryId/enabled/status 八字段（createdAt 是种子行 updatedAt=0 时的
+    // 真实 lastmod 回退，live 实测 1129 条详情页因此缺 lastmod；status 供
+    // web 侧 isCountableSiteItem 防御 broken/pending 凑达标与软404 详情，
+    // 缺此字段防御在生产路径潜伏不生效——线305订正1/线350甲法）。
     // 全字段行实测约 1.1KB/条，6,000+ 站分 7 页拉取是
-    // sitemap 再生慢与中枢序列化的大头；瘦身视图约 1/8。默认视图不变。
+    // sitemap 再生慢与中枢序列化的大头；瘦身视图约 1/8，status 每行约
+    // 多十余字节（"status":"active",）。默认视图不变。
     if (q.view === "sitemap") {
       return page.map((site) => ({
         id: site.id,
@@ -131,6 +134,7 @@ export const siteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app, o
         categoryId: site.categoryId,
         subCategoryId: site.subCategoryId,
         enabled: site.enabled,
+        status: site.status,
       }));
     }
     return page;

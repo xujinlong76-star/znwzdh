@@ -176,6 +176,32 @@ export interface BriefHotPick {
   /** 源站热度标签（如微博「沸」）：与 /api/hotlist 同口径透传，精选与全网热榜展示一致 */
   hotLabel: string | null;
   fetchedAt: number;
+  /**
+   * 「N源上榜」标注（199 A 单）：同一热点（规范化标题或同 URL）在
+   * 新鲜源全榜中出现的不同源数；1 = 仅本源上榜，前端不展示徽标。
+   * 存量快照无此字段，前端按缺省 1 处理。
+   */
+  sourceCount: number;
+}
+
+/**
+ * 精选去重的规范化标题单键（199 A 单，替代旧 title|url 双键——双键
+ * 要求标题与 URL 同时相同才判重，跨源同题异 URL 永远去不掉）：
+ * NFKC（全半角/兼容字形归一）+ 去空白与标点 + 小写；展示保留原文。
+ * 规范化后为空（纯标点标题）时回落原文小写，避免互不相干的纯
+ * 标点标题被误合并。
+ */
+export function normalizeBriefPickTitle(title: string): string {
+  const normalized = title
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}\p{S}]+/gu, "");
+  return normalized || title.trim().toLowerCase();
+}
+
+/** 同 URL 判重键：大小写不敏感、尾斜杠不敏感（同文异标题合并用） */
+function normalizeBriefPickUrl(url: string): string {
+  return url.trim().toLowerCase().replace(/\/+$/, "");
 }
 
 export interface BriefNewSite {
@@ -236,22 +262,51 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
     list.push(entry);
     bySource.set(entry.source, list);
   }
-  const hotPicks: BriefHotPick[] = [];
-  // 跨源去重（F2-09）：同一热点多源上榜时简报只留首现（源顺序即
-  // 优先级），按规范化标题+URL 判重。
-  const seenPickKeys = new Set<string>();
-  for (const def of HOTLIST_SOURCES) {
-    if (!def.covered) continue;
+  // 新鲜源集合（整源以其最新一条 fetchedAt 判新鲜度：源级刷新是
+  // 整表替换，同源条目 fetchedAt 一致；取 max 兼容个别时间戳缺失）。
+  const freshSources = HOTLIST_SOURCES.filter((def) => {
+    if (!def.covered) return false;
     const sourceItems = bySource.get(def.id) ?? [];
-    // 整源以其最新一条的 fetchedAt 判新鲜度：源级刷新是整表替换，
-    // 同源条目 fetchedAt 一致；取 max 兼容个别条目时间戳缺失。
     const sourceFetchedAt = sourceItems.reduce((max, e) => Math.max(max, e.fetchedAt || 0), 0);
-    if (!isBriefSourceFresh(sourceFetchedAt, now.getTime())) continue;
-    const items = sourceItems.slice(0, HOT_PICKS_PER_SOURCE);
+    return isBriefSourceFresh(sourceFetchedAt, now.getTime());
+  });
+  // 「N源上榜」源数索引：按规范化标题键与 URL 键分别收集出现过的
+  // 新鲜源（全榜口径，前 5 之外上榜也计；过期源不计）。单条屏蔽
+  // blocklist（126 A 单）落地时须在此与下方组装同时过滤（199 预留）。
+  const sourcesByTitleKey = new Map<string, Set<string>>();
+  const sourcesByUrlKey = new Map<string, Set<string>>();
+  for (const def of freshSources) {
+    for (const item of bySource.get(def.id) ?? []) {
+      const titleKey = normalizeBriefPickTitle(item.title);
+      const byTitle = sourcesByTitleKey.get(titleKey) ?? new Set<string>();
+      byTitle.add(def.id);
+      sourcesByTitleKey.set(titleKey, byTitle);
+      const urlKey = normalizeBriefPickUrl(item.url);
+      if (urlKey) {
+        const byUrl = sourcesByUrlKey.get(urlKey) ?? new Set<string>();
+        byUrl.add(def.id);
+        sourcesByUrlKey.set(urlKey, byUrl);
+      }
+    }
+  }
+  const hotPicks: BriefHotPick[] = [];
+  // 跨源去重（199 A 单）：规范化标题单键判重，同题异 URL 只留首现
+  // （源顺序即优先级）；同 URL 异标题同样合并。被合并条目的源计入
+  // 首现条目的 sourceCount，不另占精选位（每源前 5 口径不变、不回填）。
+  const seenTitleKeys = new Set<string>();
+  const seenUrlKeys = new Set<string>();
+  for (const def of freshSources) {
+    const items = (bySource.get(def.id) ?? []).slice(0, HOT_PICKS_PER_SOURCE);
     for (const item of items) {
-      const pickKey = `${item.title.trim().toLowerCase()}|${item.url.trim().toLowerCase()}`;
-      if (seenPickKeys.has(pickKey)) continue;
-      seenPickKeys.add(pickKey);
+      const titleKey = normalizeBriefPickTitle(item.title);
+      const urlKey = normalizeBriefPickUrl(item.url);
+      if (seenTitleKeys.has(titleKey) || (urlKey && seenUrlKeys.has(urlKey))) continue;
+      seenTitleKeys.add(titleKey);
+      if (urlKey) seenUrlKeys.add(urlKey);
+      const sourceCount = new Set([
+        ...(sourcesByTitleKey.get(titleKey) ?? []),
+        ...(urlKey ? (sourcesByUrlKey.get(urlKey) ?? []) : []),
+      ]).size;
       hotPicks.push({
         source: def.id,
         sourceName: def.name,
@@ -261,6 +316,7 @@ export async function assembleBriefPayload(ctx: AppContext, now: Date): Promise<
         hotValue: item.hotValue,
         hotLabel: item.hotLabel,
         fetchedAt: item.fetchedAt,
+        sourceCount: Math.max(1, sourceCount),
       });
     }
   }

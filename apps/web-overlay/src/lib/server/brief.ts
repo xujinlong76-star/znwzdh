@@ -41,6 +41,8 @@ export interface HubBriefHotPick extends HubHotlistItem {
   source: string
   sourceName: string
   fetchedAt: number
+  /** 「N源上榜」源数（199 A 单）；存量快照无此字段，缺省按 1（不展示徽标） */
+  sourceCount?: number
 }
 
 export interface HubBriefNewSite {

@@ -126,6 +126,11 @@ function HotRow({ item }: { item: HubBriefHotPick }) {
         className="flex min-w-0 flex-1 items-baseline gap-2 rounded-md px-1 py-1 hover:bg-accent transition-colors"
       >
         <span className="min-w-0 flex-1 truncate text-sm">{item.title}</span>
+        {(item.sourceCount ?? 1) > 1 ? (
+          <span className="shrink-0 rounded-full bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-medium text-orange-700 dark:text-orange-400">
+            {item.sourceCount}源上榜
+          </span>
+        ) : null}
         {hotLabel ? <span className="shrink-0 text-[10px] text-orange-700 dark:text-orange-400">{hotLabel}</span> : null}
         {hot ? <span className="shrink-0 text-xs text-muted-foreground">{hot}</span> : null}
       </a>

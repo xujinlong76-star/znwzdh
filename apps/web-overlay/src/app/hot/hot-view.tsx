@@ -945,6 +945,7 @@ export default function HotView({
         {tab !== 'plugins' && pluginTotal > 0 && (
           <Link
             href="/hot?tab=plugins"
+            rel="nofollow"
             onClick={(e) => {
               e.preventDefault()
               changeTab('plugins')

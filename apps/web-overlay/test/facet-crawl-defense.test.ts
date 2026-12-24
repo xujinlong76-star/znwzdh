@@ -55,7 +55,8 @@ const hasNofollow = (tag: string) => /rel\s*=\s*"[^"]*\bnofollow\b[^"]*"/.test(t
 describe("小步1 robots：disallow 快照与现网口径一致", () => {
   it("disallow 恰为 [/admin, /api/, /s/, /search, /videos?*]", () => {
     const src = code("src/app/robots.ts");
-    const block = /disallow\s*:\s*\[([\s\S]*?)\]/.exec(src)?.[1] ?? "";
+    // 2026-12-24 分引擎后 disallow 抽为共享常量 DISALLOW，快照改钉常量数组，口径不变。
+    const block = /const DISALLOW = \[([\s\S]*?)\]/.exec(src)?.[1] ?? "";
     const disallow = [...block.matchAll(/['"](\/[^'"]*)['"]/g)].map((m) => m[1]);
     expect(disallow).toEqual(["/admin", "/api/", "/s/", "/search", "/videos?*"]);
   });

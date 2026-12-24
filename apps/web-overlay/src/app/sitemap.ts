@@ -5,6 +5,12 @@ import { siteOrigin } from '@/lib/seo/origin'
 import { hubGet } from '@/lib/server/hub'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from '@/lib/seo/thresholds'
 import { descendantSiteCounts } from '@/lib/seo/category-totals'
+import {
+  SITEMAP_DEADLINE_MS,
+  createLastGoodStore,
+  raceSitemapDeadline,
+  sitemapRequestTimeoutMs,
+} from '@/lib/seo/sitemap-deadline'
 import { pluginSitemapEntries, authorSitemapEntries, type SitemapPluginRef } from '@/lib/plugins/sitemap'
 import { selectCnDirect } from '@/lib/cn-direct'
 import { CHANGELOG_DAYS } from './changelog/changelog-data'
@@ -58,29 +64,34 @@ const MAX_PAGES = 50
 const SITE_LIMIT = 1000
 const MAX_SITE_PAGES = 20
 /**
- * sitemap 取数超时：不用 hubGet 页面默认 10s。
- * 2026-12-23 生产回归：部署后冷缓存生成时，站点页（limit=1000，单页公网
- * 实测 5–11s）与标签/分类/合集/场景/插件六路并行打慢中枢（API 容器 1 CPU），
- * 任一必需页超 10s 即判清单不完整抛错，/sitemap.xml 间歇 500/0B（约 15s），
- * 缓存热后又恢复 200。sitemap 是爬虫面后台生成、整份有 'use cache' 兜底，
- * 等 30s 远好过整份 500；站点页再重试一次吸收瞬时超时。
+ * sitemap 取数预算：整份生成共用一个 deadline（18s），不用固定单请求超时。
+ * 2026-12-23 生产回归先把单请求超时 10s 放到 30s + 站点页重试一次，消除了
+ * 间歇 500，却让单页最坏时长变成 30 + 0.25 + 30 = 60.25s；2026-12-24 公网
+ * 实测冷生成 60s 超时 000/0B（整份缓冲、零字节），对爬虫比快失败更差。
+ * 现在六路取数（含串行分页/分批）共吃同一截止时刻：每次请求超时被剩余
+ * 预算封顶、冷路径不重试；超时/失败先回进程内 last-good 旧清单（见
+ * lib/seo/sitemap-deadline.ts），无旧清单才快失败，绝不挂过 deadline。
  */
-const SITEMAP_HUB_TIMEOUT_MS = 30_000
+async function hubGetWithinDeadline<T>(path: string, deadlineAt: number): Promise<T | null> {
+  const timeoutMs = sitemapRequestTimeoutMs(deadlineAt, Date.now())
+  // 预算耗尽直接放弃：hubGet 传 0 是「关闭超时」，透传会把 deadline 击穿。
+  if (timeoutMs <= 0) return null
+  return hubGet<T>(path, 0, timeoutMs)
+}
 
 /**
  * 插件列表直连中枢，不再通过公开域名自取 /api/hub/plugins：
  * 自取依赖对外 origin 与 route 转发，且 origin 解析失败时整份 sitemap 直接为空。
  */
-async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
+async function loadPublishedPlugins(deadlineAt: number): Promise<SitemapPluginRef[]> {
   const rows: SitemapPluginRef[] = []
   let fetched = 0
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const offset = page * PAGE_SIZE
-    const body = await hubGet<{ items?: unknown; total?: unknown }>(
+    const body = await hubGetWithinDeadline<{ items?: unknown; total?: unknown }>(
       `/api/plugins?limit=${PAGE_SIZE}&offset=${offset}&sort=updated`,
-      0,
-      SITEMAP_HUB_TIMEOUT_MS,
+      deadlineAt,
     )
     if (!body) break
 
@@ -119,22 +130,20 @@ async function loadPublishedPlugins(): Promise<SitemapPluginRef[]> {
 const SITE_BATCH = 4
 
 /**
- * 站点页取数：长超时 + 失败（null，多为超时）重试一次。
- * 形状无效（非数组）不重试——那是契约问题，重打一枪也不会变好。
+ * 站点页取数：只打一次、吃剩余预算，冷路径不重试。
+ * 旧「30s + 重试一次」单页最坏 60.25s 是 2026-12-24 公网超时的直接成因；
+ * 瞬时抖动改由 last-good 兜底 + 下一轮缓存再验证吸收。
  */
-async function fetchSitePage(offset: number): Promise<SiteRef[] | null> {
+async function fetchSitePage(offset: number, deadlineAt: number): Promise<SiteRef[] | null> {
   const path = `/api/sites?status=active&limit=${SITE_LIMIT}&offset=${offset}&view=sitemap`
-  const first = await hubGet<SiteRef[]>(path, 0, SITEMAP_HUB_TIMEOUT_MS)
-  if (first !== null) return first
-  await new Promise((resolve) => setTimeout(resolve, 250))
-  return hubGet<SiteRef[]>(path, 0, SITEMAP_HUB_TIMEOUT_MS)
+  return hubGetWithinDeadline<SiteRef[]>(path, deadlineAt)
 }
 
 /**
  * 任一必需页缺失或响应形状无效返回 null；与真实空列表 [] 严格分开。
  */
-async function loadActiveSites(): Promise<SiteRef[] | null> {
-  const first = await fetchSitePage(0)
+async function loadActiveSites(deadlineAt: number): Promise<SiteRef[] | null> {
+  const first = await fetchSitePage(0, deadlineAt)
   if (!Array.isArray(first) || first.length > SITE_LIMIT) return null
   if (first.length === 0) return []
   if (first.length < SITE_LIMIT) return first
@@ -145,7 +154,7 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
   while (offset < SITE_LIMIT * MAX_SITE_PAGES) {
     const batch = await Promise.all(
       Array.from({ length: Math.min(SITE_BATCH, MAX_SITE_PAGES - offset / SITE_LIMIT) }, (_, i) =>
-        fetchSitePage(offset + i * SITE_LIMIT),
+        fetchSitePage(offset + i * SITE_LIMIT, deadlineAt),
       ),
     )
 
@@ -166,6 +175,14 @@ async function loadActiveSites(): Promise<SiteRef[] | null> {
 }
 
 /**
+ * 进程内 last-good 快照：上一份成功生成的整份清单（按 origin）。
+ * 'use cache' 过期/硬失效后的同步重建若超时或抛错，先回旧清单 200，
+ * 不让爬虫吃 60s 挂死或 500；底层生成继续在后台填充缓存自愈。
+ * 容器重启后快照丢失（持久化快照是后续步），届时无兜底、按 deadline 快失败。
+ */
+const lastGoodSitemap = createLastGoodStore<MetadataRoute.Sitemap>()
+
+/**
  * 全站 sitemap：静态页 + 站点/标签/分类/合集/场景/插件/作者。
  *
  * 数据来源：六路并行取数（插件、站点、标签、分类、合集、场景）；
@@ -176,7 +193,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // 'use cache' 内不允许读运行时数据；origin 作为参数进缓存键。
   const origin = await siteOrigin()
   if (!origin) return []
-  return buildSitemap(origin)
+  try {
+    // 外层硬闸 = deadline + 1s 组装宽限（仍 ≤20s）：取数预算已在
+    // buildSitemap 内按同一 deadline 封顶，这里兜住单飞孤儿/序列化等
+    // 预算外挂死。超时不取消底层生成，它成功后仍会刷新 'use cache'。
+    const outcome = await raceSitemapDeadline(buildSitemap(origin), SITEMAP_DEADLINE_MS + 1_000)
+    if (outcome.status === 'timeout') {
+      const stale = lastGoodSitemap.get(origin)
+      if (stale) return stale
+      throw new Error(`sitemap: 生成超过 ${SITEMAP_DEADLINE_MS}ms deadline 且无 last-good 快照`)
+    }
+    // 构建期静态占位不入快照，防它冒充运行期好清单。
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      lastGoodSitemap.set(origin, outcome.value)
+    }
+    return outcome.value
+  } catch (error) {
+    const stale = lastGoodSitemap.get(origin)
+    if (stale) return stale
+    throw error
+  }
 }
 
 /**
@@ -190,14 +226,16 @@ async function buildSitemap(origin: string): Promise<MetadataRoute.Sitemap> {
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 })
   cacheTag(HUB_CACHE_TAG)
 
+  // 六路共用同一截止时刻：串行分页/分批也吃同一预算，总时长不叠加。
+  const deadlineAt = Date.now() + SITEMAP_DEADLINE_MS
   // 站点库存是关键源；附属族仍按原口径容错。
   const [plugins, sites, tagsRaw, categoriesRaw, collectionsRaw, scenePayload] = await Promise.all([
-    loadPublishedPlugins(),
-    loadActiveSites(),
-    hubGet<TagRef[]>('/api/tags?view=cloud', 0, SITEMAP_HUB_TIMEOUT_MS),
-    hubGet<CategoryRef[]>('/api/categories', 0, SITEMAP_HUB_TIMEOUT_MS),
-    hubGet<CollectionRef[]>('/api/collections', 0, SITEMAP_HUB_TIMEOUT_MS),
-    hubGet<{ scenes?: SceneRef[] }>('/api/scenes', 0, SITEMAP_HUB_TIMEOUT_MS),
+    loadPublishedPlugins(deadlineAt),
+    loadActiveSites(deadlineAt),
+    hubGetWithinDeadline<TagRef[]>('/api/tags?view=cloud', deadlineAt),
+    hubGetWithinDeadline<CategoryRef[]>('/api/categories', deadlineAt),
+    hubGetWithinDeadline<CollectionRef[]>('/api/collections', deadlineAt),
+    hubGetWithinDeadline<{ scenes?: SceneRef[] }>('/api/scenes', deadlineAt),
   ])
 
   // 无中枢的构建允许静态占位；运行期不能用缺失的站点快照替换好版本。

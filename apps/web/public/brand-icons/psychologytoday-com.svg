@@ -1,0 +1,24 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_8432_7562)">
+<rect width="32" height="32" fill="white"/>
+<rect width="32" height="32" fill="#477BE4"/>
+<g filter="url(#filter0_d_8432_7562)">
+<path d="M11.4507 19.6318C11.4507 19.4048 11.6347 19.2209 11.8616 19.2209H12.6766C14.9797 19.2209 16.0569 18.3556 16.0569 16.5774V10.6543C16.0569 8.87792 14.9842 8.01086 12.6766 8.01086H8.05542C7.82849 8.01086 7.64453 8.19483 7.64453 8.42175V24.4C7.64453 24.6269 7.82849 24.8109 8.05542 24.8109H11.0398C11.2668 24.8109 11.4507 24.6269 11.4507 24.4V19.6318ZM12.2778 10.7001V16.5316C12.2778 16.7078 12.1854 16.7713 11.9713 16.7713H11.8616C11.6347 16.7713 11.4507 16.5873 11.4507 16.3604V10.8731C11.4507 10.6462 11.6347 10.4622 11.8616 10.4622H11.9713C12.1854 10.4622 12.2778 10.5345 12.2778 10.7019V10.7001Z" fill="white"/>
+<path d="M23.6032 24.8109C23.8301 24.8109 24.0141 24.6269 24.0141 24.4V12.1648C24.0141 11.9378 24.198 11.7539 24.425 11.7539H25.4288H26.4326C26.6596 11.7539 26.8435 11.5699 26.8435 11.343V8.42175C26.8435 8.19483 26.6596 8.01086 26.4326 8.01086H17.8015C17.5746 8.01086 17.3906 8.19483 17.3906 8.42175V11.343C17.3906 11.5699 17.5746 11.7539 17.8015 11.7539H18.8042H19.8069C20.0339 11.7539 20.2178 11.9378 20.2178 12.1648V24.4C20.2178 24.6269 20.4018 24.8109 20.6287 24.8109H23.6032Z" fill="white"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_d_8432_7562" x="7.64453" y="8.01086" width="19.4731" height="17.074" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="0.273926" dy="0.273926"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.25098 0 0 0 0 0.427451 0 0 0 0 0.788235 0 0 0 1 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_8432_7562"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_8432_7562" result="shape"/>
+</filter>
+<clipPath id="clip0_8432_7562">
+<rect width="32" height="32" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -149,6 +149,22 @@ const SEARCH_FACET_WHITELIST: Record<string, readonly string[]> = {
   access: ['cn_direct', 'proxy_required'],
 }
 
+/**
+ * 历史轴名/值映射（有实证才加，2026-12-24 独立复核阻断返修）：
+ * - `lang` 是迁移 lang-to-language（packages/store）之前的旧轴名，库里曾有
+ *   lang 行且动态扩展轴会把旧链接形态 f_lang=zh 透出来；
+ * - `scene=efficiency` 是历史 workspaces 词表值，core normalizeSceneValues
+ *   同映射 efficiency→productivity。
+ * 旧分享链接经映射落到受控轴/值继续生效；映射只认原轴，串轴仍丢弃。
+ * 选项侧（filterSearchFacetGroups）不做映射合并：efficiency/lang 的计数
+ * 归不到受控值名下（点 productivity 查不到只标 efficiency 的站），合并
+ * 计数会虚报，故选项直接过滤、只保留参数侧映射。
+ */
+const SEARCH_FACET_KEY_ALIASES: Record<string, string> = { lang: 'language' }
+const SEARCH_FACET_VALUE_ALIASES: Record<string, Record<string, string>> = {
+  scene: { efficiency: 'productivity' },
+}
+
 export function normalizeSearchFacets(
   sp: Record<string, string | string[] | undefined>,
 ): Record<string, string[]> {
@@ -156,11 +172,18 @@ export function normalizeSearchFacets(
   const rawByKey = new Map<string, string[]>()
   for (const [rawKey, rawValue] of Object.entries(sp)) {
     if (!rawKey.startsWith('f_')) continue
-    const key = rawKey.slice(2).trim().toLowerCase()
+    const rawAxis = rawKey.slice(2).trim().toLowerCase()
+    const key = Object.hasOwn(SEARCH_FACET_KEY_ALIASES, rawAxis)
+      ? SEARCH_FACET_KEY_ALIASES[rawAxis]
+      : rawAxis
     if (!Object.hasOwn(SEARCH_FACET_WHITELIST, key)) continue
+    const valueAliases = Object.hasOwn(SEARCH_FACET_VALUE_ALIASES, key)
+      ? SEARCH_FACET_VALUE_ALIASES[key]
+      : undefined
     const values = (Array.isArray(rawValue) ? rawValue.join(',') : (rawValue ?? ''))
       .split(',')
       .map((v) => v.trim().toLowerCase())
+      .map((v) => (valueAliases && Object.hasOwn(valueAliases, v) ? valueAliases[v] : v))
     rawByKey.set(key, [...(rawByKey.get(key) ?? []), ...values])
   }
   const out: Record<string, string[]> = {}
@@ -170,6 +193,38 @@ export function normalizeSearchFacets(
     const allowedSet = new Set([...allowed, '__missing', 'unknown'])
     const unique = [...new Set(raw.filter((v) => allowedSet.has(v)))].sort()
     if (unique.length > 0) setOwnRecordValue(out, key, unique)
+  }
+  return out
+}
+
+/**
+ * 分面选项数据层过滤（2026-12-24 独立复核阻断返修）：中枢 /api/facets 的
+ * listFacetsSummary 会把库里非受控值与动态扩展轴整组推出，分面栏全量渲染
+ * 时点这类选项会被上面的参数白名单静默丢弃——URL 变了、筛选不生效、chip
+ * 不亮，是死点击假功能。故在数据加载层（search/page.tsx 取数后、进组件前）
+ * 按同一 SEARCH_FACET_WHITELIST 过滤：渲染出的每个可点选项点选后经
+ * normalizeSearchFacets 往返必不丢。轴名/值归一小写（与参数侧同口径，
+ * 已选高亮比对不落空），同值重复只留首个，过滤后为空的组整组去掉。
+ * 取数失败 null 原样返回（整块不渲染语义不变）。
+ */
+export function filterSearchFacetGroups<
+  T extends { key: string; options: Array<{ value: string }> },
+>(groups: readonly T[] | null | undefined): T[] | null {
+  if (groups == null) return null
+  const out: T[] = []
+  for (const group of groups) {
+    const key = String(group.key ?? '').trim().toLowerCase()
+    if (!Object.hasOwn(SEARCH_FACET_WHITELIST, key)) continue
+    const allowed = new Set([...SEARCH_FACET_WHITELIST[key], '__missing', 'unknown'])
+    const seen = new Set<string>()
+    const options: T['options'] = []
+    for (const opt of group.options ?? []) {
+      const value = String(opt.value ?? '').trim().toLowerCase()
+      if (!allowed.has(value) || seen.has(value)) continue
+      seen.add(value)
+      options.push(value === opt.value ? opt : { ...opt, value })
+    }
+    if (options.length > 0) out.push(key === group.key ? { ...group, options } : { ...group, key, options })
   }
   return out
 }
@@ -268,6 +323,10 @@ const FACET_KEY_LABELS: Record<string, string> = {
   form: '形态',
   language: '语言',
   scene: '场景',
+  // feature/access 与 core CONTROLLED_FACETS 的 label 同口径（此前缺失，
+  // 已选 chip 露原始 key/值，2026-12-24 复核备注顺手补齐）
+  feature: '常见特性',
+  access: '网络可达',
 }
 
 /** pricing 受控值 → 中文名（与 core CONTROLLED_FACETS 的 pricing 词表一致）。 */
@@ -315,6 +374,8 @@ const FACET_VALUE_LABELS: Record<string, Record<string, string>> = {
     ops: '运维与云原生',
     'watch-drama': '追剧',
   },
+  feature: { no_login: '免注册' },
+  access: { cn_direct: '国内直连', proxy_required: '需代理' },
 }
 
 /**

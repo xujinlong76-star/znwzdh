@@ -15,6 +15,7 @@ import {
   SEARCH_QUERY_MAX_LENGTH,
   SEARCH_TAG_MAX_LENGTH,
   describeSelectedFacets,
+  filterSearchFacetGroups,
   inferredConditionLabels,
   normalizeSearchCategory,
   normalizeSearchFacets,
@@ -382,6 +383,104 @@ describe('分面爬取防御小步 3：参数白名单归一化', () => {
     expect(Object.keys(normalizeSearchFacets({ f_access: 'cn_direct', f_pricing: 'free' }))).toEqual([
       'pricing',
       'access',
+    ])
+  })
+
+  it('历史映射：scene=efficiency→productivity、lang 轴→language（core 归一/迁移同口径）', () => {
+    // efficiency 是历史 workspaces 词表值（core normalizeSceneValues 同映射），
+    // lang 是迁移 lang-to-language 前的旧轴名；旧分享链接点选后须仍生效。
+    expect(normalizeSearchFacets({ f_scene: 'efficiency' })).toEqual({ scene: ['productivity'] })
+    expect(normalizeSearchFacets({ f_scene: 'efficiency,productivity' })).toEqual({
+      scene: ['productivity'],
+    })
+    expect(normalizeSearchFacets({ f_lang: 'zh,not_a_lang' })).toEqual({ language: ['zh'] })
+    expect(normalizeSearchFacets({ f_lang: 'en', f_language: 'zh' })).toEqual({
+      language: ['en', 'zh'],
+    })
+    // 映射只认原轴：efficiency 串到其它轴仍丢弃
+    expect(normalizeSearchFacets({ f_pricing: 'efficiency' })).toEqual({})
+  })
+})
+
+describe('分面选项数据层过滤：渲染出的可点选项点选后必生效（解死点击阻断）', () => {
+  // /api/facets（listFacetsSummary）会推出非受控值与动态扩展轴；分面栏全量渲染
+  // 时点这类选项会被参数白名单静默丢弃＝死点击。数据层先按同一白名单过滤。
+  const payload = [
+    {
+      key: 'pricing',
+      label: '付费模式',
+      options: [
+        { value: 'free', label: '完全免费', count: 10 },
+        { value: 'not_a_price', label: 'not_a_price', count: 3 },
+        { value: '__missing', label: '未标注', count: 5 },
+      ],
+    },
+    {
+      key: 'scene',
+      label: '应用场景',
+      options: [
+        { value: 'productivity', label: '效率办公', count: 7 },
+        { value: 'efficiency', label: 'efficiency', count: 2 },
+        { value: 'watch-drama', label: '追剧', count: 4 },
+      ],
+    },
+    {
+      key: 'lang',
+      label: 'lang',
+      options: [{ value: 'zh', label: 'zh', count: 9 }],
+    },
+    {
+      key: 'custom_axis',
+      label: 'custom_axis',
+      options: [{ value: 'whatever', label: 'whatever', count: 6 }],
+    },
+    {
+      key: 'feature',
+      label: '常见特性',
+      options: [
+        { value: 'no_login', label: '免注册', count: 8 },
+        { value: 'no_ads', label: 'no_ads', count: 1 },
+      ],
+    },
+  ]
+
+  it('非受控轴/值在数据层被过滤，只剩白名单内选项', () => {
+    const filtered = filterSearchFacetGroups(payload)
+    expect(filtered?.map((g) => [g.key, g.options.map((o) => o.value)])).toEqual([
+      ['pricing', ['free', '__missing']],
+      ['scene', ['productivity', 'watch-drama']],
+      ['feature', ['no_login']],
+    ])
+  })
+
+  it('每个保留选项经 normalizeSearchFacets 往返不丢（点选必生效）', () => {
+    for (const group of filterSearchFacetGroups(payload) ?? []) {
+      for (const opt of group.options) {
+        expect(normalizeSearchFacets({ ['f_' + group.key]: opt.value })).toEqual({
+          [group.key]: [opt.value],
+        })
+      }
+    }
+  })
+
+  it('取数失败 null 原样保留（整块不渲染语义不变），空数组返回空数组', () => {
+    expect(filterSearchFacetGroups(null)).toBeNull()
+    expect(filterSearchFacetGroups(undefined)).toBeNull()
+    expect(filterSearchFacetGroups([])).toEqual([])
+  })
+
+  it('page.tsx 数据层接线：facetGroups 过滤后才进 SearchResults', () => {
+    const searchPage = overlaySource('src/app/search/page.tsx')
+    expect(searchPage).toContain('filterSearchFacetGroups(facetGroups?.facets ?? null)')
+  })
+
+  it('feature/access 已选 chip 有中文标签，不露原始 key/值', () => {
+    expect(describeSelectedFacets({ feature: ['no_login'] })).toEqual([
+      { key: 'feature', keyLabel: '常见特性', value: 'no_login', valueLabel: '免注册' },
+    ])
+    expect(describeSelectedFacets({ access: ['cn_direct', 'proxy_required'] })).toEqual([
+      { key: 'access', keyLabel: '网络可达', value: 'cn_direct', valueLabel: '国内直连' },
+      { key: 'access', keyLabel: '网络可达', value: 'proxy_required', valueLabel: '需代理' },
     ])
   })
 })

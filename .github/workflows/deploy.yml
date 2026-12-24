@@ -766,15 +766,26 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          rb_rc=0
+          rb_note="未执行 SSH 回滚（缺少 deploy_key 或 DEPLOY_HOST）"
           if [ -f ~/.ssh/deploy_key ] && [ -n "$DEPLOY_HOST" ]; then
             ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile=~/.ssh/known_hosts \
               "${DEPLOY_USER}@${DEPLOY_HOST}" "logs" || true
             ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile=~/.ssh/known_hosts \
-              "${DEPLOY_USER}@${DEPLOY_HOST}" "rollback" || true
+              "${DEPLOY_USER}@${DEPLOY_HOST}" "rollback" || rb_rc=$?
+            if [ "$rb_rc" -eq 0 ]; then
+              rb_note="自动回滚与本机 3000/8787 验活成功（exit 0）"
+            else
+              rb_note="自动回滚失败（exit ${rb_rc}），现网可能仍异常，需立即人工介入"
+            fi
           fi
           gh issue create \
             --repo "${{ github.repository }}" \
-            --title "[CD 回滚告警] v${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.short_sha }}) 部署验收失败已自动回滚" \
-            --body "部署 Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true
+            --title "[CD 回滚告警] v${{ steps.meta.outputs.version }} (${{ steps.meta.outputs.short_sha }}) 部署失败（${rb_note}）" \
+            --body "部署 Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}；结果：${rb_note}" || true
+          if [ "$rb_rc" -ne 0 ]; then
+            echo "::error::${rb_note}"
+            exit "$rb_rc"
+          fi

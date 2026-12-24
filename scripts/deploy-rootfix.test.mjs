@@ -427,10 +427,37 @@ echo "docker $*"
 EOF
 cat > "${rbDir}/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-printf '{"ok":true,"status":"ok","build":{"sha":"${OLD_SHA}"}}'
+out=""
+fmt=""
+url=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -o) out="$2"; shift 2 ;;
+    -w) fmt="$2"; shift 2 ;;
+    --max-time) shift 2 ;;
+    http://*|https://*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+body='{"ok":true}'
+case "$url" in
+  *"/api/health"*) body='{"ok":true,"status":"ok","build":{"sha":"${OLD_SHA}"}}' ;;
+  *"127.0.0.1:3000/"*) body='<html><body>ok</body></html>' ;;
+esac
+if [[ -n "$out" && "$out" != "/dev/null" ]]; then
+  printf '%s' "$body" > "$out"
+elif [[ -z "$fmt" && -z "$out" ]]; then
+  printf '%s' "$body"
+fi
+if [[ -n "$fmt" ]]; then
+  printf '%s' "$fmt" | sed 's/%{http_code}/200/g'
+fi
+exit 0
 EOF
 chmod +x "${rbDir}/bin/docker" "${rbDir}/bin/curl"
 export PATH="${rbDir}/bin:$PATH"
+export DEPLOY_READY_TIMEOUT_SEC=2
+export DEPLOY_WEB_READY_TIMEOUT_SEC=2
 # 以可注入 ROOT 的方式运行真实 --rollback 分支逻辑（不改生产路径）。
 sed -e 's|^ROOT="/www/wwwroot/www.58q8.com"|ROOT="${rbRoot}"|' "${posix(resolve(ROOT, 'scripts/ops/deploy-atomic.sh'))}" > "${rbDir}/atomic-rb.sh"
 bash "${rbDir}/atomic-rb.sh" --rollback

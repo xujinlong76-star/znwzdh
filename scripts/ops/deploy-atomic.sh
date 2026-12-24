@@ -74,14 +74,23 @@ fi
 # 超时先 dump 容器日志尾部再退出，失败证据随部署日志一并回传。
 # 超时可经 DEPLOY_READY_TIMEOUT_SEC 调整（默认 180，与现服务器口径一致）。
 dump_container_logs() {
+  echo "[deploy-atomic] === docker compose ps ==="
+  docker compose ps 2>&1 || true
   echo "[deploy-atomic] === api container logs (tail 200, readiness timeout) ==="
   docker compose logs --tail=200 api 2>&1 || true
   echo "[deploy-atomic] === web container logs (tail 100, readiness timeout) ==="
   docker compose logs --tail=100 web 2>&1 || true
 }
 
-wait_ready() {
-  local timeout_sec="${DEPLOY_READY_TIMEOUT_SEC:-}"
+resolve_ready_timeout() {
+  local svc="${1:-api}" timeout_sec=""
+  if [[ "$svc" == "web" && -n "${DEPLOY_WEB_READY_TIMEOUT_SEC:-}" ]]; then
+    timeout_sec="$DEPLOY_WEB_READY_TIMEOUT_SEC"
+  elif [[ "$svc" == "api" && -n "${DEPLOY_API_READY_TIMEOUT_SEC:-}" ]]; then
+    timeout_sec="$DEPLOY_API_READY_TIMEOUT_SEC"
+  elif [[ -n "${DEPLOY_READY_TIMEOUT_SEC:-}" ]]; then
+    timeout_sec="$DEPLOY_READY_TIMEOUT_SEC"
+  fi
   if [[ -z "$timeout_sec" && -f "${PROD_ENV:-/nonexistent}" ]]; then
     local env_timeout
     env_timeout=$(grep -E '^DEPLOY_READY_TIMEOUT_SEC=' "$PROD_ENV" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)
@@ -95,25 +104,87 @@ wait_ready() {
   if [[ ! "$timeout_sec" =~ ^[0-9]+$ ]]; then
     timeout_sec=180
   fi
-  local started deadline svc url last_code curl_rc
+  printf '%s' "$timeout_sec"
+}
+
+check_web_ready_once() {
+  local body_file home_file code curl_rc home_code home_rc home_timeout
+  home_timeout="${DEPLOY_WEB_HOME_PROBE_TIMEOUT_SEC:-15}"
+  body_file=$(mktemp)
+  curl_rc=0
+  code=$(curl -fsS --max-time 5 -o "$body_file" -w "%{http_code}" "http://127.0.0.1:3000/api/health" 2>/dev/null) || curl_rc=$?
+  if [[ "$curl_rc" -ne 0 || "$code" != "200" ]]; then
+    rm -f "$body_file"
+    WAIT_LAST_CODE="${code:-000}"
+    WAIT_LAST_RC="$curl_rc"
+    WAIT_LAST_REASON="health_http_${code:-000}_rc_${curl_rc}"
+    return 1
+  fi
+  if grep -qiE '"status"[[:space:]]*:[[:space:]]*"degraded"' "$body_file"; then
+    rm -f "$body_file"
+    WAIT_LAST_CODE="200"
+    WAIT_LAST_RC="0"
+    WAIT_LAST_REASON="health_degraded"
+    return 1
+  fi
+  rm -f "$body_file"
+  home_file=$(mktemp)
+  home_rc=0
+  home_code=$(curl -fsS --max-time "$home_timeout" -o "$home_file" -w "%{http_code}" "http://127.0.0.1:3000/" 2>/dev/null) || home_rc=$?
+  if [[ "$home_rc" -ne 0 || "$home_code" != "200" ]]; then
+    rm -f "$home_file"
+    WAIT_LAST_CODE="${home_code:-000}"
+    WAIT_LAST_RC="$home_rc"
+    WAIT_LAST_REASON="home_http_${home_code:-000}_rc_${home_rc}"
+    return 1
+  fi
+  if ! tail -c 4096 "$home_file" | grep -qi '</html>'; then
+    rm -f "$home_file"
+    WAIT_LAST_CODE="200"
+    WAIT_LAST_RC="0"
+    WAIT_LAST_REASON="home_truncated_no_html_close"
+    return 1
+  fi
+  rm -f "$home_file"
+  WAIT_LAST_CODE="200"
+  WAIT_LAST_RC="0"
+  WAIT_LAST_REASON="ok"
+  return 0
+}
+
+wait_ready() {
+  local timeout_sec started deadline svc url last_code curl_rc
   for svc in "$@"; do
     case "$svc" in
       api) url="http://127.0.0.1:8787/api/ready" ;;
       web) url="http://127.0.0.1:3000/api/health" ;;
       *) continue ;;
     esac
+    timeout_sec=$(resolve_ready_timeout "$svc")
     started=$(date +%s)
     deadline=$(( started + timeout_sec ))
     last_code="000"
     curl_rc=0
+    WAIT_LAST_CODE="000"
+    WAIT_LAST_RC=0
+    WAIT_LAST_REASON="init"
     while :; do
-      curl_rc=0
-      last_code=$(curl -fsS --max-time 5 -o /dev/null -w "%{http_code}" "$url" 2>/dev/null) || curl_rc=$?
-      if [[ "$curl_rc" -eq 0 ]]; then
-        break
+      if [[ "$svc" == "web" ]]; then
+        if check_web_ready_once; then
+          break
+        fi
+        last_code="$WAIT_LAST_CODE"
+        curl_rc="$WAIT_LAST_RC"
+      else
+        curl_rc=0
+        last_code=$(curl -fsS --max-time 5 -o /dev/null -w "%{http_code}" "$url" 2>/dev/null) || curl_rc=$?
+        if [[ "$curl_rc" -eq 0 ]]; then
+          break
+        fi
+        WAIT_LAST_REASON="api_ready_rc_${curl_rc}"
       fi
       if [[ $(date +%s) -ge $deadline ]]; then
-        echo "[deploy-atomic] ERROR: Local readiness timeout for $svc ($url, elapsed=$(( $(date +%s) - started ))s, timeout=${timeout_sec}s, last_http=${last_code:-000}, curl_rc=$curl_rc)" >&2
+        echo "[deploy-atomic] ERROR: Local readiness timeout for $svc ($url, elapsed=$(( $(date +%s) - started ))s, timeout=${timeout_sec}s, last_http=${last_code:-000}, last_reason=${WAIT_LAST_REASON}, curl_rc=$curl_rc)" >&2
         dump_container_logs
         return 1
       fi
@@ -121,6 +192,41 @@ wait_ready() {
     done
     echo "[deploy-atomic] Local readiness OK: $svc ($url, elapsed=$(( $(date +%s) - started ))s)"
   done
+}
+
+verify_rollback_liveness() {
+  local svc ok=1 code body_file rc
+  for svc in "$@"; do
+    case "$svc" in
+      api)
+        rc=0
+        code=$(curl -fsS --max-time 10 -o /dev/null -w "%{http_code}" "http://127.0.0.1:8787/api/ready" 2>/dev/null) || rc=$?
+        if [[ "$rc" -ne 0 || "$code" != "200" ]]; then
+          echo "[deploy-atomic] ERROR: Rollback liveness failed for api /api/ready (http=${code:-000}, rc=$rc)" >&2
+          ok=0
+        fi
+        rc=0
+        code=$(curl -fsS --max-time 10 -o /dev/null -w "%{http_code}" "http://127.0.0.1:8787/api/health" 2>/dev/null) || rc=$?
+        if [[ "$rc" -ne 0 || "$code" != "200" ]]; then
+          echo "[deploy-atomic] ERROR: Rollback liveness failed for api /api/health (http=${code:-000}, rc=$rc)" >&2
+          ok=0
+        fi
+        ;;
+      web)
+        if ! check_web_ready_once; then
+          echo "[deploy-atomic] ERROR: Rollback liveness failed for web (http=${WAIT_LAST_CODE}, reason=${WAIT_LAST_REASON}, rc=${WAIT_LAST_RC})" >&2
+          ok=0
+        fi
+        ;;
+    esac
+  done
+  if [[ "$ok" != "1" ]]; then
+    echo "ROLLBACK_LIVENESS=FAIL"
+    dump_container_logs
+    return 1
+  fi
+  echo "ROLLBACK_LIVENESS=OK"
+  return 0
 }
 
 purge_nginx_cache() {
@@ -395,10 +501,80 @@ restore_env_version() {
   echo "[deploy-atomic] Restored env version fingerprint from $ENV_VERSION_SNAPSHOT"
 }
 
+restore_web_backup() {
+  if [[ -d "$WEB_APP/.next-bak" && -f "$WEB_APP/.next-bak/BUILD_ID" ]]; then
+    rm -rf "$WEB_APP/.next-failed"
+    if [[ -d "$WEB_APP/.next" ]]; then
+      mv "$WEB_APP/.next" "$WEB_APP/.next-failed"
+    fi
+    mv "$WEB_APP/.next-bak" "$WEB_APP/.next"
+    rm -rf "$WEB_APP/.next-failed"
+    if [[ -f "$WEB_APP/server.js.bak" ]]; then mv -f "$WEB_APP/server.js.bak" "$WEB_APP/server.js"; fi
+    if [[ -f "$WEB_APP/package.json.bak" ]]; then mv -f "$WEB_APP/package.json.bak" "$WEB_APP/package.json"; fi
+    if [[ -d "$WEB_APP/public.bak" ]]; then
+      rm -rf "$WEB_APP/public.failed"
+      if [[ -d "$WEB_APP/public" ]]; then mv "$WEB_APP/public" "$WEB_APP/public.failed"; fi
+      mv "$WEB_APP/public.bak" "$WEB_APP/public"
+      rm -rf "$WEB_APP/public.failed"
+    fi
+    if [[ -d "$WEB_APP/node_modules.bak" ]]; then
+      rm -rf "$WEB_APP/node_modules.failed"
+      if [[ -d "$WEB_APP/node_modules" ]]; then mv "$WEB_APP/node_modules" "$WEB_APP/node_modules.failed"; fi
+      mv "$WEB_APP/node_modules.bak" "$WEB_APP/node_modules"
+      rm -rf "$WEB_APP/node_modules.failed"
+    fi
+    if [[ -d "$WEB_ROOT/node_modules.bak" ]]; then
+      rm -rf "$WEB_ROOT/node_modules.failed"
+      if [[ -d "$WEB_ROOT/node_modules" ]]; then mv "$WEB_ROOT/node_modules" "$WEB_ROOT/node_modules.failed"; fi
+      mv "$WEB_ROOT/node_modules.bak" "$WEB_ROOT/node_modules"
+      rm -rf "$WEB_ROOT/node_modules.failed"
+    fi
+    echo "[deploy-atomic] Restored web from inline .bak snapshot"
+    return 0
+  fi
+  local latest_web
+  latest_web=$(ls -1t "$ROOT"/rollback/next-*.tgz 2>/dev/null | head -n 1 || true)
+  if [[ -z "$latest_web" || ! -s "$latest_web" ]]; then
+    echo "[deploy-atomic] ERROR: web rollback backup missing ($ROOT/rollback/next-*.tgz not found)" >&2
+    return 1
+  fi
+  rm -rf "$WEB_APP/.next-stage" "$WEB_APP/.next-bak"
+  mkdir -p "$WEB_APP/.next-stage"
+  tar -xzf "$latest_web" -C "$WEB_APP/.next-stage"
+  if [[ ! -f "$WEB_APP/.next-stage/BUILD_ID" ]]; then
+    echo "[deploy-atomic] ERROR: web rollback tarball missing BUILD_ID: $latest_web" >&2
+    rm -rf "$WEB_APP/.next-stage"
+    return 1
+  fi
+  if [[ -d "$WEB_APP/.next" ]]; then
+    mv "$WEB_APP/.next" "$WEB_APP/.next-bak"
+  fi
+  mv "$WEB_APP/.next-stage" "$WEB_APP/.next"
+  rm -rf "$WEB_APP/.next-bak"
+  echo "[deploy-atomic] Restored .next from $latest_web"
+  return 0
+}
+
+restore_api_backup() {
+  if [[ ! -s "$API_ROOT/main.mjs.bak-prev" ]]; then
+    echo "[deploy-atomic] ERROR: api rollback backup missing ($API_ROOT/main.mjs.bak-prev not found)" >&2
+    return 1
+  fi
+  cp -f "$API_ROOT/main.mjs.bak-prev" "$API_ROOT/main.mjs.stage"
+  mv -f "$API_ROOT/main.mjs.stage" "$API_ROOT/main.mjs"
+  echo "[deploy-atomic] Restored api/main.mjs from main.mjs.bak-prev"
+  return 0
+}
+
+cleanup_inline_baks() {
+  rm -rf "$WEB_APP/.next-bak" "$WEB_APP/public.bak" "$WEB_APP/node_modules.bak" \
+    "$WEB_ROOT/node_modules.bak" "$WEB_APP/server.js.bak" "$WEB_APP/package.json.bak" \
+    "$WEB_ROOT/.stage-deploy" 2>/dev/null || true
+}
+
 if [[ "$MODE" == "logs" ]]; then
-  echo "[deploy-atomic] === api container logs (tail 200, pre-rollback) ==="
   cd "$ROOT"
-  docker compose logs --tail=200 api 2>&1 || true
+  dump_container_logs
   exit 0
 fi
 
@@ -430,54 +606,45 @@ if [[ "$MODE" == "rollback" ]]; then
     if [[ "$RB_WEB" != "$RB_API" ]]; then PARTIAL_RB=1; fi
   fi
 
-  if [[ "$RB_WEB" == "1" ]]; then
-    LATEST_WEB=$(ls -1t "$ROOT"/rollback/next-*.tgz 2>/dev/null | head -n 1 || true)
-    if [[ -n "$LATEST_WEB" ]]; then
-      rm -rf "$WEB_APP/.next-stage" "$WEB_APP/.next-bak"
-      mkdir -p "$WEB_APP/.next-stage"
-      tar -xzf "$LATEST_WEB" -C "$WEB_APP/.next-stage"
-      if [[ -d "$WEB_APP/.next" ]]; then
-        mv "$WEB_APP/.next" "$WEB_APP/.next-bak"
-      fi
-      mv "$WEB_APP/.next-stage" "$WEB_APP/.next"
-      rm -rf "$WEB_APP/.next-bak"
-      echo "[deploy-atomic] Restored .next from $LATEST_WEB"
-    fi
+  # 先验证并还原备份（缺失即显式 exit 1，绝不静默跳过报成功）。
+  if [[ "$RB_API" == "1" ]]; then
+    restore_api_backup
   fi
-  if [[ "$RB_API" == "1" && -f "$API_ROOT/main.mjs.bak-prev" ]]; then
-    cp -f "$API_ROOT/main.mjs.bak-prev" "$API_ROOT/main.mjs.stage"
-    mv -f "$API_ROOT/main.mjs.stage" "$API_ROOT/main.mjs"
-    echo "[deploy-atomic] Restored api/main.mjs from main.mjs.bak-prev"
+  if [[ "$RB_WEB" == "1" ]]; then
+    restore_web_backup
   fi
 
-  RB_SVCS=()
   if [[ "$RB_WEB" == "1" && "$RB_API" == "1" ]]; then
     restore_env_version
-    cd "$ROOT"
-    docker compose up -d --force-recreate --no-deps api web
-    wait_ready api web
-    RB_SVCS=(api web)
-  elif [[ "$RB_API" == "1" ]]; then
-    if [[ "$PARTIAL_RB" == "1" ]]; then
-      echo "[deploy-atomic] PARTIAL_ROLLBACK_ENV_KEPT: web remains on new SHA; prod.env not reverted"
-    else
-      restore_env_version
-    fi
-    cd "$ROOT"
+  elif [[ "$PARTIAL_RB" == "1" ]]; then
+    echo "[deploy-atomic] PARTIAL_ROLLBACK_ENV_KEPT: companion service remains on new SHA; prod.env not reverted"
+  else
+    restore_env_version
+  fi
+
+  # 回滚严格按 api -> ready -> web -> ready 顺序强制重启，禁 --no-deps api web 并发。
+  RB_SVCS=()
+  cd "$ROOT"
+  if [[ "$RB_API" == "1" ]]; then
     docker compose up -d --force-recreate --no-deps api
     wait_ready api
-    RB_SVCS=(api)
-  elif [[ "$RB_WEB" == "1" ]]; then
-    if [[ "$PARTIAL_RB" == "1" ]]; then
-      echo "[deploy-atomic] PARTIAL_ROLLBACK_ENV_KEPT: api remains on new SHA; prod.env not reverted"
-    else
-      restore_env_version
+    RB_SVCS+=("api")
+  fi
+  if [[ "$RB_WEB" == "1" ]]; then
+    if [[ "$RB_API" == "0" ]]; then
+      if ! curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:8787/api/ready" 2>/dev/null; then
+        echo "[deploy-atomic] WARNING: api /api/ready unreachable before web rollback restart" >&2
+      fi
     fi
-    cd "$ROOT"
     docker compose up -d --force-recreate --no-deps web
     wait_ready web
-    RB_SVCS=(web)
+    RB_SVCS+=("web")
   fi
+  if [[ ${#RB_SVCS[@]} -eq 0 ]]; then
+    echo "[deploy-atomic] ERROR: Rollback selected 0 services" >&2
+    exit 1
+  fi
+  verify_rollback_liveness "${RB_SVCS[@]}"
   purge_nginx_cache
   echo "ROLLBACK_SCOPE_APPLIED=web:${RB_WEB},api:${RB_API} PARTIAL=${PARTIAL_RB}"
   print_post_rollback_fingerprints "${RB_SVCS[@]}"
@@ -486,6 +653,30 @@ if [[ "$MODE" == "rollback" ]]; then
 fi
 
 check_baseline
+
+# 0. 前置校验与解包（在触碰任何线上文件与容器之前失败即退，零中断）
+STAGE_DIR="$WEB_ROOT/.stage-deploy"
+if [[ "$TARGET" == "both" || "$TARGET" == "web" ]]; then
+  if [[ -z "$WEB_TAR" || ! -f "$WEB_TAR" ]]; then
+    echo "[deploy-atomic] ERROR: --web-tar not found: $WEB_TAR" >&2
+    exit 1
+  fi
+  rm -rf "$STAGE_DIR"
+  mkdir -p "$STAGE_DIR"
+  tar -xzf "$WEB_TAR" -C "$STAGE_DIR"
+  if [[ ! -f "$STAGE_DIR/apps/web/server.js" || ! -f "$STAGE_DIR/apps/web/.next/BUILD_ID" ]]; then
+    echo "[deploy-atomic] ERROR: Incomplete web package in $WEB_TAR" >&2
+    rm -rf "$STAGE_DIR"
+    exit 1
+  fi
+fi
+if [[ "$TARGET" == "both" || "$TARGET" == "api" ]]; then
+  if [[ -z "$API_FILE" || ! -s "$API_FILE" ]]; then
+    echo "[deploy-atomic] ERROR: --api-file missing or empty: $API_FILE" >&2
+    rm -rf "$STAGE_DIR" 2>/dev/null || true
+    exit 1
+  fi
+fi
 
 # 1. 创建本次部署前快照（SQLite 在线备份 + 上一版 .next 包）
 if [[ -x "$ROOT/ops/rollback-point.sh" ]]; then
@@ -496,77 +687,12 @@ fi
 snapshot_env_version
 
 SERVICES=()
+PLANNED_CSV="$TARGET"
+if [[ "$TARGET" == "both" ]]; then PLANNED_CSV="api,web"; fi
+cd "$ROOT"
 
-# 2. 原子切换 Web
-if [[ "$TARGET" == "both" || "$TARGET" == "web" ]]; then
-  if [[ -z "$WEB_TAR" || ! -f "$WEB_TAR" ]]; then
-    echo "[deploy-atomic] ERROR: --web-tar not found: $WEB_TAR" >&2
-    exit 1
-  fi
-  STAGE_DIR="$WEB_ROOT/.stage-deploy"
-  rm -rf "$STAGE_DIR" "$WEB_APP/.next-bak"
-  mkdir -p "$STAGE_DIR"
-  tar -xzf "$WEB_TAR" -C "$STAGE_DIR"
-
-  if [[ ! -f "$STAGE_DIR/apps/web/server.js" || ! -f "$STAGE_DIR/apps/web/.next/BUILD_ID" ]]; then
-    echo "[deploy-atomic] ERROR: Incomplete web package in $WEB_TAR" >&2
-    rm -rf "$STAGE_DIR"
-    exit 1
-  fi
-
-  # 同步 standalone node_modules、server.js、package.json 与 public
-  if [[ -d "$STAGE_DIR/node_modules" ]]; then
-    rm -rf "$WEB_ROOT/node_modules.stage" "$WEB_ROOT/node_modules.bak"
-    mv "$STAGE_DIR/node_modules" "$WEB_ROOT/node_modules.stage"
-    if [[ -d "$WEB_ROOT/node_modules" ]]; then
-      mv "$WEB_ROOT/node_modules" "$WEB_ROOT/node_modules.bak"
-    fi
-    mv "$WEB_ROOT/node_modules.stage" "$WEB_ROOT/node_modules"
-    rm -rf "$WEB_ROOT/node_modules.bak"
-  fi
-  if [[ -d "$STAGE_DIR/apps/web/node_modules" ]]; then
-    rm -rf "$WEB_APP/node_modules.stage" "$WEB_APP/node_modules.bak"
-    mv "$STAGE_DIR/apps/web/node_modules" "$WEB_APP/node_modules.stage"
-    if [[ -d "$WEB_APP/node_modules" ]]; then
-      mv "$WEB_APP/node_modules" "$WEB_APP/node_modules.bak"
-    fi
-    mv "$WEB_APP/node_modules.stage" "$WEB_APP/node_modules"
-    rm -rf "$WEB_APP/node_modules.bak"
-  fi
-
-  cp -f "$STAGE_DIR/apps/web/server.js" "$WEB_APP/server.js.stage"
-  mv -f "$WEB_APP/server.js.stage" "$WEB_APP/server.js"
-  if [[ -f "$STAGE_DIR/apps/web/package.json" ]]; then
-    cp -f "$STAGE_DIR/apps/web/package.json" "$WEB_APP/package.json"
-  fi
-  if [[ -d "$STAGE_DIR/apps/web/public" ]]; then
-    rm -rf "$WEB_APP/public.stage" "$WEB_APP/public.bak"
-    mv "$STAGE_DIR/apps/web/public" "$WEB_APP/public.stage"
-    if [[ -d "$WEB_APP/public" ]]; then
-      mv "$WEB_APP/public" "$WEB_APP/public.bak"
-    fi
-    mv "$WEB_APP/public.stage" "$WEB_APP/public"
-    rm -rf "$WEB_APP/public.bak"
-  fi
-
-  # 原子替换 .next（Nginx static-direct.conf 直读此目录）
-  mv "$STAGE_DIR/apps/web/.next" "$WEB_APP/.next-stage"
-  if [[ -d "$WEB_APP/.next" ]]; then
-    mv "$WEB_APP/.next" "$WEB_APP/.next-bak"
-  fi
-  mv "$WEB_APP/.next-stage" "$WEB_APP/.next"
-  rm -rf "$WEB_APP/.next-bak" "$STAGE_DIR"
-  rm -f "$WEB_TAR"
-  SERVICES+=("web")
-  echo "[deploy-atomic] Web .next & server.js atomically swapped"
-fi
-
-# 3. 原子切换 API
+# 2. 严格先切 API 并通过健康门（target=both/api）；API 失败绝不触碰旧 Web！
 if [[ "$TARGET" == "both" || "$TARGET" == "api" ]]; then
-  if [[ -z "$API_FILE" || ! -f "$API_FILE" ]]; then
-    echo "[deploy-atomic] ERROR: --api-file not found: $API_FILE" >&2
-    exit 1
-  fi
   if [[ -f "$API_ROOT/main.mjs" ]]; then
     cp -f "$API_ROOT/main.mjs" "$API_ROOT/main.mjs.bak-prev"
   fi
@@ -574,23 +700,114 @@ if [[ "$TARGET" == "both" || "$TARGET" == "api" ]]; then
   mv -f "$API_ROOT/main.mjs.stage" "$API_ROOT/main.mjs"
   SERVICES+=("api")
   echo "[deploy-atomic] API main.mjs atomically swapped"
+
+  update_env_version
+  write_deploy_meta "$TARGET" "$PLANNED_CSV" "$BUILD_SHA" "PENDING" ""
+  if ! (docker compose up -d --force-recreate --no-deps api && wait_ready api); then
+    echo "[deploy-atomic] ERROR: API recreate/readiness failed; keeping old web untouched and restoring old api" >&2
+    rm -rf "$STAGE_DIR" 2>/dev/null || true
+    write_deploy_meta "$TARGET" "$PLANNED_CSV" "$BUILD_SHA" "FAILED" "api"
+    if restore_api_backup; then
+      restore_env_version
+      docker compose up -d --force-recreate --no-deps api || true
+      wait_ready api || true
+      verify_rollback_liveness api || true
+    fi
+    echo "AUTO_ROLLBACK_ON_DEPLOY_FAIL=api"
+    exit 1
+  fi
 fi
 
-# 4. 更新版本指纹并重建容器 + 清缓存
-update_env_version
-if [[ ${#SERVICES[@]} -gt 0 ]]; then
-  PENDING_CSV=$(IFS=,; echo "${SERVICES[*]}")
-  write_deploy_meta "$TARGET" "$PENDING_CSV" "$BUILD_SHA" "PENDING" ""
+# 3. API 健康门通过后再切 Web（target=both/web），防止 ECONNREFUSED 127.0.0.1:8787
+if [[ "$TARGET" == "both" || "$TARGET" == "web" ]]; then
+  if ! wait_ready api; then
+    echo "[deploy-atomic] ERROR: API readiness gate failed before web swap; old web kept running untouched" >&2
+    rm -rf "$STAGE_DIR" 2>/dev/null || true
+    exit 1
+  fi
+
+  cleanup_inline_baks_keep_stage() {
+    rm -rf "$WEB_APP/.next-bak" "$WEB_APP/public.bak" "$WEB_APP/node_modules.bak" \
+      "$WEB_ROOT/node_modules.bak" "$WEB_APP/server.js.bak" "$WEB_APP/package.json.bak" 2>/dev/null || true
+  }
+  cleanup_inline_baks_keep_stage
+
+  # 同步 standalone node_modules、server.js、package.json 与 public（保留 .bak 至验活通过）
+  if [[ -d "$STAGE_DIR/node_modules" ]]; then
+    rm -rf "$WEB_ROOT/node_modules.stage"
+    mv "$STAGE_DIR/node_modules" "$WEB_ROOT/node_modules.stage"
+    if [[ -d "$WEB_ROOT/node_modules" ]]; then
+      mv "$WEB_ROOT/node_modules" "$WEB_ROOT/node_modules.bak"
+    fi
+    mv "$WEB_ROOT/node_modules.stage" "$WEB_ROOT/node_modules"
+  fi
+  if [[ -d "$STAGE_DIR/apps/web/node_modules" ]]; then
+    rm -rf "$WEB_APP/node_modules.stage"
+    mv "$STAGE_DIR/apps/web/node_modules" "$WEB_APP/node_modules.stage"
+    if [[ -d "$WEB_APP/node_modules" ]]; then
+      mv "$WEB_APP/node_modules" "$WEB_APP/node_modules.bak"
+    fi
+    mv "$WEB_APP/node_modules.stage" "$WEB_APP/node_modules"
+  fi
+
+  if [[ -f "$WEB_APP/server.js" ]]; then
+    cp -f "$WEB_APP/server.js" "$WEB_APP/server.js.bak"
+  fi
+  cp -f "$STAGE_DIR/apps/web/server.js" "$WEB_APP/server.js.stage"
+  mv -f "$WEB_APP/server.js.stage" "$WEB_APP/server.js"
+  if [[ -f "$STAGE_DIR/apps/web/package.json" ]]; then
+    if [[ -f "$WEB_APP/package.json" ]]; then cp -f "$WEB_APP/package.json" "$WEB_APP/package.json.bak"; fi
+    cp -f "$STAGE_DIR/apps/web/package.json" "$WEB_APP/package.json"
+  fi
+  if [[ -d "$STAGE_DIR/apps/web/public" ]]; then
+    rm -rf "$WEB_APP/public.stage"
+    mv "$STAGE_DIR/apps/web/public" "$WEB_APP/public.stage"
+    if [[ -d "$WEB_APP/public" ]]; then
+      mv "$WEB_APP/public" "$WEB_APP/public.bak"
+    fi
+    mv "$WEB_APP/public.stage" "$WEB_APP/public"
+  fi
+
+  # 原子替换 .next（保留 .next-bak 直至 web 探活与本地验活全过）
+  mv "$STAGE_DIR/apps/web/.next" "$WEB_APP/.next-stage"
+  if [[ -d "$WEB_APP/.next" ]]; then
+    mv "$WEB_APP/.next" "$WEB_APP/.next-bak"
+  fi
+  mv "$WEB_APP/.next-stage" "$WEB_APP/.next"
+  rm -rf "$STAGE_DIR"
+  SERVICES+=("web")
+  echo "[deploy-atomic] Web .next & server.js atomically swapped"
+
+  if [[ "$TARGET" == "web" ]]; then
+    update_env_version
+  fi
+  write_deploy_meta "$TARGET" "$PLANNED_CSV" "$BUILD_SHA" "PENDING" ""
+  if ! (docker compose up -d --force-recreate --no-deps web && wait_ready web); then
+    echo "[deploy-atomic] ERROR: Web recreate/readiness failed; restoring old web immediately" >&2
+    if [[ "$TARGET" == "both" ]]; then
+      write_deploy_meta "$TARGET" "$PLANNED_CSV" "$BUILD_SHA" "PARTIAL_API_ONLY" "web"
+    else
+      write_deploy_meta "$TARGET" "$PLANNED_CSV" "$BUILD_SHA" "FAILED" "web"
+    fi
+    if restore_web_backup; then
+      if [[ "$TARGET" == "web" ]]; then restore_env_version; fi
+      docker compose up -d --force-recreate --no-deps web || true
+      wait_ready web || true
+      verify_rollback_liveness web || true
+    fi
+    rm -f "$WEB_TAR" 2>/dev/null || true
+    echo "AUTO_ROLLBACK_ON_DEPLOY_FAIL=web"
+    exit 1
+  fi
+  rm -f "$WEB_TAR" 2>/dev/null || true
 fi
-cd "$ROOT"
-if [[ ${#SERVICES[@]} -gt 0 ]]; then
-  docker compose up -d --force-recreate --no-deps "${SERVICES[@]}"
-  wait_ready "${SERVICES[@]}"
-fi
+
+# 4. 探活全部通过后再清 Nginx 缓存并做本地分层验活（仅全部通过才清 .bak 零垃圾残留）
 purge_nginx_cache
 if [[ ${#SERVICES[@]} -gt 0 ]]; then
   verify_local "${SERVICES[@]}"
 fi
+cleanup_inline_baks
 
 # 5. 清理任何历史遗留垃圾
 rm -f /tmp/release-*.tar.gz /tmp/api-main-*.mjs 2>/dev/null || true

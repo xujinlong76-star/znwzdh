@@ -287,7 +287,7 @@ export default function AuthorPluginsView({
                     <a
                       href={safeHref(data.profile.links.homepage)}
                       target="_blank"
-                      rel="noreferrer noopener"
+                      rel="ugc nofollow noopener noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
                       <ExternalLink className="w-3 h-3" />
@@ -298,7 +298,7 @@ export default function AuthorPluginsView({
                     <a
                       href={safeHref(data.profile.links.github)}
                       target="_blank"
-                      rel="noreferrer noopener"
+                      rel="ugc nofollow noopener noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
                       <ExternalLink className="w-3 h-3" />
@@ -309,7 +309,7 @@ export default function AuthorPluginsView({
                     <a
                       href={safeHref(data.profile.links.x)}
                       target="_blank"
-                      rel="noreferrer noopener"
+                      rel="ugc nofollow noopener noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
                       <ExternalLink className="w-3 h-3" />
@@ -320,7 +320,7 @@ export default function AuthorPluginsView({
                     <a
                       href={safeHref(data.profile.donateUrl)}
                       target="_blank"
-                      rel="noreferrer noopener"
+                      rel="ugc nofollow noopener noreferrer"
                       className="inline-flex items-center gap-1 text-primary hover:underline"
                     >
                       <Heart className="w-3 h-3" />

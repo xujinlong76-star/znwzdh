@@ -126,3 +126,90 @@ describe('/en SSR html lang 根治（nonce 档首字节 lang=en，非 nonce 档�
     expect(nonceBranch.slice(0, 300)).toContain('resolveHtmlLangHeader')
   })
 })
+
+// 143 合并门补强 G1–G4（267 定版）：收口不变量与 CSP 档位无关——
+// 凡经 applyCspNonce 的文档响应，内部头恒由 proxy 按 pathname 覆写。
+describe('143 合并门 G1 proxy 收口统一（双档伪造头 + admin 放行）', () => {
+  it.each([
+    ['NAVHUB_CSP=off（nonce 默认开）', { NAVHUB_CSP: 'off' }],
+    ['NAVHUB_CSP_NONCE=0', { NAVHUB_CSP_NONCE: '0' }],
+  ])('%s：伪造头仍被覆写，/ 恒 zh-CN、/en 恒 en，且不发明 x-nonce/CSP 头', async (_label, env) => {
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v)
+    const zhRes = await proxy(
+      new NextRequest(new URL('/', 'http://localhost:3000'), {
+        headers: { 'x-navhub-html-lang': 'en' },
+      }),
+    )
+    expect(zhRes.headers.get('x-middleware-request-x-navhub-html-lang')).toBe('zh-CN')
+    expect(zhRes.headers.get('x-middleware-request-x-nonce')).toBeNull()
+    expect(zhRes.headers.get('content-security-policy')).toBeNull()
+
+    const enRes = await proxy(
+      new NextRequest(new URL('/en', 'http://localhost:3000'), {
+        headers: { 'x-navhub-html-lang': 'zh-CN' },
+      }),
+    )
+    expect(enRes.headers.get('x-middleware-request-x-navhub-html-lang')).toBe('en')
+  })
+
+  it('admin 放行（会话 fixture）+ NAVHUB_CSP=off：伪造 en 被覆写为 zh-CN', async () => {
+    vi.stubEnv('NAVHUB_CSP', 'off')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ userId: 'fixture', email: 'admin@navhub.local' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+      ),
+    )
+    const res = await proxy(
+      new NextRequest(new URL('/admin', 'http://localhost:3000'), {
+        headers: { cookie: 'fixture=1', 'x-navhub-html-lang': 'en' },
+      }),
+    )
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.headers.get('x-middleware-request-x-navhub-html-lang')).toBe('zh-CN')
+    vi.unstubAllGlobals()
+  })
+
+  it('admin 重定向（无会话）location 不变，不被收口改写', async () => {
+    vi.stubEnv('NAVHUB_CSP', 'off')
+    const res = await proxy(new NextRequest(new URL('/admin', 'http://localhost:3000')))
+    expect(res.headers.get('location')).toContain('/auth/signin')
+  })
+})
+
+describe('143 合并门 G2 SPA lang 同步件 / G3 skip 双语 / G4 prepaint 注释双档', () => {
+  it('G2 html-lang-sync 组件存在、复用 resolveHtmlLangForPath 且根布局挂载', () => {
+    const syncPath = path.join(SRC, 'components', 'html-lang-sync.tsx')
+    expect(fs.existsSync(syncPath)).toBe(true)
+    const sync = fs.readFileSync(syncPath, 'utf8')
+    expect(sync).toContain("'use client'")
+    expect(sync).toContain('usePathname')
+    expect(sync).toContain('resolveHtmlLangForPath')
+    expect(sync).toContain('document.documentElement.lang')
+    const layout = fs.readFileSync(path.join(SRC, 'app', 'layout.tsx'), 'utf8')
+    expect(layout).toContain('HtmlLangSync')
+    expect(layout).toContain('<HtmlLangSync')
+  })
+
+  it('G3 skip link 文案随 SSR htmlLang 双语切换', () => {
+    const layout = fs.readFileSync(path.join(SRC, 'app', 'layout.tsx'), 'utf8')
+    expect(layout).toContain('Skip to main content')
+    expect(layout).toMatch(/htmlLang === 'en' \? 'Skip to main content' : '跳到主要内容'/)
+  })
+
+  it('G4 prepaint 头注释双档口径且脚本字符串逐字不变（防 CSP 哈希漂移）', () => {
+    const prepaint = fs.readFileSync(path.join(SRC, 'lib', 'html-lang-prepaint.ts'), 'utf8')
+    expect(prepaint).not.toContain('仍 zh-CN 为已知残余')
+    expect(prepaint).toContain('nonce 档')
+    expect(prepaint).toContain('非 nonce 档')
+    expect(htmlLangMod.HTML_LANG_PREPAINT_SCRIPT).toBe(
+      "if(location.pathname==='/en'||location.pathname.indexOf('/en/')===0)document.documentElement.lang='en'",
+    )
+    const layout = fs.readFileSync(path.join(SRC, 'app', 'layout.tsx'), 'utf8')
+    expect(layout).not.toContain('根布局恒 zh-CN')
+  })
+})

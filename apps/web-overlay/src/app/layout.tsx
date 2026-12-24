@@ -48,6 +48,7 @@ import {
   HTML_LANG_PREPAINT_SCRIPT,
   resolveHtmlLangHeader,
 } from '@/lib/html-lang-prepaint'
+import { HtmlLangSync } from '@/components/html-lang-sync'
 import { readSiteSettings } from '@/lib/site-config-source'
 import { isAnnouncementVisible, resolveDefaultTheme, type SiteSettings } from '@/lib/site-settings'
 import { AnnouncementBar } from '@/components/announcement-bar'
@@ -314,7 +315,7 @@ export default async function RootLayout({
             beforeInteractive（Next 注入 head 且保证水合前执行），link 由 React 自动提升到 head。 */}
         {/* 水合前把解析后的主题 class 写进 <html>：自研 ThemeProvider 的防闪烁
             脚本（判据与 provider 一致，见 lib/theme-bootstrap.ts），须在样式表之前 */}
-        {/* 英文路由首绘前改 html lang=en（根布局恒 zh-CN，见 lib/html-lang-prepaint） */}
+        {/* 英文路由 lang 双档：nonce 档 SSR 首字节直出 en，非 nonce 档靠此预绘脚本首绘前改 en（见 lib/html-lang-prepaint） */}
         <Script id="html-lang-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: HTML_LANG_PREPAINT_SCRIPT }} />
         <Script id="theme-prepaint" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: buildThemePrepaintScript(resolveDefaultTheme(settings)) }} />
         {/* 水合前把用户存的卡片密度写进 <html data-density>：密度变量决定整片网格的间距，
@@ -346,7 +347,7 @@ export default async function RootLayout({
             锚点 #main-content 由各页面的主内容地标提供（Container as="main" 或页面自带的 <main>），
             样式在 styles/skip-link.css —— 默认不可见，聚焦后出现在左上角。 */}
         <a href="#main-content" className="skip-to-content">
-          跳到主要内容
+          {htmlLang === 'en' ? 'Skip to main content' : '跳到主要内容'}
         </a>
         {/* GA/dev 清理脚本的 nonce 动态洞（见 CspNonceScripts 注释） */}
         <Suspense fallback={null}>
@@ -359,6 +360,7 @@ export default async function RootLayout({
         <AnnouncementGate settings={settings} />
         {/* 登录后把会话身份同步到用户中心，并合并本机匿名数据（幂等） */}
         <SessionSync />
+        <HtmlLangSync />
         <PwaRegister />
         <InstallPrompt />
         {/* RUM：NEXT_PUBLIC_RUM=1 时采集 LCP/INP/CLS/TTFB，默认关闭 */}

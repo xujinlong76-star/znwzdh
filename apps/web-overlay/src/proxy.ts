@@ -155,18 +155,24 @@ function buildCspNonceContext(): CspNonceContext | null {
   }
 }
 
-/** 把 nonce 上下文落到响应：CSP 头 + Reporting-Endpoints；x-nonce 随请求头传给服务端组件。 */
+/**
+ * 把 nonce 上下文落到响应：CSP 头 + Reporting-Endpoints；x-nonce 随请求头传给服务端组件。
+ * 收口不变量（143 合并门 G1）：凡经本函数的文档响应，内部 html lang 头恒由
+ * proxy 按 pathname 无条件覆写，与 CSP 档位无关——ctx 空有二因：nonce=0 时
+ * 布局不读头（无害），CSP=off 且 nonce 开时布局仍按 cspNonceEnabled 读头，
+ * 不覆写则伪造头直达布局且 /en 拿不到 en。ctx 空时不发明 x-nonce、不下发 CSP 头。
+ */
 function applyCspNonce(
   req: NextRequest,
   makeResponse: (requestHeaders: Headers) => NextResponse,
   ctx: CspNonceContext | null,
 ): NextResponse {
-  if (!ctx) return makeResponse(new Headers(req.headers))
   const requestHeaders = new Headers(req.headers)
-  requestHeaders.set('x-nonce', ctx.nonce)
   // 无条件覆写内部 html lang 头（防客户端伪造）：nonce 档下根布局本就已调
   // connection()，借此在 SSR 首字节直出 <html lang="en">，不再只靠客户端脚本。
   requestHeaders.set(HTML_LANG_HEADER, resolveHtmlLangForPath(req.nextUrl.pathname))
+  if (!ctx) return makeResponse(requestHeaders)
+  requestHeaders.set('x-nonce', ctx.nonce)
   // Next 官方 nonce 模式：请求头须同时带 CSP 本身，框架据此给自身脚本标签
   // 盖 nonce（只带 x-nonce 时框架脚本无 nonce，strict-dynamic 下会被拦）。
   requestHeaders.set(ctx.headerName, ctx.headerValue)
@@ -224,11 +230,13 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
   }
   if (req.nextUrl.pathname.startsWith('/admin')) {
     const guarded = await guardAdmin(req)
-    if (!csp) return guarded
-    // 守卫放行（next）时重建带 x-nonce 的响应；重定向响应只补 CSP 头
+    // 守卫放行（next）一律走收口（G1：裸 next 会透传原始头含伪造 lang 头）；
+    // 重定向响应不渲染布局，原样返回，csp 非空时只补 CSP 头（现状不变）。
     if (guarded.headers.has('location')) {
-      guarded.headers.set(csp.headerName, csp.headerValue)
-      guarded.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
+      if (csp) {
+        guarded.headers.set(csp.headerName, csp.headerValue)
+        guarded.headers.set('Reporting-Endpoints', csp.reportingEndpoints)
+      }
       return guarded
     }
     return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)

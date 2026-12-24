@@ -30,13 +30,14 @@ function overlaySource(rel: string): string {
 
 describe('U-112：翻页/重试/重搜不丢分类/分面', () => {
   const results = overlaySource('src/app/search/search-results.tsx')
+  const presentation = overlaySource('src/app/search/search-result-parts.tsx')
   const formStart = results.indexOf('<form action="/search"')
   const form = results.slice(formStart, results.indexOf('</form>', formStart))
 
   it('Pagination 签名含 category 与 facets（可选，与 FailedNotice 同口径）', () => {
     const start = results.indexOf('function Pagination({')
     expect(start, 'search-results.tsx 缺少 function Pagination').toBeGreaterThan(-1)
-    const sig = results.slice(start, results.indexOf('}) {', start))
+    const sig = presentation.slice(start, presentation.indexOf('}) {', start))
     expect(sig).toContain('category,')
     expect(sig).toContain('facets,')
     expect(sig).toContain('category?: string | null')
@@ -44,8 +45,8 @@ describe('U-112：翻页/重试/重搜不丢分类/分面', () => {
   })
 
   it('FailedNotice 签名含 category 与 facets', () => {
-    const start = results.indexOf('function FailedNotice({')
-    expect(start, 'search-results.tsx 缺少 function FailedNotice').toBeGreaterThan(-1)
+    const start = presentation.indexOf('export function FailedNotice({')
+    expect(start, 'search-result-parts.tsx 缺少 FailedNotice').toBeGreaterThan(-1)
     const sig = results.slice(start, results.indexOf('}) {', start))
     // 单行签名：解构尾项 facets 后无逗号，断言 "category, facets" 整体
     expect(sig).toContain('category, facets')
@@ -65,10 +66,10 @@ describe('U-112：翻页/重试/重搜不丢分类/分面', () => {
 
   it('FailedNotice 重试链接显式透传 category 与 facets', () => {
     const label = results.indexOf('重试\n')
-    expect(label, 'search-results.tsx 缺少「重试」链接').toBeGreaterThan(-1)
-    const link = results.slice(Math.max(0, label - 300), label)
+    expect(label, 'search-result-parts.tsx 缺少「重试」链接').toBeGreaterThan(-1)
+    const link = presentation.slice(Math.max(0, label - 300), label)
     expect(link).toContain('searchHref({ q, page, tag, category, facets })')
-    expect(results).not.toContain('searchHref({ q, page, tag })')
+    expect(presentation).not.toContain('searchHref({ q, page, tag })')
   })
 
   it('Pagination 调用处传入当前 category 与 facets（tag 仍走 tagApplied 口径）', () => {

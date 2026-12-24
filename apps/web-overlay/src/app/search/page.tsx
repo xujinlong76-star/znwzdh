@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { loadSearchPage } from '@/lib/server/search'
 import {
+  filterSearchFacetGroups,
   normalizeSearchCategory,
   normalizeSearchFacets,
   normalizeSearchPage,
@@ -170,7 +171,9 @@ async function SearchBody({ searchParams }: SearchPageProps) {
       category={category}
       categoryName={categoryName}
       facets={facets}
-      facetGroups={facetGroups?.facets ?? null}
+      // 数据层按参数白名单过滤非受控轴/值：渲染出的可点选项点选后必生效，
+      // 不留死点击（/api/facets 会推出非受控候选与动态扩展轴）。
+      facetGroups={filterSearchFacetGroups(facetGroups?.facets ?? null)}
       result={result}
       failed={failed}
       unavailable={unavailable}

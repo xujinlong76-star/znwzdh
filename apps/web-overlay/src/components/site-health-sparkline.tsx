@@ -1,6 +1,6 @@
 'use client'
 
-import type { HealthCheckPoint } from '@/lib/site-health'
+import type { HealthCheckPoint } from '@/lib/navhub-api/collections'
 
 /**
  * 健康历史 sparkline：把最近 N 次巡检画成一条折线。

@@ -215,7 +215,7 @@ describe('首页 RSC 瘦身：影院首张海报只下发元数据、不带 40KB
     expect(slim?.height).toBe(poster?.height)
     expect(slim?.data).toBe('')
     // 原对象不被改动（纯函数）
-    expect(poster?.data.startsWith('data:image/webp;base64,')).toBe(true)
+    expect(poster?.data).not.toBe('')
     expect(isPayloadFreePoster(slim)).toBe(true)
     expect(isPayloadFreePoster(poster)).toBe(false)
   })

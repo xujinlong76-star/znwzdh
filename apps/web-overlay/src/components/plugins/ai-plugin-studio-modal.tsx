@@ -56,6 +56,7 @@ interface AiPluginStudioModalProps {
   initialManifest?: PluginManifest
   initialSlug?: string
   onPublished?: (plugin: HubPluginItem) => void
+  onApplyToForm?: (manifest: PluginManifest) => void
 }
 
 // Phase 2 批 C：服务端 200 + ok:false 时附带的失败原因（若有）；无则给通用文案。
@@ -87,6 +88,7 @@ const PRESET_IDEAS = [
  * @param initialManifest 待编辑的已有清单
  * @param initialSlug 待编辑插件的 slug
  * @param onPublished 发布成功后的回调
+ * @param onApplyToForm 回填清单到外层发布表单的回调（传入时才显示回填按钮）
  * @returns AI 插件工作室弹窗
  */
 export function AiPluginStudioModal({
@@ -97,6 +99,7 @@ export function AiPluginStudioModal({
   initialManifest,
   initialSlug,
   onPublished,
+  onApplyToForm,
 }: AiPluginStudioModalProps) {
   const router = useRouter()
 
@@ -990,6 +993,22 @@ export function AiPluginStudioModal({
                       <Download className="h-3.5 w-3.5" />
                       <span>下载清单 (.json)</span>
                     </Button>
+
+                    {onApplyToForm && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (!manifest) return
+                          onApplyToForm(manifest)
+                          onOpenChange(false)
+                        }}
+                        className="h-8 text-xs gap-1.5"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        <span>回填到发布表单</span>
+                      </Button>
+                    )}
 
                     <Button
                       size="sm"

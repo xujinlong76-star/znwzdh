@@ -100,6 +100,18 @@ describe("G2 SEO 内容不丢：JSON-LD 独立边界 + metadata 口径保留", (
     expect(jsonLd).toContain("configuredSiteOrigin()");
   });
 
+  it("HomeJsonLd 错误隔离：getHomeSeo 抛错降级 null，不冒泡根 error 整页替换", () => {
+    // Suspense fallback={null} 只承接等待、不承接错误（337 复核次要项）：
+    // getHomeSeo 必须在 try 内，catch 必须 return null（不输出 JSON-LD、
+    // 不编造兜底结构化数据），首页数据区与骨架不受 SEO 读取失败拖累。
+    const jsonLd = section(page, "async function HomeJsonLd");
+    expect(jsonLd).toMatch(/try \{[\s\S]*?await getHomeSeo\(\);[\s\S]*?\} catch \(error\) \{[\s\S]*?return null;/);
+    // 正常时两份 JSON-LD 构造逐字不变（参数口径锁，防隔离改动顺手改 SEO 内容）。
+    expect(jsonLd).toContain("data={webSiteLd(");
+    expect(jsonLd).toContain("`${origin.replace(/\\/+$/, \"\")}/search?q={search_term_string}`");
+    expect(jsonLd).toContain("data={organizationLd(origin, seo.brand, '/icons/icon-512.png', seo.description)}");
+  });
+
   it("generateMetadata 仍在：canonical / 与 zh-CN/en/x-default hreflang 不丢", () => {
     expect(page).toContain("export async function generateMetadata()");
     expect(page).toContain("canonical: '/'");

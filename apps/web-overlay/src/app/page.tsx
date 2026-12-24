@@ -556,7 +556,18 @@ async function HomeDataSection({ params }: { params?: Promise<{ mode?: string }>
 async function HomeJsonLd() {
   const origin = configuredSiteOrigin();
   if (!origin) return null;
-  const seo = await getHomeSeo();
+  // 错误隔离（2026-12-24，337 复核次要项）：Suspense fallback={null}
+  // 只承接等待、不承接错误——getHomeSeo 抛错此前冒泡根 error.tsx
+  // 整页替换，SEO 读取失败拖垮整个首页。JSON-LD 是增强信息，读不到
+  // 就不输出（与缺 origin 同口径），不编造兜底结构化数据；正常时
+  // 下方两份 JSON-LD 构造逐字不变。
+  let seo: Awaited<ReturnType<typeof getHomeSeo>>;
+  try {
+    seo = await getHomeSeo();
+  } catch (error) {
+    console.error("[home] JSON-LD SEO 读取失败，降级不输出", error);
+    return null;
+  }
   return (
     <>
       <JsonLd

@@ -684,6 +684,11 @@ export function HomeDIYBackupDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {/* DIY 止假 PR1 常驻明示：排版不自动跨设备同步，手动推拉才走云保险箱 */}
+        <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+          排版保存在本机；跨设备需在此手动推送/拉取云保险箱，不会自动同步。
+        </p>
+
         {/* 模式切换胶囊 */}
         <div className="flex p-1 rounded-xl bg-muted/60 border border-border/50 text-xs font-medium">
           <button

@@ -21,7 +21,7 @@ import { indexSitesBatch } from "./index-site.ts";
 import { loadVideoCatalogFromDb, resolveVideoStoreMode, syncReplacementHistorySafely, syncVideoCatalogSafely, VIDEO_REPLACEMENTS_PATH } from "./video-catalog.ts";
 import { deriveVideoShards } from "./video-shards.ts";
 import { notifyWebRevalidateDetached } from "./revalidate-notify.ts";
-import { deriveNavigationShards } from "./navigation-shards.ts";import { deriveNavigationShards, NAVIGATION_SHARD_FORMAT_VERSION } from "./navigation-shards.ts";
+import { deriveNavigationShards, NAVIGATION_SHARD_FORMAT_VERSION } from "./navigation-shards.ts";
 
 /** 外置替换审计文档的 basename（路径事实源在 video-catalog.ts，避免两处硬编码漂移） */
 const REPLACEMENTS_BASENAME = VIDEO_REPLACEMENTS_PATH.split("/").pop()!;

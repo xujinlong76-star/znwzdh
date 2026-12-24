@@ -76,6 +76,22 @@ export const ScreenshotDueResponse = z.looseObject({
  * 名次=分类内与公开列表同序、收藏量=真实计数、趋势=health_checks
  * 历史（不足 3 次回 null）。null 都是「无数据明说」，不是故障。
  */
+/** 信任徽标（服务端单源派生 trustBadgesOf；无证据为空数组，绝不凑数） */
+export const TrustBadge = z.looseObject({
+  kind: z.enum(["health_fresh", "health_stable", "verified_facts", "popularity", "favorites"]),
+  label: z.string(),
+  evidence: z.string(),
+});
+
+/** 全网知名度档位透传形（只给档位与数据日期，不给精确分） */
+export const SitePopularity = z.looseObject({
+  tier: z.string(),
+  bandLabel: z.string(),
+  dataDate: z.string(),
+  stale: z.boolean(),
+  basis: z.literal("public_rank_composite"),
+});
+
 export const SiteDecisionResponse = z.looseObject({
   pricing: z
     .looseObject({ value: z.string(), label: z.string() })
@@ -99,12 +115,16 @@ export const SiteDecisionResponse = z.looseObject({
   }),
   screenshotKey: z.string().nullable(),
   visitCount: z.number().int(),
+  popularity: SitePopularity.nullable().optional(),
+  trustBadges: z.array(TrustBadge).optional(),
 });
 
 /**
  * POST /api/sites/decision-batch：批量卡片信号（首页/分类卡回填）。
- * 每站只含卡面三信号（价格/名次分位/健康趋势），口径与单站 decision
- * 逐字一致；不可见/不存在的 id 不在 signals 里出现。
+ * 每站含卡面信号（价格/名次分位/健康趋势/知名度档位）+ 服务端单源
+ * 信任徽标子集，口径与单站 decision 逐字一致；不可见/不存在的 id
+ * 不在 signals 里出现。popularity/trustBadges 可选：旧版 api 未下发时
+ * 前端零徽标诚实降级（both 同发后恒有）。
  */
 export const SiteCardSignal = z.looseObject({
   pricing: z
@@ -124,6 +144,8 @@ export const SiteCardSignal = z.looseObject({
     okRate: z.number().nullable(),
     trend: z.enum(["stable", "flaky", "down"]).nullable(),
   }),
+  popularity: SitePopularity.nullable().optional(),
+  trustBadges: z.array(TrustBadge).optional(),
 });
 
 export const SiteDecisionBatchResponse = z.looseObject({

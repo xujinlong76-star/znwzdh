@@ -2369,6 +2369,20 @@ export interface SiteDecisionResponse {
   };
   screenshotKey: string | null;
   visitCount: number;
+  popularity?: {
+    tier: string;
+    bandLabel: string;
+    dataDate: string;
+    stale: boolean;
+    basis: "public_rank_composite";
+    [key: string]: unknown;
+  } | null;
+  trustBadges?: ({
+    kind: "health_fresh" | "health_stable" | "verified_facts" | "popularity" | "favorites";
+    label: string;
+    evidence: string;
+    [key: string]: unknown;
+  })[];
   [key: string]: unknown;
 }
 
@@ -2396,6 +2410,20 @@ export interface SiteDecisionBatchResponse {
       trend: "stable" | "flaky" | "down" | null;
       [key: string]: unknown;
     };
+    popularity?: {
+      tier: string;
+      bandLabel: string;
+      dataDate: string;
+      stale: boolean;
+      basis: "public_rank_composite";
+      [key: string]: unknown;
+    } | null;
+    trustBadges?: ({
+      kind: "health_fresh" | "health_stable" | "verified_facts" | "popularity" | "favorites";
+      label: string;
+      evidence: string;
+      [key: string]: unknown;
+    })[];
     [key: string]: unknown;
   }>;
   [key: string]: unknown;

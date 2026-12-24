@@ -93,8 +93,44 @@ export interface TrustBadge {
 /** popularity 出信任徽标的强排名档（Top 100万内）；T6/T0/未知档一律不出 */
 const POPULARITY_BADGE_TIERS = new Set(["T1_top100", "T2_top1k", "T3_top10k", "T4_top100k", "T5_top1m"]);
 
-/** 信任徽标派生（纯函数）：每枚都指得回真实字段；全0/过期/无证据一律不出徽标 */
-export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">): TrustBadge[] {
+/**
+ * 豆包单7/单8 复核的三处 star 增速异常仓库：只作内部异常标记，服务端
+ * 单源拦截 popularity 徽标（详情与卡面同口径），绝不对外定性或羞辱。
+ * 取证日期 2026-12-21。此前拦截只在未合入分支的客户端，可被绕过且与
+ * 详情矛盾，2026-12-24 下沉至此（㉚链路核查 §3.1）。
+ */
+const INTERNAL_STAR_ANOMALY_REPOS: readonly string[] = [
+  "github.com/farion1231/cc-switch",
+  "github.com/thedotmack/claude-mem",
+  "github.com/deepseek-ai/deepseek-harness",
+];
+
+function normalizeRepoKey(url?: string | null): string {
+  const raw = (url ?? "").trim();
+  if (!raw) return "";
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    const path = u.pathname.toLowerCase().replace(/\.git$/, "").replace(/\/+$/, "");
+    return `${host}${path}`;
+  } catch {
+    return raw.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\.git$/, "").replace(/\/+$/, "");
+  }
+}
+
+/** 内部异常标记（仅内部判断用，绝不渲染成对外指控文案） */
+export function isInternalTrustAnomalyRepo(url?: string | null): boolean {
+  const key = normalizeRepoKey(url);
+  if (!key) return false;
+  return INTERNAL_STAR_ANOMALY_REPOS.some((repo) => key === repo || key.startsWith(`${repo}/`));
+}
+
+/**
+ * 信任徽标派生（纯函数，服务端单源）：每枚都指得回真实字段；全0/过期/
+ * 无证据一律不出徽标。详情（D3）与卡面（D1）同源不同密度——卡面走
+ * cardTrustBadgesOf 子集，客户端只渲染不重算。siteUrl 供三仓拦截。
+ */
+export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">, siteUrl?: string | null): TrustBadge[] {
   const out: TrustBadge[] = [];
   if (d.health.ok === true && d.health.freshness === "fresh" && d.health.lastCheckedAt) {
     out.push({ kind: "health_fresh", label: "近期巡检可达", evidence: `lastCheckedAt=${new Date(d.health.lastCheckedAt).toISOString()}` });
@@ -114,13 +150,31 @@ export function trustBadgesOf(d: Omit<SiteDecision, "trustBadges">): TrustBadge[
   }
   // popularity 徽标口径：仅强排名档 T1–T5（全球 Top 100万内）且数据未过期；
   // T6「100万名外」是弱排名、T0 无证据，均不出信任徽标（知名度块仍照常展示档位）。
-  if (d.popularity && POPULARITY_BADGE_TIERS.has(d.popularity.tier) && !d.popularity.stale) {
+  if (d.popularity && POPULARITY_BADGE_TIERS.has(d.popularity.tier) && !d.popularity.stale && !isInternalTrustAnomalyRepo(siteUrl)) {
     out.push({ kind: "popularity", label: d.popularity.bandLabel, evidence: `dataDate=${d.popularity.dataDate}` });
   }
   if (d.favoritesCount > 0) {
     out.push({ kind: "favorites", label: `${d.favoritesCount} 位用户收藏`, evidence: "favorites table count" });
   }
   return out;
+}
+
+/** 卡面（D1）徽标子集：只结论词。单次巡检 health_fresh 与收藏数不上卡。 */
+const CARD_TRUST_BADGE_KINDS = new Set<TrustBadge["kind"]>(["health_stable", "verified_facts", "popularity"]);
+
+/** 卡面徽标 = 详情徽标子集（同源保证：卡面 kind ⊆ 详情 kind） */
+export function cardTrustBadgesOf(d: Omit<SiteDecision, "trustBadges">, siteUrl?: string | null): TrustBadge[] {
+  return trustBadgesOf(d, siteUrl).filter((b) => CARD_TRUST_BADGE_KINDS.has(b.kind));
+}
+
+/** popularity 数据保鲜告警阈值：generatedAt 距今超 50 天须重建（60 天 stale 硬限前预警） */
+export const POPULARITY_DATA_WARN_MS = 50 * 24 * 60 * 60 * 1000;
+
+/** 数据文件是否已进入保鲜告警期（非法日期同样告警，不静默全灭） */
+export function popularityDataWarning(generatedAt: string, now: Date = new Date()): boolean {
+  const generatedMs = Date.parse(generatedAt);
+  if (!Number.isFinite(generatedMs)) return true;
+  return now.getTime() - generatedMs > POPULARITY_DATA_WARN_MS;
 }
 
 /** 全网知名度透传形：只给档位与数据日期，不给精确分、不冒充访问量 */
@@ -367,10 +421,10 @@ export async function resolveSiteDecision(ctx: AppContext, site: Site): Promise<
     toolFacts: toolFactsOf(site),
     popularity: popularityOf(site),
   };
-  return { ...base, trustBadges: trustBadgesOf(base) };
+  return { ...base, trustBadges: trustBadgesOf(base, site.url) };
 }
 
-/** 卡片信号（批量端点）：只含卡面三信号，口径与单站决策逐字一致 */
+/** 卡片信号（批量端点）：卡面信号 + 服务端单源信任徽标，口径与单站决策逐字一致 */
 export interface SiteCardSignal {
   pricing: SiteDecision["pricing"];
   categoryRank: SiteDecision["categoryRank"];
@@ -378,6 +432,10 @@ export interface SiteCardSignal {
     SiteDecision["health"],
     "ok" | "lastCheckedAt" | "checkedAgeMs" | "freshness" | "checks" | "okRate" | "trend"
   >;
+  /** 全网知名度档位（与单站 popularityOf 同源）；未命中 null */
+  popularity: SitePopularity | null;
+  /** 卡面信任徽标（详情 trustBadges 子集，服务端派生，客户端只渲染） */
+  trustBadges: TrustBadge[];
 }
 
 /**
@@ -396,10 +454,41 @@ export async function resolveSiteCardSignalsBatch(
   ]);
   const out: Record<string, SiteCardSignal> = {};
   for (const site of sites) {
+    const pricing = pricingOf(site.facets ?? {});
+    const categoryRank = rankWithPercentile(ranks.get(site.id) ?? null);
+    const summary = healthSummary(site, checksById.get(site.id) ?? []);
+    const popularity = popularityOf(site);
+    // 卡面徽标与详情同一派生函数：favoritesCount 批量不查（卡面子集本就
+    // 不含 favorites），toolFacts 走种子命中（与单站同源），其余逐字一致。
+    const trustBadges = cardTrustBadgesOf(
+      {
+        pricing,
+        categoryRank,
+        favoritesCount: 0,
+        health: {
+          ok: summary.ok,
+          httpStatus: site.health?.httpStatus ?? null,
+          latencyMs: site.health?.latencyMs ?? null,
+          lastCheckedAt: summary.lastCheckedAt,
+          checkedAgeMs: summary.checkedAgeMs,
+          freshness: summary.freshness,
+          checks: summary.checks,
+          okRate: summary.okRate,
+          trend: summary.trend,
+        },
+        screenshotKey: site.screenshotKey ?? null,
+        visitCount: typeof site.visitCount === "number" ? site.visitCount : 0,
+        toolFacts: toolFactsOf(site),
+        popularity,
+      },
+      site.url,
+    );
     setOwnRecordValue(out, site.id, {
-      pricing: pricingOf(site.facets ?? {}),
-      categoryRank: rankWithPercentile(ranks.get(site.id) ?? null),
-      health: healthSummary(site, checksById.get(site.id) ?? []),
+      pricing,
+      categoryRank,
+      health: summary,
+      popularity,
+      trustBadges,
     });
   }
   return out;

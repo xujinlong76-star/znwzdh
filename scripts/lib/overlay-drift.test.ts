@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   diffOverlay,
+  diffTrackedMirror,
   findOwnedOrphans,
   findUnbaselinedMirrorFiles,
   isBinary,
@@ -387,5 +388,53 @@ describe("findUnbaselinedMirrorFiles：关键路径的所有权盲区", () => {
       criticalPrefixes,
     });
     expect(fresh).toEqual([]);
+  });
+});
+
+describe("diffTrackedMirror（vendor 前已跟踪镜像预检）", () => {
+  const buf = (s: string) => Buffer.from(s, "utf8");
+
+  it("2026-12-24 真实旧错形态：overlay 新、已提交镜像旧 ⇒ 点名漂移", () => {
+    // 三处真漂移（page.tsx / storage-adapter.ts / submission-receipt-lookup.test.ts）
+    // 都是 overlay-only 提交漏同步镜像；CI vendor 先覆写使全量 check 比不出来。
+    const { checked, drifted, missingOverlay, missingWeb } = diffTrackedMirror([
+      { rel: "src/app/page.tsx", overlay: buf("new\n"), web: buf("old\n") },
+      { rel: "src/lib/storage-adapter.ts", overlay: buf("race\n"), web: buf("await\n") },
+      { rel: "test/submission-receipt-lookup.test.ts", overlay: buf("copyText\n"), web: buf("clipboard\n") },
+      { rel: "src/lib/github.ts", overlay: buf("same\n"), web: buf("same\n") },
+    ]);
+    expect(checked).toBe(4);
+    expect(drifted.map((d) => d.rel)).toEqual([
+      "src/app/page.tsx",
+      "src/lib/storage-adapter.ts",
+      "test/submission-receipt-lookup.test.ts",
+    ]);
+    expect(missingOverlay).toEqual([]);
+    expect(missingWeb).toEqual([]);
+  });
+
+  it("同步后两侧一致 ⇒ 无漂移（CRLF 差异不算）", () => {
+    const { drifted } = diffTrackedMirror([
+      { rel: "src/app/page.tsx", overlay: buf("a\nb\n"), web: buf("a\r\nb\r\n") },
+    ]);
+    expect(drifted).toEqual([]);
+  });
+
+  it("UPSTREAM.md 等排除项不参与判定、不计数", () => {
+    const { checked, drifted } = diffTrackedMirror([
+      { rel: "UPSTREAM.md", overlay: buf("x"), web: buf("y") },
+    ]);
+    expect(checked).toBe(0);
+    expect(drifted).toEqual([]);
+  });
+
+  it("overlay 缺失 / 镜像缺失分别点名，不混进漂移", () => {
+    const { drifted, missingOverlay, missingWeb } = diffTrackedMirror([
+      { rel: "src/only-web.ts", overlay: null, web: buf("a") },
+      { rel: "src/only-overlay.ts", overlay: buf("a"), web: null },
+    ]);
+    expect(drifted).toEqual([]);
+    expect(missingOverlay).toEqual(["src/only-web.ts"]);
+    expect(missingWeb).toEqual(["src/only-overlay.ts"]);
   });
 });

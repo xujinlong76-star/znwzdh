@@ -88,7 +88,7 @@ describe('导航文档 slug 透传（首页卡片内链）', () => {
 })
 
 /**
- * 内链构造扫描：/site/${...} 只允许出现在 site-url helper 与登记过的
+ * 内链构造扫描：/site/${...} 与 "/site/" + 拼接形态只允许出现在 site-url helper 与登记过的
  * 「只有 id、没有 slug 的载荷」处（私有/管理面，靠 301 兜底，非爬虫面）。
  * 新增内链必须走 siteDetailPath，否则这里变红。
  */
@@ -104,6 +104,8 @@ const ID_ONLY_ALLOWLIST = new Set([
   'src/hooks/use-search-palette-controller.ts',
   // 详情页自身的 canonical/redirect/breadcrumb 构造（slug 归一逻辑本体）
   'src/app/site/[id]/page.tsx',
+  // 详情门禁的 slug 规范重定向目标构造（canonical 本身即 slug，非内链）
+  'src/lib/detail-gate.ts',
   // helper 本体与 canonical 构造面（均已走 slug key）
   'src/lib/seo/site-url.ts',
   'src/lib/seo/feed.ts',
@@ -121,13 +123,18 @@ function walk(dir: string, base: string, out: string[] = []): string[] {
 }
 
 describe('内链构造不绕过 siteDetailPath', () => {
-  it('src 内 /site/${ 构造只出现在 helper 与登记的 id-only 处', () => {
+  it('src 内 /site/ 详情路径构造只出现在 helper 与登记的 id-only 处', () => {
     const srcDir = join(process.cwd(), 'apps/web-overlay/src')
     const offenders: string[] = []
     for (const rel of walk(srcDir, join(process.cwd(), 'apps/web-overlay'))) {
       if (ID_ONLY_ALLOWLIST.has(rel)) continue
       const text = readFileSync(join(process.cwd(), 'apps/web-overlay', rel), 'utf8')
-      if (text.includes('/site/${')) offenders.push(rel)
+      if (
+        text.includes('/site/${') ||
+        text.includes('"/site/" +') ||
+        text.includes("'/site/' +")
+      )
+        offenders.push(rel)
     }
     expect(offenders).toEqual([])
   })

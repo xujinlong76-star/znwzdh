@@ -1618,6 +1618,7 @@ export function SiteDetailView({
           </div>
           <Link
             href={`/videos?q=${encodeURIComponent(site.title)}`}
+            rel="nofollow"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-all shadow-2xs self-start sm:self-auto"
           >
             <span>搜索相关教程</span>
@@ -1688,6 +1689,7 @@ export function SiteDetailView({
               </h2>
               <Link
                 href={`/videos?q=${encodeURIComponent(site.title)}`}
+                rel="nofollow"
                 className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
               >
                 <span>在视频中心查看更多</span>
@@ -1759,6 +1761,7 @@ export function SiteDetailView({
             </div>
             <Link
               href={`/videos?q=${encodeURIComponent(site.title)}`}
+              rel="nofollow"
               className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
             >
               <span>在视频中心检索相关资源</span>

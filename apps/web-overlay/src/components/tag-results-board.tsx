@@ -182,6 +182,7 @@ export function TagResultsBoard({
         </div>
         <Link
           href={`/videos?q=${encodeURIComponent(slug)}`}
+          rel="nofollow"
           className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors shrink-0 text-xs shadow-2xs"
         >
           <span>查看相关视频教程</span>
@@ -233,7 +234,7 @@ export function TagResultsBoard({
                 <Link href="/tags">浏览其他标签</Link>
               </Button>
               <Button asChild size="sm" className="text-xs">
-                <Link href={`/videos?q=${encodeURIComponent(slug)}`}>
+                <Link href={`/videos?q=${encodeURIComponent(slug)}`} rel="nofollow">
                   <MonitorPlay className="w-3.5 h-3.5 mr-1" />
                   <span>在视频中心检索「#{slug}」</span>
                 </Link>
@@ -390,6 +391,7 @@ export function TagResultsBoard({
           本页最多列出 100 个站点，「{slug}」还有更多收录没有显示在这里。可以
           <Link
             href={`/search?tag=${encodeURIComponent(slug)}`}
+            rel="nofollow"
             className="underline underline-offset-2 hover:no-underline mx-1"
           >
             查看该标签下的全部站点（分页）

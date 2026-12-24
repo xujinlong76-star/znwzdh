@@ -112,6 +112,37 @@ describe("G2 SEO 内容不丢：JSON-LD 独立边界 + metadata 口径保留", (
     expect(jsonLd).toContain("data={organizationLd(origin, seo.brand, '/icons/icon-512.png', seo.description)}");
   });
 
+  it("generateMetadata 错误隔离：getHomeSeo 抛错降级安全默认，不冒泡整页", () => {
+    // 348 残余：generateMetadata 与 HomeJsonLd 共用同一份 cache 的
+    // getHomeSeo，只隔离 JSON-LD 时 metadata 路径抛错仍冒泡整页。
+    // 降级口径与 HomeJsonLd 同源：console.error 留痕后返回安全默认——
+    // 只保留不依赖 SEO 取数的 canonical/hreflang/icons/verification，
+    // title/description/分享卡/keywords 省略、继承根布局默认，不编造
+    // SEO 文案；正常时下方 metadata 构造逐字不变（参数口径锁）。
+    const meta = section(page, "export async function generateMetadata");
+    expect(meta).toMatch(
+      /try \{[\s\S]*?await getHomeSeo\(\);[\s\S]*?\} catch \(error\) \{[\s\S]*?console\.error\("\[home\] metadata SEO 读取失败/,
+    );
+    const fbStart = meta.indexOf("if (!seo) {");
+    expect(fbStart, "找不到 metadata 降级分支").toBeGreaterThanOrEqual(0);
+    const fbEnd = meta.indexOf("\n  return {", fbStart);
+    expect(fbEnd, "找不到正常 metadata return").toBeGreaterThan(fbStart);
+    const fallback = meta.slice(fbStart, fbEnd);
+    expect(fallback).toContain("canonical: '/'");
+    expect(fallback).toContain("'zh-CN': '/', en: '/en', 'x-default': '/'");
+    expect(fallback).toContain("icon: siteData.appearance.favicon");
+    expect(fallback).toContain("...(verification ? { verification } : {})");
+    // 降级分支不编造 SEO 内容：无 title/description/keywords/分享卡/seo 引用。
+    expect(fallback).not.toMatch(/\btitle:|\bdescription:|\bkeywords:|pageShareMetadata|seo\./);
+    // 正常时 metadata 构造口径锁（防隔离改动顺手改 SEO 内容）。
+    expect(meta).toContain("title: { absolute: seo.title }");
+    expect(meta).toContain("description: seo.description,");
+    expect(meta).toContain("url: '/',\n      title: seo.title,\n      description: seo.description,");
+    expect(meta).toContain(
+      "keywords: sanitizeBrandText(homeMetaKeywords(siteData.basic.keywords, seo.brand))",
+    );
+  });
+
   it("generateMetadata 仍在：canonical / 与 zh-CN/en/x-default hreflang 不丢", () => {
     expect(page).toContain("export async function generateMetadata()");
     expect(page).toContain("canonical: '/'");

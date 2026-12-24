@@ -427,7 +427,31 @@ export async function generateMetadata(): Promise<Metadata> {
   const verification = searchEngineVerification();
   // title/description 走搜索口径合成（见 getHomeSeo）：后台原文案是品牌自述，
   // 直接当 <title> 会让全站权重最高的页面没有任何搜索词。
-  const seo = await getHomeSeo();
+  // 错误隔离（2026-12-24，348 残余）：与 HomeJsonLd 共用同一份 cache 的
+  // getHomeSeo，只隔离 JSON-LD 时此处抛错仍冒泡整页。SEO 读取失败时
+  // 降级安全默认——只保留不依赖 SEO 取数的 canonical/hreflang/icons/
+  // verification，title/description/分享卡/keywords 省略、继承根布局
+  // 默认（品牌名 + 通用描述 + 默认分享卡），不编造 SEO 文案；正常时
+  // 下方 metadata 构造逐字不变。
+  let seo: Awaited<ReturnType<typeof getHomeSeo>> | null;
+  try {
+    seo = await getHomeSeo();
+  } catch (error) {
+    console.error("[home] metadata SEO 读取失败，降级默认 metadata", error);
+    seo = null;
+  }
+  if (!seo) {
+    return {
+      alternates: {
+        canonical: '/',
+        languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
+      },
+      icons: {
+        icon: siteData.appearance.favicon,
+      },
+      ...(verification ? { verification } : {}),
+    };
+  }
 
   return {
     title: { absolute: seo.title },

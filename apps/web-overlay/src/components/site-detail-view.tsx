@@ -76,6 +76,7 @@ import { reportClick } from '@/lib/navhub-api/search'
 import { recordOfflineVisit } from '@/lib/offline-recent'
 import { SiteScreenshot } from '@/components/site-screenshot'
 import { SiteDecisionKit } from '@/components/site-decision-kit'
+import { SiteSubLinks } from '@/components/site-sub-links'
 import { consumeAltAttributionSource, type SiteDecision } from '@/lib/site-decision'
 import { healthDotClass, healthPillClass, isBotBlockStatus, siteHealthState, siteHealthTitle } from '@/lib/site-health'
 import { brokenSiteNotice, buildDeadLinkWaybackUrl, isDetailDeadLink } from '@/lib/dead-link'
@@ -102,6 +103,7 @@ import {
   SITE_REPORT_KIND_LABELS,
   type SiteReportKind,
 } from '@/lib/site-report'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 // 分面胶囊图标（标签与受控词表在 lib/site-facets，可单测）
 const FACET_ICONS: Record<string, LucideIcon> = {
@@ -909,16 +911,21 @@ export function SiteDetailView({
           </div>
         </div>
 
+        {/* 官网子站与快捷入口（2026-12-24 谷歌样板，只增不删）：展板后、决策套前；
+            无子站 actions 时组件不渲染，小站零影响 */}
+        <SiteSubLinks siteTitle={site.title} siteUrl={site.url} actions={site.actions} externalRel={externalRel} categoryTitle={category?.title ?? null} tags={site.tags} />
+
         {/* 首屏决策五件套（U-4/U-8）：价格/健康/名次/收藏/适合谁+截图，
             数据来自服务端下发的 initialDecision；替代来自真实 relations */}
         <SiteDecisionKit
           site={site}
           decision={initialDecision}
           categoryTitle={category?.title ?? null}
+          categorySlug={category?.slug ?? null}
           alternatives={relations
             .filter((r) => r.relationType === 'alternative')
             .map((r) => ({ title: r.targetTitle, siteId: r.targetSiteId ?? null,
-              href: r.targetSiteId ? `/site/${encodeURIComponent(r.targetSiteId)}` : null,
+              href: r.targetSiteId ? siteDetailPath({ id: r.targetSiteId, slug: r.targetSlug }) : null,
               note: r.note ?? null, toolFacts: r.targetToolFacts ?? null,
             }))}
           onReportFact={(detail) => openReportDialog({ kinds: ['wrong-fact'], detail })} />
@@ -1232,7 +1239,7 @@ export function SiteDetailView({
                       <div className="flex items-center gap-2">
                         {alt.targetSiteId ? (
                           <Link
-                            href={`/site/${alt.targetSiteId}`}
+                            href={siteDetailPath({ id: alt.targetSiteId, slug: alt.targetSlug })}
                             className="font-semibold text-sm hover:text-primary hover:underline truncate"
                           >
                             {alt.targetTitle}
@@ -1335,7 +1342,7 @@ export function SiteDetailView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Link
-                        href={`/site/${alt.id}`}
+                        href={siteDetailPath(alt)}
                         className="font-semibold text-sm hover:text-primary hover:underline truncate block"
                       >
                         {alt.title}
@@ -1420,7 +1427,7 @@ export function SiteDetailView({
                       </div>
                       <div className="font-semibold text-xs sm:text-sm truncate">
                         {eco.targetSiteId ? (
-                          <Link href={`/site/${eco.targetSiteId}`} className="hover:text-primary hover:underline">
+                          <Link href={siteDetailPath({ id: eco.targetSiteId, slug: eco.targetSlug })} className="hover:text-primary hover:underline">
                             {eco.targetTitle}
                           </Link>
                         ) : (
@@ -1534,7 +1541,7 @@ export function SiteDetailView({
                   >
                     <div className="flex items-center gap-2">
                       <Link
-                        href={`/site/${encodeURIComponent(s.id)}`}
+                        href={siteDetailPath(s)}
                         className="flex min-w-0 flex-1 items-center gap-3 group"
                       >
                         <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">
@@ -1637,7 +1644,7 @@ export function SiteDetailView({
                 >
                   <div className="flex items-center gap-2">
                     <Link
-                      href={`/site/${encodeURIComponent(s.id)}`}
+                      href={siteDetailPath(s)}
                       className="flex min-w-0 flex-1 items-center gap-3 group"
                     >
                       <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-muted/60 border border-border/50 p-1 flex items-center justify-center overflow-hidden">

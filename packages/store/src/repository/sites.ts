@@ -39,6 +39,7 @@ import {
 /** 站点 keyset 键表已迁 keyset.ts；转出保持 repository.ts 既有导入口径。 */
 export { SITE_KEYSET_KEYS, siteKeysetValues } from "../keyset.ts";
 import { SiteUrlConflictError } from "./site-url-conflict-error.ts";
+import { assignSiteSlugsBulk, reserveSiteSlug } from "./site-slug-assign.ts";
 export { SiteUrlConflictError };
 
 /** created_at 写入归一已随关系簇抽分迁至 dialect.ts；转出保持既有导入口径。 */
@@ -568,6 +569,16 @@ export async function getSite(repo: Repository, idOrUrl: string): Promise<Site |
     [idOrUrl],
   );
   if (byId[0]) return rowToSite(byId[0]);
+  // slug 路径（/site/{slug} 规范形态）：slug 恒小写 [a-z0-9-]，输入规范化后查；
+  // 排序兜底人工改库造出的重复 slug（唯一索引正常时至多一行）。
+  const slugKey = idOrUrl.trim().toLowerCase();
+  if (/^[a-z0-9][a-z0-9-]*$/.test(slugKey)) {
+    const bySlug = await repo.raw(
+      repo.selectSitesSql() + " WHERE s.slug = ? AND s.deleted_at IS NULL ORDER BY s.created_at ASC, s.id ASC LIMIT 1",
+      [slugKey],
+    );
+    if (bySlug[0]) return rowToSite(bySlug[0]);
+  }
   const byUrl = await repo.raw(
     repo.selectSitesSql() + " WHERE s.url = ? AND s.deleted_at IS NULL LIMIT 1",
     [idOrUrl],
@@ -730,13 +741,15 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
   // 这里直接"复活"该行：清 deleted_at 并覆盖内容，语义等价于重建。
   const deleted = await repo.getDeletedSite(id);
   if (deleted) {
+    // 复活保留旧 slug（URL 资产）；旧行 slug 为空才新分配
+    const slug = deleted.slug ?? (await reserveSiteSlug(repo, input, id));
     await repo.run(
-      `UPDATE sites SET url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = ?,
+      `UPDATE sites SET slug = ?, url = ?, url_key = ?, title = ?, description = ?, category_id = ?, sub_category_id = ?,
          icon_key = ?, status = ?, enabled = ?, sort = ?, featured = ?, source = ?,
          fts_tokens = ?, pinyin_full = ?, pinyin_initials = ?, metadata = ?, deleted_at = NULL, updated_at = ?
        WHERE id = ?`,
       [
-        input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
+        slug, input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
         input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
         input.enabled === false ? 0 : 1, input.sort ?? 0, input.featured ? 1 : 0,
         input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -758,13 +771,14 @@ export async function createSiteWithId(repo: Repository, input: SiteInput & { id
     if (!revived) throw new Error("复活站点后无法读回");
     return revived;
   }
+  const slug = await reserveSiteSlug(repo, input, id);
   await repo.run(
     `INSERT INTO sites (
-       id, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
+       id, slug, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
        weight, featured, source, fts_tokens, pinyin_full, pinyin_initials, metadata, created_at, updated_at
-     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+     ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
-      id, input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
+      id, slug, input.url, urlKey, input.title ?? input.url, input.description ?? null, input.categoryId,
       input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
       input.enabled === false ? 0 : 1, input.sort ?? 0, 0, input.featured ? 1 : 0,
       input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -894,21 +908,22 @@ export async function insertSitesBulk(
    * 站点行：多值 INSERT。sites 表 20 列 → 每行 20 个绑定参数，
    * 40 行 = 800 参数，对 SQLite 老构建的 999 上限留出余量。
    */
+  const slugs = await assignSiteSlugsBulk(repo, kept);
   const SITE_INSERT_CHUNK = 40;
   for (let i = 0; i < kept.length; i += SITE_INSERT_CHUNK) {
     const slice = kept.slice(i, i + SITE_INSERT_CHUNK);
     const values: string[] = [];
     const params: unknown[] = [];
-    for (const input of slice) {
+    for (const [offset, input] of slice.entries()) {
       const index = buildIndexFields({
         title: input.title ?? input.url,
         description: input.description,
         url: input.url,
         tags: input.tags,
       });
-      values.push("(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      values.push("(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
       params.push(
-        input.id, input.url, keyByInputId.get(input.id) ?? "", input.title ?? input.url, input.description ?? null, input.categoryId,
+        input.id, slugs[i + offset], input.url, keyByInputId.get(input.id) ?? "", input.title ?? input.url, input.description ?? null, input.categoryId,
         input.subCategoryId ?? null, input.iconKey ?? null, input.status ?? "active",
         input.enabled === false ? 0 : 1, input.sort ?? 0, 0, input.featured ? 1 : 0,
         input.source ?? "manual", index.ftsTokens, index.pinyinFull, index.pinyinInitials,
@@ -921,7 +936,7 @@ export async function insertSitesBulk(
     }
     await repo.run(
       `INSERT INTO sites (
-         id, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
+         id, slug, url, url_key, title, description, category_id, sub_category_id, icon_key, status, enabled, sort,
          weight, featured, source, fts_tokens, pinyin_full, pinyin_initials, metadata, created_at, updated_at
        ) VALUES ${values.join(",")}`,
       params,
@@ -971,6 +986,9 @@ export async function updateSite(repo: Repository, id: string, patch: SitePatch)
   // 后写者覆盖先写者（丢失更新）。
   const existing = await repo.getSite(id);
   if (!existing) return null;
+  // slug 冻结：patch.slug 一律忽略（改名/改 URL 不重写已发布 URL）；
+  // 存量行 slug 为空时借这次更新补齐（与启动回填同口径）。
+  const fillSlug = existing.slug ? null : await reserveSiteSlug(repo, { ...existing, url: patch.url ?? existing.url }, id);
 
   const title = patch.title ?? existing.title;
   const description = patch.description === undefined ? existing.description : patch.description;
@@ -1010,6 +1028,7 @@ export async function updateSite(repo: Repository, id: string, patch: SitePatch)
     assign("metadata", JSON.stringify(mergedMeta));
   }
 
+  if (fillSlug) assign("slug", fillSlug);
   params.push(id);
   await repo.run(`UPDATE sites SET ${sets.join(", ")} WHERE id = ?`, params);
   if (patch.tags !== undefined) await repo.setSiteTags(id, patch.tags);
@@ -1165,6 +1184,8 @@ export async function deleteSite(repo: Repository, id: string): Promise<boolean>
  */
 export interface SnapshotSiteWrite {
   id: string;
+  /** 快照携带的 slug：仅新建行采用（保 URL），存量行冻结不重写 */
+  slug?: string | null;
   url: string;
   title: string;
   description: string | null;
@@ -1617,13 +1638,30 @@ export async function listFacetsSummary(
   }
 
   const whereSql = wheres.join(" AND ");
+  // 治慢 A 步（2026-12-24，生产实测约 1410ms）：无类目/标签过滤时，
+  // SQLite planner 默认从 sites_patrol_idx 驱动（eligible 站逐个查分面
+  // PK + GROUP BY 临时 B-tree），新建的表达式覆盖索引
+  // site_facets_lower_key_val_site_idx 根本不被选用（真实 schema 合成
+  // 8000 站/38000 分面行 EXPLAIN 实证）。CROSS JOIN 是 SQLite 的连接序
+  // 栅栏：强制 site_facets 先行顺序扫表达式索引（免 GROUP BY 临时
+  // B-tree），sites 资格判定走 sites_elig_cover_idx 覆盖索引不回宽表；
+  // 同量级交错量测中位 109ms → 74ms，结果集逐字等价。
+  // 有过滤时不用栅栏：类目/标签选择性高，sites 驱动本就是好计划
+  //（合成类目过滤主查询约 1.5ms，强制全扫分面反而约 23ms）。
+  // PG 上 CROSS JOIN + WHERE 等值连接语义与 JOIN ON 相同，planner
+  // 自行选型（表达式索引同样可用）。
+  const facetJoin =
+    !filter.categoryId && !filter.tag
+      ? "FROM site_facets sf CROSS JOIN sites s"
+      : "FROM site_facets sf JOIN sites s ON s.id = sf.site_id";
+  const facetJoinWhere =
+    !filter.categoryId && !filter.tag ? `s.id = sf.site_id AND ${whereSql}` : whereSql;
   const sqlText = `
     SELECT LOWER(sf.facet_key) AS facet_key, LOWER(sf.facet_value) AS facet_value,
            COUNT(DISTINCT s.id) AS cnt
-      FROM site_facets sf
-      JOIN sites s ON s.id = sf.site_id
+      ${facetJoin}
       ${tagJoin}
-     WHERE ${whereSql}
+     WHERE ${facetJoinWhere}
      GROUP BY LOWER(sf.facet_key), LOWER(sf.facet_value)
      ORDER BY facet_key ASC, cnt DESC
   `;
@@ -1650,10 +1688,9 @@ export async function listFacetsSummary(
 
   const coveredRows = (await repo.raw(
     `SELECT LOWER(sf.facet_key) AS facet_key, COUNT(DISTINCT s.id) AS cnt
-       FROM site_facets sf
-       JOIN sites s ON s.id = sf.site_id
+       ${facetJoin}
        ${tagJoin}
-      WHERE ${whereSql}
+      WHERE ${facetJoinWhere}
         AND LOWER(sf.facet_value) NOT IN (?, ?)
       GROUP BY LOWER(sf.facet_key)`,
     [...params, FACET_UNKNOWN_VALUE, FACET_MISSING_VALUE],

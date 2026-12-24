@@ -17,7 +17,9 @@ import { createBrotliDecompress, createGunzip, createInflate, createZstdDecompre
  *   2. 解析后校验：先 DNS 解析再逐个检查 IP，挡 127.0.0.1.nip.io 指向内网的情况
  *   3. 重定向逐跳校验与 DNS 重绑定防护：手动跟随跳转，每一跳重新做 DNS + IP 校验，
  *      并用 node:http/https 的 lookup 回调把已校验 IP 固定到 socket；HTTPS 仍以
- *      原 hostname 做 SNI 与证书校验，agent:false 禁止跨策略复用连接。
+ *      原 hostname 做 SNI 与证书校验。外部路径 agent:false 禁止跨策略复用连接；
+ *      唯一例外是 hubGuardOptions 钉死的中枢 host 走 keep-alive 连接池（见
+ *      hubKeepAlivePool），池只由中枢路填充、外部路永不入池也永不取池。
  * 另加超时、响应体大小与跳数上限，避免被慢速/超大响应拖死。
  */
 export interface GuardOptions {
@@ -49,6 +51,30 @@ export interface GuardOptions {
    * 默认 false：总超时贯穿全程，慢速分包也不能绕过 timeoutMs。
    */
   headerTimeoutOnly?: boolean
+  /**
+   * 中枢 keep-alive 连接池标记（治慢小步 4，2026-12-24）：仅 hubGuardOptions
+   * 置 true。guardedFetch 还须本跳 host 与 allowedHosts 精确命中（非通配）
+   * 才真正入池——外部路即使误带标记、或 allowedHosts 是 *.example.com
+   * 通配写法，也保持 agent:false。safeFetch 恒不入池（不读此标记）。
+   *
+   * 为什么复用 socket 不破坏钉 IP/SSRF：池键为 hostname:port，池中 socket
+   * 只可能由中枢路建立——建立时 lookup 钉的是当次已校验 IP；复用不重解析
+   * DNS，反而把连接继续钉在已校验地址上。每请求仍逐跳做 host/端口白名单
+   * 与 resolveAndCheckAddresses（元数据/链路本地等永久阻断照拦），校验
+   * 不过根本走不到取池那一步。外部路 agent:false，从不填充也不取用池中
+   * socket，跨策略复用不存在。
+   */
+  hubKeepAlivePool?: boolean
+  /**
+   * 中枢流式长连接标记（2026-12-24 返修 ISSUE-2）：仅 hub 路由按 SSE 路径
+   * （isHubStreamingPath）置 true。流式路走独立 Agent 池，不与普通中枢请求
+   * 共用 maxSockets——否则 32 条 SSE 长流占满普通池，/api/me、search 等
+   * 全部排队至超时。入池双条件不变：仍须 hubKeepAlivePool + allowedHosts
+   * 精确命中，本标记只决定进哪个池；无 hubKeepAlivePool 时本标记无效。
+   * 不能拿 headerTimeoutOnly 当流式判据：hub 路由对全部请求都置它
+   * （非流式总超时靠外层 deadline），那样整个 hub 路由都会被踢出普通池。
+   */
+  hubStreamingPool?: boolean
 }
 
 
@@ -432,6 +458,9 @@ const NO_RESPONSE_BODY_STATUS = new Set([204, 205, 304])
  */
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 
+/** 幂等方法：池中 stale socket 被掐时可安全换新连接重发（见 guardedFetch） */
+const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS'])
+
 interface PreparedBody {
   data: string | Uint8Array | undefined
   contentType: string | undefined
@@ -602,6 +631,51 @@ type RawResponse =
   | { kind: 'streaming'; status: number; headers: Headers; response: Response }
 
 /**
+ * 中枢 keep-alive 连接池（模块单例，http/https 各一份）。
+ * maxSockets 32 封顶并发连接（治慢小步 4：此前 agent:false 每请求新建 TCP，
+ * TIME_WAIT 与建连成本全压在 2 核与 api 的 accept 上）；maxFreeSockets 同为
+ * 32，空闲 socket 不无界滞留。空闲回收靠上游 keepAliveTimeout 关连接后
+ * Agent 自动摘除；stale socket 被掐的重试口径见 guardedFetch。
+ */
+const hubHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 32 })
+const hubHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 32 })
+
+/**
+ * 中枢流式长连接池（SSE，2026-12-24 返修 ISSUE-2）：与普通池分开封顶。
+ * 每条 SSE 全程占 1 个 socket 推流数分钟，共池时 32 条长流即可占满普通池、
+ * 其余中枢请求排队至超时。流式池 maxSockets 同为 32（超出的 SSE 排队等
+ * 响应头，受 headerTimeoutOnly 的头超时有界约束），maxFreeSockets 8——
+ * 长流结束回池的空闲连接留少量复用即可。两池合计最坏 64 条到中枢的连接，
+ * 2 核小机可承受；普通池口径不变。
+ */
+const hubStreamingHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 8 })
+const hubStreamingHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 8 })
+
+/**
+ * 本跳是否走中枢连接池：须 hubKeepAlivePool 标记 + allowedHosts 精确命中
+ * 本跳 host（通配 *. 不算）。不满足一律 false（agent:false 老口径）。
+ * 满足时 hubStreamingPool 只决定进流式池还是普通池，不放宽入池条件。
+ */
+function hubPoolAgent(
+  url: URL,
+  hopHost: string,
+  opts: GuardOptions,
+): http.Agent | https.Agent | false {
+  if (!opts.hubKeepAlivePool || !opts.allowedHosts) return false
+  const exact = opts.allowedHosts.some(
+    (h) => h.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '') === hopHost.toLowerCase(),
+  )
+  if (!exact) return false
+  if (opts.hubStreamingPool) {
+    return url.protocol === 'https:' ? hubStreamingHttpsAgent : hubStreamingHttpAgent
+  }
+  return url.protocol === 'https:' ? hubHttpsAgent : hubHttpAgent
+}
+
+/** 连接失败错误上携带的复用标记：true = 死在池中复用的 stale socket 上 */
+type ConnectionFailureError = Error & { reusedSocket?: boolean }
+
+/**
  * 唯一真正发出网络包的地方。HTTP/HTTPS 都把已校验 IP 交给 lookup 固定到 socket；
  * HTTPS 的 hostname/servername 保留原域名，证书校验仍由 node:https 完成。
  */
@@ -622,8 +696,14 @@ function requestOnce(args: {
    * false（默认）= 总超时贯穿全程，慢速分包也不能绕过 timeoutMs。
    */
   headerTimeoutOnly?: boolean
+  /**
+   * 连接池 Agent（仅中枢路由 hubPoolAgent 给出）；缺省 false = 每请求新建
+   * 连接，外部 SSRF 路径与 safeFetch 恒走此口径。Agent 建新连接时 lookup
+   * 钉 IP 照常透传生效（实测 Node 24），复用 socket 不重解析。
+   */
+  agent?: http.Agent | https.Agent | false
 }): Promise<RawResponse> {
-  const { url, hostname, pinnedIp, method, headers, body, timeoutMs, maxBytes, signal, bufferBody, headerTimeoutOnly } = args
+  const { url, hostname, pinnedIp, method, headers, body, timeoutMs, maxBytes, signal, bufferBody, headerTimeoutOnly, agent } = args
   const isHttps = url.protocol === 'https:'
 
   return new Promise<RawResponse>((resolvePromise, rejectPromise) => {
@@ -656,6 +736,11 @@ function requestOnce(args: {
     // 请求失败入口：已结算则忽略，否则终结请求
     const fail = (error: Error) => {
       if (settled) return
+      // 标记是否死在池中复用的 stale socket 上：guardedFetch 据此决定
+      // 幂等方法换新连接重试、非幂等绝不重发（请求可能已被上游处理）。
+      if (reqRef.current?.reusedSocket) {
+        ;(error as ConnectionFailureError).reusedSocket = true
+      }
       terminate(error)
     }
     // 缓冲模式收尾：响应体读完后结算为 buffered 结果
@@ -685,7 +770,7 @@ function requestOnce(args: {
       path: url.pathname + url.search,
       method,
       headers: requestHeaders,
-      agent: false,
+      agent: agent ?? false,
       lookup: deferredPinnedLookup({ address: pinnedIp, family: isIP(pinnedIp) }),
       ...(isHttps && isIP(hostname) === 0 ? { servername: hostname } : {}),
     }
@@ -861,9 +946,18 @@ export async function guardedFetch(
     // 多候选连接失败换下一个已校验 IP（见 isConnectionFailure 注释）。
     // 仅在尚未收到任何响应字节时可重试：一旦拿到 result，响应体可能已被消费，
     // 此时再重试会重复副作用；安全拦截/超时/abort 一律不重试。
+    // 中枢连接池 stale socket（上游已关空闲连接、复用时被掐）同理：
+    // 幂等方法循环重试——api 重启/容器重建后池中可同时有多条 stale，
+    // 只重试一次仍会抽到第二条而失败（2026-12-24 返修 ISSUE-1，探针实证）。
+    // 每轮重试必销毁一条 distinct stale socket（Agent 已摘除），池中空闲
+    // 上限 maxFreeSockets 32 天然有界；再加显式上限 32 兜底防病态上游。
+    // 非幂等方法绝不重发——请求可能已被上游处理，重发即重复副作用，
+    // 宁可把失败抛给调用方。新建连接上的连接失败维持既有换候选口径。
     let result: RawResponse | undefined
     let lastError: unknown
-    for (const candidate of resolvedIps) {
+    let staleRetries = 0
+    for (let i = 0; i < resolvedIps.length; i++) {
+      const candidate = resolvedIps[i]!
       try {
         result = await requestOnce({
           url: current,
@@ -878,11 +972,18 @@ export async function guardedFetch(
           bufferBody: false,
           // 流式长连接（视频流）可把超时收敛到响应头阶段，见 GuardOptions.headerTimeoutOnly
           headerTimeoutOnly: opts.headerTimeoutOnly ?? false,
+          agent: hubPoolAgent(current, hopHost, opts),
         })
         break
       } catch (err) {
         if (!isConnectionFailure(err) || err === lastError) throw err
+        const reusedSocket = (err as ConnectionFailureError).reusedSocket === true
+        if (reusedSocket && !IDEMPOTENT_METHODS.has(method)) throw err
         lastError = err
+        if (reusedSocket && staleRetries < 32) {
+          staleRetries++
+          i-- // 同一候选 IP 重试：下一轮或抽下一条 stale（再销毁）或走新连接
+        }
         continue
       }
     }
@@ -1068,6 +1169,8 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
       maxBytes: opts.maxBytes,
       signal: opts.signal ?? null,
       bufferBody: true,
+      // 不传 agent：safeFetch 恒 agent:false，即使调用方 spread 了 hubGuardOptions
+      // 也不入中枢池（对外出口不跨策略复用连接）。
     })
     if (result.kind !== 'buffered') throw new Error('SSRF 请求层返回了意外响应')
 
@@ -1137,6 +1240,9 @@ export function hubGuardOptions(base: string): Partial<GuardOptions> {
     allowPrivateNetworks: true,
     allowedHosts: [u.hostname],
     allowedPorts: [...new Set([port, 80, 443])],
+    // 中枢是固定内网 host、高频 BFF 代理：走 keep-alive 连接池（治慢小步 4）。
+    // 入池仍须本跳 host 精确命中 allowedHosts，见 hubPoolAgent。
+    hubKeepAlivePool: true,
   }
 }
 

@@ -1160,6 +1160,7 @@ ${candidateContext}
           if (found) {
             altMatch = {
               id: found.id,
+              slug: found.slug ?? null,
               title: found.title,
               url: found.url,
               reason: parsed.alternativeTool.reason || "备选平替方案",
@@ -1172,6 +1173,7 @@ ${candidateContext}
           actionSummary: parsed.actionSummary || `针对「${q}」的极速实操方案`,
           primaryTool: {
             id: primaryMatch.id,
+            slug: primaryMatch.slug ?? null,
             title: primaryMatch.title,
             url: primaryMatch.url,
             whyBest: parsed.primaryTool.whyBest || (primaryMatch.description || "").slice(0, 50),

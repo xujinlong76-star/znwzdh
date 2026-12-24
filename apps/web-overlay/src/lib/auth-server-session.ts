@@ -56,7 +56,7 @@ export async function readServerSession(): Promise<ServerSession | null> {
       redirect: 'manual',
       signal: AbortSignal.timeout(5000),
     })
-    if (!res.ok) return null
+    if (!res.ok) { void res.body?.cancel().catch(() => {}); return null }
 
     const data = (await res.json()) as {
       userId?: unknown

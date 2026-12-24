@@ -38,6 +38,7 @@ import { useSiteViewModel } from '@/components/site-view-context'
 import { externalLinkRelAttr } from '@/lib/site-settings'
 import { detectDiscoveryIntent } from '@/lib/search-discovery-intent'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 
 const RECENT_SIMILAR_HISTORY_KEY = 'navhub.similar.history.v1'
@@ -641,7 +642,7 @@ export function SearchPaletteSimilarTab({
                           <div className="flex items-center gap-1">
                             <span className="font-mono text-[10px] font-bold text-muted-foreground">#{idx + 1}</span>
                             <Link
-                              href={`/site/${item.site.id}`}
+                              href={siteDetailPath(item.site)}
                               onClick={onClosePanel}
                               className="truncate text-xs sm:text-sm font-semibold text-foreground hover:text-primary"
                             >

@@ -37,6 +37,7 @@ import { SearchCommandPanel, SearchPanelBottomBar } from '@/components/search/Se
 import { AlgorithmHudBadge } from '../algorithm-hud-badge'
 import type { SearchPaletteController } from '@/hooks/use-search-palette-controller'
 import { humanizeCollectionDescription } from '@/lib/public-copy'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /** 添加自定义站点弹窗（P1 #8）：与 navigation-content 同款懒加载，Radix Dialog 不进首屏 */
 const AddSiteDialog = dynamic(
@@ -1504,7 +1505,7 @@ export function SearchPaletteResultsPanel({ c, header, pluginSection }: { c: Sea
                         <div className="flex items-center gap-1 flex-shrink-0">
                           {rel.sourceSite && (
                             <Button asChild size="sm" variant="outline" className="h-7 text-xs px-2.5">
-                              <Link href={`/site/${rel.sourceSite.id}`} onClick={() => setIsFocused(false)}>
+                              <Link href={siteDetailPath(rel.sourceSite)} onClick={() => setIsFocused(false)}>
                                 详情
                               </Link>
                             </Button>

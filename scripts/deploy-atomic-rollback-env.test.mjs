@@ -20,8 +20,12 @@ describe('deploy-atomic rollback env fingerprint', () => {
   });
   it('回滚在重建容器前恢复指纹', () => {
     const rollback = sh.slice(sh.indexOf('if [[ "$MODE" == "rollback" ]]'), sh.indexOf('check_baseline\n'));
-    expect(rollback).toContain('restore_env_version');
-    expect(rollback.indexOf('restore_env_version')).toBeLessThan(rollback.indexOf('docker compose up'));
+    // 先落变量再断言存在+顺序（与上条同写法）：内联 indexOf 比较在
+    // restore_env_version 缺失时 -1 < docker 位置恒真、假绿（伪守卫 C1）。
+    const restoreCall = rollback.indexOf('restore_env_version');
+    const composeUp = rollback.indexOf('docker compose up');
+    expect(restoreCall).toBeGreaterThan(-1);
+    expect(composeUp).toBeGreaterThan(restoreCall);
   });
   it('原本缺失的键回滚时删除，非法值不注入', () => {
     expect(sh).toContain('sed -i "/^${key}=/d" "$tmp_env"');

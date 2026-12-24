@@ -19297,6 +19297,20 @@
                 "中文",
                 "搜索"
               ]
+            },
+            {
+              "id": "nav-42964ed5bfaf",
+              "hubId": "nav-42964ed5bfaf",
+              "title": "360官网",
+              "href": "https://www.360.cn/",
+              "description": "360 集团官网，安全、搜索与人工智能产品入口",
+              "icon": "https://www.360.cn/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "安全"
+              ]
             }
           ]
         },
@@ -19356,6 +19370,62 @@
                 "免费",
                 "中文",
                 "新闻"
+              ]
+            },
+            {
+              "id": "nav-1445d428550e",
+              "hubId": "nav-1445d428550e",
+              "title": "腾讯集团",
+              "href": "https://www.tencent.com/",
+              "description": "腾讯控股集团官网，公司介绍、业务版图与投资者关系",
+              "icon": "https://www.tencent.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "集团官网"
+              ]
+            },
+            {
+              "id": "nav-9d1f5cefc269",
+              "hubId": "nav-9d1f5cefc269",
+              "title": "字节跳动",
+              "href": "https://www.bytedance.com/",
+              "description": "字节跳动集团官网，抖音、今日头条、飞书等产品矩阵入口",
+              "icon": "https://www.bytedance.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "集团官网"
+              ]
+            },
+            {
+              "id": "nav-d9a859b36f88",
+              "hubId": "nav-d9a859b36f88",
+              "title": "网易集团",
+              "href": "https://www.netease.com/",
+              "description": "网易集团官网，门户、游戏、音乐与邮箱等业务入口",
+              "icon": "https://www.netease.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "集团官网"
+              ]
+            },
+            {
+              "id": "nav-aa6e181a2c43",
+              "hubId": "nav-aa6e181a2c43",
+              "title": "阿里巴巴集团",
+              "href": "https://www.alibabagroup.com/",
+              "description": "阿里巴巴集团官网，电商、云计算与本地生活业务版图",
+              "icon": "https://www.alibabagroup.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "集团官网"
               ]
             }
           ]
@@ -21006,6 +21076,20 @@
                 "直播相亲",
                 "红娘助友"
               ]
+            },
+            {
+              "id": "nav-4418c7e8be69",
+              "hubId": "nav-4418c7e8be69",
+              "title": "微信网页版",
+              "href": "https://wx.qq.com/",
+              "description": "微信官方网页版扫码登录页，登录可用性以扫码后提示为准，部分账号受限",
+              "icon": "https://wx.qq.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "聊天",
+                "社交"
+              ]
             }
           ]
         },
@@ -21234,6 +21318,34 @@
                 "品牌特卖",
                 "服饰美妆"
               ]
+            },
+            {
+              "id": "nav-2a432319b124",
+              "hubId": "nav-2a432319b124",
+              "title": "小米官网",
+              "href": "https://www.xiaomi.com/",
+              "description": "小米集团官网，手机、汽车与智能硬件产品与品牌介绍",
+              "icon": "https://www.xiaomi.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "硬件"
+              ]
+            },
+            {
+              "id": "nav-8a8db9ae95eb",
+              "hubId": "nav-8a8db9ae95eb",
+              "title": "华为",
+              "href": "https://www.huawei.com/",
+              "description": "华为集团官网，终端、云计算与通信设备产品与品牌介绍",
+              "icon": "https://www.huawei.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "硬件"
+              ]
             }
           ]
         },
@@ -21448,6 +21560,20 @@
                 "中文",
                 "外卖"
               ]
+            },
+            {
+              "id": "nav-4417d7a2a25d",
+              "hubId": "nav-4417d7a2a25d",
+              "title": "饿了么",
+              "href": "https://www.ele.me/",
+              "description": "饿了么外卖平台，餐饮外卖与即时零售配送",
+              "icon": "https://www.ele.me/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "外卖"
+              ]
             }
           ]
         },
@@ -21516,6 +21642,48 @@
                 "免费",
                 "中文",
                 "本地生活"
+              ]
+            },
+            {
+              "id": "nav-acda4950d034",
+              "hubId": "nav-acda4950d034",
+              "title": "中国移动",
+              "href": "https://www.10086.cn/",
+              "description": "中国移动官方网上营业厅，话费查询、套餐办理与充值缴费",
+              "icon": "https://www.10086.cn/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "运营商"
+              ]
+            },
+            {
+              "id": "nav-516bfd6fd958",
+              "hubId": "nav-516bfd6fd958",
+              "title": "中国联通",
+              "href": "https://www.10010.com/",
+              "description": "中国联通官方网上营业厅，话费查询、套餐办理与充值缴费",
+              "icon": "https://www.10010.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "运营商"
+              ]
+            },
+            {
+              "id": "nav-08dd00d3abeb",
+              "hubId": "nav-08dd00d3abeb",
+              "title": "中国电信",
+              "href": "https://www.189.cn/",
+              "description": "中国电信官方网上营业厅，话费查询、套餐办理与宽带服务",
+              "icon": "https://www.189.cn/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "运营商"
               ]
             }
           ]
@@ -22029,6 +22197,20 @@
                 "免费",
                 "支付",
                 "生活缴费"
+              ]
+            },
+            {
+              "id": "nav-bf38641c5847",
+              "hubId": "nav-bf38641c5847",
+              "title": "蚂蚁集团",
+              "href": "https://www.antgroup.com/",
+              "description": "蚂蚁集团官网，支付宝、数字支付与金融科技业务介绍",
+              "icon": "https://www.antgroup.com/favicon.ico",
+              "enabled": true,
+              "tags": [
+                "免费",
+                "中文",
+                "金融科技"
               ]
             }
           ]

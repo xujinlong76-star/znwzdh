@@ -270,8 +270,8 @@
       "batch": "批一基线刷新登记（2026-12-06 落地时按 main 实测）"
     },
     "apps/web-overlay/src/components/similar-hub-client.tsx": {
-      "lines": 1009,
-      "batch": "2026-12-14 收紧 1014→1010；原批次：批一基线刷新登记（2026-12-06 落地时按 main 实测）"
+      "lines": 958,
+      "batch": "2026-12-24 收紧 1009→958：常量/类型/历史读写提取 similar-hub-support.ts（每小时维护 20:28，实际 958 行）；原批次：2026-12-14 收紧 1014→1010；原批次：批一基线刷新登记（2026-12-06 落地时按 main 实测）"
     },
     "apps/web-overlay/src/app/admin/jobs/page.tsx": {
       "lines": 1008,

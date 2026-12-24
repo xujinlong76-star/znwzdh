@@ -45,7 +45,8 @@ describe('分类页结构', () => {
     expect(page).toContain('safeDecodeParam')
     expect(page).toContain('notFound()')
     // 站点内链在主体视图里渲染（page.tsx 只是壳）
-    expect(board).toContain('/site/${encodeURIComponent(site.id)}')
+    // 2026-12-24 实查：详情内链统一走 siteDetailPath(site)（slug 优先）
+    expect(board).toContain('href={siteDetailPath(site)}')
   })
 
   it('H1 只渲染分类名，不再硬拼「工具」后缀', () => {

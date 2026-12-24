@@ -104,6 +104,8 @@ export interface SearchResponse {
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
+      hoverDescription?: string | null;
+      seoDescription?: string | null;
       iconKey?: string | null;
       screenshotKey?: string | null;
       subCategoryId?: string | null;
@@ -175,6 +177,8 @@ export interface SearchResponse {
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
+      hoverDescription?: string | null;
+      seoDescription?: string | null;
       iconKey?: string | null;
       screenshotKey?: string | null;
       subCategoryId?: string | null;
@@ -230,6 +234,8 @@ export type SiteListResponse = ({
   titleEn?: string | null;
   description?: string | null;
   descriptionEn?: string | null;
+  hoverDescription?: string | null;
+  seoDescription?: string | null;
   iconKey?: string | null;
   screenshotKey?: string | null;
   subCategoryId?: string | null;
@@ -347,6 +353,8 @@ export interface RankTrendingResponse {
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
+      hoverDescription?: string | null;
+      seoDescription?: string | null;
       iconKey?: string | null;
       screenshotKey?: string | null;
       subCategoryId?: string | null;
@@ -399,6 +407,8 @@ export interface RankNewResponse {
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
+      hoverDescription?: string | null;
+      seoDescription?: string | null;
       iconKey?: string | null;
       screenshotKey?: string | null;
       subCategoryId?: string | null;
@@ -973,6 +983,8 @@ export interface SitePayload {
   titleEn?: string | null;
   description?: string | null;
   descriptionEn?: string | null;
+  hoverDescription?: string | null;
+  seoDescription?: string | null;
   iconKey?: string | null;
   screenshotKey?: string | null;
   subCategoryId?: string | null;
@@ -1181,6 +1193,8 @@ export interface FavoritesListResponse {
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
+      hoverDescription?: string | null;
+      seoDescription?: string | null;
       iconKey?: string | null;
       screenshotKey?: string | null;
       subCategoryId?: string | null;
@@ -2128,6 +2142,8 @@ export interface CollectionDetailResponse {
     titleEn?: string | null;
     description?: string | null;
     descriptionEn?: string | null;
+    hoverDescription?: string | null;
+    seoDescription?: string | null;
     iconKey?: string | null;
     screenshotKey?: string | null;
     subCategoryId?: string | null;
@@ -2809,6 +2825,8 @@ export interface FavoriteCreateResponse {
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
+      hoverDescription?: string | null;
+      seoDescription?: string | null;
       iconKey?: string | null;
       screenshotKey?: string | null;
       subCategoryId?: string | null;
@@ -2868,6 +2886,8 @@ export interface FavoriteUpdateResponse {
       titleEn?: string | null;
       description?: string | null;
       descriptionEn?: string | null;
+      hoverDescription?: string | null;
+      seoDescription?: string | null;
       iconKey?: string | null;
       screenshotKey?: string | null;
       subCategoryId?: string | null;
@@ -3022,6 +3042,8 @@ export interface SiteBatchResponse {
     titleEn?: string | null;
     description?: string | null;
     descriptionEn?: string | null;
+    hoverDescription?: string | null;
+    seoDescription?: string | null;
     iconKey?: string | null;
     screenshotKey?: string | null;
     subCategoryId?: string | null;

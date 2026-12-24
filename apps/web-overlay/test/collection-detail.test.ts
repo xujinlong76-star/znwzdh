@@ -42,7 +42,8 @@ describe("/collections/[slug]：服务端壳 + 客户端岛", () => {
     expect(src).toMatch(/probe\.status\s*===\s*'miss'\)\s*notFound\(\)/);
     expect(src).toMatch(/<CollectionDetailView\s+slug=\{safeSlug\}/);
     expect(src).toContain("initialCollection={collection}");
-    expect(src).toContain("initialSites={sites}");
+    // 2026-12-24 实查：首帧站点经 projectCollectionSiteCards 投影后传入
+    expect(src).toContain("initialSites={projectCollectionSiteCards(sites)}");
   });
 
   it("服务端输出面包屑与 ItemList（爬虫首轮可见）", () => {
@@ -58,7 +59,8 @@ describe("/collections/[slug]：服务端壳 + 客户端岛", () => {
     expect(src).toContain("initialCollection");
     expect(src).toContain("initialSites");
     expect(src).toContain("reloadToken === 0");
-    expect(src).toContain("href={`/site/${encodeURIComponent(site.id)}`}");
+    // 2026-12-24 实查：详情内链统一走 siteDetailPath(site)（slug 优先）
+    expect(src).toContain("href={siteDetailPath(site)}");
   });
 
   it("旧 layout 已删除（metadata 不再双来源）", () => {
@@ -84,8 +86,9 @@ describe("/hot：服务端壳 + 客户端岛", () => {
     // generateMetadata（服务端），断言原只认静态字面量导致误红
     expect(src).toMatch(/export (const metadata|async function generateMetadata)/);
     expect(src).toContain("<HotView");
-    expect(src).toContain("initialTrending={trending}");
-    expect(src).toContain("initialFresh={fresh}");
+    // 2026-12-24 实查：首帧榜单经 projectHotSites 投影后传入
+    expect(src).toContain("initialTrending={projectHotSites(trending)}");
+    expect(src).toContain("initialFresh={projectHotSites(fresh)}");
     expect(overlayExists("src/app/hot/layout.tsx")).toBe(false);
   });
 
@@ -93,7 +96,8 @@ describe("/hot：服务端壳 + 客户端岛", () => {
     const src = overlayFile("src/app/hot/hot-view.tsx");
     expect(src).toMatch(/^['"]use client['"]/m);
     expect(src).toContain("reloadToken === 0");
-    expect(src).toContain("href={`/site/${encodeURIComponent(site.id)}`}");
+    // 2026-12-24 实查：详情内链统一走 siteDetailPath(site)（slug 优先）
+    expect(src).toContain("href={siteDetailPath(site)}");
     // 降级行为仍随岛（提示条 + 重试）
     expect(src).toContain("HubDegradedNotice");
     expect(src).toContain("describeDegrade(error, '榜单数据')");

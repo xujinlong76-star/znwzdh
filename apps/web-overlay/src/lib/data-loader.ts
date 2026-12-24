@@ -134,6 +134,7 @@ export function processNavigationSubItem(item: NavigationSubItemRaw): Navigation
     // 消费方 siteDetailPath 缺省退 id（首屏瘦身口径不变）。
     if (item.slug) processed.slug = item.slug
     if (item.description !== undefined) processed.description = item.description
+    if (item.hoverDescription) processed.hoverDescription = item.hoverDescription
     if (item.icon !== undefined) processed.icon = item.icon
     if (item.tags !== undefined) processed.tags = item.tags
     /**

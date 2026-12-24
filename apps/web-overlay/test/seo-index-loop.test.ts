@@ -197,10 +197,22 @@ describe('SEO 收录闭环：sitemap 收录的页必须可索引', () => {
 
   it('robots.ts 的 Disallow 不命中任何 sitemap 收录路径', () => {
     const src = read(ROBOTS_SRC)
-    const block = src.match(/disallow\s*:\s*\[([\s\S]*?)\]/)
+    // 2026-12-24 起三组 rules 共用 DISALLOW 常量（分引擎显式分组），
+    // 清单只在常量定义处出现一次；旧形态是 disallow: [...] 内联数组。
+    // 两种形态都解析真实清单，不在测试里复制一份期望清单。
+    const block =
+      src.match(/const\s+DISALLOW\s*=\s*\[([\s\S]*?)\]/) ??
+      src.match(/disallow\s*:\s*\[([\s\S]*?)\]/)
     expect(block).toBeTruthy()
     const disallow = [...(block?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1])
     expect(disallow).toEqual(expect.arrayContaining(['/admin', '/api/', '/s/']))
+    // 共用常量形态下，每组 rules 必须引用同一 DISALLOW，不许某组私自
+    // 换一份更严的清单（分引擎只做显式声明，口径与 * 逐字一致）。
+    if (/const\s+DISALLOW\s*=/.test(src)) {
+      const refs = [...src.matchAll(/disallow\s*:\s*([A-Za-z_$][\w$]*|\[)/g)].map((m) => m[1])
+      expect(refs.length).toBeGreaterThanOrEqual(1)
+      expect(refs.every((r) => r === 'DISALLOW')).toBe(true)
+    }
     const conflicts = parseStaticPaths().filter((p) =>
       disallow.some((d) => (d.endsWith('/') ? p.startsWith(d) : p === d || p.startsWith(`${d}/`))),
     )

@@ -67,7 +67,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                 { status: 400 }
             )
         }
-        const { action, reason } = await request.json()
+        const { action, reason, reasonCode } = await request.json()
 
         if (!action || !['approve', 'reject'].includes(action)) {
             return NextResponse.json(
@@ -100,7 +100,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                         {
                             method: 'PATCH',
                             headers,
-                            body: JSON.stringify({ action, reason }),
+                            body: JSON.stringify({ action, reason, reasonCode }),
                         },
                     )
                 ).response

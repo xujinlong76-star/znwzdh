@@ -57,6 +57,11 @@ import { migrateCategoryTreeRestructure, rollbackCategoryTreeRestructure } from 
 import { migrateLegacyTokenExpiry } from "./legacy-token-expiry.ts";
 import { LANG_TO_LANGUAGE_VERSION, migrateLangToLanguage, rollbackLangToLanguage } from "./lang-to-language.ts";
 import { migrateHoverSeoFields, rollbackHoverSeoFields } from "./hover-seo-fields.ts";
+import {
+  SUBMISSION_REASON_CODE_VERSION,
+  migrateSubmissionReasonCode,
+  rollbackSubmissionReasonCode,
+} from "./submission-reason-code.ts";
 
 export interface MigrationRecord {
   version: string;
@@ -825,6 +830,16 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
       if ((await migrateLangToLanguage(db)).deferred) return { deferred: true };
     },
   },
+  {
+    // 2026-12-24 投稿闭环 A+B（156 订正 A）：reason_code 新版本追加在
+    // 20261224_hover_seo_fields 之后（表尾），禁进已记账旧版本语句表。
+    version: SUBMISSION_REASON_CODE_VERSION,
+    checksum: "v1_submission_reason_code",
+    name: "投稿驳回原因码列 submission_reviews.reason_code",
+    up: async (db: Db) => {
+      await migrateSubmissionReasonCode(db);
+    },
+  },
 ];
 
 /**
@@ -961,6 +976,10 @@ export const MIGRATION_ROLLBACKS: Record<
   [LANG_TO_LANGUAGE_VERSION]: {
     rollback: rollbackLangToLanguage,
     note: "只撤销本批有来源且未变动的行，保留原有 language.zh 及其他分面",
+  },
+  [SUBMISSION_REASON_CODE_VERSION]: {
+    rollback: rollbackSubmissionReasonCode,
+    note: "只清 submission_reviews.reason_code 值（列保留）；先部署旧代码再回滚",
   },
 };
 

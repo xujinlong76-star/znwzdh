@@ -182,7 +182,7 @@ describe("PATCH /api/submissions/:id 原因生成的额度闸门", () => {
     const res = await app.inject({
       method: "PATCH",
       url: `/api/submissions/${siteId}`,
-      payload: { action: "reject", reason: "内部备注" },
+      payload: { action: "reject", reason: "内部备注", reasonCode: "other" },
     });
 
     expect(res.statusCode).toBe(200);

@@ -35,7 +35,7 @@ function submission(headers: Record<string, string> = signed(AUTHOR), extra = {}
   });
 }
 function reviewSite(id: string, action: "approve" | "reject", headers = adminHeaders) {
-  return app.inject({ method: "PATCH", url: `/api/submissions/${id}`, headers, payload: { action, reason: "private-review-reason" } });
+  return app.inject({ method: "PATCH", url: `/api/submissions/${id}`, headers, payload: { action, reason: "private-review-reason", ...(action === "reject" ? { reasonCode: "other" } : {}) } });
 }
 function theme(name: string, version = "1.0.0") {
   return {

@@ -143,10 +143,10 @@ describe("收录反馈：审核汇报 + 个人查询", () => {
     const siteId = await makeSubmission(identity, "https://rereject.example/");
     const headers = { authorization: "Bearer feedback-admin-token" };
     // 第一次拒绝：写 pending→archived
-    const first = await app.inject({ method: "PATCH", url: `/api/submissions/${siteId}`, headers, payload: { action: "reject", reason: "第一次理由" } });
+    const first = await app.inject({ method: "PATCH", url: `/api/submissions/${siteId}`, headers, payload: { action: "reject", reason: "第一次理由", reasonCode: "low_quality" } });
     expect(first.statusCode).toBe(200);
     // 第二次拒绝：状态已是 archived（早退分支），但原因说明更新必须落库
-    const second = await app.inject({ method: "PATCH", url: `/api/submissions/${siteId}`, headers, payload: { action: "reject", reason: "补充更具体的理由" } });
+    const second = await app.inject({ method: "PATCH", url: `/api/submissions/${siteId}`, headers, payload: { action: "reject", reason: "补充更具体的理由", reasonCode: "needs_info" } });
     expect(second.statusCode).toBe(200);
     const items = await ctx.repo.listSubmissionFeedback(identity);
     expect(items).toHaveLength(1);

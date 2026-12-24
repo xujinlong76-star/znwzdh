@@ -1336,7 +1336,7 @@ describe("投稿审核收编中枢（GET/PATCH /api/submissions）", () => {
     const audit = (await app.inject({ method: "GET", url: "/api/admin/audit?action=submission.approve&limit=50" })).json();
     expect(audit.items.some((a: any) => a.target === created.id)).toBe(true);
 
-    const reject = await app.inject({ method: "PATCH", url: "/api/submissions/" + num, payload: { action: "reject", reason: "暂不收录" } });
+    const reject = await app.inject({ method: "PATCH", url: "/api/submissions/" + num, payload: { action: "reject", reason: "暂不收录", reasonCode: "other" } });
     expect(reject.statusCode).toBe(200);
     expect((await app.inject({ method: "GET", url: "/api/sites/" + created.id })).json().status).toBe("archived");
     const rejectAudit = (await app.inject({ method: "GET", url: "/api/admin/audit?action=submission.reject&limit=50" })).json();
@@ -1352,7 +1352,7 @@ describe("投稿审核收编中枢（GET/PATCH /api/submissions）", () => {
     const res = await app.inject({
       method: "PATCH",
       url: "/api/submissions/" + manual.id,
-      payload: { action: "reject", reason: "越权尝试" },
+      payload: { action: "reject", reason: "越权尝试", reasonCode: "other" },
     });
     expect(res.statusCode).toBe(404);
     // 状态必须原样保留，不能被审核接口顺手归档

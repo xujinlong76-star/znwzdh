@@ -64,6 +64,9 @@ export default function SubmissionsPage() {
     const [showDetailDialog, setShowDetailDialog] = useState(false)
     const [showRejectDialog, setShowRejectDialog] = useState(false)
     const [rejectReason, setRejectReason] = useState('')
+    // 驳回原因码必选（与 @navhub/core SubmissionReasonCode 同枚举/文案；
+    // A+B 同 PR：服务端 reject 无码 400，本页必须同批带码）
+    const [rejectReasonCode, setRejectReasonCode] = useState('')
     const [actionLoading, setActionLoading] = useState(false)
 
     // 按状态拉取投稿列表
@@ -121,7 +124,7 @@ export default function SubmissionsPage() {
             const response = await fetch(`/api/submissions/${selectedSubmission.number}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'reject', reason: rejectReason })
+                body: JSON.stringify({ action: 'reject', reason: rejectReason, reasonCode: rejectReasonCode })
             })
             const data = await response.json()
             if (data.success) {
@@ -129,6 +132,7 @@ export default function SubmissionsPage() {
                 setShowRejectDialog(false)
                 setShowDetailDialog(false)
                 setRejectReason('')
+                setRejectReasonCode('')
             } else {
                 toast({ title: String(data.message ?? '操作失败') })
             }
@@ -405,11 +409,26 @@ export default function SubmissionsPage() {
                     <DialogHeader>
                         <DialogTitle>拒绝投稿</DialogTitle>
                         <DialogDescription>
-                            请填写拒绝理由（可选）
+                            请选择拒绝原因（必选，将展示给投稿人）；补充说明可选且不外发
                         </DialogDescription>
                     </DialogHeader>
 
                     <div className="space-y-4">
+                        <select
+                            aria-label="拒绝原因"
+                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            value={rejectReasonCode}
+                            onChange={(e) => setRejectReasonCode(e.target.value)}
+                        >
+                            <option value="">请选择拒绝原因（必选）</option>
+                            <option value="duplicate">重复收录</option>
+                            <option value="unreachable">无法访问</option>
+                            <option value="off_topic">与导航定位不符</option>
+                            <option value="spam">垃圾或广告内容</option>
+                            <option value="low_quality">内容质量不足</option>
+                            <option value="needs_info">信息不完整</option>
+                            <option value="other">其他原因</option>
+                        </select>
                         <Textarea
                             aria-label="拒绝理由"
                             placeholder="请输入拒绝理由..."
@@ -430,7 +449,7 @@ export default function SubmissionsPage() {
                         <Button
                             variant="destructive"
                             onClick={handleReject}
-                            disabled={actionLoading}
+                            disabled={actionLoading || !rejectReasonCode}
                         >
                             {actionLoading ? (
                                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

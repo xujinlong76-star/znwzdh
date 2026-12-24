@@ -13,6 +13,9 @@ interface Receipt {
     url?: string
     status: 'pending' | 'approved' | 'rejected'
     reason?: string | null
+    reasonCode?: string | null
+    reasonCodeLabel?: string | null
+    detailPath?: string | null
     submittedAt: number
     reviewedAt?: number | null
 }
@@ -76,8 +79,12 @@ export function SubmissionReceiptLookup() {
                     <div className="text-sm space-y-1">
                         <p>回执编号：<strong>#{receipt.number}</strong>{receipt.title ? `《${receipt.title}》` : ''}</p>
                         <p>状态：<strong>{STATUS_LABEL[receipt.status]}</strong>（{new Date(receipt.submittedAt).toLocaleString('zh-CN')} 提交）</p>
+                        {receipt.status === 'rejected' && receipt.reasonCodeLabel && <p>未通过类别：{receipt.reasonCodeLabel}</p>}
                         {receipt.status === 'rejected' && receipt.reason && <p>未通过原因：{receipt.reason}</p>}
                         {receipt.status === 'approved' && receipt.reason && <p>审核说明：{receipt.reason}</p>}
+                        {receipt.status === 'approved' && receipt.detailPath && (
+                            <p><a href={receipt.detailPath} className="text-primary hover:underline">查看收录详情 →</a></p>
+                        )}
                     </div>
                 )}
             </CardContent>

@@ -608,10 +608,57 @@ export const JobPruneInput = z.object({
   statuses: z.array(z.string()).default(["done", "failed", "cancelled"]),
 });
 
-export const SubmissionReviewInput = z.object({
-  action: z.enum(["approve", "reject"]),
-  reason: z.string().max(500).optional(),
-});
+/**
+ * 投稿驳回原因码（2026-12-24 投稿闭环 A+B）：驳回必选一码，自由文本
+ * reason 只是内部备注（不外发）。码与中文文案的单一事实源在此，
+ * API 回执/feedback 与管理台选码 UI 共用同一份，禁止各写一份。
+ */
+export const SubmissionReasonCode = z.enum([
+  "duplicate",
+  "unreachable",
+  "off_topic",
+  "spam",
+  "low_quality",
+  "needs_info",
+  "other",
+]);
+export type SubmissionReasonCode = z.infer<typeof SubmissionReasonCode>;
+
+export const SUBMISSION_REASON_CODE_LABELS: Record<SubmissionReasonCode, string> = {
+  duplicate: "重复收录",
+  unreachable: "无法访问",
+  off_topic: "与导航定位不符",
+  spam: "垃圾或广告内容",
+  low_quality: "内容质量不足",
+  needs_info: "信息不完整",
+  other: "其他原因",
+};
+
+/** 原因码 → 中文文案；未知/空码返回 null（旧行无码不编造文案）。 */
+export function submissionReasonCodeLabel(code: string | null | undefined): string | null {
+  if (!code) return null;
+  return Object.hasOwn(SUBMISSION_REASON_CODE_LABELS, code)
+    ? SUBMISSION_REASON_CODE_LABELS[code as SubmissionReasonCode]
+    : null;
+}
+
+export const SubmissionReviewInput = z
+  .object({
+    action: z.enum(["approve", "reject"]),
+    reason: z.string().max(500).optional(),
+    reasonCode: SubmissionReasonCode.optional(),
+  })
+  .superRefine((input, ctx) => {
+    // 驳回必带原因码（管理台选码 UI 同 PR 上线，禁止 A 单独先部署致驳回全 400）；
+    // approve 带码忽略并落 NULL（见 submissions 路由），不在契约层报错。
+    if (input.action === "reject" && !input.reasonCode) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["reasonCode"],
+        message: "驳回必须选择原因码",
+      });
+    }
+  });
 
 /**
  * R61：存储 path 的 schema 层准入校验（与 apps/api/src/storage.ts 的

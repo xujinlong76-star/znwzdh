@@ -54,6 +54,10 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
 
     const [subCategories, setSubCategories] = useState<SubmitSubCategoryOption[]>([])
     const [isSubmitting, setIsSubmitting] = useState(false)
+    // 蜜罐+耗时下限（与服务端同验）：真人看不见 website 字段，机器人填了即拒；
+    // formStartedAt 为表单挂载时刻，秒填秒交的脚本投稿被服务端拦下。
+    const [honeypot, setHoneypot] = useState('')
+    const [formStartedAt] = useState(() => Date.now())
     const [isAiPrefilling, setIsAiPrefilling] = useState(false)
     const [result, setResult] = useState<SubmissionResponse | null>(null)
     const [copyState, setCopyState] = useState<'idle' | 'done' | 'failed'>('idle')
@@ -217,7 +221,7 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                     // 中枢据此写 submission_owners，否则反馈页永远查不到这条投稿。
                     ...anonHeaders(getIdentity())
                 },
-                body: JSON.stringify(formData)
+                body: JSON.stringify({ ...formData, website: honeypot, formStartedAt })
             })
 
             const data: SubmissionResponse = await response.json()
@@ -325,6 +329,17 @@ export function SubmissionForm({ categoryOptions, initialTitle, initialUrl }: Su
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
+                    {/* 蜜罐：真人不可见不可达，勿删（服务端同验） */}
+                    <input
+                        type="text"
+                        name="website"
+                        value={honeypot}
+                        onChange={(e) => setHoneypot(e.target.value)}
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        className="hidden"
+                    />
                     {/* 网站名称 */}
                     <div className="space-y-2">
                         <Label htmlFor="title" className="flex items-center gap-1.5 text-xs font-semibold text-foreground">

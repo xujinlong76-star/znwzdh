@@ -241,7 +241,7 @@ export class Repository extends JobsDelegations {
 
   /* ------------------------- 站点 ------------------------- */
 
-  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined; includeFacets?: boolean | undefined} = {}): Promise<Site[]> {
+  async listSites(filter: { categoryId?: string | undefined; status?: SiteStatus | undefined; excludeStatuses?: SiteStatus[] | undefined; limit?: number | undefined; offset?: number | undefined; source?: string | undefined; facets?: Record<string, string[]> | undefined; cursor?: string | undefined; includeFacets?: boolean | undefined; orderBy?: "createdAtAsc" | undefined} = {}): Promise<Site[]> {
     return sitesRepo.listSites(this, filter);
   }
 
@@ -1718,8 +1718,18 @@ async revokeAllSessions(userId: string): Promise<number> {
   /* ------------------------- 投稿收录汇报 ------------------------- */
 
   /** 审核通过/未通过时写「状态 + AI 原因说明」（复审覆盖写，最新结果即汇报） */
-  async recordSubmissionReview(input: { siteId: string; reviewStatus: "approved" | "rejected"; reason: string; reviewerNote?: string | null }): Promise<void> {
+  async recordSubmissionReview(input: { siteId: string; reviewStatus: "approved" | "rejected"; reason: string; reviewerNote?: string | null; reasonCode?: import("@navhub/core").SubmissionReasonCode | null }): Promise<void> {
     return submissionReviewsRepo.recordSubmissionReview(this, input);
+  }
+
+  /** 清除审核汇报行（archived 投稿复活重投） */
+  async clearSubmissionReview(siteId: string): Promise<void> {
+    return submissionReviewsRepo.clearSubmissionReview(this, siteId);
+  }
+
+  /** archived 投稿同 URL 重投：复活原行回 pending（156 订正 C） */
+  async reviveArchivedSubmission(siteId: string, input: { title: string; description: string | null; categoryId: string; subCategoryId: string | null; url: string }): Promise<Site | null> {
+    return submissionReviewsRepo.reviveArchivedSubmission(this, siteId, input);
   }
 
   /** 按投稿人查收录汇报列表（反馈目录数据源） */

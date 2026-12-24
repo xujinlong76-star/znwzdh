@@ -7,6 +7,8 @@ export interface SubmissionData {
     category: string  // 分类 ID
     subcategory?: string  // 子分类 ID（可选）
     submitterNote?: string  // 投稿者备注
+    website?: string  // 蜜罐（真人恒空，服务端同验）
+    formStartedAt?: number  // 表单挂载时刻（耗时下限）
 }
 
 export interface SubmissionIssue {

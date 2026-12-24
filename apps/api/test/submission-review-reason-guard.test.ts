@@ -85,7 +85,7 @@ describe("AI 原因生成：外发隐私与输出清理", () => {
     const siteId = await submit(1);
     const res = await app.inject({
       method: "PATCH", url: `/api/submissions/${siteId}`, headers,
-      payload: { action: "reject", reason: PRIVATE_NOTE },
+      payload: { action: "reject", reason: PRIVATE_NOTE, reasonCode: "other" },
     });
     expect(res.statusCode).toBe(200);
     const rows = await ctx.repo.raw("SELECT reason, reviewer_note FROM submission_reviews WHERE site_id = ?", [siteId]);
@@ -103,7 +103,7 @@ describe("AI 原因生成：外发隐私与输出清理", () => {
     const siteId = await submit(3);
     const res = await app.inject({
       method: "PATCH", url: `/api/submissions/${siteId}`, headers,
-      payload: { action: "reject", reason: note },
+      payload: { action: "reject", reason: note, reasonCode: "other" },
     });
     expect(res.statusCode).toBe(200);
     const rows = await ctx.repo.raw("SELECT reason FROM submission_reviews WHERE site_id = ?", [siteId]);
@@ -118,7 +118,7 @@ describe("AI 原因生成：外发隐私与输出清理", () => {
     const siteId = await submit(4);
     const res = await app.inject({
       method: "PATCH", url: `/api/submissions/${siteId}`, headers,
-      payload: { action: "reject", reason: note },
+      payload: { action: "reject", reason: note, reasonCode: "other" },
     });
     expect(res.statusCode).toBe(200);
     const rows = await ctx.repo.raw("SELECT reason FROM submission_reviews WHERE site_id = ?", [siteId]);

@@ -465,15 +465,43 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       categoryId: z.string().min(1),
       subCategoryId: z.string().nullable().optional(),
       submitterNote: z.string().max(500).nullable().optional(),
+      // 蜜罐+耗时下限（B 单前端同发）：可选字段，未知字段不报错（zod 默认剥离），
+      // 旧客户端不带也能投；带了才验，防机器人批量灌投稿。
+      website: z.string().max(200).optional(),
+      formStartedAt: z.number().int().nonnegative().optional(),
     }).safeParse(req.body ?? {});
     if (!body.success) { return { ...sendError(reply, 400, undefined, "请填写完整的投稿信息"), success: false }; }
+    if ((body.data.website ?? "").trim() !== "") {
+      return { ...sendError(reply, 400, undefined, "提交失败，请重试"), success: false };
+    }
+    if (body.data.formStartedAt !== undefined && Date.now() - body.data.formStartedAt < 1500) {
+      return { ...sendError(reply, 400, undefined, "提交太快，请稍后再试"), success: false };
+    }
 
     // URL 规范化后再查重/入库：findSiteByUrl 内部按 canonicalizeUrl 比对，但
     // createSite 若写原始串（大小写、utm_ 追踪参数、尾斜杠），第二次以另一种
     // 形态投稿时查重漏判 → 409 去重被绕过、产生重复站点。统一规范化可对齐口径。
     const canonicalUrl = canonicalizeUrl(body.data.url);
     const dup = await ctx.repo.findSiteByUrl(canonicalUrl);
-    if (dup) {
+    // 去重三路分流（156 订正 C）：pending 回原回执号不建新单不刷队；
+    // active 带详情链接；archived 仅投稿来源可复活（下方事务），
+    // 普通 archived 站不复活不泄露、仍 409。
+    const reviveCandidate = dup && dup.status === "archived" && dup.source === "submission" ? dup : null;
+    if (dup && !reviveCandidate) {
+      if (dup.status === "pending" && dup.source === "submission") {
+        return {
+          ...sendError(reply, 409, undefined, "该网址已存在，已在审核队列中"),
+          success: false, siteId: dup.id,
+          receiptNumber: submissionNumber(dup.id), status: "pending" as const,
+        };
+      }
+      if (dup.status === "active") {
+        return {
+          ...sendError(reply, 409, undefined, "该网址已收录"),
+          success: false, siteId: dup.id,
+          detailPath: `/site/${dup.slug ?? dup.id}`,
+        };
+      }
       return { ...sendError(reply, 409, undefined, "该网址已存在"), success: false, siteId: dup.id };
     }
 
@@ -502,25 +530,41 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       ? identity
       : null;
     const site = await ctx.repo.withTransaction(async () => {
-      const created = await ctx.repo.createSite({
-        url: canonicalUrl,
-        title: body.data.title,
-        description: body.data.description || null,
-        categoryId: body.data.categoryId,
-        subCategoryId: body.data.subCategoryId ?? null,
-        status: "pending",
-        source: "submission",
-      });
+      // archived 投稿复活原行（同 siteId/回执号）；并发下状态已变则复活返回
+      // null，此时按冲突抛错由外层映射——事务内不静默建重复行。
+      const created = reviveCandidate
+        ? await ctx.repo.reviveArchivedSubmission(reviveCandidate.id, {
+            title: body.data.title,
+            description: body.data.description || null,
+            categoryId: body.data.categoryId,
+            subCategoryId: body.data.subCategoryId ?? null,
+            url: canonicalUrl,
+          })
+        : await ctx.repo.createSite({
+            url: canonicalUrl,
+            title: body.data.title,
+            description: body.data.description || null,
+            categoryId: body.data.categoryId,
+            subCategoryId: body.data.subCategoryId ?? null,
+            status: "pending",
+            source: "submission",
+          });
+      if (!created) throw new Error("投稿状态已变化，请重试");
       if (owner) {
+        // submission_owners 以 site_id 为主键（一站一 owner）：复活轮次的
+        // owner 更新为本轮投稿人（156「追加保留旧 owner」受主键约束不可行，
+        // 旧投稿人仍可凭回执号查状态）；新建走同一 upsert。
         await ctx.repo.run(
-          "INSERT INTO submission_owners (site_id, identity, created_at) VALUES (?,?,?)",
+          `INSERT INTO submission_owners (site_id, identity, created_at) VALUES (?,?,?)
+           ON CONFLICT (site_id) DO UPDATE SET identity = excluded.identity, created_at = excluded.created_at`,
           [created.id, owner, created.createdAt],
         );
       }
-      await ctx.repo.audit({ ip: req.ip, actor: identity || rawIdentity || "anonymous", actorKind: "user", action: "site.submit", target: created.id, diff: { url: created.url, title: created.title } });
+      await ctx.repo.audit({ ip: req.ip, actor: identity || rawIdentity || "anonymous", actorKind: "user", action: reviveCandidate ? "site.resubmit" : "site.submit", target: created.id, diff: { url: created.url, title: created.title } });
       await ctx.repo.emitNotification({
         identity: ADMIN_NOTIFICATION_IDENTITY,
-        idempotencyKey: `submission:${created.id}:pending`,
+        // 幂等键带轮次（createdAt）：复活第二轮通知不被首轮旧键吞掉。
+        idempotencyKey: `submission:${created.id}:pending:${created.createdAt}`,
         kind: "submission_pending",
         title: "有新投稿待审核",
         body: JSON.stringify({ siteId: created.id }),
@@ -569,6 +613,9 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
       source: "submission",
       status: siteStatus as never,
       limit: 1000,
+      // pending 审核队列 FIFO（createdAt 升序，SQL 层先排后截断）；
+      // approved/rejected/all 维持全局排序不变。
+      ...(requested === "pending" ? { orderBy: "createdAtAsc" as const } : {}),
     });
     // A17：审核表分类列此前直出 categoryId（reg-developer-resources 之类），
     // 管理员看不出是哪个分类。解析为分类标题下发，id 另行保留供前端回退。
@@ -679,13 +726,15 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         reviewStatus: body.data.action === "approve" ? "approved" : "rejected",
         reason: reviewReason,
         reviewerNote: body.data.reason ?? null,
+        // reject 必带码（契约 superRefine 已拦无码 400）；approve 落 NULL。
+        reasonCode: body.data.action === "reject" ? (body.data.reasonCode ?? null) : null,
       });
       if (current.status === nextStatus) return current;
       await ctx.repo.updateSite(siteId, { status: nextStatus });
       await ctx.repo.audit({
         ip: req.ip, actor: req.auth.actor, actorKind: req.auth.kind,
         action: body.data.action === "approve" ? "submission.approve" : "submission.reject",
-        target: siteId, diff: { url: current.url, title: current.title, reason: body.data.reason ?? null },
+        target: siteId, diff: { url: current.url, title: current.title, reason: body.data.reason ?? null, reasonCode: body.data.reasonCode ?? null },
       });
       const mapping = (await ctx.repo.raw("SELECT identity FROM submission_owners WHERE site_id = ?", [siteId]))[0];
       const owner = mapping ? await ctx.repo.resolveIdentity(String(mapping.identity)) : null;
@@ -756,6 +805,9 @@ candidates 给第二、第三可能的分类（最多 2 条，不含已选的 ca
         url: item.url,
         status: item.status,
         reason: item.reason,
+        reasonCode: item.reasonCode,
+        reasonCodeLabel: item.reasonCodeLabel,
+        detailPath: item.detailPath,
         submittedAt: item.submittedAt,
         reviewedAt: item.reviewedAt,
       },

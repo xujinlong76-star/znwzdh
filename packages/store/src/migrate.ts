@@ -112,6 +112,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 悬停/SEO 文案新字段（2026-12-24 方案A）：可空，缺失退回 description。
   { table: "sites", column: "hover_description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "seo_description", sqlite: "TEXT", pg: "TEXT" },
+  // 投稿驳回原因码（2026-12-24 闭环 A+B）：可空，approve/旧行 NULL；
+  // 版本迁移 20261224_submission_reason_code 记账，本登记是启动期补列保险。
+  { table: "submission_reviews", column: "reason_code", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "visit_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "last_visited_at", sqlite: "INTEGER", pg: "BIGINT" },
   { table: "sites", column: "trend_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },

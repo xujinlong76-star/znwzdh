@@ -101,13 +101,23 @@ async function submitToHub(data: SubmissionData, request: NextRequest): Promise<
             categoryId: data.category,
             subCategoryId: data.subcategory || null,
             submitterNote: data.submitterNote || null,
+            website: data.website ?? '',
+            formStartedAt: data.formStartedAt,
         }),
     })
-    const body = ((await readJsonLimited(res).catch(() => { /* 上游非 JSON 响应按空 body 处理，状态码仍决定分支 */ return null })) ?? {}) as { message?: string; siteId?: string; receipt?: unknown }
+    const body = ((await readJsonLimited(res).catch(() => { /* 上游非 JSON 响应按空 body 处理，状态码仍决定分支 */ return null })) ?? {}) as { message?: string; siteId?: string; receipt?: unknown; receiptNumber?: number; status?: string; detailPath?: string }
     // 退避/关联头透传：投稿限流 429 的 retry-after 此前被本层重组响应丢弃
     const resHeaders = { ...pickResponseHeaders(res.headers), 'cache-control': 'no-store' }
     if (res.status === 409) {
-        return NextResponse.json({ success: false, message: '该网址已存在' }, { status: 409, headers: resHeaders })
+        // 三路分流透传：pending 回原回执号、active 带详情链接，勿压成一句「已存在」
+        return NextResponse.json({
+            success: false,
+            message: body.message || '该网址已存在',
+            siteId: body.siteId,
+            receiptNumber: body.receiptNumber,
+            status: body.status,
+            detailPath: body.detailPath,
+        }, { status: 409, headers: resHeaders })
     }
     if (!res.ok) {
         return NextResponse.json(

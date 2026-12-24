@@ -52,7 +52,11 @@ export const MAX_TITLE_CODEPOINTS = 120
 export const MAX_SUMMARY_CHARS = 280
 // 2026-12-23 全量历史恢复：6865 条提交 compact 约 768KB，旧 600KB 上限系 4022 条时定；
 // 页面默认只 SSR 最近 7 天、按月分页，全量 JSON 不进 HTML，故上限上调至 900KB（仍防失控膨胀）。
-export const MAX_BYTES = 900000
+// 2026-12-25 触顶止血（线63 路径乙）：生成物 773,805 B / 6,910 条已达 900KB 的 86%，
+// 按近期增速约 6-7 天触顶硬失败、regen 停摆；上限先行上调至 2.5MB 买窗口（约 2-3 个月），
+// 全量历史与丰富排版一律不删不简化。治本是按月分片（线63 路径甲），触发线：json >1.2MB
+// 或 2027-01 前先到为准；分片落地后本上限转为单片上限（MAX_SHARD_BYTES）。
+export const MAX_BYTES = 2500000
 
 const FEATURE_GROUPS = new Set(['feat', 'fix', 'perf', 'security'])
 
@@ -734,7 +738,7 @@ function main() {
   const text = serializeChangelog(changelog)
   const bytes = Buffer.byteLength(text, 'utf8')
   if (bytes > MAX_BYTES) {
-    process.stderr.write('体积超限：' + bytes + ' B > ' + MAX_BYTES + ' B（不得删记录压体积，只能靠标题截断）\n')
+    process.stderr.write('体积超限：' + bytes + ' B > ' + MAX_BYTES + ' B（不得删记录压体积；已达止血上限，须落地按月分片，见线63 路径甲）\n')
     process.exit(1)
   }
 

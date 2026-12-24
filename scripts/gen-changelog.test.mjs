@@ -12,11 +12,13 @@ import assert from 'node:assert/strict'
 import {
   GROUP_LABELS,
   GROUP_ORDER,
+  MAX_BYTES,
   MAX_SUMMARY_CHARS,
   MAX_TITLE_CODEPOINTS,
   buildChangelog,
   classifySubject,
   parseExport,
+  serializeChangelog,
   stripPrefixAndClean,
   subjectPrefix,
   truncateTitle,
@@ -410,6 +412,25 @@ test('AC-C8 体积口径：compact 序列化，且标题截断真的压住体积
   // 每条省下 (1337-120) 码点 × 500 条；每码点 1 字节，至少省 500 * 1200 = 600000 字节
   assert.ok(naiveBytes - truncated >= 600000, '截断每条应省下 ≥1200 B，实省 ' + (naiveBytes - truncated) + ' B')
   for (const day of cl.days) for (const c of day.commits) assert.ok(Array.from(c.t).length <= MAX_TITLE_CODEPOINTS)
+})
+
+test('AC-C8 触顶止血（2026-12-25 线63 路径乙）：上限 2.5MB，超旧 900KB 的全量历史不得被硬失败拦下', () => {
+  // 真实旧错：2026-12-24 生成物 773,805 B / 6,910 条已达旧上限 900,000 B 的 86%，
+  // 按近期增速约 6-7 天触顶，生成器 main() 超限 exit 1，regen 全线停摆。
+  // 止血口径（线63 乙）：MAX_BYTES 900KB → 2,500,000 B 买窗口，分片（路径甲）在
+  // json >1.2MB 或 2027-01 前落地；上限仍是有限硬顶，防失控膨胀，不许再静默回退或无限放宽。
+  assert.equal(MAX_BYTES, 2500000, 'MAX_BYTES 须为线63 乙定值 2,500,000，实得 ' + MAX_BYTES)
+  // 合成约 1.45MB 全量历史（> 旧上限、< 新上限）：旧上限下此断言必红（触顶复现），
+  // 新上限下转绿；标题长度贴近真实均值（773,805/6,910 ≈ 112 B/条）。
+  const rows = []
+  for (let i = 0; i < 12000; i += 1) {
+    rows.push({ subject: 'fix(scope): ' + '修'.repeat(28) + i, sha: String(i + 1).padStart(40, '0') })
+  }
+  const cl = buildChangelog(parseExport(makeExport(rows)), emptyOverrides(), '0.1.0')
+  assert.deepEqual(validateChangelog(cl), [], '合成全量历史须先过全部不变量校验')
+  const bytes = Buffer.byteLength(serializeChangelog(cl), 'utf8')
+  assert.ok(bytes > 900000, '合成数据须真超旧上限才算触顶复现，实得 ' + bytes + ' B')
+  assert.ok(bytes <= MAX_BYTES, '超旧上限的全量历史在新上限内不得触顶：' + bytes + ' B > ' + MAX_BYTES + ' B')
 })
 
 test('GROUP_ORDER / GROUP_LABELS 与 SPEC §3.1 一致', () => {

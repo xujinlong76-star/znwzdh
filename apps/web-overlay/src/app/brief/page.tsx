@@ -9,6 +9,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Footer } from '@/components/footer'
 import { HubDegradedNotice } from '@/components/hub-degraded-notice'
 import { Breadcrumbs } from '@/components/breadcrumbs'
+import { JsonLd } from '@/components/json-ld'
+import { configuredSiteOrigin } from '@/lib/seo/origin'
+import { breadcrumbLd } from '@/lib/seo/json-ld'
 import { safeHref } from '@/lib/safe-url'
 import { pageShareMetadata } from '@/lib/seo/metadata'
 import { briefMetaDescription } from '@/lib/seo/site-description'
@@ -58,16 +61,35 @@ const TITLE = '每日简报 - 今天值得看的，都在这一页'
 const DESCRIPTION = '小猫猫每日简报：全网热榜精选（微博/百度/头条/抖音/B站/知乎）、站内新收录与在追短剧提醒，一页看完今天值得看的。'
 const FALLBACK_DESCRIPTION = '每天一份的站内简报：全网热榜、站内新收录与在追短剧提醒汇总成一页。'
 
-/** 每日简报元数据：标题与描述取自今日简报（真实条目数）；取不到用默认描述。 */
-export async function generateMetadata(): Promise<Metadata> {
-  // 构建期中枢不可达（CI/镜像构建均无中枢进程）：数据段一律推迟到请求时
-  // 渲染，'use cache' 在运行时填充。否则缓存加载器按「失败抛错不进缓存」
-  // 口径抛错，会让 /brief 静态预渲染直接失败、整个 next build 退出
-  // （PR #615 E2E 两作业实证）。运行时语义不变：成功进缓存、失败不进。
+/**
+ * /brief 可索引态唯一判定（generateMetadata 与 BreadcrumbList 共用，
+ * 防两处口径漂移）：新鲜简报有真实条目，或无新鲜简报但全网热榜有
+ * 真实条目时可索引；只剩过期存档/降级壳时 noindex。
+ *
+ * 构建期中枢不可达（CI/镜像构建均无中枢进程）：数据段一律推迟到请求时
+ * 渲染，'use cache' 在运行时填充。否则缓存加载器按「失败抛错不进缓存」
+ * 口径抛错，会让 /brief 静态预渲染直接失败、整个 next build 退出
+ * （PR #615 E2E 两作业实证）。运行时语义不变：成功进缓存、失败不进。
+ */
+async function loadBriefSeoState() {
   await connection()
   const brief = await loadBriefTodayCached()
   const briefHasItems = brief !== null && brief.hotPicks.length + brief.newSites.length > 0
-  if (brief && briefHasItems && isBriefFresh(brief.date)) {
+  const freshBriefIndexable = brief !== null && briefHasItems && isBriefFresh(brief.date)
+  const hotlist = freshBriefIndexable ? null : await loadHotlistCached()
+  const hotlistItems = (hotlist?.sources ?? []).reduce((sum, source) => sum + source.items.length, 0)
+  return {
+    brief,
+    freshBriefIndexable,
+    hotlistItems,
+    indexable: freshBriefIndexable || hotlistItems > 0,
+  }
+}
+
+/** 每日简报元数据：标题与描述取自今日简报（真实条目数）；取不到用默认描述。 */
+export async function generateMetadata(): Promise<Metadata> {
+  const { brief, freshBriefIndexable, hotlistItems } = await loadBriefSeoState()
+  if (brief && freshBriefIndexable) {
     // description 合成真实条目数（hotPicks/newSites 数组长度，与页面渲染同源）
     const description = briefMetaDescription({
       hotPicks: brief.hotPicks.length,
@@ -82,8 +104,6 @@ export async function generateMetadata(): Promise<Metadata> {
   }
   // 无新鲜简报时正文仍渲染全网热榜（每小时更新）：热榜有真实条目即
   // 可索引，描述只报热榜真实条数，不冒充简报/新收录已生成。
-  const hotlist = await loadHotlistCached()
-  const hotlistItems = (hotlist?.sources ?? []).reduce((sum, source) => sum + source.items.length, 0)
   if (hotlistItems > 0) {
     const description = `全网热榜（微博/百度/头条/抖音/B站/知乎）每小时更新，当前共 ${hotlistItems} 条，一页看完今天值得看的。`
     return {
@@ -105,6 +125,26 @@ export async function generateMetadata(): Promise<Metadata> {
       description: FALLBACK_DESCRIPTION,
     })),
   }
+}
+
+/**
+ * BreadcrumbList 只在可索引态输出（与 generateMetadata 共用
+ * loadBriefSeoState 判定）：降级/存档 noindex 壳不再漏结构化数据，
+ * 可见面包屑仍在静态壳渲染（jsonLd={false}，导航价值不变）。
+ * origin 只认配置口径，缺失时不输出（与 breadcrumbs.tsx 同口径）。
+ */
+async function BriefBreadcrumbLd() {
+  const { indexable } = await loadBriefSeoState()
+  const origin = configuredSiteOrigin()
+  if (!indexable || !origin) return null
+  return (
+    <JsonLd
+      data={breadcrumbLd(origin, [
+        { label: '首页', path: '/' },
+        { label: '每日简报', path: '/brief' },
+      ])}
+    />
+  )
 }
 
 function HotRow({ item }: { item: HubBriefHotPick }) {
@@ -235,7 +275,11 @@ export default function BriefPage() {
             { label: '首页', path: '/' },
             { label: '每日简报', path: '/brief' },
           ]}
+          jsonLd={false}
         />
+        <Suspense fallback={null}>
+          <BriefBreadcrumbLd />
+        </Suspense>
 
         {/* 页级 h1（DS1204-A2）：正常态主标题；降级壳标题降为 h2，保证单 h1。 */}
         <h1 className="text-2xl font-bold tracking-tight">每日简报</h1>

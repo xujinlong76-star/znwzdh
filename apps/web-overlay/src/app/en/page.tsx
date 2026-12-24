@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { Footer } from '@/components/footer'
 import { GlobalTopBar } from '@/components/global-top-bar'
 import { pageShareMetadata } from '@/lib/seo/metadata'
-import Script from 'next/script'
 
 /**
  * 英文入口 /en（INT 波次，2026-12-23）：此前公网 404。
@@ -40,10 +39,9 @@ const SECTIONS: ReadonlyArray<{ href: string; label: string; note: string }> = [
 export default function EnglishEntryPage() {
   return (
     <>
-      {/* 根布局 html lang 恒 zh-CN（全站共用根布局，无法按路由切换）；
-          本页水合前把 documentElement.lang 改 en，main 同步标 lang=en，
-          读屏/翻译按英文处理。SSR 首字节 html lang 仍 zh-CN 为已知残余。 */}
-      <Script id="en-html-lang" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: "document.documentElement.lang='en'" }} />
+      {/* html lang 由根布局预绘脚本按 pathname 改 en（lib/html-lang-prepaint，
+          哈希已登记 CSP 白名单）；main 同步标 lang=en。SSR 首字节 html
+          lang 仍 zh-CN 为已知残余（根布局全站共用）。 */}
       <GlobalTopBar />
       <main lang="en" id="main-content" className="container mx-auto max-w-3xl px-4 py-10">
         <p className="text-sm text-muted-foreground">

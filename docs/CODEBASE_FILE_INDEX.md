@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-24T00:28:54.634Z（--check 比对时忽略本行）
+> 生成时间：2026-12-24T01:01:00.297Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 668 | 665 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9825 | 3263 | 6562 |
+| `apps/web-overlay` | 9827 | 3265 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 421 | 421 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12611** | **5943** | **6667** |
+| **合计** | **12613** | **5945** | **6667** |
 
 ## `根级文件`
 
@@ -727,7 +727,7 @@
 | `apps/api/test/site-visibility-scope.test.ts` | 250 |
 | `apps/api/test/sites-cluster.test.ts` | 149 |
 | `apps/api/test/sites-internal-read.test.ts` | 97 |
-| `apps/api/test/sites-page-param.test.ts` | 76 |
+| `apps/api/test/sites-page-param.test.ts` | 131 |
 | `apps/api/test/snapshot-cache.test.ts` | 118 |
 | `apps/api/test/snapshot-singleflight.test.ts` | 69 |
 | `apps/api/test/snapshot-version.test.ts` | 321 |
@@ -1991,7 +1991,7 @@
 | `apps/web-overlay/src/app/category/[slug]/page.tsx` | 158 |
 | `apps/web-overlay/src/app/category/error.tsx` | 17 |
 | `apps/web-overlay/src/app/category/page.tsx` | 193 |
-| `apps/web-overlay/src/app/changelog/changelog-data.ts` | 96 |
+| `apps/web-overlay/src/app/changelog/changelog-data.ts` | 98 |
 | `apps/web-overlay/src/app/changelog/error.tsx` | 14 |
 | `apps/web-overlay/src/app/changelog/loading.tsx` | 6 |
 | `apps/web-overlay/src/app/changelog/page.tsx` | 603 |
@@ -2017,7 +2017,7 @@
 | `apps/web-overlay/src/app/drama/error.tsx` | 14 |
 | `apps/web-overlay/src/app/drama/loading.tsx` | 9 |
 | `apps/web-overlay/src/app/drama/page.tsx` | 138 |
-| `apps/web-overlay/src/app/en/page.tsx` | 103 |
+| `apps/web-overlay/src/app/en/page.tsx` | 101 |
 | `apps/web-overlay/src/app/error.tsx` | 161 |
 | `apps/web-overlay/src/app/favorites/error.tsx` | 17 |
 | `apps/web-overlay/src/app/favorites/layout.tsx` | 44 |
@@ -2044,7 +2044,7 @@
 | `apps/web-overlay/src/app/import/loading.tsx` | 10 |
 | `apps/web-overlay/src/app/import/page.tsx` | 87 |
 | `apps/web-overlay/src/app/indexnow-key.txt/route.ts` | 55 |
-| `apps/web-overlay/src/app/layout.tsx` | 391 |
+| `apps/web-overlay/src/app/layout.tsx` | 394 |
 | `apps/web-overlay/src/app/llms.txt/route.ts` | 26 |
 | `apps/web-overlay/src/app/manifest.ts` | 44 |
 | `apps/web-overlay/src/app/marketplace/(catalog)/categories/all/[page]/page.tsx` | 106 |
@@ -2668,7 +2668,7 @@
 | `apps/web-overlay/src/lib/csp-nonce.ts` | 17 |
 | `apps/web-overlay/src/lib/csp-policy.ts` | 147 |
 | `apps/web-overlay/src/lib/csp-report.ts` | 177 |
-| `apps/web-overlay/src/lib/csp-script-hashes.ts` | 37 |
+| `apps/web-overlay/src/lib/csp-script-hashes.ts` | 40 |
 | `apps/web-overlay/src/lib/csrf-token.ts` | 133 |
 | `apps/web-overlay/src/lib/daily-focus.ts` | 146 |
 | `apps/web-overlay/src/lib/data-loader.ts` | 318 |
@@ -2739,6 +2739,7 @@
 | `apps/web-overlay/src/lib/home-batch-undo.ts` | 204 |
 | `apps/web-overlay/src/lib/homepage-slim.ts` | 78 |
 | `apps/web-overlay/src/lib/hot-site-projection.ts` | 63 |
+| `apps/web-overlay/src/lib/html-lang-prepaint.ts` | 15 |
 | `apps/web-overlay/src/lib/html-text.ts` | 64 |
 | `apps/web-overlay/src/lib/hub-base-url.ts` | 33 |
 | `apps/web-overlay/src/lib/hub-health.ts` | 103 |
@@ -3112,7 +3113,7 @@
 | `apps/web-overlay/src/lib/xiaomaomao-pref.ts` | 74 |
 | `apps/web-overlay/src/lib/youtube-embeddable.ts` | 32 |
 | `apps/web-overlay/src/lib/zero-result-engines.ts` | 74 |
-| `apps/web-overlay/src/navsphere/content/changelog-overrides.json` | 123 |
+| `apps/web-overlay/src/navsphere/content/changelog-overrides.json` | 126 |
 | `apps/web-overlay/src/navsphere/content/changelog.json` | 1 |
 | `apps/web-overlay/src/navsphere/content/drama-featured.json` | 270 |
 | `apps/web-overlay/src/navsphere/content/navigation-default.json` | 22273 |
@@ -3305,7 +3306,7 @@
 | `apps/web-overlay/test/csp-nonce-jsonld.test.ts` | 95 |
 | `apps/web-overlay/test/csp-nonce-libs.test.ts` | 132 |
 | `apps/web-overlay/test/csp-nonce-proxy.test.ts` | 193 |
-| `apps/web-overlay/test/csp-policy.test.ts` | 143 |
+| `apps/web-overlay/test/csp-policy.test.ts` | 145 |
 | `apps/web-overlay/test/csp-report.test.ts` | 181 |
 | `apps/web-overlay/test/csrf-protection.test.ts` | 217 |
 | `apps/web-overlay/test/csrf-token-route.test.ts` | 92 |
@@ -3372,6 +3373,7 @@
 | `apps/web-overlay/test/empty-states.test.ts` | 355 |
 | `apps/web-overlay/test/empty-vs-failure-honesty.test.ts` | 264 |
 | `apps/web-overlay/test/en-entry-1223.test.ts` | 62 |
+| `apps/web-overlay/test/en-html-lang-changelog-1224.test.ts` | 61 |
 | `apps/web-overlay/test/enrich-review.test.ts` | 360 |
 | `apps/web-overlay/test/error-report.test.ts` | 234 |
 | `apps/web-overlay/test/escape-markdown.test.ts` | 70 |
@@ -3432,7 +3434,7 @@
 | `apps/web-overlay/test/fullscan-round42-review.test.ts` | 39 |
 | `apps/web-overlay/test/fullscan-round43-review.test.ts` | 28 |
 | `apps/web-overlay/test/fullscan-round44-review.test.ts` | 21 |
-| `apps/web-overlay/test/fulltest-1223-fix1.test.ts` | 53 |
+| `apps/web-overlay/test/fulltest-1223-fix1.test.ts` | 61 |
 | `apps/web-overlay/test/geek-micro-tools.test.ts` | 74 |
 | `apps/web-overlay/test/github-fallback.test.ts` | 104 |
 | `apps/web-overlay/test/github-fresh-read.test.ts` | 114 |

@@ -5,6 +5,9 @@
  * 唯一职责：把 git 历史按天确定性聚合成
  * apps/web-overlay/src/navsphere/content/changelog.json。
  * 人工只写 changelog-overrides.json（摘要 + 版本区间），生成物禁止手改（--check 判红）。
+ * regen 顺序（2026-12-24 诚实化 F7）：生成物无部署状态字段，只在 both
+ * 部署并公网回读后 regen；部署前 regen 会让已合并未部署提交以更新历史
+ * 形态出现在公网，等于变相虚报上线。
  *
  * 用法：
  *   node scripts/gen-changelog.mjs [--input <git-log.txt>] [--out <path>] [--check]

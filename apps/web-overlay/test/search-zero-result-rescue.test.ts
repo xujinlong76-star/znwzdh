@@ -143,6 +143,7 @@ describe("查询保留：打开结果后不再丢查询", () => {
 describe("零结果救援：/search 页", () => {
   const page = overlaySource("src/app/search/page.tsx");
   const results = overlaySource("src/app/search/search-results.tsx");
+const presentation = overlaySource("src/app/search/search-result-parts.tsx");
 
   it("纠错仍在：didYouMean 渲染为「您是不是想搜」", () => {
     expect(results).toContain("您是不是想搜");
@@ -232,6 +233,7 @@ describe("纠正后零结果态：只给明确出口，不叠泛推荐（协调�
 
 describe("U-28 零结果定性：标题说清「站内未收录」，三态不混淆", () => {
   const results = overlaySource("src/app/search/search-results.tsx");
+  const presentation = overlaySource("src/app/search/search-result-parts.tsx");
 
   it("A 态（成功 0 命中）：标题明说「站内暂时没有收录」，不再含糊说「没有找到」", () => {
     expect(results).toContain("站内暂时没有收录与“${q}”匹配的站点。");
@@ -266,7 +268,7 @@ describe("U-28 零结果定性：标题说清「站内未收录」，三态不�
   it("C 态（取数失败）：EmptyResults 根本不渲染，改由 FailedNotice 明示失败", () => {
     expect(results).toContain("!failed && hits.length === 0 && unavailable.length === 0");
     expect(results).toContain("<FailedNotice q={q} page={page} tag={tag} category={category} facets={facets} />");
-    expect(results).toContain("不是「没有收录这个站点」");
+    expect(presentation).toContain("不是「没有收录这个站点」");
     const server = overlaySource("src/lib/server/search.ts");
     // C 必须有真实失败信号：只有中枢取数返回 null 才算失败，0 命中永远走 A
     expect(server).toContain("const failed = result === null");

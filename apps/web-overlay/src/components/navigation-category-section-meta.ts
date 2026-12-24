@@ -36,3 +36,35 @@ export function sortCategoryItemsByMode<T extends { id: string }>(
   if (mode === 'frequent') return sortItemsByVisitFrequency(items, visitStats, pinnedItemIds)
   return sortCategoryItemsWithPinned(items, pinnedItemIds)
 }
+
+/**
+ * 子分类较多的分类默认只展开第一个子类（2026-11-25 首屏优化，用户拍板「默认折叠子类」）。
+ *
+ * 背景：「AI 工具」有 17 个子分类 96 张卡，在「全部」视图下 17 组全部平铺，单个分类区块
+ * 高 4,645px（整页 42 屏）。子分类切换条（role=tablist）本来就存在，选中某个 tab 即
+ * 全量展开该组——所以「默认选中第一个子类」就能把 96 卡收成一组，其余 16 组收在切换条里，
+ * 不新增任何 UI，也不改数据。
+ *
+ * 水合安全：判定只依赖 props（category.subCategories），服务端与客户端首帧结论一致，
+ * 不读 mount / 视口 / localStorage。阈值取 8：≤8 个子类的分类保持「全部」视图不变。
+ * 筛选态、聚焦直达（initialSelectedSubCatId）、编辑态都不受影响——它们各自显式传值。
+ *
+ * 2026-11-26 孤儿行规则豁免（主聊裁决）：选中子分类后该组是全量展开的完整列表，
+ * 末行不满是自然收尾，不是布局缺陷——孤儿行断言（e2e/category-block-a11y.spec.ts）
+ * 只约束收起/限量 teaser 网格。组件侧用 data-grid-expanded 显式标记完整列表
+ * （与 data-grid-folded 互斥）；不要为凑整倍数向下切卡片，那会藏掉真实站点。
+ */
+export const MANY_SUBCATEGORIES_THRESHOLD = 8
+
+/** 写侧 __proto__ 安全赋值：普通赋值对 __proto__ 只触发原型 setter、不建 own 属性，
+ * 容器 id 为原型名时顺序/覆盖会静默丢失；defineProperty 恒建 own 属性。 */
+export function setOwnRecordValue<T>(obj: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true })
+}
+
+export function defaultSubCatIdFor(category: { subCategories?: Array<{ id: string; enabled?: boolean; items?: unknown[] }> | null }): string | null {
+  const subs = category.subCategories
+  if (!subs || subs.length <= MANY_SUBCATEGORIES_THRESHOLD) return null
+  const first = subs.find((sub) => (sub.items?.length ?? 0) > 0 && sub.enabled !== false)
+  return first ? first.id : null
+}

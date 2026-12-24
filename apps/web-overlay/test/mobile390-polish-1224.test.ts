@@ -33,9 +33,11 @@ describe('单4 · 390×844 移动端视觉与触控回归守卫', () => {
     expect(section).not.toContain('after:-inset-y-1.5')
     expect(section).toContain('after:-inset-y-2')
 
+    // 集成合入 card-menu 后，主语义标题由 navigation-toolbar.tsx 唯一承载（role="heading" aria-level={1} 58q8），
+    // home-capsule-row 不再重复输出移动端 58q8导航 标题。
     const capsule = readOverlay('src/components/home-capsule-row.tsx')
-    expect(capsule).toContain('className="sr-only"')
-    expect(capsule).toContain('58q8导航')
+    const capsuleCode = capsule.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    expect(capsuleCode).not.toContain('58q8导航')
 
     const lazy = readOverlay('src/components/lazy-mount-section.tsx')
     expect(lazy).toContain('min-h-11 sm:min-h-0')

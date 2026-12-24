@@ -625,7 +625,7 @@ export async function CategoryBoard({
               data-testid="category-related-plugins"
               data-visual-role="panel"
               aria-label="相关插件"
-              className="flex flex-row items-center justify-between gap-2 px-2.5 py-1.5 rounded-none border border-primary/20 bg-primary/5 text-xs text-foreground"
+              className="flex flex-col items-stretch sm:flex-row sm:items-center justify-between gap-2 px-2.5 py-1.5 rounded-none border border-primary/20 bg-primary/5 text-xs text-foreground"
             >
               <span className="min-w-0 truncate">
                 <span className="font-semibold text-foreground">「{name}」一键安装</span>

@@ -427,5 +427,6 @@ export function SiteDecisionKit({
           )}
         </div>
       )}
+    </section>
   )
 }

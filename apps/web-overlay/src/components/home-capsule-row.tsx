@@ -174,11 +174,8 @@ export function HomeCapsuleRow({
 
   return (
     <>
-      {/* 移动端（<md）：保留 sr-only 语义标题避免与顶栏品牌重复，工作区与快捷坞单行居中（实际高度 >=44px 防误触） */}
+      {/* 移动端（<md）：去除与顶栏重复的品牌标题，只留单行工作区与快捷坞触发器（实际高度均 >=44px 防误触） */}
       <div className="flex min-w-0 items-center justify-between gap-2 pb-1 md:hidden">
-        <p role="heading" aria-level={1} className="sr-only">
-          58q8导航
-        </p>
         <div className="flex w-full shrink-0 items-center justify-between gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

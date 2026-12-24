@@ -190,7 +190,7 @@
       "batch": "2026-12-16 重钉 1172→1182（+10）：执行全部合入队列增长、棘轮在 main CI 实测判红后冻结现值，后续只降不升；原批次：2026-12-14 新登记（棘轮进 CI 时实测超阈值未登记）：冻结现值只降不升，拆分排期见 maturity-fix-4 报告"
     },
     "apps/web-overlay/src/components/plugin-market-board.tsx": {
-      "lines": 1122,
+      "lines": 1124,
       "batch": "2026-12-24 七项棘轮拆分（#1402 基于最新 main 移植）：2026-12-14 重钉 1113→1161（+48）：前端功能迭代增长（队列期多单叠加）；重钉冻结现值，后续只降不升，拆分按批排期；原批次：未排期"
     },
     "apps/web-overlay/src/components/home-diy-toolbar.tsx": {

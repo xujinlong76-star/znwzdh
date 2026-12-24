@@ -1149,15 +1149,16 @@ img {
   border-radius: 0 !important;
 }
 
-/* 详情页官网子站快捷入口（2026-12-24 谷歌样板）：卡片类名收敛为短类，
+/* 详情页官网子站快捷入口（2026-12-24 谷歌样板 + 单3 视觉打磨）：卡片类名收敛为短类，
    SSR 增量预算 ≤30KB（长 Tailwind 类串逐卡重复会超预算，守卫
-   site-sub-links.test.ts 性能预算用例）。直角、悬停明显、文字饱满。 */
+   site-sub-links.test.ts 性能预算用例）。圆角/边框/底色与相邻决策卡、收录档案、
+   相似站统一为 rounded-xl + border-border/70 + bg-card，图片继续保持直角。 */
 .sl-card {
-  @apply grid min-h-11 shrink-0 snap-start items-start gap-x-2.5 border border-border/70 bg-card p-3 shadow-2xs transition-all;
+  @apply grid min-h-11 shrink-0 snap-start items-start gap-x-2.5 rounded-xl border border-border/70 bg-card p-3 shadow-2xs transition-all;
   grid-template-columns: auto minmax(0, 1fr);
 }
 .sl-card:hover {
-  @apply border-primary bg-primary/5 shadow-md;
+  @apply border-primary bg-primary/5 shadow-sm;
 }
 .sl-card:focus-visible {
   @apply outline-none ring-2 ring-primary;
@@ -1185,7 +1186,70 @@ img {
   overflow: hidden;
 }
 .sl-card i {
-  @apply mt-0.5 block truncate font-mono text-[11px] font-normal not-italic text-muted-foreground/80;
+  @apply mt-0.5 block truncate font-mono text-[11px] font-normal not-italic text-muted-foreground;
+}
+/* 四类模板密度自适应（零额外 DOM / 零每卡 SSR 字节开销） */
+[data-sub-links-template="ecosystem"] .sl-card {
+  @apply p-3;
+}
+[data-sub-links-template="ecommerce"] .sl-card {
+  @apply px-3.5 py-3;
+}
+[data-sub-links-template="video"] .sl-card {
+  @apply p-3.5;
+}
+[data-sub-links-template="tool"] .sl-card {
+  @apply px-3 py-2.5;
+}
+/* wall 态按组内条目数自适应跨列：收口淘宝单条组/天猫 2+1 组右侧留白，限定在 wall 态防污染 Top 12 */
+[data-sub-links-state="wall"] .sl-g1 {
+  grid-column: 1 / -1;
+}
+[data-sub-links-state="wall"] .sl-g2,
+[data-sub-links-state="wall"] .sl-g3,
+[data-sub-links-state="wall"] .sl-g4 {
+  grid-column: span 1 / span 1;
+}
+@media (max-width: 639px) {
+  [data-sub-links-state="wall"] .sl-odd-last {
+    grid-column: span 2 / span 2;
+  }
+}
+@media (min-width: 640px) {
+  [data-sub-links-state="wall"] .sl-g1 {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.125rem 0.75rem;
+  }
+  [data-sub-links-state="wall"] .sl-g1 img {
+    grid-row: span 2;
+  }
+  [data-sub-links-state="wall"] .sl-g1 i {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    margin-top: 0;
+  }
+  [data-sub-links-state="wall"] .sl-g2 {
+    grid-column: span 3 / span 3;
+  }
+  [data-sub-links-state="wall"] .sl-g3,
+  [data-sub-links-state="wall"] .sl-g4 {
+    grid-column: span 2 / span 2;
+  }
+}
+@media (min-width: 1024px) {
+  [data-sub-links-state="wall"] .sl-g2 {
+    grid-column: span 6 / span 6;
+  }
+  [data-sub-links-state="wall"] .sl-g3 {
+    grid-column: span 4 / span 4;
+  }
+  [data-sub-links-state="wall"] .sl-g4 {
+    grid-column: span 3 / span 3;
+  }
+  [data-sub-links-template="video"][data-sub-links-state="wall"] .sl-g4 {
+    grid-column: span 4 / span 4;
+  }
 }
 .sl-collapsed {
   @apply invisible absolute h-0 w-0 overflow-hidden opacity-0 pointer-events-none;

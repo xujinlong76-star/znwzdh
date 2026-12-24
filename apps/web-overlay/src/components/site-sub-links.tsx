@@ -116,7 +116,7 @@ export function SiteSubLinks({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`速搜 ${links.length} 个子站（名称/说明/域名）`}
           aria-label="速搜子站"
-          className="min-h-11 w-full border border-border/70 bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="min-h-11 w-full rounded-xl border border-border/70 bg-card px-3.5 py-2 text-sm text-foreground shadow-2xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         />
       )}
 
@@ -125,7 +125,7 @@ export function SiteSubLinks({
         className={cn(
           'relative',
           expanded
-            ? 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4'
+            ? 'grid grid-cols-2 gap-2.5 sm:grid-cols-6 lg:grid-cols-12'
             : // 甲：390 横滑单行（露半个暗示可滑），桌面 6 列网格（Top12=2×6）
               'flex snap-x gap-2.5 overflow-x-auto pb-1 sm:grid sm:snap-none sm:grid-cols-6 sm:overflow-visible sm:pb-0',
         )}
@@ -133,6 +133,14 @@ export function SiteSubLinks({
         {groups.map((group, groupIndex) => {
           const groupOpen = openGroups.has(group.group)
           const headerOrder = sequence++
+          const groupSpanClass =
+            group.links.length === 1
+              ? 'sl-g1'
+              : group.links.length === 2
+                ? 'sl-g2'
+                : group.links.length === 3
+                  ? 'sl-g3'
+                  : 'sl-g4'
           return [
             <h3
               key={`h-${group.group}`}
@@ -166,7 +174,7 @@ export function SiteSubLinks({
                 <>{group.group} {group.links.length} 个</>
               )}
             </h3>,
-            ...group.links.map((link) => {
+            ...group.links.map((link, linkIndex) => {
               const cardOrder = sequence++
               const inTop = topIds.has(link.id)
               const q = query.trim().toLowerCase()
@@ -179,6 +187,10 @@ export function SiteSubLinks({
               // 390 乙态只展开第 1 组：第 2 组未手动操作前在小屏视觉收起
               const mobileCollapsed =
                 expanded && groupIndex === 1 && foldableGroups && !touchedGroups.has(group.group)
+              const isOddLast =
+                group.links.length >= 3 &&
+                group.links.length % 2 === 1 &&
+                linkIndex === group.links.length - 1
               return (
                 <SiteOutboundLink
                   key={link.id}
@@ -188,6 +200,8 @@ export function SiteSubLinks({
                   style={(expanded || inTop ? { order: expanded ? cardOrder : rankOf.get(link.id) } : undefined) as CSSProperties}
                   className={cn(
                     'sl-card',
+                    expanded && groupSpanClass,
+                    expanded && isOddLast && 'sl-odd-last',
                     !expanded && 'w-40 sm:w-auto',
                     !visible && VISUALLY_COLLAPSED,
                     mobileCollapsed && 'sl-mobile-collapsed',
@@ -212,7 +226,7 @@ export function SiteSubLinks({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="flex min-h-11 w-full items-center justify-center gap-1.5 border border-border/70 bg-muted/30 px-4 py-2.5 text-sm font-semibold text-foreground transition-all hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-2xs transition-all hover:border-primary hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {expanded ? `收起，只看知名 Top ${topCount}` : `展开全部 ${links.length} 个`}
           <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} />

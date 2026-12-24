@@ -119,13 +119,17 @@ describe('W284：搜索最后一米（prefetch + 统计行页码与活区）', (
     // 断言锚在源码的标题链上——用 href 模板定位该 <Link ...> 开标签。
     // 同名 href 出现两处（:145 今日热榜 / :214 结果行标题），
     // 只取 ResultRow 内那一处：用 class 特征唯一定位，避免锚到热榜那个。
-    // 锚随标题链类名演进更新：min-h-6/inline-flex 为触控目标加高（a11y），prefetch 未动。
-    const anchor = 'className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"'
-    const at = SRC.indexOf(anchor)
-    expect(at, '找不到结果行标题链的 class 锚').toBeGreaterThan(-1)
-    const openStart = SRC.lastIndexOf('<Link', at)
-    expect(openStart, 'class 锚前找不到 <Link').toBeGreaterThan(-1)
-    const openingTag = SRC.slice(openStart, at)
+    // 改为结构锚：定位 export function ResultRow 内 href={siteDetailPath(site)} 的 <Link 开标签，
+    // 避免触控高度/焦点样式演进反复打穿字面量类串（prefetch 语义不减弱）。
+    const fnStart = SRC.indexOf('export function ResultRow')
+    expect(fnStart, '找不到 export function ResultRow').toBeGreaterThan(-1)
+    const hrefAt = SRC.indexOf('href={siteDetailPath(site)}', fnStart)
+    expect(hrefAt, 'ResultRow 内找不到 href={siteDetailPath(site)}').toBeGreaterThan(-1)
+    const openStart = SRC.lastIndexOf('<Link', hrefAt)
+    expect(openStart, 'href 锚前找不到 <Link').toBeGreaterThan(fnStart)
+    const openEnd = SRC.indexOf('>', hrefAt)
+    expect(openEnd, '找不到 <Link 开标签闭合 >').toBeGreaterThan(hrefAt)
+    const openingTag = SRC.slice(openStart, openEnd)
     expect(openingTag, '标题链缺 prefetch（hover 预取失效）').toContain('prefetch')
   })
 

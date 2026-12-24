@@ -289,7 +289,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             {current > 1 ? (
               <Link
                 href={sitesPageHref(1)}
-                className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/70 px-3 py-1.5 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 首页
               </Link>
@@ -297,7 +297,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             {current > 1 ? (
               <Link
                 href={sitesPageHref(current - 1)}
-                className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/70 px-3 py-1.5 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 上一页
               </Link>
@@ -309,8 +309,8 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
                 aria-current={n === current ? 'page' : undefined}
                 className={
                   n === current
-                    ? 'px-3 py-1.5 text-xs rounded-md border border-primary bg-primary/10 text-primary font-semibold'
-                    : 'px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50'
+                    ? 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+                    : 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/70 px-3 py-1.5 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
                 }
               >
                 {n}
@@ -319,7 +319,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             {current < totalPages ? (
               <Link
                 href={sitesPageHref(current + 1)}
-                className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/70 px-3 py-1.5 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 下一页
               </Link>
@@ -327,7 +327,7 @@ export async function SitesDirectory({ requested, data }: { requested: number; d
             {current < totalPages ? (
               <Link
                 href={sitesPageHref(totalPages)}
-                className="px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/70 px-3 py-1.5 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 末页
               </Link>

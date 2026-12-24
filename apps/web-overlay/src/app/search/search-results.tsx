@@ -5,7 +5,7 @@ import { Footer } from '@/components/footer'
 import { SiteFavicon } from '@/components/site-favicon'
 import { SiteOutboundLink } from '@/components/site-outbound-link'
 import { isSafeHttpUrl, safeHref } from '@/lib/safe-url'
-import { buildZeroResultEngines } from '@/lib/zero-result-engines'
+import { buildZeroResultEngines, classifyTaskIntent } from '@/lib/zero-result-engines'
 import {
   SEARCH_QUERY_MAX_LENGTH,
   describeSelectedFacets,
@@ -243,7 +243,7 @@ export function ResultRow({
               // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），
               // 读屏与自动化按完整标题定位都会落空；aria-label 钉死完整标题。
               aria-label={site.title}
-              className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+              className="inline-flex min-h-11 max-w-full items-center truncate rounded text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7"
             >
               <Highlight text={site.title} query={q} />
             </Link>
@@ -254,6 +254,15 @@ export function ResultRow({
                 className="rounded-full border border-amber-500/20 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400"
               >
                 巡检打不开
+              </span>
+            ) : site.health?.ok === true && site.health?.lastCheckedAt ? (
+              <span
+                data-trust-evidence="health"
+                title={`最近巡检${site.health.httpStatus ? ` HTTP ${site.health.httpStatus}` : '可达'} · ${new Date(site.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`}
+                className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-foreground"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
+                巡检可达
               </span>
             ) : null}
           </div>
@@ -272,7 +281,7 @@ export function ResultRow({
                 rel="nofollow"
                 key={tag}
                 href={searchHref({ tag, category, facets })}
-                className="inline-flex min-h-6 items-center rounded bg-primary/10 px-2 py-0.5 text-[11px] text-primary hover:bg-primary/20"
+                className="inline-flex min-h-11 items-center rounded bg-primary/10 px-2.5 py-0.5 text-[11px] text-primary hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7 sm:px-2"
               >
                 {tag}
               </Link>
@@ -309,7 +318,7 @@ export function ResultRow({
               icon={site.iconKey ?? undefined}
               rel={externalRel}
               context={{ query: q }}
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border/70 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg border border-border/70 bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               直达
               <ExternalLink className="h-3 w-3" aria-hidden />
@@ -335,24 +344,41 @@ export function ResultRow({
  * 用户被近邻结果/失败提示堵住（2026-12-23 守卫
  * search-zero-engines-states.test.ts）。
  */
+const TASK_INTENT_LABELS = {
+  general: '通用综合优先',
+  video: '视频/教程优先',
+  code: '代码/开源优先',
+} as const
+
 function EngineLinks({ q, heading }: { q: string; heading: string }) {
+  const intent = classifyTaskIntent(q)
+  const primaryCount = intent === 'video' ? 1 : 2
   return (
-    <div className="space-y-2 border-t border-border/60 pt-3">
-      <p className="text-xs text-muted-foreground flex items-center gap-1 font-medium">
-        <Globe className="h-3.5 w-3.5 text-primary" />
-        {heading}
-      </p>
+    <div data-task-intent={intent} className="space-y-2 border-t border-border/60 pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex items-center gap-1 text-xs font-semibold text-foreground">
+          <Globe className="h-3.5 w-3.5 text-primary" aria-hidden />
+          {heading}
+        </p>
+        <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+          {TASK_INTENT_LABELS[intent]}
+        </span>
+      </div>
       <div className="flex flex-wrap gap-2">
-        {buildZeroResultEngines(q).map((engine) => (
+        {buildZeroResultEngines(q).map((engine, index) => (
           <a
             key={engine.id}
             href={safeHref(engine.url)}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="inline-flex min-h-11 items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-colors shadow-2xs hover:bg-accent"
+            className={
+              index < primaryCount
+                ? 'inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/5 px-3.5 py-1.5 text-xs font-semibold text-foreground shadow-2xs transition-colors hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+                : 'inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs text-foreground shadow-2xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+            }
           >
             <span>{engine.name}</span>
-            <ExternalLink className="h-3 w-3 opacity-60" />
+            <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
           </a>
         ))}
       </div>
@@ -508,7 +534,7 @@ function EmptyResults({
                 rel="nofollow"
                 key={item}
                 href={searchHref({ q: item, tag, category, facets })}
-                className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent"
+                className="inline-flex min-h-11 items-center rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {item}
               </Link>
@@ -555,27 +581,27 @@ function EmptyResults({
         />
       ) : null}
       <nav aria-label="浏览入口" className="flex flex-wrap gap-x-4 gap-y-2 border-t border-border/60 pt-3 text-xs">
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/category">按分类浏览</Link>
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/tags">按标签浏览</Link>
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/sites">全部站点目录</Link>
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/scenes">场景工作流找工具</Link>
-        <Link className="inline-flex min-h-6 items-center py-1 text-primary hover:underline" href="/similar">找平替工具</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/category">按分类浏览</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/tags">按标签浏览</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/sites">全部站点目录</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/scenes">场景工作流找工具</Link>
+        <Link className="inline-flex min-h-11 items-center rounded px-1 py-1 text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8" href="/similar">找平替工具</Link>
         {q ? (
           <Link
-            className="inline-flex min-h-6 items-center gap-1 py-1 text-blue-700 dark:text-blue-400 hover:underline font-medium"
+            className="inline-flex min-h-11 items-center gap-1 rounded px-1 py-1 font-medium text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:text-blue-400 sm:min-h-8"
             href={`/videos?q=${encodeURIComponent(q)}`}
           >
-            <MonitorPlay className="w-3.5 h-3.5" />
+            <MonitorPlay className="w-3.5 h-3.5" aria-hidden />
             <span>在视频库中搜索 “{q}”</span>
           </Link>
         ) : null}
         {/* P1-3：零结果页的插件出口——不依赖插件取数成败，始终可点去市场搜 */}
         {q ? (
           <Link
-            className="inline-flex min-h-6 items-center gap-1 py-1 text-primary hover:underline font-medium"
+            className="inline-flex min-h-11 items-center gap-1 rounded px-1 py-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
             href={`/marketplace?q=${encodeURIComponent(q)}`}
           >
-            <Store className="w-3.5 h-3.5" />
+            <Store className="w-3.5 h-3.5" aria-hidden />
             <span>在插件市场中搜索 “{q}”</span>
           </Link>
         ) : null}
@@ -674,7 +700,7 @@ export function PluginSection({ plugins, q }: { plugins: HubPluginSearchResponse
               <Link
                 href={pluginDetailHref(plugin.slug, plugin.status)}
                 title={plugin.name}
-                className="inline-flex min-h-6 max-w-full items-center truncate text-sm font-semibold text-foreground hover:text-primary hover:underline"
+                className="inline-flex min-h-11 max-w-full items-center truncate rounded text-sm font-semibold text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-7"
               >
                 <Highlight text={plugin.name} query={q} />
               </Link>
@@ -714,7 +740,7 @@ function Pagination({
   hasMore: boolean
 }) {
   const pages = searchPageWindow(page, hasMore)
-  const linkClass = 'px-3 py-1.5 text-xs rounded-md border border-border/70 hover:bg-muted/50'
+  const linkClass = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border/70 px-3 py-1.5 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
   return (
     <nav aria-label="搜索结果分页" className="flex flex-wrap items-center gap-2 pt-2">
       {page > 1 ? (
@@ -735,7 +761,7 @@ function Pagination({
           aria-current={n === page ? 'page' : undefined}
           className={
             n === page
-              ? 'px-3 py-1.5 text-xs rounded-md border border-primary bg-primary/10 font-semibold text-primary'
+              ? 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-primary bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
               : linkClass
           }
         >
@@ -787,11 +813,11 @@ function SearchRelatedTags({
           rel="nofollow"
           key={t.slug}
           href={searchHref({ q: q || undefined, tag: t.slug, category, facets })}
-          className="inline-flex min-h-6 items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-muted/60 hover:bg-primary/10 hover:text-primary border border-border/60 transition-colors text-muted-foreground"
+          className="inline-flex min-h-11 items-center gap-1 rounded-full border border-border/60 bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
           title={`本页 ${t.count} 个命中站点包含此标签`}
         >
           <span>#{t.name}</span>
-          <span className="text-[10px] opacity-70">({t.count})</span>
+          <span className="text-[10px]">({t.count})</span>
         </Link>
       ))}
     </div>
@@ -962,7 +988,7 @@ export function SearchResults({
                   defaultValue={q}
                   maxLength={SEARCH_QUERY_MAX_LENGTH}
                   placeholder="搜索站点名称、简介或标签…"
-                  className="h-10 w-full rounded-xl border border-border/70 bg-background/90 pl-9 pr-3 text-sm shadow-xs transition-colors hover:border-border focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+                  className="min-h-11 w-full rounded-xl border border-border/70 bg-background/90 pl-9 pr-3 text-sm shadow-xs transition-colors hover:border-border focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
                 />
               </div>
               {/* 提交关键词时保留进行中的标签筛选；要去掉标签用输入框上方的筛选条。
@@ -978,7 +1004,7 @@ export function SearchResults({
               )}
               <button
                 type="submit"
-                className="h-10 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                className="min-h-11 shrink-0 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 搜索
               </button>
@@ -1017,7 +1043,7 @@ export function SearchResults({
               </div>
               <Link
                 href={`/videos?q=${encodeURIComponent(q)}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-colors shadow-2xs self-start sm:self-auto"
+                className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shrink-0 transition-colors shadow-2xs self-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:self-auto"
               >
                 <span>前往视频库</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1074,7 +1100,7 @@ export function SearchResults({
                       href={searchHref({ q, tag, category, facets: removeFacetValue(facets, chip.key, chip.value) })}
                       aria-label={`去掉分面「${chip.keyLabel}：${chip.valueLabel}」`}
                       title={`去掉分面「${chip.keyLabel}：${chip.valueLabel}」`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 font-medium text-primary"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
                     >
                       {chip.keyLabel}：{chip.valueLabel}
                       <span aria-hidden>×</span>
@@ -1083,7 +1109,7 @@ export function SearchResults({
                   <Link
                     rel="nofollow"
                     href={searchHref({ q, tag, category })}
-                    className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground hover:underline"
+                    className="inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-8"
                   >
                     清空分面
                   </Link>

@@ -27,16 +27,16 @@ export function ZeroResultActions({ query }: { query: string }) {
       <button
         type="button"
         onClick={() => openCopilot({ query: q, source: 'programmatic' })}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <Bot className="h-3.5 w-3.5" />
+        <Bot className="h-3.5 w-3.5" aria-hidden />
         让 AI 帮我找「{q.length > 24 ? `${q.slice(0, 24)}…` : q}」
       </button>
       <Link
         href={submitPrefillHref(q)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
-        <PlusCircle className="h-3.5 w-3.5 text-primary" />
+        <PlusCircle className="h-3.5 w-3.5 text-primary" aria-hidden />
         投稿收录这个站
       </Link>
     </div>

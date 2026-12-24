@@ -165,7 +165,7 @@ export function SitesDirectoryFilterableGrid({
               variant="ghost"
               size="sm"
               onClick={() => setFilterQuery('')}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="min-h-11 px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-9"
             >
               重置
             </Button>
@@ -234,7 +234,7 @@ export function SitesDirectoryFilterableGrid({
           />
         </div>
       ) : (
-        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <ul data-sites-decision-grid className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {visibleSites.map((site) => (
             <li key={site.id}>
               <SiteCard

@@ -529,7 +529,7 @@
 
   /* 长辈模式 (Elder Mode)：一键适老 = 特大字（lib/elder-mode.ts 置 20px）
      + 宽松间距（与 spacious 同值，但不改用户存的密度偏好，关闭即还原）
-     + 主内容与导航内控件 44px 最小触控目标。排在密度档之后，同权重下
+     + 全域控件 48px 最小触控目标。排在密度档之后，同权重下
      后写的胜出；密度档本身不动，长辈模式关闭后原档位原样回来。 */
   [data-elder-mode="on"] {
     --density-factor: 1.25;
@@ -539,11 +539,15 @@
     --density-item-gap: 1rem;
   }
 
-  [data-elder-mode="on"] main a,
-  [data-elder-mode="on"] main button,
-  [data-elder-mode="on"] nav a,
-  [data-elder-mode="on"] nav button {
-    min-height: 44px;
+  /* 48px 全域触控目标（211 A 单）：主内容/导航/顶栏/页脚/弹窗内的链接、
+     按钮与表单控件最小边 48px。只设 min 尺寸不设固定宽：行内链接不受
+     min-width 影响，flex/block 控件撑到 48px 后由容器换行/横滑消化，
+     390 宽不靠固定宽硬挤。checkbox/radio/hidden 除外，不撑成方块。 */
+  [data-elder-mode="on"] :is(main, nav, header, footer, [role="dialog"])
+    :is(a, button, [role="button"], select, textarea,
+        input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
+    min-height: 48px;
+    min-width: 48px;
   }
 
   /* 长辈模式 html 字号 20px 使 rem 图标 ×1.25，顶栏图标异常放大挤压

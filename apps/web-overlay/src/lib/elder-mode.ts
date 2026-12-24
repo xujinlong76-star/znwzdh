@@ -6,7 +6,7 @@
  *   1. 特大字（经 lib/font-size 置 20px，xlarge 档）；
  *   2. 宽松间距（<html data-elder-mode="on">，globals.css 按 spacious 同值
  *      覆盖密度变量，不碰用户存的密度偏好，关闭即还原）；
- *   3. 44px 最小触控目标（同上，CSS 限定主内容与导航内的控件）；
+ *   3. 48px 最小触控目标（同上，CSS 覆盖主内容/导航/顶栏/页脚/弹窗内的控件）；
  *   4. 切换时发事件，让监听字号/适老状态的组件在不刷新页面的情况下即时重判。
  *
  * 只存本机 localStorage（与字号、密度同一纪律，不进账号同步）：
@@ -164,5 +164,5 @@ export const ELDER_MODE_PREPAINT_SCRIPT = [
 export const ELDER_MODE_LABEL = {
   on: '长辈模式已开启',
   off: '长辈模式',
-  hint: `一键适老：${FONT_SIZE_LABEL.xlarge}（20px）+ 宽松间距 + 44px 触控目标，关闭后恢复之前的字号；期间手动改过的字号会保留`,
+  hint: `一键适老：${FONT_SIZE_LABEL.xlarge}（20px）+ 宽松间距 + 48px 触控目标，关闭后恢复之前的字号；期间手动改过的字号会保留`,
 } as const

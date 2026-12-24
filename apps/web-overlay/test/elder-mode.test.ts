@@ -297,12 +297,13 @@ describe("ELDER_MODE_PREPAINT_SCRIPT：真跑一遍水合前脚本（node:vm 沙
 });
 
 describe("ELDER_MODE_LABEL 与事件名：开关文案与监听常量一致", () => {
-  it("开关文案：开/关/提示齐全，提示含 20px 与 44px", async () => {
+  it("开关文案：开/关/提示齐全，提示含 20px 与 48px", async () => {
     const { elderMode } = await loadModules();
     expect(elderMode.ELDER_MODE_LABEL.on).toBe("长辈模式已开启");
     expect(elderMode.ELDER_MODE_LABEL.off).toBe("长辈模式");
     expect(elderMode.ELDER_MODE_LABEL.hint).toContain("20px");
-    expect(elderMode.ELDER_MODE_LABEL.hint).toContain("44px");
+    expect(elderMode.ELDER_MODE_LABEL.hint).toContain("48px");
+    expect(elderMode.ELDER_MODE_LABEL.hint).not.toContain("44px");
   });
 
   it("提示不撒谎：不许再说「关闭后字号还原」，要说明手动改档会保留", async () => {
@@ -333,5 +334,43 @@ describe("长辈模式开关接线（源码守卫：组件需 DOM，无法挂载
     expect(toggle).toContain("title={on ? ELDER_MODE_LABEL.on : `${ELDER_MODE_LABEL.off}：${ELDER_MODE_LABEL.hint}`}");
     // 跨组件同步靠事件：别的入口切了开关，本开关靠监听即时跟上
     expect(toggle).toContain("detail?.on");
+  });
+});
+
+describe("长辈模式 48px 全域触控目标（211 A 单守卫：旧 44px/仅 main-nav 必红）", () => {
+  const globals = readFileSync(join(ROOT, "src/styles/globals.css"), "utf8");
+  // 长辈块：从 [data-elder-mode="on"] 密度覆盖到高对比块注释之前
+  const start = globals.indexOf('[data-elder-mode="on"] {');
+  const end = globals.indexOf("高对比模式 (High Contrast)");
+  const elderBlock = globals.slice(start, end);
+
+  it("触控规则覆盖 header/footer/dialog 与 input/select，不只 main/nav 的 a/button", () => {
+    expect(start).toBeGreaterThan(-1);
+    for (const scope of ["main", "nav", "header", "footer", '[role="dialog"]']) {
+      expect(elderBlock).toContain(scope);
+    }
+    for (const ctl of ["button", '[role="button"]', "input", "select"]) {
+      expect(elderBlock).toContain(ctl);
+    }
+    // checkbox/radio/hidden 不得被撑成 48px 方块
+    expect(elderBlock).toContain(':not([type="checkbox"])');
+    expect(elderBlock).toContain(':not([type="radio"])');
+  });
+
+  it("min-height 与 min-width 均为 48px，长辈块内不再残留 44px", () => {
+    expect(elderBlock).toContain("min-height: 48px");
+    expect(elderBlock).toContain("min-width: 48px");
+    expect(elderBlock).not.toContain("44px");
+  });
+
+  it("390 不溢出静态锁：只设 min 尺寸、不设固定 width/横向 transform 冒充", () => {
+    const rule = elderBlock.slice(elderBlock.indexOf("min-height: 48px") - 400, elderBlock.indexOf("min-height: 48px") + 200);
+    expect(rule).not.toMatch(/(^|[^-])\bwidth:\s*48px/);
+    expect(elderBlock).not.toContain("transform: scale");
+  });
+
+  it("字号下限锁：xlarge 恒 20px（回归锁，现状已绿不如实冒充先红）", async () => {
+    const { fontSize } = await loadModules();
+    expect(fontSize.FONT_SIZE_PX.xlarge).toBe(20);
   });
 });

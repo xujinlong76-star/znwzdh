@@ -32,6 +32,7 @@ const readSrc = (rel: string): string | null => {
 
 const fullSite = {
   id: 'site-1',
+  slug: 'example-site',
   url: 'https://example.com',
   title: '示例站',
   titleEn: 'Example',
@@ -64,6 +65,7 @@ describe('projectHotSite', () => {
         'iconKey',
         'id',
         'liveMetrics',
+        'slug',
         'tags',
         'title',
         'trendScore',
@@ -71,6 +73,7 @@ describe('projectHotSite', () => {
         'visitCount',
       ].sort(),
     )
+    expect(card.slug).toBe('example-site')
     expect(card.health).toEqual({ ok: true })
     expect(card.liveMetrics).toEqual({ githubStars: 4200 })
     expect(card.tags).toEqual(['开源', 'AI'])

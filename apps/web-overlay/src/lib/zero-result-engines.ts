@@ -14,7 +14,9 @@
  *   target=_blank + rel="noopener noreferrer nofollow"，不预取。
  */
 
-export type TaskIntent = 'general' | 'video' | 'code'
+import { classifyZeroResultIntent, type ZeroResultIntent } from './task-intent'
+
+export type TaskIntent = ZeroResultIntent
 
 export interface ZeroResultEngine {
   id: string
@@ -22,26 +24,12 @@ export interface ZeroResultEngine {
   url: string
 }
 
-const VIDEO_HINTS = ['视频', '教程', '短剧', '直播', '剪辑', 'video', 'tutorial']
-const CODE_HINTS = ['代码', '开源', 'github', 'api', 'sdk', '仓库', '编程', '开发工具', 'code', 'repo']
-
 /**
- * 提示词命中：中文无词边界概念，保持子串；英文必须整词命中（允许复数 s），
- * 否则 capital/rapid 里的 api、annual report 里的 repo、decode 里的 code
- * 会把普通查询误判成代码意图（独立复核 ISSUE 2）。
+ * 从查询词判任务意图：只认明确词，不猜；视频与代码同时命中时代码优先（更具体）。
+ * 词表单源在 `task-intent.ts`（203 单 A），本文件只薄适配，签名与行为不变。
  */
-function matchesHint(q: string, hint: string): boolean {
-  if (!/^[a-z]+$/.test(hint)) return q.includes(hint)
-  return new RegExp(`(?<![a-z0-9])${hint}s?(?![a-z0-9])`).test(q)
-}
-
-/** 从查询词判任务意图：只认明确词，不猜；视频与代码同时命中时代码优先（更具体）。 */
 export function classifyTaskIntent(query: string): TaskIntent {
-  const q = query.trim().toLowerCase()
-  if (!q) return 'general'
-  if (CODE_HINTS.some((h) => matchesHint(q, h))) return 'code'
-  if (VIDEO_HINTS.some((h) => matchesHint(q, h))) return 'video'
-  return 'general'
+  return classifyZeroResultIntent(query)
 }
 
 const ENGINE_DEFS: Array<{ id: string; name: string; buildUrl: (enc: string) => string }> = [

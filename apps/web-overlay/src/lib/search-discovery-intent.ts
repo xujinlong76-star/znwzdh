@@ -4,7 +4,11 @@
  * 与 `search-ai-mode.ts`（`?` / `ai ` 前缀）互补：
  *   - `resolveSimilarModeInput`：`sim ` / `similar ` / `相似 ` 前缀一键切到「找相似」模式；
  *   - `detectDiscoveryIntent`：根据输入形态温和提示跨模式切换（网址/域名 → 找相似；任务需求句 → AI 找站）。
+ *
+ * 意图词表单源在 `task-intent.ts`（203 单 A），本文件只薄适配，
+ * 导出签名与行为不变；前缀解析是输入语法而非意图词表，仍留本文件。
  */
+import { classifyDiscoveryIntent } from './task-intent'
 
 export type SearchDiscoveryTab = 'search' | 'ai' | 'similar'
 
@@ -22,21 +26,5 @@ export function resolveSimilarModeInput(raw: string): { similarMode: boolean; qu
 
 /** 轻量判断输入更像「网址/域名（找相似）」还是「自然语言需求（AI 找站）」 */
 export function detectDiscoveryIntent(raw: string): 'ai' | 'similar' | null {
-  const q = raw.trim()
-  if (q.length < 3) return null
-  // 明显是 URL 或裸域名（不含空白，含合法点分顶级域）
-  if (
-    /^https?:\/\//i.test(q) ||
-    (!/\s/.test(q) && /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(q))
-  ) {
-    return 'similar'
-  }
-  // 明显是中文场景任务需求句
-  if (
-    /(我要|帮我|想找|想做|怎么|如何|有没有|免费做|在线做|推荐一个|什么网站|用来做|工具推荐)/.test(q) ||
-    (q.length >= 9 && /[\u4e00-\u9fa5]/.test(q) && !q.includes('.'))
-  ) {
-    return 'ai'
-  }
-  return null
+  return classifyDiscoveryIntent(raw)
 }

@@ -25,6 +25,10 @@
  * 跳涨护栏：单日“总集数”跳涨 >20 集时只记基线、不通知，并在
  * last_error 与本轮事件的 guarded 清单里记一笔待人工复核——“总集数”
  * 是第三方资料站的口径，未证实等于已播出集数，计划值上调时不能误报新集。
+ *
+ * 通知文案同理守诚实口径（209 单 A）：只说「资料站记录总集数增至 N 集」
+ * 并带来源名+资料更新日/抓取日、以平台实际播出为准，不再断言
+ * 「更新至第 N 集/已更 N 集」（dramaUpdateNotificationCopy，守卫锁定）。
  */
 import type { AppContext} from "../../context.ts";
 import type { JobRunHandle} from "../../jobs.ts";
@@ -80,6 +84,48 @@ export interface DramaCheckSummary {
 
 
 export const DRAMA_EPISODE_JUMP_GUARD = 20;
+
+/** 检查 kind → 通知里必须明示的第三方来源名（209 单 A 诚实文案）。 */
+const DRAMA_CHECK_SOURCE_NAMES: Record<string, string> = {
+ "zongyimi-subject": "综艺迷作品页",
+ "soduanju-subject": "搜短剧详情页",
+ ranking: "第三方榜单页",
+};
+
+const shanghaiDateFmt = new Intl.DateTimeFormat("en-CA", {
+ timeZone: "Asia/Shanghai",
+ year: "numeric",
+ month: "2-digit",
+ day: "2-digit",
+});
+
+/**
+ * 集数增长通知文案（纯函数，守卫测试锁定）：
+ * 数据源是第三方资料站的「总集数/记录集数」，未证实等于已播出集数，
+ * 所以文案只说「资料站记录增至 N 集」并带来源名+时点，绝不以平台
+ * 口吻断言「更新至第 N 集/已更 N 集」。时点优先资料站自报的资料
+ * 更新日；没有（如搜短剧详情页只有上映日、榜单页无日期）时写抓取
+ * 日期，不编资料日期。
+ */
+export function dramaUpdateNotificationCopy(input: {
+ title: string;
+ platformTitle: string;
+ checkKind: string;
+ latest: number;
+ prevEpisode: number;
+ sourceUpdatedAt: string | null;
+ fetchedAt: number;
+}): { title: string; body: string} {
+ const sourceName = DRAMA_CHECK_SOURCE_NAMES[input.checkKind]?? "第三方资料站";
+ const episodeNoun = input.checkKind === "zongyimi-subject"? "总集数": "记录集数";
+ const timeLabel = input.sourceUpdatedAt
+ ? `资料更新 ${input.sourceUpdatedAt}`
+ : `抓取于 ${shanghaiDateFmt.format(new Date(input.fetchedAt))}`;
+ return {
+ title: `《${input.title}》资料站记录${episodeNoun}增至 ${input.latest} 集`,
+ body: `${input.platformTitle} · 来源：${sourceName}（${timeLabel}）记录${episodeNoun} ${input.prevEpisode}→${input.latest} 集；资料站${episodeNoun}未证实等于已播出集数，以平台实际播出为准。`,
+};
+}
 
 /** 单部失败：给每个关注者记 last_error、保留旧集数，不通知。 */
 async function recordDramaFailure(ctx: AppContext, dramaKey: string, now: number, reason: string): Promise<void> {
@@ -142,9 +188,11 @@ export async function handleDramaUpdateCheck(ctx: AppContext, deps: DramaCheckDe
  // 按 kind 分派解析器：综艺迷作品页精确提取“总集数”，搜短剧详情页
  // 提取“全 N 集 / 更新至第 N 集”，其余 kind 沿用旧榜单解析（标题附近找集数）。
  let latest: number | null;
+ let sourceUpdatedAt: string | null = null;
  if (drama.check.kind === "zongyimi-subject") {
  const parsed = parseZongyimiSubject(body, drama.check.titleMatch?? drama.title);
  latest = parsed.episode;
+ sourceUpdatedAt = parsed.sourceUpdatedAt;
  if (parsed.sourceUpdatedAt) setOwnRecordValue(summary.sourceUpdatedAt, dramaKey, parsed.sourceUpdatedAt);
 } else if (drama.check.kind === "soduanju-subject") {
  // 搜短剧详情页的日期是上映日、不是资料更新日，不进 sourceUpdatedAt。
@@ -175,12 +223,21 @@ export async function handleDramaUpdateCheck(ctx: AppContext, deps: DramaCheckDe
  await ctx.repo.upsertDramaCheckState(userId, dramaKey, { latestEpisode: latest, lastCheckedAt: now, lastError: null}, now);
  if (shouldNotify) {
  summary.updated += 1;
+ const copy = dramaUpdateNotificationCopy({
+ title: drama.title,
+ platformTitle: drama.platformTitle,
+ checkKind: drama.check.kind,
+ latest,
+ prevEpisode,
+ sourceUpdatedAt,
+ fetchedAt: now,
+});
  await ctx.repo.emitNotification({
  identity: userId,
  kind: "drama_update",
  idempotencyKey: `drama_update:${dramaKey}:${latest}`,
- title: `《${drama.title}》更新至第 ${latest} 集`,
- body: `${drama.platformTitle} · 已更 ${latest} 集（上次记录 ${prevEpisode} 集）。`,
+ title: copy.title,
+ body: copy.body,
 });
  summary.notified += 1;
 }

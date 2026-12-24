@@ -208,7 +208,15 @@ describe("handleDramaUpdateCheck", () => {
  await handleDramaUpdateCheck(ctx, { fetchImpl: impl, dramas: [d], now: () => NOW});
  const rows = await outboxFor(user);
  expect(rows).toHaveLength(1);
- expect(String(rows[0]?.title)).toContain("第 70 集");
+ expect(String(rows[0]?.title)).toContain("70 集");
+ // 诚实守卫（209 单 A）：集数来自第三方资料站、未证实等于已播出，
+ // 通知必须带来源名+时点（无资料更新日时写抓取日），不得断言「更新至第/已更」。
+ const copy = `${String(rows[0]?.title)}\n${String(rows[0]?.body)}`;
+ expect(copy).toContain("来源：第三方榜单页");
+ expect(copy).toMatch(/抓取于 \d{4}-\d{2}-\d{2}/);
+ expect(copy).toContain("以平台实际播出为准");
+ expect(copy).not.toContain("更新至第");
+ expect(copy).not.toContain("已更");
  await handleDramaUpdateCheck(ctx, { fetchImpl: impl, dramas: [d], now: () => NOW});
  expect(await outboxFor(user)).toHaveLength(1);
  const state = await ctx.repo.getDramaCheckState(user, dramaKeyFor(d.platformSiteId, d.title));
@@ -364,7 +372,17 @@ describe("handleDramaUpdateCheck", () => {
 }
  const { impl} = fakeFetch(new Map([[d.check.url!, { status: 200, body: subjectHtml(d.title, 65)}]]));
  await handleDramaUpdateCheck(ctx, { fetchImpl: impl, dramas: [d], now: () => NOW});
- expect(await outboxFor(onUser)).toHaveLength(1);
+ const onRows = await outboxFor(onUser);
+ expect(onRows).toHaveLength(1);
+ // 诚实守卫（209 单 A）：综艺迷作品页的「总集数」须带来源名+资料更新日，
+ // 不得以平台口吻断言已播集数。
+ const onCopy = `${String(onRows[0]?.title)}\n${String(onRows[0]?.body)}`;
+ expect(onCopy).toContain("来源：综艺迷作品页");
+ expect(onCopy).toContain("资料更新 2026-11-14");
+ expect(onCopy).toContain("总集数");
+ expect(onCopy).toContain("以平台实际播出为准");
+ expect(onCopy).not.toContain("更新至第");
+ expect(onCopy).not.toContain("已更");
  expect(await outboxFor(offUser)).toHaveLength(0);
  // 关提醒用户的基线仍更新到 65：以后重开提醒不会把这次增长当新集补发。
  expect((await ctx.repo.getDramaCheckState(offUser, dramaKeyFor(d.platformSiteId, d.title)))?.latestEpisode).toBe(65);
@@ -458,6 +476,39 @@ describe("handleDramaUpdateCheck", () => {
  expect(state?.latestEpisode).toBe(64);
  expect(state?.lastError).toBe("搜短剧详情页未解析出集数");
  expect(await outboxFor(user)).toHaveLength(0);
+});
+
+ it("soduanju-subject：集数变大通知带来源名+抓取日，不用上映日冒充资料更新日、不断言已播", async () => {
+ const user = "drama-test-soduanju-grow";
+ const d: DramaFeatured = {
+  title: "搜短剧增长测试剧",
+  platformSiteId: HONGUO,
+  platformTitle: "红果短剧",
+  url: "https://www.soduanju.com/duanju/zengzhang.html",
+  linkNote: "剧目页",
+  episodesKnown: null,
+  totalEpisodes: null,
+  check: { kind: "soduanju-subject", url: "https://www.soduanju.com/duanju/zengzhang.html" },
+ };
+ await followDrama(user, d);
+ await ctx.repo.upsertDramaCheckState(user, dramaKeyFor(d.platformSiteId, d.title), { latestEpisode: 85, lastCheckedAt: NOW - 1000, lastError: null }, NOW - 1000);
+ const body =
+  `<div class="card mt-4 px-4 py-4 sm:px-5"><h2>搜短剧增长测试剧</h2>` +
+  `<div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-500">` +
+  `<span>红果短剧</span><span class="text-slate-300">·</span><span>全 86 集</span>` +
+  `<span class="text-slate-300">·</span><span>2026-10-09</span></div></div><div>全 86 集</div>`;
+ const { impl } = fakeFetch(new Map([[d.check.url!, { status: 200, body }]]));
+ await handleDramaUpdateCheck(ctx, { fetchImpl: impl, dramas: [d], now: () => NOW });
+ const rows = await outboxFor(user);
+ expect(rows).toHaveLength(1);
+ const copy = `${String(rows[0]?.title)}\n${String(rows[0]?.body)}`;
+ expect(copy).toContain("来源：搜短剧详情页");
+ // 详情页日期是上映日（2026-10-09），不是资料更新日：时点只能写抓取日。
+ expect(copy).toMatch(/抓取于 \d{4}-\d{2}-\d{2}/);
+ expect(copy).not.toContain("资料更新 2026-10-09");
+ expect(copy).toContain("以平台实际播出为准");
+ expect(copy).not.toContain("更新至第");
+ expect(copy).not.toContain("已更");
 });
 });
 

@@ -125,7 +125,10 @@ describe("G2 SEO 内容不丢：JSON-LD 独立边界 + metadata 口径保留", (
     );
     const fbStart = meta.indexOf("if (!seo) {");
     expect(fbStart, "找不到 metadata 降级分支").toBeGreaterThanOrEqual(0);
-    const fbEnd = meta.indexOf("\n  return {", fbStart);
+    // 508 订正截取终点：降级分支后插入了 share 预计算，以正常 return
+    // 为终点会把 share 的 title/description 误算进降级分支；改以
+    // if (!seo) 块结尾为界，断言意图不变。
+    const fbEnd = meta.indexOf("\n  }\n", fbStart);
     expect(fbEnd, "找不到正常 metadata return").toBeGreaterThan(fbStart);
     const fallback = meta.slice(fbStart, fbEnd);
     expect(fallback).toContain("canonical: '/'");
@@ -141,6 +144,55 @@ describe("G2 SEO 内容不丢：JSON-LD 独立边界 + metadata 口径保留", (
     expect(meta).toContain(
       "keywords: sanitizeBrandText(homeMetaKeywords(siteData.basic.keywords, seo.brand))",
     );
+  });
+
+  it("generateMetadata 残余隔离①：首行 getData 抛错降级安全默认，不冒泡整页", () => {
+    // 494 残余：366 只隔离 getHomeSeo，但 generateMetadata 首行裸 await
+    // getData() 在其 try 之外，且 getHomeSeo 降级分支的 icons 依赖
+    // getData 的 siteData——getData 源失败时 366 降级根本走不到。
+    // 口径：getData 必须在 try 内；catch console.error 留痕后只返回
+    // canonical/hreflang/verification，icons/title/description/分享卡/
+    // keywords 省略、继承根布局默认，不编造 SEO 文案、不引用 siteData。
+    const meta = section(page, "export async function generateMetadata");
+    expect(meta).toMatch(
+      /try \{[\s\S]*?await getData\(\)[\s\S]*?\} catch \(error\) \{[\s\S]*?console\.error\("\[home\] metadata 站点数据读取失败/,
+    );
+    // getData 隔离必须排在 getHomeSeo 隔离之前（首行源先兜住）。
+    expect(meta.indexOf("await getData()")).toBeLessThan(meta.indexOf("await getHomeSeo()"));
+    const fbStart = meta.indexOf('console.error("[home] metadata 站点数据读取失败');
+    expect(fbStart, "找不到 getData 降级分支").toBeGreaterThanOrEqual(0);
+    const fbEnd = meta.indexOf("\n  }\n", fbStart);
+    expect(fbEnd, "找不到 getData 降级分支结尾").toBeGreaterThan(fbStart);
+    const fallback = meta.slice(fbStart, fbEnd);
+    expect(fallback).toContain("canonical: '/'");
+    expect(fallback).toContain("'zh-CN': '/', en: '/en', 'x-default': '/'");
+    expect(fallback).toContain("...(verification ? { verification } : {})");
+    expect(fallback).not.toMatch(
+      /\btitle:|\bdescription:|\bkeywords:|\bicons:|pageShareMetadata|seo\.|siteData/,
+    );
+  });
+
+  it("generateMetadata 残余隔离②：pageShareMetadata 抛错只省略分享卡", () => {
+    // 494 残余：正常路径裸 await pageShareMetadata(...) 无 catch，
+    // 分享卡是纯增强信息，失败应只省略 openGraph/twitter（继承根布局
+    // 默认分享卡），title/description/alternates/keywords/icons/
+    // verification 照常输出；不改 lib/seo/metadata.ts 全站工厂。
+    const meta = section(page, "export async function generateMetadata");
+    expect(meta).toMatch(
+      /try \{[\s\S]*?share = await pageShareMetadata\(\{[\s\S]*?\}\);[\s\S]*?\} catch \(error\) \{[\s\S]*?console\.error\("\[home\] metadata 分享卡读取失败[\s\S]*?share = \{\};/,
+    );
+    // 裸内联 await 已消除，正常 return 只展开已隔离的 share。
+    expect(meta).not.toContain("...(await pageShareMetadata(");
+    expect(meta).toContain("...share,");
+    // 分享卡失败时其余正常字段保留（构造口径锁）。
+    expect(meta).toContain("title: { absolute: seo.title }");
+    expect(meta).toContain("description: seo.description,");
+    expect(meta).toContain("canonical: '/'");
+    expect(meta).toContain(
+      "keywords: sanitizeBrandText(homeMetaKeywords(siteData.basic.keywords, seo.brand))",
+    );
+    expect(meta).toContain("icon: siteData.appearance.favicon");
+    expect(meta).toContain("...(verification ? { verification } : {})");
   });
 
   it("generateMetadata 仍在：canonical / 与 zh-CN/en/x-default hreflang 不丢", () => {

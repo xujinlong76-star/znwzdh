@@ -423,8 +423,27 @@ async function loadHomeSeo() {
  * 数据来源：getData（站点配置）+ getHomeSeo（搜索口径标题描述）。
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const { siteData } = await getData();
   const verification = searchEngineVerification();
+  // 错误隔离残余①（2026-12-25，494 规格）：首行 getData 此前裸 await
+  // 在下方 getHomeSeo 的 try 之外，且 getHomeSeo 降级分支的 icons 还
+  // 依赖 getData 的 siteData——getData 源失败时降级根本走不到、整页
+  // 冒泡。失败时只保留不依赖站点数据的 canonical/hreflang/
+  // verification，icons/title/description/分享卡/keywords 省略、
+  // 继承根布局默认，不编造 SEO 文案。数据区 HomeDataSection 的
+  // getData 错误行为不变（仍冒泡根 error，局部降级 UI 另行点选）。
+  let siteData: Awaited<ReturnType<typeof getData>>["siteData"];
+  try {
+    ({ siteData } = await getData());
+  } catch (error) {
+    console.error("[home] metadata 站点数据读取失败，降级默认 metadata", error);
+    return {
+      alternates: {
+        canonical: '/',
+        languages: { 'zh-CN': '/', en: '/en', 'x-default': '/' },
+      },
+      ...(verification ? { verification } : {}),
+    };
+  }
   // title/description 走搜索口径合成（见 getHomeSeo）：后台原文案是品牌自述，
   // 直接当 <title> 会让全站权重最高的页面没有任何搜索词。
   // 错误隔离（2026-12-24，348 残余）：与 HomeJsonLd 共用同一份 cache 的
@@ -453,6 +472,22 @@ export async function generateMetadata(): Promise<Metadata> {
     };
   }
 
+  // 错误隔离残余②（2026-12-25，494 规格）：分享卡是纯增强信息，
+  // 此前正常路径裸 await pageShareMetadata 无 catch，抛错冒泡整页。
+  // 失败时只省略分享卡（继承根布局默认 OG/Twitter），其余字段照常；
+  // 不改 lib/seo/metadata.ts 全站工厂（波及数十调用点，另单评估）。
+  let share: Partial<Awaited<ReturnType<typeof pageShareMetadata>>> = {};
+  try {
+    share = await pageShareMetadata({
+      url: '/',
+      title: seo.title,
+      description: seo.description,
+    });
+  } catch (error) {
+    console.error("[home] metadata 分享卡读取失败，省略分享卡", error);
+    share = {};
+  }
+
   return {
     title: { absolute: seo.title },
     description: seo.description,
@@ -466,11 +501,7 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     // 页面级 share 元信息必须整体走 helper：裸写 openGraph 会把根布局的
     // type/siteName/locale/images 整体顶掉（Next 不深合并）
-    ...(await pageShareMetadata({
-      url: '/',
-      title: seo.title,
-      description: seo.description,
-    })),
+    ...share,
     keywords: sanitizeBrandText(homeMetaKeywords(siteData.basic.keywords, seo.brand)),
     icons: {
       icon: siteData.appearance.favicon,

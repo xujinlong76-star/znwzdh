@@ -1,0 +1,234 @@
+#!/usr/bin/env node
+/**
+ * 提交完整性门禁：**已跟踪文件不得引用未入库文件**。
+ *
+ * 为什么需要（2026-10-27 真实事故）：`vitest.config.ts` 引用
+ * `./scripts/worker-budget.ts`，而后者从未 `git add`。本地一切正常，
+ * CI 干净检出里 vitest 启动即崩（esbuild: Could not resolve …），
+ * 「测试（SQLite）」与「跨方言（PostgreSQL）」两个作业同时红，
+ * 排查花了两轮才定位——因为报错指向配置文件，而不是「少提交了一个文件」。
+ *
+ * 同类漏提交当轮还有三个：worker-budget.test.ts、gen-hub-route-policy.mjs、
+ * gen-overlay-baseline.mjs。四个文件，两个 CI 作业，一次误判。
+ *
+ * 口径：
+ *   - 只查**仓库内相对引用**（`./x`、`../x`、`@/x`）与 package.json 里的
+ *     `node scripts/x.mjs`；包名（`react`）与 URL 不管——那是包管理器的事；
+ *   - 目标文件必须在磁盘上存在（否则是悬空引用，交给 typecheck 报）；
+ *   - 磁盘存在 + 不在 git 索引 → 报错，并给出 `git add` 提示。
+ *
+ * 两种模式：
+ *   --staged  只查本次暂存集（pre-commit，毫秒级）
+ *   默认      按 HEAD 全量查（pnpm verify / CI）
+ */
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  dirnameOf,
+  extractScriptRefs,
+  extractSpecifiers,
+  normalizePath,
+  resolveSpecifier,
+} from "./lib/source-refs.mjs";
+
+const ROOT = process.cwd();
+const STAGED = process.argv.includes("--staged");
+const AS_JSON = process.argv.includes("--json");
+const SOURCE_RE = /\.(ts|tsx|mts|cts|mjs|cjs|js|jsx)$/;
+const SKIP_DIRS = ["node_modules/", ".next/", ".next-e2e/", ".cache/", "coverage/", "test-results/", "data/"];
+
+/**
+ * `@/` 别名按「文件所在的那棵源码树」解析，而不是固定指向 apps/web/src：
+ * overlay 是**源真相**，它编译时会被搬到 apps/web/src，所以 overlay 里的
+ * `@/components/x` 指的是 `apps/web-overlay/src/components/x`。
+ * 若统一指向 apps/web/src，会把整个 gitignore 的镜像目录判成「未入库」——
+ * 首版就是这么错的（1836 处误报）。
+ */
+function aliasRootsFor(file) {
+  if (file.startsWith("apps/web-overlay/")) return { "@/": "apps/web-overlay/src" };
+  if (file.startsWith("apps/web/")) return { "@/": "apps/web/src" };
+  return {};
+}
+
+// 在仓库根目录跑 git 命令并返回标准输出（可传额外选项）
+function git(args, opts = {}) {
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...opts });
+}
+
+// 取已入库文件集合：暂存模式读索引，否则读 HEAD 树
+function trackedSet() {
+  const raw = STAGED ? git(["ls-files", "-z", "--cached"]) : git(["ls-tree", "-r", "--name-only", "-z", "HEAD"]);
+  return new Set(raw.split("\0").filter(Boolean).map(normalizePath));
+}
+
+/**
+ * 内容必须取自 git 对象，而不是工作区：
+ * 工作区可能包含尚未提交的改动（多会话并行时尤其常见），拿它去对照 HEAD 的
+ * 索引，会把「别人正在写的新文件」误判成「已提交文件引用了未入库文件」。
+ */
+function readContent(file) {
+  return STAGED ? git(["show", `:${file}`]) : git(["show", `HEAD:${file}`]);
+}
+
+/**
+ * 批量读取：`git show` 逐文件调用在 1600 个文件上是 80 秒级（每次都要起一个
+ * git 进程），`git cat-file --batch` 一次拿完。门禁要在 pre-commit 里跑，
+ * 这个量级不能接受——首版就是 88 秒，doctor 一调它整条命令都卡住。
+ */
+function readContentsHead(files) {
+  const contents = new Map();
+  if (files.length === 0) return contents;
+  const NL = String.fromCharCode(10);
+  const input = files.map((f) => `HEAD:${f}`).join(NL) + NL;
+  const buf = execFileSync("git", ["cat-file", "--batch"], {
+    cwd: ROOT,
+    input,
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  let offset = 0;
+  for (const file of files) {
+    const nl = buf.indexOf(0x0a, offset);
+    if (nl < 0) break;
+    const header = buf.subarray(offset, nl).toString("utf8");
+    offset = nl + 1;
+    const parts = header.split(" ");
+    if (parts.length < 3 || parts[1] === "missing") continue;
+    const size = Number(parts[2]);
+    if (!Number.isFinite(size)) continue;
+    contents.set(file, buf.subarray(offset, offset + size).toString("utf8"));
+    offset += size + 1; // 内容后跟一个换行
+  }
+  return contents;
+}
+
+/** 目标必须真的是文件：同名目录不算（否则 `../src/repository` 会被当成文件） */
+function existsAsFile(relPath) {
+  const abs = resolve(ROOT, relPath);
+  if (!existsSync(abs)) return false;
+  try {
+    return statSync(abs).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 目标是否被 .gitignore 覆盖。
+ *
+ * 被忽略 = 构建期生成（典型：`apps/web/src/**` 由 vendor-web 从 overlay 搬出来）。
+ * 这类引用**不是漏提交**：干净检出里它会被重新生成。真正要抓的是
+ * 「既没入库、也没被忽略」——那才是本地能跑、CI 必崩。
+ */
+function ignoredTargets(paths) {
+  if (paths.length === 0) return new Set();
+  try {
+    const out = execFileSync("git", ["check-ignore", "--stdin", "-z"], {
+      cwd: ROOT,
+      input: paths.join("\0") + "\0",
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    return new Set(out.split("\0").filter(Boolean).map(normalizePath));
+  } catch (error) {
+    // 退出码 1 = 没有任何路径被忽略；其它错误按「都不忽略」处理（宁可多报）
+    const out = (error && error.stdout) || "";
+    return new Set(String(out).split("\0").filter(Boolean).map(normalizePath));
+  }
+}
+
+// 确定待扫文件：HEAD 模式扫全部已入库源码与 package.json，暂存模式只扫暂存的改动文件
+function filesToScan(tracked) {
+  if (!STAGED) return [...tracked].filter((f) => SOURCE_RE.test(f) || f.endsWith("package.json"));
+  const changed = git(["diff", "--cached", "--name-only", "--diff-filter=ACMRD", "-z"])
+    .split("\0")
+    .filter(Boolean)
+    .map(normalizePath);
+  // 暂存集里被删除的文件不在磁盘上，跳过；新增/修改的才扫
+  return changed.filter((f) => existsSync(resolve(ROOT, f)) && (SOURCE_RE.test(f) || f.endsWith("package.json")));
+}
+
+/**
+ * 入口：检查源码与 package.json 里的引用是否都指向已入库文件，引用了未入库文件的判违规。
+ * 只读 git 索引与 HEAD 树，不改代码。
+ */
+function main() {
+  const tracked = trackedSet();
+  const files = filesToScan(tracked);
+  const violations = [];
+
+  // HEAD 模式一次性批量取内容；暂存集通常只有几个文件，逐条 show 即可
+  const bulk = STAGED ? null : readContentsHead(files);
+
+  for (const file of files) {
+    let text;
+    try {
+      text = bulk ? bulk.get(file) : readContent(file);
+    } catch {
+      continue; // 索引里取不到（例如二进制/子模块），跳过
+    }
+    if (typeof text !== "string") continue;
+
+    if (file.endsWith("package.json")) {
+      let pkg;
+      try {
+        pkg = JSON.parse(text);
+      } catch {
+        continue; // 语法错误由其它门禁负责
+      }
+      for (const ref of extractScriptRefs(pkg.scripts)) {
+        const target = normalizePath(resolveSpecifier(file, "./" + ref.spec.replace(/^\.\//, ""), {
+          aliasRoots: {},
+          exists: existsAsFile,
+        }) ?? "");
+        if (!target) continue;
+        if (!tracked.has(target)) {
+          violations.push({ file, line: null, spec: ref.spec, target, where: `scripts.${ref.script}` });
+        }
+      }
+      continue;
+    }
+
+    for (const { spec, line } of extractSpecifiers(text)) {
+      const target = resolveSpecifier(file, spec, {
+        aliasRoots: aliasRootsFor(file),
+        exists: existsAsFile,
+      });
+      if (!target) continue;
+      if (tracked.has(target)) continue;
+      violations.push({ file, line, spec, target });
+    }
+  }
+
+  const ignored = ignoredTargets([...new Set(violations.map((v) => v.target))]);
+  const realViolations = violations.filter((v) => !ignored.has(v.target));
+  violations.length = 0;
+  violations.push(...realViolations);
+
+  if (violations.length > 0) {
+    if (AS_JSON) {
+      console.log(JSON.stringify({ mode: STAGED ? "staged" : "head", violations }, null, 2));
+    } else {
+      console.error(`❌ 提交完整性：${violations.length} 处引用了未入库文件`);
+      console.error("   本地能跑、CI 必崩：干净检出里这些文件不存在。\n");
+      for (const v of violations) {
+        const at = v.line ? `${v.file}:${v.line}` : `${v.file}（${v.where}）`;
+        console.error(`   ${at}  →  ${v.spec}`);
+        console.error(`      目标 ${v.target} 在磁盘上存在，但不在 git 索引里。修复：git add ${v.target}`);
+      }
+      console.error("\n   若目标是构建产物，请改为运行时生成并加入 .gitignore。");
+    }
+    process.exit(1);
+  }
+
+  if (AS_JSON) {
+    console.log(JSON.stringify({ mode: STAGED ? "staged" : "head", scanned: files.length, violations: [] }, null, 2));
+  } else {
+    console.log(`✅ 提交完整性：扫描 ${files.length} 个文件，无「引用未入库文件」（${STAGED ? "暂存集" : "HEAD"}）。`);
+  }
+}
+
+// 让测试可以在临时仓库里复用同一份逻辑：导出 dirnameOf 仅为兼容旧导入
+export { dirnameOf };
+
+main();

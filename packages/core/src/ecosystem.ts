@@ -5,6 +5,13 @@
 import type { SiteAction, SiteRelation, SiteLiveMetrics } from "./types.ts";
 import { GOOGLE_SUB_LINKS } from "./ecosystem-google.ts";
 import { BAIDU_SUB_LINKS, TAOBAO_SUB_LINKS, TMALL_SUB_LINKS } from "./ecosystem-batch1.ts";
+import {
+  ALIBABA_SUB_LINKS,
+  BYTEDANCE_SUB_LINKS,
+  MICROSOFT_SUB_LINKS,
+  QIHOO360_SUB_LINKS,
+  TENCENT_SUB_LINKS,
+} from "./ecosystem-bigco.ts";
 
 export interface EnhancedSiteData {
   actions?: SiteAction[];
@@ -204,6 +211,22 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
   },
   "tmall.com": {
     actions: TMALL_SUB_LINKS,
+  },
+  // --- 大公司子站扩充（2026-12-25 单24，严格TLS验活 83 条见 ecosystem-bigco.ts）---
+  "microsoft.com": {
+    actions: MICROSOFT_SUB_LINKS,
+  },
+  "alibaba.com": {
+    actions: ALIBABA_SUB_LINKS,
+  },
+  "360.cn": {
+    actions: QIHOO360_SUB_LINKS,
+  },
+  "tencent.com": {
+    actions: TENCENT_SUB_LINKS,
+  },
+  "bytedance.com": {
+    actions: BYTEDANCE_SUB_LINKS,
   },
 };
 

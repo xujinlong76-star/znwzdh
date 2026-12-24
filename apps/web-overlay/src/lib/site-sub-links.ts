@@ -151,18 +151,44 @@ export const SUB_LINK_LOCAL_ICONS: Record<string, string> = {
   'live-taobao-com': '/brand-icons/live-taobao-com.png',
 }
 
-const DISALLOWED_THIRD_PARTY_ICON_RE =
-  /google\.com\/s2\/favicons|icons\.duckduckgo\.com\/ip3/i
+/**
+ * 第三方 favicon 服务判定（CodeQL #359 js/regex/missing-regexp-anchor）：
+ * 不用无锚正则扫整串，改结构化比对解析后的 hostname + pathname——
+ * 仿冒域（notgoogle.com、google.com.evil.com）不误伤，真实服务域的
+ * port/尾点/大小写/双斜杠/百分号编码变体（旧正则漏检）一并堵住。
+ */
+function isDisallowedThirdPartyIconUrl(u: URL): boolean {
+  const host = u.hostname.toLowerCase().replace(/\.$/, '')
+  let path = u.pathname
+  try {
+    path = decodeURIComponent(path)
+  } catch {
+    // 编码损坏保留原 pathname 比对，不放行真实服务路径
+  }
+  path = path.toLowerCase().replace(/\/{2,}/g, '/')
+  const isGoogle = host === 'google.com' || host.endsWith('.google.com')
+  const isDuckDuckGoIcons =
+    host === 'icons.duckduckgo.com' || host.endsWith('.icons.duckduckgo.com')
+  return (
+    (isGoogle && path.startsWith('/s2/favicons')) ||
+    (isDuckDuckGoIcons && path.startsWith('/ip3'))
+  )
+}
 
 function isSafeCustomSubLinkIcon(value: string): boolean {
   const v = value.trim()
-  if (!v || DISALLOWED_THIRD_PARTY_ICON_RE.test(v)) return false
+  if (!v) return false
   if (/[\u0000-\u001f\u007f]/.test(v)) return false
   if (v.startsWith('//') || v.startsWith('/\\')) return false
   if (v.startsWith('/brand-icons/') || v.startsWith('/assets/') || v.startsWith('/icons/')) return true
   try {
     const u = new URL(v)
-    return u.protocol === 'https:' && !u.username && !u.password
+    return (
+      u.protocol === 'https:' &&
+      !u.username &&
+      !u.password &&
+      !isDisallowedThirdPartyIconUrl(u)
+    )
   } catch {
     return false
   }

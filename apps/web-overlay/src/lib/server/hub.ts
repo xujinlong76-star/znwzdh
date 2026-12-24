@@ -66,6 +66,36 @@ export async function raceWithTimeout<T>(promise: Promise<T>, ms: number): Promi
 }
 
 /**
+ * hubGet 在途单飞登记（2026-12-24 治慢小步 3）。
+ *
+ * 病灶：缓存读靠 race 界定等待、底层 fetch 不带 AbortSignal，race 超时后
+ * 底层 fetch 成孤儿继续占 socket；降级结果 cacheLife 只有 5s，api 持续慢时
+ * 每轮再生再发一批孤儿、无上限叠加。登记同键在途 promise 后：并发同键合并
+ * 为一次 fetch；race 超时不清登记，底层结算前同键调用复用同一孤儿、不新发；
+ * 底层结算（成功/失败）即清除，下一次调用正常新发。
+ *
+ * 键含一切影响结果的参数：path、revalidate、extraHeaders（可能带身份头，
+ * 不同身份绝不合并，防跨用户串数据）。timeoutMs 分两档：实时读
+ * （revalidate<=0）时它是 fetch 的 AbortSignal 界、入键；缓存读时它只是
+ * 各调用方自己的 race 等待界、不入键（合并后各按自己的界 race）。
+ * 同键并发调用方共享同一解析结果对象（只读使用，与 Data Cache 命中同口径）。
+ * 登记只存 promise、不读请求数据，不影响 'use cache' 可缓存性。
+ */
+const inflightHubGets = new Map<string, Promise<unknown>>()
+
+function hubGetInflightKey(
+  path: string,
+  revalidate: number,
+  timeoutMs: number,
+  extraHeaders?: Record<string, string>,
+): string {
+  const headers = Object.entries(extraHeaders ?? {}).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )
+  return JSON.stringify([path, revalidate, revalidate <= 0 ? timeoutMs : 0, headers])
+}
+
+/**
  * 失败一律返回 null，由调用方降级：sitemap / 页面元信息不该因为一次上游抖动
  * 把整站爬虫体验打穿。
  *
@@ -109,16 +139,31 @@ export async function hubGet<T>(
       const bytes = await readResponseLimited(res, MAX_UPSTREAM_RESPONSE_BYTES)
       return JSON.parse(decodeBody(bytes)) as T
     }
+    // 单飞：同键已有在途（含 race 已超时、底层未结算的孤儿）直接复用，
+    // 不新发 fetch。共享 promise 永不 reject（失败收敛 null，与既有降级
+    // 口径一致），race 放弃等待后也不会有 unhandled rejection；
+    // 底层结算即清登记（只清自己这一条，防误删后发登记）。
+    const key = hubGetInflightKey(path, revalidate, timeoutMs, extraHeaders)
+    let shared = inflightHubGets.get(key) as Promise<T | null> | undefined
+    if (!shared) {
+      shared = load().catch(() => null)
+      inflightHubGets.set(key, shared)
+      const clear = () => {
+        if (inflightHubGets.get(key) === shared) inflightHubGets.delete(key)
+      }
+      void shared.then(clear, clear)
+    }
     // 缓存读的有界等待（2026-12-11 构建事故）：不带信号的 fetch 在中枢
     // 地址被黑洞（TCP 连上不回包）时会无限挂住，generateStaticParams 与
     // 预渲染被拖到构建超时整站构建失败。Promise.race 只界定「等多久」、
     // 不给 fetch 加信号，Cache Components 的可缓存性不受影响；超时收敛
     // 为 null 走既有降级（页面 degraded、构建回落哨兵），底层 fetch 与
-    // Data Cache 填充继续在后台完成，下一次请求即自愈。
+    // Data Cache 填充继续在后台完成，下一次请求即自愈。单飞后「下一次
+    // 请求」在底层结算前复用同一孤儿（等自己的界），不再叠加新孤儿。
     if (timeoutMs > 0 && revalidate > 0) {
-      return await raceWithTimeout(load(), timeoutMs)
+      return await raceWithTimeout(shared, timeoutMs)
     }
-    return await load()
+    return await shared
   } catch {
     return null
   }

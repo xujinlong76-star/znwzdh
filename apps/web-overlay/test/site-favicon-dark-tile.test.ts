@@ -43,6 +43,8 @@ const LIGHT_CASES: Array<{ url: string; title: string }> = [
   // 相融，白底块是它在深色下可读的唯一保障（与 Ollama 黑标同款处理）。
   { url: 'https://www.geekpark.net', title: '极客公园' },
   { url: 'https://geekpark.net', title: '极客公园' },
+  { url: 'https://opendesign.ai/', title: 'Open Design' },
+  { url: 'https://www.opendesign.ai/', title: 'Open Design' },
 ]
 
 const DARK_CASES: Array<{ url: string; title: string }> = [
@@ -54,6 +56,8 @@ const DARK_CASES: Array<{ url: string; title: string }> = [
   // 白字不可见，故给深色块（Haiper 白字标同款机制）。
   { url: 'https://cnki.net', title: '中国知网' },
   { url: 'https://www.cnki.net', title: '中国知网' },
+  { url: 'https://grok.com/', title: 'Grok' },
+  { url: 'https://www.grok.com/', title: 'Grok' },
 ]
 
 const NO_TILE_CASES: Array<{ url: string | undefined; title: string }> = [
@@ -92,13 +96,15 @@ describe('resolveLogoTile（深色底块统一处理）', () => {
     expect(LOGO_TILE_CLASSES.dark).toContain('p-0.5')
   })
 
-  it('map 只含点名清单的 8 站：Luma（自带白底）不在内；极客公园 2026-11-17 由“暂缓”改为落地（见下）；中国知网 2026-11-19（C10）白字标追加深色块', () => {
+  it('map 只含点名清单的 10 站：Luma（自带白底）不在内；单16 追加 grok.com（深色块）与 opendesign.ai（浅色块）', () => {
     expect(Object.keys(LOGO_TILE_MAP).sort()).toEqual([
       'cnki.net',
       'geekpark.net',
+      'grok.com',
       'haiper.ai',
       'notion.com',
       'ollama.com',
+      'opendesign.ai',
       'radix-ui.com',
       'sourcehut.org',
       'tianyin.163.com',

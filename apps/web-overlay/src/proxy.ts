@@ -12,6 +12,15 @@ import {
   cspNonceEnabled,
   resolveCspMode,
 } from '@/lib/csp-policy'
+import {
+  applyHomeCacheBypassHeaders,
+  classifyHomeCacheRequest,
+  fetchLoopbackHomeFill,
+  HOME_CACHE_FILL_HEADER,
+  HOME_CACHE_FILL_NONCE_HEADER,
+  tryServeHomeFromAnonymousCache,
+  verifyInternalFillToken,
+} from '@/lib/home-anonymous-cache'
 
 /**
  * Edge 中间件（P2 之后）。
@@ -212,11 +221,68 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
     return response
   }
   if (req.nextUrl.pathname === '/') {
+    const rawFillHeader = req.headers.get(HOME_CACHE_FILL_HEADER)
+    if (verifyInternalFillToken(rawFillHeader)) {
+      const response = applyCspNonce(
+        req,
+        (headers) => {
+          headers.delete(HOME_CACHE_FILL_HEADER)
+          return NextResponse.next({ request: { headers } })
+        },
+        csp,
+      )
+      if (csp) response.headers.set(HOME_CACHE_FILL_NONCE_HEADER, csp.nonce)
+      return response
+    }
     const target = resolveHomeViewModeTarget(req)
     if (target) {
-      return applyCspNonce(req, (headers) => NextResponse.rewrite(target, { request: { headers } }), csp)
+      return applyHomeCacheBypassHeaders(
+        applyCspNonce(
+          req,
+          (headers) => {
+            headers.delete(HOME_CACHE_FILL_HEADER)
+            return NextResponse.rewrite(target, { request: { headers } })
+          },
+          csp,
+        ),
+      )
     }
-    return applyCspNonce(req, (headers) => NextResponse.next({ request: { headers } }), csp)
+    const eligibility = classifyHomeCacheRequest(req)
+    if (eligibility.eligible) {
+      const cached = await tryServeHomeFromAnonymousCache(req, () => fetchLoopbackHomeFill())
+      if (cached) return cached
+      // 回环填充失败/降级/超限：fail-open 正常渲染，避免首页不可用。
+      const fallback = applyCspNonce(
+        req,
+        (headers) => {
+          headers.delete(HOME_CACHE_FILL_HEADER)
+          return NextResponse.next({ request: { headers } })
+        },
+        csp,
+      )
+      fallback.headers.set('X-Home-Cache', 'BYPASS-FILL-ERROR')
+      fallback.headers.set('Cache-Control', 'private, no-cache, must-revalidate')
+      fallback.headers.set('Vary', 'Cookie, Authorization, RSC, Next-Router-State-Tree')
+      return fallback
+    }
+    const passThrough = applyCspNonce(
+      req,
+      (headers) => {
+        headers.delete(HOME_CACHE_FILL_HEADER)
+        return NextResponse.next({ request: { headers } })
+      },
+      csp,
+    )
+    if (
+      eligibility.reason === 'cookie' ||
+      eligibility.reason === 'auth' ||
+      eligibility.reason === 'rsc' ||
+      eligibility.reason === 'query' ||
+      eligibility.reason === 'method'
+    ) {
+      return applyHomeCacheBypassHeaders(passThrough)
+    }
+    return passThrough
   }
   if (req.nextUrl.pathname.startsWith('/admin')) {
     const guarded = await guardAdmin(req)

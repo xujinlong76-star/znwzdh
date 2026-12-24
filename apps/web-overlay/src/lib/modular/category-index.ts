@@ -162,3 +162,104 @@ export function isPartialCategory(
 ): boolean {
   return category?.previewTrimmed === true
 }
+
+/** 与 navigation-category-section.tsx 的 MANY_SUBCATEGORIES_THRESHOLD 保持一致。 */
+export const HOME_MANY_SUBCATEGORIES_THRESHOLD = 8
+
+export interface FirstScreenTrimOptions {
+  /**
+   * 首页编辑精选带（HomeEditorialSpotlight）需从首个分类 subCategories.slice(1)
+   * 取前 spotlightCount 个非空子类的首条启用站点；非首分类传 0。
+   */
+  spotlightCount?: number
+  /** 默认折叠子分类阈值（默认 8，与渲染层一致）。 */
+  manySubcategoriesThreshold?: number
+}
+
+/**
+ * 首页首屏精准裁剪（2026-12-24 首页 1.09MB → <600KB 瘦身）。
+ *
+ * 实测根因：旧版 trimInitialCategory(cat, 16) 给「AI 工具」22 个子类与
+ * 「后端云与运维」27 个子类各留 16 站（合计 783 站 / 311.9KB 原始 JSON /
+ * 362.4KB 转义 flight，双份序列化 ~725KB），而首屏默认折叠子类仅渲染
+ * 首个启用非空子类（加首分类编辑精选带 4 站，实际仅 12–36 站）。
+ *
+ * 策略：
+ * - keepPerGroup<=0（env 回滚口）：原样返回全量；
+ * - 子分类数 ≤ threshold：退回 trimInitialCategory（每组留 keepPerGroup）；
+ * - 子分类数 > threshold：
+ *   - 首个启用非空子类（与 defaultSubCatIdFor 同判据）保留前 keepPerGroup 站；
+ *   - 首分类若 spotlightCount>0，从 subCategories.slice(1) 依次各留 1 条启用站
+ *     直到凑齐 spotlightCount 条（与 HomeEditorialSpotlight 取数逐字对齐）；
+ *   - 其余未展开子分类置 `items: undefined`（保留真实 `totalCount` 与结构，
+ *     tab 栏与全部下拉完整可见；点击切换/展开/筛选时触发既有按需取数替换）。
+ */
+export function trimInitialCategoryForFirstScreen(
+  category: NavigationItem,
+  keepPerGroup: number,
+  options: FirstScreenTrimOptions = {},
+): NavigationItem {
+  if (!Number.isFinite(keepPerGroup) || keepPerGroup <= 0) return category
+  const subs = category.subCategories ?? []
+  const threshold = options.manySubcategoriesThreshold ?? HOME_MANY_SUBCATEGORIES_THRESHOLD
+  if (subs.length <= threshold) {
+    return trimInitialCategory(category, keepPerGroup)
+  }
+
+  const keep = Math.floor(keepPerGroup)
+  const firstActiveIdx = subs.findIndex(
+    (sub) => Array.isArray(sub.items) && sub.items.length > 0 && sub.enabled !== false,
+  )
+  let spotlightRemaining = Math.max(0, Math.floor(options.spotlightCount ?? 0))
+  const spotlightKeepIdx = new Map<number, NavigationSubItem>()
+  if (spotlightRemaining > 0) {
+    for (let i = 1; i < subs.length && spotlightRemaining > 0; i++) {
+      if (i === firstActiveIdx) continue
+      const candidate = (subs[i].items ?? []).find((it) => it && it.enabled !== false)
+      if (candidate) {
+        spotlightKeepIdx.set(i, candidate)
+        spotlightRemaining -= 1
+      }
+    }
+  }
+
+  let trimmed = false
+  let items = category.items
+  if (Array.isArray(items) && items.length > keep) {
+    trimmed = true
+    items = items.slice(0, keep)
+  }
+
+  const subCategories = subs.map((sub, idx) => {
+    const fullCount = countCountableItems(sub.items)
+    if (idx === firstActiveIdx) {
+      if (Array.isArray(sub.items) && sub.items.length > keep) {
+        trimmed = true
+        return { ...sub, totalCount: fullCount, items: sub.items.slice(0, keep) }
+      }
+      return { ...sub, totalCount: fullCount }
+    }
+    const spotlightItem = spotlightKeepIdx.get(idx)
+    if (spotlightItem) {
+      if ((sub.items?.length ?? 0) > 1) trimmed = true
+      return { ...sub, totalCount: fullCount, items: [spotlightItem] }
+    }
+    if ((sub.items?.length ?? 0) > 0) {
+      trimmed = true
+    }
+    return {
+      ...sub,
+      totalCount: fullCount,
+      items: undefined,
+    }
+  })
+
+  if (!trimmed) return category
+  return {
+    ...category,
+    previewTrimmed: true as const,
+    totalCount: countCategorySites(category),
+    items,
+    subCategories,
+  }
+}

@@ -1332,7 +1332,7 @@ export function SiteDetailView({
             <div className="flex items-center justify-between">
               <h2 className="text-sm sm:text-base font-bold flex items-center gap-2 text-foreground">
                 <GitFork className="w-4 h-4 text-amber-500" />
-                <span>可用的替代站点</span>
+                <span>替代站点</span>
               </h2>
               <span className="text-xs text-muted-foreground font-mono">{alternativesFallback.length} 个</span>
             </div>

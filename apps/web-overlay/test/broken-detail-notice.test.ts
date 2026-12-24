@@ -234,5 +234,9 @@ describe('broken 详情 SSR 明示与保留收录（源码锁）', () => {
     expect(view).not.toContain('查看同类可用站点')
     // 非 broken 死链横幅不得把兜底冒充「对标平替」（149 §5 B级不冒充）
     expect(view).not.toContain('对标平替与生态方案')
+    // 169 fresh 复核阻断：兜底平替端点 /api/rank/alternatives 仅排除 broken，
+    // 不保证 active/accessible/7天新鲜，区标题不得无条件宣称「可用」
+    expect(view).toContain('<span>替代站点</span>')
+    expect(view).not.toContain('可用的替代站点')
   })
 })

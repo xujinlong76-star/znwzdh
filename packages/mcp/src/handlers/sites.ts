@@ -117,9 +117,14 @@ export const siteHandlers = {
         const cats = await ctx.repo.listCategories();
         // 与 HTTP 入口共用同一解析链：系统配置 > 环境变量 > 内置默认（未配置时降级本地）
         const resolved = await ctx.resolveLlm?.();
+        // 与 REST 入口共用同一条 `callLlm` 治理层（备用池轮换 / 配额 / 用量记账 / 响应缓存 / 熔断）。
+        // 此前这里只传 llm、不注入 llmCall：enrichUrl 退回直连 chatCompletion，绕过备用池与记账。
+        const llmCall = resolved && ctx.enrichLlmCall ? ctx.enrichLlmCall(resolved, null) : undefined;
         const e = await enrichUrl(input.url, {
-          llm: resolved ? enrichLlmOf(resolved) as never : undefined, guard: ctx.config.fetch,
+          llm: resolved ? enrichLlmOf(resolved) as never : undefined,
+          guard: ctx.config.fetch,
           knownCategories: cats.map((c) => c.title),
+          ...(llmCall ? { llmCall: llmCall as never } : {}),
         });
         provenance = e.provenance;
         title = input.title ?? e.title;

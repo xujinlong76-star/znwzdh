@@ -24,7 +24,12 @@ const site = (overrides: Partial<{ title: string; description: string | null; ta
 
 describe('siteMetaDescription', () => {
   it('够长的真实描述原样使用，超长截到 160', () => {
-    const raw = 'Google Fonts 提供 1600 多种开源字体，可按语言、字重与风格筛选，支持在线预览并直接下载字体文件。'
+    // 2026-12-24 description 扩写规格（㉓）：扩写门槛 20→120，种子句 ≥120
+    // 才原样用；20–119 字进入真实字段槽位拼装（见下方扩写守卫），不再原样输出。
+    const raw =
+      'Google Fonts 提供 1600 多种开源字体，可按语言、字重与风格筛选，支持在线预览并直接下载字体文件，' +
+      '也提供 CSS 引入代码与可变字体轴设置，方便设计师与开发者在网页和应用界面中统一字体风格并减少本地字体包体积与加载等待时间。'
+    expect(raw.length).toBeGreaterThanOrEqual(120)
     expect(siteMetaDescription(site({ description: raw }), '设计资源')).toBe(raw)
     expect(siteMetaDescription(site({ description: '长'.repeat(200) }), null)).toHaveLength(
       SITE_DESCRIPTION_MAX,
@@ -67,13 +72,17 @@ describe('siteMetaDescription', () => {
     expect(kimi).not.toContain('。。')
   })
 
-  it('分类缺失时退回「导航」，无标签时不拼接空标签段', () => {
+  it('分类缺失时整槽省略不再退「导航」凑字，空描述带 hostname 消歧', () => {
+    // 2026-12-24 扩写规格 §3/§4：分类 null 整槽省略（旧「收录于导航分类」
+    // 是凑字假信息）；D 档空种子用「{title}（{hostname}）」消歧同名站。
     const description = siteMetaDescription(
-      site({ title: '示例站点', description: '   ', tags: [] }),
+      { title: '示例站点', description: '   ', tags: [], url: 'https://example.com/' },
       null,
     )
-    expect(description).toContain('收录于导航分类')
-    expect(description).not.toContain('相关标签')
+    expect(description).not.toContain('分类')
+    expect(description).not.toContain('标签')
+    expect(description).toContain('示例站点（example.com）')
+    expect(description.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
   })
 })
 
@@ -124,7 +133,15 @@ describe('短描述治理入口', () => {
 
   it('站点详情 metadata 走兜底 helper', () => {
     const page = read('../src/app/site/[id]/page.tsx')
-    expect(page).toContain('siteMetaDescription(site, categoryName, decision?.toolFacts?.fields)')
+    // 2026-12-24 扩写规格：broken 前缀改经 options 传入函数内拼装（整槽
+    // 丢弃截断保前缀与本义句完整），页面不再 slice 硬切拼接。
+    expect(page).toContain(
+      'siteMetaDescription(site, categoryName, decision?.toolFacts?.fields, {',
+    )
+    expect(page).toContain('brokenSummary: brokenNotice ? brokenNotice.summary : null')
+    // 2026-12-24 复核修复：JSON-LD description 与 meta 同口径传 brokenSummary，
+    // 两处调用都必须带失效明示（此前 JSON-LD 一处未传，结构化数据把死站装成活站）。
+    expect(page.match(/brokenSummary:/g)).toHaveLength(2)
     // 2026-10-22：短描述判定已下沉到 siteMetaDescription 内部（SITE_DESCRIPTION_MIN
     // 不再出现在页面文件里）；页面侧现在**无条件**解析分类名——它同时用于标题后缀，
     // 是 71 组同标题站点的消歧依据，不能只在描述过短时才取。
@@ -134,7 +151,9 @@ describe('短描述治理入口', () => {
     // 2026-12-06 #466：元数据取数包进 'use cache' 的 loadSiteMetadataData，
     // 站点详情改走 hubGet Data Cache 读（300s），不再用 loadSite 探针；并发口径不变。
     expect(page).toContain("await loadSiteMetadataData(safeId)")
-    expect(page).toMatch(/Promise\.all\(\[\s*hubGet<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => \{[^}]*return null \}\),?\s*\]\)/)
+    // 2026-12-24 存量漂移修正：元数据取数已改 hubGetWithRetry（重试一次再
+    // 降级），守卫正则同步放宽函数名，并发口径不变。
+    expect(page).toMatch(/Promise\.all\(\[(?:\s|\/\/[^\n]*\n)*hubGet(?:WithRetry)?<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => \{[^}]*return null \}\),?\s*\]\)/)
     expect(page).not.toMatch(/loadSiteCategoryName/)
     expect(page).toContain('const title = clampMetaTitle(')
     expect(page).toContain("`${site.title} · ${categoryName ?? '站点详情'}`")
@@ -251,12 +270,16 @@ describe('siteMetaDescription 核验事实后缀（轮次27）', () => {
     expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
   })
 
-  it('pending 与 stale 字段不进摘要，无合格字段回退原文', () => {
+  it('pending 与 stale 字段不进摘要，无合格字段不拼事实段', () => {
+    // 2026-12-24 扩写规格：longRaw <120 字进入槽位拼装，不再原样回退；
+    // 本断言只锁「未核验事实不进摘要」，扩写形态由扩写守卫覆盖。
     const d = siteMetaDescription(site({ description: longRaw }), 'AI配音', [
       fact('cnAvailability', 'direct', { status: 'pending' }),
       fact('commercialUse', 'allowed', { stale: true }),
     ])
-    expect(d).toBe(longRaw)
+    expect(d.startsWith(longRaw)).toBe(true)
+    expect(d).not.toContain('核验事实')
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
   })
 
   it('正文超长时截正文保后缀完整', () => {
@@ -349,5 +372,171 @@ describe('tagMetaDescription / collectionMetaDescription（2026-12-22 维护审�
     expect(collectionMetaDescription({ title: '短视频创作', rawDescription: '  ' })).toContain(
       '「短视频创作」合集收录的站点',
     )
+  })
+})
+
+describe('siteMetaDescription 扩写（2026-12-24 ㉓规格：门槛120/真实槽位/降级五档）', () => {
+  const action = (label: string, popularity?: number) => ({
+    id: label,
+    label,
+    urlTemplate: `https://example.com/${encodeURIComponent(label)}`,
+    popularity,
+  })
+  const fullSite = {
+    title: '百度',
+    url: 'https://www.baidu.com/',
+    description:
+      '百度是面向中文用户的搜索引擎，提供网页、图片、视频、资讯与地图等检索服务，覆盖日常查询、知识问答、生活服务与学习资料查找等多种场景。',
+    tags: ['搜索', '资讯', '知识问答', '生活服务'],
+    actions: [action('百度地图', 90), action('百度网盘', 80), action('百度贴吧', 70), action('百度翻译', 60), action('百度文库', 50)],
+  }
+
+  it('A 档满配：种子句+子站+分类标签拼到 120–160，槽位全是真实字段', () => {
+    const d = siteMetaDescription(fullSite, '搜索引擎')
+    expect(d.length).toBeGreaterThanOrEqual(120)
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+    expect(d.startsWith(fullSite.description)).toBe(true)
+    expect(d).toContain('官网域名：www.baidu.com。')
+    expect(d).toContain('常用入口：百度地图、百度网盘、百度贴吧、百度翻译等。')
+    expect(d).toContain('收录于搜索引擎分类，标签：搜索、资讯、知识问答、生活服务。')
+    expect(d).not.toContain('百度文库') // 子站槽只取知名度前 4
+  })
+
+  it('真实性：无子站不写「常用入口」，分类 null 不出现「分类」，标签去重去站名/分类名', () => {
+    const noActions = siteMetaDescription(
+      { ...fullSite, actions: [] },
+      '搜索引擎',
+    )
+    expect(noActions).not.toContain('常用入口')
+    const noCategory = siteMetaDescription(fullSite, null)
+    expect(noCategory).not.toContain('分类')
+    expect(noCategory).toContain('标签：搜索、资讯、知识问答、生活服务。')
+    const dedup = siteMetaDescription(
+      { title: '百度', url: 'https://www.baidu.com/', description: '中文搜索引擎。', tags: ['百度', '搜索引擎', '搜索', '搜索', '资讯'], actions: [] },
+      '搜索引擎',
+    )
+    expect(dedup).toContain('标签：搜索、资讯。')
+  })
+
+  it('子站 label 与站名相同或互为子串时剔除，剔空整槽省略；搜索型 {q} 动作不进槽', () => {
+    const d = siteMetaDescription(
+      {
+        title: '百度',
+        url: 'https://www.baidu.com/',
+        description: '中文搜索引擎。',
+        tags: [],
+        actions: [
+          action('百度', 99),
+          { id: 'q', label: '站内搜索', urlTemplate: 'https://www.baidu.com/s?wd={q}', popularity: 98 },
+          action('百度地图', 90),
+        ],
+      },
+      null,
+    )
+    expect(d).toContain('常用入口：百度地图。')
+    expect(d).not.toContain('站内搜索')
+    const empty = siteMetaDescription(
+      { title: '百度', url: 'https://www.baidu.com/', description: '中文搜索引擎。', tags: [], actions: [action('百度', 1)] },
+      null,
+    )
+    expect(empty).not.toContain('常用入口')
+  })
+
+  it('子站槽「等」只在有未展示 label 时出现，label 去重（2026-12-24 复核必修）', () => {
+    const base = { title: '示例站', url: 'https://example.com/', description: '一个示例站点。', tags: [] }
+    // 2 label 全展示：不加「等」（旧判据 allLabels.length>1 误加，暗示还有未列入口）
+    const allShown = siteMetaDescription(
+      { ...base, actions: [action('查文档', 90), action('社区', 80)] },
+      null,
+    )
+    expect(allShown).toContain('常用入口：查文档、社区。')
+    expect(allShown).not.toContain('社区等')
+    // 5 label 截断取 4：有未展示者，加「等」
+    const truncated = siteMetaDescription(
+      {
+        ...base,
+        actions: [action('文档', 90), action('社区', 80), action('下载', 70), action('定价', 60), action('支持', 50)],
+      },
+      null,
+    )
+    expect(truncated).toContain('常用入口：文档、社区、下载、定价等。')
+    expect(truncated).not.toContain('支持')
+    // 同 label 不同 URL 去重后全展示：只出现一次且不加「等」
+    const dedup = siteMetaDescription(
+      {
+        ...base,
+        actions: [
+          { id: 'docs-a', label: '文档', urlTemplate: 'https://example.com/docs', popularity: 90 },
+          { id: 'docs-b', label: '文档', urlTemplate: 'https://example.com/help', popularity: 80 },
+          action('社区', 70),
+        ],
+      },
+      null,
+    )
+    expect(dedup).toContain('常用入口：文档、社区。')
+    expect(dedup.match(/文档/g)).toHaveLength(1)
+  })
+
+  it('红线词与价格：无核验事实时不出现流量/排名宣称与价格数字', () => {
+    for (const d of [
+      siteMetaDescription(fullSite, '搜索引擎'),
+      siteMetaDescription({ title: '示例', url: 'https://example.com/', description: '', tags: [], actions: [] }, null),
+      siteMetaDescription({ title: '示例', url: 'https://example.com/', description: '短句', tags: ['工具'], actions: [] }, '效率工具'),
+    ]) {
+      expect(d).not.toMatch(/最好|第一|必备|热门|受欢迎|评分|排名第|流量/)
+      expect(d).not.toMatch(/¥|\$|元\/月/)
+      expect(d.length).toBeGreaterThan(0)
+      expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+    }
+  })
+
+  it('降级档：空/纯空白/超短种子如实输出不凑字，C 档带 hostname 消歧', () => {
+    const empty = siteMetaDescription(
+      { title: '示例站点', url: 'https://example.com/path?x=1', description: '', tags: [], actions: [] },
+      null,
+    )
+    expect(empty.startsWith('示例站点（example.com）')).toBe(true)
+    expect(empty).not.toContain('path')
+    const blank = siteMetaDescription(
+      { title: '示例站点', url: 'https://example.com/', description: '   ', tags: ['工具'], actions: [] },
+      '效率工具',
+    )
+    expect(blank).toContain('示例站点（example.com）')
+    expect(blank).toContain('收录于效率工具分类，标签：工具。')
+    const slim = siteMetaDescription(
+      { title: '示例站点', url: 'https://example.com/', description: '一个在线工具。', tags: [], actions: [] },
+      null,
+    )
+    expect(slim.startsWith('一个在线工具。')).toBe(true)
+    expect(slim).toContain('example.com')
+    expect(slim.length).toBeLessThan(120) // 宁短勿假，不填充凑 120
+  })
+
+  it('broken 前缀居首且完整，扩写不挤掉它，总长仍 ≤160', () => {
+    const summary = '该站点已失效，保留存档信息。'
+    const d = siteMetaDescription(fullSite, '搜索引擎', null, { brokenSummary: summary })
+    expect(d.startsWith(summary)).toBe(true)
+    expect(d).toContain('百度是面向中文用户的搜索引擎')
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+  })
+
+  it('截断整槽丢弃：超 160 时 label/标签整项去留，不切半句', () => {
+    const d = siteMetaDescription(
+      {
+        title: '长站名示例',
+        url: 'https://example.com/',
+        description: '这是一个功能覆盖面很广的在线服务平台，提供文档协作、项目管理、知识库、即时沟通与数据报表等多种能力，适合中小团队日常办公与跨部门协作使用场景。',
+        tags: ['文档协作工具', '项目管理平台', '知识库系统', '即时沟通'],
+        actions: [action('文档协作中心', 90), action('项目管理看板', 80), action('知识库空间', 70), action('数据报表中心', 60)],
+      },
+      '效率办公',
+    )
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+    expect(d.endsWith('。')).toBe(true)
+    for (const label of ['文档协作中心', '项目管理看板', '知识库空间', '数据报表中心']) {
+      // 整项出现或整项不出现，禁止半截 label
+      const partial = label.slice(0, 3)
+      if (!d.includes(label)) expect(d).not.toContain(partial)
+    }
   })
 })

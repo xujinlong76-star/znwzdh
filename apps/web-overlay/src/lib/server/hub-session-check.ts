@@ -117,6 +117,8 @@ export async function hubSessionRevoked(
           if (revoked) rememberRevoked(sid)
           return revoked
         }
+      } else {
+        void res.body?.cancel().catch(() => {})
       }
       return null
     } catch {

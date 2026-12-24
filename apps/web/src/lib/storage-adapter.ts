@@ -388,21 +388,45 @@ export function createHttpAdapter(opts: HttpAdapterOptions): StorageAdapter {
     const effectiveTags = Array.from(new Set([...tags, ...(opts.tags ?? [])]));
 
     async function fetchOnce(cacheRevalidateS: number | null): Promise<Response> {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), effectiveTimeout);
-      try {
-        return await doFetch(url, {
+      if (cacheRevalidateS === null) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), effectiveTimeout);
+        try {
+          return await doFetch(url, {
+            ...init,
+            headers: headers(),
+            signal: controller.signal,
+            cache: "no-store" as const,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判运行时
+      // 数据；走 Data Cache 的读不带信号，只用有界 race 等待并在 finally
+      // 清除定时器（防止每次缓存读泄漏一个 15s/30s Timeout 句柄与闭包）。
+      const pending = Promise.resolve(
+        doFetch(url, {
           ...init,
           headers: headers(),
-          // Cache Components：带 AbortSignal 的 fetch 在预渲染期被判运行时
-          // 数据；走 Data Cache 的读不带信号，实时读（no-store）保留超时信号。
-          ...(cacheRevalidateS !== null ? {} : { signal: controller.signal }),
-          ...(cacheRevalidateS !== null
-            ? { next: { revalidate: cacheRevalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) } }
-            : { cache: "no-store" as const }),
-        });
+          next: { revalidate: cacheRevalidateS, ...(effectiveTags.length > 0 ? { tags: effectiveTags } : {}) },
+        }),
+      );
+      // race 先超时时底层 fetch 可能稍后 reject；挂空 catch 防 unhandledRejection
+      void pending.catch(() => {});
+      let raceTimer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          pending,
+          new Promise<never>((_resolve, reject) => {
+            raceTimer = setTimeout(
+              () => reject(new Error("中枢缓存读等待超时（" + effectiveTimeout + "ms）")),
+              effectiveTimeout,
+            );
+          }),
+        ]);
       } finally {
-        clearTimeout(timer);
+        if (raceTimer !== undefined) clearTimeout(raceTimer);
       }
     }
 

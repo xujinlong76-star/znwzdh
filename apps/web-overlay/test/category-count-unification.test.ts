@@ -119,15 +119,17 @@ describe("首屏三个出口共用同一份算式", () => {
   const quickJump = "src/components/navigation-content.tsx";
   const section = "src/components/navigation-category-section.tsx";
 
-  it("吸顶快捷直达轨的数字来自 countCategorySites", () => {
-    expect(overlayFile(quickJump)).toContain("count: countCategorySites(cat)");
+  it("吸顶快捷直达轨的数字与目录带/分类页单源一致（pillCounts 优先，树计数兜底）", () => {
+    expect(overlayFile(quickJump)).toContain("count: pillCounts.get(cat.id) ?? countCategorySites(cat)");
     // 旧的内联算式（子分类 reduce）不得再出现在这屏的任何一处
     expect(overlayFile(quickJump)).not.toMatch(/subCategories\?\.reduce/);
   });
 
-  it("分类区块头的 totalCount 来自 countCategorySites", () => {
-    expect(overlayFile(section)).toContain("const totalCount = countCategorySites(category)");
-    expect(overlayFile(section)).not.toMatch(/const subCount = subCats\.reduce/);
+  it("分类区块头的 totalCount 与中枢 active 口径单源一致（非自建分类优先 activeTotalCount）", () => {
+    const src = overlayFile(section);
+    expect(src).toContain("!isCustom && activeTotalCount !== undefined && activeTotalCount > 0");
+    expect(src).toContain(": countCategorySites(category)");
+    expect(src).not.toMatch(/const subCount = subCats\.reduce/);
   });
 
   it("站内目录带胶囊走中枢 active 口径（A-10），中枢计数缺失时回退树口径", () => {

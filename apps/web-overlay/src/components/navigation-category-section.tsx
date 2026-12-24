@@ -56,7 +56,7 @@ import { useSharedDiyDragKit } from '@/components/diy/diy-drag-context'
 import { useHomeDiyGrid } from '@/lib/modular/use-home-diy-grid'
 import type { CardMoveDirection, DiyCardDragData } from '@/lib/modular/diy-drag'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
-import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCategorySites, countSubCategorySites } from '@/lib/modular/category-counts'
 import { countCountableItems } from '@/lib/site-counts'
 import { observeGridColumns, resyncAllObservedGrids } from '@/lib/grid-column-observer'
 import { useGridColumns } from '@/hooks/usePreviewCount'
@@ -700,13 +700,15 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
     selectedSubCatId === '__direct__' ||
     (isEditingLayout && sortedDirectItems.length > 0)
 
-  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）。
+  // 预览裁剪时直属组真实总数 = 分类总数 - 各子分类总数（totalCount 同口径）；
+  // 完整态同走 active 在架口径（countCountableItems），不把 broken/pending 混入计数。
+  const countableDirectCount = countCountableItems(sortedDirectItems)
   const directTotalCount = category.previewTrimmed
     ? Math.max(
-        sortedDirectItems.length,
-        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + (typeof sub.totalCount === 'number' ? sub.totalCount : 0), 0),
+        countableDirectCount,
+        totalCount - (category.subCategories ?? []).reduce((acc, sub) => acc + countSubCategorySites(sub, true), 0),
       )
-    : sortedDirectItems.length
+    : countableDirectCount
   const directActive = forceFull || isFilterActive || Boolean(expandedGroups.__direct__)
   const directGroup = useMemo(() => {
     const all = filteredDirectItems
@@ -859,10 +861,18 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
 
   const totalMatchedCount = useMemo(() => {
     if (!isFilterActive && !selectedSubCatId) return totalCount
+    if (!isFilterActive) {
+      const directMatched = showDirectGroup ? directTotalCount : 0
+      const subMatched = subGroups.reduce(
+        (acc, sub) => acc + countSubCategorySites(sub.subCategory, Boolean(category.previewTrimmed)),
+        0,
+      )
+      return directMatched + subMatched
+    }
     const directMatched = showDirectGroup ? filteredDirectItems.length : 0
     const subMatched = subGroups.reduce((acc, sub) => acc + sub.filteredSubItems.length, 0)
     return directMatched + subMatched
-  }, [isFilterActive, selectedSubCatId, totalCount, showDirectGroup, filteredDirectItems.length, subGroups])
+  }, [isFilterActive, selectedSubCatId, totalCount, showDirectGroup, directTotalCount, filteredDirectItems.length, subGroups, category.previewTrimmed])
 
   /**
    * 「展开全部 / 收起」开关。占满整行（col-span-full），避免在半行末尾留空。
@@ -1784,7 +1794,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   className={cn(
                                     /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']",
                                     selectedSubCatId === null
                                       ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                       : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
@@ -1793,7 +1803,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   <span>全部</span>
                                   <span className={cn("text-[10px] font-mono", selectedSubCatId === null ? "text-primary-foreground" : "text-muted-foreground")}>{`(${totalCount})`}</span>
                                 </button>
-                                {sortedDirectItems.length > 0 && (
+                                {directTotalCount > 0 && (
                                   <button
                                     type="button"
                                     role="tab"
@@ -1803,19 +1813,19 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     className={cn(
                                       /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']",
                                       selectedSubCatId === '__direct__'
                                         ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                         : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
                                     )}
                                   >
                                     <span>精选直属</span>
-                                    <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
+                                    <span className={cn("text-[10px] font-mono tabular-nums", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${directTotalCount})`}</span>
                                   </button>
                                 )}
-                                {subCats.filter((sub) => isEditingLayout || (sub.items && countCountableItems(sub.items) > 0)).map((sub) => {
+                                {subCats.filter((sub) => isEditingLayout || countSubCategorySites(sub, Boolean(category.previewTrimmed)) > 0).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
-                                  const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
+                                  const subItemCount = countSubCategorySites(sub, Boolean(category.previewTrimmed))
                                   return (
                                     <button
                                       key={sub.id}
@@ -1827,7 +1837,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       className={cn(
                                         /* 子分类 chip：min-h-11(44px) → h-7(28px)。这是「切换查看哪一组」的快筛，
                                            不是主操作；横向滚动 + 渐隐箭头保证可达性。 */
-                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
+                                        "relative h-7 px-2.5 rounded-full text-[11px] font-medium shrink-0 transition-all cursor-pointer flex items-center gap-1 after:absolute after:inset-x-0 after:-inset-y-2 after:content-['']",
                                         isCurrent
                                           ? "bg-primary text-primary-foreground shadow-2xs font-semibold"
                                           : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border/40"
@@ -1842,15 +1852,15 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <CategoryMenuDropdown
                                   items={[
                                     { id: '__all__', label: '全部', count: totalCount, group: category.title },
-                                    ...(sortedDirectItems.length > 0
-                                      ? [{ id: '__direct__', label: '精选直属', count: sortedDirectItems.length, group: category.title }]
+                                    ...(directTotalCount > 0
+                                      ? [{ id: '__direct__', label: '精选直属', count: directTotalCount, group: category.title }]
                                       : []),
                                     ...subCats
-                                      .filter((sub) => sub.items && countCountableItems(sub.items) > 0)
+                                      .filter((sub) => countSubCategorySites(sub, Boolean(category.previewTrimmed)) > 0)
                                       .map((sub) => ({
                                         id: sub.id,
                                         label: sub.title,
-                                        count: sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0),
+                                        count: countSubCategorySites(sub, Boolean(category.previewTrimmed)),
                                         group: category.title,
                                       })),
                                   ]}
@@ -1956,8 +1966,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                         <h3 className="text-xs font-semibold text-foreground/90 tracking-wider whitespace-nowrap">
                                           {subCategory.title}
                                         </h3>
-                                        <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
-                                          {subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0)}
+                                        <span className="text-[10px] font-mono tabular-nums font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
+                                          {countSubCategorySites(subCategory, Boolean(category.previewTrimmed))}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">

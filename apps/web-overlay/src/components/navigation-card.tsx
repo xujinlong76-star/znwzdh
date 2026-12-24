@@ -35,7 +35,7 @@ import { healthDotClass, isFailingHealthState, showHealthBadgeOnCard, siteHealth
 import { hasCardTrustBadgeSignal, SiteSignalMeta } from '@/components/site-signal-meta'
 import type { SiteCardSignal } from '@/lib/site-signals' 
 import { tagSlug } from '@/lib/seo/tag-slug'
-import { extractDisplayDomain, formatCardDescription } from '@/lib/site-card-text'
+import { extractDisplayDomain, formatCardDescription, stripTemplateDescriptionTail } from '@/lib/site-card-text'
 import { useExternalLinkTarget } from '@/lib/user-preferences'
 import { NumberDialBadge } from '@/components/number-dial-badge'
 import { resolveBatchKeyboardAction } from '@/lib/batch-keyboard'
@@ -587,8 +587,11 @@ export function SiteCardBody({
     ) : null
 
   // 2026-12-20 Muse 终审：去除高频复读模板尾缀，空简介诚实退回真实域名（不复读标签）。
+  // 2026-12-24 终审补修：无真实简介时底部标签行不重复渲染同一域名。
   const displayDomain = extractDisplayDomain(item.href)
+  const cleanedDesc = stripTemplateDescriptionTail(item.description)
   const descWithFallback = formatCardDescription(item.description, item.href)
+  const showBottomDomain = Boolean(displayDomain && (!effectiveCardElements.showDescription || cleanedDesc))
 
   // 「只看失效」开关（03 §7）：打开时只留失效侧卡片，其余整卡不渲染、不占位。
   // 放在全部 Hook 调用之后、各形态返回之前：Hook 顺序不受开关影响。
@@ -665,7 +668,7 @@ export function SiteCardBody({
               className={cn(
                 // 与标准卡图标盒同族：0px 直角红线；常规档接密度变量，大卡档保留 52px
                 'flex shrink-0 items-center justify-center overflow-hidden rounded-none border border-border/50 bg-muted/40 p-1 shadow-2xs',
-                isLarge ? 'h-13 w-13' : 'h-[var(--density-icon-size,2.5rem)] w-[var(--density-icon-size,2.5rem)]',
+                isLarge ? 'h-13 w-13' : 'h-[var(--density-icon-size,3rem)] w-[var(--density-icon-size,3rem)]',
               )}
             >
               <SiteFavicon
@@ -1006,7 +1009,7 @@ export function SiteCardBody({
           onKeyDown: handleActionsKeyDown,
           className: cn(
             'h-full group/card',
-            !isEditingLayout && 'pb-12',
+            !isEditingLayout && 'pb-[58px]',
             isEditingLayout ? 'overflow-visible!' : 'overflow-hidden',
             'border-border/80 hover:border-primary/50 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-primary/40 before:via-accent/60 before:to-primary/30',
             isPinnedInCategory && !thumbnail && 'pt-7',
@@ -1147,7 +1150,7 @@ export function SiteCardBody({
         }
         actionBar={
           isEditingLayout ? undefined : (
-            <div className="nav-card-actionbar absolute bottom-0 left-0 right-0 z-10 flex items-center gap-0.5 px-1.5 py-0.5 bg-secondary border-t-2 border-primary shadow-sm transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto">
+            <div className="nav-card-actionbar absolute bottom-0 left-0 right-0 z-10 flex items-center gap-0.5 px-1.5 py-0.5 bg-secondary border-t-2 border-primary shadow-sm transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto group-focus-within/card:opacity-100 group-focus-within/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto">
               <span className="flex flex-1 items-center gap-0.5">
                 {renderDragControls('h-11 w-11 rounded-none')}
                 <Button
@@ -1441,7 +1444,7 @@ export function SiteCardBody({
 
                 {/* 标签栏：仅在确有标签或信号时渲染，不预留空高，最多 3 个标签 */}
                 {/* 四态统一底部信息行（2026-12-20 Muse 终审）：标签+域名紧跟简介避免被价格徽标挤成两行；定价+排名独立沉底对齐 */}
-                {(displayDomain || (effectiveCardElements.showTags && item.tags && item.tags.length > 0)) && (
+                {(showBottomDomain || (effectiveCardElements.showTags && item.tags && item.tags.length > 0)) && (
                   <div className="nav-site-tags flex items-center justify-between gap-1.5 flex-wrap text-xs text-muted-foreground">
                     <span className="flex items-center gap-1 flex-wrap min-w-0">
                       {effectiveCardElements.showTags && item.tags?.slice(0, 3).map((tag) => (
@@ -1461,7 +1464,7 @@ export function SiteCardBody({
                         </Link>
                       ))}
                     </span>
-                    {displayDomain ? (
+                    {showBottomDomain ? (
                       <span className="shrink-0 max-w-[128px] truncate font-mono text-[11px] text-muted-foreground leading-4" title={displayDomain}>
                         {displayDomain}
                       </span>
@@ -1478,7 +1481,7 @@ export function SiteCardBody({
             actionBar={
               isEditingLayout || (!engaged && !isCoarsePointer) ? undefined : (
               <div
-                className="nav-card-actionbar flex items-center gap-0.5 px-1.5 py-0.5 bg-secondary border-t-2 border-primary shadow-sm transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
+                className="nav-card-actionbar flex items-center gap-0.5 px-1.5 py-0.5 bg-secondary border-t-2 border-primary shadow-sm transition-opacity duration-[--duration-fast] pointer-events-none opacity-0 group-hover/card:opacity-100 group-hover/card:pointer-events-auto group-focus-within/card:opacity-100 group-focus-within/card:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto"
               >
                 <span className="flex flex-1 items-center gap-0.5">
                 {renderDragControls('h-11 w-11 rounded-none')}

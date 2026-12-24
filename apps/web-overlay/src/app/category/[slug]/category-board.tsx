@@ -550,8 +550,8 @@ export async function CategoryBoard({
                   平替与相似工具
                 </Link>
               </nav>
-              {/* 全站搜索收进页头右下角，消除页内「双搜索堆叠」吃掉首屏 */}
-              <div className="w-full sm:w-72 shrink-0">
+              {/* 全站搜索收进页头右下角，宽屏给足宽度防止占位符被快捷键徽标裁切 */}
+              <div className="w-full sm:w-80 lg:w-96 min-[1536px]:w-[32rem] shrink-0">
                 <SearchPalette placeholder="全站检索（中文/拼音）" />
               </div>
             </div>
@@ -644,14 +644,14 @@ export async function CategoryBoard({
             <div className="space-y-1 pt-0">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground">包含子分类目录 ({related.length})</span>
-                <Link href="/category" className="inline-flex min-h-6 items-center py-0 text-xs text-primary hover:underline">查看全部分类</Link>
+                <Link href="/category" className="inline-flex min-h-11 sm:min-h-6 items-center py-0 text-xs text-primary hover:underline">查看全部分类</Link>
               </div>
               <div className="flex flex-nowrap gap-1 overflow-x-auto pb-0.5 pr-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>a]:shrink-0 [&>a]:whitespace-nowrap max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] max-sm:[-webkit-mask-image:linear-gradient(to_right,#000_85%,transparent)] sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pr-0">
                 {related.map((sub) => (
                   <Link
                     key={sub.id}
                     href={categoryHref(sub)}
-                    className="px-2 py-0.5 rounded-lg border border-border/70 bg-muted/30 text-[11px] text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors flex items-center gap-1"
+                    className="inline-flex min-h-11 sm:min-h-6 items-center gap-1 px-2 py-0.5 rounded-lg border border-border/70 bg-muted/30 text-[11px] text-foreground hover:bg-primary/10 hover:text-primary hover:border-primary/40 transition-colors"
                   >
                     <span>{categoryDisplayName(sub, categories ?? [])}</span>
                     <span className="text-[11px] font-mono tabular-nums text-muted-foreground">
@@ -699,13 +699,13 @@ export async function CategoryBoard({
                     href={siteDetailPath(site)}
                     className="flex items-center gap-3 min-w-0 flex-1 py-0.5"
                   >
-                    {/* 行卡图标 24→32（同行设计 P0-5）：32×32 直角 0px，favicon 满幅居中 */}
-                    <span data-site-icon-frame="" className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-none bg-muted/40">
+                    {/* 行卡图标放大 32→40（0px 直角红线），favicon 居中清晰不拉伸 */}
+                    <span data-site-icon-frame="" className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-none bg-muted/40">
                       <SiteFavicon
                         title={site.title}
                         url={site.url}
                         icon={site.iconKey ?? undefined}
-                        className="w-6 h-6 rounded-none object-contain"
+                        className="w-8 h-8 rounded-none object-contain"
                         monogramSizeClassName="text-sm"
                       />
                     </span>
@@ -746,7 +746,7 @@ export async function CategoryBoard({
                       rel={externalRel}
                       linkTitle={`新窗口直达 ${site.title} 官网`}
                       ariaLabel={`新窗口直达 ${site.title} 官网`}
-                      className="p-1.5 rounded-none text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
+                      className="inline-flex min-h-11 min-w-11 sm:min-h-0 sm:min-w-0 items-center justify-center p-1.5 rounded-none text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0 cursor-pointer"
                     >
                       <ExternalLink className="w-4 h-4" />
                     </SiteOutboundLink>

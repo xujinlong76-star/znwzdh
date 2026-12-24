@@ -151,7 +151,7 @@ export function CategoryQuickJumpBar({
               type="button"
               onClick={onToggleAllCollapsed}
               className={cn(
-                "shrink-0 inline-flex min-h-11 items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-all duration-150 mr-1",
+                "shrink-0 inline-flex min-h-11 min-w-11 items-center justify-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border transition-all duration-150 mr-1",
                 isAllCollapsed
                   ? "bg-primary/10 border-primary/30 text-primary hover:bg-primary/20"
                   : "bg-muted/40 border-border/50 text-muted-foreground hover:text-foreground hover:bg-muted/70"

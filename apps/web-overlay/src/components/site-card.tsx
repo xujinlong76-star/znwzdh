@@ -269,10 +269,11 @@ export function SiteCard({
       <div className={cn(TITLE.grid, titleClassName)} title={title}>{title}</div>
     )
     // 标题右侧附加槽（健康徽标等）：默认不传时保持原 DOM 结构不变
+    // flex-wrap 防长健康徽标（如「疑似反代 · HTTP 403」）挤压站名导致单词中段硬断行
     const titleRow = titleExtra ? (
-      <div className="flex min-w-0 items-start gap-1.5">
-        {titleNode}
-        <div className="shrink-0">{titleExtra}</div>
+      <div className="flex min-w-0 flex-wrap items-start gap-x-1.5 gap-y-0.5">
+        <div className="min-w-0 flex-1 basis-[6.5rem]">{titleNode}</div>
+        <div className="shrink-0 max-w-full">{titleExtra}</div>
       </div>
     ) : (
       titleNode
@@ -313,7 +314,7 @@ export function SiteCard({
         {/* 底部通栏操作区（位置由组件统一）：覆盖层式贴底全宽，容器不吞点击，
             按钮可见性/pointer-events 规则由调用方内容自管（悬浮渐隐或触屏常显）。 */}
         {actionBar ? (
-          <div className="pointer-events-none relative z-10 mt-2 -mx-[var(--density-card-padding,0.625rem)] -mb-[var(--density-card-padding,0.625rem)] pointer-fine:absolute pointer-fine:inset-x-0 pointer-fine:bottom-0 pointer-fine:z-20 pointer-fine:m-0">{actionBar}</div>
+          <div className="pointer-events-none relative z-10 mt-2 -mx-[var(--density-card-padding,0.875rem)] -mb-[var(--density-card-padding,0.875rem)] pointer-fine:absolute pointer-fine:inset-x-0 pointer-fine:bottom-0 pointer-fine:z-20 pointer-fine:m-0">{actionBar}</div>
         ) : null}
         {decorations ? (
           <div className="pointer-events-none absolute inset-0 z-10">{decorations}</div>

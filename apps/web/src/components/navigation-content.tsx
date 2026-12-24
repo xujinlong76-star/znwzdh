@@ -1615,6 +1615,7 @@ export function NavigationContent({
       const content = isStub ? (
         <CategoryLoadingFallback
           category={category}
+          activeTotalCount={pillCounts.get(category.id)}
           isLoading={isLoading}
           loadFailed={loadFailed}
           cardsPerGroup={cardsPerGroup}
@@ -1650,8 +1651,8 @@ export function NavigationContent({
                 ⋮⋮
               </span>
               <span className="text-base font-bold text-foreground truncate">{category.title}</span>
-              <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground">
-                {countCategorySites(category)} 站点
+              <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground">
+                {pillCounts.get(category.id) ?? countCategorySites(category)} 站点
               </span>
             </div>
             <button
@@ -1675,7 +1676,7 @@ export function NavigationContent({
           key={category.id}
           sectionId={category.id}
           title={category.title}
-          count={countCategorySites(category)}
+          count={pillCounts.get(category.id) ?? countCategorySites(category)}
           estimatedHeight={estimateTruncatedSectionHeight(category, cardsPerGroup)}
           rootMargin={isEditingLayout ? '600px' : '1200px'}
           placeholder={diyPlaceholder}
@@ -1713,6 +1714,7 @@ export function NavigationContent({
       toggleSelectOne,
       cardsPerGroup,
       siteTitleById,
+      pillCounts,
     ],
   )
 
@@ -2187,6 +2189,7 @@ export function NavigationContent({
                         <div className="col-span-12">
                           <CategoryLoadingFallback
                             category={focusedCategory}
+                            activeTotalCount={pillCounts.get(focusedCategory.id)}
                             isLoading={loadingCategoryIds.has(focusedCategory.id)}
                             loadFailed={failedCategoryIds.has(focusedCategory.id)}
                             cardsPerGroup={cardsPerGroup}

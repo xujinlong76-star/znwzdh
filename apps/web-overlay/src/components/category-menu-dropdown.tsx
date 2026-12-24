@@ -45,8 +45,12 @@ export function CategoryMenuDropdown({
   hidden = false,
 }: CategoryMenuDropdownProps) {
   const [open, setOpen] = useState(false)
+  const [openUpward, setOpenUpward] = useState(false)
+  const [maxScrollHeight, setMaxScrollHeight] = useState<number>(316)
+  const [isScrollable, setIsScrollable] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   const panelId = useId()
 
@@ -94,6 +98,45 @@ export function CategoryMenuDropdown({
     }
     groups[groupIndex.get(key)!].entries.push({ item, flatIndex })
   })
+  // 单组 6 整行 = 8(pt) + 24(组标) + 6*44 + 5*4 = 316px；
+  // 多组（快速直达 1 行 + 全部分类 4 整行）= 8 + 24 + 44 + 8 + 24 + 4*44 + 3*4 = 296px，避免第 5 行在 316px 处被腰斩。
+  const preferredMaxScrollH = groups.length > 1 ? 296 : 316
+
+  // 打开时按视口上下余量动态限高与自动上翻，杜绝面板越出视口底边；并实时探测真实可滚态。
+  useEffect(() => {
+    if (!open) return
+    const updateLayout = () => {
+      const triggerRect = triggerRef.current?.getBoundingClientRect()
+      if (triggerRect) {
+        const spaceBelow = window.innerHeight - triggerRect.bottom - 16
+        const spaceAbove = triggerRect.top - 16
+        const flipUp = spaceBelow < 220 && spaceAbove > spaceBelow
+        setOpenUpward(flipUp)
+        const rawAvail = Math.min(preferredMaxScrollH, Math.floor((flipUp ? spaceAbove : spaceBelow) - 72))
+        // 按整行（44px 项 + 4px 间距）向下取整，防止任意视口高度把最后一行腰斩
+        const rowOffset = groups.length > 1 ? 108 : 32
+        const snapped =
+          rawAvail >= preferredMaxScrollH
+            ? preferredMaxScrollH
+            : rowOffset + Math.max(2, Math.floor((rawAvail - rowOffset + 4) / 48)) * 48 - 4
+        setMaxScrollHeight(Math.max(140, Math.min(rawAvail, snapped)))
+      } else {
+        setOpenUpward(false)
+        setMaxScrollHeight(preferredMaxScrollH)
+      }
+      const sc = scrollRef.current
+      if (sc) {
+        setIsScrollable(sc.scrollHeight > sc.clientHeight + 1)
+      }
+    }
+    updateLayout()
+    const raf = window.requestAnimationFrame(updateLayout)
+    window.addEventListener('resize', updateLayout)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.removeEventListener('resize', updateLayout)
+    }
+  }, [open, preferredMaxScrollH, items.length])
 
   const handlePanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const total = items.length
@@ -137,18 +180,22 @@ export function CategoryMenuDropdown({
           data-category-menu-panel=""
           aria-label={panelTitle}
           onKeyDown={handlePanelKeyDown}
-          className="absolute right-0 top-[calc(100%+6px)] z-50 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-none border border-border-strong bg-popover text-popover-foreground shadow-xl"
+          className={cn(
+            'absolute right-0 z-50 flex w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-none border border-border-strong bg-popover text-popover-foreground shadow-xl',
+            openUpward ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]',
+          )}
         >
           <div className="shrink-0 flex items-center justify-between border-b border-border bg-popover px-3 py-2">
             <span className="text-xs font-bold text-foreground">{panelTitle}</span>
             <span className="text-xs font-mono tabular-nums text-muted-foreground">{items.length} 项</span>
           </div>
 
-          {/* 固定整数行可视窗（2026-12-21：8px 顶距 + 24px 组标题 + 6*44 + 5*4 = 316px，
-              在 1366×768 视口内完整呈现 6 整行不越底边、0px 裁切第 7 行；其余通过内滚抵达末项）。 */}
+          {/* 整数行上限 + 视口余量自适应限高（短列表自然收缩无大空白；滚动至底末行保留 8px 呼吸）。 */}
           <div
+            ref={scrollRef}
             data-category-menu-scroll=""
-            className="h-[316px] max-h-[calc(55vh-80px)] min-h-[220px] overflow-y-auto overscroll-contain px-2.5 pt-2 pb-0 space-y-2 scroll-pb-2"
+            style={{ maxHeight: `${maxScrollHeight}px` }}
+            className="overflow-y-auto overscroll-contain px-2.5 pt-2 pb-0 space-y-2 scroll-pb-2"
           >
             {groups.map((grp, grpIdx) => (
               <div key={grp.title ?? '__all__'} className={grpIdx === groups.length - 1 ? 'pb-2' : undefined}>
@@ -200,7 +247,7 @@ export function CategoryMenuDropdown({
               </div>
             ))}
           </div>
-          {items.length > 7 ? (
+          {isScrollable ? (
             <div className="shrink-0 flex items-center justify-between border-t border-border bg-secondary px-3 py-1.5 text-[11px] text-muted-foreground">
               <span>可上下滚动查看全部</span>
               <span className="font-mono tabular-nums text-foreground">共 {items.length} 项</span>

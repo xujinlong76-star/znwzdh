@@ -227,7 +227,7 @@ export function CategorySiteFilterBar({
         type="button"
         onClick={() => handleSubcategoryClick(null)}
         className={cn(
-          'px-2.5 py-1 rounded-none text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
+          'inline-flex min-h-11 sm:min-h-7 items-center px-2.5 py-1 rounded-none text-[11px] shrink-0 transition-colors cursor-pointer gap-1 border',
           selectedSubcategoryId === null
             ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
             : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted',
@@ -236,7 +236,7 @@ export function CategorySiteFilterBar({
         <span>全部</span>
         <span
           className={cn(
-            'text-[10px] font-mono',
+            'text-[10px] font-mono tabular-nums',
             selectedSubcategoryId === null ? 'text-primary-foreground' : 'text-muted-foreground',
           )}
         >
@@ -251,7 +251,7 @@ export function CategorySiteFilterBar({
             type="button"
             onClick={() => handleSubcategoryClick(sub.id)}
             className={cn(
-              'px-2.5 py-1 rounded-none text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
+              'inline-flex min-h-11 sm:min-h-7 items-center px-2.5 py-1 rounded-none text-[11px] shrink-0 transition-colors cursor-pointer gap-1 border',
               isSelected
                 ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
                 : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted',
@@ -260,7 +260,7 @@ export function CategorySiteFilterBar({
             <span>{sub.title}</span>
             <span
               className={cn(
-                'text-[10px] font-mono',
+                'text-[10px] font-mono tabular-nums',
                 isSelected ? 'text-primary-foreground' : 'text-muted-foreground',
               )}
             >
@@ -346,7 +346,7 @@ export function CategorySiteFilterBar({
             aria-pressed={trustedOnly}
             aria-busy={trustedPending || undefined}
             className={cn(
-              'inline-flex min-h-11 sm:min-h-8 shrink-0 items-center whitespace-nowrap rounded-none border px-2.5 sm:px-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'inline-flex min-h-11 sm:min-h-8 pointer-coarse:min-h-11 shrink-0 items-center whitespace-nowrap rounded-none border px-2.5 sm:px-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               trustedOnly
                 ? 'border-primary bg-primary text-primary-foreground'
                 : 'border-border/70 bg-background/80 text-foreground hover:border-primary hover:text-primary',
@@ -401,7 +401,7 @@ export function CategorySiteFilterBar({
       {/* 移动端折叠态（P0-2）：单行横滑 pill 条（分区+标签快选合并横滑）+ 展开钮，高 ≤40px。
           无快选 pill 时只留展开钮（全局检索出口在展开态里，移动端不许够不着）。 */}
       {showCollapsedBar && (hasQuickPills || categorySlug) ? (
-        <div className="flex items-center gap-1.5 sm:hidden">
+        <div className="flex items-center gap-2 sm:hidden">
           {hasQuickPills ? (
             <HorizontalScrollFade
               className="min-w-0 flex-1"
@@ -413,14 +413,14 @@ export function CategorySiteFilterBar({
               {topTags.length > 0 ? renderTagButtons() : null}
             </HorizontalScrollFade>
           ) : null}
-          <span className="ml-auto shrink-0 font-mono text-[11px] text-muted-foreground" aria-label={`本页显示 ${matchedCount} / ${totalCount} 个站点`}>
+          <span className="ml-auto shrink-0 pl-1 font-mono tabular-nums text-[11px] text-muted-foreground" aria-label={`本页显示 ${matchedCount} / ${totalCount} 个站点`}>
             {matchedCount}/{totalCount}
           </span>
           {isFiltering && (
             <button
               type="button"
               onClick={handleReset}
-              className="shrink-0 text-[11px] text-primary hover:underline cursor-pointer font-medium"
+              className="inline-flex min-h-11 items-center px-1 shrink-0 text-[11px] text-primary hover:underline cursor-pointer font-medium"
             >
               重置
             </button>

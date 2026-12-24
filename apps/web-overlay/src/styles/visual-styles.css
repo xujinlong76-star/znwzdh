@@ -200,6 +200,15 @@ html[data-visual-style] :is(a, button, input, select, textarea, [role="tab"], [r
   outline-offset: 2px;
 }
 
+/* 卡片覆盖层锚点为 absolute inset-0 且父卡 overflow-hidden，外扩 offset 会被整圈裁掉；
+   上方 :is(... [tabindex]:not([tabindex="-1"])) 特异性为 (0,4,1)，此处用双属性+属性选择器达 (0,4,2) 覆盖为内缩 -2px。 */
+html[data-visual-style] [data-visual-role="card"][data-navhub-site-id] > a:focus-visible,
+html[data-visual-style] [data-visual-role="card"] > a[data-prefetch-target]:focus-visible,
+html[data-visual-style] [data-navhub-site-id] > a[data-prefetch-target]:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
 /* ==========================================================================
    方案 B「索引编辑部」视觉人格：报刊衬线标题 + 浓墨线框 + 零阴影 + 朱红索引条
    ========================================================================== */
@@ -497,6 +506,11 @@ html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"] {
   border-radius: 0 !important;
   opacity: 0.6;
 }
+@media (max-width: 1023px), (pointer: coarse) {
+  html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"] {
+    min-width: 44px !important;
+  }
+}
 html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"]:hover,
 html[data-visual-style] [data-testid="xiaomaomao-reopen-edge-btn"]:focus-visible {
   opacity: 1;
@@ -566,13 +580,8 @@ html[data-visual-style="atelier"] [data-visual-role="spotlight-card"]:hover {
   }
 }
 
-/* ---- 横向滚动条右侧轻渐隐（避免快捷坞/子分类/分类目录带生硬切字） ---- */
-html[data-visual-style] #quick-access-tray .overflow-x-auto,
-html[data-visual-style] [aria-label*="子分类快速切换"] .overflow-x-auto,
-html[data-visual-style] nav[aria-label="分类快捷直达"] .overflow-x-auto {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent 100%);
-}
+/* ---- 横向滚动条右侧轻渐隐：HorizontalScrollFade 自管动态 mask-image，
+   此处仅兜底未使用 HorizontalScrollFade 的窄屏站内目录带 ---- */
 @media (max-width: 640px) {
   html[data-visual-style] nav[aria-label="站内目录"] {
     -webkit-mask-image: linear-gradient(to right, #000 84%, transparent);

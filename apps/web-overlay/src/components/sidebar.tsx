@@ -71,7 +71,7 @@ import { useHomeDIY } from '@/lib/modular/use-home-diy'
 import { useFeatureMask } from '@/lib/modular/feature-mask-store'
 import { sidebarShortTitle } from '@/lib/sidebar-titles'
 import { partitionSidebarCategories } from '@/lib/homepage-slim'
-import { countCategorySites } from '@/lib/modular/category-counts'
+import { countCategorySites, countSubCategorySites } from '@/lib/modular/category-counts'
 import { countCountableItems } from '@/lib/site-counts'
 import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
 
@@ -673,7 +673,7 @@ export const Sidebar = memo(function Sidebar({
             const renderSidebarCategory = (category: (typeof visibleSidebarCategories)[number]) => {
               const visibleSubCategories = (category.subCategories || []).filter(
                 (sub) =>
-                  (!sub.items || sub.items.length > 0) &&
+                  (!sub.items || countSubCategorySites(sub, category.previewTrimmed) > 0) &&
                   (bypassMaskTemporarily || !isSubcategoryHidden(sub.id))
               );
               const activeOverride = activeCounts?.get(category.id)
@@ -818,7 +818,7 @@ export const Sidebar = memo(function Sidebar({
                     className="mt-0.5 mb-1 ml-4 pl-2.5 border-l border-border/60 space-y-0.5 overflow-hidden"
                   >
                     {visibleSubCategories.map((subCategory) => {
-                      const subCount = subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0);
+                      const subCount = countSubCategorySites(subCategory, category.previewTrimmed);
                       const isSubActive = focusedCategoryId === category.id && focusedSubCategoryId === subCategory.id;
                       return (
                         <Button

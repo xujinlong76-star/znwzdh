@@ -103,7 +103,7 @@ export const SiteDecisionResponse = z.looseObject({
 
 /**
  * POST /api/sites/decision-batch：批量卡片信号（首页/分类卡回填）。
- * 每站只含卡面三信号（价格/名次分位/健康趋势），口径与单站 decision
+ * 每站含卡面价格/名次分位/健康趋势新鲜度及多源知名度档位，口径与单站 decision
  * 逐字一致；不可见/不存在的 id 不在 signals 里出现。
  */
 export const SiteCardSignal = z.looseObject({
@@ -120,10 +120,22 @@ export const SiteCardSignal = z.looseObject({
   health: z.looseObject({
     ok: z.boolean().nullable(),
     lastCheckedAt: z.number().nullable(),
+    checkedAgeMs: z.number().nullable().optional(),
+    freshness: z.enum(["fresh", "stale", "unchecked"]).optional(),
     checks: z.number().int(),
     okRate: z.number().nullable(),
     trend: z.enum(["stable", "flaky", "down"]).nullable(),
   }),
+  popularity: z
+    .looseObject({
+      tier: z.string(),
+      bandLabel: z.string(),
+      dataDate: z.string(),
+      stale: z.boolean(),
+      basis: z.string().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export const SiteDecisionBatchResponse = z.looseObject({

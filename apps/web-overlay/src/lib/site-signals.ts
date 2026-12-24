@@ -16,20 +16,8 @@ import { getAnonId } from './identity'
 import type { SiteDecisionBatchResponse } from './rest-contracts.generated'
 import { clampRank, rankPercentile } from './site-counts'
 
-export interface SiteCardPopularity {
-  tier: string
-  bandLabel: string
-  dataDate: string
-  stale: boolean
-  basis?: string
-}
-
-export type SiteCardSignal = SiteDecisionBatchResponse['signals'][string] & {
-  health: SiteDecisionBatchResponse['signals'][string]['health'] & {
-    freshness?: 'fresh' | 'stale' | 'unchecked'
-  }
-  popularity?: SiteCardPopularity | null
-}
+export type SiteCardSignal = SiteDecisionBatchResponse['signals'][string]
+export type SiteCardPopularity = NonNullable<SiteCardSignal['popularity']>
 
 const BATCH_LIMIT = 200
 

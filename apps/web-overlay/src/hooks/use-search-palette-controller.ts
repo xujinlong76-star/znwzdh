@@ -17,6 +17,7 @@ import { fetchCollections, type HubCollection } from '@/lib/navhub-api/collectio
 import { fetchCategories, fetchTags, type HubCategoryLite } from '@/lib/navhub-api/catalog'
 import { createCustomSite } from '@/lib/navhub-api/favorites'
 import type { HubSearchHit, HubTag } from '@/lib/navhub-api/types'
+import { siteDetailPath } from '@/lib/seo/site-url'
 import { queryToTitleAndUrl } from '@/lib/submit-prefill'
 import { saveWantedSearch } from '@/lib/wanted-searches'
 import { buildSearchSuggestions, matchSuggestionText } from '@/lib/search-suggestions'
@@ -102,15 +103,10 @@ import { createCustomSiteId, normalizeCustomSiteHref } from '@/lib/modular/custo
 import { suggestCategoryForSite } from '@/lib/modular/diy-presets'
 import type { CategorySuggestion } from '@/components/add-site-dialog'
 
-/**
- * 搜索面板站点条目的站内详情路径（2026-12-12 手机端复测）：
- * 点站点行先进 /site/<id> 详情看介绍/标签/相关推荐，直达外站改走
- * 行内显式「直达」按钮（openSite）。此前整行直跳外站，用户想先看
- * 详情只能去分类列表点标题，两个入口口径不一致。
- */
-export function siteDetailPath(siteId: string): string {
-  return `/site/${encodeURIComponent(siteId)}`
-}
+// 点站点行进站内详情路径走 lib/seo/site-url 的 siteDetailPath(site)
+// （slug 优先、缺失退 id，2026-12-24 slug 化收尾）：此前本地同名函数
+// 只收 siteId 直拼 /site/{uuid}，每次跳转多一跳 301，且与规范内链口径
+// 分叉；hit.site 本就带 slug（HubSite.slug），无须退 id。
 
 export interface SearchPaletteProps {
   siteConfig?: SiteConfig
@@ -1097,7 +1093,7 @@ export function useSearchPaletteController({ siteConfig, categoryId, placeholder
     reportClick(site.id, identity, { query, channel, position })
     void recordLocalSearchHistory(identity, query, hits.length)
     setIsFocused(false)
-    router.push(siteDetailPath(site.id))
+    router.push(siteDetailPath(site))
   }, [identity, query, hits.length, router])
 
   const showResults = isFocused && query.trim().length > 0

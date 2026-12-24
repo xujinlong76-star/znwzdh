@@ -3,7 +3,7 @@
 > 本文件由 `node scripts/gen-file-index.mjs` 生成，**不要手改**；`--check` 已进 verify/CI，漂移即红。
 > 口径与 [`metrics.json`](./metrics.json) 一致：`git ls-files` 已跟踪文件。二进制资源（图片/字体等）只计数、不逐条列出；行数为文本文件实测行数。
 > 架构原理与模块协作见 [`CODEBASE_OVERVIEW.md`](./CODEBASE_OVERVIEW.md)；各文件职责以源码头注释为准，本索引只做「文件在哪」的全量登记。
-> 生成时间：2026-12-24T01:01:00.297Z（--check 比对时忽略本行）
+> 生成时间：2026-12-24T01:07:54.218Z（--check 比对时忽略本行）
 > 规模速览（生成时实测）：前端 Next.js 16（`apps/web-overlay/package.json`：next 16.5.3 / React 19.3.1）；后端 `apps/api/src/server.ts` 注册 71 个路由插件；数据 共 96 张表（口径见 `docs/metrics.json`）。
 
 ## 总览
@@ -17,7 +17,7 @@
 | `apps/api` | 668 | 665 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
-| `apps/web-overlay` | 9827 | 3265 | 6562 |
+| `apps/web-overlay` | 9828 | 3266 | 6562 |
 | `data` | 3 | 3 | 0 |
 | `deliverables` | 327 | 242 | 85 |
 | `docker` | 8 | 8 | 0 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 421 | 421 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12613** | **5945** | **6667** |
+| **合计** | **12614** | **5946** | **6667** |
 
 ## `根级文件`
 
@@ -2349,7 +2349,7 @@
 | `apps/web-overlay/src/components/modular/workspace-undo-bar.tsx` | 65 |
 | `apps/web-overlay/src/components/nav-icon.tsx` | 70 |
 | `apps/web-overlay/src/components/navigation-card-variants.tsx` | 1401 |
-| `apps/web-overlay/src/components/navigation-card.tsx` | 1704 |
+| `apps/web-overlay/src/components/navigation-card.tsx` | 1706 |
 | `apps/web-overlay/src/components/navigation-category-section-meta.ts` | 38 |
 | `apps/web-overlay/src/components/navigation-category-section.tsx` | 2039 |
 | `apps/web-overlay/src/components/navigation-content-lazy.tsx` | 165 |
@@ -3462,6 +3462,7 @@
 | `apps/web-overlay/test/history-visits-tab.test.ts` | 230 |
 | `apps/web-overlay/test/home-batch-undo-integration.test.ts` | 673 |
 | `apps/web-overlay/test/home-batch-undo.test.ts` | 816 |
+| `apps/web-overlay/test/home-card-img-alt.test.ts` | 41 |
 | `apps/web-overlay/test/home-card-render-budget.test.ts` | 43 |
 | `apps/web-overlay/test/home-degrade-cache.test.ts` | 70 |
 | `apps/web-overlay/test/home-degraded-banner-guard.test.ts` | 44 |

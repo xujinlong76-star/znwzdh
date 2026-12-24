@@ -14,7 +14,7 @@
 | `.devcontainer` | 1 | 1 | 0 |
 | `.github` | 23 | 23 | 0 |
 | `.vscode` | 1 | 1 | 0 |
-| `apps/api` | 669 | 666 | 3 |
+| `apps/api` | 668 | 665 | 3 |
 | `apps/mcp` | 8 | 8 | 0 |
 | `apps/web` | 25 | 25 | 0 |
 | `apps/web-overlay` | 9828 | 3266 | 6562 |
@@ -30,7 +30,7 @@
 | `packages/store` | 272 | 272 | 0 |
 | `scripts` | 421 | 421 | 0 |
 | `types` | 1 | 1 | 0 |
-| **合计** | **12615** | **5947** | **6667** |
+| **合计** | **12614** | **5946** | **6667** |
 
 ## `根级文件`
 
@@ -553,7 +553,6 @@
 | `apps/api/test/job-payload-schema.test.ts` | 89 |
 | `apps/api/test/job-runner-shutdown.test.ts` | 74 |
 | `apps/api/test/job-tiers.test.ts` | 397 |
-| `apps/api/test/jobs-audit-atomicity.test.ts` | 205 |
 | `apps/api/test/jobs-cron-timer.test.ts` | 120 |
 | `apps/api/test/jobs-full-coverage.test.ts` | 126 |
 | `apps/api/test/jobs-lock-heartbeat.test.ts` | 105 |

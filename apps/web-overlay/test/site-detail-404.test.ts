@@ -67,8 +67,12 @@ describe("站点详情页软 404 判定（/site/<无效 id> 必须真 404）", (
     // 取不到分类时才退回原后缀，绝不编造。
     // 2026-12-23：broken 站标题加【已失效】前缀（保留收录的明示代价），
     // 非 broken 分支仍是原形态——两分支都锁，防前缀扩散到活站。
-    expect(src).toMatch(/`【已失效】\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/);
-    expect(src).toMatch(/: `\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/);
+    // 2026-12-25 线310：标题模板随 meta 单源化移入 detail-meta.ts，
+    // page 改钉 detailMeta 接线，模板两分支改在单源文件内锁。
+    expect(src).toContain("detailMeta({");
+    const detailMetaSrc = overlayFile("src/lib/seo/detail-meta.ts");
+    expect(detailMetaSrc).toMatch(/`【已失效】\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/);
+    expect(detailMetaSrc).toMatch(/: `\$\{site\.title\} · \$\{categoryName \?\? '站点详情'\}`/);
     expect(src).toContain("alternates: { canonical }");
     expect(src).toContain("pageShareMetadata({ url: canonical, title, description })");
     // 2026-12-06 #466：generateMetadata 不再走 loadSite 探针——miss 与 failed

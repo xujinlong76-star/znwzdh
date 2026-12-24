@@ -1,6 +1,7 @@
 import { hubGet } from './hub'
 import type { HubSite } from '@/lib/navhub-api/types';
 import { MIN_SITES_FOR_CATEGORY_INDEX } from '@/lib/seo/thresholds'
+import { isHiddenCategory } from '@/lib/seo/category-url'
 
 /**
  * 分类 hub 的服务端取数。
@@ -119,6 +120,26 @@ export function categoryDisplayName(category: HubCategory, categories: HubCatego
   if (!duplicated) return category.title
   const parent = category.parentId ? categories.find((c) => c.id === category.parentId) : null
   return parent ? `${parent.title} · ${category.title}` : category.title
+}
+
+/**
+ * 详情页标题后缀/摘要用的分类名单一 resolver（2026-12-25 线253 brief
+ * B期）：谓词与正文 loadSiteContext 同口径——enabled!==false 且非隐藏
+ * 类目（「未分类」兜底桶不进标题后缀，未分类站退「站点详情」）；
+ * 取不到（无分类/停用/隐藏/分类表降级）返回 null，绝不编造分类名。
+ * 旧 page.tsx 本地 categoryNameOf 只判 enabled，未分类站标题带
+ * 「· 未分类」与正文口径分叉，本 resolver 收口之。
+ */
+export function resolveDetailCategoryName(
+  categories: HubCategory[] | null | undefined,
+  categoryId: string | null | undefined,
+): string | null {
+  const id = (categoryId ?? '').trim()
+  if (!id || !categories) return null
+  const category = categories.find(
+    (c) => c.id === id && c.enabled !== false && !isHiddenCategory(c),
+  )
+  return category ? categoryDisplayName(category, categories) : null
 }
 
 /** 展示用的「相关类目」条数上限：与叶子页的同父兄弟位（SIBLING_LINKS）同口径 */

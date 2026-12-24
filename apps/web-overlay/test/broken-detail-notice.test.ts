@@ -195,7 +195,14 @@ describe('broken 详情 SSR 明示与保留收录（源码锁）', () => {
 
   it('metadata 标题/摘要明示已失效', () => {
     expect(metadata).toContain('brokenSiteNotice')
-    expect(metadata).toContain('【已失效】')
+    // 2026-12-25 线310：【已失效】标题前缀随 meta 单源化移入
+    // detailMeta，metadata 改钉 detailMeta 接线 + 单源内前缀模板。
+    expect(metadata).toContain('detailMeta({')
+    const detailMetaSrc = readFileSync(
+      fileURLToPath(new URL('../src/lib/seo/detail-meta.ts', import.meta.url)),
+      'utf8',
+    )
+    expect(detailMetaSrc).toContain('【已失效】${site.title}')
     // metadata 层拿不到平替/同类实际存在性，只能用分级文案的无承接档，
     // 不得在摘要里无条件宣称「可用平替」
     expect(metadata).toContain('brokenNotice.summary')

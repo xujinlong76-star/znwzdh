@@ -131,21 +131,26 @@ describe('categoryMetaDescription', () => {
 describe('短描述治理入口', () => {
   const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 
-  it('站点详情 metadata 走兜底 helper', () => {
+  it('站点详情 metadata 走单源 detailMeta', () => {
     const page = read('../src/app/site/[id]/page.tsx')
-    // 2026-12-24 扩写规格：broken 前缀改经 options 传入函数内拼装（整槽
-    // 丢弃截断保前缀与本义句完整），页面不再 slice 硬切拼接。
-    expect(page).toContain(
-      'siteMetaDescription(site, categoryName, decision?.toolFacts?.fields, {',
-    )
+    // 2026-12-25 线253 B期单源化改写（线302 增量明示，不整删）：旧断言
+    // 钉 siteMetaDescription 直调 + 本地 categoryNameOf + page 内
+    // clampMetaTitle 模板；新形态两调用点只经 detailMeta，分类名走
+    // resolveDetailCategoryName，标题模板移入 detail-meta.ts。
+    expect(page).not.toContain('categoryNameOf')
+    expect(page).not.toContain('siteMetaDescription(')
+    expect(page.match(/detailMeta\(\{/g)).toHaveLength(2)
     expect(page).toContain('brokenSummary: brokenNotice ? brokenNotice.summary : null')
-    // 2026-12-24 复核修复：JSON-LD description 与 meta 同口径传 brokenSummary，
-    // 两处调用都必须带失效明示（此前 JSON-LD 一处未传，结构化数据把死站装成活站）。
+    expect(page).toContain('brokenSummary: ldBrokenNotice ? ldBrokenNotice.summary : null')
+    // brokenSummary 计数改钉 detailMeta 两调用点均传 brokenSummary
+    // （meta + JSON-LD），防 JSON-LD 侧失效明示回潮（2026-12-24 复核
+    // 修复意图不变：结构化数据不能把死站装成活站）。
     expect(page.match(/brokenSummary:/g)).toHaveLength(2)
-    // 2026-10-22：短描述判定已下沉到 siteMetaDescription 内部（SITE_DESCRIPTION_MIN
-    // 不再出现在页面文件里）；页面侧现在**无条件**解析分类名——它同时用于标题后缀，
-    // 是 71 组同标题站点的消歧依据，不能只在描述过短时才取。
-    expect(page).toContain('categoryNameOf(categories, site.categoryId)')
+    // 页面侧无条件解析分类名——它同时用于标题后缀，是同标题站点消歧
+    // 依据；resolver 谓词含隐藏类目，未分类站不再带「· 未分类」。
+    expect(page).toContain('resolveDetailCategoryName(categories, site.categoryId)')
+    // JSON-LD 侧 categoryName 来源为 context 已谓词过滤的分类名。
+    expect(page).toContain('categoryName: context.category?.title ?? null')
     // 2026-10-24：分类表与站点详情并发取（分类表只用于后缀，串行等于在缓存刚过期
     // 的那一刻给每个详情页快照多压一个往返）。
     // 2026-12-06 #466：元数据取数包进 'use cache' 的 loadSiteMetadataData，
@@ -155,8 +160,14 @@ describe('短描述治理入口', () => {
     // 降级），守卫正则同步放宽函数名，并发口径不变。
     expect(page).toMatch(/Promise\.all\(\[(?:\s|\/\/[^\n]*\n)*hubGet(?:WithRetry)?<HubSite>\('\/api\/sites\/'\s*\+\s*encodeURIComponent\(safeId\), 300\),\s*loadCategories\(3600\),[\s\S]*?loadSiteDecision\(safeId\)\.catch\(\(\) => \{[^}]*return null \}\),?\s*\]\)/)
     expect(page).not.toMatch(/loadSiteCategoryName/)
-    expect(page).toContain('const title = clampMetaTitle(')
-    expect(page).toContain("`${site.title} · ${categoryName ?? '站点详情'}`")
+    // 标题模板字面量随单源化移入 detail-meta.ts（旧断言在 page 内找，
+    // 改钉新落点，意图不变：分类缺失退「站点详情」、broken 加【已失效】）。
+    const detailMetaSrc = read('../src/lib/seo/detail-meta.ts')
+    expect(detailMetaSrc).toContain('const title = clampMetaTitle(')
+    expect(detailMetaSrc).toContain("`${site.title} · ${categoryName ?? '站点详情'}`")
+    expect(detailMetaSrc).toContain('【已失效】')
+    // SEO 不造假：单源组装与详情 JSON-LD 区不写评分字段。
+    expect(detailMetaSrc).not.toMatch(/aggregateRating|ratingValue|reviewCount/)
   })
 
   it('后台新增/编辑站点提供 160 字上限与「待补全」提示', () => {
@@ -538,5 +549,126 @@ describe('siteMetaDescription 扩写（2026-12-24 ㉓规格：门槛120/真实�
       const partial = label.slice(0, 3)
       if (!d.includes(label)) expect(d).not.toContain(partial)
     }
+  })
+})
+
+describe('seoDescription 三档（2026-12-25 线253 B期）', () => {
+  const seo120 =
+    '这是一个面向团队协作的在线文档平台，提供多人实时编辑、评论批注、版本历史、权限管理与跨设备同步等功能，帮助分散在不同地点的成员共同完成文档创作、评审与归档工作，并支持导出多种常见格式方便分享。同时提供模板库与全文检索，让团队资料沉淀有序、查找方便。'
+  const seo61 =
+    '百度官网导航页介绍，提供百度搜索的入口与核心功能说明：中文网页搜索、资讯聚合、百科问答、学术检索与网盘存储等常用服务一览。'
+
+  it('≥120 档：装得下追加 hostname 槽，超限不追加不截正文，已含域名不重复', () => {
+    expect(seo120.length).toBeGreaterThanOrEqual(120)
+    const withSlot = siteMetaDescription(
+      { title: '文档甲', url: 'https://alpha.example.com/', description: '', seoDescription: seo120, tags: [] },
+      '效率办公',
+    )
+    expect(withSlot).toBe(`${seo120}官网域名：alpha.example.com。`)
+    // 超限不追加：长 hostname 使总量超160，正文原样保留不截换槽。
+    const longHost = 'https://a-very-long-subdomain-name.example-company.com/'
+    const noSlot = siteMetaDescription(
+      { title: '文档甲', url: longHost, description: '', seoDescription: seo120, tags: [] },
+      '效率办公',
+    )
+    expect(noSlot).toBe(seo120)
+    // 已含 hostname 不重复追加。
+    const contained = siteMetaDescription(
+      { title: '文档甲', url: 'https://alpha.example.com/', description: '', seoDescription: `${seo120}官网 alpha.example.com。`, tags: [] },
+      '效率办公',
+    )
+    expect(contained.match(/alpha\.example\.com/g)).toHaveLength(1)
+  })
+
+  it('60–119 档：seo 种子+hostname+分类标签槽，不拼子站/导航句', () => {
+    const d = siteMetaDescription(
+      {
+        title: '百度',
+        url: 'https://www.baidu.com/',
+        description: '搜索引擎',
+        seoDescription: seo61,
+        tags: ['搜索'],
+        actions: [{ id: 'map', label: '百度地图', urlTemplate: 'https://map.baidu.com/', popularity: 90 }],
+      },
+      '搜索',
+    )
+    expect(d).toBe(`${seo61}官网域名：www.baidu.com。收录于搜索分类。`)
+    expect(d).not.toContain('常用入口')
+    expect(d).not.toContain('本页提供官网入口')
+  })
+
+  it('60–119 档超160丢弃序：减标签→丢标签→丢fact→丢分类→丢hostname，禁切槽位半句', () => {
+    const seo110 = seo61 + '同时汇总新闻资讯、图片视频、地图出行与翻译词典等高频入口，方便用户一站直达常用服务页面快速办理。'
+    expect(seo110.length).toBeGreaterThanOrEqual(60)
+    expect(seo110.length).toBeLessThan(120)
+    const d = siteMetaDescription(
+      {
+        title: '百度',
+        url: 'https://www.baidu.com/',
+        description: '',
+        seoDescription: seo110,
+        tags: ['中文网页搜索服务', '资讯聚合平台', '百科知识问答', '学术文献检索'],
+      },
+      '搜索引擎服务',
+    )
+    expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+    expect(d.startsWith(seo110)).toBe(true)
+    expect(d.endsWith('。')).toBe(true)
+  })
+
+  it('<60 档种子取长两分支：seo 长于 description 取 seo，description 长取 description，等长取 seo', () => {
+    const seoLonger = siteMetaDescription(
+      { title: '甲站', url: 'https://a.example.com/', description: '短', seoDescription: '这是较长的编辑文案介绍甲站功能。', tags: [] },
+      'AI 工具',
+    )
+    expect(seoLonger.startsWith('这是较长的编辑文案介绍甲站功能。')).toBe(true)
+    const descLonger = siteMetaDescription(
+      { title: '乙站', url: 'https://b.example.com/', description: '这是较长的站点简介介绍乙站功能与适用人群。', seoDescription: '短文案。', tags: [] },
+      'AI 工具',
+    )
+    expect(descLonger.startsWith('这是较长的站点简介介绍乙站功能与适用人群。')).toBe(true)
+    const tie = siteMetaDescription(
+      { title: '丙站', url: 'https://c.example.com/', description: '简介文案甲乙丙丁。', seoDescription: '编辑文案甲乙丙丁。', tags: [] },
+      'AI 工具',
+    )
+    expect(tie.startsWith('编辑文案甲乙丙丁。')).toBe(true)
+    // description 种子≥120（seo<60）走≥120档：装得下追加 hostname。
+    const descFull = siteMetaDescription(
+      { title: '丁站', url: 'https://d.example.com/', description: seo120, seoDescription: '短。', tags: [] },
+      '效率办公',
+    )
+    expect(descFull).toBe(`${seo120}官网域名：d.example.com。`)
+  })
+
+  it('broken 三档完整：前缀居首不被截断挤掉', () => {
+    const broken = '该站点当前无法访问，以下为收录时的简介。'
+    for (const input of [
+      { title: '甲', url: 'https://a.example.com/', description: '', seoDescription: seo120, tags: [] },
+      { title: '乙', url: 'https://b.example.com/', description: '', seoDescription: seo61, tags: ['搜索'] },
+      { title: '丙', url: 'https://c.example.com/', description: '短简介。', seoDescription: '短。', tags: [] },
+    ]) {
+      const d = siteMetaDescription(input, '搜索', null, { brokenSummary: broken })
+      expect(d.startsWith(broken)).toBe(true)
+      expect(d.length).toBeLessThanOrEqual(SITE_DESCRIPTION_MAX)
+    }
+  })
+
+  it('导航句降级：非导航≥80 省略、<80 保留（防整删）', () => {
+    const rich = siteMetaDescription(
+      {
+        title: '百度',
+        url: 'https://www.baidu.com/',
+        description:
+          '百度是面向中文用户的搜索引擎，提供网页、图片、视频、资讯与地图等检索服务，覆盖日常查询、知识问答、生活服务与学习资料查找等多种场景。',
+        tags: ['搜索', '资讯'],
+      },
+      '搜索引擎',
+    )
+    expect(rich).not.toContain('本页提供官网入口、简介与同类站点导航。')
+    const thin = siteMetaDescription(
+      { title: 'GF', description: '开源字体库。', tags: [] },
+      null,
+    )
+    expect(thin).toContain('本页提供官网入口、简介与同类站点导航。')
   })
 })

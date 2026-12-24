@@ -86,7 +86,19 @@ describe("动态 title 路由接线", () => {
     expect(DYNAMIC_TITLE_ROUTES.length).toBeGreaterThanOrEqual(12);
     const missing = DYNAMIC_TITLE_ROUTES.filter((rel) => {
       const full = join(ROOT, "src", "app", ...rel.split("/"));
-      return !existsSync(full) || !readFileSync(full, "utf8").includes("clampMetaTitle(");
+      if (!existsSync(full)) return true;
+      const src = readFileSync(full, "utf8");
+      // 2026-12-25 线310：详情页 title 随 meta 单源化移入 detailMeta
+      // （内部 clampMetaTitle 收口），page 不再直调；该路由改钉
+      // detailMeta 接线 + detail-meta.ts 内 clamp，意图不弱化。
+      if (rel === "site/[id]/page.tsx") {
+        const detailMetaSrc = readFileSync(
+          join(ROOT, "src", "lib", "seo", "detail-meta.ts"),
+          "utf8",
+        );
+        return !(src.includes("detailMeta({") && detailMetaSrc.includes("clampMetaTitle("));
+      }
+      return !src.includes("clampMetaTitle(");
     });
     expect(missing).toEqual([]);
   });

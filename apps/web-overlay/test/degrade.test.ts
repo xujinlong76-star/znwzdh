@@ -297,7 +297,10 @@ describe("站点详情服务端壳：降级快照的收录语义", () => {
     const metaStart = shell.indexOf("export async function generateMetadata");
     const meta = metaStart >= 0 ? shell.slice(metaStart) : "";
     // Match the failed metadata branch itself; do not rely on fragile source offsets.
-    const branchEnd = meta.indexOf("const categoryName = categoryNameOf");
+    // 2026-12-25 线302 增量：锚点随 PR1 单源化迁移（本地 categoryNameOf
+    // 删除、改 resolveDetailCategoryName），断言意图不变——noindex 仍须
+    // 落在降级分支内、正常标题拼装之前。
+    const branchEnd = meta.indexOf("const categoryName = resolveDetailCategoryName");
     const failedBranch = branchEnd >= 0 ? meta.slice(0, branchEnd) : "";
     expect(failedBranch).toContain("if (!site) {");
     expect(failedBranch).toContain("noindex");

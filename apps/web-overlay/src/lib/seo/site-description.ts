@@ -67,29 +67,85 @@ export function siteMetaDescription(
   factFields?: MetaFactField[] | null,
   options?: SiteMetaDescriptionOptions,
 ): string {
-  // seoDescription 是详情 meta 专用文案，最高优先级（#1535）：非空时
-  // 原样用、不进槽位扩写（编辑已写定的专用文案不拼通用槽位稀释，
-  // 宁短勿假）；缺失/空白才以 description 为种子走下方扩写兜底。
+  // seoDescription 三档（2026-12-25 线253 brief B期，长度 JS .length，
+  // 编辑文案居首只追加不改写）：≥120 原样用（保留现行截断，仅装得下
+  // 时追加 hostname 消歧槽）；60–119 作种子追加 hostname+分类/标签槽；
+  // <60 或缺失时种子取 seo 与 description 较长者（等长取 seo），
+  // 种子≥120 走≥120档、<120 走下方全槽位扩写。旧口径任意非空 seo
+  // 绕扩写，短 seo 原样输出致摘要过薄、同文案异站完全重复。
   const seo = (site.seoDescription ?? '').trim()
-  const raw = seo || (site.description ?? '').trim()
+  const desc = (site.description ?? '').trim()
+  const raw =
+    seo.length >= 60 ? seo : seo.length >= desc.length ? seo : desc
   const broken = (options?.brokenSummary ?? '').trim()
   // 核验事实后缀：预留后缀长度，后缀本身过长（>90）时放弃，宁缺勿挤正文。
   const factRaw = verifiedFactMetaSuffix(factFields)
   const factSuffix = factRaw.length > 0 && factRaw.length <= 90 ? factRaw : ''
+  const hostname = hostnameOf(site.url)
 
-  // seoDescription 专用文案或种子句已写满（≥120）：原样用，只为
-  // broken 前缀/事实后缀预留长度截正文，不进槽位扩写。
-  if (seo || raw.length >= SITE_DESCRIPTION_MIN) {
+  // ≥120 档：原样用，只为 broken 前缀/事实后缀预留长度截正文；
+  // 正文不含 hostname 且 broken+正文+hostname槽+fact ≤160 时才追加
+  // hostname 槽消歧，超限不追加、不截正文换槽。
+  if (raw.length >= SITE_DESCRIPTION_MIN) {
     const budget = SITE_DESCRIPTION_MAX - broken.length - factSuffix.length
     const body =
       raw.length <= budget
         ? raw
         : raw.slice(0, Math.max(0, budget - 1)).replace(/[。？！.!?]?$/, '。')
-    return `${broken}${body}${factSuffix}`.slice(0, SITE_DESCRIPTION_MAX)
+    const hostnameSlot =
+      hostname && !body.includes(hostname) ? `官网域名：${hostname}。` : ''
+    const withSlot = `${broken}${body}${hostnameSlot}${factSuffix}`
+    return (withSlot.length <= SITE_DESCRIPTION_MAX
+      ? withSlot
+      : `${broken}${body}${factSuffix}`
+    ).slice(0, SITE_DESCRIPTION_MAX)
+  }
+
+  // 60–119 档（仅 seo 种子）：seo + hostname槽 + 分类/标签槽，
+  // 不拼子站槽/导航句。超160丢弃序写死：减标签（逐个）→丢标签→
+  // 丢fact后缀→丢分类槽→丢hostname槽→仍超才按≥120口径截种子；
+  // 禁 slice 槽位半句，broken 前缀完整保留。
+  if (seo.length >= 60) {
+    const title = (site.title ?? '').trim()
+    const category = categoryName?.trim() || ''
+    let useTags = [...new Set((site.tags ?? []).map((t) => t.trim()).filter(Boolean))]
+      .filter((t) => t !== title && t !== category)
+      .slice(0, 4)
+    let includeFact = factSuffix.length > 0
+    let includeCategorySlot = true
+    let includeHostnameSlot = Boolean(hostname) && !seo.includes(hostname)
+    const seedSentence = /[。？！.!?]$/.test(seo) ? seo : `${seo}。`
+    const buildMid = (): string => {
+      const catTagSlot = !includeCategorySlot
+        ? ''
+        : category
+          ? `收录于${category}分类${useTags.length > 0 ? `，标签：${useTags.join('、')}` : ''}。`
+          : useTags.length > 0
+            ? `标签：${useTags.join('、')}。`
+            : ''
+      return `${broken}${seedSentence}${includeHostnameSlot ? `官网域名：${hostname}。` : ''}${catTagSlot}${includeFact ? factSuffix : ''}`
+    }
+    let composedMid = buildMid()
+    while (composedMid.length > SITE_DESCRIPTION_MAX) {
+      if (useTags.length > 1) useTags = useTags.slice(0, -1)
+      else if (useTags.length === 1) useTags = []
+      else if (includeFact) includeFact = false
+      else if (includeCategorySlot && category) includeCategorySlot = false
+      else if (includeHostnameSlot) includeHostnameSlot = false
+      else break
+      composedMid = buildMid()
+    }
+    if (composedMid.length > SITE_DESCRIPTION_MAX) {
+      const budget = SITE_DESCRIPTION_MAX - broken.length
+      const body = seedSentence
+        .slice(0, Math.max(0, budget - 1))
+        .replace(/[。？！.!?]?$/, '。')
+      return `${broken}${body}`.slice(0, SITE_DESCRIPTION_MAX)
+    }
+    return composedMid
   }
 
   const title = (site.title ?? '').trim()
-  const hostname = hostnameOf(site.url)
   const category = categoryName?.trim() || ''
   // 标签：去重、去与站名/分类名重复，取前 4（规格 §2）。
   const tags = [...new Set((site.tags ?? []).map((t) => t.trim()).filter(Boolean))]
@@ -121,7 +177,10 @@ export function siteMetaDescription(
 
   let useLabels = labels
   let useTags = tags
-  let includeNav = true
+  // 导航句降级（线253 brief）：仅非导航拼装长度（含 broken+fact）<80
+  // 时保留，≥80 整槽省略——全站共用句在信息量已足的摘要里是骨架噪音，
+  // 薄样本保留防整删。超160既有丢弃序不变（导航句仍最先丢）。
+  let includeNav = false
   let includeFact = factSuffix.length > 0
   let includeCategorySlot = true
   const build = (): string => {
@@ -145,6 +204,7 @@ export function siteMetaDescription(
       : `${title}${hostname ? `（${hostname}）` : ''}${slots ? '：' : '。'}`
     return `${broken}${base}${slots}${includeNav ? SITE_NAV_SLOT : ''}${includeFact ? factSuffix : ''}`
   }
+  includeNav = build().length < 80
   let composed = build()
   while (composed.length > SITE_DESCRIPTION_MAX) {
     if (includeNav) includeNav = false

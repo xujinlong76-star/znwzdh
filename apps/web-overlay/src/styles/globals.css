@@ -436,10 +436,10 @@
        越验收线（≤108/≤112）；内边距再降 12 → 10px 吸收一行描述增量，
        与卡内边距微调合计把 2 行卡压回 ~107px，1 行卡 ~87px。 */
     --density-factor: 1;
-    --density-card-padding: 0.625rem;
-    --density-grid-gap: 0.875rem;
-    --density-icon-size: 2.5rem;
-    --density-item-gap: 0.625rem;
+    --density-card-padding: 0.5rem;
+    --density-grid-gap: 0.625rem;
+    --density-icon-size: 3rem;
+    --density-item-gap: 0.5rem;
   }
 
   .dark {
@@ -513,8 +513,8 @@
   [data-density="dense"] {
     --density-factor: 0.75;
     --density-card-padding: 0.625rem;
-    --density-grid-gap: 0.625rem;
-    --density-icon-size: 2.125rem;
+    --density-grid-gap: 0.5rem;
+    --density-icon-size: 2.5rem;
     --density-item-gap: 0.5rem;
   }
 
@@ -522,9 +522,9 @@
   [data-density="spacious"] {
     --density-factor: 1.25;
     --density-card-padding: 1.25rem;
-    --density-grid-gap: 1.375rem;
-    --density-icon-size: 2.875rem;
-    --density-item-gap: 1rem;
+    --density-grid-gap: 1.25rem;
+    --density-icon-size: 3.25rem;
+    --density-item-gap: 0.875rem;
   }
 
   /* 长辈模式 (Elder Mode)：一键适老 = 特大字（lib/elder-mode.ts 置 20px）
@@ -534,9 +534,9 @@
   [data-elder-mode="on"] {
     --density-factor: 1.25;
     --density-card-padding: 1.25rem;
-    --density-grid-gap: 1.375rem;
-    --density-icon-size: 2.875rem;
-    --density-item-gap: 1rem;
+    --density-grid-gap: 1.25rem;
+    --density-icon-size: 3.25rem;
+    --density-item-gap: 0.875rem;
   }
 
   [data-elder-mode="on"] main a,

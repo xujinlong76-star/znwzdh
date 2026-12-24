@@ -79,6 +79,8 @@ import { readRaw, removeRaw, writeRaw } from '@/lib/browser-storage'
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
   navigationData: NavigationData
   siteInfo: SiteConfig
+  /** 中枢 active 在架口径计数（与目录带 / 分类页同源，缺失时回退树计数） */
+  activeCounts?: ReadonlyMap<string, number>
   onClose?: () => void
   /** 品牌标题是否渲染为 h1。默认 true；移动抽屉传 false，保证同一页面
       DOM 内恰好一个 h1（复核 2026-11-20 首屏瘦身第 1 项）。 */
@@ -105,13 +107,11 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
  */
 function shortBrandName(full: string): string {
   const name = sanitizeBrandText((full || '').trim())
+  if (!name) return '58q8'
+  if (/^58q8(?:网址|导航|大全)*$/.test(name)) return '58q8'
   if (name.length <= 6) return name
-  // 只削「网址」「大全」这类冗余修饰，**保留「导航」**——
-  // 上一版正则 /(网址)?导航(大全)?$/ 会把「导航」一起吃掉，
-  // 结果「58q8网址导航大全」变成光秃秃的「58q8」（实测宽度只剩 41px）。
   const trimmed = name.replace(/网址/g, '').replace(/大全/g, '').trim()
   if (!trimmed) return name
-  // 仍超过 6 字时按字面截断，保证在 210px 侧栏内不出现省略号
   return trimmed.length > 6 ? trimmed.slice(0, 6) : trimmed
 }
 
@@ -123,6 +123,7 @@ export const Sidebar = memo(function Sidebar({
   className,
   navigationData,
   siteInfo,
+  activeCounts,
   onClose,
   brandAsHeading = true,
   focusedCategoryId = null,
@@ -503,6 +504,7 @@ export const Sidebar = memo(function Sidebar({
   return (
     <TooltipProvider>
     <div
+      data-visual-role="sidebar"
       data-sidebar-collapsed={collapsed ? 'true' : 'false'}
       style={
         !onClose
@@ -537,7 +539,7 @@ export const Sidebar = memo(function Sidebar({
           style={{ touchAction: 'none' }}
           title="左右拖拉调整侧边导航栏宽度（双击或回车恢复默认 256px；方向键 ±16px）"
           className={cn(
-            "hidden md:flex absolute inset-y-0 -right-1.5 w-3 z-30 cursor-col-resize items-center justify-center select-none transition-opacity focus-visible:opacity-100",
+            "hidden lg:flex absolute inset-y-0 -right-1.5 w-3 z-30 cursor-col-resize items-center justify-center select-none transition-opacity focus-visible:opacity-100",
             isResizingSidebar ? "opacity-100" : "opacity-0 group-hover/sidebar:opacity-100 hover:opacity-100"
           )}
         >
@@ -561,7 +563,7 @@ export const Sidebar = memo(function Sidebar({
               onClick={toggleCollapsed}
               aria-expanded={!collapsed}
               aria-label={collapsed ? '展开完整侧边栏' : '收起侧边栏为仅显示图标'}
-              className="hidden md:flex absolute top-1/2 -right-3 -translate-y-1/2 z-40 h-11 w-6 items-center justify-center bg-transparent text-muted-foreground transition-colors duration-150 hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+              className="hidden lg:flex absolute top-1/2 -right-3 -translate-y-1/2 z-40 h-11 w-6 items-center justify-center bg-transparent text-muted-foreground transition-colors duration-150 hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
             >
               {collapsed ? (
                 <ChevronRight className="h-4 w-4 stroke-[2]" aria-hidden />
@@ -608,7 +610,8 @@ export const Sidebar = memo(function Sidebar({
             alt={sanitizeBrandText(siteInfo.basic.title)}
             width={24}
             height={24}
-            className="h-6 w-6 rounded-md object-contain shrink-0"
+            data-brand-mark=""
+            className="h-6 w-6 rounded-none object-contain shrink-0"
             onError={() => setFailedLogoSrc(configuredLogo)}
           />
           <div className={cn("min-w-0 flex-col", collapsed ? "sr-only" : "flex")}>
@@ -673,7 +676,8 @@ export const Sidebar = memo(function Sidebar({
                   (!sub.items || sub.items.length > 0) &&
                   (bypassMaskTemporarily || !isSubcategoryHidden(sub.id))
               );
-              const totalSiteCount = countCategorySites(category);
+              const activeOverride = activeCounts?.get(category.id)
+              const totalSiteCount = activeOverride !== undefined && activeOverride > 0 ? activeOverride : countCategorySites(category);
               const isActive = (focusedCategoryId ?? activeCategoryId) === category.id;
               const isExpanded = Boolean(Object.hasOwn(expandedCategories, category.id) && expandedCategories[category.id]);
 
@@ -719,6 +723,7 @@ export const Sidebar = memo(function Sidebar({
               return (
             <div key={category.id} className="py-0">
               <div
+                data-sidebar-active={isActive ? 'true' : undefined}
                 className={cn(
                   "group relative flex min-w-0 items-center rounded-xl transition-all duration-150",
                   isActive

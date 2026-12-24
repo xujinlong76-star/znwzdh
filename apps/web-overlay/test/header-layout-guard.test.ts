@@ -60,8 +60,12 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     // 视口就是裁切）。修订：<640 顶栏 flex-wrap、工具行 max-sm:w-full 独占第二行，
     // 行宽 320 ≤ 336（360 档内容宽）全可见，44px 触控目标不变；搜索展开时工具行
     // 让位（max-sm:hidden）单行搜索不变。640–1024 仍 flex-wrap 兜底，≥1024 nowrap。
+    // 2026-12-20 Muse 终审：品牌短名换为「58q8」后，360/390px 顶栏单行总宽 ≤ 305px，
+    // 品牌、搜索钮、用户、DIY 与菜单合并至单行（max-sm:flex-nowrap max-sm:w-auto），
+    // 不再强制独占第二行留下左侧大空白；640–1024 仍允许换行，≥1024 nowrap。
     expect(src).toContain('min-h-14 flex-wrap');
-    expect(src).toContain('max-sm:w-full');
+    expect(src).toContain('max-sm:flex-nowrap');
+    expect(src).toContain('max-sm:w-auto');
     expect(src).toContain('sm:flex-wrap');
     expect(src).toContain('sm:gap-y-1');
     // 承重断言原样保留：只有 >=1024 才 nowrap（640–1024 允许换行）。
@@ -79,7 +83,7 @@ describe('navigation-toolbar：顶栏 Flex 布局', () => {
     // order-first 恒在行首。sm 起 shrink-0 + flex-wrap 的承重语义不变。
     expect(src).toContain('sm:shrink-0')
     expect(src).toContain('sm:flex-wrap')
-    expect(src).toContain('max-sm:w-full')
+    expect(src).toContain('max-sm:w-auto')
     expect(src).toContain('max-sm:order-first')
     expect(src).not.toContain('max-sm:overflow-x-auto')
     expect(src).not.toContain('toolbar-cluster-fade')

@@ -86,7 +86,8 @@ describe("SiteCard 渲染契约", () => {
     expect(html).toContain('href="/site/abc"');
     expect(html).toContain("示例站点");
     expect(html).toContain("示例描述");
-    expect(html).toContain("line-clamp-2");
+    // 2026-12-20 卡片写满打磨：默认 grid 描述放宽 2→3 行（text-sm leading-5），不删断言、按新行为改写。
+    expect(html).toContain("line-clamp-3");
     expect(html).toContain("热度占位");
     expect(html).toContain("外链占位");
   });
@@ -332,7 +333,10 @@ describe("S1 首页迁移槽位（2026-11-26 施工单 P0-1 §3）", () => {
       }),
     );
     expect(html).toContain("底栏占位");
-    expect(src).toContain("pointer-events-none absolute inset-x-0 bottom-0 z-10");
+    // 2026-12-20 触屏保留文档流底部全宽容器（mt-2，不遮挡底部文字）；
+    // 桌面鼠标悬停改 pointer-fine:absolute 覆盖贴底（0px 同行跳动与重排）；不删守卫、按新行为锁定。
+    expect(src).toContain("pointer-events-none relative z-10 mt-2");
+    expect(src).toContain("pointer-fine:absolute pointer-fine:inset-x-0 pointer-fine:bottom-0");
     expect(html.indexOf("底栏站")).toBeLessThan(html.indexOf("底栏占位"));
   });
 

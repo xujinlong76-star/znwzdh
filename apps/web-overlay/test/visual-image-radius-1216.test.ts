@@ -18,12 +18,13 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(HERE, '..', '..', 'web-overlay')
 const readOverlay = (rel: string) => readFileSync(join(ROOT, rel), 'utf8')
 
-describe('照片/图片圆角残留：rich 卡片横幅', () => {
-  it('banner box 保留 h-28 w-full shrink-0 且带圆角', () => {
+describe('照片/图片直角红线：rich 卡片横幅', () => {
+  it('banner box 保留 h-28 w-full shrink-0 且为 0px 直角（rounded-none）', () => {
     const src = readOverlay('src/components/navigation-card.tsx')
     // 保留既定横幅尺寸（h-28 = 112px 高度 / 整宽）
     expect(src).toContain('h-28 w-full shrink-0')
-    // 圆角：横幅容器带 rounded-xl（与卡片 rounded-xl 同档）
-    expect(src).toMatch(/boxClassName="h-28 w-full shrink-0 rounded-xl"/)
+    // 2026-12-20 新行为：横幅容器统一直角 rounded-none，禁止回退 rounded-xl
+    expect(src).toMatch(/boxClassName="h-28 w-full shrink-0 rounded-none"/)
+    expect(src).not.toContain('boxClassName="h-28 w-full shrink-0 rounded-xl"')
   })
 })

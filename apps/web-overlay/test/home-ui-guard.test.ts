@@ -116,12 +116,10 @@ describe('站点卡片：单外链 + 整卡热区', () => {
     expect((src.match(/overlayLabel=\{selectable \? `选择站点：/g) ?? []).length).toBe(3)
   })
 
-  it('标题是单行截断、简介固定两行，保证相邻卡片等高', () => {
-    // S2–S4 迁移（2026-11-26）：截断/两行类收进 SiteCard 配方（TITLE_INNER_LINK 的
-    // truncate + DESC.grid 的 line-clamp-2 leading-relaxed）；navigation-card 经
-    // titleLinkProps 传单行截断（standard/rich line-clamp-1、compact truncate 圆角行内）+
-    // rootProps h-full（网格同行等高）。
-    expect((src.match(/line-clamp-1/g) ?? []).length).toBe(2)
+  it('标题支持两行换行防截断、简介固定多行，保证长站名可读且同行等高', () => {
+    // 2026-12-20 打磨令：standard/rich 标题内链由 line-clamp-1 放宽至 line-clamp-2，
+    // 避免 768px 等档位将长英文站名截断成半个词；不删守卫，按新契约锁定两处 titleLinkProps。
+    expect((src.match(/className: cn\('line-clamp-2 leading-snug min-w-0'/g) ?? []).length).toBe(2)
     expect(src).toContain("truncate rounded-sm text-sm sm:text-base font-semibold")
     /**
      * 2026-11-28（W32）：原断言 `h-full overflow-hidden group/card` 是「三档同串」时代的

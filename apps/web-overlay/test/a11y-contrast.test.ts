@@ -54,7 +54,9 @@ describe('浅色模式对比度', () => {
     // 方案 C（2026-12-12）页脚精简：DIY 徽章与插件市场强调色一并移除，
     // 全部链接统一 muted-foreground（nav 级）+ hover 前景色，不再有单独强调色。
     // 旧教训仍适用：emerald-600（3.62:1）/ rose-600（4.48:1）等低于 AA 4.5:1 的强调色禁回。
-    const unified = 'inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 transition-colors hover:text-foreground'
+    // 移动端触控升级为 min-h-11(44px)，桌面保持 min-h-9(36px)，全站 0px 直角（rounded-none），
+    // AA 对比度约束不变（仍禁回 emerald-600 / rose-600 等低对比强调色）。
+    const unified = 'inline-flex min-h-11 sm:min-h-9 items-center rounded-none px-2.5 py-1.5 transition-colors hover:text-foreground'
     expect(custom).toContain(unified)
     expect(custom).not.toContain('text-emerald-600')
     expect(market).toContain(unified)
@@ -527,8 +529,9 @@ describe('rose/sky 第二档 21 处：管理后台/纯图标/大字 -600→-700 
     // navigation-card.tsx 的 renderDragControls/actionBar 条件），语义等价。
     // 断不变量：三档各有一个“隐藏此站点”按钮，且 hover 均为 destructive。
     expect(navCard).toContain('"text-destructive-text hover:text-destructive-text hover:bg-destructive/15"')
+    // 悬停底栏精简去掉了其中一档 title 里的 🙈 emoji，改为可选匹配，不变量不变（三档各一个隐藏按钮且 hover 均为 destructive-text）。
     const hideButtons = [
-      ...navCard.matchAll(/<Button[\s\S]{0,900}?title="🙈 隐藏此站点[^"]*"[\s\S]{0,900}?>/g),
+      ...navCard.matchAll(/<Button[\s\S]{0,900}?title="(?:🙈 )?隐藏此站点[^"]*"[\s\S]{0,900}?>/g),
     ]
     expect(hideButtons).toHaveLength(3)
     for (const b of hideButtons) expect(b[0]).toContain('hover:text-destructive-text')

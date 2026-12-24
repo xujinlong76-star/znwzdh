@@ -8,6 +8,7 @@ import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
 import { matchesSiteTag } from '@/lib/category-tag-match'
 import { searchHref } from '@/lib/search-page'
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
+import { useCategorySignalsState } from '@/components/category-card-trust-badges'
 
 interface CategorySubcategoryOption {
   id: string
@@ -54,10 +55,14 @@ export function CategorySiteFilterBar({
   subcategories = [],
   isDrama = false,
 }: CategorySiteFilterBarProps) {
+  const { status: signalsStatus, retry: retrySignals } = useCategorySignalsState()
   const [query, setQuery] = useState('')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const [selectedSubcategoryId, setSelectedSubcategoryId] = useState<string | null>(null)
+  const [trustedOnly, setTrustedOnly] = useState(false)
   const [matchedCount, setMatchedCount] = useState(totalCount)
+  const trustedPending = trustedOnly && (signalsStatus === 'loading' || signalsStatus === 'idle')
+  const trustedError = trustedOnly && signalsStatus === 'error'
   // 本页排序（服务端分页 60/页，前端只能排当前页，口径在控件旁明示）
   const [sortMode, setSortMode] = useState<'default' | 'trend' | 'visits'>('default')
   // 移动端（<640）筛选默认折叠为单行横滑 pill 条（同行设计 P0-2）：
@@ -85,8 +90,13 @@ export function CategorySiteFilterBar({
   // 页内即时筛选的查询也要进搜索历史（停手 800ms 记一次，计数取当前匹配数）
   useLocalSearchRecorder(query, matchedCount)
 
-  // 按查询词、标签与子分类过滤页面内站点卡片（直接改 DOM 显隐），并更新匹配数与空态
-  const applyFilter = (newQuery: string, newTag: string | null, newSubcategoryId: string | null) => {
+  // 按查询词、标签、子分类与真实信任依据过滤页面内站点卡片（直接改 DOM 显隐），并更新匹配数与空态
+  const applyFilter = (
+    newQuery: string,
+    newTag: string | null,
+    newSubcategoryId: string | null,
+    newTrustedOnly: boolean = trustedOnly,
+  ) => {
     const q = newQuery.trim().toLowerCase()
     const tag = newTag?.trim().toLowerCase() || null
     const subId = newSubcategoryId?.trim() || null
@@ -107,8 +117,11 @@ export function CategorySiteFilterBar({
         // 「Go」命中「Google」，且与芯片上的精确计数对不上。
         const matchTag = !tag || matchesSiteTag(tags, tag)
         const matchSub = !subId || categoryId === subId
+        // 时序保护：信号尚未就绪或取数失败时，不把「有信任依据」误判为 0 匹配清空列表
+        const trustFilterEffective = newTrustedOnly && signalsStatus === 'ready'
+        const matchTrusted = !trustFilterEffective || item.querySelector('[data-trust-badge]') !== null
 
-        if (matchQuery && matchTag && matchSub) {
+        if (matchQuery && matchTag && matchSub && matchTrusted) {
           item.style.display = ''
           count++
         } else {
@@ -122,44 +135,64 @@ export function CategorySiteFilterBar({
       // 重置筛选（q/tag/sub 全空）时恢复。
       const paginationEl = document.getElementById('category-pagination')
       if (paginationEl) {
-        paginationEl.style.display = q || tag || subId ? 'none' : ''
+        paginationEl.style.display = q || tag || subId || (newTrustedOnly && signalsStatus === 'ready') ? 'none' : ''
       }
       const emptyEl = document.getElementById('category-filter-empty')
       if (emptyEl) {
-        emptyEl.style.display = count === 0 ? 'block' : 'none'
+        emptyEl.style.display = count === 0 && !(newTrustedOnly && signalsStatus !== 'ready') ? 'block' : 'none'
       }
     })
   }
 
+  // 当信号由 loading/idle 进入 ready 或 error 时，若用户已提前点击「有信任依据」，自动重筛对齐真实 DOM
+  useEffect(() => {
+    if (!trustedOnly) return
+    if (signalsStatus === 'ready' || signalsStatus === 'error') {
+      const raf = window.requestAnimationFrame(() => {
+        applyFilter(query, selectedTag, selectedSubcategoryId, trustedOnly)
+      })
+      return () => window.cancelAnimationFrame(raf)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signalsStatus, trustedOnly])
+
   // 查询词变化时重筛
   const handleQueryChange = (val: string) => {
     setQuery(val)
-    applyFilter(val, selectedTag, selectedSubcategoryId)
+    applyFilter(val, selectedTag, selectedSubcategoryId, trustedOnly)
   }
 
   // 点标签 pill 切换选中（再点取消），重筛
   const handleTagClick = (tag: string) => {
     const nextTag = selectedTag === tag ? null : tag
     setSelectedTag(nextTag)
-    applyFilter(query, nextTag, selectedSubcategoryId)
+    applyFilter(query, nextTag, selectedSubcategoryId, trustedOnly)
   }
 
   // 点子分类切换选中（再点取消），重筛
   const handleSubcategoryClick = (subId: string | null) => {
     const nextSub = selectedSubcategoryId === subId ? null : subId
     setSelectedSubcategoryId(nextSub)
-    applyFilter(query, selectedTag, nextSub)
+    applyFilter(query, selectedTag, nextSub, trustedOnly)
   }
 
-  // 清空查询词、标签与子分类并重筛
+  // 仅看有真实信任依据（T1 稳定可达且未过期 / T3 T1..T5 多源排名）
+  const handleTrustedToggle = () => {
+    const next = !trustedOnly
+    setTrustedOnly(next)
+    applyFilter(query, selectedTag, selectedSubcategoryId, next)
+  }
+
+  // 清空查询词、标签、子分类与信任筛选并重筛
   const handleReset = () => {
     setQuery('')
     setSelectedTag(null)
     setSelectedSubcategoryId(null)
-    applyFilter('', null, null)
+    setTrustedOnly(false)
+    applyFilter('', null, null, false)
   }
 
-  const isFiltering = Boolean(query || selectedTag || selectedSubcategoryId)
+  const isFiltering = Boolean(query || selectedTag || selectedSubcategoryId || trustedOnly)
 
   // 本页排序：按 li 上的 data-trend-score / data-visit-count / data-index
   // 做 DOM 重排（与筛选同机制）。全量排序需中枢 /api/search 加 sort 参数
@@ -194,7 +227,7 @@ export function CategorySiteFilterBar({
         type="button"
         onClick={() => handleSubcategoryClick(null)}
         className={cn(
-          'px-2.5 py-1 rounded-lg text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
+          'px-2.5 py-1 rounded-none text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
           selectedSubcategoryId === null
             ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
             : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted',
@@ -218,7 +251,7 @@ export function CategorySiteFilterBar({
             type="button"
             onClick={() => handleSubcategoryClick(sub.id)}
             className={cn(
-              'px-2.5 py-1 rounded-lg text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
+              'px-2.5 py-1 rounded-none text-[11px] shrink-0 transition-colors cursor-pointer flex items-center gap-1 border',
               isSelected
                 ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
                 : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted',
@@ -250,7 +283,7 @@ export function CategorySiteFilterBar({
             type="button"
             onClick={() => handleTagClick(tag)}
             className={cn(
-              'inline-flex min-h-11 items-center px-3 py-0.5 rounded-md text-[11px] shrink-0 transition-colors cursor-pointer gap-1 border',
+              'inline-flex min-h-11 items-center px-3 py-0.5 rounded-none text-[11px] shrink-0 transition-colors cursor-pointer gap-1 border',
               isSelected
                 ? 'bg-primary text-primary-foreground border-primary font-medium shadow-2xs'
                 : 'bg-muted/40 text-muted-foreground hover:text-foreground border-border/60 hover:bg-muted'
@@ -269,7 +302,7 @@ export function CategorySiteFilterBar({
   const hasQuickPills = subcategories.length > 0 || topTags.length > 0
 
   return (
-    <div className="space-y-2 pt-1 pb-1 sm:space-y-3 sm:pt-2">
+    <div data-visual-role="cat-filter" className="space-y-1.5 pt-0 pb-0.5 sm:space-y-1.5 sm:pt-0.5">
       {/* 搜索与统计栏 */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         <div className="relative flex-1">
@@ -286,8 +319,8 @@ export function CategorySiteFilterBar({
             autoCorrect="off"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder={`在「${categoryName}」本页 ${totalCount} 个站点中即时筛选 (名称 / 描述 / 域名)...`}
-            className="w-full h-9 pl-9 pr-8 text-base sm:text-xs rounded-xl border border-border/80 bg-background/80 shadow-2xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-all"
+            placeholder={`在「${categoryName}」本页 ${totalCount} 个站点中筛选…`}
+            className="w-full h-11 sm:h-9 pl-9 pr-8 text-base sm:text-xs rounded-none border border-border/80 bg-background/80 shadow-2xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 transition-all [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
@@ -304,9 +337,24 @@ export function CategorySiteFilterBar({
 
         {/* 数量指示与清除筛选（移动端折叠态并入下方单行条，省一行 ~30px 首屏高度） */}
         <div className={cn('flex items-center justify-between sm:justify-end gap-2 text-xs shrink-0 px-1', !mobileExpanded && 'max-sm:hidden')}>
-          <span className="text-muted-foreground text-xs">
+          <span role="status" aria-live="polite" className="text-muted-foreground text-xs">
             本页显示 <span className="font-mono font-semibold text-foreground">{matchedCount}</span> / {totalCount} 个站点
           </span>
+          <button
+            type="button"
+            onClick={handleTrustedToggle}
+            aria-pressed={trustedOnly}
+            aria-busy={trustedPending || undefined}
+            className={cn(
+              'inline-flex min-h-11 sm:min-h-8 shrink-0 items-center whitespace-nowrap rounded-none border px-2.5 sm:px-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              trustedOnly
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-border/70 bg-background/80 text-foreground hover:border-primary hover:text-primary',
+            )}
+            title="仅显示已具备真实存活或公开排名依据的站点"
+          >
+            {trustedPending ? '有信任依据（加载中…）' : '有信任依据'}
+          </button>
           <label className="flex items-center gap-1 text-xs text-muted-foreground">
             <span className="sr-only">本页排序</span>
             <select
@@ -314,7 +362,7 @@ export function CategorySiteFilterBar({
               onChange={(e) => handleSortChange(e.target.value as 'default' | 'trend' | 'visits')}
               title="仅排当前这一页（服务端分页，全量排序另单跟踪）"
               aria-label="本页排序"
-              className="h-8 rounded-lg border border-border/70 bg-background/80 px-1.5 text-xs text-foreground cursor-pointer"
+              className="h-11 sm:h-8 rounded-none border border-border/70 bg-background/80 px-1.5 text-base sm:text-xs text-foreground cursor-pointer"
             >
               <option value="default">站内综合</option>
               <option value="trend">趋势热度</option>
@@ -333,6 +381,23 @@ export function CategorySiteFilterBar({
         </div>
       </div>
 
+      {trustedPending ? (
+        <div role="status" aria-live="polite" data-testid="trust-filter-loading" className="rounded-none border border-border/70 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+          正在加载信任信号，就绪后自动筛选「有信任依据」站点…
+        </div>
+      ) : null}
+      {trustedError ? (
+        <div role="alert" data-testid="trust-filter-error" className="flex flex-wrap items-center justify-between gap-2 rounded-none border border-destructive/40 bg-destructive/15 px-3 py-1.5 text-xs text-destructive-text">
+          <span>信任信号暂时取不到，已保留显示全部站点（不误判为空列表）。</span>
+          <button
+            type="button"
+            onClick={retrySignals}
+            className="inline-flex min-h-11 sm:min-h-7 items-center rounded-none border border-destructive/40 bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted cursor-pointer"
+          >
+            重试
+          </button>
+        </div>
+      ) : null}
       {/* 移动端折叠态（P0-2）：单行横滑 pill 条（分区+标签快选合并横滑）+ 展开钮，高 ≤40px。
           无快选 pill 时只留展开钮（全局检索出口在展开态里，移动端不许够不着）。 */}
       {showCollapsedBar && (hasQuickPills || categorySlug) ? (
@@ -364,7 +429,7 @@ export function CategorySiteFilterBar({
             type="button"
             onClick={() => setMobileExpanded(true)}
             aria-expanded={false}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
+            className="inline-flex min-h-11 sm:min-h-0 shrink-0 items-center gap-0.5 rounded-none border border-border/60 bg-muted/40 px-3 sm:px-2 py-1 text-xs sm:text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer"
           >
             筛选
             <ChevronDown className="h-3 w-3" aria-hidden />
@@ -379,7 +444,7 @@ export function CategorySiteFilterBar({
       {/* 全局检索出口：本地即时筛选只覆盖当前页，跨分页必须走服务端 /search。
           不写清楚这一点，用户在大分类里搜不到第二页的站点会以为「本站没有」。 */}
       {categorySlug ? (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-dashed border-border/70 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-none border border-dashed border-border/70 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1.5 min-w-0">
             <Layers className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden />
             <span className="truncate">
@@ -392,7 +457,7 @@ export function CategorySiteFilterBar({
           </span>
           <Link
             href={searchHref({ q: query.trim(), category: categorySlug })}
-            className="inline-flex items-center gap-1 shrink-0 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
+            className="inline-flex items-center gap-1 shrink-0 rounded-none border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
           >
             {query.trim() ? `在全部「${categoryName}」站点中搜索「${query.trim()}」` : `在全部「${categoryName}」站点中检索`}
             <ArrowRight className="w-3 h-3" aria-hidden />
@@ -429,7 +494,7 @@ export function CategorySiteFilterBar({
           type="button"
           onClick={() => setMobileExpanded(false)}
           aria-expanded={true}
-          className="inline-flex items-center gap-0.5 rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
+          className="inline-flex min-h-11 items-center gap-0.5 rounded-none border border-border/60 bg-muted/40 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted cursor-pointer sm:hidden"
         >
           收起筛选
           <ChevronDown className="h-3 w-3 rotate-180" aria-hidden />
@@ -442,16 +507,16 @@ export function CategorySiteFilterBar({
       <div
         id="category-filter-empty"
         style={{ display: 'none' }}
-        className="p-6 rounded-xl border border-dashed border-border/80 bg-muted/20 text-center space-y-3"
+        className="p-6 rounded-none border border-dashed border-border/80 bg-muted/20 text-center space-y-3"
       >
         <p className="text-xs text-muted-foreground">
-          在「{categoryName}」当前页未找到与「{query || selectedTag}」匹配的站点
+          在「{categoryName}」当前页未找到与「{query || selectedTag || (trustedOnly ? '有信任依据' : '')}」匹配的站点
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
           {query && (
             <Link
               href={`/search?q=${encodeURIComponent(query)}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border/70 bg-background text-xs font-medium text-foreground hover:bg-muted transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none border border-border/70 bg-background text-xs font-medium text-foreground hover:bg-muted transition-colors"
             >
               <Search className="w-3.5 h-3.5 text-primary" />
               <span>全站搜索「{query}」</span>
@@ -460,7 +525,7 @@ export function CategorySiteFilterBar({
           {isDrama ? (
             <Link
               href="/scenes/watch-drama"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors shadow-2xs"
             >
               <MonitorPlay className="w-3.5 h-3.5" />
               <span>去追剧场景页找平台</span>
@@ -469,7 +534,7 @@ export function CategorySiteFilterBar({
           ) : (
             <Link
               href={`/videos?q=${encodeURIComponent(query || categoryName)}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors shadow-2xs"
             >
               <MonitorPlay className="w-3.5 h-3.5" />
               <span>在技术视频库搜索相关教程</span>
@@ -479,7 +544,7 @@ export function CategorySiteFilterBar({
           <button
             type="button"
             onClick={handleReset}
-            className="px-3 py-1.5 rounded-lg border border-border/70 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-none border border-border/70 text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >
             清除当前筛选
           </button>

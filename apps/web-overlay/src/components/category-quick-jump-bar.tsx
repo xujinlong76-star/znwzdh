@@ -6,6 +6,7 @@ import { Star, MonitorPlay, ChevronsUpDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { preferredScrollBehavior } from '@/lib/motion'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
+import { CategoryMenuDropdown } from '@/components/category-menu-dropdown'
 
 interface CategoryJumpItem {
   id: string
@@ -22,15 +23,14 @@ interface CategoryQuickJumpBarProps {
   isAllCollapsed?: boolean
   /** 一键折叠/展开全部顶级类目 */
   onToggleAllCollapsed?: () => void
+  /** DIY 编辑态隐藏 */
+  isEditingLayout?: boolean
 }
 
 /**
- * 分类快速跳转条：横向 pill 列表，Scroll Spy 高亮当前可见分类，点击平滑滚动到对应区块。
- * @param categories 分类列表
- * @param hasQuickAccess 是否显示快捷入口
- * @param isAllCollapsed 是否全部折叠
- * @param onToggleAllCollapsed 切换全部折叠回调
- * @returns 快速跳转条
+ * 分类快速跳转条：横向 pill 列表 + 右端固定「全部 ▾」下拉面板（方案 A），
+ * Scroll Spy 高亮当前可见分类，点击平滑滚动到对应区块。
+ * 可见档位：手机 (<640px) + 平板 (640px–1023px)，桌面 lg+ 左侧栏常驻故隐藏。
  */
 export function CategoryQuickJumpBar({
   categories,
@@ -38,6 +38,7 @@ export function CategoryQuickJumpBar({
   className,
   isAllCollapsed,
   onToggleAllCollapsed,
+  isEditingLayout = false,
 }: CategoryQuickJumpBarProps) {
   const [activeId, setActiveId] = useState<string>('')
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -116,17 +117,24 @@ export function CategoryQuickJumpBar({
     }
   }
 
-  if (categories.length === 0) return null
+  if (isEditingLayout || categories.length === 0) return null
+
+  const dropdownItems = [
+    ...(hasQuickAccess ? [{ id: 'quick-access-tray', label: '常用快捷', group: '快速直达' }] : []),
+    ...categories
+      .filter((cat) => cat.count === undefined || cat.count > 0)
+      .map((cat) => ({ id: cat.id, label: cat.title, count: cat.count, group: '全部分类' })),
+  ]
 
   return (
     <nav
       aria-label="分类快捷直达"
       className={cn(
-        "static lg:sticky top-14 z-20 bg-background/90 dark:bg-background/85 backdrop-blur-md border-b border-border/40 py-1.5 px-3 sm:px-6 shadow-2xs transition-all",
+        "sticky top-14 z-20 bg-background/95 dark:bg-background/90 backdrop-blur-md border-b border-border/60 py-1 px-3 sm:px-6 shadow-2xs transition-all",
         className
       )}
     >
-      <div className="relative flex items-center max-w-7xl mx-auto">
+      <div className="relative flex items-center gap-2 max-w-7xl mx-auto">
         {/* 横向滚动列表：边界检测、渐隐遮罩、滚轮横滚与箭头统一由
             HorizontalScrollFade 负责；ScrollSpy 仍用 scrollContainerRef
             把激活 Pill 滚回可视区（ref 经组件透传到滚动容器）。 */}
@@ -134,6 +142,7 @@ export function CategoryQuickJumpBar({
           ref={scrollContainerRef}
           className="min-w-0 flex-1"
           scrollClassName="flex items-center gap-1.5 scroll-smooth py-0.5 px-1 w-full"
+          fadeWidth={56}
           prevAriaLabel="向左滚动分类"
           nextAriaLabel="向右滚动分类"
         >
@@ -219,6 +228,16 @@ export function CategoryQuickJumpBar({
             <span className="text-[10px] px-1 rounded-full bg-rose-500/20">6k+</span>
           </Link>
         </HorizontalScrollFade>
+        {/* 菜单栏方案 A：右端固定「全部 ▾」下拉面板（手机+平板直达全部分类，同步 ScrollSpy 高亮） */}
+        <CategoryMenuDropdown
+          items={dropdownItems}
+          activeId={activeId}
+          onSelect={scrollToId}
+          triggerLabel="全部"
+          ariaLabel="展开全部分类菜单"
+          panelTitle="快速直达分类"
+          hidden={isEditingLayout}
+        />
       </div>
     </nav>
   )

@@ -247,7 +247,8 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
   })
 
   it('rich 横幅固定高度、图片懒加载，加载失败有首字母回落（无布局偏移）', () => {
-    expect(cardSrc).toContain('boxClassName="h-28 w-full shrink-0 rounded-xl"')
+    // 2026-12-20 终审直角红线：rich 横幅容器同步改 rounded-none（保留 h-28 w-full 尺寸），不删断言。
+    expect(cardSrc).toContain('boxClassName="h-28 w-full shrink-0 rounded-none"')
     expect(cardSrc).toContain('loading="lazy"')
     expect(cardSrc).toContain('decoding="async"')
     expect(cardSrc).toContain('onError={() => setImgFailed(true)}')
@@ -261,12 +262,12 @@ describe('navigation-card.tsx：视觉槽接线守则', () => {
     // F1（2026-12-02）断言随新行为改写：kind=favicon 走 contain + p-1.5（图形约 28px
     // 居中，不放大 32px 源图、不裁切非方形图标），仅真缩略图（media-proxy/custom-icon）
     // 保留 cover 铺满 + p-0。原「缩略图一律 object-cover」断言对应已被复核证伪的旧行为。
-    expect(cardSrc).toContain('boxClassName="h-full w-full rounded-[10px]"')
+    expect(cardSrc).toContain('boxClassName="h-full w-full rounded-none"')
     expect(cardSrc).toContain("thumbnail.kind === 'favicon'")
-    expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-contain'")
-    expect(cardSrc).toContain("'h-full w-full rounded-[10px] object-cover'")
+    expect(cardSrc).toContain("'h-full w-full rounded-none object-contain'")
+    expect(cardSrc).toContain("'h-full w-full rounded-none object-cover'")
     expect(cardSrc).toContain("thumbnail.kind !== 'favicon' && 'p-0'")
-    expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,2.5rem)]')
+    expect(readSrc('src/components/site-card.tsx')).toContain('w-[var(--density-icon-size,3rem)]')
   })
 
   it('缩略图是装饰性的，不进读屏、不抢点击（外链覆盖层仍是唯一入口）', () => {

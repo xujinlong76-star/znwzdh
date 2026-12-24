@@ -91,6 +91,12 @@ export function SitesDirectoryFilterableGrid({
   failed,
 }: SitesDirectoryFilterableGridProps) {
   const [filterQuery, setFilterQuery] = useState('')
+  // 支持 /sites?q=关键词 直达预填（客户端读取，兼容 Cache Components 不破坏静态路由签名）
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const initialQ = new URLSearchParams(window.location.search).get('q')?.trim() ?? ''
+    if (initialQ) setFilterQuery(initialQ)
+  }, [])
   const [pinyinState, setPinyinState] = useState<{
     source: SearchableSite[]
     keys: Map<string, PinyinKeys>
@@ -99,6 +105,19 @@ export function SitesDirectoryFilterableGrid({
   const isFiltering = filterQuery.trim() !== ''
   /** 取数不完整时筛的只是「已取回的部分」，文案里必须如实说，不许谎称全量 */
   const fetchedOnly = truncated || failed
+
+  // 筛选时结果平铺、不分页：隐藏服务端渲染的分页导航（与分类页 #category-pagination 一致），
+  // 避免筛选态仍显示未筛选的「1 2 3 4 5 下一页 末页」误导用户；重置/卸载时恢复。
+  useEffect(() => {
+    const paginationEl = document.getElementById('sites-pagination')
+    if (paginationEl) {
+      paginationEl.style.display = isFiltering ? 'none' : ''
+    }
+    return () => {
+      const el = document.getElementById('sites-pagination')
+      if (el) el.style.display = ''
+    }
+  }, [isFiltering])
 
   // A-13：拉丁查询首次出现时才懒加载 pinyin-pro 并为当前目录建标题键；
   // 中文查询不触发加载。键与 searchableSites 引用绑定，目录换批后旧键不复用。
@@ -165,7 +184,7 @@ export function SitesDirectoryFilterableGrid({
               variant="ghost"
               size="sm"
               onClick={() => setFilterQuery('')}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="min-h-11 sm:min-h-7 h-auto sm:h-7 rounded-none px-2.5 sm:px-2 text-xs text-muted-foreground hover:text-foreground"
             >
               重置
             </Button>

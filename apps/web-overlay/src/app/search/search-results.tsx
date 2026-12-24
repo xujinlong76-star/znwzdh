@@ -349,7 +349,7 @@ function EngineLinks({ q, heading }: { q: string; heading: string }) {
             href={safeHref(engine.url)}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="inline-flex min-h-11 items-center gap-1 px-3 py-1 rounded-xl text-xs border border-border bg-card text-foreground transition-colors shadow-2xs hover:bg-accent"
+            className="inline-flex min-h-11 sm:min-h-8 items-center gap-1 px-3 py-1 rounded-none text-xs border border-border bg-card text-foreground transition-colors shadow-2xs hover:bg-accent"
           >
             <span>{engine.name}</span>
             <ExternalLink className="h-3 w-3 opacity-60" />

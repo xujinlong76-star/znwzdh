@@ -14,6 +14,7 @@ import { FolderCardWithMergeHighlight } from '@/components/folder-card-with-merg
 import { useSiteSignals } from '@/lib/site-signals'
 import { CategoryInSituControls } from '@/components/category-in-situ-controls'
 import { HorizontalScrollFade } from '@/components/horizontal-scroll-fade'
+import { CategoryMenuDropdown } from '@/components/category-menu-dropdown'
 /**
  * 模块缩放手柄（Bundle 瘦身第三刀 a）：手柄本体约 20KB 代码，只在排版编辑态
  * 才渲染（非编辑态返回 null），平时不进 `/` 初始 chunk。`next/dynamic`
@@ -116,6 +117,8 @@ export interface NavigationCategorySectionProps {
   siteTitleById?: ReadonlyMap<string, string>
   /** 点击左侧分类进入直达聚焦视图时，直接完整展示该分类全部子分类与全部站点（不截断折叠） */
   showCompleteContent?: boolean
+  /** 中枢 active 在架口径总数（与侧栏 / 目录带 / 分类页同源，缺失时回退树计数） */
+  activeTotalCount?: number
   /** 点击左侧二级分类直达时，默认选中并完整展示对应子分类 */
   initialSelectedSubCatId?: string | null
   /** 子分类标签切换回调（用于同步顶部聚焦面包屑与左侧栏激活态） */
@@ -195,6 +198,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   dialDigitById,
   siteTitleById,
   showCompleteContent = false,
+  activeTotalCount,
   initialSelectedSubCatId = null,
   onSubCategoryChange,
   embeddedInBento = false,
@@ -408,8 +412,9 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
       return explicitCols[bentoInnerCols] || explicitCols[3]
     }
     if (embeddedInBento && normalizedCardMode === 'standard') {
-      // Phase 2 & 3 模块 A：按当前 Bento 区块容器真实宽度自适应（<420px 1列、420–680px 2列、>680px 3–4列）+ grid-flow-dense 紧凑填缝
-      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[680px]:grid-cols-3 @[960px]:grid-cols-4 gap-3'
+      // Phase 2 & 3 模块 A：按当前 Bento 区块容器真实宽度自适应（<420px 1列、420–859px 2列、860–1119px 3列、>=1120px 4列）+ grid-flow-dense 紧凑填缝
+      // 2026-12-20：将 3 列阈值由 680px 提高到 860px（对齐 responsive-grid.ts @4xl=896px），让 768px 平板保持舒展 2 列避免长英文标题/中文简介被挤成半句。
+      return 'grid grid-flow-dense grid-cols-1 @[420px]:grid-cols-2 @[860px]:grid-cols-3 @[1120px]:grid-cols-4 gap-3'
     }
     if (normalizedCardMode === 'standard' && effectiveBentoColSpan > 9) {
       return `${CARD_GRID} grid-flow-dense`
@@ -467,7 +472,10 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
   useEffect(() => {
     setRankingNowMs(Date.now())
   }, [])
-  const totalCount = countCategorySites(category)
+  const totalCount =
+    !isCustom && activeTotalCount !== undefined && activeTotalCount > 0
+      ? activeTotalCount
+      : countCategorySites(category)
   /**
    * 标题是否链到分类页（升级第 3 条）：
    * - 自建分类只活在本机，中枢没有它的分类页，链过去必 404；
@@ -1363,8 +1371,8 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                               <button
                                 type="button"
                                 onClick={() => toggleCollapseCategory(category.id)}
-                                /* 视觉 28px，::before 扩 44px 触摸热区——视觉变小不拿可用性换。 */
-                                className="relative -ml-1 flex h-7 w-7 items-center justify-center rounded-md p-0 text-muted-foreground transition-all before:absolute before:-inset-2 before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
+                                /* 移动端真实点击区 44×44px（清零 <44px 按钮）；桌面 sm+ 收回紧凑 28px 并保留 ::before 热区。 */
+                                className="relative -ml-1 flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-md p-0 text-muted-foreground transition-all sm:before:absolute sm:before:-inset-2 sm:before:content-[''] hover:bg-muted/80 hover:text-foreground cursor-pointer"
                                 title={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
                                 aria-label={isCollapsed ? `展开「${category.title}」` : `收起「${category.title}」`}
                                 aria-expanded={!isCollapsed}
@@ -1412,7 +1420,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 <button
                                   type="button"
                                   aria-label={`分类内排序方式：${RANKING_MODE_OPTIONS.find((o) => o.id === rankingMode)?.label ?? '站内综合'}，点击切换排序方式`}
-                                  className="relative inline-flex min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-emerald-600/40 dark:border-emerald-400/40 bg-emerald-500/15 dark:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-mono font-medium text-emerald-800 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-200 cursor-pointer"
+                                  className="relative inline-flex min-h-11 sm:min-h-6 items-center gap-1 whitespace-nowrap shrink-0 rounded-full border border-border-strong bg-secondary px-2.5 py-1 text-[11px] font-mono font-medium text-secondary-foreground before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                                 >
                                   <Sparkles className="h-2.5 w-2.5" />
                                   {/* 2026-12-01 移动端首屏：390px 下标题行会被这枚
@@ -1741,13 +1749,12 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                             )}
                             style={!embeddedInBento && moduleHeightPx ? { maxHeight: `${moduleHeightPx}px` } : undefined}
                           >
-                            {/* 二级分类快速切换导航轨（仅在拥有多个子分类且未折叠时渲染）
-                                首屏瘦身：接入 HorizontalScrollFade（滚轮横滚、mask 渐隐、
-                                左右箭头），替代手写 overflow-x-auto + 生硬裁剪；tablist
-                                语义与 ←/→ 漫游经 role/onKeyDown 透传到滚动容器。 */}
+                            {/* 二级分类快速切换导航轨：左/右横滑 + 右端固定「全部 ▾」下拉面板（方案 A），DIY 编辑态隐藏 */}
                             {!isEditingLayout && subCats.length > 1 && (
+                              <div className="flex min-w-0 items-center gap-2">
                               <HorizontalScrollFade
                                 role="tablist"
+                                className="min-w-0 flex-1"
                                 ariaLabel={`${category.title} 子分类快速切换`}
                                 onKeyDown={(e) => {
                                   if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
@@ -1764,6 +1771,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                 }}
                                 scrollClassName="flex items-center gap-1.5 pb-0.5 pt-0 text-xs"
                                 showArrows
+                                fadeWidth={56}
                                 prevAriaLabel={`向左滚动${category.title}子分类`}
                                 nextAriaLabel={`向右滚动${category.title}子分类`}
                               >
@@ -1805,7 +1813,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
                                   </button>
                                 )}
-                                {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
+                                {subCats.filter((sub) => isEditingLayout || (sub.items && countCountableItems(sub.items) > 0)).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
                                   const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
                                   return (
@@ -1826,11 +1834,34 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                       )}
                                     >
                                       <span>{sub.title}</span>
-                                      <span className={cn("text-[10px] font-mono", isCurrent ? "text-primary-foreground" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
+                                      <span className={cn("text-[11px] font-mono tabular-nums", isCurrent ? "text-primary-foreground" : "text-muted-foreground")}>{`(${subItemCount})`}</span>
                                     </button>
                                   )
                                 })}
-                              </HorizontalScrollFade>
+                                </HorizontalScrollFade>
+                                <CategoryMenuDropdown
+                                  items={[
+                                    { id: '__all__', label: '全部', count: totalCount, group: category.title },
+                                    ...(sortedDirectItems.length > 0
+                                      ? [{ id: '__direct__', label: '精选直属', count: sortedDirectItems.length, group: category.title }]
+                                      : []),
+                                    ...subCats
+                                      .filter((sub) => sub.items && countCountableItems(sub.items) > 0)
+                                      .map((sub) => ({
+                                        id: sub.id,
+                                        label: sub.title,
+                                        count: sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0),
+                                        group: category.title,
+                                      })),
+                                  ]}
+                                  activeId={selectedSubCatId ?? '__all__'}
+                                  onSelect={(id) => handleSelectSubCat(id === '__all__' ? null : id)}
+                                  triggerLabel="全部"
+                                  ariaLabel={`展开「${category.title}」全部子分类`}
+                                  panelTitle={`${category.title} · 子分类`}
+                                  hidden={isEditingLayout}
+                                />
+                              </div>
                             )}
 
                             {/* 筛选零匹配友好空态 */}

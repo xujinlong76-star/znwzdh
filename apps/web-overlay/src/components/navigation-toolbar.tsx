@@ -55,6 +55,7 @@ import { GithubIcon } from '@/components/icons'
 import dynamic from 'next/dynamic'
 import type { SiteConfig } from '@/types/site'
 import { FontSizeToggle } from '@/components/font-size-toggle'
+import { VisualStyleToggle } from '@/components/visual-style-toggle'
 import { useInitialViewMode } from '@/components/initial-view-mode-context'
 import { getCardDisplayModeMeta } from '@/lib/modular/card-display-modes'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -347,37 +348,55 @@ export const NavigationToolbar = memo(function NavigationToolbar({
       className={cn(
         embedded
           ? "relative bg-transparent px-3 sm:px-6 md:px-8 border-b border-border/40"
-          : "sticky top-0 bg-background/85 dark:bg-background/80 backdrop-blur-md z-30 px-3 sm:px-6 pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40 shadow-2xs"
+          : "sticky top-0 bg-background/85 dark:bg-background/80 backdrop-blur-md z-30 px-2.5 sm:px-6 pt-[max(env(safe-area-inset-top,0px),0px)] border-b border-border/40 shadow-2xs"
       )}
     >
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1 py-1 sm:h-auto sm:min-h-14 sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
+      <div className="flex min-h-14 flex-wrap max-sm:flex-nowrap items-center justify-between gap-x-1 gap-y-1 py-1 sm:h-auto sm:min-h-14 sm:gap-x-3 sm:gap-y-1 sm:py-1 lg:h-14 lg:flex-nowrap lg:py-0">
         <div
           className={cn(
             'flex items-center gap-1.5 transition-all duration-300 ease-out',
             mobileSearchOpen
               ? 'min-w-0 flex-1 sm:min-w-[260px] sm:max-w-[880px]'
-              : 'shrink-0 sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
+              : 'shrink-0 max-sm:w-auto sm:flex-1 sm:min-w-[260px] sm:max-w-[880px]',
           )}
         >
-          {/* 移动端品牌（侧栏品牌 h1 在抽屉里，390 首屏此前无品牌露出） */}
+          {/* 移动端唯一可见品牌主标题（2026-12-20 Muse 终审：改为 58q8 短标+原色 Logo，与菜单/搜索/DIY 合并单行） */}
           {!mobileSearchOpen ? (
             <span
-              className="max-w-[96px] truncate text-sm font-bold tracking-tight text-foreground sm:hidden"
+              className="inline-flex items-center gap-1.5 shrink-0 lg:hidden"
               title={sanitizeBrandText(siteConfig.basic.title || '58q8')}
             >
-              {sanitizeBrandText(siteConfig.basic.title || '58q8').replace(/网址|大全/g, '').slice(0, 6) || '58q8'}
+              {/* eslint-disable-next-line @next/next/no-img-element -- 静态矢量品牌标原色直出，避免额外 Image 配置 */}
+              <img
+                src={siteConfig.appearance?.logo || '/logo.svg'}
+                alt="58q8"
+                width={22}
+                height={22}
+                data-brand-mark=""
+                className="h-[22px] w-[22px] shrink-0 object-contain rounded-none"
+              />
+              <span
+                role="heading"
+                aria-level={1}
+                className="whitespace-nowrap text-base font-bold tracking-tight text-foreground"
+              >
+                {(() => {
+                  const t = sanitizeBrandText(siteConfig.basic.title || '58q8').trim()
+                  return t.replace(/网址|大全/g, '').slice(0, 6) || '58q8'
+                })()}
+              </span>
             </span>
           ) : null}
-          {/* 移动端搜索图标钮：40×40，点开 Spotlight 搜索行（P0-6） */}
+          {/* 移动端搜索图标钮：幽灵无框，避免厚重直角大方框突兀；保持 h-10 w-10 类名兼顾布局守卫，窄屏热区 >=44px */}
           {!mobileSearchOpen ? (
             <button
               type="button"
               onClick={openMobileSearch}
               aria-label="打开搜索"
               aria-expanded={false}
-              className="inline-flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-background text-muted-foreground transition-colors hover:text-foreground sm:hidden cursor-pointer"
+              className="inline-flex h-10 w-10 max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:h-11 pointer-coarse:w-11 shrink-0 items-center justify-center rounded-none border-0 bg-transparent text-foreground/80 transition-colors hover:bg-muted/60 hover:text-foreground sm:hidden cursor-pointer"
             >
-              <Search className="h-4.5 w-4.5" aria-hidden />
+              <Search className="h-5 w-5" aria-hidden />
             </button>
           ) : null}
           <div className={cn('min-w-0 flex-1', mobileSearchOpen ? 'block' : 'hidden sm:block')}>
@@ -406,7 +425,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
             7×44 + 6×2 = 320px ≤ 336px（360 档内容宽），全可见零溢出；桌面端仅保留 7 组核心控台。 */}
         <div
           className={cn(
-            'max-sm:w-full min-[480px]:max-sm:w-auto sm:shrink-0',
+            'max-sm:w-auto max-sm:shrink-0 sm:shrink-0',
             mobileSearchOpen && 'max-sm:hidden',
           )}
         >
@@ -636,9 +655,10 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   </DropdownMenuItem>
                 </div>
                 <DropdownMenuSeparator className="my-2" />
-                {/* 方案 C：主题/字号/展示模式收进「更多」，顶栏只留用户中心 + DIY + 更多 */}
-                <div className="flex items-center gap-1 px-1">
+                {/* 方案 C：主题/字号/展示模式/双视觉风格收进「更多」，顶栏只留用户中心 + DIY + 更多 */}
+                <div className="flex flex-wrap items-center gap-1 px-1">
                   <span className="px-1 text-xs font-medium text-foreground">外观与阅读</span>
+                  <VisualStyleToggle variant="compact" />
                   <LazyAppearanceQuickPopover onOpenAppearanceGuide={handleOpenAppearanceGuide} />
                   <FontSizeToggle />
                   <LazySiteDisplayModeSwitcher onOpenChange={handleDisplayPanelOpenChange} />
@@ -678,7 +698,7 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                   }
                 }}
                 className={cn(
-                  'relative flex h-11 w-12 flex-col items-center justify-center gap-0.5 rounded-lg px-0 transition-colors sm:w-auto sm:flex-row sm:gap-1.5 sm:px-2.5',
+                  'relative flex h-11 min-w-11 w-auto flex-row items-center justify-center gap-1 rounded-lg px-2 transition-colors shrink-0 sm:gap-1.5 sm:px-2.5',
                   isEditingLayout
                     ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs font-semibold'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
@@ -686,8 +706,8 @@ export const NavigationToolbar = memo(function NavigationToolbar({
                 title={isEditingLayout ? '退出 DIY 排版编辑模式 (Esc / Ctrl+E)' : '一键进入 DIY 自由排版工坊 (Ctrl+E)'}
                 aria-label={isEditingLayout ? '退出 DIY 排版编辑模式' : 'DIY 排版：进入自由排版工坊'}
               >
-                <SlidersHorizontal className="h-4 w-4 shrink-0" />
-                <span className="text-center text-[10px] leading-none whitespace-nowrap tracking-tight sm:text-xs sm:tracking-normal">
+                <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+                <span className="text-center text-xs font-medium leading-none whitespace-nowrap">
                   {isEditingLayout ? '退出 DIY' : 'DIY 排版'}
                 </span>
               </Button>

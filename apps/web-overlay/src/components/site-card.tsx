@@ -45,9 +45,9 @@ const SHELL: Record<'row' | 'compact', string> = {
     'nav-card-deferred group relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-border/70 hover:border-primary/40 bg-card/95 dark:bg-card/85 depth-card hover:shadow-[var(--depth-float)] transition-[transform,border-color,box-shadow] duration-[--duration-fast] hover:-translate-y-0.5',
 }
 
-/** grid 壳的公共段（形态/描边/悬浮位移），面层由 surface 决定 */
+/** grid 壳的公共段（形态/描边/悬浮位移），收紧空白不用 justify-between 撑开 */
 const SHELL_GRID_BASE =
-  'relative group @container flex flex-col justify-between rounded-xl border border-border/70 hover:border-primary/40 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5'
+  'relative group @container flex flex-col justify-start rounded-none border border-border/70 hover:border-primary/40 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5'
 
 /**
  * grid 面层：
@@ -64,16 +64,17 @@ const ICON_WRAP: Record<SiteCardVariant, string> = {
   // globals 密度节已定义此前未接），圆角 10px，底 muted/40（与搜索结果图标同值）。
   // p-1.5 使 favicon 图形在默认档为 28×28 居中 object-contain，不拉伸低清图、不裁切非方形图标；
   // 仅真缩略图（media-proxy/custom-icon）由调用方以 p-0 覆盖、图形铺满盒面 object-cover（F1）。
-  grid: 'shrink-0 w-[var(--density-icon-size,2.5rem)] h-[var(--density-icon-size,2.5rem)] rounded-[10px] p-1.5 bg-muted/40 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs overflow-hidden',
-  row: 'shrink-0 w-6 h-6 rounded-md overflow-hidden flex items-center justify-center',
-  compact: 'shrink-0 w-6 h-6 rounded-md overflow-hidden flex items-center justify-center',
+  // 2026-12-20 卡片图标放大：默认 40→48px（--density-icon-size: 3rem），内边距收窄至 p-0.5（图形约 40–44px），0px 直角
+  grid: 'shrink-0 w-[var(--density-icon-size,3rem)] h-[var(--density-icon-size,3rem)] rounded-none p-0.5 bg-muted/40 border border-border/50 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 shadow-xs overflow-hidden',
+  row: 'shrink-0 w-6 h-6 rounded-none overflow-hidden flex items-center justify-center',
+  compact: 'shrink-0 w-6 h-6 rounded-none overflow-hidden flex items-center justify-center',
 }
 
 const TITLE: Record<SiteCardVariant, string> = {
   // 标题不再自带 pr-8：文本列在有 actions 时已预留 pr-20/sm:pr-24，
   // 双重预留会把标题提前约 32px 截断（2026-12-18 排版 P2）。
   // 窄容器（<=260px）改两行换行，避免名称被挤成省略号（#973）。
-  grid: 'block text-sm font-semibold leading-[1.25] tracking-tight text-foreground group-hover:text-link transition-colors truncate @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2',
+  grid: 'block text-base font-semibold leading-[22px] tracking-tight text-foreground group-hover:text-link transition-colors line-clamp-2 break-words @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2',
   row: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
   compact: 'block text-sm font-medium text-foreground truncate group-hover:text-primary transition-colors',
 }
@@ -84,7 +85,7 @@ const TITLE: Record<SiteCardVariant, string> = {
  * 站内详情目的地，hover 用 primary + 下划线把它和「整卡外站」区分开。
  */
 const TITLE_INNER_LINK =
-  'block min-h-6 py-0.5 text-sm font-semibold leading-[1.25] tracking-tight text-foreground truncate pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4 @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2'
+  'block min-h-6 py-0.5 text-base font-semibold leading-[22px] tracking-tight text-foreground line-clamp-2 break-words pointer-events-auto transition-colors hover:text-primary hover:underline underline-offset-4 @max-[260px]:whitespace-normal @max-[260px]:break-words @max-[260px]:line-clamp-2'
 
 const DESC: Record<SiteCardVariant, string> = {
   // nav-site-desc：展示分层字段钩子（E2E 按它数简介；display-mode.css 按
@@ -93,7 +94,8 @@ const DESC: Record<SiteCardVariant, string> = {
   // 同行 2 行描述为 14/20；取 13 为密度与可读折中，卡高约 +1px。颜色不变（muted-foreground 实测 4.8:1）。
   // P0-4 卡高吸收（2026-12-02）：13px 描述使临界描述折 2 行（+20px），
   // 描述上边距 4→0、标题 leading-tight、标签区收紧，2 行卡压回 ≤108px。
-  grid: 'nav-site-desc text-[13px] leading-[20px] text-muted-foreground line-clamp-2 mt-0',
+  // 2026-12-20 卡片写满打磨：简介 13→14px（text-sm）、2 行→3 行、颜色加深为 text-foreground
+  grid: 'nav-site-desc text-sm leading-[19px] text-foreground line-clamp-3 mt-0.5',
   row: 'nav-site-desc block text-xs text-muted-foreground truncate',
   compact: 'nav-site-desc block text-xs text-muted-foreground truncate',
 }
@@ -221,7 +223,7 @@ export function SiteCard({
    */
   titleLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>
 }) {
-  const iconNode = icon ? <span className={cn(ICON_WRAP[variant], iconWrapClassName)}>{icon}</span> : null
+  const iconNode = icon ? <span data-site-icon-frame="" className={cn(ICON_WRAP[variant], iconWrapClassName)}>{icon}</span> : null
 
   const { className: rootClassName, ...rootRest } = rootProps ?? {}
   const { className: titleLinkClassName, ...titleLinkRest } = titleLinkProps ?? {}
@@ -276,29 +278,33 @@ export function SiteCard({
       titleNode
     )
     const contentInner = (
-      <div className="flex items-start gap-2.5">
-        {iconNode}
-        {/* 操作簇 absolute 浮右上角：有 actions 时文本列预留右内边距，
-            仅宽卡预留；窄容器将操作簇排成独立一行，避免标题被挤到只剩几个字。 */}
-        <div className={cn('min-w-0 flex-1', actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
-          {titleRow}
-          {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
-          {meta ? (
-            <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
-              {meta}
+      <div className="flex flex-1 flex-col gap-1.5">
+        <div className="flex items-start gap-2.5">
+          {iconNode}
+          {/* 2026-12-20 Muse 终审：仅标题行预留右上角操作簇右内边距（保留窄容器令牌），
+              释放简介与底部标签/排名行到卡片全宽，避免 173px 窄列反复折行把卡撑至 203px。 */}
+          <div className="min-w-0 flex-1">
+            <div className={cn(actions ? 'pr-20 sm:pr-24 @max-[260px]:pr-0' : undefined)}>
+              {titleRow}
             </div>
-          ) : null}
+            {description ? <div className={cn(DESC.grid, descriptionClassName)}>{description}</div> : null}
+          </div>
         </div>
+        {meta ? (
+          <div className="mt-auto flex flex-col gap-1 text-xs text-muted-foreground font-mono">
+            {meta}
+          </div>
+        ) : null}
       </div>
     )
     return (
-      <div {...rest} {...rootRest} className={cn(SHELL_GRID_BASE, SHELL_GRID_SURFACE[surface], rootClassName, className)}>
-        {renderOverlayAnchor('rounded-xl')}
+      <div {...rest} {...rootRest} data-visual-role="card" className={cn(SHELL_GRID_BASE, SHELL_GRID_SURFACE[surface], rootClassName, className)}>
+        {renderOverlayAnchor('rounded-none')}
         {banner ? <div className="pointer-events-none relative z-10">{banner}</div> : null}
         {hasOverlay ? (
-          <div className="relative z-10 pointer-events-none">{contentInner}</div>
+          <div className="relative z-10 pointer-events-none flex flex-1 flex-col">{contentInner}</div>
         ) : href ? (
-          <Link href={safeHref(href)} onClick={onTitleClick} className={LINK.grid}>
+          <Link href={safeHref(href)} onClick={onTitleClick} className={cn(LINK.grid, 'flex flex-col')}>
             {contentInner}
           </Link>
         ) : (
@@ -307,7 +313,7 @@ export function SiteCard({
         {/* 底部通栏操作区（位置由组件统一）：覆盖层式贴底全宽，容器不吞点击，
             按钮可见性/pointer-events 规则由调用方内容自管（悬浮渐隐或触屏常显）。 */}
         {actionBar ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10">{actionBar}</div>
+          <div className="pointer-events-none relative z-10 mt-2 -mx-[var(--density-card-padding,0.625rem)] -mb-[var(--density-card-padding,0.625rem)] pointer-fine:absolute pointer-fine:inset-x-0 pointer-fine:bottom-0 pointer-fine:z-20 pointer-fine:m-0">{actionBar}</div>
         ) : null}
         {decorations ? (
           <div className="pointer-events-none absolute inset-0 z-10">{decorations}</div>

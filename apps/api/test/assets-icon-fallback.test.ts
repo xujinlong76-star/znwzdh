@@ -1,0 +1,199 @@
+/**
+ * 图标代理（`GET /api/assets/icon`）的兜底与内存缓存测试。
+ *
+ * 这个路由是浏览器控制台那一串 favicon 404 的服务端一侧：前端取的是
+ * `/api/hub/assets/icon?url=…`，最终落到这里。锁三件事：
+ *  1. 远端探不到图标时返回**确定性 SVG 兜底**而不是 404——404 就意味着前端
+ *     `<img>` 报错，这条路径必须是 200；
+ *  2. 兜底结果进内存缓存：同一主机第二次请求不再解析域名、也不再出站探测
+ *     （桩计数是唯一硬证据），否则每个站点的头像都要重走一遍探测；
+ *  3. ETag 协商：带 If-None-Match 命中就回 304，不重复传图。
+ * DNS 与网络全部由桩接管，测试不出门。
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildServer } from "../src/server.ts";
+import { createContext, type AppContext } from "../src/context.ts";
+import { loadConfig } from "../src/config.ts";
+import { ICON_CACHE_TTL_MS, ICON_FALLBACK_TTL_MS, isFreshIconCache } from "../src/routes/assets.ts";
+
+// hoisted：mock 工厂比本文件正文先求值，计数器必须先于 import 图存在
+const probeLog = vi.hoisted(() => ({ dns: [] as string[], outbound: [] as string[] }));
+
+// 域名解析桩固定返回一个公网地址，让流程走到「解析成功但图标探不到」那条分支：
+// 解析失败或命中私网时路由直接回兜底 SVG 且不写内存缓存，就测不到本次要锁的路径。
+vi.mock("node:dns/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:dns/promises")>();
+  return {
+    ...actual,
+    lookup: async (hostname: string) => {
+      probeLog.dns.push(hostname);
+      return [{ address: "93.184.216.34", family: 4 }];
+    },
+  };
+});
+
+/**
+ * 出站收口到 safeFetch 后，它走 node:http/https 的连接级 IP 钉扎
+ * （实测 Node 的 fetch 静默忽略 connect.lookup，那层"钉扎"是假的），
+ * 因此不再经过本文件 stub 的全局 fetch：真实网络会被打出去，桩计数为空。
+ * 本测试只锁图标路由的兜底 / 缓存 / ETag 业务语义，SSRF 五道防线由
+ * ssrf-* 系列测试单独覆盖，所以在测试边界把 safeFetch 桥接回全局 fetch 桩，
+ * 保持「DNS 与网络全部由桩接管，测试不出门」。
+ */
+vi.mock("@navhub/ai", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@navhub/ai")>();
+  return {
+    ...actual,
+    safeFetch: async (rawUrl: string, options: { headers?: Record<string, string> } = {}) => {
+      const res = await fetch(rawUrl, { headers: options.headers });
+      return {
+        ok: res.ok,
+        status: res.status,
+        headers: res.headers,
+        body: new Uint8Array(await res.arrayBuffer()),
+        finalUrl: rawUrl,
+        pinnedIp: null,
+        redirects: [],
+      };
+    },
+  };
+});
+
+const dir = mkdtempSync(join(tmpdir(), "navhub-icon-cache-"));
+let ctx: AppContext;
+let app: Awaited<ReturnType<typeof buildServer>>;
+
+function icon(target: string, headers?: Record<string, string>) {
+  return app.inject({
+    method: "GET",
+    url: `/api/assets/icon?url=${encodeURIComponent(target)}`,
+    headers,
+  });
+}
+
+beforeAll(async () => {
+  ctx = await createContext(
+    loadConfig({
+      mode: "lite" as const,
+      embedding: { model: "m", endpoint: "https://hf-mirror.com", dtype: "q8" as const, cacheDir: join(dir, "models"), dim: 512, enabled: false },
+      llm: { baseUrl: "https://icon-stub.test/v1", apiKey: "test-key", model: "icon-test-model", timeoutMs: 3000 },
+      fetch: { timeoutMs: 1000, maxBytes: 65536, maxRedirects: 1, allowPrivateNetworks: false, userAgent: "NavHubTest/0.1" },
+      corsOrigins: ["*"],
+      sqlitePath: join(dir, "icon.db"),
+    }),
+  );
+  app = await buildServer(ctx);
+  await app.ready();
+
+  // 所有探测都失败 → 走确定性 SVG 兜底
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL) => {
+      probeLog.outbound.push(String(input));
+      // R60：magic 与声明不符的上游响应（PNG 字节却声明 image/jpeg）——
+      // 路由必须丢弃并走 SVG 兜底，不得把上游字节原样缓存/回显。
+      if (String(input).includes("mismatch.test")) {
+        return new Response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        });
+      }
+      return new Response("not found", { status: 404 });
+    },
+  );
+});
+
+afterAll(async () => {
+  vi.unstubAllGlobals();
+  await app.close();
+  await ctx.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+// 跨模块 mock 的兜底：isolate:false 下同 worker 的后续文件会拿到这个假 dns/promises
+afterAll(() => {
+  vi.resetModules();
+});
+
+describe("GET /api/assets/icon 兜底路径", () => {
+  it("探测不到图标时返回 200 的 SVG 兜底，且第二次直接命中内存缓存", async () => {
+    // 独占一个主机：内存缓存活在整个进程里，共用的话后一个用例会读到前一个的条目
+    const host = `icon-fallback-${Math.random().toString(36).slice(2, 8)}.example.com`;
+    const first = await icon(`https://${host}`);
+
+    expect(first.statusCode, first.body).toBe(200);
+    expect(first.headers["content-type"]).toContain("image/svg+xml");
+    // 兜底字母图只许缓存 1 小时：7 天强缓存会挡住站点后补的真实 favicon
+    expect(first.headers["cache-control"]).toContain("max-age=3600");
+    expect(first.headers["content-security-policy"]).toContain("sandbox");
+    expect(first.headers["x-content-type-options"]).toBe("nosniff");
+    expect(first.body.trim()).toMatch(/^<svg/);
+    // 出站收口到 safeFetch 后，前置 dns.lookup 之外每个探测 URL 还会各走一次
+    // 权威层的 resolveAndCheck（连接级 IP 钉扎），解析次数不再是 1。这里只锁
+    // 「所有解析都指向目标主机、没被重定向带到别处」，次数交给基线比较。
+    expect(probeLog.dns.length).toBeGreaterThanOrEqual(1);
+    expect(new Set(probeLog.dns)).toEqual(new Set([host]));
+    // favicon.ico 的 https/http 两次探测
+    expect(probeLog.outbound).toEqual([`https://${host}/favicon.ico`, `http://${host}/favicon.ico`]);
+
+    const etag = String(first.headers["etag"]);
+    expect(etag).toMatch(/^W\/"svg_/);
+
+    // 首轮计数器基线：缓存命中判据与具体解析次数解耦（迁移后次数会变）
+    const dnsAfterFirst = probeLog.dns.length;
+    const outboundAfterFirst = probeLog.outbound.length;
+
+    const second = await icon(`https://${host}`);
+    expect(second.statusCode).toBe(200);
+    expect(second.headers["etag"]).toBe(etag);
+    // 命中内存缓存的硬证据：两个计数器一个都没再涨
+    expect(probeLog.dns).toHaveLength(dnsAfterFirst);
+    expect(probeLog.outbound).toHaveLength(outboundAfterFirst);
+
+    const negotiated = await icon(`https://${host}`, { "if-none-match": etag });
+    expect(negotiated.statusCode).toBe(304);
+  });
+
+  it("R60：上游 Content-Type 与 magic bytes 不符时丢弃字节、走 SVG 兜底", async () => {
+    // 独占主机，避免内存缓存把别的用例条目带进来
+    const host = `mismatch-${Math.random().toString(36).slice(2, 8)}.test`;
+    const res = await icon(`https://${host}/favicon.ico`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.headers["content-type"]).toContain("image/svg+xml");
+    expect(res.body.trim()).toMatch(/^<svg/);
+    // 关键：回显的是本地生成的 SVG，不是上游那串 PNG 字节
+    expect(res.body).not.toContain("PNG");
+  });
+
+  it("缺少 url/domain 参数时拒绝，不落到兜底 SVG", async () => {
+    const res = await app.inject({ method: "GET", url: "/api/assets/icon" });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toContain("url");
+  });
+
+  it("目标地址不合法时 400，而不是白跑一次探测", async () => {
+    const before = probeLog.outbound.length;
+    const res = await icon("http://");
+    expect(res.statusCode).toBe(400);
+    expect(probeLog.outbound).toHaveLength(before);
+  });
+});
+
+describe("图标缓存新鲜期（2026-12-12 深审：此前 updatedAt 只写不读、永不过期）", () => {
+  const now = 1_800_000_000_000;
+  it("真实图标 7 天内新鲜、过期失效", () => {
+    expect(isFreshIconCache({ contentType: "image/png", updatedAt: now - ICON_CACHE_TTL_MS + 1 }, now)).toBe(true);
+    expect(isFreshIconCache({ contentType: "image/png", updatedAt: now - ICON_CACHE_TTL_MS }, now)).toBe(false);
+  });
+  it("字母 SVG 兜底只新鲜 1 小时，过期必须重新探测", () => {
+    expect(isFreshIconCache({ contentType: "image/svg+xml", updatedAt: now - ICON_FALLBACK_TTL_MS + 1 }, now)).toBe(true);
+    expect(isFreshIconCache({ contentType: "image/svg+xml", updatedAt: now - ICON_FALLBACK_TTL_MS }, now)).toBe(false);
+  });
+  it("历史磁盘 meta 无 updatedAt 一律按过期（重新抓取后迁移）", () => {
+    expect(isFreshIconCache({ contentType: "image/png" }, now)).toBe(false);
+    expect(isFreshIconCache({ contentType: "image/png", updatedAt: "x" }, now)).toBe(false);
+  });
+});

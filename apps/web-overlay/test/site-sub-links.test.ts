@@ -225,3 +225,45 @@ describe('谷歌生态条目（样板数据源）', () => {
     expect(getEnhancedSiteData('https://mail.google.com/').actions).toBeUndefined()
   })
 })
+
+describe('推广第一批（2026-12-24：百度/淘宝/天猫验活种子 + 人工域名模板 + ItemList）', () => {
+  it('三站首页命中验活子站，分组落在对应类型词表内，仿冒域不命中', async () => {
+    const { getEnhancedSiteData } = await import('../../../packages/core/src/ecosystem.ts')
+    const cases = [
+      ['https://www.baidu.com/', 'ecosystem', 13],
+      ['https://www.taobao.com/', 'ecommerce', 6],
+      ['https://www.tmall.com/', 'ecommerce', 3],
+    ] as const
+    for (const [url, template, count] of cases) {
+      const actions = getEnhancedSiteData(url).actions ?? []
+      expect(actions.length, url).toBe(count)
+      for (const a of actions) {
+        expect(a.urlTemplate, a.id).not.toContain('{q}')
+        expect(SUB_LINK_GROUP_VOCAB[template], a.id).toContain(a.group)
+        expect(a.description, a.id).toBeTruthy()
+      }
+      // 人工域名模板优先于分类推断（百度条数<15、淘宝分类可能非电商词）
+      expect(resolveSubLinkTemplate({ siteUrl: url, links: actions }), url).toBe(template)
+    }
+    expect(getEnhancedSiteData('https://baidu.com.evil.com/').actions).toBeUndefined()
+    expect(getEnhancedSiteData('https://tieba.baidu.com/').actions).toBeUndefined()
+  })
+
+  it('subLinksItemListLd：与可见链接同源同序、上限100、不写评分', async () => {
+    const { subLinksItemListLd } = await import('../src/lib/seo/json-ld')
+    const links = Array.from({ length: 120 }, (_, i) => ({
+      label: `子站${i}`,
+      urlTemplate: `https://sub${i}.example.com/`,
+    }))
+    const ld = subLinksItemListLd('百度 旗下产品与服务', links) as {
+      '@type': string
+      numberOfItems: number
+      itemListElement: Array<{ position: number; name: string; url: string }>
+    }
+    expect(ld['@type']).toBe('ItemList')
+    expect(ld.numberOfItems).toBe(100)
+    expect(ld.itemListElement[0]).toMatchObject({ position: 1, name: '子站0', url: 'https://sub0.example.com/' })
+    expect(JSON.stringify(ld)).not.toContain('aggregateRating')
+    expect(subLinksItemListLd('空', [])).toBeNull()
+  })
+})

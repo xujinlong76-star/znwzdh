@@ -6,6 +6,7 @@ import { gateDetailRequest } from '@/lib/detail-gate'
 import { resolvePublicAliasRedirect } from '@/lib/public-alias-redirects'
 import { sitesQueryRedirectTarget } from '@/lib/search-page'
 import { notFoundHtml } from '@/lib/not-found-html'
+import { HTML_LANG_HEADER, resolveHtmlLangForPath } from '@/lib/html-lang-prepaint'
 import {
   buildCspHeaderValue,
   buildReportingEndpointsValue,
@@ -163,6 +164,9 @@ function applyCspNonce(
   if (!ctx) return makeResponse(new Headers(req.headers))
   const requestHeaders = new Headers(req.headers)
   requestHeaders.set('x-nonce', ctx.nonce)
+  // 无条件覆写内部 html lang 头（防客户端伪造）：nonce 档下根布局本就已调
+  // connection()，借此在 SSR 首字节直出 <html lang="en">，不再只靠客户端脚本。
+  requestHeaders.set(HTML_LANG_HEADER, resolveHtmlLangForPath(req.nextUrl.pathname))
   // Next 官方 nonce 模式：请求头须同时带 CSP 本身，框架据此给自身脚本标签
   // 盖 nonce（只带 x-nonce 时框架脚本无 nonce，strict-dynamic 下会被拦）。
   requestHeaders.set(ctx.headerName, ctx.headerValue)

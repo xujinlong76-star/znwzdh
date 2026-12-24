@@ -33,7 +33,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { page, catalog } = await resolveCatalog(params)
   const canonical = marketplaceCatalogHref(page)
   const title = `全部插件目录 · 第 ${page} 页`
-  const description = `按发布时间浏览58q8插件市场的公开插件，第 ${page} 页。`
+  // 第 1 页是唯一收录页，description 写清目录构成；深分页 noindex，保持短句。
+  const description =
+    page === 1
+      ? '58q8 插件市场全部公开插件目录：网站包、工作台预设、主题与搜索引擎包按发布时间排列，可进入详情查看用途与安装方式。'
+      : `按发布时间浏览58q8插件市场的公开插件，第 ${page} 页。`
   return {
     title,
     description,

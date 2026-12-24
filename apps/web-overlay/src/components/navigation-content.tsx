@@ -11,6 +11,7 @@ import { LazyMountSection } from '@/components/lazy-mount-section'
 import { HomeDIYTrigger } from '@/components/home-diy-trigger'
 import { HomeCapsuleRow } from '@/components/home-capsule-row'
 import { HomeQuickDock } from '@/components/home-quick-dock'
+import { HomeEditorialSpotlight } from '@/components/home-editorial-spotlight'
 import type { TodayCenterTab } from '@/components/home-windows/today-center-dialog'
 import { usePinnedCornerWidgets } from '@/lib/modular/pinned-widgets-store'
 import { getHomeDiySelectionSnapshot, useHomeDIY } from '@/lib/modular/use-home-diy'
@@ -1596,6 +1597,7 @@ export function NavigationContent({
           cardsPerGroup={cardsPerGroup}
           dialDigitById={mounted ? dialMap.digitById : undefined}
           siteTitleById={siteTitleById}
+          activeTotalCount={pillCounts.get(category.id)}
           embeddedInBento
           bentoBlock={block}
           bentoBreakpoint={meta.breakpoint}
@@ -1613,6 +1615,7 @@ export function NavigationContent({
       const content = isStub ? (
         <CategoryLoadingFallback
           category={category}
+          activeTotalCount={pillCounts.get(category.id)}
           isLoading={isLoading}
           loadFailed={loadFailed}
           cardsPerGroup={cardsPerGroup}
@@ -1648,8 +1651,8 @@ export function NavigationContent({
                 ⋮⋮
               </span>
               <span className="text-base font-bold text-foreground truncate">{category.title}</span>
-              <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground">
-                {countCategorySites(category)} 站点
+              <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded-full bg-muted/60 text-muted-foreground">
+                {pillCounts.get(category.id) ?? countCategorySites(category)} 站点
               </span>
             </div>
             <button
@@ -1673,7 +1676,7 @@ export function NavigationContent({
           key={category.id}
           sectionId={category.id}
           title={category.title}
-          count={countCategorySites(category)}
+          count={pillCounts.get(category.id) ?? countCategorySites(category)}
           estimatedHeight={estimateTruncatedSectionHeight(category, cardsPerGroup)}
           rootMargin={isEditingLayout ? '600px' : '1200px'}
           placeholder={diyPlaceholder}
@@ -1711,6 +1714,7 @@ export function NavigationContent({
       toggleSelectOne,
       cardsPerGroup,
       siteTitleById,
+      pillCounts,
     ],
   )
 
@@ -1770,6 +1774,7 @@ export function NavigationContent({
       <NavigationSidebar
         sidebarNavigationData={sidebarNavigationData}
         siteData={siteData}
+        activeCounts={pillCounts}
         focusedCategoryId={focusedCategoryId}
         focusedSubCategoryId={focusedSubCategoryId}
         onSelectCategory={handleSelectSidebarCategory}
@@ -1996,14 +2001,16 @@ export function NavigationContent({
         )}
 
         {/* 吸顶分类快捷直达导航轨（聚焦单分类时自动收起，避免与聚焦导航条重复占高） */}
-        {viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
+        {/* 快跳条档位：手机(<640px) + 平板(640–1023px) 可用；桌面 lg+ 由常驻侧栏承接；DIY 编辑态隐藏 */}
+        {!isEditingLayout && viewMode !== 'workbench' && !isCategoryFocused && sortedCategories.length > 0 && !isModuleHidden('mod:workspace-bar') && (
           <div data-feature-id="mod:workspace-bar" className="relative">
             <CategoryQuickJumpBar
-              className="hidden sm:block lg:hidden"
+              className="block lg:hidden"
+              isEditingLayout={isEditingLayout}
               categories={sortedCategories.map((cat) => ({
                 id: cat.id,
                 title: cat.title,
-                count: countCategorySites(cat),
+                count: pillCounts.get(cat.id) ?? countCategorySites(cat),
               }))}
               isAllCollapsed={sortedCategories.length > 0 && sortedCategories.every((cat) => collapsedCategoryIds.includes(cat.id))}
               onToggleAllCollapsed={() => {
@@ -2122,6 +2129,21 @@ export function NavigationContent({
               {renderHomeQuickToolsRow()}
             </div>
           ) : null}
+          {viewMode !== 'workbench' && !isCategoryFocused && !isEditingLayout ? (
+            <HomeEditorialSpotlight
+              sourceLabel={sortedCategories[0]?.title ?? '精选推荐'}
+              featuredSites={
+                sortedCategories[0]
+                  ? (sortedCategories[0].subCategories ?? [])
+                      .slice(1)
+                      .map((sc) => (sc.items ?? []).find((it) => it && it.enabled !== false))
+                      .filter((it): it is NavigationSubItem => Boolean(it))
+                      .slice(0, 4)
+                  : []
+              }
+              recentVisits={mounted ? recentVisits : []}
+            />
+          ) : null}
           {viewMode !== 'workbench' && !isEditingLayout ? (
             <HomeLocalPacksStrip allCategoryIds={allCategoryIds} />
           ) : null}
@@ -2140,7 +2162,7 @@ export function NavigationContent({
           {viewMode === 'workbench' ? (
             <div className="space-y-6">
               {/* 移动端品牌主标题（P2-5：常规目录融合在 HomeCapsuleRow 单行顶栏，工作台模式由此承接） */}
-              <p role="heading" aria-level={1} className="md:hidden text-lg font-bold tracking-tight text-foreground">58q8导航</p>
+              <p role="heading" aria-level={1} className="md:hidden text-lg font-bold tracking-tight text-foreground">58q8</p>
               <div className="flex items-center justify-between pb-1">
                 <div>
                   <h2 className="text-base sm:text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
@@ -2167,6 +2189,7 @@ export function NavigationContent({
                         <div className="col-span-12">
                           <CategoryLoadingFallback
                             category={focusedCategory}
+                            activeTotalCount={pillCounts.get(focusedCategory.id)}
                             isLoading={loadingCategoryIds.has(focusedCategory.id)}
                             loadFailed={failedCategoryIds.has(focusedCategory.id)}
                             cardsPerGroup={cardsPerGroup}
@@ -2199,6 +2222,7 @@ export function NavigationContent({
                         onSubCategoryChange={handleFocusedSubCategoryChange}
                         dialDigitById={mounted ? dialMap.digitById : undefined}
                         siteTitleById={siteTitleById}
+                        activeTotalCount={pillCounts.get(focusedCategory.id)}
                       />
                     </div>
                   )

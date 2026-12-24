@@ -9,15 +9,16 @@
  * decision 为 null（中枢取数失败）时整块只渲染能从站点字段真实推出的
  * 部分（适合谁），其余格子明说「暂时取不到」，不把故障说成无数据。
  */
-import { CircleDollarSign, Heart, ImageOff, LineChart, Trophy, Users } from 'lucide-react'
+import { CircleDollarSign, Heart, LineChart, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { safeHref } from '@/lib/safe-url'
 import { jsonLdScript } from '@/lib/seo/json-ld'
 import { useCspNonce } from '@/lib/csp-nonce-hook'
-import { SiteFavicon } from '@/components/site-favicon'
 import { healthDotClass, siteHealthState } from '@/lib/site-health'
 import { useIsFavorite } from '@/hooks/useFavorites'
 import { useState } from 'react'
+import { TrustBadges } from '@/components/trust-badge'
+import { isInternalTrustAnomalyRepo, resolveTrustBadges } from '@/lib/trust-badge'
 import {
   ALT_ATTRIBUTION_KEY,
   buildAlternativeDirectAnswer,
@@ -157,17 +158,40 @@ export function SiteDecisionKit({
     : (healthState?.label ?? '暂时取不到')
   const healthStaleNote =
     decision?.health.freshness === 'stale' ? '巡检已过期，结果仅供参考' : null
+  const healthAgeDays =
+    decision?.health.freshness === 'fresh' && typeof decision.health.checkedAgeMs === 'number' && Number.isFinite(decision.health.checkedAgeMs)
+      ? Math.max(0, Math.floor(decision.health.checkedAgeMs / 86_400_000))
+      : null
+  const healthAgeSuffix = healthAgeDays !== null ? (healthAgeDays === 0 ? ' · 今日巡检' : ` · ${healthAgeDays} 天前巡检`) : ''
   const healthSub = decision
     ? (healthStaleNote ??
-      trend ??
+      (trend ? `${trend}${healthAgeSuffix}` : null) ??
       (decision.health.lastCheckedAt
-        ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}`
+        ? `最近巡检 ${new Date(decision.health.lastCheckedAt).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' })}${healthAgeSuffix}`
         : '暂无巡检记录'))
     : '决策数据暂时取不到'
 
+  const verifiedFactCount = factRows.filter((r) => r.verified && !r.stale).length
+  const blockedAnomalyRepo = isInternalTrustAnomalyRepo(site.url)
+  const trustBadgeInput = {
+    url: site.url,
+    health: decision
+      ? {
+          ok: decision.health.ok,
+          trend: decision.health.trend,
+          freshness: decision.health.freshness,
+          lastCheckedAt: decision.health.lastCheckedAt,
+        }
+      : null,
+    popularity: decision?.popularity ?? null,
+    verifiedFactCount,
+    includeFactsCount: true,
+  }
+  const hasPopularityBadge = resolveTrustBadges(trustBadgeInput).some((b) => b.kind === 'popularity')
+
   return (
     <section aria-label="决策摘要" className="space-y-3.5">
-      {/* 结论层（先结论后证据）：首选平替直答 → 适合谁+截图 → 真实信任徽标/全网知名度 */}
+      {/* 结论层（先结论后证据）：首选平替直答 → 适合谁+截图（有真图时）→ 真实信任徽标/全网知名度 */}
       <div data-decision-layer="conclusion" className="space-y-2.5">
         {directAnswer && (
           <div className="rounded-xl border border-border/70 border-l-2 border-l-primary bg-card px-3.5 py-3 shadow-2xs">
@@ -207,7 +231,7 @@ export function SiteDecisionKit({
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5">
+        <div className={shot ? 'grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2.5' : 'grid grid-cols-1 gap-2.5'}>
           <div className="rounded-xl border border-border/70 bg-card px-3.5 py-3 shadow-2xs min-w-0 flex flex-col justify-between gap-2.5">
             <div>
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -234,47 +258,43 @@ export function SiteDecisionKit({
               )}
             </div>
 
-            {((decision?.trustBadges?.length ?? 0) > 0 || popularity) && (
-              <div className="pt-2 border-t border-border/50 space-y-1.5">
-                {(decision?.trustBadges?.length ?? 0) > 0 && (
-                  <ul aria-label="信任徽标" className="flex flex-wrap gap-1.5">
-                    {decision!.trustBadges!.map((b) => (
-                      <li key={b.kind} title={b.evidence} className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11px] text-foreground">{b.label}</li>
-                    ))}
-                  </ul>
-                )}
-                {popularity && (
-                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <span className="text-[11px] text-muted-foreground">全网知名度</span>
-                    <span className="text-xs font-semibold text-foreground">{popularity.value}</span>
-                    <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
-                  </div>
-                )}
+            <div className="pt-2 border-t border-border/50 space-y-1.5">
+              <div className="flex flex-wrap min-[1536px]:flex-nowrap items-center gap-x-2.5 gap-y-1">
+                <TrustBadges size="detail" input={trustBadgeInput} className="min-w-0 max-w-full min-[1536px]:shrink-0" />
+                {hasPopularityBadge && popularity ? (
+                  <span className="basis-full min-[1536px]:basis-auto text-[11px] leading-snug text-muted-foreground min-[1536px]:whitespace-nowrap">
+                    {popularity.sub}
+                  </span>
+                ) : null}
               </div>
-            )}
+              {(decision?.trustBadges?.length ?? 0) > 0 && (
+                <ul aria-label="信任徽标" className="flex flex-wrap gap-1.5">
+                  {decision!.trustBadges!.map((b) => (
+                    <li key={b.kind} title={b.evidence} className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11px] text-foreground">{b.label}</li>
+                  ))}
+                </ul>
+              )}
+              {popularity && !blockedAnomalyRepo && !hasPopularityBadge && (
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="text-[11px] text-muted-foreground">全网知名度</span>
+                  <span className="text-xs font-semibold text-foreground">{popularity.value}</span>
+                  <span className="text-[11px] text-muted-foreground">{popularity.sub}</span>
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="rounded-xl border border-border/70 bg-card shadow-2xs overflow-hidden min-h-[120px] flex flex-col">
-            {shot ? (
-              // eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图
+          {shot ? (
+            <div data-site-screenshot="" className="rounded-xl border border-border/70 bg-card shadow-2xs overflow-hidden min-h-[120px] flex flex-col">
+              {/* eslint-disable-next-line @next/next/no-img-element -- 站点截图资产为站内静态图，不走优化器以免改写真实截图 */}
               <img
                 src={shot}
                 alt={`${site.title} 界面截图`}
                 className="w-full h-full object-cover"
                 loading="lazy"
               />
-            ) : (
-              <div role="img" aria-label={`${site.title} 暂无截图`} className="flex flex-1 flex-col items-center justify-center gap-2 py-5 text-muted-foreground">
-                <span className="w-10 h-10 rounded-lg bg-muted/60 border border-border/50 p-1.5 flex items-center justify-center overflow-hidden">
-                  <SiteFavicon title={site.title} url={site.url} icon={site.iconKey ?? undefined} />
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px]">
-                  <ImageOff className="w-3.5 h-3.5" aria-hidden />
-                  暂无截图
-                </span>
-              </div>
-            )}
-          </div>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -386,9 +406,9 @@ export function SiteDecisionKit({
           )}
 
           {faq.length > 0 && (
-            <div className="rounded-xl border border-border/70 bg-card px-3.5 py-3 shadow-2xs">
+            <div className="rounded-xl border border-border/70 bg-card px-4 py-3.5 shadow-2xs">
               <h2 className="text-sm font-semibold text-foreground">决策问答</h2>
-              <dl className="mt-2 space-y-2.5">
+              <dl className="mt-3 space-y-4">
                 {faq.map((item) => (
                   <div key={item.q}>
                     <dt className="text-xs font-medium text-foreground">{item.q}</dt>
@@ -407,6 +427,5 @@ export function SiteDecisionKit({
           )}
         </div>
       )}
-    </section>
   )
 }

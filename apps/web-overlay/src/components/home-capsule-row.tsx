@@ -174,17 +174,17 @@ export function HomeCapsuleRow({
 
   return (
     <>
-      {/* P2-5 移动端首屏瘦身融合（<md）：保留 sr-only 语义标题避免与顶栏品牌重复，工作区与快捷坞单行居中 */}
-      <div className="flex min-w-0 items-center justify-between gap-2 pb-0.5 sm:pb-1 md:hidden">
+      {/* 移动端（<md）：保留 sr-only 语义标题避免与顶栏品牌重复，工作区与快捷坞单行居中（实际高度 >=44px 防误触） */}
+      <div className="flex min-w-0 items-center justify-between gap-2 pb-1 md:hidden">
         <p role="heading" aria-level={1} className="sr-only">
           58q8导航
         </p>
-        <div className="flex w-full shrink-0 items-center justify-between gap-1.5">
+        <div className="flex w-full shrink-0 items-center justify-between gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="inline-flex h-8 pointer-coarse:h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-95 cursor-pointer"
+              className="inline-flex h-11 min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-2xs transition-opacity hover:opacity-95 cursor-pointer"
               aria-label="切换工作区与快捷功能"
             >
               <ActiveWsIcon className="h-3.5 w-3.5 shrink-0" />
@@ -247,7 +247,7 @@ export function HomeCapsuleRow({
             type="button"
             onClick={onOpenQuickDock}
             aria-label="快捷坞：极速置顶、常用与全部快捷站点"
-            className="inline-flex h-8 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-full border border-dashed border-border-strong px-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 cursor-pointer"
+            className="inline-flex h-11 min-h-11 shrink-0 items-center gap-1 rounded-full border border-border-strong bg-secondary px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 cursor-pointer"
           >
             <Zap className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
             <span>快捷坞</span>

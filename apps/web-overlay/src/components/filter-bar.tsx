@@ -73,7 +73,7 @@ export function FilterBar({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           aria-label={ariaLabel}
-          className="h-9 pointer-coarse:min-h-11 pl-9 pr-8 text-xs sm:text-sm bg-background/80 [&::-webkit-search-cancel-button]:hidden"
+          className="h-9 pointer-coarse:min-h-11 pl-9 pr-8 text-base sm:text-sm bg-background/80 [&::-webkit-search-cancel-button]:hidden"
         />
         {value ? (
           <button

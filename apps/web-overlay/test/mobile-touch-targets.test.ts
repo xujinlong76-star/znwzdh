@@ -111,17 +111,17 @@ describe('P1 #10 触控目标：搜索与页脚', () => {
     expect(src).toContain('className="mt-3 min-h-11"')
   })
 
-  it('footer：3 列核心入口 + 法务 3 链接与备案号链接触控尺寸（共 19 链）', () => {
+  it('footer：移动端 2 列 / 桌面 3 列核心入口 + 法务与 /en 链接触控尺寸（共 19 链，移动端 44px）', () => {
     const src = read('src/components/footer.tsx')
     // 方案 C（2026-12-12）精简结构；2026-12-24 对账：页脚 19 链
     // = sitemap 静态页 17 条（STATIC_PATHS 18 条除 /marketplace/categories，
     // seo-internal-links 守卫要求全进页脚，含新增 /changelog）
-    // + 条件收录页 /cn-direct + 英文入口 /en，全不重复。每个链接 min-h-9(36px)，
-    // 备案号 min-h-11(44px)。
+    // + 条件收录页 /cn-direct + 英文入口 /en，全不重复。
+    // 双风格移植：390px 改两列、全部链接移动端升级为 min-h-11(44px)，桌面保持 min-h-9(36px) 3 列。
     expect(src).toContain('aria-label="页脚导航"')
-    expect(src).toContain('grid grid-cols-3')
+    expect(src).toContain('grid grid-cols-2 sm:grid-cols-3')
     expect(count(src, '<ul')).toBe(4)
-    expect(count(src, 'min-h-9')).toBe(19)
+    expect(count(src, 'min-h-11 sm:min-h-9')).toBe(19)
     expect(count(src, '<Link href=')).toBe(19)
     expect(src).not.toContain('min-h-6')
     expect(src).toContain('https://beian.miit.gov.cn/')
@@ -172,14 +172,18 @@ describe('P1 #10 触控目标：首页常驻控件', () => {
 })
 
 describe('P1 #10 触控目标：顶部工具栏与开关', () => {
-  it('navigation-toolbar：方案 C 收缩后 44×44 直接按钮 5 处 + DIY 钮加宽 h-11 w-12，零 h-9 w-9 回退', () => {
+  it('navigation-toolbar：方案 C 收缩后 44×44 直接按钮 5 处 + DIY 钮 ≥44px（带文字自适应宽），零 h-9 w-9 回退', () => {
     const src = read('src/components/navigation-toolbar.tsx')
-    // 方案 C（2026-12-12）：顶栏只留用户中心 + DIY 排版 + 更多（⋯），
-    // 今日/热榜/多选/主题/字号/展示模式全部收进「更多」下拉；
-    // #641 多平台实测把 DIY 钮加宽为 h-11 w-12（48px 宽、仍 44px 高），
-    // 故 h-11 w-11 由 6 处变 5 处（与 touch-target-baseline 同值）。
     expect(count(src, 'h-11 w-11')).toBe(5)
-    expect(src).toContain('h-11 w-12')
+    const diyMarker = src.indexOf('data-testid="diy-toggle-btn"')
+    expect(diyMarker, '缺少 data-testid="diy-toggle-btn"').toBeGreaterThan(-1)
+    const diyStart = src.lastIndexOf('<Button', diyMarker)
+    const diyEnd = src.indexOf('title={isEditingLayout', diyMarker)
+    expect(diyStart).toBeGreaterThan(-1)
+    expect(diyEnd).toBeGreaterThan(diyStart)
+    const diyTag = src.slice(diyStart, diyEnd)
+    expect(diyTag).toContain('h-11')
+    expect(diyTag).toContain('min-w-11')
     expect(src).not.toContain('h-9 w-9')
     // 全选入口随多选收进下拉菜单项，不再是行内 h-9 文本按钮
     expect(src).toContain('onClick={() => onSelectAllVisible()}')
@@ -266,8 +270,19 @@ describe('P1 #10 触控目标：卡片星标与分类区', () => {
 
   it('navigation-category-section：折叠/复制/图谱/筛选/子分类页签 44px', () => {
     const src = read('src/components/navigation-category-section.tsx')
-    // 2026-11-21：折叠钮视觉 28px（h-7 w-7），::before 扩 44px 触摸热区
-    expect(src).toContain('relative -ml-1 flex h-7 w-7 items-center justify-center')
+    // 2026-12-22 语义化改写：折叠钮已升级为移动端真实 44×44px（h-11 w-11）、
+    // 桌面 sm+ 收回紧凑 28px 并保留 ::before 扩区（sm:h-7 sm:w-7 + sm:before:absolute），
+    // 锚定 toggleCollapseCategory(category.id) 的 <button 开标签校验不回退。
+    const foldMarker = src.indexOf('onClick={() => toggleCollapseCategory(category.id)}')
+    expect(foldMarker, '缺少 toggleCollapseCategory 折叠按钮').toBeGreaterThan(-1)
+    const foldStart = src.lastIndexOf('<button', foldMarker)
+    const foldEnd = src.indexOf('aria-controls={categoryContentId}', foldMarker)
+    expect(foldStart).toBeGreaterThan(-1)
+    expect(foldEnd).toBeGreaterThan(foldStart)
+    const foldTag = src.slice(foldStart, foldEnd)
+    expect(foldTag).toContain('h-11 w-11')
+    expect(foldTag).toContain('sm:h-7 sm:w-7')
+    expect(foldTag).toContain('sm:before:absolute')
     expect(src).toContain('before:absolute')
     // 复制/图谱等按钮收口后视觉变小，触摸热区由 ::before 扩 44px
     expect(src).toContain('before:absolute')

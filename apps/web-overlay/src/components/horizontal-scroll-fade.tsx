@@ -232,7 +232,7 @@ export const HorizontalScrollFade = forwardRef<HTMLDivElement, HorizontalScrollF
           role={role}
           aria-label={role ? ariaLabel : undefined}
           onKeyDown={onKeyDown}
-          className={cn('overflow-x-auto no-scrollbar pl-0.5 pr-7', scrollClassName)}
+          className={cn('overflow-x-auto no-scrollbar pl-0.5 pr-9', scrollClassName)}
           style={maskStyle}
         >
           {children}

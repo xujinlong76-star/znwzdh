@@ -15,6 +15,7 @@ import { FontSizeToggle } from '@/components/font-size-toggle'
 import { HighContrastToggle } from '@/components/high-contrast-toggle'
 import { ElderModeToggle } from '@/components/elder-mode-toggle'
 import { DensityToggle } from '@/components/density-toggle'
+import { VisualStyleToggle } from '@/components/visual-style-toggle'
 
 interface AppearanceQuickPopoverProps {
   /** F4′：可选 tab，缺省 'appearance'；传 'guide' 时弹窗直接落在新手向导 Tab */
@@ -63,6 +64,14 @@ export function AppearanceQuickPopover({
         </div>
 
         <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
+            <div>
+              <p className="text-xs font-medium text-foreground">界面风格</p>
+              <p className="text-xs text-muted-foreground">索引编辑部 / 清朗工坊</p>
+            </div>
+            <VisualStyleToggle variant="compact" />
+          </div>
+
           <div className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1.5">
             <div>
               <p className="text-xs font-medium text-foreground">字号大小</p>

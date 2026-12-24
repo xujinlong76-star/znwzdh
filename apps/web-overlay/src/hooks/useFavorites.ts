@@ -400,6 +400,18 @@ export function useIsFavorite(siteId: string): boolean {
   )
 }
 
+/** 顶栏/导览条轻量收藏计数订阅：只读本地共享快照，SSR 恒返回 0，零额外接口请求 */
+export function useFavoriteCount(): number {
+  useEffect(() => {
+    ensureFavoritesInitialized()
+  }, [])
+  return useSyncExternalStore(
+    subscribeFavorites,
+    () => favoritesSnapshot.items.length,
+    () => 0,
+  )
+}
+
 /** 同步读取当前存储阻塞提示（供轻量 FavoriteButton 命令式点击检查） */
 export function getFavoritesStorageBlocked(): string | null {
   ensureFavoritesInitialized()

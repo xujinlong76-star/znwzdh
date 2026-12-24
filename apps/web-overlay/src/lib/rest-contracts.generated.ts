@@ -2391,11 +2391,21 @@ export interface SiteDecisionBatchResponse {
     health: {
       ok: boolean | null;
       lastCheckedAt: number | null;
+      checkedAgeMs?: number | null;
+      freshness?: "fresh" | "stale" | "unchecked";
       checks: number;
       okRate: number | null;
       trend: "stable" | "flaky" | "down" | null;
       [key: string]: unknown;
     };
+    popularity?: {
+      tier: string;
+      bandLabel: string;
+      dataDate: string;
+      stale: boolean;
+      basis?: string;
+      [key: string]: unknown;
+    } | null;
     [key: string]: unknown;
   }>;
   [key: string]: unknown;

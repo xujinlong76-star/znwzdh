@@ -68,6 +68,27 @@ export function countCategorySites(category: CountableCategory | undefined): num
 }
 
 /**
+ * 子分类展示计数单源（与 countCategorySites / 分类页 active 口径一致）。
+ * - 父分类处于预览裁剪 partial 态（previewTrimmed=true）时，sub.items 已被裁至上限，
+ *   必须以服务端写入的 sub.totalCount 为准，禁止把裁剪数组长度冒充真实站点数；
+ * - 完整态优先数 active 在架条目（broken/pending/disabled 不计入）；
+ * - 索引占位（sub.items === undefined）退回 sub.totalCount。
+ */
+export function countSubCategorySites(
+  sub: { items?: unknown[] | null; totalCount?: number } | undefined,
+  parentPreviewTrimmed = false,
+): number {
+  if (!sub) return 0;
+  if (parentPreviewTrimmed && typeof sub.totalCount === 'number') {
+    return sub.totalCount;
+  }
+  if (Array.isArray(sub.items)) {
+    return countCountableItems(sub.items);
+  }
+  return typeof sub.totalCount === 'number' ? sub.totalCount : 0;
+}
+
+/**
  * 截断态分区高度估算（P1-7）：懒挂载占位块应与真实截断渲染等高，否则滚动/锚点跳动。
  *
  * 旧公式按 min(count, 6) 封顶（最多 2 行、288px），与真实截断高度（每组 4 张卡、

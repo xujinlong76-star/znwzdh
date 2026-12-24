@@ -5,6 +5,7 @@
  * similar-sites.ts 再导出全部公开名，调用方无感。
  */
 import type { Site, SiteRelation, SiteRelationType } from "./types.ts";
+import type { alternativeHealthGate } from "./alternative-gate.ts";
 
 export type SimilarScopeFilter = "all" | "same-category" | "cross-category";
 export type SimilarSortBy = "similarity" | "popularity" | "latency" | "tags";
@@ -78,6 +79,11 @@ export interface SimilarSiteMatch {
   sameParentCategory: boolean;
   relationType: SiteRelationType | null;
   relationNote: string | null;
+  /** 平替分级宣称：策展 alternative 边=A「对标平替」，无边候选=C「同类站点」永不冒充 A */
+  tier?: "A" | "C";
+  claimLabel?: string;
+  /** core 单源健康门槛结论（alternative-gate.ts）；usableClaim 仅 active∧0<=age<=7天∧巡检 ok */
+  healthGate?: ReturnType<typeof alternativeHealthGate>;
   isOpenSource: boolean;
   isHealthy: boolean;
   /** 是否与目标站同属一个品牌/主域矩阵（如 docs.github.com / 豆瓣音乐） */
@@ -131,6 +137,8 @@ export interface SimilarSitesReport {
   target: SimilarSiteTargetProfile | null;
   summary: SimilarSitesSummary;
   items: SimilarSiteMatch[];
+  /** 返回集至少一条 healthGate.usableClaim 才支撑「仍可正常使用」宣称 */
+  carryoverUsable?: boolean;
   /** 上下游/生态搭配工具（供「同质平替 + 生态搭配」双栏视图） */
   ecosystemItems?: SimilarSiteMatch[];
   /** 自然语言约束型找平替解析结果 */
@@ -154,6 +162,8 @@ export interface ComputeSimilarSitesOptions {
   audienceOverlapById?: ReadonlyMap<string, number>;
   /** 目标站点的知识图谱关系边 */
   targetRelations?: readonly SiteRelation[];
+  /** 健康门槛判定时刻（ms）；缺省取函数内 Date.now()，注入供可测性 */
+  now?: number;
 }
 
 const STOPWORDS = new Set([

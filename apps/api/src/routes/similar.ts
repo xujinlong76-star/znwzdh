@@ -11,12 +11,14 @@
 import type { FastifyPluginAsync } from "fastify";
 import { safeFetch } from "@navhub/ai";
 import {
+  alternativeHealthGate,
   classifySimilarScenario,
   computeSimilarSitesForTarget,
   computeTopicSimilarSites,
   extractDecisionAttributes,
   extractHtmlPageMetadata,
   formatSiteDisplayTarget,
+  isExcludedAlternativeTarget,
   isSameBrandSite,
   looksLikeExternalDomainQuery,
   normalizeSiteHost,
@@ -65,6 +67,10 @@ interface SimilarSuggestionItem {
     url: string;
     iconKey: string | null;
     similarityPercent: number;
+    /** suggestions 无策展边，一律 C「同类站点」不冒充 A「对标平替」 */
+    tier: "C";
+    claimLabel: string;
+    healthGate: ReturnType<typeof alternativeHealthGate>;
   }>;
 }
 
@@ -75,6 +81,7 @@ function computeSuggestionTopAlternatives(
   sitesByParent: ReadonlyMap<string, Site[]>,
   sitesByTag: ReadonlyMap<string, Site[]>,
   catById: ReadonlyMap<string, Category>,
+  now: number,
 ): {
   similarCount: number;
   topAlternatives: SimilarSuggestionItem["topAlternatives"];
@@ -82,18 +89,26 @@ function computeSuggestionTopAlternatives(
   const cat = catById.get(target.categoryId);
   const parentId = cat?.parentId ?? target.categoryId;
   const candidateMap = new Map<string, Site>();
+  // 平替健康门槛（321 §3 A2）：候选池含 broken（isPubliclyVisibleSite），
+  // 打分/池化截断之前先剔 broken/巡检 dead 档（core 单源谓词），
+  // similarCount 与 Top-3 均按门槛后集计，召回不缩水。
+  const addCandidate = (s: Site, cap: number) => {
+    if (s.id === target.id || candidateMap.size >= cap) return;
+    if (isExcludedAlternativeTarget(s, now)) return;
+    candidateMap.set(s.id, s);
+  };
   for (const s of sitesByCategory.get(target.categoryId) ?? []) {
-    if (s.id !== target.id) candidateMap.set(s.id, s);
+    addCandidate(s, Number.POSITIVE_INFINITY);
   }
   for (const s of sitesByParent.get(parentId) ?? []) {
-    if (s.id !== target.id && candidateMap.size < 180) candidateMap.set(s.id, s);
+    addCandidate(s, 180);
   }
   const targetTags = new Set((target.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean));
   for (const tag of targetTags) {
     const tagged = sitesByTag.get(tag) ?? [];
     if (tagged.length > 260) continue; // 跳过过泛标签
     for (const s of tagged) {
-      if (s.id !== target.id && candidateMap.size < 220) candidateMap.set(s.id, s);
+      addCandidate(s, 220);
     }
   }
 
@@ -123,6 +138,9 @@ function computeSuggestionTopAlternatives(
       url: site.url,
       iconKey: site.iconKey ?? null,
       similarityPercent: score,
+      tier: "C" as const,
+      claimLabel: "同类站点",
+      healthGate: alternativeHealthGate(site, now),
     })),
   };
 }
@@ -558,6 +576,7 @@ export const similarRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (app
           sitesByParent,
           sitesByTag,
           catById,
+          now,
         );
         return {
           id: s.id,

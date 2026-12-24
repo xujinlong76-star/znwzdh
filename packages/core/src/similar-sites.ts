@@ -14,6 +14,7 @@
  *   - 每条推荐都附带可解释的匹配维度拆解（breakdown）与匹配理由（reasons）。
  */
 import type { Category, Site, SiteRelation, SiteRelationType } from "./types.ts";
+import { alternativeHealthGate, isExcludedAlternativeTarget } from "./alternative-gate.ts";
 import {
   normalizeSiteHost, extractRegistrableDomain, formatSiteDisplayTarget, extractDecisionAttributes, extractSimilarityTokens, isSiteOpenSource, isSiteHealthy, isSameBrandSite, sitePopularityScore, computeSiteRankings, normalizeUrlTargetKey,
 } from "./similar-sites-helpers.ts";
@@ -188,9 +189,14 @@ export function computeSimilarSitesForTarget(
   const sort = options.sort ?? "similarity";
   const categoryFilter = options.categoryId?.trim() || "";
   const tagFilter = options.tag?.trim().toLowerCase() || "";
+  const now = options.now ?? Date.now();
 
+  // 平替健康门槛（321 §3 A1）：broken/巡检 dead 档候选不入选，与
+  // relations/rank 同一 core 单源谓词；过滤在池化/截断之前，召回不缩水。
+  // healthyOnly/isSiteHealthy 是另一正交口径（用户显式「只看健康」筛选），
+  // 语义不变、不与门槛合并。
   const activeSites = allSites.filter(
-    (s) => s.status === "active" && s.enabled !== false && !s.deletedAt,
+    (s) => s.status === "active" && s.enabled !== false && !s.deletedAt && !isExcludedAlternativeTarget(s, now),
   );
   const categoryById = new Map<string, Category>();
   for (const c of categories) categoryById.set(c.id, c);
@@ -418,6 +424,11 @@ export function computeSimilarSitesForTarget(
       sameParentCategory,
       relationType: rel?.relationType ?? null,
       relationNote: rel?.note ?? null,
+      // 策展 alternative 边才宣称 A「对标平替」；无边/非 alternative 候选
+      // 一律 C「同类站点」，similarityPercent 是同类相似度、不是平替宣称。
+      tier: rel?.relationType === "alternative" ? "A" : "C",
+      claimLabel: rel?.relationType === "alternative" ? "对标平替" : "同类站点",
+      healthGate: alternativeHealthGate(cand, now),
       isOpenSource: candOpenSource,
       isHealthy: isSiteHealthy(cand),
       isSameBrand,
@@ -542,6 +553,7 @@ export function computeSimilarSitesForTarget(
     })
     .slice(0, 12);
 
+  const items = filtered.slice(0, limit);
   return {
     matchType: "exact-site",
     query: target.url,
@@ -567,7 +579,8 @@ export function computeSimilarSitesForTarget(
         .slice(0, 10),
       signalMode: hasAnyVector ? "hybrid-vector" : "hybrid-lexical",
     },
-    items: filtered.slice(0, limit),
+    items,
+    carryoverUsable: items.some((item) => item.healthGate?.usableClaim),
     ecosystemItems,
   };
 }
@@ -669,8 +682,11 @@ export function computeTopicSimilarSites(
 ): SimilarSitesReport {
   const limit = Math.max(1, Math.min(48, Math.trunc(options.limit ?? 24)));
   const q = (rawQuery || "").trim();
+  const now = options.now ?? Date.now();
+  // 与目标报告同门槛（321 §3 A1）：broken/dead 不入选，过滤在池化之前；
+  // healthyOnly 正交口径不变。
   const activeSites = allSites.filter(
-    (s) => s.status === "active" && s.enabled !== false && !s.deletedAt,
+    (s) => s.status === "active" && s.enabled !== false && !s.deletedAt && !isExcludedAlternativeTarget(s, now),
   );
   const categoryById = new Map<string, Category>();
   for (const c of categories) categoryById.set(c.id, c);
@@ -723,6 +739,10 @@ export function computeTopicSimilarSites(
       sameParentCategory: false,
       relationType: null,
       relationNote: null,
+      // 主题发现无策展边，一律 C「同类站点」不冒充 A/B
+      tier: "C",
+      claimLabel: "同类站点",
+      healthGate: alternativeHealthGate(cand, now),
       isOpenSource: isSiteOpenSource(cand),
       isHealthy: isSiteHealthy(cand),
       isSameBrand: false,
@@ -780,6 +800,7 @@ export function computeTopicSimilarSites(
     if (options.healthyOnly && !item.isHealthy) return false;
     return true;
   });
+  const resultItems = filtered.slice(0, limit);
 
   return {
     matchType: "topic-discovery",
@@ -802,7 +823,8 @@ export function computeTopicSimilarSites(
       categories: [...catCounts.values()].sort((a, b) => b.count - a.count).slice(0, 10),
       signalMode: hasAnyVector ? "hybrid-vector" : "hybrid-lexical",
     },
-    items: filtered.slice(0, limit),
+    items: resultItems,
+    carryoverUsable: resultItems.some((item) => item.healthGate?.usableClaim),
     ecosystemItems: [],
   };
 }

@@ -408,3 +408,192 @@ describe("A 级 relations 平替门槛（149 §5）", () => {
     });
   });
 });
+
+/**
+ * 图谱 slice 超取补位守卫（369 B 方案，2026-12-24 第410线）。
+ *
+ * store 先 slice(0,maxNeighbors) 再由路由剔 dead/broken alternative 时，
+ * 被剔边占位不补位：N=3 且前 3 全失效时图谱返回 0 条邻居。B 方案路由层
+ * 超取 min(4N,200) 后剔再截回 N（store 零改动、语义不放宽）；窗口剔除率
+ * <=75% 且有货时填满 N，>75% 残余缩水有界登记、不冒充精确修复。
+ * 夹具新源站独立建、confidence 显式定序、ext host 首字母互异。
+ */
+describe("图谱 slice 超取补位（369 B 方案）", () => {
+  type GraphEdge = {
+    source: string;
+    target: string;
+    relationType: string;
+    tier?: string;
+    healthGate?: { state: string; usableClaim: boolean; lastCheckedAt: number | null };
+  };
+  type GraphNode = { id: string; url?: string };
+
+  const mkSite = async (slug: string, title: string, extra: Record<string, unknown> = {}) => {
+    const categoryId = await ctx.repo.ensureUncategorized();
+    return ctx.repo.createSite({
+      url: `https://${slug}.example.com`,
+      title,
+      description: `${title} 描述`,
+      categoryId,
+      tags: ["工具"],
+      ...extra,
+    } as never);
+  };
+  const altTo = (
+    target: { id: string; url: string },
+    title: string,
+    confidence: number,
+    relationType: "alternative" | "related" = "alternative",
+  ) => ({
+    targetSiteId: target.id,
+    targetTitle: title,
+    targetUrl: target.url,
+    relationType,
+    confidence,
+  });
+  const graphOf = async (sourceId: string, query = "") => {
+    const res = await app.inject({ method: "GET", url: `/api/sites/${sourceId}/graph${query}` });
+    expect(res.statusCode).toBe(200);
+    return res.json() as { centerSiteId: string; nodes: GraphNode[]; edges: GraphEdge[] };
+  };
+
+  it("① id 路补位：前 3 全失效时超取窗口内 fresh/bot/stale 补满 maxNeighbors=3", async () => {
+    const source = await mkSite("gsidsource", "图谱补位id源站");
+    const dead = await mkSite("gsiddead", "补位巡检失效站");
+    const broken = await mkSite("gsidbroken", "补位已标记失效站");
+    const deleted = await mkSite("gsiddeleted", "补位已软删站");
+    const fresh = await mkSite("gsidfresh", "补位新鲜可用站");
+    const bot = await mkSite("gsidbot", "补位疑似反爬站");
+    const stale = await mkSite("gsidstale", "补位过期巡检站");
+    await health(dead.id, 404, false);
+    await health(dead.id, 404, false);
+    await ctx.repo.updateSite(broken.id, { status: "broken" });
+    await health(fresh.id, 200, true);
+    await health(bot.id, 403, false, "BOT_BLOCKED: 两层探活均被拒，需浏览器层复核");
+    await health(stale.id, 200, true);
+    await ctx.repo.run("UPDATE sites SET last_checked_at = ? WHERE id = ?", [Date.now() - 8 * DAY, stale.id]);
+    await ctx.repo.setSiteRelations(source.id, [
+      altTo(dead, "补位巡检失效站", 0.99),
+      altTo(broken, "补位已标记失效站", 0.98),
+      altTo(deleted, "补位已软删站", 0.97),
+      altTo(fresh, "补位新鲜可用站", 0.5),
+      altTo(bot, "补位疑似反爬站", 0.49),
+      altTo(stale, "补位过期巡检站", 0.48),
+    ]);
+    await ctx.repo.deleteSite(deleted.id);
+
+    const body = await graphOf(source.id, "?maxNeighbors=3");
+    const altEdges = body.edges.filter((e) => e.relationType === "alternative");
+    expect(altEdges).toHaveLength(3);
+    expect(altEdges.map((e) => e.target)).toEqual([fresh.id, bot.id, stale.id]);
+    expect(new Set(body.nodes.map((n) => n.id))).toEqual(new Set([source.id, fresh.id, bot.id, stale.id]));
+    expect(altEdges[0]?.healthGate).toMatchObject({ state: "fresh-accessible", usableClaim: true });
+    expect(altEdges[1]?.healthGate).toMatchObject({ state: "suspect-bot", usableClaim: false });
+    expect(altEdges[2]?.healthGate).toMatchObject({ state: "stale", usableClaim: false });
+  });
+
+  it("② ext 路补位：前 2 ext 边命中 dead/broken 时 fresh 与站外 unchecked 补满 maxNeighbors=2", async () => {
+    // 源站先建：targetUrl 尚解析不到站内目标，关系行 target_site_id 为 NULL，
+    // 图谱生成 ext- 节点；目标站随后建站不回填，路由按节点 url 解析判定。
+    const source = await mkSite("gsextsource", "图谱补位ext源站", {
+      relations: [
+        { targetTitle: "ext补位失效站", targetUrl: "https://a-gsdead.example.com", relationType: "alternative", confidence: 0.99 },
+        { targetTitle: "ext补位标记失效站", targetUrl: "https://c-gsbroken.example.com", relationType: "alternative", confidence: 0.98 },
+        { targetTitle: "ext补位新鲜站", targetUrl: "https://f-gsfresh.example.com", relationType: "alternative", confidence: 0.5 },
+        { targetTitle: "ext补位站外站", targetUrl: "https://z-gs-external.example.org", relationType: "alternative", confidence: 0.49 },
+      ],
+    });
+    const dead = await mkSite("a-gsdead", "ext补位失效站");
+    const broken = await mkSite("c-gsbroken", "ext补位标记失效站");
+    await mkSite("f-gsfresh", "ext补位新鲜站").then((fresh) => health(fresh.id, 200, true));
+    await health(dead.id, 404, false);
+    await health(dead.id, 404, false);
+    await ctx.repo.updateSite(broken.id, { status: "broken" });
+
+    const body = await graphOf(source.id, "?maxNeighbors=2");
+    const altEdges = body.edges.filter((e) => e.relationType === "alternative");
+    expect(altEdges).toHaveLength(2);
+    for (const e of altEdges) expect(e.target.startsWith("ext-")).toBe(true);
+    const nodeById = new Map(body.nodes.map((n) => [n.id, n]));
+    expect(altEdges.map((e) => nodeById.get(e.target)?.url)).toEqual([
+      "https://f-gsfresh.example.com",
+      "https://z-gs-external.example.org",
+    ]);
+    expect(altEdges[0]?.healthGate).toMatchObject({ state: "fresh-accessible", usableClaim: true });
+    expect(altEdges[1]?.healthGate).toMatchObject({ state: "unchecked", usableClaim: false });
+  });
+
+  it("③ 非 alternative 占位不剔：related 指向 dead 站保留，alternative fresh 补位", async () => {
+    const source = await mkSite("gsrelsource", "图谱补位related源站");
+    const dead = await mkSite("gsreldead", "related指向失效站");
+    const fresh = await mkSite("gsrelfresh", "related补位新鲜站");
+    await health(dead.id, 404, false);
+    await health(dead.id, 404, false);
+    await health(fresh.id, 200, true);
+    await ctx.repo.setSiteRelations(source.id, [
+      altTo(dead, "related指向失效站", 0.99, "related"),
+      altTo(dead, "related指向失效站", 0.98),
+      altTo(fresh, "related补位新鲜站", 0.5),
+    ]);
+
+    const body = await graphOf(source.id, "?maxNeighbors=2");
+    expect(body.edges).toHaveLength(2);
+    const related = body.edges.find((e) => e.relationType === "related");
+    expect(related?.target).toBe(dead.id);
+    expect(related?.tier).toBeUndefined();
+    const alt = body.edges.find((e) => e.relationType === "alternative");
+    expect(alt?.target).toBe(fresh.id);
+    expect(alt?.tier).toBe("A");
+  });
+
+  it("④ 上限不泄漏：60 条 fresh alternative 时 maxNeighbors=999 只回 50、无参只回 15", async () => {
+    const source = await mkSite("gsmanysource", "图谱上限源站");
+    const targets = [];
+    for (let i = 0; i < 60; i++) {
+      const slug = `gsmany${String(i).padStart(2, "0")}`;
+      const target = await mkSite(slug, `图谱上限新鲜站${i}`);
+      await health(target.id, 200, true);
+      targets.push(target);
+    }
+    await ctx.repo.setSiteRelations(
+      source.id,
+      targets.map((t, i) => altTo(t, `图谱上限新鲜站${i}`, 0.99 - i * 0.001)),
+    );
+
+    const capped = await graphOf(source.id, "?maxNeighbors=999");
+    expect(capped.edges.length).toBeLessThanOrEqual(50);
+    expect(capped.edges).toHaveLength(50);
+    const defaulted = await graphOf(source.id);
+    expect(defaulted.edges.length).toBeLessThanOrEqual(15);
+    expect(defaulted.edges).toHaveLength(15);
+  });
+
+  it("⑤ 无缩水回归：总数小于 maxNeighbors 时返回集与顺序不变", async () => {
+    const source = await mkSite("gssmallsource", "图谱小量源站");
+    const first = await mkSite("gssmallfirst", "图谱小量第一站");
+    const second = await mkSite("gssmallsecond", "图谱小量第二站");
+    await health(first.id, 200, true);
+    await health(second.id, 200, true);
+    await ctx.repo.setSiteRelations(source.id, [
+      altTo(first, "图谱小量第一站", 0.9),
+      altTo(second, "图谱小量第二站", 0.8),
+    ]);
+
+    const body = await graphOf(source.id, "?maxNeighbors=15");
+    expect(body.edges.map((e) => e.target)).toEqual([first.id, second.id]);
+    expect(new Set(body.nodes.map((n) => n.id))).toEqual(new Set([source.id, first.id, second.id]));
+  });
+
+  it("⑥ 封顶纯函数：超取量 min(4N,200)，ext 解析分片并发 16", async () => {
+    const mod = (await import("../src/routes/relations.ts")) as {
+      graphFetchNeighbors?: (maxNeighbors: number) => number;
+      GRAPH_EXT_RESOLVE_BATCH?: number;
+    };
+    expect(typeof mod.graphFetchNeighbors).toBe("function");
+    expect(mod.graphFetchNeighbors!(1)).toBe(4);
+    expect(mod.graphFetchNeighbors!(2)).toBe(8);
+    expect(mod.graphFetchNeighbors!(15)).toBe(60);
+    expect(mod.graphFetchNeighbors!(50)).toBe(200);
+    expect(mod.GRAPH_EXT_RESOLVE_BATCH).toBe(16);
+  });
+});

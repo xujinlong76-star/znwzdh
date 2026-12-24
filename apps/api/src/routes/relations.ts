@@ -40,6 +40,19 @@ type GatedRelationRow = SiteRelation & {
 
 type AlternativeTargetSite = Awaited<ReturnType<AppContext["repo"]["findSiteByUrl"]>>;
 
+/**
+ * 图谱超取量（369 B 方案）：store 先 slice 再由路由剔 dead/broken
+ * alternative 时被剔边占位不补位，路由层超取 min(4N,200)、过门槛后
+ * 截回 maxNeighbors。窗口剔除率 <=75% 且有货时填满 N；>75% 残余
+ * 缩水有界登记，不冒充精确修复。封顶 200 不放大响应体（仍 <=N 边）。
+ */
+export function graphFetchNeighbors(maxNeighbors: number): number {
+  return Math.min(maxNeighbors * 4, 200);
+}
+
+/** 图谱 ext- 边 findSiteByUrl 分片并发上限（仅图谱面，GET 面不动）。 */
+export const GRAPH_EXT_RESOLVE_BATCH = 16;
+
 /** 一次解析全部 alternative 行的目标站（id 批量 + 无 id 行按 URL 精确解析）。 */
 async function resolveAlternativeTargets(
   ctx: AppContext,
@@ -183,7 +196,7 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     if (!site || !siteVisibleToCaller(ctx, req as never, site)) {
       return notFound(reply, "站点不存在");
     }
-    const graph = await ctx.repo.getSiteKnowledgeGraph(id, maxNeighbors);
+    const graph = await ctx.repo.getSiteKnowledgeGraph(id, graphFetchNeighbors(maxNeighbors));
     if (!graph) {
       return notFound(reply, "站点不存在");
     }
@@ -215,12 +228,14 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       ),
     ];
     const byUrl = new Map<string, AlternativeTargetSite>();
-    await Promise.all(
-      extUrls.map(async (url) => {
-        byUrl.set(url, await ctx.repo.findSiteByUrl(url).catch(() => null));
-      }),
-    );
-    const edges = graph.edges.flatMap((edge) => {
+    for (let i = 0; i < extUrls.length; i += GRAPH_EXT_RESOLVE_BATCH) {
+      await Promise.all(
+        extUrls.slice(i, i + GRAPH_EXT_RESOLVE_BATCH).map(async (url) => {
+          byUrl.set(url, await ctx.repo.findSiteByUrl(url).catch(() => null));
+        }),
+      );
+    }
+    const gatedEdges = graph.edges.flatMap((edge) => {
       if (edge.relationType !== "alternative") return [edge];
       if (edge.target.startsWith("ext-")) {
         const url = nodeById.get(edge.target)?.url;
@@ -248,6 +263,8 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
         },
       ];
     });
+    // 超取窗口过门槛后按原序截回 maxNeighbors，再清孤儿节点。
+    const edges = gatedEdges.slice(0, maxNeighbors);
     const referenced = new Set<string>([graph.centerSiteId]);
     for (const edge of edges) {
       referenced.add(edge.source);

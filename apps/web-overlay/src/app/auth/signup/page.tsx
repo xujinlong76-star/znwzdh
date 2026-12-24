@@ -249,6 +249,7 @@ function SignUpInner() {
             <CardFooter className="flex flex-col gap-2 pt-2 border-t border-border/50 text-center">
               <Link
                 href={`/auth/signin?callbackUrl=${encodeURIComponent(callbackUrl)}`}
+                rel="nofollow"
                 className="text-xs text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-1 px-2 transition-colors"
               >
                 <ArrowLeft className="w-3 h-3" />

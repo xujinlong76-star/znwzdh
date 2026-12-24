@@ -217,7 +217,7 @@ export default function PublicPageManager({
             </p>
             <div>
               <Button asChild size="sm" className="min-h-11">
-                <Link href="/auth/signin?callbackUrl=/favorites">
+                <Link href="/auth/signin?callbackUrl=/favorites" rel="nofollow">
                   登录并发布我的首个公开导航页
                   <ArrowRight className="ml-1.5 size-4" aria-hidden />
                 </Link>

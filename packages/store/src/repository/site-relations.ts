@@ -1,5 +1,5 @@
 import type { Repository } from "../repository.ts";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { containsLike } from "../sql-like.ts";
 import {
   CONTROLLED_RELATION_TYPES,
@@ -188,7 +188,13 @@ export async function getSiteKnowledgeGraph(
   const categoryTitles = new Map((await repo.listCategories()).map((c) => [c.id, c.title] as const));
   for (const rel of slice) {
     const meta = CONTROLLED_RELATION_TYPES[rel.relationType] ?? CONTROLLED_RELATION_TYPES.related;
-    const targetId = rel.targetSiteId ?? `ext-${Buffer.from(rel.targetUrl).toString("base64url").slice(0, 12)}`;
+    // ext- id 按完整 targetUrl 哈希：旧截断 base64 前 12 字符只编码
+    // "https://"+host 首字母，同首字母站外节点碰撞合并。sha256 前 32
+    // 位十六进制（128 位）同 url 确定同 id、异 url 实际不碰撞；id 只在
+    // 图谱响应现算不落库，消费者仅按 ext- 前缀分流，改形不破引用。
+    const targetId =
+      rel.targetSiteId ??
+      `ext-${createHash("sha256").update(rel.targetUrl).digest("hex").slice(0, 32)}`;
     if (!nodesMap.has(targetId)) {
       let catTitle: string | undefined;
       let iconKey: string | null = null;

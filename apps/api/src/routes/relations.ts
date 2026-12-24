@@ -194,7 +194,7 @@ export const relationRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     // 行）再判定——metadata 兜底行命中站内 dead/broken 时图谱与 GET
     // 一致剔除，命中可用目标标真实 healthGate；解析不到（站外未知或
     // 软删）无存活证据保留并标 unchecked，不另造「软删剔除」。ext- id
-    // 是截断 base64 不可解码，必须用节点 url 解析。非 alternative 边
+    // 是 targetUrl 哈希不可反推，必须用节点 url 解析。非 alternative 边
     // 不是平替宣称，不动。
     const now = Date.now();
     const altTargetIds = [

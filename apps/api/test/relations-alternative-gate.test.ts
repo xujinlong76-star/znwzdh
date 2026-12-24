@@ -74,9 +74,8 @@ beforeAll(async () => {
   // ext- 源站须在目标站建站之前创建：写入时 targetUrl 解析不到站内目标，
   // 关系行 target_site_id 为 NULL，图谱生成 ext- 节点（321 §4 旁路形态）。
   // 目标站随后建站不会回填该行，图谱须按节点 url 解析判定。
-  // 目标 host 首字母须互异：store ext- id 是 base64url(targetUrl) 前 12
-  // 字符，只编码到 host 首字母，同首字母 ext 节点会碰撞合并（store 域
-  // 登记另单，本线不碰 store）；夹具用 d/f/b/x/z 五个首字母绕开碰撞。
+  // 夹具目标用 d/f/b/x/z 五个首字母（历史绕开旧截断 base64 ext- id
+  // 同首字母碰撞；363 已改完整 url 哈希，首字母互异不再必需，保留夹具）。
   await mk("relextsource", "图谱ext源站", {
     relations: [
       { targetTitle: "巡检已失效对标平替", targetUrl: "https://d-extdead.example.com", relationType: "alternative" },

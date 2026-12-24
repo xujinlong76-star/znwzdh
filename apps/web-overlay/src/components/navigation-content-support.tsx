@@ -162,3 +162,13 @@ export function CategoryLoadingFallback({
     </section>
   )
 }
+
+/** 打开回收站/恢复中心：先进编辑态，再延时派发事件等弹窗挂载。 */
+export function openRecoveryCenter(setIsEditingLayout: (v: boolean) => void): void {
+  setIsEditingLayout(true)
+  setTimeout(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('navhub:open-recovery-center', { detail: { tab: 'trash' } }))
+    }
+  }, 80)
+}

@@ -1,7 +1,13 @@
 import type { HubSite } from '@/lib/navhub-api/types';
+import { directSubLinks, sortSubLinks } from '../site-sub-links'
 import { clampMetaTitle } from './meta-title'
 
-export const SITE_DESCRIPTION_MIN = 20
+/**
+ * 扩写门槛（2026-12-24 ㉓规格）：种子句 <120 字进入真实字段槽位拼装，
+ * ≥120 字视为编辑已写满、原样用（截 160）。旧门槛 20 使 20–40 字一句话
+ * 种子原样输出，详情摘要均值约 31 字、信息量低且不带分类/标签/子站。
+ */
+export const SITE_DESCRIPTION_MIN = 120
 export const SITE_DESCRIPTION_MAX = 160
 
 /**
@@ -22,46 +28,137 @@ export function clampMetaDescription(
 }
 
 /**
- * 站点详情 meta description：原始描述够长就直接用；短于 20 字时**保留原句
- * 开头**、只补分类/标签等真实字段扩展到可读长度（与 categoryMetaDescription
- * 同一范式）。旧版整句丢弃换模板，导致 201/298 站（67.4%）的搜索摘要与分享
- * 卡片千篇一律、看不出各站是干什么的；业界共识也是每页摘要必须唯一具体，
- * 重复模板是最常见的失败。不编造评分、排名、安装量，也不使用「最好 / 必备 /
- * 第一」这类词。空描述时仍用站点名 + 真实字段兜底，绝不留白。
+ * 站点详情 meta description 扩写（2026-12-24 ㉓规格，目标带 120–160）：
+ * 种子句 <120 字时保留原句开头，按槽位拼真实字段——子站常用入口
+ * （actions 经 directSubLinks+sortSubLinks，与详情页可见区块同源同序）、
+ * 分类/标签、唯一允许的全站共用导航句、核验事实后缀；槽位缺数据整槽
+ * 省略，分类缺失不再退「导航」凑字。拼后仍 <120 是诚实降级（宁短勿假），
+ * 禁填充语/同义重复凑字；超 160 按槽位优先级整槽丢弃（先导航句、再减
+ * 子站 label、再减标签），不 slice 硬切半句，broken 前缀与本义句不截。
+ * 不编造评分、排名、流量宣称，价格只许走核验事实通道。
+ *
+ * 同名站消歧：metadata 层拿不到同名组判定数据，简化口径为全档带
+ * hostname 槽（真实标识、种子已含域名时省略）——200 站抽样实测无此槽
+ * 时同种子同分类站产出完全相同的摘要（7/188），且 B 档中位仅 72 字；
+ * 带域名后重复清零、中位进 80+（证据见 PR 抽样统计）。
  */
+export interface SiteMetaDescriptionOptions {
+  /** broken 站失效明示前缀（brokenSiteNotice.summary），居首且完整保留 */
+  brokenSummary?: string | null
+}
+
+const SITE_NAV_SLOT = '本页提供官网入口、简介与同类站点导航。'
+
+function hostnameOf(url: string | null | undefined): string {
+  if (!url) return ''
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ''
+  }
+}
+
 export function siteMetaDescription(
-  site: Pick<HubSite, 'title' | 'description' | 'seoDescription' | 'tags'>,
+  site: Pick<HubSite, 'title' | 'description' | 'seoDescription' | 'tags'> & {
+    url?: string | null
+    actions?: HubSite['actions']
+  },
   categoryName: string | null,
   factFields?: MetaFactField[] | null,
+  options?: SiteMetaDescriptionOptions,
 ): string {
-  // seoDescription 是详情 meta 专用文案（120–160字），优先于短 description；
-  // 缺失/空白退回 description 旧合成口径。
+  // seoDescription 是详情 meta 专用文案，最高优先级（#1535）：非空时
+  // 原样用、不进槽位扩写（编辑已写定的专用文案不拼通用槽位稀释，
+  // 宁短勿假）；缺失/空白才以 description 为种子走下方扩写兜底。
   const seo = (site.seoDescription ?? '').trim()
   const raw = seo || (site.description ?? '').trim()
-  // 核验事实后缀（轮次27）：预留后缀长度截断正文，保证后缀完整不被切半句；
-  // 后缀本身过长（>90）时放弃后缀，宁缺勿挤掉站点本身是干什么的。
+  const broken = (options?.brokenSummary ?? '').trim()
+  // 核验事实后缀：预留后缀长度，后缀本身过长（>90）时放弃，宁缺勿挤正文。
   const factRaw = verifiedFactMetaSuffix(factFields)
   const factSuffix = factRaw.length > 0 && factRaw.length <= 90 ? factRaw : ''
-  if (raw.length >= SITE_DESCRIPTION_MIN) {
-    if (!factSuffix) return raw.slice(0, SITE_DESCRIPTION_MAX)
-    const body = raw.slice(0, SITE_DESCRIPTION_MAX - factSuffix.length - 1).replace(/[。？！.!?]?$/, '。')
-    return `${body}${factSuffix}`
+
+  // seoDescription 专用文案或种子句已写满（≥120）：原样用，只为
+  // broken 前缀/事实后缀预留长度截正文，不进槽位扩写。
+  if (seo || raw.length >= SITE_DESCRIPTION_MIN) {
+    const budget = SITE_DESCRIPTION_MAX - broken.length - factSuffix.length
+    const body =
+      raw.length <= budget
+        ? raw
+        : raw.slice(0, Math.max(0, budget - 1)).replace(/[。？！.!?]?$/, '。')
+    return `${broken}${body}${factSuffix}`.slice(0, SITE_DESCRIPTION_MAX)
   }
 
-  const category = categoryName?.trim() || '导航'
-  const tags = (site.tags ?? [])
-    .map((tag) => tag.trim())
-    .filter(Boolean)
-    .slice(0, 3)
-  const tagPart = tags.length > 0 ? `相关标签：${tags.join('、')}。` : ''
-  const suffix = `收录于${category}分类，提供官网入口、同类站点与标签导航。${tagPart}`
-  // 短描述是真实编辑内容（多为 10–19 字的完整短句），保留原句开头再扩展；
-  // 原句已带句末标点时不重复加「。」。
-  if (raw.length > 0) {
-    const sep = /[。？！.!?]$/.test(raw) ? '' : '。'
-    return `${raw}${sep}${suffix}${factSuffix}`.slice(0, SITE_DESCRIPTION_MAX)
+  const title = (site.title ?? '').trim()
+  const hostname = hostnameOf(site.url)
+  const category = categoryName?.trim() || ''
+  // 标签：去重、去与站名/分类名重复，取前 4（规格 §2）。
+  const tags = [...new Set((site.tags ?? []).map((t) => t.trim()).filter(Boolean))]
+    .filter((t) => t !== title && t !== category)
+    .slice(0, 4)
+  // 子站 label：知名度前 4；label 与站名相同、或为站名子串（不提供新
+  // 信息）时剔除；「百度地图」这类站名+功能名的 label 保留——按字面
+  // 「互为子串」会把生态大站子站槽整槽剔空，与规格意图相悖。
+  // 同 label 不同 URL 去重（2026-12-24 复核小瑕疵）：摘要里重复入口名是噪音。
+  const allLabels = [
+    ...new Set(
+      sortSubLinks(directSubLinks(site.actions))
+        .map((link) => link.label.trim())
+        .filter((label) => label && label !== title && !title.includes(label)),
+    ),
+  ]
+  const labels = allLabels.slice(0, 4)
+
+  const seedSentence = raw
+    ? /[。？！.!?]$/.test(raw)
+      ? raw
+      : `${raw}。`
+    : ''
+  // hostname 消歧槽（全档）：种子已含域名时不重复。
+  const hostnameSlot =
+    seedSentence && hostname && !seedSentence.includes(hostname)
+      ? `官网域名：${hostname}。`
+      : ''
+
+  let useLabels = labels
+  let useTags = tags
+  let includeNav = true
+  let includeFact = factSuffix.length > 0
+  let includeCategorySlot = true
+  const build = (): string => {
+    const subSlot =
+      useLabels.length > 0
+        ? // 「等」只在有未展示 label 时加（截断取 4 或超长减 label 后）；
+          // 全展示仍加「等」会暗示还有未列入口（2026-12-24 复核必修）。
+          `常用入口：${useLabels.join('、')}${allLabels.length > useLabels.length ? '等' : ''}。`
+        : ''
+    const catTagSlot = !includeCategorySlot
+      ? ''
+      : category
+        ? `收录于${category}分类${useTags.length > 0 ? `，标签：${useTags.join('、')}` : ''}。`
+        : useTags.length > 0
+          ? `标签：${useTags.join('、')}。`
+          : ''
+    const slots = `${subSlot}${catTagSlot}`
+    // D 档空种子：「{title}（{hostname}）：」+槽位；无槽位时句号收尾接导航句。
+    const base = seedSentence
+      ? `${seedSentence}${hostnameSlot}`
+      : `${title}${hostname ? `（${hostname}）` : ''}${slots ? '：' : '。'}`
+    return `${broken}${base}${slots}${includeNav ? SITE_NAV_SLOT : ''}${includeFact ? factSuffix : ''}`
   }
-  return `${site.title}：${suffix}${factSuffix}`.slice(0, SITE_DESCRIPTION_MAX)
+  let composed = build()
+  while (composed.length > SITE_DESCRIPTION_MAX) {
+    if (includeNav) includeNav = false
+    else if (useLabels.length > 1) useLabels = useLabels.slice(0, -1)
+    else if (useTags.length > 1) useTags = useTags.slice(0, -1)
+    else if (useLabels.length === 1) useLabels = []
+    else if (useTags.length === 1) useTags = []
+    else if (includeFact) includeFact = false
+    else if (includeCategorySlot && category) includeCategorySlot = false
+    else break
+    composed = build()
+  }
+  // 病理兜底：broken+本义句本身超上限时才硬截（正常数据走不到）。
+  return composed.slice(0, SITE_DESCRIPTION_MAX)
 }
 
 /**

@@ -112,6 +112,25 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 悬停/SEO 文案新字段（2026-12-24 方案A）：可空，缺失退回 description。
   { table: "sites", column: "hover_description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "seo_description", sqlite: "TEXT", pg: "TEXT" },
+  // title_en 自基座就在 CREATE TABLE DDL 里但从未登记（与 description 同类）：
+  // slug 回填（migrateSiteSlugs / migrateCategorySlugs）是启动期第一个读它的
+  // 迁移，旧库缺列即在 openDb 硬抛 "no such column: title_en" 起不来。
+  { table: "sites", column: "title_en", sqlite: "TEXT", pg: "TEXT" },
+  { table: "categories", column: "title_en", sqlite: "TEXT", pg: "TEXT" },
+  // 同批基座列未登记（81 线审计）：dedupe 读取已防御，但 icon_key 写路径、
+  // 健康五列自动任务写回、截图队列、备份恢复 UPDATE 都是显式列名 SQL，
+  // 缺列旧库在这些特定路径必崩；categories.description/icon 被类目树
+  // 重构 INSERT 显式写，旧库首次跨 20261202 升级时启动必崩。一次补齐。
+  { table: "sites", column: "description_en", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "icon_key", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "screenshot_key", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "http_status", sqlite: "INTEGER", pg: "INTEGER" },
+  { table: "sites", column: "health_ok", sqlite: "INTEGER", pg: "BOOLEAN" },
+  { table: "sites", column: "latency_ms", sqlite: "INTEGER", pg: "INTEGER" },
+  { table: "sites", column: "redirect_to", sqlite: "TEXT", pg: "TEXT" },
+  { table: "sites", column: "health_error", sqlite: "TEXT", pg: "TEXT" },
+  { table: "categories", column: "description", sqlite: "TEXT", pg: "TEXT" },
+  { table: "categories", column: "icon", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "visit_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "last_visited_at", sqlite: "INTEGER", pg: "BIGINT" },
   { table: "sites", column: "trend_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },

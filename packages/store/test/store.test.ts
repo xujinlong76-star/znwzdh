@@ -1128,12 +1128,57 @@ describe("SQLite 集成：导航增强能力", () => {
     const Database = (await import("better-sqlite3")).default;
     const raw = new Database(oldPath);
     raw.exec("CREATE TABLE sites (id TEXT PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL, category_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', enabled INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, weight REAL NOT NULL DEFAULT 0, featured INTEGER NOT NULL DEFAULT 0, source TEXT, fts_tokens TEXT NOT NULL DEFAULT '', pinyin_full TEXT NOT NULL DEFAULT '', pinyin_initials TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
+    // 旧 categories 同样缺 title_en/slug/description/icon：migrateCategorySlugs
+    // 启动期读 categories.title_en，类目树重构 INSERT 显式写 description/icon，
+    // 未登记 ALTER 时旧库会在版本化迁移就崩（81 线同型全扫）。
+    raw.exec("CREATE TABLE categories (id TEXT PRIMARY KEY, anchor TEXT NOT NULL, parent_id TEXT, title TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)");
     raw.exec("CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT NOT NULL, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'admin', created_at INTEGER NOT NULL)");
+    // 预插旧行（slug/title_en 概念不存在的年代）：openDb 后 slug 必须被回填，
+    // 证明 slug 迁移真跑完，而不只是列被补上。
+    raw.prepare("INSERT INTO categories (id, anchor, parent_id, title, enabled, sort, created_at, updated_at) VALUES (?, ?, NULL, ?, 1, 0, ?, ?)")
+      .run("old-cat-1", "old-cat-1", "旧类目示例", 1700000000000, 1700000000000);
+    raw.prepare("INSERT INTO sites (id, url, title, category_id, status, enabled, sort, weight, featured, source, fts_tokens, pinyin_full, pinyin_initials, created_at, updated_at) VALUES (?, ?, ?, ?, 'active', 1, 0, 0, 0, NULL, '', '', '', ?, ?)")
+      .run("old-site-1", "https://example.com/old-site", "旧站示例", "old-cat-1", 1700000000000, 1700000000000);
     raw.close();
 
     const db2 = await openDb({ dialect: "sqlite", sqlitePath: oldPath });
     const cols = (db2.sqlite!.prepare("PRAGMA table_info(sites)").all() as Array<{ name: string }>).map((c) => c.name);
     expect(cols).toContain("visit_count");
+    // title_en 自基座就在 CREATE TABLE DDL 里但从未登记 COLUMN_ALTERS；
+    // #1476 的 migrateSiteSlugs 启动期读它，旧库缺列即 openDb 硬抛错。
+    expect(cols).toContain("title_en");
+    expect(cols).toContain("slug");
+    const oldSite = db2.sqlite!.prepare("SELECT slug FROM sites WHERE id = 'old-site-1'").get() as { slug: string | null };
+    expect(oldSite.slug).toBeTruthy();
+    const ccols = (db2.sqlite!.prepare("PRAGMA table_info(categories)").all() as Array<{ name: string }>).map((c) => c.name);
+    expect(ccols).toContain("title_en");
+    expect(ccols).toContain("slug");
+    const oldCat = db2.sqlite!.prepare("SELECT slug FROM categories WHERE id = 'old-cat-1'").get() as { slug: string | null };
+    expect(oldCat.slug).toBeTruthy();
+    expect(ccols).toContain("description");
+    expect(ccols).toContain("icon");
+    // 81 线审计的 sites 8 列同为基座 DDL 列未登记：icon_key 写路径与健康
+    // 五列自动任务在缺列旧库上特定路径必崩，逐列断言补齐（不许一列代表）。
+    for (const col of ["description_en", "icon_key", "screenshot_key", "http_status", "health_ok", "latency_ms", "redirect_to", "health_error"]) {
+      expect(cols).toContain(col);
+    }
+    // 行为断言：补上的列真可用——健康五列同形 UPDATE（health.ts 写回形状）
+    // 与 icon/screenshot/description_en UPDATE 回读一致，不只是列名存在。
+    db2.sqlite!.prepare("UPDATE sites SET http_status = ?, health_ok = ?, latency_ms = ?, redirect_to = ?, health_error = ? WHERE id = 'old-site-1'")
+      .run(200, 1, 123, "https://example.com/new", null);
+    db2.sqlite!.prepare("UPDATE sites SET icon_key = ?, screenshot_key = ?, description_en = ? WHERE id = 'old-site-1'")
+      .run("icons/old.png", "shots/old.png", "Old site");
+    const patched = db2.sqlite!.prepare("SELECT http_status, health_ok, latency_ms, redirect_to, health_error, icon_key, screenshot_key, description_en FROM sites WHERE id = 'old-site-1'").get() as Record<string, unknown>;
+    expect(patched).toEqual({
+      http_status: 200,
+      health_ok: 1,
+      latency_ms: 123,
+      redirect_to: "https://example.com/new",
+      health_error: null,
+      icon_key: "icons/old.png",
+      screenshot_key: "shots/old.png",
+      description_en: "Old site",
+    });
     const ucols = (db2.sqlite!.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>).map((c) => c.name);
     expect(ucols).toContain("email");
     expect(ucols).toContain("source");

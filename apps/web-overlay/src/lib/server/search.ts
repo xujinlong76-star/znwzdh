@@ -59,7 +59,13 @@ export async function loadSearchPage(
   q: string,
   page: number,
   tag?: string | null,
-  opts: { category?: string | null; facets?: Record<string, string[]>; nocorrect?: boolean } = {},
+  opts: {
+    category?: string | null
+    facets?: Record<string, string[]>
+    nocorrect?: boolean
+    region?: string | null
+    lang?: 'zh' | 'en' | null
+  } = {},
 ): Promise<SearchPageData> {
   // P1-3：/search 只取站点，浮层能搜到的插件在结果页凭空消失。
   // 与站点检索并行取插件（复用 GET /api/plugins/search，前 5 条）：
@@ -90,7 +96,13 @@ export async function loadSearchPage(
   }
   const [result, plugins] = await Promise.all([
     hubGet<HubSearchResult>(
-      searchApiPath(q, page, tag, { category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect }),
+      searchApiPath(q, page, tag, {
+        category: opts.category,
+        facets: opts.facets,
+        nocorrect: opts.nocorrect,
+        region: opts.region,
+        lang: opts.lang,
+      }),
       identityHeaders ? 0 : 60,
       10_000,
       identityHeaders,
@@ -109,7 +121,15 @@ export async function loadSearchPage(
   // 避免同一站点在正常结果与巡检分区各出现一次（如 Cursor 的两条记录）。
   if (!failed && page === 1 && q) {
     const broken = await hubGet<HubSearchResult>(
-      searchApiPath(q, page, tag, { status: 'broken', category: opts.category, facets: opts.facets, nocorrect: opts.nocorrect, record: false }),
+      searchApiPath(q, page, tag, {
+        status: 'broken',
+        category: opts.category,
+        facets: opts.facets,
+        nocorrect: opts.nocorrect,
+        region: opts.region,
+        lang: opts.lang,
+        record: false,
+      }),
     )
     const shownTitles = new Set(
       result.hits.map((hit) => hit.site?.title.trim().toLowerCase()).filter((title): title is string => !!title),

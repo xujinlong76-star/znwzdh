@@ -85,6 +85,13 @@ import { initialRevealCount, nextRevealCount } from '@/lib/progressive-reveal'
 import { prefersReducedMotion } from '@/lib/motion'
 import { RANKING_MODE_OPTIONS, sortCategoryItemsByMode } from './navigation-category-section-meta'
 export { RANKING_MODE_OPTIONS, sortCategoryItemsByMode } from './navigation-category-section-meta'
+import {
+  parseNavRegionCookie,
+  resolveRegionRankContext,
+} from '@/lib/site-locale/site-locale-rank'
+
+/** 首页中文试点默认地区上下文（SSR 与首帧一致，零水合分叉）。 */
+const DEFAULT_HOME_REGION_CTX = resolveRegionRankContext({ manual: 'CN', lang: 'zh' })
 
 export interface NavigationCategorySectionProps {
   category: CategoryNode | (NavigationItem & { isCustom?: boolean })
@@ -485,12 +492,22 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
    * 主线程会被排序吃满，拖拽明显掉帧。
    */
   const directCustomOrder = Array.isArray(siteOrderByCategory?.[category.id]) ? siteOrderByCategory[category.id] : undefined
+  // 仅在挂载后读取用户显式保存的 nav_region Cookie（无 Cookie 保持中文试点 CN，零跳转零水合分叉）。
+  const [regionCookie, setRegionCookie] = useState<string | null>(null)
+  useEffect(() => {
+    if (typeof document === 'undefined') return
+    setRegionCookie(parseNavRegionCookie(document.cookie))
+  }, [])
+  const activeRegionCtx = useMemo(
+    () => (regionCookie ? resolveRegionRankContext({ cookie: regionCookie, lang: 'zh' }) : DEFAULT_HOME_REGION_CTX),
+    [regionCookie],
+  )
   const sortedDirectItems = useMemo(() => {
-    const base = sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs)
+    const base = sortCategoryItemsByMode(directItems, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs, activeRegionCtx)
     return directCustomOrder && directCustomOrder.length > 0
       ? sortCategoryItemsWithOrder(base, directCustomOrder, categoryPinnedItemIds)
       : base
-  }, [directItems, directCustomOrder, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs])
+  }, [directItems, directCustomOrder, categoryPinnedItemIds, rankingMode, visitStats, rankingNowMs, activeRegionCtx])
 
   /**
    * 选中态查找用 Set：`.includes()` 是 O(n)，而它对**每张卡片**都要跑一次，
@@ -507,7 +524,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
         const subItems = ((subCategory.items || []) as NavigationSubItem[]).filter(
           (item) => bypassMaskTemporarily || !isSiteHidden(item.id)
         )
-        const base = sortCategoryItemsByMode(subItems, subPinnedItemIds, rankingMode, visitStats, rankingNowMs)
+        const base = sortCategoryItemsByMode(subItems, subPinnedItemIds, rankingMode, visitStats, rankingNowMs, activeRegionCtx)
         return {
           subCategory,
           subPinnedItemIds,
@@ -517,7 +534,7 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
               : base,
         }
       }),
-    [subCats, pinnedSiteIdsByCategory, siteOrderByCategory, rankingMode, visitStats, rankingNowMs, bypassMaskTemporarily, isSiteHidden]
+    [subCats, pinnedSiteIdsByCategory, siteOrderByCategory, rankingMode, visitStats, rankingNowMs, activeRegionCtx, bypassMaskTemporarily, isSiteHidden]
   )
 
   /**

@@ -76,13 +76,17 @@ export function loadCategorySites(
   limit = 60,
   offset = 0,
   revalidate = 60,
+  opts?: { region?: string | null; lang?: 'zh' | 'en' | null },
 ): Promise<CategorySearchResult | null> {
   // search 的 categoryId 过滤在 store 层已展开到后代（categoryWithDescendants），
   // 且按「id → slug → 唯一标题」顺序解析，所以类目页可以直接传 slug。
   // 必须显式限定 status=active：
   // 否则 broken/pending 也占分页名额，页面再过滤会让「存活 ≥N」误判、翻页漏站。
+  const extra =
+    (opts?.region ? `&region=${encodeURIComponent(opts.region)}` : '') +
+    (opts?.lang ? `&lang=${encodeURIComponent(opts.lang)}` : '')
   return hubGet<CategorySearchResult>(
-    `/api/search?q=&status=active&categoryId=${encodeURIComponent(idOrSlug)}&limit=${limit}&offset=${offset}`,
+    `/api/search?q=&status=active&categoryId=${encodeURIComponent(idOrSlug)}&limit=${limit}&offset=${offset}${extra}`,
     revalidate,
   )
 }

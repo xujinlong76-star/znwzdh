@@ -63,6 +63,24 @@
       "source": "packages/core/src/display-mode/migrate.ts",
       "target": "apps/web-overlay/src/lib/display-mode/migrate.ts",
       "why": "旧版展示配置 → DisplayConfigV2 迁移（migrateDisplayConfig），纯函数，只依赖同目录 types.ts；前端 useDisplayMode 直接消费（ARCH-01）"
+    },
+    {
+      "name": "site-locale",
+      "source": "packages/core/src/site-locale.ts",
+      "target": "apps/web-overlay/src/lib/site-locale/site-locale.ts",
+      "why": "INT-02 国际化数据模型与 INT-06 resolvePreference，供前端与 site-locale-rank 共用（单9）"
+    },
+    {
+      "name": "site-locale-label",
+      "source": "packages/core/src/site-locale-label.ts",
+      "target": "apps/web-overlay/src/lib/site-locale/site-locale-label.ts",
+      "why": "INT-03 无歧义 ccTLD 提取与标注，供 site-locale-rank 单一源复用（单9）"
+    },
+    {
+      "name": "site-locale-rank",
+      "source": "packages/core/src/site-locale-rank.ts",
+      "target": "apps/web-overlay/src/lib/site-locale/site-locale-rank.ts",
+      "why": "INT-09 地区优先+全球兜底可解释排序纯函数，首页/分类/搜索共用（单9）"
     }
   ],
   "adapter": [

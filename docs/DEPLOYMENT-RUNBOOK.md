@@ -129,9 +129,25 @@ export NAVHUB_ALLOW_DROP_USELESS_20261211=1
 ## 5.1 静态预压缩与 HTML 缓存口径（2026-12-16 容量专项）
 
 - 打包期预压缩：`node scripts/precompress-static.mjs apps/web/.next/static apps/web/public`
-  生成 `.gz`（gzip level 9）；nginx 静态 location 加 `gzip_static on;`
-  后零 CPU 直出。服务器 nginx 无 Brotli 模块、现压 level 4，
-  预压实测首页 HTML 162205B（level 4）→ 154337B（level 9）。
+  生成 `.gz`（gzip level 9）与 `.br`（brotli quality 11，2026-12-24 起）；
+  nginx 静态 location 加 `gzip_static on;` 后零 CPU 直出。服务器
+  nginx 无 Brotli 模块、现压 level 4，预压实测首页 HTML
+  162205B（level 4）→ 154337B（level 9）。
+- Brotli 分层（2026-12-24，SEO 审计「无 brotli」）：API 响应已由
+  `apps/api/src/http-compression.ts` 代码侧协商 br（quality 5，
+  同 q 优先 br、gzip 回落），不依赖 nginx 模块，部署 api 即生效，
+  验收 `curl -sI -H 'Accept-Encoding: br' <api 大 JSON 端点>` 看
+  `content-encoding: br`。Web HTML/静态仍走 nginx gzip；要全站
+  br 须给宝塔 nginx 装 ngx_brotli（宝塔软件商店 nginx 编译参数
+  加 brotli 模块或换带模块的构建，属生产变更、单独窗口执行），
+  装后静态 location 加 `brotli_static on;`（.br 已随打包预生成）、
+  HTML location 加 `brotli on; brotli_comp_level 5; brotli_types
+  text/html text/css application/javascript application/json
+  image/svg+xml;`，`nginx -t` 过才 reload，验收
+  `curl -sI -H 'Accept-Encoding: br' https://www.58q8.com/` 看
+  `content-encoding: br` 且首页完整；回滚删 brotli 指令 reload
+  即可（.br 文件闲置无害）。未装模块前禁止写 brotli 指令，
+  nginx 会因 unknown directive 拒绝启动。
 - **HTML 不进 nginx proxy_cache**：CSP nonce 按请求生成，缓存 HTML
   会共享 nonce（抓缓存页即可学到），削弱 XSS 防护。上游
   `private, no-store` 使现有 proxy_cache 配置永不命中（X-Cache

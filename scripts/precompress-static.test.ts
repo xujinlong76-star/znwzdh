@@ -9,7 +9,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { gunzipSync } from "node:zlib";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 import { afterAll, describe, expect, it } from "vitest";
 import { precompressDir, shouldPrecompress } from "./precompress-static.mjs";
 
@@ -31,6 +31,7 @@ describe("shouldPrecompress", () => {
     expect(shouldPrecompress("a.png", 5000)).toBe(false);
     expect(shouldPrecompress("a.woff2", 5000)).toBe(false);
     expect(shouldPrecompress("a.js.gz", 5000)).toBe(false);
+    expect(shouldPrecompress("a.js.br", 5000)).toBe(false);
     expect(shouldPrecompress("a.js", 100)).toBe(false);
   });
 });
@@ -48,6 +49,11 @@ describe("precompressDir", () => {
     const gz = readFileSync(join(dir, "chunks", "app.js.gz"));
     expect(gunzipSync(gz).toString()).toBe(js);
     expect(existsSync(join(dir, "logo.png.gz"))).toBe(false);
+    // Brotli 预压缩（2026-12-24）：.br 与 .gz 同批产出，nginx 装
+    // brotli 模块后 brotli_static 直出；未装模块时 .br 只是闲置文件。
+    const br = readFileSync(join(dir, "chunks", "app.js.br"));
+    expect(brotliDecompressSync(br).toString()).toBe(js);
+    expect(existsSync(join(dir, "logo.png.br"))).toBe(false);
   });
 
   it("不可压内容收益为负时不产出 .gz", async () => {
@@ -57,5 +63,6 @@ describe("precompressDir", () => {
     const result = precompressDir(dir);
     expect(result.files).toBe(0);
     expect(existsSync(join(dir, "rand.js.gz"))).toBe(false);
+    expect(existsSync(join(dir, "rand.js.br"))).toBe(false);
   });
 });

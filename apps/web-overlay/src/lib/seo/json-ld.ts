@@ -239,6 +239,36 @@ export function itemListLd(origin: string, sites: ItemListSite[], name = '站点
 }
 
 /**
+ * 详情页子站快捷入口 ItemList（2026-12-24 推广第一批）。
+ * 与可见区块同源同序（调用方传 directSubLinks+sortSubLinks 后的同一份），
+ * 上限 MAX_ITEM_LIST、numberOfItems 写实际输出数；空清单返回 null 不输出。
+ * 不用 SiteNavigationElement：子站外链不是 58q8 的导航结构，套用属造假。
+ * 不写 aggregateRating（红线 2）。
+ */
+export function subLinksItemListLd(
+  name: string,
+  links: ReadonlyArray<{ label: string; urlTemplate: string }>,
+): Record<string, unknown> | null {
+  const items = (links ?? [])
+    .map((l) => ({ label: (l?.label ?? '').trim(), url: (l?.urlTemplate ?? '').trim() }))
+    .filter((l) => l.label && /^https?:\/\//i.test(l.url) && !l.url.includes('{q}'))
+    .slice(0, MAX_ITEM_LIST)
+  if (items.length === 0) return null
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: (name ?? '').trim() || '官网子站与快捷入口',
+    numberOfItems: items.length,
+    itemListElement: items.map((l, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: l.label,
+      url: l.url,
+    })),
+  }
+}
+
+/**
  * 序列化为可安全内插进 `<script>` 的字符串。
  *
  * `</script>` 会提前关闭脚本上下文（XSS），U+2028/2029 在 JS 里是行终止符

@@ -4,6 +4,7 @@
  */
 import type { SiteAction, SiteRelation, SiteLiveMetrics } from "./types.ts";
 import { GOOGLE_SUB_LINKS } from "./ecosystem-google.ts";
+import { BAIDU_SUB_LINKS, TAOBAO_SUB_LINKS, TMALL_SUB_LINKS } from "./ecosystem-batch1.ts";
 
 export interface EnhancedSiteData {
   actions?: SiteAction[];
@@ -193,6 +194,16 @@ export const ECOSYSTEM_MAP: Record<string, EnhancedSiteData> = {
   // 需另加别名，见 PR 说明。actions 为验活子站全量（ecosystem-google.ts）。
   "google.com": {
     actions: GOOGLE_SUB_LINKS,
+  },
+  // --- 子站推广第一批（2026-12-24，验活种子见 ecosystem-batch1.ts）---
+  "baidu.com": {
+    actions: BAIDU_SUB_LINKS,
+  },
+  "taobao.com": {
+    actions: TAOBAO_SUB_LINKS,
+  },
+  "tmall.com": {
+    actions: TMALL_SUB_LINKS,
   },
 };
 

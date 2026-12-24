@@ -15,7 +15,13 @@ import { SiteDetailView } from '@/components/site-detail-view'
 import { loadSiteDecision } from '@/lib/server/site-decision'
 import { loadSiteRelations } from '@/lib/server/site-relations'
 import { Breadcrumbs } from '@/components/breadcrumbs'
-import { siteDetailWebPageLd, type Crumb } from '@/lib/seo/json-ld'
+import { siteDetailWebPageLd, subLinksItemListLd, type Crumb } from '@/lib/seo/json-ld'
+import {
+  directSubLinks,
+  resolveSubLinkTemplate,
+  sortSubLinks,
+  SUB_LINK_TEMPLATE_TITLES,
+} from '@/lib/site-sub-links'
 import { configuredSiteOrigin } from '@/lib/seo/origin'
 import { JsonLd } from '@/components/json-ld'
 import { loadNowMs, pageShareMetadata } from '@/lib/seo/metadata'
@@ -466,9 +472,21 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
 
   // key 按站点重置：同路由客户端切站时 React 保留组件 state，
   // 无 key 会把上一站正文/收藏/健康串到下一站。
+  // 子站快捷入口 ItemList：与可见区块同源同序（同一份 actions 过滤+排序），
+  // 无子站不输出；降级壳（site=null）不输出，同 webPageLd 口径。
+  const subLinks = site ? sortSubLinks(directSubLinks(site.actions)) : []
+  const subLinksLd =
+    site && subLinks.length > 0
+      ? subLinksItemListLd(
+          `${site.title} ${SUB_LINK_TEMPLATE_TITLES[resolveSubLinkTemplate({ siteUrl: site.url, categoryTitle: context.category?.title ?? null, tags: site.tags, links: subLinks })]}`,
+          subLinks,
+        )
+      : null
+
   return (
     <>
       {webPageLd ? <JsonLd data={webPageLd} /> : null}
+      {subLinksLd ? <JsonLd data={subLinksLd} /> : null}
       <SiteDetailView
         key={site?.id ?? safeId}
         id={site?.id ?? safeId}

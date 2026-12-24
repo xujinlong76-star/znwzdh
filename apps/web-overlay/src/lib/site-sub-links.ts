@@ -170,6 +170,28 @@ const TEMPLATE_KEYWORDS: Array<[SiteSubLinkTemplate, RegExp]> = [
  * 数据驱动选模板：显式 template（人工标）优先；其次分类/标签/域名关键词；
  * 最后子链接构成反推——子站多且分组多是生态型大站，条数少是工具直达。
  */
+/**
+ * 头部站人工域名模板（人工标注的样板期形态）：条数/分类推断对头部站不可靠
+ * （百度 13 条 <15 推不出生态型、淘宝分类未必含电商词），人工标优先于推断。
+ * 键为去 www 的母站 host；正式一期迁 sites.metadata.detailType 后本表退役。
+ */
+export const SUB_LINK_SITE_TEMPLATES: Record<string, SiteSubLinkTemplate> = {
+  'google.com': 'ecosystem',
+  'baidu.com': 'ecosystem',
+  'taobao.com': 'ecommerce',
+  'tmall.com': 'ecommerce',
+}
+
+function siteTemplateByDomain(siteUrl?: string | null): SiteSubLinkTemplate | null {
+  if (!siteUrl) return null
+  try {
+    const host = new URL(siteUrl).hostname.toLowerCase().replace(/^www\./, '')
+    return SUB_LINK_SITE_TEMPLATES[host] ?? null
+  } catch {
+    return null
+  }
+}
+
 export function resolveSubLinkTemplate(input: {
   template?: string | null
   categoryTitle?: string | null
@@ -178,6 +200,8 @@ export function resolveSubLinkTemplate(input: {
   links: readonly SiteSubLink[]
 }): SiteSubLinkTemplate {
   if (isSiteSubLinkTemplate(input.template)) return input.template
+  const byDomain = siteTemplateByDomain(input.siteUrl)
+  if (byDomain) return byDomain
   const haystack = [input.categoryTitle ?? '', ...(input.tags ?? []), input.siteUrl ?? ''].join(' ')
   for (const [template, pattern] of TEMPLATE_KEYWORDS) {
     if (pattern.test(haystack)) return template

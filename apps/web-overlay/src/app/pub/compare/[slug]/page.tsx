@@ -204,12 +204,15 @@ export default async function CompareSharePage({ params }: { params: Promise<{ s
     ? COMPARE_DIMENSIONS.filter((d) => probe.data.share.fields.includes(d.key))
     : []
   const frozen = ok ? formatFrozenDate(probe.data.snapshot.createdAt) : ''
+  // 与 generateMetadata 同公式：归一后 0 站点已 noindex,follow，
+  // 正文 BreadcrumbList JSON-LD 同步关闭；可见面包屑保留。
+  const indexable = ok && items.length > 0
 
   return (
     <Container as="main" id="main-content">
       <div className="py-4 sm:py-8 space-y-5 sm:space-y-6">
         <Breadcrumbs
-          jsonLd={ok}
+          jsonLd={indexable}
           items={[
             { label: '首页', path: '/' },
             { label: '冻结对照表', path: canonical },

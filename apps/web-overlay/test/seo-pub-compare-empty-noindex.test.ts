@@ -36,6 +36,13 @@ describe('/pub/compare/[slug] ok 态归一后空清单 noindex', () => {
     expect(metadata).toContain('robots: { index: false, follow: true }')
   })
 
+  it('0 站点正文 BreadcrumbList JSON-LD 同步关闭（与 metadata 同公式）', () => {
+    const body = page.slice(page.indexOf('export default async function CompareSharePage'))
+    expect(body).toContain('const indexable = ok && items.length > 0')
+    expect(body).toContain('jsonLd={indexable}')
+    expect(body).not.toContain('jsonLd={ok}')
+  })
+
   it('canonical 与分享卡不变', () => {
     expect(metadata).toContain('alternates: { canonical }')
     expect(metadata).toContain(

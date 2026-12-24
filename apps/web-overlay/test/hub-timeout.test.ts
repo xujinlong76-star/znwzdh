@@ -66,7 +66,16 @@ describe("hubGet 的超时", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
-  it("timeoutMs <= 0 显式关闭超时（与 hubGetProbe 的口径一致）", async () => {
+  // 断言按新行为改写（2026-12-24 限并发规格 §2.3.7，唯一行为收紧点）：
+  // 此前 timeoutMs<=0 显式关闭超时、无界等待；无界实时读在信号量下是
+  // 槽位毒化源（挂死占槽至租约、孤儿叠加），改为内部 fetch 界回落
+  // 默认 10s。失败仍收敛 null，降级语义不变。
+  it("timeoutMs <= 0 实时读内部界回落默认 10s（限并发收紧，不再无界等待）", async () => {
+    const timeoutArgs: number[] = [];
+    const spy = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      timeoutArgs.push(ms);
+      return new AbortController().signal;
+    });
     const inits: RequestInit[] = [];
     vi.stubGlobal("fetch", async (_input: unknown, init?: RequestInit) => {
       inits.push(init ?? {});
@@ -75,7 +84,9 @@ describe("hubGet 的超时", () => {
 
     const { hubGet } = await loadHub();
     await hubGet("/api/sites", 0, 0);
-    expect(inits[0]?.signal).toBeUndefined();
+    expect(timeoutArgs).toEqual([10_000]);
+    expect(inits[0]?.signal).toBeInstanceOf(AbortSignal);
+    spy.mockRestore();
   });
 
   it("非 2xx 仍然折叠成 null（超时改造不改失败三分法的输入）", async () => {

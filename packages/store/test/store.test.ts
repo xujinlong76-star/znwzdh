@@ -1044,6 +1044,21 @@ describe("SQLite 集成：导航增强能力", () => {
     expect(after.updatedAt).toBe(before);
   });
 
+  it("bumpVisit 不碰 updated_at：点击不顶 sitemap lastmod、不短路 refetch 30 天判定", async () => {
+    const site = (await repo.findSiteByUrl("https://a.com"))!;
+    const stale = Date.now() - 40 * 86_400_000; // 超 metadata-refetch 的 30 天超期线
+    await repo.run("UPDATE sites SET updated_at = ? WHERE id = ?", [stale, site.id]);
+    const before = (await repo.findSiteByUrl("https://a.com"))!;
+    expect(before.updatedAt).toBe(stale);
+
+    await repo.bumpVisit(site.id);
+    await repo.bumpVisit(site.id); // 连点两次也不顶
+    const after = (await repo.findSiteByUrl("https://a.com"))!;
+    expect(after.visitCount).toBe(before.visitCount + 2);
+    expect(after.lastVisitedAt).toBeGreaterThan(stale);
+    expect(after.updatedAt).toBe(stale); // 旧代码此处 = 点击时刻，必红
+  });
+
   /* ------------------------- 任务队列 ------------------------- */
 
   it("任务入队 / 抢占 / 完成 / 列表", async () => {

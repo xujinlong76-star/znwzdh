@@ -236,6 +236,12 @@ export default async function proxy(req: NextRequest): Promise<NextResponse> {
   // 404 响应体（不 rewrite 到路由：PPR 壳/路由缓存会把状态码冲回
   // 200，build11/build12 冷矩阵实测，见 lib/not-found-html.ts）。
   const verdict = await gateDetailRequest(req.nextUrl.pathname)
+  if (typeof verdict === 'object') {
+    // 旧 UUID → slug 单跳 301（页面 permanentRedirect 只有 308，见 detail-gate）
+    const target = new URL(verdict.redirect, req.url)
+    target.search = req.nextUrl.search
+    return NextResponse.redirect(target, 301)
+  }
   if (verdict === 'notfound') {
     const headers: Record<string, string> = {
       'content-type': 'text/html; charset=utf-8',

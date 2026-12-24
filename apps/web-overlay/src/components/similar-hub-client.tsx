@@ -48,6 +48,7 @@ import {
   SIMILAR_SCENARIO_TABS,
 } from '@/lib/similar-helpers'
 import { readRaw, writeRaw } from '@/lib/browser-storage'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 const RECENT_HISTORY_KEY = 'navhub.similar.history.v1'
 const MAX_HISTORY_ITEMS = 8
@@ -785,7 +786,7 @@ export function SimilarHubClient({
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/site/${encodeURIComponent(report.target.site.id)}`}
+                  href={siteDetailPath(report.target.site)}
                   className="text-base font-bold text-foreground hover:text-primary hover:underline truncate"
                 >
                   {report.target.site.title}
@@ -804,7 +805,7 @@ export function SimilarHubClient({
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button asChild variant="outline" size="sm" className="h-8 text-xs gap-1">
-              <Link href={`/site/${encodeURIComponent(report.target.site.id)}`}>
+              <Link href={siteDetailPath(report.target.site)}>
                 <span>查看完整档案</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>

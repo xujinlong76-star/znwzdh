@@ -116,6 +116,7 @@ export async function loadAskCorpus(
     if (!site) continue;
     out.push({
       siteId: site.id,
+      slug: site.slug ?? null,
       title: site.title,
       url: site.url,
       description: site.description ?? null,

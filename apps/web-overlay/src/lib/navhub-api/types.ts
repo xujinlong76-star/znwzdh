@@ -23,6 +23,7 @@ export interface HubSiteRelation {
   id: string
   sourceSiteId: string
   targetSiteId?: string | null
+  targetSlug?: string | null
   targetTitle: string
   targetUrl: string
   relationType: 'alternative' | 'complementary' | 'ecosystem' | 'part_of' | 'upstream' | 'mirror' | 'related'
@@ -62,6 +63,7 @@ export type ContractSite = SitePayload
  */
 export interface HubSite {
   id: ContractSite['id']
+  slug?: ContractSite['slug']
   url: ContractSite['url']
   title: ContractSite['title']
   titleEn?: ContractSite['titleEn']

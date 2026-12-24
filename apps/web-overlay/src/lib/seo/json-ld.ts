@@ -19,6 +19,7 @@
 // 日期守卫（秒/毫秒归一、未来省略）唯一口径在 lib/seo/site-dates，
 // 与详情页可见「更新时间」行同源；本文件绝不内嵌 Date.now()。
 import { siteIsoDate } from './site-dates'
+import { siteDetailKey, siteDetailPath } from './site-url'
 
 export interface Crumb {
   label: string
@@ -28,6 +29,7 @@ export interface Crumb {
 
 interface ItemListSite {
   id: string
+  slug?: string | null
   title: string
 }
 
@@ -215,11 +217,11 @@ export function collectionItemListLd(
 
 /**
  * ItemList schema（目录页用）。
- * URL 走 `/site/{id}`，与 sitemap-entries.siteEntries 同一编码规则。
+ * URL 走规范 slug 形态，与 sitemap-entries.siteEntries 同一编码规则。
  */
 export function itemListLd(origin: string, sites: ItemListSite[], name = '站点目录'): Record<string, unknown> {
   const items = (sites ?? [])
-    .map((s) => ({ id: (s?.id ?? '').trim(), title: (s?.title ?? '').trim() }))
+    .map((s) => ({ id: (s?.id ?? '').trim(), slug: s?.slug ?? null, title: (s?.title ?? '').trim() }))
     .filter((s) => s.id && s.title)
     .slice(0, MAX_ITEM_LIST)
   return {
@@ -231,7 +233,7 @@ export function itemListLd(origin: string, sites: ItemListSite[], name = '站点
       '@type': 'ListItem',
       position: i + 1,
       name: s.title,
-      url: absUrl(origin, `/site/${encodeURIComponent(s.id)}`),
+      url: absUrl(origin, siteDetailPath(s)),
     })),
   }
 }
@@ -306,6 +308,7 @@ export function profilePageLd(
 
 export interface SiteDetailRef {
   id: string
+  slug?: string | null
   title: string
   /** 站点官网地址（about.url）；只接受 http(s)，其余省略 */
   url?: string | null
@@ -346,7 +349,7 @@ export function siteDetailWebPageLd(origin: string, site: SiteDetailRef, nowMs?:
   const id = (site?.id ?? '').trim()
   const name = (site?.title ?? '').trim() || '站点详情'
   const desc = typeof site?.description === 'string' ? site.description.trim() : ''
-  const pageUrl = absUrl(origin, `/site/${encodeURIComponent(id)}`)
+  const pageUrl = absUrl(origin, `/site/${encodeURIComponent(siteDetailKey({ id, slug: site?.slug }))}`)
   const datePublished = isoDateOrUndefined(site?.createdAt, nowMs)
   const rawModified = isoDateOrUndefined(site?.updatedAt, nowMs)
   const dateModified =

@@ -45,6 +45,7 @@ export interface HubBriefHotPick extends HubHotlistItem {
 
 export interface HubBriefNewSite {
   id: string
+  slug?: string | null
   title: string
   url: string
   description: string | null

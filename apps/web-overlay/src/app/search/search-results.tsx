@@ -31,6 +31,7 @@ import { WantedActions } from '@/components/search/wanted-actions'
 // 收藏星标：客户端岛。FavoriteButton 自身声明了客户端指令，本文件保持纯服务端组件
 // （search-hotwords 守卫断言本文件不含该指令字面量；RSC 渲染客户端子组件合规）。
 import { FavoriteButton } from '@/components/favorite-button'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * /search 的视图（纯服务端组件）。
@@ -152,7 +153,7 @@ function RelationBand({
               className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border/60 bg-card/80 px-2.5 py-2"
             >
               <Link
-                href={`/site/${encodeURIComponent(site.id)}`}
+                href={siteDetailPath(site)}
                 className="text-sm font-medium text-foreground hover:text-primary hover:underline"
               >
                 {site.title}
@@ -235,7 +236,7 @@ export function ResultRow({
             {/* P3-13：主次倒置修正——标题是站内详情（最显眼的主操作），
                 站外直达降为次级链接。原来标题本身是外链、详情反是 26px 小按钮。 */}
             <Link
-              href={`/site/${encodeURIComponent(site.id)}`}
+              href={siteDetailPath(site)}
               prefetch
               title={site.title}
               // 高亮分段会让可访问名被插入空格（「E2E 收藏可达性 测试站」），

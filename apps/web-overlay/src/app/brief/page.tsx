@@ -40,6 +40,7 @@ import BriefTriage from './brief-triage'
 import DailyFocus from '@/components/daily-focus'
 import { BriefTimeline } from './brief-timeline'
 import { projectBriefHistory } from '@/lib/brief-history-projection'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 每日简报页（/brief，服务端渲染）。
@@ -395,7 +396,7 @@ async function BriefBody() {
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {brief.newSites.map((site) => (
               <li key={site.id} className="rounded-xl border bg-card p-4">
-                <Link href={`/site/${encodeURIComponent(site.id)}`} className="text-sm font-medium hover:text-link">
+                <Link href={siteDetailPath(site)} className="text-sm font-medium hover:text-link">
                   {site.title}
                 </Link>
                 {site.description ? (

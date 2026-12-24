@@ -11,7 +11,7 @@ import { CompareToggleButton, CompareTray } from '@/components/compare-tray'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { HubSite } from '@/lib/navhub-api/types';
 /** 搜索载荷只需六字段（filterSitesByQuery 的四个匹配字段 + 卡片渲染的 id/iconKey）。 */
-export type SearchableSite = Pick<HubSite, 'id' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
+export type SearchableSite = Pick<HubSite, 'id' | 'slug' | 'title' | 'url' | 'description' | 'tags' | 'iconKey'>
 import { useLocalSearchRecorder } from '@/lib/local-search-record'
 import { safeHref } from '@/lib/safe-url'
 import { SiteSignalMeta } from '@/components/site-signal-meta'
@@ -24,6 +24,7 @@ import {
   matchPinyin,
   type PinyinKeys,
 } from '@/lib/palette-pinyin'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /** 筛选结果最多平铺展示多少条（其余只报总数，不分页） */
 export const SEARCH_RESULT_LIMIT = 60
@@ -238,7 +239,7 @@ export function SitesDirectoryFilterableGrid({
             <li key={site.id}>
               <SiteCard
                 variant="row"
-                href={`/site/${encodeURIComponent(site.id)}`}
+                href={siteDetailPath(site)}
                 title={site.title}
                 description={site.description}
                 meta={

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { categoryUrlKey, isHiddenCategory } from './category-url'
+import { siteDetailKey } from './site-url'
 import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from './thresholds'
 
 /**
@@ -20,6 +21,8 @@ import { MIN_SITES_FOR_CATEGORY_INDEX, MIN_SITES_FOR_TAG_INDEX } from './thresho
 
 export interface SiteRef {
   id: string
+  /** 详情 URL 标识；缺失（回填前过渡行）退 id，见 site-url.ts */
+  slug?: string | null
   updatedAt?: number | null
   /** 真实创建时间；种子行 updatedAt 常为 0/null，lastmod 回退它（与插件 publishedAt 同口径） */
   createdAt?: number | null
@@ -159,7 +162,7 @@ export function siteEntries(origin: string, sites: SiteRef[]): MetadataRoute.Sit
     // updatedAt 缺失/为 0（种子行 live 实测 1129 条）回退真实 createdAt，皆无才省略
     const lastModified = toDate(s.updatedAt) ?? toDate(s.createdAt)
     out.push({
-      url: `${normOrigin(origin)}/site/${encodeURIComponent(id)}`,
+      url: `${normOrigin(origin)}/site/${encodeURIComponent(siteDetailKey(s))}`,
       ...(lastModified ? { lastModified } : {}),
     })
   }

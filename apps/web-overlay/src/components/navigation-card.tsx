@@ -45,6 +45,7 @@ import {
   isEventTargetTyping,
 } from '@/lib/keyboard-guards'
 import { useMediaQueryMatch } from '@/components/initial-view-mode-context'
+import { siteDetailPath } from '@/lib/seo/site-url'
 
 /**
  * 视觉缩略图（P1 #9：视觉卡片——缩略图一半）。
@@ -530,7 +531,7 @@ export function SiteCardBody({
   }
   const selectionClass = controller.selectionClass
   const hasSiteDetail = !item.id.startsWith('custom_site_')
-  const siteDetailHref = `/site/${encodeURIComponent(item.id)}`
+  const siteDetailHref = siteDetailPath(item)
   const thumbnail = resolveSiteThumbnail(item)
 
   /** 标题/详情与整卡同语义：多选时不导航，只切换选中 */

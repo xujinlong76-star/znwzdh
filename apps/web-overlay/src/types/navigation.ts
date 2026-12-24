@@ -164,6 +164,8 @@ export interface VideoConfigRaw {
 
 export interface NavigationSubItemRaw {
   id: string
+  /** 详情 URL 标识 /site/{slug}（2026-12-24）；缺省时卡片内链退 id 并靠 301 归一 */
+  slug?: string
   title: string
   href: string
   url?: string
@@ -230,6 +232,11 @@ export interface SiteLiveMetrics {
 // Validated types (after processing)
 export interface NavigationSubItem {
   id: string
+  /**
+   * 详情 URL 标识。**缺省即无 slug**（旧文档/回填前）：消费方一律经
+   * siteDetailPath(item) 构造内链，缺省自动退 id，不得直拼详情路径。
+   */
+  slug?: string
   title: string
   href: string
   description?: string

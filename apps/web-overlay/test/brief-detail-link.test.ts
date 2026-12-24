@@ -162,7 +162,8 @@ describe('简报详情可点', () => {
     expect(src).toContain('notFound')
     // 热榜条目外链 + 新收录站内详情链，与今日版同口径
     expect(src).toContain('safeHref')
-    expect(src).toContain('/site/')
+    // 2026-12-24 slug 化：内链走 siteDetailPath（slug 优先、缺失退 id）
+    expect(src).toContain('siteDetailPath(site)')
   })
 
   it('详情页全量渲染：热榜外链/站内搜/新收录详情链都可点', async () => {

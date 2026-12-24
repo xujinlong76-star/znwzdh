@@ -106,6 +106,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 类目 URL 标识（/category/{slug}）。可空：历史行由 migrateCategorySlugs 回填，
   // 回填失败时读路径退回 id，不影响可用性。
   { table: "categories", column: "slug", sqlite: "TEXT", pg: "TEXT" },
+  // 站点详情 URL 标识（/site/{slug}，2026-12-24 SEO slug 化）。可空：
+  // 存量行由 migrateSiteSlugs 回填（启动期幂等只补 NULL），回填前读路径退回 id。
+  { table: "sites", column: "slug", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "visit_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "last_visited_at", sqlite: "INTEGER", pg: "BIGINT" },
   { table: "sites", column: "trend_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },
@@ -1533,6 +1536,8 @@ export async function migrateCategorySlugs(db: MigrationDb): Promise<number> {
   }
   return written;
 }
+
+export { migrateSiteSlugs, rollbackSiteSlugs } from "./migrations/site-slugs.ts";
 
 /**
  * 清理历史卸载遗留的无主插件类目 (Orphan Plugin Categories Cleanup)

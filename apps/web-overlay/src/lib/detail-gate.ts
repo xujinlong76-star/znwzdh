@@ -13,8 +13,10 @@
  *   绝不把上游抖动误杀成 404（与 hubGetProbe 的 miss/failed 同义）；
  * - 分类判定与 loadCategoryPage 同口径，含整包 doc 回落
  *   （中枢缺类目但整包达标时放行，如 short-drama 22 站）；
- * - 跳转（uuid→slug、别名→规范、分页归一）仍归页面：permanentRedirect
- *   在阻塞渲染下实测可达 308，闸只拦 404、不碰跳转。
+ * - 站点详情 uuid→slug 跳转归闸：页面 permanentRedirect 只能给 308，
+ *   SEO 要求旧 UUID 单跳 301 到 slug（2026-12-24 slug 化），闸在探针
+ *   响应里读 slug 直接回 301 目标；其余跳转（别名→规范、分页归一）
+ *   仍归页面 permanentRedirect（308）。
  *
  * 纯判定函数与 IO 分离：判定表由 test/detail-gate.test.ts 钉住，
  * IO 层只负责把 hub 响应翻译成判定输入。
@@ -46,12 +48,13 @@ import type { NavigationData } from '@/types/navigation'
 /** 分类分页每页条数（与 category-board 的 PAGE_SIZE 同值，改一处须同步） */
 const CATEGORY_PAGE_SIZE = 60
 
-export type GateVerdict = 'pass' | 'notfound'
+export type GateVerdict = 'pass' | 'notfound' | { redirect: string }
 
 export type DetailGatePlan =
   | { kind: 'pass' }
   | { kind: 'notfound' }
   | { kind: 'probe'; path: string }
+  | { kind: 'site'; segment: string }
   | { kind: 'category'; ref: string; page: number }
   | { kind: 'marketplace-catalog'; page: number }
   | { kind: 'tags'; slug: string }
@@ -69,7 +72,7 @@ export function planDetailGate(pathname: string): DetailGatePlan {
 
   if (head === 'site' && segments.length === 2) {
     const id = safeDecodeParam(a)
-    return id ? { kind: 'probe', path: '/api/sites/' + encodeURIComponent(id) } : { kind: 'notfound' }
+    return id ? { kind: 'site', segment: id } : { kind: 'notfound' }
   }
   if (head === 'category' && segments.length === 2) {
     const ref = safeDecodeParam(a)
@@ -175,6 +178,29 @@ export function planDetailGate(pathname: string): DetailGatePlan {
 /** probe 判定：只有 hub 明确回 404 才拦（与 hubGetProbe 的 miss 同义） */
 export function decideProbeGate(status: number | null): GateVerdict {
   return status === 404 ? 'notfound' : 'pass'
+}
+
+/**
+ * 站点详情判定：hub 404 才拦；200 且响应带 slug、请求段不是 slug 本身
+ * （旧 UUID / 大小写变体 / URL 形）时回 301 目标（slug 规范路径）。
+ * slug 缺失或取数失败一律放行，页面 permanentRedirect 兜底归一。
+ */
+export function decideSiteGate(
+  segment: string,
+  status: number | null,
+  data: unknown,
+): GateVerdict {
+  if (status === 404) return 'notfound'
+  if (status !== 200) return 'pass'
+  const slug =
+    data && typeof data === 'object' && !Array.isArray(data)
+      ? (data as Record<string, unknown>).slug
+      : null
+  if (typeof slug !== 'string' || !slug.trim()) return 'pass'
+  const canonical = slug.trim()
+  return segment === canonical
+    ? 'pass'
+    : { redirect: '/site/' + encodeURIComponent(canonical) }
 }
 
 export interface CategoryGateInput {
@@ -547,6 +573,10 @@ export async function gateDetailRequest(pathname: string): Promise<GateVerdict> 
     case 'probe': {
       const res = await hubFetch(plan.path)
       return decideProbeGate(res.status)
+    }
+    case 'site': {
+      const res = await hubFetch('/api/sites/' + encodeURIComponent(plan.segment))
+      return decideSiteGate(plan.segment, res.status, res.data)
     }
     case 'category':
       return gateCategory(plan.ref, plan.page)

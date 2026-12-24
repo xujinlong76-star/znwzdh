@@ -1822,9 +1822,14 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                     <span className={cn("text-[10px] font-mono", selectedSubCatId === '__direct__' ? "text-primary-foreground" : "text-muted-foreground")}>{`(${sortedDirectItems.length})`}</span>
                                   </button>
                                 )}
-                                {subCats.filter((sub) => isEditingLayout || (sub.items && sub.items.length > 0)).map((sub) => {
+                                {subCats.filter((sub) => isEditingLayout || (sub.items && countCountableItems(sub.items) > 0) || (category.previewTrimmed === true && sub.items === undefined && (sub.totalCount ?? 0) > 0)).map((sub) => {
                                   const isCurrent = selectedSubCatId === sub.id
-                                  const subItemCount = sub.items ? countCountableItems(sub.items) : (sub.totalCount ?? 0)
+                                  const subItemCount =
+                                    category.previewTrimmed === true && typeof sub.totalCount === 'number'
+                                      ? sub.totalCount
+                                      : sub.items
+                                        ? countCountableItems(sub.items)
+                                        : (sub.totalCount ?? 0)
                                   return (
                                     <button
                                       key={sub.id}
@@ -1943,7 +1948,11 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                           {subCategory.title}
                                         </h3>
                                         <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded-full bg-muted/70 text-muted-foreground border border-border/40 leading-none">
-                                          {subCategory.items ? countCountableItems(subCategory.items) : (subCategory.totalCount ?? 0)}
+                                          {category.previewTrimmed === true && typeof subCategory.totalCount === 'number'
+                                            ? subCategory.totalCount
+                                            : subCategory.items
+                                              ? countCountableItems(subCategory.items)
+                                              : (subCategory.totalCount ?? 0)}
                                         </span>
                                       </div>
                                       <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
@@ -2003,6 +2012,23 @@ export const NavigationCategorySection = memo(function NavigationCategorySection
                                   </div>
                                 )
                               })}
+
+                            {/* 二级分类首屏未下发占位态（用户点击未展开子类时触发按需取数） */}
+                            {category.previewTrimmed === true &&
+                              !isFilterActive &&
+                              selectedSubCatId !== null &&
+                              selectedSubCatId !== '__direct__' &&
+                              subGroups.length === 0 &&
+                              subCats.some((sub) => sub.id === selectedSubCatId && sub.items === undefined) && (
+                                <div
+                                  role="status"
+                                  aria-live="polite"
+                                  aria-busy="true"
+                                  className="py-6 px-4 rounded-none border border-dashed border-border/70 text-center text-xs text-muted-foreground bg-muted/20"
+                                >
+                                  正在加载该子分类…
+                                </div>
+                              )}
 
                             {/* 空分类提示 */}
                             {totalCount === 0 && !isCustom && (

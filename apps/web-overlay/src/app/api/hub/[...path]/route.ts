@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { hubBaseUrl } from '@/lib/hub-base-url'
 import { revalidateTag } from 'next/cache'
+import { invalidateHomeAnonymousCache } from '@/lib/home-anonymous-cache'
 import { verifyAdminSession } from '@/lib/auth'
 import { readServerSession } from '@/lib/auth-server-session'
 import { readRequestSessionGovernance } from '@/lib/session-governance'
@@ -456,6 +457,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     // 而写请求已经在上面成功落地——缓存层异常不能把「成功」谎报成「上游故障」。
     // 最坏代价只是再吃一个 revalidate 窗口的旧数据，比让客户端重试一次已成功的写轻。
     if (shouldInvalidateAfter(method, upstream.status)) {
+      invalidateHomeAnonymousCache()
       try {
         revalidateTag(HUB_CACHE_TAG, 'max')
       } catch (err) {

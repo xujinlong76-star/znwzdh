@@ -244,9 +244,9 @@ describe("trimInitialCategory：初始分类预览裁剪（2026-12-23 首页 2.0
     expect(isPartialCategory(full)).toBe(false);
   });
 
-  it("接线：page.tsx 裁剪初始分类，客户端 partial 不短路取数", () => {
+  it("接线：page.tsx 按首屏精准裁剪初始分类，客户端 partial 不短路取数", () => {
     const page = overlayFile("src/app/page.tsx");
-    expect(page).toContain("trimInitialCategory(cat, homeInitialItemsPerGroup())");
+    expect(page).toContain("trimInitialCategoryForFirstScreen(cat, itemsPerGroup");
     expect(page).toContain("const HOME_INITIAL_ITEMS_PER_GROUP_DEFAULT = 16;");
     const content = overlayFile("src/components/navigation-content.tsx");
     expect(content).toContain("isPartialCategory(loaded)");

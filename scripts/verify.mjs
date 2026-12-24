@@ -143,15 +143,28 @@ function skip(label, reason) {
  * ------------------------------------------------------------------ */
 const CHANGED_MODE = process.argv.includes("--changed");
 
-// 取相对 VERIFY_BASE（默认 HEAD）的改动文件清单：git 失败时返回空清单。
+/**
+ * 取相对 VERIFY_BASE（默认 HEAD）的改动文件清单：已跟踪改动 + 未跟踪新文件。
+ * 未跟踪必须算改动（网关缺口 2）：新建路由文件还没 git add 时，旧版只看
+ * git diff、清单里没有它，全部条件 gate 对新文件漏触发。两条 git 命令
+ * 各自 try，一条失败不吞另一条；全失败才返回空清单。
+ */
 function changedFiles() {
-  try {
-    const base = process.env.VERIFY_BASE || "HEAD";
-    const out = execFileSync("git", ["diff", "--name-only", base], { encoding: "utf8" });
-    return out.split("\n").map((l) => l.trim()).filter(Boolean);
-  } catch {
-    return [];
-  }
+  const files = new Set();
+  const collect = (args) => {
+    try {
+      const out = execFileSync("git", args, { encoding: "utf8" });
+      for (const line of out.split("\n")) {
+        const name = line.trim();
+        if (name) files.add(name);
+      }
+    } catch {
+      // 单条 git 失败不吞另一条的清单；全失败时 files 为空、按无改动处理
+    }
+  };
+  collect(["diff", "--name-only", process.env.VERIFY_BASE || "HEAD"]);
+  collect(["ls-files", "--others", "--exclude-standard"]);
+  return [...files];
 }
 
 const CHANGED = CHANGED_MODE ? changedFiles() : null;
@@ -271,7 +284,11 @@ function runStandardTier() {
   gate("覆盖层同步", "node", ["scripts/check-web-overlay.mjs"], touches("apps/web-overlay/") || touches("apps/web/"));
   // 网关策略表由枢纽注册声明生成；枢纽新增路由没重跑生成器 = 网关按旧白名单放行/拒绝，
   // 这类分叉只在真实请求时才暴露，所以必须在这里挡住。
-  gate("网关路由策略新鲜度", "node", ["scripts/gen-hub-route-policy.mjs", "--check"], touches("apps/api/src/routes/") || touches("packages/core/src/route-policy"));
+  // 无条件 run（网关缺口 2，线144 定版 C+A）：旧触发面（routes/ + route-policy）
+  // 小于提取器输入面（routes/** + apps/api/src/*.ts 顶层），顶层 server.ts 新增
+  // 路由时 --changed 假绿。--check 全仓实测约 0.5–1.2s，纯文档改动多付约 1 秒
+  // 换触发面永不漏，值；CI 的 check:generated 本就无条件，本地与 CI 同口径。
+  run("网关路由策略新鲜度", "node", ["scripts/gen-hub-route-policy.mjs", "--check"]);
   gate("CI 合并门禁", "node", ["scripts/check-ci-gate.mjs"], touches(".github/workflows/") || touches("scripts/check-ci-gate"));
   run("提交完整性（已跟踪文件不引用未入库文件）", "node", ["scripts/check-committed-refs.mjs"]);
   run("依赖边界（vendored 底座 / 分层单向）", "node", ["scripts/check-import-boundaries.mjs"]);

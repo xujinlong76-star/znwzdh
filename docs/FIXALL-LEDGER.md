@@ -64,3 +64,8 @@
 - 清继承债：03:17 认领的 CodeQL 6 条逐条核 main——#294/#252 修复已在 main 待重扫；#356/#355/#354（test-telemetry 通配转义+文件竞态）与 #353（apex 守卫子串口径）真实未修，本轮改代码+守卫测试开 PR，未合并等验收。
 - 线上旧部署 b3c421dc 不变：www 200/814,296B/TTFB 1.54s，health/hub/robots/sitemap/llms.txt/indexnow-key.txt 均 200，apex 301→www。流量无数据源标无。
 - 本地测试未运行（克隆执行被安全检查拦截，改动走 GitHub API），CI/CodeQL 以 PR 为准。报告 docs/strategy/fixall-20261223-0417.md。
+
+## 2026-12-24 17:47 CST fixall 周期
+- main 轮内推进 f6fa42ae → 45f08ef3；open PR 107、issue 17、CodeQL 1（#252）、Dependabot 0、runner 4/4 online。
+- 线上 aa2e2587 degraded/首页超时；Deploy run success 实为部署 job skipped（手动+审批未触发），判读须看 job 级。
+- 切片：sitemap 静态清单×路由覆盖审计完整无新孤儿（/submit、/weather 已有 #1392/#1393），价值门不过不开新代码切片。报告 docs/strategy/fixall-20261224-1747.md。本地测试未运行（克隆执行被安全检查拦截）。

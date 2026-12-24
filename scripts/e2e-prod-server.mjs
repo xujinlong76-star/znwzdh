@@ -74,6 +74,15 @@ mkdirSync(dirname(dbPath), { recursive: true })
 }
 
 // 缺构建产物则先构建（CI 全新 checkout 走这条；DIY CI 已构建则跳过）
+// 构建堆单独抬到 4096（2026-12-24 第95线根因）：playwright.config 的
+// NODE_OPTIONS=--max-old-space-size=2048 是给运行时服务端封堆防 OOM
+// killer 的，构建子进程原样继承后 next build 的 type-check 阶段堆涨
+// 顶格 V8 OOM，webServer Exit code: 1、8 分片+DIY 确定性同死。构建期
+// 剥掉继承的旧上限 flag 再抬 4096（与 deploy/ci-build-release 构建堆
+// 同口径）；下方 API/Web 运行时子进程不覆盖、继续继承 2048 封堆。
+const buildNodeOptions = `${(process.env.NODE_OPTIONS || '')
+  .replace(/--max-old-space-size=\d+/g, '')
+  .trim()} --max-old-space-size=4096`.trim()
 const buildIdPath = resolve(rootDir, 'apps/web', distDir, 'BUILD_ID')
 if (!existsSync(buildIdPath)) {
   console.log(`[e2e-prod] 未找到 ${distDir}/BUILD_ID，先执行生产构建…`)
@@ -81,7 +90,7 @@ if (!existsSync(buildIdPath)) {
     cwd: rootDir,
     stdio: 'inherit',
     shell: isWin,
-    env: { ...process.env, NEXT_DIST_DIR: distDir },
+    env: { ...process.env, NEXT_DIST_DIR: distDir, NODE_OPTIONS: buildNodeOptions },
   })
   if (build.status !== 0) {
     console.error('[e2e-prod] 生产构建失败，E2E 无法启动')

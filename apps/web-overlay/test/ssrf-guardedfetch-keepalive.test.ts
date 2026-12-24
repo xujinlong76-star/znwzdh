@@ -12,9 +12,11 @@
  * ② 入池须 hubGuardOptions 显式标记 + allowedHosts 精确命中本跳 host；
  *    通配 allowedHosts（外部路写法）即使带标记也不入池。
  * ③ safeFetch 即使 spread hubGuardOptions 也不入池（恒 agent:false）。
- * ④ 池中 stale socket 被上游掐断时：幂等方法自动换新连接重试一次；
+ * ④ 池中 stale socket 被上游掐断时：幂等方法自动换新连接重试；
  *    非幂等方法（POST）绝不重发——请求可能已被上游处理，重发即重复副作用。
  * ⑤ https 中枢走 https.Agent 单例池（SNI/证书校验口径不变）。
+ * ⑥ 多条 stale（api 重启后）：幂等方法循环重试逐条销毁，上限 32（返修 ISSUE-1）。
+ * ⑦ SSE 流式路独立池：32 条长流占满流式池不饿死普通中枢请求（返修 ISSUE-2）。
  */
 import http from 'node:http'
 import https from 'node:https'
@@ -233,6 +235,115 @@ describe('guardedFetch 中枢路 keep-alive 连接池', () => {
       ).rejects.toThrow()
       expect(requests).toBe(requestsBefore + 1)
     } finally {
+      await closeServer(server)
+    }
+  })
+
+  it('池中 2 条 stale socket：幂等 GET 循环重试逐条销毁后成功（返修 ISSUE-1）', async () => {
+    let connections = 0
+    let requests = 0
+    let destroyNext = 0
+    let warmArrived = 0
+    const warmWaiters: Array<() => void> = []
+    const server = http.createServer((req, res) => {
+      requests++
+      req.resume()
+      req.on('end', () => {
+        if (destroyNext > 0) {
+          destroyNext--
+          req.socket.destroy()
+          return
+        }
+        if (req.url?.startsWith('/warm')) {
+          // 两发并发都到齐才回，逼池中留 2 条空闲连接
+          warmArrived++
+          if (warmArrived === 2) {
+            for (const wake of warmWaiters.splice(0)) wake()
+          } else {
+            warmWaiters.push(() => {
+              res.writeHead(200, { 'content-length': '2' })
+              res.end('ok')
+            })
+            return
+          }
+        }
+        res.writeHead(200, { 'content-length': '2' })
+        res.end('ok')
+      })
+    })
+    server.on('connection', () => { connections++ })
+    const port = await listen(server)
+    try {
+      const base = `http://127.0.0.1:${port}`
+      const hub = { ...hubGuardOptions(base), timeoutMs: 2_000 }
+      const warm = await Promise.all([
+        guardedFetch(`${base}/warm/1`, hub),
+        guardedFetch(`${base}/warm/2`, hub),
+      ])
+      for (const { response } of warm) expect(await response.text()).toBe('ok')
+      expect(connections).toBe(2)
+
+      // api 重启后池中 2 条全 stale：只重试一次仍抽到第二条而失败（旧口径）；
+      // 循环重试每轮销毁一条 stale，第三次走新连接成功
+      destroyNext = 2
+      const { response } = await guardedFetch(`${base}/after-restart`, hub)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe('ok')
+      expect(requests).toBe(5) // 预热 2 + 被掐 2 + 成功 1
+      expect(connections).toBe(3)
+    } finally {
+      await closeServer(server)
+    }
+  })
+
+  it('32 条流式长连接占满流式池时普通中枢请求不被排队饿死（返修 ISSUE-2）', async () => {
+    let connections = 0
+    const held: http.ServerResponse[] = []
+    const server = http.createServer((req, res) => {
+      req.resume()
+      req.on('end', () => {
+        if (req.url?.startsWith('/stream')) {
+          res.writeHead(200, { 'content-type': 'text/event-stream' })
+          res.write('data: hi\n\n')
+          held.push(res)
+          return
+        }
+        res.writeHead(200, { 'content-length': '2' })
+        res.end('ok')
+      })
+    })
+    server.on('connection', () => { connections++ })
+    const port = await listen(server)
+    const streams: Response[] = []
+    try {
+      const base = `http://127.0.0.1:${port}`
+      const hub = { ...hubGuardOptions(base), timeoutMs: 5_000 }
+      // 32 条 SSE 长流（流式标记 + headerTimeoutOnly，与 hub 路由 SSE 同形态）
+      const opened = await Promise.all(
+        Array.from({ length: 32 }, (_, i) =>
+          guardedFetch(`${base}/stream/${i}`, {
+            ...hub,
+            headerTimeoutOnly: true,
+            hubStreamingPool: true,
+          }),
+        ),
+      )
+      for (const { response } of opened) {
+        expect(response.status).toBe(200)
+        streams.push(response)
+      }
+      expect(connections).toBe(32)
+
+      // 普通中枢请求走普通池：不应排在 32 条长流后面等到超时
+      const started = Date.now()
+      const { response } = await guardedFetch(`${base}/ordinary`, { ...hub, timeoutMs: 2_000 })
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe('ok')
+      expect(Date.now() - started).toBeLessThan(1_500)
+      expect(connections).toBe(33)
+    } finally {
+      for (const response of streams) await response.body?.cancel().catch(() => {})
+      for (const res of held) res.destroy()
       await closeServer(server)
     }
   })

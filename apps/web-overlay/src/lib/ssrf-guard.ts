@@ -65,6 +65,16 @@ export interface GuardOptions {
    * socket，跨策略复用不存在。
    */
   hubKeepAlivePool?: boolean
+  /**
+   * 中枢流式长连接标记（2026-12-24 返修 ISSUE-2）：仅 hub 路由按 SSE 路径
+   * （isHubStreamingPath）置 true。流式路走独立 Agent 池，不与普通中枢请求
+   * 共用 maxSockets——否则 32 条 SSE 长流占满普通池，/api/me、search 等
+   * 全部排队至超时。入池双条件不变：仍须 hubKeepAlivePool + allowedHosts
+   * 精确命中，本标记只决定进哪个池；无 hubKeepAlivePool 时本标记无效。
+   * 不能拿 headerTimeoutOnly 当流式判据：hub 路由对全部请求都置它
+   * （非流式总超时靠外层 deadline），那样整个 hub 路由都会被踢出普通池。
+   */
+  hubStreamingPool?: boolean
 }
 
 
@@ -631,8 +641,20 @@ const hubHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 32, maxFreeSo
 const hubHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 32 })
 
 /**
+ * 中枢流式长连接池（SSE，2026-12-24 返修 ISSUE-2）：与普通池分开封顶。
+ * 每条 SSE 全程占 1 个 socket 推流数分钟，共池时 32 条长流即可占满普通池、
+ * 其余中枢请求排队至超时。流式池 maxSockets 同为 32（超出的 SSE 排队等
+ * 响应头，受 headerTimeoutOnly 的头超时有界约束），maxFreeSockets 8——
+ * 长流结束回池的空闲连接留少量复用即可。两池合计最坏 64 条到中枢的连接，
+ * 2 核小机可承受；普通池口径不变。
+ */
+const hubStreamingHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 8 })
+const hubStreamingHttpsAgent = new https.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 8 })
+
+/**
  * 本跳是否走中枢连接池：须 hubKeepAlivePool 标记 + allowedHosts 精确命中
  * 本跳 host（通配 *. 不算）。不满足一律 false（agent:false 老口径）。
+ * 满足时 hubStreamingPool 只决定进流式池还是普通池，不放宽入池条件。
  */
 function hubPoolAgent(
   url: URL,
@@ -644,6 +666,9 @@ function hubPoolAgent(
     (h) => h.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '') === hopHost.toLowerCase(),
   )
   if (!exact) return false
+  if (opts.hubStreamingPool) {
+    return url.protocol === 'https:' ? hubStreamingHttpsAgent : hubStreamingHttpAgent
+  }
   return url.protocol === 'https:' ? hubHttpsAgent : hubHttpAgent
 }
 
@@ -922,12 +947,15 @@ export async function guardedFetch(
     // 仅在尚未收到任何响应字节时可重试：一旦拿到 result，响应体可能已被消费，
     // 此时再重试会重复副作用；安全拦截/超时/abort 一律不重试。
     // 中枢连接池 stale socket（上游已关空闲连接、复用时被掐）同理：
-    // 幂等方法换一条新连接重试一次（死 socket 已被 Agent 摘除）；
+    // 幂等方法循环重试——api 重启/容器重建后池中可同时有多条 stale，
+    // 只重试一次仍会抽到第二条而失败（2026-12-24 返修 ISSUE-1，探针实证）。
+    // 每轮重试必销毁一条 distinct stale socket（Agent 已摘除），池中空闲
+    // 上限 maxFreeSockets 32 天然有界；再加显式上限 32 兜底防病态上游。
     // 非幂等方法绝不重发——请求可能已被上游处理，重发即重复副作用，
     // 宁可把失败抛给调用方。新建连接上的连接失败维持既有换候选口径。
     let result: RawResponse | undefined
     let lastError: unknown
-    let staleRetried = false
+    let staleRetries = 0
     for (let i = 0; i < resolvedIps.length; i++) {
       const candidate = resolvedIps[i]!
       try {
@@ -952,9 +980,9 @@ export async function guardedFetch(
         const reusedSocket = (err as ConnectionFailureError).reusedSocket === true
         if (reusedSocket && !IDEMPOTENT_METHODS.has(method)) throw err
         lastError = err
-        if (reusedSocket && !staleRetried) {
-          staleRetried = true
-          i-- // 同一候选 IP 换新连接重试一次
+        if (reusedSocket && staleRetries < 32) {
+          staleRetries++
+          i-- // 同一候选 IP 重试：下一轮或抽下一条 stale（再销毁）或走新连接
         }
         continue
       }

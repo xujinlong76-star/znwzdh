@@ -10,6 +10,7 @@
  *   node scripts/ci-build-release.mjs --target=both --out-dir=.release-dist
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { builtinModules } from 'node:module';
 import {
   cpSync,
   existsSync,
@@ -216,6 +217,42 @@ async function loadEsbuild() {
   }
 }
 
+/**
+ * 校验 bundle 顶层静态 import 只含 node 内置与服务器备有的原生包。
+ * 2026-12-24 both 部署 #333：external 误含纯 JS 包 onnxruntime-common，
+ * esbuild 把其静态 import 提升到产物顶层，服务器 api 只有 main.mjs +
+ * 原生包 node_modules，启动即 ERR_MODULE_NOT_FOUND、readiness 超时回滚。
+ * node --check 只查语法拦不住缺包，故构建后解析顶层 import，缺包在 CI 红。
+ */
+function verifyBundleTopLevelImports(apiOut) {
+  const allowed = new Set(['better-sqlite3', 'sqlite-vec', 'sqlite-vec-linux-x64']);
+  const builtins = new Set(builtinModules);
+  const text = readFileSync(apiOut, 'utf8');
+  const specifiers = new Set();
+  // esbuild 把 external/内置 import 分散排在产物各处（语义上全部提升到
+  // 模块加载期执行），须全文件扫描行首 import/export-from。
+  for (const line of text.split('\n')) {
+    const m = line.match(/^(?:import|export)\b[^'"]*['"]([^'"]+)['"];?\s*$/);
+    if (m) specifiers.add(m[1]);
+  }
+  const bad = [...specifiers].filter(
+    (s) =>
+      !s.startsWith('node:') &&
+      !builtins.has(s) &&
+      !builtins.has(s.split('/')[0]) &&
+      !allowed.has(s),
+  );
+  if (bad.length > 0) {
+    throw new Error(
+      `API bundle top-level imports not available on server: ${bad.join(', ')} ` +
+        '(pure-JS packages must be bundled, not external)',
+    );
+  }
+  console.log(
+    `[ci-build] Bundle top-level import check OK (${[...specifiers].join(', ')})`,
+  );
+}
+
 async function buildApi(outDir) {
   console.log('\n[ci-build] === Building API Single-File Bundle ===');
   const esbuild = await loadEsbuild();
@@ -229,18 +266,22 @@ async function buildApi(outDir) {
     target: 'node24',
     format: 'esm',
     outfile: apiOut,
+    // external 只允许原生二进制包，与 apps/api bundle 脚本口径一致
+    // （守卫 apps/api/test/bundle-config-guard.test.ts 同时钉住两处）。
+    // onnxruntime-node 含 .node 原生库、经 requireFromHere 惰性加载；
+    // onnxruntime-common 是纯 JS，必须打包（误 external 致部署 #333
+    // 启动 ERR_MODULE_NOT_FOUND）；@navhub/core 为 workspace 包同样打包。
     external: [
       'better-sqlite3',
       'sqlite-vec',
       'sqlite-vec-linux-x64',
-      '@navhub/core',
       'onnxruntime-node',
-      'onnxruntime-common',
     ],
     banner: { js: banner },
     absWorkingDir: path.join(ROOT, 'apps', 'api'),
   });
   run(process.execPath, ['--check', apiOut]);
+  verifyBundleTopLevelImports(apiOut);
   const mb = (statSync(apiOut).size / 1024 / 1024).toFixed(2);
   console.log(`[ci-build] Packaged ${apiOut} (${mb} MiB, syntax verified)`);
 }

@@ -166,7 +166,11 @@ describe('/search 页面契约', () => {
     expect(overlaySource('src/lib/server/search.ts')).toMatch(/hubGet<HubSearchResult>\(\s*searchApiPath\(/)
     const view = overlaySource('src/app/search/search-results.tsx')
     expect(view).not.toContain("'use client'")
-    expect(view).toContain('href={`/site/${encodeURIComponent(site.id)}`}')
+    // 2026-12-24 slug 化：详情内链走 siteDetailPath（slug 优先、缺失退 id），
+    // 不再直拼 /site/${encodeURIComponent(site.id)}；意图不变——结果行链到站点详情页
+    expect(view).toContain("import { siteDetailPath } from '@/lib/seo/site-url'")
+    expect(view).toContain('href={siteDetailPath(site)}')
+    expect(view).not.toContain('href={`/site/${encodeURIComponent(site.id)}`}')
   })
 
   it('整页只剩语义近似命中时如实标注（语义 KNN 对乱码也给最近邻）', () => {

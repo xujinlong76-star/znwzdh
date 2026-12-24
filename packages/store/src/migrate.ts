@@ -112,6 +112,9 @@ export const COLUMN_ALTERS: ColumnAlter[] = [
   // 悬停/SEO 文案新字段（2026-12-24 方案A）：可空，缺失退回 description。
   { table: "sites", column: "hover_description", sqlite: "TEXT", pg: "TEXT" },
   { table: "sites", column: "seo_description", sqlite: "TEXT", pg: "TEXT" },
+  // 收藏清除代际（2026-12-24 clear_epoch）：user_sync_state favorites 行专用，
+  // 清除时 +1，旧 epoch 设备的批量同步整批拒绝，防离线回灌复活。存量行 0=从未清除。
+  { table: "user_sync_state", column: "clear_epoch", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "visit_count", sqlite: "INTEGER NOT NULL DEFAULT 0", pg: "INTEGER NOT NULL DEFAULT 0" },
   { table: "sites", column: "last_visited_at", sqlite: "INTEGER", pg: "BIGINT" },
   { table: "sites", column: "trend_score", sqlite: "REAL NOT NULL DEFAULT 0", pg: "DOUBLE PRECISION NOT NULL DEFAULT 0" },
@@ -774,8 +777,8 @@ export async function migrateWantedSearches(db: MigrationDb): Promise<void> {
 export async function migrateUserSyncState(db: MigrationDb): Promise<void> {
   const stmts = [
     db.dialect === "pg"
-      ? "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at BIGINT, last_failure_at BIGINT, last_error_code TEXT, updated_at BIGINT NOT NULL, PRIMARY KEY (identity, domain))"
-      : "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at INTEGER, last_failure_at INTEGER, last_error_code TEXT, updated_at INTEGER NOT NULL, PRIMARY KEY (identity, domain))",
+      ? "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at BIGINT, last_failure_at BIGINT, last_error_code TEXT, updated_at BIGINT NOT NULL, clear_epoch INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (identity, domain))"
+      : "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at INTEGER, last_failure_at INTEGER, last_error_code TEXT, updated_at INTEGER NOT NULL, clear_epoch INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (identity, domain))",
   ];
   for (const sql of stmts) await execSql(db, sql);
 }
@@ -1108,8 +1111,8 @@ export async function migrateSiteIndexes(db: MigrationDb): Promise<void> {
     "CREATE INDEX IF NOT EXISTS wanted_searches_identity_status_idx ON wanted_searches(identity, status, created_at)",
     // 同步水位（第 15 项）：旧库补齐，新库由 driver.ts DDL 建
     db.dialect === "pg"
-      ? "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at BIGINT, last_failure_at BIGINT, last_error_code TEXT, updated_at BIGINT NOT NULL, PRIMARY KEY (identity, domain))"
-      : "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at INTEGER, last_failure_at INTEGER, last_error_code TEXT, updated_at INTEGER NOT NULL, PRIMARY KEY (identity, domain))",
+      ? "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at BIGINT, last_failure_at BIGINT, last_error_code TEXT, updated_at BIGINT NOT NULL, clear_epoch INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (identity, domain))"
+      : "CREATE TABLE IF NOT EXISTS user_sync_state (identity TEXT NOT NULL, domain TEXT NOT NULL, last_success_at INTEGER, last_failure_at INTEGER, last_error_code TEXT, updated_at INTEGER NOT NULL, clear_epoch INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (identity, domain))",
     // 类目 slug 全局唯一（URL 是 /category/{slug}，不带父级路径）。
     // 部分索引：NULL 不进索引，所以回填窗口里多行 NULL 不冲突。
     // 标题的「每父唯一」索引在 P3 收敛重名后登记（两条部分索引分别覆盖子树与根层：

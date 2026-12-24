@@ -156,7 +156,8 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       // 审计/遥测类写库是尽力而为：失败不阻断主操作，写失败即丢弃。
     });
     reply.code(existed ? 200 : 201);
-    return { favorite, existed };
+    // 显式单条写不做 epoch 拒绝（198 契约 6），附带当前代际供新客户端察觉清除。
+    return { favorite, existed, clearEpoch: await ctx.repo.getClearEpoch(canonical) };
   });
 
   app.delete(
@@ -213,7 +214,7 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
       if (result.reason === "folder_not_found") { return sendError(reply, 400, undefined, "收藏夹不存在"); }
       return sendError(reply, 404, undefined, "收藏不存在");
     }
-    return { ok: true, favorite: result.favorite };
+    return { ok: true, favorite: result.favorite, clearEpoch: await ctx.repo.getClearEpoch(canonical) };
   });
 
   /** 清空云端收藏（本地缓存由前端同步清掉） */
@@ -224,8 +225,10 @@ export const favoriteRoutes: FastifyPluginAsync<{ ctx: AppContext }> = async (ap
     if (!identity) { return sendError(reply, 400, undefined, "缺少 userId 或 anonId"); }
     if (!identityTrusted(ctx, req as never)) { return sendError(reply, 401, undefined, "需要 Bearer token"); }
     const canonical = await resolveCanonicalIdentity(ctx, identity);
-    const removed = await ctx.repo.clearFavorites(canonical);
-    return { ok: true, removed };
+    // 清除触发点①（198 契约 2）：同事务 epoch+1 + 软删 + 删文件夹 + 审计，
+    // 响应带新 clearEpoch 供本机客户端立即更新已见代际。
+    const cleared = await ctx.repo.clearFavorites(canonical, { ip: req.ip, via: "delete_favorites" });
+    return { ok: true, removed: cleared.removed, foldersRemoved: cleared.foldersRemoved, clearEpoch: cleared.clearEpoch };
   });
 
   app.post("/api/favorites/folders", async (req, reply) => {

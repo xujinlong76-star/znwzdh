@@ -818,6 +818,19 @@ export const BUILTIN_MIGRATIONS: RegisteredMigration[] = [
     },
   },
   {
+    // 2026-12-24 收藏 clear_epoch（198 派单包①）：user_sync_state 加
+    // clear_epoch 列由 COLUMN_ALTERS 幂等补齐（每次启动 migrateColumns 先跑），
+    // 本版本确保表存在并记账。非破坏性加列带默认值 0（存量=从未清除），
+    // 回滚旧代码忽略新列即可、无需删列，故不登记 MIGRATION_ROLLBACKS。
+    version: "20261224_favorites_clear_epoch",
+    checksum: "v1_favorites_clear_epoch",
+    name: "收藏清除代际 clear_epoch 列（user_sync_state，防离线回灌）",
+    up: async (db: Db) => {
+      await migrateUserSyncState(db);
+      await migrateColumns(db);
+    },
+  },
+  {
     version: LANG_TO_LANGUAGE_VERSION,
     checksum: "v2_lang_to_language_provenance",
     name: "S1 lang→language 分面归一（逐行来源记录）",

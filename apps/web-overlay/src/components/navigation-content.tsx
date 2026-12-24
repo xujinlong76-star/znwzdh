@@ -126,8 +126,6 @@ import {
 import { buildBatchPinToast } from '@/lib/batch-pin-toast'
 import type { LocalFavorite } from '@/hooks/useFavorites'
 
-
-
 /**
  * 首页导航内容：分类区块、侧栏、顶栏、弹窗与批量操作的总装，承载全部首页交互。
  * @param navigationData 导航数据

@@ -247,6 +247,13 @@ export interface Collection {
   sort: number;
   enabled: boolean;
   siteCount?: number | undefined;
+  /**
+   * 成员站真实更新时间的最大值（毫秒，updatedAt>0 取之否则 createdAt，
+   * 只算可见成员：enabled、未删、非 broken，与 siteCount 同口径）。
+   * 列表/详情聚合下发供 sitemap lastmod=max(集合行, 成员 max)；
+   * 全无真实日期为 null，未聚合的读路径为 undefined。只加字段，向后兼容。
+   */
+  memberMaxUpdatedAt?: number | null | undefined;
   createdAt: number;
   updatedAt: number;
 }

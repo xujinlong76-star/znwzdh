@@ -2095,6 +2095,7 @@ export type CollectionListResponse = ({
   sort: number;
   enabled: boolean;
   siteCount?: number;
+  memberMaxUpdatedAt?: number | null;
   createdAt: number;
   updatedAt: number;
   [key: string]: unknown;
@@ -2114,6 +2115,7 @@ export interface CollectionDetailResponse {
     sort: number;
     enabled: boolean;
     siteCount?: number;
+    memberMaxUpdatedAt?: number | null;
     createdAt: number;
     updatedAt: number;
     [key: string]: unknown;
@@ -2966,6 +2968,7 @@ export interface CollectionPayload {
   sort: number;
   enabled: boolean;
   siteCount?: number;
+  memberMaxUpdatedAt?: number | null;
   createdAt: number;
   updatedAt: number;
   [key: string]: unknown;

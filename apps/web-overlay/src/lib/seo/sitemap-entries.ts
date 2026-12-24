@@ -46,6 +46,8 @@ export interface CollectionRef {
   updatedAt?: number | null
   /** 合集内站点数；接口运行时带此字段，明确为 0 时不进 sitemap（与列表页 visibleCols 同口径） */
   siteCount?: number | null
+  /** 成员站真实更新 max（接口聚合，只算可见成员）；全无真实日期为 null（S2-C） */
+  memberMaxUpdatedAt?: number | null
 }
 
 export interface CategoryRef {
@@ -279,6 +281,11 @@ export function categoryEntries(
 
 /**
  * 生成 sitemap 的合集页入口：去重、跳过禁用合集。
+ * lastmod = max(合集行 updatedAt, 成员站真实 max memberMaxUpdatedAt)，
+ * 与 category S2-B 同口径：只取行日期时成员增删改不反映、合集页虚假
+ * 陈旧（115 缺陷 C）。成员 max 由接口聚合下发（复用列表 join，零 N+1）；
+ * 两者皆无真实日期则省略，绝不拿生成时刻造假。过滤口径不变，
+ * 条目集并集与加字段前一致。
  * @param origin 站点根地址
  * @param collections 合集引用（含 slug、启用态与更新时间）
  * @returns 合集页的 sitemap 条目
@@ -290,7 +297,7 @@ export function collectionEntries(origin: string, collections: CollectionRef[]):
     const slug = typeof c?.slug === 'string' ? c.slug.trim() : ''
     if (!slug || c?.enabled === false || c?.siteCount === 0 || seen.has(slug)) continue
     seen.add(slug)
-    const lastModified = toDate(c.updatedAt)
+    const lastModified = toDate(maxTimestamp([c.updatedAt, c.memberMaxUpdatedAt]))
     out.push({
       url: `${normOrigin(origin)}/collections/${encodeURIComponent(slug)}`,
       ...(lastModified ? { lastModified } : {}),

@@ -89,7 +89,11 @@ export async function upsertCollection(repo: Repository, input: {
 export async function listCollections(repo: Repository, onlyEnabled = true): Promise<Collection[]> {
   const where = onlyEnabled ? `WHERE c.enabled = ${repo.enabledLiteral}` : "";
   const sql =
-    `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
+    `SELECT c.*, COUNT(DISTINCT s.id) AS site_count, ` +
+    // member_max_updated_at：成员真实日期 max（updated_at>0 取之否则 created_at，
+    // 与标签 latest 同口径），供 sitemap lastmod=max(集合行, 成员 max)（S2-C）；
+    // join 已限定可见成员（enabled/未删/非 broken，与 site_count 同口径），零新查询。
+    `MAX(CASE WHEN s.updated_at > 0 THEN s.updated_at ELSE s.created_at END) AS member_max_updated_at ` +
     `FROM collections c ` +
     `LEFT JOIN collection_items ci ON ci.collection_id = c.id ` +
     `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL AND s.status <> 'broken' ` +
@@ -103,7 +107,11 @@ export async function listCollections(repo: Repository, onlyEnabled = true): Pro
 // 按 slug 取专题（附有效站点数）；找不到返回 null
 export async function getCollectionBySlug(repo: Repository, slug: string): Promise<Collection | null> {
   const sql =
-    `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
+    `SELECT c.*, COUNT(DISTINCT s.id) AS site_count, ` +
+    // member_max_updated_at：成员真实日期 max（updated_at>0 取之否则 created_at，
+    // 与标签 latest 同口径），供 sitemap lastmod=max(集合行, 成员 max)（S2-C）；
+    // join 已限定可见成员（enabled/未删/非 broken，与 site_count 同口径），零新查询。
+    `MAX(CASE WHEN s.updated_at > 0 THEN s.updated_at ELSE s.created_at END) AS member_max_updated_at ` +
     `FROM collections c ` +
     `LEFT JOIN collection_items ci ON ci.collection_id = c.id ` +
     `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL AND s.status <> 'broken' ` +
@@ -116,7 +124,11 @@ export async function getCollectionBySlug(repo: Repository, slug: string): Promi
 // 按 id 取专题（附有效站点数）；找不到返回 null
 export async function getCollectionById(repo: Repository, id: string): Promise<Collection | null> {
   const sql =
-    `SELECT c.*, COUNT(DISTINCT s.id) AS site_count ` +
+    `SELECT c.*, COUNT(DISTINCT s.id) AS site_count, ` +
+    // member_max_updated_at：成员真实日期 max（updated_at>0 取之否则 created_at，
+    // 与标签 latest 同口径），供 sitemap lastmod=max(集合行, 成员 max)（S2-C）；
+    // join 已限定可见成员（enabled/未删/非 broken，与 site_count 同口径），零新查询。
+    `MAX(CASE WHEN s.updated_at > 0 THEN s.updated_at ELSE s.created_at END) AS member_max_updated_at ` +
     `FROM collections c ` +
     `LEFT JOIN collection_items ci ON ci.collection_id = c.id ` +
     `LEFT JOIN sites s ON s.id = ci.site_id AND s.enabled = ${repo.enabledLiteral} AND s.deleted_at IS NULL AND s.status <> 'broken' ` +

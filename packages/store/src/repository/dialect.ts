@@ -553,6 +553,14 @@ export function rowToCollection(row: DbRow): Collection {
     sort: Number(row.sort ?? 0),
     enabled: Boolean(row.enabled),
     siteCount: row.site_count !== undefined && row.site_count !== null ? Number(row.site_count) : undefined,
+    // 聚合列在场才给值：>0 为真实 max，NULL/0（全无真实日期）归一 null 不造假；
+    // 未聚合读路径无此列 → undefined，与 siteCount 同语义（S2-C）。
+    memberMaxUpdatedAt:
+      row.member_max_updated_at === undefined
+        ? undefined
+        : row.member_max_updated_at !== null && Number(row.member_max_updated_at) > 0
+          ? Number(row.member_max_updated_at)
+          : null,
     createdAt: Number(row.created_at ?? 0),
     updatedAt: Number(row.updated_at ?? 0),
   };

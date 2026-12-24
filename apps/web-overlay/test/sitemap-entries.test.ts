@@ -173,6 +173,53 @@ describe('collectionEntries', () => {
       `${base}/collections/full`,
     ])
   })
+
+  // S2-C（2026-12-24）：collection lastmod = max(集合行, 成员站真实 max)，
+  // 与 category S2-B 同口径；成员 max 由 API memberMaxUpdatedAt 聚合下发。
+  it('集合行旧、成员新：lastmod 取成员 max；行新不被成员拖旧', () => {
+    const entries = collectionEntries(base, [
+      { slug: 'stale-row', enabled: true, siteCount: 2, updatedAt: 1_600_000_000_000, memberMaxUpdatedAt: 1_700_000_000_000 },
+      { slug: 'fresh-row', enabled: true, siteCount: 2, updatedAt: 1_700_000_000_000, memberMaxUpdatedAt: 1_600_000_000_000 },
+    ])
+    expect(entries[0]?.lastModified).toEqual(new Date(1_700_000_000_000))
+    expect(entries[1]?.lastModified).toEqual(new Date(1_700_000_000_000))
+  })
+
+  it('成员全无真实日期（null/0/未来）且行亦无：省略 lastmod 不造假；未来成员不顶掉行日期', () => {
+    const entries = collectionEntries(base, [
+      { slug: 'no-date', enabled: true, siteCount: 1, updatedAt: null, memberMaxUpdatedAt: null },
+      { slug: 'zero-date', enabled: true, siteCount: 1, updatedAt: 0, memberMaxUpdatedAt: 0 },
+      {
+        slug: 'future-member',
+        enabled: true,
+        siteCount: 1,
+        updatedAt: 1_600_000_000_000,
+        memberMaxUpdatedAt: Date.now() + 7 * 24 * 3600_000,
+      },
+    ])
+    expect(entries[0]?.lastModified).toBeUndefined()
+    expect(entries[1]?.lastModified).toBeUndefined()
+    expect(entries[2]?.lastModified).toEqual(new Date(1_600_000_000_000))
+  })
+
+  it('条目并集不变：带不带 memberMaxUpdatedAt，URL 集与过滤口径完全一致', () => {
+    const rows = [
+      { slug: 'a', enabled: true, siteCount: 3, updatedAt: 1_600_000_000_000 },
+      { slug: 'empty', enabled: true, siteCount: 0, updatedAt: 1_600_000_000_000 },
+      { slug: 'draft', enabled: false, siteCount: 3, updatedAt: 1_600_000_000_000 },
+      { slug: 'b', enabled: true, siteCount: 1, updatedAt: null },
+    ]
+    const without = collectionEntries(base, rows)
+    const withMember = collectionEntries(
+      base,
+      rows.map((r) => ({ ...r, memberMaxUpdatedAt: 1_700_000_000_000 })),
+    )
+    expect(withMember.map((e) => e.url)).toEqual(without.map((e) => e.url))
+    expect(withMember.map((e) => e.url)).toEqual([
+      `${base}/collections/a`,
+      `${base}/collections/b`,
+    ])
+  })
 })
 
 describe('sceneEntries', () => {

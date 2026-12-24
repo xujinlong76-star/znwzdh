@@ -200,7 +200,7 @@ async function buildSitemapShardsCached(origin: string): Promise<ShardGroup[]> {
     '/sites': siteTs,
     '/category': maxTimestamp([...categories.map((c) => c?.updatedAt), siteTs]),
     '/tags': maxTimestamp(tags.map((t) => t?.updatedAt)),
-    '/collections': maxTimestamp(collections.map((c) => c?.updatedAt)),
+    '/collections': maxTimestamp(collections.flatMap((c) => [c?.updatedAt, c?.memberMaxUpdatedAt])),
     '/scenes': maxTimestamp(scenes.map((s) => s?.updatedAt)),
     '/marketplace': pluginTs,
     '/marketplace/categories': pluginTs,

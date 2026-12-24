@@ -18,6 +18,8 @@ export const CollectionPayload = z.looseObject({
   sort: z.number(),
   enabled: z.boolean(),
   siteCount: z.number().int().optional(),
+  // 成员站真实更新 max（毫秒）；全无真实日期 null，未聚合路径缺省（S2-C）
+  memberMaxUpdatedAt: z.number().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });

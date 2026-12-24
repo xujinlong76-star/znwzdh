@@ -1,0 +1,415 @@
+{
+  "generatedAt": "2026-11-30T08:54:40.872Z",
+  "todayISO": "2026-11-30",
+  "summary": {
+    "rawCounts": {
+      "charts": 62,
+      "calendar": 82,
+      "hot": 18
+    },
+    "unifiedTotal": 161,
+    "liveActionCount": 154,
+    "comicLongCount": 7,
+    "duplicatesMerged": 1,
+    "sequelLinkedCount": 10
+  },
+  "anomalies": {
+    "duplicates": [
+      {
+        "key": "曼陀罗#S1",
+        "titles": [
+          "曼陀罗"
+        ],
+        "sources": [
+          "charts",
+          "charts"
+        ]
+      }
+    ],
+    "chartMetricSplits": [
+      {
+        "title": "曼陀罗",
+        "rawMetric": "10638万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "幸得相遇离婚时",
+        "rawMetric": "9298万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "婚后恋爱法则",
+        "rawMetric": "8020万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "候鸟南渡",
+        "rawMetric": "178万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "悬榜求医，治好了嫌我是乞丐",
+        "rawMetric": "166万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "消失的十五年",
+        "rawMetric": "160万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "我的车想要我的命",
+        "rawMetric": "114万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "岳父下岗的第六年",
+        "rawMetric": "110万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "重整顾家，我替妈妈讨个说法",
+        "rawMetric": "108万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "爱你不过三天",
+        "rawMetric": "100万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "将军将我贬妻为妾，圣旨赐下后他慌了",
+        "rawMetric": "97.3万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "东北话事人",
+        "rawMetric": "93.7万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "京夜诱温",
+        "rawMetric": "89.1万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "等你开口说爱我",
+        "rawMetric": "88.5万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "举报我堆杂物，我反手搬走电梯",
+        "rawMetric": "84.8万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "长子：兄妹模拟我人生，泪崩",
+        "rawMetric": "83.6万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "蟹火，半生渡",
+        "rawMetric": "83.1万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "千面贼王",
+        "rawMetric": "81.7万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "迟爱也很甜",
+        "rawMetric": "78万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "朕为天子：斩奸",
+        "rawMetric": "77.7万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "左顾右你",
+        "rawMetric": "76.8万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "皑如山上雪",
+        "rawMetric": "74.5万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "从此星河不相逢",
+        "rawMetric": "72.3万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "皎皎清月照云舟",
+        "rawMetric": "66.9万热搜",
+        "assignedTo": "search_index",
+        "note": "从热播榜自动拆入热搜榜，避免口径混排"
+      },
+      {
+        "title": "十八岁太奶奶驾到，重整家族荣耀第三部",
+        "rawMetric": "20164万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "十八岁太奶奶驾到，重整家族荣耀第四部",
+        "rawMetric": "17602万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "家里家外",
+        "rawMetric": "14969万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "好一个乖乖女",
+        "rawMetric": "13866万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "云渺1：我修仙多年强亿点怎么了",
+        "rawMetric": "12844万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "夫人她专治不服3之将门捉婿",
+        "rawMetric": "12567万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "糟糕，和闺蜜一起穿书后把反派玩儿坏了",
+        "rawMetric": "12428万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "盛夏芬德拉",
+        "rawMetric": "12347万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "家里家外2",
+        "rawMetric": "11989万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "穿书富家妯娌，我和闺蜜齐上阵2",
+        "rawMetric": "11897万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "少夫人来自东北",
+        "rawMetric": "11884万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "请君入我怀",
+        "rawMetric": "11852万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "少夫人来自东北2",
+        "rawMetric": "11852万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "十八岁太奶奶驾到，重整家族荣耀第二部",
+        "rawMetric": "11565万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "千金谋",
+        "rawMetric": "11334万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "夫人她专治不服",
+        "rawMetric": "10985万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "错嫁有喜",
+        "rawMetric": "10803万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "那年冬至",
+        "rawMetric": "10651万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "曼陀罗",
+        "rawMetric": "10638万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "昼以继夜",
+        "rawMetric": "10509万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "夫人她专治不服2",
+        "rawMetric": "10483万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "红糖姜汁",
+        "rawMetric": "10457万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "念念有词",
+        "rawMetric": "10031万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "姐，他真是我姐夫",
+        "rawMetric": "9989万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "老公请和我恋爱吧",
+        "rawMetric": "9943万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "时光和你都很美",
+        "rawMetric": "9924万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "荒年全村啃树皮，我有系统满仓肉",
+        "rawMetric": "9893万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "朝阳似我",
+        "rawMetric": "9590万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "一家三口在同班",
+        "rawMetric": "9359万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      },
+      {
+        "title": "心动还请告诉我",
+        "rawMetric": "9344万最高热度",
+        "assignedTo": "heat",
+        "note": "原始字段为历史最高热度而非实时热度，已按数值重排并记录待校验"
+      }
+    ],
+    "farFutureIntercepted": [],
+    "scheduleConflicts": [],
+    "expiredMovedToDelayed": [
+      {
+        "title": "王妈在顾家当保姆后全家只会搞笑了第二季",
+        "expectedMonth": "2026-10"
+      }
+    ],
+    "reclassifiedToComicLong": [
+      {
+        "title": "和离后我带女儿横扫魔域",
+        "reason": "总集数 1000 超过 150 集"
+      },
+      {
+        "title": "悍妻当家，靠美食扶起一家软骨头",
+        "reason": "总集数 177 超过 150 集"
+      },
+      {
+        "title": "万妖图录传 第十四季",
+        "reason": "总集数 202 超过 150 集"
+      },
+      {
+        "title": "魔神人生：弃子问天 第二季",
+        "reason": "总集数 586 超过 150 集"
+      },
+      {
+        "title": "满院亲戚全是上古大妖 第七季",
+        "reason": "总集数 188 超过 150 集"
+      },
+      {
+        "title": "和离后我带女儿横扫魔域 第二季",
+        "reason": "总集数 521 超过 150 集"
+      },
+      {
+        "title": "满院亲戚全是上古大妖 第六季",
+        "reason": "总集数 272 超过 150 集"
+      }
+    ]
+  },
+  "dataQualityAudit": {
+    "missingPlatformsCount": 143,
+    "missingMonetizationCount": 161,
+    "missingGenresCount": 92,
+    "genreCounts": {
+      "爱情": 33,
+      "家庭伦理": 5,
+      "喜剧": 1,
+      "古风": 3,
+      "都市": 6,
+      "成长": 5,
+      "悬疑": 1,
+      "年代": 2,
+      "豪门家族": 5,
+      "玄幻": 4,
+      "逆袭": 1,
+      "青春": 1,
+      "种田": 1,
+      "奇幻": 1
+    }
+  }
+}
